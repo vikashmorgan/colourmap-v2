@@ -141,6 +141,8 @@ export interface Ground {
   grip?: number;
   /** On water (the lake behind Chinatown Run's start): spray and ripples, not dust. */
   water?: boolean;
+  /** How much quicker and sharper the turn is on this ground (1 or left out: as everywhere). */
+  turn?: number;
   /** On a road's curled-up edge (0 to 1): a wall to ride, never a ramp that launches. */
   lip?: number;
   /** On a road: its heading and curvature here, where across it the point is (u, positive left)
@@ -442,7 +444,9 @@ function subStep(v: Vehicle, ctl: Controls, dt: number, world: World, t: number,
 
   // Steering turns the body.
   // Quicker on a road, so small left-right moves come at once.
-  const feel = world.handling ?? { turn: 1, lean: 1 };
+  const world0 = world.handling ?? { turn: 1, lean: 1 };
+  // The ground's own turn (the lake: 2026-11-30 "make ship turn faster when on the water").
+  const feel = air || !here.turn ? world0 : { ...world0, turn: world0.turn * here.turn };
   v.steer = ease(v.steer, ctl.steer, (here.road && !air ? DODGE.steer : 7) * feel.turn, dt);
   const authority = air ? Math.max(spec.airSteer, feel.air ?? 0) : 1;
   const fastK = fastGrip(feel, ctl.mode, Math.hypot(v.vx, v.vy), spec.vTop);
@@ -555,7 +559,12 @@ function subStep(v: Vehicle, ctl: Controls, dt: number, world: World, t: number,
       -vLat *
       (1 - Math.exp(-spec.gripRate * grip * (road ? 2 : 1) * (1 - HANDBRAKE.rate * hb) * dt));
     const most =
-      (spec.grip * MODES[ctl.mode ?? 'flow'].grip * fastK * grip * (1 - HANDBRAKE.grip * hb) +
+      (spec.grip *
+        MODES[ctl.mode ?? 'flow'].grip *
+        fastK *
+        grip *
+        (air ? 1 : (here.turn ?? 1)) *
+        (1 - HANDBRAKE.grip * hb) +
         roadHold) *
       dt;
     const fix = clamp(want, -most, most);

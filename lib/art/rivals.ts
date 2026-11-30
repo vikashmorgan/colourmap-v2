@@ -75,6 +75,21 @@ export const RIVALS: Rival[] = [
 /** The elastic: past this gap (m) a rival eases off ahead or boosts behind. */
 export const ELASTIC = 160;
 
+/**
+ * Catching up (2026-11-30: "other racers catch up with u"): a rival more than FROM m behind you
+ * finds a pull of its own along its way, growing with the gap up to MOST m/s², so even flat out on
+ * boost you hear them come back at you; within FROM m it is only slipstream, and the race is yours.
+ */
+export const CATCH = { FROM: 40, PER: 0.22, MOST: 34, SLIP: 3 } as const;
+
+/** The extra pull (m/s², along its way) on a rival `gap` m from you (+ ahead). */
+export function catchUp(gap: number): number {
+  if (gap >= 0) return 0;
+  const behind = -gap;
+  if (behind <= CATCH.FROM) return CATCH.SLIP * (behind / CATCH.FROM);
+  return Math.min(CATCH.MOST, CATCH.SLIP + (behind - CATCH.FROM) * CATCH.PER);
+}
+
 /** A rival's hull: the Paint finish in its own colour. */
 export function rivalHull(r: Rival): Hull {
   return { ...hullById('paint'), colour: r.colour };
@@ -116,7 +131,10 @@ export function rivalControls(
   if (gap > ELASTIC) {
     throttle = clamp(r.pace - (gap - ELASTIC) / 400, 0.35, 1);
     boost = 0;
-  } else if (gap < -ELASTIC) boost = 1;
+  } else if (gap < -CATCH.FROM) {
+    throttle = 1;
+    boost = 1;
+  }
   return { ...c, throttle, boost };
 }
 

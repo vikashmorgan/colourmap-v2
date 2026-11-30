@@ -535,7 +535,11 @@ a real planet".
 - The menu column's **Racers** row: *5 rivals* or *Alone* (Design.rivals, off by default, kept with the design).
 - On every track world, five rivals line up round your start: Cyan (plasma fire), Violet (gas), Lime (blaze), Orange (white-hot), Pearl (speed). Each is a glossy paint in its own colour and rides what you ride in that world. The cars mix bodies (wedge, Future GT, Classic GT).
 - They hold the grid until you pull away, then drive the autopilot (lib/art/autopilot.ts), each on its own line across the road at its own pace (lib/art/rivals.ts).
-- A gentle elastic keeps the pack near you: a rival more than 160 m ahead eases off, and one more than 160 m behind boosts.
+- A gentle elastic keeps the pack near you: a rival more than 160 m ahead eases off.
+- They catch up (2026-11-30: "other racers catch up with u"): a rival more than 40 m behind goes
+  flat out on boost and finds a pull of its own along its way, growing with the gap up to 34 m/s²
+  (`CATCH` in `lib/art/rivals.ts`), so even flat out on boost you hear them come back at you;
+  within 40 m it is only a little slipstream, and the race is yours to hold.
 - Racers bump: touching pushes the two apart and trades the head-on part of their speeds. They never pass through each other.
 - Under the clock, the HUD shows your place, e.g. *P2 / 6* (gold when leading).
 - On the open plains (Salt Flat, Mars) there are no rivals, since there is no road to race on.

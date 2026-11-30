@@ -134,7 +134,15 @@ import {
 } from '@/lib/art/race-intro';
 import { type RaceResult, raceResult } from '@/lib/art/race-result';
 import type { RadioMessage } from '@/lib/art/radio';
-import { bump, placeOf, RIVALS, type Rival, rivalControls, rivalHull } from '@/lib/art/rivals';
+import {
+  bump,
+  catchUp,
+  placeOf,
+  RIVALS,
+  type Rival,
+  rivalControls,
+  rivalHull,
+} from '@/lib/art/rivals';
 import {
   CAM_H,
   CAR_DIST,
@@ -1307,6 +1315,12 @@ export class DriveEngine {
       tr.hint = rv.s;
       const ctl = rivalControls(rv.r, rv.v, tr, rv.s, t, rv.s - this.s, sky);
       stepVehicle(rv.v, { ...ctl, mode: this.design.mode }, dt, this.physics, t);
+      // Left behind, it comes back at you (lib/art/rivals.ts CATCH).
+      const pull = catchUp(rv.s - this.s) * dt;
+      if (pull > 0) {
+        rv.v.vx += Math.cos(rv.v.h) * pull;
+        rv.v.vy += Math.sin(rv.v.h) * pull;
+      }
       const q = project(tr, rv.v.x, rv.v.y, rv.s);
       if (rv.v.z < heightAt(tr, Math.max(0, q.s), q.u, true) - FALLEN) {
         // A rival lost to the void comes back just past it, still racing.
