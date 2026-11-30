@@ -32,11 +32,12 @@ import {
   TENTACLES,
   tentaclePoints,
   turnedBack,
+  WATER,
   wakes,
 } from './chinatown-lake';
 import { wrapAngle } from './drive';
 import { CHINATOWN, frameAt, heightAt, makeTrackWorld, pointAt, project } from './track';
-import { G, newVehicle, stepVehicle, type Vehicle } from './vehicle';
+import { FLAT, G, newVehicle, stepVehicle, type Vehicle, type World } from './vehicle';
 
 const world = makeTrackWorld(CHINATOWN);
 const tr = world.track;
@@ -71,14 +72,29 @@ describe('the slipway behind the start (2026-11-25: "WHEN U 180 ON THE START …
     expect(onLake(-SLIP.LEN - 1, 0)).toBe(true);
   });
 
-  it('holds you to the slipway along it; on the water, loose grip and no road', () => {
+  it('holds you to the slipway along it; on the water, a skim, quicker turn and no road', () => {
     const g = lakeGround(-150, 2, 0);
     expect(g.road?.half).toBe(SLIP.HALF);
     expect(g.water).toBe(false);
     const w = lakeGround(-900, 300, 0);
     expect(w.road).toBeUndefined();
     expect(w.water).toBe(true);
-    expect(w.grip).toBeLessThan(0.7);
+    expect(w.grip).toBeLessThan(1);
+    expect(w.turn).toBe(WATER.TURN);
+    expect(g.turn).toBeUndefined();
+  });
+
+  it('turns a ship round faster on the water than on open ground', () => {
+    const heading = (world: World) => {
+      const v = newVehicle('ship', 0, 0, 0);
+      v.vx = 40;
+      v.vLong = 40;
+      for (let i = 0; i < 90; i++)
+        stepVehicle(v, { throttle: 1, steer: 1, boost: 0 }, 1 / 60, world, i / 60);
+      return Math.atan2(v.vy, v.vx);
+    };
+    const water: World = { ground: () => ({ ...lakeGround(-900, 300, 0), h: 0 }) };
+    expect(heading(water)).toBeGreaterThan(heading(FLAT) * 1.3);
   });
 
   it('knows a racer turned round behind the grid, and no one going the right way', () => {

@@ -28,8 +28,9 @@ export const SLIP = { FROM: 30, LEN: 280, HALF: 10, WALL: 1.6 } as const;
  * how far either side (m). The quay runs across at the slipway's foot. */
 export const LAKE = { LEVEL: -12.4, BACK: 2700, HALF: 820 } as const;
 
-/** On the water: the share of the road's grip the tyres find (a skim), and a little drag. */
-export const WATER = { GRIP: 0.5, DRAG: 0.08 } as const;
+/** On the water: the share of the road's grip the hull finds (a skim), a little drag, and how much
+ * quicker and sharper it turns (2026-11-30: "make ship turn faster when on the water lake"). */
+export const WATER = { GRIP: 0.8, DRAG: 0.08, TURN: 1.8 } as const;
 
 /** A body's radius against the lake's edges (m: as the track's walls). */
 const BODY = 1;
@@ -76,6 +77,7 @@ export function lakeGround(s: number, u: number, h0: number): Ground {
     gy: dS * sn,
     rough: water ? WATER.DRAG : 0,
     grip: water ? WATER.GRIP : 1,
+    ...(water ? { turn: WATER.TURN } : {}),
     water,
     road: water ? undefined : { h: h0, k: 0, u, half: SLIP.HALF },
   };

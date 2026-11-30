@@ -216,8 +216,10 @@ Lanterns, lanes and avenues.
       - **The lake** (`LAKE`): level with the lake cities' water (12.4 m under the street's datum),
         2.4 km long past the slipway's foot and 1.64 km across, the quay across the foot with gold
         lamps, dim gold buoys along its far edges, which hold you (flowed along, like walls).
-        - On the water the tyres find half their grip (`WATER.GRIP`, `Ground.grip`) and a little
-          drag: the nose turns as ever but the car slides, a skim. No road holds you.
+        - On the water a skim: 80% of the grip (`WATER.GRIP`, `Ground.grip`) and a little drag,
+          but the turn 1.8 times quicker and sharper (`WATER.TURN`, `Ground.turn`: steering, yaw
+          and the carve alike; 2026-11-30: "make ship turn faster when on the water lake"). No
+          road holds you.
         - Spray streams off the car (more with speed); a ring spreads behind you every 5 m
           (`RIPPLE`); the rain falls round the camera and dimples the water; the storm's light is
           darker and its fog closes in teal as you go down the slipway (`storm`).
