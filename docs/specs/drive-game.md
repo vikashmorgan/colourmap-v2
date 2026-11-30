@@ -378,6 +378,12 @@ easing in quickly and out slowly. A hit on a wall gives a brief soft pulse of th
 Pure: lib/art/g-force.ts; drawn by components/drive/vintage-pass.ts, one pass after the bloom,
 skipped when nothing shows.
 
+**The lens in a turn** (every world, 2026-11-30: "add a slight lens blur when u turn"): the picture
+smears a little sideways the way you turn, nothing at its middle and most at its edges, with a
+faint red and blue fringe like a lens. From the body's turn rate (none under 0.12 rad/s, full at
+1.1 rad/s, `LENS` in lib/art/g-force.ts), easing in and out over about a fifth of a second; off in
+the menus' preview. In the same pass as the G mask.
+
 **Oncoming motes**: the Coast Road piece's motes, exactly as they look there, in every world, in each
 world's palette (salt white, earth, red-brown grit, cold night). Density and streak length grow
 with speed and boost.

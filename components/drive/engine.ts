@@ -97,10 +97,11 @@ import {
 } from '@/lib/art/drive-shaders';
 import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
-import { easeMask, gMask } from '@/lib/art/g-force';
+import { easeLens, easeMask, gMask, lensBlur } from '@/lib/art/g-force';
 import { newShiftWatch, ringFor, watchShift } from '@/lib/art/gear-rings';
 import { MARS_TERRAIN, marsHeight } from '@/lib/art/mars';
 import { ATTACKS, type AttackId } from '@/lib/art/mars-attacks';
+import { rainAmount } from '@/lib/art/neon-rain';
 import {
   MOODS,
   RING_STEP,
@@ -227,6 +228,7 @@ import { GatesView, tickGates } from './gates-view';
 import { buildLakeView, type LakeView } from './lake-view';
 import { type AttackHud, type Marker, MarsRun, type MarsWhere, type MissionHud } from './mars-run';
 import { buildMarsView, type MarsView } from './mars-view';
+import { buildNeonRain, type NeonRain } from './neon-rain-view';
 import { buildSaltView, type SaltView } from './salt-view';
 import { ShiftRings } from './shift-rings';
 import { makeStageFire } from './stage-fire';
@@ -606,6 +608,7 @@ export class DriveEngine {
   /** The last touches: the G-force mask (every world), Mars's photograph edges, old film, the TV. */
   private vintagePass = makeVintagePass();
   private gLevel = 0;
+  private lensLevel = 0;
   private hitAt = -99;
   private hitPower = 0;
   private scraping = false;
@@ -626,6 +629,8 @@ export class DriveEngine {
   private splash = new Puffs(false, true);
   /* The lake behind Chinatown Run's start (lib/art/chinatown-lake.ts). */
   private lakeView: LakeView | null = null;
+  /** Chinatown's rain round the camera (lib/art/neon-rain.ts). */
+  private rain: NeonRain | null = null;
   private lakeRun: LakeRun = newLakeRun();
   private ripples: RippleTrail = newRipples();
   private woke: (number | null)[] = [null, null];
@@ -956,6 +961,7 @@ export class DriveEngine {
     }
     this.enterMars();
     this.enterLake();
+    this.enterRain();
     this.scene.add(this.view.group);
     if (this.gates) this.gates.dispose();
     // On Mars the gates stand on the dunes.
@@ -980,6 +986,27 @@ export class DriveEngine {
     this.bloom.radius = night ? 0.5 : 0.448;
     this.scene.fog = new THREE.FogExp2(0x000000, 0);
     this.spawn();
+  }
+
+  /** Chinatown's rain: built on Chinatown Run, gone elsewhere. */
+  private enterRain() {
+    if (this.rain) {
+      this.scene.remove(this.rain.group);
+      this.rain.dispose();
+      this.rain = null;
+    }
+    if (this.cfg.id !== 'chinatown') return;
+    this.rain = buildNeonRain();
+    this.scene.add(this.rain.group);
+  }
+
+  /** Whether the camera is under a roof (Undertown, a roofed side road): no rain falls there. */
+  private covered(): boolean {
+    const tr = this.trackWorld?.track;
+    if (!tr) return false;
+    if (this.zone() === 'undertown') return true;
+    const road = onSideRoad(tr, this.s, this.u, this.vehicle.z);
+    return !!road && road.roof !== null;
   }
 
   /** The lake behind Chinatown Run's start: built on the way in, taken down on the way out. */
@@ -1877,6 +1904,7 @@ export class DriveEngine {
     this.marsRun?.dispose();
     this.marsView?.dispose();
     this.lakeView?.dispose();
+    this.rain?.dispose();
     this.shiftRings.dispose();
     for (const rv of this.rivals) rv.view.dispose();
     disposeGroup(this.scene);
@@ -2296,6 +2324,16 @@ export class DriveEngine {
         });
       }
     }
+    if (this.rain) {
+      const tw = this.trackWorld;
+      this.rain.update(ox, oy, dt, {
+        cam: { x: ox, y: oy, z: camP ? camP.z : this.cam.z },
+        vel: { x: this.vehicle.vx, y: this.vehicle.vy },
+        heading: this.vehicle.h,
+        amount: this.preview ? 0.7 : rainAmount(w.wet, this.storm, this.covered()),
+        ground: (x, y) => (tw ? tw.ground(x, y).h : 0),
+      });
+    }
     this.sparks.material.uniforms.uScale.value = this.puffs.material.uniforms.uScale.value;
     (this.puffs.material.uniforms.uColour.value as THREE.Color).setRGB(...this.cfg.dust);
     this.puffs.material.uniforms.uScale.value =
@@ -2380,10 +2418,18 @@ export class DriveEngine {
     const v = this.vehicle;
     const lateral = v.air || this.preview ? 0 : speed * v.yawRate;
     this.gLevel = easeMask(this.gLevel, gMask(lateral, t - this.hitAt, this.hitPower), dt);
+    const turning = this.preview || speed < 3 ? 0 : v.yawRate;
+    this.lensLevel = easeLens(this.lensLevel, lensBlur(turning), dt);
     const mars = this.cfg.id === 'mars';
     const fx = this.marsRun?.fx() ?? { sepia: 0, glitch: 0 };
     this.vintagePass.set(
-      { vintage: mars ? 0.85 : 0, sepia: fx.sepia, glitch: fx.glitch, g: this.gLevel },
+      {
+        vintage: mars ? 0.85 : 0,
+        sepia: fx.sepia,
+        glitch: fx.glitch,
+        g: this.gLevel,
+        lens: this.lensLevel,
+      },
       t,
       this.size.w,
       this.size.h,
@@ -2633,7 +2679,8 @@ export class DriveEngine {
     u.uFocal.value = this.cam.focal;
     u.uTravel.value = this.odometer;
     u.uBlur.value = clamp(speed * dt, 0, 4);
-    u.uAmount.value = moteAmount(w, clamp(speed / top, 0, 1.5), boost);
+    // In Chinatown the rain falls for real (neon-rain-view): the oncoming motes only a hint.
+    u.uAmount.value = moteAmount(w, clamp(speed / top, 0, 1.5), boost) * (this.rain ? 0.35 : 1);
     u.uLen.value = w.length * (1 + 0.3 * boost);
     u.uWid.value = w.width;
     u.uBelow.value = w.below;

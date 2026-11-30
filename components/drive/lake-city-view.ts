@@ -10,14 +10,22 @@ import { LAKE_CITY, type LakeTower, lakeTowers } from '@/lib/art/lake-city';
 
 export type V3 = [number, number, number];
 
-/** The city's lights (linear, bright): warm gold, lantern red, jade, violet. */
+/** The city's lights (linear, bright), all warm (2026-11-30: "make that city in distance above
+ * water warm and glowing not grey buildings"): gold, amber, lantern red, rose. */
 const CITY_TONES: V3[] = [
-  [1.5, 1.0, 0.45],
-  [1.6, 0.3, 0.12],
-  [0.4, 1.3, 0.8],
-  [0.9, 0.5, 1.6],
+  [1.6, 1.05, 0.45],
+  [1.7, 0.6, 0.18],
+  [1.6, 0.28, 0.1],
+  [1.5, 0.7, 0.5],
 ];
-const BODY: V3 = [0.012, 0.01, 0.018];
+/** The towers' faces: lit warm from the water and the streets at their foot, dark amber at the top
+ * (never grey). */
+const BODY_FOOT: V3 = [0.26, 0.09, 0.03];
+const BODY_TOP: V3 = [0.045, 0.018, 0.014];
+/** Lit windows: the share of them, and how bright. */
+const WINDOWS = { LIT: 0.78, GLOW: 0.85 } as const;
+/** The glow over the city: a warm haze of its light rising this high (m) from the water. */
+export const CITY_GLOW = { HIGH: 320, FOOT: [0.42, 0.16, 0.05] as V3 };
 /** The mirror's share of the light. */
 const MIRROR = 0.38;
 
@@ -25,10 +33,15 @@ class Mesh {
   pos: number[] = [];
   col: number[] = [];
   quad(a: V3, b: V3, c: V3, d: V3, col: V3) {
-    for (const p of [a, b, c, a, c, d]) {
+    this.shade(a, b, c, d, col, col);
+  }
+  /** A quad whose first edge (a b) is `lo` and far edge (c d) `hi`. */
+  shade(a: V3, b: V3, c: V3, d: V3, lo: V3, hi: V3) {
+    const cs = [lo, lo, hi, lo, hi, hi];
+    [a, b, c, a, c, d].forEach((p, i) => {
       this.pos.push(p[0], p[1], p[2]);
-      this.col.push(col[0], col[1], col[2]);
-    }
+      this.col.push(cs[i][0], cs[i][1], cs[i][2]);
+    });
   }
   geometry() {
     const g = new THREE.BufferGeometry();
@@ -71,7 +84,17 @@ function tower(
     for (let j = 0; j < 4; j++) {
       const [a0, b0] = corners[j];
       const [a1, b1] = corners[(j + 1) % 4];
-      body.quad(P(a0, b0, H(0)), P(a1, b1, H(0)), P(a1, b1, H(t.h)), P(a0, b0, H(t.h)), BODY);
+      // Warm at the foot, fading to dark amber by a tall tower's top.
+      const up = Math.min(1, 60 / t.h);
+      const top: V3 = BODY_TOP.map((c, n) => c + (BODY_FOOT[n] - c) * (1 - up) * 0.15) as V3;
+      body.shade(
+        P(a0, b0, H(0)),
+        P(a1, b1, H(0)),
+        P(a1, b1, H(t.h)),
+        P(a0, b0, H(t.h)),
+        dim(BODY_FOOT),
+        dim(top),
+      );
       // Floors every 4.2 m: lit bands, broken into lit and dark windows, a hair off the face.
       const out = 0.15;
       const na = (b1 - b0) / (Math.hypot(a1 - a0, b1 - b0) || 1);
@@ -80,7 +103,7 @@ function tower(
       for (let f = 1; f < floors; f++) {
         const seg = 4;
         for (let q = 0; q < seg; q++) {
-          if (hash(i * 977 + j * 131 + f * 17 + q) < 0.42) continue;
+          if (hash(i * 977 + j * 131 + f * 17 + q) > WINDOWS.LIT) continue;
           const u0 = q / seg + 0.04;
           const u1 = (q + 1) / seg - 0.04;
           const A = (u: number): [number, number] => [
@@ -97,7 +120,7 @@ function tower(
             P(qa, qb, H(z0)),
             P(qa, qb, H(z1)),
             P(pa, pb, H(z1)),
-            dim(warm, 0.55),
+            dim(warm, WINDOWS.GLOW),
           );
         }
       }
@@ -108,7 +131,7 @@ function tower(
       P(corners[1][0], corners[1][1], H(t.h)),
       P(corners[2][0], corners[2][1], H(t.h)),
       P(corners[3][0], corners[3][1], H(t.h)),
-      BODY,
+      dim(BODY_TOP),
     );
     if (t.crown) {
       for (let j = 0; j < 4; j++) {
@@ -133,6 +156,24 @@ function tower(
       );
     }
   }
+}
+
+let glowMat: THREE.MeshBasicMaterial | null = null;
+/** The haze's material: additive, unfogged, shared by every city (never disposed with one). */
+function glowMaterial(): THREE.MeshBasicMaterial {
+  if (!glowMat) {
+    glowMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+      toneMapped: false,
+    });
+    glowMat.userData.shared = true;
+  }
+  return glowMat;
 }
 
 /**
@@ -168,6 +209,33 @@ export function buildLakeCity(
     tower(t, i, P, b, l, opts.tones);
   });
   g.add(new THREE.Mesh(b.geometry(), body), new THREE.Mesh(l.geometry(), lit));
+  // The glow over it: the city's light in the haze, warm at the water, gone by CITY_GLOW.HIGH, and
+  // its mirror down into the lake.
+  const glow = new Mesh();
+  const { FAR: gFar, LENGTH: gLen, LEVEL: gL } = LAKE_CITY;
+  const gA = gLen * 0.6;
+  const off: V3 = [0, 0, 0];
+  for (const bb of [gFar * 0.55, gFar * 0.85]) {
+    glow.shade(
+      P(-gA, bb, gL),
+      P(gA, bb, gL),
+      P(gA, bb, gL + CITY_GLOW.HIGH),
+      P(-gA, bb, gL + CITY_GLOW.HIGH),
+      CITY_GLOW.FOOT,
+      off,
+    );
+    glow.shade(
+      P(-gA, bb, gL),
+      P(gA, bb, gL),
+      P(gA, bb, gL - CITY_GLOW.HIGH * 0.4),
+      P(-gA, bb, gL - CITY_GLOW.HIGH * 0.4),
+      CITY_GLOW.FOOT.map((c) => c * MIRROR) as V3,
+      off,
+    );
+  }
+  const haze = new THREE.Mesh(glow.geometry(), glowMaterial());
+  haze.renderOrder = 3;
+  g.add(haze);
   if (opts.water === false) return g;
   // The water: a broad sheet from the near shore to past the far one.
   const w = new Mesh();

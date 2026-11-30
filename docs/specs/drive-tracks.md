@@ -377,6 +377,26 @@ Lanterns, lanes and avenues.
       - On top you look out over the plain and the lake to the city; flipped under in Undertown it
         hangs over your head, city and reflection changing places.
       - The lake arcade (below) looks out over the same lake on the left, to a city of its own.
+- [x] **The far cities glow warm** (2026-11-30: "make that city in distance above water warm and
+      glowing not grey buildings"). `components/drive/lake-city-view.ts`, for every lake city (past
+      Undertown, the arcades, the overlooks) and Water City on the lake.
+      - The towers' faces are warm amber, lit from the water and the streets at their foot and
+        darkening toward their tops, never grey; drawn unfogged, so far off they still glow.
+      - Their lights are all warm (gold, amber, lantern red, rose; Water City keeps one aqua), and
+        78% of the windows are lit, brighter than before.
+      - A warm haze of the city's light rises 320 m over each skyline (additive, two layers) and
+        lies mirrored in the lake under it.
+- [x] **The rain** (2026-11-30: "make rain more esthetic. in chinatown"). `lib/art/neon-rain.ts`
+      (pure, tested), `components/drive/neon-rain-view.ts`.
+      - It falls in the world round the camera now (4,200 drops in a 64 m box, 30 m high), not
+        only as the oncoming motes (those stay at a third, a hint of speed).
+      - Each drop slants a little in the wind and is streaked by how fast it passes you: short
+        when still, long lines rushing by flat out (never past 5 m); bright at its head, fading to
+        nothing along its tail.
+      - Most are silver; 12% neon pink, 11% cyan, 9% lantern gold, as if catching the signs.
+      - Splashes flick up off the road ahead of you and are gone in a fifth of a second.
+      - A steady rain always on Chinatown Run, heavier in the Rain weather and out on the lake's
+        storm (it replaces the lake's own grey lines); none under a roof (Undertown, the deep way).
 - [x] **The lake arcade** (2026-11-24: "also in main china road add a whole part left that is
       below the buildings in a whole area with a wider view to the left").
       `lib/art/chinatown-vista.ts` (pure, tested).

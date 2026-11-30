@@ -31,12 +31,12 @@ import {
 } from '@/lib/art/chinatown-lake';
 import { buildLakeCity, type V3 } from './lake-city-view';
 
-/** Water City's lights on the far shore: teal, deep blue, gold, pale aqua. */
+/** Water City's lights on the far shore, warm with one cool accent: gold, amber, rose, aqua. */
 export const WATER_TONES: V3[] = [
   [1.6, 1.15, 0.45],
-  [0.25, 1.1, 1.3],
-  [0.35, 0.55, 1.6],
-  [0.7, 1.4, 1.3],
+  [1.7, 0.62, 0.2],
+  [1.5, 0.75, 0.5],
+  [0.5, 1.2, 1.1],
 ];
 
 /** The far shore's city: laid as the lake cities are, its anchor this far behind the start. */
@@ -142,6 +142,8 @@ export interface LakeFrame {
   aim: { s: number; u: number }[];
   /** How much of the storm is about you (0 on the street, 1 out on the lake). */
   storm: number;
+  /** Draw the lake's own grey rain lines (off: Chinatown's rain falls here). */
+  ownRain?: boolean;
 }
 
 export interface LakeView {
@@ -294,9 +296,16 @@ export function buildLakeView(x0: number, y0: number, h0: number): LakeView {
   }
 
   /* Water City on the far shore, mirrored in the lake. */
-  const cityBody = own(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const cityBody = own(
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }),
+  );
   const cityLit = own(
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }),
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      fog: false,
+    }),
   );
   const city = buildLakeCity(CITY_SEED, h0 + Math.PI / 2, waterMat, cityBody, cityLit, 1, 0, {
     tones: WATER_TONES,
@@ -507,8 +516,9 @@ export function buildLakeView(x0: number, y0: number, h0: number): LakeView {
       flesh.instanceMatrix.needsUpdate = true;
       spots.instanceMatrix.needsUpdate = true;
 
-      // The rain round the camera, heavier out on the lake.
-      rain.visible = f.storm > 0.02;
+      // The rain round the camera, heavier out on the lake: Chinatown's own rain falls here now
+      // (components/drive/neon-rain-view.ts, heavier with the storm), so these lines only if asked.
+      rain.visible = !!f.ownRain && f.storm > 0.02;
       rainMat.opacity = 0.32 * f.storm;
       if (rain.visible) {
         const fall = RAIN.FALL * dt;

@@ -721,11 +721,17 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     side: THREE.DoubleSide,
   });
   // The lake city past Undertown (lib/art/lake-city.ts): its towers dark, their lights bright.
-  const cityBody = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  // Unfogged, so far off they glow warm rather than fading grey.
+  const cityBody = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
   const cityLit = new THREE.MeshBasicMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
     toneMapped: false,
+    fog: false,
   });
   const lakes = new Map<string, { group: THREE.Group; x: number; y: number }>();
   const lakeCities = theme === 'chinatown' && !!def.under;
