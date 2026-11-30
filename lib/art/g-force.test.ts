@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { easeMask, G_FROM, G_FULL, G_MAX, gMask, HIT_PULSE, hitMask, turnMask } from './g-force';
+import {
+  easeLens,
+  easeMask,
+  G_FROM,
+  G_FULL,
+  G_MAX,
+  gMask,
+  HIT_PULSE,
+  hitMask,
+  LENS,
+  lensBlur,
+  turnMask,
+} from './g-force';
 
 describe('the G-force mask', () => {
   it('stays off in gentle turns and grows to its most in hard ones, either way', () => {
@@ -40,5 +52,22 @@ describe('the G-force mask', () => {
     for (let i = 0; i < 600; i++) m = easeMask(m, 0.5, 1 / 60);
     expect(m).toBeLessThanOrEqual(0.5);
     expect(m).toBeCloseTo(0.5, 3);
+  });
+});
+
+describe('the lens in a turn (2026-11-30: "a slight lens blur when u turn")', () => {
+  it('is nothing going straight, signed with the turn, and slight at most', () => {
+    expect(lensBlur(0)).toBe(0);
+    expect(lensBlur(0.05)).toBe(0);
+    expect(lensBlur(0.6)).toBeGreaterThan(0);
+    expect(lensBlur(-0.6)).toBeCloseTo(-lensBlur(0.6));
+    expect(lensBlur(5)).toBeCloseTo(LENS.MAX);
+  });
+
+  it('eases toward the turn without overshooting', () => {
+    const a = easeLens(0, 0.5, 1 / 60);
+    expect(a).toBeGreaterThan(0);
+    expect(a).toBeLessThan(0.5);
+    expect(easeLens(0.5, 0.5, 1)).toBeCloseTo(0.5);
   });
 });

@@ -43,3 +43,19 @@ export function easeMask(current: number, target: number, dt: number): number {
   const rate = target > current ? 4 : 1.8;
   return current + (target - current) * (1 - Math.exp(-rate * dt));
 }
+
+/**
+ * The lens in a turn (2026-11-30: "add a slight lens blur when u turn"): the picture smears a
+ * little sideways the way you turn, most at its edges, with a faint colour fringe. From the body's
+ * turn rate (rad/s, + left), signed; begins at LENS.FROM, full by LENS.FULL, never past LENS.MAX.
+ */
+export const LENS = { FROM: 0.12, FULL: 1.1, MAX: 0.6, RATE: 5 } as const;
+
+export function lensBlur(yawRate: number): number {
+  return Math.sign(yawRate) * LENS.MAX * smooth(LENS.FROM, LENS.FULL, Math.abs(yawRate));
+}
+
+/** Eases the lens toward its target (LENS.RATE per second), either way. */
+export function easeLens(current: number, target: number, dt: number): number {
+  return current + (target - current) * (1 - Math.exp(-LENS.RATE * dt));
+}

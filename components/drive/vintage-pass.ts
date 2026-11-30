@@ -4,6 +4,8 @@
  *
  * - The G-force mask (every world): the edges darken and blur a little with a hard turn, and
  *   pulse softly on a hit (lib/art/g-force.ts).
+ * - The lens in a turn (every world, 2026-11-30): a slight sideways smear the way you turn, most at
+ *   the edges, with a faint colour fringe.
  * - Mars's old photograph: rounded dark-brown edges with a soft blur (2026-11-23: "the whole
  *   screen should have some darker brown blur on edges rounded. like old photographs").
  * - Old film (Mars, through the fire tunnels): sepia, beige highlights, a little contrast and a
@@ -26,6 +28,8 @@ export interface VintageLevels {
   glitch: number;
   /** The G-force mask. */
   g: number;
+  /** The lens in a turn, signed with it (+ left; lib/art/g-force.ts `lensBlur`). */
+  lens?: number;
 }
 
 const FRAGMENT = /* glsl */ `
@@ -36,6 +40,7 @@ uniform float uVintage;
 uniform float uSepia;
 uniform float uGlitch;
 uniform float uG;
+uniform float uLens;
 varying vec2 vUv;
 
 float hash(vec2 p) {
@@ -60,6 +65,23 @@ void main() {
     uv.x += drift * 0.006 * uGlitch;
   }
   vec3 col = texture2D(tDiffuse, uv).rgb;
+
+  // The lens in a turn: a slight smear sideways the way you turn, nothing at the middle, most at the
+  // edges, its red and blue parting a hair (a lens's fringe).
+  if (abs(uLens) > 0.003) {
+    float edge = smoothstep(0.08, 0.75, length((vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0)));
+    float amt = uLens * edge;
+    vec2 dir = vec2(-1.0, 0.0) * amt * 0.012;
+    vec3 acc = col;
+    for (int i = 1; i <= 5; i++) {
+      float k = float(i) / 5.0;
+      acc += texture2D(tDiffuse, uv + dir * k).rgb;
+    }
+    col = acc / 6.0;
+    float fr = abs(amt) * 0.0025;
+    col.r = mix(col.r, texture2D(tDiffuse, uv + vec2(fr, 0.0)).r, 0.5);
+    col.b = mix(col.b, texture2D(tDiffuse, uv - vec2(fr, 0.0)).b, 0.5);
+  }
 
   // Edges: the brown photograph and the G mask share one rounded frame, blurred toward the middle.
   float edgeV = smoothstep(0.15, 1.0, frame(vUv, 0.0, 0.42)) * uVintage;
@@ -112,6 +134,7 @@ export function makeVintagePass(): ShaderPass & {
       uSepia: { value: 0 },
       uGlitch: { value: 0 },
       uG: { value: 0 },
+      uLens: { value: 0 },
     },
     vertexShader: `
     varying vec2 vUv;
@@ -127,9 +150,15 @@ export function makeVintagePass(): ShaderPass & {
     u.uSepia.value = l.sepia;
     u.uGlitch.value = l.glitch;
     u.uG.value = l.g;
+    u.uLens.value = l.lens ?? 0;
     u.uTime.value = t;
     (u.uRes.value as THREE.Vector2).set(w, h);
-    pass.enabled = l.vintage > 0.001 || l.sepia > 0.001 || l.glitch > 0.001 || l.g > 0.003;
+    pass.enabled =
+      l.vintage > 0.001 ||
+      l.sepia > 0.001 ||
+      l.glitch > 0.001 ||
+      l.g > 0.003 ||
+      Math.abs(l.lens ?? 0) > 0.003;
   };
   pass.enabled = false;
   return pass;
