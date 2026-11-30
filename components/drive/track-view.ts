@@ -85,6 +85,39 @@ const AHEAD = 1500;
 const BEHIND = 160;
 const ROW = 2;
 
+/**
+ * The deep way's windows onto the sea (2026-11-30: "make that square tunnel have windows to the sea
+ * or be open to the sea and be more esthetic"): its outer wall opens between a low sill and a
+ * lintel, lacquer mullions every EVERY m with a gold line down each, and beyond the glass the sea:
+ * a wall of water OUT m off, DEEP m under the floor to UP m over the roof, dark at the bottom and lit
+ * toward the surface overhead. In the flooded way the sill is barely over the water, the mullions
+ * far apart, and the water runs on out to the sea.
+ */
+export const SEA_WIN = {
+  SILL: 0.9,
+  FLOOD_SILL: 0.25,
+  LINTEL: 0.7,
+  EVERY: 8,
+  EVERY_FLOOD: 24,
+  MULLION: 0.5,
+  OUT: 34,
+  DEEP: 6,
+  UP: 3,
+} as const;
+/** The water's light from the bed to the surface. */
+const SEA_TONES: V3[] = [
+  [0.0, 0.01, 0.035],
+  [0.0, 0.03, 0.08],
+  [0.005, 0.07, 0.15],
+  [0.02, 0.15, 0.24],
+  [0.06, 0.3, 0.36],
+  [0.18, 0.55, 0.55],
+];
+const SEA_BED: V3 = [0.01, 0.025, 0.04];
+const SEA_SURFACE: V3 = [0.22, 0.6, 0.6];
+const SEA_SURFACE_FAR: V3 = [0.06, 0.28, 0.34];
+const SEA_GOLD: V3 = [1.3, 0.85, 0.3];
+
 type V3 = [number, number, number];
 const lin = (r: number, g: number, b: number): V3 => [r ** 2.2, g ** 2.2, b ** 2.2];
 
@@ -1339,6 +1372,12 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         roof: V3[][];
         top: V3[][];
         under: V3[][];
+        /** The deep way's windows onto the sea: the lintel over them, and the sea beyond (its far
+         * wall of water, its bed and the surface overhead). */
+        lintel: V3[][];
+        sea: V3[][];
+        seaBed: V3[][];
+        seaTop: V3[][];
       }
       const lacquer = lin(0.3, 0.04, 0.03);
       const dark = lin(0.05, 0.012, 0.01);
@@ -1365,7 +1404,26 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
             st.inner.map((r) => [...r].reverse()),
             paint(st.inner, lacquer),
           );
-          grid(ground, st.outer, paint(st.outer, lacquer));
+          if (st.outer.length > 1) grid(ground, st.outer, paint(st.outer, lacquer));
+        }
+        if (st.lintel.length > 1) grid(ground, st.lintel, paint(st.lintel, lacquer));
+        if (st.sea.length > 1) {
+          // The water beyond the glass: deep at the bottom, lit toward the surface.
+          grid(
+            glow,
+            st.sea,
+            st.sea.map((r) => r.map((_, j) => SEA_TONES[j] ?? SEA_TONES[SEA_TONES.length - 1])),
+          );
+          grid(
+            flood ? water : glow,
+            st.seaBed,
+            paint(st.seaBed, flood ? lin(0.03, 0.08, 0.14) : SEA_BED),
+          );
+          grid(
+            glow,
+            st.seaTop.map((r) => [...r].reverse()),
+            st.seaTop.map((r) => r.map((_, j) => (j === 0 ? SEA_SURFACE_FAR : SEA_SURFACE))),
+          );
         }
         if (st.roof.length > 1) {
           grid(
@@ -1390,14 +1448,28 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           const uOut = r.c + r.w;
           if (uOut - uIn < 0.5) continue;
           const flood = r.id === 'deep' && deepChamber(s)?.id === 'flood';
-          const key = `${r.id}:${r.joined ? 'joined' : flood ? 'flood' : 'apart'}`;
+          // Under its roof, the deep way looks out on the sea (2026-11-30).
+          const sea = r.id === 'deep' && r.roof !== null && !r.joined;
+          const key = `${r.id}:${r.joined ? 'joined' : flood ? 'flood' : sea ? 'sea' : 'apart'}`;
           const was = keyOf.get(r.id);
           if (was && was !== key) flush(was);
           keyOf.set(r.id, key);
           seen.add(r.id);
           let st = strips.get(key);
           if (!st) {
-            st = { floor: [], fc: [], inner: [], outer: [], roof: [], top: [], under: [] };
+            st = {
+              floor: [],
+              fc: [],
+              inner: [],
+              outer: [],
+              roof: [],
+              top: [],
+              under: [],
+              lintel: [],
+              sea: [],
+              seaBed: [],
+              seaTop: [],
+            };
             strips.set(key, st);
           }
           const at = (u: number, z: number): V3 => {
@@ -1420,7 +1492,40 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           const up = r.roof ?? (r.id === 'high' ? 1.1 : 1.2);
           const down = r.id === 'high' ? 0.9 : flood ? 3 : 0.4;
           st.inner.push([at(uIn, r.z + up), at(uIn, r.z - down)]);
-          st.outer.push([at(uOut, r.z + up), at(uOut, r.z - down)]);
+          if (sea && r.roof !== null) {
+            // A low sill (in the flood barely over the water), a lintel under the roof, and
+            // between them nothing but the view.
+            const sill = flood ? SEA_WIN.FLOOD_SILL : SEA_WIN.SILL;
+            st.outer.push([at(uOut, r.z + sill), at(uOut, r.z - down)]);
+            st.lintel.push([at(uOut, r.z + r.roof), at(uOut, r.z + r.roof - SEA_WIN.LINTEL)]);
+            const far = uOut + SEA_WIN.OUT;
+            const zb = r.z - SEA_WIN.DEEP;
+            const zt = r.z + r.roof + SEA_WIN.UP;
+            st.sea.push(
+              SEA_TONES.map((_, j) => at(far, zb + ((zt - zb) * j) / (SEA_TONES.length - 1))),
+            );
+            st.seaBed.push([at(uOut, flood ? r.z + 0.05 : zb), at(far, flood ? r.z + 0.05 : zb)]);
+            st.seaTop.push([at(far, zt), at(uOut, zt)]);
+            // The window frames: a lacquer mullion every SEA_WIN.EVERY m (wider apart in the flood,
+            // open to the sea), a line of gold down its face.
+            const every = flood ? SEA_WIN.EVERY_FLOOD : SEA_WIN.EVERY;
+            if (Math.floor(s / every) !== Math.floor((s - ROW) / every)) {
+              const m = SEA_WIN.MULLION / 2;
+              const P = (ds: number, z2: number): V3 => {
+                const p = pointAt(track, s + ds, uOut - 0.05);
+                return local(ax, ay, p.x, p.y, z2);
+              };
+              const z0 = r.z + sill;
+              const z1 = r.z + r.roof - SEA_WIN.LINTEL;
+              ground.quad(P(-m, z0), P(m, z0), P(m, z1), P(-m, z1), [0, 1, 0], lacquer);
+              const g = 0.05;
+              const Q = (ds: number, z2: number): V3 => {
+                const p = pointAt(track, s + ds, uOut - 0.1);
+                return local(ax, ay, p.x, p.y, z2);
+              };
+              glow.quad(Q(-g, z0), Q(g, z0), Q(g, z1), Q(-g, z1), [0, 1, 0], SEA_GOLD);
+            }
+          } else st.outer.push([at(uOut, r.z + up), at(uOut, r.z - down)]);
           if (r.roof !== null) {
             st.roof.push([uIn, (uIn + uOut) / 2, uOut].map((u) => at(u, r.z + r.roof!)));
             st.top.push(

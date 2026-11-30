@@ -285,6 +285,11 @@ export const CATEGORIES: Category[] = [
         'Rings of fire',
         'Burning rings standing over the road; through one, a surge, and it flares as you pass.',
       ),
+      v(
+        'neontunnels',
+        'Neon tunnels',
+        'Ribbed tubes of magenta neon arches over the road, pink rails down the walls, a blue line and pools of light down the floor.',
+      ),
       // 2026-11-24: "a whole side road … another side road that goes high … a tunnel u can enter
       // on the left". The roads are lib/art/chinatown-roads.ts; this dresses them.
       v(
@@ -466,6 +471,7 @@ const DRESS: Record<string, [CategoryId, string][]> = {
     ['chinatown', 'blasts'],
     ['chinatown', 'firerings'],
     ['chinatown', 'sideroads'],
+    ['chinatown', 'neontunnels'],
   ],
   neon: [PASSAGE, ['neon', 'blades'], ['neon', 'bridges'], ['neon', 'traffic'], ['neon', 'jumps']],
   symphony: [

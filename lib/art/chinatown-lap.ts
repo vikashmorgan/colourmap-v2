@@ -161,6 +161,26 @@ export const LAP_RINGS: readonly (readonly [number, number])[] = [
 /** A ring's radius and its middle's height over the road (its foot just clear of the road). */
 export const FIRE_RING = { R: 6.4, LIFT: 6.9 } as const;
 
+/**
+ * The neon tunnels [from, to] (m into the lap; 2026-11-30: "neon tunnels from inspis i downloaded",
+ * a ribbed tube of magenta rings with a blue light down its floor): arches of neon every
+ * NEON_TUNNEL.EVERY m springing just past both edges, pink rails along the walls, a violet spine
+ * along the crown, and a blue line with pools of light down the middle of the road. One in the
+ * opening lanes, one on the way home.
+ */
+export const LAP_NEON_TUNNELS: readonly (readonly [number, number])[] = [
+  [600, 950],
+  [21420, 21860],
+];
+/** Arches every EVERY m, their radius OVER m past the road's half-width (centred on the road). */
+export const NEON_TUNNEL = { EVERY: 5, OVER: 1.2, POOL: 15 } as const;
+
+/** Whether a neon tunnel runs within w of s. */
+export function inNeonTunnel(s: number, w = 0): boolean {
+  const x = lapX(s);
+  return LAP_NEON_TUNNELS.some(([a, b]) => x > a - w && x < b + w);
+}
+
 /* ── Reading the lap ───────────────────────────────────────── */
 
 /** Metres into the lap. */
@@ -273,11 +293,13 @@ export function fireRingThrough(
 export function nearSpectacle(s: number, w: number): boolean {
   const x = lapX(s);
   if (LAP_RINGS.some(([r]) => Math.abs(x - r) < w)) return true;
+  if (inNeonTunnel(s, w)) return true;
   return LAP_FIRE_ROWS.some(([a, b]) => x > a - w && x < b + w);
 }
 
-/** Whether a ring of fire stands within w of s. */
+/** Whether a ring of fire stands within w of s, or a neon tunnel runs there (nothing hangs across
+ * the road through either). */
 export function nearRing(s: number, w: number): boolean {
   const x = lapX(s);
-  return LAP_RINGS.some(([r]) => Math.abs(x - r) < w);
+  return LAP_RINGS.some(([r]) => Math.abs(x - r) < w) || inNeonTunnel(s, w);
 }
