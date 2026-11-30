@@ -189,6 +189,14 @@ Lanterns, lanes and avenues.
             roof.
         - **The way out.** Up through a second arch and out onto the street 2 km into the next lap.
           The arches sit at its mouths; between them it is roofed.
+        - **Windows onto the sea** (2026-11-30: "make that square tunnel have windows to the sea or
+          be open to the sea and be more esthetic"; `SEA_WIN` in components/drive/track-view.ts).
+          Under its roof the outer wall opens between a low sill (0.9 m) and a lintel: lacquer
+          mullions every 8 m, a gold line down each, and beyond them the sea, a wall of water 34 m
+          off, dark at the bed and lit toward the surface overhead, plankton lights drifting in it
+          and now and then a pink jellyfish. In the flooded way the sill is barely over the water
+          (0.25 m), the mullions 24 m apart, and the water runs on out to the sea. The wall still
+          holds you where it stood.
       - **Physics** (`lib/art/track.ts`, `TrackDef.roads`, `onSideRoad`, `sideGround`):
         - Each road is a real surface. Where its floor runs over or under other ground, the body's
           height picks it: more than 4 m under a road's floor, you are not on it (`SIDE_PICK`).
@@ -377,6 +385,14 @@ Lanterns, lanes and avenues.
       - On top you look out over the plain and the lake to the city; flipped under in Undertown it
         hangs over your head, city and reflection changing places.
       - The lake arcade (below) looks out over the same lake on the left, to a city of its own.
+- [x] **The neon tunnels** (2026-11-30: "neon tunnels from inspis i downloaded": a ribbed tube of
+      magenta rings with blue light down its floor). `LAP_NEON_TUNNELS`, `NEON_TUNNEL` in
+      `lib/art/chinatown-lap.ts`; drawn as Design: Chinatown · Neon tunnels, worn by default.
+      - Two a lap: 0.6 – 0.95 km in the opening lanes, 21.42 – 21.86 km on the way home.
+      - Magenta arches every 5 m springing 1.2 m past both edges, every third brighter with a
+        violet ring inside it; pink rails low along both walls, a violet spine along the crown, a
+        blue line down the middle of the road with a pool of blue light every 15 m.
+      - Nothing hangs across the road through them (no gates, temple gates or strings of light).
 - [x] **The far cities glow warm** (2026-11-30: "make that city in distance above water warm and
       glowing not grey buildings"). `components/drive/lake-city-view.ts`, for every lake city (past
       Undertown, the arcades, the overlooks) and Water City on the lake.
@@ -442,6 +458,16 @@ Lanterns, lanes and avenues.
       - The rival furthest left on the grid goes for it; the autopilot takes it at about half the
         crests.
 - [ ] Push and crash against the shophouse walls.
+- [ ] More side roads, some of them above (2026-11-30: "side tracks more … more jumps side tracks
+      above as well"): high roads over the street with gaps to jump, on the left where the lap
+      leaves room (the furnace, 17.95 – 20.25 km) and, once side roads can run on the right, there.
+- [ ] More jumps on the street: kicker crests on the gentle bends and straights, clear of every
+      other level.
+- [ ] The lake (2026-11-30): its fires become floating red lanterns; jumps and ramps on the water;
+      a spaceship hovering over the water that you can jump over.
+- [ ] **The Fire Circuit**, a track of its own (2026-11-30: "do a whole fire circuit. with red
+      chinese lanterns flying. warm fires. fireworks. jumps between flaming towers or over flaming
+      pyres. golden light ships etc... barques. steamships and others").
 - [ ] Bridges built into the buildings and over the road, not floating.
 - [x] **Undertown** (2026-11-23: "make racetrack two sided and at the edge there is a cool twist
       edge that makes it flip and u race the other way from under … mirrored … a different decor

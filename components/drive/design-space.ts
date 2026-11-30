@@ -16,7 +16,9 @@ import {
   FIRE_ROW,
   LAP_BLASTS,
   LAP_FIRE_ROWS,
+  LAP_NEON_TUNNELS,
   LAP_RINGS,
+  NEON_TUNNEL,
   nearSpectacle,
 } from '@/lib/art/chinatown-lap';
 import { DEEP_CHAMBERS, deepChamber, type RoadId, roadStarts } from '@/lib/art/chinatown-roads';
@@ -1426,6 +1428,25 @@ function sideRoads(k: Kit, burners: Burner[], tr: Track, s0: number, s1: number)
           }
         }
     } else {
+      // The sea beyond its windows (2026-11-30): plankton lights drifting in the water, and now and
+      // then a jellyfish glowing pink (components/drive/track-view.ts SEA_WIN).
+      for (const s of every(a, b, 5)) {
+        const r = roadOf(tr, s, 'deep');
+        if (!r || r.roof === null || r.joined) continue;
+        const i = Math.round(s / 5);
+        const h1 = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+        const h2 = (Math.sin(i * 78.233) * 12543.1234) % 1;
+        const out = r.c + r.w + 5 + Math.abs(h1) * 26;
+        const up = r.z + 0.5 + Math.abs(h2) * (r.roof + 2);
+        if (i % 9 === 0) k.dot(ground(tr, s, out, up), [1.2, 0.35, 0.8], 2.6, 1.6);
+        else
+          k.dot(
+            ground(tr, s, out, up),
+            Math.abs(h2) > 0.5 ? [0.3, 0.9, 1.1] : [0.5, 1.1, 0.9],
+            1.2,
+            0.7,
+          );
+      }
       const [lanterns, dragon] = DEEP_CHAMBERS;
       // The lanterns: rows of them under the cavern's roof, down both walls and across.
       for (const s of every(
@@ -1478,6 +1499,70 @@ function sideRoads(k: Kit, burners: Burner[], tr: Track, s0: number, s1: number)
   }
 }
 
+/**
+ * Chinatown's neon tunnels (lib/art/chinatown-lap.ts LAP_NEON_TUNNELS, 2026-11-30): magenta arches
+ * every few metres, every third brighter with a violet ring inside it, pink rails along the walls,
+ * a violet spine along the crown, a blue line and pools of light down the floor. On another road
+ * (the design space's preview) one comes round every 1.6 km where the road is plain.
+ */
+function neonTunnels(k: Kit, tr: Track, s0: number, s1: number, china: boolean) {
+  const spans: [number, number][] = china
+    ? eachIn(LAP_NEON_TUNNELS, s0 - 1000, s1).map(({ s, item }) => [s, s + item[1] - item[0]])
+    : every(s0, s1, 1600, 800)
+        .filter((s) => plainSpan(tr, s, s + 300))
+        .map((s) => [s, s + 300]);
+  const pink: V3 = [1.7, 0.22, 0.75];
+  const violet: V3 = [0.9, 0.3, 1.6];
+  const blue: V3 = [0.3, 0.65, 1.8];
+  for (const [from, to] of spans) {
+    const a = Math.max(s0, from);
+    const b = Math.min(s1, to);
+    if (b <= a) continue;
+    const R = (s: number) => tr.def.half(Math.max(0, s)) + NEON_TUNNEL.OVER;
+    const arc = (s: number, r: number, t: number) => pose(tr, s, Math.cos(t) * r, Math.sin(t) * r);
+    for (const s of every(a, b, NEON_TUNNEL.EVERY)) {
+      const i = Math.round(s / NEON_TUNNEL.EVERY);
+      const r = R(s);
+      const bright = i % 3 === 0;
+      k.poly(
+        Array.from({ length: 33 }, (_, j) => arc(s, r, (Math.PI * j) / 32)),
+        false,
+        pink,
+        bright ? 1.8 : 1.1,
+      );
+      if (bright)
+        k.poly(
+          Array.from({ length: 33 }, (_, j) => arc(s, r - 0.45, (Math.PI * j) / 32)),
+          false,
+          violet,
+          0.9,
+        );
+    }
+    // Along the tube: pink rails low on both walls, a violet spine, the blue line down the floor.
+    const along = every(a, b, 3);
+    for (const t of [0.32, Math.PI - 0.32])
+      k.poly(
+        along.map((s) => arc(s, R(s) - 0.15, t)),
+        false,
+        pink,
+        1.3,
+      );
+    k.poly(
+      along.map((s) => arc(s, R(s) - 0.15, Math.PI / 2)),
+      false,
+      violet,
+      1,
+    );
+    k.poly(
+      along.map((s) => pose(tr, s, 0, 0.06)),
+      false,
+      blue,
+      2,
+    );
+    for (const s of every(a, b, NEON_TUNNEL.POOL)) k.dot(pose(tr, s, 0, 0.3), blue, 2.2, 4);
+  }
+}
+
 function spectacle(k: Kit, burners: Burner[], tr: Track, id: string, s0: number, s1: number) {
   const half = (s: number) => tr.def.half(s);
   // Chinatown Run's lap places it all (lib/art/chinatown-lap.ts); on any other road (the design
@@ -1485,6 +1570,8 @@ function spectacle(k: Kit, burners: Burner[], tr: Track, id: string, s0: number,
   const china = tr.def.id === 'chinatown';
   if (id === 'sideroads') {
     if (china) sideRoads(k, burners, tr, s0, s1);
+  } else if (id === 'neontunnels') {
+    neonTunnels(k, tr, s0, s1, china);
   } else if (id === 'firerows') {
     const rows = china
       ? eachIn(LAP_FIRE_ROWS, s0 - 2000, s1).map(({ s, item }) => ({
@@ -2558,7 +2645,11 @@ export class DesignSpace {
       edges();
     } else if (
       cat === 'chinatown' &&
-      (id === 'firerows' || id === 'blasts' || id === 'firerings' || id === 'sideroads')
+      (id === 'firerows' ||
+        id === 'blasts' ||
+        id === 'firerings' ||
+        id === 'sideroads' ||
+        id === 'neontunnels')
     ) {
       spectacle(k, burners, tr, id, s0, s1);
     } else if (cat === 'chinatown') {

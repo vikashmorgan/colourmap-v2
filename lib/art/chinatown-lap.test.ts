@@ -11,10 +11,12 @@ import {
   eachIn,
   FIRE_RING,
   fireRingThrough,
+  inNeonTunnel,
   KICK_CREST,
   LAP_BALCONY,
   LAP_BLASTS,
   LAP_FIRE_ROWS,
+  LAP_NEON_TUNNELS,
   LAP_OVERLOOK,
   LAP_RINGS,
   LAP_UNDER,
@@ -94,9 +96,10 @@ describe('the lap (2026-11-24: "make whole chinatown run much longer")', () => {
     expect(CHINA_SECTIONS[CHINA_SECTIONS.length - 1].to).toBe(CHINA_LAP);
     for (let i = 1; i < CHINA_SECTIONS.length; i++)
       expect(CHINA_SECTIONS[i].from).toBe(CHINA_SECTIONS[i - 1].to);
-    // A calm opening: no spectacle, no Undertown, nothing tilted in the first 1.6 km.
+    // A calm opening: no fire, no Undertown, nothing tilted in the first 1.6 km (only the first
+    // neon tunnel's light).
     for (let x = 0; x < 1600; x += 10) {
-      expect(nearSpectacle(x, 0)).toBe(false);
+      expect(nearSpectacle(x, 0) && !inNeonTunnel(x)).toBe(false);
       expect(CHINATOWN.under?.(x)).toBe(false);
       expect(CHINATOWN.level?.(x)).toBeLessThanOrEqual(1);
     }
@@ -391,5 +394,29 @@ describe('the views (2026-11-24: "a view over a beautiful city in the distance")
         );
         expect(Math.abs(a - (u + VISTA.FROM))).toBeGreaterThan(VISTA.LENGTH + 200);
       }
+  });
+});
+
+describe('the neon tunnels (2026-11-30: "neon tunnels from inspis i downloaded")', () => {
+  it('run in the calm stretches, clear of Undertown, the overlooks, the rings and the fire', () => {
+    for (const [a, b] of LAP_NEON_TUNNELS) {
+      expect(b).toBeGreaterThan(a + 200);
+      for (const u of LAP_UNDER) expect(b < u - 1100 || a > u + UNDER_LENGTH + 2000).toBe(true);
+      for (const [o] of LAP_OVERLOOK) expect(b < o || a > o + OVERLOOK).toBe(true);
+      for (const [r] of LAP_RINGS) expect(r < a - 50 || r > b + 50).toBe(true);
+      for (const [f0, f1] of LAP_FIRE_ROWS) expect(f1 < a || f0 > b).toBe(true);
+      expect(inNeonTunnel((a + b) / 2)).toBe(true);
+      expect(inNeonTunnel(a - 10)).toBe(false);
+      expect(inNeonTunnel(a - 10, 20)).toBe(true);
+    }
+  });
+
+  it('keeps gates and strings of light out of them', () => {
+    for (const [a, b] of LAP_NEON_TUNNELS) {
+      const ps = piecesBetween('chinatown', CHINATOWN, a - 10, b + 10);
+      for (const p of ps)
+        if (p.s > a - 5 && p.s < b + 5)
+          expect(['gate', 'temple', 'lanterns', 'lights']).not.toContain(p.kind);
+    }
   });
 });
