@@ -834,7 +834,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         : theme === 'symphony'
           ? { edge: [1.6, 1.1, 0.45], dash: [0.62, 0.42, 1.2] }
           : theme === 'neon'
-            ? { edge: [0.3, 1.3, 1.6], dash: [1.2, 0.3, 1.1] }
+            ? { edge: [0.55, 0.7, 1.8], dash: [1.2, 0.3, 1.1] }
             : { edge: [0.55, 0.85, 1.4], dash: [0.5, 0.55, 0.65] };
   function markings(
     s0: number,

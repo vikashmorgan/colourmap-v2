@@ -811,7 +811,14 @@ function board(
   // way round to whoever drives toward it on either side of the road (they were mirrored where
   // u0 was the lower: every right-hand sign and the gates' plaques).
   const [uL, uR] = u0 >= u1 ? [u0, u1] : [u1, u0];
-  const pts = [pose(tr, s, uL, h0), pose(tr, s, uR, h0), pose(tr, s, uR, h1), pose(tr, s, uL, h1)];
+  // Standing upright on one level (2026-11-30: "tilt of the hotel panels is strange … it seems to
+  // fall in diagonal"): off a twist both edges rise from the higher of the ground under them, so a
+  // sign beside a curled wall or a bank never leans; on a twist it turns with the road.
+  const twisted = (tr.def.twist?.(Math.max(0, s)) ?? 0) !== 0;
+  const base = Math.max(heightAt(tr, s, uL, true), heightAt(tr, s, uR, true));
+  const at = (u: number, h: number): V3 =>
+    twisted ? pose(tr, s, u, h) : ground(tr, s, u, base + h);
+  const pts = [at(uL, h0), at(uR, h0), at(uR, h1), at(uL, h1)];
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
@@ -1141,6 +1148,194 @@ function skyLantern(sp: Sparks, tr: Track, s: number) {
     0,
     [1, 0.42, 0.1],
   );
+}
+
+/** The ring mood the Neon District is in (the engine sets it): the inferno lights extra fire. */
+let ringMood: string | null = null;
+export function setRingMood(m: string | null) {
+  ringMood = m;
+}
+
+/**
+ * Where the Neon District's long pieces stand in each NEON_PERIOD m (between its jumps):
+ * [from, to] m. Each is laid only where the road is plain all the way.
+ */
+export const NEON_PERIOD = 3600;
+export const NEON_FIREX: readonly (readonly [number, number])[] = [
+  [370, 650],
+  [2160, 2500],
+];
+export const NEON_TUBE: readonly (readonly [number, number])[] = [[1320, 2120]];
+
+function neonSpans(
+  tr: Track,
+  list: readonly (readonly [number, number])[],
+  s0: number,
+  s1: number,
+): [number, number][] {
+  const out: [number, number][] = [];
+  for (let n = Math.floor((s0 - 1000) / NEON_PERIOD); n * NEON_PERIOD < s1; n++)
+    for (const [a, b] of list) {
+      const from = n * NEON_PERIOD + a;
+      const to = n * NEON_PERIOD + b;
+      if (to < s0 || from > s1 || from < 0) continue;
+      if (plainSpan(tr, from, to)) out.push([from, to]);
+    }
+  return out;
+}
+
+/**
+ * The fire crosses (2026-11-30): a pair of burners every 12 m down both edges, each shooting fire
+ * up and across the road so the two jets cross in an X over you, fired as you come within 45 m (a
+ * tunnel of fire opening just ahead of you); a blast beside the road every 60 m. The deeper into a
+ * row, the bigger and thicker the fire. In the inferno mood, flames stand up all along both edges.
+ */
+function fireCrosses(k: Kit, burners: Burner[], tr: Track, s0: number, s1: number) {
+  for (const [from, to] of neonSpans(tr, NEON_FIREX, s0, s1)) {
+    const a = Math.max(s0, from);
+    const b = Math.min(s1, to);
+    for (const s of every(a, b, 12)) {
+      const deep = (s - from) / (to - from);
+      const hw = tr.def.half(s);
+      for (const sd of [1, -1]) {
+        const p = pose(tr, s, sd * (hw + 0.4), 0.6);
+        burners.push(
+          burner(s, p, dir(tr, s, -sd * 0.86, 0.5, 0.1), {
+            rate: 160 + 160 * deep,
+            speed: 30,
+            life: 0.75,
+            pal: Math.round(s / 12) % 2 ? 4 : 0,
+            size: 3 + 2 * deep,
+            spread: 0.07,
+            buoy: 2,
+            drag: 0.9,
+            pop: { lead: 45, dur: 0.7 + 0.5 * deep },
+          }),
+        );
+        k.dot(p, C.warm, 1.4, 1.2);
+      }
+      if (Math.round(s / 12) % 5 === 0) {
+        const sd = Math.round(s / 60) % 2 ? 1 : -1;
+        burners.push(
+          burner(s, pose(tr, s, sd * (hw + 3), 0.5), [0, 1, 0], {
+            rate: 0,
+            speed: 0,
+            life: 0,
+            pal: 0,
+            size: 0,
+            pop: { lead: 60, dur: 0, blast: true },
+          }),
+        );
+      }
+    }
+  }
+  // The inferno: flames all along both edges while its mood holds.
+  for (const s of every(s0, s1, 16)) {
+    if (!plain(tr, s)) continue;
+    const hw = tr.def.half(s);
+    for (const sd of [1, -1])
+      burners.push(
+        burner(s, pose(tr, s, sd * (hw + 1.2), 0.3), dir(tr, s, -sd * 0.1, 1, 0), {
+          rate: 70,
+          speed: 9,
+          life: 0.8,
+          pal: 0,
+          size: 3,
+          buoy: 6,
+          gate: () => ringMood === 'inferno',
+        }),
+      );
+  }
+}
+
+/**
+ * The glass tunnel (2026-11-30, from the reference: "long tunnel really cool like inside this
+ * glass feeling"): a tube over the road from just past one edge to just past the other, a faint
+ * violet sheen of glass, violet seams along it, pink rings every 6 m (every fourth a double
+ * magenta), long pink streaks of reflected light sliding along the glass, a blue line and pools of
+ * light down the floor.
+ */
+function glassTube(k: Kit, g: THREE.Group, tr: Track, s0: number, s1: number) {
+  const pink: V3 = [1.7, 0.25, 0.8];
+  const magenta: V3 = [1.3, 0.12, 1];
+  const seam: V3 = [0.45, 0.3, 1.1];
+  const blue: V3 = [0.3, 0.6, 1.8];
+  const A0 = -0.12;
+  const A1 = Math.PI + 0.12;
+  for (const [from, to] of neonSpans(tr, NEON_TUBE, s0, s1)) {
+    const a = Math.max(s0, from);
+    const b = Math.min(s1, to);
+    if (b <= a) continue;
+    const R = (s: number) => tr.def.half(s) + 1.5;
+    const arc = (s: number, t: number, dr = 0) =>
+      pose(tr, s, Math.cos(t) * (R(s) + dr), Math.sin(t) * (R(s) + dr));
+    // The glass: a faint additive sheen over the whole tube.
+    const pos: number[] = [];
+    const N = 18;
+    for (let s = a; s < b; s += 6) {
+      const s2 = Math.min(b, s + 6);
+      for (let j = 0; j < N; j++) {
+        const t0 = A0 + ((A1 - A0) * j) / N;
+        const t1 = A0 + ((A1 - A0) * (j + 1)) / N;
+        const p = [arc(s, t0), arc(s2, t0), arc(s2, t1), arc(s, t1)];
+        for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...p[i]);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0.09, 0.04, 0.16),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const glass = new THREE.Mesh(geo, mat);
+    glass.userData.ownMaterial = true;
+    glass.frustumCulled = false;
+    g.add(glass);
+    // Rings.
+    for (const s of every(a, b, 6)) {
+      const i = Math.round(s / 6);
+      const ring = (dr: number) =>
+        Array.from({ length: 37 }, (_, j) => arc(s, A0 + ((A1 - A0) * j) / 36, dr));
+      if (i % 4 === 0) {
+        k.poly(ring(0), false, magenta, 1.8);
+        k.poly(ring(-0.4), false, pink, 1.2);
+      } else k.poly(ring(0), false, pink, 0.9);
+    }
+    // Seams along the glass.
+    const along = every(a, b, 4).concat([b]);
+    for (let j = 1; j < 12; j++) {
+      const t = A0 + ((A1 - A0) * j) / 12;
+      k.poly(
+        along.map((s) => arc(s, t, -0.05)),
+        false,
+        seam,
+        j % 3 === 0 ? 0.8 : 0.4,
+      );
+    }
+    // Streaks of reflected light sliding across the panes.
+    for (const s of every(a, b - 40, 22)) {
+      const i = Math.round(s / 22);
+      const t = 0.5 + ((i * 0.618) % 1) * 2.1;
+      const c: V3 = i % 3 ? pink : [1.4, 0.6, 1.4];
+      k.poly(
+        [0, 1, 2, 3, 4].map((q) => arc(s + q * 8, t + q * 0.05, -0.1)),
+        false,
+        c,
+        1.4,
+      );
+    }
+    // The floor's blue line and pools.
+    k.poly(
+      along.map((s) => pose(tr, s, 0, 0.06)),
+      false,
+      blue,
+      2,
+    );
+    for (const s of every(a, b, 18)) k.dot(pose(tr, s, 0, 0.3), blue, 2.4, 4.5);
+  }
 }
 
 function neon(k: Kit, g: THREE.Group, tr: Track, id: string, s0: number, s1: number) {
@@ -2654,6 +2849,9 @@ export class DesignSpace {
       spectacle(k, burners, tr, id, s0, s1);
     } else if (cat === 'chinatown') {
       chinatown(k, group, tr, id, s0, s1);
+    } else if (cat === 'neon' && (id === 'firex' || id === 'glasstube')) {
+      if (id === 'firex') fireCrosses(k, burners, tr, s0, s1);
+      else glassTube(k, group, tr, s0, s1);
     } else if (cat === 'neon') {
       neon(k, group, tr, id, s0, s1);
     } else if (cat === 'maths') {

@@ -149,7 +149,10 @@ describe('rivals', () => {
   it('are on by default and kept as stored', () => {
     expect(DEFAULT_DESIGN.rivals).toBe(true);
     expect(parseDesign('{"rivals":true}', IDS).rivals).toBe(true);
-    expect(parseDesign('{"rivals":false}', IDS).rivals).toBe(false);
+    // An older saved "off" is not kept: on until you choose (2026-11-30).
+    expect(parseDesign('{"rivals":false}', IDS).rivals).toBe(true);
+    expect(parseDesign('{"rivals":false,"rivalsChosen":true}', IDS).rivals).toBe(false);
+    expect(parseDesign('{"rivals":false,"rivalsChosen":true}', IDS).rivalsChosen).toBe(true);
     expect(parseDesign('{"rivals":"yes"}', IDS).rivals).toBe(true);
   });
 });

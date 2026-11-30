@@ -613,7 +613,7 @@ export default function DriveMenu({
                 label="Racers"
                 items={onOff('5 rivals', 'Alone')}
                 current={design.rivals ? 'on' : 'off'}
-                pick={(id) => set({ rivals: id === 'on' })}
+                pick={(id) => set({ rivals: id === 'on', rivalsChosen: true })}
               />
             </>
           )}

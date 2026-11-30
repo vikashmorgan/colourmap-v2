@@ -86,7 +86,8 @@ const CT_TONE_RGB: Rgb[] = CT_TONES.map(({ ink, bg }) => {
  * magenta, cyan, amber, violet; 2026-11-19: "make neon colours more inspired by the neon in City"). */
 export const NEON_DISTRICT: Rgb[] = [
   [1, 0.28, 0.78],
-  [0.22, 0.92, 1],
+  // Electric blue rather than the City's cyan (2026-11-30: "there is too much green in neon").
+  [0.3, 0.52, 1],
   [1, 0.64, 0.22],
   [0.6, 0.4, 1],
 ];
@@ -98,7 +99,7 @@ export const NEON_DISTRICT: Rgb[] = [
  * (each light keeps its place along them by its own hue, so the variety stays), until a ring of
  * another mood.
  */
-export type RingMood = 'gold' | 'fire' | 'neon';
+export type RingMood = 'gold' | 'fire' | 'neon' | 'vintage' | 'toxic' | 'inferno';
 export const MOODS: Record<RingMood, { ring: Rgb; stops: [Rgb, Rgb, Rgb] }> = {
   gold: {
     ring: [1, 0.74, 0.3],
@@ -116,16 +117,52 @@ export const MOODS: Record<RingMood, { ring: Rgb; stops: [Rgb, Rgb, Rgb] }> = {
       [1, 0.45, 0.08],
     ],
   },
+  // 2026-11-30: "rings that do black and white with warm sepia with more darker screen contour
+  // like old photographs vintage": the lights go to sepia, the picture to old film, its edges dark
+  // and rounded (the engine's vintage pass, VINTAGE_MOOD).
+  vintage: {
+    ring: [0.95, 0.76, 0.48],
+    stops: [
+      [0.95, 0.8, 0.56],
+      [0.6, 0.44, 0.28],
+      [1, 0.92, 0.76],
+    ],
+  },
+  // 2026-11-30: "not pink and green but pink and warm fire like colours so it has something cool
+  // and a touch of purple. no blue green".
+  // 2026-11-30: "one design circle mode where city is pure green and yellow. and one where it is
+  // pure red. with even more fire everywhere" (the inferno's fire: components/drive/design-space.ts
+  // `setRingMood`).
+  toxic: {
+    ring: [0.55, 1, 0.15],
+    stops: [
+      [0.35, 1, 0.12],
+      [0.95, 1, 0.1],
+      [0.6, 1, 0.3],
+    ],
+  },
+  inferno: {
+    ring: [1, 0.08, 0.04],
+    stops: [
+      [1, 0.06, 0.03],
+      [0.8, 0.02, 0.02],
+      [1, 0.2, 0.08],
+    ],
+  },
   neon: {
     ring: [1, 0.28, 0.78],
     stops: [
       [1, 0.28, 0.78],
-      [0.22, 0.92, 1],
-      [0.6, 0.4, 1],
+      [1, 0.48, 0.14],
+      [0.66, 0.3, 1],
     ],
   },
 };
-export const MOOD_ORDER: RingMood[] = ['gold', 'fire', 'neon'];
+export const MOOD_ORDER: RingMood[] = ['gold', 'fire', 'neon', 'vintage', 'toxic', 'inferno'];
+
+/** How strongly the vintage mood takes the picture (components/drive/vintage-pass.ts): its old
+ * film's sepia, and its rounded photograph edges (past Mars's 0.85: darker). */
+export const VINTAGE_MOOD = { SEPIA: 1, EDGES: 1.3, RATE: 2.5 } as const;
 
 /** The Golden Track's golds: warm, deep, pale and amber. */
 export const GOLDS: Rgb[] = [

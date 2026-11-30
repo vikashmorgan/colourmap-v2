@@ -135,16 +135,17 @@ describe('the Neon District (2026-11-19)', () => {
     for (const h of HIGHWAYS) expect(h.speed).toBeGreaterThan(0);
   });
 
-  it('gives its rings moods in turn, each ring in its mood’s colour: gold, orange, pink', () => {
-    const moods = [0, 1, 2, 3].map((k) => ringAt('neon', k, 16)?.mood);
-    expect(moods).toEqual(['gold', 'fire', 'neon', 'gold']);
+  it('gives its rings moods in turn, each ring in its mood’s colour: gold, orange, pink, sepia', () => {
+    const moods = [0, 1, 2, 3, 4, 5, 6].map((k) => ringAt('neon', k, 16)?.mood);
+    expect(moods).toEqual(['gold', 'fire', 'neon', 'vintage', 'toxic', 'inferno', 'gold']);
+    expect(ringAt('neon', 3, 16)?.colour).toEqual(MOODS.vintage.ring);
     expect(ringAt('neon', 0, 16)?.colour).toEqual(MOODS.gold.ring);
     expect(ringAt('neon', 2, 16)?.colour).toEqual(MOODS.neon.ring);
     // Night Rain's rings only surge.
     expect(ringAt('rain', 1, 10)?.mood).toBeUndefined();
   });
 
-  it('gold is all gold, fire runs from yellow to red, neon is magenta, cyan and violet', () => {
+  it('gold is all gold, fire runs yellow to red, neon pink, fire and purple, vintage sepia', () => {
     for (const c of MOODS.gold.stops) {
       expect(c[0]).toBe(1);
       expect(c[2]).toBeLessThan(c[1]);
@@ -153,13 +154,32 @@ describe('the Neon District (2026-11-19)', () => {
     expect(Math.max(...fire.map((c) => c[1]))).toBeGreaterThan(0.8);
     expect(Math.min(...fire.map((c) => c[1]))).toBeLessThan(0.2);
     for (const c of fire) expect(c[2]).toBeLessThan(0.2);
-    expect(MOODS.neon.stops).toContainEqual([0.22, 0.92, 1]);
+    // Pink, warm fire and a touch of purple; no blue, no green (2026-11-30).
+    for (const c of MOODS.neon.stops) {
+      expect(c[1] > c[0] && c[1] > c[2]).toBe(false);
+      expect(c[2] > c[0] && c[0] < 0.5).toBe(false);
+    }
+    expect(MOODS.neon.stops.some((c) => c[2] < 0.3 && c[1] > 0.3)).toBe(true);
+    // Toxic: green and yellow, no blue to speak of; inferno: pure red.
+    for (const c of MOODS.toxic.stops) {
+      expect(c[1]).toBe(1);
+      expect(c[2]).toBeLessThan(0.35);
+    }
+    for (const c of MOODS.inferno.stops) {
+      expect(c[0]).toBeGreaterThan(0.75);
+      expect(Math.max(c[1], c[2])).toBeLessThan(0.25);
+    }
+    // Sepia: warm, red over green over blue.
+    for (const c of MOODS.vintage.stops) {
+      expect(c[0]).toBeGreaterThan(c[1]);
+      expect(c[1]).toBeGreaterThan(c[2]);
+    }
   });
 
-  it('draws its neon in the City of Dreams’ four: magenta, cyan, amber, violet', () => {
+  it('draws its neon in four: magenta, electric blue, amber, violet', () => {
     expect(NEON_DISTRICT).toEqual([
       [1, 0.28, 0.78],
-      [0.22, 0.92, 1],
+      [0.3, 0.52, 1],
       [1, 0.64, 0.22],
       [0.6, 0.4, 1],
     ]);

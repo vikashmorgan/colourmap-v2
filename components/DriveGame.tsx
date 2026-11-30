@@ -430,6 +430,11 @@ export default function DriveGame() {
         engineRef.current?.fireWeapon();
         return;
       }
+      if (k === 'c') {
+        // The camera: chase, high, sky (lib/art/camera-modes.ts).
+        engineRef.current?.cycleCamera();
+        return;
+      }
       if (k === 'r') {
         // A restart goes straight to the grid.
         restart();

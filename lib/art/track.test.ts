@@ -387,9 +387,12 @@ describe('every road keeps you on it (2026-11-17)', () => {
 
   it('banks gently, so a bend never throws you up its outside', () => {
     expect(BANK_MAX).toBeLessThanOrEqual(0.2);
-    for (const def of [COAST, CANYON, NIGHT, NEON_TRACK, SKY]) expect(def.bankMax).toBe(BANK_MAX);
-    // Chinatown half as steep again (2026-11-24: "a bit more tilt"), still gentle.
+    for (const def of [COAST, CANYON, NIGHT, SKY]) expect(def.bankMax).toBe(BANK_MAX);
+    // Chinatown half as steep again (2026-11-24: "a bit more tilt"), still gentle; the Neon
+    // District too (2026-11-30: "and more tilt on the turns").
     expect(CHINATOWN.bankMax).toBeLessThanOrEqual(0.3);
+    expect(NEON_TRACK.bankMax).toBeGreaterThan(BANK_MAX);
+    expect(NEON_TRACK.bankMax).toBeLessThanOrEqual(0.3);
   });
 });
 
