@@ -48,6 +48,7 @@ export const SLIDE_FILES = [
   'LLMs2.pdf',
   'LLMs3.pdf',
   'LLMs4.pdf',
+  'LLMs5.pdf',
 ] as const;
 
 export type SlideFile = (typeof SLIDE_FILES)[number];

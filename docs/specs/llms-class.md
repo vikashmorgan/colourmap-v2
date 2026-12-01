@@ -14,7 +14,7 @@ Victor's study page for the course he calls *LLMs*: *Introduction to Machine Lea
 
 One self-contained file, `content/llms/index.html`, built on the Pandas page ([spec](pandas-class.md)) and served the same way. It keeps that page's whole system: one lecture at a time, cards with *What each piece means* and worked steps, Practice with answers, the folded Summary, the Cheat sheet, the notepad, Reflections and Focus.
 
-Sessions 1 to 4 so far:
+All five sessions:
 
 1. **Introduction to machine learning**: the course, a short history, kinds of learning, the language of data, and a first model. Its exercise, *Exploring a dataset with plots*, has a part of its own.
 2. **Linear regression: training a model and measuring its error.**
@@ -39,6 +39,13 @@ Sessions 1 to 4 so far:
    - Evaluation: the confusion matrix, two errors with two prices, accuracy, precision, recall and F1, the card-fraud example where accuracy lies, the ROC curve, ROC-AUC as the share of pairs ranked right (20 of 24 on the ten customers), and the precision-recall curve.
    - Imbalance and costs: stratified splits, the cheapest threshold (0.3 at 1,800 € against 2,350 € at 0.5), balanced class weights, and the full recipe.
    - Its exercise, *Approving loans* (1,500 loans, nine tasks), has a part of its own.
+5. **Unsupervised learning: fewer variables, groups of customers, and the points that do not fit.** Added on 2026-12-01.
+   - Learning without labels: the three tasks (dimensionality reduction, clustering, anomaly detection), and the deck's online grocery: 500 checked customers and 100 new ones, six spending features, no target.
+   - PCA: redundant features (correlation 0.93), Example 1 (the three lines keep 1.00, 0.07 and 1.94), components, scores, explained variance (0.56 + 0.38 = 94 %), scaling first (age and income), reading the component weights (families, offices), the customers on two components, the reconstruction of the first customer, why high variance is not always useful, and the scikit-learn code.
+   - K-Means: the loop, Example 2 step by step (twelve points, coordinates read off the deck's picture, worked by hand), the inertia and the elbow at k = 3, the three clusters with their centroids in euros (207 small households, 112 offices, 181 families), straight boundaries and no prediction, and the code.
+   - Anomaly detection: the reconstruction error as the score (points A and B), the 99th-percentile threshold of 1.78, the new customers N076, N023 and N050 flagged and N032 (1,040 € a month, error 0.13) not, and the full recipe.
+   - The guided notebook and the mock exam: section A (10 closed questions, 6 points), B (4 open questions, 6), C (a business case, 8); 60 minutes, not graded; the final has the same structure in 120 minutes.
+   - No exercise part: the session's take-home notebook and guided notebook are not available. Instead, Practice holds three exercises on the session (PCA by the numbers, K-Means by hand, flagging the new customers) and a mock exam in the three sections, ten closed, four open and one business case, over all five sessions, with the answers in closed pills.
 
 ## Charts
 
@@ -46,9 +53,11 @@ Asked for on 2026-11-26: "add visuals and graphs for the lessons so we can visua
 
 22 charts so far. Session 1: the tip line through the first bills. Session 2: line C through the four stores, the residuals, the MSE bowl with the gradient-descent steps, three learning rates, the outlier that flips the slope, training against validation error. Session 3: leave-one-out on store 4, CV error by degree, the Ridge and Lasso slopes as α grows. Session 4: churn by months against a straight line and a sigmoid, the sigmoid, Example 1 on the S curve, the decision boundary through the 200 validation customers, the log-loss, the histogram of predicted probabilities, the ten customers and three thresholds, both ROC curves, the AUC, the precision-recall curve and the cost against the threshold. Session 4's data are the guided notebook's own, re-run.
 
+Session 5 adds 9 (2026-12-01): Example 1's three line variances, the explained variance with its running total, the first customer rebuilt from two scores, two classes that PCA's first component would lose, Example 2's twelve points with the path of each centroid, the inertia against k, the three centroids in euros, the reconstruction error of points A and B, and the new customers against the threshold 1.78. The deck states the numbers of the line variances, the explained variance, the reconstruction and the centroids, and those charts use them. Where the deck only shows a picture (the two classes, the elbow, A and B, the new customers' errors), the chart is illustrative, drawn in the deck's shape, and its *How to read it* says so; Example 2's coordinates are read off the deck's picture. With them, the page has 33 charts.
+
 ## The story (2026-11-27)
 
-Asked for after comparing with summaries written by the desktop agent: "summaries that really give a clear overview as text, and then a few graph examples". Each session opens with a closed fold, **The story: the session as one read**, above the essentials summary. It tells the session as one connected text: a lead, then 6 to 8 short parts (the problem, the fix, the running example's numbers), with the session's charts placed where an idea is a shape, a link at the end of each part to its card, and a last line on how it leads to the next session. The story is for understanding; the essentials summary stays for checking. Every number in a story is the one on its card. Sessions 1 to 4 have one; the fold remembers whether you left it open.
+Asked for after comparing with summaries written by the desktop agent: "summaries that really give a clear overview as text, and then a few graph examples". Each session opens with a closed fold, **The story: the session as one read**, above the essentials summary. It tells the session as one connected text: a lead, then 6 to 8 short parts (the problem, the fix, the running example's numbers), with the session's charts placed where an idea is a shape, a link at the end of each part to its card, and a last line on how it leads to the next session. The story is for understanding; the essentials summary stays for checking. Every number in a story is the one on its card. All five sessions have one; the fold remembers whether you left it open. Session 5's story ends the course instead of leading on: its last line, *The whole course*, sums up the workflow of the five sessions and points at the exam.
 
 The story is the highlighted box of the session (asked for: "need to highlight that first quick summary story part"): a warm tint with an orange bar on the left, a small "Start here · N min read" line, and the story's opening sentence visible while it is closed.
 
@@ -86,7 +95,7 @@ Asked for: "add the graphs from the coding … starting with lecture 4" (the lec
 - Lecture 3 (4): cv-score, cv-degree, lasso-path, grid.
 - Lecture 2 (6): features, line, rate, look, poly, val-curve.
 
-Under each graph, **How to read it** says what is across and up, what every colour and line means, and what to see (asked for after card 13: "you didn't explain what blue and brown was"; the brown is blue and orange bars overlapping). The graphs are PNGs in `public/llms-lec/`, listed in `LEC_FIGS` in the page. Lecture 1's notebook is not available yet.
+Under each graph, **How to read it** says what is across and up, what every colour and line means, and what to see (asked for after card 13: "you didn't explain what blue and brown was"; the brown is blue and orange bars overlapping). The graphs are PNGs in `public/llms-lec/`, listed in `LEC_FIGS` in the page. Lecture 1's and lecture 5's notebooks are not available yet.
 
 ## The exercises
 
@@ -94,7 +103,7 @@ Each session's take-home notebook has a part of its own. An intro card covers th
 
 From session 3 on, the lecture and the exercise point at each other. Each task card lists the lecture cards it practises, and each of those lecture cards shows *Practised in the exercise* with a link back to the tasks. Both directions come from one list per task (`uses`), so they always agree.
 
-The examples are the deck's own: four stores (TV budget x = 1, 2, 3, 4; sales y = 3, 5, 4, 8) in sessions 2 and 3, and ten customers with their scores in session 4, each formula worked out on them by hand. The text is written in plain words. The slides are the teacher's material and this repository is public, so they are never committed. The decks and notebooks are kept in the user's Albert School classes folder under `LLMs`.
+The examples are the deck's own: four stores (TV budget x = 1, 2, 3, 4; sales y = 3, 5, 4, 8) in sessions 2 and 3, ten customers with their scores in session 4, and Example 2's twelve points in session 5, each formula worked out on them by hand. The text is written in plain words. The slides are the teacher's material and this repository is public, so they are never committed. The decks and notebooks are kept in the user's Albert School classes folder under `LLMs`.
 
 ## The Timer and the formula pills (2026-11-27)
 
@@ -112,7 +121,7 @@ Asked for: "add a finish session button for the studying meter". Next to Pause, 
 
 ## Your slides
 
-When a deck is missing, *Upload slides* files it as `LLMs1.pdf` to `LLMs4.pdf` in the private `coding-slides` folder, and each card's *Slide n/N ›* then opens its page.
+When a deck is missing, *Upload slides* files it as `LLMs1.pdf` to `LLMs5.pdf` in the private `coding-slides` folder, and each card's *Slide n/N ›* then opens its page.
 
 ## Storage
 
@@ -124,7 +133,7 @@ No new table. Keys start with `llms|` (a card: `llms|s{session}|{card}`) and dev
 
 ## Not yet
 
-- Session 5, when its deck arrives (the Lecture 5 download of 2026-11-26 was an empty folder).
+- Session 5's guided notebook and take-home exercise, when they arrive: its lecture graphs (*In the notebook*) and an exercise part like sessions 1 to 4.
 
 ## How to read each chart (2026-11-28)
 
