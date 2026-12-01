@@ -506,7 +506,46 @@ Lanterns, lanes and avenues.
 ## 6. Neon District (`neon`)
 
 The City of Dreams in neon, mood rings.
-- [ ] More banking in the bends: the outside rises toward a wall you can ride.
+- [x] **Less green** (2026-11-30: "there is too much green in neon"): the district's cyan is an
+      electric blue (`NEON_DISTRICT`), and so are the road's edge lines.
+- [x] **Six ring moods** (`MOODS`, `MOOD_ORDER` in lib/art/night-course.ts), in turn:
+      - Gold; Fire (yellow to red).
+      - Neon: pink, warm fire and a touch of purple, no blue or green (2026-11-30: "not pink and
+        green but pink and warm fire like colours so it has something cool and a touch of purple").
+      - Vintage (2026-11-30: "rings that do black and white with warm sepia with more darker screen
+        contour like old photographs"): the lights go sepia and the picture to old film, its edges
+        dark and rounded, darker than Mars's photograph (`VINTAGE_MOOD`), until a ring of
+        another mood.
+      - Toxic: the city pure green and yellow; Inferno: pure red, and flames standing up all along
+        both edges while it holds (2026-11-30: "one … pure green and yellow. and one … pure red.
+        with even more fire everywhere").
+- [x] **More banking in the bends** (2026-11-30: "and more tilt on the turns"): up to 0.3 rad
+      (as Chinatown), its design speed 66 m/s.
+- [x] **Fire crosses** (2026-11-30: "rows where fire flames and explodes and crosses in X over you
+      like a tunnel of shooting fire above you as you move forward"; Design: Neon · Fire crosses,
+      worn by default; `NEON_FIREX` in components/drive/design-space.ts): twice in every 3.6 km
+      (0.37 – 0.65 and 2.16 – 2.5 km), a pair of burners every 12 m down both edges shooting fire up
+      and across so the jets cross in an X over you, fired as you come within 45 m; a blast beside
+      the road every 60 m; the deeper into a row, the bigger, thicker and longer the fire.
+- [x] **The glass tunnel** (2026-11-30, from the reference image: "long tunnel really cool like
+      inside this glass feeling"; Design: Neon · Glass tunnel, worn by default; `NEON_TUBE`):
+      800 m (1.32 – 2.12 km of every 3.6 km). A tube over the road from just past one edge to the
+      other: a faint violet sheen of glass, violet seams along it, pink rings every 6 m (every
+      fourth a double magenta), long pink streaks of reflected light sliding along the panes, a blue
+      line and pools of light down the floor.
+- [x] **Signs stand upright** (2026-11-30: "tilt of the hotel panels is strange … it seems to fall
+      in diagonal"): a sign's two edges rise from the higher of the ground under them, so one beside
+      a curled wall or a bank never leans (on a twist it still turns with the road).
+- [ ] The higher track after the big jump (2026-11-30): reach a second, higher road off the big
+      jump and keep on it by lining up its jumps; wide at first, then thinner and more technical
+      (jumping from one side of the road below to the other), and climbing higher.
+- [ ] Pump-track flow (2026-11-30: "more flow in the ups and downs and jumps so they are more like
+      a bit of a pump track"): rhythm sections of rollers to pump through.
+- [ ] A wide side road in a big S: right, under the main road, left and up with deep tilts, one more
+      turn back left rising to a mega jump to the far right over set pieces, fire exploding below
+      you; blending with the higher roads; fire effects on the tilts as you turn.
+- [ ] Elements that flash on as you come (2026-11-30): some pieces, the publicity panels first,
+      light up block by block just ahead of you, as the world does going backwards.
 - [ ] Bridges built into the towers and the road.
 - [ ] Push and crash: shove rivals into the barriers; they burst in neon.
 

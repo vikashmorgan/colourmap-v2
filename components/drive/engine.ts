@@ -20,6 +20,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { autopilotControls } from '@/lib/art/autopilot';
+import { camMode, nextCamMode } from '@/lib/art/camera-modes';
 import {
   KRAKEN,
   krakenRise,
@@ -97,7 +98,7 @@ import {
 } from '@/lib/art/drive-shaders';
 import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
-import { easeLens, easeMask, gMask, lensBlur } from '@/lib/art/g-force';
+import { easeLens, easeMask, gMask, lensBlur, speedEdge } from '@/lib/art/g-force';
 import { newShiftWatch, ringFor, watchShift } from '@/lib/art/gear-rings';
 import { MARS_TERRAIN, marsHeight } from '@/lib/art/mars';
 import { ATTACKS, type AttackId } from '@/lib/art/mars-attacks';
@@ -110,6 +111,7 @@ import {
   SURGE_LIFE,
   surgeAccel,
   throughRing,
+  VINTAGE_MOOD,
 } from '@/lib/art/night-course';
 import {
   boosterAccel,
@@ -224,6 +226,7 @@ import {
   twistEntry,
   type Wreck,
 } from '@/lib/art/wreck';
+import { setRingMood } from './design-space';
 import { GatesView, tickGates } from './gates-view';
 import { buildLakeView, type LakeView } from './lake-view';
 import { type AttackHud, type Marker, MarsRun, type MarsWhere, type MissionHud } from './mars-run';
@@ -609,6 +612,10 @@ export class DriveEngine {
   private vintagePass = makeVintagePass();
   private gLevel = 0;
   private lensLevel = 0;
+  /** The camera mode (lib/art/camera-modes.ts), cycled with C. */
+  private camModeI = 0;
+  /** How far the vintage ring's old photograph has taken the picture (0..1). */
+  private vintageMood = 0;
   private hitAt = -99;
   private hitPower = 0;
   private scraping = false;
@@ -2115,8 +2122,9 @@ export class DriveEngine {
     const travel = speed > 2 && v.vLong > 0 ? v.h - v.slip * 0.65 : v.h;
     this.cam.yaw = wrapAngle(easeAngle(this.cam.yaw, travel, 3.2, dt));
     let yaw = this.cam.yaw;
-    let dist = piece ? CAR_DIST : v.kind === 'ship' ? 8.5 : 7.2;
-    let lift = piece ? CAM_H : v.kind === 'ship' ? 2.7 : 2.2;
+    const mode = camMode(this.camModeI);
+    let dist = (piece ? CAR_DIST : v.kind === 'ship' ? 8.5 : 7.2) * (piece ? 1 : mode.dist);
+    let lift = (piece ? CAM_H : v.kind === 'ship' ? 2.7 : 2.2) + (piece ? 0 : mode.lift);
     if (this.preview) {
       this.previewYaw += dt * 0.35;
       yaw = v.h + Math.PI + this.previewYaw;
@@ -2190,7 +2198,7 @@ export class DriveEngine {
     } else if (piece) {
       camera.rotation.set(0, yaw - Math.PI / 2, 0, 'YXZ');
     } else {
-      const ahead = this.preview ? 0 : this.titleShot ? 2.5 : 6;
+      const ahead = this.preview ? 0 : this.titleShot ? 2.5 : camMode(this.camModeI).ahead;
       const lx = v.x + Math.cos(yaw) * ahead;
       const ly = v.y + Math.sin(yaw) * ahead;
       const lz = baseZ + (this.preview ? 0.7 : 0.9) + carLift;
@@ -2394,7 +2402,7 @@ export class DriveEngine {
     this.updateMotes(speed, spec.vTop, boost, dt, w, aspect);
 
     this.paintMood(dt);
-    this.paintVintage(dt, t, speed);
+    this.paintVintage(dt, t, speed, boost);
     this.onFrame?.(dt);
     this.composer.render(dt);
     this.emitHud(speed, t);
@@ -2406,6 +2414,12 @@ export class DriveEngine {
     return this.marsRun?.fireAttack(id, this.t) ?? false;
   }
 
+  /** The next camera mode (C): chase, high, sky. Returns its name. */
+  cycleCamera(): string {
+    this.camModeI = nextCamMode(this.camModeI);
+    return camMode(this.camModeI).name;
+  }
+
   /** A soft pulse of the G mask (a hit), `power` 0..1. */
   pulse(power: number, t: number) {
     this.hitAt = t;
@@ -2414,18 +2428,26 @@ export class DriveEngine {
 
   /** The last pass's levels: the G mask from the sideways pull (speed × turn rate), Mars's
    * moods. */
-  private paintVintage(dt: number, t: number, speed: number) {
+  private paintVintage(dt: number, t: number, speed: number, boost = 0) {
     const v = this.vehicle;
     const lateral = v.air || this.preview ? 0 : speed * v.yawRate;
-    this.gLevel = easeMask(this.gLevel, gMask(lateral, t - this.hitAt, this.hitPower), dt);
+    const fast = this.preview ? 0 : speedEdge(speed / VEHICLES[v.kind].vTop, boost);
+    this.gLevel = easeMask(
+      this.gLevel,
+      Math.max(gMask(lateral, t - this.hitAt, this.hitPower), fast),
+      dt,
+    );
     const turning = this.preview || speed < 3 ? 0 : v.yawRate;
     this.lensLevel = easeLens(this.lensLevel, lensBlur(turning), dt);
     const mars = this.cfg.id === 'mars';
     const fx = this.marsRun?.fx() ?? { sepia: 0, glitch: 0 };
+    // The Neon District's vintage ring: old film and dark photograph edges until another mood.
+    const old = this.mood === 'vintage' && this.cfg.theme === 'neon' ? 1 : 0;
+    this.vintageMood = ease(this.vintageMood, old, VINTAGE_MOOD.RATE, dt);
     this.vintagePass.set(
       {
-        vintage: mars ? 0.85 : 0,
-        sepia: fx.sepia,
+        vintage: Math.max(mars ? 0.85 : 0, this.vintageMood * VINTAGE_MOOD.EDGES),
+        sepia: Math.max(fx.sepia, this.vintageMood * VINTAGE_MOOD.SEPIA),
         glitch: fx.glitch,
         g: this.gLevel,
         lens: this.lensLevel,
@@ -2447,6 +2469,7 @@ export class DriveEngine {
   private paintMood(dt: number) {
     const u = this.moodPass.uniforms;
     const on = this.mood !== null && this.cfg.theme === 'neon';
+    setRingMood(on ? this.mood : null);
     u.uAmt.value = ease(u.uAmt.value as number, on ? 0.85 : 0, on ? 4 : 6, dt);
     if (on && this.mood) {
       const stops = MOODS[this.mood].stops;

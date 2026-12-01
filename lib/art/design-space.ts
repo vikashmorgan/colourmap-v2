@@ -317,6 +317,19 @@ export const CATEGORIES: Category[] = [
         'Jump bridges',
         'Neon frames up every kicker, a bridge across the void under your flight, arrows down the landing.',
       ),
+      // 2026-11-30: "rows where fire flames and explodes and crosses in X over you like a tunnel of
+      // shooting fire above you as you move forward".
+      v(
+        'firex',
+        'Fire crosses',
+        'Long rows of burners down both edges shooting fire across to cross in an X over you as you come, blasts among them, more and more as you go deeper.',
+      ),
+      // 2026-11-30: "long tunnel really cool like inside this glass feeling".
+      v(
+        'glasstube',
+        'Glass tunnel',
+        'A long tube of glass over the road: violet seams, pink rings, streaks of reflected light, a blue line and pools of light down the floor.',
+      ),
     ],
   },
   {
@@ -473,7 +486,15 @@ const DRESS: Record<string, [CategoryId, string][]> = {
     ['chinatown', 'sideroads'],
     ['chinatown', 'neontunnels'],
   ],
-  neon: [PASSAGE, ['neon', 'blades'], ['neon', 'bridges'], ['neon', 'traffic'], ['neon', 'jumps']],
+  neon: [
+    PASSAGE,
+    ['neon', 'blades'],
+    ['neon', 'bridges'],
+    ['neon', 'traffic'],
+    ['neon', 'jumps'],
+    ['neon', 'firex'],
+    ['neon', 'glasstube'],
+  ],
   symphony: [
     ['maths', 'catenary'],
     ['maths', 'sunflower'],

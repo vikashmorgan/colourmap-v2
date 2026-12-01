@@ -255,6 +255,9 @@ export interface Design {
   core: CoreId;
   /** The five rivals on the tracks (lib/art/rivals.ts). */
   rivals: boolean;
+  /** Whether you chose the rivals yourself in the menu: until you do they are on (2026-11-30: "make
+   * it with other racers by default for all the driving tracks"; an older saved "off" is not kept). */
+  rivalsChosen?: boolean;
 }
 
 /**
@@ -410,7 +413,9 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
       : DEFAULT_DESIGN.reactors,
     bubble: BUBBLES.some((b) => b.id === o.bubble) ? (o.bubble as BubbleId) : DEFAULT_DESIGN.bubble,
     core: CORES.some((c) => c.id === o.core) ? (o.core as CoreId) : DEFAULT_DESIGN.core,
-    rivals: typeof o.rivals === 'boolean' ? o.rivals : DEFAULT_DESIGN.rivals,
+    rivals:
+      o.rivalsChosen === true && typeof o.rivals === 'boolean' ? o.rivals : DEFAULT_DESIGN.rivals,
+    ...(o.rivalsChosen === true ? { rivalsChosen: true } : {}),
   };
 }
 

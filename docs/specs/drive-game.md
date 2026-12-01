@@ -378,6 +378,16 @@ easing in quickly and out slowly. A hit on a wall gives a brief soft pulse of th
 Pure: lib/art/g-force.ts; drawn by components/drive/vintage-pass.ts, one pass after the bloom,
 skipped when nothing shows.
 
+**Speed at the edges** (every world, 2026-11-30: "more blur on the outer edges of screen … when u
+turn or speed … also with a bit of extra darkness on the edge"): the G mask's blurred, darkened
+frame also grows with speed, from 45% of the top speed to its most (0.4) at 105%, a little more on
+boost (`SPEED_EDGE` in lib/art/g-force.ts). The lens in a turn is stronger too (up to 0.9).
+
+**Camera modes** (2026-11-30: "different camera modes, one higher and from higher above gives a
+bigger view of context"; `CAM_MODES` in lib/art/camera-modes.ts): C cycles Chase (as ever), High
+(1.9 times as far back, 5 m higher, looking 16 m ahead) and Sky (3 times as far back, 13 m higher,
+looking 30 m ahead).
+
 **The lens in a turn** (every world, 2026-11-30: "add a slight lens blur when u turn"): the picture
 smears a little sideways the way you turn, nothing at its middle and most at its edges, with a
 faint red and blue fringe like a lens. From the body's turn rate (none under 0.12 rad/s, full at
@@ -541,6 +551,9 @@ a real planet".
 - The menu column's **Racers** row: *5 rivals* or *Alone* (Design.rivals, off by default, kept with the design).
 - On every track world, five rivals line up round your start: Cyan (plasma fire), Violet (gas), Lime (blaze), Orange (white-hot), Pearl (speed). Each is a glossy paint in its own colour and rides what you ride in that world. The cars mix bodies (wedge, Future GT, Classic GT).
 - They hold the grid until you pull away, then drive the autopilot (lib/art/autopilot.ts), each on its own line across the road at its own pace (lib/art/rivals.ts).
+- On by default on every track (2026-11-30: "make it with other racers by default for all the
+  driving tracks"): an older saved "off" is not kept; only one chosen in the menu from now on
+  (`rivalsChosen`). Mars and the Salt Flat have no road for them to follow.
 - A gentle elastic keeps the pack near you: a rival more than 160 m ahead eases off.
 - They catch up (2026-11-30: "other racers catch up with u"): a rival more than 40 m behind goes
   flat out on boost and finds a pull of its own along its way, growing with the gap up to 34 m/s²

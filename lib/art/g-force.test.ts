@@ -10,6 +10,8 @@ import {
   hitMask,
   LENS,
   lensBlur,
+  SPEED_EDGE,
+  speedEdge,
   turnMask,
 } from './g-force';
 
@@ -69,5 +71,14 @@ describe('the lens in a turn (2026-11-30: "a slight lens blur when u turn")', ()
     expect(a).toBeGreaterThan(0);
     expect(a).toBeLessThan(0.5);
     expect(easeLens(0.5, 0.5, 1)).toBeCloseTo(0.5);
+  });
+});
+
+describe('speed at the edges (2026-11-30: "more blur on the outer edges … when u go faster")', () => {
+  it('is nothing slow, grows with speed to its most, a little more on boost', () => {
+    expect(speedEdge(0.2, 0)).toBe(0);
+    expect(speedEdge(0.8, 0)).toBeGreaterThan(0);
+    expect(speedEdge(1.2, 0)).toBeCloseTo(SPEED_EDGE.MAX);
+    expect(speedEdge(1.2, 1)).toBeCloseTo(SPEED_EDGE.MAX + SPEED_EDGE.BOOST);
   });
 });
