@@ -24,6 +24,7 @@ import {
 import { DEEP_CHAMBERS, deepChamber, type RoadId, roadStarts } from '@/lib/art/chinatown-roads';
 import { CATEGORIES, MARKING, type Pos, SURFACE_STYLE } from '@/lib/art/design-space';
 import { WORLD_CFG } from '@/lib/art/drive-worlds';
+import { decksBetween, KICK, NEON_UNDER, underBetween } from '@/lib/art/neon-roads';
 import {
   CABLE_LOW,
   cableHeight,
@@ -1245,6 +1246,74 @@ function fireCrosses(k: Kit, burners: Burner[], tr: Track, s0: number, s1: numbe
           gate: () => ringMood === 'inferno',
         }),
       );
+  }
+}
+
+/**
+ * The Neon District's second roads dressed (lib/art/neon-roads.ts): in the under-city, a ring of neon
+ * over the roof every 8 m (pink, every third violet) and a blue line down its floor; on the high
+ * line's decks, pink lights down both edges, gold chevrons up each kicker, and under each gap a
+ * blast on the road below that blows as you come (fire under your flight).
+ */
+function neonRoadsDress(k: Kit, burners: Burner[], tr: Track, s0: number, s1: number) {
+  const pink: V3 = [1.7, 0.25, 0.8];
+  const violet: V3 = [0.9, 0.3, 1.6];
+  const blue: V3 = [0.3, 0.6, 1.8];
+  for (const start of underBetween(s0, s1)) {
+    const a = Math.max(s0, start);
+    const b = Math.min(s1, start + NEON_UNDER.length);
+    for (const s of every(a, b, 8)) {
+      const r = roadOf(tr, s, 'under');
+      if (!r || r.roof === null) continue;
+      const i = Math.round(s / 8);
+      const pts = Array.from({ length: 17 }, (_, j) => {
+        const t = (Math.PI * j) / 16;
+        return ground(tr, s, r.c + Math.cos(t) * r.w, r.z + 0.3 + Math.sin(t) * (r.roof! - 0.6));
+      });
+      k.poly(pts, false, i % 3 === 0 ? violet : pink, i % 3 === 0 ? 1.6 : 1);
+      k.dot(ground(tr, s, r.c, r.z + 0.1), blue, 1.6, 2.2);
+    }
+  }
+  for (const { s: start, deck } of decksBetween(s0, s1)) {
+    const a = Math.max(s0, start);
+    const b = Math.min(s1, start + deck.to - deck.from);
+    for (const s of every(a, b, 4)) {
+      const r = roadOf(tr, s, 'sky');
+      if (!r) continue;
+      for (const sd of [1, -1])
+        k.dot(ground(tr, s, r.c + sd * (r.w - 0.2), r.z + 0.3), pink, 1.4, 1.1);
+    }
+    // Chevrons up the kicker (none on the last deck, which comes down).
+    if (deck.hold === undefined) {
+      for (const s of every(Math.max(a, start + deck.to - deck.from - KICK.LEN), b, 7)) {
+        const r = roadOf(tr, s, 'sky');
+        if (!r) continue;
+        k.poly(
+          [
+            ground(tr, s - 2, r.c + r.w * 0.6, r.z + 0.2),
+            ground(tr, s + 1, r.c, r.z + 0.2),
+            ground(tr, s - 2, r.c - r.w * 0.6, r.z + 0.2),
+          ],
+          false,
+          C.gold,
+          1.6,
+        );
+      }
+      // The gap after it: fire on the road below as you fly over.
+      const gapMid = start + deck.to - deck.from + 28;
+      if (gapMid >= s0 && gapMid < s1)
+        for (const du of [-6, 6])
+          burners.push(
+            burner(gapMid, pose(tr, gapMid, deck.c + du, 0.5), [0, 1, 0], {
+              rate: 0,
+              speed: 0,
+              life: 0,
+              pal: 0,
+              size: 0,
+              pop: { lead: 50, dur: 0, blast: true },
+            }),
+          );
+    }
   }
 }
 
@@ -2849,8 +2918,9 @@ export class DesignSpace {
       spectacle(k, burners, tr, id, s0, s1);
     } else if (cat === 'chinatown') {
       chinatown(k, group, tr, id, s0, s1);
-    } else if (cat === 'neon' && (id === 'firex' || id === 'glasstube')) {
+    } else if (cat === 'neon' && (id === 'firex' || id === 'glasstube' || id === 'roads')) {
       if (id === 'firex') fireCrosses(k, burners, tr, s0, s1);
+      else if (id === 'roads') neonRoadsDress(k, burners, tr, s0, s1);
       else glassTube(k, group, tr, s0, s1);
     } else if (cat === 'neon') {
       neon(k, group, tr, id, s0, s1);

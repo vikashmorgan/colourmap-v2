@@ -32,6 +32,7 @@ import {
 } from '@/lib/art/chinatown-paths';
 import { type SideRoad, sideRoads } from '@/lib/art/chinatown-roads';
 import { clamp, type Gate } from '@/lib/art/drive';
+import { neonRoads } from '@/lib/art/neon-roads';
 import { SYM, symBridge, symCurv, symElev } from '@/lib/art/symphony';
 import { compileTrack, type GateStyle, type TrackData } from '@/lib/art/track-data';
 import coastData from '@/lib/art/tracks/coast.json';
@@ -633,13 +634,24 @@ function pickRoad(roads: SideRoad[], half: number, u: number, z?: number): SideR
 }
 
 export const SIDE_PICK = 4;
+/** How far past an open deck's edge the road's hold reaches (m), so it never eases you back from
+ * an edge you mean to jump off. */
+export const OPEN_EDGE = 12;
 
 /** The side road under (s, u) for a body at height z, or null. */
 export function onSideRoad(t: Track, s: number, u: number, z?: number): SideRoad | null {
   if (!t.def.roads) return null;
   const f = frameAt(t, s);
-  if (u <= f.half) return null;
-  return pickRoad(sideRoadsAt(t, s, f), f.half, u, z);
+  const roads = sideRoadsAt(t, s, f);
+  // Over the road itself only an open deck well above it (the Neon District's high line).
+  if (u <= f.half)
+    return pickRoad(
+      roads.filter((r) => r.open && r.z > f.e + SIDE_PICK),
+      f.half,
+      u,
+      z,
+    );
+  return pickRoad(roads, f.half, u, z);
 }
 
 /** On a side road: its floor, level across, sloping only along; between its walls (joined, the
@@ -655,6 +667,18 @@ function sideGround(
   const dS = (zAt(s + 0.5) - zAt(s - 0.5)) / Math.max(0.3, 1 - f.k * u);
   const lo = -f.half;
   const hi = r.c + r.w;
+  // An open deck holds you only gently: its edges are yours to ride off.
+  if (r.open)
+    return {
+      h: r.z,
+      gx: dS * Math.cos(f.h),
+      gy: dS * Math.sin(f.h),
+      rough: 0,
+      lip: 0,
+      road: { h: f.h, k: f.k, u: u - r.c, half: r.w + OPEN_EDGE, pipe: 0 },
+      s,
+      u,
+    };
   return {
     h: r.z,
     gx: dS * Math.cos(f.h),
@@ -1090,7 +1114,8 @@ export const CHINATOWN: TrackDef = {
 export const NEON_HALF = 16;
 
 /** Crests every 1,800 m under the ship highways (lib/art/tracks/neon.json). */
-export const NEON_TRACK: TrackDef = compileTrack(neonData as TrackData);
+/** The Neon District, with its under-city tunnel and its high line (lib/art/neon-roads.ts). */
+export const NEON_TRACK: TrackDef = { ...compileTrack(neonData as TrackData), roads: neonRoads };
 
 /* ── Golden Track ──────────────────────────────────────────── */
 
@@ -1338,6 +1363,7 @@ export function collideTrack(w: TrackWorld, v: Vehicle): Hit | null {
   if (edgesOpen(tr.def, s)) return null;
   // On a side road: its far wall, and its near one once it has left the road.
   const sr = onSideRoad(tr, s, u, v.z);
+  if (sr?.open) return null;
   if (sr) {
     const outer = sr.c + sr.w + 0.3;
     const inner = sr.c - sr.w - 0.3;

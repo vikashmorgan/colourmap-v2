@@ -33,6 +33,7 @@ import {
   newRace,
   onBalcony,
   onBypass,
+  onSideRoad,
   PIPE_TOP,
   passes,
   pipeAt,
@@ -321,6 +322,8 @@ describe('every road keeps you on it (2026-11-17)', () => {
             const { s, u } = project(world.track, v.x, v.y);
             // A second path beside the road (Chinatown's Main Street, its balcony road) is road.
             if (onBypass(world.track, s, u) !== null || onBalcony(world.track, s, u)) continue;
+            // So is a side road (the Neon District's under-city and high line).
+            if (onSideRoad(world.track, s, u, v.z)) continue;
             // In the canyon the edge is a quarter-pipe you may ride up: free up to its top.
             worst = Math.max(worst, Math.abs(u) - def.half(s) - pipeReach(world.track, s));
             slowest = Math.min(slowest, speedOf(v));

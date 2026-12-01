@@ -536,9 +536,27 @@ The City of Dreams in neon, mood rings.
 - [x] **Signs stand upright** (2026-11-30: "tilt of the hotel panels is strange … it seems to fall
       in diagonal"): a sign's two edges rise from the higher of the ground under them, so one beside
       a curled wall or a bank never leans (on a twist it still turns with the road).
-- [ ] The higher track after the big jump (2026-11-30): reach a second, higher road off the big
-      jump and keep on it by lining up its jumps; wide at first, then thinner and more technical
-      (jumping from one side of the road below to the other), and climbing higher.
+- [x] **The high line** (2026-11-30: "after big jump u have to try to reach for a second higher
+      track that has more jumps and u try to align all the jumps to keep on playing on that higher
+      track. make wide at first then a bit thinner with more technique like having to jump from one
+      side to the other of the main road below … and that higher road also goes higher";
+      `DECKS` in lib/art/neon-roads.ts). Off the big jump, five open decks hang over the road
+      itself: left, right, left, right, then the middle, 18 m wide narrowing to 8, their floors
+      climbing from 11 to 30 m over the road's datum. Each climbs along its length to a kicker (3 m
+      over its last 35 m); the next starts just under that lip across a 55 – 65 m gap, 11 – 14 m to
+      the other side. No walls (`SideRoad.open`): miss one and you drop to the road below. The last
+      holds 30 m up, then comes down to 4 m over the road and ends. Pink lights down every deck's
+      edges, gold chevrons up each kicker, and under each gap a blast on the road below as you fly
+      over (Design: Neon · Under-city and high line).
+      - Physics: an open deck may hang over the road; a body is on it only near its floor (never
+        one on the road under it), its hold reaching 12 m past its edges so you can ride off them.
+- [x] **The under-city** (地下; 2026-11-30: "a tunnel that is below the main track like an
+      alternate path. long"; `NEON_UNDER`): off the left lane at 1.15 km of every 3.6 km, through
+      an arch and down to 12 m under the city, 1.5 km in all, 700 m of it roofed, and back onto the
+      left lane. Violet-black walls, pink kerb lines, a ring of neon over its roof every 8 m (every
+      third violet) and a blue line down its floor.
+- [ ] More technique on the high line: decks that cross over the road from one side to the other,
+      and a second line further on.
 - [ ] Pump-track flow (2026-11-30: "more flow in the ups and downs and jumps so they are more like
       a bit of a pump track"): rhythm sections of rollers to pump through.
 - [ ] A wide side road in a big S: right, under the main road, left and up with deep tilts, one more

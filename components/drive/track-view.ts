@@ -1388,7 +1388,11 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         high: [1.6, 1.05, 0.38],
         deep: [0.7, 0.12, 0.06],
         flood: [0.25, 0.7, 1.3],
+        under: [1.5, 0.22, 0.9],
+        sky: [1.6, 0.35, 1.2],
       };
+      // The Neon District's: violet-black walls, not lacquer.
+      const wallCol = theme === 'neon' ? lin(0.05, 0.02, 0.09) : lacquer;
       const paint = (rows: V3[][], c: V3) => rows.map((r) => r.map(() => c));
       const strips = new Map<string, Strip>();
       const keyOf = new Map<string, string>();
@@ -1402,9 +1406,9 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           grid(
             ground,
             st.inner.map((r) => [...r].reverse()),
-            paint(st.inner, lacquer),
+            paint(st.inner, wallCol),
           );
-          if (st.outer.length > 1) grid(ground, st.outer, paint(st.outer, lacquer));
+          if (st.outer.length > 1) grid(ground, st.outer, paint(st.outer, wallCol));
         }
         if (st.lintel.length > 1) grid(ground, st.lintel, paint(st.lintel, lacquer));
         if (st.sea.length > 1) {
@@ -1444,7 +1448,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         const half = def.half(Math.max(0, s));
         const seen = new Set<string>();
         for (const r of sideRoadsAt(track, s)) {
-          const uIn = Math.max(r.c - r.w, half + 0.05);
+          // An open deck may hang over the road (the high line): all of it is drawn.
+          const uIn = r.open ? r.c - r.w : Math.max(r.c - r.w, half + 0.05);
           const uOut = r.c + r.w;
           if (uOut - uIn < 0.5) continue;
           const flood = r.id === 'deep' && deepChamber(s)?.id === 'flood';
@@ -1489,8 +1494,9 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           if (r.joined) continue;
           // The walls: to the roof in the deep way, rails up on the high road, kerb walls in the
           // alley; down under the high road's deck and the flood's water.
-          const up = r.roof ?? (r.id === 'high' ? 1.1 : 1.2);
-          const down = r.id === 'high' ? 0.9 : flood ? 3 : 0.4;
+          // An open deck: only a low glowing lip at each edge, and its slab under it.
+          const up = r.roof ?? (r.open ? 0.15 : r.id === 'high' ? 1.1 : 1.2);
+          const down = r.id === 'high' || r.open ? 0.9 : flood ? 3 : 0.4;
           st.inner.push([at(uIn, r.z + up), at(uIn, r.z - down)]);
           if (sea && r.roof !== null) {
             // A low sill (in the flood barely over the water), a lintel under the roof, and
@@ -1539,7 +1545,9 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           const col = kerb[flood ? 'flood' : r.id];
           const next = sideRoadsAt(track, sb).find((o) => o.id === r.id);
           if (!next) continue;
-          const nIn = Math.max(next.c - next.w, def.half(Math.max(0, sb)) + 0.05);
+          const nIn = next.open
+            ? next.c - next.w
+            : Math.max(next.c - next.w, def.half(Math.max(0, sb)) + 0.05);
           const nOut = next.c + next.w;
           const line = (ua: number, ub: number, za: number, zb: number) => {
             const pa = pointAt(track, s, ua);
@@ -1571,8 +1579,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       for (const key of [...strips.keys()]) flush(key);
       // The deep way's arches: a lacquer face round each mouth, its edge glowing faintly.
       for (let s = s0; s < s1; s += ROW) {
-        const a = sideRoadsAt(track, s).find((o) => o.id === 'deep');
-        const b = sideRoadsAt(track, s + ROW).find((o) => o.id === 'deep');
+        const a = sideRoadsAt(track, s).find((o) => o.id === 'deep' || o.id === 'under');
+        const b = sideRoadsAt(track, s + ROW).find((o) => o.id === 'deep' || o.id === 'under');
         if (!a || !b || (a.roof === null) === (b.roof === null)) continue;
         const sm = a.roof === null ? s + ROW : s;
         const r = a.roof === null ? b : a;
