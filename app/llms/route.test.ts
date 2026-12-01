@@ -26,7 +26,7 @@ describe('/llms class page', () => {
     expect(response.headers.get('location')).toBe('http://localhost/login?next=%2Fllms');
   });
 
-  it('serves sessions 1 to 4 to a signed-in user, uncached', async () => {
+  it('serves sessions 1 to 5 to a signed-in user, uncached', async () => {
     getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
 
     const response = await GET(request());
@@ -45,6 +45,10 @@ describe('/llms class page', () => {
     expect(html).toContain('{ n: 4,');
     // Session 4's exercise tasks link back to the lecture too.
     expect(html).toContain("uses: ['two-prices', 'cheapest']");
+    // Session 5: unsupervised learning, its charts and story, and a mock exam in sections A, B and C.
+    expect(html).toContain('{ n: 5,');
+    expect(html).toContain("'5|kmeans-steps': () => plot(");
+    expect(html).toContain("id: 'l5-e4', title: 'Mock exam · Section A: closed questions'");
     // The lessons' charts: one per card whose idea is a shape.
     expect(html).toContain('const VIZ = {');
     // The story: each session as one read, with its charts.
