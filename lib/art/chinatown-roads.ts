@@ -25,7 +25,9 @@
 
 import { CHINA_LAP, lapX } from './chinatown-lap';
 
-export type RoadId = 'alley' | 'high' | 'deep';
+/** Chinatown's three, and the Neon District's (lib/art/neon-roads.ts): its under-city tunnel and
+ * the decks of its high line. */
+export type RoadId = 'alley' | 'high' | 'deep' | 'under' | 'sky';
 
 /** One keyframe: m into the road, gap from the road's left edge (m), half-width, floor (m over the
  * street's crown; null: level with its left edge), roof (clearance, null: open). */
@@ -136,6 +138,9 @@ export interface SideRoad {
   /** How joined, 0 to 1, easing with the gap, the floor's height off the edge and the road's
    * ends: the street's left lip fades by it (never a step where a road joins or parts). */
   join?: number;
+  /** An open deck (the Neon District's high line): no walls, ride off its edge and you drop. It
+   * may hang over the road itself. */
+  open?: boolean;
 }
 
 /** Over how many metres of each end the join eases in (m). */
@@ -166,7 +171,13 @@ export function roadAt(s: number, id?: RoadId): { def: RoadDef; x: number }[] {
  * (smootherstep), so the floor's slope and curve both fade at each key.
  */
 export function sideRoads(s: number, half: number, e: number, edge: number): SideRoad[] {
-  return roadAt(s).map(({ def, x }) => {
+  return roadAt(s).map(({ def, x }) => roadAtX(def, x, half, e, edge));
+}
+
+/** A road `def` x m into it, beside a road `half` wide whose crown stands at `e` and its left edge
+ * at `edge` (its keyframes eased with smootherstep). */
+export function roadAtX(def: RoadDef, x: number, half: number, e: number, edge: number): SideRoad {
+  {
     const ks = def.keys;
     let i = 0;
     while (i < ks.length - 2 && x > ks[i + 1][0]) i++;
@@ -194,7 +205,7 @@ export function sideRoads(s: number, half: number, e: number, edge: number): Sid
         smoother(x / JOIN_EASE) *
         smoother((def.length - x) / JOIN_EASE),
     };
-  });
+  }
 }
 
 /** Every road start between s0 and s1 (m along the road; its end may run past s1). */

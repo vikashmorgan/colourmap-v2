@@ -324,6 +324,12 @@ export const CATEGORIES: Category[] = [
         'Fire crosses',
         'Long rows of burners down both edges shooting fire across to cross in an X over you as you come, blasts among them, more and more as you go deeper.',
       ),
+      // 2026-11-30: the under-city tunnel and the high line (lib/art/neon-roads.ts).
+      v(
+        'roads',
+        'Under-city and high line',
+        'Neon rings and a blue line down the tunnel under the city; pink edge lights and kicker chevrons on the high line’s decks, fire blowing on the road under each gap as you fly over.',
+      ),
       // 2026-11-30: "long tunnel really cool like inside this glass feeling".
       v(
         'glasstube',
@@ -494,6 +500,7 @@ const DRESS: Record<string, [CategoryId, string][]> = {
     ['neon', 'jumps'],
     ['neon', 'firex'],
     ['neon', 'glasstube'],
+    ['neon', 'roads'],
   ],
   symphony: [
     ['maths', 'catenary'],
