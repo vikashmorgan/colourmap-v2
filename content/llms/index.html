@@ -874,6 +874,35 @@ const centreTbl = () => cap('The three centroids, back in € a month, and how m
 const mockTbl = () => tbl(['section', 'what', 'points'], [['A', '10 closed questions: one or more correct answers', '6'], ['B', '4 open questions, four or five lines each', '6'], ['C', 'a business case: describe your workflow in words', '*8']]);
 // Example 2, the twelve points of the deck's picture (coordinates read off it), and the two poor starting centroids.
 const K12 = [[1, 2], [1.5, 1], [2, 1], [2, 3], [2.5, 2.8], [3, 2], [5, 5], [5.5, 4], [6, 4], [6, 6], [6.5, 6], [7, 5]];
+// Session 5: clouds for the pictures the deck draws as scatter plots. Generated from a fixed seed in
+// the deck's shapes (not the course data): the same points at every visit.
+const R5 = (() => { let q = 20261201; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+const N5 = () => Math.sqrt(-2 * Math.log(R5() || 1e-9)) * Math.cos(2 * Math.PI * R5());
+const EXP5 = () => -Math.log(R5() || 1e-9);
+// Fresh against meat and fish, standardised: a skewed band with a correlation near the deck's 0.93.
+const FRESH_MEAT = (() => {
+  const raw = Array.from({ length: 260 }, () => { const u = EXP5(); return [u + 0.28 * N5(), u + 0.28 * N5()]; });
+  const z = j => { const m = raw.reduce((a, p) => a + p[j], 0) / raw.length; const sd = Math.sqrt(raw.reduce((a, p) => a + (p[j] - m) ** 2, 0) / raw.length); return p => +((p[j] - m) / sd).toFixed(2); };
+  const fx = z(0), fy = z(1);
+  return raw.map(p => [fx(p), fy(p)]);
+})();
+// The eight points of the deck's principal-components and projection pictures, read off them.
+const P8 = [[-1.5, -1.2], [-1, -0.6], [-0.4, -0.7], [0.2, 0.5], [0.6, 0.3], [1.1, 1.4], [1.6, 1.2], [2.2, 2]];
+// The customers on PC1 and PC2, in the deck's three shapes: small households in a tight knot, offices
+// rising up PC2, families stretching out along PC1 (207, 112 and 181 of them).
+const PC_CLOUD = (() => {
+  const g = (n, f) => Array.from({ length: n }, f);
+  return {
+    small: g(207, () => [+(-1.55 + 0.3 * N5()).toFixed(2), +(-1 + 0.16 * N5()).toFixed(2)]),
+    offices: g(112, () => { const t = EXP5(); return [+(-1.55 + 0.35 * t + 0.15 * N5()).toFixed(2), +(-0.3 + 1.55 * t + 0.3 * N5()).toFixed(2)]; }),
+    families: g(181, () => { const t = EXP5(); return [+(-0.6 + 1.5 * t + 0.25 * N5()).toFixed(2), +(-0.75 + 0.15 * t + 0.18 * N5()).toFixed(2)]; }),
+  };
+})();
+const MEAN5 = pts => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+// The errors of the 500 checked customers in bins of 0.25 (heights read off the deck's histogram,
+// rounded; five above 1.78, the 1 % the 99th percentile leaves out).
+const ELBOW5 = [[1, 3000], [2, 1620], [3, 720], [4, 530], [5, 420], [6, 360], [7, 320], [8, 290]];
+const REF_ERR_BINS = [300, 95, 36, 30, 16, 9, 9, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1];
 const k12Tbl = () => cap('Example 2: twelve points, k = 2, starting centroids c₁ = (1.5, 1) and c₂ = (3, 2)') + tbl(['point', 'x₁', 'x₂', 'first assign', 'second assign'], K12.map(([a, b], i) => [String(i + 1), String(a), String(b), i < 3 ? '*c₁' : 'c₂', i < 6 ? 'c₁' : 'c₂']));
 const SESSIONS = [
   { n: 1, pages: 197, short: 'Intro & data', title: 'Introduction to machine learning', lede: 'How the course works, seventy years of machine learning in a few cards, the kinds of learning and their tasks, the vocabulary of a dataset, and a first straight line through restaurant tips.', groups: [
@@ -1983,8 +2012,9 @@ let vizId = 0;
 const fnPts = (f, a, b, n = 80) => Array.from({ length: n + 1 }, (_, i) => { const x = a + ((b - a) * i) / n; return [x, f(x)]; });
 const sigma = z => 1 / (1 + Math.exp(-z));
 const vnum = v => String(+(+v).toFixed(2)).replace('-', '−');
-function plot({ x, y, series = [], vlines = [], hlines = [], notes = [], title = '', h = 290 }) {
-  const W = 560, H = h, L = 50, R = 18, T = 14, B = 44, id = `vz${++vizId}`;
+function plot({ x, y, series = [], vlines = [], hlines = [], notes = [], title = '', h = 290, square = false }) {
+  // square: one unit across is as long as one unit up (so right angles look right), the plot as wide as it is tall.
+  const W = square ? Math.round(((h - 58) * (x.max - x.min)) / (y.max - y.min)) + 68 : 560, H = h, L = 50, R = 18, T = 14, B = 44, id = `vz${++vizId}`;
   const sx = v => L + ((v - x.min) / (x.max - x.min)) * (W - L - R);
   const sy = v => H - B - ((v - y.min) / (y.max - y.min)) * (H - T - B);
   const r1 = v => Math.round(v * 10) / 10;
@@ -2016,7 +2046,7 @@ function plot({ x, y, series = [], vlines = [], hlines = [], notes = [], title =
   for (const n of notes) body += `<text class="vz-note${n.soft ? ' vz-soft' : ''}" x="${r1(sx(n.at[0]))}" y="${r1(sy(n.at[1]))}"${n.anchor ? ` text-anchor="${n.anchor}"` : ''}>${esc(n.text)}</text>`;
   const keyed = series.filter(s => s.name && s.key !== false);
   const legend = keyed.length >= 2 ? `<div class="vz-legend">${keyed.map(s => `<span><i class="vz-k vz-${s.c || 'a'}${s.kind === 'pts' ? ' dot' : ''}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
-  return `<figure class="viz">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${g}<g clip-path="url(#${id})">${body}</g></svg>${legend}</figure>`;
+  return `<figure class="viz">${title ? `<figcaption>${esc(title)}</figcaption>` : ''}<svg viewBox="0 0 ${W} ${H}"${square ? ` style="max-width:${Math.round(W * 1.15)}px"` : ''} role="img" aria-label="${esc(title)}">${g}<g clip-path="url(#${id})">${body}</g></svg>${legend}</figure>`;
 }
 const TICKS = (a, b, step) => { const out = []; for (let v = a; v <= b + 1e-9; v += step) out.push(+v.toFixed(6)); return out; };
 const STORE_PTS = STORES.map(([sx_, sy_]) => [sx_, sy_]);
@@ -2109,12 +2139,38 @@ const VIZ = {
   '4|cheapest': () => plot({ title: 'Cost of the errors on validation, 50 × FP + 150 × FN', x: { min: 0.05, max: 0.95, ticks: TICKS(0.1, 0.9, 0.2), label: 'threshold' }, y: { min: 0, max: 5000, ticks: TICKS(0, 5000, 1000), label: 'cost (€)', fmt: v => v.toLocaleString('en') },
     series: [{ kind: 'line', c: 'ink', data: [[0.1, 2400], [0.2, 2050], [0.3, 1800], [0.4, 1850], [0.5, 2350], [0.6, 3100], [0.7, 3600], [0.8, 4050], [0.9, 4950]] }, { kind: 'pts', data: [[0.1, 2400], [0.2, 2050], [0.3, 1800], [0.4, 1850], [0.5, 2350], [0.6, 3100], [0.7, 3600], [0.8, 4050], [0.9, 4950]], tip: p => `threshold ${p[0]}: ${p[1].toLocaleString('en')} €` }],
     notes: [{ at: [0.3, 1450], text: 'cheapest: 0.3, 1,800 €', anchor: 'middle' }, { at: [0.52, 2150], text: '0.5: 2,350 €' }] }),
-  '5|first-component': () => plot({ title: 'Example 1: the variance of the projections on three lines through the centre', h: 240, x: { min: 0.4, max: 3.6, ticks: [1, 2, 3], label: 'the line', fmt: v => ['', 'horizontal', 'falling diagonal', 'rising diagonal'][v] || '' }, y: { min: 0, max: 2.2, ticks: [0, 0.5, 1, 1.5, 2], label: 'variance' },
+  '5|redundant': () => plot({ title: 'Fresh against meat and fish, standardised: one customer per dot', h: 300, square: true, x: { min: -2, max: 4.2, ticks: TICKS(-2, 4, 2), label: 'fresh (standardised)' }, y: { min: -2, max: 4.2, ticks: TICKS(-2, 4, 2), label: 'meat, fish (standardised)' },
+    series: [{ kind: 'pts', c: 'b', r: 2.2, data: FRESH_MEAT, tip: p => `fresh ${vnum(p[0])}, meat and fish ${vnum(p[1])}` }],
+    notes: [{ at: [-1.8, 3.7], text: 'correlation 0.93' }] }),
+  '5|first-component': () => plot({ title: 'Example 1: the same customers and three lines through the centre', h: 320, square: true, x: { min: -2, max: 4.2, ticks: TICKS(-2, 4, 2), label: 'fresh (standardised)' }, y: { min: -2, max: 4.2, ticks: TICKS(-2, 4, 2), label: 'meat, fish (standardised)' },
+    series: [{ kind: 'pts', c: 'b', r: 2, key: false, data: FRESH_MEAT, tip: p => `fresh ${vnum(p[0])}, meat and fish ${vnum(p[1])}` },
+      { kind: 'line', c: 'ink', name: 'horizontal: variance 1.00', data: [[-2, 0], [4.2, 0]] },
+      { kind: 'line', c: 'ink', dash: true, name: 'falling diagonal: 0.07', data: [[-2, 2], [2, -2]] },
+      { kind: 'line', c: 'a', name: 'rising diagonal: 1.94, the first component', data: [[-2, -2], [4.2, 4.2]] }],
+    notes: [{ at: [3.4, 3.85], text: '1.94', anchor: 'end' }, { at: [3.9, 0.2], text: '1.00', anchor: 'end' }, { at: [-1.15, 1.6], text: '0.07' }] }) + plot({ title: 'The variance of the projections on each line (the deck’s numbers)', h: 240, x: { min: 0.4, max: 3.6, ticks: [1, 2, 3], label: 'the line', fmt: v => ['', 'horizontal', 'falling diagonal', 'rising diagonal'][v] || '' }, y: { min: 0, max: 2.2, ticks: [0, 0.5, 1, 1.5, 2], label: 'variance' },
     series: [{ kind: 'bars', c: 'ink', data: [[0.7, 1.3, 1, 'horizontal: fresh itself'], [1.7, 2.3, 0.07, 'falling diagonal: across the band']], tip: p => `${p[3]}, variance ${vnum(p[2])}` }, { kind: 'bars', c: 'a', data: [[2.7, 3.3, 1.94, 'rising diagonal: the first component']], tip: p => `${p[3]}, variance ${vnum(p[2])}` }],
     notes: [{ at: [1, 1.08], text: '1.00', anchor: 'middle' }, { at: [2, 0.15], text: '0.07', anchor: 'middle' }, { at: [3, 2.02], text: '1.94: PC1', anchor: 'middle' }] }),
+  '5|components': () => plot({ title: 'Eight points, PC1 and PC2', h: 300, square: true, x: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₁' }, y: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₂' },
+    series: [{ kind: 'pts', c: 'b', key: false, data: P8, tip: p => `(${vnum(p[0])}, ${vnum(p[1])})` },
+      { kind: 'line', c: 'a', name: 'PC1: the direction of largest variance', data: [[0, 0], [1.9, 1.9]] }, { kind: 'segs', c: 'a', data: [[1.9, 1.9, 1.62, 1.86], [1.9, 1.9, 1.86, 1.62]] },
+      { kind: 'line', c: 'ink', name: 'PC2: perpendicular, what is left', data: [[0, 0], [0.75, -0.75]] }, { kind: 'segs', c: 'ink', data: [[0.75, -0.75, 0.47, -0.71], [0.75, -0.75, 0.71, -0.47]] }],
+    notes: [{ at: [1.55, 2.2], text: 'PC1', anchor: 'end' }, { at: [0.85, -1.05], text: 'PC2' }] }),
+  '5|projection': () => plot({ title: 'Each point dropped onto PC1: its foot is its score', h: 300, square: true, x: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₁' }, y: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₂' },
+    series: [{ kind: 'line', c: 'ink', name: 'PC1', key: false, data: [[-2.5, -2.5], [3, 3]] },
+      { kind: 'segs', c: 'a', dash: true, data: P8.map(([x, y]) => [x, y, (x + y) / 2, (x + y) / 2]) },
+      { kind: 'pts', c: 'b', name: 'the points', data: P8, tip: p => `(${vnum(p[0])}, ${vnum(p[1])}): score ${vnum((p[0] + p[1]) / Math.SQRT2)}` },
+      { kind: 'pts', c: 'a', r: 3, name: 'their scores on PC1', data: P8.map(([x, y]) => [(x + y) / 2, (x + y) / 2, (x + y) / Math.SQRT2]), tip: p => `score ${vnum(p[2])}` }],
+    notes: [{ at: [2.85, 2.5], text: 'PC1', anchor: 'end' }] }),
   '5|explained': () => plot({ title: 'The share of the variance each component keeps, and the running total', x: { min: 0.4, max: 3.6, ticks: [1, 2, 3], label: 'component', fmt: v => (v === 3 ? 'PC3 to PC6' : `PC${v}`) }, y: { min: 0, max: 1.05, ticks: TICKS(0, 1, 0.25), label: 'share of the variance' },
     series: [{ kind: 'bars', c: 'a', name: 'share of each component', data: [[0.7, 1.3, 0.56, 'PC1'], [1.7, 2.3, 0.38, 'PC2'], [2.7, 3.3, 0.06, 'PC3 to PC6 together']], tip: p => `${p[3]}: ${vnum(p[2])}` }, { kind: 'line', c: 'b', name: 'cumulative share', data: [[1, 0.56], [2, 0.94], [3, 1]] }, { kind: 'pts', c: 'b', key: false, data: [[1, 0.56, 1], [2, 0.94, 2], [3, 1, 6]], tip: p => `first ${p[2]} component${p[2] > 1 ? 's' : ''}: ${vnum(p[1])}` }],
     hlines: [{ y: 0.8, label: '80 %' }, { y: 0.9, label: '90 %' }], notes: [{ at: [2.08, 0.84], text: '0.56 + 0.38 = 0.94' }, { at: [3, 0.11], text: '0.06 for four', anchor: 'middle' }] }),
+  '5|scale-first': () => plot({ title: 'Each feature’s share of the variance, before and after standardising', h: 250, x: { min: 0.4, max: 2.6, ticks: [1, 2], label: '', fmt: v => ['', 'not scaled', 'standardised'][v] || '' }, y: { min: 0, max: 1.05, ticks: TICKS(0, 1, 0.25), label: 'share of the total variance' },
+    series: [{ kind: 'bars', c: 'ink', name: 'age (years)', data: [[0.62, 0.98, 0.000001, 'age, not scaled: 144 of 225,000,144'], [1.62, 1.98, 0.5, 'age, standardised: 1 of 2']], tip: p => p[3] },
+      { kind: 'bars', c: 'a', name: 'income (€ a year)', data: [[1.02, 1.38, 1, 'income, not scaled: 225,000,000 of 225,000,144'], [2.02, 2.38, 0.5, 'income, standardised: 1 of 2']], tip: p => p[3] }],
+    notes: [{ at: [0.8, 0.05], text: 'age ≈ 0', anchor: 'middle' }, { at: [1.2, 1.01], text: '100 %', anchor: 'middle' }] }),
+  '5|two-components': () => plot({ title: 'Our customers on two components (generated in the deck’s shape)', h: 320, x: { min: -2.5, max: 7, ticks: TICKS(-2, 6, 2), label: 'PC1: home food' }, y: { min: -2.5, max: 7.5, ticks: TICKS(-2, 6, 2), label: 'PC2: drinks and bakery' },
+    series: [{ kind: 'pts', c: 'b', r: 2, data: [...PC_CLOUD.small, ...PC_CLOUD.offices, ...PC_CLOUD.families], tip: p => `PC1 ${vnum(p[0])}, PC2 ${vnum(p[1])}` }],
+    notes: [{ at: [-0.6, 6.3], text: 'an arm up PC2' }, { at: [5.8, 0.6], text: 'a long tail along PC1', anchor: 'end' }, { at: [-2.3, -1.9], text: 'a dense knot' }] }),
   '5|reconstruction': () => plot({ title: 'The first customer: real spending and the spending rebuilt from two scores', x: { min: 0.4, max: 6.6, ticks: [1, 2, 3, 4, 5, 6], label: '', fmt: v => CATS[v - 1] || '' }, y: { min: 0, max: 60, ticks: TICKS(0, 60, 20), label: '€ a month' },
     series: [{ kind: 'bars', c: 'a', name: 'actual', data: [52.2, 40.1, 37.2, 16.2, 46, 27.4].map((v, i) => [i + 0.62, i + 0.98, v, CATS[i]]), tip: p => `${p[3]}: ${vnum(p[2])} € actual` }, { kind: 'bars', c: 'b', name: 'from two scores', data: [51.3, 39.7, 33.2, 23.1, 39.7, 30.2].map((v, i) => [i + 1.02, i + 1.38, v, CATS[i]]), tip: p => `${p[3]}: ${vnum(p[2])} € rebuilt` }],
     notes: [{ at: [4, 27], text: '+6.9', anchor: 'middle' }, { at: [5, 50], text: '−6.3', anchor: 'middle' }] }),
@@ -2124,17 +2180,34 @@ const VIZ = {
   '5|kmeans-steps': () => plot({ title: 'Example 2: the twelve points and the path of each centroid', h: 320, x: { min: 0, max: 8, ticks: TICKS(0, 8, 2), label: 'x₁' }, y: { min: 0, max: 7, ticks: TICKS(0, 6, 2), label: 'x₂' },
     series: [{ kind: 'segs', c: 'ink', dash: true, data: [[1.5, 1, 1.5, 1.333], [1.5, 1.333, 2, 1.967], [3, 2, 4.833, 4.2], [4.833, 4.2, 6, 5]] }, { kind: 'pts', c: 'a', name: 'cluster of c₁, at the end', data: K12.slice(0, 6), tip: p => `(${vnum(p[0])}, ${vnum(p[1])}): ends with c₁` }, { kind: 'pts', c: 'b', name: 'cluster of c₂, at the end', data: K12.slice(6), tip: p => `(${vnum(p[0])}, ${vnum(p[1])}): with c₂ from the start` }, { kind: 'pts', c: 'ink', r: 3.5, key: false, data: [[1.5, 1, 'c₁ at the start'], [3, 2, 'c₂ at the start'], [1.5, 1.333, 'c₁ after the first update'], [4.833, 4.2, 'c₂ after the first update']], tip: p => `${p[2]}: (${vnum(p[0])}, ${vnum(p[1])})` }, { kind: 'pts', c: 'ink', r: 7, key: false, data: [[2, 1.967, 'c₁ at the end'], [6, 5, 'c₂ at the end']], tip: p => `${p[2]}: (${vnum(p[0])}, ${vnum(p[1])})` }],
     notes: [{ at: [1.35, 0.45], text: 'c₁ starts' }, { at: [3.2, 1.55], text: 'c₂ starts' }, { at: [4.65, 4.4], text: 'after 1 update', anchor: 'end' }, { at: [6.3, 5.35], text: 'end' }] }),
-  '5|elbow': () => plot({ title: 'Inertia against k (illustrative heights in the shape of the deck’s curve)', x: { min: 0.5, max: 8.5, ticks: TICKS(1, 8, 1), label: 'number of clusters k' }, y: { min: 0, max: 3200, ticks: TICKS(0, 3000, 1000), label: 'inertia', fmt: v => v.toLocaleString('en') },
-    series: [{ kind: 'line', c: 'ink', data: [[1, 3000], [2, 1600], [3, 700], [4, 500], [5, 400], [6, 330], [7, 290], [8, 250]] }, { kind: 'pts', data: [[1, 3000], [2, 1600], [3, 700], [4, 500], [5, 400], [6, 330], [7, 290], [8, 250]], tip: p => (p[0] === 1 ? 'k = 1: 3,000 = 500 customers × 6 standardised features' : p[0] === 3 ? 'k = 3: the elbow' : `k = ${p[0]}: an illustrative height`) }],
+  '5|elbow': () => plot({ title: 'Inertia against k, our 500 standardised customers (heights read off the deck’s chart)', x: { min: 0.5, max: 8.5, ticks: TICKS(1, 8, 1), label: 'number of clusters k' }, y: { min: 0, max: 3200, ticks: TICKS(0, 3000, 1000), label: 'inertia', fmt: v => v.toLocaleString('en') },
+    series: [{ kind: 'line', c: 'ink', data: ELBOW5 }, { kind: 'pts', data: ELBOW5, tip: p => (p[0] === 1 ? 'k = 1: 3,000 = 500 customers × 6 standardised features' : p[0] === 3 ? `k = 3, about ${p[1].toLocaleString('en')}: the elbow` : `k = ${p[0]}: about ${p[1].toLocaleString('en')}`) }],
     notes: [{ at: [3.25, 950], text: 'the elbow: k = 3' }, { at: [1.2, 2950], text: 'k = 1: 500 × 6 = 3,000' }] }),
-  '5|clusters': () => plot({ title: 'The three centroids in € a month, feature by feature', h: 300, x: { min: 0.4, max: 6.6, ticks: [1, 2, 3, 4, 5, 6], label: '', fmt: v => CATS[v - 1] || '' }, y: { min: 0, max: 130, ticks: TICKS(0, 120, 40), label: '€ a month' },
+  '5|clusters': () => plot({ title: 'K-Means on the six features, drawn on two components (points generated in the deck’s shape)', h: 320, x: { min: -2.5, max: 7, ticks: TICKS(-2, 6, 2), label: 'PC1: home food' }, y: { min: -2.5, max: 7.5, ticks: TICKS(-2, 6, 2), label: 'PC2: drinks and bakery' },
+    series: [{ kind: 'pts', c: 'ink', r: 2, name: 'small households (207)', data: PC_CLOUD.small, tip: () => 'small households' },
+      { kind: 'pts', c: 'b', r: 2, name: 'offices (112)', data: PC_CLOUD.offices, tip: () => 'offices' },
+      { kind: 'pts', c: 'a', r: 2, name: 'families (181)', data: PC_CLOUD.families, tip: () => 'families' },
+      { kind: 'segs', c: 'ink', data: [MEAN5(PC_CLOUD.small), MEAN5(PC_CLOUD.offices), MEAN5(PC_CLOUD.families)].flatMap(([x, y]) => [[x - 0.22, y - 0.28, x + 0.22, y + 0.28], [x - 0.22, y + 0.28, x + 0.22, y - 0.28]]) }],
+    notes: [{ at: [-2.3, 6.9], text: '× the three centroids' }] }) + plot({ title: 'The three centroids in € a month, feature by feature', h: 300, x: { min: 0.4, max: 6.6, ticks: [1, 2, 3, 4, 5, 6], label: '', fmt: v => CATS[v - 1] || '' }, y: { min: 0, max: 130, ticks: TICKS(0, 120, 40), label: '€ a month' },
     series: [['ink', 'small households (207)', [39, 32, 26, 17, 35, 22]], ['b', 'offices (112)', [21, 10, 58, 74, 116, 27]], ['a', 'families (181)', [126, 96, 63, 37, 43, 73]]].map(([c, name, v], j) => ({ kind: 'bars', c, name, data: v.map((e, i) => [i + 0.61 + j * 0.26, i + 0.87 + j * 0.26, e, CATS[i]]), tip: p => `${name.split(' (')[0]}, ${p[3]}: ${p[2]} €` })),
     notes: [{ at: [5.1, 121], text: 'offices: 116 € of drinks', anchor: 'end' }, { at: [1.6, 127], text: 'families: 126 € of fresh food' }] }),
-  '5|recon-score': () => plot({ title: 'Normal data on a line, and two unusual points (illustrative, placed as in the deck)', h: 320, x: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₁' }, y: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₂' },
+  '5|boundaries': () => plot({ title: 'Example 2 at the end: two centroids and the straight border between them', h: 300, square: true, x: { min: 0, max: 8, ticks: TICKS(0, 8, 2), label: 'x₁' }, y: { min: 0, max: 7, ticks: TICKS(0, 6, 2), label: 'x₂' },
+    series: [{ kind: 'area', c: 'a', data: [[0, 3.485 + 4 * 1.3201], [8, 3.485 - 4 * 1.3201]] },
+      { kind: 'line', c: 'ink', dash: true, name: 'the border: as far from one centroid as from the other', data: [[0, 3.485 + 4 * 1.3201], [8, 3.485 - 4 * 1.3201]] },
+      { kind: 'pts', c: 'a', name: 'cluster of c₁', data: K12.slice(0, 6), tip: p => `(${vnum(p[0])}, ${vnum(p[1])}): nearer c₁` },
+      { kind: 'pts', c: 'b', name: 'cluster of c₂', data: K12.slice(6), tip: p => `(${vnum(p[0])}, ${vnum(p[1])}): nearer c₂` },
+      { kind: 'segs', c: 'ink', data: [[2, 1.97], [6, 5]].flatMap(([x, y]) => [[x - 0.18, y - 0.18, x + 0.18, y + 0.18], [x - 0.18, y + 0.18, x + 0.18, y - 0.18]]) },
+      { kind: 'pts', c: 'ink', r: 4, key: false, data: [[4, 4, 'a new point (4, 4): nearer c₂, 2.24 against 2.85']], tip: p => p[2] }],
+    notes: [{ at: [2.2, 1.55], text: 'c₁ (2, 1.97)' }, { at: [6.2, 5.3], text: 'c₂ (6, 5)' }, { at: [4.15, 3.75], text: 'new (4, 4)' }] }),
+  '5|recon-score': () => plot({ title: 'Normal data on a line, and two unusual points (illustrative, placed as in the deck)', h: 320, square: true, x: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₁' }, y: { min: -2.5, max: 3, ticks: [-2, 0, 2], label: 'x₂' },
     series: [{ kind: 'line', c: 'ink', name: 'what PCA learns: the line', data: [[-2.5, -2.5], [3, 3]] }, { kind: 'pts', c: 'b', name: 'normal data', data: [[-1.8, -1.5], [-1.4, -1.6], [-1, -0.8], [-0.6, -0.7], [-0.2, 0.1], [0.2, 0], [0.6, 0.8], [1, 0.9], [1.4, 1.5], [1.8, 1.7]], tip: p => `normal: (${vnum(p[0])}, ${vnum(p[1])})` }, { kind: 'segs', c: 'a', dash: true, data: [[1.6, -1.6, 0, 0], [2.4, 2.6, 2.5, 2.5]] }, { kind: 'pts', c: 'a', name: 'A and B', data: [[1.6, -1.6, 'A: off the line, error 5.12, flagged'], [2.4, 2.6, 'B: far out but on the line, error 0.02, missed']], tip: p => p[2] }],
-    notes: [{ at: [1.75, -1.9], text: 'A: large error' }, { at: [2.3, 2.85], text: 'B: small error', anchor: 'end' }] }),
-  '5|new-customers': () => plot({ title: 'The eight highest errors of the 100 new customers (illustrative heights, the deck’s shape)', x: { min: 0.4, max: 8.6, ticks: TICKS(1, 8, 1), label: 'new customer', fmt: v => ['N076', 'N023', 'N050', 'N096', 'N031', 'N051', 'N026', 'N038'][v - 1] || '' }, y: { min: 0, max: 25, ticks: TICKS(0, 25, 5), label: 'reconstruction error' },
-    series: [{ kind: 'bars', c: 'a', name: 'flagged', data: [[0.7, 1.3, 24, 'N076: 160 € of household goods, almost no food'], [1.7, 2.3, 21, 'N023: 250 € of drinks'], [2.7, 3.3, 12, 'N050: 180 € of meat and fish']], tip: p => `${p[3]}: flagged` }, { kind: 'bars', c: 'b', name: 'below the threshold', data: [[3.7, 4.3, 1.6, 'N096'], [4.7, 5.3, 1.5, 'N031'], [5.7, 6.3, 1.4, 'N051'], [6.7, 7.3, 1.4, 'N026'], [7.7, 8.3, 1.3, 'N038']], tip: p => `${p[3]}: below 1.78, not flagged` }],
+    notes: [{ at: [1.5, -2.05], text: 'A: large error', anchor: 'end' }, { at: [2.3, 2.85], text: 'B: small error', anchor: 'end' }] }),
+  '5|error-threshold': () => plot({ title: 'The reconstruction errors of the 500 checked customers (bar heights read off the deck’s chart)', h: 280, x: { min: 0, max: 4.4, ticks: TICKS(0, 4, 1), label: 'reconstruction error' }, y: { min: 0, max: 320, ticks: TICKS(0, 300, 100), label: 'reference customers' },
+    series: [{ kind: 'bars', c: 'b', name: 'below the threshold', data: REF_ERR_BINS.map((n, i) => [i * 0.25, i * 0.25 + 0.25, n, i]).filter(p => p[2] > 0 && p[0] < 1.75), tip: p => `${p[2]} customers with an error from ${vnum(p[0])} to ${vnum(p[1])}` },
+      { kind: 'bars', c: 'a', name: 'above it: the 1 %', data: REF_ERR_BINS.map((n, i) => [i * 0.25, i * 0.25 + 0.25, Math.max(n, n ? 4 : 0), n]).filter(p => p[3] > 0 && p[0] >= 1.75), tip: p => `${p[3]} customer${p[3] > 1 ? 's' : ''} from ${vnum(p[0])} to ${vnum(p[1])}` }],
+    vlines: [{ x: 1.78, label: '99th percentile: 1.78' }] }),
+  '5|new-customers': () => plot({ title: 'The eight highest errors of the 100 new customers (heights read off the deck’s chart)', x: { min: 0.4, max: 8.6, ticks: TICKS(1, 8, 1), label: 'new customer', fmt: v => ['N076', 'N023', 'N050', 'N096', 'N031', 'N051', 'N026', 'N038'][v - 1] || '' }, y: { min: 0, max: 25, ticks: TICKS(0, 25, 5), label: 'reconstruction error' },
+    series: [{ kind: 'bars', c: 'a', name: 'flagged', data: [[0.7, 1.3, 23.6, 'N076: 160 € of household goods, almost no food'], [1.7, 2.3, 20.6, 'N023: 250 € of drinks'], [2.7, 3.3, 12, 'N050: 180 € of meat and fish']], tip: p => `${p[3]}: about ${p[2]}, flagged` }, { kind: 'bars', c: 'b', name: 'below the threshold', data: [[3.7, 4.3, 1.7, 'N096'], [4.7, 5.3, 1.6, 'N031'], [5.7, 6.3, 1.5, 'N051'], [6.7, 7.3, 1.4, 'N026'], [7.7, 8.3, 1.3, 'N038']], tip: p => `${p[3]}: below 1.78, not flagged` }],
     hlines: [{ y: 1.78, label: 'threshold 1.78' }] }),
 };
 
@@ -2238,8 +2311,36 @@ const VIZ_READ = {
 "Missing a leaver costs three times a false alarm, so the cheapest threshold sits below 0.5. Choose the threshold by the cost of each mistake, not by habit."
 ],
 "5|first-component": [
-"One bar per line drawn through the centre of the fresh against meat, fish cloud. Up: the variance of the customers once they are dropped onto that line. Grey: the horizontal line (fresh itself, 1.00) and the falling diagonal, across the band (0.07). Brown: the rising diagonal, along the band (1.94). All three numbers are the deck's.",
-"The first principal component is simply the line that keeps the most spread: here the rising diagonal, with almost all of the 2 the two features hold together. The next card adds the others, each perpendicular to the last."
+"The first picture is the deck's slide: the same customers with three lines through the centre. Grey: the horizontal line (fresh itself). Grey dashed: the falling diagonal, across the band. Brown: the rising diagonal, along the band. Drop every customer onto a line at a right angle and measure how spread out they are along it: the second chart gives that variance for each line, the deck's numbers 1.00, 0.07 and 1.94.",
+"Along the band the customers stay far apart (1.94), across it they nearly collapse onto one spot (0.07). The first principal component is the line that keeps the most spread: the rising diagonal, with almost all of the 2 that the two features hold together."
+],
+"5|redundant": [
+"Across: what a customer spends on fresh food; up: on meat and fish; both standardised (0 is the average, 1 is one standard deviation). One dot per customer. The dots are generated in the deck's shape with its correlation of 0.93, not the course data: a dense knot of small spenders low on the left, thinning out up the diagonal.",
+"The dots lie along a band, not in a round cloud: knowing one feature almost tells you the other. Two columns, nearly one piece of information. That redundancy is what PCA squeezes out."
+],
+"5|components": [
+"Across: x₁; up: x₂. Blue: the eight points of the deck's picture. Brown arrow: PC1, the direction in which they spread most. Grey arrow: PC2, at a right angle to PC1, carrying the spread that is left.",
+"With two features there are two components, at right angles, ordered by spread. With six features there are six; each is a weighted mix of the original features."
+],
+"5|projection": [
+"The same eight points (blue) and the line PC1 (grey). Dashed brown: each point dropped onto PC1 at a right angle. Small brown dots: where they land. Hover a point for its score, its position along PC1: (x₁ + x₂) / √2 for this diagonal.",
+"A point's foot on PC1 is its score: one number instead of two coordinates. Keep k components and each customer becomes k scores instead of all the features."
+],
+"5|scale-first": [
+"Two groups of bars: each feature's share of the total variance. Left, not scaled: income in euros (variance 225,000,000) takes it all, and age in years (variance 144) is too small to see. Right, standardised: each has variance 1, so each holds half.",
+"Variance depends on the unit, so without scaling PCA would see only income. Standardise first, for PCA and for K-Means, which measures distances."
+],
+"5|two-components": [
+"Across: each customer's PC1 score (home food and household goods); up: the PC2 score (drinks and bakery). One dot per customer: six features drawn as two numbers. The dots are generated in the shape of the deck's picture, not the course data.",
+"Two components keep 94 % of the variance, so this flat picture is faithful. Three shapes are visible before any clustering: a dense knot, an arm going up PC2, a long tail along PC1. K-Means will find them as groups."
+],
+"5|boundaries": [
+"Across: x₁; up: x₂. The twelve points of Example 2 with their final centroids (×). Dashed grey: the border, every place as far from one centroid as from the other. Brown shading: c₁'s side. Grey dot: a new point (4, 4).",
+"The border between two clusters is a straight line. A new customer can be given to the nearest centroid, here c₂ (2.24 against 2.85), but that is a group, not a right answer: nobody told K-Means the true groups."
+],
+"5|error-threshold": [
+"Across: the reconstruction error of each of the 500 checked customers; up: how many fall in each bin of 0.25. Bar heights read off the deck's chart, rounded. Grey line: the 99th percentile, 1.78, the deck's number. Brown: the five customers above it (1 % of 500), drawn a little taller so they show.",
+"Normal customers are rebuilt well: most errors are tiny. The threshold is where only 1 % of normal customers go: above it, a new customer is flagged for a check. A team could also set it by how many checks it can do a week."
 ],
 "5|explained": [
 "Across: the components, from the first. Up: the share of the total variance of the six standardised features. Brown bars: what each component keeps, 0.56 and 0.38; the last bar is the four remaining components together, 0.06, which the deck draws as four small bars. Blue line and dots: the running total, 0.94 after two. Grey lines: 80 % and 90 %, the usual places to stop.",
@@ -2258,21 +2359,21 @@ const VIZ_READ = {
 "Both starts are poor, in the same group, yet two rounds of assign and update split the points into the two groups anyone would see. That is the whole of K-Means; n_init=10 simply runs it from ten starts."
 ],
 "5|elbow": [
-"Across: the number of clusters k; up: the inertia, the squared distances to the nearest centroid, added up. Grey line and brown dots: the curve for our 500 standardised customers. The heights are illustrative, drawn in the shape of the deck's chart; only the first one is a number you can check: 3,000 = 500 customers × 6 features, each of variance 1.",
-"The curve always falls, so its lowest point cannot choose k. Look for the bend: past k = 3, one more cluster buys little."
+"Across: the number of clusters k; up: the inertia, the squared distances from each point to its centroid, added up. Grey line and brown dots: the deck's curve for our 500 standardised customers, the heights read off its chart and rounded. Only k = 1 can be checked exactly: 3,000 = 500 customers × 6 features of variance 1.",
+"The curve always falls, so its lowest point cannot choose k. Look for the bend: from 3,000 to about 720 by k = 3, then only small steps. Past k = 3, one more cluster buys little."
 ],
 "5|clusters": [
-"One group of three bars for each spending feature, in € a month: the three centroids, all numbers from the deck. Grey: small households, 207 customers. Blue: offices, 112. Brown: families, 181.",
-"A centroid is an average customer of its cluster, back in euros: that is what lets people name the clusters. Offices tower on drinks and bakery, families on fresh food, meat and fish and household goods, small households stay low everywhere."
+"First chart, the deck's picture: the customers on PC1 and PC2, coloured by the cluster K-Means gave them (grey: small households, blue: offices, brown: families), with × at each centroid. The points are generated in the deck's shape. Second chart: the three centroids back in € a month, all numbers from the deck: grey 207 small households, blue 112 offices, brown 181 families.",
+"K-Means ran on all six features, yet its three groups are exactly the three shapes of the PCA picture. The centroids in euros give the names: offices tower on drinks and bakery, families on fresh food, meat and fish and household goods, small households stay low everywhere."
 ],
 "5|recon-score": [
 "Illustrative points, placed as in the deck's picture. Across: x₁; up: x₂. Blue: normal data, which lie along the grey line PCA learns. Brown: two unusual points. Dashed brown: from each point to where PCA rebuilds it on the line. A, off the line, is rebuilt far away; B, far out but on the line, is rebuilt almost where it is.",
 "The length of the dashed stroke, squared, is the reconstruction error: the anomaly score. It catches what breaks the pattern, like A, and misses what follows it, however extreme, like B."
 ],
 "5|new-customers": [
-"One bar per new customer: the eight largest reconstruction errors of the 100. Brown: the three above the threshold, N076, N023 and N050; blue: the five below it. Grey line: the threshold 1.78, the 99th percentile of the errors of the 500 checked customers. The heights are illustrative, in the shape of the deck's chart; the threshold is the deck's number.",
-"Three customers tower over the threshold: each has a mix no normal customer has. The biggest spender of all, N032, is not even among the eight: error 0.13."
-]
+"One bar per new customer: the eight largest reconstruction errors of the 100, heights read off the deck's chart. Brown: the three above the threshold, N076, N023 and N050; blue: the five just below it. Grey line: the threshold 1.78.",
+"Three customers tower over the threshold: each has a mix no normal customer has. The biggest spender of all, N032, is not even among the eight: error 0.13, because a big family spends like a family."
+],
 };
 const vizHtml = k => (VIZ[k] ? VIZ[k]() + (VIZ_READ[k] ? `<div class="viz-read"><p><b>How to read it</b>${kwText(VIZ_READ[k][0])}</p><p><b>The point</b>${kwText(VIZ_READ[k][1])}</p></div>` : '') : '');
 
@@ -3189,10 +3290,10 @@ const STORY = {
       { h: "No answers, still structure", go: 'grocery', p: [
         "Every model so far learned from a target: the sales of a store, a customer who left. Here there is only X. Nothing to predict means no accuracy and no test score; the job is to find structure in the features.",
         "The data: the average monthly spending of an online grocery's customers on fresh food, meat and fish, dairy, bakery, drinks and household goods. 500 customers from last year, all checked by the team, are the reference; 100 new ones arrived this month."] },
-      { h: "Two features, one piece of information", go: 'first-component', viz: ['5|first-component'], p: [
+      { h: "Two features, one piece of information", go: 'first-component', viz: ['5|redundant', '5|first-component'], p: [
         "Fresh food and meat and fish move together: a correlation of 0.93. Draw lines through the centre of their cloud and drop every customer onto each one. The horizontal line keeps a variance of 1.00, the falling diagonal 0.07, the rising diagonal 1.94: almost all of the 2 the two standardised features hold.",
         "That rising diagonal is the first principal component, the direction of largest variance. The second is perpendicular to it and keeps the most of what is left, and so on: as many components as features, each a weighted mix of them. A customer's position along a component is its score."] },
-      { h: "A few components keep most of it", go: 'explained', viz: ['5|explained'], p: [
+      { h: "A few components keep most of it", go: 'explained', viz: ['5|explained', '5|two-components'], p: [
         "On all six standardised features, the first component keeps 0.56 of the variance and the second 0.38: two keep 94 %. Keep the fewest components that reach about 80 to 90 %, so here two scores describe each customer instead of six features, and the customers can be drawn on a page.",
         "Standardise first. Variance depends on the unit: with age in years (a spread of 12) and income in euros (15,000), the first component would be income alone. The same holds for K-Means, which measures distances."] },
       { h: "Reading the components, and what they lose", go: 'loadings', viz: ['5|reconstruction'], p: [
@@ -3204,7 +3305,7 @@ const STORY = {
       { h: "How many groups, and who they are", go: 'clusters', viz: ['5|elbow', '5|clusters'], p: [
         "The inertia, the squared distances from each point to its centroid, always falls as k grows, down to 0 with one cluster per point. So look for the elbow: on our customers it starts at 3,000 for k = 1 and bends at k = 3.",
         "Back in euros, the three centroids name themselves: 207 small households who spend little on everything, 112 offices with 116 € of drinks a month, 181 families with 126 € of fresh food. The borders between clusters are straight lines, and there is no target: a new customer gets a group, not a right answer."] },
-      { h: "The points that do not fit", go: 'new-customers', viz: ['5|recon-score', '5|new-customers'], p: [
+      { h: "The points that do not fit", go: 'new-customers', viz: ['5|recon-score', '5|error-threshold', '5|new-customers'], p: [
         "Nobody has labelled the anomalies, so no classifier can learn them. Instead, fit PCA on the 500 checked customers and rebuild each new one from two scores: a customer who breaks the pattern is rebuilt badly, so the reconstruction error is the anomaly score. Flag above the 99th percentile of the normal errors, 1.78, or above what the team can check each week.",
         "Three new customers stand far above it: N076 with 160 € of household goods and almost no food, N023 with 250 € of drinks, N050 with 180 € of meat and fish. N032 spends 1,040 € a month, more than anyone last year, but with a family's mix: error 0.13, not flagged. Extreme on the pattern is not an anomaly to PCA."] },
       { h: "The recipe, and the mock exam", go: 'mock', p: [
