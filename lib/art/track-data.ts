@@ -8,6 +8,7 @@
  * Only types come from track.ts, so track.ts can build its tracks from this file without a cycle.
  */
 
+import { type Obstacle, obstacleProblems, PYLON } from '@/lib/art/drive-skill';
 import type { TrackDef, TrackId, Wall } from '@/lib/art/track';
 import { G } from '@/lib/art/vehicle';
 
@@ -86,7 +87,11 @@ export type Feature =
        * a closing ring), wave (red fire running round the arch), blue (long blue gas lances). */
       style?: FireStyle;
     }
-  | { kind: 'wallride'; from: number; to: number; side: 'left' | 'right' };
+  | { kind: 'wallride'; from: number; to: number; side: 'left' | 'right' }
+  /** A row of obstacles across the road (2026-12-03, docs/specs/drive-game.md "Skill and
+   * crashes"): at `at` m, one at each u (m, + left), radius `r` and height `h` (the pylon's by
+   * default), repeating every `every` m. Hit head-on at speed, they blow you up. */
+  | { kind: 'obstacle'; at: number; u: number[]; every?: number; r?: number; h?: number };
 
 export const FIRE_STYLES = ['roar', 'crown', 'wave', 'blue'] as const;
 export type FireStyle = (typeof FIRE_STYLES)[number];
@@ -264,6 +269,26 @@ function straightAt(st: { from: number; to: number }, s: number): number {
   return k * k * (3 - 2 * k);
 }
 
+type ObstacleRow = Extract<Feature, { kind: 'obstacle' }>;
+
+/** Every obstacle of these rows standing between s0 and s1 (m along the road), nearest first. */
+export function obstaclesBetween(rows: readonly ObstacleRow[], s0: number, s1: number): Obstacle[] {
+  const out: Obstacle[] = [];
+  for (const row of rows) {
+    const r = row.r ?? PYLON.R;
+    const h = row.h ?? PYLON.H;
+    const step = row.every;
+    const first = step ? Math.max(0, Math.ceil((s0 - row.at) / step)) : 0;
+    for (let n = first; ; n++) {
+      const s = row.at + n * (step ?? 0);
+      if (s >= s1) break;
+      if (s >= s0) for (const u of row.u) out.push({ s, u, r, h });
+      if (!step) break;
+    }
+  }
+  return out.sort((a, b) => a.s - b.s);
+}
+
 /** Turns a track document into the TrackDef the physics, views and timing use. */
 export function compileTrack(d: TrackData): TrackDef {
   const cw = d.curve.waves ?? [];
@@ -279,6 +304,7 @@ export function compileTrack(d: TrackData): TrackDef {
   const crosses = (d.features ?? []).filter((f) => f.kind === 'crossover');
   const decks = (d.features ?? []).filter((f) => f.kind === 'deck');
   const gate = (d.features ?? []).find((f) => f.kind === 'gate');
+  const rows = (d.features ?? []).filter((f) => f.kind === 'obstacle');
   /** Where s sits in a crossover (m from its start), or null outside every one. */
   const inCross = (s: number) => {
     for (const c of crosses) {
@@ -316,6 +342,9 @@ export function compileTrack(d: TrackData): TrackDef {
   return {
     id: d.id,
     startH: d.startH ?? 0,
+    ...(rows.length
+      ? { obstacles: (s0: number, s1: number) => obstaclesBetween(rows, s0, s1) }
+      : {}),
     curv: (s) => {
       let k = 0;
       for (const w of cw)
@@ -545,6 +574,17 @@ export function validateTrackData(d: unknown, span = 6000): string[] {
       out.push('a twist’s surge is a slope from 0 to 0.3');
     if (f.kind === 'straight' && (!num(f.from) || !num(f.to) || f.to <= f.from))
       out.push('a straight needs from before to');
+    if (
+      f.kind === 'obstacle' &&
+      (!num(f.at) ||
+        !Array.isArray(f.u) ||
+        f.u.length === 0 ||
+        !f.u.every(num) ||
+        (f.every !== undefined && (!num(f.every) || f.every < 200)) ||
+        (f.r !== undefined && (!num(f.r) || f.r <= 0 || f.r > 4)) ||
+        (f.h !== undefined && (!num(f.h) || f.h <= 0)))
+    )
+      out.push('an obstacle row needs at, a list of u, and if given every ≥ 200 m, r up to 4 m, h');
     if (f.kind === 'gate' && (!num(f.every) || f.every < 200))
       out.push('gates must be at least 200 m apart');
     if (f.kind === 'gate' && f.style !== undefined && !GATE_STYLES.includes(f.style))
@@ -563,6 +603,13 @@ export function validateTrackData(d: unknown, span = 6000): string[] {
   if (tight > 1 / LIMITS.minRadius)
     out.push(`a bend is tighter than ${LIMITS.minRadius} m (${Math.round(1 / tight)} m)`);
   if (steep > LIMITS.maxGrade) out.push(`a slope is steeper than ${LIMITS.maxGrade * 100}%`);
+  // Obstacles stand where you can see them coming, never in a jump's take-off or landing, and
+  // always leave a lane (lib/art/drive-skill.ts).
+  const placed = def.obstacles?.(0, span) ?? [];
+  if (placed.length) {
+    const jumps = (t.features ?? []).filter((f) => f.kind === 'jump');
+    out.push(...obstacleProblems(def, placed, jumps));
+  }
   return out;
 }
 

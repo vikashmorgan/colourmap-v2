@@ -215,6 +215,24 @@ describe('Drive', () => {
     expect(screen.getByTestId('drive-hud').textContent).toContain('drift 1300 · best 3120');
   });
 
+  it('shows the near-miss streak quietly from two up, and nothing without one', () => {
+    play();
+    const base = { speed: 300, time: '20.00', best: null, record: false, running: true };
+    act(() => hud?.({ ...base, streak: 3 }));
+    expect(screen.getByTestId('drive-streak').textContent).toBe('close ×3');
+    act(() => hud?.({ ...base, streak: null }));
+    expect(screen.queryByTestId('drive-streak')).toBeNull();
+  });
+
+  it('picks what an obstacle does from the World category and keeps it', () => {
+    play();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'World' }));
+    fireEvent.click(screen.getByRole('button', { name: 'One life' }));
+    expect(engine.setDesign).toHaveBeenLastCalledWith(expect.objectContaining({ crashes: 'out' }));
+    expect(JSON.parse(window.localStorage.getItem(DESIGN_KEY) ?? '{}').crashes).toBe('out');
+  });
+
   it('opens the menu, remembers a design choice and closes on Esc; Esc again goes back', () => {
     play();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));

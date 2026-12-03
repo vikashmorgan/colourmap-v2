@@ -11,6 +11,8 @@ least cool"): Golden Track, the Symphony, Neon District, Canyon Race, Sky Canyon
 Night Rain, Coast Road, Mars, Salt Flat. The menus, the ring and the number keys 1–9 and 0 follow it
 (`WORLDS`, lib/art/drive-design.ts); with nothing remembered the game opens on the Golden Track.
 
+The whole platform's board, in build order, is `docs/specs/drive-roadmap.md` (2026-12-03).
+
 Every track also gets the shared work from `docs/specs/drive-menus.md` (the track ring, the race
 intro and grid, the results) and the design language in `docs/specs/drive-design-language.md`.
 
@@ -555,6 +557,11 @@ The City of Dreams in neon, mood rings.
       an arch and down to 12 m under the city, 1.5 km in all, 700 m of it roofed, and back onto the
       left lane. Violet-black walls, pink kerb lines, a ring of neon over its roof every 8 m (every
       third violet) and a blue line down its floor.
+- [x] **The gauntlet** (2026-12-03: "skillful driving … exploding when u hit obstacle"): pylons on the
+      main road beside the under-city, a slalom, staggered rows and the inside of the left bend,
+      every 3.6 km; head-on at speed they blow you up, close they surge you. Placed to pass the
+      fairness checks (seen 2 s ahead over the crests, a lane always open). Details in
+      docs/specs/drive-game.md, "Skill and crashes".
 - [ ] More technique on the high line: decks that cross over the road from one side to the other,
       and a second line further on.
 - [ ] Pump-track flow (2026-11-30: "more flow in the ups and downs and jumps so they are more like

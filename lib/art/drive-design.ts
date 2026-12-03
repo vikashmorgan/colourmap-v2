@@ -4,6 +4,7 @@
  * no three.js; storage is handed in, so it works (and tests) without it.
  */
 
+import { CRASH_MODES, type CrashMode } from '@/lib/art/drive-skill';
 import { blackbody, FLAME_PALETTES, type FlamePalette } from '@/lib/art/flame';
 import type { VehicleKind } from '@/lib/art/vehicle';
 
@@ -258,6 +259,9 @@ export interface Design {
   /** Whether you chose the rivals yourself in the menu: until you do they are on (2026-11-30: "make
    * it with other racers by default for all the driving tracks"; an older saved "off" is not kept). */
   rivalsChosen?: boolean;
+  /** What hitting an obstacle does (lib/art/drive-skill.ts): none on the road, crash and go on, or
+   * one life (2026-12-03, docs/specs/drive-game.md "Skill and crashes"). */
+  crashes: CrashMode;
 }
 
 /**
@@ -363,6 +367,7 @@ export const DEFAULT_DESIGN: Design = {
   bubble: 'dome',
   core: 'none',
   rivals: true,
+  crashes: 'respawn',
   vehicle: {
     salt: 'ship',
     coast: 'ship',
@@ -416,6 +421,9 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     rivals:
       o.rivalsChosen === true && typeof o.rivals === 'boolean' ? o.rivals : DEFAULT_DESIGN.rivals,
     ...(o.rivalsChosen === true ? { rivalsChosen: true } : {}),
+    crashes: CRASH_MODES.some((m) => m.id === o.crashes)
+      ? (o.crashes as CrashMode)
+      : DEFAULT_DESIGN.crashes,
   };
 }
 
