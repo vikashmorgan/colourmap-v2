@@ -8,7 +8,7 @@
  * - Tracks: the nine worlds, and the way back to the track ring.
  * - Garage: the vehicle, its body (or the ship's parts), the colour and finish, the fire and the
  *   flames. Choosing it puts your ride big on the Garage's turntable, on Mars, beside the sheet.
- * - World: the weather, the light trails, the rivals.
+ * - World: the weather, the light trails, the rivals, what an obstacle does to you.
  * - Settings: the driving mode and the speedometer.
  *
  * Keyboard first: ← → change category, ↑ ↓ move through the choices, Enter picks, Esc closes.
@@ -37,6 +37,7 @@ import {
   WORLDS,
   type WorldId,
 } from '@/lib/art/drive-design';
+import { CRASH_MODES, type CrashMode } from '@/lib/art/drive-skill';
 import type { VehicleKind } from '@/lib/art/vehicle';
 import { WEATHERS } from '@/lib/art/weather';
 import { driveSound } from '@/lib/audio/drive-sound';
@@ -614,6 +615,12 @@ export default function DriveMenu({
                 items={onOff('5 rivals', 'Alone')}
                 current={design.rivals ? 'on' : 'off'}
                 pick={(id) => set({ rivals: id === 'on', rivalsChosen: true })}
+              />
+              <Row
+                label="Crashes"
+                items={CRASH_MODES}
+                current={design.crashes}
+                pick={(id) => set({ crashes: id as CrashMode })}
               />
             </>
           )}

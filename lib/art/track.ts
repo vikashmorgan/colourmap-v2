@@ -32,6 +32,7 @@ import {
 } from '@/lib/art/chinatown-paths';
 import { type SideRoad, sideRoads } from '@/lib/art/chinatown-roads';
 import { clamp, type Gate } from '@/lib/art/drive';
+import type { Obstacle } from '@/lib/art/drive-skill';
 import { neonRoads } from '@/lib/art/neon-roads';
 import { SYM, symBridge, symCurv, symElev } from '@/lib/art/symphony';
 import { compileTrack, type GateStyle, type TrackData } from '@/lib/art/track-data';
@@ -125,6 +126,8 @@ export interface TrackDef {
   bridge?(s: number): boolean;
   /** An endless road's lap (m). */
   lap?: number;
+  /** The obstacles standing on the road between s0 and s1 (lib/art/drive-skill.ts), nearest first. */
+  obstacles?(s0: number, s1: number): Obstacle[];
   /** What lies behind the start (s < 0) where the road does not simply run on back (Chinatown's
    * slipway and lake, lib/art/chinatown-lake.ts): its height, its ground for the physics given the
    * road's heading at the start, and what stops you (nx, ny the road's left). */

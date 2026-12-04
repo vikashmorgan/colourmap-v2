@@ -618,6 +618,20 @@ export default function DriveGame() {
               / {hud.racers}
             </div>
           )}
+          {hud.streak != null && (
+            <div
+              data-testid="drive-streak"
+              style={{
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fontVariantNumeric: 'tabular-nums',
+                fontSize: 11,
+                marginTop: 2,
+                color: `${quiet}0.5)`,
+              }}
+            >
+              close <span style={{ color: 'rgba(255,200,110,0.9)' }}>×{hud.streak}</span>
+            </div>
+          )}
           {world === 'mars' && <MissionLine mission={hud.mission ?? null} />}
           {hud.drift != null && (
             <div

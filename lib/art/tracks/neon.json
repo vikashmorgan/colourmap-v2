@@ -22,6 +22,21 @@
   "features": [
     { "kind": "gate", "every": 1000 },
     { "kind": "jump", "at": 1000, "length": 100, "every": 3600 },
-    { "kind": "jump", "at": 2850, "length": 120, "every": 3600, "down": 30 }
+    { "kind": "jump", "at": 2850, "length": 120, "every": 3600, "down": 30 },
+    { "kind": "obstacle", "at": 1600, "u": [-6], "every": 3600 },
+    { "kind": "obstacle", "at": 1655, "u": [6], "every": 3600 },
+    { "kind": "obstacle", "at": 1710, "u": [-6], "every": 3600 },
+    { "kind": "obstacle", "at": 1765, "u": [6], "every": 3600 },
+    { "kind": "obstacle", "at": 1830, "u": [-11, -3, 9], "every": 3600 },
+    { "kind": "obstacle", "at": 1890, "u": [-9, 3, 11], "every": 3600 },
+    { "kind": "obstacle", "at": 1950, "u": [-11, -3, 9], "every": 3600 },
+    { "kind": "obstacle", "at": 2060, "u": [12], "every": 3600 },
+    { "kind": "obstacle", "at": 2110, "u": [12], "every": 3600 },
+    { "kind": "obstacle", "at": 2160, "u": [12], "every": 3600 },
+    { "kind": "obstacle", "at": 2210, "u": [12], "every": 3600 },
+    { "kind": "obstacle", "at": 2260, "u": [12], "every": 3600 },
+    { "kind": "obstacle", "at": 2310, "u": [12], "every": 3600 },
+    { "kind": "obstacle", "at": 2360, "u": [12], "every": 3600 },
+    { "kind": "obstacle", "at": 2410, "u": [12], "every": 3600 }
   ]
 }

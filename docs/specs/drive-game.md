@@ -351,7 +351,8 @@ Pure physics in `lib/art/vehicle.ts`, stepped at 120 Hz:
   throws orange sparks, more the faster you slide along. No bounce, no spin, no slowdown.
 - **Hits**: there are no obstacles left and every wall flows (above). The physics still knows a
   hard hit (a loss and spin growing to full at 14 m/s into it) for any world that wants one.
-  No game over, ever.
+  No game over from the road itself. Since 2026-12-03 obstacles can blow you up, but a crash costs
+  time, not the race, unless you pick One life (below, "Skill and crashes").
 - **Off the road**: a soft slowdown (rough drag), never a stop.
 
 ### Coasting and the speedometer (2026-11-24)
@@ -648,3 +649,66 @@ follows the design language's sound line (docs/specs/drive-design-language.md).
   with **Sound** (Sound on / Muted) and a **Volume** slider; both remembered on the device (`drive.sound`, `{ muted, volume }`, read and
   written inside try/catch). The volume is eased (squared) so the slider feels even.
 - Not yet: a whoosh for passing fire arches needs a hook from the engine (none today).
+
+## Skill and crashes (2026-12-03)
+
+Asked: "skillful driving … imagine exploding when u hit obstacle and how u keep it playful so some
+degree of skill is involved. and how that changes slope design". This changes the 2026-11-19 rule
+("you can't fail and break") without breaking it: walls still flow, and a crash costs about two
+seconds, never the race. `lib/art/drive-skill.ts` (pure), `components/drive/obstacles-view.ts`, the
+engine's `meetObstacles` / `startCrash` / `stepCrash`.
+
+- **What can blow you up:** only obstacles (a track's `obstacle` rows, lib/art/track-data.ts), taken
+  head-on at 25 m/s or more. Walls and barriers flow as before. Slower than that, a hit is a bump
+  that keeps 40 % of your speed and nudges you clear. Each obstacle is a dark glossy pylon (1.3 m
+  radius, 4 m tall) with three hot red bands and a cap (`#ff4632`). One danger colour across the
+  game, breathing slowly over 2.4 s, never blinking.
+- **The crash:** the world slows to 0.3× for a breath (0.12 game s, then eases back), the hull bursts
+  into sparks in its own colour with smoke and the track's sparks, the G mask pulses, and 1.4 game s
+  after the hit (about 1.7 s to watch) you are back 40 m behind, on the centre line, at 60 % of your
+  speed (at least 30 m/s), untouchable for 1 s. The streak is gone.
+- **Forgiving where nobody sees it:** an obstacle hits at 85 % of its drawn radius plus the body's
+  1.1 m. A touch in the outer 30 % of that reach is a graze: sparks, nudged just clear on the side you
+  passed, all your speed kept, no crash. Contact is decided where your step crosses the obstacle's
+  distance along the road, so a fast frame can never skip through one.
+- **Close on purpose pays:** passing within 1.5 m beyond the hit reach is a near miss. It surges you
+  forward like a ring and adds one to the streak; flying clean over an obstacle adds one too. From
+  two up the HUD shows it quietly under the speed (`close ×3`, the number in gold). A crash or a bump
+  wipes it.
+- **Crashes** (the menu's World category, `design.crashes`, default Crash & go): **No obstacles**
+  (none drawn or hit: the flowing game as it was), **Crash & go**, **One life** (the crash calls
+  the race: the "Race over" sheet).
+- **The rivals** pick their way: the autopilot looks 30 m + 0.9 s ahead for obstacles, keeps its
+  own line if it is free or else takes the nearest free one. When no single line clears every row
+  coming up, it goes through the side of the nearest opening closest to where the next row opens.
+  With obstacles near it aims closer (10 m + 0.3 s instead of 16 m + 0.55 s), so it holds its line
+  through a bend instead of cutting in. A rival that still hits one bursts in sparks and is put back
+  40 m behind, still racing. The autopilot in the title and the porthole is never hit.
+
+### Slope design: what you can see is what is fair
+
+Obstacles turn slopes from feel into sight lines. `obstacleProblems` (run by `validateTrackData`
+on every obstacle a track places) refuses:
+
+- **Hidden behind a crest:** from every point of the last 160 m before it (2 s at 80 m/s), the line
+  from an eye 1.4 m over the road to the top half of the obstacle must stay above the road between.
+  A crest hides what is past it, so the road just past a crest stays clear. A dip hides its bottom
+  from its near rim (the Neon gauntlet starts at 1.6 km, not 1.42, because the dip at 1.4 km hid it).
+  The void of a jump hides nothing.
+- **In a jump's take-off or landing:** nothing in the last 60 m before a gap or in the 150 m after it.
+  Landings are clean; the skill there is timing.
+- **No lane:** every row must leave an opening at least 6 m wide (over 2.5 times a car).
+- **Off the road:** an obstacle must stand wholly on it.
+
+How to place them: slaloms and tight rows on climbs and flats (slower, more time to read), clean
+road on descents (speed, less time), the inside of a bend as the risky shortcut with the outside
+safe, and a safe alternative path somewhere near (Neon's under-city runs beside the gauntlet).
+
+### Where they stand
+
+- **The Neon District's gauntlet** (lib/art/tracks/neon.json, every 3.6 km, beside the under-city):
+  a slalom (1.6 – 1.77 km, one pylon 6 m off centre each side in turn, 55 m apart), three staggered
+  rows of three (1.83 – 1.95 km, the opening shifting about 6 m each row), then pylons 12 m left on
+  the inside of the left bend every 50 m (2.06 – 2.41 km): hug them for a chain of near misses or take
+  the safe outside. Clear of the gate at 2 km, the under-city's merge and the big jump's run-up.
+- Next: more tracks, crash-landing a jump nose first, rivals shoving (docs/specs/drive-roadmap.md).

@@ -19,6 +19,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ObstaclesView } from '@/components/drive/obstacles-view';
 import { autopilotControls } from '@/lib/art/autopilot';
 import { camMode, nextCamMode } from '@/lib/art/camera-modes';
 import {
@@ -96,6 +97,17 @@ import {
   RIBBON_FRAGMENT,
   RIBBON_VERTEX,
 } from '@/lib/art/drive-shaders';
+import {
+  type Contact,
+  CRASH,
+  type Crash,
+  crashOver,
+  crashTimeRate,
+  nudgeClear,
+  passObstacles,
+  respawnFrom,
+  streakAfter,
+} from '@/lib/art/drive-skill';
 import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
 import { easeLens, easeMask, gMask, lensBlur, speedEdge } from '@/lib/art/g-force';
@@ -269,6 +281,8 @@ export interface Hud {
   /** Where you are, when it has its own name on screen: Undertown, under Chinatown Run; the lake
    * behind its start; Water City, the moment it is found. */
   zone?: Zone | null;
+  /** Near misses in a row since the last crash (lib/art/drive-skill.ts), from two up. */
+  streak?: number | null;
 }
 
 export type Zone = 'undertown' | 'lake' | 'water-city';
@@ -686,7 +700,7 @@ export class DriveEngine {
   private view: TrackView | SaltView | null = null;
   private vehicle!: Vehicle;
   private vehicleView: VehicleView | null = null;
-  private rivals: { r: Rival; v: Vehicle; s: number; view: VehicleView }[] = [];
+  private rivals: { r: Rival; v: Vehicle; s: number; u: number; view: VehicleView }[] = [];
   /** The rivals hold the grid until you pull away. */
   private rivalsGo = false;
   private weather: WeatherState;
@@ -723,6 +737,14 @@ export class DriveEngine {
   private weaponHandlers = new Map<WeaponId, WeaponHandler>();
   /** Off a twist and diving into the stars, or null (lib/art/wreck.ts). */
   private wreck: Wreck | null = null;
+  /** Skill and crashes (lib/art/drive-skill.ts): the crash under way, whether One life has called
+   * the race, untouchable until, the near misses in a row, the pylons, the hull's burst. */
+  private crash: Crash | null = null;
+  private crashCalled = false;
+  private ghostUntil = -99;
+  private streak = 0;
+  private obstaclesView = new ObstaclesView();
+  private burstFx = new Puffs(true);
   /** Gear rings (lib/art/gear-rings.ts): the box watched for upshifts, and the rings drawn. */
   private shiftWatch = newShiftWatch();
   private shiftRings = new ShiftRings();
@@ -891,6 +913,8 @@ export class DriveEngine {
     this.scene.add(this.splash.points);
     (this.splash.material.uniforms.uColour.value as THREE.Color).setRGB(0.7, 0.85, 0.95);
     this.scene.add(this.shiftRings.group);
+    this.scene.add(this.obstaclesView.group);
+    this.scene.add(this.burstFx.points);
     (this.sparks.material.uniforms.uColour.value as THREE.Color).setRGB(2.4, 1.3, 0.45);
     this.ribbonFlat = new THREE.ShaderMaterial({
       vertexShader: RIBBON_VERTEX,
@@ -1296,6 +1320,10 @@ export class DriveEngine {
     this.pickup = null;
     this.gates?.reset();
     this.wreck = null;
+    this.crash = null;
+    this.crashCalled = false;
+    this.ghostUntil = -99;
+    this.streak = 0;
     this.riding = null;
     if (this.vehicleView) this.vehicleView.group.visible = true;
     this.buildVehicleView();
@@ -1333,7 +1361,7 @@ export class DriveEngine {
         shipParts(this.design),
       );
       this.scene.add(view.group);
-      return { r, v, s, view };
+      return { r, v, s, u, view };
     });
     tr.hint = this.s;
   }
@@ -1368,8 +1396,9 @@ export class DriveEngine {
         rv.v.z = heightAt(tr, Math.max(0, rv.s), 0) + VEHICLES[rv.v.kind].hover;
         rv.v.vx = 0;
         rv.v.vy = 0;
-      } else {
+      } else if (!this.rivalObstacles(tr, rv, q.s, q.u)) {
         rv.s = q.s;
+        rv.u = q.u;
         this.trackStraight(rv.v, q.s, q.u);
       }
     }
@@ -1687,6 +1716,164 @@ export class DriveEngine {
     this.onFinish({ ...r, wrecked: true });
   }
 
+  /* ── Skill and crashes (lib/art/drive-skill.ts) ── */
+
+  /** Whether obstacles stand on this road and can be hit now. */
+  private obstaclesLive(): boolean {
+    return (
+      !this.preview &&
+      this.design.crashes !== 'off' &&
+      !!this.trackWorld?.track.def.obstacles &&
+      !this.wreck &&
+      !this.autopilot
+    );
+  }
+
+  /** You went from (s0, u0) to (s1, u1): what the obstacles crossed did to you. */
+  private meetObstacles(tr: Track, s0: number, u0: number, s1: number, u1: number, t: number) {
+    if (!this.obstaclesLive() || this.crash || t < this.ghostUntil || !(s1 > s0)) return;
+    const list = tr.def.obstacles?.(s0 - 1, s1 + 1) ?? [];
+    if (list.length === 0) return;
+    const v = this.vehicle;
+    const clear = v.z - VEHICLES[v.kind].hover - heightAt(tr, Math.max(0, s1), u1);
+    const { worst, near } = passObstacles(list, s0, u0, s1, u1, clear, speedOf(v));
+    this.streak = streakAfter(this.streak, worst, near);
+    // Close on purpose pays: a near miss surges you on, as a ring does.
+    if (near > 0) this.surgeAt = t;
+    if (!worst || worst.kind === 'near' || worst.kind === 'over') return;
+    if (worst.kind === 'crash') return this.startCrash(tr, s1, t);
+    this.shove(tr, v, s1, worst, worst.kind === 'bump' ? CRASH.BUMP_KEEP : 1);
+    this.pulse(worst.kind === 'bump' ? 0.7 : 0.35, t);
+  }
+
+  /** A graze or a bump: put just clear of the obstacle on the side it passed, keeping `keep` of the
+   * speed, with a spray of sparks off it. */
+  private shove(tr: Track, v: Vehicle, s: number, c: Contact, keep: number) {
+    const to = nudgeClear(c);
+    const p = pointAt(tr, Math.max(0, s), to);
+    v.x = p.x;
+    v.y = p.y;
+    v.vx *= keep;
+    v.vy *= keep;
+    const z = heightAt(tr, Math.max(0, s), c.o.u) + 1;
+    const side = frameAt(tr, Math.max(0, s));
+    const nx = -Math.sin(side.h) * Math.sign(c.du || 1);
+    const ny = Math.cos(side.h) * Math.sign(c.du || 1);
+    for (let i = 0; i < 40; i++)
+      this.sparks.emit(
+        p.x - nx * 1.2,
+        p.y - ny * 1.2,
+        z + Math.random() * 2,
+        v.vx * 0.3 + nx * (4 + Math.random() * 10),
+        v.vy * 0.3 + ny * (4 + Math.random() * 10),
+        2 + Math.random() * 6,
+        0.4 + Math.random() * 0.5,
+        0.2 + Math.random() * 0.25,
+      );
+  }
+
+  /** Head-on into an obstacle at speed: the hull bursts in its own colours and the world slows for
+   * a breath. */
+  private startCrash(tr: Track, s: number, t: number) {
+    const v = this.vehicle;
+    this.crash = { t0: t, s, speed: speedOf(v) };
+    this.streak = 0;
+    this.pulse(1, t);
+    const hull = hullOf(this.design).colour;
+    (this.burstFx.material.uniforms.uColour.value as THREE.Color).set(hull).multiplyScalar(1.7);
+    const fwd = { x: v.vx * 0.25, y: v.vy * 0.25 };
+    for (let i = 0; i < 240; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const b = Math.acos(Math.random() * 2 - 1);
+      const sp = 6 + Math.random() * 26;
+      const dx = Math.sin(b) * Math.cos(a) * sp;
+      const dy = Math.sin(b) * Math.sin(a) * sp;
+      const dz = Math.abs(Math.cos(b)) * sp;
+      const fx = i % 3 === 0 ? this.sparks : this.burstFx;
+      fx.emit(
+        v.x,
+        v.y,
+        v.z + 0.8,
+        fwd.x + dx,
+        fwd.y + dy,
+        dz,
+        0.7 + Math.random() * 1.3,
+        0.3 + Math.random() * 0.5,
+      );
+      if (i < 70)
+        this.puffs.emit(
+          v.x,
+          v.y,
+          v.z + 0.8,
+          dx * 0.25,
+          dy * 0.25,
+          dz * 0.25,
+          1.4 + Math.random(),
+          3 + Math.random() * 4,
+        );
+    }
+    v.vx = 0;
+    v.vy = 0;
+    v.vz = 0;
+    v.yawRate = 0;
+    if (this.vehicleView) this.vehicleView.group.visible = false;
+    tr.hint = s;
+  }
+
+  /** The crash runs out: back on the line a little behind, slower and untouchable for a moment;
+   * or, on One life, the race is called. */
+  private stepCrash(t: number) {
+    const c = this.crash;
+    const tr = this.trackWorld?.track;
+    if (!c || !tr || !crashOver(c, t)) return;
+    if (this.design.crashes === 'out') {
+      if (!this.crashCalled) {
+        this.crashCalled = true;
+        this.wrecked();
+      }
+      return;
+    }
+    const back = respawnFrom(c);
+    this.placeOnRoad(this.vehicle, back.s, back.speed);
+    this.s = back.s;
+    this.u = 0;
+    tr.hint = back.s;
+    this.crash = null;
+    this.ghostUntil = t + CRASH.GHOST;
+    if (this.vehicleView) this.vehicleView.group.visible = true;
+  }
+
+  /** A rival that drove into an obstacle bursts and is put back a little behind it, still racing. */
+  private rivalObstacles(
+    tr: Track,
+    rv: { v: Vehicle; s: number; u: number },
+    s1: number,
+    u1: number,
+  ): boolean {
+    if (!this.obstaclesLive() || !(s1 > rv.s)) return false;
+    const list = tr.def.obstacles?.(rv.s - 1, s1 + 1) ?? [];
+    if (list.length === 0) return false;
+    const clear = rv.v.z - VEHICLES[rv.v.kind].hover - heightAt(tr, Math.max(0, s1), u1);
+    const { worst } = passObstacles(list, rv.s, rv.u, s1, u1, clear, speedOf(rv.v));
+    if (worst?.kind !== 'crash') return false;
+    for (let i = 0; i < 90; i++)
+      this.sparks.emit(
+        rv.v.x,
+        rv.v.y,
+        rv.v.z + 0.8,
+        (Math.random() - 0.5) * 30,
+        (Math.random() - 0.5) * 30,
+        Math.random() * 16,
+        0.6 + Math.random(),
+        0.3 + Math.random() * 0.4,
+      );
+    const back = respawnFrom({ t0: 0, s: s1, speed: speedOf(rv.v) });
+    rv.s = back.s;
+    rv.u = 0;
+    this.placeOnRoad(rv.v, back.s, back.speed);
+    return true;
+  }
+
   /** Track a ride through a twist on its ribbon; out of its end still on it, a boost. */
   private rideTwist(s: number, u: number) {
     const tr = this.trackWorld?.track;
@@ -1913,6 +2100,7 @@ export class DriveEngine {
     this.lakeView?.dispose();
     this.rain?.dispose();
     this.shiftRings.dispose();
+    this.obstaclesView.dispose();
     for (const rv of this.rivals) rv.view.dispose();
     disposeGroup(this.scene);
     this.env?.dispose();
@@ -1923,7 +2111,9 @@ export class DriveEngine {
 
   /* ── One frame ── */
 
-  frame(dt: number) {
+  frame(dt0: number) {
+    // A crash's breath of slow motion (lib/art/drive-skill.ts): the whole world slows with it.
+    const dt = dt0 * crashTimeRate(this.crash, this.t);
     this.t += dt;
     const t = this.t;
     this.weather = stepWeather(this.weather, dt);
@@ -1983,10 +2173,11 @@ export class DriveEngine {
       // On the grid everyone stands still until GO: a steeply banked start would let the cars
       // slide down the bank while the lights count.
       const ev =
-        holding || this.wreck
+        holding || this.wreck || this.crash
           ? HELD
           : stepVehicle(v, { ...ctl, mode: this.design.mode }, dt, this.physics, t);
       if (this.wreck) this.stepWreck(dt);
+      if (this.crash) this.stepCrash(t);
       this.odometer = (this.odometer + Math.hypot(v.x - px, v.y - py)) % 4096;
       let u = 0;
       if (this.trackWorld) {
@@ -2063,6 +2254,7 @@ export class DriveEngine {
           }
         }
         this.stepLake(s0, u0, q.s, u, dt, t);
+        this.meetObstacles(tr, s0, u0, q.s, u, t);
         const plan = gatePlan(this.cfg.id, tr.def);
         const gate = plan && !this.wreck ? gateCrossed(plan, tr.def, s0, q.s, u) : null;
         if (gate) this.passGate(gate.k, t);
@@ -2310,6 +2502,15 @@ export class DriveEngine {
     }
     this.puffs.update(dt, ox, oy);
     this.sparks.update(dt, ox, oy);
+    this.burstFx.update(dt, ox, oy);
+    const obstacleTrack = this.design.crashes !== 'off' ? (this.trackWorld?.track ?? null) : null;
+    this.obstaclesView.update(
+      obstacleTrack,
+      obstacleTrack?.def.obstacles?.(this.s - 60, this.s + 600) ?? [],
+      ox,
+      oy,
+      t,
+    );
     this.splash.update(dt, ox, oy);
     this.splash.material.uniforms.uScale.value = this.puffs.material.uniforms.uScale.value;
     if (this.lakeView) {
@@ -2759,6 +2960,7 @@ export class DriveEngine {
       mars: this.marsRun?.where() ?? null,
       attacks: this.marsRun?.attackHud(t) ?? null,
       zone: this.zone(),
+      streak: this.obstaclesLive() && this.streak >= 2 ? this.streak : null,
     };
     const key = JSON.stringify(hud);
     if (key === this.lastHud) return;

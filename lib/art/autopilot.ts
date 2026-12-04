@@ -11,11 +11,16 @@
 
 import { type PathPick, pickFor, runStart } from '@/lib/art/chinatown-paths';
 import { type Controls, clamp, wrapAngle } from '@/lib/art/drive';
+import { clearLane } from '@/lib/art/drive-skill';
 import { pointAt, type Track, type TrackDef } from '@/lib/art/track';
 import type { Vehicle } from '@/lib/art/vehicle';
 
 /** How far ahead it aims (m), at rest and per m/s. */
 export const LOOK = { base: 16, perSpeed: 0.55 };
+
+/** How far ahead it looks for obstacles to steer round (m), at rest and per m/s; and how far ahead
+ * it aims while they are near. */
+export const DODGE_LOOK = { base: 30, perSpeed: 0.9, aim: 10, aimPerSpeed: 0.3 };
 
 /** Where to aim across the road at s for a racer holding `lane`: on the bypass or the balcony road
  * if it picked that way and one runs there, else its own line. */
@@ -76,12 +81,18 @@ export function autopilotControls(
     // The salt: long, easy curves.
     return { throttle: 1, steer: 0.35 * Math.sin(t * 0.23), boost: 0 };
   }
-  const ahead = s + LOOK.base + LOOK.perSpeed * speed;
-  const p = pointAt(
-    track,
-    ahead,
-    aimLane(track.def, ahead, lane, pick ?? forkPick(track.def, ahead)),
-  );
+  // Obstacles on the road (lib/art/drive-skill.ts): it picks a line past the ones coming up, and
+  // aims closer while they are near, so it holds that line through a bend instead of cutting in.
+  const to = s + DODGE_LOOK.base + DODGE_LOOK.perSpeed * speed;
+  const near = track.def.obstacles?.(s + 1, to) ?? [];
+  const ahead =
+    s +
+    (near.length
+      ? DODGE_LOOK.aim + DODGE_LOOK.aimPerSpeed * speed
+      : LOOK.base + LOOK.perSpeed * speed);
+  let u = aimLane(track.def, ahead, lane, pick ?? forkPick(track.def, ahead));
+  if (near.length) u = clearLane(near, s + 1, to, u, track.def.half(Math.max(0, ahead)));
+  const p = pointAt(track, ahead, u);
   const err = wrapAngle(Math.atan2(p.y - v.y, p.x - v.x) - v.h);
   const c: Controls = {
     throttle: 1,
