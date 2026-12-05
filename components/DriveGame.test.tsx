@@ -20,6 +20,8 @@ const engine = {
   dispose: vi.fn(),
   setAutopilot: vi.fn(),
   fireAttack: vi.fn(),
+  move: vi.fn(),
+  toggleMirror: vi.fn(() => false),
   setTitleShot: vi.fn(),
   stop: vi.fn(),
   where: vi.fn(() => null),
@@ -154,7 +156,7 @@ describe('Drive', () => {
     );
   });
 
-  it('switches worlds on the number keys and restarts on R', () => {
+  it('switches worlds on the number keys and restarts on Backspace', () => {
     play();
     fireEvent.keyDown(window, { key: '6' });
     expect(engine.setWorld).toHaveBeenCalledWith('canyon');
@@ -166,8 +168,28 @@ describe('Drive', () => {
     fireEvent.keyDown(window, { key: '1' });
     expect(engine.setWorld).toHaveBeenLastCalledWith('mars');
     expect(engine.fireAttack).toHaveBeenLastCalledWith('shark');
-    fireEvent.keyDown(window, { key: 'r' });
+    fireEvent.keyDown(window, { key: 'Backspace' });
     expect(engine.startIntro).toHaveBeenLastCalledWith(true);
+  });
+
+  it('turns the rear-view mirror on and off with R and the Mirror button (2026-12-05)', () => {
+    play();
+    engine.toggleMirror.mockReturnValueOnce(true);
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(engine.toggleMirror).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('drive-mirror')).not.toBeNull();
+    engine.toggleMirror.mockReturnValueOnce(false);
+    fireEvent.pointerDown(screen.getByTestId('drive-mirror-button'));
+    expect(engine.toggleMirror).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('drive-mirror')).toBeNull();
+  });
+
+  it('pushes and rolls on Q and E (2026-12-05)', () => {
+    play();
+    fireEvent.keyDown(window, { key: 'q' });
+    expect(engine.move).toHaveBeenLastCalledWith(1);
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(engine.move).toHaveBeenLastCalledWith(-1);
   });
 
   it('drives with the keys: throttle, steer, boost', () => {

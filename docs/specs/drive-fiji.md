@@ -1,0 +1,83 @@
+# Drive: Fiji, the next world (working name)
+
+Asked 2026-12-05. Name ideas so far: Space Fiji, Crypto Fiji, "or something along those lines".
+The name stays open until the world has a face; the id in code is `fiji`.
+
+The brief, in the user's words where it matters: a "Caribbean / Maldives / Costa Rica paradise",
+"soft, dusty Costa Rican sunset", "the main goal is to make it aesthetic and pleasant". Roads stay
+smooth but get "more playful and more tricky, so you can actually crash, explode and run into
+different elements". One big map, zone by zone.
+
+This spec holds the whole world. It ships in pieces (below), each one playable on its own.
+
+## Feel
+
+- **A surf track / pump track**: flowing waves in the road, big jumps, jumps over lava.
+- **Strong tilt is essential.** Banking and leaning feel big: banks up to the Coast Road's steepest
+  and past them on the big bends, the car's lean allowed further than elsewhere (this world's
+  `Handling.lean`), the camera rolling with it more.
+- **Runoff on the big bends**: the road widens on the outside into a smooth apron. Stay on the
+  road, or swing out onto the apron for a deeper tilt and a bigger swoosh. The apron is road (it
+  holds you), banked steeper than the lane, so taking it is a choice of line, never a penalty.
+- **Height changes**: sometimes high over the water, sometimes right on it, so the water moves
+  round you (wash and spray off the wheels, the road's edge awash).
+- **You always know it is a road**, even glass: edge lines that glow, a faint tint and caustics in
+  the glass, the joints between panels passing underneath, the car's shadow on it and on the water.
+- **Crashes belong**: the moves (drive-game.md, "Moves") and the blast work here as everywhere.
+  Fiji adds things to run into: stone pillars in the shallows, coral heads beside the glass road,
+  lava rocks in the cavern, all placed by the obstacle fairness rules (drive-game.md, "Slope
+  design"), and walls where a shove pays (the aquarium tunnel's glass, the cavern's rock).
+
+## The map, zone by zone
+
+1. **The start line**: one of a kind, with fires that explode and that the player can play with
+   (drive through a fire pot to set it off; the gantry's flames answer the throttle on the grid).
+2. **Above the ocean**: clear Caribbean water with corals visible underneath. A long glass road
+   hopping between small islands, palms and white sand; you almost fly over the water, your shadow
+   on it. Flying fish follow the car; fish jump over the road.
+3. **Aquarium tunnels**: the road dives under the water into glass tunnels. Fish, corals and sharks
+   swim round you. Reuses the underwater world already built (the Golden Track's ocean, Chinatown's
+   Atlantis and the Kraken) so it all reads as one sea.
+4. **Atlantis**: domes and Atlantis structures left and right. Reuses the existing Atlantis pieces.
+5. **Beach and jungle**: the road comes up onto the beach, jungle beside the track.
+6. **The volcano**: it erupts (smoke column, lava bombs arcing over the road, glowing flows).
+7. **The lava cavern**: lava running through parts of it. The track spirals round the volcano's
+   central column of fire as it shoots upward. Big jumps over lava.
+
+## Psychedelic mode
+
+Set off by passing through a special ring or touching a certain object. The whole world turns
+psychedelic and warped: liquid echoes, reverberations, mirror effects. A post pass (like the Neon
+District's mood rings, lib/art/night-course.ts MOODS) that ripples, mirrors and trails the picture
+for a set time, then eases back. Never flashes (the mellow rule: colours lean slowly).
+
+## Signature moments
+
+- The exploding start-line fires you can play with.
+- Fish jumping over you; flying fish following the car.
+- Other small touches that make the world alive: birds lifting off the islands as you pass, a
+  turtle under the glass, rays gliding below, spray when the road skims the water, fireflies in
+  the jungle at dusk.
+
+## Light
+
+Soft, dusty Costa Rican sunset by default. Fiji is the first world built for the day–night cycle
+(docs/specs/drive-roadmap.md, lane 5: "Time of day"): the sun moving faster than life so a lap
+shows the whole cycle, sunset to night (bioluminescent water, lit glass road, the volcano's glow)
+to dawn.
+
+## Build order
+
+Each step is a PR with its lap test and a look in the browser.
+
+1. **The road** (M): the track as JSON (lib/art/tracks/fiji.json): the island hops, the waves, the
+   bank keyframes with the runoff aprons, the dive and climb out, the spiral round the column. A
+   plain sunset sky. Rivals and the moves work on it from day one.
+2. **Above the ocean** (M): the water (clear, coral under it, the car's shadow), the glass road and
+   its edges, the islands and palms.
+3. **Aquarium tunnel and Atlantis** (M): the glass tube, the sea life reused, the domes.
+4. **Beach, jungle and the volcano** (M): the shore, the jungle walls, the eruption.
+5. **The lava cavern** (M): the spiral, the column of fire, the lava jumps.
+6. **Start line, fish and life** (S each): the fires, flying fish, jumping fish, birds.
+7. **Psychedelic mode** (S): the ring and the pass.
+8. **Obstacles** (S): pillars, coral heads, lava rocks, through the fairness checks.
