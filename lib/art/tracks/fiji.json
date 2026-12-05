@@ -17,7 +17,8 @@
       { "at": 2300, "height": 2.2, "width": 26 },
       { "at": 2360, "height": 2.2, "width": 26 },
       { "at": 2420, "height": 2.2, "width": 26 },
-      { "at": 2480, "height": 2.2, "width": 26 }
+      { "at": 2480, "height": 2.2, "width": 26 },
+      { "at": 6380, "height": -30, "width": 650 }
     ],
     "every": 9000
   },

@@ -88,7 +88,17 @@ Each step is a PR with its lap test and a look in the browser.
    behind you, since out to the side they're still in view. The road's shadow lies on the water
    and the car's too, cast away from the low sun, longer the higher (1.2 m per m, at most 40 m).
    The glass road, its edges and the clear water with coral came with step 1.
-3. **Aquarium tunnel and Atlantis** (M): the glass tube, the sea life reused, the domes.
+3. **Aquarium tunnel and Atlantis** (M), done 2026-12-05: past the third jump the road sinks under
+   the sea (a -30 m, 650 m bump at 6380 m): under it from 5.9 to 6.6 km, up to 17 m down. A glass
+   tube over it (9 m high, ribs lit every 12 m) from where its roof is 3 m out of the water; the
+   surface over the sunken road tints it from above. Under the water (lib/art/fiji-sea.ts,
+   components/drive/fiji-sea-view.ts): blue all round, the rippling surface bright in Snell's
+   window, the sand floor 34 m down with coral and caustics, slanting light, a dense blue-green
+   haze. Six schools of fish in tropical colours and two pairs of sharks circle round the tube;
+   six glass domes of Atlantis on the floor, lit ribs, towers with warm lights inside. All kept
+   clear of the deck, checked lap by lap (the road's bends don't repeat). Shown only while the
+   camera is under the surface. Not reused after all: the City's Atlantis (lib/atlantis.ts) is
+   line-drawing geometry for its own view and Chinatown's sharks breach a lake; Fiji draws its own.
 4. **Beach, jungle and the volcano** (M): the shore, the jungle walls, the eruption.
 5. **The lava cavern** (M): the spiral, the column of fire, the lava jumps.
 6. **Start line, fish and life** (S each): the fires, flying fish, jumping fish, birds.

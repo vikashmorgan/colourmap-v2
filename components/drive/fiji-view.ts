@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { type Island, isleHash } from '@/lib/art/fiji-islands';
+import { TUBE, tubeOn } from '@/lib/art/fiji-sea';
 import type { TrackDef } from '@/lib/art/track';
 
 type V3 = [number, number, number];
@@ -132,6 +133,8 @@ const DEEP_GREEN = lin(0.12, 0.3, 0.16);
 const TRUNK = lin(0.5, 0.38, 0.26);
 const FROND = lin(0.24, 0.52, 0.2);
 const LAGOON = lin(0.55, 0.96, 0.88);
+const SURFACE = lin(0.12, 0.55, 0.62);
+const RIB_GLOW: V3 = [0.7, 1.5, 1.6];
 
 /** The road's shadow on the water: how far it falls from under the deck per m of height (the sun
  * is low), and the most it ever falls (m). */
@@ -306,6 +309,7 @@ export function fijiChunk(
   const glass = new Mesh();
   const glow = new Mesh();
   const shade = new Mesh();
+  const surface = new AlphaMesh();
   const gap = (s: number) => def.gap?.(Math.max(0, s)) ?? false;
   for (let s = s0; s < s1 - 0.01; s += row) {
     const sb = s + row;
@@ -337,8 +341,51 @@ export function fijiChunk(
     // The deck's underside, so it reads from beside and below.
     const ul = railU(def, s);
     const ulb = railU(def, sb);
-    // Its shadow on the water, cast away from the low sun.
-    if (place) {
+    // Under the sea: the glass tube over the road, its ribs lit, and the water's surface above,
+    // which tints the road seen from over it.
+    const depthA = waterBelow(s, 0);
+    const depthB = waterBelow(sb, 0);
+    if (tubeOn(depthA) && tubeOn(depthB)) {
+      const SEG = 12;
+      const arch = (ss: number, k: number, ru: number): V3 => {
+        const a = (k / SEG) * Math.PI;
+        return L(ss, Math.cos(a) * ru, Math.sin(a) * TUBE.H + FIJI_DECK.RAIL * 0.3);
+      };
+      const rib = ((s % TUBE.RIB) + TUBE.RIB) % TUBE.RIB < row - 1e-6;
+      for (let k = 0; k < SEG; k++) {
+        glass.quad(
+          arch(s, k, ul),
+          arch(sb, k, ulb),
+          arch(sb, k + 1, ulb),
+          arch(s, k + 1, ul),
+          PANE,
+        );
+        if (rib)
+          glow.quad(
+            arch(s, k, ul),
+            arch(s + 0.35, k, ul),
+            arch(s + 0.35, k + 1, ul),
+            arch(s, k + 1, ul),
+            RIB_GLOW,
+          );
+      }
+    }
+    if (depthA > 0 || depthB > 0) {
+      const W = 140;
+      const S = (ss: number, u: number): V3 => L(ss, u, waterBelow(ss, u) + 0.03);
+      const solidA = [...SURFACE, 0.55];
+      const clear = [...SURFACE, 0];
+      for (const side of [1, -1]) {
+        const inner = side * (ul + 6);
+        const innerB = side * (ulb + 6);
+        surface.tri(S(s, inner), S(sb, innerB), S(sb, side * W), solidA, solidA, clear);
+        surface.tri(S(s, inner), S(sb, side * W), S(s, side * W), solidA, clear, clear);
+      }
+      surface.tri(S(s, -ul - 6), S(sb, -ulb - 6), S(sb, ulb + 6), solidA, solidA, solidA);
+      surface.tri(S(s, -ul - 6), S(sb, ulb + 6), S(s, ul + 6), solidA, solidA, solidA);
+    }
+    // Its shadow on the water, cast away from the low sun (none where it runs under the water).
+    if (place && depthA < 0 && depthB < 0) {
       const W = (ss: number, u: number): V3 => {
         const down = waterBelow(ss, u);
         const p = L(ss, u, down + 0.04);
@@ -391,6 +438,11 @@ export function fijiChunk(
       );
   }
   if (!solid.empty) g.add(new THREE.Mesh(solid.geometry(), mats.solid));
+  if (!surface.empty) {
+    const m = new THREE.Mesh(surface.geometry(), mats.lagoon);
+    m.renderOrder = 5;
+    g.add(m);
+  }
   if (!shade.empty) {
     const m = new THREE.Mesh(shade.geometry(), mats.shade);
     m.renderOrder = 2;

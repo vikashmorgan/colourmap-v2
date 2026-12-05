@@ -1,0 +1,121 @@
+/**
+ * Drive: Fiji under the sea (docs/specs/drive-fiji.md, step 3, "Aquarium tunnel and Atlantis").
+ * Past the third jump the road sinks under the water (the -30 m bump at 6380 m in
+ * lib/art/tracks/fiji.json), up to 17 m down, in a glass tube. Round it: schools of fish, a few
+ * sharks gliding wide, and the domes of Atlantis on the sea floor, lit from inside. Pure: where
+ * things are; components/drive/fiji-sea-view.ts draws them.
+ */
+
+import { deckGap } from './fiji-islands';
+import { FIJI_SEA, heightAt, pointAt, type Track } from './track';
+
+/** The tube: its roof's height over the road (m), the glowing ribs' spacing (m), and how far the
+ * roof may stand out of the water where the tube begins (m: the entry arch). */
+export const TUBE = { H: 9, RIB: 12, OUT: 3 };
+
+/** The sea floor (m, the same datum as the road): 34 m under the surface. */
+export const SEA_FLOOR = FIJI_SEA - 34;
+
+/** The stretch of each lap where the sea life is (m along it), round the road's time under water. */
+export const DEEP = { FROM: 5700, TO: 6800, LAP: 9000 };
+
+/** How deep the road's middle is under the surface at s (m; negative: above it). */
+export function roadDepth(track: Track, s: number): number {
+  return FIJI_SEA - heightAt(track, Math.max(0, s), 0);
+}
+
+/** Whether the tube covers the road where it is `depth` m under the surface. */
+export function tubeOn(depth: number): boolean {
+  return depth > TUBE.H - TUBE.OUT;
+}
+
+/** Where s sits in its lap's deep stretch (m from DEEP.FROM), or null outside it (with `pad` m to
+ * spare either side). */
+export function inDeep(s: number, pad = 0): number | null {
+  const x = (((s - DEEP.FROM) % DEEP.LAP) + DEEP.LAP) % DEEP.LAP;
+  if (x <= DEEP.TO - DEEP.FROM + pad) return x;
+  if (x >= DEEP.LAP - pad) return x - DEEP.LAP;
+  return null;
+}
+
+/** One dome of Atlantis: where along and across the road, its radius (m). */
+export interface Dome {
+  s: number;
+  u: number;
+  r: number;
+}
+
+/** The domes, along the first lap's deep stretch, alternating sides, set well back. */
+export const DOMES: readonly Dome[] = [
+  { s: 5860, u: -95, r: 26 },
+  { s: 6000, u: 120, r: 34 },
+  { s: 6150, u: -150, r: 40 },
+  { s: 6300, u: 85, r: 22 },
+  { s: 6420, u: -80, r: 20 },
+  { s: 6560, u: 140, r: 30 },
+];
+
+/** A school of fish: its centre (s, u along and across, its depth under the surface), how wide it
+ * circles (m), how many, how fast (m/s), and its colour (0–1, the view's palette). Sharks are
+ * schools of a few, circling wide and slow. */
+export interface School {
+  s: number;
+  u: number;
+  depth: number;
+  r: number;
+  n: number;
+  speed: number;
+  hue: number;
+  shark?: boolean;
+}
+
+export const SCHOOLS: readonly School[] = [
+  { s: 5930, u: 38, depth: 9, r: 8, n: 36, speed: 4, hue: 0.1 },
+  { s: 6040, u: -40, depth: 14, r: 10, n: 44, speed: 5, hue: 0.55 },
+  { s: 6130, u: 42, depth: 18, r: 12, n: 50, speed: 4.5, hue: 0.8 },
+  { s: 6230, u: -39, depth: 22, r: 9, n: 40, speed: 6, hue: 0.3 },
+  { s: 6330, u: 37, depth: 16, r: 7, n: 30, speed: 5, hue: 0.95 },
+  { s: 6470, u: -40, depth: 12, r: 10, n: 40, speed: 4, hue: 0.62 },
+  { s: 6100, u: -70, depth: 20, r: 26, n: 2, speed: 7, hue: 0, shark: true },
+  { s: 6380, u: 64, depth: 18, r: 24, n: 2, speed: 6, hue: 0, shark: true },
+];
+
+/** The most a fish strays from its school's circle (m): across, and up or down. */
+export const STRAY = { OUT: 2.5, UP: 2 };
+
+/** Where fish i of a school is at time t: its offset from the school's centre (game-plane x, y and
+ * height, m) and its heading (rad). Each swims round the circle at the school's pace, spread
+ * along it, weaving a little. */
+export function fishAt(
+  school: School,
+  i: number,
+  t: number,
+): { dx: number; dy: number; dz: number; h: number } {
+  const k = i / school.n;
+  const w = school.speed / school.r;
+  const a = t * w + k * Math.PI * 2 * (school.shark ? 1 : 0.6) + Math.sin(i * 12.9898) * 0.4;
+  const rr = school.r + Math.sin(t * 0.9 + i * 1.7) * STRAY.OUT * (school.shark ? 0.3 : 1);
+  const dz = Math.sin(t * 0.7 + i * 2.3) * STRAY.UP * (school.shark ? 0.5 : 1);
+  return { dx: Math.cos(a) * rr, dy: Math.sin(a) * rr, dz, h: a + Math.PI / 2 };
+}
+
+/** A school's or dome's centre in the game plane for lap `lap` (m), and its height. */
+export function placeAt(
+  track: Track,
+  lap: number,
+  s: number,
+  u: number,
+  z: number,
+): { x: number; y: number; z: number } {
+  const p = pointAt(track, s + lap * DEEP.LAP, u);
+  return { x: p.x, y: p.y, z };
+}
+
+/** How near a centre at (s, u) in lap `lap` comes to the road's deck anywhere along that lap's
+ * deep stretch (m). The road's bends don't repeat lap to lap (only its rises do), so the view
+ * checks each lap and leaves out what would come too near. */
+export function clearOfDeck(track: Track, lap: number, s: number, u: number): number {
+  const o = lap * DEEP.LAP;
+  const p = pointAt(track, s + o, u);
+  return deckGap(track, p.x, p.y, DEEP.FROM - 400 + o, DEEP.TO + 400 + o);
+}

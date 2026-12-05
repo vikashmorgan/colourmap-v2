@@ -68,6 +68,7 @@ import { underTint } from '@/lib/art/undertown';
 import type { Weather } from '@/lib/art/weather';
 import { nearTwist, STRAIGHT } from '@/lib/art/wreck';
 import { ctSignMaterial, SignBuilder } from './chinatown-signs';
+import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
 import { fijiChunk, fijiIsland, fijiMaterials } from './fiji-view';
 import { buildLakeCity } from './lake-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
@@ -707,6 +708,8 @@ export interface TrackView {
   group: THREE.Group;
   /** The Symphony's moving pieces (its ripples and rainbows are driven by the engine). */
   symphony?: SymphonyView;
+  /** Fiji's sea life and Atlantis, shown while the camera is under the water. */
+  fiji?: FijiSeaView;
   update(ox: number, oy: number, s: number, t: number, w: Weather): void;
   /** Whether the ground under the current weather has changed enough to rebuild (snow). */
   dispose(): void;
@@ -742,6 +745,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   const fijiMats = cfg.id === 'fiji' ? fijiMaterials() : null;
   /** Fiji's islands near you, kept while they can be seen (behind too, out to the side). */
   const isles = new Map<number, { group: THREE.Group; x: number; y: number }>();
+  const fijiSea = cfg.id === 'fiji' ? buildFijiSeaView(track) : null;
+  if (fijiSea) group.add(fijiSea.group);
   const facade = makeFacade(false, shared);
   const facadeMirror = makeFacade(true, shared);
   const neon = makeNeon(false, shared);
@@ -3163,6 +3168,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   return {
     group,
     ...(symphony ? { symphony } : {}),
+    ...(fijiSea ? { fiji: fijiSea } : {}),
     update(ox, oy, s, t, w) {
       shared.uTime.value = t;
       if (fireMat) fireMat.uniforms.uYou.value = s;
@@ -3275,6 +3281,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       for (const l of lakes.values()) disposeGroup(l.group);
       lakes.clear();
       symphony?.dispose();
+      fijiSea?.dispose();
       disposeGroup(group);
       for (const m of [
         facade,

@@ -484,6 +484,40 @@ vec3 horizon(vec2 dir, float az, float yE) {
   return col;
 }
 
+#if WORLD == 7
+/* Fiji under the water (docs/specs/drive-fiji.md, step 3): blue all round, lighter looking up.
+   Above, the rippling surface, bright in Snell's window (within 48.6° of straight up: the sky
+   squeezed into a circle) and darker beyond it; below, the sand of the floor (34 m under the
+   surface) with its caustics and coral, fading into the blue; slanting shafts of light. */
+vec3 underSea(vec3 d) {
+  vec3 deepC = C(0.02, 0.17, 0.25);
+  vec3 midC = C(0.07, 0.42, 0.5);
+  vec3 col = mix(deepC, midC, smoothstep(-0.5, 0.6, d.y));
+  if (d.y > 0.0) {
+    float t = (uPlaneY - uCamY) / d.y;
+    vec2 g = uCamW + vec2(d.x, -d.z) * t;
+    float rip = vn(g / 3.0 + uTime * 0.4) * 0.6 + vn(g / 1.2 - uTime * 0.7) * 0.4;
+    float win = smoothstep(0.62, 0.7, d.y);
+    vec3 surf = mix(C(0.12, 0.5, 0.56), C(1.0, 0.88, 0.72), win) * (0.75 + 0.5 * rip);
+    col = mix(surf, col, 1.0 - exp(-t * 0.02));
+  } else {
+    float t = (uPlaneY - 34.0 - uCamY) / d.y;
+    vec2 g = uCamW + vec2(d.x, -d.z) * t;
+    float bed = vn(g / 9.0) * 0.6 + vn(g / 3.0 + 7.0) * 0.4;
+    vec3 floorC = mix(C(0.5, 0.62, 0.55), C(0.75, 0.78, 0.62), bed);
+    float coral = smoothstep(0.64, 0.72, vn(g / 5.0 + 3.0));
+    floorC = mix(floorC, mix(C(0.75, 0.35, 0.45), C(0.95, 0.6, 0.3), vn(g / 2.0)), coral * 0.7);
+    float caus = pow(abs(sin(g.x / 1.7 + vn(g / 3.0 + uTime * 0.35) * 6.0) * sin(g.y / 2.1 + vn(g / 4.0 - uTime * 0.3) * 6.0)), 5.0);
+    floorC += C(0.7, 1.0, 0.9) * caus * 0.25;
+    col = mix(floorC, col, 1.0 - exp(-t * 0.035));
+  }
+  float a = atan(d.z, d.x);
+  float shaft = pow(vn(vec2(a * 7.0 + uTime * 0.05, 0.5)), 3.0) * smoothstep(-0.3, 0.7, d.y);
+  col += C(0.55, 0.85, 0.8) * shaft * 0.18;
+  return col;
+}
+#endif
+
 vec3 fogged(vec3 col, float dist) {
   return mix(col, uFogCol, 1.0 - exp(-dist * uFogDen));
 }
@@ -549,6 +583,9 @@ vec3 scene(vec2 p, out float yHz) {
     gDepth = clamp(0.5 * ndc + 0.5, 0.0, 0.99999);
   }
 #else
+#if WORLD == 7
+  if (uCamY < uPlaneY) return underSea(d);
+#endif
   if (d.y >= 0.0) return col;
   float t = (uPlaneY - uCamY) / d.y;
   if (t <= 0.0) return col;
