@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import { type Island, isleHash } from '@/lib/art/fiji-islands';
 import type { TrackDef } from '@/lib/art/track';
 
 type V3 = [number, number, number];
@@ -50,6 +51,31 @@ class Mesh {
   }
 }
 
+/** Triangles with a colour and an alpha at each corner (the lagoons fade out into the sea). */
+class AlphaMesh {
+  pos: number[] = [];
+  col: number[] = [];
+  tri(a: V3, b: V3, c: V3, ca: number[], cb: number[], cc: number[]) {
+    for (const [p, k] of [
+      [a, ca],
+      [b, cb],
+      [c, cc],
+    ] as const) {
+      this.pos.push(p[0], p[1], p[2]);
+      this.col.push(k[0], k[1], k[2], k[3]);
+    }
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 4));
+    return g;
+  }
+  get empty() {
+    return this.pos.length === 0;
+  }
+}
+
 export interface FijiMaterials {
   /** The deck's edge and the pillars: pale stone, lit. */
   solid: THREE.Material;
@@ -57,6 +83,10 @@ export interface FijiMaterials {
   glass: THREE.Material;
   /** The lit top rail. */
   glow: THREE.Material;
+  /** The lagoons round the islands: pale water fading into the sea. */
+  lagoon: THREE.Material;
+  /** The road's shadow on the water. */
+  shade: THREE.Material;
 }
 
 export function fijiMaterials(): FijiMaterials {
@@ -73,8 +103,21 @@ export function fijiMaterials(): FijiMaterials {
     toneMapped: false,
     side: THREE.DoubleSide,
   });
-  for (const m of [solid, glass, glow]) m.userData.shared = true;
-  return { solid, glass, glow };
+  const lagoon = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const shade = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.01, 0.06, 0.1),
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  for (const m of [solid, glass, glow, lagoon, shade]) m.userData.shared = true;
+  return { solid, glass, glow, lagoon, shade };
 }
 
 const lin = (r: number, g: number, b: number): V3 => [r ** 2.2, g ** 2.2, b ** 2.2];
@@ -82,6 +125,166 @@ const EDGE = lin(0.86, 0.82, 0.76);
 const UNDER = lin(0.3, 0.34, 0.38);
 const PANE = lin(0.6, 0.9, 0.95);
 const RAIL: V3 = [1.6, 1.25, 0.85];
+const SAND = lin(0.96, 0.87, 0.68);
+const WET = lin(0.78, 0.7, 0.55);
+const GREEN = lin(0.2, 0.44, 0.22);
+const DEEP_GREEN = lin(0.12, 0.3, 0.16);
+const TRUNK = lin(0.5, 0.38, 0.26);
+const FROND = lin(0.24, 0.52, 0.2);
+const LAGOON = lin(0.55, 0.96, 0.88);
+
+/** The road's shadow on the water: how far it falls from under the deck per m of height (the sun
+ * is low), and the most it ever falls (m). */
+export const SHADOW = { PER_M: 1.2, MAX: 40 };
+
+/** Where the shadow of a point h m over the water falls, from under it (game-plane m), with the
+ * sun at azimuth sunAz: away from the sun. */
+export function shadowShift(h: number, sunAz: number): { x: number; y: number } {
+  const k = Math.min(SHADOW.MAX, Math.max(0, h) * SHADOW.PER_M);
+  return { x: -Math.cos(sunAz) * k, y: -Math.sin(sunAz) * k };
+}
+
+/** The height of an island's ground at t (0 its middle, 1 the sand's edge) under a hill `peak`
+ * m high: a low beach, then the green hill. */
+export function isleHeight(t: number, peak: number): number {
+  if (t >= 1) return 0.15 - (t - 1) * 8;
+  if (t > 0.8) return 0.15 + (1 - t) * 3;
+  const k = (0.8 - t) / 0.8;
+  return 0.75 + (peak - 0.75) * Math.sin((k * Math.PI) / 2);
+}
+
+/** Where a game-plane point is in a group's frame, and the sea's height. */
+interface Place {
+  sea: number;
+  at: (x: number, y: number, z: number) => V3;
+}
+
+/** What the road's shadow needs: the sun. */
+export interface FijiPlace {
+  sunAz: number;
+}
+
+/** One island, its palms and its lagoon, as a group centred on the island (place it at
+ * (isle.x - ox, 0, -(isle.y - oy))). */
+export function fijiIsland(isle: Island, sea: number, mats: FijiMaterials): THREE.Group {
+  const g = new THREE.Group();
+  const solid = new Mesh();
+  const lagoon = new AlphaMesh();
+  islandInto(isle, { sea, at: (x, y, z) => [x - isle.x, z, -(y - isle.y)] }, solid, lagoon);
+  g.add(new THREE.Mesh(solid.geometry(), mats.solid));
+  const m = new THREE.Mesh(lagoon.geometry(), mats.lagoon);
+  m.renderOrder = 1;
+  g.add(m);
+  return g;
+}
+
+function islandInto(isle: Island, place: Place, solid: Mesh, lagoon: AlphaMesh) {
+  const SEG = 28;
+  const RINGS = [0, 0.2, 0.42, 0.62, 0.8, 0.9, 1, 1.12];
+  const wob = (a: number) =>
+    1 +
+    0.16 * Math.sin(a * 3 + isle.seed) +
+    0.08 * Math.sin(a * 7 + isle.seed * 2.3) +
+    0.05 * Math.sin(a * 13 + isle.seed * 0.7);
+  const P = (a: number, t: number): V3 => {
+    const R = isle.r * t * wob(a);
+    return place.at(
+      isle.x + Math.cos(a) * R,
+      isle.y + Math.sin(a) * R,
+      place.sea + isleHeight(t, isle.peak),
+    );
+  };
+  const colour = (t: number, a: number): V3 => {
+    if (t >= 1) return WET;
+    if (t > 0.79) return SAND;
+    const n = 0.5 + 0.5 * Math.sin(a * 5 + t * 9 + isle.seed);
+    return GREEN.map((c, i) => c + (DEEP_GREEN[i] - c) * n) as V3;
+  };
+  for (let i = 0; i < SEG; i++) {
+    const a0 = (i / SEG) * Math.PI * 2;
+    const a1 = ((i + 1) / SEG) * Math.PI * 2;
+    for (let j = 0; j < RINGS.length - 1; j++) {
+      const t0 = RINGS[j];
+      const t1 = RINGS[j + 1];
+      solid.quad(P(a0, t0), P(a1, t0), P(a1, t1), P(a0, t1), colour(t1, a0));
+    }
+    // The lagoon: pale shallows from the sand out into the sea.
+    const L0 = (a: number, t: number): V3 => {
+      const R = isle.r * t * wob(a);
+      return place.at(isle.x + Math.cos(a) * R, isle.y + Math.sin(a) * R, place.sea + 0.06);
+    };
+    const inner = [...LAGOON, 0.62];
+    const outer = [...LAGOON, 0];
+    lagoon.tri(L0(a0, 1), L0(a1, 1), L0(a1, 1.9), inner, inner, outer);
+    lagoon.tri(L0(a0, 1), L0(a1, 1.9), L0(a0, 1.9), inner, outer, outer);
+  }
+  // The palms: a curved trunk leaning out, a crown of drooping fronds.
+  for (let n = 0; n < isle.palms; n++) {
+    const h = (c: number) => isleHash(isle.seed * 31 + n, c);
+    const a = h(1) * Math.PI * 2;
+    const t = 0.3 + 0.5 * h(2);
+    const R = isle.r * t * wob(a);
+    const bx = isle.x + Math.cos(a) * R;
+    const by = isle.y + Math.sin(a) * R;
+    const bz = place.sea + isleHeight(t, isle.peak) - 0.3;
+    const H = 8 + 7 * h(3);
+    const lean = a + (h(4) - 0.5) * 1.2;
+    const lx = Math.cos(lean);
+    const ly = Math.sin(lean);
+    const spine: [number, number, number][] = [];
+    for (let k = 0; k <= 5; k++) {
+      const f = k / 5;
+      const off = H * 0.32 * f ** 1.7;
+      spine.push([bx + lx * off, by + ly * off, bz + H * f]);
+    }
+    for (let k = 0; k < 5; k++) {
+      const w0 = 0.36 - 0.03 * k;
+      const w1 = 0.36 - 0.03 * (k + 1);
+      const [x0, y0, z0] = spine[k];
+      const [x1, y1, z1] = spine[k + 1];
+      const corners = [
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+        [1, -1],
+      ];
+      for (let c = 0; c < 4; c++) {
+        const [ax, ay] = corners[c];
+        const [bx2, by2] = corners[(c + 1) % 4];
+        solid.quad(
+          place.at(x0 + ax * w0, y0 + ay * w0, z0),
+          place.at(x0 + bx2 * w0, y0 + by2 * w0, z0),
+          place.at(x1 + bx2 * w1, y1 + by2 * w1, z1),
+          place.at(x1 + ax * w1, y1 + ay * w1, z1),
+          TRUNK,
+        );
+      }
+    }
+    const [cx, cy, cz] = spine[5];
+    const FRONDS = 8;
+    for (let f = 0; f < FRONDS; f++) {
+      const fa = (f / FRONDS) * Math.PI * 2 + h(5) * 2;
+      const dx = Math.cos(fa);
+      const dy = Math.sin(fa);
+      const len = 4.5 + 1.5 * h(6 + f);
+      const wide = (k: number) => 0.9 * Math.sin(Math.PI * Math.min(0.95, k / 4 + 0.08));
+      const pt = (k: number, side: number): V3 => {
+        const q = k / 4;
+        const out = len * q;
+        const z = cz + 0.8 * q - 2.4 * q * q;
+        return place.at(
+          cx + dx * out - dy * side * wide(k),
+          cy + dy * out + dx * side * wide(k),
+          z,
+        );
+      };
+      for (let k = 0; k < 4; k++) {
+        solid.quad(pt(k, -1), pt(k + 1, -1), pt(k + 1, 0), pt(k, 0), FROND);
+        solid.quad(pt(k, 0), pt(k + 1, 0), pt(k + 1, 1), pt(k, 1), FROND);
+      }
+    }
+  }
+}
 
 /**
  * One chunk's rails, deck edge and pillars, from s0 to s1 in steps of `row` m. `L` places a point
@@ -96,11 +299,13 @@ export function fijiChunk(
   L: (s: number, u: number, h?: number) => V3,
   waterBelow: (s: number, u: number) => number,
   mats: FijiMaterials,
+  place?: FijiPlace,
 ): THREE.Group {
   const g = new THREE.Group();
   const solid = new Mesh();
   const glass = new Mesh();
   const glow = new Mesh();
+  const shade = new Mesh();
   const gap = (s: number) => def.gap?.(Math.max(0, s)) ?? false;
   for (let s = s0; s < s1 - 0.01; s += row) {
     const sb = s + row;
@@ -132,6 +337,16 @@ export function fijiChunk(
     // The deck's underside, so it reads from beside and below.
     const ul = railU(def, s);
     const ulb = railU(def, sb);
+    // Its shadow on the water, cast away from the low sun.
+    if (place) {
+      const W = (ss: number, u: number): V3 => {
+        const down = waterBelow(ss, u);
+        const p = L(ss, u, down + 0.04);
+        const k = shadowShift(-down, place.sunAz);
+        return [p[0] + k.x, p[1], p[2] - k.y];
+      };
+      shade.quad(W(s, -ul), W(sb, -ulb), W(sb, ulb), W(s, ul), [0, 0, 0]);
+    }
     solid.quad(
       L(s, -ul, -FIJI_DECK.THICK),
       L(sb, -ulb, -FIJI_DECK.THICK),
@@ -176,6 +391,11 @@ export function fijiChunk(
       );
   }
   if (!solid.empty) g.add(new THREE.Mesh(solid.geometry(), mats.solid));
+  if (!shade.empty) {
+    const m = new THREE.Mesh(shade.geometry(), mats.shade);
+    m.renderOrder = 2;
+    g.add(m);
+  }
   if (!glass.empty) {
     const m = new THREE.Mesh(glass.geometry(), mats.glass);
     m.renderOrder = 4;
