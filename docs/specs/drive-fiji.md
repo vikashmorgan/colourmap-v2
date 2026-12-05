@@ -140,4 +140,11 @@ Each step is a PR with its lap test and a look in the browser.
    blend: a max() whitened everything), echoes it outward from the middle in three fading,
    hue-turned copies, turns its hues slowly (0.04 turns a second, more toward the edges) and lifts
    the colour back out of the echoes' milk.
-8. **Obstacles** (S): pillars, coral heads, lava rocks, through the fairness checks.
+8. **Obstacles** (S), done 2026-12-05: twelve rows in lib/art/tracks/fiji.json, every lap, all
+   through the fairness checks (seen coming, clear of jumps' take-offs and landings, always a
+   way through; four rows moved off a landing or out from behind a crest). Tall stone pillars
+   (6 m) in the shallows past the first jump (1.73 to 1.95 km), low wide coral heads past the
+   second (3.48 to 3.69 km), lava rocks on the spiral round the fire (8.22 to 8.68 km); none in
+   the way through a ring of the trip. They keep the game's danger bands; their cores wear their
+   place (lib/art/fiji-obstacles.ts: sandstone, coral pink, dark basalt), through a skin the
+   obstacles view now takes from any world.

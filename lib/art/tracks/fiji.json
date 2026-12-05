@@ -37,7 +37,19 @@
     { "kind": "dive", "at": 4300, "length": 500, "depth": 8, "hold": 400, "every": 9000 },
     { "kind": "jump", "at": 5600, "length": 90, "every": 9000, "down": 8 },
     { "kind": "jump", "at": 7700, "length": 140, "every": 9000 },
-    { "kind": "spiral", "at": 8080, "length": 760, "turns": 0.8, "side": "left", "every": 9000 }
+    { "kind": "spiral", "at": 8080, "length": 760, "turns": 0.8, "side": "left", "every": 9000 },
+    { "kind": "obstacle", "at": 1730, "u": [-7], "every": 9000, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 1780, "u": [6], "every": 9000, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 1860, "u": [-5, 8], "every": 9000, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 1950, "u": [0], "every": 9000, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 3480, "u": [-10, 10], "every": 9000, "r": 1.8, "h": 2.4 },
+    { "kind": "obstacle", "at": 3570, "u": [-3], "every": 9000, "r": 1.8, "h": 2.4 },
+    { "kind": "obstacle", "at": 3690, "u": [9], "every": 9000, "r": 1.8, "h": 2.4 },
+    { "kind": "obstacle", "at": 8220, "u": [-8], "every": 9000, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 8330, "u": [7], "every": 9000, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 8400, "u": [-3, 12], "every": 9000, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 8560, "u": [-12, 5], "every": 9000, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 8680, "u": [0], "every": 9000, "r": 1.8, "h": 3 }
   ],
   "lap": 9000
 }
