@@ -156,6 +156,13 @@ describe('Drive', () => {
     );
   });
 
+  it('drives the linked world, not the title shot of the Golden Track (2026-12-05)', () => {
+    window.history.replaceState(null, '', '/geometry-field/drive?world=fiji');
+    render(<DriveGame />);
+    expect(engine.setTitleShot).not.toHaveBeenCalledWith(true);
+    expect(engine.setWorld).not.toHaveBeenCalledWith('gold');
+  });
+
   it('switches worlds on the number keys and restarts on Backspace', () => {
     play();
     fireEvent.keyDown(window, { key: '6' });

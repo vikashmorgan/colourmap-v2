@@ -69,7 +69,7 @@ import type { Weather } from '@/lib/art/weather';
 import { nearTwist, STRAIGHT } from '@/lib/art/wreck';
 import { ctSignMaterial, SignBuilder } from './chinatown-signs';
 import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
-import { fijiChunk, fijiIsland, fijiMaterials } from './fiji-view';
+import { FIJI_GLASS, fijiChunk, fijiGlassMaterial, fijiIsland, fijiMaterials } from './fiji-view';
 import { buildLakeCity } from './lake-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
 import { glowSprite } from './vehicles';
@@ -751,18 +751,21 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   const facadeMirror = makeFacade(true, shared);
   const neon = makeNeon(false, shared);
   const neonMirror = makeNeon(true, shared);
-  const groundMat = night
-    ? new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.3,
-        metalness: 0.1,
-        transparent: true,
-        // Mostly solid: the lights' mirror still shows through, the road no longer vanishes.
-        opacity: 0.95,
-        depthWrite: true,
-        side: THREE.DoubleSide,
-      })
-    : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const groundMat =
+    cfg.id === 'fiji'
+      ? fijiGlassMaterial()
+      : night
+        ? new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.3,
+            metalness: 0.1,
+            transparent: true,
+            // Mostly solid: the lights' mirror still shows through, the road no longer vanishes.
+            opacity: 0.95,
+            depthWrite: true,
+            side: THREE.DoubleSide,
+          })
+        : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   // Two-sided: the grids are laid out in (s, u), which the world's y → −z flip mirrors.
   const rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -896,6 +899,19 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       strip(s, s + ROW, -edge, 0.22, lineCols.edge);
       if (half > lane + 0.5)
         for (const side of [1, -1]) strip(s, s + ROW, side * (half - 0.5), 0.1, lineCols.edge);
+      // Fiji's glass panels: a faint lit seam across the road every 8 m.
+      if (
+        cfg.id === 'fiji' &&
+        ((s % FIJI_GLASS.PANEL) + FIJI_GLASS.PANEL) % FIJI_GLASS.PANEL < ROW - 1e-6
+      )
+        b.quad(
+          L(s, -half, lift),
+          L(s + FIJI_GLASS.SEAM, -half, lift),
+          L(s + FIJI_GLASS.SEAM, half, lift),
+          L(s, half, lift),
+          [0, 1, 0],
+          FIJI_GLASS.SEAM_COL,
+        );
       // Dashes 4 m long every 12 m.
       if (((s % 12) + 12) % 12 < 4) {
         for (const f of [-1 / 3, 1 / 3]) strip(s, s + ROW, f * edge, 0.12, lineCols.dash);

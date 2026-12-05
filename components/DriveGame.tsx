@@ -116,6 +116,8 @@ export default function DriveGame() {
   const [ring, setRing] = useState(true);
   // The title comes first, then the ring; the pause and the results are sheets over the game.
   const [title, setTitle] = useState(true);
+  /** Opened from a link to a world (?world=…): straight in, past the title. */
+  const linkedRef = useRef(false);
   const [paused, setPaused] = useState(false);
   const [results, setResults] = useState<RaceResult | null>(null);
   const sheetRef = useRef(false);
@@ -221,6 +223,9 @@ export default function DriveGame() {
     if (isWorld(asked)) {
       setRing(false);
       setTitle(false);
+      // The title's effect still runs once in this first commit (title is true until the next
+      // render): it must not put the title's Golden Track on (2026-12-05).
+      linkedRef.current = true;
     }
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -293,6 +298,10 @@ export default function DriveGame() {
   useEffect(() => {
     const e = engineRef.current;
     if (!e || !title) return;
+    if (linkedRef.current) {
+      linkedRef.current = false;
+      return;
+    }
     const d = loadDesign(storage(), WEATHER_IDS);
     e.setWorld(TITLE_WORLD);
     dress(TITLE_WORLD);

@@ -67,3 +67,16 @@ describe('shadows on Fiji’s sea', () => {
     expect(shadowShift(-3, 1)).toEqual({ x: -0, y: -0 });
   });
 });
+
+describe('Fiji’s glass road (2026-12-05: "glass … but still visible, so not complete transparent")', () => {
+  it('lets the sea show through, but is never clear: tinted, lit by the sun, in seamed panels', async () => {
+    const { FIJI_GLASS, fijiGlassMaterial } = await import('@/components/drive/fiji-view');
+    const m = fijiGlassMaterial() as import('three').MeshPhongMaterial;
+    expect(m.transparent).toBe(true);
+    expect(m.opacity).toBe(FIJI_GLASS.OPACITY);
+    expect(m.opacity).toBeGreaterThanOrEqual(0.55);
+    expect(m.opacity).toBeLessThanOrEqual(0.85);
+    expect(m.shininess).toBeGreaterThan(30);
+    expect(FIJI_GLASS.PANEL).toBeGreaterThan(FIJI_GLASS.SEAM * 10);
+  });
+});
