@@ -113,7 +113,14 @@ Each step is a PR with its lap test and a look in the browser.
    steady bend through `turns` over `length`, eased over 80 m, the waves stilled), here 0.8 turns
    over 760 m (radius 135 m) from 8.08 km, climbing 16 m round it. The cone stands round the
    spiral's middle, drawn from the island on and just past the start line.
-5. **The lava cavern** (M): the spiral, the column of fire, the lava jumps.
+5. **The lava cavern** (M), done 2026-12-05: inside the cone the wall is cave (dark basalt,
+   lit red low down); the floor is a lake of molten lava (a shader: bright orange under a slowly
+   drifting crust, its cracks aglow), lava falls pour down the inner wall, and a column of fire
+   24 m round rises from the lake through the spiral's middle to 110 m over the crater. Its
+   orange light (one point light, always in the scene, its strength easing with distance) lights
+   the glass road round it; inside, a smoky red haze takes over the fog and the sun dims by three
+   quarters (CAVERN in components/drive/fiji-volcano-view.ts). A lava pool lies under the 7.7 km
+   jump.
 6. **Start line, fish and life** (S each): the fires, flying fish, jumping fish, birds.
 7. **Psychedelic mode** (S): the ring and the pass.
 8. **Obstacles** (S): pillars, coral heads, lava rocks, through the fairness checks.

@@ -50,11 +50,12 @@ describe('Fiji, the road (docs/specs/drive-fiji.md, step 1)', () => {
   });
 
   it('runs from low over the water to high above it, under it only in its deep stretch', () => {
+    const track = makeTrackWorld(FIJI).track;
     let low = 99;
     let high = -99;
     for (let s = 0; s < 9000; s += 3) {
       if (FIJI.gap?.(s) || inDeep(s, 200) !== null) continue;
-      const over = heightAt(makeTrackWorld(FIJI).track, s, 0) - FIJI_SEA;
+      const over = heightAt(track, s, 0) - FIJI_SEA;
       low = Math.min(low, over);
       high = Math.max(high, over);
     }
@@ -65,9 +66,9 @@ describe('Fiji, the road (docs/specs/drive-fiji.md, step 1)', () => {
 
   it('banks hard (2026-12-05: "strong tilt is essential")', () => {
     expect(DOC.bank.max).toBeGreaterThanOrEqual(0.55);
+    const track = makeTrackWorld(FIJI).track;
     let most = 0;
-    for (let s = 0; s < 9000; s += 5)
-      most = Math.max(most, Math.abs(frameAt(makeTrackWorld(FIJI).track, s).bank));
+    for (let s = 0; s < 9000; s += 5) most = Math.max(most, Math.abs(frameAt(track, s).bank));
     expect(most).toBeGreaterThan(0.4);
   });
 

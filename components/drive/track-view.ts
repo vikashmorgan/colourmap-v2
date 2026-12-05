@@ -759,7 +759,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   const fijiSea = cfg.id === 'fiji' ? buildFijiSeaView(track) : null;
   if (fijiSea) group.add(fijiSea.group);
   const volcano = cfg.id === 'fiji' ? buildFijiVolcanoView(track) : null;
-  if (volcano) group.add(volcano.group);
+  if (volcano) group.add(volcano.group, volcano.light);
   const facade = makeFacade(false, shared);
   const facadeMirror = makeFacade(true, shared);
   const neon = makeNeon(false, shared);
