@@ -51,7 +51,7 @@ export function fishColour(hue: number): V3 {
 }
 
 /** A fish 1 m long along +x: a flat diamond body and a forked tail. */
-function fishGeometry(): THREE.BufferGeometry {
+export function fishGeometry(): THREE.BufferGeometry {
   const p = [
     // Body, both faces.
     0.55, 0, 0, 0, 0.18, 0, -0.3, 0, 0, 0.55, 0, 0, -0.3, 0, 0, 0, -0.18, 0, 0.55, 0, 0, 0, 0, 0.07,

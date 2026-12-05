@@ -69,6 +69,7 @@ import { underTint } from '@/lib/art/undertown';
 import type { Weather } from '@/lib/art/weather';
 import { nearTwist, STRAIGHT } from '@/lib/art/wreck';
 import { ctSignMaterial, SignBuilder } from './chinatown-signs';
+import { buildFijiLifeView, type FijiLifeView } from './fiji-life-view';
 import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
 import {
   FIJI_GLASS,
@@ -721,6 +722,8 @@ export interface TrackView {
   fiji?: FijiSeaView;
   /** Fiji's volcano: the cone round the spiral, erupting. */
   volcano?: FijiVolcanoView;
+  /** Fiji's life: the start's fire pots, flying and leaping fish, birds. */
+  life?: FijiLifeView;
   update(ox: number, oy: number, s: number, t: number, w: Weather): void;
   /** Whether the ground under the current weather has changed enough to rebuild (snow). */
   dispose(): void;
@@ -760,6 +763,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   if (fijiSea) group.add(fijiSea.group);
   const volcano = cfg.id === 'fiji' ? buildFijiVolcanoView(track) : null;
   if (volcano) group.add(volcano.group, volcano.light);
+  const life = cfg.id === 'fiji' ? buildFijiLifeView(track) : null;
+  if (life) group.add(life.group);
   const facade = makeFacade(false, shared);
   const facadeMirror = makeFacade(true, shared);
   const neon = makeNeon(false, shared);
@@ -3213,6 +3218,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     ...(symphony ? { symphony } : {}),
     ...(fijiSea ? { fiji: fijiSea } : {}),
     ...(volcano ? { volcano } : {}),
+    ...(life ? { life } : {}),
     update(ox, oy, s, t, w) {
       shared.uTime.value = t;
       if (fireMat) fireMat.uniforms.uYou.value = s;
@@ -3327,6 +3333,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       symphony?.dispose();
       fijiSea?.dispose();
       volcano?.dispose();
+      life?.dispose();
       disposeGroup(group);
       for (const m of [
         facade,

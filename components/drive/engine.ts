@@ -2695,6 +2695,7 @@ export class DriveEngine {
         tv.update(ox, oy, this.s, t, w);
         tv.fiji?.update(ox, oy, this.s, t, this.cam.z);
         tv.volcano?.update(ox, oy, this.s, t, this.cam.z);
+        tv.life?.update(ox, oy, this.s, this.u, t, this.controls.throttle);
         // The Symphony: its ripples bend the deck, the bow stands after the rain.
         tv.symphony?.space(
           this.spaceRipples,

@@ -121,6 +121,16 @@ Each step is a PR with its lap test and a look in the browser.
    the glass road round it; inside, a smoky red haze takes over the fog and the sun dims by three
    quarters (CAVERN in components/drive/fiji-volcano-view.ts). A lava pool lies under the 7.7 km
    jump.
-6. **Start line, fish and life** (S each): the fires, flying fish, jumping fish, birds.
+6. **Start line, fish and life** (S each), done 2026-12-05 (lib/art/fiji-life.ts,
+   components/drive/fiji-life-view.ts; all look, nothing blocks the road): fire pots stand along
+   both edges every 40 m from 40 to 440 m, alternating, 2.2 m in from the rail. Come at one in
+   its lane (from 55 m out, under a second at speed) and it bursts: a ball of fire you drive
+   into, yellow at the heart, orange, then dark smoke (normal blending: over the bright sunset an
+   additive fire summed to white). A spent pot smoulders. Two pots by the gantry flare with the
+   throttle on the grid. Flying fish (nine) keep pace beside the car over the open sea, out
+   beyond the road, gliding low and diving back in. Schools leap over the road where it runs low
+   (20 m or less over the sea: 1.25, 1.65, 1.8, 1.95, 3.5, 3.7 and 5.76 km), side to side on a
+   high arc clear of the deck. White birds, bigger than life so they read, circle the small
+   islands near the road and lift and scatter as the car comes within 170 m.
 7. **Psychedelic mode** (S): the ring and the pass.
 8. **Obstacles** (S): pillars, coral heads, lava rocks, through the fairness checks.
