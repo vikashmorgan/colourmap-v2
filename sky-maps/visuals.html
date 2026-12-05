@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inner Map Visuals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0c0910;--tile:#120d16;--ink:#f6ead4;--dim:rgba(246,234,212,.64);--gold:#e8b04b;--on-gold:#2a160c;--line:rgba(232,176,75,.28);--glass:rgba(12,9,16,.62);--glass-strong:rgba(14,10,18,.94);
+  --display:"Cormorant Garamond",Georgia,serif;--mono:"Courier Prime",ui-monospace,monospace}
+:root[data-th=cream]{color-scheme:light;--bg:#efe4cf;--tile:#f5ecdc;--ink:#5C3018;--dim:#866548;--gold:#9a6a22;--on-gold:#F5ECDC;--line:rgba(92,48,24,.24);--glass:rgba(245,236,220,.8);--glass-strong:rgba(245,236,220,.97)}
+:root[data-th=glass]{--bg:#04142a;--tile:#061a33;--ink:#e6f4ff;--dim:#8fb0c8;--gold:#9fe3ff;--on-gold:#04142a;--line:rgba(159,227,255,.26);--glass:rgba(8,30,58,.7);--glass-strong:rgba(6,24,48,.95)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--mono);transition:background .8s,color .8s}
+a{color:inherit}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px max(16px,env(safe-area-inset-left,0px)) 16px;background:linear-gradient(var(--bg) 70%,transparent)}
+h1{margin:0;font:italic 500 clamp(26px,3.4vw,34px)/1.05 var(--display)}
+.eyebrow{margin-top:6px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+.pages{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.pages a{color:var(--dim);text-decoration:none;font-size:11px;letter-spacing:.2em;text-transform:uppercase;padding:8px 14px;border-radius:999px;white-space:nowrap}
+.pages a:hover{color:var(--ink)}.pages a.on{background:var(--gold);color:var(--on-gold)}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 96px}
+.intro{font:19px/1.45 var(--display);color:var(--dim);max-width:62ch;margin:0 0 24px}
+.bar{display:flex;flex-wrap:wrap;gap:16px 32px;margin-bottom:32px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.lbl{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:9px 14px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);background:var(--glass);transition:color .3s,border-color .3s,background .3s}
+.chip:hover{color:var(--ink)}.chip[aria-pressed=true]{color:var(--on-gold);background:var(--gold);border-color:var(--gold)}
+.chip:focus-visible,.tile:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--tile);transition:border-color .4s,transform .7s cubic-bezier(.2,.7,.2,1),background .8s}
+.tile:hover{border-color:var(--gold);transform:translateY(-3px)}
+.tile canvas{display:block;width:100%;aspect-ratio:1/1}
+.cap{display:flex;flex-direction:column;gap:4px;padding:12px 16px 16px;border-top:1px solid var(--line)}
+.cap b{font:italic 500 21px/1.15 var(--display)}
+.cap span{font:16px/1.35 var(--display);color:var(--dim)}
+.cap i{font-style:normal;font-size:11px;letter-spacing:.2em;color:var(--dim)}
+#big{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;gap:32px;padding:24px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .6s ease}
+#big.on{opacity:1;pointer-events:auto}
+#bigCv{width:min(78vh,62vw);aspect-ratio:1/1;border-radius:24px;border:1px solid var(--line);background:var(--tile);transform:scale(.96);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+#big.on #bigCv{transform:none}
+.side{max-width:320px;display:flex;flex-direction:column;gap:12px}
+.side h2{margin:0;font:italic 500 36px/1.1 var(--display)}
+.side p{margin:0;font:18px/1.45 var(--display);color:var(--dim)}
+.leg{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.leg div{display:flex;align-items:center;gap:10px;font:17px/1.25 var(--display)}
+.leg i{width:9px;height:9px;border-radius:50%;flex:none}
+.leg small{margin-left:auto;font:12px var(--mono);color:var(--dim)}
+.nav{display:flex;gap:8px;margin-top:12px}
+@media (max-width:760px){header{flex-direction:column}.pages a.hide-s{display:none}#big{flex-direction:column;justify-content:flex-start;padding-top:56px;overflow-y:auto}#bigCv{width:min(92vw,60vh)}.side{max-width:92vw}}
+@media (prefers-reduced-motion:reduce){.tile,#big,#bigCv{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Inner Map · Visuals</h1><div class="eyebrow">Twenty ways to picture you</div></div>
+  <nav class="pages" aria-label="Pages"><a href="levels.html">◎ Levels</a><a class="hide-s" href="inner.html#feelings">1 Feelings</a><a class="hide-s" href="inner.html#desires">2 Desires</a><a href="you.html">You</a><a class="on" href="visuals.html">Visuals</a><a class="hide-s" href="map.html#map">3 Fire Sky</a><a class="hide-s" href="design.html">Design</a></nav>
+</header>
+<main>
+  <p class="intro">The same points about you, drawn twenty ways. Each visual reads strength the same: bigger, brighter or closer means it matters more right now. Tap one to open it.</p>
+  <div class="bar">
+    <div class="grp"><span class="lbl">Map</span><div class="row" id="topics"></div></div>
+    <div class="grp"><span class="lbl">Mode</span><div class="row" id="modes"><button class="chip" data-m="night">Night</button><button class="chip" data-m="cream">Cream</button><button class="chip" data-m="glass">Glass</button></div></div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+<div id="big" role="dialog" aria-modal="true" aria-label="Visual" aria-hidden="true">
+  <canvas id="bigCv"></canvas>
+  <div class="side"><span class="lbl" id="bigNo"></span><h2 id="bigName"></h2><p id="bigLine"></p><div class="leg" id="bigLeg"></div>
+    <div class="nav"><button class="chip" id="prev" aria-label="Previous visual">←</button><button class="chip" id="next" aria-label="Next visual">→</button><button class="chip" id="close">Close</button></div></div>
+</div>
+<script>
+const TOPICS = {
+  archetypes: { name: 'Archetypes', sub: 'Eight stars. You lead with the Seer.', note: 'Each star faces its mirror: Seer and Keeper, Rebel and Healer, Maker and Wanderer, Architect and Muse.', nodes: [
+    ['The Seer', 1, '#f3dc8c', 'Sees the new shape. Vision, patterns early, permission to dream out loud.', 'lead'],
+    ['The Maker', .85, '#e8955a', 'Turns ideas into things: clay, bronze, code.', 'lead'],
+    ['The Rebel', .7, '#e8604f', 'Refuses what is wrong. Courage and heat.', 'near'],
+    ['The Wanderer', .72, '#c9a0dc', 'Moves between worlds: Bali, hostels, cities at night.', 'near'],
+    ['The Muse', .6, '#e79ab8', 'Lights others up. Style, parties, presence.', 'near'],
+    ['The Architect', .5, '#8fd0c4', 'Designs the systems that let a dream run.', 'far'],
+    ['The Healer', .45, '#7fc77a', 'Listens people whole. Notices who is left out.', 'far'],
+    ['The Keeper', .3, '#8fa8e0', 'Keeps things steady. Your mirror: the one to befriend.', 'far']] },
+  sky: { name: 'Your sky', sub: 'Sun Scorpio · Moon Cancer · Rising Scorpio. 27 Oct 1994, 08:24.', note: 'Water, three times over: depth, feeling, transformation. The twelve signs sit around you; your three lights shine.', nodes: [
+    ['Sun in Scorpio', 1, '#f2c26a', 'Who you are at the core: intensity, depth, rebirth.', 'lead'],
+    ['Rising Scorpio', .9, '#d9805c', 'How you meet the world: magnetic, private, all or nothing.', 'lead'],
+    ['Moon in Cancer', .85, '#b9c6e6', 'What you need to feel safe: home, your people, the tide.', 'lead'],
+    ['Aries', .2, '#c98a6a', '', 'far'], ['Taurus', .2, '#a8a070', '', 'far'], ['Gemini', .2, '#c0b070', '', 'far'], ['Leo', .25, '#e0a050', '', 'far'], ['Virgo', .2, '#a0a888', '', 'far'],
+    ['Libra', .2, '#c8a0a8', '', 'far'], ['Sagittarius', .25, '#c890a0', '', 'far'], ['Capricorn', .2, '#9890a0', '', 'far'], ['Aquarius', .2, '#88a8c0', '', 'far'], ['Pisces', .3, '#8ab0b8', '', 'far']] },
+  desires: { name: 'Desires', sub: 'What you want, closest = strongest right now.', note: 'Grown from your feelings. The ones near the centre pull hardest this season.', nodes: [
+    ['Meet people as part of the work', 1, '#e07a3c', 'A life where meeting people is the job.', 'lead'],
+    ['A creative gathering space', .9, '#dfa64f', 'Art studio, gathering place, AI for business.', 'lead'],
+    ['Sell art from a warm country', .8, '#e4cc9c', 'The ultimate win.', 'near'],
+    ['Money stability', .75, '#a3ae78', 'A real base, so the fire is safe.', 'near'],
+    ['Boxing and sports', .65, '#d4604c', 'The body as practice.', 'near'],
+    ['Festivals, sunsets, style', .6, '#c48ea3', 'The life above: Dolce Vita, rock and roll.', 'near'],
+    ['Real rest', .55, '#7fb1a2', 'Not machine productivity.', 'far'],
+    ['A voice as an AI creator', .5, '#c9a0dc', 'Instagram, LinkedIn, the TEDx talk.', 'far'],
+    ['Finish the master’s, lightly', .35, '#9890a0', 'Minimum effort, checkpoint in June.', 'far']] },
+  sun: { name: 'Inner Sun', sub: 'What feeds you through rain and darkness.', note: 'Your series theme: finding truth inside, a smile, and shining it back on the world.', nodes: [
+    ['Music', .95, '#f2c26a', 'The band, Lost Again, nights that sound right.', 'lead'],
+    ['Friends', .9, '#e8955a', 'The point of fusion. Friendship energy.', 'lead'],
+    ['Making art', .9, '#dfa64f', 'Sculpture: the sculptor who builds with AI.', 'lead'],
+    ['Boxing', .75, '#d4604c', 'One move, all of you.', 'near'],
+    ['Freedom', .8, '#7fb1a2', 'Free international life.', 'near'],
+    ['Travel', .7, '#8fd0c4', 'Bali, Sámara, the hostel by the canal.', 'near'],
+    ['Sunsets', .6, '#e79ab8', 'The warm hour.', 'far'],
+    ['Writing', .55, '#c9a0dc', 'Eight years of a book; poems as twins.', 'far']] },
+  challenge: { name: 'The Challenge', sub: 'What you face, and what it turns into.', note: 'Your series theme: frustration and rage transformed into inspiration. Each challenge has a gift on the other side.', nodes: [
+    ['School and exams', .8, '#9890a0', 'Gift: discipline, a base, a checkpoint.', 'lead'],
+    ['Losing the vision', .7, '#8fa8e0', 'Gift: the moment you choose it again.', 'lead'],
+    ['Comparison', .6, '#a07f92', 'Gift: knowing your own race.', 'near'],
+    ['Being “too much”', .75, '#e8604f', 'Gift: a space where nobody has to shrink.', 'near'],
+    ['Injustice', .55, '#d4604c', 'Gift: the Rebel’s fire, aimed.', 'near'],
+    ['Fear of seeming loco', .5, '#c48ea3', 'Gift: honest field journals, one idea each.', 'far'],
+    ['Rest that never comes', .45, '#7fb1a2', 'Gift: controlling the fire.', 'far']] },
+  hues: { name: 'Interests', sub: 'Your colours: what you are into.', note: 'The same hue wheel as your Profile. Rare hues are what make a match interesting.', nodes: [
+    ['Sculpture', 1, '#dfa64f', '', 'lead'], ['AI and tech', .9, '#7fb1a2', '', 'lead'], ['Music', .85, '#e8955a', '', 'lead'],
+    ['Philosophy', .7, '#c9a0dc', '', 'near'], ['Boxing', .65, '#d4604c', '', 'near'], ['Travel', .7, '#8fd0c4', '', 'near'],
+    ['Fashion', .5, '#c48ea3', '', 'far'], ['Nightlife', .6, '#e8604f', '', 'far'], ['Writing', .55, '#a07f92', '', 'far'], ['Astrology', .4, '#b9c6e6', '', 'far']] },
+};
+const $ = s => document.querySelector(s), TAU = Math.PI * 2, T0 = performance.now();
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const SEPIA = [92, 48, 24];
+let TH = 'night', TOP = 'desires', N = [];
+/* colour of a point in the current mode: on cream, pastels lean toward sepia ink so they stay readable */
+function col(c, a) { let r = hexRgb(c); if (TH === 'cream') r = r.map((v, i) => Math.round(v * .62 + SEPIA[i] * .38)); return 'rgba(' + r[0] + ',' + r[1] + ',' + r[2] + ',' + a + ')'; }
+function ink(a) { return TH === 'cream' ? 'rgba(92,48,24,' + a + ')' : TH === 'glass' ? 'rgba(200,236,255,' + a + ')' : 'rgba(246,234,212,' + a + ')'; }
+function glow(x, y, r, c, a) { const g = X.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col(c, a)); g.addColorStop(1, col(c, 0)); X.fillStyle = g; X.beginPath(); X.arc(x, y, r, 0, TAU); X.fill(); }
+function dot(x, y, r, c, a = 1) { glow(x, y, r * 3.2, c, .35 * a); X.fillStyle = col(c, .95 * a); X.beginPath(); X.arc(x, y, r, 0, TAU); X.fill(); }
+function you(cx, cy, r) { const g = X.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, ink(.5)); g.addColorStop(1, ink(0)); X.fillStyle = g; X.beginPath(); X.arc(cx, cy, r, 0, TAU); X.fill(); }
+let X = null;
+
+/* each visual: name, what strength becomes, draw(w, h, t). N is sorted strongest first: {l, w, c, ring}. */
+const VIS = [
+  { name: 'Mandala', line: 'Petals around you. Longer petal, stronger pull.', draw(w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .44, n = N.length;
+    X.strokeStyle = ink(.1); for (const k of [.3, .62, .95]) { X.beginPath(); X.arc(cx, cy, R * k, 0, TAU); X.stroke(); }
+    N.forEach((p, i) => { const a = -Math.PI / 2 + i / n * TAU + t * .02, L = R * (.35 + .6 * p.w), wd = R * .17;
+      const ex = cx + Math.cos(a) * L, ey = cy + Math.sin(a) * L, px = Math.cos(a + Math.PI / 2) * wd, py = Math.sin(a + Math.PI / 2) * wd, mx = cx + Math.cos(a) * L * .5, my = cy + Math.sin(a) * L * .5;
+      X.fillStyle = col(p.c, .2); X.strokeStyle = col(p.c, .65); X.beginPath(); X.moveTo(cx, cy); X.quadraticCurveTo(mx + px, my + py, ex, ey); X.quadraticCurveTo(mx - px, my - py, cx, cy); X.fill(); X.stroke(); dot(ex, ey, 2.5 + 3 * p.w, p.c); });
+    you(cx, cy, R * .2); } },
+  { name: 'Spiral', line: 'Seeds on a golden spiral. The strongest sit at the heart.', draw(w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .44, n = N.length, pts = N.map((p, k) => { const a = k * 2.39996 + t * .03, r = R * (.1 + .85 * Math.sqrt(k / Math.max(1, n - 1))); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+    X.strokeStyle = ink(.12); X.beginPath(); for (let s = 0; s <= 1; s += .01) { const a = s * (n - 1) * 2.39996 + t * .03, r = R * (.1 + .85 * Math.sqrt(s)); const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; s ? X.lineTo(x, y) : X.moveTo(x, y); } X.stroke();
+    N.forEach((p, k) => dot(pts[k][0], pts[k][1], 3 + 8 * p.w, p.c)); } },
+  { name: 'Orbits', line: 'Three rings: lead, near and far. Each turns at its own pace.', draw(w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .44, rings = ['lead', 'near', 'far'];
+    rings.forEach((rg, ri) => { const r = R * [.32, .62, .92][ri], same = N.filter(p => p.ring === rg); X.strokeStyle = ink(.12); X.beginPath(); X.arc(cx, cy, r, 0, TAU); X.stroke();
+      same.forEach((p, k) => { const a = -Math.PI / 2 + k / same.length * TAU + ri * .7 + t * (.06 - ri * .018); dot(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3 + 7 * p.w, p.c); }); });
+    you(cx, cy, R * .22); } },
+  { name: 'Constellation', line: 'Stars joined strongest to weakest, like a figure in the night.', draw(w, h, t) {
+    for (let i = 0; i < 70; i++) { X.fillStyle = ink(.12 + .25 * hash(i * 3) * (.6 + .4 * Math.sin(t * .8 + i))); X.fillRect(hash(i) * w, hash(i + 99) * h, 1.2, 1.2); }
+    const pts = N.map((p, i) => [w * (.15 + .7 * hash(i + 7)), h * (.15 + .7 * hash(i + 31))]);
+    X.strokeStyle = ink(.3); X.lineWidth = 1; X.beginPath(); pts.forEach((q, i) => i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1])); X.stroke();
+    N.forEach((p, i) => dot(pts[i][0], pts[i][1], 1.5 + 5 * p.w * (.9 + .1 * Math.sin(t * 1.3 + i)), p.c)); } },
+  { name: 'Nebula', over: true, line: 'Soft clouds that drift. A bigger cloud is a bigger feeling.', draw(w, h, t) {
+    const R = Math.min(w, h);
+    N.forEach((p, i) => { const x = w * (.2 + .6 * hash(i + 3)) + Math.sin(t * .12 + i) * R * .04, y = h * (.2 + .6 * hash(i + 17)) + Math.cos(t * .1 + i * 2) * R * .04; glow(x, y, R * (.12 + .26 * p.w), p.c, .45); X.fillStyle = col(p.c, .9); X.beginPath(); X.arc(x, y, 2 + 2 * p.w, 0, TAU); X.fill(); }); } },
+  { name: 'Tree rings', over: true, line: 'Growth rings from the centre out. A wider ring, more of you.', draw(w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .45, tot = N.reduce((s, p) => s + p.w, 0); let r0 = R * .08;
+    you(cx, cy, R * .1);
+    N.forEach((p, i) => { const bw = (R * .9) * p.w / tot, r = r0 + bw / 2; X.strokeStyle = col(p.c, .55); X.lineWidth = Math.max(1.5, bw * .78); X.beginPath();
+      for (let a = 0; a < TAU; a += .05) { const rr = r + Math.sin(a * 5 + i * 1.7 + t * .15) * 1.6 + Math.sin(a * 2 + i) * 2.2; const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr; a ? X.lineTo(x, y) : X.moveTo(x, y); } X.closePath(); X.stroke(); r0 += bw; });
+    X.lineWidth = 1; } },
+  { name: 'Ripples', line: 'Drops on still water. What matters more ripples more often.', draw(w, h, t) {
+    const R = Math.min(w, h);
+    N.forEach((p, i) => { const x = w * (.18 + .64 * hash(i + 5)), y = h * (.18 + .64 * hash(i + 41)), per = 7 - 4 * p.w;
+      for (let k = 0; k < 3; k++) { const ph = ((t / per) + hash(i) + k / 3) % 1; X.strokeStyle = col(p.c, (1 - ph) * .55); X.beginPath(); X.arc(x, y, ph * R * (.1 + .16 * p.w), 0, TAU); X.stroke(); }
+      dot(x, y, 2 + 3 * p.w, p.c); }); } },
+  { name: 'Mountains', over: true, line: 'Ridges in the mist. The strongest stand in front, tallest.', draw(w, h, t) {
+    const n = N.length;
+    for (let L = n - 1; L >= 0; L--) { const p = N[L], base = h * (.92 - .55 * L / n), amp = h * (.1 + .26 * p.w); X.beginPath(); X.moveTo(0, h);
+      for (let x = 0; x <= w; x += 4) { const u = x / w; const y = base - amp * (.55 + .45 * Math.sin(u * 3.1 + L * 1.9 + t * .03)) * (.6 + .4 * Math.sin(u * 7.3 + L)) * Math.sin(Math.PI * Math.min(1, Math.max(0, u * 1.1 - .05 + (hash(L) - .5) * .2))); X.lineTo(x, y); }
+      X.lineTo(w, h); X.closePath(); X.fillStyle = col(p.c, .16 + .2 * (1 - L / n)); X.fill(); X.strokeStyle = col(p.c, .6); X.stroke(); } } },
+  { name: 'Chakra column', over: true, line: 'Lights stacked on one spine. Brighter disc, more alive.', draw(w, h, t) {
+    const cx = w / 2, n = N.length, top = h * .1, bot = h * .9;
+    X.strokeStyle = ink(.18); X.beginPath(); X.moveTo(cx, top - 6); X.lineTo(cx, bot + 6); X.stroke();
+    N.forEach((p, i) => { const y = bot - (bot - top) * i / Math.max(1, n - 1), br = 1 + .06 * Math.sin(t * .7 + i), rx = w * .22 * (.4 + .6 * p.w) * br, ry = rx * .3;
+      glow(cx, y, rx * 1.6, p.c, .25 + .3 * p.w); X.fillStyle = col(p.c, .3 + .4 * p.w); X.strokeStyle = col(p.c, .8); X.beginPath(); X.ellipse(cx, y, rx, ry, 0, 0, TAU); X.fill(); X.stroke(); }); } },
+  { name: 'Prism', line: 'One light, split into you. A wider band, a bigger part.', draw(w, h, t) {
+    const px = w * .38, py = h * .5, s = Math.min(w, h) * .14, tot = N.reduce((a, p) => a + p.w, 0);
+    X.strokeStyle = ink(.5); X.lineWidth = 2; X.beginPath(); X.moveTo(0, py + h * .08); X.lineTo(px - s * .3, py); X.stroke(); X.lineWidth = 1;
+    let acc = -.5; const spread = .9;
+    N.forEach((p, i) => { const a0 = acc * spread, a1 = (acc + p.w / tot) * spread; acc += p.w / tot; const L = w;
+      X.fillStyle = col(p.c, .28 + .1 * Math.sin(t * .6 + i)); X.beginPath(); X.moveTo(px + s * .3, py); X.lineTo(px + Math.cos(a0) * L, py + Math.sin(a0) * L); X.lineTo(px + Math.cos(a1) * L, py + Math.sin(a1) * L); X.closePath(); X.fill(); });
+    X.fillStyle = TH === 'cream' ? 'rgba(245,236,220,.85)' : 'rgba(255,255,255,.08)'; X.strokeStyle = ink(.6); X.beginPath(); X.moveTo(px, py - s); X.lineTo(px + s * .87, py + s * .5); X.lineTo(px - s * .87, py + s * .5); X.closePath(); X.fill(); X.stroke(); } },
+  { name: 'Garden', line: 'Stems in a breeze. The taller the stem, the stronger it grows.', draw(w, h, t) {
+    const n = N.length, g = h * .88; X.strokeStyle = ink(.25); X.beginPath(); X.moveTo(w * .06, g); X.lineTo(w * .94, g); X.stroke();
+    const order = N.map((p, i) => i).sort((a, b) => hash(a + 2) - hash(b + 2));
+    order.forEach((i, k) => { const p = N[i], x = w * (.12 + .76 * k / Math.max(1, n - 1)), H = h * (.18 + .6 * p.w), sw = Math.sin(t * .5 + i) * 10 * p.w, tx = x + sw, ty = g - H;
+      X.strokeStyle = col(p.c, .6); X.lineWidth = 1.5; X.beginPath(); X.moveTo(x, g); X.quadraticCurveTo(x, g - H * .5, tx, ty); X.stroke(); X.lineWidth = 1; dot(tx, ty, 3 + 6 * p.w, p.c); }); } },
+  { name: 'Lanterns', line: 'Lights rising into the night. Bigger lantern, bigger wish.', draw(w, h, t) {
+    N.forEach((p, i) => { const sp = 6 + 10 * hash(i + 9), H = h + 80, y = H - ((t * sp + hash(i) * H * 2) % H) - 40, x = w * (.1 + .8 * hash(i + 23)) + Math.sin(t * .4 + i) * 8, r = 4 + 9 * p.w;
+      glow(x, y, r * 4, p.c, .3); X.fillStyle = col(p.c, .85); X.beginPath(); X.ellipse(x, y, r * .75, r, 0, 0, TAU); X.fill(); }); } },
+  { name: 'Compass', line: 'Needles pointing where you are heading. Longer needle, stronger pull.', draw(w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .44, n = N.length;
+    X.strokeStyle = ink(.14); X.beginPath(); X.arc(cx, cy, R, 0, TAU); X.stroke(); for (let k = 0; k < 32; k++) { const a = k / 32 * TAU, l = k % 8 ? .96 : .9; X.beginPath(); X.moveTo(cx + Math.cos(a) * R * l, cy + Math.sin(a) * R * l); X.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); X.stroke(); }
+    N.forEach((p, i) => { const a = -Math.PI / 2 + i / n * TAU + Math.sin(t * .3 + i) * .04, L = R * (.3 + .62 * p.w), wd = R * .05, ca = Math.cos(a), sa = Math.sin(a);
+      X.fillStyle = col(p.c, .4); X.strokeStyle = col(p.c, .8); X.beginPath(); X.moveTo(cx, cy); X.lineTo(cx + ca * L * .3 - sa * wd, cy + sa * L * .3 + ca * wd); X.lineTo(cx + ca * L, cy + sa * L); X.lineTo(cx + ca * L * .3 + sa * wd, cy + sa * L * .3 - ca * wd); X.closePath(); X.fill(); X.stroke(); });
+    X.fillStyle = ink(.8); X.beginPath(); X.arc(cx, cy, 3, 0, TAU); X.fill(); } },
+  { name: 'Loom', line: 'Threads woven together. A thicker thread runs stronger through you.', draw(w, h, t) {
+    const n = N.length; X.strokeStyle = ink(.08); for (let k = 1; k < 12; k++) { X.beginPath(); X.moveTo(w * k / 12, h * .08); X.lineTo(w * k / 12, h * .92); X.stroke(); }
+    N.forEach((p, i) => { const y0 = h * (.14 + .72 * i / Math.max(1, n - 1)); X.strokeStyle = col(p.c, .7); X.lineWidth = 1.5 + 9 * p.w; X.lineCap = 'round'; X.beginPath();
+      for (let x = w * .06; x <= w * .94; x += 4) { const y = y0 + Math.sin(x * .025 + t * .35 + i * 1.3) * (4 + 10 * p.w); x > w * .06 ? X.lineTo(x, y) : X.moveTo(x, y); } X.stroke(); });
+    X.lineWidth = 1; X.lineCap = 'butt'; } },
+  { name: 'Cairn', line: 'Stones balanced in a stack. The biggest hold up the rest.', draw(w, h, t) {
+    let y = h * .9; const cx = w / 2;
+    X.strokeStyle = ink(.2); X.beginPath(); X.moveTo(w * .15, y); X.lineTo(w * .85, y); X.stroke();
+    N.forEach((p, i) => { const rx = w * .2 * (.35 + .65 * p.w), ry = Math.max(7, rx * .36), sx = cx + Math.sin(t * .35) * i * 1.2 + (hash(i) - .5) * 10; y -= ry; const g = X.createLinearGradient(0, y - ry, 0, y + ry); g.addColorStop(0, col(p.c, .85)); g.addColorStop(1, col(p.c, .4));
+      X.fillStyle = g; X.beginPath(); X.ellipse(sx, y, rx, ry, (hash(i + 5) - .5) * .12, 0, TAU); X.fill(); y -= ry * .92; }); } },
+  { name: 'Inner Sun', line: 'A sun with a ray for each part of you. Longer ray, more light.', draw(w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .44, n = N.length;
+    N.forEach((p, i) => { const a = -Math.PI / 2 + i / n * TAU + t * .01, L = R * (.32 + .62 * p.w) * (1 + .05 * Math.sin(t * .6 + i)), wd = .16;
+      X.fillStyle = col(p.c, .45); X.beginPath(); X.moveTo(cx + Math.cos(a - wd) * R * .2, cy + Math.sin(a - wd) * R * .2); X.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); X.lineTo(cx + Math.cos(a + wd) * R * .2, cy + Math.sin(a + wd) * R * .2); X.closePath(); X.fill(); });
+    glow(cx, cy, R * .45, '#f2c26a', .55); X.fillStyle = col('#f2c26a', .95); X.beginPath(); X.arc(cx, cy, R * .17 * (1 + .03 * Math.sin(t * .8)), 0, TAU); X.fill(); } },
+  { name: 'Tides', line: 'A wave for each part. A taller wave moves you more.', draw(w, h, t) {
+    const n = N.length;
+    N.forEach((p, i) => { const y0 = h * (.12 + .76 * i / Math.max(1, n - 1)), A = 3 + 18 * p.w; X.strokeStyle = col(p.c, .75); X.lineWidth = 1.6; X.beginPath();
+      for (let x = 0; x <= w; x += 3) { const y = y0 + Math.sin(x * .03 - t * (.4 + .3 * p.w) + i) * A * Math.sin(Math.PI * x / w); x ? X.lineTo(x, y) : X.moveTo(x, y); } X.stroke(); });
+    X.lineWidth = 1; } },
+  { name: 'Roots', line: 'Roots under a seed. A deeper root feeds you more.', draw(w, h, t) {
+    const sx = w / 2, sy = h * .2, n = N.length; X.strokeStyle = ink(.25); X.beginPath(); X.moveTo(w * .08, sy); X.lineTo(w * .92, sy); X.stroke();
+    N.forEach((p, i) => { const a = Math.PI / 2 + (i / Math.max(1, n - 1) - .5) * 1.9 + Math.sin(t * .2 + i) * .03, L = h * (.25 + .52 * p.w), ex = sx + Math.cos(a) * L, ey = sy + Math.sin(a) * L * .95;
+      X.strokeStyle = col(p.c, .65); X.lineWidth = 1 + 2.5 * p.w; X.beginPath(); X.moveTo(sx, sy); X.bezierCurveTo(sx + Math.cos(a) * L * .3 + 14 * Math.sin(i), sy + L * .35, ex - 10 * Math.cos(i), ey - L * .3, ex, ey); X.stroke();
+      X.lineWidth = 1; for (const f of [.5, .72]) { const bx = sx + (ex - sx) * f, by = sy + (ey - sy) * f, s = hash(i * 7 + f * 10) > .5 ? 1 : -1; X.beginPath(); X.moveTo(bx, by); X.quadraticCurveTo(bx + s * 14, by + 6, bx + s * 22, by + 18); X.stroke(); }
+      dot(ex, ey, 2 + 4 * p.w, p.c); });
+    dot(sx, sy, 6, '#f2c26a'); } },
+  { name: 'Bloom', line: 'Translucent petals laid over each other, turning slowly.', draw(w, h, t) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .44, n = N.length;
+    N.forEach((p, i) => { const a = i / n * TAU + t * .015, L = R * (.35 + .6 * p.w); X.save(); X.translate(cx, cy); X.rotate(a); X.fillStyle = col(p.c, .22); X.strokeStyle = col(p.c, .5); X.beginPath(); X.ellipse(L / 2, 0, L / 2, L * .22, 0, 0, TAU); X.fill(); X.stroke(); X.restore(); });
+    you(cx, cy, R * .18); } },
+  { name: 'Moon phases', line: 'A moon for each part. The fuller the moon, the stronger now.', draw(w, h, t) {
+    const n = N.length, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), cw = w / (cols + .5), r = Math.min(cw, h / (rows + .5)) * .3;
+    N.forEach((p, i) => { const cxi = w / 2 + ((i % cols) - (cols - 1) / 2) * cw, cyi = h / 2 + (Math.floor(i / cols) - (rows - 1) / 2) * (h / (rows + .5)) + Math.sin(t * .3 + i) * 2;
+      X.fillStyle = ink(.08); X.beginPath(); X.arc(cxi, cyi, r, 0, TAU); X.fill(); X.strokeStyle = ink(.18); X.stroke();
+      const f = p.w, k = Math.cos(f * Math.PI); glow(cxi, cyi, r * 2.2, p.c, .18 * f); X.fillStyle = col(p.c, .9); X.beginPath(); X.arc(cxi, cyi, r, -Math.PI / 2, Math.PI / 2); X.ellipse(cxi, cyi, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, k < 0); X.fill(); }); } },
+];
+
+/* ---------- page ---------- */
+const TOPIC_KEYS = Object.keys(TOPICS);
+function useTopic(k) { TOP = k; N = TOPICS[k].nodes.map(n => ({ l: n[0], w: n[1], c: n[2], ring: n[4] })).sort((a, b) => b.w - a.w); document.querySelectorAll('#topics .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.k === k)); save(); paintAll(); if (bigI >= 0) fillSide(); }
+function useMode(m) { TH = m; document.documentElement.dataset.th = m === 'night' ? '' : m; document.querySelectorAll('#modes .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.m === m)); save(); paintAll(); }
+function save() { try { localStorage.setItem('inner-visuals', JSON.stringify({ TOP, TH })); } catch (e) { /* private mode: nothing kept */ } }
+TOPIC_KEYS.forEach(k => { const b = document.createElement('button'); b.className = 'chip'; b.dataset.k = k; b.textContent = TOPICS[k].name; b.onclick = () => useTopic(k); $('#topics').append(b); });
+document.querySelectorAll('#modes .chip').forEach(c => c.onclick = () => useMode(c.dataset.m));
+
+const tiles = VIS.map((v, i) => { const b = document.createElement('button'); b.className = 'tile'; b.innerHTML = '<canvas></canvas><span class="cap"><i>' + String(i + 1).padStart(2, '0') + '</i><b>' + v.name + '</b><span>' + v.line + '</span></span>'; b.onclick = () => openBig(i); $('#grid').append(b); return { cv: b.querySelector('canvas'), on: true }; });
+const io = new IntersectionObserver(es => es.forEach(e => { const k = tiles.find(x => x.cv === e.target); if (k) k.on = e.isIntersecting; }), { rootMargin: '120px' });
+tiles.forEach(k => io.observe(k.cv));
+
+function paint(cv, v, t) {
+  const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  X = cv.getContext('2d'); X.setTransform(dpr, 0, 0, dpr, 0, 0); X.clearRect(0, 0, w, h);
+  X.globalCompositeOperation = TH === 'cream' || v.over ? 'source-over' : 'lighter'; X.lineWidth = 1;
+  v.draw(w, h, t); X.globalCompositeOperation = 'source-over';
+}
+
+let bigI = -1;
+function paintAll() { const t = REDUCED ? 20 : (performance.now() - T0) / 1000 + 20; tiles.forEach((k, i) => paint(k.cv, VIS[i], t)); }
+function fillSide() { const v = VIS[bigI]; $('#bigNo').textContent = String(bigI + 1).padStart(2, '0') + ' of 20 · ' + TOPICS[TOP].name; $('#bigName').textContent = v.name; $('#bigLine').textContent = v.line;
+  $('#bigLeg').innerHTML = N.slice(0, 9).map(p => '<div><i style="background:' + col(p.c, 1) + '"></i>' + p.l + '<small>' + Math.round(p.w * 10) + '</small></div>').join(''); }
+function openBig(i) { bigI = (i + VIS.length) % VIS.length; fillSide(); $('#big').classList.add('on'); $('#big').setAttribute('aria-hidden', 'false'); $('#close').focus({ preventScroll: true }); $('#big').scrollTop = 0; }
+function closeBig() { $('#big').classList.remove('on'); $('#big').setAttribute('aria-hidden', 'true'); const k = bigI; bigI = -1; if (k >= 0) $('#grid').children[k].focus(); }
+$('#close').onclick = closeBig; $('#prev').onclick = () => openBig(bigI - 1); $('#next').onclick = () => openBig(bigI + 1);
+$('#big').onclick = e => { if (e.target.id === 'big') closeBig(); };
+addEventListener('keydown', e => { if (bigI < 0) return; if (e.key === 'Escape') closeBig(); if (e.key === 'ArrowRight') openBig(bigI + 1); if (e.key === 'ArrowLeft') openBig(bigI - 1); });
+
+(() => { let s = {}; try { s = JSON.parse(localStorage.getItem('inner-visuals') || '{}'); } catch (e) { s = {}; } useTopic(TOPICS[s.TOP] ? s.TOP : 'desires'); useMode(['night', 'cream', 'glass'].includes(s.TH) ? s.TH : 'night'); })();
+function frame(now) {
+  const t = REDUCED ? 20 : (now - T0) / 1000 + 20;
+  if (bigI >= 0) paint($('#bigCv'), VIS[bigI], t);
+  else tiles.forEach((k, i) => { if (k.on) paint(k.cv, VIS[i], t); });
+  if (!REDUCED || bigI >= 0) requestAnimationFrame(frame); else setTimeout(() => requestAnimationFrame(frame), 500);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
