@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { type Island, isleHash } from '@/lib/art/fiji-islands';
 import { TUBE, tubeOn } from '@/lib/art/fiji-sea';
-import type { TrackDef } from '@/lib/art/track';
+import { pointAt, type Track, type TrackDef } from '@/lib/art/track';
 
 type V3 = [number, number, number];
 
@@ -194,6 +194,71 @@ export function fijiIsland(isle: Island, sea: number, mats: FijiMaterials): THRE
   return g;
 }
 
+/** A palm at (bx, by, bz) in the game plane, its trunk curving toward `lean`; h gives its own
+ * steady random numbers. */
+function palmInto(
+  solid: Mesh,
+  at: (x: number, y: number, z: number) => V3,
+  bx: number,
+  by: number,
+  bz: number,
+  lean: number,
+  h: (c: number) => number,
+) {
+  const place = { at };
+  const H = 8 + 7 * h(3);
+  const lx = Math.cos(lean);
+  const ly = Math.sin(lean);
+  const spine: [number, number, number][] = [];
+  for (let k = 0; k <= 5; k++) {
+    const f = k / 5;
+    const off = H * 0.32 * f ** 1.7;
+    spine.push([bx + lx * off, by + ly * off, bz + H * f]);
+  }
+  for (let k = 0; k < 5; k++) {
+    const w0 = 0.36 - 0.03 * k;
+    const w1 = 0.36 - 0.03 * (k + 1);
+    const [x0, y0, z0] = spine[k];
+    const [x1, y1, z1] = spine[k + 1];
+    const corners = [
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1],
+    ];
+    for (let c = 0; c < 4; c++) {
+      const [ax, ay] = corners[c];
+      const [bx2, by2] = corners[(c + 1) % 4];
+      solid.quad(
+        place.at(x0 + ax * w0, y0 + ay * w0, z0),
+        place.at(x0 + bx2 * w0, y0 + by2 * w0, z0),
+        place.at(x1 + bx2 * w1, y1 + by2 * w1, z1),
+        place.at(x1 + ax * w1, y1 + ay * w1, z1),
+        TRUNK,
+      );
+    }
+  }
+  const [cx, cy, cz] = spine[5];
+  const FRONDS = 8;
+  for (let f = 0; f < FRONDS; f++) {
+    const fa = (f / FRONDS) * Math.PI * 2 + h(5) * 2;
+    const dx = Math.cos(fa);
+    const dy = Math.sin(fa);
+    const len = 4.5 + 1.5 * h(6 + f);
+    const wide = (k: number) => 0.9 * Math.sin(Math.PI * Math.min(0.95, k / 4 + 0.08));
+    const pt = (k: number, side: number): V3 => {
+      const q = k / 4;
+      const out = len * q;
+      const z = cz + 0.8 * q - 2.4 * q * q;
+      return place.at(cx + dx * out - dy * side * wide(k), cy + dy * out + dx * side * wide(k), z);
+    };
+    for (let k = 0; k < 4; k++) {
+      solid.quad(pt(k, -1), pt(k + 1, -1), pt(k + 1, 0), pt(k, 0), FROND);
+      solid.quad(pt(k, 0), pt(k + 1, 0), pt(k + 1, 1), pt(k, 1), FROND);
+    }
+  }
+}
+
 function islandInto(isle: Island, place: Place, solid: Mesh, lagoon: AlphaMesh) {
   const SEG = 28;
   const RINGS = [0, 0.2, 0.42, 0.62, 0.8, 0.9, 1, 1.12];
@@ -240,65 +305,15 @@ function islandInto(isle: Island, place: Place, solid: Mesh, lagoon: AlphaMesh) 
     const a = h(1) * Math.PI * 2;
     const t = 0.3 + 0.5 * h(2);
     const R = isle.r * t * wob(a);
-    const bx = isle.x + Math.cos(a) * R;
-    const by = isle.y + Math.sin(a) * R;
-    const bz = place.sea + isleHeight(t, isle.peak) - 0.3;
-    const H = 8 + 7 * h(3);
-    const lean = a + (h(4) - 0.5) * 1.2;
-    const lx = Math.cos(lean);
-    const ly = Math.sin(lean);
-    const spine: [number, number, number][] = [];
-    for (let k = 0; k <= 5; k++) {
-      const f = k / 5;
-      const off = H * 0.32 * f ** 1.7;
-      spine.push([bx + lx * off, by + ly * off, bz + H * f]);
-    }
-    for (let k = 0; k < 5; k++) {
-      const w0 = 0.36 - 0.03 * k;
-      const w1 = 0.36 - 0.03 * (k + 1);
-      const [x0, y0, z0] = spine[k];
-      const [x1, y1, z1] = spine[k + 1];
-      const corners = [
-        [1, 1],
-        [-1, 1],
-        [-1, -1],
-        [1, -1],
-      ];
-      for (let c = 0; c < 4; c++) {
-        const [ax, ay] = corners[c];
-        const [bx2, by2] = corners[(c + 1) % 4];
-        solid.quad(
-          place.at(x0 + ax * w0, y0 + ay * w0, z0),
-          place.at(x0 + bx2 * w0, y0 + by2 * w0, z0),
-          place.at(x1 + bx2 * w1, y1 + by2 * w1, z1),
-          place.at(x1 + ax * w1, y1 + ay * w1, z1),
-          TRUNK,
-        );
-      }
-    }
-    const [cx, cy, cz] = spine[5];
-    const FRONDS = 8;
-    for (let f = 0; f < FRONDS; f++) {
-      const fa = (f / FRONDS) * Math.PI * 2 + h(5) * 2;
-      const dx = Math.cos(fa);
-      const dy = Math.sin(fa);
-      const len = 4.5 + 1.5 * h(6 + f);
-      const wide = (k: number) => 0.9 * Math.sin(Math.PI * Math.min(0.95, k / 4 + 0.08));
-      const pt = (k: number, side: number): V3 => {
-        const q = k / 4;
-        const out = len * q;
-        const z = cz + 0.8 * q - 2.4 * q * q;
-        return place.at(
-          cx + dx * out - dy * side * wide(k),
-          cy + dy * out + dx * side * wide(k),
-          z,
-        );
-      };
-      for (let k = 0; k < 4; k++) {
-        solid.quad(pt(k, -1), pt(k + 1, -1), pt(k + 1, 0), pt(k, 0), FROND);
-        solid.quad(pt(k, 0), pt(k + 1, 0), pt(k + 1, 1), pt(k, 1), FROND);
-      }
-    }
+    palmInto(
+      solid,
+      place.at,
+      isle.x + Math.cos(a) * R,
+      isle.y + Math.sin(a) * R,
+      place.sea + isleHeight(t, isle.peak) - 0.3,
+      a + (h(4) - 0.5) * 1.2,
+      h,
+    );
   }
 }
 
@@ -433,4 +448,145 @@ export function fijiChunk(
   }
   if (!glow.empty) g.add(new THREE.Mesh(glow.geometry(), mats.glow));
   return g;
+}
+
+const JUNGLE = lin(0.16, 0.36, 0.17);
+const JUNGLE_DARK = lin(0.08, 0.22, 0.11);
+const EARTH = lin(0.36, 0.27, 0.18);
+const CANOPY = [lin(0.14, 0.4, 0.16), lin(0.22, 0.48, 0.14), lin(0.1, 0.3, 0.13)];
+
+/** How far out the island's ground is drawn either side (m from the rail), row to row (m). */
+export const LAND = { OUTS: [0, 3, 8, 16, 28, 44, 64, 90, 125, 170, 230], ROW: 6 };
+
+/** The colour of the island's ground at h m over the sea: wet sand at the water, white sand, then
+ * the jungle's greens with patches of earth. */
+export function landColour(h: number, n: number): V3 {
+  if (h < 0.3) return WET;
+  if (h < 2.5) return SAND;
+  if (n > 0.82) return EARTH;
+  return JUNGLE.map((c, i) => c + (JUNGLE_DARK[i] - c) * n) as V3;
+}
+
+/** One chunk of Fiji's jungle island (docs/specs/drive-fiji.md, step 4), from s0 to s1: the ground
+ * from under the road's edges down to the beach and the sea, palms and broadleaf trees on it.
+ * `edge(s, side)` is the road's edge's height over the sea, `fade(s)` how much island stands there
+ * (0 outside it), `at` a game-plane point in the chunk's frame. */
+export function fijiLand(
+  track: Track,
+  s0: number,
+  s1: number,
+  sea: number,
+  edge: (s: number, side: 1 | -1) => number,
+  fade: (s: number) => number,
+  ground: (edge: number, out: number, fade: number) => number,
+  at: (x: number, y: number, z: number) => V3,
+  mats: FijiMaterials,
+): THREE.Group | null {
+  const g = new THREE.Group();
+  const solid = new Mesh();
+  const { OUTS, ROW } = LAND;
+  const noise = (s: number, u: number) =>
+    0.5 + 0.3 * Math.sin(s / 23 + u / 17) + 0.2 * Math.sin(s / 7.3 - u / 5.1);
+  let any = false;
+  for (let s = s0; s < s1 - 0.01; s += ROW) {
+    const sb = s + ROW;
+    const fa = fade(s);
+    const fb = fade(sb);
+    if (fa <= 0 && fb <= 0) continue;
+    any = true;
+    // Under the glass road the island's ground runs on, just below its lower edge.
+    {
+      const U = (ss: number, side: 1 | -1, f: number): V3 => {
+        const u = side * (track.def.half(Math.max(0, ss)) + FIJI_DECK.OUT);
+        const p = pointAt(track, ss, u);
+        const low = Math.min(edge(ss, 1), edge(ss, -1));
+        return at(p.x, p.y, sea + ground(low, 0, f) - 1.2);
+      };
+      const c = landColour(ground(Math.min(edge(s, 1), edge(s, -1)), 0, fa), noise(s, 0));
+      solid.quad(U(s, -1, fa), U(sb, -1, fb), U(sb, 1, fb), U(s, 1, fa), c);
+    }
+    for (const side of [1, -1] as const) {
+      const P = (ss: number, k: number, f: number): V3 => {
+        const out = OUTS[k];
+        const u = side * (track.def.half(Math.max(0, ss)) + FIJI_DECK.OUT + out);
+        const p = pointAt(track, ss, u);
+        const h = ground(edge(ss, side), out, f) + (k > 2 ? (noise(ss, u) - 0.5) * 1.5 : 0);
+        return at(p.x, p.y, sea + h);
+      };
+      const C = (ss: number, k: number, f: number): V3 => {
+        const out = OUTS[k];
+        return landColour(ground(edge(ss, side), out, f), noise(ss, side * out));
+      };
+      for (let k = 0; k < OUTS.length - 1; k++)
+        solid.quad(P(s, k, fa), P(sb, k, fb), P(sb, k + 1, fb), P(s, k + 1, fa), C(s, k + 1, fa));
+      // The jungle: a palm or a broadleaf tree in each of a few bands, where it's above the sand.
+      for (let band = 0; band < 3; band++) {
+        const h = (c: number) =>
+          isleHash(Math.round(s / ROW) * 7 + band * 3 + (side > 0 ? 1 : 2), c);
+        if (h(0) > 0.55) continue;
+        const out = 8 + band * 26 + h(1) * 20;
+        const ground0 = ground(edge(s, side), out, fa);
+        if (ground0 < 3) continue;
+        const u = side * (track.def.half(Math.max(0, s)) + FIJI_DECK.OUT + out);
+        const p = pointAt(track, s + h(2) * ROW, u);
+        const bz = sea + ground0 - 0.4;
+        if (h(3) < 0.45) palmInto(solid, at, p.x, p.y, bz, h(4) * Math.PI * 2, h);
+        else treeInto(solid, at, p.x, p.y, bz, h);
+      }
+    }
+  }
+  if (!any) return null;
+  g.add(new THREE.Mesh(solid.geometry(), mats.solid));
+  return g;
+}
+
+/** A broadleaf jungle tree: a short trunk and a crown of three low-poly blobs. */
+function treeInto(
+  solid: Mesh,
+  at: (x: number, y: number, z: number) => V3,
+  bx: number,
+  by: number,
+  bz: number,
+  h: (c: number) => number,
+) {
+  const H = 6 + 6 * h(5);
+  const w = 0.5;
+  const corners = [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
+  ];
+  for (let c = 0; c < 4; c++) {
+    const [ax, ay] = corners[c];
+    const [cx2, cy2] = corners[(c + 1) % 4];
+    solid.quad(
+      at(bx + ax * w, by + ay * w, bz),
+      at(bx + cx2 * w, by + cy2 * w, bz),
+      at(bx + cx2 * w * 0.7, by + cy2 * w * 0.7, bz + H),
+      at(bx + ax * w * 0.7, by + ay * w * 0.7, bz + H),
+      TRUNK,
+    );
+  }
+  for (let b = 0; b < 3; b++) {
+    const r = 2.6 + 2 * h(6 + b);
+    const a = (b / 3) * Math.PI * 2 + h(9);
+    const ox = b === 0 ? 0 : Math.cos(a) * r * 0.7;
+    const oy = b === 0 ? 0 : Math.sin(a) * r * 0.7;
+    const cz = bz + H + (b === 0 ? r * 0.5 : 0);
+    const col = CANOPY[(b + Math.floor(h(10) * 3)) % 3];
+    // An octahedron: six points, eight faces.
+    const top = at(bx + ox, by + oy, cz + r * 0.8);
+    const bot = at(bx + ox, by + oy, cz - r * 0.6);
+    const ring: V3[] = [0, 1, 2, 3].map((q) => {
+      const qa = (q / 4) * Math.PI * 2 + h(11);
+      return at(bx + ox + Math.cos(qa) * r, by + oy + Math.sin(qa) * r, cz);
+    });
+    for (let q = 0; q < 4; q++) {
+      const a0 = ring[q];
+      const a1 = ring[(q + 1) % 4];
+      solid.quad(top, a0, a1, top, col);
+      solid.quad(bot, a1, a0, bot, col);
+    }
+  }
 }
