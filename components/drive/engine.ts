@@ -2693,6 +2693,7 @@ export class DriveEngine {
         const tv = this.view as TrackView;
         tv.update(ox, oy, this.s, t, w);
         tv.fiji?.update(ox, oy, this.s, t, this.cam.z);
+        tv.volcano?.update(ox, oy, this.s, t);
         // The Symphony: its ripples bend the deck, the bow stands after the rain.
         tv.symphony?.space(
           this.spaceRipples,

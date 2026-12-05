@@ -18,7 +18,8 @@
       { "at": 2360, "height": 2.2, "width": 26 },
       { "at": 2420, "height": 2.2, "width": 26 },
       { "at": 2480, "height": 2.2, "width": 26 },
-      { "at": 6380, "height": -30, "width": 650 }
+      { "at": 6380, "height": -30, "width": 650 },
+      { "at": 8460, "height": 16, "width": 380 }
     ],
     "every": 9000
   },
@@ -35,7 +36,8 @@
     { "kind": "jump", "at": 3200, "length": 110, "every": 9000 },
     { "kind": "dive", "at": 4300, "length": 500, "depth": 8, "hold": 400, "every": 9000 },
     { "kind": "jump", "at": 5600, "length": 90, "every": 9000, "down": 8 },
-    { "kind": "jump", "at": 7700, "length": 140, "every": 9000 }
+    { "kind": "jump", "at": 7700, "length": 140, "every": 9000 },
+    { "kind": "spiral", "at": 8080, "length": 760, "turns": 0.8, "side": "left", "every": 9000 }
   ],
   "lap": 9000
 }

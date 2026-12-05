@@ -100,7 +100,19 @@ Each step is a PR with its lap test and a look in the browser.
    clear of the deck, checked lap by lap (the road's bends don't repeat). Shown only while the
    camera is under the surface. Not reused after all: the City's Atlantis (lib/atlantis.ts) is
    line-drawing geometry for its own view and Chinatown's sharks breach a lake; Fiji draws its own.
-4. **Beach, jungle and the volcano** (M): the shore, the jungle walls, the eruption.
+4. **Beach, jungle and the volcano** (M), done 2026-12-05: out of the tunnel the road comes up a
+   beach onto a jungle island (6.48 to 7.66 km, lib/art/fiji-volcano.ts ISLAND): its ground just
+   under the road's edges and under the glass, falling away 40 m plus three times its height to
+   white sand, wet sand and the sea; palms and broadleaf trees on it. The 7.7 km jump leaves the
+   island's end. Then the volcano (components/drive/fiji-volcano-view.ts): a hollow cone 240 m
+   round at the sea, 70 m at the crater 180 m up, jungle low, rock, then ash, the rim aglow;
+   openings in its wall where the road runs in and out (no cone within 26 m of the road, up to
+   18 m over it). It erupts: smoke rising and drifting out of the crater, fourteen lava bombs on
+   slow arcs (7 m/s² pull) out to 150 to 520 m, five glowing flows down the flanks. Inside, the
+   road spirals round its middle: a new track feature, `spiral` (lib/art/track-data.ts: one
+   steady bend through `turns` over `length`, eased over 80 m, the waves stilled), here 0.8 turns
+   over 760 m (radius 135 m) from 8.08 km, climbing 16 m round it. The cone stands round the
+   spiral's middle, drawn from the island on and just past the start line.
 5. **The lava cavern** (M): the spiral, the column of fire, the lava jumps.
 6. **Start line, fish and life** (S each): the fires, flying fish, jumping fish, birds.
 7. **Psychedelic mode** (S): the ring and the pass.

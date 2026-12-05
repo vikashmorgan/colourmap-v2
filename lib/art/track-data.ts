@@ -45,6 +45,17 @@ export type Feature =
    * acceleration, then it comes back up and a jump"): straight down a long slope, half back up,
    * held there for the jump, then slowly back to the road's own height. */
   | { kind: 'dive'; at: number; length: number; depth: number; hold: number; every?: number }
+  /** Fiji's volcano (2026-12-05: "the track spirals round the volcano's central column of fire"):
+   * one steady bend through `turns` of a circle over `length` m, eased in and out over SPIRAL_EASE
+   * m, the waves stilled for it. Its middle stands `spiralRadius` m to that side. */
+  | {
+      kind: 'spiral';
+      at: number;
+      length: number;
+      turns: number;
+      side: 'left' | 'right';
+      every?: number;
+    }
   /** The secret high road: a deck along the top of the curled wall of a banked bend (2026-11-22). */
   | {
       kind: 'deck';
@@ -267,6 +278,29 @@ function crossParts(x: number) {
 export const BYPASS = { LANE: 9, OUT: 46, SPLIT: 420, CLEAR: 60 };
 
 /** 0 on a straight, easing back to 1 over EASE m either side. */
+/** How far a spiral eases into and out of its bend (m). */
+export const SPIRAL_EASE = 80;
+
+type Spiral = Extract<Feature, { kind: 'spiral' }>;
+
+/** A spiral's steady curvature (1/m, positive turning left): its turns over its length less the
+ * ease (the two half-eases add up to one). */
+export function spiralK(sp: Pick<Spiral, 'length' | 'turns' | 'side'>): number {
+  return ((sp.side === 'left' ? 1 : -1) * sp.turns * TAU) / (sp.length - SPIRAL_EASE);
+}
+
+/** A spiral's radius (m): where its middle stands from the road. */
+export function spiralRadius(sp: Pick<Spiral, 'length' | 'turns' | 'side'>): number {
+  return 1 / Math.abs(spiralK(sp));
+}
+
+/** The spiral's own bend x m into it. */
+export function spiralBend(sp: Spiral, x: number): number {
+  if (x <= 0 || x >= sp.length) return 0;
+  const e = Math.min(1, x / SPIRAL_EASE, (sp.length - x) / SPIRAL_EASE);
+  return spiralK(sp) * e * e * (3 - 2 * e);
+}
+
 function straightAt(st: { from: number; to: number }, s: number): number {
   const d = s < st.from ? st.from - s : s > st.to ? s - st.to : 0;
   if (d >= JUMP.EASE) return 1;
@@ -305,6 +339,7 @@ export function compileTrack(d: TrackData): TrackDef {
   const jumps = (d.features ?? []).filter((f) => f.kind === 'jump');
   const fires = (d.features ?? []).filter((f) => f.kind === 'fire');
   const dives = (d.features ?? []).filter((f) => f.kind === 'dive');
+  const spirals = (d.features ?? []).filter((f) => f.kind === 'spiral');
   const twists = (d.features ?? []).filter((f) => f.kind === 'twist');
   const crosses = (d.features ?? []).filter((f) => f.kind === 'crossover');
   const decks = (d.features ?? []).filter((f) => f.kind === 'deck');
@@ -360,6 +395,10 @@ export function compileTrack(d: TrackData): TrackDef {
       // A dive runs straight, so all its speed goes ahead.
       for (const dv of dives) k *= straightAt({ from: 0, to: dv.length }, jumpLocal(dv, s));
       if (twists.length) k *= twistStraight(s);
+      for (const sp of spirals) {
+        const x = jumpLocal(sp, s);
+        k = k * straightAt({ from: 0, to: sp.length }, x) + spiralBend(sp, x);
+      }
       // A crossover draws its own bends: the waves step aside for it.
       const x = crosses.length ? inCross(s) : null;
       if (x !== null) k = k * straightAt({ from: 0, to: CROSS_LENGTH }, x) + crossParts(x).k;
@@ -587,6 +626,18 @@ export function validateTrackData(d: unknown, span = 6000): string[] {
     if (f.kind === 'deck' && (!num(f.from) || !num(f.to) || f.to <= f.from || f.to - f.from > 1500))
       out.push('a deck needs from before to, at most 1.5 km');
     if (f.kind === 'crossover' && !num(f.at)) out.push('a crossover needs at');
+    if (
+      f.kind === 'spiral' &&
+      (!num(f.at) ||
+        !num(f.length) ||
+        !num(f.turns) ||
+        f.length < 300 ||
+        f.length > 2000 ||
+        f.turns <= 0 ||
+        f.turns > 1.5 ||
+        (f.side !== 'left' && f.side !== 'right'))
+    )
+      out.push('a spiral needs at, a length of 300 m to 2 km, up to 1.5 turns, and a side');
     if (
       f.kind === 'dive' &&
       (!num(f.at) ||

@@ -17,6 +17,7 @@ import { CT_STOREY, CT_TALL_FLOORS, ctCellRect, ctWindows } from '@/lib/art/chin
 import { VISTA, vistaAt, vistasBetween } from '@/lib/art/chinatown-vista';
 import type { WorldCfg } from '@/lib/art/drive-worlds';
 import { islandsBetween } from '@/lib/art/fiji-islands';
+import { edgeOverSea, islandFade, islandGround } from '@/lib/art/fiji-volcano';
 import { LAKE_CITY, lakeAnchor, lakeNear } from '@/lib/art/lake-city';
 import {
   ARCH_STEP,
@@ -69,7 +70,15 @@ import type { Weather } from '@/lib/art/weather';
 import { nearTwist, STRAIGHT } from '@/lib/art/wreck';
 import { ctSignMaterial, SignBuilder } from './chinatown-signs';
 import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
-import { FIJI_GLASS, fijiChunk, fijiGlassMaterial, fijiIsland, fijiMaterials } from './fiji-view';
+import {
+  FIJI_GLASS,
+  fijiChunk,
+  fijiGlassMaterial,
+  fijiIsland,
+  fijiLand,
+  fijiMaterials,
+} from './fiji-view';
+import { buildFijiVolcanoView, type FijiVolcanoView } from './fiji-volcano-view';
 import { buildLakeCity } from './lake-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
 import { glowSprite } from './vehicles';
@@ -710,6 +719,8 @@ export interface TrackView {
   symphony?: SymphonyView;
   /** Fiji's sea life and Atlantis, shown while the camera is under the water. */
   fiji?: FijiSeaView;
+  /** Fiji's volcano: the cone round the spiral, erupting. */
+  volcano?: FijiVolcanoView;
   update(ox: number, oy: number, s: number, t: number, w: Weather): void;
   /** Whether the ground under the current weather has changed enough to rebuild (snow). */
   dispose(): void;
@@ -747,6 +758,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   const isles = new Map<number, { group: THREE.Group; x: number; y: number }>();
   const fijiSea = cfg.id === 'fiji' ? buildFijiSeaView(track) : null;
   if (fijiSea) group.add(fijiSea.group);
+  const volcano = cfg.id === 'fiji' ? buildFijiVolcanoView(track) : null;
+  if (volcano) group.add(volcano.group);
   const facade = makeFacade(false, shared);
   const facadeMirror = makeFacade(true, shared);
   const neon = makeNeon(false, shared);
@@ -1741,6 +1754,20 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           sunAz: cfg.sunAz,
         }),
       );
+    if (fijiMats) {
+      const land = fijiLand(
+        track,
+        s0,
+        s1,
+        FIJI_SEA,
+        (s, side) => edgeOverSea(track, s, side),
+        islandFade,
+        islandGround,
+        (x, y, z) => local(ax, ay, x, y, z),
+        fijiMats,
+      );
+      if (land) g.add(land);
+    }
 
     const rock = new Builder();
     if (cfg.id === 'coast') {
@@ -3185,6 +3212,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     group,
     ...(symphony ? { symphony } : {}),
     ...(fijiSea ? { fiji: fijiSea } : {}),
+    ...(volcano ? { volcano } : {}),
     update(ox, oy, s, t, w) {
       shared.uTime.value = t;
       if (fireMat) fireMat.uniforms.uYou.value = s;
@@ -3298,6 +3326,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       lakes.clear();
       symphony?.dispose();
       fijiSea?.dispose();
+      volcano?.dispose();
       disposeGroup(group);
       for (const m of [
         facade,
