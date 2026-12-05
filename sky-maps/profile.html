@@ -1,0 +1,260 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>Sky Maps · Profile</title>
+<style>/* arriving from Sky Maps: the page opens out of the circle you tapped */
+.fl-veil{position:fixed;left:50%;top:48%;z-index:999;width:40vmin;height:40vmin;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
+  box-shadow:0 0 0 300vmax #0c0910,inset 0 0 40px rgba(232,176,75,.35);animation:fl-open 1.4s cubic-bezier(.3,.7,.2,1) forwards}
+@keyframes fl-open{to{width:300vmax;height:300vmax;box-shadow:0 0 0 300vmax rgba(12,9,16,0),inset 0 0 40px rgba(232,176,75,0)}}
+@media (prefers-reduced-motion:reduce){.fl-veil{display:none}}</style>
+<script>if (/from=levels/.test(location.search)) addEventListener('DOMContentLoaded', () => { const v = document.createElement('div'); v.className = 'fl-veil'; document.body.append(v); setTimeout(() => v.remove(), 1600); });</script>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+/* Page 4 of the Fire Sky: the profile. Built on ColourMesh's profile spec (docs/specs/profile.md, interest-map.md):
+   the profile is the product, cut by lifetime (You / Now / One day), interests drawn on their own hue angle, no scores, finishable.
+   Shared language: common-language.md tokens, fonts, Tile keys, window.EOD.profile. */
+:root{--bg:#0c0910;--glass:rgba(18,12,20,.72);--glass-strong:rgba(18,12,20,.92);--deep:12,9,16;--on-gold:#2a160c;--gold:#e8b04b;--ink:#f6ead4;--dim:rgba(246,234,212,.66);--line:rgba(232,176,75,.28);--cr:232,176,75;
+  --display:"Cormorant Garamond",Georgia,serif;--mono:"Courier Prime",ui-monospace,Menlo,monospace;--tagS:52%;--tagL:62%;color-scheme:dark}
+:root[data-th=glass]{--bg:#04142a;--gold:#9fe3ff;--ink:#e6f4ff;--dim:#8fb0c8;--line:rgba(159,227,255,.26);--glass:rgba(8,30,58,.72);--glass-strong:rgba(6,24,48,.94);--cr:143,220,255;--deep:5,14,30;--on-gold:#04142a}
+:root[data-th=matrix]{--bg:#020b05;--gold:#6dff9f;--ink:#c8ffd9;--dim:#5f9c74;--line:rgba(61,220,132,.26);--glass:rgba(2,20,9,.78);--glass-strong:rgba(2,16,7,.95);--cr:61,220,132;--deep:2,14,6;--on-gold:#020b05}
+:root[data-th=cream]{--bg:#efe4cf;--gold:#9a6a22;--ink:#5C3018;--dim:#866548;--line:rgba(92,48,24,.24);--glass:rgba(245,236,220,.86);--glass-strong:rgba(245,236,220,.97);--cr:122,74,34;--deep:239,228,207;--on-gold:#F5ECDC;--tagS:45%;--tagL:40%;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--display);-webkit-font-smoothing:antialiased;min-height:100vh}
+.neb{position:fixed;border-radius:50%;filter:blur(70px);opacity:.45;pointer-events:none;z-index:0}
+.neb.a{width:60vmax;height:60vmax;left:-20vmax;top:-10vmax;background:radial-gradient(circle,rgba(176,106,166,.3),transparent 65%);animation:d1 100s ease-in-out infinite alternate}
+.neb.b{width:55vmax;height:55vmax;right:-20vmax;bottom:-20vmax;background:radial-gradient(circle,rgba(224,122,60,.22),transparent 65%);animation:d2 120s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate(14vmax,10vmax) scale(1.1)}}@keyframes d2{to{transform:translate(-12vmax,-14vmax) scale(.9)}}
+@media (prefers-reduced-motion:reduce){.neb{animation:none}}
+.k,.lbl{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(to bottom,rgba(var(--deep),.92),rgba(var(--deep),.6));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+header .t{font-style:italic;font-size:24px}
+.modes{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--glass);flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+.modes a,.modes span{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:8px 12px;border-radius:999px;color:var(--dim);white-space:nowrap;text-decoration:none}
+.modes a:hover{color:var(--ink)}
+.modes span{background:var(--gold);color:var(--on-gold)}
+@media (max-width:640px){header{flex-wrap:wrap}.modes a,.modes span{font-size:9px;padding:7px 8px;letter-spacing:.06em}}
+main{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:24px 16px 120px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center;margin-top:16px}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
+.who h1{font-weight:500;font-size:clamp(40px,6vw,56px);line-height:1.05;margin:8px 0 4px}
+.who .place{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+.who .desc{font-size:21px;line-height:1.5;margin:16px 0;max-width:40ch}
+.arch{display:inline-flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:999px;padding:8px 16px 8px 8px;background:var(--glass)}
+.arch b{font-weight:500;font-style:italic;font-size:20px}
+.arch i{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle,#fff4d6,var(--gold) 45%,transparent 70%)}
+.arch small{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.wheel{position:relative;aspect-ratio:1/1;width:100%;max-width:440px;justify-self:center}
+.wheel canvas{width:100%;height:100%;display:block}
+.wheel .cap{position:absolute;left:0;right:0;bottom:-8px;text-align:center}
+section{margin-top:56px}
+section h2{font-weight:500;font-size:32px;margin:4px 0 4px;line-height:1.2}
+section .sub{font-size:18px;color:var(--dim);margin:0 0 16px;max-width:60ch}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:8px 14px;border-radius:999px;
+  border:1px solid hsl(var(--h) var(--tagS) var(--tagL) / .55);background:hsl(var(--h) var(--tagS) var(--tagL) / .14);color:var(--ink)}
+.tag::before{content:"";width:8px;height:8px;border-radius:50%;background:hsl(var(--h) var(--tagS) var(--tagL))}
+.said{font-style:italic;font-size:17px;color:var(--dim);margin:12px 0 0}
+.here{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:24px;background:var(--glass)}
+.here > div{padding:24px}
+.here > div + div{border-left:1px solid var(--line)}
+@media (max-width:760px){.here{grid-template-columns:1fr}.here > div + div{border-left:0;border-top:1px solid var(--line)}}
+.here h3{font-weight:500;font-size:26px;margin:0}
+.here .life{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin:4px 0 16px}
+.row{display:flex;align-items:baseline;gap:12px;padding:8px 0}
+.row i{flex:none;width:8px;height:8px;border-radius:50%;background:hsl(var(--h) var(--tagS) var(--tagL));transform:translateY(-2px)}
+.row .t{flex:1;font-size:19px;line-height:1.3}
+.row .t sup{color:var(--gold);font-size:12px;margin-left:4px}
+.row .n{flex:none;font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--dim);font-variant-numeric:tabular-nums}
+.here .foot{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:16px}
+.box{border:1px solid var(--line);border-radius:20px;background:var(--glass);padding:20px}
+.box h3{font-weight:500;font-size:24px;margin:4px 0 4px}
+.box p{font-size:17px;line-height:1.45;margin:0 0 12px;color:var(--dim)}
+.item{border-top:1px solid var(--line);padding:12px 0 4px}
+.item .t{font-size:19px}
+.item .m{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:4px}
+.item .m b{color:var(--gold);font-weight:400}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:clamp(72px,14vw,150px);gap:8px;max-width:760px}
+.gallery div{border-radius:16px;border:1px dashed var(--line)}
+.gallery div:first-child{grid-column:span 2;grid-row:span 2}
+.gallery div.c{border-style:solid;border-color:transparent;background:radial-gradient(circle at 30% 30%,hsl(var(--h) var(--tagS) var(--tagL) / .55),hsl(var(--h) var(--tagS) calc(var(--tagL) - 25%) / .35))}
+
+.writing{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.piece{border-radius:20px;padding:20px;border:1px solid hsl(var(--h) var(--tagS) var(--tagL) / .4);background:linear-gradient(160deg,hsl(var(--h) var(--tagS) var(--tagL) / .12),transparent)}
+.piece .k{color:hsl(var(--h) var(--tagS) var(--tagL))}
+.piece p{font-size:19px;line-height:1.5;white-space:pre-line;margin:8px 0 0}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.pill{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass)}
+.pill:hover{border-color:var(--gold)}.pill:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pill[aria-disabled=true]{opacity:.5;cursor:default}
+.pill[aria-pressed=true]{background:rgba(var(--cr),.2);border-color:var(--gold)}
+.pill.gold{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
+.bridge{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.bridge{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bridge a{text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:20px;padding:16px;background:var(--glass)}
+.bridge a:hover{border-color:var(--gold)}
+.bridge .n{font-style:italic;font-size:36px;line-height:1}
+.bridge .nm{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;margin-top:8px}
+.bridge p{font-size:15px;color:var(--dim);margin:6px 0 0}
+.private{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.design{position:fixed;z-index:7;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.dpanel{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:18px;border:1px solid var(--line);background:var(--glass-strong);backdrop-filter:blur(16px)}
+.drow{display:flex;gap:6px;flex-wrap:wrap}
+footer{margin-top:64px;text-align:center}
+</style>
+<div class="neb a"></div><div class="neb b"></div>
+<header>
+  <div class="t">Fire Sky</div>
+  <nav class="modes" aria-label="Pages">
+    <a href="inner.html">1 Feelings </a>
+    <a href="inner.html">2 Desires </a>
+    <a href="map.html#map">3 Action </a>
+    <span aria-current="page">4 Profile</span>
+  </nav>
+</header>
+<main>
+  <div class="hero">
+    <div class="who">
+      <div class="k">4 · Profile · what others can see</div>
+      <h1 id="name"></h1>
+      <div class="place" id="place"></div>
+      <p class="desc" id="desc"></p>
+      <div class="arch" id="arch"><i></i><span><small>Wears the name</small><br><b id="archName"></b></span></div>
+      <p class="said" id="archWhy"></p>
+    </div>
+    <div class="wheel"><canvas id="wheel" aria-label="Interest wheel: each interest sits at its own colour angle"></canvas><div class="cap lbl" id="wheelCap"></div></div>
+  </div>
+
+  <section>
+    <div class="k">Gallery</div>
+    <h2>Pictures</h2>
+    <p class="sub">Empty frames take the colours of your interests, so the gallery colours in as you say more about yourself. Shown only to people you have met here.</p>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section>
+    <div class="k">What you are here for</div>
+    <h2>Three parts, by how long they last</h2>
+    <p class="sub">Only this part shapes who you meet. Your interests are on the wheel above.</p>
+    <div class="here">
+      <div><h3>You</h3><div class="life">Lasting · what you can offer</div><div id="help"></div></div>
+      <div><h3>Now</h3><div class="life">Ends by itself</div><div id="now"></div></div>
+      <div><h3>One day</h3><div class="life">Never urgent</div><div id="oneday"></div></div>
+    </div>
+    <div class="foot lbl" style="margin-top:12px">Numbers are people here who match it · <span style="color:var(--gold)">✦</span> shared from your desires</div>
+  </section>
+
+  <section>
+    <div class="k">Somewhere to write</div>
+    <h2>Ideas, reflections, poems</h2>
+    <p class="sub">Each piece is about one of your interests and takes its colour. No likes, no comments, no counts.</p>
+    <div class="writing" id="writing"></div>
+  </section>
+
+  <section>
+    <div class="k">Contact</div>
+    <h2>Links</h2>
+    <p class="sub">Revealed one person at a time, after you have met here. Never listed.</p>
+    <div class="links"><span class="pill" aria-disabled="true">Instagram</span><span class="pill" aria-disabled="true">WhatsApp</span><span class="pill" aria-disabled="true">LinkedIn</span><span class="pill" aria-disabled="true">Website</span></div>
+  </section>
+
+
+  <footer><p class="private">Sample profile · nothing here leaves your browser</p></footer>
+</main>
+<div class="design">
+  <div class="dpanel" id="dpanel" hidden><span class="lbl">Mode</span><div class="drow">
+    <button class="pill th" data-th="night" aria-pressed="true">Night</button><button class="pill th" data-th="cream" aria-pressed="false">Cream</button><button class="pill th" data-th="matrix" aria-pressed="false">Matrix</button><button class="pill th" data-th="glass" aria-pressed="false">Blue</button></div></div>
+  <button class="pill" id="bDesign" aria-expanded="false">✦ Design</button>
+</div>
+<script>
+const TAU = Math.PI * 2, REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: keep going */ } },
+};
+/* The fifteen interest hues from ColourMesh (lib/design-tokens.ts), spaced at least 22° apart. Hue is already an angle. */
+const HUE = { housing: 20, food: 44, friendship: 68, books: 96, volunteering: 124, sports: 152, wellness: 176, travel: 198, technology: 222, business: 246, languages: 268, nightlife: 290, music: 312, arts: 334, dating: 356 };
+const ARCHETYPES = ['Seer', 'Rebel', 'Maker', 'Architect', 'Keeper', 'Healer', 'Wanderer', 'Muse'];
+/* sample profile; Tile keys (t, l, br = category, w = time window) so it merges with the other pages */
+const P = {
+  name: 'Alex', city: 'Milano', area: 'Isola', desc: 'Sculptor by day, night walker by choice. Looking for people who make things and stay for the long table.',
+  archetype: 'Seer', archWhy: 'You answered that you see where things are going before they arrive, and that you would rather start than finish.',
+  interests: [{ t: 'Sculpture', br: 'arts', rare: 2 }, { t: 'Live music', br: 'music', rare: 9 }, { t: 'Boxing', br: 'sports', rare: 4 }, { t: 'Night walks', br: 'nightlife', rare: 6 }, { t: 'AI tools', br: 'technology', rare: 11 }, { t: 'Italian', br: 'languages', rare: 14 }, { t: 'Cooking for many', br: 'food', rare: 5 }],
+  help: [{ t: 'Making a first show', br: 'arts', reach: 6 }, { t: 'Moving to Milano', br: 'housing', reach: 4 }],
+  now: [{ t: 'A dinner with strangers', br: 'friendship', w: 'week', ends: 'Sunday', from: 'desire', reach: 14 }, { t: 'Sparring partner', br: 'sports', w: 'week', ends: 'in 6 days', reach: 3 }],
+  oneday: [{ t: 'A party that feels like a festival', br: 'nightlife', from: 'desire', reach: 22 }, { t: 'A studio to share', br: 'arts', reach: 0 }],
+  writing: [{ kind: 'Reflection', br: 'arts', p: 'Something I keep coming back to:\nthe hands remember\nwhat the head forgot.' }, { kind: 'Idea', br: 'friendship', p: 'A table in every neighbourhood, once a week,\nwhere nobody knows each other yet.' }, { kind: 'Poem', br: 'nightlife', p: 'Milano at two,\nthe canal holds the lights\nlike a promise it will keep.' }],
+};
+window.EOD = window.EOD || {};
+window.EOD.profile = { PLANET: { id: 'cst', name: 'Constellation' }, profile: P, HUE, ARCHETYPES };
+const hue = br => HUE[br] ?? 55;
+const tag = (t, br) => { const e = document.createElement('span'); e.className = 'tag'; e.style.setProperty('--h', hue(br)); e.textContent = t; return e; };
+
+$('#name').textContent = P.name;
+$('#place').textContent = P.city + ' · around ' + P.area;
+$('#desc').textContent = P.desc;
+$('#archName').textContent = 'The ' + P.archetype;
+$('#archWhy').textContent = P.archWhy + ' A name you chose, never a verdict.';
+const row = i => {
+  const d = document.createElement('div'); d.className = 'row'; d.style.setProperty('--h', hue(i.br));
+  d.innerHTML = '<i></i><span class="t"></span><span class="n"></span>';
+  d.querySelector('.t').textContent = i.t;
+  if (i.from) { const m = document.createElement('sup'); m.textContent = '✦'; m.title = 'Shared from your desires'; d.querySelector('.t').append(m); }
+  d.querySelector('.n').textContent = i.reach === 0 ? 'no one yet' : i.reach;
+  return d;
+};
+P.help.forEach(i => $('#help').append(row(i)));
+P.now.forEach(i => $('#now').append(row(i)));
+P.oneday.forEach(i => $('#oneday').append(row(i)));
+for (let k = 0; k < 6; k++) { const f = document.createElement('div'); if (P.interests[k]) { f.className = 'c'; f.style.setProperty('--h', hue(P.interests[k].br)); } $('#gallery').append(f); }
+P.writing.forEach(w => { const d = document.createElement('div'); d.className = 'piece'; d.style.setProperty('--h', hue(w.br)); d.innerHTML = '<div class="k"></div><p></p>'; d.querySelector('.k').textContent = w.kind; d.querySelector('p').textContent = w.p; $('#writing').append(d); });
+
+/* ---------- the interest wheel: each tag at its own hue angle, rarity as the second channel (rarer = bigger, closer to the rim) ---------- */
+const cv = $('#wheel'), ctx = cv.getContext('2d');
+const rare = P.interests.filter(i => i.rare <= 3).map(i => i.t);
+$('#wheelCap').textContent = rare.length ? 'Rare here: ' + rare.join(', ') : 'Your interests on the colour wheel';
+function hsl(h, l, a) { return 'hsla(' + h + ',55%,' + l + '%,' + a + ')'; }
+function draw(ms) {
+  const t = REDUCED ? 0 : ms / 1000, r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), S = r.width;
+  if (cv.width !== Math.round(S * dpr)) cv.width = cv.height = Math.round(S * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, S, S);
+  const c = S / 2, R = S * .4;
+  // faint full colour ring: the whole wheel, so absences read as space rather than gaps
+  for (let h = 0; h < 360; h += 2) { ctx.strokeStyle = hsl(h, 55, .14); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(c, c, R, (h - 90) * Math.PI / 180, (h - 88) * Math.PI / 180); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(232,176,75,.18)'; ctx.lineWidth = 1; [.35, .7].forEach(k => { ctx.beginPath(); ctx.arc(c, c, R * k, 0, TAU); ctx.stroke(); });
+  // soft gooey glow of the whole person
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  P.interests.forEach((i, k) => {
+    const h = hue(i.br), a = (h - 90) * Math.PI / 180, rr = R * (.45 + .5 * (1 - Math.min(14, i.rare) / 14)), x = c + Math.cos(a) * rr, y = c + Math.sin(a) * rr;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, S * .16); g.addColorStop(0, hsl(h, 60, .35)); g.addColorStop(1, hsl(h, 60, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, S * .16, 0, TAU); ctx.fill();
+  });
+  ctx.restore();
+  // threads from you to each interest
+  P.interests.forEach((i, k) => {
+    const h = hue(i.br), a = (h - 90) * Math.PI / 180, rr = R * (.45 + .5 * (1 - Math.min(14, i.rare) / 14)), x = c + Math.cos(a) * rr, y = c + Math.sin(a) * rr, br = 1 + .06 * Math.sin(t * .5 + k);
+    ctx.strokeStyle = hsl(h, 60, .35); ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(x, y); ctx.stroke();
+    const size = (5 + 9 * (1 - Math.min(14, i.rare) / 14)) * br;
+    ctx.fillStyle = hsl(h, 62, .95); ctx.beginPath(); ctx.arc(x, y, size, 0, TAU); ctx.fill();
+    ctx.font = 'italic 500 ' + Math.max(12, S * .036) + 'px "Cormorant Garamond", Georgia, serif'; ctx.fillStyle = 'rgba(246,234,212,.92)';
+    ctx.textAlign = Math.cos(a) > .2 ? 'left' : Math.cos(a) < -.2 ? 'right' : 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(i.t, x + Math.cos(a) * (size + 8), y + Math.sin(a) * (size + 10));
+  });
+  const g = ctx.createRadialGradient(c, c, 0, c, c, S * .07); g.addColorStop(0, 'rgba(255,244,214,.95)'); g.addColorStop(1, 'rgba(242,210,122,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, S * .07, 0, TAU); ctx.fill();
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+/* ---------- design ---------- */
+$('#bDesign').onclick = () => { const p = $('#dpanel'); p.hidden = !p.hidden; $('#bDesign').setAttribute('aria-expanded', !p.hidden); };
+function setTheme(th) { if (th === 'night') document.documentElement.removeAttribute('data-th'); else document.documentElement.setAttribute('data-th', th); document.querySelectorAll('.th').forEach(b => b.setAttribute('aria-pressed', b.dataset.th === th)); store.set('fireprofile-theme', th); }
+document.querySelectorAll('.th').forEach(b => b.onclick = () => setTheme(b.dataset.th));
+setTheme(store.get('fireprofile-theme', 'night'));
+</script>
+
+</body></html>
