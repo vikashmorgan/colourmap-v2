@@ -29,9 +29,10 @@ void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
 
 /** World ids for the backdrop's `#define WORLD`. */
 export const WORLD_SHADER: Record<
-  'salt' | 'coast' | 'canyon' | 'night' | 'mars' | 'gold' | 'symphony',
+  'salt' | 'coast' | 'canyon' | 'night' | 'mars' | 'gold' | 'symphony' | 'fiji',
   number
 > = {
+  fiji: 7,
   salt: 0,
   mars: 4,
   gold: 5,
@@ -203,6 +204,25 @@ vec3 sky(float az, float yE) {
   vec3 c = mix(C(1.0, 0.66, 0.38), C(0.56, 0.42, 0.62), smoothstep(0.0, 0.3, yE));
   c = mix(c, C(0.18, 0.2, 0.42), smoothstep(0.25, 0.7, yE));
   c += C(1.0, 0.8, 0.5) * exp(-length(sunOff(az, yE, 0.05)) * 7.0) * 1.2 * uSunAmt;
+  return c;
+}
+#elif WORLD == 7
+/* Fiji's sky (docs/specs/drive-fiji.md): a soft, dusty Costa Rican sunset. Peach and gold at the
+   sea, a band of dusty rose, lilac, then a soft blue overhead; a big hazy sun low over the water
+   and long thin layers of dust lit from below. */
+vec3 sky(float az, float yE) {
+  vec3 c = mix(C(1.0, 0.74, 0.52), C(0.94, 0.6, 0.56), smoothstep(0.0, 0.1, yE));
+  c = mix(c, C(0.66, 0.56, 0.74), smoothstep(0.08, 0.3, yE));
+  c = mix(c, C(0.38, 0.52, 0.78), smoothstep(0.28, 0.75, yE));
+  float rel = wrapA(az - uSunAz);
+  // The dust layers: long, thin, brighter toward the sun.
+  float band = vn(vec2(az * 3.0, yE * 38.0)) * vn(vec2(az * 11.0 + 4.0, yE * 90.0));
+  float near = exp(-abs(rel) * 1.6);
+  c = mix(c, C(1.0, 0.7, 0.55) * (0.85 + 0.4 * near), smoothstep(0.18, 0.5, band) * (1.0 - smoothstep(0.04, 0.32, yE)) * 0.55);
+  float d = length(sunOff(az, yE, 0.045));
+  c += C(1.0, 0.72, 0.5) * exp(-d * 4.0) * 0.55 * uSunAmt;
+  c += C(1.0, 0.86, 0.66) * exp(-d * 14.0) * 0.6 * uSunAmt;
+  c += C(1.0, 0.95, 0.85) * (1.0 - smoothstep(0.03, 0.036, d)) * 1.2 * uSunAmt;
   return c;
 }
 #else
@@ -440,6 +460,13 @@ vec3 horizon(vec2 dir, float az, float yE) {
   float rel = wrapA(az - uSunAz);
   float H = 0.012 + 0.03 * vn(vec2(az * 5.0, 7.0)) * smoothstep(1.2, 0.1, abs(rel - 0.2));
   if (yE > 0.0 && yE < H) col = mix(col, C(0.45, 0.3, 0.42), 0.8);
+#elif WORLD == 7
+  // Small islands far out on the sea, hazy green-violet in the dusk, a few with a taller peak.
+  float cellI = floor(az * 9.0);
+  float hI = hash11(mod(cellI, 57.0) + 11.0);
+  float fI = fract(az * 9.0);
+  float isle = hI > 0.55 ? (0.004 + 0.016 * (hI - 0.55) / 0.45) * smoothstep(0.0, 0.35, fI) * smoothstep(1.0, 0.6, fI) * (0.75 + 0.25 * vn(vec2(az * 140.0, 2.0))) : 0.0;
+  if (yE > 0.0 && yE < isle) col = mix(col, mix(C(0.3, 0.36, 0.4), sky(az, 0.0), 0.45), 0.85);
 #elif WORLD == 3
   // The neon city's towers far off, lit floors glowing; no sharp detail at this distance.
   float cellA = floor(az * 60.0);
@@ -621,6 +648,25 @@ vec3 scene(vec2 p, out float yHz) {
   sea += C(1.0, 0.85, 0.6) * gl * path * 1.6 * (1.0 - smoothstep(1500.0, 5000.0, dist));
   sea += C(1.0, 0.75, 0.5) * path * 0.25;
   col = mix(sea, C(0.9, 0.95, 1.0) * 0.6, uSnow * 0.15);
+#elif WORLD == 7
+  // Fiji's sea: clear Caribbean water. Near, you see down to the bottom: pale sand, dark coral
+  // heads and patches of turquoise, under rippling caustic light; farther it deepens to blue and
+  // takes the sunset; the sun's path glitters across it.
+  float wv = vn(vec2(g.x / 7.0 + uTime * 0.06, g.y / 22.0 - uTime * 0.08)) * 0.6 + vn(vec2(g.x / 2.5, g.y / 6.0 + uTime * 0.18)) * 0.4;
+  float bed = vn(g / 38.0) * 0.6 + vn(g / 11.0 + 3.0) * 0.4;
+  vec3 shallow = mix(C(0.18, 0.72, 0.72), C(0.62, 0.92, 0.84), smoothstep(0.45, 0.75, bed));
+  float coral = smoothstep(0.62, 0.7, vn(g / 6.0 + 9.0)) * smoothstep(0.35, 0.55, bed);
+  shallow = mix(shallow, mix(C(0.32, 0.36, 0.42), C(0.72, 0.42, 0.45), vn(g / 3.0)), coral * 0.6);
+  float caus = pow(abs(sin(g.x / 2.1 + vn(g / 4.0 + uTime * 0.3) * 6.0) * sin(g.y / 2.6 + vn(g / 5.0 - uTime * 0.25) * 6.0)), 6.0);
+  shallow += C(0.9, 1.0, 0.95) * caus * 0.18;
+  vec3 deep = mix(C(0.07, 0.3, 0.46), C(0.16, 0.42, 0.56), wv);
+  vec3 sea = mix(shallow, deep, smoothstep(60.0, 700.0, dist));
+  sea = mix(sea, sky(az, 0.02) * 0.8, smoothstep(400.0, 4000.0, dist) * 0.7);
+  float path = exp(-abs(sunOff(az, 0.0, 0.0).x) * 6.0) * uSunAmt;
+  float gl = smoothstep(0.7, 0.95, vn(vec2(g.x / 1.4 + uTime * 0.3, g.y / 2.3)));
+  sea += C(1.0, 0.85, 0.65) * gl * path * 1.4 * (1.0 - smoothstep(1500.0, 5000.0, dist));
+  sea += C(1.0, 0.75, 0.55) * path * 0.2;
+  col = sea;
 #elif WORLD == 6
   // The Symphony's plain: deep violet glass, the dusk and the sun's gold lying in it.
   float rip = pnw(g / 4.0, WRAPP / 4.0);
@@ -664,7 +710,7 @@ export function mesaGlsl(mesas: readonly { az: number; half: number; height: num
 
 /** The backdrop for one world. */
 export function backdropFragment(
-  world: 'salt' | 'coast' | 'canyon' | 'night' | 'mars' | 'gold' | 'symphony',
+  world: 'salt' | 'coast' | 'canyon' | 'night' | 'mars' | 'gold' | 'symphony' | 'fiji',
   mesas: readonly { az: number; half: number; height: number }[],
 ): string {
   const src = BACKDROP.replace('/*MESAS*/', mesaGlsl(mesas)).replace(

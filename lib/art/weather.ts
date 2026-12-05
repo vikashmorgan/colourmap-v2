@@ -186,6 +186,8 @@ export const WORLD_MOTES: Record<WorldId, Rgb> = {
   neon: [0.75, 0.6, 1],
   sky: [0.85, 0.5, 0.32],
   symphony: [1, 0.85, 0.5],
+  // Fiji: warm, dusty sunset light over the sea.
+  fiji: [1, 0.86, 0.74],
 };
 
 export function moteColour(w: Weather, world: WorldId): Rgb {

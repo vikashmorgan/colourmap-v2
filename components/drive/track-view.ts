@@ -39,6 +39,8 @@ import {
   canyonWallHeight,
   canyonWallU,
   DECK,
+  FIJI,
+  FIJI_SEA,
   frameAt,
   heightAt,
   LOWER_RAIL,
@@ -65,6 +67,7 @@ import { underTint } from '@/lib/art/undertown';
 import type { Weather } from '@/lib/art/weather';
 import { nearTwist, STRAIGHT } from '@/lib/art/wreck';
 import { ctSignMaterial, SignBuilder } from './chinatown-signs';
+import { fijiChunk, fijiMaterials } from './fiji-view';
 import { buildLakeCity } from './lake-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
 import { glowSprite } from './vehicles';
@@ -376,7 +379,15 @@ function groundColour(cfg: WorldCfg, s: number, u: number, half: number, snow: n
   const out = Math.abs(u) - half;
   const n = smooth1(s / 9 + u * 0.13, 3) * 0.6 + smooth1(s / 3.1 + u * 0.7, 5) * 0.4;
   let c: V3;
-  if (cfg.id === 'coast') {
+  if (cfg.id === 'fiji') {
+    // Fiji's glass road: pale aqua-white glass with a faint ripple of the water's light in it;
+    // the runoff aprons a warm sand glass, so the main road always reads (docs/specs/drive-fiji.md:
+    // "always able to tell they're on a road"). The glowing lines are laid on top (`markings`).
+    const lane = FIJI.lane?.(Math.max(0, s)) ?? half;
+    const shimmer = smooth1(s / 5.3 + u * 0.4, 9) * 0.5 + smooth1(s / 2.1 - u * 0.9, 13) * 0.5;
+    c = lin(0.5 + 0.06 * shimmer, 0.86 + 0.05 * shimmer, 0.9 + 0.04 * shimmer);
+    if (Math.abs(u) > lane) c = lin(0.9 + 0.04 * n, 0.8 + 0.04 * n, 0.68 + 0.03 * n);
+  } else if (cfg.id === 'coast') {
     // Packed brown earth, darker ruts where the wheels run, clay at the lips, dry verge beyond.
     const rut = Math.max(
       Math.exp(-(((Math.abs(u) - 3.4) / 0.9) ** 2)),
@@ -725,6 +736,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   };
   const fireMat = def.fire || def.deck || def.looping ? makeFire(shared.uTime) : null;
   if (fireMat) fireMat.userData.shared = true;
+  const fijiMats = cfg.id === 'fiji' ? fijiMaterials() : null;
   const facade = makeFacade(false, shared);
   const facadeMirror = makeFacade(true, shared);
   const neon = makeNeon(false, shared);
@@ -805,6 +817,15 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     const us = fr.map((f) => f * half);
     if (cfg.id === 'coast')
       return [COAST_CLIFF, -half - 4, ...us, half + 3, COAST_RAIL, COAST_RAIL + 1.5];
+    // Fiji's road stands over the sea: only its deck, with a column on each side of the aprons'
+    // edge so the main road's colour stops sharp (the rails and the deck's edge: fiji-view.ts).
+    if (cfg.id === 'fiji') {
+      // Always the same count, so every row of the grid lines up (where the road is no wider than
+      // its lane the four sit just inside its edge).
+      const lane = Math.min(def.lane?.(0) ?? half, half - 0.12);
+      const extra = [-lane - 0.05, -lane + 0.05, lane - 0.05, lane + 0.05];
+      return [...us, ...extra].sort((a, b) => a - b);
+    }
     // The canyon's pipes need more columns to curve smoothly up to the rock.
     const outs =
       cfg.id === 'canyon' || cfg.id === 'sky' || def.curl
@@ -827,15 +848,17 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   });
   lineMat.userData.shared = true;
   const lineCols: { edge: V3; dash: V3 } =
-    theme === 'chinatown'
-      ? { edge: [1.5, 0.95, 0.35], dash: [0.9, 0.55, 0.25] }
-      : theme === 'gold'
-        ? { edge: [1.6, 1.05, 0.38], dash: [0.95, 0.65, 0.28] }
-        : theme === 'symphony'
-          ? { edge: [1.6, 1.1, 0.45], dash: [0.62, 0.42, 1.2] }
-          : theme === 'neon'
-            ? { edge: [0.55, 0.7, 1.8], dash: [1.2, 0.3, 1.1] }
-            : { edge: [0.55, 0.85, 1.4], dash: [0.5, 0.55, 0.65] };
+    cfg.id === 'fiji'
+      ? { edge: [1.7, 1.35, 0.9], dash: [0.9, 1.25, 1.3] }
+      : theme === 'chinatown'
+        ? { edge: [1.5, 0.95, 0.35], dash: [0.9, 0.55, 0.25] }
+        : theme === 'gold'
+          ? { edge: [1.6, 1.05, 0.38], dash: [0.95, 0.65, 0.28] }
+          : theme === 'symphony'
+            ? { edge: [1.6, 1.1, 0.45], dash: [0.62, 0.42, 1.2] }
+            : theme === 'neon'
+              ? { edge: [0.55, 0.7, 1.8], dash: [1.2, 0.3, 1.1] }
+              : { edge: [0.55, 0.85, 1.4], dash: [0.5, 0.55, 0.65] };
   function markings(
     s0: number,
     s1: number,
@@ -856,9 +879,13 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     for (let s = s0; s < s1 - 0.01; s += ROW) {
       if (gapAt(s) || gapAt(s + ROW)) continue;
       const half = def.half(s);
-      const edge = half - 2.6;
+      // With runoff aprons the lines mark the main road; the apron's own edge gets a thin line.
+      const lane = def.lane?.(s) ?? half;
+      const edge = lane - 2.6;
       strip(s, s + ROW, edge, 0.22, lineCols.edge);
       strip(s, s + ROW, -edge, 0.22, lineCols.edge);
+      if (half > lane + 0.5)
+        for (const side of [1, -1]) strip(s, s + ROW, side * (half - 0.5), 0.1, lineCols.edge);
       // Dashes 4 m long every 12 m.
       if (((s % 12) + 12) % 12 < 4) {
         for (const f of [-1 / 3, 1 / 3]) strip(s, s + ROW, f * edge, 0.12, lineCols.dash);
@@ -1681,7 +1708,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       g.add(wm);
     }
     if (!glow.empty) g.add(new THREE.Mesh(glow.geometry(), lineMat));
-    if (night) markings(s0, s1, LR, g);
+    if (night || cfg.id === 'fiji') markings(s0, s1, LR, g);
+    if (fijiMats) g.add(fijiChunk(def, s0, s1, ROW, LR, (s, u) => FIJI_SEA - hAt(s, u), fijiMats));
 
     const rock = new Builder();
     if (cfg.id === 'coast') {

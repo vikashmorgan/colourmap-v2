@@ -70,9 +70,17 @@ to dawn.
 
 Each step is a PR with its lap test and a look in the browser.
 
-1. **The road** (M): the track as JSON (lib/art/tracks/fiji.json): the island hops, the waves, the
-   bank keyframes with the runoff aprons, the dive and climb out, the spiral round the column. A
-   plain sunset sky. Rivals and the moves work on it from day one.
+1. **The road** (M), done 2026-12-05: the track as JSON (lib/art/tracks/fiji.json), 9 km a lap:
+   long swooshes banked up to 0.6 rad, pump bumps, four jumps over the water (1500, 3200, 5600,
+   7700 m), a dive and climb out (4300 m). Runoff aprons: the road widens by up to 7 m on the
+   tight bends (`apron` in the track data; `def.lane` keeps the main road's width for the lines and
+   the racers), the barriers stand just past them. The road runs from just over the sea
+   (`FIJI_SEA`, -29 m) to over forty metres above it. The look: pale aqua glass, sand glass on
+   the aprons, glowing edge lines and dashes, glass rails with a lit top rail, the deck's thick
+   edge and pillars down to the water (components/drive/fiji-view.ts). A dusty sunset sky, island
+   silhouettes, a sea with coral shallows and sun glitter (the backdrop shader, WORLD 7), a peach
+   haze. In the "In development" tier of the ring. Rivals and the moves work on it from day one.
+   The spiral round the fire column moved to step 5. Lap test: lib/art/fiji.test.ts.
 2. **Above the ocean** (M): the water (clear, coral under it, the car's shadow), the glass road and
    its edges, the islands and palms.
 3. **Aquarium tunnel and Atlantis** (M): the glass tube, the sea life reused, the domes.

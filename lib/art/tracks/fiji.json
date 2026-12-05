@@ -1,0 +1,40 @@
+{
+  "id": "fiji",
+  "curve": {
+    "waves": [
+      { "amp": 1.2, "period": 2600 },
+      { "amp": 0.5, "period": 900, "phase": 0.8 },
+      { "amp": 0.2, "period": 520, "phase": 2.1 }
+    ]
+  },
+  "rise": {
+    "waves": [
+      { "amp": 9, "period": 2300, "phase": 0.6 },
+      { "amp": 3, "period": 780, "phase": 1 },
+      { "amp": 0.9, "period": 170 }
+    ],
+    "bumps": [
+      { "at": 2300, "height": 2.2, "width": 26 },
+      { "at": 2360, "height": 2.2, "width": 26 },
+      { "at": 2420, "height": 2.2, "width": 26 },
+      { "at": 2480, "height": 2.2, "width": 26 }
+    ],
+    "every": 9000
+  },
+  "half": 15,
+  "lip": 0.4,
+  "bank": { "speed": 75, "max": 0.6 },
+  "terrain": null,
+  "barrier": 1.2,
+  "apron": { "extra": 7, "k": 0.007 },
+  "features": [
+    { "kind": "gate", "every": 1000 },
+    { "kind": "straight", "from": -200, "to": 160 },
+    { "kind": "jump", "at": 1500, "length": 70, "every": 9000, "down": 5 },
+    { "kind": "jump", "at": 3200, "length": 110, "every": 9000 },
+    { "kind": "dive", "at": 4300, "length": 500, "depth": 8, "hold": 400, "every": 9000 },
+    { "kind": "jump", "at": 5600, "length": 90, "every": 9000, "down": 8 },
+    { "kind": "jump", "at": 7700, "length": 140, "every": 9000 }
+  ],
+  "lap": 9000
+}

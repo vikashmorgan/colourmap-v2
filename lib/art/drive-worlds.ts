@@ -14,6 +14,8 @@ import {
   CHINATOWN,
   COAST,
   COAST_SEA,
+  FIJI,
+  FIJI_SEA,
   GOLDEN,
   NEON_TRACK,
   NIGHT,
@@ -32,7 +34,7 @@ export interface WorldCfg {
   track: TrackDef | null;
   theme: NightTheme | null;
   /** The backdrop's world (lib/art/drive-shaders.ts WORLD_SHADER). */
-  backdrop: 'salt' | 'coast' | 'canyon' | 'night' | 'mars' | 'gold' | 'symphony';
+  backdrop: 'salt' | 'coast' | 'canyon' | 'night' | 'mars' | 'gold' | 'symphony' | 'fiji';
   /** The low sun's azimuth (counter-clockwise from east). */
   sunAz: number;
   /** The plane under everything: its height. */
@@ -173,6 +175,20 @@ export const WORLD_CFG: Record<WorldId, WorldCfg> = {
     startS: SKY_LAP - 300,
     race: 'lap',
     dust: lin(0.8, 0.55, 0.45),
+    wet: false,
+  },
+  // A dusty Costa Rican sunset over clear Caribbean water (docs/specs/drive-fiji.md).
+  fiji: {
+    id: 'fiji',
+    track: FIJI,
+    theme: null,
+    backdrop: 'fiji',
+    // Low ahead and to the right of the start, so the first swooshes run into the sunset.
+    sunAz: FIJI.startH - 0.45,
+    planeY: FIJI_SEA,
+    startS: 40,
+    race: 'km',
+    dust: lin(0.95, 0.88, 0.8),
     wet: false,
   },
 };

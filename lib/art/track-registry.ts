@@ -148,6 +148,17 @@ export const TRACKS: Record<WorldId, Omit<TrackInfo, 'id' | 'name'>> = {
     highlights: ['Catenary bridges', 'Ring gates', 'Euclidean fire'],
     night: true,
   },
+  fiji: {
+    colour: '#3fd0c8',
+    tagline: 'Glass roads over a clear sea at sunset',
+    timing: 'km',
+    runLength: COAST_GATE,
+    endless: true,
+    difficulty: 2,
+    rivals: true,
+    highlights: ['Big banked swooshes', 'Runoff aprons', 'Jumps over the sea'],
+    night: false,
+  },
 };
 
 /** Every track, in the menu's order (the worlds' keys, 1 to 9 and 0). */

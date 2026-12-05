@@ -2713,12 +2713,21 @@ export class DriveEngine {
     this.hemi.intensity = (night ? 0.35 : 1.0) * w.light;
     this.carLight.intensity = night ? CAR_LIGHT : 0;
     const fog = this.scene.fog as THREE.FogExp2;
-    const base = night ? 0.0012 : this.cfg.id === 'coast' ? 0.0005 : 0.00018;
+    // Fiji: a soft dusty haze, peach toward the sunset (docs/specs/drive-fiji.md).
+    const base = night
+      ? 0.0012
+      : this.cfg.id === 'coast'
+        ? 0.0005
+        : this.cfg.id === 'fiji'
+          ? 0.00035
+          : 0.00018;
     const baseCol: [number, number, number] = night
       ? [0.03, 0.03, 0.05]
       : this.cfg.id === 'coast'
         ? [1, 0.7, 0.55]
-        : [0.95, 0.75, 0.62];
+        : this.cfg.id === 'fiji'
+          ? [1, 0.78, 0.66]
+          : [0.95, 0.75, 0.62];
     const k = w.fogDensity / (w.fogDensity + base);
     fog.density = base + w.fogDensity + 0.0007 * this.storm;
     const storm: [number, number, number] = [0.02, 0.035, 0.05];

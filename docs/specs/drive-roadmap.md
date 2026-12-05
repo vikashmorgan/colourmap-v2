@@ -111,7 +111,8 @@ Mechanics from other racers worth bringing over, made our own (never their names
 
 - [ ] **Fiji, the next world** (L): docs/specs/drive-fiji.md. Glass roads over clear water,
       aquarium tunnels, Atlantis, beach and jungle, the volcano and the lava cavern; a surf-track
-      road with big tilt and runoff aprons; psychedelic mode. Eight steps, each a PR.
+      road with big tilt and runoff aprons; psychedelic mode. Eight steps, each a PR. Step 1, the
+      road, is in (2026-12-05).
 
 Each track's own list stays in `drive-tracks.md`, in the order of the menus (Golden, Symphony, Neon,
 Canyon, Sky, Chinatown, Night, Coast, Mars, Salt). The biggest open pieces:
