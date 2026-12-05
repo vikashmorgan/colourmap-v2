@@ -22,6 +22,7 @@ import {
   potHit,
   pots,
 } from '@/lib/art/fiji-life';
+import { RINGS, throughRing, tripAmount } from '@/lib/art/fiji-trip';
 import { LAP, lapOf, lapX } from '@/lib/art/fiji-volcano';
 import { FIJI_SEA, frameAt, heightAt, pointAt, type Track } from '@/lib/art/track';
 import { fishColour, fishGeometry } from './fiji-sea-view';
@@ -33,6 +34,8 @@ export interface FijiLifeView {
   update(ox: number, oy: number, s: number, u: number, t: number, throttle: number): void;
   /** How many pots have gone off this run (for tests and the HUD). */
   readonly fired: number;
+  /** How strong the psychedelic trip is now (0–1), for the engine's pass. */
+  readonly trip: number;
   dispose(): void;
 }
 
@@ -137,6 +140,30 @@ export function buildFijiLifeView(track: Track): FijiLifeView {
   const bursts: { pot: number; at: number }[] = [];
   const spent = new Set<string>();
   let fired = 0;
+  // The rings of the trip: rainbow light, turning slowly through its hues.
+  const ringMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `
+uniform float uTime;
+varying vec2 vUv;
+vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+void main() {
+  gl_FragColor = vec4(hue(vUv.x + uTime * 0.05) * 1.6, 1.0);
+}`,
+    toneMapped: false,
+  });
+  const ringGeo = new THREE.TorusGeometry(RINGS.R, 0.55, 10, 72);
+  const rings = RINGS.AT.map(() => new THREE.Mesh(ringGeo, ringMat));
+  for (const r of rings) group.add(r);
+  let tripAt = Number.NEGATIVE_INFINITY;
+  let lastS = Number.NaN;
+  let trip = 0;
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const pv = new THREE.Vector3();
@@ -149,6 +176,9 @@ export function buildFijiLifeView(track: Track): FijiLifeView {
 
   const view: FijiLifeView = {
     group,
+    get trip() {
+      return trip;
+    },
     get fired() {
       return fired;
     },
@@ -282,10 +312,26 @@ export function buildFijiLifeView(track: Track): FijiLifeView {
       }
       birds.count = nb;
       birds.instanceMatrix.needsUpdate = true;
+      // The rings: stand each over the road, facing along it; through one, the trip begins.
+      ringMat.uniforms.uTime.value = t;
+      RINGS.AT.forEach((at, i) => {
+        const rs = lap * LAP + at;
+        const r = rings[i];
+        r.visible = rs - s > -40 && rs - s < 1500;
+        if (!r.visible) return;
+        const p = pointAt(track, rs, 0);
+        put(p.x, p.y, heightAt(track, rs, 0) + RINGS.UP, ox, oy);
+        r.position.copy(pv);
+        r.rotation.set(0, frameAt(track, rs).h + Math.PI / 2, 0);
+        if (Number.isFinite(lastS) && throughRing(rs, lastS, s, u)) tripAt = t;
+      });
+      lastS = s;
+      trip = tripAmount(t - tripAt);
     },
     dispose() {
       for (const g of [bowlGeo, flameGeo, puffGeo, fishGeo, birdGeo]) g.dispose();
-      for (const m of [glow, puffMat, bowlMat, flyMat, leapMat, birdMat]) m.dispose();
+      ringGeo.dispose();
+      for (const m of [ringMat, glow, puffMat, bowlMat, flyMat, leapMat, birdMat]) m.dispose();
       for (const m of [bowls, flames, puffs, flyers, leapers, birds]) m.dispose();
     },
   };
