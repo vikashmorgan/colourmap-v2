@@ -137,7 +137,6 @@ export function fijiMaterials(): FijiMaterials {
 
 const lin = (r: number, g: number, b: number): V3 => [r ** 2.2, g ** 2.2, b ** 2.2];
 const EDGE = lin(0.86, 0.82, 0.76);
-const UNDER = lin(0.3, 0.34, 0.38);
 const PANE = lin(0.6, 0.9, 0.95);
 const RAIL: V3 = [1.6, 1.25, 0.85];
 const SAND = lin(0.96, 0.87, 0.68);
