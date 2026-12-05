@@ -910,6 +910,7 @@ export class DriveEngine {
       uMtn: { value: new THREE.Vector2() },
       uLine: { value: new THREE.Vector4() },
       uGateA: { value: new THREE.Vector4() },
+      uSeaCar: { value: new THREE.Vector4() },
       uGateB: { value: new THREE.Vector4() },
       uFogCol: { value: new THREE.Color() },
       uTint: { value: new THREE.Color(1, 1, 1) },
@@ -3038,6 +3039,13 @@ export class DriveEngine {
     // The painted mile on the open plains: the Salt Flat and Mars.
     u.uCourse.value = this.cfg.track === null ? 1 : 0;
     (u.uLine.value as THREE.Vector4).set(LINE.x - ox, LINE.y0 - oy, LINE.x - ox, LINE.y1 - oy);
+    // Fiji: the car's shadow on the sea (the backdrop draws it).
+    (u.uSeaCar.value as THREE.Vector4).set(
+      this.vehicle.x - ox,
+      this.vehicle.y - oy,
+      this.vehicle.z - this.cfg.planeY,
+      this.cfg.id === 'fiji' ? 1 : 0,
+    );
     const gA = START_GATE;
     const gB = FINISH_GATE;
     (u.uGateA.value as THREE.Vector4).set(gA.ax - ox, gA.ay - oy, gA.bx - ox, gA.by - oy);

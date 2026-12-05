@@ -16,6 +16,7 @@ import { deepChamber } from '@/lib/art/chinatown-roads';
 import { CT_STOREY, CT_TALL_FLOORS, ctCellRect, ctWindows } from '@/lib/art/chinatown-street';
 import { VISTA, vistaAt, vistasBetween } from '@/lib/art/chinatown-vista';
 import type { WorldCfg } from '@/lib/art/drive-worlds';
+import { islandsBetween } from '@/lib/art/fiji-islands';
 import { LAKE_CITY, lakeAnchor, lakeNear } from '@/lib/art/lake-city';
 import {
   ARCH_STEP,
@@ -67,7 +68,7 @@ import { underTint } from '@/lib/art/undertown';
 import type { Weather } from '@/lib/art/weather';
 import { nearTwist, STRAIGHT } from '@/lib/art/wreck';
 import { ctSignMaterial, SignBuilder } from './chinatown-signs';
-import { fijiChunk, fijiMaterials } from './fiji-view';
+import { fijiChunk, fijiIsland, fijiMaterials } from './fiji-view';
 import { buildLakeCity } from './lake-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
 import { glowSprite } from './vehicles';
@@ -86,6 +87,8 @@ const VISTA_NEAR = 60;
 const MIRROR_CAP = 26;
 const AHEAD = 1500;
 const BEHIND = 160;
+/** How far behind you Fiji's islands stay (m): out to the side they're still in view. */
+const ISLE_BEHIND = 900;
 const ROW = 2;
 
 /**
@@ -737,6 +740,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   const fireMat = def.fire || def.deck || def.looping ? makeFire(shared.uTime) : null;
   if (fireMat) fireMat.userData.shared = true;
   const fijiMats = cfg.id === 'fiji' ? fijiMaterials() : null;
+  /** Fiji's islands near you, kept while they can be seen (behind too, out to the side). */
+  const isles = new Map<number, { group: THREE.Group; x: number; y: number }>();
   const facade = makeFacade(false, shared);
   const facadeMirror = makeFacade(true, shared);
   const neon = makeNeon(false, shared);
@@ -1709,7 +1714,12 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     }
     if (!glow.empty) g.add(new THREE.Mesh(glow.geometry(), lineMat));
     if (night || cfg.id === 'fiji') markings(s0, s1, LR, g);
-    if (fijiMats) g.add(fijiChunk(def, s0, s1, ROW, LR, (s, u) => FIJI_SEA - hAt(s, u), fijiMats));
+    if (fijiMats)
+      g.add(
+        fijiChunk(def, s0, s1, ROW, LR, (s, u) => FIJI_SEA - hAt(s, u), fijiMats, {
+          sunAz: cfg.sunAz,
+        }),
+      );
 
     const rock = new Builder();
     if (cfg.id === 'coast') {
@@ -3194,6 +3204,24 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         built++;
       }
       for (const c of chunks.values()) c.group.position.set(c.ax - ox, 0, -(c.ay - oy));
+      if (fijiMats) {
+        const want = new Set<number>();
+        for (const isle of islandsBetween(track, s - ISLE_BEHIND, s + AHEAD + 300)) {
+          want.add(isle.seed);
+          if (!isles.has(isle.seed)) {
+            const ig = fijiIsland(isle, FIJI_SEA, fijiMats);
+            group.add(ig);
+            isles.set(isle.seed, { group: ig, x: isle.x, y: isle.y });
+          }
+        }
+        for (const [k, l] of isles) {
+          if (want.has(k)) continue;
+          group.remove(l.group);
+          disposeGroup(l.group);
+          isles.delete(k);
+        }
+        for (const l of isles.values()) l.group.position.set(l.x - ox, 0, -(l.y - oy));
+      }
       if (lakeCities) {
         // The lake cities while they can be seen: past the underpass's void around each Undertown
         // (on the right), and past the lake arcade after it (on the left, its own skyline).

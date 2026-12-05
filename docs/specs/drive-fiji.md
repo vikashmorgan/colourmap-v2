@@ -81,8 +81,13 @@ Each step is a PR with its lap test and a look in the browser.
    silhouettes, a sea with coral shallows and sun glitter (the backdrop shader, WORLD 7), a peach
    haze. In the "In development" tier of the ring. Rivals and the moves work on it from day one.
    The spiral round the fire column moved to step 5. Lap test: lib/art/fiji.test.ts.
-2. **Above the ocean** (M): the water (clear, coral under it, the car's shadow), the glass road and
-   its edges, the islands and palms.
+2. **Above the ocean** (M), done 2026-12-05: islands with palms out on the sea (lib/art/fiji-islands.ts):
+   one may stand in each 420 m, either side, 50 to 420 m out, 16 to 75 m across; a wet beach, sand,
+   a green hill, 2 to 11 palms with drooping fronds, a pale lagoon fading into the sea. None ever
+   stands within 24 m of the deck anywhere along the road (dropped, not moved). They stay 900 m
+   behind you, since out to the side they're still in view. The road's shadow lies on the water
+   and the car's too, cast away from the low sun, longer the higher (1.2 m per m, at most 40 m).
+   The glass road, its edges and the clear water with coral came with step 1.
 3. **Aquarium tunnel and Atlantis** (M): the glass tube, the sea life reused, the domes.
 4. **Beach, jungle and the volcano** (M): the shore, the jungle walls, the eruption.
 5. **The lava cavern** (M): the spiral, the column of fire, the lava jumps.

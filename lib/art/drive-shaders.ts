@@ -63,6 +63,8 @@ uniform vec2 uCamW;
 uniform vec2 uMtn;
 uniform vec4 uLine;
 uniform vec4 uGateA;
+/* Fiji: the car over the sea (x, y from the camera, its height over the water, how much shadow). */
+uniform vec4 uSeaCar;
 uniform vec4 uGateB;
 uniform vec3 uFogCol;
 uniform vec3 uTint;
@@ -666,6 +668,15 @@ vec3 scene(vec2 p, out float yHz) {
   float gl = smoothstep(0.7, 0.95, vn(vec2(g.x / 1.4 + uTime * 0.3, g.y / 2.3)));
   sea += C(1.0, 0.85, 0.65) * gl * path * 1.4 * (1.0 - smoothstep(1500.0, 5000.0, dist));
   sea += C(1.0, 0.75, 0.55) * path * 0.2;
+  // The car's shadow on the water, cast away from the low sun, softer and wider the higher it is
+  // (as the road's shadow, components/drive/fiji-view.ts SHADOW).
+  {
+    float hc = max(uSeaCar.z, 0.0);
+    vec2 sc = uSeaCar.xy - vec2(cos(uSunAz), sin(uSunAz)) * min(40.0, hc * 1.2);
+    vec2 dq = rel - sc;
+    float size = 2.4 + hc * 0.05;
+    sea *= 1.0 - uSeaCar.w * 0.5 * exp(-dot(dq, dq) / (size * size)) / (1.0 + hc * 0.03);
+  }
   col = sea;
 #elif WORLD == 6
   // The Symphony's plain: deep violet glass, the dusk and the sun's gold lying in it.
