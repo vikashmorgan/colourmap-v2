@@ -64,3 +64,13 @@ Runtime-local settings stay untracked where supported. `.claude/settings.local.j
 `.claude/settings.json` is git-tracked and shared. It enforces hard deny rules (no direct pushes to main, no force pushes, no recursive deletes, no .env access) regardless of `--dangerously-skip-permissions`. See `rules/guardrails.md` for the full list.
 
 `.claude/commands/` contains custom slash commands (`/feature`, `/fix`, `/verify`, `/review`) that encode the full safe workflow for Claude Code users.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

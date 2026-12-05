@@ -20,6 +20,7 @@
  */
 
 import { boostOf, type Controls, clamp, ease, gearOf, gearPull, wrapAngle } from '@/lib/art/drive';
+import { slamSpeed, stepMoves } from '@/lib/art/drive-moves';
 
 /** The game's gravity, m/s²: heavier than Earth's, so jumps are short and snappy. */
 export const G = 20;
@@ -128,6 +129,11 @@ export interface Vehicle {
   liftV: number;
   /** A quick sideways move across a road (m/s, positive to the left), on top of the steering. */
   dodge: number;
+  /** The side push (lib/art/drive-moves.ts): m/s straight across the road, positive to the left,
+   * fading fast; and the barrel roll's clock (s since it began, -1 or left out: not rolling). */
+  push?: number;
+  rollT?: number;
+  rollDir?: number;
 }
 
 /** What the ground is under a point: its height, its slope (dh/dx, dh/dy) and how rough it is. */
@@ -306,6 +312,8 @@ export interface StepEvents {
   scrape?: number;
   scrapeNx?: number;
   scrapeNy?: number;
+  /** The hardest a wall was met (m/s into it, counting the push): past SLAM.CRASH a crash. */
+  slam?: number;
 }
 
 export function newVehicle(kind: VehicleKind, x: number, y: number, h: number, z = 0): Vehicle {
@@ -605,6 +613,17 @@ function subStep(v: Vehicle, ctl: Controls, dt: number, world: World, t: number,
     v.x += -Math.sin(edgeRoad.h) * v.dodge * dt;
     v.y += Math.cos(edgeRoad.h) * v.dodge * dt;
   }
+  // The side push: straight across the road (across the heading off it), never scrubbed by the
+  // tyres, and not held back by the edge, so near a wall it reaches it.
+  const pushH = edgeRoad ? edgeRoad.h : v.h;
+  const pushX = -Math.sin(pushH);
+  const pushY = Math.cos(pushH);
+  if (v.push) {
+    v.x += pushX * v.push * dt;
+    v.y += pushY * v.push * dt;
+  }
+  stepMoves(v, dt);
+  const shoved = Math.abs(v.push ?? 0) > 3;
   if (edgeRoad && air && vLong > 1 && Math.cos(wrapAngle(edgeRoad.h - v.h)) > 0.3) {
     const turn = vLong * edgeRoad.k * spec.keep * dt;
     const c = Math.cos(turn);
@@ -621,7 +640,7 @@ function subStep(v: Vehicle, ctl: Controls, dt: number, world: World, t: number,
     v.vx -= -Math.sin(edgeRoad.h) * side * a;
     v.vy -= Math.cos(edgeRoad.h) * side * a;
   }
-  if (edgeRoad) {
+  if (edgeRoad && !shoved) {
     const road = edgeRoad;
     const over = Math.abs(road.u) - (road.half - ROAD_KEEP.edge);
     if (over > 0) {
@@ -720,6 +739,12 @@ function subStep(v: Vehicle, ctl: Controls, dt: number, world: World, t: number,
     v.x += hit.nx * hit.depth;
     v.y += hit.ny * hit.depth;
     const vn = v.vx * hit.nx + v.vy * hit.ny;
+    if (!hit.soft) {
+      // How hard it met the wall, the push counted; a push into the wall ends there.
+      const slam = slamSpeed(v, hit.nx, hit.ny, pushX, pushY);
+      if (slam > (ev.slam ?? 0)) ev.slam = slam;
+      if ((v.push ?? 0) * (pushX * hit.nx + pushY * hit.ny) < 0) v.push = 0;
+    }
     if (hit.flow) {
       // Flow on: the speed into the wall is turned along it, none lost, and sparks fly.
       if (vn < 0) {

@@ -39,6 +39,7 @@ import {
   Tally,
 } from '@/components/drive/MarsWorldHud';
 import type { AttackId } from '@/lib/art/mars-attacks';
+import { MIRROR } from '@/lib/art/mirror';
 
 /** Mars's attack keys. */
 const ATTACK_KEYS: Record<string, AttackId> = { '1': 'shark', '2': 'shot', '3': 'laser' };
@@ -126,6 +127,11 @@ export default function DriveGame() {
   // Mars: the radio's latest line and the Red Bastard's marker (moved every frame, no render).
   const [radio, setRadio] = useState<RadioMessage | null>(null);
   const [map, setMap] = useState(false);
+  // The rear-view mirror (lib/art/mirror.ts), R or the Mirror button.
+  const [mirror, setMirror] = useState(false);
+  const toggleMirror = useCallback(() => {
+    setMirror(engineRef.current?.toggleMirror() ?? false);
+  }, []);
   const markerRef = useRef<HTMLDivElement | null>(null);
   /** The sound's mute and volume, remembered on the device (lib/audio/drive-sound-map.ts). */
   const [sound, setSound] = useState<SoundPrefs>(() => loadSoundPrefs(null));
@@ -383,7 +389,8 @@ export default function DriveGame() {
     return true;
   }, []);
 
-  // The keys: the City game's (arrows or WASD, Space, Shift), 1–6 for the worlds, R to restart, Esc.
+  // The keys: the City game's (arrows or WASD, Space, Shift), 1–6 for the worlds, R the mirror,
+  // Backspace to restart, Esc.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -430,13 +437,26 @@ export default function DriveGame() {
         engineRef.current?.fireWeapon();
         return;
       }
+      if ((k === 'q' || k === 'e') && worldRef.current !== 'sky') {
+        // The moves (lib/art/drive-moves.ts): Q pushes left, E right; twice quickly, a roll.
+        e.preventDefault();
+        if (!e.repeat) engineRef.current?.move(k === 'q' ? 1 : -1);
+        setHint(false);
+        return;
+      }
       if (k === 'c') {
         // The camera: chase, high, sky (lib/art/camera-modes.ts).
         engineRef.current?.cycleCamera();
         return;
       }
       if (k === 'r') {
+        // The rear-view mirror (2026-12-05: "yes Use R"; restart moved to Backspace).
+        if (!e.repeat) toggleMirror();
+        return;
+      }
+      if (k === 'backspace') {
         // A restart goes straight to the grid.
+        e.preventDefault();
         restart();
         return;
       }
@@ -466,7 +486,7 @@ export default function DriveGame() {
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
     };
-  }, [chooseWorld, pushControls, introKey, openRing, restart]);
+  }, [chooseWorld, pushControls, introKey, openRing, restart, toggleMirror]);
 
   // Touch: hold the left or right of the screen to steer; any touch drives; two fingers boost.
   const onPointer = (e: React.PointerEvent) => {
@@ -632,6 +652,20 @@ export default function DriveGame() {
               close <span style={{ color: 'rgba(255,200,110,0.9)' }}>×{hud.streak}</span>
             </div>
           )}
+          {hud.takedowns != null && (
+            <div
+              data-testid="drive-takedowns"
+              style={{
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fontVariantNumeric: 'tabular-nums',
+                fontSize: 11,
+                marginTop: 2,
+                color: `${quiet}0.5)`,
+              }}
+            >
+              takedowns <span style={{ color: 'rgba(255,200,110,0.9)' }}>{hud.takedowns}</span>
+            </div>
+          )}
           {world === 'mars' && <MissionLine mission={hud.mission ?? null} />}
           {hud.drift != null && (
             <div
@@ -719,8 +753,8 @@ export default function DriveGame() {
           }}
         >
           {world === 'sky'
-            ? 'W S climb and dive · A D turn · E faster · Q slower · F handbrake · space boost · R restart'
-            : '↑ drive · ← → steer · F handbrake: hold it and turn to drift · space boost · shift double · X fire · R restart'}
+            ? 'W S climb and dive · A D turn · E faster · Q slower · F handbrake · space boost · R mirror · ⌫ restart'
+            : '↑ drive · ← → steer · Q E side push, twice to roll · F handbrake · space boost · shift double · X fire · R mirror · ⌫ restart'}
         </div>
       )}
 
@@ -836,6 +870,54 @@ export default function DriveGame() {
         >
           Handbrake
         </button>
+      )}
+
+      {!ring && !intro && !title && !paused && !results && (
+        <button
+          type="button"
+          aria-label="Rear-view mirror (R)"
+          aria-pressed={mirror}
+          data-testid="drive-mirror-button"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            toggleMirror();
+          }}
+          style={{
+            position: 'absolute',
+            left: 'calc(50% + 70px)',
+            bottom: 64,
+            padding: '10px 14px',
+            borderRadius: 999,
+            border: `1px solid ${quiet}${mirror ? 0.5 : 0.22})`,
+            background: 'rgba(14,10,14,0.25)',
+            cursor: 'pointer',
+            fontFamily: font,
+            fontSize: 12,
+            color: `${quiet}${mirror ? 0.9 : 0.6})`,
+            userSelect: 'none',
+          }}
+        >
+          Mirror
+        </button>
+      )}
+
+      {mirror && !ring && !title && !paused && !results && (
+        <div
+          aria-hidden
+          data-testid="drive-mirror"
+          style={{
+            position: 'absolute',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            top: MIRROR.TOP,
+            width: `min(${MIRROR.MAX}px, ${MIRROR.SHARE * 100}%)`,
+            aspectRatio: String(MIRROR.ASPECT),
+            borderRadius: 3,
+            border: `1px solid ${quiet}0.35)`,
+            boxShadow: '0 10px 28px rgba(0,0,0,0.45), 0 2px 6px rgba(0,0,0,0.35)',
+            pointerEvents: 'none',
+          }}
+        />
       )}
 
       {panel && !ring && (

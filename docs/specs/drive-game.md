@@ -296,9 +296,17 @@ District. Night Rain keeps its "no white lines": its lines are dim blue, not whi
 - ↑ / W accelerate; ↓ / S brake, then reverse; ← → / A D steer.
 - F or the **Handbrake** button (bottom middle, held): hold it and turn to drift.
 - Space boost (top speed ×1.25); Shift double boost (×1.5).
+- Q side push left, E side push right; the same key twice quickly, or once in the air, a barrel
+  roll that way (every map but Sky Canyon, where Q and E keep its speed; see "Moves" below).
 - Touch: any touch drives; hold the left or right third to steer; two fingers boost, three double.
 - Sky Canyon: W S climb and dive, A D turn, E faster, Q slower (see world 7).
-- 1–7 worlds · R restart · Esc closes the Design panel, else back to the builder (Experiment tab).
+- R or the **Mirror** button (beside the Handbrake): the rear-view mirror on and off (2026-12-05:
+  "add ability to add a small retrovisor … with a button … so u see behind", "yes Use R").
+  Small, top centre (26% of the width, at most 420 px, 3.4 : 1), a thin frame and a soft shadow
+  under it; the road behind seen from just over the car, unmirrored, drawn after the picture
+  without its glow. Hidden in the menus, the title and the intro. `lib/art/mirror.ts`.
+- 1–7 worlds · Backspace restart (R before 2026-12-05; the pause and results sheets still take R)
+  · Esc closes the Design panel, else back to the builder (Experiment tab).
 
 ## Driving
 
@@ -349,6 +357,10 @@ Pure physics in `lib/art/vehicle.ts`, stepped at 120 Hz:
   something, maybe just sparks when you scratch against a wall"): every track's barriers turn the
   speed into them along the wall, losing none of it, and swing the nose parallel at once. Scraping
   throws orange sparks, more the faster you slide along. No bounce, no spin, no slowdown.
+- **Slams** (2026-12-05): a wall met faster than 16 m/s, counting the side push, blows you up (the
+  crash below). Driving alone never comes close: measured on every road, car and ship, a minute
+  flat out with the keys slammed and on boost, the hardest a wall was met was 7.3 m/s. Only a push
+  or a roll beside a wall gets there. See "Moves".
 - **Hits**: there are no obstacles left and every wall flows (above). The physics still knows a
   hard hit (a loss and spin growing to full at 14 m/s into it) for any world that wants one.
   No game over from the road itself. Since 2026-12-03 obstacles can blow you up, but a crash costs
@@ -684,6 +696,39 @@ engine's `meetObstacles` / `startCrash` / `stepCrash`.
   With obstacles near it aims closer (10 m + 0.3 s instead of 16 m + 0.55 s), so it holds its line
   through a bend instead of cutting in. A rival that still hits one bursts in sparks and is put back
   40 m behind, still racing. The autopilot in the title and the porthole is never hit.
+
+## Moves: the side push and the barrel roll (2026-12-05)
+
+Asked: "barrel rolls to the left and to the right. Side push / side boost: a sudden burst
+sideways … mainly for slamming enemies so they smash into the walls … rolls and pushes for all
+maps. and think about playfulness so crashes are part of racing." `lib/art/drive-moves.ts` (pure),
+`components/drive/blast.ts`, the engine's `doMove` / `pushRivals` / `rivalBlast`.
+
+- **Side push** (Q left, E right): a burst straight across the road at 28 m/s, fading in about a
+  quarter of a second (about 7 m across in all), on top of the driving, so no speed is lost. The
+  road's edge hold lets go while it lasts, so a push near a wall reaches it. 0.5 s between pushes.
+- **Barrel roll** (the same key twice within 0.3 s, or once in the air): a 5.5 m/s hop, one full
+  turn round the body's middle in 0.62 s, and a 20 m/s push of its own. The hop clears a low
+  obstacle the way any jump does. 0.9 s between rolls; no move starts mid-roll.
+- **Into a racer**: a push that meets a racer close beside you (within 5 m across and 5.5 m along,
+  on the side you push) passes on 1.2 times as hard, 1.45 times out of a roll, and you keep a
+  quarter of yours. Sparks where you meet and a soft pulse of the G mask.
+- **Into a wall**: faster than 16 m/s, counting the push, it is a crash, for you or for the racer
+  you threw. A push from the middle of the road is safe; a racer thrown from within about 4 m of
+  a wall blows up; your own push from within about 3 m of one blows you up. The closer you dare
+  to fight by the wall, the better it pays and the more it can cost. A racer only blows up on a
+  wall within 2 s of your shove: one catching up from far behind is pulled past the top speed and
+  meets walls at up to 37 m/s on its own (measured), and those flow along them as ever.
+- **Takedowns**: a racer that blows up within 2 s of your shove is your takedown: a surge, one on
+  the streak, and the HUD's quiet `takedowns 2` under your place. It comes back 40 m behind, still
+  racing (the obstacle crash's respawn).
+- **The blast** (every crash: yours, a racer's, an obstacle's): a flash of warm light over the
+  road for a fifth of a second, a ring of heat running 22 m out along the ground, a fireball
+  (orange, white-hot at its heart), the hull's pieces in its own colour and the track's sparks,
+  then dark smoke rising and lingering. The pieces carry a quarter of the car's speed, so a blast
+  at speed streaks down the road. A racer's blast is 0.7 the size of yours.
+- **Crashes: No obstacles** turns slams off too: walls only flow, pushes still throw.
+- The autopilot (title, porthole) never moves; the rivals do not push you yet (roadmap).
 
 ### Slope design: what you can see is what is fair
 

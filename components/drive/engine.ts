@@ -19,6 +19,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { BlastFlash, blastParticles } from '@/components/drive/blast';
 import { ObstaclesView } from '@/components/drive/obstacles-view';
 import { autopilotControls } from '@/lib/art/autopilot';
 import { camMode, nextCamMode } from '@/lib/art/camera-modes';
@@ -87,6 +88,17 @@ import {
 } from '@/lib/art/drive-design';
 import { gateCrossed, gatePlan } from '@/lib/art/drive-gates';
 import {
+  type Move,
+  moveFor,
+  moveReady,
+  pushHits,
+  rollAngle,
+  rolling,
+  SLAM,
+  shoved,
+  startMove,
+} from '@/lib/art/drive-moves';
+import {
   BACKDROP_FLOATS,
   backdropFragment,
   DRIVE_VERTEX,
@@ -114,6 +126,7 @@ import { easeLens, easeMask, gMask, lensBlur, speedEdge } from '@/lib/art/g-forc
 import { newShiftWatch, ringFor, watchShift } from '@/lib/art/gear-rings';
 import { MARS_TERRAIN, marsHeight } from '@/lib/art/mars';
 import { ATTACKS, type AttackId } from '@/lib/art/mars-attacks';
+import { MIRROR, mirrorRect } from '@/lib/art/mirror';
 import { rainAmount } from '@/lib/art/neon-rain';
 import {
   MOODS,
@@ -283,6 +296,8 @@ export interface Hud {
   zone?: Zone | null;
   /** Near misses in a row since the last crash (lib/art/drive-skill.ts), from two up. */
   streak?: number | null;
+  /** Racers you shoved into a wall or an obstacle this run, from one up. */
+  takedowns?: number | null;
 }
 
 export type Zone = 'undertown' | 'lake' | 'water-city';
@@ -533,6 +548,21 @@ class Puffs {
   }
 }
 
+/** A rival on the road: who, its body, where along and across, its view, and when you last shoved
+ * it (a wall it meets soon after is your takedown). */
+interface RivalRun {
+  r: Rival;
+  v: Vehicle;
+  s: number;
+  u: number;
+  view: VehicleView;
+  shovedAt?: number;
+}
+
+/** How high the body's middle stands over its base (m): a roll turns round it. */
+const ROLL_CENTRE = 0.65;
+const ROLL_MID = new THREE.Vector3();
+
 /** The night light over the vehicle (candela; close over the hull, falling off before it pools much light on the road). */
 export const CAR_LIGHT = 12;
 
@@ -636,6 +666,9 @@ export class DriveEngine {
   private mood: RingMood | null = null;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera();
+  /** The rear-view mirror (lib/art/mirror.ts): on or off, and its camera looking back. */
+  private mirror = false;
+  private mirrorCam = new THREE.PerspectiveCamera(MIRROR.FOV, MIRROR.ASPECT, 0.3, 2000);
   private backdrop: THREE.Mesh;
   private backdropU: Record<string, THREE.IUniform>;
   private motes: THREE.Mesh;
@@ -700,7 +733,7 @@ export class DriveEngine {
   private view: TrackView | SaltView | null = null;
   private vehicle!: Vehicle;
   private vehicleView: VehicleView | null = null;
-  private rivals: { r: Rival; v: Vehicle; s: number; u: number; view: VehicleView }[] = [];
+  private rivals: RivalRun[] = [];
   /** The rivals hold the grid until you pull away. */
   private rivalsGo = false;
   private weather: WeatherState;
@@ -745,6 +778,17 @@ export class DriveEngine {
   private streak = 0;
   private obstaclesView = new ObstaclesView();
   private burstFx = new Puffs(true);
+  /** The blast (components/drive/blast.ts): its fireball, its smoke, its flash and ring of heat. */
+  private fireFx = new Puffs(true);
+  private smokeFx = new Puffs();
+  private blastFlash = new BlastFlash();
+  /** The moves (lib/art/drive-moves.ts): a tap waiting for the next frame, the last tap, when the
+   * last push and roll began, and the racers you have blown up this run. */
+  private wantMove: 1 | -1 | 0 = 0;
+  private lastTap: { side: number; t: number } | null = null;
+  private pushAt = -99;
+  private rollAt = -99;
+  private takedowns = 0;
   /** Gear rings (lib/art/gear-rings.ts): the box watched for upshifts, and the rings drawn. */
   private shiftWatch = newShiftWatch();
   private shiftRings = new ShiftRings();
@@ -915,6 +959,9 @@ export class DriveEngine {
     this.scene.add(this.shiftRings.group);
     this.scene.add(this.obstaclesView.group);
     this.scene.add(this.burstFx.points);
+    this.scene.add(this.fireFx.points, this.smokeFx.points, this.blastFlash.group);
+    (this.fireFx.material.uniforms.uColour.value as THREE.Color).setRGB(2.6, 1.15, 0.3);
+    (this.smokeFx.material.uniforms.uColour.value as THREE.Color).setRGB(0.09, 0.08, 0.08);
     (this.sparks.material.uniforms.uColour.value as THREE.Color).setRGB(2.4, 1.3, 0.45);
     this.ribbonFlat = new THREE.ShaderMaterial({
       vertexShader: RIBBON_VERTEX,
@@ -1324,6 +1371,11 @@ export class DriveEngine {
     this.crashCalled = false;
     this.ghostUntil = -99;
     this.streak = 0;
+    this.wantMove = 0;
+    this.lastTap = null;
+    this.pushAt = -99;
+    this.rollAt = -99;
+    this.takedowns = 0;
     this.riding = null;
     if (this.vehicleView) this.vehicleView.group.visible = true;
     this.buildVehicleView();
@@ -1376,7 +1428,14 @@ export class DriveEngine {
       if (!this.rivalsGo) break;
       tr.hint = rv.s;
       const ctl = rivalControls(rv.r, rv.v, tr, rv.s, t, rv.s - this.s, sky);
-      stepVehicle(rv.v, { ...ctl, mode: this.design.mode }, dt, this.physics, t);
+      const rev = stepVehicle(rv.v, { ...ctl, mode: this.design.mode }, dt, this.physics, t);
+      // Only a racer you threw blows up on a wall: one catching up from far behind is pulled past
+      // the top speed and meets walls at up to 37 m/s on its own (measured 2026-12-05), and those
+      // flow along them as ever.
+      if ((rev.slam ?? 0) >= SLAM.CRASH && shoved(rv.shovedAt, t) && this.crashesLive()) {
+        this.rivalBlast(rv, t);
+        continue;
+      }
       // Left behind, it comes back at you (lib/art/rivals.ts CATCH).
       const pull = catchUp(rv.s - this.s) * dt;
       if (pull > 0) {
@@ -1781,37 +1840,17 @@ export class DriveEngine {
     this.pulse(1, t);
     const hull = hullOf(this.design).colour;
     (this.burstFx.material.uniforms.uColour.value as THREE.Color).set(hull).multiplyScalar(1.7);
-    const fwd = { x: v.vx * 0.25, y: v.vy * 0.25 };
-    for (let i = 0; i < 240; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const b = Math.acos(Math.random() * 2 - 1);
-      const sp = 6 + Math.random() * 26;
-      const dx = Math.sin(b) * Math.cos(a) * sp;
-      const dy = Math.sin(b) * Math.sin(a) * sp;
-      const dz = Math.abs(Math.cos(b)) * sp;
-      const fx = i % 3 === 0 ? this.sparks : this.burstFx;
-      fx.emit(
-        v.x,
-        v.y,
-        v.z + 0.8,
-        fwd.x + dx,
-        fwd.y + dy,
-        dz,
-        0.7 + Math.random() * 1.3,
-        0.3 + Math.random() * 0.5,
-      );
-      if (i < 70)
-        this.puffs.emit(
-          v.x,
-          v.y,
-          v.z + 0.8,
-          dx * 0.25,
-          dy * 0.25,
-          dz * 0.25,
-          1.4 + Math.random(),
-          3 + Math.random() * 4,
-        );
-    }
+    blastParticles(
+      { hull: this.burstFx, fire: this.fireFx, sparks: this.sparks, smoke: this.smokeFx },
+      v.x,
+      v.y,
+      v.z,
+      v.vx * 0.25,
+      v.vy * 0.25,
+    );
+    this.blastFlash.fire(v.x, v.y, v.z, t);
+    v.push = 0;
+    v.rollT = -1;
     v.vx = 0;
     v.vy = 0;
     v.vz = 0;
@@ -1844,34 +1883,104 @@ export class DriveEngine {
   }
 
   /** A rival that drove into an obstacle bursts and is put back a little behind it, still racing. */
-  private rivalObstacles(
-    tr: Track,
-    rv: { v: Vehicle; s: number; u: number },
-    s1: number,
-    u1: number,
-  ): boolean {
+  private rivalObstacles(tr: Track, rv: RivalRun, s1: number, u1: number): boolean {
     if (!this.obstaclesLive() || !(s1 > rv.s)) return false;
     const list = tr.def.obstacles?.(rv.s - 1, s1 + 1) ?? [];
     if (list.length === 0) return false;
     const clear = rv.v.z - VEHICLES[rv.v.kind].hover - heightAt(tr, Math.max(0, s1), u1);
     const { worst } = passObstacles(list, rv.s, rv.u, s1, u1, clear, speedOf(rv.v));
     if (worst?.kind !== 'crash') return false;
-    for (let i = 0; i < 90; i++)
-      this.sparks.emit(
-        rv.v.x,
-        rv.v.y,
-        rv.v.z + 0.8,
-        (Math.random() - 0.5) * 30,
-        (Math.random() - 0.5) * 30,
-        Math.random() * 16,
-        0.6 + Math.random(),
-        0.3 + Math.random() * 0.4,
-      );
-    const back = respawnFrom({ t0: 0, s: s1, speed: speedOf(rv.v) });
+    this.rivalBlast(rv, this.t, s1);
+    return true;
+  }
+
+  /** Whether walls can blow anyone up: the Crashes setting, and never in the menus' preview, the
+   * title's autopilot or a dive into the void. */
+  private crashesLive(): boolean {
+    return (
+      !this.preview &&
+      this.design.crashes !== 'off' &&
+      !!this.trackWorld &&
+      !this.wreck &&
+      !this.autopilot
+    );
+  }
+
+  /** Q (1) or E (-1): a push, or a roll if it is the second tap or you are in the air. Sky Canyon
+   * keeps Q and E for its speed. */
+  move(side: 1 | -1) {
+    if (this.cfg.id === 'sky' || this.preview) return;
+    this.wantMove = side;
+  }
+
+  private doMove(side: 1 | -1, t: number) {
+    const v = this.vehicle;
+    const move: Move = moveFor(this.lastTap, side, t, v.air);
+    this.lastTap = { side, t };
+    if (!moveReady(move, t, this.pushAt, this.rollAt)) return;
+    startMove(v, move, side);
+    if (move === 'roll') this.rollAt = t;
+    else this.pushAt = t;
+  }
+
+  /** Your push meets the racers beside you: they are thrown across, harder than it came, and you
+   * stop most of yours. Sparks where you meet. */
+  private pushRivals(t: number) {
+    const v = this.vehicle;
+    if (!this.trackWorld || !v.push) return;
+    for (const rv of this.rivals) {
+      const thrown = pushHits(v.push, rv.s - this.s, rv.u - this.u, rolling(v));
+      if (thrown === null) continue;
+      rv.v.push = thrown;
+      rv.shovedAt = t;
+      v.push *= 0.25;
+      this.pulse(0.5, t);
+      const mx = (v.x + rv.v.x) / 2;
+      const my = (v.y + rv.v.y) / 2;
+      for (let i = 0; i < 50; i++)
+        this.sparks.emit(
+          mx,
+          my,
+          (v.z + rv.v.z) / 2 + 0.6,
+          v.vx * 0.8 + (Math.random() - 0.5) * 16,
+          v.vy * 0.8 + (Math.random() - 0.5) * 16,
+          2 + Math.random() * 7,
+          0.35 + Math.random() * 0.4,
+          0.2 + Math.random() * 0.3,
+        );
+      break;
+    }
+  }
+
+  /** A racer blown up (into a wall or an obstacle): its blast, in its own colour, and back on the
+   * road a little behind, still racing. Shoved there by you in the last 2 s: your takedown, one on
+   * the streak and a surge. */
+  private rivalBlast(rv: RivalRun, t: number, at = rv.s) {
+    (this.burstFx.material.uniforms.uColour.value as THREE.Color)
+      .set(rv.r.colour)
+      .multiplyScalar(1.7);
+    blastParticles(
+      { hull: this.burstFx, fire: this.fireFx, sparks: this.sparks, smoke: this.smokeFx },
+      rv.v.x,
+      rv.v.y,
+      rv.v.z,
+      rv.v.vx * 0.25,
+      rv.v.vy * 0.25,
+      0.7,
+    );
+    this.blastFlash.fire(rv.v.x, rv.v.y, rv.v.z, t, 0.7);
+    if (shoved(rv.shovedAt, t)) {
+      this.takedowns += 1;
+      this.streak += 1;
+      this.surgeAt = t;
+      this.pulse(0.6, t);
+    }
+    rv.shovedAt = undefined;
+    const back = respawnFrom({ t0: 0, s: at, speed: speedOf(rv.v) });
     rv.s = back.s;
     rv.u = 0;
+    rv.v.push = 0;
     this.placeOnRoad(rv.v, back.s, back.speed);
-    return true;
   }
 
   /** Track a ride through a twist on its ribbon; out of its end still on it, a boost. */
@@ -2101,6 +2210,7 @@ export class DriveEngine {
     this.rain?.dispose();
     this.shiftRings.dispose();
     this.obstaclesView.dispose();
+    this.blastFlash.dispose();
     for (const rv of this.rivals) rv.view.dispose();
     disposeGroup(this.scene);
     this.env?.dispose();
@@ -2165,6 +2275,9 @@ export class DriveEngine {
         v.vx += -Math.sin(v.h) * gust * dt;
         v.vy += Math.cos(v.h) * gust * dt;
       }
+      if (this.wantMove && !holding && !this.wreck && !this.crash && !this.autopilot)
+        this.doMove(this.wantMove, t);
+      this.wantMove = 0;
       const px = v.x;
       const py = v.y;
       const s0 = this.s;
@@ -2178,6 +2291,14 @@ export class DriveEngine {
           : stepVehicle(v, { ...ctl, mode: this.design.mode }, dt, this.physics, t);
       if (this.wreck) this.stepWreck(dt);
       if (this.crash) this.stepCrash(t);
+      // Into a wall too hard, the push counted: the blast (lib/art/drive-moves.ts SLAM).
+      if (
+        (ev.slam ?? 0) >= SLAM.CRASH &&
+        this.trackWorld &&
+        this.crashesLive() &&
+        t >= this.ghostUntil
+      )
+        this.startCrash(this.trackWorld.track, this.s, t);
       this.odometer = (this.odometer + Math.hypot(v.x - px, v.y - py)) % 4096;
       let u = 0;
       if (this.trackWorld) {
@@ -2281,6 +2402,7 @@ export class DriveEngine {
         }
       }
       this.stepRivals(dt, t);
+      this.pushRivals(t);
       // Boosting (the turbo, a gate's booster, a ring's surge) rams Mars's enemies.
       this.marsRun?.step(
         dt,
@@ -2446,12 +2568,19 @@ export class DriveEngine {
         v.z + 3,
         -(v.y - oy - Math.sin(v.h) * 2.5),
       );
+      const spin = rollAngle(v);
       vv.group.rotation.set(
         -(v.pitch + (vP?.pitch ?? 0)),
         v.h + Math.PI / 2,
-        -(v.roll + (vP?.roll ?? 0)),
+        -(v.roll + (vP?.roll ?? 0) + spin),
         'YXZ',
       );
+      // A barrel roll turns round the body's middle, not its wheels.
+      if (spin !== 0) {
+        ROLL_MID.set(0, ROLL_CENTRE, 0).applyEuler(vv.group.rotation);
+        vv.group.position.y += ROLL_CENTRE;
+        vv.group.position.sub(ROLL_MID);
+      }
       const power =
         (ctl.throttle > 0 || ctl.boost > 0 ? 1 : 0.35) +
         ctl.boost * 0.5 +
@@ -2503,6 +2632,9 @@ export class DriveEngine {
     this.puffs.update(dt, ox, oy);
     this.sparks.update(dt, ox, oy);
     this.burstFx.update(dt, ox, oy);
+    this.fireFx.update(dt, ox, oy);
+    this.smokeFx.update(dt, ox, oy);
+    this.blastFlash.update(t, ox, oy);
     const obstacleTrack = this.design.crashes !== 'off' ? (this.trackWorld?.track ?? null) : null;
     this.obstaclesView.update(
       obstacleTrack,
@@ -2606,7 +2738,40 @@ export class DriveEngine {
     this.paintVintage(dt, t, speed, boost);
     this.onFrame?.(dt);
     this.composer.render(dt);
+    this.drawMirror(ox, oy);
     this.emitHud(speed, t);
+  }
+
+  /** R or the Mirror button: the rear-view mirror on or off. Returns whether it is on. */
+  toggleMirror(): boolean {
+    this.mirror = !this.mirror;
+    return this.mirror;
+  }
+
+  /** The road behind, small, top centre, drawn straight over the finished picture. */
+  private drawMirror(ox: number, oy: number) {
+    if (!this.mirror || this.preview || this.titleShot) return;
+    if (this.intro && !racing(this.intro)) return;
+    const v = this.vehicle;
+    const r = mirrorRect(this.size.w, this.size.h);
+    const cam = this.mirrorCam;
+    const fx = Math.cos(v.h);
+    const fy = Math.sin(v.h);
+    cam.position.set(v.x - ox + fx * 0.6, v.z + MIRROR.UP, -(v.y - oy + fy * 0.6));
+    cam.up.set(0, 1, 0);
+    cam.lookAt(v.x - ox - fx * MIRROR.BACK, v.z + 0.6, -(v.y - oy - fy * MIRROR.BACK));
+    cam.aspect = r.width / r.height;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const gl = this.renderer;
+    const y = this.size.h - r.top - r.height;
+    gl.setScissorTest(true);
+    gl.setScissor(r.left, y, r.width, r.height);
+    gl.setViewport(r.left, y, r.width, r.height);
+    gl.clear(true, true, false);
+    gl.render(this.scene, cam);
+    gl.setScissorTest(false);
+    gl.setViewport(0, 0, this.size.w, this.size.h);
   }
 
   /** Mars: fires an attack on the Red Bastard (the one way in: keys, the crosshair, the weapon
@@ -2960,7 +3125,8 @@ export class DriveEngine {
       mars: this.marsRun?.where() ?? null,
       attacks: this.marsRun?.attackHud(t) ?? null,
       zone: this.zone(),
-      streak: this.obstaclesLive() && this.streak >= 2 ? this.streak : null,
+      streak: this.crashesLive() && this.streak >= 2 ? this.streak : null,
+      takedowns: this.takedowns > 0 ? this.takedowns : null,
     };
     const key = JSON.stringify(hud);
     if (key === this.lastHud) return;
