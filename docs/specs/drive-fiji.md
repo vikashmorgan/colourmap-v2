@@ -75,9 +75,10 @@ Each step is a PR with its lap test and a look in the browser.
    7700 m), a dive and climb out (4300 m). Runoff aprons: the road widens by up to 7 m on the
    tight bends (`apron` in the track data; `def.lane` keeps the main road's width for the lines and
    the racers), the barriers stand just past them. The road runs from just over the sea
-   (`FIJI_SEA`, -29 m) to over forty metres above it. The look: pale aqua glass, sand glass on
+   (`FIJI_SEA`, -29 m) to over forty metres above it. The look (glass since 2026-12-05: "glass … but still visible, so not complete transparent"): tinted aqua glass, 70% opaque, the sea and its coral showing through, a bright streak of sun on it, a faint lit seam across it every 8 m between panels, its underside glass too; pale, sand glass on
    the aprons, glowing edge lines and dashes, glass rails with a lit top rail, the deck's thick
-   edge and pillars down to the water (components/drive/fiji-view.ts). A dusty sunset sky, island
+   edge; no pillars, it floats over the sea (2026-12-05: "no need for pillars below";
+   components/drive/fiji-view.ts). A dusty sunset sky, island
    silhouettes, a sea with coral shallows and sun glitter (the backdrop shader, WORLD 7), a peach
    haze. In the "In development" tier of the ring. Rivals and the moves work on it from day one.
    The spiral round the fire column moved to step 5. Lap test: lib/art/fiji.test.ts.

@@ -459,7 +459,8 @@ capped at 1.5. Bloom: the builder's Speed setting by day, stronger at night.
 
 - No WebGL: "This game needs WebGL." in place of the canvas.
 - Storage blocked: the design falls back to the defaults and bests are not kept.
-- `?world=coast` (any world id) opens that world.
+- `?world=coast` (any world id) opens that world. It drives that world, never the title's Golden Track shot (fixed 2026-12-05: the title's
+  effect ran once in the first render and left the engine on the title shot behind the linked menu).
 - Focus lost: all keys and touches are released.
 
 ## Gears, speedometers, speed flames, driving modes (2026-11-19)

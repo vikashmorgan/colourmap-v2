@@ -1,8 +1,7 @@
 /**
  * Drive: Fiji's road over the sea (docs/specs/drive-fiji.md, step 1). The track view draws the
  * deck's top; this draws what makes it read as a glass road in the air: its glass rails with a
- * lit top rail, the deck's thick edge, and the slender pillars down to the water wherever it runs
- * high enough to need them. Coordinates come from the chunk's own `L(s, u, h)` (three's axes,
+ * lit top rail and the deck's thick edge; it floats over the sea, no pillars. Coordinates come from the chunk's own `L(s, u, h)` (three's axes,
  * relative to the chunk), so this knows nothing of the world beyond the track.
  */
 
@@ -13,22 +12,13 @@ import type { TrackDef } from '@/lib/art/track';
 
 type V3 = [number, number, number];
 
-/** The deck's thickness (m), the rails' height and how far out they stand (m), how often the
- * pillars stand (m), and the least clearance over the water that needs them (m). */
-export const FIJI_DECK = { THICK: 1.1, RAIL: 1.1, OUT: 0.9, PILLAR_EVERY: 36, PILLAR_MIN: 3 };
+/** The deck's thickness (m), and the rails' height and how far out they stand (m). No pillars
+ * (2026-12-05: "no need for pillars below"): the glass road floats over the sea. */
+export const FIJI_DECK = { THICK: 1.1, RAIL: 1.1, OUT: 0.9 };
 
 /** Where the rails stand across the road at s (u, m, positive left; the right one negative). */
 export function railU(def: TrackDef, s: number): number {
   return def.half(Math.max(0, s)) + FIJI_DECK.OUT;
-}
-
-/** Whether a pillar stands at s: every PILLAR_EVERY m, where the deck is clear enough over the
- * water, never in a jump's gap. */
-export function pillarAt(def: TrackDef, s: number, clearance: number): boolean {
-  if (clearance < FIJI_DECK.PILLAR_MIN) return false;
-  if (def.gap?.(Math.max(0, s))) return false;
-  const k = s / FIJI_DECK.PILLAR_EVERY;
-  return Math.abs(k - Math.round(k)) < 1e-6;
 }
 
 class Mesh {
@@ -77,8 +67,32 @@ class AlphaMesh {
   }
 }
 
+/** The glass road (2026-12-05: "make the track glass or something unique, but still visible, so
+ * not completely transparent"): how much of what's under it shows through (1 - OPACITY), the
+ * panels' length and the seams between them (m), the seams' faint light. */
+export const FIJI_GLASS = {
+  OPACITY: 0.7,
+  PANEL: 8,
+  SEAM: 0.16,
+  SEAM_COL: [0.45, 0.85, 0.9] as V3,
+};
+
+/** The road's deck as tinted glass: the sea and its coral show through it; the low
+ * sun catches it in a bright streak. */
+export function fijiGlassMaterial(): THREE.Material {
+  return new THREE.MeshPhongMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: FIJI_GLASS.OPACITY,
+    shininess: 90,
+    specular: new THREE.Color(0.55, 0.6, 0.6),
+    depthWrite: true,
+    side: THREE.DoubleSide,
+  });
+}
+
 export interface FijiMaterials {
-  /** The deck's edge and the pillars: pale stone, lit. */
+  /** The deck's edge, and the islands: lit by the sun. */
   solid: THREE.Material;
   /** The glass panes of the rails. */
   glass: THREE.Material;
@@ -123,7 +137,6 @@ export function fijiMaterials(): FijiMaterials {
 
 const lin = (r: number, g: number, b: number): V3 => [r ** 2.2, g ** 2.2, b ** 2.2];
 const EDGE = lin(0.86, 0.82, 0.76);
-const UNDER = lin(0.3, 0.34, 0.38);
 const PANE = lin(0.6, 0.9, 0.95);
 const RAIL: V3 = [1.6, 1.25, 0.85];
 const SAND = lin(0.96, 0.87, 0.68);
@@ -290,7 +303,7 @@ function islandInto(isle: Island, place: Place, solid: Mesh, lagoon: AlphaMesh) 
 }
 
 /**
- * One chunk's rails, deck edge and pillars, from s0 to s1 in steps of `row` m. `L` places a point
+ * One chunk's rails, deck edge, tube and shadow, from s0 to s1 in steps of `row` m. `L` places a point
  * at (s, u) and h m over the road; `water` is the sea's height under s in the same frame's metres
  * relative to the road (negative: below it).
  */
@@ -338,7 +351,7 @@ export function fijiChunk(
         RAIL,
       );
     }
-    // The deck's underside, so it reads from beside and below.
+    // The deck's underside, glass like its top, so it reads from beside and below.
     const ul = railU(def, s);
     const ulb = railU(def, sb);
     // Under the sea: the glass tube over the road, its ribs lit, and the water's surface above,
@@ -394,48 +407,13 @@ export function fijiChunk(
       };
       shade.quad(W(s, -ul), W(sb, -ulb), W(sb, ulb), W(s, ul), [0, 0, 0]);
     }
-    solid.quad(
+    glass.quad(
       L(s, -ul, -FIJI_DECK.THICK),
       L(sb, -ulb, -FIJI_DECK.THICK),
       L(sb, ulb, -FIJI_DECK.THICK),
       L(s, ul, -FIJI_DECK.THICK),
-      UNDER,
+      PANE,
     );
-  }
-  // The pillars: a slender square column at the middle, from under the deck to the water.
-  const first = Math.ceil(s0 / FIJI_DECK.PILLAR_EVERY) * FIJI_DECK.PILLAR_EVERY;
-  for (let s = first; s < s1; s += FIJI_DECK.PILLAR_EVERY) {
-    const down = -waterBelow(s, 0);
-    if (!pillarAt(def, s, down)) continue;
-    const w = 1.1;
-    const top = -FIJI_DECK.THICK;
-    const bottom = -down - 0.5;
-    const c = (ds: number, du: number, h: number) => L(s + ds, du, h);
-    for (const [a, b] of [
-      [
-        [-w, -w],
-        [w, -w],
-      ],
-      [
-        [w, -w],
-        [w, w],
-      ],
-      [
-        [w, w],
-        [-w, w],
-      ],
-      [
-        [-w, w],
-        [-w, -w],
-      ],
-    ] as const)
-      solid.quad(
-        c(a[0], a[1], top),
-        c(b[0], b[1], top),
-        c(b[0], b[1], bottom),
-        c(a[0], a[1], bottom),
-        UNDER,
-      );
   }
   if (!solid.empty) g.add(new THREE.Mesh(solid.geometry(), mats.solid));
   if (!surface.empty) {
