@@ -132,5 +132,12 @@ Each step is a PR with its lap test and a look in the browser.
    (20 m or less over the sea: 1.25, 1.65, 1.8, 1.95, 3.5, 3.7 and 5.76 km), side to side on a
    high arc clear of the deck. White birds, bigger than life so they read, circle the small
    islands near the road and lift and scatter as the car comes within 170 m.
-7. **Psychedelic mode** (S): the ring and the pass.
+7. **Psychedelic mode** (S), done 2026-12-05: two rings of rainbow light, 7.5 m round, stand
+   over the road on its low stretches (1.7 and 3.6 km, lib/art/fiji-trip.ts RINGS). Through one
+   (within 6.5 m of the middle) and the trip runs 16 s: it comes on over 2.5 s and eases off over
+   4.5 s, never more than 0.02 a frame (the mellow rule). The pass (components/drive/trip-pass.ts,
+   before the bloom) ripples the picture like liquid, blends in its mirror image as a ghost (a
+   blend: a max() whitened everything), echoes it outward from the middle in three fading,
+   hue-turned copies, turns its hues slowly (0.04 turns a second, more toward the edges) and lifts
+   the colour back out of the echoes' milk.
 8. **Obstacles** (S): pillars, coral heads, lava rocks, through the fairness checks.

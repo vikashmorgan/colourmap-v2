@@ -262,6 +262,7 @@ import { buildSaltView, type SaltView } from './salt-view';
 import { ShiftRings } from './shift-rings';
 import { makeStageFire } from './stage-fire';
 import { buildTrackView, disposeGroup, type TrackView } from './track-view';
+import { makeTripPass } from './trip-pass';
 
 /** Fiji under the water: the fog's density and colour (linear). */
 const FIJI_UNDER = { FOG: 0.016, COLOUR: [0.03, 0.2, 0.26] as [number, number, number] };
@@ -657,6 +658,8 @@ export class DriveEngine {
   private bloom: UnrealBloomPass;
   /** The Neon District's rings recolour every light (lib/art/night-course.ts MOODS). */
   private moodPass: ShaderPass;
+  /** Fiji's psychedelic trip: ripples, mirrors, echoes, turning hues (components/drive/trip-pass.ts). */
+  private tripPass = makeTripPass();
   /** The last touches: the G-force mask (every world), Mars's photograph edges, old film, the TV. */
   private vintagePass = makeVintagePass();
   private gLevel = 0;
@@ -877,6 +880,7 @@ export class DriveEngine {
     });
     this.moodPass.enabled = false;
     this.composer.addPass(this.moodPass);
+    this.composer.addPass(this.tripPass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.144, 0.45, 0.55);
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.vintagePass);
@@ -2221,6 +2225,7 @@ export class DriveEngine {
     disposeGroup(this.scene);
     this.env?.dispose();
     this.composer.dispose();
+    this.tripPass.dispose();
     this.stage.dispose();
     this.renderer.dispose();
   }
@@ -2696,6 +2701,10 @@ export class DriveEngine {
         tv.fiji?.update(ox, oy, this.s, t, this.cam.z);
         tv.volcano?.update(ox, oy, this.s, t, this.cam.z);
         tv.life?.update(ox, oy, this.s, this.u, t, this.controls.throttle);
+        const trip = tv.life?.trip ?? 0;
+        this.tripPass.uniforms.uAmt.value = trip;
+        this.tripPass.uniforms.uTime.value = t;
+        this.tripPass.enabled = trip > 0.002;
         // The Symphony: its ripples bend the deck, the bow stands after the rain.
         tv.symphony?.space(
           this.spaceRipples,
