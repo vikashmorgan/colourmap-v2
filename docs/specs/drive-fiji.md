@@ -39,7 +39,14 @@ This spec holds the whole world. It ships in pieces (below), each one playable o
    swim round you. Reuses the underwater world already built (the Golden Track's ocean, Chinatown's
    Atlantis and the Kraken) so it all reads as one sea.
 4. **Atlantis**: domes and Atlantis structures left and right. Reuses the existing Atlantis pieces.
-5. **Beach and jungle**: the road comes up onto the beach, jungle beside the track.
+5. **The lava cavern** (M), done 2026-12-05: inside the cone the wall is cave (dark basalt,
+   lit red low down); the floor is a lake of molten lava (a shader: bright orange under a slowly
+   drifting crust, its cracks aglow), lava falls pour down the inner wall, and a column of fire
+   24 m round rises from the lake through the spiral's middle to 110 m over the crater. Its
+   orange light (one point light, always in the scene, its strength easing with distance) lights
+   the glass road round it; inside, a smoky red haze takes over the fog and the sun dims by three
+   quarters (CAVERN in components/drive/fiji-volcano-view.ts). A lava pool lies under the 7.7 km
+   jump.
 6. **The volcano**: it erupts (smoke column, lava bombs arcing over the road, glowing flows).
 7. **The lava cavern**: lava running through parts of it. The track spirals round the volcano's
    central column of fire as it shoots upward. Big jumps over lava.

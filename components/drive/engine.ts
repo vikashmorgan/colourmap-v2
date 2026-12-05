@@ -252,6 +252,7 @@ import {
   type Wreck,
 } from '@/lib/art/wreck';
 import { setRingMood } from './design-space';
+import { CAVERN } from './fiji-volcano-view';
 import { GatesView, tickGates } from './gates-view';
 import { buildLakeView, type LakeView } from './lake-view';
 import { type AttackHud, type Marker, MarsRun, type MarsWhere, type MissionHud } from './mars-run';
@@ -2693,7 +2694,7 @@ export class DriveEngine {
         const tv = this.view as TrackView;
         tv.update(ox, oy, this.s, t, w);
         tv.fiji?.update(ox, oy, this.s, t, this.cam.z);
-        tv.volcano?.update(ox, oy, this.s, t);
+        tv.volcano?.update(ox, oy, this.s, t, this.cam.z);
         // The Symphony: its ripples bend the deck, the bow stands after the rain.
         tv.symphony?.space(
           this.spaceRipples,
@@ -2746,6 +2747,14 @@ export class DriveEngine {
     );
     // Darker storm light out on the lake.
     this.hemi.intensity *= 1 - 0.35 * this.storm;
+    // In Fiji's lava cavern: a smoky red haze, the sun shut out by the cone.
+    const cave = (this.view as TrackView | null)?.volcano?.inside ?? 0;
+    if (this.cfg.id === 'fiji' && cave > 0) {
+      fog.density += (CAVERN.FOG - fog.density) * cave;
+      fog.color.lerp(new THREE.Color(...CAVERN.FOG_COL), cave);
+      this.sun.intensity *= 1 - 0.75 * cave;
+      this.hemi.intensity *= 1 - 0.5 * cave;
+    }
     // Under Fiji's sea: everything far fades into deep blue-green, the light dims and cools.
     if (this.cfg.id === 'fiji' && this.cam.z < this.cfg.planeY) {
       fog.density = FIJI_UNDER.FOG;

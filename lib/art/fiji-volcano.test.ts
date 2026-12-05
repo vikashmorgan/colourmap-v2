@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { landColour } from '@/components/drive/fiji-view';
-import { coneColour, coneSolid, volcanoLap } from '@/components/drive/fiji-volcano-view';
+import {
+  CAVERN,
+  caveColour,
+  coneColour,
+  coneSolid,
+  insideCone,
+  volcanoLap,
+} from '@/components/drive/fiji-volcano-view';
 import {
   BOMBS,
   bombApex,
@@ -118,5 +125,42 @@ describe('Fiji’s jungle island (step 4)', () => {
   it('is sand at the water, jungle above it', () => {
     expect(landColour(1, 0.5)).not.toEqual(landColour(10, 0.5));
     expect(landColour(10, 0.5)[1]).toBeGreaterThan(landColour(10, 0.5)[0]);
+  });
+});
+
+describe('Fiji’s lava cavern (step 5)', () => {
+  it('glows red low down, dark basalt high up', () => {
+    const low = caveColour(0, 0.5);
+    const high = caveColour(150, 0.5);
+    expect(low[0]).toBeGreaterThan(low[2] + 0.5);
+    expect(high[0]).toBeLessThan(0.1);
+  });
+
+  it('knows when you are inside the cone: deep in, at the wall, outside, over the crater', () => {
+    expect(insideCone(0, 20)).toBe(1);
+    expect(insideCone(coneRadius(20) + 5, 20)).toBe(0);
+    expect(insideCone(coneRadius(20) - 20, 20)).toBeGreaterThan(0);
+    expect(insideCone(coneRadius(20) - 20, 20)).toBeLessThan(1);
+    expect(insideCone(0, VOLCANO.HIGH + 1)).toBe(0);
+  });
+
+  it('puts the spiral well inside, so the haze is full all round it', () => {
+    for (
+      let s = VOLCANO.SPIRAL.at + 80;
+      s < VOLCANO.SPIRAL.at + VOLCANO.SPIRAL.length - 80;
+      s += 20
+    )
+      expect(insideCone(dist(s), heightAt(track, s, 0) - FIJI_SEA)).toBe(1);
+  });
+
+  it('lays the lava pool under the lava jump, clear of the road either side', () => {
+    expect(track.def.gap?.(CAVERN.POOL_AT)).toBeTruthy();
+    expect(heightAt(track, CAVERN.POOL_AT - 200, 0) - FIJI_SEA).toBeGreaterThan(10);
+  });
+
+  it('shoots its fire column out over the crater, narrower than it', () => {
+    expect(CAVERN.FIRE_OVER).toBeGreaterThan(0);
+    expect(CAVERN.FIRE_R).toBeLessThan(VOLCANO.TOP);
+    expect(CAVERN.FIRE_R).toBeLessThan(spiralRadius(VOLCANO.SPIRAL) - FIJI.half(8400) - 40);
   });
 });

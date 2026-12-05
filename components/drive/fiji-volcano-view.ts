@@ -48,10 +48,117 @@ export function coneColour(h: number, n: number): V3 {
   return c.map((v, i) => v + [1.2, 0.35, 0.08][i] * glow * 0.6) as V3;
 }
 
+/** The cave's colour inside the cone at h m over the sea: lit red by the lava low down, dark
+ * basalt above (docs/specs/drive-fiji.md, step 5). */
+export function caveColour(h: number, n: number): V3 {
+  const glow = Math.exp(-Math.max(0, h) / 35);
+  const dark = lin(0.12 + 0.04 * n, 0.08 + 0.03 * n, 0.07 + 0.02 * n);
+  return dark.map((v, i) => v + [1.1, 0.32, 0.08][i] * glow) as V3;
+}
+
+/** The cavern's light and air: the fire column's light (intensity, reach m), and the haze inside
+ * (fog density, colour linear). */
+export const CAVERN = {
+  LIGHT: 5,
+  REACH: 700,
+  FOG: 0.0045,
+  FOG_COL: [0.22, 0.07, 0.03] as V3,
+  /** The column of fire: its radius at the lava and at the top (m), and how far over the crater
+   * it shoots (m). */
+  FIRE_R: 24,
+  FIRE_TOP_R: 14,
+  FIRE_OVER: 110,
+  /** The lava pool under the lava jump (m round). */
+  POOL_R: 110,
+  /** Where along the lap the lava jump's middle is (m). */
+  POOL_AT: 7770,
+};
+
+/** How far inside the cone a point h m over the sea, d m from its middle, is: 0 outside the wall,
+ * 1 well inside (easing over the 40 m inside it). */
+export function insideCone(d: number, h: number): number {
+  if (h > VOLCANO.HIGH) return 0;
+  const k = (coneRadius(h) - d) / 40;
+  const c = Math.min(1, Math.max(0, k));
+  return c * c * (3 - 2 * c);
+}
+
 export interface FijiVolcanoView {
   group: THREE.Group;
-  update(ox: number, oy: number, s: number, t: number): void;
+  /** The fire column's light: add it where it always stays in the scene (switching a light off
+   * by hiding it recompiles every material). */
+  light: THREE.PointLight;
+  /** How far inside the cavern the camera is (0–1), for the engine's haze. */
+  inside: number;
+  update(ox: number, oy: number, s: number, t: number, camZ?: number): void;
   dispose(): void;
+}
+
+const NOISE = `
+float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(vh(i), vh(i + vec2(1.0, 0.0)), f.x), mix(vh(i + vec2(0.0, 1.0)), vh(i + 1.0), f.x), f.y);
+}
+`;
+
+/** Molten lava: bright orange under a slowly drifting dark crust, its cracks glowing. */
+export function lavaMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+varying vec2 vP;
+void main() {
+  vP = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `
+uniform float uTime;
+varying vec2 vP;
+${NOISE}
+void main() {
+  vec2 p = vP / 16.0;
+  float a = vn(p + vec2(uTime * 0.05, uTime * 0.03));
+  float b = vn(p * 2.3 - vec2(uTime * 0.08, 0.0));
+  float crust = smoothstep(0.42, 0.62, a * 0.6 + b * 0.4);
+  vec3 c = mix(vec3(2.2, 0.75, 0.12), vec3(0.12, 0.03, 0.02), crust);
+  c += vec3(1.6, 0.5, 0.1) * pow(1.0 - abs(a - 0.5) * 2.0, 10.0) * 0.7;
+  gl_FragColor = vec4(c, 1.0);
+}`,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+}
+
+/** The column of fire: flames rising up a tall open tube, hot white-gold low, red high. */
+export function fireMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `
+uniform float uTime;
+varying vec2 vUv;
+${NOISE}
+void main() {
+  float f = vn(vec2(vUv.x * 9.0, vUv.y * 4.0 - uTime * 1.3)) * 0.6
+    + vn(vec2(vUv.x * 23.0, vUv.y * 9.0 - uTime * 2.2)) * 0.4;
+  float a = smoothstep(0.22, 0.7, f) * (1.0 - smoothstep(0.65, 1.0, vUv.y));
+  vec3 c = mix(vec3(2.6, 1.5, 0.45), vec3(1.7, 0.28, 0.05), smoothstep(0.0, 0.8, vUv.y));
+  gl_FragColor = vec4(c * a, a);
+}`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
 }
 
 function smokeTexture(): THREE.DataTexture {
@@ -99,11 +206,12 @@ function buildCone(
   road: readonly { x: number; y: number; h: number }[],
   cx: number,
   cy: number,
-): { outer: THREE.BufferGeometry; flows: THREE.BufferGeometry } {
+): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry; flows: THREE.BufferGeometry } {
   const SEG = 120;
   const RINGS = 30;
   const pos: number[] = [];
   const col: number[] = [];
+  const cave: number[] = [];
   const noise = (a: number, h: number) =>
     0.5 + 0.3 * Math.sin(a * 9 + h / 13) + 0.2 * Math.sin(a * 23 - h / 5);
   // Points relative to the centre: three's x = east, z = -north.
@@ -122,6 +230,7 @@ function buildCone(
       const rm = coneRadius(hm);
       if (!coneSolid(road, cx + Math.cos(am) * rm, cy + Math.sin(am) * rm, hm)) continue;
       const c = coneColour(hm, noise(am, hm));
+      const cv = caveColour(hm, noise(am + 1, hm));
       for (const [a, h] of [
         [a0, h0],
         [a1, h0],
@@ -132,6 +241,7 @@ function buildCone(
       ]) {
         pos.push(...P(a, h));
         col.push(...c);
+        cave.push(...cv);
       }
     }
   }
@@ -139,6 +249,10 @@ function buildCone(
   outer.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   outer.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   outer.computeVertexNormals();
+  // The same wall seen from inside: the cave (its faces turn outward, so the inside is the back).
+  const inner = new THREE.BufferGeometry();
+  inner.setAttribute('position', outer.getAttribute('position'));
+  inner.setAttribute('color', new THREE.Float32BufferAttribute(cave, 3));
   // The flows: five glowing ribbons from the rim down the flanks, kept off the road's ways.
   const fp: number[] = [];
   for (let f = 0; f < 5; f++) {
@@ -172,14 +286,50 @@ function buildCone(
     }
   }
   const flows = new THREE.BufferGeometry();
+  // The lava falls inside: four ribbons down the inner wall into the lake.
+  for (let f = 0; f < 4; f++) {
+    const a = (f / 4) * Math.PI * 2 + 1.1;
+    const STEPS = 24;
+    for (let k = 0; k < STEPS; k++) {
+      const h0 = VOLCANO.HIGH * 0.75 * (1 - k / STEPS);
+      const h1 = VOLCANO.HIGH * 0.75 * (1 - (k + 1) / STEPS);
+      const r0 = coneRadius(h0) - 0.8;
+      const r1 = coneRadius(h1) - 0.8;
+      if (!coneSolid(road, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, h1)) break;
+      const w = 3 + k * 0.1;
+      const at = (r: number, h: number, sd: number): V3 => {
+        const da = (sd * w) / r;
+        return [Math.cos(a + da) * r, FIJI_SEA + h, -Math.sin(a + da) * r];
+      };
+      const q = [at(r0, h0, -1), at(r1, h1, -1), at(r1, h1, 1), at(r0, h0, 1)];
+      for (const v of [q[0], q[1], q[2], q[0], q[2], q[3]]) fp.push(...v);
+    }
+  }
   flows.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
-  return { outer, flows };
+  return { outer, inner, flows };
 }
 
 export function buildFijiVolcanoView(track: Track): FijiVolcanoView {
   const group = new THREE.Group();
   group.visible = false;
-  const coneMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const coneMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide });
+  const caveMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+  const lavaMat = lavaMaterial();
+  const fireMat = fireMaterial();
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(coneRadius(0) * 0.99, 72), lavaMat);
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.y = FIJI_SEA + 0.6;
+  const FIRE_H = VOLCANO.HIGH + CAVERN.FIRE_OVER;
+  const fire = new THREE.Mesh(
+    new THREE.CylinderGeometry(CAVERN.FIRE_TOP_R, CAVERN.FIRE_R, FIRE_H, 40, 1, true),
+    fireMat,
+  );
+  fire.position.y = FIJI_SEA + FIRE_H / 2;
+  fire.renderOrder = 6;
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(CAVERN.POOL_R, 56), lavaMat);
+  pool.rotation.x = -Math.PI / 2;
+  const light = new THREE.PointLight(new THREE.Color(1, 0.45, 0.15), 0, CAVERN.REACH, 1);
+  let poolAt = { x: 0, y: 0 };
   const flowMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(1.6, 0.5, 0.08),
     toneMapped: false,
@@ -209,19 +359,23 @@ export function buildFijiVolcanoView(track: Track): FijiVolcanoView {
     puffs.push(sp);
   }
   const holder = new THREE.Group();
-  holder.add(rim, bombs, ...puffs);
-  group.add(holder);
+  holder.add(rim, bombs, lake, fire, ...puffs);
+  group.add(holder, pool);
   let lap = Number.NaN;
   let cone: THREE.Mesh | null = null;
+  let cave: THREE.Mesh | null = null;
   let flows: THREE.Mesh | null = null;
   let centre = { x: 0, y: 0 };
   const clearCone = () => {
-    for (const m of [cone, flows]) {
+    for (const m of [cone, cave, flows]) {
       if (!m) continue;
       holder.remove(m);
-      m.geometry.dispose();
+      if (m !== cave) m.geometry.dispose();
     }
+    if (cave) cave.geometry.deleteAttribute('position');
+    cave?.geometry.dispose();
     cone = null;
+    cave = null;
     flows = null;
   };
   const setLap = (l: number) => {
@@ -230,21 +384,37 @@ export function buildFijiVolcanoView(track: Track): FijiVolcanoView {
     centre = volcanoCentre(track, l);
     const g = buildCone(roadThrough(track, l), centre.x, centre.y);
     cone = new THREE.Mesh(g.outer, coneMat);
+    cave = new THREE.Mesh(g.inner, caveMat);
     flows = new THREE.Mesh(g.flows, flowMat);
-    holder.add(cone, flows);
+    holder.add(cone, cave, flows);
+    poolAt = pointAt(track, l * LAP + CAVERN.POOL_AT, 0);
   };
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const pv = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
-  return {
+  const view: FijiVolcanoView = {
     group,
-    update(ox, oy, s, t) {
+    light,
+    inside: 0,
+    update(ox, oy, s, t, camZ = 0) {
       const l = volcanoLap(s);
       group.visible = l !== null;
-      if (l === null) return;
+      if (l === null) {
+        light.intensity = 0;
+        view.inside = 0;
+        return;
+      }
       if (l !== lap) setLap(l);
       holder.position.set(centre.x - ox, 0, -(centre.y - oy));
+      pool.position.set(poolAt.x - ox, FIJI_SEA + 0.4, -(poolAt.y - oy));
+      // The fire column's light, from its middle, a little up; brightest as you come near.
+      const d = Math.hypot(centre.x - ox, centre.y - oy);
+      light.position.set(centre.x - ox, FIJI_SEA + 40, -(centre.y - oy));
+      light.intensity = CAVERN.LIGHT * Math.max(0, 1 - d / (CAVERN.REACH * 1.2));
+      view.inside = insideCone(d, camZ - FIJI_SEA);
+      lavaMat.uniforms.uTime.value = t;
+      fireMat.uniforms.uTime.value = t;
       for (let i = 0; i < BOMBS.N; i++) {
         const b = bombAt(i, t);
         pv.set(b.x, FIJI_SEA + b.z, -b.y);
@@ -270,6 +440,13 @@ export function buildFijiVolcanoView(track: Track): FijiVolcanoView {
     },
     dispose() {
       clearCone();
+      caveMat.dispose();
+      lavaMat.dispose();
+      fireMat.dispose();
+      lake.geometry.dispose();
+      fire.geometry.dispose();
+      pool.geometry.dispose();
+      light.dispose();
       coneMat.dispose();
       flowMat.dispose();
       glowMat.dispose();
@@ -280,4 +457,5 @@ export function buildFijiVolcanoView(track: Track): FijiVolcanoView {
       for (const p of puffs) p.material.dispose();
     },
   };
+  return view;
 }
