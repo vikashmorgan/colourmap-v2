@@ -130,6 +130,11 @@ export interface TrackData {
   surf?: number;
   /** An endless road's lap (m): its features repeat and its portal stands every lap. */
   lap?: number;
+  /** Runoff aprons (2026-12-05, Fiji: "extra space on the big turns … you can stay on the main
+   * road, or use the extra space for a deeper tilt and a bigger swoosh"): on a bend the road
+   * widens by up to `extra` m each side, fully at a curvature of `k` (1/m) and up, easing in as
+   * the square of the bend. The barriers stand back with it. */
+  apron?: { extra: number; k: number };
 }
 
 function bumpAt(s: number, c: number, a: number, w: number): number {
@@ -339,7 +344,7 @@ export function compileTrack(d: TrackData): TrackDef {
           right: { u: -(d.half + d.barrier), height: 30 },
         }
       : { left: null, right: null });
-  return {
+  const def: TrackDef = {
     id: d.id,
     startH: d.startH ?? 0,
     ...(rows.length
@@ -475,6 +480,23 @@ export function compileTrack(d: TrackData): TrackDef {
         }
       : {}),
   };
+  if (d.apron) {
+    const { extra, k } = d.apron;
+    const wide = (s: number) => {
+      const x = Math.min(1, Math.abs(def.curv(s)) / k);
+      return d.half + extra * x * x;
+    };
+    def.half = wide;
+    def.lane = () => d.half;
+    if (!d.walls && d.barrier !== undefined) {
+      const barrier = d.barrier;
+      def.walls = (s: number) => ({
+        left: { u: wide(s) + barrier, height: 30 },
+        right: { u: -(wide(s) + barrier), height: 30 },
+      });
+    }
+  }
+  return def;
 }
 
 /* ── Checking a document ───────────────────────────────────── */
@@ -510,6 +532,15 @@ export function validateTrackData(d: unknown, span = 6000): string[] {
   else if (t.bank.max < 0 || t.bank.max > LIMITS.maxBank)
     out.push(`bank max must be 0–${LIMITS.maxBank} rad`);
   if (t.terrain !== null && !num(t.terrain)) out.push('terrain must be a number or null');
+  if (
+    t.apron !== undefined &&
+    (!num(t.apron?.extra) ||
+      t.apron.extra < 0 ||
+      t.apron.extra > 16 ||
+      !num(t.apron.k) ||
+      t.apron.k <= 0)
+  )
+    out.push('apron needs extra (0–16 m) and a positive k');
   const waves = [...(t.curve?.waves ?? []), ...(t.rise?.waves ?? [])];
   for (const w of waves) {
     if (

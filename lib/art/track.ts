@@ -37,6 +37,7 @@ import { neonRoads } from '@/lib/art/neon-roads';
 import { SYM, symBridge, symCurv, symElev } from '@/lib/art/symphony';
 import { compileTrack, type GateStyle, type TrackData } from '@/lib/art/track-data';
 import coastData from '@/lib/art/tracks/coast.json';
+import fijiData from '@/lib/art/tracks/fiji.json';
 import goldData from '@/lib/art/tracks/gold.json';
 import neonData from '@/lib/art/tracks/neon.json';
 import nightData from '@/lib/art/tracks/night.json';
@@ -51,7 +52,8 @@ export type TrackId =
   | 'neon'
   | 'sky'
   | 'gold'
-  | 'symphony';
+  | 'symphony'
+  | 'fiji';
 
 export interface Wall {
   /** Offset of the barrier from the centre (positive left), and its height over the road. */
@@ -65,6 +67,9 @@ export interface TrackDef {
   curv(s: number): number;
   elev(s: number): number;
   half(s: number): number;
+  /** The main road's half-width where a runoff apron widens the road past it on a bend (m;
+   * left out: the road is all lane). */
+  lane?(s: number): number;
   /** Lip height at the road's edges. */
   lip(s: number): number;
   /** Design speed for the banking (m/s) and the steepest bank (radians). */
@@ -1134,6 +1139,15 @@ export const GOLDEN_BANK = 0.62;
  * tracks' 0.2 (0.34, then 0.46, until 2026-11-22: "even more tilt to the roads on the turns",
  * "some turns with even more tilt"). Data: lib/art/tracks/gold.json. */
 export const GOLDEN: TrackDef = compileTrack(goldData as TrackData);
+
+/**
+ * Fiji (2026-12-05, docs/specs/drive-fiji.md): a surf track over clear water, the next world.
+ * Flowing waves, pump rollers and big jumps, banks up to 0.6 rad, and runoff aprons that widen
+ * the road on the big bends. FIJI_SEA is the water's height: the road runs from just over it to
+ * over forty metres above. Data: lib/art/tracks/fiji.json.
+ */
+export const FIJI: TrackDef = compileTrack(fijiData as TrackData);
+export const FIJI_SEA = -29;
 
 /** The Symphony (lib/art/symphony.ts, docs/specs/symphony-track.md): a road that never repeats,
  * banked to its curvature, raised on a viaduct for its bridges. */

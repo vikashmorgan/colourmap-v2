@@ -18,7 +18,8 @@ export type WorldId =
   | 'sky'
   | 'mars'
   | 'gold'
-  | 'symphony';
+  | 'symphony'
+  | 'fiji';
 
 /** Where a track stands in the menus: the racing tracks, or still being worked on (2026-11-25:
  * "map what are the good tracks and the secondary ones put them as tracks in development as a
@@ -36,6 +37,9 @@ export const WORLDS: { id: WorldId; name: string; key: string; tier: TrackTier }
   { id: 'neon', name: 'Neon District', key: '4', tier: 'race' },
   // 2026-11-24: "a unique symphony track" of mathematics (docs/specs/symphony-track.md).
   { id: 'symphony', name: 'The Symphony', key: '5', tier: 'dev' },
+  // 2026-12-05: the next world, a paradise of glass roads, sea and volcano (docs/specs/drive-fiji.md).
+  // No number key: they are all taken.
+  { id: 'fiji', name: 'Fiji', key: '', tier: 'dev' },
   { id: 'canyon', name: 'Canyon Race', key: '6', tier: 'dev' },
   { id: 'sky', name: 'Sky Canyon', key: '7', tier: 'dev' },
   { id: 'night', name: 'Night Rain', key: '8', tier: 'dev' },
@@ -379,6 +383,7 @@ export const DEFAULT_DESIGN: Design = {
     mars: 'ship',
     gold: 'ship',
     symphony: 'ship',
+    fiji: 'ship',
   },
 };
 
