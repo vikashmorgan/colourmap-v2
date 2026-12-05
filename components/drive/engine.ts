@@ -261,6 +261,10 @@ import { buildSaltView, type SaltView } from './salt-view';
 import { ShiftRings } from './shift-rings';
 import { makeStageFire } from './stage-fire';
 import { buildTrackView, disposeGroup, type TrackView } from './track-view';
+
+/** Fiji under the water: the fog's density and colour (linear). */
+const FIJI_UNDER = { FOG: 0.016, COLOUR: [0.03, 0.2, 0.26] as [number, number, number] };
+
 import { buildVehicle, type VehicleView } from './vehicles';
 import { makeVintagePass } from './vintage-pass';
 
@@ -2688,6 +2692,7 @@ export class DriveEngine {
       if ('update' in this.view && this.trackWorld) {
         const tv = this.view as TrackView;
         tv.update(ox, oy, this.s, t, w);
+        tv.fiji?.update(ox, oy, this.s, t, this.cam.z);
         // The Symphony: its ripples bend the deck, the bow stands after the rain.
         tv.symphony?.space(
           this.spaceRipples,
@@ -2740,6 +2745,13 @@ export class DriveEngine {
     );
     // Darker storm light out on the lake.
     this.hemi.intensity *= 1 - 0.35 * this.storm;
+    // Under Fiji's sea: everything far fades into deep blue-green, the light dims and cools.
+    if (this.cfg.id === 'fiji' && this.cam.z < this.cfg.planeY) {
+      fog.density = FIJI_UNDER.FOG;
+      fog.color.setRGB(...FIJI_UNDER.COLOUR);
+      this.sun.intensity *= 0.45;
+      this.hemi.intensity *= 0.8;
+    }
 
     this.updateBackdrop(ox, oy, t, w, aspect);
     this.updateMotes(speed, spec.vTop, boost, dt, w, aspect);

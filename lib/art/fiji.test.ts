@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { autopilotControls } from '@/lib/art/autopilot';
 import { WORLD_CFG } from '@/lib/art/drive-worlds';
+import { inDeep } from '@/lib/art/fiji-sea';
 import {
   FIJI,
   FIJI_SEA,
@@ -48,17 +49,17 @@ describe('Fiji, the road (docs/specs/drive-fiji.md, step 1)', () => {
     }
   });
 
-  it('runs from just over the water to high above it, never under', () => {
+  it('runs from low over the water to high above it, under it only in its deep stretch', () => {
     let low = 99;
     let high = -99;
     for (let s = 0; s < 9000; s += 3) {
-      if (FIJI.gap?.(s)) continue;
+      if (FIJI.gap?.(s) || inDeep(s, 200) !== null) continue;
       const over = heightAt(makeTrackWorld(FIJI).track, s, 0) - FIJI_SEA;
       low = Math.min(low, over);
       high = Math.max(high, over);
     }
     expect(low).toBeGreaterThan(0.5);
-    expect(low).toBeLessThan(6);
+    expect(low).toBeLessThan(12);
     expect(high).toBeGreaterThan(18);
   });
 
