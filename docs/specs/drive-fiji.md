@@ -188,3 +188,21 @@ Each step is a PR with its lap test and a look in the browser.
    wide round the outer islands: no deck, its way marked by floating fire portals every 300 m and
    lines of pyres and buoy lights between them. Hidden (nothing drawn, no branch) until unlocked;
    the unlock and how it is raced (a water-skimming ship, a time trial) to be decided.
+12. **Jellyfish, rings of fire, old film** (M), done 2026-12-06 (asked: "psychedelic effect only if
+   you hit a jellyfish … flying a bit above so you can hit straight into them; another electrocutes
+   you and slows you down"; "psych effects a bit more desaturated"; "psychedelic mode makes all
+   sounds deeper"; "the rainbow circles, make them circles of fire"; "circles that get you into
+   sepia, black and white, with darker edges"; "keep the sunset beautiful in psychedelic mode,
+   just more exaggerated").
+   - Nine jellyfish on the glass road each lap (lib/art/fiji-jelly.ts), 1.8 m over the deck at three
+     places across: pink ones start the trip (now the only way in), electric blue ones crackle with
+     bolts and, hit, take 38 % of your speed at once and drag you while the shock dies (1.4 s, a
+     blue flash at the screen's edges). A hit jellyfish is gone for the lap.
+   - The trip's look (components/drive/trip-pass.ts): hues sway a little instead of turning round,
+     16 % less colour, and the sunset exaggerated (shadows to violet, lights to hot orange-pink).
+     Every sound goes deeper with it: the engine's pitch down 35 %, engine and wind darker
+     (lib/audio/drive-sound-map.ts `deeper`).
+   - The two rainbow rings are rings of fire (flames licking round, a flickering halo); through one,
+     a surge.
+   - Two old-film rings (2.85 and 4.75 km): a strip of sepia film with sprocket holes; through one,
+     14 s of sepia with dark photograph edges (the vintage pass).

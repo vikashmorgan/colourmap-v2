@@ -192,3 +192,14 @@ export function saveSoundPrefs(store: PrefStore | null, p: SoundPrefs): void {
 export function masterGain(p: SoundPrefs): number {
   return p.muted ? 0 : 0.8 * clamp(p.volume, 0, 1) ** 2;
 }
+
+/** Fiji's jellyfish trip makes every sound deeper (2026-12-06: "psychedelic mode makes all sounds
+ * deeper as well"): at full trip the pitch drops by PITCH (a share) and the tone darkens by TONE
+ * (a share of every filter's cutoff). */
+export const DEEPER = { PITCH: 0.35, TONE: 0.5 };
+
+/** The pitch and tone factors for a trip of strength `trip` (0–1). */
+export function deeper(trip = 0): { pitch: number; tone: number } {
+  const k = Math.min(1, Math.max(0, trip));
+  return { pitch: 1 - DEEPER.PITCH * k, tone: 1 - DEEPER.TONE * k };
+}

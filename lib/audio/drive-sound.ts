@@ -17,6 +17,7 @@ import {
   boostStarted,
   countdownTone,
   DEFAULT_PREFS,
+  deeper,
   engineTone,
   finishFlourish,
   hissOf,
@@ -58,6 +59,8 @@ export interface HudSound {
   gear?: number;
   revs?: number;
   combo?: number | null;
+  /** Fiji's jellyfish trip (0–1): every sound goes deeper. */
+  trip?: number;
 }
 
 export interface ControlSound {
@@ -123,14 +126,15 @@ export class DriveSound {
     if (!g) return;
     const now = g.ctx.currentTime;
     const e = engineTone(h.speed, h.gear, h.revs, this.kind);
+    const d = deeper(h.trip);
     const ratios = [1, 1, 0.5, 1.5];
     g.engine.oscs.forEach((o, i) => {
-      o.frequency.setTargetAtTime(e.freq * ratios[i], now, GLIDE);
+      o.frequency.setTargetAtTime(e.freq * ratios[i] * d.pitch, now, GLIDE);
     });
-    g.engine.filter.frequency.setTargetAtTime(e.cutoff, now, GLIDE);
+    g.engine.filter.frequency.setTargetAtTime(e.cutoff * d.tone, now, GLIDE);
     g.engine.gain.gain.setTargetAtTime(e.gain, now, GLIDE);
     const w = windOf(h.speed);
-    g.wind.filter.frequency.setTargetAtTime(w.cutoff, now, GLIDE * 2);
+    g.wind.filter.frequency.setTargetAtTime(w.cutoff * d.tone, now, GLIDE * 2);
     g.wind.gain.gain.setTargetAtTime(w.gain, now, GLIDE * 2);
     this.applyHiss();
   }

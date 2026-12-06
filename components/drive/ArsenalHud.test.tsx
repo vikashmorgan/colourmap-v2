@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_ARSENAL } from '@/lib/art/arsenal';
-import { ArsenalHud, ammoLine } from './ArsenalHud';
+import { ArsenalHud, ammoLine, EdgeFlash } from './ArsenalHud';
 
 afterEach(cleanup);
 
@@ -38,5 +38,14 @@ describe('ArsenalHud (2026-12-06: "a button that says press … to attack", "5 l
       <ArsenalHud ammo={ammo} pick="laser" roll={{ arm: 'laser', id: 1 }} shield={0} zapped={0} />,
     );
     expect(screen.getByTestId('drive-roller')).toBeTruthy();
+  });
+});
+
+describe('EdgeFlash', () => {
+  it('flashes when its count steps, not at first', () => {
+    const { rerender } = render(<EdgeFlash count={0} colour="red" testId="f" />);
+    expect(screen.queryByTestId('f')).toBeNull();
+    rerender(<EdgeFlash count={1} colour="red" testId="f" />);
+    expect(screen.getByTestId('f')).toBeTruthy();
   });
 });

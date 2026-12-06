@@ -14,8 +14,13 @@ export const TRIP_LOOK = {
   RIPPLE: 0.012,
   ECHO: 0.045,
   MIRROR: 0.3,
-  HUE_SPEED: 0.04,
-  SATURATE: 0.6,
+  /** The hues sway (rad at most) rather than turn all round, so the sunset stays a sunset. */
+  HUE_SWAY: 0.45,
+  /** A little less colour (2026-12-06: "psych effects a bit more desaturated"). */
+  DESATURATE: 0.16,
+  /** The sunset, exaggerated (2026-12-06: "keep the sunset beautiful in psychedelic mode, just
+   * more exaggerated"): shadows pulled to violet, lights to hot orange-pink. */
+  SUNSET: 0.38,
 };
 
 export function makeTripPass(): ShaderPass {
@@ -65,11 +70,14 @@ void main() {
     w += 1.0 / f;
   }
   c = mix(c, (c + e) / (1.0 + w), a * 0.45);
-  // The hues turn slowly, a little more toward the edges.
-  c = turnHue(c, a * (uTime * ${(TRIP_LOOK.HUE_SPEED * Math.PI * 2).toFixed(4)} + length(d) * 2.0));
-  // Lift the colour back out of the echoes' milk.
+  // The hues sway a little, more toward the edges; never all the way round.
+  c = turnHue(c, a * ${TRIP_LOOK.HUE_SWAY.toFixed(3)} * (sin(uTime * 0.3) + length(d) * 1.2));
+  // A little less colour.
   float grey = dot(c, vec3(0.299, 0.587, 0.114));
-  c = max(vec3(0.0), mix(vec3(grey), c, 1.0 + a * ${TRIP_LOOK.SATURATE.toFixed(3)}));
+  c = max(vec3(0.0), mix(vec3(grey), c, 1.0 - a * ${TRIP_LOOK.DESATURATE.toFixed(3)}));
+  // The sunset, exaggerated: graded from violet shadows to hot orange-pink lights.
+  vec3 grade = mix(vec3(0.24, 0.06, 0.28), vec3(1.18, 0.55, 0.28), smoothstep(0.04, 0.75, grey));
+  c = mix(c, grade * (0.35 + 1.25 * grey), a * ${TRIP_LOOK.SUNSET.toFixed(3)});
   gl_FragColor = vec4(c, 1.0);
 }`,
   });
