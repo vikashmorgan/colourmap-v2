@@ -18,6 +18,7 @@ import { VISTA, vistaAt, vistasBetween } from '@/lib/art/chinatown-vista';
 import type { WorldCfg } from '@/lib/art/drive-worlds';
 import { islandsBetween } from '@/lib/art/fiji-islands';
 import { landColour as fijiRoadColour, landChunk } from '@/lib/art/fiji-land';
+import { lavaChunk, onLava } from '@/lib/art/fiji-lava';
 import { edgeOverSea, islandFade, islandGround } from '@/lib/art/fiji-volcano';
 import { LAKE_CITY, lakeAnchor, lakeNear } from '@/lib/art/lake-city';
 import {
@@ -383,6 +384,50 @@ function makeNeon(mirror: boolean, shared: Record<string, THREE.IUniform>) {
 
 /* ── Colours of the ground ─────────────────────────────────── */
 
+/** Lava: the crust's colour (vertex colours) split by cracks of molten rock that crawl along, bright
+ * enough to bloom; fogged like the rest. */
+function lavaMaterial(shared: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: shared.uTime, uFogCol: shared.uFogCol, uFogDen: shared.uFogDen },
+    vertexShader: `
+      varying vec3 vC; varying vec3 vW; varying float vD;
+      void main() {
+        vC = color;
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz;
+        vec4 mv = viewMatrix * w;
+        vD = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uFogCol; uniform float uFogDen;
+      varying vec3 vC; varying vec3 vW; varying float vD;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        vec2 p = vW.xz * 0.075;
+        vec2 q = vec2(n(p + uTime * 0.05), n(p.yx - uTime * 0.04));
+        float a = n(p * 1.3 + q * 2.2);
+        float b = n(p * 3.1 - q + uTime * 0.12);
+        float crack = 1.0 - smoothstep(0.0, 0.035, abs(a - 0.5));
+        crack = max(crack, 0.45 * (1.0 - smoothstep(0.0, 0.025, abs(b - 0.5))));
+        float pulse = 0.75 + 0.25 * sin(uTime * 2.0 + a * 12.0);
+        vec3 hot = mix(vec3(2.6, 0.55, 0.08), vec3(3.2, 1.6, 0.35), b) * pulse;
+        vec3 col = mix(vC * (0.7 + 0.5 * b), hot, crack);
+        col += vec3(0.18, 0.025, 0.0) * smoothstep(0.15, 0.0, abs(a - 0.5));
+        float fog = 1.0 - exp(-vD * uFogDen);
+        gl_FragColor = vec4(mix(col, uFogCol, fog), 1.0);
+      }`,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+  m.userData.shared = true;
+  return m;
+}
+
 function groundColour(cfg: WorldCfg, s: number, u: number, half: number, snow: number): V3 {
   const out = Math.abs(u) - half;
   const n = smooth1(s / 9 + u * 0.13, 3) * 0.6 + smooth1(s / 3.1 + u * 0.7, 5) * 0.4;
@@ -398,6 +443,8 @@ function groundColour(cfg: WorldCfg, s: number, u: number, half: number, snow: n
     // On the island the road is ground: sand, earth, the jungle's dark earth (lib/art/fiji-land.ts).
     const land = fijiRoadColour(s, u, n);
     if (land) c = lin(...land);
+    // In the volcano the road is lava: a black-red crust (lavaMaterial lights its cracks).
+    if (onLava(s)) c = lin(0.2 + 0.08 * n, 0.07 + 0.03 * n, 0.05);
   } else if (cfg.id === 'coast') {
     // Packed brown earth, darker ruts where the wheels run, clay at the lips, dry verge beyond.
     const rut = Math.max(
@@ -784,6 +831,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   // Two-sided: the grids are laid out in (s, u), which the world's y → −z flip mirrors.
   const rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  /** Fiji's lava road (2026-12-06: "make the tracks lava in the volcano"). */
+  const lavaMat = cfg.id === 'fiji' ? lavaMaterial(shared) : null;
   /** The lake past the underpass's void: dark water, clear enough that what stands mirrored under
    * it (lake-city.ts) shows through. */
   const lakeMat = new THREE.MeshBasicMaterial({
@@ -1729,7 +1778,11 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     }
     // Fiji's island: the chunk is solid ground, not glass.
     const onLand = cfg.id === 'fiji' && landChunk(s0);
-    const gm = new THREE.Mesh(ground.geometry(), onLand ? solidMat : groundMat);
+    const lava = lavaMat !== null && lavaChunk(s0);
+    const gm = new THREE.Mesh(
+      ground.geometry(),
+      lava && lavaMat ? lavaMat : onLand ? solidMat : groundMat,
+    );
     gm.renderOrder = 2;
     g.add(gm);
     if (!water.empty) {
@@ -1738,7 +1791,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       g.add(wm);
     }
     if (!glow.empty) g.add(new THREE.Mesh(glow.geometry(), lineMat));
-    if (night || (cfg.id === 'fiji' && !onLand)) markings(s0, s1, LR, g);
+    if (night || (cfg.id === 'fiji' && !onLand && !lava)) markings(s0, s1, LR, g);
     if (fijiMats)
       g.add(
         fijiChunk(def, s0, s1, ROW, LR, (s, u) => FIJI_SEA - hAt(s, u), fijiMats, {
