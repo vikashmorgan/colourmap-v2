@@ -437,6 +437,12 @@ Quiet: the speed in km/h at the lower left with the run's time and best under it
 small at the top right; "‹ Art" at the top left; Design at the lower right; a one-line key hint that
 fades after a few seconds. No counts, badges or pills.
 
+**The boost bar** (2026-12-06: "add the boost bar that replenishes slowly"): Space and Shift draw on a bar
+under the speed (lib/art/boost-tank.ts, components/drive/BoostBar.tsx). A full bar lasts 8 s on Space,
+4 s on Shift; let go and after 0.8 s it refills, from empty in 24 s. Run dry, it boosts again only
+once 15 % is back (the bar dims and stripes meanwhile). Gate boosters, ring surges and the autopilot
+are free.
+
 ## Light and performance
 
 Mellow light: glows, no flashing (except a few Neon District signs). Repeating detail is scattered
