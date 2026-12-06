@@ -24,6 +24,9 @@ export interface ArsenalFrame {
   puffs: { x: number; y: number; z: number; size: number; k: number }[];
   shield: { x: number; y: number; z: number; k: number } | null;
   bars: { x: number; y: number; z: number; life: number }[];
+  /** Smoke bombs in the air, and the puffs of their clouds (heat 1 orange-yellow to 0 dark red). */
+  bombs: { x: number; y: number; z: number }[];
+  cloud: { x: number; y: number; z: number; size: number; heat: number }[];
 }
 
 export const EMPTY_FRAME: ArsenalFrame = {
@@ -34,9 +37,20 @@ export const EMPTY_FRAME: ArsenalFrame = {
   puffs: [],
   shield: null,
   bars: [],
+  bombs: [],
+  cloud: [],
 };
 
-const MAX = { ORBS: 16, BEAMS: 12, SHOTS: 10, SHARKS: 8, PUFFS: 420, BARS: 8 };
+const MAX = {
+  ORBS: 16,
+  BEAMS: 12,
+  SHOTS: 10,
+  SHARKS: 8,
+  PUFFS: 420,
+  BARS: 8,
+  BOMBS: 8,
+  CLOUD: 300,
+};
 
 /** The life bar's size over a racer (m), how high over it, and its colours. */
 export const BAR = { W: 3.2, H: 0.32, UP: 3.4 };
@@ -79,6 +93,42 @@ function shieldMaterial(): THREE.ShaderMaterial {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
+  });
+}
+
+/** Cartoon bubbles (the smoke bomb's cloud): lit from above in two soft bands, a darker rim so
+ * each bubble stands apart from the next, a small highlight; their own warmth, so they read in any
+ * world's light. */
+function bubbleMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        vC = vec3(1.0);
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #endif
+        mat4 m = modelMatrix * instanceMatrix;
+        vec4 wp = m * vec4(position, 1.0);
+        vN = normalize(mat3(m) * normal);
+        vV = normalize(cameraPosition - wp.xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        vec3 n = normalize(vN);
+        float d = dot(n, normalize(vec3(0.3, 1.0, 0.2)));
+        float band = smoothstep(-0.3, 0.1, d) * 0.5 + smoothstep(0.35, 0.6, d) * 0.5;
+        vec3 col = vC * (0.5 + 0.6 * band);
+        float rim = 1.0 - max(dot(n, normalize(vV)), 0.0);
+        col = mix(col, vC * vec3(0.42, 0.25, 0.2), smoothstep(0.6, 0.9, rim));
+        float hi = pow(max(dot(reflect(-normalize(vec3(0.3, 1.0, 0.2)), n), normalize(vV)), 0.0), 18.0);
+        col += vec3(1.0, 0.9, 0.7) * hi * 0.35;
+        gl_FragColor = vec4(col, 0.96);
+      }`,
+    transparent: true,
+    depthWrite: true,
   });
 }
 
@@ -139,6 +189,16 @@ export function buildArsenalView(): ArsenalView {
     }),
     MAX.PUFFS,
   );
+  // Smoke bombs: a dark shell with a spitting fuse; their clouds: the start pyres' orange bubbles.
+  const bombShell = inst(
+    ball,
+    new THREE.MeshLambertMaterial({ color: '#2a1a14', emissive: '#3a1606' }),
+    MAX.BOMBS,
+  );
+  const bombFuse = inst(ball, glow('#ffd27a'), MAX.BOMBS);
+  // Each bubble shaded round (lit from above, a warm glow of its own so it reads in any light).
+  const cloudPuffs = inst(new THREE.IcosahedronGeometry(1, 2), bubbleMaterial(), MAX.CLOUD);
+  cloudPuffs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX.CLOUD * 3), 3);
   const shieldMat = shieldMaterial();
   mats.push(shieldMat);
   const shield = new THREE.Mesh(new THREE.SphereGeometry(3.3, 32, 20), shieldMat);
@@ -255,6 +315,28 @@ export function buildArsenalView(): ArsenalView {
         place(puffs, i, X(s.x), s.z, Z(s.y), s.size, q);
       }
       done(puffs, np);
+      // Smoke bombs, the fuse flickering.
+      const nbm = Math.min(MAX.BOMBS, f.bombs.length);
+      for (let i = 0; i < nbm; i++) {
+        const b = f.bombs[i];
+        place(bombShell, i, X(b.x), b.z, Z(b.y), 0.55, ident);
+        place(bombFuse, i, X(b.x), b.z + 0.6, Z(b.y), 0.18 + 0.1 * Math.sin(t * 40 + i), ident);
+      }
+      done(bombShell, nbm);
+      done(bombFuse, nbm);
+      // Their clouds: yellow-orange at first, cooling to orange and a dusky red as they hang.
+      const nc = Math.min(MAX.CLOUD, f.cloud.length);
+      for (let i = 0; i < nc; i++) {
+        const c = f.cloud[i];
+        place(cloudPuffs, i, X(c.x), c.z, Z(c.y), c.size, ident);
+        const h = Math.min(1, Math.max(0, c.heat));
+        // Yellow-orange when fresh, a deep orange as it hangs, each bubble a shade apart.
+        const v = 0.9 + 0.2 * (((i * 0.618) % 1) - 0.5);
+        col.setRGB(1 * v, (0.38 + 0.4 * h) * v, (0.1 + 0.2 * h * h) * v, THREE.SRGBColorSpace);
+        cloudPuffs.setColorAt(i, col);
+      }
+      done(cloudPuffs, nc);
+      if (cloudPuffs.instanceColor) cloudPuffs.instanceColor.needsUpdate = true;
       // The shield.
       if (f.shield) {
         shield.visible = true;

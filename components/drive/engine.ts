@@ -2084,6 +2084,10 @@ export class DriveEngine {
       const rv = this.rivals[h.i];
       if (rv) this.hurtRival(rv, h.damage, t);
     }
+    if (r.drag > 0) {
+      this.vehicle.vx *= 1 - r.drag;
+      this.vehicle.vy *= 1 - r.drag;
+    }
     if (r.slow > 0) {
       this.vehicle.vx *= 1 - r.slow;
       this.vehicle.vy *= 1 - r.slow;
