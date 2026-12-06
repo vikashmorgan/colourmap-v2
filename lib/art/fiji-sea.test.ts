@@ -4,17 +4,23 @@ import {
   clearOfDeck,
   DEEP,
   DOMES,
+  darkAt,
   fishAt,
+  floorAt,
+  GLOW_CLEAR,
+  glowsFor,
   inDeep,
   roadDepth,
   SCHOOLS,
   SEA_FLOOR,
   STRAY,
+  TRENCH,
   TUBE,
+  trenchDrop,
   tubeOn,
 } from '@/lib/art/fiji-sea';
 import { LAP } from '@/lib/art/fiji-volcano';
-import { FIJI, FIJI_SEA, makeTrackWorld } from '@/lib/art/track';
+import { FIJI, FIJI_SEA, heightAt, makeTrackWorld } from '@/lib/art/track';
 
 const track = makeTrackWorld(FIJI).track;
 
@@ -31,8 +37,10 @@ describe('Fiji under the sea (docs/specs/drive-fiji.md, step 3)', () => {
     }
     expect(deepest).toBeGreaterThan(14);
     expect(tubed).toBeGreaterThan(300);
-    // The road never touches the sea floor.
-    expect(FIJI_SEA - deepest - TUBE.H).toBeGreaterThan(SEA_FLOOR);
+    // The road never touches the sea floor, trench and all.
+    for (let s = DEEP.FROM; s < DEEP.TO; s += 10)
+      expect(heightAt(track, s, 0) - 2).toBeGreaterThan(floorAt(s));
+    expect(floorAt(3000)).toBe(SEA_FLOOR);
   });
 
   it('knows the deep stretch lap after lap, with room to spare', () => {
@@ -92,5 +100,34 @@ describe('Fiji under the sea (docs/specs/drive-fiji.md, step 3)', () => {
       expect(Math.max(...c)).toBeGreaterThan(0.3);
     }
     expect(fishColour(1)).toEqual(fishColour(0));
+  });
+
+  it('plunges into the dark deep mid-tunnel ("all the way to deeper parts of the ocean")', () => {
+    const mid = roadDepth(track, TRENCH.AT);
+    expect(mid).toBeGreaterThan(60);
+    expect(trenchDrop(TRENCH.AT)).toBeCloseTo(TRENCH.DROP, 5);
+    expect(trenchDrop(TRENCH.AT + TRENCH.HALF + 1)).toBe(0);
+    expect(darkAt(5)).toBe(0);
+    expect(darkAt(mid)).toBeGreaterThan(0.9);
+    // The plunge stays drivable: no grade steeper than 14 %.
+    for (let s = TRENCH.AT - TRENCH.HALF; s < TRENCH.AT + TRENCH.HALF; s += 5) {
+      const g = Math.abs(heightAt(track, s + 5, 0) - heightAt(track, s, 0)) / 5;
+      expect(g).toBeLessThan(0.14);
+    }
+  });
+
+  it('lights the dark with creatures of light, clear of the tube and over the floor', () => {
+    const half = FIJI.half(TRENCH.AT);
+    const glows = glowsFor((s) => heightAt(track, s, 0), half);
+    expect(glows.length).toBeGreaterThan(40);
+    expect(new Set(glows.map((g) => g.kind))).toEqual(new Set(['jelly', 'string', 'spark']));
+    for (const g of glows) {
+      const road = heightAt(track, g.s, 0);
+      const z = FIJI_SEA - g.depth;
+      expect(z).toBeLessThan(FIJI_SEA);
+      expect(z).toBeGreaterThan(floorAt(g.s));
+      const aside = Math.abs(g.u) >= half + GLOW_CLEAR.SIDE - 1e-6;
+      expect(aside || z - g.size > road + TUBE.H).toBe(true);
+    }
   });
 });

@@ -165,3 +165,26 @@ Each step is a PR with its lap test and a look in the browser.
      least 15 m over the last, then back down over 700 m (`descent`). The cone is bigger to hold
      it: 330 m round at the sea, 90 m at the crater, 240 m high. The lava pool lies under the
      jump (11.04 km); the lava rocks moved with the spiral (11.49 to 11.95 km).
+10. **The deep** (M), done 2026-12-06 (asked: "the underwater part make it go deeper, all the way
+   to deeper parts of the ocean where it gets darker and there are underwater jellyfish or animals
+   made of phosphorescent light in the darkness"; "fish that jump in circles above you when you are
+   in the blue track").
+   - A trench mid-tunnel (lib/art/fiji-sea.ts `TRENCH`): one more bump, -55 m at 7.355 km, 820 m
+     either side, so the road plunges to about 68 m under the surface, no grade over 14 %. The sea
+     floor drops 1.3 times as far there (`floorAt`); the domes sit on it.
+   - It goes dark (`darkAt`, from 22 m down, all but black by 62 m): the fog thickens to near-black
+     blue, sun and sky light all but go, and the backdrop (lib/art/drive-shaders.ts, `uDeep`, with
+     the floor under the camera as `uFloorY`) fades to the same; only the tube's ribs, your lights
+     and the creatures glow.
+   - Creatures of light (`glowsFor`, drawn in components/drive/fiji-sea-view.ts): jellyfish with a
+     pulsing bell, a bright heart and trailing threads; strings of light beads; lone sparks. Cyan,
+     violet, pink, green; beside the tube and over its roof, more the deeper it goes; additive and
+     unfogged, so they shine through the dark.
+   - Leaping fish at twelve places where the glass road runs low (was seven).
+11. **Planned, not built** (2026-12-06: "a second alternative track on the water in the same world
+   … with portals or pyres or light showing the way … not visible in the first normal racing mode,
+   only later when you unlock it"): a second Fiji route, on the open water, branching off the glass
+   road after the first jump (about 1.3 km) and rejoining before the tunnel (about 5.6 km), swinging
+   wide round the outer islands: no deck, its way marked by floating fire portals every 300 m and
+   lines of pyres and buoy lights between them. Hidden (nothing drawn, no branch) until unlocked;
+   the unlock and how it is raced (a water-skimming ship, a time trial) to be decided.

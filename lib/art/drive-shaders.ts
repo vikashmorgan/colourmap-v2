@@ -55,6 +55,9 @@ export const BACKDROP_FLOATS = [
   'uTintAmt',
   'uCourse',
   'uRipple',
+  /* Fiji: the sea floor's height under the camera (the trench), and how dark the deep is (0–1). */
+  'uFloorY',
+  'uDeep',
 ] as const;
 
 const BACKDROP = /* glsl */ `
@@ -71,6 +74,8 @@ uniform vec3 uTint;
 uniform float uHz;
 uniform float uCamY;
 uniform float uPlaneY;
+uniform float uFloorY;
+uniform float uDeep;
 uniform float uSunAz;
 uniform float uSunAmt;
 uniform float uFogDen;
@@ -501,7 +506,8 @@ vec3 underSea(vec3 d) {
     vec3 surf = mix(C(0.12, 0.5, 0.56), C(1.0, 0.88, 0.72), win) * (0.75 + 0.5 * rip);
     col = mix(surf, col, 1.0 - exp(-t * 0.02));
   } else {
-    float t = (uPlaneY - 34.0 - uCamY) / d.y;
+    // The floor under the camera (deeper in the trench); never behind it.
+    float t = max(0.0, (uFloorY - uCamY) / d.y);
     vec2 g = uCamW + vec2(d.x, -d.z) * t;
     float bed = vn(g / 9.0) * 0.6 + vn(g / 3.0 + 7.0) * 0.4;
     vec3 floorC = mix(C(0.5, 0.62, 0.55), C(0.75, 0.78, 0.62), bed);
@@ -514,6 +520,8 @@ vec3 underSea(vec3 d) {
   float a = atan(d.z, d.x);
   float shaft = pow(vn(vec2(a * 7.0 + uTime * 0.05, 0.5)), 3.0) * smoothstep(-0.3, 0.7, d.y);
   col += C(0.55, 0.85, 0.8) * shaft * 0.18;
+  // The deep (2026-12-06): the light goes, to a near-black blue.
+  col = mix(col, C(0.004, 0.02, 0.045), uDeep * 0.96);
   return col;
 }
 #endif

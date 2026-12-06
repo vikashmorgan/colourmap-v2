@@ -21,7 +21,8 @@
       { "at": 6380, "height": -42, "width": 650 },
       { "at": 7030, "height": -42, "width": 650 },
       { "at": 7680, "height": -42, "width": 650 },
-      { "at": 8330, "height": -42, "width": 650 }
+      { "at": 8330, "height": -42, "width": 650 },
+      { "at": 7355, "height": -55, "width": 820 }
     ],
     "every": 14760,
     "still": [{ "from": 5780, "to": 8600 }]

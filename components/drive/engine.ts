@@ -125,6 +125,7 @@ import {
 import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
 import { fijiObstacleSkin } from '@/lib/art/fiji-obstacles';
+import { darkAt, floorAt, SEA_FLOOR } from '@/lib/art/fiji-sea';
 import { easeLens, easeMask, gMask, lensBlur, speedEdge } from '@/lib/art/g-force';
 import { newShiftWatch, ringFor, watchShift } from '@/lib/art/gear-rings';
 import { MARS_TERRAIN, marsHeight } from '@/lib/art/mars';
@@ -271,7 +272,13 @@ import { buildTrackView, disposeGroup, type TrackView } from './track-view';
 import { makeTripPass } from './trip-pass';
 
 /** Fiji under the water: the fog's density and colour (linear). */
-const FIJI_UNDER = { FOG: 0.016, COLOUR: [0.03, 0.2, 0.26] as [number, number, number] };
+const FIJI_UNDER = {
+  FOG: 0.016,
+  COLOUR: [0.03, 0.2, 0.26] as [number, number, number],
+  /** In the deep (lib/art/fiji-sea.ts darkAt): thicker, near-black blue. */
+  DEEP_FOG: 0.026,
+  DEEP: [0.002, 0.012, 0.03] as [number, number, number],
+};
 
 import { buildVehicle, type VehicleView } from './vehicles';
 import { makeVintagePass } from './vintage-pass';
@@ -2903,10 +2910,18 @@ export class DriveEngine {
     }
     // Under Fiji's sea: everything far fades into deep blue-green, the light dims and cools.
     if (this.cfg.id === 'fiji' && this.cam.z < this.cfg.planeY) {
-      fog.density = FIJI_UNDER.FOG;
-      fog.color.setRGB(...FIJI_UNDER.COLOUR);
-      this.sun.intensity *= 0.45;
-      this.hemi.intensity *= 0.8;
+      // Deeper, it goes dark: the fog thickens to near-black blue, the light all but goes.
+      const dk = darkAt(this.cfg.planeY - this.cam.z);
+      fog.density = FIJI_UNDER.FOG + (FIJI_UNDER.DEEP_FOG - FIJI_UNDER.FOG) * dk;
+      fog.color.setRGB(
+        ...(FIJI_UNDER.COLOUR.map((c, i) => c + (FIJI_UNDER.DEEP[i] - c) * dk) as [
+          number,
+          number,
+          number,
+        ]),
+      );
+      this.sun.intensity *= 0.45 * (1 - 0.9 * dk);
+      this.hemi.intensity *= 0.8 * (1 - 0.8 * dk);
     }
 
     this.updateBackdrop(ox, oy, t, w, aspect);
@@ -3194,6 +3209,13 @@ export class DriveEngine {
     u.uDetail.value = 0.667;
     u.uCamY.value = this.cam.z;
     u.uPlaneY.value = this.cfg.planeY;
+    if (this.cfg.id === 'fiji') {
+      u.uFloorY.value = floorAt(this.s) - SEA_FLOOR + this.cfg.planeY - 34;
+      u.uDeep.value = darkAt(this.cfg.planeY - this.cam.z);
+    } else {
+      u.uFloorY.value = this.cfg.planeY - 34;
+      u.uDeep.value = 0;
+    }
     u.uSunAz.value = this.cfg.sunAz;
     // The Symphony's sky bends as a ripple passes the camera.
     u.uRipple.value = this.lift(this.cam.x, this.cam.y) / RIPPLE.AMP;
