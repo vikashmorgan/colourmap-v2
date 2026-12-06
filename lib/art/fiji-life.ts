@@ -117,7 +117,8 @@ export function flyingFishAt(
  * often each leaps (s). Each crosses from one
  * side to the other on a high arc, clear over the deck. */
 export const LEAPS = {
-  AT: [1250, 1650, 1800, 1950, 3500, 3700, 5760],
+  // More along the glass road (2026-12-06: "fish that jump in circles above you").
+  AT: [1250, 1300, 1650, 1750, 1850, 1950, 2050, 2150, 3550, 3650, 3700, 5750],
   EVERY: 3.2,
   FLY: 1.4,
   CLEAR: 4,

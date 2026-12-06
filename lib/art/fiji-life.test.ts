@@ -104,6 +104,8 @@ describe('Fiji’s fish (step 6)', () => {
 
   it('leap over the road where it runs low, from side to side, clearing the deck', () => {
     for (const at of LEAPS.AT) expect(heightAt(track, at, 0) - FIJI_SEA).toBeLessThanOrEqual(21);
+    // Plenty of them along the glass road (2026-12-06).
+    expect(LEAPS.AT.length).toBeGreaterThanOrEqual(12);
     for (let n = 0; n < 5; n++)
       for (let t = 0; t < 10; t += 0.05) {
         const f = leapAt(0, n, t);

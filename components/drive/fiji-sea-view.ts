@@ -11,17 +11,19 @@ import {
   DEEP,
   DOMES,
   fishAt,
+  floorAt,
+  type Glow,
+  glowsFor,
   inDeep,
   placeAt,
   SCHOOLS,
-  SEA_FLOOR,
 } from '@/lib/art/fiji-sea';
-import { FIJI_SEA, type Track } from '@/lib/art/track';
+import { FIJI_SEA, heightAt, type Track } from '@/lib/art/track';
 
 type V3 = [number, number, number];
 
 /** The least gap from a dome's or a school's edge to the deck (m), lap by lap. */
-export const SEA_CLEAR = { DOME: 18, SCHOOL: 6 };
+export const SEA_CLEAR = { DOME: 18, SCHOOL: 6, GLOW: 6 };
 
 export interface FijiSeaView {
   group: THREE.Group;
@@ -146,6 +148,39 @@ export function buildFijiSeaView(track: Track): FijiSeaView {
   let lap = Number.NaN;
   let domes: THREE.Group[] = [];
   let schools: { k: (typeof SCHOOLS)[number]; x: number; y: number; z: number }[] = [];
+  let glows: { g: Glow; x: number; y: number; z: number }[] = [];
+  // The creatures of light in the deep: jellyfish (a glowing bell, a bright heart, trailing
+  // threads), strings of beads, lone sparks. Additive, no fog: they shine through the dark.
+  const glowMat = (opacity: number) =>
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    });
+  const GLOW_N = 400;
+  const bellGeo = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const dotGeo = new THREE.SphereGeometry(1, 10, 8);
+  const threadGeo = new THREE.CylinderGeometry(0.04, 0.01, 1, 4, 1, true);
+  threadGeo.translate(0, -0.5, 0);
+  const glowMats = [glowMat(0.42), glowMat(0.95), glowMat(0.5)];
+  const bells = new THREE.InstancedMesh(bellGeo, glowMats[0], GLOW_N);
+  const hearts = new THREE.InstancedMesh(dotGeo, glowMats[1], GLOW_N * 8);
+  const threads = new THREE.InstancedMesh(threadGeo, glowMats[2], GLOW_N * 5);
+  for (const [m, n] of [
+    [bells, GLOW_N],
+    [hearts, GLOW_N * 8],
+    [threads, GLOW_N * 5],
+  ] as const) {
+    m.frustumCulled = false;
+    m.count = 0;
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  }
+  const glowCol = new THREE.Color();
+  const gs = new THREE.Vector3();
+  group.add(bells, hearts, threads);
   const domeAt: { x: number; y: number }[] = [];
   const clearDomes = () => {
     for (const d of domes) {
@@ -165,13 +200,16 @@ export function buildFijiSeaView(track: Track): FijiSeaView {
     clearDomes();
     DOMES.forEach((d, i) => {
       if (clearOfDeck(track, l, d.s, d.u) < d.r + SEA_CLEAR.DOME) return;
-      const p = placeAt(track, l, d.s, d.u, SEA_FLOOR);
+      const p = placeAt(track, l, d.s, d.u, floorAt(d.s));
       const g = domeGroup(d.r, i + 1);
-      g.position.y = SEA_FLOOR;
+      g.position.y = floorAt(d.s);
       group.add(g);
       domes.push(g);
       domeAt.push({ x: p.x, y: p.y });
     });
+    glows = glowsFor((x) => heightAt(track, x + l * DEEP.LAP, 0), track.def.half(DEEP.FROM))
+      .filter((g) => clearOfDeck(track, l, g.s, g.u) > SEA_CLEAR.GLOW || Math.abs(g.u) < 20)
+      .map((g) => ({ g, ...placeAt(track, l, g.s, g.u, FIJI_SEA - g.depth) }));
     schools = SCHOOLS.filter((k) => clearOfDeck(track, l, k.s, k.u) > k.r + SEA_CLEAR.SCHOOL).map(
       (k) => ({ k, ...placeAt(track, l, k.s, k.u, FIJI_SEA - k.depth) }),
     );
@@ -211,6 +249,72 @@ export function buildFijiSeaView(track: Track): FijiSeaView {
       }
       fish.count = nf;
       sharks.count = ns;
+      // The creatures of light, near the car only.
+      let nb = 0;
+      let nh = 0;
+      let nt = 0;
+      const gq = new THREE.Quaternion();
+      for (let gi = 0; gi < glows.length; gi++) {
+        const { g, x, y, z } = glows[gi];
+        if (Math.abs(g.s - (inDeep(s) ?? -1e9) - DEEP.FROM) > 260) continue;
+        glowCol.setHSL(g.hue, 1, 0.55);
+        const drift = Math.sin(t * 0.35 + gi) * 1.6;
+        const px = x - ox + Math.sin(t * 0.21 + gi * 1.3) * 1.2;
+        const pz = -(y - oy);
+        const py = z + drift;
+        if (g.kind === 'jelly' && nb < GLOW_N) {
+          const pulse = Math.sin(t * 2.2 + gi * 0.7);
+          gs.set(
+            g.size * (1 + 0.14 * pulse),
+            g.size * (0.85 - 0.12 * pulse),
+            g.size * (1 + 0.14 * pulse),
+          );
+          m4.compose(pv.set(px, py, pz), gq.identity(), gs);
+          bells.setMatrixAt(nb, m4);
+          bells.setColorAt(nb++, glowCol);
+          m4.compose(pv.set(px, py + g.size * 0.2, pz), gq, gs.setScalar(g.size * 0.28));
+          hearts.setMatrixAt(nh, m4);
+          hearts.setColorAt(nh++, glowCol);
+          for (let k = 0; k < 5 && nt < GLOW_N * 5; k++) {
+            const a = (k / 5) * Math.PI * 2;
+            const len = g.size * (2.2 + 0.5 * Math.sin(t * 1.3 + k + gi));
+            gq.setFromAxisAngle(pv.set(Math.cos(a), 0, Math.sin(a)), 0.12 * Math.sin(t * 1.7 + k));
+            m4.compose(
+              pv.set(px + Math.cos(a) * g.size * 0.6, py, pz + Math.sin(a) * g.size * 0.6),
+              gq,
+              gs.set(g.size, len, g.size),
+            );
+            threads.setMatrixAt(nt, m4);
+            threads.setColorAt(nt++, glowCol);
+          }
+          gq.identity();
+        } else if (g.kind === 'string') {
+          for (let k = 0; k < 8 && nh < GLOW_N * 8; k++) {
+            const w = t * 0.8 + k * 0.5 + gi;
+            m4.compose(
+              pv.set(px + k * g.size * 1.1, py + Math.sin(w) * 0.8, pz + Math.cos(w * 0.7) * 0.8),
+              gq,
+              gs.setScalar(g.size * (0.22 + 0.08 * Math.sin(t * 4 + k))),
+            );
+            hearts.setMatrixAt(nh, m4);
+            hearts.setColorAt(nh++, glowCol.setHSL(g.hue + k * 0.02, 1, 0.6));
+          }
+        } else if (nh < GLOW_N * 8) {
+          const tw = 0.5 + 0.5 * Math.sin(t * 3 + gi * 2.1);
+          m4.compose(pv.set(px, py, pz), gq, gs.setScalar(g.size * 0.25 * (0.4 + tw)));
+          hearts.setMatrixAt(nh, m4);
+          hearts.setColorAt(nh++, glowCol);
+        }
+      }
+      for (const [m, n] of [
+        [bells, nb],
+        [hearts, nh],
+        [threads, nt],
+      ] as const) {
+        m.count = n;
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
       fish.instanceMatrix.needsUpdate = true;
       sharks.instanceMatrix.needsUpdate = true;
     },
@@ -221,6 +325,9 @@ export function buildFijiSeaView(track: Track): FijiSeaView {
       sharkMat.dispose();
       fish.dispose();
       sharks.dispose();
+      for (const g of [bellGeo, dotGeo, threadGeo]) g.dispose();
+      for (const m of glowMats) m.dispose();
+      for (const m of [bells, hearts, threads]) m.dispose();
     },
   };
 }

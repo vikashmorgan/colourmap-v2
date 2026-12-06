@@ -18,6 +18,83 @@ export const TUBE = { H: 9, RIB: 12, OUT: 3 };
 /** The sea floor (m, the same datum as the road): 34 m under the surface. */
 export const SEA_FLOOR = FIJI_SEA - 34;
 
+/** The deep (2026-12-06: "make it go deeper, all the way to deeper parts of the ocean where it gets
+ * darker"): mid-tunnel the road plunges another DROP m (a bump in lib/art/tracks/fiji.json, at AT,
+ * HALF m either side) into a trench whose floor falls FLOOR times as far. DARK: from how deep (m
+ * under the surface) the light starts to go, and by how deep it is all but black. */
+export const TRENCH = { AT: 7355, HALF: 820, DROP: 55, FLOOR: 1.3, DARK: [22, 62] as const };
+
+/** How far the trench has dropped at lap position s (m, 0 outside it). */
+export function trenchDrop(s: number): number {
+  const x = ((((s % LAP) + LAP) % LAP) - TRENCH.AT) / TRENCH.HALF;
+  return Math.abs(x) >= 1 ? 0 : (TRENCH.DROP * (1 + Math.cos(Math.PI * x))) / 2;
+}
+
+/** The sea floor's height at s (m): level, but for the trench. */
+export function floorAt(s: number): number {
+  return SEA_FLOOR - TRENCH.FLOOR * trenchDrop(s);
+}
+
+/** How dark the deep is, `depth` m under the surface: 0 in the light, 1 in the black. */
+export function darkAt(depth: number): number {
+  const [a, b] = TRENCH.DARK;
+  const k = Math.min(1, Math.max(0, (depth - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+}
+
+/** A creature of light in the dark (2026-12-06: "underwater jellyfish or animals made of
+ * phosphorescent light in the darkness"): where (s along, u across, depth m under the surface),
+ * which kind, its hue (0–1) and size (m). */
+export interface Glow {
+  s: number;
+  u: number;
+  depth: number;
+  kind: 'jelly' | 'string' | 'spark';
+  hue: number;
+  size: number;
+}
+
+/** A small hash, 0–1, the same everywhere. */
+function h01(a: number, b: number): number {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** How far creatures keep from the tube's side (m past the road's half) and from its roof (m). */
+export const GLOW_CLEAR = { SIDE: 8, ROOF: 4 };
+
+/** The creatures, through the dark part of the trench: on both sides of the tube and over it, more
+ * the deeper it goes. The road is `roadZ(s)` m high there. */
+export function glowsFor(roadZ: (s: number) => number, half: number): Glow[] {
+  const out: Glow[] = [];
+  const kinds: Glow['kind'][] = ['jelly', 'jelly', 'string', 'spark'];
+  for (let s = TRENCH.AT - TRENCH.HALF; s <= TRENCH.AT + TRENCH.HALF; s += 9) {
+    const i = Math.round(s);
+    const road = FIJI_SEA - roadZ(s);
+    if (darkAt(road) < 0.2 || h01(i, 1) > 0.25 + 0.6 * darkAt(road)) continue;
+    const kind = kinds[Math.floor(h01(i, 2) * kinds.length)];
+    const side = h01(i, 3) < 0.5 ? -1 : 1;
+    const over = h01(i, 4) < 0.25;
+    const u = over
+      ? (h01(i, 5) - 0.5) * half * 1.6
+      : side * (half + GLOW_CLEAR.SIDE + h01(i, 5) * 55);
+    // Over the tube: above its roof; aside: anywhere from near the floor to well up.
+    const top = road - TUBE.H - GLOW_CLEAR.ROOF;
+    const depth = over
+      ? Math.max(8, top - h01(i, 6) * 18)
+      : Math.min(FIJI_SEA - floorAt(s) - 4, Math.max(8, road - 10 + (h01(i, 6) - 0.5) * 40));
+    out.push({
+      s,
+      u,
+      depth,
+      kind,
+      hue: [0.5, 0.55, 0.82, 0.92, 0.33][Math.floor(h01(i, 7) * 5)],
+      size: kind === 'jelly' ? 1.2 + h01(i, 8) * 2.6 : 0.6 + h01(i, 8) * 1.2,
+    });
+  }
+  return out;
+}
+
 /** The stretch of each lap where the sea life is (m along it), round the road's time under water. */
 export const DEEP = { FROM: 5700, TO: 8750, LAP };
 

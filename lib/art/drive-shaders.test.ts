@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { backdropFragment, FIRE_VERTEX } from './drive-shaders';
+import { BACKDROP_FLOATS, backdropFragment, FIRE_VERTEX } from './drive-shaders';
 import { MESAS } from './salt-flat-game';
 
 describe('Drive shaders', () => {
@@ -22,5 +22,15 @@ describe('Drive shaders', () => {
 
   it('never takes atan(0, 0) at the flame tip (NaN there spreads through the bloom)', () => {
     expect(FIRE_VERTEX).toContain('atan(position.z, position.x + 1e-4)');
+  });
+});
+
+describe('the backdrop under Fiji’s sea (2026-12-06, the deep)', () => {
+  it('takes the floor under the camera and how dark the deep is, and never draws a floor behind it', () => {
+    expect(BACKDROP_FLOATS).toContain('uFloorY');
+    expect(BACKDROP_FLOATS).toContain('uDeep');
+    const f = backdropFragment('fiji', []);
+    expect(f).toContain('max(0.0, (uFloorY - uCamY) / d.y)');
+    expect(f).toContain('uDeep');
   });
 });
