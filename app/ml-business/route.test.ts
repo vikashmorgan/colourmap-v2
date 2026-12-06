@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { createClient, getUser } = vi.hoisted(() => {
+  const getUser = vi.fn();
+  const createClient = vi.fn(async () => ({ auth: { getUser } }));
+  return { createClient, getUser };
+});
+
+vi.mock('@/lib/supabase/server', () => ({ createClient }));
+
+import { GET } from './route';
+
+const request = () => new Request('http://localhost/ml-business');
+
+describe('/ml-business class page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sends a logged-out visitor to sign in and back to /ml-business', async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+
+    const response = await GET(request());
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost/login?next=%2Fml-business');
+  });
+
+  it('serves lessons 1 to 4 to a signed-in user, uncached', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'user-1' } } });
+
+    const response = await GET(request());
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.get('x-frame-options')).toBe('DENY');
+    expect(html).toContain('<title>ML for Business · School</title>');
+    // Lesson 1: framing the bank marketing problem, and the duration leak.
+    expect(html).toContain("{ n: 1, short: 'Framing'");
+    expect(html).toContain("id: 'duration'");
+    // Lesson 2: evaluate_pipeline() and the leak on pure noise.
+    expect(html).toContain("{ n: 2, short: 'Validation'");
+    expect(html).toContain('def evaluate_pipeline(X, y, model, k=5):');
+    // Lesson 3: costs, metrics by hand, ROC.
+    expect(html).toContain("{ n: 3, short: 'Metrics'");
+    // Lesson 4: the project, its eight sections and the defence.
+    expect(html).toContain("{ n: 4, short: 'The project'");
+    expect(html).toContain('def find_optimal_threshold(');
+    expect(html).toContain('def compute_expected_value(');
+    // Its own marks and notes, never the LLMs class's.
+    expect(html).toContain('mlb|');
+    expect(html).not.toMatch(/['`"]llms[|-]/);
+    // None of the LLMs class's per-session extras leak in.
+    expect(html).toContain('const STORY = {};');
+    expect(html).not.toContain('Cheat sheet</b>');
+    expect(html).toContain("location.pathname.startsWith('/ml-business')");
+  });
+});
