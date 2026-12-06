@@ -45,7 +45,7 @@ import { MIRROR } from '@/lib/art/mirror';
 const ATTACK_KEYS: Record<string, AttackId> = { '1': 'shark', '2': 'shot', '3': 'laser' };
 const ATTACK_LABELS: Record<AttackId, string> = { shark: '1', shot: '2', laser: '3' };
 
-import { ArsenalHud } from '@/components/drive/ArsenalHud';
+import { ArsenalHud, EdgeFlash } from '@/components/drive/ArsenalHud';
 import { BoostBar } from '@/components/drive/BoostBar';
 import { unlockMarsAudio } from '@/components/drive/mars-sound';
 import RaceIntro from '@/components/drive/RaceIntro';
@@ -730,6 +730,10 @@ export default function DriveGame() {
           )}
         </div>
       )}
+
+      {hud?.shocked ? (
+        <EdgeFlash count={hud.shocked} colour="rgba(90,190,255,0.6)" testId="drive-shocked" />
+      ) : null}
 
       {hud?.arsenal && !ring && !failed && (
         <ArsenalHud

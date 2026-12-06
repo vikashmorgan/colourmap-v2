@@ -4,7 +4,9 @@ import {
   boostStarted,
   COUNT_TONE,
   countdownTone,
+  DEEPER,
   DEFAULT_PREFS,
+  deeper,
   ENGINE_MAX,
   engineTone,
   finishFlourish,
@@ -183,5 +185,15 @@ describe('sound prefs', () => {
       masterGain({ muted: false, volume: 1 }) / 2,
     );
     expect(masterGain({ muted: false, volume: 1 })).toBeLessThanOrEqual(0.8);
+  });
+});
+
+describe('the trip goes deeper (2026-12-06: "psychedelic mode makes all sounds deeper")', () => {
+  it('drops the pitch and darkens the tone with the trip, not at all without it', () => {
+    expect(deeper()).toEqual({ pitch: 1, tone: 1 });
+    expect(deeper(1).pitch).toBeCloseTo(1 - DEEPER.PITCH, 5);
+    expect(deeper(1).tone).toBeCloseTo(1 - DEEPER.TONE, 5);
+    expect(deeper(0.5).pitch).toBeGreaterThan(deeper(1).pitch);
+    expect(deeper(3)).toEqual(deeper(1));
   });
 });

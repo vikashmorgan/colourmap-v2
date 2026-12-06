@@ -39,8 +39,14 @@ describe('Fiji’s psychedelic mode (docs/specs/drive-fiji.md, step 7)', () => {
     expect(most).toBeLessThan(TRIP_STEP);
   });
 
-  it('turns its hues slowly: well under a turn every ten seconds', () => {
-    expect(TRIP_LOOK.HUE_SPEED * 10).toBeLessThan(1);
+  it('sways its hues a little, never round, so the sunset stays (2026-12-06)', () => {
+    expect(TRIP_LOOK.HUE_SWAY).toBeLessThan(0.8);
     expect(TRIP_LOOK.RIPPLE).toBeLessThan(0.03);
+  });
+
+  it('takes a little colour out and exaggerates the sunset ("a bit more desaturated")', () => {
+    expect(TRIP_LOOK.DESATURATE).toBeGreaterThan(0);
+    expect(TRIP_LOOK.DESATURATE).toBeLessThan(0.5);
+    expect(TRIP_LOOK.SUNSET).toBeGreaterThan(0);
   });
 });

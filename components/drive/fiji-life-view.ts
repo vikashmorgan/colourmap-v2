@@ -7,6 +7,15 @@
 import * as THREE from 'three';
 import { islandsBetween } from '@/lib/art/fiji-islands';
 import {
+  FILM,
+  filmAmount,
+  hitsJelly,
+  JELLIES,
+  JELLY,
+  lapStartOf,
+  shockAmount,
+} from '@/lib/art/fiji-jelly';
+import {
   BIRDS,
   birdAt,
   birdLift,
@@ -31,11 +40,26 @@ export interface FijiLifeView {
   group: THREE.Group;
   /** u: the car's place across the road; throttle 0–1 (for the grid pots); racing: whether the
    * race has started (the pots wait for the car to drive through them). */
-  update(ox: number, oy: number, s: number, u: number, t: number, throttle: number): void;
+  update(
+    ox: number,
+    oy: number,
+    s: number,
+    u: number,
+    t: number,
+    throttle: number,
+    rise?: number,
+  ): void;
   /** How many pots have gone off this run (for tests and the HUD). */
   readonly fired: number;
-  /** How strong the psychedelic trip is now (0–1), for the engine's pass. */
+  /** How strong the psychedelic trip is now (0–1), for the engine's pass: a pink jellyfish hit. */
   readonly trip: number;
+  /** How strongly the old-film look is on (0–1): through a film ring. */
+  readonly film: number;
+  /** Counts that step each time: an electric jellyfish's shock, a ring of fire driven through. */
+  readonly shocks: number;
+  readonly surges: number;
+  /** How strong the shock's crackle is now (0–1). */
+  readonly shock: number;
   dispose(): void;
 }
 
@@ -140,7 +164,8 @@ export function buildFijiLifeView(track: Track): FijiLifeView {
   const bursts: { pot: number; at: number }[] = [];
   const spent = new Set<string>();
   let fired = 0;
-  // The rings of the trip: rainbow light, turning slowly through its hues.
+  // The rings of fire (2026-12-06: "the rainbow circles, make them circles of fire"): flames
+  // licking round the ring, white-hot at their roots, red at their tips; through one, a surge.
   const ringMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
@@ -152,15 +177,111 @@ void main() {
     fragmentShader: `
 uniform float uTime;
 varying vec2 vUv;
-vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y);
+}
 void main() {
-  gl_FragColor = vec4(hue(vUv.x + uTime * 0.05) * 1.6, 1.0);
+  float n = vn(vec2(vUv.x * 60.0, vUv.y * 3.0 - uTime * 4.0)) * 0.6
+    + vn(vec2(vUv.x * 140.0 + 7.0, vUv.y * 6.0 - uTime * 7.0)) * 0.4;
+  float flame = clamp(n * 1.3 - 0.15, 0.0, 1.0);
+  vec3 col = mix(vec3(0.55, 0.04, 0.0), vec3(1.0, 0.55, 0.08), flame);
+  col = mix(col, vec3(1.0, 0.95, 0.7), flame * flame * flame);
+  gl_FragColor = vec4(col * (1.3 + 1.6 * flame), 1.0);
 }`,
     toneMapped: false,
   });
+  // Their halo: a fatter, fainter torus of flame, flickering.
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1, 0.38, 0.06),
+    transparent: true,
+    opacity: 0.35,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
   const ringGeo = new THREE.TorusGeometry(RINGS.R, 0.55, 10, 72);
-  const rings = RINGS.AT.map(() => new THREE.Mesh(ringGeo, ringMat));
+  const haloGeo = new THREE.TorusGeometry(RINGS.R, 1.25, 10, 72);
+  const rings = RINGS.AT.map(() => {
+    const m = new THREE.Mesh(ringGeo, ringMat);
+    m.add(new THREE.Mesh(haloGeo, haloMat));
+    return m;
+  });
   for (const r of rings) group.add(r);
+  // The old-film rings (2026-12-06: "circles that get you into sepia, black and white, with darker
+  // edges"): a strip of film bent round, sepia with its sprocket holes, a little flicker.
+  const filmMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `
+uniform float uTime;
+varying vec2 vUv;
+void main() {
+  float holes = step(0.55, fract(vUv.x * 120.0)) * step(0.35, abs(fract(vUv.y * 2.0) - 0.5));
+  vec3 base = mix(vec3(0.78, 0.64, 0.44), vec3(0.95, 0.9, 0.8), 0.5 + 0.5 * sin(vUv.x * 600.0));
+  float flick = 0.9 + 0.1 * sin(uTime * 23.0) * sin(uTime * 7.0);
+  gl_FragColor = vec4(mix(base, vec3(0.08, 0.06, 0.05), holes) * 1.35 * flick, 1.0);
+}`,
+    toneMapped: false,
+  });
+  const filmGeo = new THREE.TorusGeometry(RINGS.R, 0.7, 4, 96);
+  filmGeo.scale(1, 1, 1.6);
+  const films = FILM.AT.map(() => new THREE.Mesh(filmGeo, filmMat));
+  for (const r of films) group.add(r);
+  // The jellyfish over the road: a glowing bell, a bright heart, trailing threads; pink ones start
+  // the trip, electric blue ones crackle and shock.
+  // Bodies and threads solid enough to read against the bright sunset; the hearts and the
+  // crackle glow.
+  const jellyMat = (opacity: number, glowing = false) =>
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity,
+      blending: glowing ? THREE.AdditiveBlending : THREE.NormalBlending,
+      depthWrite: false,
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    });
+  const jBellGeo = new THREE.SphereGeometry(JELLY.R, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const jDotGeo = new THREE.SphereGeometry(1, 10, 8);
+  const jThreadGeo = new THREE.CylinderGeometry(0.05, 0.015, 1, 4, 1, true);
+  jThreadGeo.translate(0, -0.5, 0);
+  const jMats = [jellyMat(0.72), jellyMat(1, true), jellyMat(0.7), jellyMat(0.95, true)];
+  const J_THREADS = 7;
+  const J_ARCS = 6;
+  const jBells = new THREE.InstancedMesh(jBellGeo, jMats[0], JELLIES.length);
+  const jHearts = new THREE.InstancedMesh(jDotGeo, jMats[1], JELLIES.length);
+  const jThreads = new THREE.InstancedMesh(jThreadGeo, jMats[2], JELLIES.length * J_THREADS);
+  const jArcs = new THREE.InstancedMesh(jThreadGeo, jMats[3], JELLIES.length * J_ARCS);
+  for (const [m, n] of [
+    [jBells, JELLIES.length],
+    [jHearts, JELLIES.length],
+    [jThreads, JELLIES.length * J_THREADS],
+    [jArcs, JELLIES.length * J_ARCS],
+  ] as const) {
+    m.frustumCulled = false;
+    m.count = 0;
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    group.add(m);
+  }
+  const PINK = new THREE.Color(1, 0.22, 0.62);
+  const PINK_HEART = new THREE.Color(1, 0.8, 0.95);
+  const VOLT = new THREE.Color(0.12, 0.55, 1);
+  const VOLT_HEART = new THREE.Color(0.85, 0.97, 1);
+  /** Jellyfish hit this run, by lap and index: gone for that lap. */
+  const popped = new Set<string>();
+  let filmAt = Number.NEGATIVE_INFINITY;
+  let shockAt = Number.NEGATIVE_INFINITY;
+  let film = 0;
+  let shock = 0;
+  let shocks = 0;
+  let surges = 0;
   let tripAt = Number.NEGATIVE_INFINITY;
   let lastS = Number.NaN;
   let trip = 0;
@@ -182,7 +303,19 @@ void main() {
     get fired() {
       return fired;
     },
-    update(ox, oy, s, u, t, throttle) {
+    get film() {
+      return film;
+    },
+    get shocks() {
+      return shocks;
+    },
+    get surges() {
+      return surges;
+    },
+    get shock() {
+      return shock;
+    },
+    update(ox, oy, s, u, t, throttle, rise = 0) {
       const lap = lapOf(s);
       const x = lapX(s);
       // The pots: shown round the start only.
@@ -323,14 +456,106 @@ void main() {
         put(p.x, p.y, heightAt(track, rs, 0) + RINGS.UP, ox, oy);
         r.position.copy(pv);
         r.rotation.set(0, frameAt(track, rs).h + Math.PI / 2, 0);
-        if (Number.isFinite(lastS) && throughRing(rs, lastS, s, u)) tripAt = t;
+        const halo = r.children[0] as THREE.Mesh;
+        halo.scale.setScalar(1 + 0.04 * Math.sin(t * 9 + i) + 0.03 * Math.sin(t * 23));
+        // A ring of fire: through it, a surge (no longer the trip: that's the jellyfish's now).
+        if (Number.isFinite(lastS) && throughRing(rs, lastS, s, u)) surges++;
       });
+      haloMat.opacity = 0.3 + 0.08 * Math.sin(t * 13) * Math.sin(t * 5.3);
+      // The film rings.
+      filmMat.uniforms.uTime.value = t;
+      FILM.AT.forEach((at, i) => {
+        const rs = lap * LAP + at;
+        const r = films[i];
+        r.visible = rs - s > -40 && rs - s < 1500;
+        if (!r.visible) return;
+        const p = pointAt(track, rs, 0);
+        put(p.x, p.y, heightAt(track, rs, 0) + RINGS.UP, ox, oy);
+        r.position.copy(pv);
+        r.rotation.set(0, frameAt(track, rs).h + Math.PI / 2, t * 0.4);
+        if (Number.isFinite(lastS) && throughRing(rs, lastS, s, u)) filmAt = t;
+      });
+      // The jellyfish: bob and pulse over the road; drive into one and it bursts.
+      const l0 = lapStartOf(s);
+      let jb = 0;
+      let jt = 0;
+      let ja = 0;
+      JELLIES.forEach((j, i) => {
+        const js = l0 + j.s;
+        const key = `${Math.round(l0)}:${i}`;
+        if (popped.has(key) || js - s < -30 || js - s > 900) return;
+        if (Number.isFinite(lastS) && hitsJelly(j, l0, s, u, rise)) {
+          popped.add(key);
+          if (j.kind === 'trip') tripAt = t;
+          else {
+            shockAt = t;
+            shocks++;
+          }
+          return;
+        }
+        const p = pointAt(track, js, j.u);
+        const pulse = Math.sin(t * 2.4 + i * 1.3);
+        const bob = 0.35 * Math.sin(t * 1.1 + i);
+        put(p.x, p.y, heightAt(track, js, j.u) + JELLY.UP + bob, ox, oy);
+        const bx = pv.x;
+        const by = pv.y;
+        const bz = pv.z;
+        const volt = j.kind === 'shock';
+        q.identity();
+        m4.compose(pv, q, sv.set(1 + 0.15 * pulse, 0.85 - 0.15 * pulse, 1 + 0.15 * pulse));
+        jBells.setMatrixAt(jb, m4);
+        jBells.setColorAt(jb, volt ? VOLT : PINK);
+        m4.compose(pv.set(bx, by + 0.25, bz), q, sv.setScalar(0.38));
+        jHearts.setMatrixAt(jb, m4);
+        jHearts.setColorAt(jb, volt ? VOLT_HEART : PINK_HEART);
+        jb++;
+        for (let k = 0; k < J_THREADS; k++) {
+          const a = (k / J_THREADS) * Math.PI * 2;
+          const len = 1.3 + 0.35 * Math.sin(t * 1.6 + k + i);
+          q.setFromAxisAngle(sv.set(Math.cos(a), 0, Math.sin(a)), 0.15 * Math.sin(t * 2 + k));
+          m4.compose(
+            pv.set(bx + Math.cos(a) * 0.8, by, bz + Math.sin(a) * 0.8),
+            q,
+            sv.set(1, len, 1),
+          );
+          jThreads.setMatrixAt(jt, m4);
+          jThreads.setColorAt(jt++, volt ? VOLT : PINK);
+        }
+        // The electric kind crackles: short bolts flicking out from it at random.
+        if (volt)
+          for (let k = 0; k < J_ARCS; k++) {
+            const seed = Math.floor(t * 14) + k * 31 + i * 7;
+            const r1 = Math.sin(seed * 12.9898) * 43758.5453;
+            const r2 = Math.sin(seed * 78.233) * 12345.678;
+            const fa = r1 - Math.floor(r1);
+            const fb = r2 - Math.floor(r2);
+            q.setFromEuler(new THREE.Euler(fa * Math.PI * 2, fb * Math.PI * 2, (fa + fb) * 3));
+            m4.compose(pv.set(bx, by, bz), q, sv.set(0.6, 1.2 + fa * 1.6, 0.6));
+            jArcs.setMatrixAt(ja, m4);
+            jArcs.setColorAt(ja++, VOLT_HEART);
+          }
+      });
+      for (const [m, n] of [
+        [jBells, jb],
+        [jHearts, jb],
+        [jThreads, jt],
+        [jArcs, ja],
+      ] as const) {
+        m.count = n;
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
       lastS = s;
       trip = tripAmount(t - tripAt);
+      film = filmAmount(t - filmAt);
+      shock = shockAmount(t - shockAt);
     },
     dispose() {
       for (const g of [bowlGeo, flameGeo, puffGeo, fishGeo, birdGeo]) g.dispose();
       ringGeo.dispose();
+      for (const g of [haloGeo, filmGeo, jBellGeo, jDotGeo, jThreadGeo]) g.dispose();
+      for (const m of [haloMat, filmMat, ...jMats]) m.dispose();
+      for (const m of [jBells, jHearts, jThreads, jArcs]) m.dispose();
       for (const m of [ringMat, glow, puffMat, bowlMat, flyMat, leapMat, birdMat]) m.dispose();
       for (const m of [bowls, flames, puffs, flyers, leapers, birds]) m.dispose();
     },

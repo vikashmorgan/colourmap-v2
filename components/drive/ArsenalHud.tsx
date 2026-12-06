@@ -219,6 +219,39 @@ export function Roller({ roll }: { roll: { arm: Arm; id: number } }) {
   );
 }
 
+/** A flash round the screen's edges each time `count` steps (a rival's laser, a jellyfish's shock). */
+export function EdgeFlash({
+  count,
+  colour,
+  testId,
+}: {
+  count: number;
+  colour: string;
+  testId: string;
+}) {
+  const [on, setOn] = useState(false);
+  const seen = useRef(count);
+  useEffect(() => {
+    if (count === seen.current) return;
+    seen.current = count;
+    setOn(true);
+    const id = setTimeout(() => setOn(false), 260);
+    return () => clearTimeout(id);
+  }, [count]);
+  if (!on) return null;
+  return (
+    <div
+      data-testid={testId}
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        boxShadow: `inset 0 0 120px ${colour}`,
+      }}
+    />
+  );
+}
+
 export function ArsenalHud({
   ammo,
   pick,

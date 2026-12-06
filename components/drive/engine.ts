@@ -124,6 +124,7 @@ import {
 } from '@/lib/art/drive-skill';
 import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
+import { SHOCK } from '@/lib/art/fiji-jelly';
 import { fijiObstacleSkin } from '@/lib/art/fiji-obstacles';
 import { darkAt, floorAt, SEA_FLOOR } from '@/lib/art/fiji-sea';
 import { easeLens, easeMask, gMask, lensBlur, speedEdge } from '@/lib/art/g-force';
@@ -319,6 +320,10 @@ export interface Hud {
   takedowns?: number | null;
   /** The boost bar: how full (0–1), and whether it ran dry and is refilling. */
   boost?: { level: number; dry: boolean };
+  /** Fiji: how strong the jellyfish trip is (0–1; its sounds go deeper), and a count of electric
+   * jellyfish shocks (a blue flash). */
+  trip?: number;
+  shocked?: number;
   /** The attacks (lib/art/arsenal.ts): ammo per power, the one picked, the last orb's win for the
    * roller, the shield's seconds left, a count that changes when a rival's laser hits you. */
   arsenal?: {
@@ -694,6 +699,14 @@ export class DriveEngine {
   private camModeI = 0;
   /** How far the vintage ring's old photograph has taken the picture (0..1). */
   private vintageMood = 0;
+  /** Fiji: the trip's strength now (for the sound), the film look's, the shock's; the counts last
+   * seen of shocks and fire-ring surges (lib/art/fiji-jelly.ts). */
+  private tripLevel = 0;
+  private filmLevel = 0;
+  private shockLevel = 0;
+  private shocksSeen = 0;
+  private surgesSeen = 0;
+  private shockedCount = 0;
   private hitAt = -99;
   private hitPower = 0;
   private scraping = false;
@@ -2006,6 +2019,42 @@ export class DriveEngine {
     }
   }
 
+  /** Fiji's jellyfish and rings (lib/art/fiji-jelly.ts): a ring of fire surges you; an electric
+   * jellyfish shocks you (a jolt off your speed, blue sparks, a drag while it crackles); a film
+   * ring turns the picture old. */
+  private fijiLife(life: NonNullable<TrackView['life']>, t: number, dt: number) {
+    const v = this.vehicle;
+    if (life.surges !== this.surgesSeen) {
+      this.surgesSeen = life.surges;
+      this.surgeAt = t;
+    }
+    if (life.shocks !== this.shocksSeen) {
+      this.shocksSeen = life.shocks;
+      this.shockedCount++;
+      v.vx *= 1 - SHOCK.SLOW;
+      v.vy *= 1 - SHOCK.SLOW;
+      this.pulse(0.7, t);
+      for (let i = 0; i < 70; i++)
+        this.sparks.emit(
+          v.x,
+          v.y,
+          v.z + 0.8,
+          (Math.random() - 0.5) * 14,
+          (Math.random() - 0.5) * 14,
+          1 + Math.random() * 6,
+          0.3 + Math.random() * 0.4,
+          0.2 + Math.random() * 0.25,
+        );
+    }
+    this.shockLevel = life.shock;
+    if (life.shock > 0) {
+      const k = 1 - SHOCK.DRAG * life.shock * dt;
+      v.vx *= k;
+      v.vy *= k;
+    }
+    this.filmLevel = life.film;
+  }
+
   /** Takes life from a racer (credited to you, for the takedown); at nothing it blows up and comes
    * back whole. */
   private hurtRival(rv: RivalRun, damage: number, t: number) {
@@ -2843,8 +2892,21 @@ export class DriveEngine {
         tv.update(ox, oy, this.s, t, w);
         tv.fiji?.update(ox, oy, this.s, t, this.cam.z);
         tv.volcano?.update(ox, oy, this.s, t, this.cam.z);
-        tv.life?.update(ox, oy, this.s, this.u, t, this.controls.throttle);
+        const vz = this.vehicle;
+        tv.life?.update(
+          ox,
+          oy,
+          this.s,
+          this.u,
+          t,
+          this.controls.throttle,
+          vz.z -
+            VEHICLES[vz.kind].hover -
+            heightAt(this.trackWorld.track, Math.max(0, this.s), this.u),
+        );
+        if (tv.life) this.fijiLife(tv.life, t, dt);
         const trip = tv.life?.trip ?? 0;
+        this.tripLevel = trip;
         this.tripPass.uniforms.uAmt.value = trip;
         this.tripPass.uniforms.uTime.value = t;
         this.tripPass.enabled = trip > 0.002;
@@ -3005,8 +3067,12 @@ export class DriveEngine {
     this.vintageMood = ease(this.vintageMood, old, VINTAGE_MOOD.RATE, dt);
     this.vintagePass.set(
       {
-        vintage: Math.max(mars ? 0.85 : 0, this.vintageMood * VINTAGE_MOOD.EDGES),
-        sepia: Math.max(fx.sepia, this.vintageMood * VINTAGE_MOOD.SEPIA),
+        vintage: Math.max(
+          mars ? 0.85 : 0,
+          this.vintageMood * VINTAGE_MOOD.EDGES,
+          this.filmLevel * VINTAGE_MOOD.EDGES * 1.2,
+        ),
+        sepia: Math.max(fx.sepia, this.vintageMood * VINTAGE_MOOD.SEPIA, this.filmLevel),
         glitch: fx.glitch,
         g: this.gLevel,
         lens: this.lensLevel,
@@ -3335,6 +3401,8 @@ export class DriveEngine {
       streak: this.crashesLive() && this.streak >= 2 ? this.streak : null,
       takedowns: this.takedowns > 0 ? this.takedowns : null,
       boost: { level: Math.round(this.tank.level * 50) / 50, dry: this.tank.dry },
+      trip: this.tripLevel > 0.01 ? Math.round(this.tripLevel * 100) / 100 : undefined,
+      shocked: this.shockedCount || undefined,
       arsenal: this.rivals.length
         ? {
             ammo: { ...this.arsenal.arsenal.ammo },
