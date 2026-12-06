@@ -1,0 +1,31 @@
+# ML for Business: the class page
+
+**Status:** Active
+**Date:** 2026-12-06
+**Route:** `/ml-business` (signed-in only; reached from School at `/school`, the grid and the life tree's Skills branch). Marks and notes go through `/api/coding/marks` and `/api/coding/notes`, under keys that start with `mlb|`.
+
+## Purpose
+
+Victor's study page for *ML for Business* (MSE-DIM01-8, Albert School × Politecnico di Milano): proving that a model is worth using, with the right metric, against a dumb baseline, for one business question. Asked for on 2026-12-06:
+
+> "yes a new class called ML for business"
+
+with the downloads sorted as "1 2 3 and 4 is project".
+
+## The page
+
+One self-contained file, `content/ml-business/index.html`, built on the LLMs page ([spec](llms-class.md)) and served the same way: one lesson at a time, cards, Practice with answers, the folded Summary, the notepad, Reflections, Focus and the timer. Its own storage (`mlb|` keys, `mlb-` local keys), so nothing mixes with the LLMs class.
+
+Left out for now, because they are keyed to the LLMs sessions: the story, the essentials, the picture, the charts, the exercise at a glance, the Cheat sheet tab and the slide-deck uploads (that folder holds the LLMs decks). Term peeks stay, without links to cards that do not exist here.
+
+The lessons, written in plain words from the handouts (the slides stay private):
+
+1. **Framing a business problem as an ML task.** The six-field task specification, the UCI Bank Marketing data (bank-full.csv, 45,211 clients, 11.7 % yes, `sep=";"`), column roles, the `duration` leak (ROC-AUC 0.90 with it, 0.76 without, on our run), the scikit-learn API end to end, and why 0.894 accuracy beside a 0.883 always-no baseline means little. The practice: `bank_framing.py`.
+2. **Validation without leaks: `evaluate_pipeline()`.** Train / validation / test, StratifiedKFold, mean ± std, `cross_validate`, everything inside a Pipeline, ColumnTransformer. The scaler leak on breast_cancer (none at k = 5) and the selection leak on pure noise (0.86 against 0.58, our run).
+3. **Measuring like the business: `fraud_metrics.py`.** Credit card fraud, €200 a miss and €5 a false alarm; sklearn's `[[TN, FP], [FN, TP]]`, total cost, precision, recall, F1 and F2 by hand, ROC and the operating point.
+4. **The project: the ML Evaluation Report.** From the *Final Project Overview* page: the repository, VS Code and venv setup, the eight sections with their code and due dates, the defence questions, the grading and the checklist.
+
+## Later
+
+- The session 4 lab (NordStream Telco churn) and later sessions, when wanted.
+- Charts (lesson charts rule: How to read it, The point) and the story, once the lessons settle.

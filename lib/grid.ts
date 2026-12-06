@@ -109,6 +109,12 @@ export const HUBS: Hub[] = [
       { href: '/pandas', label: 'Pandas', line: 'Load, select and filter tables', plain: true },
       { href: '/llms', label: 'LLMs', line: 'Train a model and measure its error', plain: true },
       {
+        href: '/ml-business',
+        label: 'ML for Business',
+        line: 'Prove a model is worth using',
+        plain: true,
+      },
+      {
         href: '/dreams-in-action',
         label: 'Dreams in Action',
         line: 'My ideas on going beyond this way of learning',
