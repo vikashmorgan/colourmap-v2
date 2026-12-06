@@ -460,6 +460,12 @@ that rolls and clicks: laser unlocked"; "each enemy has a life bar … until the
   within 9 m), dust shark (2; a fin that hunts the nearest racer ahead, 60), smoke trail (3; 3 s of
   cartoon puffs behind you that slow and wear down whoever drives through), force shield (2; a bubble
   for 6 s: rivals' lasers glance off, your bumps hit twice as hard).
+- **Smoke bomb** (2026-12-06: "a smoke bomb like the orange smoke bubbles from the pyres at the
+  start … it attacks someone in front of you, but then you have to pass through the smoke"): 2 a
+  grab; lobbed in an arc at the nearest racer ahead (within 420 m), it bursts on them: 30 life and
+  30 % of their speed off everyone within 9 m, then a cloud of orange cartoon bubbles hangs 7 s,
+  costing those in it 14 life and 55 % of their speed a second. You drive through it after them:
+  it slows you too, 25 % a second.
 - **HUD**: lower right, the powers held (symbol and count, the picked one lit), "5 lasers left", and
   the button "Press X to attack · Z to switch" (clickable). Hidden when you hold nothing.
 - **Life**: every rival has 100; lasers, shots, sharks, smoke, your Q/E push (30) and hard bumps

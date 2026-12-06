@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   ARM,
   ARMS,
+  BOMB,
   bumpDamage,
+  cloudPuff,
   EMPTY_ARSENAL,
   fire,
   grabs,
   grant,
   hurt,
+  inCloud,
   LASER,
   laserHit,
   nextArm,
@@ -24,7 +27,7 @@ import {
 
 describe('the arsenal (2026-12-06: "each attack power has its own symbol")', () => {
   it('has five powers, each named, coloured, with its ammo per grab', () => {
-    expect(ARMS).toEqual(['laser', 'shot', 'shark', 'smoke', 'shield']);
+    expect(ARMS).toEqual(['laser', 'shot', 'bomb', 'shark', 'smoke', 'shield']);
     expect(ARM.laser.grab).toBe(5);
     expect(ARM.shield.name).toBe('Force shield');
     for (const a of ARMS) expect(ARM[a].max).toBeGreaterThanOrEqual(ARM[a].grab);
@@ -141,5 +144,27 @@ describe('the hits ("lower their life bars until they explode")', () => {
     expect(rivalFires(-60, 1, 0.9)).toBe(false);
     expect(rivalFires(30, 0, 0.01)).toBe(false);
     expect(rivalFires(-60, 8, 0.01)).toBe(false);
+  });
+});
+
+describe('the smoke bomb ("a smoke bomb like the orange smoke bubbles from the pyres")', () => {
+  it('bursts into a cloud that billows out, hangs, cools and is gone', () => {
+    expect(ARM.bomb.name).toBe('Smoke bomb');
+    expect(inCloud(2, 3)).toBe(true);
+    expect(inCloud(BOMB.R + 1, 0)).toBe(false);
+    const early = cloudPuff(3, 0.3);
+    const late = cloudPuff(3, BOMB.CLOUD * 0.6);
+    expect(early).not.toBeNull();
+    expect(late).not.toBeNull();
+    expect(early!.heat).toBeGreaterThan(late!.heat);
+    expect(cloudPuff(3, BOMB.CLOUD + 0.1)).toBeNull();
+    for (let j = 0; j < BOMB.PUFFS; j++) {
+      const q = cloudPuff(j, 2);
+      if (q) expect(Math.hypot(q.a, q.c)).toBeLessThan(BOMB.R + 1);
+    }
+  });
+
+  it('slows you less than the rivals it was thrown at', () => {
+    expect(BOMB.YOU_SLOW).toBeLessThan(BOMB.SLOW);
   });
 });

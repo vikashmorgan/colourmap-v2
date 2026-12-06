@@ -9,12 +9,15 @@ import {
   ARM,
   type Arm,
   type Arsenal,
+  BOMB,
   bumpDamage,
+  cloudPuff,
   DAMAGE,
   EMPTY_ARSENAL,
   fire,
   grabs,
   grant,
+  inCloud,
   LASER,
   laserHit,
   nextArm,
@@ -44,11 +47,16 @@ export interface Racer {
 export interface ArsenalStep {
   hits: { i: number; damage: number }[];
   slow: number;
+  /** How much of your speed to take this frame (driving through your own bomb's cloud). */
+  drag: number;
   bursts: { x: number; y: number; z: number; power: number; colour: string }[];
 }
 
 interface Flight {
-  arm: 'shot' | 'shark';
+  arm: 'shot' | 'shark' | 'bomb';
+  /** A bomb's start (m along) and how far it was lobbed (m), for its arc. */
+  from?: number;
+  span?: number;
   s: number;
   u: number;
   speed: number;
@@ -84,6 +92,8 @@ export class ArsenalRun {
   private beams: Beam[] = [];
   private smokeUntil = -99;
   private lastPuff = -99;
+  /** Smoke bomb clouds hanging on the road: where, and when they burst. */
+  private clouds: { s: number; u: number; at: number }[] = [];
   private rolls = 0;
 
   reset() {
@@ -95,6 +105,7 @@ export class ArsenalRun {
     this.puffs = [];
     this.beams = [];
     this.smokeUntil = -99;
+    this.clouds = [];
   }
 
   shielded(t: number): boolean {
@@ -140,6 +151,19 @@ export class ArsenalRun {
         age: 0,
         target: -1,
       });
+    } else if (r.arm === 'bomb') {
+      const i = sharkTarget(targets.map((x) => ({ ...x, ds: x.ds <= BOMB.SEEK ? x.ds : 1e9 })));
+      const span = i >= 0 ? Math.max(20, targets[i].ds) : 120;
+      this.flights.push({
+        arm: 'bomb',
+        s: you.s + 2,
+        u: you.u,
+        speed: speed + BOMB.SPEED,
+        age: 0,
+        target: i,
+        from: you.s + 2,
+        span,
+      });
     } else if (r.arm === 'shark') {
       this.flights.push({
         arm: 'shark',
@@ -169,7 +193,7 @@ export class ArsenalRun {
     gap: (s: number) => boolean,
     draw: () => number = Math.random,
   ): ArsenalStep {
-    const out: ArsenalStep = { hits: [], slow: 0, bursts: [] };
+    const out: ArsenalStep = { hits: [], slow: 0, drag: 0, bursts: [] };
     // Orbs: drive through one, win a power.
     for (const o of orbsBetween(you.s - 10, you.s + 10, gap)) {
       const was = this.taken.get(o.k);
@@ -200,6 +224,26 @@ export class ArsenalRun {
         return f.age < SHARK.LIFE;
       }
       if (f.arm === 'shark') return f.age < SHARK.LIFE * 0.5;
+      if (f.arm === 'bomb') {
+        const tg = f.target >= 0 ? rivals[f.target] : undefined;
+        if (tg) f.u += Math.sign(tg.u - f.u) * Math.min(Math.abs(tg.u - f.u), 12 * dt);
+        const landed = tg
+          ? Math.abs(tg.s - f.s) < BOMB.NEAR && Math.abs(tg.u - f.u) < BOMB.NEAR
+          : f.s - (f.from ?? f.s) >= (f.span ?? 0);
+        if (landed || f.age >= BOMB.LIFE) {
+          rivals.forEach((r, i) => {
+            if (!inCloud(r.s - f.s, r.u - f.u)) return;
+            out.hits.push({ i, damage: DAMAGE.BOMB_HIT });
+            r.v.vx *= 1 - BOMB.JOLT;
+            r.v.vy *= 1 - BOMB.JOLT;
+          });
+          out.bursts.push({ ...at(f.s, f.u, 1), power: 0.3, colour: ARM.bomb.colour });
+          this.clouds.push({ s: f.s, u: f.u, at: t });
+          if (this.clouds.length > 6) this.clouds.shift();
+          return false;
+        }
+        return true;
+      }
       const near = rivals.some(
         (r) => Math.abs(r.s - f.s) < SHOT.NEAR && Math.abs(r.u - f.u) < SHOT.NEAR,
       );
@@ -229,6 +273,18 @@ export class ArsenalRun {
       r.v.vx *= k;
       r.v.vy *= k;
     });
+    // Smoke bomb clouds: rivals in one slow and lose life; you, driving through, slow a little.
+    this.clouds = this.clouds.filter((c) => t - c.at < BOMB.CLOUD);
+    for (const c of this.clouds) {
+      rivals.forEach((r, i) => {
+        if (!inCloud(r.s - c.s, r.u - c.u)) return;
+        out.hits.push({ i, damage: DAMAGE.BOMB * dt });
+        const k = 1 - BOMB.SLOW * dt;
+        r.v.vx *= k;
+        r.v.vy *= k;
+      });
+      if (inCloud(you.s - c.s, you.u - c.u)) out.drag = Math.max(out.drag, BOMB.YOU_SLOW * dt);
+    }
     // The rivals fire back.
     rivals.forEach((r) => {
       if (!rivalFires(r.s - you.s, r.u - you.u, draw() * (1 / dt))) return;
@@ -265,6 +321,8 @@ export class ArsenalRun {
       sharks: [],
       puffs: [],
       bars: [],
+      bombs: [],
+      cloud: [],
     };
     const at = (s: number, u: number, up: number) => {
       const p = pointAt(track, Math.max(0, s), u);
@@ -293,6 +351,11 @@ export class ArsenalRun {
       });
     }
     for (const fl of this.flights) {
+      if (fl.arm === 'bomb') {
+        const k = Math.min(1, (fl.s - (fl.from ?? fl.s)) / Math.max(1, fl.span ?? 1));
+        f.bombs.push(at(fl.s, fl.u, 1.2 + 4 * BOMB.ARC * k * (1 - k)));
+        continue;
+      }
       const p = at(fl.s, fl.u, fl.arm === 'shot' ? 1.2 : 0);
       if (fl.arm === 'shot') f.shots.push(p);
       else {
@@ -310,6 +373,26 @@ export class ArsenalRun {
         size: (0.9 + 1.6 * Math.min(1, k * 4)) * (0.8 + 0.4 * p.seed) * (1 - 0.6 * k * k),
         k,
       });
+    }
+    for (const c of this.clouds) {
+      if (Math.abs(c.s - you.s) > 600) continue;
+      const base = at(c.s, c.u, 0);
+      const p0 = pointAt(track, Math.max(0, c.s), c.u);
+      const p1 = pointAt(track, Math.max(0, c.s + 1), c.u);
+      const hx = p1.x - p0.x;
+      const hy = p1.y - p0.y;
+      const hl = Math.hypot(hx, hy) || 1;
+      for (let j = 0; j < BOMB.PUFFS; j++) {
+        const q = cloudPuff(j, t - c.at);
+        if (!q) continue;
+        f.cloud.push({
+          x: base.x + (hx * q.a - hy * q.c) / hl,
+          y: base.y + (hy * q.a + hx * q.c) / hl,
+          z: base.z + q.z,
+          size: q.size,
+          heat: q.heat,
+        });
+      }
     }
     if (this.shielded(t))
       f.shield = {

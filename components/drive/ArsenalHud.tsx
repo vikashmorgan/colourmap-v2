@@ -25,6 +25,7 @@ export interface ArsenalHudProps {
 export const AMMO_WORD: Record<Arm, [string, string]> = {
   laser: ['laser', 'lasers'],
   shot: ['explosion', 'explosions'],
+  bomb: ['smoke bomb', 'smoke bombs'],
   shark: ['dust shark', 'dust sharks'],
   smoke: ['smoke trail', 'smoke trails'],
   shield: ['shield', 'shields'],
@@ -63,6 +64,15 @@ export function ArmSymbol({ arm, size = 22 }: { arm: Arm; size?: number }) {
         <svg {...common}>
           <path d="M12 2.5l2.2 5.4 5.6-1.6-3.2 4.9 4.6 3.4-5.8.6.4 5.8-3.8-4.4-3.8 4.4.4-5.8-5.8-.6 4.6-3.4-3.2-4.9 5.6 1.6z" />
           <circle cx="12" cy="12" r="2.2" fill={c} />
+        </svg>
+      );
+    case 'bomb':
+      return (
+        <svg {...common}>
+          <circle cx="10" cy="14" r="6.5" />
+          <path d="M14.5 9.5l2.5-2.5" />
+          <path d="M17.5 4.5l1 1.5M20 6l-1.5.8M19.5 3l-.2 1.6" />
+          <circle cx="7.5" cy="12" r="1.3" fill={c} opacity={0.6} />
         </svg>
       );
     case 'shark':

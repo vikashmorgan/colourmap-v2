@@ -11,8 +11,8 @@
  * components/drive/ArsenalHud.tsx shows the ammo, the button and the roller; the engine wires it.
  */
 
-export type Arm = 'laser' | 'shot' | 'shark' | 'smoke' | 'shield';
-export const ARMS: readonly Arm[] = ['laser', 'shot', 'shark', 'smoke', 'shield'];
+export type Arm = 'laser' | 'shot' | 'bomb' | 'shark' | 'smoke' | 'shield';
+export const ARMS: readonly Arm[] = ['laser', 'shot', 'bomb', 'shark', 'smoke', 'shield'];
 
 export interface ArmSpec {
   /** As the HUD and the roller name it. */
@@ -29,6 +29,7 @@ export interface ArmSpec {
 export const ARM: Record<Arm, ArmSpec> = {
   laser: { name: 'Laser', grab: 5, max: 10, cooldown: 0.35, colour: '#4fe3ff' },
   shot: { name: 'Explosion', grab: 3, max: 6, cooldown: 0.8, colour: '#ffcf3a' },
+  bomb: { name: 'Smoke bomb', grab: 2, max: 4, cooldown: 1, colour: '#ff8a2a' },
   shark: { name: 'Dust shark', grab: 2, max: 4, cooldown: 1.2, colour: '#d9a46a' },
   smoke: { name: 'Smoke trail', grab: 3, max: 6, cooldown: 0.5, colour: '#f1e6ff' },
   shield: { name: 'Force shield', grab: 2, max: 4, cooldown: 0.5, colour: '#7fb8ff' },
@@ -42,6 +43,9 @@ export const DAMAGE = {
   SHARK: 60,
   /** Per second in your smoke. */
   SMOKE: 8,
+  /** Per second in a smoke bomb's cloud, and to all inside it when it bursts. */
+  BOMB: 14,
+  BOMB_HIT: 30,
   /** Your push move landing on one. */
   PUSH: 30,
   /** A bump: per m/s of closing speed. */
@@ -56,7 +60,7 @@ export interface Arsenal {
   firedAt: Record<Arm, number>;
 }
 
-const zero = (v: number) => ({ laser: v, shot: v, shark: v, smoke: v, shield: v });
+const zero = (v: number) => ({ laser: v, shot: v, bomb: v, shark: v, smoke: v, shield: v });
 
 export const EMPTY_ARSENAL: Arsenal = { ammo: zero(0), pick: null, firedAt: zero(-99) };
 
@@ -126,6 +130,7 @@ export function grabs(o: Orb, s: number, u: number): boolean {
 const WEIGHTS: [Arm, number][] = [
   ['laser', 3],
   ['shot', 3],
+  ['bomb', 2],
   ['shark', 2],
   ['smoke', 2],
   ['shield', 2],
@@ -187,6 +192,58 @@ export function laserHit(targets: readonly Target[]): number {
 /** The explosive shot: flies ahead along the road at SPEED m/s faster than you, bursts within NEAR
  * m of a racer or after LIFE s, and its blast takes life from all within RADIUS m. */
 export const SHOT = { SPEED: 90, NEAR: 4, LIFE: 3, RADIUS: 9 };
+
+/** The smoke bomb (2026-12-06: "a smoke bomb like the orange smoke bubbles from the pyres at the
+ * start; it attacks someone in front of you, but then you have to pass through the smoke"): lobbed
+ * at the nearest racer ahead within SEEK m, SPEED m/s faster than you on an arc ARC m high; it bursts
+ * on them (within NEAR m) or after LIFE s, into a cloud R m round that hangs CLOUD s. A rival in it
+ * loses DAMAGE.BOMB life a second and SLOW of its speed a second; you, driving through after,
+ * YOU_SLOW (less: you threw it). */
+export const BOMB = {
+  SEEK: 420,
+  SPEED: 75,
+  ARC: 9,
+  NEAR: 4,
+  LIFE: 4,
+  R: 9,
+  CLOUD: 7,
+  SLOW: 0.55,
+  YOU_SLOW: 0.25,
+  /** The share of speed the burst knocks off those it catches. */
+  JOLT: 0.3,
+  PUFFS: 48,
+};
+
+/** Whether (ds, du) m from a cloud's middle is inside it. */
+export function inCloud(ds: number, du: number): boolean {
+  return Math.hypot(ds, du) < BOMB.R;
+}
+
+/** Puff j of a bomb's cloud `tau` s after it burst: its offset from the middle (along, across, up,
+ * m), its size (m) and its heat (1 orange-yellow to 0 dark red), or null once gone. Like the start
+ * pyres' bursts, but it billows out and then hangs, thinning, for the cloud's life. */
+export function cloudPuff(
+  j: number,
+  tau: number,
+): { a: number; c: number; z: number; size: number; heat: number } | null {
+  const h = (n: number) => {
+    const x = Math.sin(j * 127.1 + n * 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const life = BOMB.CLOUD * (0.75 + 0.25 * h(1));
+  if (tau < 0 || tau > life) return null;
+  const k = tau / life;
+  const yaw = h(2) * Math.PI * 2;
+  const reach = BOMB.R * (0.25 + 0.75 * Math.sqrt(h(3)));
+  const out = reach * (1 - Math.exp(-tau * 3));
+  return {
+    a: Math.cos(yaw) * out + Math.sin(tau * 0.7 + j) * 0.4,
+    c: Math.sin(yaw) * out,
+    z: 0.6 + h(4) * 3.5 * (1 - Math.exp(-tau * 2)) + 0.25 * tau,
+    size: (1.1 + 1.6 * h(5)) * Math.min(1, tau * 5) * (1 - k * k * 0.7),
+    heat: Math.max(0, 1 - tau * 0.9) * 0.6 + 0.4 * (1 - k),
+  };
+}
 
 /** The dust shark: skims the road to the nearest racer ahead within SEEK m, SPEED m/s faster than
  * you, for at most LIFE s; it bites within BITE m. */
