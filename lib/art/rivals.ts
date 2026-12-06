@@ -104,8 +104,18 @@ export function rivalPick(r: Rival): PathPick {
   return { bypass: r.lane < 0, balcony: r.lane === most, side: r.lane === least };
 }
 
+/** How calmly the rivals race on a world: their throttle and catch-up pull scaled down, their boost
+ * kept for when they are far behind (2026-12-06, on Fiji: "make spaceships slower"). */
+export const CALM: Readonly<Record<string, number>> = { fiji: 0.72 };
+
+/** The calm for a world (1: full race pace). */
+export function calmOf(world: string): number {
+  return CALM[world] ?? 1;
+}
+
 /**
- * How a rival drives this frame. `gap` is its distance along the road ahead of you (m, + ahead).
+ * How a rival drives this frame. `gap` is its distance along the road ahead of you (m, + ahead);
+ * `calm` scales its pace (see CALM).
  */
 export function rivalControls(
   r: Rival,
@@ -115,6 +125,7 @@ export function rivalControls(
   t: number,
   gap: number,
   flying = false,
+  calm = 1,
 ): Controls {
   const half = track.def.half(Math.max(0, s));
   const c = autopilotControls(
@@ -134,6 +145,10 @@ export function rivalControls(
   } else if (gap < -CATCH.FROM) {
     throttle = 1;
     boost = 1;
+  }
+  if (calm < 1) {
+    throttle *= calm;
+    if (gap > -ELASTIC) boost = 0;
   }
   return { ...c, throttle, boost };
 }

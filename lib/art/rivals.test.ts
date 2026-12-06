@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import { FIRES } from './drive-design';
-import { bump, CATCH, catchUp, ELASTIC, placeOf, RIVALS, rivalControls, rivalHull } from './rivals';
+import {
+  bump,
+  CATCH,
+  calmOf,
+  catchUp,
+  ELASTIC,
+  placeOf,
+  RIVALS,
+  rivalControls,
+  rivalHull,
+} from './rivals';
 import { COAST, frameAt, makeTrack, pointAt } from './track';
 import { newVehicle } from './vehicle';
 
@@ -32,6 +42,22 @@ describe('the rivals', () => {
     expect(rivalControls(r, v, tr, 400, 0, -ELASTIC - 1).boost).toBe(1);
     expect(rivalControls(r, v, tr, 400, 0, -CATCH.FROM - 1).throttle).toBe(1);
     expect(pointAt(tr, 400, 0).x).toBeCloseTo(f.x);
+  });
+
+  it('race calmer on Fiji (2026-12-06: "make spaceships slower")', () => {
+    expect(calmOf('coast')).toBe(1);
+    const calm = calmOf('fiji');
+    expect(calm).toBeLessThan(0.85);
+    expect(calm).toBeGreaterThan(0.5);
+    const tr = makeTrack(COAST);
+    const f = frameAt(tr, 400);
+    const v = newVehicle('car', f.x, f.y, f.h);
+    const r = RIVALS[0];
+    const c = rivalControls(r, v, tr, 400, 0, 0, false, calm);
+    expect(c.throttle).toBeCloseTo(r.pace * calm);
+    expect(c.boost).toBe(0);
+    // Left far behind, it still comes back at you, more gently.
+    expect(rivalControls(r, v, tr, 400, 0, -ELASTIC - 1, false, calm).boost).toBe(1);
   });
 
   it('count your place, and bump instead of passing through', () => {

@@ -68,13 +68,10 @@ class AlphaMesh {
 }
 
 /** The glass road (2026-12-05: "make the track glass or something unique, but still visible, so
- * not completely transparent"): how much of what's under it shows through (1 - OPACITY), the
- * panels' length and the seams between them (m), the seams' faint light. */
+ * not completely transparent"): how much of what's under it shows through (1 - OPACITY). One
+ * clear sheet, no seams across it (2026-12-06: "no horizontal lines on the glass roads"). */
 export const FIJI_GLASS = {
   OPACITY: 0.7,
-  PANEL: 8,
-  SEAM: 0.16,
-  SEAM_COL: [0.45, 0.85, 0.9] as V3,
 };
 
 /** The road's deck as tinted glass: the sea and its coral show through it; the low
