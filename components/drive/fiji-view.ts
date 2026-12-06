@@ -76,11 +76,11 @@ export const FIJI_GLASS = {
 
 /** The road's deck as tinted glass: the sea and its coral show through it; the low
  * sun catches it in a bright streak. */
-export function fijiGlassMaterial(): THREE.Material {
+export function fijiGlassMaterial(opacity: number = FIJI_GLASS.OPACITY): THREE.Material {
   return new THREE.MeshPhongMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: FIJI_GLASS.OPACITY,
+    opacity,
     shininess: 90,
     specular: new THREE.Color(0.55, 0.6, 0.6),
     depthWrite: true,

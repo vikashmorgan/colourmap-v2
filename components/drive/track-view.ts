@@ -16,6 +16,14 @@ import { deepChamber } from '@/lib/art/chinatown-roads';
 import { CT_STOREY, CT_TALL_FLOORS, ctCellRect, ctWindows } from '@/lib/art/chinatown-street';
 import { VISTA, vistaAt, vistasBetween } from '@/lib/art/chinatown-vista';
 import type { WorldCfg } from '@/lib/art/drive-worlds';
+import {
+  GLASS_LINES,
+  type GlassStyle,
+  glassChunkStyle,
+  glassColour,
+  glassStyleAt,
+  TRAILS,
+} from '@/lib/art/fiji-glass';
 import { islandsBetween } from '@/lib/art/fiji-islands';
 import { landColour as fijiRoadColour, landChunk } from '@/lib/art/fiji-land';
 import { lavaChunk, onLava } from '@/lib/art/fiji-lava';
@@ -171,6 +179,10 @@ class Builder {
       return o;
     };
     for (const i of [0, 1, 2, 0, 2, 3]) this.vertex([a, b, c, d][i], n, col, at(i));
+  }
+  /** A quad with a colour at each corner (a, b, c, d). */
+  quadColours(a: V3, b: V3, c: V3, d: V3, n: V3, cols: [V3, V3, V3, V3]) {
+    for (const i of [0, 1, 2, 0, 2, 3]) this.vertex([a, b, c, d][i], n, cols[i]);
   }
   get empty() {
     return this.pos.length === 0;
@@ -428,6 +440,90 @@ function lavaMaterial(shared: Record<string, THREE.IUniform>): THREE.ShaderMater
   return m;
 }
 
+/** Light trails: comets of colour racing down the strip (phase in the vertex colour's r, g; which
+ * colour in b), each a bright head and a fading tail, two layers at different speeds. */
+function trailMaterial(shared: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  const c = (v: readonly number[]) => new THREE.Vector3(v[0], v[1], v[2]);
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: shared.uTime,
+      uRate: { value: TRAILS.SPEED / TRAILS.EVERY },
+      uCyan: { value: c(TRAILS.CYAN) },
+      uPink: { value: c(TRAILS.PINK) },
+    },
+    vertexShader: `
+      varying vec3 vC;
+      void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime; uniform float uRate; uniform vec3 uCyan; uniform vec3 uPink;
+      varying vec3 vC;
+      void main() {
+        float ph = atan(vC.r * 2.0 - 1.0, vC.g * 2.0 - 1.0) / 6.2831853;
+        float a = fract(ph - uTime * uRate);
+        float b = fract(ph * 2.0 + 0.37 - uTime * uRate * 1.35);
+        float head = pow(a, 10.0) + 0.7 * pow(b, 14.0);
+        vec3 col = mix(uCyan, uPink, step(0.5, vC.b));
+        gl_FragColor = vec4(col * (0.12 + 1.6 * head), 1.0);
+      }`,
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    side: THREE.DoubleSide,
+  });
+  m.userData.shared = true;
+  return m;
+}
+
+/** The island's dirt in fine detail, on top of its surface colours (lib/art/fiji-land.ts): a grain,
+ * scattered pebbles with a light top and a dark foot, wind ripples, damp darker patches and leaf
+ * specks; lit by the sun like the rest. */
+function dirtMaterial(): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDirtW;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvDirtW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vDirtW;
+        float dh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float dn(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(dh(i), dh(i + vec2(1, 0)), f.x), mix(dh(i + vec2(0, 1)), dh(i + vec2(1, 1)), f.x), f.y);
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          vec2 p = vDirtW.xz;
+          float grain = 0.86 + 0.16 * dn(p * 3.1) + 0.08 * dn(p * 11.0);
+          float damp = smoothstep(0.62, 0.8, dn(p * 0.09));
+          float ripple = 0.035 * sin(dot(p, vec2(2.3, 1.1)) + 5.0 * dn(p * 0.4));
+          vec2 cell = floor(p * 0.9); vec2 f = fract(p * 0.9);
+          vec2 at = vec2(dh(cell), dh(cell + 7.1)) * 0.6 + 0.2;
+          float r = 0.08 + 0.12 * dh(cell + 3.3);
+          float d = length(f - at);
+          float stone = step(0.55, dh(cell + 9.7)) * (1.0 - smoothstep(r * 0.8, r, d));
+          float lit = clamp((f.y - at.y) / r * 0.5 + 0.5, 0.0, 1.0);
+          float speck = step(0.985, dh(floor(p * 6.0)));
+          vec3 c = diffuseColor.rgb * (grain + ripple) * (1.0 - 0.28 * damp);
+          c = mix(c, diffuseColor.rgb * vec3(0.78, 0.76, 0.72) * (0.75 + 0.5 * lit), stone);
+          c = mix(c, vec3(0.08, 0.12, 0.04), speck * 0.6);
+          diffuseColor.rgb = c;
+        }`,
+      );
+  };
+  return m;
+}
+
 function groundColour(cfg: WorldCfg, s: number, u: number, half: number, snow: number): V3 {
   const out = Math.abs(u) - half;
   const n = smooth1(s / 9 + u * 0.13, 3) * 0.6 + smooth1(s / 3.1 + u * 0.7, 5) * 0.4;
@@ -438,8 +534,8 @@ function groundColour(cfg: WorldCfg, s: number, u: number, half: number, snow: n
     // "always able to tell they're on a road"). The glowing lines are laid on top (`markings`).
     const lane = FIJI.lane?.(Math.max(0, s)) ?? half;
     const shimmer = smooth1(s / 5.3 + u * 0.4, 9) * 0.5 + smooth1(s / 2.1 - u * 0.9, 13) * 0.5;
-    c = lin(0.5 + 0.06 * shimmer, 0.86 + 0.05 * shimmer, 0.9 + 0.04 * shimmer);
-    if (Math.abs(u) > lane) c = lin(0.9 + 0.04 * n, 0.8 + 0.04 * n, 0.68 + 0.03 * n);
+    // Three designs of glass along the lap (lib/art/fiji-glass.ts): lagoon, neon, pearl.
+    c = lin(...glassColour(glassStyleAt(s), s, u, lane, shimmer, n));
     // On the island the road is ground: sand, earth, the jungle's dark earth (lib/art/fiji-land.ts).
     const land = fijiRoadColour(s, u, n);
     if (land) c = lin(...land);
@@ -833,6 +929,14 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   /** Fiji's lava road (2026-12-06: "make the tracks lava in the volcano"). */
   const lavaMat = cfg.id === 'fiji' ? lavaMaterial(shared) : null;
+  /** Fiji's neon glass: light trails racing down its sides. */
+  const trailMat = cfg.id === 'fiji' ? trailMaterial(shared) : null;
+  /** …and its glass, darker and denser than the lagoon's, so the trails and lines stand out. */
+  const neonGlassMat = cfg.id === 'fiji' ? fijiGlassMaterial(0.92) : null;
+  /** The pearl glass: milkier than the lagoon's. */
+  const pearlGlassMat = cfg.id === 'fiji' ? fijiGlassMaterial(0.88) : null;
+  /** Fiji's island road: the dirt in fine detail (grain, pebbles, ripples, damp patches). */
+  const landMat = cfg.id === 'fiji' ? dirtMaterial() : null;
   /** The lake past the underpass's void: dark water, clear enough that what stands mirrored under
    * it (lake-city.ts) shows through. */
   const lakeMat = new THREE.MeshBasicMaterial({
@@ -941,8 +1045,10 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     s1: number,
     L: (s: number, u: number, h?: number) => V3,
     g: THREE.Group,
+    style?: GlassStyle,
   ) {
     const b = new Builder();
+    const cols = style ? GLASS_LINES[style] : lineCols;
     const lift = 0.05;
     const strip = (sa: number, sb: number, u: number, w: number, col: V3) =>
       b.quad(
@@ -959,17 +1065,61 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       // With runoff aprons the lines mark the main road; the apron's own edge gets a thin line.
       const lane = def.lane?.(s) ?? half;
       const edge = lane - 2.6;
-      strip(s, s + ROW, edge, 0.22, lineCols.edge);
-      strip(s, s + ROW, -edge, 0.22, lineCols.edge);
+      strip(s, s + ROW, edge, 0.22, cols.edge);
+      strip(s, s + ROW, -edge, 0.22, cols.edge);
       if (half > lane + 0.5)
-        for (const side of [1, -1]) strip(s, s + ROW, side * (half - 0.5), 0.1, lineCols.edge);
+        for (const side of [1, -1]) strip(s, s + ROW, side * (half - 0.5), 0.1, cols.edge);
       // Dashes 4 m long every 12 m.
       if (((s % 12) + 12) % 12 < 4) {
-        for (const f of [-1 / 3, 1 / 3]) strip(s, s + ROW, f * edge, 0.12, lineCols.dash);
+        for (const f of [-1 / 3, 1 / 3]) strip(s, s + ROW, f * edge, 0.12, cols.dash);
       }
     }
     const m = new THREE.Mesh(b.geometry(), lineMat);
     m.renderOrder = 3;
+    g.add(m);
+    if (style && GLASS_LINES[style].trails && trailMat) lightTrails(s0, s1, L, g, trailMat);
+  }
+
+  /** The neon glass's light trails: a strip down each side and one each side of the lane, whose
+   * vertex colours carry the phase along the road (sin, cos) and which colour, so the shader can
+   * send comets of light racing down them. */
+  function lightTrails(
+    s0: number,
+    s1: number,
+    L: (s: number, u: number, h?: number) => V3,
+    g: THREE.Group,
+    mat: THREE.Material,
+  ) {
+    const b = new Builder();
+    const ph = (s: number, hue: number): V3 => {
+      const a = (s / TRAILS.EVERY) * Math.PI * 2;
+      return [0.5 + 0.5 * Math.sin(a), 0.5 + 0.5 * Math.cos(a), hue];
+    };
+    for (let s = s0; s < s1 - 0.01; s += ROW) {
+      if (gapAt(s) || gapAt(s + ROW)) continue;
+      const half = def.half(s);
+      const lane = def.lane?.(s) ?? half;
+      const rows: [number, number, number][] = [
+        [half - 0.35, 0.14, 0],
+        [-(half - 0.35), 0.14, 0],
+        [lane - 1.2, 0.08, 1],
+        [-(lane - 1.2), 0.08, 1],
+      ];
+      for (const [u, w, hue] of rows) {
+        const ca = ph(s, hue);
+        const cb = ph(s + ROW, hue);
+        b.quadColours(
+          L(s, u - w, 0.08),
+          L(s + ROW, u - w, 0.08),
+          L(s + ROW, u + w, 0.08),
+          L(s, u + w, 0.08),
+          [0, 1, 0],
+          [ca, cb, cb, ca],
+        );
+      }
+    }
+    const m = new THREE.Mesh(b.geometry(), mat);
+    m.renderOrder = 4;
     g.add(m);
   }
 
@@ -1779,9 +1929,19 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     // Fiji's island: the chunk is solid ground, not glass.
     const onLand = cfg.id === 'fiji' && landChunk(s0);
     const lava = lavaMat !== null && lavaChunk(s0);
+    const glassMats: Partial<Record<GlassStyle, THREE.Material | null>> = {
+      neon: neonGlassMat,
+      pearl: pearlGlassMat,
+    };
     const gm = new THREE.Mesh(
       ground.geometry(),
-      lava && lavaMat ? lavaMat : onLand ? solidMat : groundMat,
+      lava && lavaMat
+        ? lavaMat
+        : onLand
+          ? (landMat ?? solidMat)
+          : cfg.id === 'fiji'
+            ? (glassMats[glassChunkStyle(s0)] ?? groundMat)
+            : groundMat,
     );
     gm.renderOrder = 2;
     g.add(gm);
@@ -1791,7 +1951,9 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       g.add(wm);
     }
     if (!glow.empty) g.add(new THREE.Mesh(glow.geometry(), lineMat));
-    if (night || (cfg.id === 'fiji' && !onLand && !lava)) markings(s0, s1, LR, g);
+    if (cfg.id === 'fiji') {
+      if (!onLand && !lava) markings(s0, s1, LR, g, glassChunkStyle(s0));
+    } else if (night) markings(s0, s1, LR, g);
     if (fijiMats)
       g.add(
         fijiChunk(def, s0, s1, ROW, LR, (s, u) => FIJI_SEA - hAt(s, u), fijiMats, {
