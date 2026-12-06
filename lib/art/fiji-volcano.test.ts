@@ -49,14 +49,17 @@ describe('Fiji’s volcano (docs/specs/drive-fiji.md, step 4)', () => {
       const h = heightAt(track, s, 0) - FIJI_SEA;
       expect(dist(s) + FIJI.half(s) + 20).toBeLessThan(coneRadius(h + 10));
     }
-    for (let s = 0; s < 7600; s += 10) expect(dist(s)).toBeGreaterThan(VOLCANO.BASE + 20);
+    for (let s = 0; s < ISLAND.TO - 60; s += 10) expect(dist(s)).toBeGreaterThan(VOLCANO.BASE + 20);
   });
 
   it('opens its wall where the road runs in and out, and only there', () => {
-    const road = [7900, 7960, 8950, 9000].map((s) => {
-      const p = pointAt(track, s, 0);
-      return { x: p.x, y: p.y, h: heightAt(track, s, 0) - FIJI_SEA };
-    });
+    const end = VOLCANO.SPIRAL.at + VOLCANO.SPIRAL.length;
+    const road = [VOLCANO.SPIRAL.at - 180, VOLCANO.SPIRAL.at - 120, end + 110, end + 160].map(
+      (s) => {
+        const p = pointAt(track, s, 0);
+        return { x: p.x, y: p.y, h: heightAt(track, s, 0) - FIJI_SEA };
+      },
+    );
     for (const p of road) expect(coneSolid(road, p.x, p.y, p.h + 5)).toBe(false);
     // Far round the cone from the road, it stands.
     expect(coneSolid(road, c.x - VOLCANO.BASE, c.y, 20)).toBe(true);

@@ -148,3 +148,20 @@ Each step is a PR with its lap test and a look in the browser.
    the way through a ring of the trip. They keep the game's danger bands; their cores wear their
    place (lib/art/fiji-obstacles.ts: sandstone, coral pink, dark basalt), through a skin the
    obstacles view now takes from any world.
+9. **The long lap** (M), done 2026-12-06 (asked: "make underwater tunnels much longer, an earthly
+   road for when you are on the island, and 3 tours of the inner volcano"; "some parts of the road
+   made of sand, some parts of earth, with a jungle part … and a longer segment for racing on
+   land"). The lap is now 14.76 km (a whole number of 120 m chunks).
+   - The tunnel: four -42 m bumps from 6.38 km, the road's waves stilled from 5.78 to 8.6 km
+     (`rise.still`, a new track-data field), so the road runs under the water for about 2.5 km
+     (6.0 to 8.5 km) on a flat floor 13 m down, deepest about 20 m where it dives in. Twice the
+     domes and schools, two more shark pairs. The deep stretch (DEEP) runs 5.7 to 8.75 km.
+   - The island: 8.43 to 10.93 km. Its road is ground, not glass (lib/art/fiji-land.ts): sand
+     out of the water (8.64 km), packed earth (8.88), the jungle's darker earth (9.48 to 10.44),
+     sand again to the lava jump, now at 10.97 km; ruts where the wheels run, each surface blending
+     into the next. A land chunk is drawn solid, without the glowing lane lines.
+   - The volcano: the spiral is a helix, three turns over 2,625 m (radius 135 m) from 11.35 km,
+     climbing 54 m steadily round them (`climb`, with the waves stilled), so each loop runs at
+     least 15 m over the last, then back down over 700 m (`descent`). The cone is bigger to hold
+     it: 330 m round at the sea, 90 m at the crater, 240 m high. The lava pool lies under the
+     jump (11.04 km); the lava rocks moved with the spiral (11.49 to 11.95 km).

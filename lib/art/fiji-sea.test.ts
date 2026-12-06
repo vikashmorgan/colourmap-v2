@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import { fishColour, SEA_CLEAR } from '@/components/drive/fiji-sea-view';
 import {
   clearOfDeck,
@@ -14,6 +13,7 @@ import {
   TUBE,
   tubeOn,
 } from '@/lib/art/fiji-sea';
+import { LAP } from '@/lib/art/fiji-volcano';
 import { FIJI, FIJI_SEA, makeTrackWorld } from '@/lib/art/track';
 
 const track = makeTrackWorld(FIJI).track;
@@ -22,7 +22,7 @@ describe('Fiji under the sea (docs/specs/drive-fiji.md, step 3)', () => {
   it('sinks the road deep under the water once a lap, in its deep stretch, and only there', () => {
     let deepest = 0;
     let tubed = 0;
-    for (let s = 0; s < 9000; s += 5) {
+    for (let s = 0; s < LAP; s += 5) {
       if (FIJI.gap?.(s)) continue;
       const d = roadDepth(track, s);
       if (d > 0) expect(inDeep(s)).not.toBeNull();

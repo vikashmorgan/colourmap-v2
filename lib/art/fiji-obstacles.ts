@@ -12,7 +12,7 @@ export type FijiRock = 'stone' | 'coral' | 'lava';
 
 /** Where each kind stands (lap m): coral from CORAL.FROM to CORAL.TO, lava from LAVA on, stone
  * elsewhere. */
-export const ROCK_ZONES = { CORAL: { FROM: 3000, TO: 4200 }, LAVA: 7800 };
+export const ROCK_ZONES = { CORAL: { FROM: 3000, TO: 4200 }, LAVA: 11120 };
 
 /** The cores' colours (sRGB): sandstone, coral pink, dark basalt. */
 export const ROCK_COLOUR: Record<FijiRock, number> = {

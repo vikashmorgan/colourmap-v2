@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-
 import { autopilotControls } from '@/lib/art/autopilot';
 import { WORLD_CFG } from '@/lib/art/drive-worlds';
 import { inDeep } from '@/lib/art/fiji-sea';
+import { LAP } from '@/lib/art/fiji-volcano';
 import {
   FIJI,
   FIJI_SEA,
@@ -20,13 +20,13 @@ const DOC = fiji as TrackData;
 
 describe('Fiji, the road (docs/specs/drive-fiji.md, step 1)', () => {
   it('passes its own checks', () => {
-    expect(validateTrackData(DOC, 9000)).toEqual([]);
+    expect(validateTrackData(DOC, LAP)).toEqual([]);
   });
 
   it('widens onto runoff aprons on the big bends, and only there', () => {
     let widest = 0;
     let narrowest = 99;
-    for (let s = 0; s < 9000; s += 5) {
+    for (let s = 0; s < LAP; s += 5) {
       const half = FIJI.half(s);
       expect(FIJI.lane?.(s)).toBe(DOC.half);
       expect(half).toBeGreaterThanOrEqual(DOC.half);
@@ -42,7 +42,7 @@ describe('Fiji, the road (docs/specs/drive-fiji.md, step 1)', () => {
   });
 
   it('keeps its barriers just past the apron, wherever the road is', () => {
-    for (let s = 0; s < 9000; s += 97) {
+    for (let s = 0; s < LAP; s += 97) {
       const w = FIJI.walls(s);
       expect(w.left?.u).toBeCloseTo(FIJI.half(s) + (DOC.barrier ?? 0), 9);
       expect(w.right?.u).toBeCloseTo(-(FIJI.half(s) + (DOC.barrier ?? 0)), 9);
@@ -53,7 +53,7 @@ describe('Fiji, the road (docs/specs/drive-fiji.md, step 1)', () => {
     const track = makeTrackWorld(FIJI).track;
     let low = 99;
     let high = -99;
-    for (let s = 0; s < 9000; s += 3) {
+    for (let s = 0; s < LAP; s += 3) {
       if (FIJI.gap?.(s) || inDeep(s, 200) !== null) continue;
       const over = heightAt(track, s, 0) - FIJI_SEA;
       low = Math.min(low, over);
@@ -68,7 +68,7 @@ describe('Fiji, the road (docs/specs/drive-fiji.md, step 1)', () => {
     expect(DOC.bank.max).toBeGreaterThanOrEqual(0.55);
     const track = makeTrackWorld(FIJI).track;
     let most = 0;
-    for (let s = 0; s < 9000; s += 5) most = Math.max(most, Math.abs(frameAt(track, s).bank));
+    for (let s = 0; s < LAP; s += 5) most = Math.max(most, Math.abs(frameAt(track, s).bank));
     expect(most).toBeGreaterThan(0.4);
   });
 
@@ -101,7 +101,7 @@ describe('Fiji, the lap test: the autopilot drives it clean, car and ship', () =
       let lost = 0;
       let slowest = 1e9;
       let worstOff = 0;
-      for (let i = 0; i < 60 * 150 && s < 9000; i++) {
+      for (let i = 0; i < 60 * 240 && s < LAP; i++) {
         const t = i / 60;
         tr.hint = s;
         const pick = { bypass: false, balcony: false, side: false };
@@ -119,10 +119,10 @@ describe('Fiji, the lap test: the autopilot drives it clean, car and ship', () =
         s = q.s;
       }
       expect(lost).toBe(0);
-      expect(s).toBeGreaterThan(9000);
+      expect(s).toBeGreaterThan(LAP);
       expect(slowest).toBeGreaterThan(35);
       expect(worstOff).toBeLessThan(2);
-      expect(gapAround(tr, 7700 + 70)).not.toBeNull();
+      expect(gapAround(tr, 10970 + 70)).not.toBeNull();
     }, 120_000);
   }
 });

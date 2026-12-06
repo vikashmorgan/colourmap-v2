@@ -17,6 +17,7 @@ import { CT_STOREY, CT_TALL_FLOORS, ctCellRect, ctWindows } from '@/lib/art/chin
 import { VISTA, vistaAt, vistasBetween } from '@/lib/art/chinatown-vista';
 import type { WorldCfg } from '@/lib/art/drive-worlds';
 import { islandsBetween } from '@/lib/art/fiji-islands';
+import { landColour as fijiRoadColour, landChunk } from '@/lib/art/fiji-land';
 import { edgeOverSea, islandFade, islandGround } from '@/lib/art/fiji-volcano';
 import { LAKE_CITY, lakeAnchor, lakeNear } from '@/lib/art/lake-city';
 import {
@@ -394,6 +395,9 @@ function groundColour(cfg: WorldCfg, s: number, u: number, half: number, snow: n
     const shimmer = smooth1(s / 5.3 + u * 0.4, 9) * 0.5 + smooth1(s / 2.1 - u * 0.9, 13) * 0.5;
     c = lin(0.5 + 0.06 * shimmer, 0.86 + 0.05 * shimmer, 0.9 + 0.04 * shimmer);
     if (Math.abs(u) > lane) c = lin(0.9 + 0.04 * n, 0.8 + 0.04 * n, 0.68 + 0.03 * n);
+    // On the island the road is ground: sand, earth, the jungle's dark earth (lib/art/fiji-land.ts).
+    const land = fijiRoadColour(s, u, n);
+    if (land) c = lin(...land);
   } else if (cfg.id === 'coast') {
     // Packed brown earth, darker ruts where the wheels run, clay at the lips, dry verge beyond.
     const rut = Math.max(
@@ -1723,7 +1727,9 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       }
       grid(ground, into ? face : face.map((r) => [...r].reverse()), fc);
     }
-    const gm = new THREE.Mesh(ground.geometry(), groundMat);
+    // Fiji's island: the chunk is solid ground, not glass.
+    const onLand = cfg.id === 'fiji' && landChunk(s0);
+    const gm = new THREE.Mesh(ground.geometry(), onLand ? solidMat : groundMat);
     gm.renderOrder = 2;
     g.add(gm);
     if (!water.empty) {
@@ -1732,7 +1738,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       g.add(wm);
     }
     if (!glow.empty) g.add(new THREE.Mesh(glow.geometry(), lineMat));
-    if (night || cfg.id === 'fiji') markings(s0, s1, LR, g);
+    if (night || (cfg.id === 'fiji' && !onLand)) markings(s0, s1, LR, g);
     if (fijiMats)
       g.add(
         fijiChunk(def, s0, s1, ROW, LR, (s, u) => FIJI_SEA - hAt(s, u), fijiMats, {

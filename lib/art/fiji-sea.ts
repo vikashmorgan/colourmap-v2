@@ -1,12 +1,14 @@
 /**
  * Drive: Fiji under the sea (docs/specs/drive-fiji.md, step 3, "Aquarium tunnel and Atlantis").
- * Past the third jump the road sinks under the water (the -30 m bump at 6380 m in
- * lib/art/tracks/fiji.json), up to 17 m down, in a glass tube. Round it: schools of fish, a few
+ * Past the third jump the road sinks under the water (four -30 m bumps from 6380 m in
+ * lib/art/tracks/fiji.json, a flat floor about 2 km long since 2026-12-06: "make underwater
+ * tunnels much longer"), in a glass tube. Round it: schools of fish, a few
  * sharks gliding wide, and the domes of Atlantis on the sea floor, lit from inside. Pure: where
  * things are; components/drive/fiji-sea-view.ts draws them.
  */
 
 import { deckGap } from './fiji-islands';
+import { LAP } from './fiji-volcano';
 import { FIJI_SEA, heightAt, pointAt, type Track } from './track';
 
 /** The tube: its roof's height over the road (m), the glowing ribs' spacing (m), and how far the
@@ -17,7 +19,7 @@ export const TUBE = { H: 9, RIB: 12, OUT: 3 };
 export const SEA_FLOOR = FIJI_SEA - 34;
 
 /** The stretch of each lap where the sea life is (m along it), round the road's time under water. */
-export const DEEP = { FROM: 5700, TO: 6800, LAP: 9000 };
+export const DEEP = { FROM: 5700, TO: 8750, LAP };
 
 /** How deep the road's middle is under the surface at s (m; negative: above it). */
 export function roadDepth(track: Track, s: number): number {
@@ -53,6 +55,12 @@ export const DOMES: readonly Dome[] = [
   { s: 6300, u: 85, r: 22 },
   { s: 6420, u: -80, r: 20 },
   { s: 6560, u: 140, r: 30 },
+  { s: 6800, u: -110, r: 32 },
+  { s: 7050, u: 95, r: 24 },
+  { s: 7320, u: -140, r: 44 },
+  { s: 7600, u: 125, r: 36 },
+  { s: 7880, u: -90, r: 22 },
+  { s: 8150, u: 105, r: 28 },
 ];
 
 /** A school of fish: its centre (s, u along and across, its depth under the surface), how wide it
@@ -78,6 +86,16 @@ export const SCHOOLS: readonly School[] = [
   { s: 6470, u: -40, depth: 12, r: 10, n: 40, speed: 4, hue: 0.62 },
   { s: 6100, u: -70, depth: 20, r: 26, n: 2, speed: 7, hue: 0, shark: true },
   { s: 6380, u: 64, depth: 18, r: 24, n: 2, speed: 6, hue: 0, shark: true },
+  // The tunnel's longer floor (2026-12-06).
+  { s: 6700, u: 40, depth: 14, r: 9, n: 40, speed: 5, hue: 0.45 },
+  { s: 6950, u: -38, depth: 18, r: 11, n: 46, speed: 4.5, hue: 0.15 },
+  { s: 7200, u: 41, depth: 20, r: 10, n: 44, speed: 5.5, hue: 0.7 },
+  { s: 7450, u: -42, depth: 16, r: 12, n: 50, speed: 4, hue: 0.9 },
+  { s: 7700, u: 39, depth: 22, r: 8, n: 34, speed: 6, hue: 0.25 },
+  { s: 7950, u: -40, depth: 15, r: 10, n: 40, speed: 5, hue: 0.58 },
+  { s: 8200, u: 38, depth: 12, r: 9, n: 38, speed: 4.5, hue: 0.05 },
+  { s: 7100, u: 72, depth: 20, r: 28, n: 2, speed: 7, hue: 0, shark: true },
+  { s: 7900, u: -66, depth: 19, r: 25, n: 3, speed: 6, hue: 0, shark: true },
 ];
 
 /** The most a fish strays from its school's circle (m): across, and up or down. */

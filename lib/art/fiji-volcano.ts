@@ -2,7 +2,7 @@
  * Drive: Fiji's island and volcano (docs/specs/drive-fiji.md, steps 4 and 5). Out of the
  * aquarium tunnel the road climbs a beach onto a jungle island (ISLAND), jumps from its end over
  * lava, and runs into the volcano: a hollow cone round the spiral (lib/art/tracks/fiji.json's
- * `spiral` at 8080 m), its central column of fire shooting up out of the crater. The volcano
+ * `spiral` at 11350 m: three rising turns), its central column of fire shooting up out of the crater. The volcano
  * erupts: smoke, lava bombs arcing over the road, glowing flows down its flanks. Pure: where
  * things are; components/drive/fiji-volcano-view.ts draws them.
  */
@@ -11,18 +11,18 @@ import { FIJI_SEA, heightAt, pointAt, type Track } from './track';
 import { spiralRadius } from './track-data';
 
 /** The lap (m): the island and volcano come round once in each. */
-export const LAP = 9000;
+export const LAP = 14760;
 
 /** The island's stretch of the lap (m along it): from the tunnel's mouth to the lava jump. */
-export const ISLAND = { FROM: 6480, TO: 7660, FADE: 70 };
+export const ISLAND = { FROM: 8430, TO: 10930, FADE: 70 };
 
 /** The spiral round the column (as in fiji.json), and the cone: its radius at the sea and at the
  * crater (m), and its height over the sea (m). */
 export const VOLCANO = {
-  SPIRAL: { at: 8080, length: 760, turns: 0.8, side: 'left' as const },
-  BASE: 240,
-  TOP: 70,
-  HIGH: 180,
+  SPIRAL: { at: 11350, length: 2625, turns: 3, side: 'left' as const, climb: 54, descent: 700 },
+  BASE: 330,
+  TOP: 90,
+  HIGH: 240,
   /** No cone within this far (m) of the road below its height + PORTAL_UP: the road's ways in
    * and out through the wall. */
   PORTAL: 26,
