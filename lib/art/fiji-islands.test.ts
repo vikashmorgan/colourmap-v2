@@ -77,6 +77,6 @@ describe('Fiji’s glass road (2026-12-05: "glass … but still visible, so not 
     expect(m.opacity).toBeGreaterThanOrEqual(0.55);
     expect(m.opacity).toBeLessThanOrEqual(0.85);
     expect(m.shininess).toBeGreaterThan(30);
-    expect(FIJI_GLASS.PANEL).toBeGreaterThan(FIJI_GLASS.SEAM * 10);
+    expect(Object.keys(FIJI_GLASS)).toEqual(['OPACITY']);
   });
 });

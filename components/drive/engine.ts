@@ -165,6 +165,7 @@ import { type RaceResult, raceResult } from '@/lib/art/race-result';
 import type { RadioMessage } from '@/lib/art/radio';
 import {
   bump,
+  calmOf,
   catchUp,
   placeOf,
   RIVALS,
@@ -1434,11 +1435,12 @@ export class DriveEngine {
     if (!this.trackWorld || this.rivals.length === 0) return;
     const tr = this.trackWorld.track;
     const sky = this.cfg.id === 'sky';
+    const calm = calmOf(this.cfg.id);
     if (speedOf(this.vehicle) > 2) this.rivalsGo = true;
     for (const rv of this.rivals) {
       if (!this.rivalsGo) break;
       tr.hint = rv.s;
-      const ctl = rivalControls(rv.r, rv.v, tr, rv.s, t, rv.s - this.s, sky);
+      const ctl = rivalControls(rv.r, rv.v, tr, rv.s, t, rv.s - this.s, sky, calm);
       const rev = stepVehicle(rv.v, { ...ctl, mode: this.design.mode }, dt, this.physics, t);
       // Only a racer you threw blows up on a wall: one catching up from far behind is pulled past
       // the top speed and meets walls at up to 37 m/s on its own (measured 2026-12-05), and those
@@ -1448,7 +1450,7 @@ export class DriveEngine {
         continue;
       }
       // Left behind, it comes back at you (lib/art/rivals.ts CATCH).
-      const pull = catchUp(rv.s - this.s) * dt;
+      const pull = catchUp(rv.s - this.s) * calm * dt;
       if (pull > 0) {
         rv.v.vx += Math.cos(rv.v.h) * pull;
         rv.v.vy += Math.sin(rv.v.h) * pull;
