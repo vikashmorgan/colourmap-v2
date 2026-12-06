@@ -45,6 +45,7 @@ import { MIRROR } from '@/lib/art/mirror';
 const ATTACK_KEYS: Record<string, AttackId> = { '1': 'shark', '2': 'shot', '3': 'laser' };
 const ATTACK_LABELS: Record<AttackId, string> = { shark: '1', shot: '2', laser: '3' };
 
+import { BoostBar } from '@/components/drive/BoostBar';
 import { unlockMarsAudio } from '@/components/drive/mars-sound';
 import RaceIntro from '@/components/drive/RaceIntro';
 import { FutureGauge, TimerGauge } from '@/components/drive/Speedometer';
@@ -614,6 +615,7 @@ export default function DriveGame() {
               )}
             </div>
           )}
+          {hud.boost && <BoostBar level={hud.boost.level} dry={hud.boost.dry} />}
           {(hud.time || hud.best) && (
             <div
               style={{

@@ -22,6 +22,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { BlastFlash, blastParticles } from '@/components/drive/blast';
 import { ObstaclesView } from '@/components/drive/obstacles-view';
 import { autopilotControls } from '@/lib/art/autopilot';
+import { FULL_TANK, stepTank, type Tank } from '@/lib/art/boost-tank';
 import { camMode, nextCamMode } from '@/lib/art/camera-modes';
 import {
   KRAKEN,
@@ -306,6 +307,8 @@ export interface Hud {
   streak?: number | null;
   /** Racers you shoved into a wall or an obstacle this run, from one up. */
   takedowns?: number | null;
+  /** The boost bar: how full (0–1), and whether it ran dry and is refilling. */
+  boost?: { level: number; dry: boolean };
 }
 
 export type Zone = 'undertown' | 'lake' | 'water-city';
@@ -775,6 +778,8 @@ export class DriveEngine {
   private gates: GatesView | null = null;
   private inventory: Inventory = EMPTY_INVENTORY;
   private boosterAt = -99;
+  /** The boost bar (lib/art/boost-tank.ts). */
+  private tank: Tank = FULL_TANK;
   private pickup: { p: Pickup; t: number } | null = null;
   /** The attack code's handlers, one per weapon (feature/mars-mission hooks in here). */
   private weaponHandlers = new Map<WeaponId, WeaponHandler>();
@@ -1375,6 +1380,7 @@ export class DriveEngine {
     this.straight.clear();
     this.surgeAt = -99;
     this.boosterAt = -99;
+    this.tank = FULL_TANK;
     this.inventory = EMPTY_INVENTORY;
     this.pickup = null;
     this.gates?.reset();
@@ -2249,7 +2255,7 @@ export class DriveEngine {
     if (this.stageNow >= 0 && this.stageNow < 8) this.stageNow += dt;
     this.stage.set(this.stageNow, this.sparkColour);
     const holding = this.intro !== null && !racing(this.intro);
-    const ctl =
+    const ctlIn =
       this.preview || holding
         ? NO_CONTROLS
         : this.autopilot
@@ -2264,6 +2270,13 @@ export class DriveEngine {
               ...(this.titleShot ? { boost: 2 as const } : {}),
             }
           : this.controls;
+    // Your boost draws on the bar (lib/art/boost-tank.ts); the autopilot's and the title shot's don't.
+    let ctl = ctlIn;
+    if (!this.preview && !this.autopilot) {
+      const r = stepTank(this.tank, ctlIn.boost, dt);
+      this.tank = r.tank;
+      if (r.boost !== ctlIn.boost) ctl = { ...ctlIn, boost: r.boost };
+    }
 
     if (!this.preview) {
       // A ring's surge and the weather's gusts push before the vehicle moves.
@@ -3180,6 +3193,7 @@ export class DriveEngine {
       zone: this.zone(),
       streak: this.crashesLive() && this.streak >= 2 ? this.streak : null,
       takedowns: this.takedowns > 0 ? this.takedowns : null,
+      boost: { level: Math.round(this.tank.level * 50) / 50, dry: this.tank.dry },
     };
     const key = JSON.stringify(hud);
     if (key === this.lastHud) return;
