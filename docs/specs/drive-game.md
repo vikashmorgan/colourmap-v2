@@ -443,6 +443,31 @@ under the speed (lib/art/boost-tank.ts, components/drive/BoostBar.tsx). A full b
 once 15 % is back (the bar dims and stripes meanwhile). Gate boosters, ring surges and the autopilot
 are free.
 
+## Attacks (2026-12-06)
+
+Asked: "add the attacks … each attack power has its own symbol, and a button that says press … to
+attack"; "5 lasers left"; "a force shield"; "a trail of smoke"; "grab the fire dots … a casino roller
+that rolls and clicks: laser unlocked"; "each enemy has a life bar … until they explode".
+
+- On every track with rivals (lib/art/arsenal.ts, components/drive/arsenal-run.ts, arsenal-view.ts,
+  ArsenalHud.tsx). Mars keeps its own Red Bastard attacks on 1–3.
+- **Fire orbs** float over the road every 520 m, at one of three places across; drive through one and
+  the roller spins its symbols at the top of the screen, clicking as it slows, and lands on
+  "Laser unlocked" (or Explosion, Dust shark, Smoke trail, Force shield). A taken orb is back in 25 s.
+  Gate weapon pickups feed the same arsenal when rivals are on.
+- **Powers**, each with its own symbol and ammo: laser (5 a grab; a beam that hits the nearest racer
+  in line ahead, 20 life), explosion (3; a shot that flies ahead and bursts near a racer, 45 to all
+  within 9 m), dust shark (2; a fin that hunts the nearest racer ahead, 60), smoke trail (3; 3 s of
+  cartoon puffs behind you that slow and wear down whoever drives through), force shield (2; a bubble
+  for 6 s: rivals' lasers glance off, your bumps hit twice as hard).
+- **HUD**: lower right, the powers held (symbol and count, the picked one lit), "5 lasers left", and
+  the button "Press X to attack · Z to switch" (clickable). Hidden when you hold nothing.
+- **Life**: every rival has 100; lasers, shots, sharks, smoke, your Q/E push (30) and hard bumps
+  (1.6 per m/s of closing speed) take it. A bar over a hurt rival, green to red; at 0 it explodes
+  in its colour and comes back whole a little behind (your takedown).
+- **They fire back**: a rival behind you, lined up within 140 m, now and then lasers you: a red
+  flash at the screen's edges and 18 % of your speed, unless shielded.
+
 ## Light and performance
 
 Mellow light: glows, no flashing (except a few Neon District signs). Repeating detail is scattered

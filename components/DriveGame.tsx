@@ -45,6 +45,7 @@ import { MIRROR } from '@/lib/art/mirror';
 const ATTACK_KEYS: Record<string, AttackId> = { '1': 'shark', '2': 'shot', '3': 'laser' };
 const ATTACK_LABELS: Record<AttackId, string> = { shark: '1', shot: '2', laser: '3' };
 
+import { ArsenalHud } from '@/components/drive/ArsenalHud';
 import { BoostBar } from '@/components/drive/BoostBar';
 import { unlockMarsAudio } from '@/components/drive/mars-sound';
 import RaceIntro from '@/components/drive/RaceIntro';
@@ -443,8 +444,12 @@ export default function DriveGame() {
         return;
       }
       if (k === 'x') {
-        // Fire a weapon charge from the gates (the attack code handles it).
-        engineRef.current?.fireWeapon();
+        // Fire the power picked (lib/art/arsenal.ts); with no rivals, a gate's weapon charge.
+        if (!engineRef.current?.fireArm()) engineRef.current?.fireWeapon();
+        return;
+      }
+      if (k === 'z') {
+        engineRef.current?.switchArm();
         return;
       }
       if ((k === 'q' || k === 'e') && worldRef.current !== 'sky') {
@@ -724,6 +729,14 @@ export default function DriveGame() {
             </div>
           )}
         </div>
+      )}
+
+      {hud?.arsenal && !ring && !failed && (
+        <ArsenalHud
+          {...hud.arsenal}
+          onFire={() => engineRef.current?.fireArm()}
+          onSwitch={() => engineRef.current?.switchArm()}
+        />
       )}
 
       {world === 'mars' && !ring && !failed && (

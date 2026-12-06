@@ -21,6 +21,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { BlastFlash, blastParticles } from '@/components/drive/blast';
 import { ObstaclesView } from '@/components/drive/obstacles-view';
+import { type Arm, DAMAGE, LIFE } from '@/lib/art/arsenal';
 import { autopilotControls } from '@/lib/art/autopilot';
 import { FULL_TANK, stepTank, type Tank } from '@/lib/art/boost-tank';
 import { camMode, nextCamMode } from '@/lib/art/camera-modes';
@@ -254,6 +255,8 @@ import {
   twistEntry,
   type Wreck,
 } from '@/lib/art/wreck';
+import { ArsenalRun } from './arsenal-run';
+import { buildArsenalView } from './arsenal-view';
 import { setRingMood } from './design-space';
 import { CAVERN } from './fiji-volcano-view';
 import { GatesView, tickGates } from './gates-view';
@@ -309,6 +312,15 @@ export interface Hud {
   takedowns?: number | null;
   /** The boost bar: how full (0–1), and whether it ran dry and is refilling. */
   boost?: { level: number; dry: boolean };
+  /** The attacks (lib/art/arsenal.ts): ammo per power, the one picked, the last orb's win for the
+   * roller, the shield's seconds left, a count that changes when a rival's laser hits you. */
+  arsenal?: {
+    ammo: Record<Arm, number>;
+    pick: Arm | null;
+    roll: { arm: Arm; id: number } | null;
+    shield: number;
+    zapped: number;
+  } | null;
 }
 
 export type Zone = 'undertown' | 'lake' | 'water-city';
@@ -568,6 +580,8 @@ interface RivalRun {
   u: number;
   view: VehicleView;
   shovedAt?: number;
+  /** Its life (lib/art/arsenal.ts LIFE): attacks, shoves and bumps wear it down; at 0 it blows up. */
+  life: number;
 }
 
 /** How high the body's middle stands over its base (m): a roll turns round it. */
@@ -778,6 +792,9 @@ export class DriveEngine {
   private gates: GatesView | null = null;
   private inventory: Inventory = EMPTY_INVENTORY;
   private boosterAt = -99;
+  /** The attacks on the rivals (components/drive/arsenal-run.ts) and their drawing. */
+  private arsenal = new ArsenalRun();
+  private arsenalView = buildArsenalView();
   /** The boost bar (lib/art/boost-tank.ts). */
   private tank: Tank = FULL_TANK;
   private pickup: { p: Pickup; t: number } | null = null;
@@ -970,6 +987,7 @@ export class DriveEngine {
     this.buildGantry();
     this.scene.add(this.gantry);
     this.scene.add(this.puffs.points);
+    this.scene.add(this.arsenalView.group);
     this.scene.add(this.sparks.points);
     this.scene.add(this.splash.points);
     (this.splash.material.uniforms.uColour.value as THREE.Color).setRGB(0.7, 0.85, 0.95);
@@ -1381,6 +1399,7 @@ export class DriveEngine {
     this.surgeAt = -99;
     this.boosterAt = -99;
     this.tank = FULL_TANK;
+    this.arsenal.reset();
     this.inventory = EMPTY_INVENTORY;
     this.pickup = null;
     this.gates?.reset();
@@ -1431,7 +1450,7 @@ export class DriveEngine {
         shipParts(this.design),
       );
       this.scene.add(view.group);
-      return { r, v, s, u, view };
+      return { r, v, s, u, view, life: LIFE };
     });
     tr.hint = this.s;
   }
@@ -1481,7 +1500,9 @@ export class DriveEngine {
       }
     }
     for (let i = 0; i < this.rivals.length; i++) {
-      bump(this.vehicle, this.rivals[i].v);
+      const rv = this.rivals[i];
+      const closing = Math.hypot(rv.v.vx - this.vehicle.vx, rv.v.vy - this.vehicle.vy);
+      if (bump(this.vehicle, rv.v)) this.hurtRival(rv, this.arsenal.bump(closing, t), t);
       for (let j = i + 1; j < this.rivals.length; j++) bump(this.rivals[i].v, this.rivals[j].v);
     }
     tr.hint = this.s;
@@ -1642,6 +1663,12 @@ export class DriveEngine {
     if (!g || !g.ready(k, t)) return;
     g.take(k, t);
     const p = pickupFor(k, g.styleOf(k));
+    // With rivals on, a weapon goes to the attacks; otherwise into the old inventory.
+    if (p !== 'booster' && this.rivals.length) {
+      this.arsenal.give(p as Arm);
+      this.pickup = { p, t };
+      return;
+    }
     const r = take(this.inventory, p);
     this.inventory = r.inv;
     if (r.boost) this.boosterAt = t;
@@ -1952,6 +1979,7 @@ export class DriveEngine {
       if (thrown === null) continue;
       rv.v.push = thrown;
       rv.shovedAt = t;
+      this.hurtRival(rv, DAMAGE.PUSH, t);
       v.push *= 0.25;
       this.pulse(0.5, t);
       const mx = (v.x + rv.v.x) / 2;
@@ -1969,6 +1997,95 @@ export class DriveEngine {
         );
       break;
     }
+  }
+
+  /** Takes life from a racer (credited to you, for the takedown); at nothing it blows up and comes
+   * back whole. */
+  private hurtRival(rv: RivalRun, damage: number, t: number) {
+    if (damage <= 0) return;
+    rv.life -= damage;
+    rv.shovedAt = t;
+    if (rv.life > 0) return;
+    rv.life = LIFE;
+    if (this.crashesLive()) this.rivalBlast(rv, t);
+  }
+
+  /** The racers as the attacks see them. */
+  private racers() {
+    return {
+      you: { s: this.s, u: this.u, v: this.vehicle },
+      rivals: this.rivals.map((rv) => ({ s: rv.s, u: rv.u, v: rv.v })),
+    };
+  }
+
+  /** The attacks' frame: orbs taken, shots and sharks flying, smoke, the rivals firing back. */
+  private stepArsenal(dt: number, t: number) {
+    const tw = this.trackWorld;
+    if (!tw || this.preview || !this.rivalsGo) return;
+    const { you, rivals } = this.racers();
+    const r = this.arsenal.step(dt, t, tw.track, you, rivals, (s) => !!tw.track.def.gap?.(s));
+    for (const h of r.hits) {
+      const rv = this.rivals[h.i];
+      if (rv) this.hurtRival(rv, h.damage, t);
+    }
+    if (r.slow > 0) {
+      this.vehicle.vx *= 1 - r.slow;
+      this.vehicle.vy *= 1 - r.slow;
+      this.pulse(0.4, t);
+    }
+    for (const b of r.bursts) {
+      (this.burstFx.material.uniforms.uColour.value as THREE.Color)
+        .set(b.colour)
+        .multiplyScalar(1.6);
+      blastParticles(
+        { hull: this.burstFx, fire: this.fireFx, sparks: this.sparks, smoke: this.smokeFx },
+        b.x,
+        b.y,
+        b.z,
+        0,
+        0,
+        b.power,
+      );
+      this.blastFlash.fire(b.x, b.y, b.z, t, b.power);
+    }
+  }
+
+  private drawArsenal(t: number, ox: number, oy: number) {
+    const tw = this.trackWorld;
+    if (!tw || this.preview || !this.rivals.length) {
+      this.arsenalView.group.visible = false;
+      return;
+    }
+    this.arsenalView.group.visible = true;
+    const { you, rivals } = this.racers();
+    const f = this.arsenal.frame(
+      t,
+      tw.track,
+      you,
+      rivals,
+      this.rivals.map((rv) => rv.life / LIFE),
+      (s) => !!tw.track.def.gap?.(s),
+    );
+    this.arsenalView.update(f, t, ox, oy, this.camera);
+  }
+
+  /** X: fires the power picked (lib/art/arsenal.ts). True if something fired. */
+  fireArm(): boolean {
+    const tw = this.trackWorld;
+    if (!tw || this.preview || !this.rivals.length) return false;
+    const { you, rivals } = this.racers();
+    const r = this.arsenal.fire(this.t, you, rivals);
+    if (!r) return false;
+    for (const h of r.hits) {
+      const rv = this.rivals[h.i];
+      if (rv) this.hurtRival(rv, h.damage, this.t);
+    }
+    return true;
+  }
+
+  /** Z: the next power held. */
+  switchArm() {
+    this.arsenal.switchArm();
   }
 
   /** A racer blown up (into a wall or an obstacle): its blast, in its own colour, and back on the
@@ -2430,6 +2547,7 @@ export class DriveEngine {
       }
       this.stepRivals(dt, t);
       this.pushRivals(t);
+      this.stepArsenal(dt, t);
       // Boosting (the turbo, a gate's booster, a ring's surge) rams Mars's enemies.
       this.marsRun?.step(
         dt,
@@ -2651,6 +2769,7 @@ export class DriveEngine {
     this.trails(t, w);
     for (const r of this.ribbons) r.update(ox, oy, t);
     this.lightWalls(t, ox, oy);
+    this.drawArsenal(t, ox, oy);
     this.marsView?.update(ox, oy, t);
     if (this.marsRun) {
       const m = this.marsRun.draw(ox, oy, t, dt, camera, this.size.w, this.size.h);
@@ -3194,6 +3313,15 @@ export class DriveEngine {
       streak: this.crashesLive() && this.streak >= 2 ? this.streak : null,
       takedowns: this.takedowns > 0 ? this.takedowns : null,
       boost: { level: Math.round(this.tank.level * 50) / 50, dry: this.tank.dry },
+      arsenal: this.rivals.length
+        ? {
+            ammo: { ...this.arsenal.arsenal.ammo },
+            pick: this.arsenal.arsenal.pick,
+            roll: this.arsenal.roll,
+            shield: Math.max(0, Math.ceil(this.arsenal.shieldUntil - t)),
+            zapped: this.arsenal.zapped,
+          }
+        : null,
     };
     const key = JSON.stringify(hud);
     if (key === this.lastHud) return;
