@@ -215,3 +215,19 @@ fire to the foot of its way down (lap 11 280–14 640 m) the road is a black-red
 cracks that crawl and pulse (no lane lines). Three seconds on it (not in the air) and the ship catches
 fire: a ball of flame and smoke round it for 20 s, dying over the last 3; leave the lava sooner and
 the heat drains off. Graphical only for now. Rules in lib/art/fiji-lava.ts.
+
+### 14. Three glass roads and a truer dirt road (2026-12-06)
+
+"Improve the dirt road esthetic and the blue track's; three different versions of the blue track, one
+more futuristic with light trails on the side … different designs in different blue segments."
+
+- **Lagoon** (the start, the tunnel, the last stretch home): the pale aqua glass as before.
+- **Neon** (lap 1.8–3.96 km, and 10.92–11.28 km before the volcano): dense deep-indigo glass, cyan edge
+  lines, magenta dashes, and light trails, comets of cyan down both sides and pink beside the lane,
+  racing ahead at 70 m/s.
+- **Pearl** (3.96–5.64 km): milky mother-of-pearl glass washed with drifting pink, aqua and lilac
+  bands, gold edge lines.
+- **Dirt**: the island's sand, earth and jungle earth get fine grain, scattered pebbles lit on top,
+  wind ripples and damp darker patches, lit by the sun.
+
+Where each design runs: lib/art/fiji-glass.ts.
