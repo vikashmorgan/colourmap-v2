@@ -21,6 +21,11 @@ const BANDS = [0.3, 0.58, 0.86] as const;
 const BAND_H = 0.22;
 /** One breath (s). */
 const BREATH = 2.4;
+/** The pylon's own dark gloss, the core's colour unless a world skins it. */
+const CORE = 0x120a0c;
+
+/** A world's skin for its obstacles: each core's colour (the bands stay the danger red). */
+export type ObstacleSkin = (o: Obstacle) => THREE.ColorRepresentation;
 
 export class ObstaclesView {
   group = new THREE.Group();
@@ -31,15 +36,18 @@ export class ObstaclesView {
   private q = new THREE.Quaternion();
   private p = new THREE.Vector3();
   private k = new THREE.Vector3();
+  private c = new THREE.Color();
 
   constructor() {
     const core = new THREE.CylinderGeometry(0.82, 1, 1, 18, 1);
     core.translate(0, 0.5, 0);
     this.cores = new THREE.InstancedMesh(
       core,
-      new THREE.MeshStandardMaterial({ color: 0x120a0c, metalness: 0.7, roughness: 0.28 }),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.28 }),
       MAX,
     );
+    // The core's colour per pylon (white material × instance colour: the dark gloss by default).
+    this.cores.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
     // A band is a short ring a hair proud of the core; the cap is the same at the top.
     const band = new THREE.CylinderGeometry(1.04, 1.04, 1, 18, 1, true);
     band.translate(0, 0.5, 0);
@@ -57,7 +65,14 @@ export class ObstaclesView {
   }
 
   /** Draws the obstacles in `list` on track `tr`, relative to the floating origin (ox, oy). */
-  update(tr: Track | null, list: readonly Obstacle[], ox: number, oy: number, t: number) {
+  update(
+    tr: Track | null,
+    list: readonly Obstacle[],
+    ox: number,
+    oy: number,
+    t: number,
+    skin?: ObstacleSkin,
+  ) {
     const n = tr ? Math.min(MAX, list.length) : 0;
     let lights = 0;
     for (let i = 0; i < n; i++) {
@@ -69,6 +84,7 @@ export class ObstaclesView {
       this.k.set(o.r, o.h, o.r);
       this.m.compose(this.p, this.q, this.k);
       this.cores.setMatrixAt(i, this.m);
+      this.cores.setColorAt(i, this.c.set(skin ? skin(o) : CORE));
       for (const b of [...BANDS, 1]) {
         const tall = b === 1 ? 0.08 : BAND_H;
         this.p.set(at.x - ox, base + o.h * b - tall / 2, -(at.y - oy));
@@ -80,6 +96,7 @@ export class ObstaclesView {
     this.cores.count = n;
     this.light.count = lights;
     this.cores.instanceMatrix.needsUpdate = true;
+    if (this.cores.instanceColor) this.cores.instanceColor.needsUpdate = true;
     this.light.instanceMatrix.needsUpdate = true;
     const breath = 0.8 + 0.2 * Math.sin((t * Math.PI * 2) / BREATH);
     this.lightMat.color.set(OBSTACLE_COLOUR).multiplyScalar(GLOW * breath);

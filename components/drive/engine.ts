@@ -122,6 +122,7 @@ import {
 } from '@/lib/art/drive-skill';
 import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
+import { fijiObstacleSkin } from '@/lib/art/fiji-obstacles';
 import { easeLens, easeMask, gMask, lensBlur, speedEdge } from '@/lib/art/g-force';
 import { newShiftWatch, ringFor, watchShift } from '@/lib/art/gear-rings';
 import { MARS_TERRAIN, marsHeight } from '@/lib/art/mars';
@@ -2653,6 +2654,7 @@ export class DriveEngine {
       ox,
       oy,
       t,
+      this.cfg.id === 'fiji' ? fijiObstacleSkin : undefined,
     );
     this.splash.update(dt, ox, oy);
     this.splash.material.uniforms.uScale.value = this.puffs.material.uniforms.uScale.value;

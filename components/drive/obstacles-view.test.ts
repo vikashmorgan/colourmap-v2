@@ -35,4 +35,21 @@ describe('the obstacles as you see them', () => {
     expect(Math.min(...seen)).toBeGreaterThan(0.6 * Math.max(...seen));
     view.dispose();
   });
+
+  it('keeps the dark gloss unless a world skins the cores; the bands stay red (Fiji, 2026-12-05)', () => {
+    const tr = makeTrack(NEON_TRACK);
+    const view = new ObstaclesView();
+    const list = NEON_TRACK.obstacles?.(1500, 2000) ?? [];
+    const cores = view.group.children[0] as THREE.InstancedMesh;
+    const c = new THREE.Color();
+    view.update(tr, list, 0, 0, 0);
+    cores.getColorAt(0, c);
+    expect(c.getHex()).toBe(new THREE.Color(0x120a0c).getHex());
+    view.update(tr, list, 0, 0, 0, () => 0xb89a78);
+    cores.getColorAt(0, c);
+    expect(c.getHex()).toBe(new THREE.Color(0xb89a78).getHex());
+    const mat = (view.group.children[1] as THREE.InstancedMesh).material as THREE.MeshBasicMaterial;
+    expect(mat.color.r).toBeGreaterThan(mat.color.b);
+    view.dispose();
+  });
 });

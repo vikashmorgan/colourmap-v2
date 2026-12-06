@@ -675,7 +675,7 @@ engine's `meetObstacles` / `startCrash` / `stepCrash`.
   head-on at 25 m/s or more. Walls and barriers flow as before. Slower than that, a hit is a bump
   that keeps 40 % of your speed and nudges you clear. Each obstacle is a dark glossy pylon (1.3 m
   radius, 4 m tall) with three hot red bands and a cap (`#ff4632`). One danger colour across the
-  game, breathing slowly over 2.4 s, never blinking.
+  game, breathing slowly over 2.4 s, never blinking. A world may skin the cores to its place (Fiji since 2026-12-05: sandstone, coral, basalt); the bands and cap stay the danger red.
 - **The crash:** the world slows to 0.3× for a breath (0.12 game s, then eases back), the hull bursts
   into sparks in its own colour with smoke and the track's sparks, the G mask pulses, and 1.4 game s
   after the hit (about 1.7 s to watch) you are back 40 m behind, on the centre line, at 60 % of your
