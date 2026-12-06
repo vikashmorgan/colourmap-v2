@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-
 import {
   fijiIsland,
   fijiMaterials,
@@ -8,16 +7,17 @@ import {
   shadowShift,
 } from '@/components/drive/fiji-view';
 import { deckGap, ISLES, islandIn, islandsBetween } from '@/lib/art/fiji-islands';
+import { LAP } from '@/lib/art/fiji-volcano';
 import { FIJI, FIJI_SEA, makeTrackWorld } from '@/lib/art/track';
 
 const track = makeTrackWorld(FIJI).track;
 
 describe('Fiji’s islands (docs/specs/drive-fiji.md, step 2)', () => {
-  const lap = islandsBetween(track, 0, 9000);
+  const lap = islandsBetween(track, 0, LAP);
 
   it('stand out on the sea, a good few a lap, on both sides', () => {
     expect(lap.length).toBeGreaterThanOrEqual(8);
-    expect(lap.length).toBeLessThanOrEqual(Math.ceil(9000 / ISLES.EVERY));
+    expect(lap.length).toBeLessThanOrEqual(Math.ceil(LAP / ISLES.EVERY));
     for (const isle of lap) {
       expect(isle.r).toBeGreaterThanOrEqual(ISLES.MIN_R);
       expect(isle.r).toBeLessThanOrEqual(ISLES.MAX_R);
@@ -35,7 +35,7 @@ describe('Fiji’s islands (docs/specs/drive-fiji.md, step 2)', () => {
   });
 
   it('are the same whichever stretch you ask for, in order, each once', () => {
-    const halves = [...islandsBetween(track, 0, 4321), ...islandsBetween(track, 4321, 9000)];
+    const halves = [...islandsBetween(track, 0, 4321), ...islandsBetween(track, 4321, LAP)];
     expect(halves.map((i) => i.seed)).toEqual(lap.map((i) => i.seed));
     for (let i = 1; i < lap.length; i++) expect(lap[i].s).toBeGreaterThan(lap[i - 1].s);
     expect(islandIn(track, 3)).toBe(islandIn(track, 3));

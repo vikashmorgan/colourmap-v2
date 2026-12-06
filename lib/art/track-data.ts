@@ -47,13 +47,17 @@ export type Feature =
   | { kind: 'dive'; at: number; length: number; depth: number; hold: number; every?: number }
   /** Fiji's volcano (2026-12-05: "the track spirals round the volcano's central column of fire"):
    * one steady bend through `turns` of a circle over `length` m, eased in and out over SPIRAL_EASE
-   * m, the waves stilled for it. Its middle stands `spiralRadius` m to that side. */
+   * m, the waves stilled for it. Its middle stands `spiralRadius` m to that side. With `climb` it
+   * is a helix (2026-12-06: "3 tours of the inner volcano"): it rises `climb` m steadily round its
+   * turns, so each loop runs over the last, then comes back down over `descent` m past its end. */
   | {
       kind: 'spiral';
       at: number;
       length: number;
       turns: number;
       side: 'left' | 'right';
+      climb?: number;
+      descent?: number;
       every?: number;
     }
   /** The secret high road: a deck along the top of the curled wall of a banked bend (2026-11-22). */
@@ -120,7 +124,15 @@ export interface TrackData {
    * keyframes [s, 1/radius], linear between, added to the waves. */
   curve: { waves?: Wave[]; keys?: [number, number][] };
   /** The rises. Bumps repeat every `every` metres (or once, if not given); waves run on. */
-  rise: { waves?: Wave[]; bumps?: Bump[]; every?: number; keys?: [number, number][] };
+  /** `still`: stretches of each `every` (m) where the waves are stilled, eased in and out over
+   * JUMP.EASE m (2026-12-06: Fiji's long tunnel keeps a flat floor under the water). */
+  rise: {
+    waves?: Wave[];
+    bumps?: Bump[];
+    every?: number;
+    keys?: [number, number][];
+    still?: { from: number; to: number }[];
+  };
   /** Half the road's width (m). */
   half: number;
   /** Height of the lip at the edges (m). */
@@ -294,6 +306,33 @@ export function spiralRadius(sp: Pick<Spiral, 'length' | 'turns' | 'side'>): num
   return 1 / Math.abs(spiralK(sp));
 }
 
+/** How far past its end a spiral's climb comes back down (m; 0 without a climb). */
+export function spiralDescent(sp: Pick<Spiral, 'climb' | 'descent'>): number {
+  return sp.climb ? (sp.descent ?? 600) : 0;
+}
+
+/** How high a helix has lifted the road x m into it (m): a steady climb over its length, eased in
+ * and out over SPIRAL_EASE m, then a smooth way back down over its descent. */
+export function spiralRise(sp: Pick<Spiral, 'length' | 'climb' | 'descent'>, x: number): number {
+  const c = sp.climb ?? 0;
+  if (!c || x <= 0) return 0;
+  const L = sp.length;
+  const E = SPIRAL_EASE;
+  // A ramp eased at both ends: its slope rises smoothly over E, holds, and falls over E.
+  const slope = c / (L - E);
+  const ramp = (t: number): number => {
+    if (t <= E) return (slope * t * t * t * (1 - t / (2 * E))) / (E * E);
+    if (t >= L) return c;
+    if (t >= L - E) return c - ramp(L - t);
+    return slope * (t - E / 2);
+  };
+  if (x <= L) return ramp(x);
+  const D = spiralDescent(sp);
+  if (x >= L + D) return 0;
+  const k = (x - L) / D;
+  return c * (1 - k * k * (3 - 2 * k));
+}
+
 /** The spiral's own bend x m into it. */
 export function spiralBend(sp: Spiral, x: number): number {
   if (x <= 0 || x >= sp.length) return 0;
@@ -408,7 +447,17 @@ export function compileTrack(d: TrackData): TrackDef {
       const p = every ? ((s % every) + every) % every : s;
       let e = 0;
       for (const b of rb) e += bumpAt(p, b.at, b.height, b.width);
-      for (const w of rw) e += w.amp * Math.sin((TAU * s) / w.period + (w.phase ?? 0));
+      let waves = 0;
+      for (const w of rw) waves += w.amp * Math.sin((TAU * s) / w.period + (w.phase ?? 0));
+      for (const st of d.rise.still ?? []) waves *= straightAt(st, p);
+      // A helix stills the road's rise and fall for its climb and its way down.
+      for (const sp of spirals) {
+        if (!sp.climb) continue;
+        const x = jumpLocal(sp, s);
+        waves *= straightAt({ from: 0, to: sp.length + spiralDescent(sp) }, x);
+        e += spiralRise(sp, x);
+      }
+      e += waves;
       if (rk) e += keysAt(rk, s);
       for (const j of jumps) e += jumpRise(jumpLocal(j, s), j.length, j.down);
       for (const dv of dives) e += diveRise(jumpLocal(dv, s), dv);
@@ -596,6 +645,9 @@ export function validateTrackData(d: unknown, span = 6000): string[] {
   }
   if (t.rise?.every !== undefined && (!num(t.rise.every) || t.rise.every <= 0))
     out.push('rise.every must be positive');
+  for (const st of t.rise?.still ?? [])
+    if (!st || !num(st.from) || !num(st.to) || st.to <= st.from)
+      out.push('a stilled stretch needs from before to');
   for (const keys of [t.curve?.keys, t.rise?.keys]) {
     if (keys === undefined) continue;
     if (!Array.isArray(keys) || keys.length === 0) out.push('keys must be a list of [s, value]');
@@ -632,12 +684,16 @@ export function validateTrackData(d: unknown, span = 6000): string[] {
         !num(f.length) ||
         !num(f.turns) ||
         f.length < 300 ||
-        f.length > 2000 ||
+        f.length > 3200 ||
         f.turns <= 0 ||
-        f.turns > 1.5 ||
-        (f.side !== 'left' && f.side !== 'right'))
+        f.turns > 3.5 ||
+        (f.side !== 'left' && f.side !== 'right') ||
+        (f.climb !== undefined && (!num(f.climb) || f.climb < 0 || f.climb > 80)) ||
+        (f.descent !== undefined && (!num(f.descent) || f.descent < 200 || f.descent > 1500)))
     )
-      out.push('a spiral needs at, a length of 300 m to 2 km, up to 1.5 turns, and a side');
+      out.push(
+        'a spiral needs at, a length of 300 m to 3.2 km, up to 3.5 turns, a side, a climb up to 80 m and a descent of 200 m to 1.5 km',
+      );
     if (
       f.kind === 'dive' &&
       (!num(f.at) ||

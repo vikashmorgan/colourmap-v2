@@ -82,7 +82,7 @@ export function gridFlame(throttle: number): number {
 }
 
 /** Where the open sea is: no island, no tunnel, no volcano (lap m). */
-export const OPEN = { TO: 7600 };
+export const OPEN = { TO: 10870 };
 
 /** Whether s is over open sea (`over` m above it: the fish glide on the water beside and below the
  * road, seen from as high as it runs over the sea). */

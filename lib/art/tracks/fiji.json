@@ -18,10 +18,13 @@
       { "at": 2360, "height": 2.2, "width": 26 },
       { "at": 2420, "height": 2.2, "width": 26 },
       { "at": 2480, "height": 2.2, "width": 26 },
-      { "at": 6380, "height": -30, "width": 650 },
-      { "at": 8460, "height": 16, "width": 380 }
+      { "at": 6380, "height": -42, "width": 650 },
+      { "at": 7030, "height": -42, "width": 650 },
+      { "at": 7680, "height": -42, "width": 650 },
+      { "at": 8330, "height": -42, "width": 650 }
     ],
-    "every": 9000
+    "every": 14760,
+    "still": [{ "from": 5780, "to": 8600 }]
   },
   "half": 15,
   "lip": 0.4,
@@ -32,24 +35,33 @@
   "features": [
     { "kind": "gate", "every": 1000 },
     { "kind": "straight", "from": -200, "to": 160 },
-    { "kind": "jump", "at": 1500, "length": 70, "every": 9000, "down": 5 },
-    { "kind": "jump", "at": 3200, "length": 110, "every": 9000 },
-    { "kind": "dive", "at": 4300, "length": 500, "depth": 8, "hold": 400, "every": 9000 },
-    { "kind": "jump", "at": 5600, "length": 90, "every": 9000, "down": 8 },
-    { "kind": "jump", "at": 7700, "length": 140, "every": 9000 },
-    { "kind": "spiral", "at": 8080, "length": 760, "turns": 0.8, "side": "left", "every": 9000 },
-    { "kind": "obstacle", "at": 1730, "u": [-7], "every": 9000, "r": 1.3, "h": 6 },
-    { "kind": "obstacle", "at": 1780, "u": [6], "every": 9000, "r": 1.3, "h": 6 },
-    { "kind": "obstacle", "at": 1860, "u": [-5, 8], "every": 9000, "r": 1.3, "h": 6 },
-    { "kind": "obstacle", "at": 1950, "u": [0], "every": 9000, "r": 1.3, "h": 6 },
-    { "kind": "obstacle", "at": 3480, "u": [-10, 10], "every": 9000, "r": 1.8, "h": 2.4 },
-    { "kind": "obstacle", "at": 3570, "u": [-3], "every": 9000, "r": 1.8, "h": 2.4 },
-    { "kind": "obstacle", "at": 3690, "u": [9], "every": 9000, "r": 1.8, "h": 2.4 },
-    { "kind": "obstacle", "at": 8220, "u": [-8], "every": 9000, "r": 1.8, "h": 3 },
-    { "kind": "obstacle", "at": 8330, "u": [7], "every": 9000, "r": 1.8, "h": 3 },
-    { "kind": "obstacle", "at": 8400, "u": [-3, 12], "every": 9000, "r": 1.8, "h": 3 },
-    { "kind": "obstacle", "at": 8560, "u": [-12, 5], "every": 9000, "r": 1.8, "h": 3 },
-    { "kind": "obstacle", "at": 8680, "u": [0], "every": 9000, "r": 1.8, "h": 3 }
+    { "kind": "jump", "at": 1500, "length": 70, "every": 14760, "down": 5 },
+    { "kind": "jump", "at": 3200, "length": 110, "every": 14760 },
+    { "kind": "dive", "at": 4300, "length": 500, "depth": 8, "hold": 400, "every": 14760 },
+    { "kind": "jump", "at": 5600, "length": 90, "every": 14760, "down": 8 },
+    { "kind": "jump", "at": 10970, "length": 140, "every": 14760 },
+    {
+      "kind": "spiral",
+      "at": 11350,
+      "length": 2625,
+      "turns": 3,
+      "side": "left",
+      "every": 14760,
+      "climb": 54,
+      "descent": 700
+    },
+    { "kind": "obstacle", "at": 1730, "u": [-7], "every": 14760, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 1780, "u": [6], "every": 14760, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 1860, "u": [-5, 8], "every": 14760, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 1950, "u": [0], "every": 14760, "r": 1.3, "h": 6 },
+    { "kind": "obstacle", "at": 3480, "u": [-10, 10], "every": 14760, "r": 1.8, "h": 2.4 },
+    { "kind": "obstacle", "at": 3570, "u": [-3], "every": 14760, "r": 1.8, "h": 2.4 },
+    { "kind": "obstacle", "at": 3690, "u": [9], "every": 14760, "r": 1.8, "h": 2.4 },
+    { "kind": "obstacle", "at": 11490, "u": [-8], "every": 14760, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 11600, "u": [7], "every": 14760, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 11670, "u": [-3, 12], "every": 14760, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 11830, "u": [-12, 5], "every": 14760, "r": 1.8, "h": 3 },
+    { "kind": "obstacle", "at": 11950, "u": [0], "every": 14760, "r": 1.8, "h": 3 }
   ],
-  "lap": 9000
+  "lap": 14760
 }

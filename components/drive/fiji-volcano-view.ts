@@ -71,7 +71,7 @@ export const CAVERN = {
   /** The lava pool under the lava jump (m round). */
   POOL_R: 110,
   /** Where along the lap the lava jump's middle is (m). */
-  POOL_AT: 7770,
+  POOL_AT: 11040,
 };
 
 /** How far inside the cone a point h m over the sea, d m from its middle, is: 0 outside the wall,
@@ -180,7 +180,7 @@ function smokeTexture(): THREE.DataTexture {
 /** The road's points through lap `lap`'s volcano, for cutting the ways in and out. */
 function roadThrough(track: Track, lap: number): { x: number; y: number; h: number }[] {
   const out: { x: number; y: number; h: number }[] = [];
-  for (let s = lap * LAP + 7600; s <= lap * LAP + 9300; s += 6) {
+  for (let s = lap * LAP + 10870; s <= (lap + 1) * LAP + 300; s += 6) {
     if (track.def.gap?.(s)) continue;
     const p = pointAt(track, s, 0);
     out.push({ x: p.x, y: p.y, h: heightAt(track, s, 0) - FIJI_SEA });

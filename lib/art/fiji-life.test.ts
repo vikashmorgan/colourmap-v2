@@ -17,7 +17,7 @@ import {
   pots,
 } from '@/lib/art/fiji-life';
 import { inDeep } from '@/lib/art/fiji-sea';
-import { islandFade } from '@/lib/art/fiji-volcano';
+import { islandFade, LAP } from '@/lib/art/fiji-volcano';
 import { FIJI, FIJI_SEA, heightAt, makeTrackWorld } from '@/lib/art/track';
 
 const track = makeTrackWorld(FIJI).track;
@@ -80,7 +80,7 @@ describe('Fiji’s fish (step 6)', () => {
     expect(openSea(7000, 20)).toBe(false);
     expect(openSea(6100, -15)).toBe(false);
     expect(openSea(8400, 30)).toBe(false);
-    for (let s = 0; s < 9000; s += 50)
+    for (let s = 0; s < LAP; s += 50)
       if (openSea(s, 10)) {
         expect(islandFade(s)).toBe(0);
         expect(inDeep(s, 120)).toBeNull();

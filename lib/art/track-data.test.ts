@@ -41,6 +41,8 @@ import {
   diveRise,
   JUMP,
   jumpRise,
+  spiralDescent,
+  spiralRise,
   type TrackData,
   trackOutline,
   validateTrackData,
@@ -827,5 +829,41 @@ describe('downslope landings (2026-11-23)', () => {
       features: [{ kind: 'jump', at: 500, length: 80, down: 90 }],
     };
     expect(validateTrackData(bad).join(' ')).toMatch(/downslope/);
+  });
+});
+
+describe('a helix (2026-12-06: "3 tours of the inner volcano")', () => {
+  const sp = { length: 2625, climb: 54, descent: 700 };
+  it('climbs steadily round its turns, smoothly, and comes back down past its end', () => {
+    expect(spiralRise(sp, 0)).toBe(0);
+    expect(spiralRise(sp, sp.length)).toBeCloseTo(54);
+    expect(spiralRise(sp, sp.length + sp.descent)).toBe(0);
+    expect(spiralRise(sp, sp.length / 2)).toBeCloseTo(27, 0);
+    let last = 0;
+    for (let x = 1; x <= sp.length; x += 1) {
+      const r = spiralRise(sp, x);
+      expect(r).toBeGreaterThanOrEqual(last - 1e-9);
+      expect(r - last).toBeLessThan(0.03);
+      last = r;
+    }
+    expect(spiralRise({ length: 760 }, 300)).toBe(0);
+    expect(spiralDescent({})).toBe(0);
+  });
+  it('is checked: a climb up to 80 m, a descent of 200 m to 1.5 km', () => {
+    const base = { kind: 'spiral', at: 100, length: 2625, turns: 3, side: 'left' };
+    const doc = (f: object) => ({
+      id: 'x',
+      curve: {},
+      rise: {},
+      half: 10,
+      lip: 0,
+      bank: { speed: 50, max: 0.3 },
+      terrain: null,
+      features: [f],
+    });
+    expect(validateTrackData(doc({ ...base, climb: 54, descent: 700 }))).toEqual([]);
+    expect(validateTrackData(doc({ ...base, climb: 90 })).length).toBeGreaterThan(0);
+    expect(validateTrackData(doc({ ...base, climb: 20, descent: 50 })).length).toBeGreaterThan(0);
+    expect(validateTrackData(doc({ ...base, turns: 4 })).length).toBeGreaterThan(0);
   });
 });
