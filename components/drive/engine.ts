@@ -125,6 +125,7 @@ import {
 import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
 import { SHOCK } from '@/lib/art/fiji-jelly';
+import { type Burn, burning, COLD, onLava, stepBurn } from '@/lib/art/fiji-lava';
 import { fijiObstacleSkin } from '@/lib/art/fiji-obstacles';
 import { darkAt, floorAt, SEA_FLOOR } from '@/lib/art/fiji-sea';
 import { easeLens, easeMask, gMask, lensBlur, speedEdge } from '@/lib/art/g-force';
@@ -703,6 +704,8 @@ export class DriveEngine {
    * seen of shocks and fire-ring surges (lib/art/fiji-jelly.ts). */
   private tripLevel = 0;
   private filmLevel = 0;
+  /** Fiji's lava road: heat soaked up, and the fire ball it lights (lib/art/fiji-lava.ts). */
+  private burn: Burn = COLD;
   private shockLevel = 0;
   private shocksSeen = 0;
   private surgesSeen = 0;
@@ -2053,6 +2056,28 @@ export class DriveEngine {
       v.vy *= k;
     }
     this.filmLevel = life.film;
+    // On the lava road long enough, you catch fire: a ball of flame round the ship for 20 s.
+    this.burn = stepBurn(this.burn, onLava(this.s) && !v.air, t, dt);
+    const fire = burning(this.burn, t);
+    if (fire > 0) {
+      const n = Math.ceil(fire * 140 * dt);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.5 + Math.random() * 1.2;
+        this.fireFx.emit(
+          v.x + Math.cos(a) * r,
+          v.y + Math.sin(a) * r,
+          v.z + 0.4 + Math.random() * 1.8,
+          v.vx * 0.85 + Math.cos(a) * 2,
+          v.vy * 0.85 + Math.sin(a) * 2,
+          2 + Math.random() * 4,
+          0.35 + Math.random() * 0.35,
+          (0.45 + Math.random() * 0.6) * (0.5 + 0.5 * fire),
+        );
+      }
+      if (Math.random() < fire * 12 * dt)
+        this.smokeFx.emit(v.x, v.y, v.z + 2.5, v.vx * 0.5, v.vy * 0.5, 3, 1.6, 2.2);
+    }
   }
 
   /** Takes life from a racer (credited to you, for the takedown); at nothing it blows up and comes

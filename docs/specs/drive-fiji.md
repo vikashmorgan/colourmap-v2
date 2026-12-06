@@ -206,3 +206,12 @@ Each step is a PR with its lap test and a look in the browser.
      a surge.
    - Two old-film rings (2.85 and 4.75 km): a strip of sepia film with sprocket holes; through one,
      14 s of sepia with dark photograph edges (the vintage pass).
+
+### 13. The lava road and catching fire (2026-12-06)
+
+"Make the tracks lava in the volcano"; "when you drive on lava you get on fire after a certain point,
+and it stays for 20 seconds … like your ship is in a ball of fire". From the spiral's start round the
+fire to the foot of its way down (lap 11 280–14 640 m) the road is a black-red crust split by molten
+cracks that crawl and pulse (no lane lines). Three seconds on it (not in the air) and the ship catches
+fire: a ball of flame and smoke round it for 20 s, dying over the last 3; leave the lava sooner and
+the heat drains off. Graphical only for now. Rules in lib/art/fiji-lava.ts.
