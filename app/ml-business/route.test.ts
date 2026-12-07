@@ -49,8 +49,12 @@ describe('/ml-business class page', () => {
     // Lesson 3: costs, metrics by hand, ROC.
     expect(html).toContain("{ n: 3, src: 'Class · session 3 slides and handout', short: 'Metrics'");
     // Lesson 4: the project, its eight sections and the defence.
-    // Each class session opens with the basics from its slide deck.
-    expect(html.match(/name: 'From the slides: the basics'/g)).toHaveLength(3);
+    // Each class session reads in three tracks: the slides, the coding lab, the group project.
+    expect(html.match(/\{ n: [123], src:[^\n]*\n {4}\{ kind: 'slides'/g)).toHaveLength(3);
+    expect(html.match(/\{ kind: 'project', name: 'This session in the report'/g)).toHaveLength(3);
+    expect(html).toContain("opens: [4, 's2', 'Open section 2 in the group project']");
+    // Under the exercises, a place for your own questions and notes.
+    expect(html).toContain('data-add="+ Write a question or note"');
     expect(html).toContain('id: "sl1-six"');
     expect(html).toContain('id: "sl2-noise"');
     expect(html).toContain('id: "sl3-auc"');

@@ -33,6 +33,18 @@ The lessons, written in plain words from the handouts (the slides stay private):
 
 "I wanted the info from the powerpoints as well, so I get the basics of the classes." Each class session now opens with a part **From the slides: the basics**, written in plain words from its deck (S01 The ML Taxonomy, Session 2 Split & Cross-Validation, Session 3 Classification Metrics; text and speaker notes read straight from the .pptx). 11 cards for session 1 (the course arc, paradigms, output types, loss vs metric, the six fields, "row = ?", the deck's bank spec, the four verbs, the debrief and duration trap), 11 for session 2 (one split as a lottery ticket, the third set, 60/20/20, k-fold, mean ± std, StratifiedKFold, the two leakages, leaky vs clean, 0.86 on noise, the evaluate_pipeline contract), 14 for session 3 (why accuracy lied, the matrix, costs, exercises A–D with answers, precision and recall, the threshold dial, F1, Fβ, ROC, AUC, same-AUC catch, the metric table, fraud_metrics.py). Each closes with the deck's "things to keep" and what is due next. The source lines now read "Class · session N slides and handout". The decks themselves are not served.
 
+## Three tracks (2026-12-07)
+
+"It feels overwhelming and confusing, and not clear what is for the project and coding and what is from the powerpoints." Each class session now reads in three tracks, each opened by a banner and tinted on its own (beige, clay, mauve), with the track named in every part heading and in the map:
+
+1. **From the slides**: the theory from the deck, cut into two or three short parts.
+2. **Coding lab**: the handout's code step by step, ending with the file you work on.
+3. **For the group project**: one card, *This session in the report*, naming the report section it feeds, with a button to that section in the project.
+
+A strip under the lede shows the order (slides → coding lab → project → Practice). Handout cards that repeated a slide card were dropped (session 1: course, spec, type-target, success, the slides' API card; session 2: why, three-sets, skf, mean-std, pipeline, the slides' practice card; session 3: cells, the slides' practice card).
+
+Under the exercises, **Your questions and notes**: write a question or a note (a title and words), saved under `mlb|box|s<n>|gpractice` like the other own boxes.
+
 ## Later
 
 - The session 4 lab (NordStream Telco churn) and later sessions, when wanted.
