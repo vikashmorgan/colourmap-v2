@@ -25,6 +25,10 @@ The lessons, written in plain words from the handouts (the slides stay private):
 3. **Measuring like the business: `fraud_metrics.py`.** Credit card fraud, €200 a miss and €5 a false alarm; sklearn's `[[TN, FP], [FN, TP]]`, total cost, precision, recall, F1 and F2 by hand, ROC and the operating point.
 4. **The project: the ML Evaluation Report.** From the *Final Project Overview* page: the repository, VS Code and venv setup, the eight sections with their code and due dates, the defence questions, the grading and the checklist.
 
+## Class sessions and the group project (2026-12-07)
+
+"Not clear what is explanation of group project and what is the slides." Lessons 1–3 are the class sessions, written from the session handouts; lesson 4 is the group project, from the *Final Project Overview*. So the page says so everywhere: tabs, map, notes and timer read "Session 1–3" and "Group project" (a dashed tab, set a little apart), and under each title a source line: "Class · session N handout", or "Group project · from the Final Project Overview (not a class session)". Session 1 adds that it practises on the same bank data as the project.
+
 ## Later
 
 - The session 4 lab (NordStream Telco churn) and later sessions, when wanted.
