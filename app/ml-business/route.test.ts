@@ -38,15 +38,18 @@ describe('/ml-business class page', () => {
     expect(response.headers.get('x-frame-options')).toBe('DENY');
     expect(html).toContain('<title>ML for Business · School</title>');
     // Lesson 1: framing the bank marketing problem, and the duration leak.
-    expect(html).toContain("{ n: 1, short: 'Framing'");
+    expect(html).toContain("{ n: 1, src: 'Class · session 1 handout");
+    expect(html).toContain("short: 'Framing'");
     expect(html).toContain("id: 'duration'");
     // Lesson 2: evaluate_pipeline() and the leak on pure noise.
-    expect(html).toContain("{ n: 2, short: 'Validation'");
+    expect(html).toContain("{ n: 2, src: 'Class · session 2 handout', short: 'Validation'");
     expect(html).toContain('def evaluate_pipeline(X, y, model, k=5):');
     // Lesson 3: costs, metrics by hand, ROC.
-    expect(html).toContain("{ n: 3, short: 'Metrics'");
+    expect(html).toContain("{ n: 3, src: 'Class · session 3 handout', short: 'Metrics'");
     // Lesson 4: the project, its eight sections and the defence.
-    expect(html).toContain("{ n: 4, short: 'The project'");
+    // The group project is labelled as such, never as a class session.
+    expect(html).toContain("{ n: 4, project: true, src: 'Group project");
+    expect(html).toContain("s.project ? 'Group project' : `Session ${s.n}`");
     expect(html).toContain('def find_optimal_threshold(');
     expect(html).toContain('def compute_expected_value(');
     // Its own marks and notes, never the LLMs class's.
