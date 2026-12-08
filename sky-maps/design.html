@@ -1,0 +1,497 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>Design Bank</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Courier+Prime:wght@400;700&family=Shrikhand&family=Righteous&family=Bodoni+Moda:ital,wght@0,400;0,500;1,400&family=Cormorant+SC:wght@500&family=Rye&family=Special+Elite&family=Orbitron:wght@400;600&family=Share+Tech+Mono&family=Fraunces:opsz,wght@9..144,300;9..144,400&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* VOICE everyday: a specimen book for his own apps
+   IDEA a type foundry's specimen: each style gets a full band printed in its own ink and paper
+   PICTURE the three levels drawn small in each style, with that style's frame
+   COLOUR each band uses its style; the cover is Night (the home style)
+   TYPE each band in its own faces; cover Cormorant Garamond + Courier Prime
+   LAYOUT laptop: name + specimen left, levels picture right; phone: name, picture, specimen */
+:root{color-scheme:dark;--bg:#0c0910;--ink:#f6ead4;--dim:rgba(246,234,212,.66);--gold:#e8b04b;--line:rgba(232,176,75,.3)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Courier Prime",ui-monospace,monospace;overflow-x:clip}
+.band{padding-block:clamp(32px,5vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.cover h1{font:italic 500 clamp(40px,6vw,60px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 12px;letter-spacing:-.01em}
+.cover p{margin:0 0 20px;max-width:62ch;font-family:"Cormorant Garamond",Georgia,serif;font-size:20px;line-height:1.45;opacity:.9}
+.feeds{display:flex;flex-wrap:wrap;gap:8px}
+.feed{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--dim)}
+.feed b{color:var(--gold);font-weight:400}
+.sty{background:var(--sbg);color:var(--sink);border-top:1px solid rgba(255,255,255,.06)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.name{font-family:var(--sd);font-style:var(--si);font-size:clamp(44px,7vw,76px);line-height:1;margin:0 0 8px;color:var(--sink)}
+.mood{font-family:var(--sl);font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--sacc);margin:0 0 24px}
+.spec{font-family:var(--sd);font-style:var(--si);font-size:24px;line-height:1.25;margin:0 0 6px}
+.spec2{font-family:var(--sl);font-size:13px;letter-spacing:.16em;text-transform:uppercase;opacity:.75;margin:0 0 22px}
+.sw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.sw div{font-family:var(--sl);font-size:13px;opacity:.9}
+.sw i{display:block;height:44px;border-radius:10px;margin-bottom:6px;border:1px solid rgba(255,255,255,.12)}
+.facts{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:18px;font-family:var(--sl);font-size:13px;opacity:.7}
+.fig{position:relative;height:340px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.how{border-top:1px solid var(--line)}
+.how h2{font:italic 500 32px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 12px}
+.how ol{margin:0;padding-left:20px;max-width:70ch;font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.5}
+code{font-family:"Courier Prime",monospace;font-size:14px;color:var(--gold);overflow-wrap:anywhere}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.fig{height:260px;order:-1}.sw{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.toc a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
+.toc a:hover{border-color:var(--gold);color:var(--gold)}
+.tk{border-top:1px solid var(--line)}
+.tk h2{font:italic 500 clamp(32px,4.4vw,44px)/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 8px}
+.tk .lead{font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.45;color:var(--dim);max-width:62ch;margin:0 0 28px}
+.eyebrow{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin:0 0 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:16px;padding:16px;background:rgba(246,234,212,.03)}
+.card h3{font:italic 500 24px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px}
+.card p{margin:0;font-size:13px;line-height:1.5;color:var(--dim)}
+.card .tag{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-top:10px;display:block}
+.mini{display:block;width:100%;height:150px;margin:-4px 0 8px}
+.morph{position:relative;height:clamp(260px,40vw,380px);border:1px solid var(--line);border-radius:20px;margin-bottom:16px;overflow:hidden}
+.morph canvas{position:absolute;inset:0;width:100%;height:100%}
+.morph .now{position:absolute;left:20px;bottom:16px;font:italic 500 28px "Cormorant Garamond",Georgia,serif}
+.morph .now small{display:block;font:13px "Courier Prime",monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-style:normal}
+.type{display:grid;gap:12px}
+.trow{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:16px;align-items:baseline;border-bottom:1px solid rgba(232,176,75,.14);padding-bottom:12px}
+.trow .k{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.t-title{font:italic 500 44px/1.1 "Cormorant Garamond",Georgia,serif}
+.t-body{font:400 20px/1.45 "Cormorant Garamond",Georgia,serif}
+.t-label{font:400 13px "Courier Prime",monospace;letter-spacing:.2em;text-transform:uppercase}
+.t-quote{font:italic 400 19px "Cormorant Garamond",Georgia,serif;color:var(--dim)}
+.t-num{font:italic 500 40px/1 "Cormorant Garamond",Georgia,serif;color:var(--gold)}
+.marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:12px}
+.mark{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:14px;padding:14px}
+.mark svg{flex:none}
+.mark b{display:block;font:italic 500 20px "Cormorant Garamond",Georgia,serif}
+.mark span{font-size:13px;color:var(--dim)}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.tool{border:1px solid var(--line);border-radius:16px;padding:20px 16px 16px;display:flex;flex-direction:column;gap:14px}
+.tool .demo{min-height:64px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.tool h3{font:italic 500 22px "Cormorant Garamond",Georgia,serif;margin:0}
+.tool p{margin:4px 0 0;font-size:13px;color:var(--dim);line-height:1.5}
+.gpill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;background:rgba(246,234,212,.05);backdrop-filter:blur(10px);color:var(--ink);cursor:pointer}
+.gpill.on{border-color:var(--gold);color:var(--gold);background:rgba(232,176,75,.12)}
+.gpill i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:999px;padding:4px;width:100%;max-width:300px}
+.seg button{all:unset;cursor:pointer;position:relative;z-index:1;text-align:center;padding:10px 0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.seg button[aria-checked=true]{color:var(--ink)}
+.seg .th{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:999px;background:rgba(232,176,75,.22);border:1px solid var(--gold);transform:translateX(calc(var(--i,1)*100%));transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.rng{width:100%;max-width:280px;-webkit-appearance:none;appearance:none;height:8px;border-radius:99px;background:linear-gradient(90deg,#b06aa6,#e07a3c,#f2d27a);outline:none}
+.rng::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--ink);border:2px solid var(--gold);cursor:pointer}
+.rng::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--ink);border:2px solid var(--gold);cursor:pointer}
+.fold{width:100%;max-width:260px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fold button{all:unset;cursor:pointer;display:flex;justify-content:space-between;width:100%;box-sizing:border-box;padding:10px 14px;font-size:13px;letter-spacing:.16em;text-transform:uppercase}
+.fold div{padding:0 14px 12px;font-size:13px;color:var(--dim)}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
+.mode{border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.mode .sw2{height:72px;background:radial-gradient(circle at 35% 40%,#e07a3c,transparent 45%),radial-gradient(circle at 70% 60%,#b06aa6,transparent 40%),#1a120c}
+.mode div:last-child{padding:10px 12px;font-size:13px}
+.mode div:last-child b{display:block;font:italic 500 18px "Cormorant Garamond",Georgia,serif}
+.rules{margin:0;padding-left:20px;max-width:70ch;font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.55}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tblw{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+.tbl th,.tbl td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(232,176,75,.14);white-space:nowrap}
+.tbl th{font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.tbl td:first-child{font:italic 500 17px "Cormorant Garamond",Georgia,serif}
+@media(max-width:760px){.trow{grid-template-columns:minmax(0,1fr);gap:4px}.t-title{font-size:34px}}
+@media(prefers-reduced-motion:reduce){.seg .th{transition:none}}
+.pcwrap{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.pc{border:1px solid var(--line);border-radius:24px;padding:24px;background:#161011;display:flex;flex-direction:column;gap:14px}
+.pc .meta{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink)}.pc .meta i{width:10px;height:10px;border-radius:50%;background:#d97a4a;box-shadow:0 0 10px #d97a4a}.pc .meta span:last-child{margin-left:auto}
+.pc h3{margin:0;font:500 36px/1.1 "Cormorant Garamond",Georgia,serif}
+.pc .hint{margin:0;font:400 19px/1.5 "Cormorant Garamond",Georgia,serif;color:var(--dim)}
+.pc .faces{display:flex}.pc .faces b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#2a160c;margin-left:-8px;border:2px solid #161011}.pc .faces b:first-child{margin-left:0}
+.pc .bar{height:8px;border-radius:99px;background:rgba(246,234,212,.08);overflow:hidden}.pc .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#b06aa6,#e07a3c,#f2d27a);transition:width .6s cubic-bezier(.3,.7,.2,1)}
+.pc .count{display:flex;justify-content:space-between;gap:16px;font-size:13px;color:var(--dim)}
+.pc .in{all:unset;cursor:pointer;text-align:center;padding:14px;border-radius:999px;background:#d8b878;color:#2a160c;font-weight:700;font-size:15px}
+.pc .in[aria-pressed=true]{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.pc .share{text-align:center;color:var(--ink);font-size:14px;text-decoration:none}
+.anat{margin:0;padding-left:20px;font-family:"Cormorant Garamond",Georgia,serif;font-size:19px;line-height:1.55;max-width:60ch}
+@media(max-width:760px){.pcwrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<section class="band cover"><div class="wrap">
+  <a href="levels.html" style="display:inline-block;margin-bottom:16px;color:var(--gold);text-decoration:none;font-size:13px;letter-spacing:.16em;text-transform:uppercase">← Back to Sky Maps</a>
+  <h1>Design Bank</h1>
+  <p>The design materials of Sky Maps (Inner Map for the inner world, Fire Sky for the collective) and the apps around it: the styles with their fonts and colours, then the toolkit of shapes, looks, marks, controls and motion. Apps read from here, so a change made once reaches all of them.</p>
+  <div class="feeds" id="feeds"></div>
+  <nav class="toc" aria-label="Sections"><a href="#bank">Styles</a><a href="#type">Typography</a><a href="#shapes">Shapes</a><a href="#looks">Looks</a><a href="#marks">Marks</a><a href="#lenses">Lenses</a><a href="#axes">Inner maps</a><a href="#text">Text</a><a href="#tools">Controls</a><a href="#components">Components</a><a href="#modes">Modes</a><a href="#motion">Motion</a><a href="#where">Where</a></nav>
+</div></section>
+<div id="bank"></div>
+<section class="band tk" id="type"><div class="wrap">
+  <p class="eyebrow">Toolkit · 1</p>
+  <h2>Typography</h2>
+  <p class="lead">Every app speaks in two voices: a serif for what you feel and read, and a spaced typewriter for what you tap. Each style in the bank swaps both faces but keeps these roles.</p>
+  <div class="type">
+    <div class="trow"><span class="k">Title · serif italic</span><span class="t-title">Sky Maps</span></div>
+    <div class="trow"><span class="k">Big number · serif italic</span><span class="t-num">1 &nbsp;2 &nbsp;3</span></div>
+    <div class="trow"><span class="k">Body · serif</span><span class="t-body">Dinner for eight strangers, Thursday at eight.</span></div>
+    <div class="trow"><span class="k">Voice · serif italic, quiet</span><span class="t-quote">“I miss dancing without the club price”</span></div>
+    <div class="trow"><span class="k">Label · spaced mono caps</span><span class="t-label">Today's question · Design · This week</span></div>
+  </div>
+  <p class="lead" style="margin-top:20px">Sizes: 13 / 16 / 20 / 24 / 32 / 48. Nothing a person must read goes under 13px.</p>
+</div></section>
+
+<section class="band tk" id="shapes"><div class="wrap">
+  <p class="eyebrow">Toolkit · 2</p>
+  <h2>Shapes</h2>
+  <p class="lead">The three levels can take seven shapes. Switching never cuts: every point glides to its new place while the camera turns. This is the heart of the design aim.</p>
+  <div class="morph"><canvas id="morphCv"></canvas><div class="now" id="morphName">Chakra<small>morphing every 4 seconds</small></div></div>
+  <div class="cards" id="shapeCards"></div>
+</div></section>
+
+<section class="band tk" id="looks"><div class="wrap">
+  <p class="eyebrow">Toolkit · 3</p>
+  <h2>Looks</h2>
+  <p class="lead">What fills each level. A look is the texture of the heat, so the same city can feel like glass, colour fields or a contour map.</p>
+  <div class="cards" id="lookCards"></div>
+</div></section>
+
+<section class="band tk" id="marks"><div class="wrap">
+  <p class="eyebrow">Toolkit · 4</p>
+  <h2>Marks</h2>
+  <p class="lead">The dictionary of signs, used the same way in every app. If one needs a legend to be understood, it has failed.</p>
+  <div class="marks">
+    <div class="mark"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="4" fill="#b06aa6"/></svg><div><b>Dot</b><span>a feeling</span></div></div>
+    <div class="mark"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" fill="rgba(224,122,60,.22)" stroke="#e07a3c"/><path d="M20 5 A15 15 0 1 1 7 27" fill="none" stroke="#e07a3c" stroke-width="2"/></svg><div><b>Ring</b><span>an idea filling up as people say I'm in</span></div></div>
+    <div class="mark"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" fill="rgba(242,210,122,.25)"/><circle cx="20" cy="20" r="6" fill="#f2d27a"/><circle cx="20" cy="20" r="2.2" fill="#fff8e6"/></svg><div><b>Ember</b><span>it's on: a time and a place</span></div></div>
+    <div class="mark"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" fill="rgba(224,122,60,.25)" stroke="rgba(242,210,122,.3)" stroke-width="2.5"/><circle cx="20" cy="20" r="11" fill="none" stroke="#f2d27a" stroke-width="2.5" stroke-dasharray="48 70" transform="rotate(-90 20 20)"/><circle cx="20" cy="20" r="3" fill="#f6ead4"/></svg><div><b>Potard</b><span>a dot with a ring from 0 to 10, like a knob. For any value</span></div></div>
+    <div class="mark"><svg width="40" height="40" viewBox="0 0 40 40"><path d="M8 34 Q14 10 32 8" fill="none" stroke="#e8b04b" stroke-width="1.4"/><circle cx="17" cy="19" r="2" fill="#e07a3c"/></svg><div><b>Line</b><span>grew from: quiet until you point at it</span></div></div>
+  </div>
+</div></section>
+
+<section class="band tk" id="lenses"><div class="wrap">
+  <p class="eyebrow">Toolkit · 4b</p>
+  <h2>Lenses</h2>
+  <p class="lead">Tap a level and it flies up to face you as a circle: a lens. Each lens has its own language, and any level can wear any of them.</p>
+  <div class="cards">
+    <div class="card"><svg class="mini" viewBox="0 0 200 150"><defs><filter id="lb"><feGaussianBlur stdDeviation="10"/></filter></defs><circle cx="70" cy="55" r="30" fill="#a3ae78" opacity=".4" filter="url(#lb)"/><circle cx="135" cy="60" r="26" fill="#dfa64f" opacity=".4" filter="url(#lb)"/><circle cx="100" cy="110" r="28" fill="#c48ea3" opacity=".4" filter="url(#lb)"/><circle cx="62" cy="50" r="4" fill="#b06aa6"/><circle cx="80" cy="62" r="6" fill="#b06aa6"/><circle cx="140" cy="58" r="3" fill="#b06aa6"/><circle cx="102" cy="112" r="5" fill="#b06aa6"/></svg><h3>Weather</h3><p>No walls: soft clouds per crowd, voices as dots inside. Feelings' own lens.</p></div>
+    <div class="card"><svg class="mini" viewBox="0 0 200 150"><g fill="none" stroke="#e07a3c" stroke-opacity=".6"><path d="M100 15 A60 60 0 0 1 152 45 L130 58 A35 35 0 0 0 100 40Z" fill="rgba(224,122,60,.12)"/><path d="M156 52 A60 60 0 0 1 156 98 L134 88 A35 35 0 0 0 134 62Z" fill="rgba(127,177,162,.12)"/><path d="M152 105 A60 60 0 0 1 100 135 L100 110 A35 35 0 0 0 130 92Z" fill="rgba(196,142,163,.12)"/></g><circle cx="122" cy="34" r="4" fill="#e07a3c"/><circle cx="146" cy="75" r="4" fill="#e07a3c"/><circle cx="120" cy="116" r="5" fill="#e07a3c"/></svg><h3>Rings</h3><p>Glass segments, one per crowd, ideas inside. Desires' own lens. Dots can be Solid, Light, Line or Potard.</p></div>
+    <div class="card"><svg class="mini" viewBox="0 0 200 150"><circle cx="100" cy="75" r="60" fill="none" stroke="#f2d27a" stroke-opacity=".5"/><circle cx="100" cy="75" r="38" fill="none" stroke="#f2d27a" stroke-opacity=".3"/><g stroke="#f2d27a" stroke-opacity=".35"><line x1="100" y1="15" x2="100" y2="37"/><line x1="147" y1="38" x2="130" y2="51"/><line x1="158" y1="88" x2="137" y2="83"/><line x1="126" y1="129" x2="116" y2="109"/><line x1="74" y1="129" x2="84" y2="109"/><line x1="42" y1="88" x2="63" y2="83"/><line x1="53" y1="38" x2="70" y2="51"/></g><circle cx="140" cy="100" r="12" fill="#f2d27a" opacity=".25"/><circle cx="140" cy="100" r="4" fill="#f2d27a"/><circle cx="60" cy="96" r="12" fill="#f2d27a" opacity=".25"/><circle cx="60" cy="96" r="4" fill="#f2d27a"/></svg><h3>Clock</h3><p>The week as a dial, each plan an ember at its day and hour. Action's own lens.</p></div>
+  </div>
+  <p class="lead" style="margin-top:20px">Design tab: Lens = Each its own, Weather, Rings or Clock. Dots = Solid, Light (a point of light), Line (a thick ring with a lit core) or Potard 0–10.</p>
+</div></section>
+
+<section class="band tk" id="axes"><div class="wrap">
+  <p class="eyebrow">Toolkit · 4c</p>
+  <h2>Inner maps: the variation system</h2>
+  <p class="lead">One set of points about you, and a few independent dials. Every dial works with every other one, and changing any of them morphs the points into place instead of cutting. Seven dials make thousands of designs without anyone building them one by one.</p>
+  <div class="cards">
+    <div class="card"><h3>What · the map</h3><p>Archetypes, Your sky (birth chart), Desires, Inner Sun, The Challenge, Interests. Each point has a strength out of 10 and a closeness: lead, near or far.</p></div>
+    <div class="card"><h3>Form · where things sit</h3><p>Wheel, Spiral, Orbits, Constellation, Tides, Roots, Bloom. Strength decides the place: closer to you, higher on the tide, deeper in the roots.</p></div>
+    <div class="card"><h3>Mark · how a point looks</h3><p>Solid, Light, Line, Potard. The same four marks as the lenses, so a point reads the same everywhere.</p></div>
+    <div class="card"><h3>Links</h3><p>None, Spokes (each point to you), Chain (strongest to weakest), Web (everything that's close).</p></div>
+    <div class="card"><h3>Look · the ground</h3><p>Weather, Rings, Night sky, Glass.</p></div>
+    <div class="card"><h3>Labels and Motion</h3><p>Labels: Few (strongest three), All, None. Motion: Drift, Breathe, Still. Reduced motion always means Still.</p></div>
+  </div>
+  <p class="lead" style="margin-top:20px">Presets are just saved dial settings: Mandala, Night sky, Weather, Tides, Inner Sun, Roots, Orbits. Surprise me spins Form, Mark, Links and Look at random. Lives on the <a href="you.html" style="color:inherit">You page</a> of Sky Maps. Twenty visual metaphors (Mandala, Tree rings, Cairn, Moon phases and more) live in the <a href="visuals.html" style="color:inherit">Inner Map visual bank</a>.</p>
+</div></section>
+
+<section class="band tk" id="text"><div class="wrap">
+  <p class="eyebrow">Toolkit · 5</p>
+  <h2>Text on the levels</h2>
+  <p class="lead">How much writing rides on the art. Whisper is the default, because a busy picture stops being calming.</p>
+  <div class="cards" id="textCards"></div>
+</div></section>
+
+<section class="band tk" id="tools"><div class="wrap">
+  <p class="eyebrow">Toolkit · 6</p>
+  <h2>Controls</h2>
+  <p class="lead">The handful of controls every app reuses. They are live here, so you can feel them.</p>
+  <div class="tools">
+    <div class="tool"><div class="demo"><span class="gpill">✦ Today's question</span><span class="gpill"><i style="background:#b06aa6"></i><i style="background:#e07a3c"></i><i style="background:#f2d27a"></i>Design</span></div><div><h3>Glass pill</h3><p>The only button shape. Rounded, see-through, spaced capitals. The Design pill shows the three level colours.</p></div></div>
+    <div class="tool"><div class="demo"><div class="seg" id="segDemo" role="radiogroup" aria-label="Time"><i class="th"></i><button role="radio" aria-checked="false">Tonight</button><button role="radio" aria-checked="true">Week</button><button role="radio" aria-checked="false">Month</button></div></div><div><h3>Segmented slider</h3><p>For a few steps in order, like time. The thumb glides, you tap or drag.</p></div></div>
+    <div class="tool"><div class="demo"><input class="rng" type="range" min="0" max="100" value="62" aria-label="Sample slider"></div><div><h3>Feeling slider</h3><p>One question a day, answered with one thick slider. Track 8px, thumb 24px.</p></div></div>
+    <div class="tool"><div class="demo"><span class="gpill on">Chakra</span><span class="gpill">Stack</span><span class="gpill">Nest</span></div><div><h3>Chips</h3><p>Pick one of a few. The chosen one turns gold. All chips live inside the Design tab.</p></div></div>
+    <div class="tool"><div class="demo"><div class="fold" id="foldDemo"><button aria-expanded="true">Crowds <span>▾</span></button><div>Art · Tech · Fashion · Elegance · Nightlife · Community</div></div></div><div><h3>Folding column</h3><p>Side panels open and close with one tap and stay closed on phones.</p></div></div>
+    <div class="tool"><div class="demo"><span class="gpill">Design ▴</span></div><div><h3>Design tab</h3><p>Every visual choice sits in one closed tab, bottom right: style, shape, text, look, city, motion.</p></div></div>
+  </div>
+</div></section>
+
+<section class="band tk" id="components"><div class="wrap">
+  <p class="eyebrow">Toolkit · 7b</p>
+  <h2>Components</h2>
+  <p class="lead">Whole pieces built from the grammar above, ready to reuse. The first one: the plan card, the heart of "I'm in". It's live, so tap the button.</p>
+  <div class="pcwrap">
+    <article class="pc" id="planCard">
+      <div class="meta"><i></i><span>Art · Thursday 20:00</span><span>Navigli</span></div>
+      <h3>Dinner with the studio crowd</h3>
+      <p class="hint">Somewhere warm near the canal. Place shown once you're in.</p>
+      <div class="faces" id="pcFaces"></div>
+      <div class="bar"><i id="pcBar"></i></div>
+      <div class="count"><span id="pcCount"></span><span>Friends of friends</span></div>
+      <button class="in" id="pcIn" aria-pressed="false">I'm in</button>
+      <a class="share" href="#components">Share to WhatsApp</a>
+    </article>
+    <ol class="anat">
+      <li><b>Dot and meta line</b>: crowd colour, day and hour, the area (never the exact place).</li>
+      <li><b>Title</b>: serif, the plan in plain words.</li>
+      <li><b>Hint</b>: the feeling of the place; the exact spot is revealed only once you're in.</li>
+      <li><b>Faces</b>: initials in crowd colours, overlapping.</li>
+      <li><b>Fire bar</b>: the three level colours, filling as people join. "4 of 6 in · 2 more to catch fire".</li>
+      <li><b>Circle</b>: who can see it (Friends of friends).</li>
+      <li><b>One primary action</b>: I'm in. Share to WhatsApp is quiet underneath.</li>
+    </ol>
+  </div>
+  <p class="lead" style="margin-top:16px">Sample names and place. Used next in: Desires (ideas waiting), Fire Sky (plans tonight), the WhatsApp "I'm in" link page.</p>
+</div></section>
+
+<section class="band tk" id="modes"><div class="wrap">
+  <p class="eyebrow">Toolkit · 7</p>
+  <h2>Colour modes</h2>
+  <p class="lead">A light filter over the whole page, separate from the style. Used on the Fire Sky.</p>
+  <div class="modes">
+    <div class="mode"><div class="sw2"></div><div><b>Night</b>warm dark, the default</div></div>
+    <div class="mode"><div class="sw2" style="filter:invert(.92) hue-rotate(180deg) sepia(.35)"></div><div><b>Cream</b>paper by day</div></div>
+    <div class="mode"><div class="sw2" style="filter:hue-rotate(70deg) saturate(1.4)"></div><div><b>Matrix</b>green signal</div></div>
+    <div class="mode"><div class="sw2" style="filter:hue-rotate(185deg) saturate(.9)"></div><div><b>Blue</b>crystal and cold</div></div>
+  </div>
+</div></section>
+
+<section class="band tk" id="motion"><div class="wrap">
+  <p class="eyebrow">Toolkit · 8</p>
+  <h2>Motion</h2>
+  <ol class="rules">
+    <li>Morph, never cut. A change of shape, style or page is a glide.</li>
+    <li>Slow and soft. Patterns drift like a nebula; nothing flickers or hurries.</li>
+    <li>Labels fade in and out gently, one at a time.</li>
+    <li>Drift or Still: the person can stop all motion, and reduced-motion settings are respected.</li>
+    <li>Warm brown bases, desaturated colours, as little visible text as possible.</li>
+  </ol>
+</div></section>
+
+<section class="band tk" id="where"><div class="wrap">
+  <p class="eyebrow">Toolkit · 9</p>
+  <h2>Where each piece lives</h2>
+  <div class="tblw"><table class="tbl">
+    <tr><th>App</th><th>Styles</th><th>Shapes</th><th>Looks</th><th>Marks</th><th>Controls</th></tr>
+    <tr><td>Sky Maps</td><td>all 6</td><td>all 7</td><td>all 5</td><td>all 4</td><td>pill, segment, slider, chips, Design tab</td></tr>
+    <tr><td>Fire Sky</td><td>next</td><td>·</td><td>Heat, Bloom</td><td>ember</td><td>pill, folding columns, modes</td></tr>
+    <tr><td>Inner Map</td><td>next</td><td>·</td><td>Zones, Drift</td><td>dot, ring</td><td>pill, chips</td></tr>
+    <tr><td>Profile</td><td>next</td><td>·</td><td>·</td><td>dot</td><td>pill</td></tr>
+    <tr><td>Sky Decks</td><td>later</td><td>tiles</td><td>·</td><td>·</td><td>glass pill bar</td></tr>
+  </table></div>
+</div></section>
+<section class="band how"><div class="wrap">
+  <h2>How it feeds the rest</h2>
+  <ol>
+    <li>The bank lives in one file: <code>colour-brain/design-bank/design-bank.js</code>.</li>
+    <li>Each app carries a copy of that block. Its style picker lists every style in the bank.</li>
+    <li>A new style starts here first: name, two fonts, six colours and a frame. Then copy the block into each app.</li>
+    <li>Level colours always mean the same thing: 1 is Feelings, 2 is Desires and 3 is Action.</li>
+  </ol>
+</div></section>
+
+<script>
+{
+/* ---------- DESIGN BANK v1 · one source of styles for every Embassy app (Sky Maps, Fire Sky, Inner Map, Profile, Sky Decks) ----------
+   Each style = fonts + palette + three level colours (1 Feelings, 2 Desires, 3 Action) + a frame for the levels + a mood.
+   Apps copy this block as is. Change a style here, then copy it again into each app. */
+const DESIGN_BANK = {
+  version: 1,
+  styles: [
+    { id: 'night', name: 'Night', mood: 'Calm, warm, the original', era: 'Home',
+      fonts: { display: 'Cormorant Garamond', label: 'Courier Prime', italic: true, labelCase: 'upper' },
+      css: 'Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Courier+Prime:wght@400;700',
+      bg: '#0c0910', ink: '#f6ead4', dim: 'rgba(246,234,212,.66)', accent: '#e8b04b', onAccent: '#2a160c',
+      levels: ['#b06aa6', '#e07a3c', '#f2d27a'], neb: ['176,106,166', '232,162,74', '120,70,140'], frame: 'brackets', look: 1 },
+    { id: 'groovy', name: 'Groovy', mood: '1960s, round, sunny, stripes', era: '60s',
+      fonts: { display: 'Shrikhand', label: 'Righteous', italic: false, labelCase: 'upper' },
+      css: 'Shrikhand&family=Righteous',
+      bg: '#2b1508', ink: '#fbe6c2', dim: 'rgba(251,230,194,.68)', accent: '#f2a93b', onAccent: '#2b1508',
+      levels: ['#d9573b', '#f2a93b', '#9cb75a'], neb: ['217,87,59', '242,169,59', '156,183,90'], frame: 'stripes', look: 1 },
+    { id: 'elegant', name: 'Elegant', mood: 'Champagne, hairlines, quiet luxury', era: 'Atelier',
+      fonts: { display: 'Bodoni Moda', label: 'Cormorant SC', italic: true, labelCase: 'upper' },
+      css: 'Bodoni+Moda:ital,wght@0,400;0,500;1,400&family=Cormorant+SC:wght@500',
+      bg: '#0f0d0c', ink: '#f1e8d8', dim: 'rgba(241,232,216,.6)', accent: '#c9a96a', onAccent: '#0f0d0c',
+      levels: ['#a07f92', '#c79c6e', '#eadbb2'], neb: ['160,127,146', '201,169,106', '90,80,70'], frame: 'hairline', look: 3 },
+    { id: 'cowboy', name: 'Cowboy', mood: 'Desert, rope, sunset, wanted poster', era: 'Western',
+      fonts: { display: 'Rye', label: 'Special Elite', italic: false, labelCase: 'upper' },
+      css: 'Rye&family=Special+Elite',
+      bg: '#22140b', ink: '#efd9b0', dim: 'rgba(239,217,176,.66)', accent: '#d2733a', onAccent: '#22140b',
+      levels: ['#3f9a92', '#d2733a', '#eab65a'], neb: ['63,154,146', '210,115,58', '160,90,40'], frame: 'rope', look: 4 },
+    { id: 'future', name: 'Future', mood: 'Neon, wireframe, a city from orbit', era: 'Sci-fi',
+      fonts: { display: 'Orbitron', label: 'Share Tech Mono', italic: false, labelCase: 'upper' },
+      css: 'Orbitron:wght@400;600&family=Share+Tech+Mono',
+      bg: '#03070f', ink: '#dff7ff', dim: 'rgba(223,247,255,.62)', accent: '#3ef0ff', onAccent: '#03070f',
+      levels: ['#a855ff', '#ff4fa8', '#ff9a3c'], neb: ['168,85,255', '255,79,168', '255,154,60'], frame: 'wire', look: 0 },
+    { id: 'sober', name: 'Sober', mood: 'Clean, graphite, nothing extra', era: 'Swiss',
+      fonts: { display: 'Fraunces', label: 'IBM Plex Mono', italic: false, labelCase: 'upper' },
+      css: 'Fraunces:opsz,wght@9..144,300;9..144,400&family=IBM+Plex+Mono:wght@400',
+      bg: '#141517', ink: '#ebe8e2', dim: 'rgba(235,232,226,.55)', accent: '#d9d4ca', onAccent: '#141517',
+      levels: ['#7f8996', '#b39a7c', '#ebe8e2'], neb: ['90,96,106', '120,110,96', '60,64,70'], frame: 'line', look: 3 },
+  ],
+};
+
+const FEEDS = [['Sky Maps', 'reads it now'], ['Fire Sky', 'next'], ['Inner Map', 'next'], ['Profile', 'next'], ['Sky Decks', 'later']];
+document.getElementById('feeds').innerHTML = FEEDS.map(([a, b]) => '<span class="feed">' + a + ' · <b>' + b + '</b></span>').join('');
+const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].join(','); };
+const rgba = (c, a) => 'rgba(' + c + ',' + a + ')';
+const LOOKN = ['Glass', 'Zones', 'Goo', 'Topo', 'Ripples'];
+document.getElementById('bank').innerHTML = DESIGN_BANK.styles.map(S => '<section class="band sty" style="--sbg:' + S.bg + ';--sink:' + S.ink + ';--sacc:' + S.accent + ';--sd:\'' + S.fonts.display + '\',Georgia,serif;--sl:\'' + S.fonts.label + '\',ui-monospace,monospace;--si:' + (S.fonts.italic ? 'italic' : 'normal') + '"><div class="wrap grid2">'
+  + '<div><h2 class="name">' + S.name + '</h2><p class="mood">' + S.mood + '</p>'
+  + '<p class="spec">Dinner for eight strangers, Thursday at eight</p><p class="spec2">' + S.fonts.display + ' · ' + S.fonts.label + '</p>'
+  + '<div class="sw">' + [['Paper', S.bg], ['Ink', S.ink], ['Accent', S.accent], ['1 Feelings', S.levels[0]], ['2 Desires', S.levels[1]], ['3 Action', S.levels[2]]].map(([n, c]) => '<div><i style="background:' + c + '"></i>' + n + '<br>' + c + '</div>').join('') + '</div>'
+  + '<div class="facts"><span>Frame: ' + S.frame + '</span><span>Best look: ' + LOOKN[S.look] + '</span><span>Era: ' + S.era + '</span></div></div>'
+  + '<div class="fig"><canvas data-s="' + S.id + '"></canvas></div></div></section>').join('');
+
+// the three levels, small, in each style's own hand
+const DOTS = [[[-.5, -.2], [.3, .4], [.1, -.5], [-.2, .5]], [[-.4, .1], [.35, -.3], [.1, .3]], [[.2, -.2], [-.3, .25]]];
+function draw(cv, t) {
+  const S = DESIGN_BANK.styles.find(x => x.id === cv.dataset.s), W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const s = Math.min(W * .3, H * .36), gap = s * .5, acc = rgb(S.accent), ink = rgb(S.ink);
+  const P = (x, y, l) => [W / 2 + (x - y) * s * .95, H / 2 + (x + y) * s * .42 - (l - 1) * gap];
+  const path = (pts, l) => { c.beginPath(); pts.forEach((p, i) => { const q = P(p[0], p[1], l); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.closePath(); };
+  const sq = E => [[-E, -E], [E, -E], [E, E], [-E, E]];
+  const rr = (E, r) => { const o = []; for (const [cx, cy, a0] of [[E - r, -E + r, -Math.PI / 2], [E - r, E - r, 0], [-E + r, E - r, Math.PI / 2], [-E + r, -E + r, Math.PI]]) for (let k = 0; k <= 6; k++) { const a = a0 + k / 6 * Math.PI / 2; o.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return o; };
+  for (let l = 0; l < 3; l++) {
+    const L = rgb(S.levels[l]), E = 1;
+    path(sq(E), l); c.fillStyle = rgba(L, .08); c.fill();
+    // soft heat
+    c.save(); c.globalCompositeOperation = 'lighter';
+    DOTS[l].forEach(([x, y], i) => { const q = P(x + .04 * Math.sin(t * .4 + i), y, l), r = s * (.32 + .05 * Math.sin(t * .5 + i * 2)); c.save(); c.translate(q[0], q[1]); c.scale(1, .45); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, rgba(L, .5)); g.addColorStop(1, rgba(L, 0)); c.fillStyle = g; c.fillRect(-r, -r, 2 * r, 2 * r); c.restore(); });
+    c.restore();
+    c.lineJoin = 'round';
+    if (S.frame === 'stripes') [[0, L, .9], [.08, acc, .6], [.16, ink, .35]].forEach(([d, col, a]) => { path(rr(E - d, .34 - d), l); c.strokeStyle = rgba(col, a); c.lineWidth = 2.5; c.stroke(); });
+    else if (S.frame === 'hairline') { [0, .05].forEach(d => { path(sq(E - d), l); c.strokeStyle = rgba(acc, d ? .3 : .6); c.lineWidth = .8; c.stroke(); }); const q = P(-E + .15, -E + .15, l); c.font = 'italic 14px "' + S.fonts.display + '"'; c.fillStyle = rgba(acc, .85); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(['I', 'II', 'III'][l], q[0], q[1]); }
+    else if (S.frame === 'rope') { [[0, [6, 3]], [.05, [2, 4]]].forEach(([d, ds]) => { c.setLineDash(ds); path(sq(E - d), l); c.strokeStyle = rgba(acc, .75); c.lineWidth = 1.3; c.stroke(); }); c.setLineDash([]); c.font = '14px "' + S.fonts.display + '"'; c.fillStyle = rgba(L, 1); c.textAlign = 'center'; c.textBaseline = 'middle'; sq(E).forEach(([x, y]) => { const q = P(x, y, l); c.fillText('✶', q[0], q[1]); }); }
+    else if (S.frame === 'wire') { c.strokeStyle = rgba(L, .16); c.lineWidth = .7; c.beginPath(); for (let v = -E; v <= E + 1e-6; v += E / 4) { let a = P(v, -E, l), b = P(v, E, l); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); a = P(-E, v, l); b = P(E, v, l); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); } c.stroke(); c.save(); c.shadowColor = rgba(L, .9); c.shadowBlur = 10; path(sq(E), l); c.strokeStyle = rgba(L, .8); c.lineWidth = 1.3; c.stroke(); c.restore(); }
+    else if (S.frame === 'line') { path(sq(E), l); c.strokeStyle = rgba(ink, .3); c.lineWidth = 1; c.stroke(); const q = P(-E + .14, -E + .14, l); c.font = '10px "' + S.fonts.label + '"'; c.fillStyle = rgba(ink, .6); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('0' + (l + 1), q[0], q[1]); }
+    else { c.strokeStyle = rgba(L, .7); c.lineWidth = 1.2; sq(E).forEach(([x, y]) => { const a = P(x, y * .85, l), b = P(x, y, l), d = P(x * .85, y, l); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.stroke(); }); path(sq(E), l); c.strokeStyle = rgba(L, .35); c.stroke(); }
+    DOTS[l].forEach(([x, y]) => { const q = P(x, y, l); c.fillStyle = rgba(l === 2 ? L : ink, .95); c.beginPath(); c.arc(q[0], q[1], l === 2 ? 3.2 : 2.2, 0, Math.PI * 2); c.fill(); });
+  }
+  // a thread from a feeling up to an action
+  const a = P(-.5, -.2, 0), b = P(-.4, .1, 1), d = P(-.3, .25, 2); c.strokeStyle = rgba(acc, .45); c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo((a[0] + b[0]) / 2 - 10, (a[1] + b[1]) / 2, b[0], b[1]); c.quadraticCurveTo((b[0] + d[0]) / 2 - 10, (b[1] + d[1]) / 2, d[0], d[1]); c.stroke();
+}
+const cvs = [...document.querySelectorAll('canvas[data-s]')], still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const loop = ms => { cvs.forEach(cv => draw(cv, still ? 0 : ms / 1000)); if (!still) requestAnimationFrame(loop); };
+document.fonts.ready.then(() => requestAnimationFrame(loop));
+requestAnimationFrame(loop);
+}
+</script>
+<script>
+{
+const SHAPES = [
+  ['chakra', 'Chakra', 'Three glowing discs on one line of light.', 1.08, 0],
+  ['stack', 'Stack', 'Three flat floors, one above the other.', 1, -.38],
+  ['pyramid', 'Pyramid', 'Each level smaller as it rises.', .95, -.38],
+  ['twist', 'Twist', 'Floors turn as they climb.', .9, -.2],
+  ['nest', 'Nest', 'Seen from above, squares inside squares.', .34, 0],
+  ['cards', 'Cards', 'Standing side by side, like tarot cards.', 1.35, 0],
+  ['strata', 'Strata', 'Side view, like layers of rock.', 1.38, -.2],
+];
+const LV = ['176,106,166', '224,122,60', '242,210,122'], GAP = .9;
+function fxyz(f, x, y, z) {
+  const u = z / GAP + 1;
+  switch (f) {
+    case 'pyramid': { const k = 1.15 - .3 * u; return [x * k, y * k, z * 1.15]; }
+    case 'twist': { const a = (u - 1) * .85, c = Math.cos(a), s = Math.sin(a); return [(x * c - y * s) * .9, (x * s + y * c) * .9, z * 1.3]; }
+    case 'nest': { const k = 1 - .29 * u, a = u * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); return [(x * c - y * s) * k, (x * s + y * c) * k, z * .14]; }
+    case 'chakra': { const a = Math.atan2(y, x), r = Math.min(1, Math.hypot(x, y)) * .62; return [Math.cos(a) * r, Math.sin(a) * r, z * 1.12]; }
+    case 'cards': return [x * .6 + (u - 1) * 1.45, (u - 1) * .12, -y * .6];
+    default: return [x, y, z];
+  }
+}
+const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+// draw three levels on a canvas; s = {a, b, k} blends shape a into b
+function drawLevels(cv, a, b, k, t) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const A = SHAPES.find(s => s[0] === a), B = SHAPES.find(s => s[0] === b), e = ease(k);
+  const pitch = A[3] + (B[3] - A[3]) * e, yaw = A[4] + (B[4] - A[4]) * e + .06 * Math.sin(t * .3);
+  const S = Math.min(W * .26, H * .2), cp = Math.cos(pitch), sp = Math.sin(pitch), cy0 = Math.cos(yaw), sy0 = Math.sin(yaw);
+  const P = (x, y, z) => {
+    const p = fxyz(a, x, y, z), q = fxyz(b, x, y, z);
+    x = p[0] + (q[0] - p[0]) * e; y = p[1] + (q[1] - p[1]) * e; z = p[2] + (q[2] - p[2]) * e;
+    const xr = x * cy0 - y * sy0, yr = x * sy0 + y * cy0;
+    return [W / 2 + xr * S, H / 2 + (yr * cp - z * sp * 1.4) * S];
+  };
+  const round = (a === 'chakra' || b === 'chakra');
+  for (let l = 0; l < 3; l++) {
+    const z = (l - 1) * GAP, L = LV[l];
+    c.beginPath();
+    const N = round ? 48 : 4;
+    for (let i = 0; i <= N * (round ? 1 : 12); i++) {
+      let x, y;
+      if (round) { const ang = i / N * Math.PI * 2 + Math.PI / 4; const sq = 1 / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang))); x = Math.cos(ang) * sq; y = Math.sin(ang) * sq; }
+      else { const seg = Math.floor(i / 12) % 4, f = (i % 12) / 12, C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], p0 = C[seg], p1 = C[(seg + 1) % 4]; x = p0[0] + (p1[0] - p0[0]) * f; y = p0[1] + (p1[1] - p0[1]) * f; }
+      const q = P(x, y, z); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]);
+    }
+    c.closePath();
+    const g0 = P(0, 0, z); const gr = c.createRadialGradient(g0[0], g0[1], 0, g0[0], g0[1], S * 1.2);
+    gr.addColorStop(0, 'rgba(' + L + ',.42)'); gr.addColorStop(1, 'rgba(' + L + ',.08)');
+    c.fillStyle = gr; c.fill(); c.strokeStyle = 'rgba(' + L + ',.8)'; c.lineWidth = 1.2; c.stroke();
+    c.fillStyle = 'rgba(' + L + ',1)'; c.beginPath(); c.arc(g0[0], g0[1], 3, 0, Math.PI * 2); c.fill();
+  }
+}
+// LOOKS: small textures
+const LOOKS = [['Glass', 'Clear sheets with a soft sheen. The calmest.'], ['Zones', 'Colour fields per crowd. The default.'], ['Goo', 'Blobs that merge like liquid.'], ['Topo', 'Contour lines, like a hiking map.'], ['Ripples', 'Each voice is a drop on still water.']];
+function drawLook(cv, i, t) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const pts = [[.3, .4, LV[0]], [.62, .55, LV[1]], [.48, .3, LV[2]], [.75, .3, LV[0]]].map(([x, y, col], k) => [x * W + 8 * Math.sin(t * .4 + k), y * H + 6 * Math.cos(t * .3 + k), col]);
+  c.fillStyle = '#140e0c'; c.fillRect(0, 0, W, H);
+  if (i === 0) { const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, 'rgba(242,210,122,.04)'); g.addColorStop(.5, 'rgba(242,210,122,.18)'); g.addColorStop(1, 'rgba(242,210,122,.04)'); c.fillStyle = g; c.fillRect(0, 0, W, H); pts.forEach(p => { c.fillStyle = 'rgba(' + p[2] + ',.9)'; c.beginPath(); c.arc(p[0], p[1], 3, 0, 7); c.fill(); }); }
+  if (i === 1) { c.globalCompositeOperation = 'lighter'; pts.forEach(p => { const g = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], W * .32); g.addColorStop(0, 'rgba(' + p[2] + ',.55)'); g.addColorStop(1, 'rgba(' + p[2] + ',0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }); c.globalCompositeOperation = 'source-over'; }
+  if (i === 2 || i === 3) {
+    const st = 6, cols = Math.ceil(W / st), rows = Math.ceil(H / st);
+    const f = (x, y) => pts.reduce((s, p) => s + 900 / ((x - p[0]) ** 2 + (y - p[1]) ** 2 + 60), 0);
+    if (i === 2) { c.filter = 'blur(3px)'; for (let gx = 0; gx < cols; gx++) for (let gy = 0; gy < rows; gy++) { const x = gx * st, y = gy * st, v = f(x, y); if (v > 1) { let best = pts[0], bd = 1e9; pts.forEach(p => { const d = (x - p[0]) ** 2 + (y - p[1]) ** 2; if (d < bd) { bd = d; best = p; } }); c.fillStyle = 'rgba(' + best[2] + ',' + Math.min(.75, (v - 1) * .5 + .3) + ')'; c.fillRect(x, y, st, st); } } c.filter = 'none'; }
+    else { [.6, 1, 1.6, 2.6, 4].forEach((lv, j) => { c.fillStyle = 'rgba(242,210,122,' + (.25 + j * .15) + ')'; for (let gx = 0; gx < cols; gx++) for (let gy = 0; gy < rows; gy++) { const x = gx * st, y = gy * st, a = f(x, y) > lv, b = f(x + st, y) > lv, d = f(x, y + st) > lv; if (a !== b || a !== d) c.fillRect(x, y, 1.5, 1.5); } }); }
+  }
+  if (i === 4) { pts.forEach((p, k) => { for (let r = 0; r < 4; r++) { const rr = ((t * 10 + r * 16 + k * 7) % 64); c.strokeStyle = 'rgba(' + p[2] + ',' + (.7 * (1 - rr / 64)) + ')'; c.beginPath(); c.ellipse(p[0], p[1], rr, rr * .55, 0, 0, 7); c.stroke(); } }); }
+}
+const TEXTS = [['Whisper', 'One name at a time, slowly passing from voice to voice. Default.'], ['Calm', 'Only what you point at or open.'], ['Count', 'A number per level: 6 feelings, 4 waiting, 3 happening.'], ['One each', 'The strongest voice on every level.'], ['Full', 'Every name. For when you want to read it all.']];
+document.getElementById('shapeCards').innerHTML = SHAPES.map(s => '<div class="card"><canvas class="mini" data-shape="' + s[0] + '"></canvas><h3>' + s[1] + '</h3><p>' + s[2] + '</p></div>').join('');
+document.getElementById('lookCards').innerHTML = LOOKS.map((l, i) => '<div class="card"><canvas class="mini" data-look="' + i + '" style="border-radius:10px"></canvas><h3>' + l[0] + '</h3><p>' + l[1] + '</p></div>').join('');
+document.getElementById('textCards').innerHTML = TEXTS.map((x, i) => '<div class="card"><h3>' + x[0] + '</h3><p>' + x[1] + '</p>' + (i ? '' : '<span class="tag">Default</span>') + '</div>').join('');
+// live controls
+const seg = document.getElementById('segDemo'), sb = [...seg.querySelectorAll('button')];
+sb.forEach((b, i) => b.onclick = () => { seg.style.setProperty('--i', i); sb.forEach((x, j) => x.setAttribute('aria-checked', i === j)); });
+const fold = document.getElementById('foldDemo'), fb = fold.querySelector('button');
+fb.onclick = () => { const o = fb.getAttribute('aria-expanded') !== 'true'; fb.setAttribute('aria-expanded', o); fold.querySelector('div').hidden = !o; fb.querySelector('span').textContent = o ? '▾' : '▸'; };
+// animation
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, morphCv = document.getElementById('morphCv'), mn = document.getElementById('morphName');
+const minis = [...document.querySelectorAll('canvas[data-shape]')], looks = [...document.querySelectorAll('canvas[data-look]')];
+let vis = new Set();
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? vis.add(e.target) : vis.delete(e.target)));
+[morphCv, ...minis, ...looks].forEach(c => io.observe(c));
+let cur = 0, t0 = performance.now();
+function frame(ms) {
+  const t = still ? 0 : ms / 1000, el = (ms - t0) / 1000;
+  if (!still && el > 4) { cur = (cur + 1) % SHAPES.length; t0 = ms; mn.firstChild.nodeValue = SHAPES[(cur + 1) % SHAPES.length][1]; }
+  const k = still ? 1 : Math.min(1, ((ms - t0) / 1000) / 1.6);
+  if (vis.has(morphCv) || still) drawLevels(morphCv, SHAPES[cur][0], SHAPES[(cur + 1) % SHAPES.length][0], k, t);
+  minis.forEach(cv => { if (vis.has(cv) || still) drawLevels(cv, cv.dataset.shape, cv.dataset.shape, 1, t); });
+  looks.forEach(cv => { if (vis.has(cv) || still) drawLook(cv, +cv.dataset.look, t); });
+  if (!still) requestAnimationFrame(frame);
+}
+mn.firstChild.nodeValue = SHAPES[1][1];
+requestAnimationFrame(frame);
+}
+</script>
+<script>
+{
+const F = [['GM', '#d8b878'], ['LR', '#a07f92'], ['MA', '#d2733a'], ['SC', '#a3ae78']], NEED = 6;
+let mine = false;
+const render = () => {
+  const n = F.length + (mine ? 1 : 0), left = NEED - n;
+  document.getElementById('pcFaces').innerHTML = F.concat(mine ? [['You', '#f6ead4']] : []).map(([t, c]) => '<b style="background:' + c + '">' + t + '</b>').join('');
+  document.getElementById('pcBar').style.width = Math.min(100, n / NEED * 100) + '%';
+  document.getElementById('pcCount').textContent = n + ' of ' + NEED + ' in · ' + (left > 0 ? left + ' more to catch fire' : "it's on");
+  const b = document.getElementById('pcIn'); b.setAttribute('aria-pressed', mine); b.textContent = mine ? "You're in ✓" : "I'm in";
+};
+document.getElementById('pcIn').onclick = () => { mine = !mine; render(); };
+render();
+}
+</script>
+
+</body></html>
