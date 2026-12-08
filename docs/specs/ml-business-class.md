@@ -45,6 +45,15 @@ A strip under the lede shows the order (slides → coding lab → project → Pr
 
 Under the exercises, **Your questions and notes**: write a question or a note (a title and words), saved under `mlb|box|s<n>|gpractice` like the other own boxes.
 
+## Slides and Code tabs (2026-12-08)
+
+"Would be good to separate the vision and the coding … with a tab that says slides, and then code, and a simple clear language that doesn't get lost in technical confusion." Each class session now has two tabs under its lede, remembered between visits (`mlb-tab`):
+
+- **Slides** · the ideas, in plain words: only the *From the slides* parts, with no code. The code the slide cards carried moved to the Code tab (session 2: *The 60 / 20 / 20 split, in code*, *Cross-validation in one line*, *Leaky or clean: where the scaler sits*; session 3: *The confusion matrix, in code*; the F1 and ROC snippets were already in the lab), and a few slide phrases lost their function names.
+- **Code** · the lab, your file, the project: the *Coding lab* parts and *For the group project*.
+
+Practice and the summary sit under both tabs. Parts and cards count from 1 in each tab, and the notepad tags a card "Slides 2.3" or "Code 2.3". A link to a card in the other tab opens that tab. Session titles lost their file names ("Validation without leaks", "Measuring like the business").
+
 ## Later
 
 - The session 4 lab (NordStream Telco churn) and later sessions, when wanted.
