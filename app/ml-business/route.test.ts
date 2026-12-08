@@ -53,6 +53,14 @@ describe('/ml-business class page', () => {
     expect(html.match(/\{ n: [123], src:[^\n]*\n {4}\{ kind: 'slides'/g)).toHaveLength(3);
     expect(html.match(/\{ kind: 'project', name: 'This session in the report'/g)).toHaveLength(3);
     expect(html).toContain("opens: [4, 's2', 'Open section 2 in the group project']");
+    // One tab at a time: Slides (the ideas, no code) or Code (the lab, your file, the project).
+    expect(html).toContain("const TABS = { slides: { label: 'Slides'");
+    expect(html).toContain("code: { label: 'Code'");
+    const slideCards = html.match(/\n {6}\{ id: "sl[123]-[^\n]*/g) ?? [];
+    expect(slideCards.length).toBeGreaterThan(30);
+    expect(slideCards.filter((c) => c.includes(', f: `'))).toEqual([]);
+    expect(html).toContain("id: 'split-code'");
+    expect(html).toContain("id: 'matrix-code'");
     // Under the exercises, a place for your own questions and notes.
     expect(html).toContain('data-add="+ Write a question or note"');
     expect(html).toContain('id: "sl1-six"');
