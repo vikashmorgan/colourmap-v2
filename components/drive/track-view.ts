@@ -83,7 +83,7 @@ import { buildFijiLifeView, type FijiLifeView } from './fiji-life-view';
 import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
 import { fijiChunk, fijiGlassMaterial, fijiIsland, fijiLand, fijiMaterials } from './fiji-view';
 import { buildFijiVolcanoView, type FijiVolcanoView } from './fiji-volcano-view';
-import { buildLakeCity } from './lake-city-view';
+import { buildLakeCity, pulseNova } from './lake-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
 import { glowSprite } from './vehicles';
 
@@ -3505,6 +3505,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           lakes.set(key, { group: lg, x: f.x, y: f.y });
         }
         for (const l of lakes.values()) l.group.position.set(l.x - ox, 0, -(l.y - oy));
+        if (lakes.size > 0) pulseNova(t);
       }
       if (ships) {
         let n = 0;

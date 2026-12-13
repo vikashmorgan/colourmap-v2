@@ -29,7 +29,7 @@ import {
   TENTACLES,
   tentaclePoints,
 } from '@/lib/art/chinatown-lake';
-import { buildLakeCity, type V3 } from './lake-city-view';
+import { buildLakeCity, pulseNova, type V3 } from './lake-city-view';
 
 /** Water City's lights on the far shore, warm with one cool accent: gold, amber, rose, aqua. */
 export const WATER_TONES: V3[] = [
@@ -434,6 +434,7 @@ export function buildLakeView(x0: number, y0: number, h0: number): LakeView {
       return outer;
     })(),
     update(ox, oy, t, dt, f) {
+      pulseNova(t);
       group.position.set(x0 - ox, 0, -(y0 - oy));
       const u = waterMat.uniforms;
       u.uTime.value = t;
