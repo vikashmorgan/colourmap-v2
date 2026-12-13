@@ -253,6 +253,16 @@ const WORKS_LIT: V3 = [1.5, 0.62, 0.2];
 const STACK_LAMP: V3 = [1.6, 0.12, 0.08];
 const SMOKE = { HIGH: 150, DRIFT: 90, WIDE: [10, 46] as const, FOOT: [0.2, 0.12, 0.07] as V3 };
 const PILE = 0.9;
+/** A flare of fire on a chimney (2026-12-13: "fire will be an element of that city … part of the
+ * industrial nature"): its height, width (m), its light at the lip. */
+const FLARE = { HIGH: 22, WIDE: 7, COLOR: [1.9, 0.75, 0.16] as V3, CORE: [1.8, 1.25, 0.6] as V3 };
+/** A great winding wheel over a dead works ("big wheels … industrial things that are moving"):
+ * its radius, rim and spoke thickness (m), its spokes. */
+const WHEEL = { R: 13, RIM: 1.1, SPOKE: 0.5, SPOKES: 8 };
+/** The electric works ("you see the electricity or the plasma"): two pylons over its roof, the
+ * arcs between them, their light, the halo round them. */
+const PLASMA = { PYLON: 26, KINKS: 7, JITTER: 3.5, COLOR: [0.75, 0.85, 1.9] as V3, HALO: 30 };
+const PLASMA_HALO: V3 = [0.12, 0.14, 0.38];
 
 /** An upright prism (`sides` faces) round (a, b) from z0 to z1 (heights already through H). */
 function prism(
@@ -353,6 +363,155 @@ function works(f: LakeWorks, i: number, P: P3, body: Mesh, lit: Mesh, glow: Mesh
         off,
       );
     }
+    if (f.kind === 'flare') flare(f, P, H, dim, lit, glow);
+    if (f.kind === 'wheel') wheel(f, P, H, dim(RUST_FOOT), body);
+    if (f.kind === 'electric') plasma(f, i, P, H, dim, lit, glow);
+  }
+}
+
+type Dim = (c: V3, x?: number) => V3;
+
+/** A flare of fire on the tallest chimney: a hot core at its lip and two crossed tongues of flame
+ * rising, gone by their tip (additive, into the haze). */
+function flare(
+  f: LakeWorks,
+  P: P3,
+  H: (h: number) => number,
+  dim: Dim,
+  lit: Mesh,
+  glow: Mesh,
+) {
+  const st = f.stacks.reduce((x, y) => (y.h > x.h ? y : x));
+  const top = WORKS.DECK + st.h;
+  const off: V3 = [0, 0, 0];
+  lit.quad(
+    P(st.a - 1.2, st.b, H(top)),
+    P(st.a + 1.2, st.b, H(top)),
+    P(st.a + 0.6, st.b, H(top + 3)),
+    P(st.a - 0.6, st.b, H(top + 3)),
+    dim(FLARE.CORE),
+  );
+  const w = FLARE.WIDE / 2;
+  for (const [da, db] of [
+    [w, 0],
+    [0, w],
+  ]) {
+    glow.shade(
+      P(st.a - da, st.b - db, H(top)),
+      P(st.a + da, st.b + db, H(top)),
+      P(st.a + da * 0.2, st.b + db * 0.2, H(top + FLARE.HIGH)),
+      P(st.a - da * 0.2, st.b - db * 0.2, H(top + FLARE.HIGH)),
+      dim(FLARE.COLOR),
+      off,
+    );
+  }
+}
+/** A great winding wheel standing over a dead works' road-side end, on an A-frame: a rim, spokes
+ * and a hub, facing the road. */
+function wheel(f: LakeWorks, P: P3, H: (h: number) => number, c: V3, body: Mesh) {
+  const { R, RIM, SPOKE, SPOKES } = WHEEL;
+  const ca = f.a + f.w * 0.55;
+  const cb = f.b - f.d * 0.95;
+  const cz = WORKS.DECK + f.h + R * 0.9;
+  const at = (t: number, r: number): [number, number] => [
+    ca + Math.cos(t) * r,
+    cz + Math.sin(t) * r,
+  ];
+  const n = 20;
+  for (let j = 0; j < n; j++) {
+    const t0 = (j / n) * Math.PI * 2;
+    const t1 = ((j + 1) / n) * Math.PI * 2;
+    const [a0, z0] = at(t0, R);
+    const [a1, z1] = at(t1, R);
+    const [a2, z2] = at(t1, R - RIM);
+    const [a3, z3] = at(t0, R - RIM);
+    body.quad(P(a0, cb, H(z0)), P(a1, cb, H(z1)), P(a2, cb, H(z2)), P(a3, cb, H(z3)), c);
+  }
+  for (let j = 0; j < SPOKES; j++) {
+    const t = (j / SPOKES) * Math.PI;
+    const dx = Math.cos(t) * (R - RIM);
+    const dz = Math.sin(t) * (R - RIM);
+    const nx = -Math.sin(t) * SPOKE;
+    const nz = Math.cos(t) * SPOKE;
+    body.quad(
+      P(ca - dx - nx, cb, H(cz - dz - nz)),
+      P(ca + dx - nx, cb, H(cz + dz - nz)),
+      P(ca + dx + nx, cb, H(cz + dz + nz)),
+      P(ca - dx + nx, cb, H(cz - dz + nz)),
+      c,
+    );
+  }
+  // The A-frame: two legs from the roof's edge up to the hub.
+  const roof = WORKS.DECK + f.h;
+  for (const s of [-1, 1]) {
+    const foot = ca + s * R * 0.8;
+    body.quad(
+      P(foot - 0.8, cb + 0.3, H(roof)),
+      P(foot + 0.8, cb + 0.3, H(roof)),
+      P(ca + 0.5, cb + 0.3, H(cz)),
+      P(ca - 0.5, cb + 0.3, H(cz)),
+      c,
+    );
+  }
+}
+
+/** The electric works: two pylons over its roof and plasma arcing between their tips, ragged and
+ * the same every time, in a cold blue-violet halo against the warm city. */
+function plasma(
+  f: LakeWorks,
+  i: number,
+  P: P3,
+  H: (h: number) => number,
+  dim: Dim,
+  lit: Mesh,
+  glow: Mesh,
+) {
+  const roof = WORKS.DECK + f.h;
+  const tip = roof + PLASMA.PYLON;
+  const b = f.b - f.d * 0.2;
+  const ends = [f.a - f.w * 0.6, f.a + f.w * 0.6];
+  const dark = dim(BODY_TOP);
+  for (const a of ends) {
+    prism(a, b, 1.2, H(roof), H(tip), P, dim(BODY_FOOT), dark, lit, 4);
+    prism(a, b, 2.4, H(tip), H(tip + 2.4), P, dim(PLASMA.COLOR), dim(PLASMA.COLOR), lit);
+  }
+  // Two arcs between the tips, kinked like lightning.
+  const off: V3 = [0, 0, 0];
+  for (let arc = 0; arc < 2; arc++) {
+    let pa = ends[0];
+    let pz = tip + 1.2;
+    for (let q = 1; q <= PLASMA.KINKS; q++) {
+      const u = q / PLASMA.KINKS;
+      const sag = Math.sin(u * Math.PI) * (arc === 0 ? -4 : 3);
+      const jit = q === PLASMA.KINKS ? 0 : (hash(i * 71 + arc * 13 + q) * 2 - 1) * PLASMA.JITTER;
+      const na = ends[0] + (ends[1] - ends[0]) * u;
+      const nz = tip + 1.2 + sag + jit;
+      lit.quad(
+        P(pa, b, H(pz - 0.25)),
+        P(na, b, H(nz - 0.25)),
+        P(na, b, H(nz + 0.25)),
+        P(pa, b, H(pz + 0.25)),
+        dim(PLASMA.COLOR),
+      );
+      pa = na;
+      pz = nz;
+    }
+  }
+  // The halo: a cold glow round the arcs, gone at its edges.
+  const mid = (ends[0] + ends[1]) / 2;
+  const hw = (ends[1] - ends[0]) / 2 + PLASMA.HALO * 0.5;
+  for (const [z0, z1] of [
+    [tip + 1.2, tip + 1.2 + PLASMA.HALO],
+    [tip + 1.2, tip + 1.2 - PLASMA.HALO],
+  ]) {
+    glow.shade(
+      P(mid - hw, b - 0.5, H(z0)),
+      P(mid + hw, b - 0.5, H(z0)),
+      P(mid + hw, b - 0.5, H(z1)),
+      P(mid - hw, b - 0.5, H(z1)),
+      dim(PLASMA_HALO),
+      off,
+    );
   }
 }
 

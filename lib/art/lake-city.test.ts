@@ -140,6 +140,21 @@ describe('the works on the water (2026-12-13: "pipes … still factories over th
     }
   });
 
+  it('burns flares and arcs plasma only where it works, and keeps its wheels where it is dead', () => {
+    for (const k of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const w = lakeWorks(k);
+      const of = (kind: string) => w.filter((f) => f.kind === kind);
+      // One electric works, the one nearest the living city.
+      expect(of('electric').length).toBe(1);
+      const live = w.filter((f) => f.working);
+      expect(of('electric')[0]).toBe(live[live.length - 1]);
+      for (const f of of('flare')) expect(f.working).toBe(true);
+      for (const f of of('wheel')) expect(f.working).toBe(false);
+      expect(of('wheel').length).toBeGreaterThan(0);
+    }
+    expect([0, 1, 2, 3].some((k) => lakeWorks(k).some((f) => f.kind === 'flare'))).toBe(true);
+  });
+
   it('joins each factory to the next with pipes under both roofs', () => {
     const w = lakeWorks(3);
     const pipes = lakePipes(3);

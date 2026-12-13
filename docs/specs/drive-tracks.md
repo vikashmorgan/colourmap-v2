@@ -412,10 +412,19 @@ Lanterns, lanes and avenues.
         two rusted pipes. Toward the ruins they are dead (rust, weed on the piles, dark); toward
         the living city they still work: a lit band of windows, a red lamp on each chimney's lip,
         and smoke rising and drifting along the shore, lit warm from below. Mirrored in the water.
+      - **Fire, wheels and plasma** (2026-12-13: "fire will be an element of that city … big
+        wheels … industrial things that are moving or pumping … an electric factory where you see
+        the electricity or the plasma"; `LakeWorks.kind`): every other working factory burns a
+        flare of fire on its tallest chimney; the one nearest the living city is the electric
+        works, two pylons on its roof with plasma arcing between their tips in a cold blue-violet
+        halo; the dead ones keep great winding wheels on A-frames over their road-side ends. All
+        still for now; the wheels turning, the flares and arcs flickering come with the track.
 - [ ] **Next: race through it.** The city across the water as its own track, reached from the menu
       and joined to Chinatown over the water: raised highways curving and banking hard between
       the towers, smoky and polluted stretches to drive through, side passages and tunnels,
-      things that explode and parts of the track that change.
+      things that explode and parts of the track that change; the wheels turning, pumps working,
+      flares and plasma flickering. A subtle touch of retro-futurist wasteland (Fallout) in the
+      dead works: rust, round atomic-age shapes, faded signs.
 - [x] **The neon tunnels** (2026-11-30: "neon tunnels from inspis i downloaded": a ribbed tube of
       magenta rings with blue light down its floor). `LAP_NEON_TUNNELS`, `NEON_TUNNEL` in
       `lib/art/chinatown-lap.ts`; drawn as Design: Chinatown · Neon tunnels, worn by default.

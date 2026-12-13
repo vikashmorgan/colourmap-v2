@@ -175,7 +175,13 @@ export interface LakeWorks {
   stacks: LakeStack[];
   /** Still working (lit, smoking) or dead (dark, rusting). */
   working: boolean;
+  /** What it does (docs/specs/drive-tracks.md, "The works on the water"): a flare of fire on its
+   * tallest chimney, a great winding wheel beside its hall, plasma arcing over an electric works,
+   * or nothing more. */
+  kind: WorksKind;
 }
+
+export type WorksKind = 'plain' | 'flare' | 'wheel' | 'electric';
 
 /** Run k's works on the water: COUNT factories spread along their stretch, the same every time. */
 export function lakeWorks(k: number): LakeWorks[] {
@@ -202,8 +208,20 @@ export function lakeWorks(k: number): LakeWorks[] {
         h: W.STACK_H[0] + (W.STACK_H[1] - W.STACK_H[0]) * q(1),
       });
     }
-    out.push({ a, b, w, d, h, stacks, working: u + (r(7) * 2 - 1) * 0.06 > W.WORKING });
+    const working = u + (r(7) * 2 - 1) * 0.06 > W.WORKING;
+    out.push({ a, b, w, d, h, stacks, working, kind: 'plain' });
   }
+  // The works nearest the living city is the electric one; the others still working burn a flare
+  // on every other chimney; the dead keep their wheels, the second always.
+  const live = out.filter((f) => f.working);
+  live.forEach((f, i) => {
+    f.kind = i === live.length - 1 ? 'electric' : i % 2 === 0 ? 'flare' : 'plain';
+  });
+  out
+    .filter((f) => !f.working)
+    .forEach((f, i) => {
+      if (i === 1 || hash(k * 17 + i, 3) < 0.4) f.kind = 'wheel';
+    });
   return out;
 }
 
