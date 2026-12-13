@@ -1157,8 +1157,24 @@ export const FIJI_SEA = -29;
  * round its Nova core. Banks to the limit (0.7 rad): tilt is the feel.
  * Data: lib/art/tracks/nova.json.
  */
-export const NOVA_CITY: TrackDef = compileTrack(novaData as TrackData);
 export const NOVA_LAP = 8000;
+/**
+ * Nova City's channels (2026-12-13: "like you're driving through the rivers … through the half
+ * pipes … half sewer pipes … the underground of it"): stretches where the road runs down a
+ * concave channel, quarter-pipes curving up both sides: the river canal over the crossing, and
+ * the sewer under the city. [from, to, radius m] in metres into the lap.
+ */
+export const NOVA_CHANNELS: readonly (readonly [number, number, number])[] = [
+  [220, 880, 16],
+  [4560, 5940, 18],
+];
+export function novaPipe(s: number): number {
+  const x = ((s % NOVA_LAP) + NOVA_LAP) % NOVA_LAP;
+  let r = 0;
+  for (const [a, b, rad] of NOVA_CHANNELS) r = Math.max(r, rad * window01(x, a, b, 80));
+  return r;
+}
+export const NOVA_CITY: TrackDef = { ...compileTrack(novaData as TrackData), pipe: novaPipe };
 
 /** The Symphony (lib/art/symphony.ts, docs/specs/symphony-track.md): a road that never repeats,
  * banked to its curvature, raised on a viaduct for its bridges. */

@@ -41,7 +41,7 @@ export const CITY_GLOW = { HIGH: 320, FOOT: [0.42, 0.16, 0.05] as V3 };
 /** The mirror's share of the light. */
 const MIRROR = 0.38;
 
-class Mesh {
+export class Mesh {
   pos: number[] = [];
   col: number[] = [];
   quad(a: V3, b: V3, c: V3, d: V3, col: V3) {
@@ -81,7 +81,7 @@ const WAKING_DARK = 0.3;
  * its light at the roof (it fades to nothing at its end). */
 const BEAM = { LENGTH: 280, SPREAD: 26, LEAN: 0.35, COLOR: [0.55, 0.42, 0.24] as V3 };
 
-type P3 = (a: number, b: number, h: number) => V3;
+export type P3 = (a: number, b: number, h: number) => V3;
 
 /** The four walls of a block from z0 to z1 (heights already through H), shaded lo to hi. */
 function walls(
@@ -114,7 +114,14 @@ function box(a: number, b: number, w: number, d: number): [number, number][] {
  * (a, b, height) in the anchor's frame to scene coordinates. Its life (lib/art/lake-city.ts) sets
  * how many windows burn, how much rust and moss it wears, and whether it stands whole.
  */
-function tower(t: LakeTower, i: number, P: P3, body: Mesh, lit: Mesh, TONES: V3[] = CITY_TONES) {
+export function tower(
+  t: LakeTower,
+  i: number,
+  P: P3,
+  body: Mesh,
+  lit: Mesh,
+  TONES: V3[] = CITY_TONES,
+) {
   const L = LAKE_CITY.LEVEL;
   const corners = box(t.a, t.b, t.w, t.d);
   const tone = TONES[t.tone];
@@ -215,7 +222,7 @@ function tower(t: LakeTower, i: number, P: P3, body: Mesh, lit: Mesh, TONES: V3[
  * two crossed sheets of light, narrow at the roof and wide at the far end, bright at the roof and
  * gone by its end, so you see the light through the fog (additive, into the haze's mesh).
  */
-function beam(t: LakeTower, i: number, P: P3, glow: Mesh) {
+export function beam(t: LakeTower, i: number, P: P3, glow: Mesh) {
   const L = LAKE_CITY.LEVEL;
   // It leans a little along the shore and back from the water, the same way every time.
   const lean = (hash(i * 53 + 7) * 2 - 1) * BEAM.LEAN;
@@ -300,7 +307,7 @@ function prism(
  * One factory on the water and its reflection: piles down into the lake, a deck, a hall, its
  * chimneys; lit and smoking if it still works, dark rust if not. Smoke goes into the haze's mesh.
  */
-function works(f: LakeWorks, i: number, P: P3, body: Mesh, lit: Mesh, glow: Mesh) {
+export function works(f: LakeWorks, i: number, P: P3, body: Mesh, lit: Mesh, glow: Mesh) {
   const L = LAKE_CITY.LEVEL;
   const D = WORKS.DECK;
   const deck = box(f.a, f.b, f.w, f.d);
@@ -549,7 +556,7 @@ function pipe(e: [[number, number, number], [number, number, number]], P: P3, bo
 
 let glowMat: THREE.MeshBasicMaterial | null = null;
 /** The haze's material: additive, unfogged, shared by every city (never disposed with one). */
-function glowMaterial(): THREE.MeshBasicMaterial {
+export function glowMaterial(): THREE.MeshBasicMaterial {
   if (!glowMat) {
     glowMat = new THREE.MeshBasicMaterial({
       vertexColors: true,
@@ -629,12 +636,21 @@ function ring(m: Mesh, P: P3, c: V3, u: V3, v: V3, r: number, col: V3) {
   }
 }
 
-/**
- * The Nova core of run `seed`'s city and its reflection: a heart of glow seen round from every
- * side (discs in three planes), two tilted rings of light round it, and threads of light down to
- * the crowns of the living towers it reaches. One mesh on the beating material.
- */
+/** The Nova core of run `seed`'s lake city (NOVA, novaThreads). */
 function nova(seed: number, P: P3): THREE.Mesh {
+  return novaMesh({ a: NOVA.A, b: NOVA.B, z: NOVA.Z }, novaThreads(seed), P);
+}
+
+/**
+ * A Nova core and its reflection, at (a, b) and z m over the water: a heart of glow seen round
+ * from every side (discs in three planes), two tilted rings of light round it, and threads of
+ * light down to the crowns of the living towers it reaches. One mesh on the beating material.
+ */
+export function novaMesh(
+  at: { a: number; b: number; z: number },
+  threads: LakeTower[],
+  P: P3,
+): THREE.Mesh {
   const m = new Mesh();
   const L = LAKE_CITY.LEVEL;
   const A: V3 = [1, 0, 0];
@@ -643,7 +659,7 @@ function nova(seed: number, P: P3): THREE.Mesh {
   for (const s of [1, -1]) {
     const k = s > 0 ? 1 : MIRROR;
     const dim = (c: V3): V3 => [c[0] * k, c[1] * k, c[2] * k];
-    const c: V3 = [NOVA.A, NOVA.B, L + s * NOVA.Z];
+    const c: V3 = [at.a, at.b, L + s * at.z];
     for (const [u, v] of [
       [A, Z],
       [B, Z],
@@ -664,7 +680,7 @@ function nova(seed: number, P: P3): THREE.Mesh {
     ring(m, P, c, v1, u1, NOVA.RINGS[1], dim(NOVA_LIGHT.RING));
     // Threads from the heart down to the living towers' crowns, fading as they go.
     const off: V3 = [0, 0, 0];
-    for (const t of novaThreads(seed)) {
+    for (const t of threads) {
       const top = L + s * (t.h + 2);
       const w = 0.6;
       m.shade(

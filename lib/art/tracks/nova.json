@@ -24,6 +24,7 @@
   "bank": { "speed": 70, "max": 0.7 },
   "terrain": null,
   "barrier": 1.4,
+  "curl": 14,
   "features": [
     { "kind": "gate", "every": 1000 },
     { "kind": "straight", "from": -200, "to": 160 },

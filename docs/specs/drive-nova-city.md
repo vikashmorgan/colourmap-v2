@@ -34,8 +34,26 @@ few strong lights. The lap tells the city's story, from ruin to life.
 - [x] **1. The bare track** (2026-12-13). The road's data, the world (`WORLD_CFG.nova`), the menu's
       entry (`TRACKS.nova`), its gates and motes. The lap test: the autopilot drives a lap clean,
       ship and car (`lib/art/nova-city.test.ts`; about 70 s a lap).
-- [ ] **2. The city round the road.** The ruins, waking and living towers, the works on the water
-      and the Nova core (from the lake city) along the lap, each section in its own light.
+- [x] **2. The city round the road** (2026-12-13: "build all that, and make sure that you get the
+      cool tilt on the roads"; "like you're driving through the rivers … the half pipes … half
+      sewer pipes … the underground of it … an ecosystem being created and being fun to drive
+      around"). `lib/art/nova-city.ts` (layout, pure, tested), `components/drive/nova-city-view.ts`.
+      - **The city**: a block each side every 64 m, square to the world (a city grid the highway
+        curves through), 46 to about 230 m out, clear of every stretch of road (a later bend or a
+        loop of the spiral too). Ruined, broken and mossy in the ruins; waking in the works and
+        under the city; alive, crowned and with searchlights round the spiral. Open water on the
+        crossing, a few blocks only. All of it stands in dark water and is mirrored in it.
+      - **The works**: factories both sides every 230 m, dead in the first half, working in the
+        second (flares, an electric works last; wheels on the dead), smoke into the haze; pipes
+        crossing over the road every 170 m, 9 m clear of it, a warm lamp under each.
+      - **The Nova core**: over the middle of the closing spiral, 70 m above its top, beating;
+        threads of light to up to ten living towers round it. The road goes on lap after lap, each
+        lap's spiral somewhere new: the core stands over the spiral ahead of you.
+      - **Curl and channels**: the high side of every banked bend curls up into a wall you can
+        ride (`curl` 14 m, as the Golden Track); a river canal over the crossing (220 – 880 m,
+        16 m quarter-pipes both sides) and a sewer under the city (4.56 – 5.94 km, 18 m), the road
+        running down a concave channel (`NOVA_CHANNELS`, `novaPipe`).
+      - Streamed in chunks of 640 m from 500 m behind you to 2.6 km ahead, one new chunk a frame.
 - [ ] **3. Smoke and pollution.** The fog thickens and thins by section: thick in the works, clear
       in the living city. The first piece of the atmosphere kit.
 - [ ] **4. The set pieces.** Fire rows from the flares, the tunnel with its side lights, side

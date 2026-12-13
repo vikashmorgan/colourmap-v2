@@ -41,6 +41,7 @@ import {
   RING_STEP,
   ringAt,
 } from '@/lib/art/night-course';
+import { NOVA_SPIRAL } from '@/lib/art/nova-city';
 import {
   CANYON_ARCHES,
   COAST_CLIFF,
@@ -59,6 +60,7 @@ import {
   LOWER_SLAB,
   laneHalf,
   lowerFloor,
+  NOVA_LAP,
   onDeck,
   PIPE_TOP,
   pipeAt,
@@ -84,6 +86,7 @@ import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
 import { fijiChunk, fijiGlassMaterial, fijiIsland, fijiLand, fijiMaterials } from './fiji-view';
 import { buildFijiVolcanoView, type FijiVolcanoView } from './fiji-volcano-view';
 import { buildLakeCity, pulseNova } from './lake-city-view';
+import { buildNovaChunk, buildNovaCore, NOVA_CHUNK } from './nova-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
 import { glowSprite } from './vehicles';
 
@@ -94,6 +97,9 @@ const VOID = { QUAY: 30, LAKE: -12.4, FAR: 240 };
 const VOID_SHOWS = 0.05;
 /** The lake city is built while you are this near its anchor (m along the road). */
 const LAKE_SEEN = 2300;
+/** Nova City: how far ahead its city is built, and how long it is kept behind you (m). */
+const NOVA_SEEN = 2600;
+const NOVA_BEHIND = 500;
 /** The arcade's city is a skyline of its own (seeded apart), its water from this far out (m). */
 const VISTA_SEED = 500;
 const VISTA_NEAR = 60;
@@ -961,6 +967,11 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   });
   const lakes = new Map<string, { group: THREE.Group; x: number; y: number }>();
   const lakeCities = theme === 'chinatown' && !!def.under;
+  // Nova City round its road (docs/specs/drive-nova-city.md, step 2): chunks of city ahead of you,
+  // and the Nova core over the spiral of the lap you are on.
+  const novaCity = cfg.id === 'nova';
+  const novaChunks = new Map<number, { group: THREE.Group; x: number; y: number }>();
+  let novaCoreView: { group: THREE.Group; x: number; y: number; lap: number } | null = null;
   for (const m of [
     facade,
     facadeMirror,
@@ -3506,6 +3517,40 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         }
         for (const l of lakes.values()) l.group.position.set(l.x - ox, 0, -(l.y - oy));
         if (lakes.size > 0) pulseNova(t);
+      }
+      if (novaCity) {
+        const want = new Set<number>();
+        const k0 = Math.max(0, Math.floor((s - NOVA_BEHIND) / NOVA_CHUNK));
+        for (let k = k0; k * NOVA_CHUNK < s + NOVA_SEEN; k++) want.add(k);
+        for (const [k, c] of novaChunks) {
+          if (want.has(k)) continue;
+          group.remove(c.group);
+          disposeGroup(c.group);
+          novaChunks.delete(k);
+        }
+        // One new chunk a frame at most, so the city streams in without a hitch.
+        for (const k of want) {
+          if (novaChunks.has(k)) continue;
+          const f = frameAt(track, k * NOVA_CHUNK);
+          const mats = { water: lakeMat, body: cityBody, lit: cityLit };
+          const g = buildNovaChunk(k * NOVA_CHUNK, (k + 1) * NOVA_CHUNK, f.x, f.y, mats);
+          group.add(g);
+          novaChunks.set(k, { group: g, x: f.x, y: f.y });
+          break;
+        }
+        for (const c of novaChunks.values()) c.group.position.set(c.x - ox, 0, -(c.y - oy));
+        // The core of the spiral ahead (the next lap's once this one's spiral is behind you).
+        const lap = Math.max(0, Math.ceil((s - NOVA_SPIRAL.to - 300) / NOVA_LAP));
+        if (!novaCoreView || novaCoreView.lap !== lap) {
+          if (novaCoreView) {
+            group.remove(novaCoreView.group);
+            disposeGroup(novaCoreView.group);
+          }
+          novaCoreView = { ...buildNovaCore(lap), lap };
+          group.add(novaCoreView.group);
+        }
+        novaCoreView.group.position.set(novaCoreView.x - ox, 0, -(novaCoreView.y - oy));
+        pulseNova(t);
       }
       if (ships) {
         let n = 0;
