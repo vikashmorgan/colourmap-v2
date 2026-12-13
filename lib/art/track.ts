@@ -41,6 +41,7 @@ import fijiData from '@/lib/art/tracks/fiji.json';
 import goldData from '@/lib/art/tracks/gold.json';
 import neonData from '@/lib/art/tracks/neon.json';
 import nightData from '@/lib/art/tracks/night.json';
+import novaData from '@/lib/art/tracks/nova.json';
 import { UNDER, underLocal, underTwist, underWall } from '@/lib/art/undertown';
 import { G, type Ground, type Hit, type Vehicle, type World } from '@/lib/art/vehicle';
 
@@ -53,7 +54,8 @@ export type TrackId =
   | 'sky'
   | 'gold'
   | 'symphony'
-  | 'fiji';
+  | 'fiji'
+  | 'nova';
 
 export interface Wall {
   /** Offset of the barrier from the centre (positive left), and its height over the road. */
@@ -1148,6 +1150,15 @@ export const GOLDEN: TrackDef = compileTrack(goldData as TrackData);
  */
 export const FIJI: TrackDef = compileTrack(fijiData as TrackData);
 export const FIJI_SEA = -29;
+
+/**
+ * Nova City (2026-12-13, docs/specs/drive-nova-city.md): the city across the water from Chinatown,
+ * an 8 km lap from the crossing through its ruins, its works and its waking streets to a spiral
+ * round its Nova core. Banks to the limit (0.7 rad): tilt is the feel.
+ * Data: lib/art/tracks/nova.json.
+ */
+export const NOVA_CITY: TrackDef = compileTrack(novaData as TrackData);
+export const NOVA_LAP = 8000;
 
 /** The Symphony (lib/art/symphony.ts, docs/specs/symphony-track.md): a road that never repeats,
  * banked to its curvature, raised on a viaduct for its bridges. */

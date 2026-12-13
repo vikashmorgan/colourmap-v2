@@ -159,6 +159,17 @@ export const TRACKS: Record<WorldId, Omit<TrackInfo, 'id' | 'name'>> = {
     highlights: ['Big banked swooshes', 'Runoff aprons', 'Jumps over the sea'],
     night: false,
   },
+  nova: {
+    colour: '#e8a050',
+    tagline: 'A city in the fog, coming back to life',
+    timing: 'km',
+    runLength: COAST_GATE,
+    endless: true,
+    difficulty: 2,
+    rivals: true,
+    highlights: ['Hard-banked highways', 'Debris in the ruins', 'Spiral round the core'],
+    night: true,
+  },
 };
 
 /** Every track, in the menu's order (the worlds' keys, 1 to 9 and 0). */
