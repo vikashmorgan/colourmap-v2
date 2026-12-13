@@ -6,7 +6,16 @@
  */
 
 import * as THREE from 'three';
-import { LAKE_CITY, LIFE, type LakeTower, lakeTowers } from '@/lib/art/lake-city';
+import {
+  LAKE_CITY,
+  LIFE,
+  type LakeTower,
+  type LakeWorks,
+  lakePipes,
+  lakeTowers,
+  lakeWorks,
+  WORKS,
+} from '@/lib/art/lake-city';
 
 export type V3 = [number, number, number];
 
@@ -238,6 +247,144 @@ function beam(t: LakeTower, i: number, P: P3, glow: Mesh) {
   }
 }
 
+/** The works' hall windows when they still work, the red lamp atop each chimney, and the smoke:
+ * lit warm from the works below, gone by its top (drifting downwind, along the shore). */
+const WORKS_LIT: V3 = [1.5, 0.62, 0.2];
+const STACK_LAMP: V3 = [1.6, 0.12, 0.08];
+const SMOKE = { HIGH: 150, DRIFT: 90, WIDE: [10, 46] as const, FOOT: [0.2, 0.12, 0.07] as V3 };
+const PILE = 0.9;
+
+/** An upright prism (`sides` faces) round (a, b) from z0 to z1 (heights already through H). */
+function prism(
+  a: number,
+  b: number,
+  r: number,
+  z0: number,
+  z1: number,
+  P: P3,
+  lo: V3,
+  hi: V3,
+  m: Mesh,
+  sides = 6,
+) {
+  for (let j = 0; j < sides; j++) {
+    const t0 = (j / sides) * Math.PI * 2;
+    const t1 = ((j + 1) / sides) * Math.PI * 2;
+    const p0: [number, number] = [a + Math.cos(t0) * r, b + Math.sin(t0) * r];
+    const p1: [number, number] = [a + Math.cos(t1) * r, b + Math.sin(t1) * r];
+    m.shade(
+      P(p0[0], p0[1], z0),
+      P(p1[0], p1[1], z0),
+      P(p1[0], p1[1], z1),
+      P(p0[0], p0[1], z1),
+      lo,
+      hi,
+    );
+  }
+}
+
+/**
+ * One factory on the water and its reflection: piles down into the lake, a deck, a hall, its
+ * chimneys; lit and smoking if it still works, dark rust if not. Smoke goes into the haze's mesh.
+ */
+function works(f: LakeWorks, i: number, P: P3, body: Mesh, lit: Mesh, glow: Mesh) {
+  const L = LAKE_CITY.LEVEL;
+  const D = WORKS.DECK;
+  const deck = box(f.a, f.b, f.w, f.d);
+  const off: V3 = [0, 0, 0];
+  for (const m of [1, -1]) {
+    const H = (h: number) => L + m * h;
+    const k = m > 0 ? 1 : MIRROR;
+    const dim = (c: V3, x = 1): V3 => [c[0] * k * x, c[1] * k * x, c[2] * k * x];
+    const foot = f.working ? BODY_FOOT : RUST_FOOT;
+    // Piles at the deck's corners and midpoints, green with weed at the waterline.
+    for (const [pa, pb] of [...deck, [f.a, f.b - f.d], [f.a, f.b + f.d]] as [number, number][]) {
+      prism(pa, pb, PILE, H(0), H(D), P, dim(MOSS), dim(foot), body, 4);
+    }
+    // The deck's edge, then the hall on it.
+    walls(deck, P, H(D - 1), H(D), dim(foot), dim(foot), body);
+    const hall = box(f.a, f.b, f.w * 0.92, f.d * 0.85);
+    walls(hall, P, H(D), H(D + f.h), dim(foot), dim(BODY_TOP), body);
+    const [c0, c1, c2, c3] = hall;
+    body.quad(
+      P(c0[0], c0[1], H(D + f.h)),
+      P(c1[0], c1[1], H(D + f.h)),
+      P(c2[0], c2[1], H(D + f.h)),
+      P(c3[0], c3[1], H(D + f.h)),
+      dim(BODY_TOP),
+    );
+    // A working hall: one long band of lit windows facing the road.
+    if (f.working) {
+      const z = D + f.h * 0.55;
+      const fb = f.b - f.d * 0.85 - 0.15;
+      lit.quad(
+        P(f.a - f.w * 0.8, fb, H(z)),
+        P(f.a + f.w * 0.8, fb, H(z)),
+        P(f.a + f.w * 0.8, fb, H(z + 2.4)),
+        P(f.a - f.w * 0.8, fb, H(z + 2.4)),
+        dim(WORKS_LIT, 0.8),
+      );
+    }
+    for (let s = 0; s < f.stacks.length; s++) {
+      const st = f.stacks[s];
+      const top = D + st.h;
+      prism(st.a, st.b, st.r, H(D), H(top), P, dim(foot), dim(BODY_TOP), body);
+      if (!f.working) continue;
+      // The red lamp at its lip, and its smoke rising and drifting, lit warm from below.
+      const lamp = dim(STACK_LAMP);
+      prism(st.a, st.b, st.r * 1.05, H(top - 1.2), H(top), P, lamp, lamp, lit);
+      const drift = SMOKE.DRIFT * (0.6 + hash(i * 13 + s) * 0.8);
+      const [w0, w1] = SMOKE.WIDE;
+      const sm = dim(SMOKE.FOOT);
+      glow.shade(
+        P(st.a - w0 / 2, st.b, H(top)),
+        P(st.a + w0 / 2, st.b, H(top)),
+        P(st.a + drift + w1 / 2, st.b, H(top + SMOKE.HIGH)),
+        P(st.a + drift - w1 / 2, st.b, H(top + SMOKE.HIGH)),
+        sm,
+        off,
+      );
+      glow.shade(
+        P(st.a, st.b - w0 / 2, H(top)),
+        P(st.a, st.b + w0 / 2, H(top)),
+        P(st.a + drift, st.b + w1 / 2, H(top + SMOKE.HIGH)),
+        P(st.a + drift, st.b - w1 / 2, H(top + SMOKE.HIGH)),
+        sm,
+        off,
+      );
+    }
+  }
+}
+
+/** A pipe between two factories at one height over their decks, and its reflection. */
+function pipe(e: [[number, number, number], [number, number, number]], P: P3, body: Mesh) {
+  const L = LAKE_CITY.LEVEL;
+  const r = WORKS.PIPE_R;
+  const [p, q] = e;
+  for (const m of [1, -1]) {
+    const k = m > 0 ? 1 : MIRROR;
+    const c: V3 = [RUST_FOOT[0] * k, RUST_FOOT[1] * k, RUST_FOOT[2] * k];
+    const t: V3 = [BODY_TOP[0] * k, BODY_TOP[1] * k, BODY_TOP[2] * k];
+    const z = (h: number) => L + m * (WORKS.DECK + h);
+    // A square tube: top, bottom and both sides.
+    for (const [db0, dz0, db1, dz1] of [
+      [-r, r, r, r],
+      [-r, -r, r, -r],
+      [-r, -r, -r, r],
+      [r, -r, r, r],
+    ]) {
+      body.shade(
+        P(p[0], p[1] + db0, z(p[2] + dz0)),
+        P(q[0], q[1] + db0, z(q[2] + dz0)),
+        P(q[0], q[1] + db1, z(q[2] + dz1)),
+        P(p[0], p[1] + db1, z(p[2] + dz1)),
+        c,
+        t,
+      );
+    }
+  }
+}
+
 let glowMat: THREE.MeshBasicMaterial | null = null;
 /** The haze's material: additive, unfogged, shared by every city (never disposed with one). */
 function glowMaterial(): THREE.MeshBasicMaterial {
@@ -314,6 +461,11 @@ export function buildLakeCity(
       off,
     );
   }
+  // The works on the water and the pipes between them; their smoke into the haze.
+  lakeWorks(seed).forEach((f, i) => {
+    works(f, i, P, b, l, glow);
+  });
+  for (const e of lakePipes(seed)) pipe(e, P, b);
   // Searchlights from the living towers, into the same haze.
   towers.forEach((t, i) => {
     if (t.beam) beam(t, i, P, glow);

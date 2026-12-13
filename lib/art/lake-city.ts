@@ -129,3 +129,101 @@ export function lakeTowers(k: number): LakeTower[] {
   }
   return out;
 }
+
+/**
+ * The works on the water (2026-12-13: "a part that's like industrial with those cool pipes coming
+ * up and tubes … old industrial sort of half abandoned part with one part that's still factories
+ * … over the water"): a row of factories standing on piles in the lake in front of the skyline,
+ * through its ruined and waking stretch, joined by pipes. Those toward the living city still work.
+ */
+export const WORKS = {
+  /** How many, and the stretch of shore they stand along (share of the shore, 0 its first end). */
+  COUNT: 9,
+  FROM: 0.08,
+  TO: 0.66,
+  /** Out from the road's centre at the anchor (m): in the water, in front of the towers. */
+  NEAR: 470,
+  FAR: 570,
+  /** The deck on its piles over the water (m), the halls' height on it (min, max, m). */
+  DECK: 6,
+  HALL: [14, 30] as const,
+  /** Chimneys per factory (min, max), their height over the deck and radius (min, max, m). */
+  STACKS: [1, 3] as const,
+  STACK_H: [36, 78] as const,
+  STACK_R: [1.6, 3.2] as const,
+  /** The pipes between neighbours: how many (1 or 2), their radius (m). */
+  PIPE_R: 1.1,
+  /** Factories past this share of the shore (with a ragged border) still work. */
+  WORKING: 0.42,
+} as const;
+
+export interface LakeStack {
+  /** Its foot on the deck (a, b, m), its radius and height over the deck (m). */
+  a: number;
+  b: number;
+  r: number;
+  h: number;
+}
+
+export interface LakeWorks {
+  a: number;
+  b: number;
+  /** Half its width along and across, its hall's height over the deck (m). */
+  w: number;
+  d: number;
+  h: number;
+  stacks: LakeStack[];
+  /** Still working (lit, smoking) or dead (dark, rusting). */
+  working: boolean;
+}
+
+/** Run k's works on the water: COUNT factories spread along their stretch, the same every time. */
+export function lakeWorks(k: number): LakeWorks[] {
+  const W = WORKS;
+  const out: LakeWorks[] = [];
+  for (let i = 0; i < W.COUNT; i++) {
+    const r = (j: number) => hash(k * 211 + i * 7 + 5000, j);
+    const u = W.FROM + ((W.TO - W.FROM) * (i + 0.2 + r(1) * 0.6)) / W.COUNT;
+    const a = (u - 0.5) * LAKE_CITY.LENGTH;
+    const w = 16 + r(2) * 18;
+    const d = 12 + r(3) * 12;
+    const b = W.NEAR + d + r(4) * (W.FAR - W.NEAR - 2 * d);
+    const h = W.HALL[0] + (W.HALL[1] - W.HALL[0]) * r(5);
+    const n = W.STACKS[0] + Math.floor(r(6) * (W.STACKS[1] - W.STACKS[0] + 1));
+    const stacks: LakeStack[] = [];
+    for (let s = 0; s < n; s++) {
+      const q = (j: number) => r(20 + s * 4 + j);
+      const sr = W.STACK_R[0] + (W.STACK_R[1] - W.STACK_R[0]) * q(0);
+      stacks.push({
+        // Along the hall's back, clear of its ends.
+        a: a + (-0.7 + (1.4 * (s + 0.5)) / n) * (w - sr),
+        b: b + d * 0.55,
+        r: sr,
+        h: W.STACK_H[0] + (W.STACK_H[1] - W.STACK_H[0]) * q(1),
+      });
+    }
+    out.push({ a, b, w, d, h, stacks, working: u + (r(7) * 2 - 1) * 0.06 > W.WORKING });
+  }
+  return out;
+}
+
+/** The pipes of run k's works: from each factory to the next along the shore, at one or two
+ * heights over the deck, as [a, b, height] ends (heights over the deck). */
+export function lakePipes(k: number): [[number, number, number], [number, number, number]][] {
+  const works = lakeWorks(k);
+  const out: [[number, number, number], [number, number, number]][] = [];
+  for (let i = 0; i + 1 < works.length; i++) {
+    const p = works[i];
+    const q = works[i + 1];
+    const two = hash(k * 31 + i, 9) < 0.5;
+    const levels = two ? [0.35, 0.7] : [0.5];
+    for (const f of levels) {
+      const z = Math.min(p.h, q.h) * f;
+      out.push([
+        [p.a + p.w, p.b - p.d * 0.3, z],
+        [q.a - q.w, q.b - q.d * 0.3, z],
+      ]);
+    }
+  }
+  return out;
+}
