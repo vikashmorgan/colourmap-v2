@@ -419,6 +419,15 @@ Lanterns, lanes and avenues.
         works, two pylons on its roof with plasma arcing between their tips in a cold blue-violet
         halo; the dead ones keep great winding wheels on A-frames over their road-side ends. All
         still for now; the wheels turning, the flares and arcs flickering come with the track.
+      - **The Nova core** (2026-12-13: "at the core of the city is this Nova core … hot, warm,
+        like pulsing … it feels like life … the heart of the city … it wasn't abandoned at all …
+        the city itself is actually alive"; `NOVA`, `novaGlow`, `novaThreads`, `pulseNova`): a
+        glowing heart hanging among the tallest towers in the middle of the skyline, 165 m over
+        the water. A white-gold heart in a ball of fire in a wide halo in the haze, seen round
+        from every side, two tilted rings of light round it, and threads of light down to the
+        crowns of up to eight living towers, as if it were what woke them. It beats: a slow
+        double thump every 2.6 s, swelling white-gold on the beat and sinking to deep red-orange
+        between, never off. Every city's core beats together; mirrored in the lake.
 - [ ] **Next: race through it.** The city across the water as its own track, reached from the menu
       and joined to Chinatown over the water: raised highways curving and banking hard between
       the towers, smoky and polluted stretches to drive through, side passages and tunnels,

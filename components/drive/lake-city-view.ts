@@ -14,6 +14,9 @@ import {
   lakePipes,
   lakeTowers,
   lakeWorks,
+  NOVA,
+  novaGlow,
+  novaThreads,
   WORKS,
 } from '@/lib/art/lake-city';
 
@@ -562,6 +565,123 @@ function glowMaterial(): THREE.MeshBasicMaterial {
   return glowMat;
 }
 
+/** The Nova core's light (linear): the white-gold heart, the fire round it, the halo in the haze,
+ * its rings, and the threads it sends to the living towers. */
+const NOVA_LIGHT = {
+  HEART: [2.4, 1.9, 1.1] as V3,
+  FIRE: [1.6, 0.6, 0.16] as V3,
+  HALO: [0.36, 0.11, 0.03] as V3,
+  RING: [1.3, 0.55, 0.22] as V3,
+  THREAD: [0.5, 0.2, 0.06] as V3,
+};
+
+let novaMat: THREE.MeshBasicMaterial | null = null;
+/** The core's material: additive, unfogged, shared by every city, its colour the heartbeat. */
+function novaMaterial(): THREE.MeshBasicMaterial {
+  if (!novaMat) {
+    novaMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+      toneMapped: false,
+    });
+    novaMat.userData.shared = true;
+  }
+  return novaMat;
+}
+
+/** Beat every city's Nova core at time t (s): call once a frame. */
+export function pulseNova(t: number) {
+  const [r, g, b] = novaGlow(t);
+  novaMaterial().color.setRGB(r, g, b);
+}
+
+/** A disc of glow round c in the plane of axes u and v (unit (a, b, z) steps), `col` at its middle
+ * and nothing at its rim. */
+function disc(m: Mesh, P: P3, c: V3, u: V3, v: V3, r: number, col: V3) {
+  const off: V3 = [0, 0, 0];
+  const n = 18;
+  const at = (j: number): V3 => {
+    const t = (j / n) * Math.PI * 2;
+    const x = Math.cos(t) * r;
+    const y = Math.sin(t) * r;
+    return P(c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y);
+  };
+  const mid = P(c[0], c[1], c[2]);
+  for (let j = 0; j < n; j++) m.shade(mid, mid, at(j + 1), at(j), col, off);
+}
+
+/** A thin ring of light round c, radius r, in the plane of axes u and v. */
+function ring(m: Mesh, P: P3, c: V3, u: V3, v: V3, r: number, col: V3) {
+  const n = 48;
+  const wide = 0.9;
+  const at = (j: number, rr: number): V3 => {
+    const t = (j / n) * Math.PI * 2;
+    const x = Math.cos(t) * rr;
+    const y = Math.sin(t) * rr;
+    return P(c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y);
+  };
+  for (let j = 0; j < n; j++) {
+    m.quad(at(j, r - wide), at(j + 1, r - wide), at(j + 1, r + wide), at(j, r + wide), col);
+  }
+}
+
+/**
+ * The Nova core of run `seed`'s city and its reflection: a heart of glow seen round from every
+ * side (discs in three planes), two tilted rings of light round it, and threads of light down to
+ * the crowns of the living towers it reaches. One mesh on the beating material.
+ */
+function nova(seed: number, P: P3): THREE.Mesh {
+  const m = new Mesh();
+  const L = LAKE_CITY.LEVEL;
+  const A: V3 = [1, 0, 0];
+  const B: V3 = [0, 1, 0];
+  const Z: V3 = [0, 0, 1];
+  for (const s of [1, -1]) {
+    const k = s > 0 ? 1 : MIRROR;
+    const dim = (c: V3): V3 => [c[0] * k, c[1] * k, c[2] * k];
+    const c: V3 = [NOVA.A, NOVA.B, L + s * NOVA.Z];
+    for (const [u, v] of [
+      [A, Z],
+      [B, Z],
+      [A, B],
+    ] as [V3, V3][]) {
+      disc(m, P, c, u, v, NOVA.HALO, dim(NOVA_LIGHT.HALO));
+      disc(m, P, c, u, v, NOVA.FIRE, dim(NOVA_LIGHT.FIRE));
+      disc(m, P, c, u, v, NOVA.HEART, dim(NOVA_LIGHT.HEART));
+    }
+    // Two rings, tilted against each other like an armillary sphere.
+    const tilt = (x: number): [V3, V3] => [
+      [Math.cos(x), 0, Math.sin(x) * s],
+      [0, 1, 0],
+    ];
+    const [u0, v0] = tilt(0.45);
+    const [u1, v1] = tilt(-0.8);
+    ring(m, P, c, u0, v0, NOVA.RINGS[0], dim(NOVA_LIGHT.RING));
+    ring(m, P, c, v1, u1, NOVA.RINGS[1], dim(NOVA_LIGHT.RING));
+    // Threads from the heart down to the living towers' crowns, fading as they go.
+    const off: V3 = [0, 0, 0];
+    for (const t of novaThreads(seed)) {
+      const top = L + s * (t.h + 2);
+      const w = 0.6;
+      m.shade(
+        P(c[0] - w, c[1], c[2]),
+        P(c[0] + w, c[1], c[2]),
+        P(t.a + w, t.b, top),
+        P(t.a - w, t.b, top),
+        dim(NOVA_LIGHT.THREAD),
+        off,
+      );
+    }
+  }
+  const mesh = new THREE.Mesh(m.geometry(), novaMaterial());
+  mesh.renderOrder = 4;
+  return mesh;
+}
+
 /**
  * A lake and its city (towers laid out from `seed`), in the road's frame at (x, y) heading h
  * (positions relative to (x, y)), on the road's right (`side` -1, as u) or its left (1), the water
@@ -629,6 +749,8 @@ export function buildLakeCity(
   towers.forEach((t, i) => {
     if (t.beam) beam(t, i, P, glow);
   });
+  // The heart of the city, beating (pulseNova).
+  g.add(nova(seed, P));
   const haze = new THREE.Mesh(glow.geometry(), glowMaterial());
   haze.renderOrder = 3;
   g.add(haze);

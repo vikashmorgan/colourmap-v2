@@ -245,3 +245,53 @@ export function lakePipes(k: number): [[number, number, number], [number, number
   }
   return out;
 }
+
+/**
+ * The Nova core (2026-12-13: "at the core of the city is this Nova core … hot, warm, like pulsing
+ * … it feels like life … the heart of the city … it wasn't abandoned at all … the city itself is
+ * actually alive"): a glowing heart hanging among the tallest towers in the middle of the skyline,
+ * breathing warm light, with threads of light running from it to the crowns of the towers that
+ * have come back to life.
+ */
+export const NOVA = {
+  /** Where it hangs: along the shore (m from the anchor), out (m), its height over the water. */
+  A: 0,
+  B: LAKE_CITY.FAR + 25 + LAKE_CITY.BAND * 0.45,
+  Z: 165,
+  /** Its glow's radii (m): the white-hot heart, the fire round it, the halo in the haze. */
+  HEART: 9,
+  FIRE: 26,
+  HALO: 95,
+  /** The rings that turn round it (radii, m). */
+  RINGS: [44, 60] as const,
+  /** Its heartbeat: seconds per beat; how deep the breath (share), the second beat's delay (s). */
+  BEAT: 2.6,
+  DEPTH: 0.32,
+  ECHO: 0.38,
+  /** How many towers it reaches with threads of light, at most. */
+  THREADS: 8,
+} as const;
+
+/**
+ * The heart's light at time t (s), as a multiplier per channel (r, g, b): a slow beat, a double
+ * thump like a heart's, swelling into white-gold at its peak and sinking to a deep red-orange
+ * between beats. Mean about 1; never off.
+ */
+export function novaGlow(t: number): [number, number, number] {
+  const { BEAT, DEPTH, ECHO } = NOVA;
+  const ph = (((t % BEAT) + BEAT) % BEAT) / BEAT;
+  const thump = (x: number) => Math.exp(-(((x * BEAT) / 0.16) ** 2));
+  // The beat, its softer echo just after, and the wrap so the beat at the cycle's end is felt.
+  const p = thump(ph) + thump(ph - 1) + 0.55 * thump(ph - ECHO / BEAT);
+  const k = 1 - DEPTH * 0.5 + DEPTH * Math.min(1, p);
+  // Hotter (whiter) the stronger it beats: green and blue rise faster than red.
+  return [k, k ** 1.6, k ** 2.4];
+}
+
+/** The towers run k's Nova core reaches: crowned towers come back to life, nearest it first. */
+export function novaThreads(k: number): LakeTower[] {
+  return lakeTowers(k)
+    .filter((t) => t.crown && t.life !== 'ruin')
+    .sort((x, y) => Math.abs(x.a - NOVA.A) - Math.abs(y.a - NOVA.A))
+    .slice(0, NOVA.THREADS);
+}

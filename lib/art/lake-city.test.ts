@@ -9,6 +9,9 @@ import {
   lakeTowers,
   lakeWorks,
   lifeAt,
+  NOVA,
+  novaGlow,
+  novaThreads,
   WORKS,
 } from './lake-city';
 import { UNDER_LENGTH, underStart } from './undertown';
@@ -140,7 +143,7 @@ describe('the works on the water (2026-12-13: "pipes … still factories over th
     }
   });
 
-  it('burns flares and arcs plasma only where it works, and keeps its wheels where it is dead', () => {
+  it('burns flares and arcs plasma only where it works, keeps its wheels where dead', () => {
     for (const k of [0, 1, 2, 3, 4, 5, 6, 7]) {
       const w = lakeWorks(k);
       const of = (kind: string) => w.filter((f) => f.kind === kind);
@@ -164,6 +167,57 @@ describe('the works on the water (2026-12-13: "pipes … still factories over th
       expect(q[0]).toBeGreaterThan(p[0]);
       expect(p[2]).toBe(q[2]);
       expect(p[2]).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('the Nova core (2026-12-13: "the city itself is actually alive")', () => {
+  it('hangs among the tallest towers in the middle of the skyline, over the water', () => {
+    expect(Math.abs(NOVA.A)).toBeLessThan(LAKE_CITY.LENGTH * 0.1);
+    expect(NOVA.B).toBeGreaterThan(LAKE_CITY.FAR);
+    expect(NOVA.B).toBeLessThan(LAKE_CITY.FAR + LAKE_CITY.SHORE);
+    expect(NOVA.Z).toBeGreaterThan(LAKE_CITY.LOW);
+    expect(NOVA.Z).toBeLessThan(LAKE_CITY.HIGH);
+    expect(NOVA.HEART).toBeLessThan(NOVA.FIRE);
+    expect(NOVA.FIRE).toBeLessThan(NOVA.HALO);
+  });
+
+  it('beats like a heart: never off, brightest and whitest on the beat, the same each beat', () => {
+    const at = (t: number) => novaGlow(t);
+    const samples = Array.from({ length: 400 }, (_, i) => at((i / 400) * NOVA.BEAT));
+    for (const [r, g, b] of samples) {
+      expect(r).toBeGreaterThan(0.6);
+      expect(r).toBeLessThan(1.4);
+      expect(g).toBeGreaterThan(0);
+      expect(b).toBeGreaterThan(0);
+    }
+    const peak = at(0);
+    const rest = at(NOVA.BEAT * 0.7);
+    expect(peak[0]).toBeGreaterThan(rest[0]);
+    // Hotter on the beat: whiter (more green and blue against its red).
+    expect(peak[2] / peak[0]).toBeGreaterThan(rest[2] / rest[0]);
+    // The echo: a second, softer thump just after the beat.
+    const echo = at(NOVA.ECHO)[0];
+    const between = at(NOVA.ECHO / 2)[0];
+    expect(echo).toBeGreaterThan(between);
+    expect(echo).toBeLessThan(peak[0]);
+    // Periodic, and fine before zero.
+    expect(at(NOVA.BEAT * 3 + 0.4)[0]).toBeCloseTo(at(0.4)[0], 9);
+    expect(at(-NOVA.BEAT + 0.4)[0]).toBeCloseTo(at(0.4)[0], 9);
+  });
+
+  it('reaches only towers come back to life, nearest it first', () => {
+    for (const k of [0, 1, 2, 3]) {
+      const th = novaThreads(k);
+      expect(th.length).toBeGreaterThan(0);
+      expect(th.length).toBeLessThanOrEqual(NOVA.THREADS);
+      for (const t of th) {
+        expect(t.crown).toBe(true);
+        expect(t.life).not.toBe('ruin');
+      }
+      for (let i = 0; i + 1 < th.length; i++) {
+        expect(Math.abs(th[i].a)).toBeLessThanOrEqual(Math.abs(th[i + 1].a));
+      }
     }
   });
 });
