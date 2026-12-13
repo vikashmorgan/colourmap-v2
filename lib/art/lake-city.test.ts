@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOWER, LOWER_FROM, LOWER_TO } from './chinatown-paths';
-import { LAKE_CITY, lakeAnchor, lakeNear, lakeTowers } from './lake-city';
+import { LAKE_CITY, LIFE, lakeAnchor, lakeNear, lakeTowers, lifeAt } from './lake-city';
 import { UNDER_LENGTH, underStart } from './undertown';
 
 describe('the lake city past Undertown (2026-11-24: "THAT\'S WHERE U BUILD THE BIG CITY")', () => {
@@ -38,5 +38,61 @@ describe('the lake city past Undertown (2026-11-24: "THAT\'S WHERE U BUILD THE B
     expect(t.some((p) => p.crown)).toBe(true);
     // Below the street's datum by the void's depth: the lake lies at the underpass's level.
     expect(LAKE_CITY.LEVEL).toBeLessThan(-LOWER.DEPTH);
+  });
+});
+
+describe('the city across the water comes back to life (2026-12-13)', () => {
+  it('reads ruin, waking, alive along the shore, with ragged borders', () => {
+    expect(lifeAt(0)).toBe('ruin');
+    expect(lifeAt(0.5)).toBe('waking');
+    expect(lifeAt(1)).toBe('alive');
+    // Near a border the jitter decides: a tower can wake early or stay dark late.
+    const edge = LIFE.WAKE;
+    expect(lifeAt(edge - 0.02, 0.99)).toBe('waking');
+    expect(lifeAt(edge + 0.02, 0)).toBe('ruin');
+    // Far from a border it never flips.
+    for (const j of [0, 0.5, 0.999]) {
+      expect(lifeAt(0.1, j)).toBe('ruin');
+      expect(lifeAt(0.9, j)).toBe('alive');
+    }
+  });
+
+  it('lays every city out from ruin at its first end to life at its last', () => {
+    for (const k of [0, 1, 2, 3, 7]) {
+      const t = lakeTowers(k);
+      const first = t.filter((p) => p.a < -LAKE_CITY.LENGTH * 0.25);
+      const last = t.filter((p) => p.a > LAKE_CITY.LENGTH * 0.25);
+      expect(first.every((p) => p.life === 'ruin')).toBe(true);
+      expect(last.every((p) => p.life === 'alive')).toBe(true);
+      expect(t.some((p) => p.life === 'waking')).toBe(true);
+    }
+  });
+
+  it('breaks only ruins, and crowns and lights the beams only where the city lives', () => {
+    const all = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => lakeTowers(k));
+    for (const p of all) {
+      if (p.life !== 'ruin') expect(p.broken).toBe(0);
+      else expect(p.crown).toBe(false);
+      if (p.broken > 0) {
+        expect(p.broken).toBeGreaterThanOrEqual(LIFE.GONE[0]);
+        expect(p.broken).toBeLessThanOrEqual(LIFE.GONE[1]);
+      }
+      if (p.beam) {
+        expect(p.life).toBe('alive');
+        expect(p.h).toBeGreaterThan(LIFE.BEAM_FROM);
+      }
+    }
+    const ruins = all.filter((p) => p.life === 'ruin');
+    // Most ruins are broken off, not all.
+    const share = ruins.filter((p) => p.broken > 0).length / ruins.length;
+    expect(share).toBeGreaterThan(0.4);
+    expect(share).toBeLessThan(0.9);
+    // A few searchlights across the cities, never a forest of them.
+    const beams = all.filter((p) => p.beam).length;
+    expect(beams).toBeGreaterThan(0);
+    expect(beams).toBeLessThan(all.length * 0.1);
+    // Fewer lights the further from life.
+    expect(LIFE.LIT.ruin).toBeLessThan(LIFE.LIT.waking);
+    expect(LIFE.LIT.waking).toBeLessThan(LIFE.LIT.alive);
   });
 });

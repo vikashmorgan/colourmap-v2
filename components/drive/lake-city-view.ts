@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three';
-import { LAKE_CITY, type LakeTower, lakeTowers } from '@/lib/art/lake-city';
+import { LAKE_CITY, LIFE, type LakeTower, lakeTowers } from '@/lib/art/lake-city';
 
 export type V3 = [number, number, number];
 
@@ -22,8 +22,8 @@ const CITY_TONES: V3[] = [
  * (never grey). */
 const BODY_FOOT: V3 = [0.26, 0.09, 0.03];
 const BODY_TOP: V3 = [0.045, 0.018, 0.014];
-/** Lit windows: the share of them, and how bright. */
-const WINDOWS = { LIT: 0.78, GLOW: 0.85 } as const;
+/** Lit windows: how bright (the share of them lit is the tower's life's, LIFE.LIT). */
+const WINDOWS = { GLOW: 0.85 } as const;
 /** The glow over the city: a warm haze of its light rising this high (m) from the water. */
 export const CITY_GLOW = { HIGH: 320, FOOT: [0.42, 0.16, 0.05] as V3 };
 /** The mirror's share of the light. */
@@ -56,54 +56,91 @@ function hash(n: number): number {
   return s - Math.floor(s);
 }
 
+/** The ruins' last lights: few, cold and dim, against the warm city further on. */
+const RUIN_LIGHT: V3 = [0.32, 0.4, 0.48];
+/** Rust on the dead and waking towers' faces, and moss creeping up from the water. */
+const RUST_FOOT: V3 = [0.12, 0.045, 0.018];
+const MOSS: V3 = [0.035, 0.07, 0.03];
+/** How far up the moss climbs (share of the tower), by life. */
+const MOSS_UP: Record<LakeTower['life'], number> = { ruin: 0.22, waking: 0.08, alive: 0 };
+/** Waking towers light from the top down: their lowest share of floors stays dark. */
+const WAKING_DARK = 0.3;
+/** A searchlight: how long (m), how wide at its far end (m), how far it leans off upright (rad),
+ * its light at the roof (it fades to nothing at its end). */
+const BEAM = { LENGTH: 280, SPREAD: 26, LEAN: 0.35, COLOR: [0.55, 0.42, 0.24] as V3 };
+
+type P3 = (a: number, b: number, h: number) => V3;
+
+/** The four walls of a block from z0 to z1 (heights already through H), shaded lo to hi. */
+function walls(
+  corners: [number, number][],
+  P: P3,
+  z0: number,
+  z1: number,
+  lo: V3,
+  hi: V3,
+  m: Mesh,
+) {
+  for (let j = 0; j < 4; j++) {
+    const [a0, b0] = corners[j];
+    const [a1, b1] = corners[(j + 1) % 4];
+    m.shade(P(a0, b0, z0), P(a1, b1, z0), P(a1, b1, z1), P(a0, b0, z1), lo, hi);
+  }
+}
+
+function box(a: number, b: number, w: number, d: number): [number, number][] {
+  return [
+    [a - w, b - d],
+    [a + w, b - d],
+    [a + w, b + d],
+    [a - w, b + d],
+  ];
+}
+
 /**
  * One tower and its reflection into `body` (dark faces) and `lit` (window bands, crown). `P` maps
- * (a, b, height) in the anchor's frame to scene coordinates.
+ * (a, b, height) in the anchor's frame to scene coordinates. Its life (lib/art/lake-city.ts) sets
+ * how many windows burn, how much rust and moss it wears, and whether it stands whole.
  */
-function tower(
-  t: LakeTower,
-  i: number,
-  P: (a: number, b: number, h: number) => V3,
-  body: Mesh,
-  lit: Mesh,
-  TONES: V3[] = CITY_TONES,
-) {
+function tower(t: LakeTower, i: number, P: P3, body: Mesh, lit: Mesh, TONES: V3[] = CITY_TONES) {
   const L = LAKE_CITY.LEVEL;
-  const corners: [number, number][] = [
-    [t.a - t.w, t.b - t.d],
-    [t.a + t.w, t.b - t.d],
-    [t.a + t.w, t.b + t.d],
-    [t.a - t.w, t.b + t.d],
-  ];
+  const corners = box(t.a, t.b, t.w, t.d);
   const tone = TONES[t.tone];
+  // A broken ruin stands lower, with a stub of its upper floors left on one corner.
+  const top = t.h * (1 - t.broken);
+  const stub = t.broken > 0 ? box(t.a - t.w * 0.45, t.b - t.d * 0.4, t.w * 0.5, t.d * 0.55) : null;
+  const stubTop = top + t.h * t.broken * 0.45;
+  const lived = t.life !== 'alive';
+  const mossTop = t.h * MOSS_UP[t.life];
   for (const m of [1, -1]) {
     // Up from the water, or its mirror down into it.
     const H = (h: number) => L + m * h;
     const k = m > 0 ? 1 : MIRROR;
     const dim = (c: V3, f = 1): V3 => [c[0] * k * f, c[1] * k * f, c[2] * k * f];
+    // Warm at the foot (rust on the dead and waking), fading to dark amber by a tall tower's top.
+    const foot = lived ? RUST_FOOT : BODY_FOOT;
+    const up = Math.min(1, 60 / t.h);
+    const crown: V3 = BODY_TOP.map((c, n) => c + (foot[n] - c) * (1 - up) * 0.15) as V3;
+    if (mossTop > 0) {
+      walls(corners, P, H(0), H(mossTop), dim(MOSS), dim(foot), body);
+      walls(corners, P, H(mossTop), H(top), dim(foot), dim(crown), body);
+    } else {
+      walls(corners, P, H(0), H(top), dim(foot), dim(crown), body);
+    }
+    // Floors every 4.2 m: lit bands, broken into lit and dark windows, a hair off the face.
+    const share = LIFE.LIT[t.life];
+    const floors = Math.floor(top / 4.2);
+    const firstLit = t.life === 'waking' ? Math.ceil(floors * WAKING_DARK) : 1;
     for (let j = 0; j < 4; j++) {
       const [a0, b0] = corners[j];
       const [a1, b1] = corners[(j + 1) % 4];
-      // Warm at the foot, fading to dark amber by a tall tower's top.
-      const up = Math.min(1, 60 / t.h);
-      const top: V3 = BODY_TOP.map((c, n) => c + (BODY_FOOT[n] - c) * (1 - up) * 0.15) as V3;
-      body.shade(
-        P(a0, b0, H(0)),
-        P(a1, b1, H(0)),
-        P(a1, b1, H(t.h)),
-        P(a0, b0, H(t.h)),
-        dim(BODY_FOOT),
-        dim(top),
-      );
-      // Floors every 4.2 m: lit bands, broken into lit and dark windows, a hair off the face.
       const out = 0.15;
       const na = (b1 - b0) / (Math.hypot(a1 - a0, b1 - b0) || 1);
       const nb = -(a1 - a0) / (Math.hypot(a1 - a0, b1 - b0) || 1);
-      const floors = Math.floor(t.h / 4.2);
-      for (let f = 1; f < floors; f++) {
+      for (let f = firstLit; f < floors; f++) {
         const seg = 4;
         for (let q = 0; q < seg; q++) {
-          if (hash(i * 977 + j * 131 + f * 17 + q) > WINDOWS.LIT) continue;
+          if (hash(i * 977 + j * 131 + f * 17 + q) > share) continue;
           const u0 = q / seg + 0.04;
           const u1 = (q + 1) / seg - 0.04;
           const A = (u: number): [number, number] => [
@@ -114,37 +151,40 @@ function tower(
           const [qa, qb] = A(u1);
           const z0 = f * 4.2;
           const z1 = z0 + 1.4;
-          const warm = hash(i * 31 + f) < 0.25 ? TONES[0] : tone;
+          const warm = t.life === 'ruin' ? RUIN_LIGHT : hash(i * 31 + f) < 0.25 ? TONES[0] : tone;
           lit.quad(
             P(pa, pb, H(z0)),
             P(qa, qb, H(z0)),
             P(qa, qb, H(z1)),
             P(pa, pb, H(z1)),
-            dim(warm, WINDOWS.GLOW),
+            dim(warm, t.life === 'ruin' ? 0.5 : WINDOWS.GLOW),
           );
         }
       }
     }
-    // The roof, and a crown of light on the tallest.
+    // The roof; a broken ruin's stub of upper floors, jagged against the sky.
+    const [c0, c1, c2, c3] = corners;
     body.quad(
-      P(corners[0][0], corners[0][1], H(t.h)),
-      P(corners[1][0], corners[1][1], H(t.h)),
-      P(corners[2][0], corners[2][1], H(t.h)),
-      P(corners[3][0], corners[3][1], H(t.h)),
+      P(c0[0], c0[1], H(top)),
+      P(c1[0], c1[1], H(top)),
+      P(c2[0], c2[1], H(top)),
+      P(c3[0], c3[1], H(top)),
       dim(BODY_TOP),
     );
+    if (stub) {
+      walls(stub, P, H(top), H(stubTop), dim(crown), dim(BODY_TOP), body);
+      const [s0, s1, s2, s3] = stub;
+      // Its top slants: one side higher than the other, torn off.
+      body.quad(
+        P(s0[0], s0[1], H(stubTop * 0.92)),
+        P(s1[0], s1[1], H(stubTop)),
+        P(s2[0], s2[1], H(stubTop)),
+        P(s3[0], s3[1], H(stubTop * 0.92)),
+        dim(BODY_TOP),
+      );
+    }
     if (t.crown) {
-      for (let j = 0; j < 4; j++) {
-        const [a0, b0] = corners[j];
-        const [a1, b1] = corners[(j + 1) % 4];
-        lit.quad(
-          P(a0, b0, H(t.h)),
-          P(a1, b1, H(t.h)),
-          P(a1, b1, H(t.h + 2.2)),
-          P(a0, b0, H(t.h + 2.2)),
-          dim(tone, 1.4),
-        );
-      }
+      walls(corners, P, H(t.h), H(t.h + 2.2), dim(tone, 1.4), dim(tone, 1.4), lit);
       // A spire.
       const sw = 0.6;
       lit.quad(
@@ -155,6 +195,46 @@ function tower(
         dim(tone, 1.2),
       );
     }
+  }
+}
+
+/**
+ * A searchlight leaning up from an alive tower's roof into the haze, and its mirror in the lake:
+ * two crossed sheets of light, narrow at the roof and wide at the far end, bright at the roof and
+ * gone by its end, so you see the light through the fog (additive, into the haze's mesh).
+ */
+function beam(t: LakeTower, i: number, P: P3, glow: Mesh) {
+  const L = LAKE_CITY.LEVEL;
+  // It leans a little along the shore and back from the water, the same way every time.
+  const lean = (hash(i * 53 + 7) * 2 - 1) * BEAM.LEAN;
+  const back = hash(i * 29 + 3) * BEAM.LEAN * 0.5;
+  const da = Math.sin(lean) * BEAM.LENGTH;
+  const db = Math.sin(back) * BEAM.LENGTH;
+  const dz = Math.cos(lean) * Math.cos(back) * BEAM.LENGTH;
+  const off: V3 = [0, 0, 0];
+  for (const m of [1, -1]) {
+    const k = m > 0 ? 1 : MIRROR;
+    const c: V3 = [BEAM.COLOR[0] * k, BEAM.COLOR[1] * k, BEAM.COLOR[2] * k];
+    const z0 = L + m * (t.h + 1);
+    const z1 = L + m * (t.h + 1 + dz);
+    const s = BEAM.SPREAD;
+    // Across the shore, and across the beam's other axis.
+    glow.shade(
+      P(t.a - 0.8, t.b, z0),
+      P(t.a + 0.8, t.b, z0),
+      P(t.a + da + s, t.b + db, z1),
+      P(t.a + da - s, t.b + db, z1),
+      c,
+      off,
+    );
+    glow.shade(
+      P(t.a, t.b - 0.8, z0),
+      P(t.a, t.b + 0.8, z0),
+      P(t.a + da, t.b + db + s, z1),
+      P(t.a + da, t.b + db - s, z1),
+      c,
+      off,
+    );
   }
 }
 
@@ -205,7 +285,8 @@ export function buildLakeCity(
   const g = new THREE.Group();
   const b = new Mesh();
   const l = new Mesh();
-  lakeTowers(seed).forEach((t, i) => {
+  const towers = lakeTowers(seed);
+  towers.forEach((t, i) => {
     tower(t, i, P, b, l, opts.tones);
   });
   g.add(new THREE.Mesh(b.geometry(), body), new THREE.Mesh(l.geometry(), lit));
@@ -233,6 +314,10 @@ export function buildLakeCity(
       off,
     );
   }
+  // Searchlights from the living towers, into the same haze.
+  towers.forEach((t, i) => {
+    if (t.beam) beam(t, i, P, glow);
+  });
   const haze = new THREE.Mesh(glow.geometry(), glowMaterial());
   haze.renderOrder = 3;
   g.add(haze);

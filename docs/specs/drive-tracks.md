@@ -387,6 +387,23 @@ Lanterns, lanes and avenues.
       - On top you look out over the plain and the lake to the city; flipped under in Undertown it
         hangs over your head, city and reflection changing places.
       - The lake arcade (below) looks out over the same lake on the left, to a city of its own.
+- [x] **The city across the water comes back to life** (2026-12-13: "that futuristic abandoned
+      city … some parts of it light up, some parts are abandoned with like grass … growing over
+      destroyed buildings … rusty … moss over bricks … with tiny lights, suddenly like life comes
+      into the city"; "a game of shadows and light … something absolutely beautiful with few
+      things"). The lake city's skyline, read left to right along its shore, runs from ruin to
+      life (`LakeTower.life`, `lifeAt` in `lib/art/lake-city.ts`):
+      - **Ruin** (the first third): dark rust faces with moss creeping up from the water, one
+        window in twelve still lit, a cold dim light; most towers broken off, their tops stepped
+        and jagged, no crowns.
+      - **Waking** (the middle): rust and moss at the foot, the upper floors lit again, about half
+        the windows.
+      - **Alive** (the last third): the warm city as before, most windows lit, crowns on the tall,
+        and on a few of the tallest a searchlight leaning up into the haze, so you see the light
+        through the fog.
+      - The borders between them are ragged (a tower can wake early or stay dark late), and the
+        whole skyline is mirrored in the water as before. Monochrome dark with a few strong lights:
+        the look is the light, not the detail.
 - [x] **The neon tunnels** (2026-11-30: "neon tunnels from inspis i downloaded": a ribbed tube of
       magenta rings with blue light down its floor). `LAP_NEON_TUNNELS`, `NEON_TUNNEL` in
       `lib/art/chinatown-lap.ts`; drawn as Design: Chinatown · Neon tunnels, worn by default.

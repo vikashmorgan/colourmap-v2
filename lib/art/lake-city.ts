@@ -40,6 +40,40 @@ export interface LakeTower {
   /** Its light: an index into the city's tones; and whether it wears a lit crown. */
   tone: number;
   crown: boolean;
+  /** How far back to life it is (docs/specs/drive-tracks.md, "comes back to life"). */
+  life: TowerLife;
+  /** A ruin broken off: its top stepped and jagged, this share of it gone (0 when whole). */
+  broken: number;
+  /** A searchlight leaning up from its roof into the haze (alive towers only). */
+  beam: boolean;
+}
+
+export type TowerLife = 'ruin' | 'waking' | 'alive';
+
+/** The skyline from ruin to life, along the shore. */
+export const LIFE = {
+  /** Where along the shore (0 its first end, 1 its last) ruin gives way to waking, and waking to
+   * alive; how ragged each border is (± share of the shore). */
+  WAKE: 0.36,
+  ALIVE: 0.64,
+  RAGGED: 0.08,
+  /** The share of windows still lit, by life. */
+  LIT: { ruin: 1 / 12, waking: 0.5, alive: 0.78 } as Record<TowerLife, number>,
+  /** The share of ruins broken off, and how much of a broken one is gone (min, max). */
+  BROKEN: 0.65,
+  GONE: [0.15, 0.45] as const,
+  /** The share of alive towers over BEAM_FROM m that carry a searchlight. */
+  BEAM: 0.3,
+  BEAM_FROM: 110,
+} as const;
+
+/** How far back to life the shore is at u (0 its first end, 1 its last), `jitter` in [0, 1)
+ * moving the border by up to ± RAGGED. */
+export function lifeAt(u: number, jitter = 0.5): TowerLife {
+  const shift = (jitter * 2 - 1) * LIFE.RAGGED;
+  if (u + shift < LIFE.WAKE) return 'ruin';
+  if (u + shift < LIFE.ALIVE) return 'waking';
+  return 'alive';
 }
 
 function hash(n: number, k: number): number {
@@ -77,6 +111,9 @@ export function lakeTowers(k: number): LakeTower[] {
     const b = FAR + 25 + depth * BAND;
     const bell = Math.exp(-((a / (LENGTH * 0.22)) ** 2));
     const h = LOW + (HIGH - LOW) * bell * (0.45 + 0.55 * r(3)) * (0.7 + 0.3 * depth);
+    const life = lifeAt(a / LENGTH + 0.5, r(8));
+    const ruin = life === 'ruin';
+    const [g0, g1] = LIFE.GONE;
     out.push({
       a,
       b,
@@ -84,7 +121,10 @@ export function lakeTowers(k: number): LakeTower[] {
       d: 7 + r(5) * 9,
       h,
       tone: Math.floor(r(6) * 4),
-      crown: h > 120 && r(7) < 0.6,
+      crown: !ruin && h > 120 && r(7) < 0.6,
+      life,
+      broken: ruin && r(9) < LIFE.BROKEN ? g0 + (g1 - g0) * r(10) : 0,
+      beam: life === 'alive' && h > LIFE.BEAM_FROM && r(11) < LIFE.BEAM,
     });
   }
   return out;
