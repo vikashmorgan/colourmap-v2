@@ -118,8 +118,8 @@ describe('Nova City round its road (docs/specs/drive-nova-city.md, step 2)', () 
   });
 });
 
-describe('Nova City channels (2026-12-13: "driving through the rivers … half pipes … sewer")', () => {
-  it('runs a river canal over the crossing and a sewer under the city, curving up both sides', () => {
+describe('Nova City channels (2026-12-13: "the rivers … half pipes … sewer")', () => {
+  it('runs a river canal over the crossing and a sewer under the city, curved both sides', () => {
     for (const [a, b, r] of NOVA_CHANNELS) {
       const mid = (a + b) / 2;
       expect(novaPipe(mid)).toBe(r);
