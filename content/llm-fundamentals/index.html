@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LLM Fundamentals · Sessions 1 and 3</title>
+<meta name="claude:search" content="A study summary of two lessons on large language models: how a model generates text token by token (tokens, cost, softmax, temperature, top-p, chat templates) and how to measure prompts (rubric, zero-shot, few-shot, chain-of-thought, cost per right answer). Beige paper cards with a built-in highlighter: select text and colour it in four shades, saved on the device, with a list of highlights and a clear button.">
+<style>
+/* VOICE Vikash's School pages: a printed course companion
+   COLOUR paper #f7f3ea, card #fbf8f1, ink #2b2620, ochre #8a5a2b, trap #985a22, got #2f7a4f
+   TYPE Georgia text, ui-monospace labels and formulas, system-ui for controls
+   HIGHLIGHTER select text, pick a colour from the bar at the bottom; kept on this device */
+:root{--paper:#f7f3ea;--card:#fbf8f1;--ink:#2b2620;--soft:#6f665a;--line:#e3dccd;--accent:#8a5a2b;--code:#efe7d6;--q:#985a22;--got:#2f7a4f;--blue:#3d6a8f;
+--hy:rgba(255,214,64,.55);--hg:rgba(120,200,120,.45);--hb:rgba(110,170,235,.42);--hp:rgba(245,130,180,.42);color-scheme:light}
+:root[data-theme=dark],:root[data-theme=night]{--paper:#191714;--card:#201d19;--ink:#ece6da;--soft:#a49b8d;--line:#34302a;--accent:#d9a46a;--code:#15130f;--q:#e0a06a;--got:#7cc49a;--blue:#8db8e0;
+--hy:rgba(230,190,40,.38);--hg:rgba(90,180,100,.35);--hb:rgba(90,150,220,.38);--hp:rgba(230,110,170,.36);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Georgia,'Times New Roman',serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 140px max(16px,env(safe-area-inset-left,0px))}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.course{margin:0;color:var(--soft);font:13px/1.4 system-ui,sans-serif}
+.back{color:var(--accent);text-decoration:none;margin-right:6px}
+.theme{font:14px system-ui,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;white-space:nowrap;flex:none}
+h1{font-size:clamp(28px,7vw,36px);font-weight:600;margin:10px 0 0;line-height:1.15}
+.lede{margin:8px 0 0;color:var(--soft)}
+.how{margin:16px 0 0;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;font:15px/1.5 system-ui,sans-serif;color:var(--soft)}
+.how b{color:var(--ink)}
+.sw{display:inline-block;padding:0 6px;border-radius:4px;color:var(--ink)}
+.chips{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;margin:18px -16px 0;padding:10px 16px;background:var(--paper);scrollbar-width:none;border-bottom:1px solid var(--line)}
+.chips a{flex:none;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font:14px system-ui,sans-serif;white-space:nowrap}
+.chips a b{font:600 12px ui-monospace,Consolas,monospace;color:var(--accent);margin-right:5px}
+.sess{margin:40px 0 0;padding:18px 16px;border-radius:14px;background:var(--code)}
+.sess .where{margin:0}
+.sess h2{font-size:clamp(24px,6vw,30px);margin:4px 0 8px;line-height:1.2}
+.sess p{margin:0}
+.where{margin:34px 0 0;font:600 12.5px ui-monospace,Consolas,monospace;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+h3.s{font-size:22px;font-weight:600;margin:2px 0 6px;line-height:1.25}
+.point{margin:0 0 12px;color:var(--soft)}
+.cards{display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px}
+.card h4{margin:0;font-size:18px;font-weight:600}
+.card p{margin:0}
+ul,ol{margin:0;padding-left:20px;display:grid;gap:4px}
+pre,.f{margin:0;padding:10px 12px;border-radius:8px;background:var(--code);font:14px/1.55 ui-monospace,'Cascadia Code',Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+code{font:.9em ui-monospace,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.watch,.check,.mix,.say{font-size:16px;padding:9px 12px;border-radius:8px}
+.watch{background:color-mix(in srgb,var(--q) 11%,transparent)}
+.check{background:color-mix(in srgb,var(--got) 10%,transparent)}
+.mix{background:color-mix(in srgb,var(--blue) 10%,transparent)}
+.say{border-left:3px solid var(--accent);background:var(--paper)}
+.lab{display:block;font:600 11.5px system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px}
+.watch .lab{color:var(--q)}.check .lab{color:var(--got)}.mix .lab{color:var(--blue)}.say .lab{color:var(--accent)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font:14.5px/1.4 system-ui,sans-serif}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--soft);font-size:13px}
+td:first-child{font-weight:600}
+.big{font:600 15px ui-monospace,Consolas,monospace;color:var(--accent)}
+.bars{display:grid;gap:6px;font:14px system-ui,sans-serif}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center}
+.bar i{display:block;height:14px;border-radius:4px;background:var(--accent);opacity:.75}
+.bar i.ok{background:var(--got)}.bar i.bad{background:var(--q)}
+.bar span:last-child{font-family:ui-monospace,Consolas,monospace;text-align:right}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+details+details{margin-top:8px}
+summary{cursor:pointer;padding:13px 0;font-weight:600;list-style-position:outside}
+details[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+details>div{padding-bottom:14px;display:grid;gap:8px}
+.foot{margin-top:36px;color:var(--soft);font-size:14px;font-family:system-ui,sans-serif}
+/* highlighter */
+mark.hl{color:inherit;border-radius:3px;padding:0 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone;cursor:pointer}
+mark[data-c=y]{background:var(--hy)}mark[data-c=g]{background:var(--hg)}mark[data-c=b]{background:var(--hb)}mark[data-c=p]{background:var(--hp)}
+mark.hl.sel{outline:2px solid var(--accent)}
+#bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:6px;padding:8px;background:var(--card);border:1px solid var(--accent);border-radius:999px;box-shadow:0 6px 24px rgba(40,30,10,.22);font:14px system-ui,sans-serif;max-width:calc(100vw - 16px)}
+#bar button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;min-width:44px;min-height:44px;padding:0 12px}
+#bar .c{width:44px;padding:0;border:2px solid var(--line)}
+#bar .c[data-c=y]{background:var(--hy)}#bar .c[data-c=g]{background:var(--hg)}#bar .c[data-c=b]{background:var(--hb)}#bar .c[data-c=p]{background:var(--hp)}
+#bar .main{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+#bar .main span{font-family:ui-monospace,Consolas,monospace}
+#bar[hidden]{display:none}
+#panel{position:fixed;inset:auto 0 0 0;z-index:30;max-height:72vh;overflow:auto;background:var(--card);border-top:2px solid var(--accent);border-radius:16px 16px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -8px 30px rgba(40,30,10,.2);font:15px/1.45 system-ui,sans-serif}
+#panel[hidden]{display:none}
+#panel .ph{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:760px;margin:0 auto}
+#panel h2{font:600 18px Georgia,serif;margin:0}
+#panel .row{display:flex;gap:6px;flex-wrap:wrap;max-width:760px;margin:12px auto 0}
+#panel button{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 14px}
+#panel button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#panel button.danger{color:var(--q);border-color:var(--q)}
+#panel button.danger.armed{background:var(--q);color:var(--paper)}
+#list{list-style:none;padding:0;margin:12px auto 0;max-width:760px;display:grid;gap:8px}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+#list a{color:var(--ink);text-decoration:none;font-family:Georgia,serif}
+#list small{display:block;color:var(--soft);font-family:system-ui,sans-serif;margin-bottom:2px}
+#list .x{min-width:44px;padding:0}
+.empty{color:var(--soft);max-width:760px;margin:12px auto 0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:520px){.card{padding:12px 13px}table{font-size:13.5px}th,td{padding:6px 5px}.bar{grid-template-columns:7em minmax(0,1fr) 3em}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><p class="course"><a class="back" id="back" href="/school" hidden>← School</a> MSE-ICL01-3 · LLM Fundamentals: Prompting &amp; API Integration</p><button class="theme" id="theme" type="button">☾ Night</button></div>
+<h1>How LLMs write, and how to measure a prompt</h1>
+<p class="lede">Session 1 and Session 3 in plain words, with the real numbers from class, the traps, and the exam questions with answers.</p>
+<p class="how"><b>Highlighter.</b> Select any text (long-press on the phone), then tap a colour in the bar at the bottom. Tap a highlight to recolour or remove it. Saved on this device. Suggested code: <span class="sw" style="background:var(--hy)">yellow</span> key idea, <span class="sw" style="background:var(--hg)">green</span> got it, <span class="sw" style="background:var(--hb)">blue</span> number or formula, <span class="sw" style="background:var(--hp)">pink</span> not clear yet.</p>
+
+<nav class="chips" aria-label="Sections">
+<a href="#s1"><b>S1</b>Generate text</a>
+<a href="#s1-tokens"><b>1</b>Tokens</a>
+<a href="#s1-step"><b>2</b>One step</a>
+<a href="#s1-sampling"><b>3</b>Sampling</a>
+<a href="#s1-chat"><b>4</b>Assistant</a>
+<a href="#s1-practice"><b>5</b>Temperatures</a>
+<a href="#s1-exam"><b>?</b>S1 exam</a>
+<a href="#s3"><b>S3</b>Measure prompts</a>
+<a href="#s3-rubric"><b>1</b>Rubric</a>
+<a href="#s3-zero"><b>2</b>Zero-shot</a>
+<a href="#s3-few"><b>3</b>Few-shot</a>
+<a href="#s3-cot"><b>4</b>Chain-of-thought</a>
+<a href="#s3-arena"><b>5</b>Arena</a>
+<a href="#s3-exam"><b>?</b>S3 exam</a>
+</nav>
+
+<!-- ======================= SESSION 1 ======================= -->
+<section id="s1">
+<div class="sess">
+<p class="where">Session 1</p>
+<h2>How LLMs generate text</h2>
+<p>The question: you are the tech co-founder of a startup. A customer sends the same request twice and gets two different answers. Is that a bug? Should we turn it off? And what will the feature cost with 2,000 users? To answer, you open the model: it computes one thing, <b>a probability for every possible next token</b>. Everything else in the course is built on that one step.</p>
+</div>
+
+<p class="where">Warm-up</p>
+<h3 class="s">A language model trained last night</h3>
+<p class="point">A small model (tinylm) was trained in 21 minutes on a laptop, on the 6,239 Y Combinator company descriptions.</p>
+<div class="cards">
+<div class="card">
+<h4>The recipe has four lines</h4>
+<ol>
+<li>Take a text.</li>
+<li>Hide what comes next and ask the model to predict it, one character at a time.</li>
+<li>Measure how wrong it was: the <b>loss</b>.</li>
+<li>Nudge every weight a little in the direction that makes it less wrong. Repeat 5,000 times.</li>
+</ol>
+<p>Nobody told it what a word or a startup is. After 100 steps it finds spaces, after 300 it writes word-like things, after 1,000 it copies the shape "Name: pitch". At the end it writes pitches that <b>sound right and mean nothing</b>.</p>
+</div>
+<div class="card">
+<h4>The loss, with numbers</h4>
+<p class="f">loss = average of −ln p   (p = probability given to the character that really came next)</p>
+<ul>
+<li>Knows nothing, 95 characters equally likely: −ln(1/95) = <b>4.55</b>. It started at 4.73.</li>
+<li>It ended at <b>1.11</b>, and e<sup>−1.11</sup> = 0.33: it gives the right next character about a 1 in 3 chance.</li>
+</ul>
+<p>This is <b>pre-training</b>: predict what comes next on a lot of text, nothing else. The big models are made the same way.</p>
+</div>
+<div class="card">
+<h4>What is inside: a transformer, in three sentences</h4>
+<ul>
+<li>Every token becomes a list of numbers (a vector).</li>
+<li>In each layer, <b>attention</b> lets every position look at all earlier positions and take what helps; a small network then transforms the result.</li>
+<li>The last layer gives one score per token of the vocabulary: how plausible it is as the next one.</li>
+</ul>
+<p>The <b>context window</b> is how far back it can look. tinylm: 256 characters. Anything before does not exist for it.</p>
+</div>
+<div class="card">
+<h4>Same mechanism at every scale</h4>
+<div class="scroll"><table>
+<tr><th></th><th>tinylm</th><th>Qwen2.5-0.5B</th><th>GPT-3 (2020)</th></tr>
+<tr><td>Weights</td><td>10.8 million</td><td>494 million</td><td>175 billion</td></tr>
+<tr><td>Vocabulary</td><td>95 characters</td><td>≈152,000 tokens</td><td>50,257 tokens</td></tr>
+<tr><td>Context</td><td>256 characters</td><td>32,768 tokens</td><td>2,048 tokens</td></tr>
+<tr><td>Layers</td><td>6</td><td>24</td><td>96</td></tr>
+</table></div>
+</div>
+<p class="check"><span class="lab">Remember</span>A model is trained on one task: predict what comes next. It learns what makes text <b>probable</b>. Whether the text is <b>true</b> plays no part in the training.</p>
+</div>
+
+<!-- tokens -->
+<section id="s1-tokens">
+<p class="where">Part 1</p>
+<h3 class="s">Tokens: what the model reads and what you pay for</h3>
+<p class="point">Real models read neither characters (too long) nor words (too many, new ones every day). They read tokens: pieces of text chosen once by an algorithm that keeps the most frequent pieces.</p>
+<div class="cards">
+<div class="card">
+<h4>Look at how text is cut</h4>
+<div class="scroll"><table>
+<tr><th>Text</th><th>Tokens</th><th>Pieces</th></tr>
+<tr><td>Stripe</td><td>1</td><td>Stripe</td></tr>
+<tr><td>Airbnb</td><td>2</td><td>Air | bnb</td></tr>
+<tr><td>" Airbnb" (space before)</td><td>1</td><td>Airbnb</td></tr>
+<tr><td>Instacart</td><td>3</td><td>Inst | ac | art</td></tr>
+<tr><td>1,000,000</td><td>9</td><td>one per digit and comma</td></tr>
+<tr><td>Same sentence, English</td><td>10</td><td>We | deliver | fresh | pasta …</td></tr>
+<tr><td>Same sentence, Italian</td><td>16</td><td>Con | se | gn | iamo …</td></tr>
+</table></div>
+<ul>
+<li>The space belongs to the token.</li>
+<li>The model never sees letters, so it is bad at spelling and counting letters.</li>
+<li>Numbers are cut digit by digit, so arithmetic is hard.</li>
+<li>Other languages cost more tokens per word (the vocabulary was built mostly from English and Chinese).</li>
+</ul>
+</div>
+<div class="card">
+<h4>The pipeline</h4>
+<p class="f">text → tokenizer → [t1, t2, …, tn] → model → t(n+1) → tokenizer → text</p>
+<p>Three things are counted <b>in tokens</b>, never words: the <b>context window</b> (how much it can read), <b>max_tokens</b> (how much it may write) and the <b>price</b>.</p>
+<p>Rule of thumb for English, measured on the YC data: <b>about 1.3 tokens per word</b>, about <b>5 characters per token</b>. Airbnb's description: 166 words, 220 tokens.</p>
+</div>
+<div class="card">
+<h4>From tokens to money</h4>
+<p class="f">cost of a call = input tokens × input price + output tokens × output price</p>
+<div class="scroll"><table>
+<tr><th>Model (USD per million tokens)</th><th>Input</th><th>Output</th></tr>
+<tr><td>claude-haiku-5-5</td><td>0.10</td><td>0.50</td></tr>
+<tr><td>claude-sonnet-5-5</td><td>2.00</td><td>10.00</td></tr>
+<tr><td>claude-fable-5-2</td><td>8.00</td><td>40.00</td></tr>
+</table></div>
+<p>Job: write a 60-token summary of each of the 6,239 YC descriptions (833,286 tokens in, 374,340 out).</p>
+<div class="bars">
+<div class="bar"><span>haiku-5-5</span><i style="width:1.3%"></i><span>$0.27</span></div>
+<div class="bar"><span>sonnet-5-5</span><i style="width:25%"></i><span>$5.41</span></div>
+<div class="bar"><span>fable-5-2</span><i style="width:100%"></i><span>$21.64</span></div>
+</div>
+<p>A factor of <b>80</b> between cheapest and most capable. The model reads twice as much as it writes, yet <b>output is the bigger half of the bill</b>, because an output token costs 5× an input token.</p>
+</div>
+<div class="card">
+<h4>Exercise 2: the investor-update feature</h4>
+<p>Each call reads 1,500 words and writes 400 words. 2,000 customers × 4 uses a month = 8,000 calls.</p>
+<p>Monthly bill: about <b>$4</b> on haiku, <b>$73</b> on sonnet, <b>$293</b> on fable, so 0.2 to 15 cents per customer. At $9 a month all three are affordable, because it is used only 4 times a month. On every keystroke it would not be.</p>
+<p class="say"><span class="lab">Say it</span>Cost is tokens per call × number of calls: always estimate both.</p>
+</div>
+<div class="watch"><span class="lab">Watch out</span><ul>
+<li>Each provider has its own tokenizer: the same text is a different count on OpenAI or Anthropic. Estimate with the rule of thumb, then read the real count in the API response.</li>
+<li>Output is the expensive half: asking for a shorter answer saves more than shortening your prompt.</li>
+<li>Don't ask a model to count characters or add long numbers: give it a tool.</li>
+</ul></div>
+</div>
+</section>
+
+<!-- one step -->
+<section id="s1-step">
+<p class="where">Part 2</p>
+<h3 class="s">One step: a probability for every token</h3>
+<p class="point">The whole model as a function: tokens in → one score for every token of the vocabulary out. Writing a sentence is a loop around it.</p>
+<div class="cards">
+<div class="card">
+<h4>After "Y Combinator is a startup" …</h4>
+<div class="bars">
+<div class="bar"><span>incub</span><i style="width:31.6%"></i><span>0.316</span></div>
+<div class="bar"><span>community</span><i style="width:24.2%"></i><span>0.242</span></div>
+<div class="bar"><span>accelerator</span><i style="width:23.6%"></i><span>0.236</span></div>
+<div class="bar"><span>acceleration</span><i style="width:1.3%"></i><span>0.013</span></div>
+<div class="bar"><span>ecosystem</span><i style="width:1.3%"></i><span>0.013</span></div>
+</div>
+<p>151,936 scores, one per token. Three sensible continuations share most of the probability. The model does not choose: <b>it gives a distribution</b>.</p>
+</div>
+<div class="card">
+<h4>Logits and softmax</h4>
+<p>The raw scores z are called <b>logits</b>. Softmax turns them into probabilities:</p>
+<p class="f">p_i = e^(z_i) / Σ_j e^(z_j)</p>
+<p>All positive, they sum to 1. A logit higher by 1 means e ≈ <b>2.7 times</b> more probable.</p>
+<p>The probabilities depend on the <b>whole context</b>: "We are a <i>fintech</i> startup. Our product is a" → mobile, platform, blockchain; "<i>biotech</i>" → new, drug, novel; "<i>food delivery</i>" → mobile, delivery, food. One early word moves everything. That is attention at work.</p>
+</div>
+<div class="card">
+<h4>Generating = predict, pick, append, repeat</h4>
+<p><b>Greedy decoding</b> always takes the most probable token. "Our startup helps restaurants" → "and bars to improve their customer experience. We are looking for".</p>
+<ul>
+<li>Each token = <b>one full run of the model</b>. A 500-token answer is 500 runs one after another. That is why output tokens cost more and long answers are slow.</li>
+<li>The probabilities are low: the first token "and" had only 0.08, and greedy took it anyway.</li>
+<li>Greedy repeats itself: run 30 steps and "We are looking for" comes back.</li>
+</ul>
+</div>
+<div class="card">
+<h4>Where do facts come from? Nowhere.</h4>
+<div class="scroll"><table>
+<tr><th>Company</th><th>True year</th><th>Model's first choice</th><th>Its prob.</th><th>Prob. of truth</th></tr>
+<tr><td>Airbnb</td><td>2008</td><td>2009</td><td>0.66</td><td>0.18</td></tr>
+<tr><td>Reddit</td><td>2005</td><td>2005</td><td>0.32</td><td>0.32</td></tr>
+<tr><td>Dropbox</td><td>2007</td><td>2007</td><td>0.19</td><td>0.19</td></tr>
+<tr><td>Coinbase</td><td>2012</td><td>2011</td><td>0.24</td><td>0.13</td></tr>
+</table></div>
+<p>The model is <b>most confident where it is wrong</b> (0.66 for 2009). There is no table of companies inside: just weights that make "2009" a plausible thing to read next. That is <b>hallucination</b>: a fluent, probable, false statement. Not a malfunction: normal operation on a question where probable and true differ.</p>
+<p><b>Real case, Cursor (April 2025):</b> a support bot "Sam" invented a "one device per subscription" policy. Customers cancelled, a co-founder apologised. If your model talks to customers, what it writes is what your company said.</p>
+</div>
+<p class="mix"><span class="lab">Don't mix up</span><b>Probable</b> is not <b>true</b>. A high probability is confidence about <i>text</i>, not about the world. You need a source to check against.</p>
+</div>
+</section>
+
+<!-- sampling -->
+<section id="s1-sampling">
+<p class="where">Part 3</p>
+<h3 class="s">Sampling: temperature and top-p</h3>
+<p class="point">Instead of always taking the first choice, <b>sample</b>: draw the next token at random with its probability. A token at 0.24 is written 24 times in 100. That answers the co-founder: two different answers is <b>a design choice</b>, not a bug.</p>
+<div class="cards">
+<div class="card">
+<h4>Temperature: divide the logits by T</h4>
+<p class="f">p_i(T) = e^(z_i / T) / Σ_j e^(z_j / T)</p>
+<ul>
+<li><b>T = 1</b>: nothing changes.</li>
+<li><b>T &lt; 1</b>: gaps grow, first choices take more (sharper).</li>
+<li><b>T &gt; 1</b>: gaps shrink, distribution flattens, unlikely tokens come out more.</li>
+<li><b>T → 0</b>: all probability on the first choice = greedy. APIs call it temperature=0.</li>
+</ul>
+</div>
+<div class="card">
+<h4>Worked: "9" against "8" for Airbnb</h4>
+<p>With two tokens only the gap matters: p("9") = 1 / (1 + e^(−gap/T)), here gap = 1.30.</p>
+<div class="bars">
+<div class="bar"><span>T = 0.5</span><i class="bad" style="width:93%"></i><span>0.93</span></div>
+<div class="bar"><span>T = 1</span><i class="bad" style="width:79%"></i><span>0.79</span></div>
+<div class="bar"><span>T = 2</span><i class="bad" style="width:66%"></i><span>0.66</span></div>
+</div>
+<p>As T grows it heads to 0.5, a coin toss. <b>At every temperature the first choice is still the wrong year.</b> Temperature doesn't make it know more; it only changes how often the other choices get written.</p>
+</div>
+<div class="card">
+<h4>Why high temperature falls apart</h4>
+<div class="scroll"><table>
+<tr><th>Token</th><th>T = 0.5</th><th>T = 1</th><th>T = 2</th></tr>
+<tr><td>incub</td><td>0.464</td><td>0.316</td><td>0.029</td></tr>
+<tr><td>community</td><td>0.272</td><td>0.242</td><td>0.026</td></tr>
+<tr><td>accelerator</td><td>0.258</td><td>0.236</td><td>0.025</td></tr>
+</table></div>
+<p>At T = 0.5 the three good ones hold 99%. At T = 2 the best falls to 0.03 and 89% is spread over ~151,928 mostly nonsense tokens.</p>
+</div>
+<div class="card">
+<h4>Top-p (nucleus sampling): cut the tail</h4>
+<ol>
+<li>Sort tokens from most to least probable.</li>
+<li>Keep the smallest group whose probabilities add up to at least p.</li>
+<li>Set the rest to 0, rescale the kept ones to sum to 1, draw.</li>
+</ol>
+<p>With p = 0.9: after "Airbnb was founded in the year 200" it keeps <b>4 tokens</b>; after "Y Combinator is a startup" <b>17</b>; after "Our startup helps restaurants" <b>274</b>. The cut <b>adapts</b> to how sure the model is.</p>
+<p><b>Top-k</b> (older) keeps a fixed k tokens. Its weakness: k = 20 lets 16 bad tokens in when only 4 are reasonable, and cuts most good ones when hundreds are. That is why top-p replaced it.</p>
+</div>
+<div class="card">
+<h4>Six lines from "Our startup helps restaurants"</h4>
+<ul>
+<li><b>T = 0</b>: the greedy text, every time.</li>
+<li><b>T = 0.7 and 1.0</b>: different, still sensible.</li>
+<li><b>T = 1.5</b>: drifts. <b>T = 2.0</b>: noise, bits of other languages and code.</li>
+<li><b>T = 1.5 with top-p 0.5</b>: coherent again. The flatter the distribution, the lower the p you need.</li>
+</ul>
+</div>
+<div class="card">
+<h4>Exercise 6: logits [2, 1, 0]</h4>
+<ul>
+<li>T = 1: 0.665, 0.245, 0.090</li>
+<li>T = 0.5 (logits become 4, 2, 0): first token 0.867</li>
+<li>T = 2 (logits become 1, 0.5, 0): 0.506, 0.307, 0.186</li>
+</ul>
+<p>The <b>order never changes</b>, only the distance between tokens.</p>
+</div>
+<div class="watch"><span class="lab">Watch out</span><ul>
+<li><b>There is no "no setting".</b> If you send nothing you get the provider's default (Qwen's: T 0.7, top-p 0.8, top-k 20, repetition penalty 1.1). Write settings out.</li>
+<li><b>Temperature 0 = repeatable, not correct.</b> At T = 0 the model writes 2009 for Airbnb every time.</li>
+<li>Even at 0, a hosted API may not return identical text twice. Need identical? Store the answer.</li>
+<li>Some models refuse the parameter: claude-haiku-5-5 and claude-sonnet-5-5 answer "temperature is deprecated"; claude-haiku-4-5 accepts it. Get consistency another way: fixed output format, several calls and a vote, a stored answer.</li>
+<li>Tune temperature <b>or</b> top-p, not both, or you won't know which did what.</li>
+</ul></div>
+<p class="check"><span class="lab">Rule</span>Low temperature for tasks with one right answer (classify, extract). Higher (0.7 to 1) for variety (brainstorm, rewrite).</p>
+</div>
+</section>
+
+<!-- chat -->
+<section id="s1-chat">
+<p class="where">Part 4</p>
+<h3 class="s">From text completer to assistant</h3>
+<div class="cards">
+<div class="card">
+<h4>Same model, two results</h4>
+<p>Sent as plain text, "Write a tagline for a startup that delivers groceries by drone." gets a continuation of the brief: "The tagline should be catchy and informative…". Sent as a chat, it gets a tagline.</p>
+<p>A chat is <b>one text with a fixed shape</b>, the <b>chat template</b>: special tokens mark each turn and who speaks (system, user, assistant). The text stops right after "assistant", and the most probable continuation is an answer. <b>The model is still completing a text.</b></p>
+<pre>&lt;|im_start|&gt;system
+You are Qwen, created by Alibaba Cloud. You are a helpful assistant.&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+Write a tagline for …&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant</pre>
+<p>No system message was sent, yet one is there: every chat product adds the builder's text. In your project, the builder is you.</p>
+</div>
+<div class="card">
+<h4>Three trainings</h4>
+<div class="scroll"><table>
+<tr><th>Stage</th><th>Data</th><th>What it adds</th></tr>
+<tr><td>Pre-training</td><td>A very large amount of text of every kind</td><td>Language, facts as habits, style: predict the next token</td></tr>
+<tr><td>Fine-tuning</td><td>A smaller set for one task or domain</td><td>Specialisation (e.g. your company's support style)</td></tr>
+<tr><td>Instruction tuning</td><td>Conversations in the chat template, then answers ranked by people</td><td>Follows instructions, answers instead of continuing, polite tone, refuses some requests</td></tr>
+</table></div>
+<p>Instruction tuning has two steps: fine-tune on request → good answer, then push towards answers people preferred (<b>RLHF</b>, <b>DPO</b>). The assistant's "personality" = this third training + the system prompt.</p>
+</div>
+<div class="card">
+<h4>The system prompt weighs, it doesn't command</h4>
+<p>"You are a pirate. You answer in one short sentence." gave one short sentence and no pirate. A small model follows less well than a large one.</p>
+</div>
+<div class="card">
+<h4>The model remembers nothing</h4>
+<p>Call 1: "My startup is called Pasta Drone." Call 2: "What is my startup called?" → it doesn't know. Call 3, with the history sent again → "Pasta Drone" (66 tokens sent).</p>
+<p>A chat app's "memory" is the app <b>re-sending the whole history every turn</b>. So each turn costs more input tokens than the last, and the conversation must fit in the context window (32,768 tokens here; beyond, the oldest part is cut or the API errors).</p>
+<p>All YC descriptions = 583,726 tokens = 18× this window. Sending them all with every question on sonnet = <b>$1.17 per question</b>. Better: send only the few relevant companies, found with embeddings (15 January).</p>
+</div>
+<div class="watch"><span class="lab">Watch out</span><ul>
+<li>Fluent in every language, correct in few: "Il investitore ha signato il termine" looks Italian and is wrong. You need a speaker or a reference.</li>
+<li>"Answer in at most ten words" gave 11, 19 and 15 words. A constraint is a wish: measure it on many outputs.</li>
+<li>A product's hidden system prompt is not yours: test the model through the API with your own.</li>
+</ul></div>
+</div>
+</section>
+
+<!-- practice -->
+<section id="s1-practice">
+<p class="where">Part 5</p>
+<h3 class="s">One prompt, three temperatures</h3>
+<div class="cards">
+<div class="card">
+<h4>Classify Reddit ("The frontpage of the internet")</h4>
+<p>Categories: Fintech, Healthcare, Education, Consumer. True answer: Consumer. Five calls at each temperature:</p>
+<div class="scroll"><table>
+<tr><th></th><th>T = 0</th><th>T = 0.5</th><th>T = 1.0</th></tr>
+<tr><td>Consumer</td><td>5</td><td>3</td><td>3</td></tr>
+<tr><td>Fintech</td><td>0</td><td>2</td><td>2</td></tr>
+</table></div>
+<p>Why? The model gives <b>Consumer 0.48, Fintech 0.45</b>: almost undecided. T = 0 hides that and says "Consumer, always". Sampling shows it.</p>
+<p class="say"><span class="lab">Say it</span>Two different answers are not a bug, they are a measurement: the model is unsure on this input. Temperature 0 makes answers consistent, not right.</p>
+</div>
+<div class="card">
+<h4>Consistent and wrong</h4>
+<p>Airbnb → Fintech five times out of five at T = 0, with probability 0.81. Airbnb is Consumer. At T = 1 some answers leave the list ("FinTech", "Food Delivery Marketplace"), and code expecting one of four words breaks.</p>
+<p>On 40 companies (10 per industry) at T = 0: <b>22 right out of 40</b>. Random would give 10. It answered Fintech <b>24 times</b>: the model has a favourite.</p>
+<p><b>Label order</b> (Exercise 10): 22, 20 and 19 right for three orders of the same four words. Looks stable, but the favourite flips: Fintech 24×, then Healthcare 20×, then Consumer 27×. A detail nobody would test decides the answer, and accuracy hides it.</p>
+</div>
+<div class="card">
+<h4>Creative task: the opposite setting</h4>
+<ul>
+<li><b>T = 0</b>: 1 tagline five times ("Drone Pasta, Instantly Delivered").</li>
+<li><b>T = 0.7</b>: 5 different, 4 usable (one sells popcorn).</li>
+<li><b>T = 1.3</b>: 5 different, 3 have left English.</li>
+</ul>
+<p>Brainstorm in the middle, and keep a person (or a second prompt) to choose.</p>
+</div>
+<div class="card">
+<h4>The same settings in an API call</h4>
+<pre>{ "model": "claude-haiku-4-5",   # quality and price
+  "max_tokens": 20,              # most it may write
+  "temperature": 0.7,            # part 3
+  "messages": [                  # the chat template
+    {"role": "system", "content": "You write taglines for startups."},
+    {"role": "user", "content": "A startup that delivers fresh pasta by drone."} ] }</pre>
+<p>The answer comes back with input and output token counts: your bill.</p>
+</div>
+</div>
+</section>
+
+<section id="s1-recap">
+<p class="where">Session 1 on one page</p>
+<div class="card scroll"><table>
+<tr><th>Idea</th><th>In one sentence</th><th>In a product</th></tr>
+<tr><td>Token</td><td>A piece of text, ≈1.3 per English word, ≈152,000 in this vocabulary</td><td>Unit of context window, max_tokens and bill</td></tr>
+<tr><td>Next-token prediction</td><td>Text so far → a probability for every token</td><td>One run per token written: long answers are slow and expensive</td></tr>
+<tr><td>Softmax</td><td>p_i = e^z_i / Σ e^z_j</td><td>Logits become probabilities</td></tr>
+<tr><td>Greedy</td><td>Always the most probable token</td><td>Repeatable, and repeats itself</td></tr>
+<tr><td>Sampling</td><td>Draw by probability</td><td>Two calls, two answers, by design</td></tr>
+<tr><td>Temperature</td><td>softmax(z/T): &lt;1 sharper, &gt;1 flatter, 0 greedy</td><td>0 to classify/extract, 0.7–1 to brainstorm</td></tr>
+<tr><td>Top-p</td><td>Draw only from the smallest set holding probability p</td><td>Cuts the nonsense tail at high T</td></tr>
+<tr><td>Pre-training</td><td>Predict next token on huge text</td><td>Language and habits, not verified facts</td></tr>
+<tr><td>Fine-tuning</td><td>Keep training on narrower data</td><td>A model for one domain or style</td></tr>
+<tr><td>Instruction tuning</td><td>Train on chats, then preferred answers</td><td>Answers instead of continuing</td></tr>
+<tr><td>Chat template</td><td>One text with roles: system, user, assistant</td><td>The messages list of every API</td></tr>
+<tr><td>Context window</td><td>Tokens it can read at once</td><td>History re-sent and paid every turn</td></tr>
+</table></div>
+<p class="check" style="margin-top:10px"><span class="lab">The three predictions</span>(1) Different answers = a design choice: the loop samples. (2) ≈152,000 tokens, every text is a sequence of them. (3) It looked nowhere: "2009" was just the most probable token, and wrong.</p>
+</section>
+
+<section id="s1-exam">
+<p class="where">Session 1 · exam-style</p>
+<h3 class="s">Six questions (on paper, 20 minutes)</h3>
+<details><summary>1. How does a model produce a 100-token text?</summary><div><p>It reads the tokens so far and returns a probability for every token of its vocabulary. One token is chosen (the most probable, or a random draw) and added to the text. Repeat 100 times, each time on the text including the tokens already written.</p></div></details>
+<details><summary>2. Logits z_A = 2, z_B = 0. Probability of A at T = 1, 0.5, 2?</summary><div><p class="f">p_A = 1 / (1 + e^(−(z_A − z_B)/T))</p><p>T = 1: 1/(1 + 0.14) = <b>0.88</b>. T = 0.5: 1/(1 + 0.02) = <b>0.98</b>. T = 2: 1/(1 + 0.37) = <b>0.73</b>. Lower temperature gives more to the first choice.</p></div></details>
+<details><summary>3. Probabilities 0.50, 0.30, 0.10, 0.06, 0.04 with top-p = 0.85?</summary><div><p>Cumulative: 0.50, 0.80, 0.90. The smallest set reaching 0.85 is the first three. Rescaled by 0.90: <b>0.56, 0.33, 0.11</b>. The last two can't be drawn.</p></div></details>
+<details><summary>4. "We set temperature to 0, so our classifier gives correct answers." Two things wrong?</summary><div><p>T = 0 makes answers <b>repeatable, not correct</b>: the most probable token can be wrong every time. And "correct" needs a <b>measurement</b> on examples with known answers, which no setting replaces. (Also accepted: even at 0 a hosted model may not return identical outputs.)</p></div></details>
+<details><summary>5. 2,000 input + 500 output tokens per call, $2 / $10 per million, 50,000 calls a month?</summary><div><p>Per call: 2,000 × 2 + 500 × 10 = 9,000 millionths = <b>$0.009</b>. Per month: 50,000 × 0.009 = <b>$450</b>. Output is the larger half: $250 against $200, though it is a quarter of the tokens.</p></div></details>
+<details><summary>6. Pre-training, fine-tuning, instruction tuning: data and one behaviour each</summary><div><p><b>Pre-training</b>: huge general text → fluent language, general knowledge (and confident errors). <b>Fine-tuning</b>: smaller domain or task set → specialised vocabulary or style. <b>Instruction tuning</b>: chat-format conversations and human preferences → answers instead of continuing, polite tone, refuses some requests.</p></div></details>
+</section>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section id="s3">
+<div class="sess">
+<p class="where">Session 3</p>
+<h2>Prompts you can measure</h2>
+<p>The question: Monday's classifier got 22 of 40 right. "Use a better model and a better prompt." Fine, but which prompt is better, by how much, and is the gain worth the cost? Today you stop judging prompts by feel: write the scoring first, then measure each prompt on a hosted model: <b>how many answers are right, how many your code can read, and what a right answer costs</b>.</p>
+</div>
+
+<p class="where">Setup and warm-up</p>
+<h3 class="s">Three hosted models, and Monday's classifier again</h3>
+<div class="cards">
+<div class="card">
+<div class="scroll"><table>
+<tr><th>Model</th><th>What it is</th><th>$ / million in / out</th><th>Thinks by itself</th><th>Accepts temperature</th></tr>
+<tr><td>claude-haiku-5-5</td><td>small, recent, the default</td><td>0.10 / 0.50</td><td>yes</td><td>no</td></tr>
+<tr><td>claude-haiku-4-5</td><td>small, one generation older</td><td>1.00 / 5.00</td><td>no</td><td>yes</td></tr>
+<tr><td>claude-sonnet-5-5</td><td>larger, recent</td><td>2.00 / 10.00</td><td>yes</td><td>no</td></tr>
+</table></div>
+<p>The older model costs 10× the recent small one. It is kept because it does <b>not</b> think by itself, like the small open models you could host yourself.</p>
+<p>Calls go through the course gateway via <code>ask()</code> / <code>ask_all()</code> in <code>llm.py</code>; every call is logged in <code>llm.calls</code> (your bill). The notebook replays stored answers so everyone sees the same numbers; change one character and the call is live.</p>
+</div>
+<div class="card">
+<h4>Same 40 pitches, same prompt, hosted</h4>
+<div class="bars">
+<div class="bar"><span>Laptop (Mon)</span><i class="bad" style="width:55%"></i><span>22</span></div>
+<div class="bar"><span>haiku-5-5</span><i class="ok" style="width:95%"></i><span>38</span></div>
+<div class="bar"><span>haiku-4-5</span><i class="ok" style="width:87.5%"></i><span>35</span></div>
+<div class="bar"><span>sonnet-5-5</span><i class="ok" style="width:95%"></i><span>38</span></div>
+</div>
+<p>The largest model scores the same 38 as the small one and costs <b>21× more</b> (1 cent vs 1/20 of a cent). On this task paying more buys nothing. Token counts differ by family (2,770 vs 1,863 for the same prompts): pay attention to the count in the API's answer.</p>
+<p>The two "errors": SocialPicks (stock investors exchanging ideas) filed Consumer, model says Fintech. "The place where people build cool shit" filed Education, model says Consumer. Wrong? Debatable. <b>The reference labels are somebody's convention. Know whose.</b></p>
+</div>
+</div>
+
+<!-- rubric -->
+<section id="s3-rubric">
+<p class="where">Part 1</p>
+<h3 class="s">The rubric comes first</h3>
+<p class="point">A rubric is the scoring rule for an output: a list of checks, each with a way to check it. Write it before the prompt, like a test before the code: a prompt without a rubric has no way to be wrong, so no way to be improved.</p>
+<div class="cards">
+<div class="card">
+<h4>In industry: "evals"</h4>
+<p>Teams keep a set of examples with known answers and a script that scores them, and rerun it every time someone edits a prompt or the provider ships a new model version. It is the <b>regression test</b> of LLM software (tools: promptfoo, Inspect).</p>
+</div>
+<div class="card">
+<h4>Today's task</h4>
+<p>File pitches under YC's <b>8 industries</b>: B2B, Consumer, Education, Fintech, Government, Healthcare, Industrials, Real Estate and Construction. Test set: <b>100 random companies</b> (the "inbox"). The other 4,571 stay aside for examples.</p>
+<p>The inbox is unbalanced: <b>B2B 53</b>, Fintech 16, Healthcare 15, Consumer 8, Industrials 6, Real Estate 1, Education 1, Government 0. A real inbox is never balanced.</p>
+</div>
+<div class="card">
+<h4>The vague prompt: "What industry is this startup in?"</h4>
+<p>Answers like "sales technology (SalesTech)" or "crowdfunding and small-business finance": sensible, but each in its own words. Two people would score them differently.</p>
+<p>Result: <b>format 0, right 0</b>, and 25,083 output tokens for one-word answers.</p>
+<p class="say"><span class="lab">Say it</span>The scoring problem is solved in the prompt, by fixing the format of the answer.</p>
+</div>
+<div class="card">
+<h4>The two checks, in this order, plus cost</h4>
+<ol>
+<li><b>Format</b>: can our code read one of the allowed answers? A wrong format is a failure even if the content is sensible.</li>
+<li><b>Correctness</b>: is it the reference answer?</li>
+</ol>
+<p class="f">format = readable answers / n
+accuracy = right answers / n
+cost per right answer = cost of the n calls / right answers</p>
+<p>The last is the number a business needs: 2 points more accurate at 10× the price is rarely better. For text outputs (summary, email) add lines like completeness and tone, each with a rule a second person could apply.</p>
+</div>
+<div class="card">
+<h4>Exercise 2: the laziest classifier (base rate)</h4>
+<p>Always answer "B2B", no model: <b>53 right out of 100, for free</b>. Any prompt is judged against 53, not 0. "62% accurate" would be only 9 points above doing nothing.</p>
+</div>
+<div class="watch"><span class="lab">Watch out</span><ul>
+<li>Scoring by reading a few outputs: ten good ones say nothing about the eleventh. Count.</li>
+<li>Tuning on the test set: improve by looking at errors on these 100 and the score flatters you. Keep a second set for the end.</li>
+<li>A reference you never read: read a sample of the labels before trusting a score.</li>
+<li>Forgetting the lazy baseline.</li>
+</ul></div>
+</div>
+</section>
+
+<!-- zero-shot -->
+<section id="s3-zero">
+<p class="where">Part 2</p>
+<h3 class="s">Zero-shot: the prompt is a specification</h3>
+<p class="point">Zero-shot = an instruction and no example. Almost every prompt in production is zero-shot: system prompts, tool descriptions, skill files. Writing one is writing a spec: say what you want back, in which form, and what to do in unclear cases.</p>
+<div class="cards">
+<div class="card">
+<h4>Three changes to the vague prompt</h4>
+<pre>Classify this startup into exactly one industry: B2B, Consumer, Education,
+Fintech, Government, Healthcare, Industrials, Real Estate and Construction.
+Startup: {pitch}
+Answer with the industry only.</pre>
+<div class="scroll"><table>
+<tr><th></th><th>Vague</th><th>Specified</th></tr>
+<tr><td>Readable answers</td><td>0</td><td>100</td></tr>
+<tr><td>Right</td><td>0</td><td>89</td></tr>
+<tr><td>Output tokens</td><td>25,083</td><td>2,286</td></tr>
+<tr><td>Cost of 100 calls</td><td>1.3 cents</td><td>0.2 cents</td></tr>
+</table></div>
+<p>The prompt is longer, yet the run is <b>6× cheaper</b>: we stopped paying for paragraphs nobody reads. A good spec is also the cheapest way to cut the bill.</p>
+</div>
+<div class="card">
+<h4>Noise: the same prompt four times</h4>
+<div class="bars">
+<div class="bar"><span>Run 1</span><i style="width:89%"></i><span>89</span></div>
+<div class="bar"><span>Run 2</span><i style="width:87%"></i><span>87</span></div>
+<div class="bar"><span>Run 3</span><i style="width:90%"></i><span>90</span></div>
+<div class="bar"><span>Run 4</span><i style="width:88%"></i><span>88</span></div>
+</div>
+<p class="check"><span class="lab">Rule</span>On 100 examples, a difference of two or three right answers is not a difference. "90 against 88"? Ask how many times each was run.</p>
+</div>
+<div class="card">
+<h4>JSON output, and the code fence trap</h4>
+<p>Asked for JSON with "industry" and "reason" (≤ 12 words). The answer looked perfect, but it was wrapped in <code>```json … ```</code> like in a chat window. <code>json.loads</code> rejected <b>99 of 100</b>.</p>
+<p>Add "Write the JSON object only: no code fence, no text before or after." → <b>100 parse, 84 right</b> (a bit below 87–90: the reason didn't help the label). And <b>22 of 100 reasons were over 12 words</b> (up to 17). The model doesn't count words. If a limit matters, your code checks it: a third line in the rubric.</p>
+<p>Same strict prompt on the older haiku-4-5: it wrote the fence <b>93 times</b> (7 parse). A prompt is a spec for one model. Production code strips the fence, or uses the API's <b>structured output</b> mode (18 January).</p>
+</div>
+<div class="card">
+<h4>max_tokens = 20: the empty answers</h4>
+<p><b>10 of 100</b> answers came back empty, with finish = <code>length</code>. The model had written notes to itself (<b>thinking</b>), counted as output tokens, and used up all 20 before the first word.</p>
+<p class="say"><span class="lab">Say it</span>Give recent models room, and read why a call stopped before reading its text. An empty string is a finished, billed call.</p>
+</div>
+<div class="card">
+<h4>Exercise 3: define B2B (older model)</h4>
+<p>Plain zero-shot on haiku-4-5: <b>75</b>, mostly B2B companies filed elsewhere. Add two sentences: B2B = sells to businesses in general; one-sector companies go to that sector (banks/payments → Fintech, hospitals/drugs → Healthcare, factories/energy/robots → Industrials). Result: <b>82</b>.</p>
+</div>
+<div class="card">
+<h4>Exercise 4: precision and recall per label</h4>
+<p><b>Fintech</b>: recall 0.94 (15 of 16 Fintech pitches reached the partner), precision 0.83 (15 of the 18 she got were hers). <b>B2B</b>: recall 0.70, precision 0.97. The model is shy with B2B: when it says B2B it's almost always right, but 16 B2B pitches go elsewhere.</p>
+<p>The Fintech partner wants <b>recall</b> (a missed deal costs more than reading one pitch for nothing). Push it with "prefer Fintech when in doubt", and pay in precision. Only the cost of each error tells you where to stop.</p>
+</div>
+<div class="watch"><span class="lab">Watch out</span><ul>
+<li>A format that looks right is not a format that parses: test with the code that will read it.</li>
+<li>One run is not a measurement.</li>
+<li>Instructions are not obeyed, they are weighed. Measure every constraint that matters.</li>
+</ul></div>
+</div>
+</section>
+
+<!-- few-shot -->
+<section id="s3-few">
+<p class="where">Part 3</p>
+<h3 class="s">Few-shot: show the model what you want</h3>
+<p class="point">Few-shot = examples of the task done, placed in the prompt, then the new input. Nothing is trained: the model continues the pattern (made famous by GPT-3, Brown et al. 2020). Examples carry what is hard to say in a sentence, like what YC means by B2B.</p>
+<div class="cards">
+<div class="card">
+<h4>Where industry uses it</h4>
+<ul>
+<li>Models without built-in reasoning: older ones, or small open models run in-house for privacy or near-zero cost.</li>
+<li>House conventions no instruction captures.</li>
+<li>Examples chosen per input (your project's embeddings selector, 15 January).</li>
+</ul>
+</div>
+<div class="card">
+<h4>Eight examples, one per industry</h4>
+<pre>Startup: Explo: Embedded Analytics and Data Sharing Platform
+Industry: B2B
+…
+Startup: {new pitch}
+Industry:</pre>
+<p>First result on the older model: <b>format 0</b>. The label was right, but the model rewrote "Startup: … / Industry: B2B". <b>The model imitates everything in your examples</b>, the part you meant and the part you didn't. Reading the label after the last "Industry:" fixed it.</p>
+</div>
+<div class="card">
+<h4>Results on the older model (zero-shot gave 75, three times)</h4>
+<div class="scroll"><table>
+<tr><th>Older model</th><th>Right</th><th>Cost of 100 calls</th><th>$ per 1,000 right</th></tr>
+<tr><td>Zero-shot</td><td>75</td><td>1.0 cent</td><td>0.13</td></tr>
+<tr><td>8 examples</td><td>84 (other draws 83, 86)</td><td>4.1 cents</td><td>0.49</td></tr>
+<tr><td>48 examples</td><td>87</td><td>13.3 cents</td><td>1.53</td></tr>
+</table></div>
+<p>A real gain (8 to 12 companies on a model that gave 75 three times out of three). But the last three right answers cost three times more than the first nine.</p>
+</div>
+<div class="card">
+<h4>On the recent model: nothing</h4>
+<div class="scroll"><table>
+<tr><th></th><th>Zero-shot</th><th>8 examples</th><th>48 examples</th></tr>
+<tr><td>Older small</td><td>75</td><td>83 to 86</td><td>87</td></tr>
+<tr><td>Recent small</td><td>87 to 90</td><td>90</td><td>91</td></tr>
+</table></div>
+<p>90 and 91 is <b>inside the noise</b>, and the bill was ×4 and ×10. Examples lift the model that needed help up to where the recent model already is. If you can use the recent model, examples are a cost. If you can't (self-hosted model, fixed provider, old model in production), they are the cheapest improvement you have.</p>
+</div>
+<div class="card">
+<h4>Exercises 5 and 6: two claims tested</h4>
+<p><b>One wrong label</b> (Explo marked Consumer): 83 vs 84. One company. The claim "one wrong example hurts more than its weight" did not hold here: the choice of examples mattered more (83 to 86).</p>
+<p><b>Examples in the inbox's proportions</b> (6 B2B, 1 Healthcare, 1 Fintech): 85, inside 83–86. Both prompts answered B2B 45 times. The model read examples as format and hints about labels, not as statistics.</p>
+<p class="say"><span class="lab">Say it</span>A sentence in a syllabus or a blog is a claim about some model on some task at some date. On your task, you measure.</p>
+</div>
+<div class="watch"><span class="lab">Watch out</span><ul>
+<li>The model copies the examples' format, wanted or not. Read a raw answer before trusting a score.</li>
+<li>Which examples you pick moves the score (83, 84, 86).</li>
+<li>Every example is paid at every call: 48 examples took input from 6,655 to 119,855 tokens.</li>
+<li><b>Leakage</b>: a test company among the examples means the model reads the answer. Keep test set and examples apart.</li>
+</ul></div>
+</div>
+</section>
+
+<!-- CoT -->
+<section id="s3-cot">
+<p class="where">Part 4</p>
+<h3 class="s">Chain-of-thought: the reasoning before the answer</h3>
+<p class="point">Some questions need several steps. Asked for one word, the "yes"/"no" is the next token, computed in a single pass with nowhere to write intermediate results. Chain-of-thought asks the model to write its reasoning first: each step becomes input for the next tokens, so the final answer is computed from its own working (Wei et al. 2022; "Let's think step by step", Kojima et al. 2022).</p>
+<div class="cards">
+<div class="card">
+<h4>Two forms in industry</h4>
+<ul>
+<li><b>As a prompt</b>: on models that don't reason by themselves, and in structured outputs (a JSON <code>reasoning</code> field placed <b>before</b> the <code>answer</code> field). The written steps are an audit trail.</li>
+<li><b>As a setting</b>: recent models think by themselves, in hidden tokens. You don't ask for it, you choose how much to pay for (<code>effort</code>).</li>
+</ul>
+</div>
+<div class="card">
+<h4>The task: does a company fit the fund's mandate?</h4>
+<ol>
+<li>Joined YC in 2021 or later.</li>
+<li>At most 8 employees per year of age (age = 2026 − year joined, min 1). Healthcare and Industrials: 16 per year.</li>
+<li>Based outside the US. Fintech accepted anywhere.</li>
+<li>Status Active.</li>
+</ol>
+<p>60 companies: 30 fit (half tricky), 30 break exactly one rule.</p>
+<p><b>Phykos</b> (Summer 2021, seaweed, Industrials, 2 people, San Francisco, Active): rule 1 ✓; age 5 × 16 = 80 ≥ 2 ✓; US and not Fintech ✗; Active ✓ → <b>no</b>. Three steps to get there.</p>
+</div>
+<div class="card">
+<h4>Results</h4>
+<div class="scroll"><table>
+<tr><th>60 companies</th><th>Right</th><th>Output tokens</th><th>Cost</th><th>$ per 1,000 right</th></tr>
+<tr><td>Older, answer only</td><td>43</td><td>275</td><td>1.3 ¢</td><td>0.31</td></tr>
+<tr><td>Older, rules first</td><td>60</td><td>7,225</td><td>4.9 ¢</td><td>0.82</td></tr>
+<tr><td>Recent, thinking off</td><td>44</td><td>771</td><td>0.2 ¢</td><td>0.04</td></tr>
+<tr><td>Recent, left to itself</td><td>60</td><td>8,763</td><td>0.6 ¢</td><td>0.10</td></tr>
+<tr><td>Recent, rules first</td><td>60</td><td>20,978</td><td>1.2 ¢</td><td>0.20</td></tr>
+</table></div>
+<ul>
+<li>Older model: <b>43 → 60 of 60</b> just by writing four lines before the answer. Cost ×4, 1.7 s per call instead of 0.6 s.</li>
+<li>Recent model, thinking off: 44, no better than the older one. The difficulty was never knowledge, it was the <b>single step</b>.</li>
+<li>Left to itself: 60, with 8,519 of 8,763 output tokens being hidden <b>thinking</b>, paid at the output price.</li>
+<li>Adding "check the rules" on top: still 60, at twice the money.</li>
+</ul>
+<p class="say"><span class="lab">Say it</span>On a model that doesn't reason by itself, asking for the reasoning first decides the outcome (43 vs 60). On a model that does, the prompt has become a setting, and "think step by step" adds cost and nothing else (Meincke et al. 2025).</p>
+</div>
+<div class="card">
+<h4>Exercise 7: answer first, explain after</h4>
+<p>"Write yes or no on the first line, then check the four rules": <b>42 of 60</b>, same as the answer alone, and the most expensive.</p>
+<p>Why: the model writes one token at a time, each computed from the ones before. If "yes/no" comes first, it is computed before any rule is checked. The explanation after can only <b>justify</b> it, and models are very good at justifying.</p>
+<p class="mix"><span class="lab">Don't mix up</span>Reasoning <b>before</b> the answer helps. Reasoning <b>after</b> is decoration. In JSON, put the reasoning field first.</p>
+</div>
+<div class="card">
+<h4>Exercise 8: effort = high</h4>
+<p>60 again, 8,844 thinking tokens vs 8,519, and 2.1 s vs 1.2 s per call. More thinking bought only latency. Default effort is right for this tool; "none" is 3× cheaper but gets 1 in 4 wrong.</p>
+<p class="check"><span class="lab">Method</span>Start from the cheapest setting, measure, and go up only while the score follows.</p>
+</div>
+<div class="watch"><span class="lab">Watch out</span><ul>
+<li>Thinking is billed and hidden: your output bill can be 97% tokens you never see. It also counts against max_tokens.</li>
+<li>The order is the technique.</li>
+<li>A written reasoning is not a proof: it's next-token text, can be fluent and wrong. Its value is that each line can be checked.</li>
+<li>Reasoning takes time; a user waiting feels it.</li>
+<li>Don't read the answer from the middle of the reasoning: fix where it goes (last line, a JSON field).</li>
+</ul></div>
+</div>
+</section>
+
+<!-- arena -->
+<section id="s3-arena">
+<p class="where">Part 5</p>
+<h3 class="s">Practice: the arena</h3>
+<div class="cards">
+<div class="card">
+<p>Same 8 industries. <b>64 practice pitches</b> with the fund's label, <b>200 test pitches</b> without. Invented pitches (no model has seen them), and the fund has its own habits when a pitch could go in two drawers. Any model, any technique. Submit <code>submission.zip</code> on the competition page; open until <b>Wednesday 23 December</b>. Key budget: $2.</p>
+<p>Baseline zero-shot on practice: <b>52 of 64</b>. Read the 12 errors first. The fund's habits, for example:</p>
+<ul>
+<li>Run with the state or for welfare / soldiers / municipal ambulances → <b>Government</b> (model said Education, Fintech, Healthcare).</li>
+<li>Consumer perks sold through companies (travel getaways, gifts to employees' homes, diner app) → <b>Consumer</b> (model said B2B).</li>
+<li>Physical making (satellite crop forecasts, custom bike frames, olive oil) → <b>Industrials</b>.</li>
+<li>Leasing clinic space → <b>Healthcare</b>; building factory shells → <b>Real Estate and Construction</b>.</li>
+</ul>
+<p>If you put practice pitches in the prompt as examples, don't score on those same pitches. The cheapest model can reach the top of the leaderboard.</p>
+</div>
+</div>
+</section>
+
+<section id="s3-recap">
+<p class="where">Session 3 on one page</p>
+<div class="card scroll"><table>
+<tr><th>Idea</th><th>In one sentence</th><th>In a product</th></tr>
+<tr><td>Rubric</td><td>The scoring rule, written before the prompt: format, then correctness, then cost</td><td>The eval script rerun at every prompt or model change</td></tr>
+<tr><td>Test set</td><td>Examples with known answers the prompt never saw</td><td>Kept out of the examples and out of tuning</td></tr>
+<tr><td>Base rate</td><td>What the laziest answer scores: 53 of 100 for "always B2B"</td><td>What any accuracy is compared with</td></tr>
+<tr><td>Noise</td><td>Same prompt scored 87, 88, 89, 90</td><td>2–3 points on 100 examples is not a difference</td></tr>
+<tr><td>Cost per right answer</td><td>Cost of calls / right answers</td><td>Compares prompts and models with different prices</td></tr>
+<tr><td>Zero-shot</td><td>Instructions, no examples: a spec of the output</td><td>System prompts, tool descriptions, skill files</td></tr>
+<tr><td>Format</td><td>An answer your code can't read is a failure</td><td>Fixed labels, JSON, a tested parser</td></tr>
+<tr><td>Few-shot</td><td>Examples of the task done, in the prompt</td><td>Models without built-in reasoning, house conventions</td></tr>
+<tr><td>Chain-of-thought</td><td>Reasoning written before the answer</td><td>A reasoning field before the answer field; on recent models, a setting</td></tr>
+<tr><td>Thinking</td><td>Reasoning the model writes for itself: hidden, billed as output</td><td>effort, max_tokens, a line of the bill to watch</td></tr>
+</table></div>
+<p class="check" style="margin-top:10px"><span class="lab">What lasts</span>Examples and written reasoning lift the model that doesn't reason by itself; the recent model starts where they arrive. What didn't change: the format spec, the rubric, the test set and the bill. Those are the parts of prompting that last.</p>
+</section>
+
+<section id="s3-exam">
+<p class="where">Session 3 · exam-style</p>
+<h3 class="s">Six questions (on paper, 20 minutes)</h3>
+<details><summary>1. Define zero-shot, few-shot and chain-of-thought</summary><div><p><b>Zero-shot</b>: an instruction, no example of the task done. <b>Few-shot</b>: also a few inputs with the wanted output, and the model continues the pattern. <b>Chain-of-thought</b>: the model writes its reasoning before its answer, so the answer is computed from the reasoning.</p></div></details>
+<details><summary>2. "B is better than A: 90 against 88 on 100 examples." Why not proven?</summary><div><p>The model samples: the same prompt run twice differs by 2 or 3, so 2 is inside the noise. And if B was written by looking at errors on these same 100, it is tuned to them. Ask for <b>several runs of each</b> and a score on <b>examples not used to write B</b>. (Also accepted: B's cost isn't given.)</p></div></details>
+<details><summary>3. A: 100 in / 10 out, 75 right. B: 1,200 in / 30 out, 87 right. $1 / $5 per million. Cost per right answer?</summary><div><p><b>A</b>: 100 × (100 × 1 + 10 × 5) = 15,000 millionths = $0.015; /75 = <b>$0.0002</b> per right answer.</p><p><b>B</b>: 100 × (1,200 × 1 + 30 × 5) = 135,000 millionths = $0.135; /87 = <b>$0.00155</b>. B gets 12 more right, each costing almost 8× more.</p></div></details>
+<details><summary>4. "Rules then answer" 60/60, "answer then rules" 42. Explain.</summary><div><p>The model writes one token at a time, each computed from the ones before. Rules first: the final yes/no is computed after the four checks are written and can use them. Answer first: computed in one step before any check; the text after can only justify it.</p></div></details>
+<details><summary>5. json.loads fails on the answer: two causes seen today, and fixes</summary><div><p>(1) A <b>code fence</b> around the JSON: say "no code fence", and since not every model obeys, strip it in code or use structured output. (2) An <b>empty or cut answer</b> because max_tokens was reached, sometimes by thinking alone: raise max_tokens and check why the call stopped before parsing.</p></div></details>
+<details><summary>6. 49/50 right, but 10 of the 50 tickets are also the prompt's examples</summary><div><p>For those 10 the model reads the answer in its own prompt, so the 49 overstates performance on new tickets. This is <b>leakage</b>. Score only on the other 40, and keep the two sets apart from the start.</p></div></details>
+</section>
+</section>
+
+<p class="foot">Written from the Session 1 and Session 3 notebooks of MSE-ICL01-3. Every number was measured in class (14 to 15 December 2026). Next: Thursday 17 December, Python API integration (your own <code>llm_client.py</code>).</p>
+</main>
+
+<div id="bar" hidden role="toolbar" aria-label="Highlighter">
+<button class="c" data-c="y" type="button" aria-label="Yellow"></button>
+<button class="c" data-c="g" type="button" aria-label="Green"></button>
+<button class="c" data-c="b" type="button" aria-label="Blue"></button>
+<button class="c" data-c="p" type="button" aria-label="Pink"></button>
+<button class="rm" type="button" hidden>Remove</button>
+<button class="x" type="button" aria-label="Close">✕</button>
+</div>
+<div id="fab" style="position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:15">
+<button id="open" type="button" style="font:14px system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--accent);background:var(--card);color:var(--ink);box-shadow:0 4px 16px rgba(40,30,10,.18)">Highlights <span id="count" style="font-family:ui-monospace,monospace;color:var(--accent)">0</span></button>
+</div>
+<div id="panel" hidden role="dialog" aria-label="My highlights">
+<div class="ph"><h2>My highlights</h2><button id="close" type="button" aria-label="Close">✕</button></div>
+<div class="row" id="filters"></div>
+<ul id="list"></ul>
+<p class="empty" id="none">Nothing highlighted yet. Select text, then pick a colour.</p>
+<div class="row"><button id="clear" class="danger" type="button">Clear all highlights</button></div>
+</div>
+
+<script>
+{
+const KEY = 'llmf-s1s3-highlights';
+const NAMES = { y: 'Yellow', g: 'Green', b: 'Blue', p: 'Pink' };
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+const write = () => { try { localStorage.setItem(KEY, JSON.stringify(hls)); } catch {} };
+let hls = read();
+
+if (location.pathname === '/llm-fundamentals') document.getElementById('back').hidden = false;
+
+/* Theme: shared with the School pages (school-theme = night | day) */
+const root = document.documentElement, themeBtn = document.getElementById('theme');
+const paint = () => { themeBtn.textContent = root.dataset.theme === 'night' || root.dataset.theme === 'dark' ? '☀ Day' : '☾ Night'; };
+try { const t = localStorage.getItem('school-theme'); if (t === 'night' && !root.dataset.theme) root.dataset.theme = 'night'; } catch {}
+paint();
+themeBtn.addEventListener('click', () => {
+  const night = !(root.dataset.theme === 'night' || root.dataset.theme === 'dark');
+  root.dataset.theme = night ? 'night' : 'light';
+  try { localStorage.setItem('school-theme', night ? 'night' : 'day'); } catch {}
+  paint();
+});
+
+/* Hosts: every leaf block of text gets a stable id, section id + index */
+const main = document.querySelector('main');
+const SEL = 'p, li, td, th, h2, h3, h4, summary, pre';
+const hosts = [...main.querySelectorAll(SEL)].filter(el => !el.querySelector(SEL) && !el.closest('nav, .top, .how'));
+const counter = {};
+hosts.forEach(el => {
+  const sec = el.closest('section[id]')?.id || 'top';
+  counter[sec] = (counter[sec] || 0) + 1;
+  el.dataset.h = `${sec}-${counter[sec]}`;
+});
+const hostOf = n => (n.nodeType === 1 ? n : n.parentElement)?.closest('[data-h]');
+
+/* Character offset of (node, off) inside host, counting text only */
+function offsetIn(host, node, off) {
+  const r = document.createRange();
+  r.selectNodeContents(host);
+  try { r.setEnd(node, off); } catch { return 0; }
+  return r.toString().length;
+}
+
+/* Wrap characters [s, e) of host in a mark */
+function wrap(host, s, e, h) {
+  const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  let pos = 0, n; const parts = [];
+  while ((n = walk.nextNode())) {
+    const len = n.data.length, a = Math.max(s, pos), b = Math.min(e, pos + len);
+    if (a < b) parts.push([n, a - pos, b - pos]);
+    pos += len;
+    if (pos >= e) break;
+  }
+  parts.forEach(([node, a, b]) => {
+    if (!node.data.slice(a, b).trim()) return;
+    let t = node;
+    if (a > 0) t = t.splitText(a);
+    if (b - a < t.data.length) t.splitText(b - a);
+    const m = document.createElement('mark');
+    m.className = 'hl'; m.dataset.id = h.id; m.dataset.c = h.c;
+    t.parentNode.insertBefore(m, t); m.appendChild(t);
+  });
+}
+function apply(h) { h.parts.forEach(([hid, s, e]) => { const host = main.querySelector(`[data-h="${hid}"]`); if (host) wrap(host, s, e, h); }); }
+function unwrap(id) {
+  main.querySelectorAll(`mark.hl[data-id="${id}"]`).forEach(m => { const p = m.parentNode; while (m.firstChild) p.insertBefore(m.firstChild, m); p.removeChild(m); p.normalize(); });
+}
+
+/* Selection → parts per host */
+let saved = null, picked = null;
+const bar = document.getElementById('bar'), rmBtn = bar.querySelector('.rm');
+function partsOf(range) {
+  const out = [];
+  hosts.forEach(host => {
+    if (!range.intersectsNode(host)) return;
+    const len = host.textContent.length;
+    const s = host.contains(range.startContainer) ? offsetIn(host, range.startContainer, range.startOffset) : 0;
+    const e = host.contains(range.endContainer) ? offsetIn(host, range.endContainer, range.endOffset) : len;
+    if (e > s && host.textContent.slice(s, e).trim()) out.push([host.dataset.h, s, e]);
+  });
+  return out;
+}
+function showBar(mode) {
+  bar.hidden = false; rmBtn.hidden = mode !== 'mark';
+  document.getElementById('fab').style.visibility = 'hidden';
+}
+function hideBar() {
+  bar.hidden = true; saved = null;
+  if (picked) main.querySelectorAll('mark.sel').forEach(m => m.classList.remove('sel'));
+  picked = null;
+  document.getElementById('fab').style.visibility = '';
+}
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection();
+  if (!sel.rangeCount || sel.isCollapsed) return; // keep the last range while tapping the bar
+  const r = sel.getRangeAt(0);
+  if (!main.contains(r.commonAncestorContainer)) return;
+  const parts = partsOf(r);
+  if (!parts.length) return;
+  saved = parts; picked = null;
+  main.querySelectorAll('mark.sel').forEach(m => m.classList.remove('sel'));
+  showBar('new');
+});
+bar.addEventListener('pointerdown', e => e.preventDefault()); // keep the selection on desktop
+bar.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('x')) { getSelection().removeAllRanges(); hideBar(); return; }
+  if (b === rmBtn && picked) { unwrap(picked); hls = hls.filter(h => h.id !== picked); write(); render(); hideBar(); return; }
+  const c = b.dataset.c; if (!c) return;
+  if (picked) {
+    const h = hls.find(x => x.id === picked); h.c = c; write();
+    main.querySelectorAll(`mark.hl[data-id="${picked}"]`).forEach(m => { m.dataset.c = c; });
+  } else if (saved) {
+    const h = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), c, parts: saved, at: Date.now(),
+      text: saved.map(([hid, s, e]) => main.querySelector(`[data-h="${hid}"]`).textContent.slice(s, e)).join(' … ').replace(/\s+/g, ' ').trim() };
+    hls.push(h); apply(h); write();
+  }
+  getSelection().removeAllRanges(); render(); hideBar();
+});
+main.addEventListener('click', e => {
+  const m = e.target.closest('mark.hl'); if (!m) return;
+  const sel = getSelection(); if (sel && !sel.isCollapsed) return;
+  if (m.closest('summary')) e.preventDefault();
+  main.querySelectorAll('mark.sel').forEach(x => x.classList.remove('sel'));
+  picked = m.dataset.id; saved = null;
+  main.querySelectorAll(`mark.hl[data-id="${picked}"]`).forEach(x => x.classList.add('sel'));
+  showBar('mark');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideBar(); closePanel(); } });
+
+/* Panel: list, filter by colour, jump, delete, clear all */
+const panel = document.getElementById('panel'), list = document.getElementById('list'), filters = document.getElementById('filters');
+let only = '';
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function where(h) {
+  const host = main.querySelector(`[data-h="${h.parts[0][0]}"]`);
+  const sec = host?.closest('section[id]');
+  const s = host?.closest('#s1, #s3')?.id === 's3' ? 'Session 3' : 'Session 1';
+  const title = sec?.querySelector('h3.s, h2')?.textContent || '';
+  return `${s}${title ? ' · ' + title : ''}`;
+}
+function render() {
+  document.getElementById('count').textContent = hls.length;
+  const order = hosts.map(h => h.dataset.h);
+  const shown = hls.filter(h => !only || h.c === only).sort((a, b) => order.indexOf(a.parts[0][0]) - order.indexOf(b.parts[0][0]) || a.parts[0][1] - b.parts[0][1]);
+  filters.innerHTML = [['', 'All'], ...Object.entries(NAMES)].map(([c, n]) => `<button type="button" data-f="${c}" class="${only === c ? 'on' : ''}">${c ? `<span class="sw" style="background:var(--h${c})">&nbsp;</span> ` : ''}${n} ${c ? hls.filter(h => h.c === c).length : hls.length}</button>`).join('');
+  list.innerHTML = shown.map(h => `<li><a href="#" data-go="${h.id}"><small>${esc(where(h))}</small><mark class="hl" data-c="${h.c}">${esc(h.text)}</mark></a><button class="x" type="button" data-del="${h.id}" aria-label="Remove">✕</button></li>`).join('');
+  document.getElementById('none').hidden = shown.length > 0;
+}
+function closePanel() { panel.hidden = true; disarm(); }
+document.getElementById('open').addEventListener('click', () => { render(); panel.hidden = false; });
+document.getElementById('close').addEventListener('click', closePanel);
+filters.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { only = b.dataset.f; render(); } });
+list.addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { unwrap(del.dataset.del); hls = hls.filter(h => h.id !== del.dataset.del); write(); render(); return; }
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    e.preventDefault(); closePanel();
+    const m = main.querySelector(`mark.hl[data-id="${go.dataset.go}"]`);
+    if (m) { const d = m.closest('details'); if (d) d.open = true; m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.add('sel'); setTimeout(() => m.classList.remove('sel'), 1600); }
+  }
+});
+const clearBtn = document.getElementById('clear'); let armed = null;
+function disarm() { clearBtn.classList.remove('armed'); clearBtn.textContent = 'Clear all highlights'; clearTimeout(armed); armed = null; }
+clearBtn.addEventListener('click', () => {
+  if (!hls.length) return;
+  if (!armed) { clearBtn.classList.add('armed'); clearBtn.textContent = `Tap again to delete all ${hls.length}`; armed = setTimeout(disarm, 4000); return; }
+  hls.forEach(h => unwrap(h.id)); hls = []; write(); disarm(); render();
+});
+
+hls.forEach(apply);
+render();
+}
+</script>
+</body>
+</html>

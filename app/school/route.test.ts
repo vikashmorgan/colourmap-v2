@@ -38,6 +38,9 @@ describe('/school class menu', () => {
     // Each class opens its own page: this trimester's, Pandas then Statistics, come first.
     // 2026-11-20: LLMs, the newest class, first.
     expect(html.indexOf('href="/llms"')).toBeGreaterThan(-1);
+    // 2026-12-16: LLM Fundamentals, the newest class, first.
+    expect(html.indexOf('href="/llm-fundamentals"')).toBeGreaterThan(-1);
+    expect(html.indexOf('href="/llm-fundamentals"')).toBeLessThan(html.indexOf('href="/llms"'));
     expect(html.indexOf('href="/llms"')).toBeLessThan(html.indexOf('href="/pandas"'));
     expect(html.indexOf('href="/pandas"')).toBeGreaterThan(-1);
     expect(html.indexOf('href="/pandas"')).toBeLessThan(html.indexOf('href="/statistics"'));
