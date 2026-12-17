@@ -36,8 +36,8 @@ export interface CreatureJoints {
 export interface CreatureView {
   group: THREE.Group;
   joints: CreatureJoints;
-  /** walk 0 stands ready, 1 walks; strike 0..1 runs one swing of the weapon arm. */
-  update(t: number, walk: number, strike?: number): void;
+  /** walk 0 stands ready, 1 walks; strike 0..1 runs one swing of the weapon arm; cut picks which combo cut. */
+  update(t: number, walk: number, strike?: number, cut?: number): void;
   dispose(): void;
 }
 
@@ -1076,9 +1076,9 @@ export function buildCreature(spec: CreatureSpec, env: THREE.Texture | null = nu
       kneeR: RL.kn,
       tail,
     },
-    update(t: number, walk: number, strike = 0) {
+    update(t: number, walk: number, strike = 0, cut = 0) {
       const pose = walkPose(t * (lizard ? 4.2 : 5.5), walk);
-      const st = strikePose(strike);
+      const st = strikePose(strike, cut);
       LL.hp.rotation.x = baseHip - pose.hipL - st.crouch;
       RL.hp.rotation.x = baseHip - pose.hipR - st.crouch;
       LL.kn.rotation.x = baseKnee + pose.kneeL + st.crouch * 2;

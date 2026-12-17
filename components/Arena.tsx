@@ -4,7 +4,7 @@
  * The Arena (docs/specs/drive-arena.md), at /geometry-field/arena. Asked 2026-12-17: "Make good
  * fighting between them possible and against them", "Melee first".
  *
- * Then "Should be you against different enemies", "As waves": you are Spindle with a sword in a
+ * Then "Should be you against different enemies", "As waves": you are Rusty (a Spindle robot) with a sword in a
  * sand ring against waves of goblins, lizardmen, cactus brawlers and robots, all teamed up on you,
  * each wave bigger and tougher. Watch sits you out so the enemy teams fight each other. The room is
  * components/arena/scene.ts, the rules lib/art/melee.ts, the waves lib/art/arena.ts; here: the
@@ -13,9 +13,9 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
-
 import { ArenaScene, type ArenaStatus } from '@/components/arena/scene';
 import { TEAM_COLOURS, TEAM_NAMES } from '@/lib/art/arena';
+import { levelName } from '@/lib/art/levels';
 import type { Team } from '@/lib/art/melee';
 
 export const GARAGE_HREF = '/geometry-field/garage';
@@ -92,6 +92,7 @@ export default function Arena() {
   const [status, setStatus] = useState<ArenaStatus>({
     you: null,
     left: {},
+    strongest: {},
     winner: null,
     wave: null,
     waveComing: false,
@@ -246,7 +247,7 @@ export default function Arena() {
                 />
               </div>
               <span style={{ fontSize: 13, color: `${ink}0.7)` }}>
-                Spindle {you.hp} / {you.maxHp} · {you.kills} down
+                Rusty {Math.round(you.hp)} / {you.maxHp} · {you.kills} down
               </span>
             </section>
           )}
@@ -270,6 +271,12 @@ export default function Arena() {
             >
               <span>
                 {TEAM_NAMES[t]} {status.left[t] ?? 0}
+                {(status.strongest[t] ?? 1) > 1 && (
+                  <span style={{ color: '#ffd27a' }}>
+                    {' '}
+                    · Lv {levelName(status.strongest[t] ?? 1)}
+                  </span>
+                )}
               </span>
               <span
                 style={{ width: 10, height: 10, borderRadius: 999, background: TEAM_COLOURS[t] }}

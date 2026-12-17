@@ -11,12 +11,19 @@
 
 import { CACTI } from './cacti';
 import { CREATURES } from './creatures';
+import { LEVELS, type Level, levelOf, transforms } from './levels';
 import type { FighterInit, Team } from './melee';
 
 export interface ArenaEntry extends FighterInit {
   /** Which model to build: a robot, a creature (goblin or lizardman) or a cactus brawler. */
   model: { kind: 'robot' | 'creature' | 'cactus'; id: string };
   name: string;
+  /** Power level, 1–3 (docs/specs/drive-arena.md, Levels). */
+  level: Level;
+  /** Drawn size multiplier: transforming kinds grow as they level up. */
+  size: number;
+  /** Wears its level's armour: transforming kinds only. */
+  armour: boolean;
 }
 
 export const TEAM_NAMES: Record<Team, string> = {
@@ -42,15 +49,19 @@ export const ENEMY_SIDE = 'enemies';
 /** Health you get back for clearing a wave, as a share of your full health. */
 export const WAVE_HEAL = 0.3;
 
-/** The player: Spindle, his favourite, with a sword, near the middle of the ring. */
+/** The player: Rusty (asked 2026-12-17, "Call him Rusty"), a Spindle robot, with a sword and shield. */
 export function playerEntry(): ArenaEntry {
   return {
     id: PLAYER_ID,
-    name: 'Spindle (you)',
+    name: 'Rusty (you)',
     team: 'player',
     model: { kind: 'robot', id: 'spindle' },
     weapon: 'sword',
     shield: true,
+    regen: 3,
+    level: 1,
+    size: 1,
+    armour: false,
     hp: 160,
     speed: 5,
     radius: 0.45,
@@ -61,7 +72,28 @@ export function playerEntry(): ArenaEntry {
 }
 
 /** One enemy of a kind ('robot:rusk', 'creature:skiv', 'cactus:sol'), at base strength. */
-type Base = Omit<ArenaEntry, 'id' | 'x' | 'z'>;
+type Base = Omit<ArenaEntry, 'id' | 'x' | 'z' | 'level' | 'size' | 'armour'>;
+
+/**
+ * An enemy kind at a level: more health, harder hits and a better guard each level; transforming
+ * kinds also grow and put on armour.
+ */
+export function enemyAt(key: string, level: Level): Omit<ArenaEntry, 'id' | 'x' | 'z'> {
+  const b = enemyBase(key);
+  const sc = LEVELS[level];
+  const grows = transforms(key);
+  const size = grows ? sc.size : 1;
+  return {
+    ...b,
+    level,
+    size,
+    armour: grows && level > 1,
+    hp: Math.round(b.hp * sc.hp),
+    power: sc.power,
+    guard: Math.min(0.95, (b.guard ?? 0.3) + sc.guard),
+    radius: b.radius * size,
+  };
+}
 
 function enemyBase(key: string): Base {
   const [kind, id] = key.split(':');
@@ -72,7 +104,7 @@ function enemyBase(key: string): Base {
       model: { kind: 'robot', id },
       weapon: 'sword',
       hp: id === 'brute' ? 110 : 80,
-      speed: id === 'brute' ? 3.2 : 4,
+      speed: id === 'brute' ? 2.7 : 3.3,
       radius: id === 'brute' ? 0.55 : 0.45,
       guard: 0.5,
     };
@@ -85,7 +117,7 @@ function enemyBase(key: string): Base {
       weapon: 'fists',
       // Barrel cacti are wide and hard to shift; saguaros are tall and quick.
       hp: c.shape === 'barrel' ? 100 : 75,
-      speed: c.shape === 'barrel' ? 3.6 : 4.4,
+      speed: c.shape === 'barrel' ? 3 : 3.6,
       radius: c.shape === 'barrel' ? 0.55 : 0.42,
       guard: 0.45,
     };
@@ -99,7 +131,7 @@ function enemyBase(key: string): Base {
     weapon: c.weapon,
     // Goblins: quick and frail. Lizardmen: big, slow, tough.
     hp: goblin ? 50 : 90,
-    speed: goblin ? 4.6 : 3.4,
+    speed: goblin ? 3.8 : 2.8,
     radius: goblin ? 0.38 : 0.5,
     guard: c.weapon === 'spearShield' ? 0.8 : goblin ? 0.2 : 0.4,
   };
@@ -148,7 +180,7 @@ export function waveKinds(n: number): string[] {
 
 /** How much tougher wave n is than the base: health and speed multipliers. */
 export function waveScale(n: number) {
-  return { hp: 1 + 0.12 * (n - 1), speed: Math.min(1.3, 1 + 0.03 * (n - 1)) };
+  return { hp: 1 + 0.12 * (n - 1), speed: Math.min(1.15, 1 + 0.02 * (n - 1)) };
 }
 
 /**
@@ -164,7 +196,7 @@ export function waveRoster(
   const away = Math.atan2(-you.z, -you.x);
   const r = 10.5;
   return kinds.map((key, i) => {
-    const b = enemyBase(key);
+    const b = enemyAt(key, levelOf(key, n, i));
     const a = away + (i - (kinds.length - 1) / 2) * (Math.PI / Math.max(4, kinds.length));
     return {
       ...b,
@@ -194,7 +226,8 @@ export function watchRoster(): ArenaEntry[] {
     ...CREATURES.map((c) => `creature:${c.id}`),
     ...CACTI.map((c) => `cactus:${c.id}`),
   ];
-  const bases = keys.map((key) => ({ key, b: enemyBase(key) }));
+  // Every level shows: transforming kinds alternate level 2 and 3.
+  const bases = keys.map((key, i) => ({ key, b: enemyAt(key, levelOf(key, 7, i)) }));
   return bases.map(({ key, b }) => {
     const mates = bases.filter((x) => x.b.team === b.team);
     const i = mates.findIndex((x) => x.key === key);

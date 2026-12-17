@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CREATURES, creatureById, strikePose } from './creatures';
+import { CREATURES, CUTS, creatureById, SPIN_CUT, strikePose } from './creatures';
 
 describe('CREATURES', () => {
   it('has three goblins and three lizardmen with unique ids', () => {
@@ -66,5 +66,41 @@ describe('strikePose', () => {
   it('clamps strike outside 0..1', () => {
     expect(strikePose(-1)).toEqual(strikePose(0));
     expect(strikePose(2)).toEqual(strikePose(1));
+  });
+});
+
+describe('combo cuts', () => {
+  it('has five different cuts, each at rest before and after', () => {
+    expect(CUTS).toHaveLength(5);
+    const hits = new Set(CUTS.map((c) => JSON.stringify(c.hit)));
+    expect(hits.size).toBe(5);
+    for (let cut = 0; cut < 5; cut++)
+      for (const k of ['shoulder', 'elbow', 'wrist', 'twist'] as const) {
+        expect(strikePose(0, cut)[k]).toBeCloseTo(0);
+        expect(strikePose(1, cut)[k]).toBeCloseTo(0);
+      }
+  });
+
+  it('ends every cut with the blade out in front, never behind', () => {
+    // Blade angle from straight ahead: shoulder + elbow + wrist over the ready stance (−1.25),
+    // negative is up. Behind would be past straight up (below −π/2 − a little).
+    for (let cut = 0; cut < 5; cut++) {
+      const p = strikePose(0.8, cut);
+      const blade = -0.35 + p.shoulder + (-0.9 + p.elbow) + p.wrist;
+      expect(blade).toBeGreaterThan(-Math.PI / 2 - 0.9);
+      expect(blade).toBeLessThan(1);
+    }
+  });
+
+  it('finishes with a lunging thrust, the blade in line with the reaching arm', () => {
+    const p = strikePose(0.8, 4);
+    expect(p.lean).toBeGreaterThan(0.3);
+    expect(Math.abs(-0.35 + p.shoulder + (-0.9 + p.elbow) + p.wrist)).toBeLessThan(0.6);
+  });
+
+  it('wraps the cut number and names the spinning cut', () => {
+    expect(strikePose(0.6, 7)).toEqual(strikePose(0.6, 2));
+    expect(strikePose(0.6, -1)).toEqual(strikePose(0.6, 4));
+    expect(SPIN_CUT).toBeGreaterThan(0);
   });
 });

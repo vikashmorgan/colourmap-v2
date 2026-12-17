@@ -189,6 +189,75 @@ describe('ArenaScene', () => {
     scene.dispose();
   });
 
+  it('runs your slashes into a combo when you keep pressing', () => {
+    const { scene } = make();
+    arrive(scene);
+    type B = { f: { id: string; state: string; combo: number; x: number; z: number } };
+    const bodies = () => (scene as unknown as { bodies: B[] }).bodies;
+    // Clear the enemies away so nothing interrupts.
+    for (const b of bodies()) if (b.f.id !== 'you') Object.assign(b.f, { state: 'dead' });
+    const you = bodies().find((b) => b.f.id === 'you');
+    if (!you) throw new Error('no you');
+    const seen = new Set<number>();
+    for (let i = 0; i < 60 * 4; i++) {
+      if (i % 6 === 0) scene.press('slash');
+      Object.assign(scene, { hitStop: 0 });
+      scene.frame(1 / 60);
+      if (you.f.state === 'windup') seen.add(you.f.combo);
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2, 3, 4]);
+    scene.dispose();
+  });
+
+  it('leaves marks in the sand as fighters move, which fade away', () => {
+    const { scene } = make();
+    arrive(scene);
+    const prints = (scene as unknown as { prints: { showing: number } }).prints;
+    const before = prints.showing;
+    scene.keyDown('KeyW');
+    run(scene, 1);
+    scene.keyUp('KeyW');
+    expect(prints.showing).toBeGreaterThan(before);
+    scene.reset(true);
+    run(scene, 0.1);
+    const p = (scene as unknown as { prints: { update(dt: number): void; showing: number } })
+      .prints;
+    p.update(10);
+    expect(p.showing).toBe(0);
+    scene.dispose();
+  });
+
+  it('marks enemy levels over their health bars and reports the strongest', () => {
+    const { scene, statuses } = make(true);
+    type B = { entry: { level: number; team: string }; bar: import('three').Group };
+    const bodies = (scene as unknown as { bodies: B[] }).bodies;
+    for (const b of bodies) {
+      const pips = b.bar.children.filter((c) => c.name === 'levelPip').length;
+      expect(pips).toBe(b.entry.level - 1);
+    }
+    run(scene, 0.1);
+    const last = statuses[statuses.length - 1];
+    expect(last.strongest.robots).toBe(3);
+    expect(last.strongest.goblins).toBe(3);
+    scene.dispose();
+  });
+
+  it('heals you slowly and shows it', () => {
+    const { scene, statuses } = make();
+    arrive(scene);
+    type B = { f: { id: string; hp: number; hurt: number; state: string } };
+    const bodies = (scene as unknown as { bodies: B[] }).bodies;
+    for (const b of bodies) if (b.f.id !== 'you') b.f.state = 'dead';
+    const you = bodies.find((b) => b.f.id === 'you');
+    if (!you) throw new Error('no you');
+    you.f.hp = 100;
+    you.f.hurt = 5;
+    run(scene, 1);
+    expect(you.f.hp).toBeGreaterThan(101);
+    expect(statuses[statuses.length - 1].you?.hp).toBeGreaterThan(101);
+    scene.dispose();
+  });
+
   it('leaves a trail behind your blade while it cuts, and it fades', () => {
     const { scene } = make();
     arrive(scene);

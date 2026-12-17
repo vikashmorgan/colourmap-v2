@@ -4,12 +4,15 @@ import {
   ARENA_RADIUS,
   BLOCK_ARC,
   BLOCK_LEAK,
+  COMBO,
   type Fighter,
   HOP,
   type Input,
   inSwing,
+  isFinisher,
   makeFighter,
   NO_INPUT,
+  REGEN_DELAY,
   SHIELD,
   STAGGER,
   startDodge,
@@ -182,6 +185,103 @@ describe('blocking', () => {
     strike(a, b);
     expect(b.state).toBe('stagger');
     expect(a.state).not.toBe('stagger');
+  });
+});
+
+describe('combos', () => {
+  /** Runs a's attacks: a slash pressed every frame, b standing far off. */
+  const slashAway = (a: Fighter, b: Fighter, secs: number) => {
+    const seen: number[] = [];
+    b.x = 20;
+    for (let t = 0; t < secs; t += dt) {
+      const was = a.state;
+      step([a, b], dt, { a: press({ attack: 'slash' }), b: NO_INPUT }, noRnd);
+      if (a.state === 'windup' && was !== 'windup') seen.push(a.combo);
+    }
+    return seen;
+  };
+
+  it('chains five different cuts, then starts over', () => {
+    const [a, b] = duo();
+    const seen = slashAway(a, b, 4);
+    expect(seen.slice(0, 7)).toEqual([0, 1, 2, 3, 4, 0, 1]);
+  });
+
+  it('winds a follow-up up quicker than the first cut', () => {
+    const [a] = duo();
+    const first = timing(a).windup;
+    a.combo = 2;
+    expect(timing(a).windup).toBeCloseTo(first * COMBO.windup);
+    a.attack = 'heavy';
+    expect(timing(a, 'heavy').windup).toBeGreaterThan(first);
+  });
+
+  it('starts over after a pause or a heavy', () => {
+    const [a, b] = duo();
+    b.x = 20;
+    step([a, b], dt, { a: press({ attack: 'slash' }), b: NO_INPUT }, noRnd);
+    run([a, b], 1.5, { a: NO_INPUT, b: NO_INPUT });
+    step([a, b], dt, { a: press({ attack: 'slash' }), b: NO_INPUT }, noRnd);
+    expect(a.combo).toBe(0);
+    run([a, b], 0.5, { a: NO_INPUT, b: NO_INPUT });
+    a.chain = 0.2;
+    step([a, b], dt, { a: press({ attack: 'heavy' }), b: NO_INPUT }, noRnd);
+    expect(a.combo).toBe(0);
+  });
+
+  it('hits hardest with the finisher, which breaks a block', () => {
+    const [a, b] = duo();
+    a.attack = 'slash';
+    a.combo = 0;
+    strike(a, b);
+    const plain = 60 - b.hp;
+    const [c, d] = duo();
+    c.attack = 'slash';
+    c.combo = COMBO.length - 1;
+    expect(isFinisher(c)).toBe(true);
+    strike(c, d);
+    expect(60 - d.hp).toBeGreaterThan(plain * 1.5);
+    const [e, g] = duo();
+    e.attack = 'slash';
+    e.combo = COMBO.length - 1;
+    g.state = 'block';
+    strike(e, g);
+    expect(g.state).toBe('stagger');
+    expect(e.state).not.toBe('stagger');
+  });
+});
+
+describe('levels in the rules', () => {
+  it('multiplies damage by power', () => {
+    const [a, b] = duo();
+    a.power = 1.5;
+    strike(a, b);
+    expect(60 - b.hp).toBe(Math.round(WEAPONS.sword.damage * 1.5));
+  });
+});
+
+describe('regeneration', () => {
+  it('wins health back only after a while without being hit', () => {
+    const [a, b] = duo();
+    b.x = 20;
+    a.regen = 3;
+    a.hp = 50;
+    a.hurt = 0;
+    run([a, b], REGEN_DELAY - 0.5, { a: NO_INPUT, b: NO_INPUT });
+    expect(a.hp).toBe(50);
+    run([a, b], 2, { a: NO_INPUT, b: NO_INPUT });
+    expect(a.hp).toBeGreaterThan(53);
+    a.hp = a.maxHp - 0.1;
+    run([a, b], 1, { a: NO_INPUT, b: NO_INPUT });
+    expect(a.hp).toBe(a.maxHp);
+  });
+
+  it('heals no one who has no regeneration', () => {
+    const [a, b] = duo();
+    b.x = 20;
+    a.hp = 50;
+    run([a, b], 6, { a: NO_INPUT, b: NO_INPUT });
+    expect(a.hp).toBe(50);
   });
 });
 

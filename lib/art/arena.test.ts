@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ENEMY_SIDE,
+  enemyAt,
   MAX_WAVE_SIZE,
   PLAYER_ID,
   playerEntry,
@@ -17,9 +18,12 @@ import { ARENA_RADIUS, WEAPONS } from './melee';
 import { robotById } from './robots';
 
 describe('playerEntry', () => {
-  it('is Spindle with a sword and shield, on your own side', () => {
+  it('is Rusty, a Spindle robot, with a sword and shield, healing slowly, on your own side', () => {
     const you = playerEntry();
+    expect(you.name).toMatch(/^Rusty/);
     expect(you.shield).toBe(true);
+    expect(you.regen).toBeGreaterThan(0);
+    expect(you.level).toBe(1);
     expect(you.id).toBe(PLAYER_ID);
     expect(you.model).toEqual({ kind: 'robot', id: 'spindle' });
     expect(you.weapon).toBe('sword');
@@ -84,12 +88,53 @@ describe('watchRoster', () => {
       if (e.model.kind === 'robot') expect(robotById(e.model.id).id).toBe(e.model.id);
   });
 
+  it('shows the transforming kinds at levels 2 and 3, in armour', () => {
+    const r = watchRoster().filter((e) => e.model.kind === 'robot' || e.team === 'lizards');
+    expect(new Set(r.map((e) => e.level))).toEqual(new Set([2, 3]));
+    expect(r.every((e) => e.armour)).toBe(true);
+  });
+
   it('makes lizardmen tougher and goblins quicker', () => {
     const r = watchRoster();
     const g = r.find((e) => e.team === 'goblins');
     const l = r.find((e) => e.team === 'lizards');
     expect(l?.hp).toBeGreaterThan(g?.hp ?? 0);
     expect(g?.speed).toBeGreaterThan(l?.speed ?? 0);
+  });
+});
+
+describe('enemyAt', () => {
+  it('makes a higher level tougher, harder-hitting and better guarded', () => {
+    const one = enemyAt('creature:sarrak', 1);
+    const three = enemyAt('creature:sarrak', 3);
+    expect(three.hp).toBeGreaterThan(one.hp * 2);
+    expect(three.power).toBeGreaterThan(one.power ?? 1);
+    expect(three.guard ?? 0).toBeGreaterThan(one.guard ?? 0);
+  });
+
+  it('grows and armours transforming kinds only from level 2', () => {
+    expect(enemyAt('robot:rusk', 1)).toMatchObject({ armour: false, size: 1 });
+    const r3 = enemyAt('robot:rusk', 3);
+    expect(r3.armour).toBe(true);
+    expect(r3.size).toBeGreaterThan(1);
+    expect(r3.radius).toBeGreaterThan(enemyAt('robot:rusk', 1).radius);
+    // A goblin mage is level 3 by who it is, not by armour.
+    expect(enemyAt('creature:murk', 3)).toMatchObject({ armour: false, size: 1 });
+  });
+});
+
+describe('levels in the waves', () => {
+  it('brings only level 1 robots and lizardmen early, and level 3 late', () => {
+    const tf = (n: number) =>
+      waveRoster(n).filter((e) => e.model.kind === 'robot' || e.team === 'lizards');
+    expect(tf(1).every((e) => e.level === 1)).toBe(true);
+    expect(tf(12).every((e) => e.level === 3)).toBe(true);
+  });
+
+  it('keeps every enemy slower than you', () => {
+    const you = playerEntry();
+    for (let n = 1; n <= 30; n++)
+      for (const e of waveRoster(n)) expect(e.speed).toBeLessThan(you.speed);
   });
 });
 

@@ -124,6 +124,27 @@ export const WEAPONS = {
 
 export type WeaponId = keyof typeof WEAPONS;
 
+/**
+ * Combos (asked 2026-12-17: "4 or 5 attacks in a row, makes each different"): slashes chained
+ * one after another run through five different cuts. Each follow-up winds up quicker; the fifth is
+ * a finisher that hits hardest, throws them back and breaks a block like a heavy. A slash pressed
+ * late in a recovery, or just after, continues the combo; a pause or a heavy starts it over.
+ */
+export const COMBO = {
+  length: 5,
+  /** Seconds after a slash's recovery ends in which the next slash still chains. */
+  window: 0.4,
+  /** A follow-up's wind-up, as a share of a first slash's. */
+  windup: 0.65,
+  /** How far through a recovery the next slash may cut it short. */
+  cancel: 0.3,
+  damage: [1, 1, 1.15, 1.25, 1.8],
+  knockback: [1, 1, 1, 1.2, 2.4],
+} as const;
+
+/** The finisher: the last cut of a combo. */
+export const isFinisher = (f: Fighter) => f.attack === 'slash' && f.combo === COMBO.length - 1;
+
 /** A heavy attack: slower to start, hits harder and further back. */
 export const HEAVY = { damage: 1.9, knockback: 1.8, windup: 2.2, recover: 1.3 };
 export const STAGGER = 0.38;
@@ -158,6 +179,10 @@ export interface FighterInit {
   side?: string;
   /** Carries a shield: blocks leak less and cover more. Defaults to true for spear and shield. */
   shield?: boolean;
+  /** Damage multiplier, from the fighter's level. Defaults to 1. */
+  power?: number;
+  /** Health won back per second after a few seconds without being hit. Defaults to 0. */
+  regen?: number;
 }
 
 export interface Fighter extends Required<FighterInit> {
@@ -183,7 +208,14 @@ export interface Fighter extends Required<FighterInit> {
   /** Seconds since last hit taken, for a flash. */
   hurt: number;
   kills: number;
+  /** Which cut of a combo this attack is, 0..COMBO.length−1. */
+  combo: number;
+  /** Seconds left in which a slash still chains after the last one ended. */
+  chain: number;
 }
+
+/** Seconds without being hit before health starts coming back. */
+export const REGEN_DELAY = 3;
 
 export interface Input {
   /** Wanted move direction in world x/z, length ≤ 1. */
@@ -212,6 +244,8 @@ export function makeFighter(init: FighterInit): Fighter {
     guard: 0.3,
     side: init.team,
     shield: init.weapon === 'spearShield',
+    power: 1,
+    regen: 0,
     ...init,
     maxHp: init.hp,
     yaw: Math.atan2(-init.x, -init.z),
@@ -228,6 +262,8 @@ export function makeFighter(init: FighterInit): Fighter {
     think: 0,
     hurt: 9,
     kills: 0,
+    combo: 0,
+    chain: 0,
   };
 }
 
@@ -238,10 +274,12 @@ export const hostile = (a: Fighter, b: Fighter) => a.side !== b.side;
 export function timing(f: Fighter, kind: AttackKind = f.attack) {
   const w = WEAPONS[f.weapon];
   const h = kind === 'heavy';
+  const follow = !h && f.combo > 0;
+  const finisher = !h && f.combo === COMBO.length - 1;
   return {
-    windup: w.windup * (h ? HEAVY.windup : 1),
+    windup: w.windup * (h ? HEAVY.windup : follow ? COMBO.windup : 1),
     swing: w.swing,
-    recover: w.recover * (h ? HEAVY.recover : 1),
+    recover: w.recover * (h ? HEAVY.recover : finisher ? 1.4 : 1),
   };
 }
 
@@ -318,7 +356,9 @@ export function startDodge(f: Fighter, kind: DodgeKind, mx = 0, mz = 0) {
   setState(f, 'dodge');
 }
 
-function startAttack(f: Fighter, kind: AttackKind) {
+function startAttack(f: Fighter, kind: AttackKind, chained = false) {
+  f.combo = kind === 'slash' && chained ? (f.combo + 1) % COMBO.length : 0;
+  f.chain = 0;
   f.attack = kind;
   f.landed = false;
   setState(f, 'windup');
@@ -340,13 +380,17 @@ export function inSwing(a: Fighter, b: Fighter): boolean {
 export function strike(a: Fighter, b: Fighter): FightEvent | null {
   if (!alive(b) || b.state === 'dodge' || !hostile(a, b)) return null;
   const w = WEAPONS[a.weapon];
-  const heavy = a.attack === 'heavy';
+  const heavy = a.attack === 'heavy' || isFinisher(a);
+  const cut = a.attack === 'slash' ? a.combo : 0;
   const dir = yawTo(a, b);
   const arc = b.shield ? SHIELD.arc : BLOCK_ARC;
   const blocked = b.state === 'block' && Math.abs(wrap(dir + Math.PI - b.yaw)) <= arc;
-  const raw = w.damage * (heavy ? HEAVY.damage : 1);
+  const raw = w.damage * (a.attack === 'heavy' ? HEAVY.damage : COMBO.damage[cut]) * a.power;
   const damage = Math.round(blocked ? raw * (b.shield ? SHIELD.leak : BLOCK_LEAK) : raw);
-  const push = w.knockback * (heavy ? HEAVY.knockback : 1) * (blocked ? 0.35 : 1);
+  const push =
+    w.knockback *
+    (a.attack === 'heavy' ? HEAVY.knockback : COMBO.knockback[cut]) *
+    (blocked ? 0.35 : 1);
   const mass = b.radius / 0.45;
   b.vx += (Math.sin(dir) * push) / mass;
   b.vz += (Math.cos(dir) * push) / mass;
@@ -443,6 +487,7 @@ export function step(
     f.hurt += dt;
     f.think -= dt;
     f.dodgeReady = Math.max(0, f.dodgeReady - dt);
+    f.chain = Math.max(0, f.chain - dt);
     if (!alive(f)) {
       f.walk = 0;
       continue;
@@ -455,16 +500,30 @@ export function step(
     if (f.state === 'dodge' && f.t >= (f.dodgeMove.kind === 'hop' ? HOP : DODGE).time)
       setState(f, 'idle');
     if (f.state === 'windup' && f.t >= tm.windup) setState(f, 'swing');
-    if (f.state === 'recover' && f.t >= tm.recover) setState(f, 'idle');
+    if (f.state === 'recover' && f.t >= tm.recover) {
+      // A slash leaves a moment to chain the next cut of the combo.
+      if (f.attack === 'slash' && f.combo < COMBO.length - 1) f.chain = COMBO.window;
+      setState(f, 'idle');
+    }
+    if (f.regen > 0 && f.hurt >= REGEN_DELAY && f.hp < f.maxHp)
+      f.hp = Math.min(f.maxHp, f.hp + f.regen * dt);
     if (f.state === 'block' && !input.block) setState(f, 'idle');
 
     // A dodge can also cut a recovery short.
     const canDodge = free(f) || f.state === 'recover';
+    // Late in a slash's recovery the next slash cuts it short and carries the combo on.
+    const canChain =
+      f.state === 'recover' &&
+      f.attack === 'slash' &&
+      f.combo < COMBO.length - 1 &&
+      f.t >= tm.recover * COMBO.cancel;
     if (canDodge && input.dodge && f.dodgeReady <= 0) {
       startDodge(f, input.dodge, input.mx, input.mz);
+    } else if (canChain && input.attack === 'slash') {
+      startAttack(f, 'slash', true);
     } else if (free(f)) {
       if (input.attack) {
-        startAttack(f, input.attack);
+        startAttack(f, input.attack, f.chain > 0);
       } else if (input.block) {
         if (f.state !== 'block') setState(f, 'block');
       }

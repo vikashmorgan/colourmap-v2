@@ -5,7 +5,7 @@ import Arena from '@/components/Arena';
 export const metadata: Metadata = {
   title: 'Arena',
   description:
-    'A sand ring where you fight as Spindle with a sword against robots, goblins and lizardmen, or watch the three teams fight each other.',
+    'A sand ring where you fight as Rusty with a sword and shield against robots, goblins and lizardmen, or watch the three teams fight each other.',
 };
 
 export default function ArenaPage() {

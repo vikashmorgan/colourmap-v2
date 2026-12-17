@@ -149,34 +149,63 @@ export interface StrikePose {
   lean: number;
 }
 
-/**
- * End of the wind-up: arm straight up over the head, the blade cocked up and back over the
- * shoulder, the body coiled away and the weight back.
- */
-const LOAD: StrikePose = {
-  shoulder: -2.25,
-  elbow: 0.4,
-  wrist: 0.7,
-  twist: 0.6,
-  crouch: 0.04,
-  lean: -0.1,
-};
-/**
- * Follow-through: arm reaching out in front, the blade in line with it, pointing forward and a
- * little down after cutting through; the body turned and lunging into it.
- */
-const HIT: StrikePose = {
-  shoulder: -0.75,
-  elbow: 0.75,
-  wrist: 1.4,
-  twist: -0.7,
-  crouch: 0.16,
-  lean: 0.25,
-};
+/** A cut as two key poses: the end of its wind-up and its follow-through. */
+interface Cut {
+  load: StrikePose;
+  hit: StrikePose;
+}
 
-export function strikePose(strike: number): StrikePose {
+const pose = (p: Partial<StrikePose>): StrikePose => ({
+  shoulder: 0,
+  elbow: 0,
+  wrist: 0,
+  twist: 0,
+  crouch: 0,
+  lean: 0,
+  ...p,
+});
+
+/**
+ * The five cuts of a combo, in order (docs/specs/drive-arena.md, Combos). Every one ends with the
+ * blade out in front of the body, never behind it.
+ */
+export const CUTS: readonly Cut[] = [
+  // 1. Overhead chop: blade cocked up and back over the shoulder, cut forward and down.
+  {
+    load: pose({ shoulder: -2.25, elbow: 0.4, wrist: 0.7, twist: 0.6, crouch: 0.04, lean: -0.1 }),
+    hit: pose({ shoulder: -0.75, elbow: 0.75, wrist: 1.4, twist: -0.7, crouch: 0.16, lean: 0.25 }),
+  },
+  // 2. Backhand: arm out level, blade in line with it, the body unwinding the other way.
+  {
+    load: pose({ shoulder: -1.15, elbow: 0.5, wrist: 1.45, twist: -0.95, crouch: 0.06 }),
+    hit: pose({ shoulder: -1.2, elbow: 0.8, wrist: 1.45, twist: 0.9, crouch: 0.12, lean: 0.15 }),
+  },
+  // 3. Rising cut: blade low and forward, swept up from the sand to over the head.
+  {
+    load: pose({ shoulder: 0.1, elbow: 0.7, wrist: 1.5, twist: 0.4, crouch: 0.2, lean: 0.2 }),
+    hit: pose({ shoulder: -2.3, elbow: 0.75, wrist: 0.9, twist: -0.3, lean: -0.12 }),
+  },
+  // 4. Spin: blade held level and out, the whole body turning a full circle (yaw done by the
+  // scene, see `spins`).
+  {
+    load: pose({ shoulder: -1.2, elbow: 0.6, wrist: 1.45, twist: 0.7, crouch: 0.1 }),
+    hit: pose({ shoulder: -1.25, elbow: 0.8, wrist: 1.45, twist: -0.6, crouch: 0.14, lean: 0.1 }),
+  },
+  // 5. Finisher: blade drawn back at the hip, then a full lunging thrust straight ahead.
+  {
+    load: pose({ shoulder: 0.85, elbow: -0.7, wrist: 1.1, twist: 0.6, crouch: 0.1, lean: -0.15 }),
+    hit: pose({ shoulder: -1.45, elbow: 0.85, wrist: 1.55, twist: -0.45, crouch: 0.22, lean: 0.4 }),
+  },
+];
+
+/** Which cut of the combo turns the body a full circle. */
+export const SPIN_CUT = 3;
+
+/** The arm and body for `strike` (0..1, see strikeAmount) of combo cut `cut` (0 = the chop). */
+export function strikePose(strike: number, cut = 0): StrikePose {
   const { load, hit } = strikeBlend(strike);
-  const at = (k: keyof StrikePose) => LOAD[k] * load + HIT[k] * hit;
+  const c = CUTS[((cut % CUTS.length) + CUTS.length) % CUTS.length];
+  const at = (k: keyof StrikePose) => c.load[k] * load + c.hit[k] * hit;
   return {
     shoulder: at('shoulder'),
     elbow: at('elbow'),

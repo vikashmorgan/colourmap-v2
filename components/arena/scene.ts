@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 
+import { dressForLevel } from '@/components/arena/armour';
 import { buildCactus, type CactusView } from '@/components/drive/cactus';
 import { buildCreature, type CreatureView } from '@/components/drive/creatures';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
@@ -23,7 +24,8 @@ import {
   waveRoster,
 } from '@/lib/art/arena';
 import { cactusById } from '@/lib/art/cacti';
-import { creatureById, strikePose } from '@/lib/art/creatures';
+import { creatureById, SPIN_CUT, strikePose } from '@/lib/art/creatures';
+import type { Level } from '@/lib/art/levels';
 import {
   ARENA_RADIUS,
   alive,
@@ -33,12 +35,14 @@ import {
   type Fighter,
   HOP,
   type Input,
+  isFinisher,
   makeFighter,
   NO_INPUT,
   sidesStanding,
   step,
   strikeAmount,
   type Team,
+  timing,
 } from '@/lib/art/melee';
 import { robotById } from '@/lib/art/robots';
 
@@ -46,6 +50,8 @@ export interface ArenaStatus {
   you: { hp: number; maxHp: number; kills: number } | null;
   /** Fighters left standing per team. */
   left: Partial<Record<Team, number>>;
+  /** The highest level still standing per team. */
+  strongest: Partial<Record<Team, Level>>;
   /** Watch: the last team standing. */
   winner: Team | null;
   /** Fight: the wave you are on (from 1), and whether the next one is on its way. */
@@ -116,6 +122,10 @@ interface Body {
   /** Your shield, its resting turn on the forearm, and how far it is raised (0..1). */
   shield: { mesh: THREE.Object3D; rest: THREE.Quaternion } | null;
   guardUp: number;
+  /** Where the last sand mark was pressed; which foot is next (±1); rolls on a wheel. */
+  stepFrom: { x: number; z: number } | null;
+  foot: number;
+  wheel: boolean;
 }
 
 /** Which keys do what. */
@@ -270,7 +280,7 @@ function roundShield(env: THREE.Texture, paint: string): THREE.Group {
     metalness: 0.2,
   });
   const back = new THREE.MeshStandardMaterial({ color: '#4a2c18', roughness: 0.85 });
-  const R = 0.34;
+  const R = 0.44;
   const pts: THREE.Vector2[] = [];
   for (let i = 0; i <= 14; i++) {
     const k = i / 14;
@@ -282,12 +292,12 @@ function roundShield(env: THREE.Texture, paint: string): THREE.Group {
   const rear = new THREE.Mesh(new THREE.CircleGeometry(R, 40), back);
   rear.rotation.y = Math.PI;
   g.add(rear);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.022, 8, 48), brass);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.03, 8, 48), brass);
   g.add(rim);
   const ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.5, R * 0.68, 40), paintMat);
   ring.position.z = Math.cos(0.59 * Math.PI * 0.5) * 0.06 + 0.004;
   g.add(ring);
-  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12), brass);
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 12), brass);
   boss.scale.z = 0.7;
   boss.position.z = 0.06;
   g.add(boss);
@@ -305,8 +315,20 @@ function robotHand(elbow: THREE.Group): THREE.Object3D {
   );
 }
 
-function healthBar(colour: string) {
+function healthBar(colour: string, level: Level = 1) {
   const bar = new THREE.Group();
+  // One gold diamond per level above 1, sitting on the bar's left end.
+  for (let i = 0; i < level - 1; i++) {
+    const pip = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.075, 0.075),
+      new THREE.MeshBasicMaterial({ color: '#ffd27a', depthTest: false, toneMapped: false }),
+    );
+    pip.name = 'levelPip';
+    pip.rotation.z = Math.PI / 4;
+    pip.position.set(-0.4 + i * 0.1, 0.09, 0.002);
+    pip.renderOrder = 12;
+    bar.add(pip);
+  }
   const back = new THREE.Mesh(
     new THREE.PlaneGeometry(0.9, 0.09),
     new THREE.MeshBasicMaterial({
@@ -396,6 +418,102 @@ export function sandTexture(size = 512): THREE.CanvasTexture | null {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
+}
+
+/**
+ * Marks in the sand (asked 2026-12-17: "sand keeps a trail of footsteps"): feet leave prints,
+ * left and right in turn; a wheel leaves a track; a roll leaves a wide scuff. Each mark slowly
+ * fades and the sand smooths over. One instanced mesh, a ring buffer of the newest marks.
+ */
+export class Prints {
+  static readonly LIFE = 9;
+  readonly mesh: THREE.InstancedMesh;
+  private age: Float32Array;
+  private fade: THREE.InstancedBufferAttribute;
+  private kind: THREE.InstancedBufferAttribute;
+  private next = 0;
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  constructor(private n = 480) {
+    const geo = new THREE.PlaneGeometry(1, 1);
+    this.age = new Float32Array(n).fill(Prints.LIFE);
+    this.fade = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    this.kind = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    geo.setAttribute('aFade', this.fade);
+    geo.setAttribute('aKind', this.kind);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      vertexShader: `
+        attribute float aFade;
+        attribute float aKind;
+        varying vec2 vUv;
+        varying float vFade;
+        varying float vKind;
+        void main() {
+          vUv = uv - 0.5;
+          vFade = aFade;
+          vKind = aKind;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying float vFade;
+        varying float vKind;
+        void main() {
+          float a;
+          if (vKind < 0.5) {
+            // A foot: a broad ball and toes in front, a smaller heel behind.
+            float ball = length((vUv - vec2(0.0, 0.16)) / vec2(0.36, 0.3));
+            float heel = length((vUv - vec2(0.0, -0.26)) / vec2(0.26, 0.2));
+            a = max(1.0 - smoothstep(0.7, 1.0, ball), 1.0 - smoothstep(0.7, 1.0, heel));
+          } else {
+            // A wheel track or a scuff: a soft-edged strip, deeper down the middle.
+            float x = abs(vUv.x) * 2.0;
+            float y = abs(vUv.y) * 2.0;
+            a = (1.0 - smoothstep(0.55, 1.0, x)) * (1.0 - smoothstep(0.7, 1.0, y));
+            a *= 0.75 + 0.25 * (1.0 - x);
+          }
+          gl_FragColor = vec4(0.32, 0.19, 0.08, a * 0.42 * vFade);
+        }`,
+    });
+    this.mesh = new THREE.InstancedMesh(geo, mat, n);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    const hide = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < n; i++) this.mesh.setMatrixAt(i, hide);
+  }
+  /** Presses one mark: kind 0 a foot, 1 a wheel track or scuff; w × l metres, turned to yaw. */
+  press(x: number, z: number, yaw: number, w: number, l: number, kind: 0 | 1) {
+    const i = this.next;
+    this.next = (this.next + 1) % this.n;
+    this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(this.flat);
+    this.m.compose(new THREE.Vector3(x, 0.012, z), this.q, new THREE.Vector3(w, l, 1));
+    this.mesh.setMatrixAt(i, this.m);
+    this.age[i] = 0;
+    this.kind.setX(i, kind);
+    this.fade.setX(i, 1);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.kind.needsUpdate = true;
+  }
+  update(dt: number) {
+    for (let i = 0; i < this.n; i++) {
+      if (this.age[i] >= Prints.LIFE) continue;
+      this.age[i] += dt;
+      const k = this.age[i] / Prints.LIFE;
+      this.fade.setX(i, k >= 1 ? 0 : 1 - k * k);
+    }
+    this.fade.needsUpdate = true;
+  }
+  /** Marks still showing, for tests. */
+  get showing() {
+    let c = 0;
+    for (let i = 0; i < this.n; i++) if (this.age[i] < Prints.LIFE) c++;
+    return c;
+  }
 }
 
 /**
@@ -670,12 +788,17 @@ export class ArenaScene {
   private bodies: Body[] = [];
   private sparks = new Sparks();
   private flashes = new Flashes();
+  private prints = new Prints();
   private dust = new Dust();
   private keys = new Set<string>();
   private queued: { attack: Input['attack']; dodge: DodgeKind | null } = {
     attack: null,
     dodge: null,
   };
+  /** How long the queued attack has waited: kept a moment so a press mid-swing chains on. */
+  private queuedAge = 0;
+  /** Your health as last shown, so slow regeneration still updates the bar. */
+  private shownHp = 0;
   private raf = 0;
   private last = 0;
   private time = 0;
@@ -705,7 +828,7 @@ export class ArenaScene {
     this.renderer = r;
     this.env = warmEnv(r);
     this.buildRoom();
-    this.scene.add(this.sparks.points, this.dust.points, this.flashes.group);
+    this.scene.add(this.sparks.points, this.dust.points, this.flashes.group, this.prints.mesh);
     this.reset(opts.watch ?? false);
     this.resize();
     if (opts.autoplay !== false) this.start();
@@ -1033,6 +1156,15 @@ export class ArenaScene {
     } else {
       view = buildCreature(creatureById(entry.model.id), this.env);
     }
+    if (entry.armour)
+      dressForLevel(
+        view.joints,
+        entry.level,
+        entry.model.kind === 'robot'
+          ? { helm: 'crest', plate: '#8a949c', trim: '#c8963e', env: this.env }
+          : { helm: 'horns', plate: '#7c7266', trim: '#c8963e', env: this.env },
+        view.group.getObjectByName('tip')?.parent,
+      );
     const tip = view.group.getObjectByName('tip');
     const tipBase = view.group.getObjectByName('tipBase');
     const edge =
@@ -1050,8 +1182,9 @@ export class ArenaScene {
       const elbow = view.joints.elbowL;
       const hand = robotHand(elbow);
       const mesh = roundShield(this.env, TEAM_COLOURS[entry.team]);
-      mesh.position.set(0.1, hand.position.y * 0.55, 0.02);
-      mesh.rotation.y = Math.PI / 2;
+      mesh.position.set(0.12, hand.position.y * 0.55, 0.04);
+      // Out at your side and turned a little back, so it shows from the camera behind you.
+      mesh.rotation.y = Math.PI / 2 + 0.45;
       elbow.add(mesh);
       shield = { mesh, rest: mesh.quaternion.clone() };
     }
@@ -1060,8 +1193,9 @@ export class ArenaScene {
     });
     const root = new THREE.Group();
     root.add(view.group);
+    root.scale.setScalar(entry.size);
     this.scene.add(root);
-    const { bar, fill } = healthBar(TEAM_COLOURS[entry.team]);
+    const { bar, fill } = healthBar(TEAM_COLOURS[entry.team], entry.level);
     this.scene.add(bar);
     return {
       f,
@@ -1080,6 +1214,9 @@ export class ArenaScene {
       edge,
       shield,
       guardUp: 0,
+      stepFrom: null,
+      foot: 1,
+      wheel: entry.model.kind === 'robot' && robotById(entry.model.id).locomotion === 'wheel',
     };
   }
 
@@ -1105,8 +1242,8 @@ export class ArenaScene {
   }
 
   keyDown(code: string) {
-    if (KEYS.slash.includes(code)) this.queued.attack = 'slash';
-    if (KEYS.heavy.includes(code)) this.queued.attack = 'heavy';
+    if (KEYS.slash.includes(code)) this.press('slash');
+    if (KEYS.heavy.includes(code)) this.press('heavy');
     if (KEYS.dodge.includes(code)) this.queued.dodge = 'move';
     if (KEYS.rollLeft.includes(code)) this.queued.dodge = 'left';
     if (KEYS.rollRight.includes(code)) this.queued.dodge = 'right';
@@ -1120,8 +1257,10 @@ export class ArenaScene {
 
   /** On-screen buttons. */
   press(what: 'slash' | 'heavy' | DodgeKind) {
-    if (what === 'slash' || what === 'heavy') this.queued.attack = what;
-    else this.queued.dodge = what;
+    if (what === 'slash' || what === 'heavy') {
+      this.queued.attack = what;
+      this.queuedAge = 0;
+    } else this.queued.dodge = what;
   }
 
   private playerInput(): Input {
@@ -1141,7 +1280,7 @@ export class ArenaScene {
       block: has(KEYS.block) || this.pad.block,
       dodge: this.queued.dodge,
     };
-    this.queued = { attack: null, dodge: null };
+    this.queued.dodge = null;
     return input;
   }
 
@@ -1160,14 +1299,23 @@ export class ArenaScene {
       if (you && !you.enter) inputs[you.f.id] = alive(you.f) ? this.playerInput() : NO_INPUT;
       else this.playerInput();
       const events = step(fighters, dt, inputs);
+      // A press is used once your attack starts; one made mid-swing waits a moment to chain on.
+      this.queuedAge += dt;
+      if (you && ((you.f.state === 'windup' && you.f.t <= dt * 1.5) || this.queuedAge > 0.45))
+        this.queued.attack = null;
       for (const e of events) this.react(e);
-      if (events.length) this.emitStatus();
+      const hp = you ? Math.round(you.f.hp) : 0;
+      if (events.length || hp !== this.shownHp) {
+        this.shownHp = hp;
+        this.emitStatus();
+      }
       this.runWaves(dt);
     }
     this.sparks.update(dt);
     this.shake = Math.max(0, this.shake - dt * 2.5);
     for (const b of this.bodies) this.pose(b, dt);
     this.runTrails(dt);
+    this.runPrints(dt);
     // After posing: both read last frame's state to catch what just started.
     this.kickDust(dt);
     this.dust.update(dt);
@@ -1203,6 +1351,45 @@ export class ArenaScene {
     this.onEvent(e);
   }
 
+  /** Prints in the sand: a mark each stride, left and right feet in turn, or a wheel's track. */
+  private runPrints(dt: number) {
+    for (const b of this.bodies) {
+      const { f } = b;
+      if (!alive(f) || b.enter) {
+        b.stepFrom = null;
+        continue;
+      }
+      const s = b.entry.size;
+      const from = b.stepFrom;
+      if (!from) {
+        b.stepFrom = { x: f.x, z: f.z };
+        continue;
+      }
+      const d = Math.hypot(f.x - from.x, f.z - from.z);
+      const rolling = f.state === 'dodge';
+      const wheel = b.wheel;
+      const stride = (rolling ? 0.3 : wheel ? 0.22 : 0.42) * s;
+      if (d < stride) continue;
+      const yaw = Math.atan2(f.x - from.x, f.z - from.z);
+      b.stepFrom = { x: f.x, z: f.z };
+      if (rolling) this.prints.press(f.x, f.z, yaw, 0.5 * s, stride * 1.2, 1);
+      else if (wheel) this.prints.press(f.x, f.z, yaw, 0.12 * s, stride * 1.15, 1);
+      else {
+        b.foot = -b.foot;
+        const side = 0.12 * s * b.foot;
+        this.prints.press(
+          f.x + Math.cos(yaw) * side,
+          f.z - Math.sin(yaw) * side,
+          yaw,
+          0.16 * s,
+          0.3 * s,
+          0,
+        );
+      }
+    }
+    this.prints.update(dt);
+  }
+
   /** Swing trails: each blade leaves its path while it is cutting, then the ribbon fades. */
   private runTrails(dt: number) {
     const a = new THREE.Vector3();
@@ -1218,6 +1405,21 @@ export class ArenaScene {
       }
       b.edge.trail.update(dt, on, a, c);
     }
+  }
+
+  /**
+   * The spinning cut of a combo turns the whole body one full circle, through the swing and the
+   * start of the recovery; every other attack turns it not at all.
+   */
+  private spinOf(f: Fighter, cut: number) {
+    if (cut !== SPIN_CUT || f.attack !== 'slash') return 0;
+    const tm = timing(f);
+    let p = 0;
+    if (f.state === 'swing') p = 0.6 * Math.min(1, f.t / tm.swing);
+    else if (f.state === 'recover') p = 0.6 + 0.4 * Math.min(1, f.t / (tm.recover * 0.5));
+    if (p >= 1) return 0;
+    const e = 1 - (1 - p) ** 2;
+    return -Math.PI * 2 * e;
   }
 
   /** Swings your shield from your side to square in front as you block. */
@@ -1256,21 +1458,22 @@ export class ArenaScene {
   private pose(b: Body, dt: number) {
     const { f, view, root } = b;
     const strike = strikeAmount(f);
-    const st = strikePose(strike);
+    const cut = f.attack === 'slash' ? f.combo : 0;
+    const st = strikePose(strike, cut);
     const isCactus = b.entry.model.kind === 'cactus';
     // Step into the blow: the body lunges a little forward through the swing and comes back.
     const lunge = isCactus ? 0 : 0.22 * st.lean;
     root.position.set(f.x + Math.sin(f.yaw) * lunge, 0, f.z + Math.cos(f.yaw) * lunge);
-    root.rotation.y = f.yaw;
+    root.rotation.y = f.yaw + this.spinOf(f, cut);
     if (isCactus) {
       // A boxer: a fresh punch each time, left jab and right cross in turn; a heavy is a hook.
       if (f.state === 'windup' && b.prevState !== 'windup') b.lead = !b.lead;
       (view as CactusView).update(this.time, f.walk, strike, {
         hand: b.lead ? 'left' : 'right',
-        hook: f.attack === 'heavy',
+        hook: f.attack === 'heavy' || isFinisher(f),
       });
     } else if (b.entry.model.kind === 'creature')
-      (view as CreatureView).update(this.time, f.walk, strike);
+      (view as CreatureView).update(this.time, f.walk, strike, cut);
     else {
       (view as RobotView).update(this.time, f.walk);
       // Robots: sword arm up and ready, then the swing on top of the walk.
@@ -1348,9 +1551,10 @@ export class ArenaScene {
 
   private heightOf(b: Body) {
     const { kind, id } = b.entry.model;
-    if (kind === 'creature') return creatureById(id).height;
-    if (kind === 'cactus') return cactusById(id).height;
-    return 1.7;
+    const s = b.entry.size;
+    if (kind === 'creature') return creatureById(id).height * s;
+    if (kind === 'cactus') return cactusById(id).height * s;
+    return 1.7 * s;
   }
 
   private placeCamera(dt: number) {
@@ -1378,13 +1582,20 @@ export class ArenaScene {
   private emitStatus() {
     const fighters = this.bodies.map((b) => b.f);
     const left: Partial<Record<Team, number>> = {};
-    for (const f of fighters) if (alive(f)) left[f.team] = (left[f.team] ?? 0) + 1;
+    const strongest: Partial<Record<Team, Level>> = {};
+    for (const b of this.bodies) {
+      const { f } = b;
+      if (!alive(f)) continue;
+      left[f.team] = (left[f.team] ?? 0) + 1;
+      strongest[f.team] = Math.max(strongest[f.team] ?? 1, b.entry.level) as Level;
+    }
     const sides = sidesStanding(fighters);
     const you = this.you();
     const last = fighters.find(alive);
     this.onStatus({
       you: you ? { hp: you.f.hp, maxHp: you.f.maxHp, kills: you.f.kills } : null,
       left,
+      strongest,
       winner: this.watch && sides.length === 1 && last ? last.team : null,
       wave: this.watch ? null : this.wave,
       waveComing: this.waveTimer > 0,

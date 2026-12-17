@@ -45,7 +45,15 @@ describe('stickVector', () => {
 
 describe('verdict', () => {
   const you = { hp: 50, maxHp: 160, kills: 1 };
-  const base = { you, left: {}, winner: null, wave: 2, waveComing: false, arriving: false };
+  const base = {
+    you,
+    left: {},
+    strongest: {},
+    winner: null,
+    wave: 2,
+    waveComing: false,
+    arriving: false,
+  };
   it('says nothing while a wave is being fought', () => {
     expect(verdict(base, false)).toBeNull();
   });
@@ -156,6 +164,7 @@ describe('Arena', () => {
       scene.onStatus({
         you: { hp: 0, maxHp: 160, kills: 3 },
         left: { goblins: 2 },
+        strongest: { goblins: 1 },
         winner: null,
         wave: 4,
         waveComing: false,
@@ -165,6 +174,7 @@ describe('Arena', () => {
     expect(screen.getByRole('status').textContent).toMatch(/You fell on wave 4/);
     expect(screen.getByText('Wave 4')).toBeDefined();
     expect(screen.getByText(/3 down/)).toBeDefined();
+    expect(screen.getByText(/Rusty 0 \/ 160/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Fight again' }));
     expect(scene.reset).toHaveBeenLastCalledWith(false);
   });
@@ -173,5 +183,24 @@ describe('Arena', () => {
     const { unmount } = render(<Arena />);
     unmount();
     expect(made[0].dispose).toHaveBeenCalled();
+  });
+
+  it('shows the strongest level standing in each team', () => {
+    render(<Arena />);
+    const scene = made[0];
+    act(() =>
+      scene.onStatus({
+        you: { hp: 120.6, maxHp: 160, kills: 0 },
+        left: { goblins: 2, lizards: 1 },
+        strongest: { goblins: 1, lizards: 3 },
+        winner: null,
+        wave: 7,
+        waveComing: false,
+        arriving: false,
+      }),
+    );
+    expect(screen.getByText(/Lv III/)).toBeDefined();
+    expect(screen.queryByText(/Lv I$/)).toBeNull();
+    expect(screen.getByText(/Rusty 121 \/ 160/)).toBeDefined();
   });
 });
