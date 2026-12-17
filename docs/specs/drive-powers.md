@@ -85,6 +85,15 @@ Lower left, above the speed: the school's name (tap to switch), the energy bar i
 colour, three power buttons with their symbol, key and rank pips (dimmed while cooling or short of
 energy), and the "Tree" button. Shown in races with rivals only.
 
+**On a phone** (2026-12-17: "make game easy for phone users"; a touch screen, `pointer: coarse`):
+the powers are big round buttons low on the right, under the thumb: the forward power biggest at
+the corner, the close power to its left, the body power above it, each with its symbol and rank
+pips, no key letters. Above them the school button ("Electricity ↻", tap to switch) and "Tree", and
+the energy bar. On a short screen (a phone on its side, under 520 px tall) the school and Tree
+buttons sit to the left of the power buttons instead, clear of the track menu. A power fires on the
+press, and a press on any of these buttons never steers. The orb attacks' buttons move up above
+them. The tree hides the key letters and has a bigger Close.
+
 ## Further schools (ideas, not built)
 
 - **Ice**: frost shards ahead, a slick of ice behind that spins rivals, a frozen shell that shrugs off

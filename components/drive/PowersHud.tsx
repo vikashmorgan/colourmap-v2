@@ -8,6 +8,8 @@
  * points to spend on the next rank.
  */
 
+import { useEffect, useState } from 'react';
+
 import {
   canRaise,
   ENERGY,
@@ -35,6 +37,187 @@ export interface PowersHudProps {
   onFire?: (slot: Slot) => void;
   onSwitch?: () => void;
   onTree?: () => void;
+  /** The phone layout: big round buttons low on the right, for the thumb (no key letters). */
+  touch?: boolean;
+}
+
+/** Whether the screen is driven by touch (a phone or tablet): the thumb layout. */
+export function useTouchLayout(): boolean {
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia?.('(pointer: coarse)');
+    if (!q) return;
+    setTouch(q.matches);
+    const on = (e: MediaQueryListEvent) => setTouch(e.matches);
+    q.addEventListener?.('change', on);
+    return () => q.removeEventListener?.('change', on);
+  }, []);
+  return touch;
+}
+
+/** Whether the screen is short (a phone on its side): the thumb cluster puts its school and tree
+ * buttons beside the power buttons instead of above them. */
+function useShortScreen(): boolean {
+  const [short, setShort] = useState(false);
+  useEffect(() => {
+    const measure = () => setShort(window.innerHeight < 520);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  return short;
+}
+
+/** A tap on a power button is not a steer (the game steers by touching either half of the
+ * screen), and fires at once on the press. */
+const press = (fn?: () => void) => (e: React.PointerEvent) => {
+  e.stopPropagation();
+  e.preventDefault();
+  fn?.();
+};
+
+/** Where each key's button sits in the thumb cluster (from its lower right), and its size. */
+const THUMB: { right: number; bottom: number; size: number }[] = [
+  { right: 0, bottom: 0, size: 76 },
+  { right: 88, bottom: 8, size: 60 },
+  { right: 8, bottom: 88, size: 60 },
+];
+
+function ThumbPowers({ loadout, energy, ready, active, onFire, onSwitch, onTree }: PowersHudProps) {
+  const sc = SCHOOL[loadout.school];
+  const short = useShortScreen();
+  const pill = {
+    padding: '8px 12px',
+    borderRadius: 999,
+    background: panel,
+    fontFamily: font,
+    fontSize: 14,
+    cursor: 'pointer',
+    touchAction: 'none' as const,
+    userSelect: 'none' as const,
+    whiteSpace: 'nowrap' as const,
+  };
+  return (
+    <div
+      data-testid="drive-powers"
+      data-layout="touch"
+      style={{
+        position: 'absolute',
+        right: 12,
+        bottom: short ? 124 : 132,
+        width: short ? 320 : 180,
+        height: short ? 152 : 236,
+        fontFamily: font,
+        color: cream,
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          right: short ? 172 : 0,
+          top: short ? 8 : 0,
+          display: 'flex',
+          flexDirection: short ? 'column' : 'row',
+          alignItems: 'flex-end',
+          gap: 8,
+        }}
+      >
+        <button
+          type="button"
+          data-testid="drive-powers-tree"
+          aria-label="Skill tree"
+          onPointerDown={press(onTree)}
+          style={{ ...pill, border: '1px solid rgba(245,236,220,0.3)', color: cream }}
+        >
+          Tree
+        </button>
+        <button
+          type="button"
+          data-testid="drive-powers-school"
+          aria-label={`${sc.name}: tap to switch school`}
+          onPointerDown={press(onSwitch)}
+          style={{
+            ...pill,
+            border: `1px solid ${sc.colour}`,
+            color: sc.colour,
+            fontWeight: 700,
+            boxShadow: `0 0 12px ${sc.glow}55`,
+          }}
+        >
+          {sc.name} ↻
+        </button>
+      </div>
+      <div
+        data-testid="drive-powers-energy"
+        style={{
+          position: 'absolute',
+          right: short ? 172 : 0,
+          top: short ? 104 : 48,
+          width: short ? 120 : 148,
+          height: 8,
+          borderRadius: 4,
+          background: 'rgba(245,236,220,0.12)',
+          overflow: 'hidden',
+        }}
+      >
+        <meter
+          aria-label="Energy"
+          min={0}
+          max={ENERGY.MAX}
+          value={energy}
+          style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+        />
+        <div
+          style={{
+            width: `${(energy / ENERGY.MAX) * 100}%`,
+            height: '100%',
+            background: `linear-gradient(90deg, ${sc.glow}, ${sc.colour})`,
+            boxShadow: `0 0 8px ${sc.glow}`,
+          }}
+        />
+      </div>
+      {sc.powers.map((p, slot) => {
+        const at = THUMB[slot];
+        const lit = active[slot];
+        const can = ready[slot];
+        return (
+          <button
+            key={p}
+            type="button"
+            data-testid={`drive-power-${p}`}
+            aria-label={`${POWER[p].name}, ${POWER[p].cost} energy`}
+            onPointerDown={press(() => onFire?.(slot as Slot))}
+            onContextMenu={(e) => e.preventDefault()}
+            style={{
+              position: 'absolute',
+              right: at.right,
+              bottom: at.bottom,
+              width: at.size,
+              height: at.size,
+              borderRadius: '50%',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: 0,
+              background: lit ? 'rgba(60,32,20,0.92)' : panel,
+              border: `2px solid ${lit || can ? sc.colour : 'rgba(245,236,220,0.15)'}`,
+              boxShadow: lit ? `0 0 20px ${sc.glow}` : can ? `0 0 10px ${sc.glow}55` : 'none',
+              opacity: can || lit ? 1 : 0.5,
+              cursor: 'pointer',
+              touchAction: 'none',
+              userSelect: 'none',
+              WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <PowerSymbol power={p} size={slot === 0 ? 32 : 26} />
+            <Pips rank={loadout.ranks[p]} colour={sc.colour} />
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 /** Each power's own symbol, drawn in its school's colour. */
@@ -119,15 +302,9 @@ function Pips({ rank, colour }: { rank: number; colour: string }) {
   );
 }
 
-export function PowersHud({
-  loadout,
-  energy,
-  ready,
-  active,
-  onFire,
-  onSwitch,
-  onTree,
-}: PowersHudProps) {
+export function PowersHud(props: PowersHudProps) {
+  if (props.touch) return <ThumbPowers {...props} />;
+  const { loadout, energy, ready, active, onFire, onSwitch, onTree } = props;
   const sc = SCHOOL[loadout.school];
   return (
     <div
@@ -265,17 +442,20 @@ export function PowersHud({
 
 export interface PowerTreeProps {
   loadout: Loadout;
+  /** On a phone: no key letters, a bigger Close. */
+  touch?: boolean;
   onRaise?: (p: PowerId) => void;
   onClose?: () => void;
 }
 
 /** The skill tree: every school's powers and ranks, its level and points. */
-export function PowerTree({ loadout, onRaise, onClose }: PowerTreeProps) {
+export function PowerTree({ loadout, onRaise, onClose, touch }: PowerTreeProps) {
   return (
     <div
       data-testid="drive-power-tree"
       role="dialog"
       aria-label="Skill tree"
+      onPointerDown={(e) => e.stopPropagation()}
       style={{
         position: 'absolute',
         inset: 0,
@@ -316,13 +496,13 @@ export function PowerTree({ loadout, onRaise, onClose }: PowerTreeProps) {
               border: '1px solid rgba(245,236,220,0.3)',
               borderRadius: 999,
               color: cream,
-              padding: '4px 12px',
+              padding: touch ? '8px 16px' : '4px 12px',
               fontFamily: font,
-              fontSize: 13,
+              fontSize: touch ? 16 : 13,
               cursor: 'pointer',
             }}
           >
-            Close · P
+            {touch ? 'Close' : 'Close · P'}
           </button>
         </div>
         <div
@@ -384,9 +564,11 @@ export function PowerTree({ loadout, onRaise, onClose }: PowerTreeProps) {
                         <div style={{ flex: 1 }}>
                           <div style={{ fontSize: 14, fontWeight: 700 }}>
                             {POWER[p].name}{' '}
-                            <span style={{ opacity: 0.6, fontWeight: 400 }}>
-                              {SLOT_KEYS[slot].toUpperCase()}
-                            </span>
+                            {!touch && (
+                              <span style={{ opacity: 0.6, fontWeight: 400 }}>
+                                {SLOT_KEYS[slot].toUpperCase()}
+                              </span>
+                            )}
                           </div>
                           {POWER[p].ranks.map((txt, n) => (
                             <div

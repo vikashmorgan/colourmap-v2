@@ -19,6 +19,9 @@ export interface ArsenalHudProps {
   zapped: number;
   onFire?: () => void;
   onSwitch?: () => void;
+  /** How high the powers held sit (px from the bottom): higher on a phone, over the ship powers'
+   * thumb buttons. */
+  bottom?: number;
 }
 
 /** How the ammo line names each power, one and many. */
@@ -270,6 +273,7 @@ export function ArsenalHud({
   zapped,
   onFire,
   onSwitch,
+  bottom = 130,
 }: ArsenalHudProps) {
   const held = ARMS.filter((a) => ammo[a] > 0);
   const [flash, setFlash] = useState(false);
@@ -301,7 +305,7 @@ export function ArsenalHud({
           style={{
             position: 'absolute',
             right: 16,
-            bottom: 130,
+            bottom,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-end',

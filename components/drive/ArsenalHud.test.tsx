@@ -49,3 +49,10 @@ describe('EdgeFlash', () => {
     expect(screen.getByTestId('f')).toBeTruthy();
   });
 });
+
+describe('ArsenalHud placement', () => {
+  it('sits higher when asked (over the thumb buttons on a phone)', () => {
+    render(<ArsenalHud ammo={ammo} pick="laser" roll={null} shield={0} zapped={0} bottom={380} />);
+    expect(screen.getByTestId('drive-arsenal').style.bottom).toBe('380px');
+  });
+});

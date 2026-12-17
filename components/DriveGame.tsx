@@ -48,7 +48,7 @@ const ATTACK_LABELS: Record<AttackId, string> = { shark: '1', shot: '2', laser: 
 import { ArsenalHud, EdgeFlash } from '@/components/drive/ArsenalHud';
 import { BoostBar } from '@/components/drive/BoostBar';
 import { unlockMarsAudio } from '@/components/drive/mars-sound';
-import { PowersHud, PowerTree } from '@/components/drive/PowersHud';
+import { PowersHud, PowerTree, useTouchLayout } from '@/components/drive/PowersHud';
 import RaceIntro from '@/components/drive/RaceIntro';
 import { FutureGauge, TimerGauge } from '@/components/drive/Speedometer';
 import TrackRing from '@/components/drive/TrackRing';
@@ -140,6 +140,8 @@ export default function DriveGame() {
   const [hud, setHud] = useState<Hud | null>(null);
   // The ship powers' skill tree (docs/specs/drive-powers.md), P or the Tree button.
   const [tree, setTree] = useState(false);
+  // On a phone the powers are big round buttons low on the right, for the thumb.
+  const touch = useTouchLayout();
   const treeRef = useRef(tree);
   treeRef.current = tree;
   // Mars: the radio's latest line and the Red Bastard's marker (moved every frame, no render).
@@ -787,12 +789,14 @@ export default function DriveGame() {
           {...hud.arsenal}
           onFire={() => engineRef.current?.fireArm()}
           onSwitch={() => engineRef.current?.switchArm()}
+          bottom={hud.powers && touch ? 380 : 130}
         />
       )}
 
       {hud?.powers && !ring && !failed && !title && (
         <PowersHud
           {...hud.powers}
+          touch={touch}
           onFire={(slot) => engineRef.current?.firePower(slot)}
           onSwitch={() => engineRef.current?.switchSchool()}
           onTree={() => setTree(true)}
@@ -801,6 +805,7 @@ export default function DriveGame() {
       {tree && hud?.powers && (
         <PowerTree
           loadout={hud.powers.loadout}
+          touch={touch}
           onRaise={(p: PowerId) => {
             const l: Loadout = raise(hud.powers?.loadout ?? parseLoadout(null), p);
             engineRef.current?.setPowers(l);

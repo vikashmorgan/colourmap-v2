@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { gainXp, START_LOADOUT } from '@/lib/art/ship-powers';
-import { PowerSymbol, PowersHud, PowerTree } from './PowersHud';
+import { PowerSymbol, PowersHud, PowerTree, useTouchLayout } from './PowersHud';
 
 afterEach(cleanup);
 
@@ -78,5 +78,79 @@ describe('PowerTree', () => {
   it('says when a school is at the top', () => {
     render(<PowerTree loadout={gainXp(START_LOADOUT, 'laser', 9000)} />);
     expect(screen.getByTestId('drive-tree-laser').textContent).toContain('top');
+  });
+});
+
+describe('PowersHud on a phone (2026-12-17: "make game easy for phone users")', () => {
+  const base = {
+    loadout: START_LOADOUT,
+    energy: 50,
+    ready: [true, true, false],
+    active: [false, false, false],
+  };
+
+  it('shows big round thumb buttons with no key letters, firing on the press without steering', () => {
+    const onFire = vi.fn();
+    const onSwitch = vi.fn();
+    const onTree = vi.fn();
+    const steer = vi.fn();
+    render(
+      <div onPointerDown={steer}>
+        <PowersHud {...base} touch onFire={onFire} onSwitch={onSwitch} onTree={onTree} />
+      </div>,
+    );
+    expect(screen.getByTestId('drive-powers').dataset.layout).toBe('touch');
+    const bolt = screen.getByLabelText(/Lightning bolt, 25 energy/);
+    expect(bolt.textContent).not.toContain('J');
+    fireEvent.pointerDown(bolt);
+    expect(onFire).toHaveBeenCalledWith(0);
+    fireEvent.pointerDown(screen.getByTestId('drive-power-ring'));
+    expect(onFire).toHaveBeenLastCalledWith(2);
+    fireEvent.pointerDown(screen.getByTestId('drive-powers-school'));
+    expect(onSwitch).toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByTestId('drive-powers-tree'));
+    expect(onTree).toHaveBeenCalled();
+    expect(steer).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Energy')).toBeTruthy();
+  });
+
+  it('puts the school and tree beside the buttons on a short screen (a phone on its side)', () => {
+    const h = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { value: 390, configurable: true });
+    render(<PowersHud {...base} touch />);
+    expect(screen.getByTestId('drive-powers').style.width).toBe('320px');
+    Object.defineProperty(window, 'innerHeight', { value: h, configurable: true });
+  });
+
+  it('the tree drops the key letters and keeps taps off the road', () => {
+    const steer = vi.fn();
+    render(
+      <div onPointerDown={steer}>
+        <PowerTree loadout={START_LOADOUT} touch />
+      </div>,
+    );
+    expect(screen.getByText('Close')).toBeTruthy();
+    expect(screen.getByTestId('drive-tree-electric').textContent).not.toMatch(/Lightning bolt J/);
+    fireEvent.pointerDown(screen.getByTestId('drive-power-tree'));
+    expect(steer).not.toHaveBeenCalled();
+  });
+
+  it('knows a touch screen from its coarse pointer, and follows a change', () => {
+    let listener: ((e: { matches: boolean }) => void) | undefined;
+    const mm = vi.fn(() => ({
+      matches: true,
+      addEventListener: (_: string, f: (e: { matches: boolean }) => void) => {
+        listener = f;
+      },
+      removeEventListener: vi.fn(),
+    }));
+    const was = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', { value: mm, configurable: true });
+    const { result } = renderHook(() => useTouchLayout());
+    expect(mm).toHaveBeenCalledWith('(pointer: coarse)');
+    expect(result.current).toBe(true);
+    act(() => listener?.({ matches: false }));
+    expect(result.current).toBe(false);
+    Object.defineProperty(window, 'matchMedia', { value: was, configurable: true });
   });
 });
