@@ -48,6 +48,7 @@ const ATTACK_LABELS: Record<AttackId, string> = { shark: '1', shot: '2', laser: 
 import { ArsenalHud, EdgeFlash } from '@/components/drive/ArsenalHud';
 import { BoostBar } from '@/components/drive/BoostBar';
 import { unlockMarsAudio } from '@/components/drive/mars-sound';
+import { PowersHud, PowerTree } from '@/components/drive/PowersHud';
 import RaceIntro from '@/components/drive/RaceIntro';
 import { FutureGauge, TimerGauge } from '@/components/drive/Speedometer';
 import TrackRing from '@/components/drive/TrackRing';
@@ -72,6 +73,15 @@ import {
 import { WEAPON_NAME, type WeaponId } from '@/lib/art/pickups';
 import type { RaceResult } from '@/lib/art/race-result';
 import type { RadioMessage } from '@/lib/art/radio';
+import {
+  type Loadout,
+  POWERS_KEY,
+  type PowerId,
+  parseLoadout,
+  raise,
+  SLOT_KEYS,
+  type Slot,
+} from '@/lib/art/ship-powers';
 import { WEATHERS } from '@/lib/art/weather';
 import { driveSound } from '@/lib/audio/drive-sound';
 import { loadSoundPrefs, type SoundPrefs, saveSoundPrefs } from '@/lib/audio/drive-sound-map';
@@ -128,6 +138,10 @@ export default function DriveGame() {
   const introRef = useRef(intro);
   introRef.current = intro;
   const [hud, setHud] = useState<Hud | null>(null);
+  // The ship powers' skill tree (docs/specs/drive-powers.md), P or the Tree button.
+  const [tree, setTree] = useState(false);
+  const treeRef = useRef(tree);
+  treeRef.current = tree;
   // Mars: the radio's latest line and the Red Bastard's marker (moved every frame, no render).
   const [radio, setRadio] = useState<RadioMessage | null>(null);
   const [map, setMap] = useState(false);
@@ -237,6 +251,7 @@ export default function DriveGame() {
     if (!canvas) return;
     let engine: DriveEngine;
     let lastPickup: string | null = null;
+    let lastPowers = storage()?.getItem(POWERS_KEY) ?? null;
     try {
       engine = new DriveEngine(canvas, {
         world: first,
@@ -251,6 +266,14 @@ export default function DriveGame() {
             driveSound.swell();
           }
           lastPickup = h.pickup ?? null;
+          // The powers' mastery and ranks, kept on the device as they change.
+          if (h.powers) {
+            const kept = JSON.stringify(h.powers.loadout);
+            if (kept !== lastPowers) {
+              lastPowers = kept;
+              storage()?.setItem(POWERS_KEY, kept);
+            }
+          }
         },
         onIntro: (s) => {
           setIntro(s);
@@ -274,6 +297,7 @@ export default function DriveGame() {
       return;
     }
     engineRef.current = engine;
+    engine.setPowers(parseLoadout(lastPowers));
     const space = new DesignSpace(engine.stage3d);
     space.root.visible = false;
     spaceRef.current = space;
@@ -415,6 +439,10 @@ export default function DriveGame() {
       unlockMarsAudio();
       // The title, pause and results sheets take their own keys first.
       if (sheetRef.current) return;
+      if (k === 'escape' && treeRef.current) {
+        setTree(false);
+        return;
+      }
       if (k === 'escape') {
         // Esc closes the menu; in the intro it goes back to the ring; driving, it pauses.
         if (panelRef.current) setPanel(false);
@@ -455,6 +483,20 @@ export default function DriveGame() {
       }
       if (k === 'z') {
         engineRef.current?.switchArm();
+        return;
+      }
+      // The ship's powers (lib/art/ship-powers.ts): J K L fire, T switches school, P the tree.
+      const slot = SLOT_KEYS.indexOf(k as (typeof SLOT_KEYS)[number]);
+      if (slot >= 0) {
+        engineRef.current?.firePower(slot as Slot);
+        return;
+      }
+      if (k === 't') {
+        engineRef.current?.switchSchool();
+        return;
+      }
+      if (k === 'p') {
+        setTree((v) => !v);
         return;
       }
       if ((k === 'q' || k === 'e') && worldRef.current !== 'sky') {
@@ -745,6 +787,25 @@ export default function DriveGame() {
           {...hud.arsenal}
           onFire={() => engineRef.current?.fireArm()}
           onSwitch={() => engineRef.current?.switchArm()}
+        />
+      )}
+
+      {hud?.powers && !ring && !failed && !title && (
+        <PowersHud
+          {...hud.powers}
+          onFire={(slot) => engineRef.current?.firePower(slot)}
+          onSwitch={() => engineRef.current?.switchSchool()}
+          onTree={() => setTree(true)}
+        />
+      )}
+      {tree && hud?.powers && (
+        <PowerTree
+          loadout={hud.powers.loadout}
+          onRaise={(p: PowerId) => {
+            const l: Loadout = raise(hud.powers?.loadout ?? parseLoadout(null), p);
+            engineRef.current?.setPowers(l);
+          }}
+          onClose={() => setTree(false)}
         />
       )}
 

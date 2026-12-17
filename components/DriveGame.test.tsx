@@ -21,6 +21,9 @@ const engine = {
   setAutopilot: vi.fn(),
   fireAttack: vi.fn(),
   move: vi.fn(),
+  setPowers: vi.fn(),
+  firePower: vi.fn(),
+  switchSchool: vi.fn(),
   toggleMirror: vi.fn(() => false),
   setTitleShot: vi.fn(),
   stop: vi.fn(),
@@ -78,6 +81,7 @@ vi.mock('@/components/garage/scene', () => ({
 
 import { MENU_TAB_KEY } from '@/components/drive/DriveMenu';
 import { DESIGN_KEY } from '@/lib/art/drive-design';
+import { gainXp, POWERS_KEY, START_LOADOUT } from '@/lib/art/ship-powers';
 import { driveSound } from '@/lib/audio/drive-sound';
 import { SOUND_KEY } from '@/lib/audio/drive-sound-map';
 import { FakeAudioContext } from '@/lib/audio/fake-audio-context';
@@ -211,6 +215,51 @@ describe('Drive', () => {
     expect(engine.move).toHaveBeenLastCalledWith(1);
     fireEvent.keyDown(window, { key: 'e' });
     expect(engine.move).toHaveBeenLastCalledWith(-1);
+  });
+
+  it('the ship powers (docs/specs/drive-powers.md): J K L fire, T switches, P the tree, kept on the device', () => {
+    const kept = gainXp({ ...START_LOADOUT, school: 'fire' }, 'fire', 300);
+    window.localStorage.setItem(POWERS_KEY, JSON.stringify(kept));
+    play();
+    expect(engine.setPowers).toHaveBeenCalledWith(kept);
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(engine.firePower).toHaveBeenLastCalledWith(0);
+    fireEvent.keyDown(window, { key: 'l' });
+    expect(engine.firePower).toHaveBeenLastCalledWith(2);
+    fireEvent.keyDown(window, { key: 't' });
+    expect(engine.switchSchool).toHaveBeenCalled();
+    const powers = {
+      loadout: kept,
+      energy: 80,
+      ready: [true, true, false],
+      active: [false, false, false],
+    };
+    act(() => hud?.({ speed: 0, time: null, best: null, record: false, running: true, powers }));
+    expect(screen.getByTestId('drive-powers')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('drive-power-flame'));
+    expect(engine.firePower).toHaveBeenLastCalledWith(1);
+    fireEvent.keyDown(window, { key: 'p' });
+    fireEvent.click(screen.getByTestId('drive-raise-flame'));
+    expect(engine.setPowers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ranks: expect.objectContaining({ flame: 2 }) }),
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('drive-power-tree')).toBeNull();
+    // Mastery earned in the race is kept.
+    const earned = gainXp(kept, 'fire', 50);
+    act(() =>
+      hud?.({
+        speed: 0,
+        time: null,
+        best: null,
+        record: false,
+        running: true,
+        powers: { ...powers, loadout: earned },
+      }),
+    );
+    expect(JSON.parse(window.localStorage.getItem(POWERS_KEY) ?? '{}').xp.fire).toBe(350);
+    fireEvent.click(screen.getByTestId('drive-powers-tree'));
+    expect(screen.getByTestId('drive-power-tree')).toBeTruthy();
   });
 
   it('drives with the keys: throttle, steer, boost', () => {

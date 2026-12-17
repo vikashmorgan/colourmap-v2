@@ -84,6 +84,9 @@ export class ArsenalRun {
   /** The last power won from an orb, for the roller: which, and a count that changes each time. */
   roll: { arm: Arm; id: number } | null = null;
   shieldUntil = -99;
+  /** Until when rival lasers glance off without the shield's bubble (a ship power: the storm ring
+   * from rank 3, components/drive/powers-run.ts). */
+  guardUntil = -99;
   /** A rival's laser just hit you (a count that changes each time), for the screen's flash. */
   zapped = 0;
   private taken = new Map<number, { at: number; n: number }>();
@@ -100,6 +103,7 @@ export class ArsenalRun {
     this.arsenal = EMPTY_ARSENAL;
     this.roll = null;
     this.shieldUntil = -99;
+    this.guardUntil = -99;
     this.taken.clear();
     this.flights = [];
     this.puffs = [];
@@ -295,7 +299,7 @@ export class ArsenalRun {
         colour: '#ff3a4a',
         fromYou: false,
       });
-      if (!this.shielded(t)) {
+      if (!this.shielded(t) && t >= this.guardUntil) {
         out.slow = Math.max(out.slow, RIVAL_LASER.SLOW);
         this.zapped += 1;
       }
