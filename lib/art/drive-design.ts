@@ -120,7 +120,15 @@ export function fireById(id: string): Fire {
 
 /* ── Hull ──────────────────────────────────────────────────── */
 
-export type HullId = 'chrome' | 'oldChrome' | 'gold' | 'rust' | 'red' | 'leopard' | 'paint';
+export type HullId =
+  | 'darkMetal'
+  | 'chrome'
+  | 'oldChrome'
+  | 'gold'
+  | 'rust'
+  | 'red'
+  | 'leopard'
+  | 'paint';
 
 export interface Hull {
   id: HullId;
@@ -139,6 +147,17 @@ export interface Hull {
 }
 
 export const HULLS: Hull[] = [
+  {
+    // 2026-12-17: "the color by default should not be that red … something like a very dark metal
+    // color". A deep warm gunmetal, satin, under a light clear coat; the default.
+    id: 'darkMetal',
+    name: 'Dark metal',
+    colour: '#3a3531',
+    metalness: 0.9,
+    roughness: 0.3,
+    clearcoat: 0.6,
+    patina: 0,
+  },
   {
     id: 'chrome',
     name: 'Chrome',
@@ -254,7 +273,12 @@ export interface Design {
   paint: string;
   /** The car's body (components/drive/bodies.ts); the ship has its own. */
   body: BodyId;
+  /** The cars' neon (underglow and rim), or off. */
+  neon: NeonId;
   /** The ship's parts (the Garage's spaceship creator). */
+  frame: FrameId;
+  tail: TailId;
+  glass: GlassId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -280,12 +304,18 @@ export const REACTORS: { id: ReactorId; name: string }[] = [
   { id: 'top', name: 'One on top' },
   { id: 'quad', name: 'Four' },
 ];
-export type BubbleId = 'dome' | 'racer' | 'twin' | 'visor';
+/**
+ * 2026-12-17, on the Dart: "this ship works without bubble and dude. Just clean. Or with a bubble
+ * that is opaque": Clean (no cockpit at all) and Pearl (the dome, opaque, no pilot showing).
+ */
+export type BubbleId = 'dome' | 'racer' | 'twin' | 'visor' | 'clean' | 'pearl';
 export const BUBBLES: { id: BubbleId; name: string }[] = [
   { id: 'dome', name: 'Dome' },
   { id: 'racer', name: 'Racing canopy' },
   { id: 'twin', name: 'Twin bubbles' },
   { id: 'visor', name: 'Visor' },
+  { id: 'clean', name: 'Clean' },
+  { id: 'pearl', name: 'Pearl dome' },
 ];
 export type CoreId = 'none' | 'ring' | 'orb' | 'crystal';
 export const CORES: { id: CoreId; name: string }[] = [
@@ -295,7 +325,58 @@ export const CORES: { id: CoreId; name: string }[] = [
   { id: 'crystal', name: 'Crystal' },
 ];
 
+/**
+ * The ship's frame (2026-12-17: "work on spaceships from drive app … to improve designs"): the
+ * hull's whole shape (a Halo frame was tried and dropped the same day: it took too much of the view). The new frames are smooth, flowing bodies with light along their edges; the
+ * first lens hull stays as Classic.
+ */
+export type FrameId = 'manta' | 'dart' | 'classic';
+export const FRAMES: { id: FrameId; name: string }[] = [
+  { id: 'manta', name: 'Manta' },
+  { id: 'dart', name: 'Dart' },
+  { id: 'classic', name: 'Classic' },
+];
+
+/**
+ * The new frames' tail (2026-12-17: "variations and double ailerons where aileron at the back is
+ * connected to floating"); components/drive/ship-frames.ts buildTail. The Classic has none.
+ */
+export type TailId = 'twin' | 'lean' | 'bridge' | 'arch' | 'spine';
+export const TAILS: { id: TailId; name: string }[] = [
+  // 2026-12-17: "the main option to be the same, but without that horizontal bar … we can also do
+  // that horizontal bar as a spoiler, as an alternative": Twin is the Bridge without its wing.
+  { id: 'twin', name: 'Twin' },
+  { id: 'bridge', name: 'Spoiler' },
+  { id: 'lean', name: 'Lean' },
+  { id: 'arch', name: 'Arch' },
+  { id: 'spine', name: 'Spine' },
+];
+
+/**
+ * The cars' neon (2026-12-17: "then improve the cars with neons"): an underglow and a thin neon
+ * rim round the body, in one colour (components/drive/neon.ts). Off is the cars as they were.
+ */
+export type NeonId = 'gold' | 'magenta' | 'cyan' | 'violet' | 'off';
+export const NEONS: { id: NeonId; name: string; hex?: string }[] = [
+  { id: 'gold', name: 'Gold', hex: '#ffb040' },
+  { id: 'magenta', name: 'Magenta', hex: '#ff3fb4' },
+  { id: 'cyan', name: 'Cyan', hex: '#3fe0ff' },
+  { id: 'violet', name: 'Violet', hex: '#9a5cff' },
+  { id: 'off', name: 'Off' },
+];
+
+/** The canopy's glass: clear (with the pilot inside), chrome, or the hull's own paint. */
+export type GlassId = 'clear' | 'chrome' | 'body';
+export const GLASSES: { id: GlassId; name: string }[] = [
+  { id: 'clear', name: 'Clear' },
+  { id: 'chrome', name: 'Chrome glass' },
+  { id: 'body', name: 'Body colour' },
+];
+
 export interface ShipParts {
+  frame: FrameId;
+  tail: TailId;
+  glass: GlassId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -303,6 +384,9 @@ export interface ShipParts {
 
 /** The ship's parts out of a design. */
 export const shipParts = (d: ShipParts): ShipParts => ({
+  frame: d.frame,
+  tail: d.tail,
+  glass: d.glass,
   reactors: d.reactors,
   bubble: d.bubble,
   core: d.core,
@@ -359,7 +443,7 @@ export const GAUGES: { id: GaugeId; name: string }[] = [
 /** The red car on the salt, in the canyon and the night lanes; the hover ship on the coast and in the Neon District. */
 export const DEFAULT_DESIGN: Design = {
   fire: 'speed',
-  hull: 'red',
+  hull: 'darkMetal',
   weather: 'clear',
   gauge: 'future',
   flames: true,
@@ -367,6 +451,10 @@ export const DEFAULT_DESIGN: Design = {
   mode: 'flow',
   paint: '#2a6cf0',
   body: 'wedge',
+  neon: 'gold',
+  frame: 'manta',
+  tail: 'twin',
+  glass: 'clear',
   reactors: 'side',
   bubble: 'dome',
   core: 'none',
@@ -418,6 +506,10 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     mode: DRIVE_MODES.some((m) => m.id === o.mode) ? (o.mode as DriveMode) : DEFAULT_DESIGN.mode,
     paint: isHex(o.paint) ? o.paint.toLowerCase() : DEFAULT_DESIGN.paint,
     body: BODIES.some((b) => b.id === o.body) ? (o.body as BodyId) : DEFAULT_DESIGN.body,
+    neon: NEONS.some((n) => n.id === o.neon) ? (o.neon as NeonId) : DEFAULT_DESIGN.neon,
+    frame: FRAMES.some((f) => f.id === o.frame) ? (o.frame as FrameId) : DEFAULT_DESIGN.frame,
+    glass: GLASSES.some((g) => g.id === o.glass) ? (o.glass as GlassId) : DEFAULT_DESIGN.glass,
+    tail: TAILS.some((t) => t.id === o.tail) ? (o.tail as TailId) : DEFAULT_DESIGN.tail,
     reactors: REACTORS.some((r) => r.id === o.reactors)
       ? (o.reactors as ReactorId)
       : DEFAULT_DESIGN.reactors,

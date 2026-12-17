@@ -6,9 +6,11 @@ import {
   BUBBLES,
   CORES,
   DEFAULT_DESIGN,
+  FRAMES,
   fireById,
   hullById,
   REACTORS,
+  type TAILS,
 } from '@/lib/art/drive-design';
 import { newVehicle } from '@/lib/art/vehicle';
 
@@ -26,24 +28,31 @@ describe('the spaceship creator', () => {
     expect(top[0].y).toBeGreaterThan(1);
   });
 
-  it('builds every mix of reactors, cockpit and core, always with two trails', () => {
+  it('builds every mix of frame, reactors, cockpit and core, always with two trails', () => {
     const v = newVehicle('ship', 0, 0, 0);
-    for (const r of REACTORS)
-      for (const b of BUBBLES)
-        for (const c of CORES) {
-          const ship = buildShip(hullById('gold'), fire, null, {
-            reactors: r.id,
-            bubble: b.id,
-            core: c.id,
-          });
-          expect(ship.nozzles).toHaveLength(2);
-          expect(() => ship.update(v, 1, 0.016, 1, 0.5, 0.5)).not.toThrow();
-          ship.dispose();
-        }
+    for (const f of FRAMES)
+      for (const r of REACTORS)
+        for (const b of BUBBLES)
+          for (const c of CORES) {
+            const ship = buildShip(hullById('gold'), fire, null, {
+              frame: f.id,
+              tail: 'lean',
+              glass: 'clear',
+              reactors: r.id,
+              bubble: b.id,
+              core: c.id,
+            });
+            expect(ship.nozzles).toHaveLength(2);
+            expect(() => ship.update(v, 1, 0.016, 1, 0.5, 0.5)).not.toThrow();
+            ship.dispose();
+          }
   });
 
   it('lights its core in the fire’s colour, and follows a change of fire', () => {
     const ship = buildShip(hullById('gold'), fire, null, {
+      frame: 'classic',
+      tail: 'lean',
+      glass: 'clear',
       reactors: 'side',
       bubble: 'dome',
       core: 'orb',
@@ -58,6 +67,156 @@ describe('the spaceship creator', () => {
     ship.setFire(plasma);
     const want = new THREE.Color(...plasma.stops[1]).multiplyScalar(2.2);
     expect(lit.some((m) => m.color.equals(want))).toBe(true);
+  });
+
+  it('edges the new frames with light that follows a change of fire (2026-12-17)', () => {
+    const parts = {
+      tail: 'lean',
+      glass: 'clear',
+      reactors: 'side',
+      bubble: 'dome',
+      core: 'none',
+    } as const;
+    const blaze = fireById('blaze');
+    const want = new THREE.Color(...blaze.stops[1]).multiplyScalar(1.6);
+    const litMeshes = (frame: 'classic' | 'manta' | 'dart') => {
+      const ship = buildShip(hullById('red'), fire, null, { ...parts, frame });
+      const count = () => {
+        let n = 0;
+        ship.group.traverse((o) => {
+          if (
+            o instanceof THREE.Mesh &&
+            o.material instanceof THREE.MeshBasicMaterial &&
+            o.material.color.equals(want)
+          )
+            n++;
+        });
+        return n;
+      };
+      expect(count()).toBe(0);
+      ship.setFire(blaze);
+      return count();
+    };
+    // The Classic's only line of light is on the pilot's helmet; the new frames are edged in it.
+    const classic = litMeshes('classic');
+    expect(classic).toBe(1);
+    for (const frame of ['manta', 'dart'] as const)
+      expect(litMeshes(frame)).toBeGreaterThan(classic + 2);
+  });
+
+  it('fits the pilot inside every cockpit on every frame (2026-12-17)', () => {
+    for (const f of FRAMES)
+      for (const b of BUBBLES) {
+        const ship = buildShip(hullById('red'), fire, null, {
+          frame: f.id,
+          tail: 'lean',
+          glass: 'clear',
+          reactors: 'side',
+          bubble: b.id,
+          core: 'none',
+        });
+        ship.group.updateMatrixWorld(true);
+        const glass: THREE.Box3[] = [];
+        const helmets: THREE.Box3[] = [];
+        ship.group.traverse((o) => {
+          if (!(o instanceof THREE.Mesh)) return;
+          const m = o.material as THREE.Material & { opacity?: number; color?: THREE.Color };
+          if (m.transparent && m.opacity === 0.32) glass.push(new THREE.Box3().setFromObject(o));
+          if (m instanceof THREE.MeshPhysicalMaterial && m.color.getHex() === 0xe6d8bc)
+            helmets.push(new THREE.Box3().setFromObject(o));
+        });
+        expect(helmets.length).toBe(
+          b.id === 'twin' ? 2 : b.id === 'clean' || b.id === 'pearl' ? 0 : 1,
+        );
+        if (!helmets.length) continue;
+        const top = Math.max(...glass.map((g) => g.max.y));
+        for (const h of helmets) expect(h.max.y).toBeLessThan(top);
+      }
+  });
+
+  it('turns the canopy chrome or into the hull’s paint, with no pilot behind it (2026-12-17)', () => {
+    const build = (glass: 'clear' | 'chrome' | 'body') =>
+      buildShip(hullById('red'), fire, null, {
+        frame: 'dart',
+        tail: 'twin',
+        glass,
+        reactors: 'side',
+        bubble: 'racer',
+        core: 'none',
+      }).group;
+    const helmets = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse((o) => {
+        if (
+          o instanceof THREE.Mesh &&
+          o.material instanceof THREE.MeshPhysicalMaterial &&
+          o.material.color.getHex() === 0xe6d8bc
+        )
+          n++;
+      });
+      return n;
+    };
+    const transparent = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && (o.material as THREE.Material).transparent) n++;
+      });
+      return n;
+    };
+    expect(helmets(build('clear'))).toBe(1);
+    for (const glass of ['chrome', 'body'] as const) {
+      const g = build(glass);
+      expect(helmets(g)).toBe(0);
+      expect(transparent(g)).toBeLessThan(transparent(build('clear')));
+    }
+  });
+
+  it('builds every tail on both new frames, and none on the Classic', () => {
+    const meshes = (frame: 'classic' | 'manta' | 'dart', tail: (typeof TAILS)[number]['id']) => {
+      let n = 0;
+      buildShip(hullById('red'), fire, null, {
+        frame,
+        tail,
+        glass: 'clear',
+        reactors: 'side',
+        bubble: 'dome',
+        core: 'none',
+      }).group.traverse((o) => {
+        if (o instanceof THREE.Mesh) n++;
+      });
+      return n;
+    };
+    for (const frame of ['manta', 'dart'] as const) {
+      const lean = meshes(frame, 'lean');
+      // Bridge (Spoiler): four fins and a floating wing with its light; Arch: two fins, the arch and a light;
+      // Spine: one fin and a floating wing with its light.
+      expect(meshes(frame, 'bridge')).toBe(lean + 4);
+      // Twin: the same four fins without the spoiler wing and its light.
+      expect(meshes(frame, 'twin')).toBe(lean + 2);
+      expect(meshes(frame, 'arch')).toBe(lean + 2);
+      expect(meshes(frame, 'spine')).toBe(lean + 1);
+    }
+    expect(meshes('classic', 'bridge')).toBe(meshes('classic', 'lean'));
+  });
+
+  it('gives each frame its own shape, keeping the Classic as it was', () => {
+    const size = (frame: (typeof FRAMES)[number]['id']) => {
+      const ship = buildShip(hullById('red'), fire, null, {
+        frame,
+        tail: 'lean',
+        glass: 'clear',
+        reactors: 'side',
+        bubble: 'dome',
+        core: 'none',
+      });
+      return new THREE.Box3().setFromObject(ship.group).getSize(new THREE.Vector3());
+    };
+    const classic = size('classic');
+    const manta = size('manta');
+    const dart = size('dart');
+    // The manta's wings reach wider than the Classic's pods; the dart is longest.
+    expect(manta.x).toBeGreaterThan(classic.x);
+    expect(dart.z).toBeGreaterThan(manta.z);
   });
 });
 
