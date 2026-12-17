@@ -1,0 +1,1149 @@
+/**
+ * The Arena's 3D room (docs/specs/drive-arena.md): a sand ring walled in stone and lit by four
+ * braziers, the fighters (robots from components/drive/robots.ts, goblins and lizardmen from
+ * components/drive/creatures.ts), health bars, sparks, and the camera. The rules live in
+ * lib/art/melee.ts; this file only draws them and turns keys into moves.
+ *
+ * Hits are made to feel heavy: the fight freezes for a few frames on impact (hit-stop), the camera
+ * shakes, sparks fly, and the one hit flinches back.
+ */
+
+import * as THREE from 'three';
+
+import { buildCactus, type CactusView } from '@/components/drive/cactus';
+import { buildCreature, type CreatureView } from '@/components/drive/creatures';
+import { buildRobot, type RobotView } from '@/components/drive/robots';
+import {
+  type ArenaEntry,
+  PLAYER_ID,
+  playerEntry,
+  TEAM_COLOURS,
+  WAVE_HEAL,
+  watchRoster,
+  waveRoster,
+} from '@/lib/art/arena';
+import { cactusById } from '@/lib/art/cacti';
+import { creatureById, strikePose } from '@/lib/art/creatures';
+import {
+  ARENA_RADIUS,
+  alive,
+  DODGE,
+  type DodgeKind,
+  type FightEvent,
+  type Fighter,
+  HOP,
+  type Input,
+  makeFighter,
+  NO_INPUT,
+  sidesStanding,
+  step,
+  strikeAmount,
+  type Team,
+} from '@/lib/art/melee';
+import { robotById } from '@/lib/art/robots';
+
+export interface ArenaStatus {
+  you: { hp: number; maxHp: number; kills: number } | null;
+  /** Fighters left standing per team. */
+  left: Partial<Record<Team, number>>;
+  /** Watch: the last team standing. */
+  winner: Team | null;
+  /** Fight: the wave you are on (from 1), and whether the next one is on its way. */
+  wave: number | null;
+  waveComing: boolean;
+  /** Someone is still walking in through a gate. */
+  arriving: boolean;
+}
+
+/** Seconds between clearing a wave and the next one coming in. */
+export const WAVE_GAP = 2.5;
+
+/**
+ * The four gates round the wall, by angle: yours nearest the camera, the enemies' on the far side
+ * and both flanks. Each wave marches in through the next enemy gate in turn.
+ */
+export const YOUR_GATE = Math.PI / 2;
+export const ENEMY_GATES = [-Math.PI / 2, 0, Math.PI];
+/** Half the width of a gate's opening, metres. */
+const GATE_HALF = 1.4;
+/** Walking pace through a gate, metres a second, and the wait between enemies in the file. */
+const MARCH = 3.6;
+const FILE_GAP = 0.5;
+/** Where you stand once you are in. */
+export const YOUR_SPOT = { x: 0, z: 5 };
+
+/** Which enemy gate wave n comes through. */
+export const gateForWave = (n: number) => ENEMY_GATES[(n - 1) % ENEMY_GATES.length];
+
+/** A walk in through a gate: from outside the wall to a spot inside, after a wait. */
+interface Entrance {
+  gate: number;
+  fx: number;
+  fz: number;
+  tx: number;
+  tz: number;
+  delay: number;
+}
+
+interface Gate {
+  angle: number;
+  bars: THREE.Group;
+  /** 0 shut, 1 fully raised. */
+  open: number;
+}
+
+interface Body {
+  f: Fighter;
+  entry: ArenaEntry;
+  view: RobotView | CreatureView | CactusView;
+  root: THREE.Group;
+  bar: THREE.Group;
+  fill: THREE.Mesh;
+  /** Seconds since falling, for the fall. */
+  down: number;
+  flinch: number;
+  /** The spine's resting lean, so a flinch adds to it. */
+  lean: number;
+  /** Walking in through a gate; not fighting yet. */
+  enter: Entrance | null;
+  /** Last frame's state, to catch a roll or a fall as it starts; a fall's dust kicked once. */
+  prevState: string;
+  dusted: boolean;
+  /** Cactus boxers: whether the next punch is the left (lead) hand. */
+  lead: boolean;
+}
+
+/** Which keys do what. */
+const KEYS = {
+  up: ['KeyW', 'ArrowUp'],
+  down: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  slash: ['KeyJ'],
+  heavy: ['KeyK'],
+  block: ['KeyL', 'ShiftLeft', 'ShiftRight'],
+  dodge: ['Space'],
+  rollLeft: ['KeyQ'],
+  rollRight: ['KeyE'],
+  hopBack: ['KeyC'],
+};
+
+/** Touch and on-screen buttons feed the same controls. */
+export interface PadState {
+  mx: number;
+  mz: number;
+  block: boolean;
+}
+
+function warmEnv(renderer: THREE.WebGLRenderer) {
+  const s = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(10, 32, 16);
+  const cols: number[] = [];
+  const p = geo.attributes.position;
+  const top = new THREE.Color('#a87a48');
+  const mid = new THREE.Color('#4a2a14');
+  const bot = new THREE.Color('#120804');
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / 10;
+    const c = y > 0 ? mid.clone().lerp(top, y) : mid.clone().lerp(bot, -y);
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  s.add(
+    new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })),
+  );
+  for (const [c, x, y, z, k] of [
+    ['#fff0d0', 4, 6, 5, 4],
+    ['#ff9a4a', -6, 2, -3, 1.6],
+    ['#ffc070', -3, 5, 6, 2],
+  ] as const) {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(5, 3),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(c).multiplyScalar(k),
+        side: THREE.DoubleSide,
+      }),
+    );
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    s.add(m);
+  }
+  const pm = new THREE.PMREMGenerator(renderer);
+  const tex = pm.fromScene(s, 0.02).texture;
+  pm.dispose();
+  return tex;
+}
+
+/** A plain straight sword for the robots, blade along +z from the grip. */
+function sword(len: number, env: THREE.Texture): THREE.Group {
+  const g = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({
+    color: '#d8dce0',
+    metalness: 1,
+    roughness: 0.2,
+    envMap: env,
+  });
+  const brass = new THREE.MeshStandardMaterial({
+    color: '#b07a34',
+    metalness: 1,
+    roughness: 0.35,
+    envMap: env,
+  });
+  const grip = new THREE.MeshStandardMaterial({ color: '#3a2214', roughness: 0.8 });
+  const shape = new THREE.Shape();
+  const w = len * 0.045;
+  shape.moveTo(-w, 0);
+  shape.lineTo(-w, len * 0.85);
+  shape.lineTo(0, len);
+  shape.lineTo(w, len * 0.85);
+  shape.lineTo(w, 0);
+  const blade = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape, {
+      depth: w * 0.25,
+      bevelEnabled: true,
+      bevelSize: w * 0.3,
+      bevelThickness: w * 0.2,
+      bevelSegments: 1,
+    }),
+    steel,
+  );
+  blade.rotation.x = Math.PI / 2;
+  blade.position.set(0, 0.002, len * 0.12);
+  // Lay the flat of the blade vertical so it reads from the side.
+  const bladeHolder = new THREE.Group();
+  bladeHolder.add(blade);
+  bladeHolder.rotation.z = Math.PI / 2;
+  g.add(bladeHolder);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(len * 0.32, len * 0.04, len * 0.05), brass);
+  guard.position.z = len * 0.12;
+  guard.rotation.z = Math.PI / 2;
+  g.add(guard);
+  const handle = new THREE.Mesh(
+    new THREE.CylinderGeometry(len * 0.025, len * 0.025, len * 0.2, 8),
+    grip,
+  );
+  handle.rotation.x = Math.PI / 2;
+  g.add(handle);
+  const pommel = new THREE.Mesh(new THREE.SphereGeometry(len * 0.04, 10, 8), brass);
+  pommel.position.z = -len * 0.1;
+  g.add(pommel);
+  g.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+  });
+  return g;
+}
+
+/** The hand of a robot's arm: the elbow's lowest child. */
+function robotHand(elbow: THREE.Group): THREE.Object3D {
+  return elbow.children.reduce(
+    (low, c) => (c.position.y < low.position.y ? c : low),
+    elbow.children[0],
+  );
+}
+
+function healthBar(colour: string) {
+  const bar = new THREE.Group();
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.09),
+    new THREE.MeshBasicMaterial({
+      color: '#1a0e08',
+      transparent: true,
+      opacity: 0.75,
+      depthTest: false,
+    }),
+  );
+  const fill = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.86, 0.06),
+    new THREE.MeshBasicMaterial({
+      color: colour,
+      transparent: true,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  fill.position.z = 0.001;
+  back.renderOrder = 10;
+  fill.renderOrder = 11;
+  bar.add(back, fill);
+  return { bar, fill };
+}
+
+const canDraw = () =>
+  typeof document !== 'undefined' &&
+  !(typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent));
+
+/**
+ * Arena sand, drawn once on a canvas and tiled: warm grains in two tones, soft wind ripples and a
+ * scatter of darker and paler specks. The same picture is the bump map, so the ripples catch the
+ * low light. Null where there is no canvas (tests).
+ */
+export function sandTexture(size = 512): THREE.CanvasTexture | null {
+  if (!canDraw()) return null;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const img = g.createImageData(size, size);
+  // Cheap tileable value noise.
+  const cell = (x: number, y: number, n: number) => {
+    const h = Math.sin((((x % n) + n) % n) * 127.1 + (((y % n) + n) % n) * 311.7) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  const smooth = (x: number, y: number, n: number) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const fx = x - xi;
+    const fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx);
+    const v = fy * fy * (3 - 2 * fy);
+    const a = cell(xi, yi, n);
+    const b = cell(xi + 1, yi, n);
+    const cc = cell(xi, yi + 1, n);
+    const d = cell(xi + 1, yi + 1, n);
+    return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v;
+  };
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let n = 0;
+      let amp = 0.5;
+      for (let o = 0; o < 4; o++) {
+        const f = 4 << o;
+        n += smooth((x / size) * f, (y / size) * f, f) * amp;
+        amp *= 0.5;
+      }
+      // Wind ripples: wavy bands, broken up by the noise.
+      const ripple = 0.5 + 0.5 * Math.sin((y / size) * Math.PI * 2 * 22 + n * 9);
+      const grain = Math.random();
+      let k = 0.78 + n * 0.28 + ripple * 0.08 + (grain - 0.5) * 0.12;
+      if (grain > 0.985) k *= 0.7;
+      if (grain < 0.012) k *= 1.18;
+      const i = (y * size + x) * 4;
+      img.data[i] = Math.min(255, 214 * k);
+      img.data[i + 1] = Math.min(255, 168 * k);
+      img.data[i + 2] = Math.min(255, 112 * k);
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(7, 7);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/**
+ * Sand dust: soft puffs kicked up by rolls, hops, hits, falls and footsteps. Each puff swells,
+ * drifts up and fades out.
+ */
+class Dust {
+  readonly points: THREE.Points;
+  private pos: Float32Array;
+  private vel: Float32Array;
+  private life: Float32Array;
+  private max: Float32Array;
+  private next = 0;
+  constructor(private n = 320) {
+    this.pos = new Float32Array(n * 3);
+    this.vel = new Float32Array(n * 3);
+    this.life = new Float32Array(n);
+    this.max = new Float32Array(n).fill(1);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('life', new THREE.BufferAttribute(this.life, 1));
+    this.points = new THREE.Points(
+      geo,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { colour: { value: new THREE.Color('#d8b07a') } },
+        vertexShader: `
+          attribute float life;
+          varying float vLife;
+          void main() {
+            vLife = life;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = (90.0 + (1.0 - life) * 160.0) / -mv.z;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform vec3 colour;
+          varying float vLife;
+          void main() {
+            float d = length(gl_PointCoord - 0.5) * 2.0;
+            float a = smoothstep(1.0, 0.2, d) * vLife * 0.45;
+            if (a <= 0.003) discard;
+            gl_FragColor = vec4(colour, a);
+          }`,
+      }),
+    );
+    this.points.frustumCulled = false;
+    for (let i = 0; i < n; i++) this.pos[i * 3 + 1] = -99;
+  }
+  /** count puffs round (x, z) at the ground, pushed out at up to `speed`. */
+  kick(x: number, z: number, count: number, speed: number) {
+    for (let k = 0; k < count; k++) {
+      const i = this.next;
+      this.next = (this.next + 1) % this.n;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 0.3;
+      this.pos.set([x + Math.cos(a) * r, 0.1 + Math.random() * 0.15, z + Math.sin(a) * r], i * 3);
+      const sp = speed * (0.3 + Math.random() * 0.7);
+      this.vel.set([Math.cos(a) * sp, 0.25 + Math.random() * 0.5, Math.sin(a) * sp], i * 3);
+      this.max[i] = 0.7 + Math.random() * 0.6;
+      this.life[i] = 1;
+    }
+  }
+  update(dt: number) {
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) continue;
+      this.life[i] = Math.max(0, this.life[i] - dt / this.max[i]);
+      const drag = Math.exp(-dt * 3);
+      for (let k = 0; k < 3; k++) {
+        this.vel[i * 3 + k] *= k === 1 ? 0.98 : drag;
+        this.pos[i * 3 + k] += this.vel[i * 3 + k] * dt;
+      }
+      if (this.life[i] <= 0) this.pos[i * 3 + 1] = -99;
+    }
+    const geo = this.points.geometry;
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.life.needsUpdate = true;
+  }
+}
+
+/** A burst of sparks that fly, fall and fade. */
+class Sparks {
+  readonly points: THREE.Points;
+  private pos: Float32Array;
+  private vel: Float32Array;
+  private life: Float32Array;
+  private next = 0;
+  constructor(private n = 240) {
+    this.pos = new Float32Array(n * 3);
+    this.vel = new Float32Array(n * 3);
+    this.life = new Float32Array(n);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.points = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        color: '#ffc070',
+        size: 0.09,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    this.points.frustumCulled = false;
+    for (let i = 0; i < n; i++) this.pos[i * 3 + 1] = -99;
+  }
+  burst(x: number, y: number, z: number, count: number, speed: number) {
+    for (let k = 0; k < count; k++) {
+      const i = this.next;
+      this.next = (this.next + 1) % this.n;
+      this.pos.set([x, y, z], i * 3);
+      const a = Math.random() * Math.PI * 2;
+      const up = Math.random() * 0.9 + 0.2;
+      const s = speed * (0.4 + Math.random() * 0.8);
+      this.vel.set([Math.cos(a) * s, up * s, Math.sin(a) * s], i * 3);
+      this.life[i] = 0.35 + Math.random() * 0.3;
+    }
+  }
+  update(dt: number) {
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) continue;
+      this.life[i] -= dt;
+      this.vel[i * 3 + 1] -= 9 * dt;
+      for (let k = 0; k < 3; k++) this.pos[i * 3 + k] += this.vel[i * 3 + k] * dt;
+      if (this.life[i] <= 0) this.pos[i * 3 + 1] = -99;
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+  }
+}
+
+export class ArenaScene {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80);
+  private env: THREE.Texture;
+  private bodies: Body[] = [];
+  private sparks = new Sparks();
+  private dust = new Dust();
+  private keys = new Set<string>();
+  private queued: { attack: Input['attack']; dodge: DodgeKind | null } = {
+    attack: null,
+    dodge: null,
+  };
+  private raf = 0;
+  private last = 0;
+  private time = 0;
+  private hitStop = 0;
+  private shake = 0;
+  private camAt = new THREE.Vector3();
+  private watch = false;
+  private gates: Gate[] = [];
+  private wave = 0;
+  /** Seconds since the last wave was cleared; 0 while one is being fought. */
+  private waveTimer = 0;
+  private disposed = false;
+  pad: PadState = { mx: 0, mz: 0, block: false };
+  onStatus: (s: ArenaStatus) => void = () => {};
+  onEvent: (e: FightEvent) => void = () => {};
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    opts: { watch?: boolean; autoplay?: boolean } = {},
+  ) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.05;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer = r;
+    this.env = warmEnv(r);
+    this.buildRoom();
+    this.scene.add(this.sparks.points, this.dust.points);
+    this.reset(opts.watch ?? false);
+    this.resize();
+    if (opts.autoplay !== false) this.start();
+  }
+
+  private buildRoom() {
+    const s = this.scene;
+    s.background = new THREE.Color('#1c0e07');
+    s.fog = new THREE.Fog('#1c0e07', 18, 42);
+    s.add(new THREE.HemisphereLight('#e0b880', '#2a140a', 0.7));
+    const key = new THREE.DirectionalLight('#ffe6c4', 2.2);
+    key.position.set(6, 14, 8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    const c = key.shadow.camera;
+    c.left = -15;
+    c.right = 15;
+    c.top = 15;
+    c.bottom = -15;
+    key.shadow.bias = -0.0006;
+    s.add(key);
+    const grains = sandTexture();
+    const sand = new THREE.MeshStandardMaterial({
+      color: grains ? '#ffffff' : '#c49a62',
+      map: grains,
+      bumpMap: grains,
+      bumpScale: 0.6,
+      roughness: 1,
+      metalness: 0,
+    });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(ARENA_RADIUS + 0.4, 72), sand);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    s.add(floor);
+    // A worn circle marked in the sand.
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(4.6, 4.75, 72),
+      new THREE.MeshStandardMaterial({ color: '#9a7448', roughness: 1 }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.005;
+    s.add(ring);
+    const outer = new THREE.Mesh(
+      new THREE.CircleGeometry(60, 48),
+      new THREE.MeshStandardMaterial({ color: '#2a170c', roughness: 1 }),
+    );
+    outer.rotation.x = -Math.PI / 2;
+    outer.position.y = -0.02;
+    s.add(outer);
+    // The wall: rough stone blocks round the ring.
+    const stone = new THREE.MeshStandardMaterial({
+      color: '#5a4636',
+      roughness: 0.9,
+      envMap: this.env,
+      envMapIntensity: 0.3,
+    });
+    const blocks = 48;
+    const blockGeo = new THREE.BoxGeometry(1.75, 1.1, 0.7);
+    const wall = new THREE.InstancedMesh(blockGeo, stone, blocks * 2);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    for (let row = 0; row < 2; row++)
+      for (let i = 0; i < blocks; i++) {
+        const a = ((i + row * 0.5) / blocks) * Math.PI * 2;
+        const r = ARENA_RADIUS + 0.8;
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI / 2);
+        const h = 0.55 + row * 1.1;
+        const sc = 1 - row * 0.04 + ((i * 7) % 5) * 0.01;
+        m.compose(
+          new THREE.Vector3(Math.cos(a) * r, h, Math.sin(a) * r),
+          q,
+          new THREE.Vector3(sc, sc, sc),
+        );
+        // Leave a gap in the wall for each gate.
+        const gap = [YOUR_GATE, ...ENEMY_GATES].some(
+          (g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) < (GATE_HALF + 0.6) / r,
+        );
+        if (gap) m.makeScale(0, 0, 0);
+        wall.setMatrixAt(row * blocks + i, m);
+      }
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    s.add(wall);
+    for (const angle of [YOUR_GATE, ...ENEMY_GATES]) this.gates.push(this.buildGate(angle, stone));
+    // Four braziers with live fire light.
+    const iron = new THREE.MeshStandardMaterial({
+      color: '#2a2420',
+      metalness: 0.8,
+      roughness: 0.5,
+    });
+    const fire = new THREE.MeshBasicMaterial({ color: '#ffb050' });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const r = ARENA_RADIUS - 0.4;
+      const g = new THREE.Group();
+      g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.6, 8), iron);
+      post.position.y = 0.8;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.18, 0.3, 12), iron);
+      bowl.position.y = 1.7;
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 10), fire);
+      flame.position.y = 2.1;
+      flame.name = 'flame';
+      const light = new THREE.PointLight('#ff9a40', 14, 12, 1.6);
+      light.position.y = 2.3;
+      g.add(post, bowl, flame, light);
+      s.add(g);
+    }
+  }
+
+  /**
+   * A gate in the wall: two stone pillars and a lintel, a dark passage running out behind, and an
+   * iron portcullis that rises to let fighters through.
+   */
+  private buildGate(angle: number, stone: THREE.Material): Gate {
+    const g = new THREE.Group();
+    const r = ARENA_RADIUS + 0.8;
+    g.position.set(Math.cos(angle) * r, 0, Math.sin(angle) * r);
+    // Local +z points out of the ring.
+    g.rotation.y = Math.PI / 2 - angle;
+    const pillarGeo = new THREE.BoxGeometry(0.9, 3.2, 1.1);
+    for (const side of [-1, 1]) {
+      const p = new THREE.Mesh(pillarGeo, stone);
+      p.position.set(side * (GATE_HALF + 0.45), 1.6, 0);
+      p.castShadow = true;
+      g.add(p);
+      // The passage walls behind the gate.
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.8, 4), stone);
+      w.position.set(side * (GATE_HALF + 0.25), 1.4, 2.4);
+      g.add(w);
+    }
+    // Your own gate is open to the sky so the camera behind you can see you walk in.
+    if (angle !== YOUR_GATE) {
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(GATE_HALF * 2 + 1.8, 0.7, 1.2), stone);
+      lintel.position.y = 3.2 + 0.35;
+      lintel.castShadow = true;
+      g.add(lintel);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(GATE_HALF * 2 + 1, 0.3, 4), stone);
+      roof.position.set(0, 2.95, 2.4);
+      g.add(roof);
+    }
+    const dark = new THREE.Mesh(
+      new THREE.PlaneGeometry(GATE_HALF * 2, 2.8),
+      new THREE.MeshBasicMaterial({ color: '#0c0603' }),
+    );
+    dark.position.set(0, 1.4, 4.3);
+    dark.rotation.y = Math.PI;
+    g.add(dark);
+    // The portcullis: a grid of iron bars with spiked feet.
+    const iron = new THREE.MeshStandardMaterial({
+      color: '#2e2620',
+      metalness: 0.85,
+      roughness: 0.45,
+    });
+    const bars = new THREE.Group();
+    const barGeo = new THREE.BoxGeometry(0.09, 3, 0.09);
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const b = new THREE.Mesh(barGeo, iron);
+      b.position.set(-GATE_HALF + (i + 0.5) * ((GATE_HALF * 2) / n), 1.5, 0);
+      b.castShadow = true;
+      bars.add(b);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 4), iron);
+      tip.rotation.x = Math.PI;
+      tip.position.set(b.position.x, -0.08, 0);
+      bars.add(tip);
+    }
+    for (let j = 0; j < 4; j++) {
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(GATE_HALF * 2, 0.08, 0.08), iron);
+      cross.position.y = 0.5 + j * 0.7;
+      bars.add(cross);
+    }
+    g.add(bars);
+    this.scene.add(g);
+    return { angle, bars, open: 0 };
+  }
+
+  /** A walk in through a gate, to a spot fanned out just inside it; the i-th in file waits. */
+  private entranceAt(gate: number, i: number, n: number, to?: { x: number; z: number }): Entrance {
+    const out = ARENA_RADIUS + 3.5;
+    const inner = ARENA_RADIUS - 3.5;
+    const spread = (i - (n - 1) / 2) * 0.17;
+    return {
+      gate,
+      fx: Math.cos(gate) * out,
+      fz: Math.sin(gate) * out,
+      tx: to ? to.x : Math.cos(gate + spread) * inner,
+      tz: to ? to.z : Math.sin(gate + spread) * inner,
+      delay: i * FILE_GAP,
+    };
+  }
+
+  private startEntrance(b: Body, e: Entrance) {
+    b.enter = e;
+    b.f.x = e.fx;
+    b.f.z = e.fz;
+    b.f.yaw = Math.atan2(e.tx - e.fx, e.tz - e.fz);
+  }
+
+  /**
+   * Walks everyone who is coming in: in through their gate and on to their spot, where they join
+   * the fight. A gate rises while someone is coming through it and drops after.
+   */
+  private runEntrances(dt: number) {
+    for (const b of this.bodies) {
+      const e = b.enter;
+      if (!e) continue;
+      if (e.delay > 0) {
+        e.delay -= dt;
+        b.f.walk = 0;
+        continue;
+      }
+      const dx = e.tx - b.f.x;
+      const dz = e.tz - b.f.z;
+      const d = Math.hypot(dx, dz);
+      const stepLen = MARCH * dt;
+      if (d <= stepLen) {
+        b.f.x = e.tx;
+        b.f.z = e.tz;
+        b.f.walk = 0;
+        b.enter = null;
+        this.emitStatus();
+        continue;
+      }
+      b.f.x += (dx / d) * stepLen;
+      b.f.z += (dz / d) * stepLen;
+      b.f.yaw = Math.atan2(dx, dz);
+      b.f.walk = 1;
+      b.f.t += dt;
+    }
+    for (const g of this.gates) {
+      const busy = this.bodies.some(
+        (b) => b.enter && b.enter.gate === g.angle && Math.hypot(b.f.x, b.f.z) > ARENA_RADIUS - 2,
+      );
+      // Up quickly, down slowly.
+      g.open = Math.max(0, Math.min(1, g.open + (busy ? dt * 1.6 : -dt * 0.8)));
+      // Yours drops into the ground, out of the camera's way; the others rise.
+      g.bars.position.y = g.angle === YOUR_GATE ? -g.open * 3.2 : g.open * 2.9;
+    }
+  }
+
+  /** Clears the ring. Fight: you in the middle and the first wave coming. Watch: the teams. */
+  reset(watch = this.watch) {
+    this.watch = watch;
+    this.removeBodies(() => true);
+    this.wave = 0;
+    this.waveTimer = 0;
+    if (watch) this.bodies = watchRoster().map((entry) => this.makeBody(entry));
+    else {
+      // You walk in through your gate while the first wave marches in across the ring.
+      const you = this.makeBody(playerEntry());
+      this.startEntrance(you, this.entranceAt(YOUR_GATE, 0, 1, YOUR_SPOT));
+      this.bodies = [you];
+      this.nextWave();
+    }
+    for (const g of this.gates) {
+      g.open = 0;
+      g.bars.position.y = 0;
+    }
+    const you = this.you();
+    this.camAt.set(you ? you.f.x : 0, 0, you ? you.f.z : 0);
+    this.emitStatus();
+  }
+
+  private removeBodies(which: (b: Body) => boolean) {
+    for (const b of this.bodies.filter(which)) {
+      this.scene.remove(b.root, b.bar);
+      b.view.dispose();
+    }
+    this.bodies = this.bodies.filter((b) => !which(b));
+  }
+
+  /** Clears the fallen and sends in the next wave; you get some health back after the first. */
+  private nextWave() {
+    const you = this.you();
+    if (!you) return;
+    this.removeBodies((b) => b !== you && !alive(b.f));
+    if (this.wave > 0)
+      you.f.hp = Math.min(you.f.maxHp, you.f.hp + Math.round(you.f.maxHp * WAVE_HEAL));
+    this.wave++;
+    const gate = gateForWave(this.wave);
+    const list = waveRoster(this.wave, you.f);
+    list.forEach((e, i) => {
+      const b = this.makeBody(e);
+      this.startEntrance(b, this.entranceAt(gate, i, list.length));
+      this.bodies.push(b);
+    });
+    this.waveTimer = 0;
+  }
+
+  /** Fight: counts down after a wave is cleared, then brings in the next. */
+  private runWaves(dt: number) {
+    const you = this.you();
+    if (this.watch || !you || !alive(you.f)) return;
+    if (this.bodies.some((b) => b !== you && alive(b.f))) return;
+    if (this.waveTimer === 0) {
+      this.waveTimer = 1e-6;
+      this.emitStatus();
+    }
+    this.waveTimer += dt;
+    if (this.waveTimer >= WAVE_GAP) {
+      this.nextWave();
+      this.emitStatus();
+    }
+  }
+
+  private makeBody(entry: ArenaEntry): Body {
+    const f = makeFighter(entry);
+    let view: RobotView | CreatureView | CactusView;
+    if (entry.model.kind === 'cactus') {
+      view = buildCactus(cactusById(entry.model.id), this.env);
+    } else if (entry.model.kind === 'robot') {
+      const rv = buildRobot(robotById(entry.model.id), this.env);
+      const hand = robotHand(rv.joints.elbowR);
+      const s = sword(entry.model.id === 'brute' ? 1.3 : 1.05, this.env);
+      // Grip in the fist, blade out forward and a little down when the forearm hangs.
+      s.rotation.x = 0.25;
+      hand.add(s);
+      view = rv;
+    } else {
+      view = buildCreature(creatureById(entry.model.id), this.env);
+    }
+    view.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+    });
+    const root = new THREE.Group();
+    root.add(view.group);
+    this.scene.add(root);
+    const { bar, fill } = healthBar(TEAM_COLOURS[entry.team]);
+    this.scene.add(bar);
+    return {
+      f,
+      entry,
+      view,
+      root,
+      bar,
+      fill,
+      down: 0,
+      flinch: 0,
+      lean: view.joints.spine.rotation.x,
+      enter: null,
+      prevState: 'idle',
+      dusted: false,
+      lead: false,
+    };
+  }
+
+  private you() {
+    return this.bodies.find((b) => b.f.id === PLAYER_ID);
+  }
+
+  start() {
+    if (this.raf) return;
+    this.last = performance.now();
+    const loop = (now: number) => {
+      this.raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.last = now;
+      this.frame(dt);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  keyDown(code: string) {
+    if (KEYS.slash.includes(code)) this.queued.attack = 'slash';
+    if (KEYS.heavy.includes(code)) this.queued.attack = 'heavy';
+    if (KEYS.dodge.includes(code)) this.queued.dodge = 'move';
+    if (KEYS.rollLeft.includes(code)) this.queued.dodge = 'left';
+    if (KEYS.rollRight.includes(code)) this.queued.dodge = 'right';
+    if (KEYS.hopBack.includes(code)) this.queued.dodge = 'back';
+    this.keys.add(code);
+  }
+
+  keyUp(code: string) {
+    this.keys.delete(code);
+  }
+
+  /** On-screen buttons. */
+  press(what: 'slash' | 'heavy' | DodgeKind) {
+    if (what === 'slash' || what === 'heavy') this.queued.attack = what;
+    else this.queued.dodge = what;
+  }
+
+  private playerInput(): Input {
+    const has = (k: string[]) => k.some((c) => this.keys.has(c));
+    // The camera looks along −z, so up on screen is −z.
+    let mx = (has(KEYS.right) ? 1 : 0) - (has(KEYS.left) ? 1 : 0) + this.pad.mx;
+    let mz = (has(KEYS.down) ? 1 : 0) - (has(KEYS.up) ? 1 : 0) + this.pad.mz;
+    const len = Math.hypot(mx, mz);
+    if (len > 1) {
+      mx /= len;
+      mz /= len;
+    }
+    const input: Input = {
+      mx,
+      mz,
+      attack: this.queued.attack,
+      block: has(KEYS.block) || this.pad.block,
+      dodge: this.queued.dodge,
+    };
+    this.queued = { attack: null, dodge: null };
+    return input;
+  }
+
+  /** Runs the fight and draws one frame. Exposed so tests and screenshots can step it. */
+  frame(dt: number) {
+    if (this.disposed) return;
+    this.time += dt;
+    // Only those already in the ring fight; the rest are still walking in.
+    const fighters = this.bodies.filter((b) => !b.enter).map((b) => b.f);
+    this.runEntrances(dt);
+    if (this.hitStop > 0) {
+      this.hitStop -= dt;
+    } else {
+      const you = this.you();
+      const inputs: Record<string, Input> = {};
+      if (you && !you.enter) inputs[you.f.id] = alive(you.f) ? this.playerInput() : NO_INPUT;
+      else this.playerInput();
+      const events = step(fighters, dt, inputs);
+      for (const e of events) this.react(e);
+      if (events.length) this.emitStatus();
+      this.runWaves(dt);
+    }
+    this.sparks.update(dt);
+    this.shake = Math.max(0, this.shake - dt * 2.5);
+    for (const b of this.bodies) this.pose(b, dt);
+    // After posing: both read last frame's state to catch what just started.
+    this.kickDust(dt);
+    this.dust.update(dt);
+    this.placeCamera(dt);
+    this.scene.traverse((o) => {
+      if (o.name === 'flame') o.scale.y = 1 + 0.15 * Math.sin(this.time * 13 + o.id);
+    });
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private react(e: FightEvent) {
+    const on = this.bodies.find((b) => b.f.id === e.on);
+    const by = this.bodies.find((b) => b.f.id === e.by);
+    const y = on ? on.view.group.position.y + this.heightOf(on) * 0.6 : 1;
+    if (e.kind === 'block') {
+      this.sparks.burst(e.x, y, e.z, 26, 5);
+      this.hitStop = 0.05;
+    } else {
+      this.sparks.burst(e.x, y, e.z, e.heavy || e.kind === 'down' ? 34 : 16, e.heavy ? 6 : 4);
+      this.hitStop = e.kind === 'down' ? 0.14 : e.heavy ? 0.09 : 0.05;
+      if (on) {
+        on.flinch = 1;
+        this.dust.kick(on.f.x, on.f.z, e.heavy ? 10 : 5, e.heavy ? 2.4 : 1.4);
+      }
+    }
+    // Shake the camera when you hit or are hit, a little for everyone else's.
+    const mine = e.by === PLAYER_ID || e.on === PLAYER_ID;
+    this.shake = Math.max(this.shake, (mine ? 0.5 : 0.18) * (e.heavy ? 1.6 : 1));
+    if (by && e.kind === 'block') by.flinch = 0.6;
+    this.onEvent(e);
+  }
+
+  /** Dust from feet: a cloud when a roll or hop starts and trails it, puffs from steps, a fall. */
+  private kickDust(dt: number) {
+    for (const b of this.bodies) {
+      const { f } = b;
+      if (f.state === 'dodge') {
+        if (b.prevState !== 'dodge') this.dust.kick(f.x, f.z, 8, 1.6);
+        else if (Math.random() < dt * 30) this.dust.kick(f.x, f.z, 1, 0.8);
+      }
+      if (f.state === 'swing' && b.prevState !== 'swing' && f.attack === 'heavy')
+        this.dust.kick(f.x, f.z, 4, 1.2);
+      if (!alive(f) && b.down > 0.45 && !b.dusted) {
+        b.dusted = true;
+        this.dust.kick(f.x, f.z, 14, 2);
+      }
+      if (f.walk > 0.5 && Math.random() < dt * 4) this.dust.kick(f.x, f.z, 1, 0.5);
+      b.prevState = f.state;
+    }
+  }
+
+  private pose(b: Body, dt: number) {
+    const { f, view, root } = b;
+    root.position.set(f.x, 0, f.z);
+    root.rotation.y = f.yaw;
+    const strike = strikeAmount(f);
+    if (b.entry.model.kind === 'cactus') {
+      // A boxer: a fresh punch each time, left jab and right cross in turn; a heavy is a hook.
+      if (f.state === 'windup' && b.prevState !== 'windup') b.lead = !b.lead;
+      (view as CactusView).update(this.time, f.walk, strike, {
+        hand: b.lead ? 'left' : 'right',
+        hook: f.attack === 'heavy',
+      });
+    } else if (b.entry.model.kind === 'creature')
+      (view as CreatureView).update(this.time, f.walk, strike);
+    else {
+      (view as RobotView).update(this.time, f.walk);
+      // Robots: sword arm up and ready, then the swing on top of the walk.
+      const st = strikePose(strike);
+      const j = view.joints;
+      j.shoulderR.rotation.x += -0.35 + st.shoulder;
+      j.elbowR.rotation.x = -0.9 + st.elbow;
+      j.spine.rotation.y = st.twist;
+    }
+    const j = view.joints;
+    if (f.state === 'block') {
+      // Guard up: both forearms across the body.
+      j.shoulderL.rotation.x = -1.2;
+      j.elbowL.rotation.x = -1.3;
+      j.shoulderR.rotation.x = -1.1;
+      j.elbowR.rotation.x = -1.2;
+    }
+    b.flinch = Math.max(0, b.flinch - dt * 4);
+    j.spine.rotation.x = b.lean - 0.35 * b.flinch;
+    // Falling: tip over backwards and settle.
+    if (!alive(f)) {
+      b.down += dt;
+      const k = Math.min(1, b.down / 0.55);
+      view.group.rotation.x = (-Math.PI / 2) * (1 - (1 - k) * (1 - k));
+      view.group.position.y = 0.15 * k;
+    } else {
+      b.down = 0;
+      this.dodgePose(b);
+    }
+    // Health bar over the head, facing the camera.
+    const head = this.heightOf(b);
+    b.bar.position.set(f.x, head + 0.35, f.z);
+    b.bar.quaternion.copy(this.camera.quaternion);
+    b.bar.visible = alive(f);
+    const k = f.hp / f.maxHp;
+    b.fill.scale.x = Math.max(0.001, k);
+    b.fill.position.x = -0.43 * (1 - k);
+    (b.fill.material as THREE.MeshBasicMaterial).color.set(
+      f.hurt < 0.12 ? '#fff4e2' : TEAM_COLOURS[b.entry.team],
+    );
+  }
+
+  /**
+   * A dodge as drawn: a roll to the side turns the whole body over sideways round its middle, a
+   * roll along tumbles forward, a hop back is a quick low skip leaning away.
+   */
+  private dodgePose(b: Body) {
+    const { f, view } = b;
+    const g = view.group;
+    g.rotation.set(0, 0, 0);
+    g.position.set(0, 0, 0);
+    if (f.state !== 'dodge') return;
+    const mid = this.heightOf(b) * 0.45;
+    if (f.dodgeMove.kind === 'hop') {
+      const k = Math.min(1, f.t / HOP.time);
+      g.position.y = 0.35 * Math.sin(Math.PI * k);
+      view.joints.spine.rotation.x = b.lean - 0.3 * Math.sin(Math.PI * k);
+      return;
+    }
+    const k = Math.min(1, f.t / DODGE.time);
+    const a = Math.PI * 2 * (1 - (1 - k) * (1 - k));
+    if (f.dodgeMove.side !== 0) {
+      // Over the shoulder the way you go, round the body's middle.
+      const th = -f.dodgeMove.side * a;
+      g.rotation.z = th;
+      g.position.set(mid * Math.sin(th), mid - mid * Math.cos(th), 0);
+    } else {
+      g.rotation.x = a;
+      g.position.set(0, mid - mid * Math.cos(a), -mid * Math.sin(a));
+    }
+  }
+
+  private heightOf(b: Body) {
+    const { kind, id } = b.entry.model;
+    if (kind === 'creature') return creatureById(id).height;
+    if (kind === 'cactus') return cactusById(id).height;
+    return 1.7;
+  }
+
+  private placeCamera(dt: number) {
+    const you = this.you();
+    const target = new THREE.Vector3();
+    if (you && alive(you.f) && !this.watch) target.set(you.f.x, 0, you.f.z);
+    else {
+      const up = this.bodies.filter((b) => alive(b.f));
+      for (const b of up) target.add(new THREE.Vector3(b.f.x, 0, b.f.z));
+      if (up.length) target.multiplyScalar(1 / up.length);
+    }
+    this.camAt.lerp(target, Math.min(1, dt * 4));
+    // Pull back further in Watch, and on a tall phone screen so the sides of the fight still show.
+    const far = (this.watch ? 1.6 : 1) * (this.camera.aspect < 1 ? 1.35 : 1);
+    const s = this.shake * this.shake;
+    this.camera.position.set(
+      this.camAt.x + (Math.random() - 0.5) * s * 0.4,
+      6.2 * far + (Math.random() - 0.5) * s * 0.4,
+      this.camAt.z + 8 * far,
+    );
+    // Look a little past the fighter so you see more of what is in front.
+    this.camera.lookAt(this.camAt.x, 0.9, this.camAt.z - 1.2 * far);
+  }
+
+  private emitStatus() {
+    const fighters = this.bodies.map((b) => b.f);
+    const left: Partial<Record<Team, number>> = {};
+    for (const f of fighters) if (alive(f)) left[f.team] = (left[f.team] ?? 0) + 1;
+    const sides = sidesStanding(fighters);
+    const you = this.you();
+    const last = fighters.find(alive);
+    this.onStatus({
+      you: you ? { hp: you.f.hp, maxHp: you.f.maxHp, kills: you.f.kills } : null,
+      left,
+      winner: this.watch && sides.length === 1 && last ? last.team : null,
+      wave: this.watch ? null : this.wave,
+      waveComing: this.waveTimer > 0,
+      arriving: this.bodies.some((b) => b.enter),
+    });
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || this.canvas.width;
+    const h = this.canvas.clientHeight || this.canvas.height;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.stop();
+    for (const b of this.bodies) b.view.dispose();
+    this.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh || (o as THREE.Points).isPoints) {
+        mesh.geometry.dispose();
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          (m as THREE.MeshStandardMaterial).map?.dispose();
+          m.dispose();
+        }
+      }
+    });
+    this.env.dispose();
+    this.renderer.dispose();
+  }
+}

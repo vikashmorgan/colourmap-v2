@@ -1,0 +1,229 @@
+import { describe, expect, it, vi } from 'vitest';
+
+// No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
+vi.mock('three', async (importOriginal) => {
+  const three = await importOriginal<typeof import('three')>();
+  class FakeRenderer {
+    shadowMap = { enabled: false, type: 0 };
+    toneMapping = 0;
+    toneMappingExposure = 1;
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+  }
+  class FakePmrem {
+    fromScene() {
+      return { texture: new three.Texture() };
+    }
+    dispose() {}
+  }
+  return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
+});
+
+import { WAVE_HEAL } from '@/lib/art/arena';
+import type { FightEvent } from '@/lib/art/melee';
+
+import { ARENA_RADIUS } from '@/lib/art/melee';
+
+import {
+  ArenaScene,
+  type ArenaStatus,
+  ENEMY_GATES,
+  gateForWave,
+  sandTexture,
+  WAVE_GAP,
+  YOUR_GATE,
+  YOUR_SPOT,
+} from './scene';
+
+function make(watch = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 600;
+  const scene = new ArenaScene(canvas, { autoplay: false, watch });
+  const statuses: ArenaStatus[] = [];
+  const events: FightEvent[] = [];
+  scene.onStatus = (s) => statuses.push(s);
+  scene.onEvent = (e) => events.push(e);
+  scene.reset(watch);
+  return { scene, statuses, events };
+}
+
+const run = (s: ArenaScene, secs: number) => {
+  for (let t = 0; t < secs; t += 1 / 60) s.frame(1 / 60);
+};
+
+type Peek = {
+  bodies: { f: { id: string; x: number; z: number; state: string }; enter: unknown }[];
+  gates: { angle: number; open: number }[];
+};
+const peek = (s: ArenaScene) => s as unknown as Peek;
+
+/** Lets everyone finish walking in through the gates. */
+const arrive = (s: ArenaScene) => {
+  for (let i = 0; i < 60 * 8 && peek(s).bodies.some((b) => b.enter); i++) s.frame(1 / 60);
+};
+
+describe('ArenaScene', () => {
+  it('puts you in the ring at full health against the first wave', () => {
+    const { scene, statuses } = make();
+    const st = statuses.at(-1);
+    expect(st?.you).toEqual({ hp: 160, maxHp: 160, kills: 0 });
+    expect(st?.left).toEqual({ player: 1, goblins: 2 });
+    expect(st?.wave).toBe(1);
+    expect(st?.waveComing).toBe(false);
+    scene.dispose();
+  });
+
+  it('sends the next, bigger wave once one is cleared, and gives you some health back', () => {
+    const { scene, statuses } = make();
+    const bodies = () =>
+      (scene as unknown as { bodies: { f: { id: string; hp: number; state: string } }[] }).bodies;
+    for (const b of bodies()) if (b.f.id !== 'you') Object.assign(b.f, { hp: 0, state: 'dead' });
+    const you = bodies().find((b) => b.f.id === 'you');
+    if (you) you.f.hp = 40;
+    scene.frame(1 / 60);
+    expect(statuses.at(-1)?.waveComing).toBe(true);
+    run(scene, WAVE_GAP + 0.1);
+    const st = statuses.at(-1);
+    expect(st?.wave).toBe(2);
+    expect(st?.waveComing).toBe(false);
+    expect(st?.you?.hp).toBe(40 + Math.round(160 * WAVE_HEAL));
+    // The fallen are cleared away; three fresh enemies come in.
+    expect(bodies().filter((b) => b.f.id !== 'you')).toHaveLength(3);
+    scene.dispose();
+  });
+
+  it('walks you in through your gate while the first wave marches in through theirs', () => {
+    const { scene, statuses } = make();
+    const you = () => peek(scene).bodies.find((b) => b.f.id === 'you');
+    // You start outside the wall, behind your gate.
+    expect(Math.hypot(you()?.f.x ?? 0, you()?.f.z ?? 0)).toBeGreaterThan(ARENA_RADIUS);
+    expect(statuses.at(-1)?.arriving).toBe(true);
+    // Keys do nothing until you are in.
+    scene.keyDown('KeyJ');
+    run(scene, 0.5);
+    expect(you()?.f.state).toBe('idle');
+    const yours = peek(scene).gates.find((g) => g.angle === YOUR_GATE);
+    const theirs = peek(scene).gates.find((g) => g.angle === gateForWave(1));
+    expect(yours?.open).toBeGreaterThan(0.5);
+    expect(theirs?.open).toBeGreaterThan(0);
+    arrive(scene);
+    expect(you()?.f.x).toBeCloseTo(YOUR_SPOT.x);
+    expect(you()?.f.z).toBeCloseTo(YOUR_SPOT.z);
+    expect(statuses.at(-1)?.arriving).toBe(false);
+    for (const b of peek(scene).bodies) expect(Math.hypot(b.f.x, b.f.z)).toBeLessThan(ARENA_RADIUS);
+    // The gates drop again behind them.
+    run(scene, 2);
+    expect(peek(scene).gates.every((g) => g.open < 0.05)).toBe(true);
+    scene.dispose();
+  });
+
+  it('brings each wave through the next enemy gate in turn', () => {
+    expect(gateForWave(1)).toBe(ENEMY_GATES[0]);
+    expect(gateForWave(2)).toBe(ENEMY_GATES[1]);
+    expect(gateForWave(4)).toBe(ENEMY_GATES[0]);
+    expect(ENEMY_GATES).not.toContain(YOUR_GATE);
+  });
+
+  it('leaves you out in Watch, where the enemy teams fight each other', () => {
+    const { scene, statuses } = make(true);
+    expect(statuses.at(-1)?.you).toBeNull();
+    expect(statuses.at(-1)?.wave).toBeNull();
+    expect(Object.keys(statuses.at(-1)?.left ?? {}).sort()).toEqual([
+      'cacti',
+      'goblins',
+      'lizards',
+      'robots',
+    ]);
+    scene.dispose();
+  });
+
+  it('fights on its own: the teams meet and blows land', () => {
+    const { scene, events } = make(true);
+    run(scene, 8);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.some((e) => e.kind === 'hit' || e.kind === 'block' || e.kind === 'down')).toBe(
+      true,
+    );
+    scene.dispose();
+  });
+
+  it('moves you with the keys and the touch stick', () => {
+    const { scene } = make();
+    arrive(scene);
+    const you = () =>
+      (scene as unknown as { bodies: { f: { id: string; x: number; z: number } }[] }).bodies.find(
+        (b) => b.f.id === 'you',
+      )?.f;
+    const z0 = you()?.z ?? 0;
+    scene.keyDown('KeyW');
+    run(scene, 0.5);
+    scene.keyUp('KeyW');
+    expect(you()?.z ?? 0).toBeLessThan(z0 - 1);
+    const x0 = you()?.x ?? 0;
+    scene.pad.mx = 1;
+    run(scene, 0.5);
+    scene.pad.mx = 0;
+    expect(you()?.x ?? 0).toBeGreaterThan(x0 + 1);
+    scene.dispose();
+  });
+
+  it('starts your attack from a key or a button', () => {
+    const { scene } = make();
+    arrive(scene);
+    const you = () =>
+      (
+        scene as unknown as { bodies: { f: { id: string; state: string; attack: string } }[] }
+      ).bodies.find((b) => b.f.id === 'you')?.f;
+    scene.keyDown('KeyJ');
+    scene.frame(1 / 60);
+    expect(you()?.state).toBe('windup');
+    run(scene, 1.5);
+    Object.assign(you() ?? {}, { state: 'idle' });
+    Object.assign(scene, { hitStop: 0 });
+    scene.press('heavy');
+    scene.frame(1 / 60);
+    expect(you()?.attack).toBe('heavy');
+    scene.dispose();
+  });
+
+  it('rolls you sideways with Q and E and hops you back with C', () => {
+    const { scene } = make();
+    arrive(scene);
+    const you = () =>
+      (
+        scene as unknown as {
+          bodies: { f: { id: string; state: string; dodgeMove: { kind: string; side: number } } }[];
+        }
+      ).bodies.find((b) => b.f.id === 'you')?.f;
+    scene.keyDown('KeyQ');
+    scene.frame(1 / 60);
+    expect(you()?.state).toBe('dodge');
+    expect(you()?.dodgeMove).toEqual({ kind: 'roll', side: -1 });
+    run(scene, 1);
+    Object.assign(you() ?? {}, { state: 'idle', dodgeReady: 0 });
+    Object.assign(scene, { hitStop: 0 });
+    scene.keyDown('KeyC');
+    scene.frame(1 / 60);
+    expect(you()?.dodgeMove.kind).toBe('hop');
+    run(scene, 1);
+    Object.assign(you() ?? {}, { state: 'idle', dodgeReady: 0 });
+    Object.assign(scene, { hitStop: 0 });
+    scene.press('right');
+    scene.frame(1 / 60);
+    expect(you()?.dodgeMove.side).toBe(1);
+    scene.dispose();
+  });
+
+  it('has no sand picture to draw without a real canvas, and still builds the ring', () => {
+    expect(sandTexture()).toBeNull();
+  });
+
+  it('stops drawing once disposed', () => {
+    const { scene } = make();
+    scene.dispose();
+    expect(() => scene.frame(1 / 60)).not.toThrow();
+  });
+});
