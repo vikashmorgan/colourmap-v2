@@ -685,7 +685,7 @@ main.wrap { zoom: var(--text-zoom); }
 pre, .terminal { zoom: var(--code-zoom); }
 .size-wrap { position: relative; margin-left: 12px; }
 .size-btn { font: 700 16px var(--display); color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; width: 44px; height: 44px; cursor: pointer; }
-.top .wrap > .theme-btn { margin-left: auto; margin-right: -8px; }
+.top .wrap > .theme-btn { margin-left: auto; margin-right: -8px; width: auto; padding: 0 16px; font: 600 13px system-ui, sans-serif; }
 .size-btn[aria-expanded="true"], .size-btn:hover { border-color: var(--accent); color: var(--accent); }
 .size-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; width: 240px; box-shadow: 0 10px 30px color-mix(in srgb, var(--ink) 18%, transparent); }
 .size-row { display: grid; grid-template-columns: 1fr 34px 52px 34px; align-items: center; gap: 6px; font-size: 14px; }
@@ -1260,7 +1260,7 @@ body code, body pre, body .terminal, body .item h4, body .tool h3, body .code-na
       <button id="tab-review" role="tab" aria-selected="false" aria-controls="page-review">Review</button>
       <button id="tab-project" class="tab-plus" role="tab" aria-selected="false" aria-controls="page-project" aria-label="Project 1" title="Project 1">+</button>
     </div>
-    <button type="button" class="size-btn theme-btn" id="theme-btn" aria-label="Switch between day and night" title="Day or night">☾</button>
+    <button type="button" class="size-btn theme-btn" id="theme-btn" aria-label="Switch between day and night" title="Day or night">Night</button>
     <div class="size-wrap">
       <button type="button" class="size-btn" id="size-btn" aria-expanded="false" aria-controls="size-panel" title="Text size">Aa</button>
       <div class="size-panel" id="size-panel" role="dialog" aria-label="Text size" hidden>
@@ -5564,7 +5564,7 @@ renderReview();
 
 /* ---------- Day or night ---------- */
 const themeBtn = document.getElementById('theme-btn');
-const paintTheme = () => { const night = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = night ? '☀' : '☾'; themeBtn.setAttribute('aria-label', night ? 'Switch to day' : 'Switch to night'); };
+const paintTheme = () => { const night = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = night ? 'Day' : 'Night'; themeBtn.setAttribute('aria-label', night ? 'Switch to day' : 'Switch to night'); };
 themeBtn.addEventListener('click', () => {
   const night = document.documentElement.dataset.theme !== 'dark';
   document.documentElement.dataset.theme = night ? 'dark' : 'light';

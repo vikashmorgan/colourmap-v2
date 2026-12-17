@@ -122,7 +122,7 @@
 <main>
   <div class="bar">
     <a class="back" href="/school">← School</a>
-    <button class="theme" id="theme" type="button" aria-label="Switch between day and night">☾ Night</button>
+    <button class="theme" id="theme" type="button" aria-label="Switch between day and night">Night</button>
   </div>
   <header>
     <h1>Git · the project</h1>
@@ -553,7 +553,7 @@ python -m src.load_data data/raw/sample.csv</pre>
 <script>
   // Day / night.
   const themeBtn = document.getElementById('theme');
-  const paint = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'night' ? '☀ Day' : '☾ Night'; };
+  const paint = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'night' ? 'Day' : 'Night'; };
   themeBtn.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'night' ? 'day' : 'night';
     document.documentElement.dataset.theme = next;
