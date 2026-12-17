@@ -85,6 +85,21 @@ fantastic. I want him to be around ship at start of races before race begins."
 - More of his favourites walk around the ship in the Garage (`/geometry-field/garage`).
 - Then they become playable in the RPG mode.
 
+## Goblins and lizardmen (first pass)
+
+2026-12-17, his words: "Then work on goblins and lizardmen", "Make em cool not ugly", and then "no
+need for the abs on the lizardmen".
+
+- Six original enemies, built in code (`lib/art/creatures.ts`, `components/drive/creatures.ts`):
+  goblins Skiv (hood, twin daggers), Grenna (goggles, cleaver), Murk (mohawk, staff); lizardmen
+  Sarrak (crest, spear and shield), Vyss (helm, glaive), Kesh (frill, twin blades).
+- Lizardmen stand about 1.9–2.2 m, taller than every goblin, with a jointed tail.
+- Lizardmen chests are plain scaled skin: **no pale belly plates ("abs")**.
+- Same jointed rig as the robots (hips, spine, neck, head, jaw, shoulders, elbows, hands, hips,
+  knees, tail links) so they can walk and fight: `update(t, walk, strike)`, where strike 0 → 1 winds
+  the weapon arm back and swings it through.
+- Not placed in the game yet; shown only in pictures.
+
 ## Roster vision (later, not built)
 
 2026-12-17, his words in short: robots in categories, "some that are like small, cute, some that
