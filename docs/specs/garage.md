@@ -74,7 +74,26 @@ All take the hull, the fire and the speed flames like the others.
 Asked: "a spaceship creator with different reactors I can place on the side or above, different
 bubbles for the cockpit and different cores; the aim is that they match well with each other, and
 that I can change and pick their colours, chrome and gold included". In the Garage when the ride is
-the hover ship (`Design.reactors`, `bubble`, `core`; components/drive/vehicles.ts `buildShip`).
+the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/vehicles.ts
+`buildShip`).
+
+- **Frame** (2026-12-17: "work on spaceships from drive app … to improve designs"): the hull's
+  whole shape, first in the list. Three new smooth bodies, each drawn as one lofted surface through
+  cross-sections from nose to tail and edged with a fine line of light in the fire's colour
+  (components/drive/ship-frames.ts):
+  - **Manta** (the default): a flying wing, from a sharp nose to broad rounded wings, a raised spine
+    down the middle, two small fins at the back leaning out.
+  - **Dart**: a slender needle fuselage with thin swept delta wings, small canards at the nose, a
+    light line down the spine and two fins leaning out at the tail.
+  - **Halo**: a pearl of a hull inside an upright oval ring behind it, a light running round the
+    ring's inner face, the fire streaming through it; spars hold the ring (no top spar when a
+    reactor sits on top).
+  - **Classic**: the first ship exactly as it was (the lens hull, cone nose, ribbed turbines).
+  On the new frames the reactors are smooth swelling nacelles with a ring of light at the intake
+  and the nozzle, on smooth pylons; the cockpit and the core sit a little higher on their taller
+  backs, the pilot a little lower so the head stays inside the glass; the Light ring core becomes a
+  small upright ring of light behind the cockpit. A design saved before frames existed opens on the
+  Manta; Classic is one tap away.
 
 - **Reactors**: Twin side (as it was), One on top (a single bigger reactor on a pylon over the
   tail), Four (two low at the sides, two smaller ones high behind the cockpit). Each on a strut

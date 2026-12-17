@@ -29,6 +29,8 @@ import {
   DRIVE_MODES,
   type DriveMode,
   FIRES,
+  FRAMES,
+  type FrameId,
   GAUGES,
   type GaugeId,
   HULLS,
@@ -514,6 +516,12 @@ export default function DriveMenu({
               )}
               {kind === 'ship' && (
                 <>
+                  <Row
+                    label="Frame"
+                    items={FRAMES}
+                    current={design.frame}
+                    pick={(id) => set({ frame: id as FrameId })}
+                  />
                   <Row
                     label="Reactors"
                     items={REACTORS}

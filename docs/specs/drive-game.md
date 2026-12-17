@@ -430,6 +430,8 @@ Remembered per viewer in localStorage (`drive.design`), as are best times
 The ship: a lens hull, keel and nose; a glass bubble canopy with a seat and pilot; two side turbine
 boosters (intake lip, 9-blade fan, ribbed housing, nozzle) that the fire comes out of, its length
 growing with speed and boost.
+Since 2026-12-17 that ship is the **Classic** frame; the default is the **Manta**, with **Dart** and
+**Halo** besides (docs/specs/garage.md, "Frame").
 
 ## UI
 
@@ -485,7 +487,8 @@ capped at 1.5. Bloom: the builder's Speed setting by day, stronger at night.
 ## Files
 
 - `app/(app)/geometry-field/drive/page.tsx`, `components/DriveGame.tsx` (shell, HUD, keys, panel)
-- `components/drive/engine.ts` (renderer, loop, camera, races), `vehicles.ts`, `track-view.ts`,
+- `components/drive/engine.ts` (renderer, loop, camera, races), `vehicles.ts`, `ship-frames.ts`,
+  `track-view.ts`,
   `salt-view.ts`
 - Pure: `lib/art/drive.ts` (controls, feel, gates, trails), `vehicle.ts`, `track.ts`,
   `salt-flat-game.ts`, `drift-gates.ts`, `night-course.ts`, `weather.ts`, `drive-design.ts`, `drive-worlds.ts`,

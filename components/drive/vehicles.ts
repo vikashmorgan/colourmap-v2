@@ -16,7 +16,8 @@
 import * as THREE from 'three';
 
 import { buildBody } from '@/components/drive/bodies';
-import type { BodyId, Fire, Hull, ShipParts } from '@/lib/art/drive-design';
+import { buildFrame, nacelle, pylon } from '@/components/drive/ship-frames';
+import type { BodyId, Fire, FrameId, Hull, ShipParts } from '@/lib/art/drive-design';
 import { FIRE_FRAGMENT, FIRE_VERTEX } from '@/lib/art/drive-shaders';
 import { CAR_SCALE } from '@/lib/art/salt-flat-game';
 import type { Vehicle } from '@/lib/art/vehicle';
@@ -664,12 +665,16 @@ export function reactorLayout(
   ];
 }
 
+/** How far each frame raises the cockpit and core above the Classic lens's back. */
+const FRAME_LIFT: Record<FrameId, number> = { classic: 0, manta: 0.16, dart: 0.2, halo: 0.36 };
+
 export function buildShip(
   hull: Hull,
   fire: Fire,
   env: THREE.Texture | null,
-  parts: ShipParts = { reactors: 'side', bubble: 'dome', core: 'none' },
+  parts: ShipParts = { frame: 'manta', reactors: 'side', bubble: 'dome', core: 'none' },
 ): VehicleView {
+  const classic = parts.frame === 'classic';
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
@@ -679,34 +684,58 @@ export function buildShip(
   const TRIM_OFF = { color: 0x23232c, metalness: 0.9, roughness: 0.3 };
   const trim = rimMaterial(hull, TRIM_OFF, env);
 
-  // The hull: a low lens, longer than wide, its nose drawn to a point.
-  const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), paint);
-  lens.scale.set(1.05, 0.32, 2.3);
-  lens.position.set(0, 0.45, 2.0);
-  body.add(lens);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 24), paint);
-  nose.rotation.x = Math.PI / 2;
-  nose.scale.set(1.6, 0.55, 1);
-  nose.position.set(0, 0.42, 4.6);
-  body.add(nose);
-  // A dark keel under it and a fine glowing seam round its waist.
-  const keel = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12), dark);
-  keel.scale.set(0.8, 0.16, 1.9);
-  keel.position.set(0, 0.26, 2.0);
-  body.add(keel);
+  // The light lines along the new frames' edges and engines, in the fire's colour.
+  const lineColour = (f: Fire) => new THREE.Color(...f.stops[1]).multiplyScalar(1.6);
+  const light = new THREE.MeshBasicMaterial({ color: lineColour(fire), toneMapped: false });
+  if (!classic) {
+    buildFrame(
+      parts.frame as Exclude<FrameId, 'classic'>,
+      body,
+      { paint, dark, trim, light },
+      {
+        topReactor: parts.reactors === 'top',
+      },
+    );
+  }
+  // The new frames stand taller: the cockpit and the core sit up on their backs.
+  const lift = FRAME_LIFT[parts.frame];
+  const deck = new THREE.Group();
+  deck.position.y = lift;
+  body.add(deck);
+
+  // The Classic hull: a low lens, longer than wide, its nose drawn to a point.
+  if (classic) {
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), paint);
+    lens.scale.set(1.05, 0.32, 2.3);
+    lens.position.set(0, 0.45, 2.0);
+    body.add(lens);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 24), paint);
+    nose.rotation.x = Math.PI / 2;
+    nose.scale.set(1.6, 0.55, 1);
+    nose.position.set(0, 0.42, 4.6);
+    body.add(nose);
+    // A dark keel under it and a fine glowing seam round its waist.
+    const keel = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12), dark);
+    keel.scale.set(0.8, 0.16, 1.9);
+    keel.position.set(0, 0.26, 2.0);
+    body.add(keel);
+  }
 
   // The cockpit: clear glass over the pilot, in one of four shapes.
-  const pilotAt = (x: number, y: number, z: number) => {
+  // On the new frames the pilot sits a little lower, the head inside the glass.
+  const sink = classic ? 0 : 0.12;
+  const pilotAt = (x: number, y0: number, z: number) => {
+    const y = y0 - sink;
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.12), dark);
     seat.position.set(x, y - 0.03, z - 0.17);
     seat.rotation.x = -0.25;
-    body.add(seat);
+    deck.add(seat);
     const pilot = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.25, 4, 10), dark);
     pilot.position.set(x, y, z);
-    body.add(pilot);
+    deck.add(pilot);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), trim);
     head.position.set(x, y + 0.24, z + 0.02);
-    body.add(head);
+    deck.add(head);
   };
   const glassDome = (r: number, scale: [number, number, number], at: [number, number, number]) => {
     const g = new THREE.Mesh(
@@ -716,7 +745,7 @@ export function buildShip(
     g.scale.set(...scale);
     g.position.set(...at);
     g.renderOrder = 5;
-    body.add(g);
+    deck.add(g);
   };
   if (parts.bubble === 'racer') {
     // A long low canopy, drawn back like a racer's.
@@ -742,7 +771,22 @@ export function buildShip(
   const coreMats: THREE.MeshBasicMaterial[] = [];
   const coreSprites: THREE.Sprite[] = [];
   let crystal: THREE.Mesh | null = null;
-  if (parts.core === 'ring') {
+  if (parts.core === 'ring' && !classic) {
+    // On the new frames: an upright ring of light standing on the back, behind the cockpit.
+    const m = new THREE.MeshBasicMaterial({ color: coreColour(), toneMapped: false });
+    coreMats.push(m);
+    const at = new THREE.Vector3(0, 1.08, parts.bubble === 'racer' ? 0.55 : 0.75);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 10, 48), m);
+    ring.position.copy(at);
+    deck.add(ring);
+    const cradle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.2, 0.3, 16), trim);
+    cradle.position.set(at.x, at.y - 0.42, at.z);
+    deck.add(cradle);
+    const glow = glowSprite(new THREE.Color(...fire.stops[1]), 1.1, 0.6);
+    glow.position.copy(at);
+    deck.add(glow);
+    coreSprites.push(glow);
+  } else if (parts.core === 'ring') {
     // A ring of light round the hull's waist.
     const m = new THREE.MeshBasicMaterial({ color: coreColour(), toneMapped: false });
     coreMats.push(m);
@@ -758,23 +802,23 @@ export function buildShip(
     coreMats.push(m);
     const cradle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.22, 20), trim);
     cradle.position.set(at.x, at.y - 0.3, at.z);
-    body.add(cradle);
+    deck.add(cradle);
     if (parts.core === 'orb') {
       const orb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 16), m);
       orb.position.copy(at);
-      body.add(orb);
+      deck.add(orb);
       const shell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), glassMat(env));
       shell.position.copy(at);
-      body.add(shell);
+      deck.add(shell);
     } else {
       crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), m);
       crystal.scale.set(0.8, 1.3, 0.8);
       crystal.position.set(at.x, at.y + 0.05, at.z);
-      body.add(crystal);
+      deck.add(crystal);
     }
     const glow = glowSprite(new THREE.Color(...fire.stops[1]), 1.3, 0.7);
     glow.position.copy(at);
-    body.add(glow);
+    deck.add(glow);
     coreSprites.push(glow);
   }
 
@@ -790,25 +834,31 @@ export function buildShip(
     pod.position.set(pl.x, pl.y, pl.z);
     pod.scale.setScalar(pl.s);
     body.add(pod);
-    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.2, 28, 1, true), paint);
-    housing.rotation.x = Math.PI / 2;
-    pod.add(housing);
-    const inner = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.4, 0.34, 2.2, 28, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.8, side: THREE.BackSide }),
-    );
-    inner.rotation.x = Math.PI / 2;
-    pod.add(inner);
-    // Ribs round the housing.
-    for (let r = 0; r < 5; r++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.43 - r * 0.012, 0.025, 8, 32), trim);
-      rib.position.z = -0.7 + r * 0.38;
-      pod.add(rib);
+    if (!classic) nacelle(pod, { paint, dark, trim, light });
+    if (classic) {
+      const housing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.36, 2.2, 28, 1, true),
+        paint,
+      );
+      housing.rotation.x = Math.PI / 2;
+      pod.add(housing);
+      const inner = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.4, 0.34, 2.2, 28, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.8, side: THREE.BackSide }),
+      );
+      inner.rotation.x = Math.PI / 2;
+      pod.add(inner);
+      // Ribs round the housing.
+      for (let r = 0; r < 5; r++) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.43 - r * 0.012, 0.025, 8, 32), trim);
+        rib.position.z = -0.7 + r * 0.38;
+        pod.add(rib);
+      }
+      // The intake ring and its fan.
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 10, 36), trim);
+      lip.position.z = 1.1;
+      pod.add(lip);
     }
-    // The intake ring and its fan.
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 10, 36), trim);
-    lip.position.z = 1.1;
-    pod.add(lip);
     const fan = new THREE.Group();
     fan.position.z = 0.95;
     const hub = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 16), trim);
@@ -829,16 +879,20 @@ export function buildShip(
     const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.3, 24, 1, true), dark);
     nozzle.rotation.x = Math.PI / 2;
     nozzle.position.z = -1.22;
-    pod.add(nozzle);
-    // A strut to the hull.
-    // A strut from the pod to the hull, however the pod sits.
+    if (classic) pod.add(nozzle);
+    // A strut from the pod to the hull, however the pod sits: flat on the Classic, a smooth
+    // pylon on the new frames.
     const dx = ((pl.x === 0 ? 0 : side * 0.55) - pl.x) / pl.s;
     const dy = (0.55 - pl.y) / pl.s;
-    const reach = Math.hypot(dx, dy);
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(reach, 0.08, 0.9), paint);
-    strut.position.set(dx / 2, dy / 2, 0.2);
-    strut.rotation.z = Math.atan2(dy, dx);
-    pod.add(strut);
+    if (classic) {
+      const reach = Math.hypot(dx, dy);
+      const strut = new THREE.Mesh(new THREE.BoxGeometry(reach, 0.08, 0.9), paint);
+      strut.position.set(dx / 2, dy / 2, 0.2);
+      strut.rotation.z = Math.atan2(dy, dx);
+      pod.add(strut);
+    } else if (Math.hypot(dx, dy) > 0.05) {
+      pod.add(pylon(dx, dy, paint));
+    }
     // The fire: a long outer flame and a short hot core, pointing back.
     for (const [rad, lenK, seed] of [
       [0.3, 1, side * 1.3 + k],
@@ -931,6 +985,7 @@ export function buildShip(
       pad.material.color.setRGB(...f.stops[1]);
       for (const m of coreMats) m.color.setRGB(...f.stops[1]).multiplyScalar(2.2);
       for (const g of coreSprites) g.material.color.setRGB(...f.stops[1]);
+      light.color.copy(lineColour(f));
     },
     dispose() {
       group.traverse((o) => {

@@ -27,6 +27,8 @@ import {
   DRIVE_MODES,
   type DriveMode,
   FIRES,
+  FRAMES,
+  type FrameId,
   GAUGES,
   type GaugeId,
   HULLS,
@@ -229,6 +231,8 @@ export default function Garage() {
         {row('Ride', RIDES, kind, (id) => change(rideEverywhere(design, id as 'car' | 'ship')))}
         {kind === 'car' &&
           row('Body', BODIES, design.body, (id) => change({ ...design, body: id as BodyId }))}
+        {kind === 'ship' &&
+          row('Frame', FRAMES, design.frame, (id) => change({ ...design, frame: id as FrameId }))}
         {kind === 'ship' &&
           row('Reactors', REACTORS, design.reactors, (id) =>
             change({ ...design, reactors: id as ReactorId }),

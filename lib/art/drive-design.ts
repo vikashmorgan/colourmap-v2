@@ -255,6 +255,7 @@ export interface Design {
   /** The car's body (components/drive/bodies.ts); the ship has its own. */
   body: BodyId;
   /** The ship's parts (the Garage's spaceship creator). */
+  frame: FrameId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -295,7 +296,21 @@ export const CORES: { id: CoreId; name: string }[] = [
   { id: 'crystal', name: 'Crystal' },
 ];
 
+/**
+ * The ship's frame (2026-12-17: "work on spaceships from drive app … to improve designs"): the
+ * hull's whole shape. The new frames are smooth, flowing bodies with light along their edges; the
+ * first lens hull stays as Classic.
+ */
+export type FrameId = 'manta' | 'dart' | 'halo' | 'classic';
+export const FRAMES: { id: FrameId; name: string }[] = [
+  { id: 'manta', name: 'Manta' },
+  { id: 'dart', name: 'Dart' },
+  { id: 'halo', name: 'Halo' },
+  { id: 'classic', name: 'Classic' },
+];
+
 export interface ShipParts {
+  frame: FrameId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -303,6 +318,7 @@ export interface ShipParts {
 
 /** The ship's parts out of a design. */
 export const shipParts = (d: ShipParts): ShipParts => ({
+  frame: d.frame,
   reactors: d.reactors,
   bubble: d.bubble,
   core: d.core,
@@ -367,6 +383,7 @@ export const DEFAULT_DESIGN: Design = {
   mode: 'flow',
   paint: '#2a6cf0',
   body: 'wedge',
+  frame: 'manta',
   reactors: 'side',
   bubble: 'dome',
   core: 'none',
@@ -418,6 +435,7 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     mode: DRIVE_MODES.some((m) => m.id === o.mode) ? (o.mode as DriveMode) : DEFAULT_DESIGN.mode,
     paint: isHex(o.paint) ? o.paint.toLowerCase() : DEFAULT_DESIGN.paint,
     body: BODIES.some((b) => b.id === o.body) ? (o.body as BodyId) : DEFAULT_DESIGN.body,
+    frame: FRAMES.some((f) => f.id === o.frame) ? (o.frame as FrameId) : DEFAULT_DESIGN.frame,
     reactors: REACTORS.some((r) => r.id === o.reactors)
       ? (o.reactors as ReactorId)
       : DEFAULT_DESIGN.reactors,

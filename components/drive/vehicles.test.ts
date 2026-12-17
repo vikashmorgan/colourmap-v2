@@ -6,6 +6,7 @@ import {
   BUBBLES,
   CORES,
   DEFAULT_DESIGN,
+  FRAMES,
   fireById,
   hullById,
   REACTORS,
@@ -26,24 +27,27 @@ describe('the spaceship creator', () => {
     expect(top[0].y).toBeGreaterThan(1);
   });
 
-  it('builds every mix of reactors, cockpit and core, always with two trails', () => {
+  it('builds every mix of frame, reactors, cockpit and core, always with two trails', () => {
     const v = newVehicle('ship', 0, 0, 0);
-    for (const r of REACTORS)
-      for (const b of BUBBLES)
-        for (const c of CORES) {
-          const ship = buildShip(hullById('gold'), fire, null, {
-            reactors: r.id,
-            bubble: b.id,
-            core: c.id,
-          });
-          expect(ship.nozzles).toHaveLength(2);
-          expect(() => ship.update(v, 1, 0.016, 1, 0.5, 0.5)).not.toThrow();
-          ship.dispose();
-        }
+    for (const f of FRAMES)
+      for (const r of REACTORS)
+        for (const b of BUBBLES)
+          for (const c of CORES) {
+            const ship = buildShip(hullById('gold'), fire, null, {
+              frame: f.id,
+              reactors: r.id,
+              bubble: b.id,
+              core: c.id,
+            });
+            expect(ship.nozzles).toHaveLength(2);
+            expect(() => ship.update(v, 1, 0.016, 1, 0.5, 0.5)).not.toThrow();
+            ship.dispose();
+          }
   });
 
   it('lights its core in the fire’s colour, and follows a change of fire', () => {
     const ship = buildShip(hullById('gold'), fire, null, {
+      frame: 'classic',
       reactors: 'side',
       bubble: 'dome',
       core: 'orb',
@@ -58,6 +62,52 @@ describe('the spaceship creator', () => {
     ship.setFire(plasma);
     const want = new THREE.Color(...plasma.stops[1]).multiplyScalar(2.2);
     expect(lit.some((m) => m.color.equals(want))).toBe(true);
+  });
+
+  it('edges the new frames with light that follows a change of fire (2026-12-17)', () => {
+    const lit = (g: THREE.Object3D) => {
+      const out = new Set<THREE.MeshBasicMaterial>();
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial)
+          out.add(o.material);
+      });
+      return [...out];
+    };
+    const parts = { reactors: 'side', bubble: 'dome', core: 'none' } as const;
+    // Every new frame carries one more lit material than the Classic: its light lines.
+    const classic = lit(
+      buildShip(hullById('red'), fire, null, { ...parts, frame: 'classic' }).group,
+    );
+    const blaze = fireById('blaze');
+    const want = new THREE.Color(...blaze.stops[1]).multiplyScalar(1.6);
+    for (const frame of ['manta', 'dart', 'halo'] as const) {
+      const ship = buildShip(hullById('red'), fire, null, { ...parts, frame });
+      const lines = lit(ship.group);
+      expect(lines.length).toBe(classic.length + 1);
+      expect(lines.some((m) => m.color.equals(want))).toBe(false);
+      ship.setFire(blaze);
+      expect(lines.some((m) => m.color.equals(want))).toBe(true);
+    }
+  });
+
+  it('gives each frame its own shape, keeping the Classic as it was', () => {
+    const size = (frame: (typeof FRAMES)[number]['id']) => {
+      const ship = buildShip(hullById('red'), fire, null, {
+        frame,
+        reactors: 'side',
+        bubble: 'dome',
+        core: 'none',
+      });
+      return new THREE.Box3().setFromObject(ship.group).getSize(new THREE.Vector3());
+    };
+    const classic = size('classic');
+    const manta = size('manta');
+    const dart = size('dart');
+    const halo = size('halo');
+    // The manta's wings and the halo's ring reach wider than the Classic's pods; the dart is longest.
+    expect(manta.x).toBeGreaterThan(classic.x);
+    expect(halo.y).toBeGreaterThan(classic.y);
+    expect(dart.z).toBeGreaterThan(manta.z);
   });
 });
 

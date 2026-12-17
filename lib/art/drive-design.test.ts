@@ -8,6 +8,7 @@ import {
   DEFAULT_DESIGN,
   DESIGN_KEY,
   FIRES,
+  FRAMES,
   fireById,
   HOVER_BODIES,
   HULLS,
@@ -143,7 +144,22 @@ describe('ship parts', () => {
     expect(BUBBLES.map((b) => b.id)).toEqual(['dome', 'racer', 'twin', 'visor']);
     expect(CORES.map((c) => c.id)).toEqual(['none', 'ring', 'orb', 'crystal']);
     const d = parseDesign('{"reactors":"warp","bubble":"tank","core":"sun"}', IDS);
-    expect(shipParts(d)).toEqual({ reactors: 'side', bubble: 'dome', core: 'none' });
+    expect(shipParts(d)).toEqual({
+      frame: 'manta',
+      reactors: 'side',
+      bubble: 'dome',
+      core: 'none',
+    });
+  });
+
+  it('offers the new frames first and keeps the first ship as Classic (2026-12-17)', () => {
+    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'halo', 'classic']);
+    expect(DEFAULT_DESIGN.frame).toBe('manta');
+    expect(parseDesign('{"frame":"classic"}', IDS).frame).toBe('classic');
+    expect(parseDesign('{"frame":"halo"}', IDS).frame).toBe('halo');
+    expect(parseDesign('{"frame":"brick"}', IDS).frame).toBe('manta');
+    // A design saved before frames existed gets the new default.
+    expect(parseDesign('{"reactors":"quad"}', IDS).frame).toBe('manta');
   });
 });
 
