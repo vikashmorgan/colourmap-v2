@@ -236,12 +236,88 @@ function dart(body: THREE.Group, m: FrameMats) {
   }
 }
 
+/* ── Catamaran ─────────────────────────────────────────────── */
+
+/** One of the twin hulls (centred on x = 0; placed at ±CAT_X). */
+const CAT_HULL: Station[] = [
+  { z: 5.6, w: 0, top: 0, bot: 0, y: 0.42 },
+  { z: 4.9, w: 0.2, top: 0.14, bot: 0.1, y: 0.43 },
+  { z: 3.6, w: 0.34, top: 0.24, bot: 0.16, y: 0.46 },
+  { z: 1.6, w: 0.4, top: 0.28, bot: 0.18, y: 0.5 },
+  { z: 0.2, w: 0.34, top: 0.24, bot: 0.16, y: 0.52 },
+  { z: -0.5, w: 0, top: 0, bot: 0, y: 0.52 },
+];
+const CAT_X = 1.45;
+
+/** The cockpit pod between the hulls. */
+const CAT_POD: Station[] = [
+  { z: 4.6, w: 0, top: 0, bot: 0, y: 0.5 },
+  { z: 3.9, w: 0.32, top: 0.2, bot: 0.14, y: 0.5 },
+  { z: 2.6, w: 0.6, top: 0.34, bot: 0.2, y: 0.52 },
+  { z: 1.1, w: 0.56, top: 0.3, bot: 0.18, y: 0.54 },
+  { z: 0.1, w: 0, top: 0, bot: 0, y: 0.55 },
+];
+
+/** The flat wing that joins pod and hulls. */
+const CAT_WING: Station[] = [
+  { z: 3.1, w: 0, top: 0, bot: 0, y: 0.5 },
+  { z: 2.8, w: CAT_X, top: 0.05, bot: 0.04, y: 0.5 },
+  { z: 1.0, w: CAT_X, top: 0.05, bot: 0.04, y: 0.52 },
+  { z: 0.5, w: 0, top: 0, bot: 0, y: 0.52 },
+];
+
+/** Catamaran (2026-12-17, "different spaceships"): two slim hulls, a cockpit pod between them. */
+function catamaran(body: THREE.Group, m: FrameMats) {
+  const hull = smoothStations(CAT_HULL, 36);
+  for (const side of [1, -1]) {
+    const h = new THREE.Mesh(loft(hull, 2.2, 36), m.paint);
+    h.position.x = side * CAT_X;
+    body.add(h);
+    const line = new THREE.CatmullRomCurve3(
+      hull.filter((s) => s.w > 0.04).map((s) => new THREE.Vector3(0, s.y + s.top + 0.004, s.z)),
+    );
+    const l = lightLine(line, m.light, 0.014);
+    l.position.x = side * CAT_X;
+    body.add(l);
+  }
+  body.add(new THREE.Mesh(loft(smoothStations(CAT_POD, 30), 2.2, 40), m.paint));
+  const wing = smoothStations(CAT_WING, 16);
+  body.add(new THREE.Mesh(loft(wing, 6, 40), m.dark));
+  for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(wing, side), m.light, 0.012));
+}
+
+/* ── Wedge ─────────────────────────────────────────────────── */
+
+/** A flat, square-edged doorstop, thin at the nose and tall at the back. */
+const WEDGE_BODY: Station[] = [
+  { z: 6.0, w: 0, top: 0, bot: 0, y: 0.4 },
+  { z: 5.6, w: 0.5, top: 0.03, bot: 0.03, y: 0.4 },
+  { z: 4.0, w: 1.15, top: 0.18, bot: 0.08, y: 0.42 },
+  { z: 2.0, w: 1.45, top: 0.36, bot: 0.12, y: 0.46 },
+  { z: 0.2, w: 1.5, top: 0.44, bot: 0.12, y: 0.5 },
+  { z: -0.35, w: 1.35, top: 0.4, bot: 0.1, y: 0.5 },
+  { z: -0.5, w: 0, top: 0, bot: 0, y: 0.5 },
+];
+
+/** Wedge (2026-12-17, "different spaceships"): one hard-edged slab, light along its edges. */
+function wedge(body: THREE.Group, m: FrameMats) {
+  const hull = smoothStations(WEDGE_BODY, 36);
+  body.add(new THREE.Mesh(loft(hull, 6, 48), m.paint));
+  for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(hull, side), m.light, 0.016));
+  // A dark intake slot across the back, above the engines.
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.08), m.dark);
+  slot.position.set(0, 0.82, -0.34);
+  body.add(slot);
+}
+
 /* ── Tails ─────────────────────────────────────────────────── */
 
 /** Where each frame's tail stands: the fins' half-spread, their foot's height, the root's back. */
 export const TAIL_AT: Record<Exclude<FrameId, 'classic'>, { x: number; y: number; z: number }> = {
   manta: { x: 1.2, y: 0.56, z: -0.15 },
   dart: { x: 0.42, y: 0.72, z: -0.2 },
+  catamaran: { x: CAT_X, y: 0.7, z: -0.1 },
+  wedge: { x: 1.0, y: 0.88, z: -0.2 },
 };
 
 /**
@@ -425,7 +501,9 @@ export function buildFrame(
   tail: TailId = 'lean',
 ): void {
   if (frame === 'manta') manta(body, m);
-  else dart(body, m);
+  else if (frame === 'dart') dart(body, m);
+  else if (frame === 'catamaran') catamaran(body, m);
+  else wedge(body, m);
   buildTail(tail, frame, body, m);
 }
 

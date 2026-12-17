@@ -12,7 +12,7 @@
 import { autopilotControls } from '@/lib/art/autopilot';
 import type { PathPick } from '@/lib/art/chinatown-paths';
 import { type Controls, clamp } from '@/lib/art/drive';
-import { type FireId, type Hull, hullById } from '@/lib/art/drive-design';
+import { type FireId, type Hull, hullById, type ShipParts } from '@/lib/art/drive-design';
 import type { Track } from '@/lib/art/track';
 import type { Vehicle } from '@/lib/art/vehicle';
 
@@ -27,6 +27,11 @@ export interface Rival {
   pace: number;
   /** Where it lines up: metres along the road from your start (+ ahead), and across (share). */
   grid: { ds: number; du: number };
+  /**
+   * Its own hover ship (2026-12-17: "u can make different spaceships not just one type … on
+   * racetrack"): every rival flies a different frame, tail, reactors and cockpit.
+   */
+  ship: ShipParts;
 }
 
 export const RIVALS: Rival[] = [
@@ -37,6 +42,14 @@ export const RIVALS: Rival[] = [
     lane: 0.45,
     pace: 0.97,
     grid: { ds: 14, du: 0.5 },
+    ship: {
+      frame: 'dart',
+      tail: 'lean',
+      glass: 'chrome',
+      reactors: 'quad',
+      bubble: 'racer',
+      core: 'none',
+    },
   },
   {
     name: 'Violet',
@@ -45,6 +58,14 @@ export const RIVALS: Rival[] = [
     lane: -0.4,
     pace: 0.95,
     grid: { ds: 14, du: -0.5 },
+    ship: {
+      frame: 'manta',
+      tail: 'arch',
+      glass: 'clear',
+      reactors: 'side',
+      bubble: 'dome',
+      core: 'orb',
+    },
   },
   {
     name: 'Lime',
@@ -53,6 +74,14 @@ export const RIVALS: Rival[] = [
     lane: 0.15,
     pace: 0.93,
     grid: { ds: 28, du: 0.25 },
+    ship: {
+      frame: 'catamaran',
+      tail: 'twin',
+      glass: 'clear',
+      reactors: 'side',
+      bubble: 'racer',
+      core: 'ring',
+    },
   },
   {
     name: 'Orange',
@@ -61,6 +90,14 @@ export const RIVALS: Rival[] = [
     lane: -0.15,
     pace: 0.99,
     grid: { ds: -14, du: -0.5 },
+    ship: {
+      frame: 'wedge',
+      tail: 'bridge',
+      glass: 'body',
+      reactors: 'top',
+      bubble: 'visor',
+      core: 'none',
+    },
   },
   {
     name: 'Pearl',
@@ -69,6 +106,14 @@ export const RIVALS: Rival[] = [
     lane: 0.3,
     pace: 0.96,
     grid: { ds: -14, du: 0.5 },
+    ship: {
+      frame: 'classic',
+      tail: 'twin',
+      glass: 'clear',
+      reactors: 'side',
+      bubble: 'twin',
+      core: 'crystal',
+    },
   },
 ];
 
