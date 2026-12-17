@@ -26,6 +26,8 @@ import { autopilotControls } from '@/lib/art/autopilot';
 import { FULL_TANK, stepTank, type Tank } from '@/lib/art/boost-tank';
 import { camMode, nextCamMode } from '@/lib/art/camera-modes';
 import {
+  farGateOpen,
+  farGateThrough,
   KRAKEN,
   krakenRise,
   LAKE,
@@ -122,7 +124,7 @@ import {
   respawnFrom,
   streakAfter,
 } from '@/lib/art/drive-skill';
-import { type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
+import { loadFound, type SecretTrack, saveFound } from '@/lib/art/drive-unlocks';
 import { WORLD_CFG, type WorldCfg } from '@/lib/art/drive-worlds';
 import { SHOCK } from '@/lib/art/fiji-jelly';
 import { type Burn, burning, COLD, onLava, stepBurn } from '@/lib/art/fiji-lava';
@@ -204,6 +206,7 @@ import {
 } from '@/lib/art/symphony';
 import {
   belowStreet,
+  cameraFloor,
   FALLEN,
   frameAt,
   gapAround,
@@ -313,7 +316,7 @@ export interface Hud {
   /** Mars: the attacks unlocked, their cooldowns, the laser's crosshair. */
   attacks?: AttackHud | null;
   /** Where you are, when it has its own name on screen: Undertown, under Chinatown Run; the lake
-   * behind its start; Water City, the moment it is found. */
+   * behind its start; the city across it, the moment it is found. */
   zone?: Zone | null;
   /** Near misses in a row since the last crash (lib/art/drive-skill.ts), from two up. */
   streak?: number | null;
@@ -356,8 +359,11 @@ export interface EngineOptions {
   /** The box shifted up into `gear` and its ring burst out (`top`: the top gear's sonic boom).
    * For the drive sound to hang a whoosh on (lib/art/gear-rings.ts). */
   onShift?: (gear: number, top: boolean) => void;
-  /** A secret track found (Water City, through the lake's portals), the first time on this device. */
+  /** A secret found (the city across the lake, through its portals), the first time on this device. */
   onFound?: (id: SecretTrack) => void;
+  /** Driven across into another world (through the lake's far gate into Nova City). Without it the
+   * engine changes world itself; with it the host does (and tells the engine). */
+  onCross?: (to: WorldId) => void;
 }
 
 export interface IntroState {
@@ -746,6 +752,11 @@ export class DriveEngine {
   private lakeZone: Zone | null = null;
   private storm = 0;
   private onFound?: (id: SecretTrack) => void;
+  private onCross?: (to: WorldId) => void;
+  /** The world to cross into at the start of the next frame (the far gate), or null. */
+  private crossTo: WorldId | null = null;
+  /** Whether the city across the lake was found on this device before this visit. */
+  private foundBefore = false;
   private ribbonFlat: THREE.ShaderMaterial;
   private ribbonGlow: THREE.ShaderMaterial;
   private ribbons: Ribbon[] = [];
@@ -868,6 +879,7 @@ export class DriveEngine {
     this.onFrame = opts.onFrame;
     this.onShift = opts.onShift;
     this.onFound = opts.onFound;
+    this.onCross = opts.onCross;
     this.cfg = WORLD_CFG[opts.world];
     this.weather = newWeather(opts.design.weather);
 
@@ -1156,6 +1168,7 @@ export class DriveEngine {
     if (!tr?.def.behind) return;
     const f = frameAt(tr, 0);
     this.lakeView = buildLakeView(f.x, f.y, f.h);
+    this.foundBefore = loadFound(this.store).includes('water');
     this.scene.add(this.lakeView.group);
   }
 
@@ -1169,7 +1182,7 @@ export class DriveEngine {
   }
 
   /**
-   * Out on the lake (2026-11-25): rings behind you, the portals lit as you pass and Water City
+   * Out on the lake (2026-11-25): rings behind you, the portals lit as you pass and the city
    * found at the last, the sharks' splashes, the kraken woken and its slams.
    */
   private stepLake(s0: number, u0: number, s1: number, u1: number, dt: number, t: number) {
@@ -1187,7 +1200,7 @@ export class DriveEngine {
     if (wet && this.lakeZone === null) this.lakeZone = 'lake';
     const speed = speedOf(v);
     this.ripples = stepRipples(this.ripples, v.x, v.y, t, speed, wet);
-    // The portals: lit as you pass, a surge through each; the last finds Water City.
+    // The portals: lit as you pass, a surge through each; the last finds the city across the water.
     const over = v.z - VEHICLES[v.kind].hover - heightAt(tr, s1, u1) + 1;
     const passed = portalThrough(s0, u0, s1, u1, over);
     if (passed >= 0 && !this.lakeRun.lit[passed]) {
@@ -1199,6 +1212,12 @@ export class DriveEngine {
         this.onFound?.('water');
       }
     }
+    // The far gate, open: through it, out toward the city, and you are across in Nova City.
+    if (
+      farGateOpen(this.lakeRun, this.foundBefore) &&
+      farGateThrough(s0, u0, s1, u1, v.z - VEHICLES[v.kind].hover - LAKE.LEVEL)
+    )
+      this.crossTo = 'nova';
     // Where you have been (for the kraken's aim).
     this.lakeTrail.push({ t, x: v.x, y: v.y });
     while (this.lakeTrail.length > 2 && t - this.lakeTrail[1].t > SLAM_LAG) this.lakeTrail.shift();
@@ -2444,6 +2463,12 @@ export class DriveEngine {
   /* ── One frame ── */
 
   frame(dt0: number) {
+    if (this.crossTo) {
+      const to = this.crossTo;
+      this.crossTo = null;
+      if (this.onCross) this.onCross(to);
+      else this.setWorld(to);
+    }
     // A crash's breath of slow motion (lib/art/drive-skill.ts): the whole world slows with it.
     const dt = dt0 * crashTimeRate(this.crash, this.t);
     this.t += dt;
@@ -2707,7 +2732,7 @@ export class DriveEngine {
       } else if (side) {
         this.cam.z = Math.max(this.cam.z, side.z + 1.2);
         if (side.roof !== null) this.cam.z = Math.min(this.cam.z, side.z + side.roof - 0.5);
-      } else this.cam.z = Math.max(this.cam.z, heightAt(tr, q.s, 0) + 1.2);
+      } else this.cam.z = Math.max(this.cam.z, cameraFloor(tr, q.s, q.u));
     }
     this.cam.roll = ease(this.cam.roll, piece ? 0 : v.roll * (this.titleShot ? 0.6 : 0.35), 4, dt);
     const shot = this.preview ? null : this.introShot();
@@ -2894,6 +2919,7 @@ export class DriveEngine {
           past,
           aim: this.lakeAim,
           storm: this.storm,
+          gateOpen: farGateOpen(this.lakeRun, this.foundBefore),
         });
       }
     }

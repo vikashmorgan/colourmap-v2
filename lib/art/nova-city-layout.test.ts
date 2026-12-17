@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHINATOWN_SHORE,
   CORE_REACH,
+  chinatownShore,
   lifeOf,
   NOVA_LAYOUT,
   NOVA_SPIRAL,
@@ -134,5 +136,58 @@ describe('Nova City channels (2026-12-13: "the rivers … half pipes … sewer")
     }
     expect(novaPipe(3000)).toBe(0);
     expect(sectionAt(NOVA_CHANNELS[1][0] + 100)).toBe('waking');
+  });
+});
+
+describe('Chinatown behind you (docs/specs/drive-nova-city.md, step 6)', () => {
+  const shore = chinatownShore();
+  const f0 = frameAt(t, 0);
+  /** How far behind the start, and across its line, a point lies. */
+  const behind = (x: number, y: number) =>
+    -((x - f0.x) * Math.cos(f0.h) + (y - f0.y) * Math.sin(f0.h));
+  const across = (x: number, y: number) =>
+    -(x - f0.x) * Math.sin(f0.h) + (y - f0.y) * Math.cos(f0.h);
+
+  it('stands across the water behind the start, along the shore either side', () => {
+    expect(shore.towers.length).toBeGreaterThan(60);
+    for (const p of shore.towers) {
+      expect(behind(p.a, p.b)).toBeGreaterThan(CHINATOWN_SHORE.FRONT - 1);
+      expect(behind(p.a, p.b)).toBeLessThan(
+        CHINATOWN_SHORE.FRONT + CHINATOWN_SHORE.ROW + CHINATOWN_SHORE.DEPTH + 30,
+      );
+      expect(Math.abs(across(p.a, p.b))).toBeLessThan(CHINATOWN_SHORE.ALONG + 30);
+    }
+    const left = shore.towers.filter((p) => across(p.a, p.b) > 200).length;
+    const right = shore.towers.filter((p) => across(p.a, p.b) < -200).length;
+    expect(left).toBeGreaterThan(10);
+    expect(right).toBeGreaterThan(10);
+  });
+
+  it("is low shophouses on the water's edge and taller towers behind, all alive", () => {
+    const front = shore.towers.filter(
+      (p) => behind(p.a, p.b) < CHINATOWN_SHORE.FRONT + CHINATOWN_SHORE.ROW,
+    );
+    const back = shore.towers.filter(
+      (p) => behind(p.a, p.b) >= CHINATOWN_SHORE.FRONT + CHINATOWN_SHORE.ROW,
+    );
+    expect(front.length).toBeGreaterThan(30);
+    expect(back.length).toBeGreaterThan(20);
+    expect(Math.max(...front.map((p) => p.h))).toBeLessThanOrEqual(CHINATOWN_SHORE.LOW[1]);
+    expect(Math.min(...back.map((p) => p.h))).toBeGreaterThanOrEqual(CHINATOWN_SHORE.HIGH[0]);
+    expect(shore.towers.every((p) => p.life === 'alive' && p.broken === 0)).toBe(true);
+  });
+
+  it('strings red lanterns along the front, in front of the shophouses', () => {
+    expect(shore.lanterns.length).toBeGreaterThan(100);
+    for (const l of shore.lanterns) {
+      expect(behind(l.x, l.y)).toBeLessThan(CHINATOWN_SHORE.FRONT);
+      expect(l.z).toBeGreaterThan(5);
+      expect(l.z).toBeLessThanOrEqual(CHINATOWN_SHORE.LANTERN_Z);
+    }
+  });
+
+  it('keeps clear of the road on every lap that may come back past it', () => {
+    for (const p of shore.towers)
+      expect(nearestRoad(p.a, p.b) - Math.hypot(p.w, p.d)).toBeGreaterThan(NOVA_LAYOUT.CLEAR);
   });
 });

@@ -457,6 +457,15 @@ export function gapAround(t: Track, s: number): { from: number; to: number } | n
   return { from, to: to + 1 };
 }
 
+/** How low the chase camera may sink at (s, u): over the road where it is, its offset held to the
+ * road's width. Not the centre line's: on a hard banked bend (Nova City banks to 0.7 rad) the low
+ * side lies metres below the centre, and a camera held over the centre looks straight down. */
+export function cameraFloor(t: Track, s: number, u: number): number {
+  const half = frameAt(t, s).half;
+  return heightAt(t, s, clamp(u, -half, half)) + CAMERA_CLEAR;
+}
+export const CAMERA_CLEAR = 1.2;
+
 /** The ground's height at (s, u). In a jump's gap it is the void far below, unless `solid` (the
  * road as if it went on: for slopes, and for drawing the ramps' edges). */
 export function heightAt(t: Track, s: number, u: number, solid = false): number {

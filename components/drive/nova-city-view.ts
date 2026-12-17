@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { LAKE_CITY } from '@/lib/art/lake-city';
 import {
+  CHINATOWN_SHORE,
+  chinatownShore,
   type NovaPipe,
   novaCore,
   novaCoreThreads,
@@ -168,4 +170,122 @@ export function buildNovaCore(lap: number): { group: THREE.Group; x: number; y: 
   const g = new THREE.Group();
   g.add(novaMesh({ a: c.x, b: c.y, z: c.z - LAKE_CITY.LEVEL }, novaCoreThreads(lap), P));
   return { group: g, x: c.x, y: c.y };
+}
+
+/** Chinatown's own lights across the water (linear, bright): lantern red, gold, jade, rose. */
+export const CHINATOWN_TONES: V3[] = [
+  [1.7, 0.3, 0.12],
+  [1.6, 1.05, 0.4],
+  [0.35, 1.3, 0.8],
+  [1.6, 0.55, 0.6],
+];
+const LANTERN: V3 = [2.2, 0.38, 0.12];
+/** Its glow in the haze over the shore: warm red at the water. */
+const SHORE_GLOW: V3 = [0.22, 0.05, 0.03];
+
+/**
+ * Chinatown behind the crossing's start (lib/art/nova-city.ts, chinatownShore; step 6): its
+ * shophouses and towers in Chinatown's lights, a neon sign up the front of many shophouses, the
+ * red lanterns along the water, a red haze over it all, and the dark water between, everything
+ * mirrored. Its geometry is relative to the start (x0, y0): place the group at (x0 − ox, 0, −(y0 − oy)).
+ */
+export function buildChinatownShore(mats: NovaMats): { group: THREE.Group; x: number; y: number } {
+  const c = chinatownShore();
+  const C = CHINATOWN_SHORE;
+  const L = LAKE_CITY.LEVEL;
+  const P: P3 = (a, b, h) => [a - c.x0, h, -(b - c.y0)];
+  const fx = Math.cos(c.h0);
+  const fy = Math.sin(c.h0);
+  const nx = -fy;
+  const ny = fx;
+  /** Back `back` m behind the start, `u` across it, at height z (absolute). */
+  const W = (back: number, u: number, z: number): V3 =>
+    P(c.x0 - fx * back + nx * u, c.y0 - fy * back + ny * u, z);
+  const body = new Mesh();
+  const lit = new Mesh();
+  const glow = new Mesh();
+  c.towers.forEach((t, i) => {
+    tower(t, i + 31000, P, body, lit, CHINATOWN_TONES);
+    if (t.beam) beam(t, i + 31000, P, glow);
+    // A neon sign up the front of the low ones, facing the road across the water.
+    if (t.h <= C.LOW[1] && i % 3 !== 2) {
+      const out = Math.max(t.w, t.d) + 0.6;
+      const tone = CHINATOWN_TONES[(i * 7) % CHINATOWN_TONES.length];
+      for (const m of [1, -1]) {
+        const k = m > 0 ? 1.3 : MIRROR;
+        const Z = (h: number) => L + m * h;
+        const sx = t.a + fx * out;
+        const sy = t.b + fy * out;
+        lit.quad(
+          P(sx - nx * 1.1, sy - ny * 1.1, Z(t.h * 0.3)),
+          P(sx + nx * 1.1, sy + ny * 1.1, Z(t.h * 0.3)),
+          P(sx + nx * 1.1, sy + ny * 1.1, Z(t.h * 0.85)),
+          P(sx - nx * 1.1, sy - ny * 1.1, Z(t.h * 0.85)),
+          [tone[0] * k, tone[1] * k, tone[2] * k],
+        );
+      }
+    }
+  });
+  // The lanterns: two crossed squares each, and their mirror.
+  for (const l of c.lanterns) {
+    for (const m of [1, -1]) {
+      const k = m > 0 ? 1 : MIRROR;
+      const col: V3 = [LANTERN[0] * k, LANTERN[1] * k, LANTERN[2] * k];
+      const z0 = L + m * (l.z - 0.6);
+      const z1 = L + m * (l.z + 0.6);
+      lit.quad(
+        P(l.x - nx * 0.5, l.y - ny * 0.5, z0),
+        P(l.x + nx * 0.5, l.y + ny * 0.5, z0),
+        P(l.x + nx * 0.5, l.y + ny * 0.5, z1),
+        P(l.x - nx * 0.5, l.y - ny * 0.5, z1),
+        col,
+      );
+      lit.quad(
+        P(l.x - fx * 0.5, l.y - fy * 0.5, z0),
+        P(l.x + fx * 0.5, l.y + fy * 0.5, z0),
+        P(l.x + fx * 0.5, l.y + fy * 0.5, z1),
+        P(l.x - fx * 0.5, l.y - fy * 0.5, z1),
+        col,
+      );
+    }
+  }
+  // The red haze over the shore, and its mirror.
+  const far = C.FRONT + C.ROW + C.DEPTH;
+  for (const back of [C.FRONT + C.ROW, far]) {
+    glow.shade(
+      W(back, -C.ALONG, L),
+      W(back, C.ALONG, L),
+      W(back, C.ALONG, L + 220),
+      W(back, -C.ALONG, L + 220),
+      SHORE_GLOW,
+      [0, 0, 0],
+    );
+    glow.shade(
+      W(back, -C.ALONG, L),
+      W(back, C.ALONG, L),
+      W(back, C.ALONG, L - 90),
+      W(back, -C.ALONG, L - 90),
+      SHORE_GLOW.map((v) => v * MIRROR) as V3,
+      [0, 0, 0],
+    );
+  }
+  const g = new THREE.Group();
+  // The dark water from just behind the start to past the shore.
+  const water = new Mesh();
+  const wide = C.ALONG + 300;
+  water.quad(
+    W(20, -wide, L),
+    W(20, wide, L),
+    W(far + WATER_PAST, wide, L),
+    W(far + WATER_PAST, -wide, L),
+    WATER,
+  );
+  const wm = new THREE.Mesh(water.geometry(), mats.water);
+  wm.renderOrder = 2;
+  g.add(wm);
+  g.add(new THREE.Mesh(body.geometry(), mats.body), new THREE.Mesh(lit.geometry(), mats.lit));
+  const haze = new THREE.Mesh(glow.geometry(), glowMaterial());
+  haze.renderOrder = 3;
+  g.add(haze);
+  return { group: g, x: c.x0, y: c.y0 };
 }

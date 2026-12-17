@@ -241,10 +241,16 @@ Lanterns, lanes and avenues.
       - **The portals of light** (`PORTALS`): seven rings of light 7.5 m round standing on the water
         in a long S, 300 m apart, out toward Water City. Through one (anywhere across its width,
         skimming its foot counts) it turns from cyan to gold and gives the boost rings' surge. Light
-        all seven in one visit and **Water City is found**: its name comes up quietly (水城 · found ·
-        now in the ring, the ZoneTitle card), remembered on this device (`drive.found`,
-        `lib/art/drive-unlocks.ts`), and its track joins the ring (docs/specs/drive-menus.md,
-        "Found tracks"). Found again later, nothing more is said.
+        all seven in one visit and **the city across the water is found**: its name comes up
+        quietly (Nova City · 新城 · the far gate is open, the ZoneTitle card), remembered on this
+        device (`drive.found`, `lib/art/drive-unlocks.ts`). Found again later, nothing more is said.
+      - **The far gate** (`FAR_GATE`, 2026-12-17: "it was supposed to be connected to Chinatown on
+        the other side of the water"): a great gate standing on the water 140 m before the lake's
+        far edge, under the city on the far shore, 80 m wide and 34 m tall. Dark until the city is
+        found (this visit, or before on this device); then it burns gold. Drive through it, out
+        toward the city, and you cross into **Nova City** (docs/specs/drive-nova-city.md), on its
+        crossing with Chinatown behind you across the water. Shut, you pass under it and nothing
+        happens.
       - **The sharks** (`SHARKS`): two by each portal, each breaching every 6 to 10 s: out of the
         water nose up, an 18 m leap 7 m high over 1.5 s, back in nose down, a splash and a ring
         each time it breaks the water.

@@ -86,7 +86,7 @@ import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
 import { fijiChunk, fijiGlassMaterial, fijiIsland, fijiLand, fijiMaterials } from './fiji-view';
 import { buildFijiVolcanoView, type FijiVolcanoView } from './fiji-volcano-view';
 import { buildLakeCity, pulseNova } from './lake-city-view';
-import { buildNovaChunk, buildNovaCore, NOVA_CHUNK } from './nova-city-view';
+import { buildChinatownShore, buildNovaChunk, buildNovaCore, NOVA_CHUNK } from './nova-city-view';
 import { buildSymphonyView, type SymphonyView } from './symphony-view';
 import { glowSprite } from './vehicles';
 
@@ -100,6 +100,8 @@ const LAKE_SEEN = 2300;
 /** Nova City: how far ahead its city is built, and how long it is kept behind you (m). */
 const NOVA_SEEN = 2600;
 const NOVA_BEHIND = 500;
+/** How far into the lap Chinatown, across the water behind the start, is still drawn (m). */
+const CHINATOWN_SEEN = 3000;
 /** The arcade's city is a skyline of its own (seeded apart), its water from this far out (m). */
 const VISTA_SEED = 500;
 const VISTA_NEAR = 60;
@@ -972,6 +974,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   const novaCity = cfg.id === 'nova';
   const novaChunks = new Map<number, { group: THREE.Group; x: number; y: number }>();
   let novaCoreView: { group: THREE.Group; x: number; y: number; lap: number } | null = null;
+  // Chinatown across the water behind the start (step 6), built when first near it.
+  let chinatownView: { group: THREE.Group; x: number; y: number } | null = null;
   for (const m of [
     facade,
     facadeMirror,
@@ -3551,6 +3555,14 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         }
         novaCoreView.group.position.set(novaCoreView.x - ox, 0, -(novaCoreView.y - oy));
         pulseNova(t);
+        if (s < CHINATOWN_SEEN && !chinatownView) {
+          chinatownView = buildChinatownShore({ water: lakeMat, body: cityBody, lit: cityLit });
+          group.add(chinatownView.group);
+        }
+        if (chinatownView) {
+          chinatownView.group.visible = s < CHINATOWN_SEEN;
+          chinatownView.group.position.set(chinatownView.x - ox, 0, -(chinatownView.y - oy));
+        }
       }
       if (ships) {
         let n = 0;

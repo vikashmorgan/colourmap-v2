@@ -288,3 +288,137 @@ export function novaCoreThreads(lap = 0): LakeTower[] {
     .sort((p, q) => near(p) - near(q))
     .slice(0, CORE_REACH.THREADS);
 }
+
+/* ── Chinatown behind you (step 6) ───────────────────────────── */
+
+/**
+ * Chinatown across the water behind the crossing's start (2026-12-17: "connected to Chinatown on
+ * the other side of the water, and there was the city behind"): a front row of low shophouses on
+ * the water's edge with red lanterns strung along it, and taller towers behind. In metres behind
+ * the start (BACK) and across the road's line at the start (ALONG, either side).
+ */
+export const CHINATOWN_SHORE = {
+  /** The shophouses' fronts: this far behind the start; this deep a band; one every STEP m. */
+  FRONT: 600,
+  ROW: 40,
+  STEP: 22,
+  /** Their heights (m over the water). */
+  LOW: [14, 40] as const,
+  /** The towers behind: from FRONT + ROW back this far; one every TOWER_STEP m; heights. */
+  DEPTH: 260,
+  TOWER_STEP: 44,
+  HIGH: [60, 150] as const,
+  /** How far along the shore either side of the road's line (m). */
+  ALONG: 650,
+  /** The lanterns: strung this far in front of the shophouses, one every LANTERN m, at about
+   * this height (m over the water), sagging between posts every SPAN m. */
+  LANTERN_OUT: 6,
+  LANTERN: 7,
+  LANTERN_Z: 10,
+  SPAN: 42,
+  /** Clear of the road on the laps it may come back by (m of road checked). */
+  CHECK: 2 * NOVA_LAP,
+} as const;
+
+export interface ShoreLantern {
+  x: number;
+  y: number;
+  /** Height over the water (m). */
+  z: number;
+}
+
+export interface ChinatownShore {
+  towers: LakeTower[];
+  lanterns: ShoreLantern[];
+  /** Where the road starts and which way it heads: the shore faces it. */
+  x0: number;
+  y0: number;
+  h0: number;
+}
+
+/** Whether a block of half-size (w, d) at (x, y) stands clear of the road, every metre of it out
+ * to CHECK (a later lap may come back past the start). */
+function clearOfAllRoad(t: Track, x: number, y: number, w: number, d: number): boolean {
+  const r = Math.hypot(w, d);
+  for (let s = 0; s < CHINATOWN_SHORE.CHECK; s += 20) {
+    const f = frameAt(t, s);
+    if (Math.hypot(x - f.x, y - f.y) - r < f.half + NOVA_LAYOUT.CLEAR + NOVA_LAYOUT.MARGIN)
+      return false;
+  }
+  return true;
+}
+
+let shore: ChinatownShore | null = null;
+/** Chinatown's shore behind the start, in world coordinates, the same every time. */
+export function chinatownShore(): ChinatownShore {
+  if (shore) return shore;
+  const t = novaTrack();
+  const C = CHINATOWN_SHORE;
+  const f0 = frameAt(t, 0);
+  const bx = -Math.cos(f0.h);
+  const by = -Math.sin(f0.h);
+  const nx = -Math.sin(f0.h);
+  const ny = Math.cos(f0.h);
+  /** Back `back` m behind the start, `u` m across (left positive). */
+  const W = (back: number, u: number) => ({
+    x: f0.x + bx * back + nx * u,
+    y: f0.y + by * back + ny * u,
+  });
+  const towers: LakeTower[] = [];
+  const lerp = (lo: number, hi: number, k: number) => lo + (hi - lo) * k;
+  let k = 0;
+  // The shophouses along the water's edge.
+  for (let u = -C.ALONG; u <= C.ALONG; u += C.STEP, k++) {
+    const r = (j: number) => hash(k + 5000, j);
+    const w = 7 + r(1) * 3.5;
+    const d = 7 + r(2) * 4;
+    const p = W(C.FRONT + d + r(3) * (C.ROW - 2 * d), u + (r(4) - 0.5) * 4);
+    if (!clearOfAllRoad(t, p.x, p.y, w, d)) continue;
+    towers.push({
+      a: p.x,
+      b: p.y,
+      w,
+      d,
+      h: lerp(C.LOW[0], C.LOW[1], r(5) ** 1.3),
+      tone: Math.floor(r(6) * 4),
+      crown: false,
+      life: 'alive',
+      broken: 0,
+      beam: false,
+    });
+  }
+  // The towers behind them.
+  for (let back = C.FRONT + C.ROW + 30; back < C.FRONT + C.ROW + C.DEPTH; back += C.TOWER_STEP)
+    for (let u = -C.ALONG; u <= C.ALONG; u += C.TOWER_STEP, k++) {
+      const r = (j: number) => hash(k + 7000, j);
+      if (r(0) < 0.3) continue;
+      const w = 10 + r(1) * 10;
+      const d = 10 + r(2) * 10;
+      const p = W(back + (r(3) - 0.5) * 20, u + (r(4) - 0.5) * 24);
+      if (!clearOfAllRoad(t, p.x, p.y, w, d)) continue;
+      const h = lerp(C.HIGH[0], C.HIGH[1], r(5) ** 1.6);
+      towers.push({
+        a: p.x,
+        b: p.y,
+        w,
+        d,
+        h,
+        tone: Math.floor(r(6) * 4),
+        crown: h > 110 && r(7) < 0.6,
+        life: 'alive',
+        broken: 0,
+        beam: h > 125 && r(8) < 0.3,
+      });
+    }
+  // The lanterns, strung along the front and sagging between their posts.
+  const lanterns: ShoreLantern[] = [];
+  for (let u = -C.ALONG; u <= C.ALONG; u += C.LANTERN) {
+    const p = W(C.FRONT - C.LANTERN_OUT, u);
+    const span = (((u + C.ALONG) % C.SPAN) + C.SPAN) % C.SPAN;
+    const sag = Math.sin((span / C.SPAN) * Math.PI) * 2.2;
+    if (!clearOfAllRoad(t, p.x, p.y, 1, 1)) continue;
+    lanterns.push({ x: p.x, y: p.y, z: C.LANTERN_Z - sag });
+  }
+  shore = { towers, lanterns, x0: f0.x, y0: f0.y, h0: f0.h };
+  return shore;
+}

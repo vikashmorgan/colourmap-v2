@@ -26,8 +26,8 @@ few strong lights. The lap tells the city's story, from ruin to life.
 - Banks to the limit any track may (0.7 rad, about 40°), at 70 m/s design speed: the hardest
   tilt in the game. The first 160 m are straight and level for the grid.
 - Night, wet, in rain and fog: Night Rain's look until the atmosphere kit gives it its own.
-- Reached from the track ring (tier `dev` until it is finished); joined to Chinatown over the
-  water later.
+- Reached from the track ring (tier `dev` until it is finished), and from Chinatown over the
+  water through the lake's far gate (step 6).
 
 ## Steps
 
@@ -60,6 +60,20 @@ few strong lights. The lap tells the city's story, from ruin to life.
       passages through a factory hall, fuel tanks that explode, the spiral lit round the core.
 - [ ] **5. Movement and change.** The winding wheels turning, pumps working, flares and plasma
       flickering; pieces of the track that change between laps.
-- [ ] **6. Joined to Chinatown.** Driving across the lake from Chinatown into the city.
+- [x] **6. Joined to Chinatown** (2026-12-17: "it was supposed to be connected to Chinatown on the
+      other side of the water, and there was the city behind when you went on the water track").
+      - **From Chinatown**: light the seven portals on the lake behind Chinatown Run's start and the
+        far gate opens under the city on the far shore (docs/specs/drive-tracks.md, "The far
+        gate"). Drive through it and you are in Nova City, on the crossing.
+      - **Chinatown behind you** (`CHINATOWN_SHORE`, `chinatownShore`): across the water behind
+        the crossing's start, 600 to 900 m back and 1.3 km along the shore, Chinatown stands lit:
+        a front row of low shophouses, 14 to 40 m, on the water's edge, red lanterns strung along
+        it, and taller towers behind, 60 to 150 m, in Chinatown's own lights (lantern red, gold,
+        jade, rose), all mirrored in the dark water. Kept clear of the road on every lap. You see
+        it on the start's grid shot, in the mirror, and over your shoulder in the crossing's bends.
+      - **The chase camera on the hardest tilt**: on a bend banked to 0.7 rad the low side lies
+        metres below the centre line, so the camera holds itself over the road where it is
+        (`cameraFloor`), not over the centre line; held over the centre it looked straight down
+        in the sewer and the spiral.
 - [ ] **Later.** A subtle touch of retro-futurist wasteland (Fallout) in the dead works: rust,
       round atomic-age shapes, faded signs.
