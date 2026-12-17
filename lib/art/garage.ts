@@ -46,3 +46,49 @@ export const tiltBy = (tilt: number, dy: number): number =>
   clamp(tilt + dy * 0.004, TILT.min, TILT.max);
 export const zoomBy = (dist: number, wheel: number): number =>
   clamp(dist * Math.exp(wheel * 0.001), ZOOM.min, ZOOM.max);
+
+/**
+ * How the camera frames the ride on a screen w×h whose bottom `cover` pixels are under the build
+ * panel (2026-12-17, on a phone "the menu blocks the view … push the menu below and the ship a bit
+ * above"). The ride is centred in the part of the screen left free (`shiftY`, the pixels to lift
+ * the picture by), and on a narrow screen the camera steps back until a ride about RIDE_HALF
+ * metres either side of its middle fits across the width. `top`: pixels at the top kept for the
+ * title, so the ride sits between the title and the panel.
+ */
+export const RIDE_HALF = 4.4;
+export function framing(
+  w: number,
+  h: number,
+  cover = 0,
+  top = 0,
+): { fov: number; distScale: number; shiftY: number } {
+  const aspect = w / Math.max(1, h);
+  const fov = aspect < 1 ? 50 : 36;
+  const across = Math.tan(((fov / 2) * Math.PI) / 180) * aspect * ZOOM.start;
+  return {
+    fov,
+    distScale: Math.max(1, RIDE_HALF / across),
+    shiftY: cover > 0 ? (clamp(cover, 0, h * 0.6) - clamp(top, 0, h * 0.2)) / 2 : 0,
+  };
+}
+
+/**
+ * The flamethrowers round the Garage floor (2026-12-17: "you could also have like fires around …
+ * a bit flamethrowers around that create that cool context for the garage … for decoration, but it
+ * has to look cool"). They stand behind and beside the ride, never between it and the camera
+ * (angles in degrees round the platform from the camera's side, radius in metres).
+ */
+export const TORCHES = { angles: [68, 112, 158, 202, 248, 292], radius: 7.3 };
+
+/**
+ * Torch `i`'s flame at time t (s) with the rev at `rev` (0 idle, 1 held): a small licking pilot
+ * flame at rest; revving, a tall roaring jet, each torch a little out of step with the others.
+ */
+export function torchFlame(rev: number, t: number, i: number): { len: number; power: number } {
+  const r = clamp(rev, 0, 1);
+  const flicker = 0.5 * Math.sin(t * 11 + i * 1.7) + 0.5 * Math.sin(t * 17.3 + i * 2.9);
+  return {
+    len: 0.55 + 2.9 * r ** 1.5 + flicker * (0.07 + 0.25 * r),
+    power: 0.5 + 0.7 * r,
+  };
+}

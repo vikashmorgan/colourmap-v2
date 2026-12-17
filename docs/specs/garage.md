@@ -24,6 +24,13 @@ Drive's Design panel ("Open the Garage ›") and the shared tab.
   glared across the floor), a dim fill. The room environment lends the chrome and gold their
   reflections; the floor takes only a faint sheen of it.
 - The ride is the one Drive builds (components/drive/vehicles.ts), centred on the platform.
+- **Flamethrowers** (2026-12-17: "you could also have like fires around … a bit flamethrowers
+  around that create that cool context for the garage … for decoration, but it has to look cool"):
+  six squat dark-metal burners on the floor, each with a glowing gold ring at its mouth and round
+  its foot, standing behind and beside the platform, never between the ride and the camera
+  (`TORCHES`). Each burns a small licking pilot flame in the ride's fire colours with a soft glow;
+  **Hold to rev** makes them roar into tall jets with a bright bloom, each a little out of step
+  (`torchFlame`). Changing the fire recolours them.
 
 ## Moving it (lib/art/garage.ts)
 
@@ -39,6 +46,13 @@ Drive's Design panel ("Open the Garage ›") and the shared tab.
 - **Fire**, **Flames**, **Speedo**, **Mode**: the same choices as Drive's Design panel.
 - **Hold to rev**: the fire and the speed flames at full while held.
 - **Drive ›** takes the ride out.
+- **On a phone** (2026-12-17: "the menu blocks the view in phone mode … push the menu below and
+  the ship a bit above … so that it kind of fits together"): the panel is a sheet joined to the
+  bottom bar, full width with rounded top corners and a small grip, at most 44% of the screen. Each
+  row is one line of choices you swipe sideways, and Hold to rev and Drive stay pinned at its foot.
+  The camera frames the ride in the space between the title and the sheet and steps back until it
+  fits across the screen (`framing`); the hint line is hidden. Wide screens keep the card on the
+  right, as before.
 
 Everything is the one saved design (lib/art/drive-design.ts), so Drive and the Garage always agree.
 

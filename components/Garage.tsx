@@ -61,6 +61,48 @@ function storage(): Store | null {
   }
 }
 
+/**
+ * The build panel. Wide screens: a card on the right, as it was. Phones (2026-12-17, "the menu
+ * blocks the view … push the menu below and the ship a bit above … so that it kind of fits
+ * together"): a sheet joined to the bottom bar, one swipeable line of choices per row, rev and
+ * Drive always in reach at its foot, and the ride framed in the space above it.
+ */
+const GARAGE_CSS = `
+  .garage-panel {
+    position: absolute; top: 60px; right: 16px; width: 280px; max-height: calc(100% - 140px);
+    display: grid; gap: 14px; align-content: start; padding: 16px; border-radius: 14px;
+    border: 1px solid rgba(196,160,96,0.22); background: rgba(8,8,11,0.72);
+    backdrop-filter: blur(8px); box-shadow: 0 18px 44px rgba(0,0,0,0.45); overflow-y: auto;
+  }
+  .garage-row { display: grid; gap: 6px; }
+  .garage-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .garage-pills > button { flex: none; }
+  .garage-grip { display: none; }
+  .garage-actions { display: flex; gap: 8px; margin-top: 4px; }
+  @media (max-width: 700px) {
+    .garage-panel {
+      top: auto; left: 0; right: 0; bottom: var(--dock-height, 44px); width: auto;
+      max-height: 44%; gap: 12px; padding: 8px 0 0; border-radius: 20px 20px 0 0;
+      border-width: 1px 0 0; background: rgba(8,8,11,0.86);
+      box-shadow: 0 -28px 48px rgba(5,5,7,0.55);
+    }
+    .garage-grip {
+      display: block; justify-self: center; width: 36px; height: 4px; border-radius: 4px;
+      background: rgba(196,160,96,0.4);
+    }
+    .garage-row { padding-left: 16px; }
+    .garage-pills {
+      flex-wrap: nowrap; overflow-x: auto; padding-right: 16px; scrollbar-width: none;
+    }
+    .garage-pills::-webkit-scrollbar { display: none; }
+    .garage-actions {
+      position: sticky; bottom: 0; margin-top: 0; padding: 12px 72px 12px 16px;
+      background: linear-gradient(rgba(8,8,11,0), rgba(8,8,11,0.96) 35%);
+    }
+    .garage-hint { display: none; }
+  }
+`;
+
 const RIDES = [
   { id: 'car', name: 'Car' },
   { id: 'ship', name: 'Hover ship' },
@@ -69,6 +111,7 @@ const RIDES = [
 export default function Garage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<GarageScene | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const [design, setDesign] = useState<Design>(DEFAULT_DESIGN);
   const [failed, setFailed] = useState(false);
   const [rev, setRev] = useState(false);
@@ -86,12 +129,21 @@ export default function Garage() {
       return;
     }
     sceneRef.current = scene;
-    const fit = () => scene.resize(window.innerWidth, window.innerHeight);
-    fit();
+    // On a phone the panel is a sheet along the bottom: the ride is framed in the space above it.
+    const reframe = () => {
+      const h = window.innerHeight;
+      const top = panelRef.current?.getBoundingClientRect().top ?? h;
+      const sheet = window.matchMedia?.('(max-width: 700px)').matches ?? false;
+      scene.resize(window.innerWidth, h, sheet ? Math.max(0, h - top) : 0, sheet ? 100 : 0);
+    };
+    reframe();
     scene.start();
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', reframe);
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reframe);
+    if (panelRef.current) watch?.observe(panelRef.current);
     return () => {
-      window.removeEventListener('resize', fit);
+      window.removeEventListener('resize', reframe);
+      watch?.disconnect();
       scene.dispose();
       sceneRef.current = null;
     };
@@ -114,7 +166,7 @@ export default function Garage() {
     current: string,
     pick: (id: string) => void,
   ) => (
-    <div style={{ display: 'grid', gap: 6 }}>
+    <div className="garage-row">
       <span
         style={{
           fontSize: 9,
@@ -125,7 +177,7 @@ export default function Garage() {
       >
         {label}
       </span>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div className="garage-pills">
         {items.map((it) => {
           const on = it.id === current;
           return (
@@ -197,6 +249,7 @@ export default function Garage() {
       )}
 
       <div
+        className="garage-title"
         style={{
           position: 'absolute',
           top: 60,
@@ -206,34 +259,14 @@ export default function Garage() {
         }}
       >
         <div style={{ fontSize: 26, letterSpacing: '0.04em' }}>Garage</div>
-        <div style={{ fontSize: 12, color: `${ink}0.45)`, marginTop: 2 }}>
+        <div className="garage-hint" style={{ fontSize: 12, color: `${ink}0.45)`, marginTop: 2 }}>
           Drag to turn your ride · scroll to look closer
         </div>
       </div>
 
-      <aside
-        aria-label="Build your ride"
-        className="garage-panel"
-        style={{
-          position: 'absolute',
-          display: 'grid',
-          gap: 14,
-          alignContent: 'start',
-          padding: 16,
-          borderRadius: 14,
-          border: '1px solid rgba(196,160,96,0.22)',
-          background: 'rgba(8,8,11,0.72)',
-          backdropFilter: 'blur(8px)',
-          boxShadow: '0 18px 44px rgba(0,0,0,0.45)',
-          overflowY: 'auto',
-        }}
-      >
-        <style>{`
-          .garage-panel { top: 60px; right: 16px; width: 280px; max-height: calc(100% - 140px); }
-          @media (max-width: 700px) {
-            .garage-panel { top: auto; right: 16px; left: 16px; bottom: 60px; width: auto; max-height: 42%; }
-          }
-        `}</style>
+      <aside aria-label="Build your ride" ref={panelRef} className="garage-panel">
+        <style>{GARAGE_CSS}</style>
+        <div className="garage-grip" aria-hidden />
         {row('Ride', RIDES, kind, (id) => change(rideEverywhere(design, id as 'car' | 'ship')))}
         {kind === 'car' &&
           row('Body', BODIES, design.body, (id) => change({ ...design, body: id as BodyId }))}
@@ -303,7 +336,7 @@ export default function Garage() {
         {row('Mode', DRIVE_MODES, design.mode, (id) =>
           change({ ...design, mode: id as DriveMode }, false),
         )}
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <div className="garage-actions">
           <button
             type="button"
             aria-pressed={rev}
