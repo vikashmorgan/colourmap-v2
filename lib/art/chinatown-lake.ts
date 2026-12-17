@@ -170,7 +170,8 @@ export function portalThrough(s0: number, u0: number, s1: number, u1: number, ov
   return -1;
 }
 
-/** A visit to the lake: which portals you have lit, and whether this visit found Water City. */
+/** A visit to the lake: which portals you have lit, and whether this visit found the city across
+ * the water. */
 export interface LakeRun {
   lit: boolean[];
   found: boolean;
@@ -180,12 +181,37 @@ export function newLakeRun(): LakeRun {
   return { lit: PORTALS.map(() => false), found: false };
 }
 
-/** Lights the portal passed (if any). Water City is found the moment the last is lit. */
+/** Lights the portal passed (if any). The city across the water is found the moment the last is
+ * lit. */
 export function stepLakeRun(run: LakeRun, passed: number): LakeRun {
   if (passed < 0 || run.lit[passed]) return run;
   const lit = run.lit.map((l, i) => l || i === passed);
   const count = lit.filter(Boolean).length;
   return { lit, found: run.found || count >= PORTALS_NEEDED };
+}
+
+/* ── The far gate ───────────────────────────────────────────── */
+
+/**
+ * The far gate (2026-12-17: "it was supposed to be connected to Chinatown on the other side of the
+ * water"): a great gate on the water before the lake's far edge, under the city on the far shore.
+ * Open once the city is found, it takes you across into Nova City. S is where it stands (m, behind
+ * the start), HALF its half-width across the way (m), HIGH its opening's height over the water (m).
+ */
+export const FAR_GATE = { S: -(LAKE.BACK - 140), HALF: 40, HIGH: 34 } as const;
+
+/** Whether the gate is open: the city found on this visit, or on this device before. */
+export function farGateOpen(run: LakeRun, foundBefore: boolean): boolean {
+  return run.found || foundBefore;
+}
+
+/** Whether moving from (s0, u0) to (s1, u1) at `over` m above the water went through the far gate,
+ * out toward the city (back past it; coming home through it does not count). */
+export function farGateThrough(s0: number, u0: number, s1: number, u1: number, over = 1): boolean {
+  if (!(s0 >= FAR_GATE.S && s1 < FAR_GATE.S)) return false;
+  const k = (s0 - FAR_GATE.S) / (s0 - s1);
+  const u = u0 + (u1 - u0) * k;
+  return Math.abs(u) <= FAR_GATE.HALF && over <= FAR_GATE.HIGH;
 }
 
 /* ── Ripples and rain ──────────────────────────────────────── */

@@ -24,6 +24,13 @@ Drive's Design panel ("Open the Garage ›") and the shared tab.
   glared across the floor), a dim fill. The room environment lends the chrome and gold their
   reflections; the floor takes only a faint sheen of it.
 - The ride is the one Drive builds (components/drive/vehicles.ts), centred on the platform.
+- **Flamethrowers** (2026-12-17: "you could also have like fires around … a bit flamethrowers
+  around that create that cool context for the garage … for decoration, but it has to look cool"):
+  six squat dark-metal burners on the floor, each with a glowing gold ring at its mouth and round
+  its foot, standing behind and beside the platform, never between the ride and the camera
+  (`TORCHES`). Each burns a small licking pilot flame in the ride's fire colours with a soft glow;
+  **Hold to rev** makes them roar into tall jets with a bright bloom, each a little out of step
+  (`torchFlame`). Changing the fire recolours them.
 
 ## Moving it (lib/art/garage.ts)
 
@@ -39,6 +46,13 @@ Drive's Design panel ("Open the Garage ›") and the shared tab.
 - **Fire**, **Flames**, **Speedo**, **Mode**: the same choices as Drive's Design panel.
 - **Hold to rev**: the fire and the speed flames at full while held.
 - **Drive ›** takes the ride out.
+- **On a phone** (2026-12-17: "the menu blocks the view in phone mode … push the menu below and
+  the ship a bit above … so that it kind of fits together"): the panel is a sheet joined to the
+  bottom bar, full width with rounded top corners and a small grip, at most 44% of the screen. Each
+  row is one line of choices you swipe sideways, and Hold to rev and Drive stay pinned at its foot.
+  The camera frames the ride in the space between the title and the sheet and steps back until it
+  fits across the screen (`framing`); the hint line is hidden. Wide screens keep the card on the
+  right, as before.
 
 Everything is the one saved design (lib/art/drive-design.ts), so Drive and the Garage always agree.
 
@@ -74,14 +88,79 @@ All take the hull, the fire and the speed flames like the others.
 Asked: "a spaceship creator with different reactors I can place on the side or above, different
 bubbles for the cockpit and different cores; the aim is that they match well with each other, and
 that I can change and pick their colours, chrome and gold included". In the Garage when the ride is
-the hover ship (`Design.reactors`, `bubble`, `core`; components/drive/vehicles.ts `buildShip`).
+the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/vehicles.ts
+`buildShip`).
+
+- **Frame** (2026-12-17: "work on spaceships from drive app … to improve designs"): the hull's
+  whole shape, first in the list. Three new smooth bodies, each drawn as one lofted surface through
+  cross-sections from nose to tail and edged with a fine line of light in the fire's colour
+  (components/drive/ship-frames.ts):
+  - **Manta** (the default): a flying wing, from a sharp nose to broad rounded wings, a raised spine
+    down the middle, two small fins at the back leaning out.
+  - **Dart**: a slender needle fuselage with thin swept delta wings, small canards at the nose, a
+    light line down the spine and two fins leaning out at the tail.
+  - **Classic**: the first ship (the lens hull, ribbed turbines); its separate cone nose was taken
+    off on 2026-12-17 ("that triangle cone in front is not good, not necessary").
+  A **Halo** frame (a pearl hull inside an upright ring) was tried the same day and dropped: "takes
+  space for viewer". A design saved with it opens on the Manta.
+- **Tail** (2026-12-17, on the Dart's fins: "I want variations and double ailerons where aileron
+  at the back is connected to floating"), shown for the Manta and the Dart only:
+  - **Twin** (the default since 2026-12-17: "the main option to be the same, but without that
+    horizontal bar"): double fins each side, a short one ahead and a taller one behind.
+  - **Lean**: two fins leaning out (the first design).
+  - **Spoiler** (`bridge`; "that horizontal bar as a spoiler, as an alternative"): the Twin fins,
+    the back ones carrying a floating wing across their tops, clear of the hull, a light line on
+    its trailing edge.
+  - **Arch**: two tall fins leaning out, their tips joined by a floating arch with a light under it.
+  - **Spine**: one tall fin on the centre line with a floating wing on top.
+  On the new frames the reactors are smooth swelling nacelles with a ring of light at the intake
+  and the nozzle, on smooth pylons; the cockpit and the core sit a little higher on their taller
+  backs, the pilot a little lower so the head stays inside the glass; the Light ring core becomes a
+  small upright ring of light behind the cockpit. A design saved before frames existed opens on the
+  Manta; Classic is one tap away.
+- **The pilot** (2026-12-17: "the lil dude in cockpit is the lowest point that needs to be
+  improved"), on every frame including the Classic: seated in a moulded seat with a headrest, a
+  warm dark suit with shoulder pads and a gold collar ring, arms to a small yoke, a cream helmet
+  with a mirrored gold visor and a thin line of light over its crown in the fire's colour. Fitted
+  to the glass: under a low canopy it is drawn smaller, so the helmet always stays inside.
 
 - **Reactors**: Twin side (as it was), One on top (a single bigger reactor on a pylon over the
   tail), Four (two low at the sides, two smaller ones high behind the cockpit). Each on a strut
   to the hull, each with its fan, its fire and the speed flames.
 - **Cockpit**: Dome (as it was), Racing canopy (long and low, drawn back), Twin bubbles (two
-  pilots side by side), Visor (a low wide wraparound band at the front).
+  pilots side by side), Visor (a low wide wraparound band at the front), and since 2026-12-17
+  ("this ship works without bubble and dude. Just clean. Or with a bubble that is opaque"): Clean
+  (no cockpit, no pilot) and Pearl dome (a long low opaque canopy in pearl-sheened champagne, no
+  pilot showing).
+- **Glass** (2026-12-17, "the cockpit glass goes too much forward ... it can be moved back. But I also
+  want the option to just take it completely out, or to make it also chrome, or just to color like
+  the rest of the car"): the racing canopy on Manta and Dart now sits further back and shorter,
+  on the hull. A **Glass** row for the open cockpits: **Clear** (the default, as it was, pilot
+  showing), **Chrome glass** (mirrored, no pilot) and **Body colour** (the hull's own paint, no pilot).
+  Hidden for Clean and Pearl; Clean is the "take it out" choice.
 - **Core**: None, Light ring (round the hull's waist), Orb (a glowing sphere in a glass shell on a
   cradle behind the cockpit), Crystal (a slowly turning crystal there).
 - They match by construction: every part takes the hull's paint (chrome, gold, rust, red or your
   own colour) and the core glows in the fire's colour, changing with it.
+
+## Neon (2026-12-17)
+
+Asked: "then improve the cars with neons", and "show car ships before and after so we can also go
+back if needed". A **Neon** row for the car (Garage and Drive's menu; `Design.neon`,
+components/drive/neon.ts): **Gold** (the default), **Magenta**, **Cyan**, **Violet** and **Off**.
+Off is the cars exactly as they were. On, every car body gets:
+
+- an underglow: a soft rounded pool of the neon on the road beneath it, wider and longer than the
+  car;
+- a neon rim: a thin bright line (about 3 cm) traced round every painted panel's silhouette. Glass,
+  wheels, lights and trim are left alone.
+
+The ship has no neon (its light lines already carry the fire's colour). The rivals keep their own
+look. Changing the neon, the frame or the tail in Drive's menu rebuilds the ride where it stands.
+
+## Default colour (2026-12-17)
+
+"The color by default should not be that red … something like a very dark metal color." A new
+**Dark metal** hull (a deep warm gunmetal, satin, light clear coat) leads the Hull row and is the
+default for a new design. Red and every other hull stay; a design already saved keeps its hull.
+

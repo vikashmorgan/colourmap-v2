@@ -29,11 +29,19 @@ import {
   DRIVE_MODES,
   type DriveMode,
   FIRES,
+  FRAMES,
+  type FrameId,
   GAUGES,
   type GaugeId,
+  GLASSES,
+  type GlassId,
   HULLS,
+  NEONS,
+  type NeonId,
   REACTORS,
   type ReactorId,
+  TAILS,
+  type TailId,
   WORLDS,
   type WorldId,
 } from '@/lib/art/drive-design';
@@ -512,8 +520,30 @@ export default function DriveMenu({
                   pick={(id) => set({ body: id as BodyId })}
                 />
               )}
+              {kind === 'car' && (
+                <Row
+                  label="Neon"
+                  items={NEONS}
+                  current={design.neon}
+                  pick={(id) => set({ neon: id as NeonId })}
+                />
+              )}
               {kind === 'ship' && (
                 <>
+                  <Row
+                    label="Frame"
+                    items={FRAMES}
+                    current={design.frame}
+                    pick={(id) => set({ frame: id as FrameId })}
+                  />
+                  {design.frame !== 'classic' && (
+                    <Row
+                      label="Tail"
+                      items={TAILS}
+                      current={design.tail}
+                      pick={(id) => set({ tail: id as TailId })}
+                    />
+                  )}
                   <Row
                     label="Reactors"
                     items={REACTORS}
@@ -526,6 +556,14 @@ export default function DriveMenu({
                     current={design.bubble}
                     pick={(id) => set({ bubble: id as BubbleId })}
                   />
+                  {design.bubble !== 'clean' && design.bubble !== 'pearl' && (
+                    <Row
+                      label="Glass"
+                      items={GLASSES}
+                      current={design.glass}
+                      pick={(id) => set({ glass: id as GlassId })}
+                    />
+                  )}
                   <Row
                     label="Core"
                     items={CORES}
