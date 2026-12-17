@@ -70,6 +70,7 @@ export const AREAS_2: Record<Branch, Area2[]> = {
         '/pandas',
         '/llms',
         '/ml-business',
+        '/llm-fundamentals',
         '/dreams-in-action',
         '/coding',
         '/git',
