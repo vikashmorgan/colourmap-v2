@@ -8,10 +8,7 @@
     ]
   },
   "rise": {
-    "waves": [
-      { "amp": 7, "period": 2000, "phase": 1.1 },
-      { "amp": 2, "period": 500 }
-    ],
+    "waves": [{ "amp": 7, "period": 2000, "phase": 1.1 }, { "amp": 2, "period": 500 }],
     "bumps": [
       { "at": 1400, "height": 14, "width": 500 },
       { "at": 4600, "height": -10, "width": 380 }

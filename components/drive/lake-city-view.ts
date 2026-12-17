@@ -8,9 +8,9 @@
 import * as THREE from 'three';
 import {
   LAKE_CITY,
-  LIFE,
   type LakeTower,
   type LakeWorks,
+  LIFE,
   lakePipes,
   lakeTowers,
   lakeWorks,
@@ -383,14 +383,7 @@ type Dim = (c: V3, x?: number) => V3;
 
 /** A flare of fire on the tallest chimney: a hot core at its lip and two crossed tongues of flame
  * rising, gone by their tip (additive, into the haze). */
-function flare(
-  f: LakeWorks,
-  P: P3,
-  H: (h: number) => number,
-  dim: Dim,
-  lit: Mesh,
-  glow: Mesh,
-) {
+function flare(f: LakeWorks, P: P3, H: (h: number) => number, dim: Dim, lit: Mesh, glow: Mesh) {
   const st = f.stacks.reduce((x, y) => (y.h > x.h ? y : x));
   const top = WORKS.DECK + st.h;
   const off: V3 = [0, 0, 0];
