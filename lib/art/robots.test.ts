@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  PIT_ASIDE,
+  PIT_LEAVE,
+  pitPose,
   ROBOT_BUILDS,
   ROBOT_CLOTHS,
   ROBOT_CRESTS,
@@ -78,5 +81,34 @@ describe('walkPose', () => {
       expect(w.kneeR).toBeGreaterThanOrEqual(0);
       expect(w.kneeL).toBeLessThanOrEqual(0.7);
     }
+  });
+});
+
+describe('pitPose', () => {
+  it('rolls round the ship on an oval while waiting', () => {
+    for (let t = 0; t < 12; t += 0.7) {
+      const p = pitPose(t, null, 3, 4);
+      expect((p.x / 3) ** 2 + (p.z / 4) ** 2).toBeCloseTo(1);
+      expect(p.walk).toBe(1);
+      expect(p.wave).toBe(0);
+    }
+  });
+
+  it('faces the way it rolls', () => {
+    const a = pitPose(1, null, 3, 4);
+    const b = pitPose(1.01, null, 3, 4);
+    const dir = Math.atan2(b.x - a.x, b.z - a.z);
+    expect(Math.abs(Math.atan2(Math.sin(dir - a.yaw), Math.cos(dir - a.yaw)))).toBeLessThan(0.05);
+  });
+
+  it('rolls aside when the lights start, then stops, faces the ship and waves', () => {
+    const mid = pitPose(5.5, 5, 3, 4);
+    expect(mid.walk).toBeGreaterThan(0);
+    const done = pitPose(5 + PIT_LEAVE + 1, 5, 3, 4);
+    expect(done.x).toBeCloseTo(3 + PIT_ASIDE);
+    expect(done.z).toBeCloseTo(0);
+    expect(done.walk).toBe(0);
+    expect(done.wave).toBe(1);
+    expect(done.yaw).toBeCloseTo(-Math.PI / 2);
   });
 });

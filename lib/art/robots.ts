@@ -285,3 +285,54 @@ export function walkPose(p: number, w: number): WalkPose {
     sway: k * 0.04 * s,
   };
 }
+
+/**
+ * The pit robot at the start of a race (2026-12-17: "I want him to be around ship at start of
+ * races before race begins"). In the ship's own frame (x to its right, z forward, origin at its
+ * middle): it rolls round the ship on an oval while the intro runs; when the countdown starts
+ * (leftAt) it rolls out to the right of the grid, turns to face the ship and waves it off.
+ */
+export interface PitPose {
+  x: number;
+  z: number;
+  /** Which way it faces: 0 is the ship's forward, π/2 its right. */
+  yaw: number;
+  /** 0 still, 1 rolling. */
+  walk: number;
+  /** 0 arm down, 1 arm up waving. */
+  wave: number;
+}
+
+/** How fast it laps the ship (rad/s), and how long it takes to roll out of the way (s). */
+export const PIT_LAP = 0.6;
+export const PIT_LEAVE = 1.4;
+/** How far beyond the ship's side it waits (m). */
+export const PIT_ASIDE = 2.6;
+
+export function pitPose(t: number, leftAt: number | null, rx: number, rz: number): PitPose {
+  const orbit = (time: number) => {
+    const a = time * PIT_LAP;
+    return { x: Math.cos(a) * rx, z: Math.sin(a) * rz, a };
+  };
+  // Facing along the oval's tangent, the way it rolls.
+  const tangent = (a: number) => Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz);
+  if (leftAt === null || t < leftAt) {
+    const o = orbit(t);
+    return { x: o.x, z: o.z, yaw: tangent(o.a), walk: 1, wave: 0 };
+  }
+  const from = orbit(leftAt);
+  const to = { x: rx + PIT_ASIDE, z: 0 };
+  const k = Math.min(1, (t - leftAt) / PIT_LEAVE);
+  const e = k * k * (3 - 2 * k);
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const moving = k < 1 && Math.hypot(dx, dz) > 1e-6;
+  return {
+    x: from.x + dx * e,
+    z: from.z + dz * e,
+    // Heads for its spot, then turns to face the ship (to its left, −x).
+    yaw: moving && k < 0.8 ? Math.atan2(dx, dz) : -Math.PI / 2,
+    walk: moving ? 1 - e : 0,
+    wave: k < 1 ? e : 1,
+  };
+}

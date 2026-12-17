@@ -2,7 +2,7 @@
 
 The robots who will live in the Garage and, later, be the characters you play and fight in
 Drive's walking mode. Choices are in `lib/art/robots.ts`; meshes are in
-`components/drive/robots.ts`. Not yet shown on any route.
+`components/drive/robots.ts`. Shown at the start of races (below).
 
 ## Why
 
@@ -66,9 +66,23 @@ pose maths is `walkPose`, tested without a renderer.
   the ground; four arms add meshes over two; every crest adds to the head.
 - Textures are made in the browser only; in tests the materials fall back to plain colours.
 
+## At the start of a race
+
+2026-12-17, his pick (Spindle, the one-wheeler with the fin and fire goggles): "This one is
+fantastic. I want him to be around ship at start of races before race begins."
+
+- While the race intro runs (flyover, crane, "click to start"), Spindle rolls round your vehicle on
+  the grid on an oval clear of it, wheel turning, facing the way it rolls.
+- When the lights start, it rolls out to the side of your vehicle (1.4 s), stops, turns to face it
+  and waves it off with one arm.
+- It stays where the grid was, so you leave it behind; it is gone once the intro ends (GO has shown)
+  and is never drawn in the menus' preview. Restarts bring it back.
+- Pure path: `pitPose` (lib/art/robots.ts). Drawn by `PitRobot` (components/drive/pit-robot.ts),
+  started from the engine's `startIntro`.
+
 ## Next (not built)
 
-- He picks his favourites; they walk around the ship in the Garage (`/geometry-field/garage`).
+- More of his favourites walk around the ship in the Garage (`/geometry-field/garage`).
 - Then they become playable in the RPG mode.
 
 ## Roster vision (later, not built)

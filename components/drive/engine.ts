@@ -267,6 +267,7 @@ import { buildLakeView, type LakeView } from './lake-view';
 import { type AttackHud, type Marker, MarsRun, type MarsWhere, type MissionHud } from './mars-run';
 import { buildMarsView, type MarsView } from './mars-view';
 import { buildNeonRain, type NeonRain } from './neon-rain-view';
+import { PitRobot } from './pit-robot';
 import { buildSaltView, type SaltView } from './salt-view';
 import { ShiftRings } from './shift-rings';
 import { makeStageFire } from './stage-fire';
@@ -770,6 +771,8 @@ export class DriveEngine {
   private lastIntro = '';
   /** The start gantry over the line on every road: two posts, a bar, three lamps. */
   private gantry = new THREE.Group();
+  /** Spindle, rolling round you on the grid during the intro (docs/specs/drive-robots.md). */
+  private pit = new PitRobot();
   /** The start's stage fire, on the gantry; its clock runs from the click (-1000 before). */
   private stage = makeStageFire();
   private stageNow = -1000;
@@ -1009,6 +1012,7 @@ export class DriveEngine {
     this.scene.add(this.sun, this.sun.target, this.hemi, this.carLight);
     this.buildGantry();
     this.scene.add(this.gantry);
+    this.scene.add(this.pit.group);
     this.scene.add(this.puffs.points);
     this.scene.add(this.arsenalView.group);
     this.scene.add(this.sparks.points);
@@ -2331,6 +2335,46 @@ export class DriveEngine {
     this.intro = newIntro(skipFly);
     this.stageNow = -1000;
     this.lastIntro = '';
+    this.startPit();
+  }
+
+  /** Sets the pit robot rolling round the vehicle where it stands on the grid. */
+  private startPit() {
+    const vv = this.vehicleView;
+    // Not gated on preview: the menu's preview is switched off just after the race starts.
+    if (!vv) return this.pit.stop();
+    // The vehicle's own size, measured unturned, so the robot circles clear of it.
+    const g = vv.group;
+    const pos = g.position.clone();
+    const rot = g.rotation.clone();
+    g.position.set(0, 0, 0);
+    g.rotation.set(0, 0, 0);
+    g.updateMatrixWorld(true);
+    // Solid parts only: fire, glow and trails would stretch the box far past the body.
+    const box = new THREE.Box3();
+    const part = new THREE.Box3();
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !o.visible) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (mats.some((x) => x.transparent || x.blending !== THREE.NormalBlending)) return;
+      m.geometry.computeBoundingBox();
+      if (!m.geometry.boundingBox) return;
+      box.union(part.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld));
+    });
+    g.position.copy(pos);
+    g.rotation.copy(rot);
+    g.updateMatrixWorld(true);
+    const v = this.vehicle;
+    const mid = (box.min.z + box.max.z) / 2;
+    this.pit.start({
+      x: v.x + Math.cos(v.h) * mid,
+      y: v.y + Math.sin(v.h) * mid,
+      ground: v.z - VEHICLES[v.kind].hover,
+      h: v.h,
+      halfW: (box.max.x - box.min.x) / 2,
+      halfL: (box.max.z - box.min.z) / 2,
+    });
   }
 
   /** Any key during the flyover: straight to the grid. */
@@ -2433,6 +2477,7 @@ export class DriveEngine {
     this.obstaclesView.dispose();
     this.blastFlash.dispose();
     for (const rv of this.rivals) rv.view.dispose();
+    this.pit.dispose();
     disposeGroup(this.scene);
     this.env?.dispose();
     this.composer.dispose();
@@ -2825,6 +2870,12 @@ export class DriveEngine {
         this.design.flames ? speedFlame(speed, spec.vTop) : 0,
       );
     }
+    // The pit robot, while the intro runs; gone once the race is on.
+    const ic = this.intro;
+    if (ic && !this.preview)
+      this.pit.update(dt, ic.launchedAt === null ? null : ic.t - ic.launchedAt, ox, oy);
+    else if (!ic) this.pit.stop();
+    else this.pit.group.visible = false;
     for (const rv of this.rivals) {
       const g = rv.view.group;
       const rs = speedOf(rv.v);
