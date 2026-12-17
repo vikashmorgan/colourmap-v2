@@ -8,7 +8,9 @@ import {
   DEFAULT_DESIGN,
   DESIGN_KEY,
   FIRES,
+  FRAMES,
   fireById,
+  GLASSES,
   HOVER_BODIES,
   HULLS,
   hullById,
@@ -22,6 +24,7 @@ import {
   saveBest,
   saveDesign,
   shipParts,
+  TAILS,
   tierOf,
   WORLDS,
 } from './drive-design';
@@ -36,7 +39,7 @@ function memory(): Store & { data: Map<string, string> } {
 }
 
 describe('worlds', () => {
-  it('lists the worlds on keys 1 to 9 and 0, the racing tracks first; Fiji, newest, has no key yet', () => {
+  it('lists the worlds on keys 1 to 9 and 0, the racing tracks first; Fiji, Nova City: no key', () => {
     expect(WORLDS.map((w) => `${w.key} ${w.name} ${w.tier}`)).toEqual([
       '1 Golden Track race',
       '2 Chinatown Run race',
@@ -44,6 +47,7 @@ describe('worlds', () => {
       '4 Neon District race',
       '5 The Symphony dev',
       ' Fiji dev',
+      ' Nova City dev',
       '6 Canyon Race dev',
       '7 Sky Canyon dev',
       '8 Night Rain dev',
@@ -53,6 +57,7 @@ describe('worlds', () => {
     expect(tierOf('chinatown')).toBe('race');
     expect(tierOf('symphony')).toBe('dev');
     expect(tierOf('fiji')).toBe('dev');
+    expect(tierOf('nova')).toBe('dev');
   });
 });
 
@@ -79,8 +84,9 @@ describe('fires', () => {
 });
 
 describe('hulls', () => {
-  it('offers chrome, old chrome, gold, rust, red, leopard and your own paint', () => {
+  it('offers dark metal, chrome, old chrome, gold, rust, red, leopard and your own paint', () => {
     expect(HULLS.map((h) => h.name)).toEqual([
+      'Dark metal',
       'Chrome',
       'Old chrome',
       'Gold',
@@ -140,10 +146,46 @@ describe('bodies', () => {
 describe('ship parts', () => {
   it('offers reactors, cockpits and cores, and falls back on anything odd', () => {
     expect(REACTORS.map((r) => r.id)).toEqual(['side', 'top', 'quad']);
-    expect(BUBBLES.map((b) => b.id)).toEqual(['dome', 'racer', 'twin', 'visor']);
+    expect(BUBBLES.map((b) => b.id)).toEqual(['dome', 'racer', 'twin', 'visor', 'clean', 'pearl']);
     expect(CORES.map((c) => c.id)).toEqual(['none', 'ring', 'orb', 'crystal']);
     const d = parseDesign('{"reactors":"warp","bubble":"tank","core":"sun"}', IDS);
-    expect(shipParts(d)).toEqual({ reactors: 'side', bubble: 'dome', core: 'none' });
+    expect(shipParts(d)).toEqual({
+      frame: 'manta',
+      tail: 'twin',
+      glass: 'clear',
+      reactors: 'side',
+      bubble: 'dome',
+      core: 'none',
+    });
+  });
+
+  it('offers the new frames first and keeps the first ship as Classic (2026-12-17)', () => {
+    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'classic']);
+    expect(TAILS.map((t) => t.id)).toEqual(['twin', 'bridge', 'lean', 'arch', 'spine']);
+    expect(TAILS.find((t) => t.id === 'bridge')?.name).toBe('Spoiler');
+    expect(parseDesign('{"tail":"bridge"}', IDS).tail).toBe('bridge');
+    expect(parseDesign('{"tail":"kite"}', IDS).tail).toBe('twin');
+    // The default hull is a very dark metal (2026-12-17); red stays a choice.
+    expect(DEFAULT_DESIGN.hull).toBe('darkMetal');
+    expect(GLASSES.map((g) => g.id)).toEqual(['clear', 'chrome', 'body']);
+    // Each Garage button needs a name of its own: the glass is not named like a hull.
+    const hullNames = HULLS.map((h) => h.name);
+    expect(GLASSES.filter((g) => hullNames.includes(g.name))).toEqual([]);
+    expect(parseDesign('{"glass":"body"}', IDS).glass).toBe('body');
+    expect(parseDesign('{"glass":"ice"}', IDS).glass).toBe('clear');
+    expect(hullById('darkMetal').metalness).toBeGreaterThan(0.5);
+    expect(parseDesign('{"hull":"red"}', IDS).hull).toBe('red');
+    // The cars' neon: gold by default, Off keeps the old look, anything odd falls back.
+    expect(DEFAULT_DESIGN.neon).toBe('gold');
+    expect(parseDesign('{"neon":"off"}', IDS).neon).toBe('off');
+    expect(parseDesign('{"neon":"lime"}', IDS).neon).toBe('gold');
+    expect(DEFAULT_DESIGN.frame).toBe('manta');
+    expect(parseDesign('{"frame":"classic"}', IDS).frame).toBe('classic');
+    // The Halo was dropped the same day ("takes space for viewer"): a saved Halo opens on the Manta.
+    expect(parseDesign('{"frame":"halo"}', IDS).frame).toBe('manta');
+    expect(parseDesign('{"frame":"brick"}', IDS).frame).toBe('manta');
+    // A design saved before frames existed gets the new default.
+    expect(parseDesign('{"reactors":"quad"}', IDS).frame).toBe('manta');
   });
 });
 

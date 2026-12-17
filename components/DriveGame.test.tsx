@@ -33,6 +33,7 @@ const engine = {
 let hud: ((h: unknown) => void) | undefined;
 let intro: ((s: unknown) => void) | undefined;
 let finish: ((r: unknown) => void) | undefined;
+let cross: ((to: string) => void) | undefined;
 // A class (not an arrow), since the shell constructs it with `new`.
 vi.mock('@/components/drive/engine', () => ({
   DriveEngine: class {
@@ -42,9 +43,11 @@ vi.mock('@/components/drive/engine', () => ({
         onHud?: (h: unknown) => void;
         onIntro?: (s: unknown) => void;
         onFinish?: (r: unknown) => void;
+        onCross?: (to: string) => void;
       },
     ) {
       finish = o.onFinish;
+      cross = o.onCross;
       hud = o.onHud;
       intro = o.onIntro;
       // biome-ignore lint/correctness/noConstructorReturn: hands the shared mock to the shell.
@@ -181,6 +184,17 @@ describe('Drive', () => {
     expect(engine.fireAttack).toHaveBeenLastCalledWith('shark');
     fireEvent.keyDown(window, { key: 'Backspace' });
     expect(engine.startIntro).toHaveBeenLastCalledWith(true);
+  });
+
+  it("crosses into Nova City through the lake's far gate, as the ring would (2026-12-17)", () => {
+    window.history.replaceState(null, '', '/geometry-field/drive?world=chinatown');
+    render(<DriveGame />);
+    act(() => cross?.('nova'));
+    expect(engine.setWorld).toHaveBeenLastCalledWith('nova');
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Nova City' }).getAttribute('aria-current')).toBe(
+      'true',
+    );
   });
 
   it('turns the rear-view mirror on and off with R and the Mirror button (2026-12-05)', () => {

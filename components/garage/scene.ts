@@ -21,15 +21,23 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
-import { buildVehicle, type VehicleView } from '@/components/drive/vehicles';
+import {
+  buildVehicle,
+  fireMaterial,
+  glowSprite,
+  type VehicleView,
+} from '@/components/drive/vehicles';
 import { type Design, fireById, hullOf, shipParts } from '@/lib/art/drive-design';
 import {
   dragTurn,
+  framing,
   newTurntable,
   stepTurntable,
   TILT,
+  TORCHES,
   type Turntable,
   tiltBy,
+  torchFlame,
   ZOOM,
   zoomBy,
 } from '@/lib/art/garage';
@@ -109,11 +117,19 @@ export class GarageScene {
   private kind: VehicleKind;
   private tilt = TILT.start;
   private dist = ZOOM.start;
+  /** How much further back the camera stands so the ride fits a narrow screen. */
+  private distScale = 1;
   private raf = 0;
   private last = 0;
   private dragAt: { x: number; y: number; t: number } | null = null;
   /** Holding Rev: the flames and the fire at full, as at top speed. */
   private rev = 0;
+  /** The flamethrowers' flames: outer and inner cone of each torch. */
+  private torches: {
+    outer: THREE.ShaderMaterial;
+    inner: THREE.ShaderMaterial;
+    glow: THREE.Sprite;
+  }[] = [];
   private revving = false;
   private dots: THREE.Points;
 
@@ -140,6 +156,7 @@ export class GarageScene {
     this.buildMars();
     this.dots = this.floorDots();
     this.scene.add(this.dots);
+    this.buildTorches();
     this.scene.add(this.pivot);
     this.pivot.position.y = PLATFORM_H;
     this.setRide(design, kind);
@@ -370,6 +387,51 @@ export class GarageScene {
     this.scene.add(tank);
   }
 
+  /**
+   * The flamethrowers (lib/art/garage TORCHES): a squat dark-metal burner with a glowing gold ring
+   * at its mouth, and a flame in the ride's fire colours, two cones, the inner one hotter.
+   */
+  private buildTorches() {
+    const metal = new THREE.MeshStandardMaterial({
+      color: 0x2a2521,
+      metalness: 0.85,
+      roughness: 0.35,
+    });
+    const ring = new THREE.MeshBasicMaterial({ color: GOLD, toneMapped: false });
+    TORCHES.angles.forEach((deg, i) => {
+      const a = (deg * Math.PI) / 180;
+      const torch = new THREE.Group();
+      torch.name = 'garage-torch';
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.36, 20), metal);
+      base.position.y = 0.18;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 0.5, 18), metal);
+      neck.position.y = 0.61;
+      const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 28), ring);
+      mouth.rotation.x = Math.PI / 2;
+      mouth.position.y = 0.86;
+      const foot = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.018, 6, 36), ring);
+      foot.rotation.x = Math.PI / 2;
+      foot.position.y = 0.36;
+      torch.add(base, neck, mouth, foot);
+      const flame = (r: number, seed: number) => {
+        const m = fireMaterial(fireById(this.design.fire), seed);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, 1, 22, 8, true), m);
+        // The cone's own frame runs -0.5..0.5; the shader stretches it up from the mouth.
+        cone.position.y = 0.86;
+        cone.renderOrder = 2;
+        torch.add(cone);
+        return m;
+      };
+      const glow = glowSprite(new THREE.Color(...fireById(this.design.fire).stops[1]), 1.4, 0.4);
+      glow.position.y = 1.0;
+      torch.add(glow);
+      this.torches.push({ outer: flame(0.28, i * 1.3), inner: flame(0.13, i * 1.3 + 7), glow });
+      torch.scale.setScalar(1.25);
+      torch.position.set(Math.sin(a) * TORCHES.radius, 0, Math.cos(a) * TORCHES.radius);
+      this.scene.add(torch);
+    });
+  }
+
   /** Rings of gold dots on the floor round the platform, softly breathing. */
   private floorDots(): THREE.Points {
     const pos: number[] = [];
@@ -401,6 +463,14 @@ export class GarageScene {
   setRide(design: Design, kind: VehicleKind = design.vehicle.salt) {
     this.design = design;
     this.kind = kind;
+    // The flamethrowers burn in the ride's fire colours.
+    const stops = fireById(design.fire).stops;
+    for (const tc of this.torches)
+      for (const m of [tc.outer, tc.inner])
+        ['uS0', 'uS1', 'uS2'].forEach((u, k) => {
+          (m.uniforms[u].value as THREE.Color).setRGB(...stops[k]);
+        });
+    for (const tc of this.torches) tc.glow.material.color.setRGB(...stops[1]);
     if (this.view) {
       this.pivot.remove(this.view.group);
       this.view.dispose();
@@ -412,6 +482,7 @@ export class GarageScene {
       this.env,
       design.body,
       shipParts(design),
+      design.neon,
     );
     view.group.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;
@@ -428,12 +499,20 @@ export class GarageScene {
     this.revving = on;
   }
 
-  resize(w: number, h: number) {
+  /**
+   * `cover`: the pixels at the bottom under the build panel, `top`: those kept for the title; the
+   * ride is framed between them.
+   */
+  resize(w: number, h: number, cover = 0, top = 0) {
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.camera.aspect = w / Math.max(1, h);
-    // Narrow screens step back so the whole ride fits.
-    this.camera.fov = this.camera.aspect < 1 ? 50 : 36;
+    // Narrow screens step back so the whole ride fits, and lift it clear of the panel.
+    const f = framing(w, h, cover, top);
+    this.camera.fov = f.fov;
+    this.distScale = f.distScale;
+    if (f.shiftY > 0) this.camera.setViewOffset(w, h, 0, f.shiftY, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
 
@@ -487,12 +566,25 @@ export class GarageScene {
       const flame = this.design.flames ? this.rev : 0;
       this.view.update(v, t, dt, 0.6 + 0.9 * this.rev, 0.15 + 0.85 * this.rev, flame);
     }
+    this.torches.forEach((tc, i) => {
+      const f = torchFlame(this.rev, t, i);
+      tc.glow.scale.setScalar(1.2 + 2.4 * this.rev + 0.15 * (f.len - 0.55));
+      tc.glow.material.opacity = 0.35 + 0.5 * this.rev;
+      for (const [m, k] of [
+        [tc.outer, 1],
+        [tc.inner, 0.62],
+      ] as const) {
+        m.uniforms.uTime.value = t;
+        m.uniforms.uLenK.value = f.len * k;
+        m.uniforms.uPower.value = f.power * (k === 1 ? 0.8 : 1.3);
+      }
+    });
     (this.dots.material as THREE.PointsMaterial).opacity = 0.65 + 0.25 * Math.sin(t * 1.3);
     const target = new THREE.Vector3(0, 1.0, 0);
     this.camera.position.set(
       0,
-      target.y + Math.sin(this.tilt) * this.dist,
-      Math.cos(this.tilt) * this.dist,
+      target.y + Math.sin(this.tilt) * this.dist * this.distScale,
+      Math.cos(this.tilt) * this.dist * this.distScale,
     );
     this.camera.lookAt(target);
     this.composer.render(dt);

@@ -41,12 +41,12 @@ describe('ZoneTitle (Undertown, 2026-11-23)', () => {
     expect(screen.getByTestId('zone-title')).toBeTruthy();
   });
 
-  it('names the lake, then Water City the moment it is found (2026-11-25)', () => {
+  it('names the lake, then the city across it, Nova City, the moment it is found (2026-12-17)', () => {
     const { rerender } = render(<ZoneTitle zone={null} />);
     rerender(<ZoneTitle zone="lake" />);
     expect(screen.getByTestId('zone-title').textContent).toContain('The Lake');
     fade();
     rerender(<ZoneTitle zone="water-city" />);
-    expect(screen.getByTestId('zone-title').textContent).toContain('Water City');
+    expect(screen.getByTestId('zone-title').textContent).toContain('Nova City');
   });
 });

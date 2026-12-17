@@ -30,6 +30,7 @@ export const WORLD_GATES: Record<WorldId, readonly GateStyle[]> = {
   sky: ['glow', 'halo', 'fire'],
   symphony: ['halo', 'glow', 'chrome'],
   fiji: ['halo', 'fabric', 'glow'],
+  nova: ['glow', 'halo', 'rust'],
 };
 
 /** Where a road's gates stand: s = offset + k × every (k from 0, or from 1 when offset is 0), up

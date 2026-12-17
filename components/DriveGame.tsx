@@ -201,6 +201,10 @@ export default function DriveGame() {
     [pushControls, dress],
   );
 
+  // The engine's own crossings (the lake's far gate into Nova City) change the world as the ring does.
+  const chooseRef = useRef(chooseWorld);
+  chooseRef.current = chooseWorld;
+
   const changeSound = useCallback((p: SoundPrefs) => {
     setSound(p);
     saveSoundPrefs(storage(), p);
@@ -280,6 +284,7 @@ export default function DriveGame() {
           driveSound.finish(r);
         },
         onRadio: setRadio,
+        onCross: (id) => chooseRef.current(id),
         onMarker: (m) => placeMarker(markerRef.current, m),
         onFrame: (dt) => {
           const sp = spaceRef.current;
