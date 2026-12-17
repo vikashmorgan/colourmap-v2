@@ -134,6 +134,8 @@ Esc goes back one step; in a race it pauses.
 3. **The grid:** the six racers in their slots, two by three, engines idling, fires breathing, a
 
    gantry of lights over the line in the track's colour. Each rival's name floats once over it.
+   Spindle, the one-wheeled pit robot, rolls round your vehicle until the lights start, then rolls
+   aside and waves you off (docs/specs/drive-robots.md, "At the start of a race").
 
 4. **Click to start:** a soft pulse under the gantry. Any click or key.
 
