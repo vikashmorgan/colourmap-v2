@@ -10,6 +10,19 @@ export type RobotFinish = 'rust' | 'chrome' | 'oldChrome' | 'paintedRust';
 export type RobotEyes = 'fire' | 'blackGlass' | 'chrome' | 'glass';
 export type RobotCloth = 'scarf' | 'longScarf' | 'poncho' | 'hood' | 'none';
 export type RobotBuild = 'slim' | 'stocky' | 'small';
+/** What sits on top of the head. */
+export type RobotCrest =
+  | 'none'
+  | 'horns'
+  | 'antenna'
+  | 'twinAntennas'
+  | 'coil'
+  | 'dish'
+  | 'fin'
+  | 'tripleFin'
+  | 'comb';
+/** Two legs; one wheel in a fork, rolling; or a reactor underneath, hovering just above the ground. */
+export type RobotLocomotion = 'legs' | 'wheel' | 'hover';
 
 export interface RobotSpec {
   id: string;
@@ -23,6 +36,10 @@ export interface RobotSpec {
   /** The paint left on the plates, for the painted-rust finish. */
   paint?: string;
   build: RobotBuild;
+  crest: RobotCrest;
+  locomotion: RobotLocomotion;
+  /** Two arms, or four: a second, smaller pair below the first. */
+  arms: 2 | 4;
 }
 
 export const ROBOT_HEADS: readonly RobotHead[] = ['dome', 'box', 'lantern', 'stove'];
@@ -35,6 +52,17 @@ export const ROBOT_FINISHES: readonly RobotFinish[] = [
 export const ROBOT_EYES: readonly RobotEyes[] = ['fire', 'blackGlass', 'chrome', 'glass'];
 export const ROBOT_CLOTHS: readonly RobotCloth[] = ['scarf', 'longScarf', 'poncho', 'hood', 'none'];
 export const ROBOT_BUILDS: readonly RobotBuild[] = ['slim', 'stocky', 'small'];
+export const ROBOT_CRESTS: readonly RobotCrest[] = [
+  'none',
+  'horns',
+  'antenna',
+  'twinAntennas',
+  'coil',
+  'dish',
+  'fin',
+  'tripleFin',
+  'comb',
+];
 
 export const ROBOTS: RobotSpec[] = [
   {
@@ -46,6 +74,9 @@ export const ROBOTS: RobotSpec[] = [
     cloth: 'scarf',
     clothColour: '#8c2a1c',
     build: 'slim',
+    crest: 'horns',
+    locomotion: 'legs',
+    arms: 2,
   },
   {
     id: 'lumen',
@@ -56,6 +87,9 @@ export const ROBOTS: RobotSpec[] = [
     cloth: 'longScarf',
     clothColour: '#c48a2c',
     build: 'slim',
+    crest: 'none',
+    locomotion: 'legs',
+    arms: 2,
   },
   {
     id: 'moth',
@@ -67,6 +101,9 @@ export const ROBOTS: RobotSpec[] = [
     cloth: 'longScarf',
     clothColour: '#6e1f24',
     build: 'slim',
+    crest: 'none',
+    locomotion: 'legs',
+    arms: 2,
   },
   {
     id: 'cinder',
@@ -77,6 +114,9 @@ export const ROBOTS: RobotSpec[] = [
     cloth: 'poncho',
     clothColour: '#a8501e',
     build: 'stocky',
+    crest: 'antenna',
+    locomotion: 'legs',
+    arms: 2,
   },
   {
     id: 'hollow',
@@ -87,6 +127,9 @@ export const ROBOTS: RobotSpec[] = [
     cloth: 'hood',
     clothColour: '#7a5434',
     build: 'stocky',
+    crest: 'none',
+    locomotion: 'legs',
+    arms: 2,
   },
   {
     id: 'wick',
@@ -98,8 +141,92 @@ export const ROBOTS: RobotSpec[] = [
     cloth: 'scarf',
     clothColour: '#d4a03c',
     build: 'small',
+    crest: 'antenna',
+    locomotion: 'legs',
+    arms: 2,
+  },
+  {
+    id: 'spindle',
+    name: 'Spindle',
+    head: 'dome',
+    finish: 'oldChrome',
+    eyes: 'fire',
+    cloth: 'longScarf',
+    clothColour: '#b8401c',
+    build: 'slim',
+    crest: 'fin',
+    locomotion: 'wheel',
+    arms: 2,
+  },
+  {
+    id: 'brute',
+    name: 'Brute',
+    head: 'box',
+    finish: 'rust',
+    eyes: 'blackGlass',
+    cloth: 'none',
+    clothColour: '#7a3a1c',
+    build: 'stocky',
+    crest: 'tripleFin',
+    locomotion: 'legs',
+    arms: 4,
+  },
+  {
+    id: 'tumble',
+    name: 'Tumble',
+    head: 'lantern',
+    finish: 'chrome',
+    eyes: 'fire',
+    cloth: 'scarf',
+    clothColour: '#9c2a1c',
+    build: 'small',
+    crest: 'coil',
+    locomotion: 'wheel',
+    arms: 2,
+  },
+  {
+    id: 'warden',
+    name: 'Warden',
+    head: 'stove',
+    finish: 'paintedRust',
+    paint: '#8c6a30',
+    eyes: 'chrome',
+    cloth: 'scarf',
+    clothColour: '#5e2a18',
+    build: 'slim',
+    crest: 'comb',
+    locomotion: 'legs',
+    arms: 4,
+  },
+  {
+    id: 'orbit',
+    name: 'Orbit',
+    head: 'dome',
+    finish: 'chrome',
+    eyes: 'glass',
+    cloth: 'scarf',
+    clothColour: '#c46a24',
+    build: 'small',
+    crest: 'dish',
+    locomotion: 'hover',
+    arms: 2,
+  },
+  {
+    id: 'beacon',
+    name: 'Beacon',
+    head: 'lantern',
+    finish: 'rust',
+    eyes: 'fire',
+    cloth: 'none',
+    clothColour: '#7a3a1c',
+    build: 'slim',
+    crest: 'twinAntennas',
+    locomotion: 'hover',
+    arms: 4,
   },
 ];
+
+export const ROBOT_LOCOMOTIONS: readonly RobotLocomotion[] = ['legs', 'wheel', 'hover'];
 
 export function robotById(id: string): RobotSpec {
   return ROBOTS.find((r) => r.id === id) ?? ROBOTS[0];

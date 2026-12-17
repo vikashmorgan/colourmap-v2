@@ -29,9 +29,20 @@ Each robot mixes:
 - **Cloth**: scarf, long scarf, cape (poncho), hood with long open cloak, none. Cloth is woven,
   faded and stained, with a frayed hem.
 - **Build**: slim (1.7 m), stocky (1.6 m, broad), small (1.05 m).
+- **Crest** (on top of the head, any head): horns, antenna, twin antennas, spring coil, radar dish,
+  fin, triple fins, plate comb, or none.
+- **Locomotion**: two legs; one wheel (a spoked wheel in a fork with a mudguard; it turns when the
+  robot moves and the body leans in); or hover (a drone: a reactor pod with fire underneath,
+  floating just above the ground and bobbing; for now it moves like a walker; real flight later).
+- **Arms**: two, or four (a second, smaller pair lower on the barrel, held forward).
 
-The six: Rusk, Lumen, Moth, Cinder, Hollow, Wick (`ROBOTS`). Together they use every finish and
-every kind of eye.
+2026-12-17, his words: "some of their legs are like a wheel … some have like 4 arms … a variety of
+fins and antennas"; and "some that are like satellites … drones … that hover a bit above the ground
+… they just visually have like a little reactor below."
+
+The twelve (`ROBOTS`): Rusk, Lumen, Moth, Cinder, Hollow, Wick, Spindle and Tumble (one wheel),
+Brute and Warden (four arms), Orbit and Beacon (hovering; Beacon also four arms). Together they use
+every finish, kind of eye and locomotion.
 
 ### Look rules
 
@@ -51,6 +62,8 @@ pose maths is `walkPose`, tested without a renderer.
 - Every robot in `ROBOTS` builds, stands on the ground and fits in about its build's height.
 - Standing, the legs don't swing; walking, the hips swing opposite each other.
 - A robot without cloth has fewer meshes than the same robot dressed.
+- A one-wheeled robot's wheel turns only when it moves; a hovering robot's lowest point is above
+  the ground; four arms add meshes over two; every crest adds to the head.
 - Textures are made in the browser only; in tests the materials fall back to plain colours.
 
 ## Next (not built)

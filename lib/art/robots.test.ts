@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   ROBOT_BUILDS,
   ROBOT_CLOTHS,
+  ROBOT_CRESTS,
   ROBOT_EYES,
   ROBOT_FINISHES,
   ROBOT_HEADS,
+  ROBOT_LOCOMOTIONS,
   ROBOTS,
   robotById,
   robotProportions,
@@ -22,12 +24,20 @@ describe('ROBOTS', () => {
       expect(ROBOT_CLOTHS).toContain(r.cloth);
       expect(ROBOT_BUILDS).toContain(r.build);
       expect(r.clothColour).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(ROBOT_CRESTS).toContain(r.crest);
+      expect(ROBOT_LOCOMOTIONS).toContain(r.locomotion);
+      expect([2, 4]).toContain(r.arms);
     }
   });
 
   it('covers every finish and every kind of eye', () => {
     expect(new Set(ROBOTS.map((r) => r.finish))).toEqual(new Set(ROBOT_FINISHES));
     expect(new Set(ROBOTS.map((r) => r.eyes))).toEqual(new Set(ROBOT_EYES));
+  });
+
+  it('has walkers, one-wheelers, hovering drones and four-armed robots', () => {
+    expect(new Set(ROBOTS.map((r) => r.locomotion))).toEqual(new Set(ROBOT_LOCOMOTIONS));
+    expect(ROBOTS.some((r) => r.arms === 4)).toBe(true);
   });
 });
 

@@ -51,6 +51,62 @@ describe('buildRobot', () => {
   });
 });
 
+describe('locomotion and arms', () => {
+  const meshes = (g: THREE.Object3D) => {
+    let n = 0;
+    g.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) n++;
+    });
+    return n;
+  };
+  const base = ROBOTS[0];
+
+  it('turns the wheel when rolling and only then', () => {
+    const r = buildRobot({ ...base, locomotion: 'wheel' });
+    expect(r.wheel).not.toBeNull();
+    r.update(1, 0);
+    expect(r.wheel?.rotation.x).toBe(0);
+    r.update(1, 1);
+    expect(r.wheel?.rotation.x).not.toBe(0);
+    r.dispose();
+  });
+
+  it('floats a hovering robot above the ground', () => {
+    const r = buildRobot({ ...base, locomotion: 'hover' });
+    expect(r.wheel).toBeNull();
+    r.update(0, 0);
+    r.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(r.group);
+    expect(box.min.y).toBeGreaterThan(0);
+    r.dispose();
+  });
+
+  it('adds a second pair of arms', () => {
+    const two = buildRobot({ ...base, cloth: 'none', arms: 2 });
+    const four = buildRobot({ ...base, cloth: 'none', arms: 4 });
+    expect(meshes(four.group)).toBeGreaterThan(meshes(two.group));
+    two.dispose();
+    four.dispose();
+  });
+
+  it.each([
+    'horns',
+    'antenna',
+    'twinAntennas',
+    'coil',
+    'dish',
+    'fin',
+    'tripleFin',
+    'comb',
+  ] as const)('puts a %s on the head', (crest) => {
+    const bare = buildRobot({ ...base, crest: 'none' });
+    const topped = buildRobot({ ...base, crest });
+    expect(meshes(topped.joints.head)).toBeGreaterThan(meshes(bare.joints.head));
+    bare.dispose();
+    topped.dispose();
+  });
+});
+
 describe('fbm', () => {
   it('stays within 0..1 and wraps at the edges', () => {
     const n = fbm(32, 4, 3, 1);

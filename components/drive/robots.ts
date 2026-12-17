@@ -35,7 +35,9 @@ export interface RobotJoints {
 export interface RobotView {
   group: THREE.Group;
   joints: RobotJoints;
-  /** Poses the rig: walk 0 stands (a slow breath and head turn), 1 walks. */
+  /** The wheel of a one-wheeled robot, null otherwise. */
+  wheel: THREE.Group | null;
+  /** Poses the rig: walk 0 stands (a slow breath and head turn), 1 walks (or rolls, or glides). */
   update(t: number, walk: number): void;
   dispose(): void;
 }
@@ -696,15 +698,8 @@ function buildHead(
     }
     addEyes(0.056, 0.066, 0.175, 0.15);
     earDial(0.15, 0.15, 0.05);
-    // Two short horn plates at the crown.
-    for (const s of [-1, 1]) {
-      const horn = plate(0.07, 0.05, 0.02, mats.plate, 0.006);
-      horn.position.set(s * 0.08, 0.3, 0.02);
-      horn.rotation.set(-0.3, 0, s * -0.5);
-      head.add(horn);
-    }
   } else if (spec.head === 'box') {
-    // A chunky boxy head: bevelled block, face plate, grille mouth, a whip antenna.
+    // A chunky boxy head: bevelled block, face plate, grille mouth.
     const block = plate(0.26, 0.22, 0.22, mats.plate, 0.02);
     block.position.y = 0.15;
     head.add(block);
@@ -738,15 +733,6 @@ function buildHead(
     }
     addEyes(0.05, 0.06, 0.175, 0.165);
     earDial(0.14, 0.15, 0.045);
-    const mast = cyl(0.005, 0.008, 0.18, mats.copper, 8);
-    mast.position.set(0.09, 0.33, -0.04);
-    mast.rotation.z = -0.25;
-    head.add(mast);
-    const tip = new THREE.MeshBasicMaterial({ color: 0xffa040 });
-    glow.push(tip);
-    const bulb = ball(0.014, tip);
-    bulb.position.set(0.112, 0.418, -0.04);
-    head.add(bulb);
   } else if (spec.head === 'lantern') {
     // A tall lantern: a cylinder cage with a capped dome, one big eye in front.
     const body = cyl(0.12, 0.13, 0.2, mats.plate, 28);
@@ -756,9 +742,11 @@ function buildHead(
     cap.scale.y = 0.55;
     cap.position.y = 0.24;
     head.add(cap);
-    const finial = cyl(0.015, 0.03, 0.05, mats.copper, 12);
-    finial.position.y = 0.32;
-    head.add(finial);
+    if (spec.crest === 'none') {
+      const finial = cyl(0.015, 0.03, 0.05, mats.copper, 12);
+      finial.position.y = 0.32;
+      head.add(finial);
+    }
     const ringTop = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.012, 8, 32), mats.frame);
     ringTop.rotation.x = Math.PI / 2;
     ringTop.position.y = 0.24;
@@ -788,9 +776,11 @@ function buildHead(
     const top = cyl(0.12, 0.112, 0.03, mats.frame, 28);
     top.position.y = 0.32;
     head.add(top);
-    const vent = cyl(0.04, 0.05, 0.05, mats.copper, 12);
-    vent.position.set(0.03, 0.35, -0.02);
-    head.add(vent);
+    if (spec.crest === 'none') {
+      const vent = cyl(0.04, 0.05, 0.05, mats.copper, 12);
+      vent.position.set(0.03, 0.35, -0.02);
+      head.add(vent);
+    }
     const strap = new THREE.Mesh(
       new THREE.CylinderGeometry(0.128, 0.13, 0.05, 28, 1, true),
       mats.hose,
@@ -813,6 +803,173 @@ function buildHead(
       ),
     );
     earDial(0.13, 0.16, 0.04);
+  }
+  glow.push(...buildCrest(spec, head, mats, HEAD_TOP[spec.head]));
+  return glow;
+}
+
+/** The height of each head's crown, where a crest sits (head-local). */
+const HEAD_TOP: Record<RobotSpec['head'], number> = {
+  dome: 0.29,
+  box: 0.27,
+  lantern: 0.3,
+  stove: 0.335,
+};
+
+/** A swept fin, base along z on the crown, leaning back, tip up. */
+function fin(len: number, h: number, thick: number, mats: Mats) {
+  const s = new THREE.Shape();
+  s.moveTo(len * 0.5, 0);
+  s.quadraticCurveTo(len * 0.1, h * 0.35, -len * 0.45, h);
+  s.quadraticCurveTo(-len * 0.4, h * 0.45, -len * 0.5, 0);
+  s.lineTo(len * 0.5, 0);
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: thick,
+    bevelEnabled: true,
+    bevelSize: thick * 0.4,
+    bevelThickness: thick * 0.4,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  geo.translate(0, 0, -thick / 2);
+  geo.rotateY(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getZ(i) * 3 + 0.5, pos.getY(i) * 3);
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geo, mats.plate));
+  // A copper strip along the leading edge base and rivets along the root.
+  g.add(
+    rivetLine(
+      new THREE.Vector3(0, h * 0.08, len * 0.38),
+      new THREE.Vector3(0, h * 0.08, -len * 0.38),
+      5,
+      0.006,
+      new THREE.Vector3(1, 0, 0),
+      mats.rivet,
+    ),
+  );
+  return g;
+}
+
+/** An antenna mast with a glowing bulb; returns the bulb's material. */
+function mast(
+  h: number,
+  lean: number,
+  mats: Mats,
+  bulbColour: number,
+): { group: THREE.Group; glow: THREE.Material } {
+  const g = new THREE.Group();
+  const base = cyl(0.016, 0.022, 0.025, mats.frame, 10);
+  base.position.y = 0.012;
+  g.add(base);
+  const rod = cyl(0.004, 0.007, h, mats.copper, 8);
+  rod.position.y = h / 2 + 0.02;
+  g.add(rod);
+  for (let i = 1; i <= 2; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.0025, 6, 12), mats.frame);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.02 + (h * i) / 3;
+    g.add(ring);
+  }
+  const glow = new THREE.MeshBasicMaterial({ color: bulbColour });
+  const bulb = ball(0.016, glow);
+  bulb.position.y = h + 0.03;
+  g.add(bulb);
+  g.rotation.z = lean;
+  return { group: g, glow };
+}
+
+function buildCrest(spec: RobotSpec, head: THREE.Group, mats: Mats, top: number) {
+  const glow: THREE.Material[] = [];
+  const c = spec.crest;
+  const at = (o: THREE.Object3D, x: number, z: number, y = top) => {
+    o.position.set(x, y, z);
+    head.add(o);
+  };
+  if (c === 'horns') {
+    for (const s of [-1, 1]) {
+      const horn = plate(0.07, 0.05, 0.02, mats.plate, 0.006);
+      horn.rotation.set(-0.3, 0, s * -0.5);
+      at(horn, s * 0.08, 0.02, top + 0.01);
+    }
+  } else if (c === 'antenna') {
+    const m = mast(0.17, -0.25, mats, 0xffa040);
+    at(m.group, 0.07, -0.04, top - 0.01);
+    glow.push(m.glow);
+  } else if (c === 'twinAntennas') {
+    for (const s of [-1, 1]) {
+      const m = mast(0.13, s * -0.4, mats, s > 0 ? 0xff7a2a : 0xffc860);
+      at(m.group, s * 0.06, -0.02, top - 0.015);
+      glow.push(m.glow);
+    }
+  } else if (c === 'coil') {
+    // A spring antenna: a copper helix with a ball on top.
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 120; i++) {
+      const a = (i / 120) * Math.PI * 14;
+      const r = 0.018 * (1 - (i / 120) * 0.4);
+      pts.push(new THREE.Vector3(Math.cos(a) * r, (i / 120) * 0.15, Math.sin(a) * r));
+    }
+    const coil = new THREE.Group();
+    coil.add(
+      new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 240, 0.0035, 6),
+        mats.copper,
+      ),
+    );
+    const cap = cyl(0.022, 0.026, 0.02, mats.frame, 12);
+    coil.add(cap);
+    const g = new THREE.MeshBasicMaterial({ color: 0xff8a30 });
+    glow.push(g);
+    const tip = ball(0.02, g);
+    tip.position.y = 0.17;
+    coil.add(tip);
+    at(coil, 0, -0.01);
+  } else if (c === 'dish') {
+    // A small radar dish on a stalk, tipped forward.
+    const d = new THREE.Group();
+    const stalk = cyl(0.008, 0.012, 0.1, mats.frame, 8);
+    stalk.position.y = 0.05;
+    d.add(stalk);
+    const bowl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.32),
+      mats.plate,
+    );
+    bowl.material.side = THREE.DoubleSide;
+    bowl.rotation.x = Math.PI;
+    bowl.position.y = 0.13;
+    const dish = new THREE.Group();
+    dish.add(bowl);
+    const feed = cyl(0.003, 0.003, 0.05, mats.copper, 6);
+    feed.position.y = 0.1;
+    dish.add(feed);
+    const g = new THREE.MeshBasicMaterial({ color: 0xffb050 });
+    glow.push(g);
+    const lamp = ball(0.008, g);
+    lamp.position.y = 0.075;
+    dish.add(lamp);
+    dish.rotation.x = 0.5;
+    dish.position.y = 0;
+    d.add(dish);
+    at(d, 0.03, -0.03, top - 0.01);
+  } else if (c === 'fin') {
+    at(fin(0.28, 0.17, 0.016, mats), 0, -0.04, top - 0.025);
+  } else if (c === 'tripleFin') {
+    at(fin(0.24, 0.15, 0.014, mats), 0, -0.04, top - 0.025);
+    for (const s of [-1, 1]) {
+      const f = fin(0.17, 0.1, 0.012, mats);
+      f.rotation.z = s * -0.55;
+      at(f, s * 0.075, -0.02, top - 0.035);
+    }
+  } else if (c === 'comb') {
+    // A crest of overlapping plates, small at the brow, tall at the back.
+    for (let i = 0; i < 5; i++) {
+      const h = 0.04 + i * 0.012;
+      const p = plate(0.016, h, 0.05, mats.plate, 0.004);
+      p.rotation.x = -0.45;
+      at(p, 0, 0.07 - i * 0.04, top - 0.01 + h * 0.4 - i * 0.004);
+    }
   }
   return glow;
 }
@@ -1221,72 +1378,216 @@ export function buildRobot(spec: RobotSpec, env: THREE.Texture | null = null): R
   neck.add(head);
   const glow = buildHead(spec, head, mats, env);
   glow.push(gaugeMat);
+  const glowExtra: THREE.Material[] = [];
 
-  // Arms.
-  const shoulderL = new THREE.Group();
-  const shoulderR = new THREE.Group();
-  const elbowL = new THREE.Group();
-  const elbowR = new THREE.Group();
-  for (const [s, sh, el] of [
-    [1, shoulderL, elbowL],
-    [-1, shoulderR, elbowR],
-  ] as const) {
-    sh.position.set(s * P.shoulder, shoulderY, 0);
+  // Arms: one pair at the shoulders, and for four-armed robots a smaller pair below.
+  const arm = (side: 1 | -1, y: number, k: number, pad: boolean) => {
+    const sh = new THREE.Group();
+    const el = new THREE.Group();
+    const rr = r * k;
+    const len = armLen * k;
+    sh.position.set(side * (P.shoulder - (1 - k) * P.torso * 0.25), y, pad ? 0 : P.torso * 0.45);
     spine.add(sh);
-    sh.add(ball(r * 1.15, mats.frame));
-    // A pauldron: two stacked shell plates over the shoulder ball, riveted at the rim.
-    for (let k = 0; k < 2; k++) {
-      const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(r * (1.75 - k * 0.3), 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.42),
-        mats.plate,
+    sh.add(ball(rr * 1.15, mats.frame));
+    if (pad) {
+      // A pauldron: two stacked shell plates over the shoulder ball, riveted at the rim.
+      for (let i = 0; i < 2; i++) {
+        const shell = new THREE.Mesh(
+          new THREE.SphereGeometry(
+            rr * (1.75 - i * 0.3),
+            24,
+            10,
+            0,
+            Math.PI * 2,
+            0,
+            Math.PI * 0.42,
+          ),
+          mats.plate,
+        );
+        shell.material.side = THREE.DoubleSide;
+        shell.position.y = -rr * 0.1 + i * rr * 0.35;
+        shell.rotation.z = side * -0.35;
+        shell.scale.set(1.1, 0.75, 1);
+        sh.add(shell);
+      }
+      const padRivets = rivetRing(rr * 1.5, 7, rr * 0.11, mats.rivet);
+      padRivets.rotation.set(-Math.PI / 2, side * 0.35, 0);
+      padRivets.position.y = rr * 0.6;
+      sh.add(padRivets);
+    } else {
+      // A collar ring where the lower arm leaves the barrel.
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(rr * 1.3, rr * 0.3, 8, 18),
+        mats.copper,
       );
-      shell.material.side = THREE.DoubleSide;
-      shell.position.y = -r * 0.1 + k * r * 0.35;
-      shell.rotation.z = s * -0.35;
-      shell.scale.set(1.1, 0.75, 1);
-      sh.add(shell);
+      collar.rotation.y = Math.PI / 2;
+      sh.add(collar);
     }
-    const padRivets = rivetRing(r * 1.5, 7, r * 0.11, mats.rivet);
-    padRivets.rotation.set(-Math.PI / 2, s * 0.35, 0);
-    padRivets.position.y = r * 0.6;
-    sh.add(padRivets);
-    const upper = limb(armLen * 0.48, r, mats, false, true);
-    upper.rotation.z = s * 0.12;
+    const upper = limb(len * 0.48, rr, mats, false, true);
+    upper.rotation.z = side * (pad ? 0.12 : 0.6);
     sh.add(upper);
-    el.position.set(s * Math.sin(0.12) * armLen * 0.48, -armLen * 0.48, 0);
+    const splay = pad ? 0.12 : 0.6;
+    el.position.set(side * Math.sin(splay) * len * 0.48, -Math.cos(splay) * len * 0.48, 0);
     sh.add(el);
-    el.add(ball(r * 1.05, mats.frame));
-    const fore = limb(armLen * 0.44, r * 0.95, mats, true, true);
+    el.add(ball(rr * 1.05, mats.frame));
+    const fore = limb(len * 0.44, rr * 0.95, mats, true, true);
     el.add(fore);
-    const h = hand(r * 0.8, mats);
-    h.position.y = -armLen * 0.44;
+    const h = hand(rr * 0.8, mats);
+    h.position.y = -len * 0.44;
     el.add(h);
-  }
+    return { sh, el };
+  };
+  const upperL = arm(1, shoulderY, 1, true);
+  const upperR = arm(-1, shoulderY, 1, true);
+  const shoulderL = upperL.sh;
+  const shoulderR = upperR.sh;
+  const elbowL = upperL.el;
+  const elbowR = upperR.el;
+  const lowerArms =
+    spec.arms === 4
+      ? [arm(1, chestY - torsoH * 0.2, 0.78, false), arm(-1, chestY - torsoH * 0.2, 0.78, false)]
+      : [];
 
-  // Legs.
+  // Legs, or a wheel in a fork, or a hover reactor.
   const hipL = new THREE.Group();
   const hipR = new THREE.Group();
   const kneeL = new THREE.Group();
   const kneeR = new THREE.Group();
-  for (const [s, hp, kn] of [
-    [1, hipL, kneeL],
-    [-1, hipR, kneeR],
-  ] as const) {
-    hp.position.set(s * P.torso * 0.5, 0, 0);
-    hips.add(hp);
-    hp.add(ball(r * 1.3, mats.frame));
-    hp.add(limb(thigh, r * 1.2, mats, true, true));
-    kn.position.y = -thigh;
-    hp.add(kn);
-    const cap = ball(r * 1.3, mats.plate);
-    cap.scale.z = 0.7;
-    cap.position.z = r * 0.6;
-    kn.add(cap);
-    kn.add(ball(r * 1.1, mats.frame));
-    kn.add(limb(shin - r * 0.5, r * 1.15, mats, false, true));
-    const f = foot(r * 0.95, mats);
-    f.position.y = -shin + r * 0.5;
-    kn.add(f);
+  let wheel: THREE.Group | null = null;
+  let flame: THREE.Mesh | null = null;
+  if (spec.locomotion === 'legs') {
+    for (const [s, hp, kn] of [
+      [1, hipL, kneeL],
+      [-1, hipR, kneeR],
+    ] as const) {
+      hp.position.set(s * P.torso * 0.5, 0, 0);
+      hips.add(hp);
+      hp.add(ball(r * 1.3, mats.frame));
+      hp.add(limb(thigh, r * 1.2, mats, true, true));
+      kn.position.y = -thigh;
+      hp.add(kn);
+      const cap = ball(r * 1.3, mats.plate);
+      cap.scale.z = 0.7;
+      cap.position.z = r * 0.6;
+      kn.add(cap);
+      kn.add(ball(r * 1.1, mats.frame));
+      kn.add(limb(shin - r * 0.5, r * 1.15, mats, false, true));
+      const f = foot(r * 0.95, mats);
+      f.position.y = -shin + r * 0.5;
+      kn.add(f);
+    }
+  } else if (spec.locomotion === 'wheel') {
+    // One big wheel in a fork under the hips: tyre, riveted rim, spokes, hub.
+    const wr = legLen * 0.46;
+    const axleY = wr - hips.position.y;
+    const fork = new THREE.Group();
+    hips.add(fork);
+    for (const s of [-1, 1]) {
+      const strut = plate(r * 1.4, -axleY, r * 0.9, mats.plate, r * 0.2);
+      strut.position.set(s * (r * 2.4), axleY / 2, 0);
+      fork.add(strut);
+      const p = piston(-axleY * 0.8, r * 0.35, mats);
+      p.position.set(s * r * 2.4, -r, -r * 1.1);
+      fork.add(p);
+      const cap = cyl(r * 0.9, r * 0.9, r * 0.5, mats.copper, 16);
+      cap.rotation.z = Math.PI / 2;
+      cap.position.set(s * r * 3.2, axleY, 0);
+      fork.add(cap);
+    }
+    const mudguard = new THREE.Mesh(
+      new THREE.CylinderGeometry(
+        wr * 1.12,
+        wr * 1.12,
+        r * 3.6,
+        24,
+        1,
+        true,
+        Math.PI / 2 - 1.1,
+        2.2,
+      ),
+      mats.plate,
+    );
+    mudguard.material.side = THREE.DoubleSide;
+    // Laid on its side, the arc over the top of the wheel.
+    mudguard.rotation.z = Math.PI / 2;
+    mudguard.position.y = axleY;
+    fork.add(mudguard);
+    wheel = new THREE.Group();
+    wheel.position.y = axleY;
+    fork.add(wheel);
+    const tyre = new THREE.Mesh(
+      new THREE.TorusGeometry(wr * 0.86, wr * 0.15, 14, 40),
+      new THREE.MeshStandardMaterial({ color: 0x2a160c, roughness: 0.95 }),
+    );
+    tyre.rotation.y = Math.PI / 2;
+    wheel.add(tyre);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(wr * 0.7, wr * 0.05, 8, 40), mats.plate);
+    rim.rotation.y = Math.PI / 2;
+    wheel.add(rim);
+    for (let i = 0; i < 8; i++) {
+      const spoke = cyl(r * 0.2, r * 0.2, wr * 1.4, mats.copper, 6);
+      spoke.rotation.x = (i / 8) * Math.PI;
+      wheel.add(spoke);
+    }
+    const hub = cyl(r * 1.2, r * 1.2, r * 3, mats.frame, 16);
+    hub.rotation.z = Math.PI / 2;
+    wheel.add(hub);
+    const hr = rivetRing(r * 0.9, 6, r * 0.15, mats.rivet, r * 1.5);
+    hr.rotation.y = Math.PI / 2;
+    wheel.add(hr);
+  } else {
+    // Hover: a reactor pod under the hips, a ribbed nozzle, and fire pointing at the ground.
+    const pod = new THREE.Group();
+    hips.add(pod);
+    const bell = cyl(P.torso * 0.75, P.torso * 0.4, legLen * 0.28, mats.plate, 24);
+    bell.position.y = -legLen * 0.15;
+    pod.add(bell);
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(P.torso * (0.72 - i * 0.1), r * 0.3, 8, 24),
+        i % 2 ? mats.copper : mats.frame,
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -legLen * (0.06 + i * 0.08);
+      pod.add(ring);
+    }
+    const nozzle = cyl(P.torso * 0.3, P.torso * 0.42, legLen * 0.12, mats.dark, 20, true);
+    nozzle.material.side = THREE.DoubleSide;
+    nozzle.position.y = -legLen * 0.33;
+    pod.add(nozzle);
+    const core = new THREE.MeshBasicMaterial({ color: 0xffc060 });
+    glowExtra.push(core);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(P.torso * 0.32, 20), core);
+    disc.rotation.x = Math.PI / 2;
+    disc.position.y = -legLen * 0.3;
+    pod.add(disc);
+    const fireMat = new THREE.MeshBasicMaterial({
+      color: 0xff7a2a,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    glowExtra.push(fireMat);
+    flame = new THREE.Mesh(
+      new THREE.ConeGeometry(P.torso * 0.42, legLen * 0.24, 20, 1, true),
+      fireMat,
+    );
+    flame.rotation.x = Math.PI;
+    flame.position.y = -legLen * 0.5;
+    pod.add(flame);
+    // Small fins round the pod, as on a drone.
+    for (let i = 0; i < 4; i++) {
+      const f = plate(r * 0.4, legLen * 0.2, P.torso * 0.35, mats.plate, r * 0.1);
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      f.position.set(Math.cos(a) * P.torso * 0.7, -legLen * 0.22, Math.sin(a) * P.torso * 0.7);
+      f.rotation.y = -a;
+      pod.add(f);
+    }
+    const light = new THREE.PointLight(0xff8a3a, 0.6, 1.2, 2);
+    light.position.y = -legLen * 0.6;
+    pod.add(light);
+    hips.position.y = legLen * 0.75;
   }
 
   const joints: RobotJoints = {
@@ -1304,6 +1605,7 @@ export function buildRobot(spec: RobotSpec, env: THREE.Texture | null = null): R
     kneeR,
   };
   buildCloth(spec, joints, mats, neckR, P.shoulder, P.torso * 0.92);
+  glow.push(...glowExtra);
 
   group.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) {
@@ -1319,6 +1621,7 @@ export function buildRobot(spec: RobotSpec, env: THREE.Texture | null = null): R
   return {
     group,
     joints,
+    wheel,
     update(t: number, walk: number) {
       const pose = walkPose(t * 5, walk);
       hipL.rotation.x = -pose.hipL;
@@ -1329,8 +1632,27 @@ export function buildRobot(spec: RobotSpec, env: THREE.Texture | null = null): R
       shoulderR.rotation.x = pose.shoulderR;
       elbowL.rotation.x = pose.elbow;
       elbowR.rotation.x = pose.elbow;
-      hips.position.y = hipsY + pose.bob + (1 - walk) * 0.004 * Math.sin(t * 1.6);
-      spine.rotation.z = pose.sway;
+      // The lower pair swings against the upper.
+      lowerArms.forEach((a, i) => {
+        a.sh.rotation.x = -(i === 0 ? pose.shoulderL : pose.shoulderR) * 0.8;
+        a.el.rotation.x = pose.elbow - 0.9;
+      });
+      const breath = (1 - walk) * 0.004 * Math.sin(t * 1.6);
+      if (spec.locomotion === 'legs') {
+        hips.position.y = hipsY + pose.bob + breath;
+        spine.rotation.z = pose.sway;
+      } else if (spec.locomotion === 'wheel') {
+        // Rolls: the wheel turns with the pace, the body leans into it.
+        if (wheel) wheel.rotation.x = t * 6 * walk;
+        hips.rotation.x = 0.12 * walk;
+        hips.position.y = hipsY + breath;
+      } else {
+        // Hovers: a slow float, a little lean when moving, the fire flickering.
+        hips.position.y = hipsY + 0.03 * Math.sin(t * 2.2) + breath;
+        hips.rotation.x = 0.1 * walk;
+        spine.rotation.z = pose.sway * 0.5;
+        if (flame) flame.scale.set(1, 0.85 + 0.25 * Math.sin(t * 23) * Math.sin(t * 7), 1);
+      }
       head.rotation.y = (1 - walk) * 0.35 * Math.sin(t * 0.4);
       // Eyes and gauges breathe like embers.
       const k = 0.85 + 0.15 * Math.sin(t * 7.3) * Math.sin(t * 2.1);
