@@ -149,6 +149,14 @@
   #sel-bar .sb-c:hover { box-shadow: 0 0 0 2px var(--hl); }
   #sel-bar .sb-btn { min-height: 30px; padding: 3px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--q) 16%, var(--card)); color: var(--ink); font: 600 13px system-ui, sans-serif; cursor: pointer; }
   #sel-bar .sb-com { background: color-mix(in srgb, var(--c) 16%, var(--card)); }
+  /* Phone (asked 2026-12-17: "much bigger dots for highlights ... rather than the copy paste line which blocks them"):
+     the bar sits at the bottom of the screen, away from the phone's own copy menu, with finger-sized dots. */
+  @media (pointer: coarse), (max-width: 700px) {
+    #sel-bar { left: 8px !important; right: 8px; top: auto !important; bottom: calc(18px + env(safe-area-inset-bottom)); width: fit-content; margin-inline: auto; gap: 10px; padding: 10px 12px; border-radius: 28px; flex-wrap: wrap; justify-content: center; }
+    #sel-bar .sb-sep { flex-basis: 100%; width: 0 !important; height: 0 !important; margin: 0 !important; background: none !important; }
+    #sel-bar .sb-c { width: 46px; height: 46px; border-width: 3px; }
+    #sel-bar .sb-btn { min-height: 46px; padding: 6px 16px; font-size: 15px; }
+  }
   #sel-bar .sb-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
   /* The picture: a small visual on a tiny made-up shop at the top of each session. */
   .pic { margin: 18px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
@@ -3383,8 +3391,11 @@ function showSelBar() {
 const inSelBar = e => !!(e.target.closest && e.target.closest('#sel-bar'));
 document.addEventListener('mouseup', e => { if (!inSelBar(e)) setTimeout(showSelBar, 0); });
 document.addEventListener('touchend', e => { if (!inSelBar(e)) setTimeout(showSelBar, 350); });
+// On a phone the selection handles move without a touchend on the page: follow the selection itself.
+let selTimer = 0;
+if (matchMedia('(pointer: coarse), (max-width: 700px)').matches) document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(showSelBar, 400); });
 document.addEventListener('keyup', e => { if (e.shiftKey) showSelBar(); });
-document.addEventListener('scroll', () => { if (!selBar.hidden) hideSelBar(); }, { passive: true, capture: true });
+document.addEventListener('scroll', () => { if (!selBar.hidden && !matchMedia('(pointer: coarse), (max-width: 700px)').matches) hideSelBar(); }, { passive: true, capture: true });
 selBar.addEventListener('mousedown', e => e.preventDefault());
 selBar.addEventListener('click', e => {
   const colour = e.target.closest('.sb-c');
