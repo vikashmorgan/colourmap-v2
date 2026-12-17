@@ -1573,6 +1573,7 @@ export class DriveEngine {
       this.env,
       this.design.body,
       shipParts(this.design),
+      this.design.neon,
     );
     this.scene.add(this.vehicleView.group);
     if (this.vehicle.kind === 'car' && this.cfg.id === 'mars') {
@@ -1625,6 +1626,10 @@ export class DriveEngine {
     }
     if (
       d.body !== prev.body ||
+      d.neon !== prev.neon ||
+      d.frame !== prev.frame ||
+      d.tail !== prev.tail ||
+      d.glass !== prev.glass ||
       d.reactors !== prev.reactors ||
       d.bubble !== prev.bubble ||
       d.core !== prev.core
