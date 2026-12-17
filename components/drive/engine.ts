@@ -188,6 +188,7 @@ import {
   START_GATE,
   wrapPeriod,
 } from '@/lib/art/salt-flat-game';
+import { type Loadout, powerAt, ready, type Slot } from '@/lib/art/ship-powers';
 import { SPEED_FLOATS } from '@/lib/art/speed-shaders';
 import { archPoint, STAGE_OUT } from '@/lib/art/stage-fire';
 import {
@@ -267,6 +268,8 @@ import { buildLakeView, type LakeView } from './lake-view';
 import { type AttackHud, type Marker, MarsRun, type MarsWhere, type MissionHud } from './mars-run';
 import { buildMarsView, type MarsView } from './mars-view';
 import { buildNeonRain, type NeonRain } from './neon-rain-view';
+import { PowersRun } from './powers-run';
+import { PowersView } from './powers-view';
 import { buildSaltView, type SaltView } from './salt-view';
 import { ShiftRings } from './shift-rings';
 import { makeStageFire } from './stage-fire';
@@ -333,6 +336,14 @@ export interface Hud {
     roll: { arm: Arm; id: number } | null;
     shield: number;
     zapped: number;
+  } | null;
+  /** The ship's powers (lib/art/ship-powers.ts): the loadout (school, ranks, mastery), the energy,
+   * and for each key whether it can fire now and whether its effect is on. */
+  powers?: {
+    loadout: Loadout;
+    energy: number;
+    ready: [boolean, boolean, boolean];
+    active: [boolean, boolean, boolean];
   } | null;
 }
 
@@ -837,6 +848,9 @@ export class DriveEngine {
   private fireFx = new Puffs(true);
   private smokeFx = new Puffs();
   private blastFlash = new BlastFlash();
+  /** The ship's powers (components/drive/powers-run.ts) and their drawing. */
+  private powers = new PowersRun();
+  private powersView = new PowersView({ fire: this.fireFx, sparks: this.sparks });
   /** The moves (lib/art/drive-moves.ts): a tap waiting for the next frame, the last tap, when the
    * last push and roll began, and the racers you have blown up this run. */
   private wantMove: 1 | -1 | 0 = 0;
@@ -1010,7 +1024,7 @@ export class DriveEngine {
     this.buildGantry();
     this.scene.add(this.gantry);
     this.scene.add(this.puffs.points);
-    this.scene.add(this.arsenalView.group);
+    this.scene.add(this.arsenalView.group, this.powersView.group);
     this.scene.add(this.sparks.points);
     this.scene.add(this.splash.points);
     (this.splash.material.uniforms.uColour.value as THREE.Color).setRGB(0.7, 0.85, 0.95);
@@ -1423,6 +1437,7 @@ export class DriveEngine {
     this.boosterAt = -99;
     this.tank = FULL_TANK;
     this.arsenal.reset();
+    this.powers.reset();
     this.inventory = EMPTY_INVENTORY;
     this.pickup = null;
     this.gates?.reset();
@@ -1525,7 +1540,8 @@ export class DriveEngine {
     for (let i = 0; i < this.rivals.length; i++) {
       const rv = this.rivals[i];
       const closing = Math.hypot(rv.v.vx - this.vehicle.vx, rv.v.vy - this.vehicle.vy);
-      if (bump(this.vehicle, rv.v)) this.hurtRival(rv, this.arsenal.bump(closing, t), t);
+      if (bump(this.vehicle, rv.v))
+        this.hurtRival(rv, this.powers.ram(i, this.arsenal.bump(closing, t), t), t);
       for (let j = i + 1; j < this.rivals.length; j++) bump(this.rivals[i].v, this.rivals[j].v);
     }
     tr.hint = this.s;
@@ -2104,7 +2120,17 @@ export class DriveEngine {
     const tw = this.trackWorld;
     if (!tw || this.preview || !this.rivalsGo) return;
     const { you, rivals } = this.racers();
+    // The storm ring's guard (rank 3) turns rival lasers as the shield does.
+    this.arsenal.guardUntil = this.powers.guardUntil();
     const r = this.arsenal.step(dt, t, tw.track, you, rivals, (s) => !!tw.track.def.gap?.(s));
+    const pw = this.powers.step(dt, t, tw.track, you, rivals);
+    r.hits.push(...pw.hits);
+    r.bursts.push(...pw.bursts);
+    if (pw.thrust > 0) {
+      const sp = Math.hypot(this.vehicle.vx, this.vehicle.vy) || 1;
+      this.vehicle.vx += (this.vehicle.vx / sp) * pw.thrust * dt;
+      this.vehicle.vy += (this.vehicle.vy / sp) * pw.thrust * dt;
+    }
     for (const h of r.hits) {
       const rv = this.rivals[h.i];
       if (rv) this.hurtRival(rv, h.damage, t);
@@ -2139,9 +2165,11 @@ export class DriveEngine {
     const tw = this.trackWorld;
     if (!tw || this.preview || !this.rivals.length) {
       this.arsenalView.group.visible = false;
+      this.powersView.group.visible = false;
       return;
     }
     this.arsenalView.group.visible = true;
+    this.powersView.group.visible = true;
     const { you, rivals } = this.racers();
     const f = this.arsenal.frame(
       t,
@@ -2152,6 +2180,31 @@ export class DriveEngine {
       (s) => !!tw.track.def.gap?.(s),
     );
     this.arsenalView.update(f, t, ox, oy, this.camera);
+    this.powersView.update(this.powers.frame(t, tw.track, you, rivals), t, ox, oy, this.camera);
+  }
+
+  /** J, K, L: fires that key's power of your school (lib/art/ship-powers.ts). True if it fired. */
+  firePower(slot: Slot): boolean {
+    const tw = this.trackWorld;
+    if (!tw || this.preview || !this.rivals.length || !this.rivalsGo) return false;
+    const { you, rivals } = this.racers();
+    const r = this.powers.fire(slot, this.t, you, rivals);
+    if (!r) return false;
+    for (const h of r.hits) {
+      const rv = this.rivals[h.i];
+      if (rv) this.hurtRival(rv, h.damage, this.t);
+    }
+    return true;
+  }
+
+  /** T: the next school of powers. */
+  switchSchool() {
+    this.powers.switchSchool();
+  }
+
+  /** The loadout kept on the device, or bought in the tree. */
+  setPowers(l: Loadout) {
+    this.powers.setLoadout(l);
   }
 
   /** X: fires the power picked (lib/art/arsenal.ts). True if something fired. */
@@ -2432,6 +2485,7 @@ export class DriveEngine {
     this.shiftRings.dispose();
     this.obstaclesView.dispose();
     this.blastFlash.dispose();
+    this.powersView.dispose();
     for (const rv of this.rivals) rv.view.dispose();
     disposeGroup(this.scene);
     this.env?.dispose();
@@ -3389,6 +3443,23 @@ export class DriveEngine {
     return Math.cos(def.twist?.(s) ?? 0) < 0 ? 'undertown' : null;
   }
 
+  /** The powers' HUD: the loadout, the energy, which keys can fire and which effects are on. */
+  private powersHud(t: number): NonNullable<Hud['powers']> {
+    const pr = this.powers;
+    const slots = [0, 1, 2] as const;
+    const on = (slot: Slot) => t < pr.activeUntil(powerAt(pr.loadout.school, slot));
+    const can = (slot: Slot) => {
+      const p = powerAt(pr.loadout.school, slot);
+      return ready(p, pr.energy, pr.firedAt[p], t);
+    };
+    return {
+      loadout: pr.loadout,
+      energy: Math.floor(pr.energy),
+      ready: [can(slots[0]), can(slots[1]), can(slots[2])],
+      active: [on(slots[0]), on(slots[1]), on(slots[2])],
+    };
+  }
+
   private emitHud(speed: number, t: number) {
     if (!this.onHud || t - this.hudAt < 0.1) return;
     this.hudAt = t;
@@ -3441,6 +3512,7 @@ export class DriveEngine {
             zapped: this.arsenal.zapped,
           }
         : null,
+      powers: this.rivals.length ? this.powersHud(t) : null,
     };
     const key = JSON.stringify(hud);
     if (key === this.lastHud) return;
