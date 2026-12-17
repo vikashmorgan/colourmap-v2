@@ -48,4 +48,6 @@ Same element = same style everywhere. Don't invent new button variants. Use shad
 
 ## Pills and buttons: words, no curved glyph in front
 
-A pill or button label is plain words. Never put a curved or bracket-like glyph at its left edge (☾, (, ⟨, ‹, ◖ and the like): next to the round end of a pill it reads as a stray parenthesis. The day/night switch says "Night" and "Day", nothing else. (Asked 2026-12-17: "dont do the design where u have a left parenthesis left of the pill … never do".)
+A pill or button label is plain words. Never put a curved or bracket-like glyph at its left edge (☾, (, ⟨, ‹, ◖ and the like): next to the round end of a pill it reads as a stray parenthesis. The day/night switch says "Night" and "Day", nothing else.
+
+The same goes for borders: no coloured accent bar on the left side of a rounded box or pill (`border-left: 3px solid …` with a border-radius). The bar curves with the corners and reads as a bracket. Separate boxes with an even, thin outline or spacing instead. In night mode, boxes inside a card keep the card's own colour (transparent background, thin outline): never a darker fill, which is harder to read. (Asked 2026-12-17: "that lighter brown paranthese holding each pill on the left … take it off", "dont make inner boxes darker in night mode".) (Asked 2026-12-17: "dont do the design where u have a left parenthesis left of the pill … never do".)
