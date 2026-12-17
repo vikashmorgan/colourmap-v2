@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ARENA_RADIUS,
+  BLOCK_ARC,
   BLOCK_LEAK,
   type Fighter,
   HOP,
@@ -9,11 +10,13 @@ import {
   inSwing,
   makeFighter,
   NO_INPUT,
+  SHIELD,
   STAGGER,
   startDodge,
   step,
   strike,
   strikeAmount,
+  strikeBlend,
   teamsStanding,
   think,
   timing,
@@ -22,6 +25,19 @@ import {
 
 const dt = 1 / 60;
 const noRnd = () => 0.99;
+
+function base() {
+  return {
+    id: 'c',
+    team: 'lizards' as const,
+    weapon: 'sword' as const,
+    hp: 50,
+    speed: 4,
+    radius: 0.45,
+    x: 0,
+    z: 0,
+  };
+}
 
 function duo(): [Fighter, Fighter] {
   const a = makeFighter({
@@ -114,7 +130,31 @@ describe('an attack', () => {
     expect(strikeAmount(a)).toBeCloseTo(0.4);
     a.state = 'swing';
     a.t = timing(a).swing;
+    expect(strikeAmount(a)).toBeCloseTo(0.8);
+    a.state = 'recover';
+    a.t = timing(a).recover / 2;
+    expect(strikeAmount(a)).toBeCloseTo(0.9);
+    a.t = timing(a).recover;
     expect(strikeAmount(a)).toBeCloseTo(1);
+  });
+});
+
+describe('strikeBlend', () => {
+  it('goes rest → loaded → hit → rest', () => {
+    expect(strikeBlend(0)).toEqual({ load: 0, hit: 0 });
+    expect(strikeBlend(0.4)).toEqual({ load: 1, hit: 0 });
+    expect(strikeBlend(0.8).hit).toBeCloseTo(1);
+    expect(strikeBlend(0.8).load).toBeCloseTo(0);
+    expect(strikeBlend(1).hit).toBeCloseTo(0);
+  });
+
+  it('never mixes the wind-up back in after the swing', () => {
+    for (let s = 0.8; s <= 1; s += 0.05) expect(strikeBlend(s).load).toBe(0);
+  });
+
+  it('clamps outside 0..1', () => {
+    expect(strikeBlend(-1)).toEqual(strikeBlend(0));
+    expect(strikeBlend(3)).toEqual(strikeBlend(1));
   });
 });
 
@@ -142,6 +182,35 @@ describe('blocking', () => {
     strike(a, b);
     expect(b.state).toBe('stagger');
     expect(a.state).not.toBe('stagger');
+  });
+});
+
+describe('shields', () => {
+  it('a spear and shield carries one; others only when given', () => {
+    const [a] = duo();
+    expect(a.shield).toBe(false);
+    expect(makeFighter({ ...base(), weapon: 'spearShield' }).shield).toBe(true);
+    expect(makeFighter({ ...base(), shield: true }).shield).toBe(true);
+  });
+
+  it('lets less through a block', () => {
+    const [a, b] = duo();
+    b.shield = true;
+    b.state = 'block';
+    strike(a, b);
+    expect(b.hp).toBe(60 - Math.round(WEAPONS.sword.damage * SHIELD.leak));
+    expect(SHIELD.leak).toBeLessThan(BLOCK_LEAK);
+  });
+
+  it('covers a wider front than a bare block', () => {
+    const [a, b] = duo();
+    const dir = Math.atan2(b.x - a.x, b.z - a.z);
+    b.yaw = dir + Math.PI + (BLOCK_ARC + SHIELD.arc) / 2;
+    b.state = 'block';
+    expect(strike(a, b)?.kind).toBe('hit');
+    b.state = 'block';
+    b.shield = true;
+    expect(strike(a, b)?.kind).toBe('block');
   });
 });
 

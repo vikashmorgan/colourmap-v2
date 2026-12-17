@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CREATURES } from '@/lib/art/creatures';
 
-import { buildCreature } from './creatures';
+import { buildCreature, markTip } from './creatures';
 
 const heightOf = (o: THREE.Object3D) => {
   o.updateMatrixWorld(true);
@@ -55,5 +55,36 @@ describe('buildCreature', () => {
     c.update(0.3, 0, 0.4);
     expect(c.joints.shoulderR.rotation.x).not.toBeCloseTo(rest);
     c.dispose();
+  });
+
+  it('holds the butcher knife and other blades edge-first, the flat upright, not lying flat', () => {
+    for (const id of ['grenna', 'skiv', 'kesh']) {
+      const spec = CREATURES.find((c) => c.id === id);
+      if (!spec) throw new Error(id);
+      const c = buildCreature(spec);
+      const tip = c.group.getObjectByName('tip');
+      const w = tip?.parent;
+      if (!w) throw new Error(`no weapon tip on ${id}`);
+      // The weapon as the hand holds it, measured in the hand's own frame.
+      const held = w.clone();
+      held.position.set(0, 0, 0);
+      held.updateMatrixWorld(true);
+      const size = new THREE.Box3().setFromObject(held).getSize(new THREE.Vector3());
+      expect(size.z).toBeGreaterThan(size.y);
+      expect(size.y).toBeGreaterThan(size.x * 1.5);
+      c.dispose();
+    }
+  });
+});
+
+describe('markTip', () => {
+  it('marks the far end of a weapon and a point a third of the way along', () => {
+    const w = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.1));
+    m.position.y = 0.5;
+    w.add(m);
+    markTip(w);
+    expect(w.getObjectByName('tip')?.position.y).toBeCloseTo(1);
+    expect(w.getObjectByName('tipBase')?.position.y).toBeCloseTo(0.35);
   });
 });

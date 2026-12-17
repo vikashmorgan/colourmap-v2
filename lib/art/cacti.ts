@@ -1,3 +1,5 @@
+import { strikeBlend } from './melee';
+
 /**
  * Cactus brawlers (docs/specs/drive-arena.md): an enemy type asked for 2026-12-17, "a cactus puncher
  * dude with sunglasses". Original designs: walking cacti on short legs who fight bare-fisted, with
@@ -89,16 +91,18 @@ export interface HookPose extends PunchPose {
   swing: number;
 }
 
+const HOOK_LOAD: HookPose = { shoulder: 0, elbow: -0.2, twist: 0.6, lean: 0, swing: -0.5 };
+const HOOK_HIT: HookPose = { shoulder: -0.25, elbow: 0.55, twist: -0.9, lean: 0.15, swing: 1.1 };
+
 export function hookPose(strike: number): HookPose {
-  const s = Math.max(0, Math.min(1, strike));
-  const wind = s < 0.4 ? s / 0.4 : 1 - (s - 0.4) / 0.6;
-  const drive = s < 0.4 ? 0 : Math.sin(((s - 0.4) / 0.6) * Math.PI);
+  const { load, hit } = strikeBlend(strike);
+  const at = (k: keyof HookPose) => HOOK_LOAD[k] * load + HOOK_HIT[k] * hit;
   return {
-    shoulder: -0.25 * drive,
-    elbow: 0.55 * drive - 0.2 * wind,
-    twist: 0.6 * wind - 0.9 * drive,
-    lean: 0.15 * drive,
-    swing: -0.5 * wind + 1.1 * drive,
+    shoulder: at('shoulder'),
+    elbow: at('elbow'),
+    twist: at('twist'),
+    lean: at('lean'),
+    swing: at('swing'),
   };
 }
 
@@ -106,14 +110,11 @@ export function hookPose(strike: number): HookPose {
  * A punch as strike goes 0 → 1: the fist draws back over the first 40% (elbow tucked, body turned
  * away), then drives straight out with the shoulder behind it and the arm locking straight.
  */
+const PUNCH_LOAD: PunchPose = { shoulder: 0.35, elbow: -0.5, twist: 0.4, lean: 0 };
+const PUNCH_HIT: PunchPose = { shoulder: -0.55, elbow: 1.6, twist: -0.6, lean: 0.25 };
+
 export function punchPose(strike: number): PunchPose {
-  const s = Math.max(0, Math.min(1, strike));
-  const wind = s < 0.4 ? s / 0.4 : 1 - (s - 0.4) / 0.6;
-  const drive = s < 0.4 ? 0 : Math.sin(((s - 0.4) / 0.6) * Math.PI);
-  return {
-    shoulder: 0.35 * wind - 0.55 * drive,
-    elbow: -0.5 * wind + 1.6 * drive,
-    twist: 0.4 * wind - 0.6 * drive,
-    lean: 0.25 * drive,
-  };
+  const { load, hit } = strikeBlend(strike);
+  const at = (k: keyof PunchPose) => PUNCH_LOAD[k] * load + PUNCH_HIT[k] * hit;
+  return { shoulder: at('shoulder'), elbow: at('elbow'), twist: at('twist'), lean: at('lean') };
 }

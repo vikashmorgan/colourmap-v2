@@ -50,6 +50,7 @@ export function playerEntry(): ArenaEntry {
     team: 'player',
     model: { kind: 'robot', id: 'spindle' },
     weapon: 'sword',
+    shield: true,
     hp: 160,
     speed: 5,
     radius: 0.45,

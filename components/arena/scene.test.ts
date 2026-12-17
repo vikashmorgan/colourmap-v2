@@ -189,6 +189,73 @@ describe('ArenaScene', () => {
     scene.dispose();
   });
 
+  it('leaves a trail behind your blade while it cuts, and it fades', () => {
+    const { scene } = make();
+    arrive(scene);
+    type Edgy = { f: { id: string; state: string }; edge: { trail: { length: number } } | null };
+    const you = (scene as unknown as { bodies: Edgy[] }).bodies.find((b) => b.f.id === 'you');
+    if (!you?.edge) throw new Error('your sword has no edge to trail');
+    expect(you.edge.trail.length).toBe(0);
+    Object.assign(scene, { hitStop: 0 });
+    scene.keyDown('KeyJ');
+    for (let i = 0; i < 60 && you.f.state !== 'swing'; i++) {
+      Object.assign(scene, { hitStop: 0 });
+      scene.frame(1 / 60);
+    }
+    scene.keyUp('KeyJ');
+    expect(you.f.state).toBe('swing');
+    Object.assign(scene, { hitStop: 0 });
+    scene.frame(1 / 60);
+    expect(you.edge.trail.length).toBeGreaterThan(0);
+    Object.assign(you.f, { state: 'idle', t: 0 });
+    for (let i = 0; i < 30; i++) {
+      Object.assign(scene, { hitStop: 0 });
+      Object.assign(you.f, { state: 'idle', t: 0 });
+      scene.frame(1 / 60);
+    }
+    expect(you.edge.trail.length).toBe(0);
+    scene.dispose();
+  });
+
+  it('gives you a shield that swings round to the front when you block', () => {
+    const { scene } = make();
+    arrive(scene);
+    type Shieldy = {
+      f: { id: string; yaw: number };
+      shield: { mesh: import('three').Object3D } | null;
+    };
+    const you = (scene as unknown as { bodies: Shieldy[] }).bodies.find((b) => b.f.id === 'you');
+    const mesh = you?.shield?.mesh;
+    if (!you || !mesh) throw new Error('no shield');
+    // Its face points along its own +z; compare with the way you face.
+    const facing = () => {
+      mesh.updateWorldMatrix(true, false);
+      const n = new (mesh.position.constructor as typeof import('three').Vector3)(0, 0, 1);
+      n.transformDirection(mesh.matrixWorld);
+      return n.x * Math.sin(you.f.yaw) + n.z * Math.cos(you.f.yaw);
+    };
+    expect(facing()).toBeLessThan(0.6);
+    scene.keyDown('KeyL');
+    run(scene, 0.4);
+    expect(facing()).toBeGreaterThan(0.9);
+    scene.keyUp('KeyL');
+    run(scene, 0.5);
+    expect(facing()).toBeLessThan(0.6);
+    scene.dispose();
+  });
+
+  it('flashes where a blow lands', () => {
+    const { scene } = make(true);
+    const flashes = (scene as unknown as { flashes: { group: import('three').Group } }).flashes;
+    let lit = false;
+    for (let i = 0; i < 60 * 8 && !lit; i++) {
+      scene.frame(1 / 60);
+      lit = flashes.group.children.some((c) => c.visible);
+    }
+    expect(lit).toBe(true);
+    scene.dispose();
+  });
+
   it('rolls you sideways with Q and E and hops you back with C', () => {
     const { scene } = make();
     arrive(scene);

@@ -1,3 +1,5 @@
+import { strikeBlend } from './melee';
+
 /**
  * Drive's first non-robot enemies (2026-12-17: "Then work on goblins and lizardmen … make em cool
  * not ugly"): goblins and lizardmen for the walking and fighting mode. Original designs. Pure data
@@ -139,19 +141,48 @@ export function creatureById(id: string): CreatureSpec {
 export interface StrikePose {
   shoulder: number;
   elbow: number;
+  /** Wrist bend: positive tips the weapon down toward the line of the forearm. */
+  wrist: number;
   twist: number;
   crouch: number;
+  /** Lean of the upper body, forward positive. */
+  lean: number;
 }
 
+/**
+ * End of the wind-up: arm straight up over the head, the blade cocked up and back over the
+ * shoulder, the body coiled away and the weight back.
+ */
+const LOAD: StrikePose = {
+  shoulder: -2.25,
+  elbow: 0.4,
+  wrist: 0.7,
+  twist: 0.6,
+  crouch: 0.04,
+  lean: -0.1,
+};
+/**
+ * Follow-through: arm reaching out in front, the blade in line with it, pointing forward and a
+ * little down after cutting through; the body turned and lunging into it.
+ */
+const HIT: StrikePose = {
+  shoulder: -0.75,
+  elbow: 0.75,
+  wrist: 1.4,
+  twist: -0.7,
+  crouch: 0.16,
+  lean: 0.25,
+};
+
 export function strikePose(strike: number): StrikePose {
-  const s = Math.max(0, Math.min(1, strike));
-  // Wind up over the first 40%, swing through after.
-  const wind = s < 0.4 ? s / 0.4 : 1 - (s - 0.4) / 0.6;
-  const swing = s < 0.4 ? 0 : (s - 0.4) / 0.6;
+  const { load, hit } = strikeBlend(strike);
+  const at = (k: keyof StrikePose) => LOAD[k] * load + HIT[k] * hit;
   return {
-    shoulder: -2.2 * wind + 0.6 * swing,
-    elbow: -1.2 * wind - 0.2,
-    twist: 0.5 * wind - 0.6 * swing,
-    crouch: 0.12 * Math.sin(Math.PI * s),
+    shoulder: at('shoulder'),
+    elbow: at('elbow'),
+    wrist: at('wrist'),
+    twist: at('twist'),
+    crouch: at('crouch'),
+    lean: at('lean'),
   };
 }

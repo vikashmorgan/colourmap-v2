@@ -111,6 +111,11 @@ interface Body {
   dusted: boolean;
   /** Cactus boxers: whether the next punch is the left (lead) hand. */
   lead: boolean;
+  /** The weapon's cutting part, for the swing trail; none for fists. */
+  edge: { base: THREE.Object3D; tip: THREE.Object3D; trail: Trail } | null;
+  /** Your shield, its resting turn on the forearm, and how far it is raised (0..1). */
+  shield: { mesh: THREE.Object3D; rest: THREE.Quaternion } | null;
+  guardUp: number;
 }
 
 /** Which keys do what. */
@@ -227,6 +232,65 @@ function sword(len: number, env: THREE.Texture): THREE.Group {
   const pommel = new THREE.Mesh(new THREE.SphereGeometry(len * 0.04, 10, 8), brass);
   pommel.position.z = -len * 0.1;
   g.add(pommel);
+  g.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+  });
+  // Where the swing trail runs: from a third of the way up the blade to its point.
+  const tip = new THREE.Object3D();
+  tip.name = 'tip';
+  tip.position.z = len * 1.1;
+  const base = new THREE.Object3D();
+  base.name = 'tipBase';
+  base.position.z = len * 0.45;
+  g.add(tip, base);
+  return g;
+}
+
+/**
+ * Your round shield: a domed steel face with a brass rim, a painted ring and a boss. Faces +z;
+ * strapped to the forearm it hangs facing out at your side and turns to the front on a block.
+ */
+function roundShield(env: THREE.Texture, paint: string): THREE.Group {
+  const g = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({
+    color: '#c9ccd0',
+    metalness: 0.9,
+    roughness: 0.32,
+    envMap: env,
+  });
+  const brass = new THREE.MeshStandardMaterial({
+    color: '#b8843c',
+    metalness: 1,
+    roughness: 0.3,
+    envMap: env,
+  });
+  const paintMat = new THREE.MeshStandardMaterial({
+    color: paint,
+    roughness: 0.55,
+    metalness: 0.2,
+  });
+  const back = new THREE.MeshStandardMaterial({ color: '#4a2c18', roughness: 0.85 });
+  const R = 0.34;
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 14; i++) {
+    const k = i / 14;
+    pts.push(new THREE.Vector2(k * R, Math.cos(k * Math.PI * 0.5) * 0.06));
+  }
+  const face = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), steel);
+  face.rotation.x = Math.PI / 2;
+  g.add(face);
+  const rear = new THREE.Mesh(new THREE.CircleGeometry(R, 40), back);
+  rear.rotation.y = Math.PI;
+  g.add(rear);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.022, 8, 48), brass);
+  g.add(rim);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.5, R * 0.68, 40), paintMat);
+  ring.position.z = Math.cos(0.59 * Math.PI * 0.5) * 0.06 + 0.004;
+  g.add(ring);
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12), brass);
+  boss.scale.z = 0.7;
+  boss.position.z = 0.06;
+  g.add(boss);
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
@@ -463,6 +527,141 @@ class Sparks {
   }
 }
 
+/**
+ * The blade's path through a swing: a ribbon from a third of the way up the weapon to its point,
+ * laid down each frame of the swing and fading fast, bright at the edge and clear at the hilt.
+ */
+class Trail {
+  static readonly N = 16;
+  static readonly LIFE = 0.16;
+  readonly mesh: THREE.Mesh;
+  private samples: { a: THREE.Vector3; b: THREE.Vector3; age: number }[] = [];
+  private pos = new Float32Array(Trail.N * 2 * 3);
+  private col = new Float32Array(Trail.N * 2 * 3);
+  private colour: THREE.Color;
+  constructor(colour: string) {
+    this.colour = new THREE.Color(colour);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    const idx: number[] = [];
+    for (let i = 0; i < Trail.N - 1; i++) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    geo.setIndex(idx);
+    geo.setDrawRange(0, 0);
+    this.mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+  }
+  /** Ages the ribbon; while `on`, adds the blade's current edge from base to tip. */
+  update(dt: number, on: boolean, base: THREE.Vector3, tip: THREE.Vector3) {
+    for (const s of this.samples) s.age += dt;
+    this.samples = this.samples.filter((s) => s.age < Trail.LIFE);
+    if (on) this.samples.unshift({ a: base.clone(), b: tip.clone(), age: 0 });
+    if (this.samples.length > Trail.N) this.samples.length = Trail.N;
+    const n = this.samples.length;
+    this.samples.forEach((s, i) => {
+      const k = (1 - s.age / Trail.LIFE) * (1 - i / Trail.N);
+      this.pos.set([s.a.x, s.a.y, s.a.z, s.b.x, s.b.y, s.b.z], i * 6);
+      const c = this.colour;
+      this.col.set([c.r * k * 0.1, c.g * k * 0.1, c.b * k * 0.1, c.r * k, c.g * k, c.b * k], i * 6);
+    });
+    const geo = this.mesh.geometry;
+    geo.setDrawRange(0, n > 1 ? (n - 1) * 6 : 0);
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+  }
+  /** How many edges are showing, for tests. */
+  get length() {
+    return this.samples.length;
+  }
+}
+
+/** A flash of light where a blow lands: a bright disc that blooms and fades in a blink. */
+class Flashes {
+  readonly group = new THREE.Group();
+  private items: { mesh: THREE.Mesh; age: number; size: number }[] = [];
+  constructor(n = 8) {
+    const tex = flashTexture();
+    for (let i = 0; i < n; i++) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: tex,
+          color: '#fff0c8',
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          depthTest: false,
+          toneMapped: false,
+        }),
+      );
+      mesh.visible = false;
+      mesh.renderOrder = 5;
+      this.group.add(mesh);
+      this.items.push({ mesh, age: 9, size: 1 });
+    }
+  }
+  pop(x: number, y: number, z: number, size: number) {
+    const it = this.items.reduce((old, i) => (i.age > old.age ? i : old));
+    it.age = 0;
+    it.size = size;
+    it.mesh.position.set(x, y, z);
+    it.mesh.visible = true;
+  }
+  update(dt: number, camera: THREE.Camera) {
+    for (const it of this.items) {
+      if (!it.mesh.visible) continue;
+      it.age += dt;
+      const k = it.age / 0.14;
+      if (k >= 1) {
+        it.mesh.visible = false;
+        continue;
+      }
+      it.mesh.scale.setScalar(it.size * (0.5 + 0.9 * k));
+      (it.mesh.material as THREE.MeshBasicMaterial).opacity = 1 - k;
+      it.mesh.quaternion.copy(camera.quaternion);
+    }
+  }
+}
+
+/** A soft round glow with a hard white core and a few rays, drawn once. */
+function flashTexture(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.2, 'rgba(255,236,190,0.9)');
+  grad.addColorStop(0.5, 'rgba(255,170,80,0.3)');
+  grad.addColorStop(1, 'rgba(255,140,40,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(255,240,200,0.8)';
+  g.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    g.beginPath();
+    g.moveTo(32 + Math.cos(a) * 6, 32 + Math.sin(a) * 6);
+    g.lineTo(32 + Math.cos(a) * 30, 32 + Math.sin(a) * 30);
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 export class ArenaScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -470,6 +669,7 @@ export class ArenaScene {
   private env: THREE.Texture;
   private bodies: Body[] = [];
   private sparks = new Sparks();
+  private flashes = new Flashes();
   private dust = new Dust();
   private keys = new Set<string>();
   private queued: { attack: Input['attack']; dodge: DodgeKind | null } = {
@@ -505,7 +705,7 @@ export class ArenaScene {
     this.renderer = r;
     this.env = warmEnv(r);
     this.buildRoom();
-    this.scene.add(this.sparks.points, this.dust.points);
+    this.scene.add(this.sparks.points, this.dust.points, this.flashes.group);
     this.reset(opts.watch ?? false);
     this.resize();
     if (opts.autoplay !== false) this.start();
@@ -774,6 +974,11 @@ export class ArenaScene {
     for (const b of this.bodies.filter(which)) {
       this.scene.remove(b.root, b.bar);
       b.view.dispose();
+      if (b.edge) {
+        this.scene.remove(b.edge.trail.mesh);
+        b.edge.trail.mesh.geometry.dispose();
+        (b.edge.trail.mesh.material as THREE.Material).dispose();
+      }
     }
     this.bodies = this.bodies.filter((b) => !which(b));
   }
@@ -828,6 +1033,28 @@ export class ArenaScene {
     } else {
       view = buildCreature(creatureById(entry.model.id), this.env);
     }
+    const tip = view.group.getObjectByName('tip');
+    const tipBase = view.group.getObjectByName('tipBase');
+    const edge =
+      tip && tipBase
+        ? {
+            tip,
+            base: tipBase,
+            trail: new Trail(entry.id === PLAYER_ID ? '#fff1c8' : TEAM_COLOURS[entry.team]),
+          }
+        : null;
+    if (edge) this.scene.add(edge.trail.mesh);
+    let shield: Body['shield'] = null;
+    if (f.shield && entry.model.kind === 'robot') {
+      // Strapped to the outside of the forearm, facing out to your left at rest.
+      const elbow = view.joints.elbowL;
+      const hand = robotHand(elbow);
+      const mesh = roundShield(this.env, TEAM_COLOURS[entry.team]);
+      mesh.position.set(0.1, hand.position.y * 0.55, 0.02);
+      mesh.rotation.y = Math.PI / 2;
+      elbow.add(mesh);
+      shield = { mesh, rest: mesh.quaternion.clone() };
+    }
     view.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = true;
     });
@@ -850,6 +1077,9 @@ export class ArenaScene {
       prevState: 'idle',
       dusted: false,
       lead: false,
+      edge,
+      shield,
+      guardUp: 0,
     };
   }
 
@@ -937,10 +1167,12 @@ export class ArenaScene {
     this.sparks.update(dt);
     this.shake = Math.max(0, this.shake - dt * 2.5);
     for (const b of this.bodies) this.pose(b, dt);
+    this.runTrails(dt);
     // After posing: both read last frame's state to catch what just started.
     this.kickDust(dt);
     this.dust.update(dt);
     this.placeCamera(dt);
+    this.flashes.update(dt, this.camera);
     this.scene.traverse((o) => {
       if (o.name === 'flame') o.scale.y = 1 + 0.15 * Math.sin(this.time * 13 + o.id);
     });
@@ -953,10 +1185,12 @@ export class ArenaScene {
     const y = on ? on.view.group.position.y + this.heightOf(on) * 0.6 : 1;
     if (e.kind === 'block') {
       this.sparks.burst(e.x, y, e.z, 26, 5);
+      this.flashes.pop(e.x, y, e.z, 0.7);
       this.hitStop = 0.05;
     } else {
       this.sparks.burst(e.x, y, e.z, e.heavy || e.kind === 'down' ? 34 : 16, e.heavy ? 6 : 4);
-      this.hitStop = e.kind === 'down' ? 0.14 : e.heavy ? 0.09 : 0.05;
+      this.hitStop = e.kind === 'down' ? 0.14 : e.heavy ? 0.1 : 0.06;
+      this.flashes.pop(e.x, y, e.z, e.heavy || e.kind === 'down' ? 1.5 : 1);
       if (on) {
         on.flinch = 1;
         this.dust.kick(on.f.x, on.f.z, e.heavy ? 10 : 5, e.heavy ? 2.4 : 1.4);
@@ -967,6 +1201,37 @@ export class ArenaScene {
     this.shake = Math.max(this.shake, (mine ? 0.5 : 0.18) * (e.heavy ? 1.6 : 1));
     if (by && e.kind === 'block') by.flinch = 0.6;
     this.onEvent(e);
+  }
+
+  /** Swing trails: each blade leaves its path while it is cutting, then the ribbon fades. */
+  private runTrails(dt: number) {
+    const a = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    for (const b of this.bodies) {
+      if (!b.edge) continue;
+      const { f } = b;
+      const on = alive(f) && (f.state === 'swing' || (f.state === 'recover' && f.t < 0.05));
+      if (on) {
+        b.root.updateMatrixWorld(true);
+        b.edge.base.getWorldPosition(a);
+        b.edge.tip.getWorldPosition(c);
+      }
+      b.edge.trail.update(dt, on, a, c);
+    }
+  }
+
+  /** Swings your shield from your side to square in front as you block. */
+  private turnShield(b: Body) {
+    const sh = b.shield;
+    if (!sh) return;
+    const parent = sh.mesh.parent;
+    if (!parent) return;
+    b.root.updateMatrixWorld(true);
+    // Facing the way you face, tipped back a touch: in the forearm's own frame.
+    const want = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, b.f.yaw, 0, 'YXZ'));
+    const parentWorld = parent.getWorldQuaternion(new THREE.Quaternion());
+    const front = parentWorld.invert().multiply(want);
+    sh.mesh.quaternion.slerpQuaternions(sh.rest, front, b.guardUp);
   }
 
   /** Dust from feet: a cloud when a roll or hop starts and trails it, puffs from steps, a fall. */
@@ -990,10 +1255,14 @@ export class ArenaScene {
 
   private pose(b: Body, dt: number) {
     const { f, view, root } = b;
-    root.position.set(f.x, 0, f.z);
-    root.rotation.y = f.yaw;
     const strike = strikeAmount(f);
-    if (b.entry.model.kind === 'cactus') {
+    const st = strikePose(strike);
+    const isCactus = b.entry.model.kind === 'cactus';
+    // Step into the blow: the body lunges a little forward through the swing and comes back.
+    const lunge = isCactus ? 0 : 0.22 * st.lean;
+    root.position.set(f.x + Math.sin(f.yaw) * lunge, 0, f.z + Math.cos(f.yaw) * lunge);
+    root.rotation.y = f.yaw;
+    if (isCactus) {
       // A boxer: a fresh punch each time, left jab and right cross in turn; a heavy is a hook.
       if (f.state === 'windup' && b.prevState !== 'windup') b.lead = !b.lead;
       (view as CactusView).update(this.time, f.walk, strike, {
@@ -1005,22 +1274,25 @@ export class ArenaScene {
     else {
       (view as RobotView).update(this.time, f.walk);
       // Robots: sword arm up and ready, then the swing on top of the walk.
-      const st = strikePose(strike);
       const j = view.joints;
       j.shoulderR.rotation.x += -0.35 + st.shoulder;
       j.elbowR.rotation.x = -0.9 + st.elbow;
+      robotHand(j.elbowR).rotation.x = st.wrist;
       j.spine.rotation.y = st.twist;
     }
     const j = view.joints;
+    b.guardUp += ((f.state === 'block' ? 1 : 0) - b.guardUp) * Math.min(1, dt * 18);
     if (f.state === 'block') {
-      // Guard up: both forearms across the body.
+      // Guard up: both forearms across the body. With a shield, the shield arm comes up in front
+      // and the sword arm stays drawn back, ready.
       j.shoulderL.rotation.x = -1.2;
       j.elbowL.rotation.x = -1.3;
-      j.shoulderR.rotation.x = -1.1;
-      j.elbowR.rotation.x = -1.2;
+      j.shoulderR.rotation.x = b.shield ? -0.6 : -1.1;
+      j.elbowR.rotation.x = b.shield ? -1.2 : -1.2;
     }
+    if (b.shield) this.turnShield(b);
     b.flinch = Math.max(0, b.flinch - dt * 4);
-    j.spine.rotation.x = b.lean - 0.35 * b.flinch;
+    j.spine.rotation.x = b.lean + (isCactus ? 0 : st.lean) - 0.35 * b.flinch;
     // Falling: tip over backwards and settle.
     if (!alive(f)) {
       b.down += dt;

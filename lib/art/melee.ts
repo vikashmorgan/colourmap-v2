@@ -137,6 +137,8 @@ export type DodgeKind = 'left' | 'right' | 'back' | 'move';
 export const BLOCK_LEAK = 0.15;
 /** How far either side of straight ahead a block covers, radians. */
 export const BLOCK_ARC = 1.2;
+/** A shield on the arm blocks almost everything, over a wider front. */
+export const SHIELD = { leak: 0.05, arc: 1.6 };
 export const ARENA_RADIUS = 13;
 
 export interface FighterInit {
@@ -154,6 +156,8 @@ export interface FighterInit {
   guard?: number;
   /** Who it fights for; fighters on the same side never hit each other. Defaults to the team. */
   side?: string;
+  /** Carries a shield: blocks leak less and cover more. Defaults to true for spear and shield. */
+  shield?: boolean;
 }
 
 export interface Fighter extends Required<FighterInit> {
@@ -207,6 +211,7 @@ export function makeFighter(init: FighterInit): Fighter {
   return {
     guard: 0.3,
     side: init.team,
+    shield: init.weapon === 'spearShield',
     ...init,
     maxHp: init.hp,
     yaw: Math.atan2(-init.x, -init.z),
@@ -242,14 +247,31 @@ export function timing(f: Fighter, kind: AttackKind = f.attack) {
 
 /**
  * How far through an attack the fighter is, for the arm: 0 at rest, rising to 0.4 at the end of the
- * wind-up, 0.4 → 1 through the swing, then easing back to 0 over recovery.
+ * wind-up, 0.4 → 0.8 through the swing, then 0.8 → 1 as it settles back over recovery (1 is rest
+ * again, so the arm never winds up a second time on the way back).
  */
 export function strikeAmount(f: Fighter): number {
   const tm = timing(f);
   if (f.state === 'windup') return 0.4 * Math.min(1, f.t / tm.windup);
-  if (f.state === 'swing') return 0.4 + 0.6 * Math.min(1, f.t / tm.swing);
-  if (f.state === 'recover') return Math.max(0, 1 - f.t / tm.recover) * 0.3;
+  if (f.state === 'swing') return 0.4 + 0.4 * Math.min(1, f.t / tm.swing);
+  if (f.state === 'recover') return 0.8 + 0.2 * Math.min(1, f.t / tm.recover);
   return 0;
+}
+
+/**
+ * How much of the loaded pose (end of wind-up) and the hit pose (follow-through) to show at a
+ * strike amount; the rest is the rest pose. Wind-up eases in, the swing snaps out fast and slows
+ * into the follow-through, recovery eases home. A pose is `load * LOAD + hit * HIT`.
+ */
+export function strikeBlend(strike: number): { load: number; hit: number } {
+  const s = Math.max(0, Math.min(1, strike));
+  const smooth = (k: number) => k * k * (3 - 2 * k);
+  if (s <= 0.4) return { load: smooth(s / 0.4), hit: 0 };
+  if (s <= 0.8) {
+    const k = 1 - (1 - (s - 0.4) / 0.4) ** 3;
+    return { load: 1 - k, hit: k };
+  }
+  return { load: 0, hit: 1 - smooth((s - 0.8) / 0.2) };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -320,9 +342,10 @@ export function strike(a: Fighter, b: Fighter): FightEvent | null {
   const w = WEAPONS[a.weapon];
   const heavy = a.attack === 'heavy';
   const dir = yawTo(a, b);
-  const blocked = b.state === 'block' && Math.abs(wrap(dir + Math.PI - b.yaw)) <= BLOCK_ARC;
+  const arc = b.shield ? SHIELD.arc : BLOCK_ARC;
+  const blocked = b.state === 'block' && Math.abs(wrap(dir + Math.PI - b.yaw)) <= arc;
   const raw = w.damage * (heavy ? HEAVY.damage : 1);
-  const damage = Math.round(blocked ? raw * BLOCK_LEAK : raw);
+  const damage = Math.round(blocked ? raw * (b.shield ? SHIELD.leak : BLOCK_LEAK) : raw);
   const push = w.knockback * (heavy ? HEAVY.knockback : 1) * (blocked ? 0.35 : 1);
   const mass = b.radius / 0.45;
   b.vx += (Math.sin(dir) * push) / mass;

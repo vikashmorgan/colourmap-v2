@@ -15,7 +15,8 @@ A ring of warm, rippled sand (asked 2026-12-17: "Make ground sand"), walled in s
 braziers, with four gates in the wall. 2026-12-17, Vikash: "Should be you against
 different enemies", "As waves". So the fight is **you against waves of enemies**:
 
-- **You**: Spindle (his favourite robot) with a sword, 160 health, starting near the middle.
+- **You**: Spindle (his favourite robot) with a sword and a round **shield** on the left forearm
+  (asked 2026-12-17: "add shield to our character"), 160 health, starting near the middle.
 - Every enemy is on **one side**: they team up on you and never hit each other.
 - **Entrance** (asked 2026-12-17: "the gates opening where you enter and see the other enemies"):
   you start outside your own gate (nearest the camera, open to the sky). Its portcullis sinks into
@@ -61,6 +62,9 @@ puts you back in at wave 1.
 - A hit takes health, **knocks the target back** and **staggers** it, which cancels its own wind-up.
 - **Block** from the front lets only 15% through and staggers the attacker. It does not cover your
   back. You walk slowly while blocking.
+- A **shield** (you, and spear-and-shield fighters) makes a block better: only 5% gets through and
+  it covers a wider front. When you block, your shield swings from your side to square in front
+  of you while the sword arm stays drawn back.
 - **Dodge** (asked 2026-12-17: "roll sideways or skip backwards"): a **roll** to the left or right,
   or a quick low **hop backwards**, keeping you facing the enemy. You can't be hit while dodging; it
   has a short cooldown; a dodge can cut an attack's recovery short. Space dodges the way you are
@@ -74,11 +78,21 @@ puts you back in at wave 1.
 
 ## Feel
 
+**Swings read as blows forward** (2026-12-17, Vikash: "attacks feel like arm goes back"). Every
+armed swing has three poses: the **wind-up** raises the weapon high over the shoulder with the body
+coiled away and the weight back; the **swing** snaps it forward and down through the target, fast
+at the start and slowing into a **follow-through** with the arm out in front, the body turned and
+stepping a little into the blow; **recovery** eases back to the ready stance without winding up
+again. Cactus jabs, crosses and hooks follow the same three beats. While a blade is cutting it
+leaves a short bright **trail** along its path (yours warm white, enemies' in their team colour).
+Blades are held edge-first, their flat upright (2026-12-17: the goblin's butcher knife was held
+lying flat, "sideways").
+
 Sand dust kicks up when a roll or hop starts and trails it, on hits, under a heavy swing, when
 someone falls, and in small puffs from walking feet.
 
-On every hit the fight freezes for a few frames (longer for a heavy or a kill), sparks fly, the one
-hit flinches, and the camera shakes (more when you are in it). Health bars in team colours float
+On every hit the fight freezes for a few frames (longer for a heavy or a kill), a flash of light
+pops where the blow lands, sparks fly, the one hit flinches, and the camera shakes (more when you are in it). Health bars in team colours float
 over every head and flash on a hit.
 
 ## Controls

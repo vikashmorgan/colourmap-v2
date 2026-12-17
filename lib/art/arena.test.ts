@@ -17,8 +17,9 @@ import { ARENA_RADIUS, WEAPONS } from './melee';
 import { robotById } from './robots';
 
 describe('playerEntry', () => {
-  it('is Spindle with a sword, on your own side', () => {
+  it('is Spindle with a sword and shield, on your own side', () => {
     const you = playerEntry();
+    expect(you.shield).toBe(true);
     expect(you.id).toBe(PLAYER_ID);
     expect(you.model).toEqual({ kind: 'robot', id: 'spindle' });
     expect(you.weapon).toBe('sword');
