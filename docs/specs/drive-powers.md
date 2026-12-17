@@ -88,11 +88,26 @@ energy), and the "Tree" button. Shown in races with rivals only.
 **On a phone** (2026-12-17: "make game easy for phone users"; a touch screen, `pointer: coarse`):
 the powers are big round buttons low on the right, under the thumb: the forward power biggest at
 the corner, the close power to its left, the body power above it, each with its symbol and rank
-pips, no key letters. Above them the school button ("Electricity ↻", tap to switch) and "Tree", and
-the energy bar. On a short screen (a phone on its side, under 520 px tall) the school and Tree
-buttons sit to the left of the power buttons instead, clear of the track menu. A power fires on the
-press, and a press on any of these buttons never steers. The orb attacks' buttons move up above
-them. The tree hides the key letters and has a bigger Close.
+pips, no key letters. Above them the school button ("Electricity ↻", tap to switch) and a thin
+energy bar. On a short screen (a phone on its side, under 520 px tall) the three buttons sit in one
+low row instead, the forward power rightmost, leaving the bottom-right corner to the site's own
+round button and the top right to the track menu. A power fires on the press, and a press on any of
+these buttons never steers. The orb attacks' buttons move up above them. The tree hides the key
+letters and has a bigger Close.
+
+**A calm screen on a phone** (2026-12-17: "Reduce noise and random stuff"; "And how do I speed? On
+phone no button"):
+- Driving: the ship drives while a finger is on the screen (the left or right side steers). A round
+  **Boost** button under the left thumb (beside the gauge on a phone on its side, above it
+  upright) drives and boosts while held; the boost tank fills it from below, so the bar under the
+  speed is not shown. Before the first touch one line says how: "Hold anywhere to drive · hold the
+  left or right side to steer · Boost to go faster".
+- One quiet "⋯" button beside the Handbrake opens the less-used controls: **Skill tree** (when the
+  ship has powers) and **Mirror**. There is no separate Tree or Mirror button.
+- The speed block sits above the site's bar at the bottom (52 px up), slightly smaller on a phone
+  on its side, and shows only the gauge and the place (P4 / 6): the lap time and best, the near-miss
+  streak ("close ×2") and the takedowns are left off.
+- On a computer nothing changes.
 
 ## Further schools (ideas, not built)
 
