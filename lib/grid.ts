@@ -115,6 +115,12 @@ export const HUBS: Hub[] = [
         plain: true,
       },
       {
+        href: '/llm-fundamentals',
+        label: 'LLM Fundamentals',
+        line: 'Prompt, measure and call a model',
+        plain: true,
+      },
+      {
         href: '/dreams-in-action',
         label: 'Dreams in Action',
         line: 'My ideas on going beyond this way of learning',
