@@ -9,7 +9,6 @@
  *   spine down the middle and two small fins at the back.
  * - Dart: a slender needle fuselage with thin swept delta wings, canards at the nose and two fins
  *   leaning out at the tail.
- * - Halo: a pearl of a hull floating inside an upright oval ring that the fire streams through.
  *
  * The Classic lens stays in components/drive/vehicles.ts. All frames keep the old ship's footprint
  * (nose ahead at about z 5.5, tail at z -0.4, the reactors' places) so every cockpit, core and
@@ -18,7 +17,7 @@
 
 import * as THREE from 'three';
 
-import type { FrameId } from '@/lib/art/drive-design';
+import type { FrameId, TailId } from '@/lib/art/drive-design';
 
 /** One cross-section of a lofted body: half-width, height above and depth below its centre line. */
 export interface Station {
@@ -183,23 +182,6 @@ function manta(body: THREE.Group, m: FrameMats) {
   body.add(new THREE.Mesh(loft(belly, 2, 32), m.dark));
   // Light along both wing edges, nose to tail.
   for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(wing, side), m.light));
-  // Two small fins at the back, leaning out.
-  for (const side of [1, -1]) {
-    const f = fin(
-      [
-        [0, 0],
-        [0.95, 0],
-        [0.15, 0.62],
-        [-0.05, 0.6],
-      ],
-      0.05,
-      m.paint,
-    );
-    f.rotation.y = -Math.PI / 2;
-    f.rotation.z = side * 0.32;
-    f.position.set(side * 1.2, 0.56, -0.15);
-    body.add(f);
-  }
 }
 
 /* ── Dart ──────────────────────────────────────────────────── */
@@ -234,7 +216,7 @@ function dart(body: THREE.Group, m: FrameMats) {
     hull.filter((s) => s.w > 0.05).map((s) => new THREE.Vector3(0, s.y + s.top + 0.005, s.z)),
   );
   body.add(lightLine(spine, m.light, 0.012));
-  // Canards at the nose and two fins leaning out at the tail.
+  // Canards at the nose.
   for (const side of [1, -1]) {
     const c = fin(
       [
@@ -251,85 +233,197 @@ function dart(body: THREE.Group, m: FrameMats) {
     c.scale.x = side;
     c.position.set(side * 0.3, 0.48, 4.1);
     body.add(c);
-    const f = fin(
-      [
-        [0, 0],
-        [1.05, 0],
-        [0.25, 0.75],
-        [0.02, 0.72],
-      ],
-      0.045,
-      m.paint,
-    );
-    f.rotation.y = -Math.PI / 2;
-    f.rotation.z = side * 0.42;
-    f.position.set(side * 0.42, 0.72, -0.2);
-    body.add(f);
   }
 }
 
-/* ── Halo ──────────────────────────────────────────────────── */
+/* ── Tails ─────────────────────────────────────────────────── */
 
-const HALO_BODY: Station[] = [
-  { z: 5.2, w: 0, top: 0, bot: 0, y: 0.5 },
-  { z: 4.8, w: 0.42, top: 0.34, bot: 0.24, y: 0.5 },
-  { z: 3.8, w: 0.9, top: 0.55, bot: 0.36, y: 0.52 },
-  { z: 2.3, w: 1.0, top: 0.6, bot: 0.38, y: 0.55 },
-  { z: 0.9, w: 0.75, top: 0.42, bot: 0.3, y: 0.58 },
-  { z: 0.0, w: 0.28, top: 0.16, bot: 0.12, y: 0.6 },
-  { z: -0.4, w: 0, top: 0, bot: 0, y: 0.6 },
-];
+/** Where each frame's tail stands: the fins' half-spread, their foot's height, the root's back. */
+export const TAIL_AT: Record<Exclude<FrameId, 'classic'>, { x: number; y: number; z: number }> = {
+  manta: { x: 1.2, y: 0.56, z: -0.15 },
+  dart: { x: 0.42, y: 0.72, z: -0.2 },
+};
 
-/** The halo's oval: centre, radii, and where it sits along the ship. */
-export const HALO = { y: 0.62, rx: 2.05, ry: 1.12, z: -0.05 };
-
-function halo(body: THREE.Group, m: FrameMats, topSpar: boolean) {
-  const hull = smoothStations(HALO_BODY, 40);
-  body.add(new THREE.Mesh(loft(hull, 2, 48), m.paint));
-  // A waist line of light round the pearl.
-  for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(hull, side), m.light, 0.014));
-  // The ring: a paint band with a fine light running round its inner face.
-  const oval = (inset: number) => {
-    const c = new THREE.EllipseCurve(0, 0, HALO.rx - inset, HALO.ry - inset);
-    return new THREE.CatmullRomCurve3(
-      c
-        .getPoints(96)
-        .slice(0, -1)
-        .map((p) => new THREE.Vector3(p.x, HALO.y + p.y, HALO.z)),
-      true,
-    );
-  };
-  body.add(new THREE.Mesh(new THREE.TubeGeometry(oval(0), 160, 0.1, 12, true), m.paint));
-  body.add(new THREE.Mesh(new THREE.TubeGeometry(oval(0.1), 160, 0.026, 8, true), m.light));
-  // Spars from the hull to the ring: two below at the sides, one on top.
-  const spar = (from: THREE.Vector3, to: THREE.Vector3) => {
-    const d = to.clone().sub(from);
-    const s = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, d.length(), 4, 10), m.paint);
-    s.position.copy(from).addScaledVector(d, 0.5);
-    s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-    body.add(s);
-  };
-  for (const side of [1, -1]) {
-    const a = -0.62;
-    spar(
-      new THREE.Vector3(side * 0.3, 0.5, 0.25),
-      new THREE.Vector3(side * HALO.rx * Math.cos(a), HALO.y + HALO.ry * Math.sin(a), HALO.z),
-    );
-  }
-  if (topSpar)
-    spar(new THREE.Vector3(0, 0.75, 0.3), new THREE.Vector3(0, HALO.y + HALO.ry, HALO.z));
+/**
+ * An upright fin at the tail (planform in its own plane: x runs forward along the hull, y up),
+ * leaning out by `lean`. Returns it and where its top-back corner (pts[3]) ends up on the ship.
+ */
+function tailFin(
+  pts: [number, number][],
+  thick: number,
+  mat: THREE.Material,
+  at: THREE.Vector3,
+  lean: number,
+): { mesh: THREE.Mesh; tip: THREE.Vector3 } {
+  const f = fin(pts, thick, mat);
+  f.rotation.y = -Math.PI / 2;
+  f.rotation.z = lean;
+  f.position.copy(at);
+  f.updateMatrix();
+  const tip = new THREE.Vector3(pts[3][0], pts[3][1], 0).applyMatrix4(f.matrix);
+  return { mesh: f, tip };
 }
 
-/** Build a frame's hull into the ship's body. */
+/**
+ * A floating wing lying flat across the given span (x from -half to +half, chord running back from
+ * z0), with a light line along its trailing edge.
+ */
+function floatingWing(
+  body: THREE.Group,
+  m: FrameMats,
+  half: number,
+  y: number,
+  z0: number,
+  chord: number,
+) {
+  const w = fin(
+    [
+      [-half, 0],
+      [half, 0],
+      [half + 0.1, -chord],
+      [-half - 0.1, -chord],
+    ],
+    0.04,
+    m.paint,
+  );
+  // Lying flat: its planform's y runs along the hull (+z forward).
+  w.rotation.x = Math.PI / 2;
+  w.position.set(0, y, z0);
+  body.add(w);
+  const edge = new THREE.LineCurve3(
+    new THREE.Vector3(-half - 0.1, y, z0 - chord - 0.01),
+    new THREE.Vector3(half + 0.1, y, z0 - chord - 0.01),
+  );
+  body.add(lightLine(edge, m.light, 0.014));
+}
+
+/**
+ * The tail (2026-12-17, on the Dart's fins: "I want variations and double ailerons where aileron at
+ * the back is connected to floating"):
+ * - Lean: two fins leaning out (the first design).
+ * - Bridge: double fins each side, a short one ahead and a taller one behind; the two back fins
+ *   carry a floating wing across their tops, clear of the hull.
+ * - Arch: two tall fins leaning out, their tips joined by a floating arch with a light under it.
+ * - Spine: one tall fin on the centre line with a floating wing on its top.
+ */
+export function buildTail(
+  tail: TailId,
+  frame: Exclude<FrameId, 'classic'>,
+  body: THREE.Group,
+  m: FrameMats,
+): void {
+  const at = TAIL_AT[frame];
+  if (tail === 'lean') {
+    for (const side of [1, -1])
+      body.add(
+        tailFin(
+          [
+            [0, 0],
+            [0.95, 0],
+            [0.15, 0.66],
+            [-0.05, 0.64],
+          ],
+          0.05,
+          m.paint,
+          new THREE.Vector3(side * at.x, at.y, at.z),
+          side * 0.36,
+        ).mesh,
+      );
+    return;
+  }
+  if (tail === 'bridge') {
+    const tips: THREE.Vector3[] = [];
+    for (const side of [1, -1]) {
+      body.add(
+        tailFin(
+          [
+            [0, 0],
+            [0.55, 0],
+            [0.12, 0.36],
+            [0, 0.36],
+          ],
+          0.04,
+          m.paint,
+          new THREE.Vector3(side * at.x, at.y, at.z + 0.75),
+          side * 0.14,
+        ).mesh,
+      );
+      const back = tailFin(
+        [
+          [0, 0],
+          [0.75, 0],
+          [0.1, 0.72],
+          [-0.12, 0.72],
+        ],
+        0.045,
+        m.paint,
+        new THREE.Vector3(side * at.x, at.y, at.z),
+        side * 0.1,
+      );
+      body.add(back.mesh);
+      tips.push(back.tip);
+    }
+    const half = Math.abs(tips[0].x) + 0.12;
+    floatingWing(body, m, half, tips[0].y + 0.03, tips[0].z + 0.32, 0.42);
+    return;
+  }
+  if (tail === 'arch') {
+    const tips: THREE.Vector3[] = [];
+    for (const side of [1, -1]) {
+      const f = tailFin(
+        [
+          [0, 0],
+          [0.9, 0],
+          [0.12, 0.8],
+          [-0.08, 0.8],
+        ],
+        0.045,
+        m.paint,
+        new THREE.Vector3(side * at.x, at.y, at.z),
+        side * 0.42,
+      );
+      body.add(f.mesh);
+      tips.push(f.tip.add(new THREE.Vector3(0, 0, 0.12)));
+    }
+    const [r, l] = tips;
+    const mid = new THREE.Vector3(0, r.y + 0.32, r.z);
+    const arch = new THREE.QuadraticBezierCurve3(l, mid, r);
+    body.add(new THREE.Mesh(new THREE.TubeGeometry(arch, 48, 0.05, 10, false), m.paint));
+    const under = new THREE.QuadraticBezierCurve3(
+      l.clone().add(new THREE.Vector3(0, -0.06, 0)),
+      mid.clone().add(new THREE.Vector3(0, -0.06, 0)),
+      r.clone().add(new THREE.Vector3(0, -0.06, 0)),
+    );
+    body.add(lightLine(under, m.light, 0.014));
+    return;
+  }
+  // Spine.
+  const f = tailFin(
+    [
+      [0, 0],
+      [1.15, 0],
+      [0.22, 0.9],
+      [-0.08, 0.9],
+    ],
+    0.05,
+    m.paint,
+    new THREE.Vector3(0, at.y, at.z),
+    0,
+  );
+  body.add(f.mesh);
+  floatingWing(body, m, 0.55, f.tip.y + 0.02, f.tip.z + 0.34, 0.36);
+}
+
+/** Build a frame's hull (and its tail) into the ship's body. */
 export function buildFrame(
   frame: Exclude<FrameId, 'classic'>,
   body: THREE.Group,
   m: FrameMats,
-  opts: { topReactor: boolean } = { topReactor: false },
+  tail: TailId = 'lean',
 ): void {
   if (frame === 'manta') manta(body, m);
-  else if (frame === 'dart') dart(body, m);
-  else halo(body, m, !opts.topReactor);
+  else dart(body, m);
+  buildTail(tail, frame, body, m);
 }
 
 /**

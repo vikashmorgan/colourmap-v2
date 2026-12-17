@@ -85,21 +85,35 @@ the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/v
     down the middle, two small fins at the back leaning out.
   - **Dart**: a slender needle fuselage with thin swept delta wings, small canards at the nose, a
     light line down the spine and two fins leaning out at the tail.
-  - **Halo**: a pearl of a hull inside an upright oval ring behind it, a light running round the
-    ring's inner face, the fire streaming through it; spars hold the ring (no top spar when a
-    reactor sits on top).
-  - **Classic**: the first ship exactly as it was (the lens hull, cone nose, ribbed turbines).
+  - **Classic**: the first ship as it was (the lens hull, cone nose, ribbed turbines).
+  A **Halo** frame (a pearl hull inside an upright ring) was tried the same day and dropped: "takes
+  space for viewer". A design saved with it opens on the Manta.
+- **Tail** (2026-12-17, on the Dart's fins: "I want variations and double ailerons where aileron
+  at the back is connected to floating"), shown for the Manta and the Dart only:
+  - **Lean**: two fins leaning out (the first design, the default).
+  - **Bridge**: double fins each side, a short one ahead and a taller one behind; the back fins
+    carry a floating wing across their tops, clear of the hull, a light line on its trailing edge.
+  - **Arch**: two tall fins leaning out, their tips joined by a floating arch with a light under it.
+  - **Spine**: one tall fin on the centre line with a floating wing on top.
   On the new frames the reactors are smooth swelling nacelles with a ring of light at the intake
   and the nozzle, on smooth pylons; the cockpit and the core sit a little higher on their taller
   backs, the pilot a little lower so the head stays inside the glass; the Light ring core becomes a
   small upright ring of light behind the cockpit. A design saved before frames existed opens on the
   Manta; Classic is one tap away.
+- **The pilot** (2026-12-17: "the lil dude in cockpit is the lowest point that needs to be
+  improved"), on every frame including the Classic: seated in a moulded seat with a headrest, a
+  warm dark suit with shoulder pads and a gold collar ring, arms to a small yoke, a cream helmet
+  with a mirrored gold visor and a thin line of light over its crown in the fire's colour. Fitted
+  to the glass: under a low canopy it is drawn smaller, so the helmet always stays inside.
 
 - **Reactors**: Twin side (as it was), One on top (a single bigger reactor on a pylon over the
   tail), Four (two low at the sides, two smaller ones high behind the cockpit). Each on a strut
   to the hull, each with its fan, its fire and the speed flames.
 - **Cockpit**: Dome (as it was), Racing canopy (long and low, drawn back), Twin bubbles (two
-  pilots side by side), Visor (a low wide wraparound band at the front).
+  pilots side by side), Visor (a low wide wraparound band at the front), and since 2026-12-17
+  ("this ship works without bubble and dude. Just clean. Or with a bubble that is opaque"): Clean
+  (no cockpit, no pilot) and Pearl dome (a long low opaque canopy in pearl-sheened champagne, no
+  pilot showing).
 - **Core**: None, Light ring (round the hull's waist), Orb (a glowing sphere in a glass shell on a
   cradle behind the cockpit), Crystal (a slowly turning crystal there).
 - They match by construction: every part takes the hull's paint (chrome, gold, rust, red or your

@@ -23,6 +23,7 @@ import {
   saveBest,
   saveDesign,
   shipParts,
+  TAILS,
   tierOf,
   WORLDS,
 } from './drive-design';
@@ -141,11 +142,12 @@ describe('bodies', () => {
 describe('ship parts', () => {
   it('offers reactors, cockpits and cores, and falls back on anything odd', () => {
     expect(REACTORS.map((r) => r.id)).toEqual(['side', 'top', 'quad']);
-    expect(BUBBLES.map((b) => b.id)).toEqual(['dome', 'racer', 'twin', 'visor']);
+    expect(BUBBLES.map((b) => b.id)).toEqual(['dome', 'racer', 'twin', 'visor', 'clean', 'pearl']);
     expect(CORES.map((c) => c.id)).toEqual(['none', 'ring', 'orb', 'crystal']);
     const d = parseDesign('{"reactors":"warp","bubble":"tank","core":"sun"}', IDS);
     expect(shipParts(d)).toEqual({
       frame: 'manta',
+      tail: 'lean',
       reactors: 'side',
       bubble: 'dome',
       core: 'none',
@@ -153,10 +155,14 @@ describe('ship parts', () => {
   });
 
   it('offers the new frames first and keeps the first ship as Classic (2026-12-17)', () => {
-    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'halo', 'classic']);
+    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'classic']);
+    expect(TAILS.map((t) => t.id)).toEqual(['lean', 'bridge', 'arch', 'spine']);
+    expect(parseDesign('{"tail":"bridge"}', IDS).tail).toBe('bridge');
+    expect(parseDesign('{"tail":"kite"}', IDS).tail).toBe('lean');
     expect(DEFAULT_DESIGN.frame).toBe('manta');
     expect(parseDesign('{"frame":"classic"}', IDS).frame).toBe('classic');
-    expect(parseDesign('{"frame":"halo"}', IDS).frame).toBe('halo');
+    // The Halo was dropped the same day ("takes space for viewer"): a saved Halo opens on the Manta.
+    expect(parseDesign('{"frame":"halo"}', IDS).frame).toBe('manta');
     expect(parseDesign('{"frame":"brick"}', IDS).frame).toBe('manta');
     // A design saved before frames existed gets the new default.
     expect(parseDesign('{"reactors":"quad"}', IDS).frame).toBe('manta');

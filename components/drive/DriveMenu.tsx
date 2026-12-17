@@ -36,6 +36,8 @@ import {
   HULLS,
   REACTORS,
   type ReactorId,
+  TAILS,
+  type TailId,
   WORLDS,
   type WorldId,
 } from '@/lib/art/drive-design';
@@ -522,6 +524,14 @@ export default function DriveMenu({
                     current={design.frame}
                     pick={(id) => set({ frame: id as FrameId })}
                   />
+                  {design.frame !== 'classic' && (
+                    <Row
+                      label="Tail"
+                      items={TAILS}
+                      current={design.tail}
+                      pick={(id) => set({ tail: id as TailId })}
+                    />
+                  )}
                   <Row
                     label="Reactors"
                     items={REACTORS}

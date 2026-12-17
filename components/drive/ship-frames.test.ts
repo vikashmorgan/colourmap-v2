@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildFrame,
+  buildTail,
   edgeCurve,
   loft,
   nacelle,
   pylon,
   type Station,
   smoothStations,
+  TAIL_AT,
 } from './ship-frames';
 
 const mats = () => ({
@@ -64,7 +66,7 @@ describe('smoothStations and edgeCurve', () => {
 
 describe('buildFrame', () => {
   it('builds each frame with at least one light line', () => {
-    for (const frame of ['manta', 'dart', 'halo'] as const) {
+    for (const frame of ['manta', 'dart'] as const) {
       const body = new THREE.Group();
       const m = mats();
       buildFrame(frame, body, m);
@@ -76,13 +78,18 @@ describe('buildFrame', () => {
     }
   });
 
-  it('leaves out the halo’s top spar when a reactor sits on top', () => {
-    const count = (topReactor: boolean) => {
-      const body = new THREE.Group();
-      buildFrame('halo', body, mats(), { topReactor });
-      return body.children.length;
-    };
-    expect(count(true)).toBe(count(false) - 1);
+  it('joins the Bridge tail’s back fins with a floating wing above them', () => {
+    const body = new THREE.Group();
+    const m = mats();
+    buildTail('bridge', 'dart', body, m);
+    body.updateMatrixWorld(true);
+    const boxes = body.children.map((c) => new THREE.Box3().setFromObject(c));
+    const fins = boxes.slice(0, 4);
+    const wing = boxes[4];
+    // The wing spans both back fins and sits on their tops, clear of the hull below.
+    expect(wing.min.x).toBeLessThan(Math.min(...fins.map((f) => f.min.x)) + 0.2);
+    expect(wing.max.x).toBeGreaterThan(Math.max(...fins.map((f) => f.max.x)) - 0.2);
+    expect(wing.min.y).toBeGreaterThan(TAIL_AT.dart.y + 0.5);
   });
 });
 

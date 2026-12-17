@@ -430,8 +430,8 @@ Remembered per viewer in localStorage (`drive.design`), as are best times
 The ship: a lens hull, keel and nose; a glass bubble canopy with a seat and pilot; two side turbine
 boosters (intake lip, 9-blade fan, ribbed housing, nozzle) that the fire comes out of, its length
 growing with speed and boost.
-Since 2026-12-17 that ship is the **Classic** frame; the default is the **Manta**, with **Dart** and
-**Halo** besides (docs/specs/garage.md, "Frame").
+Since 2026-12-17 that ship is the **Classic** frame; the default is the **Manta**, with the **Dart**
+besides (docs/specs/garage.md, "Frame").
 
 ## UI
 
@@ -642,8 +642,8 @@ is UFO classic saucer. and one make it the rick and morty spaceship. call it the
 
 - **Old chrome** hull (`oldChrome`): worn chrome, warmer and greyer than new, a little hazier
   (roughness 0.26 against 0.06), mirroring the world a little less, clouded with a tarnish texture
-  (soft warm haze, darker oxide blooms, fine pitting, pale polish streaks) and a faint rubbed
-  sheen. Chosen and remembered like the other hulls, in Drive's menu and the Garage.
+  (soft warm haze, pale polish streaks; the darker oxide blooms and fine pitting were taken
+  out on 2026-12-17: "those dots not needed on the texture") and a faint rubbed sheen. Chosen and remembered like the other hulls, in Drive's menu and the Garage.
 - **The menu**: the right-hand sheet with Tracks, Garage, World and Settings
   (docs/specs/drive-menus.md, "The menu"). It replaces the menu column.
 - **The Garage on Mars** (docs/specs/garage.md, "The room").

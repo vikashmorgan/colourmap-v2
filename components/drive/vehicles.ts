@@ -177,8 +177,9 @@ function leopardTexture(): THREE.Texture | null {
 let tarnishMap: THREE.Texture | null = null;
 
 /**
- * Old chrome's tarnish (2026-11-23): a warm silver clouded with soft brown-grey haze, darker
- * blooms where it has oxidised, fine pitting, and faint polish streaks still catching the light.
+ * Old chrome's tarnish (2026-11-23): a warm silver clouded with soft brown-grey haze and faint
+ * polish streaks still catching the light. The darker oxide blooms and fine pitting were taken out
+ * on 2026-12-17 ("those dots not needed on the texture"), so the metal reads clean and smooth.
  * Kept light overall, so the metal still mirrors the world.
  */
 function tarnishTexture(): THREE.Texture | null {
@@ -219,28 +220,6 @@ function tarnishTexture(): THREE.Texture | null {
       x,
       y,
     );
-  }
-  // Oxide blooms: small darker brown stains.
-  for (let i = 0; i < 90; i++) {
-    const x = rnd() * N;
-    const y = rnd() * N;
-    const r = 1.5 + rnd() * 6;
-    const rot = rnd() * 3;
-    wrap(
-      (cx, cy) => {
-        g.fillStyle = `rgba(96,72,48,${0.12 + rnd() * 0.18})`;
-        g.beginPath();
-        g.ellipse(cx, cy, r, r * (0.5 + rnd() * 0.5), rot, 0, Math.PI * 2);
-        g.fill();
-      },
-      x,
-      y,
-    );
-  }
-  // Fine pitting.
-  for (let i = 0; i < 700; i++) {
-    g.fillStyle = `rgba(70,60,50,${0.18 + rnd() * 0.25})`;
-    g.fillRect(rnd() * N, rnd() * N, 1, 1);
   }
   // Polish streaks, pale and long.
   for (let i = 0; i < 26; i++) {
@@ -665,14 +644,125 @@ export function reactorLayout(
   ];
 }
 
+/** The pilot's height from the hips to the helmet's top, at full size. */
+export const PILOT_HEIGHT = 0.56;
+
+/**
+ * The pilot (2026-12-17: "the lil dude in cockpit is the lowest point that needs to be improved"):
+ * seated in a moulded seat with a headrest, a suit with shoulder pads and a gold collar ring, arms
+ * reaching to a yoke, and a rounded cream helmet with a mirrored gold visor and a thin line of light
+ * over its crown in the fire's colour. Hips at the origin, facing +z.
+ */
+export function pilotFigure(
+  env: THREE.Texture | null,
+  dark: THREE.Material,
+  trim: THREE.Material,
+  light: THREE.Material,
+): THREE.Group {
+  const g = new THREE.Group();
+  const suit = new THREE.MeshStandardMaterial({
+    color: 0x3b2a20,
+    roughness: 0.62,
+    metalness: 0.15,
+  });
+  const shell = new THREE.MeshPhysicalMaterial({
+    color: 0xe6d8bc,
+    roughness: 0.3,
+    metalness: 0.05,
+    clearcoat: 1,
+    clearcoatRoughness: 0.1,
+    envMap: env,
+  });
+  const visorMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd9a24a,
+    metalness: 1,
+    roughness: 0.06,
+    envMap: env,
+    envMapIntensity: 1.6,
+  });
+  // The seat: a moulded shell behind the back, its headrest behind the helmet.
+  const seat = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.26, 6, 16), dark);
+  seat.scale.set(1.1, 1, 0.35);
+  seat.position.set(0, 0.2, -0.15);
+  seat.rotation.x = -0.18;
+  g.add(seat);
+  const rest = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.08, 4, 12), dark);
+  rest.scale.set(1.2, 1, 0.5);
+  rest.position.set(0, 0.44, -0.2);
+  g.add(rest);
+  // The torso, broad at the shoulders, and the shoulder pads.
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.14, 6, 16), suit);
+  torso.scale.set(1.25, 1, 0.85);
+  torso.position.set(0, 0.17, 0);
+  torso.rotation.x = -0.12;
+  g.add(torso);
+  for (const sx of [-1, 1]) {
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 10), suit);
+    pad.scale.set(1, 0.8, 1);
+    pad.position.set(sx * 0.15, 0.28, 0);
+    g.add(pad);
+    // An arm from the shoulder down and forward to the yoke.
+    const from = new THREE.Vector3(sx * 0.16, 0.26, 0.02);
+    const to = new THREE.Vector3(sx * 0.09, 0.15, 0.24);
+    const d = to.clone().sub(from);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, d.length(), 4, 10), suit);
+    arm.position.copy(from).addScaledVector(d, 0.5);
+    arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    g.add(arm);
+  }
+  // The yoke: a small bow of metal the hands hold.
+  const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.015, 8, 24, Math.PI), trim);
+  yoke.rotation.z = Math.PI;
+  yoke.position.set(0, 0.18, 0.25);
+  g.add(yoke);
+  // The collar ring and the helmet.
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 8, 24), trim);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(0, 0.33, 0.01);
+  g.add(collar);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.115, 28, 18), shell);
+  helmet.scale.set(1, 1.05, 1.08);
+  helmet.position.set(0, 0.44, 0.01);
+  g.add(helmet);
+  // The visor: a wide band of mirrored gold across the front of the helmet.
+  const visor = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      0.119,
+      28,
+      12,
+      Math.PI * 0.18,
+      Math.PI * 0.64,
+      Math.PI * 0.32,
+      Math.PI * 0.3,
+    ),
+    visorMat,
+  );
+  visor.scale.copy(helmet.scale);
+  visor.position.copy(helmet.position);
+  g.add(visor);
+  // A thin line of light over the crown, front to back.
+  const crest = new THREE.Mesh(new THREE.TorusGeometry(0.121, 0.007, 6, 40, Math.PI), light);
+  crest.rotation.y = Math.PI / 2;
+  crest.scale.set(1, 1.05, 1.08);
+  crest.position.copy(helmet.position);
+  g.add(crest);
+  return g;
+}
+
 /** How far each frame raises the cockpit and core above the Classic lens's back. */
-const FRAME_LIFT: Record<FrameId, number> = { classic: 0, manta: 0.16, dart: 0.2, halo: 0.36 };
+const FRAME_LIFT: Record<FrameId, number> = { classic: 0, manta: 0.24, dart: 0.32 };
 
 export function buildShip(
   hull: Hull,
   fire: Fire,
   env: THREE.Texture | null,
-  parts: ShipParts = { frame: 'manta', reactors: 'side', bubble: 'dome', core: 'none' },
+  parts: ShipParts = {
+    frame: 'manta',
+    tail: 'lean',
+    reactors: 'side',
+    bubble: 'dome',
+    core: 'none',
+  },
 ): VehicleView {
   const classic = parts.frame === 'classic';
   const group = new THREE.Group();
@@ -684,7 +774,8 @@ export function buildShip(
   const TRIM_OFF = { color: 0x23232c, metalness: 0.9, roughness: 0.3 };
   const trim = rimMaterial(hull, TRIM_OFF, env);
 
-  // The light lines along the new frames' edges and engines, in the fire's colour.
+  // The light lines along the new frames' edges and engines (and the pilot's helmet), in the fire's
+  // colour.
   const lineColour = (f: Fire) => new THREE.Color(...f.stops[1]).multiplyScalar(1.6);
   const light = new THREE.MeshBasicMaterial({ color: lineColour(fire), toneMapped: false });
   if (!classic) {
@@ -692,9 +783,7 @@ export function buildShip(
       parts.frame as Exclude<FrameId, 'classic'>,
       body,
       { paint, dark, trim, light },
-      {
-        topReactor: parts.reactors === 'top',
-      },
+      parts.tail,
     );
   }
   // The new frames stand taller: the cockpit and the core sit up on their backs.
@@ -721,21 +810,14 @@ export function buildShip(
     body.add(keel);
   }
 
-  // The cockpit: clear glass over the pilot, in one of four shapes.
-  // On the new frames the pilot sits a little lower, the head inside the glass.
-  const sink = classic ? 0 : 0.12;
-  const pilotAt = (x: number, y0: number, z: number) => {
-    const y = y0 - sink;
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.12), dark);
-    seat.position.set(x, y - 0.03, z - 0.17);
-    seat.rotation.x = -0.25;
-    deck.add(seat);
-    const pilot = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.25, 4, 10), dark);
-    pilot.position.set(x, y, z);
-    deck.add(pilot);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), trim);
-    head.position.set(x, y + 0.24, z + 0.02);
-    deck.add(head);
+  // The cockpit: clear glass over the pilot, in one of four shapes. The pilot is fitted to the
+  // glass: scaled down under a low canopy so the helmet always stays inside it.
+  const pilotAt = (x: number, base: number, top: number, z: number) => {
+    const s = Math.min(1, Math.max(0.55, (top - 0.04 - (base - 0.12)) / PILOT_HEIGHT));
+    const p = pilotFigure(env, dark, trim, light);
+    p.scale.setScalar(s);
+    p.position.set(x, top - 0.04 - PILOT_HEIGHT * s, z);
+    deck.add(p);
   };
   const glassDome = (r: number, scale: [number, number, number], at: [number, number, number]) => {
     const g = new THREE.Mesh(
@@ -750,20 +832,42 @@ export function buildShip(
   if (parts.bubble === 'racer') {
     // A long low canopy, drawn back like a racer's.
     glassDome(0.62, [0.78, 0.62, 2.4], [0, 0.6, 2.3]);
-    pilotAt(0, 0.82, 2.0);
+    pilotAt(0, 0.6, 0.6 + 0.62 * 0.62, 2.0);
   } else if (parts.bubble === 'twin') {
     // Two small bubbles side by side.
     for (const x of [-0.4, 0.4]) {
       glassDome(0.4, [1, 0.95, 1.2], [x, 0.62, 1.95]);
-      pilotAt(x, 0.82, 1.8);
+      pilotAt(x, 0.62, 0.62 + 0.4 * 0.95, 1.8);
     }
   } else if (parts.bubble === 'visor') {
     // A low, wide wraparound band of glass at the front.
     glassDome(0.62, [1.45, 0.45, 1.1], [0, 0.66, 2.75]);
-    pilotAt(0, 0.78, 2.45);
-  } else {
+    // The pilot sits behind the band's middle, where the glass is lower.
+    pilotAt(0, 0.66, 0.66 + 0.62 * 0.45 * 0.9, 2.45);
+  } else if (parts.bubble === 'pearl') {
+    // An opaque canopy: a pearl-sheened shell in warm champagne, no pilot showing.
+    const pearl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.62, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xcdb48a,
+        roughness: 0.2,
+        metalness: 0.1,
+        clearcoat: 1,
+        clearcoatRoughness: 0.06,
+        iridescence: 0.35,
+        sheen: 0.4,
+        sheenColor: new THREE.Color(0xf2d9a8),
+        envMap: env,
+        envMapIntensity: 1.2,
+      }),
+    );
+    // Drawn long and low, like a racer's canopy.
+    pearl.scale.set(0.8, 0.62, 1.7);
+    pearl.position.set(0, 0.62, 2.0);
+    deck.add(pearl);
+  } else if (parts.bubble !== 'clean') {
     glassDome(0.62, [1, 0.85, 1.2], [0, 0.62, 1.9]);
-    pilotAt(0, 0.88, 1.72);
+    pilotAt(0, 0.62, 0.62 + 0.62 * 0.85, 1.72);
   }
 
   // The core: a light that shows the ship's power, in the fire's colour (so it always matches).

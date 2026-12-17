@@ -38,6 +38,8 @@ import {
   rideEverywhere,
   type Store,
   saveDesign,
+  TAILS,
+  type TailId,
 } from '@/lib/art/drive-design';
 import { WEATHERS } from '@/lib/art/weather';
 
@@ -233,6 +235,9 @@ export default function Garage() {
           row('Body', BODIES, design.body, (id) => change({ ...design, body: id as BodyId }))}
         {kind === 'ship' &&
           row('Frame', FRAMES, design.frame, (id) => change({ ...design, frame: id as FrameId }))}
+        {kind === 'ship' &&
+          design.frame !== 'classic' &&
+          row('Tail', TAILS, design.tail, (id) => change({ ...design, tail: id as TailId }))}
         {kind === 'ship' &&
           row('Reactors', REACTORS, design.reactors, (id) =>
             change({ ...design, reactors: id as ReactorId }),

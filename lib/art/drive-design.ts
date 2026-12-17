@@ -256,6 +256,7 @@ export interface Design {
   body: BodyId;
   /** The ship's parts (the Garage's spaceship creator). */
   frame: FrameId;
+  tail: TailId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -281,12 +282,18 @@ export const REACTORS: { id: ReactorId; name: string }[] = [
   { id: 'top', name: 'One on top' },
   { id: 'quad', name: 'Four' },
 ];
-export type BubbleId = 'dome' | 'racer' | 'twin' | 'visor';
+/**
+ * 2026-12-17, on the Dart: "this ship works without bubble and dude. Just clean. Or with a bubble
+ * that is opaque": Clean (no cockpit at all) and Pearl (the dome, opaque, no pilot showing).
+ */
+export type BubbleId = 'dome' | 'racer' | 'twin' | 'visor' | 'clean' | 'pearl';
 export const BUBBLES: { id: BubbleId; name: string }[] = [
   { id: 'dome', name: 'Dome' },
   { id: 'racer', name: 'Racing canopy' },
   { id: 'twin', name: 'Twin bubbles' },
   { id: 'visor', name: 'Visor' },
+  { id: 'clean', name: 'Clean' },
+  { id: 'pearl', name: 'Pearl dome' },
 ];
 export type CoreId = 'none' | 'ring' | 'orb' | 'crystal';
 export const CORES: { id: CoreId; name: string }[] = [
@@ -298,19 +305,31 @@ export const CORES: { id: CoreId; name: string }[] = [
 
 /**
  * The ship's frame (2026-12-17: "work on spaceships from drive app … to improve designs"): the
- * hull's whole shape. The new frames are smooth, flowing bodies with light along their edges; the
+ * hull's whole shape (a Halo frame was tried and dropped the same day: it took too much of the view). The new frames are smooth, flowing bodies with light along their edges; the
  * first lens hull stays as Classic.
  */
-export type FrameId = 'manta' | 'dart' | 'halo' | 'classic';
+export type FrameId = 'manta' | 'dart' | 'classic';
 export const FRAMES: { id: FrameId; name: string }[] = [
   { id: 'manta', name: 'Manta' },
   { id: 'dart', name: 'Dart' },
-  { id: 'halo', name: 'Halo' },
   { id: 'classic', name: 'Classic' },
+];
+
+/**
+ * The new frames' tail (2026-12-17: "variations and double ailerons where aileron at the back is
+ * connected to floating"); components/drive/ship-frames.ts buildTail. The Classic has none.
+ */
+export type TailId = 'lean' | 'bridge' | 'arch' | 'spine';
+export const TAILS: { id: TailId; name: string }[] = [
+  { id: 'lean', name: 'Lean' },
+  { id: 'bridge', name: 'Bridge' },
+  { id: 'arch', name: 'Arch' },
+  { id: 'spine', name: 'Spine' },
 ];
 
 export interface ShipParts {
   frame: FrameId;
+  tail: TailId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -319,6 +338,7 @@ export interface ShipParts {
 /** The ship's parts out of a design. */
 export const shipParts = (d: ShipParts): ShipParts => ({
   frame: d.frame,
+  tail: d.tail,
   reactors: d.reactors,
   bubble: d.bubble,
   core: d.core,
@@ -384,6 +404,7 @@ export const DEFAULT_DESIGN: Design = {
   paint: '#2a6cf0',
   body: 'wedge',
   frame: 'manta',
+  tail: 'lean',
   reactors: 'side',
   bubble: 'dome',
   core: 'none',
@@ -436,6 +457,7 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     paint: isHex(o.paint) ? o.paint.toLowerCase() : DEFAULT_DESIGN.paint,
     body: BODIES.some((b) => b.id === o.body) ? (o.body as BodyId) : DEFAULT_DESIGN.body,
     frame: FRAMES.some((f) => f.id === o.frame) ? (o.frame as FrameId) : DEFAULT_DESIGN.frame,
+    tail: TAILS.some((t) => t.id === o.tail) ? (o.tail as TailId) : DEFAULT_DESIGN.tail,
     reactors: REACTORS.some((r) => r.id === o.reactors)
       ? (o.reactors as ReactorId)
       : DEFAULT_DESIGN.reactors,
