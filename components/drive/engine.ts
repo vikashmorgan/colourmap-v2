@@ -1610,6 +1610,7 @@ export class DriveEngine {
       d.neon !== prev.neon ||
       d.frame !== prev.frame ||
       d.tail !== prev.tail ||
+      d.glass !== prev.glass ||
       d.reactors !== prev.reactors ||
       d.bubble !== prev.bubble ||
       d.core !== prev.core

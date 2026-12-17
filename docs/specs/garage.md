@@ -91,9 +91,12 @@ the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/v
   space for viewer". A design saved with it opens on the Manta.
 - **Tail** (2026-12-17, on the Dart's fins: "I want variations and double ailerons where aileron
   at the back is connected to floating"), shown for the Manta and the Dart only:
-  - **Lean**: two fins leaning out (the first design, the default).
-  - **Bridge**: double fins each side, a short one ahead and a taller one behind; the back fins
-    carry a floating wing across their tops, clear of the hull, a light line on its trailing edge.
+  - **Twin** (the default since 2026-12-17: "the main option to be the same, but without that
+    horizontal bar"): double fins each side, a short one ahead and a taller one behind.
+  - **Lean**: two fins leaning out (the first design).
+  - **Spoiler** (`bridge`; "that horizontal bar as a spoiler, as an alternative"): the Twin fins,
+    the back ones carrying a floating wing across their tops, clear of the hull, a light line on
+    its trailing edge.
   - **Arch**: two tall fins leaning out, their tips joined by a floating arch with a light under it.
   - **Spine**: one tall fin on the centre line with a floating wing on top.
   On the new frames the reactors are smooth swelling nacelles with a ring of light at the intake
@@ -115,6 +118,12 @@ the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/v
   ("this ship works without bubble and dude. Just clean. Or with a bubble that is opaque"): Clean
   (no cockpit, no pilot) and Pearl dome (a long low opaque canopy in pearl-sheened champagne, no
   pilot showing).
+- **Glass** (2026-12-17, "the cockpit glass goes too much forward ... it can be moved back. But I also
+  want the option to just take it completely out, or to make it also chrome, or just to color like
+  the rest of the car"): the racing canopy on Manta and Dart now sits further back and shorter,
+  on the hull. A **Glass** row for the open cockpits: **Clear** (the default, as it was, pilot
+  showing), **Chrome glass** (mirrored, no pilot) and **Body colour** (the hull's own paint, no pilot).
+  Hidden for Clean and Pearl; Clean is the "take it out" choice.
 - **Core**: None, Light ring (round the hull's waist), Orb (a glowing sphere in a glass shell on a
   cradle behind the cockpit), Crystal (a slowly turning crystal there).
 - They match by construction: every part takes the hull's paint (chrome, gold, rust, red or your
@@ -134,4 +143,10 @@ Off is the cars exactly as they were. On, every car body gets:
 
 The ship has no neon (its light lines already carry the fire's colour). The rivals keep their own
 look. Changing the neon, the frame or the tail in Drive's menu rebuilds the ride where it stands.
+
+## Default colour (2026-12-17)
+
+"The color by default should not be that red … something like a very dark metal color." A new
+**Dark metal** hull (a deep warm gunmetal, satin, light clear coat) leads the Hull row and is the
+default for a new design. Red and every other hull stay; a design already saved keeps its hull.
 

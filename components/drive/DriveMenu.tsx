@@ -33,6 +33,8 @@ import {
   type FrameId,
   GAUGES,
   type GaugeId,
+  GLASSES,
+  type GlassId,
   HULLS,
   NEONS,
   type NeonId,
@@ -554,6 +556,14 @@ export default function DriveMenu({
                     current={design.bubble}
                     pick={(id) => set({ bubble: id as BubbleId })}
                   />
+                  {design.bubble !== 'clean' && design.bubble !== 'pearl' && (
+                    <Row
+                      label="Glass"
+                      items={GLASSES}
+                      current={design.glass}
+                      pick={(id) => set({ glass: id as GlassId })}
+                    />
+                  )}
                   <Row
                     label="Core"
                     items={CORES}

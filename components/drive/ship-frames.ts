@@ -300,9 +300,10 @@ function floatingWing(
 /**
  * The tail (2026-12-17, on the Dart's fins: "I want variations and double ailerons where aileron at
  * the back is connected to floating"):
+ * - Twin (the default): double fins each side, a short one ahead and a taller one behind.
  * - Lean: two fins leaning out (the first design).
- * - Bridge: double fins each side, a short one ahead and a taller one behind; the two back fins
- *   carry a floating wing across their tops, clear of the hull.
+ * - Bridge (shown as Spoiler): the Twin fins, the two back ones carrying a floating wing across
+ *   their tops, clear of the hull.
  * - Arch: two tall fins leaning out, their tips joined by a floating arch with a light under it.
  * - Spine: one tall fin on the centre line with a floating wing on its top.
  */
@@ -331,7 +332,7 @@ export function buildTail(
       );
     return;
   }
-  if (tail === 'bridge') {
+  if (tail === 'bridge' || tail === 'twin') {
     const tips: THREE.Vector3[] = [];
     for (const side of [1, -1]) {
       body.add(
@@ -363,6 +364,8 @@ export function buildTail(
       body.add(back.mesh);
       tips.push(back.tip);
     }
+    // The spoiler: Twin is the same fins without it.
+    if (tail === 'twin') return;
     const half = Math.abs(tips[0].x) + 0.12;
     floatingWing(body, m, half, tips[0].y + 0.03, tips[0].z + 0.32, 0.42);
     return;

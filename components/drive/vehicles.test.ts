@@ -37,6 +37,7 @@ describe('the spaceship creator', () => {
             const ship = buildShip(hullById('gold'), fire, null, {
               frame: f.id,
               tail: 'lean',
+              glass: 'clear',
               reactors: r.id,
               bubble: b.id,
               core: c.id,
@@ -51,6 +52,7 @@ describe('the spaceship creator', () => {
     const ship = buildShip(hullById('gold'), fire, null, {
       frame: 'classic',
       tail: 'lean',
+      glass: 'clear',
       reactors: 'side',
       bubble: 'dome',
       core: 'orb',
@@ -68,7 +70,13 @@ describe('the spaceship creator', () => {
   });
 
   it('edges the new frames with light that follows a change of fire (2026-12-17)', () => {
-    const parts = { tail: 'lean', reactors: 'side', bubble: 'dome', core: 'none' } as const;
+    const parts = {
+      tail: 'lean',
+      glass: 'clear',
+      reactors: 'side',
+      bubble: 'dome',
+      core: 'none',
+    } as const;
     const blaze = fireById('blaze');
     const want = new THREE.Color(...blaze.stops[1]).multiplyScalar(1.6);
     const litMeshes = (frame: 'classic' | 'manta' | 'dart') => {
@@ -102,6 +110,7 @@ describe('the spaceship creator', () => {
         const ship = buildShip(hullById('red'), fire, null, {
           frame: f.id,
           tail: 'lean',
+          glass: 'clear',
           reactors: 'side',
           bubble: b.id,
           core: 'none',
@@ -125,12 +134,50 @@ describe('the spaceship creator', () => {
       }
   });
 
+  it('turns the canopy chrome or into the hull’s paint, with no pilot behind it (2026-12-17)', () => {
+    const build = (glass: 'clear' | 'chrome' | 'body') =>
+      buildShip(hullById('red'), fire, null, {
+        frame: 'dart',
+        tail: 'twin',
+        glass,
+        reactors: 'side',
+        bubble: 'racer',
+        core: 'none',
+      }).group;
+    const helmets = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse((o) => {
+        if (
+          o instanceof THREE.Mesh &&
+          o.material instanceof THREE.MeshPhysicalMaterial &&
+          o.material.color.getHex() === 0xe6d8bc
+        )
+          n++;
+      });
+      return n;
+    };
+    const transparent = (g: THREE.Object3D) => {
+      let n = 0;
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && (o.material as THREE.Material).transparent) n++;
+      });
+      return n;
+    };
+    expect(helmets(build('clear'))).toBe(1);
+    for (const glass of ['chrome', 'body'] as const) {
+      const g = build(glass);
+      expect(helmets(g)).toBe(0);
+      expect(transparent(g)).toBeLessThan(transparent(build('clear')));
+    }
+  });
+
   it('builds every tail on both new frames, and none on the Classic', () => {
     const meshes = (frame: 'classic' | 'manta' | 'dart', tail: (typeof TAILS)[number]['id']) => {
       let n = 0;
       buildShip(hullById('red'), fire, null, {
         frame,
         tail,
+        glass: 'clear',
         reactors: 'side',
         bubble: 'dome',
         core: 'none',
@@ -141,9 +188,11 @@ describe('the spaceship creator', () => {
     };
     for (const frame of ['manta', 'dart'] as const) {
       const lean = meshes(frame, 'lean');
-      // Bridge: four fins and a floating wing with its light; Arch: two fins, the arch and a light;
+      // Bridge (Spoiler): four fins and a floating wing with its light; Arch: two fins, the arch and a light;
       // Spine: one fin and a floating wing with its light.
       expect(meshes(frame, 'bridge')).toBe(lean + 4);
+      // Twin: the same four fins without the spoiler wing and its light.
+      expect(meshes(frame, 'twin')).toBe(lean + 2);
       expect(meshes(frame, 'arch')).toBe(lean + 2);
       expect(meshes(frame, 'spine')).toBe(lean + 1);
     }
@@ -155,6 +204,7 @@ describe('the spaceship creator', () => {
       const ship = buildShip(hullById('red'), fire, null, {
         frame,
         tail: 'lean',
+        glass: 'clear',
         reactors: 'side',
         bubble: 'dome',
         core: 'none',

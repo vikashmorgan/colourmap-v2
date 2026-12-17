@@ -120,7 +120,15 @@ export function fireById(id: string): Fire {
 
 /* ── Hull ──────────────────────────────────────────────────── */
 
-export type HullId = 'chrome' | 'oldChrome' | 'gold' | 'rust' | 'red' | 'leopard' | 'paint';
+export type HullId =
+  | 'darkMetal'
+  | 'chrome'
+  | 'oldChrome'
+  | 'gold'
+  | 'rust'
+  | 'red'
+  | 'leopard'
+  | 'paint';
 
 export interface Hull {
   id: HullId;
@@ -139,6 +147,17 @@ export interface Hull {
 }
 
 export const HULLS: Hull[] = [
+  {
+    // 2026-12-17: "the color by default should not be that red … something like a very dark metal
+    // color". A deep warm gunmetal, satin, under a light clear coat; the default.
+    id: 'darkMetal',
+    name: 'Dark metal',
+    colour: '#3a3531',
+    metalness: 0.9,
+    roughness: 0.3,
+    clearcoat: 0.6,
+    patina: 0,
+  },
   {
     id: 'chrome',
     name: 'Chrome',
@@ -259,6 +278,7 @@ export interface Design {
   /** The ship's parts (the Garage's spaceship creator). */
   frame: FrameId;
   tail: TailId;
+  glass: GlassId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -321,10 +341,13 @@ export const FRAMES: { id: FrameId; name: string }[] = [
  * The new frames' tail (2026-12-17: "variations and double ailerons where aileron at the back is
  * connected to floating"); components/drive/ship-frames.ts buildTail. The Classic has none.
  */
-export type TailId = 'lean' | 'bridge' | 'arch' | 'spine';
+export type TailId = 'twin' | 'lean' | 'bridge' | 'arch' | 'spine';
 export const TAILS: { id: TailId; name: string }[] = [
+  // 2026-12-17: "the main option to be the same, but without that horizontal bar … we can also do
+  // that horizontal bar as a spoiler, as an alternative": Twin is the Bridge without its wing.
+  { id: 'twin', name: 'Twin' },
+  { id: 'bridge', name: 'Spoiler' },
   { id: 'lean', name: 'Lean' },
-  { id: 'bridge', name: 'Bridge' },
   { id: 'arch', name: 'Arch' },
   { id: 'spine', name: 'Spine' },
 ];
@@ -342,9 +365,18 @@ export const NEONS: { id: NeonId; name: string; hex?: string }[] = [
   { id: 'off', name: 'Off' },
 ];
 
+/** The canopy's glass: clear (with the pilot inside), chrome, or the hull's own paint. */
+export type GlassId = 'clear' | 'chrome' | 'body';
+export const GLASSES: { id: GlassId; name: string }[] = [
+  { id: 'clear', name: 'Clear' },
+  { id: 'chrome', name: 'Chrome glass' },
+  { id: 'body', name: 'Body colour' },
+];
+
 export interface ShipParts {
   frame: FrameId;
   tail: TailId;
+  glass: GlassId;
   reactors: ReactorId;
   bubble: BubbleId;
   core: CoreId;
@@ -354,6 +386,7 @@ export interface ShipParts {
 export const shipParts = (d: ShipParts): ShipParts => ({
   frame: d.frame,
   tail: d.tail,
+  glass: d.glass,
   reactors: d.reactors,
   bubble: d.bubble,
   core: d.core,
@@ -410,7 +443,7 @@ export const GAUGES: { id: GaugeId; name: string }[] = [
 /** The red car on the salt, in the canyon and the night lanes; the hover ship on the coast and in the Neon District. */
 export const DEFAULT_DESIGN: Design = {
   fire: 'speed',
-  hull: 'red',
+  hull: 'darkMetal',
   weather: 'clear',
   gauge: 'future',
   flames: true,
@@ -420,7 +453,8 @@ export const DEFAULT_DESIGN: Design = {
   body: 'wedge',
   neon: 'gold',
   frame: 'manta',
-  tail: 'lean',
+  tail: 'twin',
+  glass: 'clear',
   reactors: 'side',
   bubble: 'dome',
   core: 'none',
@@ -474,6 +508,7 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     body: BODIES.some((b) => b.id === o.body) ? (o.body as BodyId) : DEFAULT_DESIGN.body,
     neon: NEONS.some((n) => n.id === o.neon) ? (o.neon as NeonId) : DEFAULT_DESIGN.neon,
     frame: FRAMES.some((f) => f.id === o.frame) ? (o.frame as FrameId) : DEFAULT_DESIGN.frame,
+    glass: GLASSES.some((g) => g.id === o.glass) ? (o.glass as GlassId) : DEFAULT_DESIGN.glass,
     tail: TAILS.some((t) => t.id === o.tail) ? (o.tail as TailId) : DEFAULT_DESIGN.tail,
     reactors: REACTORS.some((r) => r.id === o.reactors)
       ? (o.reactors as ReactorId)

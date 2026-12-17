@@ -321,6 +321,17 @@ const glassMat = (env: THREE.Texture | null) =>
     depthWrite: false,
   });
 
+/** A mirror-chrome canopy. */
+const chromeCanopy = (env: THREE.Texture | null) =>
+  new THREE.MeshPhysicalMaterial({
+    color: 0xe6e2da,
+    metalness: 1,
+    roughness: 0.05,
+    clearcoat: 1,
+    envMap: env,
+    envMapIntensity: 1.5,
+  });
+
 /** A soft round glow texture for sprites and pads, made once. */
 let glowTex: THREE.DataTexture | null = null;
 export function glowTexture(): THREE.DataTexture {
@@ -758,7 +769,8 @@ export function buildShip(
   env: THREE.Texture | null,
   parts: ShipParts = {
     frame: 'manta',
-    tail: 'lean',
+    tail: 'twin',
+    glass: 'clear',
     reactors: 'side',
     bubble: 'dome',
     core: 'none',
@@ -809,7 +821,10 @@ export function buildShip(
 
   // The cockpit: clear glass over the pilot, in one of four shapes. The pilot is fitted to the
   // glass: scaled down under a low canopy so the helmet always stays inside it.
+  const opaque = parts.glass !== 'clear';
   const pilotAt = (x: number, base: number, top: number, z: number) => {
+    // Behind chrome or painted glass nobody can see the pilot.
+    if (opaque) return;
     const s = Math.min(1, Math.max(0.55, (top - 0.04 - (base - 0.12)) / PILOT_HEIGHT));
     const p = pilotFigure(env, dark, trim, light);
     p.scale.setScalar(s);
@@ -817,9 +832,11 @@ export function buildShip(
     deck.add(p);
   };
   const glassDome = (r: number, scale: [number, number, number], at: [number, number, number]) => {
+    // The glass (2026-12-17: "take it completely out, or make it also chrome, or just colour like
+    // the rest"): clear, a chrome mirror, or the hull's own paint (shared, so it follows the hull).
     const g = new THREE.Mesh(
       new THREE.SphereGeometry(r, 32, 18, 0, Math.PI * 2, 0, Math.PI / 2),
-      glassMat(env),
+      parts.glass === 'chrome' ? chromeCanopy(env) : parts.glass === 'body' ? paint : glassMat(env),
     );
     g.scale.set(...scale);
     g.position.set(...at);
@@ -827,9 +844,16 @@ export function buildShip(
     deck.add(g);
   };
   if (parts.bubble === 'racer') {
-    // A long low canopy, drawn back like a racer's.
-    glassDome(0.62, [0.78, 0.62, 2.4], [0, 0.6, 2.3]);
-    pilotAt(0, 0.6, 0.6 + 0.62 * 0.62, 2.0);
+    // A long low canopy, drawn back like a racer's. On the new frames it is shorter and set
+    // further back, so it sits on the hull instead of running out over the narrowing nose
+    // (2026-12-17: "the cockpit glass goes too much forward … disconnected").
+    if (classic) {
+      glassDome(0.62, [0.78, 0.62, 2.4], [0, 0.6, 2.3]);
+      pilotAt(0, 0.6, 0.6 + 0.62 * 0.62, 2.0);
+    } else {
+      glassDome(0.62, [0.74, 0.62, 1.85], [0, 0.6, 1.75]);
+      pilotAt(0, 0.6, 0.6 + 0.62 * 0.62, 1.6);
+    }
   } else if (parts.bubble === 'twin') {
     // Two small bubbles side by side.
     for (const x of [-0.4, 0.4]) {

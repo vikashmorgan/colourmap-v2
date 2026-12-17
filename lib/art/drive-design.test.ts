@@ -10,6 +10,7 @@ import {
   FIRES,
   FRAMES,
   fireById,
+  GLASSES,
   HOVER_BODIES,
   HULLS,
   hullById,
@@ -81,8 +82,9 @@ describe('fires', () => {
 });
 
 describe('hulls', () => {
-  it('offers chrome, old chrome, gold, rust, red, leopard and your own paint', () => {
+  it('offers dark metal, chrome, old chrome, gold, rust, red, leopard and your own paint', () => {
     expect(HULLS.map((h) => h.name)).toEqual([
+      'Dark metal',
       'Chrome',
       'Old chrome',
       'Gold',
@@ -147,7 +149,8 @@ describe('ship parts', () => {
     const d = parseDesign('{"reactors":"warp","bubble":"tank","core":"sun"}', IDS);
     expect(shipParts(d)).toEqual({
       frame: 'manta',
-      tail: 'lean',
+      tail: 'twin',
+      glass: 'clear',
       reactors: 'side',
       bubble: 'dome',
       core: 'none',
@@ -156,9 +159,20 @@ describe('ship parts', () => {
 
   it('offers the new frames first and keeps the first ship as Classic (2026-12-17)', () => {
     expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'classic']);
-    expect(TAILS.map((t) => t.id)).toEqual(['lean', 'bridge', 'arch', 'spine']);
+    expect(TAILS.map((t) => t.id)).toEqual(['twin', 'bridge', 'lean', 'arch', 'spine']);
+    expect(TAILS.find((t) => t.id === 'bridge')?.name).toBe('Spoiler');
     expect(parseDesign('{"tail":"bridge"}', IDS).tail).toBe('bridge');
-    expect(parseDesign('{"tail":"kite"}', IDS).tail).toBe('lean');
+    expect(parseDesign('{"tail":"kite"}', IDS).tail).toBe('twin');
+    // The default hull is a very dark metal (2026-12-17); red stays a choice.
+    expect(DEFAULT_DESIGN.hull).toBe('darkMetal');
+    expect(GLASSES.map((g) => g.id)).toEqual(['clear', 'chrome', 'body']);
+    // Each Garage button needs a name of its own: the glass is not named like a hull.
+    const hullNames = HULLS.map((h) => h.name);
+    expect(GLASSES.filter((g) => hullNames.includes(g.name))).toEqual([]);
+    expect(parseDesign('{"glass":"body"}', IDS).glass).toBe('body');
+    expect(parseDesign('{"glass":"ice"}', IDS).glass).toBe('clear');
+    expect(hullById('darkMetal').metalness).toBeGreaterThan(0.5);
+    expect(parseDesign('{"hull":"red"}', IDS).hull).toBe('red');
     // The cars' neon: gold by default, Off keeps the old look, anything odd falls back.
     expect(DEFAULT_DESIGN.neon).toBe('gold');
     expect(parseDesign('{"neon":"off"}', IDS).neon).toBe('off');

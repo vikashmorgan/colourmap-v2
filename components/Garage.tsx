@@ -31,6 +31,8 @@ import {
   type FrameId,
   GAUGES,
   type GaugeId,
+  GLASSES,
+  type GlassId,
   HULLS,
   loadDesign,
   NEONS,
@@ -250,6 +252,10 @@ export default function Garage() {
           row('Cockpit', BUBBLES, design.bubble, (id) =>
             change({ ...design, bubble: id as BubbleId }),
           )}
+        {kind === 'ship' &&
+          design.bubble !== 'clean' &&
+          design.bubble !== 'pearl' &&
+          row('Glass', GLASSES, design.glass, (id) => change({ ...design, glass: id as GlassId }))}
         {kind === 'ship' &&
           row('Core', CORES, design.core, (id) => change({ ...design, core: id as CoreId }))}
         {row('Hull', HULLS, design.hull, (id) => change({ ...design, hull: id as Design['hull'] }))}
