@@ -1502,14 +1502,7 @@ export class DriveEngine {
       const u = r.grid.du * tr.def.half(Math.max(0, s)) * 0.7;
       const p = pointAt(tr, s, u);
       const v = newVehicle(kind, p.x, p.y, frameAt(tr, s).h, heightAt(tr, s, u));
-      const view = buildVehicle(
-        kind,
-        rivalHull(r),
-        fireById(r.fire),
-        this.env,
-        bodies[i],
-        shipParts(this.design),
-      );
+      const view = buildVehicle(kind, rivalHull(r), fireById(r.fire), this.env, bodies[i], r.ship);
       this.scene.add(view.group);
       return { r, v, s, u, view, life: LIFE };
     });

@@ -7,6 +7,7 @@ import {
   CORES,
   DEFAULT_DESIGN,
   FRAMES,
+  type FrameId,
   fireById,
   hullById,
   REACTORS,
@@ -79,7 +80,7 @@ describe('the spaceship creator', () => {
     } as const;
     const blaze = fireById('blaze');
     const want = new THREE.Color(...blaze.stops[1]).multiplyScalar(1.6);
-    const litMeshes = (frame: 'classic' | 'manta' | 'dart') => {
+    const litMeshes = (frame: FrameId) => {
       const ship = buildShip(hullById('red'), fire, null, { ...parts, frame });
       const count = () => {
         let n = 0;
@@ -100,7 +101,7 @@ describe('the spaceship creator', () => {
     // The Classic's only line of light is on the pilot's helmet; the new frames are edged in it.
     const classic = litMeshes('classic');
     expect(classic).toBe(1);
-    for (const frame of ['manta', 'dart'] as const)
+    for (const frame of ['manta', 'dart', 'catamaran', 'wedge'] as const)
       expect(litMeshes(frame)).toBeGreaterThan(classic + 2);
   });
 
@@ -172,7 +173,7 @@ describe('the spaceship creator', () => {
   });
 
   it('builds every tail on both new frames, and none on the Classic', () => {
-    const meshes = (frame: 'classic' | 'manta' | 'dart', tail: (typeof TAILS)[number]['id']) => {
+    const meshes = (frame: FrameId, tail: (typeof TAILS)[number]['id']) => {
       let n = 0;
       buildShip(hullById('red'), fire, null, {
         frame,
@@ -186,7 +187,7 @@ describe('the spaceship creator', () => {
       });
       return n;
     };
-    for (const frame of ['manta', 'dart'] as const) {
+    for (const frame of ['manta', 'dart', 'catamaran', 'wedge'] as const) {
       const lean = meshes(frame, 'lean');
       // Bridge (Spoiler): four fins and a floating wing with its light; Arch: two fins, the arch and a light;
       // Spine: one fin and a floating wing with its light.
