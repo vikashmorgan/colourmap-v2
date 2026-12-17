@@ -49,7 +49,7 @@ button { font-family: inherit; }
 .tab { min-height: 38px; padding: 6px 16px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: 600 15px var(--body); cursor: pointer; white-space: nowrap; }
 .tab[aria-selected="true"] { background: var(--ink); color: var(--ground); }
 .tab b { font: 600 11px var(--mono); margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--q-c); color: var(--ground); }
-.theme-btn { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); font-size: 17px; cursor: pointer; }
+.theme-btn { margin-left: auto; height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); font: 600 13px system-ui, sans-serif; cursor: pointer; }
 
 .intro { padding: 28px 0 8px; }
 .eyebrow { font: 600 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
@@ -1553,7 +1553,7 @@ function showPage(name) {
 }
 document.querySelector('.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) showPage(t.dataset.page); });
 const themeBtn = document.getElementById('theme-btn');
-const paintTheme = () => { const night = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = night ? '☀' : '☾'; themeBtn.setAttribute('aria-label', night ? 'Switch to day' : 'Switch to night'); };
+const paintTheme = () => { const night = document.documentElement.dataset.theme === 'dark'; themeBtn.textContent = night ? 'Day' : 'Night'; themeBtn.setAttribute('aria-label', night ? 'Switch to day' : 'Switch to night'); };
 themeBtn.addEventListener('click', () => {
   const night = document.documentElement.dataset.theme !== 'dark';
   document.documentElement.dataset.theme = night ? 'dark' : 'light';

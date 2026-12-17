@@ -55,7 +55,7 @@
 <main>
   <div class="topline">
     <a class="back" href="/">← Brain</a>
-    <button class="theme" id="theme" type="button" aria-label="Switch between day and night">☾ Night</button>
+    <button class="theme" id="theme" type="button" aria-label="Switch between day and night">Night</button>
   </div>
   <header>
     <h1>School</h1>
@@ -168,7 +168,7 @@
 </main>
 <script>
   const themeBtn = document.getElementById('theme');
-  const paint = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'night' ? '☀ Day' : '☾ Night'; };
+  const paint = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'night' ? 'Day' : 'Night'; };
   themeBtn.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'night' ? 'day' : 'night';
     document.documentElement.dataset.theme = next;

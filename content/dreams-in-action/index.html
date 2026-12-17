@@ -273,7 +273,7 @@ document.getElementById('new-block').addEventListener('submit', e => {
 });
 
 const themeBtn = document.getElementById('theme');
-const paintTheme = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'night' ? '☀ Day' : '☾ Night'; };
+const paintTheme = () => { themeBtn.textContent = document.documentElement.dataset.theme === 'night' ? 'Day' : 'Night'; };
 themeBtn.addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'night' ? 'day' : 'night';
   document.documentElement.dataset.theme = next;

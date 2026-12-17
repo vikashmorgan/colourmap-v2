@@ -4733,7 +4733,7 @@ document.getElementById('size-up').addEventListener('click', () => setSize(1));
 
 /* ---------- Theme, first drawing ---------- */
 const themeBtn = document.getElementById('theme');
-const paintTheme = () => { const night = document.documentElement.dataset.theme === 'night'; themeBtn.textContent = night ? '☀ Day' : '☾ Night'; };
+const paintTheme = () => { const night = document.documentElement.dataset.theme === 'night'; themeBtn.textContent = night ? 'Day' : 'Night'; };
 themeBtn.addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'night' ? 'day' : 'night';
   document.documentElement.dataset.theme = next;

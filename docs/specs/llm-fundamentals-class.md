@@ -30,3 +30,7 @@ Every number is the notebook's own (measured by the teacher on 14 and 15 Decembe
 
 - Sessions of January (failure modes and embeddings, prompt structuring, agents) as lessons D onwards, when their notebooks come.
 - Charts (lesson charts rule) for temperature, top-p and backoff.
+
+## The 5 ideas (2026-12-17)
+
+Asked: "u think it is a lot per lesson ?". Each lesson's Ideas tab now opens with **The 5 ideas**: five short cards that carry the whole lesson, each with a link to the card that explains it. Every other Ideas part waits in one closed fold, **Go deeper**, which opens by itself when a link, the map or the notepad leads into it. Three pairs of cards that said the same thing were merged.

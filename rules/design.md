@@ -45,3 +45,7 @@ When in doubt, add more. Sections separated by ≥ 32px. Related elements groupe
 ## Consistency
 
 Same element = same style everywhere. Don't invent new button variants. Use shadcn/ui defaults before customizing.
+
+## Pills and buttons: words, no curved glyph in front
+
+A pill or button label is plain words. Never put a curved or bracket-like glyph at its left edge (☾, (, ⟨, ‹, ◖ and the like): next to the round end of a pill it reads as a stray parenthesis. The day/night switch says "Night" and "Day", nothing else. (Asked 2026-12-17: "dont do the design where u have a left parenthesis left of the pill … never do".)
