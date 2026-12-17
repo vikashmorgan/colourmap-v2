@@ -7,6 +7,7 @@
 import { CRASH_MODES, type CrashMode } from '@/lib/art/drive-skill';
 import { blackbody, FLAME_PALETTES, type FlamePalette } from '@/lib/art/flame';
 import type { VehicleKind } from '@/lib/art/vehicle';
+import { isWaterLook, type WaterLook } from '@/lib/art/water-look';
 
 export type WorldId =
   | 'salt'
@@ -294,6 +295,8 @@ export interface Design {
   /** What hitting an obstacle does (lib/art/drive-skill.ts): none on the road, crash and go on, or
    * one life (2026-12-03, docs/specs/drive-game.md "Skill and crashes"). */
   crashes: CrashMode;
+  /** The water city's look (lib/art/water-look.ts): Mist, near monochrome in fog, or Neon. */
+  waterLook: WaterLook;
 }
 
 /**
@@ -464,6 +467,7 @@ export const DEFAULT_DESIGN: Design = {
   core: 'none',
   rivals: true,
   crashes: 'respawn',
+  waterLook: 'mist',
   vehicle: {
     salt: 'ship',
     coast: 'ship',
@@ -526,6 +530,7 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     crashes: CRASH_MODES.some((m) => m.id === o.crashes)
       ? (o.crashes as CrashMode)
       : DEFAULT_DESIGN.crashes,
+    waterLook: isWaterLook(o.waterLook) ? o.waterLook : DEFAULT_DESIGN.waterLook,
   };
 }
 

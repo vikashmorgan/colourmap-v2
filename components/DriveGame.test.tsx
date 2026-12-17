@@ -154,6 +154,21 @@ describe('Drive', () => {
     expect(JSON.parse(window.localStorage.getItem(DESIGN_KEY) ?? '{}').rivals).toBe(true);
   });
 
+  it('picks the water city look, Mist or Neon, from the World category and keeps it', () => {
+    play();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'World' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Neon' }));
+    expect(engine.setDesign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ waterLook: 'neon' }),
+    );
+    expect(JSON.parse(window.localStorage.getItem(DESIGN_KEY) ?? '{}').waterLook).toBe('neon');
+    fireEvent.click(screen.getByRole('button', { name: 'Mist' }));
+    expect(engine.setDesign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ waterLook: 'mist' }),
+    );
+  });
+
   it('opens the world asked for in the address', async () => {
     window.history.replaceState(null, '', '/geometry-field/drive?world=coast');
     render(<DriveGame />);
