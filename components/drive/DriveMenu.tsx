@@ -34,6 +34,8 @@ import {
   GAUGES,
   type GaugeId,
   HULLS,
+  NEONS,
+  type NeonId,
   REACTORS,
   type ReactorId,
   TAILS,
@@ -514,6 +516,14 @@ export default function DriveMenu({
                   items={BODIES}
                   current={design.body}
                   pick={(id) => set({ body: id as BodyId })}
+                />
+              )}
+              {kind === 'car' && (
+                <Row
+                  label="Neon"
+                  items={NEONS}
+                  current={design.neon}
+                  pick={(id) => set({ neon: id as NeonId })}
                 />
               )}
               {kind === 'ship' && (

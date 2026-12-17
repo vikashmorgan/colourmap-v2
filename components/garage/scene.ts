@@ -412,6 +412,7 @@ export class GarageScene {
       this.env,
       design.body,
       shipParts(design),
+      design.neon,
     );
     view.group.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;

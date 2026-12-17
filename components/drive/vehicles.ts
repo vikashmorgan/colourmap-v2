@@ -5,10 +5,9 @@
  *   carLayer) built in the round at the same proportions: a black lower body with diffuser fins and
  *   two exhausts, the wedge of the body, a dark glass cabin, wide rear wheels and one red light bar
  *   across the tail. No logos.
- * - The hover ship: a low lens of a hull with a pointed nose, a glass bubble in the middle with the
- *   pilot's seat and a faint figure inside, and a turbine booster on each side (an intake ring with
- *   a turning fan, a ribbed housing, a nozzle) from which the fire comes out. No wheels: it floats,
- *   a soft glow under it.
+ * - The hover ship: a frame (Manta, Dart, or the Classic lens; components/drive/ship-frames.ts), a
+ *   cockpit with the pilot inside, and reactors from which the fire comes out. No wheels: it
+ *   floats, a soft glow under it. Cars can carry neon (components/drive/neon.ts).
  *
  * The hull's finish (chrome, rust, red) and the fire are the Design panel's (lib/art/drive-design.ts).
  */
@@ -16,8 +15,9 @@
 import * as THREE from 'three';
 
 import { buildBody } from '@/components/drive/bodies';
+import { addNeon } from '@/components/drive/neon';
 import { buildFrame, nacelle, pylon } from '@/components/drive/ship-frames';
-import type { BodyId, Fire, FrameId, Hull, ShipParts } from '@/lib/art/drive-design';
+import type { BodyId, Fire, FrameId, Hull, NeonId, ShipParts } from '@/lib/art/drive-design';
 import { FIRE_FRAGMENT, FIRE_VERTEX } from '@/lib/art/drive-shaders';
 import { CAR_SCALE } from '@/lib/art/salt-flat-game';
 import type { Vehicle } from '@/lib/art/vehicle';
@@ -792,17 +792,14 @@ export function buildShip(
   deck.position.y = lift;
   body.add(deck);
 
-  // The Classic hull: a low lens, longer than wide, its nose drawn to a point.
+  // The Classic hull: a low lens, longer than wide.
   if (classic) {
     const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), paint);
     lens.scale.set(1.05, 0.32, 2.3);
     lens.position.set(0, 0.45, 2.0);
     body.add(lens);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.6, 24), paint);
-    nose.rotation.x = Math.PI / 2;
-    nose.scale.set(1.6, 0.55, 1);
-    nose.position.set(0, 0.42, 4.6);
-    body.add(nose);
+    // (Its separate cone nose was taken off on 2026-12-17: "that triangle cone in front is not
+    // good, not necessary".)
     // A dark keel under it and a fine glowing seam round its waist.
     const keel = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12), dark);
     keel.scale.set(0.8, 0.16, 1.9);
@@ -1111,8 +1108,10 @@ export function buildVehicle(
   env: THREE.Texture | null,
   body: BodyId = 'wedge',
   parts?: ShipParts,
+  neon: NeonId = 'off',
 ): VehicleView {
-  if (kind === 'car' && body !== 'wedge') return buildBody(body, hull, fire, env);
   if (kind === 'ship') return buildShip(hull, fire, env, parts);
-  return kind === 'car' ? buildCar(hull, env, fire) : buildShip(hull, fire, env);
+  const car = body !== 'wedge' ? buildBody(body, hull, fire, env) : buildCar(hull, env, fire);
+  addNeon(car.group, neon);
+  return car;
 }

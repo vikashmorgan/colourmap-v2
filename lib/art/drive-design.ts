@@ -254,6 +254,8 @@ export interface Design {
   paint: string;
   /** The car's body (components/drive/bodies.ts); the ship has its own. */
   body: BodyId;
+  /** The cars' neon (underglow and rim), or off. */
+  neon: NeonId;
   /** The ship's parts (the Garage's spaceship creator). */
   frame: FrameId;
   tail: TailId;
@@ -325,6 +327,19 @@ export const TAILS: { id: TailId; name: string }[] = [
   { id: 'bridge', name: 'Bridge' },
   { id: 'arch', name: 'Arch' },
   { id: 'spine', name: 'Spine' },
+];
+
+/**
+ * The cars' neon (2026-12-17: "then improve the cars with neons"): an underglow and a thin neon
+ * rim round the body, in one colour (components/drive/neon.ts). Off is the cars as they were.
+ */
+export type NeonId = 'gold' | 'magenta' | 'cyan' | 'violet' | 'off';
+export const NEONS: { id: NeonId; name: string; hex?: string }[] = [
+  { id: 'gold', name: 'Gold', hex: '#ffb040' },
+  { id: 'magenta', name: 'Magenta', hex: '#ff3fb4' },
+  { id: 'cyan', name: 'Cyan', hex: '#3fe0ff' },
+  { id: 'violet', name: 'Violet', hex: '#9a5cff' },
+  { id: 'off', name: 'Off' },
 ];
 
 export interface ShipParts {
@@ -403,6 +418,7 @@ export const DEFAULT_DESIGN: Design = {
   mode: 'flow',
   paint: '#2a6cf0',
   body: 'wedge',
+  neon: 'gold',
   frame: 'manta',
   tail: 'lean',
   reactors: 'side',
@@ -456,6 +472,7 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     mode: DRIVE_MODES.some((m) => m.id === o.mode) ? (o.mode as DriveMode) : DEFAULT_DESIGN.mode,
     paint: isHex(o.paint) ? o.paint.toLowerCase() : DEFAULT_DESIGN.paint,
     body: BODIES.some((b) => b.id === o.body) ? (o.body as BodyId) : DEFAULT_DESIGN.body,
+    neon: NEONS.some((n) => n.id === o.neon) ? (o.neon as NeonId) : DEFAULT_DESIGN.neon,
     frame: FRAMES.some((f) => f.id === o.frame) ? (o.frame as FrameId) : DEFAULT_DESIGN.frame,
     tail: TAILS.some((t) => t.id === o.tail) ? (o.tail as TailId) : DEFAULT_DESIGN.tail,
     reactors: REACTORS.some((r) => r.id === o.reactors)

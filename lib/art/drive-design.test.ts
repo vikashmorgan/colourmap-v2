@@ -159,6 +159,10 @@ describe('ship parts', () => {
     expect(TAILS.map((t) => t.id)).toEqual(['lean', 'bridge', 'arch', 'spine']);
     expect(parseDesign('{"tail":"bridge"}', IDS).tail).toBe('bridge');
     expect(parseDesign('{"tail":"kite"}', IDS).tail).toBe('lean');
+    // The cars' neon: gold by default, Off keeps the old look, anything odd falls back.
+    expect(DEFAULT_DESIGN.neon).toBe('gold');
+    expect(parseDesign('{"neon":"off"}', IDS).neon).toBe('off');
+    expect(parseDesign('{"neon":"lime"}', IDS).neon).toBe('gold');
     expect(DEFAULT_DESIGN.frame).toBe('manta');
     expect(parseDesign('{"frame":"classic"}', IDS).frame).toBe('classic');
     // The Halo was dropped the same day ("takes space for viewer"): a saved Halo opens on the Manta.

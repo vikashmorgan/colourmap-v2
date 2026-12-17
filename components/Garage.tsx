@@ -33,6 +33,8 @@ import {
   type GaugeId,
   HULLS,
   loadDesign,
+  NEONS,
+  type NeonId,
   REACTORS,
   type ReactorId,
   rideEverywhere,
@@ -233,6 +235,8 @@ export default function Garage() {
         {row('Ride', RIDES, kind, (id) => change(rideEverywhere(design, id as 'car' | 'ship')))}
         {kind === 'car' &&
           row('Body', BODIES, design.body, (id) => change({ ...design, body: id as BodyId }))}
+        {kind === 'car' &&
+          row('Neon', NEONS, design.neon, (id) => change({ ...design, neon: id as NeonId }))}
         {kind === 'ship' &&
           row('Frame', FRAMES, design.frame, (id) => change({ ...design, frame: id as FrameId }))}
         {kind === 'ship' &&

@@ -85,7 +85,8 @@ the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/v
     down the middle, two small fins at the back leaning out.
   - **Dart**: a slender needle fuselage with thin swept delta wings, small canards at the nose, a
     light line down the spine and two fins leaning out at the tail.
-  - **Classic**: the first ship as it was (the lens hull, cone nose, ribbed turbines).
+  - **Classic**: the first ship (the lens hull, ribbed turbines); its separate cone nose was taken
+    off on 2026-12-17 ("that triangle cone in front is not good, not necessary").
   A **Halo** frame (a pearl hull inside an upright ring) was tried the same day and dropped: "takes
   space for viewer". A design saved with it opens on the Manta.
 - **Tail** (2026-12-17, on the Dart's fins: "I want variations and double ailerons where aileron
@@ -118,3 +119,19 @@ the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/v
   cradle behind the cockpit), Crystal (a slowly turning crystal there).
 - They match by construction: every part takes the hull's paint (chrome, gold, rust, red or your
   own colour) and the core glows in the fire's colour, changing with it.
+
+## Neon (2026-12-17)
+
+Asked: "then improve the cars with neons", and "show car ships before and after so we can also go
+back if needed". A **Neon** row for the car (Garage and Drive's menu; `Design.neon`,
+components/drive/neon.ts): **Gold** (the default), **Magenta**, **Cyan**, **Violet** and **Off**.
+Off is the cars exactly as they were. On, every car body gets:
+
+- an underglow: a soft rounded pool of the neon on the road beneath it, wider and longer than the
+  car;
+- a neon rim: a thin bright line (about 3 cm) traced round every painted panel's silhouette. Glass,
+  wheels, lights and trim are left alone.
+
+The ship has no neon (its light lines already carry the fire's colour). The rivals keep their own
+look. Changing the neon, the frame or the tail in Drive's menu rebuilds the ride where it stands.
+
