@@ -39,7 +39,7 @@ function memory(): Store & { data: Map<string, string> } {
 }
 
 describe('worlds', () => {
-  it('lists the worlds on keys 1 to 9 and 0, the racing tracks first; Fiji, newest, has no key yet', () => {
+  it('lists the worlds on keys 1 to 9 and 0, the racing tracks first; Fiji, Nova City: no key', () => {
     expect(WORLDS.map((w) => `${w.key} ${w.name} ${w.tier}`)).toEqual([
       '1 Golden Track race',
       '2 Chinatown Run race',
@@ -47,6 +47,7 @@ describe('worlds', () => {
       '4 Neon District race',
       '5 The Symphony dev',
       ' Fiji dev',
+      ' Nova City dev',
       '6 Canyon Race dev',
       '7 Sky Canyon dev',
       '8 Night Rain dev',
@@ -56,6 +57,7 @@ describe('worlds', () => {
     expect(tierOf('chinatown')).toBe('race');
     expect(tierOf('symphony')).toBe('dev');
     expect(tierOf('fiji')).toBe('dev');
+    expect(tierOf('nova')).toBe('dev');
   });
 });
 

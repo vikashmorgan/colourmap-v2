@@ -1,0 +1,43 @@
+{
+  "id": "nova",
+  "curve": {
+    "waves": [
+      { "amp": 0.35, "period": 8000, "phase": 0.4 },
+      { "amp": 1.1, "period": 1600, "phase": 1.3 },
+      { "amp": 0.45, "period": 640, "phase": 0.2 }
+    ]
+  },
+  "rise": {
+    "waves": [{ "amp": 7, "period": 2000, "phase": 1.1 }, { "amp": 2, "period": 500 }],
+    "bumps": [
+      { "at": 1400, "height": 14, "width": 500 },
+      { "at": 4600, "height": -10, "width": 380 }
+    ],
+    "every": 8000,
+    "still": [{ "from": -200, "to": 900 }]
+  },
+  "half": 16,
+  "lip": 0.45,
+  "bank": { "speed": 70, "max": 0.7 },
+  "terrain": null,
+  "barrier": 1.4,
+  "curl": 14,
+  "features": [
+    { "kind": "gate", "every": 1000 },
+    { "kind": "straight", "from": -200, "to": 160 },
+    { "kind": "obstacle", "at": 1750, "u": [-7], "every": 8000, "r": 1.6, "h": 3 },
+    { "kind": "obstacle", "at": 1830, "u": [6], "every": 8000, "r": 1.6, "h": 3 },
+    { "kind": "obstacle", "at": 1920, "u": [-3, 9], "every": 8000, "r": 1.6, "h": 3 },
+    { "kind": "obstacle", "at": 2040, "u": [-9, 2], "every": 8000, "r": 1.6, "h": 3 },
+    {
+      "kind": "spiral",
+      "at": 6100,
+      "length": 1500,
+      "turns": 2,
+      "side": "left",
+      "every": 8000,
+      "climb": 36,
+      "descent": 400
+    }
+  ]
+}

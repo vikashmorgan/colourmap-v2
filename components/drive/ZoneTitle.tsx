@@ -11,9 +11,14 @@ import { useEffect, useRef, useState } from 'react';
 
 const ZONES = {
   undertown: { name: 'Undertown', sub: '下町 · the other side of the road', colour: '#c89cff' },
-  // The lake behind Chinatown Run's start, and Water City found through its portals (2026-11-25).
+  // The lake behind Chinatown Run's start, and the city across it found through its portals
+  // (2026-11-25); found, the far gate opens into Nova City (2026-12-17).
   lake: { name: 'The Lake', sub: '湖 · behind the start', colour: '#7fd8e8' },
-  'water-city': { name: 'Water City', sub: '水城 · found · now in the ring', colour: '#e8c060' },
+  'water-city': {
+    name: 'Nova City',
+    sub: '新城 · found · the far gate is open',
+    colour: '#e8c060',
+  },
 } as const;
 
 export type ZoneId = keyof typeof ZONES;

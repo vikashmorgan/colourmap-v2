@@ -4,6 +4,7 @@ import {
   BANK_MAX,
   bankFor,
   bump,
+  CAMERA_CLEAR,
   CANYON,
   CANYON_ARCHES,
   CANYON_PIPE,
@@ -13,6 +14,7 @@ import {
   COAST_CLIFF,
   COAST_GATE,
   COAST_RAIL,
+  cameraFloor,
   canyonDepth,
   canyonHalf,
   canyonWallU,
@@ -30,6 +32,7 @@ import {
   makeTrackWorld,
   NEON_TRACK,
   NIGHT,
+  NOVA_CITY,
   newRace,
   onBalcony,
   onBypass,
@@ -78,6 +81,32 @@ describe('banking', () => {
     expect(lipAt(9.5, 12, 1)).toBe(0);
     expect(lipAt(12, 12, 1)).toBeCloseTo(1);
     expect(lipAt(-11, 12, 1)).toBeGreaterThan(0);
+  });
+});
+
+describe("the chase camera's floor", () => {
+  it('is the road under the camera plus its clearance, on a level road', () => {
+    const t = makeTrack(GOLDEN);
+    expect(cameraFloor(t, 80, 0)).toBeCloseTo(heightAt(t, 80, 0) + CAMERA_CLEAR, 6);
+  });
+
+  it('follows the low side of a hard banked bend down, not the centre line (Nova City)', () => {
+    const t = makeTrack(NOVA_CITY);
+    // The hardest banked sample of the lap.
+    let s = 0;
+    for (let x = 200; x < 8000; x += 20)
+      if (Math.abs(frameAt(t, x).bank) > Math.abs(frameAt(t, s).bank)) s = x;
+    const f = frameAt(t, s);
+    expect(Math.abs(f.bank)).toBeGreaterThan(0.6);
+    const low = heightAt(t, s, 8) < heightAt(t, s, -8) ? 8 : -8;
+    expect(cameraFloor(t, s, low)).toBeLessThan(heightAt(t, s, 0) + CAMERA_CLEAR - 3);
+  });
+
+  it("holds the camera's offset to the road's width", () => {
+    const t = makeTrack(NOVA_CITY);
+    const half = frameAt(t, 3000).half;
+    expect(cameraFloor(t, 3000, half + 40)).toBeCloseTo(cameraFloor(t, 3000, half), 6);
+    expect(cameraFloor(t, 3000, -half - 40)).toBeCloseTo(cameraFloor(t, 3000, -half), 6);
   });
 });
 

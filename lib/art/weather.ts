@@ -188,6 +188,8 @@ export const WORLD_MOTES: Record<WorldId, Rgb> = {
   symphony: [1, 0.85, 0.5],
   // Fiji: warm, dusty sunset light over the sea.
   fiji: [1, 0.86, 0.74],
+  // Nova City: cold grey-blue fog.
+  nova: [0.62, 0.68, 0.8],
 };
 
 export function moteColour(w: Weather, world: WorldId): Rgb {

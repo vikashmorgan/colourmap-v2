@@ -241,10 +241,16 @@ Lanterns, lanes and avenues.
       - **The portals of light** (`PORTALS`): seven rings of light 7.5 m round standing on the water
         in a long S, 300 m apart, out toward Water City. Through one (anywhere across its width,
         skimming its foot counts) it turns from cyan to gold and gives the boost rings' surge. Light
-        all seven in one visit and **Water City is found**: its name comes up quietly (水城 · found ·
-        now in the ring, the ZoneTitle card), remembered on this device (`drive.found`,
-        `lib/art/drive-unlocks.ts`), and its track joins the ring (docs/specs/drive-menus.md,
-        "Found tracks"). Found again later, nothing more is said.
+        all seven in one visit and **the city across the water is found**: its name comes up
+        quietly (Nova City · 新城 · the far gate is open, the ZoneTitle card), remembered on this
+        device (`drive.found`, `lib/art/drive-unlocks.ts`). Found again later, nothing more is said.
+      - **The far gate** (`FAR_GATE`, 2026-12-17: "it was supposed to be connected to Chinatown on
+        the other side of the water"): a great gate standing on the water 140 m before the lake's
+        far edge, under the city on the far shore, 80 m wide and 34 m tall. Dark until the city is
+        found (this visit, or before on this device); then it burns gold. Drive through it, out
+        toward the city, and you cross into **Nova City** (docs/specs/drive-nova-city.md), on its
+        crossing with Chinatown behind you across the water. Shut, you pass under it and nothing
+        happens.
       - **The sharks** (`SHARKS`): two by each portal, each breaching every 6 to 10 s: out of the
         water nose up, an 18 m leap 7 m high over 1.5 s, back in nose down, a splash and a ring
         each time it breaks the water.
@@ -387,6 +393,53 @@ Lanterns, lanes and avenues.
       - On top you look out over the plain and the lake to the city; flipped under in Undertown it
         hangs over your head, city and reflection changing places.
       - The lake arcade (below) looks out over the same lake on the left, to a city of its own.
+- [x] **The city across the water comes back to life** (2026-12-13: "that futuristic abandoned
+      city … some parts of it light up, some parts are abandoned with like grass … growing over
+      destroyed buildings … rusty … moss over bricks … with tiny lights, suddenly like life comes
+      into the city"; "a game of shadows and light … something absolutely beautiful with few
+      things"). The lake city's skyline, read left to right along its shore, runs from ruin to
+      life (`LakeTower.life`, `lifeAt` in `lib/art/lake-city.ts`):
+      - **Ruin** (the first third): dark rust faces with moss creeping up from the water, one
+        window in twelve still lit, a cold dim light; most towers broken off, their tops stepped
+        and jagged, no crowns.
+      - **Waking** (the middle): rust and moss at the foot, the upper floors lit again, about half
+        the windows.
+      - **Alive** (the last third): the warm city as before, most windows lit, crowns on the tall,
+        and on a few of the tallest a searchlight leaning up into the haze, so you see the light
+        through the fog.
+      - The borders between them are ragged (a tower can wake early or stay dark late), and the
+        whole skyline is mirrored in the water as before. Monochrome dark with a few strong lights:
+        the look is the light, not the detail.
+      - **The works on the water** (2026-12-13: "industrial with those cool pipes coming up and
+        tubes … half abandoned … one part that's still factories … over the water", "smoke
+        coming up some of the chimneys"; `WORKS`, `lakeWorks`, `lakePipes`): nine factories on
+        piles in the lake, 470 to 570 m out, in front of the skyline along its ruined and waking
+        stretch, each a hall on a deck with one to three chimneys, joined to the next by one or
+        two rusted pipes. Toward the ruins they are dead (rust, weed on the piles, dark); toward
+        the living city they still work: a lit band of windows, a red lamp on each chimney's lip,
+        and smoke rising and drifting along the shore, lit warm from below. Mirrored in the water.
+      - **Fire, wheels and plasma** (2026-12-13: "fire will be an element of that city … big
+        wheels … industrial things that are moving or pumping … an electric factory where you see
+        the electricity or the plasma"; `LakeWorks.kind`): every other working factory burns a
+        flare of fire on its tallest chimney; the one nearest the living city is the electric
+        works, two pylons on its roof with plasma arcing between their tips in a cold blue-violet
+        halo; the dead ones keep great winding wheels on A-frames over their road-side ends. All
+        still for now; the wheels turning, the flares and arcs flickering come with the track.
+      - **The Nova core** (2026-12-13: "at the core of the city is this Nova core … hot, warm,
+        like pulsing … it feels like life … the heart of the city … it wasn't abandoned at all …
+        the city itself is actually alive"; `NOVA`, `novaGlow`, `novaThreads`, `pulseNova`): a
+        glowing heart hanging among the tallest towers in the middle of the skyline, 165 m over
+        the water. A white-gold heart in a ball of fire in a wide halo in the haze, seen round
+        from every side, two tilted rings of light round it, and threads of light down to the
+        crowns of up to eight living towers, as if it were what woke them. It beats: a slow
+        double thump every 2.6 s, swelling white-gold on the beat and sinking to deep red-orange
+        between, never off. Every city's core beats together; mirrored in the lake.
+- [ ] **Next: race through it.** The city across the water as its own track, reached from the menu
+      and joined to Chinatown over the water: raised highways curving and banking hard between
+      the towers, smoky and polluted stretches to drive through, side passages and tunnels,
+      things that explode and parts of the track that change; the wheels turning, pumps working,
+      flares and plasma flickering. A subtle touch of retro-futurist wasteland (Fallout) in the
+      dead works: rust, round atomic-age shapes, faded signs.
 - [x] **The neon tunnels** (2026-11-30: "neon tunnels from inspis i downloaded": a ribbed tube of
       magenta rings with blue light down its floor). `LAP_NEON_TUNNELS`, `NEON_TUNNEL` in
       `lib/art/chinatown-lap.ts`; drawn as Design: Chinatown · Neon tunnels, worn by default.

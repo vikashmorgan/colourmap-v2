@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import {
+  FAR_GATE,
   KRAKEN,
   krakenRise,
   LAKE,
@@ -29,7 +30,7 @@ import {
   TENTACLES,
   tentaclePoints,
 } from '@/lib/art/chinatown-lake';
-import { buildLakeCity, type V3 } from './lake-city-view';
+import { buildLakeCity, pulseNova, type V3 } from './lake-city-view';
 
 /** Water City's lights on the far shore, warm with one cool accent: gold, amber, rose, aqua. */
 export const WATER_TONES: V3[] = [
@@ -144,6 +145,8 @@ export interface LakeFrame {
   storm: number;
   /** Draw the lake's own grey rain lines (off: Chinatown's rain falls here). */
   ownRain?: boolean;
+  /** Whether the far gate is open (lit gold) or shut (dark). */
+  gateOpen?: boolean;
 }
 
 export interface LakeView {
@@ -315,6 +318,82 @@ export function buildLakeView(x0: number, y0: number, h0: number): LakeView {
   city.position.set(cp.x, 0, -cp.y);
   group.add(city);
 
+  /* The far gate (FAR_GATE): two square pillars standing in the water and a double lintel with
+   * upturned ends across them, dark bronze; inside them a frame of light, dim when shut and
+   * burning gold once the city is found. */
+  const gateBody = own(
+    new THREE.MeshStandardMaterial({ color: 0x1a0f08, roughness: 0.5, metalness: 0.6 }),
+  );
+  const gateLight = own(
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.16, 0.06), toneMapped: false }),
+  );
+  {
+    const body: number[] = [];
+    const light: number[] = [];
+    const quad = (out: number[], a: number[], b: number[], cc: number[], d: number[]) =>
+      out.push(...a, ...b, ...cc, ...a, ...cc, ...d);
+    /** A box from (s0, u0, z0) to (s1, u1, z1) in the road's frame, its six faces. */
+    const cube = (
+      out: number[],
+      s0: number,
+      s1: number,
+      u0: number,
+      u1: number,
+      z0: number,
+      z1: number,
+    ) => {
+      quad(out, S(s0, u0, z0), S(s0, u1, z0), S(s0, u1, z1), S(s0, u0, z1));
+      quad(out, S(s1, u0, z0), S(s1, u1, z0), S(s1, u1, z1), S(s1, u0, z1));
+      quad(out, S(s0, u0, z0), S(s1, u0, z0), S(s1, u0, z1), S(s0, u0, z1));
+      quad(out, S(s0, u1, z0), S(s1, u1, z0), S(s1, u1, z1), S(s0, u1, z1));
+      quad(out, S(s0, u0, z1), S(s1, u0, z1), S(s1, u1, z1), S(s0, u1, z1));
+      quad(out, S(s0, u0, z0), S(s1, u0, z0), S(s1, u1, z0), S(s0, u1, z0));
+    };
+    const gs = FAR_GATE.S;
+    const half = FAR_GATE.HALF;
+    const lv = LAKE.LEVEL;
+    const top = lv + FAR_GATE.HIGH;
+    const P = 3;
+    for (const side of [1, -1]) {
+      const u = side * (half + P);
+      cube(body, gs - P, gs + P, u - P, u + P, lv - 2, top + 9);
+    }
+    // The lintels: a beam over the opening, and a wider crown beam above it.
+    cube(body, gs - 2, gs + 2, -half - 2 * P, half + 2 * P, top, top + 3);
+    cube(body, gs - 2.6, gs + 2.6, -half - 4 * P, half + 4 * P, top + 6, top + 9);
+    // Its upturned ends, rising past the pillars.
+    for (const side of [1, -1]) {
+      const u0 = side * (half + 4 * P);
+      const u1 = side * (half + 6 * P);
+      quad(body, S(gs, u0, top + 9), S(gs, u1, top + 13), S(gs, u1, top + 10), S(gs, u0, top + 6));
+    }
+    // The frame of light inside the opening, both faces of it.
+    for (const ds of [-2.05, 2.05]) {
+      const sl = gs + ds;
+      const w = 2;
+      quad(light, S(sl, -half, lv), S(sl, -half + w, lv), S(sl, -half + w, top), S(sl, -half, top));
+      quad(light, S(sl, half - w, lv), S(sl, half, lv), S(sl, half, top), S(sl, half - w, top));
+      quad(light, S(sl, -half, top - w), S(sl, half, top - w), S(sl, half, top), S(sl, -half, top));
+      // A band along the crown beam.
+      quad(
+        light,
+        S(sl + Math.sign(ds) * 0.6, -half - 3 * P, top + 7),
+        S(sl + Math.sign(ds) * 0.6, half + 3 * P, top + 7),
+        S(sl + Math.sign(ds) * 0.6, half + 3 * P, top + 8),
+        S(sl + Math.sign(ds) * 0.6, -half - 3 * P, top + 8),
+      );
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(body, 3));
+    bg.computeVertexNormals();
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(light, 3));
+    const gb = new THREE.Mesh(own(bg), gateBody);
+    const gl = new THREE.Mesh(own(lg), gateLight);
+    gl.material.side = THREE.DoubleSide;
+    group.add(gb, gl);
+  }
+
   /* The portals of light. */
   const ringGeo = own(new THREE.TorusGeometry(PORTAL.R, 0.32, 10, 64));
   const discGeo = own(new THREE.CircleGeometry(PORTAL.R - 0.3, 48));
@@ -434,6 +513,7 @@ export function buildLakeView(x0: number, y0: number, h0: number): LakeView {
       return outer;
     })(),
     update(ox, oy, t, dt, f) {
+      pulseNova(t);
       group.position.set(x0 - ox, 0, -(y0 - oy));
       const u = waterMat.uniforms;
       u.uTime.value = t;
@@ -444,6 +524,10 @@ export function buildLakeView(x0: number, y0: number, h0: number): LakeView {
         if (!r) ripU[i].set(0, 0, -99, 0);
         else ripU[i].set(r.x - x0, r.y - y0, r.t, r.k);
       }
+      // The far gate: dim bronze when shut, burning gold when open.
+      const glow = 0.9 + 0.1 * Math.sin(t * 1.8);
+      if (f.gateOpen) gateLight.color.setRGB(2.2 * glow, 1.45 * glow, 0.5 * glow);
+      else gateLight.color.setRGB(0.25, 0.16, 0.06);
       PORTALS.forEach((_, i) => {
         const lit = f.run.lit[i];
         portalU[i].z = lit ? 1 : 0;

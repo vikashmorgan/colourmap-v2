@@ -19,6 +19,7 @@ import {
   GOLDEN,
   NEON_TRACK,
   NIGHT,
+  NOVA_CITY,
   RACE,
   SKY,
   SKY_LAP,
@@ -190,6 +191,20 @@ export const WORLD_CFG: Record<WorldId, WorldCfg> = {
     race: 'km',
     dust: lin(0.95, 0.88, 0.8),
     wet: false,
+  },
+  // The city across the water, in fog and rain at night (docs/specs/drive-nova-city.md). Night
+  // Rain's look for now; its own atmosphere comes with the kit.
+  nova: {
+    id: 'nova',
+    track: NOVA_CITY,
+    theme: 'rain',
+    backdrop: 'night',
+    sunAz: 0,
+    planeY: 0,
+    startS: 40,
+    race: 'km',
+    dust: lin(0.5, 0.55, 0.66),
+    wet: true,
   },
 };
 

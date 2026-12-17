@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  FAR_GATE,
+  farGateOpen,
+  farGateThrough,
   KRAKEN,
   krakenRise,
   LAKE,
@@ -345,5 +348,33 @@ describe('the secret, driven', () => {
     }
     expect(s).toBeGreaterThan(200);
     expect(Math.abs(w.z - heightAt(tr, s, 0))).toBeLessThan(1.5);
+  });
+});
+
+describe('the far gate (2026-12-17: "connected to Chinatown on the other side of the water")', () => {
+  it('stands on the lake, past the last portal and before its far edge', () => {
+    const last = PORTALS[PORTALS.length - 1][0];
+    expect(FAR_GATE.S).toBeLessThan(last);
+    expect(FAR_GATE.S).toBeGreaterThan(-LAKE.BACK);
+    expect(onLake(FAR_GATE.S, 0)).toBe(true);
+  });
+
+  it('opens once the city is found, this visit or before', () => {
+    expect(farGateOpen(newLakeRun(), false)).toBe(false);
+    expect(farGateOpen(newLakeRun(), true)).toBe(true);
+    let run = newLakeRun();
+    for (let i = 0; i < PORTALS.length; i++) run = stepLakeRun(run, i);
+    expect(farGateOpen(run, false)).toBe(true);
+  });
+
+  it('is gone through out toward the city, within its width and under its top', () => {
+    const s = FAR_GATE.S;
+    expect(farGateThrough(s + 3, 0, s - 3, 0)).toBe(true);
+    expect(farGateThrough(s + 3, FAR_GATE.HALF - 2, s - 3, FAR_GATE.HALF - 1)).toBe(true);
+    // Beside it, over it, short of it, or coming home through it: no.
+    expect(farGateThrough(s + 3, FAR_GATE.HALF + 5, s - 3, FAR_GATE.HALF + 5)).toBe(false);
+    expect(farGateThrough(s + 3, 0, s - 3, 0, FAR_GATE.HIGH + 2)).toBe(false);
+    expect(farGateThrough(s + 9, 0, s + 3, 0)).toBe(false);
+    expect(farGateThrough(s - 3, 0, s + 3, 0)).toBe(false);
   });
 });

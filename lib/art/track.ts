@@ -41,6 +41,7 @@ import fijiData from '@/lib/art/tracks/fiji.json';
 import goldData from '@/lib/art/tracks/gold.json';
 import neonData from '@/lib/art/tracks/neon.json';
 import nightData from '@/lib/art/tracks/night.json';
+import novaData from '@/lib/art/tracks/nova.json';
 import { UNDER, underLocal, underTwist, underWall } from '@/lib/art/undertown';
 import { G, type Ground, type Hit, type Vehicle, type World } from '@/lib/art/vehicle';
 
@@ -53,7 +54,8 @@ export type TrackId =
   | 'sky'
   | 'gold'
   | 'symphony'
-  | 'fiji';
+  | 'fiji'
+  | 'nova';
 
 export interface Wall {
   /** Offset of the barrier from the centre (positive left), and its height over the road. */
@@ -454,6 +456,15 @@ export function gapAround(t: Track, s: number): { from: number; to: number } | n
   while (gap(to + 1)) to += 1;
   return { from, to: to + 1 };
 }
+
+/** How low the chase camera may sink at (s, u): over the road where it is, its offset held to the
+ * road's width. Not the centre line's: on a hard banked bend (Nova City banks to 0.7 rad) the low
+ * side lies metres below the centre, and a camera held over the centre looks straight down. */
+export function cameraFloor(t: Track, s: number, u: number): number {
+  const half = frameAt(t, s).half;
+  return heightAt(t, s, clamp(u, -half, half)) + CAMERA_CLEAR;
+}
+export const CAMERA_CLEAR = 1.2;
 
 /** The ground's height at (s, u). In a jump's gap it is the void far below, unless `solid` (the
  * road as if it went on: for slopes, and for drawing the ramps' edges). */
@@ -1148,6 +1159,31 @@ export const GOLDEN: TrackDef = compileTrack(goldData as TrackData);
  */
 export const FIJI: TrackDef = compileTrack(fijiData as TrackData);
 export const FIJI_SEA = -29;
+
+/**
+ * Nova City (2026-12-13, docs/specs/drive-nova-city.md): the city across the water from Chinatown,
+ * an 8 km lap from the crossing through its ruins, its works and its waking streets to a spiral
+ * round its Nova core. Banks to the limit (0.7 rad): tilt is the feel.
+ * Data: lib/art/tracks/nova.json.
+ */
+export const NOVA_LAP = 8000;
+/**
+ * Nova City's channels (2026-12-13: "like you're driving through the rivers … through the half
+ * pipes … half sewer pipes … the underground of it"): stretches where the road runs down a
+ * concave channel, quarter-pipes curving up both sides: the river canal over the crossing, and
+ * the sewer under the city. [from, to, radius m] in metres into the lap.
+ */
+export const NOVA_CHANNELS: readonly (readonly [number, number, number])[] = [
+  [220, 880, 16],
+  [4560, 5940, 18],
+];
+export function novaPipe(s: number): number {
+  const x = ((s % NOVA_LAP) + NOVA_LAP) % NOVA_LAP;
+  let r = 0;
+  for (const [a, b, rad] of NOVA_CHANNELS) r = Math.max(r, rad * window01(x, a, b, 80));
+  return r;
+}
+export const NOVA_CITY: TrackDef = { ...compileTrack(novaData as TrackData), pipe: novaPipe };
 
 /** The Symphony (lib/art/symphony.ts, docs/specs/symphony-track.md): a road that never repeats,
  * banked to its curvature, raised on a viaduct for its bridges. */
