@@ -1,4 +1,4 @@
-# Drive: the Arena (melee fighting)
+# Drive: the Arena, **Delta Clash** (melee fighting)
 
 Route: `/geometry-field/arena`. Rules: `lib/art/melee.ts`. Roster: `lib/art/arena.ts`. Room:
 `components/arena/scene.ts`. Panel: `components/Arena.tsx`.
@@ -12,7 +12,7 @@ first". This is the first playable fight for the robots, goblins and lizardmen
 ## What it is
 
 A ring of warm, rippled sand (asked 2026-12-17: "Make ground sand"), walled in stone, lit by four
-braziers, with four gates in the wall. 2026-12-17, Vikash: "Should be you against
+braziers, with six gates in the wall. 2026-12-17, Vikash: "Should be you against
 different enemies", "As waves". So the fight is **you against waves of enemies**:
 
 - **You**: **Rusty** (named 2026-12-17: "Call him Rusty"), a Spindle robot (his favourite), with a
@@ -25,17 +25,25 @@ different enemies", "As waves". So the fight is **you against waves of enemies**
   the ground and you walk in to your spot, while the first wave marches in single file through
   an enemy gate across the ring, its portcullis rising. Nobody fights until they are in; the
   ring shows the wave's number while they walk in. Gates drop again behind them.
-- Each wave comes through the **next enemy gate in turn** (far side, then the flanks).
+- Each wave comes through its own **gates** round the ring (see Arena life).
 - Enemies come in **waves**. Wave 1 is two goblins; wave 2 adds a
-  cactus brawler; wave 3 mixes cacti, a goblin and a lizardman; waves 4 and 5 bring in robots and
-  every kind. After that each wave is one bigger (at most 8) and cycles through every kind.
+  cactus brawler; wave 3 mixes cacti, a goblin and a lizardman; wave 4 brings in robots and
+  every kind; wave 5 is the first boss wave (see Delta Heroes). After that each wave is one bigger (at most 8) and cycles through every kind.
 - Each wave is a little tougher: enemy health +12% a wave, speed +2% a wave (at most +15%).
   Enemies move slower than Rusty (asked 2026-12-17: "his enemies slower"): goblins 3.8 m/s,
   cactus brawlers 3–3.6, robots 2.7–3.3, lizardmen 2.8; Rusty 5.
 - When a wave is cleared the ring says so, the fallen are cleared away, you get 30% of your
-  health back, and the next wave comes in after 2.5 seconds.
-- When you fall the ring says which wave you fell on, with **Fight again** (back to wave 1).
-- The panel shows the wave and how many of each enemy kind are left.
+  health back, you pick an upgrade, and the next wave comes in 2.5 seconds later.
+- When you fall the ring says **"Tu t'es fait martyriser."** (asked 2026-12-18, as the quote when
+  you lose) and which wave you fell on, with **Fight again** (back to wave 1).
+- A clean **Start again** button (asked 2026-12-18) sits with Fight, Watch and Opponents at all
+  times: it clears the ring and starts the fight over from your entrance at wave 1, with your
+  chosen fighter and opponents and no upgrades.
+- The panel shows the wave and how many of each enemy kind are left, your upgrades, and a chip
+  for **Sandstorm**, **Matrix** (time slowed on you) or **Soaked** (ink or beer) while it lasts.
+- The game fills the whole screen (asked 2026-12-18: "the plus button and All one brain not
+  needed"): the site's round + button, its "All one brain" bar and its top bar are hidden under
+  the arena; the Garage link in the panel is the way out.
 
 The enemies:
 
@@ -86,8 +94,10 @@ level 1, a mage goblin's a level 3". Code: `lib/art/levels.ts`, armour `componen
 - **Combos** (asked 2026-12-17: "make his attacks create combos ... 4 or 5 attacks in a row makes
   each different"): slashes one after another run through **five different cuts**: an overhead
   chop, a backhand sweep, a rising cut, a full spinning slash and a lunging **finisher** thrust.
-  A slash pressed late in a recovery (after 30% of it) or within 0.4 s after cuts straight into the
-  next one, and each follow-up winds up faster (65%). The third and fourth hit a bit harder; the
+  A slash pressed after the first 15% of a recovery or within 0.55 s after cuts straight into the
+  next one, and each follow-up winds up faster (55%). Asked 2026-12-18 ("smoother attacks so they
+  enchaînent cleaner"): a press made up to 0.6 s early waits for its moment, and Rusty's arm
+  eases from one cut into the next instead of snapping back to rest first. The third and fourth hit a bit harder; the
   finisher hits 1.8× as hard, throws them far back and breaks a block like a heavy. A pause, a
   heavy, or the finisher starts the combo over. A press made mid-swing is remembered for a moment
   so the chain flows.
@@ -107,6 +117,14 @@ level 1, a mage goblin's a level 3". Code: `lib/art/levels.ts`, armour `componen
   has a short cooldown; a dodge can cut an attack's recovery short. Space dodges the way you are
   moving (a hop back when standing still). The computer fighters sometimes roll or hop out of a
   swing too.
+- **Backing out** (asked 2026-12-18: "ability to move back so you get out when under attack"): the
+  hop back goes further (about 2.4 m), and it can also cut short your own wind-up and the second
+  half of a stagger, so you can get out after being hit. With an enemy within 4.5 m, Rusty keeps
+  facing the nearest one while he walks, so pulling the stick away **backs off** facing the fight
+  instead of turning his back.
+- **Block any time** (asked 2026-12-18: "you can block when under attack so you can defend
+  yourself"): your block comes up the moment you press it, even mid wind-up (it cancels the
+  attack), in a recovery, or in the second half of a stagger after being hit.
 - Bodies push apart; nobody leaves the ring. At zero health a fighter falls and stays down.
 - Everyone not driven by you picks the nearest enemy, closes in, circles a little, swings when
   lined up, sometimes blocks or dodges a wind-up aimed at them, and hits back at a staggered foe.
@@ -155,6 +173,140 @@ smoke: in the four braziers (whose light flickers with them), round Murk's staff
 winds up a bolt), streaming off his fire bolts (which burst when they hit), and as embers off
 level-3 fire-forged blades.
 
+## Delta Heroes
+
+Asked 2026-12-18, one after another: "a boss every 5 waves", then characters by name ("We're
+gonna use my friends as characters"), then "like the owl, Krabir, Vatoctopus and all the Delta
+Heroes: can be player or enemy", "each may have a funny power, saying quotes when they attack",
+"in French". Then, 2026-12-18: "as a start, make the Delta guys enemies, so less organisation for
+now": for now the six **Delta Heroes** are **enemies only** (playing as them or calling them in to
+help comes later):
+
+- **As a boss**: every fifth wave is a **boss wave**: one Delta Hero walks in through the
+  far gate, his title across the ring, the crowd on its feet, with his helpers through the flank
+  gates: two from the waves for most, and for Krabir his own crabs (asked 2026-12-18: "Krabir has
+  crab characters with him, smaller crabs and a bigger crab"): three little crabs (quick, frail,
+  twin pincers) and one big crab (slow, shielded, heavy claw). A big health bar with his name sits at the top of the screen. The chosen bosses take
+  turns, each time round with 40% more health. Below half health a boss is **enraged**: 20%
+  faster, his moves come round sooner, single shots become fans of three.
+- **Fight a boss now**: pick one in the Opponents sheet and face him alone.
+
+Every Delta Hero has **three special moves**, one of them a **funny power**. Each move has a tell
+(the weapon glow, and for moves that hit all round a **red ring on the sand** that fills in
+through the wind-up). When he uses a special he **shouts a line in French** in a speech bubble
+over his head. Krabir's is his own ("Je suis le craaaaabe !!"); the others are placeholders
+until Vikash sends his friends' real catchphrases.
+
+Code: roster `lib/art/delta.ts`, moves `lib/art/melee.ts` (MOVES), models
+`components/drive/crab.ts`, `octopus.ts`, `owl.ts` and `human.ts` (Ahmed, Tunnel Man,
+Professeur X).
+
+- **Krabir the Crab Man** (asked 2026-12-18: "one that looks like a crab man ... call it Krabir
+  the Crab Man"): a huge red-shelled crab standing upright on thick legs, a wide spiky carapace,
+  eyes on stalks, small side legs that twitch, a giant crusher claw and a smaller pincer. His
+  shell guards his front like a shield. Line: "Je suis le craaaaabe !!".
+  He comes with **his crabs** (asked 2026-12-18: "Krabir has crab characters with him, smaller
+  crabs and a bigger crab"): three **little crabs** (crab men under half his size, quick, frail,
+  pinching from the flanks) and one **big crab** (three-quarters his size, darker shell, slow,
+  guards with its shell and hits hard). They always come with him, whatever enemy kinds you chose.
+  - **Claw slam**: both claws up, then down into the sand: everyone within 2.6 m all round is
+    hit hard. A block only halves it.
+  - **Sideways scuttle**: he rears, then scuttles in sideways at 2.6× speed and snaps on arrival.
+  - **Crab rave** (funny): he dances side to side clacking his claws; every enemy within 3 m
+    can't help dancing along for 2 s (they stand still, bobbing).
+- **Vatoctopus** (asked 2026-12-18: "do one called Vatoctopus"): an octopus man, a domed
+  purple-grey head with big gold eyes, a body on a skirt of curling tentacles, two long
+  tentacle arms. Lines: "Huit bras, zéro pitié !", "Encre-oyable !".
+  - **Tentacle sweep**: he spins, both arms out: everyone within 3.2 m all round is hit.
+  - **Tentacle pull**: an arm lashes out up to 3.8 m; a hit drags you in and holds you a moment.
+  - **Ink spit** (funny): a blob of ink that **inks** whoever it hits: 60% pace for 2.5 s.
+- **Ahmed, the King of Hong Kong** (asked 2026-12-18: "golden chain, perfect hair slicked back,
+  golden watch, suited up, sunglasses"): a sharp dark suit, open white collar, a heavy gold
+  chain, a gold watch, slicked-back hair, black shades, gold rings on his fists. Light on his
+  feet: rolls out of swings more than anyone. Lines: "Inclinez-vous devant le Roi !", "Il pleut
+  de l'or !".
+  - **Make it rain** (funny): he flicks three gold coins in a fan, flying like bolts.
+  - **Royal uppercut**: a long wind-up, then an uppercut that throws you far back.
+  - **Call the guards**: he snaps his fingers and two robot guards march in on his side (at
+    most once every 12 s, at most four standing).
+- **Jim Bittar, the big owl** (asked 2026-12-18: "Jim Bittar as a big owl", "make the owl drink
+  huge beers and throw beer on the people, as a long range special attack"): a tall barred
+  brown-and-cream owl with ear tufts, a pale face disc, huge amber eyes, a hooked beak, big
+  wings and dark talons. Lines: "Une petite bière ?", "Santé !".
+  - **Beer toss** (funny, long range): he lifts a huge foaming stein and drinks (the tell), then
+    flings the beer: it flies up to 12 m and splashes wide; anyone soaked takes a little damage
+    and moves at 60% for 2.5 s.
+  - **Wing gust**: wings out, one beat: everyone in a wide cone up to 5 m is blown far back.
+  - **Swoop**: wings up (the tell), he flies in at speed, talons first.
+- **Tunnel Man** (asked 2026-12-18: "one hero called Tunnel Man, who sends tunnel visions and
+  matrix style powers"): a tall figure in a long dark coat and narrow black shades, wrapped in
+  green light. Lines: "La cuillère n'existe pas.", "Bienvenue dans le tunnel.".
+  - **Matrix**: time bends: for 5 s you move and swing at 30% speed; green code rains over the
+    ring and the light goes green.
+  - **Tunnel vision**: a tunnel of green rings shoots out at you: you are frozen for 3 s and take
+    a hit (20; it never finishes anyone).
+  - **Bullet dodge** (funny): he bends over backwards: for 1.5 s nothing can touch him, and his
+    next blow is a counter.
+- **Professeur X** (asked 2026-12-18: "Professeur X in doctor's blouse, brown hair, tall and slim,
+  as another character"): a tall, slim
+  doctor with swept brown hair, a long white coat, a stethoscope and round glasses. Fights with
+  a scalpel. Lines: "Ordre du docteur !", "Dites aaah !".
+  - **Stun potion**: a flask that bursts where it lands; everyone in the blue-green cloud
+    (1.8 m) is stunned for 1.5 s.
+  - **Syringe darts**: three darts in a fan, fast and stinging.
+  - **Second opinion** (funny): he drinks a fizzing red tonic: he and his side within 4 m get
+    15% of their health back.
+
+## Choosing opponents
+
+Asked 2026-12-18: "allow us to choose opponents before the game". The **Opponents** button opens a
+sheet before (or between) fights, with:
+
+- **Enemies**: which kinds come in the waves: Goblins, Cactus brawlers, Lizardmen, Robots (at
+  least one stays on). Waves only bring the kinds you leave on.
+- **Bosses**: which Delta Heroes come on boss waves (any, or none for no boss waves). They take
+  turns in roster order.
+- **Fight a boss now**: tap a Delta Hero to go straight into the ring against him alone.
+
+The choice is kept on this device and **Fight** starts with it.
+
+## Upgrades between waves
+
+Asked 2026-12-18 (progress between waves, so every run plays out differently): when a wave is
+cleared, three **upgrade cards** come up and the next wave waits until you pick one (tap a card,
+or press 1, 2 or 3). Each can be taken up to three times; a maxed one is not offered. Your
+upgrades last the whole run and are shown under your health; Fight again starts with none.
+
+- **Sharper edge**: your hits do 15% more.
+- **Combo flow**: the third, fourth and fifth cuts of a combo do 25% more.
+- **Quick mend**: +2 health a second of regeneration.
+- **Thick plating**: +30 full health (and heals 30).
+- **Fire edge**: your sword burns: a hit sets the enemy on fire for 3 s, 4 damage a second (more
+  each time you take it), flames streaming off them and off your blade.
+- **Fleet wheel**: you move 10% faster and can dodge again 25% sooner.
+
+## Arena life
+
+- **Delta Clash** (asked 2026-12-18: "DELTA CLASH written above the gate, that will be the name of
+  the game"): the game is called Delta Clash. The name is cut in big gold letters in a stone
+  plaque above your gate, facing into the ring, and it is the title in the panel.
+- **Your corridor** (asked 2026-12-18: "a deeper corridor to enter the arena with torches on both
+  sides"): your gate opens onto a long stone corridor (about 10 m) with burning torches on both
+  walls; you walk the length of it into the light. The camera follows you down it.
+- **Fire jets** (asked 2026-12-18: "fire shooting big and up when you enter"): as you step out
+  of your corridor into the ring, two great columns of fire roar up either side of your gate,
+  several metres high, with a boom of light and a shake, then die down. They fire again for a
+  boss walking in.
+
+- **Crowd**: tiered stone stands rise behind the wall, packed with spectators who sway, and jump
+  and wave when blows land, more for a kill, a cleared wave or a boss walking in.
+- **Sandstorms**: on every third wave that is not a boss wave, a sandstorm blows across the ring:
+  the air turns dusty and hazy so you see less far, and sand streams through in the wind. The
+  panel says **Sandstorm**.
+- **Gates**: the wall has six gates, yours nearest the camera and five for enemies all round,
+  including two behind your flanks. Each wave picks its gates: one gate for the first three waves,
+  then two, then from wave 8 three at once, so enemies come at you from different sides.
+
 ## Controls
 
 - Keyboard: WASD or arrows move, J slash, K heavy, L or Shift block, Q roll left, E roll right,
@@ -177,5 +329,5 @@ level-3 fire-forged blades.
 
 ## Not yet
 
-Guns and lasers, more enemies (orcs, hyena-men, little green aliens), choosing your fighter,
-combos, and fighting in the cities of the RPG mode.
+Guns and lasers, more enemies (orcs, hyena-men, little green aliens), choosing your fighter, and
+fighting in the cities of the RPG mode.

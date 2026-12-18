@@ -2,22 +2,32 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ARENA_RADIUS,
+  applyEffect,
   BLOCK_ARC,
   BLOCK_LEAK,
   BOLT,
+  BOLTS,
+  BURN_TIME,
   CHARGE,
   COMBO,
   COUNTER,
+  EFFECTS,
+  enraged,
   type Fighter,
+  freeze,
   HOP,
   type Input,
   inSwing,
   isFinisher,
+  LOCK_ON,
+  MOVES,
   makeBolt,
   makeFighter,
   NO_INPUT,
+  nearestFoe,
   REGEN_DELAY,
   SHIELD,
+  SOAK,
   STAGGER,
   startDodge,
   step,
@@ -682,5 +692,192 @@ describe('the AI', () => {
     };
     for (let i = 0; i < 60 * 60 && teamsStanding(all).length > 1; i++) step(all, dt, {}, rnd);
     expect(teamsStanding(all)).toHaveLength(1);
+  });
+});
+
+describe('getting out from under an attack', () => {
+  it('raises your block out of your own wind-up', () => {
+    const [a, b] = duo();
+    step([a, b], dt, { a: press({ attack: 'heavy' }), b: NO_INPUT }, noRnd);
+    expect(a.state).toBe('windup');
+    step([a, b], dt, { a: press({ block: true }), b: NO_INPUT }, noRnd);
+    expect(a.state).toBe('block');
+  });
+
+  it('raises your block out of the second half of a stagger, not the first', () => {
+    const [a, b] = duo();
+    a.state = 'stagger';
+    a.t = 0;
+    step([a, b], dt, { a: press({ block: true }), b: NO_INPUT }, noRnd);
+    expect(a.state).toBe('stagger');
+    a.t = STAGGER * 0.6;
+    step([a, b], dt, { a: press({ block: true }), b: NO_INPUT }, noRnd);
+    expect(a.state).toBe('block');
+  });
+
+  it('hops back out of your own wind-up', () => {
+    const [a, b] = duo();
+    step([a, b], dt, { a: press({ attack: 'heavy' }), b: NO_INPUT }, noRnd);
+    step([a, b], dt, { a: press({ dodge: 'back' }), b: NO_INPUT }, noRnd);
+    expect(a.state).toBe('dodge');
+    const z = a.z;
+    run([a, b], HOP.time, { a: NO_INPUT, b: NO_INPUT });
+    expect(a.z).toBeLessThan(z - 1.5);
+  });
+
+  it('keeps facing the nearest enemy while you back away', () => {
+    const [a, b] = duo();
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(LOCK_ON);
+    run([a, b], 0.4, { a: press({ mz: -1 }), b: NO_INPUT });
+    expect(a.z).toBeLessThan(0);
+    expect(Math.abs(a.yaw)).toBeLessThan(0.2);
+    expect(nearestFoe(a, [a, b], LOCK_ON)).toBe(b);
+    expect(nearestFoe(a, [a, b], 0.5)).toBeNull();
+  });
+});
+
+function boss(moves: string[], over = {}) {
+  const f = makeFighter({
+    id: 'boss',
+    team: 'delta',
+    weapon: 'claws',
+    hp: 400,
+    speed: 3,
+    radius: 0.6,
+    x: 0,
+    z: 3,
+    boss: true,
+    moves: moves as never,
+    ...over,
+  });
+  f.yaw = Math.PI;
+  // A boss opens with a short wait before his first special; skip it here.
+  f.special = 0;
+  return f;
+}
+
+describe('Delta Hero moves', () => {
+  it('throws a beer that soaks and slows', () => {
+    const [a] = duo();
+    const jim = boss(['beer']);
+    step([a, jim], dt, { a: NO_INPUT, boss: press({ move: 'beer' }) }, noRnd);
+    expect(jim.state).toBe('windup');
+    expect(jim.move).toBe('beer');
+    const events = run([a, jim], MOVES.beer.windup + 0.05, { a: NO_INPUT, boss: NO_INPUT });
+    const casts = events.filter((e) => e.kind === 'cast');
+    expect(casts).toHaveLength(1);
+    expect(casts[0].bolt).toBe('beer');
+    expect(events.some((e) => e.kind === 'move' && e.move === 'beer')).toBe(true);
+    const bolts = [makeBolt(jim, casts[0])];
+    const hits = [];
+    for (let t = 0; t < BOLTS.beer.life && bolts.length; t += dt)
+      hits.push(...stepBolts(bolts, [a, jim], dt));
+    expect(hits.some((e) => e.on === 'a' && e.ink)).toBe(true);
+    expect(a.slowed).toBe(SOAK.time);
+  });
+
+  it('throws three when enraged', () => {
+    const [a] = duo();
+    const jim = boss(['beer']);
+    jim.hp = 100;
+    expect(enraged(jim)).toBe(true);
+    step([a, jim], dt, { a: NO_INPUT, boss: press({ move: 'beer' }) }, noRnd);
+    const events = run([a, jim], MOVES.beer.windup + 0.05, { a: NO_INPUT, boss: NO_INPUT });
+    expect(events.filter((e) => e.kind === 'cast')).toHaveLength(3);
+  });
+
+  it('waits out the cooldown before another special', () => {
+    const [a] = duo();
+    const jim = boss(['beer']);
+    step([a, jim], dt, { a: NO_INPUT, boss: press({ move: 'beer' }) }, noRnd);
+    run([a, jim], 2, { a: NO_INPUT, boss: NO_INPUT });
+    step([a, jim], dt, { a: NO_INPUT, boss: press({ move: 'beer' }) }, noRnd);
+    expect(jim.move).toBeNull();
+  });
+
+  it('makes everyone near dance in the crab rave', () => {
+    const [a, b] = duo();
+    const krabir = boss(['rave'], { x: 0, z: 1 });
+    applyEffect(krabir, 'rave', [a, b, krabir]);
+    expect(a.dancing).toBe(EFFECTS.dance);
+    expect(a.state).toBe('stagger');
+  });
+
+  it('slows your time in the Matrix', () => {
+    const [a, b] = duo();
+    const tunnel = boss(['matrix']);
+    applyEffect(tunnel, 'matrix', [a, b, tunnel]);
+    step([a, b, tunnel], dt, { a: NO_INPUT, b: NO_INPUT, boss: NO_INPUT }, noRnd);
+    expect(a.tempo).toBe(EFFECTS.matrixTempo);
+  });
+
+  it('freezes the nearest in tunnel vision and hurts them, but never kills', () => {
+    const [a, b] = duo();
+    const tunnel = boss(['tunnel']);
+    a.hp = 5;
+    const events = applyEffect(tunnel, 'tunnel', [a, b, tunnel]);
+    expect(events.find((e) => e.on === 'a')?.damage).toBe(4);
+    expect(a.hp).toBe(1);
+    expect(a.frozen).toBe(EFFECTS.tunnelFreeze);
+    const x = a.x;
+    run([a, b, tunnel], 1, { a: press({ mx: 1 }), b: NO_INPUT, boss: NO_INPUT });
+    expect(a.x).toBe(x);
+  });
+
+  it('makes Tunnel Man untouchable in bullet time', () => {
+    const tunnel = boss(['bullet']);
+    applyEffect(tunnel, 'bullet', [tunnel]);
+    expect(tunnel.untouchable).toBe(EFFECTS.bullet);
+    expect(tunnel.counter).toBeGreaterThan(0);
+  });
+
+  it('heals the professor and his side with the tonic', () => {
+    const [a] = duo();
+    const profx = boss(['tonic']);
+    profx.hp = 100;
+    applyEffect(profx, 'tonic', [a, profx]);
+    expect(profx.hp).toBe(100 + 400 * EFFECTS.tonic);
+    expect(a.hp).toBe(100);
+  });
+
+  it('stuns everyone round a burst potion', () => {
+    const [a] = duo();
+    const profx = boss(['potion']);
+    const bolts = [
+      makeBolt(profx, {
+        kind: 'cast',
+        by: 'boss',
+        on: 'a',
+        x: 0,
+        z: 0.2,
+        damage: 0,
+        heavy: false,
+        yaw: 0,
+        bolt: 'potion',
+      }),
+    ];
+    const events = stepBolts(bolts, [a, profx], dt);
+    expect(events.some((e) => e.kind === 'move' && e.bolt === 'potion')).toBe(true);
+    expect(a.frozen).toBeGreaterThan(0);
+  });
+
+  it('can be held still by freeze', () => {
+    const [a] = duo();
+    freeze(a, 2);
+    expect(a.frozen).toBe(2);
+    expect(a.state).toBe('stagger');
+  });
+});
+
+describe('the fire edge', () => {
+  it('sets an unblocked target burning, and the burn wears it down', () => {
+    const [a, b] = duo();
+    a.burn = 4;
+    step([a, b], dt, { a: press({ attack: 'slash' }), b: NO_INPUT }, noRnd);
+    run([a, b], timing(a).windup + 0.05, { a: NO_INPUT, b: NO_INPUT });
+    expect(b.burning).toBeGreaterThan(BURN_TIME - 0.2);
+    const hp = b.hp;
+    run([a, b], 1, { a: NO_INPUT, b: NO_INPUT });
+    expect(b.hp).toBeLessThan(hp - 3);
   });
 });

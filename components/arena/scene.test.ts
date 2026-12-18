@@ -30,8 +30,9 @@ import {
   ArenaScene,
   type ArenaStatus,
   ENEMY_GATES,
-  gateForWave,
+  gatesForWave,
   sandTexture,
+  stormWave,
   WAVE_GAP,
   YOUR_GATE,
   YOUR_SPOT,
@@ -84,12 +85,27 @@ describe('ArenaScene', () => {
     const you = bodies().find((b) => b.f.id === 'you');
     if (you) you.f.hp = 40;
     scene.frame(1 / 60);
+    // Three upgrade cards come up, and the next wave waits for your pick.
+    const offer = statuses.at(-1)?.offer ?? [];
+    expect(offer).toHaveLength(3);
+    expect(new Set(offer).size).toBe(3);
+    expect(statuses.at(-1)?.waveComing).toBe(false);
+    run(scene, WAVE_GAP + 0.1);
+    expect(statuses.at(-1)?.wave).toBe(1);
+    // Pick one that leaves your health alone (not plating, not mend).
+    const card = offer.find((id) => id !== 'plating' && id !== 'mend') ?? offer[0];
+    scene.pick(card);
+    expect(statuses.at(-1)?.offer).toBeNull();
+    expect(statuses.at(-1)?.upgrades).toEqual([card]);
+    scene.frame(1 / 60);
     expect(statuses.at(-1)?.waveComing).toBe(true);
     run(scene, WAVE_GAP + 0.1);
     const st = statuses.at(-1);
     expect(st?.wave).toBe(2);
     expect(st?.waveComing).toBe(false);
-    expect(st?.you?.hp).toBe(40 + Math.round(160 * WAVE_HEAL));
+    // The wave heal, plus a little slow regeneration while you chose.
+    expect(st?.you?.hp).toBeGreaterThanOrEqual(40 + Math.round(160 * WAVE_HEAL));
+    expect(st?.you?.hp).toBeLessThan(40 + Math.round(160 * WAVE_HEAL) + 5);
     // The fallen are cleared away; three fresh enemies come in.
     expect(bodies().filter((b) => b.f.id !== 'you')).toHaveLength(3);
     scene.dispose();
@@ -106,7 +122,7 @@ describe('ArenaScene', () => {
     run(scene, 0.5);
     expect(you()?.f.state).toBe('idle');
     const yours = peek(scene).gates.find((g) => g.angle === YOUR_GATE);
-    const theirs = peek(scene).gates.find((g) => g.angle === gateForWave(1));
+    const theirs = peek(scene).gates.find((g) => g.angle === gatesForWave(1)[0]);
     expect(yours?.open).toBeGreaterThan(0.5);
     expect(theirs?.open).toBeGreaterThan(0);
     arrive(scene);
@@ -120,11 +136,30 @@ describe('ArenaScene', () => {
     scene.dispose();
   });
 
-  it('brings each wave through the next enemy gate in turn', () => {
-    expect(gateForWave(1)).toBe(ENEMY_GATES[0]);
-    expect(gateForWave(2)).toBe(ENEMY_GATES[1]);
-    expect(gateForWave(4)).toBe(ENEMY_GATES[0]);
+  it('opens one gate for the early waves, then two, then three, and three for a boss', () => {
+    expect(ENEMY_GATES).toHaveLength(5);
     expect(ENEMY_GATES).not.toContain(YOUR_GATE);
+    expect(gatesForWave(1)).toEqual([ENEMY_GATES[0]]);
+    for (const n of [2, 3]) expect(gatesForWave(n)).toHaveLength(1);
+    for (const n of [4, 6, 7]) expect(new Set(gatesForWave(n)).size).toBe(2);
+    for (const n of [8, 12]) expect(new Set(gatesForWave(n)).size).toBe(3);
+    expect(gatesForWave(5, true)).toHaveLength(3);
+    // Waves move round the ring rather than always using the same gate.
+    expect(new Set([2, 3, 4, 6].map((n) => gatesForWave(n)[0])).size).toBeGreaterThan(1);
+    for (const n of [1, 5, 9, 13])
+      for (const g of gatesForWave(n)) expect(ENEMY_GATES).toContain(g);
+  });
+
+  it('blows a sandstorm every third wave, never on a boss wave', () => {
+    expect([1, 2, 3, 4, 5, 6].map((n) => stormWave(n, false))).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+    ]);
+    expect(stormWave(15, true)).toBe(false);
   });
 
   it('leaves you out in Watch, where the enemy teams fight each other', () => {
@@ -435,5 +470,92 @@ describe('ArenaScene', () => {
     const { scene } = make();
     scene.dispose();
     expect(() => scene.frame(1 / 60)).not.toThrow();
+  });
+});
+
+describe('Delta Clash', () => {
+  const clear = (scene: ArenaScene) => {
+    for (const b of peek(scene).bodies)
+      if (b.f.id !== 'you') Object.assign(b.f, { hp: 0, state: 'dead' });
+    scene.frame(1 / 60);
+  };
+
+  it('picks an upgrade card with the number keys', () => {
+    const { scene, statuses } = make();
+    clear(scene);
+    const offer = statuses.at(-1)?.offer ?? [];
+    scene.keyDown('Digit2');
+    expect(statuses.at(-1)?.offer).toBeNull();
+    expect(statuses.at(-1)?.upgrades).toEqual([offer[1]]);
+    scene.dispose();
+  });
+
+  it('ignores a card that is not on offer', () => {
+    const { scene, statuses } = make();
+    scene.pick('edge');
+    expect(statuses.at(-1)?.upgrades ?? []).toEqual([]);
+    scene.dispose();
+  });
+
+  it('fights a boss alone, shows his bar, and says when he is down', () => {
+    const { scene, statuses } = make();
+    scene.fightBoss('krabir');
+    // His bar comes up once he has walked in.
+    expect(statuses.at(-1)?.boss).toBeNull();
+    arrive(scene);
+    scene.frame(1 / 60);
+    const st = statuses.at(-1);
+    expect(st?.boss?.title).toBe('Krabir the Crab Man');
+    expect(st?.boss?.rage).toBe(false);
+    expect(st?.left).toEqual({ player: 1, delta: 1 });
+    clear(scene);
+    expect(statuses.at(-1)?.bossBeaten).toBe('Krabir the Crab Man');
+    expect(statuses.at(-1)?.offer).toBeNull();
+    scene.dispose();
+  });
+
+  it('brings only the opponents you chose', () => {
+    const { scene, statuses } = make();
+    scene.setOpponents({ kinds: ['cacti'], bosses: [] });
+    scene.reset(false);
+    expect(Object.keys(statuses.at(-1)?.left ?? {}).sort()).toEqual(['cacti', 'player']);
+    scene.dispose();
+  });
+
+  it('starts clean on Start again: wave 1, no upgrades', () => {
+    const { scene, statuses } = make();
+    clear(scene);
+    scene.keyDown('Digit1');
+    scene.reset(false);
+    const st = statuses.at(-1);
+    expect(st?.wave).toBe(1);
+    expect(st?.upgrades).toEqual([]);
+    expect(st?.offer).toBeNull();
+    scene.dispose();
+  });
+
+  it('carries the DELTA CLASH sign over your gate', () => {
+    const { scene } = make();
+    const root = (scene as unknown as { scene: { getObjectByName(n: string): unknown } }).scene;
+    expect(root.getObjectByName('deltaClash')).toBeDefined();
+    scene.dispose();
+  });
+
+  it('reports the storm, the Matrix and a soaking', () => {
+    const { scene, statuses } = make();
+    arrive(scene);
+    const you = peek(scene).bodies.find((b) => b.f.id === 'you')?.f as unknown as {
+      matrix: number;
+      slowed: number;
+    };
+    you.matrix = 2;
+    you.slowed = 2;
+    (scene as unknown as { storm: { target: number } }).storm.target = 1;
+    scene.frame(1 / 60);
+    const st = statuses.at(-1);
+    expect(st?.matrix).toBe(true);
+    expect(st?.soaked).toBe(true);
+    expect(st?.storm).toBe(true);
+    scene.dispose();
   });
 });
