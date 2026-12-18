@@ -123,6 +123,17 @@ describe('enemyAt', () => {
   });
 });
 
+describe('fighting styles', () => {
+  it('has goblins swarm, the staff goblin cast, lizardmen charge, robots guard, cacti box', () => {
+    expect(enemyAt('creature:skiv', 1).style).toBe('swarm');
+    expect(enemyAt('creature:murk', 3).style).toBe('caster');
+    expect(enemyAt('creature:vyss', 1).style).toBe('charge');
+    expect(enemyAt('robot:rusk', 1).style).toBe('guard');
+    expect(enemyAt('cactus:sol', 3).style).toBe('brawler');
+    expect(playerEntry().style).toBeUndefined();
+  });
+});
+
 describe('levels in the waves', () => {
   it('brings only level 1 robots and lizardmen early, and level 3 late', () => {
     const tf = (n: number) =>

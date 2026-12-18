@@ -4,12 +4,16 @@ import {
   ARENA_RADIUS,
   BLOCK_ARC,
   BLOCK_LEAK,
+  BOLT,
+  CHARGE,
   COMBO,
+  COUNTER,
   type Fighter,
   HOP,
   type Input,
   inSwing,
   isFinisher,
+  makeBolt,
   makeFighter,
   NO_INPUT,
   REGEN_DELAY,
@@ -17,6 +21,7 @@ import {
   STAGGER,
   startDodge,
   step,
+  stepBolts,
   strike,
   strikeAmount,
   strikeBlend,
@@ -282,6 +287,197 @@ describe('regeneration', () => {
     a.hp = 50;
     run([a, b], 6, { a: NO_INPUT, b: NO_INPUT });
     expect(a.hp).toBe(50);
+  });
+});
+
+describe('perfect defence and counters', () => {
+  it('a block raised just in time is perfect: a longer stagger and a counter window', () => {
+    const [a, b] = duo();
+    b.state = 'block';
+    b.t = 0.05;
+    const ev = strike(a, b);
+    expect(ev?.perfect).toBe(true);
+    expect(b.counter).toBeGreaterThan(0);
+    run([a, b], STAGGER + 0.05, { a: NO_INPUT, b: NO_INPUT });
+    expect(a.state).toBe('stagger');
+  });
+
+  it('a block held long before is not perfect', () => {
+    const [a, b] = duo();
+    b.state = 'block';
+    b.t = 1;
+    expect(strike(a, b)?.perfect).toBeFalsy();
+    expect(b.counter).toBe(0);
+  });
+
+  it('a dodge just before the swing is perfect; a late swing passes through', () => {
+    const [a, b] = duo();
+    a.state = 'swing';
+    a.t = 0;
+    a.landed = false;
+    b.state = 'dodge';
+    b.t = 0.05;
+    b.dodgeMove = { kind: 'hop', side: 0 };
+    const evs = step([a, b], dt, { a: NO_INPUT, b: NO_INPUT }, noRnd);
+    const ev = evs.find((e) => e.kind === 'evade');
+    expect(ev?.perfect).toBe(true);
+    expect(b.counter).toBeGreaterThan(0);
+    expect(b.hp).toBe(60);
+  });
+
+  it('a counter winds up fast, hits harder and breaks a block', () => {
+    const [a, b] = duo();
+    const plainWindup = timing(a).windup;
+    a.counter = COUNTER.window;
+    step([a, b], dt, { a: press({ attack: 'slash' }), b: NO_INPUT }, noRnd);
+    expect(a.countering).toBe(true);
+    expect(a.counter).toBe(0);
+    expect(timing(a).windup).toBeCloseTo(plainWindup * COUNTER.windup);
+    b.state = 'block';
+    b.t = 1;
+    strike(a, b);
+    expect(b.state).toBe('stagger');
+    const [c, d] = duo();
+    c.attack = 'slash';
+    c.countering = true;
+    strike(c, d);
+    expect(60 - d.hp).toBe(Math.round(WEAPONS.sword.damage * COUNTER.damage));
+  });
+});
+
+describe('fighting styles', () => {
+  const foe = (over: Partial<Parameters<typeof makeFighter>[0]>) =>
+    makeFighter({ ...base(), id: 'f', side: 'x', ...over });
+  const you = (x = 0, z = 0) =>
+    makeFighter({ ...base(), id: 'you', team: 'player', side: 'you', x, z });
+
+  it('a goblin swarms round to a flank instead of walking straight in', () => {
+    const g = foe({ style: 'swarm', z: -6, weapon: 'twinDaggers' });
+    g.yaw = 0;
+    const y = you();
+    const inp = think(g, [g, y], noRnd);
+    // Straight in would be pure +z; a flank pulls it sideways.
+    expect(Math.abs(inp.mx)).toBeGreaterThan(0.2);
+  });
+
+  it('a lizardman rears back, then rushes in fast and swings a heavy', () => {
+    const l = foe({ style: 'charge', z: -6.5 });
+    l.yaw = 0;
+    l.chargeReady = 0;
+    const y = you();
+    think(l, [l, y], () => 0);
+    expect(l.rearing).toBeGreaterThan(0);
+    const z0 = l.z;
+    run([l, y], CHARGE.tell - 0.05, { you: NO_INPUT });
+    expect(l.z - z0).toBeLessThan(0.1);
+    run([l, y], 0.1, { you: NO_INPUT });
+    expect(l.rush).toBeGreaterThan(0);
+    const z1 = l.z;
+    run([l, y], 0.3, { you: NO_INPUT });
+    expect(l.z - z1).toBeGreaterThan(0.3 * l.speed * 1.5);
+  });
+
+  it('a robot reads a wind-up and holds its guard through it', () => {
+    const r = foe({ style: 'guard', z: -1.2, guard: 0.9 });
+    r.yaw = 0;
+    const y = you();
+    y.yaw = Math.PI;
+    y.state = 'windup';
+    y.target = 'f';
+    expect(think(r, [r, y], () => 0.1).block).toBe(true);
+    expect(think(r, [r, y], () => 0.99).block).toBe(true);
+  });
+
+  it('hits back at a staggered foe in reach', () => {
+    const r = foe({ style: 'guard', z: -1.2 });
+    r.yaw = 0;
+    const y = you();
+    y.state = 'stagger';
+    expect(think(r, [r, y], noRnd).attack).not.toBeNull();
+  });
+
+  it('the mage backs off when crowded and comes closer when far', () => {
+    const m = foe({ style: 'caster', z: -2, weapon: 'staff' });
+    m.yaw = 0;
+    const y = you();
+    expect(think(m, [m, y], noRnd).mz).toBeLessThan(0);
+    m.z = -12;
+    expect(think(m, [m, y], noRnd).mz).toBeGreaterThan(0);
+  });
+
+  it('the mage throws a fire bolt instead of swinging', () => {
+    const m = foe({ style: 'caster', z: -5, weapon: 'staff' });
+    m.yaw = 0;
+    m.state = 'swing';
+    m.landed = false;
+    const y = you();
+    const evs = step([m, y], dt, { you: NO_INPUT, f: NO_INPUT }, noRnd);
+    expect(evs.map((e) => e.kind)).toEqual(['cast']);
+    expect(timing(m).windup).toBeCloseTo(WEAPONS.staff.windup * BOLT.windup);
+  });
+});
+
+describe('fire bolts', () => {
+  const caster = () => {
+    const m = makeFighter({
+      ...base(),
+      id: 'm',
+      side: 'x',
+      weapon: 'staff',
+      style: 'caster',
+      z: -4,
+    });
+    m.yaw = 0;
+    return m;
+  };
+  const target = () => makeFighter({ ...base(), id: 'you', team: 'player', side: 'you', hp: 80 });
+  const fly = (m: Fighter, t: Fighter, secs: number) => {
+    const bolts = [
+      makeBolt(m, {
+        kind: 'cast',
+        by: 'm',
+        on: 'you',
+        x: 0,
+        z: -3.4,
+        damage: 0,
+        heavy: false,
+        yaw: 0,
+      }),
+    ];
+    const evs = [];
+    for (let s = 0; s < secs; s += dt) evs.push(...stepBolts(bolts, [m, t], dt));
+    return { bolts, evs };
+  };
+
+  it('flies and burns the first enemy it reaches', () => {
+    const m = caster();
+    const t = target();
+    const { bolts, evs } = fly(m, t, 1);
+    expect(evs[0]?.kind).toBe('hit');
+    expect(t.hp).toBeLessThan(80);
+    expect(bolts).toHaveLength(0);
+  });
+
+  it('is mostly stopped by a block from the front', () => {
+    const m = caster();
+    const t = target();
+    t.yaw = Math.PI;
+    t.state = 'block';
+    const { evs } = fly(m, t, 1);
+    expect(evs[0]?.kind).toBe('block');
+    expect(80 - t.hp).toBeLessThan(5);
+  });
+
+  it('passes through someone mid-dodge, and burns out', () => {
+    const m = caster();
+    const t = target();
+    t.state = 'dodge';
+    t.t = 5;
+    t.dodgeMove = { kind: 'roll', side: 1 };
+    const { bolts, evs } = fly(m, t, BOLT.life + 0.1);
+    expect(evs.some((e) => e.kind === 'evade')).toBe(true);
+    expect(t.hp).toBe(80);
+    expect(bolts).toHaveLength(0);
   });
 });
 

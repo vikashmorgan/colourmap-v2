@@ -49,6 +49,7 @@ describe('verdict', () => {
     you,
     left: {},
     strongest: {},
+    counter: false,
     winner: null,
     wave: 2,
     waveComing: false,
@@ -165,6 +166,7 @@ describe('Arena', () => {
         you: { hp: 0, maxHp: 160, kills: 3 },
         left: { goblins: 2 },
         strongest: { goblins: 1 },
+        counter: false,
         winner: null,
         wave: 4,
         waveComing: false,
@@ -193,6 +195,7 @@ describe('Arena', () => {
         you: { hp: 120.6, maxHp: 160, kills: 0 },
         left: { goblins: 2, lizards: 1 },
         strongest: { goblins: 1, lizards: 3 },
+        counter: false,
         winner: null,
         wave: 7,
         waveComing: false,
@@ -202,5 +205,23 @@ describe('Arena', () => {
     expect(screen.getByText(/Lv III/)).toBeDefined();
     expect(screen.queryByText(/Lv I$/)).toBeNull();
     expect(screen.getByText(/Rusty 121 \/ 160/)).toBeDefined();
+  });
+
+  it('tells you when a counter is ready', () => {
+    render(<Arena />);
+    const scene = made[0];
+    act(() =>
+      scene.onStatus({
+        you: { hp: 100, maxHp: 160, kills: 0 },
+        left: {},
+        strongest: {},
+        counter: true,
+        winner: null,
+        wave: 2,
+        waveComing: false,
+        arriving: false,
+      }),
+    );
+    expect(screen.getByRole('note').textContent).toMatch(/Counter/);
   });
 });

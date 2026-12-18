@@ -634,6 +634,7 @@ function weapon(kind: CreatureSpec['weapon'], s: number, m: Mats, off = false): 
       g.add(claw);
     }
     const orb = sphere(s * 0.05, m.fire, 16);
+    orb.name = 'orb';
     orb.position.y = top + s * 0.08;
     g.add(orb);
     const halo = new THREE.Mesh(

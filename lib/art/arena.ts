@@ -107,6 +107,7 @@ function enemyBase(key: string): Base {
       speed: id === 'brute' ? 2.7 : 3.3,
       radius: id === 'brute' ? 0.55 : 0.45,
       guard: 0.5,
+      style: 'guard',
     };
   if (kind === 'cactus') {
     const c = CACTI.find((x) => x.id === id) ?? CACTI[0];
@@ -120,6 +121,7 @@ function enemyBase(key: string): Base {
       speed: c.shape === 'barrel' ? 3 : 3.6,
       radius: c.shape === 'barrel' ? 0.55 : 0.42,
       guard: 0.45,
+      style: 'brawler',
     };
   }
   const c = CREATURES.find((x) => x.id === id) ?? CREATURES[0];
@@ -134,6 +136,8 @@ function enemyBase(key: string): Base {
     speed: goblin ? 3.8 : 2.8,
     radius: goblin ? 0.38 : 0.5,
     guard: c.weapon === 'spearShield' ? 0.8 : goblin ? 0.2 : 0.4,
+    // Goblins swarm, the staff goblin (Murk) is a fire mage who keeps away, lizardmen charge.
+    style: c.weapon === 'staff' ? 'caster' : goblin ? 'swarm' : 'charge',
   };
 }
 

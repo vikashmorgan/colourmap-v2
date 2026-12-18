@@ -91,6 +91,12 @@ level 1, a mage goblin's a level 3". Code: `lib/art/levels.ts`, armour `componen
   finisher hits 1.8× as hard, throws them far back and breaks a block like a heavy. A pause, a
   heavy, or the finisher starts the combo over. A press made mid-swing is remembered for a moment
   so the chain flows.
+- **Perfect defence and counters** (asked 2026-12-18): a block raised within 0.2 s before a blow
+  lands is **perfect**: the attacker staggers almost twice as long. A dodge started within
+  0.25 s before a swing or fire bolt would hit is a **perfect dodge** (you can never be hit
+  mid-roll or mid-hop anyway). Either one opens a **counter** window of 1.1 s: the next attack
+  winds up twice as fast, hits 1.6× as hard and breaks a block. A perfect one of yours slows the
+  fight for a breath, rings you in gold and shows **Counter! Strike now**.
 - **Block** from the front lets only 15% through and staggers the attacker. It does not cover your
   back. You walk slowly while blocking.
 - A **shield** (you, and spear-and-shield fighters) makes a block better: only 5% gets through and
@@ -103,7 +109,19 @@ level 1, a mage goblin's a level 3". Code: `lib/art/levels.ts`, armour `componen
   swing too.
 - Bodies push apart; nobody leaves the ring. At zero health a fighter falls and stays down.
 - Everyone not driven by you picks the nearest enemy, closes in, circles a little, swings when
-  lined up, and sometimes blocks a wind-up aimed at them.
+  lined up, sometimes blocks or dodges a wind-up aimed at them, and hits back at a staggered foe.
+  Each kind fights its own way (asked 2026-12-18):
+  - **Goblins swarm**: each comes round to its own flank instead of straight on, strikes quick and
+    often, and skips back out after a strike.
+  - **Lizardmen charge**: from 2.5–7 m away one **rears back** (the tell), then **rushes** in at
+    2.6× speed, hard to turn, and swings a heavy on arrival. A hit or a dodge stops the charge.
+  - **Robots guard and punish**: they read a wind-up and hold their block through it, swing less,
+    and hit straight back when the attacker staggers off their guard.
+  - **Murk the fire mage keeps his distance** (4.5–8 m), sidesteps, skips back when crowded, and
+    throws **fire bolts**: a long wind-up with his staff blazing, then a bolt that flies 7.5 m/s for
+    2.2 s. A bolt burns the first enemy it reaches; a block from the front takes most of it, and it
+    passes straight through anyone mid-dodge.
+  - **Cactus brawlers** box as before.
 - Weapons differ in reach, arc, speed, damage and knockback (glaive and spear reach far; daggers
   are fast and short).
 
@@ -127,6 +145,15 @@ leaves a track, a roll leaves a wide scuff; each mark fades over about 9 seconds
 On every hit the fight freezes for a few frames (longer for a heavy or a kill), a flash of light
 pops where the blow lands, sparks fly, the one hit flinches, and the camera shakes (more when you are in it). Health bars in team colours float
 over every head and flash on a hit.
+
+**Every enemy wind-up glows** so you can read it: a swelling orange light on the weapon (or the
+staff) for a slash, red for a heavy, and a red glow on a lizardman rearing to charge.
+
+**Fire** (asked 2026-12-18: "more realistic fire") is made of many small flames that are born
+white-hot, cool through yellow and orange to deep red as they rise and waver, and leave a little
+smoke: in the four braziers (whose light flickers with them), round Murk's staff (blazing up as he
+winds up a bolt), streaming off his fire bolts (which burst when they hit), and as embers off
+level-3 fire-forged blades.
 
 ## Controls
 

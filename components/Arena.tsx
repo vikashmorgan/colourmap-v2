@@ -93,6 +93,7 @@ export default function Arena() {
     you: null,
     left: {},
     strongest: {},
+    counter: false,
     winner: null,
     wave: null,
     waveComing: false,
@@ -249,6 +250,22 @@ export default function Arena() {
               <span style={{ fontSize: 13, color: `${ink}0.7)` }}>
                 Rusty {Math.round(you.hp)} / {you.maxHp} · {you.kills} down
               </span>
+              {status.counter && (
+                <span
+                  role="note"
+                  style={{
+                    alignSelf: 'start',
+                    padding: '4px 12px',
+                    borderRadius: 999,
+                    background: '#ffd27a',
+                    color: '#5C3018',
+                    fontSize: 14,
+                    fontWeight: 600,
+                  }}
+                >
+                  Counter! Strike now
+                </span>
+              )}
             </section>
           )}
         </div>

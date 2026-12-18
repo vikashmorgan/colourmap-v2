@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 
 import { dressForLevel } from '@/components/arena/armour';
+import { Fire } from '@/components/arena/fire';
 import { buildCactus, type CactusView } from '@/components/drive/cactus';
 import { buildCreature, type CreatureView } from '@/components/drive/creatures';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
@@ -29,6 +30,8 @@ import type { Level } from '@/lib/art/levels';
 import {
   ARENA_RADIUS,
   alive,
+  BOLT,
+  type Bolt,
   DODGE,
   type DodgeKind,
   type FightEvent,
@@ -36,10 +39,12 @@ import {
   HOP,
   type Input,
   isFinisher,
+  makeBolt,
   makeFighter,
   NO_INPUT,
   sidesStanding,
   step,
+  stepBolts,
   strikeAmount,
   type Team,
   timing,
@@ -52,6 +57,8 @@ export interface ArenaStatus {
   left: Partial<Record<Team, number>>;
   /** The highest level still standing per team. */
   strongest: Partial<Record<Team, Level>>;
+  /** Your counter window is open (after a perfect block or dodge). */
+  counter: boolean;
   /** Watch: the last team standing. */
   winner: Team | null;
   /** Fight: the wave you are on (from 1), and whether the next one is on its way. */
@@ -126,6 +133,9 @@ interface Body {
   stepFrom: { x: number; z: number } | null;
   foot: number;
   wheel: boolean;
+  /** The mage's burning staff orb, if any; the glow that shows an enemy's wind-up. */
+  orb: THREE.Object3D | null;
+  tell: THREE.Sprite | null;
 }
 
 /** Which keys do what. */
@@ -731,10 +741,11 @@ class Flashes {
       this.items.push({ mesh, age: 9, size: 1 });
     }
   }
-  pop(x: number, y: number, z: number, size: number) {
+  pop(x: number, y: number, z: number, size: number, colour = '#fff0c8') {
     const it = this.items.reduce((old, i) => (i.age > old.age ? i : old));
     it.age = 0;
     it.size = size;
+    (it.mesh.material as THREE.MeshBasicMaterial).color.set(colour);
     it.mesh.position.set(x, y, z);
     it.mesh.visible = true;
   }
@@ -789,6 +800,16 @@ export class ArenaScene {
   private sparks = new Sparks();
   private flashes = new Flashes();
   private prints = new Prints();
+  private fire = new Fire();
+  /** Brazier fire: where each burns, and its light to flicker. */
+  private braziers: { at: THREE.Vector3; light: THREE.PointLight }[] = [];
+  /** Fire bolts in flight, each with its glowing core. */
+  private bolts: Bolt[] = [];
+  private boltCores = new Map<Bolt, THREE.Mesh>();
+  private boltLight = new THREE.PointLight('#ff7a2a', 0, 6, 1.6);
+  /** Seconds of slow motion left (a perfect block or dodge of yours). */
+  private slowmo = 0;
+  private counterShown = false;
   private dust = new Dust();
   private keys = new Set<string>();
   private queued: { attack: Input['attack']; dodge: DodgeKind | null } = {
@@ -828,7 +849,14 @@ export class ArenaScene {
     this.renderer = r;
     this.env = warmEnv(r);
     this.buildRoom();
-    this.scene.add(this.sparks.points, this.dust.points, this.flashes.group, this.prints.mesh);
+    this.scene.add(
+      this.sparks.points,
+      this.dust.points,
+      this.flashes.group,
+      this.prints.mesh,
+      this.fire.group,
+      this.boltLight,
+    );
     this.reset(opts.watch ?? false);
     this.resize();
     if (opts.autoplay !== false) this.start();
@@ -919,7 +947,7 @@ export class ArenaScene {
       metalness: 0.8,
       roughness: 0.5,
     });
-    const fire = new THREE.MeshBasicMaterial({ color: '#ffb050' });
+    const fire = new THREE.MeshBasicMaterial({ color: '#ff8a30' });
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       const r = ARENA_RADIUS - 0.4;
@@ -929,13 +957,15 @@ export class ArenaScene {
       post.position.y = 0.8;
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.18, 0.3, 12), iron);
       bowl.position.y = 1.7;
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 10), fire);
-      flame.position.y = 2.1;
-      flame.name = 'flame';
+      // Glowing coals in the bowl; the flames themselves are particles (see Fire).
+      const coals = new THREE.Mesh(new THREE.CircleGeometry(0.34, 16), fire);
+      coals.rotation.x = -Math.PI / 2;
+      coals.position.y = 1.851;
       const light = new THREE.PointLight('#ff9a40', 14, 12, 1.6);
       light.position.y = 2.3;
-      g.add(post, bowl, flame, light);
+      g.add(post, bowl, coals, light);
       s.add(g);
+      this.braziers.push({ at: new THREE.Vector3(g.position.x, 1.86, g.position.z), light });
     }
   }
 
@@ -1097,6 +1127,10 @@ export class ArenaScene {
     for (const b of this.bodies.filter(which)) {
       this.scene.remove(b.root, b.bar);
       b.view.dispose();
+      if (b.tell) {
+        this.scene.remove(b.tell);
+        b.tell.material.dispose();
+      }
       if (b.edge) {
         this.scene.remove(b.edge.trail.mesh);
         b.edge.trail.mesh.geometry.dispose();
@@ -1217,7 +1251,28 @@ export class ArenaScene {
       stepFrom: null,
       foot: 1,
       wheel: entry.model.kind === 'robot' && robotById(entry.model.id).locomotion === 'wheel',
+      orb: view.group.getObjectByName('orb') ?? null,
+      tell: entry.id === PLAYER_ID ? null : this.tellSprite(),
     };
+  }
+
+  private tellTexture: THREE.Texture | null | undefined;
+  private tellSprite() {
+    if (this.tellTexture === undefined) this.tellTexture = flashTexture();
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.tellTexture,
+        color: '#ffb04a',
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    sprite.visible = false;
+    sprite.renderOrder = 6;
+    this.scene.add(sprite);
+    return sprite;
   }
 
   private you() {
@@ -1285,8 +1340,11 @@ export class ArenaScene {
   }
 
   /** Runs the fight and draws one frame. Exposed so tests and screenshots can step it. */
-  frame(dt: number) {
+  frame(realDt: number) {
     if (this.disposed) return;
+    // A perfect block or dodge of yours slows the fight for a breath.
+    this.slowmo = Math.max(0, this.slowmo - realDt);
+    const dt = this.slowmo > 0 ? realDt * 0.3 : realDt;
     this.time += dt;
     // Only those already in the ring fight; the rest are still walking in.
     const fighters = this.bodies.filter((b) => !b.enter).map((b) => b.f);
@@ -1299,14 +1357,17 @@ export class ArenaScene {
       if (you && !you.enter) inputs[you.f.id] = alive(you.f) ? this.playerInput() : NO_INPUT;
       else this.playerInput();
       const events = step(fighters, dt, inputs);
+      events.push(...stepBolts(this.bolts, fighters, dt));
       // A press is used once your attack starts; one made mid-swing waits a moment to chain on.
       this.queuedAge += dt;
       if (you && ((you.f.state === 'windup' && you.f.t <= dt * 1.5) || this.queuedAge > 0.45))
         this.queued.attack = null;
       for (const e of events) this.react(e);
       const hp = you ? Math.round(you.f.hp) : 0;
-      if (events.length || hp !== this.shownHp) {
+      const counter = !!you && you.f.counter > 0;
+      if (events.length || hp !== this.shownHp || counter !== this.counterShown) {
         this.shownHp = hp;
+        this.counterShown = counter;
         this.emitStatus();
       }
       this.runWaves(dt);
@@ -1316,14 +1377,13 @@ export class ArenaScene {
     for (const b of this.bodies) this.pose(b, dt);
     this.runTrails(dt);
     this.runPrints(dt);
+    this.runTells();
     // After posing: both read last frame's state to catch what just started.
     this.kickDust(dt);
     this.dust.update(dt);
     this.placeCamera(dt);
     this.flashes.update(dt, this.camera);
-    this.scene.traverse((o) => {
-      if (o.name === 'flame') o.scale.y = 1 + 0.15 * Math.sin(this.time * 13 + o.id);
-    });
+    this.runFire(dt);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1331,13 +1391,34 @@ export class ArenaScene {
     const on = this.bodies.find((b) => b.f.id === e.on);
     const by = this.bodies.find((b) => b.f.id === e.by);
     const y = on ? on.view.group.position.y + this.heightOf(on) * 0.6 : 1;
+    if (e.kind === 'cast') {
+      if (by) this.bolts.push(makeBolt(by.f, e));
+      this.onEvent(e);
+      return;
+    }
+    if (e.perfect && on) {
+      // Perfect: a gold ring round the one who timed it; yours slows the fight a moment.
+      this.flashes.pop(on.f.x, y, on.f.z, 2.2, '#ffd27a');
+      this.sparks.burst(on.f.x, y, on.f.z, 30, 3);
+      if (e.on === PLAYER_ID) {
+        this.slowmo = 0.45;
+        this.shake = Math.max(this.shake, 0.3);
+      }
+    }
+    if (e.kind === 'evade') {
+      if (on) this.dust.kick(on.f.x, on.f.z, 6, 1.4);
+      this.onEvent(e);
+      return;
+    }
     if (e.kind === 'block') {
       this.sparks.burst(e.x, y, e.z, 26, 5);
       this.flashes.pop(e.x, y, e.z, 0.7);
       this.hitStop = 0.05;
     } else {
       this.sparks.burst(e.x, y, e.z, e.heavy || e.kind === 'down' ? 34 : 16, e.heavy ? 6 : 4);
-      this.hitStop = e.kind === 'down' ? 0.14 : e.heavy ? 0.1 : 0.06;
+      // Your own blows bite a touch harder.
+      const yours = e.by === PLAYER_ID ? 0.02 : 0;
+      this.hitStop = (e.kind === 'down' ? 0.14 : e.heavy ? 0.1 : 0.06) + yours;
       this.flashes.pop(e.x, y, e.z, e.heavy || e.kind === 'down' ? 1.5 : 1);
       if (on) {
         on.flinch = 1;
@@ -1349,6 +1430,127 @@ export class ArenaScene {
     this.shake = Math.max(this.shake, (mine ? 0.5 : 0.18) * (e.heavy ? 1.6 : 1));
     if (by && e.kind === 'block') by.flinch = 0.6;
     this.onEvent(e);
+  }
+
+  /**
+   * Fire each frame: the braziers (and their lights flickering with them), the mage's staff
+   * (brighter while he winds up a bolt), embers off fire-forged blades, and the bolts in flight.
+   */
+  private runFire(dt: number) {
+    const f = this.fire;
+    const v = new THREE.Vector3();
+    this.braziers.forEach((b, i) => {
+      f.stream(`brazier${i}`, b.at.x, b.at.y, b.at.z, 70, dt, {
+        size: 0.5,
+        spread: 0.2,
+        rise: 0.9,
+        life: 0.75,
+        smoke: 0.3,
+      });
+      const t = this.time;
+      b.light.intensity = 12 + 2.5 * Math.sin(t * 11 + i) + 1.5 * Math.sin(t * 23.7 + i * 2);
+    });
+    for (const b of this.bodies) {
+      if (!alive(b.f) || !b.root.visible) continue;
+      const orb = b.orb;
+      if (orb) {
+        orb.getWorldPosition(v);
+        const charging = b.f.state === 'windup';
+        f.stream(`orb${b.f.id}`, v.x, v.y, v.z, charging ? 110 : 28, dt, {
+          size: charging ? 0.3 : 0.16,
+          spread: 0.03,
+          rise: 0.5,
+          life: 0.45,
+          smoke: 0.1,
+        });
+      }
+      if (b.edge && b.entry.armour && b.entry.level === 3) {
+        b.edge.tip.getWorldPosition(v);
+        f.stream(`ember${b.f.id}`, v.x, v.y, v.z, 10, dt, {
+          size: 0.08,
+          spread: 0.05,
+          rise: 0.4,
+          life: 0.4,
+        });
+      }
+    }
+    // Bolts: a white-hot core, flames streaming back off it, one light that follows the first.
+    for (const bolt of this.bolts) {
+      let core = this.boltCores.get(bolt);
+      if (!core) {
+        core = new THREE.Mesh(
+          new THREE.SphereGeometry(0.13, 12, 8),
+          new THREE.MeshBasicMaterial({
+            color: '#fff2c8',
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            toneMapped: false,
+          }),
+        );
+        this.scene.add(core);
+        this.boltCores.set(bolt, core);
+      }
+      core.position.set(bolt.x, 1.1, bolt.z);
+      f.stream(`bolt${bolt.by}`, bolt.x, 1.1, bolt.z, 110, dt, {
+        size: 0.24,
+        spread: 0.08,
+        rise: 0.3,
+        life: 0.32,
+        vx: -Math.sin(bolt.yaw) * BOLT.speed * 0.25,
+        vz: -Math.cos(bolt.yaw) * BOLT.speed * 0.25,
+        smoke: 0.12,
+      });
+    }
+    for (const [bolt, core] of this.boltCores)
+      if (!this.bolts.includes(bolt)) {
+        this.scene.remove(core);
+        core.geometry.dispose();
+        (core.material as THREE.Material).dispose();
+        this.boltCores.delete(bolt);
+        f.emit(core.position.x, core.position.y, core.position.z, 40, {
+          size: 0.4,
+          spread: 0.3,
+          rise: 1.2,
+          life: 0.5,
+          smoke: 0.4,
+        });
+      }
+    const lead = this.bolts[0];
+    this.boltLight.intensity = lead ? 6 : 0;
+    if (lead) this.boltLight.position.set(lead.x, 1.2, lead.z);
+    f.update(dt);
+  }
+
+  /**
+   * The tell: a glow that swells on an enemy's weapon (or fists, or staff) through its wind-up,
+   * orange for a slash, red for a heavy, and on a lizardman rearing back to charge.
+   */
+  private runTells() {
+    const v = new THREE.Vector3();
+    for (const b of this.bodies) {
+      const { f } = b;
+      const sprite = b.tell;
+      if (!sprite) continue;
+      const winding = f.state === 'windup' && alive(f);
+      const rearing = f.rearing > 0 && alive(f);
+      if (!winding && !rearing) {
+        sprite.visible = false;
+        continue;
+      }
+      const tm = timing(f);
+      const k = rearing ? 1 : Math.min(1, f.t / tm.windup);
+      const heavy = rearing || f.attack === 'heavy';
+      const at = b.edge?.tip ?? b.orb;
+      if (at && !rearing) at.getWorldPosition(v);
+      else v.set(f.x, this.heightOf(b) * 0.75, f.z);
+      sprite.visible = true;
+      sprite.position.copy(v);
+      const pulse = 1 + 0.15 * Math.sin(this.time * 30);
+      sprite.scale.setScalar((0.3 + 0.6 * k) * pulse * (rearing ? 1.6 : 1));
+      const m = sprite.material as THREE.SpriteMaterial;
+      m.color.set(heavy ? '#ff3a1a' : '#ffb04a');
+      m.opacity = 0.35 + 0.65 * k;
+    }
   }
 
   /** Prints in the sand: a mark each stride, left and right feet in turn, or a wheel's track. */
@@ -1451,6 +1653,7 @@ export class ArenaScene {
         this.dust.kick(f.x, f.z, 14, 2);
       }
       if (f.walk > 0.5 && Math.random() < dt * 4) this.dust.kick(f.x, f.z, 1, 0.5);
+      if (f.rush > 0 && Math.random() < dt * 25) this.dust.kick(f.x, f.z, 2, 1.2);
       b.prevState = f.state;
     }
   }
@@ -1495,7 +1698,9 @@ export class ArenaScene {
     }
     if (b.shield) this.turnShield(b);
     b.flinch = Math.max(0, b.flinch - dt * 4);
-    j.spine.rotation.x = b.lean + (isCactus ? 0 : st.lean) - 0.35 * b.flinch;
+    // A lizardman rears back before a charge and leans into the rush.
+    const charge = f.rearing > 0 ? -0.35 : f.rush > 0 ? 0.4 : 0;
+    j.spine.rotation.x = b.lean + (isCactus ? 0 : st.lean) + charge - 0.5 * b.flinch;
     // Falling: tip over backwards and settle.
     if (!alive(f)) {
       b.down += dt;
@@ -1596,6 +1801,7 @@ export class ArenaScene {
       you: you ? { hp: you.f.hp, maxHp: you.f.maxHp, kills: you.f.kills } : null,
       left,
       strongest,
+      counter: !!you && you.f.counter > 0,
       winner: this.watch && sides.length === 1 && last ? last.team : null,
       wave: this.watch ? null : this.wave,
       waveComing: this.waveTimer > 0,
@@ -1609,6 +1815,7 @@ export class ArenaScene {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.fire.setView(h * Math.min(window.devicePixelRatio || 1, 2), this.camera.fov);
   }
 
   dispose() {

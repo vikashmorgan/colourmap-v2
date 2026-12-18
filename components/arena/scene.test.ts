@@ -258,6 +258,80 @@ describe('ArenaScene', () => {
     scene.dispose();
   });
 
+  it('keeps fire burning in the braziers', () => {
+    const { scene } = make();
+    run(scene, 0.5);
+    expect((scene as unknown as { fire: { live: number } }).fire.live).toBeGreaterThan(50);
+    scene.dispose();
+  });
+
+  it('shows an enemy wind-up as a glow, and hides it otherwise', () => {
+    const { scene } = make();
+    arrive(scene);
+    type B = {
+      f: { id: string; state: string; t: number; attack: string; think: number; landed: boolean };
+      tell: import('three').Sprite | null;
+    };
+    const bodies = (scene as unknown as { bodies: B[] }).bodies;
+    const foe = bodies.find((b) => b.f.id !== 'you');
+    if (!foe?.tell) throw new Error('no tell');
+    expect(bodies.find((b) => b.f.id === 'you')?.tell).toBeNull();
+    Object.assign(foe.f, { state: 'idle', t: 0 });
+    scene.frame(1 / 60);
+    Object.assign(foe.f, { state: 'windup', t: 0, attack: 'heavy', landed: false, think: 99 });
+    Object.assign(scene, { hitStop: 0 });
+    scene.frame(1 / 60);
+    if (foe.f.state === 'windup') expect(foe.tell.visible).toBe(true);
+    Object.assign(foe.f, { state: 'stagger', t: 0 });
+    Object.assign(scene, { hitStop: 0 });
+    scene.frame(1 / 60);
+    expect(foe.tell.visible).toBe(false);
+    scene.dispose();
+  });
+
+  it('flies a fire bolt from a cast and opens your counter on a perfect block', () => {
+    const { scene, statuses, events } = make();
+    arrive(scene);
+    const sc = scene as unknown as {
+      bolts: unknown[];
+      slowmo: number;
+      react(e: FightEvent): void;
+      bodies: { f: { id: string; counter: number } }[];
+    };
+    const foe = sc.bodies.find((b) => b.f.id !== 'you');
+    if (!foe) throw new Error('no foe');
+    sc.react({
+      kind: 'cast',
+      by: foe.f.id,
+      on: 'you',
+      x: 0,
+      z: 0,
+      damage: 0,
+      heavy: false,
+      yaw: 0,
+    });
+    expect(sc.bolts).toHaveLength(1);
+    expect(events.at(-1)?.kind).toBe('cast');
+    const you = sc.bodies.find((b) => b.f.id === 'you');
+    if (!you) throw new Error('no you');
+    you.f.counter = 1;
+    sc.react({
+      kind: 'block',
+      by: foe.f.id,
+      on: 'you',
+      x: 0,
+      z: 0,
+      damage: 0,
+      heavy: false,
+      perfect: true,
+    });
+    expect(sc.slowmo).toBeGreaterThan(0);
+    Object.assign(scene, { hitStop: 0 });
+    scene.frame(1 / 60);
+    expect(statuses.at(-1)?.counter).toBe(true);
+    scene.dispose();
+  });
+
   it('leaves a trail behind your blade while it cuts, and it fades', () => {
     const { scene } = make();
     arrive(scene);

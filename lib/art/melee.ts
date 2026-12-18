@@ -183,6 +183,8 @@ export interface FighterInit {
   power?: number;
   /** Health won back per second after a few seconds without being hit. Defaults to 0. */
   regen?: number;
+  /** How the AI fights. Defaults to 'brawler'. */
+  style?: Style;
 }
 
 export interface Fighter extends Required<FighterInit> {
@@ -212,7 +214,42 @@ export interface Fighter extends Required<FighterInit> {
   combo: number;
   /** Seconds left in which a slash still chains after the last one ended. */
   chain: number;
+  /** Seconds left of a counter window, after a perfect block or dodge. */
+  counter: number;
+  /** This attack is a counter. */
+  countering: boolean;
+  /** A charge: rearing back (tell), then rushing; seconds left of each, and until the next. */
+  rearing: number;
+  rush: number;
+  chargeReady: number;
+  /** AI: seconds left holding a block it decided on. */
+  holding: number;
 }
+
+/**
+ * Perfect defence (asked 2026-12-18): a block raised just before the blow lands, or a dodge started
+ * just before a swing would have hit, opens a short **counter** window. The next attack in it winds
+ * up twice as fast, hits 1.6× as hard and breaks a block. A perfect block also leaves the attacker
+ * staggered for longer.
+ */
+export const PERFECT = { block: 0.2, dodge: 0.25 };
+export const COUNTER = { window: 1.1, damage: 1.6, windup: 0.5, stagger: 1.8 };
+
+/**
+ * How a fighter fights (asked 2026-12-18): goblins swarm and come at you from the sides, lizardmen
+ * charge, robots hold their guard and punish, the mage keeps his distance and throws fire, cactus
+ * brawlers box (the plain style). Rusty is driven by you and has no style.
+ */
+export type Style = 'brawler' | 'swarm' | 'charge' | 'guard' | 'caster';
+
+/** A lizardman's charge: it rears back (the tell), then rushes in fast and swings hard. */
+export const CHARGE = { tell: 0.45, time: 1.1, speed: 2.6, min: 2.5, max: 7, cooldown: 3.5 };
+
+/** The mage's fire bolt: slow enough to see and roll out of. */
+export const BOLT = { speed: 7.5, life: 2.2, radius: 0.3, damage: 1.4, windup: 2.2 };
+
+/** Where a caster likes to stand from its target, metres. */
+export const CASTER_RANGE = { near: 4.5, far: 8 };
 
 /** Seconds without being hit before health starts coming back. */
 export const REGEN_DELAY = 3;
@@ -230,13 +267,18 @@ export const NO_INPUT: Input = { mx: 0, mz: 0, attack: null, block: false, dodge
 
 /** Something worth showing: a hit lands, a block clangs, someone falls. */
 export interface FightEvent {
-  kind: 'hit' | 'block' | 'down';
+  /** evade: a swing or bolt missed someone mid-dodge. cast: a fire bolt leaves the staff. */
+  kind: 'hit' | 'block' | 'down' | 'evade' | 'cast';
   by: string;
   on: string;
   x: number;
   z: number;
   damage: number;
   heavy: boolean;
+  /** A perfect block or dodge: the one defending gets a counter window. */
+  perfect?: boolean;
+  /** cast: which way the bolt flies. */
+  yaw?: number;
 }
 
 export function makeFighter(init: FighterInit): Fighter {
@@ -246,6 +288,7 @@ export function makeFighter(init: FighterInit): Fighter {
     shield: init.weapon === 'spearShield',
     power: 1,
     regen: 0,
+    style: 'brawler',
     ...init,
     maxHp: init.hp,
     yaw: Math.atan2(-init.x, -init.z),
@@ -264,6 +307,12 @@ export function makeFighter(init: FighterInit): Fighter {
     kills: 0,
     combo: 0,
     chain: 0,
+    counter: 0,
+    countering: false,
+    rearing: 0,
+    rush: 0,
+    chargeReady: 1.5,
+    holding: 0,
   };
 }
 
@@ -276,8 +325,10 @@ export function timing(f: Fighter, kind: AttackKind = f.attack) {
   const h = kind === 'heavy';
   const follow = !h && f.combo > 0;
   const finisher = !h && f.combo === COMBO.length - 1;
+  const cast = f.style === 'caster' ? BOLT.windup : 1;
+  const counter = f.countering ? COUNTER.windup : 1;
   return {
-    windup: w.windup * (h ? HEAVY.windup : follow ? COMBO.windup : 1),
+    windup: w.windup * (h ? HEAVY.windup : follow ? COMBO.windup : 1) * cast * counter,
     swing: w.swing,
     recover: w.recover * (h ? HEAVY.recover : finisher ? 1.4 : 1),
   };
@@ -359,6 +410,8 @@ export function startDodge(f: Fighter, kind: DodgeKind, mx = 0, mz = 0) {
 function startAttack(f: Fighter, kind: AttackKind, chained = false) {
   f.combo = kind === 'slash' && chained ? (f.combo + 1) % COMBO.length : 0;
   f.chain = 0;
+  f.countering = f.counter > 0;
+  f.counter = 0;
   f.attack = kind;
   f.landed = false;
   setState(f, 'windup');
@@ -380,12 +433,16 @@ export function inSwing(a: Fighter, b: Fighter): boolean {
 export function strike(a: Fighter, b: Fighter): FightEvent | null {
   if (!alive(b) || b.state === 'dodge' || !hostile(a, b)) return null;
   const w = WEAPONS[a.weapon];
-  const heavy = a.attack === 'heavy' || isFinisher(a);
+  const heavy = a.attack === 'heavy' || isFinisher(a) || a.countering;
   const cut = a.attack === 'slash' ? a.combo : 0;
   const dir = yawTo(a, b);
   const arc = b.shield ? SHIELD.arc : BLOCK_ARC;
   const blocked = b.state === 'block' && Math.abs(wrap(dir + Math.PI - b.yaw)) <= arc;
-  const raw = w.damage * (a.attack === 'heavy' ? HEAVY.damage : COMBO.damage[cut]) * a.power;
+  const raw =
+    w.damage *
+    (a.attack === 'heavy' ? HEAVY.damage : COMBO.damage[cut]) *
+    a.power *
+    (a.countering ? COUNTER.damage : 1);
   const damage = Math.round(blocked ? raw * (b.shield ? SHIELD.leak : BLOCK_LEAK) : raw);
   const push =
     w.knockback *
@@ -412,9 +469,18 @@ export function strike(a: Fighter, b: Fighter): FightEvent | null {
   }
   if (blocked) {
     // A clean block throws the attacker off balance: the opening to hit back. A heavy breaks
-    // through the guard instead.
+    // through the guard instead. A perfect block (raised just in time) staggers them for longer
+    // and opens a counter.
+    const perfect = !heavy && b.t <= PERFECT.block;
     if (heavy) setState(b, 'stagger');
-    else setState(a, 'stagger');
+    else {
+      setState(a, 'stagger');
+      if (perfect) {
+        a.t = -STAGGER * (COUNTER.stagger - 1);
+        b.counter = COUNTER.window;
+        return { ...ev, perfect: true };
+      }
+    }
   } else {
     setState(b, 'stagger');
   }
@@ -422,6 +488,92 @@ export function strike(a: Fighter, b: Fighter): FightEvent | null {
 }
 
 /** The AI: pick the nearest enemy, close in, circle a little, swing when in reach, block tells. */
+/** A swing or bolt that passes through someone mid-dodge; a dodge started just in time is perfect. */
+function evade(by: Fighter, o: Fighter): FightEvent {
+  const perfect = o.t <= PERFECT.dodge;
+  if (perfect) o.counter = COUNTER.window;
+  return { kind: 'evade', by: by.id, on: o.id, x: o.x, z: o.z, damage: 0, heavy: false, perfect };
+}
+
+/** A fire bolt in flight. */
+export interface Bolt {
+  by: string;
+  side: string;
+  x: number;
+  z: number;
+  yaw: number;
+  /** Seconds since thrown. */
+  t: number;
+  damage: number;
+}
+
+/** A bolt for a 'cast' event, thrown by `by`. */
+export function makeBolt(by: Fighter, e: FightEvent): Bolt {
+  return {
+    by: by.id,
+    side: by.side,
+    x: e.x,
+    z: e.z,
+    yaw: e.yaw ?? by.yaw,
+    t: 0,
+    damage: Math.round(WEAPONS[by.weapon].damage * BOLT.damage * by.power),
+  };
+}
+
+/**
+ * Flies the bolts on by dt and burns whoever they reach: a block from the front takes most of it,
+ * a dodge lets it pass (a perfect dodge opens a counter). Spent bolts are dropped from `bolts`.
+ */
+export function stepBolts(bolts: Bolt[], all: Fighter[], dt: number): FightEvent[] {
+  const events: FightEvent[] = [];
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.t += dt;
+    b.x += Math.sin(b.yaw) * BOLT.speed * dt;
+    b.z += Math.cos(b.yaw) * BOLT.speed * dt;
+    let spent = b.t >= BOLT.life || Math.hypot(b.x, b.z) > ARENA_RADIUS;
+    for (const o of all) {
+      if (spent || !alive(o) || o.side === b.side) continue;
+      if (Math.hypot(o.x - b.x, o.z - b.z) > o.radius + BOLT.radius) continue;
+      const caster = all.find((f) => f.id === b.by);
+      if (o.state === 'dodge') {
+        if (caster) events.push(evade(caster, o));
+        continue;
+      }
+      spent = true;
+      const from = b.yaw + Math.PI;
+      const arc = o.shield ? SHIELD.arc : BLOCK_ARC;
+      const blocked = o.state === 'block' && Math.abs(wrap(from - o.yaw)) <= arc;
+      const damage = Math.round(
+        blocked ? b.damage * (o.shield ? SHIELD.leak : BLOCK_LEAK) : b.damage,
+      );
+      o.hp = Math.max(0, o.hp - damage);
+      o.hurt = 0;
+      o.vx += Math.sin(b.yaw) * (blocked ? 1 : 3);
+      o.vz += Math.cos(b.yaw) * (blocked ? 1 : 3);
+      const ev: FightEvent = {
+        kind: blocked ? 'block' : 'hit',
+        by: b.by,
+        on: o.id,
+        x: b.x,
+        z: b.z,
+        damage,
+        heavy: false,
+      };
+      if (o.hp <= 0) {
+        setState(o, 'dead');
+        if (caster) caster.kills++;
+        events.push({ ...ev, kind: 'down' });
+      } else {
+        if (!blocked) setState(o, 'stagger');
+        events.push(ev);
+      }
+    }
+    if (spent) bolts.splice(i, 1);
+  }
+  return events;
+}
+
 export function think(f: Fighter, all: Fighter[], rnd: () => number): Input {
   const foes = all.filter((o) => o !== f && alive(o) && hostile(f, o));
   if (!foes.length) return NO_INPUT;
@@ -442,21 +594,79 @@ export function think(f: Fighter, all: Fighter[], rnd: () => number): Input {
   const facing = Math.abs(wrap(yawTo(f, target) - f.yaw)) < 0.5;
   const tell = target.state === 'windup' && target.target === f.id && inSwing(target, f);
   const input: Input = { mx: 0, mz: 0, attack: null, block: false, dodge: null };
+  const style = f.style;
+
+  // Hold a block it chose until the blow has passed.
+  if (f.holding > 0 && (target.state === 'windup' || target.state === 'swing')) {
+    input.block = true;
+    return input;
+  }
+  // Mid-charge: keep going, and swing hard on arrival.
+  if (f.rearing > 0 || f.rush > 0) {
+    if (f.rush > 0 && gap < w.reach * 0.9) input.attack = 'heavy';
+    return input;
+  }
+  // Anyone hits back at a staggered foe in reach: the punish.
+  if (target.state === 'stagger' && gap < w.reach && facing && style !== 'caster') {
+    input.attack = rnd() < 0.3 ? 'heavy' : 'slash';
+    return input;
+  }
   if (tell) {
     const r = rnd();
-    if (r < f.guard * 0.25) {
+    // A robot sees the wind-up and sets its guard; the rest guess.
+    const blockOdds = style === 'guard' ? f.guard * 0.6 : f.guard * 0.25;
+    if (r < blockOdds) {
       input.block = true;
+      f.holding = 0.6;
       return input;
     }
-    // Now and then skip back or roll out of a swing instead.
-    if (r < f.guard * 0.25 + 0.04) {
-      input.dodge = r < f.guard * 0.25 + 0.02 ? 'back' : rnd() < 0.5 ? 'left' : 'right';
+    // Now and then skip back or roll out of a swing instead; goblins are nimble.
+    const dodgeOdds = style === 'swarm' ? 0.1 : 0.04;
+    if (r < blockOdds + dodgeOdds) {
+      input.dodge = r < blockOdds + dodgeOdds / 2 ? 'back' : rnd() < 0.5 ? 'left' : 'right';
       return input;
     }
   }
+
+  if (style === 'caster') {
+    // Keep the distance: back off when crowded, close in when too far, sidestep, then cast.
+    const away = d < CASTER_RANGE.near ? -1 : d > CASTER_RANGE.far ? 1 : 0;
+    const side = Math.sin(f.t * 0.5 + f.z) > 0 ? 1 : -1;
+    input.mx = (dx / d) * away + (-dz / d) * 0.45 * side;
+    input.mz = (dz / d) * away + (dx / d) * 0.45 * side;
+    if (d < CASTER_RANGE.near - 1.5 && f.dodgeReady <= 0 && rnd() < 0.03) input.dodge = 'back';
+    if (facing && d < CASTER_RANGE.far + 2 && rnd() < 0.025) input.attack = 'slash';
+    return input;
+  }
+
+  if (
+    style === 'charge' &&
+    f.chargeReady <= 0 &&
+    d > CHARGE.min &&
+    d < CHARGE.max &&
+    facing &&
+    rnd() < 0.03
+  ) {
+    f.rearing = CHARGE.tell;
+    f.chargeReady = CHARGE.cooldown;
+    return input;
+  }
+
   if (gap > w.reach * 0.85) {
-    input.mx = dx / d;
-    input.mz = dz / d;
+    if (style === 'swarm') {
+      // Come round to a side, not straight on: each goblin keeps its own flank.
+      const flank = (hashOf(f.id) % 2 === 0 ? 1 : -1) * (0.9 + (hashOf(f.id) % 5) * 0.15);
+      const a = Math.atan2(-dx, -dz) + flank;
+      const r = w.reach + f.radius + target.radius - 0.2;
+      const px = target.x + Math.sin(a) * r - f.x;
+      const pz = target.z + Math.cos(a) * r - f.z;
+      const pl = Math.hypot(px, pz) || 1;
+      input.mx = px / pl;
+      input.mz = pz / pl;
+    } else {
+      input.mx = dx / d;
+      input.mz = dz / d;
+    }
   } else {
     // In reach: strafe a little so fights move, and swing when lined up.
     const side = Math.sin(f.t * 0.7 + f.x) > 0 ? 1 : -1;
@@ -466,9 +676,21 @@ export function think(f: Fighter, all: Fighter[], rnd: () => number): Input {
       input.mx -= (dx / d) * 0.5;
       input.mz -= (dz / d) * 0.5;
     }
-    if (facing && rnd() < 0.06) input.attack = rnd() < 0.25 ? 'heavy' : 'slash';
+    // Robots wait behind their guard more and swing less; goblins strike quick and often.
+    const swing = style === 'guard' ? 0.035 : style === 'swarm' ? 0.08 : 0.06;
+    if (facing && rnd() < swing) input.attack = rnd() < 0.25 ? 'heavy' : 'slash';
+    // Goblins skip back out after a strike.
+    if (style === 'swarm' && f.state === 'recover' && f.dodgeReady <= 0 && rnd() < 0.08)
+      input.dodge = 'back';
   }
   return input;
+}
+
+/** A small stable number from an id, to give each fighter its own habits. */
+function hashOf(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return h;
 }
 
 /**
@@ -488,11 +710,22 @@ export function step(
     f.think -= dt;
     f.dodgeReady = Math.max(0, f.dodgeReady - dt);
     f.chain = Math.max(0, f.chain - dt);
+    f.counter = Math.max(0, f.counter - dt);
+    f.chargeReady = Math.max(0, f.chargeReady - dt);
+    f.holding = Math.max(0, f.holding - dt);
+    if (f.rearing > 0) {
+      f.rearing -= dt;
+      if (f.rearing <= 0) f.rush = CHARGE.time;
+    } else f.rush = Math.max(0, f.rush - dt);
+    if (f.state !== 'idle' && f.state !== 'windup') {
+      // Knocked out of a charge.
+      if (f.state === 'stagger' || f.state === 'dodge') f.rearing = f.rush = 0;
+    }
     if (!alive(f)) {
       f.walk = 0;
       continue;
     }
-    const input = inputs[f.id] ?? think(f, all, rnd);
+    const input = { ...(inputs[f.id] ?? think(f, all, rnd)) };
     const tm = timing(f);
     let want = 0;
 
@@ -501,6 +734,7 @@ export function step(
       setState(f, 'idle');
     if (f.state === 'windup' && f.t >= tm.windup) setState(f, 'swing');
     if (f.state === 'recover' && f.t >= tm.recover) {
+      f.countering = false;
       // A slash leaves a moment to chain the next cut of the combo.
       if (f.attack === 'slash' && f.combo < COMBO.length - 1) f.chain = COMBO.window;
       setState(f, 'idle');
@@ -529,19 +763,42 @@ export function step(
       }
     }
 
-    // The swing lands once, at its first moment.
+    // The swing lands once, at its first moment. A caster's swing throws a fire bolt instead.
     if (f.state === 'swing' && !f.landed) {
       f.landed = true;
-      for (const o of all) {
-        if (o === f || !inSwing(f, o)) continue;
-        const ev = strike(f, o);
-        if (ev) events.push(ev);
-      }
+      if (f.style === 'caster') {
+        events.push({
+          kind: 'cast',
+          by: f.id,
+          on: f.target ?? '',
+          x: f.x + Math.sin(f.yaw) * (f.radius + 0.3),
+          z: f.z + Math.cos(f.yaw) * (f.radius + 0.3),
+          damage: 0,
+          heavy: false,
+          yaw: f.yaw,
+        });
+      } else
+        for (const o of all) {
+          if (o === f || !inSwing(f, o)) continue;
+          if (o.state === 'dodge' && alive(o) && hostile(f, o)) {
+            events.push(evade(f, o));
+            continue;
+          }
+          const ev = strike(f, o);
+          if (ev) events.push(ev);
+        }
+      f.rush = 0;
     }
     if (f.state === 'swing' && f.t >= tm.swing) setState(f, 'recover');
 
     // Walking: full speed when free, slow while blocking, a step into the swing.
-    const len = Math.min(1, Math.hypot(input.mx, input.mz));
+    if (f.rearing > 0) input.mx = input.mz = 0;
+    else if (f.rush > 0 && f.state === 'idle') {
+      // Rushing: straight on the way it faces, fast.
+      input.mx = Math.sin(f.yaw);
+      input.mz = Math.cos(f.yaw);
+    }
+    const len = Math.min(1, Math.hypot(input.mx, input.mz)) * (f.rush > 0 ? CHARGE.speed : 1);
     if (len > 0.05) {
       const yaw = Math.atan2(input.mx, input.mz);
       const pace =
@@ -557,7 +814,7 @@ export function step(
     // The AI keeps facing its target while it fights.
     const tgt = !inputs[f.id] && f.target ? all.find((o) => o.id === f.target) : undefined;
     if (tgt && alive(tgt) && f.state !== 'swing' && f.state !== 'dodge' && f.state !== 'stagger')
-      turnToward(f, yawTo(f, tgt), 6, dt);
+      turnToward(f, yawTo(f, tgt), f.rush > 0 ? 1.4 : 6, dt);
     if (f.state === 'swing' && f.t < dt * 1.5) {
       // Lunge into the swing.
       f.vx += Math.sin(f.yaw) * 2.2;
