@@ -511,7 +511,7 @@ describe('Delta Clash', () => {
     scene.frame(1 / 60);
     let st = statuses.at(-1);
     expect(st?.boss?.title).toBe('Krabir the Crab Man');
-    expect(st?.left.crabs).toBe(4);
+    expect(st?.left.crabs).toBe(2);
     clear(scene);
     st = statuses.at(-1);
     expect(st?.bossBeaten).toBeNull();
@@ -568,6 +568,37 @@ describe('Delta Clash', () => {
     scene.reset(false);
     expect(statuses.at(-1)?.crest).toBeNull();
     expect(head().getObjectByName('crest')).toBeUndefined();
+    scene.dispose();
+  });
+
+  it('lets Ahmed call two weak golden guards in a fight at most, never past two helpers', () => {
+    const { scene } = make(false, ['ahmed']);
+    arrive(scene);
+    const s = scene as unknown as {
+      summonGuards(by: unknown): void;
+      bodies: {
+        f: { id: string; hp: number; state: string; boss: boolean };
+        entry: { gilded?: boolean };
+      }[];
+    };
+    const ahmed = s.bodies.find((b) => b.f.id === 'boss-ahmed');
+    const guards = () => s.bodies.filter((b) => b.f.id.startsWith('guard-'));
+    // With his two helpers standing, no guard comes.
+    s.summonGuards(ahmed);
+    expect(guards()).toHaveLength(0);
+    for (const b of s.bodies)
+      if (b.f.id !== 'you' && !b.f.boss) Object.assign(b.f, { hp: 0, state: 'dead' });
+    s.summonGuards(ahmed);
+    expect(guards()).toHaveLength(1);
+    expect(guards()[0].entry.gilded).toBe(true);
+    scene.frame(0.02);
+    s.summonGuards(ahmed);
+    expect(guards()).toHaveLength(2);
+    // Beaten, they don't keep coming back.
+    for (const g of guards()) Object.assign(g.f, { hp: 0, state: 'dead' });
+    scene.frame(0.02);
+    s.summonGuards(ahmed);
+    expect(guards().filter((g) => g.f.state !== 'dead')).toHaveLength(0);
     scene.dispose();
   });
 

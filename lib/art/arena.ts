@@ -321,34 +321,45 @@ export function waveRoster(
  */
 export function lineupRoster(
   id: DeltaId,
-  rung = 0,
+  _rung = 0,
   opp: Opponents = DEFAULT_OPPONENTS,
 ): ArenaEntry[] {
   const boss: ArenaEntry = { ...deltaEntry(id), id: `boss-${id}`, side: ENEMY_SIDE, x: 0, z: -9 };
   const pool = ALL.filter((k) => opp.kinds.includes(groupOf(k) as EnemyGroup));
-  const helpers = deltaById(id).helpers.map((k, i) => {
-    const g = groupOf(k);
-    return g === null || opp.kinds.includes(g) ? k : pool[i % pool.length];
-  });
-  const n = 1 + rung * 2;
-  const sc = waveScale(n);
-  const golden = !!deltaById(id).goldenGuards;
+  const helpers = deltaById(id)
+    .helpers.slice(0, HELPER.most)
+    .map((k, i) => {
+      const g = groupOf(k);
+      return g === null || opp.kinds.includes(g) ? k : pool[i % pool.length];
+    });
   return [
     boss,
-    ...helpers.map((key, i) => {
-      const b = enemyAt(key, levelOf(key, n, i));
-      return {
-        ...b,
-        ...(golden && key.startsWith('robot:') ? { name: 'Royal guard', gilded: true } : {}),
-        id: `r${rung}-h${i}-${key.split(':')[1]}`,
-        side: ENEMY_SIDE,
-        hp: Math.round(b.hp * sc.hp),
-        speed: b.speed * sc.speed,
-        x: (i % 2 ? 1 : -1) * 9,
-        z: -6 + i,
-      };
-    }),
+    ...helpers.map((key, i) => ({
+      ...weakHelper(key, id),
+      id: `r${_rung}-h${i}-${key.split(':')[1]}`,
+      side: ENEMY_SIDE,
+      x: (i % 2 ? 1 : -1) * 9,
+      z: -6 + i,
+    })),
   ];
+}
+
+/**
+ * A boss's helpers are weak (asked 2026-12-18: "one boss at a time and the other dudes weak when
+ * I fight them"): at most two, at level 1, with half the health and a softer hit.
+ */
+export const HELPER = { most: 2, hp: 0.5, power: 0.6 } as const;
+
+/** One weak helper for a Delta Hero (also Ahmed's summoned guards, in gold if his). */
+export function weakHelper(key: string, boss: DeltaId): Omit<ArenaEntry, 'id' | 'x' | 'z'> {
+  const b = enemyAt(key, 1);
+  const golden = !!deltaById(boss).goldenGuards && key.startsWith('robot:');
+  return {
+    ...b,
+    ...(golden ? { name: 'Royal guard', gilded: true } : {}),
+    hp: Math.round(b.hp * HELPER.hp),
+    power: (b.power ?? 1) * HELPER.power,
+  };
 }
 
 /** Where each team starts in Watch: an angle round the ring. */

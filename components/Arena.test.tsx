@@ -120,11 +120,10 @@ describe('verdict', () => {
       over: true,
     });
   });
-  it('names your opponent and his story as he walks in, and who beat you', () => {
+  it('names your opponent as he walks in (his story stays in the menu), and who beat you', () => {
     const lineup = { at: 2, ids: ['krabir', 'vatoctopus'] as ('krabir' | 'vatoctopus')[] };
     const v = verdict({ ...base, arriving: true, lineup }, false);
     expect(v?.text).toBe('Opponent 2: Vatoctopus');
-    expect(v?.story).toMatch(/Huit bras/);
     expect(verdict({ ...base, you: { ...you, hp: 0 }, lineup }, false)?.sub).toBe(
       'Beaten by Vatoctopus',
     );
@@ -187,17 +186,21 @@ describe('Arena', () => {
     expect(scene.keyUp).toHaveBeenCalledWith('KeyJ');
   });
 
-  it('switches to Watch and back', () => {
-    const { scene } = start();
-    fireEvent.click(screen.getByRole('button', { name: 'Watch' }));
+  it('watches from the opponents menu, and keeps no buttons over the fight', () => {
+    render(<Arena />);
+    const scene = made[0];
+    const menu = screen.getByRole('dialog', { name: 'Choose your opponents' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Watch' }));
     expect(scene.reset).toHaveBeenLastCalledWith(true);
     expect(screen.queryByRole('button', { name: 'Slash' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Fight' }));
-    expect(scene.reset).toHaveBeenLastCalledWith(false);
+    for (const name of ['Fight', 'Watch', 'Opponents', 'Start again'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
-  it('keeps the thumb controls off a keyboard screen', () => {
+  it('keeps the thumb controls off a keyboard screen, and shows the keys once you fight', () => {
     render(<Arena />);
+    expect(screen.queryByText(/J slash/)).toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fight' }));
     expect(screen.queryByRole('button', { name: 'Slash' })).toBeNull();
     expect(screen.getByText(/J slash/)).toBeDefined();
   });
@@ -318,10 +321,25 @@ describe('Arena', () => {
     );
     expect(screen.getByRole('note').textContent).toMatch(/Counter/);
   });
-  it('has a Start again button that restarts the fight', () => {
+  it('offers Fight again and Choose opponents once the fight is over', () => {
     const { scene } = start();
-    fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
-    expect(scene.reset).toHaveBeenLastCalledWith(false);
+    act(() =>
+      scene.onStatus({
+        you: { hp: 0, maxHp: 250, kills: 3 },
+        left: { goblins: 2 },
+        strongest: {},
+        counter: false,
+        winner: null,
+        wave: 4,
+        waveComing: false,
+        arriving: false,
+        ...EXTRA,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Choose opponents' }));
+    expect(screen.getByRole('dialog', { name: 'Choose your opponents' })).toBeDefined();
+    // The menu covers the result; Back returns to it.
+    expect(screen.queryByRole('button', { name: 'Fight again' })).toBeNull();
   });
 
   it('sits over the site bars and its + button', () => {
@@ -351,7 +369,10 @@ describe('Arena', () => {
         soaked: true,
       }),
     );
-    expect(screen.getByRole('region', { name: 'Boss' }).textContent).toMatch(/Krabir.*enraged/);
+    const bar = screen.getByRole('region', { name: 'Boss' });
+    expect(bar.textContent).toBe('Krabir the Crab Man');
+    // Enraged, his name burns red.
+    expect((bar.firstChild as HTMLElement).style.color).toBe('rgb(255, 138, 80)');
     expect(screen.getByText('Crabs 3')).toBeDefined();
     expect(screen.getByText('Sandstorm')).toBeDefined();
     expect(screen.getByText('Soaked')).toBeDefined();
@@ -387,7 +408,7 @@ describe('Arena', () => {
     expect(scene.setOpponents.mock.calls.at(-1)?.[0].kinds).not.toContain('robots');
     fireEvent.click(within(menu).getByRole('button', { name: 'Fight' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Opponents' })).toBeDefined();
+    expect(scene.reset).toHaveBeenLastCalledWith(false);
   });
 
   it('counts opponents while you fight your lineup, then the waves', () => {

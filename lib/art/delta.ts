@@ -96,7 +96,7 @@ export const DELTA: DeltaSpec[] = [
     shield: true,
     height: 2.4,
     // His crabs (asked 2026-12-18): three little ones and a big one.
-    helpers: ['crab:small', 'crab:small', 'crab:small', 'crab:big'],
+    helpers: ['crab:small', 'crab:small'],
   },
   {
     id: 'vatoctopus',

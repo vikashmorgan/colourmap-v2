@@ -8,6 +8,7 @@ import {
   ENEMY_SIDE,
   enemyAt,
   groupOf,
+  HELPER,
   lineupRoster,
   MAX_WAVE_SIZE,
   PLAYER_ID,
@@ -20,6 +21,7 @@ import {
   waveScale,
 } from './arena';
 import { CACTI } from './cacti';
+import { DELTA_IDS } from './delta';
 import { ARENA_RADIUS, WEAPONS } from './melee';
 import { robotById } from './robots';
 
@@ -177,30 +179,33 @@ describe('Delta Heroes in your lineup', () => {
       expect(waveRoster(n).some((e) => e.team === 'delta')).toBe(false);
   });
 
-  it('brings Krabir in with three little crabs and one big one', () => {
+  it('brings Krabir in with two little crabs', () => {
     const w = lineupRoster('krabir');
     expect(w[0].id).toBe('boss-krabir');
     expect(w[0].side).toBe(ENEMY_SIDE);
-    const crabs = w.filter((e) => e.team === 'crabs');
-    expect(crabs.map((e) => e.model.id).sort()).toEqual(['big', 'small', 'small', 'small']);
-    const small = crabs.find((e) => e.model.id === 'small');
-    const big = crabs.find((e) => e.model.id === 'big');
-    expect(small && big && small.size < big.size).toBe(true);
-    expect(small && big && small.hp < big.hp).toBe(true);
-    expect(big?.shield).toBe(true);
+    expect(w.slice(1).map((e) => e.model.id)).toEqual(['small', 'small']);
+    expect(w.slice(1).every((e) => e.team === 'crabs')).toBe(true);
     expect(new Set(w.map((e) => e.id)).size).toBe(w.length);
   });
 
-  it("makes each next opponent's helpers a little tougher", () => {
-    const first = lineupRoster('vatoctopus', 0)[1];
-    const third = lineupRoster('vatoctopus', 2)[1];
-    expect(third.hp).toBeGreaterThan(first.hp);
-    expect(third.id).not.toBe(first.id);
+  it('keeps one boss at a time and his helpers weak', () => {
+    for (const id of DELTA_IDS) {
+      const w = lineupRoster(id, 3);
+      expect(w.filter((e) => e.boss)).toHaveLength(1);
+      expect(w.length - 1).toBeLessThanOrEqual(HELPER.most);
+      for (const h of w.slice(1)) {
+        const key = `${h.model.kind}:${h.model.id}`;
+        const full = enemyAt(key, 1);
+        expect(h.level).toBe(1);
+        expect(h.hp).toBe(Math.round(full.hp * HELPER.hp));
+        expect(h.power).toBeCloseTo((full.power ?? 1) * HELPER.power);
+      }
+    }
   });
 
   it('keeps crabs even with every wave kind but one turned off', () => {
     const w = lineupRoster('krabir', 0, { kinds: ['goblins'], lineup: ['krabir'] });
-    expect(w.filter((e) => e.team === 'crabs')).toHaveLength(4);
+    expect(w.filter((e) => e.team === 'crabs')).toHaveLength(2);
   });
 
   it('swaps helpers of a kind you turned off for one you kept', () => {

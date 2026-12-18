@@ -51,8 +51,7 @@ describe('the Delta Heroes', () => {
     const k = deltaById('krabir');
     expect(k.title).toBe('Krabir the Crab Man');
     expect(k.lines.special).toContain('Je suis le craaaaabe !!');
-    expect(k.helpers.filter((h) => h === 'crab:small')).toHaveLength(3);
-    expect(k.helpers).toContain('crab:big');
+    expect(k.helpers).toEqual(['crab:small', 'crab:small']);
   });
 
   it('makes Jim Bittar a beer-throwing owl', () => {

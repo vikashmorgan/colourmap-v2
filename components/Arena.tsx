@@ -125,11 +125,11 @@ const PAD = [
   { id: 'right', label: 'Roll right', short: 'Roll →', size: 56, right: 104, bottom: 160 },
 ] as const;
 
-/** The big line in the middle of the ring (and a story under it), and whether the fight is over. */
+/** The big line over the ring, and whether the fight is over. (Stories stay in the menu.) */
 export function verdict(
   status: ArenaStatus,
   watch: boolean,
-): { text: string; sub?: string; story?: string; over: boolean } | null {
+): { text: string; sub?: string; over: boolean } | null {
   if (watch)
     return status.winner ? { text: `${TEAM_NAMES[status.winner]} win the ring`, over: true } : null;
   const line = status.lineup;
@@ -152,7 +152,6 @@ export function verdict(
     return {
       text:
         line && line.ids.length > 1 ? `Opponent ${line.at}: ${titleOf(current)}` : titleOf(current),
-      story: DELTA.find((d) => d.id === current)?.story,
       over: false,
     };
   if (status.arriving && status.wave) return { text: `Wave ${status.wave}`, over: false };
@@ -333,7 +332,16 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
       >
         <div style={{ display: 'grid', gap: 8, pointerEvents: 'auto' }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'baseline' }}>
-            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, letterSpacing: '0.04em' }}>
+            {/* On a phone the name goes once the fight is on: less on screen (asked 2026-12-18). */}
+            <h1
+              style={{
+                margin: 0,
+                fontSize: 24,
+                fontWeight: 600,
+                letterSpacing: '0.04em',
+                display: touch && started ? 'none' : undefined,
+              }}
+            >
               Delta Clash
             </h1>
             {!site && (
@@ -393,85 +401,65 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
             padding: 0,
             display: 'grid',
             gap: 4,
-            fontSize: 14,
+            fontSize: 13,
           }}
         >
           {!watch && started && (
-            <li style={{ fontSize: 20, textAlign: 'right' }}>
+            <li style={{ fontSize: 16, textAlign: 'right' }}>
               {status.lineup
                 ? `Opponent ${status.lineup.at} / ${status.lineup.ids.length}`
                 : `Wave ${status.wave ?? 1}`}
             </li>
           )}
-          {ENEMY_TEAMS.filter((t) => watch || (status.left[t] ?? 0) > 0).map((t) => (
-            <li
-              key={t}
-              style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}
-            >
-              <span>
-                {TEAM_NAMES[t]} {status.left[t] ?? 0}
-                {(status.strongest[t] ?? 1) > 1 && (
-                  <span style={{ color: '#ffd27a' }}>
-                    {' '}
-                    · Lv {levelName(status.strongest[t] ?? 1)}
-                  </span>
-                )}
-              </span>
-              <span
-                style={{ width: 10, height: 10, borderRadius: 999, background: TEAM_COLOURS[t] }}
-              />
-            </li>
-          ))}
+          {/* Fighting your lineup, the boss bar says it all; the team counts are for the waves. */}
+          {ENEMY_TEAMS.filter((t) => watch || (!status.lineup && (status.left[t] ?? 0) > 0)).map(
+            (t) => (
+              <li
+                key={t}
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                }}
+              >
+                <span>
+                  {TEAM_NAMES[t]} {status.left[t] ?? 0}
+                  {t !== 'delta' && (status.strongest[t] ?? 1) > 1 && (
+                    <span style={{ color: '#ffd27a' }}>
+                      {' '}
+                      · Lv {levelName(status.strongest[t] ?? 1)}
+                    </span>
+                  )}
+                </span>
+                <span
+                  style={{ width: 10, height: 10, borderRadius: 999, background: TEAM_COLOURS[t] }}
+                />
+              </li>
+            ),
+          )}
         </ul>
       </div>
 
-      {/* Fight or Watch, and the keys, top left under the title. */}
-      <div
-        style={{
-          position: 'absolute',
-          top: touch ? 112 : 120,
-          left: 16,
-          display: 'grid',
-          gap: 8,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            type="button"
-            aria-pressed={!watch}
-            onClick={() => restart(false)}
-            style={pill(!watch)}
-          >
-            Fight
-          </button>
-          <button
-            type="button"
-            aria-pressed={watch}
-            onClick={() => restart(true)}
-            style={pill(watch)}
-          >
-            Watch
-          </button>
-          <button
-            type="button"
-            aria-expanded={sheet}
-            onClick={() => setSheet((o) => !o)}
-            style={pill(sheet)}
-          >
-            Opponents
-          </button>
-          <button type="button" onClick={() => restart(watch)} style={pill()}>
-            Start again
-          </button>
-        </div>
-        {!watch && !touch && (
-          <p style={{ margin: 0, fontSize: 13, color: `${ink}0.6)`, maxWidth: 360 }}>
-            {CONTROLS.map(([k, what]) => `${k} ${what}`).join(' · ')}
-          </p>
-        )}
-      </div>
+      {/* The keys, low on the left, on a keyboard screen only (the fight screen keeps no buttons
+      up top: asked 2026-12-18, "Fight, Watch, Opponents etc... not needed"). */}
+      {!watch && !touch && started && !sheet && (
+        <p
+          style={{
+            position: 'absolute',
+            left: 16,
+            bottom: 16,
+            margin: 0,
+            fontSize: 13,
+            color: `${ink}0.6)`,
+            maxWidth: 360,
+          }}
+        >
+          {CONTROLS.map(([k, what]) => `${k} ${what}`).join(' · ')}
+        </p>
+      )}
 
-      {!watch && touch && (
+      {!watch && touch && !message?.over && (
         <>
           {/* Left thumb: press anywhere on the lower left and drag; the stick follows. */}
           <div
@@ -557,7 +545,7 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
         </>
       )}
 
-      {status.boss && !watch && <BossBar boss={status.boss} />}
+      {status.boss && !watch && <BossBar boss={status.boss} low={touch} />}
 
       {status.offer && !watch && (
         <section
@@ -638,27 +626,31 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
           opponents={opponents}
           onChange={choose}
           onFight={() => restart(false)}
+          onWatch={() => restart(true)}
           onClose={started ? () => setSheet(false) : null}
         />
       )}
 
-      {message && (
+      {message && !sheet && (
         <div
           role="status"
           style={{
             position: 'absolute',
-            top: '38%',
-            left: 0,
-            right: 0,
+            // A line during the fight sits high, clear of Rusty and the thumb controls.
+            top: message.over ? '38%' : '22%',
+            left: 16,
+            right: 16,
             display: 'grid',
             justifyItems: 'center',
+            textAlign: 'center',
             gap: 16,
+            pointerEvents: message.over ? 'auto' : 'none',
           }}
         >
           <p
             style={{
               margin: 0,
-              fontSize: 32,
+              fontSize: message.over ? 32 : 24,
               letterSpacing: '0.04em',
               textShadow: '0 2px 12px #1c0e07',
             }}
@@ -666,27 +658,15 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
             {message.text}
           </p>
           {message.sub && <p style={{ margin: 0, fontSize: 16 }}>{message.sub}</p>}
-          {message.story && (
-            <p
-              style={{
-                margin: 0,
-                maxWidth: 'min(520px, calc(100% - 32px))',
-                padding: '8px 16px',
-                borderRadius: 12,
-                background: 'rgba(28,14,7,0.78)',
-                border: '1px solid rgba(196,160,96,0.5)',
-                fontSize: 14,
-                lineHeight: 1.5,
-                fontStyle: 'italic',
-              }}
-            >
-              {message.story}
-            </p>
-          )}
           {message.over && (
-            <button type="button" onClick={() => restart(watch)} style={pill(true)}>
-              Fight again
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => restart(watch)} style={pill(true)}>
+                Fight again
+              </button>
+              <button type="button" onClick={() => setSheet(true)} style={pill()}>
+                Choose opponents
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -733,25 +713,32 @@ function Chips({ status }: { status: ArenaStatus }) {
 }
 
 /** The boss's big bar along the top, red-hot when he rages. */
-function BossBar({ boss }: { boss: NonNullable<ArenaStatus['boss']> }) {
+function BossBar({ boss, low }: { boss: NonNullable<ArenaStatus['boss']>; low: boolean }) {
   return (
     <section
       aria-label="Boss"
       style={{
         position: 'absolute',
-        top: 16,
+        // On a phone the top corners are full (your health, the enemies left): it goes under them.
+        top: low ? 112 : 16,
         left: '50%',
         transform: 'translateX(-50%)',
-        width: 'min(360px, 40vw)',
+        width: low ? 'min(360px, 80vw)' : 'min(360px, 40vw)',
         display: 'grid',
         gap: 4,
         justifyItems: 'center',
         pointerEvents: 'none',
       }}
     >
-      <span style={{ fontSize: 16, fontWeight: 600, textShadow: '0 2px 8px #1c0e07' }}>
-        {boss.title}
-        {boss.rage && <span style={{ color: '#ff8a50' }}> · enraged</span>}
+      <span
+        style={{
+          fontSize: low ? 14 : 16,
+          fontWeight: 600,
+          textShadow: '0 2px 8px #1c0e07',
+          color: boss.rage ? '#ff8a50' : undefined,
+        }}
+      >
+        {low ? boss.title.split(',')[0] : boss.title}
       </span>
       <div
         style={{
@@ -863,11 +850,14 @@ function OpponentsMenu({
   opponents,
   onChange,
   onFight,
+  onWatch,
   onClose,
 }: {
   opponents: Opponents;
   onChange: (o: Opponents) => void;
   onFight: () => void;
+  /** Sits you out to watch the enemy teams fight each other. */
+  onWatch: () => void;
   onClose: (() => void) | null;
 }) {
   const head = { margin: 0, fontSize: 14, color: '#ffd27a' } as const;
@@ -907,6 +897,9 @@ function OpponentsMenu({
               Back
             </button>
           )}
+          <button type="button" onClick={onWatch} style={pill()}>
+            Watch
+          </button>
           <button type="button" onClick={onFight} style={pill(true)}>
             Fight
           </button>
