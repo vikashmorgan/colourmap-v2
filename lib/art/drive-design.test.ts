@@ -201,6 +201,16 @@ describe('rivals', () => {
   });
 });
 
+describe('the water city look', () => {
+  it('is Mist by default (2026-12-17: "monochrome feel"), keeps Neon, and falls back on anything odd', () => {
+    expect(DEFAULT_DESIGN.waterLook).toBe('mist');
+    expect(parseDesign('{"waterLook":"neon"}', IDS).waterLook).toBe('neon');
+    expect(parseDesign('{"waterLook":"mist"}', IDS).waterLook).toBe('mist');
+    expect(parseDesign('{"waterLook":"rainbow"}', IDS).waterLook).toBe('mist');
+    expect(parseDesign('{}', IDS).waterLook).toBe('mist');
+  });
+});
+
 describe('one ride everywhere', () => {
   it('puts the same vehicle in every world', () => {
     const d = rideEverywhere(DEFAULT_DESIGN, 'ship');

@@ -289,6 +289,7 @@ const FIJI_UNDER = {
   DEEP: [0.002, 0.012, 0.03] as [number, number, number],
 };
 
+import { MIST, mistLevel } from '@/lib/art/water-look';
 import { buildVehicle, type VehicleView } from './vehicles';
 import { makeVintagePass } from './vintage-pass';
 
@@ -718,6 +719,10 @@ export class DriveEngine {
   private camModeI = 0;
   /** How far the vintage ring's old photograph has taken the picture (0..1). */
   private vintageMood = 0;
+  /** How far into the water city's Mist the picture is (eased; lib/art/water-look.ts). */
+  private mist = 0;
+  /** The world's own bloom, before the Mist holds it back. */
+  private bloomBase = 0.144;
   /** Fiji: the trip's strength now (for the sound), the film look's, the shock's; the counts last
    * seen of shocks and fire-ring surges (lib/art/fiji-jelly.ts). */
   private tripLevel = 0;
@@ -1148,6 +1153,7 @@ export class DriveEngine {
     this.hemi.color.set(sym ? 0x3a2858 : night ? 0x303050 : mars ? 0xd8a888 : 0xd8c0d0);
     this.hemi.groundColor.set(night ? 0x101018 : mars ? 0x8a4a30 : 0x8a7068);
     this.bloom.strength = night ? 0.55 : 0.144;
+    this.bloomBase = this.bloom.strength;
     this.bloom.threshold = night ? 0.4 : 0.55;
     this.bloom.radius = night ? 0.5 : 0.448;
     this.scene.fog = new THREE.FogExp2(0x000000, 0);
@@ -3039,7 +3045,9 @@ export class DriveEngine {
         cam: { x: ox, y: oy, z: camP ? camP.z : this.cam.z },
         vel: { x: this.vehicle.vx, y: this.vehicle.vy },
         heading: this.vehicle.h,
-        amount: this.preview ? 0.7 : rainAmount(w.wet, this.storm, this.covered()),
+        amount:
+          (this.preview ? 0.7 : rainAmount(w.wet, this.storm, this.covered())) *
+          (1 - (1 - MIST.RAIN) * this.mist),
         ground: (x, y) => (tw ? tw.ground(x, y).h : 0),
       });
     }
@@ -3125,6 +3133,15 @@ export class DriveEngine {
         return f + (storm[i] - f) * this.storm;
       }) as [number, number, number]),
     );
+    // The water city's Mist: thick fog on the water in the grade's own mid tone, the bloom held
+    // back so lights glow in the haze (lib/art/water-look.ts).
+    this.mist = ease(this.mist, mistLevel(this.design.waterLook, this.cfg.id), 2, dt);
+    if (this.mist > 0.001) {
+      fog.density += (MIST.FOG - fog.density) * this.mist;
+      fog.color.lerp(new THREE.Color(...MIST.FOG_COL), this.mist);
+    }
+    if (!(this.view as TrackView | null)?.symphony)
+      this.bloom.strength = this.bloomBase * (1 - (1 - MIST.BLOOM) * this.mist);
     // Darker storm light out on the lake.
     this.hemi.intensity *= 1 - 0.35 * this.storm;
     // In Fiji's lava cavern: a smoky red haze, the sun shut out by the cone.
@@ -3241,6 +3258,7 @@ export class DriveEngine {
         glitch: fx.glitch,
         g: this.gLevel,
         lens: this.lensLevel,
+        mist: this.mist,
       },
       t,
       this.size.w,
@@ -3507,7 +3525,10 @@ export class DriveEngine {
     u.uTravel.value = this.odometer;
     u.uBlur.value = clamp(speed * dt, 0, 4);
     // In Chinatown the rain falls for real (neon-rain-view): the oncoming motes only a hint.
-    u.uAmount.value = moteAmount(w, clamp(speed / top, 0, 1.5), boost) * (this.rain ? 0.35 : 1);
+    u.uAmount.value =
+      moteAmount(w, clamp(speed / top, 0, 1.5), boost) *
+      (this.rain ? 0.35 : 1) *
+      (1 - (1 - MIST.MOTES) * this.mist);
     u.uLen.value = w.length * (1 + 0.3 * boost);
     u.uWid.value = w.width;
     u.uBelow.value = w.below;

@@ -8,7 +8,8 @@
  * - Tracks: the nine worlds, and the way back to the track ring.
  * - Garage: the vehicle, its body (or the ship's parts), the colour and finish, the fire and the
  *   flames. Choosing it puts your ride big on the Garage's turntable, on Mars, beside the sheet.
- * - World: the weather, the light trails, the rivals, what an obstacle does to you.
+ * - World: the weather, the light trails, the rivals, what an obstacle does to you, the water
+ *   city's look (Mist or Neon).
  * - Settings: the driving mode and the speedometer.
  *
  * Keyboard first: ← → change category, ↑ ↓ move through the choices, Enter picks, Esc closes.
@@ -47,6 +48,7 @@ import {
 } from '@/lib/art/drive-design';
 import { CRASH_MODES, type CrashMode } from '@/lib/art/drive-skill';
 import type { VehicleKind } from '@/lib/art/vehicle';
+import { WATER_LOOKS, type WaterLook } from '@/lib/art/water-look';
 import { WEATHERS } from '@/lib/art/weather';
 import { driveSound } from '@/lib/audio/drive-sound';
 
@@ -659,6 +661,12 @@ export default function DriveMenu({
                 items={CRASH_MODES}
                 current={design.crashes}
                 pick={(id) => set({ crashes: id as CrashMode })}
+              />
+              <Row
+                label="Water city"
+                items={WATER_LOOKS}
+                current={design.waterLook}
+                pick={(id) => set({ waterLook: id as WaterLook })}
               />
             </>
           )}

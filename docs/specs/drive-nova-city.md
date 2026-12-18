@@ -77,3 +77,21 @@ few strong lights. The lap tells the city's story, from ruin to life.
         in the sewer and the spiral.
 - [ ] **Later.** A subtle touch of retro-futurist wasteland (Fallout) in the dead works: rust,
       round atomic-age shapes, faded signs.
+
+## The look: Mist, or Neon (2026-12-17)
+
+Asked 2026-12-17, on Nova City and the lake: "maybe without lights and neons we could work on
+atmosphere better, now it looks tutti frutti", "monochrome feel"; on Chinatown Run's street:
+"reduce noise and random stuff". He liked the gate on the lake: the warm amber haze, the gold
+pillars, the ship's violet thrusters.
+
+`lib/art/water-look.ts`, chosen in the menu's World tab ("Water city": Mist, Neon), remembered with
+the design (`waterLook`). It covers Nova City and all of Chinatown Run, the street and the lake.
+
+- **Mist** (the default): near monochrome, one warm tone from dark sepia ink to amber
+  (`MIST.SHADOW`, `MIST.LIGHT`), a tenth of the original colour kept (`MIST.KEEP`); the hottest
+  coloured lights (the ship's thrusters, a burning gate) keep theirs, so the ship still reads as
+  itself. Thick fog in the same tone (`MIST.FOG`, `MIST.FOG_COL`). The bloom at 45 % so lights glow
+  in the haze rather than blaze; the lake's orange glow becomes a soft amber. A third of the rain's
+  streaks and a fifth of the flying motes. Graded in the last screen pass (`vintage-pass.ts`).
+- **Neon**: everything in its colours as built.

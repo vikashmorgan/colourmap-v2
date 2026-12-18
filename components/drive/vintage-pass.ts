@@ -10,6 +10,8 @@
  *   screen should have some darker brown blur on edges rounded. like old photographs").
  * - Old film (Mars, through the fire tunnels): sepia, beige highlights, a little contrast and a
  *   gentle grain that drifts slowly, never flickers.
+ * - The water city's Mist (lib/art/water-look.ts): near monochrome, one warm tone from dark sepia to
+ *   cream; only the hottest coloured lights (the ship's thrusters, a gate burning) keep their colour.
  * - The old-TV glitch near the radioactive lakes: soft scan lines and a slow sideways drift of
  *   bands, growing with the radiation; every motion under 1 Hz.
  *
@@ -18,6 +20,7 @@
 
 import * as THREE from 'three';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { MIST } from '@/lib/art/water-look';
 
 export interface VintageLevels {
   /** Mars's brown rounded edges (0 elsewhere). */
@@ -30,6 +33,8 @@ export interface VintageLevels {
   g: number;
   /** The lens in a turn, signed with it (+ left; lib/art/g-force.ts `lensBlur`). */
   lens?: number;
+  /** The water city's Mist, 0 off to 1 full (lib/art/water-look.ts `mistLevel`). */
+  mist?: number;
 }
 
 const FRAGMENT = /* glsl */ `
@@ -41,6 +46,10 @@ uniform float uSepia;
 uniform float uGlitch;
 uniform float uG;
 uniform float uLens;
+uniform float uMist;
+uniform vec3 uMistShadow;
+uniform vec3 uMistLight;
+uniform float uMistKeep;
 varying vec2 vUv;
 
 float hash(vec2 p) {
@@ -112,6 +121,20 @@ void main() {
     col = mix(col, sep * (1.0 + grain), uSepia);
   }
 
+  // Mist: one warm tone, dark sepia to cream, a breath of the colour kept; the hottest coloured
+  // lights (thrusters, a burning gate) keep theirs, so the ship still reads as itself.
+  if (uMist > 0.001) {
+    float l = dot(col, vec3(0.299, 0.587, 0.114));
+    float k = 1.0 - exp(-1.6 * l);
+    k = k * k * (3.0 - 2.0 * k);
+    vec3 tone = mix(uMistShadow, uMistLight, k);
+    float hi = max(col.r, max(col.g, col.b));
+    float sat = hi > 0.0 ? (hi - min(col.r, min(col.g, col.b))) / hi : 0.0;
+    float hot = smoothstep(0.45, 0.8, sat) * smoothstep(0.75, 1.5, hi);
+    float keep = mix(uMistKeep, 1.0, hot);
+    col = mix(col, mix(tone, col, keep), uMist);
+  }
+
   // The TV: soft scan lines, still, and a faint green cast at the strongest.
   if (uGlitch > 0.001) {
     float scan = 0.5 + 0.5 * sin(vUv.y * uRes.y * 1.5708);
@@ -135,6 +158,10 @@ export function makeVintagePass(): ShaderPass & {
       uGlitch: { value: 0 },
       uG: { value: 0 },
       uLens: { value: 0 },
+      uMist: { value: 0 },
+      uMistShadow: { value: new THREE.Vector3(...MIST.SHADOW) },
+      uMistLight: { value: new THREE.Vector3(...MIST.LIGHT) },
+      uMistKeep: { value: MIST.KEEP },
     },
     vertexShader: `
     varying vec2 vUv;
@@ -151,6 +178,7 @@ export function makeVintagePass(): ShaderPass & {
     u.uGlitch.value = l.glitch;
     u.uG.value = l.g;
     u.uLens.value = l.lens ?? 0;
+    u.uMist.value = l.mist ?? 0;
     u.uTime.value = t;
     (u.uRes.value as THREE.Vector2).set(w, h);
     pass.enabled =
@@ -158,7 +186,8 @@ export function makeVintagePass(): ShaderPass & {
       l.sepia > 0.001 ||
       l.glitch > 0.001 ||
       l.g > 0.003 ||
-      Math.abs(l.lens ?? 0) > 0.003;
+      Math.abs(l.lens ?? 0) > 0.003 ||
+      (l.mist ?? 0) > 0.001;
   };
   pass.enabled = false;
   return pass;
