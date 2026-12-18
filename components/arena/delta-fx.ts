@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 
-import type { BoltKind } from '@/lib/art/melee';
+import type { BoltKind, Move } from '@/lib/art/melee';
 
 const canDraw = () =>
   typeof document !== 'undefined' &&
@@ -178,6 +178,10 @@ export class Tunnels {
 }
 
 /** The look of a thrown shot in flight (the mage's fire bolt is drawn with fire instead). */
+/** What each gold shot is, in turn: a coin, a diamond, a coin, a ruby, a coin, an emerald. */
+const GEMS: (string | null)[] = [null, '#dff4ff', null, '#e0204a', null, '#20c070'];
+let gems = 0;
+
 export function shotMesh(kind: BoltKind): THREE.Object3D {
   const basic = (color: string, extra: THREE.MeshBasicMaterialParameters = {}) =>
     new THREE.MeshBasicMaterial({ color, toneMapped: false, ...extra });
@@ -189,12 +193,26 @@ export function shotMesh(kind: BoltKind): THREE.Object3D {
     blob.scale.set(1, 0.85, 1.3);
     g.add(blob);
   } else if (kind === 'gold') {
-    const coin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.14, 0.03, 18),
-      std('#e8b848', 1, 0.2),
-    );
-    coin.name = 'spin';
-    g.add(coin);
+    // Ahmed makes it rain: gold coins, diamonds and precious stones, a mix in every fan.
+    const pick = gems++ % GEMS.length;
+    const gem = GEMS[pick];
+    const piece = gem
+      ? new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.13, 0),
+          new THREE.MeshStandardMaterial({
+            color: gem,
+            metalness: 0.1,
+            roughness: 0.05,
+            emissive: gem,
+            emissiveIntensity: 0.35,
+            transparent: true,
+            opacity: 0.9,
+          }),
+        )
+      : new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 18), std('#e8b848', 1, 0.2));
+    if (gem) piece.scale.set(1, 1.4, 1);
+    piece.name = 'spin';
+    g.add(piece);
   } else if (kind === 'beer') {
     // A slosh of beer with a foam head, flying in an arc.
     const beer = new THREE.Mesh(
@@ -227,9 +245,126 @@ export function shotMesh(kind: BoltKind): THREE.Object3D {
     needle.rotation.x = Math.PI / 2;
     needle.position.z = 0.21;
     g.add(body, needle);
+  } else if (kind === 'spark') {
+    // A crackling ball of lightning: a bright core in a jagged blue shell.
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), basic('#f0fbff'));
+    const shell = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.26, 0),
+      basic('#6fc8ff', { transparent: true, opacity: 0.6, wireframe: true }),
+    );
+    shell.name = 'spin';
+    g.add(core, shell);
   }
   return g;
 }
 
 /** Whether a shot flies in an arc (beer, the potion) and how high at the top. */
 export const ARC: Partial<Record<BoltKind, number>> = { beer: 1.6, potion: 1.2 };
+
+/**
+ * Comic pops (asked 2026-12-18: "a few comic bubbles on some special attacks by enemies, like POW
+ * or BANG"): the word each special move throws up where it goes off.
+ */
+export const COMIC: Partial<Record<Move, string>> = {
+  slam: 'BOUM !',
+  scuttle: 'CLAC !',
+  rave: 'CLIC-CLAC !',
+  sweep: 'WHAM !',
+  pull: 'SHLURP !',
+  spit: 'SPLOTCH !',
+  coins: 'KLING !',
+  uppercut: 'POW !',
+  guards: 'SNAP !',
+  beer: 'SPLASH !',
+  gust: 'WHOOSH !',
+  swoop: 'BANG !',
+  matrix: 'WHOA !',
+  tunnel: 'ZOOM !',
+  bullet: 'SWISH !',
+  potion: 'BLOP !',
+  darts: 'PSHIT !',
+  chord: 'BZZZT !',
+  riff: 'ZAP !',
+  solo: 'KRAKOOM !',
+};
+
+/** The word for a move's comic pop, if it has one. */
+export const comicFor = (move: Move | null | undefined) => (move ? (COMIC[move] ?? null) : null);
+
+/** A jagged comic-book burst with a word in it, popping up and fading. */
+export class ComicPops {
+  readonly group = new THREE.Group();
+  private live: { sprite: THREE.Sprite; age: number; base: number }[] = [];
+
+  pop(x: number, y: number, z: number, word: string) {
+    const material = new THREE.SpriteMaterial({
+      transparent: true,
+      depthTest: false,
+      toneMapped: false,
+    });
+    const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = 21;
+    sprite.position.set(x, y, z);
+    if (canDraw()) {
+      const c = document.createElement('canvas');
+      c.width = 320;
+      c.height = 200;
+      const g = c.getContext('2d');
+      if (g) {
+        // The burst: a star of uneven points, yellow with a red edge.
+        g.beginPath();
+        const n = 16;
+        for (let i = 0; i <= n * 2; i++) {
+          const a = (i / (n * 2)) * Math.PI * 2;
+          const r = i % 2 ? 0.62 + 0.08 * Math.sin(i * 2.3) : 1;
+          const px = 160 + Math.cos(a) * 150 * r;
+          const py = 100 + Math.sin(a) * 92 * r;
+          if (i === 0) g.moveTo(px, py);
+          else g.lineTo(px, py);
+        }
+        g.fillStyle = '#ffd23a';
+        g.fill();
+        g.lineWidth = 8;
+        g.strokeStyle = '#c8241a';
+        g.stroke();
+        const size = word.length > 8 ? 40 : 54;
+        g.font = `italic 900 ${size}px Georgia, "Times New Roman", serif`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = 8;
+        g.strokeStyle = '#5c3018';
+        g.strokeText(word, 160, 102);
+        g.fillStyle = '#e0302a';
+        g.fillText(word, 160, 102);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        material.map = tex;
+      }
+    }
+    sprite.material.rotation = (Math.random() - 0.5) * 0.4;
+    this.group.add(sprite);
+    this.live.push({ sprite, age: 0, base: 1.5 });
+  }
+
+  /** Pops in with an overshoot, holds, then floats up and fades over a second. */
+  update(dt: number) {
+    for (const p of this.live) {
+      p.age += dt;
+      const k =
+        p.age < 0.14 ? (p.age / 0.14) * 1.25 : p.age < 0.24 ? 1.25 - (p.age - 0.14) * 2.5 : 1;
+      p.sprite.scale.set(p.base * 1.6 * k, p.base * k, 1);
+      p.sprite.position.y += dt * 0.4;
+      p.sprite.material.opacity = Math.min(1, (1.1 - p.age) / 0.3);
+    }
+    for (const p of this.live.filter((q) => q.age > 1.1)) {
+      this.group.remove(p.sprite);
+      p.sprite.material.map?.dispose();
+      p.sprite.material.dispose();
+    }
+    this.live = this.live.filter((q) => q.age <= 1.1);
+  }
+
+  get count() {
+    return this.live.length;
+  }
+}

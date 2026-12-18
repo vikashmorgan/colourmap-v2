@@ -1,7 +1,18 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { ARC, Bubble, shotMesh, showRing, Tunnels, warningRing } from './delta-fx';
+import { MOVES, type Move } from '@/lib/art/melee';
+import {
+  ARC,
+  Bubble,
+  COMIC,
+  ComicPops,
+  comicFor,
+  shotMesh,
+  showRing,
+  Tunnels,
+  warningRing,
+} from './delta-fx';
 
 describe('Bubble', () => {
   it('shows a line over the head, then goes after 1.8 s', () => {
@@ -46,7 +57,14 @@ describe('Tunnels', () => {
 });
 
 describe('shotMesh', () => {
-  it.each(['ink', 'gold', 'beer', 'potion', 'dart'] as const)('draws a %s shot', (kind) => {
+  it.each([
+    'ink',
+    'gold',
+    'beer',
+    'potion',
+    'dart',
+    'spark',
+  ] as const)('draws a %s shot', (kind) => {
     const m = shotMesh(kind);
     const box = new THREE.Box3().setFromObject(m);
     expect(box.isEmpty()).toBe(false);
@@ -56,5 +74,44 @@ describe('shotMesh', () => {
     expect(ARC.beer).toBeGreaterThan(0);
     expect(ARC.potion).toBeGreaterThan(0);
     expect(ARC.dart).toBeUndefined();
+  });
+});
+
+describe("Ahmed's gold", () => {
+  it('throws coins, then diamonds, rubies and emeralds in turn', () => {
+    const colours = new Set<string>();
+    for (let i = 0; i < 6; i++) {
+      const piece = shotMesh('gold').getObjectByName('spin') as THREE.Mesh;
+      colours.add((piece.material as THREE.MeshStandardMaterial).color.getHexString());
+    }
+    expect(colours.size).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('comic pops', () => {
+  it('has a word for the big specials, in capitals', () => {
+    expect(comicFor('slam')).toBe('BOUM !');
+    expect(comicFor('uppercut')).toBe('POW !');
+    expect(comicFor('swoop')).toBe('BANG !');
+    expect(comicFor(null)).toBeNull();
+    for (const [move, word] of Object.entries(COMIC)) {
+      expect(MOVES[move as Move]).toBeDefined();
+      expect(word).toBe(word?.toUpperCase());
+    }
+  });
+
+  it('pops in, floats up and goes after a second', () => {
+    const c = new ComicPops();
+    c.pop(0, 2, 0, 'POW !');
+    expect(c.count).toBe(1);
+    const sprite = c.group.children[0];
+    c.update(0.12);
+    const big = sprite.scale.x;
+    c.update(0.3);
+    expect(sprite.scale.x).toBeLessThan(big);
+    expect(sprite.position.y).toBeGreaterThan(2);
+    c.update(1);
+    expect(c.count).toBe(0);
+    expect(c.group.children).toHaveLength(0);
   });
 });

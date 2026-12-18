@@ -186,8 +186,10 @@ export function buildOctopus(env: THREE.Texture | null = null): DeltaView {
       animate(rig, t, walk * 0.3, strike, pose, 3);
       // He glides: no legs to walk; the skirt ripples and he bobs.
       j.hips.position.y = rig.hipsY * 0.55 + 0.05 * Math.sin(t * 2.4) + walk * 0.04;
+      // A sweep (and his introduction) throws the tentacles of his skirt about.
+      const lash = pose.move === 'sweep' ? 3.2 : 1;
       skirt.forEach((s, i) => {
-        s.rotation.x = 0.12 * Math.sin(t * 3 + i * 0.8) * (0.6 + walk);
+        s.rotation.x = 0.12 * lash * Math.sin(t * (lash > 1 ? 6 : 3) + i * 0.8) * (0.6 + walk);
         s.rotation.z = 0.06 * Math.sin(t * 2.2 + i);
       });
       tips.forEach((tp, i) => {
@@ -196,7 +198,9 @@ export function buildOctopus(env: THREE.Texture | null = null): DeltaView {
       // A pull stretches the arm out to its full reach.
       const reach = pose.move === 'pull' ? 1 + (0.9 * Math.max(0, strike - 0.4)) / 0.4 : 1;
       j.elbowR.scale.y = Math.min(1.9, reach);
-      eyeMat.emissiveIntensity = pose.rage ? 1.2 + 0.4 * Math.sin(t * 8) : 0;
+      // Enraged, his gold eyes burn red (asked 2026-12-18).
+      eyeMat.color.set(pose.rage ? '#ff2a10' : '#e8b030');
+      eyeMat.emissiveIntensity = pose.rage ? 2 + 0.5 * Math.sin(t * 8) : 0;
     },
     dispose() {
       disposeAll(group);

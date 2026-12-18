@@ -11,7 +11,7 @@
 
 import { CACTI } from './cacti';
 import { CREATURES } from './creatures';
-import { BOSS_ROUND_HP, bossForWave, DELTA_IDS, type DeltaId, deltaById } from './delta';
+import { DELTA_IDS, type DeltaId, deltaById } from './delta';
 import { LEVELS, type Level, levelOf, transforms } from './levels';
 import type { FighterInit, Team } from './melee';
 
@@ -25,6 +25,8 @@ export interface ArenaEntry extends FighterInit {
   size: number;
   /** Wears its level's armour: transforming kinds only. */
   armour: boolean;
+  /** Drawn all in gold: Ahmed's royal guards (asked 2026-12-18: "make them golden robots"). */
+  gilded?: boolean;
 }
 
 export const TEAM_NAMES: Record<Team, string> = {
@@ -67,7 +69,8 @@ export function playerEntry(): ArenaEntry {
     level: 1,
     size: 1,
     armour: false,
-    hp: 160,
+    // Raised from 160 (asked 2026-12-18: "give more health bar to the main character").
+    hp: 250,
     speed: 5,
     radius: 0.45,
     guard: 0,
@@ -76,8 +79,8 @@ export function playerEntry(): ArenaEntry {
   };
 }
 
-/** A Delta Hero as a boss: rage below half health, more health each time round the bosses. */
-export function deltaEntry(id: DeltaId, round = 0): Omit<ArenaEntry, 'id' | 'x' | 'z'> {
+/** A Delta Hero as an opponent: a boss, with rage below half health. */
+export function deltaEntry(id: DeltaId): Omit<ArenaEntry, 'id' | 'x' | 'z'> {
   const d = deltaById(id);
   return {
     name: d.title,
@@ -91,7 +94,7 @@ export function deltaEntry(id: DeltaId, round = 0): Omit<ArenaEntry, 'id' | 'x' 
     level: 3,
     size: 1,
     armour: false,
-    hp: Math.round(d.hp * (1 + BOSS_ROUND_HP * round)),
+    hp: d.hp,
     speed: d.speed,
     radius: d.radius,
     guard: d.guard,
@@ -102,15 +105,18 @@ export function deltaEntry(id: DeltaId, round = 0): Omit<ArenaEntry, 'id' | 'x' 
 export type EnemyGroup = 'goblins' | 'cacti' | 'lizards' | 'robots';
 export const ENEMY_GROUPS: EnemyGroup[] = ['goblins', 'cacti', 'lizards', 'robots'];
 
-/** Who you fight (asked 2026-12-18: "allow us to choose opponents before the game"). */
+/**
+ * Who you fight (asked 2026-12-18: "allow us to choose opponents before the game"): the enemy
+ * kinds for the waves and helpers, and your lineup of Delta Heroes, fought one by one in order.
+ */
 export interface Opponents {
   kinds: EnemyGroup[];
-  bosses: DeltaId[];
+  lineup: DeltaId[];
 }
 
 export const DEFAULT_OPPONENTS: Opponents = {
   kinds: [...ENEMY_GROUPS],
-  bosses: [...DELTA_IDS],
+  lineup: [...DELTA_IDS],
 };
 
 /** A choice read back from storage, made safe: unknown names dropped, at least one enemy kind. */
@@ -118,12 +124,17 @@ export function cleanOpponents(raw: unknown): Opponents {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<
     Record<keyof Opponents, unknown>
   >;
-  const ids = (v: unknown) =>
-    Array.isArray(v) ? DELTA_IDS.filter((id) => v.includes(id)) : [...DELTA_IDS];
+  // In the order picked, each once; an older save called the lineup `bosses`.
+  const picked: unknown = o.lineup ?? (o as { bosses?: unknown }).bosses;
+  const lineup = Array.isArray(picked)
+    ? picked.filter(
+        (id, i): id is DeltaId => DELTA_IDS.includes(id as DeltaId) && picked.indexOf(id) === i,
+      )
+    : [...DELTA_IDS];
   const kinds = Array.isArray(o.kinds)
     ? ENEMY_GROUPS.filter((g) => (o.kinds as unknown[]).includes(g))
     : [];
-  return { kinds: kinds.length ? kinds : [...ENEMY_GROUPS], bosses: ids(o.bosses) };
+  return { kinds: kinds.length ? kinds : [...ENEMY_GROUPS], lineup };
 }
 
 /** The group an enemy key belongs to; Krabir's crabs belong to none (they only come with him). */
@@ -270,11 +281,6 @@ export function waveKinds(n: number, kinds: readonly EnemyGroup[] = ENEMY_GROUPS
   return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
 }
 
-/** The boss of wave n, if any, from your choice of bosses. */
-export function waveBoss(n: number, opp: Opponents = DEFAULT_OPPONENTS) {
-  return bossForWave(n, opp.bosses);
-}
-
 /** How much tougher wave n is than the base: health and speed multipliers. */
 export function waveScale(n: number) {
   return { hp: 1 + 0.12 * (n - 1), speed: Math.min(1.15, 1 + 0.02 * (n - 1)) };
@@ -289,8 +295,6 @@ export function waveRoster(
   you: { x: number; z: number } = { x: 0, z: 0 },
   opp: Opponents = DEFAULT_OPPONENTS,
 ): ArenaEntry[] {
-  const boss = waveBoss(n, opp);
-  if (boss) return bossRoster(boss.id, boss.round, opp, n);
   const kinds = waveKinds(n, opp.kinds);
   const sc = waveScale(n);
   const away = Math.atan2(-you.z, -you.x);
@@ -311,37 +315,32 @@ export function waveRoster(
 }
 
 /**
- * A boss wave: the boss first, then his two helpers (swapped for kinds you kept if you turned
- * theirs off). With `n` 0 it is a boss fight on its own (Fight a boss now): no helpers.
+ * Opponent `rung` (from 0) of your lineup: the Delta Hero first, then his helpers (swapped for a
+ * kind you kept if you turned theirs off; crabs always come). Each opponent's helpers are a little
+ * tougher than the last's.
  */
-export function bossRoster(
+export function lineupRoster(
   id: DeltaId,
-  round = 0,
+  rung = 0,
   opp: Opponents = DEFAULT_OPPONENTS,
-  n = 0,
 ): ArenaEntry[] {
-  const boss: ArenaEntry = {
-    ...deltaEntry(id, round),
-    id: `boss-${id}`,
-    side: ENEMY_SIDE,
-    x: 0,
-    z: -9,
-  };
-  if (!n) return [boss];
+  const boss: ArenaEntry = { ...deltaEntry(id), id: `boss-${id}`, side: ENEMY_SIDE, x: 0, z: -9 };
   const pool = ALL.filter((k) => opp.kinds.includes(groupOf(k) as EnemyGroup));
-  // Helpers of a kind you turned off are swapped for a kind you kept; crabs always come.
   const helpers = deltaById(id).helpers.map((k, i) => {
     const g = groupOf(k);
     return g === null || opp.kinds.includes(g) ? k : pool[i % pool.length];
   });
+  const n = 1 + rung * 2;
   const sc = waveScale(n);
+  const golden = !!deltaById(id).goldenGuards;
   return [
     boss,
     ...helpers.map((key, i) => {
       const b = enemyAt(key, levelOf(key, n, i));
       return {
         ...b,
-        id: `w${n}-h${i}-${key.split(':')[1]}`,
+        ...(golden && key.startsWith('robot:') ? { name: 'Royal guard', gilded: true } : {}),
+        id: `r${rung}-h${i}-${key.split(':')[1]}`,
         side: ENEMY_SIDE,
         hp: Math.round(b.hp * sc.hp),
         speed: b.speed * sc.speed,

@@ -10,8 +10,17 @@
 
 import * as THREE from 'three';
 
-import { dressForLevel } from '@/components/arena/armour';
-import { ARC, Bubble, shotMesh, showRing, Tunnels, warningRing } from '@/components/arena/delta-fx';
+import { dressForLevel, gladiatorHelm } from '@/components/arena/armour';
+import {
+  ARC,
+  Bubble,
+  ComicPops,
+  comicFor,
+  shotMesh,
+  showRing,
+  Tunnels,
+  warningRing,
+} from '@/components/arena/delta-fx';
 import { Fire } from '@/components/arena/fire';
 import { CodeRain, Crowd, plaque, Storm } from '@/components/arena/life';
 import { buildCactus, type CactusView } from '@/components/drive/cactus';
@@ -22,22 +31,21 @@ import type { DeltaView } from '@/components/drive/delta-rig';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
 import {
   type ArenaEntry,
-  bossRoster,
   DEFAULT_OPPONENTS,
   ENEMY_SIDE,
   enemyAt,
+  lineupRoster,
   type Opponents,
   PLAYER_ID,
   playerEntry,
   TEAM_COLOURS,
   WAVE_HEAL,
   watchRoster,
-  waveBoss,
   waveRoster,
 } from '@/lib/art/arena';
 import { cactusById } from '@/lib/art/cacti';
 import { creatureById, SPIN_CUT, strikePose } from '@/lib/art/creatures';
-import { type DeltaId, deltaById, lineFor } from '@/lib/art/delta';
+import { type DeltaId, deltaById, type LineWhen, lineFor } from '@/lib/art/delta';
 import type { Level } from '@/lib/art/levels';
 import { levelOf } from '@/lib/art/levels';
 import {
@@ -59,7 +67,6 @@ import {
   makeBolt,
   makeFighter,
   NO_INPUT,
-  PLAYER_SPECIAL,
   sidesStanding,
   step,
   stepBolts,
@@ -87,8 +94,12 @@ export interface ArenaStatus {
   arriving: boolean;
   /** The boss in the ring (a Delta Hero), for the big bar at the top. */
   boss: { title: string; hp: number; maxHp: number; rage: boolean } | null;
-  /** Fight a boss now: the boss is down. */
+  /** Your lineup is beaten: the title of the last one down. */
   bossBeaten: string | null;
+  /** Rusty's red crest: just earned ('new', until the next fight comes in), or worn. */
+  crest?: 'new' | 'on' | null;
+  /** Your lineup of Delta Heroes, fought one by one: which one you are on (from 1). */
+  lineup: { at: number; ids: DeltaId[] } | null;
   /** Upgrade cards waiting for your pick, and the upgrades you have. */
   offer: UpgradeId[] | null;
   upgrades: UpgradeId[];
@@ -98,8 +109,34 @@ export interface ArenaStatus {
   soaked: boolean;
 }
 
+/**
+ * Turns a model to polished gold (Ahmed's royal guards), leaving glowing parts (eyes) alone. Each
+ * mesh gets its own material so other robots keep theirs.
+ */
+export function gild(group: THREE.Object3D) {
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (!mat?.isMeshStandardMaterial) return;
+    // Glowing parts (eyes, lamps) keep their own colour.
+    if (mat.emissiveIntensity > 0.05 && mat.emissive.getHex() !== 0) return;
+    const gold = mat.clone();
+    gold.color.set('#e2b04a');
+    gold.map = null;
+    gold.metalness = 1;
+    gold.roughness = 0.28;
+    m.material = gold;
+  });
+}
+
+/** Stéphane's electric blue. */
+const ELECTRIC = '#8fd8ff';
+
 /** Seconds between clearing a wave and the next one coming in. */
 export const WAVE_GAP = 2.5;
+/** Fights won in a row (waves or lineup opponents) that earn Rusty his red crest. */
+export const CREST_WINS = 2;
 
 /**
  * The six gates round the wall, by angle: yours nearest the camera, the enemies' five all round:
@@ -191,6 +228,8 @@ interface Body {
   ring: THREE.Mesh | null;
   bubble: Bubble | null;
   lines: number;
+  /** When he last spoke (scene time), so blows and hurts don't drown the screen in bubbles. */
+  saidAt: number;
   prevRearing: boolean;
   /** Rusty's arm, eased from cut to cut so chained attacks flow. */
   arm: { sh: number; el: number; wr: number; tw: number } | null;
@@ -219,7 +258,7 @@ export interface PadState {
   block: boolean;
 }
 
-function warmEnv(renderer: THREE.WebGLRenderer) {
+export function warmEnv(renderer: THREE.WebGLRenderer) {
   const s = new THREE.Scene();
   const geo = new THREE.SphereGeometry(10, 32, 16);
   const cols: number[] = [];
@@ -897,8 +936,13 @@ export class ArenaScene {
   private stepped = false;
   /** Who you fight; a boss fought on his own (Fight a boss now). */
   private opp: Opponents = DEFAULT_OPPONENTS;
-  private bossOnly: DeltaId | null = null;
+  /** This fight's lineup of Delta Heroes, one per wave from wave 1; empty for the waves. */
+  private lineup: DeltaId[] = [];
   private bossBeaten: string | null = null;
+  /** Fights (waves, lineup opponents) won in a row this run; at CREST_WINS Rusty gets his crest. */
+  private wins = 0;
+  private crested = false;
+  private crestNew = false;
   /** Upgrades: the cards waiting, and the ones you have. */
   private offer: UpgradeId[] | null = null;
   private perks: UpgradeId[] = [];
@@ -916,6 +960,10 @@ export class ArenaScene {
   private last = 0;
   private time = 0;
   private hitStop = 0;
+  /** The camera's punch in on your blows, 0..1, easing out. */
+  private punch = 0;
+  private pows = 0;
+  private comics = new ComicPops();
   private shake = 0;
   private camAt = new THREE.Vector3();
   private watch = false;
@@ -943,6 +991,7 @@ export class ArenaScene {
     this.buildRoom();
     this.scene.add(
       this.sparks.points,
+      this.comics.group,
       this.dust.points,
       this.ink.points,
       this.foam.points,
@@ -1223,6 +1272,7 @@ export class ArenaScene {
         b.f.z = e.tz;
         b.f.walk = 0;
         b.enter = null;
+        this.say(b, 'enter');
         this.emitStatus();
         continue;
       }
@@ -1243,24 +1293,21 @@ export class ArenaScene {
     }
   }
 
-  /** Who you fight and who you are (asked 2026-12-18: "choose opponents before the game"). */
+  /** Who you fight (asked 2026-12-18: "choose opponents before the game"); used from the next reset. */
   setOpponents(opp: Opponents) {
     this.opp = opp;
   }
 
-  /** Fight a boss now: you against one Delta Hero alone. */
-  fightBoss(id: DeltaId) {
-    this.reset(false, id);
-  }
-
   /**
    * Clears the ring and starts over. Fight: you walk in down your corridor and the first wave
-   * comes (or the boss alone). Watch: the teams.
+   * comes: opponent 1 of your lineup, or the waves if your lineup is empty. Watch: the teams.
    */
-  reset(watch = this.watch, bossOnly: DeltaId | null = null) {
+  reset(watch = this.watch) {
     this.watch = watch;
-    this.bossOnly = watch ? null : bossOnly;
+    this.lineup = watch ? [] : [...this.opp.lineup];
     this.bossBeaten = null;
+    this.wins = 0;
+    this.crested = false;
     this.removeBodies(() => true);
     this.wave = 0;
     this.waveTimer = 0;
@@ -1321,9 +1368,16 @@ export class ArenaScene {
     if (this.wave > 0)
       you.f.hp = Math.min(you.f.maxHp, you.f.hp + Math.round(you.f.maxHp * WAVE_HEAL));
     this.wave++;
-    const boss = this.bossOnly ? { id: this.bossOnly, round: 0 } : waveBoss(this.wave, this.opp);
-    const list = this.bossOnly ? bossRoster(this.bossOnly) : waveRoster(this.wave, you.f, this.opp);
-    const gates = gatesForWave(this.wave, !!boss);
+    // With a lineup each wave is its next Delta Hero and his helpers; otherwise the waves.
+    // After the lineup the waves come on, counted from wave 1 again (the free-for-all).
+    const boss = this.lineup[this.wave - 1] ?? null;
+    const n = this.wave - this.lineup.length;
+    if (!boss) this.bossBeaten = null;
+    this.crestNew = false;
+    const list = boss
+      ? lineupRoster(boss, this.wave - 1, this.opp)
+      : waveRoster(n, you.f, this.opp);
+    const gates = gatesForWave(boss ? this.wave : n, !!boss);
     // Split the wave between its gates, each marching in single file; a boss comes alone.
     const files = gates.map(() => [] as ArenaEntry[]);
     list.forEach((e, i) => {
@@ -1337,29 +1391,38 @@ export class ArenaScene {
       }),
     );
     if (boss) this.crowd?.roar(1);
-    this.storm.target = stormWave(this.wave, !!boss) && !this.bossOnly ? 1 : 0;
+    this.storm.target = stormWave(n, !!boss) ? 1 : 0;
     this.waveTimer = 0;
+  }
+
+  /** Two fights won in a row: Rusty puts on the gladiator's helmet with its red crest. */
+  private crown(you: Body) {
+    if (this.crested) return;
+    this.crested = true;
+    this.crestNew = true;
+    const head = (you.view as RobotView).joints.head;
+    head.add(gladiatorHelm(head, this.env));
+    this.flashes.pop(you.f.x, this.heightOf(you) + 0.3, you.f.z, 2, '#e0302a');
+    this.sparks.burst(you.f.x, this.heightOf(you), you.f.z, 30, 3);
+    this.crowd?.roar(1);
   }
 
   /**
    * Fight: when a wave is cleared, three upgrade cards come up; once you pick one, the next wave
-   * comes in after a short wait. A boss fought on his own ends the fight when he is down.
+   * comes in after a short wait. When the last of your lineup is down you are champion, and the
+   * waves come on. Two fights won in a row earn Rusty his red crest.
    */
   private runWaves(dt: number) {
     const you = this.you();
     if (this.watch || !you || !alive(you.f)) return;
     if (this.bodies.some((b) => b.f.side !== you.f.side && alive(b.f))) return;
-    if (this.bossOnly) {
-      if (!this.bossBeaten) {
-        this.bossBeaten = deltaById(this.bossOnly).title;
-        this.crowd?.roar(1);
-        this.emitStatus();
-      }
-      return;
-    }
     if (this.waveTimer === 0) {
       this.waveTimer = 1e-6;
       this.crowd?.roar(1);
+      if (this.lineup.length && this.wave === this.lineup.length)
+        this.bossBeaten = deltaById(this.lineup[this.lineup.length - 1]).title;
+      this.wins++;
+      if (this.wins === CREST_WINS) this.crown(you);
       this.offer = offerUpgrades(this.perks);
       if (!this.offer.length) this.offer = null;
       this.emitStatus();
@@ -1403,6 +1466,7 @@ export class ArenaScene {
           : { helm: 'horns', plate: '#7c7266', trim: '#c8963e', env: this.env },
         view.group.getObjectByName('tip')?.parent,
       );
+    if (entry.gilded) gild(view.group);
     const tip = view.group.getObjectByName('tip');
     const tipBase = view.group.getObjectByName('tipBase');
     const edge =
@@ -1460,6 +1524,7 @@ export class ArenaScene {
       ring: delta ? warningRing() : null,
       bubble: delta ? new Bubble() : null,
       lines: 0,
+      saidAt: -99,
       prevRearing: false,
       arm: null,
     };
@@ -1507,6 +1572,7 @@ export class ArenaScene {
       const entry: ArenaEntry = {
         ...base,
         name: 'Royal guard',
+        gilded: by.entry.model.kind === 'delta' && !!deltaById(by.entry.model.id).goldenGuards,
         id: `guard-${Math.round(this.time * 100)}-${i}`,
         side: f.side,
         team: f.side === ENEMY_SIDE ? base.team : 'player',
@@ -1654,6 +1720,8 @@ export class ArenaScene {
     this.crowd?.update(this.time, dt);
     this.runWeather(dt);
     this.shake = Math.max(0, this.shake - dt * 2.5);
+    this.punch = Math.max(0, this.punch - realDt * 5);
+    this.comics.update(realDt);
     for (const b of this.bodies) this.pose(b, dt);
     this.runTrails(dt);
     this.runPrints(dt);
@@ -1698,12 +1766,23 @@ export class ArenaScene {
     if (e.bolt === 'beer' && on) this.foam.kick(on.f.x, on.f.z, 18, 2.2);
     if (e.damage === 0 && e.kind === 'hit') {
       // A freeze (dance, stun, tunnel) is not a blow: a little flash only.
-      if (on) this.flashes.pop(on.f.x, y, on.f.z, 0.8, e.move === 'rave' ? '#ff8ad0' : '#9affd8');
+      if (on)
+        this.flashes.pop(
+          on.f.x,
+          y,
+          on.f.z,
+          0.8,
+          e.move === 'rave' ? '#ff8ad0' : e.move === 'solo' ? ELECTRIC : '#9affd8',
+        );
       this.onEvent(e);
       return;
     }
     if (e.kind === 'down') this.crowd?.roar(0.6);
     else if (e.kind === 'hit') this.crowd?.roar(e.heavy ? 0.4 : 0.2);
+    if ((e.kind === 'hit' || e.kind === 'down') && e.damage > 0) {
+      if (by) this.say(by, 'hit');
+      if (on && alive(on.f)) this.say(on, 'hurt');
+    }
     if (e.perfect && on) {
       // Perfect: a gold ring round the one who timed it; yours slows the fight a moment.
       this.flashes.pop(on.f.x, y, on.f.z, 2.2, '#ffd27a');
@@ -1725,12 +1804,36 @@ export class ArenaScene {
     } else {
       this.sparks.burst(e.x, y, e.z, e.heavy || e.kind === 'down' ? 34 : 16, e.heavy ? 6 : 4);
       // Your own blows bite a touch harder.
-      const yours = e.by === PLAYER_ID ? 0.02 : 0;
+      const yours = e.by === PLAYER_ID ? 0.045 : 0;
       this.hitStop = (e.kind === 'down' ? 0.14 : e.heavy ? 0.1 : 0.06) + yours;
       this.flashes.pop(e.x, y, e.z, e.heavy || e.kind === 'down' ? 1.5 : 1);
       if (on) {
         on.flinch = 1;
         this.dust.kick(on.f.x, on.f.z, e.heavy ? 10 : 5, e.heavy ? 2.4 : 1.4);
+      }
+    }
+    // A big blow on you from a Delta Hero or his crabs: POW or BANG.
+    if (
+      e.on === PLAYER_ID &&
+      e.kind !== 'block' &&
+      (e.heavy || e.kind === 'down') &&
+      by &&
+      (by.entry.model.kind === 'delta' || by.entry.model.kind === 'crab') &&
+      on
+    )
+      this.comics.pop(
+        on.f.x,
+        this.heightOf(on) + 0.8,
+        on.f.z,
+        this.pows++ % 2 ? 'BANG !' : 'POW !',
+      );
+    // Your own blows land harder: the camera punches in, and a finisher or a heavy throws a
+    // ring of dust and slows the fight for a breath.
+    if (e.by === PLAYER_ID && e.kind !== 'block' && on) {
+      this.punch = e.heavy || e.kind === 'down' ? 1 : 0.6;
+      if (e.heavy || e.kind === 'down') {
+        this.slowmo = Math.max(this.slowmo, 0.12);
+        this.dust.kick(on.f.x, on.f.z, 18, 3.2);
       }
     }
     // Shake the camera when you hit or are hit, a little for everyone else's.
@@ -1746,10 +1849,27 @@ export class ArenaScene {
       // A stun potion bursts where it lands.
       this.potion.kick(e.x, e.z, 26, 2.4);
       this.flashes.pop(e.x, 0.8, e.z, 2.2, '#9affd8');
+      this.comics.pop(e.x, 1.8, e.z, 'BLOP !');
+      return;
+    }
+    if (e.bolt === 'spark') {
+      // Stéphane's lightning ball cracks where it hits.
+      this.sparks.burst(e.x, 1, e.z, 30, 5);
+      this.flashes.pop(e.x, 1, e.z, 1.6, ELECTRIC);
+      this.comics.pop(e.x, 1.9, e.z, 'ZAP !');
       return;
     }
     if (!by) return;
     this.say(by);
+    // A comic-book word pops up over him as the move goes off.
+    const word = comicFor(e.move);
+    if (word)
+      this.comics.pop(
+        by.f.x + Math.sin(by.f.yaw) * 0.8,
+        this.heightOf(by) + 0.9,
+        by.f.z + Math.cos(by.f.yaw) * 0.8,
+        word,
+      );
     const { x, z } = by.f;
     switch (e.move) {
       case 'slam':
@@ -1778,15 +1898,32 @@ export class ArenaScene {
       case 'bullet':
         this.flashes.pop(x, 1.2, z, 1.6, '#4dff7a');
         break;
+      case 'chord':
+        // A power chord: a ring of lightning bursts off the guitar.
+        this.flashes.pop(x, 1, z, 3, ELECTRIC);
+        this.sparks.burst(x, 1.1, z, 40, 6);
+        this.shake = Math.max(this.shake, 0.5);
+        break;
+      case 'solo':
+        this.flashes.pop(x, 1.6, z, 4, ELECTRIC);
+        this.sparks.burst(x, 1.4, z, 60, 7);
+        this.crowd?.roar(1);
+        break;
       default:
         break;
     }
   }
 
-  /** Says the hero's next line over his head. */
-  private say(b: Body) {
+  /**
+   * Says the hero's next line for the moment over his head. Walking in and specials always; a
+   * blow landed or taken only now and then, and never right after another line.
+   */
+  private say(b: Body, when: LineWhen = 'special') {
     if (!b.bubble || b.entry.model.kind !== 'delta') return;
-    b.bubble.say(lineFor(b.entry.model.id as DeltaId, b.lines++));
+    const often = when === 'hit' ? 0.45 : when === 'hurt' ? 0.3 : 1;
+    if (often < 1 && (this.time - b.saidAt < 3 || Math.random() > often)) return;
+    b.saidAt = this.time;
+    b.bubble.say(lineFor(b.entry.model.id as DeltaId, b.lines++, when));
   }
 
   private runBubbles(dt: number) {
@@ -1927,7 +2064,8 @@ export class ArenaScene {
       const lift = (ARC[bolt.kind] ?? 0) * 4 * p * (1 - p);
       core.position.set(bolt.x, 1.1 + lift, bolt.z);
       core.rotation.y = bolt.yaw;
-      if (bolt.kind === 'gold' || bolt.kind === 'potion') core.rotation.x += dt * 18;
+      if (bolt.kind === 'gold' || bolt.kind === 'potion' || bolt.kind === 'spark')
+        core.rotation.x += dt * 18;
       if (bolt.kind !== 'fire') continue;
       f.stream(`bolt${bolt.by}`, bolt.x, 1.1, bolt.z, 110, dt, {
         size: 0.24,
@@ -2121,7 +2259,7 @@ export class ArenaScene {
     const st = strikePose(strike, cut);
     const isCactus = b.entry.model.kind === 'cactus';
     // Step into the blow: the body lunges a little forward through the swing and comes back.
-    const lunge = isCactus ? 0 : 0.22 * st.lean;
+    const lunge = isCactus ? 0 : (f.id === PLAYER_ID ? 0.36 : 0.22) * st.lean;
     root.position.set(f.x + Math.sin(f.yaw) * lunge, 0, f.z + Math.cos(f.yaw) * lunge);
     root.rotation.y = f.yaw + this.spinOf(f, cut);
     root.rotation.z = 0;
@@ -2290,10 +2428,12 @@ export class ArenaScene {
       back = back * (1 - corridor) + 4.4 * corridor;
       height = height * (1 - corridor) + 1.95 * corridor;
     }
+    // Your blows punch the camera in a touch toward the fight.
+    const pin = 1 - 0.07 * this.punch * this.punch;
     this.camera.position.set(
       at.x + (Math.random() - 0.5) * s * 0.4,
-      height + (Math.random() - 0.5) * s * 0.4,
-      at.z + back,
+      height * pin + (Math.random() - 0.5) * s * 0.4,
+      at.z + back * pin,
     );
     // Look a little past the fighter so you see more of what is in front.
     this.camera.lookAt(this.camAt.x, 0.9, this.camAt.z - 1.2 * far);
@@ -2312,17 +2452,24 @@ export class ArenaScene {
     const sides = sidesStanding(fighters);
     const you = this.you();
     const last = fighters.find(alive);
+    // Past the lineup: the free-for-all waves, counted from 1.
+    const past = this.lineup.length > 0 && this.wave > this.lineup.length;
     this.onStatus({
       you: you ? { hp: you.f.hp, maxHp: you.f.maxHp, kills: you.f.kills } : null,
       left,
       strongest,
       counter: !!you && you.f.counter > 0,
       winner: this.watch && sides.length === 1 && last ? last.team : null,
-      wave: this.watch ? null : this.wave,
+      wave: this.watch ? null : past ? this.wave - this.lineup.length : this.wave,
       waveComing: this.waveTimer > 0 && !this.offer,
       arriving: this.bodies.some((b) => b.enter),
       boss: bossOf(this.bodies),
       bossBeaten: this.bossBeaten,
+      lineup:
+        this.lineup.length && !this.watch && !past
+          ? { at: Math.max(1, this.wave), ids: [...this.lineup] }
+          : null,
+      crest: this.crestNew ? 'new' : this.crested ? 'on' : null,
       offer: this.offer ? [...this.offer] : null,
       upgrades: [...this.perks],
       storm: this.storm.target > 0,
