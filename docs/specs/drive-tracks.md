@@ -826,6 +826,13 @@ map of cells. **Space** or ☆ picks a cell; **Picks → Copy list** gives "Cate
 to say which to build into the track for real. The cell and the picks are remembered on the device.
 **Esc** or **Tracks** goes back to the ring.
 
+**On screen (2026-12-18,** on a phone on its side: "that whole menu not good"**):** nothing covers
+the road. What is showing sits small at the top left (the track, the category, the variation and its
+number; its note only on a screen taller than 520 px). One slim bar along the bottom holds the four
+arrows, Pick, Picks, Map and Tracks. The map of cells opens only from **Map** (or **M**), above the bar
+on the right. The driving controls (speed, boost, handbrake, mirror, the menu button, the zone card,
+the powers) are hidden while the autopilot drives.
+
 | Category | Variations |
 |---|---|
 | Fire arches (every 120 m) | Ring of fire, Flame pillars, Blue gothic, Spiral tunnel (rings every 9 m, the burner turning round them), Dragon breath (jets across the road taking turns), Spark curtain |

@@ -593,7 +593,7 @@ export default function DriveGame() {
           the tracks can be chosen … make that menu smarter, open closed column, and the design
           options for racing also there"): one button naming the track; it opens a column with the
           tracks, the Garage and the Design rows. */}
-      {!ring && (
+      {!ring && !designing && (
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
@@ -642,7 +642,7 @@ export default function DriveGame() {
         </button>
       )}
 
-      {hud && !ring && (
+      {hud && !ring && !designing && (
         <div
           data-testid="drive-hud"
           style={{
@@ -793,7 +793,7 @@ export default function DriveGame() {
         />
       )}
 
-      {hud?.powers && !ring && !failed && !title && (
+      {hud?.powers && !ring && !failed && !title && !designing && (
         <PowersHud
           {...hud.powers}
           touch={touch}
@@ -857,7 +857,7 @@ export default function DriveGame() {
         </div>
       )}
 
-      {!ring && !intro && !paused && !results && <ZoneTitle zone={hud?.zone} />}
+      {!ring && !intro && !paused && !results && !designing && <ZoneTitle zone={hud?.zone} />}
 
       {intro && !ring && !failed && <RaceIntro state={intro} world={world} onClick={introKey} />}
 
@@ -926,7 +926,7 @@ export default function DriveGame() {
         </div>
       )}
 
-      {!ring && !intro && !title && !paused && !results && (
+      {!ring && !intro && !title && !paused && !results && !designing && (
         <button
           type="button"
           aria-label="Handbrake: hold it and turn to drift"
@@ -971,7 +971,7 @@ export default function DriveGame() {
         </button>
       )}
 
-      {!ring && !intro && !title && !paused && !results && (
+      {!ring && !intro && !title && !paused && !results && !designing && (
         <button
           type="button"
           aria-label="Rear-view mirror (R)"

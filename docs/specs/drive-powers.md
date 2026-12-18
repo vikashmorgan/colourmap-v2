@@ -35,8 +35,9 @@ violet glow); fire is orange to white-gold; lasers are gold.
 - **Mastery**: each school has its own level, from the life its powers take off rivals (1 XP per
   life point). Levels at 0, 300, 800, 1500, 2500, 4000, 6000 XP (level 1 to 7). Each level past 1
   gives that school one skill point, so level 7 buys every rank in its tree.
-- **The tree**: P (or the HUD's "Tree" button) opens the skill tree: the three schools side by
-  side, each power with its three ranks lit or dark, what the next rank adds, the school's level,
+- **The tree**: P (or the HUD's "Tree" button) opens the skill tree as a panel down the right side
+  of the screen (2026-12-18: "new powers open box in middle should be side"), so the drive stays in
+  view: the three schools one under the other, scrolling, each power with its three ranks lit or dark, what the next rank adds, the school's level,
   its XP to the next level and its points to spend. Tap a power's next rank to buy it.
 - Kept on this device (localStorage `drive.powers`) as a game experiment, like the design. When
   powers become part of the signed-in product, they move to Supabase under `auth.uid()` with a

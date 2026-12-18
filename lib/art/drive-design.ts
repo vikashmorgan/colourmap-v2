@@ -295,7 +295,7 @@ export interface Design {
   /** What hitting an obstacle does (lib/art/drive-skill.ts): none on the road, crash and go on, or
    * one life (2026-12-03, docs/specs/drive-game.md "Skill and crashes"). */
   crashes: CrashMode;
-  /** The water city's look (lib/art/water-look.ts): Mist, near monochrome in fog, or Neon. */
+  /** The water city's look (lib/art/water-look.ts): Vintage black and white, Mist, or Neon. */
   waterLook: WaterLook;
 }
 
@@ -467,7 +467,7 @@ export const DEFAULT_DESIGN: Design = {
   core: 'none',
   rivals: true,
   crashes: 'respawn',
-  waterLook: 'mist',
+  waterLook: 'vintage',
   vehicle: {
     salt: 'ship',
     coast: 'ship',

@@ -202,12 +202,13 @@ describe('rivals', () => {
 });
 
 describe('the water city look', () => {
-  it('is Mist by default (2026-12-17: "monochrome feel"), keeps Neon, and falls back on anything odd', () => {
-    expect(DEFAULT_DESIGN.waterLook).toBe('mist');
+  it('is Vintage by default (2026-12-18: "vintage bw"), keeps Mist and Neon, and falls back on anything odd', () => {
+    expect(DEFAULT_DESIGN.waterLook).toBe('vintage');
     expect(parseDesign('{"waterLook":"neon"}', IDS).waterLook).toBe('neon');
     expect(parseDesign('{"waterLook":"mist"}', IDS).waterLook).toBe('mist');
-    expect(parseDesign('{"waterLook":"rainbow"}', IDS).waterLook).toBe('mist');
-    expect(parseDesign('{}', IDS).waterLook).toBe('mist');
+    expect(parseDesign('{"waterLook":"vintage"}', IDS).waterLook).toBe('vintage');
+    expect(parseDesign('{"waterLook":"rainbow"}', IDS).waterLook).toBe('vintage');
+    expect(parseDesign('{}', IDS).waterLook).toBe('vintage');
   });
 });
 

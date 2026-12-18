@@ -154,7 +154,7 @@ describe('Drive', () => {
     expect(JSON.parse(window.localStorage.getItem(DESIGN_KEY) ?? '{}').rivals).toBe(true);
   });
 
-  it('picks the water city look, Mist or Neon, from the World category and keeps it', () => {
+  it('picks the water city look, Vintage, Mist or Neon, from the World category and keeps it', () => {
     play();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('tab', { name: 'World' }));
@@ -166,6 +166,10 @@ describe('Drive', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mist' }));
     expect(engine.setDesign).toHaveBeenLastCalledWith(
       expect.objectContaining({ waterLook: 'mist' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
+    expect(engine.setDesign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ waterLook: 'vintage' }),
     );
   });
 
@@ -552,6 +556,25 @@ describe('Drive', () => {
     expect(screen.queryByTestId('design-space')).toBeNull();
     expect(engine.setAutopilot).toHaveBeenLastCalledWith(false);
     expect(screen.getByRole('button', { name: 'Race' })).toBeDefined();
+  });
+
+  it('keeps the design space clear of the road: no driving controls, the map only when asked', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    expect(screen.queryByTestId('drive-hud')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Handbrake/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mirror' })).toBeNull();
+    expect(screen.getByTestId('design-bar')).toBeDefined();
+    expect(screen.queryByTestId('design-map')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+    expect(screen.getByTestId('design-map')).toBeDefined();
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(screen.queryByTestId('design-map')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next category' }));
+    expect(screen.getByText('Slide fire')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Tracks' }));
+    expect(screen.queryByTestId('design-space')).toBeNull();
   });
 
   it('the Garage category: your ride big on the turntable, the game resting, every part remembered', () => {

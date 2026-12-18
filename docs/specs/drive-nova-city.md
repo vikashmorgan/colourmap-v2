@@ -78,17 +78,28 @@ few strong lights. The lap tells the city's story, from ruin to life.
 - [ ] **Later.** A subtle touch of retro-futurist wasteland (Fallout) in the dead works: rust,
       round atomic-age shapes, faded signs.
 
-## The look: Mist, or Neon (2026-12-17)
+## The look: Vintage, Mist, or Neon (2026-12-17, 2026-12-18)
 
 Asked 2026-12-17, on Nova City and the lake: "maybe without lights and neons we could work on
 atmosphere better, now it looks tutti frutti", "monochrome feel"; on Chinatown Run's street:
 "reduce noise and random stuff". He liked the gate on the lake: the warm amber haze, the gold
 pillars, the ship's violet thrusters.
 
-`lib/art/water-look.ts`, chosen in the menu's World tab ("Water city": Mist, Neon), remembered with
-the design (`waterLook`). It covers Nova City and all of Chinatown Run, the street and the lake.
+Asked 2026-12-18: "Nova city to vintage bw as I thought", with mood boards for Drive: a foggy
+brutalist office block in amber haze, a snowy road under a few warm lamps. Read from them: one tone,
+fog for depth so the big buildings stand as silhouettes, a few small lights instead of neon.
 
-- **Mist** (the default): near monochrome, one warm tone from dark sepia ink to amber
+`lib/art/water-look.ts`, chosen in the menu's World tab ("Water city": Vintage, Mist, Neon),
+remembered with the design (`waterLook`). It covers Nova City and all of Chinatown Run, the street
+and the lake.
+
+- **Vintage** (the default, 2026-12-18): black and white like an old print, from charcoal to warm
+  paper grey (`VINTAGE.SHADOW`, `VINTAGE.LIGHT`), no colour kept (`VINTAGE.KEEP` 0); the hottest
+  lights (the ship's thrusters, a burning gate) keep only a hint of theirs (`VINTAGE.HOT`). A soft
+  film grain that steps slowly (`VINTAGE.GRAIN`). Heavier grey fog than Mist (`VINTAGE.FOG`,
+  `VINTAGE.FOG_COL`), so the towers fade into shapes. The bloom at 40 %, a quarter of the rain's
+  streaks and under a sixth of the flying motes.
+- **Mist**: near monochrome, one warm tone from dark sepia ink to amber
   (`MIST.SHADOW`, `MIST.LIGHT`), a tenth of the original colour kept (`MIST.KEEP`); the hottest
   coloured lights (the ship's thrusters, a burning gate) keep theirs, so the ship still reads as
   itself. Thick fog in the same tone (`MIST.FOG`, `MIST.FOG_COL`). The bloom at 45 % so lights glow
