@@ -34,6 +34,7 @@ import {
   DEFAULT_OPPONENTS,
   ENEMY_SIDE,
   enemyAt,
+  HELPER,
   lineupRoster,
   type Opponents,
   PLAYER_ID,
@@ -42,6 +43,7 @@ import {
   WAVE_HEAL,
   watchRoster,
   waveRoster,
+  weakHelper,
 } from '@/lib/art/arena';
 import { cactusById } from '@/lib/art/cacti';
 import { creatureById, SPIN_CUT, strikePose } from '@/lib/art/creatures';
@@ -943,6 +945,8 @@ export class ArenaScene {
   private wins = 0;
   private crested = false;
   private crestNew = false;
+  /** Guards called in on the current wave (a boss calls at most HELPER.most). */
+  private guardsCalled = 0;
   /** Upgrades: the cards waiting, and the ones you have. */
   private offer: UpgradeId[] | null = null;
   private perks: UpgradeId[] = [];
@@ -1373,6 +1377,7 @@ export class ArenaScene {
     const boss = this.lineup[this.wave - 1] ?? null;
     const n = this.wave - this.lineup.length;
     if (!boss) this.bossBeaten = null;
+    this.guardsCalled = 0;
     this.crestNew = false;
     const list = boss
       ? lineupRoster(boss, this.wave - 1, this.opp)
@@ -1567,12 +1572,21 @@ export class ArenaScene {
         ? g
         : best,
     );
-    for (let i = 0; i < 2; i++) {
-      const base = enemyAt('robot:rusk', levelOf('robot:rusk', Math.max(1, this.wave), i));
+    // A boss never has more than two helpers standing, and calls at most two guards in a whole
+    // fight (asked 2026-12-18: "don't make too many enemies", "robots that keep reappearing").
+    const standing = this.bodies.filter(
+      (b) => b.f.side === f.side && !b.f.boss && b.f.id !== PLAYER_ID && alive(b.f),
+    ).length;
+    if (standing >= HELPER.most || this.guardsCalled >= HELPER.most) return;
+    this.guardsCalled++;
+    for (let i = 0; i < 1; i++) {
+      const base =
+        by.entry.model.kind === 'delta'
+          ? weakHelper('robot:rusk', by.entry.model.id as DeltaId)
+          : enemyAt('robot:rusk', levelOf('robot:rusk', Math.max(1, this.wave), i));
       const entry: ArenaEntry = {
         ...base,
         name: 'Royal guard',
-        gilded: by.entry.model.kind === 'delta' && !!deltaById(by.entry.model.id).goldenGuards,
         id: `guard-${Math.round(this.time * 100)}-${i}`,
         side: f.side,
         team: f.side === ENEMY_SIDE ? base.team : 'player',
@@ -1580,7 +1594,7 @@ export class ArenaScene {
         z: 0,
       };
       const b = this.makeBody(entry);
-      this.startEntrance(b, this.entranceAt(gate, i, 2));
+      this.startEntrance(b, this.entranceAt(gate, i, 1));
       this.bodies.push(b);
     }
   }

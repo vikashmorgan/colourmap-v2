@@ -38,10 +38,16 @@ different enemies", "As waves". So the fight is **you against waves of enemies**
 - When a wave is cleared the ring says so, the fallen are cleared away, you get 30% of your
   health back, you pick an upgrade, and the next wave comes in 2.5 seconds later.
 - When you fall the ring says **"Tu t'es fait martyriser."** (asked 2026-12-18, as the quote when
-  you lose) and which wave you fell on, with **Fight again** (back to wave 1).
-- A clean **Start again** button (asked 2026-12-18) sits with Fight, Watch and Opponents at all
-  times: it clears the ring and starts the fight over from your entrance at wave 1, with your
-  chosen fighter and opponents and no upgrades.
+  you lose) and which wave you fell on, with **Fight again** (back to wave 1, no upgrades) and
+  **Choose opponents** (the menu).
+- **No buttons over the fight** (asked 2026-12-18, on his phone: "Fight, Watch, Opponents etc...
+  not needed"): during a fight the screen shows only your health, the count top right, the boss
+  bar (under the top corners on a phone, the hero's short name, red when he rages), the lines of
+  the moment and the thumb controls. Against your lineup the team counts go (the boss bar says it
+  all); on a phone the game's name goes once the fight is on, and the thumb controls go when the
+  fight is over. Lines
+  in the ring sit high and small, clear of Rusty and the controls; the heroes' stories stay in
+  the menu. On a keyboard screen the keys are listed low on the left.
 - The panel shows the wave and how many of each enemy kind are left, your upgrades, and a chip
   for **Sandstorm**, **Matrix** (time slowed on you) or **Soaked** (ink or beer) while it lasts.
 - The game fills the whole screen (asked 2026-12-18: "the plus button and All one brain not
@@ -63,9 +69,9 @@ The enemies:
   a heavy is a hook that swings round flat from the side. Code: `lib/art/cacti.ts`,
   `components/drive/cactus.ts`.
 
-**Watch** (optional) sits you out: the four enemy teams start in their own corners and every team
-fights every other. When one team is left the ring says who won, with **Fight again**. **Fight**
-puts you back in at wave 1.
+**Watch** (optional, from the opponents menu) sits you out: the four enemy teams start in their
+own corners and every team fights every other. When one team is left the ring says who won, with
+**Fight again** and **Choose opponents**.
 
 ## Levels
 
@@ -201,12 +207,11 @@ help comes later):
   fight all of them at once, but little by little", "make it on the first wave directly"): you
   pick the Delta Heroes you will fight, in order (see Choosing opponents). **Fight** sends
   opponent 1 in on **wave 1**: he walks in through the far gate, his title across the ring, the
-  crowd on its feet, with his helpers through the flank gates: two from the waves for most, and
-  for Krabir his own crabs (asked 2026-12-18: "Krabir has crab characters with him, smaller crabs
-  and a bigger crab"): three little crabs (quick, frail, twin pincers) and one big crab (slow,
-  shielded, heavy claw). A big health bar with his name sits at the top of the screen. Beat him
-  and his helpers, pick an upgrade, and opponent 2 comes in with his story on screen, and so on;
-  each opponent's helpers are a little tougher than the last's. Beat the whole lineup and the
+  crowd on its feet, with **two weak helpers** through the flank gates (asked 2026-12-18: "don't
+  make too many enemies at start, one boss at a time and the other dudes weak"): level 1, half
+  their usual health and a softer hit; for Krabir, two of his little crabs. A big health bar with
+  his name sits at the top of the screen. Beat him and his helpers, pick an upgrade, and opponent
+  2 comes in, his name across the ring, and so on. Beat the whole lineup and the
   ring says **"Champion de Delta Clash !"**; then (asked 2026-12-18: "after that you get the
   free-for-all with the enemy waves") you pick an upgrade and the **waves** come on, wave 1 of
   goblins, cacti, lizardmen and robots and bigger after each, until you fall. Falling then says
@@ -242,9 +247,10 @@ Professeur X).
   1.8 m/s walking, so even his scuttle (2.6×) is slower than Rusty, and his claw slam has a long
   wind-up you can always back out of.
   He comes with **his crabs** (asked 2026-12-18: "Krabir has crab characters with him, smaller
-  crabs and a bigger crab"): three **little crabs** (crab men under half his size, quick, frail,
-  pinching from the flanks) and one **big crab** (three-quarters his size, darker shell, slow,
-  guards with its shell and hits hard). They always come with him, whatever enemy kinds you chose.
+  crabs and a bigger crab", then "the other dudes weak"): two **little crabs** (crab men under
+  half his size, quick, frail, pinching from the flanks). They always come with him, whatever
+  enemy kinds you chose. (The **big crab**, three-quarters his size, slow and shelled, is built
+  but stays out for now.)
   - **Claw slam**: both claws up, then down into the sand: everyone within 2.6 m all round is
     hit hard. A block only halves it.
   - **Sideways scuttle**: he rears, then scuttles in sideways at 2.6× speed and snaps on arrival.
@@ -265,8 +271,9 @@ Professeur X).
     stones** (rubies, emeralds) (asked 2026-12-18: "Ahmed throws gold coins and diamonds ... and
     precious stones").
   - **Royal uppercut**: a long wind-up, then an uppercut that throws you far back.
-  - **Call the guards**: he snaps his fingers and two robot guards march in on his side (at
-    most once every 12 s, at most four standing). His guards, and the robots who come with him,
+  - **Call the guards**: he snaps his fingers and one weak robot guard marches in on his side,
+    only while fewer than two helpers stand, and at most two guards in a whole fight (asked
+    2026-12-18: "robots that keep reappearing"). His guards, and the robots who come with him,
     are **golden robots**, polished gold all over with their eyes still glowing (asked
     2026-12-18: "I love how he has robots by his side ... make them golden robots").
 - **Jim Bittar, the big owl** (asked 2026-12-18: "Jim Bittar as a big owl", "make the owl drink
@@ -314,8 +321,8 @@ Professeur X).
 
 Asked 2026-12-18: "allow us to choose opponents before the game", then "make a better menu for
 choosing each enemy" and "a little text box below for each character you choose, with a little
-written story". The **Choose your opponents** menu opens when the game opens (and from the
-**Opponents** button), over the empty ring:
+written story". The **Choose your opponents** menu opens when the game opens (and from
+**Choose opponents** when a fight is over), over the empty ring, with **Watch** and **Fight**:
 
 - **The stage** (asked 2026-12-18: "you can see the opponent when you choose ... and the other
   opponents in the background ... a little gesture, Krabir raises his claws, the octopus moves
