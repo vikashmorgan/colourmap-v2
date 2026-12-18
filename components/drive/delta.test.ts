@@ -1,0 +1,61 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { DELTA, type DeltaId } from '@/lib/art/delta';
+import { MOVES, type Move } from '@/lib/art/melee';
+
+import { buildCrab } from './crab';
+import { buildDelta } from './delta';
+import { REST_POSE } from './delta-rig';
+
+const pose = (move: Move | null = null, extra = {}) => ({ ...REST_POSE, move, ...extra });
+
+describe('buildDelta', () => {
+  it.each(DELTA.map((d) => [d.id, d] as const))('builds %s standing tall', (id, spec) => {
+    const v = buildDelta(id as DeltaId);
+    v.update(0, 0, 0, REST_POSE);
+    v.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(v.group);
+    expect(box.min.y).toBeGreaterThan(-0.15);
+    expect(box.max.y).toBeGreaterThan(spec.height * 0.6);
+    v.dispose();
+  });
+
+  it.each(
+    DELTA.flatMap((d) => d.moves.map((m) => [d.id, m] as const)),
+  )('poses %s for %s', (id, move) => {
+    const v = buildDelta(id as DeltaId);
+    v.update(0, 0, 0, REST_POSE);
+    const rest = JSON.stringify(
+      Object.values(v.joints).map((j) => [j.rotation.x, j.rotation.y, j.rotation.z]),
+    );
+    const charge = !!MOVES[move].charge;
+    v.update(0.4, charge ? 1 : 0, charge ? 0 : 0.5, pose(move, { rush: charge, rearing: false }));
+    const moved = JSON.stringify(
+      Object.values(v.joints).map((j) => [j.rotation.x, j.rotation.y, j.rotation.z]),
+    );
+    expect(moved).not.toBe(rest);
+    v.dispose();
+  });
+
+  it('walks: the legs swing', () => {
+    const v = buildDelta('ahmed');
+    v.update(0.2, 1, 0, REST_POSE);
+    const a = v.joints.hipL.rotation.x;
+    v.update(0.6, 1, 0, REST_POSE);
+    expect(v.joints.hipL.rotation.x).not.toBeCloseTo(a);
+    v.dispose();
+  });
+});
+
+describe('the crabs', () => {
+  it('comes in any shell colour', () => {
+    const red = buildCrab(null, '#c8502a');
+    const dark = buildCrab(null, '#8e2a18');
+    red.update(0, 0, 0, REST_POSE);
+    dark.update(0, 1, 0.6, pose(null, { rage: true }));
+    expect(red.group.children.length).toBeGreaterThan(0);
+    red.dispose();
+    dark.dispose();
+  });
+});

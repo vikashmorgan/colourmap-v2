@@ -36,8 +36,8 @@ export interface CreatureJoints {
 export interface CreatureView {
   group: THREE.Group;
   joints: CreatureJoints;
-  /** walk 0 stands ready, 1 walks; strike 0..1 runs one swing of the weapon arm. */
-  update(t: number, walk: number, strike?: number): void;
+  /** walk 0 stands ready, 1 walks; strike 0..1 runs one swing of the weapon arm; cut picks which combo cut. */
+  update(t: number, walk: number, strike?: number, cut?: number): void;
   dispose(): void;
 }
 
@@ -634,6 +634,7 @@ function weapon(kind: CreatureSpec['weapon'], s: number, m: Mats, off = false): 
       g.add(claw);
     }
     const orb = sphere(s * 0.05, m.fire, 16);
+    orb.name = 'orb';
     orb.position.y = top + s * 0.08;
     g.add(orb);
     const halo = new THREE.Mesh(
@@ -690,6 +691,22 @@ function weapon(kind: CreatureSpec['weapon'], s: number, m: Mats, off = false): 
     g.add(tassel);
   }
   return g;
+}
+
+/**
+ * Marks a weapon built along +y with two empty points, 'tipBase' and 'tip', a third of the way up
+ * and at its far end, so a swing trail can follow the cutting part. Call before placing it.
+ */
+export function markTip(w: THREE.Object3D) {
+  w.updateMatrixWorld(true);
+  const top = new THREE.Box3().setFromObject(w).max.y;
+  const tip = new THREE.Object3D();
+  tip.name = 'tip';
+  tip.position.y = top;
+  const base = new THREE.Object3D();
+  base.name = 'tipBase';
+  base.position.y = top * 0.35;
+  w.add(tip, base);
 }
 
 /** A round bronze shield on the forearm, facing +z: a domed face, a boss, rings, a rim. */
@@ -914,19 +931,22 @@ export function buildCreature(spec: CreatureSpec, env: THREE.Texture | null = nu
   pauldron.position.y = limbR * 0.6;
   R.sh.add(pauldron);
 
-  // The weapons. The grip sits in the fist, the weapon pointing forward-up.
-  const hold = (hand: THREE.Group, w: THREE.Object3D) => {
+  // The weapons. The grip sits in the fist, the weapon pointing forward; blades are built flat
+  // with the edge along +x, so turn them a quarter about their length first: the flat stands
+  // upright and the edge faces down, leading the swing (not lying flat like a tray).
+  const hold = (hand: THREE.Group, w: THREE.Object3D, marked = false) => {
+    if (marked) markTip(w);
     w.position.set(0, -limbR * 1.2, limbR * 0.3);
-    w.rotation.x = Math.PI / 2;
+    w.rotation.set(Math.PI / 2, -Math.PI / 2, 0);
     hand.add(w);
   };
   // Weapons are drawn to the wielder's size.
   const s = H * 0.6;
   if (spec.weapon === 'twinDaggers' || spec.weapon === 'twinBlades') {
-    hold(R.hand, weapon(spec.weapon, s, m));
+    hold(R.hand, weapon(spec.weapon, s, m), true);
     hold(L.hand, weapon(spec.weapon, s, m, true));
   } else {
-    hold(R.hand, weapon(spec.weapon, s, m));
+    hold(R.hand, weapon(spec.weapon, s, m), true);
     if (spec.weapon === 'spearShield') {
       const sh = shield(s, m);
       sh.position.set(limbR * 1.3, -foreArm * 0.5, limbR * 0.3);
@@ -1057,9 +1077,9 @@ export function buildCreature(spec: CreatureSpec, env: THREE.Texture | null = nu
       kneeR: RL.kn,
       tail,
     },
-    update(t: number, walk: number, strike = 0) {
+    update(t: number, walk: number, strike = 0, cut = 0) {
       const pose = walkPose(t * (lizard ? 4.2 : 5.5), walk);
-      const st = strikePose(strike);
+      const st = strikePose(strike, cut);
       LL.hp.rotation.x = baseHip - pose.hipL - st.crouch;
       RL.hp.rotation.x = baseHip - pose.hipR - st.crouch;
       LL.kn.rotation.x = baseKnee + pose.kneeL + st.crouch * 2;
@@ -1070,6 +1090,7 @@ export function buildCreature(spec: CreatureSpec, env: THREE.Texture | null = nu
       L.el.rotation.x = -1.0;
       R.sh.rotation.x = -0.35 + pose.shoulderR * 0.6 + st.shoulder;
       R.el.rotation.x = -0.9 + st.elbow;
+      R.hand.rotation.x = st.wrist;
       spine.rotation.y = st.twist + pose.sway;
       head.rotation.y = (1 - walk) * 0.25 * Math.sin(t * 0.5);
       jaw.rotation.x = 0.08 + 0.06 * Math.max(0, Math.sin(t * 0.9)) + strike * 0.25;
