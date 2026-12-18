@@ -17,5 +17,8 @@ export function buildDelta(id: DeltaId, env: THREE.Texture | null = null): Delta
   if (model === 'crab') return buildCrab(env);
   if (model === 'octopus') return buildOctopus(env);
   if (model === 'owl') return buildOwl(env);
-  return buildHuman(id === 'ahmed' || id === 'tunnel' || id === 'profx' ? id : 'ahmed', env);
+  return buildHuman(
+    id === 'ahmed' || id === 'tunnel' || id === 'profx' || id === 'stephane' ? id : 'ahmed',
+    env,
+  );
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCreature } from '@/components/drive/creatures';
 import { CREATURES } from '@/lib/art/creatures';
 
-import { dressForLevel, ownBox } from './armour';
+import { dressForLevel, gladiatorHelm, ownBox } from './armour';
 
 const style = { helm: 'horns' as const, plate: '#7c7266', trim: '#c8963e' };
 
@@ -91,5 +91,28 @@ describe('dressForLevel', () => {
     expect(cones(crest)).toBe(0);
     a.dispose();
     b.dispose();
+  });
+});
+
+describe('gladiatorHelm', () => {
+  it('sits a bronze helmet with a tall red crest on top of the head', () => {
+    const head = new THREE.Group();
+    head.add(new THREE.Mesh(new THREE.SphereGeometry(0.25), new THREE.MeshStandardMaterial()));
+    const helm = gladiatorHelm(head);
+    expect(helm.name).toBe('crest');
+    head.add(helm);
+    head.updateMatrixWorld(true);
+    const top = new THREE.Box3().setFromObject(helm).max.y;
+    expect(top).toBeGreaterThan(0.25 + 0.2);
+    const reds = new Set<string>();
+    helm.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.color && m.color.r > 0.5 && m.color.g < 0.25) reds.add(m.uuid);
+    });
+    expect(reds.size).toBeGreaterThan(0);
+  });
+
+  it('still fits a head with nothing of its own to measure', () => {
+    expect(gladiatorHelm(new THREE.Group()).children.length).toBeGreaterThan(10);
   });
 });

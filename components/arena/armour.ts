@@ -258,3 +258,62 @@ export function dressForLevel(
     });
   return added;
 }
+
+/**
+ * Rusty's reward for two fights won in a row (asked 2026-12-18: "a red crest like the Spartans,
+ * very gladiator style"): a bronze helmet dome with a tall red horsehair crest running from the
+ * brow over the top and down the back. Sized from the head it goes on.
+ */
+export function gladiatorHelm(head: THREE.Object3D, env: THREE.Texture | null = null) {
+  const box = ownBox(head);
+  const size = box.isEmpty() ? new THREE.Vector3(0.4, 0.4, 0.4) : box.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.z) * 0.56;
+  const g = new THREE.Group();
+  g.name = 'crest';
+  const bronze = new THREE.MeshStandardMaterial({
+    color: '#b8863e',
+    metalness: 1,
+    roughness: 0.32,
+    envMap: env,
+  });
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    bronze,
+  );
+  dome.material.side = THREE.DoubleSide;
+  g.add(dome);
+  const brow = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.08, 6, 32), bronze);
+  brow.rotation.x = Math.PI / 2;
+  g.add(brow);
+  // The holder: a bronze ridge along the top, front to back.
+  const ridge = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, r * 0.07, 6, 24, Math.PI), bronze);
+  ridge.rotation.y = Math.PI / 2;
+  g.add(ridge);
+  // The crest: a fan of red bristles standing out of the ridge, tallest over the crown and
+  // sweeping back, with a tail that hangs down behind.
+  const reds = ['#c0201a', '#a8180f', '#d8301f'].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }),
+  );
+  const n = 34;
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1);
+    const a = -1.2 + k * 2.75; // from the brow (front, +z) over the top to the back
+    const len = r * (0.55 + 0.75 * Math.sin(Math.PI * Math.min(1, k * 1.15)));
+    const bristle = new THREE.Mesh(
+      new THREE.BoxGeometry(r * 0.16, len, r * (0.16 + 0.06 * Math.sin(i * 1.7))),
+      reds[i % 3],
+    );
+    const lean = 0.25 * k;
+    bristle.position.set(0, Math.cos(a) * (r + len / 2), Math.sin(a) * (r + len / 2) * -1);
+    bristle.rotation.x = a + lean;
+    g.add(bristle);
+  }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(r * 0.2, r * 1.3, r * 0.18), reds[1]);
+  tail.position.set(0, -r * 0.2, -r * 1.25);
+  tail.rotation.x = -0.25;
+  g.add(tail);
+  // Over the crown of the head.
+  const c = box.isEmpty() ? new THREE.Vector3(0, 0.2, 0) : box.getCenter(new THREE.Vector3());
+  g.position.set(c.x, (box.isEmpty() ? 0.3 : box.max.y) - r * 0.5, c.z);
+  return g;
+}

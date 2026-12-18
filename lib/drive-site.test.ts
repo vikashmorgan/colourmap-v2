@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { DRIVE_PAGE, driveHosts, drivePath, isDriveHost } from './drive-site';
+import {
+  ARENA_PAGE,
+  DRIVE_PAGE,
+  driveHosts,
+  drivePath,
+  isDriveHost,
+  siteFor,
+  sitePath,
+} from './drive-site';
 
 describe('the standalone drive site', () => {
   it('knows its own hosts, with or without a port, and extra ones from the environment', () => {
@@ -20,5 +28,20 @@ describe('the standalone drive site', () => {
     expect(drivePath('/_next/static/chunks/a.js')).toBeNull();
     expect(drivePath('/icon.png')).toBeNull();
     expect(drivePath('/manifest.webmanifest')).toBeNull();
+  });
+
+  it('knows which game each site is', () => {
+    expect(siteFor('colour-drive.vercel.app')).toBe(DRIVE_PAGE);
+    expect(siteFor('DeltaClash.vercel.app:443')).toBe(ARENA_PAGE);
+    expect(siteFor('colourbrain.vercel.app')).toBeNull();
+    expect(siteFor(undefined)).toBeNull();
+    expect(siteFor('clash.example.com', driveHosts(''), ['clash.example.com'])).toBe(ARENA_PAGE);
+  });
+
+  it('sends every page on Delta Clash to the arena', () => {
+    expect(sitePath('/', ARENA_PAGE)).toBe(ARENA_PAGE);
+    expect(sitePath('/geometry-field/garage', ARENA_PAGE)).toBe(ARENA_PAGE);
+    expect(sitePath(ARENA_PAGE, ARENA_PAGE)).toBeNull();
+    expect(sitePath('/og.png', ARENA_PAGE)).toBeNull();
   });
 });

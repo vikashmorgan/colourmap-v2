@@ -17,7 +17,8 @@ different enemies", "As waves". So the fight is **you against waves of enemies**
 
 - **You**: **Rusty** (named 2026-12-17: "Call him Rusty"), a Spindle robot (his favourite), with a
   sword and a big round **shield** on the left forearm (asked 2026-12-17: "add shield to our
-  character", "give my dude a bouclier"), 160 health, starting near the middle. Rusty's health
+  character", "give my dude a bouclier"), 250 health (raised from 160, asked 2026-12-18: "give
+  more health bar to the main character"), starting near the middle. Rusty's health
   slowly **comes back**: 3 a second once 3 seconds have passed without being hit.
 - Every enemy is on **one side**: they team up on you and never hit each other.
 - **Entrance** (asked 2026-12-17: "the gates opening where you enter and see the other enemies"):
@@ -28,7 +29,9 @@ different enemies", "As waves". So the fight is **you against waves of enemies**
 - Each wave comes through its own **gates** round the ring (see Arena life).
 - Enemies come in **waves**. Wave 1 is two goblins; wave 2 adds a
   cactus brawler; wave 3 mixes cacti, a goblin and a lizardman; wave 4 brings in robots and
-  every kind; wave 5 is the first boss wave (see Delta Heroes). After that each wave is one bigger (at most 8) and cycles through every kind.
+  every kind. After that each wave is one bigger (at most 8) and cycles through every kind.
+  (With Delta Heroes in your lineup, each wave is instead the next opponent and his helpers: see
+  Delta Heroes.)
 - Each wave is a little tougher: enemy health +12% a wave, speed +2% a wave (at most +15%).
   Enemies move slower than Rusty (asked 2026-12-17: "his enemies slower"): goblins 3.8 m/s,
   cactus brawlers 3–3.6, robots 2.7–3.3, lizardmen 2.8; Rusty 5.
@@ -161,7 +164,19 @@ someone falls, and in small puffs from walking feet. The sand keeps **marks** (a
 leaves a track, a roll leaves a wide scuff; each mark fades over about 9 seconds.
 
 On every hit the fight freezes for a few frames (longer for a heavy or a kill), a flash of light
-pops where the blow lands, sparks fly, the one hit flinches, and the camera shakes (more when you are in it). Health bars in team colours float
+pops where the blow lands, sparks fly, the one hit flinches, and the camera shakes (more when you are in it).
+**Rusty's own blows land harder** (asked 2026-12-18: "make the attacks more impactful, more smooth,
+more fluid from our main robot"): a longer freeze, the one hit is knocked back a step and shown
+sliding there, the camera punches in for a moment, his finisher (the fifth cut) and heavies throw
+a ring of dust and slow the fight for a breath, and he steps further into each swing. His
+follow-up cuts wind up quicker and a press made during a swing waits to chain on, so a combo
+flows without gaps.
+
+**The red crest** (asked 2026-12-18: "when he wins 2 fights in a row he gets a red crest like the
+Spartans, very gladiator style"): once Rusty wins **two fights in a row** in one run (two
+opponents of the lineup, or two waves) he earns a **gladiator helmet**: a bronze dome with a tall
+**red horsehair crest** running front to back. The crowd roars and the ring says
+**"Crête de gladiateur !"**. He keeps it until he falls; Fight again starts him bare-headed. Health bars in team colours float
 over every head and flash on a hit.
 
 **Every enemy wind-up glows** so you can read it: a swelling orange light on the weapon (or the
@@ -179,23 +194,40 @@ Asked 2026-12-18, one after another: "a boss every 5 waves", then characters by 
 gonna use my friends as characters"), then "like the owl, Krabir, Vatoctopus and all the Delta
 Heroes: can be player or enemy", "each may have a funny power, saying quotes when they attack",
 "in French". Then, 2026-12-18: "as a start, make the Delta guys enemies, so less organisation for
-now": for now the six **Delta Heroes** are **enemies only** (playing as them or calling them in to
+now": for now the **Delta Heroes** are **enemies only** (playing as them or calling them in to
 help comes later):
 
-- **As a boss**: every fifth wave is a **boss wave**: one Delta Hero walks in through the
-  far gate, his title across the ring, the crowd on its feet, with his helpers through the flank
-  gates: two from the waves for most, and for Krabir his own crabs (asked 2026-12-18: "Krabir has
-  crab characters with him, smaller crabs and a bigger crab"): three little crabs (quick, frail,
-  twin pincers) and one big crab (slow, shielded, heavy claw). A big health bar with his name sits at the top of the screen. The chosen bosses take
-  turns, each time round with 40% more health. Below half health a boss is **enraged**: 20%
-  faster, his moves come round sooner, single shots become fans of three.
-- **Fight a boss now**: pick one in the Opponents sheet and face him alone.
+- **Your lineup** (asked 2026-12-18: "opponent 1, then opponent 2, then opponent 3, so you don't
+  fight all of them at once, but little by little", "make it on the first wave directly"): you
+  pick the Delta Heroes you will fight, in order (see Choosing opponents). **Fight** sends
+  opponent 1 in on **wave 1**: he walks in through the far gate, his title across the ring, the
+  crowd on its feet, with his helpers through the flank gates: two from the waves for most, and
+  for Krabir his own crabs (asked 2026-12-18: "Krabir has crab characters with him, smaller crabs
+  and a bigger crab"): three little crabs (quick, frail, twin pincers) and one big crab (slow,
+  shielded, heavy claw). A big health bar with his name sits at the top of the screen. Beat him
+  and his helpers, pick an upgrade, and opponent 2 comes in with his story on screen, and so on;
+  each opponent's helpers are a little tougher than the last's. Beat the whole lineup and the
+  ring says **"Champion de Delta Clash !"**; then (asked 2026-12-18: "after that you get the
+  free-for-all with the enemy waves") you pick an upgrade and the **waves** come on, wave 1 of
+  goblins, cacti, lizardmen and robots and bigger after each, until you fall. Falling then says
+  how far you got: who beat you, or the wave.
+- With **no one** in your lineup, Fight is the endless **waves** of goblins, cacti, lizardmen and
+  robots, with no Delta Heroes.
+- Below half health a Delta Hero is **enraged**: 20% faster, his moves come round sooner, single
+  shots become fans of three.
 
 Every Delta Hero has **three special moves**, one of them a **funny power**. Each move has a tell
 (the weapon glow, and for moves that hit all round a **red ring on the sand** that fills in
-through the wind-up). When he uses a special he **shouts a line in French** in a speech bubble
-over his head. Krabir's is his own ("Je suis le craaaaabe !!"); the others are placeholders
-until Vikash sends his friends' real catchphrases.
+through the wind-up). He **talks in French** in a speech bubble over his head, with plays on
+words about what he is (asked 2026-12-18: "more different sentences with funny words of play,
+like Krabir has jeux de mots sur le fait d'être un crabe, serre-moi la pince ... when he enters,
+when he takes damage, when he hits"): a line as he **walks in**, on every **special**, and now and
+then when he **lands a blow** or **takes one** (at most one line every 3 s for those). His friends
+can send their own lines to swap in. For example, Krabir: walking in "Serre-moi la pince !", "Je
+marche de travers, mais je frappe droit !"; specials "Je suis le craaaaabe !!", "Tout le monde en
+pince pour moi !"; hitting "Rentre dans ta coquille !", "Tu vas finir en bisque !"; hurt "Aïe, ma
+carapace !", "Je ne suis pas dans mon assiette… de fruits de mer !". (All lines:
+`lib/art/delta.ts`.)
 
 Code: roster `lib/art/delta.ts`, moves `lib/art/melee.ts` (MOVES), models
 `components/drive/crab.ts`, `octopus.ts`, `owl.ts` and `human.ts` (Ahmed, Tunnel Man,
@@ -203,8 +235,12 @@ Professeur X).
 
 - **Krabir the Crab Man** (asked 2026-12-18: "one that looks like a crab man ... call it Krabir
   the Crab Man"): a huge red-shelled crab standing upright on thick legs, a wide spiky carapace,
-  eyes on stalks, small side legs that twitch, a giant crusher claw and a smaller pincer. His
-  shell guards his front like a shield. Line: "Je suis le craaaaabe !!".
+  eyes high up on **long stalks** like antennas, white with black pupils, for a funny look (asked
+  2026-12-18), small side legs that twitch, a giant crusher claw and a smaller pincer. His
+  shell guards his front like a shield. Line: "Je suis le craaaaabe !!". He is **slow** (asked
+  2026-12-18: "make Krabir pretty slow, so it's easy to move out when he attacks you too much"):
+  1.8 m/s walking, so even his scuttle (2.6×) is slower than Rusty, and his claw slam has a long
+  wind-up you can always back out of.
   He comes with **his crabs** (asked 2026-12-18: "Krabir has crab characters with him, smaller
   crabs and a bigger crab"): three **little crabs** (crab men under half his size, quick, frail,
   pinching from the flanks) and one **big crab** (three-quarters his size, darker shell, slow,
@@ -215,20 +251,24 @@ Professeur X).
   - **Crab rave** (funny): he dances side to side clacking his claws; every enemy within 3 m
     can't help dancing along for 2 s (they stand still, bobbing).
 - **Vatoctopus** (asked 2026-12-18: "do one called Vatoctopus"): an octopus man, a domed
-  purple-grey head with big gold eyes, a body on a skirt of curling tentacles, two long
+  purple-grey head with big gold eyes that **burn red when he is enraged** (asked 2026-12-18), a body on a skirt of curling tentacles, two long
   tentacle arms. Lines: "Huit bras, zéro pitié !", "Encre-oyable !".
   - **Tentacle sweep**: he spins, both arms out: everyone within 3.2 m all round is hit.
   - **Tentacle pull**: an arm lashes out up to 3.8 m; a hit drags you in and holds you a moment.
   - **Ink spit** (funny): a blob of ink that **inks** whoever it hits: 60% pace for 2.5 s.
 - **Ahmed, the King of Hong Kong** (asked 2026-12-18: "golden chain, perfect hair slicked back,
   golden watch, suited up, sunglasses"): a sharp dark suit, open white collar, a heavy gold
-  chain, a gold watch, slicked-back hair, black shades, gold rings on his fists. Light on his
+  chain, a gold watch, slicked-back hair, Persol-style sunglasses (tortoiseshell frames, a keyhole bridge; asked 2026-12-18: "cool Persol kind of sunglasses"), a little beer belly ("not too fat, just a little bit"), gold rings on his fists. Light on his
   feet: rolls out of swings more than anyone. Lines: "Inclinez-vous devant le Roi !", "Il pleut
   de l'or !".
-  - **Make it rain** (funny): he flicks three gold coins in a fan, flying like bolts.
+  - **Make it rain** (funny): he flicks five shots in a fan: **gold coins, diamonds and precious
+    stones** (rubies, emeralds) (asked 2026-12-18: "Ahmed throws gold coins and diamonds ... and
+    precious stones").
   - **Royal uppercut**: a long wind-up, then an uppercut that throws you far back.
   - **Call the guards**: he snaps his fingers and two robot guards march in on his side (at
-    most once every 12 s, at most four standing).
+    most once every 12 s, at most four standing). His guards, and the robots who come with him,
+    are **golden robots**, polished gold all over with their eyes still glowing (asked
+    2026-12-18: "I love how he has robots by his side ... make them golden robots").
 - **Jim Bittar, the big owl** (asked 2026-12-18: "Jim Bittar as a big owl", "make the owl drink
   huge beers and throw beer on the people, as a long range special attack"): a tall barred
   brown-and-cream owl with ear tufts, a pale face disc, huge amber eyes, a hooked beak, big
@@ -239,8 +279,8 @@ Professeur X).
   - **Wing gust**: wings out, one beat: everyone in a wide cone up to 5 m is blown far back.
   - **Swoop**: wings up (the tell), he flies in at speed, talons first.
 - **Tunnel Man** (asked 2026-12-18: "one hero called Tunnel Man, who sends tunnel visions and
-  matrix style powers"): a tall figure in a long dark coat and narrow black shades, wrapped in
-  green light. Lines: "La cuillère n'existe pas.", "Bienvenue dans le tunnel.".
+  matrix style powers"): a tall figure in a long dark coat and narrow black shades, with swept
+  **blonde** hair (asked 2026-12-18: "make Tunnel Man blonde"), wrapped in green light. Lines: "La cuillère n'existe pas.", "Bienvenue dans le tunnel.".
   - **Matrix**: time bends: for 5 s you move and swing at 30% speed; green code rains over the
     ring and the light goes green.
   - **Tunnel vision**: a tunnel of green rings shoots out at you: you are frozen for 3 s and take
@@ -257,18 +297,77 @@ Professeur X).
   - **Second opinion** (funny): he drinks a fizzing red tonic: he and his side within 4 m get
     15% of their health back.
 
+- **Stéphane le Malicieux** (asked 2026-12-18: "a wizard with a deep purple robe and a purple
+  wizard hat that's kind of flat on top, like a purple bob hat, and a long purple dress, and he
+  has an electric guitar, and he electrifies people"): a long deep-purple robe to the ankles with
+  a gold rope belt, a flat-topped purple bucket hat, a sly little beard, and a red electric
+  guitar slung across him; he is always playing it, and its strings crackle blue when he winds
+  up.
+  - **Power chord**: he hits a chord and lightning bursts off the guitar: everyone within 2.8 m
+    all round is hit and staggered.
+  - **Lightning riff**: a crackling ball of lightning flies at you (up to ~13 m) and stuns you
+    for 0.6 s where it hits.
+  - **Guitar solo** (funny): he shreds; everyone within 4.5 m is **electrified**: held still for
+    1.2 s and hurt (12; it never finishes anyone). The crowd goes wild.
+
 ## Choosing opponents
 
-Asked 2026-12-18: "allow us to choose opponents before the game". The **Opponents** button opens a
-sheet before (or between) fights, with:
+Asked 2026-12-18: "allow us to choose opponents before the game", then "make a better menu for
+choosing each enemy" and "a little text box below for each character you choose, with a little
+written story". The **Choose your opponents** menu opens when the game opens (and from the
+**Opponents** button), over the empty ring:
 
-- **Enemies**: which kinds come in the waves: Goblins, Cactus brawlers, Lizardmen, Robots (at
-  least one stays on). Waves only bring the kinds you leave on.
-- **Bosses**: which Delta Heroes come on boss waves (any, or none for no boss waves). They take
-  turns in roster order.
-- **Fight a boss now**: tap a Delta Hero to go straight into the ring against him alone.
+- **The stage** (asked 2026-12-18: "you can see the opponent when you choose ... and the other
+  opponents in the background ... a little gesture, Krabir raises his claws, the octopus moves
+  his arms, a little introduction, and a quote"): at the top of the menu (beside the list on a
+  wide or landscape screen), all the Delta Heroes stand in a torch-lit half circle. The one you
+  tap steps forward into the light and does his **introduction**: Krabir raises his claws and
+  clacks them, Vatoctopus throws his arms wide and his skirt of tentacles ripples, Ahmed snaps
+  his fingers high, Jim Bittar raises his beer, Tunnel Man spreads his palms, Professeur X lifts
+  a potion, Stéphane plays a solo. His **quote** (one of his entrance lines) shows in a bubble
+  over the stage. The others stay behind him in the shade, breathing. It opens on opponent 1, or
+  on Krabir.
+- **The Delta Heroes**: a card for each, with his portrait, name and title. Tap a card to bring
+  him onto the stage and add him to your lineup: the card gets his number (1, 2, 3 ...) in the
+  order you tapped. Tap again to take him out; the others close up.
+- **Your lineup**: under the cards, your picks in order, each with his **story**: a short text
+  box in French (below). Fight sends them in one by one from wave 1.
+- **Helpers and waves**: which kinds come as helpers and in the waves: Goblins, Cactus brawlers,
+  Lizardmen, Robots (at least one stays on). Krabir's crabs always come.
+- **Fight**: closes the menu and starts. The choice is kept on this device.
 
-The choice is kept on this device and **Fight** starts with it.
+The stories (first drafts in the spirit of his "l'homme crabe, le plus crabe, le plus fort de
+tous les crabes"; his friends can send their own):
+
+- **Krabir**: "L'homme crabe. Le plus crabe, le plus fort de tous les crabes. Né au fond du port,
+  il a grandi en pinçant les ancres des bateaux. Ses petits crabes le suivent partout, et le
+  grand crabe garde ses arrières. Quand la musique monte, tout le monde danse, de force."
+- **Vatoctopus**: "Huit bras, trois cœurs, zéro pitié. Vatoctopus est remonté des abysses avec
+  une seule idée : tout attraper. Il crache son encre pour t'aveugler, puis il t'enroule et te
+  tire jusqu'à lui."
+- **Ahmed**: "Le Roi de Hong Kong. Costume parfait, chaîne en or, montre en or, lunettes noires,
+  et pas un cheveu qui dépasse. Il ne se bat jamais seul : un claquement de doigts et ses gardes
+  arrivent. Et quand il gagne, il fait pleuvoir l'or."
+- **Jim Bittar**: "Le grand hibou. Il voit tout dans la nuit et ne lâche jamais sa chope. Une
+  gorgée, un lancer : la bière traverse l'arène et te colle aux roues. Un battement d'ailes, et
+  tu es déjà par terre."
+- **Tunnel Man**: "Long manteau noir, lunettes fines, des lignes vertes qui courent sur sa peau.
+  Il ralentit le temps autour de toi comme dans la Matrice, puis il t'enferme dans sa vision
+  tunnel. Les coups ? Il les esquive en dansant."
+- **Professeur X**: "Grand, mince, cheveux bruns, blouse blanche impeccable. Médecin le jour,
+  savant fou dans l'arène : ses potions t'assomment, ses fléchettes piquent, et son tonique le
+  remet sur pied."
+- **Stéphane le Malicieux**: "Sorcier en robe violette, chapeau bob violet bien plat sur la
+  tête, et une guitare électrique à la place d'une baguette. Un accord, et l'arène s'illumine.
+  Un solo, et tout le monde reste électrisé sur place. Malicieux, toujours."
+
+## Its own website
+
+Asked 2026-12-18: "make a website for Delta Clash, call it Delta Clash, deltaclash.vercel.app".
+On **deltaclash.vercel.app** every page is the game (the page `/delta-clash`, titled Delta
+Clash): no accounts, no login, no app around it, and no Garage link. `/delta-clash` is a plain
+public page on the app's own domain too. (`lib/drive-site.ts`, `proxy.ts`,
+`app/delta-clash/page.tsx`.)
 
 ## Upgrades between waves
 
@@ -300,7 +399,7 @@ upgrades last the whole run and are shown under your health; Fight again starts 
 
 - **Crowd**: tiered stone stands rise behind the wall, packed with spectators who sway, and jump
   and wave when blows land, more for a kill, a cleared wave or a boss walking in.
-- **Sandstorms**: on every third wave that is not a boss wave, a sandstorm blows across the ring:
+- **Sandstorms**: on every third wave when you fight the waves (never against a Delta Hero), a sandstorm blows across the ring:
   the air turns dusty and hazy so you see less far, and sand streams through in the wind. The
   panel says **Sandstorm**.
 - **Gates**: the wall has six gates, yours nearest the camera and five for enemies all round,
@@ -325,6 +424,12 @@ upgrades last the whole run and are shown under your health; Fight again starts 
 - Enemies never hit each other in the waves; clearing a wave heals you and brings a bigger one.
 - Your keys and buttons move and attack; hits, blocks, dodges and falls behave as above.
 - Falling shows your wave and Fight again starts over at wave 1.
+- The game opens on Choose your opponents; Fight sends lineup opponent 1 in on wave 1, then the
+  next one after each win, and beating them all says "Champion de Delta Clash !" and goes on
+  into the waves.
+- In the menu, tapping a hero brings him forward on the stage for his gesture and a quote.
+- After two fights won in a row Rusty wears the red-crested helmet until he falls.
+- deltaclash.vercel.app shows the game with no login.
 - In Watch the enemy teams fight to a single winner without you.
 
 ## Not yet

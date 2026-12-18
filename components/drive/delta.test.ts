@@ -59,3 +59,56 @@ describe('the crabs', () => {
     dark.dispose();
   });
 });
+
+describe('their looks (asked 2026-12-18)', () => {
+  const colours = (g: THREE.Object3D) => {
+    const out = new Set<string>();
+    g.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.color) out.add(m.color.getHexString());
+    });
+    return out;
+  };
+
+  it('makes Tunnel Man blonde and Stéphane purple with a red guitar', () => {
+    expect(colours(buildDelta('tunnel').group).has('e6c878')).toBe(true);
+    const st = buildDelta('stephane');
+    st.update(0.3, 0, 0.5, pose('solo'));
+    expect([...colours(st.group)].some((c) => c.startsWith('5') || c.startsWith('4'))).toBe(true);
+    st.dispose();
+  });
+
+  it("turns Vatoctopus's eyes red when he rages", () => {
+    const v = buildDelta('vatoctopus');
+    v.update(0, 0, 0, REST_POSE);
+    expect(colours(v.group).has('ff2a10')).toBe(false);
+    v.update(0, 0, 0, pose(null, { rage: true }));
+    expect(colours(v.group).has('ff2a10')).toBe(true);
+    v.dispose();
+  });
+
+  it("throws the octopus's tentacles about in a sweep", () => {
+    const v = buildDelta('vatoctopus');
+    const spread = () => {
+      let m = 0;
+      v.group.traverse((o) => {
+        m += Math.abs(o.rotation.x);
+      });
+      return m;
+    };
+    v.update(0.3, 0, 0, REST_POSE);
+    const calm = spread();
+    v.update(0.3, 0, 0.2, pose('sweep'));
+    expect(spread()).toBeGreaterThan(calm);
+    v.dispose();
+  });
+
+  it("puts Krabir's eyes up high on long stalks", () => {
+    const k = buildDelta('krabir');
+    k.update(0, 0, 0, REST_POSE);
+    k.group.updateMatrixWorld(true);
+    const top = new THREE.Box3().setFromObject(k.group).max.y;
+    expect(top).toBeGreaterThan(DELTA.find((d) => d.id === 'krabir')?.height ?? 0);
+    k.dispose();
+  });
+});

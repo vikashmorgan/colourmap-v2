@@ -89,6 +89,11 @@ export function buildCrab(env: THREE.Texture | null = null, colour = '#a8341e'):
   });
   const joint = new THREE.MeshStandardMaterial({ color: '#c88a62', roughness: 0.7 });
   const tip = new THREE.MeshStandardMaterial({ color: '#1c120e', roughness: 0.35, envMap: env });
+  const eyeWhite = new THREE.MeshStandardMaterial({
+    color: '#f2ece0',
+    roughness: 0.2,
+    envMap: env,
+  });
   const eyeMat = new THREE.MeshStandardMaterial({
     color: '#0c0808',
     roughness: 0.1,
@@ -175,12 +180,17 @@ export function buildCrab(env: THREE.Texture | null = null, colour = '#a8341e'):
     const s = new THREE.Group();
     s.position.set(side * H * 0.06, 0, H * 0.05);
     s.rotation.z = -side * 0.2;
-    const stalk = segment(H * 0.018, H * 0.014, H * 0.12, joint, 8);
+    // Long stalks hold the eyes high above his head, for a funny look (asked 2026-12-18:
+    // "longer, like antennas below his eyes, so his eyes are a bit higher up").
+    const stalk = segment(H * 0.016, H * 0.012, H * 0.26, joint, 8);
     stalk.rotation.x = Math.PI;
     s.add(stalk);
-    const eye = sphere(H * 0.032, eyeMat, 14);
-    eye.position.y = H * 0.13;
+    const eye = sphere(H * 0.036, eyeWhite, 14);
+    eye.position.y = H * 0.28;
     s.add(eye);
+    const pupil = sphere(H * 0.018, eyeMat, 10);
+    pupil.position.set(-side * H * 0.004, H * 0.285, H * 0.028);
+    s.add(pupil);
     j.head.add(s);
     stalks.push(s);
   }

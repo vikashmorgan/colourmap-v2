@@ -3,11 +3,17 @@
  *
  * - Ahmed, the King of Hong Kong (asked 2026-12-18: "a man with golden chain, perfect hair slicked
  *   back, golden watch, suited up, sunglasses"): a sharp dark suit, open white collar, heavy gold
- *   chain, gold watch, slicked-back hair, black shades, gold rings.
+ *   chain, gold watch, slicked-back hair, gold rings; a little beer belly and Persol-style
+ *   sunglasses, tortoiseshell with a keyhole bridge (asked 2026-12-18: "a bit of a beer belly,
+ *   not too fat, just a little bit", "cool Persol kind of sunglasses").
  * - Tunnel Man ("sends tunnel visions and matrix style powers"): a long dark coat, narrow black
- *   shades, wrapped in green light.
+ *   shades, wrapped in green light; blonde (asked 2026-12-18: "make Tunnel Man blonde").
  * - Professeur X ("in doctor's blouse, brown hair, tall and slim"): a long white doctor's coat, a
  *   stethoscope, round glasses, swept brown hair; a scalpel in hand.
+ * - Stéphane le Malicieux (asked 2026-12-18: "a wizard with a deep purple robe and a purple
+ *   wizard hat, kind of flat on top, like a purple bob hat, and a long purple dress, and he has an
+ *   electric guitar, and he electrifies people"): a long purple robe to the ankles, a flat-topped
+ *   purple bucket hat, and an electric guitar slung across him, its strings crackling blue.
  */
 
 import * as THREE from 'three';
@@ -23,7 +29,7 @@ import {
   sphere,
 } from './delta-rig';
 
-export type HumanId = 'ahmed' | 'tunnel' | 'profx';
+export type HumanId = 'ahmed' | 'tunnel' | 'profx' | 'stephane';
 
 interface Look {
   height: number;
@@ -37,7 +43,11 @@ interface Look {
   long: boolean;
   trousers: string;
   shirt: string;
-  glasses: 'shades' | 'narrow' | 'round';
+  glasses: 'shades' | 'narrow' | 'round' | 'none' | 'persol';
+  /** A little belly under the coat: 0 none. */
+  belly?: number;
+  /** A robe to the ankles instead of a coat to the knee. */
+  robe?: boolean;
   gold: boolean;
   glow: string | null;
 }
@@ -53,7 +63,8 @@ const LOOKS: Record<HumanId, Look> = {
     long: false,
     trousers: '#1e1e24',
     shirt: '#efe8dc',
-    glasses: 'shades',
+    glasses: 'persol',
+    belly: 1,
     gold: true,
     glow: null,
   },
@@ -61,8 +72,8 @@ const LOOKS: Record<HumanId, Look> = {
     height: 2.05,
     build: 0.95,
     skin: '#c89a78',
-    hair: '#100c0a',
-    hairStyle: 'crop',
+    hair: '#e6c878',
+    hairStyle: 'swept',
     coat: '#121412',
     long: true,
     trousers: '#101210',
@@ -82,6 +93,21 @@ const LOOKS: Record<HumanId, Look> = {
     trousers: '#3a3a44',
     shirt: '#9fb8d0',
     glasses: 'round',
+    gold: false,
+    glow: null,
+  },
+  stephane: {
+    height: 2,
+    build: 0.95,
+    skin: '#d8a880',
+    hair: '#4a3020',
+    hairStyle: 'crop',
+    coat: '#4a1f6e',
+    long: true,
+    robe: true,
+    trousers: '#3a1858',
+    shirt: '#2a1040',
+    glasses: 'none',
     gold: false,
     glow: null,
   },
@@ -150,6 +176,13 @@ export function buildHuman(id: HumanId, env: THREE.Texture | null = null): Delta
   collar.scale.set(1, 1.3, 0.4);
   collar.position.set(0, H * 0.25, H * 0.055);
   j.spine.add(collar);
+  if (look.belly) {
+    // A little round belly pushing the jacket out low at the front.
+    const belly = sphere(H * 0.085 * b, coat, 18);
+    belly.scale.set(1.05, 0.95, 0.75 * look.belly);
+    belly.position.set(0, H * 0.06, H * 0.035);
+    j.spine.add(belly);
+  }
   // Lapels.
   for (const side of [1, -1]) {
     const lapel = box(H * 0.035, H * 0.14, H * 0.01, coat);
@@ -160,7 +193,14 @@ export function buildHuman(id: HumanId, env: THREE.Texture | null = null): Delta
   if (look.long) {
     // A long coat flaring from the waist to below the knee, hung on the hips so legs move inside.
     const skirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(H * 0.1 * b, H * 0.16 * b, H * 0.42, 20, 1, true),
+      new THREE.CylinderGeometry(
+        H * 0.1 * b,
+        H * (look.robe ? 0.2 : 0.16) * b,
+        H * (look.robe ? 0.52 : 0.42),
+        20,
+        1,
+        true,
+      ),
       new THREE.MeshStandardMaterial({
         color: look.coat,
         roughness: 0.75,
@@ -170,7 +210,7 @@ export function buildHuman(id: HumanId, env: THREE.Texture | null = null): Delta
       }),
     );
     skirt.scale.z = 0.75;
-    skirt.position.y = -H * 0.2;
+    skirt.position.y = -H * (look.robe ? 0.25 : 0.2);
     j.hips.add(skirt);
   } else {
     // A suit jacket to the hips.
@@ -247,7 +287,34 @@ export function buildHuman(id: HumanId, env: THREE.Texture | null = null): Delta
     const g = box(w, h, H * 0.01, lens);
     g.position.set(0, H * 0.065, H * 0.06);
     j.head.add(g);
-  } else {
+  } else if (look.glasses === 'persol') {
+    // Tortoiseshell frames round dark, rounded-square lenses, a keyhole bridge and a silver
+    // arrow on each temple.
+    const shell = std('#5a3418', 0.3, 0.1);
+    const silver = std('#d8dce2', 0.15, 1);
+    for (const side of [1, -1]) {
+      const frame = new THREE.Mesh(new THREE.TorusGeometry(H * 0.021, H * 0.0045, 6, 4), shell);
+      frame.rotation.z = Math.PI / 4;
+      frame.scale.set(1.15, 0.95, 1);
+      frame.position.set(side * H * 0.026, H * 0.065, H * 0.063);
+      j.head.add(frame);
+      const glass = box(H * 0.032, H * 0.026, H * 0.004, lens);
+      glass.position.set(side * H * 0.026, H * 0.065, H * 0.062);
+      j.head.add(glass);
+      const temple = box(H * 0.004, H * 0.005, H * 0.06, shell);
+      temple.position.set(side * H * 0.054, H * 0.07, H * 0.035);
+      j.head.add(temple);
+      const arrow = box(H * 0.005, H * 0.003, H * 0.018, silver);
+      arrow.position.set(side * H * 0.056, H * 0.07, H * 0.05);
+      j.head.add(arrow);
+    }
+    const bridge = new THREE.Mesh(
+      new THREE.TorusGeometry(H * 0.007, H * 0.0025, 6, 10, Math.PI),
+      shell,
+    );
+    bridge.position.set(0, H * 0.068, H * 0.066);
+    j.head.add(bridge);
+  } else if (look.glasses === 'round') {
     for (const side of [1, -1]) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(H * 0.017, H * 0.0025, 6, 18), black);
       rim.position.set(side * H * 0.024, H * 0.065, H * 0.062);
@@ -263,6 +330,7 @@ export function buildHuman(id: HumanId, env: THREE.Texture | null = null): Delta
 
   // Each one's own touches.
   let weaponTip: THREE.Object3D | null = null;
+  let guitarGroup: THREE.Group | null = null;
   if (look.gold) {
     // Ahmed: a heavy gold chain, a gold watch, gold rings.
     const links = 22;
@@ -334,6 +402,80 @@ export function buildHuman(id: HumanId, env: THREE.Texture | null = null): Delta
     pen.position.set(H * 0.06, H * 0.21, H * 0.07);
     j.spine.add(pen);
   }
+  let strings: THREE.MeshBasicMaterial | null = null;
+  if (id === 'stephane') {
+    // A flat-topped purple bucket hat with a soft brim.
+    const felt = std('#5a2a82', 0.85);
+    const crown = new THREE.Mesh(
+      new THREE.CylinderGeometry(H * 0.062, H * 0.07, H * 0.06, 24),
+      felt,
+    );
+    crown.position.y = H * 0.115;
+    j.head.add(crown);
+    const brim = new THREE.Mesh(
+      new THREE.CylinderGeometry(H * 0.085, H * 0.1, H * 0.018, 28, 1, true),
+      new THREE.MeshStandardMaterial({ color: '#5a2a82', roughness: 0.85, side: THREE.DoubleSide }),
+    );
+    brim.position.y = H * 0.082;
+    j.head.add(brim);
+    // Eyes (no glasses) and a sly little beard.
+    for (const side of [1, -1]) {
+      const eye = sphere(H * 0.007, black, 8);
+      eye.position.set(side * H * 0.024, H * 0.062, H * 0.062);
+      j.head.add(eye);
+    }
+    const beard = cone(H * 0.018, H * 0.05, hair, 8);
+    beard.rotation.x = Math.PI;
+    beard.position.set(0, H * 0.0, H * 0.05);
+    j.head.add(beard);
+    // A gold rope belt on the robe.
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(H * 0.09, H * 0.006, 6, 24), gold);
+    belt.rotation.x = Math.PI / 2;
+    belt.scale.y = 0.75;
+    j.hips.add(belt);
+    // The electric guitar slung across him: body at the right hip, neck up to the left shoulder.
+    const guitar = new THREE.Group();
+    const lacquer = std('#c81e3a', 0.25, 0.2);
+    const bodyA = new THREE.Mesh(
+      new THREE.CylinderGeometry(H * 0.075, H * 0.075, H * 0.03, 24),
+      lacquer,
+    );
+    bodyA.rotation.x = Math.PI / 2;
+    const bodyB = new THREE.Mesh(
+      new THREE.CylinderGeometry(H * 0.06, H * 0.06, H * 0.03, 24),
+      lacquer,
+    );
+    bodyB.rotation.x = Math.PI / 2;
+    bodyB.position.y = H * 0.08;
+    const guard = new THREE.Mesh(
+      new THREE.CylinderGeometry(H * 0.05, H * 0.05, H * 0.004, 20),
+      std('#f0ece2', 0.4),
+    );
+    guard.rotation.x = Math.PI / 2;
+    guard.position.set(H * 0.015, H * 0.02, H * 0.017);
+    const neckG = box(H * 0.024, H * 0.3, H * 0.016, std('#3a2416', 0.6));
+    neckG.position.y = H * 0.27;
+    const head = box(H * 0.032, H * 0.06, H * 0.016, black);
+    head.position.y = H * 0.44;
+    strings = new THREE.MeshBasicMaterial({
+      color: '#9fe0ff',
+      toneMapped: false,
+      transparent: true,
+      opacity: 0.5,
+    });
+    const str = box(H * 0.014, H * 0.46, H * 0.002, strings);
+    str.position.set(0, H * 0.22, H * 0.02);
+    for (const pick of [0, 1, 2]) {
+      const p = box(H * 0.05, H * 0.008, H * 0.006, std('#d6dae0', 0.2, 1));
+      p.position.set(0, H * (0.0 + pick * 0.025), H * 0.018);
+      guitar.add(p);
+    }
+    guitar.add(bodyA, bodyB, guard, neckG, head, str);
+    guitar.position.set(H * 0.05, H * 0.02, H * 0.1);
+    guitar.rotation.z = 0.9;
+    j.spine.add(guitar);
+    guitarGroup = guitar;
+  }
   let aura: THREE.PointLight | null = null;
   const glowMats: THREE.MeshBasicMaterial[] = [];
   if (look.glow) {
@@ -373,7 +515,17 @@ export function buildHuman(id: HumanId, env: THREE.Texture | null = null): Delta
     update(t, walk, strike, pose) {
       animate(rig, t, walk, strike, pose, 5.5);
       // Fists stay up like a fighter's when not doing anything else.
-      if (!pose.move && strike === 0 && !pose.rearing && !pose.rush) {
+      if (guitarGroup) {
+        // Stéphane plays: left hand up the neck, right hand strumming over the body; faster and
+        // crackling when he winds up a move.
+        const busy = pose.move !== null || strike > 0;
+        j.shoulderL.rotation.set(-1.1, 0, 0.5);
+        j.elbowL.rotation.x = -1.5;
+        j.shoulderR.rotation.set(-0.5, 0, -0.2);
+        j.elbowR.rotation.x = -1.3 + 0.25 * Math.sin(t * (busy ? 30 : 8));
+        if (strings) strings.opacity = busy ? 0.7 + 0.3 * Math.sin(t * 40) : 0.35;
+        if (strings) strings.color.set(busy ? '#d8f4ff' : '#9fe0ff');
+      } else if (!pose.move && strike === 0 && !pose.rearing && !pose.rush) {
         j.shoulderL.rotation.x = -0.8 + 0.2 * Math.sin(t * 2);
         j.elbowL.rotation.x = -1.7;
       }

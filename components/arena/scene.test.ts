@@ -21,7 +21,8 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { WAVE_HEAL } from '@/lib/art/arena';
+import { ENEMY_GROUPS, WAVE_HEAL } from '@/lib/art/arena';
+import type { DeltaId } from '@/lib/art/delta';
 import type { FightEvent } from '@/lib/art/melee';
 
 import { ARENA_RADIUS } from '@/lib/art/melee';
@@ -29,8 +30,10 @@ import { ARENA_RADIUS } from '@/lib/art/melee';
 import {
   ArenaScene,
   type ArenaStatus,
+  CREST_WINS,
   ENEMY_GATES,
   gatesForWave,
+  gild,
   sandTexture,
   stormWave,
   WAVE_GAP,
@@ -38,7 +41,8 @@ import {
   YOUR_SPOT,
 } from './scene';
 
-function make(watch = false) {
+/** A ring with no lineup (the waves) unless one is given. */
+function make(watch = false, lineup: DeltaId[] = []) {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
   canvas.height = 600;
@@ -47,6 +51,7 @@ function make(watch = false) {
   const events: FightEvent[] = [];
   scene.onStatus = (s) => statuses.push(s);
   scene.onEvent = (e) => events.push(e);
+  scene.setOpponents({ kinds: [...ENEMY_GROUPS], lineup });
   scene.reset(watch);
   return { scene, statuses, events };
 }
@@ -70,7 +75,7 @@ describe('ArenaScene', () => {
   it('puts you in the ring at full health against the first wave', () => {
     const { scene, statuses } = make();
     const st = statuses.at(-1);
-    expect(st?.you).toEqual({ hp: 160, maxHp: 160, kills: 0 });
+    expect(st?.you).toEqual({ hp: 250, maxHp: 250, kills: 0 });
     expect(st?.left).toEqual({ player: 1, goblins: 2 });
     expect(st?.wave).toBe(1);
     expect(st?.waveComing).toBe(false);
@@ -104,8 +109,8 @@ describe('ArenaScene', () => {
     expect(st?.wave).toBe(2);
     expect(st?.waveComing).toBe(false);
     // The wave heal, plus a little slow regeneration while you chose.
-    expect(st?.you?.hp).toBeGreaterThanOrEqual(40 + Math.round(160 * WAVE_HEAL));
-    expect(st?.you?.hp).toBeLessThan(40 + Math.round(160 * WAVE_HEAL) + 5);
+    expect(st?.you?.hp).toBeGreaterThanOrEqual(40 + Math.round(250 * WAVE_HEAL));
+    expect(st?.you?.hp).toBeLessThan(40 + Math.round(250 * WAVE_HEAL) + 5);
     // The fallen are cleared away; three fresh enemies come in.
     expect(bodies().filter((b) => b.f.id !== 'you')).toHaveLength(3);
     scene.dispose();
@@ -497,29 +502,102 @@ describe('Delta Clash', () => {
     scene.dispose();
   });
 
-  it('fights a boss alone, shows his bar, and says when he is down', () => {
-    const { scene, statuses } = make();
-    scene.fightBoss('krabir');
+  it('sends your lineup in one by one from wave 1, then the waves', () => {
+    const { scene, statuses } = make(false, ['krabir', 'jim']);
+    expect(statuses.at(-1)?.lineup).toEqual({ at: 1, ids: ['krabir', 'jim'] });
     // His bar comes up once he has walked in.
     expect(statuses.at(-1)?.boss).toBeNull();
     arrive(scene);
     scene.frame(1 / 60);
-    const st = statuses.at(-1);
+    let st = statuses.at(-1);
     expect(st?.boss?.title).toBe('Krabir the Crab Man');
-    expect(st?.boss?.rage).toBe(false);
-    expect(st?.left).toEqual({ player: 1, delta: 1 });
+    expect(st?.left.crabs).toBe(4);
     clear(scene);
-    expect(statuses.at(-1)?.bossBeaten).toBe('Krabir the Crab Man');
-    expect(statuses.at(-1)?.offer).toBeNull();
+    st = statuses.at(-1);
+    expect(st?.bossBeaten).toBeNull();
+    scene.pick(st?.offer?.[0] ?? 'edge');
+    run(scene, WAVE_GAP + 0.1);
+    expect(statuses.at(-1)?.lineup?.at).toBe(2);
+    arrive(scene);
+    scene.frame(1 / 60);
+    expect(statuses.at(-1)?.boss?.title).toBe('Jim Bittar, the big owl');
+    clear(scene);
+    st = statuses.at(-1);
+    expect(st?.bossBeaten).toBe('Jim Bittar, the big owl');
+    expect(st?.offer).toHaveLength(3);
+    // Then the free-for-all: wave 1 of the waves, no Delta Hero.
+    scene.pick(st?.offer?.[0] ?? 'edge');
+    run(scene, WAVE_GAP + 0.1);
+    st = statuses.at(-1);
+    expect(st?.bossBeaten).toBeNull();
+    expect(st?.lineup).toBeNull();
+    expect(st?.wave).toBe(1);
+    expect(st?.left.delta ?? 0).toBe(0);
     scene.dispose();
   });
 
   it('brings only the opponents you chose', () => {
     const { scene, statuses } = make();
-    scene.setOpponents({ kinds: ['cacti'], bosses: [] });
+    scene.setOpponents({ kinds: ['cacti'], lineup: [] });
     scene.reset(false);
     expect(Object.keys(statuses.at(-1)?.left ?? {}).sort()).toEqual(['cacti', 'player']);
     scene.dispose();
+  });
+
+  it('crowns Rusty with the red crest after two fights won in a row, until Start again', () => {
+    const { scene, statuses } = make();
+    const head = () =>
+      (
+        peek(scene).bodies.find((b) => b.f.id === 'you') as unknown as {
+          view: { joints: { head: { getObjectByName(n: string): unknown } } };
+        }
+      ).view.joints.head;
+    expect(CREST_WINS).toBe(2);
+    clear(scene);
+    expect(statuses.at(-1)?.crest).toBeNull();
+    expect(head().getObjectByName('crest')).toBeUndefined();
+    scene.pick(statuses.at(-1)?.offer?.[0] ?? 'edge');
+    run(scene, WAVE_GAP + 0.1);
+    arrive(scene);
+    clear(scene);
+    expect(statuses.at(-1)?.crest).toBe('new');
+    expect(head().getObjectByName('crest')).toBeDefined();
+    scene.pick(statuses.at(-1)?.offer?.[0] ?? 'edge');
+    run(scene, WAVE_GAP + 0.1);
+    expect(statuses.at(-1)?.crest).toBe('on');
+    scene.reset(false);
+    expect(statuses.at(-1)?.crest).toBeNull();
+    expect(head().getObjectByName('crest')).toBeUndefined();
+    scene.dispose();
+  });
+
+  it("pops a comic word when a hero's special goes off", () => {
+    const { scene } = make(false, ['krabir']);
+    arrive(scene);
+    const krabir = peek(scene).bodies.find((b) => b.f.id === 'boss-krabir');
+    const s = scene as unknown as {
+      moveFx(e: unknown, by: unknown): void;
+      comics: { count: number };
+    };
+    s.moveFx({ kind: 'move', move: 'slam', by: 'boss-krabir', x: 0, z: 0 }, krabir);
+    expect(s.comics.count).toBe(1);
+    run(scene, 1.3);
+    expect(s.comics.count).toBe(0);
+    scene.dispose();
+  });
+
+  it('gilds a body: plain metal turns gold, glowing parts stay', async () => {
+    const THREE = await import('three');
+    const g = new THREE.Group();
+    const plain = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    const glow = new THREE.MeshStandardMaterial({ emissive: '#ff0000', emissiveIntensity: 1 });
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(), glow);
+    g.add(plain, eye);
+    gild(g);
+    const gold = plain.material as InstanceType<typeof THREE.MeshStandardMaterial>;
+    expect(gold.metalness).toBe(1);
+    expect(gold.color.getHexString()).toBe(new THREE.Color('#e2b04a').getHexString());
+    expect(eye.material).toBe(glow);
   });
 
   it('starts clean on Start again: wave 1, no upgrades', () => {

@@ -14,6 +14,7 @@
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { ArenaScene, type ArenaStatus } from '@/components/arena/scene';
+import { Showcase } from '@/components/arena/showcase';
 import {
   cleanOpponents,
   DEFAULT_OPPONENTS,
@@ -23,7 +24,7 @@ import {
   TEAM_COLOURS,
   TEAM_NAMES,
 } from '@/lib/art/arena';
-import { DELTA, type DeltaId } from '@/lib/art/delta';
+import { DELTA, type DeltaId, lineFor } from '@/lib/art/delta';
 import { levelName } from '@/lib/art/levels';
 import type { Team } from '@/lib/art/melee';
 import { stacks, upgradeById } from '@/lib/art/upgrades';
@@ -37,6 +38,10 @@ const ENEMY_TEAMS: Team[] = ['delta', 'crabs', 'goblins', 'cacti', 'lizards', 'r
 export const OPPONENTS_KEY = 'drive.arena.opponents';
 /** The line when you fall (asked 2026-12-18). */
 export const LOSE_LINE = "Tu t'es fait martyriser.";
+/** The line when your whole lineup is beaten. */
+export const CHAMPION_LINE = 'Champion de Delta Clash !';
+/** The line when Rusty earns his red crest (two fights won in a row). */
+export const CREST_LINE = 'Crête de gladiateur !';
 
 /** The chosen opponents saved on this device, or everyone. */
 export function loadOpponents(): Opponents {
@@ -58,14 +63,16 @@ export function toggleKind(opp: Opponents, g: EnemyGroup): Opponents {
   return { ...opp, kinds };
 }
 
-/** Turns one boss on or off (none at all means no boss waves). */
-export function toggleBoss(opp: Opponents, id: DeltaId): Opponents {
-  const on = opp.bosses.includes(id);
-  const bosses = on
-    ? opp.bosses.filter((b) => b !== id)
-    : DELTA.map((d) => d.id).filter((b) => b === id || opp.bosses.includes(b));
-  return { ...opp, bosses };
+/** Adds a Delta Hero to the end of your lineup, or takes him out (the rest close up). */
+export function toggleLineup(opp: Opponents, id: DeltaId): Opponents {
+  const lineup = opp.lineup.includes(id) ? opp.lineup.filter((b) => b !== id) : [...opp.lineup, id];
+  return { ...opp, lineup };
 }
+
+/** Where each Delta Hero's portrait is (public/delta-clash). */
+export const portraitOf = (id: DeltaId) => `/delta-clash/${id}.webp`;
+
+const titleOf = (id: DeltaId) => DELTA.find((d) => d.id === id)?.title ?? id;
 
 const GROUP_NAMES: Record<EnemyGroup, string> = {
   goblins: 'Goblins',
@@ -118,33 +125,51 @@ const PAD = [
   { id: 'right', label: 'Roll right', short: 'Roll →', size: 56, right: 104, bottom: 160 },
 ] as const;
 
-/** The big line in the middle of the ring, and whether the fight is over. */
+/** The big line in the middle of the ring (and a story under it), and whether the fight is over. */
 export function verdict(
   status: ArenaStatus,
   watch: boolean,
-  bossFight: string | null = null,
-): { text: string; sub?: string; over: boolean } | null {
+): { text: string; sub?: string; story?: string; over: boolean } | null {
   if (watch)
     return status.winner ? { text: `${TEAM_NAMES[status.winner]} win the ring`, over: true } : null;
+  const line = status.lineup;
+  const current = line ? (line.ids[line.at - 1] ?? null) : null;
   if (status.you && status.you.hp <= 0)
     return {
       text: LOSE_LINE,
-      sub: bossFight ? `Beaten by ${bossFight}` : `You fell on wave ${status.wave ?? 1}`,
+      sub: current ? `Beaten by ${titleOf(current)}` : `You fell on wave ${status.wave ?? 1}`,
       over: true,
     };
-  if (status.bossBeaten) return { text: `${status.bossBeaten} is down!`, over: true };
   if (status.offer) return null;
-  if (status.arriving && bossFight) return { text: bossFight, over: false };
+  const crest = status.crest === 'new' ? CREST_LINE : undefined;
+  if (status.bossBeaten && status.waveComing)
+    return {
+      text: line && line.ids.length > 1 ? CHAMPION_LINE : `${status.bossBeaten} is down!`,
+      sub: crest ? `${crest} · Now the waves!` : 'Now the waves!',
+      over: false,
+    };
+  if (status.arriving && current)
+    return {
+      text:
+        line && line.ids.length > 1 ? `Opponent ${line.at}: ${titleOf(current)}` : titleOf(current),
+      story: DELTA.find((d) => d.id === current)?.story,
+      over: false,
+    };
   if (status.arriving && status.wave) return { text: `Wave ${status.wave}`, over: false };
+  if (status.waveComing && line) {
+    const next = line.ids[line.at];
+    return next ? { text: `${titleOf(next)} is coming`, sub: crest, over: false } : null;
+  }
   if (status.waveComing)
     return {
       text: `Wave ${status.wave} cleared · wave ${(status.wave ?? 0) + 1} coming`,
+      sub: crest,
       over: false,
     };
   return null;
 }
 
-export default function Arena() {
+export default function Arena({ site = false }: { site?: boolean } = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<ArenaScene | null>(null);
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -164,11 +189,13 @@ export default function Arena() {
     storm: false,
     matrix: false,
     soaked: false,
+    lineup: null,
   });
   const [opponents, setOpponents] = useState<Opponents>(DEFAULT_OPPONENTS);
-  const [sheet, setSheet] = useState(false);
-  /** Fight a boss now: his title, while that fight is on. */
-  const [bossFight, setBossFight] = useState<string | null>(null);
+  /** Choose your opponents: open when the game opens, until you press Fight. */
+  const [sheet, setSheet] = useState(true);
+  /** Whether a fight has started (the menu then has a Done to go back to it). */
+  const [started, setStarted] = useState(false);
   const [watch, setWatch] = useState(false);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(false);
@@ -200,7 +227,6 @@ export default function Arena() {
     const opp = loadOpponents();
     setOpponents(opp);
     scene.setOpponents(opp);
-    scene.reset(false);
     const fit = () => scene.resize();
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space') e.preventDefault();
@@ -223,7 +249,7 @@ export default function Arena() {
   const restart = (w: boolean) => {
     setWatch(w);
     setSheet(false);
-    setBossFight(null);
+    setStarted(true);
     sceneRef.current?.reset(w);
   };
 
@@ -235,13 +261,6 @@ export default function Arena() {
     } catch {
       // Private mode: the choice lasts until the page closes.
     }
-  };
-
-  const fightBoss = (id: DeltaId) => {
-    setWatch(false);
-    setSheet(false);
-    setBossFight(DELTA.find((d) => d.id === id)?.title ?? null);
-    sceneRef.current?.fightBoss(id);
   };
 
   // Touch: drag anywhere on the left half to move.
@@ -274,7 +293,7 @@ export default function Arena() {
     if (sceneRef.current) sceneRef.current.pad.block = on;
   };
 
-  const message = sheet ? null : verdict(status, watch, bossFight);
+  const message = sheet ? null : verdict(status, watch);
   const you = status.you;
 
   return (
@@ -317,9 +336,11 @@ export default function Arena() {
             <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, letterSpacing: '0.04em' }}>
               Delta Clash
             </h1>
-            <Link href={GARAGE_HREF} style={{ color: `${ink}0.6)`, fontSize: 14 }}>
-              Garage
-            </Link>
+            {!site && (
+              <Link href={GARAGE_HREF} style={{ color: `${ink}0.6)`, fontSize: 14 }}>
+                Garage
+              </Link>
+            )}
           </div>
           {you && !watch && (
             <section aria-label="Your health" style={{ display: 'grid', gap: 4, width: 200 }}>
@@ -375,8 +396,12 @@ export default function Arena() {
             fontSize: 14,
           }}
         >
-          {!watch && !bossFight && (
-            <li style={{ fontSize: 20, textAlign: 'right' }}>Wave {status.wave ?? 1}</li>
+          {!watch && started && (
+            <li style={{ fontSize: 20, textAlign: 'right' }}>
+              {status.lineup
+                ? `Opponent ${status.lineup.at} / ${status.lineup.ids.length}`
+                : `Wave ${status.wave ?? 1}`}
+            </li>
           )}
           {ENEMY_TEAMS.filter((t) => watch || (status.left[t] ?? 0) > 0).map((t) => (
             <li
@@ -549,8 +574,27 @@ export default function Arena() {
           }}
         >
           <p style={{ margin: 0, fontSize: 20, textShadow: '0 2px 12px #1c0e07' }}>
-            Wave {status.wave} cleared · pick an upgrade
+            {status.bossBeaten
+              ? status.lineup && status.lineup.ids.length > 1
+                ? CHAMPION_LINE
+                : `${status.bossBeaten} is down!`
+              : status.lineup
+                ? `Opponent ${status.lineup.at} down`
+                : `Wave ${status.wave} cleared`}{' '}
+            · pick an upgrade
           </p>
+          {status.crest === 'new' && (
+            <p
+              style={{
+                margin: 0,
+                fontSize: 20,
+                color: '#ff8a50',
+                textShadow: '0 2px 12px #1c0e07',
+              }}
+            >
+              {CREST_LINE}
+            </p>
+          )}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
             {status.offer.map((id, i) => {
               const u = upgradeById(id);
@@ -590,11 +634,11 @@ export default function Arena() {
       )}
 
       {sheet && (
-        <OpponentsSheet
+        <OpponentsMenu
           opponents={opponents}
           onChange={choose}
-          onBoss={fightBoss}
-          onClose={() => setSheet(false)}
+          onFight={() => restart(false)}
+          onClose={started ? () => setSheet(false) : null}
         />
       )}
 
@@ -622,6 +666,23 @@ export default function Arena() {
             {message.text}
           </p>
           {message.sub && <p style={{ margin: 0, fontSize: 16 }}>{message.sub}</p>}
+          {message.story && (
+            <p
+              style={{
+                margin: 0,
+                maxWidth: 'min(520px, calc(100% - 32px))',
+                padding: '8px 16px',
+                borderRadius: 12,
+                background: 'rgba(28,14,7,0.78)',
+                border: '1px solid rgba(196,160,96,0.5)',
+                fontSize: 14,
+                lineHeight: 1.5,
+                fontStyle: 'italic',
+              }}
+            >
+              {message.story}
+            </p>
+          )}
           {message.over && (
             <button type="button" onClick={() => restart(watch)} style={pill(true)}>
               Fight again
@@ -715,88 +776,292 @@ function BossBar({ boss }: { boss: NonNullable<ArenaStatus['boss']> }) {
   );
 }
 
-/** Who you fight: the enemy kinds, the bosses, and a boss fight right now. */
-function OpponentsSheet({
+/**
+ * The stage over the menu: every Delta Hero in a torch-lit half circle, the one you tapped forward
+ * doing his introduction, his quote in a bubble.
+ */
+function OpponentStage({ focus, quote }: { focus: DeltaId; quote: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const showRef = useRef<Showcase | null>(null);
+  const firstFocus = useRef(focus);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let show: Showcase;
+    try {
+      show = new Showcase(canvas, firstFocus.current);
+    } catch {
+      // No WebGL (an old phone, a test): the cards below still work.
+      return;
+    }
+    showRef.current = show;
+    const resize = () => show.resize(canvas.clientWidth, canvas.clientHeight);
+    resize();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    ro?.observe(canvas);
+    show.start();
+    return () => {
+      ro?.disconnect();
+      show.dispose();
+      showRef.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    showRef.current?.focus(focus);
+  }, [focus]);
+  return (
+    <div
+      style={{
+        position: 'relative',
+        flex: '1 1 360px',
+        height: 'min(52vh, 420px)',
+        minHeight: 200,
+        borderRadius: 12,
+        overflow: 'hidden',
+        border: '1px solid rgba(196,160,96,0.45)',
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        aria-label={`${titleOf(focus)} on the stage`}
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      />
+      <p
+        role="status"
+        style={{
+          position: 'absolute',
+          top: 12,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          margin: 0,
+          maxWidth: '72%',
+          padding: '4px 16px',
+          borderRadius: 16,
+          background: 'rgba(245,236,220,0.94)',
+          color: '#5C3018',
+          fontSize: 14,
+          fontWeight: 600,
+          fontStyle: 'italic',
+          textAlign: 'center',
+        }}
+      >
+        <span style={{ display: 'block', fontSize: 13, fontStyle: 'normal' }}>
+          {titleOf(focus)}
+        </span>
+        « {quote} »
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Choose your opponents (docs/specs/drive-arena.md): a card per Delta Hero, tapped in the order
+ * you will fight them, your lineup with each one's story, the kinds for the waves and helpers,
+ * and Fight.
+ */
+function OpponentsMenu({
   opponents,
   onChange,
-  onBoss,
+  onFight,
   onClose,
 }: {
   opponents: Opponents;
   onChange: (o: Opponents) => void;
-  onBoss: (id: DeltaId) => void;
-  onClose: () => void;
+  onFight: () => void;
+  onClose: (() => void) | null;
 }) {
   const head = { margin: 0, fontSize: 14, color: '#ffd27a' } as const;
+  const { lineup } = opponents;
+  const [focus, setFocus] = useState<DeltaId>(lineup[0] ?? 'krabir');
+  const [said, setSaid] = useState(0);
   return (
     <section
       role="dialog"
-      aria-label="Opponents"
+      aria-label="Choose your opponents"
       style={{
         position: 'absolute',
-        top: 16,
-        maxHeight: 'calc(100% - 32px)',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: 'min(560px, calc(100% - 32px))',
+        inset: 0,
         overflowY: 'auto',
         padding: 16,
         display: 'grid',
-        gap: 12,
+        gap: 16,
         alignContent: 'start',
-        borderRadius: 16,
-        border: `1px solid ${GOLD}`,
-        background: 'rgba(28,14,7,0.94)',
+        justifyItems: 'center',
+        background: 'rgba(20,10,5,0.9)',
         touchAction: 'pan-y',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ margin: 0, fontSize: 20 }}>Opponents</h2>
-        <button type="button" onClick={onClose} style={pill()}>
-          Done
-        </button>
-      </div>
-      <p style={head}>Enemies in the waves</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {ENEMY_GROUPS.map((g) => (
-          <button
-            key={g}
-            type="button"
-            aria-pressed={opponents.kinds.includes(g)}
-            onClick={() => onChange(toggleKind(opponents, g))}
-            style={pill(opponents.kinds.includes(g))}
-          >
-            {GROUP_NAMES[g]}
+      <div
+        style={{
+          width: 'min(880px, 100%)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <h2 style={{ margin: 0, fontSize: 24, letterSpacing: '0.04em' }}>Choose your opponents</h2>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {onClose && (
+            <button type="button" onClick={onClose} style={pill()}>
+              Back
+            </button>
+          )}
+          <button type="button" onClick={onFight} style={pill(true)}>
+            Fight
           </button>
-        ))}
+        </div>
       </div>
-      <p style={head}>Bosses every fifth wave</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {DELTA.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            aria-pressed={opponents.bosses.includes(d.id)}
-            onClick={() => onChange(toggleBoss(opponents, d.id))}
-            style={pill(opponents.bosses.includes(d.id))}
+      <div
+        style={{
+          width: 'min(880px, 100%)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 16,
+          alignItems: 'flex-start',
+        }}
+      >
+        <OpponentStage focus={focus} quote={lineFor(focus, said, 'enter')} />
+        <div style={{ flex: '1 1 360px', display: 'grid', gap: 16, minWidth: 0 }}>
+          <p style={head}>
+            Tap them in the order you want to fight them: one at a time, from the first wave.
+          </p>
+          <ul
+            aria-label="Delta Heroes"
+            style={{
+              listStyle: 'none',
+              margin: 0,
+              padding: 0,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))',
+              gap: 12,
+            }}
           >
-            {d.name}
-          </button>
-        ))}
-      </div>
-      <p style={head}>Fight a boss now</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {DELTA.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            aria-label={`Fight ${d.title} now`}
-            onClick={() => onBoss(d.id)}
-            style={pill()}
-          >
-            {d.title}
-          </button>
-        ))}
+            {DELTA.map((d) => {
+              const n = lineup.indexOf(d.id) + 1;
+              return (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    aria-pressed={n > 0}
+                    aria-label={n ? `${d.title}, opponent ${n}` : d.title}
+                    onClick={() => {
+                      setFocus(d.id);
+                      setSaid((k) => k + 1);
+                      onChange(toggleLineup(opponents, d.id));
+                    }}
+                    style={{
+                      position: 'relative',
+                      width: '100%',
+                      padding: 0,
+                      display: 'grid',
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      border: `2px solid ${n ? GOLD : 'rgba(196,160,96,0.3)'}`,
+                      background: '#2a160c',
+                      color: `${ink}0.95)`,
+                      fontFamily: serif,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      opacity: n ? 1 : 0.8,
+                    }}
+                  >
+                    <img
+                      src={portraitOf(d.id)}
+                      alt=""
+                      width={240}
+                      height={300}
+                      style={{
+                        width: '100%',
+                        height: 'auto',
+                        display: 'block',
+                        aspectRatio: '4 / 5',
+                      }}
+                    />
+                    <span style={{ padding: '8px 8px 0', fontSize: 16, fontWeight: 600 }}>
+                      {d.name}
+                    </span>
+                    <span style={{ padding: '0 8px 8px', fontSize: 13, color: `${ink}0.7)` }}>
+                      {d.title === d.name
+                        ? ' '
+                        : d.title.replace(`${d.name}, `, '').replace(`${d.name} `, '')}
+                    </span>
+                    {n > 0 && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          left: 8,
+                          width: 32,
+                          height: 32,
+                          borderRadius: 999,
+                          display: 'grid',
+                          placeItems: 'center',
+                          background: GOLD,
+                          color: '#5C3018',
+                          fontSize: 16,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {n}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <section aria-label="Your lineup" style={{ display: 'grid', gap: 8 }}>
+            <p style={head}>Your lineup</p>
+            {lineup.length === 0 && (
+              <p style={{ margin: 0, fontSize: 14, color: `${ink}0.75)` }}>
+                No one picked: Fight is the endless waves of goblins, cacti, lizardmen and robots.
+              </p>
+            )}
+            <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
+              {lineup.map((id, i) => {
+                const d = DELTA.find((x) => x.id === id);
+                if (!d) return null;
+                return (
+                  <li
+                    key={id}
+                    style={{
+                      display: 'grid',
+                      gap: 4,
+                      padding: 12,
+                      borderRadius: 12,
+                      border: '1px solid rgba(196,160,96,0.45)',
+                      background: 'rgba(42,22,12,0.85)',
+                    }}
+                  >
+                    <span style={{ fontSize: 16, fontWeight: 600 }}>
+                      {i + 1}. {d.title}
+                    </span>
+                    <span style={{ fontSize: 14, lineHeight: 1.5, fontStyle: 'italic' }}>
+                      {d.story}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+          <section style={{ display: 'grid', gap: 8 }}>
+            <p style={head}>Helpers and waves</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {ENEMY_GROUPS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  aria-pressed={opponents.kinds.includes(g)}
+                  onClick={() => onChange(toggleKind(opponents, g))}
+                  style={pill(opponents.kinds.includes(g))}
+                >
+                  {GROUP_NAMES[g]}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
       </div>
     </section>
   );

@@ -43,4 +43,13 @@ describe('proxy', () => {
     expect(updateSession).not.toHaveBeenCalled();
     expect(response.headers.get('x-middleware-rewrite')).toBeNull();
   });
+
+  it('serves Delta Clash on its own site, with no session', async () => {
+    const request = new NextRequest('https://deltaclash.vercel.app/', {
+      headers: { host: 'deltaclash.vercel.app' },
+    });
+    const response = await proxy(request);
+    expect(updateSession).not.toHaveBeenCalled();
+    expect(response.headers.get('x-middleware-rewrite')).toMatch(/\/delta-clash$/);
+  });
 });

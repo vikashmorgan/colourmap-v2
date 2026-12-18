@@ -175,7 +175,7 @@ export const COMBO = {
   /** Seconds after a slash's recovery ends in which the next slash still chains. */
   window: 0.55,
   /** A follow-up's wind-up, as a share of a first slash's. */
-  windup: 0.55,
+  windup: 0.45,
   /** How far through a recovery the next slash may cut it short. */
   cancel: 0.15,
   damage: [1, 1, 1.15, 1.25, 1.8],
@@ -322,7 +322,7 @@ export const enraged = (f: Fighter) => f.boss && f.hp < f.maxHp / 2;
  * What a thrown shot is: the mage's fire bolt, Vatoctopus's ink, Ahmed's coins, Jim Bittar's
  * beer, Professeur X's stun potion and darts.
  */
-export type BoltKind = 'fire' | 'ink' | 'gold' | 'beer' | 'potion' | 'dart';
+export type BoltKind = 'fire' | 'ink' | 'gold' | 'beer' | 'potion' | 'dart' | 'spark';
 /**
  * Per kind: speed m/s, seconds in flight, damage as a share of the thrower's weapon, hit radius,
  * whether it soaks (slows) whoever it hits, and for a potion how wide it bursts and how long it
@@ -344,6 +344,8 @@ export const BOLTS: Record<BoltKind, BoltSpec> = {
   beer: { speed: 9, life: 1.35, damage: 0.5, radius: 0.75, soaks: true },
   potion: { speed: 7, life: 1.1, damage: 0.3, radius: 0.3, soaks: false, burst: 1.8, stun: 1.5 },
   dart: { speed: 12, life: 1.2, damage: 0.7, radius: 0.18, soaks: false },
+  // Stéphane's riff: a crackling ball of lightning that stuns a moment where it hits.
+  spark: { speed: 10, life: 1.3, damage: 0.9, radius: 0.3, soaks: false, burst: 0.6, stun: 0.6 },
 };
 /** Ink and beer slow whoever they hit: their pace, and for how long. */
 export const SOAK = { pace: 0.6, time: 2.5 };
@@ -375,9 +377,12 @@ export type Move =
   | 'bullet'
   | 'potion'
   | 'darts'
-  | 'tonic';
+  | 'tonic'
+  | 'chord'
+  | 'riff'
+  | 'solo';
 
-export type MoveEffect = 'rave' | 'matrix' | 'tunnel' | 'bullet' | 'tonic';
+export type MoveEffect = 'rave' | 'matrix' | 'tunnel' | 'bullet' | 'tonic' | 'shock';
 
 export interface MoveSpec {
   name: string;
@@ -444,7 +449,7 @@ export const MOVES: Record<Move, MoveSpec> = {
   },
   pull: {
     name: 'Tentacle pull',
-    windup: 0.55,
+    windup: 0.45,
     swing: 0.16,
     recover: 0.5,
     reach: 3.8,
@@ -469,7 +474,8 @@ export const MOVES: Record<Move, MoveSpec> = {
     swing: 0.12,
     recover: 0.4,
     ...HIT,
-    shot: { kind: 'gold', count: 3, spread: 0.3 },
+    // Gold coins, diamonds and precious stones (asked 2026-12-18), five in a fan.
+    shot: { kind: 'gold', count: 5, spread: 0.22 },
     use: [3, 12],
   },
   uppercut: {
@@ -544,7 +550,7 @@ export const MOVES: Record<Move, MoveSpec> = {
   },
   potion: {
     name: 'Stun potion',
-    windup: 0.55,
+    windup: 0.45,
     swing: 0.12,
     recover: 0.4,
     ...HIT,
@@ -569,6 +575,39 @@ export const MOVES: Record<Move, MoveSpec> = {
     effect: 'tonic',
     use: [3, 99],
   },
+  // Stéphane le Malicieux (asked 2026-12-18: a wizard with an electric guitar who electrifies).
+  chord: {
+    name: 'Power chord',
+    windup: 0.8,
+    swing: 0.18,
+    recover: 0.6,
+    reach: 2.8,
+    arc: Math.PI,
+    damage: 1.6,
+    knockback: 1.6,
+    stagger: 0.6,
+    use: [0, 2.2],
+  },
+  riff: {
+    name: 'Lightning riff',
+    windup: 0.5,
+    swing: 0.1,
+    recover: 0.4,
+    ...HIT,
+    shot: { kind: 'spark', count: 1, spread: 0.2 },
+    use: [3, 12],
+  },
+  solo: {
+    name: 'Guitar solo',
+    windup: 0.9,
+    swing: 0.5,
+    recover: 0.5,
+    ...HIT,
+    reach: 4.5,
+    arc: Math.PI,
+    effect: 'shock',
+    use: [0, 4],
+  },
 };
 
 /** Seconds between a boss's special moves (before rage), and between yours. */
@@ -588,6 +627,9 @@ export const EFFECTS = {
   bullet: 1.5,
   tonic: 0.15,
   tonicRange: 4,
+  /** Guitar solo: everyone near is electrified: held still this long, and hurt (never finished). */
+  shock: 1.2,
+  shockDamage: 12,
 };
 
 /** Fire edge (an upgrade): a burn lasts this long. */
@@ -1218,6 +1260,15 @@ export function applyEffect(f: Fighter, effect: MoveEffect, all: Fighter[]): Fig
   } else if (effect === 'bullet') {
     f.untouchable = EFFECTS.bullet;
     f.counter = EFFECTS.bullet + 0.5;
+  } else if (effect === 'shock') {
+    for (const o of foes)
+      if (Math.hypot(o.x - f.x, o.z - f.z) <= MOVES.solo.reach + o.radius + f.radius) {
+        freeze(o, EFFECTS.shock);
+        const damage = Math.min(EFFECTS.shockDamage, Math.max(0, Math.ceil(o.hp) - 1));
+        o.hp -= damage;
+        o.hurt = 0;
+        events.push(ev(o, damage));
+      }
   } else if (effect === 'tonic') {
     for (const o of all)
       if (alive(o) && !hostile(f, o) && Math.hypot(o.x - f.x, o.z - f.z) <= EFFECTS.tonicRange)

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  bossRoster,
   cleanOpponents,
   DEFAULT_OPPONENTS,
   deltaEntry,
@@ -9,13 +8,13 @@ import {
   ENEMY_SIDE,
   enemyAt,
   groupOf,
+  lineupRoster,
   MAX_WAVE_SIZE,
   PLAYER_ID,
   playerEntry,
   TEAM_COLOURS,
   TEAM_NAMES,
   watchRoster,
-  waveBoss,
   waveKinds,
   waveRoster,
   waveScale,
@@ -163,27 +162,25 @@ it('names and colours every team', () => {
   }
 });
 
-describe('Delta Heroes as bosses', () => {
-  it('makes a boss on the Delta team, tougher each time round', () => {
+describe('Delta Heroes in your lineup', () => {
+  it('makes a boss on the Delta team with his own health', () => {
     const k = deltaEntry('krabir');
     expect(k.team).toBe('delta');
     expect(k.boss).toBe(true);
     expect(k.name).toBe('Krabir the Crab Man');
     expect(k.moves?.length).toBe(3);
-    expect(deltaEntry('krabir', 1).hp).toBe(Math.round(k.hp * 1.4));
+    expect(k.hp).toBeGreaterThan(300);
   });
 
-  it('puts a boss at the head of every fifth wave', () => {
-    expect(waveBoss(4)).toBeNull();
-    expect(waveBoss(5)?.id).toBe('krabir');
-    expect(waveBoss(10)?.id).toBe('vatoctopus');
-    const w = waveRoster(5);
-    expect(w[0].id).toBe('boss-krabir');
-    expect(w[0].side).toBe(ENEMY_SIDE);
+  it('never puts a Delta Hero in the waves', () => {
+    for (const n of [1, 5, 10, 15, 20])
+      expect(waveRoster(n).some((e) => e.team === 'delta')).toBe(false);
   });
 
   it('brings Krabir in with three little crabs and one big one', () => {
-    const w = bossRoster('krabir', 0, DEFAULT_OPPONENTS, 5);
+    const w = lineupRoster('krabir');
+    expect(w[0].id).toBe('boss-krabir');
+    expect(w[0].side).toBe(ENEMY_SIDE);
     const crabs = w.filter((e) => e.team === 'crabs');
     expect(crabs.map((e) => e.model.id).sort()).toEqual(['big', 'small', 'small', 'small']);
     const small = crabs.find((e) => e.model.id === 'small');
@@ -194,29 +191,35 @@ describe('Delta Heroes as bosses', () => {
     expect(new Set(w.map((e) => e.id)).size).toBe(w.length);
   });
 
+  it("makes each next opponent's helpers a little tougher", () => {
+    const first = lineupRoster('vatoctopus', 0)[1];
+    const third = lineupRoster('vatoctopus', 2)[1];
+    expect(third.hp).toBeGreaterThan(first.hp);
+    expect(third.id).not.toBe(first.id);
+  });
+
   it('keeps crabs even with every wave kind but one turned off', () => {
-    const w = bossRoster('krabir', 0, { kinds: ['goblins'], bosses: ['krabir'] }, 5);
+    const w = lineupRoster('krabir', 0, { kinds: ['goblins'], lineup: ['krabir'] });
     expect(w.filter((e) => e.team === 'crabs')).toHaveLength(4);
   });
 
   it('swaps helpers of a kind you turned off for one you kept', () => {
-    const w = bossRoster('ahmed', 0, { kinds: ['cacti'], bosses: ['ahmed'] }, 15);
+    const w = lineupRoster('ahmed', 0, { kinds: ['cacti'], lineup: ['ahmed'] });
     expect(w.slice(1).every((e) => e.team === 'cacti')).toBe(true);
   });
 
-  it('fights alone in Fight a boss now', () => {
-    expect(bossRoster('jim')).toHaveLength(1);
-  });
-
-  it('has no boss waves when no bosses are chosen', () => {
-    const w = waveRoster(5, undefined, { kinds: [...ENEMY_GROUPS], bosses: [] });
-    expect(w.some((e) => e.team === 'delta')).toBe(false);
+  it("dresses Ahmed's robots in gold as his royal guard", () => {
+    const w = lineupRoster('ahmed', 0, { kinds: ['robots'], lineup: ['ahmed'] });
+    const guards = w.slice(1);
+    expect(guards.length).toBeGreaterThan(0);
+    expect(guards.every((e) => e.gilded && e.name === 'Royal guard')).toBe(true);
+    expect(lineupRoster('jim', 0, { kinds: ['robots'], lineup: ['jim'] })[1].gilded).toBeFalsy();
   });
 });
 
 describe('choosing opponents', () => {
   it('only brings the kinds you leave on', () => {
-    const opp = { kinds: ['goblins' as const], bosses: [] };
+    const opp = { kinds: ['goblins' as const], lineup: [] };
     for (const n of [1, 3, 6, 9]) {
       const w = waveRoster(n, undefined, opp);
       expect(w.length).toBeGreaterThan(0);
@@ -235,10 +238,13 @@ describe('choosing opponents', () => {
 
   it('cleans what was kept: junk, unknown names, nothing at all', () => {
     expect(cleanOpponents(null)).toEqual(DEFAULT_OPPONENTS);
-    expect(cleanOpponents({ kinds: ['robots', 'dragons'], bosses: ['jim', 'nobody'] })).toEqual({
-      kinds: ['robots'],
-      bosses: ['jim'],
-    });
-    expect(cleanOpponents({ kinds: [], bosses: [] }).kinds).toEqual(ENEMY_GROUPS);
+    expect(
+      cleanOpponents({ kinds: ['robots', 'dragons'], lineup: ['jim', 'nobody', 'krabir', 'jim'] }),
+    ).toEqual({ kinds: ['robots'], lineup: ['jim', 'krabir'] });
+    expect(cleanOpponents({ kinds: [], lineup: [] })).toEqual({ kinds: ENEMY_GROUPS, lineup: [] });
+  });
+
+  it('reads an older save that called the lineup bosses', () => {
+    expect(cleanOpponents({ kinds: ['goblins'], bosses: ['ahmed'] }).lineup).toEqual(['ahmed']);
   });
 });
