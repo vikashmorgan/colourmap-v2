@@ -175,7 +175,14 @@ interface Place {
 /** What the road's shadow needs: the sun. */
 export interface FijiPlace {
   sunAz: number;
+  /** The chunk is on the island's ground: its rails are a low dark stone kerb carrying the fire
+   * barrier (components/drive/track-view.ts `islandFire`), not glass. */
+  land?: boolean;
 }
+
+/** The island's kerb under the fire barrier (2026-12-18: "make the barrier a fire barrier on the
+ * island"): how high it stands (m), and its colour, a scorched basalt. */
+export const KERB = { H: 0.45, COLOUR: lin(0.05, 0.035, 0.03) };
 
 /** One island, its palms and its lagoon, as a group centred on the island (place it at
  * (isle.x - ox, 0, -(isle.y - oy))). */
@@ -353,6 +360,19 @@ export function fijiChunk(
         L(s, ua, -FIJI_DECK.THICK),
         EDGE,
       );
+      if (place?.land) {
+        // On the island: a low scorched stone kerb, its top and its face to the road; the fire
+        // barrier burns along it.
+        solid.quad(L(s, ua), L(sb, ub), L(sb, ub, KERB.H), L(s, ua, KERB.H), KERB.COLOUR);
+        solid.quad(
+          L(s, ua, KERB.H),
+          L(sb, ub, KERB.H),
+          L(sb, ub + side * 0.5, KERB.H),
+          L(s, ua + side * 0.5, KERB.H),
+          KERB.COLOUR,
+        );
+        continue;
+      }
       // The glass pane, and the lit rail along its top.
       glass.quad(L(s, ua), L(sb, ub), L(sb, ub, FIJI_DECK.RAIL), L(s, ua, FIJI_DECK.RAIL), PANE);
       glow.quad(

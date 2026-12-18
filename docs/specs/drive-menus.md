@@ -287,11 +287,11 @@ category in itself." Built in `components/drive/DriveMenu.tsx`; replaces the men
 
   - **Tracks**: the nine worlds with their keys (the current one lit), and "Track ring ›".
 
-  - **Garage**: Vehicle (car or hover ship, for this world), then Body for the car or Reactors,
+  - **Garage**: Vehicle (car or hover ship, the same ride on every track: 2026-12-18, "I changed car but didn't see new ride" after switching tracks), then Body for the car or Reactors,
 
     Cockpit and Core for the ship, Colour (the hulls, with a colour picker under Paint), Fire and
 
-    Flames, and "Full garage ›" to the Garage page. Choosing Garage puts your ride big on the
+    Flames, and "Full garage ›" to the Garage page (not on the game's own site, /play and colour-drive.vercel.app, which has no Garage page: every path there is the game). Choosing Garage puts your ride big on the
 
     Garage's turntable, on Mars (components/garage/scene.ts), filling the screen beside the sheet:
 

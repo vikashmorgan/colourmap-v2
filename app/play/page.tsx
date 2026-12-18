@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function PlayPage() {
-  return <DriveGame />;
+  return <DriveGame standalone />;
 }
