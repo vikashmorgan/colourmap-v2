@@ -110,7 +110,8 @@ const CHARGE_DOT: Record<WeaponId, string> = {
   laser: 'rgba(255,110,90,0.85)',
 };
 
-export default function DriveGame() {
+/** `standalone`: the game on its own site (app/play), with no links out to the rest of the app. */
+export default function DriveGame({ standalone = false }: { standalone?: boolean } = {}) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<DriveEngine | null>(null);
@@ -1027,6 +1028,7 @@ export default function DriveGame() {
           tab={tab}
           onTab={chooseTab}
           onChange={changeDesign}
+          standalone={standalone}
           onWorld={chooseWorld}
           onRing={() => {
             setPanel(false);

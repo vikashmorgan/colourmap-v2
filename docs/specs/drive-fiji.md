@@ -160,6 +160,11 @@ Each step is a PR with its lap test and a look in the browser.
      out of the water (8.64 km), packed earth (8.88), the jungle's darker earth (9.48 to 10.44),
      sand again to the lava jump, now at 10.97 km; ruts where the wheels run, each surface blending
      into the next. A land chunk is drawn solid, without the glowing lane lines.
+     **The fire barrier** (2026-12-18: "more fires on the side or make the barrier a fire barrier on
+     the island"): on a land chunk the glass rails give way to a low scorched stone kerb each side
+     (0.45 m, components/drive/fiji-view.ts `KERB`), and a hedge of flame burns all along it, a
+     burner every 3 m, about 3.6 m high, always alight and standing up higher as you pass
+     (track-view.ts `FIRE_WALL`, `islandFire`).
    - The volcano: the spiral is a helix, three turns over 2,625 m (radius 135 m) from 11.35 km,
      climbing 54 m steadily round them (`climb`, with the waves stilled), so each loop runs at
      least 15 m over the last, then back down over 700 m (`descent`). The cone is bigger to hold
