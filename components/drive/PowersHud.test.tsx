@@ -135,6 +135,15 @@ describe('PowersHud on a phone (2026-12-17: "make game easy for phone users")', 
     expect(steer).not.toHaveBeenCalled();
   });
 
+  it('opens the tree at the side, not over the middle of the road (2026-12-18)', () => {
+    render(<PowerTree loadout={START_LOADOUT} />);
+    const tree = screen.getByTestId('drive-power-tree').style;
+    expect(tree.right).toBe('0px');
+    expect(tree.top).toBe('0px');
+    expect(tree.bottom).toBe('0px');
+    expect(tree.left).toBe('');
+  });
+
   it('knows a touch screen from its coarse pointer, and follows a change', () => {
     let listener: ((e: { matches: boolean }) => void) | undefined;
     const mm = vi.fn(() => ({

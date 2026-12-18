@@ -10,8 +10,9 @@
  *   screen should have some darker brown blur on edges rounded. like old photographs").
  * - Old film (Mars, through the fire tunnels): sepia, beige highlights, a little contrast and a
  *   gentle grain that drifts slowly, never flickers.
- * - The water city's Mist (lib/art/water-look.ts): near monochrome, one warm tone from dark sepia to
- *   cream; only the hottest coloured lights (the ship's thrusters, a gate burning) keep their colour.
+ * - The water city's graded look (lib/art/water-look.ts): Vintage black and white with a soft grain,
+ *   or Mist's one warm tone from dark sepia to amber; the hottest coloured lights (the ship's
+ *   thrusters, a gate burning) keep some of their colour.
  * - The old-TV glitch near the radioactive lakes: soft scan lines and a slow sideways drift of
  *   bands, growing with the radiation; every motion under 1 Hz.
  *
@@ -20,7 +21,7 @@
 
 import * as THREE from 'three';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { MIST } from '@/lib/art/water-look';
+import { type Grade, VINTAGE } from '@/lib/art/water-look';
 
 export interface VintageLevels {
   /** Mars's brown rounded edges (0 elsewhere). */
@@ -33,8 +34,10 @@ export interface VintageLevels {
   g: number;
   /** The lens in a turn, signed with it (+ left; lib/art/g-force.ts `lensBlur`). */
   lens?: number;
-  /** The water city's Mist, 0 off to 1 full (lib/art/water-look.ts `mistLevel`). */
+  /** The water city's graded look, 0 off to 1 full (lib/art/water-look.ts `mistLevel`). */
   mist?: number;
+  /** Which graded look (Vintage when left out). */
+  grade?: Grade;
 }
 
 const FRAGMENT = /* glsl */ `
@@ -50,6 +53,8 @@ uniform float uMist;
 uniform vec3 uMistShadow;
 uniform vec3 uMistLight;
 uniform float uMistKeep;
+uniform float uMistHot;
+uniform float uMistGrain;
 varying vec2 vUv;
 
 float hash(vec2 p) {
@@ -121,8 +126,9 @@ void main() {
     col = mix(col, sep * (1.0 + grain), uSepia);
   }
 
-  // Mist: one warm tone, dark sepia to cream, a breath of the colour kept; the hottest coloured
-  // lights (thrusters, a burning gate) keep theirs, so the ship still reads as itself.
+  // The graded look: one tone from shadow to light (silver for Vintage, warm amber for Mist), a
+  // breath of the colour kept; the hottest coloured lights (thrusters, a burning gate) keep some of
+  // theirs, so the ship still reads as itself; Vintage adds a soft grain that steps slowly.
   if (uMist > 0.001) {
     float l = dot(col, vec3(0.299, 0.587, 0.114));
     float k = 1.0 - exp(-1.6 * l);
@@ -131,7 +137,11 @@ void main() {
     float hi = max(col.r, max(col.g, col.b));
     float sat = hi > 0.0 ? (hi - min(col.r, min(col.g, col.b))) / hi : 0.0;
     float hot = smoothstep(0.45, 0.8, sat) * smoothstep(0.75, 1.5, hi);
-    float keep = mix(uMistKeep, 1.0, hot);
+    float keep = mix(uMistKeep, uMistHot, hot);
+    if (uMistGrain > 0.0) {
+      vec2 gp = floor(vUv * uRes / 1.5) + floor(vec2(uTime * 2.0, uTime * 1.3)) * 17.0;
+      tone *= 1.0 + (hash(gp) - 0.5) * uMistGrain;
+    }
     col = mix(col, mix(tone, col, keep), uMist);
   }
 
@@ -159,9 +169,11 @@ export function makeVintagePass(): ShaderPass & {
       uG: { value: 0 },
       uLens: { value: 0 },
       uMist: { value: 0 },
-      uMistShadow: { value: new THREE.Vector3(...MIST.SHADOW) },
-      uMistLight: { value: new THREE.Vector3(...MIST.LIGHT) },
-      uMistKeep: { value: MIST.KEEP },
+      uMistShadow: { value: new THREE.Vector3(...VINTAGE.SHADOW) },
+      uMistLight: { value: new THREE.Vector3(...VINTAGE.LIGHT) },
+      uMistKeep: { value: VINTAGE.KEEP },
+      uMistHot: { value: VINTAGE.HOT },
+      uMistGrain: { value: VINTAGE.GRAIN },
     },
     vertexShader: `
     varying vec2 vUv;
@@ -179,6 +191,12 @@ export function makeVintagePass(): ShaderPass & {
     u.uG.value = l.g;
     u.uLens.value = l.lens ?? 0;
     u.uMist.value = l.mist ?? 0;
+    const g = l.grade ?? VINTAGE;
+    (u.uMistShadow.value as THREE.Vector3).set(...g.SHADOW);
+    (u.uMistLight.value as THREE.Vector3).set(...g.LIGHT);
+    u.uMistKeep.value = g.KEEP;
+    u.uMistHot.value = g.HOT;
+    u.uMistGrain.value = g.GRAIN;
     u.uTime.value = t;
     (u.uRes.value as THREE.Vector2).set(w, h);
     pass.enabled =

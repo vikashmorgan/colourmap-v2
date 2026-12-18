@@ -2,8 +2,10 @@
 
 /**
  * The design space's controls (docs/specs/drive-tracks.md, "Design space"), over the track as the
- * autopilot drives it: what is showing, a map of every cell (right = category, up = variation),
- * the picks to build. Arrows move, Space picks, Esc goes back to the tracks; swipe on a phone.
+ * autopilot drives it, kept clear of the road (2026-12-18, on a phone on its side: "that whole menu
+ * not good"): what is showing, small, top left; one slim bar along the bottom with the arrows, the
+ * pick, the picks and the way back; the map of every cell (right = category, up = variation) only
+ * when asked for. Arrows move, Space picks, M the map, Esc goes back to the tracks; swipe on a phone.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -42,6 +44,18 @@ function write(key: string, v: unknown) {
   }
 }
 
+/** A phone on its side: the note under the design's name is left out. */
+function useShortScreen(): boolean {
+  const [short, setShort] = useState(false);
+  useEffect(() => {
+    const measure = () => setShort(window.innerHeight < 520);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  return short;
+}
+
 export interface DesignHudProps {
   trackName: string;
   /** The world it opens on (Chinatown and the Neon District open on their own category). */
@@ -56,6 +70,8 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
   const [picks, setPicks] = useState<string[]>(() => safePicks(read(PICKS_KEY)));
   const [list, setList] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [map, setMap] = useState(false);
+  const short = useShortScreen();
   const listRef = useRef<HTMLUListElement | null>(null);
 
   useEffect(() => {
@@ -91,7 +107,8 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
       } else if (e.key === ' ') {
         e.preventDefault();
         togglePick();
-      } else if (e.key === 'Escape') onClose();
+      } else if (e.key === 'm' || e.key === 'M') setMap((m) => !m);
+      else if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
@@ -132,12 +149,13 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
     borderRadius: 6,
     padding: '6px 10px',
     cursor: 'pointer',
+    whiteSpace: 'nowrap',
   } as const;
   const panel = {
     background: 'rgba(10,8,12,0.66)',
     border: `1px solid ${GOLD}40`,
     borderRadius: 10,
-    padding: 12,
+    padding: 10,
     backdropFilter: 'blur(6px)',
     pointerEvents: 'auto',
   } as const;
@@ -165,11 +183,11 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
       <div
         style={{
           position: 'absolute',
-          top: 18,
+          top: 14,
           left: 'max(16px, 4vw)',
-          maxWidth: 'min(460px, 90vw)',
+          maxWidth: 'min(380px, 46vw)',
           display: 'grid',
-          gap: 6,
+          gap: 4,
         }}
       >
         <div
@@ -178,7 +196,7 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
             fontSize: 10,
             letterSpacing: '0.18em',
             textTransform: 'uppercase',
-            color: `${quiet}0.55)`,
+            color: `${quiet}0.5)`,
           }}
         >
           {trackName} · design space
@@ -186,32 +204,22 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
         <div
           style={{
             fontFamily: serif,
-            fontSize: 'clamp(22px, 3.2vw, 32px)',
+            fontSize: short ? 20 : 'clamp(22px, 3vw, 28px)',
             color: GOLD,
             letterSpacing: '0.04em',
           }}
         >
           {cat.name}
         </div>
-        <div style={{ fontFamily: serif, fontSize: 18, color: `${quiet}0.92)` }}>
+        <div style={{ fontFamily: serif, fontSize: 16, color: `${quiet}0.92)` }}>
           {v.name}
           <span style={{ fontFamily: mono, fontSize: 11, color: `${quiet}0.45)`, marginLeft: 10 }}>
             {pos.v + 1} / {cat.vars.length}
           </span>
         </div>
-        <div style={{ fontSize: 13.5, lineHeight: 1.45, color: `${quiet}0.6)` }}>{v.note}</div>
-        <div
-          style={{
-            fontFamily: mono,
-            fontSize: 11,
-            color: `${quiet}0.45)`,
-            display: 'flex',
-            gap: 14,
-          }}
-        >
-          <span>← {CATEGORIES[(pos.cat - 1 + n) % n].name}</span>
-          <span style={{ color: `${quiet}0.8)` }}>{CATEGORIES[(pos.cat + 1) % n].name} →</span>
-        </div>
+        {!short && (
+          <div style={{ fontSize: 13, lineHeight: 1.45, color: `${quiet}0.6)` }}>{v.note}</div>
+        )}
       </div>
 
       {list && (
@@ -220,8 +228,8 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
             ...panel,
             position: 'absolute',
             left: 'max(16px, 4vw)',
-            bottom: 18,
-            width: 'min(320px, 90vw)',
+            bottom: 68,
+            width: 'min(320px, 60vw)',
             display: 'grid',
             gap: 8,
           }}
@@ -270,105 +278,120 @@ export default function DesignHud({ trackName, world = '', onShow, onClose }: De
         </div>
       )}
 
+      {map && (
+        <div
+          data-testid="design-map"
+          style={{
+            ...panel,
+            position: 'absolute',
+            right: 'max(16px, 4vw)',
+            bottom: 68,
+            display: 'grid',
+            gap: 8,
+          }}
+        >
+          <div
+            style={{
+              fontFamily: mono,
+              fontSize: 10,
+              color: `${quiet}0.5)`,
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <span>↑ variation</span>
+            <span>category →</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, auto)`, gap: 3 }}>
+            {Array.from({ length: rows }, (_, ri) => rows - 1 - ri).flatMap((r) =>
+              CATEGORIES.map((c, ci) => {
+                if (r >= c.vars.length) return <span key={`${ci}-${r}`} />;
+                const on = ci === pos.cat && r === pos.v;
+                const pk = picks.includes(pickKey({ cat: ci, v: r }));
+                const label = pickKey({ cat: ci, v: r });
+                return (
+                  <button
+                    key={`${ci}-${r}`}
+                    type="button"
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={on}
+                    onClick={() => setPos({ cat: ci, v: r })}
+                    style={{
+                      width: 14,
+                      height: 10,
+                      padding: 0,
+                      borderRadius: 2,
+                      cursor: 'pointer',
+                      border: `1px solid ${on ? GOLD : `${GOLD}55`}`,
+                      background: on ? GOLD : 'transparent',
+                      boxShadow: pk
+                        ? `inset 0 0 0 2px ${on ? '#0a080c' : `${quiet}0.85)`}`
+                        : 'none',
+                    }}
+                  />
+                );
+              }),
+            )}
+          </div>
+        </div>
+      )}
+
       <div
+        data-testid="design-bar"
         style={{
           ...panel,
           position: 'absolute',
-          right: 'max(16px, 4vw)',
-          bottom: 18,
-          display: 'grid',
-          gap: 10,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          bottom: 12,
+          maxWidth: 'calc(100vw - 32px)',
+          padding: 6,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          overflowX: 'auto',
         }}
       >
-        <div
+        <button type="button" style={key} aria-label="Previous category" onClick={() => go(-1, 0)}>
+          ←
+        </button>
+        <button type="button" style={key} aria-label="Previous variation" onClick={() => go(0, -1)}>
+          ↓
+        </button>
+        <button type="button" style={key} aria-label="Next variation" onClick={() => go(0, 1)}>
+          ↑
+        </button>
+        <button type="button" style={key} aria-label="Next category" onClick={() => go(1, 0)}>
+          →
+        </button>
+        <span style={{ width: 1, alignSelf: 'stretch', background: `${GOLD}33` }} />
+        <button
+          type="button"
           style={{
-            fontFamily: mono,
-            fontSize: 10,
-            color: `${quiet}0.5)`,
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
+            ...key,
+            color: picked ? GOLD : key.color,
+            borderColor: picked ? GOLD : `${GOLD}55`,
           }}
+          onClick={togglePick}
         >
-          <span>↑ variation</span>
-          <span>category →</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, auto)`, gap: 4 }}>
-          {Array.from({ length: rows }, (_, ri) => rows - 1 - ri).flatMap((r) =>
-            CATEGORIES.map((c, ci) => {
-              if (r >= c.vars.length) return <span key={`${ci}-${r}`} />;
-              const on = ci === pos.cat && r === pos.v;
-              const pk = picks.includes(pickKey({ cat: ci, v: r }));
-              const label = pickKey({ cat: ci, v: r });
-              return (
-                <button
-                  key={`${ci}-${r}`}
-                  type="button"
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={on}
-                  onClick={() => setPos({ cat: ci, v: r })}
-                  style={{
-                    width: 18,
-                    height: 14,
-                    padding: 0,
-                    borderRadius: 3,
-                    cursor: 'pointer',
-                    border: `1px solid ${on ? GOLD : `${GOLD}55`}`,
-                    background: on ? GOLD : 'transparent',
-                    boxShadow: pk ? `inset 0 0 0 3px ${on ? '#0a080c' : `${quiet}0.85)`}` : 'none',
-                  }}
-                />
-              );
-            }),
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button
-            type="button"
-            style={key}
-            aria-label="Previous category"
-            onClick={() => go(-1, 0)}
-          >
-            ←
-          </button>
-          <button type="button" style={key} aria-label="Next variation" onClick={() => go(0, 1)}>
-            ↑
-          </button>
-          <button
-            type="button"
-            style={key}
-            aria-label="Previous variation"
-            onClick={() => go(0, -1)}
-          >
-            ↓
-          </button>
-          <button type="button" style={key} aria-label="Next category" onClick={() => go(1, 0)}>
-            →
-          </button>
-        </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            style={{
-              ...key,
-              color: picked ? GOLD : key.color,
-              borderColor: picked ? GOLD : `${GOLD}55`,
-            }}
-            onClick={togglePick}
-          >
-            {picked ? '★ Picked' : '☆ Pick'}
-          </button>
-          <button type="button" style={key} onClick={() => setList((l) => !l)}>
-            {picks.length ? `Picks (${picks.length})` : 'Picks'}
-          </button>
-          <button type="button" style={key} onClick={onClose}>
-            Tracks
-          </button>
-        </div>
-        <div style={{ fontFamily: mono, fontSize: 10, color: `${quiet}0.35)` }}>
-          arrows move · space picks · esc tracks
-        </div>
+          {picked ? '★ Picked' : '☆ Pick'}
+        </button>
+        <button type="button" style={key} onClick={() => setList((l) => !l)}>
+          {picks.length ? `Picks (${picks.length})` : 'Picks'}
+        </button>
+        <button
+          type="button"
+          style={{ ...key, color: map ? GOLD : key.color }}
+          aria-pressed={map}
+          onClick={() => setMap((m) => !m)}
+        >
+          Map
+        </button>
+        <button type="button" style={key} onClick={onClose}>
+          Tracks
+        </button>
       </div>
     </div>
   );

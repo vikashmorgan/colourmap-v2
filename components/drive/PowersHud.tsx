@@ -4,8 +4,9 @@
  * Drive: the ship's powers on screen (docs/specs/drive-powers.md, "HUD"). Lower left: the school
  * (tap to switch, or T), the energy bar in its colour, the three power buttons with their key and
  * rank pips (dim while cooling or short of energy, lit while their effect holds), and "Tree" (P).
- * The tree: the three schools side by side, each power's ranks, the school's level and XP, and its
- * points to spend on the next rank.
+ * The tree: a panel down the right side (2026-12-18: "new powers open box in middle should be side"),
+ * so the drive stays in view; the three schools one under the other, each power's ranks, the
+ * school's level and XP, and its points to spend on the next rank.
  */
 
 import { useEffect, useState } from 'react';
@@ -458,27 +459,21 @@ export function PowerTree({ loadout, onRaise, onClose, touch }: PowerTreeProps) 
       onPointerDown={(e) => e.stopPropagation()}
       style={{
         position: 'absolute',
-        inset: 0,
-        display: 'grid',
-        placeItems: 'center',
-        background: 'rgba(20,12,10,0.55)',
+        top: 0,
+        right: 0,
+        bottom: 0,
+        width: 'min(380px, 88vw)',
         fontFamily: font,
         color: cream,
         zIndex: 20,
         overflowY: 'auto',
-        padding: 16,
+        background: 'rgba(32,20,16,0.92)',
+        borderLeft: '1px solid rgba(196,160,96,0.5)',
+        boxShadow: '-12px 0 32px rgba(20,12,10,0.45)',
+        backdropFilter: 'blur(6px)',
       }}
     >
-      <div
-        style={{
-          background: 'rgba(32,20,16,0.94)',
-          border: '1px solid rgba(196,160,96,0.5)',
-          borderRadius: 16,
-          padding: 24,
-          maxWidth: 880,
-          width: '100%',
-        }}
-      >
+      <div style={{ padding: 16 }}>
         <div
           style={{
             display: 'flex',
@@ -508,8 +503,8 @@ export function PowerTree({ loadout, onRaise, onClose, touch }: PowerTreeProps) 
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: 16,
+            gridTemplateColumns: '1fr',
+            gap: 12,
           }}
         >
           {SCHOOLS.map((s) => {
