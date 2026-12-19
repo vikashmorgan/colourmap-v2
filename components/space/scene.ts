@@ -1,0 +1,619 @@
+/**
+ * The space battle's scene (docs/specs/drive-space.md): draws the battle that lib/art/space.ts
+ * moves. The sky, field, satellites, station and motherships are components/space/props.ts, the
+ * fighters components/space/fighters.ts. The chase camera sits behind your ship; the lock marker is
+ * a DOM element this scene moves over the locked pirate.
+ */
+
+import * as THREE from 'three';
+import { glowSprite } from '@/components/drive/vehicles';
+import type { ShipParts } from '@/lib/art/drive-design';
+import {
+  type Battle,
+  type BattleSetup,
+  BOOST,
+  CRUISE,
+  type Craft,
+  craftName,
+  dist,
+  forwardOf,
+  IDLE_PAD,
+  newBattle,
+  nextLock,
+  type Pad,
+  type Phase,
+  playerOf,
+  setLockOn,
+  step,
+  type Vec3,
+} from '@/lib/art/space';
+import {
+  DEFAULT_SPACE_DESIGN,
+  type SpaceCategoryId,
+  type SpaceDesign,
+} from '@/lib/art/space-design';
+import { buildFighter, type FighterView } from './fighters';
+import {
+  farSun,
+  JUPITER_DIR,
+  mothership,
+  planet,
+  portal,
+  type RockField,
+  rockField,
+  SKY,
+  SUN_DIR,
+  satellite,
+  spaceEnv,
+  starfield,
+  station,
+  turnPortal,
+} from './props';
+
+export interface SpaceStatus {
+  hp: number;
+  kills: number;
+  phase: Phase;
+  lockOn: boolean;
+  allies: number;
+  pirates: number;
+  /** The two motherships' hulls, 0..1. */
+  ember: number;
+  raider: number;
+}
+
+export interface LockMark {
+  visible: boolean;
+  x: number;
+  y: number;
+  name: string;
+  /** Metres to the target, and its hull 0..1. */
+  range: number;
+  hull: number;
+}
+
+/** Where the satellites drift. */
+export const SATELLITES: Vec3[] = [
+  [420, 160, -300],
+  [-520, -90, -420],
+  [640, 40, 380],
+  [-300, 240, 520],
+  [120, -220, 60],
+];
+export const STATION_AT: Vec3 = [-1050, 260, 120];
+/** The portal, off to one side of the field, facing across the battle. */
+export const PORTAL_AT: Vec3 = [900, -60, 200];
+/** The Warm haze sky's colour: a deep sepia. */
+export const HAZE_SKY = '#1e140c';
+/** The design space's turntable for ships: above the field, clear of everything. */
+export const SHOWROOM: Vec3 = [0, 420, -500];
+
+/** The camera behind and over your ship (metres), and how wide it sees in portrait or landscape. */
+export const CHASE = { back: 15, up: 4.6, ahead: 40 };
+export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
+
+const BOLT_POOL = 240;
+const BOOM_POOL = 48;
+
+interface Boom {
+  sprites: THREE.Sprite[];
+  age: number;
+  life: number;
+  size: number;
+}
+
+export class SpaceScene {
+  battle: Battle;
+  pad: Pad = { ...IDLE_PAD };
+  onStatus: (s: SpaceStatus) => void = () => {};
+  onMark: (m: LockMark) => void = () => {};
+
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
+  private env: THREE.Texture | null = null;
+  private views = new Map<number, FighterView>();
+  private motherships: THREE.Group[] = [];
+  private rocks!: RockField;
+  private sats: THREE.Group[] = [];
+  private station!: THREE.Group;
+  private portal!: THREE.Group;
+  private planet!: THREE.Group;
+  private haze: THREE.Sprite;
+  private design: SpaceDesign;
+  /** The design space's category being shown (the battle waits), or null in the fight. */
+  private showing: SpaceCategoryId | null = null;
+  private bolts: [THREE.InstancedMesh, THREE.InstancedMesh];
+  private booms: Boom[] = [];
+  private raf = 0;
+  private last = 0;
+  private t = 0;
+  private statusAt = 0;
+  private camPos = new THREE.Vector3();
+  private camLook = new THREE.Vector3();
+  private width = 1;
+  private height = 1;
+  private parts: Partial<ShipParts> | undefined;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: {
+      autoplay?: boolean;
+      parts?: Partial<ShipParts>;
+      seed?: number;
+      design?: SpaceDesign;
+    } = {},
+  ) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.1;
+    this.renderer = r;
+    this.parts = opts.parts;
+    this.design = opts.design ?? DEFAULT_SPACE_DESIGN;
+    this.env = spaceEnv(r);
+    this.scene.background = new THREE.Color(SKY);
+    this.scene.fog = new THREE.FogExp2(SKY, 0.00028);
+    this.scene.environment = this.env;
+
+    const sun = new THREE.DirectionalLight('#ffd8b0', 2.4);
+    sun.position.copy(SUN_DIR).multiplyScalar(100);
+    this.scene.add(sun);
+    this.scene.add(new THREE.HemisphereLight('#4a3c30', '#0a0806', 0.5));
+    this.scene.add(starfield());
+    this.scene.add(farSun());
+    // A broad warm haze round the battle, stronger under the Warm haze sky.
+    this.haze = glowSprite('#7a4a28', 6000, 0);
+    (this.haze.material as THREE.SpriteMaterial).fog = false;
+    this.haze.position.copy(SUN_DIR).multiplyScalar(3000);
+    this.scene.add(this.haze);
+
+    for (const at of SATELLITES) {
+      const s = satellite();
+      s.position.set(...at);
+      s.rotation.set(at[0] * 0.01, at[1] * 0.01, 0);
+      this.scene.add(s);
+      this.sats.push(s);
+    }
+    this.battle = newBattle(opts.seed, setupOf(this.design));
+    this.buildProps();
+
+    const boltGeo = new THREE.BoxGeometry(0.22, 0.22, 10);
+    const boltMat = (c: string) =>
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(c).multiplyScalar(2),
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      });
+    this.bolts = [
+      new THREE.InstancedMesh(boltGeo, boltMat('#ffb070'), BOLT_POOL),
+      new THREE.InstancedMesh(boltGeo, boltMat('#ff3a20'), BOLT_POOL),
+    ];
+    for (const b of this.bolts) {
+      b.frustumCulled = false;
+      b.count = 0;
+      this.scene.add(b);
+    }
+    for (let i = 0; i < BOOM_POOL; i++) {
+      const sprites = [
+        glowSprite('#ffe0b0', 1, 0),
+        glowSprite('#ff7a30', 1, 0),
+        glowSprite('#ff4a20', 1, 0),
+      ];
+      for (const s of sprites) {
+        s.visible = false;
+        this.scene.add(s);
+      }
+      this.booms.push({ sprites, age: 1, life: 1, size: 1 });
+    }
+
+    this.buildFighters();
+    this.snapCamera();
+    this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
+    if (opts.autoplay !== false) this.start();
+  }
+
+  private buildFighters() {
+    for (const v of this.views.values()) {
+      this.scene.remove(v.group);
+      v.dispose();
+    }
+    this.views.clear();
+    for (const c of this.battle.crafts) {
+      const garage = c.player && this.design.ship === 'garage';
+      const v = buildFighter(c.kind, this.env, garage ? this.parts : undefined);
+      this.scene.add(v.group);
+      this.views.set(c.id, v);
+    }
+  }
+
+  /** The props the design space changes: station, portal, planet, motherships, rocks, sky. */
+  private buildProps() {
+    const d = this.design;
+    for (const g of [this.station, this.portal, this.planet, ...this.motherships]) {
+      if (g) {
+        this.scene.remove(g);
+        disposeTree(g);
+      }
+    }
+    if (this.rocks) {
+      this.scene.remove(this.rocks.group);
+      this.rocks.dispose();
+    }
+    this.rocks = rockField(this.battle.rocks);
+    this.scene.add(this.rocks.group);
+    this.station = station(d.station);
+    // Two UFO Classic saucers docked at the station (asked 2026-12-19: "the saucer, the flying
+    // UFO, as a classic one to have in the space stations").
+    for (const z of [-1, 1]) {
+      const saucer = buildFighter('saucer', this.env);
+      saucer.group.scale.setScalar(2.4);
+      // On the hub's two ends, standing off them like ships at a dock.
+      saucer.group.position.set(0, 0, z * (this.station.userData.hub / 2 + 9));
+      saucer.group.rotation.x = Math.PI / 2;
+      this.station.add(saucer.group);
+    }
+    this.station.position.set(...STATION_AT);
+    this.station.rotation.y = 0.9;
+    this.scene.add(this.station);
+    this.portal = portal(d.portal);
+    this.portal.position.set(...PORTAL_AT);
+    this.portal.rotation.y = -1.1;
+    this.scene.add(this.portal);
+    this.planet = planet(d.planet);
+    this.scene.add(this.planet);
+    this.motherships = this.battle.motherships.map((m) => {
+      const g = mothership(m.side, this.env, d.motherships);
+      g.position.set(...m.pos);
+      g.rotation.y = m.yaw;
+      this.scene.add(g);
+      return g;
+    });
+    const haze = d.sky === 'haze';
+    (this.scene.fog as THREE.FogExp2).density = haze ? 0.0006 : 0.00028;
+    (this.scene.fog as THREE.FogExp2).color.set(haze ? HAZE_SKY : SKY);
+    (this.scene.background as THREE.Color).set(haze ? HAZE_SKY : SKY);
+    (this.haze.material as THREE.SpriteMaterial).opacity = haze ? 0.5 : 0.06;
+  }
+
+  /** Takes a new design: the props are rebuilt and the battle starts over with it. */
+  setDesign(d: SpaceDesign) {
+    this.design = d;
+    const lockOn = this.battle.lockOn;
+    this.battle = newBattle(undefined, setupOf(d));
+    setLockOn(this.battle, lockOn);
+    this.buildProps();
+    this.buildFighters();
+    if (!this.showing) this.snapCamera();
+    this.sendStatus(true);
+  }
+
+  /** Shows one category's element up close while the battle waits; null goes back to the fight. */
+  show(cat: SpaceCategoryId | null) {
+    this.showing = cat;
+    if (!cat) this.snapCamera();
+  }
+
+  /** The ships the design space shows on its turntable for a category (none for the rest). */
+  showroomCrafts(cat: SpaceCategoryId): Craft[] {
+    const b = this.battle;
+    if (cat === 'ship') return [playerOf(b)];
+    if (cat === 'wingmen')
+      return b.crafts.filter((c) => c.side === 'ember' && !c.player).slice(0, 1);
+    if (cat !== 'pirates') return [];
+    const g = b.crafts.find((c) => c.kind === 'gunship');
+    const s = b.crafts.find((c) => c.kind === 'sputnik');
+    return [g, s].filter((c): c is Craft => !!c);
+  }
+
+  /** Where the camera looks at the element shown, and how far off it circles (0: it stays put). */
+  showcase(cat: SpaceCategoryId): { at: THREE.Vector3; d: number; face?: number } {
+    const b = this.battle;
+    const v = (p: Vec3) => new THREE.Vector3(...p);
+    switch (cat) {
+      case 'ship':
+      case 'wingmen':
+      case 'pirates':
+        return { at: v(SHOWROOM), d: 0 };
+      case 'motherships':
+        return { at: v(b.motherships[1].pos), d: 460, face: Math.PI - 0.6 };
+      case 'station':
+        return { at: v(STATION_AT), d: 330, face: this.station.rotation.y };
+      case 'portal':
+        return { at: v(PORTAL_AT), d: 250, face: this.portal.rotation.y };
+      case 'rocks': {
+        const big = b.rocks.reduce((a, r) => (r.r > a.r ? r : a), b.rocks[0]);
+        return { at: v(big ? big.pos : [0, 0, 0]), d: big ? big.r * 5 : 300 };
+      }
+      default:
+        // The planet and the sky: the whole scene from behind your carrier.
+        return {
+          at: this.planet.position.clone().multiplyScalar(cat === 'planet' ? 1 : 0.15),
+          d: 0,
+        };
+    }
+  }
+
+  private showcaseCamera() {
+    if (!this.showing) return;
+    const { at, d, face } = this.showcase(this.showing);
+    const ships = this.showroomCrafts(this.showing);
+    if (ships.length > 0) {
+      // A turntable above the field, Jupiter behind it.
+      ships.forEach((c, i) => {
+        const g = this.views.get(c.id)?.group;
+        if (!g) return;
+        g.visible = true;
+        g.position.copy(at).add(new THREE.Vector3((i - (ships.length - 1) / 2) * 9, 0, 0));
+        g.rotation.set(-0.1, this.t * 0.5, 0, 'YXZ');
+      });
+      this.camera.position
+        .copy(at)
+        .addScaledVector(JUPITER_DIR, -(ships.length > 1 ? 22 : 15))
+        .add(new THREE.Vector3(0, 3.5, 0));
+    } else if (d === 0) {
+      this.camera.position.set(-500, 260, -1350);
+    } else {
+      // Sway round the side it faces, or circle all the way round.
+      const a = face === undefined ? this.t * 0.25 : face + Math.sin(this.t * 0.3) * 0.6;
+      this.camera.position.set(at.x + Math.sin(a) * d, at.y + d * 0.3, at.z + Math.cos(a) * d);
+    }
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(at);
+  }
+
+  /** Starts the battle over. */
+  reset() {
+    const lockOn = this.battle.lockOn;
+    this.battle = newBattle(undefined, setupOf(this.design));
+    setLockOn(this.battle, lockOn);
+    this.pad = { ...IDLE_PAD };
+    this.buildFighters();
+    for (const b of this.booms) {
+      b.age = b.life;
+      for (const s of b.sprites) s.visible = false;
+    }
+    this.snapCamera();
+    this.sendStatus(true);
+  }
+
+  setLockOn(on: boolean) {
+    setLockOn(this.battle, on);
+    this.sendStatus(true);
+  }
+
+  nextLock() {
+    nextLock(this.battle);
+  }
+
+  resize(w: number, h: number) {
+    this.width = Math.max(1, w);
+    this.height = Math.max(1, h);
+    this.renderer.setSize(this.width, this.height, false);
+    this.camera.aspect = this.width / this.height;
+    this.camera.fov = fovFor(this.width, this.height);
+    this.camera.updateProjectionMatrix();
+  }
+
+  start() {
+    const loop = (now: number) => {
+      const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+      this.last = now;
+      this.frame(dt);
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  /** One step: the rules, then the picture. */
+  frame(dt: number) {
+    this.t += dt;
+    if (!this.showing) step(this.battle, this.pad, dt);
+    else this.battle.events = [];
+    for (const e of this.battle.events) {
+      if (e.type === 'boom')
+        this.boom(e.pos, e.big ? 220 : e.kind === 'sputnik' ? 14 : 22, e.big ? 3 : 1.1);
+      if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
+      if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
+    }
+    this.draw(dt);
+    this.renderer.render(this.scene, this.camera);
+    this.sendStatus(false);
+  }
+
+  private placeCraft(c: Craft, v: FighterView, dt: number) {
+    v.group.visible = c.alive;
+    if (!c.alive) return;
+    v.group.position.set(...c.pos);
+    v.group.rotation.set(-c.pitch, c.yaw, c.roll, 'YXZ');
+    const speedN = Math.max(0, Math.min(1, (c.speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5)));
+    v.update(this.t, dt, speedN);
+  }
+
+  private draw(dt: number) {
+    const b = this.battle;
+    for (const c of b.crafts) {
+      const v = this.views.get(c.id);
+      if (v) this.placeCraft(c, v, dt);
+    }
+    b.motherships.forEach((m, i) => {
+      this.motherships[i].visible = m.hp > 0;
+    });
+    this.rocks.update(this.t);
+    for (const s of this.sats) {
+      s.rotation.y += dt * 0.05;
+      for (const c of s.children) {
+        if (c.userData.blink) c.visible = Math.sin(this.t * 2 + s.id) > 0.6;
+      }
+    }
+    this.station.rotation.z += dt * 0.03;
+    turnPortal(this.portal, this.t);
+    for (const c of this.station.children) {
+      if (c.userData.blink) c.visible = Math.sin(this.t * 1.6) > 0.5;
+    }
+
+    // Bolts: stretched along their flight.
+    const o = new THREE.Object3D();
+    const counts = [0, 0];
+    for (const bolt of b.bolts) {
+      const k = bolt.side === 'ember' ? 0 : 1;
+      if (counts[k] >= BOLT_POOL) continue;
+      o.position.set(...bolt.pos);
+      o.lookAt(bolt.pos[0] + bolt.vel[0], bolt.pos[1] + bolt.vel[1], bolt.pos[2] + bolt.vel[2]);
+      o.scale.setScalar(bolt.heavy ? 4 : 1);
+      o.updateMatrix();
+      this.bolts[k].setMatrixAt(counts[k]++, o.matrix);
+    }
+    this.bolts.forEach((m, k) => {
+      m.count = counts[k];
+      m.instanceMatrix.needsUpdate = true;
+    });
+
+    for (const boom of this.booms) {
+      if (boom.age >= boom.life) continue;
+      boom.age += dt;
+      const u = Math.min(1, boom.age / boom.life);
+      const [flash, fire, ember] = boom.sprites;
+      const set = (s: THREE.Sprite, size: number, a: number) => {
+        s.visible = a > 0.01;
+        s.scale.set(size, size, 1);
+        (s.material as THREE.SpriteMaterial).opacity = a;
+      };
+      set(flash, boom.size * (0.6 + u), (1 - u) ** 3);
+      set(fire, boom.size * (1 + 1.6 * u), (1 - u) ** 1.5 * 0.9);
+      set(ember, boom.size * (1.4 + 2.4 * u), (1 - u) * 0.4);
+    }
+
+    if (this.showing) {
+      this.showcaseCamera();
+      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0 });
+    } else {
+      this.chase(dt);
+      this.mark();
+    }
+  }
+
+  private boom(at: Vec3, size: number, life: number) {
+    const free = this.booms.find((b) => b.age >= b.life) ?? this.booms[0];
+    free.age = 0;
+    free.life = life;
+    free.size = size;
+    for (const s of free.sprites) {
+      s.position.set(...at);
+      s.visible = true;
+    }
+  }
+
+  private target(): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    const you = playerOf(this.battle);
+    const f = new THREE.Vector3(...forwardOf(you.yaw, you.pitch));
+    const up = new THREE.Vector3(0, 1, 0);
+    const p = new THREE.Vector3(...you.pos);
+    return {
+      pos: p.clone().addScaledVector(f, -CHASE.back).addScaledVector(up, CHASE.up),
+      look: p.clone().addScaledVector(f, CHASE.ahead),
+    };
+  }
+
+  private snapCamera() {
+    const { pos, look } = this.target();
+    this.camPos.copy(pos);
+    this.camLook.copy(look);
+    this.camera.position.copy(pos);
+    this.camera.lookAt(look);
+  }
+
+  private chase(dt: number) {
+    const { pos, look } = this.target();
+    const k = 1 - Math.exp(-dt * 6);
+    this.camPos.lerp(pos, k);
+    this.camLook.lerp(look, Math.min(1, k * 1.5));
+    this.camera.position.copy(this.camPos);
+    // A touch of the ship's bank in the camera.
+    const you = playerOf(this.battle);
+    this.camera.up
+      .set(-Math.cos(you.yaw), 0, Math.sin(you.yaw))
+      .multiplyScalar(Math.sin(you.roll) * 0.25)
+      .add(new THREE.Vector3(0, 1, 0))
+      .normalize();
+    this.camera.lookAt(this.camLook);
+  }
+
+  /** Where the locked pirate is on screen, for the marker. */
+  private mark() {
+    const b = this.battle;
+    const t = b.lock === null ? null : b.crafts[b.lock];
+    if (!t?.alive) {
+      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0 });
+      return;
+    }
+    const v = new THREE.Vector3(...t.pos).project(this.camera);
+    const behind = v.z > 1;
+    this.onMark({
+      visible: !behind,
+      x: ((v.x + 1) / 2) * this.width,
+      y: ((1 - v.y) / 2) * this.height,
+      name: craftName(t.kind),
+      range: Math.round(dist(t.pos, playerOf(b).pos)),
+      hull: Math.max(0, t.hp / t.maxHp),
+    });
+  }
+
+  status(): SpaceStatus {
+    const b = this.battle;
+    return {
+      hp: Math.max(0, Math.round(playerOf(b).hp)),
+      kills: b.kills,
+      phase: b.phase,
+      lockOn: b.lockOn,
+      allies: b.crafts.filter((c) => c.side === 'ember' && !c.player && c.alive).length,
+      pirates: b.crafts.filter((c) => c.side === 'raider' && c.alive).length,
+      ember: b.motherships[0].hp / b.motherships[0].maxHp,
+      raider: b.motherships[1].hp / b.motherships[1].maxHp,
+    };
+  }
+
+  private sendStatus(now: boolean) {
+    if (!now && this.t - this.statusAt < 0.15) return;
+    this.statusAt = this.t;
+    this.onStatus(this.status());
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    for (const v of this.views.values()) v.dispose();
+    this.rocks.dispose();
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
+        o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) m.dispose();
+      }
+    });
+    this.env?.dispose();
+    this.renderer.dispose();
+  }
+}
+
+/** What the design changes in the battle's rules. */
+export function setupOf(d: SpaceDesign): Partial<BattleSetup> {
+  return {
+    ship: d.ship === 'garage' ? 'manta' : d.ship,
+    wingmen: d.wingmen,
+    pirates: d.pirates,
+    rocks: d.rocks,
+  };
+}
+
+function disposeTree(g: THREE.Object3D) {
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
+      o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) m.dispose();
+    }
+  });
+}

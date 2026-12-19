@@ -1,0 +1,121 @@
+# Drive: Space (the fleet battle)
+
+Route: `/geometry-field/space`. Rules: `lib/art/space.ts`. Design space: `lib/art/space-design.ts`. Ships: `components/space/fighters.ts`.
+Big ships and things in the sky: `components/space/props.ts`. Scene: `components/space/scene.ts`.
+Panel and controls: `components/SpaceFlight.tsx`. Reached from the Drive menu's Tracks tab
+(**Space battle ›**, under Track ring) and from the app's Play hub.
+
+## Why
+
+2026-12-19, Vikash: "a spaceship that is for when we're gonna take the game to space", "having
+satellites and meteorites and meteorite fields. Space stations, enemies flying", "fights in the
+sky". Then: "start with like an empty sky, like a sky in the night with like asteroid fields, maybe
+2 big motherships and different ships doing a battle, kind of Star Wars inspired with the big
+battleships and the fights between the different spaceships". This is the Star mode of the game
+vision (travel in your spaceship) as a first playable battle.
+
+## What it is
+
+- **The sky**: night, nearly empty. A thin dust of stars, one far warm sun low on one side, a
+  faint warm haze. No neon. Monochrome and atmospheric (his taste: few lights, no noise).
+- **Two motherships** face each other about 1.8 km apart: yours, the **Ember** carrier (long
+  chrome spine, stacked decks, a bridge tower, a row of warm red engines), and the **Raider**
+  dreadnought (dark, hook-prowed, rust-streaked, orange engines). Each fires slow heavy bolts at
+  enemy fighters that come close. Each launches its fighters again a few seconds after they fall.
+- **An asteroid field** runs across the middle between them, with a few big rocks to hide behind.
+- **Satellites** drift with dark solar panels and one slow red blink each; one **space station**
+  (a ring on spokes round a hub, a few warm windows) turns slowly off to the side.
+- **Jupiter** (asked 2026-12-19: "you can just do Jupiter as the first planet in the distance"):
+  big and far off ahead of your start, banded cream, ochre and rust with its red spot, lit from
+  the sun's side so part of it stays in shadow.
+- **A portal** (asked 2026-12-19: "a few portals with a few like mechanic stuff around them, with a
+  few cool like … satellite-ish vibes around it"): a big dark-metal ring off to one side of the
+  field, held by four clamps with pistons and small lamps, a slow warm swirl inside, three small
+  satellites circling it. For now it is scenery; flying through it to another place comes later.
+- **The battle**: six Ember fighters (one of each kind) fly with you against seven pirate
+  gunships and six Sputniks. Every fighter
+  picks the nearest enemy, chases it and fires when it is lined up, and steers round rocks.
+- **You** fly your Garage ship (its frame and parts) in chrome with warm red fire.
+
+## The ships
+
+Asked 2026-12-19: "use the designs we had for the spaceship, for the racing ships, the modern ones,
+as some of the spaceships, but then you can also create more designs … only with Chrome, … maybe
+with like wings on the sides, or maybe wings that are like des parenthèses left and right, or like
+X-wings", "For the moment, focus on just warm red, like fire behind them".
+
+Every Ember ship is **chrome** with **warm red fire** (the Blaze fire):
+
+- **Manta** and **Dart**: the racing ships as they are.
+- **Saucer** (asked 2026-12-19: "the saucer, the flying UFO, as a classic one to have in the space
+  stations"): the Garage's UFO Classic in chrome, grown to a fighter's size. Two more sit docked
+  on the space station's hub.
+- **Talon**: the Dart with long swept wings on the sides.
+- **Bracket**: the Manta with two curved blade wings standing left and right of it, like ( ).
+- **Cross**: the Classic with four thin wings open in an X, a cannon at each wing tip.
+
+The pirates (reference he sent: a heavy grey gunship with four glowing engine pods) are a
+**Raider** gunship: a blocky dark-metal hull, a low cockpit slot and four round engine pods glowing
+hot yellow-orange.
+
+**Sputniks** (asked 2026-12-19: "little balls, like satellite balls. Having that old school Russian
+satellite vibe"): small polished balls with four long swept-back antennas, drifting in loose packs
+near the rocks. They are on the pirates' side, slow, and they come at you and fire a weak bolt
+now and then. Easy to down, worth one point each like a gunship.
+
+## Playing
+
+- The ship always flies forward. **Steer**: arrow keys or WASD (up and down pitch, left and right
+  turn); on a phone, drag anywhere on the left of the screen (a thumb stick appears where you
+  touch). Pitch stops short of straight up or down.
+- **Fire**: Space, or hold the Fire button. Twin bolts from the nose.
+- **Boost**: Shift, or hold the Boost button.
+- **Lock-on** (2026-12-19: "the ability to lock on the target or not, maybe that's one of the key
+  elements"): it can be on or off (the Lock button, or **L**; on by default). When on, the
+  nearest pirate ahead of you (inside a 35° cone, under 900 m) is locked by itself. A red diamond marks it with its name, **HOSTILE**, its distance and its hull; it stays inside
+  the screen's edges so its label always reads. Your bolts
+  bend toward a locked target that is nearly lined up (within 10°), so the fight works on a phone.
+  **Tab** (or the Next target button, shown under Lock while it is on) jumps to the next pirate ahead. When off, there is no
+  marker and no help: aim by hand.
+- **Playful with few things** (2026-12-19: "with not so much elements, we can make it very
+  playful … because there's heights, it's much more playful, much more space to move around"):
+  the fight is fully 3D, up and down as much as round.
+- Rocks hurt: hitting one bounces you off and costs hull.
+- Your hull is 100 and mends 4 a second once 3 seconds pass without a hit. At most three pirates
+  chase you at once. When it is gone you are down; **Fly again** starts the battle over.
+- Pirates downed count up top. When the Raider dreadnought's hull is gone, the battle is won.
+
+## Phone
+
+He plays on Android in portrait. The panel is small along the top; Fire (big) and Boost sit
+bottom right with Lock and Next target above them; the left 58% of the screen is
+the stick (it starts below the panel). The game covers the site's bars like the Arena does. The
+camera is wider in portrait (74° tall) than in landscape (60°) so you still see the fight.
+
+## Design space
+
+Asked 2026-12-19: "do the design thing like we had for the city … you move right and you have all
+the categories of elements of design, and you move up and you have the variations. Do that for the
+space stations, the spaceships, or all the … elements of the space stuff video game."
+
+**Design** (top left, or **E**) pauses the battle and shows one element up close; **Fly** (or Done,
+Esc, E) goes back and the battle starts over with the new design. Right and left (arrow keys, the →
+and ← buttons, or a swipe) go through the categories; up and down (arrow keys, Up and Down, or a
+swipe) through the
+shown category's variations, round the ends. Each choice applies at once and is kept on this
+device (`drive.space.design`).
+
+| Category | Variations (first is the default) | Shown |
+| --- | --- | --- |
+| Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
+| Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
+| Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
+| Motherships | Steel, Blackened, Rusted (both hulls' finish) | the Raider dreadnought |
+| Space station | Ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
+| Portal | Ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
+| Planet | Jupiter, Saturn (with rings), None | the whole scene from behind your carrier |
+| Asteroids | Field (150), Dense (260), Sparse (70) | circling the biggest rock |
+| Sky | Night, Warm haze (sepia sky, thicker fog) | the whole scene |
+
+Your Garage ship flies your Garage frame and parts in chrome; every other choice is the ship as
+shown.

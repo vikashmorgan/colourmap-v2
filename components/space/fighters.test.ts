@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { EMBER_KINDS } from '@/lib/art/space';
+import { buildFighter, FRAME_OF } from './fighters';
+
+const meshes = (g: THREE.Object3D) => {
+  let n = 0;
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) n++;
+  });
+  return n;
+};
+
+const size = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+
+describe('the fighters', () => {
+  it('builds every Ember ship on its racing frame, centred, nose along +z', () => {
+    for (const kind of EMBER_KINDS) {
+      const f = buildFighter(kind, null);
+      const box = new THREE.Box3().setFromObject(f.group);
+      const c = box.getCenter(new THREE.Vector3());
+      expect(Math.abs(c.z)).toBeLessThan(2);
+      expect(Math.abs(c.x)).toBeLessThan(0.5);
+      expect(meshes(f.group)).toBeGreaterThan(10);
+      if (kind !== 'saucer') expect(FRAME_OF[kind]).toBeDefined();
+      f.update(1, 1 / 60, 1);
+      f.update(2, 1 / 60, 0);
+      f.dispose();
+    }
+  });
+
+  it('gives the winged ships a wider span than the plain racing ships', () => {
+    const manta = size(buildFighter('manta', null).group).x;
+    expect(size(buildFighter('talon', null).group).x).toBeGreaterThan(manta + 3);
+    expect(size(buildFighter('bracket', null).group).x).toBeGreaterThan(manta + 1);
+    const cross = size(buildFighter('cross', null).group);
+    expect(cross.x).toBeGreaterThan(manta + 3);
+    // The X opens up and down too.
+    expect(cross.y).toBeGreaterThan(size(buildFighter('manta', null).group).y);
+  });
+
+  it('flies your own Garage frame when parts are given', () => {
+    const dart = buildFighter('manta', null, { frame: 'dart' });
+    expect(size(dart.group).z).toBeCloseTo(size(buildFighter('dart', null).group).z, 1);
+  });
+
+  it('builds the pirate gunship with four glowing pods and the Sputnik ball with antennas', () => {
+    const g = buildFighter('gunship', null);
+    const sprites: THREE.Sprite[] = [];
+    g.group.traverse((o) => {
+      if (o instanceof THREE.Sprite) sprites.push(o);
+    });
+    expect(sprites).toHaveLength(4);
+    g.update(1, 1 / 60, 0.5);
+    expect(sprites[0].scale.x).toBeGreaterThan(3);
+    g.dispose();
+
+    const s = buildFighter('sputnik', null);
+    const ball = s.group.children[0];
+    s.update(1, 0.5, 0);
+    expect(ball.rotation.z).toBeCloseTo(0.4);
+    // The antennas sweep back behind the ball.
+    expect(new THREE.Box3().setFromObject(s.group).min.z).toBeLessThan(-4);
+    s.dispose();
+  });
+});

@@ -167,6 +167,11 @@ export const HUBS: Hub[] = [
         label: 'Garage',
         line: 'Build your car or ship on the turntable',
       },
+      {
+        href: '/geometry-field/space',
+        label: 'Space',
+        line: 'A fleet battle by Jupiter: motherships, asteroids, pirates',
+      },
     ],
   },
   {

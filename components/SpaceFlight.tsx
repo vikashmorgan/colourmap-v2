@@ -1,0 +1,714 @@
+'use client';
+
+/**
+ * Space, the fleet battle (docs/specs/drive-space.md), at /geometry-field/space. Asked
+ * 2026-12-19: "a sky in the night with like asteroid fields, maybe 2 big motherships and different
+ * ships doing a battle", "the ability to lock on the target or not, maybe that's one of the key
+ * elements". The scene is components/space/scene.ts, the rules lib/art/space.ts; here: the
+ * controls (keys, the thumb stick, Fire, Boost, Lock), the small panel, the lock marker and the
+ * design space (right and left: the categories; up and down: their variations).
+ */
+
+import Link from 'next/link';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
+import { loadDesign, shipParts } from '@/lib/art/drive-design';
+import { PLAYER_HP } from '@/lib/art/space';
+import {
+  moveCategory,
+  moveOption,
+  optionIndex,
+  optionName,
+  parseSpaceDesign,
+  SPACE_CATEGORIES,
+  SPACE_DESIGN_KEY,
+  type SpaceDesign,
+} from '@/lib/art/space-design';
+import { WEATHERS } from '@/lib/art/weather';
+
+export const DRIVE_HREF = '/geometry-field/drive';
+const ink = 'rgba(245,236,220,';
+const RED = '#e0442a';
+const serif = 'var(--font-serif), Georgia, serif';
+/** How far the thumb moves for a full turn (px). */
+export const STICK_REACH = 56;
+/** How far the lock marker stays from the screen's edges (px). */
+export const MARK_EDGE = 64;
+
+const START: SpaceStatus = {
+  hp: PLAYER_HP,
+  kills: 0,
+  phase: 'fight',
+  lockOn: true,
+  allies: 0,
+  pirates: 0,
+  ember: 1,
+  raider: 1,
+};
+
+/** The thumb's offset from where it went down, as a stick: -1..1 each way (up is +climb). */
+export function stickOf(dx: number, dy: number, reach = STICK_REACH) {
+  const clamp = (v: number) => Math.max(-1, Math.min(1, v / reach));
+  return { turn: clamp(dx), climb: clamp(-dy) };
+}
+
+/** The line over the battle when it is over, or null while it runs. */
+export function verdict(s: SpaceStatus): string | null {
+  if (s.phase === 'won') return 'The Raider dreadnought is down. Victory.';
+  if (s.phase === 'down') return s.hp <= 0 ? 'Shot down.' : 'The Ember carrier is lost.';
+  return null;
+}
+
+/** Which keys steer, fire and boost. */
+const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'fire' | 'boost'> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  Space: 'fire',
+  ShiftLeft: 'boost',
+  ShiftRight: 'boost',
+};
+
+function storage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The space design saved on this device. */
+export function loadSpaceDesign(): SpaceDesign {
+  try {
+    const raw = storage()?.getItem(SPACE_DESIGN_KEY);
+    return parseSpaceDesign(raw ? JSON.parse(raw) : null);
+  } catch {
+    return parseSpaceDesign(null);
+  }
+}
+
+function saveSpaceDesign(d: SpaceDesign) {
+  try {
+    storage()?.setItem(SPACE_DESIGN_KEY, JSON.stringify(d));
+  } catch {
+    // Storage blocked: the design lasts this visit.
+  }
+}
+
+export default function SpaceFlight() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const markRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<SpaceScene | null>(null);
+  const held = useRef(new Set<string>());
+  const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const [status, setStatus] = useState<SpaceStatus>(START);
+  const [mark, setMark] = useState<Pick<LockMark, 'name' | 'range' | 'hull'>>({
+    name: '',
+    range: 0,
+    hull: 1,
+  });
+  const [touch, setTouch] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** The design space: open or not, the category shown, and the design. */
+  const [designing, setDesigning] = useState(false);
+  const [cat, setCat] = useState(0);
+  const [design, setDesign] = useState<SpaceDesign>(() => parseSpaceDesign(null));
+  const designRef = useRef({ designing, cat, design });
+  designRef.current = { designing, cat, design };
+
+  useEffect(() => {
+    setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let scene: SpaceScene;
+    try {
+      const garage = loadDesign(
+        storage(),
+        WEATHERS.map((w) => w.id),
+      );
+      const saved = loadSpaceDesign();
+      setDesign(saved);
+      scene = new SpaceScene(canvas, { parts: shipParts(garage), design: saved });
+    } catch {
+      setFailed(true);
+      return;
+    }
+    sceneRef.current = scene;
+    scene.onStatus = setStatus;
+    let lastName = '';
+    let lastRange = -1;
+    scene.onMark = (m) => {
+      const el = markRef.current;
+      if (el) {
+        el.style.display = m.visible ? 'block' : 'none';
+        // Kept clear of the screen's edges so its label always reads.
+        const x = Math.max(MARK_EDGE, Math.min(window.innerWidth - MARK_EDGE, m.x));
+        const y = Math.max(MARK_EDGE + 60, Math.min(window.innerHeight - MARK_EDGE, m.y));
+        el.style.transform = `translate(${x}px, ${y}px)`;
+      }
+      // Re-render the label only when what it says changes.
+      const range = Math.round(m.range / 10) * 10;
+      if (m.visible && (m.name !== lastName || range !== lastRange)) {
+        lastName = m.name;
+        lastRange = range;
+        setMark({ name: m.name, range, hull: m.hull });
+      }
+    };
+    const onResize = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      scene.dispose();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const apply = () => {
+      const s = sceneRef.current;
+      if (!s) return;
+      const h = held.current;
+      s.pad.turn = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0);
+      s.pad.climb = (h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0);
+      s.pad.fire = h.has('fire');
+      s.pad.boost = h.has('boost');
+    };
+    const down = (e: KeyboardEvent) => {
+      const s = sceneRef.current;
+      if (!s) return;
+      if (designRef.current.designing) {
+        const moves: Record<string, [number, number]> = {
+          ArrowRight: [1, 0],
+          ArrowLeft: [-1, 0],
+          ArrowUp: [0, 1],
+          ArrowDown: [0, -1],
+        };
+        const m = moves[e.code];
+        if (m) {
+          e.preventDefault();
+          designMoveRef.current(...m);
+        } else if (e.code === 'Escape' || e.code === 'KeyE') openDesignRef.current(false);
+        return;
+      }
+      if (e.code === 'KeyE') {
+        openDesignRef.current(true);
+        return;
+      }
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        s.nextLock();
+        return;
+      }
+      if (e.code === 'KeyL') {
+        s.setLockOn(!s.battle.lockOn);
+        return;
+      }
+      if ((e.code === 'Enter' || e.code === 'Backspace') && s.battle.phase !== 'fight') {
+        s.reset();
+        return;
+      }
+      const k = KEYS[e.code];
+      if (!k) return;
+      e.preventDefault();
+      held.current.add(k);
+      apply();
+    };
+    const up = (e: KeyboardEvent) => {
+      const k = KEYS[e.code];
+      if (!k) return;
+      held.current.delete(k);
+      apply();
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+
+  const openDesign = (on: boolean) => {
+    setDesigning(on);
+    sceneRef.current?.show(on ? SPACE_CATEGORIES[designRef.current.cat].id : null);
+  };
+  /** Right and left: the next category; up and down: its next variation (applied and kept). */
+  const designMove = (dx: number, dy: number) => {
+    const s = sceneRef.current;
+    const { cat: c, design: d } = designRef.current;
+    if (dx) {
+      const next = moveCategory(c, dx);
+      setCat(next);
+      s?.show(SPACE_CATEGORIES[next].id);
+    }
+    if (dy) {
+      const next = moveOption(d, c, dy);
+      setDesign(next);
+      saveSpaceDesign(next);
+      s?.setDesign(next);
+      s?.show(SPACE_CATEGORIES[c].id);
+    }
+  };
+
+  const designMoveRef = useRef(designMove);
+  designMoveRef.current = designMove;
+  const openDesignRef = useRef(openDesign);
+  openDesignRef.current = openDesign;
+
+  const stickDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current) return;
+    stickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setStick({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+  };
+  const stickMove = (e: PointerEvent<HTMLDivElement>) => {
+    const st = stickRef.current;
+    const s = sceneRef.current;
+    if (!st || st.id !== e.pointerId || !s) return;
+    const dx = e.clientX - st.x;
+    const dy = e.clientY - st.y;
+    const p = stickOf(dx, dy);
+    s.pad.turn = p.turn;
+    s.pad.climb = p.climb;
+    setStick({ x: st.x, y: st.y, dx: p.turn * STICK_REACH, dy: -p.climb * STICK_REACH });
+  };
+  const stickUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current?.id !== e.pointerId) return;
+    stickRef.current = null;
+    setStick(null);
+    if (sceneRef.current) {
+      sceneRef.current.pad.turn = 0;
+      sceneRef.current.pad.climb = 0;
+    }
+  };
+  const hold = (key: 'fire' | 'boost', on: boolean) => {
+    if (sceneRef.current) sceneRef.current.pad[key] = on;
+  };
+  const holdProps = (key: 'fire' | 'boost') => ({
+    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      hold(key, true);
+    },
+    onPointerUp: () => hold(key, false),
+    onPointerCancel: () => hold(key, false),
+    onPointerLeave: () => hold(key, false),
+  });
+
+  const message = verdict(status);
+  const hpN = Math.max(0, status.hp / PLAYER_HP);
+  const pill = {
+    border: `1px solid ${ink}0.35)`,
+    background: 'rgba(28,20,14,0.55)',
+    color: `${ink}0.92)`,
+    fontFamily: serif,
+    borderRadius: 999,
+    cursor: 'pointer',
+    touchAction: 'none' as const,
+  };
+
+  return (
+    <main
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: '#0b0907',
+        fontFamily: serif,
+        color: `${ink}0.92)`,
+        overflow: 'hidden',
+        touchAction: 'none',
+        userSelect: 'none',
+        // Over the site's own bars and its round + button: the game has the whole screen.
+        zIndex: 1300,
+      }}
+    >
+      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+      {failed && (
+        <p style={{ position: 'absolute', top: '45%', width: '100%', textAlign: 'center' }}>
+          Space needs WebGL, which this browser does not have.
+        </p>
+      )}
+
+      {/* The thumb stick: the left of the screen. */}
+      {!designing && (
+        <div
+          data-testid="stick-zone"
+          onPointerDown={stickDown}
+          onPointerMove={stickMove}
+          onPointerUp={stickUp}
+          onPointerCancel={stickUp}
+          style={{ position: 'absolute', left: 0, top: 64, bottom: 0, width: '58%' }}
+        />
+      )}
+      {stick && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: stick.x - STICK_REACH,
+            top: stick.y - STICK_REACH,
+            width: STICK_REACH * 2,
+            height: STICK_REACH * 2,
+            borderRadius: '50%',
+            border: `1px solid ${ink}0.3)`,
+            pointerEvents: 'none',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: STICK_REACH - 20 + stick.dx,
+              top: STICK_REACH - 20 + stick.dy,
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              background: `${ink}0.25)`,
+            }}
+          />
+        </div>
+      )}
+
+      {/* The lock marker over the locked pirate (moved by the scene each frame). */}
+      <div
+        ref={markRef}
+        data-testid="lock-mark"
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          display: 'none',
+          pointerEvents: 'none',
+          willChange: 'transform',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: -18,
+            top: -18,
+            width: 36,
+            height: 36,
+            border: `2px solid ${RED}`,
+            transform: 'rotate(45deg)',
+            boxShadow: `0 0 8px ${RED}`,
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            left: -60,
+            width: 120,
+            bottom: 34,
+            textAlign: 'center',
+            lineHeight: 1.2,
+            textShadow: '0 1px 3px rgba(11,9,7,0.9)',
+          }}
+        >
+          <div style={{ fontSize: 12, letterSpacing: 2, color: RED, fontWeight: 700 }}>PIRATES</div>
+          <div style={{ fontSize: 14 }}>{mark.name}</div>
+          <div style={{ fontSize: 12, color: RED, fontWeight: 700 }}>HOSTILE</div>
+        </div>
+        <div style={{ position: 'absolute', left: -40, width: 80, top: 30, textAlign: 'center' }}>
+          <div
+            style={{
+              height: 4,
+              background: `${ink}0.2)`,
+              borderRadius: 2,
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{ width: `${mark.hull * 100}%`, height: '100%', background: RED }} />
+          </div>
+          <div style={{ fontSize: 12, marginTop: 4 }}>{mark.range} m</div>
+        </div>
+      </div>
+
+      {/* The panel along the top. */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 'calc(12px + env(safe-area-inset-top))',
+          left: 12,
+          right: 12,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          fontSize: 14,
+        }}
+      >
+        <Link
+          href={DRIVE_HREF}
+          style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
+        >
+          Drive
+        </Link>
+        <button
+          type="button"
+          aria-pressed={designing}
+          onClick={() => openDesign(!designing)}
+          style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+        >
+          {designing ? 'Fly' : 'Design'}
+        </button>
+        <div style={{ display: 'grid', gap: 4, minWidth: 96 }}>
+          <span style={{ fontSize: 12, color: `${ink}0.7)` }}>Hull {status.hp}</span>
+          <div style={{ height: 4, background: `${ink}0.15)`, borderRadius: 2 }}>
+            <div
+              data-testid="hull"
+              style={{
+                width: `${hpN * 100}%`,
+                height: '100%',
+                borderRadius: 2,
+                background: hpN > 0.3 ? '#C4A060' : RED,
+              }}
+            />
+          </div>
+        </div>
+        <span style={{ marginLeft: 'auto', fontSize: 13 }}>
+          Pirates downed <strong style={{ fontSize: 16 }}>{status.kills}</strong>
+        </span>
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          top: 'calc(56px + env(safe-area-inset-top))',
+          left: 12,
+          right: 12,
+          display: 'flex',
+          justifyContent: 'space-between',
+          fontSize: 12,
+          color: `${ink}0.6)`,
+          pointerEvents: 'none',
+        }}
+      >
+        <span>Ember carrier {Math.round(status.ember * 100)}%</span>
+        <span>Raider dreadnought {Math.round(status.raider * 100)}%</span>
+      </div>
+
+      {!touch && !message && !designing && (
+        <p
+          style={{
+            position: 'absolute',
+            bottom: 12,
+            width: '100%',
+            textAlign: 'center',
+            fontSize: 12,
+            color: `${ink}0.55)`,
+            margin: 0,
+            pointerEvents: 'none',
+          }}
+        >
+          Arrows or WASD steer · Space fire · Shift boost · L lock on or off · Tab next target · E
+          design
+        </p>
+      )}
+
+      {!designing && (
+        <>
+          {/* Fire, Boost and Lock, bottom right for the thumb. */}
+          <div
+            style={{
+              position: 'absolute',
+              right: 16,
+              bottom: 'calc(28px + env(safe-area-inset-bottom))',
+              display: 'grid',
+              justifyItems: 'end',
+              gap: 12,
+            }}
+          >
+            <button
+              type="button"
+              aria-pressed={status.lockOn}
+              onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
+              style={{
+                ...pill,
+                padding: '6px 14px',
+                fontSize: 13,
+                borderColor: status.lockOn ? RED : `${ink}0.35)`,
+              }}
+            >
+              {status.lockOn ? 'Lock on' : 'Lock off'}
+            </button>
+            {status.lockOn && (
+              <button
+                type="button"
+                onClick={() => sceneRef.current?.nextLock()}
+                style={{ ...pill, padding: '6px 14px', fontSize: 13 }}
+              >
+                Next target
+              </button>
+            )}
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+              <button
+                type="button"
+                {...holdProps('boost')}
+                style={{ ...pill, width: 64, height: 64, fontSize: 13 }}
+              >
+                Boost
+              </button>
+              <button
+                type="button"
+                {...holdProps('fire')}
+                style={{
+                  ...pill,
+                  width: 88,
+                  height: 88,
+                  fontSize: 16,
+                  borderColor: 'rgba(224,68,42,0.7)',
+                  background: 'rgba(90,30,16,0.55)',
+                }}
+              >
+                Fire
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {message && !designing && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeItems: 'center',
+            background: 'rgba(11,9,7,0.45)',
+          }}
+        >
+          <div style={{ textAlign: 'center', display: 'grid', gap: 16 }}>
+            <p style={{ fontSize: 24, margin: 0 }}>{message}</p>
+            <p style={{ fontSize: 14, margin: 0, color: `${ink}0.7)` }}>
+              Pirates downed: {status.kills}
+            </p>
+            <button
+              type="button"
+              onClick={() => sceneRef.current?.reset()}
+              style={{ ...pill, padding: '8px 24px', fontSize: 16, justifySelf: 'center' }}
+            >
+              Fly again
+            </button>
+          </div>
+        </div>
+      )}
+      {designing && (
+        <DesignBar cat={cat} design={design} onMove={designMove} onDone={() => openDesign(false)} />
+      )}
+    </main>
+  );
+}
+
+/**
+ * The design space's slim bar along the bottom (like the Drive's): the category and its variation,
+ * arrows to move (right and left: categories; up and down: variations), and Done. A swipe on the
+ * scene moves the same way.
+ */
+function DesignBar({
+  cat,
+  design,
+  onMove,
+  onDone,
+}: {
+  cat: number;
+  design: SpaceDesign;
+  onMove: (dx: number, dy: number) => void;
+  onDone: () => void;
+}) {
+  const swipe = useRef<[number, number] | null>(null);
+  const c = SPACE_CATEGORIES[cat];
+  const at = optionIndex(design, cat);
+  const key = {
+    border: `1px solid ${ink}0.35)`,
+    background: 'rgba(28,20,14,0.55)',
+    color: `${ink}0.92)`,
+    fontFamily: serif,
+    fontSize: 16,
+    borderRadius: 8,
+    width: 44,
+    height: 40,
+    cursor: 'pointer',
+  } as const;
+  return (
+    <>
+      <div
+        data-testid="design-swipe"
+        style={{ position: 'absolute', left: 0, right: 0, top: 96, bottom: 140 }}
+        onPointerDown={(e) => {
+          swipe.current = [e.clientX, e.clientY];
+        }}
+        onPointerUp={(e) => {
+          const s = swipe.current;
+          swipe.current = null;
+          if (!s) return;
+          const dx = e.clientX - s[0];
+          const dy = e.clientY - s[1];
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) return;
+          if (Math.abs(dx) > Math.abs(dy)) onMove(dx < 0 ? 1 : -1, 0);
+          else onMove(0, dy < 0 ? 1 : -1);
+        }}
+      />
+      <div
+        data-testid="design-bar"
+        style={{
+          position: 'absolute',
+          left: 12,
+          right: 12,
+          bottom: 'calc(20px + env(safe-area-inset-bottom))',
+          display: 'grid',
+          gridTemplateColumns: 'auto 1fr auto',
+          alignItems: 'center',
+          gap: 8,
+          padding: 8,
+          borderRadius: 12,
+          border: `1px solid ${ink}0.2)`,
+          background: 'rgba(20,14,10,0.7)',
+        }}
+      >
+        <button type="button" aria-label="Last category" onClick={() => onMove(-1, 0)} style={key}>
+          ←
+        </button>
+        <div style={{ textAlign: 'center', lineHeight: 1.3 }}>
+          <div style={{ fontSize: 12, color: `${ink}0.6)` }}>
+            {c.name} · {cat + 1} / {SPACE_CATEGORIES.length}
+          </div>
+          <div style={{ fontSize: 16 }}>{optionName(design, cat)}</div>
+          <div style={{ fontSize: 12, color: `${ink}0.5)` }}>
+            {at + 1} of {c.options.length}
+          </div>
+        </div>
+        <button type="button" aria-label="Next category" onClick={() => onMove(1, 0)} style={key}>
+          →
+        </button>
+        <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, justifyContent: 'center' }}>
+          <button
+            type="button"
+            aria-label="Last variation"
+            onClick={() => onMove(0, -1)}
+            style={key}
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            aria-label="Next variation"
+            onClick={() => onMove(0, 1)}
+            style={key}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            onClick={onDone}
+            style={{ ...key, width: 'auto', padding: '0 16px', fontSize: 14 }}
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
