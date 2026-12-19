@@ -246,7 +246,8 @@ function Mandala({
       <canvas
         ref={canvas}
         style={{ width: size, height: size }}
-        aria-hidden="true"
+        role="img"
+        aria-label="The brain as a mandala of stars: Me, Us, City and World"
       />
       {size > 0 &&
         RINGS.map((ring) => (
