@@ -135,8 +135,9 @@ side). Later you can play either side, each with its own base, station and mothe
     stand guard either side of the doors inside the Rebel mothership.
   - **The Hunter**: a wide-brimmed desert hat, a dark helmet with a glowing orange visor slit, a
     worn leather coat, in a dusty sepia haze.
-  - **The Lantern** (working name): a pilot in a dark, bulky, worn spacesuit whose helmet visor
-    glows warm orange and amber, some with a thin neon rim, one with stars inside the visor.
+  - **The Lantern** (his OK on the name): a pilot in a dark, bulky, worn spacesuit with a glowing
+    helmet, in three kinds: a visor filled with solid orange; a dark visor with a neon glow round
+    its rim; and the biggest, beefiest one whose whole helmet is one glowing ball (his favourite).
 - **Interiors** (his 10 mood pictures, project files colour-brain/racing-game/space/inspiration/):
   super modern, round porthole windows, dark with light effects, never blue; an orange field
   filling the round windows or orange neon round windows and doors, stairs with lit edges; a bit
