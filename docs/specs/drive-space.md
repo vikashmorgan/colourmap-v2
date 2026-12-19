@@ -271,6 +271,16 @@ shown.
 
 ## Later (a plan only, not to build yet)
 
+- **The launch runway** (his pictures, inspiration/round5/rebel-runway-*; most likely in the Rebel
+  mothership): a long bay with ships parked left and right and robots or Rebel guards walking
+  about. Your ship lifts slowly, lines up, and boosts out into space. The bay's triangular mouth
+  shows on the mothership from outside: your way home, and later a way into an enemy ship once its
+  defences are down.
+- **The Rebel world** (his pictures, inspiration/round5/rebel-world-*: dish arrays under a huge
+  orange moon, landed hulks before dusty towers, a domed city with ships skimming the sand, a
+  long-winged ship over an orange planet): turn the Drive game's Mars world into it step by step,
+  so the racing and space worlds merge.
+
 Asked 2026-12-19: "Maybe later we'll do a menu with different planets … a solar system … each has
 like a different kind of like station in the sky above. And then you can go down and like attack
 the cities with their turrets … attack and conquer them."
