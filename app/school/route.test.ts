@@ -48,5 +48,22 @@ describe('/school class menu', () => {
     expect(html).toContain('<h2>SQL</h2>');
     expect(html).toContain('href="/sql"');
     expect(html).toContain('href="/dreams-in-action"');
+    // 2026-12-19: this week's class on top; every earlier class in the Old lessons fold.
+    const old = html.indexOf('<details class="old" id="old-lessons">');
+    expect(html.indexOf('<h2 class="cat">This week</h2>')).toBeGreaterThan(-1);
+    expect(html.indexOf('href="/llm-fundamentals"')).toBeLessThan(old);
+    for (const href of [
+      '/llms',
+      '/ml-business',
+      '/pandas',
+      '/statistics',
+      '/dreams-in-action',
+      '/coding',
+      '/git',
+      '/sql',
+    ]) {
+      expect(html.indexOf(`href="${href}"`)).toBeGreaterThan(old);
+    }
+    expect(html).toContain('<span class="count">8 classes</span>');
   });
 });

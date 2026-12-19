@@ -43,6 +43,16 @@
   .class.soon { opacity: 0.6; border-style: dashed; }
   .class.soon .mark { border-style: dashed; }
   .class.soon .go { color: var(--soft); }
+  .cat { margin: 30px 0 0; font: 600 12px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+  .cat + .classes { margin-top: 10px; }
+  .old { margin-top: 30px; }
+  .old > summary { list-style: none; cursor: pointer; display: flex; justify-content: flex-start; align-items: center; padding: 14px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); font: 600 16px system-ui, sans-serif; color: var(--accent); }
+  .old > summary::-webkit-details-marker { display: none; }
+  .old > summary .count { margin-left: auto; font-weight: 500; font-size: 13px; color: var(--soft); }
+  .old > summary::after { content: '+'; margin-left: 12px; color: var(--soft); }
+  .old[open] > summary::after { content: '−'; }
+  .old > summary:hover { border-color: var(--accent); }
+  .old .classes { margin-top: 14px; }
   footer { margin-top: 40px; color: var(--soft); font-size: 13px; }
   @media (max-width: 520px) {
     .class { grid-template-columns: 44px 1fr; }
@@ -62,107 +72,115 @@
     <p>A School × Politecnico di Milano · every class in one place</p>
   </header>
 
+  <h2 class="cat">This week</h2>
   <ul class="classes">
-    <li>
-      <a class="class" href="/llms">
-        <span class="mark" aria-hidden="true">ŷ</span>
-        <span>
-          <h2>LLMs</h2>
-          <p class="course">Intro to Machine Learning &amp; Linear Models · Eugenio Lomurno</p>
-          <p class="what">Sessions 1 to 5: the language of data and plots; linear regression, least squares, gradient descent and the error metrics; cross-validation, Ridge and Lasso, and grid search; logistic regression, the confusion matrix, ROC curves and the threshold that costs least; then PCA, K-Means and anomaly detection, with a mock exam. Every exercise explained, and a cheat sheet.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
-    <li>
-      <a class="class" href="/ml-business">
-        <span class="mark" aria-hidden="true">€</span>
-        <span>
-          <h2>ML for Business</h2>
-          <p class="course">MSE-DIM01-8 · Albert School × Politecnico di Milano</p>
-          <p class="what">Lessons 1 to 4: framing a business problem as an ML task on real bank data, and the leak that hides in it; validation without leaks and evaluate_pipeline(); measuring like the business, with costs, F2 and the ROC curve; then the final project, the ML Evaluation Report, section by section with its code, dates and defence.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
     <li>
       <a class="class" href="/llm-fundamentals">
         <span class="mark" aria-hidden="true">✎</span>
         <span>
           <h2>LLM Fundamentals</h2>
           <p class="course">MSE-ICL01-3 · Prompting &amp; API Integration · Albert School</p>
-          <p class="what">Lessons A to C: how a model writes text one token at a time, what tokens cost, temperature and top-p; prompts you can measure, with a rubric, zero-shot, few-shot and chain-of-thought; your own API client with retries, backoff and a log of the bill. Then the project, the Prompt-Engineering Toolbox, piece by piece. Ideas and code in separate tabs.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
-    <li>
-      <a class="class" href="/pandas">
-        <span class="mark" aria-hidden="true">df</span>
-        <span>
-          <h2>Pandas</h2>
-          <p class="course">Pandas &amp; Data Manipulation · Mattia Sabella</p>
-          <p class="what">Sessions 1 to 3: DataFrames and loading data, selecting, filtering and slicing, then data quality assessment, with the exercises and a cheat sheet.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
-    <li>
-      <a class="class" href="/statistics">
-        <span class="mark" aria-hidden="true">P(x)</span>
-        <span>
-          <h2>Statistics</h2>
-          <p class="course">Statistics &amp; Probability for Data Science · Alberto Archetti</p>
-          <p class="what">Lectures 1 to 6: sets and events, conditioning and Bayes, discrete and continuous random variables, correlation and likelihood, sampling and confidence intervals, with the exercises, exam practice and a cheat sheet.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
-    <li>
-      <a class="class" href="/dreams-in-action">
-        <span class="mark" aria-hidden="true">?!</span>
-        <span>
-          <h2>Dreams in Action</h2>
-          <p class="course">My own ideas, in blocks</p>
-          <p class="what">Longer reflections, sorted into blocks.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
-    <li>
-      <a class="class" href="/coding">
-        <span class="mark" aria-hidden="true">py</span>
-        <span>
-          <h2>Python</h2>
-          <p class="course">Python Fundamentals · Project 1, explorer.py</p>
-          <p class="what">The project step by step, the Python toolkit, every lesson, and review by marks.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
-    <li>
-      <a class="class" href="/git">
-        <span class="mark" aria-hidden="true">git</span>
-        <span>
-          <h2>Git</h2>
-          <p class="course">MSE-DIM01-3 · Marco Molè</p>
-          <p class="what">What the project built, the oral defence, the key concepts and terms, the commands.</p>
-        </span>
-        <span class="go">Open →</span>
-      </a>
-    </li>
-    <li>
-      <a class="class" href="/sql">
-        <span class="mark" aria-hidden="true">sql</span>
-        <span>
-          <h2>SQL</h2>
-          <p class="course">SQL &amp; Business Intelligence · MSE-DIM01-4</p>
-          <p class="what">Sessions 1 to 5: SELECT, filtering and aggregation, joins and CTEs, KPIs and Tableau, window functions, with the practice answers and a cheat sheet.</p>
+          <p class="what">Lessons A to C: how a model writes text one token at a time, what tokens cost, temperature and top-p; prompts you can measure, with a rubric, zero-shot, few-shot and chain-of-thought; your own API client with retries, backoff and a log of the bill. Then the project, the Prompt-Engineering Toolbox, piece by piece. Each lesson opens on the class notebook, block by block with its outputs; Ideas and Code are the other tabs.</p>
         </span>
         <span class="go">Open →</span>
       </a>
     </li>
   </ul>
+
+  <!-- 2026-12-19: "make all lessons before the new ones added this week be part of an old lessons category". -->
+  <details class="old" id="old-lessons">
+    <summary><span>Old lessons</span><span class="count">8 classes</span></summary>
+    <ul class="classes">
+      <li>
+        <a class="class" href="/llms">
+          <span class="mark" aria-hidden="true">ŷ</span>
+          <span>
+            <h2>LLMs</h2>
+            <p class="course">Intro to Machine Learning &amp; Linear Models · Eugenio Lomurno</p>
+            <p class="what">Sessions 1 to 5: the language of data and plots; linear regression, least squares, gradient descent and the error metrics; cross-validation, Ridge and Lasso, and grid search; logistic regression, the confusion matrix, ROC curves and the threshold that costs least; then PCA, K-Means and anomaly detection, with a mock exam. Every exercise explained, and a cheat sheet.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+      <li>
+        <a class="class" href="/ml-business">
+          <span class="mark" aria-hidden="true">€</span>
+          <span>
+            <h2>ML for Business</h2>
+            <p class="course">MSE-DIM01-8 · Albert School × Politecnico di Milano</p>
+            <p class="what">Lessons 1 to 4: framing a business problem as an ML task on real bank data, and the leak that hides in it; validation without leaks and evaluate_pipeline(); measuring like the business, with costs, F2 and the ROC curve; then the final project, the ML Evaluation Report, section by section with its code, dates and defence.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+      <li>
+        <a class="class" href="/pandas">
+          <span class="mark" aria-hidden="true">df</span>
+          <span>
+            <h2>Pandas</h2>
+            <p class="course">Pandas &amp; Data Manipulation · Mattia Sabella</p>
+            <p class="what">Sessions 1 to 3: DataFrames and loading data, selecting, filtering and slicing, then data quality assessment, with the exercises and a cheat sheet.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+      <li>
+        <a class="class" href="/statistics">
+          <span class="mark" aria-hidden="true">P(x)</span>
+          <span>
+            <h2>Statistics</h2>
+            <p class="course">Statistics &amp; Probability for Data Science · Alberto Archetti</p>
+            <p class="what">Lectures 1 to 6: sets and events, conditioning and Bayes, discrete and continuous random variables, correlation and likelihood, sampling and confidence intervals, with the exercises, exam practice and a cheat sheet.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+      <li>
+        <a class="class" href="/dreams-in-action">
+          <span class="mark" aria-hidden="true">?!</span>
+          <span>
+            <h2>Dreams in Action</h2>
+            <p class="course">My own ideas, in blocks</p>
+            <p class="what">Longer reflections, sorted into blocks.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+      <li>
+        <a class="class" href="/coding">
+          <span class="mark" aria-hidden="true">py</span>
+          <span>
+            <h2>Python</h2>
+            <p class="course">Python Fundamentals · Project 1, explorer.py</p>
+            <p class="what">The project step by step, the Python toolkit, every lesson, and review by marks.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+      <li>
+        <a class="class" href="/git">
+          <span class="mark" aria-hidden="true">git</span>
+          <span>
+            <h2>Git</h2>
+            <p class="course">MSE-DIM01-3 · Marco Molè</p>
+            <p class="what">What the project built, the oral defence, the key concepts and terms, the commands.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+      <li>
+        <a class="class" href="/sql">
+          <span class="mark" aria-hidden="true">sql</span>
+          <span>
+            <h2>SQL</h2>
+            <p class="course">SQL &amp; Business Intelligence · MSE-DIM01-4</p>
+            <p class="what">Sessions 1 to 5: SELECT, filtering and aggregation, joins and CTEs, KPIs and Tableau, window functions, with the practice answers and a cheat sheet.</p>
+          </span>
+          <span class="go">Open →</span>
+        </a>
+      </li>
+    </ul>
+  </details>
 
   <footer>Each class keeps its own page; this is the way in.</footer>
 </main>
@@ -176,6 +194,10 @@
     paint();
   });
   paint();
+  // The Old lessons fold remembers whether it was open.
+  const old = document.getElementById('old-lessons');
+  try { old.open = localStorage.getItem('school-old-open') === '1'; } catch (e) {}
+  old.addEventListener('toggle', () => { try { localStorage.setItem('school-old-open', old.open ? '1' : '0'); } catch (e) {} });
 </script>
 </body>
 </html>
