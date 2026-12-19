@@ -1505,8 +1505,8 @@ export class DriveEngine {
     const tr = this.trackWorld.track;
     const kind = this.vehicle.kind;
     const bodies = ['wedge', 'cycle', 'classic', 'future', 'cycle'] as const;
-    // The two on light cycles are ridden by other Garage robots than your Rusty.
-    const riders = [undefined, 'cinder', undefined, undefined, 'lumen'];
+    // The two on light cycles are ridden by other Garage robots than your Lumen.
+    const riders = [undefined, 'cinder', undefined, undefined, 'moth'];
     this.rivals = RIVALS.map((r, i) => {
       const s = this.s + r.grid.ds;
       const u = r.grid.du * tr.def.half(Math.max(0, s)) * 0.7;

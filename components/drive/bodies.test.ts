@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_DESIGN, fireById, hullById } from '@/lib/art/drive-design';
 import { newVehicle } from '@/lib/art/vehicle';
 
-import { buildBody, PLAYER_RIDER } from './bodies';
+import { BIKE_HOVER, buildBody, PLAYER_RIDER } from './bodies';
 import { buildVehicle } from './vehicles';
 
 const fire = fireById(DEFAULT_DESIGN.fire);
@@ -18,8 +18,8 @@ describe('the extra bodies', () => {
       const twoWheels = id === 'bike' || id === 'cycle';
       const hover = id === 'ufo' || id === 'garbage';
       expect(size.z).toBeGreaterThan(twoWheels ? 1.8 : hover ? 2.4 : 4);
-      // The ground shadow and tail glow included.
-      expect(size.x).toBeLessThan(twoWheels ? 1 : 2.7);
+      // The ground shadow and tail glow included (the hover bikes' pools of light too).
+      expect(size.x).toBeLessThan(twoWheels ? 1.2 : 2.7);
       const v = { ...newVehicle('car', 0, 0, 0), vLong: 20 };
       const flames: THREE.Mesh[] = [];
       view.group.traverse((o) => {
@@ -192,6 +192,42 @@ describe('the extra bodies', () => {
     ).toEqual(['robot-lumen']);
   });
 
+  it('the bikes float on two reactors, no wheels, and the rider wears the bike’s paint', () => {
+    for (const id of ['bike', 'cycle'] as const) {
+      const view = buildBody(id, hullById('red'), fire, null);
+      view.update(newVehicle('car', 0, 0, 0), 1, 0.016, 1, 0.5, 0);
+      const body = view.group.children[0];
+      // Lifted off the road by the hover height, give or take its bob.
+      expect(body.position.y).toBeGreaterThan(BIKE_HOVER - 0.05);
+      expect(body.position.y).toBeLessThan(BIKE_HOVER + 0.05);
+      // No tyres anywhere (the old wheels were tori in near-black rubber).
+      let tyres = 0;
+      view.group.traverse((o) => {
+        if (
+          o instanceof THREE.Mesh &&
+          o.geometry instanceof THREE.TorusGeometry &&
+          o.material instanceof THREE.MeshStandardMaterial &&
+          o.material.color.getHex() === 0x0b0b0b
+        )
+          tyres++;
+      });
+      expect(tyres).toBe(0);
+      // The rider's plates are the bike's own paint: a repaint dresses both.
+      const rider = view.group.getObjectByName(`robot-${PLAYER_RIDER}`) as THREE.Object3D;
+      let paint: THREE.MeshPhysicalMaterial | null = null;
+      body.traverse((o) => {
+        if (!paint && o instanceof THREE.Mesh && o.material instanceof THREE.MeshPhysicalMaterial)
+          paint = o.material;
+      });
+      let shared = 0;
+      rider.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material === paint) shared++;
+      });
+      expect(shared).toBeGreaterThan(5);
+      view.dispose();
+    }
+  });
+
   it('the motorbike rider is traced with lines of light in the hull’s colour', () => {
     const view = buildBody('bike', hullById('red'), fire, null);
     const rider = view.group.getObjectByName(`robot-${PLAYER_RIDER}`) as THREE.Object3D;
@@ -218,7 +254,7 @@ describe('the extra bodies', () => {
     const ship = buildVehicle('ship', hullById('red'), fire, null, 'bike');
     const width = (g: THREE.Object3D) =>
       new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).x;
-    expect(width(car.group)).toBeLessThan(1);
+    expect(width(car.group)).toBeLessThan(1.2);
     expect(width(ship.group)).toBeGreaterThan(2);
   });
 });

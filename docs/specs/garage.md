@@ -70,20 +70,29 @@ stay the car's; no badges, names or logos.
 - **Future GT**: the same stance drawn sharp: a blade nose with a light line across it, a glass
   canopy, wing blades floating over the wheels, covered wheels with rims of light, a cyan line down
   each side, a full-width bar of light across the tail, two glowing outlets for the flames.
-- **Motorbike**: two wheels, the tank and fairing in the paint, a robot rider tucked over the tank
-  (see Riders), one exhaust; it leans hard into turns (up to 0.6 rad).
+- **Motorbike**: a hover bike. Two reactor pods where the wheels were (see Hover reactors), the
+  tank and fairing in the paint, a robot rider tucked over the tank (see Riders), one exhaust; it
+  leans hard into turns (up to 0.6 rad).
 - **Light Cycle** (2026-11-22: "make tron bikes"): an original neon racing bike. A long low shell
-  in the paint swept over two big wheels; dark discs ringed in light; a line of light along the
+  in the paint swept over two reactor pods (see Hover reactors); a line of light along the
   spine and round the nose; a robot rider lying flat along it (see Riders). Every light takes the
   hull's own colour. Two of the rivals ride one.
 
+**Hover reactors** (2026-12-19: "bikes must not have wheel but be hoverboard or reactor as wheels
+style"): neither bike has wheels. Where each wheel stood there is a flat round pod: a dome in the
+paint over a dark bell, a thin band of light round its waist, its underside a glowing disc, and a
+soft pool of the same light on the road beneath it. Both bikes float 0.22 m up and bob a little,
+like the UFO and the Garbage Ride. The lights take the hull's colour.
+
 **Riders** (2026-12-19: "the robots we had for the arena game can be on the motorbike", "I like how
-the dudes had like neons on them"): both bikes are ridden by one of the Garage robots
-(docs/specs/drive-robots.md) instead of a person. Yours is Rusty, the Arena's Spindle; on a bike he
-sits on legs, not his wheel. The two rivals on light cycles ride Cinder and Lumen. Each rider is
-traced with five thin lines of light (both forearms, both shins, down the back) in the hull's colour:
-on the light cycle as bright as its other lights, on the motorbike a little softer. The rider is
-posed once (no walk cycle) and leans with the bike.
+the dudes had like neons on them", then "robot must be in style of the bike"): both bikes are
+ridden by one of the Garage robots (docs/specs/drive-robots.md) instead of a person. The robot
+sits on legs whatever it moves on alone and wears no cloth. Its plates are in the bike's own paint,
+so a repaint dresses rider and bike together. Yours is Lumen, the lantern-headed one ("this one
+above not bad"). The two rivals on light cycles ride Cinder and Moth. Each rider is traced with
+five thin lines of light (both forearms, both shins, down the back) in the hull's colour: as bright
+as the other lights on the light cycle, a little softer on the motorbike. The rider is posed once
+(no walk cycle) and leans with the bike.
 
 **Light trail** (2026-11-22: "cars leave colour trail behind them, bikes as well"): every car and
 bike on a track leaves a wall of light 1.1 m tall in its own colour (yours the hull's), fading over

@@ -10,13 +10,14 @@
  *   bezels, cross-laced wire wheels with knock-offs.
  * - Future GT: the same stance drawn sharp: a blade nose with a light line across it, a glass
  *   canopy, wheel covers with rims of light, a full-width bar of light across the tail.
- * - Motorbike: two wheels, a tank in the paint, a seat, a robot rider tucked over the tank; it
- *   leans hard into turns.
+ * - Motorbike: a hover bike: two reactors where the wheels were, a tank in the paint, a seat, a
+ *   robot rider tucked over the tank; it floats and leans hard into turns.
  *
  * The riders (2026-12-19: "the robots we had for the arena game can be on the motorbike", "I like
- * how the dudes had like neons on them"): both bikes are ridden by one of the Garage robots
- * (lib/art/robots.ts), on legs whatever it rolls or hovers on alone, traced with a few thin lines
- * of light in the hull's colour. Yours is Rusty (the Arena's Spindle); the rivals ride others.
+ * how the dudes had like neons on them", then "robot must be in style of the bike and bikes must not
+ * have wheel but be hoverboard or reactor as wheels style"): both bikes are ridden by one of the
+ * Garage robots (lib/art/robots.ts), on legs, its plates in the bike's own paint, no cloth, traced
+ * with a few thin lines of light in the hull's colour. Yours is Lumen; the rivals ride others.
  *
  * - UFO Classic: a 1950s flying saucer with a glass dome and a softly breathing ring of rim lamps.
  * - Garbage Ride: an original junkyard flying car bolted from scrap, with a taped-up thruster.
@@ -641,8 +642,8 @@ function futureGT(hull: Hull, fire: Fire, env: THREE.Texture | null, racer = fal
 
 /* ── Robot riders ─────────────────────────────────────────── */
 
-/** Who rides your bike: Rusty, the Arena's Spindle (lib/art/arena.ts). */
-export const PLAYER_RIDER = 'spindle';
+/** Who rides your bike: Lumen, the lantern-headed one (2026-12-19: "this one above not bad"). */
+export const PLAYER_RIDER = 'lumen';
 
 /** How a rider sits: where its hips go, its size, and its joints' angles (radians, about x). */
 export interface RiderSeat {
@@ -692,8 +693,9 @@ function riderLight(h: Hull): THREE.Color {
 }
 
 /**
- * A Garage robot seated on a bike: on legs whatever it rolls or hovers on alone, posed once, and
- * traced with five thin lines of light (forearms, shins, down its back).
+ * A Garage robot seated on a bike: on legs whatever it rolls or hovers on alone, no cloth, its
+ * plates in the bike's own paint (so a repaint dresses it too), posed once, and traced with five
+ * thin lines of light (forearms, shins, down its back).
  */
 function robotRider(
   body: THREE.Group,
@@ -701,9 +703,13 @@ function robotRider(
   env: THREE.Texture | null,
   light: THREE.MeshBasicMaterial,
   seat: RiderSeat,
+  paint: THREE.MeshPhysicalMaterial,
 ): RobotView {
-  const spec = { ...robotById(id), locomotion: 'legs' as const };
+  const spec = { ...robotById(id), locomotion: 'legs' as const, cloth: 'none' as const };
   const robot = buildRobot(spec, env);
+  robot.group.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material === robot.plate) o.material = paint;
+  });
   const j = robot.joints;
   const P = robotProportions(spec.build);
   const r = P.limb;
@@ -745,6 +751,68 @@ function robotRider(
   return robot;
 }
 
+/* ── Hover reactors (the bikes' wheels) ──────────────────────── */
+
+/** How high the bikes float above where their wheels stood. */
+export const BIKE_HOVER = 0.22;
+
+/** Where a reactor's middle sits above the road (before the bike lifts off). */
+const REACTOR_Y = (R: number) => R * 0.75;
+
+/**
+ * A reactor in place of a wheel (2026-12-19: "bikes must not have wheel but be hoverboard or
+ * reactor as wheels style"): a flat round pod lying under the bike where the wheel stood, a dome
+ * in the paint over a dark bell, a thin band of light round its waist, its underside a glowing
+ * disc pushing down at the road, and a soft pool of the same light on the road beneath it.
+ */
+function reactor(
+  R: number,
+  housing: THREE.Material,
+  paint: THREE.Material,
+  light: THREE.MeshBasicMaterial,
+  pool: THREE.MeshBasicMaterial,
+): THREE.Group {
+  const group = new THREE.Group();
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.8, R * 0.62, R * 0.4, 36), housing);
+  group.add(bell);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(R * 0.8, 36, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    paint,
+  );
+  dome.scale.y = 0.4;
+  dome.position.y = R * 0.2;
+  group.add(dome);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(R * 0.81, 0.014, 6, 48), light);
+  band.rotation.x = Math.PI / 2;
+  band.position.y = R * 0.12;
+  group.add(band);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(R * 0.6, R * 0.05, 8, 40), housing);
+  lip.rotation.x = Math.PI / 2;
+  lip.position.y = -R * 0.2;
+  group.add(lip);
+  const core = new THREE.Mesh(new THREE.CircleGeometry(R * 0.52, 36), light);
+  core.rotation.x = Math.PI / 2;
+  core.position.y = -R * 0.21;
+  group.add(core);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.6, R * 2.6), pool);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = -REACTOR_Y(R) - BIKE_HOVER + 0.03;
+  group.add(glow);
+  return group;
+}
+
+/** The pool of light under the reactors: the hull's light, soft and additive. */
+const poolMat = (h: Hull) =>
+  new THREE.MeshBasicMaterial({
+    color: riderLight(h),
+    map: glowTexture(),
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+
 /* ── Motorbike ────────────────────────────────────────────── */
 
 function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: string): Parts {
@@ -756,24 +824,15 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
   const dark = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.5, metalness: 0.6 });
   const R = 0.33;
 
-  const wheels: THREE.Object3D[] = [];
+  // Two reactors where the wheels were; the rider's lines and the reactors share one light.
   const rim = rimMaterial(hull, CHROME_OFF, env);
+  const light = new THREE.MeshBasicMaterial({ color: riderLight(hull), toneMapped: false });
+  const pool = poolMat(hull);
+  const wheels: THREE.Object3D[] = [];
   for (const z of [0.4, 1.85]) {
-    const w = new THREE.Group();
-    const tyre = new THREE.Mesh(new THREE.TorusGeometry(R * 0.82, R * 0.18, 12, 32), tyreMat());
-    tyre.rotation.y = Math.PI / 2;
-    w.add(tyre);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.6, R * 0.6, 0.05, 24), dark);
-    disc.rotation.z = Math.PI / 2;
-    w.add(disc);
-    for (let i = 0; i < 5; i++) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03, R * 1.3, 0.04), rim);
-      spoke.rotation.x = (i / 5) * Math.PI;
-      w.add(spoke);
-    }
-    w.position.set(0, R, z);
-    body.add(w);
-    wheels.push(w);
+    const r = reactor(R, dark, paint, light, pool);
+    r.position.set(0, REACTOR_Y(R), z);
+    body.add(r);
   }
 
   // The frame: a spine from the rear axle up over the engine to the steering head.
@@ -781,7 +840,8 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
   spine.rotation.x = Math.PI / 2 - 0.25;
   spine.position.set(0, 0.62, 1.1);
   body.add(spine);
-  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 8), chromeMat(env));
+  // The fork down to the front reactor, in the rim metal (the leopard's gold).
+  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 8), rim);
   fork.rotation.x = -0.45;
   fork.position.set(0, 0.62, 1.72);
   body.add(fork);
@@ -819,8 +879,7 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
   body.add(tailGlow);
 
   // The rider, tucked low over the tank, traced with light a little softer than the cycle's.
-  const light = new THREE.MeshBasicMaterial({ color: riderLight(hull), toneMapped: false });
-  const rider = robotRider(body, riderId, env, light, MOTORBIKE_SEAT);
+  const rider = robotRider(body, riderId, env, light, MOTORBIKE_SEAT, paint);
 
   // One exhaust up under the tail, on the right.
   const pipe: [number, number, number] = [0.14, 0.62, 0.2];
@@ -841,8 +900,9 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
     feet: [new THREE.Vector3(-0.05, 0, 0.4), new THREE.Vector3(0.05, 0, 0.4)],
     lean: 4.5,
     rim: { m: rim, off: CHROME_OFF },
-    lights: { mats: [light], colour: riderLight },
+    lights: { mats: [light, pool], colour: riderLight },
     rider,
+    tick: hoverTick(body, BIKE_HOVER, 0.03, 0.012, 2.4),
   };
 }
 
@@ -850,9 +910,9 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
 
 /**
  * The light cycle (2026-11-22: "make tron bikes"): an original take on the neon racing bike. A
- * long low shell in the paint swept over two big wheels, the wheels dark discs ringed in light, a
- * line of light along its spine and round its nose, and a rider lying flat along it in a dark suit
- * traced with light. Every light takes the hull's own colour, as the Space Racer's do.
+ * long low shell in the paint floating on two reactor pods (2026-12-19), a line of light along its
+ * spine and round its nose, and a robot rider lying flat along it, traced with light. Every light
+ * takes the hull's own colour, as the Space Racer's do.
  */
 function lightCycle(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: string): Parts {
   const group = new THREE.Group();
@@ -863,36 +923,16 @@ function lightCycle(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: 
   const light = new THREE.MeshBasicMaterial({ color: racerLight(hull), toneMapped: false });
   const R = 0.42;
 
-  // The wheels: dark discs, a tyre, a ring of light round the rim and a smaller one at the hub.
+  // Two reactor pods where the wheels were.
+  const pool = poolMat(hull);
   const wheels: THREE.Object3D[] = [];
   for (const z of [0.45, 2.15]) {
-    const w = new THREE.Group();
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.86, R * 0.86, 0.18, 32), dark);
-    disc.rotation.z = Math.PI / 2;
-    w.add(disc);
-    const tyre = new THREE.Mesh(new THREE.TorusGeometry(R * 0.9, R * 0.12, 10, 40), tyreMat());
-    tyre.rotation.y = Math.PI / 2;
-    w.add(tyre);
-    for (const side of [-1, 1]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 0.72, 0.018, 6, 40), light);
-      ring.rotation.y = Math.PI / 2;
-      ring.position.x = side * 0.095;
-      w.add(ring);
-      const hub = new THREE.Mesh(new THREE.TorusGeometry(R * 0.25, 0.014, 6, 24), light);
-      hub.rotation.y = Math.PI / 2;
-      hub.position.x = side * 0.095;
-      w.add(hub);
-      // A notch in the ring, so you see the wheels turn.
-      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.02, R * 0.4, 0.03), light);
-      tick.position.set(side * 0.096, R * 0.48, 0);
-      w.add(tick);
-    }
-    w.position.set(0, R, z);
-    body.add(w);
-    wheels.push(w);
+    const r = reactor(R, dark, paint, light, pool);
+    r.position.set(0, REACTOR_Y(R), z);
+    body.add(r);
   }
 
-  // The shell: one long low capsule over both wheels, a dark skirt beneath it.
+  // The shell: one long low capsule over both reactors, a dark skirt beneath it.
   const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 1.9, 8, 20), paint);
   shell.rotation.x = Math.PI / 2;
   shell.scale.set(1, 1, 0.9);
@@ -927,7 +967,7 @@ function lightCycle(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: 
   body.add(tailBar);
 
   // The rider, lying flat along the shell, traced with the same light.
-  const rider = robotRider(body, riderId, env, light, CYCLE_SEAT);
+  const rider = robotRider(body, riderId, env, light, CYCLE_SEAT, paint);
 
   // The fire comes out under the tail.
   const flames = exhaustFlames(body, fire, [[0, 0.62, -0.05]], 0.08);
@@ -941,8 +981,9 @@ function lightCycle(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: 
     flames,
     feet: [new THREE.Vector3(-0.06, 0, 0.45), new THREE.Vector3(0.06, 0, 0.45)],
     lean: 4,
-    lights: { mats: [light], colour: racerLight },
+    lights: { mats: [light, pool], colour: racerLight },
     rider,
+    tick: hoverTick(body, BIKE_HOVER, 0.03, 0.012, 2.2),
   };
 }
 

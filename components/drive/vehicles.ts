@@ -1133,7 +1133,7 @@ export function buildVehicle(
   body: BodyId = 'wedge',
   parts?: ShipParts,
   neon: NeonId = 'off',
-  /** Which robot rides a bike (lib/art/robots.ts); yours, Rusty, when left out. */
+  /** Which robot rides a bike (lib/art/robots.ts); yours, Lumen, when left out. */
   rider?: string,
 ): VehicleView {
   if (kind === 'ship') return buildShip(hull, fire, env, parts);
