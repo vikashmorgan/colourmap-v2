@@ -56,8 +56,19 @@ const status = (over: object = {}) => ({
   chasers: 0,
   stage: 'shields',
   left: 3,
+  parts: { engine: true, wings: true, guns: true },
+  heat: 0,
+  overcharge: 0,
+  docked: false,
   ...over,
 });
+
+/** Opens Space and launches from the ship menu. */
+function fly() {
+  const r = render(<SpaceFlight />);
+  fireEvent.click(screen.getByRole('button', { name: 'LAUNCH' }));
+  return r;
+}
 
 afterEach(() => {
   cleanup();
@@ -91,14 +102,14 @@ describe('the mission line', () => {
 
 describe('Space', () => {
   it('starts the scene with your Garage ship and links back to Drive', () => {
-    render(<SpaceFlight />);
+    fly();
     expect(made).toHaveLength(1);
     expect(made[0].opts).toMatchObject({ parts: { frame: expect.any(String) } });
     expect(screen.getByRole('link', { name: 'Drive' }).getAttribute('href')).toBe(DRIVE_HREF);
   });
 
   it('shows hull, kills and both motherships from the scene', () => {
-    render(<SpaceFlight />);
+    fly();
     act(() => made[0].onStatus(status({ hp: 20, kills: 3, raider: 0.5 })));
     expect(screen.getByText('Hull 20')).toBeDefined();
     expect(screen.getByText('3')).toBeDefined();
@@ -106,7 +117,7 @@ describe('Space', () => {
   });
 
   it('steers, fires and boosts from the keys, Tab and L for the lock', () => {
-    render(<SpaceFlight />);
+    fly();
     const s = made[0];
     fireEvent.keyDown(window, { code: 'ArrowRight' });
     fireEvent.keyDown(window, { code: 'KeyW' });
@@ -131,7 +142,7 @@ describe('Space', () => {
   });
 
   it('steers with the thumb stick on the left and lets go cleanly', () => {
-    render(<SpaceFlight />);
+    fly();
     const s = made[0];
     const zone = screen.getByTestId('stick-zone');
     fireEvent.pointerDown(zone, { pointerId: 1, clientX: 100, clientY: 500 });
@@ -153,7 +164,7 @@ describe('Space', () => {
   });
 
   it('holds Fire and Boost while pressed, and switches the lock', () => {
-    render(<SpaceFlight />);
+    fly();
     const s = made[0];
     const fire = screen.getByRole('button', { name: 'Fire' });
     fireEvent.pointerDown(fire, { pointerId: 3 });
@@ -178,7 +189,7 @@ describe('Space', () => {
   });
 
   it('moves the lock marker over the target and labels it', () => {
-    render(<SpaceFlight />);
+    fly();
     const mark = screen.getByTestId('lock-mark');
     act(() =>
       made[0].onMark({ visible: true, x: 120, y: 300, name: 'Sputnik', range: 433, hull: 0.5 }),
@@ -197,7 +208,7 @@ describe('Space', () => {
 
   it('shows a short note when you warp, take a hoop or meet a mine, then lets it fade', () => {
     vi.useFakeTimers();
-    render(<SpaceFlight />);
+    fly();
     act(() => made[0].onEvent({ type: 'warp', from: [0, 0, 0], to: [1, 1, 1] }));
     expect(screen.getByTestId('space-note').textContent).toBe('Through the portal');
     act(() => made[0].onEvent({ type: 'mine', pos: [0, 0, 0], you: true }));
@@ -210,7 +221,7 @@ describe('Space', () => {
   });
 
   it('rolls from the Roll button, R or a double tap, the way you steer', () => {
-    render(<SpaceFlight />);
+    fly();
     const s = made[0];
     fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
     expect(s.roll).toHaveBeenLastCalledWith(1);
@@ -227,7 +238,7 @@ describe('Space', () => {
   });
 
   it('switches guns from its button or Q, and names the gun', () => {
-    render(<SpaceFlight />);
+    fly();
     const s = made[0];
     fireEvent.click(screen.getByRole('button', { name: 'Gun: Lasers, switch' }));
     fireEvent.keyDown(window, { code: 'KeyQ' });
@@ -237,7 +248,7 @@ describe('Space', () => {
   });
 
   it('shows a kill streak large and a chase as a warning', () => {
-    render(<SpaceFlight />);
+    fly();
     act(() => made[0].onEvent({ type: 'streak', count: 4 }));
     const note = screen.getByTestId('space-note');
     expect(note.textContent).toBe('4 in a row');
@@ -248,7 +259,7 @@ describe('Space', () => {
 
   it('plays the team radio one line at a time, each voice in its own colour', () => {
     vi.useFakeTimers();
-    render(<SpaceFlight />);
+    fly();
     act(() => made[0].onEvent({ type: 'radio', who: 'commander', text: 'Take the cruisers.' }));
     act(() => made[0].onEvent({ type: 'radio', who: 'base', text: 'Carrier under fire.' }));
     const box = screen.getByTestId('radio');
@@ -264,7 +275,7 @@ describe('Space', () => {
   });
 
   it('shows the mission step and points the goal marker at the target', () => {
-    render(<SpaceFlight />);
+    fly();
     act(() => made[0].onStatus(status({ stage: 'turrets', left: 2 })));
     expect(screen.getByTestId('stage-line').textContent).toBe('Shield down. Turrets left: 2');
     const goal = screen.getByTestId('goal-mark');
@@ -284,7 +295,7 @@ describe('Space', () => {
   });
 
   it('offers Fly again when the battle is over', () => {
-    render(<SpaceFlight />);
+    fly();
     act(() => made[0].onStatus(status({ phase: 'won', kills: 7 })));
     expect(screen.getByText(/Victory/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Fly again' }));
@@ -292,7 +303,7 @@ describe('Space', () => {
   });
 
   it('cleans up when it leaves, and says so when there is no WebGL', () => {
-    const { unmount } = render(<SpaceFlight />);
+    const { unmount } = fly();
     fireEvent(window, new Event('resize'));
     expect(made[0].resize).toHaveBeenCalled();
     unmount();
@@ -301,7 +312,7 @@ describe('Space', () => {
 
   it('opens the design space: right for categories, up for variations, kept on this device', () => {
     window.localStorage.setItem(SPACE_DESIGN_KEY, JSON.stringify({ planet: 'saturn' }));
-    render(<SpaceFlight />);
+    fly();
     const s = made[0];
     expect(s.opts).toMatchObject({ design: { planet: 'saturn' } });
     fireEvent.click(screen.getByRole('button', { name: 'Design' }));
@@ -332,7 +343,7 @@ describe('Space', () => {
   });
 
   it('moves in the design space with a swipe', () => {
-    render(<SpaceFlight />);
+    fly();
     const s = made[0];
     fireEvent.click(screen.getByRole('button', { name: 'Design' }));
     const zone = screen.getByTestId('design-swipe');

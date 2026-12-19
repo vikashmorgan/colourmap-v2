@@ -22,6 +22,7 @@ import {
   dist,
   forwardOf,
   norm,
+  type PartId,
   playerOf,
   RAIDER_HALF,
   scale,
@@ -311,6 +312,21 @@ function raids(b: Battle, mission: Mission, dt: number) {
   say(b, 'base', `${pack.length} gunships are hitting our carrier! Get back and cover it!`);
 }
 
+/** What the Commander says when one of your parts breaks, and the carrier when all are mended. */
+export const PART_LINES: Record<PartId, string> = {
+  engine: 'Your engine is hit, pilot! You are losing speed. Get back to the carrier.',
+  wings: 'Wing damaged: you cannot roll. Fly home to the carrier for repairs.',
+  guns: 'Your guns are hit, they fire slow. Head to the carrier to fix them.',
+};
+
+function partsRadio(b: Battle) {
+  for (const e of [...b.events]) {
+    if (e.type === 'part') say(b, 'commander', PART_LINES[e.part]);
+    if (e.type === 'fixed')
+      say(b, 'base', 'Crew has patched you up. All systems back. Go get them.');
+  }
+}
+
 /** One step of the mission, after the battle's own step. */
 export function stepMission(b: Battle, mission: Mission, dt: number) {
   if (b.phase !== 'fight') {
@@ -328,6 +344,7 @@ export function stepMission(b: Battle, mission: Mission, dt: number) {
       'Pirate carrier ahead, shield is up. Its three escort cruisers hold it: take them down.',
     );
   }
+  partsRadio(b);
   hitTargets(b, mission, dt);
   turretsFire(b, mission, dt);
   raids(b, mission, dt);

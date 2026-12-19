@@ -13,6 +13,7 @@ import {
   type BattleEvent,
   type BattleSetup,
   BOOST,
+  broken,
   CRUISE,
   type Craft,
   craftName,
@@ -25,6 +26,7 @@ import {
   nextLock,
   nextWeapon,
   type Pad,
+  type PartId,
   type Phase,
   PORTAL_A,
   playerOf,
@@ -51,10 +53,12 @@ import {
   type Stage,
   stepMission,
 } from '@/lib/art/space-mission';
+import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { Debris, Smoke, Streaks, Trails } from './effects';
 import { buildFighter, type FighterView } from './fighters';
 import { coreGlow, shieldBeam, shieldBubble, turretGun } from './mission-props';
+import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import {
   FINISHES,
   farSun,
@@ -91,6 +95,12 @@ export interface SpaceStatus {
   /** The mission's step, and how many of its current targets are left. */
   stage: Stage;
   left: number;
+  /** Your parts (true = working), the supernova's heat on you (0..1), seconds of overcharge,
+   * and whether your carrier's crew is mending you. */
+  parts: Record<PartId, boolean>;
+  heat: number;
+  overcharge: number;
+  docked: boolean;
 }
 
 /** Where the current mission target is on screen (pinned to the edge when it is off screen). */
@@ -124,6 +134,8 @@ export const SATELLITES: Vec3[] = [
 ];
 /** The station sits in its own repair field (lib/art/space.ts REPAIR_AT). */
 export const STATION_AT: Vec3 = REPAIR_AT;
+/** The Nova Core station, below and to one side of the supernova it feeds on. */
+export const NOVA_CORE_AT: Vec3 = [NOVA_AT[0] + 330, NOVA_AT[1] - 180, NOVA_AT[2] - 280];
 /** The portal, off to one side of the field, facing across the battle. */
 export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 /** The Warm haze sky's colour: a deep sepia. */
@@ -166,6 +178,10 @@ export class SpaceScene {
   private shieldFlash = 0;
   /** The mission: escorts, shield, turrets, core, raids and the radio (lib/art/space-mission.ts). */
   mission!: Mission;
+  /** The supernova's hold on you (lib/art/space-supernova.ts), its picture and the Nova Core. */
+  nova!: Nova;
+  private novaView!: NovaView;
+  private novaCore!: NovaCoreView;
   onGoal: (m: GoalMark) => void = () => {};
   private rocks!: RockField;
   private sats: THREE.Group[] = [];
@@ -243,6 +259,17 @@ export class SpaceScene {
     }
     this.battle = newBattle(opts.seed, setupOf(this.design));
     this.mission = newMission(this.battle);
+    this.nova = newNova();
+    this.novaView = supernova();
+    this.novaView.group.position.set(...NOVA_AT);
+    this.scene.add(this.novaView.group);
+    this.novaCore = novaCore(this.env);
+    this.novaCore.group.position.set(...NOVA_CORE_AT);
+    this.novaCore.group.lookAt(...NOVA_AT);
+    this.novaCore.reach(
+      new THREE.Vector3(...NOVA_CORE_AT).distanceTo(new THREE.Vector3(...NOVA_AT)) - 70,
+    );
+    this.scene.add(this.novaCore.group);
     this.buildProps();
 
     const boltGeo = new THREE.BoxGeometry(0.22, 0.22, 10);
@@ -442,6 +469,7 @@ export class SpaceScene {
     const lockOn = this.battle.lockOn;
     this.battle = newBattle(undefined, setupOf(d));
     this.mission = newMission(this.battle);
+    this.nova = newNova();
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -531,6 +559,7 @@ export class SpaceScene {
     const lockOn = this.battle.lockOn;
     this.battle = newBattle(undefined, setupOf(this.design));
     this.mission = newMission(this.battle);
+    this.nova = newNova();
     setLockOn(this.battle, lockOn);
     this.pad = { ...IDLE_PAD };
     this.buildFighters();
@@ -591,6 +620,7 @@ export class SpaceScene {
     if (!this.showing) {
       step(this.battle, this.pad, dt);
       stepMission(this.battle, this.mission, dt);
+      stepNova(this.battle, this.nova, dt);
     } else this.battle.events = [];
     for (const e of this.battle.events) {
       if (e.type === 'boom') {
@@ -618,7 +648,10 @@ export class SpaceScene {
         e.type === 'streak' ||
         e.type === 'chased' ||
         e.type === 'repair' ||
-        e.type === 'radio'
+        e.type === 'radio' ||
+        e.type === 'part' ||
+        e.type === 'fixed' ||
+        e.type === 'nova'
       )
         this.onEvent(e);
     }
@@ -749,6 +782,9 @@ export class SpaceScene {
     );
     this.debris.update(dt);
     this.streaks.update(you, dt);
+    this.novaView.update(this.t, this.nova.heat / NOVA_HEAT);
+    faceCamera(this.novaView, this.camera);
+    this.novaCore.update(this.t);
     const pulse = 0.12 + 0.06 * Math.sin(this.t * 1.5);
     (this.repairGlow.material as THREE.SpriteMaterial).opacity = b.repairing ? 0.3 : pulse;
 
@@ -898,6 +934,10 @@ export class SpaceScene {
       chasers: b.chasers,
       stage: this.mission.stage,
       left: objectives(b, this.mission).length,
+      parts: { engine: !broken(b, 'engine'), wings: !broken(b, 'wings'), guns: !broken(b, 'guns') },
+      heat: this.nova.heat / NOVA_HEAT,
+      overcharge: Math.ceil(b.overcharge),
+      docked: b.docked,
     };
   }
 

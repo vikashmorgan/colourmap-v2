@@ -18,7 +18,7 @@ export interface SpaceDesign {
   pirates: 'mixed' | 'gunships' | 'sputniks';
   /** Your carrier's design, and the pirates' main mothership's (asked 2026-12-19: "design more
    * motherships, different ones, and the main one"). */
-  carrier: 'wing' | 'ark' | 'classic';
+  carrier: 'wing' | 'ark' | 'halo' | 'classic';
   flagship: 'skull' | 'classic';
   /** Both motherships' hull finish. */
   motherships: 'steel' | 'blackened' | 'rusted';
@@ -68,6 +68,7 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     options: [
       { id: 'wing', name: 'Wing carrier' },
       { id: 'ark', name: 'Ark' },
+      { id: 'halo', name: 'Halo carrier' },
       { id: 'classic', name: 'Classic' },
     ],
   },

@@ -654,7 +654,7 @@ export function cruiser(env: THREE.Texture | null, colour = 0x56555b): CapitalVi
 
 /* ── Your carriers ─────────────────────────────────────────── */
 
-export type CarrierId = 'wing' | 'ark' | 'classic';
+export type CarrierId = 'wing' | 'ark' | 'halo' | 'classic';
 
 /**
  * The Wing carrier: a chrome dagger with a long flight deck and runway lights, twin outrigger hulls
@@ -861,11 +861,236 @@ function arkCarrier(env: THREE.Texture | null, colour: number): CapitalView {
   return view(g, plumes);
 }
 
-/** Your carrier in one of its designs ('classic' is built by props.ts mothership()). */
+/* ── The Rebels' emblem ─────────────────────────────────────── */
+
+/**
+ * The Space Rebels' emblem (asked 2026-12-19: "the design for one of the factions is the symbol in
+ * white of that supernova Saturn shape"; our own design, not a copy): a thin ring, a small sun in
+ * its heart, a tilted orbit crossing it and a four-point star above. Flat, facing +y, the star
+ * toward +z, about `size` across. Cream, never pure white.
+ */
+export function rebelEmblem(size: number): THREE.Group {
+  const mat = new THREE.MeshStandardMaterial({
+    color: BONE,
+    emissive: BONE,
+    emissiveIntensity: 0.3,
+    roughness: 0.6,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+  });
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), mat));
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(0.3, 40), mat));
+  // The orbit: a thin flattened ring, tilted, running out past the circle on both sides.
+  const orbit = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.27, 64), mat);
+  orbit.scale.set(1, 0.3, 1);
+  orbit.rotation.z = -0.45;
+  g.add(orbit);
+  const star = new THREE.Shape();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 2;
+    const r = i % 2 ? 0.05 : 0.2;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) star.moveTo(x, y);
+    else star.lineTo(x, y);
+  }
+  const s = new THREE.Mesh(new THREE.ShapeGeometry(star), mat);
+  s.position.set(0.55, 0.62, 0);
+  g.add(s);
+  g.rotation.x = -Math.PI / 2;
+  const holder = new THREE.Group();
+  holder.add(g);
+  holder.scale.setScalar(size / 2);
+  holder.userData.emblem = true;
+  return holder;
+}
+
+/* ── The Halo carrier ──────────────────────────────────────── */
+
+/**
+ * The Halo carrier (his last mothership picture: "a cool look for one of the motherships. Adding
+ * kind of wings or something like that around it", and the red neon lights he liked): a long white
+ * chrome hull, a great ring standing round its middle, swept wings with red neon edges, the Rebel
+ * emblem on its back and a triangular launch mouth at the prow glowing warm orange, where your
+ * ships leave and come home.
+ */
+function haloCarrier(env: THREE.Texture | null): CapitalView {
+  const H = HULL_HALF;
+  // White, not chrome: a low-metal glossy paint so it stays white in the warm dark.
+  const k = {
+    ...kit('ember', env, 0xd8d2c8),
+    hull: new THREE.MeshStandardMaterial({
+      color: 0xe6e0d6,
+      metalness: 0.25,
+      roughness: 0.32,
+      envMap: env,
+    }),
+  };
+  const red = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#ff3020').multiplyScalar(1.8),
+    toneMapped: false,
+  });
+  const fire = fireById(SIDE_FIRE.ember);
+  const plumes: Plume[] = [];
+  const g = new THREE.Group();
+  g.add(
+    slab(
+      mirrored(
+        scaled(
+          [
+            [0, 1],
+            [0.1, 0.8],
+            [0.16, 0.3],
+            [0.17, -0.6],
+            [0.12, -1],
+          ],
+          H,
+        ),
+      ),
+      0.14 * H,
+      k.hull,
+      3,
+    ),
+  );
+  const deck = slab(
+    mirrored(
+      scaled(
+        [
+          [0, 0.6],
+          [0.08, 0.4],
+          [0.1, -0.5],
+          [0.06, -0.8],
+        ],
+        H,
+      ),
+    ),
+    0.08 * H,
+    k.hull,
+    2,
+  );
+  deck.position.y = 0.1 * H;
+  g.add(deck);
+  // The great ring round its middle, with a red neon line along its face.
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42 * H, 0.035 * H, 12, 64), k.hull);
+  ring.position.z = -0.1 * H;
+  g.add(ring);
+  const ringNeon = new THREE.Mesh(new THREE.TorusGeometry(0.42 * H, 0.004 * H, 6, 96), red);
+  ringNeon.position.z = -0.1 * H + 0.036 * H;
+  g.add(ringNeon);
+  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.02 * H, 0.3 * H, 0.03 * H), k.dark);
+    spoke.position.set(Math.cos(a) * 0.27 * H, Math.sin(a) * 0.27 * H, -0.1 * H);
+    spoke.rotation.z = a - Math.PI / 2;
+    g.add(spoke);
+  }
+  // Swept wings with red neon on their trailing edges and an engine at each tip.
+  for (const sx of [-1, 1]) {
+    const wing = slab(
+      scaled(
+        [
+          [0.15, 0.1],
+          [0.75, -0.45],
+          [0.78, -0.62],
+          [0.15, -0.42],
+        ],
+        H,
+      ).map(([x, z]) => [x * sx, z] as [number, number]),
+      0.02 * H,
+      k.hull,
+      1,
+    );
+    g.add(wing);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.64 * H, 0.006 * H, 0.006 * H), red);
+    edge.position.set(sx * 0.465 * H, 0.012 * H, -0.52 * H);
+    edge.rotation.y = sx * Math.atan2(0.2, 0.63);
+    g.add(edge);
+    const tip = engine(k, fire, 0.035 * H, sx + 3, plumes);
+    tip.position.set(sx * 0.76 * H, 0, -0.64 * H);
+    g.add(tip);
+  }
+  // The stern: three engines.
+  for (const [i, x] of [-0.07, 0, 0.07].entries()) {
+    const e = engine(k, fire, 0.045 * H, i, plumes);
+    e.position.set(x * H, 0, -1.02 * H);
+    g.add(e);
+  }
+  // The launch mouth at the prow: a triangle of warm light.
+  const tri = new THREE.Shape();
+  tri.moveTo(-0.07 * H, -0.05 * H);
+  tri.lineTo(0.07 * H, -0.05 * H);
+  tri.lineTo(0, 0.07 * H);
+  tri.lineTo(-0.07 * H, -0.05 * H);
+  const mouth = new THREE.Mesh(
+    new THREE.ShapeGeometry(tri),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ff8a40').multiplyScalar(1.7),
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  // A glowing triangle hatch on the nose, pointing forward, seen from above and ahead.
+  mouth.position.set(0, 0.07 * H + 4, 0.76 * H);
+  mouth.rotation.set(-Math.PI / 2, 0, Math.PI);
+  mouth.userData.mouth = true;
+  g.add(mouth);
+  const mouthGlow = glowSprite('#ff7a30', 0.4 * H, 0.5);
+  mouthGlow.position.set(0, 0.07 * H + 6, 0.76 * H);
+  g.add(mouthGlow);
+  // Red neon running lines along the flanks.
+  for (const sx of [-1, 1]) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.004 * H, 0.004 * H, 1.1 * H), red);
+    line.position.set(sx * 0.165 * H, 0.02 * H, -0.1 * H);
+    g.add(line);
+  }
+  g.add(
+    windows(
+      k,
+      12,
+      new THREE.Vector3(0.11 * H, 0.12 * H, 0.35 * H),
+      new THREE.Vector3(0.11 * H, 0.12 * H, -0.6 * H),
+      0.01 * H,
+    ),
+  );
+  g.add(
+    windows(
+      k,
+      12,
+      new THREE.Vector3(-0.11 * H, 0.12 * H, 0.35 * H),
+      new THREE.Vector3(-0.11 * H, 0.12 * H, -0.6 * H),
+      0.01 * H,
+    ),
+  );
+  const emblem = rebelEmblem(0.16 * H);
+  emblem.position.set(0, 0.15 * H + 1, 0.05 * H);
+  g.add(emblem);
+  const m = mast(k, 0.12 * H, 0.004 * H);
+  m.position.set(0, 0.14 * H, -0.7 * H);
+  g.add(m);
+  return view(g, plumes);
+}
+
+/** Your carrier in one of its designs ('classic' is built by props.ts mothership()). Each carries
+ * the Rebel emblem. */
 export function carrier(
   id: Exclude<CarrierId, 'classic'>,
   env: THREE.Texture | null,
   colour = 0x8a857e,
 ): CapitalView {
-  return id === 'ark' ? arkCarrier(env, colour) : wingCarrier(env, colour);
+  if (id === 'halo') return haloCarrier(env);
+  const v = id === 'ark' ? arkCarrier(env, colour) : wingCarrier(env, colour);
+  // Painted on the deck: found by a ray straight down onto the hull.
+  const z = -0.45 * HULL_HALF;
+  v.group.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, 1000, z), new THREE.Vector3(0, -1, 0));
+  const meshes: THREE.Mesh[] = [];
+  v.group.traverse((o) => {
+    if (o instanceof THREE.Mesh && !(o.material instanceof THREE.ShaderMaterial)) meshes.push(o);
+  });
+  const hit = ray.intersectObjects(meshes, false)[0];
+  const emblem = rebelEmblem(0.14 * HULL_HALF);
+  emblem.position.set(0, (hit?.point.y ?? 0) + 0.5, z);
+  v.group.add(emblem);
+  return v;
 }
