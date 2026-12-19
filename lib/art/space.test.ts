@@ -333,7 +333,7 @@ describe('shooting', () => {
     p.respawn = 0.01;
     step(b, IDLE_PAD, 1 / 30);
     expect(p.alive).toBe(true);
-    expect(dist(p.pos, b.motherships[1].pos)).toBeLessThan(HULL_HALF + 200);
+    expect(dist(p.pos, b.motherships[1].pos)).toBeLessThan(b.motherships[1].half + 200);
   });
 
   it('does not relaunch from a lost mothership', () => {
@@ -780,5 +780,55 @@ describe('streaks, chases and repairs', () => {
     step(b, IDLE_PAD, 0.1);
     expect(b.repairing).toBe(false);
     expect(eventNote({ type: 'repair' })).toContain('Repairing');
+  });
+});
+
+describe('the pirate guard', () => {
+  const at = (b: Battle, pos: Vec3) => {
+    b.bolts = [{ pos, vel: [0, 0, 1], side: 'ember', life: 1, dmg: 50, heavy: false, mine: true }];
+  };
+
+  it('makes the pirate mothership much bigger than yours', () => {
+    const b = clear();
+    expect(b.motherships[1].half).toBeGreaterThan(b.motherships[0].half * 2);
+    expect(b.motherships[0].half).toBe(HULL_HALF);
+    expect(b.motherships[0].radius).toBe(HULL_RADIUS);
+  });
+
+  it('stops your bolts at the shield', () => {
+    const b = clear();
+    b.raiderGuard = 'shield';
+    b.shieldRadius = 900;
+    const m = b.motherships[1];
+    const hp = m.hp;
+    at(b, [m.pos[0], m.pos[1] + 600, m.pos[2]]);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.events.some((e) => e.type === 'shield')).toBe(true);
+    expect(m.hp).toBe(hp);
+  });
+
+  it('holds its armour until the turrets fall, then takes damage', () => {
+    const b = clear();
+    const m = b.motherships[1];
+    const hp = m.hp;
+    b.raiderGuard = 'armour';
+    at(b, [...m.pos]);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(m.hp).toBe(hp);
+    b.raiderGuard = null;
+    at(b, [...m.pos]);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(m.hp).toBeLessThan(hp);
+  });
+
+  it('sends a raider at your carrier when it is on a raid', () => {
+    const b = clear();
+    const p = pirate(b);
+    const carrier = b.motherships[0];
+    p.pos = [carrier.pos[0] + 600, carrier.pos[1], carrier.pos[2]];
+    p.raid = true;
+    const before = hullDistance(carrier, p.pos);
+    for (let i = 0; i < 60; i++) step(b, IDLE_PAD, 1 / 30);
+    expect(hullDistance(carrier, p.pos)).toBeLessThan(before);
   });
 });

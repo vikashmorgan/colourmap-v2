@@ -49,6 +49,8 @@ export interface Craft {
   hurt: number;
   /** Seconds since the last hit (your hull mends after REGEN_AFTER). */
   calm: number;
+  /** Sent to hit the other side's mothership (a raid), not to dogfight. */
+  raid: boolean;
 }
 
 export interface Bolt {
@@ -80,6 +82,9 @@ export interface Mothership {
   pos: Vec3;
   /** Which way its prow points (yaw only). */
   yaw: number;
+  /** Its hull: half its length along the prow, and its radius round that line. */
+  half: number;
+  radius: number;
   hp: number;
   maxHp: number;
   cool: number;
@@ -95,7 +100,13 @@ export type BattleEvent =
   | { type: 'mine'; pos: Vec3; you: boolean }
   | { type: 'streak'; count: number }
   | { type: 'chased'; count: number }
-  | { type: 'repair' };
+  | { type: 'repair' }
+  | { type: 'shield'; pos: Vec3 }
+  | { type: 'radio'; who: CrewId; text: string }
+  | { type: 'target'; pos: Vec3; what: 'cruiser' | 'turret' };
+
+/** Who talks on the team radio (lib/art/space-mission.ts CREW). */
+export type CrewId = 'commander' | 'wingman' | 'base';
 
 export type Phase = 'fight' | 'down' | 'won';
 
@@ -137,6 +148,11 @@ export interface Battle {
   chasedQuiet: number;
   /** Whether you are inside the station's repair field. */
   repairing: boolean;
+  /** What keeps your bolts off the pirate mothership: its shield, its armour (until its turrets
+   * fall), or nothing (its core is open). Set by the mission (lib/art/space-mission.ts). */
+  raiderGuard: 'shield' | 'armour' | null;
+  /** The radius of the pirate mothership's shield round its middle. */
+  shieldRadius: number;
 }
 
 /** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
@@ -198,6 +214,10 @@ export const MOTHERSHIP_HP = 2400;
 /** The motherships' hulls, as a capsule along the prow's line: half length and radius. */
 export const HULL_HALF = 190;
 export const HULL_RADIUS = 34;
+/** The pirates' main mothership is far bigger (asked 2026-12-19: "The main mothership has to be
+ * really big … a proper entity you have to fly around"). */
+export const RAIDER_HALF = 420;
+export const RAIDER_RADIUS = 70;
 export const EMBER_AT: Vec3 = [0, 0, -900];
 export const RAIDER_AT: Vec3 = [0, 60, 900];
 export const ALLIES = 6;
@@ -380,6 +400,7 @@ function craft(id: number, side: Side, kind: CraftKind, pos: Vec3, yaw: number):
     respawn: 0,
     hurt: 0,
     calm: 0,
+    raid: false,
   };
 }
 
@@ -388,7 +409,7 @@ export function launchPoint(m: Mothership, k: number): Vec3 {
   const f = forwardOf(m.yaw, 0);
   const across: Vec3 = [f[2], 0, -f[0]];
   const side = (k % 2 === 0 ? 1 : -1) * (20 + (k >> 1) * 18);
-  return add(add(m.pos, scale(f, HULL_HALF + 40)), add(scale(across, side), [0, (k % 3) * 12, 0]));
+  return add(add(m.pos, scale(f, m.half + 40)), add(scale(across, side), [0, (k % 3) * 12, 0]));
 }
 
 /** The way a portal's or hoop's face looks. */
@@ -472,6 +493,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     side: 'ember',
     pos: [...EMBER_AT],
     yaw: 0,
+    half: HULL_HALF,
+    radius: HULL_RADIUS,
     hp: MOTHERSHIP_HP,
     maxHp: MOTHERSHIP_HP,
     cool: 2,
@@ -480,6 +503,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     side: 'raider',
     pos: [...RAIDER_AT],
     yaw: Math.PI,
+    half: RAIDER_HALF,
+    radius: RAIDER_RADIUS,
     hp: MOTHERSHIP_HP,
     maxHp: MOTHERSHIP_HP,
     cool: 2.5,
@@ -521,7 +546,11 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     bolts: [],
     // The portals' mouths are kept clear of rocks.
     rocks: makeRocks(seed, ROCK_COUNTS[s.rocks]).filter(
-      (r) => dist(r.pos, PORTAL_A.pos) > r.r + 110 && dist(r.pos, PORTAL_B.pos) > r.r + 110,
+      (r) =>
+        dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
+        dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
+        hullDistance(ember, r.pos) > r.r + 40 &&
+        hullDistance(raider, r.pos) > r.r + 60,
     ),
     motherships: [ember, raider],
     time: 0,
@@ -544,6 +573,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     chasers: 0,
     chasedQuiet: 0,
     repairing: false,
+    raiderGuard: null,
+    shieldRadius: 0,
     mines: makeMines(seed),
   };
 }
@@ -690,6 +721,10 @@ function think(b: Battle, c: Craft, dt: number) {
   if (c.target === null || !b.crafts[c.target]?.alive || Math.floor(b.time * 2 + c.id) % 10 === 0) {
     c.target = pickTarget(b, c);
   }
+  if (c.raid) {
+    raidRun(b, c, dt);
+    return;
+  }
   const t = c.target === null ? null : b.crafts[c.target];
   let goal: Vec3;
   if (dist(c.pos, [0, 0, 0]) > ARENA) goal = [0, 0, 0];
@@ -710,12 +745,33 @@ function think(b: Battle, c: Craft, dt: number) {
   }
 }
 
+/** A raider on a raid: straight for the other mothership, guns on its hull, round and again. */
+function raidRun(b: Battle, c: Craft, dt: number) {
+  const m = shipOf(b, enemyOf(c.side));
+  if (m.hp <= 0) {
+    c.raid = false;
+    return;
+  }
+  // Aim at a point on the hull, off to its side so it makes passes rather than ramming.
+  const side: Vec3 = [(c.id % 2 ? 1 : -1) * 60, 30, (c.id % 3) * 60 - 60];
+  let goal = add(m.pos, side);
+  if (hullDistance(m, c.pos) < 40)
+    goal = add(c.pos, add(scale(forwardOf(c.yaw, c.pitch), 120), [0, 60, 0]));
+  const rock = rockAhead(b, c);
+  if (rock) {
+    const away = norm(sub(c.pos, rock.pos));
+    goal = add(c.pos, add(scale(forwardOf(c.yaw, c.pitch), 60), scale(away, rock.r + 80)));
+  }
+  flyToward(c, goal, dt, 1.1);
+  if (c.cool <= 0 && hullDistance(m, c.pos) < 380 && offNose(c, m.pos) < 0.35) fire(b, c, m.pos);
+}
+
 /** A point's distance to a mothership's hull (negative inside). */
 export function hullDistance(m: Mothership, p: Vec3): number {
   const f = forwardOf(m.yaw, 0);
   const d = sub(p, m.pos);
-  const along = Math.max(-HULL_HALF, Math.min(HULL_HALF, dot(d, f)));
-  return dist(p, add(m.pos, scale(f, along))) - HULL_RADIUS;
+  const along = Math.max(-m.half, Math.min(m.half, dot(d, f)));
+  return dist(p, add(m.pos, scale(f, along))) - m.radius;
 }
 
 function hurt(b: Battle, c: Craft, dmg: number, byPlayer: boolean) {
@@ -794,7 +850,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
       const h = hullDistance(m, c.pos);
       if (h < FIGHTER_RADIUS) {
         const f = forwardOf(m.yaw, 0);
-        const along = Math.max(-HULL_HALF, Math.min(HULL_HALF, dot(sub(c.pos, m.pos), f)));
+        const along = Math.max(-m.half, Math.min(m.half, dot(sub(c.pos, m.pos), f)));
         const off = sub(c.pos, add(m.pos, scale(f, along)));
         // Right on the hull's line: out over the top.
         const out: Vec3 = len(off) > 1e-6 ? norm(off) : [0, 1, 0];
@@ -813,7 +869,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
       .filter((o) => o.alive && o.side !== m.side && hullDistance(m, o.pos) < 650)
       .sort((a, c) => hullDistance(m, a.pos) - hullDistance(m, c.pos))[0];
     if (!near) continue;
-    const from = add(m.pos, [0, HULL_RADIUS, 0]);
+    const from = add(m.pos, [0, m.radius, 0]);
     const aim = leadPoint(from, near.pos, velocityOf(near), 260);
     b.bolts.push({
       pos: from,
@@ -852,7 +908,23 @@ export function step(b: Battle, pad: Pad, dt: number) {
     if (!spent) {
       for (const m of b.motherships) {
         if (m.side === bolt.side || m.hp <= 0) continue;
+        // The pirate shield stops bolts at its edge while it is up.
+        if (
+          m.side === 'raider' &&
+          b.raiderGuard === 'shield' &&
+          dist(bolt.pos, m.pos) < b.shieldRadius
+        ) {
+          b.events.push({ type: 'shield', pos: [...bolt.pos] });
+          spent = true;
+          break;
+        }
         if (hullDistance(m, bolt.pos) < 0) {
+          if (m.side === 'raider' && b.raiderGuard) {
+            // Armour: it sparks but holds until the turrets fall.
+            b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+            spent = true;
+            break;
+          }
           m.hp = Math.max(0, m.hp - bolt.dmg);
           b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
           if (m.hp === 0) {

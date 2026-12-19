@@ -16,6 +16,11 @@ export interface SpaceDesign {
   /** Your wingmen: a mix of every Ember ship, or all one kind. */
   wingmen: 'mixed' | EmberKind;
   pirates: 'mixed' | 'gunships' | 'sputniks';
+  /** Your carrier's design, and the pirates' main mothership's (asked 2026-12-19: "design more
+   * motherships, different ones, and the main one"). */
+  carrier: 'wing' | 'ark' | 'classic';
+  flagship: 'skull' | 'classic';
+  /** Both motherships' hull finish. */
   motherships: 'steel' | 'blackened' | 'rusted';
   station: 'ring' | 'twin' | 'spindle';
   portal: 'ring' | 'hex' | 'twin';
@@ -58,8 +63,25 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     ],
   },
   {
+    id: 'carrier',
+    name: 'Your carrier',
+    options: [
+      { id: 'wing', name: 'Wing carrier' },
+      { id: 'ark', name: 'Ark' },
+      { id: 'classic', name: 'Classic' },
+    ],
+  },
+  {
+    id: 'flagship',
+    name: 'Pirate mothership',
+    options: [
+      { id: 'skull', name: 'Skull dreadnought' },
+      { id: 'classic', name: 'Classic' },
+    ],
+  },
+  {
     id: 'motherships',
-    name: 'Motherships',
+    name: 'Hull finish',
     options: [
       { id: 'steel', name: 'Steel' },
       { id: 'blackened', name: 'Blackened' },
@@ -116,6 +138,8 @@ export const DEFAULT_SPACE_DESIGN: SpaceDesign = {
   ship: 'garage',
   wingmen: 'mixed',
   pirates: 'mixed',
+  carrier: 'wing',
+  flagship: 'skull',
   motherships: 'steel',
   station: 'ring',
   portal: 'ring',

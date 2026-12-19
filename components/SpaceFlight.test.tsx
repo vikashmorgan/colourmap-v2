@@ -9,6 +9,7 @@ const { made, FakeScene } = vi.hoisted(() => {
     onStatus: (s: unknown) => void = () => {};
     onMark: (m: unknown) => void = () => {};
     onEvent: (e: unknown) => void = () => {};
+    onGoal: (m: unknown) => void = () => {};
     opts: unknown;
     reset = vi.fn();
     resize = vi.fn();
@@ -35,7 +36,9 @@ import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
 import SpaceFlight, {
   DRIVE_HREF,
   loadSpaceDesign,
+  RADIO_MS,
   STICK_REACH,
+  stageLine,
   stickOf,
   verdict,
 } from './SpaceFlight';
@@ -51,6 +54,8 @@ const status = (over: object = {}) => ({
   raider: 1,
   weapon: 'lasers',
   chasers: 0,
+  stage: 'shields',
+  left: 3,
   ...over,
 });
 
@@ -75,6 +80,15 @@ describe('stick and verdict', () => {
   });
 });
 
+describe('the mission line', () => {
+  it('says what is left at each step', () => {
+    expect(stageLine({ stage: 'shields', left: 2 })).toBe('Escort cruisers left: 2');
+    expect(stageLine({ stage: 'turrets', left: 4 })).toBe('Shield down. Turrets left: 4');
+    expect(stageLine({ stage: 'core', left: 1 })).toMatch(/Core open/);
+    expect(stageLine({ stage: 'done', left: 0 })).toBe('Pirate mothership down');
+  });
+});
+
 describe('Space', () => {
   it('starts the scene with your Garage ship and links back to Drive', () => {
     render(<SpaceFlight />);
@@ -88,7 +102,7 @@ describe('Space', () => {
     act(() => made[0].onStatus(status({ hp: 20, kills: 3, raider: 0.5 })));
     expect(screen.getByText('Hull 20')).toBeDefined();
     expect(screen.getByText('3')).toBeDefined();
-    expect(screen.getByText('Raider dreadnought 50%')).toBeDefined();
+    expect(screen.getByText('Pirate mothership 50%')).toBeDefined();
   });
 
   it('steers, fires and boosts from the keys, Tab and L for the lock', () => {
@@ -230,6 +244,43 @@ describe('Space', () => {
     expect(note.dataset.tone).toBe('streak');
     act(() => made[0].onEvent({ type: 'chased', count: 3 }));
     expect(screen.getByTestId('space-note').dataset.tone).toBe('warn');
+  });
+
+  it('plays the team radio one line at a time, each voice in its own colour', () => {
+    vi.useFakeTimers();
+    render(<SpaceFlight />);
+    act(() => made[0].onEvent({ type: 'radio', who: 'commander', text: 'Take the cruisers.' }));
+    act(() => made[0].onEvent({ type: 'radio', who: 'base', text: 'Carrier under fire.' }));
+    const box = screen.getByTestId('radio');
+    expect(box.dataset.who).toBe('commander');
+    expect(box.textContent).toContain('Commander Warden');
+    expect(box.textContent).toContain('Take the cruisers.');
+    act(() => vi.advanceTimersByTime(RADIO_MS));
+    expect(screen.getByTestId('radio').dataset.who).toBe('base');
+    expect(screen.getByTestId('radio').textContent).toContain('Orbit');
+    act(() => vi.advanceTimersByTime(RADIO_MS));
+    expect(screen.queryByTestId('radio')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('shows the mission step and points the goal marker at the target', () => {
+    render(<SpaceFlight />);
+    act(() => made[0].onStatus(status({ stage: 'turrets', left: 2 })));
+    expect(screen.getByTestId('stage-line').textContent).toBe('Shield down. Turrets left: 2');
+    const goal = screen.getByTestId('goal-mark');
+    act(() =>
+      made[0].onGoal({ visible: true, x: 200, y: 300, name: 'Turret', range: 812, edge: false }),
+    );
+    expect(goal.style.display).toBe('block');
+    expect(goal.style.transform).toBe('translate(200px, 300px)');
+    expect(goal.textContent).toContain('Turret');
+    expect(goal.textContent).toContain('810 m');
+    act(() =>
+      made[0].onGoal({ visible: true, x: -40, y: 300, name: 'Turret', range: 812, edge: true }),
+    );
+    expect(goal.style.opacity).toBe('0.75');
+    act(() => made[0].onGoal({ visible: false, x: 0, y: 0, name: '', range: 0, edge: false }));
+    expect(goal.style.display).toBe('none');
   });
 
   it('offers Fly again when the battle is over', () => {

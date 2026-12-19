@@ -17,6 +17,7 @@ import { buildShip, glowSprite, hullMaterial, type VehicleView } from '@/compone
 import { type FrameId, fireById, hullById, type ShipParts } from '@/lib/art/drive-design';
 import type { CraftKind, EmberKind } from '@/lib/art/space';
 import type { Vehicle } from '@/lib/art/vehicle';
+import { type Plume, plume, SIDE_FIRE, skullDecal } from './capital-ships';
 
 export interface FighterView {
   group: THREE.Group;
@@ -165,8 +166,17 @@ function crossWings(mat: THREE.Material, dark: THREE.Material): THREE.Group {
   return g;
 }
 
-/** The pirates' gunship (his reference): a dark arrow hull, a lit cockpit, four hot pods on arms. */
-function gunship(env: THREE.Texture | null): { group: THREE.Group; glows: THREE.Sprite[] } {
+/**
+ * The pirates' gunship (his reference, reworked on "the four rotors are not so good … more cool"):
+ * a dark arrow hull with a white skull and crossbones on its back, swept blade wings out to four
+ * armoured engine pods, dorsal fins on the top pods, a hot neon intake on each pod and the Drive
+ * game's own white-hot flame out of each one.
+ */
+function gunship(env: THREE.Texture | null): {
+  group: THREE.Group;
+  glows: THREE.Sprite[];
+  plumes: Plume[];
+} {
   const group = new THREE.Group();
   const hull = new THREE.MeshStandardMaterial({
     color: 0x55565c,
@@ -176,20 +186,28 @@ function gunship(env: THREE.Texture | null): { group: THREE.Group; glows: THREE.
   });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1c1c22, metalness: 0.6, roughness: 0.6 });
   const rust = new THREE.MeshStandardMaterial({ color: 0x5a3422, metalness: 0.4, roughness: 0.8 });
+  const neon = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(RAIDER_GLOW).multiplyScalar(1.5),
+    toneMapped: false,
+  });
   const glows: THREE.Sprite[] = [];
+  const plumes: Plume[] = [];
+  const fire = fireById(SIDE_FIRE.raider);
   // The hull: an arrow seen from above, nose forward (+z), bevelled into a low wedge.
   const outline = new THREE.Shape();
   for (const [i, [x, z]] of (
     [
-      [0, 5.6],
-      [1.1, 3.4],
-      [2.3, 0.6],
-      [2.1, -2.6],
-      [0.9, -3.0],
-      [-0.9, -3.0],
-      [-2.1, -2.6],
-      [-2.3, 0.6],
-      [-1.1, 3.4],
+      [0, 5.8],
+      [1.0, 3.6],
+      [2.4, 0.8],
+      [2.6, -1.6],
+      [1.6, -3.2],
+      [0.7, -2.7],
+      [-0.7, -2.7],
+      [-1.6, -3.2],
+      [-2.6, -1.6],
+      [-2.4, 0.8],
+      [-1.0, 3.6],
     ] as const
   ).entries()) {
     if (i === 0) outline.moveTo(x, z);
@@ -209,77 +227,106 @@ function gunship(env: THREE.Texture | null): { group: THREE.Group; glows: THREE.
   body.rotation.x = Math.PI / 2;
   body.position.y = 0.35;
   group.add(body);
-  // A raised spine down the back, a rust-streaked armour plate on one flank.
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 4.4), dark);
-  spine.position.set(0, 0.55, -0.6);
+  // The skull and crossbones painted big across its back, so you know who they are.
+  const skull = skullDecal(2.1);
+  skull.position.set(0, 0.72, -0.2);
+  group.add(skull);
+  // A short spine aft and a rust plate on one flank.
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 1.6), dark);
+  spine.position.set(0, 0.8, -2.1);
   group.add(spine);
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 2.6), rust);
-  plate.position.set(-1.4, 0.45, -0.4);
-  plate.rotation.z = 0.12;
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 1.6), rust);
+  plate.position.set(1.7, 0.66, -1.4);
+  plate.rotation.z = -0.1;
   group.add(plate);
   // The cockpit: a dark canopy with a thin warm slit across it.
   const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 10), dark);
   canopy.scale.set(1, 0.55, 1.6);
-  canopy.position.set(0, 0.45, 2.2);
+  canopy.position.set(0, 0.55, 2.4);
   group.add(canopy);
-  const slit = new THREE.Mesh(
-    new THREE.BoxGeometry(1.0, 0.08, 0.1),
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color(RAIDER_GLOW).multiplyScalar(1.4),
-      toneMapped: false,
-    }),
-  );
-  slit.position.set(0, 0.62, 3.1);
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.1), neon);
+  slit.position.set(0, 0.72, 3.3);
   slit.rotation.x = -0.35;
   group.add(slit);
   // Twin cannons under the nose.
   for (const x of [-0.6, 0.6]) {
     const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 2.4, 8), dark);
     gun.rotation.x = Math.PI / 2;
-    gun.position.set(x, -0.35, 4.0);
+    gun.position.set(x, -0.35, 4.2);
     group.add(gun);
   }
-  // Four pods on short arms, two high and two low, each with a hot core.
-  for (const [x, y] of [
-    [-3.3, 0.8],
-    [3.3, 0.8],
-    [-3.0, -0.7],
-    [3.0, -0.7],
-  ] as const) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x) - 1.2, 0.22, 1.0), dark);
-    arm.position.set(x / 2 + Math.sign(x) * 0.3, y * 0.6, -1.4);
-    arm.rotation.z = Math.sign(x) * Math.sign(y) * 0.28;
-    group.add(arm);
+  // Four pods, two high and two low, on swept blade wings: a hot neon intake at the front, armour
+  // bands, a fin on each top pod, the Drive white-hot flame out of the back.
+  for (const [i, [x, y]] of (
+    [
+      [-3.9, 0.9],
+      [3.9, 0.9],
+      [-3.5, -0.8],
+      [3.5, -0.8],
+    ] as const
+  ).entries()) {
+    const sx = Math.sign(x);
+    const blade = wingFrom(
+      [
+        [0, 1.2],
+        [Math.abs(x) - 1.6, -0.2],
+        [Math.abs(x) - 1.6, -1.6],
+        [0, -1.0],
+      ],
+      0.14,
+      dark,
+    );
+    blade.scale.x = sx;
+    blade.position.set(sx * 1.6, y * 0.5, -1.0);
+    blade.rotation.z = sx * Math.atan2(y * 0.5, Math.abs(x) - 1.6);
+    group.add(blade);
     const pod = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.85, 2.8, 16), hull);
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.82, 3.2, 18), hull);
     shell.rotation.x = Math.PI / 2;
     pod.add(shell);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.9, 16), hull);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.z = 1.85;
-    pod.add(nose);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.12, 8, 20), dark);
-    ring.position.z = -1.4;
-    pod.add(ring);
-    const core = new THREE.Mesh(
-      new THREE.CircleGeometry(0.6, 20),
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(RAIDER_GLOW).multiplyScalar(1.6),
-        toneMapped: false,
-      }),
-    );
-    core.rotation.y = Math.PI;
-    core.position.z = -1.42;
-    pod.add(core);
-    const glow = glowSprite(RAIDER_GLOW, 4.2, 0.95);
-    glow.position.z = -1.7;
-    glow.userData.glow = 4.2;
+    for (const z of [-0.6, 0.5]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.08, 6, 20), dark);
+      band.position.z = z;
+      pod.add(band);
+    }
+    const intake = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 6, 20), neon);
+    intake.position.z = 1.62;
+    pod.add(intake);
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(0.46, 18), dark);
+    cap.position.z = 1.6;
+    pod.add(cap);
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.62, 0.5, 18, 1, true), dark);
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position.z = -1.85;
+    pod.add(nozzle);
+    if (y > 0) {
+      const fin = wingFrom(
+        [
+          [0, 0.6],
+          [1.3, -0.9],
+          [1.3, -1.5],
+          [0, -1.4],
+        ],
+        0.08,
+        hull,
+      );
+      fin.rotation.z = Math.PI / 2 + sx * 0.25;
+      fin.position.set(0, 0.6, 0);
+      pod.add(fin);
+    }
+    const glow = glowSprite(RAIDER_GLOW, 2.6, 0.8);
+    glow.position.z = -2.1;
+    glow.userData.glow = 2.6;
     pod.add(glow);
     glows.push(glow);
+    const flame = plume(fire, 2.4, i * 3.1);
+    flame.group.position.z = -2.05;
+    pod.add(flame.group);
+    plumes.push(flame);
     pod.position.set(x, y, -1.4);
     group.add(pod);
   }
-  return { group, glows };
+  return { group, glows, plumes };
 }
 
 /** Two small running lights at a ship's widest points, warm left and red right. */
@@ -390,15 +437,17 @@ export function buildFighter(
   parts?: Partial<ShipParts>,
 ): FighterView {
   if (kind === 'gunship' || kind === 'sputnik') {
-    const { group, glows } = kind === 'gunship' ? gunship(env) : sputnik(env);
+    const { group, glows, plumes } =
+      kind === 'gunship' ? gunship(env) : { ...sputnik(env), plumes: [] as Plume[] };
     let spin = 0;
     return {
       group,
-      update(t, dt) {
+      update(t, dt, speedN) {
         if (kind === 'sputnik') {
           spin += dt * 0.8;
           group.children[0].rotation.z = spin;
         }
+        for (const p of plumes) p.update(t, 1.4 + 2.6 * speedN, 0.8 + 0.6 * speedN);
         for (const g of glows) {
           const k = g.userData.glow * (0.92 + 0.08 * Math.sin(t * 23 + g.id));
           g.scale.set(k, k, 1);

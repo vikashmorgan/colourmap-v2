@@ -18,6 +18,7 @@ import {
   craftName,
   dist,
   forwardOf,
+  HULL_HALF,
   IDLE_PAD,
   MINE_SENSE,
   newBattle,
@@ -27,6 +28,7 @@ import {
   type Phase,
   PORTAL_A,
   playerOf,
+  RAIDER_HALF,
   REPAIR_AT,
   REPAIR_RADIUS,
   rollTurn,
@@ -41,9 +43,20 @@ import {
   type SpaceCategoryId,
   type SpaceDesign,
 } from '@/lib/art/space-design';
+import {
+  coreOf,
+  type Mission,
+  newMission,
+  objectives,
+  type Stage,
+  stepMission,
+} from '@/lib/art/space-mission';
+import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { Debris, Smoke, Streaks, Trails } from './effects';
 import { buildFighter, type FighterView } from './fighters';
+import { coreGlow, shieldBeam, shieldBubble, turretGun } from './mission-props';
 import {
+  FINISHES,
   farSun,
   hoop,
   JUPITER_DIR,
@@ -75,6 +88,20 @@ export interface SpaceStatus {
   /** Your gun, and how many pirates are on your tail. */
   weapon: WeaponId;
   chasers: number;
+  /** The mission's step, and how many of its current targets are left. */
+  stage: Stage;
+  left: number;
+}
+
+/** Where the current mission target is on screen (pinned to the edge when it is off screen). */
+export interface GoalMark {
+  visible: boolean;
+  x: number;
+  y: number;
+  name: string;
+  range: number;
+  /** Off screen: the mark sits on the edge, pointing the way to turn. */
+  edge: boolean;
 }
 
 export interface LockMark {
@@ -131,6 +158,15 @@ export class SpaceScene {
   private env: THREE.Texture | null = null;
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
+  private capitals: CapitalView[] = [];
+  private cruisers: { view: CapitalView; beam: THREE.Mesh }[] = [];
+  private turrets: THREE.Group[] = [];
+  private shield!: THREE.Group;
+  private core!: THREE.Group;
+  private shieldFlash = 0;
+  /** The mission: escorts, shield, turrets, core, raids and the radio (lib/art/space-mission.ts). */
+  mission!: Mission;
+  onGoal: (m: GoalMark) => void = () => {};
   private rocks!: RockField;
   private sats: THREE.Group[] = [];
   private station!: THREE.Group;
@@ -206,6 +242,7 @@ export class SpaceScene {
       this.sats.push(s);
     }
     this.battle = newBattle(opts.seed, setupOf(this.design));
+    this.mission = newMission(this.battle);
     this.buildProps();
 
     const boltGeo = new THREE.BoxGeometry(0.22, 0.22, 10);
@@ -288,6 +325,11 @@ export class SpaceScene {
       ...this.motherships,
       ...this.hoops,
       ...this.mines,
+      ...this.cruisers.map((c) => c.view.group),
+      ...this.cruisers.map((c) => c.beam),
+      ...this.turrets,
+      this.shield,
+      this.core,
     ]) {
       if (g) {
         this.scene.remove(g);
@@ -335,13 +377,58 @@ export class SpaceScene {
     });
     this.planet = planet(d.planet);
     this.scene.add(this.planet);
+    this.capitals = [];
     this.motherships = this.battle.motherships.map((m) => {
-      const g = mothership(m.side, this.env, d.motherships);
+      const colour = FINISHES[d.motherships][m.side];
+      let g: THREE.Group;
+      if (m.side === 'ember' && d.carrier !== 'classic') {
+        const v = carrier(d.carrier, this.env, colour);
+        this.capitals.push(v);
+        g = v.group;
+      } else if (m.side === 'raider' && d.flagship === 'skull') {
+        const v = dreadnought(this.env, colour);
+        this.capitals.push(v);
+        g = v.group;
+      } else {
+        g = mothership(m.side, this.env, d.motherships);
+        // The classic pirate hull grown to the main ship's size.
+        if (m.side === 'raider') g.scale.setScalar(RAIDER_HALF / HULL_HALF);
+      }
       g.position.set(...m.pos);
       g.rotation.y = m.yaw;
       this.scene.add(g);
       return g;
     });
+    // The mission's pieces: escorts with their shield beams, the shield, the turrets, the core.
+    const main = this.battle.motherships[1];
+    this.cruisers = this.mission.cruisers.map((c) => {
+      const view = cruiser(this.env, FINISHES[d.motherships].raider);
+      view.group.position.set(...c.pos);
+      view.group.rotation.y = c.yaw;
+      this.scene.add(view.group);
+      this.capitals.push(view);
+      const beam = shieldBeam();
+      const from = new THREE.Vector3(...c.pos).add(new THREE.Vector3(0, 32, 0));
+      const to = new THREE.Vector3(...main.pos);
+      beam.position.copy(from);
+      beam.lookAt(to);
+      beam.scale.set(1, 1, from.distanceTo(to) - main.radius);
+      this.scene.add(beam);
+      return { view, beam };
+    });
+    this.shield = shieldBubble();
+    this.shield.position.set(...main.pos);
+    this.scene.add(this.shield);
+    this.turrets = this.mission.turrets.map((t) => {
+      const g = turretGun(this.env);
+      g.position.set(...t.pos);
+      if (t.pos[1] < main.pos[1]) g.rotation.z = Math.PI;
+      this.scene.add(g);
+      return g;
+    });
+    this.core = coreGlow();
+    this.core.position.set(...coreOf(this.battle));
+    this.scene.add(this.core);
     const haze = d.sky === 'haze';
     (this.scene.fog as THREE.FogExp2).density = haze ? 0.0006 : 0.00028;
     (this.scene.fog as THREE.FogExp2).color.set(haze ? HAZE_SKY : SKY);
@@ -354,6 +441,7 @@ export class SpaceScene {
     this.design = d;
     const lockOn = this.battle.lockOn;
     this.battle = newBattle(undefined, setupOf(d));
+    this.mission = newMission(this.battle);
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -389,7 +477,10 @@ export class SpaceScene {
       case 'pirates':
         return { at: v(SHOWROOM), d: 0 };
       case 'motherships':
-        return { at: v(b.motherships[1].pos), d: 460, face: Math.PI - 0.6 };
+      case 'flagship':
+        return { at: v(b.motherships[1].pos), d: 1150, face: Math.PI - 0.6 };
+      case 'carrier':
+        return { at: v(b.motherships[0].pos), d: 520, face: 0.6 };
       case 'station':
         return { at: v(STATION_AT), d: 330, face: this.station.rotation.y };
       case 'portal':
@@ -439,6 +530,7 @@ export class SpaceScene {
   reset() {
     const lockOn = this.battle.lockOn;
     this.battle = newBattle(undefined, setupOf(this.design));
+    this.mission = newMission(this.battle);
     setLockOn(this.battle, lockOn);
     this.pad = { ...IDLE_PAD };
     this.buildFighters();
@@ -496,8 +588,10 @@ export class SpaceScene {
   /** One step: the rules, then the picture. */
   frame(dt: number) {
     this.t += dt;
-    if (!this.showing) step(this.battle, this.pad, dt);
-    else this.battle.events = [];
+    if (!this.showing) {
+      step(this.battle, this.pad, dt);
+      stepMission(this.battle, this.mission, dt);
+    } else this.battle.events = [];
     for (const e of this.battle.events) {
       if (e.type === 'boom') {
         this.boom(e.pos, e.big ? 220 : e.kind === 'sputnik' ? 14 : 22, e.big ? 3 : 1.1);
@@ -507,6 +601,10 @@ export class SpaceScene {
       if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
       if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
       if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
+      if (e.type === 'shield') {
+        this.boom(e.pos, 9, 0.35);
+        this.shieldFlash = 1;
+      }
       if (e.type === 'warp') {
         this.boom(e.from, 40, 0.6);
         this.boom(e.to, 50, 0.8);
@@ -519,7 +617,8 @@ export class SpaceScene {
         e.type === 'mine' ||
         e.type === 'streak' ||
         e.type === 'chased' ||
-        e.type === 'repair'
+        e.type === 'repair' ||
+        e.type === 'radio'
       )
         this.onEvent(e);
     }
@@ -547,6 +646,36 @@ export class SpaceScene {
     b.motherships.forEach((m, i) => {
       this.motherships[i].visible = m.hp > 0;
     });
+    for (const c of this.capitals) c.update(this.t);
+    const mission = this.mission;
+    const shieldUp = b.raiderGuard === 'shield' && b.motherships[1].hp > 0;
+    mission.cruisers.forEach((c, i) => {
+      const v = this.cruisers[i];
+      if (!v) return;
+      v.view.group.visible = c.alive;
+      v.beam.visible = c.alive && shieldUp;
+      (v.beam.material as THREE.MeshBasicMaterial).opacity = 0.22 + 0.1 * Math.sin(this.t * 3 + i);
+    });
+    this.shieldFlash = Math.max(0, this.shieldFlash - dt * 2.5);
+    this.shield.visible = shieldUp;
+    for (const c of this.shield.children) {
+      const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      const base = c.userData.web ? 0.06 : 0.05;
+      m.opacity = base + this.shieldFlash * 0.12 + 0.015 * Math.sin(this.t * 1.7);
+    }
+    const youNow = playerOf(b);
+    mission.turrets.forEach((t, i) => {
+      const g = this.turrets[i];
+      if (!g) return;
+      g.visible = t.alive && b.motherships[1].hp > 0;
+      const head = g.children.find((c) => c.userData.head);
+      if (head && youNow.alive) head.lookAt(...youNow.pos);
+    });
+    const open = mission.stage === 'core';
+    this.core.visible = b.motherships[1].hp > 0;
+    this.core.scale.setScalar(open ? 1.2 + 0.15 * Math.sin(this.t * 5) : 0.6);
+    const halo = this.core.children.find((c) => c.userData.halo) as THREE.Sprite | undefined;
+    if (halo) (halo.material as THREE.SpriteMaterial).opacity = open ? 0.8 : 0.2;
     this.rocks.update(this.t);
     for (const s of this.sats) {
       s.rotation.y += dt * 0.05;
@@ -644,6 +773,7 @@ export class SpaceScene {
     } else {
       this.chase(dt);
       this.mark();
+      this.goal();
     }
   }
 
@@ -718,6 +848,41 @@ export class SpaceScene {
     });
   }
 
+  /** Points at the nearest target of the mission's current step, on screen or pinned to its edge. */
+  private goal() {
+    const b = this.battle;
+    const you = playerOf(b);
+    const goals = objectives(b, this.mission);
+    if (!you.alive || goals.length === 0 || b.phase !== 'fight') {
+      this.onGoal({ visible: false, x: 0, y: 0, name: '', range: 0, edge: false });
+      return;
+    }
+    const near = goals.reduce((a, g) => (dist(g.pos, you.pos) < dist(a.pos, you.pos) ? g : a));
+    const v = new THREE.Vector3(...near.pos).project(this.camera);
+    const behind = v.z > 1;
+    let x = v.x;
+    let y = v.y;
+    if (behind) {
+      x = -x;
+      y = -y;
+    }
+    const edge = behind || Math.abs(x) > 1 || Math.abs(y) > 1;
+    if (edge) {
+      // Pushed out to the edge along its direction from the middle.
+      const k = 1 / Math.max(Math.abs(x), Math.abs(y), 1e-6);
+      x *= k;
+      y *= k;
+    }
+    this.onGoal({
+      visible: true,
+      x: ((x + 1) / 2) * this.width,
+      y: ((1 - y) / 2) * this.height,
+      name: near.name,
+      range: Math.round(dist(near.pos, you.pos)),
+      edge,
+    });
+  }
+
   status(): SpaceStatus {
     const b = this.battle;
     return {
@@ -731,6 +896,8 @@ export class SpaceScene {
       raider: b.motherships[1].hp / b.motherships[1].maxHp,
       weapon: b.weapon,
       chasers: b.chasers,
+      stage: this.mission.stage,
+      left: objectives(b, this.mission).length,
     };
   }
 

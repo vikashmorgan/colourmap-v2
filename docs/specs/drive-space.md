@@ -18,10 +18,9 @@ vision (travel in your spaceship) as a first playable battle.
 
 - **The sky**: night, nearly empty. A thin dust of stars, one far warm sun low on one side, a
   faint warm haze. No neon. Monochrome and atmospheric (his taste: few lights, no noise).
-- **Two motherships** face each other about 1.8 km apart: yours, the **Ember** carrier (long
-  chrome spine, stacked decks, a bridge tower, a row of warm red engines), and the **Raider**
-  dreadnought (dark, hook-prowed, rust-streaked, orange engines). They are not plain boxes: each
-  has a long dagger keel under it, trench lines along the hull, turret domes with twin barrels,
+- **Two motherships** face each other about 1.8 km apart: yours, the **Ember** carrier, and the
+  pirates' main mothership, the **Skull dreadnought** (see "Motherships" below). The Classic
+  designs of both (round 1-2) are kept in the design space: each Classic has a long dagger keel under it, trench lines along the hull, turret domes with twin barrels,
   masts with slow red tip lights and a stern engine bank with rows of engine bells. Each fires slow heavy bolts at
   enemy fighters that come close. Each launches its fighters again a few seconds after they fall.
 - **An asteroid field** runs across the middle between them, with a few big rocks to hide behind.
@@ -65,10 +64,85 @@ Every Ember ship is **chrome** with **warm red fire** (the Blaze fire):
 - **Cross**: the Classic with four thin wings open in an X, a cannon at each wing tip.
 
 The pirates (reference he sent: a heavy grey gunship with four glowing engine pods) are a
-**Raider** gunship: a dark arrow-shaped hull pointed forward, a raised spine, a rust-streaked
-armour plate, a dark canopy with a thin warm slit, twin cannons under the nose, and four engine
-pods on short arms (two high, two low) glowing hot yellow-orange. (Round 3, asked 2026-12-19:
-"improve again the game … for the spaceships"; it was a plain block before.)
+**Raider** gunship: a dark arrow-shaped hull pointed forward with a **white skull and crossbones**
+painted across its back, a short spine aft, a rust plate, a dark canopy with a thin warm slit, twin
+cannons under the nose, and four armoured engine pods (two high, two low) on swept blade wings.
+Each pod has a hot neon intake ring at the front, armour bands, a fin on the top pods, and the Drive
+game's own white-hot flame out of the back, longer the faster it flies. (Round 3 made the arrow
+hull; round 4, asked 2026-12-19: "the four rotors are not so good … more cool", "the fire … from
+the Drive video game", "a skull painted on it … so we understand it's the pirate".)
+
+## Motherships
+
+Asked 2026-12-19: "improve the mothership like with wings, more elaborate … design more
+motherships, different ones, and the main one", "some have no shield, and then there's a main
+mothership, and there's 3 like big ships from the enemies. The main mothership has to be really
+big … a proper entity you have to fly around", "the mothership has a big skull painted on it in
+white". Every big engine burns the Drive game's fire shader (warm red Blaze for your side,
+white-hot for the pirates).
+
+- **Skull dreadnought** (the pirates' main mothership, default): 840 m long, more than twice your
+  carrier. A long dark dagger with stepped decks, a keel, trenches with warm neon lines, rust
+  plates, rows of windows, great swept wings with an engine at each tip and a neon trailing edge,
+  forward canards, raked stern fins, a bridge tower with masts, a stern bank of six engines and a
+  big cream-white skull and crossbones on its back. Four turrets sit on it, two on top, two under.
+- **Three escort cruisers** (no shield of their own): hammerhead prows, two engine pods, a skull,
+  and a shield projector dish each, with a pulsing beam to the main ship.
+- **Your carrier**: the **Wing carrier** (default: a flight deck with runway lights, outriggers on
+  struts, forward-swept wings, an island tower, five engines), the **Ark** (a slab hull under a
+  big turning ring on spokes, two engine pods), or the **Classic** (round 1-2).
+
+## Mission and team radio
+
+Asked 2026-12-19: "there's like a mission … destroy … their satellites, the defense system … they
+don't have like the protection shield around the mothership … Then you have the turrets … And then
+you can like try to destroy the core", "they're attacking our mothership", "a cool message box
+where you get people speaking … Commander … one base guy that's at the station … use the robots …
+with kind of like a color code". He then said the three big enemy ships hold the shield; read here
+as: the three escort cruisers carry the shield projectors.
+
+1. **Shields**: the pirate mothership sits in a faint amber shield bubble (80 m past its ends).
+   Bolts that reach the shield spark on it and do nothing. Down the three escort cruisers (600
+   hull each, they fire back within 600 m) and the shield drops.
+2. **Turrets**: the hull is still armoured (bolts spark). Its four turrets (140 hull, fire within
+   550 m) can now be hit; their heads track you.
+3. **Core**: the hull is open and the core glows at the stern. Down the mothership to win.
+
+- A **gold goal marker** points at the nearest target of the step (on screen, or pinned to the
+  screen's edge toward it) with its name and distance. A gold line under the panel says the step
+  ("Escort cruisers left: 2", "Shield down. Turrets left: 3", "Core open …").
+- **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
+  passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
+  carrier is clear.
+- **The team radio**: one line at a time under the panel (4.5 s each, up to three waiting), in
+  the speaker's colour with a round badge of their robot's initial: **Commander Warden** (gold,
+  leads the attack: the briefing, each step, and a warning if you come near the shielded
+  mothership before the cruisers are down), **Lumen** (pale blue, your wingman: cruiser and turret
+  counts), **Orbit** (rust red, the base at the station: raids, telling you to mend when your hull
+  is under 30%, the win).
+
+## Sides (a plan)
+
+Asked 2026-12-19: two sides, **Pirates** (white skull) and **Space Rebels** (his name for now, your
+side). Later you can play either side, each with its own base, station and mothership.
+
+- **Pirate bases**: dark inside, red, orange and sometimes yellow neon, tubes you fly through with
+  neon light circles.
+- **Rebel bases**: desert vibes, rust and chrome, like old abandoned stations.
+- **Rebels** (his pictures, inspiration/round5/), two kinds; their robots wear the same colours:
+  - **The Nomad**: a hooded desert wanderer in a brown cloak, glossy dark helmet, rust and chrome
+    gear, holding a tall lance straight up, topped with a red electric spade of light. Nomads
+    stand guard either side of the doors inside the Rebel mothership.
+  - **The Hunter**: a wide-brimmed desert hat, a dark helmet with a glowing orange visor slit, a
+    worn leather coat, in a dusty sepia haze.
+  - **The Lantern** (working name): a pilot in a dark, bulky, worn spacesuit whose helmet visor
+    glows warm orange and amber, some with a thin neon rim, one with stars inside the visor.
+- **Interiors** (his 10 mood pictures, project files colour-brain/racing-game/space/inspiration/):
+  super modern, round porthole windows, dark with light effects, never blue; an orange field
+  filling the round windows or orange neon round windows and doors, stairs with lit edges; a bit
+  darker than the pictures.
+- **A temple inside each mothership**, each different: one like the pictures (arches, light), the
+  other alien, mysterious and dark, with a shining golden god figure in the centre.
 
 **Every fighter, round 3**: each Ember ship has two small running lights at its widest points
 (warm left, red right) that blink together. Every fighter leaves a thin fading engine trail (warm
@@ -127,7 +201,7 @@ back home after 20 seconds. Only you set them off.
 - **Repair** (asked 2026-12-19: "places where you have to go to get life back"): the space station
   sits in a soft warm glow 110 m round; inside it your hull mends 30 a second ("Repairing at the
   station").
-- Pirates downed count up top. When the Raider dreadnought's hull is gone, the battle is won.
+- Pirates downed count up top. When the pirate mothership's hull is gone, the battle is won.
 
 ## Phone
 
@@ -154,7 +228,9 @@ device (`drive.space.design`).
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
 | Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
 | Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
-| Motherships | Steel, Blackened, Rusted (both hulls' finish) | the Raider dreadnought |
+| Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
+| Pirate mothership | Skull dreadnought, Classic | the pirate mothership from afar |
+| Hull finish | Steel, Blackened, Rusted (both motherships' finish) | the pirate mothership |
 | Space station | Ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
 | Portal | Ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
 | Planet | Jupiter, Saturn (with rings), None | the whole scene from behind your carrier |
@@ -164,24 +240,30 @@ device (`drive.space.design`).
 Your Garage ship flies your Garage frame and parts in chrome; every other choice is the ship as
 shown.
 
-## Next (round 4, asked 2026-12-19)
+## Next (round 5, asked 2026-12-19)
 
-- Much bigger, cooler motherships with turrets that fire; much better space stations.
-- A **team radio**: a message box where robot characters talk, each in their own colour: the
-  Commander, one or two wingmen, and the base operator at the station who runs the battle.
-- **Mission steps**: the Raider mothership sits behind a shield. Destroy its three shield stations,
-  then its turrets, then its core. Fly too close too early and the Commander says to take out the
-  three shield stations first. Sometimes the radio calls that they are attacking your mothership
-  and you turn back to defend it ("a bit like flag fights").
+- Much better space stations; a **Nova Core** station with a fire energy centre, and factories on
+  a comet.
 - Choose your ship in a small menu before you fly.
-- A **Nova Core** station with a fire energy centre, and factories on a comet.
-- **Ship parts that break** (asked 2026-12-19): lose an engine and you fly slower, lose a wing
-  part and you cannot roll; the Commander tells you on the radio what you lost, and you fly back to
-  your mothership to repair.
+- **Ship parts that break**: lose an engine and you fly slower, lose a wing part and you cannot
+  roll; the Commander tells you on the radio what you lost, and you fly back to your mothership to
+  repair.
 - **The hangar** (asked 2026-12-19: "a garage in the spaceship that you can go inside with a cool
   tunnel with a warm orange neon lights"): fly through a warm orange tunnel into your mothership's
   inner hangar, a walkable garage where robots build round your ship, your ship collection stands
-  around and you change ships. The game begins there, like the Arena but with the robots.
+  around and you change ships. The game begins there, like the Arena but with the robots. Built in
+  the interior style above, with each mothership's temple.
+- **A supernova** in the battlefield (his pictures, colour-brain/racing-game/space/inspiration/
+  round5/): a small fire ring like a burning Saturn, with a psychedelic glow round it. Everyone
+  fights to hold it; near it gravity and the rules change, and the Commander warns that it is a
+  dangerous area you can only stay in for so long.
+- **Menu and titles**: dark circles and eclipses with thin, widely spaced capitals (in the feel of
+  his "SPACE" and "ECLIPSE" posters; our own lettering).
+- **A faction emblem**: an original white supernova-ring symbol, on symmetric flags either side of
+  metal doors that open; doors as tall pills edged in orange neon.
+- **Ship looks**: red neon lights like his crescent ship reference (not its shape); a room inside a
+  ship under a big red-pink halo of light; one more mothership look, a white ringed hull with
+  wings, kept beside the current designs.
 
 ## Later (a plan only, not to build yet)
 

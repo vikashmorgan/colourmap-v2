@@ -26,6 +26,21 @@ describe('the space design space', () => {
     }
   });
 
+  it('offers your carrier and the pirate mothership in several designs', () => {
+    expect(DEFAULT_SPACE_DESIGN.carrier).toBe('wing');
+    expect(DEFAULT_SPACE_DESIGN.flagship).toBe('skull');
+    expect(SPACE_CATEGORIES[at('carrier')].options.map((o) => o.id)).toEqual([
+      'wing',
+      'ark',
+      'classic',
+    ]);
+    expect(SPACE_CATEGORIES[at('flagship')].options.map((o) => o.id)).toContain('classic');
+    expect(parseSpaceDesign({ carrier: 'ark', flagship: 'nope' })).toMatchObject({
+      carrier: 'ark',
+      flagship: 'skull',
+    });
+  });
+
   it('keeps what it knows from a saved design and drops the rest', () => {
     expect(parseSpaceDesign(null)).toEqual(DEFAULT_SPACE_DESIGN);
     expect(parseSpaceDesign('nope')).toEqual(DEFAULT_SPACE_DESIGN);

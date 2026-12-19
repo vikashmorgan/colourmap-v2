@@ -33,6 +33,7 @@ import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import {
   CHASE,
   fovFor,
+  type GoalMark,
   type LockMark,
   PORTAL_AT,
   SHOWROOM,
@@ -235,6 +236,52 @@ describe('the space scene', () => {
     expect(calls).toBeGreaterThan(1);
     scene.dispose();
     raf.mockRestore();
+  });
+
+  it('runs the mission: shield up first, the goal on the cruisers, the briefing on the radio', () => {
+    const { scene, statuses } = make();
+    const goals: GoalMark[] = [];
+    const events: BattleEvent[] = [];
+    scene.onGoal = (g) => goals.push(g);
+    scene.onEvent = (e) => events.push(e);
+    run(scene, 2);
+    expect(scene.battle.raiderGuard).toBe('shield');
+    expect(statuses.at(-1)?.stage).toBe('shields');
+    expect(statuses.at(-1)?.left).toBe(3);
+    expect(goals.at(-1)?.visible).toBe(true);
+    expect(goals.at(-1)?.name).toBe('Escort cruiser');
+    expect(events.some((e) => e.type === 'radio' && e.who === 'commander')).toBe(true);
+    // Every escort down: the shield drops and the goal moves to the turrets.
+    for (const c of scene.mission.cruisers) {
+      scene.battle.bolts.push({
+        pos: [...c.pos],
+        vel: [0, 0, 1],
+        side: 'ember',
+        life: 1,
+        dmg: 9999,
+        heavy: false,
+        mine: true,
+      });
+    }
+    run(scene, 0.2);
+    expect(scene.mission.stage).toBe('turrets');
+    expect(statuses.at(-1)?.left).toBe(4);
+    expect(goals.at(-1)?.name).toBe('Turret');
+    scene.dispose();
+  });
+
+  it('builds each carrier and pirate mothership design', () => {
+    const { scene } = make();
+    for (const carrier of ['wing', 'ark', 'classic'] as const)
+      for (const flagship of ['skull', 'classic'] as const) {
+        scene.setDesign({ ...DEFAULT_SPACE_DESIGN, carrier, flagship });
+        run(scene, 0.1);
+        expect(scene.mission.stage).toBe('shields');
+      }
+    scene.show('flagship');
+    scene.frame(1 / 30);
+    expect(scene.showcase('flagship').d).toBeGreaterThan(scene.showcase('carrier').d);
+    scene.dispose();
   });
 
   it('turns the design into the battle’s setup', () => {

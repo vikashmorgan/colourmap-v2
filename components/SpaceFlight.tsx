@@ -20,7 +20,7 @@ import {
 } from 'react';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
-import { type BattleEvent, eventNote, PLAYER_HP, weaponName } from '@/lib/art/space';
+import { type BattleEvent, type CrewId, eventNote, PLAYER_HP, weaponName } from '@/lib/art/space';
 import {
   moveCategory,
   moveOption,
@@ -31,11 +31,13 @@ import {
   SPACE_DESIGN_KEY,
   type SpaceDesign,
 } from '@/lib/art/space-design';
+import { CREW } from '@/lib/art/space-mission';
 import { WEATHERS } from '@/lib/art/weather';
 
 export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
 const RED = '#e0442a';
+const GOLD = '#C4A060';
 const serif = 'var(--font-serif), Georgia, serif';
 /** How far the thumb moves for a full turn (px). */
 export const STICK_REACH = 56;
@@ -53,7 +55,21 @@ const START: SpaceStatus = {
   raider: 1,
   weapon: 'lasers',
   chasers: 0,
+  stage: 'shields',
+  left: 3,
 };
+
+/** How long one radio line stays, and how many may wait behind it. */
+export const RADIO_MS = 4500;
+export const RADIO_QUEUE = 3;
+
+/** The panel's line for the mission's step. */
+export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
+  if (s.stage === 'shields') return `Escort cruisers left: ${s.left}`;
+  if (s.stage === 'turrets') return `Shield down. Turrets left: ${s.left}`;
+  if (s.stage === 'core') return 'Core open: hit the pirate mothership';
+  return 'Pirate mothership down';
+}
 
 /** Two taps of the same turn key within this many ms make a barrel roll. */
 export const DOUBLE_TAP_MS = 260;
@@ -75,7 +91,7 @@ export function stickOf(dx: number, dy: number, reach = STICK_REACH) {
 
 /** The line over the battle when it is over, or null while it runs. */
 export function verdict(s: SpaceStatus): string | null {
-  if (s.phase === 'won') return 'The Raider dreadnought is down. Victory.';
+  if (s.phase === 'won') return 'The pirate mothership is down. Victory.';
   if (s.phase === 'down') return s.hp <= 0 ? 'Shot down.' : 'The Ember carrier is lost.';
   return null;
 }
@@ -139,6 +155,11 @@ export default function SpaceFlight() {
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<{ text: string; n: number; tone: NoteTone } | null>(null);
   const clearNote = useCallback(() => setNote(null), []);
+  const goalRef = useRef<HTMLDivElement>(null);
+  const [goal, setGoal] = useState({ name: '', range: 0 });
+  const radioQueue = useRef<RadioLine[]>([]);
+  const [radio, setRadio] = useState<RadioLine | null>(null);
+  const nextRadio = useCallback(() => setRadio(radioQueue.current.shift() ?? null), []);
   /** The design space: open or not, the category shown, and the design. */
   const [designing, setDesigning] = useState(false);
   const [cat, setCat] = useState(0);
@@ -169,6 +190,32 @@ export default function SpaceFlight() {
     scene.onEvent = (e) => {
       const text = eventNote(e);
       if (text) setNote({ text, n: ++notes, tone: toneOf(e) });
+      if (e.type === 'radio') {
+        const line = { who: e.who, text: e.text, n: ++notes };
+        setRadio((now) => {
+          if (!now) return line;
+          if (radioQueue.current.length < RADIO_QUEUE) radioQueue.current.push(line);
+          return now;
+        });
+      }
+    };
+    let goalName = '';
+    let goalRange = -1;
+    scene.onGoal = (m) => {
+      const el = goalRef.current;
+      if (el) {
+        el.style.display = m.visible ? 'block' : 'none';
+        const x = Math.max(MARK_EDGE, Math.min(window.innerWidth - MARK_EDGE, m.x));
+        const y = Math.max(MARK_EDGE + 60, Math.min(window.innerHeight - MARK_EDGE, m.y));
+        el.style.transform = `translate(${x}px, ${y}px)`;
+        el.style.opacity = m.edge ? '0.75' : '1';
+      }
+      const range = Math.round(m.range / 10) * 10;
+      if (m.visible && (m.name !== goalName || range !== goalRange)) {
+        goalName = m.name;
+        goalRange = range;
+        setGoal({ name: m.name, range });
+      }
     };
     let lastName = '';
     let lastRange = -1;
@@ -546,7 +593,63 @@ export default function SpaceFlight() {
         }}
       >
         <span>Ember carrier {Math.round(status.ember * 100)}%</span>
-        <span>Raider dreadnought {Math.round(status.raider * 100)}%</span>
+        <span>Pirate mothership {Math.round(status.raider * 100)}%</span>
+      </div>
+      <div
+        data-testid="stage-line"
+        style={{
+          position: 'absolute',
+          top: 'calc(76px + env(safe-area-inset-top))',
+          left: 12,
+          fontSize: 12,
+          color: GOLD,
+          pointerEvents: 'none',
+        }}
+      >
+        {stageLine(status)}
+      </div>
+
+      {radio && !designing && <Radio key={radio.n} line={radio} onDone={nextRadio} />}
+
+      {/* The mission's target: a gold ring over it, or on the screen's edge toward it. */}
+      <div
+        ref={goalRef}
+        data-testid="goal-mark"
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          display: 'none',
+          pointerEvents: 'none',
+          willChange: 'transform',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: -14,
+            top: -14,
+            width: 28,
+            height: 28,
+            borderRadius: 999,
+            border: `2px solid ${GOLD}`,
+            boxShadow: `0 0 8px ${GOLD}`,
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            top: 18,
+            left: -80,
+            width: 160,
+            textAlign: 'center',
+            fontSize: 12,
+            color: GOLD,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {goal.name} {goal.range} m
+        </div>
       </div>
 
       {!touch && !message && !designing && (
@@ -818,7 +921,7 @@ function Note({ text, tone, onDone }: { text: string; tone: NoteTone; onDone: ()
       role="status"
       style={{
         position: 'absolute',
-        top: 96,
+        top: '34%',
         left: '50%',
         transform: 'translateX(-50%)',
         padding: '8px 16px',
@@ -835,6 +938,71 @@ function Note({ text, tone, onDone }: { text: string; tone: NoteTone; onDone: ()
       }}
     >
       {text}
+    </div>
+  );
+}
+
+export interface RadioLine {
+  who: CrewId;
+  text: string;
+  n: number;
+}
+
+/**
+ * The team radio (asked 2026-12-19: "a cool message box where you get people speaking … Commander
+ * … one base guy that's at the station … use the robots … with kind of like a color code"): who
+ * speaks in their own colour, with a round badge of their robot's first letter, and their line.
+ */
+function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onDone, RADIO_MS);
+    return () => window.clearTimeout(t);
+  }, [onDone]);
+  const crew = CREW[line.who];
+  return (
+    <div
+      data-testid="radio"
+      data-who={line.who}
+      role="log"
+      style={{
+        position: 'absolute',
+        top: 'calc(100px + env(safe-area-inset-top))',
+        left: 12,
+        right: 12,
+        maxWidth: 420,
+        display: 'flex',
+        gap: 12,
+        alignItems: 'flex-start',
+        padding: '8px 12px',
+        borderRadius: 12,
+        background: 'rgba(20, 14, 10, 0.8)',
+        border: `1px solid ${crew.colour}`,
+        pointerEvents: 'none',
+        // Over the goal marker when the two meet.
+        zIndex: 2,
+        fontFamily: serif,
+      }}
+    >
+      <div
+        aria-hidden
+        style={{
+          flex: '0 0 auto',
+          width: 32,
+          height: 32,
+          borderRadius: 999,
+          display: 'grid',
+          placeItems: 'center',
+          background: crew.colour,
+          color: '#2a1a10',
+          fontSize: 16,
+        }}
+      >
+        {crew.robot[0].toUpperCase()}
+      </div>
+      <div style={{ display: 'grid', gap: 4 }}>
+        <span style={{ fontSize: 12, color: crew.colour, letterSpacing: 1 }}>{crew.name}</span>
+        <span style={{ fontSize: 14, color: '#F5ECDC', lineHeight: 1.4 }}>{line.text}</span>
+      </div>
     </div>
   );
 }

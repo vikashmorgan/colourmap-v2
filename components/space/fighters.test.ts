@@ -59,19 +59,31 @@ describe('the fighters', () => {
     expect(size(dart.group).z).toBeCloseTo(size(buildFighter('dart', null).group).z, 1);
   });
 
-  it('builds the pirate gunship with four glowing pods and the Sputnik ball with antennas', () => {
+  it('builds the pirate gunship with four flaming pods and a skull, and the Sputnik ball', () => {
     const g = buildFighter('gunship', null);
     const sprites: THREE.Sprite[] = [];
+    const flames: THREE.ShaderMaterial[] = [];
+    let skulls = 0;
     g.group.traverse((o) => {
-      if (o instanceof THREE.Sprite) sprites.push(o);
+      if (o instanceof THREE.Sprite && o.userData.glow) sprites.push(o);
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial)
+        flames.push(o.material);
+      if (o.userData.skull) skulls++;
     });
     expect(sprites).toHaveLength(4);
+    // The Drive game's flame: an outer and an inner cone out of each pod.
+    expect(flames).toHaveLength(8);
+    expect(skulls).toBe(1);
     // An arrow hull: pointed forward, the pods wider than the hull behind it.
     const box = new THREE.Box3().setFromObject(g.group);
     expect(box.max.z).toBeGreaterThan(5);
     expect(box.max.x).toBeGreaterThan(3.5);
-    g.update(1, 1 / 60, 0.5);
-    expect(sprites[0].scale.x).toBeGreaterThan(3);
+    g.update(1, 1 / 60, 0.2);
+    const slow = flames[0].uniforms.uLenK.value;
+    g.update(1, 1 / 60, 1);
+    // Faster flies on a longer flame.
+    expect(flames[0].uniforms.uLenK.value).toBeGreaterThan(slow);
+    expect(sprites[0].scale.x).toBeGreaterThan(2);
     g.dispose();
 
     const s = buildFighter('sputnik', null);
