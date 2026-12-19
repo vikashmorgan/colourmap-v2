@@ -70,19 +70,29 @@ stay the car's; no badges, names or logos.
 - **Future GT**: the same stance drawn sharp: a blade nose with a light line across it, a glass
   canopy, wing blades floating over the wheels, covered wheels with rims of light, a cyan line down
   each side, a full-width bar of light across the tail, two glowing outlets for the flames.
-- **Motorbike**: a hover bike. Two reactor pods where the wheels were (see Hover reactors), the
+- **Motorbike**: a hover bike. It floats on a fire jet and a pod, or two pods (see Hover reactors), the
   tank and fairing in the paint, a robot rider tucked over the tank (see Riders), one exhaust; it
   leans hard into turns (up to 0.6 rad).
 - **Light Cycle** (2026-11-22: "make tron bikes"): an original neon racing bike. A long low shell
-  in the paint swept over two reactor pods (see Hover reactors); a line of light along the
+  in the paint floating on a fire jet and a pod, or two pods (see Hover reactors); a line of light along the
   spine and round the nose; a robot rider lying flat along it (see Riders). Every light takes the
   hull's own colour. Two of the rivals ride one.
 
 **Hover reactors** (2026-12-19: "bikes must not have wheel but be hoverboard or reactor as wheels
-style"): neither bike has wheels. Where each wheel stood there is a flat round pod: a dome in the
-paint over a dark bell, a thin band of light round its waist, its underside a glowing disc, and a
-soft pool of the same light on the road beneath it. Both bikes float 0.22 m up and bob a little,
-like the UFO and the Garbage Ride. The lights take the hull's colour.
+style"): neither bike has wheels. Both float 0.22 m up and bob a little, like the UFO and the
+Garbage Ride. A **Hover** row (Fire jet / Pods) in the Garage and the game menu, shown only for the
+two bikes, picks what they float on. The rivals' bikes follow your pick.
+
+- **Fire jet** (default; "the idea was it had the fire reactor below ... and then in front another
+  like more normal thing"): under the tail, a short dark jet nacelle tilted so its nozzle points
+  down and back. It has a cowl in the paint, two bands of light, a glowing core, and real flames in
+  the ride's own fire that never go out: short when still, longer and brighter with speed and
+  boost. At the front sits one flat pod.
+- **Pods** ("we can keep those with the flat pods"): a flat round pod where each wheel stood. Each
+  has a dome in the paint over a dark bell, a thin band of light round its waist, and a glowing
+  disc underneath.
+
+Under each pod, a soft pool of light shows on the road. All lights take the hull's colour.
 
 **Riders** (2026-12-19: "the robots we had for the arena game can be on the motorbike", "I like how
 the dudes had like neons on them", then "robot must be in style of the bike"): both bikes are

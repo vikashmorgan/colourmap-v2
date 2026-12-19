@@ -86,4 +86,18 @@ describe('the Garage', () => {
     expect(saved()).toMatchObject({ reactors: 'top', bubble: 'racer', core: 'crystal' });
     expect(screen.queryByRole('button', { name: 'Classic GT' })).toBeNull();
   });
+
+  it('the two bikes offer what they hover on: a fire jet, or the flat pods', () => {
+    render(<Garage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Car' }));
+    // Not on the cars.
+    expect(screen.queryByRole('button', { name: 'Fire jet' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Motorbike' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pods' }));
+    expect(saved()).toMatchObject({ body: 'bike', bikeLift: 'pods' });
+    expect(scene.setRide).toHaveBeenLastCalledWith(expect.objectContaining({ bikeLift: 'pods' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Light Cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fire jet' }));
+    expect(saved()).toMatchObject({ body: 'cycle', bikeLift: 'jet' });
+  });
 });

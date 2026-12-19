@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_DESIGN, fireById, hullById } from '@/lib/art/drive-design';
 import { newVehicle } from '@/lib/art/vehicle';
 
-import { BIKE_HOVER, buildBody, PLAYER_RIDER } from './bodies';
+import { BIKE_HOVER, buildBody, jetPower, PLAYER_RIDER } from './bodies';
 import { buildVehicle } from './vehicles';
 
 const fire = fireById(DEFAULT_DESIGN.fire);
@@ -22,8 +22,9 @@ describe('the extra bodies', () => {
       expect(size.x).toBeLessThan(twoWheels ? 1.2 : 2.7);
       const v = { ...newVehicle('car', 0, 0, 0), vLong: 20 };
       const flames: THREE.Mesh[] = [];
+      // The exhaust flames (the hover bikes' fire jet burns always: tested below).
       view.group.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.userData.lenK) flames.push(o);
+        if (o instanceof THREE.Mesh && o.userData.lenK && !o.userData.jet) flames.push(o);
       });
       expect(flames.length).toBeGreaterThan(0);
       // The engine reads two feet for the dust and the tyre marks.
@@ -226,6 +227,41 @@ describe('the extra bodies', () => {
       expect(shared).toBeGreaterThan(5);
       view.dispose();
     }
+  });
+
+  it('the bikes’ fire jet burns at the back, always, harder with the throttle; Pods has none', () => {
+    const jetsOf = (o: THREE.Object3D) => {
+      const out: THREE.Mesh[] = [];
+      o.traverse((c) => {
+        if (c instanceof THREE.Mesh && c.userData.jet) out.push(c);
+      });
+      return out;
+    };
+    for (const id of ['bike', 'cycle'] as const) {
+      const jet = buildBody(id, hullById('red'), fire, null, undefined, 'jet');
+      const flames = jetsOf(jet.group);
+      expect(flames.length).toBeGreaterThan(0);
+      const still = { ...newVehicle('car', 0, 0, 0), vLong: 0 };
+      jet.update(still, 1, 0.016, 0, 0, 0);
+      expect(flames.every((f) => f.visible)).toBe(true);
+      const len = (f: THREE.Mesh) =>
+        (f.material as THREE.ShaderMaterial).uniforms.uLenK.value as number;
+      const idle = len(flames[0]);
+      jet.update(still, 1.1, 0.016, 1, 1, 0);
+      expect(len(flames[0])).toBeGreaterThan(idle);
+      // Behind the middle of the bike, and below the rider's seat.
+      jet.group.updateMatrixWorld(true);
+      const at = new THREE.Box3().setFromObject(flames[0]).getCenter(new THREE.Vector3());
+      expect(at.z).toBeLessThan(0.6);
+      expect(at.y).toBeLessThan(0.8);
+      jet.dispose();
+      const pods = buildBody(id, hullById('red'), fire, null, undefined, 'pods');
+      expect(jetsOf(pods.group)).toHaveLength(0);
+      pods.dispose();
+    }
+    expect(jetPower(0, 0).len).toBeGreaterThan(0);
+    expect(jetPower(1, 0).len).toBeGreaterThan(jetPower(0.2, 0).len);
+    expect(jetPower(0, 1).power).toBeGreaterThan(jetPower(0, 0).power);
   });
 
   it('the motorbike rider is traced with lines of light in the hull’s colour', () => {

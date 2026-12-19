@@ -40,7 +40,7 @@ import {
   rimMaterial,
   type VehicleView,
 } from '@/components/drive/vehicles';
-import type { BodyId, Fire, Hull } from '@/lib/art/drive-design';
+import type { BikeLiftId, BodyId, Fire, Hull } from '@/lib/art/drive-design';
 import { robotById, robotProportions } from '@/lib/art/robots';
 
 interface Parts {
@@ -61,6 +61,8 @@ interface Parts {
   tick?: (t: number, dt: number) => void;
   /** The robot riding it (the bikes), disposed on its own. */
   rider?: RobotView;
+  /** The fire jet's flames (the bikes' Fire jet): always burning, harder with the throttle. */
+  jets?: THREE.Mesh[];
 }
 
 type RimOff = { color: number; metalness: number; roughness: number };
@@ -813,9 +815,90 @@ const poolMat = (h: Hull) =>
     toneMapped: false,
   });
 
+/**
+ * The fire jet (2026-12-19: "it has like a jet, you know, a reactor below ... the fire reactor
+ * below"): a short dark nacelle hung under the tail, tilted so its nozzle points down and back,
+ * a cowl in the paint over its top, a band of light round its waist, and real flames (the ride's
+ * own fire) always burning out of the nozzle, harder with the throttle. Returns the group (its
+ * middle where the rear wheel's axle was) and its flames.
+ */
+function fireJet(
+  R: number,
+  housing: THREE.Material,
+  paint: THREE.Material,
+  light: THREE.MeshBasicMaterial,
+  fire: Fire,
+): { group: THREE.Group; flames: THREE.Mesh[] } {
+  const group = new THREE.Group();
+  // Its own axis (y) runs from the cowl down to the nozzle; tipped back so the nozzle points
+  // down and behind the bike.
+  const jet = new THREE.Group();
+  jet.rotation.x = 1.15;
+  group.add(jet);
+  const len = R * 1.15;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.42, len, 28), housing);
+  jet.add(body);
+  const cowl = new THREE.Mesh(
+    new THREE.SphereGeometry(R * 0.52, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    paint,
+  );
+  cowl.scale.y = 0.8;
+  cowl.position.y = len * 0.5 - 0.01;
+  jet.add(cowl);
+  for (const [y, r] of [
+    [len * 0.15, R * 0.49],
+    [-len * 0.3, R * 0.45],
+  ] as const) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 36), light);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    jet.add(band);
+  }
+  const nozzle = new THREE.Mesh(
+    new THREE.CylinderGeometry(R * 0.38, R * 0.3, R * 0.35, 28, 1, true),
+    housing,
+  );
+  nozzle.position.y = -len * 0.5 - R * 0.17;
+  jet.add(nozzle);
+  const core = new THREE.Mesh(new THREE.CircleGeometry(R * 0.33, 28), light);
+  core.rotation.x = Math.PI / 2;
+  core.position.y = -len * 0.5 - R * 0.05;
+  jet.add(core);
+  const flames: THREE.Mesh[] = [];
+  for (const [r, lenK, seed] of [
+    [R * 0.34, 1, 3],
+    [R * 0.18, 0.6, 5],
+  ] as const) {
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(r, 1, 16, 4, true),
+      fireMaterial(fire, seed),
+    );
+    flame.userData.lenK = lenK;
+    flame.userData.jet = true;
+    flame.rotation.x = Math.PI;
+    flame.position.y = -len * 0.5 - R * 0.33;
+    flame.renderOrder = 6;
+    jet.add(flame);
+    flames.push(flame);
+  }
+  return { group, flames };
+}
+
+/** The fire jet's flames at a throttle (0..1) and a boost flame (0..1): never out. */
+export function jetPower(speedN: number, flame: number): { power: number; len: number } {
+  const k = Math.max(0, Math.min(1, Math.max(speedN, flame)));
+  return { power: 0.6 + 0.8 * k, len: 0.5 + 1.6 * k };
+}
+
 /* ── Motorbike ────────────────────────────────────────────── */
 
-function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: string): Parts {
+function motorbike(
+  hull: Hull,
+  fire: Fire,
+  env: THREE.Texture | null,
+  riderId: string,
+  lift: BikeLiftId,
+): Parts {
   const group = new THREE.Group();
   // The whole bike leans, wheels and all, so the body holds everything.
   const body = new THREE.Group();
@@ -824,12 +907,19 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
   const dark = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.5, metalness: 0.6 });
   const R = 0.33;
 
-  // Two reactors where the wheels were; the rider's lines and the reactors share one light.
+  // Two reactors where the wheels were (or a fire jet at the back); the rider's lines and the
+  // reactors share one light.
   const rim = rimMaterial(hull, CHROME_OFF, env);
   const light = new THREE.MeshBasicMaterial({ color: riderLight(hull), toneMapped: false });
   const pool = poolMat(hull);
   const wheels: THREE.Object3D[] = [];
+  const jets = lift === 'jet' ? fireJet(R, dark, paint, light, fire) : null;
   for (const z of [0.4, 1.85]) {
+    if (jets && z < 1) {
+      jets.group.position.set(0, REACTOR_Y(R) + R * 0.5, z + R * 0.2);
+      body.add(jets.group);
+      continue;
+    }
     const r = reactor(R, dark, paint, light, pool);
     r.position.set(0, REACTOR_Y(R), z);
     body.add(r);
@@ -902,6 +992,7 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
     rim: { m: rim, off: CHROME_OFF },
     lights: { mats: [light, pool], colour: riderLight },
     rider,
+    jets: jets?.flames,
     tick: hoverTick(body, BIKE_HOVER, 0.03, 0.012, 2.4),
   };
 }
@@ -914,7 +1005,13 @@ function motorbike(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: s
  * spine and round its nose, and a robot rider lying flat along it, traced with light. Every light
  * takes the hull's own colour, as the Space Racer's do.
  */
-function lightCycle(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: string): Parts {
+function lightCycle(
+  hull: Hull,
+  fire: Fire,
+  env: THREE.Texture | null,
+  riderId: string,
+  lift: BikeLiftId,
+): Parts {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
@@ -923,10 +1020,16 @@ function lightCycle(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: 
   const light = new THREE.MeshBasicMaterial({ color: racerLight(hull), toneMapped: false });
   const R = 0.42;
 
-  // Two reactor pods where the wheels were.
+  // Two reactor pods where the wheels were, or a fire jet at the back and a pod at the front.
   const pool = poolMat(hull);
   const wheels: THREE.Object3D[] = [];
+  const jets = lift === 'jet' ? fireJet(R, dark, paint, light, fire) : null;
   for (const z of [0.45, 2.15]) {
+    if (jets && z < 1) {
+      jets.group.position.set(0, REACTOR_Y(R) + R * 0.35, z + R * 0.3);
+      body.add(jets.group);
+      continue;
+    }
     const r = reactor(R, dark, paint, light, pool);
     r.position.set(0, REACTOR_Y(R), z);
     body.add(r);
@@ -983,6 +1086,7 @@ function lightCycle(hull: Hull, fire: Fire, env: THREE.Texture | null, riderId: 
     lean: 4,
     lights: { mats: [light, pool], colour: racerLight },
     rider,
+    jets: jets?.flames,
     tick: hoverTick(body, BIKE_HOVER, 0.03, 0.012, 2.2),
   };
 }
@@ -1320,6 +1424,7 @@ export function buildBody(
   fire: Fire,
   env: THREE.Texture | null,
   rider: string = PLAYER_RIDER,
+  lift: BikeLiftId = 'jet',
 ): VehicleView {
   const p =
     id === 'classic'
@@ -1327,12 +1432,12 @@ export function buildBody(
       : id === 'future' || id === 'racer'
         ? futureGT(hull, fire, env, id === 'racer')
         : id === 'cycle'
-          ? lightCycle(hull, fire, env, rider)
+          ? lightCycle(hull, fire, env, rider, lift)
           : id === 'ufo'
             ? ufoClassic(hull, fire, env)
             : id === 'garbage'
               ? garbageRide(hull, fire, env)
-              : motorbike(hull, fire, env, rider);
+              : motorbike(hull, fire, env, rider, lift);
   const twoWheels = id === 'bike' || id === 'cycle';
   // The ground shadow: width, length, and where its centre lies along the body.
   const [sw, sl, sz] =
@@ -1351,12 +1456,21 @@ export function buildBody(
     group: p.group,
     nozzles: [],
     feet: p.feet,
-    update(v, t, dt, _power, _speedN, flame = 0) {
+    update(v, t, dt, _power, speedN, flame = 0) {
       spin += (v.vLong / p.wheelR) * dt;
       for (const w of p.wheels) w.rotation.x = spin;
       // The bike leans hard into the turn (as far as 0.6 rad); the cars only sway.
       p.body.rotation.z = Math.max(-0.6, Math.min(0.6, -v.roll * p.lean));
       p.tick?.(t, dt);
+      if (p.jets) {
+        const j = jetPower(speedN, flame);
+        for (const f of p.jets) {
+          const m = f.material as THREE.ShaderMaterial;
+          m.uniforms.uTime.value = t;
+          m.uniforms.uPower.value = j.power;
+          m.uniforms.uLenK.value = j.len * f.userData.lenK;
+        }
+      }
       shadow.visible = !v.air || v.airTime < 0.05;
       for (const f of p.flames) {
         f.visible = flame > 0.02;
@@ -1373,7 +1487,7 @@ export function buildBody(
       if (p.lights) for (const m of p.lights.mats) m.color.copy(p.lights.colour(h));
     },
     setFire(f) {
-      for (const fl of p.flames) {
+      for (const fl of [...p.flames, ...(p.jets ?? [])]) {
         const u = (fl.material as THREE.ShaderMaterial).uniforms;
         u.uS0.value.setRGB(...f.stops[0]);
         u.uS1.value.setRGB(...f.stops[1]);

@@ -1521,6 +1521,7 @@ export class DriveEngine {
         shipParts(this.design),
         'off',
         riders[i],
+        this.design.bikeLift,
       );
       this.scene.add(view.group);
       return { r, v, s, u, view, life: LIFE };
@@ -1606,6 +1607,8 @@ export class DriveEngine {
       this.design.body,
       shipParts(this.design),
       this.design.neon,
+      undefined,
+      this.design.bikeLift,
     );
     this.scene.add(this.vehicleView.group);
     if (this.vehicle.kind === 'car' && this.cfg.id === 'mars') {
@@ -1659,6 +1662,7 @@ export class DriveEngine {
     if (
       d.body !== prev.body ||
       d.neon !== prev.neon ||
+      d.bikeLift !== prev.bikeLift ||
       d.frame !== prev.frame ||
       d.tail !== prev.tail ||
       d.glass !== prev.glass ||

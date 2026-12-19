@@ -280,6 +280,8 @@ export interface Design {
   body: BodyId;
   /** The cars' neon (underglow and rim), or off. */
   neon: NeonId;
+  /** What the two hover bikes float on: a fire jet at the back, or two flat pods. */
+  bikeLift: BikeLiftId;
   /** The ship's parts (the Garage's spaceship creator). */
   frame: FrameId;
   tail: TailId;
@@ -372,6 +374,18 @@ export const NEONS: { id: NeonId; name: string; hex?: string }[] = [
   { id: 'off', name: 'Off' },
 ];
 
+/**
+ * What the hover bikes (Motorbike, Light Cycle) float on (2026-12-19): first two flat reactor pods
+ * where the wheels were; then "the idea was it had the fire reactor below ... and then in front
+ * another like more normal thing. We can keep those with the flat pods". Fire jet: a jet under the
+ * tail burning down and back, a pod at the front. Pods: the two flat pods.
+ */
+export type BikeLiftId = 'jet' | 'pods';
+export const BIKE_LIFTS: { id: BikeLiftId; name: string }[] = [
+  { id: 'jet', name: 'Fire jet' },
+  { id: 'pods', name: 'Pods' },
+];
+
 /** The canopy's glass: clear (with the pilot inside), chrome, or the hull's own paint. */
 export type GlassId = 'clear' | 'chrome' | 'body';
 export const GLASSES: { id: GlassId; name: string }[] = [
@@ -459,6 +473,7 @@ export const DEFAULT_DESIGN: Design = {
   paint: '#2a6cf0',
   body: 'wedge',
   neon: 'gold',
+  bikeLift: 'jet',
   frame: 'manta',
   tail: 'twin',
   glass: 'clear',
@@ -516,6 +531,9 @@ export function parseDesign(raw: string | null, weathers: readonly string[]): De
     paint: isHex(o.paint) ? o.paint.toLowerCase() : DEFAULT_DESIGN.paint,
     body: BODIES.some((b) => b.id === o.body) ? (o.body as BodyId) : DEFAULT_DESIGN.body,
     neon: NEONS.some((n) => n.id === o.neon) ? (o.neon as NeonId) : DEFAULT_DESIGN.neon,
+    bikeLift: BIKE_LIFTS.some((l) => l.id === o.bikeLift)
+      ? (o.bikeLift as BikeLiftId)
+      : DEFAULT_DESIGN.bikeLift,
     frame: FRAMES.some((f) => f.id === o.frame) ? (o.frame as FrameId) : DEFAULT_DESIGN.frame,
     glass: GLASSES.some((g) => g.id === o.glass) ? (o.glass as GlassId) : DEFAULT_DESIGN.glass,
     tail: TAILS.some((t) => t.id === o.tail) ? (o.tail as TailId) : DEFAULT_DESIGN.tail,
