@@ -1,0 +1,1162 @@
+/**
+ * Space: the fleet battle's rules (docs/specs/drive-space.md). Asked 2026-12-19: "a sky in the
+ * night with like asteroid fields, maybe 2 big motherships and different ships doing a battle".
+ *
+ * Plain numbers only, no three.js: the scene (components/space/scene.ts) draws what this moves.
+ * World axes: x right, y up, z forward from the Ember carrier toward the Raider dreadnought.
+ */
+
+export type Vec3 = [number, number, number];
+export type Side = 'ember' | 'raider';
+
+/** The fighters: Ember (yours) in chrome, the pirates' gunships and Sputnik balls. */
+export type CraftKind =
+  | 'manta'
+  | 'dart'
+  | 'talon'
+  | 'bracket'
+  | 'cross'
+  | 'saucer'
+  | 'gunship'
+  | 'sputnik';
+
+/** Your side's ships: the racing frames and the winged ones. */
+export type EmberKind = Exclude<CraftKind, 'gunship' | 'sputnik'>;
+export const EMBER_KINDS: EmberKind[] = ['manta', 'dart', 'talon', 'bracket', 'cross', 'saucer'];
+
+export interface Craft {
+  id: number;
+  side: Side;
+  kind: CraftKind;
+  player: boolean;
+  pos: Vec3;
+  /** Heading round the up axis (0 = +z) and nose pitch (positive up), radians. */
+  yaw: number;
+  pitch: number;
+  /** Bank into turns, for the look only. */
+  roll: number;
+  speed: number;
+  hp: number;
+  maxHp: number;
+  /** Seconds until the guns can fire again. */
+  cool: number;
+  /** Whom it is chasing (a craft id), or null. */
+  target: number | null;
+  alive: boolean;
+  /** Seconds until a fallen AI fighter launches again from its mothership. */
+  respawn: number;
+  /** Seconds left of the red flash after a hit. */
+  hurt: number;
+  /** Seconds since the last hit (your hull mends after REGEN_AFTER). */
+  calm: number;
+  /** Sent to hit the other side's mothership (a raid), not to dogfight. */
+  raid: boolean;
+}
+
+export interface Bolt {
+  pos: Vec3;
+  vel: Vec3;
+  side: Side;
+  life: number;
+  dmg: number;
+  /** A mothership's heavy bolt (bigger, slower). */
+  heavy: boolean;
+  /** Fired by you (it counts toward your kills). */
+  mine: boolean;
+  /** A missile homing on this craft id (null flies straight); missiles only. */
+  seek?: number | null;
+  /** What it looks like: a laser bolt, a missile or a scatter pellet. */
+  look?: WeaponId;
+}
+
+export interface Rock {
+  pos: Vec3;
+  r: number;
+  /** Which of the rock shapes, and its slow tumble (radians a second round x and y). */
+  shape: number;
+  spin: [number, number];
+}
+
+export interface Mothership {
+  side: Side;
+  pos: Vec3;
+  /** Which way its prow points (yaw only). */
+  yaw: number;
+  /** Its hull: half its length along the prow, and its radius round that line. */
+  half: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  cool: number;
+}
+
+export type BattleEvent =
+  | { type: 'hit'; pos: Vec3; side: Side }
+  | { type: 'boom'; pos: Vec3; big: boolean; kind: CraftKind | 'mothership' }
+  | { type: 'shot'; pos: Vec3; side: Side; player: boolean }
+  | { type: 'bump'; pos: Vec3 }
+  | { type: 'warp'; from: Vec3; to: Vec3 }
+  | { type: 'hoop'; pos: Vec3; index: number }
+  | { type: 'mine'; pos: Vec3; you: boolean }
+  | { type: 'streak'; count: number }
+  | { type: 'chased'; count: number }
+  | { type: 'repair' }
+  | { type: 'shield'; pos: Vec3 }
+  | { type: 'radio'; who: CrewId; text: string }
+  | { type: 'target'; pos: Vec3; what: 'cruiser' | 'turret' };
+
+/** Who talks on the team radio (lib/art/space-mission.ts CREW). */
+export type CrewId = 'commander' | 'wingman' | 'base';
+
+export type Phase = 'fight' | 'down' | 'won';
+
+export interface Battle {
+  crafts: Craft[];
+  bolts: Bolt[];
+  rocks: Rock[];
+  motherships: [Mothership, Mothership];
+  time: number;
+  /** Pirates you downed yourself. */
+  kills: number;
+  phase: Phase;
+  /** Lock-on switched on (asked 2026-12-19: "the ability to lock on the target or not"). */
+  lockOn: boolean;
+  /** The pirate your lock is on, or null. */
+  lock: number | null;
+  events: BattleEvent[];
+  /** The two linked portals (asked 2026-12-19: "flying through the portal"). */
+  portals: [Portal, Portal];
+  /** Seconds until you can warp again. */
+  warpCool: number;
+  /** The chain of hoops above the field, and how many you have flown through. */
+  hoops: Hoop[];
+  hoopsPassed: number;
+  /** Seconds of a hoop's speed burst left. */
+  burst: number;
+  /** Seconds left of your barrel roll, which way it goes (+1 right) and its cool-down. */
+  spin: number;
+  spinDir: number;
+  rollCool: number;
+  mines: Mine[];
+  /** Your gun (asked 2026-12-19: "different types of attacks … that I can activate"). */
+  weapon: WeaponId;
+  /** Pirates you downed in a row, and seconds left to down the next one and keep it going. */
+  streak: number;
+  streakLeft: number;
+  /** Pirates on your tail now, and seconds before the warning can show again. */
+  chasers: number;
+  chasedQuiet: number;
+  /** Whether you are inside the station's repair field. */
+  repairing: boolean;
+  /** What keeps your bolts off the pirate mothership: its shield, its armour (until its turrets
+   * fall), or nothing (its core is open). Set by the mission (lib/art/space-mission.ts). */
+  raiderGuard: 'shield' | 'armour' | null;
+  /** The radius of the pirate mothership's shield round its middle. */
+  shieldRadius: number;
+}
+
+/** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
+export interface Portal {
+  pos: Vec3;
+  yaw: number;
+}
+
+export interface Hoop {
+  pos: Vec3;
+  yaw: number;
+  /** Seconds since you last flew through it (it glows, then fades), large when never. */
+  lit: number;
+}
+
+export interface Mine {
+  home: Vec3;
+  pos: Vec3;
+  alive: boolean;
+  /** Seconds until a spent mine is back at its home. */
+  respawn: number;
+}
+
+export interface Pad {
+  /** -1..1: right is +1 (turn right), up is +1 (nose up). */
+  turn: number;
+  climb: number;
+  fire: boolean;
+  boost: boolean;
+}
+
+export const IDLE_PAD: Pad = { turn: 0, climb: 0, fire: false, boost: false };
+
+/* ── Numbers ───────────────────────────────────────────────── */
+
+export const CRUISE = 70;
+export const BOOST = 135;
+export const BOLT_SPEED = 420;
+export const BOLT_LIFE = 1.6;
+export const PLAYER_HP = 100;
+/** Your hull mends REGEN a second once REGEN_AFTER seconds pass without a hit. */
+export const REGEN = 4;
+export const REGEN_AFTER = 3;
+/** Yaw and pitch rates at full stick (radians a second). */
+export const TURN_RATE = 1.5;
+export const CLIMB_RATE = 1.2;
+/** Pitch stops short of straight up or down. */
+export const MAX_PITCH = 1.25;
+export const LOCK_CONE = (35 * Math.PI) / 180;
+export const LOCK_RANGE = 900;
+/** Bolts bend toward a locked target this close to the nose. */
+export const ASSIST_CONE = (10 * Math.PI) / 180;
+export const FIGHTER_RADIUS = 4;
+export const SPUTNIK_RADIUS = 2.4;
+/** The battle stays inside this distance of the middle. */
+export const ARENA = 1500;
+export const RESPAWN = 6;
+export const MOTHERSHIP_HP = 2400;
+/** The motherships' hulls, as a capsule along the prow's line: half length and radius. */
+export const HULL_HALF = 190;
+export const HULL_RADIUS = 34;
+/** The pirates' main mothership is far bigger (asked 2026-12-19: "The main mothership has to be
+ * really big … a proper entity you have to fly around"). */
+export const RAIDER_HALF = 420;
+export const RAIDER_RADIUS = 70;
+export const EMBER_AT: Vec3 = [0, 0, -900];
+export const RAIDER_AT: Vec3 = [0, 60, 900];
+export const ALLIES = 6;
+export const GUNSHIPS = 7;
+export const SPUTNIKS = 6;
+/** How many pirates may chase you at once. */
+export const CHASERS = 3;
+
+/** The portals: one off to the side of the field, its twin behind the Raider dreadnought. */
+export const PORTAL_A: Portal = { pos: [900, -60, 200], yaw: -1.1 };
+export const PORTAL_B: Portal = { pos: [0, 140, 1450], yaw: Math.PI };
+/** The portal's opening (the ring's inside) and how far past the far portal you come out. */
+export const PORTAL_OPENING = 60;
+export const WARP_OUT = 40;
+export const WARP_COOL = 3;
+
+/** The hoops: radius, how much hull one mends, how long and how fast its burst. */
+export const HOOP_RADIUS = 14;
+export const HOOP_MEND = 10;
+export const HOOP_BURST = 2.5;
+export const BURST_SPEED = 175;
+
+/** Mines: how near they notice you, how fast they drift, when they go off, and how hard. */
+export const MINE_SENSE = 170;
+export const MINE_DRIFT = 18;
+export const MINE_FUSE = 9;
+export const MINE_DMG = 25;
+export const MINE_RESPAWN = 20;
+export const MINE_RADIUS = 2.2;
+
+/** The barrel roll: how long it lasts, how fast it slides you sideways, how soon again. */
+export const ROLL_TIME = 0.6;
+export const ROLL_SLIDE = 26;
+export const ROLL_COOL = 1.6;
+
+/** Your three guns. */
+export type WeaponId = 'lasers' | 'missiles' | 'scatter';
+export const WEAPONS: { id: WeaponId; name: string; cool: number }[] = [
+  { id: 'lasers', name: 'Lasers', cool: 0.16 },
+  { id: 'missiles', name: 'Missiles', cool: 1.1 },
+  { id: 'scatter', name: 'Scatter', cool: 0.45 },
+];
+export const MISSILE_SPEED = 190;
+export const MISSILE_DMG = 45;
+export const MISSILE_TURN = 2.4;
+export const MISSILE_LIFE = 4;
+export const SCATTER_PELLETS = 5;
+export const SCATTER_SPREAD = 0.1;
+export const SCATTER_DMG = 7;
+export const SCATTER_LIFE = 0.75;
+
+/** Kills within this many seconds of each other make a streak. */
+export const STREAK_GAP = 5;
+/** The chase warning: this many pirates on your tail, within this range; quiet after it shows. */
+export const CHASED_AT = 2;
+export const CHASE_RANGE = 450;
+export const CHASED_QUIET = 10;
+
+/** The space station's repair field: where it is, how far it reaches, how fast it mends you. */
+export const REPAIR_AT: Vec3 = [-1050, 260, 120];
+export const REPAIR_RADIUS = 110;
+export const REPAIR_RATE = 30;
+
+const STATS: Record<CraftKind, { hp: number; speed: number; cool: number; dmg: number }> = {
+  manta: { hp: 40, speed: 72, cool: 0.5, dmg: 10 },
+  dart: { hp: 34, speed: 80, cool: 0.45, dmg: 9 },
+  talon: { hp: 38, speed: 78, cool: 0.45, dmg: 10 },
+  bracket: { hp: 46, speed: 70, cool: 0.5, dmg: 11 },
+  cross: { hp: 42, speed: 74, cool: 0.35, dmg: 8 },
+  saucer: { hp: 50, speed: 66, cool: 0.55, dmg: 11 },
+  gunship: { hp: 48, speed: 64, cool: 0.7, dmg: 6 },
+  sputnik: { hp: 14, speed: 42, cool: 2.2, dmg: 4 },
+};
+
+export const PLAYER_DMG = 14;
+export const PLAYER_COOL = 0.16;
+
+/** The pirates' names, for the lock marker. */
+export function craftName(kind: CraftKind): string {
+  if (kind === 'gunship') return 'Raider gunship';
+  if (kind === 'sputnik') return 'Sputnik';
+  return kind[0].toUpperCase() + kind.slice(1);
+}
+
+/* ── Vectors ───────────────────────────────────────────────── */
+
+export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const scale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+export const dist = (a: Vec3, b: Vec3) => len(sub(a, b));
+export function norm(a: Vec3): Vec3 {
+  const l = len(a);
+  return l > 1e-9 ? scale(a, 1 / l) : [0, 0, 1];
+}
+
+/** The nose's direction. */
+export function forwardOf(yaw: number, pitch: number): Vec3 {
+  const c = Math.cos(pitch);
+  return [Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c];
+}
+
+/** The yaw and pitch that point along a direction. */
+export function aimOf(d: Vec3): { yaw: number; pitch: number } {
+  const n = norm(d);
+  return { yaw: Math.atan2(n[0], n[2]), pitch: Math.asin(Math.max(-1, Math.min(1, n[1]))) };
+}
+
+/** The angle between a craft's nose and a point. */
+export function offNose(c: Pick<Craft, 'pos' | 'yaw' | 'pitch'>, p: Vec3): number {
+  const f = forwardOf(c.yaw, c.pitch);
+  const d = norm(sub(p, c.pos));
+  return Math.acos(Math.max(-1, Math.min(1, dot(f, d))));
+}
+
+/** -π..π, the short way round. */
+export function wrapAngle(a: number): number {
+  let x = (a + Math.PI) % (Math.PI * 2);
+  if (x < 0) x += Math.PI * 2;
+  return x - Math.PI;
+}
+
+/** Where to aim to meet a target moving at vel, with bolts at speed s. */
+export function leadPoint(from: Vec3, at: Vec3, vel: Vec3, s = BOLT_SPEED): Vec3 {
+  const t = dist(from, at) / s;
+  return add(at, scale(vel, t));
+}
+
+export const velocityOf = (c: Craft): Vec3 => scale(forwardOf(c.yaw, c.pitch), c.speed);
+
+/* ── The seeded dice ───────────────────────────────────────── */
+
+export function rng(seed: number) {
+  let s = seed % 2147483647 || 1;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+/* ── Setting up ────────────────────────────────────────────── */
+
+/** The asteroid field across the middle, with a clear lane round each mothership. */
+export function makeRocks(seed = 11, n = 150): Rock[] {
+  const r = rng(seed);
+  const rocks: Rock[] = [];
+  while (rocks.length < n) {
+    const big = rocks.length < 8;
+    const pos: Vec3 = [(r() - 0.5) * 2200, (r() - 0.5) * 500, (r() - 0.5) * 700];
+    const rad = big ? 45 + r() * 45 : 3 + r() ** 2 * 22;
+    if (Math.abs(pos[0]) < 60 && Math.abs(pos[1]) < 60) continue;
+    rocks.push({
+      pos,
+      r: rad,
+      shape: Math.floor(r() * 4),
+      spin: [(r() - 0.5) * (big ? 0.04 : 0.5), (r() - 0.5) * (big ? 0.04 : 0.5)],
+    });
+  }
+  return rocks;
+}
+
+function craft(id: number, side: Side, kind: CraftKind, pos: Vec3, yaw: number): Craft {
+  const s = STATS[kind];
+  return {
+    id,
+    side,
+    kind,
+    player: false,
+    pos,
+    yaw,
+    pitch: 0,
+    roll: 0,
+    speed: s.speed,
+    hp: s.hp,
+    maxHp: s.hp,
+    cool: 1 + (id % 5) * 0.3,
+    target: null,
+    alive: true,
+    respawn: 0,
+    hurt: 0,
+    calm: 0,
+    raid: false,
+  };
+}
+
+/** Where a mothership launches its fighters: just off its prow, spread by the fighter's number. */
+export function launchPoint(m: Mothership, k: number): Vec3 {
+  const f = forwardOf(m.yaw, 0);
+  const across: Vec3 = [f[2], 0, -f[0]];
+  const side = (k % 2 === 0 ? 1 : -1) * (20 + (k >> 1) * 18);
+  return add(add(m.pos, scale(f, m.half + 40)), add(scale(across, side), [0, (k % 3) * 12, 0]));
+}
+
+/** The way a portal's or hoop's face looks. */
+export const faceOf = (yaw: number): Vec3 => [Math.sin(yaw), 0, Math.cos(yaw)];
+
+/**
+ * Whether a move from a to b passes through a round opening (centre, facing yaw, radius): it
+ * crosses the opening's plane inside the radius.
+ */
+export function passesThrough(a: Vec3, b: Vec3, centre: Vec3, yaw: number, r: number): boolean {
+  const n = faceOf(yaw);
+  const da = dot(sub(a, centre), n);
+  const db = dot(sub(b, centre), n);
+  if (da === db || (da > 0 && db > 0) || (da < 0 && db < 0)) return false;
+  const t = da / (da - db);
+  const hit = add(a, scale(sub(b, a), t));
+  return dist(hit, centre) < r;
+}
+
+/** The hoops: a gently curving chain above the field, from your side toward theirs. */
+export function makeHoops(n = 6): Hoop[] {
+  return Array.from({ length: n }, (_, k) => {
+    const u = k / (n - 1);
+    const pos: Vec3 = [
+      Math.sin(u * Math.PI * 1.5) * 160,
+      380 + Math.sin(u * Math.PI) * 50,
+      -520 + u * 900,
+    ];
+    const next: Vec3 = [
+      Math.sin(((k + 1) / (n - 1)) * Math.PI * 1.5) * 160,
+      0,
+      -520 + ((k + 1) / (n - 1)) * 900,
+    ];
+    return { pos, yaw: Math.atan2(next[0] - pos[0], next[2] - pos[2]), lit: 99 };
+  });
+}
+
+/** The mines: a dozen scattered through the field, seeded. */
+export function makeMines(seed = 11, n = 12): Mine[] {
+  const r = rng(seed + 31);
+  return Array.from({ length: n }, () => {
+    const home: Vec3 = [(r() - 0.5) * 1400, (r() - 0.5) * 300, (r() - 0.5) * 500];
+    return { home, pos: [...home], alive: true, respawn: 0 };
+  });
+}
+
+/** What the design space changes in the battle (lib/art/space-design.ts). */
+export interface BattleSetup {
+  /** Your ship's kind (the Garage ship flies as a Manta). */
+  ship: EmberKind;
+  wingmen: 'mixed' | EmberKind;
+  pirates: 'mixed' | 'gunships' | 'sputniks';
+  rocks: 'field' | 'dense' | 'sparse';
+}
+
+export const DEFAULT_SETUP: BattleSetup = {
+  ship: 'manta',
+  wingmen: 'mixed',
+  pirates: 'mixed',
+  rocks: 'field',
+};
+
+/** How many rocks each asteroid choice lays. */
+export const ROCK_COUNTS: Record<BattleSetup['rocks'], number> = {
+  field: 150,
+  dense: 260,
+  sparse: 70,
+};
+
+/** How many gunships and Sputniks each pirate choice brings. */
+export function pirateCounts(p: BattleSetup['pirates']): { gunships: number; sputniks: number } {
+  if (p === 'gunships') return { gunships: 10, sputniks: 0 };
+  if (p === 'sputniks') return { gunships: 2, sputniks: 14 };
+  return { gunships: GUNSHIPS, sputniks: SPUTNIKS };
+}
+
+export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
+  const s = { ...DEFAULT_SETUP, ...setup };
+  const counts = pirateCounts(s.pirates);
+  const ember: Mothership = {
+    side: 'ember',
+    pos: [...EMBER_AT],
+    yaw: 0,
+    half: HULL_HALF,
+    radius: HULL_RADIUS,
+    hp: MOTHERSHIP_HP,
+    maxHp: MOTHERSHIP_HP,
+    cool: 2,
+  };
+  const raider: Mothership = {
+    side: 'raider',
+    pos: [...RAIDER_AT],
+    yaw: Math.PI,
+    half: RAIDER_HALF,
+    radius: RAIDER_RADIUS,
+    hp: MOTHERSHIP_HP,
+    maxHp: MOTHERSHIP_HP,
+    cool: 2.5,
+  };
+  const crafts: Craft[] = [];
+  const you = craft(0, 'ember', s.ship, launchPoint(ember, 0), 0);
+  you.player = true;
+  you.hp = PLAYER_HP;
+  you.maxHp = PLAYER_HP;
+  you.speed = CRUISE;
+  crafts.push(you);
+  for (let k = 0; k < ALLIES; k++) {
+    crafts.push(
+      craft(
+        crafts.length,
+        'ember',
+        s.wingmen === 'mixed' ? EMBER_KINDS[k % EMBER_KINDS.length] : s.wingmen,
+        launchPoint(ember, k + 1),
+        0,
+      ),
+    );
+  }
+  for (let k = 0; k < counts.gunships; k++) {
+    crafts.push(craft(crafts.length, 'raider', 'gunship', launchPoint(raider, k), Math.PI));
+  }
+  const r = rng(seed + 7);
+  for (let k = 0; k < counts.sputniks; k++) {
+    // In loose packs near the field's middle, one each side.
+    const pack = k % 2 === 0 ? -1 : 1;
+    const pos: Vec3 = [
+      pack * 140 + (r() - 0.5) * 60,
+      30 + (r() - 0.5) * 60,
+      -120 + (r() - 0.5) * 80,
+    ];
+    crafts.push(craft(crafts.length, 'raider', 'sputnik', pos, Math.PI));
+  }
+  return {
+    crafts,
+    bolts: [],
+    // The portals' mouths are kept clear of rocks.
+    rocks: makeRocks(seed, ROCK_COUNTS[s.rocks]).filter(
+      (r) =>
+        dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
+        dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
+        hullDistance(ember, r.pos) > r.r + 40 &&
+        hullDistance(raider, r.pos) > r.r + 60,
+    ),
+    motherships: [ember, raider],
+    time: 0,
+    kills: 0,
+    phase: 'fight',
+    lockOn: true,
+    lock: null,
+    events: [],
+    portals: [PORTAL_A, PORTAL_B],
+    warpCool: 0,
+    hoops: makeHoops(),
+    hoopsPassed: 0,
+    burst: 0,
+    spin: 0,
+    spinDir: 1,
+    rollCool: 0,
+    weapon: 'lasers',
+    streak: 0,
+    streakLeft: 0,
+    chasers: 0,
+    chasedQuiet: 0,
+    repairing: false,
+    raiderGuard: null,
+    shieldRadius: 0,
+    mines: makeMines(seed),
+  };
+}
+
+export const playerOf = (b: Battle): Craft => b.crafts[0];
+export const enemyOf = (s: Side): Side => (s === 'ember' ? 'raider' : 'ember');
+const shipOf = (b: Battle, s: Side) => (s === 'ember' ? b.motherships[0] : b.motherships[1]);
+
+/* ── Lock-on ───────────────────────────────────────────────── */
+
+/** Enemies ahead of a craft, inside the lock cone and range, nearest-to-the-nose first. */
+export function lockable(b: Battle, c: Craft): Craft[] {
+  return b.crafts
+    .filter(
+      (o) =>
+        o.alive &&
+        o.side !== c.side &&
+        dist(o.pos, c.pos) < LOCK_RANGE &&
+        offNose(c, o.pos) < LOCK_CONE,
+    )
+    .sort((a, b2) => offNose(c, a.pos) - offNose(c, b2.pos));
+}
+
+/** Keeps the lock while its target stays lockable, else takes the best one ahead. */
+export function updateLock(b: Battle) {
+  const you = playerOf(b);
+  if (!b.lockOn || !you.alive) {
+    b.lock = null;
+    return;
+  }
+  const ahead = lockable(b, you);
+  if (b.lock !== null && ahead.some((o) => o.id === b.lock)) return;
+  b.lock = ahead[0]?.id ?? null;
+}
+
+/** The next pirate ahead after the one locked (Tab). */
+export function nextLock(b: Battle) {
+  if (!b.lockOn) return;
+  const ahead = lockable(b, playerOf(b));
+  if (ahead.length === 0) {
+    b.lock = null;
+    return;
+  }
+  const i = ahead.findIndex((o) => o.id === b.lock);
+  b.lock = ahead[(i + 1) % ahead.length].id;
+}
+
+export function setLockOn(b: Battle, on: boolean) {
+  b.lockOn = on;
+  if (!on) b.lock = null;
+  else updateLock(b);
+}
+
+/* ── Moving ────────────────────────────────────────────────── */
+
+/** Turns a craft by the stick (the player) and moves it forward. */
+export function flyByPad(c: Craft, pad: Pad, dt: number, burst = false) {
+  // Seen from behind, +x is on the left: turning right lowers the yaw.
+  c.yaw = wrapAngle(c.yaw - pad.turn * TURN_RATE * dt);
+  c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + pad.climb * CLIMB_RATE * dt));
+  const want = burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE;
+  c.speed += (want - c.speed) * Math.min(1, dt * (burst ? 4 : 2));
+  c.roll += (pad.turn * 0.7 - c.roll) * Math.min(1, dt * 5);
+  c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
+}
+
+/** Turns a craft toward a point at its own rate (the AI), and moves it forward. */
+export function flyToward(c: Craft, p: Vec3, dt: number, rate = 1.1) {
+  const aim = aimOf(sub(p, c.pos));
+  const dy = wrapAngle(aim.yaw - c.yaw);
+  const dp = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, aim.pitch)) - c.pitch;
+  const step = rate * dt;
+  const turn = Math.max(-step, Math.min(step, dy));
+  c.yaw = wrapAngle(c.yaw + turn);
+  c.pitch += Math.max(-step, Math.min(step, dp));
+  c.roll += (-(turn / Math.max(step, 1e-6)) * 0.6 - c.roll) * Math.min(1, dt * 4);
+  c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
+}
+
+/** A rock in the way within `ahead` metres, if any. */
+export function rockAhead(b: Battle, c: Craft, ahead = 120): Rock | null {
+  const f = forwardOf(c.yaw, c.pitch);
+  for (const r of b.rocks) {
+    const d = sub(r.pos, c.pos);
+    const along = dot(d, f);
+    if (along < 0 || along > ahead + r.r) continue;
+    const off = len(sub(d, scale(f, along)));
+    if (off < r.r + 12) return r;
+  }
+  return null;
+}
+
+/** Picks the nearest living enemy fighter (pirates like to pick you, a few at a time). */
+export function pickTarget(b: Battle, c: Craft): number | null {
+  let best: Craft | null = null;
+  let bestD = Number.POSITIVE_INFINITY;
+  // At most CHASERS pirates on you at once, so the fight stays fun on a phone.
+  const onYou = b.crafts.filter((o) => o.alive && o.id !== c.id && o.target === 0).length;
+  for (const o of b.crafts) {
+    if (!o.alive || o.side === c.side) continue;
+    if (o.player && onYou >= CHASERS && c.target !== 0) continue;
+    const d = dist(o.pos, c.pos) * (o.player ? 0.8 : 1);
+    if (d < bestD) {
+      bestD = d;
+      best = o;
+    }
+  }
+  return best?.id ?? null;
+}
+
+function fire(b: Battle, c: Craft, aim: Vec3 | null) {
+  const f = forwardOf(c.yaw, c.pitch);
+  const dir = aim ? norm(sub(aim, c.pos)) : f;
+  const s = STATS[c.kind];
+  const dmg = c.player ? PLAYER_DMG : s.dmg;
+  const across: Vec3 = norm([f[2], 0, -f[0]]);
+  const twin = c.kind === 'sputnik' ? [0] : [-1.6, 1.6];
+  for (const k of twin) {
+    b.bolts.push({
+      pos: add(add(c.pos, scale(f, 4)), scale(across, k)),
+      vel: add(scale(dir, c.kind === 'sputnik' ? 220 : BOLT_SPEED), scale(f, c.speed)),
+      side: c.side,
+      life: BOLT_LIFE,
+      dmg: dmg / twin.length,
+      heavy: false,
+      mine: c.player,
+    });
+  }
+  c.cool = c.player ? PLAYER_COOL : s.cool;
+  b.events.push({ type: 'shot', pos: [...c.pos], side: c.side, player: c.player });
+}
+
+/** The player's aim: the locked target's lead point when it is nearly lined up, else the nose. */
+export function playerAim(b: Battle): Vec3 | null {
+  const you = playerOf(b);
+  if (b.lock === null) return null;
+  const t = b.crafts[b.lock];
+  if (!t?.alive) return null;
+  const p = leadPoint(you.pos, t.pos, velocityOf(t));
+  return offNose(you, p) < ASSIST_CONE ? p : null;
+}
+
+function think(b: Battle, c: Craft, dt: number) {
+  if (c.target === null || !b.crafts[c.target]?.alive || Math.floor(b.time * 2 + c.id) % 10 === 0) {
+    c.target = pickTarget(b, c);
+  }
+  if (c.raid) {
+    raidRun(b, c, dt);
+    return;
+  }
+  const t = c.target === null ? null : b.crafts[c.target];
+  let goal: Vec3;
+  if (dist(c.pos, [0, 0, 0]) > ARENA) goal = [0, 0, 0];
+  else if (t) goal = leadPoint(c.pos, t.pos, velocityOf(t));
+  else goal = shipOf(b, enemyOf(c.side)).pos;
+  // Too close behind its target: peel off to one side and come round again.
+  if (t && dist(t.pos, c.pos) < 35 && c.kind !== 'sputnik') {
+    goal = add(c.pos, add(scale(forwardOf(c.yaw + 1.2, c.pitch), 100), [0, 40, 0]));
+  }
+  const rock = rockAhead(b, c);
+  if (rock) {
+    const away = norm(sub(c.pos, rock.pos));
+    goal = add(c.pos, add(scale(forwardOf(c.yaw, c.pitch), 60), scale(away, rock.r + 80)));
+  }
+  flyToward(c, goal, dt, c.kind === 'sputnik' ? 0.7 : 1.1);
+  if (t && c.cool <= 0 && dist(t.pos, c.pos) < 420 && offNose(c, t.pos) < 0.14) {
+    fire(b, c, leadPoint(c.pos, t.pos, velocityOf(t)));
+  }
+}
+
+/** A raider on a raid: straight for the other mothership, guns on its hull, round and again. */
+function raidRun(b: Battle, c: Craft, dt: number) {
+  const m = shipOf(b, enemyOf(c.side));
+  if (m.hp <= 0) {
+    c.raid = false;
+    return;
+  }
+  // Aim at a point on the hull, off to its side so it makes passes rather than ramming.
+  const side: Vec3 = [(c.id % 2 ? 1 : -1) * 60, 30, (c.id % 3) * 60 - 60];
+  let goal = add(m.pos, side);
+  if (hullDistance(m, c.pos) < 40)
+    goal = add(c.pos, add(scale(forwardOf(c.yaw, c.pitch), 120), [0, 60, 0]));
+  const rock = rockAhead(b, c);
+  if (rock) {
+    const away = norm(sub(c.pos, rock.pos));
+    goal = add(c.pos, add(scale(forwardOf(c.yaw, c.pitch), 60), scale(away, rock.r + 80)));
+  }
+  flyToward(c, goal, dt, 1.1);
+  if (c.cool <= 0 && hullDistance(m, c.pos) < 380 && offNose(c, m.pos) < 0.35) fire(b, c, m.pos);
+}
+
+/** A point's distance to a mothership's hull (negative inside). */
+export function hullDistance(m: Mothership, p: Vec3): number {
+  const f = forwardOf(m.yaw, 0);
+  const d = sub(p, m.pos);
+  const along = Math.max(-m.half, Math.min(m.half, dot(d, f)));
+  return dist(p, add(m.pos, scale(f, along))) - m.radius;
+}
+
+function hurt(b: Battle, c: Craft, dmg: number, byPlayer: boolean) {
+  c.hp -= dmg;
+  c.hurt = 0.25;
+  c.calm = 0;
+  if (c.hp > 0) return;
+  c.alive = false;
+  c.respawn = RESPAWN;
+  b.events.push({ type: 'boom', pos: [...c.pos], big: false, kind: c.kind });
+  if (byPlayer && c.side === 'raider') {
+    b.kills++;
+    b.streak = b.streakLeft > 0 ? b.streak + 1 : 1;
+    b.streakLeft = STREAK_GAP;
+    if (b.streak >= 2) b.events.push({ type: 'streak', count: b.streak });
+  }
+  if (c.player) b.phase = 'down';
+  if (b.lock === c.id) b.lock = null;
+}
+
+function relaunch(b: Battle, c: Craft) {
+  const m = shipOf(b, c.side);
+  if (m.hp <= 0) return;
+  const k = b.crafts.filter((o) => o.side === c.side).indexOf(c);
+  const fresh = craft(c.id, c.side, c.kind, launchPoint(m, k), m.yaw);
+  if (c.kind === 'sputnik') fresh.pos = add(launchPoint(m, k), [0, -30, 0]);
+  Object.assign(c, fresh);
+}
+
+/** One step of the battle: everyone flies, guns fire, bolts land, fallen fighters relaunch. */
+export function step(b: Battle, pad: Pad, dt: number) {
+  b.events = [];
+  if (b.phase !== 'fight') dt *= 0.3;
+  b.time += dt;
+  const you = playerOf(b);
+
+  for (const c of b.crafts) {
+    c.hurt = Math.max(0, c.hurt - dt);
+    if (!c.alive) {
+      if (!c.player) {
+        c.respawn -= dt;
+        if (c.respawn <= 0) relaunch(b, c);
+      }
+      continue;
+    }
+    c.cool -= dt;
+    c.calm += dt;
+    if (c.player && c.calm > REGEN_AFTER) c.hp = Math.min(c.maxHp, c.hp + REGEN * dt);
+    if (c.player) {
+      const before = c.pos;
+      flyByPad(c, b.phase === 'fight' ? pad : IDLE_PAD, dt, b.burst > 0);
+      if (b.spin > 0) c.pos = add(c.pos, scale(rightOf(c.yaw), b.spinDir * ROLL_SLIDE * dt));
+      flyThrough(b, c, before);
+      if (b.phase === 'fight' && pad.fire && c.cool <= 0) firePlayer(b, c);
+    } else {
+      think(b, c, dt);
+    }
+    // Rocks: a bump that pushes you out and costs hull.
+    for (const r of b.rocks) {
+      const d = sub(c.pos, r.pos);
+      const l = len(d);
+      const rad = r.r + (c.kind === 'sputnik' ? SPUTNIK_RADIUS : FIGHTER_RADIUS);
+      if (l < rad) {
+        c.pos = add(r.pos, scale(norm(d), rad + 0.5));
+        if (c.player) {
+          const a = aimOf(norm(d));
+          c.yaw = wrapAngle(c.yaw + wrapAngle(a.yaw - c.yaw) * 0.5);
+          c.speed *= 0.5;
+          b.events.push({ type: 'bump', pos: [...c.pos] });
+          hurt(b, c, 8, false);
+        }
+      }
+    }
+    // Motherships' hulls push fighters out too.
+    for (const m of b.motherships) {
+      const h = hullDistance(m, c.pos);
+      if (h < FIGHTER_RADIUS) {
+        const f = forwardOf(m.yaw, 0);
+        const along = Math.max(-m.half, Math.min(m.half, dot(sub(c.pos, m.pos), f)));
+        const off = sub(c.pos, add(m.pos, scale(f, along)));
+        // Right on the hull's line: out over the top.
+        const out: Vec3 = len(off) > 1e-6 ? norm(off) : [0, 1, 0];
+        c.pos = add(c.pos, scale(out, FIGHTER_RADIUS - h + 0.5));
+        if (c.player) hurt(b, c, 5, false);
+      }
+    }
+  }
+
+  // The motherships' heavy guns: the nearest enemy fighter within 650 m.
+  for (const m of b.motherships) {
+    if (m.hp <= 0) continue;
+    m.cool -= dt;
+    if (m.cool > 0) continue;
+    const near = b.crafts
+      .filter((o) => o.alive && o.side !== m.side && hullDistance(m, o.pos) < 650)
+      .sort((a, c) => hullDistance(m, a.pos) - hullDistance(m, c.pos))[0];
+    if (!near) continue;
+    const from = add(m.pos, [0, m.radius, 0]);
+    const aim = leadPoint(from, near.pos, velocityOf(near), 260);
+    b.bolts.push({
+      pos: from,
+      vel: scale(norm(sub(aim, from)), 260),
+      side: m.side,
+      life: 3,
+      dmg: 18,
+      heavy: true,
+      mine: false,
+    });
+    m.cool = 1.6;
+  }
+
+  // Bolts.
+  const keep: Bolt[] = [];
+  for (const bolt of b.bolts) {
+    bolt.life -= dt;
+    if (bolt.seek != null) steerMissile(b, bolt, dt);
+    const from = bolt.pos;
+    bolt.pos = add(bolt.pos, scale(bolt.vel, dt));
+    let spent = bolt.life <= 0;
+    if (!spent) {
+      for (const c of b.crafts) {
+        if (!c.alive || c.side === bolt.side) continue;
+        // Mid-roll, bolts slip past you.
+        if (c.player && b.spin > 0) continue;
+        const rad = (c.kind === 'sputnik' ? SPUTNIK_RADIUS : FIGHTER_RADIUS) + (bolt.heavy ? 3 : 0);
+        if (segmentHits(from, bolt.pos, c.pos, rad)) {
+          b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+          hurt(b, c, bolt.dmg, bolt.mine);
+          spent = true;
+          break;
+        }
+      }
+    }
+    if (!spent) {
+      for (const m of b.motherships) {
+        if (m.side === bolt.side || m.hp <= 0) continue;
+        // The pirate shield stops bolts at its edge while it is up.
+        if (
+          m.side === 'raider' &&
+          b.raiderGuard === 'shield' &&
+          dist(bolt.pos, m.pos) < b.shieldRadius
+        ) {
+          b.events.push({ type: 'shield', pos: [...bolt.pos] });
+          spent = true;
+          break;
+        }
+        if (hullDistance(m, bolt.pos) < 0) {
+          if (m.side === 'raider' && b.raiderGuard) {
+            // Armour: it sparks but holds until the turrets fall.
+            b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+            spent = true;
+            break;
+          }
+          m.hp = Math.max(0, m.hp - bolt.dmg);
+          b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+          if (m.hp === 0) {
+            b.events.push({ type: 'boom', pos: [...m.pos], big: true, kind: 'mothership' });
+            if (m.side === 'raider' && b.phase === 'fight') b.phase = 'won';
+            if (m.side === 'ember' && b.phase === 'fight') b.phase = 'down';
+          }
+          spent = true;
+          break;
+        }
+      }
+    }
+    if (!spent) {
+      for (const m of b.mines) {
+        if (m.alive && segmentHits(from, bolt.pos, m.pos, MINE_RADIUS + 1)) {
+          blowMine(b, m, false);
+          spent = true;
+          break;
+        }
+      }
+    }
+    if (!spent) {
+      for (const r of b.rocks) {
+        if (dist(bolt.pos, r.pos) < r.r) {
+          spent = true;
+          break;
+        }
+      }
+    }
+    if (!spent) keep.push(bolt);
+  }
+  b.bolts = keep;
+  b.warpCool = Math.max(0, b.warpCool - dt);
+  b.burst = Math.max(0, b.burst - dt);
+  b.spin = Math.max(0, b.spin - dt);
+  b.streakLeft = Math.max(0, b.streakLeft - dt);
+  if (b.streakLeft === 0) b.streak = 0;
+  watchChase(b, dt);
+  repairYou(b, dt);
+  b.rollCool = Math.max(0, b.rollCool - dt);
+  for (const h of b.hoops) h.lit += dt;
+  stepMines(b, dt);
+  if (you.alive) updateLock(b);
+  else b.lock = null;
+}
+
+/** Your gun fires: lasers as before, a homing missile, or a short scatter fan. */
+function firePlayer(b: Battle, c: Craft) {
+  const w = WEAPONS.find((x) => x.id === b.weapon) ?? WEAPONS[0];
+  if (w.id === 'lasers') {
+    fire(b, c, playerAim(b));
+    return;
+  }
+  const f = forwardOf(c.yaw, c.pitch);
+  if (w.id === 'missiles') {
+    // It homes on your lock; with lock-on off it flies straight.
+    const seek = b.lockOn ? b.lock : null;
+    b.bolts.push({
+      pos: add(c.pos, add(scale(f, 4), [0, -1, 0])),
+      vel: add(scale(f, MISSILE_SPEED), scale(f, c.speed * 0.5)),
+      side: c.side,
+      life: MISSILE_LIFE,
+      dmg: MISSILE_DMG,
+      heavy: false,
+      mine: true,
+      seek,
+      look: 'missiles',
+    });
+  } else {
+    const across: Vec3 = norm([f[2], 0, -f[0]]);
+    for (let i = 0; i < SCATTER_PELLETS; i++) {
+      const k = (i / (SCATTER_PELLETS - 1) - 0.5) * 2 * SCATTER_SPREAD;
+      const up = i % 2 ? 0.03 : -0.03;
+      const dir = norm(add(add(f, scale(across, k)), [0, up, 0]));
+      b.bolts.push({
+        pos: add(c.pos, scale(f, 4)),
+        vel: add(scale(dir, BOLT_SPEED), scale(f, c.speed)),
+        side: c.side,
+        life: SCATTER_LIFE,
+        dmg: SCATTER_DMG,
+        heavy: false,
+        mine: true,
+        look: 'scatter',
+      });
+    }
+  }
+  c.cool = w.cool;
+  b.events.push({ type: 'shot', pos: [...c.pos], side: c.side, player: true });
+}
+
+/** A missile turns toward its target at its own rate; a lost target leaves it flying straight. */
+function steerMissile(b: Battle, bolt: Bolt, dt: number) {
+  const t = bolt.seek == null ? undefined : b.crafts[bolt.seek];
+  if (!t?.alive) {
+    bolt.seek = null;
+    return;
+  }
+  const speed = len(bolt.vel);
+  const have = norm(bolt.vel);
+  const want = norm(sub(t.pos, bolt.pos));
+  const ang = Math.acos(Math.max(-1, Math.min(1, dot(have, want))));
+  const k = ang > 1e-6 ? Math.min(1, (MISSILE_TURN * dt) / ang) : 1;
+  bolt.vel = scale(norm(add(scale(have, 1 - k), scale(want, k))), speed);
+}
+
+/** Switches to the next gun, or to a named one. */
+export function nextWeapon(b: Battle): WeaponId {
+  const i = WEAPONS.findIndex((w) => w.id === b.weapon);
+  b.weapon = WEAPONS[(i + 1) % WEAPONS.length].id;
+  return b.weapon;
+}
+
+export const weaponName = (id: WeaponId) => WEAPONS.find((w) => w.id === id)?.name ?? id;
+
+/** Counts the pirates on your tail and warns once when a pack forms. */
+function watchChase(b: Battle, dt: number) {
+  const you = playerOf(b);
+  b.chasedQuiet = Math.max(0, b.chasedQuiet - dt);
+  const before = b.chasers;
+  b.chasers = you.alive
+    ? b.crafts.filter(
+        (c) =>
+          c.alive &&
+          c.side === 'raider' &&
+          c.target === you.id &&
+          dist(c.pos, you.pos) < CHASE_RANGE,
+      ).length
+    : 0;
+  if (b.phase === 'fight' && before < CHASED_AT && b.chasers >= CHASED_AT && b.chasedQuiet === 0) {
+    b.events.push({ type: 'chased', count: b.chasers });
+    b.chasedQuiet = CHASED_QUIET;
+  }
+}
+
+/** Inside the station's repair field your hull mends fast. */
+function repairYou(b: Battle, dt: number) {
+  const you = playerOf(b);
+  const inside = you.alive && b.phase === 'fight' && dist(you.pos, REPAIR_AT) < REPAIR_RADIUS;
+  if (inside) you.hp = Math.min(you.maxHp, you.hp + REPAIR_RATE * dt);
+  if (inside && !b.repairing && you.hp < you.maxHp) b.events.push({ type: 'repair' });
+  b.repairing = inside;
+}
+
+/** Your right hand, flat (seen from behind, +x is on the left). */
+export const rightOf = (yaw: number): Vec3 => [-Math.cos(yaw), 0, Math.sin(yaw)];
+
+/** Starts a barrel roll to the right (+1) or left (-1): you slide aside and bolts miss you. */
+export function startRoll(b: Battle, dir: number): boolean {
+  const you = playerOf(b);
+  if (!you.alive || b.phase !== 'fight' || b.rollCool > 0) return false;
+  b.spinDir = dir < 0 ? -1 : 1;
+  b.spin = ROLL_TIME;
+  b.rollCool = ROLL_COOL;
+  return true;
+}
+
+/** How far round your roll is, as an extra bank angle (a full turn over ROLL_TIME). */
+export function rollTurn(b: Battle): number {
+  if (b.spin <= 0) return 0;
+  const u = 1 - b.spin / ROLL_TIME;
+  // Eased: quick in the middle, soft at both ends.
+  return b.spinDir * Math.PI * 2 * (u * u * (3 - 2 * u));
+}
+
+/** Whether a segment passes within r of a point. */
+export function segmentHits(a: Vec3, b: Vec3, p: Vec3, r: number): boolean {
+  const ab = sub(b, a);
+  const l2 = dot(ab, ab);
+  const t = l2 > 0 ? Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2)) : 0;
+  return dist(add(a, scale(ab, t)), p) < r;
+}
+
+/** The short line the panel shows when something happens to you, or null. */
+export function eventNote(e: BattleEvent): string | null {
+  if (e.type === 'warp') return 'Through the portal';
+  if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
+  if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';
+  if (e.type === 'streak') return `${e.count} in a row`;
+  if (e.type === 'chased') return `${e.count} on your tail`;
+  if (e.type === 'repair') return 'Repairing at the station';
+  return null;
+}
+
+/** You through a portal (out of its twin, facing the battle) or a hoop (hull and a burst). */
+function flyThrough(b: Battle, c: Craft, before: Vec3) {
+  if (b.warpCool <= 0) {
+    for (let i = 0; i < 2; i++) {
+      const p = b.portals[i];
+      if (!passesThrough(before, c.pos, p.pos, p.yaw, PORTAL_OPENING)) continue;
+      const out = b.portals[1 - i];
+      const to = add(out.pos, scale(faceOf(out.yaw), WARP_OUT));
+      b.events.push({ type: 'warp', from: [...c.pos], to });
+      c.pos = to;
+      c.yaw = out.yaw;
+      c.pitch = 0;
+      b.warpCool = WARP_COOL;
+      break;
+    }
+  }
+  b.hoops.forEach((h, index) => {
+    if (!passesThrough(before, c.pos, h.pos, h.yaw, HOOP_RADIUS)) return;
+    h.lit = 0;
+    b.hoopsPassed++;
+    b.burst = HOOP_BURST;
+    c.hp = Math.min(c.maxHp, c.hp + HOOP_MEND);
+    b.events.push({ type: 'hoop', pos: [...h.pos], index });
+  });
+}
+
+function blowMine(b: Battle, m: Mine, hurtsYou: boolean) {
+  m.alive = false;
+  m.respawn = MINE_RESPAWN;
+  b.events.push({ type: 'mine', pos: [...m.pos], you: hurtsYou });
+  const you = playerOf(b);
+  if (hurtsYou && you.alive) hurt(b, you, MINE_DMG, false);
+}
+
+/** Mines drift toward you once you come near, and go off when they reach you. */
+function stepMines(b: Battle, dt: number) {
+  const you = playerOf(b);
+  for (const m of b.mines) {
+    if (!m.alive) {
+      m.respawn -= dt;
+      if (m.respawn <= 0) {
+        m.alive = true;
+        m.pos = [...m.home];
+      }
+      continue;
+    }
+    if (!you.alive || b.phase !== 'fight') continue;
+    const d = dist(m.pos, you.pos);
+    if (d < MINE_FUSE) blowMine(b, m, true);
+    else if (d < MINE_SENSE) m.pos = add(m.pos, scale(norm(sub(you.pos, m.pos)), MINE_DRIFT * dt));
+  }
+}

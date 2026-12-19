@@ -1,0 +1,834 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ALLIES,
+  ARENA,
+  ASSIST_CONE,
+  aimOf,
+  type Battle,
+  BOOST,
+  CHASERS,
+  CRUISE,
+  type Craft,
+  craftName,
+  dist,
+  eventNote,
+  faceOf,
+  forwardOf,
+  GUNSHIPS,
+  HOOP_MEND,
+  HOOP_RADIUS,
+  HULL_HALF,
+  HULL_RADIUS,
+  hullDistance,
+  IDLE_PAD,
+  LOCK_RANGE,
+  launchPoint,
+  leadPoint,
+  lockable,
+  MAX_PITCH,
+  MINE_DMG,
+  MINE_FUSE,
+  MINE_SENSE,
+  MISSILE_DMG,
+  makeHoops,
+  makeMines,
+  makeRocks,
+  newBattle,
+  nextLock,
+  nextWeapon,
+  offNose,
+  PLAYER_HP,
+  PORTAL_A,
+  PORTAL_B,
+  PORTAL_OPENING,
+  passesThrough,
+  pickTarget,
+  pirateCounts,
+  playerAim,
+  playerOf,
+  REGEN_AFTER,
+  REPAIR_AT,
+  REPAIR_RADIUS,
+  RESPAWN,
+  ROCK_COUNTS,
+  ROLL_COOL,
+  ROLL_TIME,
+  rightOf,
+  rng,
+  rockAhead,
+  rollTurn,
+  SCATTER_PELLETS,
+  SPUTNIKS,
+  STREAK_GAP,
+  segmentHits,
+  setLockOn,
+  startRoll,
+  step,
+  type Vec3,
+  WARP_COOL,
+  WARP_OUT,
+  WEAPONS,
+  weaponName,
+  wrapAngle,
+} from './space';
+
+/** A battle with no rocks, everyone far away except what a test places. */
+function clear(): Battle {
+  const b = newBattle();
+  b.rocks = [];
+  b.mines = [];
+  b.hoops = [];
+  for (const c of b.crafts) {
+    if (c.player) continue;
+    c.pos = [5000 + c.id * 50, 0, 5000];
+    c.cool = 99;
+  }
+  playerOf(b).pos = [0, 0, 0];
+  playerOf(b).yaw = 0;
+  playerOf(b).pitch = 0;
+  return b;
+}
+
+const pirate = (b: Battle, kind: Craft['kind'] = 'gunship') =>
+  b.crafts.find((c) => c.side === 'raider' && c.kind === kind) as Craft;
+
+describe('vectors and angles', () => {
+  it('points the nose along +z at rest, +x at a quarter turn and up with pitch', () => {
+    expect(forwardOf(0, 0)[2]).toBeCloseTo(1);
+    expect(forwardOf(Math.PI / 2, 0)[0]).toBeCloseTo(1);
+    expect(forwardOf(0, Math.PI / 2)[1]).toBeCloseTo(1);
+    const a = aimOf([1, 1, 0]);
+    expect(a.yaw).toBeCloseTo(Math.PI / 2);
+    expect(a.pitch).toBeCloseTo(Math.PI / 4);
+  });
+
+  it('wraps angles the short way round', () => {
+    expect(wrapAngle(Math.PI * 1.5)).toBeCloseTo(-Math.PI / 2);
+    expect(wrapAngle(-Math.PI * 1.5)).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('measures how far off the nose a point is', () => {
+    const c = { pos: [0, 0, 0] as Vec3, yaw: 0, pitch: 0 };
+    expect(offNose(c, [0, 0, 10])).toBeCloseTo(0);
+    expect(offNose(c, [10, 0, 0])).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('leads a moving target by its flight time', () => {
+    const p = leadPoint([0, 0, 0], [0, 0, 420], [10, 0, 0], 420);
+    expect(p[0]).toBeCloseTo(10);
+  });
+
+  it('finds whether a segment passes near a point', () => {
+    expect(segmentHits([0, 0, 0], [0, 0, 10], [1, 0, 5], 2)).toBe(true);
+    expect(segmentHits([0, 0, 0], [0, 0, 10], [5, 0, 5], 2)).toBe(false);
+    expect(segmentHits([0, 0, 0], [0, 0, 0], [1, 0, 0], 2)).toBe(true);
+  });
+
+  it('rolls the same dice for the same seed', () => {
+    const a = rng(5);
+    const b = rng(5);
+    expect([a(), a()]).toEqual([b(), b()]);
+  });
+});
+
+describe('a new battle', () => {
+  it('puts you, six allies, seven gunships and six Sputniks between two motherships', () => {
+    const b = newBattle();
+    const you = playerOf(b);
+    expect(you.player).toBe(true);
+    expect(you.hp).toBe(PLAYER_HP);
+    expect(b.crafts.filter((c) => c.side === 'ember' && !c.player)).toHaveLength(ALLIES);
+    expect(b.crafts.filter((c) => c.kind === 'gunship')).toHaveLength(GUNSHIPS);
+    expect(b.crafts.filter((c) => c.kind === 'sputnik')).toHaveLength(SPUTNIKS);
+    expect(new Set(b.crafts.filter((c) => c.side === 'ember').map((c) => c.kind)).size).toBe(6);
+    expect(b.motherships.map((m) => m.side)).toEqual(['ember', 'raider']);
+    expect(b.lockOn).toBe(true);
+    expect(b.phase).toBe('fight');
+  });
+
+  it('takes the design space’s ships, pirates and asteroids', () => {
+    const b = newBattle(11, {
+      ship: 'saucer',
+      wingmen: 'cross',
+      pirates: 'sputniks',
+      rocks: 'sparse',
+    });
+    expect(playerOf(b).kind).toBe('saucer');
+    expect(
+      b.crafts.filter((c) => c.side === 'ember' && !c.player).every((c) => c.kind === 'cross'),
+    ).toBe(true);
+    const counts = pirateCounts('sputniks');
+    expect(b.crafts.filter((c) => c.kind === 'sputnik')).toHaveLength(counts.sputniks);
+    expect(b.crafts.filter((c) => c.kind === 'gunship')).toHaveLength(counts.gunships);
+    expect(b.rocks.length).toBeLessThanOrEqual(ROCK_COUNTS.sparse);
+    expect(b.rocks.length).toBeGreaterThan(ROCK_COUNTS.sparse - 10);
+    expect(pirateCounts('gunships').sputniks).toBe(0);
+    expect(newBattle(11, { rocks: 'dense' }).rocks.length).toBeGreaterThan(ROCK_COUNTS.field);
+  });
+
+  it('launches fighters off the prow, clear of the hull', () => {
+    const m = newBattle().motherships[0];
+    for (let k = 0; k < 6; k++) expect(hullDistance(m, launchPoint(m, k))).toBeGreaterThan(0);
+  });
+
+  it('lays an asteroid field with a few big rocks and a clear lane through the middle', () => {
+    const rocks = makeRocks(11, 60);
+    expect(rocks).toHaveLength(60);
+    expect(rocks.slice(0, 8).every((r) => r.r >= 45)).toBe(true);
+    expect(rocks.every((r) => Math.abs(r.pos[0]) >= 60 || Math.abs(r.pos[1]) >= 60)).toBe(true);
+    expect(makeRocks(11, 10)).toEqual(makeRocks(11, 10));
+  });
+
+  it('names the pirates for the marker', () => {
+    expect(craftName('gunship')).toBe('Raider gunship');
+    expect(craftName('sputnik')).toBe('Sputnik');
+    expect(craftName('talon')).toBe('Talon');
+    expect(craftName('saucer')).toBe('Saucer');
+  });
+});
+
+describe('flying', () => {
+  it('flies forward at cruise and speeds up on boost', () => {
+    const b = clear();
+    const you = playerOf(b);
+    for (let i = 0; i < 60; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(you.pos[2]).toBeGreaterThan(CRUISE * 0.9);
+    for (let i = 0; i < 180; i++) step(b, { ...IDLE_PAD, boost: true }, 1 / 60);
+    expect(you.speed).toBeGreaterThan(BOOST * 0.9);
+  });
+
+  it('turns right (toward -x seen from behind) and banks with the stick', () => {
+    const b = clear();
+    const you = playerOf(b);
+    for (let i = 0; i < 30; i++) step(b, { ...IDLE_PAD, turn: 1 }, 1 / 60);
+    expect(you.yaw).toBeLessThan(0);
+    expect(you.roll).toBeGreaterThan(0);
+    expect(you.pos[0]).toBeLessThan(0);
+  });
+
+  it('climbs with the stick up but never past straight up', () => {
+    const b = clear();
+    for (let i = 0; i < 300; i++) step(b, { ...IDLE_PAD, climb: 1 }, 1 / 60);
+    expect(playerOf(b).pitch).toBeCloseTo(MAX_PITCH);
+  });
+
+  it('bounces off a rock and costs hull', () => {
+    const b = clear();
+    b.rocks = [{ pos: [0, 0, 20], r: 10, shape: 0, spin: [0, 0] }];
+    for (let i = 0; i < 30; i++) step(b, IDLE_PAD, 1 / 60);
+    const you = playerOf(b);
+    expect(you.hp).toBeLessThan(PLAYER_HP);
+    expect(dist(you.pos, [0, 0, 20])).toBeGreaterThanOrEqual(10);
+  });
+
+  it('is pushed out of a mothership hull', () => {
+    const b = clear();
+    const m = b.motherships[0];
+    const you = playerOf(b);
+    you.pos = [...m.pos];
+    step(b, IDLE_PAD, 1 / 60);
+    expect(hullDistance(m, you.pos)).toBeGreaterThan(0);
+    expect(you.hp).toBeLessThan(PLAYER_HP);
+  });
+
+  it('mends your hull after a few calm seconds', () => {
+    const b = clear();
+    const you = playerOf(b);
+    you.hp = 50;
+    you.calm = 0;
+    for (let i = 0; i < 60 * (REGEN_AFTER - 0.5); i++) step(b, IDLE_PAD, 1 / 60);
+    expect(you.hp).toBe(50);
+    for (let i = 0; i < 60 * 2; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(you.hp).toBeGreaterThan(50);
+  });
+});
+
+describe('lock-on', () => {
+  it('locks the pirate ahead by itself, nearest the nose first', () => {
+    const b = clear();
+    const a = pirate(b);
+    const c = b.crafts.filter((x) => x.kind === 'gunship')[1];
+    a.pos = [40, 0, 300];
+    c.pos = [0, 0, 400];
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.lock).toBe(c.id);
+    expect(lockable(b, playerOf(b)).map((x) => x.id)).toEqual([c.id, a.id]);
+  });
+
+  it('keeps its target while it stays ahead, and Tab moves to the next', () => {
+    const b = clear();
+    const [a, c] = b.crafts.filter((x) => x.kind === 'gunship');
+    a.pos = [60, 0, 400];
+    c.pos = [0, 0, 400];
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.lock).toBe(c.id);
+    nextLock(b);
+    expect(b.lock).toBe(a.id);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.lock).toBe(a.id);
+    nextLock(b);
+    expect(b.lock).toBe(c.id);
+  });
+
+  it('locks nothing behind you or out of range', () => {
+    const b = clear();
+    pirate(b).pos = [0, 0, -100];
+    b.crafts.filter((x) => x.kind === 'gunship')[1].pos = [0, 0, LOCK_RANGE + 100];
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.lock).toBeNull();
+    nextLock(b);
+    expect(b.lock).toBeNull();
+  });
+
+  it('can be switched off, and then nothing is locked or helped', () => {
+    const b = clear();
+    pirate(b).pos = [0, 0, 300];
+    setLockOn(b, false);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.lock).toBeNull();
+    nextLock(b);
+    expect(b.lock).toBeNull();
+    expect(playerAim(b)).toBeNull();
+    setLockOn(b, true);
+    expect(b.lock).toBe(pirate(b).id);
+  });
+
+  it('bends your bolts toward a locked target that is nearly lined up', () => {
+    const b = clear();
+    const p = pirate(b);
+    p.pos = [5, 0, 300];
+    p.speed = 0;
+    step(b, IDLE_PAD, 1 / 60);
+    const aim = playerAim(b);
+    expect(aim).not.toBeNull();
+    p.pos = [300, 0, 300];
+    expect(offNose(playerOf(b), p.pos)).toBeGreaterThan(ASSIST_CONE);
+    expect(playerAim(b)).toBeNull();
+  });
+});
+
+describe('shooting', () => {
+  it('downs a pirate with your bolts and counts it', () => {
+    const b = clear();
+    const p = pirate(b, 'sputnik');
+    p.pos = [0, 0, 120];
+    p.yaw = 0;
+    p.speed = 0;
+    p.cool = 99;
+    const booms: string[] = [];
+    for (let i = 0; i < 120 && p.alive; i++) {
+      step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+      for (const e of b.events) if (e.type === 'boom') booms.push(e.kind);
+    }
+    expect(p.alive).toBe(false);
+    expect(b.kills).toBe(1);
+    expect(booms).toContain('sputnik');
+    expect(b.lock).not.toBe(p.id);
+  });
+
+  it('relaunches a fallen fighter from its mothership', () => {
+    const b = clear();
+    const p = pirate(b);
+    p.alive = false;
+    p.respawn = 0.01;
+    step(b, IDLE_PAD, 1 / 30);
+    expect(p.alive).toBe(true);
+    expect(dist(p.pos, b.motherships[1].pos)).toBeLessThan(b.motherships[1].half + 200);
+  });
+
+  it('does not relaunch from a lost mothership', () => {
+    const b = clear();
+    const p = pirate(b);
+    b.motherships[1].hp = 0;
+    p.alive = false;
+    p.respawn = 0;
+    step(b, IDLE_PAD, 1 / 60);
+    expect(p.alive).toBe(false);
+    expect(RESPAWN).toBeGreaterThan(0);
+  });
+
+  it('is down when your hull is gone', () => {
+    const b = clear();
+    const you = playerOf(b);
+    you.hp = 1;
+    b.rocks = [{ pos: [0, 0, 8], r: 6, shape: 0, spin: [0, 0] }];
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.phase).toBe('down');
+    expect(b.lock).toBeNull();
+  });
+
+  it('wins when the Raider dreadnought falls, and loses with the Ember carrier', () => {
+    const b = clear();
+    const m = b.motherships[1];
+    m.hp = 1;
+    b.bolts.push({
+      pos: [m.pos[0], m.pos[1], m.pos[2] - 1],
+      vel: [0, 0, 10],
+      side: 'ember',
+      life: 1,
+      dmg: 5,
+      heavy: false,
+      mine: true,
+    });
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.phase).toBe('won');
+    expect(m.hp).toBe(0);
+
+    const c = clear();
+    const e = c.motherships[0];
+    e.hp = 1;
+    c.bolts.push({
+      pos: [...e.pos],
+      vel: [0, 0, 1],
+      side: 'raider',
+      life: 1,
+      dmg: 5,
+      heavy: true,
+      mine: false,
+    });
+    step(c, IDLE_PAD, 1 / 60);
+    expect(c.phase).toBe('down');
+  });
+
+  it('stops bolts on rocks and lets them run out', () => {
+    const b = clear();
+    b.rocks = [{ pos: [500, 0, 0], r: 20, shape: 0, spin: [0, 0] }];
+    b.bolts.push({
+      pos: [490, 0, 0],
+      vel: [1, 0, 0],
+      side: 'ember',
+      life: 1,
+      dmg: 1,
+      heavy: false,
+      mine: true,
+    });
+    b.bolts.push({
+      pos: [-500, 0, 0],
+      vel: [1, 0, 0],
+      side: 'ember',
+      life: 0.001,
+      dmg: 1,
+      heavy: false,
+      mine: true,
+    });
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.bolts).toHaveLength(0);
+  });
+
+  it('has the motherships fire heavy bolts at enemy fighters that come close', () => {
+    const b = clear();
+    const m = b.motherships[1];
+    m.cool = 0;
+    playerOf(b).pos = [m.pos[0] + 200, m.pos[1], m.pos[2]];
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.bolts.some((x) => x.heavy && x.side === 'raider')).toBe(true);
+  });
+});
+
+describe('the other pilots', () => {
+  it('chase the nearest enemy, at most three of them on you', () => {
+    const b = newBattle();
+    const you = playerOf(b);
+    for (const c of b.crafts) {
+      if (c.side === 'raider') {
+        c.target = null;
+        c.pos = [you.pos[0] + 10 + c.id, you.pos[1], you.pos[2] + 30];
+      }
+    }
+    for (const c of b.crafts.filter((x) => x.side === 'raider')) c.target = pickTarget(b, c);
+    const onYou = b.crafts.filter((c) => c.side === 'raider' && c.target === 0);
+    expect(onYou.length).toBe(CHASERS);
+  });
+
+  it('fight on their own: shots fly and fighters fall over time', () => {
+    const b = newBattle();
+    let shots = 0;
+    let booms = 0;
+    for (let i = 0; i < 60 * 40; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      for (const e of b.events) {
+        if (e.type === 'shot' && !e.player) shots++;
+        if (e.type === 'boom') booms++;
+      }
+    }
+    expect(shots).toBeGreaterThan(20);
+    expect(booms).toBeGreaterThan(0);
+  });
+
+  it('steer round a rock in their way and come back toward the middle', () => {
+    const b = clear();
+    const p = pirate(b);
+    p.pos = [0, 300, 0];
+    p.yaw = 0;
+    p.pitch = 0;
+    b.rocks = [{ pos: [0, 300, 60], r: 20, shape: 0, spin: [0, 0] }];
+    expect(rockAhead(b, p)).not.toBeNull();
+    for (let i = 0; i < 90; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(dist(p.pos, [0, 300, 60])).toBeGreaterThan(20);
+
+    const far = b.crafts.filter((x) => x.kind === 'gunship')[1];
+    far.pos = [ARENA + 300, 0, 0];
+    far.yaw = Math.PI / 2;
+    const before = dist(far.pos, [0, 0, 0]);
+    for (let i = 0; i < 600; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(dist(far.pos, [0, 0, 0])).toBeLessThan(before);
+  });
+
+  it('slows the world after the battle ends', () => {
+    const b = clear();
+    b.phase = 'won';
+    step(b, IDLE_PAD, 1);
+    expect(b.time).toBeCloseTo(0.3);
+    expect(HULL_RADIUS).toBeGreaterThan(0);
+  });
+});
+
+describe('portals, hoops and mines', () => {
+  /** Puts you just before a ring, flying straight through it. */
+  const lineUp = (b: Battle, at: Vec3, yaw: number) => {
+    const you = playerOf(b);
+    you.yaw = yaw;
+    you.pitch = 0;
+    you.speed = 70;
+    you.pos = [at[0] - faceOf(yaw)[0] * 2, at[1], at[2] - faceOf(yaw)[2] * 2];
+    return you;
+  };
+
+  it('counts a crossing only inside the ring and only across its face', () => {
+    const c: Vec3 = [0, 0, 0];
+    expect(passesThrough([0, 0, -1], [0, 0, 1], c, 0, 10)).toBe(true);
+    expect(passesThrough([0, 0, 1], [0, 0, -1], c, 0, 10)).toBe(true);
+    expect(passesThrough([20, 0, -1], [20, 0, 1], c, 0, 10)).toBe(false);
+    expect(passesThrough([0, 0, -3], [0, 0, -1], c, 0, 10)).toBe(false);
+  });
+
+  it('starts with two linked portals, six hoops and a dozen mines, rocks kept off the portals', () => {
+    const b = newBattle();
+    expect(b.portals).toEqual([PORTAL_A, PORTAL_B]);
+    expect(b.hoops).toHaveLength(6);
+    expect(b.mines).toHaveLength(12);
+    for (const p of b.portals)
+      for (const r of b.rocks) expect(dist(r.pos, p.pos)).toBeGreaterThan(r.r + 100);
+    expect(makeHoops(4)).toHaveLength(4);
+    expect(makeMines(3, 5)).toEqual(makeMines(3, 5));
+  });
+
+  it('flying through a portal brings you out of its twin, facing away from it', () => {
+    const b = clear();
+    const you = lineUp(b, PORTAL_A.pos, PORTAL_A.yaw);
+    step(b, IDLE_PAD, 0.05);
+    expect(b.events.some((e) => e.type === 'warp')).toBe(true);
+    expect(dist(you.pos, PORTAL_B.pos)).toBeLessThan(WARP_OUT + 10);
+    expect(you.yaw).toBeCloseTo(PORTAL_B.yaw);
+    expect(b.warpCool).toBeCloseTo(WARP_COOL - 0.05);
+  });
+
+  it('does not warp you back while the portal cools, nor outside its opening', () => {
+    const b = clear();
+    lineUp(b, PORTAL_A.pos, PORTAL_A.yaw);
+    b.warpCool = 1;
+    step(b, IDLE_PAD, 0.05);
+    expect(b.events.some((e) => e.type === 'warp')).toBe(false);
+    const c = clear();
+    const off = PORTAL_A.pos.map((v, i) => (i === 1 ? v + PORTAL_OPENING + 20 : v)) as Vec3;
+    lineUp(c, off, PORTAL_A.yaw);
+    step(c, IDLE_PAD, 0.05);
+    expect(c.events.some((e) => e.type === 'warp')).toBe(false);
+  });
+
+  it('a hoop mends your hull, lights up and gives you a burst of speed', () => {
+    const b = clear();
+    b.hoops = makeHoops();
+    const h = b.hoops[2];
+    const you = lineUp(b, h.pos, h.yaw);
+    you.hp = 50;
+    step(b, IDLE_PAD, 0.05);
+    expect(you.hp).toBeGreaterThanOrEqual(50 + HOOP_MEND);
+    expect(b.hoopsPassed).toBe(1);
+    expect(h.lit).toBeLessThan(1);
+    expect(b.burst).toBeGreaterThan(0);
+    const before = you.speed;
+    step(b, IDLE_PAD, 0.2);
+    expect(you.speed).toBeGreaterThan(before);
+    // Off to the side of the ring counts for nothing.
+    const c = clear();
+    c.hoops = makeHoops();
+    const g = c.hoops[2];
+    lineUp(c, [g.pos[0], g.pos[1] + HOOP_RADIUS + 5, g.pos[2]], g.yaw);
+    step(c, IDLE_PAD, 0.05);
+    expect(c.hoopsPassed).toBe(0);
+  });
+
+  it('a mine drifts toward you when near, then goes off and hurts', () => {
+    const b = clear();
+    const you = playerOf(b);
+    you.speed = 0;
+    b.mines = [{ home: [0, 0, 100], pos: [0, 0, 100], alive: true, respawn: 0 }];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.mines[0].pos[2]).toBeLessThan(100);
+    const far = clear();
+    far.mines = [
+      { home: [0, 0, MINE_SENSE + 50], pos: [0, 0, MINE_SENSE + 50], alive: true, respawn: 0 },
+    ];
+    step(far, IDLE_PAD, 0.1);
+    expect(far.mines[0].pos[2]).toBe(MINE_SENSE + 50);
+
+    b.mines[0].pos = [...you.pos].map((v, i) => (i === 2 ? v + MINE_FUSE - 2 : v)) as Vec3;
+    const hp = you.hp;
+    step(b, IDLE_PAD, 0.02);
+    expect(b.mines[0].alive).toBe(false);
+    expect(you.hp).toBeLessThanOrEqual(hp - MINE_DMG + 1);
+    expect(b.events).toContainEqual(expect.objectContaining({ type: 'mine', you: true }));
+  });
+
+  it('a spent mine comes back home after a while', () => {
+    const b = clear();
+    b.mines = [{ home: [0, 0, 900], pos: [1, 1, 1], alive: false, respawn: 0.05 }];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.mines[0].alive).toBe(true);
+    expect(b.mines[0].pos).toEqual([0, 0, 900]);
+  });
+
+  it('names what just happened to you, and nothing else', () => {
+    expect(eventNote({ type: 'warp', from: [0, 0, 0], to: [1, 1, 1] })).toBe('Through the portal');
+    expect(eventNote({ type: 'hoop', pos: [0, 0, 0], index: 0 })).toContain('Hoop 1');
+    expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: true })).toContain(`${MINE_DMG}`);
+    expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: false })).toBe('Mine cleared');
+    expect(eventNote({ type: 'bump', pos: [0, 0, 0] })).toBeNull();
+  });
+});
+
+describe('barrel roll', () => {
+  it('slides you to the side you roll, spins you a full turn, then cools down', () => {
+    const b = clear();
+    const you = playerOf(b);
+    expect(rightOf(0)).toEqual([-1, 0, 0]);
+    expect(startRoll(b, 1)).toBe(true);
+    expect(rollTurn(b)).toBe(0);
+    step(b, IDLE_PAD, ROLL_TIME / 2);
+    expect(you.pos[0]).toBeLessThan(-5);
+    expect(Math.abs(rollTurn(b))).toBeCloseTo(Math.PI, 0);
+    expect(startRoll(b, -1)).toBe(false);
+    step(b, IDLE_PAD, ROLL_TIME / 2 + 0.01);
+    expect(rollTurn(b)).toBe(0);
+    step(b, IDLE_PAD, ROLL_COOL);
+    expect(startRoll(b, -1)).toBe(true);
+    step(b, IDLE_PAD, 0.1);
+    expect(you.pos[0]).toBeGreaterThan(-30);
+  });
+
+  it('lets bolts slip past you mid-roll', () => {
+    const b = clear();
+    const you = playerOf(b);
+    const bolt = () =>
+      b.bolts.push({
+        pos: [0, 0, 30],
+        vel: [0, 0, -400],
+        side: 'raider',
+        life: 1,
+        dmg: 10,
+        heavy: false,
+        mine: false,
+      });
+    startRoll(b, 1);
+    bolt();
+    you.pos = [0, 0, 0];
+    step(b, IDLE_PAD, 0.001);
+    you.pos = [0, 0, 0];
+    step(b, IDLE_PAD, 0.1);
+    expect(you.hp).toBe(PLAYER_HP);
+    const c = clear();
+    c.bolts.push({
+      pos: [0, 0, 30],
+      vel: [0, 0, -400],
+      side: 'raider',
+      life: 1,
+      dmg: 10,
+      heavy: false,
+      mine: false,
+    });
+    step(c, IDLE_PAD, 0.1);
+    expect(playerOf(c).hp).toBeLessThan(PLAYER_HP);
+  });
+
+  it('will not roll when you are down', () => {
+    const b = clear();
+    playerOf(b).alive = false;
+    expect(startRoll(b, 1)).toBe(false);
+  });
+});
+
+describe('guns', () => {
+  it('starts on lasers and cycles lasers, missiles, scatter', () => {
+    const b = clear();
+    expect(b.weapon).toBe('lasers');
+    expect(WEAPONS.map((w) => w.id)).toEqual(['lasers', 'missiles', 'scatter']);
+    expect(nextWeapon(b)).toBe('missiles');
+    expect(nextWeapon(b)).toBe('scatter');
+    expect(nextWeapon(b)).toBe('lasers');
+    expect(weaponName('scatter')).toBe('Scatter');
+  });
+
+  it('fires one missile that homes on your lock and hits hard', () => {
+    const b = clear();
+    b.weapon = 'missiles';
+    playerOf(b).cool = 0;
+    const p = pirate(b);
+    p.pos = [60, 0, 200];
+    p.speed = 0;
+    p.yaw = 0;
+    b.lock = p.id;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    const missiles = b.bolts.filter((x) => x.look === 'missiles');
+    expect(missiles).toHaveLength(1);
+    expect(missiles[0].seek).toBe(p.id);
+    const hp = p.hp;
+    for (let i = 0; i < 180 && p.hp === hp; i++) {
+      b.lock = p.id;
+      step(b, IDLE_PAD, 1 / 60);
+    }
+    expect(hp - p.hp).toBeGreaterThanOrEqual(Math.min(hp, MISSILE_DMG));
+  });
+
+  it('sends missiles straight with lock-on off', () => {
+    const b = clear();
+    b.weapon = 'missiles';
+    playerOf(b).cool = 0;
+    b.lockOn = false;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    expect(b.bolts[0].seek).toBeNull();
+  });
+
+  it('fires a short fan of scatter pellets', () => {
+    const b = clear();
+    b.weapon = 'scatter';
+    playerOf(b).cool = 0;
+    b.lock = null;
+    b.lockOn = false;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    const pellets = b.bolts.filter((x) => x.look === 'scatter');
+    expect(pellets).toHaveLength(SCATTER_PELLETS);
+    const xs = pellets.map((x) => x.vel[0]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(40);
+    expect(Math.max(...pellets.map((x) => x.life))).toBeLessThan(1);
+  });
+});
+
+describe('streaks, chases and repairs', () => {
+  const down = (b: Battle, kind: Craft['kind'] = 'sputnik') => {
+    const p = b.crafts.find((c) => c.side === 'raider' && c.kind === kind && c.alive) as Craft;
+    p.pos = [0, 0, 60];
+    p.hp = 1;
+    b.bolts.push({
+      pos: [0, 0, 50],
+      vel: [0, 0, 300],
+      side: 'ember',
+      life: 1,
+      dmg: 5,
+      heavy: false,
+      mine: true,
+    });
+    step(b, IDLE_PAD, 1 / 30);
+    return b.events;
+  };
+
+  it('counts kills in a row and calls out the streak', () => {
+    const b = clear();
+    down(b);
+    expect(b.streak).toBe(1);
+    const ev = down(b);
+    expect(ev).toContainEqual({ type: 'streak', count: 2 });
+    step(b, IDLE_PAD, STREAK_GAP + 0.1);
+    expect(b.streak).toBe(0);
+    down(b);
+    expect(b.streak).toBe(1);
+    expect(eventNote({ type: 'streak', count: 4 })).toBe('4 in a row');
+  });
+
+  it('warns once when a pack gets on your tail', () => {
+    const b = clear();
+    const you = playerOf(b);
+    const pack = b.crafts.filter((c) => c.side === 'raider' && c.kind === 'gunship').slice(0, 3);
+    pack.forEach((c, i) => {
+      c.pos = [i * 10, 0, -60];
+      c.yaw = 0;
+      c.target = you.id;
+    });
+    let warned = 0;
+    for (let i = 0; i < 30; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      warned += b.events.filter((e) => e.type === 'chased').length;
+    }
+    expect(b.chasers).toBeGreaterThanOrEqual(2);
+    expect(warned).toBe(1);
+    expect(eventNote({ type: 'chased', count: 3 })).toBe('3 on your tail');
+  });
+
+  it('mends you fast inside the station’s repair field, and says so once', () => {
+    const b = clear();
+    const you = playerOf(b);
+    you.pos = [...REPAIR_AT];
+    you.speed = 0;
+    you.hp = 40;
+    step(b, IDLE_PAD, 0.5);
+    expect(you.hp).toBeGreaterThan(50);
+    expect(b.events).toContainEqual({ type: 'repair' });
+    you.pos = [...REPAIR_AT];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.events.some((e) => e.type === 'repair')).toBe(false);
+    you.pos = [REPAIR_AT[0] + REPAIR_RADIUS + 50, REPAIR_AT[1], REPAIR_AT[2]];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.repairing).toBe(false);
+    expect(eventNote({ type: 'repair' })).toContain('Repairing');
+  });
+});
+
+describe('the pirate guard', () => {
+  const at = (b: Battle, pos: Vec3) => {
+    b.bolts = [{ pos, vel: [0, 0, 1], side: 'ember', life: 1, dmg: 50, heavy: false, mine: true }];
+  };
+
+  it('makes the pirate mothership much bigger than yours', () => {
+    const b = clear();
+    expect(b.motherships[1].half).toBeGreaterThan(b.motherships[0].half * 2);
+    expect(b.motherships[0].half).toBe(HULL_HALF);
+    expect(b.motherships[0].radius).toBe(HULL_RADIUS);
+  });
+
+  it('stops your bolts at the shield', () => {
+    const b = clear();
+    b.raiderGuard = 'shield';
+    b.shieldRadius = 900;
+    const m = b.motherships[1];
+    const hp = m.hp;
+    at(b, [m.pos[0], m.pos[1] + 600, m.pos[2]]);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.events.some((e) => e.type === 'shield')).toBe(true);
+    expect(m.hp).toBe(hp);
+  });
+
+  it('holds its armour until the turrets fall, then takes damage', () => {
+    const b = clear();
+    const m = b.motherships[1];
+    const hp = m.hp;
+    b.raiderGuard = 'armour';
+    at(b, [...m.pos]);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(m.hp).toBe(hp);
+    b.raiderGuard = null;
+    at(b, [...m.pos]);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(m.hp).toBeLessThan(hp);
+  });
+
+  it('sends a raider at your carrier when it is on a raid', () => {
+    const b = clear();
+    const p = pirate(b);
+    const carrier = b.motherships[0];
+    p.pos = [carrier.pos[0] + 600, carrier.pos[1], carrier.pos[2]];
+    p.raid = true;
+    const before = hullDistance(carrier, p.pos);
+    for (let i = 0; i < 60; i++) step(b, IDLE_PAD, 1 / 30);
+    expect(hullDistance(carrier, p.pos)).toBeLessThan(before);
+  });
+});

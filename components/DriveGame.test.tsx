@@ -455,6 +455,14 @@ describe('Drive', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('links from the menu to the space battle', () => {
+    play();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('link', { name: /Space battle/ }).getAttribute('href')).toBe(
+      '/geometry-field/space',
+    );
+  });
+
   it('plays the race intro: the name while flying, any key skips, click to start, the countdown, GO', () => {
     play();
     expect(engine.startIntro).toHaveBeenCalledWith();

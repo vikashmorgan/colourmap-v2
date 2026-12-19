@@ -65,6 +65,8 @@ export const isMenuTab = (v: unknown): v is MenuTab => MENU_TABS.some((t) => t.i
 /** The category the menu opened on last. */
 export const MENU_TAB_KEY = 'drive.menuTab';
 export const GARAGE_HREF = '/geometry-field/garage';
+/** The fleet battle in space (docs/specs/drive-space.md). */
+export const SPACE_HREF = '/geometry-field/space';
 
 const quiet = 'rgba(255,248,240,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -502,6 +504,20 @@ export default function DriveMenu({
               >
                 Track ring ›
               </button>
+              <a
+                href={SPACE_HREF}
+                data-menu-item=""
+                className="dm-opt"
+                style={{
+                  justifySelf: 'start',
+                  padding: '4px 10px',
+                  fontSize: 13,
+                  color: 'rgba(255,200,120,0.85)',
+                  textDecoration: 'none',
+                }}
+              >
+                Space battle ›
+              </a>
             </>
           )}
 

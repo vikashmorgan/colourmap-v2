@@ -1,0 +1,334 @@
+import { describe, expect, it, vi } from 'vitest';
+
+// No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
+vi.mock('three', async (importOriginal) => {
+  const three = await importOriginal<typeof import('three')>();
+  class FakeRenderer {
+    toneMapping = 0;
+    toneMappingExposure = 1;
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+  }
+  class FakePmrem {
+    fromScene() {
+      return { texture: new three.Texture() };
+    }
+    dispose() {}
+  }
+  return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
+});
+
+import {
+  type BattleEvent,
+  faceOf,
+  IDLE_PAD,
+  PORTAL_A,
+  PORTAL_B,
+  playerOf,
+  REPAIR_AT,
+} from '@/lib/art/space';
+import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
+import {
+  CHASE,
+  fovFor,
+  type GoalMark,
+  type LockMark,
+  PORTAL_AT,
+  SHOWROOM,
+  SpaceScene,
+  type SpaceStatus,
+  setupOf,
+} from './scene';
+
+function make() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 400;
+  canvas.height = 800;
+  const scene = new SpaceScene(canvas, { autoplay: false });
+  const statuses: SpaceStatus[] = [];
+  const marks: LockMark[] = [];
+  scene.onStatus = (s) => statuses.push(s);
+  scene.onMark = (m) => marks.push(m);
+  return { scene, statuses, marks };
+}
+
+const run = (s: SpaceScene, secs: number) => {
+  for (let t = 0; t < secs; t += 1 / 30) s.frame(1 / 30);
+};
+
+describe('the space scene', () => {
+  it('sees wider in portrait than in landscape', () => {
+    expect(fovFor(400, 800)).toBeGreaterThan(fovFor(800, 400));
+    expect(CHASE.back).toBeGreaterThan(CHASE.up);
+  });
+
+  it('starts a full battle and reports it', () => {
+    const { scene, statuses } = make();
+    run(scene, 0.5);
+    const s = statuses.at(-1) as SpaceStatus;
+    expect(s.hp).toBe(100);
+    expect(s.phase).toBe('fight');
+    expect(s.lockOn).toBe(true);
+    expect(s.allies).toBe(6);
+    expect(s.pirates).toBe(13);
+    expect(s.ember).toBe(1);
+    scene.dispose();
+  });
+
+  it('marks the locked pirate on screen, and hides the mark with lock-on off', () => {
+    const { scene, marks } = make();
+    const b = scene.battle;
+    const you = playerOf(b);
+    const p = b.crafts.find((c) => c.kind === 'gunship');
+    if (!p) throw new Error('no gunship');
+    b.rocks = [];
+    p.pos = [you.pos[0], you.pos[1], you.pos[2] + 300];
+    p.speed = 0;
+    scene.frame(1 / 60);
+    const m = marks.at(-1) as LockMark;
+    expect(m.visible).toBe(true);
+    expect(m.name).toBe('Raider gunship');
+    expect(m.x).toBeGreaterThan(100);
+    expect(m.x).toBeLessThan(300);
+    expect(m.range).toBeGreaterThan(250);
+    scene.nextLock();
+    scene.setLockOn(false);
+    scene.frame(1 / 60);
+    expect(marks.at(-1)?.visible).toBe(false);
+    scene.dispose();
+  });
+
+  it('warps you through the portal, widening the view for a moment, and says so', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const b = scene.battle;
+    b.mines = [];
+    const you = playerOf(b);
+    you.yaw = PORTAL_A.yaw;
+    you.pitch = 0;
+    const f = faceOf(PORTAL_A.yaw);
+    you.pos = [PORTAL_A.pos[0] - f[0] * 2, PORTAL_A.pos[1], PORTAL_A.pos[2] - f[2] * 2];
+    scene.frame(1 / 30);
+    expect(events.map((e) => e.type)).toContain('warp');
+    const cam = (scene as unknown as { camera: { fov: number } }).camera;
+    const wide = cam.fov;
+    expect(wide).toBeGreaterThan(fovFor(400, 800) + 10);
+    expect(Math.hypot(...you.pos.map((v, i) => v - PORTAL_B.pos[i]))).toBeLessThan(60);
+    run(scene, 2);
+    expect(cam.fov).toBeLessThan(wide);
+    scene.dispose();
+  });
+
+  it('passes hoop and mine moments on, and draws the mines where the rules put them', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const b = scene.battle;
+    const you = playerOf(b);
+    b.mines[0].pos = [you.pos[0], you.pos[1], you.pos[2] + 3];
+    const h = b.hoops[0];
+    const f = faceOf(h.yaw);
+    b.mines.slice(1).forEach((m) => {
+      m.pos = [9000, 0, 9000];
+      m.home = [9000, 0, 9000];
+    });
+    scene.frame(1 / 30);
+    expect(events.some((e) => e.type === 'mine')).toBe(true);
+    you.alive = true;
+    you.hp = 50;
+    you.yaw = h.yaw;
+    you.pitch = 0;
+    you.pos = [h.pos[0] - f[0] * 2, h.pos[1], h.pos[2] - f[2] * 2];
+    scene.frame(1 / 30);
+    expect(events.some((e) => e.type === 'hoop')).toBe(true);
+    const views = (scene as unknown as { mines: { position: { z: number }; visible: boolean }[] })
+      .mines;
+    expect(views[0].visible).toBe(false);
+    expect(views[1].position.z).toBeCloseTo(9000);
+    scene.dispose();
+  });
+
+  it('rolls your ship a full turn, switches guns and reports both', () => {
+    const { scene, statuses } = make();
+    expect(scene.roll(1)).toBe(true);
+    expect(scene.roll(-1)).toBe(false);
+    run(scene, 0.3);
+    const view = (
+      scene as unknown as { views: Map<number, { group: { rotation: { z: number } } }> }
+    ).views;
+    expect(Math.abs(view.get(playerOf(scene.battle).id)?.group.rotation.z ?? 0)).toBeGreaterThan(1);
+    expect(scene.nextWeapon()).toBe('missiles');
+    expect(statuses.at(-1)?.weapon).toBe('missiles');
+    scene.pad = { ...IDLE_PAD, fire: true };
+    playerOf(scene.battle).cool = 0;
+    run(scene, 0.2);
+    const missiles = (scene as unknown as { missiles: { count: number } }).missiles;
+    expect(missiles.count).toBeGreaterThan(0);
+    scene.dispose();
+  });
+
+  it('throws debris when a fighter is downed and passes streaks, chases and repairs on', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const b = scene.battle;
+    const p = b.crafts.find((c) => c.side === 'raider') as (typeof b.crafts)[number];
+    p.hp = 1;
+    p.pos = [0, 0, 0];
+    b.bolts.push({
+      pos: [0, 0, -5],
+      vel: [0, 0, 300],
+      side: 'ember',
+      life: 1,
+      dmg: 5,
+      heavy: false,
+      mine: true,
+    });
+    scene.frame(1 / 30);
+    const debris = (scene as unknown as { debris: { live: number } }).debris;
+    expect(debris.live).toBeGreaterThan(0);
+    const you = playerOf(b);
+    you.hp = 20;
+    you.pos = [...REPAIR_AT];
+    scene.frame(1 / 30);
+    expect(events.some((e) => e.type === 'repair')).toBe(true);
+    scene.reset();
+    expect(debris.live).toBe(0);
+    scene.dispose();
+  });
+
+  it('flies, fires and keeps fighting over time', () => {
+    const { scene } = make();
+    scene.pad = { ...IDLE_PAD, fire: true, turn: 0.2 };
+    run(scene, 4);
+    expect(scene.battle.time).toBeGreaterThan(3.9);
+    scene.dispose();
+  });
+
+  it('starts over, keeping the lock-on choice', () => {
+    const { scene, statuses } = make();
+    scene.setLockOn(false);
+    scene.battle.phase = 'down';
+    scene.reset();
+    expect(scene.battle.phase).toBe('fight');
+    expect(scene.battle.lockOn).toBe(false);
+    expect(statuses.at(-1)?.lockOn).toBe(false);
+    scene.resize(900, 400);
+    scene.dispose();
+  });
+
+  it('runs its own loop when started', () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(16);
+      return 1;
+    });
+    const canvas = document.createElement('canvas');
+    let calls = 0;
+    raf.mockImplementation((cb) => {
+      calls++;
+      if (calls < 3) cb(16 * calls);
+      return calls;
+    });
+    const scene = new SpaceScene(canvas);
+    expect(calls).toBeGreaterThan(1);
+    scene.dispose();
+    raf.mockRestore();
+  });
+
+  it('runs the mission: shield up first, the goal on the cruisers, the briefing on the radio', () => {
+    const { scene, statuses } = make();
+    const goals: GoalMark[] = [];
+    const events: BattleEvent[] = [];
+    scene.onGoal = (g) => goals.push(g);
+    scene.onEvent = (e) => events.push(e);
+    run(scene, 2);
+    expect(scene.battle.raiderGuard).toBe('shield');
+    expect(statuses.at(-1)?.stage).toBe('shields');
+    expect(statuses.at(-1)?.left).toBe(3);
+    expect(goals.at(-1)?.visible).toBe(true);
+    expect(goals.at(-1)?.name).toBe('Escort cruiser');
+    expect(events.some((e) => e.type === 'radio' && e.who === 'commander')).toBe(true);
+    // Every escort down: the shield drops and the goal moves to the turrets.
+    for (const c of scene.mission.cruisers) {
+      scene.battle.bolts.push({
+        pos: [...c.pos],
+        vel: [0, 0, 1],
+        side: 'ember',
+        life: 1,
+        dmg: 9999,
+        heavy: false,
+        mine: true,
+      });
+    }
+    run(scene, 0.2);
+    expect(scene.mission.stage).toBe('turrets');
+    expect(statuses.at(-1)?.left).toBe(4);
+    expect(goals.at(-1)?.name).toBe('Turret');
+    scene.dispose();
+  });
+
+  it('builds each carrier and pirate mothership design', () => {
+    const { scene } = make();
+    for (const carrier of ['wing', 'ark', 'classic'] as const)
+      for (const flagship of ['skull', 'classic'] as const) {
+        scene.setDesign({ ...DEFAULT_SPACE_DESIGN, carrier, flagship });
+        run(scene, 0.1);
+        expect(scene.mission.stage).toBe('shields');
+      }
+    scene.show('flagship');
+    scene.frame(1 / 30);
+    expect(scene.showcase('flagship').d).toBeGreaterThan(scene.showcase('carrier').d);
+    scene.dispose();
+  });
+
+  it('turns the design into the battle’s setup', () => {
+    expect(setupOf(DEFAULT_SPACE_DESIGN).ship).toBe('manta');
+    expect(setupOf({ ...DEFAULT_SPACE_DESIGN, ship: 'saucer' }).ship).toBe('saucer');
+  });
+
+  it('takes a new design: the battle starts over with it, the lock choice kept', () => {
+    const { scene, statuses } = make();
+    scene.setLockOn(false);
+    scene.setDesign({
+      ...DEFAULT_SPACE_DESIGN,
+      wingmen: 'talon',
+      pirates: 'gunships',
+      sky: 'haze',
+    });
+    expect(
+      scene.battle.crafts
+        .filter((c) => c.side === 'ember' && !c.player)
+        .every((c) => c.kind === 'talon'),
+    ).toBe(true);
+    expect(scene.battle.crafts.some((c) => c.kind === 'sputnik')).toBe(false);
+    expect(scene.battle.lockOn).toBe(false);
+    expect(statuses.at(-1)?.pirates).toBe(10);
+    scene.dispose();
+  });
+
+  it('shows each category while the battle waits, then goes back to the fight', () => {
+    const { scene, marks } = make();
+    const t0 = scene.battle.time;
+    for (const c of SPACE_CATEGORIES) {
+      scene.show(c.id);
+      scene.frame(1 / 30);
+      const { at } = scene.showcase(c.id);
+      expect(Number.isFinite(at.x)).toBe(true);
+    }
+    expect(scene.battle.time).toBe(t0);
+    expect(marks.at(-1)?.visible).toBe(false);
+    expect(scene.showcase('portal').at.toArray()).toEqual(PORTAL_AT);
+    expect(scene.showcase('ship').at.toArray()).toEqual(SHOWROOM);
+    expect(scene.showroomCrafts('pirates').map((c) => c.kind)).toEqual(['gunship', 'sputnik']);
+    expect(scene.showroomCrafts('ship')[0].player).toBe(true);
+    expect(scene.showroomCrafts('station')).toHaveLength(0);
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, planet: 'none' });
+    scene.show(null);
+    scene.frame(1 / 30);
+    expect(scene.battle.time).toBeGreaterThan(t0);
+    scene.dispose();
+  });
+});
