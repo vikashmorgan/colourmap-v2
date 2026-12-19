@@ -90,7 +90,7 @@ export const AREAS_2: Record<Branch, Area2[]> = {
 };
 
 /** The pages about you, round the root. */
-export const CENTRE_2 = ['/day', '/notebook', '/journey', '/progress-road', '/ai', '/profile'];
+export const CENTRE_2 = ['/day', '/brain', '/notebook', '/journey', '/progress-road', '/ai', '/profile'];
 
 const NODES: GridNode[] = HUBS.flatMap((h) => h.nodes);
 
