@@ -10,6 +10,7 @@ import { glowSprite } from '@/components/drive/vehicles';
 import type { ShipParts } from '@/lib/art/drive-design';
 import {
   type Battle,
+  type BattleEvent,
   type BattleSetup,
   BOOST,
   CRUISE,
@@ -18,10 +19,12 @@ import {
   dist,
   forwardOf,
   IDLE_PAD,
+  MINE_SENSE,
   newBattle,
   nextLock,
   type Pad,
   type Phase,
+  PORTAL_A,
   playerOf,
   setLockOn,
   step,
@@ -35,7 +38,9 @@ import {
 import { buildFighter, type FighterView } from './fighters';
 import {
   farSun,
+  hoop,
   JUPITER_DIR,
+  mine,
   mothership,
   planet,
   portal,
@@ -82,7 +87,7 @@ export const SATELLITES: Vec3[] = [
 ];
 export const STATION_AT: Vec3 = [-1050, 260, 120];
 /** The portal, off to one side of the field, facing across the battle. */
-export const PORTAL_AT: Vec3 = [900, -60, 200];
+export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 /** The Warm haze sky's colour: a deep sepia. */
 export const HAZE_SKY = '#1e140c';
 /** The design space's turntable for ships: above the field, clear of everything. */
@@ -117,7 +122,14 @@ export class SpaceScene {
   private rocks!: RockField;
   private sats: THREE.Group[] = [];
   private station!: THREE.Group;
-  private portal!: THREE.Group;
+  /** The two linked portals, the hoops and the mines. */
+  private portals: THREE.Group[] = [];
+  private hoops: THREE.Group[] = [];
+  private mines: THREE.Group[] = [];
+  /** The camera's widening on a warp, easing back. */
+  private warpKick = 0;
+  /** Things worth a word on screen: a warp, a hoop, a mine. */
+  onEvent: (e: BattleEvent) => void = () => {};
   private planet!: THREE.Group;
   private haze: THREE.Sprite;
   private design: SpaceDesign;
@@ -233,7 +245,14 @@ export class SpaceScene {
   /** The props the design space changes: station, portal, planet, motherships, rocks, sky. */
   private buildProps() {
     const d = this.design;
-    for (const g of [this.station, this.portal, this.planet, ...this.motherships]) {
+    for (const g of [
+      this.station,
+      this.planet,
+      ...this.portals,
+      ...this.motherships,
+      ...this.hoops,
+      ...this.mines,
+    ]) {
       if (g) {
         this.scene.remove(g);
         disposeTree(g);
@@ -259,10 +278,25 @@ export class SpaceScene {
     this.station.position.set(...STATION_AT);
     this.station.rotation.y = 0.9;
     this.scene.add(this.station);
-    this.portal = portal(d.portal);
-    this.portal.position.set(...PORTAL_AT);
-    this.portal.rotation.y = -1.1;
-    this.scene.add(this.portal);
+    this.portals = this.battle.portals.map((p) => {
+      const g = portal(d.portal);
+      g.position.set(...p.pos);
+      g.rotation.y = p.yaw;
+      this.scene.add(g);
+      return g;
+    });
+    this.hoops = this.battle.hoops.map((h) => {
+      const g = hoop();
+      g.position.set(...h.pos);
+      g.rotation.y = h.yaw;
+      this.scene.add(g);
+      return g;
+    });
+    this.mines = this.battle.mines.map(() => {
+      const g = mine();
+      this.scene.add(g);
+      return g;
+    });
     this.planet = planet(d.planet);
     this.scene.add(this.planet);
     this.motherships = this.battle.motherships.map((m) => {
@@ -323,7 +357,7 @@ export class SpaceScene {
       case 'station':
         return { at: v(STATION_AT), d: 330, face: this.station.rotation.y };
       case 'portal':
-        return { at: v(PORTAL_AT), d: 250, face: this.portal.rotation.y };
+        return { at: v(PORTAL_AT), d: 250, face: PORTAL_A.yaw };
       case 'rocks': {
         const big = b.rocks.reduce((a, r) => (r.r > a.r ? r : a), b.rocks[0]);
         return { at: v(big ? big.pos : [0, 0, 0]), d: big ? big.r * 5 : 300 };
@@ -418,6 +452,14 @@ export class SpaceScene {
         this.boom(e.pos, e.big ? 220 : e.kind === 'sputnik' ? 14 : 22, e.big ? 3 : 1.1);
       if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
       if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
+      if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
+      if (e.type === 'warp') {
+        this.boom(e.from, 40, 0.6);
+        this.boom(e.to, 50, 0.8);
+        this.warpKick = 1;
+        this.snapCamera();
+      }
+      if (e.type === 'warp' || e.type === 'hoop' || e.type === 'mine') this.onEvent(e);
     }
     this.draw(dt);
     this.renderer.render(this.scene, this.camera);
@@ -450,7 +492,29 @@ export class SpaceScene {
       }
     }
     this.station.rotation.z += dt * 0.03;
-    turnPortal(this.portal, this.t);
+    for (const p of this.portals) turnPortal(p, this.t);
+    for (const m of this.motherships) {
+      for (const c of m.children) {
+        if (c.userData.blink) c.visible = Math.sin(this.t * 1.4 + c.id) > 0.4;
+      }
+    }
+    this.battle.hoops.forEach((h, i) => {
+      const glow = this.hoops[i]?.children.find((c) => c.userData.glow) as THREE.Mesh | undefined;
+      if (glow) (glow.material as THREE.MeshBasicMaterial).opacity = Math.exp(-h.lit * 1.5) * 0.9;
+    });
+    const you = playerOf(this.battle);
+    this.battle.mines.forEach((m, i) => {
+      const g = this.mines[i];
+      if (!g) return;
+      g.visible = m.alive;
+      g.position.set(...m.pos);
+      g.rotation.y = this.t * 0.4 + i;
+      // The blink quickens once the mine has noticed you.
+      const near = dist(m.pos, you.pos) < MINE_SENSE;
+      for (const c of g.children) {
+        if (c.userData.blink) c.visible = Math.sin(this.t * (near ? 14 : 2.5) + i) > 0.2;
+      }
+    });
     for (const c of this.station.children) {
       if (c.userData.blink) c.visible = Math.sin(this.t * 1.6) > 0.5;
     }
@@ -527,6 +591,11 @@ export class SpaceScene {
   }
 
   private chase(dt: number) {
+    if (this.warpKick > 0) {
+      this.warpKick = Math.max(0, this.warpKick - dt * 1.5);
+      this.camera.fov = fovFor(this.width, this.height) + 28 * this.warpKick ** 2;
+      this.camera.updateProjectionMatrix();
+    }
     const { pos, look } = this.target();
     const k = 1 - Math.exp(-dt * 6);
     this.camPos.lerp(pos, k);

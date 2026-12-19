@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { HULL_HALF, makeRocks } from '@/lib/art/space';
+import { HOOP_RADIUS, HULL_HALF, makeRocks } from '@/lib/art/space';
 import {
   farSun,
+  hoop,
   JUPITER_DISTANCE,
+  mine,
   mothership,
   planet,
   portal,
@@ -71,6 +73,29 @@ describe('the sky and what is in it', () => {
     for (const g of [satellite(), station()]) {
       expect(g.children.some((c) => c.userData.blink)).toBe(true);
     }
+  });
+
+  it('gives the motherships turrets and masts that blink', () => {
+    const g = mothership('raider', null);
+    let blinks = 0;
+    g.traverse((o) => {
+      if (o.userData.blink) blinks++;
+    });
+    expect(blinks).toBeGreaterThanOrEqual(2);
+  });
+
+  it('builds a hoop you fit through, with a glow ring that can light up', () => {
+    const g = hoop();
+    const box = new THREE.Box3().setFromObject(g);
+    expect(box.max.x).toBeGreaterThan(HOOP_RADIUS * 0.9);
+    expect(box.max.x).toBeLessThan(HOOP_RADIUS * 1.6);
+    expect(g.children.some((c) => c.userData.glow)).toBe(true);
+  });
+
+  it('builds a spiked mine with a red light that blinks', () => {
+    const g = mine();
+    expect(g.children.length).toBeGreaterThan(6);
+    expect(g.children.some((c) => c.userData.blink)).toBe(true);
   });
 
   it('builds both motherships about their full length, engines at the stern', () => {

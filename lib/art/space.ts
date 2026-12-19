@@ -85,7 +85,10 @@ export type BattleEvent =
   | { type: 'hit'; pos: Vec3; side: Side }
   | { type: 'boom'; pos: Vec3; big: boolean; kind: CraftKind | 'mothership' }
   | { type: 'shot'; pos: Vec3; side: Side; player: boolean }
-  | { type: 'bump'; pos: Vec3 };
+  | { type: 'bump'; pos: Vec3 }
+  | { type: 'warp'; from: Vec3; to: Vec3 }
+  | { type: 'hoop'; pos: Vec3; index: number }
+  | { type: 'mine'; pos: Vec3; you: boolean };
 
 export type Phase = 'fight' | 'down' | 'won';
 
@@ -103,6 +106,37 @@ export interface Battle {
   /** The pirate your lock is on, or null. */
   lock: number | null;
   events: BattleEvent[];
+  /** The two linked portals (asked 2026-12-19: "flying through the portal"). */
+  portals: [Portal, Portal];
+  /** Seconds until you can warp again. */
+  warpCool: number;
+  /** The chain of hoops above the field, and how many you have flown through. */
+  hoops: Hoop[];
+  hoopsPassed: number;
+  /** Seconds of a hoop's speed burst left. */
+  burst: number;
+  mines: Mine[];
+}
+
+/** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
+export interface Portal {
+  pos: Vec3;
+  yaw: number;
+}
+
+export interface Hoop {
+  pos: Vec3;
+  yaw: number;
+  /** Seconds since you last flew through it (it glows, then fades), large when never. */
+  lit: number;
+}
+
+export interface Mine {
+  home: Vec3;
+  pos: Vec3;
+  alive: boolean;
+  /** Seconds until a spent mine is back at its home. */
+  respawn: number;
 }
 
 export interface Pad {
@@ -150,6 +184,28 @@ export const GUNSHIPS = 7;
 export const SPUTNIKS = 6;
 /** How many pirates may chase you at once. */
 export const CHASERS = 3;
+
+/** The portals: one off to the side of the field, its twin behind the Raider dreadnought. */
+export const PORTAL_A: Portal = { pos: [900, -60, 200], yaw: -1.1 };
+export const PORTAL_B: Portal = { pos: [0, 140, 1450], yaw: Math.PI };
+/** The portal's opening (the ring's inside) and how far past the far portal you come out. */
+export const PORTAL_OPENING = 60;
+export const WARP_OUT = 40;
+export const WARP_COOL = 3;
+
+/** The hoops: radius, how much hull one mends, how long and how fast its burst. */
+export const HOOP_RADIUS = 14;
+export const HOOP_MEND = 10;
+export const HOOP_BURST = 2.5;
+export const BURST_SPEED = 175;
+
+/** Mines: how near they notice you, how fast they drift, when they go off, and how hard. */
+export const MINE_SENSE = 170;
+export const MINE_DRIFT = 18;
+export const MINE_FUSE = 9;
+export const MINE_DMG = 25;
+export const MINE_RESPAWN = 20;
+export const MINE_RADIUS = 2.2;
 
 const STATS: Record<CraftKind, { hp: number; speed: number; cool: number; dmg: number }> = {
   manta: { hp: 40, speed: 72, cool: 0.5, dmg: 10 },
@@ -281,6 +337,50 @@ export function launchPoint(m: Mothership, k: number): Vec3 {
   return add(add(m.pos, scale(f, HULL_HALF + 40)), add(scale(across, side), [0, (k % 3) * 12, 0]));
 }
 
+/** The way a portal's or hoop's face looks. */
+export const faceOf = (yaw: number): Vec3 => [Math.sin(yaw), 0, Math.cos(yaw)];
+
+/**
+ * Whether a move from a to b passes through a round opening (centre, facing yaw, radius): it
+ * crosses the opening's plane inside the radius.
+ */
+export function passesThrough(a: Vec3, b: Vec3, centre: Vec3, yaw: number, r: number): boolean {
+  const n = faceOf(yaw);
+  const da = dot(sub(a, centre), n);
+  const db = dot(sub(b, centre), n);
+  if (da === db || (da > 0 && db > 0) || (da < 0 && db < 0)) return false;
+  const t = da / (da - db);
+  const hit = add(a, scale(sub(b, a), t));
+  return dist(hit, centre) < r;
+}
+
+/** The hoops: a gently curving chain above the field, from your side toward theirs. */
+export function makeHoops(n = 6): Hoop[] {
+  return Array.from({ length: n }, (_, k) => {
+    const u = k / (n - 1);
+    const pos: Vec3 = [
+      Math.sin(u * Math.PI * 1.5) * 160,
+      380 + Math.sin(u * Math.PI) * 50,
+      -520 + u * 900,
+    ];
+    const next: Vec3 = [
+      Math.sin(((k + 1) / (n - 1)) * Math.PI * 1.5) * 160,
+      0,
+      -520 + ((k + 1) / (n - 1)) * 900,
+    ];
+    return { pos, yaw: Math.atan2(next[0] - pos[0], next[2] - pos[2]), lit: 99 };
+  });
+}
+
+/** The mines: a dozen scattered through the field, seeded. */
+export function makeMines(seed = 11, n = 12): Mine[] {
+  const r = rng(seed + 31);
+  return Array.from({ length: n }, () => {
+    const home: Vec3 = [(r() - 0.5) * 1400, (r() - 0.5) * 300, (r() - 0.5) * 500];
+    return { home, pos: [...home], alive: true, respawn: 0 };
+  });
+}
+
 /** What the design space changes in the battle (lib/art/space-design.ts). */
 export interface BattleSetup {
   /** Your ship's kind (the Garage ship flies as a Manta). */
@@ -365,7 +465,10 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
   return {
     crafts,
     bolts: [],
-    rocks: makeRocks(seed, ROCK_COUNTS[s.rocks]),
+    // The portals' mouths are kept clear of rocks.
+    rocks: makeRocks(seed, ROCK_COUNTS[s.rocks]).filter(
+      (r) => dist(r.pos, PORTAL_A.pos) > r.r + 110 && dist(r.pos, PORTAL_B.pos) > r.r + 110,
+    ),
     motherships: [ember, raider],
     time: 0,
     kills: 0,
@@ -373,6 +476,12 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     lockOn: true,
     lock: null,
     events: [],
+    portals: [PORTAL_A, PORTAL_B],
+    warpCool: 0,
+    hoops: makeHoops(),
+    hoopsPassed: 0,
+    burst: 0,
+    mines: makeMines(seed),
   };
 }
 
@@ -428,12 +537,12 @@ export function setLockOn(b: Battle, on: boolean) {
 /* ── Moving ────────────────────────────────────────────────── */
 
 /** Turns a craft by the stick (the player) and moves it forward. */
-export function flyByPad(c: Craft, pad: Pad, dt: number) {
+export function flyByPad(c: Craft, pad: Pad, dt: number, burst = false) {
   // Seen from behind, +x is on the left: turning right lowers the yaw.
   c.yaw = wrapAngle(c.yaw - pad.turn * TURN_RATE * dt);
   c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + pad.climb * CLIMB_RATE * dt));
-  const want = pad.boost ? BOOST : CRUISE;
-  c.speed += (want - c.speed) * Math.min(1, dt * 2);
+  const want = burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE;
+  c.speed += (want - c.speed) * Math.min(1, dt * (burst ? 4 : 2));
   c.roll += (pad.turn * 0.7 - c.roll) * Math.min(1, dt * 5);
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
 }
@@ -588,7 +697,9 @@ export function step(b: Battle, pad: Pad, dt: number) {
     c.calm += dt;
     if (c.player && c.calm > REGEN_AFTER) c.hp = Math.min(c.maxHp, c.hp + REGEN * dt);
     if (c.player) {
-      flyByPad(c, b.phase === 'fight' ? pad : IDLE_PAD, dt);
+      const before = c.pos;
+      flyByPad(c, b.phase === 'fight' ? pad : IDLE_PAD, dt, b.burst > 0);
+      flyThrough(b, c, before);
       if (b.phase === 'fight' && pad.fire && c.cool <= 0) fire(b, c, playerAim(b));
     } else {
       think(b, c, dt);
@@ -683,6 +794,15 @@ export function step(b: Battle, pad: Pad, dt: number) {
       }
     }
     if (!spent) {
+      for (const m of b.mines) {
+        if (m.alive && segmentHits(from, bolt.pos, m.pos, MINE_RADIUS + 1)) {
+          blowMine(b, m, false);
+          spent = true;
+          break;
+        }
+      }
+    }
+    if (!spent) {
       for (const r of b.rocks) {
         if (dist(bolt.pos, r.pos) < r.r) {
           spent = true;
@@ -693,6 +813,10 @@ export function step(b: Battle, pad: Pad, dt: number) {
     if (!spent) keep.push(bolt);
   }
   b.bolts = keep;
+  b.warpCool = Math.max(0, b.warpCool - dt);
+  b.burst = Math.max(0, b.burst - dt);
+  for (const h of b.hoops) h.lit += dt;
+  stepMines(b, dt);
   if (you.alive) updateLock(b);
   else b.lock = null;
 }
@@ -703,4 +827,65 @@ export function segmentHits(a: Vec3, b: Vec3, p: Vec3, r: number): boolean {
   const l2 = dot(ab, ab);
   const t = l2 > 0 ? Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2)) : 0;
   return dist(add(a, scale(ab, t)), p) < r;
+}
+
+/** The short line the panel shows when something happens to you, or null. */
+export function eventNote(e: BattleEvent): string | null {
+  if (e.type === 'warp') return 'Through the portal';
+  if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
+  if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';
+  return null;
+}
+
+/** You through a portal (out of its twin, facing the battle) or a hoop (hull and a burst). */
+function flyThrough(b: Battle, c: Craft, before: Vec3) {
+  if (b.warpCool <= 0) {
+    for (let i = 0; i < 2; i++) {
+      const p = b.portals[i];
+      if (!passesThrough(before, c.pos, p.pos, p.yaw, PORTAL_OPENING)) continue;
+      const out = b.portals[1 - i];
+      const to = add(out.pos, scale(faceOf(out.yaw), WARP_OUT));
+      b.events.push({ type: 'warp', from: [...c.pos], to });
+      c.pos = to;
+      c.yaw = out.yaw;
+      c.pitch = 0;
+      b.warpCool = WARP_COOL;
+      break;
+    }
+  }
+  b.hoops.forEach((h, index) => {
+    if (!passesThrough(before, c.pos, h.pos, h.yaw, HOOP_RADIUS)) return;
+    h.lit = 0;
+    b.hoopsPassed++;
+    b.burst = HOOP_BURST;
+    c.hp = Math.min(c.maxHp, c.hp + HOOP_MEND);
+    b.events.push({ type: 'hoop', pos: [...h.pos], index });
+  });
+}
+
+function blowMine(b: Battle, m: Mine, hurtsYou: boolean) {
+  m.alive = false;
+  m.respawn = MINE_RESPAWN;
+  b.events.push({ type: 'mine', pos: [...m.pos], you: hurtsYou });
+  const you = playerOf(b);
+  if (hurtsYou && you.alive) hurt(b, you, MINE_DMG, false);
+}
+
+/** Mines drift toward you once you come near, and go off when they reach you. */
+function stepMines(b: Battle, dt: number) {
+  const you = playerOf(b);
+  for (const m of b.mines) {
+    if (!m.alive) {
+      m.respawn -= dt;
+      if (m.respawn <= 0) {
+        m.alive = true;
+        m.pos = [...m.home];
+      }
+      continue;
+    }
+    if (!you.alive || b.phase !== 'fight') continue;
+    const d = dist(m.pos, you.pos);
+    if (d < MINE_FUSE) blowMine(b, m, true);
+    else if (d < MINE_SENSE) m.pos = add(m.pos, scale(norm(sub(you.pos, m.pos)), MINE_DRIFT * dt));
+  }
 }

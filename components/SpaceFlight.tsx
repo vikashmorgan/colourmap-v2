@@ -10,10 +10,10 @@
  */
 
 import Link from 'next/link';
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
-import { PLAYER_HP } from '@/lib/art/space';
+import { eventNote, PLAYER_HP } from '@/lib/art/space';
 import {
   moveCategory,
   moveOption,
@@ -115,6 +115,8 @@ export default function SpaceFlight() {
   });
   const [touch, setTouch] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [note, setNote] = useState<{ text: string; n: number } | null>(null);
+  const clearNote = useCallback(() => setNote(null), []);
   /** The design space: open or not, the category shown, and the design. */
   const [designing, setDesigning] = useState(false);
   const [cat, setCat] = useState(0);
@@ -141,6 +143,11 @@ export default function SpaceFlight() {
     }
     sceneRef.current = scene;
     scene.onStatus = setStatus;
+    let notes = 0;
+    scene.onEvent = (e) => {
+      const text = eventNote(e);
+      if (text) setNote({ text, n: ++notes });
+    };
     let lastName = '';
     let lastRange = -1;
     scene.onMark = (m) => {
@@ -372,6 +379,8 @@ export default function SpaceFlight() {
           />
         </div>
       )}
+
+      {note && <Note key={note.n} text={note.text} onDone={clearNote} />}
 
       {/* The lock marker over the locked pirate (moved by the scene each frame). */}
       <div
@@ -710,5 +719,39 @@ function DesignBar({
         </div>
       </div>
     </>
+  );
+}
+
+const NOTE_MS = 1800;
+
+/** A short line under the top panel when you warp, take a hoop or meet a mine. */
+function Note({ text, onDone }: { text: string; onDone: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onDone, NOTE_MS);
+    return () => window.clearTimeout(t);
+  }, [onDone]);
+  return (
+    <div
+      data-testid="space-note"
+      role="status"
+      style={{
+        position: 'absolute',
+        top: 96,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        padding: '8px 16px',
+        borderRadius: 999,
+        background: 'rgba(20, 14, 10, 0.72)',
+        border: '1px solid rgba(196, 160, 96, 0.5)',
+        color: '#F5ECDC',
+        fontFamily: serif,
+        fontSize: 14,
+        letterSpacing: 1,
+        pointerEvents: 'none',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {text}
+    </div>
   );
 }

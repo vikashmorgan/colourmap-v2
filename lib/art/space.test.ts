@@ -11,8 +11,12 @@ import {
   type Craft,
   craftName,
   dist,
+  eventNote,
+  faceOf,
   forwardOf,
   GUNSHIPS,
+  HOOP_MEND,
+  HOOP_RADIUS,
   HULL_HALF,
   HULL_RADIUS,
   hullDistance,
@@ -22,11 +26,20 @@ import {
   leadPoint,
   lockable,
   MAX_PITCH,
+  MINE_DMG,
+  MINE_FUSE,
+  MINE_SENSE,
+  makeHoops,
+  makeMines,
   makeRocks,
   newBattle,
   nextLock,
   offNose,
   PLAYER_HP,
+  PORTAL_A,
+  PORTAL_B,
+  PORTAL_OPENING,
+  passesThrough,
   pickTarget,
   pirateCounts,
   playerAim,
@@ -41,6 +54,8 @@ import {
   setLockOn,
   step,
   type Vec3,
+  WARP_COOL,
+  WARP_OUT,
   wrapAngle,
 } from './space';
 
@@ -48,6 +63,8 @@ import {
 function clear(): Battle {
   const b = newBattle();
   b.rocks = [];
+  b.mines = [];
+  b.hoops = [];
   for (const c of b.crafts) {
     if (c.player) continue;
     c.pos = [5000 + c.id * 50, 0, 5000];
@@ -130,9 +147,10 @@ describe('a new battle', () => {
     const counts = pirateCounts('sputniks');
     expect(b.crafts.filter((c) => c.kind === 'sputnik')).toHaveLength(counts.sputniks);
     expect(b.crafts.filter((c) => c.kind === 'gunship')).toHaveLength(counts.gunships);
-    expect(b.rocks).toHaveLength(ROCK_COUNTS.sparse);
+    expect(b.rocks.length).toBeLessThanOrEqual(ROCK_COUNTS.sparse);
+    expect(b.rocks.length).toBeGreaterThan(ROCK_COUNTS.sparse - 10);
     expect(pirateCounts('gunships').sputniks).toBe(0);
-    expect(newBattle(11, { rocks: 'dense' }).rocks).toHaveLength(ROCK_COUNTS.dense);
+    expect(newBattle(11, { rocks: 'dense' }).rocks.length).toBeGreaterThan(ROCK_COUNTS.field);
   });
 
   it('launches fighters off the prow, clear of the hull', () => {
@@ -449,5 +467,120 @@ describe('the other pilots', () => {
     step(b, IDLE_PAD, 1);
     expect(b.time).toBeCloseTo(0.3);
     expect(HULL_RADIUS).toBeGreaterThan(0);
+  });
+});
+
+describe('portals, hoops and mines', () => {
+  /** Puts you just before a ring, flying straight through it. */
+  const lineUp = (b: Battle, at: Vec3, yaw: number) => {
+    const you = playerOf(b);
+    you.yaw = yaw;
+    you.pitch = 0;
+    you.speed = 70;
+    you.pos = [at[0] - faceOf(yaw)[0] * 2, at[1], at[2] - faceOf(yaw)[2] * 2];
+    return you;
+  };
+
+  it('counts a crossing only inside the ring and only across its face', () => {
+    const c: Vec3 = [0, 0, 0];
+    expect(passesThrough([0, 0, -1], [0, 0, 1], c, 0, 10)).toBe(true);
+    expect(passesThrough([0, 0, 1], [0, 0, -1], c, 0, 10)).toBe(true);
+    expect(passesThrough([20, 0, -1], [20, 0, 1], c, 0, 10)).toBe(false);
+    expect(passesThrough([0, 0, -3], [0, 0, -1], c, 0, 10)).toBe(false);
+  });
+
+  it('starts with two linked portals, six hoops and a dozen mines, rocks kept off the portals', () => {
+    const b = newBattle();
+    expect(b.portals).toEqual([PORTAL_A, PORTAL_B]);
+    expect(b.hoops).toHaveLength(6);
+    expect(b.mines).toHaveLength(12);
+    for (const p of b.portals)
+      for (const r of b.rocks) expect(dist(r.pos, p.pos)).toBeGreaterThan(r.r + 100);
+    expect(makeHoops(4)).toHaveLength(4);
+    expect(makeMines(3, 5)).toEqual(makeMines(3, 5));
+  });
+
+  it('flying through a portal brings you out of its twin, facing away from it', () => {
+    const b = clear();
+    const you = lineUp(b, PORTAL_A.pos, PORTAL_A.yaw);
+    step(b, IDLE_PAD, 0.05);
+    expect(b.events.some((e) => e.type === 'warp')).toBe(true);
+    expect(dist(you.pos, PORTAL_B.pos)).toBeLessThan(WARP_OUT + 10);
+    expect(you.yaw).toBeCloseTo(PORTAL_B.yaw);
+    expect(b.warpCool).toBeCloseTo(WARP_COOL - 0.05);
+  });
+
+  it('does not warp you back while the portal cools, nor outside its opening', () => {
+    const b = clear();
+    lineUp(b, PORTAL_A.pos, PORTAL_A.yaw);
+    b.warpCool = 1;
+    step(b, IDLE_PAD, 0.05);
+    expect(b.events.some((e) => e.type === 'warp')).toBe(false);
+    const c = clear();
+    const off = PORTAL_A.pos.map((v, i) => (i === 1 ? v + PORTAL_OPENING + 20 : v)) as Vec3;
+    lineUp(c, off, PORTAL_A.yaw);
+    step(c, IDLE_PAD, 0.05);
+    expect(c.events.some((e) => e.type === 'warp')).toBe(false);
+  });
+
+  it('a hoop mends your hull, lights up and gives you a burst of speed', () => {
+    const b = clear();
+    b.hoops = makeHoops();
+    const h = b.hoops[2];
+    const you = lineUp(b, h.pos, h.yaw);
+    you.hp = 50;
+    step(b, IDLE_PAD, 0.05);
+    expect(you.hp).toBeGreaterThanOrEqual(50 + HOOP_MEND);
+    expect(b.hoopsPassed).toBe(1);
+    expect(h.lit).toBeLessThan(1);
+    expect(b.burst).toBeGreaterThan(0);
+    const before = you.speed;
+    step(b, IDLE_PAD, 0.2);
+    expect(you.speed).toBeGreaterThan(before);
+    // Off to the side of the ring counts for nothing.
+    const c = clear();
+    c.hoops = makeHoops();
+    const g = c.hoops[2];
+    lineUp(c, [g.pos[0], g.pos[1] + HOOP_RADIUS + 5, g.pos[2]], g.yaw);
+    step(c, IDLE_PAD, 0.05);
+    expect(c.hoopsPassed).toBe(0);
+  });
+
+  it('a mine drifts toward you when near, then goes off and hurts', () => {
+    const b = clear();
+    const you = playerOf(b);
+    you.speed = 0;
+    b.mines = [{ home: [0, 0, 100], pos: [0, 0, 100], alive: true, respawn: 0 }];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.mines[0].pos[2]).toBeLessThan(100);
+    const far = clear();
+    far.mines = [
+      { home: [0, 0, MINE_SENSE + 50], pos: [0, 0, MINE_SENSE + 50], alive: true, respawn: 0 },
+    ];
+    step(far, IDLE_PAD, 0.1);
+    expect(far.mines[0].pos[2]).toBe(MINE_SENSE + 50);
+
+    b.mines[0].pos = [...you.pos].map((v, i) => (i === 2 ? v + MINE_FUSE - 2 : v)) as Vec3;
+    const hp = you.hp;
+    step(b, IDLE_PAD, 0.02);
+    expect(b.mines[0].alive).toBe(false);
+    expect(you.hp).toBeLessThanOrEqual(hp - MINE_DMG + 1);
+    expect(b.events).toContainEqual(expect.objectContaining({ type: 'mine', you: true }));
+  });
+
+  it('a spent mine comes back home after a while', () => {
+    const b = clear();
+    b.mines = [{ home: [0, 0, 900], pos: [1, 1, 1], alive: false, respawn: 0.05 }];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.mines[0].alive).toBe(true);
+    expect(b.mines[0].pos).toEqual([0, 0, 900]);
+  });
+
+  it('names what just happened to you, and nothing else', () => {
+    expect(eventNote({ type: 'warp', from: [0, 0, 0], to: [1, 1, 1] })).toBe('Through the portal');
+    expect(eventNote({ type: 'hoop', pos: [0, 0, 0], index: 0 })).toContain('Hoop 1');
+    expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: true })).toContain(`${MINE_DMG}`);
+    expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: false })).toBe('Mine cleared');
+    expect(eventNote({ type: 'bump', pos: [0, 0, 0] })).toBeNull();
   });
 });

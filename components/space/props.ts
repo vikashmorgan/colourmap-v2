@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { glowSprite, glowTexture } from '@/components/drive/vehicles';
-import { HULL_HALF, type Rock, rng, type Side } from '@/lib/art/space';
+import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, type Rock, rng, type Side } from '@/lib/art/space';
 
 /** The sky's colour: a warm near-black, never pure black. */
 export const SKY = '#0b0907';
@@ -484,17 +484,96 @@ export function mothership(
       z,
     );
   }
-  // The engines along the stern: dark bells with a hot glow inside.
-  const engines = ember ? 5 : 3;
-  for (let k = 0; k < engines; k++) {
-    const x = (k - (engines - 1) / 2) * (ember ? 16 : 26);
-    const bell = new THREE.Mesh(new THREE.CylinderGeometry(6, 8, 14, 16, 1, true), dark);
-    bell.rotation.x = Math.PI / 2;
-    bell.position.set(x, 0, -H - 6);
-    g.add(bell);
-    const s = glowSprite(glow, ember ? 40 : 54, 0.9);
-    s.position.set(x, 0, -H - 12);
-    g.add(s);
+  // The underside: an upside-down dagger, so from the side the hull reads as a long wedge, not a
+  // plank.
+  if (ember) {
+    put(
+      slab(
+        mirrored([
+          [3, H - 20],
+          [40, -50],
+          [40, -H + 4],
+        ]),
+        14,
+        hull,
+      ),
+      -16,
+    );
+  } else {
+    put(
+      slab(
+        mirrored([
+          [22, 10],
+          [44, -70],
+          [36, -H + 8],
+        ]),
+        18,
+        dark,
+      ),
+      -22,
+    );
+  }
+  // Trench lines: thin dark strips along both flanks, breaking up the plates.
+  for (const s of [-1, 1]) {
+    for (const [y, len] of [
+      [6, 1.3],
+      [-6, 1.0],
+      [-20, 0.8],
+    ] as const) {
+      const z0 = ember ? -H * 0.35 : -H * 0.45;
+      const half = ember ? 46 : 52;
+      box(1.4, 1.2, H * len, dark, s * (half + 1.5), y, z0 + (ember ? 10 : 0));
+    }
+  }
+  // Turrets: low domes with twin barrels along the top deck, turned this way and that.
+  const domeGeo = new THREE.SphereGeometry(5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  for (let k = 0; k < (ember ? 6 : 5); k++) {
+    const t = new THREE.Group();
+    t.add(new THREE.Mesh(domeGeo, hull));
+    for (const bx of [-1.6, 1.6]) {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 12, 6), dark);
+      barrel.rotation.x = Math.PI / 2 - 0.2;
+      barrel.position.set(bx, 2.6, 6);
+      t.add(barrel);
+    }
+    const z = (ember ? H * 0.45 : H * 0.15) - k * (ember ? 55 : 60);
+    const side = k % 2 ? 1 : -1;
+    const deckHalf = ember ? Math.max(8, 30 * (1 - Math.max(0, z + 50) / (H + 10))) : 22;
+    t.position.set(side * deckHalf * 0.7, ember ? 26 + (z < -50 ? 12 : 0) : 30, z);
+    t.rotation.y = side * 0.5 + k * 0.4;
+    g.add(t);
+  }
+  // Masts on the bridge, each with a slow red blink at its tip.
+  const bridgeZ = ember ? -H * 0.62 : -H * 0.55;
+  const bridgeTop = ember ? 72 : 56;
+  for (const [x, h] of [
+    [-6, 26],
+    [5, 18],
+  ] as const) {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, h, 6), dark);
+    mast.position.set(x + (ember ? 0 : 14), bridgeTop + h / 2, bridgeZ);
+    g.add(mast);
+    const tip = glowSprite('#ff3a20', 8, 0.9);
+    tip.position.set(x + (ember ? 0 : 14), bridgeTop + h, bridgeZ);
+    tip.userData.blink = true;
+    g.add(tip);
+  }
+  // The engine bank on the stern: a dark block holding rows of bells with a hot glow inside.
+  const rows = ember ? 2 : 1;
+  const perRow = ember ? 5 : 3;
+  box(ember ? 88 : 86, ember ? 34 : 26, 10, dark, 0, -2, -H - 2);
+  for (let row = 0; row < rows; row++) {
+    for (let k = 0; k < perRow; k++) {
+      const x = (k - (perRow - 1) / 2) * (ember ? 16 : 26);
+      const y = rows > 1 ? (row ? -9 : 7) : -2;
+      const bell = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 7.5, 14, 16, 1, true), dark);
+      bell.rotation.x = Math.PI / 2;
+      bell.position.set(x, y, -H - 12);
+      g.add(bell);
+      const s = glowSprite(glow, ember ? 30 : 54, 0.85);
+      s.position.set(x, y, -H - 18);
+      g.add(s);
+    }
   }
   // A handful of small lights along the flanks (few: atmosphere over lights).
   const lamp = new THREE.MeshBasicMaterial({
@@ -704,4 +783,70 @@ export function turnPortal(g: THREE.Group, t: number) {
       c.rotation.y = a;
     }
   }
+}
+
+/* ── Hoops and mines ───────────────────────────────────────── */
+
+/**
+ * A hoop of the chain above the field: a thin warm-metal ring with four small lamps, and a glow
+ * ring that lights when you fly through (userData.glow, opacity set by the scene).
+ */
+export function hoop(r = HOOP_RADIUS): THREE.Group {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({
+    color: 0x8a7458,
+    metalness: 0.85,
+    roughness: 0.35,
+  });
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.7, 8, 48), metal));
+  const lamp = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#ffb070').multiplyScalar(1.5),
+    toneMapped: false,
+  });
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2;
+    const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), lamp);
+    l.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+    g.add(l);
+  }
+  const glow = new THREE.Mesh(
+    new THREE.TorusGeometry(r, 2.2, 8, 48),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ff9a50').multiplyScalar(1.6),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  glow.userData.glow = true;
+  g.add(glow);
+  return g;
+}
+
+/** A mine: a dark ball with short spikes all round and one red blink (userData.blink). */
+export function mine(): THREE.Group {
+  const g = new THREE.Group();
+  const dark = new THREE.MeshStandardMaterial({ color: 0x3a3430, metalness: 0.7, roughness: 0.5 });
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(MINE_RADIUS, 14, 10), dark));
+  const spike = new THREE.ConeGeometry(0.35, 1.4, 6);
+  for (const d of [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ] as const) {
+    const m = new THREE.Mesh(spike, dark);
+    const dir = new THREE.Vector3(...d);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    m.position.copy(dir.multiplyScalar(MINE_RADIUS + 0.5));
+    g.add(m);
+  }
+  const blink = glowSprite('#ff3020', 5, 0.95);
+  blink.userData.blink = true;
+  g.add(blink);
+  return g;
 }

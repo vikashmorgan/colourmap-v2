@@ -8,6 +8,7 @@ const { made, FakeScene } = vi.hoisted(() => {
     battle = { lockOn: true, phase: 'fight' };
     onStatus: (s: unknown) => void = () => {};
     onMark: (m: unknown) => void = () => {};
+    onEvent: (e: unknown) => void = () => {};
     opts: unknown;
     reset = vi.fn();
     resize = vi.fn();
@@ -174,6 +175,20 @@ describe('Space', () => {
     expect(screen.getByText('430 m')).toBeDefined();
     act(() => made[0].onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0 }));
     expect(mark.style.display).toBe('none');
+  });
+
+  it('shows a short note when you warp, take a hoop or meet a mine, then lets it fade', () => {
+    vi.useFakeTimers();
+    render(<SpaceFlight />);
+    act(() => made[0].onEvent({ type: 'warp', from: [0, 0, 0], to: [1, 1, 1] }));
+    expect(screen.getByTestId('space-note').textContent).toBe('Through the portal');
+    act(() => made[0].onEvent({ type: 'mine', pos: [0, 0, 0], you: true }));
+    expect(screen.getByTestId('space-note').textContent).toContain('Mine hit');
+    act(() => made[0].onEvent({ type: 'bump', pos: [0, 0, 0] }));
+    expect(screen.getByTestId('space-note').textContent).toContain('Mine hit');
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.queryByTestId('space-note')).toBeNull();
+    vi.useRealTimers();
   });
 
   it('offers Fly again when the battle is over', () => {

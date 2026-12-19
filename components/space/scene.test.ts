@@ -20,7 +20,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { IDLE_PAD, playerOf } from '@/lib/art/space';
+import { type BattleEvent, faceOf, IDLE_PAD, PORTAL_A, PORTAL_B, playerOf } from '@/lib/art/space';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import {
   CHASE,
@@ -88,6 +88,57 @@ describe('the space scene', () => {
     scene.setLockOn(false);
     scene.frame(1 / 60);
     expect(marks.at(-1)?.visible).toBe(false);
+    scene.dispose();
+  });
+
+  it('warps you through the portal, widening the view for a moment, and says so', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const b = scene.battle;
+    b.mines = [];
+    const you = playerOf(b);
+    you.yaw = PORTAL_A.yaw;
+    you.pitch = 0;
+    const f = faceOf(PORTAL_A.yaw);
+    you.pos = [PORTAL_A.pos[0] - f[0] * 2, PORTAL_A.pos[1], PORTAL_A.pos[2] - f[2] * 2];
+    scene.frame(1 / 30);
+    expect(events.map((e) => e.type)).toContain('warp');
+    const cam = (scene as unknown as { camera: { fov: number } }).camera;
+    const wide = cam.fov;
+    expect(wide).toBeGreaterThan(fovFor(400, 800) + 10);
+    expect(Math.hypot(...you.pos.map((v, i) => v - PORTAL_B.pos[i]))).toBeLessThan(60);
+    run(scene, 2);
+    expect(cam.fov).toBeLessThan(wide);
+    scene.dispose();
+  });
+
+  it('passes hoop and mine moments on, and draws the mines where the rules put them', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const b = scene.battle;
+    const you = playerOf(b);
+    b.mines[0].pos = [you.pos[0], you.pos[1], you.pos[2] + 3];
+    const h = b.hoops[0];
+    const f = faceOf(h.yaw);
+    b.mines.slice(1).forEach((m) => {
+      m.pos = [9000, 0, 9000];
+      m.home = [9000, 0, 9000];
+    });
+    scene.frame(1 / 30);
+    expect(events.some((e) => e.type === 'mine')).toBe(true);
+    you.alive = true;
+    you.hp = 50;
+    you.yaw = h.yaw;
+    you.pitch = 0;
+    you.pos = [h.pos[0] - f[0] * 2, h.pos[1], h.pos[2] - f[2] * 2];
+    scene.frame(1 / 30);
+    expect(events.some((e) => e.type === 'hoop')).toBe(true);
+    const views = (scene as unknown as { mines: { position: { z: number }; visible: boolean }[] })
+      .mines;
+    expect(views[0].visible).toBe(false);
+    expect(views[1].position.z).toBeCloseTo(9000);
     scene.dispose();
   });
 

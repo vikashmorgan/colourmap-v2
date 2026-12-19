@@ -20,7 +20,9 @@ vision (travel in your spaceship) as a first playable battle.
   faint warm haze. No neon. Monochrome and atmospheric (his taste: few lights, no noise).
 - **Two motherships** face each other about 1.8 km apart: yours, the **Ember** carrier (long
   chrome spine, stacked decks, a bridge tower, a row of warm red engines), and the **Raider**
-  dreadnought (dark, hook-prowed, rust-streaked, orange engines). Each fires slow heavy bolts at
+  dreadnought (dark, hook-prowed, rust-streaked, orange engines). They are not plain boxes: each
+  has a long dagger keel under it, trench lines along the hull, turret domes with twin barrels,
+  masts with slow red tip lights and a stern engine bank with rows of engine bells. Each fires slow heavy bolts at
   enemy fighters that come close. Each launches its fighters again a few seconds after they fall.
 - **An asteroid field** runs across the middle between them, with a few big rocks to hide behind.
 - **Satellites** drift with dark solar panels and one slow red blink each; one **space station**
@@ -28,12 +30,20 @@ vision (travel in your spaceship) as a first playable battle.
 - **Jupiter** (asked 2026-12-19: "you can just do Jupiter as the first planet in the distance"):
   big and far off ahead of your start, banded cream, ochre and rust with its red spot, lit from
   the sun's side so part of it stays in shadow.
-- **A portal** (asked 2026-12-19: "a few portals with a few like mechanic stuff around them, with a
-  few cool like … satellite-ish vibes around it"): a big dark-metal ring off to one side of the
-  field, held by four clamps with pistons and small lamps, a slow warm swirl inside, three small
-  satellites circling it. For now it is scenery; flying through it to another place comes later.
+- **Two portals** (asked 2026-12-19: "a few portals with a few like mechanic stuff around them, with a
+  few cool like … satellite-ish vibes around it"): big dark-metal rings, each held by four clamps
+  with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
+  sits off to the side of the field, the other far out past the Raider dreadnought. They are
+  linked (asked 2026-12-19, "Develop space game", with flying through the portal): fly through
+  one and you come out of the other, 40 m past it, facing away from it, with a quick wide-angle
+  rush and a flash at both ends. A portal will not take you back for 3 seconds. Only you warp;
+  rocks are kept clear of both.
+- **A chain of six hoops** high above the battle (about 380 m up), curving from your carrier's
+  side toward the pirates: thin metal rings with four small lamps. Fly through one and it lights
+  up warm, mends 10 hull and gives you a 2.5 second burst of speed. A short way to play with
+  height between fights.
 - **The battle**: six Ember fighters (one of each kind) fly with you against seven pirate
-  gunships and six Sputniks. Every fighter
+  gunships, six Sputniks and a dozen **mines**. Every fighter
   picks the nearest enemy, chases it and fires when it is lined up, and steers round rocks.
 - **You** fly your Garage ship (its frame and parts) in chrome with warm red fire.
 
@@ -63,6 +73,11 @@ satellite vibe"): small polished balls with four long swept-back antennas, drift
 near the rocks. They are on the pirates' side, slow, and they come at you and fire a weak bolt
 now and then. Easy to down, worth one point each like a gunship.
 
+**Mines**: dark spiked balls with a red light, scattered through the field. A mine sits still
+until you come within 170 m, then drifts toward you (its light blinks faster). If it reaches you
+(9 m) it goes off and costs 25 hull. Shoot it first and it goes off harmlessly. A spent mine comes
+back home after 20 seconds. Only you set them off.
+
 ## Playing
 
 - The ship always flies forward. **Steer**: arrow keys or WASD (up and down pitch, left and right
@@ -83,6 +98,8 @@ now and then. Easy to down, worth one point each like a gunship.
 - Rocks hurt: hitting one bounces you off and costs hull.
 - Your hull is 100 and mends 4 a second once 3 seconds pass without a hit. At most three pirates
   chase you at once. When it is gone you are down; **Fly again** starts the battle over.
+- A short note shows under the top panel for a moment when you go through a portal, take a hoop
+  ("Hoop 2: +10 hull, burst") or meet a mine ("Mine hit: -25 hull", or "Mine cleared" when shot).
 - Pirates downed count up top. When the Raider dreadnought's hull is gone, the battle is won.
 
 ## Phone
