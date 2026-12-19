@@ -10,10 +10,17 @@
  */
 
 import Link from 'next/link';
-import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
-import { eventNote, PLAYER_HP } from '@/lib/art/space';
+import { type BattleEvent, eventNote, PLAYER_HP, weaponName } from '@/lib/art/space';
 import {
   moveCategory,
   moveOption,
@@ -44,7 +51,21 @@ const START: SpaceStatus = {
   pirates: 0,
   ember: 1,
   raider: 1,
+  weapon: 'lasers',
+  chasers: 0,
 };
+
+/** Two taps of the same turn key within this many ms make a barrel roll. */
+export const DOUBLE_TAP_MS = 260;
+
+/** How a note looks: a plain line, a kill streak, or a warning. */
+export type NoteTone = 'plain' | 'streak' | 'warn';
+export const toneOf = (e: BattleEvent): NoteTone =>
+  e.type === 'streak'
+    ? 'streak'
+    : e.type === 'chased' || (e.type === 'mine' && e.you)
+      ? 'warn'
+      : 'plain';
 
 /** The thumb's offset from where it went down, as a stick: -1..1 each way (up is +climb). */
 export function stickOf(dx: number, dy: number, reach = STICK_REACH) {
@@ -105,6 +126,7 @@ export default function SpaceFlight() {
   const markRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<SpaceScene | null>(null);
   const held = useRef(new Set<string>());
+  const lastTap = useRef({ key: '', at: 0 });
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [status, setStatus] = useState<SpaceStatus>(START);
@@ -115,7 +137,7 @@ export default function SpaceFlight() {
   });
   const [touch, setTouch] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [note, setNote] = useState<{ text: string; n: number } | null>(null);
+  const [note, setNote] = useState<{ text: string; n: number; tone: NoteTone } | null>(null);
   const clearNote = useCallback(() => setNote(null), []);
   /** The design space: open or not, the category shown, and the design. */
   const [designing, setDesigning] = useState(false);
@@ -146,7 +168,7 @@ export default function SpaceFlight() {
     let notes = 0;
     scene.onEvent = (e) => {
       const text = eventNote(e);
-      if (text) setNote({ text, n: ++notes });
+      if (text) setNote({ text, n: ++notes, tone: toneOf(e) });
     };
     let lastName = '';
     let lastRange = -1;
@@ -217,6 +239,14 @@ export default function SpaceFlight() {
         s.setLockOn(!s.battle.lockOn);
         return;
       }
+      if (e.code === 'KeyR') {
+        rollRef.current();
+        return;
+      }
+      if (e.code === 'KeyQ') {
+        s.nextWeapon();
+        return;
+      }
       if ((e.code === 'Enter' || e.code === 'Backspace') && s.battle.phase !== 'fight') {
         s.reset();
         return;
@@ -224,6 +254,15 @@ export default function SpaceFlight() {
       const k = KEYS[e.code];
       if (!k) return;
       e.preventDefault();
+      // A quick double tap left or right rolls that way.
+      if ((k === 'left' || k === 'right') && !e.repeat) {
+        const now = performance.now();
+        const last = lastTap.current;
+        if (last.key === k && now - last.at < DOUBLE_TAP_MS) {
+          s.roll(k === 'right' ? 1 : -1);
+          lastTap.current = { key: '', at: 0 };
+        } else lastTap.current = { key: k, at: now };
+      }
       held.current.add(k);
       apply();
     };
@@ -263,6 +302,8 @@ export default function SpaceFlight() {
     }
   };
 
+  const rollRef = useRef(() => {});
+  const lastRoll = useRef(-1);
   const designMoveRef = useRef(designMove);
   designMoveRef.current = designMove;
   const openDesignRef = useRef(openDesign);
@@ -297,6 +338,15 @@ export default function SpaceFlight() {
   const hold = (key: 'fire' | 'boost', on: boolean) => {
     if (sceneRef.current) sceneRef.current.pad[key] = on;
   };
+  /** The Roll button and R: the way you are steering, else the other way from last time. */
+  const roll = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    const dir = s.pad.turn > 0.1 ? 1 : s.pad.turn < -0.1 ? -1 : -lastRoll.current;
+    if (s.roll(dir)) lastRoll.current = dir;
+  };
+  rollRef.current = roll;
+
   const holdProps = (key: 'fire' | 'boost') => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -380,7 +430,7 @@ export default function SpaceFlight() {
         </div>
       )}
 
-      {note && <Note key={note.n} text={note.text} onDone={clearNote} />}
+      {note && <Note key={note.n} text={note.text} tone={note.tone} onDone={clearNote} />}
 
       {/* The lock marker over the locked pirate (moved by the scene each frame). */}
       <div
@@ -512,8 +562,8 @@ export default function SpaceFlight() {
             pointerEvents: 'none',
           }}
         >
-          Arrows or WASD steer · Space fire · Shift boost · L lock on or off · Tab next target · E
-          design
+          Arrows or WASD steer · Space fire · Shift boost · L lock on or off · Tab next target · R
+          roll (or tap a turn twice) · Q switch gun · E design
         </p>
       )}
 
@@ -552,14 +602,31 @@ export default function SpaceFlight() {
                 Next target
               </button>
             )}
+            <button
+              type="button"
+              aria-label={`Gun: ${weaponName(status.weapon)}, switch`}
+              onClick={() => sceneRef.current?.nextWeapon()}
+              style={{ ...pill, padding: '6px 14px', fontSize: 13 }}
+            >
+              {weaponName(status.weapon)}
+            </button>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-              <button
-                type="button"
-                {...holdProps('boost')}
-                style={{ ...pill, width: 64, height: 64, fontSize: 13 }}
-              >
-                Boost
-              </button>
+              <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={roll}
+                  style={{ ...pill, width: 56, height: 56, fontSize: 13 }}
+                >
+                  Roll
+                </button>
+                <button
+                  type="button"
+                  {...holdProps('boost')}
+                  style={{ ...pill, width: 64, height: 64, fontSize: 13 }}
+                >
+                  Boost
+                </button>
+              </div>
               <button
                 type="button"
                 {...holdProps('fire')}
@@ -725,7 +792,21 @@ function DesignBar({
 const NOTE_MS = 1800;
 
 /** A short line under the top panel when you warp, take a hoop or meet a mine. */
-function Note({ text, onDone }: { text: string; onDone: () => void }) {
+function Note({ text, tone, onDone }: { text: string; tone: NoteTone; onDone: () => void }) {
+  const toned: CSSProperties =
+    tone === 'streak'
+      ? {
+          background: 'transparent',
+          border: 'none',
+          color: '#F0C890',
+          fontSize: 32,
+          fontStyle: 'italic',
+          letterSpacing: 2,
+          textShadow: '0 0 16px rgba(255,140,60,0.55)',
+        }
+      : tone === 'warn'
+        ? { border: `1px solid ${RED}` }
+        : {};
   useEffect(() => {
     const t = window.setTimeout(onDone, NOTE_MS);
     return () => window.clearTimeout(t);
@@ -733,6 +814,7 @@ function Note({ text, onDone }: { text: string; onDone: () => void }) {
   return (
     <div
       data-testid="space-note"
+      data-tone={tone}
       role="status"
       style={{
         position: 'absolute',
@@ -749,6 +831,7 @@ function Note({ text, onDone }: { text: string; onDone: () => void }) {
         letterSpacing: 1,
         pointerEvents: 'none',
         whiteSpace: 'nowrap',
+        ...toned,
       }}
     >
       {text}

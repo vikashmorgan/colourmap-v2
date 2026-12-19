@@ -65,8 +65,16 @@ Every Ember ship is **chrome** with **warm red fire** (the Blaze fire):
 - **Cross**: the Classic with four thin wings open in an X, a cannon at each wing tip.
 
 The pirates (reference he sent: a heavy grey gunship with four glowing engine pods) are a
-**Raider** gunship: a blocky dark-metal hull, a low cockpit slot and four round engine pods glowing
-hot yellow-orange.
+**Raider** gunship: a dark arrow-shaped hull pointed forward, a raised spine, a rust-streaked
+armour plate, a dark canopy with a thin warm slit, twin cannons under the nose, and four engine
+pods on short arms (two high, two low) glowing hot yellow-orange. (Round 3, asked 2026-12-19:
+"improve again the game … for the spaceships"; it was a plain block before.)
+
+**Every fighter, round 3**: each Ember ship has two small running lights at its widest points
+(warm left, red right) that blink together. Every fighter leaves a thin fading engine trail (warm
+for your side, orange-gold for the pirates, dim red for Sputniks) that stays a few pixels wide far
+away so dogfights read on a phone. A fighter under 40% hull trails dark smoke. A downed fighter
+throws tumbling metal pieces; a downed mothership throws big ones.
 
 **Sputniks** (asked 2026-12-19: "little balls, like satellite balls. Having that old school Russian
 satellite vibe"): small polished balls with four long swept-back antennas, drifting in loose packs
@@ -83,8 +91,18 @@ back home after 20 seconds. Only you set them off.
 - The ship always flies forward. **Steer**: arrow keys or WASD (up and down pitch, left and right
   turn); on a phone, drag anywhere on the left of the screen (a thumb stick appears where you
   touch). Pitch stops short of straight up or down.
-- **Fire**: Space, or hold the Fire button. Twin bolts from the nose.
-- **Boost**: Shift, or hold the Boost button.
+- **Fire**: Space, or hold the Fire button.
+- **Guns** (asked 2026-12-19: "different types of attacks … different categories that I can
+  activate"): **Q** or the gun button (it shows the gun's name) switches between:
+  - **Lasers** (the default): twin bolts from the nose, quick.
+  - **Missiles**: one slow missile a second that homes on your lock and hits hard (45); with
+    lock-on off it flies straight. Missiles leave a line of smoke.
+  - **Scatter**: a short fan of five pellets, good up close, gone after under a second.
+- **Boost**: Shift, or hold the Boost button. Thin warm streaks rush past you while you boost.
+- **Barrel roll** (asked 2026-12-19: "ability to barrel rolls"): **R**, the Roll button, or a quick
+  double tap of left or right. Your ship spins a full turn in 0.6 seconds and slides about 15 m to
+  that side; bolts slip past you while it spins. It rolls the way you are steering (else the other
+  way from last time) and is ready again 1.6 seconds after it starts.
 - **Lock-on** (2026-12-19: "the ability to lock on the target or not, maybe that's one of the key
   elements"): it can be on or off (the Lock button, or **L**; on by default). When on, the
   nearest pirate ahead of you (inside a 35° cone, under 900 m) is locked by itself. A red diamond marks it with its name, **HOSTILE**, its distance and its hull; it stays inside
@@ -100,12 +118,21 @@ back home after 20 seconds. Only you set them off.
   chase you at once. When it is gone you are down; **Fly again** starts the battle over.
 - A short note shows under the top panel for a moment when you go through a portal, take a hoop
   ("Hoop 2: +10 hull, burst") or meet a mine ("Mine hit: -25 hull", or "Mine cleared" when shot).
+- **Kill streak** (asked 2026-12-19: "a thing that writes … but it has to be aesthetic … you've just
+  killed 4 enemies"): pirates you down less than 5 seconds apart make a streak; from the second one
+  a large warm italic line shows for a moment ("4 in a row"), with no box.
+- **Being chased** (asked 2026-12-19: "you start being chased"): when two or more pirates within
+  450 m are on your tail, a note with a red outline says so ("3 on your tail"), at most once every
+  10 seconds.
+- **Repair** (asked 2026-12-19: "places where you have to go to get life back"): the space station
+  sits in a soft warm glow 110 m round; inside it your hull mends 30 a second ("Repairing at the
+  station").
 - Pirates downed count up top. When the Raider dreadnought's hull is gone, the battle is won.
 
 ## Phone
 
 He plays on Android in portrait. The panel is small along the top; Fire (big) and Boost sit
-bottom right with Lock and Next target above them; the left 58% of the screen is
+bottom right, Roll just above Boost, and Lock, Next target and the gun button above them; the left 58% of the screen is
 the stick (it starts below the panel). The game covers the site's bars like the Arena does. The
 camera is wider in portrait (74° tall) than in landscape (60°) so you still see the fight.
 
@@ -136,3 +163,32 @@ device (`drive.space.design`).
 
 Your Garage ship flies your Garage frame and parts in chrome; every other choice is the ship as
 shown.
+
+## Next (round 4, asked 2026-12-19)
+
+- Much bigger, cooler motherships with turrets that fire; much better space stations.
+- A **team radio**: a message box where robot characters talk, each in their own colour: the
+  Commander, one or two wingmen, and the base operator at the station who runs the battle.
+- **Mission steps**: the Raider mothership sits behind a shield. Destroy its three shield stations,
+  then its turrets, then its core. Fly too close too early and the Commander says to take out the
+  three shield stations first. Sometimes the radio calls that they are attacking your mothership
+  and you turn back to defend it ("a bit like flag fights").
+- Choose your ship in a small menu before you fly.
+- A **Nova Core** station with a fire energy centre, and factories on a comet.
+- **Ship parts that break** (asked 2026-12-19): lose an engine and you fly slower, lose a wing
+  part and you cannot roll; the Commander tells you on the radio what you lost, and you fly back to
+  your mothership to repair.
+- **The hangar** (asked 2026-12-19: "a garage in the spaceship that you can go inside with a cool
+  tunnel with a warm orange neon lights"): fly through a warm orange tunnel into your mothership's
+  inner hangar, a walkable garage where robots build round your ship, your ship collection stands
+  around and you change ships. The game begins there, like the Arena but with the robots.
+
+## Later (a plan only, not to build yet)
+
+Asked 2026-12-19: "Maybe later we'll do a menu with different planets … a solar system … each has
+like a different kind of like station in the sky above. And then you can go down and like attack
+the cities with their turrets … attack and conquer them."
+
+- A solar system menu: pick a planet to fly to.
+- Each planet has its own station in the sky above it.
+- You can dive into a planet's atmosphere and attack its cities and their turrets, to conquer them.

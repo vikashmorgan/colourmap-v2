@@ -20,7 +20,15 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { type BattleEvent, faceOf, IDLE_PAD, PORTAL_A, PORTAL_B, playerOf } from '@/lib/art/space';
+import {
+  type BattleEvent,
+  faceOf,
+  IDLE_PAD,
+  PORTAL_A,
+  PORTAL_B,
+  playerOf,
+  REPAIR_AT,
+} from '@/lib/art/space';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import {
   CHASE,
@@ -139,6 +147,55 @@ describe('the space scene', () => {
       .mines;
     expect(views[0].visible).toBe(false);
     expect(views[1].position.z).toBeCloseTo(9000);
+    scene.dispose();
+  });
+
+  it('rolls your ship a full turn, switches guns and reports both', () => {
+    const { scene, statuses } = make();
+    expect(scene.roll(1)).toBe(true);
+    expect(scene.roll(-1)).toBe(false);
+    run(scene, 0.3);
+    const view = (
+      scene as unknown as { views: Map<number, { group: { rotation: { z: number } } }> }
+    ).views;
+    expect(Math.abs(view.get(playerOf(scene.battle).id)?.group.rotation.z ?? 0)).toBeGreaterThan(1);
+    expect(scene.nextWeapon()).toBe('missiles');
+    expect(statuses.at(-1)?.weapon).toBe('missiles');
+    scene.pad = { ...IDLE_PAD, fire: true };
+    playerOf(scene.battle).cool = 0;
+    run(scene, 0.2);
+    const missiles = (scene as unknown as { missiles: { count: number } }).missiles;
+    expect(missiles.count).toBeGreaterThan(0);
+    scene.dispose();
+  });
+
+  it('throws debris when a fighter is downed and passes streaks, chases and repairs on', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const b = scene.battle;
+    const p = b.crafts.find((c) => c.side === 'raider') as (typeof b.crafts)[number];
+    p.hp = 1;
+    p.pos = [0, 0, 0];
+    b.bolts.push({
+      pos: [0, 0, -5],
+      vel: [0, 0, 300],
+      side: 'ember',
+      life: 1,
+      dmg: 5,
+      heavy: false,
+      mine: true,
+    });
+    scene.frame(1 / 30);
+    const debris = (scene as unknown as { debris: { live: number } }).debris;
+    expect(debris.live).toBeGreaterThan(0);
+    const you = playerOf(b);
+    you.hp = 20;
+    you.pos = [...REPAIR_AT];
+    scene.frame(1 / 30);
+    expect(events.some((e) => e.type === 'repair')).toBe(true);
+    scene.reset();
+    expect(debris.live).toBe(0);
     scene.dispose();
   });
 

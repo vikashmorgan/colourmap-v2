@@ -29,11 +29,13 @@ import {
   MINE_DMG,
   MINE_FUSE,
   MINE_SENSE,
+  MISSILE_DMG,
   makeHoops,
   makeMines,
   makeRocks,
   newBattle,
   nextLock,
+  nextWeapon,
   offNose,
   PLAYER_HP,
   PORTAL_A,
@@ -45,17 +47,28 @@ import {
   playerAim,
   playerOf,
   REGEN_AFTER,
+  REPAIR_AT,
+  REPAIR_RADIUS,
   RESPAWN,
   ROCK_COUNTS,
+  ROLL_COOL,
+  ROLL_TIME,
+  rightOf,
   rng,
   rockAhead,
+  rollTurn,
+  SCATTER_PELLETS,
   SPUTNIKS,
+  STREAK_GAP,
   segmentHits,
   setLockOn,
+  startRoll,
   step,
   type Vec3,
   WARP_COOL,
   WARP_OUT,
+  WEAPONS,
+  weaponName,
   wrapAngle,
 } from './space';
 
@@ -582,5 +595,190 @@ describe('portals, hoops and mines', () => {
     expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: true })).toContain(`${MINE_DMG}`);
     expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: false })).toBe('Mine cleared');
     expect(eventNote({ type: 'bump', pos: [0, 0, 0] })).toBeNull();
+  });
+});
+
+describe('barrel roll', () => {
+  it('slides you to the side you roll, spins you a full turn, then cools down', () => {
+    const b = clear();
+    const you = playerOf(b);
+    expect(rightOf(0)).toEqual([-1, 0, 0]);
+    expect(startRoll(b, 1)).toBe(true);
+    expect(rollTurn(b)).toBe(0);
+    step(b, IDLE_PAD, ROLL_TIME / 2);
+    expect(you.pos[0]).toBeLessThan(-5);
+    expect(Math.abs(rollTurn(b))).toBeCloseTo(Math.PI, 0);
+    expect(startRoll(b, -1)).toBe(false);
+    step(b, IDLE_PAD, ROLL_TIME / 2 + 0.01);
+    expect(rollTurn(b)).toBe(0);
+    step(b, IDLE_PAD, ROLL_COOL);
+    expect(startRoll(b, -1)).toBe(true);
+    step(b, IDLE_PAD, 0.1);
+    expect(you.pos[0]).toBeGreaterThan(-30);
+  });
+
+  it('lets bolts slip past you mid-roll', () => {
+    const b = clear();
+    const you = playerOf(b);
+    const bolt = () =>
+      b.bolts.push({
+        pos: [0, 0, 30],
+        vel: [0, 0, -400],
+        side: 'raider',
+        life: 1,
+        dmg: 10,
+        heavy: false,
+        mine: false,
+      });
+    startRoll(b, 1);
+    bolt();
+    you.pos = [0, 0, 0];
+    step(b, IDLE_PAD, 0.001);
+    you.pos = [0, 0, 0];
+    step(b, IDLE_PAD, 0.1);
+    expect(you.hp).toBe(PLAYER_HP);
+    const c = clear();
+    c.bolts.push({
+      pos: [0, 0, 30],
+      vel: [0, 0, -400],
+      side: 'raider',
+      life: 1,
+      dmg: 10,
+      heavy: false,
+      mine: false,
+    });
+    step(c, IDLE_PAD, 0.1);
+    expect(playerOf(c).hp).toBeLessThan(PLAYER_HP);
+  });
+
+  it('will not roll when you are down', () => {
+    const b = clear();
+    playerOf(b).alive = false;
+    expect(startRoll(b, 1)).toBe(false);
+  });
+});
+
+describe('guns', () => {
+  it('starts on lasers and cycles lasers, missiles, scatter', () => {
+    const b = clear();
+    expect(b.weapon).toBe('lasers');
+    expect(WEAPONS.map((w) => w.id)).toEqual(['lasers', 'missiles', 'scatter']);
+    expect(nextWeapon(b)).toBe('missiles');
+    expect(nextWeapon(b)).toBe('scatter');
+    expect(nextWeapon(b)).toBe('lasers');
+    expect(weaponName('scatter')).toBe('Scatter');
+  });
+
+  it('fires one missile that homes on your lock and hits hard', () => {
+    const b = clear();
+    b.weapon = 'missiles';
+    playerOf(b).cool = 0;
+    const p = pirate(b);
+    p.pos = [60, 0, 200];
+    p.speed = 0;
+    p.yaw = 0;
+    b.lock = p.id;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    const missiles = b.bolts.filter((x) => x.look === 'missiles');
+    expect(missiles).toHaveLength(1);
+    expect(missiles[0].seek).toBe(p.id);
+    const hp = p.hp;
+    for (let i = 0; i < 180 && p.hp === hp; i++) {
+      b.lock = p.id;
+      step(b, IDLE_PAD, 1 / 60);
+    }
+    expect(hp - p.hp).toBeGreaterThanOrEqual(Math.min(hp, MISSILE_DMG));
+  });
+
+  it('sends missiles straight with lock-on off', () => {
+    const b = clear();
+    b.weapon = 'missiles';
+    playerOf(b).cool = 0;
+    b.lockOn = false;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    expect(b.bolts[0].seek).toBeNull();
+  });
+
+  it('fires a short fan of scatter pellets', () => {
+    const b = clear();
+    b.weapon = 'scatter';
+    playerOf(b).cool = 0;
+    b.lock = null;
+    b.lockOn = false;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    const pellets = b.bolts.filter((x) => x.look === 'scatter');
+    expect(pellets).toHaveLength(SCATTER_PELLETS);
+    const xs = pellets.map((x) => x.vel[0]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(40);
+    expect(Math.max(...pellets.map((x) => x.life))).toBeLessThan(1);
+  });
+});
+
+describe('streaks, chases and repairs', () => {
+  const down = (b: Battle, kind: Craft['kind'] = 'sputnik') => {
+    const p = b.crafts.find((c) => c.side === 'raider' && c.kind === kind && c.alive) as Craft;
+    p.pos = [0, 0, 60];
+    p.hp = 1;
+    b.bolts.push({
+      pos: [0, 0, 50],
+      vel: [0, 0, 300],
+      side: 'ember',
+      life: 1,
+      dmg: 5,
+      heavy: false,
+      mine: true,
+    });
+    step(b, IDLE_PAD, 1 / 30);
+    return b.events;
+  };
+
+  it('counts kills in a row and calls out the streak', () => {
+    const b = clear();
+    down(b);
+    expect(b.streak).toBe(1);
+    const ev = down(b);
+    expect(ev).toContainEqual({ type: 'streak', count: 2 });
+    step(b, IDLE_PAD, STREAK_GAP + 0.1);
+    expect(b.streak).toBe(0);
+    down(b);
+    expect(b.streak).toBe(1);
+    expect(eventNote({ type: 'streak', count: 4 })).toBe('4 in a row');
+  });
+
+  it('warns once when a pack gets on your tail', () => {
+    const b = clear();
+    const you = playerOf(b);
+    const pack = b.crafts.filter((c) => c.side === 'raider' && c.kind === 'gunship').slice(0, 3);
+    pack.forEach((c, i) => {
+      c.pos = [i * 10, 0, -60];
+      c.yaw = 0;
+      c.target = you.id;
+    });
+    let warned = 0;
+    for (let i = 0; i < 30; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      warned += b.events.filter((e) => e.type === 'chased').length;
+    }
+    expect(b.chasers).toBeGreaterThanOrEqual(2);
+    expect(warned).toBe(1);
+    expect(eventNote({ type: 'chased', count: 3 })).toBe('3 on your tail');
+  });
+
+  it('mends you fast inside the station’s repair field, and says so once', () => {
+    const b = clear();
+    const you = playerOf(b);
+    you.pos = [...REPAIR_AT];
+    you.speed = 0;
+    you.hp = 40;
+    step(b, IDLE_PAD, 0.5);
+    expect(you.hp).toBeGreaterThan(50);
+    expect(b.events).toContainEqual({ type: 'repair' });
+    you.pos = [...REPAIR_AT];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.events.some((e) => e.type === 'repair')).toBe(false);
+    you.pos = [REPAIR_AT[0] + REPAIR_RADIUS + 50, REPAIR_AT[1], REPAIR_AT[2]];
+    step(b, IDLE_PAD, 0.1);
+    expect(b.repairing).toBe(false);
+    expect(eventNote({ type: 'repair' })).toContain('Repairing');
   });
 });

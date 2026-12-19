@@ -22,19 +22,26 @@ import {
   MINE_SENSE,
   newBattle,
   nextLock,
+  nextWeapon,
   type Pad,
   type Phase,
   PORTAL_A,
   playerOf,
+  REPAIR_AT,
+  REPAIR_RADIUS,
+  rollTurn,
   setLockOn,
+  startRoll,
   step,
   type Vec3,
+  type WeaponId,
 } from '@/lib/art/space';
 import {
   DEFAULT_SPACE_DESIGN,
   type SpaceCategoryId,
   type SpaceDesign,
 } from '@/lib/art/space-design';
+import { Debris, Smoke, Streaks, Trails } from './effects';
 import { buildFighter, type FighterView } from './fighters';
 import {
   farSun,
@@ -65,6 +72,9 @@ export interface SpaceStatus {
   /** The two motherships' hulls, 0..1. */
   ember: number;
   raider: number;
+  /** Your gun, and how many pirates are on your tail. */
+  weapon: WeaponId;
+  chasers: number;
 }
 
 export interface LockMark {
@@ -85,7 +95,8 @@ export const SATELLITES: Vec3[] = [
   [-300, 240, 520],
   [120, -220, 60],
 ];
-export const STATION_AT: Vec3 = [-1050, 260, 120];
+/** The station sits in its own repair field (lib/art/space.ts REPAIR_AT). */
+export const STATION_AT: Vec3 = REPAIR_AT;
 /** The portal, off to one side of the field, facing across the battle. */
 export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 /** The Warm haze sky's colour: a deep sepia. */
@@ -99,6 +110,7 @@ export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
 
 const BOLT_POOL = 240;
 const BOOM_POOL = 48;
+const MISSILE_POOL = 40;
 
 interface Boom {
   sprites: THREE.Sprite[];
@@ -137,6 +149,12 @@ export class SpaceScene {
   private showing: SpaceCategoryId | null = null;
   private bolts: [THREE.InstancedMesh, THREE.InstancedMesh];
   private booms: Boom[] = [];
+  private trails = new Trails();
+  private smoke = new Smoke();
+  private debris: Debris;
+  private streaks = new Streaks();
+  private missiles: THREE.InstancedMesh;
+  private repairGlow: THREE.Sprite;
   private raf = 0;
   private last = 0;
   private t = 0;
@@ -221,6 +239,24 @@ export class SpaceScene {
       }
       this.booms.push({ sprites, age: 1, life: 1, size: 1 });
     }
+
+    this.debris = new Debris(this.env);
+    this.scene.add(this.trails.group, this.smoke.group, this.debris.mesh, this.streaks.mesh);
+    this.missiles = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.18, 0.28, 2.6, 8).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#ffe0a8').multiplyScalar(1.6),
+        toneMapped: false,
+      }),
+      MISSILE_POOL,
+    );
+    this.missiles.frustumCulled = false;
+    this.missiles.count = 0;
+    this.scene.add(this.missiles);
+    // The station's repair field: a slow warm glow you can find from afar.
+    this.repairGlow = glowSprite('#ffb070', REPAIR_RADIUS * 2.2, 0.16);
+    this.repairGlow.position.set(...REPAIR_AT);
+    this.scene.add(this.repairGlow);
 
     this.buildFighters();
     this.snapCamera();
@@ -406,6 +442,9 @@ export class SpaceScene {
     setLockOn(this.battle, lockOn);
     this.pad = { ...IDLE_PAD };
     this.buildFighters();
+    this.trails.clear();
+    this.smoke.clear();
+    this.debris.clear();
     for (const b of this.booms) {
       b.age = b.life;
       for (const s of b.sprites) s.visible = false;
@@ -421,6 +460,18 @@ export class SpaceScene {
 
   nextLock() {
     nextLock(this.battle);
+  }
+
+  /** A barrel roll to the right (+1) or left (-1); false while it cools down. */
+  roll(dir: number): boolean {
+    return startRoll(this.battle, dir);
+  }
+
+  /** Switches to your next gun. */
+  nextWeapon(): WeaponId {
+    const w = nextWeapon(this.battle);
+    this.sendStatus(true);
+    return w;
   }
 
   resize(w: number, h: number) {
@@ -448,8 +499,11 @@ export class SpaceScene {
     if (!this.showing) step(this.battle, this.pad, dt);
     else this.battle.events = [];
     for (const e of this.battle.events) {
-      if (e.type === 'boom')
+      if (e.type === 'boom') {
         this.boom(e.pos, e.big ? 220 : e.kind === 'sputnik' ? 14 : 22, e.big ? 3 : 1.1);
+        if (e.big) this.debris.burst(e.pos, 36, 7);
+        else this.debris.burst(e.pos, e.kind === 'sputnik' ? 5 : 9);
+      }
       if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
       if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
       if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
@@ -459,7 +513,15 @@ export class SpaceScene {
         this.warpKick = 1;
         this.snapCamera();
       }
-      if (e.type === 'warp' || e.type === 'hoop' || e.type === 'mine') this.onEvent(e);
+      if (
+        e.type === 'warp' ||
+        e.type === 'hoop' ||
+        e.type === 'mine' ||
+        e.type === 'streak' ||
+        e.type === 'chased' ||
+        e.type === 'repair'
+      )
+        this.onEvent(e);
     }
     this.draw(dt);
     this.renderer.render(this.scene, this.camera);
@@ -470,7 +532,8 @@ export class SpaceScene {
     v.group.visible = c.alive;
     if (!c.alive) return;
     v.group.position.set(...c.pos);
-    v.group.rotation.set(-c.pitch, c.yaw, c.roll, 'YXZ');
+    const spin = c.player ? rollTurn(this.battle) : 0;
+    v.group.rotation.set(-c.pitch, c.yaw, c.roll + spin, 'YXZ');
     const speedN = Math.max(0, Math.min(1, (c.speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5)));
     v.update(this.t, dt, speedN);
   }
@@ -522,12 +585,22 @@ export class SpaceScene {
     // Bolts: stretched along their flight.
     const o = new THREE.Object3D();
     const counts = [0, 0];
+    let missiles = 0;
     for (const bolt of b.bolts) {
+      if (bolt.look === 'missiles') {
+        if (missiles >= MISSILE_POOL) continue;
+        o.position.set(...bolt.pos);
+        o.lookAt(bolt.pos[0] + bolt.vel[0], bolt.pos[1] + bolt.vel[1], bolt.pos[2] + bolt.vel[2]);
+        o.scale.setScalar(1);
+        o.updateMatrix();
+        this.missiles.setMatrixAt(missiles++, o.matrix);
+        continue;
+      }
       const k = bolt.side === 'ember' ? 0 : 1;
       if (counts[k] >= BOLT_POOL) continue;
       o.position.set(...bolt.pos);
       o.lookAt(bolt.pos[0] + bolt.vel[0], bolt.pos[1] + bolt.vel[1], bolt.pos[2] + bolt.vel[2]);
-      o.scale.setScalar(bolt.heavy ? 4 : 1);
+      o.scale.setScalar(bolt.heavy ? 4 : bolt.look === 'scatter' ? 0.6 : 1);
       o.updateMatrix();
       this.bolts[k].setMatrixAt(counts[k]++, o.matrix);
     }
@@ -535,6 +608,20 @@ export class SpaceScene {
       m.count = counts[k];
       m.instanceMatrix.needsUpdate = true;
     });
+    this.missiles.count = missiles;
+    this.missiles.instanceMatrix.needsUpdate = true;
+
+    // Trails, smoke (missiles smoke too), pieces and your boost streaks.
+    this.trails.update(b.crafts, this.camera.position, dt);
+    this.smoke.update(
+      b.crafts,
+      dt,
+      b.bolts.filter((x) => x.look === 'missiles').map((x) => x.pos),
+    );
+    this.debris.update(dt);
+    this.streaks.update(you, dt);
+    const pulse = 0.12 + 0.06 * Math.sin(this.t * 1.5);
+    (this.repairGlow.material as THREE.SpriteMaterial).opacity = b.repairing ? 0.3 : pulse;
 
     for (const boom of this.booms) {
       if (boom.age >= boom.life) continue;
@@ -642,6 +729,8 @@ export class SpaceScene {
       pirates: b.crafts.filter((c) => c.side === 'raider' && c.alive).length,
       ember: b.motherships[0].hp / b.motherships[0].maxHp,
       raider: b.motherships[1].hp / b.motherships[1].maxHp,
+      weapon: b.weapon,
+      chasers: b.chasers,
     };
   }
 

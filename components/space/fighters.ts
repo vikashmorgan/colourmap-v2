@@ -6,8 +6,8 @@
  * red, like fire behind them".
  *
  * Ember ships are the Garage's racing ships (components/drive/vehicles.ts buildShip) in chrome with
- * the Blaze fire, three of them with wing kits, and the Garage's UFO Classic saucer. The pirates are a blocky Raider gunship with four
- * hot engine pods (his reference picture) and the Sputnik balls. Each model's nose is +z, centred
+ * the Blaze fire, three of them with wing kits, and the Garage's UFO Classic saucer. The pirates are a dark arrow-hulled Raider gunship with four
+ * hot engine pods on arms (his reference picture) and the Sputnik balls. Each model's nose is +z, centred
  * on its middle.
  */
 
@@ -165,54 +165,101 @@ function crossWings(mat: THREE.Material, dark: THREE.Material): THREE.Group {
   return g;
 }
 
-/** The pirates' gunship (his reference): a blocky dark hull, a slot cockpit, four hot pods. */
+/** The pirates' gunship (his reference): a dark arrow hull, a lit cockpit, four hot pods on arms. */
 function gunship(env: THREE.Texture | null): { group: THREE.Group; glows: THREE.Sprite[] } {
   const group = new THREE.Group();
   const hull = new THREE.MeshStandardMaterial({
     color: 0x55565c,
     metalness: 0.75,
-    roughness: 0.55,
+    roughness: 0.5,
     envMap: env,
   });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1c1c22, metalness: 0.6, roughness: 0.6 });
   const rust = new THREE.MeshStandardMaterial({ color: 0x5a3422, metalness: 0.4, roughness: 0.8 });
   const glows: THREE.Sprite[] = [];
-  const box = (
-    w: number,
-    h: number,
-    l: number,
-    m: THREE.Material,
-    x: number,
-    y: number,
-    z: number,
-  ) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m);
-    b.position.set(x, y, z);
-    group.add(b);
-    return b;
-  };
-  // The main block, a raised spine and a sloped prow.
-  box(4.2, 1.5, 5.4, hull, 0, 0, 0);
-  box(2.2, 0.7, 4.2, hull, 0, 1.0, -0.4);
-  const prow = box(3.4, 1.0, 1.8, hull, 0, -0.1, 3.3);
-  prow.rotation.x = 0.25;
-  // The cockpit: a dark slot across the prow.
-  box(2.0, 0.22, 0.2, dark, 0, 0.35, 4.15);
-  // Armour plates and a rust-streaked flank.
-  box(0.3, 1.1, 4.4, rust, -2.2, -0.1, 0);
-  box(0.3, 1.1, 4.4, dark, 2.2, -0.1, 0);
+  // The hull: an arrow seen from above, nose forward (+z), bevelled into a low wedge.
+  const outline = new THREE.Shape();
+  for (const [i, [x, z]] of (
+    [
+      [0, 5.6],
+      [1.1, 3.4],
+      [2.3, 0.6],
+      [2.1, -2.6],
+      [0.9, -3.0],
+      [-0.9, -3.0],
+      [-2.1, -2.6],
+      [-2.3, 0.6],
+      [-1.1, 3.4],
+    ] as const
+  ).entries()) {
+    if (i === 0) outline.moveTo(x, z);
+    else outline.lineTo(x, z);
+  }
+  const body = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outline, {
+      depth: 0.7,
+      bevelEnabled: true,
+      bevelThickness: 0.35,
+      bevelSize: 0.35,
+      bevelSegments: 2,
+    }),
+    hull,
+  );
+  // The shape is drawn in x/y: lay it flat so y becomes the nose direction (+z).
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 0.35;
+  group.add(body);
+  // A raised spine down the back, a rust-streaked armour plate on one flank.
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 4.4), dark);
+  spine.position.set(0, 0.55, -0.6);
+  group.add(spine);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 2.6), rust);
+  plate.position.set(-1.4, 0.45, -0.4);
+  plate.rotation.z = 0.12;
+  group.add(plate);
+  // The cockpit: a dark canopy with a thin warm slit across it.
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 10), dark);
+  canopy.scale.set(1, 0.55, 1.6);
+  canopy.position.set(0, 0.45, 2.2);
+  group.add(canopy);
+  const slit = new THREE.Mesh(
+    new THREE.BoxGeometry(1.0, 0.08, 0.1),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(RAIDER_GLOW).multiplyScalar(1.4),
+      toneMapped: false,
+    }),
+  );
+  slit.position.set(0, 0.62, 3.1);
+  slit.rotation.x = -0.35;
+  group.add(slit);
+  // Twin cannons under the nose.
+  for (const x of [-0.6, 0.6]) {
+    const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 2.4, 8), dark);
+    gun.rotation.x = Math.PI / 2;
+    gun.position.set(x, -0.35, 4.0);
+    group.add(gun);
+  }
+  // Four pods on short arms, two high and two low, each with a hot core.
   for (const [x, y] of [
-    [-2.9, 0.55],
-    [2.9, 0.55],
-    [-2.6, -0.65],
-    [2.6, -0.65],
+    [-3.3, 0.8],
+    [3.3, 0.8],
+    [-3.0, -0.7],
+    [3.0, -0.7],
   ] as const) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x) - 1.2, 0.22, 1.0), dark);
+    arm.position.set(x / 2 + Math.sign(x) * 0.3, y * 0.6, -1.4);
+    arm.rotation.z = Math.sign(x) * Math.sign(y) * 0.28;
+    group.add(arm);
     const pod = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 2.6, 16), hull);
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.85, 2.8, 16), hull);
     shell.rotation.x = Math.PI / 2;
     pod.add(shell);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.9, 16), hull);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.z = 1.85;
+    pod.add(nose);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.12, 8, 20), dark);
-    ring.position.z = -1.3;
+    ring.position.z = -1.4;
     pod.add(ring);
     const core = new THREE.Mesh(
       new THREE.CircleGeometry(0.6, 20),
@@ -222,17 +269,34 @@ function gunship(env: THREE.Texture | null): { group: THREE.Group; glows: THREE.
       }),
     );
     core.rotation.y = Math.PI;
-    core.position.z = -1.32;
+    core.position.z = -1.42;
     pod.add(core);
     const glow = glowSprite(RAIDER_GLOW, 4.2, 0.95);
-    glow.position.z = -1.6;
+    glow.position.z = -1.7;
     glow.userData.glow = 4.2;
     pod.add(glow);
     glows.push(glow);
-    pod.position.set(x, y, -1.2);
+    pod.position.set(x, y, -1.4);
     group.add(pod);
   }
   return { group, glows };
+}
+
+/** Two small running lights at a ship's widest points, warm left and red right. */
+function wingLights(inner: THREE.Object3D): THREE.Sprite[] {
+  inner.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(inner);
+  const lights: THREE.Sprite[] = [];
+  for (const [x, colour] of [
+    [box.max.x, '#ffc070'],
+    [box.min.x, '#ff3a20'],
+  ] as const) {
+    const s = glowSprite(colour, 0.9, 0.9);
+    s.position.set(x, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2 - 0.4);
+    s.userData.runLight = true;
+    lights.push(s);
+  }
+  return lights;
 }
 
 /** The Sputnik ball: a polished sphere with four long antennas swept back. */
@@ -311,6 +375,7 @@ function emberShip(
   // Centre it: the racing frames run from z = -1 to about 6 with the tail at 0.
   inner.position.set(0, -0.6, -2.4);
   group.add(inner);
+  for (const l of wingLights(inner)) group.add(l);
   const glows: THREE.Sprite[] = [];
   inner.traverse((o) => {
     if (o instanceof THREE.Sprite && o.userData.glow) glows.push(o);
@@ -343,10 +408,14 @@ export function buildFighter(
     };
   }
   const { group, ship, glows } = emberShip(kind, env, parts);
+  const lights = group.children.filter(
+    (o): o is THREE.Sprite => o instanceof THREE.Sprite && o.userData.runLight,
+  );
   return {
     group,
     update(t, dt, speedN) {
       ship.update(FLYING, t, dt, 0.8 + speedN, speedN, speedN > 0.8 ? speedN - 0.6 : 0);
+      for (const l of lights) l.visible = (t * 1.2 + l.position.x * 0.01) % 1 < 0.18;
       for (const g of glows) {
         const k = g.userData.glow * (0.85 + 0.35 * speedN + 0.05 * Math.sin(t * 19 + g.id));
         g.scale.set(k, k, 1);

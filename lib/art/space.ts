@@ -61,6 +61,10 @@ export interface Bolt {
   heavy: boolean;
   /** Fired by you (it counts toward your kills). */
   mine: boolean;
+  /** A missile homing on this craft id (null flies straight); missiles only. */
+  seek?: number | null;
+  /** What it looks like: a laser bolt, a missile or a scatter pellet. */
+  look?: WeaponId;
 }
 
 export interface Rock {
@@ -88,7 +92,10 @@ export type BattleEvent =
   | { type: 'bump'; pos: Vec3 }
   | { type: 'warp'; from: Vec3; to: Vec3 }
   | { type: 'hoop'; pos: Vec3; index: number }
-  | { type: 'mine'; pos: Vec3; you: boolean };
+  | { type: 'mine'; pos: Vec3; you: boolean }
+  | { type: 'streak'; count: number }
+  | { type: 'chased'; count: number }
+  | { type: 'repair' };
 
 export type Phase = 'fight' | 'down' | 'won';
 
@@ -115,7 +122,21 @@ export interface Battle {
   hoopsPassed: number;
   /** Seconds of a hoop's speed burst left. */
   burst: number;
+  /** Seconds left of your barrel roll, which way it goes (+1 right) and its cool-down. */
+  spin: number;
+  spinDir: number;
+  rollCool: number;
   mines: Mine[];
+  /** Your gun (asked 2026-12-19: "different types of attacks … that I can activate"). */
+  weapon: WeaponId;
+  /** Pirates you downed in a row, and seconds left to down the next one and keep it going. */
+  streak: number;
+  streakLeft: number;
+  /** Pirates on your tail now, and seconds before the warning can show again. */
+  chasers: number;
+  chasedQuiet: number;
+  /** Whether you are inside the station's repair field. */
+  repairing: boolean;
 }
 
 /** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
@@ -206,6 +227,39 @@ export const MINE_FUSE = 9;
 export const MINE_DMG = 25;
 export const MINE_RESPAWN = 20;
 export const MINE_RADIUS = 2.2;
+
+/** The barrel roll: how long it lasts, how fast it slides you sideways, how soon again. */
+export const ROLL_TIME = 0.6;
+export const ROLL_SLIDE = 26;
+export const ROLL_COOL = 1.6;
+
+/** Your three guns. */
+export type WeaponId = 'lasers' | 'missiles' | 'scatter';
+export const WEAPONS: { id: WeaponId; name: string; cool: number }[] = [
+  { id: 'lasers', name: 'Lasers', cool: 0.16 },
+  { id: 'missiles', name: 'Missiles', cool: 1.1 },
+  { id: 'scatter', name: 'Scatter', cool: 0.45 },
+];
+export const MISSILE_SPEED = 190;
+export const MISSILE_DMG = 45;
+export const MISSILE_TURN = 2.4;
+export const MISSILE_LIFE = 4;
+export const SCATTER_PELLETS = 5;
+export const SCATTER_SPREAD = 0.1;
+export const SCATTER_DMG = 7;
+export const SCATTER_LIFE = 0.75;
+
+/** Kills within this many seconds of each other make a streak. */
+export const STREAK_GAP = 5;
+/** The chase warning: this many pirates on your tail, within this range; quiet after it shows. */
+export const CHASED_AT = 2;
+export const CHASE_RANGE = 450;
+export const CHASED_QUIET = 10;
+
+/** The space station's repair field: where it is, how far it reaches, how fast it mends you. */
+export const REPAIR_AT: Vec3 = [-1050, 260, 120];
+export const REPAIR_RADIUS = 110;
+export const REPAIR_RATE = 30;
 
 const STATS: Record<CraftKind, { hp: number; speed: number; cool: number; dmg: number }> = {
   manta: { hp: 40, speed: 72, cool: 0.5, dmg: 10 },
@@ -481,6 +535,15 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     hoops: makeHoops(),
     hoopsPassed: 0,
     burst: 0,
+    spin: 0,
+    spinDir: 1,
+    rollCool: 0,
+    weapon: 'lasers',
+    streak: 0,
+    streakLeft: 0,
+    chasers: 0,
+    chasedQuiet: 0,
+    repairing: false,
     mines: makeMines(seed),
   };
 }
@@ -663,7 +726,12 @@ function hurt(b: Battle, c: Craft, dmg: number, byPlayer: boolean) {
   c.alive = false;
   c.respawn = RESPAWN;
   b.events.push({ type: 'boom', pos: [...c.pos], big: false, kind: c.kind });
-  if (byPlayer && c.side === 'raider') b.kills++;
+  if (byPlayer && c.side === 'raider') {
+    b.kills++;
+    b.streak = b.streakLeft > 0 ? b.streak + 1 : 1;
+    b.streakLeft = STREAK_GAP;
+    if (b.streak >= 2) b.events.push({ type: 'streak', count: b.streak });
+  }
   if (c.player) b.phase = 'down';
   if (b.lock === c.id) b.lock = null;
 }
@@ -699,8 +767,9 @@ export function step(b: Battle, pad: Pad, dt: number) {
     if (c.player) {
       const before = c.pos;
       flyByPad(c, b.phase === 'fight' ? pad : IDLE_PAD, dt, b.burst > 0);
+      if (b.spin > 0) c.pos = add(c.pos, scale(rightOf(c.yaw), b.spinDir * ROLL_SLIDE * dt));
       flyThrough(b, c, before);
-      if (b.phase === 'fight' && pad.fire && c.cool <= 0) fire(b, c, playerAim(b));
+      if (b.phase === 'fight' && pad.fire && c.cool <= 0) firePlayer(b, c);
     } else {
       think(b, c, dt);
     }
@@ -762,12 +831,15 @@ export function step(b: Battle, pad: Pad, dt: number) {
   const keep: Bolt[] = [];
   for (const bolt of b.bolts) {
     bolt.life -= dt;
+    if (bolt.seek != null) steerMissile(b, bolt, dt);
     const from = bolt.pos;
     bolt.pos = add(bolt.pos, scale(bolt.vel, dt));
     let spent = bolt.life <= 0;
     if (!spent) {
       for (const c of b.crafts) {
         if (!c.alive || c.side === bolt.side) continue;
+        // Mid-roll, bolts slip past you.
+        if (c.player && b.spin > 0) continue;
         const rad = (c.kind === 'sputnik' ? SPUTNIK_RADIUS : FIGHTER_RADIUS) + (bolt.heavy ? 3 : 0);
         if (segmentHits(from, bolt.pos, c.pos, rad)) {
           b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
@@ -815,10 +887,134 @@ export function step(b: Battle, pad: Pad, dt: number) {
   b.bolts = keep;
   b.warpCool = Math.max(0, b.warpCool - dt);
   b.burst = Math.max(0, b.burst - dt);
+  b.spin = Math.max(0, b.spin - dt);
+  b.streakLeft = Math.max(0, b.streakLeft - dt);
+  if (b.streakLeft === 0) b.streak = 0;
+  watchChase(b, dt);
+  repairYou(b, dt);
+  b.rollCool = Math.max(0, b.rollCool - dt);
   for (const h of b.hoops) h.lit += dt;
   stepMines(b, dt);
   if (you.alive) updateLock(b);
   else b.lock = null;
+}
+
+/** Your gun fires: lasers as before, a homing missile, or a short scatter fan. */
+function firePlayer(b: Battle, c: Craft) {
+  const w = WEAPONS.find((x) => x.id === b.weapon) ?? WEAPONS[0];
+  if (w.id === 'lasers') {
+    fire(b, c, playerAim(b));
+    return;
+  }
+  const f = forwardOf(c.yaw, c.pitch);
+  if (w.id === 'missiles') {
+    // It homes on your lock; with lock-on off it flies straight.
+    const seek = b.lockOn ? b.lock : null;
+    b.bolts.push({
+      pos: add(c.pos, add(scale(f, 4), [0, -1, 0])),
+      vel: add(scale(f, MISSILE_SPEED), scale(f, c.speed * 0.5)),
+      side: c.side,
+      life: MISSILE_LIFE,
+      dmg: MISSILE_DMG,
+      heavy: false,
+      mine: true,
+      seek,
+      look: 'missiles',
+    });
+  } else {
+    const across: Vec3 = norm([f[2], 0, -f[0]]);
+    for (let i = 0; i < SCATTER_PELLETS; i++) {
+      const k = (i / (SCATTER_PELLETS - 1) - 0.5) * 2 * SCATTER_SPREAD;
+      const up = i % 2 ? 0.03 : -0.03;
+      const dir = norm(add(add(f, scale(across, k)), [0, up, 0]));
+      b.bolts.push({
+        pos: add(c.pos, scale(f, 4)),
+        vel: add(scale(dir, BOLT_SPEED), scale(f, c.speed)),
+        side: c.side,
+        life: SCATTER_LIFE,
+        dmg: SCATTER_DMG,
+        heavy: false,
+        mine: true,
+        look: 'scatter',
+      });
+    }
+  }
+  c.cool = w.cool;
+  b.events.push({ type: 'shot', pos: [...c.pos], side: c.side, player: true });
+}
+
+/** A missile turns toward its target at its own rate; a lost target leaves it flying straight. */
+function steerMissile(b: Battle, bolt: Bolt, dt: number) {
+  const t = bolt.seek == null ? undefined : b.crafts[bolt.seek];
+  if (!t?.alive) {
+    bolt.seek = null;
+    return;
+  }
+  const speed = len(bolt.vel);
+  const have = norm(bolt.vel);
+  const want = norm(sub(t.pos, bolt.pos));
+  const ang = Math.acos(Math.max(-1, Math.min(1, dot(have, want))));
+  const k = ang > 1e-6 ? Math.min(1, (MISSILE_TURN * dt) / ang) : 1;
+  bolt.vel = scale(norm(add(scale(have, 1 - k), scale(want, k))), speed);
+}
+
+/** Switches to the next gun, or to a named one. */
+export function nextWeapon(b: Battle): WeaponId {
+  const i = WEAPONS.findIndex((w) => w.id === b.weapon);
+  b.weapon = WEAPONS[(i + 1) % WEAPONS.length].id;
+  return b.weapon;
+}
+
+export const weaponName = (id: WeaponId) => WEAPONS.find((w) => w.id === id)?.name ?? id;
+
+/** Counts the pirates on your tail and warns once when a pack forms. */
+function watchChase(b: Battle, dt: number) {
+  const you = playerOf(b);
+  b.chasedQuiet = Math.max(0, b.chasedQuiet - dt);
+  const before = b.chasers;
+  b.chasers = you.alive
+    ? b.crafts.filter(
+        (c) =>
+          c.alive &&
+          c.side === 'raider' &&
+          c.target === you.id &&
+          dist(c.pos, you.pos) < CHASE_RANGE,
+      ).length
+    : 0;
+  if (b.phase === 'fight' && before < CHASED_AT && b.chasers >= CHASED_AT && b.chasedQuiet === 0) {
+    b.events.push({ type: 'chased', count: b.chasers });
+    b.chasedQuiet = CHASED_QUIET;
+  }
+}
+
+/** Inside the station's repair field your hull mends fast. */
+function repairYou(b: Battle, dt: number) {
+  const you = playerOf(b);
+  const inside = you.alive && b.phase === 'fight' && dist(you.pos, REPAIR_AT) < REPAIR_RADIUS;
+  if (inside) you.hp = Math.min(you.maxHp, you.hp + REPAIR_RATE * dt);
+  if (inside && !b.repairing && you.hp < you.maxHp) b.events.push({ type: 'repair' });
+  b.repairing = inside;
+}
+
+/** Your right hand, flat (seen from behind, +x is on the left). */
+export const rightOf = (yaw: number): Vec3 => [-Math.cos(yaw), 0, Math.sin(yaw)];
+
+/** Starts a barrel roll to the right (+1) or left (-1): you slide aside and bolts miss you. */
+export function startRoll(b: Battle, dir: number): boolean {
+  const you = playerOf(b);
+  if (!you.alive || b.phase !== 'fight' || b.rollCool > 0) return false;
+  b.spinDir = dir < 0 ? -1 : 1;
+  b.spin = ROLL_TIME;
+  b.rollCool = ROLL_COOL;
+  return true;
+}
+
+/** How far round your roll is, as an extra bank angle (a full turn over ROLL_TIME). */
+export function rollTurn(b: Battle): number {
+  if (b.spin <= 0) return 0;
+  const u = 1 - b.spin / ROLL_TIME;
+  // Eased: quick in the middle, soft at both ends.
+  return b.spinDir * Math.PI * 2 * (u * u * (3 - 2 * u));
 }
 
 /** Whether a segment passes within r of a point. */
@@ -834,6 +1030,9 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'warp') return 'Through the portal';
   if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';
+  if (e.type === 'streak') return `${e.count} in a row`;
+  if (e.type === 'chased') return `${e.count} on your tail`;
+  if (e.type === 'repair') return 'Repairing at the station';
   return null;
 }
 

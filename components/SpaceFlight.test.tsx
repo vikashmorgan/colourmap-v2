@@ -14,6 +14,8 @@ const { made, FakeScene } = vi.hoisted(() => {
     resize = vi.fn();
     dispose = vi.fn();
     nextLock = vi.fn();
+    roll = vi.fn(() => true);
+    nextWeapon = vi.fn();
     setDesign = vi.fn();
     show = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
@@ -47,6 +49,8 @@ const status = (over: object = {}) => ({
   pirates: 13,
   ember: 1,
   raider: 1,
+  weapon: 'lasers',
+  chasers: 0,
   ...over,
 });
 
@@ -189,6 +193,43 @@ describe('Space', () => {
     act(() => vi.advanceTimersByTime(2000));
     expect(screen.queryByTestId('space-note')).toBeNull();
     vi.useRealTimers();
+  });
+
+  it('rolls from the Roll button, R or a double tap, the way you steer', () => {
+    render(<SpaceFlight />);
+    const s = made[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    expect(s.roll).toHaveBeenLastCalledWith(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    expect(s.roll).toHaveBeenLastCalledWith(-1);
+    s.pad.turn = 1;
+    fireEvent.keyDown(window, { code: 'KeyR' });
+    expect(s.roll).toHaveBeenLastCalledWith(1);
+    s.roll.mockClear();
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    fireEvent.keyUp(window, { code: 'ArrowLeft' });
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    expect(s.roll).toHaveBeenCalledWith(-1);
+  });
+
+  it('switches guns from its button or Q, and names the gun', () => {
+    render(<SpaceFlight />);
+    const s = made[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Gun: Lasers, switch' }));
+    fireEvent.keyDown(window, { code: 'KeyQ' });
+    expect(s.nextWeapon).toHaveBeenCalledTimes(2);
+    act(() => s.onStatus(status({ weapon: 'missiles' })));
+    expect(screen.getByRole('button', { name: 'Gun: Missiles, switch' })).toBeDefined();
+  });
+
+  it('shows a kill streak large and a chase as a warning', () => {
+    render(<SpaceFlight />);
+    act(() => made[0].onEvent({ type: 'streak', count: 4 }));
+    const note = screen.getByTestId('space-note');
+    expect(note.textContent).toBe('4 in a row');
+    expect(note.dataset.tone).toBe('streak');
+    act(() => made[0].onEvent({ type: 'chased', count: 3 }));
+    expect(screen.getByTestId('space-note').dataset.tone).toBe('warn');
   });
 
   it('offers Fly again when the battle is over', () => {

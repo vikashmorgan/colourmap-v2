@@ -39,6 +39,21 @@ describe('the fighters', () => {
     expect(cross.y).toBeGreaterThan(size(buildFighter('manta', null).group).y);
   });
 
+  it('gives each Ember ship two running lights at its widest points that blink', () => {
+    const f = buildFighter('talon', null);
+    const lights = f.group.children.filter((o) => o.userData.runLight);
+    expect(lights).toHaveLength(2);
+    const span = new THREE.Box3().setFromObject(f.group);
+    expect(Math.max(...lights.map((l) => l.position.x))).toBeCloseTo(span.max.x, 0);
+    const seen = new Set<boolean>();
+    for (let t = 0; t < 2; t += 0.05) {
+      f.update(t, 0.05, 0.5);
+      seen.add(lights[0].visible);
+    }
+    expect(seen.size).toBe(2);
+    f.dispose();
+  });
+
   it('flies your own Garage frame when parts are given', () => {
     const dart = buildFighter('manta', null, { frame: 'dart' });
     expect(size(dart.group).z).toBeCloseTo(size(buildFighter('dart', null).group).z, 1);
@@ -51,6 +66,10 @@ describe('the fighters', () => {
       if (o instanceof THREE.Sprite) sprites.push(o);
     });
     expect(sprites).toHaveLength(4);
+    // An arrow hull: pointed forward, the pods wider than the hull behind it.
+    const box = new THREE.Box3().setFromObject(g.group);
+    expect(box.max.z).toBeGreaterThan(5);
+    expect(box.max.x).toBeGreaterThan(3.5);
     g.update(1, 1 / 60, 0.5);
     expect(sprites[0].scale.x).toBeGreaterThan(3);
     g.dispose();
