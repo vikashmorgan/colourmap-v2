@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_DESIGN, fireById, hullById } from '@/lib/art/drive-design';
 import { newVehicle } from '@/lib/art/vehicle';
 
-import { buildBody } from './bodies';
+import { buildBody, PLAYER_RIDER } from './bodies';
 import { buildVehicle } from './vehicles';
 
 const fire = fireById(DEFAULT_DESIGN.fire);
@@ -158,6 +158,58 @@ describe('the extra bodies', () => {
     const before = glow?.color.clone();
     view.setHull(hullById('red'), null);
     expect(glow?.color.equals(before as THREE.Color)).toBe(false);
+    view.dispose();
+  });
+
+  it('both bikes are ridden by a robot: Rusty by default, another when asked', () => {
+    const robotsOn = (o: THREE.Object3D) => {
+      const names: string[] = [];
+      o.traverse((c) => {
+        if (c.name.startsWith('robot-')) names.push(c.name);
+      });
+      return names;
+    };
+    for (const id of ['bike', 'cycle'] as const) {
+      const mine = buildBody(id, hullById('red'), fire, null);
+      expect(robotsOn(mine.group)).toEqual([`robot-${PLAYER_RIDER}`]);
+      const theirs = buildBody(id, hullById('red'), fire, null, 'cinder');
+      expect(robotsOn(theirs.group)).toEqual(['robot-cinder']);
+      // Seated on the bike: its head no higher than a person on a motorbike, its feet off the road.
+      mine.group.updateMatrixWorld(true);
+      const rider = mine.group.getObjectByName(`robot-${PLAYER_RIDER}`) as THREE.Object3D;
+      const box = new THREE.Box3().setFromObject(rider);
+      expect(box.max.y).toBeLessThan(1.8);
+      expect(box.min.y).toBeGreaterThan(0.2);
+      mine.dispose();
+      theirs.dispose();
+    }
+    // The cars carry no rider.
+    expect(robotsOn(buildBody('classic', hullById('red'), fire, null).group)).toEqual([]);
+    expect(
+      robotsOn(
+        buildVehicle('car', hullById('red'), fire, null, 'bike', undefined, 'off', 'lumen').group,
+      ),
+    ).toEqual(['robot-lumen']);
+  });
+
+  it('the motorbike rider is traced with lines of light in the hull’s colour', () => {
+    const view = buildBody('bike', hullById('red'), fire, null);
+    const rider = view.group.getObjectByName(`robot-${PLAYER_RIDER}`) as THREE.Object3D;
+    const lines = new Set<THREE.MeshBasicMaterial>();
+    rider.traverse((o) => {
+      if (
+        o instanceof THREE.Mesh &&
+        o.material instanceof THREE.MeshBasicMaterial &&
+        o.material.toneMapped === false
+      )
+        lines.add(o.material);
+    });
+    expect(lines.size).toBe(1);
+    const [line] = [...lines];
+    const before = line.color.clone();
+    expect(before.r).toBeGreaterThan(before.g);
+    view.setHull(hullById('gold'), null);
+    expect(line.color.equals(before)).toBe(false);
     view.dispose();
   });
 
