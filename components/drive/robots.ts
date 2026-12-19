@@ -37,6 +37,8 @@ export interface RobotView {
   joints: RobotJoints;
   /** The wheel of a one-wheeled robot, null otherwise. */
   wheel: THREE.Group | null;
+  /** The finish of its plates (head, chest, limbs), shared by every plate mesh. */
+  plate: THREE.MeshPhysicalMaterial;
   /** Poses the rig: walk 0 stands (a slow breath and head turn), 1 walks (or rolls, or glides). */
   update(t: number, walk: number): void;
   dispose(): void;
@@ -1622,6 +1624,7 @@ export function buildRobot(spec: RobotSpec, env: THREE.Texture | null = null): R
     group,
     joints,
     wheel,
+    plate: mats.plate,
     update(t: number, walk: number) {
       const pose = walkPose(t * 5, walk);
       hipL.rotation.x = -pose.hipL;

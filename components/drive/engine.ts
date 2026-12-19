@@ -1505,6 +1505,8 @@ export class DriveEngine {
     const tr = this.trackWorld.track;
     const kind = this.vehicle.kind;
     const bodies = ['wedge', 'cycle', 'classic', 'future', 'cycle'] as const;
+    // The two on light cycles are ridden by other Garage robots than your Lumen.
+    const riders = [undefined, 'cinder', undefined, undefined, 'moth'];
     this.rivals = RIVALS.map((r, i) => {
       const s = this.s + r.grid.ds;
       const u = r.grid.du * tr.def.half(Math.max(0, s)) * 0.7;
@@ -1517,6 +1519,9 @@ export class DriveEngine {
         this.env,
         bodies[i],
         shipParts(this.design),
+        'off',
+        riders[i],
+        this.design.bikeLift,
       );
       this.scene.add(view.group);
       return { r, v, s, u, view, life: LIFE };
@@ -1602,6 +1607,8 @@ export class DriveEngine {
       this.design.body,
       shipParts(this.design),
       this.design.neon,
+      undefined,
+      this.design.bikeLift,
     );
     this.scene.add(this.vehicleView.group);
     if (this.vehicle.kind === 'car' && this.cfg.id === 'mars') {
@@ -1655,6 +1662,7 @@ export class DriveEngine {
     if (
       d.body !== prev.body ||
       d.neon !== prev.neon ||
+      d.bikeLift !== prev.bikeLift ||
       d.frame !== prev.frame ||
       d.tail !== prev.tail ||
       d.glass !== prev.glass ||

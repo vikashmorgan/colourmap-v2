@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_DESIGN, fireById, hullById } from '@/lib/art/drive-design';
 import { newVehicle } from '@/lib/art/vehicle';
 
-import { buildBody } from './bodies';
+import { BIKE_HOVER, buildBody, jetPower, PLAYER_RIDER } from './bodies';
 import { buildVehicle } from './vehicles';
 
 const fire = fireById(DEFAULT_DESIGN.fire);
@@ -18,12 +18,13 @@ describe('the extra bodies', () => {
       const twoWheels = id === 'bike' || id === 'cycle';
       const hover = id === 'ufo' || id === 'garbage';
       expect(size.z).toBeGreaterThan(twoWheels ? 1.8 : hover ? 2.4 : 4);
-      // The ground shadow and tail glow included.
-      expect(size.x).toBeLessThan(twoWheels ? 1 : 2.7);
+      // The ground shadow and tail glow included (the hover bikes' pools of light too).
+      expect(size.x).toBeLessThan(twoWheels ? 1.2 : 2.7);
       const v = { ...newVehicle('car', 0, 0, 0), vLong: 20 };
       const flames: THREE.Mesh[] = [];
+      // The exhaust flames (the hover bikes' fire jet burns always: tested below).
       view.group.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.userData.lenK) flames.push(o);
+        if (o instanceof THREE.Mesh && o.userData.lenK && !o.userData.jet) flames.push(o);
       });
       expect(flames.length).toBeGreaterThan(0);
       // The engine reads two feet for the dust and the tyre marks.
@@ -161,12 +162,135 @@ describe('the extra bodies', () => {
     view.dispose();
   });
 
+  it('both bikes are ridden by a robot: Rusty by default, another when asked', () => {
+    const robotsOn = (o: THREE.Object3D) => {
+      const names: string[] = [];
+      o.traverse((c) => {
+        if (c.name.startsWith('robot-')) names.push(c.name);
+      });
+      return names;
+    };
+    for (const id of ['bike', 'cycle'] as const) {
+      const mine = buildBody(id, hullById('red'), fire, null);
+      expect(robotsOn(mine.group)).toEqual([`robot-${PLAYER_RIDER}`]);
+      const theirs = buildBody(id, hullById('red'), fire, null, 'cinder');
+      expect(robotsOn(theirs.group)).toEqual(['robot-cinder']);
+      // Seated on the bike: its head no higher than a person on a motorbike, its feet off the road.
+      mine.group.updateMatrixWorld(true);
+      const rider = mine.group.getObjectByName(`robot-${PLAYER_RIDER}`) as THREE.Object3D;
+      const box = new THREE.Box3().setFromObject(rider);
+      expect(box.max.y).toBeLessThan(1.8);
+      expect(box.min.y).toBeGreaterThan(0.2);
+      mine.dispose();
+      theirs.dispose();
+    }
+    // The cars carry no rider.
+    expect(robotsOn(buildBody('classic', hullById('red'), fire, null).group)).toEqual([]);
+    expect(
+      robotsOn(
+        buildVehicle('car', hullById('red'), fire, null, 'bike', undefined, 'off', 'lumen').group,
+      ),
+    ).toEqual(['robot-lumen']);
+  });
+
+  it('the bikes float on two reactors, no wheels, and the rider wears the bike’s paint', () => {
+    for (const id of ['bike', 'cycle'] as const) {
+      const view = buildBody(id, hullById('red'), fire, null);
+      view.update(newVehicle('car', 0, 0, 0), 1, 0.016, 1, 0.5, 0);
+      const body = view.group.children[0];
+      // Lifted off the road by the hover height, give or take its bob.
+      expect(body.position.y).toBeGreaterThan(BIKE_HOVER - 0.05);
+      expect(body.position.y).toBeLessThan(BIKE_HOVER + 0.05);
+      // No tyres anywhere (the old wheels were tori in near-black rubber).
+      let tyres = 0;
+      view.group.traverse((o) => {
+        if (
+          o instanceof THREE.Mesh &&
+          o.geometry instanceof THREE.TorusGeometry &&
+          o.material instanceof THREE.MeshStandardMaterial &&
+          o.material.color.getHex() === 0x0b0b0b
+        )
+          tyres++;
+      });
+      expect(tyres).toBe(0);
+      // The rider's plates are the bike's own paint: a repaint dresses both.
+      const rider = view.group.getObjectByName(`robot-${PLAYER_RIDER}`) as THREE.Object3D;
+      let paint: THREE.MeshPhysicalMaterial | null = null;
+      body.traverse((o) => {
+        if (!paint && o instanceof THREE.Mesh && o.material instanceof THREE.MeshPhysicalMaterial)
+          paint = o.material;
+      });
+      let shared = 0;
+      rider.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material === paint) shared++;
+      });
+      expect(shared).toBeGreaterThan(5);
+      view.dispose();
+    }
+  });
+
+  it('the bikes’ fire jet burns at the back, always, harder with the throttle; Pods has none', () => {
+    const jetsOf = (o: THREE.Object3D) => {
+      const out: THREE.Mesh[] = [];
+      o.traverse((c) => {
+        if (c instanceof THREE.Mesh && c.userData.jet) out.push(c);
+      });
+      return out;
+    };
+    for (const id of ['bike', 'cycle'] as const) {
+      const jet = buildBody(id, hullById('red'), fire, null, undefined, 'jet');
+      const flames = jetsOf(jet.group);
+      expect(flames.length).toBeGreaterThan(0);
+      const still = { ...newVehicle('car', 0, 0, 0), vLong: 0 };
+      jet.update(still, 1, 0.016, 0, 0, 0);
+      expect(flames.every((f) => f.visible)).toBe(true);
+      const len = (f: THREE.Mesh) =>
+        (f.material as THREE.ShaderMaterial).uniforms.uLenK.value as number;
+      const idle = len(flames[0]);
+      jet.update(still, 1.1, 0.016, 1, 1, 0);
+      expect(len(flames[0])).toBeGreaterThan(idle);
+      // Behind the middle of the bike, and below the rider's seat.
+      jet.group.updateMatrixWorld(true);
+      const at = new THREE.Box3().setFromObject(flames[0]).getCenter(new THREE.Vector3());
+      expect(at.z).toBeLessThan(0.6);
+      expect(at.y).toBeLessThan(0.8);
+      jet.dispose();
+      const pods = buildBody(id, hullById('red'), fire, null, undefined, 'pods');
+      expect(jetsOf(pods.group)).toHaveLength(0);
+      pods.dispose();
+    }
+    expect(jetPower(0, 0).len).toBeGreaterThan(0);
+    expect(jetPower(1, 0).len).toBeGreaterThan(jetPower(0.2, 0).len);
+    expect(jetPower(0, 1).power).toBeGreaterThan(jetPower(0, 0).power);
+  });
+
+  it('the motorbike rider is traced with lines of light in the hull’s colour', () => {
+    const view = buildBody('bike', hullById('red'), fire, null);
+    const rider = view.group.getObjectByName(`robot-${PLAYER_RIDER}`) as THREE.Object3D;
+    const lines = new Set<THREE.MeshBasicMaterial>();
+    rider.traverse((o) => {
+      if (
+        o instanceof THREE.Mesh &&
+        o.material instanceof THREE.MeshBasicMaterial &&
+        o.material.toneMapped === false
+      )
+        lines.add(o.material);
+    });
+    expect(lines.size).toBe(1);
+    const [line] = [...lines];
+    const before = line.color.clone();
+    expect(before.r).toBeGreaterThan(before.g);
+    view.setHull(hullById('gold'), null);
+    expect(line.color.equals(before)).toBe(false);
+    view.dispose();
+  });
+
   it('buildVehicle picks the body for the car, and ignores it for the ship', () => {
     const car = buildVehicle('car', hullById('red'), fire, null, 'bike');
     const ship = buildVehicle('ship', hullById('red'), fire, null, 'bike');
     const width = (g: THREE.Object3D) =>
       new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).x;
-    expect(width(car.group)).toBeLessThan(1);
+    expect(width(car.group)).toBeLessThan(1.2);
     expect(width(ship.group)).toBeGreaterThan(2);
   });
 });

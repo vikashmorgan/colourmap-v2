@@ -20,6 +20,8 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { GarageScene } from '@/components/garage/scene';
 import {
+  BIKE_LIFTS,
+  type BikeLiftId,
   BODIES,
   type BodyId,
   BUBBLES,
@@ -520,6 +522,14 @@ export default function DriveMenu({
                   items={BODIES}
                   current={design.body}
                   pick={(id) => set({ body: id as BodyId })}
+                />
+              )}
+              {kind === 'car' && (design.body === 'bike' || design.body === 'cycle') && (
+                <Row
+                  label="Hover"
+                  items={BIKE_LIFTS}
+                  current={design.bikeLift}
+                  pick={(id) => set({ bikeLift: id as BikeLiftId })}
                 />
               )}
               {kind === 'car' && (
