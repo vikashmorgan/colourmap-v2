@@ -128,6 +128,9 @@ side). Later you can play either side, each with its own base, station and mothe
 
 - **Pirate bases**: dark inside, red, orange and sometimes yellow neon, tubes you fly through with
   neon light circles.
+- **The pirates' ball room** (his picture, inspiration/round5/pirate-ball-room-*): walking inside
+  the pirate mothership, a hall around a great ball sits nearly dark. Press a button there and the
+  whole room lights up at once in a reddish glow.
 - **Rebel bases**: desert vibes, rust and chrome, like old abandoned stations.
 - **Rebels** (his pictures, inspiration/round5/), two kinds; their robots wear the same colours:
   - **The Nomad**: a hooded desert wanderer in a brown cloak, glossy dark helmet, rust and chrome
