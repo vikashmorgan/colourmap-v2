@@ -1,0 +1,192 @@
+/* Notebook blocks: the course notebook as written, one block per heading. Same card, no inner tints. */
+.nb-body {
+  display: grid;
+  gap: 10px;
+  font-size: 16px;
+  line-height: 1.6;
+  min-width: 0;
+}
+.nb-body > *,
+.nb-body details.nb-sol > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.nb-body p,
+.nb-body ul,
+.nb-body ol,
+.nb-body table,
+.nb-body pre,
+.nb-body blockquote,
+.nb-body details {
+  margin: 0;
+}
+.nb-body ul,
+.nb-body ol {
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+}
+.nb-body h4,
+.nb-body h5,
+.nb-body h6 {
+  margin: 6px 0 0;
+  font:
+    600 16px Georgia,
+    serif;
+}
+.nb-body code {
+  font:
+    14px ui-monospace,
+    "Cascadia Code",
+    Consolas,
+    monospace;
+  background: var(--code);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.nb-body pre code {
+  background: none;
+  padding: 0;
+}
+.nb-body pre,
+.nb-body pre.nb-code,
+.nb-body pre.nb-out {
+  white-space: pre;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  font:
+    13.5px / 1.55 ui-monospace,
+    "Cascadia Code",
+    Consolas,
+    monospace;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--code);
+}
+.nb-body pre.nb-out {
+  background: none;
+  border: 1px dashed var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nb-out-label {
+  margin: 2px 0 -6px !important;
+  font:
+    600 11px system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.nb-body table {
+  border-collapse: collapse;
+  font-size: 14px;
+  display: block;
+  overflow-x: auto;
+}
+.nb-body th,
+.nb-body td {
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.nb-body th {
+  font-weight: 600;
+}
+.nb-body .al-right {
+  text-align: right;
+}
+.nb-body .al-center {
+  text-align: center;
+}
+.nb-body blockquote {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--soft);
+}
+.nb-body details.nb-sol {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+.nb-body details.nb-sol > summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.nb-body details.nb-sol[open] > summary {
+  margin-bottom: 8px;
+}
+.nb-body details.nb-sol > *:not(summary) + * {
+  margin-top: 10px;
+}
+.nb-body img.nb-img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #fff;
+}
+.nb-body a {
+  color: var(--accent);
+}
+.tx,
+.tx-d {
+  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  white-space: nowrap;
+}
+.tx-d {
+  display: block;
+  text-align: center;
+  padding: 6px 0;
+  font-size: 17px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.tx-t {
+  font-style: normal;
+}
+.tx-f {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  text-align: center;
+  margin: 0 2px;
+}
+.tx-f > span:first-child {
+  border-bottom: 1px solid currentColor;
+  padding: 0 3px 1px;
+}
+.tx-f > span:last-child {
+  padding: 1px 3px 0;
+}
+.tx-xr {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: bottom;
+  margin: 0 4px;
+  line-height: 1.1;
+}
+.tx-xr > span {
+  font-size: 0.75em;
+}
+.tx sub,
+.tx sup,
+.tx-d sub,
+.tx-d sup {
+  font-size: 0.72em;
+}
+@media (max-width: 700px) {
+  .nb-body pre {
+    font-size: 12px;
+  }
+  .tx-d {
+    font-size: 15px;
+  }
+  .mode-tab span {
+    font-size: 12px;
+  }
+}

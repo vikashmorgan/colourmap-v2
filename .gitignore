@@ -60,3 +60,4 @@ lib/generated/
 .env*
 
 .tmp/
+scripts/llf-notebook/nb.js
