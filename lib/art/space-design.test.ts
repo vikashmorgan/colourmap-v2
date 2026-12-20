@@ -32,6 +32,7 @@ describe('the space design space', () => {
     expect(SPACE_CATEGORIES[at('carrier')].options.map((o) => o.id)).toEqual([
       'wing',
       'ark',
+      'halo',
       'classic',
     ]);
     expect(SPACE_CATEGORIES[at('flagship')].options.map((o) => o.id)).toContain('classic');

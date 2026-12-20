@@ -1,29 +1,17 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { SHIELD_RADIUS } from '@/lib/art/space-mission';
-import { coreGlow, shieldBeam, shieldBubble, turretGun } from './mission-props';
-
-const size = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+import { controlTower, coreGlow, turretGun } from './mission-props';
 
 describe('the mission props', () => {
-  it('wraps the pirate mothership in a faint shield of the rule radius, with a web', () => {
-    const s = shieldBubble();
-    expect(size(s).x).toBeCloseTo(SHIELD_RADIUS * 2, -1);
-    let skin = 0;
-    let web = 0;
-    s.traverse((o) => {
-      if (o.userData.skin) skin++;
-      if (o.userData.web) web++;
+  it('builds a control tower with a bridge and a blinking lamp on its mast', () => {
+    const t = controlTower(null);
+    const box = new THREE.Box3().setFromObject(t);
+    expect(box.max.y - box.min.y).toBeGreaterThan(20);
+    let blink = 0;
+    t.traverse((o) => {
+      if (o.userData.blink) blink++;
     });
-    expect(skin).toBe(1);
-    expect(web).toBe(1);
-  });
-
-  it('draws a beam one unit long along +z, to be stretched between ships', () => {
-    const b = shieldBeam();
-    const box = new THREE.Box3().setFromObject(b);
-    expect(box.max.z - box.min.z).toBeCloseTo(1);
-    expect(box.min.z).toBeCloseTo(0);
+    expect(blink).toBe(1);
   });
 
   it('builds a turret with a head that can turn', () => {

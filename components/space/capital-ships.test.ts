@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF } from '@/lib/art/space';
 import { CRUISER_HALF } from '@/lib/art/space-mission';
-import { carrier, cruiser, dreadnought, plume, SIDE_FIRE, skullDecal } from './capital-ships';
+import {
+  carrier,
+  cruiser,
+  dreadnought,
+  plume,
+  rebelEmblem,
+  SIDE_FIRE,
+  skullDecal,
+} from './capital-ships';
 
 const size = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
 
@@ -66,7 +74,7 @@ describe('the capital ships', () => {
     d.update(1.5);
   });
 
-  it('builds an escort cruiser with a shield projector and its own skull', () => {
+  it('builds an escort cruiser with its own skull', () => {
     const c = cruiser(null);
     expect(size(c.group).z).toBeGreaterThan(CRUISER_HALF * 1.6);
     let projector = 0;
@@ -89,5 +97,37 @@ describe('the capital ships', () => {
       v.update(1);
     }
     expect(size(carrier('wing', null).group).x).not.toBe(size(carrier('ark', null).group).x);
+  });
+
+  it('builds the white Halo carrier, about your hull size, with the Rebel emblem', () => {
+    const v = carrier('halo', null);
+    const box = size(v.group);
+    expect(box.z).toBeGreaterThan(HULL_HALF * 1.4);
+    expect(box.z).toBeLessThan(HULL_HALF * 2.8);
+    expect(skulls(v.group)).toBe(0);
+    let emblems = 0;
+    v.group.traverse((o) => {
+      if (o.userData.emblem) emblems++;
+    });
+    expect(emblems).toBeGreaterThan(0);
+    v.update(1);
+  });
+
+  it('puts our own emblem on the deck of the Wing carrier and the Ark', () => {
+    for (const id of ['wing', 'ark'] as const) {
+      let emblems = 0;
+      carrier(id, null).group.traverse((o) => {
+        if (o.userData.emblem) emblems++;
+      });
+      expect(emblems).toBe(1);
+    }
+  });
+
+  it('draws the Rebel emblem flat, about the size asked', () => {
+    const e = rebelEmblem(20);
+    const box = size(e);
+    expect(box.x).toBeGreaterThan(14);
+    expect(box.x).toBeLessThan(30);
+    expect(box.y).toBeLessThan(2);
   });
 });

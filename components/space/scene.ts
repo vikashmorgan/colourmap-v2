@@ -13,6 +13,7 @@ import {
   type BattleEvent,
   type BattleSetup,
   BOOST,
+  broken,
   CRUISE,
   type Craft,
   craftName,
@@ -25,6 +26,7 @@ import {
   nextLock,
   nextWeapon,
   type Pad,
+  type PartId,
   type Phase,
   PORTAL_A,
   playerOf,
@@ -44,17 +46,21 @@ import {
   type SpaceDesign,
 } from '@/lib/art/space-design';
 import {
+  BRIDGE_UP,
   coreOf,
+  DREAD_TOWER,
   type Mission,
   newMission,
   objectives,
   type Stage,
   stepMission,
 } from '@/lib/art/space-mission';
+import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { Debris, Smoke, Streaks, Trails } from './effects';
 import { buildFighter, type FighterView } from './fighters';
-import { coreGlow, shieldBeam, shieldBubble, turretGun } from './mission-props';
+import { controlTower, coreGlow, turretGun } from './mission-props';
+import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import {
   FINISHES,
   farSun,
@@ -91,6 +97,12 @@ export interface SpaceStatus {
   /** The mission's step, and how many of its current targets are left. */
   stage: Stage;
   left: number;
+  /** Your parts (true = working), the supernova's heat on you (0..1), seconds of overcharge,
+   * and whether your carrier's crew is mending you. */
+  parts: Record<PartId, boolean>;
+  heat: number;
+  overcharge: number;
+  docked: boolean;
 }
 
 /** Where the current mission target is on screen (pinned to the edge when it is off screen). */
@@ -124,6 +136,8 @@ export const SATELLITES: Vec3[] = [
 ];
 /** The station sits in its own repair field (lib/art/space.ts REPAIR_AT). */
 export const STATION_AT: Vec3 = REPAIR_AT;
+/** The Nova Core station, below and to one side of the supernova it feeds on. */
+export const NOVA_CORE_AT: Vec3 = [NOVA_AT[0] + 330, NOVA_AT[1] - 180, NOVA_AT[2] - 280];
 /** The portal, off to one side of the field, facing across the battle. */
 export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 /** The Warm haze sky's colour: a deep sepia. */
@@ -159,13 +173,15 @@ export class SpaceScene {
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
   private capitals: CapitalView[] = [];
-  private cruisers: { view: CapitalView; beam: THREE.Mesh }[] = [];
+  private cruisers: { view: CapitalView }[] = [];
   private turrets: THREE.Group[] = [];
-  private shield!: THREE.Group;
   private core!: THREE.Group;
-  private shieldFlash = 0;
   /** The mission: escorts, shield, turrets, core, raids and the radio (lib/art/space-mission.ts). */
   mission!: Mission;
+  /** The supernova's hold on you (lib/art/space-supernova.ts), its picture and the Nova Core. */
+  nova!: Nova;
+  private novaView!: NovaView;
+  private novaCore!: NovaCoreView;
   onGoal: (m: GoalMark) => void = () => {};
   private rocks!: RockField;
   private sats: THREE.Group[] = [];
@@ -243,6 +259,17 @@ export class SpaceScene {
     }
     this.battle = newBattle(opts.seed, setupOf(this.design));
     this.mission = newMission(this.battle);
+    this.nova = newNova();
+    this.novaView = supernova();
+    this.novaView.group.position.set(...NOVA_AT);
+    this.scene.add(this.novaView.group);
+    this.novaCore = novaCore(this.env);
+    this.novaCore.group.position.set(...NOVA_CORE_AT);
+    this.novaCore.group.lookAt(...NOVA_AT);
+    this.novaCore.reach(
+      new THREE.Vector3(...NOVA_CORE_AT).distanceTo(new THREE.Vector3(...NOVA_AT)) - 70,
+    );
+    this.scene.add(this.novaCore.group);
     this.buildProps();
 
     const boltGeo = new THREE.BoxGeometry(0.22, 0.22, 10);
@@ -326,9 +353,7 @@ export class SpaceScene {
       ...this.hoops,
       ...this.mines,
       ...this.cruisers.map((c) => c.view.group),
-      ...this.cruisers.map((c) => c.beam),
       ...this.turrets,
-      this.shield,
       this.core,
     ]) {
       if (g) {
@@ -399,7 +424,7 @@ export class SpaceScene {
       this.scene.add(g);
       return g;
     });
-    // The mission's pieces: escorts with their shield beams, the shield, the turrets, the core.
+    // The mission's pieces: escorts, the guns and towers on every big ship, the core.
     const main = this.battle.motherships[1];
     this.cruisers = this.mission.cruisers.map((c) => {
       const view = cruiser(this.env, FINISHES[d.motherships].raider);
@@ -407,22 +432,19 @@ export class SpaceScene {
       view.group.rotation.y = c.yaw;
       this.scene.add(view.group);
       this.capitals.push(view);
-      const beam = shieldBeam();
-      const from = new THREE.Vector3(...c.pos).add(new THREE.Vector3(0, 32, 0));
-      const to = new THREE.Vector3(...main.pos);
-      beam.position.copy(from);
-      beam.lookAt(to);
-      beam.scale.set(1, 1, from.distanceTo(to) - main.radius);
-      this.scene.add(beam);
-      return { view, beam };
+      return { view };
     });
-    this.shield = shieldBubble();
-    this.shield.position.set(...main.pos);
-    this.scene.add(this.shield);
     this.turrets = this.mission.turrets.map((t) => {
-      const g = turretGun(this.env);
+      const g = t.kind === 'tower' ? controlTower(this.env) : turretGun(this.env);
       g.position.set(...t.pos);
-      if (t.pos[1] < main.pos[1]) g.rotation.z = Math.PI;
+      g.rotation.y = t.kind === 'tower' ? main.yaw : 0;
+      if (t.kind === 'tower') {
+        // The rules place a tower at its bridge; the model stands on its foot below it.
+        const k = t.on < 0 ? DREAD_TOWER : 1;
+        g.scale.setScalar(k);
+        g.position.y -= BRIDGE_UP * k;
+      }
+      if (t.on < 0 && t.pos[1] < main.pos[1]) g.rotation.z = Math.PI;
       this.scene.add(g);
       return g;
     });
@@ -442,6 +464,7 @@ export class SpaceScene {
     const lockOn = this.battle.lockOn;
     this.battle = newBattle(undefined, setupOf(d));
     this.mission = newMission(this.battle);
+    this.nova = newNova();
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -531,6 +554,7 @@ export class SpaceScene {
     const lockOn = this.battle.lockOn;
     this.battle = newBattle(undefined, setupOf(this.design));
     this.mission = newMission(this.battle);
+    this.nova = newNova();
     setLockOn(this.battle, lockOn);
     this.pad = { ...IDLE_PAD };
     this.buildFighters();
@@ -591,6 +615,7 @@ export class SpaceScene {
     if (!this.showing) {
       step(this.battle, this.pad, dt);
       stepMission(this.battle, this.mission, dt);
+      stepNova(this.battle, this.nova, dt);
     } else this.battle.events = [];
     for (const e of this.battle.events) {
       if (e.type === 'boom') {
@@ -601,10 +626,6 @@ export class SpaceScene {
       if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
       if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
       if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
-      if (e.type === 'shield') {
-        this.boom(e.pos, 9, 0.35);
-        this.shieldFlash = 1;
-      }
       if (e.type === 'warp') {
         this.boom(e.from, 40, 0.6);
         this.boom(e.to, 50, 0.8);
@@ -618,7 +639,10 @@ export class SpaceScene {
         e.type === 'streak' ||
         e.type === 'chased' ||
         e.type === 'repair' ||
-        e.type === 'radio'
+        e.type === 'radio' ||
+        e.type === 'part' ||
+        e.type === 'fixed' ||
+        e.type === 'nova'
       )
         this.onEvent(e);
     }
@@ -648,28 +672,19 @@ export class SpaceScene {
     });
     for (const c of this.capitals) c.update(this.t);
     const mission = this.mission;
-    const shieldUp = b.raiderGuard === 'shield' && b.motherships[1].hp > 0;
     mission.cruisers.forEach((c, i) => {
       const v = this.cruisers[i];
-      if (!v) return;
-      v.view.group.visible = c.alive;
-      v.beam.visible = c.alive && shieldUp;
-      (v.beam.material as THREE.MeshBasicMaterial).opacity = 0.22 + 0.1 * Math.sin(this.t * 3 + i);
+      if (v) v.view.group.visible = c.alive;
     });
-    this.shieldFlash = Math.max(0, this.shieldFlash - dt * 2.5);
-    this.shield.visible = shieldUp;
-    for (const c of this.shield.children) {
-      const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      const base = c.userData.web ? 0.06 : 0.05;
-      m.opacity = base + this.shieldFlash * 0.12 + 0.015 * Math.sin(this.t * 1.7);
-    }
     const youNow = playerOf(b);
     mission.turrets.forEach((t, i) => {
       const g = this.turrets[i];
       if (!g) return;
-      g.visible = t.alive && b.motherships[1].hp > 0;
+      g.visible = t.alive && (t.on >= 0 || b.motherships[1].hp > 0);
       const head = g.children.find((c) => c.userData.head);
       if (head && youNow.alive) head.lookAt(...youNow.pos);
+      const lamp = g.children.find((c) => c.userData.blink);
+      if (lamp) lamp.visible = Math.sin(this.t * 3 + i) > 0;
     });
     const open = mission.stage === 'core';
     this.core.visible = b.motherships[1].hp > 0;
@@ -749,6 +764,9 @@ export class SpaceScene {
     );
     this.debris.update(dt);
     this.streaks.update(you, dt);
+    this.novaView.update(this.t, this.nova.heat / NOVA_HEAT);
+    faceCamera(this.novaView, this.camera);
+    this.novaCore.update(this.t);
     const pulse = 0.12 + 0.06 * Math.sin(this.t * 1.5);
     (this.repairGlow.material as THREE.SpriteMaterial).opacity = b.repairing ? 0.3 : pulse;
 
@@ -898,6 +916,10 @@ export class SpaceScene {
       chasers: b.chasers,
       stage: this.mission.stage,
       left: objectives(b, this.mission).length,
+      parts: { engine: !broken(b, 'engine'), wings: !broken(b, 'wings'), guns: !broken(b, 'guns') },
+      heat: this.nova.heat / NOVA_HEAT,
+      overcharge: Math.ceil(b.overcharge),
+      docked: b.docked,
     };
   }
 

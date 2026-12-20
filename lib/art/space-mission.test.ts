@@ -22,8 +22,8 @@ import {
   objectives,
   RAID_FIRST,
   RAID_SIZE,
-  SHIELD_RADIUS,
   stepMission,
+  TOWER_HP,
   TURRET_HP,
   TURRET_RANGE,
 } from './space-mission';
@@ -60,32 +60,38 @@ const radio = (b: Battle) =>
   b.events.filter((e) => e.type === 'radio') as { who: string; text: string }[];
 
 describe('a new mission', () => {
-  it('raises the shield and places three escort cruisers outside it', () => {
+  it('has no shield: the destroyer armour holds, with three escort cruisers round it', () => {
     const { b, m } = setup();
-    expect(m.stage).toBe('shields');
-    expect(b.raiderGuard).toBe('shield');
-    expect(b.shieldRadius).toBe(SHIELD_RADIUS);
+    expect(m.stage).toBe('escorts');
+    expect(b.raiderGuard).toBe('armour');
     expect(m.cruisers).toHaveLength(3);
-    for (const c of m.cruisers) {
-      expect(c.hp).toBe(CRUISER_HP);
-      expect(dist(c.pos, b.motherships[1].pos)).toBeGreaterThan(SHIELD_RADIUS);
-    }
+    for (const c of m.cruisers) expect(c.hp).toBe(CRUISER_HP);
   });
 
-  it('puts four turrets on the main hull', () => {
+  it('puts two guns and a control tower on each escort, four guns and two towers on the destroyer', () => {
     const { b, m } = setup();
-    expect(m.turrets).toHaveLength(4);
-    for (const t of m.turrets) {
-      expect(t.hp).toBe(TURRET_HP);
+    for (const c of m.cruisers) {
+      const on = m.turrets.filter((t) => t.on === c.on);
+      expect(on.filter((t) => t.kind === 'turret')).toHaveLength(2);
+      expect(on.filter((t) => t.kind === 'tower')).toHaveLength(1);
+      for (const t of on) expect(dist(t.pos, c.pos)).toBeLessThan(80);
+    }
+    const own = m.turrets.filter((t) => t.on < 0);
+    expect(own.filter((t) => t.kind === 'turret')).toHaveLength(4);
+    expect(own.filter((t) => t.kind === 'tower')).toHaveLength(2);
+    for (const t of own) {
+      expect(t.hp).toBe(t.kind === 'tower' ? TOWER_HP : TURRET_HP);
       expect(dist(t.pos, b.motherships[1].pos)).toBeLessThan(b.motherships[1].half + 1);
     }
   });
 
-  it('points the goal at the cruisers, then turrets, then the core', () => {
+  it('points the goal at the escort guns and towers, then the destroyer ones, then the core', () => {
     const { b, m } = setup();
-    expect(objectives(b, m).map((o) => o.name)).toEqual(Array(3).fill('Escort cruiser'));
+    expect(objectives(b, m)).toHaveLength(9);
+    expect(objectives(b, m).map((o) => o.name)).toContain('Escort tower');
     m.stage = 'turrets';
-    expect(objectives(b, m)).toHaveLength(4);
+    expect(objectives(b, m)).toHaveLength(6);
+    expect(objectives(b, m).map((o) => o.name)).toContain('Control tower');
     m.stage = 'core';
     expect(objectives(b, m)).toEqual([{ pos: coreOf(b), name: 'Core' }]);
     m.stage = 'done';
@@ -117,55 +123,87 @@ describe('the mission in play', () => {
     expect(m.briefed).toBe(true);
   });
 
-  it('drops the shield when all three cruisers fall, then opens the core after the turrets', () => {
+  it('brings an escort down once its guns and tower are shot off, piece by piece', () => {
     const { b, m } = setup();
     playerOf(b).pos = [9000, 0, -9000];
+    const c = m.cruisers[0];
+    const parts = m.turrets.filter((t) => t.on === 0);
+    b.bolts = [shot([...parts[0].pos], TURRET_HP)];
+    b.events = [];
+    stepMission(b, m, 1 / 60);
+    expect(parts[0].alive).toBe(false);
+    expect(c.alive).toBe(true);
+    expect(radio(b).some((r) => /2 to go/.test(r.text))).toBe(true);
+    for (const t of parts.slice(1)) {
+      b.bolts = [shot([...t.pos], TOWER_HP)];
+      stepMission(b, m, 1 / 60);
+    }
+    expect(c.alive).toBe(false);
+  });
+
+  it('takes the escort guns down with it when its hull gives out', () => {
+    const { b, m } = setup();
+    playerOf(b).pos = [9000, 0, -9000];
+    const c = m.cruisers[1];
+    // Hit the hull away from its guns and tower.
+    const f = [Math.sin(c.yaw), 0, Math.cos(c.yaw)];
+    b.bolts = [shot([c.pos[0] - f[0] * 70, c.pos[1], c.pos[2] - f[2] * 70], CRUISER_HP)];
+    stepMission(b, m, 1 / 60);
+    expect(c.alive).toBe(false);
+    expect(m.turrets.filter((t) => t.on === 1).every((t) => !t.alive)).toBe(true);
+  });
+
+  it('lets you hit the destroyer guns any time, and opens the core once escorts, guns and towers are gone', () => {
+    const { b, m } = setup();
+    playerOf(b).pos = [9000, 0, -9000];
+    const own = m.turrets.filter((t) => t.on < 0);
+    b.bolts = [shot([...own[0].pos], TURRET_HP)];
+    stepMission(b, m, 1 / 60);
+    expect(own[0].alive).toBe(false);
+    expect(m.stage).toBe('escorts');
     for (const c of m.cruisers) {
-      b.events = [];
       b.bolts = [shot([...c.pos], CRUISER_HP)];
       stepMission(b, m, 1 / 60);
-      expect(c.alive).toBe(false);
-      expect(b.events.some((e) => e.type === 'target')).toBe(true);
     }
     expect(m.stage).toBe('turrets');
     expect(b.raiderGuard).toBe('armour');
-    for (const t of m.turrets) {
-      b.bolts = [shot([...t.pos], TURRET_HP)];
+    for (const t of own.slice(1)) {
+      b.bolts = [shot([...t.pos], TOWER_HP)];
       stepMission(b, m, 1 / 60);
     }
     expect(m.stage).toBe('core');
     expect(b.raiderGuard).toBe(null);
   });
 
-  it('keeps the turrets safe while the shield is up', () => {
-    const { b, m } = setup();
-    playerOf(b).pos = [9000, 0, -9000];
-    const t = m.turrets[0];
-    b.bolts = [shot([...t.pos], TURRET_HP)];
-    stepMission(b, m, 1 / 60);
-    expect(t.alive).toBe(true);
-  });
-
   it('has turrets fire on you within range', () => {
     const { b, m } = setup();
-    m.cruisers.forEach((c) => {
-      c.alive = false;
-    });
-    const t = m.turrets[0];
+    const t = m.turrets.find((x) => x.on === 0 && x.kind === 'turret');
+    if (!t) throw new Error('no escort gun');
     playerOf(b).pos = [t.pos[0], t.pos[1] + TURRET_RANGE - 50, t.pos[2]];
     b.bolts = [];
     stepMission(b, m, 1 / 60);
     expect(b.bolts.some((x) => x.side === 'raider')).toBe(true);
   });
 
-  it('warns you off the shielded mothership', () => {
+  it('the destroyer hits harder than the escort guns', () => {
+    const { b, m } = setup();
+    const t = m.turrets.find((x) => x.on < 0 && x.kind === 'turret');
+    if (!t) throw new Error('no destroyer gun');
+    playerOf(b).pos = [t.pos[0], t.pos[1] + 700, t.pos[2]];
+    b.bolts = [];
+    stepMission(b, m, 1 / 60);
+    const shotAt = b.bolts.filter((x) => x.side === 'raider');
+    expect(Math.max(...shotAt.map((x) => x.dmg))).toBeGreaterThan(10);
+  });
+
+  it('has the Commander say the destroyer is too powerful when you get close', () => {
     const { b, m } = setup();
     const p = b.motherships[1].pos;
     playerOf(b).pos = [p[0], p[1] + CLOSE_WARN - 10, p[2]];
     b.events = [];
     stepMission(b, m, 1 / 60);
     expect(
-      radio(b).some((r) => r.who === 'commander' && /escort cruisers first/.test(r.text)),
+      radio(b).some((r) => r.who === 'commander' && /too powerful.*Pull back/.test(r.text)),
     ).toBe(true);
     b.events = [];
     stepMission(b, m, 1 / 60);
@@ -214,6 +252,6 @@ describe('the mission in play', () => {
       step(b, IDLE_PAD, 1 / 30);
       stepMission(b, m, 1 / 30);
     }
-    expect(m.stage).toBe('shields');
+    expect(m.stage).toBe('escorts');
   });
 });

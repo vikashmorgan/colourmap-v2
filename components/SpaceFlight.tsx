@@ -20,7 +20,16 @@ import {
 } from 'react';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
-import { type BattleEvent, type CrewId, eventNote, PLAYER_HP, weaponName } from '@/lib/art/space';
+import {
+  type BattleEvent,
+  type CrewId,
+  eventNote,
+  PARTS,
+  type PartId,
+  PLAYER_HP,
+  traitsOf,
+  weaponName,
+} from '@/lib/art/space';
 import {
   moveCategory,
   moveOption,
@@ -55,9 +64,16 @@ const START: SpaceStatus = {
   raider: 1,
   weapon: 'lasers',
   chasers: 0,
-  stage: 'shields',
-  left: 3,
+  stage: 'escorts',
+  left: 9,
+  parts: { engine: true, wings: true, guns: true },
+  heat: 0,
+  overcharge: 0,
+  docked: false,
 };
+
+/** The ship menu's choices: the Your ship category's variations. */
+export const SHIP_CHOICES = SPACE_CATEGORIES.find((c) => c.id === 'ship')?.options ?? [];
 
 /** How long one radio line stays, and how many may wait behind it. */
 export const RADIO_MS = 4500;
@@ -65,8 +81,8 @@ export const RADIO_QUEUE = 3;
 
 /** The panel's line for the mission's step. */
 export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
-  if (s.stage === 'shields') return `Escort cruisers left: ${s.left}`;
-  if (s.stage === 'turrets') return `Shield down. Turrets left: ${s.left}`;
+  if (s.stage === 'escorts') return `Escort guns and towers left: ${s.left}`;
+  if (s.stage === 'turrets') return `Destroyer guns and towers left: ${s.left}`;
   if (s.stage === 'core') return 'Core open: hit the pirate mothership';
   return 'Pirate mothership down';
 }
@@ -129,7 +145,7 @@ export function loadSpaceDesign(): SpaceDesign {
   }
 }
 
-function saveSpaceDesign(d: SpaceDesign) {
+export function saveSpaceDesign(d: SpaceDesign) {
   try {
     storage()?.setItem(SPACE_DESIGN_KEY, JSON.stringify(d));
   } catch {
@@ -160,6 +176,11 @@ export default function SpaceFlight() {
   const radioQueue = useRef<RadioLine[]>([]);
   const [radio, setRadio] = useState<RadioLine | null>(null);
   const nextRadio = useCallback(() => setRadio(radioQueue.current.shift() ?? null), []);
+  /** The launch menu, open before you fly (asked 2026-12-19: "choose your ship in the little
+   * menu"). */
+  const [launching, setLaunching] = useState(true);
+  const launchingRef = useRef(launching);
+  launchingRef.current = launching;
   /** The design space: open or not, the category shown, and the design. */
   const [designing, setDesigning] = useState(false);
   const [cat, setCat] = useState(0);
@@ -185,6 +206,12 @@ export default function SpaceFlight() {
       return;
     }
     sceneRef.current = scene;
+    // Launched from the mothership's pod: the ship is chosen, straight into the fight.
+    if (new URLSearchParams(window.location.search).get('from') === 'hangar') {
+      launchingRef.current = false;
+      setLaunching(false);
+    }
+    if (launchingRef.current) scene.show('ship');
     scene.onStatus = setStatus;
     let notes = 0;
     scene.onEvent = (e) => {
@@ -257,6 +284,14 @@ export default function SpaceFlight() {
       s.pad.boost = h.has('boost');
     };
     const down = (e: KeyboardEvent) => {
+      if (launchingRef.current) {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          launchRef.current();
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') pickShipRef.current(1);
+        else if (e.code === 'ArrowLeft' || e.code === 'KeyA') pickShipRef.current(-1);
+        return;
+      }
       const s = sceneRef.current;
       if (!s) return;
       if (designRef.current.designing) {
@@ -326,6 +361,31 @@ export default function SpaceFlight() {
       window.removeEventListener('keyup', up);
     };
   }, []);
+
+  /** Picks a ship in the launch menu: shown at once on the turntable, kept on this device. */
+  const pickShip = (dir: number) => {
+    const c = SPACE_CATEGORIES.findIndex((x) => x.id === 'ship');
+    const next = moveOption(designRef.current.design, c, dir);
+    setDesign(next);
+    saveSpaceDesign(next);
+    sceneRef.current?.setDesign(next);
+    sceneRef.current?.show('ship');
+  };
+  const chooseShip = (id: string) => {
+    const next = { ...designRef.current.design, ship: id } as SpaceDesign;
+    setDesign(next);
+    saveSpaceDesign(next);
+    sceneRef.current?.setDesign(next);
+    sceneRef.current?.show('ship');
+  };
+  const launch = () => {
+    setLaunching(false);
+    sceneRef.current?.show(null);
+  };
+  const pickShipRef = useRef(pickShip);
+  pickShipRef.current = pickShip;
+  const launchRef = useRef(launch);
+  launchRef.current = launch;
 
   const openDesign = (on: boolean) => {
     setDesigning(on);
@@ -574,6 +634,7 @@ export default function SpaceFlight() {
               }}
             />
           </div>
+          <Parts parts={status.parts} docked={status.docked} />
         </div>
         <span style={{ marginLeft: 'auto', fontSize: 13 }}>
           Pirates downed <strong style={{ fontSize: 16 }}>{status.kills}</strong>
@@ -607,7 +668,41 @@ export default function SpaceFlight() {
         }}
       >
         {stageLine(status)}
+        {status.overcharge > 0 && (
+          <span data-testid="overcharge" style={{ marginLeft: 12, color: '#ff9a50' }}>
+            Overcharged {status.overcharge} s
+          </span>
+        )}
       </div>
+      {status.heat > 0.02 && (
+        <div
+          data-testid="heat"
+          style={{
+            position: 'absolute',
+            top: 'calc(76px + env(safe-area-inset-top))',
+            right: 12,
+            width: 112,
+            display: 'grid',
+            gap: 4,
+            fontSize: 12,
+            color: status.heat > 0.7 ? RED : '#ff9a50',
+            pointerEvents: 'none',
+            textAlign: 'right',
+          }}
+        >
+          <span>Supernova heat</span>
+          <div style={{ height: 4, background: `${ink}0.15)`, borderRadius: 2 }}>
+            <div
+              style={{
+                width: `${Math.min(1, status.heat) * 100}%`,
+                height: '100%',
+                borderRadius: 2,
+                background: status.heat > 0.7 ? RED : '#ff9a50',
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {radio && !designing && <Radio key={radio.n} line={radio} onDone={nextRadio} />}
 
@@ -774,6 +869,10 @@ export default function SpaceFlight() {
           </div>
         </div>
       )}
+      {launching && !failed && (
+        <LaunchMenu ship={design.ship} onPick={chooseShip} onStep={pickShip} onLaunch={launch} />
+      )}
+
       {designing && (
         <DesignBar cat={cat} design={design} onMove={designMove} onDone={() => openDesign(false)} />
       )}
@@ -965,20 +1064,20 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
       data-who={line.who}
       role="log"
       style={{
+        // Small, in the bottom-left corner, out of your view (asked 2026-12-19: "when he
+        // speaks, you don't block my view with his texts … small in the corner").
         position: 'absolute',
-        top: 'calc(100px + env(safe-area-inset-top))',
+        bottom: 'calc(64px + env(safe-area-inset-bottom))',
         left: 12,
-        right: 12,
-        maxWidth: 420,
+        maxWidth: 'min(260px, 46vw)',
         display: 'flex',
-        gap: 12,
+        gap: 8,
         alignItems: 'flex-start',
-        padding: '8px 12px',
-        borderRadius: 12,
-        background: 'rgba(20, 14, 10, 0.8)',
+        padding: '4px 8px',
+        borderRadius: 8,
+        background: 'rgba(20, 14, 10, 0.55)',
         border: `1px solid ${crew.colour}`,
         pointerEvents: 'none',
-        // Over the goal marker when the two meet.
         zIndex: 2,
         fontFamily: serif,
       }}
@@ -987,22 +1086,194 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
         aria-hidden
         style={{
           flex: '0 0 auto',
-          width: 32,
-          height: 32,
+          width: 20,
+          height: 20,
           borderRadius: 999,
           display: 'grid',
           placeItems: 'center',
           background: crew.colour,
           color: '#2a1a10',
-          fontSize: 16,
+          fontSize: 12,
         }}
       >
         {crew.robot[0].toUpperCase()}
       </div>
-      <div style={{ display: 'grid', gap: 4 }}>
+      <div style={{ display: 'grid', gap: 0 }}>
         <span style={{ fontSize: 12, color: crew.colour, letterSpacing: 1 }}>{crew.name}</span>
-        <span style={{ fontSize: 14, color: '#F5ECDC', lineHeight: 1.4 }}>{line.text}</span>
+        <span style={{ fontSize: 12, color: '#F5ECDC', lineHeight: 1.4 }}>{line.text}</span>
       </div>
     </div>
+  );
+}
+
+const PART_NAMES: Record<PartId, string> = { engine: 'Engine', wings: 'Wings', guns: 'Guns' };
+
+/** Your ship's parts under the hull bar: dim when working, red and struck through when broken. */
+function Parts({ parts, docked }: { parts: Record<PartId, boolean>; docked: boolean }) {
+  return (
+    <div data-testid="parts" style={{ display: 'flex', gap: 8, fontSize: 12 }}>
+      {PARTS.map((p) => (
+        <span
+          key={p}
+          data-part={p}
+          data-ok={parts[p]}
+          style={{
+            color: parts[p] ? `${ink}0.55)` : RED,
+            textDecoration: parts[p] ? 'none' : 'line-through',
+          }}
+        >
+          {PART_NAMES[p]}
+        </span>
+      ))}
+      {docked && <span style={{ color: GOLD }}>Mending</span>}
+    </div>
+  );
+}
+
+/**
+ * The launch menu before you fly (asked 2026-12-19: "the ability to choose your ship in the little
+ * menu", and the title look: dark circles, eclipses, thin widely spaced capitals). Your chosen ship
+ * turns on the stand behind it; Launch (or Enter) and you fly.
+ */
+function LaunchMenu({
+  ship,
+  onPick,
+  onStep,
+  onLaunch,
+}: {
+  ship: string;
+  onPick: (id: string) => void;
+  onStep: (dir: number) => void;
+  onLaunch: () => void;
+}) {
+  const name = SHIP_CHOICES.find((o) => o.id === ship)?.name ?? ship;
+  const arrow = {
+    border: `1px solid ${ink}0.35)`,
+    background: 'rgba(28,20,14,0.55)',
+    color: `${ink}0.92)`,
+    fontFamily: serif,
+    borderRadius: 999,
+    width: 44,
+    height: 44,
+    fontSize: 16,
+    cursor: 'pointer',
+  };
+  return (
+    <section
+      data-testid="launch-menu"
+      aria-label="Choose your ship"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 5,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding:
+          'calc(24px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))',
+        background:
+          'radial-gradient(ellipse at 50% 55%, rgba(11,9,7,0) 0%, rgba(11,9,7,0.35) 55%, rgba(11,9,7,0.85) 100%)',
+        fontFamily: serif,
+        color: `${ink}0.92)`,
+      }}
+    >
+      <div style={{ display: 'grid', justifyItems: 'center', gap: 12, marginTop: 24 }}>
+        {/* An eclipse: a dark disc with a thin burning rim. */}
+        <div
+          aria-hidden
+          style={{
+            width: 96,
+            height: 96,
+            borderRadius: 999,
+            background: '#0b0907',
+            boxShadow:
+              '0 0 0 1px rgba(255,140,60,0.7), 0 0 24px 4px rgba(255,110,40,0.45), inset -8px 6px 16px rgba(255,140,60,0.25)',
+          }}
+        />
+        <h1
+          style={{
+            margin: 0,
+            fontSize: 32,
+            fontWeight: 300,
+            letterSpacing: '0.6em',
+            paddingLeft: '0.6em',
+            lineHeight: 1.2,
+          }}
+        >
+          SPACE
+        </h1>
+        <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
+          REBELS AGAINST THE PIRATES
+        </span>
+      </div>
+      <div
+        style={{ display: 'grid', justifyItems: 'center', gap: 16, width: '100%', maxWidth: 480 }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <button type="button" aria-label="Previous ship" onClick={() => onStep(-1)} style={arrow}>
+            ←
+          </button>
+          <span
+            data-testid="launch-ship"
+            style={{ fontSize: 20, minWidth: 160, textAlign: 'center' }}
+          >
+            {name}
+          </span>
+          <button type="button" aria-label="Next ship" onClick={() => onStep(1)} style={arrow}>
+            →
+          </button>
+        </div>
+        <span data-testid="launch-power" style={{ fontSize: 14, color: `${ink}0.7)` }}>
+          {traitsOf(ship === 'garage' ? 'manta' : (ship as Parameters<typeof traitsOf>[0])).power}
+        </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+          {SHIP_CHOICES.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={o.id === ship}
+              onClick={() => onPick(o.id)}
+              style={{
+                border: `1px solid ${o.id === ship ? GOLD : `${ink}0.3)`}`,
+                background: o.id === ship ? 'rgba(196,160,96,0.18)' : 'rgba(28,20,14,0.55)',
+                color: `${ink}0.92)`,
+                fontFamily: serif,
+                borderRadius: 999,
+                padding: '6px 12px',
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              {o.name}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={onLaunch}
+          style={{
+            border: '1px solid rgba(255,140,60,0.8)',
+            background: 'rgba(120,48,20,0.55)',
+            boxShadow: '0 0 16px rgba(255,110,40,0.35)',
+            color: '#F5ECDC',
+            fontFamily: serif,
+            borderRadius: 999,
+            padding: '12px 48px',
+            fontSize: 16,
+            letterSpacing: '0.3em',
+            cursor: 'pointer',
+          }}
+        >
+          LAUNCH
+        </button>
+        <Link
+          href="/geometry-field/mothership"
+          style={{ fontSize: 14, letterSpacing: '0.2em', color: `${ink}0.7)` }}
+        >
+          WALK THE MOTHERSHIP
+        </Link>
+      </div>
+    </section>
   );
 }

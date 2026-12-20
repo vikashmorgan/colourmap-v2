@@ -1,0 +1,329 @@
+/**
+ * The Space Rebels (docs/specs/drive-mothership.md, "The Rebels"). Our own designs from his
+ * pictures, asked 2026-12-19:
+ *
+ * - The Nomad: "hooded desert wanderers", brown cloak, glossy black helmet, rust and chrome gear,
+ *   holding "lances with a red light on top, like a red spade … a red like electric pole …
+ *   holding it straight and up, which makes them look cool and proud", standing "on both sides of
+ *   the doors inside the mothership".
+ * - The Hunter: a wide desert hat, a black helmet with a glowing orange visor slit, a worn coat.
+ * - The Lantern, three kinds: "one has the visor more like all orange, the other has more the glow
+ *   around it … Or the whole ball … bigger and beefier and stronger".
+ *
+ * Each is a small rig (hips, legs, arms) that stands, breathes and walks. +z is the way it faces.
+ */
+
+import * as THREE from 'three';
+import { glowSprite } from '@/components/drive/vehicles';
+
+export type RebelKind = 'nomad' | 'hunter' | 'lanternVisor' | 'lanternRim' | 'lanternBall';
+
+export const REBEL_KINDS: RebelKind[] = [
+  'nomad',
+  'hunter',
+  'lanternVisor',
+  'lanternRim',
+  'lanternBall',
+];
+
+export const REBEL_NAMES: Record<RebelKind, string> = {
+  nomad: 'Nomad',
+  hunter: 'Hunter',
+  lanternVisor: 'Lantern (orange visor)',
+  lanternRim: 'Lantern (neon rim)',
+  lanternBall: 'Lantern (glowing ball)',
+};
+
+export interface RebelView {
+  group: THREE.Group;
+  kind: RebelKind;
+  /** walk 0 stands (a slow breath), 1 walks; a guard keeps its lance arm still. */
+  update(t: number, walk: number): void;
+  dispose(): void;
+}
+
+const ORANGE = '#ff8a3a';
+
+function mats(env: THREE.Texture | null) {
+  return {
+    cloak: new THREE.MeshStandardMaterial({ color: 0x5a3e2a, roughness: 0.95 }),
+    leather: new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.75 }),
+    suit: new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.8, metalness: 0.2 }),
+    gear: new THREE.MeshStandardMaterial({
+      color: 0x8a8580,
+      metalness: 0.85,
+      roughness: 0.35,
+      envMap: env,
+    }),
+    rust: new THREE.MeshStandardMaterial({ color: 0x6a3a20, metalness: 0.4, roughness: 0.8 }),
+    helmet: new THREE.MeshPhysicalMaterial({
+      color: 0x0e0d0d,
+      metalness: 0.3,
+      roughness: 0.12,
+      clearcoat: 1,
+      envMap: env,
+    }),
+    glow: new THREE.MeshBasicMaterial({
+      color: new THREE.Color(ORANGE).multiplyScalar(1.8),
+      toneMapped: false,
+    }),
+    red: new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ff2a1a').multiplyScalar(2),
+      toneMapped: false,
+    }),
+  };
+}
+
+type Mats = ReturnType<typeof mats>;
+
+interface Rig {
+  root: THREE.Group;
+  hips: THREE.Group;
+  chest: THREE.Group;
+  head: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+}
+
+/** A plain rig: legs from the hips, a chest, arms from the shoulders, a head. `k` scales it. */
+function rig(m: Mats, k: number, legMat: THREE.Material, bodyMat: THREE.Material): Rig {
+  const root = new THREE.Group();
+  const hips = new THREE.Group();
+  hips.position.y = 0.95 * k;
+  root.add(hips);
+  const limb = (r: number, l: number, mat: THREE.Material) => {
+    const g = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 4, 8), mat);
+    mesh.position.y = -l / 2 - r;
+    g.add(mesh);
+    return g;
+  };
+  const legL = limb(0.11 * k, 0.72 * k, legMat);
+  legL.position.x = 0.13 * k;
+  const legR = limb(0.11 * k, 0.72 * k, legMat);
+  legR.position.x = -0.13 * k;
+  for (const leg of [legL, legR]) {
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.2 * k, 0.14 * k, 0.32 * k), m.leather);
+    boot.position.set(0, -0.92 * k, 0.05 * k);
+    leg.add(boot);
+  }
+  hips.add(legL, legR);
+  const chest = new THREE.Group();
+  hips.add(chest);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24 * k, 0.42 * k, 4, 10), bodyMat);
+  torso.position.y = 0.42 * k;
+  torso.scale.z = 0.75;
+  chest.add(torso);
+  const armL = limb(0.08 * k, 0.6 * k, bodyMat);
+  armL.position.set(0.34 * k, 0.72 * k, 0);
+  const armR = limb(0.08 * k, 0.6 * k, bodyMat);
+  armR.position.set(-0.34 * k, 0.72 * k, 0);
+  for (const arm of [armL, armR]) {
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.09 * k, 8, 6), m.leather);
+    glove.position.y = -0.78 * k;
+    arm.add(glove);
+  }
+  chest.add(armL, armR);
+  const head = new THREE.Group();
+  head.position.y = 0.98 * k;
+  chest.add(head);
+  return { root, hips, chest, head, legL, legR, armL, armR };
+}
+
+/** The Nomad's lance: a long dark pole held upright, a red spade of light crackling on top. */
+function lance(m: Mats, k: number): THREE.Group {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * k, 0.03 * k, 2.6 * k, 8), m.gear);
+  pole.position.y = 0.6 * k;
+  g.add(pole);
+  const spade = new THREE.Shape();
+  spade.moveTo(0, 0.32);
+  spade.quadraticCurveTo(0.16, 0.12, 0.1, -0.02);
+  spade.lineTo(0.02, -0.04);
+  spade.lineTo(0, -0.12);
+  spade.lineTo(-0.02, -0.04);
+  spade.lineTo(-0.1, -0.02);
+  spade.quadraticCurveTo(-0.16, 0.12, 0, 0.32);
+  const head = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(spade, { depth: 0.02, bevelEnabled: false }),
+    m.red,
+  );
+  head.scale.setScalar(k);
+  head.position.set(0, 1.95 * k, -0.01 * k);
+  g.add(head);
+  const spark = glowSprite('#ff3a20', 0.9 * k, 0.9);
+  spark.position.y = 2.05 * k;
+  spark.userData.spark = true;
+  g.add(spark);
+  return g;
+}
+
+function nomad(m: Mats): { rig: Rig; lance: THREE.Group } {
+  const r = rig(m, 1, m.cloak, m.cloak);
+  // The cloak: a long cone from the shoulders to the shins, a hood over the helmet.
+  const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.55, 14, 1, true), m.cloak);
+  cloak.material.side = THREE.DoubleSide;
+  cloak.position.y = 0.05;
+  r.chest.add(cloak);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), m.helmet);
+  helmet.scale.set(1, 1.1, 1.05);
+  r.head.add(helmet);
+  const hood = new THREE.Mesh(
+    new THREE.SphereGeometry(0.27, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    m.cloak,
+  );
+  hood.rotation.x = -0.35;
+  hood.position.set(0, 0.03, -0.05);
+  r.head.add(hood);
+  // Rust and chrome gear: a chest plate and a belt.
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.06), m.gear);
+  plate.position.set(0, 0.55, 0.2);
+  r.chest.add(plate);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 6, 16), m.rust);
+  belt.rotation.x = Math.PI / 2;
+  belt.position.y = 0.05;
+  r.chest.add(belt);
+  const l = lance(m, 1);
+  l.position.set(0, -0.7, 0.06);
+  r.armR.add(l);
+  return { rig: r, lance: l };
+}
+
+function hunter(m: Mats): Rig {
+  const r = rig(m, 1, m.leather, m.leather);
+  // A worn long coat.
+  const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.46, 1.1, 12, 1, true), m.leather);
+  coat.material.side = THREE.DoubleSide;
+  coat.position.y = 0.05;
+  r.chest.add(coat);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), m.helmet);
+  helmet.scale.set(1, 1.08, 1.05);
+  r.head.add(helmet);
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.05), m.glow);
+  slit.position.set(0, 0.02, 0.18);
+  r.head.add(slit);
+  const visor = glowSprite(ORANGE, 0.5, 0.6);
+  visor.position.set(0, 0.02, 0.22);
+  r.head.add(visor);
+  // The wide desert hat.
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.03, 20), m.leather);
+  brim.position.y = 0.17;
+  r.head.add(brim);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.2, 14), m.leather);
+  crown.position.y = 0.27;
+  r.head.add(crown);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 6, 14), m.rust);
+  scarf.rotation.x = Math.PI / 2;
+  scarf.position.y = -0.17;
+  r.head.add(scarf);
+  return r;
+}
+
+function lantern(m: Mats, kind: RebelKind): Rig {
+  const big = kind === 'lanternBall';
+  const k = big ? 1.2 : 1;
+  const r = rig(m, k, m.suit, m.suit);
+  // Bulky worn suit: shoulder pads, a chest pack, a back pack.
+  for (const sx of [-1, 1]) {
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.16 * k, 10, 8), m.gear);
+    pad.scale.set(1.2, 0.8, 1);
+    pad.position.set(sx * 0.32 * k, 0.74 * k, 0);
+    r.chest.add(pad);
+  }
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42 * k, 0.5 * k, 0.22 * k), m.gear);
+  pack.position.set(0, 0.5 * k, -0.25 * k);
+  r.chest.add(pack);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.24 * k, 0.16 * k, 0.08 * k), m.rust);
+  box.position.set(0, 0.45 * k, 0.2 * k);
+  r.chest.add(box);
+  if (big) r.chest.scale.set(1.15, 1, 1.1);
+  const helmetR = 0.26 * k;
+  if (kind === 'lanternBall') {
+    // The whole helmet is one glowing ball.
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(helmetR * 1.15, 24, 16), m.glow);
+    r.head.add(ball);
+    const halo = glowSprite(ORANGE, 2.6, 0.75);
+    r.head.add(halo);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(helmetR, 0.05 * k, 8, 20), m.gear);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = -helmetR * 0.95;
+    r.head.add(collar);
+    const light = new THREE.PointLight(ORANGE, 6, 8, 2);
+    r.head.add(light);
+  } else {
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(helmetR, 20, 14), m.gear);
+    r.head.add(shell);
+    const visorGeo = new THREE.SphereGeometry(
+      helmetR * 1.02,
+      20,
+      12,
+      -Math.PI * 0.32,
+      Math.PI * 0.64,
+      Math.PI * 0.3,
+      Math.PI * 0.36,
+    );
+    if (kind === 'lanternVisor') {
+      r.head.add(new THREE.Mesh(visorGeo, m.glow));
+      const g = glowSprite(ORANGE, 1.2, 0.7);
+      g.position.z = helmetR;
+      r.head.add(g);
+    } else {
+      r.head.add(new THREE.Mesh(visorGeo, m.helmet));
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(helmetR * 0.62, 0.018, 6, 32), m.glow);
+      rim.position.z = helmetR * 0.8;
+      r.head.add(rim);
+      const g = glowSprite(ORANGE, 1, 0.5);
+      g.position.z = helmetR;
+      r.head.add(g);
+    }
+  }
+  return r;
+}
+
+/** Builds one Rebel. A guard (`guard`) holds its lance (or stands) still and proud. */
+export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): RebelView {
+  const m = mats(env);
+  let r: Rig;
+  let pole: THREE.Group | null = null;
+  if (kind === 'nomad') {
+    const n = nomad(m);
+    r = n.rig;
+    pole = n.lance;
+  } else if (kind === 'hunter') r = hunter(m);
+  else r = lantern(m, kind);
+  const group = new THREE.Group();
+  group.add(r.root);
+  group.userData.kind = kind;
+  const hipsY = r.hips.position.y;
+  const spark = pole?.children.find((c) => c.userData.spark) as THREE.Sprite | undefined;
+  return {
+    group,
+    kind,
+    update(t, walk) {
+      const s = Math.sin(t * 6.5);
+      const w = Math.max(0, Math.min(1, walk));
+      r.legL.rotation.x = s * 0.6 * w;
+      r.legR.rotation.x = -s * 0.6 * w;
+      r.armL.rotation.x = -s * 0.45 * w;
+      // The lance arm holds the lance straight up, always.
+      r.armR.rotation.x = pole ? 0 : s * 0.45 * w;
+      r.hips.position.y = hipsY + Math.abs(s) * 0.04 * w;
+      r.chest.rotation.x = 0.04 * w + 0.015 * Math.sin(t * 1.6);
+      r.head.rotation.y = 0.15 * Math.sin(t * 0.4) * (1 - w);
+      if (spark) {
+        const k = 0.9 * (0.75 + 0.25 * Math.sin(t * 31) * Math.sin(t * 17));
+        spark.scale.set(k, k, 1);
+      }
+    },
+    dispose() {
+      group.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose();
+          (o.material as THREE.Material).dispose();
+        }
+      });
+    },
+  };
+}

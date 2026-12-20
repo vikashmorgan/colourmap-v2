@@ -24,6 +24,30 @@ export type CraftKind =
 export type EmberKind = Exclude<CraftKind, 'gunship' | 'sputnik'>;
 export const EMBER_KINDS: EmberKind[] = ['manta', 'dart', 'talon', 'bracket', 'cross', 'saucer'];
 
+/** What sets your ship apart: shares of the Manta's speed, hull, bolt damage, gun and roll wait. */
+export interface ShipTraits {
+  speed: number;
+  hull: number;
+  damage: number;
+  fire: number;
+  roll: number;
+  /** One line for the launch pod. */
+  power: string;
+}
+
+export const SHIP_TRAITS: Record<EmberKind, ShipTraits> = {
+  manta: { speed: 1, hull: 1, damage: 1, fire: 1, roll: 1, power: 'All-rounder' },
+  dart: { speed: 1.18, hull: 0.8, damage: 1, fire: 1, roll: 1, power: 'Fastest, light hull' },
+  talon: { speed: 1, hull: 1, damage: 1.3, fire: 1.12, roll: 1, power: 'Hits hardest' },
+  bracket: { speed: 0.9, hull: 1.45, damage: 1, fire: 1, roll: 1.2, power: 'Heavy armour' },
+  cross: { speed: 1, hull: 0.95, damage: 0.9, fire: 0.7, roll: 1, power: 'Rapid fire' },
+  saucer: { speed: 0.95, hull: 1, damage: 1, fire: 1, roll: 0.45, power: 'Rolls twice as often' },
+};
+
+/** A craft's traits (enemies and the Garage ship fly as plain Mantas). */
+export const traitsOf = (kind: CraftKind): ShipTraits =>
+  kind in SHIP_TRAITS ? SHIP_TRAITS[kind as EmberKind] : SHIP_TRAITS.manta;
+
 export interface Craft {
   id: number;
   side: Side;
@@ -101,9 +125,16 @@ export type BattleEvent =
   | { type: 'streak'; count: number }
   | { type: 'chased'; count: number }
   | { type: 'repair' }
-  | { type: 'shield'; pos: Vec3 }
   | { type: 'radio'; who: CrewId; text: string }
-  | { type: 'target'; pos: Vec3; what: 'cruiser' | 'turret' };
+  | { type: 'target'; pos: Vec3; what: 'cruiser' | 'turret' | 'tower' }
+  | { type: 'part'; part: PartId }
+  | { type: 'fixed' }
+  | { type: 'nova' };
+
+/** Your ship's parts that can break (asked 2026-12-19: "your ship can have like different parts
+ * broken down, so you can slow down … or you can't roll anymore"). */
+export type PartId = 'engine' | 'wings' | 'guns';
+export const PARTS: PartId[] = ['engine', 'wings', 'guns'];
 
 /** Who talks on the team radio (lib/art/space-mission.ts CREW). */
 export type CrewId = 'commander' | 'wingman' | 'base';
@@ -148,11 +179,16 @@ export interface Battle {
   chasedQuiet: number;
   /** Whether you are inside the station's repair field. */
   repairing: boolean;
-  /** What keeps your bolts off the pirate mothership: its shield, its armour (until its turrets
-   * fall), or nothing (its core is open). Set by the mission (lib/art/space-mission.ts). */
-  raiderGuard: 'shield' | 'armour' | null;
-  /** The radius of the pirate mothership's shield round its middle. */
-  shieldRadius: number;
+  /** What keeps your bolts off the pirate mothership: its armour (until its escorts, guns and
+   * towers fall), or nothing (its core is open). Set by the mission (lib/art/space-mission.ts). */
+  raiderGuard: 'armour' | null;
+  /** Each part's health (0 is broken), and how many hits you have taken (spreads the damage). */
+  parts: Record<PartId, number>;
+  partHits: number;
+  /** Whether you are docked at your carrier, being mended. */
+  docked: boolean;
+  /** Seconds left of the supernova's overcharge on your guns (lib/art/space-supernova.ts). */
+  overcharge: number;
 }
 
 /** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
@@ -280,6 +316,19 @@ export const CHASED_QUIET = 10;
 export const REPAIR_AT: Vec3 = [-1050, 260, 120];
 export const REPAIR_RADIUS = 110;
 export const REPAIR_RATE = 30;
+
+/** Ship parts: each holds this much; a hit takes this share of its damage from one part. */
+export const PART_HP = 40;
+export const PART_SHARE = 0.8;
+/** A broken engine caps your speed at this share of cruise and stops your boost. */
+export const ENGINE_OUT = 0.62;
+/** Broken guns fire this many times slower. */
+export const GUNS_OUT = 2;
+/** Within this distance of your carrier's hull, its crew mends your parts and hull. */
+export const DOCK_RANGE = 70;
+export const PART_MEND = 20;
+/** Overcharged bolts hit this many times harder. */
+export const OVERCHARGE = 1.6;
 
 const STATS: Record<CraftKind, { hp: number; speed: number; cool: number; dmg: number }> = {
   manta: { hp: 40, speed: 72, cool: 0.5, dmg: 10 },
@@ -512,8 +561,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
   const crafts: Craft[] = [];
   const you = craft(0, 'ember', s.ship, launchPoint(ember, 0), 0);
   you.player = true;
-  you.hp = PLAYER_HP;
-  you.maxHp = PLAYER_HP;
+  you.hp = Math.round(PLAYER_HP * traitsOf(s.ship).hull);
+  you.maxHp = you.hp;
   you.speed = CRUISE;
   crafts.push(you);
   for (let k = 0; k < ALLIES; k++) {
@@ -574,7 +623,10 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     chasedQuiet: 0,
     repairing: false,
     raiderGuard: null,
-    shieldRadius: 0,
+    parts: { engine: PART_HP, wings: PART_HP, guns: PART_HP },
+    partHits: 0,
+    docked: false,
+    overcharge: 0,
     mines: makeMines(seed),
   };
 }
@@ -631,11 +683,19 @@ export function setLockOn(b: Battle, on: boolean) {
 /* ── Moving ────────────────────────────────────────────────── */
 
 /** Turns a craft by the stick (the player) and moves it forward. */
-export function flyByPad(c: Craft, pad: Pad, dt: number, burst = false) {
+export function flyByPad(
+  c: Craft,
+  pad: Pad,
+  dt: number,
+  burst = false,
+  engineOut = false,
+  pace = 1,
+) {
   // Seen from behind, +x is on the left: turning right lowers the yaw.
   c.yaw = wrapAngle(c.yaw - pad.turn * TURN_RATE * dt);
   c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + pad.climb * CLIMB_RATE * dt));
-  const want = burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE;
+  const want =
+    pace * (engineOut ? CRUISE * ENGINE_OUT : burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE);
   c.speed += (want - c.speed) * Math.min(1, dt * (burst ? 4 : 2));
   c.roll += (pad.turn * 0.7 - c.roll) * Math.min(1, dt * 5);
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
@@ -778,6 +838,7 @@ function hurt(b: Battle, c: Craft, dmg: number, byPlayer: boolean) {
   c.hp -= dmg;
   c.hurt = 0.25;
   c.calm = 0;
+  if (c.player && c.hp > 0) breakPart(b, dmg);
   if (c.hp > 0) return;
   c.alive = false;
   c.respawn = RESPAWN;
@@ -791,6 +852,17 @@ function hurt(b: Battle, c: Craft, dmg: number, byPlayer: boolean) {
   if (c.player) b.phase = 'down';
   if (b.lock === c.id) b.lock = null;
 }
+
+/** A hit on you also wears one part, in turn; the moment one breaks, say which. */
+function breakPart(b: Battle, dmg: number) {
+  const part = PARTS[b.partHits++ % PARTS.length];
+  const was = b.parts[part];
+  b.parts[part] = Math.max(0, was - dmg * PART_SHARE);
+  if (was > 0 && b.parts[part] === 0) b.events.push({ type: 'part', part });
+}
+
+/** Whether a part of yours is broken. */
+export const broken = (b: Battle, part: PartId) => b.parts[part] <= 0;
 
 function relaunch(b: Battle, c: Craft) {
   const m = shipOf(b, c.side);
@@ -822,7 +894,14 @@ export function step(b: Battle, pad: Pad, dt: number) {
     if (c.player && c.calm > REGEN_AFTER) c.hp = Math.min(c.maxHp, c.hp + REGEN * dt);
     if (c.player) {
       const before = c.pos;
-      flyByPad(c, b.phase === 'fight' ? pad : IDLE_PAD, dt, b.burst > 0);
+      flyByPad(
+        c,
+        b.phase === 'fight' ? pad : IDLE_PAD,
+        dt,
+        b.burst > 0,
+        broken(b, 'engine'),
+        traitsOf(c.kind).speed,
+      );
       if (b.spin > 0) c.pos = add(c.pos, scale(rightOf(c.yaw), b.spinDir * ROLL_SLIDE * dt));
       flyThrough(b, c, before);
       if (b.phase === 'fight' && pad.fire && c.cool <= 0) firePlayer(b, c);
@@ -908,16 +987,6 @@ export function step(b: Battle, pad: Pad, dt: number) {
     if (!spent) {
       for (const m of b.motherships) {
         if (m.side === bolt.side || m.hp <= 0) continue;
-        // The pirate shield stops bolts at its edge while it is up.
-        if (
-          m.side === 'raider' &&
-          b.raiderGuard === 'shield' &&
-          dist(bolt.pos, m.pos) < b.shieldRadius
-        ) {
-          b.events.push({ type: 'shield', pos: [...bolt.pos] });
-          spent = true;
-          break;
-        }
         if (hullDistance(m, bolt.pos) < 0) {
           if (m.side === 'raider' && b.raiderGuard) {
             // Armour: it sparks but holds until the turrets fall.
@@ -965,6 +1034,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   watchChase(b, dt);
   repairYou(b, dt);
   b.rollCool = Math.max(0, b.rollCool - dt);
+  b.overcharge = Math.max(0, b.overcharge - dt);
   for (const h of b.hoops) h.lit += dt;
   stepMines(b, dt);
   if (you.alive) updateLock(b);
@@ -973,6 +1043,17 @@ export function step(b: Battle, pad: Pad, dt: number) {
 
 /** Your gun fires: lasers as before, a homing missile, or a short scatter fan. */
 function firePlayer(b: Battle, c: Craft) {
+  const first = b.bolts.length;
+  shoot(b, c);
+  const t = traitsOf(c.kind);
+  // The supernova's fire, once you hold it, makes every bolt hit harder.
+  const k = t.damage * (b.overcharge > 0 ? OVERCHARGE : 1);
+  for (const x of b.bolts.slice(first)) x.dmg *= k;
+  c.cool *= t.fire;
+  if (broken(b, 'guns')) c.cool *= GUNS_OUT;
+}
+
+function shoot(b: Battle, c: Craft) {
   const w = WEAPONS.find((x) => x.id === b.weapon) ?? WEAPONS[0];
   if (w.id === 'lasers') {
     fire(b, c, playerAim(b));
@@ -1066,6 +1147,17 @@ function repairYou(b: Battle, dt: number) {
   if (inside) you.hp = Math.min(you.maxHp, you.hp + REPAIR_RATE * dt);
   if (inside && !b.repairing && you.hp < you.maxHp) b.events.push({ type: 'repair' });
   b.repairing = inside;
+  // Close to your carrier its crew mends you: parts first, hull with them.
+  const home = b.motherships[0];
+  const dock =
+    you.alive && b.phase === 'fight' && home.hp > 0 && hullDistance(home, you.pos) < DOCK_RANGE;
+  if (dock) {
+    const hurtBefore = PARTS.some((p) => b.parts[p] < PART_HP);
+    for (const p of PARTS) b.parts[p] = Math.min(PART_HP, b.parts[p] + PART_MEND * dt);
+    you.hp = Math.min(you.maxHp, you.hp + REPAIR_RATE * dt);
+    if (hurtBefore && PARTS.every((p) => b.parts[p] >= PART_HP)) b.events.push({ type: 'fixed' });
+  }
+  b.docked = dock;
 }
 
 /** Your right hand, flat (seen from behind, +x is on the left). */
@@ -1074,10 +1166,10 @@ export const rightOf = (yaw: number): Vec3 => [-Math.cos(yaw), 0, Math.sin(yaw)]
 /** Starts a barrel roll to the right (+1) or left (-1): you slide aside and bolts miss you. */
 export function startRoll(b: Battle, dir: number): boolean {
   const you = playerOf(b);
-  if (!you.alive || b.phase !== 'fight' || b.rollCool > 0) return false;
+  if (!you.alive || b.phase !== 'fight' || b.rollCool > 0 || broken(b, 'wings')) return false;
   b.spinDir = dir < 0 ? -1 : 1;
   b.spin = ROLL_TIME;
-  b.rollCool = ROLL_COOL;
+  b.rollCool = ROLL_COOL * traitsOf(you.kind).roll;
   return true;
 }
 
@@ -1105,6 +1197,14 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'streak') return `${e.count} in a row`;
   if (e.type === 'chased') return `${e.count} on your tail`;
   if (e.type === 'repair') return 'Repairing at the station';
+  if (e.type === 'fixed') return 'Carrier crew: all parts mended';
+  if (e.type === 'nova') return 'Supernova held: guns overcharged';
+  if (e.type === 'part')
+    return e.part === 'engine'
+      ? 'Engine hit: slower'
+      : e.part === 'wings'
+        ? 'Wing hit: no roll'
+        : 'Guns hit: slow fire';
   return null;
 }
 

@@ -6,11 +6,14 @@ import {
   aimOf,
   type Battle,
   BOOST,
+  broken,
   CHASERS,
   CRUISE,
   type Craft,
   craftName,
+  DOCK_RANGE,
   dist,
+  EMBER_KINDS,
   eventNote,
   faceOf,
   forwardOf,
@@ -36,6 +39,7 @@ import {
   newBattle,
   nextLock,
   nextWeapon,
+  OVERCHARGE,
   offNose,
   PLAYER_HP,
   PORTAL_A,
@@ -58,12 +62,14 @@ import {
   rockAhead,
   rollTurn,
   SCATTER_PELLETS,
+  SHIP_TRAITS,
   SPUTNIKS,
   STREAK_GAP,
   segmentHits,
   setLockOn,
   startRoll,
   step,
+  traitsOf,
   type Vec3,
   WARP_COOL,
   WARP_OUT,
@@ -795,18 +801,6 @@ describe('the pirate guard', () => {
     expect(b.motherships[0].radius).toBe(HULL_RADIUS);
   });
 
-  it('stops your bolts at the shield', () => {
-    const b = clear();
-    b.raiderGuard = 'shield';
-    b.shieldRadius = 900;
-    const m = b.motherships[1];
-    const hp = m.hp;
-    at(b, [m.pos[0], m.pos[1] + 600, m.pos[2]]);
-    step(b, IDLE_PAD, 1 / 60);
-    expect(b.events.some((e) => e.type === 'shield')).toBe(true);
-    expect(m.hp).toBe(hp);
-  });
-
   it('holds its armour until the turrets fall, then takes damage', () => {
     const b = clear();
     const m = b.motherships[1];
@@ -830,5 +824,99 @@ describe('the pirate guard', () => {
     const before = hullDistance(carrier, p.pos);
     for (let i = 0; i < 60; i++) step(b, IDLE_PAD, 1 / 30);
     expect(hullDistance(carrier, p.pos)).toBeLessThan(before);
+  });
+});
+
+describe('ship traits, parts that break, and the carrier crew', () => {
+  const hitYou = (b: Battle, dmg: number) => {
+    const you = playerOf(b);
+    b.bolts = [
+      {
+        pos: [...you.pos],
+        vel: [0, 0, 1],
+        side: 'raider',
+        life: 1,
+        dmg,
+        heavy: false,
+        mine: false,
+      },
+    ];
+    step(b, IDLE_PAD, 1 / 60);
+  };
+
+  it('gives every ship its own line, and the Manta the plain one', () => {
+    expect(Object.keys(SHIP_TRAITS).sort()).toEqual([...EMBER_KINDS].sort());
+    expect(traitsOf('manta')).toEqual({ ...SHIP_TRAITS.manta });
+    expect(traitsOf('gunship')).toBe(SHIP_TRAITS.manta);
+    expect(SHIP_TRAITS.dart.speed).toBeGreaterThan(1);
+    expect(SHIP_TRAITS.bracket.hull).toBeGreaterThan(1);
+    expect(SHIP_TRAITS.cross.fire).toBeLessThan(1);
+    expect(SHIP_TRAITS.saucer.roll).toBeLessThan(1);
+    for (const t of Object.values(SHIP_TRAITS)) expect(t.power.length).toBeGreaterThan(3);
+  });
+
+  it('builds your hull from your ship: the Bracket has more, the Dart less', () => {
+    expect(playerOf(newBattle(1, { ship: 'bracket' })).maxHp).toBeGreaterThan(PLAYER_HP);
+    expect(playerOf(newBattle(1, { ship: 'dart' })).maxHp).toBeLessThan(PLAYER_HP);
+  });
+
+  it('flies the Dart faster than the Manta', () => {
+    const fast = newBattle(1, { ship: 'dart' });
+    const plain = newBattle(1, { ship: 'manta' });
+    for (const b of [fast, plain]) for (let i = 0; i < 120; i++) step(b, IDLE_PAD, 1 / 30);
+    expect(playerOf(fast).speed).toBeGreaterThan(playerOf(plain).speed);
+  });
+
+  it('lets the Saucer roll again sooner', () => {
+    const b = clear();
+    playerOf(b).kind = 'saucer';
+    expect(startRoll(b, 1)).toBe(true);
+    expect(b.rollCool).toBeLessThan(ROLL_COOL);
+  });
+
+  it('wears a part with each hit and says which one breaks', () => {
+    const b = clear();
+    playerOf(b).hp = 1000;
+    playerOf(b).maxHp = 1000;
+    const events: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      hitYou(b, 30);
+      for (const e of b.events) if (e.type === 'part') events.push(e.part);
+    }
+    expect(events.sort()).toEqual(['engine', 'guns', 'wings']);
+    expect(broken(b, 'engine')).toBe(true);
+    // No roll on a broken wing.
+    b.rollCool = 0;
+    expect(startRoll(b, 1)).toBe(false);
+  });
+
+  it('mends your parts by your carrier and says so', () => {
+    const b = clear();
+    for (const p of ['engine', 'wings', 'guns'] as const) b.parts[p] = 0;
+    const home = b.motherships[0];
+    playerOf(b).pos = [home.pos[0], home.pos[1] + home.radius + DOCK_RANGE / 2, home.pos[2]];
+    let fixed = false;
+    for (let i = 0; i < 180 && !fixed; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      playerOf(b).pos = [home.pos[0], home.pos[1] + home.radius + DOCK_RANGE / 2, home.pos[2]];
+      fixed = b.events.some((e) => e.type === 'fixed');
+    }
+    expect(b.docked).toBe(true);
+    expect(fixed).toBe(true);
+    expect(broken(b, 'engine')).toBe(false);
+  });
+
+  it('makes your bolts hit harder while overcharged', () => {
+    const b = clear();
+    b.weapon = 'lasers';
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    const plain = b.bolts.find((x) => x.mine)?.dmg ?? 0;
+    const c = clear();
+    c.weapon = 'lasers';
+    c.overcharge = 5;
+    step(c, { ...IDLE_PAD, fire: true }, 1 / 60);
+    const hot = c.bolts.find((x) => x.mine)?.dmg ?? 0;
+    expect(hot).toBeCloseTo(plain * OVERCHARGE);
+    expect(c.overcharge).toBeLessThan(5);
   });
 });

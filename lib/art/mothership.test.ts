@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import {
+  act,
+  COMMAND,
+  groundAt,
+  IDLE,
+  LAUNCH_TIME,
+  launchPose,
+  nearThing,
+  pirateShip,
+  REACH,
+  rebelShip,
+  roomOf,
+  type Ship,
+  STAIR,
+  stepShip,
+  TEMPLE,
+  YOUR_SHIP,
+} from './mothership';
+
+const walk = (s: Ship, secs: number, pad = { x: 0, y: 1, run: true }) => {
+  for (let t = 0; t < secs; t += 1 / 30) stepShip(s, pad, 1 / 30);
+};
+
+/** Faces you toward -z (to the rooms behind the hangar). */
+const faceBack = (s: Ship) => {
+  s.you.yaw = Math.PI;
+};
+
+describe('the Rebel mothership', () => {
+  it('starts you in the hangar, near your ship on its pod', () => {
+    const s = rebelShip();
+    expect(roomOf(s)).toBe('hangar');
+    expect(s.you.pos[1]).toBeLessThan(YOUR_SHIP[1]);
+  });
+
+  it('stops you at the hangar walls and slides you along them', () => {
+    const s = rebelShip();
+    s.you.yaw = Math.PI / 2 - 0.2;
+    walk(s, 8);
+    expect(Math.abs(s.you.pos[0])).toBeLessThan(35);
+    expect(roomOf(s)).toBe('hangar');
+  });
+
+  it('opens the gate as you come near and walks you into the command room', () => {
+    const s = rebelShip();
+    s.you.pos = [0, 6];
+    faceBack(s);
+    let widest = 0;
+    for (let t = 0; t < 6 && s.you.pos[1] > -25; t += 1 / 30) {
+      stepShip(s, { x: 0, y: 1, run: false }, 1 / 30);
+      widest = Math.max(widest, s.gates[0].open);
+    }
+    expect(widest).toBeGreaterThan(0.8);
+    expect(roomOf(s)).toBe('command');
+  });
+
+  it('keeps a closed gate shut', () => {
+    const s = rebelShip();
+    const g = s.gates[0];
+    expect(groundAt(s, [0, g.pos[1] - 1], 0)).not.toBeNull();
+    s.you.pos = [0, g.pos[1] + 0.5];
+    faceBack(s);
+    s.gates[0].open = 0;
+    // Far from the gate it stays shut, so a step across it is refused.
+    stepShip(s, { x: 0, y: 0, run: false }, 0.001);
+    s.gates[0].open = 0;
+    s.you.speed = -10;
+    const before = s.you.pos[1];
+    stepShip(s, IDLE, 0.0001);
+    expect(s.you.pos[1]).toBeCloseTo(before, 1);
+  });
+
+  it('lets the Commander speak when you are near him', () => {
+    const s = rebelShip();
+    s.you.pos = [5, COMMAND.c[1]];
+    expect(nearThing(s)?.id).toBe('commander');
+    expect(act(s)).toBe(true);
+    expect(s.events.some((e) => e.type === 'say' && /Commander/.test(e.text))).toBe(true);
+  });
+
+  it('opens the sacred seal onto stairs down to the temple, and lights the figure', () => {
+    const s = rebelShip();
+    // No floor down there while the seal is shut.
+    expect(groundAt(s, [0, STAIR.z0 - 6], -5)).toBeNull();
+    s.you.pos = [0, -112];
+    expect(nearThing(s)?.id).toBe('seal');
+    act(s);
+    expect(s.sealOpen).toBe(true);
+    s.you.pos = [0, STAIR.z0 + 1];
+    faceBack(s);
+    walk(s, 6);
+    expect(roomOf(s)).toBe('temple');
+    expect(s.you.y).toBeCloseTo(TEMPLE.y);
+    s.you.pos = [0, TEMPLE.c[1] - 9];
+    expect(nearThing(s)?.id).toBe('figure');
+    act(s);
+    expect(s.holy).toBe(1);
+    walk(s, 1, IDLE);
+    expect(s.stairs).toBeGreaterThan(0);
+  });
+
+  it('boards your ship from the pod and launches it out through the triangle gate', () => {
+    const s = rebelShip();
+    s.you.pos = [YOUR_SHIP[0] - REACH * 1.5, YOUR_SHIP[1]];
+    expect(nearThing(s)?.id).toBe('ship');
+    act(s);
+    expect(s.launch).toBe(0);
+    expect(nearThing(s)).toBeNull();
+    let launched = false;
+    for (let t = 0; t < LAUNCH_TIME + 0.2; t += 1 / 30) {
+      stepShip(s, IDLE, 1 / 30);
+      if (s.events.some((e) => e.type === 'launched')) launched = true;
+    }
+    expect(launched).toBe(true);
+  });
+
+  it('poses the launch: lift first, then line up, then the boost', () => {
+    expect(launchPose(0)).toEqual({ lift: 0, align: 0, boost: 0 });
+    const mid = launchPose(2);
+    expect(mid.lift).toBeGreaterThan(0.8);
+    expect(mid.boost).toBe(0);
+    expect(launchPose(LAUNCH_TIME).boost).toBe(1);
+    expect(launchPose(LAUNCH_TIME).align).toBe(1);
+  });
+
+  it('does nothing with the action button when nothing is in reach', () => {
+    const s = rebelShip();
+    s.you.pos = [-30, 10];
+    expect(act(s)).toBe(false);
+  });
+});
+
+describe('the pirate ball room', () => {
+  it('is dark until you throw the switch, then the lights come up', () => {
+    const s = pirateShip();
+    expect(roomOf(s)).toBe('ballroom');
+    s.you.pos = [0, -32];
+    expect(nearThing(s)?.id).toBe('switch');
+    act(s);
+    expect(s.lightsOn).toBe(true);
+    expect(nearThing(s)).toBeNull();
+    walk(s, 1, IDLE);
+    expect(s.lights).toBe(1);
+  });
+});
