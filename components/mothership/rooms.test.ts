@@ -24,6 +24,22 @@ describe('the mothership rooms', () => {
     h.update(1);
   });
 
+  it('frames the gate with nested neon triangles, a floor shine and white edge lights', () => {
+    const h = hangar();
+    const rings: number[] = [];
+    let shine = 0;
+    let edges = 0;
+    h.group.traverse((o) => {
+      if (o.userData.gateRing) rings.push(o.userData.gateRing);
+      if (o.userData.floorShine) shine++;
+      if (o.userData.edgeLamp) edges++;
+    });
+    expect(rings.length).toBeGreaterThanOrEqual(3);
+    expect([...rings].sort((a, b) => b - a)).toEqual(rings);
+    expect(shine).toBe(1);
+    expect(edges).toBeGreaterThan(40);
+  });
+
   it('places the command room, sacred room and temple where the rules put them', () => {
     const c = commandRoom();
     expect(c.group.position.z).toBe(COMMAND.c[1]);

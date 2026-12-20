@@ -219,6 +219,16 @@ easy to stay on it", "same with coast road, make them much wider".
    Mars the screen has rounded dark-brown edges with a soft blur. The sky's dark umber now starts
    just above the horizon, so it shows when looking straight ahead.
 
+   **The Rebel world, step 1** (2026-12-19: "progressively turn Mars into the Rebel world", from
+   his desert pictures): Mars slowly becomes the Space Rebels' home. Step 1 adds two fields of
+   radio dishes on lattice legs (3 x 4 and 2 x 4, 40 m apart, tipped back to the sky, a red lamp
+   blinking on every third), two Rebel carriers landed and half sunk in the dust (cold engines,
+   rust-brown hull), both solid to drive into, and a huge deep-orange moon low over the north
+   horizon. Placed only on clear ground (off roads, ramps, sites and portals).
+
+   - Pure: lib/art/rebel-world.ts (fields, hulks, solids, the moon's place); placed in
+     lib/art/mars.ts; drawn by components/drive/rebel-world-view.ts.
+
    **Tracks in the dust**: on Mars the car's tyre marks last (fading over 16 s), and a drift lays a
    wider mark under the car that swirls slowly side to side, with a small plume of dust off the
    back (only at speed).

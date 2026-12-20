@@ -34,11 +34,13 @@ import {
   type Kicker,
   kickerHeight,
 } from '@/lib/art/mars-ramps';
+import { DISH_ARRAYS, LANDED_HULKS } from '@/lib/art/rebel-world';
 import { START } from '@/lib/art/salt-flat-game';
 import { at, hash, M, part, place, RUST, strut } from './mars-parts';
 import { buildRocksView, type RocksView } from './mars-rocks-view';
 import { buildWorksView, isWork, workParts } from './mars-works-view';
 import { buildWrecksView } from './mars-wrecks-view';
+import { buildRebelWorldView } from './rebel-world-view';
 import { disposeGroup } from './track-view';
 import { buildFireCone, glowSprite, glowTexture } from './vehicles';
 
@@ -628,6 +630,9 @@ export function buildMarsView(): MarsView {
   // The crashed stations and the artefacts (mars-wrecks-view.ts).
   const wrecks = buildWrecksView();
   group.add(wrecks.group);
+  // The first of the Rebel world: dish fields, landed carriers, the orange moon.
+  const rebels = buildRebelWorldView(DISH_ARRAYS, LANDED_HULKS);
+  group.add(rebels.group);
   let lastT = 0;
   const beams: THREE.Group[] = [];
 
@@ -871,6 +876,7 @@ export function buildMarsView(): MarsView {
       rocks.update(ox, oy, t);
       works.update(ox, oy, t);
       wrecks.update(ox, oy, t, Math.min(0.1, Math.max(0, t - lastT)));
+      rebels.update(ox, oy, t);
       lastT = t;
       for (const r of ramps) {
         r.mesh.visible = Math.hypot(r.mx - ox, r.my - oy) < 4000;

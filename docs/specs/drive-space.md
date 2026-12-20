@@ -280,8 +280,9 @@ shown.
   roll; broken guns fire at half rate. The Commander says what you lost; a line under the hull bar
   shows each part, struck through in red when broken. Within 70 m of your carrier's hull its crew
   mends your parts and hull ("Mending"); when all are whole the base says so.
-- **The supernova** (far up and to the left of the fight): a white-hot core in a billowing corona,
-  two tilted rings of moving fire with a rose edge, and slow psychedelic halos. Inside its 280 m
+- **The supernova** (far up and to the left of the fight): a smaller hot core in a billowing
+  corona, two tilted rings of moving fire with a rose edge, and faint slow psychedelic halos. Toned
+  down on 2026-12-20 so it reads as a fire Saturn ring (his picture), not a white blaze. Inside its 280 m
   zone it pulls you toward the core (harder the closer you are) and your heat builds (a "Supernova
   heat" bar); full heat burns you and the core kills. The Commander warns as you enter and when
   the heat is critical. Idle pirates drift toward it. Hold the zone for 6 s and its fire
