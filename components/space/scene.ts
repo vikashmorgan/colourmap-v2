@@ -46,7 +46,9 @@ import {
   type SpaceDesign,
 } from '@/lib/art/space-design';
 import {
+  BRIDGE_UP,
   coreOf,
+  DREAD_TOWER,
   type Mission,
   newMission,
   objectives,
@@ -57,7 +59,7 @@ import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/spac
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { Debris, Smoke, Streaks, Trails } from './effects';
 import { buildFighter, type FighterView } from './fighters';
-import { coreGlow, shieldBeam, shieldBubble, turretGun } from './mission-props';
+import { controlTower, coreGlow, turretGun } from './mission-props';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import {
   FINISHES,
@@ -171,11 +173,9 @@ export class SpaceScene {
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
   private capitals: CapitalView[] = [];
-  private cruisers: { view: CapitalView; beam: THREE.Mesh }[] = [];
+  private cruisers: { view: CapitalView }[] = [];
   private turrets: THREE.Group[] = [];
-  private shield!: THREE.Group;
   private core!: THREE.Group;
-  private shieldFlash = 0;
   /** The mission: escorts, shield, turrets, core, raids and the radio (lib/art/space-mission.ts). */
   mission!: Mission;
   /** The supernova's hold on you (lib/art/space-supernova.ts), its picture and the Nova Core. */
@@ -353,9 +353,7 @@ export class SpaceScene {
       ...this.hoops,
       ...this.mines,
       ...this.cruisers.map((c) => c.view.group),
-      ...this.cruisers.map((c) => c.beam),
       ...this.turrets,
-      this.shield,
       this.core,
     ]) {
       if (g) {
@@ -426,7 +424,7 @@ export class SpaceScene {
       this.scene.add(g);
       return g;
     });
-    // The mission's pieces: escorts with their shield beams, the shield, the turrets, the core.
+    // The mission's pieces: escorts, the guns and towers on every big ship, the core.
     const main = this.battle.motherships[1];
     this.cruisers = this.mission.cruisers.map((c) => {
       const view = cruiser(this.env, FINISHES[d.motherships].raider);
@@ -434,22 +432,19 @@ export class SpaceScene {
       view.group.rotation.y = c.yaw;
       this.scene.add(view.group);
       this.capitals.push(view);
-      const beam = shieldBeam();
-      const from = new THREE.Vector3(...c.pos).add(new THREE.Vector3(0, 32, 0));
-      const to = new THREE.Vector3(...main.pos);
-      beam.position.copy(from);
-      beam.lookAt(to);
-      beam.scale.set(1, 1, from.distanceTo(to) - main.radius);
-      this.scene.add(beam);
-      return { view, beam };
+      return { view };
     });
-    this.shield = shieldBubble();
-    this.shield.position.set(...main.pos);
-    this.scene.add(this.shield);
     this.turrets = this.mission.turrets.map((t) => {
-      const g = turretGun(this.env);
+      const g = t.kind === 'tower' ? controlTower(this.env) : turretGun(this.env);
       g.position.set(...t.pos);
-      if (t.pos[1] < main.pos[1]) g.rotation.z = Math.PI;
+      g.rotation.y = t.kind === 'tower' ? main.yaw : 0;
+      if (t.kind === 'tower') {
+        // The rules place a tower at its bridge; the model stands on its foot below it.
+        const k = t.on < 0 ? DREAD_TOWER : 1;
+        g.scale.setScalar(k);
+        g.position.y -= BRIDGE_UP * k;
+      }
+      if (t.on < 0 && t.pos[1] < main.pos[1]) g.rotation.z = Math.PI;
       this.scene.add(g);
       return g;
     });
@@ -631,10 +626,6 @@ export class SpaceScene {
       if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
       if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
       if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
-      if (e.type === 'shield') {
-        this.boom(e.pos, 9, 0.35);
-        this.shieldFlash = 1;
-      }
       if (e.type === 'warp') {
         this.boom(e.from, 40, 0.6);
         this.boom(e.to, 50, 0.8);
@@ -681,28 +672,19 @@ export class SpaceScene {
     });
     for (const c of this.capitals) c.update(this.t);
     const mission = this.mission;
-    const shieldUp = b.raiderGuard === 'shield' && b.motherships[1].hp > 0;
     mission.cruisers.forEach((c, i) => {
       const v = this.cruisers[i];
-      if (!v) return;
-      v.view.group.visible = c.alive;
-      v.beam.visible = c.alive && shieldUp;
-      (v.beam.material as THREE.MeshBasicMaterial).opacity = 0.22 + 0.1 * Math.sin(this.t * 3 + i);
+      if (v) v.view.group.visible = c.alive;
     });
-    this.shieldFlash = Math.max(0, this.shieldFlash - dt * 2.5);
-    this.shield.visible = shieldUp;
-    for (const c of this.shield.children) {
-      const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      const base = c.userData.web ? 0.06 : 0.05;
-      m.opacity = base + this.shieldFlash * 0.12 + 0.015 * Math.sin(this.t * 1.7);
-    }
     const youNow = playerOf(b);
     mission.turrets.forEach((t, i) => {
       const g = this.turrets[i];
       if (!g) return;
-      g.visible = t.alive && b.motherships[1].hp > 0;
+      g.visible = t.alive && (t.on >= 0 || b.motherships[1].hp > 0);
       const head = g.children.find((c) => c.userData.head);
       if (head && youNow.alive) head.lookAt(...youNow.pos);
+      const lamp = g.children.find((c) => c.userData.blink);
+      if (lamp) lamp.visible = Math.sin(this.t * 3 + i) > 0;
     });
     const open = mission.stage === 'core';
     this.core.visible = b.motherships[1].hp > 0;

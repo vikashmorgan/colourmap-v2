@@ -24,6 +24,30 @@ export type CraftKind =
 export type EmberKind = Exclude<CraftKind, 'gunship' | 'sputnik'>;
 export const EMBER_KINDS: EmberKind[] = ['manta', 'dart', 'talon', 'bracket', 'cross', 'saucer'];
 
+/** What sets your ship apart: shares of the Manta's speed, hull, bolt damage, gun and roll wait. */
+export interface ShipTraits {
+  speed: number;
+  hull: number;
+  damage: number;
+  fire: number;
+  roll: number;
+  /** One line for the launch pod. */
+  power: string;
+}
+
+export const SHIP_TRAITS: Record<EmberKind, ShipTraits> = {
+  manta: { speed: 1, hull: 1, damage: 1, fire: 1, roll: 1, power: 'All-rounder' },
+  dart: { speed: 1.18, hull: 0.8, damage: 1, fire: 1, roll: 1, power: 'Fastest, light hull' },
+  talon: { speed: 1, hull: 1, damage: 1.3, fire: 1.12, roll: 1, power: 'Hits hardest' },
+  bracket: { speed: 0.9, hull: 1.45, damage: 1, fire: 1, roll: 1.2, power: 'Heavy armour' },
+  cross: { speed: 1, hull: 0.95, damage: 0.9, fire: 0.7, roll: 1, power: 'Rapid fire' },
+  saucer: { speed: 0.95, hull: 1, damage: 1, fire: 1, roll: 0.45, power: 'Rolls twice as often' },
+};
+
+/** A craft's traits (enemies and the Garage ship fly as plain Mantas). */
+export const traitsOf = (kind: CraftKind): ShipTraits =>
+  kind in SHIP_TRAITS ? SHIP_TRAITS[kind as EmberKind] : SHIP_TRAITS.manta;
+
 export interface Craft {
   id: number;
   side: Side;
@@ -101,9 +125,8 @@ export type BattleEvent =
   | { type: 'streak'; count: number }
   | { type: 'chased'; count: number }
   | { type: 'repair' }
-  | { type: 'shield'; pos: Vec3 }
   | { type: 'radio'; who: CrewId; text: string }
-  | { type: 'target'; pos: Vec3; what: 'cruiser' | 'turret' }
+  | { type: 'target'; pos: Vec3; what: 'cruiser' | 'turret' | 'tower' }
   | { type: 'part'; part: PartId }
   | { type: 'fixed' }
   | { type: 'nova' };
@@ -156,11 +179,9 @@ export interface Battle {
   chasedQuiet: number;
   /** Whether you are inside the station's repair field. */
   repairing: boolean;
-  /** What keeps your bolts off the pirate mothership: its shield, its armour (until its turrets
-   * fall), or nothing (its core is open). Set by the mission (lib/art/space-mission.ts). */
-  raiderGuard: 'shield' | 'armour' | null;
-  /** The radius of the pirate mothership's shield round its middle. */
-  shieldRadius: number;
+  /** What keeps your bolts off the pirate mothership: its armour (until its escorts, guns and
+   * towers fall), or nothing (its core is open). Set by the mission (lib/art/space-mission.ts). */
+  raiderGuard: 'armour' | null;
   /** Each part's health (0 is broken), and how many hits you have taken (spreads the damage). */
   parts: Record<PartId, number>;
   partHits: number;
@@ -540,8 +561,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
   const crafts: Craft[] = [];
   const you = craft(0, 'ember', s.ship, launchPoint(ember, 0), 0);
   you.player = true;
-  you.hp = PLAYER_HP;
-  you.maxHp = PLAYER_HP;
+  you.hp = Math.round(PLAYER_HP * traitsOf(s.ship).hull);
+  you.maxHp = you.hp;
   you.speed = CRUISE;
   crafts.push(you);
   for (let k = 0; k < ALLIES; k++) {
@@ -602,7 +623,6 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     chasedQuiet: 0,
     repairing: false,
     raiderGuard: null,
-    shieldRadius: 0,
     parts: { engine: PART_HP, wings: PART_HP, guns: PART_HP },
     partHits: 0,
     docked: false,
@@ -663,11 +683,19 @@ export function setLockOn(b: Battle, on: boolean) {
 /* ── Moving ────────────────────────────────────────────────── */
 
 /** Turns a craft by the stick (the player) and moves it forward. */
-export function flyByPad(c: Craft, pad: Pad, dt: number, burst = false, engineOut = false) {
+export function flyByPad(
+  c: Craft,
+  pad: Pad,
+  dt: number,
+  burst = false,
+  engineOut = false,
+  pace = 1,
+) {
   // Seen from behind, +x is on the left: turning right lowers the yaw.
   c.yaw = wrapAngle(c.yaw - pad.turn * TURN_RATE * dt);
   c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + pad.climb * CLIMB_RATE * dt));
-  const want = engineOut ? CRUISE * ENGINE_OUT : burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE;
+  const want =
+    pace * (engineOut ? CRUISE * ENGINE_OUT : burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE);
   c.speed += (want - c.speed) * Math.min(1, dt * (burst ? 4 : 2));
   c.roll += (pad.turn * 0.7 - c.roll) * Math.min(1, dt * 5);
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
@@ -866,7 +894,14 @@ export function step(b: Battle, pad: Pad, dt: number) {
     if (c.player && c.calm > REGEN_AFTER) c.hp = Math.min(c.maxHp, c.hp + REGEN * dt);
     if (c.player) {
       const before = c.pos;
-      flyByPad(c, b.phase === 'fight' ? pad : IDLE_PAD, dt, b.burst > 0, broken(b, 'engine'));
+      flyByPad(
+        c,
+        b.phase === 'fight' ? pad : IDLE_PAD,
+        dt,
+        b.burst > 0,
+        broken(b, 'engine'),
+        traitsOf(c.kind).speed,
+      );
       if (b.spin > 0) c.pos = add(c.pos, scale(rightOf(c.yaw), b.spinDir * ROLL_SLIDE * dt));
       flyThrough(b, c, before);
       if (b.phase === 'fight' && pad.fire && c.cool <= 0) firePlayer(b, c);
@@ -952,16 +987,6 @@ export function step(b: Battle, pad: Pad, dt: number) {
     if (!spent) {
       for (const m of b.motherships) {
         if (m.side === bolt.side || m.hp <= 0) continue;
-        // The pirate shield stops bolts at its edge while it is up.
-        if (
-          m.side === 'raider' &&
-          b.raiderGuard === 'shield' &&
-          dist(bolt.pos, m.pos) < b.shieldRadius
-        ) {
-          b.events.push({ type: 'shield', pos: [...bolt.pos] });
-          spent = true;
-          break;
-        }
         if (hullDistance(m, bolt.pos) < 0) {
           if (m.side === 'raider' && b.raiderGuard) {
             // Armour: it sparks but holds until the turrets fall.
@@ -1020,8 +1045,11 @@ export function step(b: Battle, pad: Pad, dt: number) {
 function firePlayer(b: Battle, c: Craft) {
   const first = b.bolts.length;
   shoot(b, c);
+  const t = traitsOf(c.kind);
   // The supernova's fire, once you hold it, makes every bolt hit harder.
-  if (b.overcharge > 0) for (const x of b.bolts.slice(first)) x.dmg *= OVERCHARGE;
+  const k = t.damage * (b.overcharge > 0 ? OVERCHARGE : 1);
+  for (const x of b.bolts.slice(first)) x.dmg *= k;
+  c.cool *= t.fire;
   if (broken(b, 'guns')) c.cool *= GUNS_OUT;
 }
 
@@ -1141,7 +1169,7 @@ export function startRoll(b: Battle, dir: number): boolean {
   if (!you.alive || b.phase !== 'fight' || b.rollCool > 0 || broken(b, 'wings')) return false;
   b.spinDir = dir < 0 ? -1 : 1;
   b.spin = ROLL_TIME;
-  b.rollCool = ROLL_COOL;
+  b.rollCool = ROLL_COOL * traitsOf(you.kind).roll;
   return true;
 }
 

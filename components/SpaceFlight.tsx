@@ -27,6 +27,7 @@ import {
   PARTS,
   type PartId,
   PLAYER_HP,
+  traitsOf,
   weaponName,
 } from '@/lib/art/space';
 import {
@@ -63,8 +64,8 @@ const START: SpaceStatus = {
   raider: 1,
   weapon: 'lasers',
   chasers: 0,
-  stage: 'shields',
-  left: 3,
+  stage: 'escorts',
+  left: 9,
   parts: { engine: true, wings: true, guns: true },
   heat: 0,
   overcharge: 0,
@@ -80,8 +81,8 @@ export const RADIO_QUEUE = 3;
 
 /** The panel's line for the mission's step. */
 export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
-  if (s.stage === 'shields') return `Escort cruisers left: ${s.left}`;
-  if (s.stage === 'turrets') return `Shield down. Turrets left: ${s.left}`;
+  if (s.stage === 'escorts') return `Escort guns and towers left: ${s.left}`;
+  if (s.stage === 'turrets') return `Destroyer guns and towers left: ${s.left}`;
   if (s.stage === 'core') return 'Core open: hit the pirate mothership';
   return 'Pirate mothership down';
 }
@@ -144,7 +145,7 @@ export function loadSpaceDesign(): SpaceDesign {
   }
 }
 
-function saveSpaceDesign(d: SpaceDesign) {
+export function saveSpaceDesign(d: SpaceDesign) {
   try {
     storage()?.setItem(SPACE_DESIGN_KEY, JSON.stringify(d));
   } catch {
@@ -205,6 +206,11 @@ export default function SpaceFlight() {
       return;
     }
     sceneRef.current = scene;
+    // Launched from the mothership's pod: the ship is chosen, straight into the fight.
+    if (new URLSearchParams(window.location.search).get('from') === 'hangar') {
+      launchingRef.current = false;
+      setLaunching(false);
+    }
     if (launchingRef.current) scene.show('ship');
     scene.onStatus = setStatus;
     let notes = 0;
@@ -1058,20 +1064,20 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
       data-who={line.who}
       role="log"
       style={{
+        // Small, in the bottom-left corner, out of your view (asked 2026-12-19: "when he
+        // speaks, you don't block my view with his texts … small in the corner").
         position: 'absolute',
-        top: 'calc(100px + env(safe-area-inset-top))',
+        bottom: 'calc(64px + env(safe-area-inset-bottom))',
         left: 12,
-        right: 12,
-        maxWidth: 420,
+        maxWidth: 'min(260px, 46vw)',
         display: 'flex',
-        gap: 12,
+        gap: 8,
         alignItems: 'flex-start',
-        padding: '8px 12px',
-        borderRadius: 12,
-        background: 'rgba(20, 14, 10, 0.8)',
+        padding: '4px 8px',
+        borderRadius: 8,
+        background: 'rgba(20, 14, 10, 0.55)',
         border: `1px solid ${crew.colour}`,
         pointerEvents: 'none',
-        // Over the goal marker when the two meet.
         zIndex: 2,
         fontFamily: serif,
       }}
@@ -1080,21 +1086,21 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
         aria-hidden
         style={{
           flex: '0 0 auto',
-          width: 32,
-          height: 32,
+          width: 20,
+          height: 20,
           borderRadius: 999,
           display: 'grid',
           placeItems: 'center',
           background: crew.colour,
           color: '#2a1a10',
-          fontSize: 16,
+          fontSize: 12,
         }}
       >
         {crew.robot[0].toUpperCase()}
       </div>
-      <div style={{ display: 'grid', gap: 4 }}>
+      <div style={{ display: 'grid', gap: 0 }}>
         <span style={{ fontSize: 12, color: crew.colour, letterSpacing: 1 }}>{crew.name}</span>
-        <span style={{ fontSize: 14, color: '#F5ECDC', lineHeight: 1.4 }}>{line.text}</span>
+        <span style={{ fontSize: 12, color: '#F5ECDC', lineHeight: 1.4 }}>{line.text}</span>
       </div>
     </div>
   );
@@ -1218,6 +1224,9 @@ function LaunchMenu({
             →
           </button>
         </div>
+        <span data-testid="launch-power" style={{ fontSize: 14, color: `${ink}0.7)` }}>
+          {traitsOf(ship === 'garage' ? 'manta' : (ship as Parameters<typeof traitsOf>[0])).power}
+        </span>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
           {SHIP_CHOICES.map((o) => (
             <button
@@ -1258,6 +1267,12 @@ function LaunchMenu({
         >
           LAUNCH
         </button>
+        <Link
+          href="/geometry-field/mothership"
+          style={{ fontSize: 14, letterSpacing: '0.2em', color: `${ink}0.7)` }}
+        >
+          WALK THE MOTHERSHIP
+        </Link>
       </div>
     </section>
   );

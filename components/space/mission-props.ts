@@ -1,66 +1,50 @@
 /**
- * The mission's pieces in the sky (docs/specs/drive-space.md, "Mission"): the pirate shield, the
- * beams the escort cruisers throw to hold it up, the four turrets on the main ship and its core.
+ * The mission's pieces in the sky (docs/specs/drive-space.md, "Mission"): the guns and control
+ * towers on the pirates' big ships, and the destroyer's core.
  * Built once; the scene shows, hides and turns them as the mission goes.
  */
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
-import { SHIELD_RADIUS } from '@/lib/art/space-mission';
 
-const AMBER = '#ffb050';
+const RED = '#ff3a20';
 
 function metal(env: THREE.Texture | null, color = 0x4a4a50) {
   return new THREE.MeshStandardMaterial({ color, metalness: 0.8, roughness: 0.45, envMap: env });
 }
 
-/** The shield: a faint warm bubble with a thin hex web, brightening where it is hit. */
-export function shieldBubble(): THREE.Group {
+/**
+ * A control tower on a big pirate ship's back: a dark armoured column, a wide bridge with a band
+ * of red windows, an antenna mast with a blinking red light. Shot off piece by piece (asked
+ * 2026-12-19: "the towers of the control towers of the different big ships").
+ */
+export function controlTower(env: THREE.Texture | null): THREE.Group {
   const g = new THREE.Group();
-  const skin = new THREE.Mesh(
-    new THREE.SphereGeometry(SHIELD_RADIUS, 48, 32),
+  const hull = metal(env, 0x4a4b52);
+  const dark = metal(env, 0x1c1c22);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5, 10, 8), dark);
+  neck.position.y = 5;
+  g.add(neck);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, 8), hull);
+  bridge.position.y = 12;
+  g.add(bridge);
+  const windows = new THREE.Mesh(
+    new THREE.BoxGeometry(16.2, 0.9, 8.2),
     new THREE.MeshBasicMaterial({
-      color: AMBER,
-      transparent: true,
-      opacity: 0.05,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+      color: new THREE.Color(RED).multiplyScalar(1.6),
       toneMapped: false,
     }),
   );
-  skin.userData.skin = true;
-  g.add(skin);
-  const web = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(SHIELD_RADIUS * 1.002, 2),
-    new THREE.MeshBasicMaterial({
-      color: AMBER,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.06,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  web.userData.web = true;
-  g.add(web);
+  windows.position.y = 12.6;
+  g.add(windows);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 9, 6), dark);
+  mast.position.set(4, 18.5, 0);
+  g.add(mast);
+  const lamp = glowSprite(RED, 4, 0.9);
+  lamp.position.set(4, 23, 0);
+  lamp.userData.blink = true;
+  g.add(lamp);
   return g;
-}
-
-/** A shield beam: a unit-long thin glowing rod along +z, stretched and pointed by the scene. */
-export function shieldBeam(): THREE.Mesh {
-  return new THREE.Mesh(
-    new THREE.CylinderGeometry(1.2, 1.2, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5),
-    new THREE.MeshBasicMaterial({
-      color: AMBER,
-      transparent: true,
-      opacity: 0.3,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
 }
 
 /** A turret: an armoured dome on a ring with twin long barrels (the scene aims its head). */

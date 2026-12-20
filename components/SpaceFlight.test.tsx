@@ -54,7 +54,7 @@ const status = (over: object = {}) => ({
   raider: 1,
   weapon: 'lasers',
   chasers: 0,
-  stage: 'shields',
+  stage: 'escorts',
   left: 3,
   parts: { engine: true, wings: true, guns: true },
   heat: 0,
@@ -93,8 +93,8 @@ describe('stick and verdict', () => {
 
 describe('the mission line', () => {
   it('says what is left at each step', () => {
-    expect(stageLine({ stage: 'shields', left: 2 })).toBe('Escort cruisers left: 2');
-    expect(stageLine({ stage: 'turrets', left: 4 })).toBe('Shield down. Turrets left: 4');
+    expect(stageLine({ stage: 'escorts', left: 2 })).toBe('Escort guns and towers left: 2');
+    expect(stageLine({ stage: 'turrets', left: 4 })).toBe('Destroyer guns and towers left: 4');
     expect(stageLine({ stage: 'core', left: 1 })).toMatch(/Core open/);
     expect(stageLine({ stage: 'done', left: 0 })).toBe('Pirate mothership down');
   });
@@ -266,6 +266,9 @@ describe('Space', () => {
     expect(box.dataset.who).toBe('commander');
     expect(box.textContent).toContain('Commander Warden');
     expect(box.textContent).toContain('Take the cruisers.');
+    // Small, in the bottom-left corner, out of the way.
+    expect(box.style.bottom).toContain('64px');
+    expect(box.style.top).toBe('');
     act(() => vi.advanceTimersByTime(RADIO_MS));
     expect(screen.getByTestId('radio').dataset.who).toBe('base');
     expect(screen.getByTestId('radio').textContent).toContain('Orbit');
@@ -277,7 +280,7 @@ describe('Space', () => {
   it('shows the mission step and points the goal marker at the target', () => {
     fly();
     act(() => made[0].onStatus(status({ stage: 'turrets', left: 2 })));
-    expect(screen.getByTestId('stage-line').textContent).toBe('Shield down. Turrets left: 2');
+    expect(screen.getByTestId('stage-line').textContent).toBe('Destroyer guns and towers left: 2');
     const goal = screen.getByTestId('goal-mark');
     act(() =>
       made[0].onGoal({ visible: true, x: 200, y: 300, name: 'Turret', range: 812, edge: false }),
@@ -362,5 +365,52 @@ describe('Space', () => {
   it('falls back to the default design when storage holds nonsense', () => {
     window.localStorage.setItem(SPACE_DESIGN_KEY, '{nope');
     expect(loadSpaceDesign().planet).toBe('jupiter');
+  });
+});
+
+describe('the launch menu, parts and the supernova', () => {
+  it('opens on the SPACE menu: pick a ship, see its power, then launch', () => {
+    render(<SpaceFlight />);
+    expect(screen.getByTestId('launch-menu').textContent).toContain('SPACE');
+    expect(screen.getByTestId('launch-power').textContent).toBe('All-rounder');
+    fireEvent.click(screen.getByLabelText('Next ship'));
+    expect(screen.getByTestId('launch-ship').textContent).toBe('Manta');
+    fireEvent.click(screen.getByLabelText('Next ship'));
+    expect(screen.getByTestId('launch-ship').textContent).toBe('Dart');
+    expect(screen.getByTestId('launch-power').textContent).toMatch(/Fastest/);
+    expect(made[0].show).toHaveBeenCalledWith('ship');
+    expect(screen.getByRole('link', { name: 'WALK THE MOTHERSHIP' }).getAttribute('href')).toBe(
+      '/geometry-field/mothership',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'LAUNCH' }));
+    expect(screen.queryByTestId('launch-menu')).toBeNull();
+    expect(made[0].show).toHaveBeenLastCalledWith(null);
+  });
+
+  it('skips the menu when you launch from the mothership pod', () => {
+    window.history.pushState({}, '', '/geometry-field/space?from=hangar');
+    render(<SpaceFlight />);
+    expect(screen.queryByTestId('launch-menu')).toBeNull();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('strikes through a broken part and shows the heat and the overcharge', () => {
+    fly();
+    act(() =>
+      made[0].onStatus(
+        status({
+          parts: { engine: false, wings: true, guns: true },
+          heat: 0.5,
+          overcharge: 12,
+          docked: true,
+        }),
+      ),
+    );
+    const engine = screen.getByTestId('parts').querySelector('[data-part="engine"]') as HTMLElement;
+    expect(engine.dataset.ok).toBe('false');
+    expect(engine.style.textDecoration).toBe('line-through');
+    expect(screen.getByTestId('parts').textContent).toContain('Mending');
+    expect(screen.getByTestId('heat')).toBeDefined();
+    expect(screen.getByTestId('overcharge').textContent).toMatch(/12/);
   });
 });

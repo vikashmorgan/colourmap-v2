@@ -238,20 +238,20 @@ describe('the space scene', () => {
     raf.mockRestore();
   });
 
-  it('runs the mission: shield up first, the goal on the cruisers, the briefing on the radio', () => {
+  it('runs the mission: escorts first, the goal on their guns and towers, the briefing on the radio', () => {
     const { scene, statuses } = make();
     const goals: GoalMark[] = [];
     const events: BattleEvent[] = [];
     scene.onGoal = (g) => goals.push(g);
     scene.onEvent = (e) => events.push(e);
     run(scene, 2);
-    expect(scene.battle.raiderGuard).toBe('shield');
-    expect(statuses.at(-1)?.stage).toBe('shields');
-    expect(statuses.at(-1)?.left).toBe(3);
+    expect(scene.battle.raiderGuard).toBe('armour');
+    expect(statuses.at(-1)?.stage).toBe('escorts');
+    expect(statuses.at(-1)?.left).toBe(9);
     expect(goals.at(-1)?.visible).toBe(true);
-    expect(goals.at(-1)?.name).toBe('Escort cruiser');
+    expect(goals.at(-1)?.name).toMatch(/^Escort (gun|tower)$/);
     expect(events.some((e) => e.type === 'radio' && e.who === 'commander')).toBe(true);
-    // Every escort down: the shield drops and the goal moves to the turrets.
+    // Every escort down: the goal moves to the destroyer's guns and towers.
     for (const c of scene.mission.cruisers) {
       scene.battle.bolts.push({
         pos: [...c.pos],
@@ -265,8 +265,8 @@ describe('the space scene', () => {
     }
     run(scene, 0.2);
     expect(scene.mission.stage).toBe('turrets');
-    expect(statuses.at(-1)?.left).toBe(4);
-    expect(goals.at(-1)?.name).toBe('Turret');
+    expect(statuses.at(-1)?.left).toBe(6);
+    expect(goals.at(-1)?.name).toMatch(/^(Destroyer gun|Control tower)$/);
     scene.dispose();
   });
 
@@ -276,7 +276,7 @@ describe('the space scene', () => {
       for (const flagship of ['skull', 'classic'] as const) {
         scene.setDesign({ ...DEFAULT_SPACE_DESIGN, carrier, flagship });
         run(scene, 0.1);
-        expect(scene.mission.stage).toBe('shields');
+        expect(scene.mission.stage).toBe('escorts');
       }
     scene.show('flagship');
     scene.frame(1 / 30);

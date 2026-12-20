@@ -85,12 +85,21 @@ white-hot for the pirates).
   carrier. A long dark dagger with stepped decks, a keel, trenches with warm neon lines, rust
   plates, rows of windows, great swept wings with an engine at each tip and a neon trailing edge,
   forward canards, raked stern fins, a bridge tower with masts, a stern bank of six engines and a
-  big cream-white skull and crossbones on its back. Four turrets sit on it, two on top, two under.
-- **Three escort cruisers** (no shield of their own): hammerhead prows, two engine pods, a skull,
-  and a shield projector dish each, with a pulsing beam to the main ship.
+  big cream-white skull and crossbones on its back. Four guns sit on it, two on top, two under,
+  and two control towers on its spine.
+- **Three escort cruisers**: hammerhead prows, two engine pods, a skull, a comms dish, and on
+  their backs two guns and a control tower each.
+- **Control towers** (asked 2026-12-19 after a play-test: "attack the turrets and the towers of
+  the control towers of the different big ships"): a dark column under a wide bridge with a band
+  of red windows and a mast with a blinking red lamp. Two stand on the dreadnought's spine (drawn
+  1.8 times bigger), one on each escort.
 - **Your carrier**: the **Wing carrier** (default: a flight deck with runway lights, outriggers on
   struts, forward-swept wings, an island tower, five engines), the **Ark** (a slab hull under a
-  big turning ring on spokes, two engine pods), or the **Classic** (round 1-2).
+  big turning ring on spokes, two engine pods), the **Halo carrier** (a white low-gloss hull under
+  a great ring with a red neon line, swept wings with red neon edges and tip engines, a glowing
+  orange triangle launch hatch on its nose), or the **Classic** (round 1-2). The Wing carrier, the
+  Ark and the Halo carry the **Rebel emblem** on their decks: our own design (a cream ring, a
+  small sun, a tilted orbit and a four-point star), not a copy of his reference logo.
 
 ## Mission and team radio
 
@@ -101,24 +110,33 @@ where you get people speaking … Commander … one base guy that's at the stati
 with kind of like a color code". He then said the three big enemy ships hold the shield; read here
 as: the three escort cruisers carry the shield projectors.
 
-1. **Shields**: the pirate mothership sits in a faint amber shield bubble (80 m past its ends).
-   Bolts that reach the shield spark on it and do nothing. Down the three escort cruisers (600
-   hull each, they fire back within 600 m) and the shield drops.
-2. **Turrets**: the hull is still armoured (bolts spark). Its four turrets (140 hull, fire within
-   550 m) can now be hit; their heads track you.
-3. **Core**: the hull is open and the core glows at the stern. Down the mothership to win.
+After a play-test (2026-12-19) he asked: "make ability to attack the turrets and the towers …
+of the different big ships … you destroy them little by little … the energy field, I don't like
+it … no need for an energy field for now … make the main destroyers too powerful for us. And the
+comment from the captain saying this is too powerful, you have to move back when you get too
+close." So there is **no shield** any more.
+
+1. **Escorts**: every escort cruiser carries two guns (140 hull, fire within 550 m) and a control
+   tower (260 hull, heavy shots every 2.4 s). Shoot them off one by one; an escort falls once its
+   guns and tower are gone, or when its own hull (600) gives out, which takes its guns with it.
+2. **The destroyer's guns and towers**: the dreadnought's four guns (hard hitting: 14 a shot,
+   within 760 m, every 0.8 s) and two control towers can be hit any time, but its hull is armoured
+   (bolts spark) until its escorts are gone and its guns and towers are shot off.
+3. **Core**: the armour is down and the core glows at the stern. Down the mothership to win.
 
 - A **gold goal marker** points at the nearest target of the step (on screen, or pinned to the
   screen's edge toward it) with its name and distance. A gold line under the panel says the step
-  ("Escort cruisers left: 2", "Shield down. Turrets left: 3", "Core open …").
+  ("Escort guns and towers left: 5", "Destroyer guns and towers left: 3", "Core open …").
 - **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
   passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
   carrier is clear.
-- **The team radio**: one line at a time under the panel (4.5 s each, up to three waiting), in
-  the speaker's colour with a round badge of their robot's initial: **Commander Warden** (gold,
-  leads the attack: the briefing, each step, and a warning if you come near the shielded
-  mothership before the cruisers are down), **Lumen** (pale blue, your wingman: cruiser and turret
-  counts), **Orbit** (rust red, the base at the station: raids, telling you to mend when your hull
+- **The team radio**: one small line at a time in the bottom-left corner, so it never covers your
+  view (asked 2026-12-19: "you don't block my view with his texts. They have to be in small in
+  the corner"), 4.5 s each, up to three waiting, in the speaker's colour with a small round badge
+  of their robot's initial: **Commander Warden** (gold, leads the attack: the briefing, each step,
+  and, whenever you come within 260 m of the destroyer before its core is open, "That destroyer is
+  too powerful for us, pilot! Pull back …"), **Lumen** (pale blue, your wingman: guns, towers and
+  cruisers down, and how many are left), **Orbit** (rust red, the base at the station: raids, telling you to mend when your hull
   is under 30%, the win).
 
 ## Sides (a plan)
@@ -244,38 +262,44 @@ device (`drive.space.design`).
 Your Garage ship flies your Garage frame and parts in chrome; every other choice is the ship as
 shown.
 
-## Next (round 5, asked 2026-12-19)
+## Round 5 (built 2026-12-19)
 
-- Much better space stations; a **Nova Core** station with a fire energy centre, and factories on
-  a comet.
-- Choose your ship in a small menu before you fly.
-- **Ship parts that break**: lose an engine and you fly slower, lose a wing part and you cannot
-  roll; the Commander tells you on the radio what you lost, and you fly back to your mothership to
-  repair.
-- **The hangar** (asked 2026-12-19: "a garage in the spaceship that you can go inside with a cool
-  tunnel with a warm orange neon lights"): fly through a warm orange tunnel into your mothership's
-  inner hangar, a walkable garage where robots build round your ship, your ship collection stands
-  around and you change ships. The game begins there, like the Arena but with the robots. Built in
-  the interior style above, with each mothership's temple.
-- **A supernova** in the battlefield (his pictures, colour-brain/racing-game/space/inspiration/
-  round5/): a small fire ring like a burning Saturn, with a psychedelic glow round it. Everyone
-  fights to hold it; near it gravity and the rules change, and the Commander warns that it is a
-  dangerous area you can only stay in for so long.
-- **Menu and titles**: dark circles and eclipses with thin, widely spaced capitals (in the feel of
-  his "SPACE" and "ECLIPSE" posters; our own lettering).
-- **A faction emblem**: an original white supernova-ring symbol, on symmetric flags either side of
-  metal doors that open; doors as tall pills edged in orange neon.
-- **Ship looks**: red neon lights like his crescent ship reference (not its shape); a room inside a
-  ship under a big red-pink halo of light; one more mothership look, a white ringed hull with
-  wings, kept beside the current designs.
+- **The SPACE menu**: before you fly, a dark eclipse with a thin burning rim over "SPACE" in thin,
+  widely spaced capitals and "REBELS AGAINST THE PIRATES". Pick your ship with the arrows or the
+  pills (keys: left/right or A/D; Enter or Space launches); your ship turns in the showroom behind;
+  its power is written under its name. LAUNCH starts the fight. "Walk the mothership" opens the
+  walking mode (docs/specs/drive-mothership.md). Arriving from the mothership's pod skips the menu.
+- **Each ship flies a little differently** (asked 2026-12-19: "each ship has like a bit of
+  different powers"), as shares of the Manta's: **Manta** all-rounder; **Dart** fastest (118%
+  speed) with a light hull (80%); **Talon** hits hardest (130% damage, guns 12% slower);
+  **Bracket** heavy armour (145% hull, 90% speed, rolls 20% less often); **Cross** rapid fire
+  (guns wait 70%, 90% damage, 95% hull); **Saucer** rolls twice as often (95% speed). The Garage
+  ship flies as a Manta.
+- **Ship parts that break**: engine, wings, guns (40 each). Every hit on you also wears one part,
+  in turn. A broken engine caps you at 62% of cruise with no boost; broken wings stop the barrel
+  roll; broken guns fire at half rate. The Commander says what you lost; a line under the hull bar
+  shows each part, struck through in red when broken. Within 70 m of your carrier's hull its crew
+  mends your parts and hull ("Mending"); when all are whole the base says so.
+- **The supernova** (far up and to the left of the fight): a white-hot core in a billowing corona,
+  two tilted rings of moving fire with a rose edge, and slow psychedelic halos. Inside its 280 m
+  zone it pulls you toward the core (harder the closer you are) and your heat builds (a "Supernova
+  heat" bar); full heat burns you and the core kills. The Commander warns as you enter and when
+  the heat is critical. Idle pirates drift toward it. Hold the zone for 6 s and its fire
+  **overcharges** your guns (160% damage for 25 s, "Overcharged N s").
+- **Nova Core**: a station of two drums round a burning heart, with fins and a dish, facing the
+  supernova and drawing a beam of fire from it; a rough comet with factory blocks, chimneys and a
+  tail circles it.
+
+## Still to come (round 5 plan)
+
+- **Ship looks**: red neon lights like his crescent ship reference (not its shape).
+- **The hangar tunnel** from space: fly through a warm orange tunnel into your carrier (the walk
+  inside is built: docs/specs/drive-mothership.md).
 
 ## Later (a plan only, not to build yet)
 
-- **The launch runway** (his pictures, inspiration/round5/rebel-runway-*; most likely in the Rebel
-  mothership): a long bay with ships parked left and right and robots or Rebel guards walking
-  about. Your ship lifts slowly, lines up, and boosts out into space. The bay's triangular mouth
-  shows on the mothership from outside: your way home, and later a way into an enemy ship once its
-  defences are down.
+- Flying into an enemy ship through its triangular mouth once its defences are down (the Rebel
+  launch hall itself is built: docs/specs/drive-mothership.md).
 - **The Rebel world** (his pictures, inspiration/round5/rebel-world-*: dish arrays under a huge
   orange moon, landed hulks before dusty towers, a domed city with ships skimming the sand, a
   long-winged ship over an orange planet): turn the Drive game's Mars world into it step by step,

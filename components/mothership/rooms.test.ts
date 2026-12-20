@@ -1,0 +1,66 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { COMMAND, HANGAR, TEMPLE } from '@/lib/art/mothership';
+import {
+  ballroom,
+  commandRoom,
+  hangar,
+  kit,
+  liftPad,
+  pillDoor,
+  porthole,
+  sacredRoom,
+  temple,
+} from './rooms';
+
+const box = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g);
+
+describe('the mothership rooms', () => {
+  it('builds the long hangar to the rule size, with the triangle gate at its prow', () => {
+    const h = hangar();
+    const b = box(h.group);
+    expect(b.max.z).toBeGreaterThanOrEqual(HANGAR.z1);
+    expect(b.max.x).toBeGreaterThanOrEqual(HANGAR.x);
+    h.update(1);
+  });
+
+  it('places the command room, sacred room and temple where the rules put them', () => {
+    const c = commandRoom();
+    expect(c.group.position.z).toBe(COMMAND.c[1]);
+    c.update(1);
+    const t = temple();
+    expect(t.group.position.y).toBe(TEMPLE.y);
+    t.setHoly(1);
+    t.update(1);
+    const s = sacredRoom();
+    s.setOpen(1, 1);
+    s.update(1);
+  });
+
+  it('slides the pill door leaves apart', () => {
+    const d = pillDoor(kit(), 8, 12);
+    const xs = () => {
+      const out: number[] = [];
+      d.group.traverse((o) => out.push(o.position.x));
+      return out;
+    };
+    d.setOpen(0);
+    const shut = xs();
+    d.setOpen(1);
+    expect(xs()).not.toEqual(shut);
+  });
+
+  it('lights the pirate ball room up from dark', () => {
+    const b = ballroom();
+    b.setLights(0);
+    b.setLights(1);
+    b.update(1);
+    expect(b.switchAt).toBeInstanceOf(THREE.Group);
+  });
+
+  it('builds portholes, lit steps and a lift pad', () => {
+    const k = kit();
+    expect(box(porthole(k, 3, true)).getSize(new THREE.Vector3()).x).toBeGreaterThan(5);
+    expect(liftPad().children.length).toBeGreaterThan(1);
+  });
+});

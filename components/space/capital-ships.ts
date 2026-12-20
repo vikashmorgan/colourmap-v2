@@ -559,7 +559,7 @@ export function dreadnought(env: THREE.Texture | null, colour = 0x56555b): Capit
 
 /**
  * An escort cruiser: a hammerhead prow on a long spine, two engine pods aft, a small skull on the
- * hammer and a shield projector dish on a mast (the scene throws its beam to the main ship).
+ * hammer and a comms dish on a mast (the scene adds its guns and control tower).
  */
 export function cruiser(env: THREE.Texture | null, colour = 0x56555b): CapitalView {
   const H = CRUISER_HALF;
@@ -626,7 +626,7 @@ export function cruiser(env: THREE.Texture | null, colour = 0x56555b): CapitalVi
       ),
     );
   }
-  // The shield projector: a dish on a mast, its hot heart facing forward-up.
+  // The comms dish on a mast, its hot heart facing forward-up.
   const mastRod = new THREE.Mesh(
     new THREE.CylinderGeometry(0.015 * H, 0.015 * H, 0.3 * H, 8),
     k.dark,

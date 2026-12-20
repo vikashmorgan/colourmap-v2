@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from 'vitest';
+
+// No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
+vi.mock('three', async (importOriginal) => {
+  const three = await importOriginal<typeof import('three')>();
+  class FakeRenderer {
+    toneMapping = 0;
+    toneMappingExposure = 1;
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+  }
+  class FakePmrem {
+    fromScene() {
+      return { texture: new three.Texture() };
+    }
+    dispose() {}
+  }
+  return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
+});
+
+import { YOUR_SHIP } from '@/lib/art/mothership';
+import { corridor, MothershipScene, type MothershipStatus } from './scene';
+
+function make(side: 'rebels' | 'pirates' = 'rebels') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 400;
+  canvas.height = 800;
+  const scene = new MothershipScene(canvas, { side, autoplay: false });
+  const statuses: MothershipStatus[] = [];
+  scene.onStatus = (s) => statuses.push(s);
+  return { scene, statuses };
+}
+
+const run = (s: MothershipScene, secs: number) => {
+  for (let t = 0; t < secs; t += 1 / 30) s.frame(1 / 30);
+};
+
+describe('the mothership scene', () => {
+  it('starts you in the Rebel hangar and reports the room', () => {
+    const { scene, statuses } = make();
+    run(scene, 0.3);
+    expect(statuses.at(-1)?.room).toBe('hangar');
+    expect(statuses.at(-1)?.launching).toBe(false);
+    scene.dispose();
+  });
+
+  it('changes the ship on the pod, round the whole line', () => {
+    const { scene } = make();
+    expect(scene.kind).toBe('manta');
+    expect(scene.stepShip(1)).toBe('dart');
+    expect(scene.stepShip(-1)).toBe('manta');
+    expect(scene.stepShip(-1)).toBe('saucer');
+    scene.dispose();
+  });
+
+  it('offers the pod by your ship and launches it', () => {
+    const { scene, statuses } = make();
+    scene.ship.you.pos = [YOUR_SHIP[0] - 10, YOUR_SHIP[1]];
+    run(scene, 0.2);
+    expect(statuses.at(-1)?.atPod).toBe(true);
+    expect(statuses.at(-1)?.action).toBe('Board your ship');
+    expect(scene.act()).toBe(true);
+    run(scene, 6);
+    expect(statuses.some((s) => s.events.some((e) => e.type === 'launched'))).toBe(true);
+    scene.dispose();
+  });
+
+  it('walks you with the pad and follows with the camera', () => {
+    const { scene } = make();
+    const z = scene.ship.you.pos[1];
+    const camZ = scene.camera.position.z;
+    scene.pad = { x: 0, y: 1, run: false };
+    run(scene, 1);
+    expect(scene.ship.you.pos[1]).toBeGreaterThan(z);
+    expect(scene.camera.position.z).toBeGreaterThan(camZ);
+    scene.resize(800, 400);
+    expect(scene.camera.fov).toBeLessThan(74);
+    scene.dispose();
+  });
+
+  it('builds the pirate ball room and lights it up', () => {
+    const { scene, statuses } = make('pirates');
+    scene.ship.you.pos = [0, -32];
+    run(scene, 0.1);
+    expect(statuses.at(-1)?.room).toBe('ballroom');
+    scene.act();
+    run(scene, 1);
+    expect(scene.ship.lights).toBe(1);
+    scene.dispose();
+  });
+
+  it('builds a corridor between two points', () => {
+    const g = corridor(8, 0, -20);
+    expect(g.children.length).toBeGreaterThan(4);
+  });
+});
