@@ -4,7 +4,9 @@ import {
   ARENA,
   ASSIST_CONE,
   aimOf,
+  arriveAtGate,
   type Battle,
+  type BattleEvent,
   BOOST,
   broken,
   CHASERS,
@@ -17,6 +19,10 @@ import {
   eventNote,
   faceOf,
   forwardOf,
+  GATE_MARS,
+  GATE_SPACE,
+  GROUND_CLEAR,
+  GROUND_HIT,
   GUNSHIPS,
   HOOP_MEND,
   HOOP_RADIUS,
@@ -28,6 +34,8 @@ import {
   launchPoint,
   leadPoint,
   lockable,
+  MARS_FIELDS,
+  MARS_GROUND,
   MAX_PITCH,
   MINE_DMG,
   MINE_FUSE,
@@ -36,11 +44,14 @@ import {
   makeHoops,
   makeMines,
   makeRocks,
+  marsDishSpots,
   newBattle,
   nextLock,
   nextWeapon,
   OVERCHARGE,
   offNose,
+  onTail,
+  PLAYER_DMG,
   PLAYER_HP,
   PORTAL_A,
   PORTAL_B,
@@ -918,5 +929,137 @@ describe('ship traits, parts that break, and the carrier crew', () => {
     const hot = c.bolts.find((x) => x.mine)?.dmg ?? 0;
     expect(hot).toBeCloseTo(plain * OVERCHARGE);
     expect(c.overcharge).toBeLessThan(5);
+  });
+});
+
+describe('the fight over Mars', () => {
+  const marsClear = () => {
+    const b = newBattle(11, { place: 'mars' });
+    b.mines = [];
+    b.hoops = [];
+    for (const c of b.crafts) {
+      if (c.player) continue;
+      c.pos = [5000 + c.id * 50, 0, 5000];
+      c.cool = 99;
+    }
+    return b;
+  };
+
+  it('has the Mars gate in space, and over Mars no rocks but the dish fields as solids', () => {
+    const space = newBattle();
+    expect(space.place).toBe('space');
+    expect(space.gate).toEqual(GATE_SPACE);
+    expect(space.dishes).toEqual([]);
+    for (const r of space.rocks) expect(dist(r.pos, GATE_SPACE.pos)).toBeGreaterThan(r.r + 100);
+    const mars = newBattle(11, { place: 'mars' });
+    expect(mars.gate).toEqual(GATE_MARS);
+    expect(mars.rocks).toEqual([]);
+    const spots = marsDishSpots();
+    expect(spots.length).toBe(MARS_FIELDS.reduce((n, f) => n + f.rows * f.cols, 0));
+    expect(mars.dishes.length).toBe(spots.length);
+    for (const d of mars.dishes) expect(d.pos[1]).toBeGreaterThan(MARS_GROUND);
+  });
+
+  it('flying through the gate asks to travel to the other place', () => {
+    const b = clear();
+    const you = playerOf(b);
+    you.yaw = GATE_SPACE.yaw;
+    you.speed = 70;
+    const f = faceOf(GATE_SPACE.yaw);
+    you.pos = [GATE_SPACE.pos[0] - f[0] * 2, GATE_SPACE.pos[1], GATE_SPACE.pos[2] - f[2] * 2];
+    step(b, IDLE_PAD, 0.05);
+    const travel = b.events.find((e) => e.type === 'travel');
+    expect(travel).toEqual({ type: 'travel', to: 'mars' });
+    expect(eventNote(travel as BattleEvent)).toBe('Through the gate: over Mars');
+    expect(eventNote({ type: 'travel', to: 'space' })).toBe('Back to space');
+  });
+
+  it('brings you out of the gate you arrived by, facing the fight', () => {
+    const b = newBattle(11, { place: 'mars' });
+    arriveAtGate(b);
+    const you = playerOf(b);
+    expect(dist(you.pos, GATE_MARS.pos)).toBeCloseTo(WARP_OUT);
+    expect(you.yaw).toBe(GATE_MARS.yaw);
+    expect(b.warpCool).toBe(WARP_COOL);
+  });
+
+  it('keeps you above the sand: skimming is free, a steep dive into it costs hull', () => {
+    const b = marsClear();
+    const you = playerOf(b);
+    you.pos = [2000, MARS_GROUND + GROUND_CLEAR + 0.5, 2000];
+    you.pitch = -0.1;
+    const hp = you.hp;
+    step(b, IDLE_PAD, 0.05);
+    expect(you.pos[1]).toBeGreaterThanOrEqual(MARS_GROUND + GROUND_CLEAR);
+    expect(you.hp).toBe(hp);
+    you.pos = [2000, MARS_GROUND + GROUND_CLEAR + 1, 2000];
+    you.pitch = -1;
+    step(b, IDLE_PAD, 0.05);
+    expect(you.pos[1]).toBeGreaterThanOrEqual(MARS_GROUND + GROUND_CLEAR);
+    expect(you.pitch).toBeGreaterThan(0);
+    expect(you.hp).toBe(hp - GROUND_HIT);
+    expect(b.events.some((e) => e.type === 'bump')).toBe(true);
+  });
+
+  it('bumps you off a dish like a rock', () => {
+    const b = marsClear();
+    const you = playerOf(b);
+    const dish = b.dishes[0];
+    you.pos = [dish.pos[0], dish.pos[1], dish.pos[2] - 2];
+    you.pitch = 0;
+    step(b, IDLE_PAD, 0.02);
+    expect(dist(you.pos, dish.pos)).toBeGreaterThan(dish.r);
+    expect(b.events.some((e) => e.type === 'bump')).toBe(true);
+  });
+
+  it('keeps the pirates above the dishes when they dive after you', () => {
+    const b = marsClear();
+    const pirate = b.crafts.find((c) => c.side === 'raider' && c.kind === 'gunship');
+    if (!pirate) throw new Error('no gunship');
+    pirate.raid = false;
+    pirate.pos = [3000, MARS_GROUND + 40, 3000];
+    pirate.pitch = 0;
+    for (let i = 0; i < 60; i++) step(b, IDLE_PAD, 1 / 30);
+    expect(pirate.pos[1]).toBeGreaterThan(MARS_GROUND + 40);
+  });
+});
+
+describe('tougher pirates', () => {
+  it('a gunship takes several laser hits, a Sputnik two', () => {
+    const b = newBattle();
+    const gun = b.crafts.find((c) => c.kind === 'gunship');
+    const sput = b.crafts.find((c) => c.kind === 'sputnik');
+    expect(Math.ceil((gun?.hp ?? 0) / PLAYER_DMG)).toBeGreaterThanOrEqual(6);
+    expect(Math.ceil((sput?.hp ?? 0) / PLAYER_DMG)).toBe(2);
+  });
+
+  it('knows when you are on a pirate tail, and the chased gunship weaves away', () => {
+    const b = clear();
+    const you = playerOf(b);
+    const gun = b.crafts.find((c) => c.kind === 'gunship');
+    if (!gun) throw new Error('no gunship');
+    gun.raid = false;
+    gun.target = 0;
+    gun.pos = [0, 0, 200];
+    gun.yaw = 0;
+    gun.pitch = 0;
+    you.pos = [0, 0, 0];
+    you.yaw = 0;
+    expect(onTail(b, gun)).toBe(true);
+    you.yaw = Math.PI;
+    expect(onTail(b, gun)).toBe(false);
+    you.yaw = 0;
+    you.pos = [0, 0, 400];
+    expect(onTail(b, gun)).toBe(false);
+    // Chased from behind for a while, it leaves the straight line.
+    you.pos = [0, 0, 0];
+    b.time = 1;
+    for (let i = 0; i < 30; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      you.pos = [gun.pos[0], gun.pos[1], gun.pos[2] - 150];
+      you.yaw = gun.yaw;
+      you.pitch = gun.pitch;
+    }
+    expect(Math.hypot(gun.pos[0], gun.pos[1])).toBeGreaterThan(5);
   });
 });

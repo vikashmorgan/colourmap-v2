@@ -291,6 +291,31 @@ shown.
   supernova and drawing a beam of fire from it; a rough comet with factory blocks, chimneys and a
   tail circles it.
 
+## Round 6: the fight over Mars (built 2026-12-20)
+
+Asked 2026-12-20: "a portal to Mars and another space fight above Mars landscape", "with those
+satellite fields on Mars", "make each turret have some life, so you can destroy it and explode
+it. Enemies have a bit more life … so I have to follow them, chase them".
+
+- **The Mars gate**: a portal ring off the Ember side of the field with the Mars desert, its orange
+  sky and moon showing inside. Fly through it and the fight starts over **low over Mars**: you come
+  out of the gate home (it shows dark space and stars inside), the Commander radios "Pirates over
+  Mars. Stay low by the dish fields, and mind the sand." Through the gate home you are back in
+  space ("Back with the fleet"). Start over keeps you where you are.
+- **Over Mars**: a rust desert floor 320 m below the fleet, flat-topped mesas on the horizon, five
+  fields of radio dishes (twice the racing map's size, a red lamp blinking on every third), two
+  Rebel carriers landed in the sand, the huge orange moon ahead, a dusty orange sky. No asteroids,
+  no supernova, no Jupiter. The same fleets, mission, hoops and mines.
+- **The sand and the dishes**: you can skim the sand freely; a steep dive into it (nose more than
+  about 15° down) costs 10 hull, slows you and bounces you up. Each dish is solid like a rock. The
+  pirates keep 70 m above the floor.
+- **Guns and towers with life**: once hit, a gun or tower shows a small life bar over it (amber,
+  reddening as it empties); past half its life it smokes; when it falls it blows apart in a big
+  fireball with a spray of pieces.
+- **Tougher pirates**: a gunship takes about seven laser hits (95 hull), a Sputnik two (22). A
+  gunship with you on its tail (within 380 m, your nose on it, from behind) weaves side to side
+  and up and down, so you have to chase it.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

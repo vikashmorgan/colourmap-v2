@@ -89,3 +89,40 @@ export function coreGlow(): THREE.Group {
   g.add(halo);
   return g;
 }
+
+/**
+ * A life bar over a gun or tower once it is hit (asked 2026-12-20: "make each turret have some
+ * life, so you can destroy it and explode it"): a dark sepia back and a fill that runs from
+ * amber to red as it empties. The scene turns it to the camera and sets the fill.
+ */
+export function lifeBar(width: number): THREE.Group {
+  const g = new THREE.Group();
+  const h = width * 0.14;
+  const back = new THREE.Mesh(
+    new THREE.PlaneGeometry(width + h * 0.5, h * 1.5),
+    new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: 0.75, fog: false }),
+  );
+  g.add(back);
+  const fill = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, h),
+    new THREE.MeshBasicMaterial({ color: '#ffb070', toneMapped: false, fog: false }),
+  );
+  fill.position.z = 0.05;
+  fill.userData.fill = true;
+  g.add(fill);
+  g.userData.width = width;
+  return g;
+}
+
+/** Sets a life bar's fill (0..1): it shrinks from the right and reddens. */
+export function setLife(bar: THREE.Group, f: number) {
+  const fill = bar.children.find((c) => c.userData.fill) as THREE.Mesh | undefined;
+  if (!fill) return;
+  const k = Math.max(0, Math.min(1, f));
+  const w = bar.userData.width as number;
+  fill.scale.x = Math.max(0.001, k);
+  fill.position.x = -((1 - k) * w) / 2;
+  (fill.material as THREE.MeshBasicMaterial).color
+    .set('#ff3a20')
+    .lerp(new THREE.Color('#ffb070'), k);
+}

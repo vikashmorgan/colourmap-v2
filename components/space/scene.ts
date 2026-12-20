@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import type { ShipParts } from '@/lib/art/drive-design';
 import {
+  arriveAtGate,
   type Battle,
   type BattleEvent,
   type BattleSetup,
@@ -28,6 +29,7 @@ import {
   type Pad,
   type PartId,
   type Phase,
+  type Place,
   PORTAL_A,
   playerOf,
   RAIDER_HALF,
@@ -52,6 +54,7 @@ import {
   type Mission,
   newMission,
   objectives,
+  partRadius,
   type Stage,
   stepMission,
 } from '@/lib/art/space-mission';
@@ -59,7 +62,8 @@ import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/spac
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { Debris, Smoke, Streaks, Trails } from './effects';
 import { buildFighter, type FighterView } from './fighters';
-import { controlTower, coreGlow, turretGun } from './mission-props';
+import { MARS_FOG, MARS_SKY, type MarsWorldView, marsGate, marsWorld } from './mars-props';
+import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-props';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import {
   FINISHES,
@@ -175,6 +179,8 @@ export class SpaceScene {
   private capitals: CapitalView[] = [];
   private cruisers: { view: CapitalView }[] = [];
   private turrets: THREE.Group[] = [];
+  /** A life bar over each gun and tower, shown once it is hit. */
+  private bars: THREE.Group[] = [];
   private core!: THREE.Group;
   /** The mission: escorts, shield, turrets, core, raids and the radio (lib/art/space-mission.ts). */
   mission!: Mission;
@@ -194,6 +200,12 @@ export class SpaceScene {
   private warpKick = 0;
   /** Things worth a word on screen: a warp, a hoop, a mine. */
   onEvent: (e: BattleEvent) => void = () => {};
+  /** Where the fight is now (lib/art/space.ts Place), the gate to the other place, Mars below,
+   * and what only shows in space. */
+  place: Place = 'space';
+  private gate: THREE.Group | null = null;
+  private mars: MarsWorldView | null = null;
+  private spaceOnly: THREE.Object3D[] = [];
   private planet!: THREE.Group;
   private haze: THREE.Sprite;
   private design: SpaceDesign;
@@ -242,13 +254,15 @@ export class SpaceScene {
     sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.scene.add(sun);
     this.scene.add(new THREE.HemisphereLight('#4a3c30', '#0a0806', 0.5));
-    this.scene.add(starfield());
-    this.scene.add(farSun());
+    const stars = starfield();
+    const sunDisc = farSun();
+    this.scene.add(stars, sunDisc);
     // A broad warm haze round the battle, stronger under the Warm haze sky.
     this.haze = glowSprite('#7a4a28', 6000, 0);
     (this.haze.material as THREE.SpriteMaterial).fog = false;
     this.haze.position.copy(SUN_DIR).multiplyScalar(3000);
     this.scene.add(this.haze);
+    this.spaceOnly.push(stars, sunDisc, this.haze);
 
     for (const at of SATELLITES) {
       const s = satellite();
@@ -270,6 +284,7 @@ export class SpaceScene {
       new THREE.Vector3(...NOVA_CORE_AT).distanceTo(new THREE.Vector3(...NOVA_AT)) - 70,
     );
     this.scene.add(this.novaCore.group);
+    this.spaceOnly.push(this.novaView.group, this.novaCore.group, ...this.sats);
     this.buildProps();
 
     const boltGeo = new THREE.BoxGeometry(0.22, 0.22, 10);
@@ -354,6 +369,7 @@ export class SpaceScene {
       ...this.mines,
       ...this.cruisers.map((c) => c.view.group),
       ...this.turrets,
+      ...this.bars,
       this.core,
     ]) {
       if (g) {
@@ -448,6 +464,12 @@ export class SpaceScene {
       this.scene.add(g);
       return g;
     });
+    this.bars = this.mission.turrets.map((t) => {
+      const bar = lifeBar(partRadius(t) * 2.4);
+      bar.visible = false;
+      this.scene.add(bar);
+      return bar;
+    });
     this.core = coreGlow();
     this.core.position.set(...coreOf(this.battle));
     this.scene.add(this.core);
@@ -456,13 +478,67 @@ export class SpaceScene {
     (this.scene.fog as THREE.FogExp2).color.set(haze ? HAZE_SKY : SKY);
     (this.scene.background as THREE.Color).set(haze ? HAZE_SKY : SKY);
     (this.haze.material as THREE.SpriteMaterial).opacity = haze ? 0.5 : 0.06;
+    this.buildPlace();
+  }
+
+  /** The gate to the other place, and the look of this one: space, or the Mars desert below. */
+  private buildPlace() {
+    if (this.gate) {
+      this.scene.remove(this.gate);
+      disposeTree(this.gate);
+    }
+    const b = this.battle;
+    this.gate = marsGate(b.place === 'space' ? 'mars' : 'space');
+    this.gate.position.set(...b.gate.pos);
+    this.gate.rotation.y = b.gate.yaw;
+    this.scene.add(this.gate);
+    const onMars = b.place === 'mars';
+    if (onMars && !this.mars) {
+      this.mars = marsWorld();
+      this.scene.add(this.mars.group);
+    }
+    if (this.mars) this.mars.group.visible = onMars;
+    for (const o of this.spaceOnly) o.visible = !onMars;
+    this.planet.visible = !onMars;
+    this.rocks.group.visible = !onMars;
+    if (onMars) {
+      (this.scene.fog as THREE.FogExp2).density = MARS_FOG;
+      (this.scene.fog as THREE.FogExp2).color.set(MARS_SKY);
+      (this.scene.background as THREE.Color).set(MARS_SKY);
+    }
+  }
+
+  /** Through the gate: the fight starts over in the other place, and you come out of its gate. */
+  goTo(place: Place) {
+    this.place = place;
+    const lockOn = this.battle.lockOn;
+    this.battle = newBattle(undefined, { ...setupOf(this.design), place });
+    arriveAtGate(this.battle);
+    this.mission = newMission(this.battle);
+    this.nova = newNova();
+    setLockOn(this.battle, lockOn);
+    this.buildProps();
+    this.buildFighters();
+    this.trails.clear();
+    this.smoke.clear();
+    this.debris.clear();
+    this.snapCamera();
+    this.sendStatus(true);
+    this.onEvent({
+      type: 'radio',
+      who: 'commander',
+      text:
+        place === 'mars'
+          ? 'Pirates over Mars. Stay low by the dish fields, and mind the sand.'
+          : 'Back with the fleet. Good flying down there.',
+    });
   }
 
   /** Takes a new design: the props are rebuilt and the battle starts over with it. */
   setDesign(d: SpaceDesign) {
     this.design = d;
     const lockOn = this.battle.lockOn;
-    this.battle = newBattle(undefined, setupOf(d));
+    this.battle = newBattle(undefined, { ...setupOf(d), place: this.place });
     this.mission = newMission(this.battle);
     this.nova = newNova();
     setLockOn(this.battle, lockOn);
@@ -552,7 +628,7 @@ export class SpaceScene {
   /** Starts the battle over. */
   reset() {
     const lockOn = this.battle.lockOn;
-    this.battle = newBattle(undefined, setupOf(this.design));
+    this.battle = newBattle(undefined, { ...setupOf(this.design), place: this.place });
     this.mission = newMission(this.battle);
     this.nova = newNova();
     setLockOn(this.battle, lockOn);
@@ -615,15 +691,25 @@ export class SpaceScene {
     if (!this.showing) {
       step(this.battle, this.pad, dt);
       stepMission(this.battle, this.mission, dt);
-      stepNova(this.battle, this.nova, dt);
+      if (this.battle.place === 'space') stepNova(this.battle, this.nova, dt);
     } else this.battle.events = [];
     for (const e of this.battle.events) {
+      if (e.type === 'travel') {
+        this.onEvent(e);
+        this.goTo(e.to);
+        break;
+      }
       if (e.type === 'boom') {
         this.boom(e.pos, e.big ? 220 : e.kind === 'sputnik' ? 14 : 22, e.big ? 3 : 1.1);
         if (e.big) this.debris.burst(e.pos, 36, 7);
         else this.debris.burst(e.pos, e.kind === 'sputnik' ? 5 : 9);
       }
       if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
+      // A gun or tower blowing apart: a bigger fireball and a spray of pieces.
+      if (e.type === 'target' && e.what !== 'cruiser') {
+        this.boom(e.pos, e.what === 'tower' ? 90 : 55, 1.6);
+        this.debris.burst(e.pos, e.what === 'tower' ? 26 : 16, 4);
+      }
       if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
       if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
       if (e.type === 'warp') {
@@ -685,6 +771,15 @@ export class SpaceScene {
       if (head && youNow.alive) head.lookAt(...youNow.pos);
       const lamp = g.children.find((c) => c.userData.blink);
       if (lamp) lamp.visible = Math.sin(this.t * 3 + i) > 0;
+      const bar = this.bars[i];
+      if (bar) {
+        bar.visible = g.visible && t.hp < t.maxHp;
+        if (bar.visible) {
+          bar.position.set(t.pos[0], t.pos[1] + partRadius(t) * 1.6 + 4, t.pos[2]);
+          bar.quaternion.copy(this.camera.quaternion);
+          setLife(bar, t.hp / t.maxHp);
+        }
+      }
     });
     const open = mission.stage === 'core';
     this.core.visible = b.motherships[1].hp > 0;
@@ -700,6 +795,11 @@ export class SpaceScene {
     }
     this.station.rotation.z += dt * 0.03;
     for (const p of this.portals) turnPortal(p, this.t);
+    if (this.gate) {
+      turnPortal(this.gate, this.t);
+      (this.gate.userData.tick as (t: number) => void)(this.t);
+    }
+    this.mars?.update(this.t);
     for (const m of this.motherships) {
       for (const c of m.children) {
         if (c.userData.blink) c.visible = Math.sin(this.t * 1.4 + c.id) > 0.4;
@@ -757,11 +857,11 @@ export class SpaceScene {
 
     // Trails, smoke (missiles smoke too), pieces and your boost streaks.
     this.trails.update(b.crafts, this.camera.position, dt);
-    this.smoke.update(
-      b.crafts,
-      dt,
-      b.bolts.filter((x) => x.look === 'missiles').map((x) => x.pos),
-    );
+    this.smoke.update(b.crafts, dt, [
+      ...b.bolts.filter((x) => x.look === 'missiles').map((x) => x.pos),
+      // Guns and towers past half their life smoke.
+      ...this.mission.turrets.filter((t) => t.alive && t.hp < t.maxHp / 2).map((t) => t.pos),
+    ]);
     this.debris.update(dt);
     this.streaks.update(you, dt);
     this.novaView.update(this.t, this.nova.heat / NOVA_HEAT);

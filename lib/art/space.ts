@@ -129,7 +129,12 @@ export type BattleEvent =
   | { type: 'target'; pos: Vec3; what: 'cruiser' | 'turret' | 'tower' }
   | { type: 'part'; part: PartId }
   | { type: 'fixed' }
-  | { type: 'nova' };
+  | { type: 'nova' }
+  | { type: 'travel'; to: Place };
+
+/** Where the fight is: out in space, or low over the Mars desert (asked 2026-12-20: "a portal to
+ * Mars and another space fight above Mars landscape … with those satellite fields on Mars"). */
+export type Place = 'space' | 'mars';
 
 /** Your ship's parts that can break (asked 2026-12-19: "your ship can have like different parts
  * broken down, so you can slow down … or you can't roll anymore"). */
@@ -189,6 +194,10 @@ export interface Battle {
   docked: boolean;
   /** Seconds left of the supernova's overcharge on your guns (lib/art/space-supernova.ts). */
   overcharge: number;
+  /** Where the fight is, the gate to the other place, and (over Mars) the dishes you can hit. */
+  place: Place;
+  gate: Portal;
+  dishes: Rock[];
 }
 
 /** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
@@ -270,6 +279,55 @@ export const PORTAL_OPENING = 60;
 export const WARP_OUT = 40;
 export const WARP_COOL = 3;
 
+/** The Mars gate: in space it stands off the Ember side of the field; over Mars the same spot
+ * holds the gate home. Flying through swaps the place. */
+export const GATE_SPACE: Portal = { pos: [-800, 200, -150], yaw: 1.2 };
+export const GATE_MARS: Portal = { pos: [-800, 60, -150], yaw: 1.2 };
+/** Over Mars: the desert floor's height, how close above it you can fly, what a crash costs. */
+export const MARS_GROUND = -320;
+export const GROUND_CLEAR = 6;
+export const GROUND_HIT = 10;
+/** The pirates keep this far above the dishes. */
+export const LOW_PASS = 70;
+/** The radio-dish fields on the desert floor (rows across x, columns along z), drawn twice the
+ * size of the ones on the racing map, GAP apart; each dish is a solid you can hit. */
+export const MARS_DISH = { scale: 2, gap: 80, hub: 16, r: 10 };
+export const MARS_FIELDS: { x: number; z: number; rows: number; cols: number }[] = [
+  { x: -380, z: -320, rows: 3, cols: 4 },
+  { x: 320, z: 80, rows: 4, cols: 3 },
+  { x: -220, z: 520, rows: 3, cols: 5 },
+  { x: 520, z: -620, rows: 2, cols: 4 },
+  { x: -760, z: 260, rows: 3, cols: 3 },
+];
+
+/** Every dish's foot on the desert floor. */
+export function marsDishSpots(): Vec3[] {
+  const out: Vec3[] = [];
+  for (const f of MARS_FIELDS) {
+    for (let i = 0; i < f.rows; i++) {
+      for (let j = 0; j < f.cols; j++) {
+        out.push([
+          f.x + (i - (f.rows - 1) / 2) * MARS_DISH.gap,
+          MARS_GROUND,
+          f.z + (j - (f.cols - 1) / 2) * MARS_DISH.gap,
+        ]);
+      }
+    }
+  }
+  return out;
+}
+
+/** The dishes as solids: a ball round each bowl, high on its stand. */
+export function marsDishSolids(): Rock[] {
+  const k = MARS_DISH.scale;
+  return marsDishSpots().map((p) => ({
+    pos: [p[0], p[1] + (MARS_DISH.hub + MARS_DISH.r * 0.5) * k, p[2]],
+    r: MARS_DISH.r * k,
+    shape: 0,
+    spin: [0, 0],
+  }));
+}
+
 /** The hoops: radius, how much hull one mends, how long and how fast its burst. */
 export const HOOP_RADIUS = 14;
 export const HOOP_MEND = 10;
@@ -337,8 +395,10 @@ const STATS: Record<CraftKind, { hp: number; speed: number; cool: number; dmg: n
   bracket: { hp: 46, speed: 70, cool: 0.5, dmg: 11 },
   cross: { hp: 42, speed: 74, cool: 0.35, dmg: 8 },
   saucer: { hp: 50, speed: 66, cool: 0.55, dmg: 11 },
-  gunship: { hp: 48, speed: 64, cool: 0.7, dmg: 6 },
-  sputnik: { hp: 14, speed: 42, cool: 2.2, dmg: 4 },
+  // Tougher pirates (asked 2026-12-20: "enemies have a bit more life … so I have to follow them,
+  // chase them"): a gunship takes about seven laser hits, a Sputnik two.
+  gunship: { hp: 95, speed: 64, cool: 0.7, dmg: 6 },
+  sputnik: { hp: 22, speed: 42, cool: 2.2, dmg: 4 },
 };
 
 export const PLAYER_DMG = 14;
@@ -512,6 +572,7 @@ export interface BattleSetup {
   wingmen: 'mixed' | EmberKind;
   pirates: 'mixed' | 'gunships' | 'sputniks';
   rocks: 'field' | 'dense' | 'sparse';
+  place: Place;
 }
 
 export const DEFAULT_SETUP: BattleSetup = {
@@ -519,6 +580,7 @@ export const DEFAULT_SETUP: BattleSetup = {
   wingmen: 'mixed',
   pirates: 'mixed',
   rocks: 'field',
+  place: 'space',
 };
 
 /** How many rocks each asteroid choice lays. */
@@ -594,9 +656,10 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     crafts,
     bolts: [],
     // The portals' mouths are kept clear of rocks.
-    rocks: makeRocks(seed, ROCK_COUNTS[s.rocks]).filter(
+    rocks: (s.place === 'mars' ? [] : makeRocks(seed, ROCK_COUNTS[s.rocks])).filter(
       (r) =>
         dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
+        dist(r.pos, GATE_SPACE.pos) > r.r + 110 &&
         dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
         hullDistance(ember, r.pos) > r.r + 40 &&
         hullDistance(raider, r.pos) > r.r + 60,
@@ -628,7 +691,19 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     docked: false,
     overcharge: 0,
     mines: makeMines(seed),
+    place: s.place,
+    gate: s.place === 'mars' ? GATE_MARS : GATE_SPACE,
+    dishes: s.place === 'mars' ? marsDishSolids() : [],
   };
+}
+
+/** You come out of the gate you arrived by, facing the fight. */
+export function arriveAtGate(b: Battle) {
+  const you = playerOf(b);
+  you.pos = add(b.gate.pos, scale(faceOf(b.gate.yaw), WARP_OUT));
+  you.yaw = b.gate.yaw;
+  you.pitch = 0;
+  b.warpCool = WARP_COOL;
 }
 
 export const playerOf = (b: Battle): Craft => b.crafts[0];
@@ -717,7 +792,7 @@ export function flyToward(c: Craft, p: Vec3, dt: number, rate = 1.1) {
 /** A rock in the way within `ahead` metres, if any. */
 export function rockAhead(b: Battle, c: Craft, ahead = 120): Rock | null {
   const f = forwardOf(c.yaw, c.pitch);
-  for (const r of b.rocks) {
+  for (const r of b.dishes.length ? [...b.rocks, ...b.dishes] : b.rocks) {
     const d = sub(r.pos, c.pos);
     const along = dot(d, f);
     if (along < 0 || along > ahead + r.r) continue;
@@ -794,6 +869,15 @@ function think(b: Battle, c: Craft, dt: number) {
   if (t && dist(t.pos, c.pos) < 35 && c.kind !== 'sputnik') {
     goal = add(c.pos, add(scale(forwardOf(c.yaw + 1.2, c.pitch), 100), [0, 40, 0]));
   }
+  // A gunship with you on its tail jinks, weaving side to side and up and down, so you must chase.
+  if (c.kind === 'gunship' && onTail(b, c)) {
+    goal = add(goal, [
+      Math.sin(b.time * JINK_RATE + c.id) * JINK,
+      Math.cos(b.time * JINK_RATE * 0.8 + c.id * 2) * JINK * 0.6,
+      0,
+    ]);
+  }
+  if (b.place === 'mars') goal = [goal[0], Math.max(goal[1], MARS_GROUND + LOW_PASS), goal[2]];
   const rock = rockAhead(b, c);
   if (rock) {
     const away = norm(sub(c.pos, rock.pos));
@@ -802,6 +886,34 @@ function think(b: Battle, c: Craft, dt: number) {
   flyToward(c, goal, dt, c.kind === 'sputnik' ? 0.7 : 1.1);
   if (t && c.cool <= 0 && dist(t.pos, c.pos) < 420 && offNose(c, t.pos) < 0.14) {
     fire(b, c, leadPoint(c.pos, t.pos, velocityOf(t)));
+  }
+}
+
+/** How far and how fast a chased gunship weaves. */
+export const JINK = 140;
+export const JINK_RATE = 1.6;
+/** You count as on a craft's tail within this range, nose on it, from behind. */
+export const TAIL_RANGE = 380;
+
+/** Whether you are on this craft's tail: close, nose on it, and behind it. */
+export function onTail(b: Battle, c: Craft): boolean {
+  const you = playerOf(b);
+  if (!you.alive || c.side === you.side) return false;
+  if (dist(you.pos, c.pos) > TAIL_RANGE || offNose(you, c.pos) > 0.35) return false;
+  return dot(forwardOf(c.yaw, c.pitch), sub(you.pos, c.pos)) < 0;
+}
+
+/** Keeps a craft above the Mars floor; your hard dive into it is a crash that costs hull. */
+function groundCheck(b: Battle, c: Craft) {
+  const floor = MARS_GROUND + GROUND_CLEAR;
+  if (c.pos[1] >= floor) return;
+  const hard = c.pitch < -0.25;
+  c.pos = [c.pos[0], floor, c.pos[2]];
+  c.pitch = Math.max(c.pitch, 0.15);
+  if (c.player && hard) {
+    c.speed *= 0.6;
+    b.events.push({ type: 'bump', pos: [...c.pos] });
+    hurt(b, c, GROUND_HIT, false);
   }
 }
 
@@ -879,6 +991,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   if (b.phase !== 'fight') dt *= 0.3;
   b.time += dt;
   const you = playerOf(b);
+  const solids = b.dishes.length ? [...b.rocks, ...b.dishes] : b.rocks;
 
   for (const c of b.crafts) {
     c.hurt = Math.max(0, c.hurt - dt);
@@ -908,8 +1021,8 @@ export function step(b: Battle, pad: Pad, dt: number) {
     } else {
       think(b, c, dt);
     }
-    // Rocks: a bump that pushes you out and costs hull.
-    for (const r of b.rocks) {
+    // Rocks (and the dishes over Mars): a bump that pushes you out and costs hull.
+    for (const r of solids) {
       const d = sub(c.pos, r.pos);
       const l = len(d);
       const rad = r.r + (c.kind === 'sputnik' ? SPUTNIK_RADIUS : FIGHTER_RADIUS);
@@ -924,6 +1037,8 @@ export function step(b: Battle, pad: Pad, dt: number) {
         }
       }
     }
+    // Over Mars the desert floor: skim it, but a steep dive into it costs hull.
+    if (b.place === 'mars') groundCheck(b, c);
     // Motherships' hulls push fighters out too.
     for (const m of b.motherships) {
       const h = hullDistance(m, c.pos);
@@ -1015,8 +1130,9 @@ export function step(b: Battle, pad: Pad, dt: number) {
         }
       }
     }
+    if (!spent && bolt.pos[1] < MARS_GROUND && b.place === 'mars') spent = true;
     if (!spent) {
-      for (const r of b.rocks) {
+      for (const r of solids) {
         if (dist(bolt.pos, r.pos) < r.r) {
           spent = true;
           break;
@@ -1192,6 +1308,7 @@ export function segmentHits(a: Vec3, b: Vec3, p: Vec3, r: number): boolean {
 /** The short line the panel shows when something happens to you, or null. */
 export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'warp') return 'Through the portal';
+  if (e.type === 'travel') return e.to === 'mars' ? 'Through the gate: over Mars' : 'Back to space';
   if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';
   if (e.type === 'streak') return `${e.count} in a row`;
@@ -1210,6 +1327,10 @@ export function eventNote(e: BattleEvent): string | null {
 
 /** You through a portal (out of its twin, facing the battle) or a hoop (hull and a burst). */
 function flyThrough(b: Battle, c: Craft, before: Vec3) {
+  if (b.warpCool <= 0 && passesThrough(before, c.pos, b.gate.pos, b.gate.yaw, PORTAL_OPENING)) {
+    b.events.push({ type: 'travel', to: b.place === 'space' ? 'mars' : 'space' });
+    b.warpCool = WARP_COOL;
+  }
   if (b.warpCool <= 0) {
     for (let i = 0; i < 2; i++) {
       const p = b.portals[i];
