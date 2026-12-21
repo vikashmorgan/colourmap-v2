@@ -627,6 +627,37 @@ Item 2 of the improvement plan: smoother play on Android (rules lib/art/space-qu
 - **The glass-helmet robot** (preview only, a choice in the character list, not in the game): a
   plain chrome egg head with one amber line and an antenna, under a clear glass dome.
 
+## Round 16: the battlefield pass (built 2026-12-21)
+
+Asked: "deep improvements on the battlefield. Distances etc", "have my squadron w me", "squadron
+gets taken out over time. But start with them. And my life should be longer", "boost rings better
+design for impulse feeling", "cool bar for my life", buttons "a bit bigger", and "longer trace
+behind ships more faded as it gets longer but still leaving trace so it makes calligraphies".
+
+- **Distances**: the pirates' skull mothership sits further back (1200 x WORLD out, was 900), so
+  its escorts and fighters meet you mid-field while it looms on the horizon. The battle's edge
+  and the far portal moved out with it. Fighters launch 160 m clear of their carrier's prow, so
+  the first view is open space with your squadron, not a hull wall.
+- **Your squadron in sight**: a tight V round your ship (the lead 52 m ahead and above, two at
+  your wingtips 11 m out), so all three stay on screen even on a phone held upright. You start
+  with them; they fall one by one in the fight, and a fresh squadron comes only 90 s after the
+  last one is down.
+- **Longer life**: your hull is 180 (was 100).
+- **The life bar**: HULL and the number over a row of 12 slanted cells lit amber to gold from the
+  left with a soft glow; the last lit cell dims by how much of it is left; under a third it all
+  turns red and pulses.
+- **Bigger buttons**: Fire 104 px, Boost 78, Roll 68, the gun rings 44, the Menu pill larger.
+- **Boost rings** (the sound barrier): three thin rings, pale gold then amber, burst out round
+  your ship one after another and slide back along the hull as they widen. The old filled vapour
+  cone (a grey disc from behind) is gone. Flying through a hoop does the same, with the view
+  kicking wide.
+- **Hoops**: nine (was six), wider (20 m), a dark metal ring with 12 amber light segments chasing
+  round it, two thin inner rings turning against each other, and a funnel of three smaller rings
+  behind its face, pulsing the way you fly. It flares amber when you pass.
+- **Trails**: about five seconds long (120 points), bright at the ship, falling fast, then a faint
+  line that lingers to the end, so a dogfight writes calligraphy in the sky. Trails fade out within
+  70 m of the camera so none crosses the view as a band.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { glowSprite, glowTexture } from '@/components/drive/vehicles';
+import { AMBER } from '@/components/space/amber';
 import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, type Rock, rng, type Side } from '@/lib/art/space';
 
 /** The sky's colour: a warm near-black, never pure black. */
@@ -787,32 +788,64 @@ export function turnPortal(g: THREE.Group, t: number) {
 
 /* ── Hoops and mines ───────────────────────────────────────── */
 
+/** Light segments round a boost ring, and the funnel rings that lead through it. */
+export const HOOP_SEGMENTS = 12;
+export const HOOP_FUNNEL = 3;
+
 /**
- * A hoop of the chain above the field: a thin warm-metal ring with four small lamps, and a glow
- * ring that lights when you fly through (userData.glow, opacity set by the scene).
+ * A boost ring of the chain above the field (asked 2026-12-21: "boost rings better design for
+ * impulse feeling"): a dark metal ring ringed with amber light segments that chase round it, two
+ * thin inner rings turning against each other, and a funnel of smaller rings behind its face that
+ * narrows the way you fly, pulsing forward like a drive. A glow ring (userData.glow) flares when you
+ * fly through. Animate it with spinHoop.
  */
 export function hoop(r = HOOP_RADIUS): THREE.Group {
   const g = new THREE.Group();
   const metal = new THREE.MeshStandardMaterial({
-    color: 0x8a7458,
-    metalness: 0.85,
-    roughness: 0.35,
+    color: 0x3a3430,
+    metalness: 0.9,
+    roughness: 0.3,
   });
-  g.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.7, 8, 48), metal));
-  const lamp = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#ffb070').multiplyScalar(1.5),
-    toneMapped: false,
-  });
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2;
-    const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), lamp);
-    l.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
-    g.add(l);
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.1, 10, 64), metal));
+  const amber = (k = 1.6) =>
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(AMBER.body).multiplyScalar(k),
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+  const arc = (Math.PI * 2) / HOOP_SEGMENTS;
+  for (let k = 0; k < HOOP_SEGMENTS; k++) {
+    const seg = new THREE.Mesh(new THREE.TorusGeometry(r, 0.42, 6, 10, arc * 0.62), amber());
+    seg.rotation.z = k * arc;
+    seg.position.z = 1.0;
+    seg.userData.segment = k;
+    g.add(seg);
+  }
+  for (const [rr, dir] of [
+    [0.8, 1],
+    [0.66, -1],
+  ] as const) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(r * rr, 0.12, 4, 64, Math.PI * 1.6),
+      amber(1.2),
+    );
+    ring.userData.spin = dir;
+    g.add(ring);
+  }
+  for (let k = 0; k < HOOP_FUNNEL; k++) {
+    const u = (k + 1) / (HOOP_FUNNEL + 1);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (1 - u * 0.45), 0.16, 4, 64), amber(1));
+    ring.position.z = u * r * 1.4;
+    ring.userData.funnel = k;
+    g.add(ring);
   }
   const glow = new THREE.Mesh(
-    new THREE.TorusGeometry(r, 2.2, 8, 48),
+    new THREE.TorusGeometry(r, 2.6, 8, 64),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#ff9a50').multiplyScalar(1.6),
+      color: new THREE.Color('#ff9a50').multiplyScalar(1.1),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -823,6 +856,27 @@ export function hoop(r = HOOP_RADIUS): THREE.Group {
   glow.userData.glow = true;
   g.add(glow);
   return g;
+}
+
+/**
+ * A boost ring's motion at time t; `lit` is seconds since you last flew through it. The light
+ * chases round, the inner rings turn, the funnel pulses forward, and all of it flares on a pass.
+ */
+export function spinHoop(g: THREE.Object3D, t: number, lit: number) {
+  const flare = Math.exp(-lit * 1.5);
+  for (const c of g.children) {
+    const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    if (c.userData.glow) m.opacity = flare * 0.9;
+    else if (c.userData.segment !== undefined) {
+      const phase = (((t * 1.6 - c.userData.segment / HOOP_SEGMENTS) % 1) + 1) % 1;
+      m.opacity = Math.min(1, 0.25 + 0.75 * Math.exp(-phase * 5) + flare);
+    } else if (c.userData.spin !== undefined) {
+      c.rotation.z = t * 0.6 * c.userData.spin * (1 + flare * 4);
+    } else if (c.userData.funnel !== undefined) {
+      const phase = (((t * 1.2 - c.userData.funnel / HOOP_FUNNEL) % 1) + 1) % 1;
+      m.opacity = Math.min(1, 0.15 + 0.6 * (1 - phase) ** 2 + flare);
+    }
+  }
 }
 
 /** A mine: a dark ball with short spikes all round and one red blink (userData.blink). */

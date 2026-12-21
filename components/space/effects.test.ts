@@ -27,8 +27,8 @@ describe('engine trails', () => {
   it('lays a fading trail behind every living fighter, capped in length', () => {
     const b = newBattle();
     const trails = new Trails();
-    for (let i = 0; i < 60; i++) {
-      for (const c of b.crafts) c.pos = [c.pos[0], c.pos[1], c.pos[2] + 2];
+    for (let i = 0; i < TRAIL_POINTS + 20; i++) {
+      for (const c of b.crafts) c.pos = [c.pos[0], c.pos[1], c.pos[2] + 0.4];
       trails.update(b.crafts, cam, TRAIL_STEP);
     }
     const you = playerOf(b);
@@ -37,6 +37,9 @@ describe('engine trails', () => {
     expect(trailFade(0)).toBe(1);
     expect(trailFade(1)).toBe(0);
     expect(trailFade(0.5)).toBeLessThan(0.5);
+    // Long (about five seconds) and still faintly there near its far end.
+    expect(TRAIL_POINTS * TRAIL_STEP).toBeGreaterThan(4.5);
+    expect(trailFade(0.9)).toBeGreaterThan(0.04);
     const mesh = trails.group.children[0] as THREE.Mesh;
     const col = mesh.geometry.getAttribute('color');
     // Brightest at the ship, dark at the far end.
