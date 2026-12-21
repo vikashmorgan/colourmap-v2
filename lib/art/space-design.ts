@@ -18,7 +18,7 @@ export interface SpaceDesign {
   pirates: 'mixed' | 'gunships' | 'sputniks';
   /** Your carrier's design, and the pirates' main mothership's (asked 2026-12-19: "design more
    * motherships, different ones, and the main one"). */
-  carrier: 'wing' | 'ark' | 'halo' | 'classic';
+  carrier: 'ring' | 'wing' | 'ark' | 'halo' | 'classic';
   flagship: 'skull' | 'classic';
   /** Both motherships' hull finish. */
   motherships: 'steel' | 'blackened' | 'rusted';
@@ -66,6 +66,7 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     id: 'carrier',
     name: 'Your carrier',
     options: [
+      { id: 'ring', name: 'Ring-drive carrier' },
       { id: 'wing', name: 'Wing carrier' },
       { id: 'ark', name: 'Ark' },
       { id: 'halo', name: 'Halo carrier' },
@@ -139,7 +140,7 @@ export const DEFAULT_SPACE_DESIGN: SpaceDesign = {
   ship: 'garage',
   wingmen: 'mixed',
   pirates: 'mixed',
-  carrier: 'wing',
+  carrier: 'ring',
   flagship: 'skull',
   motherships: 'steel',
   station: 'ring',

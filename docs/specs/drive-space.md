@@ -510,6 +510,24 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
 
+## Round 12: the Ring-drive carrier and the red ring light (built 2026-12-21, from his pictures)
+
+Asked 2026-12-21 with four pictures: a long white ship with a huge glowing ring engine ("the
+mothership, one of the ways it could look like"), a ringed-orbit logo ("the logo for the rebels,
+like inside of their ships, but made of neon light"), and a dark crescent ship whose engine glows as
+a red-orange half ring ("I want that kind of red light inside the mothership").
+
+- **The Ring-drive carrier** is a new design for your carrier, and the default; the Wing, Ark, Halo
+  and Classic stay in the design space. White decks are stacked with dark floors between them,
+  full of small lit windows. Slim fingers of deck run out past the prow, and great white swoops rise
+  over and under the stack. At the stern sits the ring engine: a white collar round a turbine of
+  dark slats, a red-orange ring of light and a white-gold heart, with a soft flame out of it.
+- **The emblem in neon.** Our own Rebel emblem (ring, small sun, tilted orbit, four-point star;
+  never a copy of his picture) is drawn in neon tubes. It glows on the Ring-drive's swoops, over the
+  hangar door and on the command-room wall.
+- **The red-orange ring light.** Three great half rings of red-orange light arch over the hangar
+  behind dark slats. A whole slatted ring frames the neon emblem on the hangar's back wall.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

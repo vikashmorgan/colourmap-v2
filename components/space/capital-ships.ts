@@ -14,7 +14,7 @@
 
 import * as THREE from 'three';
 import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
-import { AMBER, amberField } from '@/components/space/amber';
+import { AMBER, amberField, RING_RED, ringLight } from '@/components/space/amber';
 import { type Fire, fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF, type Side } from '@/lib/art/space';
 import { CRUISER_HALF } from '@/lib/art/space-mission';
@@ -779,7 +779,7 @@ export function cruiser(env: THREE.Texture | null, colour = 0x56555b): CapitalVi
 
 /* ── Your carriers ─────────────────────────────────────────── */
 
-export type CarrierId = 'wing' | 'ark' | 'halo' | 'classic';
+export type CarrierId = 'ring' | 'wing' | 'ark' | 'halo' | 'classic';
 
 /**
  * The Wing carrier: a chrome dagger with a long flight deck and runway lights, twin outrigger hulls
@@ -1193,6 +1193,317 @@ function haloCarrier(env: THREE.Texture | null): CapitalView {
   return view(g, plumes);
 }
 
+/* ── The Rebels' emblem in neon ─────────────────────────────── */
+
+/**
+ * The Rebel emblem drawn in neon tubes (asked 2026-12-21, with a ringed-orbit logo: "the logo for
+ * the rebels, like inside of their ships, but made of neon light"). The same marks as rebelEmblem
+ * (our own design, never a copy of his picture): the ring, the small sun, the tilted orbit running
+ * out past the ring and the four-point star. Upright in the x/y plane, facing +z, about `size`
+ * across, with a soft glow behind it.
+ */
+export function neonEmblem(size: number, colour: string = AMBER.edge): THREE.Group {
+  const tube = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(colour).multiplyScalar(1.9),
+    toneMapped: false,
+  });
+  const g = new THREE.Group();
+  const t = 0.035;
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(0.95, t, 8, 96), tube));
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, t, 8, 48), tube));
+  const sun = new THREE.Mesh(
+    new THREE.CircleGeometry(0.22, 40),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(colour).multiplyScalar(0.9),
+      toneMapped: false,
+    }),
+  );
+  g.add(sun);
+  const orbit = new THREE.Mesh(new THREE.TorusGeometry(1.22, t / 0.3, 8, 128), tube);
+  orbit.scale.set(1, 0.3, 0.3);
+  const tilt = new THREE.Group();
+  tilt.rotation.z = -0.45;
+  tilt.add(orbit);
+  g.add(tilt);
+  // The four-point star: two crossed thin diamonds.
+  for (const [w, h] of [
+    [0.05, 0.42],
+    [0.42, 0.05],
+  ] as const) {
+    const d = new THREE.Shape();
+    d.moveTo(0, h / 2);
+    d.lineTo(w / 2, 0);
+    d.lineTo(0, -h / 2);
+    d.lineTo(-w / 2, 0);
+    d.lineTo(0, h / 2);
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(d), tube);
+    m.position.set(0.55, 0.62, 0.01);
+    g.add(m);
+  }
+  const glow = glowSprite(colour, 3, 0.22);
+  glow.position.z = -0.1;
+  g.add(glow);
+  g.scale.setScalar(size / 2);
+  g.userData.emblem = true;
+  g.userData.neonEmblem = true;
+  return g;
+}
+
+/* ── The Ring-drive carrier ────────────────────────────────── */
+
+/**
+ * The Ring-drive carrier (asked 2026-12-21, with a picture of a long white ship of stacked decks,
+ * a great sculpted swoop over and under it, and a huge glowing ring engine at its end: "the
+ * mothership, one of the ways it could look like"). White decks stacked with dark lit floors
+ * between them, long fingers of deck running out past the prow, the swoops top and bottom, and at
+ * the stern the ring engine: a white collar round a turbine of dark slats over a hot red-orange
+ * ring of light and a white-gold heart. Our own Rebel emblem glows in neon on the swoop's flanks.
+ */
+function ringCarrier(env: THREE.Texture | null): CapitalView {
+  const H = HULL_HALF;
+  const k = {
+    ...kit('ember', env, 0xd8d2c8),
+    // A cool white paint, faintly lit from within so the warm sun does not turn it tan.
+    hull: new THREE.MeshStandardMaterial({
+      color: 0xeef0f4,
+      metalness: 0.15,
+      roughness: 0.3,
+      emissive: 0x4a4e58,
+      envMap: env,
+    }),
+    seam: new THREE.MeshStandardMaterial({ color: 0x2a2624, metalness: 0.5, roughness: 0.6 }),
+  };
+  const fire = fireById(SIDE_FIRE.ember);
+  const plumes: Plume[] = [];
+  const g = new THREE.Group();
+  const deck = (w: number, zf: number, zb: number, y: number, h: number, mat: THREE.Material) => {
+    const s = slab(
+      mirrored(
+        scaled(
+          [
+            [0, zf],
+            [w * 0.55, zf - 0.03],
+            [w, zf - 0.14],
+            [w, zb + 0.06],
+            [w * 0.7, zb],
+          ],
+          H,
+        ),
+      ),
+      h * H,
+      mat,
+      1.5,
+    );
+    s.position.y = y * H;
+    g.add(s);
+    return s;
+  };
+  const m4 = new THREE.Matrix4();
+  // The stack, as in his picture: thin white decks with dark lit floors between, symmetric top
+  // and bottom, the ledges and slim fingers reaching further out past the prow the nearer they
+  // run to the middle. [half width, prow, stern, height, thickness, lit floor?]
+  const LAYERS: [number, number, number, number, number, boolean][] = [
+    [0.13, 0.86, -0.7, 0.17, 0.03, false],
+    [0.115, 0.8, -0.72, 0.14, 0.03, true],
+    [0.15, 1.0, -0.74, 0.115, 0.018, false],
+    [0.12, 0.7, -0.72, 0.09, 0.03, true],
+    [0.09, 1.16, 0.1, 0.065, 0.018, false],
+    [0.1, 0.5, -0.7, 0.045, 0.03, true],
+    [0.06, 1.3, 0.45, 0.022, 0.016, false],
+  ];
+  for (const sy of [-1, 1]) {
+    for (const [w, zf, zb, y, h, dark] of LAYERS)
+      deck(w, zf, zb, sy * y, h, dark ? k.seam : k.hull);
+  }
+  deck(0.17, 1.04, -0.76, 0, 0.03, k.hull);
+  deck(0.03, 1.38, 0.7, 0, 0.04, k.hull);
+  // Rows of small lit windows along the dark floors (one instanced mesh: hundreds of windows).
+  const spots: THREE.Vector3[] = [];
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (const sy of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      for (const [w, zf, zb, y, , dark] of LAYERS) {
+        if (!dark) continue;
+        for (let z = zf - 0.06; z > zb + 0.04; z -= 0.014) {
+          if (rnd() < 0.3) continue;
+          spots.push(new THREE.Vector3(sx * (w * H + 2.2), sy * y * H, z * H));
+        }
+      }
+    }
+  }
+  // Small blocks along the decks: vents, hatches, aerials, the busy detail of a ship this size.
+  const bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), k.hull, 90);
+  for (let i = 0; i < 90; i++) {
+    const [w, zf, zb, y, h] = LAYERS[[0, 2, 4][i % 3]];
+    const sy = i % 2 ? 1 : -1;
+    const z = zb + 0.08 + rnd() * (zf - zb - 0.2);
+    const sz = 0.008 + rnd() * 0.02;
+    m4.compose(
+      new THREE.Vector3((rnd() * 2 - 1) * (w - 0.03) * H, sy * (y + h / 2 + sz / 2) * H, z * H),
+      new THREE.Quaternion(),
+      new THREE.Vector3(sz * H * (1 + rnd()), sz * H, sz * H * (1 + 2 * rnd())),
+    );
+    bits.setMatrixAt(i, m4);
+  }
+  g.add(bits);
+  const lit = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1.2, 0.017 * H, 0.008 * H),
+    k.lamp,
+    spots.length,
+  );
+  spots.forEach((p, i) => {
+    lit.setMatrixAt(i, m4.makeTranslation(p.x, p.y, p.z));
+  });
+  lit.userData.windows = spots.length;
+  g.add(lit);
+  // The great swoops over and under the stack: a white shell rising toward the stern and falling
+  // over the ring engine.
+  const swoop = (sy: number) => {
+    const s = new THREE.Shape();
+    const p = (z: number, y: number) => new THREE.Vector2(z * H, sy * y * H);
+    const a = p(0.42, 0.185);
+    s.moveTo(a.x, a.y);
+    const c1 = p(0.1, 0.17);
+    const c2 = p(-0.32, 0.44);
+    const top = p(-0.6, 0.44);
+    s.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, top.x, top.y);
+    const c3 = p(-0.78, 0.44);
+    const c4 = p(-0.8, 0.3);
+    const end = p(-0.92, 0.26);
+    s.bezierCurveTo(c3.x, c3.y, c4.x, c4.y, end.x, end.y);
+    // Down to the deck behind and solid all along it, a shell grown out of the stack.
+    const back = p(-0.9, 0.185);
+    s.lineTo(back.x, back.y);
+    const base = p(0.42, 0.182);
+    s.lineTo(base.x, base.y);
+    s.lineTo(a.x, a.y);
+    const width = 0.14 * H;
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: width,
+      bevelEnabled: true,
+      bevelSize: 3,
+      bevelThickness: 3,
+      bevelSegments: 2,
+      curveSegments: 24,
+    });
+    // Shape x is the length (z), y is up, its depth runs across the ship.
+    geo.rotateY(-Math.PI / 2);
+    geo.translate(width / 2, 0, 0);
+    const mesh = new THREE.Mesh(geo, k.hull);
+    mesh.userData.swoop = sy;
+    g.add(mesh);
+    // A dark lit band along the swoop's flank, and the neon emblem.
+    for (const sx of [-1, 1]) {
+      const em = neonEmblem(0.12 * H);
+      em.position.set(sx * (width / 2 + 3.5), sy * 0.3 * H, -0.58 * H);
+      em.rotation.y = (sx * Math.PI) / 2;
+      g.add(em);
+    }
+  };
+  swoop(1);
+  swoop(-1);
+  // The ring engine at the stern.
+  const ez = -0.9 * H;
+  const R = 0.23 * H;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(R, 0.035 * H, 16, 72), k.hull);
+  collar.position.z = ez;
+  g.add(collar);
+  const drum = new THREE.Mesh(
+    new THREE.CylinderGeometry(R * 0.92, R * 0.92, 0.16 * H, 48, 1, true),
+    k.seam,
+  );
+  drum.material = new THREE.MeshStandardMaterial({
+    color: 0x1e1b1a,
+    metalness: 0.6,
+    roughness: 0.5,
+    side: THREE.DoubleSide,
+  });
+  drum.rotation.x = Math.PI / 2;
+  drum.position.z = ez + 0.06 * H;
+  g.add(drum);
+  // The turbine: dark slats round the inside of the drum.
+  const slats = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.006 * H, R * 0.5, 0.12 * H),
+    k.dark,
+    40,
+  );
+  const q = new THREE.Quaternion();
+  const one = new THREE.Vector3(1, 1, 1);
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), a - Math.PI / 2 + 0.3);
+    slats.setMatrixAt(
+      i,
+      m4.compose(
+        new THREE.Vector3(Math.cos(a) * R * 0.66, Math.sin(a) * R * 0.66, ez + 0.05 * H),
+        q,
+        one,
+      ),
+    );
+  }
+  g.add(slats);
+  const ring = ringLight(R * 0.62, { width: 0.035 * H, glow: 1.6 });
+  ring.mesh.position.z = ez - 0.02 * H;
+  ring.mesh.userData.ringEngine = true;
+  g.add(ring.mesh);
+  const heart = new THREE.Mesh(
+    new THREE.CircleGeometry(R * 0.42, 48),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(RING_RED.hot).multiplyScalar(1.3),
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  heart.position.z = ez + 0.08 * H;
+  g.add(heart);
+  const heartGlow = glowSprite(RING_RED.hot, R * 2.4, 0.55);
+  heartGlow.position.z = ez - 0.04 * H;
+  g.add(heartGlow);
+  const outerGlow = glowSprite(RING_RED.body, R * 4, 0.3);
+  outerGlow.position.z = ez - 0.06 * H;
+  g.add(outerGlow);
+  // Struts tie the stack to the collar.
+  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.025 * H, 0.025 * H, 0.2 * H), k.hull);
+    strut.position.set(Math.cos(a) * R * 0.75, Math.sin(a) * R * 0.75, ez + 0.14 * H);
+    g.add(strut);
+  }
+  // A soft flame out of the ring, so it moves like every other engine in the battle.
+  const p = plume(fire, (0.1 * H) / 0.3, 21);
+  p.group.position.z = ez - 0.03 * H;
+  g.add(p.group);
+  plumes.push(p);
+  // Masts and a bridge on the top deck.
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08 * H, 0.03 * H, 0.1 * H), k.hull);
+  bridge.position.set(0, 0.19 * H, 0.55 * H);
+  g.add(bridge);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.082 * H, 0.008 * H, 0.06 * H), k.lamp);
+  glass.position.set(0, 0.2 * H, 0.58 * H);
+  g.add(glass);
+  for (const [x, z, h] of [
+    [0.03, 0.5, 0.08],
+    [-0.04, 0.3, 0.05],
+    [0.06, 0.1, 0.06],
+  ] as const) {
+    const m = mast(k, h * H, 0.003 * H);
+    m.position.set(x * H, 0.18 * H, z * H);
+    g.add(m);
+  }
+  const v = view(g, plumes);
+  return {
+    group: g,
+    update(t) {
+      v.update(t);
+      ring.update(t);
+      heartGlow.material.opacity = 0.5 + 0.08 * Math.sin(t * 1.3);
+    },
+  };
+}
+
 /** Your carrier in one of its designs ('classic' is built by props.ts mothership()). Each carries
  * the Rebel emblem. */
 export function carrier(
@@ -1201,6 +1512,8 @@ export function carrier(
   colour = 0x8a857e,
 ): CapitalView {
   if (id === 'halo') return haloCarrier(env);
+  // The Ring-drive carries its emblem in neon on the swoops.
+  if (id === 'ring') return ringCarrier(env);
   const v = id === 'ark' ? arkCarrier(env, colour) : wingCarrier(env, colour);
   // Painted on the deck: found by a ray straight down onto the hull.
   const z = -0.45 * HULL_HALF;

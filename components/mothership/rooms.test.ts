@@ -119,6 +119,35 @@ describe('the mothership rooms', () => {
     expect(find(commandRoom().group, 'holoProjection')).toHaveLength(1);
   });
 
+  it('arches red-orange half rings of light over the hangar and glows the Rebel emblem in neon', () => {
+    const find = (g: THREE.Object3D, key: string) => {
+      const out: THREE.Object3D[] = [];
+      g.traverse((o) => {
+        if (o.userData[key]) out.push(o);
+      });
+      return out;
+    };
+    const h = hangar();
+    const arches = find(h.group, 'ringArch');
+    expect(arches).toHaveLength(3);
+    for (const a of arches) {
+      expect(a.position.z).toBeGreaterThan(HANGAR.z0);
+      expect(a.position.z).toBeLessThan(HANGAR.z1);
+      const m = (a as THREE.Mesh).material as THREE.ShaderMaterial;
+      expect(m.uniforms.uArc.value).toBe(0.5);
+      expect(m.uniforms.uSlats.value).toBeGreaterThan(0);
+    }
+    const signs = find(h.group, 'neonEmblem');
+    expect(signs).toHaveLength(1);
+    // Over the door in the back wall, above head height.
+    expect(signs[0].position.z).toBeLessThan(HANGAR.z0 + 2);
+    expect(signs[0].position.y).toBeGreaterThan(12);
+    h.update(2);
+    const m = (arches[0] as THREE.Mesh).material as THREE.ShaderMaterial;
+    expect(m.uniforms.uTime.value).toBe(2);
+    expect(find(commandRoom().group, 'neonEmblem')).toHaveLength(1);
+  });
+
   it('the ball room red haze stays dark until the lights come on', () => {
     const b = ballroom();
     const haze = () =>

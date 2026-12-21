@@ -97,3 +97,80 @@ export function spaceWindow(r: number, seed = 1) {
   mat.userData.amber = 'space';
   return mat;
 }
+
+/**
+ * The red-orange ring light (asked 2026-12-21, with a dark crescent ship whose engine glows as a
+ * red-orange half ring, and an orange ring seen through dark slats: "I want that kind of red light
+ * inside the mothership"). Deep red at the ring's soft outer edge, orange in its body, a hot
+ * yellow-white line at its heart.
+ */
+export const RING_RED = { deep: '#b81e0c', body: '#ff4a14', hot: '#ffc070' } as const;
+
+export interface RingLightOptions {
+  /** The band's soft half-width, in the ring's own units. */
+  width?: number;
+  /** How much of the circle is lit, 0 to 1 (1 = a whole ring, 0.5 = a half ring). */
+  arc?: number;
+  /** Where the lit arc is centred, in radians (0 = +x, the right). */
+  facing?: number;
+  /** Dark slats across it, as many as fit across its width (0 = none). */
+  slats?: number;
+  glow?: number;
+}
+
+/**
+ * A flat ring of red-orange light in the x/y plane, radius `r`: additive, so it glows over what is
+ * behind it. `update(t)` lets it breathe.
+ */
+export function ringLight(r: number, o: RingLightOptions = {}) {
+  const width = o.width ?? r * 0.12;
+  const glow = o.glow ?? 1.4;
+  const reach = r + width * 4;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uR: { value: r },
+      uW: { value: width },
+      uArc: { value: Math.min(1, Math.max(0, o.arc ?? 1)) },
+      uFacing: { value: o.facing ?? 0 },
+      uSlats: { value: o.slats ?? 0 },
+      uTime: { value: 0 },
+      uDeep: { value: vec(RING_RED.deep, glow) },
+      uBody: { value: vec(RING_RED.body, glow) },
+      uHot: { value: vec(RING_RED.hot, glow) },
+    },
+    vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `uniform float uR; uniform float uW; uniform float uArc; uniform float uFacing; uniform float uSlats; uniform float uTime;
+      uniform vec3 uDeep; uniform vec3 uBody; uniform vec3 uHot; varying vec2 vP;
+      void main(){
+        float d = length(vP);
+        float x = (d - uR) / uW;
+        float band = exp(-x * x);
+        float halo = exp(-abs(x) * 0.7) * 0.35;
+        float a = atan(vP.y, vP.x) - uFacing;
+        a = abs(mod(a + 3.14159265, 6.2831853) - 3.14159265);
+        float half_ = uArc * 3.14159265;
+        float lit = uArc >= 1.0 ? 1.0 : smoothstep(half_, half_ - 0.35, a);
+        float slat = uSlats > 0.0 ? mix(0.25, 1.0, smoothstep(0.1, 0.45, abs(fract(vP.x / (2.0 * uR) * uSlats) - 0.5) * 2.0)) : 1.0;
+        float breathe = 0.92 + 0.08 * sin(uTime * 1.3);
+        vec3 col = mix(uDeep, uBody, smoothstep(0.0, 0.6, band));
+        col = mix(col, uHot, smoothstep(0.75, 1.0, band));
+        float k = (band + halo) * lit * slat * breathe;
+        gl_FragColor = vec4(col * k, k);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  mat.userData.amber = 'ring';
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(reach * 2, reach * 2), mat);
+  mesh.renderOrder = 5;
+  return {
+    mesh,
+    material: mat,
+    update(t: number) {
+      mat.uniforms.uTime.value = t;
+    },
+  };
+}
