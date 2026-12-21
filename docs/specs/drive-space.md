@@ -548,6 +548,10 @@ a red-orange half ring ("I want that kind of red light inside the mothership").
   Saturn band of deck sweeps through it with lamps and a neon rim. Swept wings reach from its
   sides and fins stand top and bottom. His play-test (2026-12-21: "a more deep dark metallic
   colour and no the cross and 4 turrets") took off the four spokes and the four engines.
+  His next word (2026-12-21: "make the inner light of the circles … like the yellow core, and
+  make the core more pulsing, kind of a bit more warm") made every window and lamp on its rings
+  the core's own warm gold, and the sun now breathes slowly, swelling and warming from deep
+  orange to gold, with a wide faint amber halo that breathes a beat behind it.
 - **The emblem in neon.** Our own Rebel emblem (ring, small sun, tilted orbit, four-point star;
   never a copy of his picture) is drawn in neon tubes. Its star stands out beyond the ring and
   never touches it. It glows on the Ring-drive's swoops, over the hangar door (with no ring of
