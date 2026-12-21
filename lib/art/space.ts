@@ -38,6 +38,7 @@ import {
   WRECK_SPIN,
   WRECK_TIME,
 } from './space-arms';
+import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
 export type { BoltLook, ModId, WeaponId };
 
@@ -183,6 +184,10 @@ export type BattleEvent =
   | { type: 'wreck'; pos: Vec3; id: number; player: boolean }
   /** Your boost broke the sound barrier. */
   | { type: 'sonic'; pos: Vec3 }
+  /** You dropped into the dreadnought's trench (on) or climbed out (off). */
+  | { type: 'trench'; on: boolean }
+  /** A hit on the dreadnought's vents, at the trench's end. */
+  | { type: 'vent'; pos: Vec3 }
   /** Your travel drive cut in (on) or dropped out (off). */
   | { type: 'drive'; on: boolean }
   /** Stasis took hold of a craft; a chain shock jumped from one craft to another. */
@@ -273,6 +278,8 @@ export interface Battle {
   /** The travel drive: on, and seconds of clear boost toward cutting it in. */
   drive: boolean;
   spool: number;
+  /** You are down in the dreadnought's trench (lib/art/space-trench.ts). */
+  trench: boolean;
 }
 
 /** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
@@ -346,12 +353,12 @@ export const ARENA = 1500 * WORLD;
 export const RESPAWN = 6;
 export const MOTHERSHIP_HP = 2400;
 /** The motherships' hulls, as a capsule along the prow's line: half length and radius. */
-export const HULL_HALF = 190;
-export const HULL_RADIUS = 34;
+export const HULL_HALF = 400;
+export const HULL_RADIUS = 72;
 /** The pirates' main mothership is far bigger (asked 2026-12-19: "The main mothership has to be
  * really big … a proper entity you have to fly around"). */
-export const RAIDER_HALF = 420;
-export const RAIDER_RADIUS = 70;
+export const RAIDER_HALF = 1000;
+export const RAIDER_RADIUS = 167;
 export const EMBER_AT: Vec3 = far([0, 0, -900]);
 export const RAIDER_AT: Vec3 = far([0, 24, 900]);
 export const ALLIES = 6;
@@ -626,7 +633,10 @@ export function launchPoint(m: Mothership, k: number): Vec3 {
   const f = forwardOf(m.yaw, 0);
   const across: Vec3 = [f[2], 0, -f[0]];
   const side = (k % 2 === 0 ? 1 : -1) * (20 + (k >> 1) * 18);
-  return add(add(m.pos, scale(f, m.half + 40)), add(scale(across, side), [0, (k % 3) * 12, 0]));
+  return add(
+    add(m.pos, scale(f, m.half + m.radius + 12)),
+    add(scale(across, side), [0, (k % 3) * 12, 0]),
+  );
 }
 
 /** The way a portal's or hoop's face looks. */
@@ -819,6 +829,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     wingCool: 0,
     drive: false,
     spool: 0,
+    trench: false,
   };
 }
 
@@ -1162,6 +1173,11 @@ export function step(b: Battle, pad: Pad, dt: number) {
       if (b.spin > 0) c.pos = add(c.pos, scale(rightOf(c.yaw), b.spinDir * ROLL_SLIDE * dt));
       flyThrough(b, c, before);
       soundBarrier(b, c);
+      const down = b.motherships[1].hp > 0 && inTrench(b.motherships[1], c.pos);
+      if (down !== b.trench) {
+        b.trench = down;
+        b.events.push({ type: 'trench', on: down });
+      }
       if (b.phase === 'fight' && pad.fire && c.cool <= 0 && b.jam <= 0) firePlayer(b, c);
     } else if (c.stun > 0) {
       stunned(b, c, dt);
@@ -1189,8 +1205,19 @@ export function step(b: Battle, pad: Pad, dt: number) {
     }
     // Over Mars the desert floor: skim it, but a steep dive into it costs hull.
     if (b.place === 'mars') groundCheck(b, c);
-    // Motherships' hulls push fighters out too.
+    // Motherships' hulls push fighters out too, except down in the dreadnought's trench.
     for (const m of b.motherships) {
+      if (m.side === 'raider' && m.hp > 0) {
+        const back = wallScrape(m, c.pos);
+        if (back) {
+          c.pos = back;
+          if (c.player) {
+            hurt(b, c, WALL_SCRAPE, false);
+            b.events.push({ type: 'bump', pos: [...c.pos] });
+          }
+        }
+        if (inTrench(m, c.pos)) continue;
+      }
       const h = hullDistance(m, c.pos);
       if (h < FIGHTER_RADIUS) {
         const f = forwardOf(m.yaw, 0);
@@ -1210,7 +1237,13 @@ export function step(b: Battle, pad: Pad, dt: number) {
     m.cool -= dt;
     if (m.cool > 0) continue;
     const near = b.crafts
-      .filter((o) => o.alive && o.side !== m.side && hullDistance(m, o.pos) < 650)
+      .filter(
+        (o) =>
+          o.alive &&
+          o.side !== m.side &&
+          hullDistance(m, o.pos) < 650 &&
+          !(m.side === 'raider' && inTrench(m, o.pos)),
+      )
       .sort((a, c) => hullDistance(m, a.pos) - hullDistance(m, c.pos))[0];
     if (!near) continue;
     const from = add(m.pos, [0, m.radius, 0]);
@@ -1255,14 +1288,18 @@ export function step(b: Battle, pad: Pad, dt: number) {
       for (const m of b.motherships) {
         if (m.side === bolt.side || m.hp <= 0) continue;
         if (hullDistance(m, bolt.pos) < 0) {
+          // Down the trench a bolt flies on, until the vents at its end.
+          const vent = m.side === 'raider' && dist(bolt.pos, ventOf(m)) < VENT_RADIUS;
+          if (m.side === 'raider' && !vent && inTrench(m, bolt.pos, 0)) continue;
           if (m.side === 'raider' && b.raiderGuard) {
             // Armour: it sparks but holds until the turrets fall.
             b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
             spent = true;
             break;
           }
-          m.hp = Math.max(0, m.hp - bolt.dmg);
+          m.hp = Math.max(0, m.hp - bolt.dmg * (vent ? VENT_X : 1));
           b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+          if (vent) b.events.push({ type: 'vent', pos: [...bolt.pos] });
           if (m.hp === 0) {
             b.events.push({ type: 'boom', pos: [...m.pos], big: true, kind: 'mothership' });
             if (m.side === 'raider' && b.phase === 'fight') b.phase = 'won';
@@ -1678,6 +1715,8 @@ export function segmentHits(a: Vec3, b: Vec3, p: Vec3, r: number): boolean {
 export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'warp') return 'Through the portal';
   if (e.type === 'drive') return e.on ? 'Travel drive' : null;
+  if (e.type === 'trench') return e.on ? 'In the trench' : null;
+  if (e.type === 'vent') return 'Vent hit: triple damage';
   if (e.type === 'travel') return e.to === 'mars' ? 'Through the gate: over Mars' : 'Back to space';
   if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';

@@ -27,6 +27,7 @@ import {
   TURRET_HP,
   TURRET_RANGE,
 } from './space-mission';
+import { fromHull, inTrench, TRENCH_GUN_DMG, ventOf } from './space-trench';
 
 /** A quiet battle: no rocks, everyone far off, the briefing already said. */
 function setup(): { b: Battle; m: Mission } {
@@ -254,5 +255,51 @@ describe('the mission in play', () => {
       stepMission(b, m, 1 / 30);
     }
     expect(m.stage).toBe('escorts');
+  });
+});
+
+describe('the trench run', () => {
+  const into = (b: Battle) => {
+    const d = b.motherships[1];
+    const you = playerOf(b);
+    you.pos = fromHull(d, -0.3 * d.half, 0, 0.12 * d.half);
+    you.yaw = d.yaw + Math.PI;
+    return d;
+  };
+
+  it('puts the core at the vents at the end of the trench', () => {
+    const { b } = setup();
+    expect(coreOf(b)).toEqual(ventOf(b.motherships[1]));
+    expect(inTrench(b.motherships[1], coreOf(b))).toBe(true);
+  });
+
+  it('calls the trench once, and the wall guns snap at you as you pass', () => {
+    const { b, m } = setup();
+    into(b);
+    const said: string[] = [];
+    let shots = 0;
+    for (let i = 0; i < 60; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      stepMission(b, m, 1 / 30);
+      for (const e of b.events) if (e.type === 'radio' && /trench/i.test(e.text)) said.push(e.text);
+      shots += b.bolts.filter((x) => x.dmg === TRENCH_GUN_DMG && x.side === 'raider').length;
+    }
+    expect(said).toHaveLength(1);
+    expect(shots).toBeGreaterThan(0);
+  });
+
+  it('keeps the destroyer’s own guns quiet while you are down in it', () => {
+    const { b, m } = setup();
+    into(b);
+    step(b, IDLE_PAD, 1 / 30);
+    for (const t of m.turrets) t.cool = 0;
+    m.trenchCool = m.trenchCool.map(() => 99);
+    b.bolts = [];
+    stepMission(b, m, 1 / 30);
+    const dread = m.turrets.filter((t) => t.on < 0);
+    expect(dread.every((t) => t.cool <= 0)).toBe(true);
+    for (const t of m.turrets.filter((x) => x.on < 0)) {
+      expect(inTrench(b.motherships[1], t.pos, 0)).toBe(false);
+    }
   });
 });

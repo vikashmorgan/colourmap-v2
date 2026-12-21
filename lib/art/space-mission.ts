@@ -29,6 +29,7 @@ import {
   type CrewId,
   dist,
   forwardOf,
+  leadPoint,
   norm,
   type PartId,
   playerOf,
@@ -37,7 +38,16 @@ import {
   segmentHits,
   sub,
   type Vec3,
+  velocityOf,
 } from './space';
+import {
+  TRENCH_GUN_COOL,
+  TRENCH_GUN_DMG,
+  TRENCH_GUN_RANGE,
+  TRENCH_GUNS,
+  trenchGuns,
+  ventOf,
+} from './space-trench';
 
 /** The three voices on the radio: Garage robots, each with its own colour. */
 export const CREW: Record<CrewId, { name: string; robot: string; colour: string; role: string }> = {
@@ -99,6 +109,10 @@ export interface Mission {
   quiet: Record<'close' | 'hurt', number>;
   /** Whether the opening line has been said. */
   briefed: boolean;
+  /** The trench's wall guns: seconds until each fires again (lib/art/space-trench.ts). */
+  trenchCool: number[];
+  /** Whether the commander has called the trench yet. */
+  trenchSaid: boolean;
 }
 
 /* ── Numbers ───────────────────────────────────────────────── */
@@ -140,10 +154,13 @@ export const RAID_SIZE = 4;
 export const HURT_WARN = 0.3;
 export const BRIEF_AT = 1.5;
 
-/** The pirate mothership's stern, where its core is. */
+/** The escorts hold station further out round the giant destroyer (its first size was 420). */
+const ESCORT_K = RAIDER_HALF / 420;
+
+/** The pirate mothership's core: its vents, at the stern end of the trench. */
 export function coreOf(b: Battle): Vec3 {
-  const m = b.motherships[1];
-  return add(m.pos, scale(forwardOf(m.yaw, 0), -(m.half - 30)));
+  // The vents at the end of the trench down its spine (round 10).
+  return ventOf(b.motherships[1]);
 }
 
 /** Distance from a point to a cruiser's hull line, less its radius (negative inside). */
@@ -182,15 +199,17 @@ export function newMission(b: Battle): Mission {
       [560, -40, 180],
       [0, 300, 480],
     ] as const
-  ).map(([x, y, z], i) =>
-    target(
-      'cruiser',
-      i,
-      add(add(m.pos, scale(across, x)), add([0, y, 0], scale(f, z))),
-      CRUISER_HP,
-      m.yaw,
-    ),
-  );
+  )
+    .map(([x, y, z], i) => [x * ESCORT_K, y * ESCORT_K, z * ESCORT_K] as const)
+    .map(([x, y, z], i) =>
+      target(
+        'cruiser',
+        i,
+        add(add(m.pos, scale(across, x)), add([0, y, 0], scale(f, z))),
+        CRUISER_HP,
+        m.yaw,
+      ),
+    );
   const turrets: MissionTarget[] = [];
   // Each escort: two guns on its back and a control tower aft of them.
   for (const c of cruisers) {
@@ -213,32 +232,38 @@ export function newMission(b: Battle): Mission {
       ),
     );
   }
-  // The destroyer: four guns, above and below, and two control towers on its spine.
-  for (const [along, up] of [
-    [0.55, 1],
-    [-0.1, 1],
-    [0.3, -1],
-    [-0.45, -1],
+  // The destroyer: four guns, above and below, and two control towers on its spine. The ones over
+  // the trench sit on its lips, clear of the channel (shares of the half length: along, up, across).
+  for (const [along, up, side] of [
+    [0.55, 1, 0],
+    [-0.1, 1, 0.09],
+    [0.3, -1, 0],
+    [-0.45, -1, 0],
   ] as const) {
     turrets.push(
       target(
         'turret',
         -1,
-        add(add(m.pos, scale(f, along * m.half)), [0, up * m.radius * 0.62, 0]),
+        add(
+          add(m.pos, scale(f, along * m.half)),
+          add(scale(across, side * m.half), [0, up * m.radius * 0.62, 0]),
+        ),
         TURRET_HP,
       ),
     );
   }
-  for (const along of [0.2, -0.3]) {
+  for (const [along, side] of [
+    [0.2, 0],
+    [-0.3, -0.1],
+  ] as const) {
     turrets.push(
       target(
         'tower',
         -1,
-        add(add(m.pos, scale(f, along * m.half)), [
-          0,
-          m.radius * 0.62 + BRIDGE_UP * DREAD_TOWER,
-          0,
-        ]),
+        add(
+          add(m.pos, scale(f, along * m.half)),
+          add(scale(across, side * m.half), [0, m.radius * 0.62 + BRIDGE_UP * DREAD_TOWER, 0]),
+        ),
         TOWER_HP,
       ),
     );
@@ -252,6 +277,8 @@ export function newMission(b: Battle): Mission {
     raid: { crafts: [], left: 0, next: RAID_FIRST },
     quiet: { close: 0, hurt: 0 },
     briefed: false,
+    trenchCool: Array.from({ length: TRENCH_GUNS }, (_, i) => 0.6 + i * 0.25),
+    trenchSaid: false,
   };
 }
 
@@ -364,7 +391,7 @@ function openCore(b: Battle, mission: Mission) {
   say(
     b,
     'commander',
-    'Its guns and towers are gone. The armour is down: hit the core at its stern!',
+    'Its guns and towers are gone. The armour is down: drop into the trench on its spine and hit the vents at its stern!',
   );
 }
 
@@ -376,6 +403,8 @@ function turretsFire(b: Battle, mission: Mission, dt: number) {
     if (!t.alive) continue;
     t.cool -= dt;
     const dread = t.on < 0;
+    // Down in the trench the destroyer's own guns can't see you.
+    if (dread && b.trench) continue;
     const range = t.kind === 'cruiser' ? CRUISER_RANGE : dread ? DREAD_RANGE : TURRET_RANGE;
     if (t.cool > 0 || dist(t.pos, you.pos) > range) continue;
     const dir = norm(sub(you.pos, t.pos));
@@ -397,6 +426,43 @@ function turretsFire(b: Battle, mission: Mission, dt: number) {
             ? DREAD_COOL
             : TURRET_COOL;
   }
+}
+
+/**
+ * The trench run: the commander calls it the first time you drop in, and the wall guns snap at you
+ * as you pass under them.
+ */
+function trenchRun(b: Battle, mission: Mission, dt: number) {
+  const m = b.motherships[1];
+  if (m.hp <= 0) return;
+  const you = playerOf(b);
+  if (b.trench && !mission.trenchSaid) {
+    mission.trenchSaid = true;
+    say(
+      b,
+      'commander',
+      mission.stage === 'core'
+        ? 'You are in the trench! Their big guns cannot see you down there. Ride it to the vents and fire.'
+        : 'In the trench! Their big guns are blind down there. The vents at the end open once its guns and towers are down.',
+    );
+  }
+  trenchGuns(m).forEach((at, i) => {
+    mission.trenchCool[i] -= dt;
+    if (!you.alive || mission.trenchCool[i] > 0) return;
+    if (dist(at, you.pos) > TRENCH_GUN_RANGE) return;
+    const aim = leadPoint(at, you.pos, velocityOf(you), TURRET_BOLT);
+    const dir = norm(sub(aim, at));
+    b.bolts.push({
+      pos: add(at, scale(dir, 4)),
+      vel: scale(dir, TURRET_BOLT),
+      side: 'raider',
+      life: TRENCH_GUN_RANGE / TURRET_BOLT + 0.2,
+      dmg: TRENCH_GUN_DMG,
+      heavy: false,
+      mine: false,
+    });
+    mission.trenchCool[i] = TRENCH_GUN_COOL;
+  });
 }
 
 /** Raids on your carrier: a pack of gunships leaves the fight to hit it, and the base calls you. */
@@ -470,6 +536,7 @@ export function stepMission(b: Battle, mission: Mission, dt: number) {
   partsRadio(b);
   hitTargets(b, mission, dt);
   turretsFire(b, mission, dt);
+  trenchRun(b, mission, dt);
   raids(b, mission, dt);
   mission.quiet.close = Math.max(0, mission.quiet.close - dt);
   mission.quiet.hurt = Math.max(0, mission.quiet.hurt - dt);
