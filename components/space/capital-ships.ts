@@ -988,10 +988,14 @@ function arkCarrier(env: THREE.Texture | null, colour: number): CapitalView {
 
 /* ── The Rebels' emblem ─────────────────────────────────────── */
 
+/** Where the emblem's star sits (its ring has radius about 1): up and right, clear of the ring and
+ * the orbit (asked 2026-12-21: "star in the logo doesn't touch outer line"). */
+export const EMBLEM_STAR: [number, number] = [1.05, 1.05];
+
 /**
  * The Space Rebels' emblem (asked 2026-12-19: "the design for one of the factions is the symbol in
  * white of that supernova Saturn shape"; our own design, not a copy): a thin ring, a small sun in
- * its heart, a tilted orbit crossing it and a four-point star above. Flat, facing +y, the star
+ * its heart, a tilted orbit crossing it and a four-point star out beyond the ring. Flat, facing +y, the star
  * toward +z, about `size` across. Cream, never pure white.
  */
 export function rebelEmblem(size: number): THREE.Group {
@@ -1022,7 +1026,7 @@ export function rebelEmblem(size: number): THREE.Group {
     else star.lineTo(x, y);
   }
   const s = new THREE.Mesh(new THREE.ShapeGeometry(star), mat);
-  s.position.set(0.55, 0.62, 0);
+  s.position.set(EMBLEM_STAR[0], EMBLEM_STAR[1], 0);
   g.add(s);
   g.rotation.x = -Math.PI / 2;
   const holder = new THREE.Group();
@@ -1227,8 +1231,8 @@ export function neonEmblem(size: number, colour: string = AMBER.edge): THREE.Gro
   g.add(tilt);
   // The four-point star: two crossed thin diamonds.
   for (const [w, h] of [
-    [0.05, 0.42],
-    [0.42, 0.05],
+    [0.05, 0.38],
+    [0.38, 0.05],
   ] as const) {
     const d = new THREE.Shape();
     d.moveTo(0, h / 2);
@@ -1237,7 +1241,8 @@ export function neonEmblem(size: number, colour: string = AMBER.edge): THREE.Gro
     d.lineTo(-w / 2, 0);
     d.lineTo(0, h / 2);
     const m = new THREE.Mesh(new THREE.ShapeGeometry(d), tube);
-    m.position.set(0.55, 0.62, 0.01);
+    // Out in the dark beyond the ring, never touching it (asked 2026-12-21).
+    m.position.set(EMBLEM_STAR[0], EMBLEM_STAR[1], 0.01);
     g.add(m);
   }
   const glow = glowSprite(colour, 3, 0.22);
@@ -1477,6 +1482,73 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
   p.group.position.z = ez - 0.03 * H;
   g.add(p.group);
   plumes.push(p);
+  // Wings and fins (asked 2026-12-21: "it's a ring … more like wings and fins, to give it like
+  // cool"): a great swept wing each side off the middle deck, its trailing edge lit in red-orange
+  // neon, a lamp at each tip, and small canard fins forward.
+  const neon = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(RING_RED.body).multiplyScalar(1.8),
+    toneMapped: false,
+  });
+  for (const sx of [-1, 1]) {
+    const plan: [number, number][] = [
+      [0.16, 0.35],
+      [0.62, -0.38],
+      [0.66, -0.5],
+      [0.58, -0.52],
+      [0.16, -0.25],
+    ];
+    // Mirrored by its outline, not by a negative scale (that turns its faces inside out).
+    const side = (pts: [number, number][]) => pts.map(([x, z]) => [sx * x, z] as [number, number]);
+    const wing = slab(scaled(side(plan), H), 0.016 * H, k.hull, 1.5);
+    wing.rotation.z = sx * 0.06;
+    wing.userData.wing = sx;
+    g.add(wing);
+    // The neon along the trailing edge, from the hull out to the tip.
+    const a = new THREE.Vector3(sx * 0.17 * H, 0, -0.26 * H);
+    const b = new THREE.Vector3(sx * 0.58 * H, 0.035 * H * 0.6, -0.525 * H);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.006 * H, 0.006 * H, a.distanceTo(b)), neon);
+    edge.position.copy(a).add(b).multiplyScalar(0.5);
+    edge.lookAt(b.clone().add(g.position));
+    g.add(edge);
+    const tip = mast(k, 0.05 * H, 0.003 * H);
+    tip.position.set(sx * 0.64 * H, 0.02 * H, -0.46 * H);
+    g.add(tip);
+    // A tall fin standing on each wing near its root.
+    const fin = slab(
+      scaled(
+        [
+          [0, 0.05],
+          [0.012, -0.05],
+          [0.012, -0.2],
+          [0, -0.22],
+          [-0.012, -0.2],
+          [-0.012, -0.05],
+        ],
+        H,
+      ),
+      0.12 * H,
+      k.hull,
+      1,
+    );
+    fin.position.set(sx * 0.36 * H, 0.07 * H, -0.2 * H);
+    fin.rotation.z = -sx * 0.25;
+    g.add(fin);
+    const canard = slab(
+      scaled(
+        side([
+          [0.15, 0.78],
+          [0.3, 0.6],
+          [0.3, 0.55],
+          [0.15, 0.6],
+        ]),
+        H,
+      ),
+      0.01 * H,
+      k.hull,
+      1,
+    );
+    g.add(canard);
+  }
   // Masts and a bridge on the top deck.
   const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08 * H, 0.03 * H, 0.1 * H), k.hull);
   bridge.position.set(0, 0.19 * H, 0.55 * H);

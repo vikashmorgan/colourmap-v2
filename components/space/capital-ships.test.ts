@@ -8,6 +8,7 @@ import {
   carrier,
   cruiser,
   dreadnought,
+  EMBLEM_STAR,
   neonEmblem,
   plume,
   rebelEmblem,
@@ -147,6 +148,13 @@ describe('the capital ships', () => {
     expect(swoops).toBe(2);
     expect(rings).toBe(1);
     expect(neon).toBe(4);
+    // Wings either side, reaching well out past the stack.
+    let wings = 0;
+    v.group.traverse((o) => {
+      if (o.userData.wing) wings++;
+    });
+    expect(wings).toBe(2);
+    expect(box.x).toBeGreaterThan(HULL_HALF * 1.1);
     expect(flames(v.group).length).toBeGreaterThan(0);
     // The ring engine sits at the stern.
     let ringZ = 0;
@@ -155,6 +163,11 @@ describe('the capital ships', () => {
     });
     expect(ringZ).toBeLessThan(-HULL_HALF * 0.8);
     v.update(1);
+  });
+
+  it('keeps the emblem star clear of the ring (it never touches the outer line)', () => {
+    // The star reaches 0.19 from its middle; the ring's outer edge is at about 1.
+    expect(Math.hypot(...EMBLEM_STAR) - 0.19).toBeGreaterThan(1.1);
   });
 
   it('draws the Rebel emblem in neon, upright and about the size asked', () => {
