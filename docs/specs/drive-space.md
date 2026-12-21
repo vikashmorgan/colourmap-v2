@@ -510,6 +510,23 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
 
+## Round 11: dogfights that flow (built 2026-12-21)
+
+Asked: "cooler lock and chases … like the WWII Spitfire style … the flow, not jerky".
+Code: `lib/art/space-dogfight.ts`.
+
+- **Eased turns**: every AI fighter turns and pitches with eased rates. The turn rate builds toward
+  what it wants (more the further off its aim, capped), so it rolls into a turn, holds it and rolls
+  out; its bank follows the turn rate, so it never snaps from frame to frame.
+- **Manoeuvres**: a gunship or Reaver you hold on the tail of for a second throws one of four
+  manoeuvres, mixed across the pack and over time, turning 1.7 times tighter while it lasts:
+  - **break**: a hard turn to one side, dropping a little (2.2 s);
+  - **loop**: pulls up steeply, then comes back over the top the other way (3.4 s);
+  - **scissors**: hard turns one way and the other across your nose (3 s);
+  - **split-S**: rolls and dives, then pulls out the other way (2.8 s).
+  Then it rests 2.2 s (weaving if you are still there) before the next. A note says what it did:
+  "Bandit breaks hard", "Bandit loops over the top", "Scissors: stay on him", "Bandit dives away".
+
 ## Round 12: the Ring-drive carrier and the red ring light (built 2026-12-21, from his pictures)
 
 Asked 2026-12-21 with four pictures: a long white ship with a huge glowing ring engine ("the
@@ -517,16 +534,25 @@ mothership, one of the ways it could look like"), a ringed-orbit logo ("the logo
 like inside of their ships, but made of neon light"), and a dark crescent ship whose engine glows as
 a red-orange half ring ("I want that kind of red light inside the mothership").
 
-- **The Ring-drive carrier** is a new design for your carrier, and the default; the Wing, Ark, Halo
-  and Classic stay in the design space. White decks are stacked with dark floors between them,
+- **The Ring-drive carrier** is a new design for your carrier, and the default; the Orbit ship,
+  Wing (the one he liked of the old ones), Ark, Halo and Classic stay in the design space. White decks are stacked with dark floors between them,
   full of small lit windows. Slim fingers of deck run out past the prow, and great white swoops rise
   over and under the stack. At the stern sits the ring engine: a white collar round a turbine of
   dark slats, a red-orange ring of light and a white-gold heart, with a soft flame out of it.
+- **Its wings** (his play-test: "it's a ring … more like wings and fins"): swept wings either side
+  of the middle deck with red-orange neon trailing edges and tip lamps, fins on them and small
+  canards forward.
+- **The Orbit ship** (he confirmed: make the emblem's ring into a really big spaceship with wings
+  and panels): a new carrier design. A huge white ring stands across your path, clad in panels
+  with a band of lit windows. A glowing amber sun is held in its heart by four spokes, and a tilted
+  Saturn band of deck sweeps through it with lamps and a neon rim. Swept wings reach from its
+  sides, fins stand top and bottom, and four engines burn at its back.
 - **The emblem in neon.** Our own Rebel emblem (ring, small sun, tilted orbit, four-point star;
-  never a copy of his picture) is drawn in neon tubes. It glows on the Ring-drive's swoops, over the
-  hangar door and on the command-room wall.
+  never a copy of his picture) is drawn in neon tubes. Its star stands out beyond the ring and
+  never touches it. It glows on the Ring-drive's swoops, over the hangar door (with no ring of
+  light round it, at his word) and on the command-room wall.
 - **The red-orange ring light.** Three great half rings of red-orange light arch over the hangar
-  behind dark slats. A whole slatted ring frames the neon emblem on the hangar's back wall.
+  behind dark slats.
 
 ## Round 13: sound (built 2026-12-21)
 
@@ -544,8 +570,30 @@ browser, no files to load (rules lib/art/space-sound.ts, player components/space
 - **Where it comes from:** each sound is panned to its side and fades with distance (half at
   about 160 m, nothing past 1400 m; big booms carry five times as far).
 - **Limits:** at most 14 sounds at once, and the same sound only once per 0.03 s.
+- **Space itself:** under everything, very low, a deep three-note chord that breathes slowly and a
+  faint airy hiss.
+- **With your own music** (asked 2026-12-21: "make it so I can still listen to my Spotify
+  music"): the game never stops or ducks music from another app. It plays only through Web Audio
+  (no media player, so the phone's music keeps its focus), asks the browser for an 'ambient' audio
+  session where there is one (mix in, never interrupt), and its whole mix sits at half volume,
+  under the music.
 - **Starting and stopping:** sound starts on your first tap or key (browsers ask for one). The
   Sound pill or the M key turns it off and on, and the choice is kept on this device.
+
+## Offline (built 2026-12-21)
+
+Asked: play it with no internet ("yes do without internet first"). Code: `app/space-play/page.tsx`,
+`public/space-sw.js`, `public/space.webmanifest`, `components/space/offline.ts`.
+
+- **Its own page**: `/space-play` is the space game alone, full screen, with its own home-screen
+  manifest ("Space", opens full screen on `/space-play`; never the Brain app's `/day`).
+- **Kept on the phone**: opening it once online registers a service worker for that page only.
+  It keeps the page and every built file the page names, and keeps any file the game asks for
+  later the first time it loads.
+- **With no network**: the page and its files come from what was kept, so the game starts in
+  flight mode. With a network the page is fetched fresh, so updates still arrive.
+- **The rest of the site** never goes through this worker; links out of the game (Drive) still
+  need the internet.
 
 ## Round 14: phone speed (built 2026-12-21)
 

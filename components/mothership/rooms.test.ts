@@ -165,7 +165,7 @@ describe('the mothership rooms', () => {
     }
     const signs = find(h.group, 'neonEmblem');
     expect(signs).toHaveLength(1);
-    // Over the door in the back wall, above head height.
+    // Over the door in the back wall, above head height, with no ring of light round it.
     expect(signs[0].position.z).toBeLessThan(HANGAR.z0 + 2);
     expect(signs[0].position.y).toBeGreaterThan(12);
     h.update(2);

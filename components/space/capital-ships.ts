@@ -779,7 +779,7 @@ export function cruiser(env: THREE.Texture | null, colour = 0x56555b): CapitalVi
 
 /* ── Your carriers ─────────────────────────────────────────── */
 
-export type CarrierId = 'ring' | 'wing' | 'ark' | 'halo' | 'classic';
+export type CarrierId = 'ring' | 'orbit' | 'wing' | 'ark' | 'halo' | 'classic';
 
 /**
  * The Wing carrier: a chrome dagger with a long flight deck and runway lights, twin outrigger hulls
@@ -988,10 +988,14 @@ function arkCarrier(env: THREE.Texture | null, colour: number): CapitalView {
 
 /* ── The Rebels' emblem ─────────────────────────────────────── */
 
+/** Where the emblem's star sits (its ring has radius about 1): up and right, clear of the ring and
+ * the orbit (asked 2026-12-21: "star in the logo doesn't touch outer line"). */
+export const EMBLEM_STAR: [number, number] = [1.05, 1.05];
+
 /**
  * The Space Rebels' emblem (asked 2026-12-19: "the design for one of the factions is the symbol in
  * white of that supernova Saturn shape"; our own design, not a copy): a thin ring, a small sun in
- * its heart, a tilted orbit crossing it and a four-point star above. Flat, facing +y, the star
+ * its heart, a tilted orbit crossing it and a four-point star out beyond the ring. Flat, facing +y, the star
  * toward +z, about `size` across. Cream, never pure white.
  */
 export function rebelEmblem(size: number): THREE.Group {
@@ -1022,7 +1026,7 @@ export function rebelEmblem(size: number): THREE.Group {
     else star.lineTo(x, y);
   }
   const s = new THREE.Mesh(new THREE.ShapeGeometry(star), mat);
-  s.position.set(0.55, 0.62, 0);
+  s.position.set(EMBLEM_STAR[0], EMBLEM_STAR[1], 0);
   g.add(s);
   g.rotation.x = -Math.PI / 2;
   const holder = new THREE.Group();
@@ -1227,8 +1231,8 @@ export function neonEmblem(size: number, colour: string = AMBER.edge): THREE.Gro
   g.add(tilt);
   // The four-point star: two crossed thin diamonds.
   for (const [w, h] of [
-    [0.05, 0.42],
-    [0.42, 0.05],
+    [0.05, 0.38],
+    [0.38, 0.05],
   ] as const) {
     const d = new THREE.Shape();
     d.moveTo(0, h / 2);
@@ -1237,7 +1241,8 @@ export function neonEmblem(size: number, colour: string = AMBER.edge): THREE.Gro
     d.lineTo(-w / 2, 0);
     d.lineTo(0, h / 2);
     const m = new THREE.Mesh(new THREE.ShapeGeometry(d), tube);
-    m.position.set(0.55, 0.62, 0.01);
+    // Out in the dark beyond the ring, never touching it (asked 2026-12-21).
+    m.position.set(EMBLEM_STAR[0], EMBLEM_STAR[1], 0.01);
     g.add(m);
   }
   const glow = glowSprite(colour, 3, 0.22);
@@ -1477,6 +1482,73 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
   p.group.position.z = ez - 0.03 * H;
   g.add(p.group);
   plumes.push(p);
+  // Wings and fins (asked 2026-12-21: "it's a ring … more like wings and fins, to give it like
+  // cool"): a great swept wing each side off the middle deck, its trailing edge lit in red-orange
+  // neon, a lamp at each tip, and small canard fins forward.
+  const neon = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(RING_RED.body).multiplyScalar(1.8),
+    toneMapped: false,
+  });
+  for (const sx of [-1, 1]) {
+    const plan: [number, number][] = [
+      [0.16, 0.35],
+      [0.62, -0.38],
+      [0.66, -0.5],
+      [0.58, -0.52],
+      [0.16, -0.25],
+    ];
+    // Mirrored by its outline, not by a negative scale (that turns its faces inside out).
+    const side = (pts: [number, number][]) => pts.map(([x, z]) => [sx * x, z] as [number, number]);
+    const wing = slab(scaled(side(plan), H), 0.016 * H, k.hull, 1.5);
+    wing.rotation.z = sx * 0.06;
+    wing.userData.wing = sx;
+    g.add(wing);
+    // The neon along the trailing edge, from the hull out to the tip.
+    const a = new THREE.Vector3(sx * 0.17 * H, 0, -0.26 * H);
+    const b = new THREE.Vector3(sx * 0.58 * H, 0.035 * H * 0.6, -0.525 * H);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.006 * H, 0.006 * H, a.distanceTo(b)), neon);
+    edge.position.copy(a).add(b).multiplyScalar(0.5);
+    edge.lookAt(b.clone().add(g.position));
+    g.add(edge);
+    const tip = mast(k, 0.05 * H, 0.003 * H);
+    tip.position.set(sx * 0.64 * H, 0.02 * H, -0.46 * H);
+    g.add(tip);
+    // A tall fin standing on each wing near its root.
+    const fin = slab(
+      scaled(
+        [
+          [0, 0.05],
+          [0.012, -0.05],
+          [0.012, -0.2],
+          [0, -0.22],
+          [-0.012, -0.2],
+          [-0.012, -0.05],
+        ],
+        H,
+      ),
+      0.12 * H,
+      k.hull,
+      1,
+    );
+    fin.position.set(sx * 0.36 * H, 0.07 * H, -0.2 * H);
+    fin.rotation.z = -sx * 0.25;
+    g.add(fin);
+    const canard = slab(
+      scaled(
+        side([
+          [0.15, 0.78],
+          [0.3, 0.6],
+          [0.3, 0.55],
+          [0.15, 0.6],
+        ]),
+        H,
+      ),
+      0.01 * H,
+      k.hull,
+      1,
+    );
+    g.add(canard);
+  }
   // Masts and a bridge on the top deck.
   const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08 * H, 0.03 * H, 0.1 * H), k.hull);
   bridge.position.set(0, 0.19 * H, 0.55 * H);
@@ -1504,6 +1576,229 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
   };
 }
 
+/* ── The Orbit ship ────────────────────────────────────────── */
+
+/**
+ * The Orbit ship: the Rebel emblem grown into a great ship (asked 2026-12-21: make that ring "a
+ * really big" spaceship, "it's a ring … more like wings and fins, to give it like cool"). A huge
+ * white ring stands across your path, clad in panels with a band of lit windows, a glowing amber
+ * sun held in its heart by four spokes, and a tilted Saturn band of deck sweeping through it with
+ * lamps round its rim. Swept wings with red-orange neon edges reach out from its sides, fins stand
+ * top and bottom, and four engines burn at its back.
+ */
+function orbitShip(env: THREE.Texture | null): CapitalView {
+  const H = HULL_HALF;
+  const k = {
+    ...kit('ember', env, 0xd8d2c8),
+    hull: new THREE.MeshStandardMaterial({
+      color: 0xeef0f4,
+      metalness: 0.15,
+      roughness: 0.3,
+      emissive: 0x4a4e58,
+      envMap: env,
+    }),
+    panel: new THREE.MeshStandardMaterial({
+      color: 0xc8c6c2,
+      metalness: 0.3,
+      roughness: 0.45,
+      emissive: 0x2a2c30,
+      envMap: env,
+    }),
+  };
+  const neon = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(RING_RED.body).multiplyScalar(1.8),
+    toneMapped: false,
+  });
+  const fire = fireById(SIDE_FIRE.ember);
+  const plumes: Plume[] = [];
+  const g = new THREE.Group();
+  const R = 0.62 * H;
+  const tube = 0.08 * H;
+  // The great ring, facing forward (+z).
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 24, 120), k.hull);
+  ring.userData.orbitRing = true;
+  g.add(ring);
+  // Panels clad round its outside, and a band of lit windows round its inner face.
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  const PANELS = 64;
+  const panels = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(((2 * Math.PI * (R + tube)) / PANELS) * 0.86, 0.02 * H, tube * 1.5),
+    k.panel,
+    PANELS,
+  );
+  for (let i = 0; i < PANELS; i++) {
+    const a = (i / PANELS) * Math.PI * 2;
+    q.setFromAxisAngle(zAxis, a - Math.PI / 2);
+    const r = R + tube * 0.92;
+    m4.compose(
+      new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0),
+      q,
+      new THREE.Vector3(1, 1, 1),
+    );
+    panels.setMatrixAt(i, m4);
+  }
+  g.add(panels);
+  const WINDOWS = 180;
+  const lit = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.008 * H, 0.016 * H, 0.008 * H),
+    k.lamp,
+    WINDOWS,
+  );
+  for (let i = 0; i < WINDOWS; i++) {
+    const a = (i / WINDOWS) * Math.PI * 2;
+    const r = R - tube * 0.98;
+    for (const z of [0]) {
+      q.setFromAxisAngle(zAxis, a - Math.PI / 2);
+      m4.compose(
+        new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, z),
+        q,
+        new THREE.Vector3(1, 1, 1),
+      );
+      lit.setMatrixAt(i, m4);
+    }
+  }
+  lit.userData.windows = WINDOWS;
+  g.add(lit);
+  // The sun in its heart, on four spokes.
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(0.15 * H, 48, 32),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(AMBER.edge).multiplyScalar(1.25),
+      toneMapped: false,
+    }),
+  );
+  sun.userData.sun = true;
+  g.add(sun);
+  const sunGlow = glowSprite(AMBER.body, 0.9 * H, 0.55);
+  g.add(sunGlow);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.02 * H, R - 0.15 * H, 0.03 * H), k.panel);
+    const mid = (R + 0.15 * H) / 2;
+    spoke.position.set(Math.cos(a) * mid, Math.sin(a) * mid, 0);
+    spoke.rotation.z = a - Math.PI / 2;
+    g.add(spoke);
+  }
+  // The Saturn band: a flat ring of deck, tilted, sweeping through the great ring.
+  const band = new THREE.Group();
+  band.rotation.set(Math.PI / 2 - 0.35, 0, -0.45);
+  band.userData.band = true;
+  const deckShape = new THREE.Shape();
+  deckShape.absarc(0, 0, 1.05 * H, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, 0.82 * H, 0, Math.PI * 2, true);
+  deckShape.holes.push(hole);
+  const deck = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(deckShape, {
+      depth: 0.025 * H,
+      bevelEnabled: true,
+      bevelSize: 2,
+      bevelThickness: 2,
+      bevelSegments: 1,
+      curveSegments: 96,
+    }),
+    k.hull,
+  );
+  deck.position.z = -0.0125 * H;
+  band.add(deck);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.05 * H + 2.5, 0.004 * H, 6, 160), neon);
+  band.add(rim);
+  const BAND_LAMPS = 72;
+  const lamps = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.012 * H, 0.012 * H, 0.03 * H + 6),
+    k.lamp,
+    BAND_LAMPS,
+  );
+  for (let i = 0; i < BAND_LAMPS; i++) {
+    const a = (i / BAND_LAMPS) * Math.PI * 2;
+    m4.makeTranslation(Math.cos(a) * 0.86 * H, Math.sin(a) * 0.86 * H, 0);
+    lamps.setMatrixAt(i, m4);
+  }
+  band.add(lamps);
+  g.add(band);
+  // Wings off the ring's sides, swept back, red-orange neon along their trailing edges.
+  for (const sx of [-1, 1]) {
+    const side = (pts: [number, number][]) => pts.map(([x, z]) => [sx * x, z] as [number, number]);
+    const wing = slab(
+      scaled(
+        side([
+          [0.6, 0.12],
+          [1.35, -0.42],
+          [1.42, -0.55],
+          [1.3, -0.56],
+          [0.6, -0.16],
+        ]),
+        H,
+      ),
+      0.02 * H,
+      k.hull,
+      2,
+    );
+    wing.userData.wing = sx;
+    g.add(wing);
+    const a = new THREE.Vector3(sx * 0.62 * H, 0, -0.16 * H);
+    const b = new THREE.Vector3(sx * 1.3 * H, 0, -0.56 * H);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.007 * H, 0.007 * H, a.distanceTo(b)), neon);
+    edge.position.copy(a).add(b).multiplyScalar(0.5);
+    edge.lookAt(b);
+    g.add(edge);
+    const tip = mast(k, 0.06 * H, 0.004 * H);
+    tip.position.set(sx * 1.38 * H, 0.01 * H, -0.5 * H);
+    g.add(tip);
+  }
+  // Fins top and bottom, swept back off the ring.
+  for (const sy of [-1, 1]) {
+    const s = new THREE.Shape();
+    const pts: [number, number][] = [
+      [0.1, 0],
+      [-0.3, 0.32],
+      [-0.42, 0.32],
+      [-0.22, 0],
+    ];
+    pts.forEach(([z, y], i) => {
+      if (i === 0) s.moveTo(z * H, sy * y * H);
+      else s.lineTo(z * H, sy * y * H);
+    });
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: 0.02 * H,
+      bevelEnabled: true,
+      bevelSize: 1.5,
+      bevelThickness: 1.5,
+      bevelSegments: 1,
+    });
+    geo.rotateY(-Math.PI / 2);
+    geo.translate(0.01 * H, sy * (R + tube * 0.6), 0);
+    const fin = new THREE.Mesh(geo, k.hull);
+    fin.userData.fin = sy;
+    g.add(fin);
+  }
+  // Four engines at its back, between the spokes' roots.
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const e = engine(k, fire, 0.07 * H, 30 + i, plumes);
+    e.position.set(Math.cos(a) * R, Math.sin(a) * R, -tube - 0.06 * H);
+    const pod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075 * H, 0.08 * H, 0.16 * H, 20),
+      k.panel,
+    );
+    pod.rotation.x = Math.PI / 2;
+    pod.position.set(Math.cos(a) * R, Math.sin(a) * R, -tube + 0.02 * H);
+    g.add(pod);
+    g.add(e);
+  }
+  const v = view(g, plumes);
+  return {
+    group: g,
+    update(t) {
+      v.update(t);
+      band.rotation.z = -0.45 + 0.02 * Math.sin(t * 0.2);
+      sunGlow.material.opacity = 0.5 + 0.08 * Math.sin(t * 1.1);
+    },
+  };
+}
+
 /** Your carrier in one of its designs ('classic' is built by props.ts mothership()). Each carries
  * the Rebel emblem. */
 export function carrier(
@@ -1514,6 +1809,8 @@ export function carrier(
   if (id === 'halo') return haloCarrier(env);
   // The Ring-drive carries its emblem in neon on the swoops.
   if (id === 'ring') return ringCarrier(env);
+  // The Orbit ship is the emblem itself.
+  if (id === 'orbit') return orbitShip(env);
   const v = id === 'ark' ? arkCarrier(env, colour) : wingCarrier(env, colour);
   // Painted on the deck: found by a ray straight down onto the hull.
   const z = -0.45 * HULL_HALF;
