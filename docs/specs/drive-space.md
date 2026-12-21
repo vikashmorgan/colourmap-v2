@@ -570,6 +570,13 @@ browser, no files to load (rules lib/art/space-sound.ts, player components/space
 - **Where it comes from:** each sound is panned to its side and fades with distance (half at
   about 160 m, nothing past 1400 m; big booms carry five times as far).
 - **Limits:** at most 14 sounds at once, and the same sound only once per 0.03 s.
+- **Space itself:** under everything, very low, a deep three-note chord that breathes slowly and a
+  faint airy hiss.
+- **With your own music** (asked 2026-12-21: "make it so I can still listen to my Spotify
+  music"): the game never stops or ducks music from another app. It plays only through Web Audio
+  (no media player, so the phone's music keeps its focus), asks the browser for an 'ambient' audio
+  session where there is one (mix in, never interrupt), and its whole mix sits at half volume,
+  under the music.
 - **Starting and stopping:** sound starts on your first tap or key (browsers ask for one). The
   Sound pill or the M key turns it off and on, and the choice is kept on this device.
 

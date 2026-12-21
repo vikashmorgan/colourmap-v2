@@ -6,6 +6,11 @@
  *
  * Browsers only let sound start after a tap or a key, so `start()` is called on the first one.
  * Without Web Audio (or before `start`) every call does nothing.
+ *
+ * It plays alongside your own music (asked 2026-12-21: "make it so I can still listen to my
+ * Spotify music"): only Web Audio, never a media element, so the phone's music keeps its focus;
+ * where the browser has an audio session it is set to 'ambient' (mix in, never interrupt); and the
+ * whole mix sits at MIX, under the music.
  */
 
 import type { Cue, CueKind, EngineTone } from '@/lib/art/space-sound';
@@ -16,6 +21,9 @@ export const MAX_VOICES = 14;
 const SAME_GAP = 0.03;
 
 const STORE = 'space.sound';
+
+/** The whole mix's level: under your own music, not over it. */
+export const MIX = 0.5;
 
 function storage() {
   try {
@@ -40,8 +48,24 @@ export function saveMuted(muted: boolean) {
 
 type Ctx = AudioContext;
 
+/** Asks the browser to mix the game in with other apps' audio, never interrupting them. */
+export function shareAudio(
+  nav: unknown = typeof navigator === 'undefined' ? undefined : navigator,
+) {
+  const session = (nav as { audioSession?: { type: string } } | undefined)?.audioSession;
+  if (!session) return false;
+  try {
+    session.type = 'ambient';
+    return true;
+  } catch {
+    // A browser that refuses the type keeps its default.
+    return false;
+  }
+}
+
 function makeContext(): Ctx | null {
   if (typeof window === 'undefined') return null;
+  shareAudio();
   const W = window as unknown as {
     AudioContext?: new () => Ctx;
     webkitAudioContext?: new () => Ctx;
@@ -54,6 +78,7 @@ export class SpaceSound {
   private ctx: Ctx | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private space: AudioScheduledSourceNode[] = [];
   private hum: { a: OscillatorNode; b: OscillatorNode; gain: GainNode; rumble: GainNode } | null =
     null;
   private voices = 0;
@@ -79,7 +104,7 @@ export class SpaceSound {
       if (!ctx) return;
       this.ctx = ctx;
       this.master = ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.7;
+      this.master.gain.value = this.muted ? 0 : MIX;
       this.master.connect(ctx.destination);
       const len = ctx.sampleRate;
       this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -90,6 +115,7 @@ export class SpaceSound {
         data[i] = (seed / 2147483647) * 2 - 1;
       }
       this.startHum();
+      this.startSpace();
     }
     // A refused resume only means no tap yet: the next tap tries again.
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -99,7 +125,7 @@ export class SpaceSound {
     this.muted = muted;
     saveMuted(muted);
     if (this.ctx && this.master)
-      this.master.gain.setTargetAtTime(muted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(muted ? 0 : MIX, this.ctx.currentTime, 0.05);
   }
 
   /** Your engine's hum, every frame. */
@@ -147,6 +173,8 @@ export class SpaceSound {
   dispose() {
     this.hum?.a.stop();
     this.hum?.b.stop();
+    for (const o of this.space) o.stop();
+    this.space = [];
     // Closing an already closed context is harmless.
     this.ctx?.close().catch(() => {});
     this.ctx = null;
@@ -191,6 +219,60 @@ export class SpaceSound {
     rumble.connect(master);
     n.start();
     this.hum = { a, b, gain, rumble };
+  }
+
+  /** Space itself: a deep, slow-breathing chord and a faint airy hiss, always there, very low. */
+  private startSpace() {
+    const ctx = this.ctx;
+    const master = this.master;
+    if (!ctx || !master || !this.noise) return;
+    const bed = ctx.createGain();
+    bed.gain.value = 0.05;
+    bed.connect(master);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    lp.connect(bed);
+    // A fifth and an octave over a low A, each a touch detuned so the chord drifts.
+    for (const [f, g] of [
+      [55, 0.5],
+      [82.6, 0.35],
+      [110.3, 0.25],
+    ]) {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f;
+      const v = ctx.createGain();
+      v.gain.value = g;
+      o.connect(v);
+      v.connect(lp);
+      o.start();
+      this.space.push(o);
+    }
+    // The breath: a very slow swell of the whole bed.
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.07;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.02;
+    lfo.connect(depth);
+    depth.connect(bed.gain);
+    lfo.start();
+    this.space.push(lfo);
+    // The hiss: noise through a narrow high band, barely there.
+    const n = ctx.createBufferSource();
+    n.buffer = this.noise;
+    n.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 2400;
+    bp.Q.value = 0.8;
+    const air = ctx.createGain();
+    air.gain.value = 0.006;
+    n.connect(bp);
+    bp.connect(air);
+    air.connect(master);
+    n.start();
+    this.space.push(n);
   }
 
   /** A falling tone. */

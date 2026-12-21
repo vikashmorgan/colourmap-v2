@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadMuted, MAX_VOICES, SpaceSound, saveMuted } from './sound';
+import { loadMuted, MAX_VOICES, MIX, SpaceSound, saveMuted, shareAudio } from './sound';
 
 /** A stand-in for the browser's Web Audio: records what was made and played. */
 function fakeContext() {
@@ -21,6 +21,7 @@ function fakeContext() {
       gain: param(),
       frequency: param(),
       pan: param(),
+      Q: param(),
       type: '',
       buffer: null as unknown,
       loop: false,
@@ -51,6 +52,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('playing alongside your own music', () => {
+  it('asks the browser to mix in with other apps, never interrupting them', () => {
+    const nav = { audioSession: { type: 'auto' } };
+    expect(shareAudio(nav)).toBe(true);
+    expect(nav.audioSession.type).toBe('ambient');
+  });
+
+  it('leaves a browser without an audio session alone', () => {
+    expect(shareAudio({})).toBe(false);
+    expect(shareAudio(undefined)).toBe(false);
+  });
+
+  it('keeps a browser that refuses the type on its default', () => {
+    const nav = {
+      audioSession: {
+        get type() {
+          return 'auto';
+        },
+        set type(_v: string) {
+          throw new Error('refused');
+        },
+      },
+    };
+    expect(shareAudio(nav)).toBe(false);
+  });
+
+  it('sits the whole mix under the music', () => {
+    expect(MIX).toBeLessThanOrEqual(0.5);
+  });
+});
+
 describe('the space sound player', () => {
   it('does nothing before it starts, or where the browser has no Web Audio', () => {
     const s = new SpaceSound(() => null, false);
@@ -68,8 +100,10 @@ describe('the space sound player', () => {
     s.start();
     expect(ctx.resume).toHaveBeenCalled();
     expect(s.playing).toBe(true);
-    // The hum: two tones and a loop of noise, always running.
-    expect(ctx.made.filter((k) => k === 'osc')).toHaveLength(2);
+    // The hum's two tones, and space itself: a three-note chord and its slow breath.
+    expect(ctx.made.filter((k) => k === 'osc')).toHaveLength(6);
+    // Two loops of noise: the engine's rumble and space's faint hiss.
+    expect(ctx.made.filter((k) => k === 'noise')).toHaveLength(2);
     s.engine({ freq: 60, gain: 0.2, rumble: 0.5 });
     expect(s.play(cue('bigBoom'))).toBe(true);
     expect(ctx.made).toContain('pan');
