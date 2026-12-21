@@ -346,24 +346,16 @@ function robotGlass(m: Mats): Rig {
   // Off with the Lantern's helmet: the robot head goes in its place.
   r.head.clear();
   const R = 0.3;
-  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.08, 6, 16), m.gear);
-  head.scale.set(1.15, 1, 1);
+  // A sleek chrome egg of a head, a touch taller than wide.
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 32, 24), m.gear);
+  head.scale.set(1, 1.12, 1.02);
   r.head.add(head);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.05), m.helmet);
-  brow.position.set(0, 0.03, 0.13);
-  r.head.add(brow);
-  for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.022, 0.02), m.glow);
-    eye.position.set(sx * 0.055, 0.03, 0.155);
-    r.head.add(eye);
-    const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 12), m.rust);
-    ear.rotation.z = Math.PI / 2;
-    ear.position.set(sx * 0.16, 0, 0);
-    r.head.add(ear);
-  }
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 0.02), m.helmet);
-  grille.position.set(0, -0.06, 0.14);
-  r.head.add(grille);
+  // Nothing else on it but one thin amber line across the face (his play-test: "head details
+  // unnecessary").
+  const line = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.006, 6, 40, Math.PI * 0.5), m.glow);
+  line.rotation.set(Math.PI / 2, 0, Math.PI * 0.25);
+  line.position.y = 0.015;
+  r.head.add(line);
   // The antenna: a thin rod up through the dome's top, a glowing bead at its tip.
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.32, 6), m.gear);
   rod.position.set(0.06, 0.3, 0);
@@ -385,9 +377,9 @@ function robotGlass(m: Mats): Rig {
       clearcoat: 1,
       clearcoatRoughness: 0.03,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.12,
       envMap: m.gear.envMap,
-      envMapIntensity: 2,
+      envMapIntensity: 3,
       depthWrite: false,
     }),
   );
