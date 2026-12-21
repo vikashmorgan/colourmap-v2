@@ -39,6 +39,17 @@ import {
   WRECK_SPIN,
   WRECK_TIME,
 } from './space-arms';
+import {
+  easeTurn,
+  MOVE_AFTER,
+  MOVE_RATE,
+  MOVE_REST,
+  MOVE_TIME,
+  type Move,
+  type MoveKind,
+  moveGoal,
+  pickMove,
+} from './space-dogfight';
 import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
 export type { BoltLook, ModId, WeaponId };
@@ -123,6 +134,15 @@ export interface Craft {
   wing: number;
   /** Shots fired (a Sputnik's every SHOCK_EVERY-th is electric). */
   shots: number;
+  /** Eased turn rates (radians a second) round the up axis and in pitch, so turns roll in and out. */
+  yawRate: number;
+  pitchRate: number;
+  /** A pirate's evasive manoeuvre under way (lib/art/space-dogfight.ts), the heading it began on,
+   * how long you have sat on its tail, and its rest before the next. */
+  move: Move | null;
+  moveYaw: number;
+  chased: number;
+  rest: number;
 }
 
 export interface Bolt {
@@ -195,6 +215,8 @@ export type BattleEvent =
   | { type: 'drive'; on: boolean }
   /** Stasis took hold of a craft; a chain shock jumped from one craft to another. */
   | { type: 'stun'; id: number; kind: 'freeze' | 'shock' }
+  /** A pirate you were chasing throws a manoeuvre to shake you. */
+  | { type: 'evade'; id: number; move: MoveKind }
   | { type: 'arc'; from: Vec3; to: Vec3 }
   /** A pirate's electric bolt jammed your guns. */
   | { type: 'jammed' }
@@ -647,6 +669,12 @@ function craft(id: number, side: Side, kind: CraftKind, pos: Vec3, yaw: number):
     wreck: 0,
     wing: -1,
     shots: 0,
+    yawRate: 0,
+    pitchRate: 0,
+    move: null,
+    moveYaw: 0,
+    chased: 0,
+    rest: 0,
   };
 }
 
@@ -963,11 +991,12 @@ export function flyToward(c: Craft, p: Vec3, dt: number, rate = 1.1) {
   const aim = aimOf(sub(p, c.pos));
   const dy = wrapAngle(aim.yaw - c.yaw);
   const dp = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, aim.pitch)) - c.pitch;
-  const step = rate * dt;
-  const turn = Math.max(-step, Math.min(step, dy));
-  c.yaw = wrapAngle(c.yaw + turn);
-  c.pitch += Math.max(-step, Math.min(step, dp));
-  c.roll += (-(turn / Math.max(step, 1e-6)) * 0.6 - c.roll) * Math.min(1, dt * 4);
+  // Eased rates (round 11): the turn rolls in, holds, and rolls out, never snapping.
+  c.yawRate = easeTurn(c.yawRate, dy, rate, dt);
+  c.pitchRate = easeTurn(c.pitchRate, dp, rate, dt);
+  c.yaw = wrapAngle(c.yaw + c.yawRate * dt);
+  c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + c.pitchRate * dt));
+  c.roll += (-(c.yawRate / rate) * 0.8 - c.roll) * Math.min(1, dt * 4);
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
 }
 
@@ -1058,13 +1087,34 @@ function think(b: Battle, c: Craft, dt: number) {
   if (t && dist(t.pos, c.pos) < 35 && !isSputnik(c.kind)) {
     goal = add(c.pos, add(scale(forwardOf(c.yaw + 1.2, c.pitch), 100), [0, 40, 0]));
   }
-  // A gunship or Reaver with you on its tail jinks, weaving side to side and up and down, so you must chase.
-  if ((c.kind === 'gunship' || c.kind === 'reaver') && onTail(b, c)) {
-    goal = add(goal, [
-      Math.sin(b.time * JINK_RATE + c.id) * JINK,
-      Math.cos(b.time * JINK_RATE * 0.8 + c.id * 2) * JINK * 0.6,
-      0,
-    ]);
+  // A gunship or Reaver with you on its tail jinks, weaving side to side and up and down, so you
+  // must chase; held there a moment, it throws a real manoeuvre (round 11), then rests.
+  let rate = isSputnik(c.kind) ? 0.7 : 1.1;
+  if (c.kind === 'gunship' || c.kind === 'reaver') {
+    const chased = onTail(b, c);
+    c.chased = chased ? c.chased + dt : 0;
+    c.rest = Math.max(0, c.rest - dt);
+    if (!c.move && chased && c.chased > MOVE_AFTER && c.rest <= 0) {
+      c.move = pickMove(c.id, b.time);
+      c.moveYaw = c.yaw;
+      b.events.push({ type: 'evade', id: c.id, move: c.move.kind });
+    }
+    if (c.move) {
+      c.move.t += dt;
+      goal = moveGoal(c.pos, c.yaw, c.move, c.moveYaw);
+      rate *= MOVE_RATE;
+      if (c.move.t >= MOVE_TIME[c.move.kind]) {
+        c.move = null;
+        c.rest = MOVE_REST;
+        c.chased = 0;
+      }
+    } else if (chased) {
+      goal = add(goal, [
+        Math.sin(b.time * JINK_RATE + c.id) * JINK,
+        Math.cos(b.time * JINK_RATE * 0.8 + c.id * 2) * JINK * 0.6,
+        0,
+      ]);
+    }
   }
   if (b.place === 'mars') goal = [goal[0], Math.max(goal[1], MARS_GROUND + LOW_PASS), goal[2]];
   // Over Mars, a tower or works ahead: climb over it.
@@ -1076,7 +1126,7 @@ function think(b: Battle, c: Craft, dt: number) {
     const away = norm(sub(c.pos, rock.pos));
     goal = add(c.pos, add(scale(forwardOf(c.yaw, c.pitch), 60), scale(away, rock.r + 80)));
   }
-  flyToward(c, goal, dt, isSputnik(c.kind) ? 0.7 : 1.1);
+  flyToward(c, goal, dt, rate);
   if (t && c.cool <= 0 && dist(t.pos, c.pos) < 420 && offNose(c, t.pos) < 0.14) {
     fire(b, c, leadPoint(c.pos, t.pos, velocityOf(t)));
   }
@@ -1770,6 +1820,14 @@ export function segmentHits(a: Vec3, b: Vec3, p: Vec3, r: number): boolean {
 }
 
 /** The short line the panel shows when something happens to you, or null. */
+/** What the note says when the pirate you chase throws a manoeuvre. */
+export const EVADE_NOTES: Record<MoveKind, string> = {
+  break: 'Bandit breaks hard',
+  loop: 'Bandit loops over the top',
+  scissors: 'Scissors: stay on him',
+  split: 'Bandit dives away',
+};
+
 export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'warp') return 'Through the portal';
   if (e.type === 'drive') return e.on ? 'Travel drive' : null;
@@ -1785,6 +1843,7 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'nova') return 'Supernova held: guns overcharged';
   if (e.type === 'jammed') return 'Guns jammed!';
   if (e.type === 'wing') return 'Squadron launched';
+  if (e.type === 'evade') return EVADE_NOTES[e.move];
   if (e.type === 'part')
     return e.part === 'engine'
       ? 'Engine hit: slower'
