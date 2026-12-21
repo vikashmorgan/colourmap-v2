@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { WeaponRings } from '@/components/space/WeaponRings';
@@ -26,11 +27,14 @@ import {
   type BattleEvent,
   type CrewId,
   eventNote,
+  type ModId,
   PARTS,
   type PartId,
   PLAYER_HP,
   traitsOf,
+  type WeaponId,
 } from '@/lib/art/space';
+import { DEFAULT_MODS, validMods, wreckLine } from '@/lib/art/space-arms';
 import {
   moveCategory,
   moveOption,
@@ -74,7 +78,27 @@ const START: SpaceStatus = {
   heat: 0,
   overcharge: 0,
   docked: false,
+  mods: { ...DEFAULT_MODS },
+  view: 'chase',
+  jammed: false,
+  wing: 0,
+  wingCool: 0,
+  speed: 0,
 };
+
+/** Where your gun choices are kept on this device. */
+export const MODS_KEY = 'drive.space.mods';
+
+/** Your gun choices saved on this device (the defaults when none or broken). */
+export function loadMods(): Record<WeaponId, ModId> {
+  try {
+    const raw = storage()?.getItem(MODS_KEY);
+    const x = raw ? JSON.parse(raw) : null;
+    return validMods(x) ? x : { ...DEFAULT_MODS };
+  } catch {
+    return { ...DEFAULT_MODS };
+  }
+}
 
 /** The ship menu's choices: the Your ship category's variations. */
 export const SHIP_CHOICES = SPACE_CATEGORIES.find((c) => c.id === 'ship')?.options ?? [];
@@ -109,10 +133,11 @@ export function stickOf(dx: number, dy: number, reach = STICK_REACH) {
   return { turn: clamp(dx), climb: clamp(-dy) };
 }
 
-/** The line over the battle when it is over, or null while it runs. */
-export function verdict(s: SpaceStatus): string | null {
+/** The line over the battle when it is over, or null while it runs; `downs` picks the wreck line
+ * (a different one each time you are down). */
+export function verdict(s: SpaceStatus, downs = 0): string | null {
   if (s.phase === 'won') return 'The pirate mothership is down. Victory.';
-  if (s.phase === 'down') return s.hp <= 0 ? 'Shot down.' : 'The Ember carrier is lost.';
+  if (s.phase === 'down') return s.hp <= 0 ? wreckLine(downs) : 'The Ember carrier is lost.';
   return null;
 }
 
@@ -136,6 +161,15 @@ function storage() {
     return window.localStorage;
   } catch {
     return null;
+  }
+}
+
+/** Keeps your gun choices on this device. */
+export function saveMods(m: Record<WeaponId, ModId>) {
+  try {
+    storage()?.setItem(MODS_KEY, JSON.stringify(m));
+  } catch {
+    // Storage full or off: the choices last for this visit only.
   }
 }
 
@@ -173,6 +207,8 @@ export default function SpaceFlight() {
     id: -1,
   });
   const [touch, setTouch] = useState(false);
+  /** Times you have been wrecked (each picks the next wreck line). */
+  const [downs, setDowns] = useState(0);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<{ text: string; n: number; tone: NoteTone } | null>(null);
   const clearNote = useCallback(() => setNote(null), []);
@@ -205,7 +241,11 @@ export default function SpaceFlight() {
       );
       const saved = loadSpaceDesign();
       setDesign(saved);
-      scene = new SpaceScene(canvas, { parts: shipParts(garage), design: saved });
+      scene = new SpaceScene(canvas, {
+        parts: shipParts(garage),
+        design: saved,
+        mods: loadMods(),
+      });
     } catch {
       setFailed(true);
       return;
@@ -220,6 +260,7 @@ export default function SpaceFlight() {
     scene.onStatus = setStatus;
     let notes = 0;
     scene.onEvent = (e) => {
+      if (e.type === 'wreck' && e.player) setDowns((n) => n + 1);
       const text = eventNote(e);
       if (text) setNote({ text, n: ++notes, tone: toneOf(e) });
       if (e.type === 'radio') {
@@ -335,6 +376,19 @@ export default function SpaceFlight() {
       }
       if (e.code === 'KeyQ') {
         s.nextWeapon();
+        return;
+      }
+      if (e.code === 'KeyX') {
+        s.nextMod();
+        saveMods(s.battle.mods);
+        return;
+      }
+      if (e.code === 'KeyV') {
+        s.nextView();
+        return;
+      }
+      if (e.code === 'KeyC') {
+        s.callWing();
         return;
       }
       if ((e.code === 'Enter' || e.code === 'Backspace') && s.battle.phase !== 'fight') {
@@ -472,7 +526,7 @@ export default function SpaceFlight() {
     onPointerLeave: () => hold(key, false),
   });
 
-  const message = verdict(status);
+  const message = verdict(status, Math.max(0, downs - 1));
   const hpN = Math.max(0, status.hp / PLAYER_HP);
   const pill = {
     border: `1px solid ${ink}0.35)`,
@@ -713,6 +767,17 @@ export default function SpaceFlight() {
         </div>
       )}
 
+      {status.view === 'cockpit' && !designing && !message && (
+        <Cockpit
+          speed={status.speed}
+          hull={
+            status.hp /
+            Math.max(1, PLAYER_HP * traitsOf(design.ship === 'garage' ? 'manta' : design.ship).hull)
+          }
+          jammed={status.jammed}
+        />
+      )}
+
       {radio && !designing && <Radio key={radio.n} line={radio} onDone={nextRadio} />}
 
       {/* The mission's target: a gold ring over it, or on the screen's edge toward it. */}
@@ -771,7 +836,7 @@ export default function SpaceFlight() {
           }}
         >
           Arrows or WASD steer · Space fire · Shift boost · L lock on or off · Tab next target · R
-          roll (or tap a turn twice) · Q switch gun · E design
+          roll (or tap a turn twice) · Q switch gun · X its choice · C squadron · V view · E design
         </p>
       )}
 
@@ -788,19 +853,46 @@ export default function SpaceFlight() {
               gap: 12,
             }}
           >
-            <button
-              type="button"
-              aria-pressed={status.lockOn}
-              onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
-              style={{
-                ...pill,
-                padding: '6px 14px',
-                fontSize: 13,
-                borderColor: status.lockOn ? RED : `${ink}0.35)`,
-              }}
-            >
-              {status.lockOn ? 'Lock on' : 'Lock off'}
-            </button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => sceneRef.current?.nextView()}
+                aria-label={`View: ${status.view}`}
+                style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+              >
+                {status.view === 'chase' ? 'Chase' : status.view === 'far' ? 'Far' : 'Cockpit'}
+              </button>
+              <button
+                type="button"
+                onClick={() => sceneRef.current?.callWing()}
+                disabled={status.wing > 0 || status.wingCool > 0}
+                style={{
+                  ...pill,
+                  padding: '6px 12px',
+                  fontSize: 13,
+                  opacity: status.wing > 0 || status.wingCool > 0 ? 0.55 : 1,
+                }}
+              >
+                {status.wing > 0
+                  ? `Wing ${status.wing}`
+                  : status.wingCool > 0
+                    ? `Wing ${status.wingCool}s`
+                    : 'Call wing'}
+              </button>
+              <button
+                type="button"
+                aria-pressed={status.lockOn}
+                onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
+                style={{
+                  ...pill,
+                  padding: '6px 14px',
+                  fontSize: 13,
+                  borderColor: status.lockOn ? RED : `${ink}0.35)`,
+                }}
+              >
+                {status.lockOn ? 'Lock on' : 'Lock off'}
+              </button>
+            </div>
             {status.lockOn && (
               <button
                 type="button"
@@ -810,7 +902,17 @@ export default function SpaceFlight() {
                 Next target
               </button>
             )}
-            <WeaponRings weapon={status.weapon} onPick={(id) => sceneRef.current?.setWeapon(id)} />
+            <WeaponRings
+              weapon={status.weapon}
+              mods={status.mods}
+              onPick={(id) => sceneRef.current?.setWeapon(id)}
+              onMod={() => {
+                const s = sceneRef.current;
+                if (!s) return;
+                s.nextMod();
+                saveMods(s.battle.mods);
+              }}
+            />
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
               <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
                 <button
@@ -858,7 +960,16 @@ export default function SpaceFlight() {
           }}
         >
           <div style={{ textAlign: 'center', display: 'grid', gap: 16 }}>
-            <p style={{ fontSize: 24, margin: 0 }}>{message}</p>
+            <p
+              data-testid="verdict"
+              style={
+                status.phase === 'down' && status.hp <= 0
+                  ? { fontSize: 32, margin: 0, letterSpacing: 8, fontWeight: 300 }
+                  : { fontSize: 24, margin: 0 }
+              }
+            >
+              {message}
+            </p>
             <p style={{ fontSize: 14, margin: 0, color: `${ink}0.7)` }}>
               Pirates downed: {status.kills}
             </p>

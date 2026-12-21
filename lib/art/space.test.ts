@@ -12,9 +12,12 @@ import {
   CHASERS,
   CRUISE,
   type Craft,
+  callWing,
   craftName,
   DOCK_RANGE,
+  damage,
   dist,
+  dot,
   EMBER_KINDS,
   eventNote,
   faceOf,
@@ -47,6 +50,7 @@ import {
   marsDishSpots,
   newBattle,
   nextLock,
+  nextMod,
   nextWeapon,
   OVERCHARGE,
   offNose,
@@ -75,19 +79,31 @@ import {
   SCATTER_PELLETS,
   SHIP_TRAITS,
   SPUTNIKS,
+  SQUAD,
   STREAK_GAP,
   segmentHits,
   setLockOn,
   startRoll,
   step,
+  sub,
   traitsOf,
   type Vec3,
   WARP_COOL,
   WARP_OUT,
   WEAPONS,
   weaponName,
+  wingSlot,
   wrapAngle,
 } from './space';
+import {
+  CHAIN_HOPS,
+  FREEZE_TIME,
+  HEAVY_DMG,
+  JAM_TIME,
+  SHOCK_EVERY,
+  SHOCK_TIME,
+  WRECK_TIME,
+} from './space-arms';
 
 /** A battle with no rocks, everyone far away except what a test places. */
 function clear(): Battle {
@@ -154,7 +170,12 @@ describe('a new battle', () => {
     const you = playerOf(b);
     expect(you.player).toBe(true);
     expect(you.hp).toBe(PLAYER_HP);
-    expect(b.crafts.filter((c) => c.side === 'ember' && !c.player)).toHaveLength(ALLIES);
+    expect(b.crafts.filter((c) => c.side === 'ember' && !c.player && c.wing < 0)).toHaveLength(
+      ALLIES,
+    );
+    // The squadron waits in the carrier until called.
+    expect(b.crafts.filter((c) => c.wing >= 0)).toHaveLength(SQUAD);
+    expect(b.crafts.filter((c) => c.wing >= 0).every((c) => !c.alive)).toBe(true);
     expect(b.crafts.filter((c) => c.kind === 'gunship')).toHaveLength(GUNSHIPS);
     expect(b.crafts.filter((c) => c.kind === 'sputnik')).toHaveLength(SPUTNIKS);
     expect(new Set(b.crafts.filter((c) => c.side === 'ember').map((c) => c.kind)).size).toBe(6);
@@ -172,7 +193,9 @@ describe('a new battle', () => {
     });
     expect(playerOf(b).kind).toBe('saucer');
     expect(
-      b.crafts.filter((c) => c.side === 'ember' && !c.player).every((c) => c.kind === 'cross'),
+      b.crafts
+        .filter((c) => c.side === 'ember' && !c.player && c.wing < 0)
+        .every((c) => c.kind === 'cross'),
     ).toBe(true);
     const counts = pirateCounts('sputniks');
     expect(b.crafts.filter((c) => c.kind === 'sputnik')).toHaveLength(counts.sputniks);
@@ -333,14 +356,22 @@ describe('shooting', () => {
     p.speed = 0;
     p.cool = 99;
     const booms: string[] = [];
+    const wrecks: number[] = [];
     for (let i = 0; i < 120 && p.alive; i++) {
       step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
-      for (const e of b.events) if (e.type === 'boom') booms.push(e.kind);
+      for (const e of b.events) if (e.type === 'wreck') wrecks.push(e.id);
     }
     expect(p.alive).toBe(false);
     expect(b.kills).toBe(1);
-    expect(booms).toContain('sputnik');
+    expect(wrecks).toEqual([p.id]);
     expect(b.lock).not.toBe(p.id);
+    // It spins down, burning, and explodes WRECK_TIME later.
+    for (let i = 0; i < Math.ceil(WRECK_TIME * 60) + 2; i++) {
+      step(b, IDLE_PAD, 1 / 60);
+      for (const e of b.events) if (e.type === 'boom') booms.push(e.kind);
+    }
+    expect(booms).toContain('sputnik');
+    expect(p.wreck).toBe(0);
   });
 
   it('relaunches a fallen fighter from its mothership', () => {
@@ -676,14 +707,14 @@ describe('barrel roll', () => {
 });
 
 describe('guns', () => {
-  it('starts on lasers and cycles lasers, missiles, scatter', () => {
+  it('starts on lasers and cycles lasers, missiles, stasis', () => {
     const b = clear();
     expect(b.weapon).toBe('lasers');
-    expect(WEAPONS.map((w) => w.id)).toEqual(['lasers', 'missiles', 'scatter']);
+    expect(WEAPONS.map((w) => w.id)).toEqual(['lasers', 'missiles', 'stasis']);
     expect(nextWeapon(b)).toBe('missiles');
-    expect(nextWeapon(b)).toBe('scatter');
+    expect(nextWeapon(b)).toBe('stasis');
     expect(nextWeapon(b)).toBe('lasers');
-    expect(weaponName('scatter')).toBe('Scatter');
+    expect(weaponName('stasis')).toBe('Stasis');
   });
 
   it('fires one missile that homes on your lock and hits hard', () => {
@@ -716,14 +747,14 @@ describe('guns', () => {
     expect(b.bolts[0].seek).toBeNull();
   });
 
-  it('fires a short fan of scatter pellets', () => {
+  it('fires a short fan of pellets with the Spread choice', () => {
     const b = clear();
-    b.weapon = 'scatter';
+    b.mods.lasers = 'spread';
     playerOf(b).cool = 0;
     b.lock = null;
     b.lockOn = false;
     step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
-    const pellets = b.bolts.filter((x) => x.look === 'scatter');
+    const pellets = b.bolts.filter((x) => x.look === 'spread');
     expect(pellets).toHaveLength(SCATTER_PELLETS);
     const xs = pellets.map((x) => x.vel[0]);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(40);
@@ -1061,5 +1092,223 @@ describe('tougher pirates', () => {
       you.pitch = gun.pitch;
     }
     expect(Math.hypot(gun.pos[0], gun.pos[1])).toBeGreaterThan(5);
+  });
+});
+
+describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () => {
+  /** A still pirate right ahead of you, guns cold. */
+  const ahead = (b: Battle, kind: Craft['kind'] = 'gunship', z = 120) => {
+    const p = pirate(b, kind);
+    p.pos = [0, 0, z];
+    p.yaw = 0;
+    p.speed = 0;
+    p.cool = 99;
+    return p;
+  };
+  const fireOnce = (b: Battle) => {
+    playerOf(b).cool = 0;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+  };
+
+  it('changes the choice inside the gun in hand, round and round', () => {
+    const b = clear();
+    expect(b.mods).toEqual({ lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' });
+    expect(nextMod(b)).toBe('twin');
+    expect(nextMod(b)).toBe('spread');
+    expect(nextMod(b)).toBe('rapid');
+    b.weapon = 'stasis';
+    expect(nextMod(b)).toBe('shock');
+    expect(b.mods.lasers).toBe('rapid');
+    expect(newBattle(11, { mods: { missiles: 'heavy' } }).mods.missiles).toBe('heavy');
+  });
+
+  it('fires two heavier bolts side by side with Twin', () => {
+    const b = clear();
+    b.mods.lasers = 'twin';
+    b.lockOn = false;
+    fireOnce(b);
+    const twins = b.bolts.filter((x) => x.look === 'twin');
+    expect(twins).toHaveLength(2);
+    expect(Math.abs(twins[0].pos[0] - twins[1].pos[0])).toBeGreaterThan(3);
+    expect(twins[0].dmg).toBeGreaterThan(14);
+  });
+
+  it('fans out three seekers with Cluster, and one slow heavy torpedo that bursts', () => {
+    const b = clear();
+    b.weapon = 'missiles';
+    b.mods.missiles = 'cluster';
+    fireOnce(b);
+    expect(b.bolts.filter((x) => x.look === 'missiles')).toHaveLength(3);
+    const h = clear();
+    h.weapon = 'missiles';
+    h.mods.missiles = 'heavy';
+    h.lockOn = false;
+    const p = ahead(h);
+    const q = pirate(h, 'sputnik');
+    q.pos = [10, 0, 125];
+    q.speed = 0;
+    q.cool = 99;
+    fireOnce(h);
+    const torpedo = h.bolts.find((x) => x.look === 'heavy');
+    expect(torpedo?.dmg).toBe(HEAVY_DMG);
+    expect(torpedo?.blast).toBeGreaterThan(0);
+    for (let i = 0; i < 120 && p.hp === p.maxHp; i++) step(h, IDLE_PAD, 1 / 60);
+    expect(p.hp).toBeLessThan(p.maxHp);
+    // The burst caught the Sputnik beside it too.
+    expect(q.hp).toBeLessThan(q.maxHp);
+  });
+
+  it('freezes a pirate: it flies straight and holds fire, then is free again', () => {
+    const b = clear();
+    b.weapon = 'stasis';
+    b.lockOn = false;
+    const p = ahead(b, 'gunship', 80);
+    p.speed = 40;
+    const stuns: string[] = [];
+    fireOnce(b);
+    for (let i = 0; i < 60 && p.stun === 0; i++) {
+      step(b, IDLE_PAD, 1 / 60);
+      for (const e of b.events) if (e.type === 'stun') stuns.push(e.kind);
+    }
+    expect(stuns).toEqual(['freeze']);
+    expect(p.stunKind).toBe('freeze');
+    expect(p.stun).toBeGreaterThan(FREEZE_TIME - 0.5);
+    const yaw = p.yaw;
+    p.cool = 0;
+    p.target = 0;
+    const bolts = b.bolts.length;
+    for (let i = 0; i < 60; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(p.yaw).toBe(yaw);
+    expect(b.bolts.filter((x) => x.side === 'raider').length).toBeLessThanOrEqual(bolts);
+    for (let i = 0; i < FREEZE_TIME * 60; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(p.stun).toBe(0);
+    expect(p.stunKind).toBeNull();
+  });
+
+  it('shocks a pirate: it burns while it tumbles; Chain jumps to the pirates near it', () => {
+    const b = clear();
+    b.weapon = 'stasis';
+    b.mods.stasis = 'chain';
+    b.lockOn = false;
+    const p = ahead(b, 'gunship', 80);
+    const near = b.crafts.filter((c) => c.kind === 'gunship' && c !== p).slice(0, 3);
+    near.forEach((c, i) => {
+      c.pos = [30 + i * 40, 0, 90];
+      c.speed = 0;
+      c.cool = 99;
+    });
+    const arcs: number[] = [];
+    fireOnce(b);
+    for (let i = 0; i < 60 && p.stun === 0; i++) {
+      step(b, IDLE_PAD, 1 / 60);
+      for (const e of b.events) if (e.type === 'arc') arcs.push(1);
+    }
+    expect(p.stunKind).toBe('shock');
+    expect(p.stun).toBeGreaterThan(SHOCK_TIME - 0.5);
+    expect(arcs).toHaveLength(CHAIN_HOPS);
+    expect(near.filter((c) => c.stunKind === 'shock')).toHaveLength(CHAIN_HOPS);
+    const hp = p.hp;
+    for (let i = 0; i < 30; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(p.hp).toBeLessThan(hp);
+  });
+
+  it('gives pirate bolts their colours, and a Sputnik’s electric bolt jams your guns', () => {
+    const b = clear();
+    const g = pirate(b, 'gunship');
+    const s = pirate(b, 'sputnik');
+    const you = playerOf(b);
+    for (const c of [g, s]) {
+      c.pos = [0, 0, 100];
+      c.yaw = Math.PI;
+      c.target = 0;
+    }
+    g.cool = 0;
+    s.cool = 99;
+    step(b, IDLE_PAD, 1 / 60);
+    expect(b.bolts.some((x) => x.side === 'raider' && x.look === 'green')).toBe(true);
+    b.bolts = [];
+    g.cool = 99;
+    s.shots = SHOCK_EVERY - 1;
+    s.cool = 0;
+    step(b, IDLE_PAD, 1 / 60);
+    const zap = b.bolts.find((x) => x.look === 'shock');
+    expect(zap?.effect).toBe('jam');
+    const events: string[] = [];
+    for (let i = 0; i < 90 && b.jam === 0; i++) {
+      step(b, IDLE_PAD, 1 / 60);
+      for (const e of b.events) events.push(e.type);
+      s.cool = 99;
+    }
+    expect(events).toContain('jammed');
+    expect(b.jam).toBeGreaterThan(JAM_TIME - 0.1);
+    // Jammed: your guns hold.
+    you.cool = 0;
+    const before = b.bolts.filter((x) => x.mine).length;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    expect(b.bolts.filter((x) => x.mine).length).toBe(before);
+    expect(eventNote({ type: 'jammed' })).toMatch(/jammed/);
+  });
+
+  it('wrecks you: you spin down and the boom comes after', () => {
+    const b = clear();
+    const you = playerOf(b);
+    const events: BattleEvent[] = [];
+    damage(b, you, you.hp + 5);
+    events.push(...b.events);
+    expect(you.alive).toBe(false);
+    expect(you.wreck).toBe(WRECK_TIME);
+    expect(b.phase).toBe('down');
+    expect(events.some((e) => e.type === 'wreck' && e.player)).toBe(true);
+    const roll = you.roll;
+    for (let i = 0; i < 400 && you.wreck > 0; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      events.push(...b.events);
+    }
+    expect(you.roll - roll).toBeGreaterThan(4 * Math.PI);
+    expect(events.some((e) => e.type === 'boom' && e.kind === you.kind)).toBe(true);
+  });
+
+  it('breaks the sound barrier once a boost, again after slowing near cruise', () => {
+    const b = clear();
+    const sonics = () => b.events.filter((e) => e.type === 'sonic').length;
+    let n = 0;
+    for (let i = 0; i < 240; i++) {
+      step(b, { ...IDLE_PAD, boost: true }, 1 / 60);
+      n += sonics();
+    }
+    expect(n).toBe(1);
+    expect(playerOf(b).speed).toBeGreaterThan(BOOST * 0.95);
+    for (let i = 0; i < 300; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(b.sonicArmed).toBe(true);
+    for (let i = 0; i < 240; i++) {
+      step(b, { ...IDLE_PAD, boost: true }, 1 / 60);
+      n += sonics();
+    }
+    expect(n).toBe(2);
+  });
+
+  it('calls the squadron: three fly ahead of you in a V; again only once they are gone', () => {
+    const b = clear();
+    const wings = b.crafts.filter((c) => c.wing >= 0);
+    // Fly off across the field, clear of the motherships.
+    playerOf(b).yaw = Math.PI / 2;
+    expect(callWing(b)).toBe(true);
+    expect(b.events.some((e) => e.type === 'wing' && e.count === SQUAD)).toBe(true);
+    expect(wings.every((c) => c.alive)).toBe(true);
+    expect(callWing(b)).toBe(false);
+    // Fly a while: they settle into their slots ahead of you.
+    for (let i = 0; i < 60 * 40; i++) step(b, IDLE_PAD, 1 / 30);
+    for (const w of wings) {
+      expect(dist(w.pos, wingSlot(b, w.wing))).toBeLessThan(30);
+      const f = forwardOf(playerOf(b).yaw, 0);
+      expect(dot(sub(w.pos, playerOf(b).pos), f)).toBeGreaterThan(15);
+    }
+    // All down: the call cools, then works again.
+    for (const w of wings) damage(b, w, 999);
+    expect(b.wingCool).toBe(60);
+    expect(callWing(b)).toBe(false);
+    for (const w of wings) expect(w.respawn).toBe(Number.POSITIVE_INFINITY);
+    b.wingCool = 0;
+    expect(callWing(b)).toBe(true);
   });
 });

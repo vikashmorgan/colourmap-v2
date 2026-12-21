@@ -76,6 +76,10 @@ come up at once.
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,
   a padded waist ring.
 
+### Air in the rooms (asked 2026-12-21)
+
+Every room has air you can see: dust drifting slowly up and swaying, and soft shafts of light that fade toward the floor. The hangar has a shaft under each of its three ceiling lamps. The command room's holo-table throws a fan of light up from the table, with a polar grid of light and three thin rings that climb and fade. In the sacred room light falls on the seal, and when the seal opens, light rises from the stairs as they light. The temple has golden dust turning in the holy light. The pirates' ball room has six red shafts round the sphere and embers drifting up; both stay dark until the lights come on.
+
 ## Controls
 
 - Keys: W/S or up/down walk, A/D or left/right turn, Shift runs; E, Enter or Space act; at the pod

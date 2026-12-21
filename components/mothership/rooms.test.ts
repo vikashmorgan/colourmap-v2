@@ -95,4 +95,45 @@ describe('the mothership rooms', () => {
     expect(rings.length).toBeGreaterThan(10);
     t.update(1);
   });
+
+  it('every room has drifting air, and the hangar has light shafts under its lamps', () => {
+    const find = (g: THREE.Object3D, key: string) => {
+      const out: THREE.Object3D[] = [];
+      g.traverse((o) => {
+        if (o.userData[key]) out.push(o);
+      });
+      return out;
+    };
+    const h = hangar();
+    expect(find(h.group, 'shaft')).toHaveLength(3);
+    for (const room of [h, commandRoom(), sacredRoom(), temple(), ballroom()]) {
+      expect(find(room.group, 'motes').length).toBeGreaterThan(0);
+      room.update(3);
+    }
+    expect(find(commandRoom().group, 'holoProjection')).toHaveLength(1);
+  });
+
+  it('the ball room red haze stays dark until the lights come on', () => {
+    const b = ballroom();
+    const haze = () =>
+      b.group.children.filter((c) => c.userData.shaft || c.userData.motes) as THREE.Mesh[];
+    const opacity = () =>
+      haze().map((c) => (c.material as THREE.Material & { opacity: number }).opacity);
+    b.setLights(0);
+    expect(Math.max(...opacity())).toBe(0);
+    b.setLights(1);
+    expect(Math.min(...opacity())).toBeGreaterThan(0);
+  });
+
+  it('the opening seal lets light rise from the stairs', () => {
+    const s = sacredRoom();
+    const rising = () =>
+      s.group.children
+        .filter((c) => c.userData.shaft)
+        .map((c) => ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity);
+    s.setOpen(0, 0);
+    const shut = rising().reduce((a, b) => a + b, 0);
+    s.setOpen(1, 1);
+    expect(rising().reduce((a, b) => a + b, 0)).toBeGreaterThan(shut);
+  });
 });

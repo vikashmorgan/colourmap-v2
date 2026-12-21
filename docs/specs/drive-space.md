@@ -193,7 +193,8 @@ back home after 20 seconds. Only you set them off.
   - **Lasers** (the default): twin bolts from the nose, quick.
   - **Missiles**: one slow missile a second that homes on your lock and hits hard (45); with
     lock-on off it flies straight. Missiles leave a line of smoke.
-  - **Scatter**: a short fan of five pellets, good up close, gone after under a second.
+  - **Stasis**: a slow pulse that freezes or shocks (round 8 below). The old Scatter is now
+    Lasers' *Spread* choice.
 - **Boost**: Shift, or hold the Boost button. Thin warm streaks rush past you while you boost.
 - **Barrel roll** (asked 2026-12-19: "ability to barrel rolls"): **R**, the Roll button, or a quick
   double tap of left or right. Your ship spins a full turn in 0.6 seconds and slides about 15 m to
@@ -349,6 +350,64 @@ it. Enemies have a bit more life … so I have to follow them, chase them".
   weaving round you 34 m out and firing small bolts (3 hull) every few seconds within 220 m. One
   hit downs a drone. When all are down the ball dims ("Swarm cleared"); 45 s later it wakes, calm.
   Space only (not over Mars).
+
+## Round 8: feel, arms and voices (built 2026-12-21)
+
+Asked 2026-12-21 (after the deep reflection, claude.ai/artifact/VwEknuDL1NiUXxQ9YKxECf): "the
+attacks, how they look … when you boost … break the speed of sound and have that whole circle …
+when you're broken, you don't necessarily explode. Maybe you break a wing, you rotate 2 or 3 times,
+and then boom … it says you got wrecked … more messages from the mothership commanders … as you
+enter zones … not taking too much space on the phone … our ship should be closer … different
+views … 3 different types of lasers … different types of attacks for each, and you can choose …
+the pirates have green rays or red rays, the rebels that orange yellow glow … electricity …
+freeze, electrify the enemy ship … they stop moving … or move on a straight line", "explosions in
+the battlefield … you have to navigate around them … see them in the distance", "the enemy
+commander can speak on the radio … trash talk you … not too cheesy … badass", plus the squadron,
+the X-Wing's moving wings and the cockpit from the reflection.
+
+- **Closer camera and three views**: the chase camera sits 11 m behind and 3.6 m over your ship
+  (was 15 and 4.6), so your ship reads bigger. **V** or the View button steps through: *Chase*
+  (that one), *Far* (the old one) and *Cockpit*.
+- **The camera breathes**: on boost it falls back 3 m and widens by 10°; in a hard turn it swings
+  out to the turn's outside (up to 2.5 m); a hit shakes it for a moment.
+- **Space dust**: 500 small specks live in a 160 m box round you and stream past as you fly; they
+  stretch into short lines the faster you go, so speed reads even in empty space.
+- **Sound barrier**: when a boost brings you to 95% of top speed, once per boost, a white ring of
+  light bursts out round your ship and a vapour cone wraps the nose for 0.6 s, with a short
+  widening of the view. It comes again only after you drop back near cruise.
+- **Wrecked, not just gone**: a fighter whose hull runs out breaks a wing and spins 2 to 3 turns
+  for 1.6 s, trailing fire and smoke along its last heading, dropping a little, then explodes. You
+  too: when you are down a line shows in large thin caps, one of: WRECKED · TORN APART · SCRAP METAL
+  · SPUN OUT · THAT ONE HURT · GROUNDED FOR GOOD.
+- **Three gun schools, each with three choices** (tap the gun's ring when it is already in hand,
+  or **X**, to change its choice; your choices are kept on this device):
+  - **Lasers** (orange-yellow): *Rapid* (as before), *Twin* (two heavier bolts side by side,
+    slower) or *Spread* (the old scatter fan).
+  - **Missiles** (gold): *Seeker* (as before), *Cluster* (three smaller seekers fanned out) or
+    *Heavy* (one slow torpedo that hits 90 and bursts over 30 m).
+  - **Stasis** (pale amber, takes Scatter's place): a slow pulse that hits for 6 and: *Freeze*
+    locks the target in a pale crystal shell, it drifts straight for 3 s and cannot shoot;
+    *Shock* wraps it in violet-white lightning for 2 s, it tumbles on, burns 8 a second and cannot
+    shoot; *Chain* is a Shock that jumps on to two more pirates within 160 m.
+- **Pirate fire has its own colours**: gunships fire green rays, sputniks red ones, and now and
+  then a sputnik fires an electric bolt: a hit jams your guns for 0.9 s with lightning round your
+  ship.
+- **The squadron** ("call the squadron … they fly ahead of you … they move with you"): **C** or the
+  Wing button calls three Rebel fighters from your carrier. They join and fly ahead of you in a wide
+  V, 35 to 60 m out, banking with your turns; in a fight they keep the V but shoot the nearest
+  pirate ahead. A shot-down wingman leaves; the call is ready again 60 s after the last one fell.
+- **X-Wing wings**: the Cross flies with its four wings closed nearly flat; they open into the X
+  when you fire, lock a target or are chased, sweep back on boost, and lean into turns (the inside
+  pair folds in, the outside pair spreads). Warm lights burn at the four wing tips and stretch into
+  thin fire trails while you boost.
+- **The battlefield is at war**: far off round the two fleets, big slow explosions bloom every few
+  seconds; three flak fields round the pirate dreadnought burst now and then (a burst within 45 m
+  costs 12 hull), so you fly round them.
+- **Voices**: the commander speaks as you enter a zone (the asteroid belt, the supernova, the Mars
+  gate, the alien lights, close to the dreadnought, back home), at most once every 40 s per zone.
+  The pirate captain, **Captain Hask**, cuts in now and then, cold and short: when you come close,
+  on your streaks, when your hull is low, when you are down, and once in a while. One line at a
+  time, in the same small box bottom-left, in his dark red.
 
 ## Still to come (round 5 plan)
 

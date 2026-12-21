@@ -54,6 +54,14 @@ export const CREW: Record<CrewId, { name: string; robot: string; colour: string;
     colour: '#d06a48',
     role: 'runs the battle from the station',
   },
+  // The pirates' captain cuts in on your radio (asked 2026-12-21: "the enemy commander can speak on
+  // the radio … trash talk you. But not too cheesy … badass").
+  captain: {
+    name: 'Captain Hask',
+    robot: 'hask',
+    colour: '#c0493c',
+    role: 'commands the pirate fleet',
+  },
 };
 
 export type Stage = 'escorts' | 'turrets' | 'core' | 'done';

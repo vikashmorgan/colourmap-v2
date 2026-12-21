@@ -17,14 +17,17 @@ import {
   broken,
   CRUISE,
   type Craft,
+  callWing,
   craftName,
   dist,
   forwardOf,
   HULL_HALF,
   IDLE_PAD,
   MINE_SENSE,
+  type ModId,
   newBattle,
   nextLock,
+  nextMod,
   nextWeapon,
   type Pad,
   type PartId,
@@ -60,9 +63,21 @@ import {
 } from '@/lib/art/space-mission';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
+import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { Debris, Smoke, Streaks, Trails } from './effects';
-import { buildFighter, type FighterView } from './fighters';
+import {
+  Arcs,
+  BOLT_COLOURS,
+  BOLT_POOLS,
+  type BoltPool,
+  boltPool,
+  boltSize,
+  Dust,
+  SonicBoom,
+  StunMarks,
+} from './feel';
+import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighters';
 import {
   MARS_FOG,
   MARS_SKY,
@@ -120,7 +135,20 @@ export interface SpaceStatus {
   heat: number;
   overcharge: number;
   docked: boolean;
+  /** The choice inside each gun school, the camera view, your guns jammed. */
+  mods: Record<WeaponId, ModId>;
+  view: ViewId;
+  jammed: boolean;
+  /** Your squadron: wingmen flying, and seconds before you can call them again. */
+  wing: number;
+  wingCool: number;
+  /** Your speed, 0 at half cruise to 1 at top boost (the cockpit's dial). */
+  speed: number;
 }
+
+/** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
+export type ViewId = 'chase' | 'far' | 'cockpit';
+export const VIEWS: ViewId[] = ['chase', 'far', 'cockpit'];
 
 /** Where the current mission target is on screen (pinned to the edge when it is off screen). */
 export interface GoalMark {
@@ -165,7 +193,12 @@ export const HAZE_SKY = '#1e140c';
 export const SHOWROOM: Vec3 = [0, 420, -500];
 
 /** The camera behind and over your ship (metres), and how wide it sees in portrait or landscape. */
-export const CHASE = { back: 15, up: 4.6, ahead: 40 };
+export const CHASE = { back: 11, up: 3.6, ahead: 40 };
+/** The old, farther chase camera (the Far view), and where the cockpit eye sits on your ship. */
+export const FAR = { back: 15, up: 4.6, ahead: 40 };
+export const COCKPIT = { up: 0.9, ahead: 1.2 };
+/** The camera on boost falls back and widens; in a turn it swings out; a hit shakes it. */
+export const SPRING = { boostBack: 3, boostFov: 10, swing: 2.5, shake: 0.6 };
 export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
 
 const BOLT_POOL = 240;
@@ -180,7 +213,7 @@ interface Boom {
 }
 
 export class SpaceScene {
-  battle: Battle;
+  battle!: Battle;
   pad: Pad = { ...IDLE_PAD };
   onStatus: (s: SpaceStatus) => void = () => {};
   onMark: (m: LockMark) => void = () => {};
@@ -233,7 +266,20 @@ export class SpaceScene {
   private design: SpaceDesign;
   /** The design space's category being shown (the battle waits), or null in the fight. */
   private showing: SpaceCategoryId | null = null;
-  private bolts: [THREE.InstancedMesh, THREE.InstancedMesh];
+  private bolts = {} as Record<BoltPool, THREE.InstancedMesh>;
+  /** Round 8: the dust, the sound barrier, stasis marks, chain arcs, the voices and the war. */
+  private dust = new Dust();
+  private sonic = new SonicBoom();
+  private stuns = new StunMarks();
+  private arcs = new Arcs();
+  voice: Voice = newVoice();
+  war!: War;
+  view: ViewId = 'chase';
+  private mods: Partial<Record<WeaponId, ModId>> = {};
+  /** The camera spring: how far boost has pushed it back (0..1), its swing, its shake. */
+  private boostEase = 0;
+  private swing = 0;
+  private shake = 0;
   private booms: Boom[] = [];
   private trails = new Trails();
   private smoke = new Smoke();
@@ -258,6 +304,8 @@ export class SpaceScene {
       parts?: Partial<ShipParts>;
       seed?: number;
       design?: SpaceDesign;
+      /** Your gun choices, kept on this device by the panel. */
+      mods?: Partial<Record<WeaponId, ModId>>;
     } = {},
   ) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -293,10 +341,8 @@ export class SpaceScene {
       this.scene.add(s);
       this.sats.push(s);
     }
-    this.battle = newBattle(opts.seed, setupOf(this.design));
-    this.mission = newMission(this.battle);
-    this.nova = newNova();
-    this.swarm = newSwarm();
+    this.mods = opts.mods ?? {};
+    this.newRound(this.place, opts.seed);
     this.novaView = supernova();
     this.novaView.group.position.set(...NOVA_AT);
     this.scene.add(this.novaView.group);
@@ -320,15 +366,14 @@ export class SpaceScene {
         depthWrite: false,
         toneMapped: false,
       });
-    this.bolts = [
-      new THREE.InstancedMesh(boltGeo, boltMat('#ffb070'), BOLT_POOL),
-      new THREE.InstancedMesh(boltGeo, boltMat('#ff3a20'), BOLT_POOL),
-    ];
-    for (const b of this.bolts) {
-      b.frustumCulled = false;
-      b.count = 0;
-      this.scene.add(b);
+    for (const k of BOLT_POOLS) {
+      const m = new THREE.InstancedMesh(boltGeo, boltMat(BOLT_COLOURS[k]), BOLT_POOL);
+      m.frustumCulled = false;
+      m.count = 0;
+      this.bolts[k] = m;
+      this.scene.add(m);
     }
+    this.scene.add(this.dust.lines, this.sonic.group, this.stuns.group, this.arcs.group);
     for (let i = 0; i < BOOM_POOL; i++) {
       const sprites = [
         glowSprite('#ffe0b0', 1, 0),
@@ -536,11 +581,8 @@ export class SpaceScene {
   goTo(place: Place) {
     this.place = place;
     const lockOn = this.battle.lockOn;
-    this.battle = newBattle(undefined, { ...setupOf(this.design), place });
+    this.newRound(place);
     arriveAtGate(this.battle);
-    this.mission = newMission(this.battle);
-    this.nova = newNova();
-    this.swarm = newSwarm();
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -563,10 +605,7 @@ export class SpaceScene {
   setDesign(d: SpaceDesign) {
     this.design = d;
     const lockOn = this.battle.lockOn;
-    this.battle = newBattle(undefined, { ...setupOf(d), place: this.place });
-    this.mission = newMission(this.battle);
-    this.nova = newNova();
-    this.swarm = newSwarm();
+    this.newRound(this.place);
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -651,13 +690,20 @@ export class SpaceScene {
     this.camera.lookAt(at);
   }
 
-  /** Starts the battle over. */
-  reset() {
-    const lockOn = this.battle.lockOn;
-    this.battle = newBattle(undefined, { ...setupOf(this.design), place: this.place });
+  /** A fresh battle in a place, with its mission, supernova, swarm, voices and war. */
+  private newRound(place: Place, seed?: number) {
+    this.battle = newBattle(seed, { ...setupOf(this.design), place, mods: this.mods });
     this.mission = newMission(this.battle);
     this.nova = newNova();
     this.swarm = newSwarm();
+    this.voice = newVoice();
+    this.war = newWar(this.battle);
+  }
+
+  /** Starts the battle over. */
+  reset() {
+    const lockOn = this.battle.lockOn;
+    this.newRound(this.place);
     setLockOn(this.battle, lockOn);
     this.pad = { ...IDLE_PAD };
     this.buildFighters();
@@ -697,6 +743,31 @@ export class SpaceScene {
     const w = nextWeapon(this.battle);
     this.sendStatus(true);
     return w;
+  }
+
+  /** Changes the choice inside the gun in hand (kept for the next battles too). */
+  nextMod(): ModId {
+    const m = nextMod(this.battle);
+    this.mods = { ...this.battle.mods };
+    this.sendStatus(true);
+    return m;
+  }
+
+  /** The next camera view: chase, far, cockpit. */
+  nextView(): ViewId {
+    this.view = VIEWS[(VIEWS.indexOf(this.view) + 1) % VIEWS.length];
+    this.sendStatus(true);
+    return this.view;
+  }
+
+  /** Calls your squadron out of the carrier: false while it cools down or flies. */
+  callWing(): boolean {
+    const ok = callWing(this.battle);
+    if (ok) {
+      // They come out at your carrier: start them in their slots' direction.
+      this.sendStatus(true);
+    }
+    return ok;
   }
 
   resize(w: number, h: number) {
@@ -739,7 +810,9 @@ export class SpaceScene {
       if (this.battle.place === 'space') {
         stepNova(this.battle, this.nova, dt);
         stepSwarm(this.battle, this.swarm, dt);
+        stepWar(this.battle, this.war, dt);
       }
+      stepVoice(this.battle, this.voice, dt);
     } else this.battle.events = [];
     for (const e of this.battle.events) {
       if (e.type === 'travel') {
@@ -754,6 +827,21 @@ export class SpaceScene {
         else this.debris.burst(e.pos, e.kind === 'sputnik' ? 5 : 9);
       }
       if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
+      // Downed: a wing breaks off in a burst of pieces; the fall and the boom come after.
+      if (e.type === 'wreck') {
+        this.views.get(e.id)?.breakWing();
+        this.boom(e.pos, 10, 0.5);
+        this.debris.burst(e.pos, 6, 2);
+        if (e.player) this.shake = 1;
+      }
+      if (e.type === 'sonic') {
+        this.sonic.trigger();
+        this.warpKick = Math.max(this.warpKick, 0.45);
+      }
+      if (e.type === 'arc') this.arcs.add(e.from, e.to);
+      if (e.type === 'blast') this.boom(e.pos, e.size, e.far ? 2.6 : 1.1);
+      if (e.type === 'bump' || (e.type === 'hit' && e.side === 'raider' && this.hitsYou(e.pos)))
+        this.shake = Math.max(this.shake, 0.5);
       // A gun or tower blowing apart: a bigger fireball and a spray of pieces.
       if (e.type === 'target' && e.what !== 'cruiser') {
         this.boom(e.pos, e.what === 'tower' ? 90 : 55, 1.6);
@@ -777,7 +865,11 @@ export class SpaceScene {
         e.type === 'radio' ||
         e.type === 'part' ||
         e.type === 'fixed' ||
-        e.type === 'nova'
+        e.type === 'nova' ||
+        e.type === 'wreck' ||
+        e.type === 'jammed' ||
+        e.type === 'wing' ||
+        e.type === 'sonic'
       )
         this.onEvent(e);
     }
@@ -790,13 +882,31 @@ export class SpaceScene {
   }
 
   private placeCraft(c: Craft, v: FighterView, dt: number) {
-    v.group.visible = c.alive;
-    if (!c.alive) return;
+    // A downed fighter still shows while it spins down, burning.
+    v.group.visible = (c.alive || c.wreck > 0) && !(c.player && this.view === 'cockpit');
+    if (!c.alive && c.wreck <= 0) return;
+    if (c.alive && c.hp === c.maxHp) v.mend();
     v.group.position.set(...c.pos);
     const spin = c.player ? rollTurn(this.battle) : 0;
     v.group.rotation.set(-c.pitch, c.yaw, c.roll + spin, 'YXZ');
     const speedN = Math.max(0, Math.min(1, (c.speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5)));
-    v.update(this.t, dt, speedN);
+    v.update(this.t, dt, speedN, c.alive ? this.poseOf(c) : CRUISE_POSE);
+  }
+
+  /** How a ship is flying, for its moving parts: your pad, or an AI's turn and target. */
+  private poseOf(c: Craft): Pose {
+    const b = this.battle;
+    if (c.player) {
+      const fight = this.pad.fire || b.lock !== null || b.chasers > 0 ? 1 : 0;
+      return { turn: this.pad.turn, fight, boost: this.pad.boost || b.burst > 0 };
+    }
+    const near = c.target !== null && b.crafts[c.target]?.alive;
+    return { turn: -c.roll / 0.6, fight: near ? 1 : 0, boost: c.speed > BOOST * 0.9 };
+  }
+
+  /** Whether a pirate's hit landed on you (for the camera's shake). */
+  private hitsYou(p: Vec3): boolean {
+    return dist(p, playerOf(this.battle).pos) < 8;
   }
 
   private draw(dt: number) {
@@ -882,30 +992,30 @@ export class SpaceScene {
 
     // Bolts: stretched along their flight.
     const o = new THREE.Object3D();
-    const counts = [0, 0];
+    const counts = Object.fromEntries(BOLT_POOLS.map((k) => [k, 0])) as Record<BoltPool, number>;
     let missiles = 0;
     for (const bolt of b.bolts) {
-      if (bolt.look === 'missiles') {
+      if (bolt.look === 'missiles' || bolt.look === 'heavy') {
         if (missiles >= MISSILE_POOL) continue;
         o.position.set(...bolt.pos);
         o.lookAt(bolt.pos[0] + bolt.vel[0], bolt.pos[1] + bolt.vel[1], bolt.pos[2] + bolt.vel[2]);
-        o.scale.setScalar(1);
+        o.scale.setScalar(bolt.look === 'heavy' ? 2.2 : 1);
         o.updateMatrix();
         this.missiles.setMatrixAt(missiles++, o.matrix);
         continue;
       }
-      const k = bolt.side === 'ember' ? 0 : 1;
+      const k = boltPool(bolt);
       if (counts[k] >= BOLT_POOL) continue;
       o.position.set(...bolt.pos);
       o.lookAt(bolt.pos[0] + bolt.vel[0], bolt.pos[1] + bolt.vel[1], bolt.pos[2] + bolt.vel[2]);
-      o.scale.setScalar(bolt.heavy ? 4 : bolt.look === 'scatter' ? 0.6 : 1);
+      o.scale.setScalar(boltSize(bolt));
       o.updateMatrix();
       this.bolts[k].setMatrixAt(counts[k]++, o.matrix);
     }
-    this.bolts.forEach((m, k) => {
-      m.count = counts[k];
-      m.instanceMatrix.needsUpdate = true;
-    });
+    for (const k of BOLT_POOLS) {
+      this.bolts[k].count = counts[k];
+      this.bolts[k].instanceMatrix.needsUpdate = true;
+    }
     this.missiles.count = missiles;
     this.missiles.instanceMatrix.needsUpdate = true;
 
@@ -913,9 +1023,25 @@ export class SpaceScene {
     this.trails.update(b.crafts, this.camera.position, dt);
     this.smoke.update(b.crafts, dt, [
       ...b.bolts.filter((x) => x.look === 'missiles').map((x) => x.pos),
-      // Guns and towers past half their life smoke.
+      // Guns and towers past half their life smoke, and so do wrecks spinning down.
       ...this.mission.turrets.filter((t) => t.alive && t.hp < t.maxHp / 2).map((t) => t.pos),
+      ...b.crafts.filter((c) => c.wreck > 0).map((c) => c.pos),
     ]);
+    // Wrecks burn as they fall: a flicker of fire on each.
+    for (const c of b.crafts) if (c.wreck > 0 && Math.random() < 0.5) this.boom(c.pos, 7, 0.3);
+    const youCam = playerOf(b);
+    const speedNow = Math.max(0, Math.min(1, (youCam.speed - CRUISE) / (BOOST - CRUISE)));
+    this.dust.update(
+      this.camera.position,
+      youCam,
+      forwardOf(youCam.yaw, youCam.pitch),
+      youCam.alive ? speedNow : 0,
+    );
+    const youView = this.views.get(youCam.id);
+    if (youView) this.sonic.update(dt, youView.group.position, youView.group.quaternion);
+    this.stuns.update(b.crafts, this.t);
+    this.stuns.jam(youCam.pos, b.jam > 0 && youCam.alive);
+    this.arcs.update(dt);
     this.debris.update(dt);
     this.streaks.update(you, dt);
     this.novaView.update(this.t, this.nova.heat / NOVA_HEAT);
@@ -965,9 +1091,19 @@ export class SpaceScene {
     const f = new THREE.Vector3(...forwardOf(you.yaw, you.pitch));
     const up = new THREE.Vector3(0, 1, 0);
     const p = new THREE.Vector3(...you.pos);
+    if (this.view === 'cockpit') {
+      const eye = p.clone().addScaledVector(f, COCKPIT.ahead).addScaledVector(up, COCKPIT.up);
+      return { pos: eye, look: eye.clone().addScaledVector(f, 60) };
+    }
+    const c = this.view === 'far' ? FAR : CHASE;
+    const right = new THREE.Vector3(-Math.cos(you.yaw), 0, Math.sin(you.yaw));
     return {
-      pos: p.clone().addScaledVector(f, -CHASE.back).addScaledVector(up, CHASE.up),
-      look: p.clone().addScaledVector(f, CHASE.ahead),
+      pos: p
+        .clone()
+        .addScaledVector(f, -(c.back + SPRING.boostBack * this.boostEase))
+        .addScaledVector(up, c.up)
+        .addScaledVector(right, this.swing),
+      look: p.clone().addScaledVector(f, c.ahead),
     };
   }
 
@@ -980,16 +1116,31 @@ export class SpaceScene {
   }
 
   private chase(dt: number) {
-    if (this.warpKick > 0) {
-      this.warpKick = Math.max(0, this.warpKick - dt * 1.5);
-      this.camera.fov = fovFor(this.width, this.height) + 28 * this.warpKick ** 2;
-      this.camera.updateProjectionMatrix();
-    }
+    const you0 = playerOf(this.battle);
+    // The spring: boost pushes the camera back and widens it; a turn swings it out; hits shake it.
+    const boosting = you0.alive && you0.speed > CRUISE * 1.25;
+    this.boostEase += ((boosting ? 1 : 0) - this.boostEase) * Math.min(1, dt * 2.5);
+    // Turning right swings the camera out to the turn's outside, the ship's left.
+    const swingTo = you0.alive ? -this.pad.turn * SPRING.swing : 0;
+    this.swing += (swingTo - this.swing) * Math.min(1, dt * 2);
+    this.shake = Math.max(0, this.shake - dt * 2.5);
+    this.warpKick = Math.max(0, this.warpKick - dt * 1.5);
+    this.camera.fov =
+      fovFor(this.width, this.height) +
+      28 * this.warpKick ** 2 +
+      (this.view === 'cockpit' ? 0 : SPRING.boostFov * this.boostEase);
+    this.camera.updateProjectionMatrix();
     const { pos, look } = this.target();
-    const k = 1 - Math.exp(-dt * 6);
+    const k = this.view === 'cockpit' ? 1 : 1 - Math.exp(-dt * 6);
     this.camPos.lerp(pos, k);
     this.camLook.lerp(look, Math.min(1, k * 1.5));
     this.camera.position.copy(this.camPos);
+    if (this.shake > 0) {
+      const a = SPRING.shake * this.shake ** 2;
+      this.camera.position.add(
+        new THREE.Vector3(Math.sin(this.t * 61) * a, Math.sin(this.t * 47 + 1) * a, 0),
+      );
+    }
     // A touch of the ship's bank in the camera.
     const you = playerOf(this.battle);
     this.camera.up
@@ -1075,6 +1226,12 @@ export class SpaceScene {
       heat: this.nova.heat / NOVA_HEAT,
       overcharge: Math.ceil(b.overcharge),
       docked: b.docked,
+      mods: { ...b.mods },
+      view: this.view,
+      jammed: b.jam > 0,
+      wing: b.crafts.filter((c) => c.wing >= 0 && c.alive).length,
+      wingCool: Math.ceil(b.wingCool),
+      speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
     };
   }
 

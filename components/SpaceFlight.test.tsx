@@ -5,7 +5,11 @@ const { made, FakeScene } = vi.hoisted(() => {
   const made: InstanceType<typeof FakeScene>[] = [];
   class FakeScene {
     pad = { turn: 0, climb: 0, fire: false, boost: false };
-    battle = { lockOn: true, phase: 'fight' };
+    battle = {
+      lockOn: true,
+      phase: 'fight',
+      mods: { lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' },
+    };
     onStatus: (s: unknown) => void = () => {};
     onMark: (m: unknown) => void = () => {};
     onEvent: (e: unknown) => void = () => {};
@@ -17,6 +21,9 @@ const { made, FakeScene } = vi.hoisted(() => {
     nextLock = vi.fn();
     roll = vi.fn(() => true);
     nextWeapon = vi.fn();
+    nextMod = vi.fn();
+    nextView = vi.fn();
+    callWing = vi.fn(() => true);
     setWeapon = vi.fn();
     setDesign = vi.fn();
     show = vi.fn();
@@ -33,10 +40,13 @@ const { made, FakeScene } = vi.hoisted(() => {
 
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene }));
 
+import { WRECK_LINES } from '@/lib/art/space-arms';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
 import SpaceFlight, {
   DRIVE_HREF,
+  loadMods,
   loadSpaceDesign,
+  MODS_KEY,
   RADIO_MS,
   STICK_REACH,
   stageLine,
@@ -61,6 +71,12 @@ const status = (over: object = {}) => ({
   heat: 0,
   overcharge: 0,
   docked: false,
+  mods: { lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' },
+  view: 'chase',
+  jammed: false,
+  wing: 0,
+  wingCool: 0,
+  speed: 0.3,
   ...over,
 });
 
@@ -87,7 +103,8 @@ describe('stick and verdict', () => {
   it('says how the battle ended', () => {
     expect(verdict(status() as never)).toBeNull();
     expect(verdict(status({ phase: 'won' }) as never)).toMatch(/Victory/);
-    expect(verdict(status({ phase: 'down', hp: 0 }) as never)).toBe('Shot down.');
+    expect(verdict(status({ phase: 'down', hp: 0 }) as never)).toBe(WRECK_LINES[0]);
+    expect(verdict(status({ phase: 'down', hp: 0 }) as never, 1)).toBe(WRECK_LINES[1]);
     expect(verdict(status({ phase: 'down', hp: 40 }) as never)).toMatch(/carrier/);
   });
 });
@@ -241,20 +258,24 @@ describe('Space', () => {
   it('picks a gun from its glowing ring, switches with Q, and lights the gun in hand', () => {
     fly();
     const s = made[0];
-    fireEvent.click(screen.getByRole('button', { name: 'Missiles' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Missiles: Seeker' }));
     expect(s.setWeapon).toHaveBeenCalledWith('missiles');
     fireEvent.keyDown(window, { code: 'KeyQ' });
     expect(s.nextWeapon).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Lasers' }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('button', { name: 'Lasers: Rapid' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
     act(() => s.onStatus(status({ weapon: 'missiles' })));
-    expect(screen.getByRole('button', { name: 'Missiles' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Lasers' }).getAttribute('aria-pressed')).toBe(
+    expect(
+      screen.getByRole('button', { name: 'Missiles: Seeker' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.getByRole('button', { name: 'Lasers: Rapid' }).getAttribute('aria-pressed')).toBe(
       'false',
     );
+    // Tapping the gun in hand, or X, changes its choice.
+    fireEvent.click(screen.getByRole('button', { name: 'Missiles: Seeker' }));
+    fireEvent.keyDown(window, { code: 'KeyX' });
+    expect(s.nextMod).toHaveBeenCalledTimes(2);
   });
 
   it('shows a kill streak large and a chase as a warning', () => {
@@ -422,5 +443,51 @@ describe('the launch menu, parts and the supernova', () => {
     expect(screen.getByTestId('parts').textContent).toContain('Mending');
     expect(screen.getByTestId('heat')).toBeDefined();
     expect(screen.getByTestId('overcharge').textContent).toMatch(/12/);
+  });
+});
+
+describe('round 8 in the panel', () => {
+  it('calls the squadron, changes the view, and shows the cockpit dials', () => {
+    fly();
+    const s = made[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Call wing' }));
+    fireEvent.keyDown(window, { code: 'KeyC' });
+    expect(s.callWing).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'View: chase' }));
+    fireEvent.keyDown(window, { code: 'KeyV' });
+    expect(s.nextView).toHaveBeenCalledTimes(2);
+    act(() => s.onStatus(status({ wing: 3 })));
+    expect(screen.getByRole('button', { name: 'Wing 3' }).hasAttribute('disabled')).toBe(true);
+    act(() => s.onStatus(status({ wing: 0, wingCool: 42 })));
+    expect(screen.getByRole('button', { name: 'Wing 42s' })).toBeTruthy();
+    expect(screen.queryByTestId('cockpit')).toBeNull();
+    act(() => s.onStatus(status({ view: 'cockpit', speed: 0.5, hp: 50 })));
+    expect(screen.getByTestId('cockpit')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Speed 50%' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Hull 50%' })).toBeTruthy();
+  });
+
+  it('keeps your gun choices on this device', () => {
+    window.localStorage.removeItem(MODS_KEY);
+    expect(loadMods()).toEqual({ lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' });
+    fly();
+    const s = made[0];
+    expect((s.opts as { mods: unknown }).mods).toEqual(loadMods());
+    s.battle.mods = { lasers: 'twin', missiles: 'seeker', stasis: 'freeze' };
+    fireEvent.keyDown(window, { code: 'KeyX' });
+    expect(loadMods().lasers).toBe('twin');
+    window.localStorage.setItem(MODS_KEY, '{"lasers":"nope"}');
+    expect(loadMods().lasers).toBe('rapid');
+    window.localStorage.removeItem(MODS_KEY);
+  });
+
+  it('shows a wreck line when you are down, a new one each time', () => {
+    fly();
+    const s = made[0];
+    act(() => s.onEvent({ type: 'wreck', pos: [0, 0, 0], id: 0, player: true }));
+    act(() => s.onStatus(status({ phase: 'down', hp: 0 })));
+    expect(screen.getByTestId('verdict').textContent).toBe(WRECK_LINES[0]);
+    act(() => s.onEvent({ type: 'wreck', pos: [0, 0, 0], id: 0, player: true }));
+    expect(screen.getByTestId('verdict').textContent).toBe(WRECK_LINES[1]);
   });
 });
