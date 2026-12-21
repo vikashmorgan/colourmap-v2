@@ -1,0 +1,1207 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>Sky Maps · Fire Sky</title>
+<style>/* arriving from Sky Maps: the page opens out of the circle you tapped */
+.fl-veil{position:fixed;left:50%;top:48%;z-index:999;width:40vmin;height:40vmin;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
+  box-shadow:0 0 0 300vmax #0c0910,inset 0 0 40px rgba(232,176,75,.35);animation:fl-open 1.4s cubic-bezier(.3,.7,.2,1) forwards}
+@keyframes fl-open{to{width:300vmax;height:300vmax;box-shadow:0 0 0 300vmax rgba(12,9,16,0),inset 0 0 40px rgba(232,176,75,0)}}
+@media (prefers-reduced-motion:reduce){.fl-veil{display:none}}</style>
+<script>if (/from=levels/.test(location.search)) addEventListener('DOMContentLoaded', () => { const v = document.createElement('div'); v.className = 'fl-veil'; document.body.append(v); setTimeout(() => v.remove(), 1600); });</script>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+/* Shared language: tokens, fonts and data shape follow colour-brain/common-language.md (same as Sky Decks and the Mandala).
+   Layout: one full-bleed night canvas (heat shader under a faded blueprint overlay); HUD chrome floats at the edges. Deliberately single-theme: a Milanese night. */
+:root{
+  --bg:#0c0910;
+  --glass:rgba(12,9,16,.62);
+  --glass-strong:rgba(18,12,20,.88);
+  --deep:12,9,16;
+  --on-gold:#2a160c;
+  --crimson:#d8344a;
+  --ember:#e0602a;
+  --gold:#e8b04b;
+  --ink:#f6ead4;
+  --dim:rgba(246,234,212,.66);
+  --teal:#86c9cc;
+  --rose:#f2bca2;
+  --line:rgba(232,176,75,.34);
+  --cr:232,176,75;
+  --display:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --mono:"Courier Prime",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+/* Design modes, same names and token values as Sky Decks (common-language.md). Night is the default. */
+:root[data-th=glass]{--bg:#04142a;--gold:#9fe3ff;--ink:#e6f4ff;--dim:#8fb0c8;--line:rgba(159,227,255,.28);--glass:rgba(8,30,58,.72);--glass-strong:rgba(6,24,48,.94);--cr:143,220,255;--deep:5,14,30;--on-gold:#04142a}
+:root[data-th=matrix]{--bg:#020b05;--gold:#6dff9f;--ink:#c8ffd9;--dim:#5f9c74;--line:rgba(61,220,132,.28);--glass:rgba(2,20,9,.78);--glass-strong:rgba(2,16,7,.95);--cr:61,220,132;--deep:2,14,6;--on-gold:#020b05}
+:root[data-th=cream]{--bg:#efe4cf;--gold:#9a6a22;--ink:#5C3018;--dim:#866548;--line:rgba(92,48,24,.28);--glass:rgba(245,236,220,.86);--glass-strong:rgba(245,236,220,.97);--cr:122,74,34;--deep:239,228,207;--on-gold:#F5ECDC;color-scheme:light}
+:root[data-th=glass] #stage{filter:hue-rotate(188deg) saturate(.85) brightness(1.05)}
+:root[data-th=matrix] #stage{filter:hue-rotate(100deg) saturate(1.05)}
+:root[data-th=cream] #stage{filter:invert(.92) hue-rotate(180deg) sepia(.35) saturate(1.25)}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);overflow:hidden;font-family:var(--mono);-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0;overflow:hidden}#tilt{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#glFail{position:absolute;inset:auto 0 50% 0;text-align:center;color:var(--dim);font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+
+.chrome{position:fixed;z-index:5;transition:opacity .8s ease}
+body.calm .chrome{opacity:0;pointer-events:none}
+body.calm{cursor:none}
+
+.top{top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+  padding-top:calc(env(safe-area-inset-top,0px) + 18px);
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
+  background:linear-gradient(to bottom,rgba(var(--deep),.55),rgba(var(--deep),0));padding-bottom:28px;pointer-events:none}
+.top > *{pointer-events:auto}
+.brand{min-width:0}
+@media (min-width:641px){.brand{margin-right:auto;white-space:nowrap}.top{justify-content:flex-end}}
+.brand h1{margin:0;font-family:var(--display);font-style:italic;font-weight:500;font-size:clamp(24px,3.4vw,34px);line-height:1.05;letter-spacing:.01em}
+.brand h1 b{font-weight:500;color:var(--gold)}
+.eyebrow{margin-top:6px;font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);font-variant-numeric:tabular-nums}
+
+.modes{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);flex:none}
+.modes button{all:unset;cursor:pointer;font-size:11px;letter-spacing:.22em;text-transform:uppercase;padding:8px 16px;border-radius:999px;color:var(--dim)}
+.modes button[aria-pressed="true"]{background:var(--gold);color:var(--on-gold)}
+.modes .mlink{color:var(--dim);text-decoration:none;font-size:11px;letter-spacing:.2em;text-transform:uppercase;padding:8px 14px;border-radius:999px;white-space:nowrap}.modes .mlink:hover{color:var(--ink)}.modes .mlink.on{background:var(--gold);color:var(--on-gold)}
+@media (max-width:640px){.modes .mlink{padding:6px 8px;font-size:9px;letter-spacing:.1em}}
+.modes button:focus-visible,.pill:focus-visible,.chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+.bottom{left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 18px);padding-top:40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:linear-gradient(to top,rgba(var(--deep),.78),rgba(var(--deep),0))}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:100%}
+.pill,.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);
+  padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .2s,border-color .2s}
+.pill:hover,.chip:hover{border-color:var(--gold)}
+.pill[aria-pressed="true"],.chip[aria-pressed="true"]{background:rgba(232,176,75,.2);border-color:var(--gold)}
+.chip[aria-pressed="false"]{color:var(--dim);opacity:.75}
+.chip[aria-pressed="false"] .dot{opacity:.35}
+.chip.soon{color:var(--dim);opacity:.75;border-style:dashed}
+.pill.icon{padding:9px 12px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
+.status{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);text-align:center;font-variant-numeric:tabular-nums}
+.lbl{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
+.time{gap:12px}
+.time output{font-size:12px;letter-spacing:.14em;text-transform:uppercase;min-width:13ch;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:min(320px,52vw);height:2px;background:linear-gradient(90deg,#3a1630,#a3202b,#e0602a,#f0b45a,#e0602a,#a3202b,#3a1630);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--gold);box-shadow:0 0 14px rgba(232,176,75,.7);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--gold);cursor:pointer}
+input[type=range]:focus-visible{outline:2px solid var(--gold);outline-offset:6px}
+.note{font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,234,212,.45);text-align:center}
+
+.filters{position:fixed;z-index:5;left:max(20px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.looks{display:flex;gap:6px;margin-bottom:8px}
+#layers{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+#layers .chip{font-size:13px;font-weight:700;letter-spacing:.12em;padding:12px 18px;border-width:1.5px;min-width:170px}#layers .chip .dot{width:9px;height:9px}
+@media (max-width:640px){#layers .chip{font-size:11px;padding:8px 12px;min-width:0}}
+@media (max-width:640px){.filters{left:max(10px,env(safe-area-inset-left,0px))}#layers .chip{font-size:9px;letter-spacing:.06em;padding:6px 8px;gap:5px}#layers{gap:6px}.filters .tog{font-size:9px;letter-spacing:.14em}#hot .chip{font-size:9px;padding:6px 8px;max-width:150px}.looks .chip{font-size:9px;padding:6px 8px}.zoom{display:none}}
+.design{position:fixed;z-index:7;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.dpanel{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:18px;border:1px solid var(--line);background:var(--glass-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.dsec{display:flex;flex-direction:column;gap:8px}
+.drow{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:640px){.design{bottom:calc(env(safe-area-inset-bottom,0px) + 112px)}}
+.filters.right{left:auto;right:max(20px,env(safe-area-inset-right,0px));align-items:flex-end}
+#hot{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+#hot .chip{justify-content:flex-start;max-width:280px;min-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700;letter-spacing:.12em;padding:12px 18px;border-width:1.5px}
+#hot .chip .dot{width:9px;height:9px}#hot{gap:10px}
+@media (max-width:640px){#hot .chip{font-size:11px;padding:8px 12px;min-width:0;max-width:170px}}
+.tog{all:unset;cursor:pointer;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);display:inline-flex;gap:6px;align-items:center}
+.tog:hover{color:var(--ink)}.tog:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.tog span{display:inline-block;transition:transform .3s}.tog[aria-expanded="false"] span{transform:rotate(-90deg)}
+.zoom{position:fixed;z-index:5;right:calc(max(20px,env(safe-area-inset-right,0px)) + 132px);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;flex-direction:row;gap:8px}
+.zoom .pill{width:40px;height:40px;justify-content:center;padding:0;font-size:18px;letter-spacing:0}
+#ov{touch-action:none}
+.legend{position:fixed;z-index:5;right:max(20px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 74px);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.legend .bar{width:150px;height:6px;border-radius:3px;background:linear-gradient(90deg,#0c0910,#331022,#9e1c29,#e0612a,#f2b55c,#fff2d6)}
+.legend .ends{display:flex;justify-content:space-between;width:150px;font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+
+.word{position:fixed;z-index:4;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);text-align:center;pointer-events:none;
+  font-family:var(--display);font-style:italic;font-weight:400;font-size:clamp(28px,4.6vw,52px);color:var(--ink);
+  text-shadow:0 0 30px rgba(224,96,42,.7);opacity:0;transition:opacity 1.2s ease;padding-inline:16px}
+.word.on{opacity:.92}
+
+.sheet{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 124px);right:max(20px,env(safe-area-inset-right,0px));width:min(340px,calc(100vw - 40px));
+  box-sizing:border-box;padding:20px 20px 18px;border-radius:22px 22px 22px 6px;border:1px solid var(--line);
+  background:var(--glass-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+@media (max-width:640px){.sheet{left:max(20px,env(safe-area-inset-left,0px));right:auto;width:auto;max-width:calc(100vw - 40px);top:calc(env(safe-area-inset-top,0px) + 104px)}
+  .legend{display:none}}
+.sheet .close{all:unset;cursor:pointer;position:absolute;top:10px;right:14px;font-size:22px;line-height:1;color:var(--dim);padding:4px}
+.sheet .kicker{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
+.sheet h2{margin:8px 0 6px;font-family:var(--display);font-weight:500;font-size:28px;line-height:1.1;text-wrap:balance;padding-right:20px}
+.sheet p{margin:0 0 14px;font-family:var(--display);font-size:17px;line-height:1.45;color:rgba(246,234,212,.86)}
+.arch{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.arch span{font-size:10px;letter-spacing:.18em;text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px solid rgba(246,234,212,.22);color:var(--ink)}
+.arch span::before{content:"✦ ";color:var(--gold)}
+.heat{display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-variant-numeric:tabular-nums}
+.heat .bar{flex:1;height:4px;border-radius:2px;background:rgba(246,234,212,.12);overflow:hidden}
+.heat i{display:block;height:100%;width:0;background:linear-gradient(90deg,#9e1c29,#e0612a,#f2b55c);transition:width .4s}
+
+.corner{position:fixed;z-index:3;width:18px;height:18px;border-color:rgba(232,176,75,.45);border-style:solid;pointer-events:none}
+.c1{top:calc(env(safe-area-inset-top,0px) + 8px);left:max(8px,env(safe-area-inset-left,0px));border-width:1px 0 0 1px}
+.c2{top:calc(env(safe-area-inset-top,0px) + 8px);right:max(8px,env(safe-area-inset-right,0px));border-width:1px 1px 0 0}
+.c3{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);left:max(8px,env(safe-area-inset-left,0px));border-width:0 0 1px 1px}
+.c4{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);right:max(8px,env(safe-area-inset-right,0px));border-width:0 1px 1px 0}
+
+.toast{position:fixed;z-index:9;left:50%;top:calc(env(safe-area-inset-top,0px) + 96px);transform:translateX(-50%);max-width:min(460px,calc(100vw - 40px));
+  font-family:var(--display);font-size:17px;line-height:1.4;text-align:center;padding:12px 18px;border-radius:14px;
+  background:var(--glass-strong);border:1px solid var(--line);opacity:0;transition:opacity .4s;pointer-events:none}
+.toast.on{opacity:1}
+@media (max-width:520px){.modes button{padding:8px 12px;letter-spacing:.16em}.brand h1{font-size:22px}.eyebrow{font-size:9.5px;letter-spacing:.18em}}
+@media (prefers-reduced-motion:reduce){.word,.chrome{transition:none}}
+@media (max-width:640px){.zoom{display:none}}
+@media (max-width:640px){.modes .mlink:not(:first-child){display:none}}
+
+/* live brain view */
+.views{display:flex;gap:6px;margin-top:12px}.views .chip{font-size:10px;padding:7px 12px;letter-spacing:.14em}
+#stage{transition:filter 1s ease,opacity 1s ease}
+body.brain #stage{filter:blur(7px) brightness(.45) saturate(.8);opacity:.9}
+:root[data-th=cream] body.brain #stage{filter:invert(.92) hue-rotate(180deg) sepia(.35) saturate(1.25) blur(7px) brightness(.9)}
+body.brain #filters,body.brain #hotcol,body.brain #legend,body.brain #zoom,body.brain #mapBar,body.brain .corner{opacity:0;pointer-events:none}
+#brain{position:fixed;left:0;right:0;bottom:0;top:118px;z-index:4;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 40px);mask-image:linear-gradient(to bottom,transparent 0,#000 40px);overflow-y:auto;opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .8s ease,transform 1s cubic-bezier(.2,.7,.2,1);padding-top:40px}
+body.brain #brain{opacity:1;transform:none;pointer-events:auto}
+.bw{max-width:880px;margin:0 auto;padding:0 16px 120px}
+.beyebrow{margin:0;font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold)}
+#bTitle{margin:8px 0 8px;font:italic 500 clamp(30px,4.4vw,44px)/1.1 var(--display)}
+#bSub{margin:0 0 24px;font:18px/1.45 var(--display);color:var(--dim);max-width:62ch}
+.bcrowds{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.bcard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:20px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:border-color .4s,transform .6s cubic-bezier(.2,.7,.2,1)}
+.bcard:hover,.bcard:focus-visible{border-color:var(--c);transform:translateY(-2px)}
+.bhead{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.18em;text-transform:uppercase}
+.bfeel{font:italic 22px/1.25 var(--display)}
+.bmood{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.bfoot{font-size:12px;color:var(--dim);border-top:1px solid var(--line);padding-top:12px}
+.bdetail h3{margin:40px 0 12px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);font-weight:400}
+.bbig{margin:0;font:italic 500 clamp(28px,4vw,40px)/1.2 var(--display);max-width:24ch}
+.bwords{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.bwords span{padding:6px 14px;border-radius:999px;border:1px solid var(--c);font:italic 17px/1.3 var(--display);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.bweek{display:flex;gap:12px;align-items:flex-end;height:72px;margin-top:28px}
+.bweek span{display:flex;flex-direction:column;align-items:center;gap:6px;width:24px}
+.bweek i{display:block;width:12px;height:12px;border-radius:50%;background:var(--c);opacity:calc(.25 + var(--v)*.75);transform:scale(calc(.6 + var(--v)*1.4));box-shadow:0 0 calc(var(--v)*18px) var(--c);margin-bottom:calc(var(--v)*28px)}
+.bweek small{font-size:12px;color:var(--dim)}
+.bwhy{margin:0;font:19px/1.5 var(--display);max-width:62ch}
+.bvoices{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.bvoices figure{margin:0;padding:20px;border-radius:18px;border:1px solid var(--line);background:var(--glass)}
+.bvoices blockquote{margin:0;font:italic 20px/1.35 var(--display)}
+.bvoices figcaption{margin-top:12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.bmoments{display:flex;flex-direction:column;gap:8px}
+.bmom{display:flex;align-items:center;gap:16px;padding:12px 16px;border-radius:16px;border:1px solid var(--line);background:var(--glass)}
+.bday{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--c);width:32px;flex:none}
+.bmt{flex:1;min-width:0;font:17px/1.35 var(--display)}.bmt b{display:block;font-weight:600}
+.bmom .chip{font-size:10px;padding:7px 10px;flex:none}
+.badd{display:flex;gap:8px;max-width:420px}
+.badd input{flex:1;min-width:0;box-sizing:border-box;padding:12px 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--ink);font:italic 17px var(--display);outline:none}
+.badd input:focus{border-color:var(--c)}
+.bnote{margin:16px 0 0;font-size:12px;color:var(--dim)}
+@media (max-width:640px){#brain{top:120px}.bmom{flex-wrap:wrap}.bmt{flex-basis:calc(100% - 48px)}.bmom .chip{margin-left:48px}}
+@media (prefers-reduced-motion:reduce){#brain,#stage,.bcard{transition:none}}
+</style>
+
+<div id="stage">
+  <div id="tilt"><canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="ov" aria-label="Heat map canvas"></canvas></div>
+  <div id="glFail" hidden>This browser can't draw the heat field (no WebGL2).</div>
+</div>
+
+<div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+
+<header class="chrome top">
+  <div class="brand">
+    <h1>Fire Sky</h1>
+    <div class="eyebrow" id="eyebrow">Party heat · Love Wins · 118 BPM</div>
+    <div class="views" role="group" aria-label="View"><button class="chip" id="vMap" aria-pressed="true">Map</button><button class="chip" id="vBrain" aria-pressed="false">Live brain</button></div>
+  </div>
+  <nav class="modes" aria-label="Pages"><a class="mlink" href="levels.html">◎ Levels</a><a class="mlink" href="inner.html#feelings">1 Feelings</a><a class="mlink" href="inner.html#desires">2 Desires</a><a class="mlink" href="you.html">You</a><a class="mlink on" href="map.html#map">3 Fire Sky</a><a class="mlink" href="profile.html">4 Profile</a><a class="mlink" href="design.html">Design</a></nav>
+  <nav class="modes" aria-label="Mode" hidden style="display:none">
+    <button id="mParty" aria-pressed="false">Party</button>
+    <button id="mMap" aria-pressed="true">Map</button>
+  </nav>
+</header>
+
+<div class="design chrome" id="design" hidden>
+  <div class="dpanel" id="dpanel" hidden>
+    <div class="dsec"><span class="lbl">Mode</span><div class="drow"><button class="chip th" data-th="night" aria-pressed="true">Night</button><button class="chip th" data-th="cream" aria-pressed="false">Cream</button><button class="chip th" data-th="matrix" aria-pressed="false">Matrix</button><button class="chip th" data-th="glass" aria-pressed="false">Blue</button></div></div>
+    <div class="dsec"><span class="lbl">Pages</span><div class="drow"><a class="chip" href="levels.html">Levels</a><a class="chip" href="inner.html#feelings">1 Feelings</a><a class="chip" href="inner.html#desires">2 Desires</a><a class="chip" href="you.html">You</a><a class="chip" href="profile.html">4 Profile</a></div></div>
+    <div class="dsec maponly"><span class="lbl">City</span><div class="drow"><button class="chip" id="cMilano" aria-pressed="true">Milano</button><button class="chip" id="cParis" aria-pressed="false">Paris</button><button class="chip" id="cGeneve" aria-pressed="false">Genève</button></div></div>
+    <div class="dsec maponly"><span class="lbl">Pulse</span><div class="drow" id="pulseRow"><button class="chip" data-p="circle">Circle</button><button class="chip" data-p="wave">Wave</button><button class="chip" data-p="veins">Veins</button><button class="chip" data-p="off">Off</button></div></div>
+    <div class="dsec maponly"><span class="lbl">Tilt</span><div class="drow" id="tiltRow"><button class="chip" data-t="0">Flat</button><button class="chip" data-t="1">Soft</button><button class="chip" data-t="2">More</button></div></div>
+    <div class="dsec maponly"><span class="lbl">Look</span><div class="drow"><button class="chip" id="lHeat" aria-pressed="true">Heat</button><button class="chip" id="lBloom" aria-pressed="false">Bloom</button></div></div>
+    <div class="dsec maponly"><span class="lbl">Base map</span><div class="drow"><button class="chip" id="bOn" aria-pressed="true">Show</button><button class="chip" id="bOff" aria-pressed="false">Hide</button></div></div>
+    <div class="dsec maponly"><span class="lbl">Contour lines</span><div class="drow"><button class="chip" id="kOn" aria-pressed="true">Show</button><button class="chip" id="kOff" aria-pressed="false">Hide</button></div></div>
+  </div>
+  <button class="pill" id="bDesign" aria-expanded="false">✦ Design</button>
+</div>
+<div class="zoom chrome" id="zoom" hidden><button class="pill icon" id="zIn" aria-label="Zoom in">+</button><button class="pill icon" id="zOut" aria-label="Zoom out">−</button><button class="pill icon" id="zReset" aria-label="Fit the city" title="Fit the city">⟲</button></div>
+<div class="filters chrome" id="filters" hidden><button class="tog" id="crowdsTog" aria-expanded="true">Crowds <span>▾</span></button><div id="layers"></div></div>
+<div class="filters right chrome" id="hotcol" hidden><button class="tog" id="hotTog" aria-expanded="true">Warmest now <span>▾</span></button><div id="hot"></div></div>
+
+<div class="legend chrome" id="legend" hidden>
+  <div class="bar"></div>
+  <div class="ends"><span>Quiet</span><span>On fire</span></div>
+</div>
+
+<div class="word" id="word" aria-live="polite"></div>
+
+<div class="chrome bottom" id="partyBar">
+  <div class="row">
+    <button class="pill" id="bBeat" aria-pressed="false">▶ Play the Embassy beat</button>
+    <label class="pill" for="file" id="bTrack">♫ Your track</label>
+    <input id="file" type="file" accept="audio/*" hidden>
+    <button class="pill" id="bMic" aria-pressed="false">◉ Mic</button>
+    <button class="pill icon" id="bFull" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+  </div>
+  <div class="status" id="pStatus">Silent demo pulse · press play, drop a track, or use the mic</div>
+</div>
+
+<div class="chrome bottom" id="mapBar" hidden>
+  <div class="row time">
+    <span class="lbl">Time</span>
+    <input type="range" id="hour" min="0" max="24" step="0.25" value="22" aria-label="Time of day">
+    <output id="hourOut" for="hour">22:00 · night</output>
+    <button class="pill" id="bDay" aria-pressed="false">▶ Play</button>
+  </div>
+</div>
+
+<section id="brain" aria-hidden="true" aria-label="Live brain"><div class="bw">
+  <p class="beyebrow">Live brain</p><h2 id="bTitle"></h2><p id="bSub"></p>
+  <div class="bcrowds" id="bCrowds"></div>
+  <div id="brainBody"></div>
+</div></section>
+<aside class="sheet" id="sheet" hidden aria-live="polite">
+  <button class="close" id="sClose" aria-label="Close">×</button>
+  <div class="kicker"><span class="dot" id="sDot"></span><span id="sCat"></span></div>
+  <h2 id="sName"></h2>
+  <p id="sLine"></p>
+  <div class="arch" id="sArch"></div>
+  <div class="heat"><span>Heat now</span><div class="bar"><i id="sBar"></i></div><span id="sPct"></span></div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script type="application/json" id="parisData">{"q":[["Bourse",[[2.34,48.872],[2.3479,48.8707],[2.3543,48.8693],[2.351,48.8634],[2.3303,48.8683],[2.3282,48.8697],[2.3281,48.8699],[2.34,48.872]]],["Temple",[[2.3624,48.8679],[2.3648,48.8664],[2.3667,48.8632],[2.3685,48.8558],[2.3643,48.8564],[2.3616,48.8573],[2.3586,48.8588],[2.3568,48.8601],[2.3534,48.8612],[2.3502,48.862],[2.3542,48.8693],[2.3624,48.8679]]],["Panthéon",[[2.3518,48.8368],[2.3455,48.8376],[2.3365,48.8396],[2.3426,48.8503],[2.3442,48.8538],[2.3445,48.854],[2.3469,48.8533],[2.3502,48.852],[2.3548,48.8508],[2.361,48.8486],[2.366,48.845],[2.3649,48.8444],[2.3618,48.84],[2.3518,48.8368]]],["Luxembourg",[[2.3165,48.8469],[2.319,48.8479],[2.3241,48.8503],[2.327,48.8516],[2.3287,48.852],[2.3316,48.8563],[2.3339,48.8592],[2.3375,48.8585],[2.3406,48.8567],[2.3425,48.8552],[2.3445,48.854],[2.3443,48.8538],[2.3426,48.8503],[2.3365,48.8396],[2.32,48.8451],[2.3165,48.8469]]],["Palais-Bourbon",[[2.3095,48.8458],[2.3073,48.8472],[2.2899,48.8582],[2.2948,48.8619],[2.3002,48.8635],[2.3183,48.8638],[2.3315,48.8597],[2.3338,48.8592],[2.3316,48.8563],[2.3304,48.8544],[2.3293,48.8527],[2.3285,48.8518],[2.3271,48.8516],[2.3193,48.8478],[2.3137,48.8459],[2.3114,48.8452],[2.3095,48.8458]]],["Élysée",[[2.3016,48.8646],[2.2999,48.8651],[2.2988,48.8687],[2.2973,48.8712],[2.2955,48.8733],[2.2946,48.8732],[2.294,48.8737],[2.2944,48.8743],[2.2954,48.8743],[2.2978,48.8777],[2.2976,48.878],[2.298,48.8785],[2.2988,48.8783],[2.309,48.8805],[2.3166,48.8813],[2.3272,48.8835],[2.3268,48.8759],[2.3266,48.8754],[2.327,48.8738],[2.3269,48.8733],[2.3263,48.8726],[2.3265,48.8725],[2.3258,48.8695],[2.3252,48.8694],[2.3253,48.869],[2.3208,48.8631],[2.3183,48.8638],[2.3017,48.8635],[2.3016,48.8646]]],["Opéra",[[2.3396,48.882],[2.3495,48.8838],[2.3499,48.8807],[2.3492,48.8789],[2.349,48.8772],[2.3481,48.8757],[2.3479,48.8739],[2.3479,48.8707],[2.34,48.872],[2.3258,48.8696],[2.3265,48.8725],[2.3263,48.8726],[2.3269,48.8733],[2.327,48.8738],[2.3266,48.8754],[2.3268,48.876],[2.3272,48.8834],[2.3279,48.8836],[2.3295,48.8847],[2.3374,48.8823],[2.3396,48.882]]],["Enclos-St-Laurent",[[2.3688,48.8841],[2.3691,48.8833],[2.3702,48.8826],[2.3703,48.8786],[2.3708,48.8781],[2.3706,48.8776],[2.377,48.8721],[2.3729,48.8706],[2.3642,48.8678],[2.3635,48.8672],[2.3624,48.8679],[2.3543,48.8693],[2.3479,48.8707],[2.3478,48.8739],[2.3482,48.8758],[2.349,48.8773],[2.3493,48.8792],[2.3499,48.8807],[2.3495,48.8838],[2.3592,48.8845],[2.3648,48.8844],[2.3688,48.8841]]],["Popincourt",[[2.3832,48.8671],[2.3838,48.8661],[2.3875,48.8628],[2.3897,48.8584],[2.3922,48.8576],[2.3943,48.8565],[2.3984,48.8513],[2.3992,48.8487],[2.3991,48.8481],[2.3959,48.8484],[2.3843,48.8502],[2.38,48.8505],[2.3715,48.8525],[2.3703,48.8532],[2.3692,48.8531],[2.3667,48.8632],[2.3647,48.8664],[2.3635,48.8673],[2.3642,48.8678],[2.3769,48.8721],[2.3832,48.8671]]],["Gobelins",[[2.342,48.8383],[2.3454,48.8376],[2.3489,48.8371],[2.3519,48.8367],[2.3619,48.84],[2.3649,48.8444],[2.366,48.845],[2.3886,48.8265],[2.3853,48.8253],[2.3788,48.8215],[2.3633,48.8161],[2.3568,48.8164],[2.3544,48.8175],[2.3517,48.818],[2.3468,48.8164],[2.3441,48.8164],[2.3441,48.8176],[2.3446,48.8194],[2.3439,48.8203],[2.3424,48.8215],[2.3415,48.8237],[2.3417,48.8264],[2.3413,48.8314],[2.3411,48.8319],[2.342,48.8383]]],["Observatoire",[[2.3015,48.8254],[2.321,48.8415],[2.3215,48.841],[2.3246,48.8437],[2.3364,48.8397],[2.3421,48.8383],[2.3411,48.832],[2.3415,48.8288],[2.3416,48.8256],[2.3415,48.8233],[2.3425,48.8213],[2.344,48.8201],[2.3446,48.8194],[2.3442,48.8176],[2.3441,48.8165],[2.3357,48.8168],[2.3329,48.8185],[2.3015,48.8254]]],["Vaugirard",[[2.2924,48.8275],[2.277,48.8338],[2.2743,48.8304],[2.275,48.8298],[2.2728,48.829],[2.2706,48.8281],[2.2678,48.8282],[2.2673,48.8311],[2.2706,48.8336],[2.2692,48.8353],[2.2662,48.8347],[2.2641,48.8352],[2.2782,48.849],[2.2876,48.8557],[2.29,48.8583],[2.3093,48.8459],[2.3113,48.8453],[2.3165,48.8468],[2.32,48.8452],[2.3246,48.8436],[2.3216,48.841],[2.3209,48.8416],[2.3015,48.8255],[2.2924,48.8275]]],["Passy",[[2.2801,48.8783],[2.2949,48.8739],[2.2974,48.8712],[2.299,48.8684],[2.2999,48.8653],[2.3016,48.8646],[2.3018,48.8634],[2.2941,48.8617],[2.2889,48.8576],[2.286,48.8543],[2.2774,48.848],[2.264,48.8351],[2.2579,48.8357],[2.2539,48.8393],[2.2548,48.8454],[2.2503,48.8455],[2.2417,48.8483],[2.2273,48.8486],[2.2259,48.8554],[2.2316,48.8665],[2.2393,48.8705],[2.2467,48.8763],[2.2551,48.8742],[2.2582,48.8805],[2.2801,48.8783]]],["Batignolles-Monceau",[[2.28,48.8784],[2.2832,48.8828],[2.2919,48.8884],[2.2977,48.8896],[2.3062,48.8951],[2.3141,48.8982],[2.3219,48.9006],[2.3301,48.9008],[2.3256,48.8876],[2.3272,48.8835],[2.3169,48.8813],[2.3087,48.8804],[2.2981,48.8782],[2.295,48.8739],[2.28,48.8784]]],["Butte-Montmartre",[[2.3704,48.9007],[2.3704,48.8967],[2.3718,48.8954],[2.3703,48.8945],[2.3671,48.8876],[2.3666,48.8866],[2.3647,48.8844],[2.3588,48.8844],[2.3495,48.8837],[2.3397,48.8819],[2.3373,48.8823],[2.3295,48.8844],[2.3279,48.8835],[2.3272,48.8834],[2.3256,48.8876],[2.3302,48.9008],[2.3532,48.9013],[2.3704,48.9007]]],["Buttes-Chaumont",[[2.4087,48.8779],[2.4023,48.876],[2.3953,48.8753],[2.3902,48.8755],[2.3877,48.8745],[2.3865,48.8746],[2.3847,48.8739],[2.3768,48.8722],[2.3704,48.8781],[2.3702,48.8828],[2.3689,48.8833],[2.3687,48.8841],[2.3647,48.8844],[2.3668,48.8867],[2.3683,48.8902],[2.3703,48.8945],[2.3718,48.8955],[2.3703,48.8966],[2.3704,48.9008],[2.3769,48.9003],[2.3885,48.9007],[2.392,48.8998],[2.3938,48.8982],[2.3973,48.8859],[2.4019,48.8818],[2.4066,48.8801],[2.4087,48.8779]]],["Louvre",[[2.3208,48.863],[2.3252,48.8689],[2.3251,48.8694],[2.328,48.8699],[2.3303,48.8683],[2.3509,48.8634],[2.3474,48.8571],[2.3469,48.857],[2.346,48.8554],[2.3445,48.854],[2.3424,48.8552],[2.3405,48.8568],[2.3373,48.8585],[2.3315,48.8597],[2.3208,48.863]]],["Hôtel-de-Ville",[[2.3647,48.846],[2.3609,48.8486],[2.3547,48.8508],[2.3501,48.852],[2.347,48.8533],[2.3446,48.854],[2.346,48.8554],[2.347,48.857],[2.3473,48.8571],[2.3502,48.862],[2.3533,48.8612],[2.3568,48.8602],[2.3586,48.8587],[2.3617,48.8573],[2.3643,48.8564],[2.3684,48.8559],[2.3692,48.8528],[2.3663,48.847],[2.3647,48.846]]],["Reuilly",[[2.4145,48.8468],[2.4125,48.8365],[2.4096,48.8343],[2.4141,48.8337],[2.4221,48.8359],[2.4202,48.8406],[2.4193,48.8421],[2.42,48.8436],[2.4218,48.8445],[2.4245,48.8418],[2.4384,48.8406],[2.4392,48.8445],[2.4409,48.8444],[2.4408,48.846],[2.4466,48.8459],[2.4463,48.8449],[2.4555,48.8441],[2.4633,48.8422],[2.4698,48.8365],[2.4691,48.8341],[2.4652,48.8315],[2.4643,48.8276],[2.466,48.8273],[2.4648,48.823],[2.4626,48.8195],[2.4589,48.8171],[2.4539,48.817],[2.4486,48.8182],[2.4375,48.8184],[2.4373,48.8196],[2.4319,48.8226],[2.4276,48.8242],[2.422,48.8242],[2.4197,48.8241],[2.4173,48.8246],[2.4111,48.825],[2.4067,48.827],[2.4035,48.8293],[2.4011,48.8297],[2.3956,48.828],[2.3907,48.8272],[2.3886,48.8265],[2.3645,48.8461],[2.3664,48.847],[2.3692,48.8531],[2.3704,48.8531],[2.3715,48.8524],[2.3802,48.8504],[2.3845,48.8501],[2.396,48.8483],[2.4145,48.8468]]],["Ménilmontant",[[2.4133,48.8653],[2.4141,48.8591],[2.414,48.8538],[2.4147,48.8526],[2.4153,48.851],[2.4144,48.8468],[2.399,48.8481],[2.3993,48.8488],[2.3984,48.8513],[2.3944,48.8565],[2.3897,48.8585],[2.3874,48.863],[2.3835,48.8662],[2.3832,48.8671],[2.3768,48.8722],[2.385,48.874],[2.3865,48.8747],[2.3879,48.8745],[2.3904,48.8755],[2.3953,48.8752],[2.4022,48.876],[2.4086,48.8779],[2.411,48.8743],[2.4134,48.8711],[2.4133,48.8653]]]],"p":[],"m":[]}</script>
+<script type="application/json" id="milanoData">{"q":[["Sacco",[[9.1223,45.5154],[9.1213,45.515],[9.1151,45.518],[9.108,45.5219],[9.1095,45.5221],[9.109,45.5233],[9.1093,45.5234],[9.1097,45.5228],[9.1109,45.5221],[9.1119,45.5211],[9.1133,45.5201],[9.1172,45.5194],[9.1186,45.5183],[9.1188,45.5184],[9.1181,45.5192],[9.118,45.5209],[9.1201,45.5211],[9.1206,45.5209],[9.1207,45.52],[9.1227,45.5202],[9.1228,45.5198],[9.124,45.52],[9.1237,45.5204],[9.1242,45.5212],[9.1242,45.5221],[9.1292,45.5223],[9.1288,45.5234],[9.1288,45.5242],[9.129,45.5244],[9.1303,45.5231],[9.1304,45.5222],[9.1361,45.5236],[9.1362,45.5231],[9.1356,45.523],[9.1358,45.5223],[9.1347,45.5222],[9.1348,45.5219],[9.127,45.5181],[9.1235,45.5159],[9.1223,45.5154]]],["Comasina",[[9.1692,45.5233],[9.1684,45.5217],[9.1666,45.5234],[9.152,45.5205],[9.1515,45.5224],[9.1521,45.5225],[9.1518,45.5236],[9.153,45.5237],[9.1527,45.5247],[9.1531,45.5248],[9.153,45.5251],[9.154,45.5252],[9.1541,45.5249],[9.1555,45.5251],[9.1554,45.5256],[9.1568,45.5257],[9.1566,45.5264],[9.156,45.5281],[9.1572,45.5283],[9.1569,45.5294],[9.1573,45.5295],[9.1571,45.5303],[9.1581,45.5305],[9.1578,45.5317],[9.1589,45.5321],[9.1588,45.5328],[9.1616,45.5332],[9.1641,45.527],[9.1656,45.5277],[9.1699,45.5245],[9.1692,45.5233]]],["Stephenson",[[9.1297,45.5093],[9.1305,45.5072],[9.1236,45.5086],[9.1169,45.5111],[9.1174,45.5112],[9.1174,45.5114],[9.1164,45.5115],[9.114,45.5122],[9.1134,45.513],[9.1132,45.5146],[9.1213,45.515],[9.1239,45.5135],[9.1297,45.5093]]],["Qt 8",[[9.144,45.4841],[9.1435,45.4826],[9.1428,45.4827],[9.1426,45.4825],[9.1435,45.4818],[9.1433,45.4784],[9.1411,45.4798],[9.1408,45.4808],[9.1398,45.4817],[9.1318,45.4836],[9.1306,45.484],[9.1303,45.4921],[9.1305,45.4945],[9.1359,45.4921],[9.1371,45.4914],[9.1366,45.4912],[9.1381,45.4905],[9.1393,45.4893],[9.1451,45.485],[9.144,45.4841]]],["Ortomercato",[[9.2377,45.4552],[9.2372,45.4502],[9.2366,45.4487],[9.2357,45.4476],[9.2336,45.4464],[9.2326,45.4461],[9.2313,45.4465],[9.2298,45.4474],[9.2297,45.4459],[9.2245,45.4457],[9.2244,45.45],[9.2243,45.459],[9.2339,45.459],[9.235,45.4589],[9.2367,45.4581],[9.2374,45.4572],[9.2378,45.4571],[9.2377,45.4552]]],["Maggiore - Musocco",[[9.131,45.504],[9.1305,45.4945],[9.1211,45.4983],[9.1204,45.5006],[9.1207,45.5007],[9.0992,45.5058],[9.0975,45.5099],[9.0969,45.5119],[9.0958,45.5129],[9.0954,45.5139],[9.1132,45.5146],[9.1134,45.513],[9.114,45.5122],[9.1164,45.5115],[9.1174,45.5114],[9.1174,45.5112],[9.1169,45.5111],[9.1236,45.5086],[9.1305,45.5072],[9.131,45.504]]],["Parco Lambro - Cimiano",[[9.2691,45.5097],[9.2691,45.5081],[9.2718,45.5084],[9.2718,45.5063],[9.2722,45.5059],[9.2751,45.5056],[9.2759,45.5049],[9.2784,45.5045],[9.2779,45.5027],[9.2761,45.5028],[9.2759,45.5016],[9.2742,45.5015],[9.2742,45.5011],[9.2717,45.5011],[9.2727,45.5049],[9.2725,45.505],[9.2688,45.5051],[9.2683,45.505],[9.2678,45.5046],[9.2665,45.5045],[9.2614,45.5037],[9.2616,45.5029],[9.2616,45.5018],[9.2605,45.4996],[9.2606,45.4986],[9.2614,45.4973],[9.2624,45.4943],[9.2619,45.4942],[9.2614,45.4897],[9.2586,45.489],[9.2589,45.4869],[9.2408,45.4855],[9.2367,45.4855],[9.2308,45.4918],[9.2318,45.4922],[9.2344,45.494],[9.2564,45.5108],[9.2623,45.512],[9.2674,45.5117],[9.2676,45.5117],[9.2675,45.5098],[9.2691,45.5097]]],["Gallaratese",[[9.1008,45.4965],[9.0997,45.4963],[9.1001,45.4957],[9.0992,45.4955],[9.0967,45.4958],[9.0959,45.4963],[9.0948,45.4989],[9.0945,45.4988],[9.0923,45.4976],[9.0917,45.4982],[9.0913,45.4979],[9.0901,45.498],[9.0904,45.4984],[9.0899,45.4989],[9.0906,45.4991],[9.0907,45.4993],[9.0902,45.4997],[9.0916,45.5033],[9.092,45.5064],[9.0929,45.5057],[9.0945,45.5052],[9.0956,45.5067],[9.1207,45.5007],[9.1204,45.5006],[9.1211,45.4983],[9.1229,45.4976],[9.1305,45.4945],[9.1303,45.4921],[9.1306,45.484],[9.125,45.4853],[9.1184,45.4842],[9.1189,45.486],[9.1185,45.4872],[9.1129,45.4903],[9.1127,45.49],[9.1115,45.4903],[9.1094,45.4896],[9.1085,45.4912],[9.107,45.491],[9.1076,45.4897],[9.1066,45.4895],[9.1057,45.4916],[9.1076,45.4918],[9.1069,45.4932],[9.106,45.4939],[9.1025,45.4955],[9.1008,45.4965]]],["S. Siro",[[9.1421,45.4777],[9.1389,45.4756],[9.139,45.4753],[9.1381,45.4753],[9.138,45.4746],[9.1374,45.4747],[9.1276,45.4683],[9.1246,45.4692],[9.1154,45.4746],[9.1118,45.4757],[9.1092,45.4879],[9.11,45.4884],[9.1094,45.4896],[9.1115,45.4903],[9.1127,45.49],[9.1129,45.4903],[9.1179,45.4876],[9.1185,45.4872],[9.1189,45.4866],[9.1189,45.486],[9.1184,45.4842],[9.125,45.4853],[9.1398,45.4817],[9.1408,45.4808],[9.1411,45.4798],[9.1433,45.4784],[9.1421,45.4777]]],["Ghisolfa",[[9.1727,45.4868],[9.1567,45.4872],[9.1519,45.4894],[9.1575,45.4931],[9.1624,45.4962],[9.1639,45.4956],[9.166,45.4941],[9.17,45.4911],[9.1722,45.4902],[9.1734,45.4899],[9.1746,45.4884],[9.174,45.4882],[9.175,45.4867],[9.1727,45.4868]]],["Baggio",[[9.0838,45.4508],[9.0834,45.4505],[9.0831,45.4507],[9.0812,45.4498],[9.0797,45.4504],[9.0787,45.4517],[9.0782,45.4517],[9.077,45.4506],[9.0782,45.4488],[9.077,45.4487],[9.0758,45.4489],[9.0777,45.4552],[9.0779,45.4567],[9.0729,45.4563],[9.0749,45.4567],[9.0751,45.4572],[9.0748,45.4583],[9.075,45.4584],[9.0741,45.4593],[9.0725,45.4604],[9.072,45.4617],[9.0707,45.4622],[9.0701,45.4631],[9.0704,45.4636],[9.0696,45.4642],[9.0701,45.4642],[9.0712,45.4638],[9.0742,45.4622],[9.0756,45.4626],[9.076,45.463],[9.0765,45.463],[9.0768,45.465],[9.0774,45.4648],[9.0775,45.4652],[9.0803,45.4659],[9.0817,45.4662],[9.0825,45.4661],[9.0853,45.4669],[9.0845,45.4678],[9.0817,45.4692],[9.0862,45.4696],[9.0925,45.4705],[9.0931,45.4702],[9.0935,45.4687],[9.0943,45.4674],[9.0946,45.4674],[9.0963,45.4647],[9.0965,45.4648],[9.0972,45.4641],[9.0979,45.4622],[9.0964,45.4618],[9.0973,45.4596],[9.0986,45.4576],[9.0978,45.4574],[9.101,45.4541],[9.1017,45.4525],[9.1025,45.452],[9.1034,45.4519],[9.1013,45.4511],[9.0991,45.4509],[9.0999,45.4486],[9.1014,45.4463],[9.0994,45.4463],[9.0983,45.4471],[9.0972,45.4483],[9.0964,45.448],[9.0958,45.4483],[9.096,45.4485],[9.0953,45.4498],[9.0935,45.4518],[9.0932,45.4517],[9.0897,45.4525],[9.0891,45.4524],[9.0881,45.4527],[9.0838,45.4508]]],["Quarto Cagnino",[[9.1173,45.4705],[9.1112,45.4691],[9.1068,45.4683],[9.1059,45.4704],[9.1043,45.4701],[9.1038,45.4704],[9.1028,45.4705],[9.102,45.4698],[9.0988,45.4725],[9.1015,45.4735],[9.1031,45.4735],[9.1005,45.4767],[9.1025,45.4776],[9.1033,45.4788],[9.1073,45.4772],[9.1154,45.4746],[9.1193,45.4722],[9.1173,45.4705]]],["Lorenteggio",[[9.136,45.4491],[9.1361,45.449],[9.1246,45.4453],[9.1192,45.4439],[9.1158,45.4426],[9.1155,45.4431],[9.1139,45.4427],[9.1125,45.4452],[9.1134,45.4454],[9.1132,45.4454],[9.1131,45.4456],[9.1127,45.4455],[9.1119,45.4474],[9.1117,45.4474],[9.1108,45.45],[9.1102,45.45],[9.11,45.4504],[9.1084,45.4498],[9.1071,45.4497],[9.1073,45.4493],[9.1068,45.4485],[9.1054,45.448],[9.1058,45.4475],[9.104,45.4472],[9.1033,45.4469],[9.1034,45.4466],[9.1036,45.4464],[9.1026,45.4465],[9.1012,45.4478],[9.1004,45.4479],[9.0991,45.4509],[9.1013,45.4511],[9.1058,45.4531],[9.1152,45.455],[9.13,45.4589],[9.136,45.4491]]],["Giambellino",[[9.1553,45.4479],[9.1553,45.4474],[9.1532,45.4474],[9.1395,45.4442],[9.1192,45.4385],[9.1172,45.4403],[9.1158,45.4426],[9.1192,45.4439],[9.1246,45.4453],[9.1323,45.4478],[9.153,45.4545],[9.1537,45.4533],[9.1548,45.4536],[9.1556,45.4521],[9.1545,45.4518],[9.1565,45.4481],[9.1553,45.4479]]],["S. Cristoforo",[[9.1729,45.4412],[9.1726,45.4388],[9.1715,45.437],[9.1545,45.4364],[9.1546,45.4371],[9.1481,45.4421],[9.1459,45.4457],[9.1532,45.4474],[9.1543,45.4475],[9.1561,45.4473],[9.1577,45.4467],[9.161,45.444],[9.163,45.4431],[9.1647,45.4428],[9.173,45.4423],[9.1729,45.4412]]],["Ronchetto Sul Naviglio",[[9.1546,45.4371],[9.1545,45.4364],[9.1471,45.4361],[9.146,45.435],[9.1428,45.4328],[9.1423,45.4319],[9.1417,45.4318],[9.1419,45.4314],[9.1394,45.4277],[9.1373,45.4293],[9.136,45.4314],[9.1343,45.4322],[9.1318,45.4336],[9.1301,45.4355],[9.1268,45.4367],[9.1238,45.4349],[9.1261,45.4308],[9.126,45.4303],[9.1216,45.434],[9.1224,45.4346],[9.1211,45.4368],[9.1207,45.4367],[9.1192,45.4385],[9.1385,45.4439],[9.1459,45.4457],[9.1481,45.4421],[9.1546,45.4371]]],["Tibaldi",[[9.1715,45.437],[9.1726,45.4388],[9.1728,45.4397],[9.173,45.4423],[9.1802,45.4421],[9.1816,45.4422],[9.1881,45.4441],[9.1882,45.4412],[9.1881,45.4367],[9.1715,45.437]]],["Cascina Triulza - Expo",[[9.1132,45.5146],[9.0954,45.5139],[9.0954,45.5155],[9.0949,45.5156],[9.0935,45.5187],[9.0933,45.5188],[9.0935,45.519],[9.0937,45.519],[9.093,45.5198],[9.0957,45.5211],[9.0947,45.5221],[9.0967,45.5233],[9.0939,45.5248],[9.0933,45.5255],[9.0933,45.5267],[9.0945,45.5276],[9.0933,45.5281],[9.0936,45.5288],[9.0958,45.5286],[9.0994,45.5314],[9.0997,45.5305],[9.1014,45.5311],[9.102,45.5303],[9.1009,45.5293],[9.1014,45.5286],[9.1011,45.5284],[9.0989,45.5292],[9.0985,45.5284],[9.0979,45.5286],[9.097,45.5285],[9.099,45.5265],[9.0972,45.5261],[9.0983,45.5251],[9.1011,45.5255],[9.1017,45.5244],[9.1022,45.5241],[9.1032,45.5221],[9.1034,45.5199],[9.1045,45.5201],[9.1039,45.5207],[9.107,45.5224],[9.1075,45.5219],[9.108,45.5219],[9.1151,45.518],[9.1213,45.515],[9.1132,45.5146]]],["Quarto Oggiaro",[[9.1523,45.511],[9.1537,45.5095],[9.151,45.5088],[9.1472,45.5064],[9.1453,45.5054],[9.1428,45.5049],[9.1406,45.5049],[9.1305,45.5072],[9.1301,45.5087],[9.1291,45.5098],[9.1213,45.515],[9.1216,45.5151],[9.1235,45.5159],[9.127,45.5181],[9.1348,45.5219],[9.1351,45.5203],[9.1371,45.5205],[9.1372,45.5193],[9.142,45.5199],[9.1417,45.5212],[9.1432,45.5214],[9.1523,45.511]]],["Affori",[[9.1824,45.5067],[9.1841,45.505],[9.1588,45.5089],[9.1595,45.5102],[9.1662,45.5179],[9.1672,45.5196],[9.1699,45.5245],[9.1772,45.5192],[9.1783,45.5178],[9.1813,45.5083],[9.1824,45.5067]]],["Padova",[[9.2564,45.5108],[9.2344,45.494],[9.2312,45.4919],[9.2308,45.4918],[9.2286,45.4942],[9.2273,45.4951],[9.2207,45.4977],[9.2187,45.499],[9.2189,45.4991],[9.218,45.4998],[9.2175,45.5003],[9.2179,45.5011],[9.2186,45.5019],[9.2198,45.5027],[9.2243,45.5034],[9.2256,45.5033],[9.2282,45.5027],[9.2378,45.5042],[9.249,45.5095],[9.2545,45.5107],[9.2547,45.5106],[9.2564,45.5108]]],["Ex Om - Morivione",[[9.2008,45.4364],[9.2009,45.4354],[9.2006,45.4354],[9.1999,45.4355],[9.1993,45.4359],[9.1985,45.4367],[9.1981,45.4365],[9.1881,45.4367],[9.1881,45.439],[9.1881,45.4441],[9.191,45.4444],[9.1987,45.4446],[9.2,45.4403],[9.2008,45.4364]]],["Adriano",[[9.2555,45.5192],[9.2555,45.5182],[9.2572,45.5176],[9.2577,45.5177],[9.2578,45.5176],[9.2591,45.5182],[9.2587,45.5186],[9.2591,45.5195],[9.2596,45.5194],[9.2595,45.5184],[9.26,45.5184],[9.2609,45.5192],[9.2613,45.5191],[9.2612,45.5183],[9.2614,45.5183],[9.2614,45.518],[9.2623,45.5178],[9.2619,45.5167],[9.2628,45.5165],[9.2623,45.5151],[9.2626,45.515],[9.2625,45.5147],[9.2644,45.5145],[9.2652,45.5152],[9.2688,45.5149],[9.2688,45.5161],[9.2691,45.5161],[9.2686,45.5116],[9.2623,45.512],[9.2564,45.5108],[9.2547,45.5106],[9.2545,45.5107],[9.249,45.5095],[9.2382,45.5044],[9.2339,45.514],[9.2318,45.5138],[9.2317,45.5142],[9.2369,45.5151],[9.2363,45.5168],[9.2383,45.5172],[9.238,45.518],[9.2413,45.5186],[9.2444,45.5183],[9.245,45.5184],[9.2452,45.5177],[9.25,45.5193],[9.2501,45.519],[9.2557,45.5198],[9.2555,45.5192]]],["Farini",[[9.1831,45.4934],[9.1815,45.4897],[9.1828,45.4877],[9.1826,45.4861],[9.1795,45.4885],[9.1782,45.4891],[9.1763,45.4896],[9.1722,45.4902],[9.1708,45.4907],[9.1687,45.4919],[9.166,45.4941],[9.1639,45.4956],[9.1624,45.4962],[9.1644,45.4976],[9.1658,45.4978],[9.1669,45.4977],[9.1709,45.4959],[9.1845,45.4967],[9.1831,45.4934]]],["Umbria - Molise",[[9.2244,45.45],[9.2245,45.4457],[9.213,45.4451],[9.2104,45.4467],[9.2161,45.4534],[9.2174,45.4563],[9.2177,45.4599],[9.2243,45.46],[9.2244,45.45]]],["Triulzo Superiore",[[9.264,45.4315],[9.2606,45.4298],[9.2597,45.4296],[9.2589,45.4288],[9.2544,45.4263],[9.2538,45.4257],[9.2522,45.425],[9.2544,45.4232],[9.2546,45.4229],[9.2543,45.4228],[9.2511,45.4218],[9.2488,45.4228],[9.2472,45.4227],[9.2459,45.4222],[9.2427,45.4205],[9.2406,45.4189],[9.2393,45.4195],[9.2399,45.4218],[9.2408,45.4263],[9.2408,45.4278],[9.2397,45.4323],[9.2465,45.4292],[9.2482,45.4282],[9.2521,45.4306],[9.2533,45.4317],[9.2547,45.4332],[9.2557,45.4348],[9.2604,45.4333],[9.2641,45.4318],[9.264,45.4315]]],["Corsica",[[9.2382,45.4675],[9.2378,45.4571],[9.2374,45.4572],[9.2367,45.4581],[9.235,45.4589],[9.2339,45.459],[9.2243,45.459],[9.2242,45.4653],[9.2241,45.4674],[9.2328,45.4674],[9.2364,45.4689],[9.2383,45.469],[9.2382,45.4675]]],["Citta' Studi",[[9.2348,45.4683],[9.2328,45.4674],[9.2241,45.4674],[9.2239,45.4836],[9.2239,45.4854],[9.2367,45.4855],[9.2376,45.4843],[9.2384,45.4829],[9.2388,45.4814],[9.239,45.4781],[9.2383,45.469],[9.2364,45.4689],[9.2348,45.4683]]],["Selinunte",[[9.1455,45.469],[9.1464,45.4663],[9.1418,45.4667],[9.1364,45.4668],[9.1302,45.4675],[9.1276,45.4683],[9.1306,45.4702],[9.1374,45.4747],[9.138,45.4746],[9.1381,45.4753],[9.139,45.4753],[9.1389,45.4756],[9.1433,45.4784],[9.1432,45.4765],[9.1455,45.469]]],["Parco Monlue' - Ponte Lambro",[[9.2669,45.4437],[9.2666,45.4413],[9.267,45.4396],[9.2675,45.4389],[9.2672,45.4383],[9.2672,45.4369],[9.2663,45.4366],[9.2665,45.4352],[9.2669,45.4344],[9.2657,45.4338],[9.2646,45.4325],[9.2643,45.4318],[9.2604,45.4333],[9.2557,45.4348],[9.257,45.4382],[9.259,45.4454],[9.2592,45.4476],[9.2584,45.4496],[9.2533,45.4556],[9.2523,45.4573],[9.2516,45.4613],[9.2727,45.4611],[9.2732,45.46],[9.2705,45.4599],[9.2708,45.4587],[9.2704,45.4582],[9.2697,45.4581],[9.2698,45.4575],[9.2649,45.4568],[9.265,45.4551],[9.2644,45.4551],[9.2641,45.4546],[9.265,45.4523],[9.2655,45.4518],[9.2656,45.4514],[9.2651,45.4513],[9.2654,45.4509],[9.2656,45.4506],[9.2662,45.4507],[9.2667,45.4505],[9.2665,45.4502],[9.2677,45.4491],[9.2675,45.448],[9.2669,45.4466],[9.2671,45.4453],[9.2669,45.4437]]],["Niguarda - Ca' Granda",[[9.2142,45.5289],[9.1993,45.5027],[9.1852,45.5049],[9.1851,45.5067],[9.1824,45.5074],[9.1822,45.5077],[9.1829,45.5117],[9.1845,45.5124],[9.185,45.5123],[9.1849,45.5131],[9.184,45.514],[9.1831,45.5157],[9.1841,45.5159],[9.1852,45.5165],[9.1863,45.5168],[9.1848,45.5199],[9.1852,45.52],[9.1843,45.5221],[9.1853,45.522],[9.1876,45.5226],[9.1875,45.5228],[9.1895,45.5232],[9.189,45.5248],[9.1901,45.5256],[9.1974,45.5256],[9.2001,45.5249],[9.2015,45.5248],[9.2026,45.5251],[9.2007,45.5278],[9.2003,45.5291],[9.2015,45.5292],[9.2018,45.528],[9.2024,45.5281],[9.2024,45.5284],[9.2033,45.5285],[9.2034,45.5283],[9.2061,45.5287],[9.2065,45.5273],[9.21,45.5277],[9.21,45.5275],[9.2117,45.5276],[9.2123,45.5286],[9.2122,45.5295],[9.2136,45.5296],[9.2136,45.5291],[9.2142,45.5289]]],["Stadera",[[9.1941,45.4272],[9.1942,45.4249],[9.1914,45.4248],[9.1911,45.4246],[9.1904,45.4251],[9.1895,45.4245],[9.1883,45.4257],[9.1862,45.4245],[9.1846,45.4258],[9.1838,45.4254],[9.1829,45.4263],[9.1808,45.4249],[9.181,45.4247],[9.181,45.4217],[9.1789,45.4217],[9.1783,45.4221],[9.1775,45.4221],[9.1774,45.4215],[9.1752,45.4215],[9.1744,45.4214],[9.1737,45.4228],[9.1711,45.4227],[9.1708,45.4225],[9.17,45.4195],[9.1692,45.4195],[9.1666,45.4199],[9.1679,45.422],[9.1662,45.4226],[9.1638,45.4245],[9.1615,45.4252],[9.1626,45.4272],[9.1643,45.4292],[9.169,45.4328],[9.1703,45.4345],[9.1715,45.437],[9.1898,45.4366],[9.1908,45.4358],[9.1919,45.4346],[9.1951,45.4297],[9.1963,45.4272],[9.1941,45.4272]]],["Guastalla",[[9.2069,45.4713],[9.2081,45.4599],[9.2062,45.4575],[9.2029,45.4513],[9.1937,45.4569],[9.2001,45.4635],[9.2008,45.4651],[9.2009,45.4663],[9.2001,45.4675],[9.1984,45.4693],[9.1953,45.4717],[9.1958,45.4722],[9.1999,45.4724],[9.2028,45.4712],[9.2056,45.4739],[9.2067,45.4733],[9.2069,45.4713]]],["Brera",[[9.198,45.4759],[9.1953,45.4717],[9.1955,45.4716],[9.1884,45.4649],[9.1871,45.4649],[9.1865,45.4645],[9.1831,45.4672],[9.1833,45.4673],[9.1828,45.4677],[9.1825,45.4677],[9.1816,45.4684],[9.1821,45.4689],[9.1822,45.4695],[9.1817,45.4705],[9.1799,45.4719],[9.1822,45.4732],[9.1816,45.4769],[9.1828,45.4806],[9.1822,45.4813],[9.1826,45.4815],[9.1873,45.4803],[9.1908,45.48],[9.1926,45.4796],[9.1925,45.4791],[9.1947,45.4788],[9.1988,45.477],[9.198,45.4759]]],["Duomo",[[9.1816,45.4684],[9.1825,45.4677],[9.1828,45.4677],[9.1833,45.4673],[9.1831,45.4672],[9.1865,45.4645],[9.1871,45.4649],[9.1884,45.4649],[9.1955,45.4716],[9.1994,45.4683],[9.2009,45.4663],[9.2007,45.4648],[9.2001,45.4635],[9.1937,45.4569],[9.1913,45.4566],[9.1877,45.4554],[9.1846,45.4559],[9.1813,45.4567],[9.1785,45.4579],[9.1782,45.4581],[9.1785,45.4584],[9.1779,45.4582],[9.1736,45.461],[9.1771,45.467],[9.1778,45.4668],[9.1782,45.4673],[9.1757,45.4691],[9.1799,45.4719],[9.182,45.4702],[9.1822,45.4691],[9.1816,45.4684]]],["Scalo Romana",[[9.2169,45.4366],[9.2172,45.4362],[9.2176,45.4363],[9.2181,45.4351],[9.2205,45.433],[9.2224,45.4318],[9.2245,45.431],[9.2237,45.4305],[9.2247,45.4299],[9.2225,45.4292],[9.2223,45.4294],[9.2215,45.4296],[9.219,45.4316],[9.2177,45.4309],[9.2175,45.4312],[9.2157,45.4317],[9.2152,45.4328],[9.2089,45.4314],[9.2081,45.4325],[9.2066,45.433],[9.2064,45.4359],[9.2046,45.4358],[9.2009,45.4354],[9.2,45.4403],[9.1987,45.4446],[9.2048,45.4448],[9.2046,45.4461],[9.211,45.4464],[9.213,45.4451],[9.2119,45.4442],[9.2135,45.4412],[9.2169,45.4366]]],["Magenta - S. Vittore",[[9.1782,45.4673],[9.1778,45.4668],[9.1771,45.467],[9.1736,45.461],[9.1779,45.4582],[9.1786,45.4583],[9.1738,45.4552],[9.1731,45.4556],[9.1721,45.4549],[9.1677,45.4578],[9.1641,45.4601],[9.1638,45.4606],[9.1668,45.4708],[9.1665,45.471],[9.1702,45.4733],[9.1715,45.4724],[9.1724,45.472],[9.1731,45.471],[9.1745,45.4703],[9.1751,45.4696],[9.1782,45.4673]]],["Bovisasca",[[9.168,45.5221],[9.1684,45.5217],[9.1665,45.5183],[9.1595,45.5102],[9.1588,45.5089],[9.1549,45.5095],[9.1537,45.5095],[9.1434,45.5212],[9.1439,45.5212],[9.144,45.5209],[9.1445,45.5209],[9.1442,45.522],[9.1456,45.5222],[9.1459,45.5207],[9.1488,45.5212],[9.1492,45.5202],[9.1485,45.5201],[9.1487,45.5196],[9.148,45.5195],[9.1486,45.518],[9.15,45.5181],[9.1504,45.5174],[9.1517,45.5177],[9.1519,45.5174],[9.1542,45.5179],[9.1518,45.5196],[9.1513,45.5205],[9.1666,45.5234],[9.168,45.5221]]],["Lodi - Corvetto",[[9.2353,45.4464],[9.2351,45.445],[9.2354,45.4435],[9.2397,45.4323],[9.2408,45.4278],[9.2406,45.4248],[9.2393,45.4195],[9.235,45.4219],[9.2292,45.4267],[9.2265,45.4297],[9.2245,45.431],[9.2224,45.4318],[9.2205,45.433],[9.2181,45.4351],[9.2176,45.4363],[9.2172,45.4362],[9.2155,45.4384],[9.2135,45.4412],[9.2126,45.4427],[9.2119,45.4442],[9.213,45.4451],[9.2297,45.4459],[9.2298,45.4474],[9.2313,45.4465],[9.2326,45.4461],[9.2346,45.4469],[9.2361,45.4481],[9.2353,45.4464]]],["Lambrate",[[9.2589,45.4869],[9.2593,45.4838],[9.2597,45.4836],[9.2652,45.4835],[9.265,45.4786],[9.2618,45.4784],[9.2621,45.4759],[9.2606,45.4759],[9.2608,45.4732],[9.2471,45.4708],[9.2472,45.4706],[9.2405,45.469],[9.2399,45.4691],[9.2382,45.4675],[9.2383,45.4682],[9.239,45.4781],[9.2388,45.4814],[9.2382,45.4833],[9.2367,45.4855],[9.2408,45.4855],[9.2589,45.4869]]],["Barona",[[9.1626,45.4272],[9.1615,45.4252],[9.1605,45.4256],[9.1601,45.4261],[9.1602,45.4266],[9.1592,45.4271],[9.1584,45.4243],[9.1574,45.4227],[9.1562,45.4234],[9.1566,45.424],[9.1531,45.4252],[9.1512,45.4272],[9.1515,45.4276],[9.1504,45.4281],[9.1503,45.4286],[9.1411,45.4303],[9.1419,45.4314],[9.1417,45.4318],[9.1423,45.4319],[9.1428,45.4328],[9.146,45.435],[9.1471,45.4361],[9.1715,45.437],[9.1703,45.4345],[9.169,45.4328],[9.1643,45.4292],[9.1626,45.4272]]],["Bruzzano",[[9.1797,45.5239],[9.1811,45.5208],[9.1786,45.5207],[9.1781,45.52],[9.1784,45.5184],[9.178,45.5183],[9.1772,45.5192],[9.1739,45.5214],[9.1656,45.5277],[9.1641,45.527],[9.1613,45.5339],[9.1646,45.5343],[9.1646,45.5344],[9.1661,45.5346],[9.166,45.5351],[9.1676,45.5353],[9.1677,45.5349],[9.1691,45.535],[9.1692,45.5346],[9.1712,45.5348],[9.1713,45.5344],[9.1724,45.5345],[9.1724,45.5343],[9.1746,45.5344],[9.1744,45.5353],[9.176,45.5353],[9.1761,45.5347],[9.178,45.5348],[9.1784,45.5341],[9.1787,45.5309],[9.1793,45.5296],[9.1786,45.5275],[9.1798,45.5276],[9.1812,45.5271],[9.1814,45.5244],[9.181,45.5241],[9.1797,45.5239]]],["Trenno",[[9.1063,45.4902],[9.1066,45.4895],[9.1033,45.4887],[9.1035,45.4881],[9.1018,45.4878],[9.1003,45.4872],[9.0999,45.4895],[9.0983,45.4905],[9.0982,45.4918],[9.099,45.4919],[9.0988,45.4925],[9.098,45.4926],[9.0977,45.4931],[9.0975,45.493],[9.0971,45.4957],[9.0992,45.4955],[9.1001,45.4957],[9.0997,45.4963],[9.1008,45.4965],[9.1025,45.4955],[9.106,45.4939],[9.1069,45.4932],[9.1076,45.4918],[9.1057,45.4916],[9.1063,45.4902]]],["Gratosoglio - Ticinello",[[9.1666,45.4199],[9.1692,45.4195],[9.17,45.4195],[9.1708,45.4225],[9.1711,45.4227],[9.1737,45.4228],[9.1744,45.4214],[9.1752,45.4215],[9.1774,45.4215],[9.1775,45.4221],[9.1783,45.4221],[9.1789,45.4217],[9.181,45.4217],[9.181,45.4208],[9.1808,45.4204],[9.1826,45.4195],[9.182,45.4177],[9.1823,45.4175],[9.182,45.4173],[9.1825,45.4145],[9.1823,45.4141],[9.1829,45.4101],[9.1839,45.4076],[9.1824,45.4075],[9.1826,45.4066],[9.1804,45.4064],[9.1804,45.4049],[9.1766,45.4054],[9.1765,45.4059],[9.1753,45.406],[9.1756,45.4041],[9.1748,45.4021],[9.1743,45.4001],[9.1709,45.4001],[9.1711,45.4022],[9.1704,45.4021],[9.1684,45.4015],[9.1678,45.4006],[9.1669,45.4002],[9.167,45.3998],[9.1656,45.3998],[9.1667,45.4015],[9.1663,45.4017],[9.166,45.4024],[9.1647,45.4029],[9.1645,45.4028],[9.1644,45.4024],[9.1633,45.4027],[9.1585,45.4019],[9.1589,45.4011],[9.1588,45.4009],[9.1572,45.4005],[9.1562,45.4009],[9.1583,45.4023],[9.1572,45.4034],[9.1596,45.4074],[9.1593,45.4075],[9.1666,45.4199]]],["Figino",[[9.076,45.495],[9.0763,45.4942],[9.0774,45.4945],[9.0779,45.4941],[9.0802,45.4948],[9.0837,45.4897],[9.0855,45.4882],[9.084,45.487],[9.0841,45.4842],[9.0764,45.4871],[9.0766,45.4861],[9.0742,45.4857],[9.0739,45.4864],[9.0725,45.4864],[9.0725,45.4853],[9.0701,45.4851],[9.0693,45.4853],[9.0689,45.4852],[9.0676,45.4872],[9.0669,45.49],[9.0671,45.4973],[9.075,45.4971],[9.075,45.496],[9.076,45.495]]],["Quinto Romano",[[9.0841,45.4842],[9.0871,45.4831],[9.0977,45.4805],[9.1033,45.4788],[9.1025,45.4776],[9.0981,45.4757],[9.0939,45.4752],[9.0943,45.4747],[9.0931,45.4742],[9.0946,45.473],[9.0933,45.4724],[9.0915,45.4728],[9.0908,45.4726],[9.0914,45.4716],[9.0912,45.4715],[9.0902,45.4718],[9.0894,45.4724],[9.089,45.4733],[9.088,45.4731],[9.0875,45.4741],[9.0842,45.4735],[9.084,45.4746],[9.0833,45.4742],[9.084,45.4757],[9.0815,45.4779],[9.0799,45.4773],[9.0787,45.4775],[9.0786,45.4782],[9.0757,45.4779],[9.073,45.4808],[9.0754,45.4814],[9.0781,45.4818],[9.0773,45.4842],[9.0791,45.4845],[9.0793,45.4841],[9.0806,45.4842],[9.0806,45.4844],[9.0832,45.4845],[9.0841,45.4842]]],["Parco Agricolo Sud",[[9.0463,45.4632],[9.0472,45.4621],[9.0502,45.4635],[9.052,45.4612],[9.0527,45.4614],[9.054,45.4607],[9.0551,45.4609],[9.0552,45.4607],[9.0563,45.4608],[9.0587,45.4616],[9.0584,45.4621],[9.0619,45.4621],[9.0668,45.4631],[9.0671,45.4623],[9.0677,45.4622],[9.0677,45.4614],[9.07,45.4604],[9.0702,45.4595],[9.0701,45.4587],[9.0704,45.4582],[9.0708,45.458],[9.072,45.458],[9.0728,45.4574],[9.0729,45.4563],[9.0779,45.4567],[9.0777,45.4552],[9.0772,45.4553],[9.077,45.4545],[9.0749,45.4534],[9.0735,45.4541],[9.0723,45.4535],[9.0662,45.4518],[9.0678,45.4497],[9.067,45.4494],[9.0669,45.4491],[9.0688,45.4469],[9.0758,45.4489],[9.077,45.4487],[9.0782,45.4488],[9.0768,45.4476],[9.0768,45.4473],[9.0773,45.4463],[9.0781,45.4458],[9.078,45.4452],[9.0784,45.4449],[9.0781,45.4444],[9.0789,45.4444],[9.0788,45.4441],[9.0781,45.4439],[9.0789,45.4435],[9.0785,45.4431],[9.0758,45.4418],[9.0773,45.4399],[9.0798,45.4376],[9.0776,45.4366],[9.0763,45.4353],[9.0747,45.4341],[9.0731,45.4333],[9.0709,45.4339],[9.0696,45.433],[9.0667,45.4351],[9.0648,45.4325],[9.0639,45.4332],[9.0643,45.4339],[9.0636,45.4348],[9.0614,45.4337],[9.0615,45.4342],[9.0611,45.4343],[9.0596,45.4363],[9.058,45.4377],[9.0565,45.4374],[9.0555,45.4394],[9.0545,45.4392],[9.0553,45.4418],[9.0544,45.4442],[9.0419,45.4457],[9.0409,45.4468],[9.0442,45.448],[9.0442,45.4482],[9.0496,45.4504],[9.0505,45.4505],[9.0498,45.4515],[9.0503,45.4516],[9.0486,45.4542],[9.0496,45.4543],[9.0468,45.4586],[9.0457,45.4583],[9.0432,45.4631],[9.0437,45.4632],[9.0433,45.4648],[9.0451,45.4654],[9.0463,45.4632]]],["Villapizzone",[[9.1477,45.505],[9.1482,45.5036],[9.1496,45.5023],[9.1506,45.5016],[9.1624,45.4962],[9.1451,45.485],[9.1386,45.4899],[9.1381,45.4905],[9.1366,45.4912],[9.1371,45.4914],[9.1359,45.4921],[9.1305,45.4945],[9.131,45.504],[9.1305,45.5072],[9.1349,45.5061],[9.1406,45.5049],[9.1418,45.5049],[9.1441,45.5051],[9.1453,45.5054],[9.1472,45.5064],[9.1492,45.5078],[9.1481,45.5066],[9.1477,45.505]]],["Bovisa",[[9.1721,45.4979],[9.1727,45.496],[9.1709,45.4959],[9.1669,45.4977],[9.1658,45.4978],[9.1644,45.4976],[9.1624,45.4962],[9.1506,45.5016],[9.1487,45.503],[9.1478,45.5043],[9.1478,45.5058],[9.1486,45.5071],[9.1501,45.5083],[9.1526,45.5093],[9.1537,45.5095],[9.1558,45.5094],[9.1681,45.5075],[9.168,45.507],[9.1697,45.5039],[9.1694,45.5038],[9.1706,45.5022],[9.1715,45.5004],[9.1721,45.4979]]],["Dergano",[[9.1736,45.496],[9.1727,45.496],[9.1715,45.5004],[9.1706,45.5022],[9.1694,45.5038],[9.1697,45.5039],[9.168,45.507],[9.1681,45.5075],[9.1841,45.505],[9.1886,45.5008],[9.1869,45.4968],[9.1736,45.496]]],["Parco Nord",[[9.1795,45.5347],[9.1795,45.5343],[9.1803,45.5345],[9.1806,45.5335],[9.1833,45.5337],[9.1837,45.5325],[9.1846,45.5327],[9.1852,45.5299],[9.1869,45.5301],[9.187,45.5288],[9.1893,45.5264],[9.1908,45.5265],[9.1908,45.5271],[9.193,45.5273],[9.193,45.5266],[9.1964,45.5271],[9.1958,45.5287],[9.1969,45.5288],[9.1975,45.5273],[9.1978,45.5274],[9.1981,45.5266],[9.1995,45.5269],[9.1992,45.5274],[9.1996,45.5275],[9.1995,45.5276],[9.2007,45.5278],[9.2026,45.5251],[9.201,45.5248],[9.1974,45.5256],[9.1901,45.5256],[9.189,45.5248],[9.1895,45.5232],[9.1875,45.5228],[9.1876,45.5226],[9.1853,45.522],[9.1843,45.5221],[9.1852,45.52],[9.1848,45.5199],[9.1863,45.5168],[9.1841,45.5159],[9.1831,45.5157],[9.184,45.514],[9.1849,45.5131],[9.185,45.5123],[9.1845,45.5124],[9.1829,45.5117],[9.1822,45.5077],[9.1824,45.5074],[9.1851,45.5067],[9.1852,45.5049],[9.1841,45.505],[9.182,45.5071],[9.1813,45.5083],[9.179,45.5158],[9.178,45.5183],[9.1784,45.5184],[9.1781,45.52],[9.1786,45.5207],[9.1811,45.5208],[9.1797,45.5239],[9.181,45.5241],[9.1815,45.5247],[9.1812,45.5271],[9.1798,45.5276],[9.1786,45.5275],[9.1793,45.5293],[9.1787,45.5309],[9.1784,45.5341],[9.1795,45.5347]]],["Bicocca",[[9.2166,45.5286],[9.2172,45.5286],[9.2166,45.5261],[9.2202,45.526],[9.2198,45.5248],[9.2199,45.5243],[9.2201,45.5244],[9.2205,45.5227],[9.2218,45.5228],[9.2231,45.5231],[9.2175,45.5167],[9.2149,45.5128],[9.2152,45.5128],[9.2125,45.509],[9.2108,45.5087],[9.2102,45.5083],[9.2106,45.5092],[9.2064,45.5103],[9.2062,45.5099],[9.2037,45.5106],[9.2142,45.5289],[9.2168,45.529],[9.2166,45.5286]]],["Muggiano",[[9.0777,45.4552],[9.0758,45.4489],[9.0688,45.4469],[9.0669,45.4491],[9.067,45.4494],[9.0678,45.4497],[9.0662,45.4518],[9.0668,45.452],[9.0723,45.4535],[9.0735,45.4541],[9.0749,45.4534],[9.077,45.4545],[9.0772,45.4553],[9.0777,45.4552]]],["Portello",[[9.1608,45.4798],[9.1606,45.4796],[9.152,45.4798],[9.1451,45.485],[9.1495,45.4879],[9.1519,45.4894],[9.1567,45.4872],[9.1638,45.4818],[9.1608,45.4798]]],["Tre Torri",[[9.1602,45.4736],[9.1602,45.4728],[9.152,45.473],[9.1519,45.4725],[9.1509,45.4733],[9.1517,45.4738],[9.1518,45.4751],[9.152,45.4798],[9.1606,45.4796],[9.1602,45.4736]]],["Parco Sempione",[[9.1818,45.4757],[9.1822,45.4732],[9.1757,45.4691],[9.1745,45.4703],[9.1728,45.4713],[9.1724,45.472],[9.1715,45.4724],[9.1702,45.4733],[9.172,45.4745],[9.1717,45.4751],[9.1721,45.4755],[9.1728,45.4757],[9.1735,45.4755],[9.1754,45.4767],[9.1768,45.4755],[9.1774,45.476],[9.1786,45.4764],[9.1816,45.4769],[9.1818,45.4757]]],["Giardini Porta Venezia",[[9.2034,45.4749],[9.2056,45.4739],[9.2028,45.4712],[9.1999,45.4724],[9.1993,45.4724],[9.1958,45.4722],[9.1988,45.477],[9.2034,45.4749]]],["Tortona",[[9.1699,45.4538],[9.1692,45.4515],[9.1679,45.4504],[9.1668,45.4499],[9.1619,45.4492],[9.1565,45.4481],[9.1545,45.4518],[9.1556,45.4521],[9.1548,45.4536],[9.1537,45.4533],[9.153,45.4545],[9.1533,45.4546],[9.1661,45.4588],[9.1691,45.4569],[9.1687,45.4565],[9.1697,45.4552],[9.1699,45.4538]]],["Navigli",[[9.1717,45.4552],[9.1721,45.4549],[9.1731,45.4556],[9.1776,45.4523],[9.179,45.4523],[9.1793,45.4517],[9.1784,45.4516],[9.1762,45.4422],[9.1647,45.4428],[9.162,45.4435],[9.1602,45.4446],[9.1589,45.4459],[9.1577,45.4467],[9.1553,45.4474],[9.1553,45.4479],[9.1619,45.4492],[9.1658,45.4496],[9.1679,45.4504],[9.1692,45.4515],[9.1699,45.4534],[9.1697,45.4552],[9.1687,45.4565],[9.1691,45.4569],[9.1717,45.4552]]],["Xxii Marzo",[[9.2241,45.4674],[9.2243,45.46],[9.2177,45.4599],[9.2174,45.4563],[9.2166,45.4541],[9.2147,45.452],[9.2114,45.4533],[9.212,45.454],[9.2111,45.4544],[9.21,45.4548],[9.2095,45.4542],[9.2085,45.4545],[9.2053,45.4558],[9.2062,45.4575],[9.2081,45.4599],[9.2073,45.4672],[9.2241,45.4674]]],["Buenos Aires - Venezia",[[9.2156,45.4858],[9.2163,45.4854],[9.2239,45.4854],[9.2241,45.4674],[9.2137,45.4673],[9.2073,45.4672],[9.2067,45.4733],[9.2012,45.4759],[9.2043,45.4791],[9.2128,45.4872],[9.2156,45.4858]]],["Quintosole",[[9.2067,45.4124],[9.2092,45.4028],[9.2067,45.4023],[9.2051,45.4015],[9.2062,45.4002],[9.2063,45.3991],[9.2065,45.3989],[9.21,45.3995],[9.2109,45.3961],[9.2107,45.3963],[9.2096,45.3962],[9.209,45.3953],[9.2091,45.3933],[9.2095,45.3923],[9.2078,45.3919],[9.2067,45.3925],[9.2064,45.3924],[9.2062,45.3927],[9.2055,45.3925],[9.2041,45.395],[9.2042,45.3952],[9.2036,45.3954],[9.2037,45.3969],[9.2041,45.3969],[9.2042,45.3981],[9.2048,45.3991],[9.2047,45.3998],[9.2003,45.3992],[9.2002,45.3994],[9.1992,45.3992],[9.1991,45.3999],[9.1991,45.401],[9.2022,45.4009],[9.2008,45.4034],[9.2007,45.4106],[9.205,45.4124],[9.2052,45.4121],[9.2067,45.4124]]],["Ronchetto Delle Rane",[[9.184,45.4006],[9.1853,45.3986],[9.186,45.397],[9.183,45.3972],[9.1833,45.398],[9.1831,45.3993],[9.1814,45.3991],[9.1814,45.3994],[9.1808,45.3992],[9.1797,45.4007],[9.1785,45.4017],[9.1782,45.4021],[9.1821,45.4032],[9.1834,45.403],[9.184,45.4006]]],["Chiaravalle",[[9.2455,45.4168],[9.2434,45.4144],[9.2406,45.4135],[9.2397,45.4138],[9.24,45.4142],[9.2396,45.4153],[9.2387,45.4162],[9.2385,45.4162],[9.2381,45.4145],[9.2377,45.4128],[9.2341,45.4144],[9.2375,45.4175],[9.2392,45.4194],[9.2455,45.4168]]],["Parco Delle Abbazie",[[9.2175,45.4312],[9.2177,45.4309],[9.219,45.4316],[9.2215,45.4296],[9.2223,45.4294],[9.2225,45.4292],[9.2247,45.4299],[9.2237,45.4305],[9.2245,45.431],[9.2265,45.4297],[9.2292,45.4267],[9.235,45.4219],[9.2393,45.4195],[9.2375,45.4175],[9.2341,45.4144],[9.2377,45.4128],[9.2385,45.4162],[9.2396,45.4153],[9.24,45.4142],[9.2397,45.4138],[9.2406,45.4135],[9.2434,45.4144],[9.2455,45.4168],[9.2487,45.4148],[9.251,45.4139],[9.247,45.4115],[9.2443,45.4123],[9.243,45.4103],[9.2432,45.4101],[9.2431,45.4099],[9.2438,45.4094],[9.2434,45.409],[9.2436,45.4089],[9.2432,45.4085],[9.2414,45.4082],[9.2408,45.4077],[9.2399,45.4079],[9.239,45.4086],[9.238,45.4091],[9.2373,45.4089],[9.2371,45.409],[9.2368,45.4088],[9.2366,45.4089],[9.2339,45.4083],[9.2318,45.4072],[9.2316,45.4073],[9.2281,45.4073],[9.2269,45.4066],[9.2247,45.4083],[9.2234,45.4089],[9.221,45.4078],[9.2184,45.4065],[9.2191,45.405],[9.2172,45.404],[9.2173,45.4037],[9.2168,45.4025],[9.2167,45.4008],[9.2172,45.3989],[9.2191,45.3968],[9.2155,45.3961],[9.2153,45.3967],[9.2109,45.3961],[9.21,45.3995],[9.2065,45.3989],[9.2063,45.3991],[9.2063,45.3999],[9.2051,45.4015],[9.2067,45.4023],[9.2092,45.4028],[9.2067,45.4124],[9.2052,45.4121],[9.205,45.4124],[9.2007,45.4106],[9.2008,45.4034],[9.2022,45.4009],[9.1991,45.401],[9.1992,45.3992],[9.2002,45.3994],[9.2003,45.3992],[9.2047,45.3998],[9.2048,45.3991],[9.2042,45.3981],[9.2041,45.3969],[9.2008,45.3969],[9.2,45.394],[9.202,45.3919],[9.2022,45.391],[9.2004,45.3889],[9.1991,45.3887],[9.1972,45.387],[9.1958,45.3866],[9.193,45.3861],[9.1929,45.3872],[9.1924,45.3873],[9.1921,45.3878],[9.1921,45.3883],[9.1913,45.3878],[9.1912,45.388],[9.1912,45.3892],[9.191,45.3895],[9.1917,45.3901],[9.1914,45.3919],[9.1904,45.3921],[9.1881,45.3907],[9.1873,45.3905],[9.1873,45.3903],[9.1867,45.3908],[9.1865,45.3895],[9.186,45.3892],[9.1825,45.3901],[9.1829,45.3912],[9.1798,45.3926],[9.1733,45.3939],[9.1739,45.4001],[9.1743,45.4001],[9.1748,45.4021],[9.1756,45.4041],[9.1753,45.406],[9.1765,45.4059],[9.1766,45.4054],[9.1804,45.4049],[9.1804,45.4064],[9.1826,45.4066],[9.1824,45.4075],[9.1839,45.4076],[9.1829,45.4101],[9.1823,45.4141],[9.1825,45.4145],[9.182,45.4173],[9.1823,45.4175],[9.182,45.4177],[9.1826,45.4195],[9.1808,45.4204],[9.181,45.4208],[9.181,45.4247],[9.1808,45.4249],[9.1829,45.4263],[9.1838,45.4254],[9.1846,45.4258],[9.1862,45.4245],[9.1883,45.4257],[9.1895,45.4245],[9.1904,45.4251],[9.1911,45.4246],[9.1914,45.4248],[9.1942,45.4249],[9.1941,45.4272],[9.1963,45.4272],[9.1981,45.4232],[9.1988,45.4222],[9.1994,45.4218],[9.2041,45.4196],[9.2051,45.4187],[9.2063,45.419],[9.2055,45.4214],[9.2069,45.4226],[9.2072,45.4226],[9.2073,45.4225],[9.2078,45.4226],[9.208,45.4223],[9.2105,45.4228],[9.2098,45.4241],[9.2124,45.4244],[9.2128,45.4246],[9.2113,45.4265],[9.2099,45.4306],[9.2093,45.4308],[9.2089,45.4314],[9.2152,45.4328],[9.2157,45.4317],[9.2175,45.4312]]],["Rogoredo",[[9.2408,45.4436],[9.2428,45.4437],[9.243,45.4428],[9.2439,45.4412],[9.2438,45.4408],[9.2443,45.4405],[9.2439,45.4402],[9.2446,45.4397],[9.243,45.4387],[9.2493,45.4348],[9.249,45.4339],[9.2505,45.4331],[9.2534,45.4355],[9.2557,45.4348],[9.2547,45.4332],[9.2521,45.4306],[9.2482,45.4282],[9.2465,45.4292],[9.2397,45.4323],[9.2354,45.4435],[9.2351,45.4452],[9.2377,45.4445],[9.239,45.4439],[9.2408,45.4436]]],["Mecenate",[[9.2412,45.4614],[9.2516,45.4613],[9.2519,45.4589],[9.2527,45.4565],[9.2584,45.4496],[9.2592,45.4476],[9.259,45.4454],[9.257,45.4382],[9.2557,45.4348],[9.2534,45.4355],[9.2505,45.4331],[9.249,45.4339],[9.2493,45.4348],[9.243,45.4387],[9.2446,45.4397],[9.2439,45.4402],[9.2443,45.4405],[9.2438,45.4408],[9.2439,45.4412],[9.243,45.4428],[9.2428,45.4437],[9.2399,45.4437],[9.2377,45.4445],[9.2351,45.4452],[9.2353,45.4464],[9.2372,45.4502],[9.2377,45.4536],[9.2379,45.4614],[9.2412,45.4614]]],["Ripamonti",[[9.1985,45.4367],[9.1987,45.4363],[9.2002,45.4354],[9.2064,45.4359],[9.2066,45.433],[9.2081,45.4325],[9.2093,45.4308],[9.2099,45.4306],[9.2113,45.4265],[9.2128,45.4246],[9.2124,45.4244],[9.2098,45.4241],[9.2105,45.4228],[9.208,45.4223],[9.2078,45.4226],[9.2073,45.4225],[9.2072,45.4226],[9.2069,45.4226],[9.2055,45.4214],[9.2063,45.419],[9.2051,45.4187],[9.2041,45.4196],[9.1994,45.4218],[9.1981,45.4232],[9.1951,45.4297],[9.1916,45.435],[9.1898,45.4366],[9.1981,45.4365],[9.1985,45.4367]]],["Viale Monza",[[9.2231,45.5231],[9.2236,45.5229],[9.2243,45.5229],[9.2243,45.5228],[9.2259,45.523],[9.2259,45.5228],[9.2262,45.5229],[9.2264,45.5222],[9.2296,45.5226],[9.2296,45.5224],[9.2313,45.5225],[9.2316,45.5205],[9.2334,45.5206],[9.2338,45.5184],[9.2343,45.5184],[9.235,45.5168],[9.2362,45.517],[9.2369,45.5151],[9.2317,45.5142],[9.2318,45.5138],[9.2339,45.514],[9.2382,45.5044],[9.2293,45.5029],[9.2276,45.5028],[9.2252,45.5034],[9.2233,45.5033],[9.2195,45.5025],[9.2185,45.5018],[9.2177,45.5008],[9.2172,45.5009],[9.2178,45.5021],[9.218,45.5033],[9.2196,45.5058],[9.219,45.5089],[9.2186,45.5096],[9.2176,45.5093],[9.2168,45.5104],[9.2164,45.5103],[9.2159,45.508],[9.2159,45.5059],[9.2153,45.5056],[9.2136,45.5066],[9.2126,45.5077],[9.2125,45.509],[9.2152,45.5128],[9.2149,45.5128],[9.2175,45.5167],[9.2231,45.5231]]],["Centrale",[[9.2152,45.4941],[9.2098,45.4887],[9.2128,45.4872],[9.2043,45.4791],[9.2012,45.4759],[9.1947,45.4788],[9.1978,45.4803],[9.1977,45.4804],[9.1997,45.4857],[9.199,45.486],[9.1984,45.4863],[9.2068,45.4935],[9.2078,45.4944],[9.2081,45.4951],[9.2112,45.4936],[9.215,45.4973],[9.2153,45.4984],[9.2172,45.4996],[9.2191,45.4988],[9.2198,45.4983],[9.2193,45.4976],[9.2194,45.4963],[9.218,45.4961],[9.2164,45.4956],[9.2152,45.4941]]],["Greco",[[9.2068,45.5015],[9.1993,45.5027],[9.2037,45.5106],[9.2062,45.5099],[9.2064,45.5103],[9.2106,45.5092],[9.2101,45.5082],[9.2108,45.5087],[9.2125,45.509],[9.2126,45.5077],[9.2136,45.5066],[9.2153,45.5056],[9.2159,45.5059],[9.2159,45.508],[9.2164,45.5103],[9.2168,45.5104],[9.2176,45.5093],[9.2186,45.5096],[9.219,45.5089],[9.2196,45.5058],[9.218,45.5033],[9.2178,45.5021],[9.2172,45.5009],[9.2177,45.5008],[9.2175,45.5003],[9.2189,45.4991],[9.2187,45.499],[9.2172,45.4996],[9.2153,45.4984],[9.215,45.4973],[9.2112,45.4936],[9.2081,45.4951],[9.2079,45.4946],[9.2029,45.4963],[9.2068,45.5015]]],["Loreto",[[9.2182,45.4855],[9.2163,45.4854],[9.2098,45.4887],[9.2164,45.4956],[9.218,45.4961],[9.2194,45.4963],[9.2193,45.4976],[9.2198,45.4983],[9.2216,45.4973],[9.227,45.4952],[9.2286,45.4942],[9.2367,45.4855],[9.2182,45.4853],[9.2182,45.4855]]],["Parco Forlanini - Ortica",[[9.273,45.4701],[9.2731,45.4675],[9.2718,45.4675],[9.2719,45.4665],[9.2724,45.4666],[9.2724,45.4663],[9.2717,45.4663],[9.272,45.4647],[9.2719,45.4627],[9.2724,45.4625],[9.2727,45.4611],[9.2379,45.4614],[9.2382,45.4675],[9.2393,45.4683],[9.2399,45.4691],[9.2405,45.469],[9.2472,45.4706],[9.2471,45.4708],[9.2608,45.4732],[9.2604,45.472],[9.2606,45.4707],[9.2665,45.4713],[9.2686,45.472],[9.2702,45.4716],[9.2714,45.4716],[9.2729,45.4719],[9.273,45.4701]]],["Maciachini - Maggiolina",[[9.1949,45.4949],[9.187,45.497],[9.1886,45.5008],[9.1841,45.505],[9.2051,45.5018],[9.2068,45.5015],[9.2029,45.4963],[9.2079,45.4946],[9.2015,45.489],[9.1984,45.4905],[9.1932,45.4919],[9.1949,45.4949]]],["Isola",[[9.2012,45.4887],[9.1984,45.4863],[9.1961,45.4875],[9.1939,45.4847],[9.1928,45.4842],[9.1911,45.4839],[9.1895,45.4841],[9.1894,45.4846],[9.1887,45.4846],[9.1886,45.4849],[9.187,45.4853],[9.1828,45.4873],[9.1828,45.4877],[9.1815,45.4897],[9.1845,45.4967],[9.1869,45.4968],[9.187,45.497],[9.1949,45.4949],[9.1932,45.4919],[9.1984,45.4905],[9.2015,45.489],[9.2012,45.4887]]],["Sarpi",[[9.1822,45.4813],[9.1828,45.4806],[9.1816,45.4769],[9.1786,45.4764],[9.1774,45.476],[9.1768,45.4755],[9.1754,45.4767],[9.1735,45.4755],[9.1728,45.4757],[9.1721,45.4755],[9.1591,45.4854],[9.1567,45.4872],[9.175,45.4867],[9.174,45.4882],[9.1746,45.4884],[9.1734,45.4899],[9.1763,45.4896],[9.1782,45.4891],[9.1795,45.4885],[9.1826,45.4861],[9.1818,45.482],[9.1822,45.4813]]],["De Angeli - Monte Rosa",[[9.1557,45.4697],[9.1555,45.4662],[9.1532,45.4664],[9.151,45.4657],[9.1504,45.4662],[9.149,45.4659],[9.1489,45.4661],[9.1464,45.4663],[9.1432,45.4765],[9.1434,45.4807],[9.1435,45.4818],[9.1426,45.4825],[9.1428,45.4827],[9.1435,45.4826],[9.144,45.4841],[9.1451,45.485],[9.152,45.4798],[9.1517,45.4738],[9.1509,45.4733],[9.1519,45.4725],[9.152,45.473],[9.1559,45.4729],[9.1557,45.4697]]],["Washington",[[9.1575,45.456],[9.153,45.4545],[9.1526,45.4552],[9.147,45.4648],[9.1464,45.4663],[9.1489,45.4661],[9.149,45.4659],[9.1504,45.4662],[9.151,45.4657],[9.1532,45.4664],[9.1652,45.4655],[9.1638,45.4606],[9.1641,45.4601],[9.1661,45.4588],[9.1575,45.456]]],["Bande Nere",[[9.1294,45.46],[9.1283,45.4624],[9.1265,45.4686],[9.1302,45.4675],[9.1364,45.4668],[9.1418,45.4667],[9.1464,45.4663],[9.147,45.4648],[9.1515,45.4571],[9.153,45.4545],[9.1361,45.449],[9.1294,45.46]]],["Forze Armate",[[9.1266,45.458],[9.1152,45.455],[9.1058,45.4531],[9.1034,45.4519],[9.1025,45.452],[9.1017,45.4525],[9.101,45.4541],[9.0978,45.4574],[9.0986,45.4576],[9.0973,45.4596],[9.0964,45.4618],[9.0979,45.4622],[9.0981,45.4602],[9.0996,45.4601],[9.1017,45.4604],[9.1026,45.462],[9.1033,45.4621],[9.1038,45.4611],[9.1064,45.4614],[9.1072,45.4608],[9.1079,45.4608],[9.1075,45.4623],[9.1104,45.4628],[9.1099,45.4644],[9.1097,45.4651],[9.11,45.4662],[9.104,45.4659],[9.1033,45.4685],[9.102,45.4698],[9.1026,45.4703],[9.1033,45.4705],[9.1043,45.4701],[9.1059,45.4704],[9.1068,45.4683],[9.1112,45.4691],[9.1173,45.4705],[9.1193,45.4722],[9.1246,45.4692],[9.1265,45.4686],[9.1283,45.4624],[9.13,45.4589],[9.1266,45.458]]],["Parco Bosco In Città",[[9.1003,45.4872],[9.1018,45.4878],[9.1035,45.4881],[9.1033,45.4887],[9.1076,45.4897],[9.107,45.491],[9.1085,45.4912],[9.11,45.4884],[9.1092,45.4879],[9.1118,45.4757],[9.1,45.4798],[9.0871,45.4831],[9.0841,45.4842],[9.084,45.487],[9.0855,45.4882],[9.0837,45.4897],[9.0802,45.4948],[9.0779,45.4941],[9.0774,45.4945],[9.0763,45.4942],[9.0758,45.4953],[9.075,45.496],[9.075,45.4971],[9.0671,45.4973],[9.0669,45.49],[9.0673,45.4879],[9.0678,45.4867],[9.0689,45.4852],[9.0693,45.4853],[9.0701,45.4851],[9.0725,45.4853],[9.0725,45.4864],[9.0739,45.4864],[9.0742,45.4857],[9.0766,45.4861],[9.0764,45.4871],[9.0832,45.4845],[9.0806,45.4844],[9.0806,45.4842],[9.0793,45.4841],[9.0791,45.4845],[9.0773,45.4842],[9.0781,45.4818],[9.0754,45.4814],[9.073,45.4808],[9.0757,45.4779],[9.0786,45.4782],[9.0787,45.4775],[9.0799,45.4773],[9.0815,45.4779],[9.084,45.4757],[9.0833,45.4742],[9.084,45.4746],[9.0842,45.4735],[9.0875,45.4741],[9.088,45.4731],[9.089,45.4733],[9.0894,45.4724],[9.0902,45.4718],[9.0912,45.4715],[9.0914,45.4716],[9.0908,45.4726],[9.0915,45.4728],[9.0933,45.4724],[9.0946,45.473],[9.0931,45.4742],[9.0943,45.4747],[9.0939,45.4752],[9.0981,45.4757],[9.1005,45.4767],[9.1031,45.4735],[9.1015,45.4735],[9.0988,45.4725],[9.1033,45.4685],[9.104,45.4659],[9.11,45.4662],[9.1097,45.4651],[9.1104,45.4628],[9.1075,45.4623],[9.1079,45.4608],[9.1072,45.4608],[9.1064,45.4614],[9.1038,45.4611],[9.1033,45.4621],[9.1026,45.462],[9.1017,45.4604],[9.0996,45.4601],[9.0981,45.4602],[9.0979,45.4622],[9.0972,45.4641],[9.0965,45.4648],[9.0963,45.4647],[9.0946,45.4674],[9.0943,45.4674],[9.0935,45.4687],[9.0931,45.4702],[9.0925,45.4705],[9.0862,45.4696],[9.0817,45.4692],[9.0845,45.4678],[9.0853,45.4669],[9.0825,45.4661],[9.0817,45.4662],[9.0777,45.4653],[9.0774,45.4648],[9.0768,45.465],[9.0765,45.463],[9.0761,45.4629],[9.0752,45.464],[9.0742,45.4662],[9.0747,45.4663],[9.0733,45.4697],[9.0751,45.4698],[9.0769,45.4713],[9.0782,45.4714],[9.0751,45.4737],[9.076,45.4745],[9.0762,45.4748],[9.0757,45.4755],[9.0759,45.476],[9.0753,45.4762],[9.0757,45.4768],[9.0753,45.477],[9.0752,45.4768],[9.0747,45.4769],[9.073,45.4776],[9.0704,45.4799],[9.066,45.4824],[9.0664,45.4829],[9.0664,45.4843],[9.066,45.4855],[9.0677,45.4861],[9.067,45.4878],[9.0653,45.4878],[9.0654,45.4895],[9.0643,45.4895],[9.0643,45.4897],[9.063,45.4897],[9.0633,45.4887],[9.0645,45.4878],[9.0618,45.4883],[9.0617,45.4902],[9.0613,45.4909],[9.0625,45.4915],[9.0628,45.4912],[9.0643,45.4913],[9.0641,45.4921],[9.0618,45.4941],[9.0604,45.4935],[9.0595,45.4942],[9.0585,45.497],[9.0569,45.497],[9.0556,45.5005],[9.054,45.5031],[9.0548,45.5033],[9.0542,45.5042],[9.057,45.5048],[9.0587,45.5038],[9.0595,45.5038],[9.0597,45.5036],[9.0601,45.5039],[9.0602,45.5037],[9.0607,45.5039],[9.0623,45.5017],[9.066,45.503],[9.0651,45.5039],[9.0662,45.5045],[9.0677,45.5043],[9.0703,45.5051],[9.0734,45.5054],[9.0738,45.5048],[9.0725,45.5046],[9.0755,45.4985],[9.0755,45.4979],[9.075,45.4974],[9.077,45.4973],[9.0778,45.4978],[9.079,45.4963],[9.0812,45.4971],[9.0811,45.4973],[9.0816,45.4975],[9.0819,45.4972],[9.083,45.4971],[9.0839,45.4967],[9.0842,45.4974],[9.0864,45.4982],[9.0873,45.4972],[9.0876,45.4974],[9.0882,45.4971],[9.0901,45.498],[9.0913,45.4979],[9.0917,45.4982],[9.0923,45.4976],[9.0945,45.4988],[9.0948,45.4989],[9.0959,45.4963],[9.0971,45.4957],[9.0975,45.493],[9.0977,45.4931],[9.098,45.4926],[9.0988,45.4925],[9.099,45.4919],[9.0982,45.4918],[9.0983,45.4905],[9.0999,45.4895],[9.1003,45.4872]]],["Porta Romana",[[9.2104,45.4467],[9.211,45.4464],[9.2046,45.4461],[9.2048,45.4448],[9.1987,45.4446],[9.1969,45.4514],[9.2015,45.4513],[9.2022,45.4517],[9.2029,45.4513],[9.203,45.4514],[9.2053,45.4558],[9.2095,45.4542],[9.21,45.4548],[9.212,45.454],[9.2114,45.4533],[9.2147,45.452],[9.2104,45.4467]]],["Vigentina",[[9.1969,45.4514],[9.1987,45.4446],[9.191,45.4444],[9.1881,45.4441],[9.1879,45.4451],[9.1862,45.4488],[9.1873,45.4527],[9.1877,45.4554],[9.1913,45.4566],[9.1937,45.4569],[9.2022,45.4517],[9.2015,45.4513],[9.1969,45.4514]]],["Ticinese",[[9.1871,45.4517],[9.1862,45.4488],[9.1879,45.4451],[9.1881,45.4441],[9.1816,45.4422],[9.1802,45.4421],[9.1762,45.4422],[9.1784,45.4516],[9.1793,45.4517],[9.179,45.4523],[9.1776,45.4523],[9.1738,45.4552],[9.1782,45.4581],[9.1813,45.4567],[9.1877,45.4554],[9.1871,45.4517]]],["Cantalupa",[[9.1548,45.4169],[9.1547,45.4168],[9.1541,45.4168],[9.1537,45.4163],[9.1527,45.4159],[9.1515,45.4171],[9.1524,45.4178],[9.1501,45.4189],[9.1482,45.4202],[9.1494,45.421],[9.1506,45.4229],[9.1505,45.4233],[9.1514,45.4238],[9.1518,45.4235],[9.1544,45.4247],[9.1566,45.424],[9.1562,45.4234],[9.1574,45.4227],[9.1584,45.4243],[9.1591,45.4266],[9.1592,45.4271],[9.1602,45.4266],[9.1601,45.4261],[9.1605,45.4256],[9.1638,45.4245],[9.1662,45.4226],[9.1679,45.422],[9.1673,45.421],[9.1657,45.4213],[9.1655,45.4197],[9.1632,45.4196],[9.1601,45.419],[9.1605,45.418],[9.1594,45.4177],[9.1595,45.4166],[9.1579,45.4168],[9.1575,45.4164],[9.1548,45.4169]]],["Parco Dei Navigli",[[9.153,45.4145],[9.1524,45.4157],[9.15,45.4145],[9.151,45.414],[9.1507,45.4138],[9.1485,45.4132],[9.1476,45.4151],[9.1451,45.4176],[9.1418,45.4165],[9.1417,45.4168],[9.1404,45.4165],[9.1396,45.4158],[9.1394,45.4172],[9.1386,45.4172],[9.1364,45.4168],[9.1382,45.4147],[9.1373,45.4146],[9.1364,45.4141],[9.1337,45.4135],[9.1306,45.4166],[9.1308,45.4167],[9.1307,45.4173],[9.131,45.4187],[9.1308,45.4199],[9.1313,45.42],[9.131,45.421],[9.1314,45.4208],[9.1316,45.42],[9.1323,45.4201],[9.1322,45.4205],[9.1326,45.4207],[9.1324,45.4229],[9.1316,45.4236],[9.1289,45.425],[9.1279,45.426],[9.1271,45.4276],[9.1271,45.4293],[9.126,45.4303],[9.1261,45.4308],[9.1241,45.4342],[9.1238,45.4349],[9.1268,45.4367],[9.1301,45.4355],[9.1318,45.4336],[9.1343,45.4322],[9.136,45.4314],[9.1373,45.4293],[9.1394,45.4277],[9.1411,45.4303],[9.1503,45.4286],[9.1504,45.4281],[9.1515,45.4276],[9.1512,45.4272],[9.1531,45.4252],[9.1544,45.4247],[9.1518,45.4235],[9.1514,45.4238],[9.1505,45.4233],[9.1506,45.4229],[9.1494,45.421],[9.1482,45.4202],[9.1501,45.4189],[9.1524,45.4178],[9.1515,45.4171],[9.1527,45.4159],[9.1537,45.4163],[9.1541,45.4168],[9.1547,45.4168],[9.1548,45.4169],[9.1575,45.4164],[9.1579,45.4168],[9.1595,45.4166],[9.1594,45.4177],[9.1605,45.418],[9.1601,45.419],[9.1632,45.4196],[9.1655,45.4197],[9.1657,45.4213],[9.1673,45.421],[9.1593,45.4075],[9.1589,45.4076],[9.1589,45.4086],[9.1577,45.4118],[9.1558,45.4119],[9.1557,45.4137],[9.155,45.4155],[9.1545,45.415],[9.153,45.4145]]],["Pagano",[[9.1654,45.4662],[9.1652,45.4655],[9.1555,45.4662],[9.1559,45.4729],[9.1602,45.4728],[9.1606,45.4796],[9.1638,45.4818],[9.1721,45.4755],[9.1717,45.4751],[9.172,45.4745],[9.1665,45.471],[9.1668,45.4708],[9.1654,45.4662]]],["Garibaldi Repubblica",[[9.1991,45.4842],[9.1977,45.4804],[9.1978,45.4803],[9.1947,45.4788],[9.1928,45.479],[9.1925,45.4791],[9.1926,45.4796],[9.1908,45.48],[9.1873,45.4803],[9.1826,45.4815],[9.1822,45.4813],[9.1818,45.482],[9.1826,45.4861],[9.1828,45.4873],[9.187,45.4853],[9.1886,45.4849],[9.1887,45.4846],[9.1894,45.4846],[9.1895,45.4841],[9.1911,45.4839],[9.1928,45.4842],[9.1939,45.4847],[9.1961,45.4875],[9.1997,45.4857],[9.1991,45.4842]]]],"p":[[[9.1397,45.437],[9.1427,45.4372],[9.1424,45.438],[9.143,45.4381],[9.144,45.4374],[9.1458,45.4368],[9.1461,45.4366],[9.1452,45.4365],[9.1434,45.4371],[9.1429,45.437],[9.1423,45.4368],[9.1436,45.4343],[9.1422,45.4333],[9.1414,45.4345],[9.1406,45.4343],[9.1403,45.4346],[9.1397,45.4361],[9.1397,45.437]],[[9.1364,45.487],[9.1369,45.4868],[9.1368,45.4864],[9.1346,45.4869],[9.1349,45.4874],[9.1346,45.4877],[9.1328,45.4877],[9.1302,45.4881],[9.1304,45.4923],[9.1307,45.4927],[9.1315,45.493],[9.1331,45.4932],[9.1376,45.4911],[9.1366,45.4906],[9.1375,45.4892],[9.1382,45.4886],[9.138,45.4887],[9.1375,45.4877],[9.1372,45.4874],[9.1372,45.4876],[9.1369,45.4877],[9.1364,45.487]],[[9.0973,45.4491],[9.099,45.4505],[9.0992,45.4505],[9.0993,45.4511],[9.0996,45.4513],[9.1003,45.4514],[9.1008,45.4507],[9.1013,45.4508],[9.1014,45.4505],[9.1029,45.4486],[9.1014,45.448],[9.1008,45.4485],[9.0999,45.4487],[9.0982,45.448],[9.0973,45.4491]],[[9.2302,45.4357],[9.2307,45.4362],[9.2324,45.4354],[9.2326,45.4355],[9.2355,45.4336],[9.2372,45.4322],[9.2361,45.4314],[9.2348,45.4312],[9.2323,45.4323],[9.232,45.4324],[9.2322,45.4334],[9.2309,45.4336],[9.2324,45.4335],[9.2324,45.4336],[9.2312,45.4342],[9.2314,45.4344],[9.232,45.4342],[9.2323,45.4344],[9.2306,45.4352],[9.2308,45.4354],[9.2302,45.4357]],[[9.1712,45.4748],[9.1715,45.4749],[9.1727,45.4747],[9.1734,45.475],[9.1738,45.4756],[9.1735,45.4763],[9.1749,45.4772],[9.1765,45.4761],[9.1777,45.4765],[9.1778,45.476],[9.1784,45.4753],[9.1795,45.4748],[9.1803,45.4749],[9.1806,45.4754],[9.1803,45.476],[9.1793,45.4767],[9.1783,45.4769],[9.1808,45.4773],[9.1813,45.4743],[9.1811,45.4741],[9.1804,45.4746],[9.1799,45.4742],[9.1808,45.4736],[9.1792,45.4726],[9.1814,45.4709],[9.1817,45.4699],[9.1814,45.4694],[9.1808,45.4695],[9.1805,45.4698],[9.1813,45.4703],[9.1796,45.4715],[9.1778,45.4703],[9.1787,45.4697],[9.1786,45.4698],[9.1783,45.4695],[9.1785,45.4694],[9.1787,45.4697],[9.1794,45.4692],[9.1795,45.469],[9.1802,45.4696],[9.1806,45.4693],[9.1806,45.4689],[9.1793,45.4688],[9.1781,45.4693],[9.1765,45.4706],[9.1754,45.47],[9.1742,45.4713],[9.1752,45.4723],[9.1751,45.4728],[9.1744,45.4732],[9.1736,45.4729],[9.1725,45.474],[9.1723,45.474],[9.1721,45.4736],[9.1726,45.4731],[9.1718,45.4733],[9.172,45.4729],[9.1713,45.4731],[9.1701,45.474],[9.1712,45.4748]],[[9.2355,45.5036],[9.2344,45.5028],[9.2339,45.5031],[9.2334,45.5028],[9.2331,45.5029],[9.2328,45.5027],[9.2324,45.5031],[9.2329,45.5034],[9.2328,45.5038],[9.2321,45.5037],[9.2319,45.5039],[9.2323,45.5029],[9.2333,45.5022],[9.2332,45.5011],[9.2307,45.5007],[9.2302,45.5019],[9.2294,45.5018],[9.2298,45.5019],[9.2291,45.5036],[9.2369,45.5048],[9.237,45.5045],[9.2367,45.5045],[9.2355,45.5036]],[[9.2143,45.4593],[9.2148,45.462],[9.217,45.4621],[9.2171,45.4616],[9.2172,45.4592],[9.2167,45.4586],[9.2143,45.4593]],[[9.1537,45.4984],[9.1538,45.4985],[9.1536,45.4984],[9.1521,45.4993],[9.1537,45.5004],[9.1578,45.4984],[9.1572,45.4978],[9.1566,45.4983],[9.156,45.4983],[9.1558,45.4982],[9.1559,45.498],[9.1556,45.4978],[9.1548,45.4977],[9.1543,45.4979],[9.1544,45.4981],[9.1542,45.498],[9.1537,45.4984]],[[9.2476,45.5195],[9.2497,45.52],[9.2498,45.5197],[9.2515,45.5199],[9.2517,45.5196],[9.2532,45.5199],[9.254,45.5173],[9.2551,45.5156],[9.2538,45.5153],[9.2535,45.5157],[9.2529,45.5172],[9.2515,45.5171],[9.2513,45.5179],[9.2509,45.5178],[9.2505,45.5188],[9.2497,45.5187],[9.2499,45.5177],[9.2487,45.5174],[9.2491,45.5168],[9.249,45.5167],[9.2476,45.5195]],[[9.1959,45.4733],[9.1964,45.4741],[9.1969,45.474],[9.1967,45.4744],[9.197,45.4749],[9.1968,45.4749],[9.198,45.4768],[9.1985,45.4769],[9.2029,45.4748],[9.2041,45.4744],[9.2037,45.4742],[9.2042,45.4738],[9.2025,45.4721],[9.1996,45.4732],[9.1967,45.473],[9.1959,45.4733]],[[9.1907,45.448],[9.1907,45.4485],[9.1941,45.4486],[9.1943,45.4465],[9.1912,45.4464],[9.1909,45.447],[9.1907,45.448]],[[9.2579,45.4961],[9.2596,45.4963],[9.2606,45.4971],[9.2613,45.4972],[9.2621,45.4949],[9.2616,45.4949],[9.2616,45.4942],[9.2553,45.4926],[9.2546,45.491],[9.2545,45.4918],[9.2536,45.492],[9.2535,45.4922],[9.255,45.4949],[9.2551,45.4943],[9.2555,45.4943],[9.2558,45.4945],[9.2558,45.4943],[9.2563,45.4943],[9.2561,45.4951],[9.2551,45.4951],[9.2553,45.4953],[9.2563,45.496],[9.2579,45.4961]],[[9.2544,45.4646],[9.255,45.4655],[9.2566,45.4659],[9.2564,45.4652],[9.2561,45.4652],[9.2562,45.4644],[9.2567,45.4648],[9.2591,45.4651],[9.2587,45.4669],[9.2613,45.4672],[9.2606,45.4696],[9.2618,45.4696],[9.2618,45.4699],[9.2621,45.4699],[9.2619,45.4695],[9.2611,45.4695],[9.261,45.4692],[9.2617,45.4665],[9.2621,45.466],[9.2629,45.466],[9.2645,45.4665],[9.2647,45.4676],[9.2657,45.468],[9.2665,45.4678],[9.2669,45.4681],[9.2672,45.4695],[9.2665,45.4705],[9.2667,45.4705],[9.2673,45.4697],[9.267,45.4681],[9.2674,45.4667],[9.2691,45.4667],[9.2688,45.4655],[9.2692,45.4632],[9.2681,45.4632],[9.2682,45.462],[9.2675,45.462],[9.2677,45.4622],[9.267,45.4622],[9.267,45.462],[9.2675,45.462],[9.2575,45.462],[9.2571,45.4637],[9.2549,45.4635],[9.2545,45.4638],[9.2544,45.4646]],[[9.2214,45.4952],[9.2233,45.4956],[9.2238,45.4967],[9.2259,45.4961],[9.2262,45.4959],[9.2262,45.4952],[9.2265,45.4949],[9.2257,45.4935],[9.2251,45.4926],[9.2232,45.4924],[9.2233,45.4926],[9.2229,45.4929],[9.2227,45.4928],[9.2231,45.4924],[9.2228,45.4924],[9.2228,45.493],[9.222,45.4941],[9.222,45.4947],[9.2217,45.495],[9.2217,45.4948],[9.2214,45.4952]],[[9.1015,45.489],[9.103,45.4892],[9.1026,45.4902],[9.1052,45.4907],[9.1051,45.4909],[9.1054,45.491],[9.1052,45.4914],[9.1056,45.4914],[9.1062,45.4902],[9.1072,45.4904],[9.1061,45.4923],[9.1071,45.4924],[9.1074,45.4921],[9.108,45.492],[9.1095,45.4843],[9.1091,45.4842],[9.11,45.4821],[9.1111,45.4767],[9.1081,45.4777],[9.108,45.4778],[9.1085,45.478],[9.1082,45.4784],[9.1077,45.4783],[9.1064,45.4801],[9.1049,45.4833],[9.1059,45.4835],[9.1058,45.484],[9.1054,45.4839],[9.1053,45.4841],[9.1047,45.4837],[9.1035,45.4849],[9.1042,45.4848],[9.1053,45.4851],[9.1051,45.4857],[9.1039,45.4854],[9.1035,45.4851],[9.1021,45.4873],[9.1015,45.489]],[[9.1664,45.5175],[9.167,45.5175],[9.1669,45.5184],[9.1673,45.5182],[9.1675,45.5169],[9.1682,45.5169],[9.1671,45.5167],[9.1669,45.5168],[9.1669,45.5166],[9.167,45.5165],[9.1679,45.5165],[9.1681,45.5161],[9.1685,45.5163],[9.1689,45.5159],[9.1684,45.5154],[9.1686,45.5151],[9.168,45.5147],[9.1678,45.515],[9.1672,45.515],[9.1672,45.5146],[9.1654,45.5144],[9.165,45.5156],[9.1645,45.5155],[9.1642,45.5164],[9.1651,45.5166],[9.165,45.517],[9.1662,45.5171],[9.1664,45.5175]],[[9.1304,45.5171],[9.1308,45.5174],[9.1312,45.5172],[9.1342,45.5174],[9.1344,45.5175],[9.1342,45.5182],[9.1351,45.5183],[9.1359,45.5159],[9.1358,45.5153],[9.1337,45.5148],[9.1335,45.515],[9.1342,45.5139],[9.1329,45.5136],[9.133,45.5134],[9.1325,45.5133],[9.1328,45.5128],[9.1319,45.5125],[9.1317,45.5131],[9.1319,45.5132],[9.1304,45.5171]],[[9.1871,45.5267],[9.186,45.5263],[9.1839,45.5261],[9.1842,45.5248],[9.1815,45.5247],[9.1809,45.5248],[9.1812,45.5252],[9.1809,45.5273],[9.181,45.5279],[9.1812,45.5279],[9.1855,45.5275],[9.1871,45.5267]],[[9.2506,45.4919],[9.2504,45.4917],[9.2489,45.4916],[9.2492,45.4927],[9.2486,45.4936],[9.2488,45.4945],[9.2481,45.4951],[9.2482,45.4959],[9.2479,45.4966],[9.2489,45.4976],[9.2485,45.4987],[9.2483,45.4986],[9.2486,45.4976],[9.2477,45.4969],[9.248,45.4959],[9.2475,45.4951],[9.2486,45.4943],[9.2483,45.4934],[9.249,45.4926],[9.2487,45.4916],[9.2486,45.4917],[9.2484,45.4916],[9.2464,45.4917],[9.2461,45.4915],[9.2456,45.4931],[9.2459,45.4936],[9.2457,45.4942],[9.241,45.4937],[9.2406,45.4948],[9.2402,45.4949],[9.24,45.4956],[9.2467,45.4963],[9.246,45.4972],[9.2454,45.4991],[9.2475,45.4989],[9.2476,45.4995],[9.2471,45.5006],[9.251,45.5016],[9.251,45.502],[9.2514,45.5023],[9.2527,45.5016],[9.2526,45.5014],[9.2528,45.5013],[9.253,45.5016],[9.2535,45.5013],[9.2528,45.5006],[9.253,45.4996],[9.2537,45.4986],[9.2547,45.4982],[9.2544,45.4979],[9.2539,45.4962],[9.2544,45.496],[9.2521,45.4924],[9.2523,45.492],[9.2513,45.492],[9.2518,45.4922],[9.252,45.495],[9.2496,45.4952],[9.2493,45.4938],[9.2494,45.4923],[9.2499,45.4921],[9.2512,45.4921],[9.2506,45.4919]],[[9.255,45.4575],[9.2551,45.4576],[9.2548,45.4576],[9.254,45.4574],[9.2533,45.4583],[9.2528,45.458],[9.2529,45.4595],[9.2527,45.4596],[9.2529,45.4596],[9.2531,45.4608],[9.2541,45.4597],[9.2543,45.4588],[9.255,45.4581],[9.256,45.4574],[9.2573,45.4573],[9.2576,45.4567],[9.2572,45.4558],[9.2585,45.4549],[9.2585,45.4546],[9.2555,45.4541],[9.2546,45.4552],[9.2546,45.4557],[9.2554,45.456],[9.2553,45.4571],[9.255,45.4571],[9.255,45.4575]],[[9.0984,45.456],[9.0976,45.4557],[9.0984,45.4549],[9.0979,45.4546],[9.0972,45.4547],[9.0975,45.455],[9.0968,45.4554],[9.0964,45.4552],[9.0963,45.4549],[9.0963,45.4547],[9.0973,45.454],[9.0933,45.4551],[9.0932,45.4553],[9.0945,45.4557],[9.0948,45.4552],[9.0954,45.4554],[9.0947,45.4566],[9.0941,45.4565],[9.094,45.4567],[9.0943,45.4568],[9.0943,45.457],[9.0958,45.4574],[9.0964,45.4564],[9.0978,45.4567],[9.098,45.4563],[9.099,45.4563],[9.0984,45.456]],[[9.0694,45.4338],[9.0692,45.4337],[9.0664,45.4357],[9.0664,45.4368],[9.0658,45.4391],[9.0653,45.44],[9.0663,45.4405],[9.0673,45.4394],[9.067,45.4386],[9.069,45.4359],[9.0715,45.4368],[9.0727,45.434],[9.0716,45.4343],[9.0704,45.4345],[9.0694,45.4338]],[[9.1046,45.4733],[9.1042,45.4741],[9.1039,45.474],[9.1035,45.4738],[9.104,45.473],[9.1036,45.4734],[9.1032,45.4733],[9.1028,45.4734],[9.1032,45.4728],[9.1012,45.4721],[9.1021,45.471],[9.1015,45.4705],[9.1006,45.4724],[9.1023,45.4732],[9.1023,45.4734],[9.1034,45.4737],[9.1023,45.4735],[9.1013,45.4755],[9.1016,45.475],[9.1012,45.4749],[9.1006,45.4757],[9.1001,45.4754],[9.0998,45.4759],[9.1,45.4761],[9.0997,45.476],[9.0994,45.4765],[9.0996,45.4767],[9.0993,45.4766],[9.1001,45.4754],[9.0991,45.4751],[9.098,45.4742],[9.0977,45.4745],[9.0972,45.4763],[9.0978,45.4763],[9.1001,45.4773],[9.1004,45.4773],[9.1017,45.4752],[9.102,45.4752],[9.1028,45.4742],[9.1042,45.4744],[9.1046,45.4733]],[[9.0963,45.4626],[9.0961,45.4625],[9.0945,45.4637],[9.0955,45.4643],[9.094,45.4678],[9.0935,45.4678],[9.0933,45.4688],[9.0924,45.4685],[9.0922,45.4688],[9.0933,45.4695],[9.0928,45.4708],[9.0923,45.471],[9.0914,45.4721],[9.092,45.4723],[9.0924,45.4731],[9.093,45.473],[9.0943,45.4738],[9.0966,45.4745],[9.0955,45.4757],[9.0957,45.4758],[9.0955,45.4761],[9.0963,45.4762],[9.0982,45.4737],[9.1004,45.4721],[9.101,45.4714],[9.1005,45.4721],[9.101,45.4716],[9.1014,45.4705],[9.1011,45.4702],[9.0989,45.4692],[9.0978,45.4696],[9.0951,45.468],[9.0955,45.4679],[9.0947,45.4675],[9.0954,45.4663],[9.0976,45.4673],[9.0972,45.4677],[9.097,45.4675],[9.0962,45.4683],[9.0981,45.4693],[9.0991,45.4692],[9.1016,45.4704],[9.1018,45.4703],[9.1017,45.4705],[9.1031,45.469],[9.1033,45.4685],[9.103,45.4681],[9.1034,45.467],[9.1018,45.4666],[9.1012,45.4667],[9.1008,45.4677],[9.1004,45.4679],[9.1,45.4678],[9.0996,45.4684],[9.0992,45.468],[9.0983,45.4676],[9.0986,45.4671],[9.099,45.4672],[9.0993,45.4669],[9.0991,45.4667],[9.0993,45.4654],[9.0966,45.4644],[9.096,45.4654],[9.0965,45.4644],[9.0964,45.4638],[9.0976,45.4631],[9.0963,45.4626]],[[9.1075,45.4625],[9.1072,45.4625],[9.1065,45.463],[9.1045,45.4631],[9.1033,45.4635],[9.1015,45.4642],[9.1011,45.4646],[9.101,45.465],[9.1015,45.4659],[9.1038,45.4665],[9.1034,45.4691],[9.103,45.4692],[9.1048,45.4695],[9.1062,45.4669],[9.109,45.4669],[9.1087,45.4658],[9.109,45.4657],[9.1088,45.4651],[9.1084,45.4652],[9.1082,45.4648],[9.1089,45.4645],[9.1091,45.4639],[9.1099,45.4639],[9.11,45.4635],[9.1074,45.463],[9.1075,45.4625]],[[9.0998,45.476],[9.1001,45.476],[9.0998,45.4759],[9.1001,45.4754],[9.1006,45.4757],[9.1012,45.4749],[9.1016,45.475],[9.1023,45.4735],[9.1034,45.4737],[9.1023,45.4734],[9.1023,45.4732],[9.1006,45.4724],[9.1014,45.4706],[9.103,45.4692],[9.1035,45.469],[9.1034,45.4681],[9.1038,45.4666],[9.1032,45.4662],[9.1015,45.4659],[9.101,45.465],[9.1011,45.4646],[9.1015,45.4642],[9.1033,45.4635],[9.1045,45.4631],[9.1065,45.463],[9.1075,45.4625],[9.1071,45.4625],[9.1064,45.463],[9.1045,45.4631],[9.103,45.4635],[9.1024,45.4629],[9.1026,45.4627],[9.1024,45.4626],[9.1022,45.4621],[9.1028,45.4614],[9.1028,45.4612],[9.1025,45.4612],[9.1031,45.4594],[9.1023,45.4594],[9.1017,45.461],[9.1003,45.4608],[9.1,45.4615],[9.0991,45.4613],[9.0993,45.4606],[9.0977,45.4608],[9.0972,45.4628],[9.0963,45.4626],[9.0976,45.4631],[9.0964,45.4638],[9.0965,45.4644],[9.096,45.4654],[9.0966,45.4644],[9.0993,45.4654],[9.0991,45.4667],[9.0993,45.4669],[9.0991,45.4672],[9.0986,45.4671],[9.0983,45.4674],[9.0996,45.4684],[9.1,45.4678],[9.1004,45.4679],[9.1008,45.4677],[9.1012,45.4667],[9.1018,45.4666],[9.1034,45.467],[9.103,45.4681],[9.1033,45.4685],[9.1031,45.469],[9.1017,45.4705],[9.1017,45.4703],[9.1015,45.4704],[9.0991,45.4692],[9.098,45.4693],[9.0962,45.4683],[9.097,45.4675],[9.0972,45.4677],[9.0976,45.4673],[9.0954,45.4663],[9.0947,45.4675],[9.0955,45.4679],[9.0951,45.468],[9.0978,45.4696],[9.099,45.4692],[9.1014,45.4705],[9.1007,45.472],[9.101,45.4714],[9.1004,45.4721],[9.0983,45.4736],[9.0963,45.4762],[9.097,45.4754],[9.0973,45.4754],[9.0972,45.4763],[9.0976,45.4748],[9.098,45.4742],[9.0991,45.4751],[9.1001,45.4754],[9.0993,45.4766],[9.0996,45.4767],[9.0994,45.4766],[9.0998,45.476]],[[9.0988,45.465],[9.0992,45.4648],[9.1001,45.464],[9.1012,45.4637],[9.1016,45.4631],[9.1015,45.4622],[9.1009,45.4617],[9.0992,45.4621],[9.0976,45.4641],[9.0978,45.4646],[9.0988,45.465]],[[9.229,45.4505],[9.2291,45.4482],[9.2279,45.4489],[9.2285,45.4492],[9.2282,45.4494],[9.2276,45.4489],[9.2279,45.4488],[9.227,45.4492],[9.2265,45.4486],[9.2248,45.4494],[9.2242,45.4494],[9.2243,45.4505],[9.2264,45.4505],[9.229,45.4505]]],"m":[["M3",[[9.1619,45.5315],[9.1744,45.5128],[9.1849,45.4977],[9.1927,45.4926],[9.2007,45.4899],[9.2026,45.4844],[9.1972,45.4787],[9.1948,45.4745],[9.1927,45.47],[9.1885,45.4647],[9.1885,45.4608],[9.1958,45.4561],[9.2101,45.4474],[9.2188,45.4426],[9.2297,45.4373],[9.2382,45.4336],[9.2563,45.4302]]],["M1",[[9.2382,45.5416],[9.2314,45.5342],[9.2182,45.4911],[9.2152,45.4846],[9.2014,45.4709],[9.1975,45.4665],[9.1885,45.4647],[9.1862,45.4655],[9.182,45.4684],[9.1663,45.4676],[9.1599,45.4684],[9.155,45.4706],[9.1434,45.4795],[9.1356,45.4859],[9.1271,45.4885],[9.118,45.4949],[9.1093,45.4984],[9.1005,45.5013],[9.0857,45.5089],[9.0875,45.5205]]],["M1",[[9.1599,45.4684],[9.1556,45.4679],[9.1431,45.465],[9.1376,45.4621],[9.1296,45.4595],[9.1129,45.4553]]],["M5",[[9.1889,45.4842],[9.1912,45.487],[9.1927,45.4926],[9.198,45.5018],[9.212,45.5264]]],["M2",[[9.4376,45.5461],[9.4024,45.5367],[9.3871,45.5285],[9.3631,45.5219],[9.346,45.5207],[9.3314,45.5211],[9.2978,45.5174],[9.2851,45.5155],[9.2609,45.511],[9.2479,45.505],[9.2395,45.4985],[9.237,45.491],[9.2358,45.4845],[9.2246,45.4806],[9.2152,45.4846],[9.2097,45.4853],[9.2026,45.4844],[9.1953,45.4847],[9.1889,45.4842],[9.1845,45.4777],[9.1823,45.4717],[9.177,45.4681],[9.1733,45.4615],[9.17,45.4585],[9.17,45.4529],[9.1677,45.4437],[9.1671,45.4372],[9.1499,45.4097],[9.1453,45.4016]]],["M2",[[9.2906,45.5338],[9.2818,45.5265],[9.2747,45.5202],[9.2609,45.511]]],["M2",[[9.179,45.43],[9.1671,45.4372]]]]}</script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const TAU = Math.PI * 2;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BPM = 118, SPB = 60 / BPM, STEP = SPB / 4;
+
+/* ---------- data, in the shared Planet › Deck › Tile shape (see colour-brain/common-language.md) ----------
+   This page is the Constellation planet of Sky Decks seen as a map. A tile is {id,t,l,br,col?,geo?,arc?,b?};
+   br = the branch (crowd / layer), geo = [lat, lon], arc = Constellation archetypes, b = base heat 0..1. */
+const CATS = {
+  art: { name: 'Art', who: 'Artists, designers, musicians',              color: '#dfa64f', peak: 15,   sig: 4.0 },
+  tech: { name: 'Tech', who: 'Startups and founders',        color: '#7fb1a2', peak: 12,   sig: 3.5 },
+  fashion: { name: 'Fashion', who: 'Designers, models, stylists',                color: '#c48ea3', peak: 18,   sig: 3.5 },
+  style: { name: 'Elegance', who: 'Chic bars and classic places',        color: '#e4cc9c', peak: 19.5, sig: 2.6 },
+  nightlife: { name: 'Nightlife', who: 'Clubs, DJs, live music',  color: '#d4604c', peak: 0.5,  sig: 2.8 },
+  community: { name: 'Community', who: 'Places where people gather',  color: '#a3ae78', peak: 17,   sig: 4.5 },
+};
+const SPOTS = [
+  { id: 'brera', t: 'Brera & the Accademia', l: 'Galleries, the Accademia di Belle Arti and studio windows lit late. The old heart of painting in Milano.', br: 'art', geo: [45.4719, 9.1879], b: .95, arc: ['Seer', 'Muse'] },
+  { id: 'isola-stecca', t: 'Isola · Stecca 3.0', l: 'Neighbourhood associations, shared gardens and murals under the new towers. People here organise themselves.', br: 'community', geo: [45.4885, 9.1898], b: .85, arc: ['Keeper', 'Healer'] },
+  { id: 'nolo', t: 'NoLo', l: 'North of Loreto: street art, small bars, radio, a scene that grew from the street up.', br: 'community', geo: [45.4985, 9.2185], b: .8, arc: ['Rebel', 'Wanderer'] },
+  { id: 'navigli', t: 'Navigli & Darsena', l: 'Aperitivo on the canals, open-air music and long walks until the bars close.', br: 'nightlife', geo: [45.4525, 9.1770], b: 1, arc: ['Wanderer', 'Muse'] },
+  { id: 'prada', t: 'Fondazione Prada', l: 'Contemporary art in a former distillery, with the gold tower and Bar Luce inside.', br: 'art', geo: [45.4446, 9.2046], b: .9, arc: ['Seer', 'Architect'], dy: -7 },
+  { id: 'triennale', t: 'Triennale & Sempione', l: 'The design museum, its terrace bar, and the park where half the city ends up on a Sunday.', br: 'style', geo: [45.4720, 9.1734], b: .85, arc: ['Architect', 'Muse'], side: 'l' },
+  { id: 'hangar', t: 'Pirelli HangarBicocca', l: 'Industrial halls for monumental installations. Sculpture at the scale of a cathedral.', br: 'art', geo: [45.5205, 9.2165], b: .8, arc: ['Seer', 'Maker'] },
+  { id: 'base', t: 'BASE · Tortona', l: 'The ex-Ansaldo factory: residencies, workshops, and the centre of Design Week every April.', br: 'tech', geo: [45.4527, 9.1638], b: .8, arc: ['Maker', 'Architect'], side: 'l' },
+  { id: 'vapore', t: 'Fabbrica del Vapore', l: 'A city-run hub where young creative collectives rent space and show work.', br: 'art', geo: [45.4888, 9.1721], b: .7, arc: ['Maker', 'Rebel'], side: 'l' },
+  { id: 'porta-venezia', t: 'Porta Venezia', l: 'Bars spilling onto the street, the queer scene, vintage shops. The liveliest few blocks after dark.', br: 'nightlife', geo: [45.4745, 9.2060], b: .9, arc: ['Rebel', 'Muse'] },
+  { id: 'santeria', t: 'Santeria Toscana 31', l: 'Concerts and DJ nights in a courtyard warehouse.', br: 'nightlife', geo: [45.4430, 9.2120], b: .75, arc: ['Rebel', 'Wanderer'], dy: 7 },
+  { id: 'polimi', t: 'Politecnico · Leonardo', l: 'Engineers, architects and designers. The place to find the deep-tech friend for the team.', br: 'tech', geo: [45.4785, 9.2270], b: .8, arc: ['Architect', 'Maker'] },
+  { id: 'nothing-cool', t: 'Nothing Cool nights', l: 'Leather, sunglasses, rock-and-roll DJ sets. The crew moves around; pinned near Centrale for now.', br: 'nightlife', geo: [45.4840, 9.2010], b: .7, arc: ['Rebel', 'Muse'] },
+
+  { id: 'bar-basso', t: 'Bar Basso', l: 'Where the Negroni Sbagliato was born. Giant glasses, Design Week crowds, a Milanese institution.', br: 'style', geo: [45.4790, 9.2190], b: .8, arc: ['Keeper', 'Muse'] },
+  { id: 'camparino', t: 'Camparino in Galleria', l: 'Standing espresso or a Campari at the bar under the Galleria glass. Milano at its most elegant.', br: 'style', geo: [45.4660, 9.1900], b: .75, arc: ['Keeper', 'Architect'] },
+  { id: 'nottingham', t: 'Nottingham Forest', l: 'A tiny cocktail bar full of smoke, fire and theatre. One of the most loved bars in Italy.', br: 'nightlife', geo: [45.4710, 9.2050], b: .7, arc: ['Muse', 'Rebel'], side: 'l' },
+  { id: 'ceresio', t: 'Ceresio 7', l: 'Rooftop pools and a bar above the city. Fashion crowd, sunset aperitivo.', br: 'fashion', geo: [45.4852, 9.1818], b: .8, arc: ['Muse', 'Seer'] },
+  { id: 'monumentale', t: 'Cimitero Monumentale', l: 'An open-air museum of sculpture: bronze, marble, angels and modernist tombs. A must for a sculptor.', br: 'art', geo: [45.4860, 9.1785], b: .55, arc: ['Seer', 'Keeper'], side: 'l' },
+  { id: 'corso-como', t: '10 Corso Como', l: 'Concept store, gallery and courtyard café. Where fashion and art first mixed in Milano.', br: 'fashion', geo: [45.4815, 9.1875], b: .75, arc: ['Muse', 'Architect'] },
+  { id: 'montenapo', t: 'Quadrilatero della Moda', l: 'Via Montenapoleone and della Spiga: the maisons, the showrooms, fashion week in the streets.', br: 'fashion', geo: [45.4685, 9.1955], b: .9, arc: ['Muse', 'Keeper'] },
+  { id: 'armani-silos', t: 'Armani / Silos', l: 'Forty years of Armani in a former grain store. Fashion as an archive.', br: 'fashion', geo: [45.4560, 9.1620], b: .6, arc: ['Architect', 'Keeper'], side: 'l' },
+  { id: 'maiocchi', t: 'Spazio Maiocchi', l: 'Streetwear meets art: Slam Jam and Carhartt WIP, shows and parties in a courtyard.', br: 'fashion', geo: [45.4790, 9.2090], b: .65, arc: ['Rebel', 'Muse'] },
+  { id: 'gae-aulenti', t: 'Piazza Gae Aulenti', l: 'The new skyline: towers, fountains, offices and the Bosco Verticale next door.', br: 'tech', geo: [45.4840, 9.1900], b: .75, arc: ['Architect', 'Seer'], dy: -6 },
+  { id: 'bam', t: 'BAM · Biblioteca degli Alberi', l: 'A park of trees and lawns between the towers, with free yoga, concerts and picnics.', br: 'community', geo: [45.4832, 9.1928], b: .65, arc: ['Healer', 'Wanderer'], dy: 7 },
+  { id: 'feltrinelli', t: 'Fondazione Feltrinelli', l: 'Glass building by Herzog & de Meuron: talks, books, ideas about the city.', br: 'style', geo: [45.4826, 9.1852], b: .55, arc: ['Seer', 'Architect'], side: 'l', dy: 6 },
+  { id: 'copernico', t: 'Copernico Centrale', l: 'Coworking by the station: startups, meetups, founders between trains.', br: 'tech', geo: [45.4890, 9.2000], b: .65, arc: ['Architect', 'Maker'] },
+  { id: 'talent-garden', t: 'Talent Garden Calabiana', l: 'A large tech campus and coworking. Events, bootcamps, the startup scene.', br: 'tech', geo: [45.4410, 9.2190], b: .7, arc: ['Architect', 'Maker'] },
+  { id: 'polihub', t: 'PoliHub · Bovisa', l: 'The Politecnico startup incubator, in the old gasworks district.', br: 'tech', geo: [45.5030, 9.1560], b: .65, arc: ['Architect', 'Seer'] },
+  { id: 'lambrate', t: 'Lambrate · Ventura', l: 'Old factories turned studios and Design Week venues, plus the Lambretto art project.', br: 'art', geo: [45.4855, 9.2395], b: .65, arc: ['Maker', 'Rebel'] },
+  { id: 'mudec', t: 'Mudec', l: 'Museum of cultures in the old Ansaldo works. Big exhibitions, a calm courtyard.', br: 'art', geo: [45.4520, 9.1600], b: .6, arc: ['Wanderer', 'Seer'], side: 'l', dy: 8 },
+  { id: 'naba', t: 'NABA', l: 'Art and design academy by the Naviglio Grande. Students, shows, young energy.', br: 'art', geo: [45.4480, 9.1680], b: .6, arc: ['Maker', 'Muse'], side: 'l' },
+  { id: 'colonne', t: 'Colonne di San Lorenzo', l: 'Roman columns, beers on the steps, everyone meets here before the Navigli.', br: 'nightlife', geo: [45.4585, 9.1810], b: .8, arc: ['Wanderer', 'Rebel'] },
+  { id: 'arco', t: 'Arco della Pace', l: 'The arch at the end of the park. Sunset, aperitivo bars, summer evenings outside.', br: 'community', geo: [45.4760, 9.1725], b: .6, arc: ['Wanderer', 'Healer'], side: 'l' },
+  { id: 'magazzini', t: 'Magazzini Generali', l: 'Old warehouses for concerts and club nights, next to Fondazione Prada.', br: 'nightlife', geo: [45.4430, 9.2020], b: .65, arc: ['Rebel', 'Wanderer'], side: 'l' },
+  { id: 'plastic', t: 'Plastic', l: 'The legendary club since 1980. Fashion, art and night in one room; strict door.', br: 'nightlife', geo: [45.4560, 9.2200], b: .75, arc: ['Rebel', 'Muse'] },
+  { id: 'tunnel', t: 'Tunnel Club', l: 'Techno and live sets in a tunnel under the Central Station tracks.', br: 'nightlife', geo: [45.4880, 9.2060], b: .65, arc: ['Rebel', 'Wanderer'] },
+  { id: 'alcatraz', t: 'Alcatraz', l: 'Big concert hall for rock, hip hop and parties.', br: 'nightlife', geo: [45.4930, 9.1830], b: .6, arc: ['Rebel', 'Wanderer'] },
+  { id: 'blue-note', t: 'Blue Note Milano', l: 'Jazz club in Isola: dinner, live sets, intimate room.', br: 'style', geo: [45.4905, 9.1880], b: .55, arc: ['Muse', 'Keeper'], side: 'l' },
+  { id: 'frida', t: 'Frida Isola', l: 'Courtyard bar and garden, cheap drinks, mixed crowd, very Isola.', br: 'community', geo: [45.4895, 9.1865], b: .6, arc: ['Wanderer', 'Healer'], side: 'l', dy: 9 },
+  { id: 'arci-bellezza', t: 'Arci Bellezza', l: 'Old workers club with a boxing gym, concerts and a ballroom. Very Milano, very warm.', br: 'community', geo: [45.4500, 9.1970], b: .6, arc: ['Rebel', 'Keeper'] },
+  { id: 'cuccagna', t: 'Cascina Cuccagna', l: 'A restored farmhouse in the city: market, garden, restaurant, workshops.', br: 'community', geo: [45.4510, 9.2140], b: .65, arc: ['Healer', 'Keeper'] },
+  { id: 'mare', t: 'Mare Culturale Urbano', l: 'Cultural centre in an old farmhouse in San Siro: theatre, residencies, neighbourhood projects.', br: 'community', geo: [45.4650, 9.1210], b: .6, arc: ['Healer', 'Maker'] },
+  { id: 'ortica', t: "Balera dell'Ortica", l: 'Outdoor ballroom and murals in the Ortica district. Swing nights and summer dancing.', br: 'community', geo: [45.4720, 9.2490], b: .55, arc: ['Wanderer', 'Healer'] },
+  { id: 'ostello-bello', t: 'Ostello Bello', l: 'Hostel with a bar and terrace where travellers and locals meet every night.', br: 'community', geo: [45.4620, 9.1820], b: .55, arc: ['Wanderer', 'Healer'], side: 'l' },
+  { id: 'marchesi', t: 'Pasticceria Marchesi', l: 'Historic pastry shop, wooden counters, perfect cappuccino. Pure Milanese style.', br: 'style', geo: [45.4645, 9.1820], b: .55, arc: ['Keeper', 'Muse'], side: 'l', dy: -8 },
+  { id: 'bulgari', t: 'Bulgari Hotel bar', l: 'Garden bar hidden behind Brera. Quiet luxury, the cleanest aperitivo in town.', br: 'style', geo: [45.4722, 9.1910], b: .55, arc: ['Keeper', 'Architect'] },
+  { id: 'novecento', t: 'Museo del Novecento', l: 'Italian 20th-century art above Piazza Duomo, with the Fontana neon at the top.', br: 'art', geo: [45.4634, 9.1897], b: .6, arc: ['Seer', 'Muse'], dy: 8 },
+];
+const GENEVA_SPOTS = [
+  { id: 'mamco', t: 'MAMCO · Quartier des Bains', l: 'The contemporary art museum in an old factory, with galleries all around. Openings fill the streets.', br: 'art', geo: [46.1990, 6.1370], b: .9, arc: ['Seer', 'Rebel'], side: 'l' },
+  { id: 'patek-museum', t: 'Patek Philippe Museum', l: 'Five centuries of watches and enamel. Where time becomes sculpture.', br: 'art', geo: [46.1968, 6.1412], b: .6, arc: ['Keeper', 'Maker'], dy: 9 },
+  { id: 'mah', t: "Musée d'Art et d'Histoire", l: 'The big museum below the Old Town, with free collections and bold invited artists.', br: 'art', geo: [46.1993, 6.1517], b: .65, arc: ['Seer', 'Keeper'] },
+  { id: 'campus-biotech', t: 'Campus Biotech', l: 'Life-science and digital health labs in the old Merck building by the lake.', br: 'tech', geo: [46.2230, 6.1460], b: .7, arc: ['Architect', 'Seer'] },
+  { id: 'uni-mail', t: 'Uni Mail', l: 'University of Geneva campus: students, talks and cheap lunches.', br: 'tech', geo: [46.1955, 6.1400], b: .55, arc: ['Seer', 'Wanderer'], side: 'l' },
+  { id: 'rue-du-rhone', t: 'Rue du Rhône', l: 'Watchmakers and luxury maisons side by side, a short walk from the lake.', br: 'fashion', geo: [46.2035, 6.1480], b: .8, arc: ['Keeper', 'Muse'] },
+  { id: 'molard', t: 'Place du Molard', l: 'Lit stones in many languages, terraces and boutiques in the heart of the Rues Basses.', br: 'fashion', geo: [46.2042, 6.1460], b: .6, arc: ['Muse', 'Wanderer'], side: 'l', dy: -8 },
+  { id: 'beau-rivage', t: 'Beau-Rivage bar', l: 'Grand hotel on the quay since 1865. Lake view, quiet luxury, perfect cocktails.', br: 'style', geo: [46.2100, 6.1500], b: .65, arc: ['Keeper', 'Muse'], side: 'l' },
+  { id: 'bourg-de-four', t: 'Bourg-de-Four', l: 'The oldest square of Geneva, with La Clémence and terraces under the cathedral.', br: 'style', geo: [46.2005, 6.1505], b: .75, arc: ['Keeper', 'Seer'] },
+  { id: 'usine', t: "L'Usine", l: 'Self-run cultural factory on the Rhône: concerts, club, cinema, theatre. Alternative since 1989.', br: 'nightlife', geo: [46.2048, 6.1375], b: .85, arc: ['Rebel', 'Maker'], side: 'l' },
+  { id: 'paquis', t: 'Pâquis', l: 'The most mixed quarter: bars from every country, late kebabs, the real night of Geneva.', br: 'nightlife', geo: [46.2110, 6.1465], b: .85, arc: ['Rebel', 'Wanderer'], side: 'l' },
+  { id: 'carouge', t: 'Carouge', l: 'Little Sardinian town by the Arve: artisans by day, wine bars and live music by night.', br: 'nightlife', geo: [46.1840, 6.1390], b: .75, arc: ['Muse', 'Maker'] },
+  { id: 'bains-paquis', t: 'Bains des Pâquis', l: 'The public baths on the lake: swimming at dawn, sauna and fondue in winter, everyone mixes.', br: 'community', geo: [46.2108, 6.1532], b: .95, arc: ['Healer', 'Wanderer'] },
+  { id: 'plainpalais', t: 'Plainpalais', l: 'The big diamond square: flea market, skate park, circus tents and student life.', br: 'community', geo: [46.1975, 6.1425], b: .8, arc: ['Wanderer', 'Rebel'] },
+  { id: 'bastions', t: 'Parc des Bastions', l: 'Giant chess games under the trees, the Reformation Wall, ice rink in winter.', br: 'community', geo: [46.1995, 6.1452], b: .65, arc: ['Keeper', 'Healer'], dy: 9 },
+  { id: 'jet-deau', t: "Jet d'Eau · Jardin Anglais", l: 'The fountain everyone walks to, the flower clock, and the lakeside promenade.', br: 'community', geo: [46.2070, 6.1550], b: .7, arc: ['Wanderer', 'Muse'] },
+  { id: 'eaux-vives-plage', t: 'Eaux-Vives beach & La Grange', l: 'New city beach and the rose garden park above it. Summer evenings outside.', br: 'community', geo: [46.2100, 6.1650], b: .6, arc: ['Healer', 'Wanderer'] },
+];
+const PARIS_SPOTS = [
+  { id: 'palais-de-tokyo', t: 'Palais de Tokyo', l: 'Raw concrete halls for contemporary art, open until midnight, with a restaurant and club below.', br: 'art', geo: [48.8641, 2.2966], b: .9, arc: ['Rebel', 'Seer'], side: 'l' },
+  { id: 'pompidou', t: 'Centre Pompidou', l: 'The pipes-outside museum of modern art. Closed for renovation until 2030; the square still gathers people.', br: 'art', geo: [48.8606, 2.3522], b: .6, arc: ['Seer', 'Architect'] },
+  { id: 'bourse-commerce', t: 'Bourse de Commerce', l: 'The Pinault Collection under a painted dome, with a concrete cylinder by Tadao Ando inside.', br: 'art', geo: [48.8628, 2.3428], b: .8, arc: ['Seer', 'Architect'], side: 'l' },
+  { id: 'centquatre', t: 'Le Centquatre', l: 'An old funeral hall turned art centre. Dancers, skaters and kids rehearse in the open nave.', br: 'art', geo: [48.8902, 2.3708], b: .75, arc: ['Maker', 'Healer'] },
+  { id: 'montmartre', t: 'Montmartre', l: 'The painters’ hill: Place du Tertre, small studios, and the view over the whole city.', br: 'art', geo: [48.8867, 2.3431], b: .7, arc: ['Muse', 'Wanderer'] },
+  { id: 'belleville', t: 'Belleville ateliers', l: 'Artists’ studios, street art on Rue Dénoyez, Chinese restaurants and a view from the park.', br: 'art', geo: [48.8720, 2.3850], b: .8, arc: ['Rebel', 'Maker'] },
+  { id: 'cartier', t: 'Fondation Cartier', l: 'Contemporary art in its new home facing the Louvre, on Place du Palais-Royal.', br: 'art', geo: [48.8625, 2.3375], b: .7, arc: ['Seer', 'Muse'], dy: 8 },
+  { id: 'marais-galleries', t: 'Marais galleries', l: 'Perrotin, Ropac, Templon and many more in old mansions. Saturday openings are a scene.', br: 'art', geo: [48.8610, 2.3640], b: .8, arc: ['Seer', 'Muse'] },
+
+  { id: 'station-f', t: 'Station F', l: 'The biggest startup campus in the world, in an old rail depot. Founders from everywhere.', br: 'tech', geo: [48.8340, 2.3708], b: .9, arc: ['Architect', 'Seer'] },
+  { id: 'sentier', t: 'Sentier', l: 'Old textile streets turned startup quarter, with coworkings, studios and lunch spots.', br: 'tech', geo: [48.8690, 2.3470], b: .75, arc: ['Architect', 'Maker'] },
+  { id: 'ecole-42', t: 'École 42', l: 'Free coding school with no teachers, open day and night. Peer learning at full speed.', br: 'tech', geo: [48.8966, 2.3184], b: .6, arc: ['Maker', 'Rebel'] },
+
+  { id: 'montaigne', t: 'Avenue Montaigne', l: 'Dior, Chanel and the grand maisons. Fashion week in its most classic form.', br: 'fashion', geo: [48.8660, 2.3050], b: .85, arc: ['Muse', 'Keeper'], side: 'l' },
+  { id: 'saint-honore', t: 'Rue Saint-Honoré', l: 'Concept stores, showrooms and the fashion crowd between appointments.', br: 'fashion', geo: [48.8680, 2.3260], b: .8, arc: ['Muse', 'Architect'] },
+  { id: 'galliera', t: 'Palais Galliera', l: 'The city’s fashion museum, in a garden palace across from Palais de Tokyo.', br: 'fashion', geo: [48.8659, 2.2975], b: .55, arc: ['Keeper', 'Muse'], dy: -9 },
+  { id: 'bon-marche', t: 'Le Bon Marché', l: 'The left-bank department store, with art installations and the Grande Épicerie next door.', br: 'fashion', geo: [48.8510, 2.3240], b: .65, arc: ['Keeper', 'Muse'], side: 'l' },
+  { id: 'merci', t: 'Merci · Haut Marais', l: 'Concept store and small boutiques where young designers show first.', br: 'fashion', geo: [48.8610, 2.3660], b: .65, arc: ['Maker', 'Muse'], dy: 9 },
+
+  { id: 'flore', t: 'Café de Flore', l: 'Saint-Germain terrace of writers and philosophers. Still the place to be seen at lunch.', br: 'style', geo: [48.8541, 2.3326], b: .8, arc: ['Seer', 'Keeper'] },
+  { id: 'costes', t: 'Hôtel Costes', l: 'Velvet, candles and its own lounge music. The fashion crowd’s dinner.', br: 'style', geo: [48.8670, 2.3270], b: .7, arc: ['Muse', 'Keeper'], dy: -8 },
+  { id: 'harrys', t: 'Harry’s New York Bar', l: 'Since 1911, where the Bloody Mary was born. Wood panels and jazz downstairs.', br: 'style', geo: [48.8696, 2.3330], b: .6, arc: ['Keeper', 'Wanderer'] },
+  { id: 'little-red-door', t: 'Little Red Door', l: 'One of the world’s best cocktail bars, behind a small red door in the Marais.', br: 'style', geo: [48.8640, 2.3630], b: .7, arc: ['Muse', 'Maker'], side: 'l' },
+
+  { id: 'oberkampf', t: 'Oberkampf', l: 'A street of bars that never seems to close. Rock, students and everyone else.', br: 'nightlife', geo: [48.8650, 2.3770], b: .85, arc: ['Rebel', 'Wanderer'] },
+  { id: 'pigalle', t: 'Pigalle · SoPi', l: 'Neon, cocktail bars and live music below Montmartre. Paris after midnight.', br: 'nightlife', geo: [48.8822, 2.3378], b: .9, arc: ['Rebel', 'Muse'] },
+  { id: 'rex', t: 'Rex Club', l: 'Legendary techno basement since the 80s. Laurent Garnier played here.', br: 'nightlife', geo: [48.8706, 2.3478], b: .8, arc: ['Rebel', 'Wanderer'] },
+  { id: 'machine', t: 'La Machine du Moulin Rouge', l: 'Club and concert hall right next to the red windmill.', br: 'nightlife', geo: [48.8840, 2.3320], b: .7, arc: ['Rebel', 'Muse'], side: 'l' },
+  { id: 'bastille', t: 'Bastille', l: 'Rue de Lappe and the side streets: dance bars, concerts and late crowds.', br: 'nightlife', geo: [48.8530, 2.3700], b: .75, arc: ['Rebel', 'Wanderer'] },
+
+  { id: 'canal-saint-martin', t: 'Canal Saint-Martin', l: 'Picnics and wine on the canal edge, iron footbridges, the whole east side meets here.', br: 'community', geo: [48.8710, 2.3650], b: .9, arc: ['Wanderer', 'Healer'] },
+  { id: 'rosa-bonheur', t: 'Rosa Bonheur', l: 'Guinguette in the Buttes-Chaumont park. Dancing on Sunday afternoons.', br: 'community', geo: [48.8790, 2.3810], b: .7, arc: ['Healer', 'Wanderer'] },
+  { id: 'bellevilloise', t: 'La Bellevilloise', l: 'An old workers’ cooperative: concerts, markets, brunch under olive trees.', br: 'community', geo: [48.8680, 2.3930], b: .65, arc: ['Keeper', 'Rebel'] },
+  { id: 'recyclerie', t: 'La REcyclerie', l: 'Café and repair workshop in an old station on the petite ceinture, with a city farm.', br: 'community', geo: [48.8975, 2.3445], b: .6, arc: ['Healer', 'Maker'] },
+  { id: 'shakespeare', t: 'Shakespeare and Company', l: 'The bookshop by Notre-Dame where writers slept between the shelves.', br: 'community', geo: [48.8526, 2.3471], b: .65, arc: ['Seer', 'Wanderer'], dy: 9 },
+  { id: 'enfants-rouges', t: 'Marché des Enfants Rouges', l: 'The oldest covered market in Paris. Lunch at shared tables.', br: 'community', geo: [48.8629, 2.3617], b: .55, arc: ['Keeper', 'Healer'], dy: -9 },
+  { id: 'point-ephemere', t: 'Point Éphémère', l: 'Canal-side arts centre: residencies, concerts and a terrace on the water.', br: 'community', geo: [48.8820, 2.3680], b: .65, arc: ['Maker', 'Rebel'] },
+  { id: 'luxembourg', t: 'Jardin du Luxembourg', l: 'Green chairs around the fountain, chess players, students reading.', br: 'community', geo: [48.8462, 2.3372], b: .6, arc: ['Healer', 'Seer'] },
+];
+const MILANO = JSON.parse(document.getElementById('milanoData').textContent);
+const PARIS = JSON.parse(document.getElementById('parisData').textContent);
+const METRO_COL = { M1: '186,104,88', M2: '118,150,108', M3: '201,176,108', M5: '146,124,160' };
+let BASE = null;
+function buildBase() {
+  const poly = r => { const P = new Path2D(); r.forEach(([lo, la], i) => { const [x, y] = proj(la, lo); i ? P.lineTo(x, y) : P.moveTo(x, y); }); P.closePath(); return P; };
+  const line = r => { const P = new Path2D(); r.forEach(([lo, la], i) => { const [x, y] = proj(la, lo); i ? P.lineTo(x, y) : P.moveTo(x, y); }); return P; };
+  const B = CITY.base;
+  BASE = { q: B.q.map(([n, r]) => poly(r)), p: B.p.map(poly), m: B.m.map(([l, r]) => [METRO_COL[l] || '246,234,212', line(r)]) };
+}
+function drawBase() {
+  if (!BASE) buildBase();
+  ox.fillStyle = 'rgba(160,104,62,.075)'; ox.strokeStyle = 'rgba(205,150,98,.17)'; ox.lineWidth = .8;
+  for (const P of BASE.q) { ox.fill(P); ox.stroke(P); }
+  ox.fillStyle = 'rgba(150,150,92,.10)';
+  for (const P of BASE.p) ox.fill(P);
+  ox.lineWidth = 1.6; ox.lineJoin = 'round';
+  for (const [c, P] of BASE.m) { ox.strokeStyle = `rgba(${c},.36)`; ox.stroke(P); }
+}
+const PLANET = { id: 'cst', name: 'Constellation', tag: 'The creative map', col: '#c7a4ff', line: 'The creative map of Milan. A space where you do not have to be too much.' };
+const DECKS = [
+  { id: 'milano', planet: 'cst', name: 'Milano', col: '#e8b04b', line: 'Where art, nights, makers and communities glow.', tiles: SPOTS },
+  { id: 'paris', planet: 'cst', name: 'Paris', col: '#e8b04b', line: 'The same crowds, in Paris.', tiles: PARIS_SPOTS },
+  { id: 'geneve', planet: 'cst', name: 'Genève', col: '#e8b04b', line: 'Where you were born: lake, watches, art and the Pâquis night.', tiles: GENEVA_SPOTS },
+];
+window.EOD = Object.assign(window.EOD || {}, { heatmap: { PLANET, DECKS, BRANCHES: CATS } });
+const WORDS = ['Love Wins', 'Embassy of Dreams', 'For those who dream', 'Milano, tonight'];
+
+/* ---------- canvases ---------- */
+const glc = $('#gl'), ov = $('#ov'), ox = ov.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const gl = glc.getContext('webgl2', { antialias: false, premultipliedAlpha: false });
+
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform float uTime; uniform vec4 uSrc[64]; uniform int uN;
+uniform vec2 uCenter; uniform float uRing, uRingAmp, uWarp, uContour, uGain, uBloom, uNebula; uniform vec3 uCol[64];
+out vec4 o;
+float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return v; }
+vec3 pal(float h){
+  vec3 c0=vec3(.058,.042,.036), c1=vec3(.21,.075,.10), c2=vec3(.62,.11,.16),
+       c3=vec3(.88,.38,.16), c4=vec3(.95,.71,.36), c5=vec3(1.,.95,.84);
+  h = clamp(h,0.,1.);
+  if(h<.2) return mix(c0,c1,h/.2);
+  if(h<.42) return mix(c1,c2,(h-.2)/.22);
+  if(h<.62) return mix(c2,c3,(h-.42)/.2);
+  if(h<.82) return mix(c3,c4,(h-.62)/.2);
+  return mix(c4,c5,(h-.82)/.18);
+}
+void main(){
+  vec2 q = (gl_FragCoord.xy - .5*uRes) / uRes.y;
+  vec2 w = q + uWarp*(vec2(fbm(q*2.2+uTime*.06), fbm(q*2.2+vec2(5.2,1.3)-uTime*.05)) - .5);
+  float h = 0.;
+  vec3 ca = vec3(0.);
+  for(int i=0;i<64;i++){ if(i>=uN) break; vec4 s=uSrc[i]; vec2 d=w-s.xy; float g = s.z*exp(-dot(d,d)/(s.w*s.w)); h += g; ca += g*uCol[i]; }
+  vec3 tint = ca/max(h, 1e-5);
+  float dc = length(w-uCenter);
+  h += uRingAmp*exp(-pow((dc-uRing)/.035, 2.));
+  h = 1. - exp(-h*uGain);
+  float hc = h;
+  h += (fbm(w*7.+uTime*.15)-.5)*.05*smoothstep(0.,.4,h);
+  vec3 col = pal(h);
+  if (uBloom > .001) {
+    tint = mix(tint, vec3(dot(tint, vec3(.3,.55,.15)))*vec3(1.08,.98,.86), .12);
+    vec3 bc = mix(vec3(.058,.042,.036), tint*(.25+.95*h), smoothstep(0.,.45,h));
+    bc = mix(bc, mix(tint, vec3(.98,.9,.76), .5), smoothstep(.72,1.,h));
+    col = mix(col, bc, uBloom);
+  }
+  if (uNebula > 0.) {
+    vec2 nq = q*1.25;
+    float n1 = fbm(nq*1.1 + vec2(uTime*.011, -uTime*.007));
+    float n2 = fbm(nq*2.0 + n1*1.7 - vec2(uTime*.009, uTime*.005));
+    vec3 neb = mix(vec3(.17,.07,.09), vec3(.21,.14,.08), n2) * smoothstep(.3,.9,n1*n2*1.9+.15);
+    col += neb * uNebula * (1.-smoothstep(0.,.5,hc));
+  }
+  float lv = hc*9.; float fw = max(fwidth(lv), 1e-4); float dd = min(fract(lv), 1.-fract(lv));
+  float line = clamp(1. - dd/(fw*.9), 0., 1.) * smoothstep(.06,.25,hc);
+  col = mix(col, mix(vec3(1.,.93,.8), tint*1.15+.15, uBloom*.6), line*uContour);
+  float vig = smoothstep(1.25, .25, length(q*vec2(.85,1.)));
+  col *= mix(.55, 1., vig);
+  col += (hash(gl_FragCoord.xy + fract(uTime)*91.) - .5)*.035;
+  o = vec4(col, 1.);
+}`;
+let prog = null, U = {};
+const srcBuf = new Float32Array(256), colBuf = new Float32Array(192);
+const hexRGB = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+function initGL() {
+  if (!gl) { $('#glFail').hidden = false; return; }
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uRes','uTime','uSrc','uN','uCenter','uRing','uRingAmp','uWarp','uContour','uGain','uBloom','uCol','uNebula']) U[n] = gl.getUniformLocation(prog, n);
+}
+try { initGL(); } catch (e) { console.error(e); prog = null; $('#glFail').hidden = false; }
+
+function resize() {
+  W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+  ov.width = Math.round(W * DPR); ov.height = Math.round(H * DPR);
+  let q = Math.min(DPR, 2);
+  if (W * H * q * q > 2.2e6) q = Math.sqrt(2.2e6 / (W * H));
+  glc.width = Math.max(2, Math.round(W * q)); glc.height = Math.max(2, Math.round(H * q));
+  if (gl) gl.viewport(0, 0, glc.width, glc.height);
+  layoutMap();
+}
+const toQ = (x, y) => [(x - W / 2) / H, (H / 2 - y) / H];
+
+/* ---------- map projection ---------- */
+let CITY = null, LAT0 = 45.4790, LON0 = 9.1935, COSL = Math.cos(LAT0 * Math.PI / 180), DUOMO = [45.4642, 9.1900];
+let S = 1, YOFF = 0, XOFF = 0, S0 = 1, XB = 0, YB = 0, Z = 1, PX = 0, PY = 0;
+function layoutMap() {
+  const bar = document.getElementById('mapBar');
+  const barH = bar && !bar.hidden ? bar.offsetHeight - 24 : 190;
+  const top = Math.min(110, H * .14), bottom = H - barH, avail = Math.max(200, bottom - top);
+  const fl = document.getElementById('filters');
+  const hc = document.getElementById('hotcol');
+  const colL = fl && !fl.hidden ? fl.offsetWidth + 24 : 0, colR = hc && !hc.hidden ? Math.max(hc.offsetWidth + 24, 64) : 0, colW = colL + colR;
+  XB = (colL - colR) / 2;
+  S0 = Math.max(1500, Math.min((W - colW) * (W < 640 ? .38 : .44) / CITY.ext[0], avail * .5 / CITY.ext[1]));
+  YB = (top + bottom) / 2 - H / 2;
+  applyView();
+}
+function applyView() { S = S0 * Z; XOFF = XB + PX; YOFF = YB + PY; BASE = null; }
+function zoomAt(mx, my, k) {
+  const nz = Math.min(7, Math.max(.6, Z * k)); k = nz / Z; if (k === 1) return;
+  const xo = mx - W / 2 - (mx - W / 2 - XOFF) * k, yo = my - H / 2 - (my - H / 2 - YOFF) * k;
+  Z = nz; PX = xo - XB; PY = yo - YB; applyView();
+}
+function resetView() { Z = 1; PX = 0; PY = 0; applyView(); }
+const proj = (lat, lon) => [W / 2 + XOFF + (lon - LON0) * COSL * S, H / 2 - (lat - LAT0) * S + YOFF];
+const CANALS = [
+  [[45.4535,9.1778],[45.4515,9.1700],[45.4498,9.1600],[45.4470,9.1480],[45.4440,9.1350],[45.4410,9.1220]],
+  [[45.4535,9.1778],[45.4470,9.1772],[45.4400,9.1766],[45.4300,9.1760],[45.4200,9.1755]],
+  [[45.4865,9.2045],[45.4920,9.2120],[45.4990,9.2200],[45.5060,9.2290],[45.5120,9.2400],[45.5180,9.2520]],
+];
+const RINGS = [
+  { r: .0085, k: 1, label: 'Cerchia dei Navigli' },
+  { r: .0165, k: 2, label: 'Bastioni' },
+  { r: .0275, k: 3, label: 'Circonvallazione' },
+];
+const CITIES = {
+  milano: { id: 'milano', name: 'Milano', lat0: 45.4790, lon0: 9.1935, ext: [.027, .046], center: { t: 'Duomo', geo: [45.4642, 9.1900] }, coords: '45.4642° N 9.1900° E',
+    base: MILANO, water: CANALS, waterLabels: [['Naviglio Grande', 45.4452, 9.1430, 'center', 0, 14], ['Martesana', 45.5075, 9.2330, 'left', 18, 12]], rings: RINGS, ringLabel: 2, tiles: SPOTS },
+  paris: { id: 'paris', name: 'Paris', lat0: 48.8630, lon0: 2.3440, ext: [.04, .036], center: { t: 'Notre-Dame', geo: [48.8530, 2.3499] }, coords: '48.8530° N 2.3499° E',
+    base: PARIS, water: [
+      [[48.8400,2.2550],[48.8480,2.2750],[48.8570,2.2880],[48.8620,2.2990],[48.8640,2.3120],[48.8620,2.3250],[48.8590,2.3380],[48.8565,2.3470],[48.8530,2.3560],[48.8470,2.3660],[48.8400,2.3740],[48.8330,2.3820],[48.8270,2.3930],[48.8180,2.4120]],
+      [[48.8530,2.3690],[48.8640,2.3665],[48.8720,2.3650],[48.8820,2.3700],[48.8870,2.3760]],
+    ], waterLabels: [['La Seine', 48.8445, 2.2700, 'center', 0, 16], ['Canal Saint-Martin', 48.8800, 2.3700, 'left', 14, 0]],
+    rings: [{ r: .043, ex: 1.32, ey: .8, label: 'Périphérique' }], ringLabel: 0, tiles: PARIS_SPOTS },
+  geneve: { id: 'geneve', name: 'Genève', lat0: 46.2045, lon0: 6.1470, ext: [.016, .02], center: { t: 'Old Town', geo: [46.2011, 6.1485] }, coords: '46.2011° N 6.1485° E',
+    base: { q: [['Ville de Genève', [[6.1440,46.2290],[6.1530,46.2250],[6.1600,46.2190],[6.1720,46.2140],[6.1780,46.2060],[6.1760,46.2010],[6.1650,46.1920],[6.1520,46.1885],[6.1450,46.1870],[6.1350,46.1900],[6.1250,46.1950],[6.1150,46.2060],[6.1180,46.2140],[6.1250,46.2200],[6.1380,46.2290]]]], p: [], m: [] },
+    lakes: [[[46.2065,6.1482],[46.2105,6.1518],[46.2170,6.1532],[46.2240,6.1560],[46.2330,6.1625],[46.2420,6.1700],[46.2420,6.2050],[46.2320,6.1950],[46.2250,6.1880],[46.2160,6.1780],[46.2110,6.1690],[46.2073,6.1560],[46.2040,6.1525],[46.2052,6.1492]]],
+    water: [
+      [[46.2065,6.1482],[46.2060,6.1460],[46.2046,6.1430],[46.2040,6.1405],[46.2035,6.1370],[46.2010,6.1290],[46.2040,6.1200],[46.2080,6.1100]],
+      [[46.2010,6.1290],[46.1990,6.1340],[46.1960,6.1400],[46.1930,6.1470],[46.1895,6.1530],[46.1880,6.1620],[46.1860,6.1720]],
+    ], waterLabels: [['Le Rhône', 46.2052, 6.1250, 'center', 0, -12], ["L'Arve", 46.1900, 6.1600, 'center', 0, 14], ['Lac Léman', 46.2260, 6.1720, 'center', 0, 0]],
+    rings: [{ r: .0085, ex: 1.1, ey: .9, label: 'Centre' }], ringLabel: 0, tiles: GENEVA_SPOTS, heatR: .0016 },
+};
+function useCity(id) {
+  CITY = CITIES[id] || CITIES.milano; LAT0 = CITY.lat0; LON0 = CITY.lon0; COSL = Math.cos(LAT0 * Math.PI / 180); DUOMO = CITY.center.geo; BASE = null;
+}
+useCity('milano');
+
+/* ---------- state ---------- */
+const st = {
+  mode: 'party', look: 'heat', base: true, contours: true, bloomV: 0, hour: 22, dayRun: false, layers: { art: true, tech: true, fashion: true, style: true, nightlife: true, community: true },
+  sel: null, beatAt: -10, lastBeat: -10, beatN: 0, bands: new Float32Array(48), low: 0, lowAvg: .15, energy: 0,
+  wordIdx: -1, lastMove: performance.now() / 1000,
+};
+
+/* ---------- audio ---------- */
+const A = { ctx: null, master: null, an: null, freq: null, src: 'none', timer: null, step: 0, next: 0, beats: [], el: null, elNode: null, mic: null, micNode: null, noise: null };
+function ensureCtx() {
+  if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
+  const c = A.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  A.master = c.createGain(); A.master.gain.value = .8;
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+  A.an = c.createAnalyser(); A.an.fftSize = 1024; A.an.smoothingTimeConstant = .72;
+  A.freq = new Uint8Array(A.an.frequencyBinCount);
+  A.master.connect(comp); comp.connect(c.destination); comp.connect(A.an);
+  A.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+  const d = A.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function env(g, t, peak, a, dcy) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dcy); }
+function kick(t) { const c = A.ctx, o = c.createOscillator(), g = c.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(44, t + .12);
+  env(g, t, .95, .003, .36); o.connect(g); g.connect(A.master); o.start(t); o.stop(t + .42); }
+function nz(t, type, f, q, peak, dcy) { const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = A.noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q; env(g, t, peak, .002, dcy);
+  s.connect(fl); fl.connect(g); g.connect(A.master); s.start(t, Math.random() * .5); s.stop(t + dcy + .05); }
+function bass(t, m, cut) { const c = A.ctx, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+  o.type = 'sawtooth'; o.frequency.value = mtof(m); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = 5;
+  env(g, t, .28, .006, STEP * 1.5); o.connect(f); f.connect(g); g.connect(A.master); o.start(t); o.stop(t + STEP * 2); }
+function pad(t, chord, len) { const c = A.ctx, f = c.createBiquadFilter(), g = c.createGain();
+  f.type = 'lowpass'; f.frequency.value = 1100; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.05, t + .4);
+  g.gain.setValueAtTime(.05, t + len - .3); g.gain.linearRampToValueAtTime(.0001, t + len); f.connect(g); g.connect(A.master);
+  for (const m of chord) for (const det of [-8, 8]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = det; o.connect(f); o.start(t); o.stop(t + len + .05); } }
+const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], ROOTS = [33, 29, 36, 31];
+function stepAt(n, t) {
+  const bar = Math.floor(n / 16), s = n % 16, ci = bar % 4;
+  if (s === 0) pad(t, CHORDS[ci], STEP * 16);
+  if (s % 4 === 0) { kick(t); A.beats.push(t); }
+  if (bar >= 2 && (s === 4 || s === 12)) for (let i = 0; i < 3; i++) nz(t + i * .011, 'bandpass', 1500, .9, .4, i === 2 ? .17 : .02);
+  if (s % 4 === 2) nz(t, 'highpass', 8000, .7, .16, .1);
+  if (s % 2 === 1 && bar >= 4) nz(t, 'highpass', 9500, .7, .05, .03);
+  if (s % 4 === 2) bass(t, ROOTS[ci], 700 + 300 * Math.sin(bar));
+  if (bar >= 4 && s === 14) bass(t, ROOTS[ci] + 12, 900);
+}
+function scheduler() { while (A.next < A.ctx.currentTime + .15) { stepAt(A.step, A.next); A.next += STEP; A.step++; } }
+function stopAll() {
+  clearInterval(A.timer); A.timer = null; A.beats.length = 0;
+  if (A.el) A.el.pause();
+  if (A.mic) { A.mic.getTracks().forEach(t => t.stop()); A.mic = null; }
+  if (A.micNode) { A.micNode.disconnect(); A.micNode = null; }
+  A.src = 'none';
+}
+function setSrcUI(label) {
+  $('#bBeat').setAttribute('aria-pressed', A.src === 'beat');
+  $('#bBeat').textContent = A.src === 'beat' ? '❚❚ Stop the beat' : '▶ Play the Embassy beat';
+  $('#bMic').setAttribute('aria-pressed', A.src === 'mic');
+  $('#bTrack').setAttribute('aria-pressed', A.src === 'track');
+  $('#pStatus').textContent = label;
+}
+function startBeat() {
+  ensureCtx(); stopAll(); A.src = 'beat'; A.step = 0; A.next = A.ctx.currentTime + .08;
+  A.timer = setInterval(scheduler, 25);
+  setSrcUI('Embassy beat · 118 BPM · warm house in A minor');
+}
+function playTrack(file) {
+  ensureCtx(); stopAll();
+  if (!A.el) { A.el = new Audio(); A.el.loop = true; A.elNode = A.ctx.createMediaElementSource(A.el); A.elNode.connect(A.master); }
+  A.el.src = URL.createObjectURL(file); A.src = 'track';
+  A.el.play().catch(e => { toast('That file could not play: ' + e.message); A.src = 'none'; setSrcUI('Silent demo pulse'); });
+  const nm = file.name.length > 34 ? file.name.slice(0, 33) + '…' : file.name;
+  setSrcUI('♫ ' + nm + ' · heat follows the kick');
+}
+async function startMic() {
+  ensureCtx(); stopAll();
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no mic api');
+    A.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    A.micNode = A.ctx.createMediaStreamSource(A.mic); A.micNode.connect(A.an);
+    A.src = 'mic'; setSrcUI('Listening to the room · heat follows the kick');
+  } catch (e) {
+    A.src = 'none'; setSrcUI('Silent demo pulse · press play, drop a track, or use the mic');
+    toast('The mic is blocked inside this page. Open the saved copy on your laptop (Downloads › Embassy of Dreams) in Chrome and the mic works there.');
+  }
+}
+
+/* ---------- UI wiring ---------- */
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4200); }
+$('#bBeat').onclick = () => { if (A.src === 'beat') { stopAll(); setSrcUI('Silent demo pulse · press play, drop a track, or use the mic'); } else startBeat(); };
+$('#file').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) playTrack(f); e.target.value = ''; };
+$('#bMic').onclick = () => { if (A.src === 'mic') { stopAll(); setSrcUI('Silent demo pulse · press play, drop a track, or use the mic'); } else startMic(); };
+$('#bFull').onclick = () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  const p = el.requestFullscreen ? el.requestFullscreen() : Promise.reject();
+  p.catch(() => toast('Fullscreen isn\'t allowed here. Use your browser\'s own fullscreen (F11) for the projector.'));
+};
+
+function setMode(m, push = true) {
+  st.mode = m;
+  $('#mParty').setAttribute('aria-pressed', m === 'party');
+  $('#mMap').setAttribute('aria-pressed', m === 'map');
+  $('#partyBar').hidden = m !== 'party';
+  $('#mapBar').hidden = m !== 'map';
+  $('#legend').hidden = m !== 'map';
+  $('#filters').hidden = m !== 'map';
+  $('#hotcol').hidden = m !== 'map';
+  $('#zoom').hidden = m !== 'map';
+  $('#design').hidden = false;
+  document.querySelectorAll('.maponly').forEach(el => { el.hidden = m !== 'map'; });
+  $('#word').classList.remove('on');
+  if (m !== 'map') closeSheet();
+  document.body.classList.remove('calm');
+  $('#eyebrow').textContent = m === 'party' ? 'Party heat · Love Wins · 118 BPM' : 'Creative heat · ' + CITY.name + ' · ' + CITY.coords;
+  layoutMap();
+  if (push && location.hash !== '#' + m) history.replaceState(null, '', '#' + m);
+}
+$('#mParty').onclick = () => setMode('party');
+$('#mMap').onclick = () => setMode('map');
+
+
+function pair(a, b, on) { $(a).setAttribute('aria-pressed', on); $(b).setAttribute('aria-pressed', !on); }
+$('#bDesign').onclick = () => { const p = $('#dpanel'); p.hidden = !p.hidden; $('#bDesign').setAttribute('aria-expanded', !p.hidden); };
+function setCity(id) {
+  useCity(id); for (const [k, el] of [['milano', '#cMilano'], ['paris', '#cParis'], ['geneve', '#cGeneve']]) $(el).setAttribute('aria-pressed', id === k); closeSheet(); st.hover = null;
+  Z = 1; PX = 0; PY = 0; layoutMap();
+  $('#eyebrow').textContent = 'Creative heat · ' + CITY.name + ' · ' + CITY.coords;
+  if (document.body.classList.contains('brain')) renderBrain();
+}
+$('#cMilano').onclick = () => setCity('milano');
+$('#cParis').onclick = () => setCity('paris');
+$('#cGeneve').onclick = () => setCity('geneve');
+/* ---------- live brain: how each crowd feels the city this week (sample voices until real members speak) ---------- */
+const BRAIN = {
+  milano: {
+    week: 'The first cold week. Everyone moved indoors and found each other there.',
+    art: { feel: 'Milano feels like a studio with the door open.', mood: ['curious', 'restless', 'generous'], why: 'Two openings on the same night in Lambrate, and people walked between them in the cold instead of taking a taxi. The talk was less about the work and more about who is making what next.', voices: [['Giulia', 'Thu', 'The Ventura opening felt like the city remembering it has a scene, not just a calendar.'], ['Marco', 'Sat', 'Hangar was empty on a Saturday morning. Best hour I spent all week.'], ['Sara', 'Tue', 'Everyone at NABA is quietly building something outside class.']], moments: [['Thu', 'lambrate', 'Double opening, walked between them'], ['Sat', 'hangar', 'Quiet morning with the big installations'], ['Wed', 'brera', 'Late studio visits after the Accademia']], week7: [.3, .4, .6, .9, .5, .7, .4] },
+    tech: { feel: 'Milano feels like a city building quietly.', mood: ['focused', 'hopeful', 'tired'], why: 'An AI meetup at BASE went two hours over because nobody wanted to leave. Founders are starting to share what fails, which is new here.', voices: [['Luca', 'Wed', 'For once the questions were better than the talks.'], ['Elena', 'Thu', 'Polimi students are shipping faster than the startups.'], ['Paolo', 'Mon', 'Copernico at 8am is where the real Milan works.']], moments: [['Wed', 'base', 'AI meetup ran two hours over'], ['Thu', 'polimi', 'Demo day in the Leonardo courtyard'], ['Fri', 'talent-garden', 'Friday drinks turned into a hiring fair']], week7: [.5, .6, .9, .7, .6, .2, .1] },
+    fashion: { feel: 'Milano feels like the calm between two storms.', mood: ['elegant', 'calm', 'plotting'], why: 'No show week, so the studios are open and people actually talk. A small archive sale at Spazio Maiocchi was the place to be seen.', voices: [['Bianca', 'Sat', 'Without the show circus you finally see who has taste.'], ['Ale', 'Fri', 'Ceresio at sunset, coats on, still on the roof.'], ['Noemi', 'Thu', 'Everyone is sketching for February already.']], moments: [['Sat', 'maiocchi', 'Archive sale, the week’s meeting point'], ['Fri', 'ceresio', 'Sunset in coats on the roof'], ['Thu', 'corso-como', 'Book signing in the courtyard']], week7: [.3, .3, .4, .6, .8, .9, .4] },
+    style: { feel: 'Milano feels like a long aperitivo.', mood: ['warm', 'slow', 'classic'], why: 'Bar Basso had its first truly packed winter night. People stayed for a second Negroni sbagliato instead of moving on.', voices: [['Federico', 'Fri', 'The Camparino counter is still the best ten minutes in the city.'], ['Chiara', 'Sun', 'Marchesi on a Sunday morning, the whole of Milan in one room.']], moments: [['Fri', 'bar-basso', 'First packed winter night'], ['Sun', 'marchesi', 'Sunday pastries, everyone dressed up'], ['Wed', 'blue-note', 'A jazz trio nobody had heard of']], week7: [.4, .3, .5, .5, .9, .7, .6] },
+    nightlife: { feel: 'Milano feels like it is finally letting go.', mood: ['wild', 'free', 'loud'], why: 'A Nothing Cool night moved to a bigger room and still sold out. Navigli was cold but full, and the Colonne crowd stayed until the trams started.', voices: [['Tommaso', 'Sat', 'Nothing Cool felt like a family reunion with better sound.'], ['Irene', 'Fri', 'Colonne at 2am, strangers sharing jackets.'], ['Dario', 'Sat', 'Tunnel played the record of the year. Nobody filmed it.']], moments: [['Sat', 'nothing-cool', 'Bigger room, still sold out'], ['Fri', 'colonne', 'Stayed until the first tram'], ['Sat', 'tunnel', 'The record of the year, unfilmed']], week7: [.1, .1, .3, .4, .8, 1, .5] },
+    community: { feel: 'Milano feels like a neighbourhood again.', mood: ['open', 'kind', 'local'], why: 'Cascina Cuccagna ran a soup night and people brought instruments. In Isola, Frida’s courtyard heaters made strangers sit together.', voices: [['Anna', 'Sun', 'The soup night ended with thirty people singing. Nobody organised that.'], ['Karim', 'Thu', 'Ostello Bello lobby is the only place I meet people from five countries in one hour.'], ['Lucia', 'Sat', 'BAM was full of families even in the cold.']], moments: [['Sun', 'cuccagna', 'Soup night turned into singing'], ['Thu', 'ostello-bello', 'Five countries, one lobby'], ['Fri', 'frida', 'Strangers around the heaters']], week7: [.4, .4, .5, .6, .7, .8, .9] },
+  },
+  paris: {
+    week: 'Paris is in its grey-gold week: short days, full cafés.',
+    art: { feel: 'Paris feels like a museum that stays up late.', mood: ['dreamy', 'proud', 'busy'], why: 'Palais de Tokyo stayed open until midnight and the young crowd took it over.', voices: [['Léa', 'Fri', 'Midnight at Palais de Tokyo is the real opening.'], ['Hugo', 'Sun', 'Belleville ateliers open doors, and everyone pours you wine.']], moments: [['Fri', 'palais-de-tokyo', 'Open until midnight'], ['Sun', 'belleville', 'Open studios in the ateliers']], week7: [.4, .5, .5, .6, .9, .7, .8] },
+    tech: { feel: 'Paris feels like a launch pad.', mood: ['ambitious', 'fast', 'crowded'], why: 'Station F hosted a founders’ night that felt more like a concert.', voices: [['Inès', 'Wed', 'Station F at night has more energy than most clubs.'], ['Yanis', 'Thu', 'Sentier cafés are full of pitch decks again.']], moments: [['Wed', 'station-f', 'Founders’ night'], ['Thu', 'sentier', 'Pitch decks over coffee']], week7: [.6, .7, .9, .8, .6, .2, .1] },
+    fashion: { feel: 'Paris feels like an atelier between fittings.', mood: ['precise', 'chic', 'quiet'], why: 'Palais Galliera’s new show had a queue in the rain.', voices: [['Camille', 'Sat', 'People queued in the rain for Galliera. That says it all.'], ['Nour', 'Fri', 'Merci on a Friday is a fashion week by itself.']], moments: [['Sat', 'galliera', 'Queue in the rain'], ['Fri', 'merci', 'Friday browsing crowd']], week7: [.3, .4, .5, .6, .8, .9, .5] },
+    style: { feel: 'Paris feels like candlelight.', mood: ['intimate', 'slow', 'timeless'], why: 'Little Red Door had a guest bartender night that people are still talking about.', voices: [['Arthur', 'Thu', 'Little Red Door, guest night: the best drink of my year.'], ['Margaux', 'Sun', 'Flore on a Sunday is still Paris at its most Paris.']], moments: [['Thu', 'little-red-door', 'Guest bartender night'], ['Sun', 'flore', 'Sunday terrace under heaters']], week7: [.3, .3, .5, .8, .7, .6, .7] },
+    nightlife: { feel: 'Paris feels like it never got the memo about winter.', mood: ['electric', 'late', 'free'], why: 'Rex Club ran until morning and Oberkampf bars spilled into the street.', voices: [['Malik', 'Sat', 'Rex until 7. Walked out into a pink sky.'], ['Zoé', 'Fri', 'Oberkampf on a Friday is a street party nobody planned.']], moments: [['Sat', 'rex', 'Until 7am'], ['Fri', 'oberkampf', 'Street spilled over']], week7: [.1, .2, .3, .5, .9, 1, .4] },
+    community: { feel: 'Paris feels like a village by the canal.', mood: ['easy', 'open', 'warm'], why: 'Canal Saint-Martin picnics continued in coats, and La REcyclerie ran a repair café.', voices: [['Jules', 'Sun', 'Picnic on the canal in December. Paris refuses to go indoors.'], ['Amina', 'Sat', 'The repair café fixed my lamp and I made three friends.']], moments: [['Sun', 'canal-saint-martin', 'Picnics in coats'], ['Sat', 'recyclerie', 'Repair café']], week7: [.4, .4, .5, .5, .7, .9, .9] },
+  },
+  geneve: {
+    week: 'Genève under the bise: clear skies, cold lake, warm rooms.',
+    art: { feel: 'Genève feels like a quiet gallery by the water.', mood: ['thoughtful', 'clean', 'surprising'], why: 'The Quartier des Bains held a joint opening night and MAMCO was full until late.', voices: [['Nina', 'Thu', 'Bains night: the whole art scene in four streets.'], ['Samuel', 'Sat', 'MAMCO still surprises me every time.']], moments: [['Thu', 'mamco', 'Joint opening night'], ['Sat', 'patek-museum', 'Watchmaking as sculpture']], week7: [.3, .3, .5, .9, .6, .6, .4] },
+    tech: { feel: 'Genève feels like a lab with a view.', mood: ['serious', 'global', 'curious'], why: 'Campus Biotech hosted an open talk that mixed scientists and founders.', voices: [['Rania', 'Wed', 'Scientists and founders in one room, finally.'], ['Tom', 'Tue', 'Uni Mail cafeteria is where the ideas start.']], moments: [['Wed', 'campus-biotech', 'Open talk'], ['Tue', 'uni-mail', 'Student hack evening']], week7: [.5, .7, .8, .6, .5, .1, .1] },
+    fashion: { feel: 'Genève feels discreet and polished.', mood: ['refined', 'calm', 'precise'], why: 'Rue du Rhône windows changed for winter and Molard felt like a stage.', voices: [['Clara', 'Sat', 'The winter windows on Rue du Rhône are an exhibition.'], ['Elias', 'Fri', 'Molard at dusk, everyone in long coats.']], moments: [['Sat', 'rue-du-rhone', 'Winter windows'], ['Fri', 'molard', 'Dusk on the square']], week7: [.3, .3, .4, .5, .7, .9, .3] },
+    style: { feel: 'Genève feels like an old hotel bar.', mood: ['timeless', 'warm', 'hushed'], why: 'Bourg-de-Four terraces stayed open under heaters all week.', voices: [['Henri', 'Fri', 'Beau-Rivage bar: the lake, a whisky, nothing else needed.'], ['Mila', 'Sun', 'Bourg-de-Four on Sunday is the old town at its best.']], moments: [['Fri', 'beau-rivage', 'Lake view nightcap'], ['Sun', 'bourg-de-four', 'Heated terraces']], week7: [.3, .3, .4, .5, .8, .7, .7] },
+    nightlife: { feel: 'Genève feels like the Pâquis after midnight.', mood: ['mixed', 'loud', 'alive'], why: 'Pâquis bars were packed and Carouge had a surprise live set.', voices: [['Yann', 'Sat', 'Pâquis at 1am: ten languages, one dance floor.'], ['Sofia', 'Fri', 'Carouge surprise set, nobody wanted to leave.']], moments: [['Sat', 'paquis', 'Packed bars'], ['Fri', 'carouge', 'Surprise live set']], week7: [.1, .1, .3, .4, .8, 1, .3] },
+    community: { feel: 'Genève feels like a morning swim with friends.', mood: ['brave', 'fresh', 'together'], why: 'The Bains des Pâquis winter swims grew into a crowd, with fondue after.', voices: [['Léo', 'Sun', 'Cold lake, hot fondue, thirty strangers. Best Sunday.'], ['Aïcha', 'Sat', 'Plainpalais flea market is where Genève actually meets.']], moments: [['Sun', 'bains-paquis', 'Winter swim and fondue'], ['Sat', 'plainpalais', 'Flea market crowd']], week7: [.4, .3, .4, .5, .6, .9, 1] },
+  },
+};
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const myWords = {};
+let brainCrowd = 'all';
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function spotName(id) { const s = (CITY.tiles || []).find(x => x.id === id); return s ? s.t : id; }
+function renderBrain() {
+  const B = BRAIN[CITY.id] || BRAIN.milano, el = $('#brainBody');
+  $('#bCrowds').innerHTML = '<button class="chip" data-c="all" aria-pressed="' + (brainCrowd === 'all') + '">All crowds</button>' + Object.keys(CATS).map(k => '<button class="chip" data-c="' + k + '" aria-pressed="' + (brainCrowd === k) + '"><span class="dot" style="background:' + CATS[k].color + ';color:' + CATS[k].color + '"></span>' + CATS[k].name + '</button>').join('');
+  document.querySelectorAll('#bCrowds .chip').forEach(c => c.onclick = () => { brainCrowd = c.dataset.c; renderBrain(); $('#brain').scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }); });
+  if (brainCrowd === 'all') {
+    $('#bTitle').textContent = 'How ' + CITY.name + ' feels this week';
+    $('#bSub').textContent = B.week;
+    el.innerHTML = '<div class="bgrid">' + Object.keys(CATS).map(k => { const d = B[k], peak = DAYS[d.week7.indexOf(Math.max(...d.week7))]; return '<button class="bcard" data-c="' + k + '" style="--c:' + CATS[k].color + '"><span class="bhead"><span class="dot" style="background:var(--c);color:var(--c)"></span>' + CATS[k].name + '</span><span class="bfeel">' + esc(d.feel) + '</span><span class="bmood">' + d.mood.concat(myWords[CITY.id + k] || []).map(esc).join(' · ') + '</span><span class="bfoot">' + d.voices.length + ' voices · warmest ' + peak + '</span></button>'; }).join('') + '</div>';
+    el.querySelectorAll('.bcard').forEach(b => b.onclick = () => { brainCrowd = b.dataset.c; renderBrain(); $('#brain').scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }); });
+    return;
+  }
+  const k = brainCrowd, d = B[k], c = CATS[k], words = d.mood.concat(myWords[CITY.id + k] || []);
+  $('#bTitle').textContent = 'What the ' + c.name.toLowerCase() + ' crowd says';
+  $('#bSub').textContent = c.who + ' · ' + CITY.name + ' · this week';
+  el.innerHTML = '<div class="bdetail" style="--c:' + c.color + '">'
+    + '<p class="bbig">' + esc(d.feel) + '</p>'
+    + '<div class="bwords">' + words.map(w => '<span>' + esc(w) + '</span>').join('') + '</div>'
+    + '<div class="bweek" aria-label="How warm each day was">' + d.week7.map((v, i) => '<span><i style="--v:' + v + '"></i><small>' + DAYS[i][0] + '</small></span>').join('') + '</div>'
+    + '<h3>Why this week was special</h3><p class="bwhy">' + esc(d.why) + '</p>'
+    + '<h3>Voices</h3><div class="bvoices">' + d.voices.map(v => '<figure><blockquote>“' + esc(v[2]) + '”</blockquote><figcaption>' + esc(v[0]) + ' · ' + v[1] + '</figcaption></figure>').join('') + '</div>'
+    + '<h3>Moments</h3><div class="bmoments">' + d.moments.map(m => '<div class="bmom"><span class="bday">' + m[0] + '</span><span class="bmt"><b>' + esc(spotName(m[1])) + '</b>' + esc(m[2]) + '</span><button class="chip" data-s="' + m[1] + '">Show on map</button></div>').join('') + '</div>'
+    + '<h3>Add your word</h3><form class="badd" id="bAdd"><input id="bWord" maxlength="24" placeholder="One word for ' + esc(CITY.name) + ' this week" aria-label="Your word"><button class="chip" type="submit">Add</button></form><p class="bnote">Sample voices for now. Real ones arrive when members speak.</p>'
+    + '</div>';
+  el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = (CITY.tiles || []).find(x => x.id === b.dataset.s); setBrain(false); if (s) setTimeout(() => openSheet(s), 450); });
+  $('#bAdd').onsubmit = e => { e.preventDefault(); const w = $('#bWord').value.trim().toLowerCase(); if (!w) return; (myWords[CITY.id + k] = myWords[CITY.id + k] || []).push(w); renderBrain(); };
+}
+function setBrain(on) {
+  document.body.classList.toggle('brain', on);
+  $('#vMap').setAttribute('aria-pressed', !on); $('#vBrain').setAttribute('aria-pressed', on);
+  $('#brain').setAttribute('aria-hidden', !on);
+  if (on) { closeSheet(); renderBrain(); }
+}
+$('#vMap').onclick = () => setBrain(false);
+$('#vBrain').onclick = () => setBrain(true);
+
+$('#bOn').onclick = () => { st.base = true; pair('#bOn', '#bOff', true); };
+$('#bOff').onclick = () => { st.base = false; pair('#bOn', '#bOff', false); };
+$('#kOn').onclick = () => { st.contours = true; pair('#kOn', '#kOff', true); };
+$('#kOff').onclick = () => { st.contours = false; pair('#kOn', '#kOff', false); };
+const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+function setTheme(th) {
+  if (th === 'night') document.documentElement.removeAttribute('data-th'); else document.documentElement.setAttribute('data-th', th);
+  document.querySelectorAll('.chip.th').forEach(b => b.setAttribute('aria-pressed', b.dataset.th === th));
+  store.set('firemap-theme', th);
+}
+document.querySelectorAll('.chip.th').forEach(b => { b.onclick = () => setTheme(b.dataset.th); });
+setTheme(store.get('firemap-theme', 'night'));
+function setLook(l) { st.look = l; $('#lHeat').setAttribute('aria-pressed', l === 'heat'); $('#lBloom').setAttribute('aria-pressed', l === 'bloom'); }
+$('#lHeat').onclick = () => setLook('heat');
+function setPulse(p) { st.pulse = p; try { localStorage.setItem('firemap-pulse', p); } catch (e) { /* private mode: keep default */ } document.querySelectorAll('#pulseRow .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.p === p)); }
+document.querySelectorAll('#pulseRow .chip').forEach(c => c.onclick = () => setPulse(c.dataset.p));
+setPulse((() => { try { return localStorage.getItem('firemap-pulse') || 'veins'; } catch (e) { return 'veins'; } })());
+$('#lBloom').onclick = () => setLook('bloom');
+/* tilt: flat by default; Soft / More lean the city back like a table seen from a chair. Eased every frame so it glides, never jumps. */
+const TILT_DEG = [0, 22, 40], tiltEl = $('#tilt'); let tiltK = 0, tiltA = 0, tiltS = 1, tiltP = 1000;
+function setTilt(i) { st.tilt = i; try { localStorage.setItem('firemap-tilt', i); } catch (e) { /* private mode: keep default */ } document.querySelectorAll('#tiltRow .chip').forEach(c => c.setAttribute('aria-pressed', +c.dataset.t === i)); }
+document.querySelectorAll('#tiltRow .chip').forEach(c => c.onclick = () => setTilt(+c.dataset.t));
+setTilt((() => { try { return +(localStorage.getItem('firemap-tilt') || 0) || 0; } catch (e) { return 0; } })());
+function stepTilt(dt) {
+  const target = TILT_DEG[st.tilt || 0] / 40;
+  tiltK += (target - tiltK) * (REDUCED ? 1 : Math.min(1, dt * 2.2));
+  if (Math.abs(target - tiltK) < .0005) tiltK = target;
+  tiltA = tiltK * 40 * Math.PI / 180; tiltS = 1 + tiltK * .42; tiltP = Math.max(900, H * 1.35);
+  if (tiltK < .0005) { if (tiltEl.style.transform) { tiltEl.style.transform = ''; tiltEl.style.webkitMaskImage = tiltEl.style.maskImage = ''; } return; }
+  tiltEl.style.transform = 'perspective(' + tiltP.toFixed(0) + 'px) rotateX(' + (tiltK * 40).toFixed(3) + 'deg) scale(' + tiltS.toFixed(4) + ')';
+  const m = 'linear-gradient(to bottom, rgba(0,0,0,' + (1 - tiltK * .95).toFixed(3) + ') 0%, #000 ' + (6 + tiltK * 26).toFixed(1) + '%)';
+  tiltEl.style.webkitMaskImage = tiltEl.style.maskImage = m;
+}
+/* screen point -> point on the flat map, undoing the tilt so taps still land on the right spot */
+function unTilt(cx, cy) {
+  if (tiltK < .0005) return [cx, cy];
+  const sx = cx - W / 2, sy = cy - H / 2, sa = Math.sin(tiltA), ca = Math.cos(tiltA);
+  const y = sy * tiltP / (tiltP * ca + sy * sa), x = sx * (tiltP - y * sa) / tiltP;
+  return [W / 2 + x / tiltS, H / 2 + y / tiltS];
+}
+const UT = e => unTilt(e.clientX, e.clientY);
+function togCol(btn, list) { const open = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', open); $(list).hidden = !open; }
+$('#crowdsTog').onclick = () => togCol($('#crowdsTog'), '#layers');
+$('#hotTog').onclick = () => togCol($('#hotTog'), '#hot');
+if (innerWidth < 640) { togCol($('#crowdsTog'), '#layers'); togCol($('#hotTog'), '#hot'); }
+let hotKey = '';
+function renderHot() {
+  if (st.mode !== 'map') return;
+  const top = visibleSpots().filter(x => x._h).sort((a, b) => b._h - a._h).slice(0, 6);
+  const key = CITY.id + top.map(x => x.id).join();
+  if (key === hotKey) return; hotKey = key;
+  const el = $('#hot'); el.textContent = '';
+  for (const sp of top) {
+    const b = document.createElement('button'); b.className = 'chip';
+    const d = document.createElement('span'); d.className = 'dot'; const c = CATS[sp.br].color; d.style.background = c; d.style.color = c;
+    b.append(d, document.createTextNode(sp.t)); b.onclick = () => openSheet(sp); el.append(b);
+  }
+}
+setInterval(renderHot, 1500);
+const layersEl = $('#layers');
+for (const [k, c] of Object.entries(CATS)) {
+  const b = document.createElement('button'); b.className = 'chip'; b.setAttribute('aria-pressed', 'true');
+  const d = document.createElement('span'); d.className = 'dot'; d.style.background = c.color; d.style.color = c.color;
+  b.append(d, document.createTextNode(c.name));
+  b.onclick = () => { st.layers[k] = !st.layers[k]; b.setAttribute('aria-pressed', st.layers[k]); if (st.sel && st.sel.br === k && !st.layers[k]) closeSheet(); };
+  layersEl.append(b);
+}
+const hourEl = $('#hour');
+function phase(h) { h = ((h % 24) + 24) % 24; return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'afternoon' : h >= 17 && h < 21 ? 'evening' : 'night'; }
+function hourLabel(h) { h = ((h % 24) + 24) % 24; const hh = Math.floor(h), mm = Math.round((h - hh) * 60 / 15) * 15 % 60; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ' · ' + phase(h); }
+function setHour(h) { st.hour = ((h % 24) + 24) % 24; hourEl.value = st.hour; $('#hourOut').textContent = hourLabel(st.hour); }
+hourEl.oninput = () => { st.dayRun = false; $('#bDay').setAttribute('aria-pressed', 'false'); $('#bDay').textContent = '▶ Play'; setHour(+hourEl.value); };
+$('#bDay').onclick = () => { st.dayRun = !st.dayRun; $('#bDay').setAttribute('aria-pressed', st.dayRun); $('#bDay').textContent = st.dayRun ? '❚❚ Pause' : '▶ Play'; };
+
+function catCurve(c, h) {
+  if (c === 'embassy') return .85;
+  const C = CATS[c]; let d = Math.abs(h - C.peak); d = Math.min(d, 24 - d);
+  return Math.exp(-d * d / (2 * C.sig * C.sig));
+}
+function spotHeat(s, i, t) {
+  if (s.br === 'embassy') { const ph = (t / 1.1) % 1; const hb = Math.exp(-ph * 9) + .6 * Math.exp(-Math.max(0, ph - .18) * 9) * (ph > .18 ? 1 : 0); return s.b * (.75 + .35 * hb); }
+  return s.b * (.12 + .88 * catCurve(s.br, st.hour)) * (1 + .07 * Math.sin(t * 1.6 + i * 1.7));
+}
+function openSheet(s) {
+  st.sel = s;
+  const c = s.br === 'embassy' ? { name: 'Embassy · future HQ', color: '#ff4b5c' } : CATS[s.br];
+  $('#sDot').style.background = c.color; $('#sDot').style.color = c.color;
+  $('#sCat').textContent = c.who ? c.name + ' · ' + c.who : c.name; $('#sName').textContent = s.t; $('#sLine').textContent = s.l;
+  const ar = $('#sArch'); ar.textContent = '';
+  s.arc.forEach(a => { const sp = document.createElement('span'); sp.textContent = a; ar.append(sp); });
+  $('#sheet').hidden = false;
+}
+function closeSheet() { st.sel = null; $('#sheet').hidden = true; }
+$('#sClose').onclick = closeSheet;
+function visibleSpots() { return CITY.tiles.filter(s => s.br === 'embassy' || st.layers[s.br]); }
+function hitSpot(x, y) {
+  let best = null, bd = 22;
+  for (const s of visibleSpots()) { const [px, py] = proj(s.geo[0], s.geo[1]); const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+const ptrs = new Map(); let drag = null;
+ov.addEventListener('pointerdown', e => {
+  if (st.mode !== 'map') return;
+  ov.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, UT(e));
+  drag = { x: e.clientX, y: e.clientY, moved: 0, pinch: ptrs.size === 2 ? pinchDist() : 0 };
+});
+function pinchDist() { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+ov.addEventListener('pointermove', e => {
+  if (st.mode !== 'map') return;
+  if (drag && ptrs.has(e.pointerId)) {
+    const [ox0, oy0] = ptrs.get(e.pointerId), [ux, uy] = UT(e); ptrs.set(e.pointerId, [ux, uy]);
+    if (ptrs.size === 2) {
+      const d = pinchDist(), [a, b] = [...ptrs.values()];
+      if (drag.pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / drag.pinch);
+      drag.pinch = d; drag.moved = 99;
+    } else { PX += ux - ox0; PY += uy - oy0; applyView(); drag.moved += Math.abs(ux - ox0) + Math.abs(uy - oy0); }
+    ov.style.cursor = 'grabbing'; return;
+  }
+  st.hover = hitSpot(...UT(e)); ov.style.cursor = st.hover ? 'pointer' : 'grab';
+});
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (drag && ptrs.size === 0) {
+    if (drag.moved < 6 && e.type === 'pointerup') { const s = hitSpot(...UT(e)); if (s) openSheet(s); else closeSheet(); }
+    drag = null; ov.style.cursor = 'grab';
+  } else if (drag) drag.pinch = 0;
+}
+ov.addEventListener('pointerup', endPtr); ov.addEventListener('pointercancel', endPtr);
+ov.addEventListener('wheel', e => { if (st.mode !== 'map') return; e.preventDefault(); zoomAt(...UT(e), Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * .0025)); }, { passive: false });
+ov.addEventListener('dblclick', e => { if (st.mode === 'map') zoomAt(...UT(e), 1.8); });
+$('#zIn').onclick = () => zoomAt(W / 2 + XB, H / 2 + YB, 1.5);
+$('#zOut').onclick = () => zoomAt(W / 2 + XB, H / 2 + YB, 1 / 1.5);
+$('#zReset').onclick = resetView;
+for (const ev of ['pointermove', 'pointerdown', 'keydown']) addEventListener(ev, () => { st.lastMove = performance.now() / 1000; document.body.classList.remove('calm'); });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') closeSheet();
+});
+
+/* ---------- audio analysis ---------- */
+const BAND_EDGES = (() => { const e = []; for (let i = 0; i <= 48; i++) e.push(Math.round(2 * Math.pow(220 / 2, i / 48))); return e; })();
+function analyse(t) {
+  if (A.src !== 'none' && A.an) {
+    A.an.getByteFrequencyData(A.freq);
+    for (let i = 0; i < 48; i++) {
+      let a = BAND_EDGES[i], b = Math.max(a + 1, BAND_EDGES[i + 1]), s = 0;
+      for (let k = a; k < b; k++) s += A.freq[k]; s /= (b - a) * 255;
+      st.bands[i] += (s - st.bands[i]) * .45;
+    }
+    let low = 0; for (let k = 1; k < 7; k++) low += A.freq[k]; low /= 6 * 255;
+    st.low = low; st.lowAvg = st.lowAvg * .96 + low * .04;
+    let en = 0; for (let i = 0; i < 48; i++) en += st.bands[i]; st.energy = en / 48;
+    if (A.src === 'beat') {
+      while (A.beats.length && A.beats[0] <= A.ctx.currentTime) { A.beats.shift(); beat(t); }
+    } else if (low > st.lowAvg * 1.28 && low > .2 && t - st.lastBeat > .27) beat(t);
+  } else {
+    for (let i = 0; i < 48; i++) st.bands[i] = .18 + .12 * Math.sin(t * 1.1 + i * .37) + .08 * Math.sin(t * 2.3 - i * .21);
+    st.energy = .25;
+    const n = Math.floor(t / SPB); if (n !== st.idleN) { st.idleN = n; beat(t, .5); }
+  }
+}
+function beat(t, amp = 1) {
+  st.beatAt = t; st.lastBeat = t; st.beatAmp = amp; st.beatN++;
+  if (st.mode === 'party' && st.beatN % 16 === 1) {
+    st.wordIdx = (st.wordIdx + 1) % WORDS.length;
+    const w = $('#word'); w.textContent = WORDS[st.wordIdx]; w.classList.add('on');
+    clearTimeout(st.wordT); st.wordT = setTimeout(() => w.classList.remove('on'), SPB * 8 * 1000);
+  }
+}
+
+/* ---------- drawing helpers ---------- */
+function grid(alpha) {
+  ox.lineWidth = 1;
+  const step = 40, ox0 = (W / 2) % step, oy0 = (H / 2) % step;
+  ox.strokeStyle = `rgba(214,170,120,${alpha * .8})`;
+  ox.beginPath();
+  for (let x = ox0; x < W; x += step) { ox.moveTo(x + .5, 0); ox.lineTo(x + .5, H); }
+  for (let y = oy0; y < H; y += step) { ox.moveTo(0, y + .5); ox.lineTo(W, y + .5); }
+  ox.stroke();
+  ox.strokeStyle = `rgba(214,170,120,${alpha * 1.4})`;
+  ox.beginPath();
+  for (let x = ox0; x < W; x += step * 5) { ox.moveTo(x + .5, 0); ox.lineTo(x + .5, H); }
+  for (let y = oy0; y < H; y += step * 5) { ox.moveTo(0, y + .5); ox.lineTo(W, y + .5); }
+  ox.stroke();
+}
+function sacred(cx, cy, r, rot, alpha) {
+  ox.save(); ox.translate(cx, cy); ox.rotate(rot);
+  ox.strokeStyle = `rgba(232,176,75,${alpha})`; ox.lineWidth = 1;
+  ox.beginPath(); ox.arc(0, 0, r, 0, TAU); ox.stroke();
+  for (let i = 0; i < 6; i++) { const a = i * TAU / 6; ox.beginPath(); ox.arc(Math.cos(a) * r, Math.sin(a) * r, r, 0, TAU); ox.stroke(); }
+  ox.beginPath(); ox.arc(0, 0, r * 2, 0, TAU); ox.stroke();
+  ox.beginPath();
+  for (let i = 0; i <= 8; i++) { const a = i * TAU / 8 + TAU / 16, R = r * 2.45; i ? ox.lineTo(Math.cos(a) * R, Math.sin(a) * R) : ox.moveTo(Math.cos(a) * R, Math.sin(a) * R); }
+  ox.stroke();
+  ox.beginPath(); ox.arc(0, 0, r * 2.75, 0, TAU); ox.stroke();
+  ox.restore();
+}
+function heartPath(k) {
+  ox.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120 * TAU, s = Math.sin(t);
+    const x = 16 * s * s * s, y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    i ? ox.lineTo(x * k, y * k) : ox.moveTo(x * k, y * k);
+  }
+  ox.closePath();
+}
+function rrect(x, y, w, h, r) { ox.beginPath(); ox.moveTo(x + r, y); ox.arcTo(x + w, y, x + w, y + h, r); ox.arcTo(x + w, y + h, x, y + h, r); ox.arcTo(x, y + h, x, y, r); ox.arcTo(x, y, x + w, y, r); ox.closePath(); }
+function heart(cx, cy, size, glow, glasses) {
+  const k = size / 32;
+  ox.save(); ox.translate(cx, cy - 2.5 * k);
+  heartPath(k);
+  const g = ox.createRadialGradient(-6 * k, -7 * k, 1, 0, 0, 22 * k);
+  g.addColorStop(0, '#ff7a7f'); g.addColorStop(.45, '#e8283f'); g.addColorStop(1, '#8e0f24');
+  ox.fillStyle = g; ox.shadowColor = 'rgba(255,70,80,.85)'; ox.shadowBlur = glow; ox.fill(); ox.shadowBlur = 0;
+  ox.strokeStyle = 'rgba(255,220,200,.35)'; ox.lineWidth = Math.max(1, k * .5); ox.stroke();
+  if (glasses) {
+    ox.fillStyle = '#1c0d12';
+    rrect(-13 * k, -6 * k, 11 * k, 7.5 * k, 3 * k); ox.fill();
+    rrect(2 * k, -6 * k, 11 * k, 7.5 * k, 3 * k); ox.fill();
+    ox.strokeStyle = '#1c0d12'; ox.lineWidth = 1.6 * k;
+    ox.beginPath(); ox.moveTo(-2.5 * k, -4.4 * k); ox.quadraticCurveTo(0, -6 * k, 2.5 * k, -4.4 * k); ox.stroke();
+    ox.strokeStyle = 'rgba(246,234,212,.55)'; ox.lineWidth = .9 * k;
+    for (const ox0 of [-11, 4]) { ox.beginPath(); ox.moveTo((ox0 + 1) * k, -1 * k); ox.lineTo((ox0 + 4) * k, -4.6 * k); ox.stroke(); }
+    ox.strokeStyle = 'rgba(255,230,215,.5)'; ox.lineWidth = 1.2 * k;
+    ox.beginPath(); ox.arc(-7 * k, -8.5 * k, 3.5 * k, Math.PI * 1.05, Math.PI * 1.55); ox.stroke();
+  }
+  ox.restore();
+}
+function label(text, x, y, align, alpha, size = 10) {
+  ox.font = `700 ${size}px "Courier Prime", ui-monospace, monospace`;
+  if ('letterSpacing' in ox) ox.letterSpacing = '0.08em';
+  ox.textAlign = align; ox.textBaseline = 'middle';
+  ox.fillStyle = `rgba(12,9,16,${alpha * .7})`;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ox.fillText(text, x + dx, y + dy);
+  ox.fillStyle = `rgba(246,234,212,${alpha})`; ox.fillText(text, x, y);
+  if ('letterSpacing' in ox) ox.letterSpacing = '0px';
+}
+
+/* ---------- frame ---------- */
+let last = performance.now() / 1000;
+function frame() {
+  const t = performance.now() / 1000, dt = Math.min(.05, t - last); last = t;
+  stepTilt(dt);
+  analyse(t);
+  const age = Math.max(0, t - st.beatAt), pulse = Math.exp(-age * 6) * (st.beatAmp || 1);
+  let n = 0;
+  const put = (x, y, s, r, c) => { if (n >= 64) return; srcBuf[n * 4] = x; srcBuf[n * 4 + 1] = y; srcBuf[n * 4 + 2] = s; srcBuf[n * 4 + 3] = r; const k = c || [1, .6, .3]; colBuf[n * 3] = k[0]; colBuf[n * 3 + 1] = k[1]; colBuf[n * 3 + 2] = k[2]; n++; };
+  let ringR = 0, ringA = 0, warp = .02, contour = .22, gain = 1, center = [0, 0];
+
+  if (st.mode === 'party') {
+    if (A.src !== 'none' && t - st.lastMove > 3.5) document.body.classList.add('calm');
+    const sp = REDUCED ? .3 : 1;
+    put(0, 0, .9 + pulse * 1.3 + st.energy * .8, .1 + pulse * .025);
+    for (let i = 0; i < 11; i++) {
+      const b = st.bands[Math.min(47, Math.floor(i * 4.2))];
+      const a = t * (.11 + i * .023) * sp * (i % 2 ? 1 : -1) + i * 2.1;
+      const R = .16 + i * .045 + .04 * Math.sin(t * .27 * sp + i);
+      put(Math.cos(a) * R * 1.35 * (W / H > 1 ? 1 : .7), Math.sin(a * 1.21) * R * .85, .25 + b * 1.4, .07 + (11 - i) * .006 + b * .05);
+    }
+    if (!REDUCED) { ringR = .1 + age * .55; ringA = .85 * Math.exp(-age * 1.6) * (st.beatAmp || 1); }
+    warp = REDUCED ? .06 : .16; contour = .26 + pulse * .2; gain = 1.05;
+  } else {
+    if (st.dayRun) setHour(st.hour + dt * .9);
+    const vs = visibleSpots();
+    vs.forEach((s, i) => {
+      const [x, y] = proj(s.geo[0], s.geo[1]); const q = toQ(x, y);
+      s._h = spotHeat(s, CITY.tiles.indexOf(s), t);
+      put(q[0], q[1], s._h * 1.05, (S * (CITY.heatR || .0037) * (.75 + s.b * .5)) / H, CATS[s.br] ? (CATS[s.br].rgb || (CATS[s.br].rgb = hexRGB(CATS[s.br].color))) : null);
+    });
+    const [dx, dy] = proj(DUOMO[0], DUOMO[1]); center = toQ(dx, dy);
+    warp = .018; contour = .3; gain = .95;
+    // a very light pulse: the city breathes once every few seconds, a soft ring leaving the centre
+    if (!REDUCED && st.pulse !== 'off') { const ph = t % (st.pulse === 'veins' ? 12 : 5.2); gain *= 1 + .07 * Math.exp(-ph * 2.4); if (st.pulse === 'circle') { ringR = .04 + ph * .3; ringA = .16 * Math.exp(-ph * .9); } }
+  }
+
+  if (prog) {
+    gl.uniform2f(U.uRes, glc.width, glc.height); gl.uniform1f(U.uTime, t % 1000);
+    gl.uniform4fv(U.uSrc, srcBuf); gl.uniform1i(U.uN, n); gl.uniform2f(U.uCenter, center[0], center[1]);
+    gl.uniform1f(U.uRing, ringR); gl.uniform1f(U.uRingAmp, ringA); gl.uniform1f(U.uWarp, warp);
+    gl.uniform1f(U.uContour, st.mode === 'map' && !st.contours ? 0 : contour); gl.uniform1f(U.uGain, gain);
+    st.bloomV += ((st.mode === 'map' && st.look === 'bloom' ? 1 : 0) - st.bloomV) * Math.min(1, dt * 4);
+    gl.uniform1f(U.uBloom, st.bloomV); gl.uniform1f(U.uNebula, st.mode === 'map' ? .9 : .45); gl.uniform3fv(U.uCol, colBuf);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  ox.setTransform(DPR, 0, 0, DPR, 0, 0); ox.clearRect(0, 0, W, H);
+  if (st.mode === 'party') drawParty(t, pulse); else { drawMap(t); drawPulse(t); }
+  requestAnimationFrame(frame);
+}
+
+function drawParty(t, pulse) {
+  grid(.035 + pulse * .03);
+  const cx = W / 2, cy = H / 2, base = Math.min(W, H) * .15;
+  const rot = REDUCED ? 0 : t * .05;
+  sacred(cx, cy, base * 1.05, rot, .07 + pulse * .12);
+  const R = base * .95;
+  ox.lineCap = 'round';
+  for (let i = 0; i < 96; i++) {
+    const b = st.bands[i < 48 ? i : 95 - i], a = i / 96 * TAU - Math.PI / 2;
+    const r0 = R, r1 = R + 4 + b * base * .55;
+    ox.strokeStyle = `rgba(242,180,92,${.25 + b * .6})`; ox.lineWidth = 1.6;
+    ox.beginPath(); ox.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ox.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ox.stroke();
+  }
+  ox.save(); ox.translate(cx, cy); ox.rotate(-rot * 2);
+  for (let i = 0; i < 120; i++) {
+    const a = i / 120 * TAU, r0 = base * 1.62, r1 = r0 + (i % 10 ? 4 : 10);
+    ox.strokeStyle = `rgba(246,234,212,${i % 10 ? .16 : .38})`; ox.lineWidth = 1;
+    ox.beginPath(); ox.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ox.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); ox.stroke();
+  }
+  ox.restore();
+  heart(cx, cy, base * .95 * (1 + pulse * .09), 30 + pulse * 50, true);
+}
+
+// pulse designs drawn on the map: Wave = a soft, uneven ring; Veins = soft electricity running along the city lines (metro, canals)
+function drawPulse(t) {
+  if (REDUCED || st.pulse === 'off' || st.pulse === 'circle') return;
+  const per = st.pulse === 'veins' ? 12 : 7, ph = (t % per) / per, [dx, dy] = proj(DUOMO[0], DUOMO[1]), R = ph * Math.max(W, H) * .75, fade = Math.sin(ph * Math.PI);
+  ox.save(); ox.globalCompositeOperation = 'lighter';
+  if (st.pulse === 'wave') {
+    ox.beginPath();
+    for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU, w = 1 + .12 * Math.sin(3 * a + t * .6) + .07 * Math.sin(7 * a - t * .4); const x = dx + Math.cos(a) * R * w, y = dy + Math.sin(a) * R * w * .92; i ? ox.lineTo(x, y) : ox.moveTo(x, y); }
+    ox.closePath(); ox.strokeStyle = `rgba(242,180,96,${.28 * fade})`; ox.lineWidth = 10; ox.filter = 'blur(6px)'; ox.stroke(); ox.filter = 'none'; ox.lineWidth = 1; ox.strokeStyle = `rgba(255,220,160,${.3 * fade})`; ox.stroke();
+  } else if (st.pulse === 'veins' && BASE) {
+    // light travels outward: each line glows where it crosses the moving front
+    const g = ox.createRadialGradient(dx, dy, Math.max(0, R - 70), dx, dy, R + 70);
+    g.addColorStop(0, 'rgba(255,214,150,0)'); g.addColorStop(.5, `rgba(255,214,150,${.75 * fade})`); g.addColorStop(1, 'rgba(255,214,150,0)');
+    ox.strokeStyle = g; ox.lineJoin = 'round'; ox.lineWidth = 2.2; ox.shadowColor = 'rgba(255,190,110,.9)'; ox.shadowBlur = 8;
+    for (const [, P] of BASE.m) ox.stroke(P);
+    ox.lineWidth = 1; ox.shadowBlur = 4;
+    for (const P of BASE.q) ox.stroke(P);
+  }
+  ox.restore();
+}
+function drawMap(t) {
+  grid(.04);
+  const [dx, dy] = proj(DUOMO[0], DUOMO[1]);
+  if (st.base) {
+  drawBase();
+  sacred(dx, dy, CITY.rings[0].r * S * .5, REDUCED ? 0 : t * .01, .05);
+  // rings
+  CITY.rings.forEach((rg, j) => {
+    ox.beginPath();
+    for (let i = 0; i <= 96; i++) {
+      const a = i / 96 * TAU, wob = 1 + .07 * Math.sin(3 * a + j * 1.3) + .04 * Math.sin(5 * a + j);
+      const x = dx + Math.cos(a) * rg.r * S * wob * (rg.ex || 1.04), y = dy + Math.sin(a) * rg.r * S * wob * (rg.ey || .96);
+      i ? ox.lineTo(x, y) : ox.moveTo(x, y);
+    }
+    ox.strokeStyle = `rgba(232,176,75,${.16 - j * .035})`; ox.lineWidth = j === 0 ? 1.4 : 1;
+    ox.setLineDash(j === CITY.ringLabel ? [3, 6] : []); ox.stroke(); ox.setLineDash([]);
+  });
+  const RL = CITY.rings[CITY.ringLabel];
+  label(RL.label.toUpperCase(), dx, dy - RL.r * S * (RL.ey || .96) * .98 - 10, 'center', .35, 9);
+  // canals
+  if (CITY.lakes) { ox.fillStyle = 'rgba(110,150,150,.16)'; ox.strokeStyle = 'rgba(128,170,170,.4)'; ox.lineWidth = 1.2;
+    for (const lk of CITY.lakes) { ox.beginPath(); lk.forEach(([la, lo], i) => { const [x, y] = proj(la, lo); i ? ox.lineTo(x, y) : ox.moveTo(x, y); }); ox.closePath(); ox.fill(); ox.stroke(); } }
+  ox.strokeStyle = 'rgba(128,170,170,.38)'; ox.lineWidth = 2; ox.lineJoin = 'round';
+  for (const c of CITY.water) { ox.beginPath(); c.forEach(([la, lo], i) => { const [x, y] = proj(la, lo); i ? ox.lineTo(x, y) : ox.moveTo(x, y); }); ox.stroke(); }
+  for (const [n, la, lo, al, ddx, ddy] of CITY.waterLabels) { const [wx, wy] = proj(la, lo); label(n.toUpperCase(), wx + ddx, wy + ddy, al, .38, 8.5); }
+  }
+  // duomo
+  ox.strokeStyle = 'rgba(246,234,212,.75)'; ox.lineWidth = 1.2;
+  ox.beginPath(); ox.moveTo(dx - 6, dy); ox.lineTo(dx + 6, dy); ox.moveTo(dx, dy - 6); ox.lineTo(dx, dy + 6); ox.stroke();
+  label(CITY.center.t.toUpperCase(), dx, dy + 14, 'center', .6, 9);
+  // scale bar + north
+  const kmPx = S * (1 / 111.2);
+  const sx = Math.max(20, W * .02), sy = Math.min(H * .32, 150);
+  ox.strokeStyle = 'rgba(246,234,212,.6)'; ox.lineWidth = 1;
+  ox.beginPath(); ox.moveTo(sx, sy); ox.lineTo(sx + kmPx, sy); ox.moveTo(sx, sy - 4); ox.lineTo(sx, sy + 4); ox.moveTo(sx + kmPx, sy - 4); ox.lineTo(sx + kmPx, sy + 4); ox.stroke();
+  label('1 KM', sx, sy + 14, 'left', .55, 9);
+  label('N ↑', sx, sy - 16, 'left', .55, 9);
+  // spots
+  for (const s of visibleSpots()) {
+    const [x, y] = proj(s.geo[0], s.geo[1]), sel = st.sel === s;
+    if (s.br === 'embassy') {
+      const hb = s._h || .8;
+      heart(x, y, 15 + hb * 4 + (sel ? 4 : 0), 14 + hb * 16, false);
+      ox.strokeStyle = 'rgba(255,90,100,.4)'; ox.setLineDash([2, 4]);
+      ox.beginPath(); ox.arc(x, y, 18 + (t * 8) % 14, 0, TAU); ox.stroke(); ox.setLineDash([]);
+      label('EMBASSY OF DREAMS', x + 20, y, 'left', .95, 10);
+      continue;
+    }
+    const col = CATS[s.br].color;
+    ox.fillStyle = col; ox.shadowColor = col; ox.shadowBlur = 10;
+    ox.beginPath(); ox.arc(x, y, sel ? 5.5 : 4, 0, TAU); ox.fill(); ox.shadowBlur = 0;
+    ox.strokeStyle = 'rgba(246,234,212,.75)'; ox.lineWidth = 1;
+    ox.beginPath(); ox.arc(x, y, sel ? 11 + Math.sin(t * 4) * 2 : 7.5, 0, TAU); ox.stroke();
+    const warm = (catCurve(s.br, st.hour) > .62 && s.b >= (W < 640 ? .85 : .6)) || Z > (W < 640 ? 2.4 : 1.8);
+    s._la = (s._la || 0) + (((sel || st.hover === s || warm) ? 1 : 0) - (s._la || 0)) * .05;
+    if (s._la < .02) continue;
+    let left = s.side === 'l';
+    ox.font = '700 9.5px "Courier Prime", ui-monospace, monospace';
+    const tw = ox.measureText(s.t.toUpperCase()).width * 1.1;
+    if (!left && x + 13 + tw > W - 8) left = true; else if (left && x - 13 - tw < 8) left = false;
+    label(s.t.toUpperCase(), x + (left ? -13 : 13), y + (s.dy || 0), left ? 'right' : 'left', (sel ? 1 : .85) * Math.min(1, s._la), 9.5);
+  }
+  if (st.sel) {
+    const pct = Math.round(Math.min(1, (st.sel._h || 0) / st.sel.b) * 100);
+    $('#sBar').style.width = pct + '%'; $('#sPct').textContent = pct + '%';
+  }
+}
+
+/* ---------- boot ---------- */
+addEventListener('resize', resize);
+resize();
+setHour(22);
+const h0 = location.hash.slice(1);
+setMode('map', false); // Party lives elsewhere now: the Fire Sky is the map
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>
