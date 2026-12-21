@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { EMBER_KINDS } from '@/lib/art/space';
 import {
+  BIG_SPUTNIK_WINGS,
   buildFighter,
   CRUISE_POSE,
   FRAME_OF,
   PIRATE_LIVERIES,
   REAVER_NEON,
-  scratchedPaint,
   WING_CLOSED,
   WING_OPEN,
   wingAngle,
@@ -69,21 +69,28 @@ describe('the fighters', () => {
     expect(size(dart.group).z).toBeCloseTo(size(buildFighter('dart', null).group).z, 1);
   });
 
-  it('builds the pirate gunship with four flaming pods and a skull, and the Sputnik ball', () => {
+  it('builds the pirate gunship with four flaming pods on a solid body, no flags, and the Sputnik ball', () => {
     const g = buildFighter('gunship', null);
     const sprites: THREE.Sprite[] = [];
     const flames: THREE.ShaderMaterial[] = [];
     let skulls = 0;
+    let body: THREE.Mesh | null = null;
     g.group.traverse((o) => {
       if (o instanceof THREE.Sprite && o.userData.glow) sprites.push(o);
       if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial)
         flames.push(o.material);
       if (o.userData.skull) skulls++;
+      if (o instanceof THREE.Mesh && o.userData.loft && !o.userData.stripe && !body) body = o;
     });
     expect(sprites).toHaveLength(4);
     // The Drive game's flame: an outer and an inner cone out of each pod.
     expect(flames).toHaveLength(8);
-    expect(skulls).toBe(1);
+    expect(skulls).toBe(0);
+    // A solid body, not a flat plate: about as deep as half its width.
+    const bb = new THREE.Box3()
+      .setFromObject(body as unknown as THREE.Object3D)
+      .getSize(new THREE.Vector3());
+    expect(bb.y).toBeGreaterThan(bb.x * 0.45);
     // An arrow hull: pointed forward, the pods wider than the hull behind it.
     const box = new THREE.Box3().setFromObject(g.group);
     expect(box.max.z).toBeGreaterThan(5);
@@ -126,24 +133,31 @@ describe('the fighters', () => {
 });
 
 describe('the Reaver', () => {
-  it('is angular black paint worn to the metal, with bare metal edges, red neon and a skull', () => {
+  it('is a solid angular body in plain black, grey metal edges, red neon, no flags', () => {
     const v = buildFighter('reaver', null);
     expect(v.group.userData.reaver).toBe(true);
     let paint = 0;
     let worn = 0;
     let neon = 0;
-    let dents = 0;
     let skulls = 0;
+    let dents = 0;
+    let body: THREE.Mesh | null = null;
     v.group.traverse((o) => {
       if (o.userData.dent) dents++;
       if (o.userData.skull) skulls++;
       if (o instanceof THREE.Mesh) {
-        const m = o.material as THREE.Material;
-        if (m.userData.paint === 'scratched') paint++;
+        if (o.userData.loft) body = o;
+        const m = o.material as THREE.MeshStandardMaterial;
+        if (m.userData.paint === 'black') {
+          paint++;
+          expect(m.map).toBeNull();
+          const c = m.color;
+          expect(c.r + c.g + c.b).toBeLessThan(0.15);
+        }
         if (m.userData.worn) worn++;
         if (o.userData.neon) {
           neon++;
-          const c = (m as THREE.MeshBasicMaterial).color;
+          const c = (m as unknown as THREE.MeshBasicMaterial).color;
           expect(c.r).toBeGreaterThan(c.g * 3);
         }
       }
@@ -152,7 +166,11 @@ describe('the Reaver', () => {
     expect(worn).toBeGreaterThan(8);
     expect(neon).toBeGreaterThanOrEqual(5);
     expect(dents).toBeGreaterThanOrEqual(2);
-    expect(skulls).toBe(2);
+    expect(skulls).toBe(0);
+    const bb = new THREE.Box3()
+      .setFromObject(body as unknown as THREE.Object3D)
+      .getSize(new THREE.Vector3());
+    expect(bb.y).toBeGreaterThan(bb.x * 0.5);
     // Two wings that can break, nose forward.
     v.breakWing();
     let hidden = 0;
@@ -168,18 +186,32 @@ describe('the Reaver', () => {
     v.dispose();
     expect(new THREE.Color(REAVER_NEON).r).toBeGreaterThan(0.5);
   });
+});
 
-  it('paints near-black with pale scratches', () => {
-    const t = scratchedPaint(128, 3);
-    const d = t.image.data as Uint8Array;
-    let dark = 0;
-    let pale = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i] < 40) dark++;
-      else if (d[i] > 80) pale++;
+describe('the big Sputniks', () => {
+  it('are the ball grown big, with ( ) wings, delta wings or none, by number', () => {
+    const small = new THREE.Box3().setFromObject(buildFighter('sputnik', null).group);
+    const kits = [0, 1, 2, 3].map((n) => buildFighter('bigsputnik', null, undefined, n));
+    expect(kits.map((k) => k.group.userData.sputnikWings)).toEqual([
+      ...BIG_SPUTNIK_WINGS,
+      BIG_SPUTNIK_WINGS[0],
+    ]);
+    const big = new THREE.Box3().setFromObject(kits[2].group);
+    expect(big.max.y - big.min.y).toBeGreaterThan((small.max.y - small.min.y) * 2);
+    for (const k of kits.slice(0, 2)) {
+      let wings = 0;
+      k.group.traverse((o) => {
+        if (o.userData.wing) wings++;
+      });
+      expect(wings).toBe(2);
     }
-    expect(dark).toBeGreaterThan(pale * 2);
-    expect(pale).toBeGreaterThan(20);
+    // Winged ones fly level; the plain one turns.
+    const before = kits[0].group.children[0].rotation.z;
+    kits[0].update(1, 0.5, 0);
+    expect(kits[0].group.children[0].rotation.z).toBe(before);
+    kits[2].update(1, 0.5, 0);
+    expect(kits[2].group.children[0].rotation.z).toBeGreaterThan(0);
+    for (const k of kits) k.dispose();
   });
 });
 

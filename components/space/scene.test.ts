@@ -82,7 +82,7 @@ describe('the space scene', () => {
     expect(s.lockOn).toBe(true);
     expect(s.allies).toBe(6);
     const mixed = pirateCounts('mixed');
-    expect(s.pirates).toBe(mixed.gunships + mixed.reavers + mixed.sputniks);
+    expect(s.pirates).toBe(mixed.gunships + mixed.reavers + mixed.sputniks + mixed.bigSputniks);
     expect(s.ember).toBe(1);
     scene.dispose();
   });
@@ -316,7 +316,9 @@ describe('the space scene', () => {
     expect(scene.battle.crafts.some((c) => c.kind === 'sputnik')).toBe(false);
     expect(scene.battle.lockOn).toBe(false);
     const only = pirateCounts('gunships');
-    expect(statuses.at(-1)?.pirates).toBe(only.gunships + only.reavers + only.sputniks);
+    expect(statuses.at(-1)?.pirates).toBe(
+      only.gunships + only.reavers + only.sputniks + only.bigSputniks,
+    );
     scene.dispose();
   });
 

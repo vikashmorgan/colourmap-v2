@@ -55,10 +55,11 @@ export type CraftKind =
   | 'saucer'
   | 'gunship'
   | 'reaver'
-  | 'sputnik';
+  | 'sputnik'
+  | 'bigsputnik';
 
 /** Your side's ships: the racing frames and the winged ones. */
-export type EmberKind = Exclude<CraftKind, 'gunship' | 'reaver' | 'sputnik'>;
+export type EmberKind = Exclude<CraftKind, 'gunship' | 'reaver' | 'sputnik' | 'bigsputnik'>;
 export const EMBER_KINDS: EmberKind[] = ['manta', 'dart', 'talon', 'bracket', 'cross', 'saucer'];
 
 /** What sets your ship apart: shares of the Manta's speed, hull, bolt damage, gun and roll wait. */
@@ -343,6 +344,12 @@ export const LOCK_RANGE = 900;
 export const ASSIST_CONE = (10 * Math.PI) / 180;
 export const FIGHTER_RADIUS = 4;
 export const SPUTNIK_RADIUS = 2.4;
+export const BIG_SPUTNIK_RADIUS = 5.5;
+/** Whether a craft is one of the Sputnik balls, big or small (one gun, slow red shots). */
+export const isSputnik = (kind: CraftKind) => kind === 'sputnik' || kind === 'bigsputnik';
+/** How near a bolt or a rock must come to hit a craft of this kind. */
+export const radiusOf = (kind: CraftKind) =>
+  kind === 'sputnik' ? SPUTNIK_RADIUS : kind === 'bigsputnik' ? BIG_SPUTNIK_RADIUS : FIGHTER_RADIUS;
 /** The battle stays inside this distance of the middle. */
 /**
  * How far apart everything sits (round 9, asked 2026-12-21: "the distance is bigger … so you feel
@@ -378,7 +385,9 @@ export const WING_COOL = 60;
 /** Wingmen fire at a pirate this near and this close to their nose. */
 export const WING_RANGE = 400;
 export const GUNSHIPS = 7;
-export const SPUTNIKS = 6;
+export const SPUTNIKS = 8;
+/** The big Sputniks, some winged, that fly with the small ones. */
+export const BIG_SPUTNIKS = 4;
 /** The pirates' Reavers, angular dogfighters launched with the gunships. */
 export const REAVERS = 4;
 /** How many pirates may chase you at once. */
@@ -514,6 +523,9 @@ const STATS: Record<CraftKind, { hp: number; speed: number; cool: number; dmg: n
   // The Reaver: a quick pirate dogfighter, between a gunship and your ships.
   reaver: { hp: 60, speed: 76, cool: 0.5, dmg: 5 },
   sputnik: { hp: 22, speed: 42, cool: 2.2, dmg: 4 },
+  // The big Sputniks (asked 2026-12-21: "bigger ones, some with a bit of wings"): slow, tough,
+  // a heavier red shot.
+  bigsputnik: { hp: 64, speed: 46, cool: 1.5, dmg: 7 },
 };
 
 export const PLAYER_DMG = 14;
@@ -523,6 +535,7 @@ export const PLAYER_COOL = 0.16;
 export function craftName(kind: CraftKind): string {
   if (kind === 'gunship') return 'Raider gunship';
   if (kind === 'sputnik') return 'Sputnik';
+  if (kind === 'bigsputnik') return 'Big Sputnik';
   if (kind === 'reaver') return 'Reaver';
   return kind[0].toUpperCase() + kind.slice(1);
 }
@@ -717,15 +730,16 @@ export const ROCK_COUNTS: Record<BattleSetup['rocks'], number> = {
   sparse: 70,
 };
 
-/** How many gunships, Reavers and Sputniks each pirate choice brings. */
+/** How many gunships, Reavers, Sputniks and big Sputniks each pirate choice brings. */
 export function pirateCounts(p: BattleSetup['pirates']): {
   gunships: number;
   reavers: number;
   sputniks: number;
+  bigSputniks: number;
 } {
-  if (p === 'gunships') return { gunships: 10, reavers: 3, sputniks: 0 };
-  if (p === 'sputniks') return { gunships: 2, reavers: 0, sputniks: 14 };
-  return { gunships: GUNSHIPS, reavers: REAVERS, sputniks: SPUTNIKS };
+  if (p === 'gunships') return { gunships: 10, reavers: 3, sputniks: 0, bigSputniks: 0 };
+  if (p === 'sputniks') return { gunships: 2, reavers: 0, sputniks: 14, bigSputniks: 6 };
+  return { gunships: GUNSHIPS, reavers: REAVERS, sputniks: SPUTNIKS, bigSputniks: BIG_SPUTNIKS };
 }
 
 export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
@@ -795,6 +809,15 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
       -120 + (r() - 0.5) * 80,
     ]);
     crafts.push(craft(crafts.length, 'raider', 'sputnik', pos, Math.PI));
+  }
+  for (let k = 0; k < counts.bigSputniks; k++) {
+    // The big ones hang a little higher, between the packs.
+    const pos: Vec3 = far([
+      (k - (counts.bigSputniks - 1) / 2) * 90,
+      70 + (r() - 0.5) * 40,
+      -60 + (r() - 0.5) * 80,
+    ]);
+    crafts.push(craft(crafts.length, 'raider', 'bigsputnik', pos, Math.PI));
   }
   return {
     crafts,
@@ -981,16 +1004,16 @@ function fire(b: Battle, c: Craft, aim: Vec3 | null) {
   const s = STATS[c.kind];
   const dmg = c.player ? PLAYER_DMG : s.dmg;
   const across: Vec3 = norm([f[2], 0, -f[0]]);
-  const twin = c.kind === 'sputnik' ? [0] : [-1.6, 1.6];
+  const twin = isSputnik(c.kind) ? [0] : [-1.6, 1.6];
   c.shots++;
   // Pirates fire their own colours: gunships green rays, Sputniks red, and now and then electric.
-  const shock = c.kind === 'sputnik' && c.shots % SHOCK_EVERY === 0;
+  const shock = isSputnik(c.kind) && c.shots % SHOCK_EVERY === 0;
   const look: BoltLook =
     c.side === 'ember' ? 'lasers' : c.kind === 'gunship' ? 'green' : shock ? 'shock' : 'red';
   for (const k of twin) {
     b.bolts.push({
       pos: add(add(c.pos, scale(f, 4)), scale(across, k)),
-      vel: add(scale(dir, c.kind === 'sputnik' ? 220 : BOLT_SPEED), scale(f, c.speed)),
+      vel: add(scale(dir, isSputnik(c.kind) ? 220 : BOLT_SPEED), scale(f, c.speed)),
       side: c.side,
       life: BOLT_LIFE,
       dmg: dmg / twin.length,
@@ -1028,7 +1051,7 @@ function think(b: Battle, c: Craft, dt: number) {
   else if (t) goal = leadPoint(c.pos, t.pos, velocityOf(t));
   else goal = shipOf(b, enemyOf(c.side)).pos;
   // Too close behind its target: peel off to one side and come round again.
-  if (t && dist(t.pos, c.pos) < 35 && c.kind !== 'sputnik') {
+  if (t && dist(t.pos, c.pos) < 35 && !isSputnik(c.kind)) {
     goal = add(c.pos, add(scale(forwardOf(c.yaw + 1.2, c.pitch), 100), [0, 40, 0]));
   }
   // A gunship or Reaver with you on its tail jinks, weaving side to side and up and down, so you must chase.
@@ -1045,7 +1068,7 @@ function think(b: Battle, c: Craft, dt: number) {
     const away = norm(sub(c.pos, rock.pos));
     goal = add(c.pos, add(scale(forwardOf(c.yaw, c.pitch), 60), scale(away, rock.r + 80)));
   }
-  flyToward(c, goal, dt, c.kind === 'sputnik' ? 0.7 : 1.1);
+  flyToward(c, goal, dt, isSputnik(c.kind) ? 0.7 : 1.1);
   if (t && c.cool <= 0 && dist(t.pos, c.pos) < 420 && offNose(c, t.pos) < 0.14) {
     fire(b, c, leadPoint(c.pos, t.pos, velocityOf(t)));
   }
@@ -1149,7 +1172,7 @@ function relaunch(b: Battle, c: Craft) {
   if (m.hp <= 0) return;
   const k = b.crafts.filter((o) => o.side === c.side).indexOf(c);
   const fresh = craft(c.id, c.side, c.kind, launchPoint(m, k), m.yaw);
-  if (c.kind === 'sputnik') fresh.pos = add(launchPoint(m, k), [0, -30, 0]);
+  if (isSputnik(c.kind)) fresh.pos = add(launchPoint(m, k), [0, -30, 0]);
   Object.assign(c, fresh);
 }
 
@@ -1206,7 +1229,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
     for (const r of solids) {
       const d = sub(c.pos, r.pos);
       const l = len(d);
-      const rad = r.r + (c.kind === 'sputnik' ? SPUTNIK_RADIUS : FIGHTER_RADIUS);
+      const rad = r.r + radiusOf(c.kind);
       if (l < rad) {
         c.pos = add(r.pos, scale(norm(d), rad + 0.5));
         if (c.player) {
@@ -1288,7 +1311,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
         if (!c.alive || c.side === bolt.side) continue;
         // Mid-roll, bolts slip past you.
         if (c.player && b.spin > 0) continue;
-        const rad = (c.kind === 'sputnik' ? SPUTNIK_RADIUS : FIGHTER_RADIUS) + (bolt.heavy ? 3 : 0);
+        const rad = radiusOf(c.kind) + (bolt.heavy ? 3 : 0);
         if (segmentHits(from, bolt.pos, c.pos, rad)) {
           b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
           hurt(b, c, bolt.dmg, bolt.mine);

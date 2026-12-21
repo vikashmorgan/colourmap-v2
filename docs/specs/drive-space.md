@@ -452,20 +452,29 @@ need to go through that tunnel … like going through some kind of an ocean … 
 - **Timing**: 3.2 s in all. The tunnel covers the view in 0.5 s, the swap happens at 0.6 s, and it
   fades off you over the last 0.7 s.
 
-## The Reaver (built 2026-12-21)
+## The Reaver and the big Sputniks (built 2026-12-21)
 
-Asked: "a variation on the Chrome spaceships, but a bit more angular … scratched black … old …
-that Warhammer feel … the edges come out more metallic, and the middle a bit more like scratched
-paint … put some neons on them". The gunships (three paint jobs) and the Sputniks stay.
+Asked: "a variation on the Chrome spaceships, but a bit more angular … that Warhammer feel … the
+edges come out more metallic … put some neons on them". Then, seeing it: "keep them just black,
+gray, black, no scratches", "don't make the body of the spaceships have that flat shape … a cool
+angular shape or a shape like the chrome ones … no painted flags on it", "make more of those
+Sputniks, like bigger ones, some with a bit of wings … a Sputnik with parenthèse wings, delta wings".
 
-- **Look**: a faceted wedge hull and cranked blade wings with raked fins at the tips, in old black
-  paint scratched and chipped through to the metal. Bare, battered metal runs along the hull's
-  chines, the wings' leading edges, the nose cap and the fins. A few dented plates sit crooked on
-  its back. Thin red neon lines run along the wings' trailing edges and the flanks, with a red slit
-  on the canopy. Two square engines burn the pirates' fire, and a small skull is painted on each wing.
-- **In the fight**: four Reavers launch with the gunships (three with the gunship-only choice, none
-  with the Sputnik choice). A Reaver has 60 hull (between a gunship's 95 and a Sputnik's 22),
-  flies at 76, fires red twin rays, and weaves away like a gunship when you sit on its tail.
+- **Pirate bodies**: the gunship and the Reaver have solid chiselled bodies like the chrome ships'
+  (an eight-sided profile lofted from a pointed nose to a deep middle), not flat plates. No skulls
+  or other painted flags on the fighters; the gunships keep their livery as raised hornet collars,
+  a ridge line and collars on the pods.
+- **The Reaver**: plain black paint and grey metal, no scratches. Cranked blade wings with raked
+  fins at the tips, grey metal on the chines, the wings' leading edges, the nose cap and the fins,
+  armour plates set a little crooked, thin red neon lines on the wings' trailing edges and the
+  flanks, a red slit on the canopy, two square engines with the pirates' fire.
+  - Four launch with the gunships (three with the gunship-only choice, none with the Sputnik
+    choice). 60 hull, speed 76, red twin rays, and it weaves away when you sit on its tail.
+- **More Sputniks**: eight small ones now (was six), and four **big Sputniks**: the ball drawn 2.3
+  times bigger, by number with **( ) wings** (a chrome arc each side), **delta wings** (a swept
+  triangle each side with a red tip light), or none. Winged ones fly level; the plain ones turn.
+  - A big Sputnik has 64 hull, speed 46, one heavier red shot (7) every 1.5 s, a 5.5 m hit radius
+    and a bigger blast. The Sputnik-only choice brings six of them, the gunship-only choice none.
 
 ## Still to come (round 5 plan)
 

@@ -8,6 +8,7 @@ import {
   arriveAtGate,
   type Battle,
   type BattleEvent,
+  BIG_SPUTNIKS,
   BOOST,
   broken,
   CHASERS,
@@ -37,6 +38,7 @@ import {
   HULL_RADIUS,
   hullDistance,
   IDLE_PAD,
+  isSputnik,
   LOCK_RANGE,
   launchPoint,
   leadPoint,
@@ -79,6 +81,7 @@ import {
   ROCK_COUNTS,
   ROLL_COOL,
   ROLL_TIME,
+  radiusOf,
   rightOf,
   rng,
   rockAhead,
@@ -213,6 +216,7 @@ describe('a new battle', () => {
     expect(b.rocks.length).toBeLessThanOrEqual(ROCK_COUNTS.sparse);
     expect(b.rocks.length).toBeGreaterThan(ROCK_COUNTS.sparse - 10);
     expect(b.crafts.filter((c) => c.kind === 'reaver')).toHaveLength(counts.reavers);
+    expect(b.crafts.filter((c) => c.kind === 'bigsputnik')).toHaveLength(counts.bigSputniks);
     expect(pirateCounts('gunships').sputniks).toBe(0);
     expect(newBattle(11, { rocks: 'dense' }).rocks.length).toBeGreaterThan(ROCK_COUNTS.field);
   });
@@ -1141,6 +1145,23 @@ describe("the Reaver, the pirates' angular dogfighter", () => {
       step(b, IDLE_PAD, 1 / 30);
     }
     expect(Math.hypot(r.pos[0], r.pos[1])).toBeGreaterThan(5);
+  });
+});
+
+describe('the big Sputniks', () => {
+  it('fly with the small ones: bigger, tougher, one heavier gun', () => {
+    const b = newBattle();
+    const big = b.crafts.filter((c) => c.kind === 'bigsputnik');
+    expect(big).toHaveLength(BIG_SPUTNIKS);
+    expect(b.crafts.filter((c) => c.kind === 'sputnik')).toHaveLength(SPUTNIKS);
+    const small = b.crafts.find((c) => c.kind === 'sputnik');
+    expect(big[0].hp).toBeGreaterThan((small?.hp ?? 0) * 2);
+    expect(radiusOf('bigsputnik')).toBeGreaterThan(radiusOf('sputnik') * 2);
+    expect(isSputnik('bigsputnik')).toBe(true);
+    expect(isSputnik('reaver')).toBe(false);
+    expect(craftName('bigsputnik')).toBe('Big Sputnik');
+    expect(pirateCounts('sputniks').bigSputniks).toBeGreaterThan(BIG_SPUTNIKS);
+    expect(pirateCounts('gunships').bigSputniks).toBe(0);
   });
 });
 
