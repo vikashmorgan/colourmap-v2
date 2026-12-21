@@ -680,10 +680,14 @@ behind ships more faded as it gets longer but still leaving trace so it makes ca
   reaches the hull, and while it holds, a pirate's electric bolt cannot jam your guns. Rocks, mines,
   scrapes and the ground still hit the hull directly. After 4 s with no pirate fire on you, it fills
   again, at 12 a second.
-- **How it looks.** The shield is unseen until fire lands on it. Then a faceted amber shell round
-  your ship lights up and fades. It is brighter when full and only glimmers when worn, and it flares
-  red once when it gives out. Its bar is a thin pale-amber line above the hull cells, slanted the
-  same way, labelled SHIELD with its number, or DOWN.
+- **How it looks.** His word on the first look: "a thin layer above my ship that kind of looks like
+  the ship … energy that receives when they hit me … I only see it when they hit me". The shield is
+  a thin skin of energy in your ship's own shape, standing just off the hull (7% larger). You can't
+  see it until pirate fire lands on it. Then it lights up, brightest at its edges, with a ripple of
+  light running over it, and fades in half a second. It is stronger when full and only glimmers when
+  worn, and it flares red once when it gives out. It comes in warm yellow or blue energy (his choice
+  to make; warm for now). Its bar is a thin pale-amber line above the hull cells, slanted the same
+  way, labelled SHIELD with its number, or DOWN.
 
 ## Still to come (round 5 plan)
 

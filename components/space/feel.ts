@@ -412,65 +412,110 @@ export class Arcs {
 
 /* ── Your shield ─────────────────────────────────────────── */
 
-export const SHIELD_FLASH = 0.45;
-export const SHIELD_RADIUS = 4.2;
+export const SHIELD_FLASH = 0.5;
+/** How far the skin stands off the hull (a share of the ship's size). */
+export const SHIELD_LIFT = 1.07;
+/** The two looks he is choosing between: blue energy, or warm yellow energy. */
+export const SHIELD_COLOURS = { blue: '#5fc4ff', warm: '#ffc056' } as const;
+export type ShieldColour = keyof typeof SHIELD_COLOURS;
 
 /**
- * Your shield (asked 2026-12-21: "an additional layer of shield that stops enemy to fire"): a
- * faceted amber shell round your ship, unseen until pirate fire lands on it, when it lights up and
- * fades. When it gives out it flares red once.
+ * Your shield (asked 2026-12-21: "a thin layer above my ship that kind of looks like the ship …
+ * energy that receives when they hit me … I only see it when they hit me"): a thin skin of energy in
+ * your ship's own shape, a little off the hull. Unseen until pirate fire lands; then it lights up,
+ * brightest at its edges, with a ripple of light running over it, and fades. It flares red once
+ * when it gives out.
  */
-export class ShieldShell {
+export class ShieldSkin {
   readonly group = new THREE.Group();
   private flash = 0;
   private broke = false;
-  private mat: THREE.LineBasicMaterial;
-  private fill: THREE.MeshBasicMaterial;
+  private target: THREE.Object3D | null = null;
+  private colour: ShieldColour;
+  readonly mat: THREE.ShaderMaterial;
 
-  constructor() {
-    const ico = new THREE.IcosahedronGeometry(SHIELD_RADIUS, 1);
-    this.mat = new THREE.LineBasicMaterial({
-      color: new THREE.Color('#f2ac3a').multiplyScalar(1.6),
+  constructor(colour: ShieldColour = 'warm') {
+    this.colour = colour;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColour: { value: new THREE.Color(SHIELD_COLOURS[colour]) },
+        uAmount: { value: 0 },
+        uTime: { value: 0 },
+      },
+      vertexShader: `varying vec3 vN; varying vec3 vView; varying vec3 vWorld;
+        void main() {
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vWorld = w.xyz;
+          vN = normalize(mat3(modelMatrix) * normal);
+          vView = normalize(cameraPosition - w.xyz);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `uniform vec3 uColour; uniform float uAmount; uniform float uTime;
+        varying vec3 vN; varying vec3 vView; varying vec3 vWorld;
+        void main() {
+          float rim = pow(1.0 - abs(dot(normalize(vN), vView)), 1.3);
+          float ripple = 0.55 + 0.45 * sin(dot(vWorld, vec3(1.3, 0.7, 1.9)) * 2.2 - uTime * 14.0);
+          float a = uAmount * (0.35 + 1.4 * rim) * ripple;
+          gl_FragColor = vec4(uColour * 2.6 * a, min(a, 1.0));
+        }`,
       transparent: true,
-      opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      toneMapped: false,
+      side: THREE.FrontSide,
     });
-    this.fill = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#d9741f'),
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(ico), this.mat);
-    edges.userData.shieldEdges = true;
-    this.group.add(edges, new THREE.Mesh(ico, this.fill));
-    this.group.scale.set(1.35, 0.7, 1.25);
     this.group.visible = false;
+    this.group.matrixAutoUpdate = false;
+  }
+
+  /** Shape the skin on a ship: a copy of its meshes in the shield's light, a little larger. */
+  wrap(ship: THREE.Object3D) {
+    if (this.target === ship) return;
+    this.target = ship;
+    this.group.clear();
+    ship.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(ship.matrixWorld).invert();
+    ship.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry?.attributes.normal) return;
+      // Only the hull's own solid parts: no glows, flames or other light.
+      const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
+      if (mat.blending === THREE.AdditiveBlending || mat.transparent) return;
+      const skin = new THREE.Mesh(m.geometry, this.mat);
+      skin.matrixAutoUpdate = false;
+      skin.matrix.multiplyMatrices(inv, m.matrixWorld);
+      skin.userData.shieldSkin = true;
+      this.group.add(skin);
+    });
+  }
+
+  setColour(colour: ShieldColour) {
+    this.colour = colour;
+    this.mat.uniforms.uColour.value.set(SHIELD_COLOURS[colour]);
   }
 
   hit(broke: boolean) {
     this.flash = SHIELD_FLASH;
     this.broke = broke;
+    this.mat.uniforms.uColour.value.set(broke ? '#ff4a2a' : SHIELD_COLOURS[this.colour]);
   }
 
-  /** Follow your ship; `share` is how full the shield is (0..1). */
-  update(dt: number, at: THREE.Vector3, turn: THREE.Quaternion, share: number) {
+  /** Follow your ship (its whole placing, so the skin sits on it); `share` is how full (0..1). */
+  update(dt: number, ship: THREE.Object3D, share: number, t = 0) {
+    this.wrap(ship);
     this.flash = Math.max(0, this.flash - dt);
     const u = this.flash / SHIELD_FLASH;
-    this.group.visible = u > 0;
-    this.group.position.copy(at);
-    this.group.quaternion.copy(turn);
+    this.group.visible = u > 0 && this.group.children.length > 0;
+    ship.updateMatrixWorld();
+    this.group.matrix
+      .copy(ship.matrixWorld)
+      .multiply(new THREE.Matrix4().makeScale(SHIELD_LIFT, SHIELD_LIFT, SHIELD_LIFT));
+    this.group.matrixWorldNeedsUpdate = true;
     // Brighter the fuller it is: a strong shield rings out, a worn one only glimmers.
-    this.mat.opacity = u * (this.broke ? 1 : 0.25 + 0.4 * share);
-    this.fill.opacity = u * 0.07;
-    this.mat.color.set(this.broke && u > 0 ? '#ff4a2a' : '#f2ac3a').multiplyScalar(1.6);
+    this.mat.uniforms.uAmount.value = u * u * (this.broke ? 1.2 : 0.35 + 0.65 * share);
+    this.mat.uniforms.uTime.value = t;
   }
 
-  get opacity() {
-    return this.mat.opacity;
+  get amount(): number {
+    return this.mat.uniforms.uAmount.value;
   }
 }

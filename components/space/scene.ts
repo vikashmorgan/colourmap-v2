@@ -87,7 +87,7 @@ import {
   boltSize,
   Dust,
   RAY_LOOK,
-  ShieldShell,
+  ShieldSkin,
   SonicBoom,
   StunMarks,
 } from './feel';
@@ -304,7 +304,7 @@ export class SpaceScene {
   private stuns = new StunMarks();
   private arcs = new Arcs();
   private rays = new Arcs(RAY_LOOK);
-  private shieldShell = new ShieldShell();
+  private shieldShell = new ShieldSkin();
   voice: Voice = newVoice();
   war!: War;
   view: ViewId = 'chase';
@@ -1106,12 +1106,7 @@ export class SpaceScene {
     const youView = this.views.get(youCam.id);
     if (youView) this.sonic.update(dt, youView.group.position, youView.group.quaternion);
     if (youView)
-      this.shieldShell.update(
-        dt,
-        youView.group.position,
-        youView.group.quaternion,
-        youCam.alive ? b.shield / SHIELD_MAX : 0,
-      );
+      this.shieldShell.update(dt, youView.group, youCam.alive ? b.shield / SHIELD_MAX : 0, this.t);
     this.stuns.update(b.crafts, this.t);
     this.stuns.jam(youCam.pos, b.jam > 0 && youCam.alive);
     this.arcs.update(dt);

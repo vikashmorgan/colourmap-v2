@@ -13,7 +13,9 @@ import {
   jagged,
   RAY_LOOK,
   SHIELD_FLASH,
-  ShieldShell,
+  SHIELD_COLOURS,
+  SHIELD_LIFT,
+  ShieldSkin,
   SONIC_LIFE,
   SONIC_RINGS,
   SonicBoom,
@@ -153,30 +155,53 @@ describe('stasis marks and chain arcs', () => {
   });
 });
 
-describe('your shield shell', () => {
+describe('your shield skin', () => {
+  const ship = () => {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 6), new THREE.MeshStandardMaterial());
+    hull.position.set(0, 0.5, 0);
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(1),
+      new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending }),
+    );
+    g.add(hull, glow, new THREE.Sprite());
+    g.position.set(10, 0, 0);
+    return g;
+  };
+
+  it("takes the ship's own shape (its hull, not its glows), a little larger", () => {
+    const s = new ShieldSkin();
+    const g = ship();
+    s.update(0.01, g, 1);
+    const skins = s.group.children.filter((o) => o.userData.shieldSkin);
+    expect(skins).toHaveLength(1);
+    expect((skins[0] as THREE.Mesh).geometry).toBe((g.children[0] as THREE.Mesh).geometry);
+    const at = new THREE.Vector3().setFromMatrixPosition(s.group.matrix);
+    expect(at.x).toBe(10);
+    expect(new THREE.Vector3().setFromMatrixScale(s.group.matrix).x).toBeCloseTo(SHIELD_LIFT);
+  });
+
   it('is unseen until hit, lights up and fades, flares red when it gives out', () => {
-    const s = new ShieldShell();
-    const at = new THREE.Vector3(1, 2, 3);
-    const turn = new THREE.Quaternion();
-    s.update(0.01, at, turn, 1);
+    const s = new ShieldSkin('blue');
+    const g = ship();
+    s.update(0.01, g, 1);
     expect(s.group.visible).toBe(false);
     s.hit(false);
-    s.update(0.01, at, turn, 1);
+    s.update(0.01, g, 1);
     expect(s.group.visible).toBe(true);
-    expect(s.group.position.toArray()).toEqual([1, 2, 3]);
-    const full = s.opacity;
+    const full = s.amount;
     expect(full).toBeGreaterThan(0.5);
+    expect(s.mat.uniforms.uColour.value.getHexString()).toBe(SHIELD_COLOURS.blue.slice(1));
     s.hit(false);
-    s.update(0.01, at, turn, 0.2);
-    expect(s.opacity).toBeLessThan(full);
-    s.update(SHIELD_FLASH, at, turn, 0.2);
+    s.update(0.01, g, 0.2);
+    expect(s.amount).toBeLessThan(full);
+    s.update(SHIELD_FLASH, g, 0.2);
     expect(s.group.visible).toBe(false);
     s.hit(true);
-    s.update(0.01, at, turn, 0);
-    const edges = s.group.children.find((o) => o.userData.shieldEdges) as THREE.LineSegments;
-    const c = (edges.material as THREE.LineBasicMaterial).color;
+    s.update(0.01, g, 0);
+    const c = s.mat.uniforms.uColour.value as THREE.Color;
     expect(c.r).toBeGreaterThan(c.g * 2);
-    s.update(SHIELD_FLASH, at, turn, 0);
-    expect(s.group.visible).toBe(false);
+    s.setColour('warm');
+    expect(s.mat.uniforms.uColour.value.getHexString()).toBe(SHIELD_COLOURS.warm.slice(1));
   });
 });
