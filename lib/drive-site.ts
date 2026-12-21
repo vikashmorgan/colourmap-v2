@@ -1,9 +1,10 @@
 /**
- * The games as websites of their own: on a game's own domain every page is that game, with no
- * accounts and no login. Asset and framework paths pass through untouched.
+ * Websites of their own: on a site's own domain every page is that one page, with no accounts
+ * and no login. Asset and framework paths pass through untouched.
  *
  * - Colour Drive (docs/specs/drive-menus.md, "The standalone site"): the racing game at /play.
  * - Delta Clash (docs/specs/drive-arena.md, "Its own website"): the arena at /delta-clash.
+ * - Sky Maps (docs/specs/sky-maps-site.md): the public website at /sky-maps.
  */
 
 /** The game's own hosts; DRIVE_HOSTS (comma-separated) can add more. */
@@ -45,13 +46,26 @@ export const ARENA_HOSTS = ['deltaclash.vercel.app'];
 /** The page that is the whole site on those hosts. */
 export const ARENA_PAGE = '/delta-clash';
 
-/** The game page a host is the site of, or null for the app's own hosts. */
+/** Sky Maps' own hosts (asked 2026-12-19: a website for Sky Maps); SKY_MAPS_HOSTS adds more. */
+export const SKY_MAPS_HOSTS = ['skymaps.vercel.app'];
+
+/** The page that is the whole Sky Maps site on those hosts. */
+export const SKY_MAPS_PAGE = '/sky-maps';
+
+/** A site's own hosts followed by the extra ones listed in an environment value. */
+function withExtra(own: string[], extra = ''): string[] {
+  return [...own, ...driveHosts(extra).slice(DRIVE_HOSTS.length)];
+}
+
+/** The page a host is the site of, or null for the app's own hosts. */
 export function siteFor(
   host: string | null | undefined,
   drive = driveHosts(),
-  arena = [...ARENA_HOSTS, ...driveHosts(process.env.ARENA_HOSTS ?? '').slice(DRIVE_HOSTS.length)],
+  arena = withExtra(ARENA_HOSTS, process.env.ARENA_HOSTS),
+  skyMaps = withExtra(SKY_MAPS_HOSTS, process.env.SKY_MAPS_HOSTS),
 ): string | null {
   if (isDriveHost(host, drive)) return DRIVE_PAGE;
   if (isDriveHost(host, arena)) return ARENA_PAGE;
+  if (isDriveHost(host, skyMaps)) return SKY_MAPS_PAGE;
   return null;
 }
