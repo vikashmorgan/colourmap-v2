@@ -83,7 +83,15 @@ import { nearTwist, STRAIGHT } from '@/lib/art/wreck';
 import { ctSignMaterial, SignBuilder } from './chinatown-signs';
 import { buildFijiLifeView, type FijiLifeView } from './fiji-life-view';
 import { buildFijiSeaView, type FijiSeaView } from './fiji-sea-view';
-import { fijiChunk, fijiGlassMaterial, fijiIsland, fijiLand, fijiMaterials } from './fiji-view';
+import {
+  fijiChunk,
+  fijiGlassMaterial,
+  fijiIsland,
+  fijiLand,
+  fijiMaterials,
+  KERB,
+  railU,
+} from './fiji-view';
 import { buildFijiVolcanoView, type FijiVolcanoView } from './fiji-volcano-view';
 import { buildLakeCity, pulseNova } from './lake-city-view';
 import { buildChinatownShore, buildNovaChunk, buildNovaCore, NOVA_CHUNK } from './nova-city-view';
@@ -624,6 +632,11 @@ const SKY_DOOR: V3 = [1.6, 1.05, 0.3];
  * burner, each flame LONG m out from its nozzle over 1 / RATE s. */
 export const FIRE = { RING: 20, BURNERS: 11, FLAMES: 52, LONG: 22, RATE: 0.85 };
 
+/** Fiji's fire barrier on the island (2026-12-18: "more fires on the side or make the barrier a
+ * fire barrier on the island"): a burner every STEP m on each kerb, FLAMES particles a burner, a
+ * low wall of flame TALL m high that never dies down and stands up higher as you pass. */
+export const FIRE_WALL = { STEP: 3, FLAMES: 14, TALL: 3.6 };
+
 /** Rings of fire on the golden arches (2026-11-22: "big ass rings of shooting fires", "real big
  * fire shots, not small mini gases"): every arch in a tunnel carries burners round its curve, each
  * shooting a great tongue of flame out from the arch, white-yellow at the nozzle, orange, then red
@@ -664,7 +677,13 @@ function makeFire(uTime: THREE.IUniform): THREE.ShaderMaterial {
         float cone = (1.2 + 4.5 * k);
         float lift = 2.5;
         vec3 dir = aDir;
-        if (aStyle > 4.5) {
+        if (aStyle > 5.5) {
+          // Wall: Fiji's island barrier, a low hedge of flame along each kerb, always alight.
+          len = ${FIRE_WALL.TALL.toFixed(2)};
+          cone = 0.5 + 1.3 * k;
+          lift = 0.8;
+          reach = 0.75 + 0.35 * roar;
+        } else if (aStyle > 4.5) {
           // Red: the superloop's side fire, long thick red jets out from both edges.
           len = uLong * 1.6;
           cone = 1.4 + 5.0 * k;
@@ -694,7 +713,7 @@ function makeFire(uTime: THREE.IUniform): THREE.ShaderMaterial {
           cone = 0.3 + 1.2 * k;
           lift = 0.4;
         }
-        vRoar = roar;
+        vRoar = aStyle > 5.5 ? max(roar, 0.4) : roar;
         vec3 side = normalize(cross(dir, vec3(0.0, 1.0, 0.0)) + vec3(1e-4));
         vec3 up2 = normalize(cross(side, dir));
         float ang = aPhase * 191.0 + uTime * 1.7;
@@ -702,7 +721,7 @@ function makeFire(uTime: THREE.IUniform): THREE.ShaderMaterial {
           + (side * cos(ang) + up2 * sin(ang)) * cone * k * reach * fract(aPhase * 7.3)
           + vec3(0.0, lift * k * k * reach, 0.0);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        float big = aStyle > 4.5 ? 1.4 : aStyle > 3.5 ? 1.5 : aStyle > 2.5 ? 0.55 : 1.0;
+        float big = aStyle > 5.5 ? 0.85 : aStyle > 4.5 ? 1.4 : aStyle > 3.5 ? 1.5 : aStyle > 2.5 ? 0.55 : 1.0;
         gl_PointSize = clamp((1.6 + 10.0 * k) * big * reach * uScale / max(-mv.z, 0.5), 1.0, 140.0);
         gl_Position = projectionMatrix * mv;
       }`,
@@ -714,7 +733,13 @@ function makeFire(uTime: THREE.IUniform): THREE.ShaderMaterial {
         float r = length(gl_PointCoord - 0.5);
         float a = smoothstep(0.5, 0.05, r) * pow(1.0 - vK, 1.2) * (0.4 + 0.6 * vRoar) * 0.55;
         vec3 c;
-        if (vStyle > 4.5) {
+        if (vStyle > 5.5) {
+          vec3 core = vec3(2.3, 1.6, 0.6);
+          vec3 orange = vec3(2.1, 0.6, 0.1);
+          vec3 red = vec3(0.8, 0.08, 0.02);
+          c = vK < 0.2 ? mix(core, orange, vK / 0.2) : mix(orange, red, (vK - 0.2) / 0.8);
+          a *= 0.95;
+        } else if (vStyle > 4.5) {
           vec3 core = vec3(2.3, 0.9, 0.3);
           vec3 red = vec3(2.0, 0.12, 0.03);
           vec3 deep = vec3(0.6, 0.02, 0.02);
@@ -902,7 +927,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     uFogDen: { value: 0 },
     uSun: { value: new THREE.Vector3(0.3, 0.9, 0.2).normalize() },
   };
-  const fireMat = def.fire || def.deck || def.looping ? makeFire(shared.uTime) : null;
+  const fireMat =
+    def.fire || def.deck || def.looping || cfg.id === 'fiji' ? makeFire(shared.uTime) : null;
   if (fireMat) fireMat.userData.shared = true;
   const fijiMats = cfg.id === 'fiji' ? fijiMaterials() : null;
   /** Fiji's islands near you, kept while they can be seen (behind too, out to the side). */
@@ -1973,6 +1999,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       g.add(
         fijiChunk(def, s0, s1, ROW, LR, (s, u) => FIJI_SEA - hAt(s, u), fijiMats, {
           sunAz: cfg.sunAz,
+          land: onLand,
         }),
       );
     if (fijiMats) {
@@ -2142,6 +2169,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     if (theme === 'gold') goldDots(s0, s1, g);
     if (fireMat) fireTunnel(s0, s1, g);
     if (fireMat && def.deck) deckFire(s0, s1, g);
+    if (fireMat && onLand) islandFire(s0, s1, LR, g);
     if (fireMat && def.looping) loopFire(s0, s1, g);
     else if (theme) furnish(theme, s0, s1, ax, ay, g, solid);
     if (!solid.empty) g.add(new THREE.Mesh(solid.geometry(), solidMat));
@@ -2203,6 +2231,48 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           ph.push((k + 0.37 * out + 0.61 * (s / 12)) / FIRE.FLAMES);
           at.push(s);
           sty.push(blaze ? 4 : 0);
+          bf.push(0);
+        }
+      }
+    }
+    if (!pos.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('aDir', new THREE.Float32BufferAttribute(dir, 3));
+    geo.setAttribute('aPhase', new THREE.Float32BufferAttribute(ph, 1));
+    geo.setAttribute('aS', new THREE.Float32BufferAttribute(at, 1));
+    geo.setAttribute('aStyle', new THREE.Float32BufferAttribute(sty, 1));
+    geo.setAttribute('aB', new THREE.Float32BufferAttribute(bf, 1));
+    const pts = new THREE.Points(geo, fireMat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 6;
+    g.add(pts);
+  }
+
+  /** Fiji's fire barrier: on the island the glass rails give way to a low stone kerb each side,
+   * and a hedge of flame burns all along it (FIRE_WALL), flaring up as you pass. */
+  function islandFire(
+    s0: number,
+    s1: number,
+    LR: (s: number, u: number, h?: number) => V3,
+    g: THREE.Group,
+  ) {
+    if (!fireMat) return;
+    const pos: number[] = [];
+    const dir: number[] = [];
+    const ph: number[] = [];
+    const at: number[] = [];
+    const sty: number[] = [];
+    const bf: number[] = [];
+    for (let s = Math.ceil(s0 / FIRE_WALL.STEP) * FIRE_WALL.STEP; s < s1; s += FIRE_WALL.STEP) {
+      for (const side of [1, -1]) {
+        const p = LR(s, side * (railU(def, s) + 0.25), KERB.H);
+        for (let k = 0; k < FIRE_WALL.FLAMES; k++) {
+          pos.push(p[0], p[1], p[2]);
+          dir.push((Math.random() - 0.5) * 0.25, 1, (Math.random() - 0.5) * 0.25);
+          ph.push((k + 0.41 * side + 0.37 * (s / FIRE_WALL.STEP)) / FIRE_WALL.FLAMES);
+          at.push(s);
+          sty.push(6);
           bf.push(0);
         }
       }

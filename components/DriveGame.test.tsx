@@ -335,6 +335,54 @@ describe('Drive', () => {
     expect(screen.queryByTestId('drive-streak')).toBeNull();
   });
 
+  it('on a phone keeps the road calm and gives a Boost button: Mirror and the tree behind "⋯" (2026-12-17)', () => {
+    const was = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (q: string) => ({
+        matches: q === '(pointer: coarse)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    });
+    play();
+    const powers = {
+      loadout: START_LOADOUT,
+      energy: 80,
+      ready: [true, true, false],
+      active: [false, false, false],
+    };
+    const base = { speed: 300, time: '20.00', best: '19.00', record: false, running: true };
+    act(() => hud?.({ ...base, streak: 3, takedowns: 2, place: 4, racers: 6, powers }));
+    const stats = screen.getByTestId('drive-hud');
+    expect(stats.style.bottom).toBe('52px');
+    expect(stats.textContent).toContain('P4');
+    expect(screen.queryByTestId('drive-streak')).toBeNull();
+    expect(screen.queryByTestId('drive-takedowns')).toBeNull();
+    expect(stats.textContent).not.toContain('20.00');
+    expect(screen.queryByTestId('drive-powers-tree')).toBeNull();
+    expect(screen.queryByTestId('drive-mirror-button')).toBeNull();
+    fireEvent.pointerDown(screen.getByTestId('drive-more-button'));
+    engine.toggleMirror.mockReturnValueOnce(true);
+    fireEvent.pointerDown(screen.getByTestId('drive-mirror-button'));
+    expect(engine.toggleMirror).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.pointerDown(screen.getByTestId('drive-more-button'));
+    fireEvent.pointerDown(screen.getByTestId('drive-more-tree'));
+    expect(screen.getByTestId('drive-power-tree')).toBeTruthy();
+    // Holding Boost drives and boosts; letting go stops both.
+    act(() => hud?.({ ...base, place: 4, racers: 6, powers, boost: { level: 0.5, dry: false } }));
+    expect(screen.getByTestId('drive-boost-fill').style.height).toBe('50%');
+    expect(screen.getAllByLabelText('Boost')).toHaveLength(1);
+    const boost = screen.getByTestId('drive-boost-button');
+    fireEvent.pointerDown(boost, { pointerId: 5 });
+    expect(engine.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ throttle: 1, boost: 1 });
+    expect(boost.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.pointerUp(boost, { pointerId: 5 });
+    expect(engine.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ throttle: 0, boost: 0 });
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: was });
+  });
+
   it('picks what an obstacle does from the World category and keeps it', () => {
     play();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
@@ -342,6 +390,20 @@ describe('Drive', () => {
     fireEvent.click(screen.getByRole('button', { name: 'One life' }));
     expect(engine.setDesign).toHaveBeenLastCalledWith(expect.objectContaining({ crashes: 'out' }));
     expect(JSON.parse(window.localStorage.getItem(DESIGN_KEY) ?? '{}').crashes).toBe('out');
+  });
+
+  it("links to the full Garage page in the app, but not on the game's own site", () => {
+    play();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Garage' }));
+    expect(screen.getByRole('link', { name: 'Full garage ›' })).toBeDefined();
+    cleanup();
+    render(<DriveGame standalone />);
+    fireEvent.pointerDown(screen.getByTestId('title-screen'));
+    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Garage' }));
+    expect(screen.queryByRole('link', { name: 'Full garage ›' })).toBeNull();
   });
 
   it('opens the menu, remembers a design choice and closes on Esc; Esc again goes back', () => {
@@ -453,6 +515,14 @@ describe('Drive', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('track-ring')).toBeNull();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('links from the menu to the space battle', () => {
+    play();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('link', { name: /Space battle/ }).getAttribute('href')).toBe(
+      '/geometry-field/space',
+    );
   });
 
   it('plays the race intro: the name while flying, any key skips, click to start, the countdown, GO', () => {
@@ -612,6 +682,9 @@ describe('Drive', () => {
       reactors: 'quad',
     });
     expect(window.localStorage.getItem(MENU_TAB_KEY)).toBe('garage');
+    // The ride chosen is the ride on every track (2026-12-18: "I changed car but didn't see new
+    // ride"), not only the one open when it was chosen.
+    expect(new Set(Object.values(saved.vehicle))).toEqual(new Set(['car']));
     // Leaving the Garage wakes the game.
     engine.start.mockClear();
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));

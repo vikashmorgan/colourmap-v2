@@ -55,7 +55,13 @@ export const AREAS_2: Record<Branch, Area2[]> = {
     // The spaces you travel through: the City, and the racing worlds out of it (2026-11-19).
     {
       label: 'Worlds',
-      pages: ['/geometry-field/city', '/geometry-field/drive', '/geometry-field/garage'],
+      pages: [
+        '/geometry-field/city',
+        '/geometry-field/drive',
+        '/geometry-field/garage',
+        '/geometry-field/space',
+        '/geometry-field/mothership',
+      ],
     },
   ],
   admin: [

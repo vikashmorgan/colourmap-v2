@@ -20,6 +20,8 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { GarageScene } from '@/components/garage/scene';
 import {
+  BIKE_LIFTS,
+  type BikeLiftId,
   BODIES,
   type BodyId,
   BUBBLES,
@@ -41,6 +43,7 @@ import {
   type NeonId,
   REACTORS,
   type ReactorId,
+  rideEverywhere,
   TAILS,
   type TailId,
   WORLDS,
@@ -63,6 +66,8 @@ export const isMenuTab = (v: unknown): v is MenuTab => MENU_TABS.some((t) => t.i
 /** The category the menu opened on last. */
 export const MENU_TAB_KEY = 'drive.menuTab';
 export const GARAGE_HREF = '/geometry-field/garage';
+/** The fleet battle in space (docs/specs/drive-space.md). */
+export const SPACE_HREF = '/geometry-field/space';
 
 const quiet = 'rgba(255,248,240,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -81,6 +86,9 @@ interface Props {
   onRing: () => void;
   /** Room for more settings (the game's sound, when it comes). */
   settingsExtra?: ReactNode;
+  /** The game on its own site (/play, colour-drive.vercel.app): no link out to the full Garage page,
+   * which that site does not have. */
+  standalone?: boolean;
 }
 
 /** One choice: a label, then its options in the display serif; the chosen one warm white, gold-marked. */
@@ -294,6 +302,7 @@ export default function DriveMenu({
   onWorld,
   onRing,
   settingsExtra,
+  standalone = false,
 }: Props) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef(new Map<MenuTab, HTMLButtonElement>());
@@ -500,6 +509,20 @@ export default function DriveMenu({
               >
                 Track ring ›
               </button>
+              <a
+                href={SPACE_HREF}
+                data-menu-item=""
+                className="dm-opt"
+                style={{
+                  justifySelf: 'start',
+                  padding: '4px 10px',
+                  fontSize: 13,
+                  color: 'rgba(255,200,120,0.85)',
+                  textDecoration: 'none',
+                }}
+              >
+                Space battle ›
+              </a>
             </>
           )}
 
@@ -512,7 +535,7 @@ export default function DriveMenu({
                   { id: 'ship', name: 'Hover ship' },
                 ]}
                 current={kind}
-                pick={(id) => set({ vehicle: { ...design.vehicle, [world]: id as VehicleKind } })}
+                pick={(id) => set(rideEverywhere(design, id as VehicleKind))}
               />
               {kind === 'car' && (
                 <Row
@@ -520,6 +543,14 @@ export default function DriveMenu({
                   items={BODIES}
                   current={design.body}
                   pick={(id) => set({ body: id as BodyId })}
+                />
+              )}
+              {kind === 'car' && (design.body === 'bike' || design.body === 'cycle') && (
+                <Row
+                  label="Hover"
+                  items={BIKE_LIFTS}
+                  current={design.bikeLift}
+                  pick={(id) => set({ bikeLift: id as BikeLiftId })}
                 />
               )}
               {kind === 'car' && (
@@ -619,20 +650,22 @@ export default function DriveMenu({
                 current={design.flames ? 'on' : 'off'}
                 pick={(id) => set({ flames: id === 'on' })}
               />
-              <a
-                href={GARAGE_HREF}
-                data-menu-item=""
-                className="dm-opt"
-                style={{
-                  justifySelf: 'start',
-                  padding: '4px 10px',
-                  fontSize: 13,
-                  color: 'rgba(255,200,120,0.85)',
-                  textDecoration: 'none',
-                }}
-              >
-                Full garage ›
-              </a>
+              {!standalone && (
+                <a
+                  href={GARAGE_HREF}
+                  data-menu-item=""
+                  className="dm-opt"
+                  style={{
+                    justifySelf: 'start',
+                    padding: '4px 10px',
+                    fontSize: 13,
+                    color: 'rgba(255,200,120,0.85)',
+                    textDecoration: 'none',
+                  }}
+                >
+                  Full garage ›
+                </a>
+              )}
             </>
           )}
 

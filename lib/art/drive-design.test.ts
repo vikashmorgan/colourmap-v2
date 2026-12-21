@@ -160,7 +160,8 @@ describe('ship parts', () => {
   });
 
   it('offers the new frames first and keeps the first ship as Classic (2026-12-17)', () => {
-    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'classic']);
+    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'catamaran', 'wedge', 'classic']);
+    // 2026-12-17 ("different spaceships … on racetrack"): Catamaran and Wedge join.
     expect(TAILS.map((t) => t.id)).toEqual(['twin', 'bridge', 'lean', 'arch', 'spine']);
     expect(TAILS.find((t) => t.id === 'bridge')?.name).toBe('Spoiler');
     expect(parseDesign('{"tail":"bridge"}', IDS).tail).toBe('bridge');
@@ -179,6 +180,10 @@ describe('ship parts', () => {
     expect(DEFAULT_DESIGN.neon).toBe('gold');
     expect(parseDesign('{"neon":"off"}', IDS).neon).toBe('off');
     expect(parseDesign('{"neon":"lime"}', IDS).neon).toBe('gold');
+    // The hover bikes: a fire jet by default, the flat pods kept, anything odd falls back.
+    expect(DEFAULT_DESIGN.bikeLift).toBe('jet');
+    expect(parseDesign('{"bikeLift":"pods"}', IDS).bikeLift).toBe('pods');
+    expect(parseDesign('{"bikeLift":"wheels"}', IDS).bikeLift).toBe('jet');
     expect(DEFAULT_DESIGN.frame).toBe('manta');
     expect(parseDesign('{"frame":"classic"}', IDS).frame).toBe('classic');
     // The Halo was dropped the same day ("takes space for viewer"): a saved Halo opens on the Manta.

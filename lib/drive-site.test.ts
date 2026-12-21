@@ -6,6 +6,7 @@ import {
   driveHosts,
   drivePath,
   isDriveHost,
+  SKY_MAPS_PAGE,
   siteFor,
   sitePath,
 } from './drive-site';
@@ -43,5 +44,15 @@ describe('the standalone drive site', () => {
     expect(sitePath('/geometry-field/garage', ARENA_PAGE)).toBe(ARENA_PAGE);
     expect(sitePath(ARENA_PAGE, ARENA_PAGE)).toBeNull();
     expect(sitePath('/og.png', ARENA_PAGE)).toBeNull();
+  });
+
+  it('knows the Sky Maps website, and extra hosts for it', () => {
+    expect(siteFor('skymaps.vercel.app')).toBe(SKY_MAPS_PAGE);
+    expect(siteFor('SkyMaps.vercel.app:443')).toBe(SKY_MAPS_PAGE);
+    expect(siteFor('maps.example.com', driveHosts(''), [], ['maps.example.com'])).toBe(
+      SKY_MAPS_PAGE,
+    );
+    expect(sitePath('/', SKY_MAPS_PAGE)).toBe(SKY_MAPS_PAGE);
+    expect(sitePath('/sky-maps/map.webp', SKY_MAPS_PAGE)).toBeNull();
   });
 });

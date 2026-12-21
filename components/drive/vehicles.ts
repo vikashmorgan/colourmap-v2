@@ -17,7 +17,15 @@ import * as THREE from 'three';
 import { buildBody } from '@/components/drive/bodies';
 import { addNeon } from '@/components/drive/neon';
 import { buildFrame, nacelle, pylon } from '@/components/drive/ship-frames';
-import type { BodyId, Fire, FrameId, Hull, NeonId, ShipParts } from '@/lib/art/drive-design';
+import type {
+  BikeLiftId,
+  BodyId,
+  Fire,
+  FrameId,
+  Hull,
+  NeonId,
+  ShipParts,
+} from '@/lib/art/drive-design';
 import { FIRE_FRAGMENT, FIRE_VERTEX } from '@/lib/art/drive-shaders';
 import { CAR_SCALE } from '@/lib/art/salt-flat-game';
 import type { Vehicle } from '@/lib/art/vehicle';
@@ -761,7 +769,13 @@ export function pilotFigure(
 }
 
 /** How far each frame raises the cockpit and core above the Classic lens's back. */
-const FRAME_LIFT: Record<FrameId, number> = { classic: 0, manta: 0.24, dart: 0.32 };
+const FRAME_LIFT: Record<FrameId, number> = {
+  classic: 0,
+  manta: 0.24,
+  dart: 0.32,
+  catamaran: 0.28,
+  wedge: 0.34,
+};
 
 export function buildShip(
   hull: Hull,
@@ -1133,9 +1147,14 @@ export function buildVehicle(
   body: BodyId = 'wedge',
   parts?: ShipParts,
   neon: NeonId = 'off',
+  /** Which robot rides a bike (lib/art/robots.ts); yours, Lumen, when left out. */
+  rider?: string,
+  /** What a hover bike floats on: a fire jet at the back (the default), or two flat pods. */
+  lift: BikeLiftId = 'jet',
 ): VehicleView {
   if (kind === 'ship') return buildShip(hull, fire, env, parts);
-  const car = body !== 'wedge' ? buildBody(body, hull, fire, env) : buildCar(hull, env, fire);
+  const car =
+    body !== 'wedge' ? buildBody(body, hull, fire, env, rider, lift) : buildCar(hull, env, fire);
   addNeon(car.group, neon);
   return car;
 }

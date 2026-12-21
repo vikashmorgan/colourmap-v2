@@ -1,0 +1,196 @@
+/**
+ * Space's design space (docs/specs/drive-space.md, "Design space"). Asked 2026-12-19: "do the
+ * design thing like we had for the city … you move right and you have all the categories of
+ * elements of design, and you move up and you have the variations. Do that for the space stations,
+ * the spaceships, or all the … elements of the space stuff video game."
+ *
+ * Right and left go through the categories, up and down through the variations of the one shown.
+ * Every choice is kept on this device. Pure: the scene reads the design, the panel moves in it.
+ */
+
+import type { EmberKind } from './space';
+
+export interface SpaceDesign {
+  /** Your ship: the one from your Garage, or any Ember ship. */
+  ship: 'garage' | EmberKind;
+  /** Your wingmen: a mix of every Ember ship, or all one kind. */
+  wingmen: 'mixed' | EmberKind;
+  pirates: 'mixed' | 'gunships' | 'sputniks';
+  /** Your carrier's design, and the pirates' main mothership's (asked 2026-12-19: "design more
+   * motherships, different ones, and the main one"). */
+  carrier: 'ring' | 'orbit' | 'wing' | 'ark' | 'halo' | 'classic';
+  flagship: 'skull' | 'classic';
+  /** Both motherships' hull finish. */
+  motherships: 'steel' | 'blackened' | 'rusted';
+  station: 'ring' | 'twin' | 'spindle';
+  portal: 'ring' | 'hex' | 'twin';
+  planet: 'jupiter' | 'saturn' | 'none';
+  rocks: 'field' | 'dense' | 'sparse';
+  sky: 'night' | 'haze';
+}
+
+export type SpaceCategoryId = keyof SpaceDesign;
+
+export interface SpaceCategory {
+  id: SpaceCategoryId;
+  name: string;
+  options: { id: string; name: string }[];
+}
+
+const SHIPS: { id: EmberKind; name: string }[] = [
+  { id: 'manta', name: 'Manta' },
+  { id: 'dart', name: 'Dart' },
+  { id: 'talon', name: 'Talon (side wings)' },
+  { id: 'bracket', name: 'Bracket ( ) wings' },
+  { id: 'cross', name: 'Cross (X wings)' },
+  { id: 'saucer', name: 'Saucer (UFO Classic)' },
+];
+
+export const SPACE_CATEGORIES: SpaceCategory[] = [
+  {
+    id: 'ship',
+    name: 'Your ship',
+    options: [{ id: 'garage', name: 'Your Garage ship' }, ...SHIPS],
+  },
+  { id: 'wingmen', name: 'Wingmen', options: [{ id: 'mixed', name: 'All kinds' }, ...SHIPS] },
+  {
+    id: 'pirates',
+    name: 'Pirates',
+    options: [
+      { id: 'mixed', name: 'Gunships and Sputniks' },
+      { id: 'gunships', name: 'Gunships' },
+      { id: 'sputniks', name: 'Sputnik swarm' },
+    ],
+  },
+  {
+    id: 'carrier',
+    name: 'Your carrier',
+    options: [
+      { id: 'ring', name: 'Ring-drive carrier' },
+      { id: 'orbit', name: 'Orbit ship' },
+      { id: 'wing', name: 'Wing carrier' },
+      { id: 'ark', name: 'Ark' },
+      { id: 'halo', name: 'Halo carrier' },
+      { id: 'classic', name: 'Classic' },
+    ],
+  },
+  {
+    id: 'flagship',
+    name: 'Pirate mothership',
+    options: [
+      { id: 'skull', name: 'Skull dreadnought' },
+      { id: 'classic', name: 'Classic' },
+    ],
+  },
+  {
+    id: 'motherships',
+    name: 'Hull finish',
+    options: [
+      { id: 'steel', name: 'Steel' },
+      { id: 'blackened', name: 'Blackened' },
+      { id: 'rusted', name: 'Rusted' },
+    ],
+  },
+  {
+    id: 'station',
+    name: 'Space station',
+    options: [
+      { id: 'ring', name: 'Ring' },
+      { id: 'twin', name: 'Twin rings' },
+      { id: 'spindle', name: 'Spindle' },
+    ],
+  },
+  {
+    id: 'portal',
+    name: 'Portal',
+    options: [
+      { id: 'ring', name: 'Ring' },
+      { id: 'hex', name: 'Hexagon' },
+      { id: 'twin', name: 'Twin ring' },
+    ],
+  },
+  {
+    id: 'planet',
+    name: 'Planet',
+    options: [
+      { id: 'jupiter', name: 'Jupiter' },
+      { id: 'saturn', name: 'Saturn' },
+      { id: 'none', name: 'None' },
+    ],
+  },
+  {
+    id: 'rocks',
+    name: 'Asteroids',
+    options: [
+      { id: 'field', name: 'Field' },
+      { id: 'dense', name: 'Dense' },
+      { id: 'sparse', name: 'Sparse' },
+    ],
+  },
+  {
+    id: 'sky',
+    name: 'Sky',
+    options: [
+      { id: 'night', name: 'Night' },
+      { id: 'haze', name: 'Warm haze' },
+    ],
+  },
+];
+
+export const DEFAULT_SPACE_DESIGN: SpaceDesign = {
+  ship: 'garage',
+  wingmen: 'mixed',
+  pirates: 'mixed',
+  carrier: 'ring',
+  flagship: 'skull',
+  motherships: 'steel',
+  station: 'ring',
+  portal: 'ring',
+  planet: 'jupiter',
+  rocks: 'field',
+  sky: 'night',
+};
+
+export const SPACE_DESIGN_KEY = 'drive.space.design';
+
+/** A saved design, every unknown or missing choice back to its default. */
+export function parseSpaceDesign(raw: unknown): SpaceDesign {
+  const d: SpaceDesign = { ...DEFAULT_SPACE_DESIGN };
+  if (!raw || typeof raw !== 'object') return d;
+  const o = raw as Record<string, unknown>;
+  for (const c of SPACE_CATEGORIES) {
+    const v = o[c.id];
+    if (typeof v === 'string' && c.options.some((x) => x.id === v)) {
+      (d as unknown as Record<string, string>)[c.id] = v;
+    }
+  }
+  return d;
+}
+
+/** The variation a design has in a category (its index). */
+export function optionIndex(d: SpaceDesign, cat: number): number {
+  const c = SPACE_CATEGORIES[cat];
+  return Math.max(
+    0,
+    c.options.findIndex((o) => o.id === d[c.id]),
+  );
+}
+
+/** Right and left: the next or last category, round the ends. */
+export function moveCategory(cat: number, step: number): number {
+  const n = SPACE_CATEGORIES.length;
+  return (((cat + step) % n) + n) % n;
+}
+
+/** Up and down: the category's next or last variation, round the ends. */
+export function moveOption(d: SpaceDesign, cat: number, step: number): SpaceDesign {
+  const c = SPACE_CATEGORIES[cat];
+  const n = c.options.length;
+  const i = (((optionIndex(d, cat) + step) % n) + n) % n;
+  return { ...d, [c.id]: c.options[i].id };
+}
+
+/** The name of the variation a design has in a category. */
+export function optionName(d: SpaceDesign, cat: number): string {
+  return SPACE_CATEGORIES[cat].options[optionIndex(d, cat)].name;
+}

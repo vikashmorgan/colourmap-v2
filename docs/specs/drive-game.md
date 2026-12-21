@@ -219,6 +219,16 @@ easy to stay on it", "same with coast road, make them much wider".
    Mars the screen has rounded dark-brown edges with a soft blur. The sky's dark umber now starts
    just above the horizon, so it shows when looking straight ahead.
 
+   **The Rebel world, step 1** (2026-12-19: "progressively turn Mars into the Rebel world", from
+   his desert pictures): Mars slowly becomes the Space Rebels' home. Step 1 adds two fields of
+   radio dishes on lattice legs (3 x 4 and 2 x 4, 40 m apart, tipped back to the sky, a red lamp
+   blinking on every third), two Rebel carriers landed and half sunk in the dust (cold engines,
+   rust-brown hull), both solid to drive into, and a huge deep-orange moon low over the north
+   horizon. Placed only on clear ground (off roads, ramps, sites and portals).
+
+   - Pure: lib/art/rebel-world.ts (fields, hulks, solids, the moon's place); placed in
+     lib/art/mars.ts; drawn by components/drive/rebel-world-view.ts.
+
    **Tracks in the dust**: on Mars the car's tyre marks last (fading over 16 s), and a drift lays a
    wider mark under the car that swirls slowly side to side, with a small plume of dust off the
    back (only at speed).
@@ -603,7 +613,7 @@ a real planet".
 2026-11-20: "racing more with other racers of another colour and flame, for all the racetracks, can be turned on or off, 5 other racers, in the menu can be activated."
 
 - The menu column's **Racers** row: *5 rivals* or *Alone* (Design.rivals, off by default, kept with the design).
-- On every track world, five rivals line up round your start: Cyan (plasma fire), Violet (gas), Lime (blaze), Orange (white-hot), Pearl (speed). Each is a glossy paint in its own colour and rides what you ride in that world. The cars mix bodies (wedge, Future GT, Classic GT).
+- On every track world, five rivals line up round your start: Cyan (plasma fire), Violet (gas), Lime (blaze), Orange (white-hot), Pearl (speed). Each is a glossy paint in its own colour and rides what you ride in that world. The cars mix bodies (wedge, Future GT, Classic GT). The hover ships are each their own (2026-12-17: "u can make different spaceships not just one type … on racetrack"; `Rival.ship`): Cyan a Dart with leaning fins, four reactors and a chrome racing canopy; Violet a Manta with the Arch tail, a dome and the orb core; Lime a Catamaran with twin fins and the light ring; Orange a Wedge with the spoiler, one reactor on top and the visor painted in its colour; Pearl the Classic with twin bubbles and the crystal. Your own ship is still the one you build.
 - They hold the grid until you pull away, then drive the autopilot (lib/art/autopilot.ts), each on its own line across the road at its own pace (lib/art/rivals.ts).
 - On by default on every track (2026-11-30: "make it with other racers by default for all the
   driving tracks"): an older saved "off" is not kept; only one chosen in the menu from now on

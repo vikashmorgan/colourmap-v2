@@ -1,0 +1,687 @@
+# Drive: Space (the fleet battle)
+
+Route: `/geometry-field/space`. Rules: `lib/art/space.ts`. Design space: `lib/art/space-design.ts`. Ships: `components/space/fighters.ts`.
+Big ships and things in the sky: `components/space/props.ts`. Scene: `components/space/scene.ts`.
+Panel and controls: `components/SpaceFlight.tsx`. Reached from the Drive menu's Tracks tab
+(**Space battle ›**, under Track ring) and from the app's Play hub.
+
+## Why
+
+2026-12-19, Vikash: "a spaceship that is for when we're gonna take the game to space", "having
+satellites and meteorites and meteorite fields. Space stations, enemies flying", "fights in the
+sky". Then: "start with like an empty sky, like a sky in the night with like asteroid fields, maybe
+2 big motherships and different ships doing a battle, kind of Star Wars inspired with the big
+battleships and the fights between the different spaceships". This is the Star mode of the game
+vision (travel in your spaceship) as a first playable battle.
+
+## What it is
+
+- **The sky**: night, nearly empty. A thin dust of stars, one far warm sun low on one side, a
+  faint warm haze. No neon. Monochrome and atmospheric (his taste: few lights, no noise).
+- **Two motherships** face each other about 1.8 km apart: yours, the **Ember** carrier, and the
+  pirates' main mothership, the **Skull dreadnought** (see "Motherships" below). The Classic
+  designs of both (round 1-2) are kept in the design space: each Classic has a long dagger keel under it, trench lines along the hull, turret domes with twin barrels,
+  masts with slow red tip lights and a stern engine bank with rows of engine bells. Each fires slow heavy bolts at
+  enemy fighters that come close. Each launches its fighters again a few seconds after they fall.
+- **An asteroid field** runs across the middle between them, with a few big rocks to hide behind.
+- **Satellites** drift with dark solar panels and one slow red blink each; one **space station**
+  (a ring on spokes round a hub, a few warm windows) turns slowly off to the side.
+- **Jupiter** (asked 2026-12-19: "you can just do Jupiter as the first planet in the distance"):
+  big and far off ahead of your start, banded cream, ochre and rust with its red spot, lit from
+  the sun's side so part of it stays in shadow.
+- **Two portals** (asked 2026-12-19: "a few portals with a few like mechanic stuff around them, with a
+  few cool like … satellite-ish vibes around it"): big dark-metal rings, each held by four clamps
+  with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
+  sits off to the side of the field, the other far out past the Raider dreadnought. They are
+  linked (asked 2026-12-19, "Develop space game", with flying through the portal): fly through
+  one and you come out of the other, 40 m past it, facing away from it, with a quick wide-angle
+  rush and a flash at both ends. A portal will not take you back for 3 seconds. Only you warp;
+  rocks are kept clear of both.
+- **A chain of six hoops** high above the battle (about 380 m up), curving from your carrier's
+  side toward the pirates: thin metal rings with four small lamps. Fly through one and it lights
+  up warm, mends 10 hull and gives you a 2.5 second burst of speed. A short way to play with
+  height between fights.
+- **The battle**: six Ember fighters (one of each kind) fly with you against seven pirate
+  gunships, six Sputniks and a dozen **mines**. Every fighter
+  picks the nearest enemy, chases it and fires when it is lined up, and steers round rocks.
+- **You** fly your Garage ship (its frame and parts) in chrome with warm red fire.
+
+## The ships
+
+Asked 2026-12-19: "use the designs we had for the spaceship, for the racing ships, the modern ones,
+as some of the spaceships, but then you can also create more designs … only with Chrome, … maybe
+with like wings on the sides, or maybe wings that are like des parenthèses left and right, or like
+X-wings", "For the moment, focus on just warm red, like fire behind them".
+
+Every Ember ship is **chrome** with **warm red fire** (the Blaze fire):
+
+- **Manta** and **Dart**: the racing ships as they are.
+- **Saucer** (asked 2026-12-19: "the saucer, the flying UFO, as a classic one to have in the space
+  stations"): the Garage's UFO Classic in chrome, grown to a fighter's size. Two more sit docked
+  on the space station's hub.
+- **Talon**: the Dart with long swept wings on the sides.
+- **Bracket**: the Manta with two curved blade wings standing left and right of it, like ( ).
+- **Cross**: the Classic with four thin wings open in an X, a cannon at each wing tip.
+
+The pirates (reference he sent: a heavy grey gunship with four glowing engine pods) are a
+**Raider** gunship: a dark arrow-shaped hull pointed forward with a **white skull and crossbones**
+painted across its back, a short spine aft, a rust plate, a dark canopy with a thin warm slit, twin
+cannons under the nose, and four armoured engine pods (two high, two low) on swept blade wings.
+Each pod has a hot neon intake ring at the front, armour bands, a fin on the top pods, and the Drive
+game's own white-hot flame out of the back, longer the faster it flies. (Round 3 made the arrow
+hull; round 4, asked 2026-12-19: "the four rotors are not so good … more cool", "the fire … from
+the Drive video game", "a skull painted on it … so we understand it's the pirate".)
+
+## Motherships
+
+Asked 2026-12-19: "improve the mothership like with wings, more elaborate … design more
+motherships, different ones, and the main one", "some have no shield, and then there's a main
+mothership, and there's 3 like big ships from the enemies. The main mothership has to be really
+big … a proper entity you have to fly around", "the mothership has a big skull painted on it in
+white". Every big engine burns the Drive game's fire shader (warm red Blaze for your side,
+white-hot for the pirates).
+
+- **Skull dreadnought** (the pirates' main mothership, default): 840 m long, more than twice your
+  carrier. A long dark dagger with stepped decks, a keel, trenches with warm neon lines, rust
+  plates, rows of windows, great swept wings with an engine at each tip and a neon trailing edge,
+  forward canards, raked stern fins, a bridge tower with masts, a stern bank of six engines and a
+  big cream-white skull and crossbones on its back. Four guns sit on it, two on top, two under,
+  and two control towers on its spine.
+- **Three escort cruisers**: hammerhead prows, two engine pods, a skull, a comms dish, and on
+  their backs two guns and a control tower each.
+- **Control towers** (asked 2026-12-19 after a play-test: "attack the turrets and the towers of
+  the control towers of the different big ships"): a dark column under a wide bridge with a band
+  of red windows and a mast with a blinking red lamp. Two stand on the dreadnought's spine (drawn
+  1.8 times bigger), one on each escort.
+- **Your carrier**: the **Wing carrier** (default: a flight deck with runway lights, outriggers on
+  struts, forward-swept wings, an island tower, five engines), the **Ark** (a slab hull under a
+  big turning ring on spokes, two engine pods), the **Halo carrier** (a white low-gloss hull under
+  a great ring with a red neon line, swept wings with red neon edges and tip engines, a glowing
+  orange triangle launch hatch on its nose), or the **Classic** (round 1-2). The Wing carrier, the
+  Ark and the Halo carry the **Rebel emblem** on their decks: our own design (a cream ring, a
+  small sun, a tilted orbit and a four-point star), not a copy of his reference logo.
+
+## Mission and team radio
+
+Asked 2026-12-19: "there's like a mission … destroy … their satellites, the defense system … they
+don't have like the protection shield around the mothership … Then you have the turrets … And then
+you can like try to destroy the core", "they're attacking our mothership", "a cool message box
+where you get people speaking … Commander … one base guy that's at the station … use the robots …
+with kind of like a color code". He then said the three big enemy ships hold the shield; read here
+as: the three escort cruisers carry the shield projectors.
+
+After a play-test (2026-12-19) he asked: "make ability to attack the turrets and the towers …
+of the different big ships … you destroy them little by little … the energy field, I don't like
+it … no need for an energy field for now … make the main destroyers too powerful for us. And the
+comment from the captain saying this is too powerful, you have to move back when you get too
+close." So there is **no shield** any more.
+
+1. **Escorts**: every escort cruiser carries two guns (140 hull, fire within 550 m) and a control
+   tower (260 hull, heavy shots every 2.4 s). Shoot them off one by one; an escort falls once its
+   guns and tower are gone, or when its own hull (600) gives out, which takes its guns with it.
+2. **The destroyer's guns and towers**: the dreadnought's four guns (hard hitting: 14 a shot,
+   within 760 m, every 0.8 s) and two control towers can be hit any time, but its hull is armoured
+   (bolts spark) until its escorts are gone and its guns and towers are shot off.
+3. **Core**: the armour is down and the core glows at the stern. Down the mothership to win.
+
+- A **gold goal marker** points at the nearest target of the step (on screen, or pinned to the
+  screen's edge toward it) with its name and distance. A gold line under the panel says the step
+  ("Escort guns and towers left: 5", "Destroyer guns and towers left: 3", "Core open …").
+- **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
+  passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
+  carrier is clear.
+- **The team radio**: one small line at a time in the bottom-left corner, so it never covers your
+  view (asked 2026-12-19: "you don't block my view with his texts. They have to be in small in
+  the corner"), 4.5 s each, up to three waiting, in the speaker's colour with a small round badge
+  of their robot's initial: **Commander Warden** (gold, leads the attack: the briefing, each step,
+  and, whenever you come within 260 m of the destroyer before its core is open, "That destroyer is
+  too powerful for us, pilot! Pull back …"), **Lumen** (pale blue, your wingman: guns, towers and
+  cruisers down, and how many are left), **Orbit** (rust red, the base at the station: raids, telling you to mend when your hull
+  is under 30%, the win).
+
+## Sides (a plan)
+
+Asked 2026-12-19: two sides, **Pirates** (white skull) and **Space Rebels** (his name for now, your
+side). Later you can play either side, each with its own base, station and mothership.
+
+- **Pirate bases**: dark inside, red, orange and sometimes yellow neon, tubes you fly through with
+  neon light circles.
+- **The pirates' ball room** (his picture, inspiration/round5/pirate-ball-room-*): walking inside
+  the pirate mothership, a hall around a great ball sits nearly dark. Press a button there and the
+  whole room lights up at once in a reddish glow.
+- **Rebel bases**: desert vibes, rust and chrome, like old abandoned stations.
+- **Rebels** (his pictures, inspiration/round5/), two kinds; their robots wear the same colours:
+  - **The Nomad**: a hooded desert wanderer in a brown cloak, glossy dark helmet, rust and chrome
+    gear, holding a tall lance straight up, topped with a red electric spade of light. Nomads
+    stand guard either side of the doors inside the Rebel mothership.
+  - **The Hunter**: a wide-brimmed desert hat, a dark helmet with a glowing orange visor slit, a
+    worn leather coat, in a dusty sepia haze.
+  - **The Lantern** (his OK on the name): a pilot in a dark, bulky, worn spacesuit with a glowing
+    helmet, in three kinds: a visor filled with solid orange; a dark visor with a neon glow round
+    its rim; and the biggest, beefiest one whose whole helmet is one glowing ball (his favourite).
+- **Interiors** (his 10 mood pictures, project files colour-brain/racing-game/space/inspiration/):
+  super modern, round porthole windows, dark with light effects, never blue; an orange field
+  filling the round windows or orange neon round windows and doors, stairs with lit edges; a bit
+  darker than the pictures.
+- **A temple inside each mothership**, each different: one like the pictures (arches, light), the
+  other alien, mysterious and dark, with a shining golden god figure in the centre.
+
+**Every fighter, round 3**: each Ember ship has two small running lights at its widest points
+(warm left, red right) that blink together. Every fighter leaves a thin fading engine trail (warm
+for your side, orange-gold for the pirates, dim red for Sputniks) that stays a few pixels wide far
+away so dogfights read on a phone. A fighter under 40% hull trails dark smoke. A downed fighter
+throws tumbling metal pieces; a downed mothership throws big ones.
+
+**Sputniks** (asked 2026-12-19: "little balls, like satellite balls. Having that old school Russian
+satellite vibe"): small polished balls with four long swept-back antennas, drifting in loose packs
+near the rocks. They are on the pirates' side, slow, and they come at you and fire a weak bolt
+now and then. Easy to down, worth one point each like a gunship.
+
+**Mines**: dark spiked balls with a red light, scattered through the field. A mine sits still
+until you come within 170 m, then drifts toward you (its light blinks faster). If it reaches you
+(9 m) it goes off and costs 25 hull. Shoot it first and it goes off harmlessly. A spent mine comes
+back home after 20 seconds. Only you set them off.
+
+## Playing
+
+- The ship always flies forward. **Steer**: arrow keys or WASD (up and down pitch, left and right
+  turn); on a phone, drag anywhere on the left of the screen (a thumb stick appears where you
+  touch). Pitch stops short of straight up or down.
+- **Fire**: Space, or hold the Fire button.
+- **Guns** (asked 2026-12-19: "different types of attacks … different categories that I can
+  activate"): **Q** or the gun button (it shows the gun's name) switches between:
+  - **Lasers** (the default): twin bolts from the nose, quick.
+  - **Missiles**: one slow missile a second that homes on your lock and hits hard (45); with
+    lock-on off it flies straight. Missiles leave a line of smoke.
+  - **Stasis**: a slow pulse that freezes or shocks (round 8 below). The old Scatter is now
+    Lasers' *Spread* choice.
+- **Boost**: Shift, or hold the Boost button. Thin warm streaks rush past you while you boost.
+- **Barrel roll** (asked 2026-12-19: "ability to barrel rolls"): **R**, the Roll button, or a quick
+  double tap of left or right. Your ship spins a full turn in 0.6 seconds and slides about 15 m to
+  that side; bolts slip past you while it spins. It rolls the way you are steering (else the other
+  way from last time) and is ready again 1.6 seconds after it starts.
+- **Lock-on** (2026-12-19: "the ability to lock on the target or not, maybe that's one of the key
+  elements"): it can be on or off (the Lock button, or **L**; on by default). When on, the
+  nearest pirate ahead of you (inside a 35° cone, under 900 m) is locked by itself. A red diamond marks it with its name, **HOSTILE**, its distance and its hull; it stays inside
+  the screen's edges so its label always reads. Your bolts
+  bend toward a locked target that is nearly lined up (within 10°), so the fight works on a phone.
+  **Tab** (or the Next target button, shown under Lock while it is on) jumps to the next pirate ahead. When off, there is no
+  marker and no help: aim by hand.
+- **Playful with few things** (2026-12-19: "with not so much elements, we can make it very
+  playful … because there's heights, it's much more playful, much more space to move around"):
+  the fight is fully 3D, up and down as much as round.
+- Rocks hurt: hitting one bounces you off and costs hull.
+- Your hull is 100 and mends 4 a second once 3 seconds pass without a hit. At most three pirates
+  chase you at once. When it is gone you are down; **Fly again** starts the battle over.
+- A short note shows under the top panel for a moment when you go through a portal, take a hoop
+  ("Hoop 2: +10 hull, burst") or meet a mine ("Mine hit: -25 hull", or "Mine cleared" when shot).
+- **Kill streak** (asked 2026-12-19: "a thing that writes … but it has to be aesthetic … you've just
+  killed 4 enemies"): pirates you down less than 5 seconds apart make a streak; from the second one
+  a large warm italic line shows for a moment ("4 in a row"), with no box.
+- **Being chased** (asked 2026-12-19: "you start being chased"): when two or more pirates within
+  450 m are on your tail, a note with a red outline says so ("3 on your tail"), at most once every
+  10 seconds.
+- **Repair** (asked 2026-12-19: "places where you have to go to get life back"): the space station
+  sits in a soft warm glow 110 m round; inside it your hull mends 30 a second ("Repairing at the
+  station").
+- Pirates downed count up top. When the pirate mothership's hull is gone, the battle is won.
+
+## Phone
+
+He plays on Android in portrait. The panel is small along the top; Fire (big) and Boost sit
+bottom right, Roll just above Boost, and Lock, Next target and the gun button above them; the left 58% of the screen is
+the stick (it starts below the panel). The game covers the site's bars like the Arena does. The
+camera is wider in portrait (74° tall) than in landscape (60°) so you still see the fight.
+
+## Design space
+
+Asked 2026-12-19: "do the design thing like we had for the city … you move right and you have all
+the categories of elements of design, and you move up and you have the variations. Do that for the
+space stations, the spaceships, or all the … elements of the space stuff video game."
+
+**Design** (top left, or **E**) pauses the battle and shows one element up close; **Fly** (or Done,
+Esc, E) goes back and the battle starts over with the new design. Right and left (arrow keys, the →
+and ← buttons, or a swipe) go through the categories; up and down (arrow keys, Up and Down, or a
+swipe) through the
+shown category's variations, round the ends. Each choice applies at once and is kept on this
+device (`drive.space.design`).
+
+| Category | Variations (first is the default) | Shown |
+| --- | --- | --- |
+| Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
+| Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
+| Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
+| Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
+| Pirate mothership | Skull dreadnought, Classic | the pirate mothership from afar |
+| Hull finish | Steel, Blackened, Rusted (both motherships' finish) | the pirate mothership |
+| Space station | Ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
+| Portal | Ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
+| Planet | Jupiter, Saturn (with rings), None | the whole scene from behind your carrier |
+| Asteroids | Field (150), Dense (260), Sparse (70) | circling the biggest rock |
+| Sky | Night, Warm haze (sepia sky, thicker fog) | the whole scene |
+
+Your Garage ship flies your Garage frame and parts in chrome; every other choice is the ship as
+shown.
+
+## Round 5 (built 2026-12-19)
+
+- **The SPACE menu**: before you fly, a dark eclipse with a thin burning rim over "SPACE" in thin,
+  widely spaced capitals and "REBELS AGAINST THE PIRATES". Pick your ship with the arrows or the
+  pills (keys: left/right or A/D; Enter or Space launches); your ship turns in the showroom behind;
+  its power is written under its name. LAUNCH starts the fight. "Walk the mothership" opens the
+  walking mode (docs/specs/drive-mothership.md). Arriving from the mothership's pod skips the menu.
+- **Each ship flies a little differently** (asked 2026-12-19: "each ship has like a bit of
+  different powers"), as shares of the Manta's: **Manta** all-rounder; **Dart** fastest (118%
+  speed) with a light hull (80%); **Talon** hits hardest (130% damage, guns 12% slower);
+  **Bracket** heavy armour (145% hull, 90% speed, rolls 20% less often); **Cross** rapid fire
+  (guns wait 70%, 90% damage, 95% hull); **Saucer** rolls twice as often (95% speed). The Garage
+  ship flies as a Manta.
+- **Ship parts that break**: engine, wings, guns (40 each). Every hit on you also wears one part,
+  in turn. A broken engine caps you at 62% of cruise with no boost; broken wings stop the barrel
+  roll; broken guns fire at half rate. The Commander says what you lost; a line under the hull bar
+  shows each part, struck through in red when broken. Within 70 m of your carrier's hull its crew
+  mends your parts and hull ("Mending"); when all are whole the base says so.
+- **The supernova** (far up and to the left of the fight): a smaller hot core in a billowing
+  corona, two tilted rings of moving fire with a rose edge, and faint slow psychedelic halos. Toned
+  down on 2026-12-20 so it reads as a fire Saturn ring (his picture), not a white blaze. Inside its 280 m
+  zone it pulls you toward the core (harder the closer you are) and your heat builds (a "Supernova
+  heat" bar); full heat burns you and the core kills. The Commander warns as you enter and when
+  the heat is critical. Idle pirates drift toward it. Hold the zone for 6 s and its fire
+  **overcharges** your guns (160% damage for 25 s, "Overcharged N s").
+- **Nova Core**: a station of two drums round a burning heart, with fins and a dish, facing the
+  supernova and drawing a beam of fire from it; a rough comet with factory blocks, chimneys and a
+  tail circles it.
+
+## Round 6: the fight over Mars (built 2026-12-20)
+
+Asked 2026-12-20: "a portal to Mars and another space fight above Mars landscape", "with those
+satellite fields on Mars", "make each turret have some life, so you can destroy it and explode
+it. Enemies have a bit more life … so I have to follow them, chase them".
+
+- **The Mars gate**: a portal ring off the Ember side of the field with the Mars desert, its orange
+  sky and moon showing inside. Fly through it and the fight starts over **low over Mars**: you come
+  out of the gate home (it shows dark space and stars inside), the Commander radios "Pirates over
+  Mars. Stay low by the dish fields, and mind the sand." Through the gate home you are back in
+  space ("Back with the fleet"). Start over keeps you where you are.
+- **Over Mars**: a rust desert floor 320 m below the fleet, flat-topped mesas on the horizon, five
+  fields of radio dishes (twice the racing map's size, a red lamp blinking on every third), two
+  Rebel carriers landed in the sand, the huge orange moon ahead, a dusty orange sky. No asteroids,
+  no supernova, no Jupiter. The same fleets, mission, hoops and mines.
+- **The sand and the dishes**: you can skim the sand freely; a steep dive into it (nose more than
+  about 15° down) costs 10 hull, slows you and bounces you up. Each dish is solid like a rock. The
+  pirates keep 70 m above the floor.
+- **Guns and towers with life**: once hit, a gun or tower shows a small life bar over it (amber,
+  reddening as it empties); past half its life it smokes; when it falls it blows apart in a big
+  fireball with a spray of pieces.
+- **Tougher pirates**: a gunship takes about seven laser hits (95 hull), a Sputnik two (22). A
+  gunship with you on its tail (within 380 m, your nose on it, from behind) weaves side to side
+  and up and down, so you have to chase it.
+
+## Round 7 (built 2026-12-21, from his pictures)
+
+- **Clockwork round the gate** ("high-tech stuff around, like clockwork"): the Mars gate wears thin
+  dark-metal rings turning at their own speeds (one each way), a geared ring, a ring of ticks with
+  every sixth lit amber, broken arcs, and four still brackets with small blinking lamps.
+- **The warp tunnel** ("tunnels with that distant like halo ring … it should be orange"): flying
+  through the gate, you ride 1.8 s down a tube of torn orange light toward a glowing halo ring
+  round a dark centre. The fight holds while you ride; the other place is swapped in behind the
+  tunnel (0.45 s in), and it fades out over you as you come out of the far gate.
+- **The ship's intelligence** ("geometric cool shapes … takes shape … when you lock onto an enemy,
+  when you approach an enemy mothership … subtle"): round your lock a thin cream reticle builds in,
+  layer after layer flying in from wide (arcs, a turning tick ring, a dashed ring turning the
+  other way, four brackets, crosshair stubs, a small diamond), about 120 px across, 60% strong. A
+  new target builds it again. Within 700 m of a mission target on a big ship, a larger gold one
+  closes round its marker.
+- **Guns as three warm rings** (his "low kick, mid snare, hi-hats" picture): Lasers / Rapid,
+  Missiles / Seek, Scatter / Spread, side by side; the gun in hand burns bright, the others
+  smoulder; tap one to take it. Q still steps through them. A pattern to reuse for menus (Sky Maps).
+- **Pirate paint** ("more black, more dark … dark red … red lines … white lines … like hornets …
+  square, rectangular, angular"): gunships wear one of three liveries by number: black with red
+  stripes, dark red hornet with black bands, black with bone-white stripes; two thin lines down
+  the back, two bands across the tail; squared pods with square collars and square neon intakes.
+  The Rebels stay chrome and rounded.
+- **The alien swarm** ("a ball of light … alien intelligence … light shapes … a tunnel that goes
+  through them … at some moment they turn against you … a lot of tiny ships that are easy to take
+  down"): off the field's upper right, a white ball of light with 48 small glowing rings of light
+  holding a slow-turning tunnel (six rings of eight) that opens toward the fight, faint threads to
+  the inner rings. Calm, it is scenery: fly through. The base radios when you first come within
+  380 m ("Unknown lights ahead. They seem peaceful."). 14 s later, or at once if you shoot one,
+  they turn: they flicker red for 2.2 s ("They are turning on you!"), then every drone hunts you,
+  weaving round you 34 m out and firing small bolts (3 hull) every few seconds within 220 m. One
+  hit downs a drone. When all are down the ball dims ("Swarm cleared"); 45 s later it wakes, calm.
+  Space only (not over Mars).
+
+## Round 8: feel, arms and voices (built 2026-12-21)
+
+Asked 2026-12-21 (after the deep reflection, claude.ai/artifact/VwEknuDL1NiUXxQ9YKxECf): "the
+attacks, how they look … when you boost … break the speed of sound and have that whole circle …
+when you're broken, you don't necessarily explode. Maybe you break a wing, you rotate 2 or 3 times,
+and then boom … it says you got wrecked … more messages from the mothership commanders … as you
+enter zones … not taking too much space on the phone … our ship should be closer … different
+views … 3 different types of lasers … different types of attacks for each, and you can choose …
+the pirates have green rays or red rays, the rebels that orange yellow glow … electricity …
+freeze, electrify the enemy ship … they stop moving … or move on a straight line", "explosions in
+the battlefield … you have to navigate around them … see them in the distance", "the enemy
+commander can speak on the radio … trash talk you … not too cheesy … badass", plus the squadron,
+the X-Wing's moving wings and the cockpit from the reflection.
+
+- **Closer camera and three views**: the chase camera sits 11 m behind and 3.6 m over your ship
+  (was 15 and 4.6), so your ship reads bigger. **V** or the View button steps through: *Chase*
+  (that one), *Far* (the old one) and *Cockpit*.
+- **The camera breathes**: on boost it falls back 3 m and widens by 10°; in a hard turn it swings
+  out to the turn's outside (up to 2.5 m); a hit shakes it for a moment.
+- **Space dust**: 500 small specks live in a 160 m box round you and stream past as you fly; they
+  stretch into short lines the faster you go, so speed reads even in empty space.
+- **Sound barrier**: when a boost brings you to 95% of top speed, once per boost, a white ring of
+  light bursts out round your ship and a vapour cone wraps the nose for 0.6 s, with a short
+  widening of the view. It comes again only after you drop back near cruise.
+- **Wrecked, not just gone**: a fighter whose hull runs out breaks a wing and spins 2 to 3 turns
+  for 1.6 s, trailing fire and smoke along its last heading, dropping a little, then explodes. You
+  too: when you are down a line shows in large thin caps, one of: WRECKED · TORN APART · SCRAP METAL
+  · SPUN OUT · THAT ONE HURT · GROUNDED FOR GOOD.
+- **Three gun schools, each with three choices** (tap the gun's ring when it is already in hand,
+  or **X**, to change its choice; your choices are kept on this device):
+  - **Lasers** (orange-yellow): *Rapid* (as before), *Twin* (two heavier bolts side by side,
+    slower) or *Spread* (the old scatter fan).
+  - **Missiles** (gold): *Seeker* (as before), *Cluster* (three smaller seekers fanned out) or
+    *Heavy* (one slow torpedo that hits 90 and bursts over 30 m).
+  - **Stasis** (pale amber, takes Scatter's place): a slow pulse that hits for 6 and: *Freeze*
+    locks the target in a pale crystal shell, it drifts straight for 3 s and cannot shoot;
+    *Shock* wraps it in violet-white lightning for 2 s, it tumbles on, burns 8 a second and cannot
+    shoot; *Chain* is a Shock that jumps on to two more pirates within 160 m.
+- **Pirate fire has its own colours**: gunships fire green rays, sputniks red ones, and now and
+  then a sputnik fires an electric bolt: a hit jams your guns for 0.9 s with lightning round your
+  ship.
+- **The squadron** ("call the squadron … they fly ahead of you … they move with you"): **C** or the
+  Wing button calls three Rebel fighters from your carrier. They join and fly ahead of you in a wide
+  V, 35 to 60 m out, banking with your turns; in a fight they keep the V but shoot the nearest
+  pirate ahead. A shot-down wingman leaves; the call is ready again 60 s after the last one fell.
+- **X-Wing wings**: the Cross flies with its four wings closed nearly flat; they open into the X
+  when you fire, lock a target or are chased, sweep back on boost, and lean into turns (the inside
+  pair folds in, the outside pair spreads). Warm lights burn at the four wing tips and stretch into
+  thin fire trails while you boost.
+- **The battlefield is at war**: far off round the two fleets, big slow explosions bloom every few
+  seconds; three flak fields round the pirate dreadnought burst now and then (a burst within 45 m
+  costs 12 hull), so you fly round them.
+- **Voices**: the commander speaks as you enter a zone (the asteroid belt, the supernova, the Mars
+  gate, the alien lights, close to the dreadnought, back home), at most once every 40 s per zone.
+  The pirate captain, **Captain Hask**, cuts in now and then, cold and short: when you come close,
+  on your streaks, when your hull is low, when you are down, and once in a while. One line at a
+  time, in the same small box bottom-left, in his dark red.
+
+## Round 9: a bigger battlefield and the travel drive (built 2026-12-21)
+
+He asked for "the distance is bigger … so you feel you travel".
+
+- **Scale.** The whole battlefield is `WORLD` = 2.5 times its first size. That covers the two fleets, the portals, the gate, the station and its repair field, the supernova, the alien lights, the asteroid belt, the hoops, the mines, the satellites and the edge of the arena. The ships keep their size, so the fleets now sit about 4.5 km apart. Mars is its own place and keeps its size.
+- **Haze.** The space haze is thinner (density ÷ √WORLD), so the far fleet reads as a silhouette in the haze.
+- **Sky.** The far sky (stars, the sun, the warm haze and Jupiter) rides with the camera, so you never reach it.
+- **Travel drive.** Hold Boost with no pirate within 500 m and no hull within 250 m. After 1.2 s the drive cuts in and pulls you up to 480 m/s. A note reads "Travel drive".
+  - The dust stretches into long streaks.
+  - The camera widens by 16° and sits 5 m further back.
+  - It drops out at once when you let go of Boost, fire, or a pirate or a hull comes near. Your speed falls back to cruise within about two seconds.
+  - It never runs over Mars, with a broken engine, or during a hoop's burst.
+- **Camera.** The camera rides with your ship and then springs to its spot, so your ship stays close on screen at any speed.
+
+## Round 10: giant motherships and the trench run (built 2026-12-21)
+
+- **Giant ships.**
+  - The pirate dreadnought is now 1 km from its middle to either end (`RAIDER_HALF` 1000, radius 167).
+  - Your carrier is 400 m from its middle to either end (radius 72).
+  - The escorts hold station further out in proportion.
+  - Fighters launch clear of the bigger hulls.
+- **Deck kit.** The dreadnought's decks carry a kit of blocks and lit window strips, so its size reads as you fly along it.
+- **Trench.** A walled trench runs down the dreadnought's spine (`lib/art/space-trench.ts`). It runs from amidships to the vents at its stern: 56 m wide, from 0.09 to 0.16 of the half length above the keel line. Buttresses line its walls, neon runs along its lips, and a lamp line runs down its floor.
+  - Down in it, the hull does not push you out. The destroyer's heavy guns and turrets cannot see you.
+  - Six wall guns along the lips fire at you within 320 m, for 5 damage every 1.6 s.
+  - Slipping into a wall below its top puts you back in and costs 4 hull.
+  - Notes read "In the trench" as you drop in. The commander calls the trench the first time.
+  - Bolts fly down the channel without hitting the hull.
+- **Vents.** The core is now the vents at the trench's end. Once the armour is down (the core stage), a hit within 60 m of the vents does three times the damage ("Vent hit: triple damage").
+  - The core-stage line tells you to drop into the trench.
+  - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
+
+## The amber tunnel (built 2026-12-21)
+
+Asked: "the portals that go to Mars … or that shoot you into the furthest part of the map … you
+need to go through that tunnel … like going through some kind of an ocean … at speed."
+
+- **Every portal** rides the tunnel: the Mars gate both ways and the two warp portals.
+- **Look**: his blue vortex picture in his amber. Ring on ring of torn, glowing shelves stream
+  toward you, wide round you and narrowing to a dark core with an amber ring of light far ahead.
+- **Timing**: 3.2 s in all. The tunnel covers the view in 0.5 s, the swap happens at 0.6 s, and it
+  fades off you over the last 0.7 s.
+
+## The Reaver and the big Sputniks (built 2026-12-21)
+
+Asked: "a variation on the Chrome spaceships, but a bit more angular … that Warhammer feel … the
+edges come out more metallic … put some neons on them". Then, seeing it: "keep them just black,
+gray, black, no scratches", "don't make the body of the spaceships have that flat shape … a cool
+angular shape or a shape like the chrome ones … no painted flags on it", "make more of those
+Sputniks, like bigger ones, some with a bit of wings … a Sputnik with parenthèse wings, delta wings".
+
+- **Pirate bodies**: the gunship and the Reaver have solid chiselled bodies like the chrome ships'
+  (an eight-sided profile lofted from a pointed nose to a deep middle), not flat plates. No skulls
+  or other painted flags on the fighters; the gunships keep their livery as raised hornet collars,
+  a ridge line and collars on the pods.
+- **Black that stays visible** (asked: "kind of black, but that it still looks visible"): the pirates' black is a satin charcoal that catches the light on every facet, lifted a touch from pure black, so they read against space. (His fallback if black never reads well: dark green.)
+- **The Reaver**: plain black paint and grey metal, no scratches. Cranked blade wings with raked
+  fins at the tips, grey metal on the chines, the wings' leading edges, the nose cap and the fins,
+  armour plates set a little crooked, thin red neon lines on the wings' trailing edges and the
+  flanks, a red slit on the canopy, two square engines with the pirates' fire.
+  - Four launch with the gunships (three with the gunship-only choice, none with the Sputnik
+    choice). 60 hull, speed 76, red twin rays, and it weaves away when you sit on its tail.
+- **More Sputniks**: eight small ones now (was six), and four **big Sputniks**: the ball drawn 2.3
+  times bigger, by number with **( ) wings** (a chrome arc each side), **delta wings** (a swept
+  triangle each side with a red tip light), or none. Winged ones fly level; the plain ones turn.
+  - A big Sputnik has 64 hull, speed 46, one heavier red shot (7) every 1.5 s, a 5.5 m hit radius
+    and a bigger blast. The Sputnik-only choice brings six of them, the gunship-only choice none.
+
+## Mars: the gigafactories and the dome city (built 2026-12-21)
+
+Asked: "on Mars, you need to build those gigafactories … the shape of the factories that were in
+the city app … super big towers … towers in the dust", "big tubes and pipelines … that industrial
+kind of Warhammer feel … factories with smoke, those atomic factories", "pass through them with the
+ship, or the big bridges on top so you can pass through and below", and "domes that have light
+inside them … connect to bigger domes with bubbles … in the air … tubes going around, connecting
+roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/space/mars-city.ts`.
+
+- **The works** (east of the dish fields): two halls in the City app's shapes (a sawtooth works
+  with lit glass in each tooth, a foundry with three chimneys and a lit pour door) stand either side
+  of an **arch**: a 90 m wide, 120 m high gap under a solid deck, lit by lamps marching through, to
+  fly through along x. An assembly hall under a ribbed vault and a kiln works with glowing mouths
+  sit beyond.
+- **Atomic plants**: three cooling towers (210 to 240 m), steam rising and spreading from their
+  lips; smoke from the chimneys and kilns.
+- **Pipelines**: big pipes on trestle legs, flanged every 30 m, low from the foundry to the cooling
+  towers and high (120 to 200 m) out to the towers.
+- **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
+  Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top, dust hanging low
+  among them.
+- **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
+  between the pillars, or over), and two sky bridges hung between towers at 330 and 470 m.
+- **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
+  from inside in his amber with a city in silhouette, a lit ring at its foot. Five glass bubbles
+  float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
+  domes and wind up round each dome to its bubble; lit roads run on the sand beneath, and one runs
+  to the works.
+- **Solid**: towers, halls, the arch's deck, coolers, bridge decks, pillars, pipes, domes and
+  bubbles all bump you like rocks (pushed out, half speed, 8 hull) and stop bolts. The arch's gap
+  and the space under the bridges stay open. Pirates climb over a building in their path. Glass
+  tubes are scenery you can fly through.
+
+## Round 11: dogfights that flow (built 2026-12-21)
+
+Asked: "cooler lock and chases … like the WWII Spitfire style … the flow, not jerky".
+Code: `lib/art/space-dogfight.ts`.
+
+- **Eased turns**: every AI fighter turns and pitches with eased rates. The turn rate builds toward
+  what it wants (more the further off its aim, capped), so it rolls into a turn, holds it and rolls
+  out; its bank follows the turn rate, so it never snaps from frame to frame.
+- **Manoeuvres**: a gunship or Reaver you hold on the tail of for a second throws one of four
+  manoeuvres, mixed across the pack and over time, turning 1.7 times tighter while it lasts:
+  - **break**: a hard turn to one side, dropping a little (2.2 s);
+  - **loop**: pulls up steeply, then comes back over the top the other way (3.4 s);
+  - **scissors**: hard turns one way and the other across your nose (3 s);
+  - **split-S**: rolls and dives, then pulls out the other way (2.8 s).
+  Then it rests 2.2 s (weaving if you are still there) before the next. A note says what it did:
+  "Bandit breaks hard", "Bandit loops over the top", "Scissors: stay on him", "Bandit dives away".
+
+## Round 12: the Ring-drive carrier and the red ring light (built 2026-12-21, from his pictures)
+
+Asked 2026-12-21 with four pictures: a long white ship with a huge glowing ring engine ("the
+mothership, one of the ways it could look like"), a ringed-orbit logo ("the logo for the rebels,
+like inside of their ships, but made of neon light"), and a dark crescent ship whose engine glows as
+a red-orange half ring ("I want that kind of red light inside the mothership").
+
+- **The Ring-drive carrier** is a new design for your carrier, and the default; the Orbit ship,
+  Wing (the one he liked of the old ones), Ark, Halo and Classic stay in the design space. White decks are stacked with dark floors between them,
+  full of small lit windows. Slim fingers of deck run out past the prow, and great white swoops rise
+  over and under the stack. At the stern sits the ring engine: a white collar round a turbine of
+  dark slats, a red-orange ring of light and a white-gold heart, with a soft flame out of it.
+- **Its wings** (his play-test: "it's a ring … more like wings and fins"): swept wings either side
+  of the middle deck with red-orange neon trailing edges and tip lamps, fins on them and small
+  canards forward.
+- **The Orbit ship** (he confirmed: make the emblem's ring into a really big spaceship with wings
+  and panels): a new carrier design. A huge ring of deep dark metal stands across your path, clad
+  in panels with a band of lit windows. A glowing amber sun floats free in its heart, and a tilted
+  Saturn band of deck sweeps through it with lamps and a neon rim. Swept wings reach from its
+  sides and fins stand top and bottom. His play-test (2026-12-21: "a more deep dark metallic
+  colour and no the cross and 4 turrets") took off the four spokes and the four engines.
+  His next word (2026-12-21: "make the inner light of the circles … like the yellow core, and
+  make the core more pulsing, kind of a bit more warm") made every window and lamp on its rings
+  the core's own warm gold, and the sun now breathes slowly, swelling and warming from deep
+  orange to gold, with a wide faint amber halo that breathes a beat behind it.
+- **The emblem in neon.** Our own Rebel emblem (ring, small sun, tilted orbit, four-point star;
+  never a copy of his picture) is drawn in neon tubes. Its star stands out beyond the ring and
+  never touches it. It glows on the Ring-drive's swoops, over the hangar door (with no ring of
+  light round it, at his word) and on the command-room wall.
+- **The red-orange ring light.** Three great half rings of red-orange light arch over the hangar
+  behind dark slats.
+
+## Round 13: sound (built 2026-12-21)
+
+The improvement plan of 2026-12-21 found the game silent. Every sound is now made in code by the
+browser, no files to load (rules lib/art/space-sound.ts, player components/space/sound.ts).
+
+- **Your engine** hums low under everything, rising with speed, with a deep rumble under boost.
+- **Guns:** your laser is a bright zap, full and centred. Pirate guns are a lower, harsher zap and
+  wingmen's a lighter one, each heard from where it is.
+- **Hits and booms:** a short crack on a hit, a hard thump when a pirate hits you, a boom of
+  filtered noise and a falling low tone for a downed ship, and a long deep boom for a big one.
+- **Moments:** a whoosh and crack through the sound barrier, a rising sweep through a portal or
+  into the travel drive, a chime for a hoop, a repair or a streak, a crackle and beep before a
+  radio line, and a buzz when your guns are jammed.
+- **Where it comes from:** each sound is panned to its side and fades with distance (half at
+  about 160 m, nothing past 1400 m; big booms carry five times as far).
+- **Limits:** at most 14 sounds at once, and the same sound only once per 0.03 s.
+- **Space itself:** under everything, very low, a deep three-note chord that breathes slowly and a
+  faint airy hiss.
+- **With your own music** (asked 2026-12-21: "make it so I can still listen to my Spotify
+  music"): the game never stops or ducks music from another app. It plays only through Web Audio
+  (no media player, so the phone's music keeps its focus), asks the browser for an 'ambient' audio
+  session where there is one (mix in, never interrupt), and its whole mix sits at half volume,
+  under the music.
+- **Starting and stopping:** sound starts on your first tap or key (browsers ask for one). The
+  Sound pill or the M key turns it off and on, and the choice is kept on this device.
+
+## Offline (built 2026-12-21)
+
+Asked: play it with no internet ("yes do without internet first"). Code: `app/space-play/page.tsx`,
+`public/space-sw.js`, `public/space.webmanifest`, `components/space/offline.ts`.
+
+- **Its own page**: `/space-play` is the space game alone, full screen, with its own home-screen
+  manifest ("Space", opens full screen on `/space-play`; never the Brain app's `/day`).
+- **Kept on the phone**: opening it once online registers a service worker for that page only.
+  It keeps the page and every built file the page names, and keeps any file the game asks for
+  later the first time it loads.
+- **With no network**: the page and its files come from what was kept, so the game starts in
+  flight mode. With a network the page is fetched fresh, so updates still arrive.
+- **The rest of the site** never goes through this worker; links out of the game (Drive) still
+  need the internet.
+
+## Round 14: phone speed (built 2026-12-21)
+
+Item 2 of the improvement plan: smoother play on Android (rules lib/art/space-quality.ts).
+
+- **Phones draw lighter.** On a touch screen the game draws with no antialiasing and no kept
+  frame, at sharpness (pixel ratio) 1. Other screens start at up to 1.5.
+- **Sharpness follows the frame rate.** The game counts frames each second. Below 45 frames a
+  second for two seconds in a row, it draws a step less sharp (1.5, 1.25, 1, 0.85, 0.7). Above 57
+  for five seconds in a row, it climbs a step back, never above where it started. A long pause,
+  such as a hidden tab, does not count.
+
+## Round 15: play-test fixes (built 2026-12-21, from his phone play)
+
+- **Your squadron flies with you** ("our ship is always with a team of ships around"): every
+  wingman starts in formation on you, at your heading and speed, and when the call cools down
+  (20 s) the squadron launches again on its own. The call is no longer a button.
+- **A calm screen** ("too much info … less stuff on screen"): along the top only your hull and
+  "N down". The rarely used pills (Drive, Design, Sound, View, Lock) sit in one Menu pill. The
+  carrier and mothership percentages, Call wing, Next target and the PIRATES / HOSTILE tags are
+  gone; the gun rings are small, with the gun's name under them.
+- **The aim in red** ("all in red or light dégradé"): the lock reticle, its diamond, the target's
+  name, its life bar (red into light red) and range are all red to light red.
+- **Going down is a clean shot**: while you fall, every button and line is hidden.
+- **Real explosions** (also when you hit others): a fireball of many lumpy puffs (flash, fire,
+  a shock ring, sparks, then smoke that lingers), bigger for bigger ships; yours shakes the screen.
+- **The big hangar windows** no longer flicker with thin grey lines on phones (the star glass is
+  worked out at full precision).
+- **Hangar**: the darker floor everywhere, and three round stairs with neon edges on each ship's
+  landing circle.
+- **The glass-helmet robot** (preview only, a choice in the character list, not in the game): a
+  plain chrome egg head with one amber line and an antenna, under a clear glass dome.
+
+## Round 16: the battlefield pass (built 2026-12-21)
+
+Asked: "deep improvements on the battlefield. Distances etc", "have my squadron w me", "squadron
+gets taken out over time. But start with them. And my life should be longer", "boost rings better
+design for impulse feeling", "cool bar for my life", buttons "a bit bigger", and "longer trace
+behind ships more faded as it gets longer but still leaving trace so it makes calligraphies".
+
+- **Distances**: the pirates' skull mothership sits further back (1200 x WORLD out, was 900), so
+  its escorts and fighters meet you mid-field while it looms on the horizon. The battle's edge
+  and the far portal moved out with it. Fighters launch 160 m clear of their carrier's prow, so
+  the first view is open space with your squadron, not a hull wall.
+- **Your squadron in sight**: a tight V round your ship (the lead 52 m ahead and above, two at
+  your wingtips 11 m out), so all three stay on screen even on a phone held upright. You start
+  with them; they fall one by one in the fight, and a fresh squadron comes only 90 s after the
+  last one is down.
+- **Longer life**: your hull is 180 (was 100).
+- **The life bar**: HULL and the number over a row of 12 slanted cells lit amber to gold from the
+  left with a soft glow; the last lit cell dims by how much of it is left; under a third it all
+  turns red and pulses.
+- **Bigger buttons**: Fire 104 px, Boost 78, Roll 68, the gun rings 44, the Menu pill larger.
+- **Boost rings** (the sound barrier): three thin rings, pale gold then amber, burst out round
+  your ship one after another and slide back along the hull as they widen. The old filled vapour
+  cone (a grey disc from behind) is gone. Flying through a hoop does the same, with the view
+  kicking wide.
+- **Hoops**: nine (was six), wider (20 m), a dark metal ring with 12 amber light segments chasing
+  round it, two thin inner rings turning against each other, and a funnel of three smaller rings
+  behind its face, pulsing the way you fly. It flares amber when you pass.
+- **Trails**: about five seconds long (120 points), bright at the ship, falling fast, then a faint
+  line that lingers to the end, so a dogfight writes calligraphy in the sky. Trails fade out within
+  70 m of the camera so none crosses the view as a band.
+
+## Still to come (round 5 plan)
+
+- **Ship looks**: red neon lights like his crescent ship reference (not its shape).
+- **The hangar tunnel** from space: fly through a warm orange tunnel into your carrier (the walk
+  inside is built: docs/specs/drive-mothership.md).
+
+## Later (a plan only, not to build yet)
+
+- Flying into an enemy ship through its triangular mouth once its defences are down (the Rebel
+  launch hall itself is built: docs/specs/drive-mothership.md).
+- **The Rebel world** (his pictures, inspiration/round5/rebel-world-*: dish arrays under a huge
+  orange moon, landed hulks before dusty towers, a domed city with ships skimming the sand, a
+  long-winged ship over an orange planet): turn the Drive game's Mars world into it step by step,
+  so the racing and space worlds merge.
+
+Asked 2026-12-19: "Maybe later we'll do a menu with different planets … a solar system … each has
+like a different kind of like station in the sky above. And then you can go down and like attack
+the cities with their turrets … attack and conquer them."
+
+- A solar system menu: pick a planet to fly to.
+- Each planet has its own station in the sky above it.
+- You can dive into a planet's atmosphere and attack its cities and their turrets, to conquer them.

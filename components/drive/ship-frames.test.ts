@@ -66,7 +66,7 @@ describe('smoothStations and edgeCurve', () => {
 
 describe('buildFrame', () => {
   it('builds each frame with at least one light line', () => {
-    for (const frame of ['manta', 'dart'] as const) {
+    for (const frame of ['manta', 'dart', 'catamaran', 'wedge'] as const) {
       const body = new THREE.Group();
       const m = mats();
       buildFrame(frame, body, m);

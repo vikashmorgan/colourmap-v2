@@ -16,6 +16,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { GarageScene } from '@/components/garage/scene';
 import {
+  BIKE_LIFTS,
+  type BikeLiftId,
   BODIES,
   type BodyId,
   BUBBLES,
@@ -270,6 +272,11 @@ export default function Garage() {
         {row('Ride', RIDES, kind, (id) => change(rideEverywhere(design, id as 'car' | 'ship')))}
         {kind === 'car' &&
           row('Body', BODIES, design.body, (id) => change({ ...design, body: id as BodyId }))}
+        {kind === 'car' &&
+          (design.body === 'bike' || design.body === 'cycle') &&
+          row('Hover', BIKE_LIFTS, design.bikeLift, (id) =>
+            change({ ...design, bikeLift: id as BikeLiftId }),
+          )}
         {kind === 'car' &&
           row('Neon', NEONS, design.neon, (id) => change({ ...design, neon: id as NeonId }))}
         {kind === 'ship' &&

@@ -48,7 +48,7 @@ describe('/llm-fundamentals class page', () => {
     );
     expect(html).toContain("{ n: 4, project: true, src: 'Group project");
     // Ideas and code in separate tabs; no code in the Ideas cards.
-    expect(html).toContain("const TABS = { slides: { label: 'Ideas'");
+    expect(html).toContain("slides: { label: 'Ideas'");
     const ideaGroups = html.match(/\{ kind: 'slides'[\s\S]*?\n {4}\] \},/g) ?? [];
     expect(ideaGroups.length).toBeGreaterThan(10);
     expect(ideaGroups.filter((g) => g.includes(', f: `'))).toEqual([]);
@@ -58,6 +58,26 @@ describe('/llm-fundamentals class page', () => {
     expect(html).toContain("id: 'rubric'");
     expect(html).toContain("id: 'backoff'");
     expect(html).toContain('def with_retries(send, max_attempts=5, base_delay=1.0):');
+    // The notebooks block by block, in a Notebook tab that opens first (2026-12-19).
+    expect(html).toContain('/* NOTEBOOK BLOCKS: generated from the course notebooks');
+    expect(html).toContain("const TABS = { notebook: { label: 'Notebook'");
+    expect(html.match(/ {4}\.\.\.NB\[[123]\],/g)).toHaveLength(3);
+    const nb = JSON.parse(
+      html.slice(html.indexOf('const NB = ') + 11, html.indexOf(';\n/* END NOTEBOOK BLOCKS */')),
+    ) as Record<string, { kind: string; name: string; cards: { id: string; html: string }[] }[]>;
+    for (const n of ['1', '2', '3']) {
+      expect(nb[n].length).toBeGreaterThan(8);
+      expect(nb[n].every((g) => g.kind === 'notebook')).toBe(true);
+    }
+    const blocks = Object.values(nb).flatMap((parts) => parts.flatMap((g) => g.cards));
+    expect(new Set(blocks.map((c) => c.id)).size).toBeLessThan(blocks.length + 1);
+    // every printed output of the run PDFs is placed under its code cell
+    expect(
+      blocks.map((c) => c.html.split('class="nb-out"').length - 1).reduce((a, b) => a + b, 0),
+    ).toBeGreaterThan(40);
+    expect(blocks.some((c) => c.html.includes('<details class="nb-sol">'))).toBe(true);
+    // Only the tags the converter allows: no scripts, styles or event handlers from the notebooks.
+    expect(blocks.some((c) => /<(script|style|iframe)|<[^>]*\son\w+=/i.test(c.html))).toBe(false);
     // Its own marks and notes, never another class's.
     expect(html).toContain('llf|');
     expect(html).not.toMatch(/['`"](mlb|llms)[|-]/);

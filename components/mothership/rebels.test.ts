@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { buildRebel, REBEL_KINDS, REBEL_NAMES } from './rebels';
+
+const height = (g: THREE.Object3D) =>
+  new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y;
+
+describe('the Rebels', () => {
+  it('builds every kind, each with a name, standing a person tall', () => {
+    for (const k of REBEL_KINDS) {
+      const r = buildRebel(k);
+      expect(REBEL_NAMES[k]).toBeTruthy();
+      expect(r.kind).toBe(k);
+      expect(height(r.group)).toBeGreaterThan(1.4);
+      r.update(1, 1);
+      r.update(2, 0);
+      r.dispose();
+    }
+  });
+
+  it('makes the glass-helmet robot: a robot head with a lit antenna inside a clear dome', () => {
+    const r = buildRebel('robotGlass');
+    const found: Record<string, number> = {};
+    r.group.traverse((o) => {
+      for (const key of ['glassDome', 'antenna'])
+        if (o.userData[key]) found[key] = (found[key] ?? 0) + 1;
+    });
+    expect(found).toEqual({ glassDome: 1, antenna: 1 });
+    r.dispose();
+  });
+
+  it('gives the Nomad an upright lance taller than he is', () => {
+    const nomad = buildRebel('nomad');
+    const hunter = buildRebel('hunter');
+    expect(height(nomad.group)).toBeGreaterThan(height(hunter.group));
+  });
+
+  it('makes the glowing-ball Lantern the biggest, with its own light', () => {
+    const ball = buildRebel('lanternBall');
+    const visor = buildRebel('lanternVisor');
+    expect(height(ball.group)).toBeGreaterThan(height(visor.group));
+    let lights = 0;
+    ball.group.traverse((o) => {
+      if (o instanceof THREE.PointLight) lights++;
+    });
+    expect(lights).toBeGreaterThan(0);
+  });
+
+  it('gives the Lantern a rounded suit: air tanks on the back and no boxes above the boots', () => {
+    const ball = buildRebel('lanternBall');
+    let tanks = 0;
+    let boxes = 0;
+    ball.group.traverse((o) => {
+      if (o.userData.tank) tanks++;
+      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BoxGeometry) boxes++;
+    });
+    expect(tanks).toBe(2);
+    expect(boxes).toBe(2);
+  });
+
+  it('puts amber ski goggles on the Nomad and the Hunter, facing forward, lens in his amber', () => {
+    for (const kind of ['nomad', 'hunter'] as const) {
+      const r = buildRebel(kind);
+      r.group.updateMatrixWorld(true);
+      const found: THREE.Object3D[] = [];
+      r.group.traverse((o) => {
+        if (o.userData.goggles) found.push(o);
+      });
+      expect(found).toHaveLength(1);
+      const lens = found[0].children.find((c) => c.userData.lens) as THREE.Mesh;
+      expect((lens.material as THREE.Material).userData.amber).toBe('glass');
+      // The lens sits in front of the face (+z), not to its side.
+      const box = new THREE.Box3().setFromObject(lens);
+      const head = new THREE.Box3().setFromObject(found[0].parent as THREE.Object3D);
+      expect(box.max.z).toBeGreaterThan((head.min.z + head.max.z) / 2);
+      expect(Math.abs(box.max.x + box.min.x)).toBeLessThan(0.05);
+      r.dispose();
+    }
+  });
+});

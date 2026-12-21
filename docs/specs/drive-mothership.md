@@ -1,0 +1,126 @@
+# Drive: inside the motherships (walking mode)
+
+Route: `/geometry-field/mothership`. Rules: `lib/art/mothership.ts`. Rooms: `components/mothership/rooms.ts`.
+Characters: `components/mothership/rebels.ts`. Scene: `components/mothership/scene.ts`. Panel: `components/Mothership.tsx`.
+
+## Why
+
+Asked 2026-12-19: "work on more of it. Like the inside universe … different rooms. And you make
+those rooms big. Like focusing on the Rebels base … the main ship room. Like a command room …
+gates between them … A secret, sacred room with stairs. And you activate them, and then you have the
+temple down there. With a figure and holy light"; "the main hall with the ships and the triangular
+portal to get out … The ships are on the sides, like aligned, left and right"; "in the main hall,
+the takeoff zone … the triangle and the distance and the perspective. I want like the circular pod
+from which you take off, and that's where you can like choose your ship … you get a different ship
+on the pod … each ship has like a bit of different powers."
+
+Look, from his pictures (space/inspiration/round5/): super modern, round porthole windows, never
+blue; dark with light effects; orange fields filling round windows or orange neon round them and
+round doors; lit stair edges; a bit darker than the references. Doors are tall pills edged in
+orange neon with symmetric banners carrying the Rebel emblem on both sides.
+
+## What it is
+
+You walk as a **Lantern** (the glowing-ball Rebel, his favourite) in third person; the camera
+follows behind and above you. A header names the mothership and the room; buttons switch between
+the **Rebels** and the **Pirates** mothership and go to **Space**.
+
+### The Rebel mothership
+
+All rooms run along one line, joined by corridors with orange floor lines and pill doors that slide
+open as you come near (and shut behind you). Two Nomad guards with upright red-spade lances stand at
+each door.
+
+1. **Takeoff hall** (68 m wide, 170 m long, 34 m high): ribs overhead, round orange windows down
+   both walls, two lines of runway lights, ten ships parked on pads aligned left and right (every
+   Ember kind), and at the far end, in perspective, the **triangle gate** (second pass from his runway pictures,
+   2026-12-20): four nested neon triangles stepping back into the hull, red at the rim, then
+   orange, pale gold and white-hot, round a soft white core of light, stars beyond; they breathe
+   gently in turn. Its glow lies as a long warm streak on the glossy floor, and rows of cream
+   lights run along both floor edges. A Hunter and two Lanterns pace the hall;
+   three Garage robots (Spindle, Rusk, Orbit) work round your ship.
+2. **The launch pod**: a big round lit pad in the left row of parked ships, so the hall's middle
+   stays a free walkway to the gate (asked 2026-12-21: "make sure that the main corridor is free").
+   As your ship lines up to launch it slides out over the middle. Your ship sits on it. Stand by
+   it and a picker shows the ship's name, its power (the same traits as in Space: see
+   docs/specs/drive-space.md) and arrows to change it; the ship on the pod swaps. **Board your
+   ship**: it lifts, turns to line up with the gate and boosts out through the triangle, then the
+   Space battle starts with that ship (no menu).
+3. **Command room** (round, 30 m): a ring of round orange windows, consoles round a holo-table
+   showing the battle, a dais with lit stair edges, and the great **red-pink halo** of light under
+   the ceiling. Commander Warden (the Garage robot) stands here and briefs you.
+4. **Sacred room** (round, 22 m): dark, columns, neon-rimmed windows, and a great **seal** in the
+   floor with the Rebel emblem. **Open the seal**: it slides apart and stairs of light lead down,
+   their edges lighting one by one.
+5. **The temple** (20 m below): arches filled with an orange glow round a pedestal with a golden
+   figure under a shaft of holy light. **Kneel before the figure** and the light pours down.
+
+### The pirate mothership: the ball room
+
+You come in down **the neon tube** (asked 2026-12-21: "show me … the corridor inside the pirate
+ships"): a round dark metal tube 70 m long with a flat deck, red and orange neon circles every 5 m
+pulsing toward the hall, a red line down each side of the deck, always dimly lit red. Down the
+middle runs a **moving walkway** like an airport's (asked 2026-12-21: "a speed carpet … so u move
+faster through it … automatic on both directions"): two dark belts with thin red edges and amber
+chevrons sliding along. Keep right: the belt on your right carries you in toward the hall, the other back out, at
+7 m/s on top of your own walk; standing on a belt is enough to ride it. It opens into
+a dark grey round hall (46 m) with a huge sphere floating over a broken ring platform. On the far
+wall stands the **launch portal**: the clockwork gate (as in Space) with stars inside, on a
+platform, the way out to space (a look for now). It starts
+dark; **Light it up** at the switch and red neon rings, the sphere's red glow and the windows all
+come up at once.
+
+### The Rebels
+
+- **Nomad**: hooded, brown cloak, glossy black helmet, a lance with a crackling red spade held
+  upright, proud (the door guards).
+- **Hunter**: wide hat, black helmet with an orange visor slit, worn leather coat, scarf.
+- **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
+  visor, and the glowing-ball helmet: bigger and beefier, with its own light (you). Their suits are
+  rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,
+  a padded waist ring.
+
+### His amber (asked 2026-12-21, from his ski-goggles picture)
+
+One orange for the Rebels: matte amber, yellower toward the edges, no white shine
+(`components/space/amber.ts`: deep #b8521c, body #d9741f, edge #f2ac3a).
+
+- **Ski goggles**: the Nomad and the Hunter wear wide ski-goggle lenses in the amber, with a strap
+  round the back of the helmet. The Lantern visors glow in the same amber.
+- **Windows**: every orange porthole fills with the amber, deeper in the middle, yellower at the rim.
+- **The hangar (the shooting station)**: big round windows (15 m across) on both walls, every 24 m,
+  looking out to space (stars through amber haze). Ceiling lamps run in a line, one after another,
+  toward the triangle gate.
+- **Triangles**: the hangar gate's nested triangles run from yellow-amber outside to deep amber
+  inside, and the carrier's triangle mouth seen from space is the amber too.
+
+### Air in the rooms (asked 2026-12-21)
+
+Every room has air you can see: dust drifting slowly up and swaying, and soft shafts of light that fade toward the floor. The hangar has a line of ceiling lamps every 8 m, each with its shaft, and a pulse of light runs down the line toward the gate. The command room's holo-table throws a fan of light up from the table, with a polar grid of light and three thin rings that climb and fade. In the sacred room light falls on the seal, and when the seal opens, light rises from the stairs as they light. The temple has golden dust turning in the holy light. The pirates' ball room has six red shafts round the sphere and embers drifting up; both stay dark until the lights come on.
+
+## Controls
+
+- Keys: W/S or up/down walk, A/D or left/right turn, Shift runs; E, Enter or Space act; at the pod
+  Q and R change ship.
+- Touch: a thumb stick, as when flying (asked 2026-12-21: "a rolling thing, not arrows"). Put a
+  thumb down anywhere on the lower left and roll it: up walks, down backs off, sideways turns,
+  pushed all the way runs. A faint ring shows where it sits when idle. The action button
+  bottom-right appears when something is in reach and says what it does.
+- A long press never selects text or opens the phone's Copy menu, here or in flight.
+- A line of what is said (the Commander, the seal, the light) shows near the top.
+
+## Rules
+
+- You stand only on floors: the hall, corridors, round rooms, and the stair once the seal is open
+  (over the open stair, only the stair holds you). A step up or down of more than 1.2 m is a wall;
+  you slide along walls. A shut door blocks you.
+- Things in reach (6 m; your ship 12 m): your ship, the Commander, the seal (until opened), the
+  figure, the ball room switch (until thrown). Nothing is in reach during the launch.
+- The launch takes 4.6 s: lift (2.2 s), line up (1.2 s), boost out.
+
+## Not yet
+
+- The ship collection to walk round and robots building ships in the hangar's side bays.
+- Flying into the mothership through a warm orange neon tunnel from space.
+- The alien temple with the dark golden god figure (pirate side), more pirate rooms.
+- Entering enemy ships through their triangle once their defences are down.
