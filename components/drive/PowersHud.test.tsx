@@ -92,11 +92,10 @@ describe('PowersHud on a phone (2026-12-17: "make game easy for phone users")', 
   it('shows big round thumb buttons with no key letters, firing on the press without steering', () => {
     const onFire = vi.fn();
     const onSwitch = vi.fn();
-    const onTree = vi.fn();
     const steer = vi.fn();
     render(
       <div onPointerDown={steer}>
-        <PowersHud {...base} touch onFire={onFire} onSwitch={onSwitch} onTree={onTree} />
+        <PowersHud {...base} touch onFire={onFire} onSwitch={onSwitch} />
       </div>,
     );
     expect(screen.getByTestId('drive-powers').dataset.layout).toBe('touch');
@@ -108,17 +107,25 @@ describe('PowersHud on a phone (2026-12-17: "make game easy for phone users")', 
     expect(onFire).toHaveBeenLastCalledWith(2);
     fireEvent.pointerDown(screen.getByTestId('drive-powers-school'));
     expect(onSwitch).toHaveBeenCalled();
-    fireEvent.pointerDown(screen.getByTestId('drive-powers-tree'));
-    expect(onTree).toHaveBeenCalled();
+    expect(screen.queryByTestId('drive-powers-tree')).toBeNull();
     expect(steer).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Energy')).toBeTruthy();
   });
 
-  it('puts the school and tree beside the buttons on a short screen (a phone on its side)', () => {
+  it('lays the buttons in one low row on a short screen, clear of the corner buttons', () => {
     const h = window.innerHeight;
-    Object.defineProperty(window, 'innerHeight', { value: 390, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 290, configurable: true });
     render(<PowersHud {...base} touch />);
-    expect(screen.getByTestId('drive-powers').style.width).toBe('320px');
+    const hud = screen.getByTestId('drive-powers');
+    expect(hud.dataset.layout).toBe('touch-row');
+    expect(hud.style.right).toBe('88px');
+    expect(
+      Number.parseInt(hud.style.bottom, 10) + Number.parseInt(hud.style.height, 10),
+    ).toBeLessThan(290 - 56);
+    const bottoms = ['bolt', 'shock', 'ring'].map(
+      (p) => screen.getByTestId(`drive-power-${p}`).style.bottom,
+    );
+    expect(bottoms).toEqual(['0px', '6px', '6px']);
     Object.defineProperty(window, 'innerHeight', { value: h, configurable: true });
   });
 

@@ -339,10 +339,12 @@ export const CORES: { id: CoreId; name: string }[] = [
  * hull's whole shape (a Halo frame was tried and dropped the same day: it took too much of the view). The new frames are smooth, flowing bodies with light along their edges; the
  * first lens hull stays as Classic.
  */
-export type FrameId = 'manta' | 'dart' | 'classic';
+export type FrameId = 'manta' | 'dart' | 'catamaran' | 'wedge' | 'classic';
 export const FRAMES: { id: FrameId; name: string }[] = [
   { id: 'manta', name: 'Manta' },
   { id: 'dart', name: 'Dart' },
+  { id: 'catamaran', name: 'Catamaran' },
+  { id: 'wedge', name: 'Wedge' },
   { id: 'classic', name: 'Classic' },
 ];
 

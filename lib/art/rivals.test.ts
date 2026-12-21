@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FIRES } from './drive-design';
+import { FIRES, FRAMES } from './drive-design';
 import {
   bump,
   CATCH,
@@ -24,6 +24,13 @@ describe('the rivals', () => {
       expect(FIRES.some((f) => f.id === r.fire)).toBe(true);
       expect(rivalHull(r).colour).toBe(r.colour);
     }
+  });
+
+  it('each fly a different ship, not just yours (2026-12-17: "different spaceships … on racetrack")', () => {
+    expect(new Set(RIVALS.map((r) => r.ship.frame)).size).toBe(5);
+    expect(new Set(RIVALS.map((r) => FRAMES.some((f) => f.id === r.ship.frame))).size).toBe(1);
+    expect(new Set(RIVALS.map((r) => r.ship.bubble)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(RIVALS.map((r) => r.ship.reactors)).size).toBe(3);
   });
 
   it('hold their own line, ease off far ahead and boost far behind', () => {

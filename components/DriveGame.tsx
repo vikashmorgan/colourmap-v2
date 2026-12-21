@@ -48,7 +48,7 @@ const ATTACK_LABELS: Record<AttackId, string> = { shark: '1', shot: '2', laser: 
 import { ArsenalHud, EdgeFlash } from '@/components/drive/ArsenalHud';
 import { BoostBar } from '@/components/drive/BoostBar';
 import { unlockMarsAudio } from '@/components/drive/mars-sound';
-import { PowersHud, PowerTree, useTouchLayout } from '@/components/drive/PowersHud';
+import { PowersHud, PowerTree, useShortScreen, useTouchLayout } from '@/components/drive/PowersHud';
 import RaceIntro from '@/components/drive/RaceIntro';
 import { FutureGauge, TimerGauge } from '@/components/drive/Speedometer';
 import TrackRing from '@/components/drive/TrackRing';
@@ -119,6 +119,9 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
   const touches = useRef(new Map<number, number>());
   // The Handbrake button, held (touch or mouse).
   const handHeld = useRef(false);
+  // The Boost button (touch screens), held: drives and boosts.
+  const boostHeld = useRef(false);
+  const [boosting, setBoosting] = useState(false);
   const [hand, setHand] = useState(false);
   const [world, setWorldState] = useState<WorldId>(WORLDS[0].id);
   const [design, setDesignState] = useState<Design>(() => loadDesign(null, WEATHER_IDS));
@@ -143,6 +146,9 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
   const [tree, setTree] = useState(false);
   // On a phone the powers are big round buttons low on the right, for the thumb.
   const touch = useTouchLayout();
+  const short = useShortScreen();
+  // On a touch screen the less-used controls (Mirror, the skill tree) sit behind one "⋯" button.
+  const [more, setMore] = useState(false);
   const treeRef = useRef(tree);
   treeRef.current = tree;
   // Mars: the radio's latest line and the Red Bastard's marker (moved every frame, no render).
@@ -172,7 +178,13 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
     const xs = [...touches.current.values()].map((x) => x / w);
     const fromKeys =
       worldRef.current === 'sky' ? flightFromKeys(keys.current) : controlsFromKeys(keys.current);
-    const c = mergeControls(fromKeys, controlsFromTouches(xs));
+    const touched = controlsFromTouches(xs);
+    const c = mergeControls(
+      fromKeys,
+      boostHeld.current
+        ? { ...touched, throttle: 1, boost: Math.max(touched.boost, 1) as 1 | 2 }
+        : touched,
+    );
     const handbrake = !!c.handbrake || handHeld.current;
     engineRef.current?.setControls({ ...c, handbrake });
     driveSound.controls({ boost: c.boost, handbrake, steer: c.steer });
@@ -540,6 +552,8 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
       keys.current.clear();
       touches.current.clear();
       handHeld.current = false;
+      boostHeld.current = false;
+      setBoosting(false);
       setHand(false);
       pushControls();
     };
@@ -646,13 +660,17 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
       {hud && !ring && !designing && (
         <div
           data-testid="drive-hud"
+          data-layout={touch ? 'touch' : undefined}
           style={{
             position: 'absolute',
             left: 16,
-            bottom: 14,
+            // On a phone the site's bar covers the bottom 44px; on its side the gauge shrinks.
+            bottom: touch ? 52 : 14,
             fontFamily: font,
             color: `${quiet}0.7)`,
             pointerEvents: 'none',
+            transform: touch && short ? 'scale(0.8)' : undefined,
+            transformOrigin: 'left bottom',
           }}
         >
           {design.gauge === 'future' ? (
@@ -670,8 +688,8 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
               )}
             </div>
           )}
-          {hud.boost && <BoostBar level={hud.boost.level} dry={hud.boost.dry} />}
-          {(hud.time || hud.best) && (
+          {!touch && hud.boost && <BoostBar level={hud.boost.level} dry={hud.boost.dry} />}
+          {!touch && (hud.time || hud.best) && (
             <div
               style={{
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -704,7 +722,7 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
               / {hud.racers}
             </div>
           )}
-          {hud.streak != null && (
+          {!touch && hud.streak != null && (
             <div
               data-testid="drive-streak"
               style={{
@@ -718,7 +736,7 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
               close <span style={{ color: 'rgba(255,200,110,0.9)' }}>×{hud.streak}</span>
             </div>
           )}
-          {hud.takedowns != null && (
+          {!touch && hud.takedowns != null && (
             <div
               data-testid="drive-takedowns"
               style={{
@@ -790,7 +808,7 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
           {...hud.arsenal}
           onFire={() => engineRef.current?.fireArm()}
           onSwitch={() => engineRef.current?.switchArm()}
-          bottom={hud.powers && touch ? 380 : 130}
+          bottom={hud.powers && touch ? (short ? 184 : 344) : 130}
         />
       )}
 
@@ -852,9 +870,11 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
             pointerEvents: 'none',
           }}
         >
-          {world === 'sky'
-            ? 'W S climb and dive · A D turn · E faster · Q slower · F handbrake · space boost · R mirror · ⌫ restart'
-            : '↑ drive · ← → steer · Q E side push, twice to roll · F handbrake · space boost · shift double · X fire · R mirror · ⌫ restart'}
+          {touch
+            ? 'Hold anywhere to drive · hold the left or right side to steer · Boost to go faster'
+            : world === 'sky'
+              ? 'W S climb and dive · A D turn · E faster · Q slower · F handbrake · space boost · R mirror · ⌫ restart'
+              : '↑ drive · ← → steer · Q E side push, twice to roll · F handbrake · space boost · shift double · X fire · R mirror · ⌫ restart'}
         </div>
       )}
 
@@ -972,7 +992,104 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
         </button>
       )}
 
-      {!ring && !intro && !title && !paused && !results && !designing && (
+      {touch && !ring && !intro && !title && !paused && !results && !designing && (
+        <button
+          type="button"
+          aria-label="Boost: hold it to drive faster"
+          aria-pressed={boosting}
+          data-testid="drive-boost-button"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            boostHeld.current = true;
+            setBoosting(true);
+            setHint(false);
+            pushControls();
+          }}
+          onPointerUp={() => {
+            boostHeld.current = false;
+            setBoosting(false);
+            pushControls();
+          }}
+          onPointerCancel={() => {
+            boostHeld.current = false;
+            setBoosting(false);
+            pushControls();
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          style={{
+            position: 'absolute',
+            // Under the left thumb: beside the gauge on its side, above it upright.
+            left: short ? 140 : 24,
+            bottom: short ? 56 : 252,
+            overflow: 'hidden',
+            padding: 0,
+            width: 64,
+            height: 64,
+            borderRadius: '50%',
+            border: `2px solid rgba(255,180,90,${boosting ? 0.95 : 0.6})`,
+            background: boosting ? 'rgba(255,150,60,0.35)' : 'rgba(14,10,14,0.45)',
+            boxShadow: boosting ? '0 0 20px rgba(255,150,60,0.6)' : 'none',
+            cursor: 'pointer',
+            fontFamily: font,
+            fontSize: 13,
+            fontWeight: 700,
+            color: 'rgba(255,214,160,0.95)',
+            touchAction: 'none',
+            userSelect: 'none',
+            WebkitTapHighlightColor: 'transparent',
+          }}
+        >
+          {/* The tank fills the button from below (on a phone it replaces the bar under the speed). */}
+          {hud?.boost && (
+            <>
+              <meter
+                aria-label="Boost"
+                min={0}
+                max={100}
+                value={Math.round(Math.max(0, Math.min(1, hud.boost.level)) * 100)}
+                style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+              />
+              <span
+                aria-hidden
+                data-testid="drive-boost-fill"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: `${Math.max(0, Math.min(1, hud.boost.level)) * 100}%`,
+                  background: hud.boost.dry ? 'rgba(255,170,90,0.12)' : 'rgba(255,150,60,0.28)',
+                  transition: 'height 0.12s linear',
+                }}
+              />
+            </>
+          )}
+          <span style={{ position: 'relative', opacity: hud?.boost?.dry ? 0.5 : 1 }}>Boost</span>
+        </button>
+      )}
+
+      {touch && !ring && !intro && !title && !paused && !results && !designing && (
+        <MoreMenu
+          open={more}
+          onToggle={() => setMore((m) => !m)}
+          mirror={mirror}
+          onMirror={() => {
+            toggleMirror();
+            setMore(false);
+          }}
+          onTree={
+            hud?.powers
+              ? () => {
+                  setTree(true);
+                  setMore(false);
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {!touch && !ring && !intro && !title && !paused && !results && !designing && (
         <button
           type="button"
           aria-label="Rear-view mirror (R)"
@@ -1073,6 +1190,108 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
           }
         />
       )}
+    </div>
+  );
+}
+
+/** On a touch screen: one quiet "⋯" button beside the Handbrake, opening the less-used controls
+ * (the rear-view mirror and the skill tree) so the road stays calm. Taps here never steer. */
+function MoreMenu({
+  open,
+  onToggle,
+  mirror,
+  onMirror,
+  onTree,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  mirror: boolean;
+  onMirror: () => void;
+  onTree?: () => void;
+}) {
+  const item = {
+    display: 'block',
+    width: '100%',
+    padding: '8px 16px',
+    border: 'none',
+    background: 'transparent',
+    textAlign: 'left' as const,
+    whiteSpace: 'nowrap' as const,
+    cursor: 'pointer',
+    fontFamily: font,
+    fontSize: 14,
+    color: `${quiet}0.85)`,
+  };
+  const stop = (fn: () => void) => (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    fn();
+  };
+  return (
+    <div
+      data-testid="drive-more"
+      style={{ position: 'absolute', left: 'calc(50% + 70px)', bottom: 64 }}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {open && (
+        <div
+          role="menu"
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 48,
+            padding: '4px 0',
+            borderRadius: 12,
+            border: `1px solid ${quiet}0.22)`,
+            background: 'rgba(14,10,14,0.82)',
+            backdropFilter: 'blur(6px)',
+          }}
+        >
+          {onTree && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="drive-more-tree"
+              onPointerDown={stop(onTree)}
+              style={item}
+            >
+              Skill tree
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={mirror}
+            data-testid="drive-mirror-button"
+            onPointerDown={stop(onMirror)}
+            style={item}
+          >
+            Mirror {mirror ? '· on' : ''}
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label="More controls"
+        aria-expanded={open}
+        data-testid="drive-more-button"
+        onPointerDown={stop(onToggle)}
+        style={{
+          padding: '10px 14px',
+          borderRadius: 999,
+          border: `1px solid ${quiet}${open ? 0.5 : 0.22})`,
+          background: 'rgba(14,10,14,0.25)',
+          cursor: 'pointer',
+          fontFamily: font,
+          fontSize: 12,
+          lineHeight: 1,
+          color: `${quiet}0.6)`,
+          touchAction: 'none',
+          userSelect: 'none',
+        }}
+      >
+        ⋯
+      </button>
     </div>
   );
 }
