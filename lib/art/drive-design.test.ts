@@ -160,7 +160,8 @@ describe('ship parts', () => {
   });
 
   it('offers the new frames first and keeps the first ship as Classic (2026-12-17)', () => {
-    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'classic']);
+    expect(FRAMES.map((f) => f.id)).toEqual(['manta', 'dart', 'catamaran', 'wedge', 'classic']);
+    // 2026-12-17 ("different spaceships … on racetrack"): Catamaran and Wedge join.
     expect(TAILS.map((t) => t.id)).toEqual(['twin', 'bridge', 'lean', 'arch', 'spine']);
     expect(TAILS.find((t) => t.id === 'bridge')?.name).toBe('Spoiler');
     expect(parseDesign('{"tail":"bridge"}', IDS).tail).toBe('bridge');

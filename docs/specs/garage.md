@@ -126,6 +126,10 @@ the hover ship (`Design.frame`, `reactors`, `bubble`, `core`; components/drive/v
     down the middle, two small fins at the back leaning out.
   - **Dart**: a slender needle fuselage with thin swept delta wings, small canards at the nose, a
     light line down the spine and two fins leaning out at the tail.
+  - **Catamaran** (2026-12-17, "different spaceships"): two slim hulls side by side, each with a
+    light line down its back, joined by a flat dark wing to a short cockpit pod between them.
+  - **Wedge** (the same day): one flat, square-edged slab, thin at the nose and tall at the back,
+    light along both edges and a dark slot across its tail.
   - **Classic**: the first ship (the lens hull, ribbed turbines); its separate cone nose was taken
     off on 2026-12-17 ("that triangle cone in front is not good, not necessary").
   A **Halo** frame (a pearl hull inside an upright ring) was tried the same day and dropped: "takes

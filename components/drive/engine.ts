@@ -1518,7 +1518,7 @@ export class DriveEngine {
         fireById(r.fire),
         this.env,
         bodies[i],
-        shipParts(this.design),
+        r.ship,
         'off',
         riders[i],
         this.design.bikeLift,

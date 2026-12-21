@@ -769,7 +769,13 @@ export function pilotFigure(
 }
 
 /** How far each frame raises the cockpit and core above the Classic lens's back. */
-const FRAME_LIFT: Record<FrameId, number> = { classic: 0, manta: 0.24, dart: 0.32 };
+const FRAME_LIFT: Record<FrameId, number> = {
+  classic: 0,
+  manta: 0.24,
+  dart: 0.32,
+  catamaran: 0.28,
+  wedge: 0.34,
+};
 
 export function buildShip(
   hull: Hull,
