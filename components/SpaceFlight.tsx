@@ -53,7 +53,6 @@ export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
 const RED = '#e0442a';
 const GOLD = '#C4A060';
-const CREAM = '#F5ECDC';
 /** The aim's light red: the reticle and its marks run from RED to this (asked 2026-12-21: "all in
  * red or light dégradé"). */
 const LIGHT_RED = '#ff9a80';
@@ -743,8 +742,7 @@ export default function SpaceFlight() {
           </span>
         </div>
         {menu && !designing && (
-          <div
-            role="group"
+          <fieldset
             aria-label="Menu"
             style={{
               position: 'absolute',
@@ -753,6 +751,8 @@ export default function SpaceFlight() {
               display: 'grid',
               gap: 8,
               padding: 12,
+              margin: 0,
+              minWidth: 0,
               borderRadius: 16,
               border: `1px solid ${ink}0.25)`,
               background: 'rgba(11,9,7,0.85)',
@@ -799,7 +799,7 @@ export default function SpaceFlight() {
             >
               {status.lockOn ? 'Lock on' : 'Lock off'}
             </button>
-          </div>
+          </fieldset>
         )}
         <div
           data-testid="stage-line"
