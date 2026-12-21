@@ -30,6 +30,13 @@ const { made, FakeScene } = vi.hoisted(() => {
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
     });
+    sound = {
+      muted: false,
+      start: vi.fn(),
+      setMuted: vi.fn((m: boolean) => {
+        this.sound.muted = m;
+      }),
+    };
     constructor(_c: unknown, opts: unknown) {
       this.opts = opts;
       made.push(this);
@@ -489,5 +496,25 @@ describe('round 8 in the panel', () => {
     expect(screen.getByTestId('verdict').textContent).toBe(WRECK_LINES[0]);
     act(() => s.onEvent({ type: 'wreck', pos: [0, 0, 0], id: 0, player: true }));
     expect(screen.getByTestId('verdict').textContent).toBe(WRECK_LINES[1]);
+  });
+});
+
+describe('round 13 sound in the panel', () => {
+  it('starts the sound on your first tap or key', () => {
+    fly();
+    const s = made[0];
+    fireEvent.pointerDown(window);
+    expect(s.sound.start).toHaveBeenCalled();
+  });
+
+  it('turns the sound off and on with the Sound pill and the M key', () => {
+    fly();
+    const s = made[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Sound on' }));
+    expect(s.sound.setMuted).toHaveBeenCalledWith(true);
+    expect(screen.getByRole('button', { name: 'Sound off' })).toBeDefined();
+    fireEvent.keyDown(window, { code: 'KeyM' });
+    expect(s.sound.setMuted).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole('button', { name: 'Sound on' })).toBeDefined();
   });
 });

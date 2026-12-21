@@ -1,0 +1,153 @@
+/**
+ * The space mode's sound (docs/specs/drive-space.md, "Round 13: sound"). The improvement plan of
+ * 2026-12-21 found the game silent: no engine, no guns, no booms. Every sound is made in code by
+ * the browser (components/space/sound.ts), no files to load.
+ *
+ * Pure: what each battle event sounds like, how loud and from which side, as heard from your ship,
+ * and how your engine hums at a speed. The view plays it.
+ */
+
+import { type BattleEvent, BOOST, CRUISE, type Vec3 } from './space';
+
+export type CueKind =
+  | 'laser'
+  | 'laserFoe'
+  | 'laserAlly'
+  | 'hit'
+  | 'hitYou'
+  | 'boom'
+  | 'bigBoom'
+  | 'bump'
+  | 'sonic'
+  | 'warp'
+  | 'chime'
+  | 'radio'
+  | 'jam';
+
+export interface Cue {
+  kind: CueKind;
+  /** 0 to 1. */
+  gain: number;
+  /** -1 (left) to 1 (right). */
+  pan: number;
+  /** 1 = as made; lower is deeper. */
+  pitch: number;
+}
+
+/** Where you hear from: your ship. */
+export interface Ear {
+  pos: Vec3;
+  /** Your heading round the up axis (0 = +z), as the rules keep it. */
+  yaw: number;
+}
+
+/** Beyond this (metres) a sound is lost in the dark. */
+export const HEAR = 1400;
+/** How far a sound carries before it halves. */
+const NEAR = 160;
+
+/** How loud a sound `d` metres away is, 1 close by down to 0 at HEAR; `reach` carries it further. */
+export function falloff(d: number, reach = 1): number {
+  const r = d / reach;
+  if (r >= HEAR) return 0;
+  const k = 1 / (1 + (r / NEAR) ** 2);
+  // Fades to nothing at the edge rather than stopping short.
+  return k * Math.min(1, (HEAR - r) / (HEAR * 0.25));
+}
+
+/** Which side a sound comes from, -1 left to 1 right, as you face. */
+export function panOf(ear: Ear, at: Vec3): number {
+  const dx = at[0] - ear.pos[0];
+  const dz = at[2] - ear.pos[2];
+  if (Math.hypot(dx, dz) < 1) return 0;
+  // Your right, with yaw 0 facing +z, is -x.
+  const right = -Math.cos(ear.yaw) * dx + Math.sin(ear.yaw) * dz;
+  const ahead = Math.sin(ear.yaw) * dx + Math.cos(ear.yaw) * dz;
+  return Math.max(-1, Math.min(1, right / Math.hypot(right, ahead)));
+}
+
+const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** A sound at a place in the battle, or null when it is too far to hear. */
+function at(ear: Ear, pos: Vec3, kind: CueKind, gain: number, reach = 1, pitch = 1): Cue | null {
+  const g = gain * falloff(dist(ear.pos, pos), reach);
+  if (g < 0.01) return null;
+  return { kind, gain: g, pan: panOf(ear, pos), pitch };
+}
+
+/** A sound in your own cockpit: full, centred. */
+const own = (kind: CueKind, gain: number, pitch = 1): Cue => ({ kind, gain, pan: 0, pitch });
+
+/** What an event sounds like from your ship, or null for one with no sound. */
+export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
+  switch (e.type) {
+    case 'shot':
+      if (e.player) return own('laser', 0.45);
+      return at(ear, e.pos, e.side === 'raider' ? 'laserFoe' : 'laserAlly', 0.4);
+    case 'hit':
+      // A pirate's hit right on you is felt, not only heard.
+      if (e.side === 'raider' && dist(ear.pos, e.pos) < 20) return own('hitYou', 0.8);
+      return at(ear, e.pos, 'hit', 0.35);
+    case 'boom':
+      if (e.big) return at(ear, e.pos, 'bigBoom', 1, 5);
+      return at(
+        ear,
+        e.pos,
+        'boom',
+        e.kind === 'sputnik' ? 0.55 : 0.8,
+        2,
+        e.kind === 'sputnik' ? 1.3 : 1,
+      );
+    case 'wreck':
+      return e.player ? own('bigBoom', 1, 0.9) : null;
+    case 'blast':
+      return at(ear, e.pos, 'boom', e.far ? 0.5 : 0.8, e.far ? 4 : 2, e.far ? 0.7 : 1);
+    case 'mine':
+      return e.you ? own('boom', 1) : at(ear, e.pos, 'boom', 0.8, 2);
+    case 'target':
+      return at(ear, e.pos, 'bigBoom', 0.9, 4, 1.1);
+    case 'vent':
+      return at(ear, e.pos, 'boom', 0.9, 3, 0.8);
+    case 'bump':
+      return own('bump', 0.7);
+    case 'sonic':
+      return own('sonic', 0.8);
+    case 'warp':
+      return own('warp', 0.8);
+    case 'drive':
+      return e.on ? own('warp', 0.6, 0.6) : null;
+    case 'hoop':
+      return own('chime', 0.5);
+    case 'repair':
+    case 'fixed':
+      return own('chime', 0.4, 0.8);
+    case 'streak':
+      return own('chime', 0.35, 1 + Math.min(4, e.count) * 0.12);
+    case 'radio':
+      return own('radio', 0.35);
+    case 'jammed':
+      return own('jam', 0.5);
+    default:
+      return null;
+  }
+}
+
+export interface EngineTone {
+  /** The hum's base frequency, Hz. */
+  freq: number;
+  /** The hum's loudness, 0 to 1. */
+  gain: number;
+  /** The deep rumble under it (the boost), 0 to 1. */
+  rumble: number;
+}
+
+/** Your engine at a speed: a low hum that rises with speed and roars under boost. */
+export function engineTone(speed: number, boost: boolean, alive = true): EngineTone {
+  if (!alive) return { freq: 40, gain: 0, rumble: 0 };
+  const u = Math.max(0, Math.min(1.6, speed / BOOST));
+  return {
+    freq: 42 + 38 * u,
+    gain: 0.1 + 0.12 * Math.min(1, speed / CRUISE),
+    rumble: boost ? 0.5 : 0.08 + 0.12 * u,
+  };
+}
