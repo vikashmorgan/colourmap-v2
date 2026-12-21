@@ -1582,7 +1582,7 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
 export const ORBIT_METAL = { hull: 0x2b2d33, panel: 0x1c1d22 } as const;
 
 /** The Orbit core's warm colours: from its deep ember glow to its hot gold peak. */
-export const ORBIT_CORE = { warm: '#e8701c', hot: '#ffbe48' } as const;
+export const ORBIT_CORE = { warm: '#e8701c', hot: '#ffa838' } as const;
 
 /**
  * How bright the Orbit ship's core is at time t, 0..1: a slow, deep heartbeat (asked 2026-12-21:
@@ -1800,10 +1800,10 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
       sunMat.color
         .copy(warm)
         .lerp(hot, 0.35 + 0.65 * p)
-        .multiplyScalar(1 + 0.5 * p);
+        .multiplyScalar(1 + 0.15 * p);
       sunGlow.material.opacity = 0.4 + 0.4 * p;
       halo.material.opacity = 0.12 + 0.14 * orbitPulse(t * 0.5 - 0.6);
-      coreLamp.color.copy(hot).multiplyScalar(0.75 + 0.75 * p);
+      coreLamp.color.copy(hot).multiplyScalar(0.7 + 0.35 * p);
     },
   };
 }
