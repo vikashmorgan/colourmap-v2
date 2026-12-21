@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BALLROOM, COMMAND, HANGAR, TEMPLE, TUBE } from '@/lib/art/mothership';
+import { BALLROOM, COMMAND, HANGAR, TEMPLE, TUBE, WALKWAY } from '@/lib/art/mothership';
 import {
   ballroom,
   commandRoom,
@@ -13,6 +13,7 @@ import {
   porthole,
   sacredRoom,
   temple,
+  walkwayBelts,
 } from './rooms';
 
 const box = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g);
@@ -98,6 +99,27 @@ describe('the mothership rooms', () => {
     const rings = t.group.children.filter((c) => c.userData.tubeRing !== undefined);
     expect(rings.length).toBeGreaterThan(10);
     t.update(1);
+  });
+
+  it('lays two moving belts down the tube whose chevrons slide the way each belt runs', () => {
+    const w = walkwayBelts(TUBE.z0, TUBE.z1);
+    const belts = w.group.children.filter((c) => c.userData.belt !== undefined);
+    expect(belts.map((b) => b.userData.belt).sort()).toEqual([-1, 1]);
+    // The belt carrying you in (+1) is at x < 0, as in the walking rules.
+    expect(belts.find((b) => b.userData.belt === 1)?.position.x).toBeLessThan(0);
+    const inward = w.group.children.find((c) => c.userData.chevron === 1);
+    const outward = w.group.children.find((c) => c.userData.chevron === -1);
+    if (!inward || !outward) throw new Error('no chevrons');
+    w.update(0);
+    const [a, b] = [inward.position.z, outward.position.z];
+    w.update(0.1);
+    expect(inward.position.z - a).toBeCloseTo(WALKWAY.speed * 0.1, 1);
+    expect(outward.position.z - b).toBeCloseTo(-WALKWAY.speed * 0.1, 1);
+    const inTube: number[] = [];
+    pirateTube().group.traverse((o) => {
+      if (o.userData.belt !== undefined) inTube.push(o.userData.belt);
+    });
+    expect(inTube).toHaveLength(2);
   });
 
   it('every room has drifting air, and the hangar a line of ceiling lamps shooting light down', () => {

@@ -583,9 +583,13 @@ export default function SpaceFlight() {
         overflow: 'hidden',
         touchAction: 'none',
         userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
         // Over the site's own bars and its round + button: the game has the whole screen.
         zIndex: 1300,
       }}
+      // A long press never opens the phone's Copy / Select all menu over the controls.
+      onContextMenu={(e) => e.preventDefault()}
     >
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
       {failed && (

@@ -153,6 +153,13 @@ describe('Space', () => {
     expect(screen.queryByRole('group', { name: 'Menu' })).toBeNull();
   });
 
+  it('never opens the long-press Copy menu over the controls', () => {
+    fly();
+    const main = screen.getByRole('main');
+    expect(main.style.userSelect).toBe('none');
+    expect(fireEvent.contextMenu(main)).toBe(false);
+  });
+
   it('hides every button while you go down, so the fall is a clean shot', () => {
     fly();
     expect((screen.getByTestId('hud') as HTMLElement).style.display).toBe('contents');
