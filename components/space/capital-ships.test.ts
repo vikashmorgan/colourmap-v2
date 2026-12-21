@@ -11,6 +11,7 @@ import {
   EMBLEM_STAR,
   neonEmblem,
   ORBIT_METAL,
+  orbitPulse,
   plume,
   rebelEmblem,
   SIDE_FIRE,
@@ -189,6 +190,37 @@ describe('the capital ships', () => {
     expect(flames(v.group)).toHaveLength(0);
     expect(skulls(v.group)).toBe(0);
     v.update(2);
+  });
+
+  it("beats the Orbit core warm and slow, its circle lights in the core's gold with it", () => {
+    const v = carrier('orbit', null);
+    let sun: THREE.Mesh | null = null;
+    let windows: THREE.InstancedMesh | null = null;
+    v.group.traverse((o) => {
+      if (o.userData.sun) sun = o as THREE.Mesh;
+      if (o.userData.windows) windows = o as THREE.InstancedMesh;
+    });
+    const core = (sun as unknown as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    const lamp = (windows as unknown as THREE.InstancedMesh).material as THREE.MeshBasicMaterial;
+    expect(lamp.userData.coreLamp).toBe(true);
+    // Low and high in the beat.
+    const low = (Math.PI * 1.5) / 1.6;
+    const high = (Math.PI * 0.5) / 1.6;
+    expect(orbitPulse(low)).toBeLessThan(0.01);
+    expect(orbitPulse(high)).toBeGreaterThan(0.99);
+    v.update(low);
+    const dim = {
+      core: core.color.r,
+      lamp: lamp.color.r,
+      scale: (sun as unknown as THREE.Mesh).scale.x,
+    };
+    v.update(high);
+    expect(core.color.r).toBeGreaterThan(dim.core);
+    expect(lamp.color.r).toBeGreaterThan(dim.lamp);
+    expect((sun as unknown as THREE.Mesh).scale.x).toBeGreaterThan(dim.scale);
+    // Warm: more red than blue, gold not white.
+    expect(core.color.r).toBeGreaterThan(core.color.b * 2);
+    expect(lamp.color.g).toBeLessThan(lamp.color.r);
   });
 
   it('keeps the emblem star clear of the ring (it never touches the outer line)', () => {

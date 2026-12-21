@@ -1581,6 +1581,15 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
 /** The Orbit ship's deep dark metal: hull and panels. */
 export const ORBIT_METAL = { hull: 0x2b2d33, panel: 0x1c1d22 } as const;
 
+/** The Orbit core's warm colours: from its deep ember glow to its hot gold peak. */
+export const ORBIT_CORE = { warm: '#e8701c', hot: '#ffa838' } as const;
+
+/**
+ * How bright the Orbit ship's core is at time t, 0..1: a slow, deep heartbeat (asked 2026-12-21:
+ * "make the core more pulsing, kind of a bit more warm"). Its window and deck lights beat with it.
+ */
+export const orbitPulse = (t: number) => (0.5 + 0.5 * Math.sin(t * 1.6)) ** 1.5;
+
 /**
  * The Orbit ship: the Rebel emblem grown into a great ship (asked 2026-12-21: make that ring "a
  * really big" spaceship, "it's a ring … more like wings and fins, to give it like cool"). A huge
@@ -1645,9 +1654,16 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
   }
   g.add(panels);
   const WINDOWS = 180;
+  // The circles' inner lights burn the core's own warm gold (asked 2026-12-21: "make the inner
+  // light of the circles … like the yellow core") and beat with it.
+  const coreLamp = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(ORBIT_CORE.hot),
+    toneMapped: false,
+  });
+  coreLamp.userData.coreLamp = true;
   const lit = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.008 * H, 0.016 * H, 0.008 * H),
-    k.lamp,
+    coreLamp,
     WINDOWS,
   );
   for (let i = 0; i < WINDOWS; i++) {
@@ -1666,17 +1682,20 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
   lit.userData.windows = WINDOWS;
   g.add(lit);
   // The sun floating free in its heart (no cross of spokes: his play-test).
-  const sun = new THREE.Mesh(
-    new THREE.SphereGeometry(0.15 * H, 48, 32),
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color(AMBER.edge).multiplyScalar(1.25),
-      toneMapped: false,
-    }),
-  );
+  const sunMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(ORBIT_CORE.hot),
+    toneMapped: false,
+  });
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(0.15 * H, 48, 32), sunMat);
   sun.userData.sun = true;
   g.add(sun);
-  const sunGlow = glowSprite(AMBER.body, 0.9 * H, 0.55);
+  const sunGlow = glowSprite(ORBIT_CORE.warm, 0.9 * H, 0.55);
   g.add(sunGlow);
+  // A wide, faint ember halo that breathes slower, warming the whole ring.
+  const halo = glowSprite(AMBER.deep, 1.7 * H, 0.18);
+  g.add(halo);
+  const warm = new THREE.Color(ORBIT_CORE.warm);
+  const hot = new THREE.Color(ORBIT_CORE.hot);
   // The Saturn band: a flat ring of deck, tilted, sweeping through the great ring.
   const band = new THREE.Group();
   band.rotation.set(Math.PI / 2 - 0.35, 0, -0.45);
@@ -1704,7 +1723,7 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
   const BAND_LAMPS = 72;
   const lamps = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.012 * H, 0.012 * H, 0.03 * H + 6),
-    k.lamp,
+    coreLamp,
     BAND_LAMPS,
   );
   for (let i = 0; i < BAND_LAMPS; i++) {
@@ -1776,7 +1795,15 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
     update(t) {
       v.update(t);
       band.rotation.z = -0.45 + 0.02 * Math.sin(t * 0.2);
-      sunGlow.material.opacity = 0.5 + 0.08 * Math.sin(t * 1.1);
+      const p = orbitPulse(t);
+      sun.scale.setScalar(1 + 0.06 * p);
+      sunMat.color
+        .copy(warm)
+        .lerp(hot, 0.35 + 0.65 * p)
+        .multiplyScalar(1 + 0.15 * p);
+      sunGlow.material.opacity = 0.4 + 0.4 * p;
+      halo.material.opacity = 0.12 + 0.14 * orbitPulse(t * 0.5 - 0.6);
+      coreLamp.color.copy(hot).multiplyScalar(0.7 + 0.35 * p);
     },
   };
 }
