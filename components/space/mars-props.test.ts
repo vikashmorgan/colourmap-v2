@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { STORM_EVERY, STORM_LAST } from '@/lib/art/mars-light';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
+import { AIR } from './mars-air';
 import { marsGate, marsWorld, warpTunnel } from './mars-props';
 
 describe('the Mars props', () => {
@@ -34,6 +36,30 @@ describe('the Mars props', () => {
     const top = new THREE.Box3().setFromObject(desert as unknown as THREE.Object3D).max.y;
     expect(top).toBeLessThanOrEqual(MARS_GROUND);
     w.update(1);
+  });
+
+  it('puts everything in the one Mars air: a sky, mesas, a far city, rocks and dust devils', () => {
+    const w = marsWorld();
+    const seen = new Set<string>();
+    w.group.traverse((o) => {
+      for (const k of ['sky', 'mesas', 'farCity', 'boulders', 'devils'])
+        if (o.userData[k]) seen.add(k);
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = o.material as THREE.Material;
+      // Nothing solid is left in the scene's plain fog, or its edge would show against the sky.
+      if (m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshStandardMaterial)
+        expect(m.userData.air).toBe(true);
+    });
+    expect(seen.size).toBe(5);
+  });
+
+  it('thickens the air when the storm comes', () => {
+    const w = marsWorld();
+    w.update(1);
+    expect(AIR.uStorm.value).toBe(0);
+    w.update(STORM_EVERY - STORM_LAST / 2);
+    expect(AIR.uStorm.value).toBeCloseTo(1);
+    expect(AIR.uAirT.value).toBe(STORM_EVERY - STORM_LAST / 2);
   });
 
   it('opens the tunnel wide round you and narrows to the ring far ahead', () => {

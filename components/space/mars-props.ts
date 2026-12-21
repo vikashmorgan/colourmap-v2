@@ -6,15 +6,28 @@
  */
 
 import * as THREE from 'three';
-import { dishGeometry, hulkMesh, moonMesh } from '@/components/drive/rebel-world-view';
+import { dishGeometry, hulkMesh } from '@/components/drive/rebel-world-view';
 import { glowSprite } from '@/components/drive/vehicles';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
+import { bakeStill } from './bake';
+import { inAir, marsSkyDome, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
+import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
+import { dustDevils, type Lamp, lampField } from './mars-life';
 import { portal } from './props';
 
 /** The dusty Mars sky the fight there is fought under. */
-export const MARS_SKY = '#9a5634';
-export const MARS_FOG = 0.00034;
+export const MARS_SKY = '#a2623c';
+/** The plain haze the ships fly in; the land and the city have their own air (mars-air.ts). */
+export const MARS_FOG = 0.00024;
+/** The low sun's light on ships and buildings, and what the sky and the sand throw back. */
+export const MARS_SUNLIGHT = {
+  sun: '#ffc48c',
+  power: 3.1,
+  sky: '#b87c58',
+  sand: '#5e2e1a',
+  fill: 1.5,
+};
 
 /**
  * Clockwork round a gate (his picture, 2026-12-21: "high-tech stuff around, like clockwork …
@@ -152,75 +165,47 @@ export function marsGate(to: Place): THREE.Group {
   return g;
 }
 
-/** The desert floor: a wide plain that only dips (so nothing pokes above the flying floor), in
- * rust tones, with soft dune lines. */
-function desert(): THREE.Mesh {
-  const size = 14000;
-  const seg = 140;
-  const geo = new THREE.PlaneGeometry(size, size, seg, seg);
-  geo.rotateX(-Math.PI / 2);
-  const p = geo.attributes.position;
-  const cols: number[] = [];
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const z = p.getZ(i);
-    const dune = Math.abs(Math.sin(x * 0.004 + Math.sin(z * 0.002) * 1.5));
-    const swell = 0.5 + 0.5 * Math.sin(x * 0.0011 - z * 0.0017);
-    const h = -(dune * 16 + swell * 26);
-    p.setY(i, h);
-    const k = 0.8 + 0.2 * dune - 0.12 * swell;
-    c.setRGB(0.62 * k, 0.29 * k, 0.15 * k);
-    cols.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  ground.position.y = MARS_GROUND;
-  ground.userData.desert = true;
-  return ground;
-}
-
-/** Flat-topped mesas round the horizon, dark against the dust. */
-function mesas(): THREE.Group {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: 0x5a2c18, flatShading: true });
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + Math.sin(i * 7.3) * 0.12;
-    const d = 4200 + ((i * 613) % 1400);
-    const r = 220 + ((i * 197) % 360);
-    const h = 180 + ((i * 131) % 320);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, h, 7), mat);
-    m.position.set(Math.cos(a) * d, MARS_GROUND + h / 2 - 20, Math.sin(a) * d);
-    m.rotation.y = i;
-    g.add(m);
-  }
-  return g;
-}
-
 export interface MarsWorldView {
   group: THREE.Group;
   update(t: number): void;
 }
 
+/** A landed carrier as a few still pieces, its paint moved into the Mars air. */
+function stillHulk(hulk: THREE.Group): THREE.Group {
+  const own = new Map<THREE.Material, THREE.Material>();
+  hulk.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
+    if (o.material instanceof THREE.ShaderMaterial) return;
+    // Its own copy: the flying carriers keep theirs.
+    const m = own.get(o.material) ?? inAir((o.material as THREE.Material).clone());
+    own.set(o.material, m);
+    o.material = m;
+  });
+  const still = new THREE.Group();
+  still.add(hulk);
+  return bakeStill(still);
+}
+
 /** Everything below and around the fight over Mars. */
 export function marsWorld(): MarsWorldView {
   const group = new THREE.Group();
-  group.add(desert());
-  group.add(mesas());
+  const devils = dustDevils();
+  group.add(marsSkyDome(), desert(), mesas(), boulders(), farCity(), devils);
   // The radio-dish fields, twice the racing map's size, each field turned its own way.
   const spots = marsDishSpots();
-  const metal = new THREE.MeshLambertMaterial({
-    color: 0x8a7a6a,
-    flatShading: true,
-    side: THREE.DoubleSide,
-  });
+  const metal = inAir(
+    new THREE.MeshLambertMaterial({
+      color: 0x9a8672,
+      flatShading: true,
+      side: THREE.DoubleSide,
+    }),
+  );
   const dishes = new THREE.InstancedMesh(dishGeometry(), metal, spots.length);
   dishes.userData.dishes = spots.length;
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const k = MARS_DISH.scale;
-  const lamps: THREE.Sprite[] = [];
+  const lamps: Lamp[] = [];
   let n = 0;
   MARS_FIELDS.forEach((f, fi) => {
     for (let i = 0; i < f.rows * f.cols; i++) {
@@ -228,17 +213,17 @@ export function marsWorld(): MarsWorldView {
       q.setFromEuler(new THREE.Euler(0, fi * 1.3 + 0.08 * Math.sin(n * 3.1), 0));
       m.compose(new THREE.Vector3(...s), q, new THREE.Vector3(k, k, k));
       dishes.setMatrixAt(n, m);
-      if (n % 3 === 0) {
-        const l = glowSprite('#ff4a2a', 10, 0.8);
-        l.position.set(s[0], s[1] + (MARS_DISH.hub + 2) * k, s[2]);
-        l.userData.phase = n;
-        group.add(l);
-        lamps.push(l);
-      }
+      if (n % 3 === 0)
+        lamps.push({
+          at: [s[0], s[1] + (MARS_DISH.hub + 2) * k, s[2]],
+          colour: '#ff4a2a',
+          size: 11,
+          blink: 2.6,
+        });
       n++;
     }
   });
-  group.add(dishes);
+  group.add(dishes, lampField(lamps));
   // Two Rebel carriers landed in the sand, far out to the sides.
   for (const [x, z, h, model] of [
     [1300, 900, 2.2, 'wing'],
@@ -247,23 +232,20 @@ export function marsWorld(): MarsWorldView {
     const hulk = hulkMesh({ x: 0, y: 0, h, model, roll: 0.1, sink: 6 });
     hulk.scale.multiplyScalar(2.5);
     hulk.position.set(x, MARS_GROUND - 14, z);
-    group.add(hulk);
+    group.add(stillHulk(hulk));
   }
   // The huge orange moon, low ahead of the fight.
-  const moon = moonMesh();
+  const moon = marsMoon();
   moon.position.set(-2600, 1300, 7600);
   group.add(moon);
   // The Rebel city: the works, the towers in the dust and the dome city (lib/art/mars-city.ts).
   const city = marsCity(MARS_GROUND);
   group.add(city.group);
-  // Dust hanging over the plain.
-  const dust = glowSprite('#c87a48', 9000, 0.22);
-  dust.position.set(0, MARS_GROUND + 600, 3000);
-  group.add(dust);
   return {
     group,
     update(t) {
-      for (const l of lamps) l.visible = Math.sin(t * 2.4 + l.userData.phase) > 0.2;
+      stepAir(t);
+      (devils.userData.tick as (t: number) => void)(t);
       city.update(t);
     },
   };

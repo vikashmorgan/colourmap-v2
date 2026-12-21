@@ -1060,6 +1060,19 @@ describe('the fight over Mars', () => {
     expect(b.events.some((e) => e.type === 'bump')).toBe(true);
   });
 
+  it('starts nothing inside the city: no ship, hoop, mine, portal or gun', () => {
+    const b = newBattle(11, { place: 'mars' });
+    const all: Vec3[] = [
+      ...b.crafts.map((c) => c.pos),
+      ...b.hoops.map((h) => h.pos),
+      ...b.mines.map((m) => m.pos),
+      ...b.portals.map((p) => p.pos),
+      ...b.motherships.map((m) => m.pos),
+      b.gate.pos,
+    ];
+    for (const p of all) expect(b.city.some((s) => insideSolid(s, p, 6))).toBe(false);
+  });
+
   it('raises the Rebel city over Mars only: towers, works and domes bump you, the arch lets you through', () => {
     expect(newBattle(11, { place: 'space' }).city).toEqual([]);
     const b = marsClear();

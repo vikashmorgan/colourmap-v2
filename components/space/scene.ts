@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import type { ShipParts } from '@/lib/art/drive-design';
+import { MARS_LIGHT } from '@/lib/art/mars-light';
 import {
   arriveAtGate,
   type Battle,
@@ -84,6 +85,7 @@ import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighte
 import {
   MARS_FOG,
   MARS_SKY,
+  MARS_SUNLIGHT,
   type MarsWorldView,
   marsGate,
   marsWorld,
@@ -240,6 +242,9 @@ export class SpaceScene {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
   private env: THREE.Texture | null = null;
+  /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
+  private sun = new THREE.DirectionalLight();
+  private fill = new THREE.HemisphereLight();
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
   private capitals: CapitalView[] = [];
@@ -345,10 +350,7 @@ export class SpaceScene {
     this.scene.fog = new THREE.FogExp2(SKY, SPACE_FOG);
     this.scene.environment = this.env;
 
-    const sun = new THREE.DirectionalLight('#ffd8b0', 2.4);
-    sun.position.copy(SUN_DIR).multiplyScalar(100);
-    this.scene.add(sun);
-    this.scene.add(new THREE.HemisphereLight('#4a3c30', '#0a0806', 0.5));
+    this.scene.add(this.sun, this.fill);
     const stars = starfield();
     const sunDisc = farSun();
     this.scene.add(stars, sunDisc);
@@ -596,6 +598,15 @@ export class SpaceScene {
     for (const o of this.spaceOnly) o.visible = !onMars;
     this.planet.visible = !onMars;
     this.rocks.group.visible = !onMars;
+    // Mars: a low gold sun behind the city, the shadows filled by a dusty sky. Space: a hard sun.
+    const L = MARS_SUNLIGHT;
+    if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
+    else this.sun.position.copy(SUN_DIR).multiplyScalar(100);
+    this.sun.color.set(onMars ? L.sun : '#ffd8b0');
+    this.sun.intensity = onMars ? L.power : 2.4;
+    this.fill.color.set(onMars ? L.sky : '#4a3c30');
+    this.fill.groundColor.set(onMars ? L.sand : '#0a0806');
+    this.fill.intensity = onMars ? L.fill : 0.5;
     if (onMars) {
       (this.scene.fog as THREE.FogExp2).density = MARS_FOG;
       (this.scene.fog as THREE.FogExp2).color.set(MARS_SKY);
