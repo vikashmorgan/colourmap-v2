@@ -1,0 +1,292 @@
+/**
+ * The space mode's soundtrack (asked 2026-12-21: "can you do like a soundtrack, like a background
+ * soundtrack?"), made in code with Web Audio like every other sound (components/space/sound.ts).
+ *
+ * Deep, warm, slow synths with a little of the Rebels' desert in them: a wide pad moving through
+ * four chords, a low pulse, a plucked arpeggio in a desert scale, and now and then a slow sliding
+ * reed-like line. It builds with the fight (`setHeat`): calm, the pad and the reed float alone;
+ * as the fight grows, the pulse, the arpeggio and soft drums come in.
+ *
+ * Notes are scheduled a little ahead of the clock (`schedule`), so it plays steadily live and
+ * renders the same offline.
+ */
+
+export type Ctx = BaseAudioContext;
+
+/** Beats a minute, and the bar (four beats). */
+export const BPM = 84;
+export const BEAT = 60 / BPM;
+export const BAR = BEAT * 4;
+
+/** D, and the desert scale over it (Phrygian dominant: D Eb F# G A Bb C), in semitones. */
+export const ROOT = 38;
+export const DESERT = [0, 1, 4, 5, 7, 8, 10];
+
+/** The chords, two bars each: D minor (add 9), B flat, G minor, A (the turn back). */
+export const CHORDS: number[][] = [
+  [0, 7, 14, 15, 19],
+  [-4, 3, 10, 14, 17],
+  [-7, 5, 10, 12, 17],
+  [-5, 4, 11, 14, 16],
+];
+
+export const midiHz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+
+/** Which layers sound at a heat (0 calm .. 1 full fight), each 0..1. */
+export function layersAt(heat: number) {
+  const h = Math.max(0, Math.min(1, heat));
+  const ramp = (a: number, b: number) => Math.max(0, Math.min(1, (h - a) / (b - a)));
+  return {
+    pad: 1,
+    reed: 1 - ramp(0.3, 0.7),
+    pulse: ramp(0.2, 0.5),
+    arp: ramp(0.35, 0.7),
+    drums: ramp(0.55, 0.9),
+  };
+}
+
+/** The chord (semitones over ROOT) at a bar. */
+export const chordAt = (bar: number) => CHORDS[Math.floor(bar / 2) % CHORDS.length];
+
+/** The arpeggio's note for a sixteenth within a bar: up and down the chord, desert notes between. */
+export function arpNote(bar: number, step: number): number {
+  const c = chordAt(bar);
+  const shape = [0, 1, 2, 3, 2, 4, 3, 1, 0, 2, 3, 4, 3, 2, 1, 2];
+  const n = c[shape[step % 16] % c.length];
+  // Every fourth bar the off-beats lean on the scale's flat second, the desert's sound.
+  if (bar % 4 === 3 && step % 4 === 3) return 12 + DESERT[1];
+  return n + 12;
+}
+
+/** The reed's slow line: a few long notes per four bars, sliding between them. */
+export const REED = [7, 8, 7, 4, 5, 4, 1, 0];
+
+export class SpaceMusic {
+  readonly out: GainNode;
+  private layers: Record<keyof ReturnType<typeof layersAt>, GainNode>;
+  private delay: DelayNode;
+  private noise: AudioBuffer;
+  private next = 0;
+  private step = 0;
+  heat = 0;
+
+  constructor(
+    private ctx: Ctx,
+    into: AudioNode,
+  ) {
+    this.out = ctx.createGain();
+    this.out.gain.value = 0.55;
+    this.out.connect(into);
+    const layer = () => {
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      g.connect(this.out);
+      return g;
+    };
+    this.layers = { pad: layer(), reed: layer(), pulse: layer(), arp: layer(), drums: layer() };
+    // A dotted-eighth echo on the arpeggio and the reed: the wide, open feel.
+    this.delay = ctx.createDelay(2);
+    this.delay.delayTime.value = BEAT * 0.75;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.38;
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 2400;
+    this.delay.connect(tone);
+    tone.connect(fb);
+    fb.connect(this.delay);
+    const wet = ctx.createGain();
+    wet.gain.value = 0.5;
+    tone.connect(wet);
+    wet.connect(this.out);
+    const len = ctx.sampleRate;
+    this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = this.noise.getChannelData(0);
+    let seed = 5;
+    for (let i = 0; i < len; i++) {
+      seed = (seed * 16807) % 2147483647;
+      d[i] = (seed / 2147483647) * 2 - 1;
+    }
+    this.setHeat(0, 0);
+  }
+
+  /** How hot the fight is, 0..1; the layers swell or fade over a few seconds. */
+  setHeat(heat: number, glide = 2.5) {
+    this.heat = Math.max(0, Math.min(1, heat));
+    const l = layersAt(this.heat);
+    const t = this.ctx.currentTime;
+    for (const k of Object.keys(l) as (keyof typeof l)[]) {
+      const level = { pad: 0.45, reed: 0.32, pulse: 0.55, arp: 0.24, drums: 0.6 }[k] * l[k];
+      if (glide <= 0) this.layers[k].gain.value = level;
+      else this.layers[k].gain.setTargetAtTime(level, t, glide / 3);
+    }
+  }
+
+  /** Schedules every note that starts before `until` (seconds on the audio clock). */
+  schedule(until: number) {
+    if (this.next === 0) this.next = Math.max(this.ctx.currentTime, 0.05);
+    const sixteenth = BEAT / 4;
+    while (this.next < until) {
+      const s = this.step;
+      const bar = Math.floor(s / 16);
+      const inBar = s % 16;
+      const t = this.next;
+      if (inBar === 0 && bar % 2 === 0) this.pad(t, chordAt(bar), BAR * 2);
+      if (inBar % 2 === 0) this.pulse(t, chordAt(bar)[0], inBar % 8 === 0);
+      this.pluck(t, arpNote(bar, inBar), inBar % 4 === 0 ? 1 : 0.6);
+      if (inBar === 0 && bar % 2 === 0) this.reed(t, bar);
+      this.drums(t, inBar);
+      this.step++;
+      this.next += sixteenth;
+    }
+  }
+
+  /* ── The instruments ─────────────────────────────────────── */
+
+  private env(t: number, attack: number, hold: number, release: number, level: number) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + attack);
+    g.gain.setValueAtTime(level, t + attack + hold);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
+    return g;
+  }
+
+  /** The pad: each chord note as three slightly detuned saws, through a slowly opening filter. */
+  private pad(t: number, chord: number[], len: number) {
+    const ctx = this.ctx;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 0.7;
+    f.frequency.setValueAtTime(380, t);
+    f.frequency.linearRampToValueAtTime(900, t + len * 0.5);
+    f.frequency.linearRampToValueAtTime(420, t + len);
+    const g = this.env(t, len * 0.3, len * 0.62, len * 0.6, 0.08);
+    f.connect(g);
+    g.connect(this.layers.pad);
+    for (const n of chord) {
+      for (const d of [-9, 0, 8]) {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = midiHz(ROOT + 12 + n);
+        o.detune.value = d;
+        o.connect(f);
+        o.start(t);
+        o.stop(t + len * 1.6);
+      }
+    }
+  }
+
+  /** The pulse: a low, round eighth-note bass on the chord's root. */
+  private pulse(t: number, n: number, accent: boolean) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = midiHz(ROOT + n);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = accent ? 420 : 300;
+    const g = this.env(t, 0.008, 0.06, BEAT * 0.35, accent ? 0.9 : 0.6);
+    o.connect(lp);
+    lp.connect(g);
+    g.connect(this.layers.pulse);
+    o.start(t);
+    o.stop(t + BEAT * 0.6);
+  }
+
+  /** The arpeggio: a short warm pluck, echoed. */
+  private pluck(t: number, n: number, level: number) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = midiHz(ROOT + 12 + n);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(3200, t);
+    lp.frequency.exponentialRampToValueAtTime(500, t + 0.25);
+    const g = this.env(t, 0.004, 0.02, 0.28, 0.5 * level);
+    o.connect(lp);
+    lp.connect(g);
+    g.connect(this.layers.arp);
+    const send = ctx.createGain();
+    send.gain.value = 0.6;
+    g.connect(send);
+    send.connect(this.delay);
+    o.start(t);
+    o.stop(t + 0.35);
+  }
+
+  /** The reed: a slow sliding line with a gentle vibrato, like a desert flute far off. */
+  private reed(t: number, bar: number) {
+    const ctx = this.ctx;
+    const i = (bar / 2) % REED.length;
+    const from = REED[i];
+    const to = REED[(i + 1) % REED.length];
+    const len = BAR * 1.6;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(midiHz(ROOT + 24 + from), t);
+    o.frequency.setValueAtTime(midiHz(ROOT + 24 + from), t + len * 0.6);
+    o.frequency.exponentialRampToValueAtTime(midiHz(ROOT + 24 + to), t + len * 0.75);
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 5.2;
+    const depth = ctx.createGain();
+    depth.gain.value = 4;
+    vib.connect(depth);
+    depth.connect(o.detune);
+    // A breath of noise in the tone, for a reed's edge.
+    const breath = ctx.createBufferSource();
+    breath.buffer = this.noise;
+    breath.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = midiHz(ROOT + 24 + from) * 2;
+    bp.Q.value = 6;
+    const bg = ctx.createGain();
+    bg.gain.value = 0.15;
+    breath.connect(bp);
+    bp.connect(bg);
+    const g = this.env(t, len * 0.25, len * 0.45, len * 0.3, 0.3);
+    o.connect(g);
+    bg.connect(g);
+    g.connect(this.layers.reed);
+    const send = ctx.createGain();
+    send.gain.value = 0.5;
+    g.connect(send);
+    send.connect(this.delay);
+    for (const s of [o, vib, breath]) {
+      s.start(t);
+      s.stop(t + len + 0.1);
+    }
+  }
+
+  /** Soft drums: a deep kick on 1 and 3, a brushed snare on 2 and 4, a shaker on the eighths. */
+  private drums(t: number, inBar: number) {
+    const ctx = this.ctx;
+    if (inBar === 0 || inBar === 8 || inBar === 14) {
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(110, t);
+      o.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+      const g = this.env(t, 0.003, 0.02, 0.3, inBar === 14 ? 0.5 : 1);
+      o.connect(g);
+      g.connect(this.layers.drums);
+      o.start(t);
+      o.stop(t + 0.4);
+    }
+    const hit = (type: BiquadFilterType, freq: number, len: number, level: number) => {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noise;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      const g = this.env(t, 0.002, 0.01, len, level);
+      n.connect(f);
+      f.connect(g);
+      g.connect(this.layers.drums);
+      n.start(t, (inBar * 0.031) % 0.5);
+      n.stop(t + len + 0.05);
+    };
+    if (inBar === 4 || inBar === 12) hit('bandpass', 1800, 0.18, 0.35);
+    if (inBar % 2 === 0) hit('bandpass', 6500, 0.05, inBar % 4 === 2 ? 0.07 : 0.035);
+  }
+}
