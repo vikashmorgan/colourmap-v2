@@ -580,6 +580,21 @@ browser, no files to load (rules lib/art/space-sound.ts, player components/space
 - **Starting and stopping:** sound starts on your first tap or key (browsers ask for one). The
   Sound pill or the M key turns it off and on, and the choice is kept on this device.
 
+## Offline (built 2026-12-21)
+
+Asked: play it with no internet ("yes do without internet first"). Code: `app/space-play/page.tsx`,
+`public/space-sw.js`, `public/space.webmanifest`, `components/space/offline.ts`.
+
+- **Its own page**: `/space-play` is the space game alone, full screen, with its own home-screen
+  manifest ("Space", opens full screen on `/space-play`; never the Brain app's `/day`).
+- **Kept on the phone**: opening it once online registers a service worker for that page only.
+  It keeps the page and every built file the page names, and keeps any file the game asks for
+  later the first time it loads.
+- **With no network**: the page and its files come from what was kept, so the game starts in
+  flight mode. With a network the page is fetched fresh, so updates still arrive.
+- **The rest of the site** never goes through this worker; links out of the game (Drive) still
+  need the internet.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

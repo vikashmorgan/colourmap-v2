@@ -1,0 +1,16 @@
+{
+  "name": "Space: Rebels against the Pirates",
+  "short_name": "Space",
+  "description": "A fleet battle in a night sky. Plays offline once opened.",
+  "start_url": "/space-play",
+  "scope": "/space-play",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0b0907",
+  "theme_color": "#0b0907",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/icon", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-icon", "sizes": "180x180", "type": "image/png" }
+  ]
+}
