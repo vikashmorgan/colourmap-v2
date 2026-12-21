@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import { AMBER, amberField, spaceWindow } from '@/components/space/amber';
 import { rebelEmblem } from '@/components/space/capital-ships';
 import { marsGate } from '@/components/space/mars-props';
 import {
@@ -42,7 +43,7 @@ export function kit() {
     rib: new THREE.MeshStandardMaterial({ color: 0x2e2a26, metalness: 0.7, roughness: 0.45 }),
     neon: new THREE.MeshBasicMaterial({ color: ORANGE_HOT, toneMapped: false }),
     field: new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#ff7a2a').multiplyScalar(1.1),
+      color: new THREE.Color(AMBER.body).multiplyScalar(1.15),
       toneMapped: false,
     }),
     gold: new THREE.MeshStandardMaterial({
@@ -63,7 +64,8 @@ export function porthole(k: Kit, r: number, filled: boolean): THREE.Group {
   const frame = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.12, 8, 32), k.rib);
   g.add(frame);
   if (filled) {
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(r * 0.94, 32), k.field);
+    // His amber: deep in the middle, yellower at the edge (asked 2026-12-21).
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(r * 0.94, 32), amberField(r * 0.94));
     fill.position.z = -0.05;
     g.add(fill);
   } else {
@@ -76,9 +78,31 @@ export function porthole(k: Kit, r: number, filled: boolean): THREE.Group {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, r * 0.025, 6, 48), k.neon);
     g.add(rim);
   }
-  const glow = glowSprite(ORANGE, r * 3.2, filled ? 0.35 : 0.22);
+  const glow = glowSprite(AMBER.body, r * 3.2, filled ? 0.35 : 0.22);
   glow.position.z = 0.4;
   g.add(glow);
+  return g;
+}
+
+/** A big round window onto space: a heavy dark frame, an amber rim, stars and night behind. */
+export function spacePorthole(k: Kit, r: number, seed: number): THREE.Group {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.1, 10, 48), k.rib);
+  g.add(frame);
+  const glass = spaceWindow(r * 0.95, seed);
+  const pane = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 48), glass);
+  pane.position.z = -0.05;
+  g.add(pane);
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(r * 1.05, r * 0.02, 6, 64),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(AMBER.edge).multiplyScalar(1.5),
+      toneMapped: false,
+    }),
+  );
+  g.add(rim);
+  g.userData.spaceWindow = true;
+  g.userData.glass = glass;
   return g;
 }
 
@@ -247,6 +271,7 @@ export function hangar(): RoomView {
   const k = kit();
   const g = new THREE.Group();
   const { x: hx, z0, z1, height } = HANGAR;
+  const windows: THREE.Group[] = [];
   const len = z1 - z0;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(hx * 2, len), k.floor);
   floor.rotation.x = -Math.PI / 2;
@@ -256,11 +281,14 @@ export function hangar(): RoomView {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(1, height, len), k.wall);
     wall.position.set(sx * (hx + 0.5), height / 2, (z0 + z1) / 2);
     g.add(wall);
-    for (let z = z0 + 12; z < z1 - 8; z += 16) {
-      const w = porthole(k, 3, Math.round(z / 16) % 2 === 0);
-      w.position.set(sx * hx, height * 0.62, z);
+    // Big round windows onto space down both walls (asked 2026-12-21: "make them bigger and have
+    // like be a window to space"), each rimmed in amber.
+    for (let z = z0 + 20; z < z1 - 14; z += 24) {
+      const w = spacePorthole(k, 7.5, z + sx);
+      w.position.set(sx * (hx - 0.05), height * 0.52, z);
       w.rotation.y = -sx * (Math.PI / 2);
       g.add(w);
+      windows.push(w);
     }
   }
   // Ribs overhead: arches across the hall.
@@ -322,11 +350,12 @@ export function hangar(): RoomView {
     new THREE.Vector3(triH * 0.62 * s, y0, 0),
     new THREE.Vector3(0, y0 + (triH - 0.5) * s, 0),
   ];
+  // In his amber (asked 2026-12-21): yellow at the outer edge, deepening inward.
   const rings: [number, string, number, number][] = [
-    [1, '#ff3a22', 0.45, 0],
-    [0.8, '#ff7a2a', 0.32, 6],
-    [0.6, '#ffc890', 0.26, 12],
-    [0.42, '#fff0dc', 0.2, 18],
+    [1, AMBER.edge, 0.45, 0],
+    [0.8, '#e8902c', 0.32, 6],
+    [0.6, AMBER.body, 0.26, 12],
+    [0.42, AMBER.deep, 0.2, 18],
   ];
   const gateRings: THREE.Group[] = [];
   for (const [s, col, thick, depth] of rings) {
@@ -363,7 +392,7 @@ export function hangar(): RoomView {
       void main(){
         float h = clamp((vP.y - uBase) / (uTop - uBase), 0.0, 1.0);
         float pulse = 0.85 + 0.15 * sin(uTime * 2.0);
-        vec3 col = mix(vec3(1.0, 0.95, 0.86), vec3(1.0, 0.62, 0.3), h);
+        vec3 col = mix(vec3(0.85, 0.45, 0.12), vec3(0.95, 0.67, 0.23), h);
         gl_FragColor = vec4(col * pulse, (0.55 - 0.3 * h) * pulse);
       }`,
     transparent: true,
@@ -374,10 +403,10 @@ export function hangar(): RoomView {
   const field = new THREE.Mesh(new THREE.ShapeGeometry(fieldShape), fieldMat);
   field.position.z = gz + 18.5;
   g.add(field);
-  const gateGlow = glowSprite(ORANGE, triH * 1.8, 0.45);
+  const gateGlow = glowSprite(AMBER.body, triH * 1.8, 0.45);
   gateGlow.position.set(0, triH * 0.4, gz - 2);
   g.add(gateGlow);
-  const coreGlow = glowSprite('#fff0dc', triH * 0.9, 0.5);
+  const coreGlow = glowSprite(AMBER.edge, triH * 0.9, 0.4);
   coreGlow.position.set(0, triH * 0.25, gz + 16);
   g.add(coreGlow);
   // The gate's glow on the glossy floor: a long warm streak toward you.
@@ -435,10 +464,26 @@ export function hangar(): RoomView {
     const l = new THREE.PointLight('#ffb070', 140, 70, 1.6);
     l.position.set(0, height - 6, z);
     g.add(l);
-    // A soft shaft of light under each lamp, dust drifting through it.
-    const shaft = lightShaft('#ffb070', 1.2, 9, height - 6, 0.07);
-    shaft.position.set(0, (height - 6) / 2, z);
+  }
+  // A line of lamps down the ceiling to the gate, each shooting light down, lit one after another
+  // toward the triangle (asked 2026-12-21: "a line of them … bam, bam, bam … towards that
+  // triangle in the distance").
+  const lampLine: { shaft: THREE.Mesh; head: THREE.Mesh; u: number }[] = [];
+  const headMat = (u: number) =>
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(AMBER.edge).multiplyScalar(1.4 + u),
+      toneMapped: false,
+    });
+  for (let z = z0 + 16; z < z1 - 4; z += 8) {
+    const u = (z - z0) / len;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.4, 1.2), headMat(0));
+    head.position.set(0, height - 1.2, z);
+    head.userData.ceilingLamp = u;
+    g.add(head);
+    const shaft = lightShaft(AMBER.edge, 0.6, 3.2, height - 1.6, 0.06);
+    shaft.position.set(0, (height - 1.6) / 2, z);
     g.add(shaft);
+    lampLine.push({ shaft, head, u });
   }
   const dust = motes(700, [hx * 2 - 4, height - 4, len - 20], '#ffc890', 0.08, 7);
   dust.points.position.z = (z0 + z1) / 2;
@@ -447,6 +492,16 @@ export function hangar(): RoomView {
     group: g,
     update(t) {
       dust.update(t);
+      for (const w of windows) (w.userData.glass as THREE.ShaderMaterial).uniforms.uTime.value = t;
+      // A pulse runs down the lamp line to the gate, again and again.
+      const head = (t * 0.45) % 1.4;
+      for (const l of lampLine) {
+        const k = Math.exp(-(((l.u - head) * 9) ** 2));
+        (l.shaft.material as THREE.MeshBasicMaterial).opacity = 0.04 + 0.14 * k;
+        (l.head.material as THREE.MeshBasicMaterial).color
+          .set(AMBER.edge)
+          .multiplyScalar(0.9 + 1.4 * k);
+      }
       fieldMat.uniforms.uTime.value = t;
       // The rings breathe one after another, a slow pull into the gate.
       gateRings.forEach((r, i) => {

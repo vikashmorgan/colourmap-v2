@@ -33,6 +33,7 @@ import {
   SQUAD,
 } from '@/lib/art/space';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
+import { TUNNEL_TIME, tunnelFade } from './mars-props';
 import {
   CHASE,
   FAR,
@@ -363,7 +364,7 @@ describe('the space scene', () => {
       if (o.userData.tunnel) tunnel = true;
     });
     expect(tunnel).toBe(true);
-    run(scene, 2);
+    run(scene, TUNNEL_TIME);
     expect(scene.tunnelAt).toBe(-1);
     expect(scene.place).toBe('mars');
     expect(scene.battle.place).toBe('mars');
@@ -380,7 +381,7 @@ describe('the space scene', () => {
     expect(scene.battle.place).toBe('mars');
     lineUpGate();
     scene.frame(1 / 30);
-    run(scene, 2);
+    run(scene, TUNNEL_TIME);
     expect(scene.place).toBe('space');
     desert = false;
     graph(scene).traverseVisible((o) => {
@@ -523,5 +524,31 @@ describe('round 9 in the scene', () => {
     playerOf(scene.battle).pos = [2000, 0, 2000];
     run(scene, 0.5);
     expect(planet.position.clone().sub(cam(scene).position).distanceTo(off)).toBeLessThan(1);
+  });
+});
+
+describe('the amber tunnel', () => {
+  it('carries you through a portal too, not only the gate to Mars, and stays in space', () => {
+    const { scene } = make();
+    const you = playerOf(scene.battle);
+    const f = faceOf(PORTAL_A.yaw);
+    you.pos = [PORTAL_A.pos[0] - f[0], PORTAL_A.pos[1], PORTAL_A.pos[2] - f[2]];
+    you.yaw = PORTAL_A.yaw;
+    you.pitch = 0;
+    scene.battle.warpCool = 0;
+    scene.frame(1 / 30);
+    expect(scene.tunnelAt).toBeGreaterThanOrEqual(0);
+    run(scene, TUNNEL_TIME);
+    expect(scene.tunnelAt).toBe(-1);
+    expect(scene.place).toBe('space');
+    scene.dispose();
+  });
+
+  it('rides long and calm: in gently, held, out gently', () => {
+    expect(TUNNEL_TIME).toBeGreaterThan(3);
+    expect(tunnelFade(0.25)).toBeCloseTo(0.5);
+    expect(tunnelFade(TUNNEL_TIME / 2)).toBe(1);
+    expect(tunnelFade(TUNNEL_TIME - 0.35)).toBeCloseTo(0.5);
+    expect(tunnelFade(TUNNEL_TIME)).toBe(0);
   });
 });

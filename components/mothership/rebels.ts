@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import { amberGlass } from '@/components/space/amber';
 
 export type RebelKind = 'nomad' | 'hunter' | 'lanternVisor' | 'lanternRim' | 'lanternBall';
 
@@ -160,6 +161,40 @@ function lance(m: Mats, k: number): THREE.Group {
   return g;
 }
 
+/**
+ * Ski goggles in his amber (asked 2026-12-21, with a picture: matte amber, yellower to the edges,
+ * no white reflection): a wide curved lens across the face in a black frame, on a black strap.
+ */
+export function goggles(r: number, m: Mats): THREE.Group {
+  const g = new THREE.Group();
+  g.userData.goggles = true;
+  const wide = Math.PI * 0.78;
+  const lens = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      r * 1.08,
+      28,
+      10,
+      Math.PI / 2 - wide / 2,
+      wide,
+      Math.PI * 0.4,
+      Math.PI * 0.3,
+    ),
+    amberGlass(1.05),
+  );
+  lens.userData.lens = true;
+  g.add(lens);
+  // The black strap round the back of the head (only the back half, so it never crosses the lens).
+  const strap = new THREE.Mesh(
+    new THREE.TorusGeometry(r * 1.08, r * 0.08, 6, 24, Math.PI),
+    m.helmet,
+  );
+  strap.rotation.x = Math.PI / 2;
+  strap.rotation.z = Math.PI;
+  strap.position.y = r * 0.12;
+  g.add(strap);
+  return g;
+}
+
 function nomad(m: Mats): { rig: Rig; lance: THREE.Group } {
   const r = rig(m, 1, m.cloak, m.cloak);
   // The cloak: a long cone from the shoulders to the shins, a hood over the helmet.
@@ -177,6 +212,7 @@ function nomad(m: Mats): { rig: Rig; lance: THREE.Group } {
   hood.rotation.x = -0.35;
   hood.position.set(0, 0.03, -0.05);
   r.head.add(hood);
+  r.head.add(goggles(0.2, m));
   // Rust and chrome gear: a chest plate and a belt.
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.06), m.gear);
   plate.position.set(0, 0.55, 0.2);
@@ -201,12 +237,8 @@ function hunter(m: Mats): Rig {
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), m.helmet);
   helmet.scale.set(1, 1.08, 1.05);
   r.head.add(helmet);
-  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.05), m.glow);
-  slit.position.set(0, 0.02, 0.18);
-  r.head.add(slit);
-  const visor = glowSprite(ORANGE, 0.5, 0.6);
-  visor.position.set(0, 0.02, 0.22);
-  r.head.add(visor);
+  // Amber ski goggles under the hat brim, in place of the old visor slit.
+  r.head.add(goggles(0.19, m));
   // The wide desert hat.
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.03, 20), m.leather);
   brim.position.y = 0.17;
@@ -273,13 +305,13 @@ function lantern(m: Mats, kind: RebelKind): Rig {
       helmetR * 1.02,
       20,
       12,
-      -Math.PI * 0.32,
+      Math.PI / 2 - Math.PI * 0.32,
       Math.PI * 0.64,
       Math.PI * 0.3,
       Math.PI * 0.36,
     );
     if (kind === 'lanternVisor') {
-      r.head.add(new THREE.Mesh(visorGeo, m.glow));
+      r.head.add(new THREE.Mesh(visorGeo, amberGlass(1.3)));
       const g = glowSprite(ORANGE, 1.2, 0.7);
       g.position.z = helmetR;
       r.head.add(g);
