@@ -344,6 +344,20 @@ describe('Drive', () => {
     expect(JSON.parse(window.localStorage.getItem(DESIGN_KEY) ?? '{}').crashes).toBe('out');
   });
 
+  it("links to the full Garage page in the app, but not on the game's own site", () => {
+    play();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Garage' }));
+    expect(screen.getByRole('link', { name: 'Full garage ›' })).toBeDefined();
+    cleanup();
+    render(<DriveGame standalone />);
+    fireEvent.pointerDown(screen.getByTestId('title-screen'));
+    fireEvent.click(screen.getByRole('button', { name: 'Race' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Garage' }));
+    expect(screen.queryByRole('link', { name: 'Full garage ›' })).toBeNull();
+  });
+
   it('opens the menu, remembers a design choice and closes on Esc; Esc again goes back', () => {
     play();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
@@ -620,6 +634,9 @@ describe('Drive', () => {
       reactors: 'quad',
     });
     expect(window.localStorage.getItem(MENU_TAB_KEY)).toBe('garage');
+    // The ride chosen is the ride on every track (2026-12-18: "I changed car but didn't see new
+    // ride"), not only the one open when it was chosen.
+    expect(new Set(Object.values(saved.vehicle))).toEqual(new Set(['car']));
     // Leaving the Garage wakes the game.
     engine.start.mockClear();
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
