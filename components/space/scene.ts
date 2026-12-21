@@ -844,7 +844,11 @@ export class SpaceScene {
         break;
       }
       if (e.type === 'boom') {
-        this.boom(e.pos, e.big ? 220 : e.kind === 'sputnik' ? 14 : 22, e.big ? 3 : 1.1);
+        this.boom(
+          e.pos,
+          e.big ? 220 : e.kind === 'sputnik' ? 14 : e.kind === 'bigsputnik' ? 34 : 22,
+          e.big ? 3 : 1.1,
+        );
         if (e.big) this.debris.burst(e.pos, 36, 7);
         else this.debris.burst(e.pos, e.kind === 'sputnik' ? 5 : 9);
       }

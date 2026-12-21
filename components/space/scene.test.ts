@@ -28,6 +28,7 @@ import {
   IDLE_PAD,
   PORTAL_A,
   PORTAL_B,
+  pirateCounts,
   playerOf,
   REPAIR_AT,
   SQUAD,
@@ -80,7 +81,8 @@ describe('the space scene', () => {
     expect(s.phase).toBe('fight');
     expect(s.lockOn).toBe(true);
     expect(s.allies).toBe(6);
-    expect(s.pirates).toBe(13);
+    const mixed = pirateCounts('mixed');
+    expect(s.pirates).toBe(mixed.gunships + mixed.reavers + mixed.sputniks + mixed.bigSputniks);
     expect(s.ember).toBe(1);
     scene.dispose();
   });
@@ -313,7 +315,10 @@ describe('the space scene', () => {
     ).toBe(true);
     expect(scene.battle.crafts.some((c) => c.kind === 'sputnik')).toBe(false);
     expect(scene.battle.lockOn).toBe(false);
-    expect(statuses.at(-1)?.pirates).toBe(10);
+    const only = pirateCounts('gunships');
+    expect(statuses.at(-1)?.pirates).toBe(
+      only.gunships + only.reavers + only.sputniks + only.bigSputniks,
+    );
     scene.dispose();
   });
 

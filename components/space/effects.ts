@@ -7,7 +7,15 @@
 
 import * as THREE from 'three';
 import { glowTexture } from '@/components/drive/vehicles';
-import { BOOST, CRUISE, type Craft, forwardOf, type Side, type Vec3 } from '@/lib/art/space';
+import {
+  BOOST,
+  CRUISE,
+  type Craft,
+  forwardOf,
+  isSputnik,
+  type Side,
+  type Vec3,
+} from '@/lib/art/space';
 
 /* ── Engine trails ─────────────────────────────────────────── */
 
@@ -72,13 +80,13 @@ export class Trails {
     const mesh = new THREE.Mesh(geo, this.material);
     mesh.frustumCulled = false;
     this.group.add(mesh);
-    const key = c.kind === 'sputnik' ? 'sputnik' : c.side;
+    const key = isSputnik(c.kind) ? 'sputnik' : c.side;
     return {
       mesh,
       points: [],
       since: TRAIL_STEP,
       colour: new THREE.Color(TRAIL_COLOURS[key]),
-      width: c.kind === 'sputnik' ? 0.2 : 0.35,
+      width: c.kind === 'sputnik' ? 0.2 : c.kind === 'bigsputnik' ? 0.5 : 0.35,
     };
   }
 
