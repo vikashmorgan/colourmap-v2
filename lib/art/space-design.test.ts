@@ -31,6 +31,7 @@ describe('the space design space', () => {
     expect(DEFAULT_SPACE_DESIGN.flagship).toBe('skull');
     expect(SPACE_CATEGORIES[at('carrier')].options.map((o) => o.id)).toEqual([
       'ring',
+      'orbit',
       'wing',
       'ark',
       'halo',
