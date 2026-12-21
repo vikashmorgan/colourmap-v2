@@ -487,8 +487,8 @@ export function hangar(): RoomView {
   }
   // Red-orange ring light (asked 2026-12-21, with the dark crescent ship's glowing half ring: "I
   // want that kind of red light inside the mothership"): three great half rings arch over the hall
-  // behind dark slats, and on the back wall over the door a whole ring frames the Rebel emblem in
-  // neon.
+  // behind dark slats, and on the back wall over the door the Rebel emblem glows in neon (no ring
+  // round it: asked 2026-12-21, "no need for the outer orange ring around logo").
   const ringLights: { update(t: number): void }[] = [];
   for (const z of [48, 96, 144]) {
     const arch = ringLight(hx - 2, { arc: 0.5, facing: Math.PI / 2, slats: 30, width: 1.1 });
@@ -501,10 +501,6 @@ export function hangar(): RoomView {
     l.position.set(0, height - 5, z);
     g.add(l);
   }
-  const backRing = ringLight(11, { slats: 22, width: 1.2 });
-  backRing.mesh.position.set(0, dh + 11.5, z0 + 0.1);
-  g.add(backRing.mesh);
-  ringLights.push(backRing);
   const sign = neonEmblem(12);
   sign.position.set(0, dh + 11.5, z0 + 0.3);
   g.add(sign);

@@ -92,6 +92,7 @@ import {
   SPUTNIKS,
   SQUAD,
   STREAK_GAP,
+  scale,
   segmentHits,
   setLockOn,
   startRoll,
@@ -1206,6 +1207,65 @@ describe('the big Sputniks', () => {
     expect(craftName('bigsputnik')).toBe('Big Sputnik');
     expect(pirateCounts('sputniks').bigSputniks).toBeGreaterThan(BIG_SPUTNIKS);
     expect(pirateCounts('gunships').bigSputniks).toBe(0);
+  });
+});
+
+describe('round 11: dogfights that flow', () => {
+  const chase = () => {
+    const b = clear();
+    const you = playerOf(b);
+    const r = b.crafts.find((c) => c.kind === 'gunship');
+    if (!r) throw new Error('no gunship');
+    r.raid = false;
+    r.target = 0;
+    r.pos = [0, 0, 200];
+    r.yaw = 0;
+    r.pitch = 0;
+    return { b, you, r };
+  };
+
+  it('throws a manoeuvre when you hold its tail, with a note, then rests', () => {
+    const { b, you, r } = chase();
+    let evade: BattleEvent | undefined;
+    for (let i = 0; i < 90 && !evade; i++) {
+      you.pos = add(r.pos, scale(forwardOf(r.yaw, r.pitch), -150));
+      you.yaw = r.yaw;
+      you.pitch = r.pitch;
+      step(b, IDLE_PAD, 1 / 30);
+      evade = b.events.find((e) => e.type === 'evade');
+    }
+    expect(evade).toBeDefined();
+    expect(r.move).not.toBeNull();
+    expect(eventNote(evade as BattleEvent)).toMatch(/Bandit|Scissors/);
+    // It runs its course and rests.
+    for (let i = 0; i < 120; i++) step(b, IDLE_PAD, 1 / 30);
+    expect(r.move).toBeNull();
+  });
+
+  it('leaves its old heading during the manoeuvre', () => {
+    const { b, you, r } = chase();
+    for (let i = 0; i < 45; i++) {
+      you.pos = add(r.pos, scale(forwardOf(r.yaw, r.pitch), -150));
+      you.yaw = r.yaw;
+      you.pitch = r.pitch;
+      step(b, IDLE_PAD, 1 / 30);
+    }
+    const start = r.moveYaw;
+    for (let i = 0; i < 40; i++) step(b, IDLE_PAD, 1 / 30);
+    expect(Math.abs(r.yaw - start) + Math.abs(r.pitch)).toBeGreaterThan(0.4);
+  });
+
+  it('banks smoothly: its roll never jumps between frames', () => {
+    const { b, r } = chase();
+    r.target = null;
+    let last = r.roll;
+    let jump = 0;
+    for (let i = 0; i < 90; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      jump = Math.max(jump, Math.abs(r.roll - last));
+      last = r.roll;
+    }
+    expect(jump).toBeLessThan(0.15);
   });
 });
 
