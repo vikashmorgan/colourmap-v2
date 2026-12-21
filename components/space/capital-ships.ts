@@ -17,6 +17,7 @@ import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
 import { type Fire, fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF, type Side } from '@/lib/art/space';
 import { CRUISER_HALF } from '@/lib/art/space-mission';
+import { TRENCH, TRENCH_GUNS } from '@/lib/art/space-trench';
 
 /* ── Engine fire ───────────────────────────────────────────── */
 
@@ -346,10 +347,8 @@ export function dreadnought(env: THREE.Texture | null, colour = 0x56555b): Capit
       mirrored(
         scaled(
           [
-            [0, -0.05],
-            [0.04, -0.2],
-            [0.05, -0.8],
-            [0.03, -0.9],
+            [0, -0.02],
+            [0.04, -0.04],
           ],
           H,
         ),
@@ -362,6 +361,7 @@ export function dreadnought(env: THREE.Texture | null, colour = 0x56555b): Capit
     0.1,
     0,
   );
+  trench(g, k, H);
   // The keel under it.
   at(
     slab(
@@ -530,10 +530,20 @@ export function dreadnought(env: THREE.Texture | null, colour = 0x56555b): Capit
     g.add(fin);
   }
   // The bridge tower aft, with a lit window band and two masts.
-  at(new THREE.Mesh(new THREE.BoxGeometry(0.1 * H, 0.09 * H, 0.14 * H), k.hull), 0, 0.17, -0.66);
-  at(new THREE.Mesh(new THREE.BoxGeometry(0.2 * H, 0.035 * H, 0.07 * H), k.hull), 0, 0.235, -0.62);
-  at(new THREE.Mesh(new THREE.BoxGeometry(0.19 * H, 0.008 * H, 0.072 * H), k.lamp), 0, 0.24, -0.62);
-  for (const sx of [-1, 1]) at(mast(k, 0.12 * H, 0.002 * H), sx * 0.04, 0.25, -0.68);
+  at(new THREE.Mesh(new THREE.BoxGeometry(0.1 * H, 0.09 * H, 0.14 * H), k.hull), 0.12, 0.17, -0.66);
+  at(
+    new THREE.Mesh(new THREE.BoxGeometry(0.12 * H, 0.035 * H, 0.07 * H), k.hull),
+    0.12,
+    0.235,
+    -0.62,
+  );
+  at(
+    new THREE.Mesh(new THREE.BoxGeometry(0.11 * H, 0.008 * H, 0.072 * H), k.lamp),
+    0.12,
+    0.24,
+    -0.62,
+  );
+  for (const sx of [-1, 1]) at(mast(k, 0.12 * H, 0.002 * H), 0.12 + sx * 0.04, 0.25, -0.68);
   // The stern engine bank: six engines in two rows.
   at(new THREE.Mesh(new THREE.BoxGeometry(0.34 * H, 0.13 * H, 0.08 * H), k.dark), 0, 0, -0.98);
   for (const [x, y] of [
@@ -553,6 +563,120 @@ export function dreadnought(env: THREE.Texture | null, colour = 0x56555b): Capit
   skull.position.set(0, 0.09 * H + 2, 0.2 * H);
   g.add(skull);
   return view(g, plumes);
+}
+
+/**
+ * The trench down the dreadnought's spine (lib/art/space-trench.ts sets its size): a floor, two
+ * tall walls ribbed with buttresses, a lamp line down the floor toward the vents, wall guns on the
+ * lips, and the vents glowing at the stern end. Decks either side carry a kit of small blocks,
+ * pipes and lit windows, so its size reads as you fly along it.
+ */
+function trench(g: THREE.Group, k: Kit, H: number) {
+  const z0 = TRENCH.z0 * H;
+  const z1 = TRENCH.z1 * H;
+  const len = z0 - z1;
+  const mid = (z0 + z1) / 2;
+  const w = TRENCH.half * H;
+  const floorY = TRENCH.floor * H;
+  const topY = TRENCH.top * H;
+  const wallT = 0.032 * H;
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(w * 2, 2, len), k.dark);
+  floor.position.set(0, floorY - 1, mid);
+  floor.userData.trench = 'floor';
+  g.add(floor);
+  for (const sx of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(wallT, topY - floorY + 4, len), k.hull);
+    wall.position.set(sx * (w + wallT / 2), (floorY + topY) / 2, mid);
+    wall.userData.trench = 'wall';
+    g.add(wall);
+    // Buttresses down the inside of each wall, and a neon line along its lip.
+    for (let z = z1 + 20; z < z0; z += 0.04 * H) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(3, topY - floorY, 6), k.dark);
+      rib.position.set(sx * (w - 1.5), (floorY + topY) / 2, z);
+      g.add(rib);
+    }
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, len), k.neon);
+    lip.position.set(sx * w, topY + 2.4, mid);
+    g.add(lip);
+  }
+  // The lamp line down the floor, running to the vents.
+  for (let z = z0 - 10; z > z1 + 30; z -= 24) {
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 6), k.lamp);
+    lamp.position.set(0, floorY + 0.4, z);
+    lamp.userData.trenchLamp = true;
+    g.add(lamp);
+  }
+  // The vents: a hot grille across the trench's end.
+  const vent = new THREE.Group();
+  vent.userData.vent = true;
+  for (let i = 0; i < 5; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w * 1.6, 2, 3), k.neon);
+    bar.position.set(0, floorY + 6 + i * 6, 0);
+    vent.add(bar);
+  }
+  vent.position.z = z1 + 8;
+  g.add(vent);
+  // The wall guns on the lips (where the rules put them).
+  for (let i = 0; i < TRENCH_GUNS; i++) {
+    const u = (i + 0.5) / TRENCH_GUNS;
+    const z = z0 + (z1 - z0) * u;
+    const sx = i % 2 === 0 ? 1 : -1;
+    const gun = new THREE.Group();
+    gun.userData.trenchGun = i;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(4, 5, 4, 10), k.dark);
+    gun.add(base);
+    for (const dx of [-1.4, 1.4]) {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 9, 6), k.hull);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(dx, 2.5, 4);
+      gun.add(barrel);
+    }
+    gun.position.set(sx * w, topY + 3, z);
+    g.add(gun);
+  }
+  greebles(g, k, H, w + wallT);
+}
+
+/** The deck kit either side of the trench: blocks, pipes and window rows (seeded, instanced). */
+function greebles(g: THREE.Group, k: Kit, H: number, inner: number) {
+  let s = 17;
+  const r = () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+  const N = 260;
+  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), k.hull, N);
+  const lights = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), k.lamp, N);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  let n = 0;
+  for (let i = 0; i < N; i++) {
+    const z = (0.6 - r() * 1.5) * H;
+    // The main deck narrows toward the stern: stay within it.
+    const reach = (z > 0 ? 0.2 - 0.14 * (z / H) : 0.2 - 0.07 * (-z / H)) * H;
+    const sx = r() < 0.5 ? -1 : 1;
+    const x = sx * (inner + 4 + r() * Math.max(4, reach - inner - 8));
+    const big = r() < 0.15;
+    const sz = new THREE.Vector3(
+      (big ? 14 : 3) + r() * (big ? 20 : 8),
+      (big ? 8 : 2) + r() * (big ? 14 : 5),
+      (big ? 16 : 3) + r() * (big ? 30 : 10),
+    );
+    const y = 0.035 * H + sz.y / 2;
+    m.compose(new THREE.Vector3(x, y, z), q, sz);
+    blocks.setMatrixAt(i, m);
+    if (r() < 0.5) {
+      m.compose(
+        new THREE.Vector3(x + (sx * sz.x) / 2 + sx * 0.3, y, z),
+        q,
+        new THREE.Vector3(0.4, 0.8, sz.z * 0.7),
+      );
+      lights.setMatrixAt(n++, m);
+    }
+  }
+  lights.count = n;
+  blocks.userData.greebles = N;
+  g.add(blocks, lights);
 }
 
 /* ── The pirates' escort cruiser ───────────────────────────── */

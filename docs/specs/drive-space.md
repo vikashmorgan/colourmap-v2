@@ -423,6 +423,24 @@ He asked for "the distance is bigger … so you feel you travel".
   - It never runs over Mars, with a broken engine, or during a hoop's burst.
 - **Camera.** The camera rides with your ship and then springs to its spot, so your ship stays close on screen at any speed.
 
+## Round 10: giant motherships and the trench run (built 2026-12-21)
+
+- **Giant ships.**
+  - The pirate dreadnought is now 1 km from its middle to either end (`RAIDER_HALF` 1000, radius 167).
+  - Your carrier is 400 m from its middle to either end (radius 72).
+  - The escorts hold station further out in proportion.
+  - Fighters launch clear of the bigger hulls.
+- **Deck kit.** The dreadnought's decks carry a kit of blocks and lit window strips, so its size reads as you fly along it.
+- **Trench.** A walled trench runs down the dreadnought's spine (`lib/art/space-trench.ts`). It runs from amidships to the vents at its stern: 56 m wide, from 0.09 to 0.16 of the half length above the keel line. Buttresses line its walls, neon runs along its lips, and a lamp line runs down its floor.
+  - Down in it, the hull does not push you out. The destroyer's heavy guns and turrets cannot see you.
+  - Six wall guns along the lips fire at you within 320 m, for 5 damage every 1.6 s.
+  - Slipping into a wall below its top puts you back in and costs 4 hull.
+  - Notes read "In the trench" as you drop in. The commander calls the trench the first time.
+  - Bolts fly down the channel without hitting the hull.
+- **Vents.** The core is now the vents at the trench's end. Once the armour is down (the core stage), a hit within 60 m of the vents does three times the damage ("Vent hit: triple damage").
+  - The core-stage line tells you to drop into the trench.
+  - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

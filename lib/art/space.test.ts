@@ -69,6 +69,8 @@ import {
   pirateCounts,
   playerAim,
   playerOf,
+  RAIDER_HALF,
+  RAIDER_RADIUS,
   REGEN_AFTER,
   REPAIR_AT,
   REPAIR_RADIUS,
@@ -110,6 +112,7 @@ import {
   SHOCK_TIME,
   WRECK_TIME,
 } from './space-arms';
+import { fromHull, inTrench, VENT_X, ventOf } from './space-trench';
 
 /** A battle with no rocks, everyone far away except what a test places. */
 function clear(): Battle {
@@ -1276,6 +1279,8 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
 
   it('breaks the sound barrier once a boost, again after slowing near cruise', () => {
     const b = clear();
+    // Across the field, clear of the giant hulls.
+    playerOf(b).yaw = Math.PI / 2;
     const sonics = () => b.events.filter((e) => e.type === 'sonic').length;
     let n = 0;
     for (let i = 0; i < 240; i++) {
@@ -1377,5 +1382,72 @@ describe('round 9: a bigger battlefield and the travel drive', () => {
   it('notes the drive cutting in, not dropping out', () => {
     expect(eventNote({ type: 'drive', on: true })).toBe('Travel drive');
     expect(eventNote({ type: 'drive', on: false })).toBeNull();
+  });
+});
+
+describe('round 10: giant ships and the trench run', () => {
+  const down = (b: Battle) => {
+    const m = b.motherships[1];
+    const you = playerOf(b);
+    you.pos = fromHull(m, -0.2 * m.half, 0, 0.12 * m.half);
+    you.yaw = m.yaw + Math.PI;
+    you.pitch = 0;
+    return m;
+  };
+
+  it('grows the ships: the dreadnought a kilometre each way, the carrier 400 m', () => {
+    const [ember, raider] = newBattle().motherships;
+    expect(raider.half).toBe(1000);
+    expect(ember.half).toBe(400);
+    expect(RAIDER_HALF / RAIDER_RADIUS).toBeGreaterThan(5);
+  });
+
+  it('lets you fly down the trench without the hull pushing you out, and says so', () => {
+    const b = clear();
+    const m = down(b);
+    const events: BattleEvent[] = [];
+    for (let i = 0; i < 30; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      events.push(...b.events);
+    }
+    expect(inTrench(m, playerOf(b).pos)).toBe(true);
+    expect(b.trench).toBe(true);
+    expect(events.some((e) => e.type === 'trench' && e.on)).toBe(true);
+    expect(playerOf(b).alive).toBe(true);
+  });
+
+  it('hides you from the big guns down there', () => {
+    const b = clear();
+    const m = down(b);
+    m.cool = 0;
+    step(b, IDLE_PAD, 1 / 30);
+    expect(b.bolts.some((x) => x.heavy && x.side === 'raider')).toBe(false);
+  });
+
+  it('flies bolts down the trench to the vents, which take triple damage once the armour is down', () => {
+    const b = clear();
+    const m = down(b);
+    b.raiderGuard = null;
+    const v = ventOf(m);
+    const hp = m.hp;
+    // A bolt in the channel, far from the vents: it flies on.
+    b.bolts.push({
+      pos: fromHull(m, -0.3 * m.half, 0, 0.12 * m.half),
+      vel: [0, 0, 0],
+      side: 'ember',
+      life: 1,
+      dmg: 10,
+      heavy: false,
+      mine: false,
+    });
+    step(b, IDLE_PAD, 1 / 60);
+    expect(m.hp).toBe(hp);
+    b.bolts = [
+      { pos: [...v], vel: [0, 0, 0], side: 'ember', life: 1, dmg: 10, heavy: false, mine: false },
+    ];
+    step(b, IDLE_PAD, 1 / 60);
+    expect(hp - m.hp).toBe(10 * VENT_X);
+    expect(b.events.some((e) => e.type === 'vent')).toBe(true);
+    expect(eventNote({ type: 'vent', pos: v })).toMatch(/triple/);
   });
 });

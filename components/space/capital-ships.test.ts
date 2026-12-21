@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF } from '@/lib/art/space';
 import { CRUISER_HALF } from '@/lib/art/space-mission';
+import { TRENCH, TRENCH_GUNS } from '@/lib/art/space-trench';
 import {
   carrier,
   cruiser,
@@ -129,5 +130,36 @@ describe('the capital ships', () => {
     expect(box.x).toBeGreaterThan(14);
     expect(box.x).toBeLessThan(30);
     expect(box.y).toBeLessThan(2);
+  });
+});
+
+describe('the dreadnought’s trench', () => {
+  it('cuts a walled channel down its spine with a lamp line, wall guns, vents and a deck kit', () => {
+    const v = dreadnought(null);
+    const tagged = (key: string) => {
+      const out: THREE.Object3D[] = [];
+      v.group.traverse((o) => {
+        if (o.userData[key] !== undefined) out.push(o);
+      });
+      return out;
+    };
+    expect(tagged('trench').filter((o) => o.userData.trench === 'wall')).toHaveLength(2);
+    expect(tagged('trenchLamp').length).toBeGreaterThan(20);
+    expect(tagged('trenchGun')).toHaveLength(TRENCH_GUNS);
+    expect(tagged('vent')).toHaveLength(1);
+    expect(tagged('greebles')).toHaveLength(1);
+    // The channel between the walls stays clear: nothing of the ship stands in it.
+    const H = RAIDER_HALF;
+    const box = new THREE.Box3();
+    const inner = new THREE.Box3(
+      new THREE.Vector3(-TRENCH.half * H + 4, TRENCH.floor * H + 1, TRENCH.z1 * H + 30),
+      new THREE.Vector3(TRENCH.half * H - 4, TRENCH.top * H, TRENCH.z0 * H),
+    );
+    for (const c of v.group.children) {
+      if (!(c instanceof THREE.Mesh) || c.userData.trenchLamp || c.userData.trench) continue;
+      if (c.geometry.type !== 'BoxGeometry') continue;
+      box.setFromObject(c);
+      expect(box.intersectsBox(inner)).toBe(false);
+    }
   });
 });
