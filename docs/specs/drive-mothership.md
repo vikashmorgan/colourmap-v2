@@ -76,9 +76,23 @@ come up at once.
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,
   a padded waist ring.
 
+### His amber (asked 2026-12-21, from his ski-goggles picture)
+
+One orange for the Rebels: matte amber, yellower toward the edges, no white shine
+(`components/space/amber.ts`: deep #b8521c, body #d9741f, edge #f2ac3a).
+
+- **Ski goggles**: the Nomad and the Hunter wear wide ski-goggle lenses in the amber, with a strap
+  round the back of the helmet. The Lantern visors glow in the same amber.
+- **Windows**: every orange porthole fills with the amber, deeper in the middle, yellower at the rim.
+- **The hangar (the shooting station)**: big round windows (15 m across) on both walls, every 24 m,
+  looking out to space (stars through amber haze). Ceiling lamps run in a line, one after another,
+  toward the triangle gate.
+- **Triangles**: the hangar gate's nested triangles run from yellow-amber outside to deep amber
+  inside, and the carrier's triangle mouth seen from space is the amber too.
+
 ### Air in the rooms (asked 2026-12-21)
 
-Every room has air you can see: dust drifting slowly up and swaying, and soft shafts of light that fade toward the floor. The hangar has a shaft under each of its three ceiling lamps. The command room's holo-table throws a fan of light up from the table, with a polar grid of light and three thin rings that climb and fade. In the sacred room light falls on the seal, and when the seal opens, light rises from the stairs as they light. The temple has golden dust turning in the holy light. The pirates' ball room has six red shafts round the sphere and embers drifting up; both stay dark until the lights come on.
+Every room has air you can see: dust drifting slowly up and swaying, and soft shafts of light that fade toward the floor. The hangar has a line of ceiling lamps every 8 m, each with its shaft, and a pulse of light runs down the line toward the gate. The command room's holo-table throws a fan of light up from the table, with a polar grid of light and three thin rings that climb and fade. In the sacred room light falls on the seal, and when the seal opens, light rises from the stairs as they light. The temple has golden dust turning in the holy light. The pirates' ball room has six red shafts round the sphere and embers drifting up; both stay dark until the lights come on.
 
 ## Controls
 

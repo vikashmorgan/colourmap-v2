@@ -96,7 +96,7 @@ describe('the mothership rooms', () => {
     t.update(1);
   });
 
-  it('every room has drifting air, and the hangar has light shafts under its lamps', () => {
+  it('every room has drifting air, and the hangar a line of ceiling lamps shooting light down', () => {
     const find = (g: THREE.Object3D, key: string) => {
       const out: THREE.Object3D[] = [];
       g.traverse((o) => {
@@ -105,7 +105,13 @@ describe('the mothership rooms', () => {
       return out;
     };
     const h = hangar();
-    expect(find(h.group, 'shaft')).toHaveLength(3);
+    const lamps = find(h.group, 'ceilingLamp');
+    expect(lamps.length).toBeGreaterThan(15);
+    expect(find(h.group, 'shaft')).toHaveLength(lamps.length);
+    // One after another, in a line down the middle toward the gate.
+    const zs = lamps.map((l) => l.position.z);
+    expect(zs).toEqual([...zs].sort((a, b) => a - b));
+    expect(lamps.every((l) => l.position.x === 0)).toBe(true);
     for (const room of [h, commandRoom(), sacredRoom(), temple(), ballroom()]) {
       expect(find(room.group, 'motes').length).toBeGreaterThan(0);
       room.update(3);
@@ -135,5 +141,35 @@ describe('the mothership rooms', () => {
     const shut = rising().reduce((a, b) => a + b, 0);
     s.setOpen(1, 1);
     expect(rising().reduce((a, b) => a + b, 0)).toBeGreaterThan(shut);
+  });
+
+  it('opens big round windows onto space down both hangar walls, and paints the gate in amber', () => {
+    const h = hangar();
+    const wins: THREE.Object3D[] = [];
+    h.group.traverse((o) => {
+      if (o.userData.spaceWindow) wins.push(o);
+    });
+    expect(wins.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(wins.map((w) => Math.sign(w.position.x))).size).toBe(2);
+    const big = new THREE.Box3().setFromObject(wins[0]).getSize(new THREE.Vector3());
+    expect(Math.max(big.y, big.z)).toBeGreaterThan(14);
+    h.update(2);
+    const rings = h.group.children.filter((c) => c.userData.gateRing !== undefined);
+    const colour = (r: THREE.Object3D) =>
+      ((r.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color;
+    // Yellower at the outer rim than in the middle.
+    const outer = colour(rings.find((r) => r.userData.gateRing === 1) as THREE.Object3D);
+    const inner = colour(rings.find((r) => r.userData.gateRing === 0.42) as THREE.Object3D);
+    expect(outer.g / outer.r).toBeGreaterThan(inner.g / inner.r);
+  });
+
+  it('fills the orange windows with the amber field', () => {
+    const w = porthole(kit(), 3, true);
+    const fill = w.children.find(
+      (c) =>
+        (c as THREE.Mesh).material &&
+        ((c as THREE.Mesh).material as THREE.Material).userData?.amber,
+    ) as THREE.Mesh;
+    expect(fill).toBeDefined();
   });
 });

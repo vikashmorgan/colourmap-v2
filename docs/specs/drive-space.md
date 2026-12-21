@@ -441,6 +441,17 @@ He asked for "the distance is bigger … so you feel you travel".
   - The core-stage line tells you to drop into the trench.
   - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
 
+## The amber tunnel (built 2026-12-21)
+
+Asked: "the portals that go to Mars … or that shoot you into the furthest part of the map … you
+need to go through that tunnel … like going through some kind of an ocean … at speed."
+
+- **Every portal** rides the tunnel: the Mars gate both ways and the two warp portals.
+- **Look**: his blue vortex picture in his amber. Ring on ring of torn, glowing shelves stream
+  toward you, wide round you and narrowing to a dark core with an amber ring of light far ahead.
+- **Timing**: 3.2 s in all. The tunnel covers the view in 0.5 s, the swap happens at 0.6 s, and it
+  fades off you over the last 0.7 s.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

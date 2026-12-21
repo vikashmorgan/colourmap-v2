@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
+import { AMBER, amberField } from '@/components/space/amber';
 import { type Fire, fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF, type Side } from '@/lib/art/space';
 import { CRUISER_HALF } from '@/lib/art/space-mission';
@@ -1146,20 +1147,17 @@ function haloCarrier(env: THREE.Texture | null): CapitalView {
   tri.lineTo(0.07 * H, -0.05 * H);
   tri.lineTo(0, 0.07 * H);
   tri.lineTo(-0.07 * H, -0.05 * H);
+  // In his amber: yellower toward the triangle's edges (asked 2026-12-21).
   const mouth = new THREE.Mesh(
     new THREE.ShapeGeometry(tri),
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#ff8a40').multiplyScalar(1.7),
-      toneMapped: false,
-      side: THREE.DoubleSide,
-    }),
+    amberField(0.08 * H, [0, -0.01 * H], 1.6),
   );
   // A glowing triangle hatch on the nose, pointing forward, seen from above and ahead.
   mouth.position.set(0, 0.07 * H + 4, 0.76 * H);
   mouth.rotation.set(-Math.PI / 2, 0, Math.PI);
   mouth.userData.mouth = true;
   g.add(mouth);
-  const mouthGlow = glowSprite('#ff7a30', 0.4 * H, 0.5);
+  const mouthGlow = glowSprite(AMBER.body, 0.4 * H, 0.5);
   mouthGlow.position.set(0, 0.07 * H + 6, 0.76 * H);
   g.add(mouthGlow);
   // Red neon running lines along the flanks.

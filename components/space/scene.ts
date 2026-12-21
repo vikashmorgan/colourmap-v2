@@ -876,6 +876,9 @@ export class SpaceScene {
         this.boom(e.to, 50, 0.8);
         this.warpKick = 1;
         this.snapCamera();
+        // Every portal rides the deep amber tunnel, not only the gate to Mars (asked 2026-12-21).
+        this.tunnelAt = 0;
+        this.tunnelTo = null;
       }
       if (
         e.type === 'warp' ||
