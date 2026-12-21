@@ -81,6 +81,7 @@ const START: SpaceStatus = {
   mods: { ...DEFAULT_MODS },
   view: 'chase',
   jammed: false,
+  drive: false,
   wing: 0,
   wingCool: 0,
   speed: 0,
@@ -835,8 +836,9 @@ export default function SpaceFlight() {
             pointerEvents: 'none',
           }}
         >
-          Arrows or WASD steer · Space fire · Shift boost · L lock on or off · Tab next target · R
-          roll (or tap a turn twice) · Q switch gun · X its choice · C squadron · V view · E design
+          Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive) ·
+          L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X its
+          choice · C squadron · V view · E design
         </p>
       )}
 

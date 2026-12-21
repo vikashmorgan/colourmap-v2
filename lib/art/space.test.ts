@@ -3,6 +3,7 @@ import {
   ALLIES,
   ARENA,
   ASSIST_CONE,
+  add,
   aimOf,
   arriveAtGate,
   type Battle,
@@ -15,9 +16,12 @@ import {
   callWing,
   craftName,
   DOCK_RANGE,
+  DRIVE_CLEAR,
+  DRIVE_SPOOL,
   damage,
   dist,
   dot,
+  driveBlocked,
   EMBER_KINDS,
   eventNote,
   faceOf,
@@ -86,11 +90,13 @@ import {
   startRoll,
   step,
   sub,
+  TRAVEL,
   traitsOf,
   type Vec3,
   WARP_COOL,
   WARP_OUT,
   WEAPONS,
+  WORLD,
   weaponName,
   wingSlot,
   wrapAngle,
@@ -1310,5 +1316,66 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
     for (const w of wings) expect(w.respawn).toBe(Number.POSITIVE_INFINITY);
     b.wingCool = 0;
     expect(callWing(b)).toBe(true);
+  });
+});
+
+describe('round 9: a bigger battlefield and the travel drive', () => {
+  const boost = { ...IDLE_PAD, boost: true };
+
+  it('spreads the fleets WORLD times further apart, ships the same size', () => {
+    const b = newBattle();
+    const [ember, raider] = b.motherships;
+    expect(dist(ember.pos, raider.pos)).toBeGreaterThan(1800 * WORLD - 100);
+    expect(ember.half).toBe(HULL_HALF);
+    expect(ARENA).toBe(1500 * WORLD);
+  });
+
+  it('cuts in after a clear boost, carries you at travel speed, drops out when you let go', () => {
+    const b = clear();
+    const you = playerOf(b);
+    // Across the field, clear of both hulls.
+    you.yaw = Math.PI / 2;
+    let t = 0;
+    while (t < DRIVE_SPOOL - 0.1) {
+      step(b, boost, 1 / 30);
+      t += 1 / 30;
+    }
+    expect(b.drive).toBe(false);
+    for (let i = 0; i < 6; i++) step(b, boost, 1 / 30);
+    expect(b.drive).toBe(true);
+    for (let i = 0; i < 30 * 6; i++) step(b, boost, 1 / 30);
+    expect(you.speed).toBeGreaterThan(TRAVEL * 0.9);
+    step(b, IDLE_PAD, 1 / 30);
+    expect(b.drive).toBe(false);
+    expect(b.events.some((e) => e.type === 'drive' && !e.on)).toBe(true);
+    for (let i = 0; i < 30 * 3; i++) step(b, IDLE_PAD, 1 / 30);
+    expect(you.speed).toBeLessThan(CRUISE * 1.2);
+  });
+
+  it('will not cut in with a pirate near, and drops out when one comes close', () => {
+    const b = clear();
+    playerOf(b).yaw = Math.PI / 2;
+    const p = pirate(b);
+    p.pos = [DRIVE_CLEAR - 50, 0, 0];
+    p.speed = 0;
+    for (let i = 0; i < 30 * 3; i++) step(b, boost, 1 / 30);
+    expect(b.drive).toBe(false);
+    expect(driveBlocked(b, playerOf(b))).toBe(true);
+    p.pos = [5000, 0, 5000];
+    for (let i = 0; i < 30 * 2; i++) step(b, boost, 1 / 30);
+    expect(b.drive).toBe(true);
+    p.pos = add(playerOf(b).pos, [200, 0, 0]);
+    step(b, boost, 1 / 30);
+    expect(b.drive).toBe(false);
+  });
+
+  it('never runs over Mars', () => {
+    const b = newBattle(11, { place: 'mars' });
+    expect(driveBlocked(b, playerOf(b))).toBe(true);
+  });
+
+  it('notes the drive cutting in, not dropping out', () => {
+    expect(eventNote({ type: 'drive', on: true })).toBe('Travel drive');
+    expect(eventNote({ type: 'drive', on: false })).toBeNull();
   });
 });

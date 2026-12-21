@@ -23,6 +23,7 @@ import {
   segmentHits,
   sub,
   type Vec3,
+  WORLD,
 } from './space';
 
 export type SwarmMood = 'calm' | 'turning' | 'hostile' | 'gone';
@@ -50,7 +51,7 @@ export interface Swarm {
 
 /* ── Numbers ───────────────────────────────────────────────── */
 
-export const SWARM_AT: Vec3 = [650, 420, -420];
+export const SWARM_AT: Vec3 = [650 * WORLD, 420 * WORLD, -420 * WORLD];
 /** The tunnel: rings of drones out from the ball, their spacing, radius and drones per ring. */
 export const TUNNEL_RINGS = 6;
 export const RING_GAP = 45;

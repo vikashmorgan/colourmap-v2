@@ -23,9 +23,10 @@ import {
   scale,
   sub,
   type Vec3,
+  WORLD,
 } from './space';
 
-export const NOVA_AT: Vec3 = [-900, 520, 700];
+export const NOVA_AT: Vec3 = [-900 * WORLD, 520 * WORLD, 700 * WORLD];
 /** The zone round it, its burning core and its ring of fire. */
 export const NOVA_ZONE = 280;
 export const NOVA_CORE = 38;
