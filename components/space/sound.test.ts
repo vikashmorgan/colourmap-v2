@@ -207,4 +207,3 @@ describe('the sound pass (lasers with snap and weight, booms with crack and debr
     expect(s.play(cue('bigBoom'))).toBe(true);
   });
 });
-
