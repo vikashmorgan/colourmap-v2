@@ -8,6 +8,8 @@ import {
   carrier,
   cruiser,
   dreadnought,
+  EMBLEM_STAR,
+  neonEmblem,
   plume,
   rebelEmblem,
   SIDE_FIRE,
@@ -122,6 +124,86 @@ describe('the capital ships', () => {
       });
       expect(emblems).toBe(1);
     }
+  });
+
+  it('builds the white Ring-drive carrier: stacked lit decks, swoops and a ring engine', () => {
+    const v = carrier('ring', null);
+    const box = size(v.group);
+    expect(box.z).toBeGreaterThan(HULL_HALF * 1.6);
+    expect(box.z).toBeLessThan(HULL_HALF * 2.8);
+    // Taller than wide: the swoops rise over and under the stack.
+    expect(box.y).toBeGreaterThan(HULL_HALF * 0.7);
+    expect(skulls(v.group)).toBe(0);
+    let windows = 0;
+    let swoops = 0;
+    let rings = 0;
+    let neon = 0;
+    v.group.traverse((o) => {
+      if (o.userData.windows) windows += o.userData.windows;
+      if (o.userData.swoop) swoops++;
+      if (o.userData.ringEngine) rings++;
+      if (o.userData.neonEmblem) neon++;
+    });
+    expect(windows).toBeGreaterThan(200);
+    expect(swoops).toBe(2);
+    expect(rings).toBe(1);
+    expect(neon).toBe(4);
+    // Wings either side, reaching well out past the stack.
+    let wings = 0;
+    v.group.traverse((o) => {
+      if (o.userData.wing) wings++;
+    });
+    expect(wings).toBe(2);
+    expect(box.x).toBeGreaterThan(HULL_HALF * 1.1);
+    expect(flames(v.group).length).toBeGreaterThan(0);
+    // The ring engine sits at the stern.
+    let ringZ = 0;
+    v.group.traverse((o) => {
+      if (o.userData.ringEngine) ringZ = o.position.z;
+    });
+    expect(ringZ).toBeLessThan(-HULL_HALF * 0.8);
+    v.update(1);
+  });
+
+  it('builds the Orbit ship: the emblem grown into a great winged ring', () => {
+    const v = carrier('orbit', null);
+    const box = size(v.group);
+    // Wide and tall, a ring across your path, with wings reaching past it.
+    expect(box.x).toBeGreaterThan(HULL_HALF * 2.4);
+    expect(box.y).toBeGreaterThan(HULL_HALF * 1.2);
+    const found: Record<string, number> = {};
+    v.group.traverse((o) => {
+      for (const key of ['orbitRing', 'sun', 'band', 'wing', 'fin', 'windows'])
+        if (o.userData[key]) found[key] = (found[key] ?? 0) + 1;
+    });
+    expect(found).toMatchObject({ orbitRing: 1, sun: 1, band: 1, wing: 2, fin: 2, windows: 1 });
+    expect(flames(v.group).length).toBeGreaterThan(3);
+    expect(skulls(v.group)).toBe(0);
+    v.update(2);
+  });
+
+  it('keeps the emblem star clear of the ring (it never touches the outer line)', () => {
+    // The star reaches 0.19 from its middle; the ring's outer edge is at about 1.
+    expect(Math.hypot(...EMBLEM_STAR) - 0.19).toBeGreaterThan(1.1);
+  });
+
+  it('draws the Rebel emblem in neon, upright and about the size asked', () => {
+    const e = neonEmblem(10);
+    expect(e.userData.emblem).toBe(true);
+    let glow = 0;
+    e.traverse((o) => {
+      if (o instanceof THREE.Sprite) glow++;
+    });
+    expect(glow).toBe(1);
+    const box = new THREE.Box3();
+    e.updateMatrixWorld(true);
+    e.traverse((o) => {
+      if (o instanceof THREE.Mesh) box.expandByObject(o, true);
+    });
+    const s = box.getSize(new THREE.Vector3());
+    expect(s.x).toBeGreaterThan(8);
+    expect(s.x).toBeLessThan(16);
+    expect(s.z).toBeLessThan(2);
   });
 
   it('draws the Rebel emblem flat, about the size asked', () => {

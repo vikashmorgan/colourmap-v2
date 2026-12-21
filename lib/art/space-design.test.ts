@@ -27,9 +27,11 @@ describe('the space design space', () => {
   });
 
   it('offers your carrier and the pirate mothership in several designs', () => {
-    expect(DEFAULT_SPACE_DESIGN.carrier).toBe('wing');
+    expect(DEFAULT_SPACE_DESIGN.carrier).toBe('ring');
     expect(DEFAULT_SPACE_DESIGN.flagship).toBe('skull');
     expect(SPACE_CATEGORIES[at('carrier')].options.map((o) => o.id)).toEqual([
+      'ring',
+      'orbit',
       'wing',
       'ark',
       'halo',

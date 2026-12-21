@@ -13,8 +13,8 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
-import { AMBER, amberField, spaceWindow } from '@/components/space/amber';
-import { rebelEmblem } from '@/components/space/capital-ships';
+import { AMBER, amberField, ringLight, spaceWindow } from '@/components/space/amber';
+import { neonEmblem, rebelEmblem } from '@/components/space/capital-ships';
 import { marsGate } from '@/components/space/mars-props';
 import {
   BALLROOM,
@@ -485,6 +485,25 @@ export function hangar(): RoomView {
     g.add(shaft);
     lampLine.push({ shaft, head, u });
   }
+  // Red-orange ring light (asked 2026-12-21, with the dark crescent ship's glowing half ring: "I
+  // want that kind of red light inside the mothership"): three great half rings arch over the hall
+  // behind dark slats, and on the back wall over the door the Rebel emblem glows in neon (no ring
+  // round it: asked 2026-12-21, "no need for the outer orange ring around logo").
+  const ringLights: { update(t: number): void }[] = [];
+  for (const z of [48, 96, 144]) {
+    const arch = ringLight(hx - 2, { arc: 0.5, facing: Math.PI / 2, slats: 30, width: 1.1 });
+    arch.mesh.scale.y = 0.72;
+    arch.mesh.position.set(0, height * 0.28, z);
+    arch.mesh.userData.ringArch = true;
+    g.add(arch.mesh);
+    ringLights.push(arch);
+    const l = new THREE.PointLight('#ff4a14', 120, 60, 1.6);
+    l.position.set(0, height - 5, z);
+    g.add(l);
+  }
+  const sign = neonEmblem(12);
+  sign.position.set(0, dh + 11.5, z0 + 0.3);
+  g.add(sign);
   const dust = motes(700, [hx * 2 - 4, height - 4, len - 20], '#ffc890', 0.08, 7);
   dust.points.position.z = (z0 + z1) / 2;
   g.add(dust.points);
@@ -492,6 +511,7 @@ export function hangar(): RoomView {
     group: g,
     update(t) {
       dust.update(t);
+      for (const r of ringLights) r.update(t);
       for (const w of windows) (w.userData.glass as THREE.ShaderMaterial).uniforms.uTime.value = t;
       // A pulse runs down the lamp line to the gate, again and again.
       const head = (t * 0.45) % 1.4;
@@ -624,6 +644,11 @@ export function commandRoom(): RoomView {
   const proj = holoProjection('#ffa860', 5, 9);
   proj.group.position.y = 2.6;
   g.add(proj.group);
+  // The Rebel emblem in neon on the wall between two windows, to the side of the holo-table.
+  const sign = neonEmblem(7);
+  sign.position.set(COMMAND.r - 1, H * 0.55, 0);
+  sign.rotation.y = -Math.PI / 2;
+  g.add(sign);
   const air = motes(260, [COMMAND.r * 1.4, 12, COMMAND.r * 1.4], '#ffb880', 0.1, 3);
   g.add(air.points);
   g.position.set(COMMAND.c[0], 0, COMMAND.c[1]);
