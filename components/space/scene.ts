@@ -76,7 +76,7 @@ import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/spac
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
-import { Debris, Smoke, Streaks, Trails } from './effects';
+import { Blasts, Debris, Smoke, Streaks, Trails } from './effects';
 import {
   Arcs,
   BOLT_COLOURS,
@@ -228,15 +228,7 @@ export const SPRING = {
 export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
 
 const BOLT_POOL = 240;
-const BOOM_POOL = 48;
 const MISSILE_POOL = 40;
-
-interface Boom {
-  sprites: THREE.Sprite[];
-  age: number;
-  life: number;
-  size: number;
-}
 
 export class SpaceScene {
   battle!: Battle;
@@ -313,7 +305,7 @@ export class SpaceScene {
   private lastYou = new THREE.Vector3();
   private swing = 0;
   private shake = 0;
-  private booms: Boom[] = [];
+  readonly blasts = new Blasts();
   private trails = new Trails();
   private smoke = new Smoke();
   private debris: Debris;
@@ -421,18 +413,7 @@ export class SpaceScene {
       this.scene.add(m);
     }
     this.scene.add(this.dust.lines, this.sonic.group, this.stuns.group, this.arcs.group);
-    for (let i = 0; i < BOOM_POOL; i++) {
-      const sprites = [
-        glowSprite('#ffe0b0', 1, 0),
-        glowSprite('#ff7a30', 1, 0),
-        glowSprite('#ff4a20', 1, 0),
-      ];
-      for (const s of sprites) {
-        s.visible = false;
-        this.scene.add(s);
-      }
-      this.booms.push({ sprites, age: 1, life: 1, size: 1 });
-    }
+    this.scene.add(this.blasts.group);
 
     this.debris = new Debris(this.env);
     this.scene.add(this.trails.group, this.smoke.group, this.debris.mesh, this.streaks.mesh);
@@ -757,10 +738,7 @@ export class SpaceScene {
     this.trails.clear();
     this.smoke.clear();
     this.debris.clear();
-    for (const b of this.booms) {
-      b.age = b.life;
-      for (const s of b.sprites) s.visible = false;
-    }
+    this.blasts.clear();
     this.snapCamera();
     this.sendStatus(true);
   }
@@ -875,10 +853,14 @@ export class SpaceScene {
         break;
       }
       if (e.type === 'boom') {
+        // Your own ship's end is the biggest of all, and shakes the view.
+        const you = playerOf(this.battle);
+        const yours = !you.alive && dist(e.pos, you.pos) < 2;
+        if (yours) this.shake = 1;
         this.boom(
           e.pos,
-          e.big ? 220 : e.kind === 'sputnik' ? 14 : e.kind === 'bigsputnik' ? 34 : 22,
-          e.big ? 3 : 1.1,
+          e.big ? 220 : yours ? 60 : e.kind === 'sputnik' ? 16 : e.kind === 'bigsputnik' ? 36 : 28,
+          e.big ? 3 : yours ? 2.2 : 1.3,
         );
         if (e.big) this.debris.burst(e.pos, 36, 7);
         else this.debris.burst(e.pos, e.kind === 'sputnik' ? 5 : 9);
@@ -1115,20 +1097,7 @@ export class SpaceScene {
     const pulse = 0.12 + 0.06 * Math.sin(this.t * 1.5);
     (this.repairGlow.material as THREE.SpriteMaterial).opacity = b.repairing ? 0.3 : pulse;
 
-    for (const boom of this.booms) {
-      if (boom.age >= boom.life) continue;
-      boom.age += dt;
-      const u = Math.min(1, boom.age / boom.life);
-      const [flash, fire, ember] = boom.sprites;
-      const set = (s: THREE.Sprite, size: number, a: number) => {
-        s.visible = a > 0.01;
-        s.scale.set(size, size, 1);
-        (s.material as THREE.SpriteMaterial).opacity = a;
-      };
-      set(flash, boom.size * (0.6 + u), (1 - u) ** 3);
-      set(fire, boom.size * (1 + 1.6 * u), (1 - u) ** 1.5 * 0.9);
-      set(ember, boom.size * (1.4 + 2.4 * u), (1 - u) * 0.4);
-    }
+    this.blasts.update(dt);
 
     if (this.showing) {
       this.showcaseCamera();
@@ -1141,14 +1110,7 @@ export class SpaceScene {
   }
 
   private boom(at: Vec3, size: number, life: number) {
-    const free = this.booms.find((b) => b.age >= b.life) ?? this.booms[0];
-    free.age = 0;
-    free.life = life;
-    free.size = size;
-    for (const s of free.sprites) {
-      s.position.set(...at);
-      s.visible = true;
-    }
+    this.blasts.burst(at, size, life);
   }
 
   private target(): { pos: THREE.Vector3; look: THREE.Vector3 } {
