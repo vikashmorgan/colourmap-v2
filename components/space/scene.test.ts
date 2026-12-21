@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('three', async (importOriginal) => {
   const three = await importOriginal<typeof import('three')>();
   class FakeRenderer {
+    static made: Record<string, unknown>[] = [];
+    constructor(opts: Record<string, unknown>) {
+      FakeRenderer.made.push(opts);
+    }
     toneMapping = 0;
     toneMappingExposure = 1;
     setPixelRatio() {}
@@ -555,5 +559,32 @@ describe('the amber tunnel', () => {
     expect(tunnelFade(TUNNEL_TIME / 2)).toBe(1);
     expect(tunnelFade(TUNNEL_TIME - 0.35)).toBeCloseTo(0.5);
     expect(tunnelFade(TUNNEL_TIME)).toBe(0);
+  });
+});
+
+describe('round 14: phone speed', () => {
+  it('draws lighter on a phone: no antialiasing, no kept frame, sharpness 1', async () => {
+    const three = (await import('three')) as unknown as {
+      WebGLRenderer: { made: Record<string, unknown>[] };
+    };
+    const was = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('coarse'),
+    })) as typeof window.matchMedia;
+    try {
+      const { scene } = make();
+      expect(scene.phone).toBe(true);
+      const opts = three.WebGLRenderer.made.at(-1);
+      expect(opts?.antialias).toBe(false);
+      expect(opts?.preserveDrawingBuffer).toBe(false);
+      expect(scene.budget.step).toBe(2);
+      scene.dispose();
+    } finally {
+      window.matchMedia = was;
+    }
+    const { scene } = make();
+    expect(scene.phone).toBe(false);
+    expect(three.WebGLRenderer.made.at(-1)?.antialias).toBe(true);
+    scene.dispose();
   });
 });
