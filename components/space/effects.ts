@@ -19,12 +19,14 @@ import {
 
 /* ── Engine trails ─────────────────────────────────────────── */
 
-/** Points kept per trail, how often one is laid (seconds), and a jump that starts it over. */
-export const TRAIL_POINTS = 28;
-export const TRAIL_STEP = 1 / 30;
+/** Points kept per trail, how often one is laid (seconds), and a jump that starts it over. Long,
+ * about five seconds of flight, so the dogfight writes calligraphy in the sky (asked 2026-12-21:
+ * "longer trace behind ships more faded as it gets longer but still leaving trace"). */
+export const TRAIL_POINTS = 120;
+export const TRAIL_STEP = 1 / 24;
 export const TRAIL_JUMP = 60;
 /** Within this distance of the camera a trail fades away (and is gone at half of it). */
-export const TRAIL_NEAR = 35;
+export const TRAIL_NEAR = 70;
 
 /** Trail colours: warm for your side, orange-gold for the pirates, dim red for the Sputniks. */
 export const TRAIL_COLOURS: Record<Side | 'sputnik', string> = {
@@ -41,8 +43,9 @@ interface Trail {
   width: number;
 }
 
-/** How bright a trail is along its length (0 at the ship, 1 at the far end). */
-export const trailFade = (u: number) => (1 - u) ** 1.6;
+/** How bright a trail is along its length (0 at the ship, 1 at the far end): bright at the ship,
+ * falling fast, then a faint ink line that lingers to the very end. */
+export const trailFade = (u: number) => 0.85 * (1 - u) ** 2.4 + 0.15 * (1 - u) ** 0.5;
 
 /** A thin fading ribbon behind every fighter, turned to face the camera. */
 export class Trails {

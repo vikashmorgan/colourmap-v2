@@ -30,6 +30,7 @@ import {
   damage,
   faceOf,
   IDLE_PAD,
+  PLAYER_HP,
   PORTAL_A,
   PORTAL_B,
   pirateCounts,
@@ -81,7 +82,7 @@ describe('the space scene', () => {
     const { scene, statuses } = make();
     run(scene, 0.5);
     const s = statuses.at(-1) as SpaceStatus;
-    expect(s.hp).toBe(100);
+    expect(s.hp).toBe(PLAYER_HP);
     expect(s.phase).toBe('fight');
     expect(s.lockOn).toBe(true);
     // Six allies and your squadron of three.

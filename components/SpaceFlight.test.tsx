@@ -47,10 +47,13 @@ const { made, FakeScene } = vi.hoisted(() => {
 
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene }));
 
+import { PLAYER_HP } from '@/lib/art/space';
 import { WRECK_LINES } from '@/lib/art/space-arms';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
 import SpaceFlight, {
   DRIVE_HREF,
+  HULL_CELLS,
+  HullBar,
   loadMods,
   loadSpaceDesign,
   MODS_KEY,
@@ -137,7 +140,10 @@ describe('Space', () => {
   it('shows only hull and kills along the top (a calm screen)', () => {
     fly();
     act(() => made[0].onStatus(status({ hp: 20, kills: 3, raider: 0.5 })));
-    expect(screen.getByText('Hull 20')).toBeDefined();
+    expect(screen.getByText('20')).toBeDefined();
+    expect(screen.getByRole('meter', { name: 'Hull' }).getAttribute('value')).toBe(
+      String(Math.round((20 / PLAYER_HP) * 100)),
+    );
     expect(screen.getByTestId('kills').textContent).toBe('3 down');
     expect(screen.queryByText(/Pirate mothership 50%/)).toBeNull();
     expect(screen.queryByText(/Ember carrier/)).toBeNull();
@@ -151,6 +157,21 @@ describe('Space', () => {
       expect(screen.getByRole('button', { name })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.queryByRole('group', { name: 'Menu' })).toBeNull();
+  });
+
+  it('shows your life as a row of cells, lit by what is left, red when low', () => {
+    render(<HullBar hp={90} share={0.5} />);
+    expect(screen.getByRole('meter', { name: 'Hull' }).getAttribute('value')).toBe('50');
+    const bar = screen.getByTestId('hull');
+    const lit = bar.querySelectorAll('[data-lit="true"]');
+    expect(bar.children).toHaveLength(HULL_CELLS);
+    expect(lit).toHaveLength(HULL_CELLS / 2);
+    expect(bar.style.animation).toBe('');
+    cleanup();
+    render(<HullBar hp={20} share={0.1} />);
+    const low = screen.getByTestId('hull');
+    expect(low.style.animation).toMatch(/hullPulse/);
+    expect(low.querySelectorAll('[data-lit="true"]')).toHaveLength(2);
   });
 
   it('never opens the long-press Copy menu over the controls', () => {
@@ -494,7 +515,7 @@ describe('round 8 in the panel', () => {
     fireEvent.keyDown(window, { code: 'KeyV' });
     expect(s.nextView).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('cockpit')).toBeNull();
-    act(() => s.onStatus(status({ view: 'cockpit', speed: 0.5, hp: 50 })));
+    act(() => s.onStatus(status({ view: 'cockpit', speed: 0.5, hp: PLAYER_HP / 2 })));
     expect(screen.getByTestId('cockpit')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Speed 50%' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Hull 50%' })).toBeTruthy();

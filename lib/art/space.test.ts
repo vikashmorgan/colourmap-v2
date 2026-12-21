@@ -41,6 +41,7 @@ import {
   hullDistance,
   IDLE_PAD,
   isSputnik,
+  LAUNCH_CLEAR,
   LOCK_RANGE,
   launchPoint,
   leadPoint,
@@ -403,7 +404,8 @@ describe('shooting', () => {
     p.respawn = 0.01;
     step(b, IDLE_PAD, 1 / 30);
     expect(p.alive).toBe(true);
-    expect(dist(p.pos, b.motherships[1].pos)).toBeLessThan(b.motherships[1].half + 200);
+    const m = b.motherships[1];
+    expect(dist(p.pos, m.pos)).toBeLessThan(m.half + m.radius + LAUNCH_CLEAR + 60);
   });
 
   it('does not relaunch from a lost mothership', () => {
@@ -574,10 +576,10 @@ describe('portals, hoops and mines', () => {
     expect(passesThrough([0, 0, -3], [0, 0, -1], c, 0, 10)).toBe(false);
   });
 
-  it('starts with two linked portals, six hoops and a dozen mines, rocks kept off the portals', () => {
+  it('starts with two linked portals, nine hoops and a dozen mines, rocks kept off the portals', () => {
     const b = newBattle();
     expect(b.portals).toEqual([PORTAL_A, PORTAL_B]);
-    expect(b.hoops).toHaveLength(6);
+    expect(b.hoops).toHaveLength(9);
     expect(b.mines).toHaveLength(12);
     for (const p of b.portals)
       for (const r of b.rocks) expect(dist(r.pos, p.pos)).toBeGreaterThan(r.r + 100);
@@ -1470,7 +1472,7 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
     expect(n).toBe(2);
   });
 
-  it('flies your squadron with you: three ahead in a V, a fresh one 20 s after the last falls', () => {
+  it('flies your squadron with you: three ahead in a V, a fresh one only long after the last falls', () => {
     const b = clear();
     const wings = b.crafts.filter((c) => c.wing >= 0);
     // Fly off across the field, clear of the motherships.
@@ -1489,7 +1491,7 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
     // All down: a fresh squadron launches to you once the wait is over, by itself.
     for (const w of wings) damage(b, w, 999);
     expect(b.wingCool).toBe(WING_COOL);
-    expect(WING_COOL).toBe(20);
+    expect(WING_COOL).toBe(90);
     expect(callWing(b)).toBe(false);
     for (const w of wings) expect(w.respawn).toBe(Number.POSITIVE_INFINITY);
     let launched = 0;
@@ -1510,7 +1512,7 @@ describe('round 9: a bigger battlefield and the travel drive', () => {
     const [ember, raider] = b.motherships;
     expect(dist(ember.pos, raider.pos)).toBeGreaterThan(1800 * WORLD - 100);
     expect(ember.half).toBe(HULL_HALF);
-    expect(ARENA).toBe(1500 * WORLD);
+    expect(ARENA).toBe(1800 * WORLD);
   });
 
   it('cuts in after a clear boost, carries you at travel speed, drops out when you let go', () => {
