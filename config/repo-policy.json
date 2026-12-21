@@ -25,7 +25,9 @@
     "app/api/circles/[id]/sessions/route.ts": "lib/services/circles.ts",
     "app/api/sparks/route.ts": "lib/services/sparks.ts",
     "app/api/sparks/[id]/route.ts": "lib/services/sparks.ts",
-    "app/api/sparks/[id]/resonate/route.ts": "lib/services/sparks.ts"
+    "app/api/sparks/[id]/resonate/route.ts": "lib/services/sparks.ts",
+    "app/api/brain/route.ts": "lib/services/brain.ts",
+    "app/api/brain/[id]/route.ts": "lib/services/brain.ts"
   },
   "testPairExceptions": {
     "routes": [
