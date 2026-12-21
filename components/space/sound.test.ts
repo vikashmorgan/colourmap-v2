@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadMuted, MAX_VOICES, MIX, SpaceSound, saveMuted, shareAudio } from './sound';
+import {
+  gritCurve,
+  loadMuted,
+  MAX_VOICES,
+  MIX,
+  SEND,
+  SpaceSound,
+  saveMuted,
+  shareAudio,
+} from './sound';
 
 /** A stand-in for the browser's Web Audio: records what was made and played. */
 function fakeContext() {
@@ -22,6 +31,14 @@ function fakeContext() {
       frequency: param(),
       pan: param(),
       Q: param(),
+      detune: param(),
+      threshold: param(),
+      knee: param(),
+      ratio: param(),
+      attack: param(),
+      release: param(),
+      curve: null as unknown,
+      oversample: 'none',
       type: '',
       buffer: null as unknown,
       loop: false,
@@ -40,6 +57,9 @@ function fakeContext() {
     createBiquadFilter: () => node('filter'),
     createBufferSource: () => node('noise'),
     createStereoPanner: () => node('pan'),
+    createDynamicsCompressor: () => node('limit'),
+    createConvolver: () => node('verb'),
+    createWaveShaper: () => node('grit'),
     createBuffer: (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) }),
   };
   return ctx;
@@ -142,5 +162,48 @@ describe('the space sound player', () => {
     expect(new SpaceSound(() => null).muted).toBe(true);
     saveMuted(false);
     expect(loadMuted()).toBe(false);
+  });
+});
+
+describe('the sound pass (lasers with snap and weight, booms with crack and debris)', () => {
+  it('builds a laser from a snap, a driven beam and a punch under it, sent into the reverb', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    s.start();
+    expect(ctx.made).toContain('limit');
+    expect(ctx.made).toContain('verb');
+    const before = ctx.made.length;
+    s.play(cue('laser'));
+    const laser = ctx.made.slice(before);
+    // Three detuned oscillators in the beam, plus the punch and the ring.
+    expect(laser.filter((k) => k === 'osc').length).toBeGreaterThanOrEqual(5);
+    expect(laser).toContain('grit');
+    expect(laser).toContain('noise');
+  });
+
+  it('rings booms on in the reverb far more than the guns, and keeps the radio dry', () => {
+    expect(SEND.bigBoom).toBeGreaterThan(SEND.laser);
+    expect(SEND.boom).toBeGreaterThan(SEND.laser);
+    expect(SEND.radio).toBe(0);
+  });
+
+  it('soft-clips: the grit curve runs from -1 to 1 and bends toward the ends', () => {
+    const c = gritCurve(3);
+    expect(c[0]).toBeCloseTo(-1);
+    expect(c[c.length - 1]).toBeCloseTo(1);
+    expect(c[Math.floor(c.length * 0.75)]).toBeGreaterThan(0.5);
+  });
+
+  it('still plays a boom when gunfire has filled every voice', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    s.start();
+    for (let i = 0; i < MAX_VOICES; i++) {
+      ctx.currentTime += 0.05;
+      s.play(cue('laser'));
+    }
+    ctx.currentTime += 0.05;
+    expect(s.play(cue('laser'))).toBe(false);
+    expect(s.play(cue('bigBoom'))).toBe(true);
   });
 });

@@ -663,6 +663,24 @@ behind ships more faded as it gets longer but still leaving trace so it makes ca
   line that lingers to the end, so a dogfight writes calligraphy in the sky. Trails fade out within
   70 m of the camera so none crosses the view as a band.
 
+## Round 18: the sound pass (built 2026-12-21)
+
+He said: "all the sounds are shit, so we really need to improve the sounds for the laser. It's like
+more powerful, more impressive".
+
+- **Your laser** is now three sounds at once. A hard snap starts it. Then comes a snarling beam: three
+  slightly detuned saws diving from high to low through a resonant filter that closes as they fall,
+  driven for grit. Under it is a deep punch for weight. Wingmen's lasers are the same, a little
+  lighter. Pirate rays are lower and buzzier, a growl with a wobble.
+- **Hits** ring like metal: a ping with sparks. A hit on you lands as a heavy thud with crackle.
+- **Explosions** start with a crack. Then a roaring body darkens as it fades, a deep thump runs
+  under it, and debris pops for a moment after. The big ones last longer and roll on.
+- **The sound barrier** builds up as rushing air, then breaks with a double crack and a deep boom.
+- **The space they sound in.** The sounds share a dark, wide reverb. Booms ring on in it a lot,
+  lasers a little, and the radio stays dry. A gentle limiter sits last in the mix, so big moments
+  hit hard without clipping. The whole mix still sits under your own music and never interrupts it.
+- When gunfire fills every voice, explosions, hits on you and the sound barrier still play.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
