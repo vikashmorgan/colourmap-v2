@@ -56,9 +56,9 @@ export function useTouchLayout(): boolean {
   return touch;
 }
 
-/** Whether the screen is short (a phone on its side): the thumb cluster puts its school and tree
- * buttons beside the power buttons instead of above them. */
-function useShortScreen(): boolean {
+/** Whether the screen is short (a phone on its side): the powers then sit in one low row, clear
+ * of the track menu at the top right and the site's round button and bar at the bottom right. */
+export function useShortScreen(): boolean {
   const [short, setShort] = useState(false);
   useEffect(() => {
     const measure = () => setShort(window.innerHeight < 520);
@@ -77,86 +77,76 @@ const press = (fn?: () => void) => (e: React.PointerEvent) => {
   fn?.();
 };
 
-/** Where each key's button sits in the thumb cluster (from its lower right), and its size. */
+/** Where each key's button sits in the thumb cluster (from its lower right), and its size. Upright:
+ * a fan around the thumb. On its side: one row, J rightmost. */
 const THUMB: { right: number; bottom: number; size: number }[] = [
   { right: 0, bottom: 0, size: 76 },
   { right: 88, bottom: 8, size: 60 },
   { right: 8, bottom: 88, size: 60 },
 ];
+const ROW: { right: number; bottom: number; size: number }[] = [
+  { right: 0, bottom: 0, size: 64 },
+  { right: 72, bottom: 6, size: 52 },
+  { right: 132, bottom: 6, size: 52 },
+];
+/** The row's width (L's left edge) and the room it leaves at the right for the site's own button. */
+const ROW_WIDTH = 184;
+const SITE_BUTTON_ROOM = 88;
 
-function ThumbPowers({ loadout, energy, ready, active, onFire, onSwitch, onTree }: PowersHudProps) {
+function ThumbPowers({ loadout, energy, ready, active, onFire, onSwitch }: PowersHudProps) {
   const sc = SCHOOL[loadout.school];
   const short = useShortScreen();
-  const pill = {
-    padding: '8px 12px',
-    borderRadius: 999,
-    background: panel,
-    fontFamily: font,
-    fontSize: 14,
-    cursor: 'pointer',
-    touchAction: 'none' as const,
-    userSelect: 'none' as const,
-    whiteSpace: 'nowrap' as const,
-  };
+  const spots = short ? ROW : THUMB;
   return (
     <div
       data-testid="drive-powers"
-      data-layout="touch"
+      data-layout={short ? 'touch-row' : 'touch'}
       style={{
         position: 'absolute',
-        right: 12,
-        bottom: short ? 124 : 132,
-        width: short ? 320 : 180,
-        height: short ? 152 : 236,
+        right: short ? SITE_BUTTON_ROOM : 12,
+        bottom: short ? 56 : 132,
+        width: short ? ROW_WIDTH : 180,
+        height: short ? 120 : 200,
         fontFamily: font,
         color: cream,
+        pointerEvents: 'none',
       }}
     >
-      <div
+      <button
+        type="button"
+        data-testid="drive-powers-school"
+        aria-label={`${sc.name}: tap to switch school`}
+        onPointerDown={press(onSwitch)}
         style={{
           position: 'absolute',
-          right: short ? 172 : 0,
-          top: short ? 8 : 0,
-          display: 'flex',
-          flexDirection: short ? 'column' : 'row',
-          alignItems: 'flex-end',
-          gap: 8,
+          right: 0,
+          top: 0,
+          padding: short ? '4px 10px' : '8px 12px',
+          borderRadius: 999,
+          background: panel,
+          fontFamily: font,
+          fontSize: short ? 13 : 14,
+          cursor: 'pointer',
+          touchAction: 'none',
+          userSelect: 'none',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'auto',
+          border: `1px solid ${sc.colour}88`,
+          color: sc.colour,
+          fontWeight: 700,
         }}
       >
-        <button
-          type="button"
-          data-testid="drive-powers-tree"
-          aria-label="Skill tree"
-          onPointerDown={press(onTree)}
-          style={{ ...pill, border: '1px solid rgba(245,236,220,0.3)', color: cream }}
-        >
-          Tree
-        </button>
-        <button
-          type="button"
-          data-testid="drive-powers-school"
-          aria-label={`${sc.name}: tap to switch school`}
-          onPointerDown={press(onSwitch)}
-          style={{
-            ...pill,
-            border: `1px solid ${sc.colour}`,
-            color: sc.colour,
-            fontWeight: 700,
-            boxShadow: `0 0 12px ${sc.glow}55`,
-          }}
-        >
-          {sc.name} ↻
-        </button>
-      </div>
+        {sc.name} ↻
+      </button>
       <div
         data-testid="drive-powers-energy"
         style={{
           position: 'absolute',
-          right: short ? 172 : 0,
-          top: short ? 104 : 48,
-          width: short ? 120 : 148,
-          height: 8,
-          borderRadius: 4,
+          right: 0,
+          top: short ? 36 : 44,
+          width: short ? ROW_WIDTH : 148,
+          height: 4,
+          borderRadius: 2,
           background: 'rgba(245,236,220,0.12)',
           overflow: 'hidden',
         }}
@@ -173,12 +163,11 @@ function ThumbPowers({ loadout, energy, ready, active, onFire, onSwitch, onTree 
             width: `${(energy / ENERGY.MAX) * 100}%`,
             height: '100%',
             background: `linear-gradient(90deg, ${sc.glow}, ${sc.colour})`,
-            boxShadow: `0 0 8px ${sc.glow}`,
           }}
         />
       </div>
       {sc.powers.map((p, slot) => {
-        const at = THUMB[slot];
+        const at = spots[slot];
         const lit = active[slot];
         const can = ready[slot];
         return (
@@ -204,15 +193,16 @@ function ThumbPowers({ loadout, energy, ready, active, onFire, onSwitch, onTree 
               padding: 0,
               background: lit ? 'rgba(60,32,20,0.92)' : panel,
               border: `2px solid ${lit || can ? sc.colour : 'rgba(245,236,220,0.15)'}`,
-              boxShadow: lit ? `0 0 20px ${sc.glow}` : can ? `0 0 10px ${sc.glow}55` : 'none',
+              boxShadow: lit ? `0 0 20px ${sc.glow}` : 'none',
               opacity: can || lit ? 1 : 0.5,
               cursor: 'pointer',
               touchAction: 'none',
               userSelect: 'none',
+              pointerEvents: 'auto',
               WebkitTapHighlightColor: 'transparent',
             }}
           >
-            <PowerSymbol power={p} size={slot === 0 ? 32 : 26} />
+            <PowerSymbol power={p} size={slot === 0 ? (short ? 28 : 32) : short ? 22 : 26} />
             <Pips rank={loadout.ranks[p]} colour={sc.colour} />
           </button>
         );
