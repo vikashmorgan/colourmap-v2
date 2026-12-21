@@ -71,6 +71,7 @@ import {
   playerOf,
   RAIDER_HALF,
   RAIDER_RADIUS,
+  REAVERS,
   REGEN_AFTER,
   REPAIR_AT,
   REPAIR_RADIUS,
@@ -211,6 +212,7 @@ describe('a new battle', () => {
     expect(b.crafts.filter((c) => c.kind === 'gunship')).toHaveLength(counts.gunships);
     expect(b.rocks.length).toBeLessThanOrEqual(ROCK_COUNTS.sparse);
     expect(b.rocks.length).toBeGreaterThan(ROCK_COUNTS.sparse - 10);
+    expect(b.crafts.filter((c) => c.kind === 'reaver')).toHaveLength(counts.reavers);
     expect(pirateCounts('gunships').sputniks).toBe(0);
     expect(newBattle(11, { rocks: 'dense' }).rocks.length).toBeGreaterThan(ROCK_COUNTS.field);
   });
@@ -1101,6 +1103,44 @@ describe('tougher pirates', () => {
       you.pitch = gun.pitch;
     }
     expect(Math.hypot(gun.pos[0], gun.pos[1])).toBeGreaterThan(5);
+  });
+});
+
+describe("the Reaver, the pirates' angular dogfighter", () => {
+  it('launches a pack of Reavers with the gunships, quicker and lighter than a gunship', () => {
+    const b = newBattle();
+    const reavers = b.crafts.filter((c) => c.kind === 'reaver');
+    expect(reavers).toHaveLength(REAVERS);
+    expect(reavers.every((c) => c.side === 'raider' && c.alive)).toBe(true);
+    const gun = b.crafts.find((c) => c.kind === 'gunship');
+    const sput = b.crafts.find((c) => c.kind === 'sputnik');
+    const r = reavers[0];
+    expect(r.hp).toBeLessThan(gun?.hp ?? 0);
+    expect(r.hp).toBeGreaterThan(sput?.hp ?? 0);
+    expect(craftName('reaver')).toBe('Reaver');
+    expect(pirateCounts('gunships').reavers).toBeGreaterThan(0);
+    expect(pirateCounts('sputniks').reavers).toBe(0);
+  });
+
+  it('weaves away when you sit on its tail', () => {
+    const b = clear();
+    const you = playerOf(b);
+    const r = b.crafts.find((c) => c.kind === 'reaver');
+    if (!r) throw new Error('no reaver');
+    r.alive = true;
+    r.raid = false;
+    r.target = 0;
+    r.pos = [0, 0, 200];
+    r.yaw = 0;
+    r.pitch = 0;
+    b.time = 1;
+    for (let i = 0; i < 30; i++) {
+      you.pos = [r.pos[0], r.pos[1], r.pos[2] - 150];
+      you.yaw = r.yaw;
+      you.pitch = r.pitch;
+      step(b, IDLE_PAD, 1 / 30);
+    }
+    expect(Math.hypot(r.pos[0], r.pos[1])).toBeGreaterThan(5);
   });
 });
 

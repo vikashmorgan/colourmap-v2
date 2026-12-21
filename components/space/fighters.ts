@@ -7,7 +7,7 @@
  *
  * Ember ships are the Garage's racing ships (components/drive/vehicles.ts buildShip) in chrome with
  * the Blaze fire, three of them with wing kits, and the Garage's UFO Classic saucer. The pirates are a dark arrow-hulled Raider gunship with four
- * hot engine pods on arms (his reference picture) and the Sputnik balls. Each model's nose is +z, centred
+ * hot engine pods on arms (his reference picture), the angular battered Reaver and the Sputnik balls. Each model's nose is +z, centred
  * on its middle.
  */
 
@@ -421,6 +421,282 @@ function gunship(
   return { group, glows, plumes };
 }
 
+/** The Reaver's thin red neon. */
+export const REAVER_NEON = '#e8261c';
+
+/**
+ * Old black paint worn through to the metal (asked 2026-12-21: "scratched black … old … the middle
+ * a bit more like scratched paint"): near-black with pale scratches, chips and scuffs, made from
+ * numbers so it needs no canvas.
+ */
+export function scratchedPaint(size = 128, seed = 7): THREE.DataTexture {
+  const data = new Uint8Array(size * size * 4);
+  let s = seed;
+  const r = () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+  for (let i = 0; i < size * size; i++) {
+    const v = 20 + Math.floor(r() * 8);
+    data.set([v, v, v + 2, 255], i * 4);
+  }
+  const metal = (x: number, y: number, k: number) => {
+    const xi = ((Math.round(x) % size) + size) % size;
+    const yi = ((Math.round(y) % size) + size) % size;
+    const v = Math.round(60 + 110 * k);
+    data.set([v, v, v + 4, 255], (yi * size + xi) * 4);
+  };
+  // Long thin scratches, mostly along the ship.
+  for (let n = 0; n < 70; n++) {
+    let x = r() * size;
+    let y = r() * size;
+    const a = Math.PI / 2 + (r() - 0.5) * 1.2;
+    const l = 6 + r() * 30;
+    const k = 0.3 + r() * 0.7;
+    for (let t = 0; t < l; t++) {
+      metal(x, y, k);
+      x += Math.cos(a);
+      y += Math.sin(a);
+    }
+  }
+  // Chips where the paint came off in flakes.
+  for (let n = 0; n < 26; n++) {
+    const cx = r() * size;
+    const cy = r() * size;
+    const rad = 1 + r() * 2.5;
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++)
+        if (dx * dx + dy * dy <= rad * rad) metal(cx + dx, cy + dy, 0.55);
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  // The hull's texture coordinates run in metres: one tile covers about seven of them.
+  tex.repeat.set(0.14, 0.14);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  tex.userData.scratched = true;
+  return tex;
+}
+
+/** A bar of bare metal along a hard edge, from a to b (x across, z along), at height y. */
+function edgeStrip(
+  a: [number, number],
+  b: [number, number],
+  y: number,
+  w: number,
+  mat: THREE.Material,
+) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, w * 0.7, l), mat);
+  m.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2);
+  m.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  return m;
+}
+
+/**
+ * The Reaver (asked 2026-12-21): the pirates' answer to the chrome ships, "a bit more angular …
+ * scratched black … old … that Warhammer feel … the edges come out more metallic, and the middle
+ * scratched paint … some neons". A faceted wedge hull and cranked blade wings in worn black paint,
+ * bare battered metal on every leading edge and chine, dented plates, thin red neon lines and two
+ * square engines with the pirates' fire.
+ */
+function reaver(env: THREE.Texture | null): {
+  group: THREE.Group;
+  glows: THREE.Sprite[];
+  plumes: Plume[];
+} {
+  const group = new THREE.Group();
+  group.userData.reaver = true;
+  const paint = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: scratchedPaint(),
+    metalness: 0.55,
+    roughness: 0.6,
+    envMap: env,
+    flatShading: true,
+  });
+  paint.userData.paint = 'scratched';
+  const metal = new THREE.MeshStandardMaterial({
+    color: 0xc4bcae,
+    metalness: 0.8,
+    roughness: 0.32,
+    envMap: env,
+    flatShading: true,
+  });
+  metal.userData.worn = true;
+  const dark = new THREE.MeshStandardMaterial({
+    color: 0x101012,
+    metalness: 0.7,
+    roughness: 0.5,
+    flatShading: true,
+  });
+  const neon = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(REAVER_NEON).multiplyScalar(1.6),
+    toneMapped: false,
+  });
+  const glows: THREE.Sprite[] = [];
+  const plumes: Plume[] = [];
+  const fire = fireById(SIDE_FIRE.raider);
+  // The hull: a long faceted wedge, nose forward (+z), hard chines.
+  const outline: [number, number][] = [
+    [0, 6.2],
+    [0.55, 4.4],
+    [1.15, 1.2],
+    [1.25, -3.0],
+    [0.85, -4.3],
+    [-0.85, -4.3],
+    [-1.25, -3.0],
+    [-1.15, 1.2],
+    [-0.55, 4.4],
+  ];
+  const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, z)));
+  const hullGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.8,
+    bevelEnabled: true,
+    bevelThickness: 0.4,
+    bevelSize: 0.35,
+    bevelSegments: 1,
+  });
+  const hull = new THREE.Mesh(hullGeo, paint);
+  hull.rotation.x = Math.PI / 2;
+  hull.position.y = 0.4;
+  group.add(hull);
+  // Bare metal along both chines, where the paint wore off first.
+  for (const sx of [-1, 1]) {
+    for (let i = 1; i < 4; i++) {
+      const a = outline[i];
+      const b = outline[i + 1];
+      group.add(edgeStrip([sx * (a[0] + 0.3), a[1]], [sx * (b[0] + 0.3), b[1]], 0.02, 0.16, metal));
+    }
+  }
+  // A worn metal nose cap and a dented armour plate or two, set a little crooked.
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.4, 4), metal);
+  cap.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+  cap.position.set(0, 0, 6.3);
+  group.add(cap);
+  for (const [x, z, tilt] of [
+    [0.55, -1.6, 0.08],
+    [-0.5, 0.4, -0.06],
+    [0.2, -3.2, 0.12],
+  ] as const) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.9), z < -3 ? metal : dark);
+    plate.position.set(x, 0.84, z);
+    plate.rotation.set(tilt, tilt * 2, tilt);
+    plate.userData.dent = true;
+    group.add(plate);
+  }
+  // The cockpit: an angular dark canopy with a thin red slit.
+  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.62, 2.4, 4), dark);
+  canopy.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+  canopy.scale.set(1, 1, 0.55);
+  canopy.position.set(0, 0.9, 2.6);
+  group.add(canopy);
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.06), neon);
+  slit.position.set(0, 1.08, 3.0);
+  slit.userData.neon = true;
+  group.add(slit);
+  // A short dorsal blade aft.
+  const spine = wingFrom(
+    [
+      [0, -1.2],
+      [1.1, -3.4],
+      [1.1, -4.2],
+      [0, -3.9],
+    ],
+    0.1,
+    paint,
+  );
+  spine.rotation.z = Math.PI / 2;
+  spine.position.set(0.05, 0.8, 0);
+  group.add(spine);
+  // Cranked blade wings with a slight droop, metal on the leading edge, red neon on the trailing.
+  const wing: [number, number][] = [
+    [0, 1.4],
+    [2.3, -0.3],
+    [4.8, -1.4],
+    [5.2, -2.9],
+    [4.3, -2.6],
+    [2.4, -3.0],
+    [0, -3.2],
+  ];
+  for (const sx of [-1, 1]) {
+    const side = new THREE.Group();
+    side.userData.wing = true;
+    const blade = wingFrom(wing, 0.12, paint);
+    side.add(blade);
+    side.add(edgeStrip([wing[0][0] + 0.2, wing[0][1]], wing[1], 0.06, 0.14, metal));
+    side.add(edgeStrip(wing[1], wing[2], 0.06, 0.14, metal));
+    side.add(edgeStrip(wing[2], wing[3], 0.06, 0.12, metal));
+    const trail = edgeStrip(
+      [wing[5][0], wing[5][1] + 0.12],
+      [wing[4][0], wing[4][1] + 0.12],
+      0.16,
+      0.05,
+      neon,
+    );
+    trail.userData.neon = true;
+    side.add(trail);
+    const trail2 = edgeStrip(
+      [0.4, wing[6][1] + 0.12],
+      [wing[5][0], wing[5][1] + 0.12],
+      0.16,
+      0.05,
+      neon,
+    );
+    trail2.userData.neon = true;
+    side.add(trail2);
+    // An angular fin at the tip, raked back.
+    const fin = wingFrom(
+      [
+        [0, -1.3],
+        [1.2, -2.5],
+        [1.2, -3.1],
+        [0, -2.9],
+      ],
+      0.08,
+      metal,
+    );
+    fin.rotation.z = Math.PI / 2 - 0.2;
+    fin.position.set(4.9, 0.05, 0);
+    side.add(fin);
+    // The pirates' skull, small and faded, on each wing.
+    const skull = skullDecal(1.1);
+    skull.position.set(2.5, 0.2, -1.7);
+    side.add(skull);
+    side.scale.x = sx;
+    side.position.set(sx * 0.9, 0.15, 0);
+    side.rotation.z = sx * -0.08;
+    group.add(side);
+  }
+  // A neon line down each flank of the hull.
+  for (const sx of [-1, 1]) {
+    const line = edgeStrip([sx * 1.42, 0.8], [sx * 1.5, -2.8], 0.42, 0.05, neon);
+    line.userData.neon = true;
+    group.add(line);
+  }
+  // Two square engines with the pirates' fire.
+  for (const [i, x] of [-0.6, 0.6].entries()) {
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.42, 0.9, 4, 1, true), metal);
+    nozzle.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+    nozzle.position.set(x, 0.4, -4.6);
+    group.add(nozzle);
+    const glow = glowSprite(REAVER_NEON, 2.2, 0.85);
+    glow.position.set(x, 0.4, -5.1);
+    glow.userData.glow = 2.2;
+    group.add(glow);
+    glows.push(glow);
+    const flame = plume(fire, 1.8, i * 2.3);
+    flame.group.position.set(x, 0.4, -5.0);
+    group.add(flame.group);
+    plumes.push(flame);
+  }
+  return { group, glows, plumes };
+}
+
 /** Two small running lights at a ship's widest points, warm left and red right. */
 function wingLights(inner: THREE.Object3D): THREE.Sprite[] {
   inner.updateMatrixWorld(true);
@@ -547,9 +823,13 @@ export function buildFighter(
   /** Which pirate paint job a gunship wears (its number in the battle). */
   livery = 0,
 ): FighterView {
-  if (kind === 'gunship' || kind === 'sputnik') {
+  if (kind === 'gunship' || kind === 'sputnik' || kind === 'reaver') {
     const { group, glows, plumes } =
-      kind === 'gunship' ? gunship(env, livery) : { ...sputnik(env), plumes: [] as Plume[] };
+      kind === 'gunship'
+        ? gunship(env, livery)
+        : kind === 'reaver'
+          ? reaver(env)
+          : { ...sputnik(env), plumes: [] as Plume[] };
     let spin = 0;
     return {
       group,

@@ -6,6 +6,8 @@ import {
   CRUISE_POSE,
   FRAME_OF,
   PIRATE_LIVERIES,
+  REAVER_NEON,
+  scratchedPaint,
   WING_CLOSED,
   WING_OPEN,
   wingAngle,
@@ -120,6 +122,64 @@ describe('the fighters', () => {
     // The antennas sweep back behind the ball.
     expect(new THREE.Box3().setFromObject(s.group).min.z).toBeLessThan(-4);
     s.dispose();
+  });
+});
+
+describe('the Reaver', () => {
+  it('is angular black paint worn to the metal, with bare metal edges, red neon and a skull', () => {
+    const v = buildFighter('reaver', null);
+    expect(v.group.userData.reaver).toBe(true);
+    let paint = 0;
+    let worn = 0;
+    let neon = 0;
+    let dents = 0;
+    let skulls = 0;
+    v.group.traverse((o) => {
+      if (o.userData.dent) dents++;
+      if (o.userData.skull) skulls++;
+      if (o instanceof THREE.Mesh) {
+        const m = o.material as THREE.Material;
+        if (m.userData.paint === 'scratched') paint++;
+        if (m.userData.worn) worn++;
+        if (o.userData.neon) {
+          neon++;
+          const c = (m as THREE.MeshBasicMaterial).color;
+          expect(c.r).toBeGreaterThan(c.g * 3);
+        }
+      }
+    });
+    expect(paint).toBeGreaterThan(3);
+    expect(worn).toBeGreaterThan(8);
+    expect(neon).toBeGreaterThanOrEqual(5);
+    expect(dents).toBeGreaterThanOrEqual(2);
+    expect(skulls).toBe(2);
+    // Two wings that can break, nose forward.
+    v.breakWing();
+    let hidden = 0;
+    v.group.traverse((o) => {
+      if (o.userData.wing && !o.visible) hidden++;
+    });
+    expect(hidden).toBe(1);
+    v.mend();
+    const box = new THREE.Box3().setFromObject(v.group);
+    expect(box.max.z).toBeGreaterThan(6);
+    expect(box.max.x - box.min.x).toBeGreaterThan(10);
+    v.update(1, 0.1, 0.5);
+    v.dispose();
+    expect(new THREE.Color(REAVER_NEON).r).toBeGreaterThan(0.5);
+  });
+
+  it('paints near-black with pale scratches', () => {
+    const t = scratchedPaint(128, 3);
+    const d = t.image.data as Uint8Array;
+    let dark = 0;
+    let pale = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] < 40) dark++;
+      else if (d[i] > 80) pale++;
+    }
+    expect(dark).toBeGreaterThan(pale * 2);
+    expect(pale).toBeGreaterThan(20);
   });
 });
 

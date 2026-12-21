@@ -452,6 +452,21 @@ need to go through that tunnel … like going through some kind of an ocean … 
 - **Timing**: 3.2 s in all. The tunnel covers the view in 0.5 s, the swap happens at 0.6 s, and it
   fades off you over the last 0.7 s.
 
+## The Reaver (built 2026-12-21)
+
+Asked: "a variation on the Chrome spaceships, but a bit more angular … scratched black … old …
+that Warhammer feel … the edges come out more metallic, and the middle a bit more like scratched
+paint … put some neons on them". The gunships (three paint jobs) and the Sputniks stay.
+
+- **Look**: a faceted wedge hull and cranked blade wings with raked fins at the tips, in old black
+  paint scratched and chipped through to the metal. Bare, battered metal runs along the hull's
+  chines, the wings' leading edges, the nose cap and the fins. A few dented plates sit crooked on
+  its back. Thin red neon lines run along the wings' trailing edges and the flanks, with a red slit
+  on the canopy. Two square engines burn the pirates' fire, and a small skull is painted on each wing.
+- **In the fight**: four Reavers launch with the gunships (three with the gunship-only choice, none
+  with the Sputnik choice). A Reaver has 60 hull (between a gunship's 95 and a Sputnik's 22),
+  flies at 76, fires red twin rays, and weaves away like a gunship when you sit on its tail.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

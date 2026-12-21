@@ -54,10 +54,11 @@ export type CraftKind =
   | 'cross'
   | 'saucer'
   | 'gunship'
+  | 'reaver'
   | 'sputnik';
 
 /** Your side's ships: the racing frames and the winged ones. */
-export type EmberKind = Exclude<CraftKind, 'gunship' | 'sputnik'>;
+export type EmberKind = Exclude<CraftKind, 'gunship' | 'reaver' | 'sputnik'>;
 export const EMBER_KINDS: EmberKind[] = ['manta', 'dart', 'talon', 'bracket', 'cross', 'saucer'];
 
 /** What sets your ship apart: shares of the Manta's speed, hull, bolt damage, gun and roll wait. */
@@ -378,6 +379,8 @@ export const WING_COOL = 60;
 export const WING_RANGE = 400;
 export const GUNSHIPS = 7;
 export const SPUTNIKS = 6;
+/** The pirates' Reavers, angular dogfighters launched with the gunships. */
+export const REAVERS = 4;
 /** How many pirates may chase you at once. */
 export const CHASERS = 3;
 
@@ -508,6 +511,8 @@ const STATS: Record<CraftKind, { hp: number; speed: number; cool: number; dmg: n
   // Tougher pirates (asked 2026-12-20: "enemies have a bit more life … so I have to follow them,
   // chase them"): a gunship takes about seven laser hits, a Sputnik two.
   gunship: { hp: 95, speed: 64, cool: 0.7, dmg: 6 },
+  // The Reaver: a quick pirate dogfighter, between a gunship and your ships.
+  reaver: { hp: 60, speed: 76, cool: 0.5, dmg: 5 },
   sputnik: { hp: 22, speed: 42, cool: 2.2, dmg: 4 },
 };
 
@@ -518,6 +523,7 @@ export const PLAYER_COOL = 0.16;
 export function craftName(kind: CraftKind): string {
   if (kind === 'gunship') return 'Raider gunship';
   if (kind === 'sputnik') return 'Sputnik';
+  if (kind === 'reaver') return 'Reaver';
   return kind[0].toUpperCase() + kind.slice(1);
 }
 
@@ -711,11 +717,15 @@ export const ROCK_COUNTS: Record<BattleSetup['rocks'], number> = {
   sparse: 70,
 };
 
-/** How many gunships and Sputniks each pirate choice brings. */
-export function pirateCounts(p: BattleSetup['pirates']): { gunships: number; sputniks: number } {
-  if (p === 'gunships') return { gunships: 10, sputniks: 0 };
-  if (p === 'sputniks') return { gunships: 2, sputniks: 14 };
-  return { gunships: GUNSHIPS, sputniks: SPUTNIKS };
+/** How many gunships, Reavers and Sputniks each pirate choice brings. */
+export function pirateCounts(p: BattleSetup['pirates']): {
+  gunships: number;
+  reavers: number;
+  sputniks: number;
+} {
+  if (p === 'gunships') return { gunships: 10, reavers: 3, sputniks: 0 };
+  if (p === 'sputniks') return { gunships: 2, reavers: 0, sputniks: 14 };
+  return { gunships: GUNSHIPS, reavers: REAVERS, sputniks: SPUTNIKS };
 }
 
 export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
@@ -761,6 +771,11 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
   }
   for (let k = 0; k < counts.gunships; k++) {
     crafts.push(craft(crafts.length, 'raider', 'gunship', launchPoint(raider, k), Math.PI));
+  }
+  for (let k = 0; k < counts.reavers; k++) {
+    crafts.push(
+      craft(crafts.length, 'raider', 'reaver', launchPoint(raider, counts.gunships + k), Math.PI),
+    );
   }
   const r = rng(seed + 7);
   // The squadron waits in the carrier until you call it (callWing).
@@ -1016,8 +1031,8 @@ function think(b: Battle, c: Craft, dt: number) {
   if (t && dist(t.pos, c.pos) < 35 && c.kind !== 'sputnik') {
     goal = add(c.pos, add(scale(forwardOf(c.yaw + 1.2, c.pitch), 100), [0, 40, 0]));
   }
-  // A gunship with you on its tail jinks, weaving side to side and up and down, so you must chase.
-  if (c.kind === 'gunship' && onTail(b, c)) {
+  // A gunship or Reaver with you on its tail jinks, weaving side to side and up and down, so you must chase.
+  if ((c.kind === 'gunship' || c.kind === 'reaver') && onTail(b, c)) {
     goal = add(goal, [
       Math.sin(b.time * JINK_RATE + c.id) * JINK,
       Math.cos(b.time * JINK_RATE * 0.8 + c.id * 2) * JINK * 0.6,
