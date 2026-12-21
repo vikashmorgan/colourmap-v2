@@ -510,6 +510,23 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
 
+## Round 11: dogfights that flow (built 2026-12-21)
+
+Asked: "cooler lock and chases … like the WWII Spitfire style … the flow, not jerky".
+Code: `lib/art/space-dogfight.ts`.
+
+- **Eased turns**: every AI fighter turns and pitches with eased rates. The turn rate builds toward
+  what it wants (more the further off its aim, capped), so it rolls into a turn, holds it and rolls
+  out; its bank follows the turn rate, so it never snaps from frame to frame.
+- **Manoeuvres**: a gunship or Reaver you hold on the tail of for a second throws one of four
+  manoeuvres, mixed across the pack and over time, turning 1.7 times tighter while it lasts:
+  - **break**: a hard turn to one side, dropping a little (2.2 s);
+  - **loop**: pulls up steeply, then comes back over the top the other way (3.4 s);
+  - **scissors**: hard turns one way and the other across your nose (3 s);
+  - **split-S**: rolls and dives, then pulls out the other way (2.8 s).
+  Then it rests 2.2 s (weaving if you are still there) before the next. A note says what it did:
+  "Bandit breaks hard", "Bandit loops over the top", "Scissors: stay on him", "Bandit dives away".
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
