@@ -25,6 +25,7 @@ import {
   TRIANGLE_GATE,
   TUBE,
 } from '@/lib/art/mothership';
+import { holoProjection, lightShaft, motes } from './atmos';
 
 export const ORANGE = '#ff8a3a';
 const ORANGE_HOT = new THREE.Color(ORANGE).multiplyScalar(1.8);
@@ -434,10 +435,18 @@ export function hangar(): RoomView {
     const l = new THREE.PointLight('#ffb070', 140, 70, 1.6);
     l.position.set(0, height - 6, z);
     g.add(l);
+    // A soft shaft of light under each lamp, dust drifting through it.
+    const shaft = lightShaft('#ffb070', 1.2, 9, height - 6, 0.07);
+    shaft.position.set(0, (height - 6) / 2, z);
+    g.add(shaft);
   }
+  const dust = motes(700, [hx * 2 - 4, height - 4, len - 20], '#ffc890', 0.08, 7);
+  dust.points.position.z = (z0 + z1) / 2;
+  g.add(dust.points);
   return {
     group: g,
     update(t) {
+      dust.update(t);
       fieldMat.uniforms.uTime.value = t;
       // The rings breathe one after another, a slow pull into the gate.
       gateRings.forEach((r, i) => {
@@ -555,10 +564,19 @@ export function commandRoom(): RoomView {
     c.rotation.y = a + Math.PI;
     g.add(c);
   }
+  // The holo projection: a fan of light up from the table, a grid of light and scanning rings,
+  // with the room's dust caught in it.
+  const proj = holoProjection('#ffa860', 5, 9);
+  proj.group.position.y = 2.6;
+  g.add(proj.group);
+  const air = motes(260, [COMMAND.r * 1.4, 12, COMMAND.r * 1.4], '#ffb880', 0.1, 3);
+  g.add(air.points);
   g.position.set(COMMAND.c[0], 0, COMMAND.c[1]);
   return {
     group: g,
     update(t) {
+      proj.update(t);
+      air.update(t);
       holo.rotation.y = t * 0.3;
       haloMat.color.setRGB(1.7, 0.5 + 0.08 * Math.sin(t * 0.8), 0.72);
     },
@@ -615,11 +633,25 @@ export function sacredRoom(): RoomView & { setOpen(u: number, stairs: number): v
   const light = new THREE.PointLight(ORANGE, 0, 30, 1.5);
   light.position.set(0, -4, sealZ);
   g.add(light);
+  // Light falls from a ring in the roof onto the seal; when it opens, light rises from below.
+  const fall = lightShaft('#ffd2a0', 2, 9, H, 0.05);
+  fall.position.set(0, H / 2, sealZ);
+  g.add(fall);
+  const rise = lightShaft(ORANGE, 9, 3, 12, 0);
+  rise.position.set(0, 6, sealZ);
+  rise.rotation.x = Math.PI;
+  g.add(rise);
+  const riseMat = rise.material as THREE.MeshBasicMaterial;
+  const air = motes(200, [SACRED.r * 1.6, H - 2, SACRED.r * 1.6], '#ffc890', 0.1, 5);
+  g.add(air.points);
   g.position.set(SACRED.c[0], 0, SACRED.c[1]);
   return {
     group: g,
-    update() {},
+    update(t) {
+      air.update(t);
+    },
     setOpen(u, lit) {
+      riseMat.opacity = 0.12 * lit;
       halves[0].position.x = -u * 18;
       halves[1].position.x = u * 18;
       emblem.visible = u < 0.05;
@@ -708,10 +740,14 @@ export function temple(): RoomView & { setHoly(u: number): void } {
   const fill = new THREE.PointLight(ORANGE, 160, 60, 1.6);
   fill.position.set(0, 10, 18);
   g.add(fill);
+  // Golden dust turning slowly in the holy light.
+  const gold = motes(320, [12, H - 2, 12], '#ffe0a8', 0.12, 11);
+  g.add(gold.points);
   g.position.set(TEMPLE.c[0], TEMPLE.y, TEMPLE.c[1]);
   return {
     group: g,
     update(t) {
+      gold.update(t);
       figure.rotation.y = Math.sin(t * 0.2) * 0.1;
     },
     setHoly(u) {
@@ -800,11 +836,26 @@ export function ballroom(): RoomView & { setLights(u: number): void; switchAt: T
   const pad = new THREE.Mesh(new THREE.BoxGeometry(22, 2, 8), k.rib);
   pad.position.set(0, 1, BALLROOM.r - 5);
   g.add(pad);
+  // Red haze: shafts falling from the ceiling round the sphere, embers drifting up. Both stay dark
+  // until the lights come on.
+  const shafts: THREE.Mesh[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    const sh = lightShaft('#ff3a20', 1.5, 7, H, 0);
+    sh.position.set(Math.sin(a) * 30, H / 2, Math.cos(a) * 30);
+    g.add(sh);
+    shafts.push(sh);
+  }
+  const embers = motes(600, [BALLROOM.r * 1.6, H - 4, BALLROOM.r * 1.6], '#ff5a30', 0.18, 9);
+  const emberMat = embers.points.material as THREE.PointsMaterial;
+  emberMat.opacity = 0;
+  g.add(embers.points);
   const tick = launch.userData.tick as (t: number) => void;
   return {
     group: g,
     switchAt,
     update(t) {
+      embers.update(t);
       ball.rotation.y = t * 0.05;
       tick(t);
     },
@@ -814,6 +865,8 @@ export function ballroom(): RoomView & { setLights(u: number): void; switchAt: T
       (glow.material as THREE.SpriteMaterial).opacity = 0.5 * u;
       light.intensity = 900 * u;
       dim.intensity = 40 * (1 - u * 0.5);
+      for (const sh of shafts) (sh.material as THREE.MeshBasicMaterial).opacity = 0.06 * u;
+      emberMat.opacity = 0.6 * u;
     },
   };
 }

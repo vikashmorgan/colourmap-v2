@@ -19,11 +19,40 @@ import type { CraftKind, EmberKind } from '@/lib/art/space';
 import type { Vehicle } from '@/lib/art/vehicle';
 import { type Plume, plume, SIDE_FIRE, skullDecal } from './capital-ships';
 
+/** How a ship is flying, for the parts that move with it (the Cross's wings). */
+export interface Pose {
+  /** -1..1, right is +1. */
+  turn: number;
+  /** 0..1: how much it is fighting (firing, locked on, chased). */
+  fight: number;
+  boost: boolean;
+}
+
+export const CRUISE_POSE: Pose = { turn: 0, fight: 0, boost: false };
+
 export interface FighterView {
   group: THREE.Group;
-  /** speedN 0..1 (boost is 1), the flicker of the fire. */
-  update(t: number, dt: number, speedN: number): void;
+  /** speedN 0..1 (boost is 1), the flicker of the fire; the pose moves wings. */
+  update(t: number, dt: number, speedN: number, pose?: Pose): void;
+  /** A downed ship loses a wing as it spins; mend() puts it back for its next launch. */
+  breakWing(): void;
+  mend(): void;
   dispose(): void;
+}
+
+/** The Cross's wings: nearly flat at cruise, open into the X in a fight (radians from flat). */
+export const WING_CLOSED = 0.07;
+export const WING_OPEN = 0.42;
+/** How far the wings sweep back on boost, and lean into a turn. */
+export const WING_SWEEP = 0.32;
+export const WING_LEAN = 0.18;
+
+/** One Cross arm's angle out of flat, for its side (sx, +1 right) and pose. */
+export function wingAngle(pose: Pose, sx: number): number {
+  const base = WING_CLOSED + (WING_OPEN - WING_CLOSED) * Math.max(0, Math.min(1, pose.fight));
+  // The inside of the turn folds in, the outside spreads (seen from behind +x is left).
+  const lean = -pose.turn * sx * WING_LEAN;
+  return Math.max(0, base + lean);
 }
 
 /** The warm red fire every Ember ship flies on for now. */
@@ -104,6 +133,7 @@ function talonWings(mat: THREE.Material): THREE.Group {
     w.scale.x = s;
     w.position.set(s * 1.6, 0.5, 2.4);
     w.rotation.z = s * 0.08;
+    w.userData.wing = true;
     g.add(w);
     const n = nacelle(mat, 0.32, 2.2);
     n.position.set(s * 3.6, 0.32, 1.2);
@@ -121,6 +151,7 @@ function bracketWings(mat: THREE.Material): THREE.Group {
     arc.rotation.z = s > 0 ? -Math.PI * 0.39 : Math.PI - Math.PI * 0.39;
     arc.scale.set(1, 1, 9);
     arc.position.set(s * 1.4, 0.6, 2.2);
+    arc.userData.wing = true;
     g.add(arc);
     // A strut from the body to the arc's middle.
     const strut = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 1.0), mat);
@@ -157,9 +188,31 @@ function crossWings(mat: THREE.Material, dark: THREE.Material): THREE.Group {
       const n = nacelle(mat, 0.34, 2.4);
       n.position.set(0.9, 0.06, 0.2);
       arm.add(n);
+      // A warm light at the tip, and a thin fire trail behind it that burns on boost.
+      const tip = glowSprite(0xffa040, 1.3, 0.9);
+      tip.position.set(4.3, 0.06, -0.6);
+      tip.userData.tipLight = true;
+      arm.add(tip);
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.07, 1, 8, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5),
+        new THREE.MeshBasicMaterial({
+          color: new THREE.Color('#ff8a30').multiplyScalar(1.8),
+          transparent: true,
+          opacity: 0.6,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      flame.position.set(4.3, 0.06, -0.6);
+      flame.userData.tipFire = true;
+      flame.visible = false;
+      arm.add(flame);
       arm.scale.x = sx;
       arm.rotation.z = sx * sy * 0.42;
       arm.position.set(sx * 1.4, 0.55 + sy * 0.35, 2.2);
+      arm.userData.xArm = { sx, sy };
+      arm.userData.wing = true;
       g.add(arm);
     }
   }
@@ -469,6 +522,23 @@ function emberShip(
   return { group, ship, glows };
 }
 
+/** Hides one wing (or, on ships without, one side piece) and brings it back. */
+function wingBreaker(group: THREE.Group): Pick<FighterView, 'breakWing' | 'mend'> {
+  const wings: THREE.Object3D[] = [];
+  group.traverse((o) => {
+    if (o.userData.wing || o.userData.angular) wings.push(o);
+  });
+  return {
+    breakWing() {
+      const w = wings[0];
+      if (w) w.visible = false;
+    },
+    mend() {
+      for (const w of wings) w.visible = true;
+    },
+  };
+}
+
 /** Builds any fighter's model. */
 export function buildFighter(
   kind: CraftKind,
@@ -494,6 +564,7 @@ export function buildFighter(
           g.scale.set(k, k, 1);
         }
       },
+      ...wingBreaker(group),
       dispose: () => disposeAll(group),
     };
   }
@@ -501,16 +572,41 @@ export function buildFighter(
   const lights = group.children.filter(
     (o): o is THREE.Sprite => o instanceof THREE.Sprite && o.userData.runLight,
   );
+  const arms: THREE.Object3D[] = [];
+  group.traverse((o) => {
+    if (o.userData.xArm) arms.push(o);
+  });
   return {
     group,
-    update(t, dt, speedN) {
+    update(t, dt, speedN, pose = CRUISE_POSE) {
       ship.update(FLYING, t, dt, 0.8 + speedN, speedN, speedN > 0.8 ? speedN - 0.6 : 0);
       for (const l of lights) l.visible = (t * 1.2 + l.position.x * 0.01) % 1 < 0.18;
       for (const g of glows) {
         const k = g.userData.glow * (0.85 + 0.35 * speedN + 0.05 * Math.sin(t * 19 + g.id));
         g.scale.set(k, k, 1);
       }
+      // The Cross's wings open, sweep and lean (asked 2026-12-21: "the wings kind of close or
+      // open … when you boost … fire on the tips or the edges, or just lights").
+      const ease = Math.min(1, dt * 6);
+      for (const a of arms) {
+        const { sx, sy } = a.userData.xArm as { sx: number; sy: number };
+        const want = sx * sy * wingAngle(pose, sx);
+        a.rotation.z += (want - a.rotation.z) * ease;
+        const sweep = pose.boost ? WING_SWEEP * sx : 0;
+        a.rotation.y += (sweep - a.rotation.y) * ease;
+        for (const c of a.children) {
+          if (c.userData.tipFire) {
+            c.visible = pose.boost;
+            c.scale.set(1, 1, 2.5 + 3 * speedN + Math.sin(t * 31 + a.id) * 0.4);
+          }
+          if (c.userData.tipLight) {
+            const k = 1.1 + 0.5 * speedN + 0.15 * Math.sin(t * 9 + a.id);
+            c.scale.set(k, k, 1);
+          }
+        }
+      }
     },
+    ...wingBreaker(group),
     dispose() {
       ship.dispose();
       disposeAll(group);

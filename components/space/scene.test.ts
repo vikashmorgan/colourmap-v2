@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
@@ -22,16 +23,19 @@ vi.mock('three', async (importOriginal) => {
 
 import {
   type BattleEvent,
+  damage,
   faceOf,
   IDLE_PAD,
   PORTAL_A,
   PORTAL_B,
   playerOf,
   REPAIR_AT,
+  SQUAD,
 } from '@/lib/art/space';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import {
   CHASE,
+  FAR,
   fovFor,
   type GoalMark,
   type LockMark,
@@ -303,7 +307,7 @@ describe('the space scene', () => {
     });
     expect(
       scene.battle.crafts
-        .filter((c) => c.side === 'ember' && !c.player)
+        .filter((c) => c.side === 'ember' && !c.player && c.wing < 0)
         .every((c) => c.kind === 'talon'),
     ).toBe(true);
     expect(scene.battle.crafts.some((c) => c.kind === 'sputnik')).toBe(false);
@@ -401,5 +405,89 @@ describe('the space scene', () => {
     gun.hp = gun.maxHp / 3;
     scene.frame(1 / 30);
     expect(bars()).toBe(1);
+  });
+});
+
+const vec = (p: [number, number, number]) => new THREE.Vector3(...p);
+
+describe('round 8 in the scene', () => {
+  const cam = (s: SpaceScene) =>
+    (s as unknown as { camera: import('three').PerspectiveCamera }).camera;
+
+  it('steps the views; the far one sits farther back, the cockpit hides your ship', () => {
+    const { scene, statuses } = make();
+    const you = playerOf(scene.battle);
+    scene.battle.rocks = [];
+    run(scene, 0.5);
+    const near = cam(scene).position.distanceTo(vec(you.pos));
+    expect(scene.nextView()).toBe('far');
+    run(scene, 1);
+    const far = cam(scene).position.distanceTo(vec(you.pos));
+    expect(far).toBeGreaterThan(near);
+    expect(FAR.back).toBeGreaterThan(CHASE.back);
+    expect(scene.nextView()).toBe('cockpit');
+    run(scene, 0.2);
+    expect(statuses.at(-1)?.view).toBe('cockpit');
+    const eye = cam(scene).position.distanceTo(vec(you.pos));
+    expect(eye).toBeLessThan(3);
+    expect(scene.nextView()).toBe('chase');
+    scene.dispose();
+  });
+
+  it('pulls the camera back and wider on boost', () => {
+    const { scene } = make();
+    scene.battle.rocks = [];
+    run(scene, 0.5);
+    const fov0 = cam(scene).fov;
+    scene.pad.boost = true;
+    run(scene, 3);
+    expect(cam(scene).fov).toBeGreaterThan(fov0 + 4);
+    scene.dispose();
+  });
+
+  it('calls the squadron, changes a gun’s choice, and reports both', () => {
+    const { scene, statuses } = make();
+    expect(scene.callWing()).toBe(true);
+    expect(statuses.at(-1)?.wing).toBe(SQUAD);
+    expect(scene.callWing()).toBe(false);
+    expect(scene.nextMod()).toBe('twin');
+    expect(statuses.at(-1)?.mods.lasers).toBe('twin');
+    // The choice outlives a new battle.
+    scene.reset();
+    expect(scene.battle.mods.lasers).toBe('twin');
+    scene.dispose();
+  });
+
+  it('keeps a downed fighter in view while it spins down, then hides it', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const b = scene.battle;
+    const p = b.crafts.find((c) => c.kind === 'gunship');
+    if (!p) throw new Error('no gunship');
+    const views = (scene as unknown as { views: Map<number, { group: { visible: boolean } }> })
+      .views;
+    damage(b, p, 999);
+    scene.frame(1 / 30);
+    expect(p.alive).toBe(false);
+    expect(p.wreck).toBeGreaterThan(0);
+    expect(views.get(p.id)?.group.visible).toBe(true);
+    run(scene, 2);
+    expect(p.wreck).toBe(0);
+    expect(p.alive).toBe(false);
+    expect(views.get(p.id)?.group.visible).toBe(false);
+    scene.dispose();
+  });
+
+  it('passes the voices, the jam and the sound barrier on, and draws the war', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    scene.pad.boost = true;
+    scene.battle.rocks = [];
+    run(scene, 6);
+    expect(events.map((e) => e.type)).toContain('sonic');
+    expect(scene.war.flak.length).toBe(3);
+    scene.dispose();
   });
 });

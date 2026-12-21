@@ -6,6 +6,41 @@
  * World axes: x right, y up, z forward from the Ember carrier toward the Raider dreadnought.
  */
 
+import {
+  type BoltLook,
+  CHAIN_HOPS,
+  CHAIN_RANGE,
+  CLUSTER_COUNT,
+  CLUSTER_DMG,
+  CLUSTER_FAN,
+  DEFAULT_MODS,
+  FREEZE_TIME,
+  HEAVY_BLAST,
+  HEAVY_COOL,
+  HEAVY_DMG,
+  HEAVY_SPEED,
+  JAM_TIME,
+  type ModId,
+  nextModOf,
+  SHOCK_DPS,
+  SHOCK_EVERY,
+  SHOCK_TIME,
+  SONIC_AT,
+  SONIC_REARM,
+  STASIS_COOL,
+  STASIS_DMG,
+  STASIS_LIFE,
+  STASIS_SPEED,
+  TWIN_COOL,
+  TWIN_DMG,
+  type WeaponId,
+  WRECK_SLOW,
+  WRECK_SPIN,
+  WRECK_TIME,
+} from './space-arms';
+
+export type { BoltLook, ModId, WeaponId };
+
 export type Vec3 = [number, number, number];
 export type Side = 'ember' | 'raider';
 
@@ -75,6 +110,15 @@ export interface Craft {
   calm: number;
   /** Sent to hit the other side's mothership (a raid), not to dogfight. */
   raid: boolean;
+  /** Seconds left frozen or shocked by your stasis gun (it flies straight and holds fire). */
+  stun: number;
+  stunKind: 'freeze' | 'shock' | null;
+  /** Seconds left of its fall once downed (it spins on, trailing fire, then explodes). */
+  wreck: number;
+  /** Your squadron's slot (0 to 2), or -1 for every other craft. */
+  wing: number;
+  /** Shots fired (a Sputnik's every SHOCK_EVERY-th is electric). */
+  shots: number;
 }
 
 export interface Bolt {
@@ -89,8 +133,12 @@ export interface Bolt {
   mine: boolean;
   /** A missile homing on this craft id (null flies straight); missiles only. */
   seek?: number | null;
-  /** What it looks like: a laser bolt, a missile or a scatter pellet. */
-  look?: WeaponId;
+  /** What it looks like (the view colours it by this). */
+  look?: BoltLook;
+  /** What a hit does besides damage: stops the target, or jams your guns. */
+  effect?: 'freeze' | 'shock' | 'chain' | 'jam';
+  /** A heavy torpedo also hurts every enemy fighter within this many metres. */
+  blast?: number;
 }
 
 export interface Rock {
@@ -130,7 +178,20 @@ export type BattleEvent =
   | { type: 'part'; part: PartId }
   | { type: 'fixed' }
   | { type: 'nova' }
-  | { type: 'travel'; to: Place };
+  | { type: 'travel'; to: Place }
+  /** A fighter downed: it spins and burns now, and booms WRECK_TIME later. */
+  | { type: 'wreck'; pos: Vec3; id: number; player: boolean }
+  /** Your boost broke the sound barrier. */
+  | { type: 'sonic'; pos: Vec3 }
+  /** Stasis took hold of a craft; a chain shock jumped from one craft to another. */
+  | { type: 'stun'; id: number; kind: 'freeze' | 'shock' }
+  | { type: 'arc'; from: Vec3; to: Vec3 }
+  /** A pirate's electric bolt jammed your guns. */
+  | { type: 'jammed' }
+  /** Your squadron took off (how many). */
+  | { type: 'wing'; count: number }
+  /** An explosion in the war round you: a flak burst, or a far one (lib/art/space-voice.ts). */
+  | { type: 'blast'; pos: Vec3; size: number; far: boolean };
 
 /** Where the fight is: out in space, or low over the Mars desert (asked 2026-12-20: "a portal to
  * Mars and another space fight above Mars landscape … with those satellite fields on Mars"). */
@@ -142,7 +203,8 @@ export type PartId = 'engine' | 'wings' | 'guns';
 export const PARTS: PartId[] = ['engine', 'wings', 'guns'];
 
 /** Who talks on the team radio (lib/art/space-mission.ts CREW). */
-export type CrewId = 'commander' | 'wingman' | 'base';
+/** 'captain' is the pirates' captain, who cuts in on your radio (lib/art/space-voice.ts). */
+export type CrewId = 'commander' | 'wingman' | 'base' | 'captain';
 
 export type Phase = 'fight' | 'down' | 'won';
 
@@ -198,6 +260,14 @@ export interface Battle {
   place: Place;
   gate: Portal;
   dishes: Rock[];
+  /** The choice inside each gun school (lib/art/space-arms.ts). */
+  mods: Record<WeaponId, ModId>;
+  /** Seconds your guns stay jammed by a pirate's electric bolt. */
+  jam: number;
+  /** Whether the next boost to top speed breaks the sound barrier (re-armed near cruise). */
+  sonicArmed: boolean;
+  /** Seconds until you can call the squadron again (0 = ready). */
+  wingCool: number;
 }
 
 /** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
@@ -266,6 +336,20 @@ export const RAIDER_RADIUS = 70;
 export const EMBER_AT: Vec3 = [0, 0, -900];
 export const RAIDER_AT: Vec3 = [0, 60, 900];
 export const ALLIES = 6;
+/** Your squadron (asked 2026-12-21: "you can call the squadron … they fly ahead of you, but they
+ * move with you"): three fighters in a wide V ahead of you. */
+export const SQUAD = 3;
+export const SQUAD_KINDS: EmberKind[] = ['dart', 'cross', 'talon'];
+/** Each slot's place, in your frame: metres to your right, up, and ahead. */
+export const SQUAD_V: Vec3[] = [
+  [0, 4, 60],
+  [-26, 0, 38],
+  [26, 0, 38],
+];
+/** After the last wingman falls, this many seconds before you can call them again. */
+export const WING_COOL = 60;
+/** Wingmen fire at a pirate this near and this close to their nose. */
+export const WING_RANGE = 400;
 export const GUNSHIPS = 7;
 export const SPUTNIKS = 6;
 /** How many pirates may chase you at once. */
@@ -347,12 +431,11 @@ export const ROLL_TIME = 0.6;
 export const ROLL_SLIDE = 26;
 export const ROLL_COOL = 1.6;
 
-/** Your three guns. */
-export type WeaponId = 'lasers' | 'missiles' | 'scatter';
+/** Your three gun schools; each has three choices (lib/art/space-arms.ts MODS). */
 export const WEAPONS: { id: WeaponId; name: string; cool: number }[] = [
   { id: 'lasers', name: 'Lasers', cool: 0.16 },
   { id: 'missiles', name: 'Missiles', cool: 1.1 },
-  { id: 'scatter', name: 'Scatter', cool: 0.45 },
+  { id: 'stasis', name: 'Stasis', cool: STASIS_COOL },
 ];
 export const MISSILE_SPEED = 190;
 export const MISSILE_DMG = 45;
@@ -362,6 +445,7 @@ export const SCATTER_PELLETS = 5;
 export const SCATTER_SPREAD = 0.1;
 export const SCATTER_DMG = 7;
 export const SCATTER_LIFE = 0.75;
+export const SCATTER_COOL = 0.45;
 
 /** Kills within this many seconds of each other make a streak. */
 export const STREAK_GAP = 5;
@@ -510,6 +594,11 @@ function craft(id: number, side: Side, kind: CraftKind, pos: Vec3, yaw: number):
     hurt: 0,
     calm: 0,
     raid: false,
+    stun: 0,
+    stunKind: null,
+    wreck: 0,
+    wing: -1,
+    shots: 0,
   };
 }
 
@@ -573,6 +662,8 @@ export interface BattleSetup {
   pirates: 'mixed' | 'gunships' | 'sputniks';
   rocks: 'field' | 'dense' | 'sparse';
   place: Place;
+  /** Your gun choices, kept on this device by the panel. */
+  mods: Partial<Record<WeaponId, ModId>>;
 }
 
 export const DEFAULT_SETUP: BattleSetup = {
@@ -581,6 +672,7 @@ export const DEFAULT_SETUP: BattleSetup = {
   pirates: 'mixed',
   rocks: 'field',
   place: 'space',
+  mods: {},
 };
 
 /** How many rocks each asteroid choice lays. */
@@ -642,6 +734,14 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     crafts.push(craft(crafts.length, 'raider', 'gunship', launchPoint(raider, k), Math.PI));
   }
   const r = rng(seed + 7);
+  // The squadron waits in the carrier until you call it (callWing).
+  for (let k = 0; k < SQUAD; k++) {
+    const w = craft(crafts.length, 'ember', SQUAD_KINDS[k], launchPoint(ember, ALLIES + 1 + k), 0);
+    w.wing = k;
+    w.alive = false;
+    w.respawn = Number.POSITIVE_INFINITY;
+    crafts.push(w);
+  }
   for (let k = 0; k < counts.sputniks; k++) {
     // In loose packs near the field's middle, one each side.
     const pack = k % 2 === 0 ? -1 : 1;
@@ -694,6 +794,10 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     place: s.place,
     gate: s.place === 'mars' ? GATE_MARS : GATE_SPACE,
     dishes: s.place === 'mars' ? marsDishSolids() : [],
+    mods: { ...DEFAULT_MODS, ...s.mods },
+    jam: 0,
+    sonicArmed: true,
+    wingCool: 0,
   };
 }
 
@@ -827,6 +931,11 @@ function fire(b: Battle, c: Craft, aim: Vec3 | null) {
   const dmg = c.player ? PLAYER_DMG : s.dmg;
   const across: Vec3 = norm([f[2], 0, -f[0]]);
   const twin = c.kind === 'sputnik' ? [0] : [-1.6, 1.6];
+  c.shots++;
+  // Pirates fire their own colours: gunships green rays, Sputniks red, and now and then electric.
+  const shock = c.kind === 'sputnik' && c.shots % SHOCK_EVERY === 0;
+  const look: BoltLook =
+    c.side === 'ember' ? 'lasers' : c.kind === 'gunship' ? 'green' : shock ? 'shock' : 'red';
   for (const k of twin) {
     b.bolts.push({
       pos: add(add(c.pos, scale(f, 4)), scale(across, k)),
@@ -836,6 +945,8 @@ function fire(b: Battle, c: Craft, aim: Vec3 | null) {
       dmg: dmg / twin.length,
       heavy: false,
       mine: c.player,
+      look,
+      ...(shock ? { effect: 'jam' as const } : {}),
     });
   }
   c.cool = c.player ? PLAYER_COOL : s.cool;
@@ -951,10 +1062,16 @@ function hurt(b: Battle, c: Craft, dmg: number, byPlayer: boolean) {
   c.hurt = 0.25;
   c.calm = 0;
   if (c.player && c.hp > 0) breakPart(b, dmg);
-  if (c.hp > 0) return;
+  if (c.hp > 0 || !c.alive) return;
   c.alive = false;
-  c.respawn = RESPAWN;
-  b.events.push({ type: 'boom', pos: [...c.pos], big: false, kind: c.kind });
+  if (c.wing < 0) c.respawn = RESPAWN;
+  // Downed, it breaks a wing and spins on, burning, before it explodes (asked 2026-12-21: "you
+  // don't necessarily explode. Maybe you break a wing, you rotate 2 or 3 times, and then boom").
+  c.wreck = WRECK_TIME;
+  c.stun = 0;
+  c.stunKind = null;
+  b.events.push({ type: 'wreck', pos: [...c.pos], id: c.id, player: c.player });
+  if (c.wing >= 0 && !b.crafts.some((o) => o.wing >= 0 && o.alive)) b.wingCool = WING_COOL;
   if (byPlayer && c.side === 'raider') {
     b.kills++;
     b.streak = b.streakLeft > 0 ? b.streak + 1 : 1;
@@ -996,6 +1113,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   for (const c of b.crafts) {
     c.hurt = Math.max(0, c.hurt - dt);
     if (!c.alive) {
+      if (c.wreck > 0) fall(b, c, dt);
       if (!c.player) {
         c.respawn -= dt;
         if (c.respawn <= 0) relaunch(b, c);
@@ -1017,10 +1135,16 @@ export function step(b: Battle, pad: Pad, dt: number) {
       );
       if (b.spin > 0) c.pos = add(c.pos, scale(rightOf(c.yaw), b.spinDir * ROLL_SLIDE * dt));
       flyThrough(b, c, before);
-      if (b.phase === 'fight' && pad.fire && c.cool <= 0) firePlayer(b, c);
+      soundBarrier(b, c);
+      if (b.phase === 'fight' && pad.fire && c.cool <= 0 && b.jam <= 0) firePlayer(b, c);
+    } else if (c.stun > 0) {
+      stunned(b, c, dt);
+    } else if (c.wing >= 0) {
+      flyWing(b, c, dt);
     } else {
       think(b, c, dt);
     }
+    if (!c.alive) continue;
     // Rocks (and the dishes over Mars): a bump that pushes you out and costs hull.
     for (const r of solids) {
       const d = sub(c.pos, r.pos);
@@ -1094,6 +1218,8 @@ export function step(b: Battle, pad: Pad, dt: number) {
         if (segmentHits(from, bolt.pos, c.pos, rad)) {
           b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
           hurt(b, c, bolt.dmg, bolt.mine);
+          if (bolt.effect) takeEffect(b, bolt.effect, c);
+          if (bolt.blast) blastAround(b, bolt, c);
           spent = true;
           break;
         }
@@ -1143,6 +1269,8 @@ export function step(b: Battle, pad: Pad, dt: number) {
   }
   b.bolts = keep;
   b.warpCool = Math.max(0, b.warpCool - dt);
+  b.jam = Math.max(0, b.jam - dt);
+  b.wingCool = Math.max(0, b.wingCool - dt);
   b.burst = Math.max(0, b.burst - dt);
   b.spin = Math.max(0, b.spin - dt);
   b.streakLeft = Math.max(0, b.streakLeft - dt);
@@ -1171,45 +1299,225 @@ function firePlayer(b: Battle, c: Craft) {
 
 function shoot(b: Battle, c: Craft) {
   const w = WEAPONS.find((x) => x.id === b.weapon) ?? WEAPONS[0];
-  if (w.id === 'lasers') {
+  const mod = b.mods[w.id];
+  const f = forwardOf(c.yaw, c.pitch);
+  const across: Vec3 = norm([f[2], 0, -f[0]]);
+  const nose = add(c.pos, scale(f, 4));
+  const bolt = (dir: Vec3, speed: number, x: Partial<Bolt>): Bolt => ({
+    pos: nose,
+    vel: add(scale(dir, speed), scale(f, c.speed)),
+    side: c.side,
+    life: BOLT_LIFE,
+    dmg: PLAYER_DMG,
+    heavy: false,
+    mine: true,
+    ...x,
+  });
+  if (mod === 'rapid') {
     fire(b, c, playerAim(b));
     return;
   }
-  const f = forwardOf(c.yaw, c.pitch);
-  if (w.id === 'missiles') {
-    // It homes on your lock; with lock-on off it flies straight.
-    const seek = b.lockOn ? b.lock : null;
-    b.bolts.push({
-      pos: add(c.pos, add(scale(f, 4), [0, -1, 0])),
-      vel: add(scale(f, MISSILE_SPEED), scale(f, c.speed * 0.5)),
-      side: c.side,
-      life: MISSILE_LIFE,
-      dmg: MISSILE_DMG,
-      heavy: false,
-      mine: true,
-      seek,
-      look: 'missiles',
-    });
-  } else {
-    const across: Vec3 = norm([f[2], 0, -f[0]]);
+  // It homes on your lock; with lock-on off it flies straight.
+  const seek = b.lockOn ? b.lock : null;
+  let cool = w.cool;
+  if (mod === 'twin') {
+    const aim = playerAim(b);
+    const dir = aim ? norm(sub(aim, c.pos)) : f;
+    for (const k of [-2.2, 2.2])
+      b.bolts.push({
+        ...bolt(dir, BOLT_SPEED, { dmg: PLAYER_DMG * TWIN_DMG, look: 'twin' }),
+        pos: add(nose, scale(across, k)),
+      });
+    cool = TWIN_COOL;
+  } else if (mod === 'spread') {
     for (let i = 0; i < SCATTER_PELLETS; i++) {
       const k = (i / (SCATTER_PELLETS - 1) - 0.5) * 2 * SCATTER_SPREAD;
       const up = i % 2 ? 0.03 : -0.03;
       const dir = norm(add(add(f, scale(across, k)), [0, up, 0]));
+      b.bolts.push(bolt(dir, BOLT_SPEED, { life: SCATTER_LIFE, dmg: SCATTER_DMG, look: 'spread' }));
+    }
+    cool = SCATTER_COOL;
+  } else if (mod === 'seeker' || mod === 'cluster') {
+    const n = mod === 'cluster' ? CLUSTER_COUNT : 1;
+    for (let i = 0; i < n; i++) {
+      const k = n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * CLUSTER_FAN;
+      const dir = norm(add(f, scale(across, k)));
       b.bolts.push({
-        pos: add(c.pos, scale(f, 4)),
-        vel: add(scale(dir, BOLT_SPEED), scale(f, c.speed)),
-        side: c.side,
-        life: SCATTER_LIFE,
-        dmg: SCATTER_DMG,
-        heavy: false,
-        mine: true,
-        look: 'scatter',
+        ...bolt(dir, MISSILE_SPEED, {
+          life: MISSILE_LIFE,
+          dmg: n === 1 ? MISSILE_DMG : CLUSTER_DMG,
+          seek,
+          look: 'missiles',
+        }),
+        pos: add(c.pos, add(scale(f, 4), [0, -1, 0])),
+        vel: add(scale(dir, MISSILE_SPEED), scale(f, c.speed * 0.5)),
       });
     }
+  } else if (mod === 'heavy') {
+    b.bolts.push({
+      ...bolt(f, HEAVY_SPEED, {
+        life: MISSILE_LIFE * 1.5,
+        dmg: HEAVY_DMG,
+        seek,
+        look: 'heavy',
+        blast: HEAVY_BLAST,
+      }),
+      vel: add(scale(f, HEAVY_SPEED), scale(f, c.speed * 0.4)),
+    });
+    cool = HEAVY_COOL;
+  } else {
+    // Stasis: a slow pulse that stops what it hits.
+    const aim = playerAim(b);
+    const dir = aim ? norm(sub(aim, c.pos)) : f;
+    b.bolts.push(
+      bolt(dir, STASIS_SPEED, {
+        life: STASIS_LIFE,
+        dmg: STASIS_DMG,
+        look: 'stasis',
+        effect: mod === 'freeze' ? 'freeze' : mod === 'shock' ? 'shock' : 'chain',
+      }),
+    );
   }
-  c.cool = w.cool;
+  c.cool = cool;
   b.events.push({ type: 'shot', pos: [...c.pos], side: c.side, player: true });
+}
+
+/** What a bolt's effect does to what it hit. */
+function takeEffect(b: Battle, effect: NonNullable<Bolt['effect']>, c: Craft) {
+  if (effect === 'jam') {
+    if (!c.player || !c.alive) return;
+    b.jam = JAM_TIME;
+    b.events.push({ type: 'jammed' });
+    return;
+  }
+  if (!c.alive || c.player) return;
+  const kind = effect === 'freeze' ? 'freeze' : 'shock';
+  stun(b, c, kind);
+  if (effect !== 'chain') return;
+  // The shock jumps on to the nearest pirates, one after another.
+  const hit = new Set([c.id]);
+  let from = c;
+  for (let k = 0; k < CHAIN_HOPS; k++) {
+    const next = b.crafts
+      .filter(
+        (o) =>
+          o.alive && o.side === c.side && !hit.has(o.id) && dist(o.pos, from.pos) < CHAIN_RANGE,
+      )
+      .sort((x, y) => dist(x.pos, from.pos) - dist(y.pos, from.pos))[0];
+    if (!next) break;
+    hit.add(next.id);
+    b.events.push({ type: 'arc', from: [...from.pos], to: [...next.pos] });
+    hurt(b, next, STASIS_DMG, true);
+    if (next.alive) stun(b, next, 'shock');
+    from = next;
+  }
+}
+
+function stun(b: Battle, c: Craft, kind: 'freeze' | 'shock') {
+  c.stun = kind === 'freeze' ? FREEZE_TIME : SHOCK_TIME;
+  c.stunKind = kind;
+  b.events.push({ type: 'stun', id: c.id, kind });
+}
+
+/** A heavy torpedo's burst hurts every other enemy fighter near where it hit. */
+function blastAround(b: Battle, bolt: Bolt, hit: Craft) {
+  const r = bolt.blast ?? 0;
+  b.events.push({ type: 'boom', pos: [...bolt.pos], big: false, kind: 'gunship' });
+  for (const o of b.crafts) {
+    if (o === hit || !o.alive || o.side === bolt.side) continue;
+    const d = dist(o.pos, bolt.pos);
+    if (d < r) hurt(b, o, bolt.dmg * (1 - d / r) * 0.6, bolt.mine);
+  }
+}
+
+/** A frozen craft drifts straight and holds fire; a shocked one tumbles on and burns. */
+function stunned(b: Battle, c: Craft, dt: number) {
+  c.stun = Math.max(0, c.stun - dt);
+  if (c.stunKind === 'shock') {
+    c.roll += dt * 7;
+    hurt(b, c, SHOCK_DPS * dt, true);
+  }
+  c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
+  if (c.stun === 0) c.stunKind = null;
+}
+
+/** Hull lost to something that is not a pirate's gun (flak, a rock): may down you. */
+export const damage = (b: Battle, c: Craft, dmg: number) => hurt(b, c, dmg, false);
+
+/** A downed fighter's fall: it spins, slows, noses down, and explodes at the end. */
+function fall(b: Battle, c: Craft, dt: number) {
+  c.wreck = Math.max(0, c.wreck - dt);
+  c.roll += WRECK_SPIN * dt;
+  c.pitch = Math.max(-MAX_PITCH, c.pitch - 0.45 * dt);
+  c.speed *= 1 - (1 - WRECK_SLOW) * Math.min(1, dt / WRECK_TIME) * 2;
+  c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
+  if (b.place === 'mars') c.pos[1] = Math.max(c.pos[1], MARS_GROUND + 2);
+  if (c.wreck === 0) b.events.push({ type: 'boom', pos: [...c.pos], big: false, kind: c.kind });
+}
+
+/** Your boost reaching top speed breaks the sound barrier, once, until you slow near cruise. */
+function soundBarrier(b: Battle, c: Craft) {
+  const pace = traitsOf(c.kind).speed;
+  if (b.sonicArmed && c.speed >= BOOST * pace * SONIC_AT) {
+    b.sonicArmed = false;
+    b.events.push({ type: 'sonic', pos: [...c.pos] });
+  } else if (!b.sonicArmed && c.speed < CRUISE * pace * SONIC_REARM) b.sonicArmed = true;
+}
+
+/** Calls your squadron out of the carrier: true when they took off. */
+export function callWing(b: Battle): boolean {
+  if (b.phase !== 'fight' || b.wingCool > 0) return false;
+  if (b.crafts.some((c) => c.wing >= 0 && c.alive)) return false;
+  const m = b.motherships[0];
+  if (m.hp <= 0) return false;
+  const wings = b.crafts.filter((c) => c.wing >= 0);
+  for (const w of wings) {
+    const fresh = craft(w.id, 'ember', w.kind, launchPoint(m, ALLIES + 1 + w.wing), m.yaw);
+    fresh.wing = w.wing;
+    fresh.respawn = Number.POSITIVE_INFINITY;
+    fresh.speed = BOOST;
+    Object.assign(w, fresh);
+  }
+  b.events.push({ type: 'wing', count: wings.length });
+  return true;
+}
+
+/** Where a wingman's slot is now: ahead of you in the V, turning with you. */
+export function wingSlot(b: Battle, slot: number): Vec3 {
+  const you = playerOf(b);
+  const f = forwardOf(you.yaw, 0);
+  const right = rightOf(you.yaw);
+  const [x, y, z] = SQUAD_V[slot % SQUAD_V.length];
+  return add(add(add(you.pos, scale(right, x)), [0, y, 0]), scale(f, z));
+}
+
+/** A wingman holds its slot (faster when far behind it) and shoots a pirate ahead. */
+function flyWing(b: Battle, c: Craft, dt: number) {
+  const you = playerOf(b);
+  if (!you.alive) {
+    think(b, c, dt);
+    return;
+  }
+  const slot = wingSlot(b, c.wing);
+  const gap = dist(slot, c.pos);
+  // Aim at a point a little past the slot along your heading, so it settles in front of you.
+  const goal = add(slot, scale(forwardOf(you.yaw, you.pitch), 30));
+  // Faster while the slot is ahead, slower once it has overshot it.
+  const along = dot(sub(slot, c.pos), forwardOf(you.yaw, you.pitch));
+  const want = Math.max(20, Math.min(BURST_SPEED, you.speed + Math.max(-40, Math.min(90, along))));
+  c.speed += (want - c.speed) * Math.min(1, dt * 2.5);
+  flyToward(c, goal, dt, gap > 120 ? 1.4 : 2.2);
+  if (gap < 6) c.pos = add(c.pos, scale(sub(slot, c.pos), Math.min(1, dt * 2)));
+  const t = b.crafts
+    .filter(
+      (o) =>
+        o.alive &&
+        o.side === 'raider' &&
+        dist(o.pos, c.pos) < WING_RANGE &&
+        offNose(c, o.pos) < 0.2,
+    )
+    .sort((x, y) => dist(x.pos, c.pos) - dist(y.pos, c.pos))[0];
+  if (t && c.cool <= 0) fire(b, c, leadPoint(c.pos, t.pos, velocityOf(t)));
 }
 
 /** A missile turns toward its target at its own rate; a lost target leaves it flying straight. */
@@ -1232,6 +1540,12 @@ export function nextWeapon(b: Battle): WeaponId {
   const i = WEAPONS.findIndex((w) => w.id === b.weapon);
   b.weapon = WEAPONS[(i + 1) % WEAPONS.length].id;
   return b.weapon;
+}
+
+/** Changes the choice inside the gun in hand (Rapid, Twin, Spread …). */
+export function nextMod(b: Battle): ModId {
+  b.mods[b.weapon] = nextModOf(b.weapon, b.mods[b.weapon]);
+  return b.mods[b.weapon];
 }
 
 export const weaponName = (id: WeaponId) => WEAPONS.find((w) => w.id === id)?.name ?? id;
@@ -1316,6 +1630,8 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'repair') return 'Repairing at the station';
   if (e.type === 'fixed') return 'Carrier crew: all parts mended';
   if (e.type === 'nova') return 'Supernova held: guns overcharged';
+  if (e.type === 'jammed') return 'Guns jammed!';
+  if (e.type === 'wing') return 'Squadron launched';
   if (e.type === 'part')
     return e.part === 'engine'
       ? 'Engine hit: slower'

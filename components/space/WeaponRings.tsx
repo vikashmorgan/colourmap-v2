@@ -3,27 +3,32 @@
 /**
  * Your three guns as warm glowing rings (his picture, 2026-12-21: the "low kick, mid snare,
  * hi-hats … those 3 rings … for the types of laser that you use"): each gun a dark ring with a
- * glow inside; the gun in hand burns bright, the others smoulder. Tap one to take it. A pattern to
- * reuse for menus elsewhere (Sky Maps).
+ * glow inside; the gun in hand burns bright, the others smoulder. Tap one to take it; tap the one
+ * in hand to change its choice (asked 2026-12-21: "different types of attacks for each, and you can
+ * choose that"). A pattern to reuse for menus elsewhere (Sky Maps).
  */
 
-import { WEAPONS, type WeaponId } from '@/lib/art/space';
-
-/** Each gun's second word, under its name, the way the picture pairs them. */
-export const WEAPON_TAGS: Record<WeaponId, string> = {
-  lasers: 'Rapid',
-  missiles: 'Seek',
-  scatter: 'Spread',
-};
+import { type ModId, WEAPONS, type WeaponId } from '@/lib/art/space';
+import { DEFAULT_MODS, modName } from '@/lib/art/space-arms';
 
 export interface WeaponRingsProps {
   weapon: WeaponId;
+  /** The choice inside each gun, shown under its name. */
+  mods?: Record<WeaponId, ModId>;
   onPick(id: WeaponId): void;
+  /** Tapping the gun in hand: its next choice. */
+  onMod?(): void;
   /** Ring width in pixels. */
   size?: number;
 }
 
-export function WeaponRings({ weapon, onPick, size = 44 }: WeaponRingsProps) {
+export function WeaponRings({
+  weapon,
+  mods = DEFAULT_MODS,
+  onPick,
+  onMod,
+  size = 44,
+}: WeaponRingsProps) {
   return (
     <fieldset
       aria-label="Guns"
@@ -36,8 +41,9 @@ export function WeaponRings({ weapon, onPick, size = 44 }: WeaponRingsProps) {
             key={w.id}
             type="button"
             aria-pressed={on}
-            aria-label={w.name}
-            onClick={() => onPick(w.id)}
+            aria-label={`${w.name}: ${modName(mods[w.id])}`}
+            title={on ? 'Tap again to change' : undefined}
+            onClick={() => (on && onMod ? onMod() : onPick(w.id))}
             style={{
               display: 'grid',
               justifyItems: 'center',
@@ -67,7 +73,7 @@ export function WeaponRings({ weapon, onPick, size = 44 }: WeaponRingsProps) {
               {w.name.toUpperCase()}
             </span>
             <span style={{ fontSize: 12, letterSpacing: 1, opacity: 0.6, marginTop: -4 }}>
-              {WEAPON_TAGS[w.id]}
+              {modName(mods[w.id])}
             </span>
           </button>
         );

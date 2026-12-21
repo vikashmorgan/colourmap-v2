@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { EMBER_KINDS } from '@/lib/art/space';
-import { buildFighter, FRAME_OF, PIRATE_LIVERIES } from './fighters';
+import {
+  buildFighter,
+  CRUISE_POSE,
+  FRAME_OF,
+  PIRATE_LIVERIES,
+  WING_CLOSED,
+  WING_OPEN,
+  wingAngle,
+} from './fighters';
 
 const meshes = (g: THREE.Object3D) => {
   let n = 0;
@@ -112,5 +120,63 @@ describe('the fighters', () => {
     // The antennas sweep back behind the ball.
     expect(new THREE.Box3().setFromObject(s.group).min.z).toBeLessThan(-4);
     s.dispose();
+  });
+});
+
+describe('the Cross’s moving wings and breaking wings', () => {
+  const arms = (g: THREE.Object3D) => {
+    const out: THREE.Object3D[] = [];
+    g.traverse((o) => {
+      if (o.userData.xArm) out.push(o);
+    });
+    return out;
+  };
+
+  it('opens the wings in a fight, closes them at cruise, leans them into turns', () => {
+    expect(wingAngle(CRUISE_POSE, 1)).toBeCloseTo(WING_CLOSED);
+    expect(wingAngle({ turn: 0, fight: 1, boost: false }, 1)).toBeCloseTo(WING_OPEN);
+    const right = { turn: 1, fight: 1, boost: false };
+    // Turning right: one side folds in, the other spreads.
+    expect(wingAngle(right, 1)).not.toBeCloseTo(wingAngle(right, -1));
+    expect(Math.min(wingAngle(right, 1), wingAngle(right, -1))).toBeGreaterThanOrEqual(0);
+  });
+
+  it('eases the four arms toward the pose, sweeps them and lights fire at the tips on boost', () => {
+    const f = buildFighter('cross', null);
+    const a = arms(f.group);
+    expect(a).toHaveLength(4);
+    for (let i = 0; i < 60; i++) f.update(i / 60, 1 / 60, 0.2, CRUISE_POSE);
+    expect(Math.abs(a[0].rotation.z)).toBeCloseTo(WING_CLOSED, 2);
+    for (let i = 0; i < 60; i++)
+      f.update(1 + i / 60, 1 / 60, 1, { turn: 0, fight: 1, boost: true });
+    expect(Math.abs(a[0].rotation.z)).toBeCloseTo(WING_OPEN, 2);
+    expect(Math.abs(a[0].rotation.y)).toBeGreaterThan(0.2);
+    const fire = a[0].children.find((c) => c.userData.tipFire) as THREE.Object3D;
+    expect(fire.visible).toBe(true);
+    expect(a[0].children.some((c) => c.userData.tipLight)).toBe(true);
+    f.update(3, 1 / 60, 0.2, CRUISE_POSE);
+    expect(fire.visible).toBe(false);
+    f.dispose();
+  });
+
+  it('breaks a wing when downed and mends it for the next launch', () => {
+    for (const kind of ['cross', 'talon', 'gunship'] as const) {
+      const f = buildFighter(kind, null);
+      const before = size(f.group);
+      f.breakWing();
+      let hidden = 0;
+      f.group.traverse((o) => {
+        if (!o.visible) hidden++;
+      });
+      expect(hidden).toBeGreaterThan(0);
+      f.mend();
+      let still = 0;
+      f.group.traverse((o) => {
+        if ((o.userData.wing || o.userData.angular) && !o.visible) still++;
+      });
+      expect(still).toBe(0);
+      expect(size(f.group).x).toBeCloseTo(before.x);
+      f.dispose();
+    }
   });
 });

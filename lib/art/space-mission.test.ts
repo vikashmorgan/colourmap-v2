@@ -107,7 +107,8 @@ describe('a new mission', () => {
 
   it('gives each radio voice a name and its own colour', () => {
     const colours = Object.values(CREW).map((c) => c.colour);
-    expect(new Set(colours).size).toBe(3);
+    expect(new Set(colours).size).toBe(4);
+    expect(CREW.captain.name).toContain('Captain');
     expect(CREW.commander.name).toContain('Commander');
   });
 });

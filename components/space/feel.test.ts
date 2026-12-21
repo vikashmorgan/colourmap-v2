@@ -1,0 +1,125 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { newBattle, playerOf } from '@/lib/art/space';
+import {
+  ARC_LIFE,
+  Arcs,
+  BOLT_POOLS,
+  boltPool,
+  boltSize,
+  DUST,
+  DUST_BOX,
+  Dust,
+  jagged,
+  SONIC_LIFE,
+  SonicBoom,
+  StunMarks,
+  wrapInto,
+} from './feel';
+
+describe('bolt colours', () => {
+  it('draws Rebel fire warm, pirate gunships green, Sputniks red, electric violet', () => {
+    expect(boltPool({ look: 'lasers', side: 'ember' })).toBe('warm');
+    expect(boltPool({ look: 'spread', side: 'ember' })).toBe('warm');
+    expect(boltPool({ look: 'twin', side: 'ember' })).toBe('twin');
+    expect(boltPool({ look: 'stasis', side: 'ember' })).toBe('stasis');
+    expect(boltPool({ look: 'green', side: 'raider' })).toBe('green');
+    expect(boltPool({ look: 'red', side: 'raider' })).toBe('red');
+    expect(boltPool({ look: 'shock', side: 'raider' })).toBe('shock');
+    // Mothership bolts carry no look: by side.
+    expect(boltPool({ side: 'ember' })).toBe('warm');
+    expect(boltPool({ side: 'raider' })).toBe('red');
+    expect(new Set(BOLT_POOLS).size).toBe(BOLT_POOLS.length);
+  });
+
+  it('sizes bolts: mothership big, stasis fat, spread small', () => {
+    expect(boltSize({ heavy: true })).toBe(4);
+    expect(boltSize({ heavy: false, look: 'stasis' })).toBeGreaterThan(1);
+    expect(boltSize({ heavy: false, look: 'spread' })).toBeLessThan(1);
+    expect(boltSize({ heavy: false, look: 'lasers' })).toBe(1);
+  });
+});
+
+describe('space dust', () => {
+  it('wraps into the box round a centre', () => {
+    expect(wrapInto(0, 0)).toBe(0);
+    expect(wrapInto(DUST_BOX * 0.6, 0)).toBeCloseTo(-DUST_BOX * 0.4);
+    expect(wrapInto(-DUST_BOX * 0.6, 0)).toBeCloseTo(DUST_BOX * 0.4);
+    expect(Math.abs(wrapInto(12345, 1000) - 1000)).toBeLessThanOrEqual(DUST_BOX / 2);
+  });
+
+  it('keeps every speck round the camera and stretches them with speed', () => {
+    const d = new Dust();
+    const b = newBattle();
+    const you = playerOf(b);
+    const cam = new THREE.Vector3(500, 20, -300);
+    const tailOf = (speedN: number) => {
+      d.update(cam, you, [0, 0, 1], speedN);
+      const a = d.lines.geometry.getAttribute('position').array as Float32Array;
+      for (let i = 0; i < DUST; i++)
+        expect(Math.abs(a[i * 6] - cam.x)).toBeLessThanOrEqual(DUST_BOX / 2 + 1e-6);
+      return Math.abs(a[2] - a[5]);
+    };
+    expect(tailOf(1)).toBeGreaterThan(tailOf(0) * 2);
+  });
+});
+
+describe('the sound barrier', () => {
+  it('bursts a ring out round your ship and fades', () => {
+    const s = new SonicBoom();
+    expect(s.group.visible).toBe(false);
+    s.trigger();
+    const at = new THREE.Vector3(1, 2, 3);
+    s.update(0.1, at, new THREE.Quaternion());
+    expect(s.group.visible).toBe(true);
+    expect(s.group.position.equals(at)).toBe(true);
+    const ring = s.group.children[0];
+    expect(ring.scale.x).toBeGreaterThan(1);
+    s.update(SONIC_LIFE, at, new THREE.Quaternion());
+    s.update(0.01, at, new THREE.Quaternion());
+    expect(s.group.visible).toBe(false);
+  });
+});
+
+describe('stasis marks and chain arcs', () => {
+  it('draws a crystal shell round frozen craft and lightning round shocked ones', () => {
+    const m = new StunMarks();
+    const b = newBattle();
+    const [a, c] = b.crafts.filter((x) => x.side === 'raider');
+    a.stun = 2;
+    a.stunKind = 'freeze';
+    c.stun = 1;
+    c.stunKind = 'shock';
+    m.update(b.crafts, 1);
+    const shown = m.group.children.filter((o) => o.visible);
+    expect(shown.filter((o) => o instanceof THREE.Mesh)).toHaveLength(1);
+    expect(shown.filter((o) => o instanceof THREE.LineSegments)).toHaveLength(1);
+    a.stun = 0;
+    c.stun = 0;
+    m.update(b.crafts, 2);
+    expect(m.group.children.filter((o) => o.visible)).toHaveLength(0);
+    m.jam([0, 0, 0], true);
+    expect(m.group.children.filter((o) => o.visible)).toHaveLength(1);
+  });
+
+  it('draws a jagged line between two points that ends on them', () => {
+    let s = 3;
+    const r = () => {
+      s = (s * 16807) % 2147483647;
+      return s / 2147483647;
+    };
+    const p = jagged([0, 0, 0], [10, 0, 0], 5, 2, r);
+    expect(p).toHaveLength(5 * 6);
+    expect(p.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(p.slice(-3)).toEqual([10, 0, 0]);
+  });
+
+  it('shows a chain arc for a moment', () => {
+    const arcs = new Arcs();
+    arcs.add([0, 0, 0], [50, 0, 0]);
+    arcs.update(0.01);
+    expect(arcs.group.children.filter((o) => o.visible)).toHaveLength(1);
+    arcs.update(ARC_LIFE);
+    expect(arcs.group.children.filter((o) => o.visible)).toHaveLength(0);
+  });
+});
