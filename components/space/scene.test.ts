@@ -84,7 +84,8 @@ describe('the space scene', () => {
     expect(s.hp).toBe(100);
     expect(s.phase).toBe('fight');
     expect(s.lockOn).toBe(true);
-    expect(s.allies).toBe(6);
+    // Six allies and your squadron of three.
+    expect(s.allies).toBe(9);
     const mixed = pirateCounts('mixed');
     expect(s.pirates).toBe(mixed.gunships + mixed.reavers + mixed.sputniks + mixed.bigSputniks);
     expect(s.ember).toBe(1);
@@ -457,6 +458,9 @@ describe('round 8 in the scene', () => {
 
   it('calls the squadron, changes a gun’s choice, and reports both', () => {
     const { scene, statuses } = make();
+    // The squadron already flies with you; once it is down and the wait is over, C calls it.
+    expect(scene.callWing()).toBe(false);
+    for (const w of scene.battle.crafts.filter((c) => c.wing >= 0)) w.alive = false;
     expect(scene.callWing()).toBe(true);
     expect(statuses.at(-1)?.wing).toBe(SQUAD);
     expect(scene.callWing()).toBe(false);

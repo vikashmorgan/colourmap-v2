@@ -9,9 +9,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
-import { loadSpaceDesign, saveSpaceDesign } from '@/components/SpaceFlight';
+import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
 import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
@@ -42,6 +42,19 @@ export function padOf(keys: Set<string>) {
     run: on('shift'),
   };
 }
+
+/** The thumb stick as a walking pad: push up to walk, sideways to turn, all the way to run. */
+export function walkOf(dx: number, dy: number) {
+  const p = stickOf(dx, dy);
+  return { x: p.turn + 0, y: p.climb + 0, run: Math.hypot(dx, dy) >= STICK_REACH * 0.95 };
+}
+
+/** No text selection, long-press menu or magnifier anywhere on a game screen. */
+export const NO_SELECT = {
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
+  WebkitTouchCallout: 'none',
+} as const;
 
 export default function Mothership() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -130,8 +143,27 @@ export default function Mothership() {
   const stepRef = useRef(step);
   stepRef.current = step;
 
-  const stick = (x: number, y: number) => {
-    if (sceneRef.current) sceneRef.current.pad = { x, y, run: false };
+  // The thumb stick, like flying: put a thumb down anywhere low on the left and roll it.
+  const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const stickDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current) return;
+    stickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setStick({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+  };
+  const stickMove = (e: PointerEvent<HTMLDivElement>) => {
+    const st = stickRef.current;
+    if (!st || st.id !== e.pointerId) return;
+    const p = walkOf(e.clientX - st.x, e.clientY - st.y);
+    if (sceneRef.current) sceneRef.current.pad = p;
+    setStick({ x: st.x, y: st.y, dx: p.x * STICK_REACH, dy: -p.y * STICK_REACH });
+  };
+  const stickUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current?.id !== e.pointerId) return;
+    stickRef.current = null;
+    setStick(null);
+    if (sceneRef.current) sceneRef.current.pad = { x: 0, y: 0, run: false };
   };
 
   const pill = {
@@ -156,7 +188,9 @@ export default function Mothership() {
         fontFamily: serif,
         color: `${ink}0.92)`,
         touchAction: 'none',
+        ...NO_SELECT,
       }}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <canvas
         ref={canvasRef}
@@ -239,9 +273,10 @@ export default function Mothership() {
             display: 'grid',
             justifyItems: 'center',
             gap: 8,
+            pointerEvents: 'none',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, pointerEvents: 'auto' }}>
             <button type="button" aria-label="Previous ship" onClick={() => step(-1)} style={pill}>
               ←
             </button>
@@ -260,6 +295,60 @@ export default function Mothership() {
           </span>
         </section>
       )}
+      <div
+        data-testid="walk-stick"
+        onPointerDown={stickDown}
+        onPointerMove={stickMove}
+        onPointerUp={stickUp}
+        onPointerCancel={stickUp}
+        style={{ position: 'absolute', left: 0, top: '45%', bottom: 0, width: '55%' }}
+      />
+      {stick ? (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: stick.x - STICK_REACH,
+            top: stick.y - STICK_REACH,
+            width: STICK_REACH * 2,
+            height: STICK_REACH * 2,
+            borderRadius: '50%',
+            border: `1px solid ${ink}0.3)`,
+            pointerEvents: 'none',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: STICK_REACH - 20 + stick.dx,
+              top: STICK_REACH - 20 + stick.dy,
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              background: `${ink}0.25)`,
+            }}
+          />
+        </div>
+      ) : (
+        <div
+          aria-hidden
+          data-testid="stick-hint"
+          style={{
+            position: 'absolute',
+            left: 32,
+            bottom: 'calc(96px + env(safe-area-inset-bottom))',
+            width: STICK_REACH * 2,
+            height: STICK_REACH * 2,
+            borderRadius: '50%',
+            border: `1px solid ${ink}0.18)`,
+            display: 'grid',
+            placeItems: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          <div style={{ width: 40, height: 40, borderRadius: '50%', background: `${ink}0.14)` }} />
+        </div>
+      )}
       <nav
         aria-label="Controls"
         style={{
@@ -268,39 +357,12 @@ export default function Mothership() {
           right: 16,
           bottom: 'calc(72px + env(safe-area-inset-bottom))',
           display: 'flex',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           alignItems: 'flex-end',
+          // Only the action button takes touches; the rest stays free for the stick.
+          pointerEvents: 'none',
         }}
       >
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 48px)', gap: 4 }}>
-          {[
-            ['', 0, 0],
-            ['Walk', 0, 1],
-            ['', 0, 0],
-            ['Left', -1, 0],
-            ['', 0, 0],
-            ['Right', 1, 0],
-            ['', 0, 0],
-            ['Back', 0, -1],
-            ['', 0, 0],
-          ].map(([label, x, y], i) =>
-            label ? (
-              <button
-                key={i}
-                type="button"
-                aria-label={String(label)}
-                onPointerDown={() => stick(Number(x), Number(y))}
-                onPointerUp={() => stick(0, 0)}
-                onPointerLeave={() => stick(0, 0)}
-                style={{ ...pill, width: 48, height: 48, padding: 0, fontSize: 16 }}
-              >
-                {label === 'Walk' ? '↑' : label === 'Back' ? '↓' : label === 'Left' ? '←' : '→'}
-              </button>
-            ) : (
-              <span key={i} />
-            ),
-          )}
-        </div>
         {status.action && (
           <button
             type="button"
@@ -313,6 +375,7 @@ export default function Mothership() {
               boxShadow: '0 0 16px rgba(255,110,40,0.35)',
               padding: '12px 24px',
               fontSize: 16,
+              pointerEvents: 'auto',
             }}
           >
             {status.action}

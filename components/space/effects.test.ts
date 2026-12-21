@@ -2,9 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOOST, CRUISE, newBattle, playerOf } from '@/lib/art/space';
 import {
+  Blasts,
   DEBRIS_LIFE,
   Debris,
+  fireColour,
+  GLOW_MAX,
   SMOKE_LIFE,
+  SMOKE_MAX,
   Smoke,
   STREAKS,
   Streaks,
@@ -124,5 +128,50 @@ describe('boost streaks', () => {
     expect(streaks.mesh.visible).toBe(true);
     expect((streaks.mesh.material as THREE.MeshBasicMaterial).opacity).toBeGreaterThan(0.3);
     streaks.dispose();
+  });
+});
+
+describe('the explosions', () => {
+  it('lights a flash, fireballs, a ring, sparks and smoke for a big one', () => {
+    const b = new Blasts();
+    b.burst([0, 0, 0], 60, 1.5);
+    const { glow, smoke } = b.counts;
+    expect(glow).toBeGreaterThan(20);
+    expect(smoke).toBeGreaterThan(3);
+    b.update(0.016);
+    b.dispose();
+  });
+
+  it('keeps a small hit light: a flash and a few fireballs, no ring or smoke', () => {
+    const b = new Blasts();
+    b.burst([0, 0, 0], 5, 0.25);
+    expect(b.counts.smoke).toBe(0);
+    expect(b.counts.glow).toBeLessThan(10);
+  });
+
+  it('burns out: the fire is gone after its life, the smoke lingers longer', () => {
+    const b = new Blasts();
+    b.burst([0, 0, 0], 40, 1);
+    for (let i = 0; i < 70; i++) b.update(1 / 60);
+    expect(b.counts.glow).toBe(0);
+    expect(b.counts.smoke).toBeGreaterThan(0);
+    for (let i = 0; i < 300; i++) b.update(1 / 60);
+    expect(b.counts.smoke).toBe(0);
+  });
+
+  it('never holds more puffs than its pools', () => {
+    const b = new Blasts();
+    for (let i = 0; i < 100; i++) b.burst([i, 0, 0], 200, 3);
+    expect(b.counts.glow).toBeLessThanOrEqual(GLOW_MAX);
+    expect(b.counts.smoke).toBeLessThanOrEqual(SMOKE_MAX);
+  });
+
+  it('cools a fireball from white-hot through orange to deep red', () => {
+    const hot = fireColour(0);
+    const mid = fireColour(0.3);
+    const late = fireColour(1);
+    expect(hot.b).toBeGreaterThan(mid.b);
+    expect(mid.g).toBeGreaterThan(late.g);
+    expect(late.r).toBeGreaterThan(late.g * 3);
   });
 });

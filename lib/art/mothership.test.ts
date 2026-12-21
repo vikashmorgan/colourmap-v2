@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   act,
+  beltAt,
   COMMAND,
   groundAt,
   IDLE,
@@ -15,6 +16,8 @@ import {
   STAIR,
   stepShip,
   TEMPLE,
+  TUBE,
+  WALKWAY,
   YOUR_SHIP,
 } from './mothership';
 
@@ -145,5 +148,39 @@ describe('the pirate ball room', () => {
     expect(nearThing(s)).toBeNull();
     walk(s, 1, IDLE);
     expect(s.lights).toBe(1);
+  });
+});
+
+describe('the walkway in the neon tube', () => {
+  it('carries you into the ball room on the inward belt without walking', () => {
+    const s = pirateShip();
+    s.you.pos = [-2, TUBE.z0 + 8];
+    expect(beltAt(s, s.you.pos)).toBe(1);
+    walk(s, 2, IDLE);
+    expect(s.you.pos[1]).toBeCloseTo(TUBE.z0 + 8 + WALKWAY.speed * 2, 0);
+  });
+
+  it('carries you back out on the other belt', () => {
+    const s = pirateShip();
+    s.you.pos = [2, TUBE.z1 - 10];
+    expect(beltAt(s, s.you.pos)).toBe(-1);
+    walk(s, 1, IDLE);
+    expect(s.you.pos[1]).toBeLessThan(TUBE.z1 - 10 - WALKWAY.speed * 0.9);
+  });
+
+  it('adds to your walk, so you go faster than walking alone', () => {
+    const on = pirateShip();
+    const off = pirateShip();
+    on.you.pos = [-2, TUBE.z0 + 8];
+    walk(on, 2, { x: 0, y: 1, run: false });
+    walk(off, 2, { x: 0, y: 1, run: false });
+    expect(on.you.pos[1] - (TUBE.z0 + 8)).toBeGreaterThan(off.you.pos[1] - (TUBE.z0 + 8) + 10);
+  });
+
+  it('leaves the middle line and the rest of the ship still', () => {
+    const s = pirateShip();
+    expect(beltAt(s, [0, TUBE.z0 + 8])).toBe(0);
+    expect(beltAt(s, [-2, 0])).toBe(0);
+    expect(beltAt(rebelShip(), [-2, 40])).toBe(0);
   });
 });

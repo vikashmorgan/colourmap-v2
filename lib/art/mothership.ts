@@ -128,6 +128,23 @@ export const BALLROOM = { c: [0, 0] as Vec2, r: 46 };
 /** The pirates' neon tube: the corridor you come in by, into the ball room from the back. */
 export const TUBE = { half: 4.5, z0: -114, z1: -BALLROOM.r + 2, r: 6 };
 
+/**
+ * The moving walkway down the pirates' neon tube, like an airport's (asked 2026-12-21: "a speed
+ * carpet … so u move faster through it … automatic on both directions"). Two belts side by side:
+ * keep right: the one on your right as you walk in (x < 0) carries you toward the ball room, the
+ * other back out. `inner`..`outer`
+ * is each belt's span from the middle line; `speed` is metres a second, added to your walk.
+ */
+export const WALKWAY = { inner: 0.4, outer: 3.6, speed: 7 };
+
+/** Which way the walkway carries you here (+1 into the ball room, -1 out, 0 off the belts). */
+export function beltAt(ship: Ship, p: Vec2): -1 | 0 | 1 {
+  if (groundAt(ship, p, ship.you.y)?.room !== 'tube') return 0;
+  const ax = Math.abs(p[0]);
+  if (ax < WALKWAY.inner || ax > WALKWAY.outer) return 0;
+  return p[0] < 0 ? 1 : -1;
+}
+
 /** The ships parked down both sides of the hangar, in rows (x, z). */
 export const PARKED: Vec2[] = [20, 46, 72, 116, 142].flatMap((z) => [
   [-22, z] as Vec2,
@@ -313,6 +330,9 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
   const to: Vec2 = [you.pos[0] + fwd[0] * step, you.pos[1] + fwd[1] * step];
   // Slide along walls: whole step, else each axis alone.
   if (!tryMove(to) && !tryMove([to[0], you.pos[1]])) tryMove([you.pos[0], to[1]]);
+  // The walkway carries you along on its own, whether you walk or stand.
+  const belt = beltAt(ship, you.pos);
+  if (belt !== 0) tryMove([you.pos[0], you.pos[1] + belt * WALKWAY.speed * dt]);
   const now = roomOf(ship);
   if (now !== before) ship.events.push({ type: 'room', room: now });
 }

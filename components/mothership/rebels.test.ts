@@ -18,6 +18,17 @@ describe('the Rebels', () => {
     }
   });
 
+  it('makes the glass-helmet robot: a robot head with a lit antenna inside a clear dome', () => {
+    const r = buildRebel('robotGlass');
+    const found: Record<string, number> = {};
+    r.group.traverse((o) => {
+      for (const key of ['glassDome', 'antenna'])
+        if (o.userData[key]) found[key] = (found[key] ?? 0) + 1;
+    });
+    expect(found).toEqual({ glassDome: 1, antenna: 1 });
+    r.dispose();
+  });
+
   it('gives the Nomad an upright lance taller than he is', () => {
     const nomad = buildRebel('nomad');
     const hunter = buildRebel('hunter');

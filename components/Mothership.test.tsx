@@ -36,7 +36,7 @@ class FakeScene {
 }
 vi.mock('@/components/mothership/scene', () => ({ MothershipScene: FakeScene }));
 
-import Mothership, { padOf, shipName } from './Mothership';
+import Mothership, { padOf, shipName, walkOf } from './Mothership';
 
 const status = (o: Partial<MothershipStatus> = {}): MothershipStatus => ({
   room: 'hangar',
@@ -113,17 +113,36 @@ describe('Mothership', () => {
     expect(screen.getByTestId('say').textContent).toMatch(/light pours/);
   });
 
-  it('walks with the arrow pad and acts with the keyboard', async () => {
+  it('walks with a thumb stick (no arrow buttons) and acts with the keyboard', async () => {
     const s = await mount();
-    fireEvent.pointerDown(screen.getByLabelText('Walk'));
-    expect(s.pad.y).toBe(1);
-    fireEvent.pointerUp(screen.getByLabelText('Walk'));
+    expect(screen.queryByLabelText('Left')).toBeNull();
+    const zone = screen.getByTestId('walk-stick');
+    fireEvent.pointerDown(zone, { pointerId: 1, clientX: 100, clientY: 500 });
+    fireEvent.pointerMove(zone, { pointerId: 1, clientX: 100, clientY: 470 });
+    expect(s.pad.y).toBeGreaterThan(0.4);
+    expect(s.pad.run).toBe(false);
+    fireEvent.pointerMove(zone, { pointerId: 1, clientX: 100, clientY: 380 });
+    expect(s.pad).toEqual({ x: 0, y: 1, run: true });
+    fireEvent.pointerUp(zone, { pointerId: 1 });
     expect(s.pad.y).toBe(0);
     fireEvent.keyDown(window, { key: 'w' });
     expect(s.pad.y).toBe(1);
     fireEvent.keyUp(window, { key: 'w' });
     fireEvent.keyDown(window, { key: 'e' });
     expect(s.acts).toBe(1);
+  });
+
+  it('turns the thumb offset into walking, turning and running', () => {
+    expect(walkOf(0, 0)).toEqual({ x: 0, y: 0, run: false });
+    expect(walkOf(-28, 0).x).toBeCloseTo(-0.5);
+    expect(walkOf(0, -200)).toEqual({ x: 0, y: 1, run: true });
+  });
+
+  it('never selects text or opens the long-press menu', async () => {
+    await mount();
+    const root = screen.getByTestId('mothership-canvas').parentElement as HTMLElement;
+    expect(root.style.userSelect).toBe('none');
+    expect(fireEvent.contextMenu(root)).toBe(false);
   });
 
   it('reads keys as a stick, and names ships as the Space menu does', () => {

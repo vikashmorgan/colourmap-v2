@@ -25,6 +25,7 @@ import {
   TEMPLE,
   TRIANGLE_GATE,
   TUBE,
+  WALKWAY,
 } from '@/lib/art/mothership';
 import { holoProjection, lightShaft, motes } from './atmos';
 
@@ -38,7 +39,9 @@ export interface RoomView {
 
 export function kit() {
   return {
-    floor: new THREE.MeshStandardMaterial({ color: 0x1a1816, metalness: 0.6, roughness: 0.35 }),
+    // The darker of the two floor tones he saw, everywhere (2026-12-21: "darker floor on the
+    // ships runway … darker one better"): less sheen, so lamps don't lift it to grey.
+    floor: new THREE.MeshStandardMaterial({ color: 0x0a0908, metalness: 0.4, roughness: 0.6 }),
     wall: new THREE.MeshStandardMaterial({ color: 0x24211e, metalness: 0.4, roughness: 0.7 }),
     rib: new THREE.MeshStandardMaterial({ color: 0x2e2a26, metalness: 0.7, roughness: 0.45 }),
     neon: new THREE.MeshBasicMaterial({ color: ORANGE_HOT, toneMapped: false }),
@@ -531,17 +534,28 @@ export function hangar(): RoomView {
   };
 }
 
-/** A lift pad under your ship: a disc with a lit ring. */
+/** Steps up to a lift pad, each with a neon edge (asked 2026-12-21: "3 stairs w neons"). */
+export const PAD_STEPS = 3;
+
+/**
+ * A lift pad under a ship: a dais of three round steps in the dark floor tone, each rimmed in
+ * orange neon, the ship standing on the top one.
+ */
 export function liftPad(): THREE.Group {
   const k = kit();
   const g = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.6, 0.5, 40), k.rib);
-  disc.position.y = 0.25;
-  g.add(disc);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.08, 4, 64), k.neon);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.55;
-  g.add(ring);
+  const rise = 0.35;
+  for (let i = 0; i < PAD_STEPS; i++) {
+    const r = 9.6 + (PAD_STEPS - 1 - i) * 1.6;
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r, rise, 48), k.floor);
+    step.position.y = rise * (i + 0.5);
+    step.userData.padStep = i;
+    g.add(step);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 4, 64), k.neon);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = rise * (i + 1);
+    g.add(ring);
+  }
   return g;
 }
 
@@ -957,6 +971,78 @@ export function ballroom(): RoomView & { setLights(u: number): void; switchAt: T
  * metal tube with a flat deck, red and orange neon circles every few metres, a lit line down each
  * side of the deck, and a black skull plate over the far mouth. Always lit, dimly red.
  */
+/** Gap between the glowing chevrons on a walkway belt, in metres. */
+export const CHEVRON_GAP = 2.5;
+
+/**
+ * The two moving belts down the tube (WALKWAY in lib/art/mothership.ts): dark rubber strips with
+ * thin neon edges and amber chevrons that slide along at the belt's speed, pointing the way it
+ * carries you (x < 0 in toward the ball room, x > 0 back out).
+ */
+export function walkwayBelts(z0: number, z1: number) {
+  const g = new THREE.Group();
+  const { inner, outer, speed } = WALKWAY;
+  const width = outer - inner;
+  const len = z1 - z0;
+  const rubber = new THREE.MeshStandardMaterial({
+    color: 0x0d0c0b,
+    metalness: 0.2,
+    roughness: 0.8,
+  });
+  const edge = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#ff5a2a').multiplyScalar(1.4),
+    toneMapped: false,
+  });
+  const amber = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(AMBER.body).multiplyScalar(1.2),
+    toneMapped: false,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const arrow = new THREE.Shape();
+  arrow.moveTo(-0.9, -0.35);
+  arrow.lineTo(0, 0.35);
+  arrow.lineTo(0.9, -0.35);
+  arrow.lineTo(0.9, -0.05);
+  arrow.lineTo(0, 0.65);
+  arrow.lineTo(-0.9, -0.05);
+  arrow.closePath();
+  const arrowGeo = new THREE.ShapeGeometry(arrow);
+  const chevrons: { mesh: THREE.Mesh; dir: number; base: number }[] = [];
+  for (const dir of [1, -1]) {
+    const cx = -dir * (inner + width / 2);
+    const belt = new THREE.Mesh(new THREE.PlaneGeometry(width, len), rubber);
+    belt.rotation.x = -Math.PI / 2;
+    belt.position.set(cx, 0.04, (z0 + z1) / 2);
+    belt.userData.belt = dir;
+    g.add(belt);
+    for (const sx of [-1, 1]) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, len), edge);
+      line.position.set(cx + (sx * width) / 2, 0.06, (z0 + z1) / 2);
+      g.add(line);
+    }
+    for (let z = z0 + 1; z < z1 - 1; z += CHEVRON_GAP) {
+      const m = new THREE.Mesh(arrowGeo, amber);
+      // Flat on the belt, its point down the way the belt runs (+z in, -z out).
+      m.rotation.set(-Math.PI / 2, 0, dir > 0 ? Math.PI : 0);
+      m.position.set(cx, 0.05, z);
+      m.userData.chevron = dir;
+      g.add(m);
+      chevrons.push({ mesh: m, dir, base: z - z0 });
+    }
+  }
+  const span = Math.floor((len - 2) / CHEVRON_GAP) * CHEVRON_GAP;
+  return {
+    group: g,
+    update(t: number) {
+      for (const c of chevrons) {
+        const u = (((c.base + c.dir * speed * t) % span) + span) % span;
+        c.mesh.position.z = z0 + 1 + u;
+      }
+    },
+  };
+}
+
 export function pirateTube(): RoomView {
   const g = new THREE.Group();
   const { half, z0, z1, r } = TUBE;
@@ -1010,12 +1096,15 @@ export function pirateTube(): RoomView {
     g.add(l);
   }
   const rings = g.children.filter((c) => c.userData.tubeRing !== undefined);
+  const belts = walkwayBelts(z0, z1);
+  g.add(belts.group);
   return {
     group: g,
     update(t) {
       // A slow pulse runs down the rings toward the ball room.
       for (const c of rings)
         c.scale.setScalar(1 + 0.02 * Math.sin(t * 3 - c.userData.tubeRing * 0.7));
+      belts.update(t);
     },
   };
 }

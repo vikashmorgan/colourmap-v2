@@ -78,8 +78,15 @@ export function spaceWindow(r: number, seed = 1) {
   const mat = new THREE.ShaderMaterial({
     uniforms: { uR: { value: r }, uSeed: { value: seed }, uTime: { value: 0 } },
     vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `uniform float uR; uniform float uSeed; uniform float uTime; varying vec2 vP;
-      float hash(vec2 p){ return fract(sin(dot(p + uSeed, vec2(12.9898, 78.233))) * 43758.5453); }
+    // High precision and a hash with no big sine: on phone GPUs the old sine hash broke up into
+    // thin grey streaks that flickered across the glass (his play-test, 2026-12-21).
+    fragmentShader: `precision highp float;
+      uniform float uR; uniform float uSeed; uniform float uTime; varying vec2 vP;
+      float hash(vec2 p){
+        vec3 q = fract(vec3(p.xyx + uSeed * 0.731) * 0.1031);
+        q += dot(q, q.yzx + 33.33);
+        return fract((q.x + q.y) * q.z);
+      }
       void main(){
         vec2 q = vP / uR;
         float d = length(q);

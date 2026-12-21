@@ -405,8 +405,9 @@ export const SQUAD_V: Vec3[] = [
   [-26, 0, 38],
   [26, 0, 38],
 ];
-/** After the last wingman falls, this many seconds before you can call them again. */
-export const WING_COOL = 60;
+/** After the last wingman falls, this many seconds before a fresh squadron launches to you
+ * (asked 2026-12-21: "our ship is always with a team of ships around most of the time"). */
+export const WING_COOL = 20;
 /** Wingmen fire at a pirate this near and this close to their nose. */
 export const WING_RANGE = 400;
 export const GUNSHIPS = 7;
@@ -823,7 +824,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     );
   }
   const r = rng(seed + 7);
-  // The squadron waits in the carrier until you call it (callWing).
+  // The squadron: formed up round you from the start (formWing), relaunched when it falls.
   for (let k = 0; k < SQUAD; k++) {
     const w = craft(crafts.length, 'ember', SQUAD_KINDS[k], launchPoint(ember, ALLIES + 1 + k), 0);
     w.wing = k;
@@ -850,7 +851,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     ]);
     crafts.push(craft(crafts.length, 'raider', 'bigsputnik', pos, Math.PI));
   }
-  return {
+  const b: Battle = {
     crafts,
     bolts: [],
     // The portals' mouths are kept clear of rocks.
@@ -901,6 +902,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     spool: 0,
     trench: false,
   };
+  formWing(b);
+  return b;
 }
 
 /** You come out of the gate you arrived by, facing the fight. */
@@ -910,6 +913,21 @@ export function arriveAtGate(b: Battle) {
   you.yaw = b.gate.yaw;
   you.pitch = 0;
   b.warpCool = WARP_COOL;
+  formWing(b);
+}
+
+/** Puts your living squadron (or all of it, at the start) in its V round you, at your speed. */
+export function formWing(b: Battle) {
+  const you = playerOf(b);
+  for (const w of b.crafts) {
+    if (w.wing < 0) continue;
+    w.alive = true;
+    w.hp = w.maxHp;
+    w.pos = wingSlot(b, w.wing);
+    w.yaw = you.yaw;
+    w.pitch = you.pitch;
+    w.speed = you.speed;
+  }
 }
 
 export const playerOf = (b: Battle): Craft => b.crafts[0];
@@ -1442,6 +1460,8 @@ export function step(b: Battle, pad: Pad, dt: number) {
   b.warpCool = Math.max(0, b.warpCool - dt);
   b.jam = Math.max(0, b.jam - dt);
   b.wingCool = Math.max(0, b.wingCool - dt);
+  // A fresh squadron launches to you once the last one has been down a while.
+  if (b.wingCool === 0 && playerOf(b).alive) callWing(b);
   b.burst = Math.max(0, b.burst - dt);
   b.spin = Math.max(0, b.spin - dt);
   b.streakLeft = Math.max(0, b.streakLeft - dt);
