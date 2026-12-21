@@ -280,8 +280,9 @@ shown.
   roll; broken guns fire at half rate. The Commander says what you lost; a line under the hull bar
   shows each part, struck through in red when broken. Within 70 m of your carrier's hull its crew
   mends your parts and hull ("Mending"); when all are whole the base says so.
-- **The supernova** (far up and to the left of the fight): a white-hot core in a billowing corona,
-  two tilted rings of moving fire with a rose edge, and slow psychedelic halos. Inside its 280 m
+- **The supernova** (far up and to the left of the fight): a smaller hot core in a billowing
+  corona, two tilted rings of moving fire with a rose edge, and faint slow psychedelic halos. Toned
+  down on 2026-12-20 so it reads as a fire Saturn ring (his picture), not a white blaze. Inside its 280 m
   zone it pulls you toward the core (harder the closer you are) and your heat builds (a "Supernova
   heat" bar); full heat burns you and the core kills. The Commander warns as you enter and when
   the heat is critical. Idle pirates drift toward it. Hold the zone for 6 s and its fire
@@ -289,6 +290,65 @@ shown.
 - **Nova Core**: a station of two drums round a burning heart, with fins and a dish, facing the
   supernova and drawing a beam of fire from it; a rough comet with factory blocks, chimneys and a
   tail circles it.
+
+## Round 6: the fight over Mars (built 2026-12-20)
+
+Asked 2026-12-20: "a portal to Mars and another space fight above Mars landscape", "with those
+satellite fields on Mars", "make each turret have some life, so you can destroy it and explode
+it. Enemies have a bit more life … so I have to follow them, chase them".
+
+- **The Mars gate**: a portal ring off the Ember side of the field with the Mars desert, its orange
+  sky and moon showing inside. Fly through it and the fight starts over **low over Mars**: you come
+  out of the gate home (it shows dark space and stars inside), the Commander radios "Pirates over
+  Mars. Stay low by the dish fields, and mind the sand." Through the gate home you are back in
+  space ("Back with the fleet"). Start over keeps you where you are.
+- **Over Mars**: a rust desert floor 320 m below the fleet, flat-topped mesas on the horizon, five
+  fields of radio dishes (twice the racing map's size, a red lamp blinking on every third), two
+  Rebel carriers landed in the sand, the huge orange moon ahead, a dusty orange sky. No asteroids,
+  no supernova, no Jupiter. The same fleets, mission, hoops and mines.
+- **The sand and the dishes**: you can skim the sand freely; a steep dive into it (nose more than
+  about 15° down) costs 10 hull, slows you and bounces you up. Each dish is solid like a rock. The
+  pirates keep 70 m above the floor.
+- **Guns and towers with life**: once hit, a gun or tower shows a small life bar over it (amber,
+  reddening as it empties); past half its life it smokes; when it falls it blows apart in a big
+  fireball with a spray of pieces.
+- **Tougher pirates**: a gunship takes about seven laser hits (95 hull), a Sputnik two (22). A
+  gunship with you on its tail (within 380 m, your nose on it, from behind) weaves side to side
+  and up and down, so you have to chase it.
+
+## Round 7 (built 2026-12-21, from his pictures)
+
+- **Clockwork round the gate** ("high-tech stuff around, like clockwork"): the Mars gate wears thin
+  dark-metal rings turning at their own speeds (one each way), a geared ring, a ring of ticks with
+  every sixth lit amber, broken arcs, and four still brackets with small blinking lamps.
+- **The warp tunnel** ("tunnels with that distant like halo ring … it should be orange"): flying
+  through the gate, you ride 1.8 s down a tube of torn orange light toward a glowing halo ring
+  round a dark centre. The fight holds while you ride; the other place is swapped in behind the
+  tunnel (0.45 s in), and it fades out over you as you come out of the far gate.
+- **The ship's intelligence** ("geometric cool shapes … takes shape … when you lock onto an enemy,
+  when you approach an enemy mothership … subtle"): round your lock a thin cream reticle builds in,
+  layer after layer flying in from wide (arcs, a turning tick ring, a dashed ring turning the
+  other way, four brackets, crosshair stubs, a small diamond), about 120 px across, 60% strong. A
+  new target builds it again. Within 700 m of a mission target on a big ship, a larger gold one
+  closes round its marker.
+- **Guns as three warm rings** (his "low kick, mid snare, hi-hats" picture): Lasers / Rapid,
+  Missiles / Seek, Scatter / Spread, side by side; the gun in hand burns bright, the others
+  smoulder; tap one to take it. Q still steps through them. A pattern to reuse for menus (Sky Maps).
+- **Pirate paint** ("more black, more dark … dark red … red lines … white lines … like hornets …
+  square, rectangular, angular"): gunships wear one of three liveries by number: black with red
+  stripes, dark red hornet with black bands, black with bone-white stripes; two thin lines down
+  the back, two bands across the tail; squared pods with square collars and square neon intakes.
+  The Rebels stay chrome and rounded.
+- **The alien swarm** ("a ball of light … alien intelligence … light shapes … a tunnel that goes
+  through them … at some moment they turn against you … a lot of tiny ships that are easy to take
+  down"): off the field's upper right, a white ball of light with 48 small glowing rings of light
+  holding a slow-turning tunnel (six rings of eight) that opens toward the fight, faint threads to
+  the inner rings. Calm, it is scenery: fly through. The base radios when you first come within
+  380 m ("Unknown lights ahead. They seem peaceful."). 14 s later, or at once if you shoot one,
+  they turn: they flicker red for 2.2 s ("They are turning on you!"), then every drone hunts you,
+  weaving round you 34 m out and firing small bolts (3 hull) every few seconds within 220 m. One
+  hit downs a drone. When all are down the ball dims ("Swarm cleared"); 45 s later it wakes, calm.
+  Space only (not over Mars).
 
 ## Still to come (round 5 plan)
 

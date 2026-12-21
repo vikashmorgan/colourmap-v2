@@ -49,7 +49,7 @@ const ringFrag = /* glsl */ `
     vec3 rose = mix(vec3(0.95, 0.25, 0.35), vec3(0.55, 0.2, 0.75), 0.5 + 0.5 * sin(uTime * 0.25 + a + uShift));
     vec3 col = mix(hot, fire, smoothstep(0.0, 0.4, band));
     col = mix(col, rose, smoothstep(0.35, 0.9, band));
-    gl_FragColor = vec4(col * 2.2, body);
+    gl_FragColor = vec4(col * 1.25, body * 0.9);
   }
 `;
 
@@ -81,9 +81,9 @@ export interface NovaView {
 export function supernova(): NovaView {
   const group = new THREE.Group();
   const core = new THREE.Mesh(
-    new THREE.SphereGeometry(NOVA_CORE, 32, 20),
+    new THREE.SphereGeometry(NOVA_CORE * 0.7, 32, 20),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#fff0d8').multiplyScalar(2.4),
+      color: new THREE.Color('#ffd8a0').multiplyScalar(1.3),
       toneMapped: false,
     }),
   );
@@ -100,7 +100,7 @@ export function supernova(): NovaView {
   group.add(ring2);
   // Halos that drift through warm, rose and violet: the psychedelic glow he asked for.
   const halos = (['#ff9a40', '#ff4a6a', '#9a4ad0'] as const).map((c, i) =>
-    glowSprite(c, NOVA_RING * HALO_SIZES[i], [0.5, 0.28, 0.16][i]),
+    glowSprite(c, NOVA_RING * HALO_SIZES[i], [0.26, 0.16, 0.12][i]),
   );
   for (const h of halos) group.add(h);
   const fires: THREE.ShaderMaterial[] = [];
@@ -119,7 +119,7 @@ export function supernova(): NovaView {
         const m = h.material as THREE.SpriteMaterial;
         // Each halo slides round the warm side of the wheel and back, out of step.
         const c = hues[i].clone();
-        c.offsetHSL(0.06 * Math.sin(t * 0.3 + i * 2.1), 0, 0);
+        c.offsetHSL(0.12 * Math.sin(t * 0.3 + i * 2.1), 0, 0);
         m.color.copy(c);
         const k = 1 + 0.08 * Math.sin(t * 0.7 + i) + heat * 0.15;
         h.scale.setScalar(HALO_SIZES[i] * NOVA_RING * k);

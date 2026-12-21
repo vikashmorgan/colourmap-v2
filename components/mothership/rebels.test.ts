@@ -34,4 +34,16 @@ describe('the Rebels', () => {
     });
     expect(lights).toBeGreaterThan(0);
   });
+
+  it('gives the Lantern a rounded suit: air tanks on the back and no boxes above the boots', () => {
+    const ball = buildRebel('lanternBall');
+    let tanks = 0;
+    let boxes = 0;
+    ball.group.traverse((o) => {
+      if (o.userData.tank) tanks++;
+      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BoxGeometry) boxes++;
+    });
+    expect(tanks).toBe(2);
+    expect(boxes).toBe(2);
+  });
 });

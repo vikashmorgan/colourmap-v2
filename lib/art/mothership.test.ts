@@ -134,6 +134,9 @@ describe('the Rebel mothership', () => {
 describe('the pirate ball room', () => {
   it('is dark until you throw the switch, then the lights come up', () => {
     const s = pirateShip();
+    // You come in down the neon tube and walk on into the ball room.
+    expect(roomOf(s)).toBe('tube');
+    walk(s, 12, { x: 0, y: 1, run: true });
     expect(roomOf(s)).toBe('ballroom');
     s.you.pos = [0, -32];
     expect(nearThing(s)?.id).toBe('switch');

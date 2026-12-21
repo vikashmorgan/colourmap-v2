@@ -70,6 +70,16 @@ import {
   type Wreck,
   wreckSolids,
 } from '@/lib/art/mars-wrecks';
+import {
+  DISH_ARRAY_DEFS,
+  DISH_ARRAYS,
+  dishReach,
+  dishSolids,
+  HULK,
+  HULK_DEFS,
+  hulkSolids,
+  LANDED_HULKS,
+} from '@/lib/art/rebel-world';
 import { LINE, SALT_PERIOD, START } from '@/lib/art/salt-flat-game';
 import { type Ground, type Hit, MARS_HANDLING, type Vehicle, type World } from '@/lib/art/vehicle';
 
@@ -780,6 +790,22 @@ export function wreckClear(x: number, y: number, h: number, L: number): boolean 
     WRECK_SOLIDS.push(...artefactSolids(a));
   });
   DISCOVERIES.push(...discoveries(WRECKS, ARTEFACTS));
+  // The first of the Rebel world (lib/art/rebel-world.ts): dish fields and landed carriers.
+  const clearOf = (x: number, y: number, r: number) =>
+    siteClear(x, y, r) &&
+    !siteHit(x, y, r) &&
+    !rampNear(x, y, r) &&
+    !PORTALS.some((p) => Math.hypot(p.x - x, p.y - y) < r + p.r + 30);
+  for (const a of DISH_ARRAY_DEFS) {
+    if (!clearOf(a.x, a.y, dishReach(a))) continue;
+    DISH_ARRAYS.push(a);
+    WRECK_SOLIDS.push(...dishSolids(a));
+  }
+  for (const h of HULK_DEFS) {
+    if (!clearOf(h.x, h.y, HULK.L / 2 + HULK.r)) continue;
+    LANDED_HULKS.push(h);
+    WRECK_SOLIDS.push(...hulkSolids(h));
+  }
 })();
 
 /** The mega works that stand (not the towns' own towers). */

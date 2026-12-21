@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { EMBER_KINDS } from '@/lib/art/space';
-import { buildFighter, FRAME_OF } from './fighters';
+import { buildFighter, FRAME_OF, PIRATE_LIVERIES } from './fighters';
 
 const meshes = (g: THREE.Object3D) => {
   let n = 0;
@@ -85,6 +85,25 @@ describe('the fighters', () => {
     expect(flames[0].uniforms.uLenK.value).toBeGreaterThan(slow);
     expect(sprites[0].scale.x).toBeGreaterThan(2);
     g.dispose();
+
+    // Dark pirate paint by number: black or dark red, painted stripes, squared pods.
+    const names = [0, 1, 2, 3].map((n) => buildFighter('gunship', null, undefined, n).group);
+    expect(names.map((x) => x.userData.livery)).toEqual([
+      ...PIRATE_LIVERIES.map((l) => l.name),
+      PIRATE_LIVERIES[0].name,
+    ]);
+    let stripes = 0;
+    let angular = 0;
+    names[1].traverse((o) => {
+      if (o.userData.stripe) stripes++;
+      if (o.userData.angular) angular++;
+    });
+    expect(stripes).toBeGreaterThanOrEqual(4);
+    expect(angular).toBe(4);
+    for (const l of PIRATE_LIVERIES) {
+      const c = new THREE.Color(l.hull);
+      expect(c.r + c.g + c.b).toBeLessThan(0.5);
+    }
 
     const s = buildFighter('sputnik', null);
     const ball = s.group.children[0];

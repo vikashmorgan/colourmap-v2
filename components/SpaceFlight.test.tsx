@@ -17,6 +17,7 @@ const { made, FakeScene } = vi.hoisted(() => {
     nextLock = vi.fn();
     roll = vi.fn(() => true);
     nextWeapon = vi.fn();
+    setWeapon = vi.fn();
     setDesign = vi.fn();
     show = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
@@ -237,14 +238,23 @@ describe('Space', () => {
     expect(s.roll).toHaveBeenCalledWith(-1);
   });
 
-  it('switches guns from its button or Q, and names the gun', () => {
+  it('picks a gun from its glowing ring, switches with Q, and lights the gun in hand', () => {
     fly();
     const s = made[0];
-    fireEvent.click(screen.getByRole('button', { name: 'Gun: Lasers, switch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Missiles' }));
+    expect(s.setWeapon).toHaveBeenCalledWith('missiles');
     fireEvent.keyDown(window, { code: 'KeyQ' });
-    expect(s.nextWeapon).toHaveBeenCalledTimes(2);
+    expect(s.nextWeapon).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Lasers' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     act(() => s.onStatus(status({ weapon: 'missiles' })));
-    expect(screen.getByRole('button', { name: 'Gun: Missiles, switch' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Missiles' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Lasers' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
   });
 
   it('shows a kill streak large and a chase as a warning', () => {

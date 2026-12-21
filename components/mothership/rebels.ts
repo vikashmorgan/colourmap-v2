@@ -232,12 +232,26 @@ function lantern(m: Mats, kind: RebelKind): Rig {
     pad.position.set(sx * 0.32 * k, 0.74 * k, 0);
     r.chest.add(pad);
   }
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42 * k, 0.5 * k, 0.22 * k), m.gear);
-  pack.position.set(0, 0.5 * k, -0.25 * k);
-  r.chest.add(pack);
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.24 * k, 0.16 * k, 0.08 * k), m.rust);
-  box.position.set(0, 0.45 * k, 0.2 * k);
-  r.chest.add(box);
+  // Rounded, not boxy (his Lantern pictures): twin air tanks on the back, a round chest plate,
+  // and a padded waist ring.
+  for (const sx of [-1, 1]) {
+    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.1 * k, 0.32 * k, 4, 12), m.gear);
+    tank.position.set(sx * 0.11 * k, 0.5 * k, -0.24 * k);
+    tank.userData.tank = true;
+    r.chest.add(tank);
+  }
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * k, 0.1 * k, 0.05 * k, 20), m.rust);
+  plate.rotation.x = Math.PI / 2;
+  plate.position.set(0, 0.48 * k, 0.19 * k);
+  r.chest.add(plate);
+  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.04 * k, 16), m.glow);
+  lamp.position.set(0, 0.48 * k, 0.22 * k);
+  r.chest.add(lamp);
+  const waist = new THREE.Mesh(new THREE.TorusGeometry(0.22 * k, 0.06 * k, 8, 24), m.gear);
+  waist.rotation.x = Math.PI / 2;
+  waist.scale.y = 0.8;
+  waist.position.y = 0.12 * k;
+  r.chest.add(waist);
   if (big) r.chest.scale.set(1.15, 1, 1.1);
   const helmetR = 0.26 * k;
   if (kind === 'lanternBall') {

@@ -54,6 +54,9 @@ function make() {
   return { scene, statuses, marks };
 }
 
+/** The scene's three.js graph, to see what shows. */
+const graph = (s: SpaceScene) => (s as unknown as { scene: import('three').Scene }).scene;
+
 const run = (s: SpaceScene, secs: number) => {
   for (let t = 0; t < secs; t += 1 / 30) s.frame(1 / 30);
 };
@@ -330,5 +333,73 @@ describe('the space scene', () => {
     scene.frame(1 / 30);
     expect(scene.battle.time).toBeGreaterThan(t0);
     scene.dispose();
+  });
+
+  it('flies through the Mars gate into a fight over the desert, and back out again', () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const lineUpGate = () => {
+      const b = scene.battle;
+      const you = playerOf(b);
+      const f = faceOf(b.gate.yaw);
+      you.yaw = b.gate.yaw;
+      you.pitch = 0;
+      you.pos = [b.gate.pos[0] - f[0] * 2, b.gate.pos[1], b.gate.pos[2] - f[2] * 2];
+      b.warpCool = 0;
+    };
+    lineUpGate();
+    scene.frame(1 / 30);
+    // The ride through the orange tunnel first, the desert swapped in behind it.
+    expect(scene.place).toBe('space');
+    expect(scene.tunnelAt).toBeGreaterThanOrEqual(0);
+    run(scene, 0.3);
+    let tunnel = false;
+    graph(scene).traverseVisible((o) => {
+      if (o.userData.tunnel) tunnel = true;
+    });
+    expect(tunnel).toBe(true);
+    run(scene, 2);
+    expect(scene.tunnelAt).toBe(-1);
+    expect(scene.place).toBe('mars');
+    expect(scene.battle.place).toBe('mars');
+    expect(scene.battle.rocks).toEqual([]);
+    expect(events.some((e) => e.type === 'travel' && e.to === 'mars')).toBe(true);
+    expect(events.some((e) => e.type === 'radio')).toBe(true);
+    let desert = false;
+    graph(scene).traverseVisible((o) => {
+      if (o.userData.desert) desert = true;
+    });
+    expect(desert).toBe(true);
+    run(scene, 0.5);
+    scene.reset();
+    expect(scene.battle.place).toBe('mars');
+    lineUpGate();
+    scene.frame(1 / 30);
+    run(scene, 2);
+    expect(scene.place).toBe('space');
+    desert = false;
+    graph(scene).traverseVisible((o) => {
+      if (o.userData.desert) desert = true;
+    });
+    expect(desert).toBe(false);
+  });
+
+  it('shows a life bar over a gun once it is hit', () => {
+    const { scene } = make();
+    const bars = () => {
+      let n = 0;
+      graph(scene).traverseVisible((o) => {
+        if (o.children.some((c) => c.userData.fill)) n++;
+      });
+      return n;
+    };
+    scene.frame(1 / 30);
+    expect(bars()).toBe(0);
+    const gun = scene.mission.turrets.find((t) => t.alive && t.on >= 0);
+    if (!gun) throw new Error('no gun');
+    gun.hp = gun.maxHp / 3;
+    scene.frame(1 / 30);
+    expect(bars()).toBe(1);
   });
 });
