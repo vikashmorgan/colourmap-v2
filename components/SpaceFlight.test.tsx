@@ -130,15 +130,34 @@ describe('Space', () => {
     fly();
     expect(made).toHaveLength(1);
     expect(made[0].opts).toMatchObject({ parts: { frame: expect.any(String) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('link', { name: 'Drive' }).getAttribute('href')).toBe(DRIVE_HREF);
   });
 
-  it('shows hull, kills and both motherships from the scene', () => {
+  it('shows only hull and kills along the top (a calm screen)', () => {
     fly();
     act(() => made[0].onStatus(status({ hp: 20, kills: 3, raider: 0.5 })));
     expect(screen.getByText('Hull 20')).toBeDefined();
-    expect(screen.getByText('3')).toBeDefined();
-    expect(screen.getByText('Pirate mothership 50%')).toBeDefined();
+    expect(screen.getByTestId('kills').textContent).toBe('3 down');
+    expect(screen.queryByText(/Pirate mothership 50%/)).toBeNull();
+    expect(screen.queryByText(/Ember carrier/)).toBeNull();
+  });
+
+  it('keeps the rarely used pills in one Menu', () => {
+    fly();
+    expect(screen.queryByRole('button', { name: 'Design' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    for (const name of ['Design', 'Sound on', 'View: chase', 'Lock on'])
+      expect(screen.getByRole('button', { name })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.queryByRole('group', { name: 'Menu' })).toBeNull();
+  });
+
+  it('hides every button while you go down, so the fall is a clean shot', () => {
+    fly();
+    expect((screen.getByTestId('hud') as HTMLElement).style.display).toBe('contents');
+    act(() => made[0].onStatus(status({ hp: 0 })));
+    expect((screen.getByTestId('hud') as HTMLElement).style.display).toBe('none');
   });
 
   it('steers, fires and boosts from the keys, Tab and L for the lock', () => {
@@ -204,13 +223,13 @@ describe('Space', () => {
     fireEvent.pointerDown(boost, { pointerId: 4 });
     fireEvent.pointerCancel(boost);
     expect(s.pad.boost).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Next target' }));
-    expect(s.nextLock).toHaveBeenCalled();
+    // No Next target pill on the calm screen: the lock picks the nearest (Tab on keys).
+    expect(screen.queryByRole('button', { name: 'Next target' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lock on' }));
     expect(s.setLockOn).toHaveBeenCalledWith(false);
     act(() => s.onStatus(status({ lockOn: false })));
     expect(screen.getByRole('button', { name: 'Lock off' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Next target' })).toBeNull();
   });
 
   it('moves the lock marker over the target and labels it', () => {
@@ -356,6 +375,7 @@ describe('Space', () => {
     fly();
     const s = made[0];
     expect(s.opts).toMatchObject({ design: { planet: 'saturn' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Design' }));
     expect(s.show).toHaveBeenLastCalledWith('ship');
     expect(screen.queryByRole('button', { name: 'Fire' })).toBeNull();
@@ -386,6 +406,7 @@ describe('Space', () => {
   it('moves in the design space with a swipe', () => {
     fly();
     const s = made[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Design' }));
     const zone = screen.getByTestId('design-swipe');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
@@ -454,19 +475,17 @@ describe('the launch menu, parts and the supernova', () => {
 });
 
 describe('round 8 in the panel', () => {
-  it('calls the squadron, changes the view, and shows the cockpit dials', () => {
+  it('calls the squadron by key, changes the view, and shows the cockpit dials', () => {
     fly();
     const s = made[0];
-    fireEvent.click(screen.getByRole('button', { name: 'Call wing' }));
+    // The squadron comes by itself: no pill for it, C still calls it on keys.
+    expect(screen.queryByRole('button', { name: 'Call wing' })).toBeNull();
     fireEvent.keyDown(window, { code: 'KeyC' });
-    expect(s.callWing).toHaveBeenCalledTimes(2);
+    expect(s.callWing).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'View: chase' }));
     fireEvent.keyDown(window, { code: 'KeyV' });
     expect(s.nextView).toHaveBeenCalledTimes(2);
-    act(() => s.onStatus(status({ wing: 3 })));
-    expect(screen.getByRole('button', { name: 'Wing 3' }).hasAttribute('disabled')).toBe(true);
-    act(() => s.onStatus(status({ wing: 0, wingCool: 42 })));
-    expect(screen.getByRole('button', { name: 'Wing 42s' })).toBeTruthy();
     expect(screen.queryByTestId('cockpit')).toBeNull();
     act(() => s.onStatus(status({ view: 'cockpit', speed: 0.5, hp: 50 })));
     expect(screen.getByTestId('cockpit')).toBeTruthy();
@@ -510,6 +529,7 @@ describe('round 13 sound in the panel', () => {
   it('turns the sound off and on with the Sound pill and the M key', () => {
     fly();
     const s = made[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sound on' }));
     expect(s.sound.setMuted).toHaveBeenCalledWith(true);
     expect(screen.getByRole('button', { name: 'Sound off' })).toBeDefined();

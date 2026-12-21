@@ -36,4 +36,17 @@ describe('the gun rings', () => {
     render(<WeaponRings weapon="lasers" onPick={() => {}} />);
     expect(screen.getByRole('button', { name: 'Lasers: Rapid' })).toBeTruthy();
   });
+
+  it('compact: rings only, with just the gun in hand named under them', () => {
+    render(
+      <WeaponRings
+        compact
+        weapon="missiles"
+        mods={{ lasers: 'twin', missiles: 'heavy', stasis: 'chain' }}
+        onPick={() => {}}
+      />,
+    );
+    for (const r of screen.getAllByRole('button')) expect(r.textContent).toBe('');
+    expect(screen.getByTestId('gun-name').textContent).toBe('MISSILES · Heavy');
+  });
 });
