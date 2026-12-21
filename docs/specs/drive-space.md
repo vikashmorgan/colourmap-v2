@@ -554,6 +554,32 @@ a red-orange half ring ("I want that kind of red light inside the mothership").
 - **The red-orange ring light.** Three great half rings of red-orange light arch over the hangar
   behind dark slats.
 
+## Round 13: sound (built 2026-12-21)
+
+The improvement plan of 2026-12-21 found the game silent. Every sound is now made in code by the
+browser, no files to load (rules lib/art/space-sound.ts, player components/space/sound.ts).
+
+- **Your engine** hums low under everything, rising with speed, with a deep rumble under boost.
+- **Guns:** your laser is a bright zap, full and centred. Pirate guns are a lower, harsher zap and
+  wingmen's a lighter one, each heard from where it is.
+- **Hits and booms:** a short crack on a hit, a hard thump when a pirate hits you, a boom of
+  filtered noise and a falling low tone for a downed ship, and a long deep boom for a big one.
+- **Moments:** a whoosh and crack through the sound barrier, a rising sweep through a portal or
+  into the travel drive, a chime for a hoop, a repair or a streak, a crackle and beep before a
+  radio line, and a buzz when your guns are jammed.
+- **Where it comes from:** each sound is panned to its side and fades with distance (half at
+  about 160 m, nothing past 1400 m; big booms carry five times as far).
+- **Limits:** at most 14 sounds at once, and the same sound only once per 0.03 s.
+- **Space itself:** under everything, very low, a deep three-note chord that breathes slowly and a
+  faint airy hiss.
+- **With your own music** (asked 2026-12-21: "make it so I can still listen to my Spotify
+  music"): the game never stops or ducks music from another app. It plays only through Web Audio
+  (no media player, so the phone's music keeps its focus), asks the browser for an 'ambient' audio
+  session where there is one (mix in, never interrupt), and its whole mix sits at half volume,
+  under the music.
+- **Starting and stopping:** sound starts on your first tap or key (browsers ask for one). The
+  Sound pill or the M key turns it off and on, and the choice is kept on this device.
+
 ## Offline (built 2026-12-21)
 
 Asked: play it with no internet ("yes do without internet first"). Code: `app/space-play/page.tsx`,

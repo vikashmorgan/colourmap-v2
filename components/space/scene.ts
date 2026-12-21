@@ -63,6 +63,7 @@ import {
   type Stage,
   stepMission,
 } from '@/lib/art/space-mission';
+import { cueFor, engineTone } from '@/lib/art/space-sound';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
@@ -114,6 +115,7 @@ import {
   station,
   turnPortal,
 } from './props';
+import { SpaceSound } from './sound';
 import { type SwarmView, swarmView } from './swarm';
 
 export interface SpaceStatus {
@@ -287,6 +289,8 @@ export class SpaceScene {
   private bolts = {} as Record<BoltPool, THREE.InstancedMesh>;
   /** Round 8: the dust, the sound barrier, stasis marks, chain arcs, the voices and the war. */
   private dust = new Dust();
+  /** The game's sound (round 13): started by SpaceFlight on your first tap or key. */
+  readonly sound = new SpaceSound();
   private sonic = new SonicBoom();
   private stuns = new StunMarks();
   private arcs = new Arcs();
@@ -836,6 +840,7 @@ export class SpaceScene {
       }
       stepVoice(this.battle, this.voice, dt);
     } else this.battle.events = [];
+    this.hear();
     for (const e of this.battle.events) {
       if (e.type === 'travel') {
         this.onEvent(e);
@@ -1289,8 +1294,25 @@ export class SpaceScene {
     this.onStatus(this.status());
   }
 
+  /** This frame's events as sound, heard from your ship, and your engine's hum. */
+  private hear() {
+    if (!this.sound.playing) return;
+    const you = this.battle.crafts.find((c) => c.player);
+    if (!you) return;
+    const ear = { pos: you.pos, yaw: you.yaw };
+    for (const e of this.battle.events) {
+      const cue = cueFor(e, ear);
+      if (cue) this.sound.play(cue);
+    }
+    const riding = this.tunnelAt >= 0 || this.showing;
+    this.sound.engine(
+      engineTone(riding ? 0 : you.speed, this.pad.boost || this.battle.burst > 0, you.alive),
+    );
+  }
+
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.sound.dispose();
     for (const v of this.views.values()) v.dispose();
     this.rocks.dispose();
     this.scene.traverse((o) => {

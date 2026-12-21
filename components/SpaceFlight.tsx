@@ -21,6 +21,7 @@ import {
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
+import { loadMuted } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import {
@@ -225,6 +226,28 @@ export default function SpaceFlight() {
   launchingRef.current = launching;
   /** The design space: open or not, the category shown, and the design. */
   const [designing, setDesigning] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  /** Turns the game's sound on or off, kept on this device (key M). */
+  const toggleSound = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    s.sound.start();
+    s.sound.setMuted(!s.sound.muted);
+    setSoundOn(!s.sound.muted);
+  };
+  const toggleSoundRef = useRef(toggleSound);
+  toggleSoundRef.current = toggleSound;
+  // Browsers only let sound start after a tap or a key: the first one starts it.
+  useEffect(() => {
+    setSoundOn(!loadMuted());
+    const wake = () => sceneRef.current?.sound.start();
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
   const [cat, setCat] = useState(0);
   const [design, setDesign] = useState<SpaceDesign>(() => parseSpaceDesign(null));
   const designRef = useRef({ designing, cat, design });
@@ -390,6 +413,10 @@ export default function SpaceFlight() {
       }
       if (e.code === 'KeyC') {
         s.callWing();
+        return;
+      }
+      if (e.code === 'KeyM') {
+        toggleSoundRef.current();
         return;
       }
       if ((e.code === 'Enter' || e.code === 'Backspace') && s.battle.phase !== 'fight') {
@@ -684,6 +711,14 @@ export default function SpaceFlight() {
           style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
         >
           {designing ? 'Fly' : 'Design'}
+        </button>
+        <button
+          type="button"
+          aria-pressed={soundOn}
+          onClick={toggleSound}
+          style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+        >
+          {soundOn ? 'Sound on' : 'Sound off'}
         </button>
         <div style={{ display: 'grid', gap: 4, minWidth: 96 }}>
           <span style={{ fontSize: 12, color: `${ink}0.7)` }}>Hull {status.hp}</span>
