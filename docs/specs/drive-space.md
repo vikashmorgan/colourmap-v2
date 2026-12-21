@@ -606,6 +606,27 @@ Item 2 of the improvement plan: smoother play on Android (rules lib/art/space-qu
   for five seconds in a row, it climbs a step back, never above where it started. A long pause,
   such as a hidden tab, does not count.
 
+## Round 15: play-test fixes (built 2026-12-21, from his phone play)
+
+- **Your squadron flies with you** ("our ship is always with a team of ships around"): every
+  wingman starts in formation on you, at your heading and speed, and when the call cools down
+  (20 s) the squadron launches again on its own. The call is no longer a button.
+- **A calm screen** ("too much info … less stuff on screen"): along the top only your hull and
+  "N down". The rarely used pills (Drive, Design, Sound, View, Lock) sit in one Menu pill. The
+  carrier and mothership percentages, Call wing, Next target and the PIRATES / HOSTILE tags are
+  gone; the gun rings are small, with the gun's name under them.
+- **The aim in red** ("all in red or light dégradé"): the lock reticle, its diamond, the target's
+  name, its life bar (red into light red) and range are all red to light red.
+- **Going down is a clean shot**: while you fall, every button and line is hidden.
+- **Real explosions** (also when you hit others): a fireball of many lumpy puffs (flash, fire,
+  a shock ring, sparks, then smoke that lingers), bigger for bigger ships; yours shakes the screen.
+- **The big hangar windows** no longer flicker with thin grey lines on phones (the star glass is
+  worked out at full precision).
+- **Hangar**: the darker floor everywhere, and three round stairs with neon edges on each ship's
+  landing circle.
+- **The glass-helmet robot** (preview only, a choice in the character list, not in the game): a
+  plain chrome egg head with one amber line and an antenna, under a clear glass dome.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
