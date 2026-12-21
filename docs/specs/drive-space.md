@@ -543,10 +543,11 @@ a red-orange half ring ("I want that kind of red light inside the mothership").
   of the middle deck with red-orange neon trailing edges and tip lamps, fins on them and small
   canards forward.
 - **The Orbit ship** (he confirmed: make the emblem's ring into a really big spaceship with wings
-  and panels): a new carrier design. A huge white ring stands across your path, clad in panels
-  with a band of lit windows. A glowing amber sun is held in its heart by four spokes, and a tilted
+  and panels): a new carrier design. A huge ring of deep dark metal stands across your path, clad
+  in panels with a band of lit windows. A glowing amber sun floats free in its heart, and a tilted
   Saturn band of deck sweeps through it with lamps and a neon rim. Swept wings reach from its
-  sides, fins stand top and bottom, and four engines burn at its back.
+  sides and fins stand top and bottom. His play-test (2026-12-21: "a more deep dark metallic
+  colour and no the cross and 4 turrets") took off the four spokes and the four engines.
 - **The emblem in neon.** Our own Rebel emblem (ring, small sun, tilted orbit, four-point star;
   never a copy of his picture) is drawn in neon tubes. Its star stands out beyond the ring and
   never touches it. It glows on the Ring-drive's swoops, over the hangar door (with no ring of

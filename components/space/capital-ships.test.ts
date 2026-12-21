@@ -10,6 +10,7 @@ import {
   dreadnought,
   EMBLEM_STAR,
   neonEmblem,
+  ORBIT_METAL,
   plume,
   rebelEmblem,
   SIDE_FIRE,
@@ -177,7 +178,15 @@ describe('the capital ships', () => {
         if (o.userData[key]) found[key] = (found[key] ?? 0) + 1;
     });
     expect(found).toMatchObject({ orbitRing: 1, sun: 1, band: 1, wing: 2, fin: 2, windows: 1 });
-    expect(flames(v.group).length).toBeGreaterThan(3);
+    // His play-test: deep dark metal, no cross of spokes and no engines.
+    let ring: THREE.Mesh | null = null;
+    v.group.traverse((o) => {
+      if (o.userData.orbitRing) ring = o as THREE.Mesh;
+    });
+    const metal = (ring as unknown as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    expect(metal.color.getHex()).toBe(new THREE.Color(ORBIT_METAL.hull).getHex());
+    expect(metal.metalness).toBeGreaterThan(0.8);
+    expect(flames(v.group)).toHaveLength(0);
     expect(skulls(v.group)).toBe(0);
     v.update(2);
   });
