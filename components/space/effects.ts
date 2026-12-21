@@ -443,3 +443,268 @@ export class Streaks {
     (this.mesh.material as THREE.Material).dispose();
   }
 }
+
+/* ── Explosions ────────────────────────────────────────────── */
+
+/*
+ * Real explosions (asked 2026-12-21: "the explosion … needs to be a real explosion. That looks
+ * cool"): a white-hot flash, a cluster of lumpy fireballs that swell and cool from yellow through
+ * orange to deep red, a ring of light racing out, sparks flung far, and dark smoke that lingers
+ * and drifts. Every puff is one camera-facing quad in one of two instanced draws (glow, smoke).
+ */
+
+/** Most glowing puffs and smoke puffs alive at once; the oldest give way. */
+export const GLOW_MAX = 700;
+export const SMOKE_MAX = 260;
+
+type PuffKind = 'flash' | 'fire' | 'ring' | 'spark' | 'smoke';
+
+interface BlastPuff {
+  kind: PuffKind;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  age: number;
+  life: number;
+  from: number;
+  to: number;
+  seed: number;
+}
+
+const HOT = new THREE.Color(1, 0.96, 0.82);
+const YELLOW = new THREE.Color(1, 0.55, 0.12);
+const ORANGE = new THREE.Color(0.95, 0.2, 0.025);
+const DEEP = new THREE.Color(0.35, 0.03, 0.01);
+const SOOT = new THREE.Color(0.05, 0.04, 0.035);
+
+/** A fireball's colour as it cools (0 = just lit, 1 = out). */
+export function fireColour(t: number, out = new THREE.Color()): THREE.Color {
+  if (t < 0.08) return out.copy(HOT).lerp(YELLOW, t / 0.08);
+  if (t < 0.3) return out.copy(YELLOW).lerp(ORANGE, (t - 0.08) / 0.22);
+  return out.copy(ORANGE).lerp(DEEP, Math.min(1, (t - 0.3) / 0.5));
+}
+
+const PUFF_VERT = /* glsl */ `
+attribute vec3 iPos;
+attribute float iSize;
+attribute vec3 iColor;
+attribute float iAlpha;
+attribute float iShape;
+attribute float iSeed;
+varying vec2 vUv;
+varying vec3 vColor;
+varying float vAlpha;
+varying float vShape;
+varying float vSeed;
+void main() {
+  vUv = uv - 0.5;
+  vColor = iColor;
+  vAlpha = iAlpha;
+  vShape = iShape;
+  vSeed = iSeed;
+  vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
+  mv.xy += position.xy * iSize;
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const PUFF_FRAG = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vColor;
+varying float vAlpha;
+varying float vShape;
+varying float vSeed;
+void main() {
+  float r = length(vUv) * 2.0;
+  float a;
+  if (vShape > 0.5) {
+    // A ring of light: a thin bright band near the edge.
+    float d = (r - 0.82) / 0.07;
+    a = exp(-d * d);
+  } else {
+    // A lumpy ball: its edge wobbles by angle, so no two puffs are round discs.
+    float ang = atan(vUv.y, vUv.x);
+    float wob = 0.06 * sin(ang * 3.0 + vSeed * 6.283) + 0.03 * sin(ang * 7.0 - vSeed * 17.0);
+    a = 1.0 - smoothstep(0.0, 1.0, r + wob * r);
+    a *= a;
+  }
+  a *= vAlpha;
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(vColor, a);
+  #include <colorspace_fragment>
+}`;
+
+function puffDraw(max: number, blending: THREE.Blending) {
+  const geo = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  geo.index = quad.index;
+  geo.setAttribute('position', quad.getAttribute('position'));
+  geo.setAttribute('uv', quad.getAttribute('uv'));
+  const attr = (n: number) => {
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n);
+    a.setUsage(THREE.DynamicDrawUsage);
+    return a;
+  };
+  const attrs = {
+    iPos: attr(3),
+    iSize: attr(1),
+    iColor: attr(3),
+    iAlpha: attr(1),
+    iShape: attr(1),
+    iSeed: attr(1),
+  };
+  for (const [k, a] of Object.entries(attrs)) geo.setAttribute(k, a);
+  geo.instanceCount = 0;
+  const mesh = new THREE.Mesh(
+    geo,
+    new THREE.ShaderMaterial({
+      vertexShader: PUFF_VERT,
+      fragmentShader: PUFF_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending,
+      toneMapped: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  return { mesh, geo, attrs };
+}
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+function randomDir(out = new THREE.Vector3()) {
+  const u = rand(-1, 1);
+  const th = rand(0, Math.PI * 2);
+  const r = Math.sqrt(1 - u * u);
+  return out.set(r * Math.cos(th), u, r * Math.sin(th));
+}
+
+export class Blasts {
+  readonly group = new THREE.Group();
+  private glow = puffDraw(GLOW_MAX, THREE.AdditiveBlending);
+  private soot = puffDraw(SMOKE_MAX, THREE.NormalBlending);
+  private glowPuffs: BlastPuff[] = [];
+  private smokePuffs: BlastPuff[] = [];
+  private tmp = new THREE.Color();
+
+  constructor() {
+    // Smoke first, glow over it.
+    this.soot.mesh.renderOrder = 1;
+    this.glow.mesh.renderOrder = 2;
+    this.group.add(this.soot.mesh, this.glow.mesh);
+  }
+
+  /** Puts every explosion out (a new battle). */
+  clear() {
+    this.glowPuffs.length = 0;
+    this.smokePuffs.length = 0;
+    this.glow.geo.instanceCount = 0;
+    this.soot.geo.instanceCount = 0;
+  }
+
+  /** Puffs alive now: glowing ones and smoke. */
+  get counts() {
+    return { glow: this.glowPuffs.length, smoke: this.smokePuffs.length };
+  }
+
+  /** One explosion `size` metres across, burning for about `life` seconds. */
+  burst(at: Vec3, size: number, life: number) {
+    const p = new THREE.Vector3(...at);
+    const add = (
+      kind: PuffKind,
+      pos: THREE.Vector3,
+      vel: THREE.Vector3,
+      l: number,
+      from: number,
+      to: number,
+    ) => {
+      const list = kind === 'smoke' ? this.smokePuffs : this.glowPuffs;
+      const max = kind === 'smoke' ? SMOKE_MAX : GLOW_MAX;
+      if (list.length >= max) list.shift();
+      list.push({ kind, pos, vel, age: 0, life: l, from, to, seed: Math.random() });
+    };
+    const zero = () => new THREE.Vector3();
+    add('flash', p.clone(), zero(), life * 0.18, size * 0.7, size * 1.5);
+    // Small booms stay light; big ones throw everything.
+    const n = Math.round(Math.min(26, 6 + size / 5));
+    for (let i = 0; i < n; i++) {
+      const d = randomDir();
+      const off = p.clone().addScaledVector(d, size * rand(0, 0.25));
+      const vel = d.clone().multiplyScalar((size / life) * rand(0.25, 0.8));
+      add('fire', off, vel, life * rand(0.6, 1), size * rand(0.35, 0.55), size * rand(0.9, 1.4));
+    }
+    if (size >= 12) {
+      add('ring', p.clone(), zero(), life * 0.5, size * 0.2, size * 2.6);
+      const sparks = Math.round(Math.min(40, size / 2));
+      for (let i = 0; i < sparks; i++) {
+        const vel = randomDir().multiplyScalar((size / life) * rand(1.2, 2.6));
+        add('spark', p.clone(), vel, life * rand(0.4, 0.9), size * 0.05, size * 0.02);
+      }
+      const smoke = Math.round(Math.min(14, 2 + size / 10));
+      for (let i = 0; i < smoke; i++) {
+        const d = randomDir();
+        const vel = d.clone().multiplyScalar((size / life) * rand(0.08, 0.25));
+        const off = p.clone().addScaledVector(d, size * rand(0.1, 0.4));
+        add('smoke', off, vel, life * rand(2.2, 3.4), size * 0.5, size * rand(1.3, 2));
+      }
+    }
+  }
+
+  update(dt: number) {
+    this.step(this.glowPuffs, dt);
+    this.step(this.smokePuffs, dt);
+    this.write(this.glowPuffs, this.glow);
+    this.write(this.smokePuffs, this.soot);
+  }
+
+  dispose() {
+    for (const d of [this.glow, this.soot]) {
+      d.geo.dispose();
+      (d.mesh.material as THREE.Material).dispose();
+    }
+  }
+
+  private step(list: BlastPuff[], dt: number) {
+    let k = 0;
+    for (const q of list) {
+      q.age += dt;
+      if (q.age >= q.life) continue;
+      // Air-like drag: fast at first, then hanging in place.
+      q.vel.multiplyScalar(Math.exp(-(q.kind === 'spark' ? 1.2 : 2.6) * dt));
+      q.pos.addScaledVector(q.vel, dt);
+      list[k++] = q;
+    }
+    list.length = k;
+  }
+
+  private write(list: BlastPuff[], d: ReturnType<typeof puffDraw>) {
+    const { iPos, iSize, iColor, iAlpha, iShape, iSeed } = d.attrs;
+    const c = this.tmp;
+    list.forEach((q, i) => {
+      const t = q.age / q.life;
+      const ease = 1 - (1 - t) ** 2;
+      let a = 1;
+      if (q.kind === 'flash') {
+        c.copy(HOT);
+        a = 0.8 * (1 - t) ** 2;
+      } else if (q.kind === 'fire') {
+        fireColour(t, c);
+        a = 0.7 * (1 - t) ** 1.2;
+      } else if (q.kind === 'ring') {
+        c.copy(ORANGE).lerp(YELLOW, 0.4);
+        a = (1 - t) ** 2 * 0.9;
+      } else if (q.kind === 'spark') {
+        c.copy(YELLOW);
+        a = 1 - t;
+      } else {
+        c.copy(SOOT);
+        a = 0.8 * Math.sin(Math.PI * Math.min(1, t * 1.4)) * (1 - t);
+      }
+      iPos.setXYZ(i, q.pos.x, q.pos.y, q.pos.z);
+      iSize.setX(i, q.from + (q.to - q.from) * ease);
+      iColor.setXYZ(i, c.r, c.g, c.b);
+      iAlpha.setX(i, a);
+      iShape.setX(i, q.kind === 'ring' ? 1 : 0);
+      iSeed.setX(i, q.seed);
+    });
+    for (const a of Object.values(d.attrs)) a.needsUpdate = true;
+    d.geo.instanceCount = list.length;
+  }
+}

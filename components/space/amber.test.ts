@@ -31,6 +31,12 @@ describe('his amber', () => {
     expect(w.uniforms.uSeed.value).toBe(3);
     expect(w.userData.amber).toBe('space');
   });
+
+  it('draws its stars without the sine hash that streaked on phones', () => {
+    const w = spaceWindow(7, 3);
+    expect(w.fragmentShader).toMatch(/precision highp float/);
+    expect(w.fragmentShader).not.toMatch(/43758/);
+  });
 });
 
 describe('the red-orange ring light', () => {

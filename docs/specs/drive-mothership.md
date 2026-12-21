@@ -59,7 +59,11 @@ each door.
 
 You come in down **the neon tube** (asked 2026-12-21: "show me … the corridor inside the pirate
 ships"): a round dark metal tube 70 m long with a flat deck, red and orange neon circles every 5 m
-pulsing toward the hall, a red line down each side of the deck, always dimly lit red. It opens into
+pulsing toward the hall, a red line down each side of the deck, always dimly lit red. Down the
+middle runs a **moving walkway** like an airport's (asked 2026-12-21: "a speed carpet … so u move
+faster through it … automatic on both directions"): two dark belts with thin red edges and amber
+chevrons sliding along. Keep right: the belt on your right carries you in toward the hall, the other back out, at
+7 m/s on top of your own walk; standing on a belt is enough to ride it. It opens into
 a dark grey round hall (46 m) with a huge sphere floating over a broken ring platform. On the far
 wall stands the **launch portal**: the clockwork gate (as in Space) with stars inside, on a
 platform, the way out to space (a look for now). It starts
@@ -98,8 +102,11 @@ Every room has air you can see: dust drifting slowly up and swaying, and soft sh
 
 - Keys: W/S or up/down walk, A/D or left/right turn, Shift runs; E, Enter or Space act; at the pod
   Q and R change ship.
-- Touch: an arrow pad bottom-left (walk, back, turn); the action button bottom-right appears when
-  something is in reach and says what it does.
+- Touch: a thumb stick, as when flying (asked 2026-12-21: "a rolling thing, not arrows"). Put a
+  thumb down anywhere on the lower left and roll it: up walks, down backs off, sideways turns,
+  pushed all the way runs. A faint ring shows where it sits when idle. The action button
+  bottom-right appears when something is in reach and says what it does.
+- A long press never selects text or opens the phone's Copy menu, here or in flight.
 - A line of what is said (the Commander, the seal, the light) shows near the top.
 
 ## Rules

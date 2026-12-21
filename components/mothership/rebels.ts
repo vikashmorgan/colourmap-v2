@@ -17,7 +17,13 @@ import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { amberGlass } from '@/components/space/amber';
 
-export type RebelKind = 'nomad' | 'hunter' | 'lanternVisor' | 'lanternRim' | 'lanternBall';
+export type RebelKind =
+  | 'nomad'
+  | 'hunter'
+  | 'lanternVisor'
+  | 'lanternRim'
+  | 'lanternBall'
+  | 'robotGlass';
 
 export const REBEL_KINDS: RebelKind[] = [
   'nomad',
@@ -25,6 +31,7 @@ export const REBEL_KINDS: RebelKind[] = [
   'lanternVisor',
   'lanternRim',
   'lanternBall',
+  'robotGlass',
 ];
 
 export const REBEL_NAMES: Record<RebelKind, string> = {
@@ -33,6 +40,7 @@ export const REBEL_NAMES: Record<RebelKind, string> = {
   lanternVisor: 'Lantern (orange visor)',
   lanternRim: 'Lantern (neon rim)',
   lanternBall: 'Lantern (glowing ball)',
+  robotGlass: 'Robot (glass helmet)',
 };
 
 export interface RebelView {
@@ -328,6 +336,68 @@ function lantern(m: Mats, kind: RebelKind): Rig {
   return r;
 }
 
+/**
+ * A preview for him (asked 2026-12-21: "a robot head with antenna", then "this guy with a glass
+ * helmet like the UFO glass … just show it to me"): the Lantern's suit, but a chrome robot head
+ * with two amber eye slits and an antenna with a glowing tip, inside a clear, shiny glass dome.
+ */
+function robotGlass(m: Mats): Rig {
+  const r = lantern(m, 'lanternRim');
+  // Off with the Lantern's helmet: the robot head goes in its place.
+  r.head.clear();
+  const R = 0.3;
+  // A sleek chrome egg of a head, a touch taller than wide.
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 32, 24), m.gear);
+  head.scale.set(1, 1.12, 1.02);
+  r.head.add(head);
+  // Nothing else on it but one thin amber line across the face (his play-test: "head details
+  // unnecessary").
+  const line = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.006, 6, 40, Math.PI * 0.5), m.glow);
+  line.rotation.set(Math.PI / 2, 0, Math.PI * 0.25);
+  line.position.y = 0.015;
+  r.head.add(line);
+  // The antenna: a thin rod up through the dome's top, a glowing bead at its tip.
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.32, 6), m.gear);
+  rod.position.set(0.06, 0.3, 0);
+  r.head.add(rod);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), m.glow);
+  tip.position.set(0.06, 0.47, 0);
+  tip.userData.antenna = true;
+  r.head.add(tip);
+  const tipGlow = glowSprite(ORANGE, 0.5, 0.8);
+  tipGlow.position.copy(tip.position);
+  r.head.add(tipGlow);
+  // The glass dome, clear and shiny like the UFO saucer's.
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(R, 32, 20),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0,
+      roughness: 0.04,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      transparent: true,
+      opacity: 0.12,
+      envMap: m.gear.envMap,
+      envMapIntensity: 3,
+      depthWrite: false,
+    }),
+  );
+  dome.position.y = 0.04;
+  dome.renderOrder = 2;
+  dome.userData.glassDome = true;
+  r.head.add(dome);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(R * 0.85, 0.035, 8, 28), m.gear);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = -R * 0.55;
+  r.head.add(collar);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 0.86, 0.008, 6, 40), m.glow);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -R * 0.5;
+  r.head.add(ring);
+  return r;
+}
+
 /** Builds one Rebel. A guard (`guard`) holds its lance (or stands) still and proud. */
 export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): RebelView {
   const m = mats(env);
@@ -338,6 +408,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
     r = n.rig;
     pole = n.lance;
   } else if (kind === 'hunter') r = hunter(m);
+  else if (kind === 'robotGlass') r = robotGlass(m);
   else r = lantern(m, kind);
   const group = new THREE.Group();
   group.add(r.root);

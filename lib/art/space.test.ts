@@ -27,6 +27,7 @@ import {
   EMBER_KINDS,
   eventNote,
   faceOf,
+  formWing,
   forwardOf,
   GATE_MARS,
   GATE_SPACE,
@@ -104,6 +105,7 @@ import {
   WARP_COOL,
   WARP_OUT,
   WEAPONS,
+  WING_COOL,
   WORLD,
   weaponName,
   wingSlot,
@@ -188,9 +190,12 @@ describe('a new battle', () => {
     expect(b.crafts.filter((c) => c.side === 'ember' && !c.player && c.wing < 0)).toHaveLength(
       ALLIES,
     );
-    // The squadron waits in the carrier until called.
+    // The squadron flies with you from the start, formed up in its V round you.
     expect(b.crafts.filter((c) => c.wing >= 0)).toHaveLength(SQUAD);
-    expect(b.crafts.filter((c) => c.wing >= 0).every((c) => !c.alive)).toBe(true);
+    for (const w of b.crafts.filter((c) => c.wing >= 0)) {
+      expect(w.alive).toBe(true);
+      expect(dist(w.pos, wingSlot(b, w.wing))).toBeLessThan(1);
+    }
     expect(b.crafts.filter((c) => c.kind === 'gunship')).toHaveLength(GUNSHIPS);
     expect(b.crafts.filter((c) => c.kind === 'sputnik')).toHaveLength(SPUTNIKS);
     expect(new Set(b.crafts.filter((c) => c.side === 'ember').map((c) => c.kind)).size).toBe(6);
@@ -494,6 +499,8 @@ describe('the other pilots', () => {
   it('chase the nearest enemy, at most three of them on you', () => {
     const b = newBattle();
     const you = playerOf(b);
+    // Your squadron away, so you are the nearest Rebel.
+    for (const w of b.crafts.filter((c) => c.wing >= 0)) w.alive = false;
     for (const c of b.crafts) {
       if (c.side === 'raider') {
         c.target = null;
@@ -1476,29 +1483,35 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
     expect(n).toBe(2);
   });
 
-  it('calls the squadron: three fly ahead of you in a V; again only once they are gone', () => {
+  it('flies your squadron with you: three ahead in a V, a fresh one 20 s after the last falls', () => {
     const b = clear();
     const wings = b.crafts.filter((c) => c.wing >= 0);
     // Fly off across the field, clear of the motherships.
     playerOf(b).yaw = Math.PI / 2;
-    expect(callWing(b)).toBe(true);
-    expect(b.events.some((e) => e.type === 'wing' && e.count === SQUAD)).toBe(true);
+    formWing(b);
     expect(wings.every((c) => c.alive)).toBe(true);
+    // Already flying: no second squadron.
     expect(callWing(b)).toBe(false);
-    // Fly a while: they settle into their slots ahead of you.
+    // Fly a while: they hold their slots ahead of you.
     for (let i = 0; i < 60 * 40; i++) step(b, IDLE_PAD, 1 / 30);
     for (const w of wings) {
       expect(dist(w.pos, wingSlot(b, w.wing))).toBeLessThan(30);
       const f = forwardOf(playerOf(b).yaw, 0);
       expect(dot(sub(w.pos, playerOf(b).pos), f)).toBeGreaterThan(15);
     }
-    // All down: the call cools, then works again.
+    // All down: a fresh squadron launches to you once the wait is over, by itself.
     for (const w of wings) damage(b, w, 999);
-    expect(b.wingCool).toBe(60);
+    expect(b.wingCool).toBe(WING_COOL);
+    expect(WING_COOL).toBe(20);
     expect(callWing(b)).toBe(false);
     for (const w of wings) expect(w.respawn).toBe(Number.POSITIVE_INFINITY);
-    b.wingCool = 0;
-    expect(callWing(b)).toBe(true);
+    let launched = 0;
+    for (let i = 0; i < 30 * (WING_COOL + 1); i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      launched += b.events.filter((e) => e.type === 'wing' && e.count === SQUAD).length;
+    }
+    expect(wings.every((c) => c.alive)).toBe(true);
+    expect(launched).toBe(1);
   });
 });
 

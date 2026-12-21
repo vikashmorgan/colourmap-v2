@@ -574,10 +574,11 @@ a red-orange half ring ("I want that kind of red light inside the mothership").
   of the middle deck with red-orange neon trailing edges and tip lamps, fins on them and small
   canards forward.
 - **The Orbit ship** (he confirmed: make the emblem's ring into a really big spaceship with wings
-  and panels): a new carrier design. A huge white ring stands across your path, clad in panels
-  with a band of lit windows. A glowing amber sun is held in its heart by four spokes, and a tilted
+  and panels): a new carrier design. A huge ring of deep dark metal stands across your path, clad
+  in panels with a band of lit windows. A glowing amber sun floats free in its heart, and a tilted
   Saturn band of deck sweeps through it with lamps and a neon rim. Swept wings reach from its
-  sides, fins stand top and bottom, and four engines burn at its back.
+  sides and fins stand top and bottom. His play-test (2026-12-21: "a more deep dark metallic
+  colour and no the cross and 4 turrets") took off the four spokes and the four engines.
 - **The emblem in neon.** Our own Rebel emblem (ring, small sun, tilted orbit, four-point star;
   never a copy of his picture) is drawn in neon tubes. Its star stands out beyond the ring and
   never touches it. It glows on the Ring-drive's swoops, over the hangar door (with no ring of
@@ -625,6 +626,38 @@ Asked: play it with no internet ("yes do without internet first"). Code: `app/sp
   flight mode. With a network the page is fetched fresh, so updates still arrive.
 - **The rest of the site** never goes through this worker; links out of the game (Drive) still
   need the internet.
+
+## Round 14: phone speed (built 2026-12-21)
+
+Item 2 of the improvement plan: smoother play on Android (rules lib/art/space-quality.ts).
+
+- **Phones draw lighter.** On a touch screen the game draws with no antialiasing and no kept
+  frame, at sharpness (pixel ratio) 1. Other screens start at up to 1.5.
+- **Sharpness follows the frame rate.** The game counts frames each second. Below 45 frames a
+  second for two seconds in a row, it draws a step less sharp (1.5, 1.25, 1, 0.85, 0.7). Above 57
+  for five seconds in a row, it climbs a step back, never above where it started. A long pause,
+  such as a hidden tab, does not count.
+
+## Round 15: play-test fixes (built 2026-12-21, from his phone play)
+
+- **Your squadron flies with you** ("our ship is always with a team of ships around"): every
+  wingman starts in formation on you, at your heading and speed, and when the call cools down
+  (20 s) the squadron launches again on its own. The call is no longer a button.
+- **A calm screen** ("too much info … less stuff on screen"): along the top only your hull and
+  "N down". The rarely used pills (Drive, Design, Sound, View, Lock) sit in one Menu pill. The
+  carrier and mothership percentages, Call wing, Next target and the PIRATES / HOSTILE tags are
+  gone; the gun rings are small, with the gun's name under them.
+- **The aim in red** ("all in red or light dégradé"): the lock reticle, its diamond, the target's
+  name, its life bar (red into light red) and range are all red to light red.
+- **Going down is a clean shot**: while you fall, every button and line is hidden.
+- **Real explosions** (also when you hit others): a fireball of many lumpy puffs (flash, fire,
+  a shock ring, sparks, then smoke that lingers), bigger for bigger ships; yours shakes the screen.
+- **The big hangar windows** no longer flicker with thin grey lines on phones (the star glass is
+  worked out at full precision).
+- **Hangar**: the darker floor everywhere, and three round stairs with neon edges on each ship's
+  landing circle.
+- **The glass-helmet robot** (preview only, a choice in the character list, not in the game): a
+  plain chrome egg head with one amber line and an antenna, under a clear glass dome.
 
 ## Still to come (round 5 plan)
 

@@ -53,7 +53,9 @@ export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
 const RED = '#e0442a';
 const GOLD = '#C4A060';
-const CREAM = '#F5ECDC';
+/** The aim's light red: the reticle and its marks run from RED to this (asked 2026-12-21: "all in
+ * red or light dégradé"). */
+const LIGHT_RED = '#ff9a80';
 /** Within this many metres of a mission target the ship's reticle closes round it. */
 const GOAL_NEAR = 700;
 const serif = 'var(--font-serif), Georgia, serif';
@@ -227,6 +229,7 @@ export default function SpaceFlight() {
   /** The design space: open or not, the category shown, and the design. */
   const [designing, setDesigning] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+  const [menu, setMenu] = useState(false);
   /** Turns the game's sound on or off, kept on this device (key M). */
   const toggleSound = () => {
     const s = sceneRef.current;
@@ -555,6 +558,8 @@ export default function SpaceFlight() {
   });
 
   const message = verdict(status, Math.max(0, downs - 1));
+  // You are going down (or down): the screen is the fall, no buttons.
+  const downed = status.hp <= 0 || status.phase === 'down';
   const hpN = Math.max(0, status.hp / PLAYER_HP);
   const pill = {
     border: `1px solid ${ink}0.35)`,
@@ -577,9 +582,13 @@ export default function SpaceFlight() {
         overflow: 'hidden',
         touchAction: 'none',
         userSelect: 'none',
+        WebkitUserSelect: 'none',
+        WebkitTouchCallout: 'none',
         // Over the site's own bars and its round + button: the game has the whole screen.
         zIndex: 1300,
       }}
+      // A long press never opens the phone's Copy / Select all menu over the controls.
+      onContextMenu={(e) => e.preventDefault()}
     >
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
       {failed && (
@@ -588,403 +597,408 @@ export default function SpaceFlight() {
         </p>
       )}
 
-      {/* The thumb stick: the left of the screen. */}
-      {!designing && (
+      {/* Everything you steer and read by, hidden while you go down so the fall is a clean shot
+          (asked 2026-12-21: "when it explodes … you don't need the buttons"). */}
+      <div data-testid="hud" style={{ display: downed ? 'none' : 'contents' }}>
+        {/* The thumb stick: the left of the screen. */}
+        {!designing && (
+          <div
+            data-testid="stick-zone"
+            onPointerDown={stickDown}
+            onPointerMove={stickMove}
+            onPointerUp={stickUp}
+            onPointerCancel={stickUp}
+            style={{ position: 'absolute', left: 0, top: 64, bottom: 0, width: '58%' }}
+          />
+        )}
+        {stick && (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: stick.x - STICK_REACH,
+              top: stick.y - STICK_REACH,
+              width: STICK_REACH * 2,
+              height: STICK_REACH * 2,
+              borderRadius: '50%',
+              border: `1px solid ${ink}0.3)`,
+              pointerEvents: 'none',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                left: STICK_REACH - 20 + stick.dx,
+                top: STICK_REACH - 20 + stick.dy,
+                width: 40,
+                height: 40,
+                borderRadius: '50%',
+                background: `${ink}0.25)`,
+              }}
+            />
+          </div>
+        )}
+
+        {note && <Note key={note.n} text={note.text} tone={note.tone} onDone={clearNote} />}
+
+        {/* The lock marker over the locked pirate (moved by the scene each frame). */}
         <div
-          data-testid="stick-zone"
-          onPointerDown={stickDown}
-          onPointerMove={stickMove}
-          onPointerUp={stickUp}
-          onPointerCancel={stickUp}
-          style={{ position: 'absolute', left: 0, top: 64, bottom: 0, width: '58%' }}
-        />
-      )}
-      {stick && (
-        <div
-          aria-hidden
+          ref={markRef}
+          data-testid="lock-mark"
           style={{
             position: 'absolute',
-            left: stick.x - STICK_REACH,
-            top: stick.y - STICK_REACH,
-            width: STICK_REACH * 2,
-            height: STICK_REACH * 2,
-            borderRadius: '50%',
-            border: `1px solid ${ink}0.3)`,
+            left: 0,
+            top: 0,
+            display: 'none',
             pointerEvents: 'none',
+            willChange: 'transform',
           }}
         >
+          <IntelReticle size={124} color={LIGHT_RED} lockKey={mark.id} />
           <div
             style={{
               position: 'absolute',
-              left: STICK_REACH - 20 + stick.dx,
-              top: STICK_REACH - 20 + stick.dy,
-              width: 40,
-              height: 40,
-              borderRadius: '50%',
-              background: `${ink}0.25)`,
+              left: -18,
+              top: -18,
+              width: 36,
+              height: 36,
+              border: `2px solid ${RED}`,
+              transform: 'rotate(45deg)',
+              boxShadow: `0 0 8px ${RED}, inset 0 0 10px ${LIGHT_RED}66`,
             }}
           />
-        </div>
-      )}
-
-      {note && <Note key={note.n} text={note.text} tone={note.tone} onDone={clearNote} />}
-
-      {/* The lock marker over the locked pirate (moved by the scene each frame). */}
-      <div
-        ref={markRef}
-        data-testid="lock-mark"
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          display: 'none',
-          pointerEvents: 'none',
-          willChange: 'transform',
-        }}
-      >
-        <IntelReticle size={124} color={CREAM} lockKey={mark.id} />
-        <div
-          style={{
-            position: 'absolute',
-            left: -18,
-            top: -18,
-            width: 36,
-            height: 36,
-            border: `2px solid ${RED}`,
-            transform: 'rotate(45deg)',
-            boxShadow: `0 0 8px ${RED}`,
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            left: -60,
-            width: 120,
-            bottom: 34,
-            textAlign: 'center',
-            lineHeight: 1.2,
-            textShadow: '0 1px 3px rgba(11,9,7,0.9)',
-          }}
-        >
-          <div style={{ fontSize: 12, letterSpacing: 2, color: RED, fontWeight: 700 }}>PIRATES</div>
-          <div style={{ fontSize: 14 }}>{mark.name}</div>
-          <div style={{ fontSize: 12, color: RED, fontWeight: 700 }}>HOSTILE</div>
-        </div>
-        <div style={{ position: 'absolute', left: -40, width: 80, top: 30, textAlign: 'center' }}>
-          <div
-            style={{
-              height: 4,
-              background: `${ink}0.2)`,
-              borderRadius: 2,
-              overflow: 'hidden',
-            }}
-          >
-            <div style={{ width: `${mark.hull * 100}%`, height: '100%', background: RED }} />
-          </div>
-          <div style={{ fontSize: 12, marginTop: 4 }}>{mark.range} m</div>
-        </div>
-      </div>
-
-      {/* The panel along the top. */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 'calc(12px + env(safe-area-inset-top))',
-          left: 12,
-          right: 12,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          fontSize: 14,
-        }}
-      >
-        <Link
-          href={DRIVE_HREF}
-          style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
-        >
-          Drive
-        </Link>
-        <button
-          type="button"
-          aria-pressed={designing}
-          onClick={() => openDesign(!designing)}
-          style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
-        >
-          {designing ? 'Fly' : 'Design'}
-        </button>
-        <button
-          type="button"
-          aria-pressed={soundOn}
-          onClick={toggleSound}
-          style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
-        >
-          {soundOn ? 'Sound on' : 'Sound off'}
-        </button>
-        <div style={{ display: 'grid', gap: 4, minWidth: 96 }}>
-          <span style={{ fontSize: 12, color: `${ink}0.7)` }}>Hull {status.hp}</span>
-          <div style={{ height: 4, background: `${ink}0.15)`, borderRadius: 2 }}>
-            <div
-              data-testid="hull"
-              style={{
-                width: `${hpN * 100}%`,
-                height: '100%',
-                borderRadius: 2,
-                background: hpN > 0.3 ? '#C4A060' : RED,
-              }}
-            />
-          </div>
-          <Parts parts={status.parts} docked={status.docked} />
-        </div>
-        <span style={{ marginLeft: 'auto', fontSize: 13 }}>
-          Pirates downed <strong style={{ fontSize: 16 }}>{status.kills}</strong>
-        </span>
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          top: 'calc(56px + env(safe-area-inset-top))',
-          left: 12,
-          right: 12,
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: 12,
-          color: `${ink}0.6)`,
-          pointerEvents: 'none',
-        }}
-      >
-        <span>Ember carrier {Math.round(status.ember * 100)}%</span>
-        <span>Pirate mothership {Math.round(status.raider * 100)}%</span>
-      </div>
-      <div
-        data-testid="stage-line"
-        style={{
-          position: 'absolute',
-          top: 'calc(76px + env(safe-area-inset-top))',
-          left: 12,
-          fontSize: 12,
-          color: GOLD,
-          pointerEvents: 'none',
-        }}
-      >
-        {stageLine(status)}
-        {status.overcharge > 0 && (
-          <span data-testid="overcharge" style={{ marginLeft: 12, color: '#ff9a50' }}>
-            Overcharged {status.overcharge} s
-          </span>
-        )}
-      </div>
-      {status.heat > 0.02 && (
-        <div
-          data-testid="heat"
-          style={{
-            position: 'absolute',
-            top: 'calc(76px + env(safe-area-inset-top))',
-            right: 12,
-            width: 112,
-            display: 'grid',
-            gap: 4,
-            fontSize: 12,
-            color: status.heat > 0.7 ? RED : '#ff9a50',
-            pointerEvents: 'none',
-            textAlign: 'right',
-          }}
-        >
-          <span>Supernova heat</span>
-          <div style={{ height: 4, background: `${ink}0.15)`, borderRadius: 2 }}>
-            <div
-              style={{
-                width: `${Math.min(1, status.heat) * 100}%`,
-                height: '100%',
-                borderRadius: 2,
-                background: status.heat > 0.7 ? RED : '#ff9a50',
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {status.view === 'cockpit' && !designing && !message && (
-        <Cockpit
-          speed={status.speed}
-          hull={
-            status.hp /
-            Math.max(1, PLAYER_HP * traitsOf(design.ship === 'garage' ? 'manta' : design.ship).hull)
-          }
-          jammed={status.jammed}
-        />
-      )}
-
-      {radio && !designing && <Radio key={radio.n} line={radio} onDone={nextRadio} />}
-
-      {/* The mission's target: a gold ring over it, or on the screen's edge toward it. */}
-      <div
-        ref={goalRef}
-        data-testid="goal-mark"
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          display: 'none',
-          pointerEvents: 'none',
-          willChange: 'transform',
-        }}
-      >
-        {goal.near && <IntelReticle size={150} color={GOLD} lockKey={goal.name} />}
-        <div
-          style={{
-            position: 'absolute',
-            left: -14,
-            top: -14,
-            width: 28,
-            height: 28,
-            borderRadius: 999,
-            border: `2px solid ${GOLD}`,
-            boxShadow: `0 0 8px ${GOLD}`,
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            top: 18,
-            left: -80,
-            width: 160,
-            textAlign: 'center',
-            fontSize: 12,
-            color: GOLD,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {goal.name} {goal.range} m
-        </div>
-      </div>
-
-      {!touch && !message && !designing && (
-        <p
-          style={{
-            position: 'absolute',
-            bottom: 12,
-            width: '100%',
-            textAlign: 'center',
-            fontSize: 12,
-            color: `${ink}0.55)`,
-            margin: 0,
-            pointerEvents: 'none',
-          }}
-        >
-          Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive) ·
-          L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X its
-          choice · C squadron · V view · E design
-        </p>
-      )}
-
-      {!designing && (
-        <>
-          {/* Fire, Boost and Lock, bottom right for the thumb. */}
           <div
             style={{
               position: 'absolute',
-              right: 16,
-              bottom: 'calc(28px + env(safe-area-inset-bottom))',
-              display: 'grid',
-              justifyItems: 'end',
-              gap: 12,
+              left: -60,
+              width: 120,
+              bottom: 34,
+              textAlign: 'center',
+              lineHeight: 1.2,
+              textShadow: '0 1px 3px rgba(11,9,7,0.9)',
             }}
           >
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                onClick={() => sceneRef.current?.nextView()}
-                aria-label={`View: ${status.view}`}
-                style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
-              >
-                {status.view === 'chase' ? 'Chase' : status.view === 'far' ? 'Far' : 'Cockpit'}
-              </button>
-              <button
-                type="button"
-                onClick={() => sceneRef.current?.callWing()}
-                disabled={status.wing > 0 || status.wingCool > 0}
-                style={{
-                  ...pill,
-                  padding: '6px 12px',
-                  fontSize: 13,
-                  opacity: status.wing > 0 || status.wingCool > 0 ? 0.55 : 1,
-                }}
-              >
-                {status.wing > 0
-                  ? `Wing ${status.wing}`
-                  : status.wingCool > 0
-                    ? `Wing ${status.wingCool}s`
-                    : 'Call wing'}
-              </button>
-              <button
-                type="button"
-                aria-pressed={status.lockOn}
-                onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
-                style={{
-                  ...pill,
-                  padding: '6px 14px',
-                  fontSize: 13,
-                  borderColor: status.lockOn ? RED : `${ink}0.35)`,
-                }}
-              >
-                {status.lockOn ? 'Lock on' : 'Lock off'}
-              </button>
-            </div>
-            {status.lockOn && (
-              <button
-                type="button"
-                onClick={() => sceneRef.current?.nextLock()}
-                style={{ ...pill, padding: '6px 14px', fontSize: 13 }}
-              >
-                Next target
-              </button>
-            )}
-            <WeaponRings
-              weapon={status.weapon}
-              mods={status.mods}
-              onPick={(id) => sceneRef.current?.setWeapon(id)}
-              onMod={() => {
-                const s = sceneRef.current;
-                if (!s) return;
-                s.nextMod();
-                saveMods(s.battle.mods);
+            <div style={{ fontSize: 12, letterSpacing: 2, color: LIGHT_RED }}>{mark.name}</div>
+          </div>
+          <div style={{ position: 'absolute', left: -40, width: 80, top: 30, textAlign: 'center' }}>
+            <div
+              style={{
+                height: 4,
+                background: 'rgba(224,68,42,0.2)',
+                borderRadius: 2,
+                overflow: 'hidden',
               }}
-            />
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-              <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={roll}
-                  style={{ ...pill, width: 56, height: 56, fontSize: 13 }}
-                >
-                  Roll
-                </button>
-                <button
-                  type="button"
-                  {...holdProps('boost')}
-                  style={{ ...pill, width: 64, height: 64, fontSize: 13 }}
-                >
-                  Boost
-                </button>
-              </div>
-              <button
-                type="button"
-                {...holdProps('fire')}
+            >
+              <div
                 style={{
-                  ...pill,
-                  width: 88,
-                  height: 88,
-                  fontSize: 16,
-                  borderColor: 'rgba(224,68,42,0.7)',
-                  background: 'rgba(90,30,16,0.55)',
+                  width: `${mark.hull * 100}%`,
+                  height: '100%',
+                  background: `linear-gradient(90deg, ${RED}, ${LIGHT_RED})`,
                 }}
-              >
-                Fire
-              </button>
+              />
+            </div>
+            <div style={{ fontSize: 12, marginTop: 4, color: LIGHT_RED }}>{mark.range} m</div>
+          </div>
+        </div>
+
+        {/* The panel along the top. */}
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(12px + env(safe-area-inset-top))',
+            left: 12,
+            right: 12,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            fontSize: 14,
+          }}
+        >
+          {designing ? (
+            <button
+              type="button"
+              aria-pressed
+              onClick={() => openDesign(false)}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              Fly
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-expanded={menu}
+              onClick={() => setMenu((m) => !m)}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              Menu
+            </button>
+          )}
+          <div style={{ display: 'grid', gap: 4, minWidth: 96 }}>
+            <span style={{ fontSize: 12, color: `${ink}0.7)` }}>Hull {status.hp}</span>
+            <div style={{ height: 4, background: `${ink}0.15)`, borderRadius: 2 }}>
+              <div
+                data-testid="hull"
+                style={{
+                  width: `${hpN * 100}%`,
+                  height: '100%',
+                  borderRadius: 2,
+                  background: hpN > 0.3 ? '#C4A060' : RED,
+                }}
+              />
+            </div>
+            <Parts parts={status.parts} docked={status.docked} />
+          </div>
+          <span data-testid="kills" style={{ marginLeft: 'auto', fontSize: 13 }}>
+            <strong style={{ fontSize: 16 }}>{status.kills}</strong> down
+          </span>
+        </div>
+        {menu && !designing && (
+          <fieldset
+            aria-label="Menu"
+            style={{
+              position: 'absolute',
+              top: 'calc(56px + env(safe-area-inset-top))',
+              left: 12,
+              display: 'grid',
+              gap: 8,
+              padding: 12,
+              margin: 0,
+              minWidth: 0,
+              borderRadius: 16,
+              border: `1px solid ${ink}0.25)`,
+              background: 'rgba(11,9,7,0.85)',
+              zIndex: 2,
+            }}
+          >
+            <Link
+              href={DRIVE_HREF}
+              style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
+            >
+              Drive
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setMenu(false);
+                openDesign(true);
+              }}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              Design
+            </button>
+            <button
+              type="button"
+              aria-pressed={soundOn}
+              onClick={toggleSound}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              {soundOn ? 'Sound on' : 'Sound off'}
+            </button>
+            <button
+              type="button"
+              onClick={() => sceneRef.current?.nextView()}
+              aria-label={`View: ${status.view}`}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              View: {status.view === 'chase' ? 'Chase' : status.view === 'far' ? 'Far' : 'Cockpit'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={status.lockOn}
+              onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              {status.lockOn ? 'Lock on' : 'Lock off'}
+            </button>
+          </fieldset>
+        )}
+        <div
+          data-testid="stage-line"
+          style={{
+            position: 'absolute',
+            top: 'calc(60px + env(safe-area-inset-top))',
+            left: 12,
+            fontSize: 12,
+            color: GOLD,
+            pointerEvents: 'none',
+          }}
+        >
+          {stageLine(status)}
+          {status.overcharge > 0 && (
+            <span data-testid="overcharge" style={{ marginLeft: 12, color: '#ff9a50' }}>
+              Overcharged {status.overcharge} s
+            </span>
+          )}
+        </div>
+        {status.heat > 0.02 && (
+          <div
+            data-testid="heat"
+            style={{
+              position: 'absolute',
+              top: 'calc(76px + env(safe-area-inset-top))',
+              right: 12,
+              width: 112,
+              display: 'grid',
+              gap: 4,
+              fontSize: 12,
+              color: status.heat > 0.7 ? RED : '#ff9a50',
+              pointerEvents: 'none',
+              textAlign: 'right',
+            }}
+          >
+            <span>Supernova heat</span>
+            <div style={{ height: 4, background: `${ink}0.15)`, borderRadius: 2 }}>
+              <div
+                style={{
+                  width: `${Math.min(1, status.heat) * 100}%`,
+                  height: '100%',
+                  borderRadius: 2,
+                  background: status.heat > 0.7 ? RED : '#ff9a50',
+                }}
+              />
             </div>
           </div>
-        </>
-      )}
+        )}
+
+        {status.view === 'cockpit' && !designing && !message && (
+          <Cockpit
+            speed={status.speed}
+            hull={
+              status.hp /
+              Math.max(
+                1,
+                PLAYER_HP * traitsOf(design.ship === 'garage' ? 'manta' : design.ship).hull,
+              )
+            }
+            jammed={status.jammed}
+          />
+        )}
+
+        {radio && !designing && <Radio key={radio.n} line={radio} onDone={nextRadio} />}
+
+        {/* The mission's target: a gold ring over it, or on the screen's edge toward it. */}
+        <div
+          ref={goalRef}
+          data-testid="goal-mark"
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            display: 'none',
+            pointerEvents: 'none',
+            willChange: 'transform',
+          }}
+        >
+          {goal.near && <IntelReticle size={150} color={GOLD} lockKey={goal.name} />}
+          <div
+            style={{
+              position: 'absolute',
+              left: -14,
+              top: -14,
+              width: 28,
+              height: 28,
+              borderRadius: 999,
+              border: `2px solid ${GOLD}`,
+              boxShadow: `0 0 8px ${GOLD}`,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              top: 18,
+              left: -80,
+              width: 160,
+              textAlign: 'center',
+              fontSize: 12,
+              color: GOLD,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {goal.name} {goal.range} m
+          </div>
+        </div>
+
+        {!touch && !message && !designing && (
+          <p
+            style={{
+              position: 'absolute',
+              bottom: 12,
+              width: '100%',
+              textAlign: 'center',
+              fontSize: 12,
+              color: `${ink}0.55)`,
+              margin: 0,
+              pointerEvents: 'none',
+            }}
+          >
+            Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive)
+            · L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X
+            its choice · C squadron · V view · E design
+          </p>
+        )}
+
+        {!designing && (
+          <>
+            {/* Fire, Boost and Lock, bottom right for the thumb. */}
+            <div
+              style={{
+                position: 'absolute',
+                right: 16,
+                bottom: 'calc(28px + env(safe-area-inset-bottom))',
+                display: 'grid',
+                justifyItems: 'end',
+                gap: 12,
+              }}
+            >
+              <WeaponRings
+                compact
+                size={36}
+                weapon={status.weapon}
+                mods={status.mods}
+                onPick={(id) => sceneRef.current?.setWeapon(id)}
+                onMod={() => {
+                  const s = sceneRef.current;
+                  if (!s) return;
+                  s.nextMod();
+                  saveMods(s.battle.mods);
+                }}
+              />
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+                <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={roll}
+                    style={{ ...pill, width: 56, height: 56, fontSize: 13 }}
+                  >
+                    Roll
+                  </button>
+                  <button
+                    type="button"
+                    {...holdProps('boost')}
+                    style={{ ...pill, width: 64, height: 64, fontSize: 13 }}
+                  >
+                    Boost
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  {...holdProps('fire')}
+                  style={{
+                    ...pill,
+                    width: 88,
+                    height: 88,
+                    fontSize: 16,
+                    borderColor: 'rgba(224,68,42,0.7)',
+                    background: 'rgba(90,30,16,0.55)',
+                  }}
+                >
+                  Fire
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
 
       {message && !designing && (
         <div
@@ -1220,7 +1234,7 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
         position: 'absolute',
         bottom: 'calc(64px + env(safe-area-inset-bottom))',
         left: 12,
-        maxWidth: 'min(260px, 46vw)',
+        maxWidth: 'min(220px, 40vw)',
         display: 'flex',
         gap: 8,
         alignItems: 'flex-start',

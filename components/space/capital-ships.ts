@@ -1578,30 +1578,35 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
 
 /* ── The Orbit ship ────────────────────────────────────────── */
 
+/** The Orbit ship's deep dark metal: hull and panels. */
+export const ORBIT_METAL = { hull: 0x2b2d33, panel: 0x1c1d22 } as const;
+
 /**
  * The Orbit ship: the Rebel emblem grown into a great ship (asked 2026-12-21: make that ring "a
  * really big" spaceship, "it's a ring … more like wings and fins, to give it like cool"). A huge
- * white ring stands across your path, clad in panels with a band of lit windows, a glowing amber
- * sun held in its heart by four spokes, and a tilted Saturn band of deck sweeping through it with
- * lamps round its rim. Swept wings with red-orange neon edges reach out from its sides, fins stand
- * top and bottom, and four engines burn at its back.
+ * ring stands across your path, clad in panels with a band of lit windows, a glowing amber
+ * sun floating free in its heart, and a tilted Saturn band of deck sweeping through it with lamps
+ * round its rim. Swept wings with red-orange neon edges reach out from its sides and fins stand top
+ * and bottom. After his play-test it is deep dark metal, with no cross of spokes and no engines.
  */
+
 function orbitShip(env: THREE.Texture | null): CapitalView {
   const H = HULL_HALF;
   const k = {
     ...kit('ember', env, 0xd8d2c8),
+    // Deep dark metal (his play-test, 2026-12-21: "a more deep dark metallic colour").
     hull: new THREE.MeshStandardMaterial({
-      color: 0xeef0f4,
-      metalness: 0.15,
-      roughness: 0.3,
-      emissive: 0x4a4e58,
+      color: ORBIT_METAL.hull,
+      metalness: 0.9,
+      roughness: 0.32,
+      emissive: 0x0b0c0f,
       envMap: env,
     }),
     panel: new THREE.MeshStandardMaterial({
-      color: 0xc8c6c2,
-      metalness: 0.3,
-      roughness: 0.45,
-      emissive: 0x2a2c30,
+      color: ORBIT_METAL.panel,
+      metalness: 0.85,
+      roughness: 0.42,
+      emissive: 0x08090b,
       envMap: env,
     }),
   };
@@ -1609,7 +1614,6 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
     color: new THREE.Color(RING_RED.body).multiplyScalar(1.8),
     toneMapped: false,
   });
-  const fire = fireById(SIDE_FIRE.ember);
   const plumes: Plume[] = [];
   const g = new THREE.Group();
   const R = 0.62 * H;
@@ -1661,7 +1665,7 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
   }
   lit.userData.windows = WINDOWS;
   g.add(lit);
-  // The sun in its heart, on four spokes.
+  // The sun floating free in its heart (no cross of spokes: his play-test).
   const sun = new THREE.Mesh(
     new THREE.SphereGeometry(0.15 * H, 48, 32),
     new THREE.MeshBasicMaterial({
@@ -1673,14 +1677,6 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
   g.add(sun);
   const sunGlow = glowSprite(AMBER.body, 0.9 * H, 0.55);
   g.add(sunGlow);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.02 * H, R - 0.15 * H, 0.03 * H), k.panel);
-    const mid = (R + 0.15 * H) / 2;
-    spoke.position.set(Math.cos(a) * mid, Math.sin(a) * mid, 0);
-    spoke.rotation.z = a - Math.PI / 2;
-    g.add(spoke);
-  }
   // The Saturn band: a flat ring of deck, tilted, sweeping through the great ring.
   const band = new THREE.Group();
   band.rotation.set(Math.PI / 2 - 0.35, 0, -0.45);
@@ -1773,20 +1769,6 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
     const fin = new THREE.Mesh(geo, k.hull);
     fin.userData.fin = sy;
     g.add(fin);
-  }
-  // Four engines at its back, between the spokes' roots.
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
-    const e = engine(k, fire, 0.07 * H, 30 + i, plumes);
-    e.position.set(Math.cos(a) * R, Math.sin(a) * R, -tube - 0.06 * H);
-    const pod = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.075 * H, 0.08 * H, 0.16 * H, 20),
-      k.panel,
-    );
-    pod.rotation.x = Math.PI / 2;
-    pod.position.set(Math.cos(a) * R, Math.sin(a) * R, -tube + 0.02 * H);
-    g.add(pod);
-    g.add(e);
   }
   const v = view(g, plumes);
   return {
