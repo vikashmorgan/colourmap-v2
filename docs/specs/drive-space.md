@@ -477,6 +477,39 @@ Sputniks, like bigger ones, some with a bit of wings … a Sputnik with parenth�
   - A big Sputnik has 64 hull, speed 46, one heavier red shot (7) every 1.5 s, a 5.5 m hit radius
     and a bigger blast. The Sputnik-only choice brings six of them, the gunship-only choice none.
 
+## Mars: the gigafactories and the dome city (built 2026-12-21)
+
+Asked: "on Mars, you need to build those gigafactories … the shape of the factories that were in
+the city app … super big towers … towers in the dust", "big tubes and pipelines … that industrial
+kind of Warhammer feel … factories with smoke, those atomic factories", "pass through them with the
+ship, or the big bridges on top so you can pass through and below", and "domes that have light
+inside them … connect to bigger domes with bubbles … in the air … tubes going around, connecting
+roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/space/mars-city.ts`.
+
+- **The works** (east of the dish fields): two halls in the City app's shapes (a sawtooth works
+  with lit glass in each tooth, a foundry with three chimneys and a lit pour door) stand either side
+  of an **arch**: a 90 m wide, 120 m high gap under a solid deck, lit by lamps marching through, to
+  fly through along x. An assembly hall under a ribbed vault and a kiln works with glowing mouths
+  sit beyond.
+- **Atomic plants**: three cooling towers (210 to 240 m), steam rising and spreading from their
+  lips; smoke from the chimneys and kilns.
+- **Pipelines**: big pipes on trestle legs, flanged every 30 m, low from the foundry to the cooling
+  towers and high (120 to 200 m) out to the towers.
+- **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
+  Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top, dust hanging low
+  among them.
+- **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
+  between the pillars, or over), and two sky bridges hung between towers at 330 and 470 m.
+- **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
+  from inside in his amber with a city in silhouette, a lit ring at its foot. Five glass bubbles
+  float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
+  domes and wind up round each dome to its bubble; lit roads run on the sand beneath, and one runs
+  to the works.
+- **Solid**: towers, halls, the arch's deck, coolers, bridge decks, pillars, pipes, domes and
+  bubbles all bump you like rocks (pushed out, half speed, 8 hull) and stop bolts. The arch's gap
+  and the space under the bridges stay open. Pirates climb over a building in their path. Glass
+  tubes are scenery you can fly through.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

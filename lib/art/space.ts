@@ -6,6 +6,7 @@
  * World axes: x right, y up, z forward from the Ember carrier toward the Raider dreadnought.
  */
 
+import { insideSolid, type MarsSolid, marsCitySolids, pushOut, solidAhead } from './mars-city';
 import {
   type BoltLook,
   CHAIN_HOPS,
@@ -269,6 +270,8 @@ export interface Battle {
   place: Place;
   gate: Portal;
   dishes: Rock[];
+  /** Over Mars, the city's towers, works, bridges, pipes, domes and bubbles (lib/art/mars-city.ts). */
+  city: MarsSolid[];
   /** The choice inside each gun school (lib/art/space-arms.ts). */
   mods: Record<WeaponId, ModId>;
   /** Seconds your guns stay jammed by a pirate's electric bolt. */
@@ -861,6 +864,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     place: s.place,
     gate: s.place === 'mars' ? GATE_MARS : GATE_SPACE,
     dishes: s.place === 'mars' ? marsDishSolids() : [],
+    city: s.place === 'mars' ? marsCitySolids(MARS_GROUND) : [],
     mods: { ...DEFAULT_MODS, ...s.mods },
     jam: 0,
     sonicArmed: true,
@@ -1063,6 +1067,10 @@ function think(b: Battle, c: Craft, dt: number) {
     ]);
   }
   if (b.place === 'mars') goal = [goal[0], Math.max(goal[1], MARS_GROUND + LOW_PASS), goal[2]];
+  // Over Mars, a tower or works ahead: climb over it.
+  if (b.city.length && solidAhead(b.city, c.pos, forwardOf(c.yaw, c.pitch), 140, 14)) {
+    goal = add(c.pos, add(scale(forwardOf(c.yaw, 0), 60), [0, 140, 0]));
+  }
   const rock = rockAhead(b, c);
   if (rock) {
     const away = norm(sub(c.pos, rock.pos));
@@ -1241,6 +1249,17 @@ export function step(b: Battle, pad: Pad, dt: number) {
         }
       }
     }
+    // The city over Mars: towers, works, bridges, pipes and domes push you out and cost hull.
+    for (const sol of b.city) {
+      const out = pushOut(sol, c.pos, radiusOf(c.kind));
+      if (!out) continue;
+      c.pos = out;
+      if (c.player) {
+        c.speed *= 0.5;
+        b.events.push({ type: 'bump', pos: [...c.pos] });
+        hurt(b, c, 8, false);
+      }
+    }
     // Over Mars the desert floor: skim it, but a steep dive into it costs hull.
     if (b.place === 'mars') groundCheck(b, c);
     // Motherships' hulls push fighters out too, except down in the dreadnought's trench.
@@ -1365,6 +1384,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
           break;
         }
       }
+      if (!spent) for (const sol of b.city) if (insideSolid(sol, bolt.pos)) spent = true;
     }
     if (!spent) keep.push(bolt);
   }
