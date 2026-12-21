@@ -547,6 +547,17 @@ browser, no files to load (rules lib/art/space-sound.ts, player components/space
 - **Starting and stopping:** sound starts on your first tap or key (browsers ask for one). The
   Sound pill or the M key turns it off and on, and the choice is kept on this device.
 
+## Round 14: phone speed (built 2026-12-21)
+
+Item 2 of the improvement plan: smoother play on Android (rules lib/art/space-quality.ts).
+
+- **Phones draw lighter.** On a touch screen the game draws with no antialiasing and no kept
+  frame, at sharpness (pixel ratio) 1. Other screens start at up to 1.5.
+- **Sharpness follows the frame rate.** The game counts frames each second. Below 45 frames a
+  second for two seconds in a row, it draws a step less sharp (1.5, 1.25, 1, 0.85, 0.7). Above 57
+  for five seconds in a row, it climbs a step back, never above where it started. A long pause,
+  such as a hidden tab, does not count.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
