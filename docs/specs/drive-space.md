@@ -409,6 +409,20 @@ the X-Wing's moving wings and the cockpit from the reflection.
   on your streaks, when your hull is low, when you are down, and once in a while. One line at a
   time, in the same small box bottom-left, in his dark red.
 
+## Round 9: a bigger battlefield and the travel drive (built 2026-12-21)
+
+He asked for "the distance is bigger … so you feel you travel".
+
+- **Scale.** The whole battlefield is `WORLD` = 2.5 times its first size. That covers the two fleets, the portals, the gate, the station and its repair field, the supernova, the alien lights, the asteroid belt, the hoops, the mines, the satellites and the edge of the arena. The ships keep their size, so the fleets now sit about 4.5 km apart. Mars is its own place and keeps its size.
+- **Haze.** The space haze is thinner (density ÷ √WORLD), so the far fleet reads as a silhouette in the haze.
+- **Sky.** The far sky (stars, the sun, the warm haze and Jupiter) rides with the camera, so you never reach it.
+- **Travel drive.** Hold Boost with no pirate within 500 m and no hull within 250 m. After 1.2 s the drive cuts in and pulls you up to 480 m/s. A note reads "Travel drive".
+  - The dust stretches into long streaks.
+  - The camera widens by 16° and sits 5 m further back.
+  - It drops out at once when you let go of Boost, fire, or a pirate or a hull comes near. Your speed falls back to cruise within about two seconds.
+  - It never runs over Mars, with a broken engine, or during a hoop's burst.
+- **Camera.** The camera rides with your ship and then springs to its spot, so your ship stays close on screen at any speed.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

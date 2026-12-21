@@ -183,6 +183,8 @@ export type BattleEvent =
   | { type: 'wreck'; pos: Vec3; id: number; player: boolean }
   /** Your boost broke the sound barrier. */
   | { type: 'sonic'; pos: Vec3 }
+  /** Your travel drive cut in (on) or dropped out (off). */
+  | { type: 'drive'; on: boolean }
   /** Stasis took hold of a craft; a chain shock jumped from one craft to another. */
   | { type: 'stun'; id: number; kind: 'freeze' | 'shock' }
   | { type: 'arc'; from: Vec3; to: Vec3 }
@@ -268,6 +270,9 @@ export interface Battle {
   sonicArmed: boolean;
   /** Seconds until you can call the squadron again (0 = ready). */
   wingCool: number;
+  /** The travel drive: on, and seconds of clear boost toward cutting it in. */
+  drive: boolean;
+  spool: number;
 }
 
 /** A portal: its centre, the way its face looks (yaw, into the battle) and its opening. */
@@ -305,6 +310,14 @@ export const IDLE_PAD: Pad = { turn: 0, climb: 0, fire: false, boost: false };
 
 export const CRUISE = 70;
 export const BOOST = 135;
+/**
+ * The travel drive (round 9): hold boost with no pirate near and, after DRIVE_SPOOL seconds, the
+ * drive cuts in and carries you at TRAVEL m/s. It drops out when you let go, fire, or a pirate or
+ * a hull comes within DRIVE_CLEAR.
+ */
+export const TRAVEL = 480;
+export const DRIVE_SPOOL = 1.2;
+export const DRIVE_CLEAR = 500;
 export const BOLT_SPEED = 420;
 export const BOLT_LIFE = 1.6;
 export const PLAYER_HP = 100;
@@ -323,7 +336,13 @@ export const ASSIST_CONE = (10 * Math.PI) / 180;
 export const FIGHTER_RADIUS = 4;
 export const SPUTNIK_RADIUS = 2.4;
 /** The battle stays inside this distance of the middle. */
-export const ARENA = 1500;
+/**
+ * How far apart everything sits (round 9, asked 2026-12-21: "the distance is bigger … so you feel
+ * you travel"): the whole battlefield is this many times its first size; ships keep their size.
+ */
+export const WORLD = 2.5;
+const far = (v: Vec3): Vec3 => [v[0] * WORLD, v[1] * WORLD, v[2] * WORLD];
+export const ARENA = 1500 * WORLD;
 export const RESPAWN = 6;
 export const MOTHERSHIP_HP = 2400;
 /** The motherships' hulls, as a capsule along the prow's line: half length and radius. */
@@ -333,8 +352,8 @@ export const HULL_RADIUS = 34;
  * really big … a proper entity you have to fly around"). */
 export const RAIDER_HALF = 420;
 export const RAIDER_RADIUS = 70;
-export const EMBER_AT: Vec3 = [0, 0, -900];
-export const RAIDER_AT: Vec3 = [0, 60, 900];
+export const EMBER_AT: Vec3 = far([0, 0, -900]);
+export const RAIDER_AT: Vec3 = far([0, 24, 900]);
 export const ALLIES = 6;
 /** Your squadron (asked 2026-12-21: "you can call the squadron … they fly ahead of you, but they
  * move with you"): three fighters in a wide V ahead of you. */
@@ -356,8 +375,8 @@ export const SPUTNIKS = 6;
 export const CHASERS = 3;
 
 /** The portals: one off to the side of the field, its twin behind the Raider dreadnought. */
-export const PORTAL_A: Portal = { pos: [900, -60, 200], yaw: -1.1 };
-export const PORTAL_B: Portal = { pos: [0, 140, 1450], yaw: Math.PI };
+export const PORTAL_A: Portal = { pos: far([900, -60, 200]), yaw: -1.1 };
+export const PORTAL_B: Portal = { pos: far([0, 140, 1450]), yaw: Math.PI };
 /** The portal's opening (the ring's inside) and how far past the far portal you come out. */
 export const PORTAL_OPENING = 60;
 export const WARP_OUT = 40;
@@ -365,7 +384,7 @@ export const WARP_COOL = 3;
 
 /** The Mars gate: in space it stands off the Ember side of the field; over Mars the same spot
  * holds the gate home. Flying through swaps the place. */
-export const GATE_SPACE: Portal = { pos: [-800, 200, -150], yaw: 1.2 };
+export const GATE_SPACE: Portal = { pos: far([-800, 200, -150]), yaw: 1.2 };
 export const GATE_MARS: Portal = { pos: [-800, 60, -150], yaw: 1.2 };
 /** Over Mars: the desert floor's height, how close above it you can fly, what a crash costs. */
 export const MARS_GROUND = -320;
@@ -455,7 +474,7 @@ export const CHASE_RANGE = 450;
 export const CHASED_QUIET = 10;
 
 /** The space station's repair field: where it is, how far it reaches, how fast it mends you. */
-export const REPAIR_AT: Vec3 = [-1050, 260, 120];
+export const REPAIR_AT: Vec3 = far([-1050, 260, 120]);
 export const REPAIR_RADIUS = 110;
 export const REPAIR_RATE = 30;
 
@@ -560,7 +579,7 @@ export function makeRocks(seed = 11, n = 150): Rock[] {
   const rocks: Rock[] = [];
   while (rocks.length < n) {
     const big = rocks.length < 8;
-    const pos: Vec3 = [(r() - 0.5) * 2200, (r() - 0.5) * 500, (r() - 0.5) * 700];
+    const pos: Vec3 = far([(r() - 0.5) * 2200, (r() - 0.5) * 500, (r() - 0.5) * 700]);
     const rad = big ? 45 + r() * 45 : 3 + r() ** 2 * 22;
     if (Math.abs(pos[0]) < 60 && Math.abs(pos[1]) < 60) continue;
     rocks.push({
@@ -631,16 +650,16 @@ export function passesThrough(a: Vec3, b: Vec3, centre: Vec3, yaw: number, r: nu
 export function makeHoops(n = 6): Hoop[] {
   return Array.from({ length: n }, (_, k) => {
     const u = k / (n - 1);
-    const pos: Vec3 = [
+    const pos: Vec3 = far([
       Math.sin(u * Math.PI * 1.5) * 160,
       380 + Math.sin(u * Math.PI) * 50,
       -520 + u * 900,
-    ];
-    const next: Vec3 = [
+    ]);
+    const next: Vec3 = far([
       Math.sin(((k + 1) / (n - 1)) * Math.PI * 1.5) * 160,
       0,
       -520 + ((k + 1) / (n - 1)) * 900,
-    ];
+    ]);
     return { pos, yaw: Math.atan2(next[0] - pos[0], next[2] - pos[2]), lit: 99 };
   });
 }
@@ -649,7 +668,7 @@ export function makeHoops(n = 6): Hoop[] {
 export function makeMines(seed = 11, n = 12): Mine[] {
   const r = rng(seed + 31);
   return Array.from({ length: n }, () => {
-    const home: Vec3 = [(r() - 0.5) * 1400, (r() - 0.5) * 300, (r() - 0.5) * 500];
+    const home: Vec3 = far([(r() - 0.5) * 1400, (r() - 0.5) * 300, (r() - 0.5) * 500]);
     return { home, pos: [...home], alive: true, respawn: 0 };
   });
 }
@@ -745,11 +764,11 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
   for (let k = 0; k < counts.sputniks; k++) {
     // In loose packs near the field's middle, one each side.
     const pack = k % 2 === 0 ? -1 : 1;
-    const pos: Vec3 = [
+    const pos: Vec3 = far([
       pack * 140 + (r() - 0.5) * 60,
       30 + (r() - 0.5) * 60,
       -120 + (r() - 0.5) * 80,
-    ];
+    ]);
     crafts.push(craft(crafts.length, 'raider', 'sputnik', pos, Math.PI));
   }
   return {
@@ -798,6 +817,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     jam: 0,
     sonicArmed: true,
     wingCool: 0,
+    drive: false,
+    spool: 0,
   };
 }
 
@@ -869,13 +890,17 @@ export function flyByPad(
   burst = false,
   engineOut = false,
   pace = 1,
+  travel = false,
 ) {
   // Seen from behind, +x is on the left: turning right lowers the yaw.
   c.yaw = wrapAngle(c.yaw - pad.turn * TURN_RATE * dt);
   c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + pad.climb * CLIMB_RATE * dt));
-  const want =
-    pace * (engineOut ? CRUISE * ENGINE_OUT : burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE);
-  c.speed += (want - c.speed) * Math.min(1, dt * (burst ? 4 : 2));
+  const want = travel
+    ? TRAVEL
+    : pace * (engineOut ? CRUISE * ENGINE_OUT : burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE);
+  // The drive pulls up to speed slowly and lets go fast, so you drop out ready to fight.
+  const rate = travel ? 0.9 : c.speed > BOOST * 1.2 ? 2.5 : burst ? 4 : 2;
+  c.speed += (want - c.speed) * Math.min(1, dt * rate);
   c.roll += (pad.turn * 0.7 - c.roll) * Math.min(1, dt * 5);
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
 }
@@ -1132,6 +1157,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
         b.burst > 0,
         broken(b, 'engine'),
         traitsOf(c.kind).speed,
+        travelDrive(b, c, b.phase === 'fight' ? pad : IDLE_PAD, dt),
       );
       if (b.spin > 0) c.pos = add(c.pos, scale(rightOf(c.yaw), b.spinDir * ROLL_SLIDE * dt));
       flyThrough(b, c, before);
@@ -1464,6 +1490,35 @@ function soundBarrier(b: Battle, c: Craft) {
   } else if (!b.sonicArmed && c.speed < CRUISE * pace * SONIC_REARM) b.sonicArmed = true;
 }
 
+/** Whether anything that should pull you out of the drive is near: a pirate or a hull. */
+export function driveBlocked(b: Battle, c: Craft): boolean {
+  if (b.place === 'mars') return true;
+  if (b.crafts.some((o) => o.alive && o.side !== c.side && dist(o.pos, c.pos) < DRIVE_CLEAR)) {
+    return true;
+  }
+  return b.motherships.some((m) => m.hp > 0 && hullDistance(m, c.pos) < DRIVE_CLEAR * 0.5);
+}
+
+/** Steps the travel drive for you; true while it carries you. */
+export function travelDrive(b: Battle, c: Craft, pad: Pad, dt: number): boolean {
+  const clear =
+    pad.boost && !pad.fire && !broken(b, 'engine') && b.burst <= 0 && !driveBlocked(b, c);
+  if (!clear) {
+    b.spool = 0;
+    if (b.drive) {
+      b.drive = false;
+      b.events.push({ type: 'drive', on: false });
+    }
+    return false;
+  }
+  b.spool += dt;
+  if (!b.drive && b.spool >= DRIVE_SPOOL) {
+    b.drive = true;
+    b.events.push({ type: 'drive', on: true });
+  }
+  return b.drive;
+}
+
 /** Calls your squadron out of the carrier: true when they took off. */
 export function callWing(b: Battle): boolean {
   if (b.phase !== 'fight' || b.wingCool > 0) return false;
@@ -1622,6 +1677,7 @@ export function segmentHits(a: Vec3, b: Vec3, p: Vec3, r: number): boolean {
 /** The short line the panel shows when something happens to you, or null. */
 export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'warp') return 'Through the portal';
+  if (e.type === 'drive') return e.on ? 'Travel drive' : null;
   if (e.type === 'travel') return e.to === 'mars' ? 'Through the gate: over Mars' : 'Back to space';
   if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';

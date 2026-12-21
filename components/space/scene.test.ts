@@ -491,3 +491,37 @@ describe('round 8 in the scene', () => {
     scene.dispose();
   });
 });
+
+describe('round 9 in the scene', () => {
+  const cam = (s: SpaceScene) =>
+    (s as unknown as { camera: import('three').PerspectiveCamera }).camera;
+
+  it('stretches the camera on the travel drive and keeps your ship close at speed', () => {
+    const { scene, statuses } = make();
+    const b = scene.battle;
+    b.rocks = [];
+    for (const c of b.crafts) if (!c.player) c.pos = [9000 + c.id * 50, 0, 9000];
+    const you = playerOf(b);
+    you.pos = [0, 0, 0];
+    you.yaw = Math.PI / 2;
+    run(scene, 0.5);
+    const fov0 = cam(scene).fov;
+    scene.pad.boost = true;
+    run(scene, 6);
+    expect(statuses.at(-1)?.drive).toBe(true);
+    expect(you.speed).toBeGreaterThan(400);
+    expect(cam(scene).fov).toBeGreaterThan(fov0 + 16);
+    expect(cam(scene).position.distanceTo(vec(you.pos))).toBeLessThan(30);
+    scene.dispose();
+  });
+
+  it('keeps the far sky round the camera wherever you fly', () => {
+    const { scene } = make();
+    const planet = (scene as unknown as { planet: import('three').Group }).planet;
+    run(scene, 0.2);
+    const off = planet.position.clone().sub(cam(scene).position);
+    playerOf(scene.battle).pos = [2000, 0, 2000];
+    run(scene, 0.5);
+    expect(planet.position.clone().sub(cam(scene).position).distanceTo(off)).toBeLessThan(1);
+  });
+});

@@ -21,6 +21,7 @@ import {
   REPAIR_AT,
   rng,
   type Vec3,
+  WORLD,
 } from './space';
 import { NOVA_AT, NOVA_ZONE } from './space-supernova';
 import { SWARM_AT } from './space-swarm';
@@ -98,7 +99,8 @@ export function zoneAt(b: Battle, p: Vec3): ZoneId | null {
   if (dist(p, NOVA_AT) < NOVA_ZONE + 60) return 'nova';
   if (dist(p, GATE_SPACE.pos) < 260) return 'gate';
   if (dist(p, SWARM_AT) < 520) return 'lights';
-  if (Math.abs(p[0]) < 1100 && Math.abs(p[1]) < 250 && Math.abs(p[2]) < 350) return 'belt';
+  if (Math.abs(p[0]) < 1100 * WORLD && Math.abs(p[1]) < 250 * WORLD && Math.abs(p[2]) < 350 * WORLD)
+    return 'belt';
   return null;
 }
 

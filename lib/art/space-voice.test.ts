@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { type Battle, damage, newBattle, playerOf, REPAIR_AT, type Vec3 } from './space';
+import {
+  type Battle,
+  damage,
+  GATE_SPACE,
+  newBattle,
+  playerOf,
+  RAIDER_AT,
+  RAIDER_HALF,
+  REPAIR_AT,
+  type Vec3,
+} from './space';
 import { NOVA_AT } from './space-supernova';
 import { SWARM_AT } from './space-swarm';
 import {
@@ -25,13 +35,16 @@ const at = (b: Battle, p: Vec3) => {
   b.events = [];
 };
 
+/** Just off the dreadnought's prow, inside its zone. */
+const UNDER_DREAD: Vec3 = [0, RAIDER_AT[1], RAIDER_AT[2] - RAIDER_HALF - 150];
+
 describe('zones', () => {
   it('knows home, the dreadnought, the supernova, the gate, the lights and the belt', () => {
     const b = newBattle();
     expect(zoneAt(b, REPAIR_AT)).toBe('home');
-    expect(zoneAt(b, [0, 60, 900 - 300])).toBe('dread');
+    expect(zoneAt(b, UNDER_DREAD)).toBe('dread');
     expect(zoneAt(b, NOVA_AT)).toBe('nova');
-    expect(zoneAt(b, [-800, 200, -150])).toBe('gate');
+    expect(zoneAt(b, GATE_SPACE.pos)).toBe('gate');
     expect(zoneAt(b, SWARM_AT)).toBe('lights');
     expect(zoneAt(b, [300, 0, 100])).toBe('belt');
     expect(zoneAt(b, [0, 2000, 0])).toBeNull();
@@ -63,7 +76,7 @@ describe('the pirate captain', () => {
   it('cuts in as you come under his dreadnought', () => {
     const b = newBattle();
     const v = newVoice();
-    at(b, [0, 60, 600]);
+    at(b, UNDER_DREAD);
     stepVoice(b, v, 0.1);
     const lines = radio(b);
     expect(lines[0]).toEqual(ZONE_LINES.dread);

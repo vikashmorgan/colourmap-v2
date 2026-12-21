@@ -20,6 +20,7 @@ import {
   callWing,
   craftName,
   dist,
+  EMBER_AT,
   forwardOf,
   HULL_HALF,
   IDLE_PAD,
@@ -44,6 +45,7 @@ import {
   step,
   type Vec3,
   type WeaponId,
+  WORLD,
 } from '@/lib/art/space';
 import {
   DEFAULT_SPACE_DESIGN,
@@ -97,6 +99,7 @@ import {
   farSun,
   hoop,
   JUPITER_DIR,
+  JUPITER_DISTANCE,
   mine,
   mothership,
   planet,
@@ -139,6 +142,8 @@ export interface SpaceStatus {
   mods: Record<WeaponId, ModId>;
   view: ViewId;
   jammed: boolean;
+  /** The travel drive carrying you. */
+  drive: boolean;
   /** Your squadron: wingmen flying, and seconds before you can call them again. */
   wing: number;
   wingCool: number;
@@ -174,13 +179,17 @@ export interface LockMark {
 }
 
 /** Where the satellites drift. */
-export const SATELLITES: Vec3[] = [
-  [420, 160, -300],
-  [-520, -90, -420],
-  [640, 40, 380],
-  [-300, 240, 520],
-  [120, -220, 60],
-];
+/** Thinner haze for the bigger battlefield: the far fleet reads as a silhouette. */
+export const SPACE_FOG = 0.00028 / Math.sqrt(WORLD);
+export const SATELLITES: Vec3[] = (
+  [
+    [420, 160, -300],
+    [-520, -90, -420],
+    [640, 40, 380],
+    [-300, 240, 520],
+    [120, -220, 60],
+  ] as Vec3[]
+).map(([x, y, z]) => [x * WORLD, y * WORLD, z * WORLD]);
 /** The station sits in its own repair field (lib/art/space.ts REPAIR_AT). */
 export const STATION_AT: Vec3 = REPAIR_AT;
 /** The Nova Core station, below and to one side of the supernova it feeds on. */
@@ -198,7 +207,14 @@ export const CHASE = { back: 11, up: 3.6, ahead: 40 };
 export const FAR = { back: 15, up: 4.6, ahead: 40 };
 export const COCKPIT = { up: 0.9, ahead: 1.2 };
 /** The camera on boost falls back and widens; in a turn it swings out; a hit shakes it. */
-export const SPRING = { boostBack: 3, boostFov: 10, swing: 2.5, shake: 0.6 };
+export const SPRING = {
+  boostBack: 3,
+  boostFov: 10,
+  swing: 2.5,
+  shake: 0.6,
+  driveBack: 5,
+  driveFov: 16,
+};
 export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
 
 const BOLT_POOL = 240;
@@ -239,6 +255,8 @@ export class SpaceScene {
   onGoal: (m: GoalMark) => void = () => {};
   private rocks!: RockField;
   private sats: THREE.Group[] = [];
+  /** The far sky (stars, sun, haze) rides with the camera, so the bigger field never reaches it. */
+  private sky: { o: THREE.Object3D; at: THREE.Vector3 }[] = [];
   private station!: THREE.Group;
   /** The two linked portals, the hoops and the mines. */
   private portals: THREE.Group[] = [];
@@ -278,6 +296,9 @@ export class SpaceScene {
   private mods: Partial<Record<WeaponId, ModId>> = {};
   /** The camera spring: how far boost has pushed it back (0..1), its swing, its shake. */
   private boostEase = 0;
+  /** How far the travel drive has the camera stretched (0..1), and where you were last frame. */
+  private driveEase = 0;
+  private lastYou = new THREE.Vector3();
   private swing = 0;
   private shake = 0;
   private booms: Boom[] = [];
@@ -317,7 +338,7 @@ export class SpaceScene {
     this.design = opts.design ?? DEFAULT_SPACE_DESIGN;
     this.env = spaceEnv(r);
     this.scene.background = new THREE.Color(SKY);
-    this.scene.fog = new THREE.FogExp2(SKY, 0.00028);
+    this.scene.fog = new THREE.FogExp2(SKY, SPACE_FOG);
     this.scene.environment = this.env;
 
     const sun = new THREE.DirectionalLight('#ffd8b0', 2.4);
@@ -333,6 +354,7 @@ export class SpaceScene {
     this.haze.position.copy(SUN_DIR).multiplyScalar(3000);
     this.scene.add(this.haze);
     this.spaceOnly.push(stars, sunDisc, this.haze);
+    for (const o of [stars, sunDisc, this.haze]) this.sky.push({ o, at: o.position.clone() });
 
     for (const at of SATELLITES) {
       const s = satellite();
@@ -543,7 +565,7 @@ export class SpaceScene {
     this.core.position.set(...coreOf(this.battle));
     this.scene.add(this.core);
     const haze = d.sky === 'haze';
-    (this.scene.fog as THREE.FogExp2).density = haze ? 0.0006 : 0.00028;
+    (this.scene.fog as THREE.FogExp2).density = haze ? 0.0006 / WORLD : SPACE_FOG;
     (this.scene.fog as THREE.FogExp2).color.set(haze ? HAZE_SKY : SKY);
     (this.scene.background as THREE.Color).set(haze ? HAZE_SKY : SKY);
     (this.haze.material as THREE.SpriteMaterial).opacity = haze ? 0.5 : 0.06;
@@ -680,7 +702,7 @@ export class SpaceScene {
         .addScaledVector(JUPITER_DIR, -(ships.length > 1 ? 22 : 15))
         .add(new THREE.Vector3(0, 3.5, 0));
     } else if (d === 0) {
-      this.camera.position.set(-500, 260, -1350);
+      this.camera.position.set(-500, 260, EMBER_AT[2] - 450);
     } else {
       // Sway round the side it faces, or circle all the way round.
       const a = face === undefined ? this.t * 0.25 : face + Math.sin(this.t * 0.3) * 0.6;
@@ -874,6 +896,11 @@ export class SpaceScene {
         this.onEvent(e);
     }
     this.draw(dt);
+    for (const { o, at } of this.sky) o.position.copy(at).add(this.camera.position);
+    this.planet.position
+      .copy(JUPITER_DIR)
+      .multiplyScalar(JUPITER_DISTANCE)
+      .add(this.camera.position);
     this.tunnel.group.position.copy(this.camera.position);
     this.tunnel.group.quaternion.copy(this.camera.quaternion);
     this.tunnel.update(this.t, this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
@@ -1100,7 +1127,10 @@ export class SpaceScene {
     return {
       pos: p
         .clone()
-        .addScaledVector(f, -(c.back + SPRING.boostBack * this.boostEase))
+        .addScaledVector(
+          f,
+          -(c.back + SPRING.boostBack * this.boostEase + SPRING.driveBack * this.driveEase),
+        )
         .addScaledVector(up, c.up)
         .addScaledVector(right, this.swing),
       look: p.clone().addScaledVector(f, c.ahead),
@@ -1111,6 +1141,7 @@ export class SpaceScene {
     const { pos, look } = this.target();
     this.camPos.copy(pos);
     this.camLook.copy(look);
+    this.lastYou.set(...playerOf(this.battle).pos);
     this.camera.position.copy(pos);
     this.camera.lookAt(look);
   }
@@ -1120,6 +1151,7 @@ export class SpaceScene {
     // The spring: boost pushes the camera back and widens it; a turn swings it out; hits shake it.
     const boosting = you0.alive && you0.speed > CRUISE * 1.25;
     this.boostEase += ((boosting ? 1 : 0) - this.boostEase) * Math.min(1, dt * 2.5);
+    this.driveEase += ((this.battle.drive ? 1 : 0) - this.driveEase) * Math.min(1, dt * 1.5);
     // Turning right swings the camera out to the turn's outside, the ship's left.
     const swingTo = you0.alive ? -this.pad.turn * SPRING.swing : 0;
     this.swing += (swingTo - this.swing) * Math.min(1, dt * 2);
@@ -1128,10 +1160,18 @@ export class SpaceScene {
     this.camera.fov =
       fovFor(this.width, this.height) +
       28 * this.warpKick ** 2 +
-      (this.view === 'cockpit' ? 0 : SPRING.boostFov * this.boostEase);
+      (this.view === 'cockpit' ? 0 : SPRING.boostFov * this.boostEase) +
+      SPRING.driveFov * this.driveEase;
     this.camera.updateProjectionMatrix();
     const { pos, look } = this.target();
     const k = this.view === 'cockpit' ? 1 : 1 - Math.exp(-dt * 6);
+    // The camera rides with your ship, then springs toward its spot: no lag at travel speed.
+    const moved = new THREE.Vector3(...you0.pos).sub(this.lastYou);
+    if (moved.lengthSq() < 200 ** 2) {
+      this.camPos.add(moved);
+      this.camLook.add(moved);
+    }
+    this.lastYou.set(...you0.pos);
     this.camPos.lerp(pos, k);
     this.camLook.lerp(look, Math.min(1, k * 1.5));
     this.camera.position.copy(this.camPos);
@@ -1229,6 +1269,7 @@ export class SpaceScene {
       mods: { ...b.mods },
       view: this.view,
       jammed: b.jam > 0,
+      drive: b.drive,
       wing: b.crafts.filter((c) => c.wing >= 0 && c.alive).length,
       wingCool: Math.ceil(b.wingCool),
       speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
