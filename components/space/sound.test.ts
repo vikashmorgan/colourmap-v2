@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadMuted, MAX_VOICES, SpaceSound, saveMuted } from './sound';
+
+/** A stand-in for the browser's Web Audio: records what was made and played. */
+function fakeContext() {
+  const made: string[] = [];
+  const param = () => ({
+    value: 0,
+    setValueAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
+    setTargetAtTime: vi.fn(),
+  });
+  const node = (kind: string) => {
+    made.push(kind);
+    return {
+      kind,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+      gain: param(),
+      frequency: param(),
+      pan: param(),
+      type: '',
+      buffer: null as unknown,
+      loop: false,
+    };
+  };
+  const ctx = {
+    made,
+    currentTime: 0,
+    sampleRate: 100,
+    state: 'suspended',
+    destination: {},
+    resume: vi.fn(async () => {}),
+    close: vi.fn(async () => {}),
+    createGain: () => node('gain'),
+    createOscillator: () => node('osc'),
+    createBiquadFilter: () => node('filter'),
+    createBufferSource: () => node('noise'),
+    createStereoPanner: () => node('pan'),
+    createBuffer: (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) }),
+  };
+  return ctx;
+}
+
+const cue = (kind: 'laser' | 'bigBoom' = 'laser') => ({ kind, gain: 0.5, pan: 0.3, pitch: 1 });
+
+afterEach(() => {
+  window.localStorage.clear();
+  vi.useRealTimers();
+});
+
+describe('the space sound player', () => {
+  it('does nothing before it starts, or where the browser has no Web Audio', () => {
+    const s = new SpaceSound(() => null, false);
+    expect(s.play(cue())).toBe(false);
+    s.start();
+    expect(s.playing).toBe(false);
+    expect(s.play(cue())).toBe(false);
+    s.engine({ freq: 50, gain: 0.2, rumble: 0.1 });
+    s.dispose();
+  });
+
+  it('starts on a tap: wakes the browser, hums the engine, then plays sounds', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    s.start();
+    expect(ctx.resume).toHaveBeenCalled();
+    expect(s.playing).toBe(true);
+    // The hum: two tones and a loop of noise, always running.
+    expect(ctx.made.filter((k) => k === 'osc')).toHaveLength(2);
+    s.engine({ freq: 60, gain: 0.2, rumble: 0.5 });
+    expect(s.play(cue('bigBoom'))).toBe(true);
+    expect(ctx.made).toContain('pan');
+    s.dispose();
+    expect(ctx.close).toHaveBeenCalled();
+    expect(s.playing).toBe(false);
+  });
+
+  it('plays the same sound once per instant, and never more than a handful at once', () => {
+    vi.useFakeTimers();
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    s.start();
+    expect(s.play(cue())).toBe(true);
+    expect(s.play(cue())).toBe(false);
+    let played = 1;
+    for (let i = 0; i < MAX_VOICES * 2; i++) {
+      ctx.currentTime += 0.05;
+      if (s.play(cue())) played++;
+    }
+    expect(played).toBe(MAX_VOICES);
+    // Once they finish, there is room again.
+    vi.advanceTimersByTime(3000);
+    ctx.currentTime += 0.05;
+    expect(s.play(cue())).toBe(true);
+  });
+
+  it('can be turned off and remembers it on this device', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    s.start();
+    s.setMuted(true);
+    expect(s.playing).toBe(false);
+    expect(s.play(cue())).toBe(false);
+    expect(loadMuted()).toBe(true);
+    expect(new SpaceSound(() => null).muted).toBe(true);
+    saveMuted(false);
+    expect(loadMuted()).toBe(false);
+  });
+});
