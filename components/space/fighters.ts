@@ -230,6 +230,9 @@ function crossWings(mat: THREE.Material, dark: THREE.Material): THREE.Group {
  * lines … or white lines … a bit like bees or hornets"): a hull colour and a stripe colour. Every
  * gunship wears one, by its number.
  */
+/** The faint lift that keeps the pirates' black visible in the dark. */
+export const PIRATE_LIFT = '#16161c';
+
 export const PIRATE_LIVERIES = [
   { name: 'Black, red stripes', hull: 0x18181c, stripe: '#c02a1a' },
   { name: 'Dark red hornet', hull: 0x3e1210, stripe: '#121214' },
@@ -247,11 +250,14 @@ function gunship(
   const group = new THREE.Group();
   const paint = PIRATE_LIVERIES[livery % PIRATE_LIVERIES.length];
   group.userData.livery = paint.name;
+  // Black that still reads against space (asked 2026-12-21: "black, but that it still looks
+  // visible"): satin paint that catches the light, lifted a touch from pure black.
   const hull = new THREE.MeshStandardMaterial({
-    color: paint.hull,
-    metalness: 0.6,
-    roughness: 0.45,
+    color: new THREE.Color(paint.hull).lerp(new THREE.Color(0x4a4a52), 0.35),
+    metalness: 0.25,
+    roughness: 0.3,
     envMap: env,
+    emissive: new THREE.Color(PIRATE_LIFT),
   });
   const stripe = new THREE.MeshStandardMaterial({
     color: paint.stripe,
@@ -507,15 +513,16 @@ function reaver(env: THREE.Texture | null): {
   // Plain black paint and grey metal, no scratches (his call, 2026-12-21: "just black, gray,
   // black, no scratches").
   const paint = new THREE.MeshStandardMaterial({
-    color: 0x1e1e22,
-    metalness: 0.55,
-    roughness: 0.32,
+    color: 0x2c2c32,
+    metalness: 0.25,
+    roughness: 0.3,
     envMap: env,
+    emissive: new THREE.Color(PIRATE_LIFT),
     flatShading: true,
   });
   paint.userData.paint = 'black';
   const metal = new THREE.MeshStandardMaterial({
-    color: 0x7a7a80,
+    color: 0x9a9aa2,
     metalness: 0.85,
     roughness: 0.35,
     envMap: env,

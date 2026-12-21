@@ -464,6 +464,7 @@ Sputniks, like bigger ones, some with a bit of wings ‚Ä¶ a Sputnik with parenth√
   (an eight-sided profile lofted from a pointed nose to a deep middle), not flat plates. No skulls
   or other painted flags on the fighters; the gunships keep their livery as raised hornet collars,
   a ridge line and collars on the pods.
+- **Black that stays visible** (asked: "kind of black, but that it still looks visible"): the pirates' black is a satin charcoal that catches the light on every facet, lifted a touch from pure black, so they read against space. (His fallback if black never reads well: dark green.)
 - **The Reaver**: plain black paint and grey metal, no scratches. Cranked blade wings with raked
   fins at the tips, grey metal on the chines, the wings' leading edges, the nose cap and the fins,
   armour plates set a little crooked, thin red neon lines on the wings' trailing edges and the
