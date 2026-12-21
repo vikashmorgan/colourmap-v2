@@ -663,6 +663,28 @@ behind ships more faded as it gets longer but still leaving trace so it makes ca
   line that lingers to the end, so a dogfight writes calligraphy in the sky. Trails fade out within
   70 m of the camera so none crosses the view as a band.
 
+## Round 17: the Shock ray and your shield (built 2026-12-21)
+
+- **Shock is a ray.** He asked: "transform stasis shock to an electricity ray that can echo rebound
+  to multiple enemies and stuns them". The stasis gun's Shock choice no longer fires a slow pulse.
+  It fires an instant crackling ray, three tangled strands of electric light. The ray is tight at
+  your nose and goes wild where it strikes. It hits your lock, or else the pirate nearest your nose,
+  within 420 m and a narrow cone. If nothing is there it crackles out into empty space.
+- **The echo.** After a short beat (0.14 s) the shock jumps on to the nearest pirate it has not yet
+  hit, within 220 m. Then it jumps again, up to four times, one beat apart, each jump a little weaker
+  (80% of the one before). Every pirate it touches is stunned: it tumbles and burns, as before. It
+  fires about once a second. Chain stays as it was: a slow pulse that jumps twice the moment it
+  lands.
+- **Your shield.** He asked: "an additional layer of shield that stops enemy to fire. And has its
+  own health bar". A layer of 90 over your hull takes pirate fire first. Only what it cannot hold
+  reaches the hull, and while it holds, a pirate's electric bolt cannot jam your guns. Rocks, mines,
+  scrapes and the ground still hit the hull directly. After 4 s with no pirate fire on you, it fills
+  again, at 12 a second.
+- **How it looks.** The shield is unseen until fire lands on it. Then a faceted amber shell round
+  your ship lights up and fades. It is brighter when full and only glimmers when worn, and it flares
+  red once when it gives out. Its bar is a thin pale-amber line above the hull cells, slanted the
+  same way, labelled SHIELD with its number, or DOWN.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

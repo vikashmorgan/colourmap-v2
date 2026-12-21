@@ -184,12 +184,20 @@ export class SonicBoom {
 const STUN_POOL = 16;
 
 /** Points of a jagged bolt of lightning between two points (as line-segment pairs). */
-export function jagged(a: Vec3, b: Vec3, steps: number, amp: number, r: () => number): number[] {
+export function jagged(
+  a: Vec3,
+  b: Vec3,
+  steps: number,
+  amp: number,
+  r: () => number,
+  taper = false,
+): number[] {
   const out: number[] = [];
   let prev: Vec3 = a;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    const off = i === steps ? 0 : amp;
+    // Tapered: tight at the start (your nose, close to the camera), wild out where it strikes.
+    const off = i === steps ? 0 : taper ? amp * t * t : amp;
     const p: Vec3 = [
       a[0] + (b[0] - a[0]) * t + (r() - 0.5) * off,
       a[1] + (b[1] - a[1]) * t + (r() - 0.5) * off,
@@ -316,20 +324,46 @@ export class StunMarks {
   }
 }
 
-/* ── Chain arcs ────────────────────────────────────────────── */
+/* ── Chain arcs and the Shock ray ──────────────────────────── */
 
 export const ARC_LIFE = 0.35;
 const ARC_POOL = 8;
 
-/** The chain shock jumping from one pirate to the next. */
+/** How a bolt of lightning is drawn: its colour, life, kinks, how wild, and how many strands. */
+export interface ArcLook {
+  colour: string;
+  life: number;
+  steps: number;
+  amp: number;
+  strands: number;
+  /** Tight at the start, wild at the end (a ray from your nose). */
+  taper?: boolean;
+}
+
+const CHAIN_LOOK: ArcLook = { colour: '#e0d4ff', life: ARC_LIFE, steps: 10, amp: 7, strands: 1 };
+
+/** The Shock ray: three tangled strands, wilder, a quick hard flash (asked 2026-12-21: "an
+ * electricity ray that can echo rebound to multiple enemies"). */
+export const RAY_LOOK: ArcLook = {
+  colour: '#efe4ff',
+  life: 0.24,
+  steps: 18,
+  amp: 8,
+  strands: 3,
+  taper: true,
+};
+
+/** Lightning jumping from one point to another: a chain shock's hops, or the Shock ray. */
 export class Arcs {
   readonly group = new THREE.Group();
   private arcs: { line: THREE.LineSegments; age: number; from: Vec3; to: Vec3 }[] = [];
   private seed = 7;
+  readonly look: ArcLook;
 
-  constructor() {
+  constructor(look: ArcLook = CHAIN_LOOK) {
+    this.look = look;
     const mat = new THREE.LineBasicMaterial({
-      color: new THREE.Color('#e0d4ff').multiplyScalar(1.8),
+      color: new THREE.Color(look.colour).multiplyScalar(look.strands > 1 ? 2.2 : 1.8),
       transparent: true,
       opacity: 1,
       blending: THREE.AdditiveBlending,
@@ -338,17 +372,20 @@ export class Arcs {
     });
     for (let i = 0; i < ARC_POOL; i++) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(10 * 6), 3));
+      g.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(look.steps * 6 * look.strands), 3),
+      );
       const line = new THREE.LineSegments(g, mat);
       line.frustumCulled = false;
       line.visible = false;
       this.group.add(line);
-      this.arcs.push({ line, age: ARC_LIFE, from: [0, 0, 0], to: [0, 0, 0] });
+      this.arcs.push({ line, age: look.life, from: [0, 0, 0], to: [0, 0, 0] });
     }
   }
 
   add(from: Vec3, to: Vec3) {
-    const a = this.arcs.find((x) => x.age >= ARC_LIFE) ?? this.arcs[0];
+    const a = this.arcs.find((x) => x.age >= this.look.life) ?? this.arcs[0];
     a.age = 0;
     a.from = from;
     a.to = to;
@@ -359,13 +396,81 @@ export class Arcs {
       this.seed = (this.seed * 16807) % 2147483647;
       return this.seed / 2147483647;
     };
+    const { life, steps, amp, strands, taper } = this.look;
     for (const a of this.arcs) {
       a.age += dt;
-      a.line.visible = a.age < ARC_LIFE;
+      a.line.visible = a.age < life;
       if (!a.line.visible) continue;
       const pos = a.line.geometry.getAttribute('position') as THREE.BufferAttribute;
-      (pos.array as Float32Array).set(jagged(a.from, a.to, 10, 7, r));
+      const arr = pos.array as Float32Array;
+      for (let k = 0; k < strands; k++)
+        arr.set(jagged(a.from, a.to, steps, amp * (1 + 0.35 * k), r, taper), k * steps * 6);
       pos.needsUpdate = true;
     }
+  }
+}
+
+/* ── Your shield ─────────────────────────────────────────── */
+
+export const SHIELD_FLASH = 0.45;
+export const SHIELD_RADIUS = 4.2;
+
+/**
+ * Your shield (asked 2026-12-21: "an additional layer of shield that stops enemy to fire"): a
+ * faceted amber shell round your ship, unseen until pirate fire lands on it, when it lights up and
+ * fades. When it gives out it flares red once.
+ */
+export class ShieldShell {
+  readonly group = new THREE.Group();
+  private flash = 0;
+  private broke = false;
+  private mat: THREE.LineBasicMaterial;
+  private fill: THREE.MeshBasicMaterial;
+
+  constructor() {
+    const ico = new THREE.IcosahedronGeometry(SHIELD_RADIUS, 1);
+    this.mat = new THREE.LineBasicMaterial({
+      color: new THREE.Color('#f2ac3a').multiplyScalar(1.6),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.fill = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#d9741f'),
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(ico), this.mat);
+    edges.userData.shieldEdges = true;
+    this.group.add(edges, new THREE.Mesh(ico, this.fill));
+    this.group.scale.set(1.35, 0.7, 1.25);
+    this.group.visible = false;
+  }
+
+  hit(broke: boolean) {
+    this.flash = SHIELD_FLASH;
+    this.broke = broke;
+  }
+
+  /** Follow your ship; `share` is how full the shield is (0..1). */
+  update(dt: number, at: THREE.Vector3, turn: THREE.Quaternion, share: number) {
+    this.flash = Math.max(0, this.flash - dt);
+    const u = this.flash / SHIELD_FLASH;
+    this.group.visible = u > 0;
+    this.group.position.copy(at);
+    this.group.quaternion.copy(turn);
+    // Brighter the fuller it is: a strong shield rings out, a worn one only glimmers.
+    this.mat.opacity = u * (this.broke ? 1 : 0.25 + 0.4 * share);
+    this.fill.opacity = u * 0.07;
+    this.mat.color.set(this.broke && u > 0 ? '#ff4a2a' : '#f2ac3a').multiplyScalar(1.6);
+  }
+
+  get opacity() {
+    return this.mat.opacity;
   }
 }

@@ -48,7 +48,7 @@ const { made, FakeScene } = vi.hoisted(() => {
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene }));
 
 import { PLAYER_HP } from '@/lib/art/space';
-import { WRECK_LINES } from '@/lib/art/space-arms';
+import { SHIELD_MAX, WRECK_LINES } from '@/lib/art/space-arms';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
 import SpaceFlight, {
   DRIVE_HREF,
@@ -58,6 +58,7 @@ import SpaceFlight, {
   loadSpaceDesign,
   MODS_KEY,
   RADIO_MS,
+  ShieldBar,
   STICK_REACH,
   stageLine,
   stickOf,
@@ -66,6 +67,7 @@ import SpaceFlight, {
 
 const status = (over: object = {}) => ({
   hp: 100,
+  shield: 90,
   kills: 0,
   phase: 'fight',
   lockOn: true,
@@ -172,6 +174,16 @@ describe('Space', () => {
     const low = screen.getByTestId('hull');
     expect(low.style.animation).toMatch(/hullPulse/);
     expect(low.querySelectorAll('[data-lit="true"]')).toHaveLength(2);
+  });
+
+  it("shows your shield's own bar above the hull, and DOWN when it has given out", () => {
+    render(<ShieldBar shield={SHIELD_MAX / 2} />);
+    expect(screen.getByRole('meter', { name: 'Shield' }).getAttribute('value')).toBe('50');
+    expect(screen.getByTestId('shield').style.width).toBe('50%');
+    cleanup();
+    render(<ShieldBar shield={0} />);
+    expect(screen.getByText('DOWN')).toBeTruthy();
+    expect(screen.getByTestId('shield').style.width).toBe('0%');
   });
 
   it('never opens the long-press Copy menu over the controls', () => {

@@ -47,6 +47,7 @@ import {
   type WeaponId,
   WORLD,
 } from '@/lib/art/space';
+import { SHIELD_MAX } from '@/lib/art/space-arms';
 import {
   DEFAULT_SPACE_DESIGN,
   type SpaceCategoryId,
@@ -85,6 +86,8 @@ import {
   boltPool,
   boltSize,
   Dust,
+  RAY_LOOK,
+  ShieldShell,
   SonicBoom,
   StunMarks,
 } from './feel';
@@ -129,6 +132,8 @@ import { type SwarmView, swarmView } from './swarm';
 
 export interface SpaceStatus {
   hp: number;
+  /** Your shield (SHIELD_MAX full). */
+  shield: number;
   kills: number;
   phase: Phase;
   lockOn: boolean;
@@ -298,6 +303,8 @@ export class SpaceScene {
   private sonic = new SonicBoom();
   private stuns = new StunMarks();
   private arcs = new Arcs();
+  private rays = new Arcs(RAY_LOOK);
+  private shieldShell = new ShieldShell();
   voice: Voice = newVoice();
   war!: War;
   view: ViewId = 'chase';
@@ -417,6 +424,7 @@ export class SpaceScene {
       this.scene.add(m);
     }
     this.scene.add(this.dust.lines, this.sonic.group, this.stuns.group, this.arcs.group);
+    this.scene.add(this.rays.group, this.shieldShell.group);
     this.scene.add(this.blasts.group);
 
     this.debris = new Debris(this.env);
@@ -887,6 +895,8 @@ export class SpaceScene {
         this.warpKick = Math.max(this.warpKick, 0.45);
       }
       if (e.type === 'arc') this.arcs.add(e.from, e.to);
+      if (e.type === 'ray') this.rays.add(e.from, e.to);
+      if (e.type === 'shield') this.shieldShell.hit(e.broke);
       if (e.type === 'blast') this.boom(e.pos, e.size, e.far ? 2.6 : 1.1);
       if (e.type === 'bump' || (e.type === 'hit' && e.side === 'raider' && this.hitsYou(e.pos)))
         this.shake = Math.max(this.shake, 0.5);
@@ -1095,9 +1105,17 @@ export class SpaceScene {
     );
     const youView = this.views.get(youCam.id);
     if (youView) this.sonic.update(dt, youView.group.position, youView.group.quaternion);
+    if (youView)
+      this.shieldShell.update(
+        dt,
+        youView.group.position,
+        youView.group.quaternion,
+        youCam.alive ? b.shield / SHIELD_MAX : 0,
+      );
     this.stuns.update(b.crafts, this.t);
     this.stuns.jam(youCam.pos, b.jam > 0 && youCam.alive);
     this.arcs.update(dt);
+    this.rays.update(dt);
     this.debris.update(dt);
     this.streaks.update(you, dt);
     this.novaView.update(this.t, this.nova.heat / NOVA_HEAT);
@@ -1260,6 +1278,7 @@ export class SpaceScene {
     const b = this.battle;
     return {
       hp: Math.max(0, Math.round(playerOf(b).hp)),
+      shield: Math.round(b.shield),
       kills: b.kills,
       phase: b.phase,
       lockOn: b.lockOn,
