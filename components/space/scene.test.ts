@@ -350,6 +350,17 @@ describe('the space scene', () => {
     };
     lineUpGate();
     scene.frame(1 / 30);
+    // The ride through the orange tunnel first, the desert swapped in behind it.
+    expect(scene.place).toBe('space');
+    expect(scene.tunnelAt).toBeGreaterThanOrEqual(0);
+    run(scene, 0.3);
+    let tunnel = false;
+    graph(scene).traverseVisible((o) => {
+      if (o.userData.tunnel) tunnel = true;
+    });
+    expect(tunnel).toBe(true);
+    run(scene, 2);
+    expect(scene.tunnelAt).toBe(-1);
     expect(scene.place).toBe('mars');
     expect(scene.battle.place).toBe('mars');
     expect(scene.battle.rocks).toEqual([]);
@@ -365,6 +376,7 @@ describe('the space scene', () => {
     expect(scene.battle.place).toBe('mars');
     lineUpGate();
     scene.frame(1 / 30);
+    run(scene, 2);
     expect(scene.place).toBe('space');
     desert = false;
     graph(scene).traverseVisible((o) => {

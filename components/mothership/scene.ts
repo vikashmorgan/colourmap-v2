@@ -19,6 +19,7 @@ import {
   kit,
   liftPad,
   pillDoor,
+  pirateTube,
   type RoomView,
   sacredRoom,
   temple,
@@ -198,8 +199,9 @@ export class MothershipScene {
   private buildPirates() {
     this.scene.fog = new THREE.Fog(BG, 40, 160);
     this.ball = ballroom();
-    this.rooms.push(this.ball);
-    this.scene.add(this.ball.group);
+    const tube = pirateTube();
+    this.rooms.push(this.ball, tube);
+    this.scene.add(this.ball.group, tube.group);
   }
 
   /** Puts a ship on the pod (the one you will fly). */
@@ -310,7 +312,12 @@ export class MothershipScene {
       const g = this.yours.group;
       if (s.launch >= 0) {
         const p = launchPose(s.launch);
-        g.position.set(0, POD_Y + p.lift * 9, p.boost * (TRIANGLE_GATE[1] - YOUR_SHIP[1] + 60));
+        // From the pod in the side row it slides out over the free middle as it lines up.
+        g.position.set(
+          (TRIANGLE_GATE[0] - YOUR_SHIP[0]) * p.align,
+          POD_Y + p.lift * 9,
+          p.boost * (TRIANGLE_GATE[1] - YOUR_SHIP[1] + 60),
+        );
         g.rotation.set(0, (1 - p.align) * (Math.PI / 2), 0);
         this.yours.update(t, dt, p.boost > 0 ? 1 : 0.2);
       } else {

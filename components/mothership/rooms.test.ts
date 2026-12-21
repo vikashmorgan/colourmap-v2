@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { COMMAND, HANGAR, TEMPLE } from '@/lib/art/mothership';
+import { BALLROOM, COMMAND, HANGAR, TEMPLE, TUBE } from '@/lib/art/mothership';
 import {
   ballroom,
   commandRoom,
@@ -8,6 +8,7 @@ import {
   kit,
   liftPad,
   pillDoor,
+  pirateTube,
   porthole,
   sacredRoom,
   temple,
@@ -72,11 +73,26 @@ describe('the mothership rooms', () => {
     b.setLights(1);
     b.update(1);
     expect(b.switchAt).toBeInstanceOf(THREE.Group);
+    // The clockwork launch portal on the far wall, showing space, inside the room.
+    const launch = b.group.children.find((c) => c.userData.launchPortal);
+    expect(launch?.userData.gateTo).toBe('space');
+    expect(launch?.position.z).toBeGreaterThan(BALLROOM.r / 2);
+    expect(launch?.position.z).toBeLessThan(BALLROOM.r);
   });
 
   it('builds portholes, lit steps and a lift pad', () => {
     const k = kit();
     expect(box(porthole(k, 3, true)).getSize(new THREE.Vector3()).x).toBeGreaterThan(5);
     expect(liftPad().children.length).toBeGreaterThan(1);
+  });
+
+  it('runs the pirates neon tube from its far end to the ball room, ringed with neon', () => {
+    const t = pirateTube();
+    const b = box(t.group);
+    expect(b.min.z).toBeLessThanOrEqual(TUBE.z0);
+    expect(b.max.z).toBeGreaterThanOrEqual(TUBE.z1);
+    const rings = t.group.children.filter((c) => c.userData.tubeRing !== undefined);
+    expect(rings.length).toBeGreaterThan(10);
+    t.update(1);
   });
 });

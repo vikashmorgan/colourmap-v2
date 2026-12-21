@@ -39,7 +39,9 @@ each door.
    gently in turn. Its glow lies as a long warm streak on the glossy floor, and rows of cream
    lights run along both floor edges. A Hunter and two Lanterns pace the hall;
    three Garage robots (Spindle, Rusk, Orbit) work round your ship.
-2. **The launch pod**: a big round lit pad in the middle of the hall. Your ship sits on it. Stand by
+2. **The launch pod**: a big round lit pad in the left row of parked ships, so the hall's middle
+   stays a free walkway to the gate (asked 2026-12-21: "make sure that the main corridor is free").
+   As your ship lines up to launch it slides out over the middle. Your ship sits on it. Stand by
    it and a picker shows the ship's name, its power (the same traits as in Space: see
    docs/specs/drive-space.md) and arrows to change it; the ship on the pod swaps. **Board your
    ship**: it lifts, turns to line up with the gate and boosts out through the triangle, then the
@@ -55,7 +57,12 @@ each door.
 
 ### The pirate mothership: the ball room
 
-A dark grey round hall (46 m) with a huge sphere floating over a broken ring platform. It starts
+You come in down **the neon tube** (asked 2026-12-21: "show me … the corridor inside the pirate
+ships"): a round dark metal tube 70 m long with a flat deck, red and orange neon circles every 5 m
+pulsing toward the hall, a red line down each side of the deck, always dimly lit red. It opens into
+a dark grey round hall (46 m) with a huge sphere floating over a broken ring platform. On the far
+wall stands the **launch portal**: the clockwork gate (as in Space) with stars inside, on a
+platform, the way out to space (a look for now). It starts
 dark; **Light it up** at the switch and red neon rings, the sphere's red glow and the windows all
 come up at once.
 

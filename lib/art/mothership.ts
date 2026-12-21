@@ -17,7 +17,7 @@
 
 export type Vec2 = [number, number];
 
-export type RoomId = 'hangar' | 'command' | 'sacred' | 'temple' | 'ballroom';
+export type RoomId = 'hangar' | 'command' | 'sacred' | 'temple' | 'ballroom' | 'tube';
 export type Side = 'rebels' | 'pirates';
 
 export interface Region {
@@ -114,7 +114,9 @@ export const ALIGN = 1.2;
 export const LAUNCH_TIME = 4.6;
 /** The hangar's size, where your ship stands, the triangle gate at its end. */
 export const HANGAR = { x: 34, z0: 0, z1: 170, height: 34 };
-export const YOUR_SHIP: Vec2 = [0, 92];
+/** Your ship's launch pod, in the left row of parked ships so the hall's middle stays a free
+ * walkway to the gate (asked 2026-12-21: "make sure that the main corridor is free"). */
+export const YOUR_SHIP: Vec2 = [-19, 92];
 export const TRIANGLE_GATE: Vec2 = [0, 170];
 /** The rooms behind it: centres and radii. */
 export const COMMAND = { c: [0, -48] as Vec2, r: 30 };
@@ -123,6 +125,8 @@ export const TEMPLE = { c: [0, -186] as Vec2, r: 36, y: -20 };
 /** The stair from the sacred room down to the temple. */
 export const STAIR = { x: 5, z0: -128, z1: -158 };
 export const BALLROOM = { c: [0, 0] as Vec2, r: 46 };
+/** The pirates' neon tube: the corridor you come in by, into the ball room from the back. */
+export const TUBE = { half: 4.5, z0: -114, z1: -BALLROOM.r + 2, r: 6 };
 
 /** The ships parked down both sides of the hangar, in rows (x, z). */
 export const PARKED: Vec2[] = [20, 46, 72, 116, 142].flatMap((z) => [
@@ -183,10 +187,13 @@ export function rebelShip(): Ship {
 export function pirateShip(): Ship {
   return {
     side: 'pirates',
-    regions: [{ room: 'ballroom', shape: 'circle', box: [...BALLROOM.c, BALLROOM.r], y: 0 }],
+    regions: [
+      { room: 'tube', shape: 'rect', box: [-TUBE.half, TUBE.z0, TUBE.half, TUBE.z1], y: 0 },
+      { room: 'ballroom', shape: 'circle', box: [...BALLROOM.c, BALLROOM.r], y: 0 },
+    ],
     gates: [],
     things: [{ id: 'switch', pos: [0, -30], y: 0, label: 'Light it up' }],
-    you: { pos: [0, -40], y: 0, yaw: 0, speed: 0 },
+    you: { pos: [0, TUBE.z0 + 8], y: 0, yaw: 0, speed: 0 },
     sealOpen: false,
     stairs: 0,
     holy: 0,
@@ -354,4 +361,5 @@ export const ROOM_NAMES: Record<RoomId, string> = {
   sacred: 'Sacred room',
   temple: 'Temple',
   ballroom: 'Ball room',
+  tube: 'Neon tube',
 };

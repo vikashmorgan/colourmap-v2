@@ -16,6 +16,91 @@ export const MARS_SKY = '#9a5634';
 export const MARS_FOG = 0.00034;
 
 /**
+ * Clockwork round a gate (his picture, 2026-12-21: "high-tech stuff around, like clockwork …
+ * around that portal"): thin rings of dark metal turning at their own speeds, one each way, a
+ * geared ring, rings of ticks with a few lit amber, and arc brackets with small lamps.
+ */
+export function clockwork(R: number): THREE.Group {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({
+    color: 0x5a544c,
+    metalness: 0.85,
+    roughness: 0.4,
+  });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x221e1b, metalness: 0.6, roughness: 0.6 });
+  const lit = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#ffb070').multiplyScalar(1.5),
+    toneMapped: false,
+  });
+  const ring = (r: number, tube: number, speed: number, arc = Math.PI * 2) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 96, arc), metal);
+    m.userData.clock = speed;
+    g.add(m);
+    return m;
+  };
+  // A geared ring: a band with teeth all round, turning slowly.
+  const gear = ring(R * 1.2, R * 0.025, 0.08);
+  const teeth = 60;
+  const tooth = new THREE.BoxGeometry(R * 0.03, R * 0.06, R * 0.05);
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2;
+    const t = new THREE.Mesh(tooth, dark);
+    t.position.set(Math.cos(a) * R * 1.24, Math.sin(a) * R * 1.24, 0);
+    t.rotation.z = a;
+    gear.add(t);
+  }
+  // A tick ring turning the other way, every sixth tick lit.
+  const ticks = ring(R * 1.36, R * 0.008, -0.14);
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const long = i % 6 === 0;
+    const t = new THREE.Mesh(
+      new THREE.BoxGeometry(R * 0.012, R * (long ? 0.09 : 0.045), R * 0.012),
+      long ? lit : metal,
+    );
+    t.position.set(Math.cos(a) * R * 1.42, Math.sin(a) * R * 1.42, 0);
+    t.rotation.z = a - Math.PI / 2;
+    ticks.add(t);
+  }
+  // Two broken arcs, offset, turning at different speeds.
+  for (const [k, speed, start] of [
+    [1.54, 0.05, 0.3],
+    [1.62, -0.03, 2.1],
+  ] as const) {
+    for (let j = 0; j < 3; j++) {
+      const arc = ring(R * k, R * 0.012, speed, Math.PI * 0.42);
+      arc.rotation.z = start + (j * Math.PI * 2) / 3;
+    }
+  }
+  // Four brackets at the corners, still, each with a small lamp.
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(R * 0.05, R * 0.22, R * 0.08), dark);
+    b.position.set(Math.cos(a) * R * 1.72, Math.sin(a) * R * 1.72, 0);
+    b.rotation.z = a;
+    g.add(b);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(R * 0.03, R * 0.03, R * 0.03), lit);
+    l.position.set(Math.cos(a) * R * 1.8, Math.sin(a) * R * 1.8, R * 0.04);
+    l.userData.blink = i;
+    g.add(l);
+  }
+  g.userData.clockwork = true;
+  return g;
+}
+
+/** Turns a clockwork's rings and blinks its lamps. */
+export function turnClockwork(g: THREE.Object3D, t: number) {
+  for (const c of g.children) {
+    const speed = c.userData.clock as number | undefined;
+    if (speed !== undefined) {
+      if (c.userData.z0 === undefined) c.userData.z0 = c.rotation.z;
+      c.rotation.z = c.userData.z0 + t * speed;
+    }
+    if (c.userData.blink !== undefined) c.visible = Math.sin(t * 2 + c.userData.blink * 1.7) > -0.3;
+  }
+}
+
+/**
  * The gate: a portal ring with the other place showing inside. From space you see the Mars desert
  * under its orange sky; from Mars you see the dark of space with a few stars.
  */
@@ -56,9 +141,12 @@ export function marsGate(to: Place): THREE.Group {
   g.add(view);
   const glow = glowSprite(to === 'mars' ? '#ff6a2a' : '#c8b8a8', 260, 0.35);
   g.add(glow);
+  const clock = clockwork(70);
+  g.add(clock);
   g.userData.gateTo = to;
   g.userData.tick = (t: number) => {
     mat.uniforms.uTime.value = t;
+    turnClockwork(clock, t);
   };
   return g;
 }
@@ -174,4 +262,108 @@ export function marsWorld(): MarsWorldView {
       for (const l of lamps) l.visible = Math.sin(t * 2.4 + l.userData.phase) > 0.2;
     },
   };
+}
+
+export interface TunnelView {
+  group: THREE.Group;
+  /** t: seconds; fade: 0 (gone) to 1 (fills the view). */
+  update(t: number, fade: number): void;
+}
+
+/** How long the ride through the tunnel lasts, and when (in it) the other place is swapped in. */
+export const TUNNEL_TIME = 1.8;
+export const TUNNEL_SWAP = 0.45;
+
+/**
+ * The warp tunnel to Mars and back (his picture, 2026-12-21: "these kind of like tunnels with that
+ * distant like halo ring into it … it should be orange"): you rush down a tube of torn orange
+ * light toward a glowing halo ring round a dark centre far ahead. Held in front of the camera,
+ * drawn over everything while it shows.
+ */
+export function warpTunnel(): TunnelView {
+  const group = new THREE.Group();
+  const L = 900;
+  const wallMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uFade: { value: 0 } },
+    vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `uniform float uTime; uniform float uFade; varying vec2 vU;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y); }
+      void main(){
+        float along = vU.y;
+        vec2 p = vec2(vU.x * 24.0, along * 30.0 + uTime * 9.0);
+        float torn = noise(p) * 0.6 + noise(p * 2.3) * 0.4;
+        float ridges = smoothstep(0.45, 0.9, torn);
+        float rings = 0.5 + 0.5 * sin(along * 140.0 + uTime * 22.0);
+        float deep = smoothstep(0.0, 1.0, along);
+        float ridges2 = smoothstep(0.3, 0.8, torn);
+        vec3 dark = vec3(0.22, 0.07, 0.03);
+        vec3 hot = vec3(1.0, 0.58, 0.24) * 1.7;
+        vec3 col = mix(dark, hot, ridges2 * (0.5 + 0.5 * deep) + rings * 0.12 * deep);
+        gl_FragColor = vec4(col, uFade);
+      }`,
+    side: THREE.BackSide,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+  });
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(40, 8, L, 48, 1, true), wallMat);
+  // Its wide mouth round you, narrowing far ahead (-z).
+  wall.rotation.x = -Math.PI / 2;
+  wall.position.z = -L / 2 + 20;
+  wall.renderOrder = 1000;
+  group.add(wall);
+  const coreMat = new THREE.MeshBasicMaterial({
+    color: 0x0b0704,
+    transparent: true,
+    depthTest: false,
+    fog: false,
+  });
+  const core = new THREE.Mesh(new THREE.CircleGeometry(8.5, 40), coreMat);
+  core.position.z = -L + 30;
+  core.renderOrder = 1001;
+  group.add(core);
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#ffb070').multiplyScalar(2.2),
+    transparent: true,
+    depthTest: false,
+    toneMapped: false,
+    fog: false,
+  });
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(9, 1.1, 8, 64), haloMat);
+  halo.position.z = -L + 29;
+  halo.renderOrder = 1002;
+  halo.userData.halo = true;
+  group.add(halo);
+  const glow = glowSprite('#ff8a3a', 90, 0.8);
+  const glowMat = glow.material as THREE.SpriteMaterial;
+  glowMat.depthTest = false;
+  glowMat.fog = false;
+  glow.position.z = -L + 32;
+  glow.renderOrder = 1003;
+  group.add(glow);
+  group.visible = false;
+  group.userData.tunnel = true;
+  return {
+    group,
+    update(t, fade) {
+      group.visible = fade > 0.001;
+      wallMat.uniforms.uTime.value = t;
+      wallMat.uniforms.uFade.value = fade;
+      coreMat.opacity = fade;
+      haloMat.opacity = fade;
+      glowMat.opacity = 0.8 * fade;
+      halo.scale.setScalar(1 + 0.06 * Math.sin(t * 6));
+    },
+  };
+}
+
+/** The tunnel's cover over the view at a moment of the ride: in fast, held, out gently. */
+export function tunnelFade(u: number): number {
+  if (u <= 0 || u >= TUNNEL_TIME) return 0;
+  if (u < 0.3) return u / 0.3;
+  if (u < TUNNEL_TIME - 0.5) return 1;
+  return (TUNNEL_TIME - u) / 0.5;
 }

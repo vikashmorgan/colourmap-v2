@@ -316,6 +316,40 @@ it. Enemies have a bit more life … so I have to follow them, chase them".
   gunship with you on its tail (within 380 m, your nose on it, from behind) weaves side to side
   and up and down, so you have to chase it.
 
+## Round 7 (built 2026-12-21, from his pictures)
+
+- **Clockwork round the gate** ("high-tech stuff around, like clockwork"): the Mars gate wears thin
+  dark-metal rings turning at their own speeds (one each way), a geared ring, a ring of ticks with
+  every sixth lit amber, broken arcs, and four still brackets with small blinking lamps.
+- **The warp tunnel** ("tunnels with that distant like halo ring … it should be orange"): flying
+  through the gate, you ride 1.8 s down a tube of torn orange light toward a glowing halo ring
+  round a dark centre. The fight holds while you ride; the other place is swapped in behind the
+  tunnel (0.45 s in), and it fades out over you as you come out of the far gate.
+- **The ship's intelligence** ("geometric cool shapes … takes shape … when you lock onto an enemy,
+  when you approach an enemy mothership … subtle"): round your lock a thin cream reticle builds in,
+  layer after layer flying in from wide (arcs, a turning tick ring, a dashed ring turning the
+  other way, four brackets, crosshair stubs, a small diamond), about 120 px across, 60% strong. A
+  new target builds it again. Within 700 m of a mission target on a big ship, a larger gold one
+  closes round its marker.
+- **Guns as three warm rings** (his "low kick, mid snare, hi-hats" picture): Lasers / Rapid,
+  Missiles / Seek, Scatter / Spread, side by side; the gun in hand burns bright, the others
+  smoulder; tap one to take it. Q still steps through them. A pattern to reuse for menus (Sky Maps).
+- **Pirate paint** ("more black, more dark … dark red … red lines … white lines … like hornets …
+  square, rectangular, angular"): gunships wear one of three liveries by number: black with red
+  stripes, dark red hornet with black bands, black with bone-white stripes; two thin lines down
+  the back, two bands across the tail; squared pods with square collars and square neon intakes.
+  The Rebels stay chrome and rounded.
+- **The alien swarm** ("a ball of light … alien intelligence … light shapes … a tunnel that goes
+  through them … at some moment they turn against you … a lot of tiny ships that are easy to take
+  down"): off the field's upper right, a white ball of light with 48 small glowing rings of light
+  holding a slow-turning tunnel (six rings of eight) that opens toward the fight, faint threads to
+  the inner rings. Calm, it is scenery: fly through. The base radios when you first come within
+  380 m ("Unknown lights ahead. They seem peaceful."). 14 s later, or at once if you shoot one,
+  they turn: they flicker red for 2.2 s ("They are turning on you!"), then every drone hunts you,
+  weaving round you 34 m out and firing small bolts (3 hull) every few seconds within 220 m. One
+  hit downs a drone. When all are down the ball dims ("Swarm cleared"); 45 s later it wakes, calm.
+  Space only (not over Mars).
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

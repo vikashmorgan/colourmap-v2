@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { rebelEmblem } from '@/components/space/capital-ships';
+import { marsGate } from '@/components/space/mars-props';
 import {
   BALLROOM,
   COMMAND,
@@ -22,6 +23,7 @@ import {
   STAIR,
   TEMPLE,
   TRIANGLE_GATE,
+  TUBE,
 } from '@/lib/art/mothership';
 
 export const ORANGE = '#ff8a3a';
@@ -734,7 +736,7 @@ export function ballroom(): RoomView & { setLights(u: number): void; switchAt: T
   const H = 60;
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x3a3836, roughness: 0.8 });
   const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(0, 0, 0), toneMapped: false });
-  const wall = roundWall({ ...k, wall: wallMat, neon: red }, BALLROOM.r, H, [], 0, false);
+  const wall = roundWall({ ...k, wall: wallMat, neon: red }, BALLROOM.r, H, [Math.PI], 0, false);
   g.add(wall);
   // The broken ring platform: arcs of a ring with gaps.
   for (let i = 0; i < 5; i++) {
@@ -786,11 +788,25 @@ export function ballroom(): RoomView & { setLights(u: number): void; switchAt: T
   switchAt.add(knob);
   switchAt.position.set(0, 0, -30);
   g.add(switchAt);
+  // The launch portal on the far wall (his picture, 2026-12-21: the gate "inside the pirate ships
+  // for the launch pads … for going out from inside the ship into space"): the clockwork gate
+  // with stars inside, standing on its own platform, facing you as you come in.
+  const launch = marsGate('space');
+  launch.scale.setScalar(0.2);
+  launch.position.set(0, 18, BALLROOM.r - 3);
+  launch.rotation.y = Math.PI;
+  launch.userData.launchPortal = true;
+  g.add(launch);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(22, 2, 8), k.rib);
+  pad.position.set(0, 1, BALLROOM.r - 5);
+  g.add(pad);
+  const tick = launch.userData.tick as (t: number) => void;
   return {
     group: g,
     switchAt,
     update(t) {
       ball.rotation.y = t * 0.05;
+      tick(t);
     },
     setLights(u) {
       red.color.setRGB(2 * u + 0.25, 0.25 * u + 0.05, 0.15 * u + 0.03);
@@ -798,6 +814,75 @@ export function ballroom(): RoomView & { setLights(u: number): void; switchAt: T
       (glow.material as THREE.SpriteMaterial).opacity = 0.5 * u;
       light.intensity = 900 * u;
       dim.intensity = 40 * (1 - u * 0.5);
+    },
+  };
+}
+
+/**
+ * The pirates' neon tube (asked 2026-12-21: "show me how there's the corridor inside the pirate
+ * ships"; earlier: pirate bases are red and orange neon, "tubes … with neon circles"): a round dark
+ * metal tube with a flat deck, red and orange neon circles every few metres, a lit line down each
+ * side of the deck, and a black skull plate over the far mouth. Always lit, dimly red.
+ */
+export function pirateTube(): RoomView {
+  const g = new THREE.Group();
+  const { half, z0, z1, r } = TUBE;
+  const len = z1 - z0 + 4;
+  const mid = (z0 + z1) / 2 + 2;
+  const shell = new THREE.Mesh(
+    new THREE.CylinderGeometry(r, r, len, 32, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0x2a2826,
+      metalness: 0.7,
+      roughness: 0.5,
+      side: THREE.BackSide,
+    }),
+  );
+  shell.rotation.x = Math.PI / 2;
+  shell.position.set(0, r - 1.2, mid);
+  g.add(shell);
+  const deck = new THREE.Mesh(
+    new THREE.PlaneGeometry(half * 2 + 1, len),
+    new THREE.MeshStandardMaterial({ color: 0x1a1816, metalness: 0.6, roughness: 0.35 }),
+  );
+  deck.rotation.x = -Math.PI / 2;
+  deck.position.set(0, 0.02, mid);
+  g.add(deck);
+  const neon = (c: string) =>
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(c).multiplyScalar(1.8),
+      toneMapped: false,
+    });
+  const redN = neon('#ff3a20');
+  const orangeN = neon('#ff8a3a');
+  let n = 0;
+  for (let z = z0 + 3; z < z1; z += 5) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(r - 0.25, 0.09, 6, 64),
+      n % 3 === 2 ? orangeN : redN,
+    );
+    ring.position.set(0, r - 1.2, z);
+    ring.userData.tubeRing = n;
+    g.add(ring);
+    n++;
+  }
+  for (const sx of [-1, 1]) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, len), redN);
+    line.position.set(sx * half, 0.06, mid);
+    g.add(line);
+  }
+  for (const z of [z0 + 12, (z0 + z1) / 2, z1 - 10]) {
+    const l = new THREE.PointLight('#ff4a2a', 60, 26, 1.6);
+    l.position.set(0, r, z);
+    g.add(l);
+  }
+  const rings = g.children.filter((c) => c.userData.tubeRing !== undefined);
+  return {
+    group: g,
+    update(t) {
+      // A slow pulse runs down the rings toward the ball room.
+      for (const c of rings)
+        c.scale.setScalar(1 + 0.02 * Math.sin(t * 3 - c.userData.tubeRing * 0.7));
     },
   };
 }

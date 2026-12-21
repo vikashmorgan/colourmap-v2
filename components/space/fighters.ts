@@ -172,17 +172,39 @@ function crossWings(mat: THREE.Material, dark: THREE.Material): THREE.Group {
  * armoured engine pods, dorsal fins on the top pods, a hot neon intake on each pod and the Drive
  * game's own white-hot flame out of each one.
  */
-function gunship(env: THREE.Texture | null): {
+/**
+ * The pirates' paint jobs (asked 2026-12-21: "more black, more dark … some like dark red … red
+ * lines … or white lines … a bit like bees or hornets"): a hull colour and a stripe colour. Every
+ * gunship wears one, by its number.
+ */
+export const PIRATE_LIVERIES = [
+  { name: 'Black, red stripes', hull: 0x18181c, stripe: '#c02a1a' },
+  { name: 'Dark red hornet', hull: 0x3e1210, stripe: '#121214' },
+  { name: 'Black, bone stripes', hull: 0x141416, stripe: '#e8dcc8' },
+] as const;
+
+function gunship(
+  env: THREE.Texture | null,
+  livery = 0,
+): {
   group: THREE.Group;
   glows: THREE.Sprite[];
   plumes: Plume[];
 } {
   const group = new THREE.Group();
+  const paint = PIRATE_LIVERIES[livery % PIRATE_LIVERIES.length];
+  group.userData.livery = paint.name;
   const hull = new THREE.MeshStandardMaterial({
-    color: 0x55565c,
-    metalness: 0.75,
-    roughness: 0.5,
+    color: paint.hull,
+    metalness: 0.6,
+    roughness: 0.45,
     envMap: env,
+  });
+  const stripe = new THREE.MeshStandardMaterial({
+    color: paint.stripe,
+    metalness: 0.3,
+    roughness: 0.5,
+    emissive: new THREE.Color(paint.stripe).multiplyScalar(0.25),
   });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1c1c22, metalness: 0.6, roughness: 0.6 });
   const rust = new THREE.MeshStandardMaterial({ color: 0x5a3422, metalness: 0.4, roughness: 0.8 });
@@ -231,6 +253,19 @@ function gunship(env: THREE.Texture | null): {
   const skull = skullDecal(2.1);
   skull.position.set(0, 0.72, -0.2);
   group.add(skull);
+  // Paint: two thin lines down the back past the skull, and hornet bands across the tail.
+  for (const x of [-1.25, 1.25]) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 5.2), stripe);
+    line.position.set(x, 0.74, 0.6);
+    line.userData.stripe = true;
+    group.add(line);
+  }
+  for (const z of [-1.6, -2.2]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.05, 0.3), stripe);
+    band.position.set(0, 0.73, z);
+    band.userData.stripe = true;
+    group.add(band);
+  }
   // A short spine aft and a rust plate on one flank.
   const spine = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 1.6), dark);
   spine.position.set(0, 0.8, -2.1);
@@ -281,22 +316,26 @@ function gunship(env: THREE.Texture | null): {
     blade.rotation.z = sx * Math.atan2(y * 0.5, Math.abs(x) - 1.6);
     group.add(blade);
     const pod = new THREE.Group();
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.82, 3.2, 18), hull);
-    shell.rotation.x = Math.PI / 2;
+    // Angular, not round (the pirates' ships are "square, rectangular, angular"): a squared pod,
+    // square armour collars in the stripe colour, a square neon intake.
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.82, 3.2, 4), hull);
+    shell.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+    shell.userData.angular = true;
     pod.add(shell);
     for (const z of [-0.6, 0.5]) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.08, 6, 20), dark);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.32, 0.18), z < 0 ? stripe : dark);
       band.position.z = z;
       pod.add(band);
     }
-    const intake = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 6, 20), neon);
+    const intake = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 4, 4), neon);
+    intake.rotation.z = Math.PI / 4;
     intake.position.z = 1.62;
     pod.add(intake);
-    const cap = new THREE.Mesh(new THREE.CircleGeometry(0.46, 18), dark);
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), dark);
     cap.position.z = 1.6;
     pod.add(cap);
-    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.62, 0.5, 18, 1, true), dark);
-    nozzle.rotation.x = Math.PI / 2;
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.62, 0.5, 4, 1, true), dark);
+    nozzle.rotation.set(Math.PI / 2, Math.PI / 4, 0);
     nozzle.position.z = -1.85;
     pod.add(nozzle);
     if (y > 0) {
@@ -435,10 +474,12 @@ export function buildFighter(
   kind: CraftKind,
   env: THREE.Texture | null,
   parts?: Partial<ShipParts>,
+  /** Which pirate paint job a gunship wears (its number in the battle). */
+  livery = 0,
 ): FighterView {
   if (kind === 'gunship' || kind === 'sputnik') {
     const { group, glows, plumes } =
-      kind === 'gunship' ? gunship(env) : { ...sputnik(env), plumes: [] as Plume[] };
+      kind === 'gunship' ? gunship(env, livery) : { ...sputnik(env), plumes: [] as Plume[] };
     let spin = 0;
     return {
       group,

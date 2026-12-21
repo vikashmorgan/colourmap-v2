@@ -18,7 +18,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { IntelReticle } from '@/components/space/IntelReticle';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
+import { WeaponRings } from '@/components/space/WeaponRings';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import {
   type BattleEvent,
@@ -28,7 +30,6 @@ import {
   type PartId,
   PLAYER_HP,
   traitsOf,
-  weaponName,
 } from '@/lib/art/space';
 import {
   moveCategory,
@@ -47,6 +48,9 @@ export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
 const RED = '#e0442a';
 const GOLD = '#C4A060';
+const CREAM = '#F5ECDC';
+/** Within this many metres of a mission target the ship's reticle closes round it. */
+const GOAL_NEAR = 700;
 const serif = 'var(--font-serif), Georgia, serif';
 /** How far the thumb moves for a full turn (px). */
 export const STICK_REACH = 56;
@@ -162,17 +166,18 @@ export default function SpaceFlight() {
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [status, setStatus] = useState<SpaceStatus>(START);
-  const [mark, setMark] = useState<Pick<LockMark, 'name' | 'range' | 'hull'>>({
+  const [mark, setMark] = useState<Pick<LockMark, 'name' | 'range' | 'hull' | 'id'>>({
     name: '',
     range: 0,
     hull: 1,
+    id: -1,
   });
   const [touch, setTouch] = useState(false);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<{ text: string; n: number; tone: NoteTone } | null>(null);
   const clearNote = useCallback(() => setNote(null), []);
   const goalRef = useRef<HTMLDivElement>(null);
-  const [goal, setGoal] = useState({ name: '', range: 0 });
+  const [goal, setGoal] = useState({ name: '', range: 0, near: false });
   const radioQueue = useRef<RadioLine[]>([]);
   const [radio, setRadio] = useState<RadioLine | null>(null);
   const nextRadio = useCallback(() => setRadio(radioQueue.current.shift() ?? null), []);
@@ -241,11 +246,13 @@ export default function SpaceFlight() {
       if (m.visible && (m.name !== goalName || range !== goalRange)) {
         goalName = m.name;
         goalRange = range;
-        setGoal({ name: m.name, range });
+        // Close to a target on a big ship, the ship's intelligence closes round it.
+        setGoal({ name: m.name, range, near: !m.edge && m.range < GOAL_NEAR });
       }
     };
     let lastName = '';
     let lastRange = -1;
+    let lastId = -1;
     scene.onMark = (m) => {
       const el = markRef.current;
       if (el) {
@@ -257,10 +264,11 @@ export default function SpaceFlight() {
       }
       // Re-render the label only when what it says changes.
       const range = Math.round(m.range / 10) * 10;
-      if (m.visible && (m.name !== lastName || range !== lastRange)) {
+      if (m.visible && (m.name !== lastName || range !== lastRange || m.id !== lastId)) {
         lastName = m.name;
         lastRange = range;
-        setMark({ name: m.name, range, hull: m.hull });
+        lastId = m.id;
+        setMark({ name: m.name, range, hull: m.hull, id: m.id });
       }
     };
     const onResize = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
@@ -552,6 +560,7 @@ export default function SpaceFlight() {
           willChange: 'transform',
         }}
       >
+        <IntelReticle size={124} color={CREAM} lockKey={mark.id} />
         <div
           style={{
             position: 'absolute',
@@ -719,6 +728,7 @@ export default function SpaceFlight() {
           willChange: 'transform',
         }}
       >
+        {goal.near && <IntelReticle size={150} color={GOLD} lockKey={goal.name} />}
         <div
           style={{
             position: 'absolute',
@@ -800,14 +810,7 @@ export default function SpaceFlight() {
                 Next target
               </button>
             )}
-            <button
-              type="button"
-              aria-label={`Gun: ${weaponName(status.weapon)}, switch`}
-              onClick={() => sceneRef.current?.nextWeapon()}
-              style={{ ...pill, padding: '6px 14px', fontSize: 13 }}
-            >
-              {weaponName(status.weapon)}
-            </button>
+            <WeaponRings weapon={status.weapon} onPick={(id) => sceneRef.current?.setWeapon(id)} />
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
               <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
                 <button

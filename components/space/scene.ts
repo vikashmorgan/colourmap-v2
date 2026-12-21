@@ -59,10 +59,22 @@ import {
   stepMission,
 } from '@/lib/art/space-mission';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
+import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { Debris, Smoke, Streaks, Trails } from './effects';
 import { buildFighter, type FighterView } from './fighters';
-import { MARS_FOG, MARS_SKY, type MarsWorldView, marsGate, marsWorld } from './mars-props';
+import {
+  MARS_FOG,
+  MARS_SKY,
+  type MarsWorldView,
+  marsGate,
+  marsWorld,
+  TUNNEL_SWAP,
+  TUNNEL_TIME,
+  type TunnelView,
+  tunnelFade,
+  warpTunnel,
+} from './mars-props';
 import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-props';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import {
@@ -84,6 +96,7 @@ import {
   station,
   turnPortal,
 } from './props';
+import { type SwarmView, swarmView } from './swarm';
 
 export interface SpaceStatus {
   hp: number;
@@ -128,6 +141,8 @@ export interface LockMark {
   /** Metres to the target, and its hull 0..1. */
   range: number;
   hull: number;
+  /** Which craft (-1 when none): a new one builds the ship's reticle again. */
+  id: number;
 }
 
 /** Where the satellites drift. */
@@ -206,6 +221,13 @@ export class SpaceScene {
   private gate: THREE.Group | null = null;
   private mars: MarsWorldView | null = null;
   private spaceOnly: THREE.Object3D[] = [];
+  /** The warp tunnel, seconds into the ride (-1 when not riding), and where it leads. */
+  private tunnel: TunnelView = warpTunnel();
+  tunnelAt = -1;
+  /** The alien swarm (space only) and its picture. */
+  swarm: Swarm = newSwarm();
+  private swarmPic: SwarmView = swarmView();
+  private tunnelTo: Place | null = null;
   private planet!: THREE.Group;
   private haze: THREE.Sprite;
   private design: SpaceDesign;
@@ -274,6 +296,7 @@ export class SpaceScene {
     this.battle = newBattle(opts.seed, setupOf(this.design));
     this.mission = newMission(this.battle);
     this.nova = newNova();
+    this.swarm = newSwarm();
     this.novaView = supernova();
     this.novaView.group.position.set(...NOVA_AT);
     this.scene.add(this.novaView.group);
@@ -337,6 +360,7 @@ export class SpaceScene {
     this.repairGlow.position.set(...REPAIR_AT);
     this.scene.add(this.repairGlow);
 
+    this.scene.add(this.tunnel.group, this.swarmPic.group);
     this.buildFighters();
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -351,7 +375,7 @@ export class SpaceScene {
     this.views.clear();
     for (const c of this.battle.crafts) {
       const garage = c.player && this.design.ship === 'garage';
-      const v = buildFighter(c.kind, this.env, garage ? this.parts : undefined);
+      const v = buildFighter(c.kind, this.env, garage ? this.parts : undefined, c.id);
       this.scene.add(v.group);
       this.views.set(c.id, v);
     }
@@ -516,6 +540,7 @@ export class SpaceScene {
     arriveAtGate(this.battle);
     this.mission = newMission(this.battle);
     this.nova = newNova();
+    this.swarm = newSwarm();
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -541,6 +566,7 @@ export class SpaceScene {
     this.battle = newBattle(undefined, { ...setupOf(d), place: this.place });
     this.mission = newMission(this.battle);
     this.nova = newNova();
+    this.swarm = newSwarm();
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -631,6 +657,7 @@ export class SpaceScene {
     this.battle = newBattle(undefined, { ...setupOf(this.design), place: this.place });
     this.mission = newMission(this.battle);
     this.nova = newNova();
+    this.swarm = newSwarm();
     setLockOn(this.battle, lockOn);
     this.pad = { ...IDLE_PAD };
     this.buildFighters();
@@ -660,6 +687,12 @@ export class SpaceScene {
   }
 
   /** Switches to your next gun. */
+  /** Takes this gun. */
+  setWeapon(id: WeaponId) {
+    this.battle.weapon = id;
+    this.sendStatus(true);
+  }
+
   nextWeapon(): WeaponId {
     const w = nextWeapon(this.battle);
     this.sendStatus(true);
@@ -688,15 +721,31 @@ export class SpaceScene {
   /** One step: the rules, then the picture. */
   frame(dt: number) {
     this.t += dt;
-    if (!this.showing) {
+    // Riding the tunnel: the fight holds; halfway in, the other place is swapped in behind it.
+    if (this.tunnelAt >= 0) {
+      this.tunnelAt += dt;
+      if (this.tunnelTo && this.tunnelAt >= TUNNEL_SWAP) {
+        const to = this.tunnelTo;
+        this.tunnelTo = null;
+        this.goTo(to);
+      }
+      if (this.tunnelAt >= TUNNEL_TIME) this.tunnelAt = -1;
+    }
+    const riding = this.tunnelAt >= 0;
+    if (riding) this.battle.events = [];
+    else if (!this.showing) {
       step(this.battle, this.pad, dt);
       stepMission(this.battle, this.mission, dt);
-      if (this.battle.place === 'space') stepNova(this.battle, this.nova, dt);
+      if (this.battle.place === 'space') {
+        stepNova(this.battle, this.nova, dt);
+        stepSwarm(this.battle, this.swarm, dt);
+      }
     } else this.battle.events = [];
     for (const e of this.battle.events) {
       if (e.type === 'travel') {
         this.onEvent(e);
-        this.goTo(e.to);
+        this.tunnelAt = 0;
+        this.tunnelTo = e.to;
         break;
       }
       if (e.type === 'boom') {
@@ -733,6 +782,9 @@ export class SpaceScene {
         this.onEvent(e);
     }
     this.draw(dt);
+    this.tunnel.group.position.copy(this.camera.position);
+    this.tunnel.group.quaternion.copy(this.camera.quaternion);
+    this.tunnel.update(this.t, this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
     this.renderer.render(this.scene, this.camera);
     this.sendStatus(false);
   }
@@ -800,6 +852,8 @@ export class SpaceScene {
       (this.gate.userData.tick as (t: number) => void)(this.t);
     }
     this.mars?.update(this.t);
+    this.swarmPic.group.visible = this.battle.place === 'space';
+    this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {
       for (const c of m.children) {
         if (c.userData.blink) c.visible = Math.sin(this.t * 1.4 + c.id) > 0.4;
@@ -887,7 +941,7 @@ export class SpaceScene {
 
     if (this.showing) {
       this.showcaseCamera();
-      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0 });
+      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1 });
     } else {
       this.chase(dt);
       this.mark();
@@ -951,7 +1005,7 @@ export class SpaceScene {
     const b = this.battle;
     const t = b.lock === null ? null : b.crafts[b.lock];
     if (!t?.alive) {
-      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0 });
+      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1 });
       return;
     }
     const v = new THREE.Vector3(...t.pos).project(this.camera);
@@ -963,6 +1017,7 @@ export class SpaceScene {
       name: craftName(t.kind),
       range: Math.round(dist(t.pos, playerOf(b).pos)),
       hull: Math.max(0, t.hp / t.maxHp),
+      id: t.id,
     });
   }
 
