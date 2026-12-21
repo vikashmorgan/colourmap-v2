@@ -27,7 +27,7 @@ import {
   TUBE,
   WALKWAY,
 } from '@/lib/art/mothership';
-import { holoProjection, lightShaft, motes } from './atmos';
+import { holoProjection, holoSaturn, lightShaft, motes } from './atmos';
 
 export const ORANGE = '#ff8a3a';
 const ORANGE_HOT = new THREE.Color(ORANGE).multiplyScalar(1.8);
@@ -608,33 +608,10 @@ export function commandRoom(): RoomView {
   const table = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.6, 1.1, 32), k.rib);
   table.position.y = 1.2 + 0.55;
   g.add(table);
-  // The holo: a small supernova and two motherships turning over the table.
-  const holo = new THREE.Group();
-  holo.position.y = 3.4;
-  const holoMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(ORANGE).multiplyScalar(1.4),
-    transparent: true,
-    opacity: 0.7,
-    wireframe: true,
-    toneMapped: false,
-  });
-  const nova = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), holoMat);
-  nova.position.set(-1.2, 0.4, 1);
-  holo.add(nova);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.02, 4, 32), holoMat);
-  ring.position.copy(nova.position);
-  ring.rotation.x = 1.1;
-  holo.add(ring);
-  for (const [x, z] of [
-    [1.2, -1],
-    [0.6, 1.4],
-  ] as const) {
-    const ship = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.4, 4), holoMat);
-    ship.rotation.x = Math.PI / 2;
-    ship.position.set(x, 0, z);
-    holo.add(ship);
-  }
-  g.add(holo);
+  // The holo (asked 2026-12-21): a big Saturn of light over the table, ships circling it.
+  const holo = holoSaturn('#ffa860');
+  holo.group.position.y = 9;
+  g.add(holo.group);
   const tableGlow = glowSprite(ORANGE, 8, 0.35);
   tableGlow.position.set(0, 3.4, 0);
   g.add(tableGlow);
@@ -653,9 +630,9 @@ export function commandRoom(): RoomView {
     c.rotation.y = a + Math.PI;
     g.add(c);
   }
-  // The holo projection: a fan of light up from the table, a grid of light and scanning rings,
-  // with the room's dust caught in it.
-  const proj = holoProjection('#ffa860', 5, 9);
+  // The holo projection: a fan of light up from the table and a grid of light, with the room's
+  // dust caught in it (no climbing rings: he asked for them gone, 2026-12-21).
+  const proj = holoProjection('#ffa860', 5, 9, 0);
   proj.group.position.y = 2.6;
   g.add(proj.group);
   // The Rebel emblem in neon on the wall between two windows, to the side of the holo-table.
@@ -671,7 +648,7 @@ export function commandRoom(): RoomView {
     update(t) {
       proj.update(t);
       air.update(t);
-      holo.rotation.y = t * 0.3;
+      holo.update(t);
       haloMat.color.setRGB(1.7, 0.5 + 0.08 * Math.sin(t * 0.8), 0.72);
     },
   };
