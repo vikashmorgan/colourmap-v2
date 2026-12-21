@@ -38,7 +38,9 @@ export interface RoomView {
 
 export function kit() {
   return {
-    floor: new THREE.MeshStandardMaterial({ color: 0x1a1816, metalness: 0.6, roughness: 0.35 }),
+    // The darker of the two floor tones he saw, everywhere (2026-12-21: "darker floor on the
+    // ships runway … darker one better"): less sheen, so lamps don't lift it to grey.
+    floor: new THREE.MeshStandardMaterial({ color: 0x0a0908, metalness: 0.4, roughness: 0.6 }),
     wall: new THREE.MeshStandardMaterial({ color: 0x24211e, metalness: 0.4, roughness: 0.7 }),
     rib: new THREE.MeshStandardMaterial({ color: 0x2e2a26, metalness: 0.7, roughness: 0.45 }),
     neon: new THREE.MeshBasicMaterial({ color: ORANGE_HOT, toneMapped: false }),
@@ -535,17 +537,28 @@ export function hangar(): RoomView {
   };
 }
 
-/** A lift pad under your ship: a disc with a lit ring. */
+/** Steps up to a lift pad, each with a neon edge (asked 2026-12-21: "3 stairs w neons"). */
+export const PAD_STEPS = 3;
+
+/**
+ * A lift pad under a ship: a dais of three round steps in the dark floor tone, each rimmed in
+ * orange neon, the ship standing on the top one.
+ */
 export function liftPad(): THREE.Group {
   const k = kit();
   const g = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.6, 0.5, 40), k.rib);
-  disc.position.y = 0.25;
-  g.add(disc);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.08, 4, 64), k.neon);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.55;
-  g.add(ring);
+  const rise = 0.35;
+  for (let i = 0; i < PAD_STEPS; i++) {
+    const r = 9.6 + (PAD_STEPS - 1 - i) * 1.6;
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r, rise, 48), k.floor);
+    step.position.y = rise * (i + 0.5);
+    step.userData.padStep = i;
+    g.add(step);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 4, 64), k.neon);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = rise * (i + 1);
+    g.add(ring);
+  }
   return g;
 }
 

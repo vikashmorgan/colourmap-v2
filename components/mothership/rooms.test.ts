@@ -7,6 +7,7 @@ import {
   hangar,
   kit,
   liftPad,
+  PAD_STEPS,
   pillDoor,
   pirateTube,
   porthole,
@@ -83,7 +84,10 @@ describe('the mothership rooms', () => {
   it('builds portholes, lit steps and a lift pad', () => {
     const k = kit();
     expect(box(porthole(k, 3, true)).getSize(new THREE.Vector3()).x).toBeGreaterThan(5);
-    expect(liftPad().children.length).toBeGreaterThan(1);
+    const pad = liftPad();
+    // Three round steps, each with its neon edge.
+    expect(pad.children.filter((c) => c.userData.padStep !== undefined)).toHaveLength(PAD_STEPS);
+    expect(PAD_STEPS).toBe(3);
   });
 
   it('runs the pirates neon tube from its far end to the ball room, ringed with neon', () => {
