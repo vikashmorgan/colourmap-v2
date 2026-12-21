@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { dishGeometry, hulkMesh, moonMesh } from '@/components/drive/rebel-world-view';
 import { glowSprite } from '@/components/drive/vehicles';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
+import { marsCity } from './mars-city';
 import { portal } from './props';
 
 /** The dusty Mars sky the fight there is fought under. */
@@ -252,6 +253,9 @@ export function marsWorld(): MarsWorldView {
   const moon = moonMesh();
   moon.position.set(-2600, 1300, 7600);
   group.add(moon);
+  // The Rebel city: the works, the towers in the dust and the dome city (lib/art/mars-city.ts).
+  const city = marsCity(MARS_GROUND);
+  group.add(city.group);
   // Dust hanging over the plain.
   const dust = glowSprite('#c87a48', 9000, 0.22);
   dust.position.set(0, MARS_GROUND + 600, 3000);
@@ -260,6 +264,7 @@ export function marsWorld(): MarsWorldView {
     group,
     update(t) {
       for (const l of lamps) l.visible = Math.sin(t * 2.4 + l.userData.phase) > 0.2;
+      city.update(t);
     },
   };
 }

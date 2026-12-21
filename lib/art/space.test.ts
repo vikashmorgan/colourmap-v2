@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { insideSolid, MARS_ARCH, MARS_TOWERS } from './mars-city';
 import {
   ALLIES,
   ARENA,
@@ -1056,6 +1057,49 @@ describe('the fight over Mars', () => {
     step(b, IDLE_PAD, 0.02);
     expect(dist(you.pos, dish.pos)).toBeGreaterThan(dish.r);
     expect(b.events.some((e) => e.type === 'bump')).toBe(true);
+  });
+
+  it('raises the Rebel city over Mars only: towers, works and domes bump you, the arch lets you through', () => {
+    expect(newBattle(11, { place: 'space' }).city).toEqual([]);
+    const b = marsClear();
+    expect(b.city.length).toBeGreaterThan(20);
+    const you = playerOf(b);
+    const tower = MARS_TOWERS[0];
+    you.pos = [tower.x, MARS_GROUND + 100, tower.z - tower.hz + 1];
+    you.yaw = 0;
+    you.pitch = 0;
+    const hp = you.hp;
+    step(b, IDLE_PAD, 0.02);
+    expect(b.city.some((s) => insideSolid(s, you.pos))).toBe(false);
+    expect(you.hp).toBeLessThan(hp);
+    expect(b.events.some((e) => e.type === 'bump')).toBe(true);
+    // Straight through the arch's gap: no bump.
+    const c = marsClear();
+    const me = playerOf(c);
+    me.pos = [MARS_ARCH.x - MARS_ARCH.depth, MARS_GROUND + MARS_ARCH.high / 2, MARS_ARCH.z];
+    me.yaw = Math.PI / 2;
+    me.pitch = 0;
+    const full = me.hp;
+    for (let i = 0; i < 120; i++) step(c, IDLE_PAD, 1 / 30);
+    expect(me.pos[0]).toBeGreaterThan(MARS_ARCH.x + MARS_ARCH.depth / 2);
+    expect(me.hp).toBe(full);
+  });
+
+  it("stops bolts on the city's walls", () => {
+    const b = marsClear();
+    const t = MARS_TOWERS[1];
+    b.bolts.push({
+      pos: [t.x - t.hx - 3, MARS_GROUND + 100, t.z],
+      vel: [400, 0, 0],
+      side: 'ember',
+      life: 2,
+      dmg: 5,
+      heavy: false,
+      mine: true,
+      look: 'lasers',
+    });
+    step(b, IDLE_PAD, 0.05);
+    expect(b.bolts).toHaveLength(0);
   });
 
   it('keeps the pirates above the dishes when they dive after you', () => {
