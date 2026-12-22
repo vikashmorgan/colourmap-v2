@@ -509,6 +509,22 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
 
+## Mars: the old city grown (built 2026-12-22)
+
+Asked 2026-12-22: "develop the city", "that mix of like rocks and structures and glass … the use of
+neons", and "don't make that too yellowy yellow … more reddish yellow, orangey yellow".
+
+- The city's lit bands, roof edges, rails and panes burn the warm orange neon of the gates; the
+  lamps along the bridges keep the lighter amber as the odd touch of yellow.
+- Three glass skyways run high between pairs of towers, each with four neon rails. They are solid:
+  fly into one and you bump; above and below it is open.
+- Neon dashes run down the middle of every street between the city blocks, wherever no tower
+  stands.
+- South of the works stands a red rock outcrop the city has built into: a jagged crag and two lower
+  shoulders, three rows of glass fronts with neon edges and ledges on its south face (toward where
+  the fight starts), and a saucer on a mast on top with a lit rim and a red lamp. The rock and the
+  saucer are solid.
+
 ## Mars: the cliff city, the crater city and the mesa towns (built 2026-12-22)
 
 Asked 2026-12-22: "develop the city and show me the other cities as well", "that mix of like rocks

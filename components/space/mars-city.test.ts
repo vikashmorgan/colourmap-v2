@@ -6,9 +6,11 @@ import {
   MARS_COOLERS,
   MARS_DOMES,
   MARS_HALLS,
+  MARS_SKYWAYS,
   MARS_TOWERS,
 } from '@/lib/art/mars-city';
 import { marsCity } from './mars-city';
+import { GATE_NEON } from './mars-gates';
 
 describe('the Mars city view', () => {
   it('draws every hall, cooler, tower, dome and bubble of the plan on the floor', () => {
@@ -98,5 +100,28 @@ describe('the Mars city view', () => {
     const b1 = bubbles[0].position.y;
     v.update(4);
     expect(bubbles[0].position.y).not.toBe(b1);
+  });
+
+  it('grows the city: glass skyways, neon down the streets, a rock outcrop, all in warm orange', () => {
+    const v = marsCity(0);
+    const tagged = (key: string) => {
+      const out: THREE.Object3D[] = [];
+      v.group.traverse((o) => {
+        if (o.userData[key]) out.push(o);
+      });
+      return out;
+    };
+    const skyways = tagged('skyway') as THREE.Mesh[];
+    expect(skyways).toHaveLength(MARS_SKYWAYS.length);
+    for (const w of skyways) expect((w.material as THREE.Material).transparent).toBe(true);
+    const streets = tagged('streetNeon')[0] as THREE.InstancedMesh;
+    expect(streets.count).toBeGreaterThan(200);
+    expect(tagged('outcrop').length).toBeGreaterThanOrEqual(1);
+    // The lit pieces burn the gates' warm orange, not yellow.
+    const lit = streets.material as THREE.MeshBasicMaterial;
+    const warm = new THREE.Color(GATE_NEON).multiplyScalar(1.3);
+    expect(lit.color.r).toBeCloseTo(warm.r);
+    expect(lit.color.g).toBeCloseTo(warm.g);
+    expect(lit.color.r / lit.color.g).toBeGreaterThan(1.5);
   });
 });
