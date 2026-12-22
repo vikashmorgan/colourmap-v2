@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   gritCurve,
+  loadMusic,
   loadMuted,
   MAX_VOICES,
   MIX,
+  MUSIC_MIX,
+  nextMusic,
   SEND,
   SpaceSound,
+  saveMusic,
   saveMuted,
   shareAudio,
 } from './sound';
@@ -18,6 +22,7 @@ function fakeContext() {
     setValueAtTime: vi.fn(),
     exponentialRampToValueAtTime: vi.fn(),
     setTargetAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
   });
   const node = (kind: string) => {
     made.push(kind);
@@ -32,6 +37,7 @@ function fakeContext() {
       pan: param(),
       Q: param(),
       detune: param(),
+      delayTime: param(),
       threshold: param(),
       knee: param(),
       ratio: param(),
@@ -60,6 +66,7 @@ function fakeContext() {
     createDynamicsCompressor: () => node('limit'),
     createConvolver: () => node('verb'),
     createWaveShaper: () => node('grit'),
+    createDelay: () => node('delay'),
     createBuffer: (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) }),
   };
   return ctx;
@@ -205,5 +212,69 @@ describe('the sound pass (lasers with snap and weight, booms with crack and debr
     ctx.currentTime += 0.05;
     expect(s.play(cue('laser'))).toBe(false);
     expect(s.play(cue('bigBoom'))).toBe(true);
+  });
+});
+
+describe('the soundtrack', () => {
+  it('plays Pulse unless you picked another or turned it off, kept on this device', () => {
+    expect(loadMusic()).toBe('pulse');
+    saveMusic('drift');
+    expect(loadMusic()).toBe('drift');
+    saveMusic('off');
+    expect(loadMusic()).toBe('off');
+    window.localStorage.setItem('space.music', 'polka');
+    expect(loadMusic()).toBe('pulse');
+  });
+
+  it('steps Pulse, Drift, off and round again', () => {
+    expect(nextMusic('pulse')).toBe('drift');
+    expect(nextMusic('drift')).toBe('off');
+    expect(nextMusic('off')).toBe('pulse');
+  });
+
+  it('sits under the effects', () => {
+    expect(MUSIC_MIX).toBeLessThan(MIX);
+  });
+
+  it('does nothing before sound starts', () => {
+    const s = new SpaceSound(() => null, false, 'pulse');
+    s.music(0.5);
+    s.setMusic('drift');
+    expect(s.musicChoice).toBe('drift');
+  });
+
+  it('books its notes every frame, even with the effects turned off', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, true, 'pulse');
+    s.start();
+    const before = ctx.made.length;
+    s.music(0);
+    expect(ctx.made.length).toBeGreaterThan(before);
+    expect(ctx.made).toContain('delay');
+  });
+
+  it('goes quiet when switched off, without touching the effects', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false, 'pulse');
+    s.start();
+    s.setMusic('off');
+    expect(loadMusic()).toBe('off');
+    const before = ctx.made.length;
+    s.music(1);
+    expect(ctx.made.length).toBe(before);
+    expect(s.muted).toBe(false);
+    expect(s.play(cue())).toBe(true);
+  });
+
+  it('starts a fresh track when you switch to another', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false, 'pulse');
+    s.start();
+    s.music(0);
+    const delays = ctx.made.filter((k) => k === 'delay').length;
+    s.setMusic('drift');
+    s.music(0);
+    expect(ctx.made.filter((k) => k === 'delay').length).toBe(delays + 1);
+    s.dispose();
   });
 });

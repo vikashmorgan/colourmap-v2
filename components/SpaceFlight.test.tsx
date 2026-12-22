@@ -36,6 +36,10 @@ const { made, FakeScene } = vi.hoisted(() => {
       setMuted: vi.fn((m: boolean) => {
         this.sound.muted = m;
       }),
+      musicChoice: 'pulse' as string,
+      setMusic: vi.fn((m: string) => {
+        this.sound.musicChoice = m;
+      }),
     };
     constructor(_c: unknown, opts: unknown) {
       this.opts = opts;
@@ -564,5 +568,28 @@ describe('round 13 sound in the panel', () => {
     fireEvent.keyDown(window, { code: 'KeyM' });
     expect(s.sound.setMuted).toHaveBeenLastCalledWith(false);
     expect(screen.getByRole('button', { name: 'Sound on' })).toBeDefined();
+  });
+
+  it('steps the soundtrack with its own Music switch: Pulse, Drift, off, leaving the effects alone', () => {
+    fly();
+    const s = made[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Music: Pulse' }));
+    expect(s.sound.setMusic).toHaveBeenLastCalledWith('drift');
+    fireEvent.click(screen.getByRole('button', { name: 'Music: Drift' }));
+    expect(s.sound.setMusic).toHaveBeenLastCalledWith('off');
+    const off = screen.getByRole('button', { name: 'Music off' });
+    expect(off.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(off);
+    expect(s.sound.setMusic).toHaveBeenLastCalledWith('pulse');
+    expect(s.sound.setMuted).not.toHaveBeenCalled();
+  });
+
+  it('remembers the soundtrack choice on this device', () => {
+    window.localStorage.setItem('space.music', 'drift');
+    fly();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Music: Drift' })).toBeDefined();
+    window.localStorage.removeItem('space.music');
   });
 });

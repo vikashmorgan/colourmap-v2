@@ -102,6 +102,7 @@ import {
   warpTunnel,
 } from './mars-props';
 import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-props';
+import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import {
   FINISHES,
@@ -1293,8 +1294,9 @@ export class SpaceScene {
 
   /** This frame's events as sound, heard from your ship, and your engine's hum. */
   private hear() {
-    if (!this.sound.playing) return;
     const you = this.battle.crafts.find((c) => c.player);
+    this.sound.music(fightHeat(this.battle.crafts, you));
+    if (!this.sound.playing) return;
     if (!you) return;
     const ear = { pos: you.pos, yaw: you.yaw };
     for (const e of this.battle.events) {

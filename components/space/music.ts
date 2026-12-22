@@ -30,6 +30,30 @@ export const CHORDS: number[][] = [
   [-5, 4, 11, 14, 16],
 ];
 
+/** The two tracks: Pulse (the first, which builds with the fight) and Drift (soft and psychedelic). */
+export type Track = 'pulse' | 'drift';
+export const TRACKS: Track[] = ['pulse', 'drift'];
+
+/** How near a pirate must be to count toward the fight's heat. */
+export const HEAT_RANGE = 500;
+/** Pirates near you for a full-heat fight. */
+export const HEAT_FULL = 4;
+
+/** How hot the fight is, 0 calm .. 1 full: the pirates alive within reach of you. */
+export function fightHeat(
+  crafts: { side: string; alive: boolean; pos: readonly number[] }[],
+  you: { pos: readonly number[] } | undefined,
+): number {
+  if (!you) return 0;
+  let n = 0;
+  for (const c of crafts) {
+    if (c.side !== 'raider' || !c.alive) continue;
+    const d = Math.hypot(c.pos[0] - you.pos[0], c.pos[1] - you.pos[1], c.pos[2] - you.pos[2]);
+    if (d < HEAT_RANGE) n++;
+  }
+  return Math.min(1, n / HEAT_FULL);
+}
+
 export const midiHz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
 /** Which layers sound at a heat (0 calm .. 1 full fight), each 0..1. */
@@ -79,6 +103,21 @@ export function partsAt(bar: number) {
   };
 }
 
+/** What, if anything, Drift sounds on a sixteenth beside its drone and pad: sparse and uneven. */
+export function driftCall(step: number): 'bell' | 'voice' | 'creature' | null {
+  const inCycle = step % (16 * 8);
+  if (inCycle === 36 || inCycle === 100) return 'voice';
+  if (inCycle === 70) return 'creature';
+  if (step % 16 === 0 || step % 16 === 6 || step % 16 === 11) {
+    if ((step * 7) % 5 === 0) return 'bell';
+  }
+  return null;
+}
+
+/** Drift's bell notes walk the desert scale. */
+export const bellNote = (step: number) =>
+  DESERT[(step * 3) % DESERT.length] + (step % 32 < 16 ? 0 : 12);
+
 /** The reed's slow line: a few long notes per four bars, sliding between them. */
 export const REED = [7, 8, 7, 4, 5, 4, 1, 0];
 
@@ -95,6 +134,7 @@ export class SpaceMusic {
   constructor(
     private ctx: Ctx,
     into: AudioNode,
+    readonly track: Track = 'pulse',
   ) {
     this.out = ctx.createGain();
     this.out.gain.value = 0.55;
@@ -110,10 +150,12 @@ export class SpaceMusic {
     this.deepOut.gain.value = 0.22;
     this.deepOut.connect(this.out);
     // A dotted-eighth echo on the arpeggio and the reed: the wide, open feel.
-    this.delay = ctx.createDelay(2);
-    this.delay.delayTime.value = BEAT * 0.75;
+    // Drift's echoes are longer and ring on far more (asked: "I like the echoes behind").
+    const drift = track === 'drift';
+    this.delay = ctx.createDelay(3);
+    this.delay.delayTime.value = BEAT * (drift ? 1.5 : 0.75);
     const fb = ctx.createGain();
-    fb.gain.value = 0.38;
+    fb.gain.value = drift ? 0.62 : 0.38;
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
     tone.frequency.value = 2400;
@@ -141,7 +183,11 @@ export class SpaceMusic {
     const l = layersAt(this.heat);
     const t = this.ctx.currentTime;
     for (const k of Object.keys(l) as (keyof typeof l)[]) {
-      const level = { pad: 0.45, reed: 0.32, pulse: 0.55, arp: 0.24, drums: 0.6 }[k] * l[k];
+      const level =
+        this.track === 'drift'
+          ? { pad: 0.5, reed: 0.3, pulse: 0, arp: 0.3, drums: 0 }[k] *
+            (k === 'pad' || k === 'arp' ? 1 : l[k])
+          : { pad: 0.45, reed: 0.32, pulse: 0.55, arp: 0.24, drums: 0.6 }[k] * l[k];
       if (glide <= 0) this.layers[k].gain.value = level;
       else this.layers[k].gain.setTargetAtTime(level, t, glide / 3);
     }
@@ -149,9 +195,19 @@ export class SpaceMusic {
 
   /** Schedules every note that starts before `until` (seconds on the audio clock). */
   schedule(until: number) {
-    if (this.next === 0) this.next = Math.max(this.ctx.currentTime, 0.05);
     const sixteenth = BEAT / 4;
+    // After a pause (music switched off, tab hidden), pick up from now, never in a rush of late notes.
+    const now = this.ctx.currentTime;
+    if (this.next < now) {
+      const skip = Math.ceil((Math.max(now, 0.05) - this.next) / sixteenth);
+      this.next += skip * sixteenth;
+      this.step += skip;
+    }
     while (this.next < until) {
+      if (this.track === 'drift') {
+        this.driftStep();
+        continue;
+      }
       const s = this.step;
       const bar = Math.floor(s / 16);
       const inBar = s % 16;
@@ -169,7 +225,173 @@ export class SpaceMusic {
     }
   }
 
+  /**
+   * One sixteenth of Drift: long drones, the slow pad, sparse bells deep in the echo, and far-off
+   * alien voices and creature calls (asked 2026-12-22: "soft, psychedelic … long drones …
+   * voices or murmurs or alien animal sounds in the distance").
+   */
+  private driftStep() {
+    const s = this.step;
+    const bar = Math.floor(s / 16);
+    const inBar = s % 16;
+    const t = this.next;
+    const chord = chordAt(bar);
+    if (inBar === 0 && bar % 4 === 0) this.drone(t, chord[0], BAR * 4);
+    if (inBar === 0 && bar % 2 === 0) this.pad(t, chord, BAR * 2);
+    const call = driftCall(s);
+    if (call === 'bell') this.bell(t, bellNote(s));
+    if (call === 'voice') this.voice(t, s);
+    if (call === 'creature') this.creature(t, s);
+    const parts = partsAt(bar);
+    if (inBar === 0 && bar % 2 === 0 && parts.deep) this.deep(t, chord[0], BAR * 2);
+    this.step++;
+    this.next += BEAT / 4;
+  }
+
   /* ── The instruments ─────────────────────────────────────── */
+
+  /** Sends a sound to the far side of the stereo field, when the browser can pan. */
+  private pan(node: AudioNode, where: number): AudioNode {
+    if (typeof this.ctx.createStereoPanner !== 'function') return node;
+    const p = this.ctx.createStereoPanner();
+    p.pan.value = where;
+    node.connect(p);
+    return p;
+  }
+
+  /** Drift's drone: low detuned saws through a slowly wandering band, for four bars. */
+  private drone(t: number, n: number, len: number) {
+    const ctx = this.ctx;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 3;
+    bp.frequency.setValueAtTime(180, t);
+    bp.frequency.exponentialRampToValueAtTime(900, t + len * 0.45);
+    bp.frequency.exponentialRampToValueAtTime(220, t + len);
+    const g = this.env(t, len * 0.3, len * 0.5, len * 0.4, 0.15);
+    bp.connect(g);
+    g.connect(this.layers.pad);
+    const send = ctx.createGain();
+    send.gain.value = 0.25;
+    g.connect(send);
+    send.connect(this.delay);
+    for (const [semi, d] of [
+      [0, -6],
+      [0, 7],
+      [7, 3],
+      [12, -4],
+    ] as const) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = midiHz(ROOT + n + semi);
+      o.detune.value = d;
+      o.connect(bp);
+      o.start(t);
+      o.stop(t + len * 1.25);
+    }
+  }
+
+  /** A soft glass bell, mostly heard in its echoes. */
+  private bell(t: number, n: number) {
+    const ctx = this.ctx;
+    const g = this.env(t, 0.02, 0.05, 3.2, 0.14);
+    for (const [ratio, lvl] of [
+      [1, 1],
+      [2.76, 0.35],
+      [5.4, 0.12],
+    ] as const) {
+      const o = ctx.createOscillator();
+      o.frequency.value = midiHz(ROOT + 24 + n) * ratio;
+      const og = ctx.createGain();
+      og.gain.value = lvl;
+      o.connect(og);
+      og.connect(g);
+      o.start(t);
+      o.stop(t + 3.4);
+    }
+    const out = this.pan(g, ((n % 5) - 2) * 0.35);
+    out.connect(this.layers.arp);
+    const send = ctx.createGain();
+    send.gain.value = 0.9;
+    out.connect(send);
+    send.connect(this.delay);
+  }
+
+  /** Far-off murmuring voices: breath through two moving vowel bands, low and blurred. */
+  private voice(t: number, s: number) {
+    const ctx = this.ctx;
+    const len = BAR * 1.2;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const g = this.env(t, len * 0.35, len * 0.2, len * 0.45, 5);
+    const vowels = [
+      [300, 870],
+      [400, 2000],
+      [700, 1100],
+      [350, 600],
+    ];
+    const a = vowels[s % 4];
+    const b = vowels[(s + 1) % 4];
+    for (const k of [0, 1]) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = 9;
+      f.frequency.setValueAtTime(a[k], t);
+      f.frequency.linearRampToValueAtTime(b[k], t + len * 0.6);
+      f.frequency.linearRampToValueAtTime(a[k] * 0.9, t + len);
+      src.connect(f);
+      f.connect(g);
+    }
+    const far = ctx.createBiquadFilter();
+    far.type = 'lowpass';
+    far.frequency.value = 1500;
+    g.connect(far);
+    const out = this.pan(far, s % 2 ? 0.7 : -0.7);
+    out.connect(this.layers.reed);
+    const send = ctx.createGain();
+    send.gain.value = 0.8;
+    out.connect(send);
+    send.connect(this.delay);
+    src.start(t, (s * 0.137) % 0.8);
+    src.stop(t + len + 0.1);
+  }
+
+  /** A creature calling in the distance: a slow, wavering, bending howl. */
+  private creature(t: number, s: number) {
+    const ctx = this.ctx;
+    const len = 2.4;
+    const base = midiHz(ROOT + 19 + ((s * 5) % 7));
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(base * 0.8, t);
+    o.frequency.exponentialRampToValueAtTime(base * 1.25, t + len * 0.35);
+    o.frequency.exponentialRampToValueAtTime(base * 0.66, t + len);
+    const vib = ctx.createOscillator();
+    vib.frequency.setValueAtTime(3, t);
+    vib.frequency.linearRampToValueAtTime(9, t + len);
+    const depth = ctx.createGain();
+    depth.gain.value = 40;
+    vib.connect(depth);
+    depth.connect(o.detune);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 3;
+    f.frequency.value = base * 2;
+    const g = this.env(t, 0.5, 0.6, 1.3, 0.5);
+    o.connect(f);
+    f.connect(g);
+    const out = this.pan(g, s % 3 === 0 ? 0.85 : -0.55);
+    out.connect(this.layers.reed);
+    const send = ctx.createGain();
+    send.gain.value = 1;
+    out.connect(send);
+    send.connect(this.delay);
+    for (const n of [o, vib]) {
+      n.start(t);
+      n.stop(t + len + 0.1);
+    }
+  }
 
   private env(t: number, attack: number, hold: number, release: number, level: number) {
     const g = this.ctx.createGain();
