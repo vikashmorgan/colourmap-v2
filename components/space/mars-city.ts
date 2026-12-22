@@ -19,19 +19,26 @@ import {
   MARS_COOLERS,
   MARS_DOMES,
   MARS_HALLS,
+  MARS_OUTCROP,
   MARS_PIPES,
+  MARS_SKYWAYS,
+  MARS_STREETS,
   MARS_TOWERS,
   MARS_TUBE_LINKS,
   type MarsHall,
   type MarsTower,
   pipeLegs,
+  SKYWAY_HALF,
+  skywayEnds,
 } from '@/lib/art/mars-city';
 import { AMBER } from './amber';
 import { bakeStill } from './bake';
 import { inAir } from './mars-air';
-import { chance } from './mars-land';
+import { GATE_NEON } from './mars-gates';
+import { chance, strata } from './mars-land';
 import { type Lamp, lampField, plumes, type Stack, searchlights, traffic } from './mars-life';
 import { skin } from './mars-skin';
+import { rough } from './mars-towns';
 
 export interface MarsCityView {
   group: THREE.Group;
@@ -338,6 +345,102 @@ function tower(t: MarsTower, k: Mats, lamps: Lamp[]): THREE.Group {
   return g;
 }
 
+/* ── The city grown ────────────────────────────────────────── */
+
+/**
+ * Asked 2026-12-22: "develop the city … that mix of like rocks and structures and glass … and the
+ * use of neons". Glass skyways high between towers with neon rails, neon lines down the middle of
+ * the streets, and a red rock outcrop the city has built into: glass fronts in its face, lit
+ * ledges, a saucer on top.
+ */
+function grown(group: THREE.Group, k: Mats, glass: THREE.Material, lamps: Lamp[]) {
+  for (const w of MARS_SKYWAYS) {
+    const [p, q] = skywayEnds(w).map((e) => new THREE.Vector3(...e));
+    const tube = beam(p, q, SKYWAY_HALF * 2, SKYWAY_HALF * 1.4, glass);
+    tube.userData.skyway = true;
+    group.add(tube);
+    const side = new THREE.Vector3(q.z - p.z, 0, p.x - q.x).normalize();
+    for (const s of [-1, 1])
+      for (const dy of [-1, 1]) {
+        const off = side
+          .clone()
+          .multiplyScalar(s * SKYWAY_HALF)
+          .setY(dy * SKYWAY_HALF * 0.7);
+        group.add(beam(p.clone().add(off), q.clone().add(off), 0.9, 0.9, k.lit));
+      }
+  }
+  // Neon dashes down the middle of each street, where no tower stands.
+  const st = MARS_STREETS;
+  const dashes: THREE.Matrix4[] = [];
+  const o = new THREE.Object3D();
+  const open = (x: number, z: number) =>
+    !MARS_TOWERS.some((t) => Math.abs(t.x - x) < t.hx + 6 && Math.abs(t.z - z) < t.hz + 6);
+  for (let x = st.x0 + st.step / 2; x < st.x1; x += st.step)
+    for (let z = st.z0; z < st.z1; z += 24)
+      if (open(x, z)) {
+        o.position.set(x, 0.8, z);
+        o.rotation.set(0, 0, 0);
+        o.updateMatrix();
+        dashes.push(o.matrix.clone());
+      }
+  for (let z = st.z0 + st.step / 2; z < st.z1; z += st.step)
+    for (let x = st.x0; x < st.x1; x += 24)
+      if (open(x, z)) {
+        o.position.set(x, 0.8, z);
+        o.rotation.set(0, Math.PI / 2, 0);
+        o.updateMatrix();
+        dashes.push(o.matrix.clone());
+      }
+  const lines = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.8, 10), k.lit, dashes.length);
+  dashes.forEach((m, i) => lines.setMatrixAt(i, m));
+  lines.userData.streetNeon = dashes.length;
+  group.add(lines);
+  // The outcrop: rough red rock, glass fronts in three rows on its south face, a saucer on top.
+  const c = MARS_OUTCROP;
+  // A main crag and two lower shoulders, all inside the plan's box, so what you see is what you hit.
+  for (const [dx, w, h, d, seed] of [
+    [0, 1.5, 1, 1.6, 411],
+    [-0.62, 0.7, 0.62, 1.7, 412],
+    [0.6, 0.75, 0.48, 1.5, 413],
+  ] as const) {
+    const geo = new THREE.BoxGeometry(c.hx * w, c.h * h, c.hz * d, 5, 6, 4);
+    geo.translate(0, (c.h * h) / 2, 0);
+    const rock = new THREE.Mesh(rough(geo, 46, seed), strata());
+    rock.position.set(c.x + dx * c.hx, 0, c.z);
+    rock.userData.outcrop = true;
+    group.add(rock);
+  }
+  for (const [y, w] of [
+    [40, 150],
+    [90, 110],
+    [140, 70],
+  ] as const) {
+    // On the south face, toward where the fight starts.
+    const fz = c.z - c.hz - 4;
+    group.add(boxFrom([c.x - w / 2, y - 14, fz], [c.x + w / 2, y + 14, fz + 10], glass));
+    group.add(boxFrom([c.x - w / 2, y + 14, fz - 1], [c.x + w / 2, y + 15, fz], k.lit));
+    group.add(
+      boxFrom([c.x - w / 2 - 10, y - 18, fz - 12], [c.x + w / 2 + 10, y - 15, fz + 2], k.iron),
+    );
+  }
+  const sy = c.h + 46;
+  group.add(boxFrom([c.x - 4, c.h - 10, c.z - 4], [c.x + 4, sy, c.z + 4], k.iron));
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(c.saucer, c.saucer * 0.7, 12, 32), k.iron);
+  disc.position.set(c.x, sy, c.z);
+  group.add(disc);
+  const band = new THREE.Mesh(
+    new THREE.CylinderGeometry(c.saucer * 0.8, c.saucer * 0.8, 7, 32, 1, true),
+    glass,
+  );
+  band.position.set(c.x, sy + 9, c.z);
+  group.add(band);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(c.saucer, 1.3, 6, 48), k.lit);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(c.x, sy + 6, c.z);
+  group.add(rim);
+  lamps.push({ at: [c.x, sy + 18, c.z], colour: '#ff3a22', size: 14, blink: 2.2 });
+}
+
 /* ── The dome city ─────────────────────────────────────────── */
 
 /**
@@ -481,9 +584,11 @@ export function marsCity(ground: number): MarsCityView {
     slab: skin(0x6b5142, { key: 'slab', windows: 0.28 }),
     town: skin(0x5a4436, { key: 'town', windows: 0.55, size: 0.5 }),
     concrete: skin(0x7c6250, { key: 'concrete' }),
+    // The lit bands, edges and panes: the warm orange neon (asked 2026-12-22: "not too yellowy …
+    // more reddish yellow, orangey"); the lamps keep the lighter amber as the odd touch.
     lit: inAir(
       new THREE.MeshBasicMaterial({
-        color: new THREE.Color(AMBER.edge).multiplyScalar(1.15),
+        color: new THREE.Color(GATE_NEON).multiplyScalar(1.3),
         toneMapped: false,
         side: THREE.DoubleSide,
       }),
@@ -632,6 +737,9 @@ export function marsCity(ground: number): MarsCityView {
       }
     }
   }
+
+  // The city grown: glass skyways between towers, neon in the streets, the red rock outcrop.
+  grown(group, k, tubeGlass, lamps);
 
   // The blocks in the streets: a body, often a smaller storey on it, and plant on the roof.
   const plan = chance(11);

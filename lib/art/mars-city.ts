@@ -197,6 +197,29 @@ export interface MarsBlock {
 /** The street grid the blocks stand on: where it starts, how far apart, and how wide its streets. */
 export const MARS_STREETS = { x0: 1480, x1: 2440, z0: -760, z1: 800, step: 96, street: 34 };
 
+/**
+ * The city grown (asked 2026-12-22: "develop the city … that mix of like rocks and structures and
+ * glass"): glass skyways high between towers, by index in MARS_TOWERS, and a red rock outcrop south
+ * of the works that the city has built into.
+ */
+export const MARS_SKYWAYS: { a: number; b: number; y: number }[] = [
+  { a: 1, b: 0, y: 380 },
+  { a: 3, b: 1, y: 300 },
+  { a: 6, b: 5, y: 540 },
+];
+export const SKYWAY_HALF = 8;
+
+export function skywayEnds(w: { a: number; b: number; y: number }): [Vec3, Vec3] {
+  const A = MARS_TOWERS[w.a];
+  const B = MARS_TOWERS[w.b];
+  return [
+    [A.x, w.y, A.z],
+    [B.x, w.y, B.z],
+  ];
+}
+
+export const MARS_OUTCROP = { x: 1100, z: -900, hx: 130, hz: 90, h: 190, saucer: 56 };
+
 export const MARS_BRIDGES: MarsBridge[] = [
   // A viaduct from the works out to the towers: fly under it, or over.
   { from: [1030, 300], to: [1600, 300], y: 150, half: 16, thick: 12, every: 140 },
@@ -431,6 +454,33 @@ export function marsCitySolids(ground: number): MarsSolid[] {
     out.push({ kind: 'ball', pos: [b.pos[0], ground + b.pos[1], b.pos[2]], r: b.r, tag: 'bubble' });
   }
   for (const g of MARS_GATES) out.push(...gateSolids(g, ground));
+  for (const w of MARS_SKYWAYS) {
+    // A skyway as a row of balls between the towers it joins.
+    const [p, q] = skywayEnds(w);
+    const n = Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / SKYWAY_HALF);
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      out.push({
+        kind: 'ball',
+        pos: [p[0] + (q[0] - p[0]) * u, ground + w.y, p[2] + (q[2] - p[2]) * u],
+        r: SKYWAY_HALF,
+        tag: 'skyway',
+      });
+    }
+  }
+  const o = MARS_OUTCROP;
+  out.push({
+    kind: 'box',
+    min: [o.x - o.hx, ground, o.z - o.hz],
+    max: [o.x + o.hx, ground + o.h, o.z + o.hz],
+    tag: 'outcrop',
+  });
+  out.push({
+    kind: 'ball',
+    pos: [o.x, ground + o.h + 46, o.z],
+    r: o.saucer,
+    tag: 'outcrop-saucer',
+  });
   out.push(...marsTownSolids(ground));
   return out;
 }

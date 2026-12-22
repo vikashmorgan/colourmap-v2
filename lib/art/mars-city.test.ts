@@ -11,11 +11,14 @@ import {
   MARS_COOLERS,
   MARS_DOMES,
   MARS_GATES,
+  MARS_OUTCROP,
   MARS_PIPES,
+  MARS_SKYWAYS,
   MARS_TOWERS,
   marsCitySolids,
   pipeLegs,
   pushOut,
+  skywayEnds,
   solidAhead,
 } from './mars-city';
 import type { Vec3 } from './space';
@@ -153,5 +156,25 @@ describe('the Mars city plan', () => {
       const others = solids.filter((s) => !s.tag.startsWith('gate-'));
       expect(others.some((s) => insideSolid(s, c, g.r + g.thick))).toBe(false);
     }
+  });
+
+  it('joins towers with glass skyways you bump into, and stands an outcrop clear of the rest', () => {
+    for (const w of MARS_SKYWAYS) {
+      const [p, q] = skywayEnds(w);
+      expect(w.y).toBeLessThan(Math.min(MARS_TOWERS[w.a].h, MARS_TOWERS[w.b].h));
+      const mid: Vec3 = [(p[0] + q[0]) / 2, G + w.y, (p[2] + q[2]) / 2];
+      expect(solids.some((s) => s.tag === 'skyway' && insideSolid(s, mid))).toBe(true);
+      // Above and below the skyway it is open.
+      for (const dy of [-30, 30])
+        expect(
+          solids.some((s) => s.tag === 'skyway' && insideSolid(s, [mid[0], mid[1] + dy, mid[2]])),
+        ).toBe(false);
+    }
+    const o = MARS_OUTCROP;
+    expect(solids.some((s) => s.tag === 'outcrop' && insideSolid(s, [o.x, G + o.h / 2, o.z]))).toBe(
+      true,
+    );
+    const others = solids.filter((s) => !s.tag.startsWith('outcrop'));
+    expect(others.some((s) => insideSolid(s, [o.x, G + o.h / 2, o.z], o.hx + 40))).toBe(false);
   });
 });

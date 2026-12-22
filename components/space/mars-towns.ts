@@ -48,7 +48,7 @@ interface Kit {
 }
 
 /** Rough rock: a box or a drum with its points pushed about, shared corners moving together. */
-function rough(geo: THREE.BufferGeometry, amp: number, seed: number): THREE.BufferGeometry {
+export function rough(geo: THREE.BufferGeometry, amp: number, seed: number): THREE.BufferGeometry {
   const flat = geo.toNonIndexed();
   geo.dispose();
   flat.deleteAttribute('uv');
