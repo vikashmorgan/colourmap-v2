@@ -11,6 +11,11 @@ import {
   DUST_BOX,
   Dust,
   jagged,
+  RAY_LOOK,
+  SHIELD_COLOURS,
+  SHIELD_FLASH,
+  SHIELD_LIFT,
+  ShieldSkin,
   SONIC_LIFE,
   SONIC_RINGS,
   SonicBoom,
@@ -123,6 +128,12 @@ describe('stasis marks and chain arcs', () => {
     expect(p.slice(-3)).toEqual([10, 0, 0]);
   });
 
+  it('keeps a tapered bolt tight where it starts', () => {
+    const r = () => 1;
+    const p = jagged([0, 0, 0], [10, 0, 0], 5, 4, r, true);
+    expect(Math.abs(p[4])).toBeLessThan(Math.abs(p[4 + 18]));
+  });
+
   it('shows a chain arc for a moment', () => {
     const arcs = new Arcs();
     arcs.add([0, 0, 0], [50, 0, 0]);
@@ -130,5 +141,67 @@ describe('stasis marks and chain arcs', () => {
     expect(arcs.group.children.filter((o) => o.visible)).toHaveLength(1);
     arcs.update(ARC_LIFE);
     expect(arcs.group.children.filter((o) => o.visible)).toHaveLength(0);
+  });
+
+  it('draws the Shock ray as three tangled strands that flash and go', () => {
+    const rays = new Arcs(RAY_LOOK);
+    rays.add([0, 0, 0], [0, 0, 300]);
+    rays.update(0.01);
+    const line = rays.group.children.find((o) => o.visible) as THREE.LineSegments;
+    const n = (line.geometry.getAttribute('position') as THREE.BufferAttribute).count;
+    expect(n).toBe(RAY_LOOK.steps * 2 * RAY_LOOK.strands);
+    rays.update(RAY_LOOK.life);
+    expect(rays.group.children.filter((o) => o.visible)).toHaveLength(0);
+  });
+});
+
+describe('your shield skin', () => {
+  const ship = () => {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 6), new THREE.MeshStandardMaterial());
+    hull.position.set(0, 0.5, 0);
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(1),
+      new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending }),
+    );
+    g.add(hull, glow, new THREE.Sprite());
+    g.position.set(10, 0, 0);
+    return g;
+  };
+
+  it("takes the ship's own shape (its hull, not its glows), a little larger", () => {
+    const s = new ShieldSkin();
+    const g = ship();
+    s.update(0.01, g, 1);
+    const skins = s.group.children.filter((o) => o.userData.shieldSkin);
+    expect(skins).toHaveLength(1);
+    expect((skins[0] as THREE.Mesh).geometry).toBe((g.children[0] as THREE.Mesh).geometry);
+    const at = new THREE.Vector3().setFromMatrixPosition(s.group.matrix);
+    expect(at.x).toBe(10);
+    expect(new THREE.Vector3().setFromMatrixScale(s.group.matrix).x).toBeCloseTo(SHIELD_LIFT);
+  });
+
+  it('is unseen until hit, lights up and fades, flares red when it gives out', () => {
+    const s = new ShieldSkin('blue');
+    const g = ship();
+    s.update(0.01, g, 1);
+    expect(s.group.visible).toBe(false);
+    s.hit(false);
+    s.update(0.01, g, 1);
+    expect(s.group.visible).toBe(true);
+    const full = s.amount;
+    expect(full).toBeGreaterThan(0.5);
+    expect(s.mat.uniforms.uColour.value.getHexString()).toBe(SHIELD_COLOURS.blue.slice(1));
+    s.hit(false);
+    s.update(0.01, g, 0.2);
+    expect(s.amount).toBeLessThan(full);
+    s.update(SHIELD_FLASH, g, 0.2);
+    expect(s.group.visible).toBe(false);
+    s.hit(true);
+    s.update(0.01, g, 0);
+    const c = s.mat.uniforms.uColour.value as THREE.Color;
+    expect(c.r).toBeGreaterThan(c.g * 2);
+    s.setColour('warm');
+    expect(s.mat.uniforms.uColour.value.getHexString()).toBe(SHIELD_COLOURS.warm.slice(1));
   });
 });

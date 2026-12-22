@@ -35,7 +35,7 @@ import {
   traitsOf,
   type WeaponId,
 } from '@/lib/art/space';
-import { DEFAULT_MODS, validMods, wreckLine } from '@/lib/art/space-arms';
+import { DEFAULT_MODS, SHIELD_MAX, validMods, wreckLine } from '@/lib/art/space-arms';
 import {
   moveCategory,
   moveOption,
@@ -56,6 +56,8 @@ const GOLD = '#C4A060';
 /** The aim's light red: the reticle and its marks run from RED to this (asked 2026-12-21: "all in
  * red or light dégradé"). */
 const LIGHT_RED = '#ff9a80';
+/** The shield bar's pale amber (the shell round your ship is the same amber). */
+const SHIELD_TONE = '#f6c978';
 /** Within this many metres of a mission target the ship's reticle closes round it. */
 const GOAL_NEAR = 700;
 const serif = 'var(--font-serif), Georgia, serif';
@@ -73,6 +75,7 @@ export const MARK_EDGE = 64;
 
 const START: SpaceStatus = {
   hp: PLAYER_HP,
+  shield: SHIELD_MAX,
   kills: 0,
   phase: 'fight',
   lockOn: true,
@@ -752,6 +755,7 @@ export default function SpaceFlight() {
             </button>
           )}
           <div style={{ display: 'grid', gap: 4, minWidth: 150 }}>
+            <ShieldBar shield={status.shield} />
             <HullBar hp={status.hp} share={hpN} />
             <Parts parts={status.parts} docked={status.docked} />
           </div>
@@ -764,7 +768,7 @@ export default function SpaceFlight() {
             aria-label="Menu"
             style={{
               position: 'absolute',
-              top: 'calc(56px + env(safe-area-inset-top))',
+              top: 'calc(96px + env(safe-area-inset-top))',
               left: 12,
               display: 'grid',
               gap: 8,
@@ -832,7 +836,7 @@ export default function SpaceFlight() {
           data-testid="stage-line"
           style={{
             position: 'absolute',
-            top: 'calc(60px + env(safe-area-inset-top))',
+            top: 'calc(96px + env(safe-area-inset-top))',
             left: 12,
             fontSize: 12,
             color: GOLD,
@@ -1344,6 +1348,54 @@ export function HullBar({ hp, share }: { hp: number; share: number }) {
         })}
       </div>
       <style>{'@keyframes hullPulse { from { opacity: 1 } to { opacity: 0.55 } }'}</style>
+    </div>
+  );
+}
+
+/**
+ * Your shield's own bar (asked 2026-12-21: "has its own health bar"): one thin pale-amber line over
+ * the hull cells, slanted the same way; it goes dim and says DOWN when the shield has given out.
+ */
+export function ShieldBar({ shield }: { shield: number }) {
+  const s = Math.max(0, Math.min(1, shield / SHIELD_MAX));
+  const down = s <= 0;
+  return (
+    <div style={{ display: 'grid', gap: 3 }}>
+      <span
+        style={{ fontSize: 12, letterSpacing: '0.24em', color: `${ink}${down ? 0.45 : 0.75})` }}
+      >
+        SHIELD{' '}
+        <strong style={{ letterSpacing: 0, fontSize: 14 }}>
+          {down ? 'DOWN' : Math.round(shield)}
+        </strong>
+      </span>
+      <meter
+        aria-label="Shield"
+        min={0}
+        max={100}
+        value={Math.round(s * 100)}
+        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+      />
+      <div
+        aria-hidden
+        style={{
+          width: HULL_CELLS * 16 - 3,
+          height: 4,
+          transform: 'skewX(-24deg)',
+          background: `${ink}0.12)`,
+        }}
+      >
+        <div
+          data-testid="shield"
+          style={{
+            width: `${s * 100}%`,
+            height: '100%',
+            background: SHIELD_TONE,
+            boxShadow: `0 0 8px ${SHIELD_TONE}`,
+            transition: 'width 0.2s ease-out',
+          }}
+        />
+      </div>
     </div>
   );
 }

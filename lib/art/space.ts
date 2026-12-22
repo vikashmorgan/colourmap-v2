@@ -23,8 +23,19 @@ import {
   JAM_TIME,
   type ModId,
   nextModOf,
+  SHIELD_MAX,
+  SHIELD_REGEN,
+  SHIELD_WAIT,
   SHOCK_DPS,
+  SHOCK_ECHO_DELAY,
+  SHOCK_ECHO_FADE,
+  SHOCK_ECHO_RANGE,
+  SHOCK_ECHOES,
   SHOCK_EVERY,
+  SHOCK_RAY_CONE,
+  SHOCK_RAY_COOL,
+  SHOCK_RAY_DMG,
+  SHOCK_RAY_REACH,
   SHOCK_TIME,
   SONIC_AT,
   SONIC_REARM,
@@ -218,6 +229,10 @@ export type BattleEvent =
   /** A pirate you were chasing throws a manoeuvre to shake you. */
   | { type: 'evade'; id: number; move: MoveKind }
   | { type: 'arc'; from: Vec3; to: Vec3 }
+  /** Your Shock ray leaving the nose (hit: it struck a pirate). */
+  | { type: 'ray'; from: Vec3; to: Vec3; hit: boolean }
+  /** Pirate fire on your shield (broke: it just gave out). */
+  | { type: 'shield'; pos: Vec3; broke: boolean }
   /** A pirate's electric bolt jammed your guns. */
   | { type: 'jammed' }
   /** Your squadron took off (how many). */
@@ -239,6 +254,15 @@ export const PARTS: PartId[] = ['engine', 'wings', 'guns'];
 export type CrewId = 'commander' | 'wingman' | 'base' | 'captain';
 
 export type Phase = 'fight' | 'down' | 'won';
+
+/** A shock echo waiting to jump (lib/art/space-arms.ts SHOCK_ECHOES). */
+export interface Echo {
+  from: Vec3;
+  wait: number;
+  hit: number[];
+  hops: number;
+  dmg: number;
+}
 
 export interface Battle {
   crafts: Craft[];
@@ -298,6 +322,11 @@ export interface Battle {
   mods: Record<WeaponId, ModId>;
   /** Seconds your guns stay jammed by a pirate's electric bolt. */
   jam: number;
+  /** Shock echoes still to jump: from where, a beat from now, to pirates not yet hit. */
+  echoes: Echo[];
+  /** Your shield (SHIELD_MAX full) and seconds since pirate fire last touched it. */
+  shield: number;
+  shieldCalm: number;
   /** Whether the next boost to top speed breaks the sound barrier (re-armed near cruise). */
   sonicArmed: boolean;
   /** Seconds until you can call the squadron again (0 = ready). */
@@ -907,6 +936,9 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     city: s.place === 'mars' ? marsCitySolids(MARS_GROUND) : [],
     mods: { ...DEFAULT_MODS, ...s.mods },
     jam: 0,
+    echoes: [],
+    shield: SHIELD_MAX,
+    shieldCalm: 0,
     sonicArmed: true,
     wingCool: 0,
     drive: false,
@@ -1270,6 +1302,8 @@ export function step(b: Battle, pad: Pad, dt: number) {
   b.time += dt;
   const you = playerOf(b);
   const solids = b.dishes.length ? [...b.rocks, ...b.dishes] : b.rocks;
+  echoOn(b, dt);
+  if (you.alive) shieldMend(b, dt);
 
   for (const c of b.crafts) {
     c.hurt = Math.max(0, c.hurt - dt);
@@ -1412,8 +1446,9 @@ export function step(b: Battle, pad: Pad, dt: number) {
         const rad = radiusOf(c.kind) + (bolt.heavy ? 3 : 0);
         if (segmentHits(from, bolt.pos, c.pos, rad)) {
           b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
-          hurt(b, c, bolt.dmg, bolt.mine);
-          if (bolt.effect) takeEffect(b, bolt.effect, c);
+          const through = c.player ? shieldTakes(b, bolt.dmg, bolt.pos) : bolt.dmg;
+          if (through > 0) hurt(b, c, through, bolt.mine);
+          if (bolt.effect && (!c.player || through > 0)) takeEffect(b, bolt.effect, c);
           if (bolt.blast) blastAround(b, bolt, c);
           spent = true;
           break;
@@ -1567,6 +1602,9 @@ function shoot(b: Battle, c: Craft) {
       vel: add(scale(f, HEAVY_SPEED), scale(f, c.speed * 0.4)),
     });
     cool = HEAVY_COOL;
+  } else if (mod === 'shock') {
+    shockRay(b, c, nose, f);
+    cool = SHOCK_RAY_COOL;
   } else {
     // Stasis: a slow pulse that stops what it hits.
     const aim = playerAim(b);
@@ -1576,7 +1614,7 @@ function shoot(b: Battle, c: Craft) {
         life: STASIS_LIFE,
         dmg: STASIS_DMG,
         look: 'stasis',
-        effect: mod === 'freeze' ? 'freeze' : mod === 'shock' ? 'shock' : 'chain',
+        effect: mod === 'freeze' ? 'freeze' : 'chain',
       }),
     );
   }
@@ -1619,6 +1657,92 @@ function stun(b: Battle, c: Craft, kind: 'freeze' | 'shock') {
   c.stun = kind === 'freeze' ? FREEZE_TIME : SHOCK_TIME;
   c.stunKind = kind;
   b.events.push({ type: 'stun', id: c.id, kind });
+}
+
+/** The Shock ray: straight to your lock, or else to the pirate nearest your nose, then echoes on. */
+function shockRay(b: Battle, c: Craft, nose: Vec3, f: Vec3) {
+  const lock = b.lock === null ? null : b.crafts[b.lock];
+  const near = (o: Craft) =>
+    o.alive &&
+    o.side !== c.side &&
+    dist(o.pos, c.pos) < SHOCK_RAY_REACH &&
+    offNose(c, o.pos) < SHOCK_RAY_CONE;
+  const t =
+    lock && near(lock)
+      ? lock
+      : b.crafts.filter(near).sort((x, y) => offNose(c, x.pos) - offNose(c, y.pos))[0];
+  if (!t) {
+    b.events.push({
+      type: 'ray',
+      from: [...nose],
+      to: add(nose, scale(f, SHOCK_RAY_REACH)),
+      hit: false,
+    });
+    return;
+  }
+  b.events.push({ type: 'ray', from: [...nose], to: [...t.pos], hit: true });
+  zap(b, t, SHOCK_RAY_DMG);
+  b.echoes.push({
+    from: [...t.pos],
+    wait: SHOCK_ECHO_DELAY,
+    hit: [t.id],
+    hops: SHOCK_ECHOES,
+    dmg: SHOCK_RAY_DMG * SHOCK_ECHO_FADE,
+  });
+}
+
+function zap(b: Battle, t: Craft, dmg: number) {
+  hurt(b, t, dmg, true);
+  if (t.alive) stun(b, t, 'shock');
+}
+
+/** Shock echoes whose beat has come jump to the nearest pirate not yet hit. */
+function echoOn(b: Battle, dt: number) {
+  const left: Echo[] = [];
+  for (const e of b.echoes) {
+    e.wait -= dt;
+    if (e.wait > 0) {
+      left.push(e);
+      continue;
+    }
+    const next = b.crafts
+      .filter(
+        (o) =>
+          o.alive &&
+          o.side === 'raider' &&
+          !e.hit.includes(o.id) &&
+          dist(o.pos, e.from) < SHOCK_ECHO_RANGE,
+      )
+      .sort((x, y) => dist(x.pos, e.from) - dist(y.pos, e.from))[0];
+    if (!next) continue;
+    b.events.push({ type: 'arc', from: e.from, to: [...next.pos] });
+    zap(b, next, e.dmg);
+    if (e.hops > 1)
+      left.push({
+        from: [...next.pos],
+        wait: SHOCK_ECHO_DELAY,
+        hit: [...e.hit, next.id],
+        hops: e.hops - 1,
+        dmg: e.dmg * SHOCK_ECHO_FADE,
+      });
+  }
+  b.echoes = left;
+}
+
+/** Pirate fire on you: the shield takes what it can; returns what gets through to the hull. */
+function shieldTakes(b: Battle, dmg: number, pos: Vec3): number {
+  b.shieldCalm = 0;
+  if (b.shield <= 0) return dmg;
+  const took = Math.min(b.shield, dmg);
+  b.shield -= took;
+  b.events.push({ type: 'shield', pos: [...pos], broke: b.shield <= 0 });
+  return dmg - took;
+}
+
+/** Left alone a while, your shield fills again. */
+function shieldMend(b: Battle, dt: number) {
+  b.shieldCalm += dt;
+  if (b.shieldCalm > SHIELD_WAIT) b.shield = Math.min(SHIELD_MAX, b.shield + SHIELD_REGEN * dt);
 }
 
 /** A heavy torpedo's burst hurts every other enemy fighter near where it hit. */

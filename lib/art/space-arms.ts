@@ -107,6 +107,26 @@ export const SHOCK_DPS = 8;
 export const CHAIN_RANGE = 160;
 export const CHAIN_HOPS = 2;
 
+/** Shock (asked 2026-12-21: "an electricity ray that can echo rebound to multiple enemies and
+ * stuns them"): an instant ray to the pirate nearest your nose, which then echoes on, one jump at a
+ * time, to pirates near the last one, each jump a beat later and a little weaker. */
+export const SHOCK_RAY_REACH = 420;
+export const SHOCK_RAY_CONE = (16 * Math.PI) / 180;
+export const SHOCK_RAY_DMG = 14;
+export const SHOCK_RAY_COOL = 1.1;
+export const SHOCK_ECHOES = 4;
+export const SHOCK_ECHO_RANGE = 220;
+export const SHOCK_ECHO_DELAY = 0.14;
+/** Each echo carries this share of the jump before it. */
+export const SHOCK_ECHO_FADE = 0.8;
+
+/** Your shield (asked 2026-12-21: "an additional layer of shield that stops enemy to fire. And has
+ * its own health bar"): pirate fire drains it before your hull; it fills again once you are left
+ * alone a while. Rocks, mines and scrapes go straight to the hull. */
+export const SHIELD_MAX = 90;
+export const SHIELD_WAIT = 4;
+export const SHIELD_REGEN = 12;
+
 /** One Sputnik shot in this many is an electric bolt; a hit jams your guns this long. */
 export const SHOCK_EVERY = 3;
 export const JAM_TIME = 0.9;

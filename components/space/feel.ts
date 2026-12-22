@@ -184,12 +184,20 @@ export class SonicBoom {
 const STUN_POOL = 16;
 
 /** Points of a jagged bolt of lightning between two points (as line-segment pairs). */
-export function jagged(a: Vec3, b: Vec3, steps: number, amp: number, r: () => number): number[] {
+export function jagged(
+  a: Vec3,
+  b: Vec3,
+  steps: number,
+  amp: number,
+  r: () => number,
+  taper = false,
+): number[] {
   const out: number[] = [];
   let prev: Vec3 = a;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    const off = i === steps ? 0 : amp;
+    // Tapered: tight at the start (your nose, close to the camera), wild out where it strikes.
+    const off = i === steps ? 0 : taper ? amp * t * t : amp;
     const p: Vec3 = [
       a[0] + (b[0] - a[0]) * t + (r() - 0.5) * off,
       a[1] + (b[1] - a[1]) * t + (r() - 0.5) * off,
@@ -316,20 +324,46 @@ export class StunMarks {
   }
 }
 
-/* ── Chain arcs ────────────────────────────────────────────── */
+/* ── Chain arcs and the Shock ray ──────────────────────────── */
 
 export const ARC_LIFE = 0.35;
 const ARC_POOL = 8;
 
-/** The chain shock jumping from one pirate to the next. */
+/** How a bolt of lightning is drawn: its colour, life, kinks, how wild, and how many strands. */
+export interface ArcLook {
+  colour: string;
+  life: number;
+  steps: number;
+  amp: number;
+  strands: number;
+  /** Tight at the start, wild at the end (a ray from your nose). */
+  taper?: boolean;
+}
+
+const CHAIN_LOOK: ArcLook = { colour: '#e0d4ff', life: ARC_LIFE, steps: 10, amp: 7, strands: 1 };
+
+/** The Shock ray: three tangled strands, wilder, a quick hard flash (asked 2026-12-21: "an
+ * electricity ray that can echo rebound to multiple enemies"). */
+export const RAY_LOOK: ArcLook = {
+  colour: '#efe4ff',
+  life: 0.24,
+  steps: 18,
+  amp: 8,
+  strands: 3,
+  taper: true,
+};
+
+/** Lightning jumping from one point to another: a chain shock's hops, or the Shock ray. */
 export class Arcs {
   readonly group = new THREE.Group();
   private arcs: { line: THREE.LineSegments; age: number; from: Vec3; to: Vec3 }[] = [];
   private seed = 7;
+  readonly look: ArcLook;
 
-  constructor() {
+  constructor(look: ArcLook = CHAIN_LOOK) {
+    this.look = look;
     const mat = new THREE.LineBasicMaterial({
-      color: new THREE.Color('#e0d4ff').multiplyScalar(1.8),
+      color: new THREE.Color(look.colour).multiplyScalar(look.strands > 1 ? 2.2 : 1.8),
       transparent: true,
       opacity: 1,
       blending: THREE.AdditiveBlending,
@@ -338,17 +372,20 @@ export class Arcs {
     });
     for (let i = 0; i < ARC_POOL; i++) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(10 * 6), 3));
+      g.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(look.steps * 6 * look.strands), 3),
+      );
       const line = new THREE.LineSegments(g, mat);
       line.frustumCulled = false;
       line.visible = false;
       this.group.add(line);
-      this.arcs.push({ line, age: ARC_LIFE, from: [0, 0, 0], to: [0, 0, 0] });
+      this.arcs.push({ line, age: look.life, from: [0, 0, 0], to: [0, 0, 0] });
     }
   }
 
   add(from: Vec3, to: Vec3) {
-    const a = this.arcs.find((x) => x.age >= ARC_LIFE) ?? this.arcs[0];
+    const a = this.arcs.find((x) => x.age >= this.look.life) ?? this.arcs[0];
     a.age = 0;
     a.from = from;
     a.to = to;
@@ -359,13 +396,126 @@ export class Arcs {
       this.seed = (this.seed * 16807) % 2147483647;
       return this.seed / 2147483647;
     };
+    const { life, steps, amp, strands, taper } = this.look;
     for (const a of this.arcs) {
       a.age += dt;
-      a.line.visible = a.age < ARC_LIFE;
+      a.line.visible = a.age < life;
       if (!a.line.visible) continue;
       const pos = a.line.geometry.getAttribute('position') as THREE.BufferAttribute;
-      (pos.array as Float32Array).set(jagged(a.from, a.to, 10, 7, r));
+      const arr = pos.array as Float32Array;
+      for (let k = 0; k < strands; k++)
+        arr.set(jagged(a.from, a.to, steps, amp * (1 + 0.35 * k), r, taper), k * steps * 6);
       pos.needsUpdate = true;
     }
+  }
+}
+
+/* ── Your shield ─────────────────────────────────────────── */
+
+export const SHIELD_FLASH = 0.5;
+/** How far the skin stands off the hull (a share of the ship's size). */
+export const SHIELD_LIFT = 1.07;
+/** The two looks he is choosing between: blue energy, or warm yellow energy. */
+export const SHIELD_COLOURS = { blue: '#5fc4ff', warm: '#ffc056' } as const;
+export type ShieldColour = keyof typeof SHIELD_COLOURS;
+
+/**
+ * Your shield (asked 2026-12-21: "a thin layer above my ship that kind of looks like the ship …
+ * energy that receives when they hit me … I only see it when they hit me"): a thin skin of energy in
+ * your ship's own shape, a little off the hull. Unseen until pirate fire lands; then it lights up,
+ * brightest at its edges, with a ripple of light running over it, and fades. It flares red once
+ * when it gives out.
+ */
+export class ShieldSkin {
+  readonly group = new THREE.Group();
+  private flash = 0;
+  private broke = false;
+  private target: THREE.Object3D | null = null;
+  private colour: ShieldColour;
+  readonly mat: THREE.ShaderMaterial;
+
+  constructor(colour: ShieldColour = 'warm') {
+    this.colour = colour;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColour: { value: new THREE.Color(SHIELD_COLOURS[colour]) },
+        uAmount: { value: 0 },
+        uTime: { value: 0 },
+      },
+      vertexShader: `varying vec3 vN; varying vec3 vView; varying vec3 vWorld;
+        void main() {
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vWorld = w.xyz;
+          vN = normalize(mat3(modelMatrix) * normal);
+          vView = normalize(cameraPosition - w.xyz);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `uniform vec3 uColour; uniform float uAmount; uniform float uTime;
+        varying vec3 vN; varying vec3 vView; varying vec3 vWorld;
+        void main() {
+          float rim = pow(1.0 - abs(dot(normalize(vN), vView)), 1.3);
+          float ripple = 0.55 + 0.45 * sin(dot(vWorld, vec3(1.3, 0.7, 1.9)) * 2.2 - uTime * 14.0);
+          float a = uAmount * (0.35 + 1.4 * rim) * ripple;
+          gl_FragColor = vec4(uColour * 2.6 * a, min(a, 1.0));
+        }`,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.FrontSide,
+    });
+    this.group.visible = false;
+    this.group.matrixAutoUpdate = false;
+  }
+
+  /** Shape the skin on a ship: a copy of its meshes in the shield's light, a little larger. */
+  wrap(ship: THREE.Object3D) {
+    if (this.target === ship) return;
+    this.target = ship;
+    this.group.clear();
+    ship.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(ship.matrixWorld).invert();
+    ship.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry?.attributes.normal) return;
+      // Only the hull's own solid parts: no glows, flames or other light.
+      const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
+      if (mat.blending === THREE.AdditiveBlending || mat.transparent) return;
+      const skin = new THREE.Mesh(m.geometry, this.mat);
+      skin.matrixAutoUpdate = false;
+      skin.matrix.multiplyMatrices(inv, m.matrixWorld);
+      skin.userData.shieldSkin = true;
+      this.group.add(skin);
+    });
+  }
+
+  setColour(colour: ShieldColour) {
+    this.colour = colour;
+    this.mat.uniforms.uColour.value.set(SHIELD_COLOURS[colour]);
+  }
+
+  hit(broke: boolean) {
+    this.flash = SHIELD_FLASH;
+    this.broke = broke;
+    this.mat.uniforms.uColour.value.set(broke ? '#ff4a2a' : SHIELD_COLOURS[this.colour]);
+  }
+
+  /** Follow your ship (its whole placing, so the skin sits on it); `share` is how full (0..1). */
+  update(dt: number, ship: THREE.Object3D, share: number, t = 0) {
+    this.wrap(ship);
+    this.flash = Math.max(0, this.flash - dt);
+    const u = this.flash / SHIELD_FLASH;
+    this.group.visible = u > 0 && this.group.children.length > 0;
+    ship.updateMatrixWorld();
+    this.group.matrix
+      .copy(ship.matrixWorld)
+      .multiply(new THREE.Matrix4().makeScale(SHIELD_LIFT, SHIELD_LIFT, SHIELD_LIFT));
+    this.group.matrixWorldNeedsUpdate = true;
+    // Brighter the fuller it is: a strong shield rings out, a worn one only glimmers.
+    this.mat.uniforms.uAmount.value = u * u * (this.broke ? 1.2 : 0.35 + 0.65 * share);
+    this.mat.uniforms.uTime.value = t;
+  }
+
+  get amount(): number {
+    return this.mat.uniforms.uAmount.value;
   }
 }

@@ -117,7 +117,14 @@ import {
   FREEZE_TIME,
   HEAVY_DMG,
   JAM_TIME,
+  SHIELD_MAX,
+  SHIELD_WAIT,
+  SHOCK_ECHO_DELAY,
+  SHOCK_ECHOES,
   SHOCK_EVERY,
+  SHOCK_RAY_COOL,
+  SHOCK_RAY_DMG,
+  SHOCK_RAY_REACH,
   SHOCK_TIME,
   WRECK_TIME,
 } from './space-arms';
@@ -721,6 +728,7 @@ describe('barrel roll', () => {
       heavy: false,
       mine: false,
     });
+    c.shield = 0;
     step(c, IDLE_PAD, 0.1);
     expect(playerOf(c).hp).toBeLessThan(PLAYER_HP);
   });
@@ -1429,6 +1437,8 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
     step(b, IDLE_PAD, 1 / 60);
     const zap = b.bolts.find((x) => x.look === 'shock');
     expect(zap?.effect).toBe('jam');
+    // With your shield down (a shield stops the jam, below).
+    b.shield = 0;
     const events: string[] = [];
     for (let i = 0; i < 90 && b.jam === 0; i++) {
       step(b, IDLE_PAD, 1 / 60);
@@ -1642,5 +1652,97 @@ describe('round 10: giant ships and the trench run', () => {
     expect(hp - m.hp).toBe(10 * VENT_X);
     expect(b.events.some((e) => e.type === 'vent')).toBe(true);
     expect(eventNote({ type: 'vent', pos: v })).toMatch(/triple/);
+  });
+});
+
+describe('the Shock ray and your shield', () => {
+  const still = (c: Craft, pos: [number, number, number]) => {
+    c.pos = pos;
+    c.yaw = 0;
+    c.speed = 0;
+    c.cool = 99;
+  };
+  const shockAt = (b: Battle) => {
+    b.weapon = 'stasis';
+    b.mods.stasis = 'shock';
+    b.lockOn = false;
+    playerOf(b).cool = 0;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+  };
+
+  it('strikes the pirate off your nose at once, then echoes on to others one beat at a time', () => {
+    const b = clear();
+    const gunships = b.crafts.filter((c) => c.kind === 'gunship').slice(0, 4);
+    const sputnik = pirate(b, 'sputnik');
+    still(gunships[0], [0, 0, 200]);
+    still(gunships[1], [80, 0, 260]);
+    still(gunships[2], [160, 0, 300]);
+    still(gunships[3], [240, 0, 320]);
+    still(sputnik, [320, 0, 330]);
+    shockAt(b);
+    const ray = b.events.find((e) => e.type === 'ray');
+    expect(ray).toMatchObject({ type: 'ray', hit: true });
+    expect(gunships[0].stunKind).toBe('shock');
+    expect(gunships[0].hp).toBeLessThanOrEqual(gunships[0].maxHp - SHOCK_RAY_DMG + 0.5);
+    expect(playerOf(b).cool).toBeCloseTo(SHOCK_RAY_COOL, 1);
+    // The echo waits a beat, then jumps.
+    expect(gunships[1].stunKind).toBeNull();
+    const arcs: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      step(b, IDLE_PAD, 1 / 60);
+      for (const e of b.events) if (e.type === 'arc') arcs.push(b.time);
+    }
+    expect(arcs).toHaveLength(SHOCK_ECHOES);
+    expect(arcs[1] - arcs[0]).toBeGreaterThan(SHOCK_ECHO_DELAY - 0.02);
+    for (const c of [...gunships.slice(1), sputnik]) expect(c.stunKind).toBe('shock');
+    // Each jump is a little weaker than the one before.
+    expect(gunships[1].maxHp - gunships[1].hp).toBeGreaterThan(gunships[3].maxHp - gunships[3].hp);
+  });
+
+  it('shoots out into nothing when no pirate is near your nose', () => {
+    const b = clear();
+    shockAt(b);
+    const ray = b.events.find((e) => e.type === 'ray');
+    expect(ray).toMatchObject({ hit: false });
+    if (ray?.type === 'ray') expect(ray.to[2] - ray.from[2]).toBeCloseTo(SHOCK_RAY_REACH);
+    expect(b.echoes).toHaveLength(0);
+  });
+
+  it('stops pirate fire on your shield before your hull, and fills again when left alone', () => {
+    const b = clear();
+    const you = playerOf(b);
+    expect(b.shield).toBe(SHIELD_MAX);
+    const shoot = (dmg: number) => {
+      b.bolts.push({
+        pos: [0, 0, 30],
+        vel: [0, 0, -400],
+        side: 'raider',
+        life: 1,
+        dmg,
+        heavy: false,
+        mine: false,
+        effect: 'jam',
+      });
+      you.pos = [0, 0, 0];
+      step(b, IDLE_PAD, 0.1);
+    };
+    shoot(40);
+    expect(b.shield).toBe(SHIELD_MAX - 40);
+    expect(you.hp).toBe(PLAYER_HP);
+    // A shield stops the electric bolt's jam too.
+    expect(b.jam).toBe(0);
+    shoot(SHIELD_MAX);
+    expect(b.shield).toBe(0);
+    expect(you.hp).toBe(PLAYER_HP - 40);
+    expect(b.jam).toBeGreaterThan(0);
+    for (let i = 0; i < (SHIELD_WAIT + 3) * 10; i++) step(b, IDLE_PAD, 0.1);
+    expect(b.shield).toBeGreaterThan(0);
+  });
+
+  it('lets rocks hit the hull through the shield', () => {
+    const b = clear();
+    damage(b, playerOf(b), 10);
+    expect(b.shield).toBe(SHIELD_MAX);
+    expect(playerOf(b).hp).toBe(PLAYER_HP - 10);
   });
 });
