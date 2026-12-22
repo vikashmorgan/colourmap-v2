@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GATE_FOOT,
+  gateCentre,
+  gateSolids,
   insideSolid,
   MARS_ARCH,
   MARS_BLOCKS,
@@ -7,6 +10,7 @@ import {
   MARS_BUBBLES,
   MARS_COOLERS,
   MARS_DOMES,
+  MARS_GATES,
   MARS_PIPES,
   MARS_TOWERS,
   marsCitySolids,
@@ -117,5 +121,37 @@ describe('the Mars city plan', () => {
     const hit = solidAhead(solids, [t.x - 120, G + 100, t.z], [1, 0, 0], 140, 10);
     expect(hit?.tag).toBe(t.kind);
     expect(solidAhead(solids, [0, 2000, 0], [1, 0, 0], 140, 10)).toBeNull();
+  });
+
+  it('stands one great gate of each make, open in the middle, solid round the ring, on a foot', () => {
+    expect(MARS_GATES.map((g) => g.kind)).toEqual(['stone', 'forged', 'metal']);
+    for (const g of MARS_GATES) {
+      const own = gateSolids(g, G);
+      const c = gateCentre(g, G);
+      expect(c[1]).toBe(G + GATE_FOOT + g.thick + g.r);
+      // The opening is clear right out to near its edge.
+      const side: Vec3 = [Math.cos(g.yaw), 0, -Math.sin(g.yaw)];
+      for (const k of [0, 0.5, 0.85]) {
+        const p: Vec3 = [c[0] + side[0] * g.r * k, c[1], c[2] + side[2] * g.r * k];
+        expect(own.some((s) => insideSolid(s, p))).toBe(false);
+        expect(own.some((s) => insideSolid(s, [c[0], c[1] + g.r * k, c[2]]))).toBe(false);
+      }
+      // The ring itself is solid all the way round, and the foot under it.
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const R = g.r + g.thick / 2;
+        const p: Vec3 = [
+          c[0] + side[0] * Math.cos(a) * R,
+          c[1] + Math.sin(a) * R,
+          c[2] + side[2] * Math.cos(a) * R,
+        ];
+        expect(own.some((s) => insideSolid(s, p))).toBe(true);
+      }
+      expect(own.some((s) => insideSolid(s, [g.x, G + 4, g.z]))).toBe(true);
+      // All of it is part of the city's solids, and clear of every other building.
+      expect(solids.filter((s) => s.tag === `gate-${g.kind}`)).toHaveLength(own.length);
+      const others = solids.filter((s) => !s.tag.startsWith('gate-'));
+      expect(others.some((s) => insideSolid(s, c, g.r + g.thick))).toBe(false);
+    }
   });
 });

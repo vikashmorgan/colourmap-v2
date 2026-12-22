@@ -103,7 +103,7 @@ export function desert(): THREE.Mesh {
 }
 
 /** Bare rock in layers: bands of dark and pale, streaked by falls of dust. */
-function strata() {
+export function strata(): THREE.MeshLambertMaterial {
   return inAir(new THREE.MeshLambertMaterial({ color: 0x7a3c22, flatShading: true }), {
     key: 'strata',
     colour: `

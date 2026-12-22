@@ -509,6 +509,23 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
 
+## Mars: the great gates (built 2026-12-22)
+
+Asked 2026-12-22: "big arcs or huge like gates … made of stone, and the metallic gate … a thing I
+can pass through", and "the use of neons … the use of textures, of metals, of glasses and rocks".
+
+- Three great gates stand in the open desert west of the dish fields, in a row you can thread at
+  speed: a **stone** gate (a ring of rough-cut rock blocks on a heap of rock), a **forged** gate
+  (the stone ring holding a ring of dark metal, clamped by ribs) and a **steel** gate (plated steel
+  with clamps, on a steel pylon).
+- Each carries warm orange neon on both faces of its opening, which chases round like a hoop's and
+  flares when you fly through.
+- Flying through the opening counts as a hoop: +10 hull and a burst of speed, with the note
+  "Stone gate", "Forged gate" or "Steel gate".
+- The ring and its foot are solid: fly into them and you bump (hull lost, pushed out), like the
+  city's buildings. The opening is clear right out to near its edge.
+- Only over Mars; the fight in space keeps its nine hoops and no gates.
+
 ## Mars: the air, the land and the lights (built 2026-12-21)
 
 Asked: "Do deep improvements on mars atmosphere cities etc". Code: `lib/art/mars-light.ts` (sun,

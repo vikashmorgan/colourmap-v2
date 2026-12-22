@@ -52,6 +52,67 @@ export interface MarsArch {
   deck: number;
 }
 
+/**
+ * The great gates (asked 2026-12-22: "big arcs or huge like gates … made of stone, and the metallic
+ * gate … a thing I can pass through"): standing rings in the open desert west of the dish fields,
+ * one of each make, in a row you can thread at speed.
+ */
+export type MarsGateKind = 'stone' | 'forged' | 'metal';
+export interface MarsGate {
+  kind: MarsGateKind;
+  /** Where its foot stands on the floor. */
+  x: number;
+  z: number;
+  /** The way you fly through it, as a yaw (0 is along +z). */
+  yaw: number;
+  /** The opening's radius, and how thick the ring is around it. */
+  r: number;
+  thick: number;
+}
+
+export const MARS_GATES: MarsGate[] = [
+  { kind: 'stone', x: -1500, z: -1150, yaw: -0.12, r: 64, thick: 22 },
+  { kind: 'forged', x: -1610, z: -350, yaw: 0, r: 58, thick: 16 },
+  { kind: 'metal', x: -1510, z: 450, yaw: 0.14, r: 54, thick: 10 },
+];
+
+/** How high a gate's opening sits: the ring stands on a foot of rock. */
+export const GATE_FOOT = 16;
+export const gateCentre = (g: MarsGate, ground: number): Vec3 => [
+  g.x,
+  ground + GATE_FOOT + g.thick + g.r,
+  g.z,
+];
+
+/** A gate's ring as balls round the opening, and its foot as a column: the middle stays open. */
+export function gateSolids(g: MarsGate, ground: number): MarsSolid[] {
+  const c = gateCentre(g, ground);
+  const R = g.r + g.thick / 2;
+  const n = Math.ceil((Math.PI * 2 * R) / (g.thick * 0.8));
+  const out: MarsSolid[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    // The ring stands across the way through: its sideways is along x after the turn by yaw.
+    const side = Math.cos(a) * R;
+    out.push({
+      kind: 'ball',
+      pos: [c[0] + side * Math.cos(g.yaw), c[1] + Math.sin(a) * R, c[2] - side * Math.sin(g.yaw)],
+      r: g.thick / 2,
+      tag: `gate-${g.kind}`,
+    });
+  }
+  out.push({
+    kind: 'column',
+    x: g.x,
+    z: g.z,
+    r: g.thick * 1.2,
+    y0: ground,
+    y1: ground + GATE_FOOT + g.thick * 0.5,
+    tag: `gate-${g.kind}`,
+  });
+  return out;
+}
+
 /** A bridge: a deck between two points at a height, on pillars, to fly under and over. */
 export interface MarsBridge {
   from: [number, number];
@@ -368,6 +429,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   for (const b of MARS_BUBBLES) {
     out.push({ kind: 'ball', pos: [b.pos[0], ground + b.pos[1], b.pos[2]], r: b.r, tag: 'bubble' });
   }
+  for (const g of MARS_GATES) out.push(...gateSolids(g, ground));
   return out;
 }
 
