@@ -681,6 +681,30 @@ more powerful, more impressive".
   hit hard without clipping. The whole mix still sits under your own music and never interrupts it.
 - When gunfire fills every voice, explosions, hits on you and the sound barrier still play.
 
+## Round 19: the soundtrack (built 2026-12-22)
+
+Asked 2026-12-21: "can you do like a soundtrack, like a background soundtrack?" Then, on the
+first take: keep the alien background, make it longer, the fast notes "can be just at the start"
+and come back "but not all the time", and "I need something deep in some parts". On the second
+take: "Perfect. Just put it into the video game", and "do another one that's more soft,
+psychedelic … echoes behind … long drones … voices or murmurs or alien animal sounds in the
+distance". Made in code with Web Audio (`components/space/music.ts`), no audio files.
+
+- **Pulse** (the default): a slow, warm synth pad through four chords in a desert scale, a far-off
+  sliding flute, echoes. A 48-bar form: the fast plucked notes play in the intro, then return for
+  four bars once a cycle (the flute rests then); two deep passages a cycle (a low boom, a sub-bass
+  drone and a growl), never in the intro.
+- It builds with the fight: the heat is the live pirates within 500 of you (four is full). Calm, the
+  pad and flute float alone; as it grows the low pulse, the arpeggio and soft drums come in, over a
+  few seconds.
+- **Drift**: soft and psychedelic. Long wandering drones, the slow pad, sparse glass bells heard
+  mostly in long echoes, and now and then murmuring voices and a creature's call far off to one
+  side. It stays calm in a fight, with the same deep passages.
+- **The Music switch** in the menu, its own beside Sound: Music: Pulse, Music: Drift, Music off,
+  round again, kept on this device. It never touches the effects, and Sound off never stops the
+  music. The music sits under the effects, and like all the game's sound mixes in with your own
+  music app rather than stopping it.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

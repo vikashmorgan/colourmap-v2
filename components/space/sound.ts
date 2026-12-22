@@ -14,13 +14,25 @@
  */
 
 import type { Cue, CueKind, EngineTone } from '@/lib/art/space-sound';
+import { SpaceMusic, type Track } from './music';
 
 /** At most this many sounds at once; more are dropped (a hundred lasers sound like ten). */
 export const MAX_VOICES = 14;
 /** The same sound twice within this many seconds plays once. */
 const SAME_GAP = 0.03;
 
+/** How far ahead the soundtrack's notes are booked (s): enough to ride out a slow frame. */
+export const MUSIC_AHEAD = 0.6;
+
 const STORE = 'space.sound';
+const MUSIC_STORE = 'space.music';
+
+/** The soundtrack's level, under the effects. */
+export const MUSIC_MIX = 0.32;
+
+/** What the Music switch can be: one of the tracks, or off. Kept on this device. */
+export type MusicChoice = Track | 'off';
+export const MUSIC_CHOICES: MusicChoice[] = ['pulse', 'drift', 'off'];
 
 /** The whole mix's level: under your own music, not over it. */
 export const MIX = 0.5;
@@ -45,6 +57,24 @@ export function saveMuted(muted: boolean) {
     // A full or blocked store only loses the choice.
   }
 }
+
+/** The soundtrack chosen on this device: Pulse unless you picked another or turned it off. */
+export function loadMusic(): MusicChoice {
+  const v = storage()?.getItem(MUSIC_STORE);
+  return MUSIC_CHOICES.includes(v as MusicChoice) ? (v as MusicChoice) : 'pulse';
+}
+
+export function saveMusic(choice: MusicChoice) {
+  try {
+    storage()?.setItem(MUSIC_STORE, choice);
+  } catch {
+    // A full or blocked store only loses the choice.
+  }
+}
+
+/** The next choice when the Music switch is pressed: Pulse, Drift, off, round again. */
+export const nextMusic = (c: MusicChoice): MusicChoice =>
+  MUSIC_CHOICES[(MUSIC_CHOICES.indexOf(c) + 1) % MUSIC_CHOICES.length];
 
 type Ctx = AudioContext;
 
@@ -152,13 +182,19 @@ export class SpaceSound {
     null;
   private voices = 0;
   private last = new Map<CueKind, number>();
+  /** The soundtrack, on its own bus so its switch never touches the effects, and theirs never it. */
+  private musicBus: GainNode | null = null;
+  private song: SpaceMusic | null = null;
   muted: boolean;
+  musicChoice: MusicChoice;
 
   constructor(
     private make: () => Ctx | null = makeContext,
     muted = loadMuted(),
+    music = loadMusic(),
   ) {
     this.muted = muted;
+    this.musicChoice = music;
   }
 
   /** Whether sound is running (Web Audio there, started, not off). */
@@ -183,6 +219,9 @@ export class SpaceSound {
       limit.release.value = 0.25;
       this.master.connect(limit);
       limit.connect(ctx.destination);
+      this.musicBus = ctx.createGain();
+      this.musicBus.gain.value = this.musicChoice === 'off' ? 0 : MUSIC_MIX;
+      this.musicBus.connect(limit);
       this.verb = makeVerb(ctx, this.master);
       const len = ctx.sampleRate;
       this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -204,6 +243,25 @@ export class SpaceSound {
     saveMuted(muted);
     if (this.ctx && this.master)
       this.master.gain.setTargetAtTime(muted ? 0 : MIX, this.ctx.currentTime, 0.05);
+  }
+
+  /** Picks the soundtrack, or turns it off; the effects carry on as they were. */
+  setMusic(choice: MusicChoice) {
+    this.musicChoice = choice;
+    saveMusic(choice);
+    if (!this.ctx || !this.musicBus) return;
+    this.musicBus.gain.setTargetAtTime(choice === 'off' ? 0 : MUSIC_MIX, this.ctx.currentTime, 0.3);
+    // A new track starts fresh; the old one's last notes fade with the bus.
+    if (this.song && this.song.track !== choice) this.song = null;
+  }
+
+  /** Keeps the soundtrack going, every frame, following how hot the fight is (0..1). */
+  music(heat: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicBus || this.musicChoice === 'off') return;
+    if (!this.song) this.song = new SpaceMusic(ctx, this.musicBus, this.musicChoice);
+    if (Math.abs(heat - this.song.heat) >= 0.1) this.song.setHeat(heat);
+    this.song.schedule(ctx.currentTime + MUSIC_AHEAD);
   }
 
   /** Your engine's hum, every frame. */
@@ -268,6 +326,8 @@ export class SpaceSound {
     this.master = null;
     this.verb = null;
     this.hum = null;
+    this.musicBus = null;
+    this.song = null;
   }
 
   /* ── The instruments ─────────────────────────────────────── */
