@@ -705,6 +705,13 @@ distance". Made in code with Web Audio (`components/space/music.ts`), no audio f
   music. The music sits under the effects, and like all the game's sound mixes in with your own
   music app rather than stopping it.
 
+## Round 20: bigger Sputniks (built 2026-12-22)
+
+Asked 2026-12-22: "make some of those drones, satellites, those Sputniks bigger. They're a bit too
+small". The small Sputnik drones are drawn 1.6 times their model (hit radius 2.4 → 3.8), and the
+big Sputniks grow from 2.3 to 3.6 times (hit radius 5.5 → 8.6), so a big one stays more than twice
+a small one.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

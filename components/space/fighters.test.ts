@@ -8,6 +8,7 @@ import {
   FRAME_OF,
   PIRATE_LIVERIES,
   REAVER_NEON,
+  SPUTNIK_SCALE,
   WING_CLOSED,
   WING_OPEN,
   wingAngle,
@@ -185,6 +186,15 @@ describe('the Reaver', () => {
     v.update(1, 0.1, 0.5);
     v.dispose();
     expect(new THREE.Color(REAVER_NEON).r).toBeGreaterThan(0.5);
+  });
+});
+
+describe('the Sputnik drones', () => {
+  it('are drawn bigger than their model, so they read at a distance', () => {
+    const box = new THREE.Box3().setFromObject(buildFighter('sputnik', null).group);
+    // The ball alone is 2.8 across in the model.
+    expect(box.max.x - box.min.x).toBeGreaterThanOrEqual(2.8 * SPUTNIK_SCALE - 0.01);
+    expect(SPUTNIK_SCALE).toBeGreaterThan(1);
   });
 });
 

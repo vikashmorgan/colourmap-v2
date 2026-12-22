@@ -369,8 +369,8 @@ export const LOCK_RANGE = 900;
 /** Bolts bend toward a locked target this close to the nose. */
 export const ASSIST_CONE = (10 * Math.PI) / 180;
 export const FIGHTER_RADIUS = 4;
-export const SPUTNIK_RADIUS = 2.4;
-export const BIG_SPUTNIK_RADIUS = 5.5;
+export const SPUTNIK_RADIUS = 3.8;
+export const BIG_SPUTNIK_RADIUS = 8.6;
 /** Whether a craft is one of the Sputnik balls, big or small (one gun, slow red shots). */
 export const isSputnik = (kind: CraftKind) => kind === 'sputnik' || kind === 'bigsputnik';
 /** How near a bolt or a rock must come to hit a craft of this kind. */
