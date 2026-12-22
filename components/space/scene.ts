@@ -104,6 +104,7 @@ import {
   warpTunnel,
 } from './mars-props';
 import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-props';
+import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import {
   FINISHES,
@@ -121,6 +122,7 @@ import {
   SUN_DIR,
   satellite,
   spaceEnv,
+  spinHoop,
   starfield,
   station,
   turnPortal,
@@ -231,6 +233,9 @@ export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
 
 const BOLT_POOL = 240;
 const MISSILE_POOL = 40;
+
+/** How hard a boost ring kicks the view wide (as a share of the warp's kick). */
+export const HOOP_KICK = 0.55;
 
 export class SpaceScene {
   battle!: Battle;
@@ -884,6 +889,11 @@ export class SpaceScene {
         this.debris.burst(e.pos, 6, 2);
         if (e.player) this.shake = 1;
       }
+      // Through a boost ring: a punch of speed you see, the view kicking wide, shock rings thrown back.
+      if (e.type === 'hoop') {
+        this.sonic.trigger();
+        this.warpKick = Math.max(this.warpKick, HOOP_KICK);
+      }
       if (e.type === 'sonic') {
         this.sonic.trigger();
         this.warpKick = Math.max(this.warpKick, 0.45);
@@ -1028,8 +1038,8 @@ export class SpaceScene {
       }
     }
     this.battle.hoops.forEach((h, i) => {
-      const glow = this.hoops[i]?.children.find((c) => c.userData.glow) as THREE.Mesh | undefined;
-      if (glow) (glow.material as THREE.MeshBasicMaterial).opacity = Math.exp(-h.lit * 1.5) * 0.9;
+      const g = this.hoops[i];
+      if (g) spinHoop(g, this.t, h.lit);
     });
     const you = playerOf(this.battle);
     this.battle.mines.forEach((m, i) => {
@@ -1295,8 +1305,9 @@ export class SpaceScene {
 
   /** This frame's events as sound, heard from your ship, and your engine's hum. */
   private hear() {
-    if (!this.sound.playing) return;
     const you = this.battle.crafts.find((c) => c.player);
+    this.sound.music(fightHeat(this.battle.crafts, you));
+    if (!this.sound.playing) return;
     if (!you) return;
     const ear = { pos: you.pos, yaw: you.yaw };
     for (const e of this.battle.events) {

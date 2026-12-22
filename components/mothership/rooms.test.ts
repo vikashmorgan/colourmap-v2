@@ -143,6 +143,7 @@ describe('the mothership rooms', () => {
       room.update(3);
     }
     expect(find(commandRoom().group, 'holoProjection')).toHaveLength(1);
+    expect(find(commandRoom().group, 'holoSaturn')).toHaveLength(1);
   });
 
   it('arches red-orange half rings of light over the hangar and glows the Rebel emblem in neon', () => {

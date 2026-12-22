@@ -605,3 +605,26 @@ export const healthPrefs = pgTable('health_prefs', {
   value: text('value').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+/*
+ * THE BRAIN (2026-12-19) — one place for everything, on one path from
+ * fragments to unity: rings me / us / city / world, clusters inside a ring,
+ * cards inside a cluster. See lib/brain.ts and docs/specs/brain.md.
+ */
+export const brainItems = pgTable('brain_items', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull(),
+  /** 'me' | 'us' | 'city' | 'world' */
+  ring: text('ring').notNull(),
+  cluster: text('cluster').notNull(),
+  /** 'idea' | 'decision' | 'step' | 'link' | 'note' */
+  kind: text('kind').notNull().default('note'),
+  title: text('title').notNull(),
+  body: text('body'),
+  url: text('url'),
+  /** Order on the next-steps line. Steps only. */
+  position: integer('position'),
+  done: boolean('done').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});

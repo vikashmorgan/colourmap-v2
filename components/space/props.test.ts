@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { HOOP_RADIUS, HULL_HALF, makeRocks } from '@/lib/art/space';
 import {
   farSun,
+  HOOP_FUNNEL,
+  HOOP_SEGMENTS,
   hoop,
   JUPITER_DISTANCE,
   mine,
@@ -14,6 +16,7 @@ import {
   SKY,
   satellite,
   spaceEnv,
+  spinHoop,
   starfield,
   station,
   turnPortal,
@@ -90,6 +93,28 @@ describe('the sky and what is in it', () => {
     expect(box.max.x).toBeGreaterThan(HOOP_RADIUS * 0.9);
     expect(box.max.x).toBeLessThan(HOOP_RADIUS * 1.6);
     expect(g.children.some((c) => c.userData.glow)).toBe(true);
+  });
+
+  it('makes a boost ring whose lights chase round and flare when you fly through', () => {
+    const g = hoop();
+    const kids = (key: string) => g.children.filter((c) => c.userData[key] !== undefined);
+    expect(kids('segment')).toHaveLength(HOOP_SEGMENTS);
+    expect(kids('funnel')).toHaveLength(HOOP_FUNNEL);
+    expect(kids('spin')).toHaveLength(2);
+    // The funnel leads through the ring the way you fly (+z), narrowing.
+    const funnel = kids('funnel') as THREE.Mesh[];
+    expect(funnel.every((f) => f.position.z > 0)).toBe(true);
+    const op = (c: THREE.Object3D) =>
+      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity;
+    const glow = g.children.find((c) => c.userData.glow) as THREE.Object3D;
+    spinHoop(g, 1, 99);
+    expect(op(glow)).toBeLessThan(0.01);
+    const segs = kids('segment').map(op);
+    // One segment leads the chase, the rest are dimmer.
+    expect(Math.max(...segs) - Math.min(...segs)).toBeGreaterThan(0.3);
+    spinHoop(g, 1, 0);
+    expect(op(glow)).toBeGreaterThan(0.8);
+    expect(kids('segment').every((c) => op(c) === 1)).toBe(true);
   });
 
   it('builds a spiked mine with a red light that blinks', () => {

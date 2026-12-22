@@ -115,34 +115,41 @@ export class Dust {
 
 /* ── Sound barrier ─────────────────────────────────────────── */
 
-export const SONIC_LIFE = 0.6;
+export const SONIC_LIFE = 0.9;
+/** The boost rings: how many shock rings burst out behind you, and the gap between them (s). */
+export const SONIC_RINGS = 3;
+export const SONIC_GAP = 0.09;
 
-/** The sound barrier: a white ring bursting out round your ship and a vapour cone on the nose. */
+/**
+ * The boost rings (asked 2026-12-21: "boost rings better design for impulse feeling"): as you
+ * punch through the sound barrier, three thin shock rings burst out round your ship one after
+ * another, pale gold then amber, each sliding back along your hull as it widens, so you feel
+ * yourself leave them behind. No filled cone: from behind it read as a grey disc over your ship.
+ */
 export class SonicBoom {
   readonly group = new THREE.Group();
-  private ring: THREE.Mesh;
-  private cone: THREE.Mesh;
+  private rings: THREE.Mesh[] = [];
   age = SONIC_LIFE;
 
   constructor() {
-    const mat = (c: string) =>
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(c),
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      });
-    this.ring = new THREE.Mesh(new THREE.TorusGeometry(6, 0.09, 6, 96), mat('#fff4e0'));
-    // The vapour cone opens backward from just ahead of the nose.
-    this.cone = new THREE.Mesh(
-      new THREE.ConeGeometry(5.5, 9, 40, 1, true).rotateX(-Math.PI / 2),
-      mat('#f0ece4'),
-    );
-    this.cone.position.z = 3;
-    this.group.add(this.ring, this.cone);
+    const colours = ['#ffc890', '#ffa050', '#ff7a30'];
+    for (let k = 0; k < SONIC_RINGS; k++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(5, 0.07 + k * 0.02, 6, 96),
+        new THREE.MeshBasicMaterial({
+          color: new THREE.Color(colours[k % colours.length]),
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        }),
+      );
+      ring.userData.ring = k;
+      this.rings.push(ring);
+      this.group.add(ring);
+    }
     this.group.visible = false;
   }
 
@@ -158,15 +165,17 @@ export class SonicBoom {
       return;
     }
     this.age += dt;
-    const u = Math.min(1, this.age / SONIC_LIFE);
     this.group.position.copy(at);
     this.group.quaternion.copy(quat);
-    // Thin as it grows: the tube keeps its width while the ring opens.
-    this.ring.scale.set(1 + u * 9, 1 + u * 9, 1);
-    // The ring stays behind as you fly on, so it looks left behind.
-    this.ring.position.z = -u * 18;
-    (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - u) ** 1.5;
-    (this.cone.material as THREE.MeshBasicMaterial).opacity = 0.1 * Math.sin(Math.PI * u);
+    const span = SONIC_LIFE - SONIC_GAP * (SONIC_RINGS - 1);
+    this.rings.forEach((ring, k) => {
+      const u = Math.max(0, Math.min(1, (this.age - k * SONIC_GAP) / span));
+      const grow = 1 + (1 - (1 - u) ** 3) * (1.6 + k * 0.6);
+      ring.scale.set(grow, grow, 1);
+      // Slid back along your hull as it opens: left behind at speed.
+      ring.position.z = 3 - u * (6 + k * 2);
+      (ring.material as THREE.MeshBasicMaterial).opacity = u > 0 ? 0.8 * (1 - u) ** 1.2 : 0;
+    });
   }
 }
 

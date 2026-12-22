@@ -1,0 +1,955 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>Sky Maps · Inner Map</title>
+<style>/* arriving from Sky Maps: the page opens out of the circle you tapped */
+.fl-veil{position:fixed;left:50%;top:48%;z-index:999;width:40vmin;height:40vmin;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
+  box-shadow:0 0 0 300vmax #0c0910,inset 0 0 40px rgba(232,176,75,.35);animation:fl-open 1.4s cubic-bezier(.3,.7,.2,1) forwards}
+@keyframes fl-open{to{width:300vmax;height:300vmax;box-shadow:0 0 0 300vmax rgba(12,9,16,0),inset 0 0 40px rgba(232,176,75,0)}}
+@media (prefers-reduced-motion:reduce){.fl-veil{display:none}}.klist{display:flex;flex-direction:column;gap:8px}.klist button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--glass);font-family:var(--display);font-size:18px;line-height:1.2;color:var(--ink);transition:border-color .3s}.klist button:hover,.klist button:focus-visible{border-color:var(--gold)}.klist i{width:9px;height:9px;border-radius:50%;flex:none}.klist b{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--gold)}
+</style>
+<script>if (/from=levels/.test(location.search)) addEventListener('DOMContentLoaded', () => { const v = document.createElement('div'); v.className = 'fl-veil'; document.body.append(v); setTimeout(() => v.remove(), 1600); });</script>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Courier+Prime:wght@400;700&display=swap">
+<style>
+/* Shared language: tokens, fonts and data shape follow colour-brain/common-language.md (same as Fire Sky, Sky Decks and the Mandala).
+   One full-bleed canvas: three city layers stacked in 3D (1 Feelings, 2 Desires, 3 Action) over a slow nebula. HUD chrome floats at the edges. */
+:root{
+  --bg:#0c0910;--glass:rgba(12,9,16,.62);--glass-strong:rgba(18,12,20,.9);--deep:12,9,16;--on-gold:#2a160c;
+  --gold:#e8b04b;--ink:#f6ead4;--dim:rgba(246,234,212,.66);--line:rgba(232,176,75,.34);--cr:232,176,75;
+  --l1:#b06aa6;--l2:#e07a3c;--l3:#f2d27a;
+  --display:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --mono:"Courier Prime",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-th=glass]{--bg:#04142a;--gold:#9fe3ff;--ink:#e6f4ff;--dim:#8fb0c8;--line:rgba(159,227,255,.28);--glass:rgba(8,30,58,.72);--glass-strong:rgba(6,24,48,.94);--cr:143,220,255;--deep:5,14,30;--on-gold:#04142a;--l1:#7f9cf5;--l2:#6fc8f0;--l3:#d8f2ff}
+:root[data-th=matrix]{--bg:#020b05;--gold:#6dff9f;--ink:#c8ffd9;--dim:#5f9c74;--line:rgba(61,220,132,.28);--glass:rgba(2,20,9,.78);--glass-strong:rgba(2,16,7,.95);--cr:61,220,132;--deep:2,14,6;--on-gold:#020b05;--l1:#2f9e5c;--l2:#5fe08e;--l3:#d4ffe2}
+:root[data-th=cream]{--bg:#efe4cf;--gold:#9a6a22;--ink:#5C3018;--dim:#866548;--line:rgba(92,48,24,.28);--glass:rgba(245,236,220,.86);--glass-strong:rgba(245,236,220,.97);--cr:122,74,34;--deep:239,228,207;--on-gold:#F5ECDC;--l1:#8a3f80;--l2:#b8521c;--l3:#8a6410;color-scheme:light}
+/* the canvas is drawn in Night colours; the other modes re-tint it, exactly like the Fire Sky */
+:root[data-th=glass] #stage{filter:hue-rotate(188deg) saturate(.85) brightness(1.05)}
+:root[data-th=matrix] #stage{filter:hue-rotate(100deg) saturate(1.05)}
+:root[data-th=cream] #stage{filter:invert(.92) hue-rotate(180deg) sepia(.35) saturate(1.25)}
+html,body{height:100%;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);overflow:hidden;font-family:var(--mono);-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0;background:#0c0910;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.neb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.5;will-change:transform}
+.neb.a{width:70vmax;height:70vmax;left:-20vmax;top:10vmax;background:radial-gradient(circle,rgba(176,106,166,.30),rgba(176,106,166,0) 65%);animation:drift1 90s ease-in-out infinite alternate}
+.neb.b{width:60vmax;height:60vmax;right:-18vmax;top:-14vmax;background:radial-gradient(circle,rgba(232,162,74,.22),rgba(232,162,74,0) 65%);animation:drift2 110s ease-in-out infinite alternate}
+.neb.c{width:55vmax;height:55vmax;left:30vmax;bottom:-30vmax;background:radial-gradient(circle,rgba(120,70,140,.26),rgba(120,70,140,0) 65%);animation:drift3 130s ease-in-out infinite alternate}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(232,176,75,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(232,176,75,.035) 1px,transparent 1px);background-size:64px 64px}
+@keyframes drift1{to{transform:translate(18vmax,-10vmax) scale(1.15)}}
+@keyframes drift2{to{transform:translate(-16vmax,14vmax) scale(.9)}}
+@keyframes drift3{to{transform:translate(-14vmax,-12vmax) scale(1.2)}}
+@media (prefers-reduced-motion:reduce){.neb{animation:none}}
+
+.chrome{position:fixed;z-index:5}
+.top{top:0;left:0;right:0;display:flex;justify-content:flex-end;align-items:flex-start;gap:16px;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) max(20px,env(safe-area-inset-right,0px)) 28px max(20px,env(safe-area-inset-left,0px));
+  background:linear-gradient(to bottom,rgba(var(--deep),.55),rgba(var(--deep),0));pointer-events:none}
+.top > *{pointer-events:auto}
+.brand{margin-right:auto;text-align:left;white-space:nowrap}
+.brand h1{margin:0;font-family:var(--display);font-style:italic;font-weight:500;font-size:clamp(24px,3.4vw,34px);line-height:1.05}
+.eyebrow{display:none;margin-top:6px;font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
+@media (max-width:640px){.brand{position:static;transform:none;text-align:left;white-space:normal;margin-right:auto}.top{justify-content:space-between}.eyebrow{font-size:9px;letter-spacing:.16em}}
+
+.pill,.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);
+  padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--glass);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .3s,border-color .3s,opacity .3s}
+.pill:hover,.chip:hover{border-color:var(--gold)}
+.pill:focus-visible,.chip:focus-visible,.lv:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.chip[aria-pressed="true"]{background:rgba(var(--cr),.2);border-color:var(--gold)}
+.chip[aria-pressed="false"]{color:var(--dim);opacity:.75}
+.pill.gold{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
+.lbl{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
+.status{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);text-align:center}
+a.pill{text-decoration:none;white-space:nowrap}
+
+/* level buttons ride beside their layer */
+.lv{all:unset;box-sizing:border-box;position:fixed;z-index:5;left:max(20px,env(safe-area-inset-left,0px));cursor:pointer;display:flex;align-items:baseline;gap:10px;
+  padding:6px 14px 6px 6px;border-radius:999px;transition:opacity .6s,background .3s;transform:translateY(-50%)}
+.lv .n{font-family:var(--display);font-style:italic;font-size:34px;line-height:1;width:24px;text-align:center}
+.lv .t{display:flex;flex-direction:column;gap:3px}
+.lv .nm{font-size:12px;letter-spacing:.24em;text-transform:uppercase}
+.lv small{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);max-width:21ch;white-space:normal;line-height:1.3}
+.lv:hover,.lv[aria-pressed="true"]{background:var(--glass)}
+.lv[aria-pressed="true"] .n{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+.lv.faded{opacity:.4}
+@media (max-width:640px){.lv{left:6px;gap:6px;padding:4px 8px 4px 4px}.lv .n{font-size:24px;width:16px}.lv .nm{font-size:9px;letter-spacing:.14em}.lv small{display:none}}
+
+.side{position:fixed;z-index:5;right:max(20px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.tog{all:unset;cursor:pointer;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);display:inline-flex;gap:6px;align-items:center}
+.tog:hover{color:var(--ink)}.tog:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.tog span{display:inline-block;transition:transform .3s}.tog[aria-expanded="false"] span{transform:rotate(-90deg)}
+#soon{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+#soon .chip{justify-content:flex-start;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#soon .chip b{font-weight:400;color:var(--gold);margin-left:auto;padding-left:8px}
+@media (max-width:640px){.side{top:calc(env(safe-area-inset-top,0px) + 100px);transform:none;right:10px}#soon .chip{font-size:9px;padding:6px 8px;max-width:170px}}
+
+.bottom{left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:40px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(16px,env(safe-area-inset-left,0px));
+  background:linear-gradient(to top,rgba(var(--deep),.8),rgba(var(--deep),0));pointer-events:none}
+.bottom > *{pointer-events:auto}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:100%}
+@media (max-width:640px){.row .chip{font-size:9px;padding:7px 9px;letter-spacing:.08em}#win .lbl,#views .lbl{display:none}#win{flex-wrap:nowrap}#views{gap:4px}#views .chip{padding:6px 7px;font-size:8.5px}.bottom{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}}
+
+.design{position:fixed;z-index:7;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.dpanel{display:flex;flex-direction:column;gap:14px;padding:16px;width:min(340px,calc(100vw - 40px));max-height:calc(100vh - 150px);overflow-y:auto;box-sizing:border-box;border-radius:18px;border:1px solid var(--line);background:var(--glass-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.dsec{display:flex;flex-direction:column;gap:8px}
+.drow{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:640px){.design{bottom:calc(env(safe-area-inset-bottom,0px) + 176px);right:10px}}
+
+.sheet{position:fixed;z-index:8;top:calc(env(safe-area-inset-top,0px) + 110px);right:max(20px,env(safe-area-inset-right,0px));width:min(340px,calc(100vw - 40px));
+  padding:20px 20px 18px;border-radius:20px;border:1px solid var(--line);background:var(--glass-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 20px 60px rgba(0,0,0,.45);
+  animation:rise .5s ease}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.sheet .close{all:unset;cursor:pointer;position:absolute;top:10px;right:14px;font-size:22px;line-height:1;color:var(--dim);padding:4px}
+.sheet .kicker{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
+.sheet h2{margin:8px 0 6px;font-family:var(--display);font-weight:500;font-size:28px;line-height:1.1;text-wrap:balance;padding-right:20px}
+.sheet p{margin:0 0 14px;font-family:var(--display);font-size:17px;line-height:1.45;color:var(--ink);opacity:.86}
+.meter{height:4px;border-radius:2px;background:rgba(var(--cr),.18);overflow:hidden;margin:4px 0 8px}
+.meter i{display:block;height:100%;background:var(--gold);transition:width .8s ease}
+.meta{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);line-height:1.6;margin-bottom:12px}
+.roots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.roots .chip{font-size:9.5px;padding:6px 10px;letter-spacing:.1em;text-transform:none;font-family:var(--display);font-style:italic;font-size:14px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:2px;background:linear-gradient(90deg,var(--l1),var(--l2),var(--l3));border-radius:2px;outline:none;margin:14px 0 8px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--gold);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--gold);cursor:pointer}
+.ends{display:flex;justify-content:space-between;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-bottom:14px}
+@media (max-width:640px){.sheet{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 110px);right:12px;left:12px;width:auto}}
+.toast{position:fixed;z-index:9;left:50%;top:calc(env(safe-area-inset-top,0px) + 96px);transform:translateX(-50%);padding:10px 18px;border-radius:999px;border:1px solid var(--gold);background:var(--glass-strong);
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;transition:opacity .8s;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+.hud{position:fixed;z-index:4;width:18px;height:18px;border-color:var(--line);border-style:solid;pointer-events:none}
+.hud.tl{top:8px;left:8px;border-width:1px 0 0 1px}.hud.tr{top:8px;right:8px;border-width:1px 1px 0 0}.hud.bl{bottom:8px;left:8px;border-width:0 0 1px 1px}.hud.br{bottom:8px;right:8px;border-width:0 1px 1px 0}
+
+.modes{display:flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);flex:none}
+.home{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;border:1.5px solid var(--line);background:var(--glass);color:var(--gold);font-size:20px;line-height:1;margin-right:-4px;transition:border-color .3s}.home:hover,.home:focus-visible{border-color:var(--gold)}
+.top{align-items:center!important}.top .brand{order:1}.top .home{order:0}.top .modes{order:2}
+.modes button{all:unset;cursor:pointer;font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;padding:11px 20px;border-radius:999px;color:var(--dim);white-space:nowrap}
+.modes button[aria-pressed="true"]{background:var(--gold);color:var(--on-gold)}
+.modes .mlink{cursor:pointer;font-size:11px;letter-spacing:.2em;text-transform:uppercase;padding:8px 14px;border-radius:999px;color:var(--dim);white-space:nowrap;text-decoration:none}
+.modes .mlink:hover{color:var(--ink)}
+.modes button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.side.left{right:auto;left:max(20px,env(safe-area-inset-left,0px));align-items:flex-start}
+.list{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.list .chip{justify-content:flex-start;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .chip em{display:none}.list .chip{font:italic 500 17px/1.2 var(--display);letter-spacing:0;text-transform:none;padding:8px 14px}
+.side.dim{opacity:.45}
+.side{transition:opacity .8s}
+@media (max-width:640px){.side.left{left:10px}.side,.side.left{top:calc(env(safe-area-inset-top,0px) + 128px);transform:none}.list .chip{font-size:9px;padding:6px 8px;max-width:150px}.modes button,.modes .mlink{padding:7px 8px;font-size:9px;letter-spacing:.08em}.top{flex-wrap:wrap}}
+.words{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.words .chip{font-size:9.5px;padding:6px 10px;letter-spacing:.1em}
+.field{all:unset;box-sizing:border-box;width:100%;font-family:var(--display);font-size:18px;color:var(--ink);border-bottom:1px solid var(--line);padding:6px 0;margin:4px 0 12px}
+.bars{display:flex;gap:10px;align-items:flex-end;height:46px;margin:6px 0 4px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.bars i{display:block;width:100%;border-radius:3px;background:var(--gold);opacity:.8;transition:height .8s}
+@media (max-width:640px){.modes .mlink:not(:first-child):not([href="you.html"]){display:none}}
+
+/* desires as cards: the calm first view; the map grows out of them */
+#cards{position:fixed;left:0;right:0;top:110px;bottom:150px;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:0 16px;pointer-events:none}
+body.cardsOn #cards{pointer-events:auto}
+#cards .chint,#cards .kinds{transition:opacity .6s ease}
+body:not(.cardsOn) #cards .chint,body:not(.cardsOn) #cards .kinds{opacity:0}
+.chint{margin:0;font:italic 20px/1.3 var(--display);color:var(--dim)}
+.hand{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;max-width:960px}
+.dcard{all:unset;box-sizing:border-box;cursor:pointer;width:280px;min-height:196px;padding:20px;border-radius:20px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:12px;
+  transition:transform 1s cubic-bezier(.2,.7,.2,1),opacity .8s ease,border-color .3s}
+.dcard:hover{border-color:rgb(var(--c))}.dcard:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.dk{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+.dk .dot{background:rgb(var(--c));color:rgb(var(--c))}.dk b{margin-left:auto;font-weight:400;letter-spacing:.12em}
+.dt{font:italic 500 26px/1.15 var(--display);color:var(--ink)}
+.pull{height:3px;border-radius:2px;background:rgba(var(--cr),.16);overflow:hidden}.pull i{display:block;height:100%;border-radius:2px;background:rgb(var(--c))}
+.from{margin-top:auto;font:16px/1.35 var(--display);color:var(--dim)}
+.kinds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:760px}
+.kinds .chip{font-size:13px;font-weight:700;letter-spacing:.12em;padding:11px 16px;border-width:1.5px}.kinds .chip .dot{width:9px;height:9px}
+#dmode .chip,#bAddDes,#bCheck{font-size:13px;font-weight:700;letter-spacing:.14em;padding:11px 18px;border-width:1.5px}
+.list .chip{border-width:1.5px}
+#feelList .chip{font-size:19px}
+@media (max-width:640px){#cards{top:130px;bottom:236px;justify-content:flex-start;overflow-y:auto;gap:16px}.hand{flex-direction:column;align-items:center;gap:12px;width:100%}.dcard{width:100%;max-width:380px;min-height:0;padding:16px;gap:8px}.dt{font-size:22px}.kinds .chip{font-size:11px;padding:8px 11px}#dmode .chip,#bAddDes,#bCheck{font-size:11px;padding:9px 14px}}
+@media (prefers-reduced-motion:reduce){.dcard{transition:none}}
+
+/* Both: the map on the left (feeling), the ordered list on the right (thinking) */
+#organ{position:fixed;z-index:4;top:110px;bottom:140px;right:max(24px,env(safe-area-inset-right,0px));width:min(400px,34vw);overflow-y:auto;padding:20px;border-radius:20px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  opacity:0;transform:translateX(24px);pointer-events:none;transition:opacity .8s ease,transform 1s cubic-bezier(.2,.7,.2,1)}
+body.bothOn #organ{opacity:1;transform:none;pointer-events:auto}
+.ohead{margin:0 0 8px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim)}
+.ogrp{padding:16px 0;border-top:1px solid var(--line)}.ogrp:first-of-type{border-top:0}
+.ogh{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;letter-spacing:.18em;text-transform:uppercase}
+.ogh .dot{background:rgb(var(--c));color:rgb(var(--c))}.ogh small{margin-left:auto;font-size:12px;color:var(--dim);letter-spacing:.1em}
+.orow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;width:100%;padding:8px 12px;border-radius:12px;transition:background .3s}
+.orow:hover,.orow:focus-visible,.orow.on{background:rgba(var(--cr),.1)}
+.orow b{font:italic 500 18px/1.25 var(--display)}.orow small{font-size:12px;color:var(--dim);letter-spacing:.08em}
+.orow .pull{grid-column:1/3}
+@media (max-width:900px){#mBoth{display:none}}
+body.bothOn .sheet{right:auto;left:max(24px,env(safe-area-inset-left,0px))}
+body.orgLeft #organ{right:auto;left:max(24px,env(safe-area-inset-left,0px));transform:translateX(-24px)}body.orgLeft.bothOn #organ{transform:none}
+body.orgLeft.bothOn .sheet{left:auto;right:max(24px,env(safe-area-inset-right,0px))}
+</style>
+
+<div id="stage"><div class="neb a"></div><div class="neb b"></div><div class="neb c"></div><div class="grid"></div><canvas id="cv" aria-label="Your inner map: feelings as soft weather inside a circle, desires around the edge"></canvas></div>
+<i class="hud tl"></i><i class="hud tr"></i><i class="hud bl"></i><i class="hud br"></i>
+
+<header class="top chrome">
+  <a class="home" href="levels.html" aria-label="Back to Sky Maps" title="Sky Maps">◎</a>
+  <div class="brand"><h1>Inner Map</h1><div class="eyebrow" id="eyebrow"></div></div>
+  <div class="modes" role="group" aria-label="Pages"><button id="p1" aria-pressed="true">Feelings</button><button id="p2" aria-pressed="false">Desires</button></div>
+</header>
+
+<div class="side left chrome" id="feelCol">
+  <button class="tog" id="feelTog" aria-expanded="true">Feelings <span>▾</span></button>
+  <div class="list" id="feelList"></div>
+</div>
+<div class="side chrome" id="desCol" hidden>
+  <button class="tog" id="desTog" aria-expanded="true">Desires <span>▾</span></button>
+  <div class="list" id="desList"></div>
+</div>
+
+<section id="cards" hidden aria-label="Your desires as cards">
+  <p class="chint" id="cHint">Pulling hardest now</p>
+  <div class="hand" id="hand"></div>
+  <div class="kinds" id="kinds"></div>
+</section>
+
+<aside id="organ" aria-label="Your desires, ordered by kind"><p class="ohead">In order</p><div id="olist"></div></aside>
+
+<div class="bottom chrome">
+  <div class="row"><button class="pill" id="bCheck">✦ Check in</button><button class="pill" id="bAddDes" hidden>+ Add a desire</button></div>
+  <div class="row" id="win"><span class="lbl">Show</span>
+    <button class="chip" data-w="0" aria-pressed="false">A month ago</button>
+    <button class="chip" data-w="1" aria-pressed="false">Last week</button>
+    <button class="chip" data-w="2" aria-pressed="true">Now</button>
+  </div>
+  <div class="row" id="dmode" hidden role="group" aria-label="Show desires as"><button class="chip" data-m="cards">Cards</button><button class="chip" data-m="map">Map</button><button class="chip" data-m="both" id="mBoth">Both</button></div>
+  <div class="status" id="status"></div>
+</div>
+
+<div class="design">
+  <div class="dpanel" id="dpanel" hidden>
+    <div class="dsec"><span class="lbl">Go to</span><div class="drow"><a class="chip" href="levels.html">◎ Sky Maps</a><a class="chip" href="you.html">You</a><a class="chip" href="visuals.html">Visuals</a><a class="chip" href="map.html#map">Fire Sky</a><a class="chip" href="profile.html">Profile</a><a class="chip" href="design.html">Design materials</a></div></div>
+    <div class="dsec"><span class="lbl">Mode</span><div class="drow">
+      <button class="chip th" data-th="night" aria-pressed="true">Night</button><button class="chip th" data-th="cream" aria-pressed="false">Cream</button><button class="chip th" data-th="matrix" aria-pressed="false">Matrix</button><button class="chip th" data-th="glass" aria-pressed="false">Blue</button></div></div>
+    <div class="dsec" id="sideSec"><span class="lbl">Feelings list</span><div class="drow" id="sideRow"><button class="chip" data-v="left">Left</button><button class="chip" data-v="right">Right</button></div></div>
+    <div class="dsec" id="orgSec" hidden><span class="lbl">Desires list (Both)</span><div class="drow" id="orgRow"><button class="chip" data-v="left">Left</button><button class="chip" data-v="right">Right</button></div></div>
+    <div class="dsec" id="viewsSec" hidden><span class="lbl">Map shape</span><div class="drow" id="views"></div></div>
+    <div class="dsec"><span class="lbl">Contour lines</span><div class="drow">
+      <button class="chip ct" data-v="1" aria-pressed="true">Show</button><button class="chip ct" data-v="0" aria-pressed="false">Hide</button></div></div>
+    <div class="dsec"><span class="lbl">Motion</span><div class="drow">
+      <button class="chip mo" data-m="1" aria-pressed="true">Drift</button><button class="chip mo" data-m="0" aria-pressed="false">Still</button></div></div>
+  </div>
+  <button class="pill" id="bDesign" aria-expanded="false">✦ Design</button>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-live="polite">
+  <button class="close" id="sClose" aria-label="Close">×</button>
+  <div class="kicker"><span class="dot" id="sDot"></span><span id="sKick"></span></div>
+  <h2 id="sTitle"></h2>
+  <p id="sLine"></p>
+  <div id="sBody"></div>
+</div>
+<div class="toast" id="toast" style="opacity:0"></div>
+
+<script>
+/* Inner Map, page 3 of the Fire Sky. Shared language: common-language.md (tokens, fonts, Tile keys).
+   Part 1 Feelings: your inner weather as a soft heat field with contour lines, in six areas of life.
+   Part 2 Desires: what you want, on the outer ring, each one threaded to the feelings it grew from. */
+const TAU = Math.PI * 2;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked: keep going in memory */ } },
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; }, 3600); }
+const rgba = (rgb, a) => 'rgba(' + rgb + ',' + a.toFixed(3) + ')';
+
+/* ---------- vocabulary ---------- */
+const AREAS = [
+  { k: 'connect', t: 'Connection' }, { k: 'create', t: 'Expression' }, { k: 'free', t: 'Freedom' },
+  { k: 'body', t: 'Body' }, { k: 'rest', t: 'Rest' }, { k: 'joy', t: 'Celebration' },
+];
+AREAS.forEach((a, i) => { a.ang = -Math.PI / 2 + i * TAU / 6; });
+const AREA = Object.fromEntries(AREAS.map(a => [a.k, a]));
+// warm words glow gold and rose, heavy words sink into violet and blue
+const WORDS = {
+  Alive: '242,190,96', Curious: '232,150,90', Inspired: '246,214,140', Free: '226,128,96', Calm: '205,175,125', Loved: '230,120,130',
+  Lonely: '120,96,180', Tired: '96,110,160', Stuck: '140,90,150', Restless: '170,100,170', Unseen: '100,90,150', Anxious: '130,120,190', Flat: '110,110,140',
+};
+const WARM = ['Alive', 'Curious', 'Inspired', 'Free', 'Calm', 'Loved'];
+const DESIRE_RGB = '224,122,60', GOLD_RGB = '242,210,122', INK_RGB = '246,234,212';
+/* desire categories: what kind of want it is (br, the life area, follows from it) */
+const DCATS = [
+  { k: 'people', t: 'People', rgb: '232,128,138', br: 'connect' },
+  { k: 'making', t: 'Making', rgb: '242,190,96', br: 'create' },
+  { k: 'places', t: 'Places', rgb: '104,160,214', br: 'free' },
+  { k: 'growth', t: 'Growth', rgb: '104,196,170', br: 'free' },
+  { k: 'body', t: 'Body', rgb: '156,196,112', br: 'body' },
+  { k: 'calm', t: 'Calm', rgb: '156,142,216', br: 'rest' },
+  { k: 'joy', t: 'Joy', rgb: '228,124,92', br: 'joy' },
+];
+DCATS.forEach((c, i) => { c.i = i; c.ang = -Math.PI / 2 + i * TAU / DCATS.length; c.arr = c.rgb.split(',').map(Number); });
+const DCAT = Object.fromEntries(DCATS.map(c => [c.k, c]));
+const dcat = d => DCAT[d.cat] || DCATS[0];
+const VIEWS = ['Ring', 'Arms', 'Drift', 'Tides', 'Stars', 'Hills', 'Shelves', 'Hive', 'Zones'];
+const VIEW_ORDER = [9, 3, 1, 2, 4, 5, 6, 7, 8];
+const HORIZONS = [['Now', .1], ['This season', .35], ['This year', .6], ['One day', .9]];
+const WIN = ['A month ago', 'Last week', 'Now'];
+
+/* ---------- sample inner map (Tile shape: id, t, l, br = area) ---------- */
+const SAMPLE = {
+  feel: [
+    { id: 'f-lonely', t: 'Lonely', br: 'connect', v: [.8, .6, .45], l: 'Evenings alone more than I want.' },
+    { id: 'f-curious', t: 'Curious', br: 'connect', v: [.3, .5, .65], l: 'New faces feel exciting again.' },
+    { id: 'f-inspired', t: 'Inspired', br: 'create', v: [.5, .7, .9], l: 'Ideas are coming fast.' },
+    { id: 'f-unseen', t: 'Unseen', br: 'create', v: [.6, .45, .3], l: 'My work stays in my room.' },
+    { id: 'f-stuck', t: 'Stuck', br: 'free', v: [.75, .5, .3], l: 'Same streets, same week.' },
+    { id: 'f-free', t: 'Free', br: 'free', v: [.2, .4, .6], l: 'Small steps out of the routine.' },
+    { id: 'f-tired', t: 'Tired', br: 'body', v: [.7, .8, .5], l: 'Short nights, long days.' },
+    { id: 'f-alive', t: 'Alive', br: 'body', v: [.3, .3, .55], l: 'Training again feels good.' },
+    { id: 'f-restless', t: 'Restless', br: 'rest', v: [.6, .7, .55], l: 'Hard to switch off.' },
+    { id: 'f-calm', t: 'Calm', br: 'rest', v: [.2, .25, .4], l: 'Sunday mornings help.' },
+    { id: 'f-flat', t: 'Flat', br: 'joy', v: [.6, .4, .2], l: 'Parties felt the same for a while.' },
+    { id: 'f-loved', t: 'Loved', br: 'joy', v: [.35, .45, .6], l: 'Friends showed up this week.' },
+  ],
+  des: [
+    { id: 'd-friends', t: 'Meet new friends every week', cat: 'people', s: .8, h: .2, from: ['f-lonely', 'f-curious'], shared: false },
+    { id: 'd-dinner', t: 'A dinner with strangers', cat: 'people', s: .6, h: .1, from: ['f-lonely'], shared: true },
+    { id: 'd-partner', t: 'A creative partner', cat: 'people', s: .55, h: .55, from: ['f-inspired', 'f-unseen'], shared: false },
+    { id: 'd-show', t: 'Show my work in a real space', cat: 'making', s: .75, h: .5, from: ['f-unseen', 'f-inspired'], shared: false },
+    { id: 'd-series', t: 'Finish the sculpture series', cat: 'making', s: .7, h: .3, from: ['f-inspired'], shared: false },
+    { id: 'd-travel', t: 'A month somewhere warm', cat: 'places', s: .6, h: .9, from: ['f-stuck', 'f-free'], shared: false },
+    { id: 'd-mountain', t: 'A weekend in the mountains', cat: 'places', s: .45, h: .35, from: ['f-stuck', 'f-free'], shared: false },
+    { id: 'd-dance', t: 'Learn to dance', cat: 'growth', s: .4, h: .6, from: ['f-flat', 'f-alive'], shared: false },
+    { id: 'd-italian', t: 'Speak Italian fluently', cat: 'growth', s: .5, h: .8, from: ['f-curious'], shared: false },
+    { id: 'd-move', t: 'Move my body three times a week', cat: 'body', s: .5, h: .15, from: ['f-tired', 'f-alive'], shared: false },
+    { id: 'd-rest', t: 'A Sunday with no screens', cat: 'calm', s: .55, h: .3, from: ['f-restless', 'f-calm'], shared: false },
+    { id: 'd-party', t: 'A party that feels like a festival', cat: 'joy', s: .85, h: .6, from: ['f-flat', 'f-loved'], shared: true },
+    { id: 'd-music', t: 'Live music every week', cat: 'joy', s: .5, h: .25, from: ['f-flat', 'f-loved'], shared: false },
+  ],
+};
+const saved = store.get('innermap-v2', null);
+const M = saved && saved.feel && saved.des ? saved : JSON.parse(JSON.stringify(SAMPLE));
+const save = () => store.set('innermap-v2', M);
+M.des.forEach(d => { if (!DCAT[d.cat]) d.cat = 'people'; d.br = DCAT[d.cat].br; if (d.h == null) d.h = .5; });
+const PLANET = { id: 'life', name: 'My life', tag: 'Inner map', col: '#e8c27a', line: 'Feelings and desires, private' };
+window.EOD = window.EOD || {};
+window.EOD.inner = { PLANET, AREAS, map: M };
+
+/* ---------- state ---------- */
+const st = { part: 1, k: 0, win: 2, contours: true, drift: true, sel: null, hover: null, view: store.get('innermap-view2', 9), dmode: store.get('innermap-dmode', 'cards'), mapA: 0, kind: 'top' };
+const POS = {};
+let W = 0, H = 0, DPR = 1, R = 200, CX = 0, CY = 0, HITS = [];
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const N = 190, fieldCv = document.createElement('canvas'); fieldCv.width = fieldCv.height = N;
+const fctx = fieldCv.getContext('2d'), img = fctx.createImageData(N, N), HF = new Float32Array(N * N);
+
+function layout() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const phone = W < 640;
+  R = phone ? Math.min(W * .32, H * .22) : Math.min(W * .24, H * .255);
+  R0 = R; CX0 = W / 2; if (!CX) CX = CX0; CY = H * (phone ? .5 : .49);
+}
+let CX0 = 0, R0 = 0;
+
+/* ---------- positions ---------- */
+function feelPos(f, t, scale) {
+  const list = M.feel.filter(x => x.br === f.br), j = list.indexOf(f), n = list.length;
+  const a = AREA[f.br].ang + (j - (n - 1) / 2) * (n > 2 ? .34 : .42);
+  const r = R * (.42 + .2 * (j % 2)) * scale;
+  const dx = st.drift && !REDUCED ? Math.sin(t * .13 + j * 2 + a) * R * .025 : 0, dy = st.drift && !REDUCED ? Math.cos(t * .11 + j + a * 2) * R * .025 : 0;
+  return [CX + Math.cos(a) * r + dx, CY + Math.sin(a) * r + dy];
+}
+function desPos(d) {
+  const list = M.des.filter(x => x.br === d.br), j = list.indexOf(d), n = list.length;
+  const a = AREA[d.br].ang + (j - (n - 1) / 2) * .36;
+  const r = R * (.98 + .1 * (j % 2));
+  return [CX + Math.cos(a) * r, CY + Math.sin(a) * r, a];
+}
+
+/* ---------- the feelings field ---------- */
+function drawField(t, scale, alpha) {
+  const span = R * 1.08 * scale, x0 = CX - span, y0 = CY - span, step = 2 * span / (N - 1);
+  // like coloured shapes in water: each form drifts and breathes, and the whole field is gently warped by a slow current
+  const wt = REDUCED ? 0 : t, A = R * scale * .075, fq = 1 / (R * scale * .34);
+  const src = M.feel.map((f, i) => { let [x, y] = feelPos(f, t, scale); x += Math.sin(wt * .071 + i * 1.9) * R * .035; y += Math.cos(wt * .059 + i * 2.3) * R * .035; const v = f._v; return { x, y, v, s: R * scale * (.13 + .12 * v) * (1 + .12 * Math.sin(wt * .19 + i * 1.7)), rgb: WORDS[f.t].split(',').map(Number) }; }).filter(s => s.v > .02);
+  const d = img.data;
+  for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
+    const px = x0 + gx * step, py = y0 + gy * step;
+    let h = 0, r = 0, g = 0, b = 0;
+    const wx = px + A * Math.sin(py * fq + wt * .23) + A * .5 * Math.sin((px + py) * fq * .7 - wt * .17), wy = py + A * Math.sin(px * fq * 1.2 - wt * .19) + A * .5 * Math.cos((px - py) * fq * .6 + wt * .13);
+    for (const s of src) { const dx = wx - s.x, dy = wy - s.y, w = s.v * Math.exp(-(dx * dx + dy * dy) / (2 * s.s * s.s)); h += w; r += w * s.rgb[0]; g += w * s.rgb[1]; b += w * s.rgb[2]; }
+    const rr = Math.hypot(px - CX, py - CY) / (R * scale), mask = clamp((1.04 - rr) / .1, 0, 1);
+    const i = gy * N + gx; HF[i] = h * mask;
+    const o = i * 4, base = .16 * mask;
+    if (h > 1e-4) { d[o] = r / h; d[o + 1] = g / h; d[o + 2] = b / h; } else { d[o] = 90; d[o + 1] = 60; d[o + 2] = 110; }
+    d[o + 3] = 255 * clamp(base + Math.min(1, h * 1.1) * mask * .85, 0, 1);
+  }
+  fctx.putImageData(img, 0, 0);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fieldCv, x0, y0, 2 * span, 2 * span);
+  if (st.contours) contours(x0, y0, step, alpha, HF, N, [.35, .65, .95]);
+  ctx.restore();
+  return src;
+}
+// marching squares on the heat, like the isotherms of the Fire Sky
+function contours(x0, y0, step, alpha, HH, n, levels) {
+  ctx.lineWidth = 1;
+  levels.forEach((lv, li) => {
+    ctx.strokeStyle = rgba(INK_RGB, (.34 + li * .12) * alpha); ctx.lineWidth = 1.1; ctx.lineJoin = 'round'; ctx.beginPath();
+    for (let gy = 0; gy < n - 1; gy++) for (let gx = 0; gx < n - 1; gx++) {
+      const a = HH[gy * n + gx], b = HH[gy * n + gx + 1], c = HH[(gy + 1) * n + gx + 1], dd = HH[(gy + 1) * n + gx];
+      const idx = (a > lv) | (b > lv) << 1 | (c > lv) << 2 | (dd > lv) << 3;
+      if (idx === 0 || idx === 15) continue;
+      const X = gx * step + x0, Y = gy * step + y0;
+      const T = [X + step * (lv - a) / (b - a), Y], Rr = [X + step, Y + step * (lv - b) / (c - b)], B = [X + step * (lv - dd) / (c - dd), Y + step], L = [X, Y + step * (lv - a) / (dd - a)];
+      const seg = (p, q) => { ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); };
+      switch (idx) {
+        case 1: case 14: seg(L, T); break; case 2: case 13: seg(T, Rr); break; case 3: case 12: seg(L, Rr); break;
+        case 4: case 11: seg(Rr, B); break; case 6: case 9: seg(T, B); break; case 7: case 8: seg(L, B); break;
+        case 5: seg(L, T); seg(Rr, B); break; case 10: seg(T, Rr); seg(L, B); break;
+      }
+    }
+    ctx.stroke();
+  });
+}
+
+/* ---------- frame ---------- */
+const spaced = s => s.split('').join(String.fromCharCode(8202));
+function frame(ms) {
+  const t = ms / 1000, phone = W < 640;
+  st.k += ((st.part === 2 ? 1 : 0) - st.k) * .05;
+  { const both = st.part === 2 && st.dmode === 'both' && W > 900, boxOpen = W >= 640 && (!$('#sheet').hidden || !$('#dpanel').hidden) && !both;
+    const tx = both ? (document.body.classList.contains('orgLeft') ? W - (W - Math.min(400, W * .34) - 24) / 2 : (W - Math.min(400, W * .34) - 24) / 2) : boxOpen ? ((st.part === 1 && $('#feelCol').classList.contains('left') ? 170 : 24) + W - 384) / 2 : CX0; CX += (tx - CX) * (REDUCED ? 1 : .05);
+    // with a box open, the circle also shrinks until its outer words clear the box
+    const lres = boxOpen && st.part === 1 && $('#feelCol').classList.contains('left') ? 170 : 24, room = (W - 384 - lres) / 2 - 96;
+    const tr = boxOpen ? Math.max(90, Math.min(R0, room / 1.42)) : R0; R += (tr - R) * (REDUCED ? 1 : .06); }
+  const k = st.k, scale = 1 - .3 * k;
+  for (const f of M.feel) { f._v = (f._v == null ? 0 : f._v) + (f.v[st.win] - (f._v || 0)) * .05; }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  const ring = st.view === 1, fade = ring ? 1 : Math.max(0, 1 - k * 1.2);
+  ctx.globalAlpha = fade;
+  // rings and areas
+  ctx.strokeStyle = rgba(GOLD_RGB, .35); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(CX, CY, R * scale * 1.04, 0, TAU); ctx.stroke();
+  ctx.setLineDash([2, 6]); ctx.strokeStyle = rgba(DESIRE_RGB, .25 + .35 * k);
+  ctx.beginPath(); ctx.arc(CX, CY, R * 1.02, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  AREAS.forEach(a => {
+    const b = a.ang + TAU / 12;
+    ctx.strokeStyle = rgba(GOLD_RGB, .3);
+    ctx.beginPath(); ctx.moveTo(CX + Math.cos(b) * R * .16 * scale, CY + Math.sin(b) * R * .16 * scale); ctx.lineTo(CX + Math.cos(b) * R * 1.04 * scale, CY + Math.sin(b) * R * 1.04 * scale); ctx.stroke();
+    const lr = R * (1.2 + .1 * k) + (phone ? 4 : 10);
+    ctx.font = '700 ' + (phone ? 10 : 12) + 'px "Courier Prime", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = rgba(INK_RGB, .7 - .5 * k);
+    ctx.fillText(spaced(a.t.toUpperCase()), CX + Math.cos(a.ang) * lr * (phone ? 1 : 1.04), CY + Math.sin(a.ang) * lr);
+  });
+  if (fade > .02) drawField(t, scale, ring ? 1 - .45 * k : fade);
+  // the centre: you
+  const g = ctx.createRadialGradient(CX, CY, 0, CX, CY, R * .16);
+  g.addColorStop(0, rgba('255,244,214', .9)); g.addColorStop(.25, rgba(GOLD_RGB, .5)); g.addColorStop(1, rgba(GOLD_RGB, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, R * .16, 0, TAU); ctx.fill();
+  ctx.font = 'italic 500 ' + (phone ? 14 : 17) + 'px "Cormorant Garamond", Georgia, serif'; ctx.fillStyle = rgba(INK_RGB, .9); ctx.textAlign = 'center';
+  ctx.fillText('you', CX, CY + R * .1);
+  ctx.globalAlpha = 1;
+  HITS = [];
+  // feeling words (part 1)
+  M.feel.forEach(f => {
+    const [x, y] = feelPos(f, t, scale), a = (1 - k) * fade * clamp((f._v - .15) * 3, 0, 1);
+    if (st.part === 1) HITS.push({ o: f, x, y, r: 22 });
+    if (a < .02) return;
+    const sel = st.sel === f;
+    ctx.font = 'italic 500 ' + Math.round((phone ? 12 : 14) + f._v * (phone ? 6 : 9)) + 'px "Cormorant Garamond", Georgia, serif';
+    ctx.fillStyle = rgba(INK_RGB, (.6 + .4 * f._v) * a); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(f.t, x, y);
+    if (sel) { ctx.strokeStyle = rgba(INK_RGB, .85); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 26, 0, TAU); ctx.stroke(); }
+  });
+  // desires (part 2): threads to their feelings, then bubbles
+  st.mapA += ((st.part === 2 && st.dmode !== 'cards' ? 1 : 0) - st.mapA) * (REDUCED ? 1 : .06);
+  if (k > .02 && !ring) drawView(st.view, t, k * st.mapA, phone);
+  else if (k > .02) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    M.des.forEach((d, i) => {
+      const [x, y] = desPos(d);
+      (d.from || []).forEach((fid, j) => {
+        const f = M.feel.find(q => q.id === fid); if (!f) return;
+        const [fx, fy] = feelPos(f, t, scale), a = k * (st.sel === d || st.hover === d ? .8 : .35) * (.4 + .6 * f._v);
+        const mx = (x + fx) / 2 + (CX - (x + fx) / 2) * .25, my = (y + fy) / 2 + (CY - (y + fy) / 2) * .25;
+        const gr = ctx.createLinearGradient(fx, fy, x, y);
+        gr.addColorStop(0, rgba(WORDS[f.t], a)); gr.addColorStop(1, rgba(dcat(d).rgb, a));
+        ctx.strokeStyle = gr; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.quadraticCurveTo(mx, my, x, y); ctx.stroke();
+        const u = REDUCED ? .5 : ((t * .08 + i * .3 + j * .5) % 1), v = 1 - u;
+        ctx.fillStyle = rgba(GOLD_RGB, .9 * a * Math.sin(u * Math.PI));
+        ctx.beginPath(); ctx.arc(v * v * fx + 2 * v * u * mx + u * u * x, v * v * fy + 2 * v * u * my + u * u * y, 1.8, 0, TAU); ctx.fill();
+      });
+    });
+    ctx.restore();
+    M.des.forEach(d => {
+      const [x, y, ang] = desPos(d), rr = (8 + 10 * d.s) * (phone ? .8 : 1), sel = st.sel === d;
+      ctx.globalAlpha = k * st.mapA;
+      const gl = ctx.createRadialGradient(x, y, 0, x, y, rr * 2.4);
+      const dc = dcat(d).rgb;
+      gl.addColorStop(0, rgba(dc, .35)); gl.addColorStop(1, rgba(dc, 0));
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, rr * 2.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba(dc, .3); ctx.strokeStyle = rgba(dc, .95); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill(); ctx.stroke();
+      if (d.shared) { ctx.setLineDash([2, 3]); ctx.strokeStyle = rgba(GOLD_RGB, .9); ctx.beginPath(); ctx.arc(x, y, rr + 5, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+      if (sel) { ctx.strokeStyle = rgba(INK_RGB, .9); ctx.beginPath(); ctx.arc(x, y, rr + 10, 0, TAU); ctx.stroke(); }
+      const right = Math.cos(ang) >= -.05;
+      let lx = x + (right ? 1 : -1) * (rr + 10), ly = y - (d.shared ? 6 : 0);
+      ctx.textAlign = right ? 'left' : 'right'; ctx.textBaseline = 'middle';
+      if (phone) { ctx.textAlign = 'center'; lx = clamp(x, 70, W - 70); ly = y + (Math.sin(ang) < -.5 ? -(rr + 14) : rr + 14); }
+      ctx.font = 'italic 500 ' + (phone ? 13 : 16) + 'px "Cormorant Garamond", Georgia, serif'; ctx.fillStyle = rgba(INK_RGB, .95);
+      const label = phone && d.t.length > 20 ? d.t.slice(0, 19) + '…' : d.t;
+      ctx.fillText(label, lx, ly);
+      if (d.shared) { ctx.font = (phone ? 8 : 9) + 'px "Courier Prime", monospace'; ctx.fillStyle = rgba(GOLD_RGB, .9); ctx.fillText(spaced(phone ? 'SHARED ↗' : 'SHARED WITH THE CITY ↗'), lx, ly + (phone ? 13 : 15)); }
+      ctx.globalAlpha = 1;
+      POS[d.id] = [x, y]; if (st.part === 2 && st.mapA > .5) HITS.push({ o: d, x, y, r: rr + 8 });
+    });
+  }
+  requestAnimationFrame(frame);
+}
+
+
+/* ---------- eight ways to see your desires ---------- */
+const VN = 130, vCv = document.createElement('canvas'); vCv.width = vCv.height = VN;
+const vctx = vCv.getContext('2d'), vImg = vctx.createImageData(VN, VN), VH = new Float32Array(VN * VN), YOU_ARR = [246, 226, 180];
+function viewBox() { const D = Math.min(W * (W < 640 ? .9 : .56), H * .64); return { D, x0: CX - D / 2, y0: CY - D / 2 }; }
+// one soft field of blobs: 'goo' = metaballs with a clear rounded edge, 'hill' = gaussian hills with contour lines
+function blobField(B, x0, y0, D, mode, alpha) {
+  const step = D / (VN - 1), d = vImg.data, nC = DCATS.length, per = new Float32Array(nC + 1);
+  for (let y = 0; y < VN; y++) for (let x = 0; x < VN; x++) {
+    const px = x0 + x * step, py = y0 + y * step; per.fill(0); let h = 0;
+    for (const b of B) { const dx = px - b.x, dy = py - b.y, w = mode === 'goo' ? b.r * b.r / (dx * dx + dy * dy + 1) : b.w * Math.exp(-(dx * dx + dy * dy) / (2 * b.r * b.r)); h += w; per[b.c] += w; }
+    let r = 0, g = 0, bl = 0, ws = 0;
+    for (let c = 0; c <= nC; c++) { const w = mode === 'goo' ? Math.pow(per[c], 4) : per[c], col = c === nC ? YOU_ARR : DCATS[c].arr; r += w * col[0]; g += w * col[1]; bl += w * col[2]; ws += w; }
+    const i = y * VN + x, o = i * 4; VH[i] = h;
+    d[o] = ws ? r / ws : 0; d[o + 1] = ws ? g / ws : 0; d[o + 2] = ws ? bl / ws : 0;
+    d[o + 3] = 255 * (mode === 'goo' ? Math.max(Math.min(.2, h * .09), clamp((h - 1) / .2, 0, 1) * (.6 + Math.min(.3, (h - 1) * .1))) : Math.min(1, .03 + h * .9));
+  }
+  vctx.putImageData(vImg, 0, 0);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = true; ctx.drawImage(vCv, x0, y0, D, D);
+  contours(x0, y0, step, alpha * (mode === 'goo' ? .8 : .7), VH, VN, mode === 'goo' ? [1] : [.2, .4, .6, .8]);
+  ctx.restore();
+}
+// labels are queued, then placed so none overlap: below, above, right, left; if nowhere fits, it waits for a tap
+let LQ = [], LBOX = [];
+function qLabel(d, x, y, al, gap) { LQ.push({ d, x, y, al, gap: gap || 13 }); }
+function blockBox(x, y, w, h) { LBOX.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]); }
+function flushLabels() {
+  const phone = W < 640, fs = phone ? 14 : 17, pad = 3;
+  ctx.font = 'italic 500 ' + fs + 'px "Cormorant Garamond", Georgia, serif';
+  const free = b => b[0] > 4 && b[2] < W - 4 && !LBOX.some(o => b[0] < o[2] + pad && b[2] > o[0] - pad && b[1] < o[3] + pad && b[3] > o[1] - pad);
+  LQ.forEach(q => LBOX.push([q.x - 4, q.y - 4, q.x + 4, q.y + 4]));
+  let shown = 0; const cap = phone ? 4 : 6;
+  LQ.sort((a, b) => (st.sel === b.d) - (st.sel === a.d) || (st.hover === b.d) - (st.hover === a.d) || b.d.s - a.d.s).forEach(q => {
+    const focus = st.sel === q.d || st.hover === q.d; if (!focus && shown >= cap) return;
+    let t = q.d.t; if (phone && t.length > 26) t = t.slice(0, 25) + '…'; t += q.d.shared ? ' ✦' : '';
+    const w = ctx.measureText(t).width, h = fs, g = q.gap, cands = [[q.x, q.y + g, 'center'], [q.x, q.y - g, 'center'], [q.x + 9 + w / 2, q.y, 'center'], [q.x - 9 - w / 2, q.y, 'center'], [q.x, q.y + g + h + 2, 'center'], [q.x, q.y - g - h - 2, 'center']];
+    let spot = cands.find(([cx, cy]) => free([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]));
+    if (!spot && (st.sel === q.d || st.hover === q.d)) spot = cands[0];
+    if (!spot) return;
+    shown++; LBOX.push([spot[0] - w / 2, spot[1] - h / 2, spot[0] + w / 2, spot[1] + h / 2]);
+    ctx.save(); ctx.shadowColor = 'rgba(12,8,16,.9)'; ctx.shadowBlur = 6;
+    ctx.fillStyle = rgba(INK_RGB, q.al); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, spot[0], spot[1]); ctx.restore();
+  });
+  LQ = []; LBOX = [];
+}
+function dLabel(d, x, y, al, size, align) {
+  const phone = W < 640; let t = d.t; if (phone && t.length > 18) t = t.slice(0, 17) + '…';
+  ctx.font = 'italic 500 ' + (size || (phone ? 14 : 17)) + 'px "Cormorant Garamond", Georgia, serif';
+  ctx.fillStyle = rgba(INK_RGB, al); ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t + (d.shared ? ' ✦' : ''), x, y);
+}
+function catLabel(c, x, y, al) { ctx.font = '700 ' + (W < 640 ? 11 : 13) + 'px "Courier Prime", monospace'; blockBox(x, y, ctx.measureText(spaced(c.t.toUpperCase())).width + 6, 16); ctx.fillStyle = rgba(c.rgb, st.zone === c ? 1 : al); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(spaced(c.t.toUpperCase()), x, y); }
+function dot(d, x, y, r, k) {
+  ctx.fillStyle = rgba(INK_RGB, .95 * k); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  if (st.sel === d) { ctx.strokeStyle = rgba(INK_RGB, .9 * k); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r + 9, 0, TAU); ctx.stroke(); }
+}
+function bubble(d, x, y, rr, k) {
+  const c = dcat(d).rgb, g = ctx.createRadialGradient(x, y, 0, x, y, rr * 2.3);
+  g.addColorStop(0, rgba(c, .4 * k)); g.addColorStop(1, rgba(c, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr * 2.3, 0, TAU); ctx.fill();
+  ctx.fillStyle = rgba(c, .3 * k); ctx.strokeStyle = rgba(c, .95 * k); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill(); ctx.stroke();
+  if (st.sel === d) { ctx.strokeStyle = rgba(INK_RGB, .9 * k); ctx.beginPath(); ctx.arc(x, y, rr + 7, 0, TAU); ctx.stroke(); }
+}
+const byCat = c => M.des.filter(d => dcat(d) === c);
+// sector placement shared by Tides, Stars and Hills: angle = category, distance = how soon
+function sectorPos(d, D) {
+  const c = dcat(d), list = byCat(c), j = list.indexOf(d), n = list.length;
+  const a = c.ang + (j - (n - 1) / 2) * .24, r = D * (.1 + (d.h ?? .5) * .36);
+  return [CX + Math.cos(a) * r, CY + Math.sin(a) * r, a];
+}
+function drawView(v, t, k, phone) {
+  const { D, x0, y0 } = viewBox(), hit = (d, x, y, r) => { POS[d.id] = [x, y]; if (st.part === 2 && st.mapA > .5) HITS.push({ o: d, x, y, r }); };
+  ctx.globalAlpha = 1;
+  if (v === 9) return drawZones(t, k, phone, hit);
+  if (v === 3) return drawDrift(t, k, phone, hit);
+  if (v === 2 || v === 3) {
+    const B = [], pos = [];
+    if (v === 2) {
+      B.push({ x: CX, y: CY, r: D * .07, c: DCATS.length });
+      DCATS.forEach(c => {
+        const ds = byCat(c).sort((p, q) => p.h - q.h), ca = Math.cos(c.ang), sa = Math.sin(c.ang), br = REDUCED ? 0 : Math.sin(t * .4 + c.i) * D * .006;
+        B.push({ x: CX + ca * D * .13, y: CY + sa * D * .13, r: D * .038, c: c.i });
+        ds.forEach((d, j) => {
+          const off = ds.length > 1 ? (j % 2 ? 1 : -1) * .13 : 0, r = D * (.2 + d.h * .2) + br;
+          for (let q = D * .16; q < r - D * .03; q += D * .042) B.push({ x: CX + Math.cos(c.ang + off * q / r) * q, y: CY + Math.sin(c.ang + off * q / r) * q, r: D * .02, c: c.i });
+          const x = CX + Math.cos(c.ang + off) * r, y = CY + Math.sin(c.ang + off) * r;
+          B.push({ x, y, r: D * (.025 + d.s * .026), c: c.i }); pos.push([d, x, y]);
+        });
+      });
+    } else {
+      DCATS.forEach(c => {
+        const ds = byCat(c), tot = ds.reduce((a, d) => a + d.s, 0);
+        const a = c.ang + (st.drift && !REDUCED ? Math.sin(t * .05 + c.i * 1.7) * .3 : 0), rr = D * (.29 + (st.drift && !REDUCED ? .04 * Math.sin(t * .07 + c.i * 2.3) : 0));
+        const cx = CX + Math.cos(a) * rr, cy = CY + Math.sin(a) * rr;
+        B.push({ x: cx, y: cy, r: D * (.035 + tot * .022), c: c.i });
+        ds.forEach((d, j) => { const b = (st.drift && !REDUCED ? t * .1 : 0) + j * 2.4 + c.i; const x = cx + Math.cos(b) * D * (.05 + d.s * .03), y = cy + Math.sin(b) * D * (.05 + d.s * .03); B.push({ x, y, r: D * (.02 + d.s * .02), c: c.i }); pos.push([d, x, y]); });
+        c._lx = cx; c._ly = cy - D * (.09 + tot * .02);
+      });
+    }
+    blobField(B, x0, y0, D, 'goo', k);
+    DCATS.forEach(c => { if (v === 2) catLabel(c, CX + Math.cos(c.ang) * D * .5, CY + Math.sin(c.ang) * D * .5, .9 * k); else catLabel(c, c._lx, c._ly, .9 * k); });
+    pos.forEach(([d, x, y]) => { dot(d, x, y, 2.4, k); qLabel(d, x, y, .92 * k); hit(d, x, y, 18); });
+    if (v === 2) blockBox(CX, CY, 34, 18);
+    flushLabels();
+    if (v === 2) { ctx.font = 'italic 500 15px "Cormorant Garamond", Georgia, serif'; ctx.fillStyle = rgba('60,40,30', .8 * k); ctx.textAlign = 'center'; ctx.fillText('you', CX, CY); }
+    return;
+  }
+  if (v === 4) {
+    HORIZONS.forEach(([l], i) => { const r = D * (.1 + [.1, .35, .6, .9][i] * .36) + D * .04; ctx.strokeStyle = rgba(GOLD_RGB, (.28 - i * .05) * k); ctx.setLineDash(i ? [2, 6] : []); ctx.beginPath(); ctx.arc(CX, CY, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.font = '9px "Courier Prime", monospace'; ctx.fillStyle = rgba(INK_RGB, .5 * k); ctx.textAlign = 'center'; ctx.fillText(spaced(l.toUpperCase()), CX, CY - r - 6); blockBox(CX, CY - r - 6, ctx.measureText(spaced(l.toUpperCase())).width, 10); });
+    DCATS.forEach(c => catLabel(c, CX + Math.cos(c.ang) * D * .54, CY + Math.sin(c.ang) * D * .54, .85 * k));
+    M.des.forEach(d => { const [x, y] = sectorPos(d, D), rr = (6 + d.s * 9) * (phone ? .8 : 1); bubble(d, x, y, rr, k); qLabel(d, x, y, .92 * k, rr + 9); hit(d, x, y, rr + 8); });
+    flushLabels();
+    const g = ctx.createRadialGradient(CX, CY, 0, CX, CY, D * .06); g.addColorStop(0, rgba('255,244,214', .9 * k)); g.addColorStop(1, rgba(GOLD_RGB, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, D * .06, 0, TAU); ctx.fill();
+    return;
+  }
+  if (v === 5) {
+    for (let i = 0; i < 120; i++) { const x = x0 + (i * 97 % 100) / 100 * D, y = y0 + (i * 61 % 100) / 100 * D; ctx.fillStyle = rgba(INK_RGB, (.08 + .08 * Math.sin(t * .3 + i)) * k); ctx.fillRect(x, y, 1, 1); }
+    const P = new Map(M.des.map(d => { const c = dcat(d), l = byCat(c), j = l.indexOf(d), a = c.ang + (j - (l.length - 1) / 2) * .3, r = D * (.18 + (j % 3) * .09 + d.h * .1); return [d, [CX + Math.cos(a) * r, CY + Math.sin(a) * r]]; }));
+    ctx.lineWidth = 1;
+    M.des.forEach((a, i) => M.des.forEach((b, j) => { if (j <= i) return; const same = dcat(a) === dcat(b), share = a.from.some(f => b.from.includes(f)); if (!same && !share) return; const p = P.get(a), q = P.get(b); ctx.strokeStyle = same ? rgba(dcat(a).rgb, .45 * k) : rgba(GOLD_RGB, .22 * k); ctx.setLineDash(same ? [] : [2, 4]); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }));
+    ctx.setLineDash([]);
+    DCATS.forEach(c => catLabel(c, CX + Math.cos(c.ang) * D * .52, CY + Math.sin(c.ang) * D * .52, .8 * k));
+    M.des.forEach((d, i) => { const [x, y] = P.get(d), tw = 1 + (REDUCED ? 0 : .15 * Math.sin(t * .8 + i)), r = (8 + 14 * d.s) * tw, c = dcat(d).rgb; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(c, .9 * k)); g.addColorStop(1, rgba(c, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); dot(d, x, y, 2, k); qLabel(d, x, y, .9 * k, 14); hit(d, x, y, 16); });
+    flushLabels();
+    return;
+  }
+  if (v === 6) {
+    const B = M.des.map((d, i) => { const [x, y] = sectorPos(d, D); return { x: x + (REDUCED ? 0 : Math.sin(t * .12 + i) * 3), y, w: .4 + d.s * .6, r: D * (.045 + d.s * .035), c: dcat(d).i, d }; });
+    blobField(B, x0, y0, D, 'hill', k);
+    DCATS.forEach(c => catLabel(c, CX + Math.cos(c.ang) * D * .5, CY + Math.sin(c.ang) * D * .5, .75 * k));
+    B.forEach(b => { dot(b.d, b.x, b.y, 2.2, k); qLabel(b.d, b.x, b.y, .95 * k); hit(b.d, b.x, b.y, 18); });
+    flushLabels();
+    return;
+  }
+  if (v === 7) {
+    const Wd = phone ? W * .96 : Math.min(W - 2 * 300, 760), n = DCATS.length, cw = Wd / n, base = CY + D * .42, bx = CX - Wd / 2;
+    ctx.strokeStyle = rgba(GOLD_RGB, .3 * k); ctx.beginPath(); ctx.moveTo(bx, base + 6); ctx.lineTo(bx + Wd, base + 6); ctx.stroke();
+    DCATS.forEach((c, i) => {
+      const cx = bx + cw * (i + .5), w = cw - (phone ? 6 : 12); let y = base;
+      catLabel(c, cx, base + 22, .9 * k);
+      byCat(c).sort((p, q) => q.s - p.s).forEach((d, j) => {
+        const h = (phone ? 44 : 40) + d.s * (phone ? 30 : 46), top = y - h + (REDUCED ? 0 : Math.sin(t * .5 + i + j) * 1.5);
+        ctx.fillStyle = rgba(c.rgb, (.18 + .3 * d.s) * k); ctx.strokeStyle = rgba(c.rgb, .9 * k); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(cx - w / 2, top, w, h, Math.min(16, w / 2)); ctx.fill(); ctx.stroke();
+        if (st.sel === d) { ctx.strokeStyle = rgba(INK_RGB, .9 * k); ctx.beginPath(); ctx.roundRect(cx - w / 2 - 4, top - 4, w + 8, h + 8, Math.min(20, w / 2 + 4)); ctx.stroke(); }
+        ctx.font = 'italic 500 ' + (phone ? 10 : 12) + 'px "Cormorant Garamond", Georgia, serif'; ctx.fillStyle = rgba(INK_RGB, .95 * k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const words = (d.t + (d.shared ? ' ✦' : '')).split(' '), lines = []; let cur = '';
+        words.forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tr).width > w - 8 && cur) { lines.push(cur); cur = wd; } else cur = tr; }); lines.push(cur);
+        const lh = phone ? 11 : 13, mx = Math.max(1, Math.floor((h - 8) / lh)), show = lines.slice(0, mx); if (lines.length > mx) show[mx - 1] = show[mx - 1].replace(/\s*\S*$/, '') + '…';
+        show.forEach((ln, li) => ctx.fillText(ln, cx, top + h / 2 + (li - (show.length - 1) / 2) * lh));
+        HITS.push({ o: d, x: cx, y: top + h / 2, r: Math.min(w, h) / 2 + 6 });
+        y = top - 6;
+      });
+    });
+    return;
+  }
+  if (v === 8) {
+    const hr = D * (phone ? .075 : .062), S3 = Math.sqrt(3), cells = [[0, 0], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+    const hex = (x, y, r) => { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; i ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); };
+    DCATS.forEach(c => {
+      const ds = byCat(c).sort((p, q) => q.s - p.s), ccx = CX + Math.cos(c.ang) * D * .3, ccy = CY + Math.sin(c.ang) * D * .3;
+      catLabel(c, CX + Math.cos(c.ang) * D * .53, CY + Math.sin(c.ang) * D * .53, .9 * k);
+      ds.forEach((d, j) => {
+        const [q, r] = cells[j % 7], x = ccx + hr * S3 * (q + r / 2), y = ccy + hr * 1.5 * r, bob = REDUCED ? 0 : Math.sin(t * .4 + j + c.i) * 1.2;
+        hex(x, y + bob, hr * .94); ctx.fillStyle = rgba(c.rgb, (.15 + .45 * d.s) * k); ctx.fill(); ctx.strokeStyle = rgba(c.rgb, .9 * k); ctx.lineWidth = 1; ctx.stroke();
+        if (st.sel === d) { hex(x, y + bob, hr * 1.1); ctx.strokeStyle = rgba(INK_RGB, .9 * k); ctx.stroke(); }
+        ctx.font = 'italic 500 ' + (phone ? 12 : 14) + 'px "Cormorant Garamond", Georgia, serif'; ctx.fillStyle = rgba(INK_RGB, .95 * k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const words = d.t.split(' '), lines = []; let cur = '';
+        words.forEach(wd => { const tr = cur ? cur + ' ' + wd : wd; if (ctx.measureText(tr).width > hr * 1.45 && cur) { lines.push(cur); cur = wd; } else cur = tr; }); lines.push(cur);
+        const show = lines.slice(0, 3); if (lines.length > 3) show[2] += '…';
+        show.forEach((ln, li) => ctx.fillText(ln, x, y + bob + (li - (show.length - 1) / 2) * (phone ? 10 : 12)));
+        hit(d, x, y, hr * .9);
+      });
+    });
+  }
+}
+
+/* ---------- Zones: each kind of desire is a soft territory of colour ---------- */
+const ZN = 150, zCv = document.createElement('canvas'); zCv.width = zCv.height = ZN;
+const zctx = zCv.getContext('2d'), zImg = zctx.createImageData(ZN, ZN), ZH = new Float32Array(ZN * ZN), ZBASE = [70, 48, 66];
+const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+function zoneCentres(D, t) {
+  return DCATS.map(c => {
+    const ds = byCat(c), tot = ds.reduce((a, d) => a + d.s, 0), dr = st.drift && !REDUCED ? Math.sin(t * .045 + c.i * 1.9) * .12 : 0;
+    const a = c.ang + dr, r = D * (.27 + (st.drift && !REDUCED ? .025 * Math.sin(t * .06 + c.i * 2.7) : 0));
+    return { c, ds, tot, x: CX + Math.cos(a) * r, y: CY + Math.sin(a) * r, w: .35 + tot * .55 };
+  });
+}
+function islandPos(z, d, D) {
+  const j = z.ds.indexOf(d), n = z.ds.length, a = Math.atan2(z.y - CY, z.x - CX) + Math.PI / 2 + j * 2.4, r = n === 1 ? 0 : D * (.045 + .03 * Math.sqrt(j));
+  return [z.x + Math.cos(a) * r * 1.25, z.y + Math.sin(a) * r];
+}
+function drawZones(t, k, phone, hit) {
+  const D = Math.min(W * (phone ? .94 : .6), H * .68), x0 = CX - D / 2, y0 = CY - D / 2, Z = zoneCentres(D, t), step = D / (ZN - 1), dd = zImg.data, sig = D * .2;
+  const isl = []; Z.forEach(z => z.ds.forEach(d => isl.push([d, ...islandPos(z, d, D), z])));
+  for (let y = 0; y < ZN; y++) for (let x = 0; x < ZN; x++) {
+    const px = x0 + x * step, py = y0 + y * step, rr = Math.hypot(px - CX, py - CY) / (D / 2);
+    let r = 0, g = 0, b = 0, ws = 0, glow = 0;
+    for (const z of Z) { const dx = px - z.x, dy = py - z.y, w = Math.pow(z.w * Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig)), 2.2); r += w * z.c.arr[0]; g += w * z.c.arr[1]; b += w * z.c.arr[2]; ws += w; }
+    for (const [d, ix, iy] of isl) { const dx = px - ix, dy = py - iy; glow += d.s * Math.exp(-(dx * dx + dy * dy) / (2 * (D * .04) ** 2)); }
+    r /= ws; g /= ws; b /= ws;
+    const m = .72, lift = Math.min(.22, glow * .14);
+    const o = (y * ZN + x) * 4;
+    dd[o] = (r * m + ZBASE[0] * (1 - m)) * (1 - lift) + 255 * lift; dd[o + 1] = (g * m + ZBASE[1] * (1 - m)) * (1 - lift) + 240 * lift; dd[o + 2] = (b * m + ZBASE[2] * (1 - m)) * (1 - lift) + 220 * lift;
+    dd[o + 3] = 255 * (1 - smooth(.72, 1.02, rr)) * .9;
+  }
+  zctx.putImageData(zImg, 0, 0);
+  ctx.save(); ctx.globalAlpha = k; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(zCv, x0, y0, D, D); ctx.restore();
+  // a faint ring of time: inner = now, outer = one day
+  ctx.strokeStyle = rgba(INK_RGB, .08 * k); ctx.setLineDash([1, 7]); ctx.beginPath(); ctx.arc(CX, CY, D * .44, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  Z.forEach(z => { const ux = (z.x - CX) / Math.hypot(z.x - CX, z.y - CY), uy = (z.y - CY) / Math.hypot(z.x - CX, z.y - CY), lx = z.x + ux * D * .13, ly = z.y + uy * D * .11; ctx.font = '700 ' + (phone ? 11 : 13) + 'px "Courier Prime", monospace'; const txt = spaced(z.c.t.toUpperCase()); blockBox(lx, ly, ctx.measureText(txt).width + 4, 12); ctx.fillStyle = rgba(INK_RGB, .6 * k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, lx, ly); });
+  isl.forEach(([d, x, y]) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 12 + d.s * 8); g.addColorStop(0, rgba('255,246,226', .5 * k)); g.addColorStop(1, rgba('255,246,226', 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 12 + d.s * 8, 0, TAU); ctx.fill();
+    dot(d, x, y, 2.6 + d.s * 1.4, k); qLabel(d, x, y, .95 * k, 14); hit(d, x, y, 18);
+  });
+  flushLabels();
+}
+
+/* ---------- Drift: the loose gooey zones, smoother ---------- */
+const GN = 170, gCv = document.createElement('canvas'); gCv.width = gCv.height = GN;
+const gctx = gCv.getContext('2d'), gImg = gctx.createImageData(GN, GN), GH = new Float32Array(GN * GN);
+// loose, uneven homes for the seven kinds (fractions of the view), so nothing sits on a ring
+const DRIFT_HOME = [[-.06, -.25], [.22, -.17], [.3, .13], [.1, .31], [-.17, .24], [-.33, .03], [-.27, -.2]];
+function drawDrift(t, k, phone, hit) {
+  const D = Math.min(W * (phone ? .94 : .6), H * .7), x0 = CX - D / 2, y0 = CY - D / 2, step = D / (GN - 1), dd = gImg.data, mv = st.drift && !REDUCED;
+  const B = [], drops = [], zones = [];
+  DCATS.forEach(c => {
+    const ds = byCat(c), tot = ds.reduce((a, d) => a + d.s, 0), [hx, hy] = DRIFT_HOME[c.i];
+    const cx = CX + hx * D + (mv ? Math.sin(t * .05 + c.i * 1.3) * D * .02 : 0), cy = CY + hy * D + (mv ? Math.cos(t * .043 + c.i * 2.1) * D * .02 : 0), zr = D * (.05 + tot * .028);
+    B.push({ x: cx, y: cy, r: zr, c: c.i }); zones.push({ c, cx, cy, zr });
+    ds.forEach((d, j) => { const a = (mv ? t * .06 : 0) + j * 2.4 + c.i, rr = ds.length === 1 ? zr * .2 : zr * (.55 + .2 * (j % 2)), x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * .85; B.push({ x, y, r: D * (.022 + d.s * .016), c: c.i }); drops.push([d, x, y]); });
+  });
+  const nC = DCATS.length, per = new Float32Array(nC);
+  for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) {
+    const px = x0 + x * step, py = y0 + y * step; per.fill(0); let h = 0;
+    for (const b of B) { const dx = px - b.x, dy = py - b.y, w = b.r * b.r / (dx * dx + dy * dy + 1); h += w; per[b.c] += w; }
+    let r = 0, g = 0, bl = 0, ws = 0;
+    for (let c = 0; c < nC; c++) { const w = per[c] ** 3; r += w * DCATS[c].arr[0]; g += w * DCATS[c].arr[1]; bl += w * DCATS[c].arr[2]; ws += w; }
+    const i = y * GN + x, o = i * 4, core = smooth(1.2, 4, h) * .28, m = .82;
+    GH[i] = h;
+    dd[o] = (r / ws * m + 60 * (1 - m)) * (1 - core) + 255 * core; dd[o + 1] = (g / ws * m + 42 * (1 - m)) * (1 - core) + 244 * core; dd[o + 2] = (bl / ws * m + 58 * (1 - m)) * (1 - core) + 226 * core;
+    dd[o + 3] = 255 * Math.max(smooth(.25, 1, h) * .14, smooth(.86, 1.08, h) * (.62 + .2 * smooth(1, 3, h)));
+  }
+  gctx.putImageData(gImg, 0, 0);
+  ctx.save(); ctx.globalAlpha = k; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.filter = 'blur(1px)'; ctx.drawImage(gCv, x0, y0, D, D); ctx.filter = 'none';
+  contours(x0, y0, step, k * .55, GH, GN, [1]);
+  ctx.restore();
+  zones.forEach(z => { const dx = z.cx - CX, dy = z.cy - CY, l = Math.hypot(dx, dy) || 1, lx = z.cx + dx / l * (z.zr + D * .06), ly = z.cy + dy / l * (z.zr + D * .05); ctx.font = '700 ' + (phone ? 11 : 13) + 'px "Courier Prime", monospace'; const txt = spaced(z.c.t.toUpperCase()); blockBox(lx, ly, ctx.measureText(txt).width + 4, 12); ctx.fillStyle = rgba(z.c.rgb, .95 * k); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, lx, ly); });
+  drops.forEach(([d, x, y]) => { dot(d, x, y, 2.2, k); qLabel(d, x, y, .95 * k, 13); hit(d, x, y, 18); });
+  flushLabels();
+}
+
+/* ---------- interaction ---------- */
+function pick(x, y) { let best = null, bd = 1e9; for (const h of HITS) { const d = Math.hypot(h.x - x, h.y - y); if (d < h.r && d < bd) { bd = d; best = h.o; } } return best; }
+cv.addEventListener('pointermove', e => { st.hover = pick(e.clientX, e.clientY); cv.style.cursor = st.hover ? 'pointer' : 'default'; });
+cv.addEventListener('click', e => { const o = pick(e.clientX, e.clientY); if (o) (o.from ? openDesire(o) : openFeeling(o)); else { const z = zoneAt(e.clientX, e.clientY); if (z) openKind(z); else closeSheet(); } });
+// a zone of the desires map: the kind whose direction you tapped
+function zoneAt(x, y) {
+  if (st.part !== 2 || st.mapA < .5 || st.view === 6) return null;
+  const { D } = viewBox(), dx = x - CX, dy = y - CY, r = Math.hypot(dx, dy);
+  if (r > D * .62 || r < D * .05) return null;
+  const a = Math.atan2(dy, dx), dif = c => Math.abs(Math.atan2(Math.sin(a - c.ang), Math.cos(a - c.ang)));
+  return DCATS.reduce((b, c) => dif(c) < dif(b) ? c : b, DCATS[0]);
+}
+function openKind(c) {
+  const ds = M.des.filter(d => dcat(d) === c).sort((p, q) => q.s - p.s);
+  st.sel = null; st.zone = c;
+  showSheet('rgb(' + c.rgb + ')', 'Desires · kind', c.t, ds.length ? ds.length + (ds.length === 1 ? ' desire' : ' desires') + ' of this kind, strongest first.' : 'Nothing here yet. Add a desire of this kind.');
+  $('#sBody').insertAdjacentHTML('beforeend', '<div class="klist">' + ds.map((d, i) => '<button data-i="' + i + '"><i style="background:rgb(' + c.rgb + ')"></i><span>' + d.t + (d.shared ? ' ✦' : '') + '</span><b>' + pct(d.s) + '</b></button>').join('') + '</div>');
+  $('#sBody').querySelectorAll('.klist button').forEach(b => b.onclick = () => openDesire(ds[+b.dataset.i]));
+}
+function setPart(p) {
+  st.part = p; closeSheet();
+  $('#p1').setAttribute('aria-pressed', p === 1); $('#p2').setAttribute('aria-pressed', p === 2);
+  $('#eyebrow').textContent = p === 1 ? 'Page 1 · Feelings · only you see this' : 'Page 2 · Desires · grown from your feelings';
+  $('#bCheck').hidden = p !== 1; $('#win').hidden = p !== 1; $('#bAddDes').hidden = p !== 2; $('#dmode').hidden = p !== 2; $('#viewsSec').hidden = p !== 2; $('#orgSec').hidden = p !== 2; $('#sideSec').hidden = p !== 1; $('#cards').hidden = p !== 2; $('#feelCol').hidden = p === 2; $('#status').hidden = p === 2; if (p === 2) renderCards(); document.body.classList.toggle('bothOn', p === 2 && st.dmode === 'both'); if (p === 2 && st.dmode === 'both') renderOrgan();
+  $('#feelCol').classList.toggle('dim', p === 2); $('#desCol').classList.toggle('dim', p === 1);
+  renderStatus();
+}
+$('#p1').onclick = () => setPart(1); $('#p2').onclick = () => setPart(2);
+
+/* ---------- sheet ---------- */
+function showSheet(dot, kick, title, line) {
+  $('#sheet').hidden = false; $('#sDot').style.background = $('#sDot').style.color = dot;
+  { const sh = $('#sheet'), c = dot.replace('rgb(', 'rgba(').replace(')', ','); sh.style.borderColor = c + '.75)'; sh.style.background = 'linear-gradient(160deg,' + c + '.22),' + c + '.05) 62%),var(--glass-strong)'; sh.style.boxShadow = '0 20px 60px rgba(0,0,0,.45),0 0 44px ' + c + '.14)'; }
+  $('#sKick').textContent = kick; $('#sTitle').textContent = title; $('#sLine').textContent = line; $('#sBody').innerHTML = '';
+}
+function closeSheet() { st.sel = null; st.zone = null; $('#sheet').hidden = true; }
+$('#sClose').onclick = closeSheet;
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('#dpanel').hidden = true; $('#bDesign').setAttribute('aria-expanded', 'false'); } });
+const pct = v => Math.round(v * 100);
+function openFeeling(f) {
+  st.sel = f; showSheet('rgb(' + WORDS[f.t] + ')', 'Feeling · ' + AREA[f.br].t, f.t, f.l || '');
+  const b = $('#sBody');
+  b.insertAdjacentHTML('beforeend', '<div class="lbl">How it moved</div><div class="bars">' + f.v.map((v, i) => '<div><i style="height:' + Math.max(3, v * 34) + 'px"></i>' + ['Month', 'Week', 'Now'][i] + '</div>').join('') + '</div>');
+  b.insertAdjacentHTML('beforeend', '<div class="lbl" style="margin-top:12px">How strong now</div><input type="range" min="0" max="100" value="' + pct(f.v[2]) + '" id="fv" aria-label="How strong now"><div class="ends"><span>Barely</span><span>Very</span></div>');
+  $('#fv').oninput = e => { f.v[2] = e.target.value / 100; save(); renderLists(); };
+  const ds = M.des.filter(d => (d.from || []).includes(f.id));
+  if (ds.length) {
+    b.insertAdjacentHTML('beforeend', '<div class="lbl" style="margin-bottom:8px">Growing into</div><div class="roots" id="sRoots"></div>');
+    ds.forEach(d => { const c = document.createElement('button'); c.className = 'chip'; c.textContent = d.t; c.onclick = () => { setPart(2); openDesire(d); }; $('#sRoots').append(c); });
+  }
+}
+function openDesire(d) {
+  st.sel = d; showSheet('rgb(' + dcat(d).rgb + ')', 'Desire · ' + dcat(d).t + ' · ' + (HORIZONS.find(h => d.h <= h[1] + .12) || HORIZONS[3])[0], d.t, d.shared ? 'Shared, without your name, on level 2 of Sky Maps. When enough people join, it becomes a real plan.' : 'Private for now. Share it and it joins the city desires on Sky Maps, without your name.');
+  const b = $('#sBody');
+  b.insertAdjacentHTML('beforeend', '<div class="lbl" style="margin-bottom:8px">Grew from</div><div class="roots" id="sRoots"></div>');
+  (d.from || []).forEach(id => { const f = M.feel.find(q => q.id === id); if (!f) return; const c = document.createElement('button'); c.className = 'chip'; c.innerHTML = '<span class="dot" style="background:rgb(' + WORDS[f.t] + ');color:rgb(' + WORDS[f.t] + ')"></span>'; c.append(f.t); c.onclick = () => { setPart(1); openFeeling(f); }; $('#sRoots').append(c); });
+  b.insertAdjacentHTML('beforeend', '<div class="lbl">How much you want it</div><input type="range" min="0" max="100" value="' + pct(d.s) + '" id="dv" aria-label="How much you want it"><div class="ends"><span>A little</span><span>Deeply</span></div>');
+  $('#dv').oninput = e => { d.s = e.target.value / 100; save(); };
+  b.insertAdjacentHTML('beforeend', '<div class="row" style="justify-content:flex-start"><button class="pill' + (d.shared ? ' gold' : '') + '" id="dShare">' + (d.shared ? '✓ Shared with the city' : 'Share with the city') + '</button>' + (d.shared ? '<a class="pill" href="levels.html">Sky Maps </a>' : '') + '</div>');
+  $('#dShare').onclick = () => { d.shared = !d.shared; save(); renderLists(); openDesire(d); if (d.shared) toast('Shared. It joins the city desires, without your name.'); };
+}
+
+/* ---------- check in, add a desire ---------- */
+$('#bCheck').onclick = () => {
+  showSheet('rgb(' + WORDS.Alive + ')', 'Check in · ten seconds', 'How do you feel right now?', 'Pick a word and where it lives. Only you see this.');
+  const b = $('#sBody'); let word = null, area = null;
+  b.insertAdjacentHTML('beforeend', '<div class="words" id="cw"></div><div class="lbl">Where</div><div class="words" id="ca"></div><div class="lbl">How strong</div><input type="range" min="0" max="100" value="60" id="cv2" aria-label="How strong"><div class="ends"><span>Barely</span><span>Very</span></div><button class="pill gold" id="cAdd">Add to my map</button>');
+  Object.keys(WORDS).forEach(w => { const c = document.createElement('button'); c.className = 'chip'; c.setAttribute('aria-pressed', 'false'); c.innerHTML = '<span class="dot" style="background:rgb(' + WORDS[w] + ');color:rgb(' + WORDS[w] + ')"></span>'; c.append(w); c.onclick = () => { word = w; $('#cw').querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === c)); }; $('#cw').append(c); });
+  AREAS.forEach(a => { const c = document.createElement('button'); c.className = 'chip'; c.setAttribute('aria-pressed', 'false'); c.textContent = a.t; c.onclick = () => { area = a.k; $('#ca').querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === c)); }; $('#ca').append(c); });
+  $('#cAdd').onclick = () => {
+    if (!word || !area) { toast('Pick a word and where it lives'); return; }
+    const v = $('#cv2').value / 100;
+    let f = M.feel.find(q => q.t === word && q.br === area);
+    if (f) { f.v = [f.v[1], f.v[2], v]; } else { f = { id: 'f-' + Date.now().toString(36), t: word, br: area, v: [0, 0, v], l: '' }; M.feel.push(f); }
+    save(); setWin(2); closeSheet(); renderLists(); toast('Added. Your map moves with it.');
+  };
+};
+$('#bAddDes').onclick = () => {
+  showSheet('rgb(' + DESIRE_RGB + ')', 'New desire', 'What do you want?', 'One line. You choose later if the city can see it.');
+  const b = $('#sBody'); let cat = null, h = null; const from = new Set();
+  b.insertAdjacentHTML('beforeend', '<input class="field" id="dt" maxlength="60" placeholder="A weekend by the sea with friends" aria-label="Your desire"><div class="lbl">Kind</div><div class="words" id="dk"></div><div class="lbl">When</div><div class="words" id="dw"></div><div class="lbl">Grew from</div><div class="words" id="df"></div><button class="pill gold" id="dAdd">Add desire</button>');
+  const pickRow = (box, items, onPick) => items.forEach(([label, val, col]) => { const c = document.createElement('button'); c.className = 'chip'; c.setAttribute('aria-pressed', 'false'); if (col) c.innerHTML = '<span class="dot" style="background:rgb(' + col + ');color:rgb(' + col + ')"></span>'; c.append(label); c.onclick = () => { onPick(val); $(box).querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === c)); }; $(box).append(c); });
+  pickRow('#dk', DCATS.map(c => [c.t, c.k, c.rgb]), v => { cat = v; });
+  pickRow('#dw', HORIZONS.map(([l, v]) => [l, v]), v => { h = v; });
+  M.feel.slice().sort((a, b2) => b2.v[2] - a.v[2]).slice(0, 8).forEach(f => { const c = document.createElement('button'); c.className = 'chip'; c.setAttribute('aria-pressed', 'false'); c.textContent = f.t; c.onclick = () => { from.has(f.id) ? from.delete(f.id) : from.add(f.id); c.setAttribute('aria-pressed', from.has(f.id)); }; $('#df').append(c); });
+  $('#dAdd').onclick = () => {
+    const t = $('#dt').value.trim();
+    if (!t || !cat) { toast('Write it and pick its kind'); return; }
+    M.des.push({ id: 'd-' + Date.now().toString(36), t, cat, br: DCAT[cat].br, h: h ?? .5, s: .6, from: [...from], shared: false });
+    save(); closeSheet(); renderLists(); toast('Added to your desires.');
+  };
+};
+
+/* ---------- side lists, time window ---------- */
+function renderLists() {
+  if (st.part === 2) { renderCards(); if (st.dmode === 'both') renderOrgan(); }
+  const fl = $('#feelList'); fl.innerHTML = '';
+  M.feel.slice().sort((a, b) => b.v[st.win] - a.v[st.win]).slice(0, 7).forEach(f => {
+    const c = document.createElement('button'); c.className = 'chip';
+    c.innerHTML = '<span class="dot" style="background:rgb(' + WORDS[f.t] + ');color:rgb(' + WORDS[f.t] + ')"></span>'; c.append(f.t);
+    const e = document.createElement('em'); e.textContent = AREA[f.br].t; c.append(e);
+    c.onclick = () => { setPart(1); openFeeling(f); }; fl.append(c);
+  });
+  const dl = $('#desList'); dl.innerHTML = '';
+  M.des.slice().sort((a, b) => b.s - a.s).slice(0, 7).forEach(d => {
+    const c = document.createElement('button'); c.className = 'chip';
+    c.innerHTML = '<span class="dot" style="background:rgb(' + dcat(d).rgb + ');color:rgb(' + dcat(d).rgb + ')"></span>'; c.append(d.t);
+    if (d.shared) { const e = document.createElement('em'); e.textContent = '↗'; c.append(e); }
+    c.onclick = () => { setPart(2); openDesire(d); }; dl.append(c);
+  });
+  renderStatus();
+}
+function renderStatus() {
+  const warm = M.feel.filter(f => WARM.includes(f.t)).reduce((s, f) => s + f.v[st.win], 0), heavy = M.feel.filter(f => !WARM.includes(f.t)).reduce((s, f) => s + f.v[st.win], 0);
+  const lean = warm > heavy * 1.15 ? 'more light than weight' : heavy > warm * 1.15 ? 'more weight than light' : 'light and weight in balance';
+  $('#status').textContent = st.part === 1 ? WIN[st.win] + ' · ' + lean : M.des.length + ' desires · ' + DCATS.filter(c => byCat(c).length).length + ' kinds · ' + M.des.filter(d => d.shared).length + ' shared';
+}
+function setWin(w) { st.win = w; document.querySelectorAll('#win .chip').forEach(c => c.setAttribute('aria-pressed', +c.dataset.w === w)); renderLists(); }
+document.querySelectorAll('#win .chip').forEach(c => c.onclick = () => setWin(+c.dataset.w));
+const togCol = (tog, list) => { const o = $(tog).getAttribute('aria-expanded') !== 'true'; $(tog).setAttribute('aria-expanded', o); $(list).hidden = !o; };
+$('#feelTog').onclick = () => togCol('#feelTog', '#feelList'); $('#desTog').onclick = () => togCol('#desTog', '#desList');
+if (innerWidth < 640) { togCol('#feelTog', '#feelList'); togCol('#desTog', '#desList'); }
+
+function setView(v) { st.view = v; store.set('innermap-view2', v); document.querySelectorAll('#views .chip').forEach(c => c.setAttribute('aria-pressed', +c.dataset.v === v)); }
+VIEW_ORDER.forEach((v, i) => { const c = document.createElement('button'); c.className = 'chip'; c.dataset.v = v; c.textContent = VIEWS[v - 1]; c.onclick = () => setView(v); $('#views').append(c); });
+setView(st.view);
+
+
+/* ---------- desires as cards ---------- */
+const HZ = d => (HORIZONS.find(h => d.h <= h[1] + .12) || HORIZONS[3])[0];
+function cardList() { return st.kind === 'top' ? M.des.slice().sort((a, b) => b.s - a.s).slice(0, 3) : byCat(DCAT[st.kind]).sort((a, b) => b.s - a.s); }
+function renderCards() {
+  const list = cardList(), c0 = DCAT[st.kind];
+  $('#cHint').textContent = st.kind === 'top' ? 'Pulling hardest now' : c0.t + ' · ' + list.length + (list.length === 1 ? ' desire' : ' desires');
+  $('#hand').innerHTML = list.map(d => { const c = dcat(d), from = (d.from || []).map(id => (M.feel.find(f => f.id === id) || {}).t).filter(Boolean);
+    return '<button class="dcard" data-id="' + d.id + '" style="--c:' + c.rgb + '"><span class="dk"><span class="dot"></span>' + c.t + '<b>' + HZ(d) + '</b></span><span class="dt">' + d.t.replace(/</g, '&lt;') + (d.shared ? ' ✦' : '') + '</span><span class="pull" aria-label="How much you want it"><i style="width:' + Math.round(d.s * 100) + '%"></i></span>' + (from.length ? '<span class="from">Grew from ' + from.join(' and ').toLowerCase() + '</span>' : '') + '</button>'; }).join('');
+  $('#hand').querySelectorAll('.dcard').forEach(b => b.onclick = () => openDesire(M.des.find(d => d.id === b.dataset.id)));
+  $('#kinds').innerHTML = '<button class="chip" data-k="top" aria-pressed="' + (st.kind === 'top') + '">Strongest</button>' + DCATS.filter(c => byCat(c).length).map(c => '<button class="chip" data-k="' + c.k + '" aria-pressed="' + (st.kind === c.k) + '"><span class="dot" style="background:rgb(' + c.rgb + ');color:rgb(' + c.rgb + ')"></span>' + c.t + ' ' + byCat(c).length + '</button>').join('');
+  $('#kinds').querySelectorAll('.chip').forEach(b => b.onclick = () => { st.kind = b.dataset.k; renderCards(); });
+  if (st.dmode !== 'cards') $('#hand').querySelectorAll('.dcard').forEach(el => { el.style.opacity = 0; el.style.transform = toDot(el); });
+}
+
+function renderOrgan() {
+  const groups = DCATS.map(c => ({ c, ds: byCat(c).sort((a, b) => b.s - a.s) })).filter(g => g.ds.length).sort((a, b) => b.ds.reduce((s, d) => s + d.s, 0) - a.ds.reduce((s, d) => s + d.s, 0));
+  $('#olist').innerHTML = groups.map(g => '<div class="ogrp" style="--c:' + g.c.rgb + '"><div class="ogh"><span class="dot"></span>' + g.c.t + '<small>' + g.ds.length + '</small></div>' + g.ds.map(d => '<button class="orow" data-id="' + d.id + '"><b>' + d.t.replace(/</g, '&lt;') + (d.shared ? ' ✦' : '') + '</b><small>' + HZ(d) + '</small><span class="pull"><i style="width:' + Math.round(d.s * 100) + '%"></i></span></button>').join('') + '</div>').join('');
+  $('#olist').querySelectorAll('.orow').forEach(b => { const d = M.des.find(x => x.id === b.dataset.id); b.onmouseenter = () => { st.hover = d; }; b.onmouseleave = () => { if (st.hover === d) st.hover = null; }; b.onclick = () => openDesire(d); });
+}
+// the transform that sends a card to its point on the map
+function toDot(el) { const p = POS[el.dataset.id], r = el.getBoundingClientRect(); if (!p) return 'scale(.6)'; return 'translate(' + (p[0] - (r.left + r.width / 2)).toFixed(1) + 'px,' + (p[1] - (r.top + r.height / 2)).toFixed(1) + 'px) scale(.04)'; }
+function setDMode(m, instant) {
+  st.dmode = m; store.set('innermap-dmode', m);
+  document.querySelectorAll('#dmode .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.m === m));
+  document.body.classList.toggle('cardsOn', m === 'cards'); document.body.classList.toggle('bothOn', m === 'both' && st.part === 2); if (m === 'both') renderOrgan();
+  const cards = [...document.querySelectorAll('.dcard')];
+  if (m !== 'cards') { if (m === 'map') closeSheet(); cards.forEach((el, i) => { el.style.transitionDelay = (i * 60) + 'ms'; el.style.transform = toDot(el); el.style.opacity = 0; }); }
+  else cards.forEach((el, i) => { if (instant) { el.style.transition = 'none'; } el.style.transitionDelay = (i * 60) + 'ms'; el.style.transform = 'none'; el.style.opacity = 1; if (instant) { void el.offsetWidth; el.style.transition = ''; } });
+}
+document.querySelectorAll('#dmode .chip').forEach(c => c.onclick = () => setDMode(c.dataset.m));
+setDMode(st.dmode === 'both' && innerWidth <= 900 ? 'map' : st.dmode, true);
+
+function setOrgSide(v) { store.set('innermap-orgside', v); document.body.classList.toggle('orgLeft', v === 'left'); document.querySelectorAll('#orgRow .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.v === v)); }
+document.querySelectorAll('#orgRow .chip').forEach(c => c.onclick = () => setOrgSide(c.dataset.v));
+setOrgSide(store.get('innermap-orgside', 'right') === 'left' ? 'left' : 'right');
+function setSide(v) { store.set('innermap-side', v); $('#feelCol').classList.toggle('left', v === 'left'); document.querySelectorAll('#sideRow .chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.v === v)); }
+document.querySelectorAll('#sideRow .chip').forEach(c => c.onclick = () => setSide(c.dataset.v));
+setSide(store.get('innermap-side', 'left') === 'right' ? 'right' : 'left');
+/* ---------- design ---------- */
+$('#bDesign').onclick = () => { const p = $('#dpanel'); p.hidden = !p.hidden; $('#bDesign').setAttribute('aria-expanded', !p.hidden); };
+function setTheme(th) {
+  if (th === 'night') document.documentElement.removeAttribute('data-th'); else document.documentElement.setAttribute('data-th', th);
+  document.querySelectorAll('.chip.th').forEach(b => b.setAttribute('aria-pressed', b.dataset.th === th)); store.set('innermap-theme', th);
+}
+document.querySelectorAll('.chip.th').forEach(b => b.onclick = () => setTheme(b.dataset.th));
+document.querySelectorAll('.chip.ct').forEach(b => b.onclick = () => { st.contours = b.dataset.v === '1'; document.querySelectorAll('.chip.ct').forEach(c => c.setAttribute('aria-pressed', c === b)); });
+document.querySelectorAll('.chip.mo').forEach(b => b.onclick = () => {
+  st.drift = b.dataset.m === '1'; document.querySelectorAll('.chip.mo').forEach(c => c.setAttribute('aria-pressed', c === b));
+  document.querySelectorAll('.neb').forEach(n => { n.style.animationPlayState = st.drift ? 'running' : 'paused'; });
+});
+
+/* ---------- start ---------- */
+setTheme(store.get('innermap-theme', 'night'));
+addEventListener('resize', layout);
+layout(); setPart(location.hash === '#desires' ? 2 : 1); renderLists();
+addEventListener('hashchange', () => setPart(location.hash === '#desires' ? 2 : 1));
+requestAnimationFrame(frame);
+</script>
+
+</body></html>

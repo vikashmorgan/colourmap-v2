@@ -12,6 +12,7 @@ import {
   Dust,
   jagged,
   SONIC_LIFE,
+  SONIC_RINGS,
   SonicBoom,
   StunMarks,
   wrapInto,
@@ -75,6 +76,14 @@ describe('the sound barrier', () => {
     expect(s.group.position.equals(at)).toBe(true);
     const ring = s.group.children[0];
     expect(ring.scale.x).toBeGreaterThan(1);
+    // Three rings, one after another, each thrown back behind the ship; no filled cone.
+    expect(s.group.children).toHaveLength(SONIC_RINGS);
+    expect(s.group.children[1].scale.x).toBeLessThan(ring.scale.x);
+    const z0 = ring.position.z;
+    s.update(0.2, at, new THREE.Quaternion());
+    expect(ring.position.z).toBeLessThan(z0);
+    for (const c of s.group.children)
+      expect(((c as THREE.Mesh).geometry as THREE.BufferGeometry).type).toBe('TorusGeometry');
     s.update(SONIC_LIFE, at, new THREE.Quaternion());
     s.update(0.01, at, new THREE.Quaternion());
     expect(s.group.visible).toBe(false);

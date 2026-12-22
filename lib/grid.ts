@@ -54,6 +54,7 @@ export const HUBS: Hub[] = [
     accent: '#f1dfb4',
     nodes: [
       { href: '/day', label: 'Focus', line: 'Today: check in, missions, what matters now' },
+      { href: '/brain', label: 'Brain', line: 'Everything in one place: Me, Us, City, World' },
       { href: '/journey', label: 'Journey', line: 'Your life timeline and what you have mastered' },
       {
         href: '/progress-road',

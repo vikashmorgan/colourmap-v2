@@ -21,7 +21,7 @@ import {
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
-import { loadMuted } from '@/components/space/sound';
+import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import {
@@ -59,6 +59,13 @@ const LIGHT_RED = '#ff9a80';
 /** Within this many metres of a mission target the ship's reticle closes round it. */
 const GOAL_NEAR = 700;
 const serif = 'var(--font-serif), Georgia, serif';
+
+/** What the Music switch says for each choice. */
+const MUSIC_LABEL: Record<MusicChoice, string> = {
+  pulse: 'Music: Pulse',
+  drift: 'Music: Drift',
+  off: 'Music off',
+};
 /** How far the thumb moves for a full turn (px). */
 export const STICK_REACH = 56;
 /** How far the lock marker stays from the screen's edges (px). */
@@ -238,11 +245,22 @@ export default function SpaceFlight() {
     s.sound.setMuted(!s.sound.muted);
     setSoundOn(!s.sound.muted);
   };
+  const [music, setMusic] = useState<MusicChoice>('pulse');
+  /** Steps the soundtrack: Pulse, Drift, off (its own switch: the effects stay as they are). */
+  const stepMusic = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    s.sound.start();
+    const next = nextMusic(s.sound.musicChoice);
+    s.sound.setMusic(next);
+    setMusic(next);
+  };
   const toggleSoundRef = useRef(toggleSound);
   toggleSoundRef.current = toggleSound;
   // Browsers only let sound start after a tap or a key: the first one starts it.
   useEffect(() => {
     setSoundOn(!loadMuted());
+    setMusic(loadMusic());
     const wake = () => sceneRef.current?.sound.start();
     window.addEventListener('pointerdown', wake);
     window.addEventListener('keydown', wake);
@@ -728,24 +746,13 @@ export default function SpaceFlight() {
               type="button"
               aria-expanded={menu}
               onClick={() => setMenu((m) => !m)}
-              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+              style={{ ...pill, padding: '10px 16px', fontSize: 14 }}
             >
               Menu
             </button>
           )}
-          <div style={{ display: 'grid', gap: 4, minWidth: 96 }}>
-            <span style={{ fontSize: 12, color: `${ink}0.7)` }}>Hull {status.hp}</span>
-            <div style={{ height: 4, background: `${ink}0.15)`, borderRadius: 2 }}>
-              <div
-                data-testid="hull"
-                style={{
-                  width: `${hpN * 100}%`,
-                  height: '100%',
-                  borderRadius: 2,
-                  background: hpN > 0.3 ? '#C4A060' : RED,
-                }}
-              />
-            </div>
+          <div style={{ display: 'grid', gap: 4, minWidth: 150 }}>
+            <HullBar hp={status.hp} share={hpN} />
             <Parts parts={status.parts} docked={status.docked} />
           </div>
           <span data-testid="kills" style={{ marginLeft: 'auto', fontSize: 13 }}>
@@ -793,6 +800,15 @@ export default function SpaceFlight() {
               style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
             >
               {soundOn ? 'Sound on' : 'Sound off'}
+            </button>
+            <button
+              type="button"
+              data-testid="music"
+              aria-pressed={music !== 'off'}
+              onClick={stepMusic}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              {MUSIC_LABEL[music]}
             </button>
             <button
               type="button"
@@ -952,7 +968,7 @@ export default function SpaceFlight() {
             >
               <WeaponRings
                 compact
-                size={36}
+                size={44}
                 weapon={status.weapon}
                 mods={status.mods}
                 onPick={(id) => sceneRef.current?.setWeapon(id)}
@@ -968,14 +984,14 @@ export default function SpaceFlight() {
                   <button
                     type="button"
                     onClick={roll}
-                    style={{ ...pill, width: 56, height: 56, fontSize: 13 }}
+                    style={{ ...pill, width: 68, height: 68, fontSize: 14 }}
                   >
                     Roll
                   </button>
                   <button
                     type="button"
                     {...holdProps('boost')}
-                    style={{ ...pill, width: 64, height: 64, fontSize: 13 }}
+                    style={{ ...pill, width: 78, height: 78, fontSize: 15 }}
                   >
                     Boost
                   </button>
@@ -985,9 +1001,9 @@ export default function SpaceFlight() {
                   {...holdProps('fire')}
                   style={{
                     ...pill,
-                    width: 88,
-                    height: 88,
-                    fontSize: 16,
+                    width: 104,
+                    height: 104,
+                    fontSize: 18,
                     borderColor: 'rgba(224,68,42,0.7)',
                     background: 'rgba(90,30,16,0.55)',
                   }}
@@ -1272,6 +1288,65 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
 }
 
 const PART_NAMES: Record<PartId, string> = { engine: 'Engine', wings: 'Wings', guns: 'Guns' };
+
+/** How many cells the hull bar has. */
+export const HULL_CELLS = 12;
+
+/**
+ * Your life (asked 2026-12-21: "cool bar for my life"): a row of slanted cells, lit warm amber to
+ * gold from the left with a soft glow, the last lit cell dimmed by how much of it is left. Under a
+ * third it all turns red and the glow pulses.
+ */
+export function HullBar({ hp, share }: { hp: number; share: number }) {
+  const s = Math.max(0, Math.min(1, share));
+  const low = s <= 0.3;
+  const lit = s * HULL_CELLS;
+  return (
+    <div style={{ display: 'grid', gap: 4 }}>
+      <span style={{ fontSize: 12, letterSpacing: '0.24em', color: low ? RED : `${ink}0.75)` }}>
+        HULL <strong style={{ letterSpacing: 0, fontSize: 14 }}>{Math.max(0, hp)}</strong>
+      </span>
+      <meter
+        aria-label="Hull"
+        min={0}
+        max={100}
+        value={Math.round(s * 100)}
+        style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+      />
+      <div
+        data-testid="hull"
+        aria-hidden
+        style={{
+          display: 'flex',
+          gap: 3,
+          transform: 'skewX(-24deg)',
+          animation: low ? 'hullPulse 0.8s ease-in-out infinite alternate' : undefined,
+        }}
+      >
+        {Array.from({ length: HULL_CELLS }, (_, i) => {
+          const fill = Math.max(0, Math.min(1, lit - i));
+          const t = i / (HULL_CELLS - 1);
+          const colour = low ? RED : `hsl(${28 + t * 16}, 92%, ${50 + t * 10}%)`;
+          return (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed cells
+              key={i}
+              data-lit={fill > 0 ? 'true' : 'false'}
+              style={{
+                width: 13,
+                height: 10,
+                background: fill > 0 ? colour : `${ink}0.12)`,
+                opacity: fill > 0 ? 0.35 + 0.65 * fill : 1,
+                boxShadow: fill > 0 ? `0 0 6px ${colour}` : 'none',
+              }}
+            />
+          );
+        })}
+      </div>
+      <style>{'@keyframes hullPulse { from { opacity: 1 } to { opacity: 0.55 } }'}</style>
+    </div>
+  );
+}
 
 /** Your ship's parts under the hull bar: dim when working, red and struck through when broken. */
 function Parts({ parts, docked }: { parts: Record<PartId, boolean>; docked: boolean }) {

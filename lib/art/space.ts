@@ -354,7 +354,8 @@ export const DRIVE_SPOOL = 1.2;
 export const DRIVE_CLEAR = 500;
 export const BOLT_SPEED = 420;
 export const BOLT_LIFE = 1.6;
-export const PLAYER_HP = 100;
+/** Your hull (raised 2026-12-21 from 100: "my life should be longer"). */
+export const PLAYER_HP = 180;
 /** Your hull mends REGEN a second once REGEN_AFTER seconds pass without a hit. */
 export const REGEN = 4;
 export const REGEN_AFTER = 3;
@@ -382,7 +383,7 @@ export const radiusOf = (kind: CraftKind) =>
  */
 export const WORLD = 2.5;
 const far = (v: Vec3): Vec3 => [v[0] * WORLD, v[1] * WORLD, v[2] * WORLD];
-export const ARENA = 1500 * WORLD;
+export const ARENA = 1800 * WORLD;
 export const RESPAWN = 6;
 export const MOTHERSHIP_HP = 2400;
 /** The motherships' hulls, as a capsule along the prow's line: half length and radius. */
@@ -393,21 +394,26 @@ export const HULL_RADIUS = 72;
 export const RAIDER_HALF = 1000;
 export const RAIDER_RADIUS = 167;
 export const EMBER_AT: Vec3 = far([0, 0, -900]);
-export const RAIDER_AT: Vec3 = far([0, 24, 900]);
+/** Placed further back (asked 2026-12-21: "place it further"), so the escorts and the pirates'
+ * fighters meet you mid-field and the skull ship looms on the horizon first. */
+export const RAIDER_AT: Vec3 = far([0, 24, 1200]);
 export const ALLIES = 6;
 /** Your squadron (asked 2026-12-21: "you can call the squadron … they fly ahead of you, but they
  * move with you"): three fighters in a wide V ahead of you. */
 export const SQUAD = 3;
 export const SQUAD_KINDS: EmberKind[] = ['dart', 'cross', 'talon'];
 /** Each slot's place, in your frame: metres to your right, up, and ahead. */
+/** Tight enough that all three stay in sight round your ship, even on a phone held upright
+ * (asked 2026-12-21: "have my squadron w me"): the lead above and ahead, two at your wingtips. */
 export const SQUAD_V: Vec3[] = [
-  [0, 4, 60],
-  [-26, 0, 38],
-  [26, 0, 38],
+  [0, 10, 52],
+  [-11, 2, 30],
+  [11, 2, 30],
 ];
-/** After the last wingman falls, this many seconds before a fresh squadron launches to you
- * (asked 2026-12-21: "our ship is always with a team of ships around most of the time"). */
-export const WING_COOL = 20;
+/** After the last wingman falls, this many seconds before a fresh squadron launches to you. You
+ * start with them and lose them one by one as the fight goes on (asked 2026-12-21: "squadron gets
+ * taken out over time. But start with them"), so a new one is a long wait. */
+export const WING_COOL = 90;
 /** Wingmen fire at a pirate this near and this close to their nose. */
 export const WING_RANGE = 400;
 export const GUNSHIPS = 7;
@@ -421,7 +427,7 @@ export const CHASERS = 3;
 
 /** The portals: one off to the side of the field, its twin behind the Raider dreadnought. */
 export const PORTAL_A: Portal = { pos: far([900, -60, 200]), yaw: -1.1 };
-export const PORTAL_B: Portal = { pos: far([0, 140, 1450]), yaw: Math.PI };
+export const PORTAL_B: Portal = { pos: far([0, 140, 1750]), yaw: Math.PI };
 /** The portal's opening (the ring's inside) and how far past the far portal you come out. */
 export const PORTAL_OPENING = 60;
 export const WARP_OUT = 40;
@@ -477,7 +483,8 @@ export function marsDishSolids(): Rock[] {
 }
 
 /** The hoops: radius, how much hull one mends, how long and how fast its burst. */
-export const HOOP_RADIUS = 14;
+/** Wider since the field grew (round 9): easier to thread at speed. */
+export const HOOP_RADIUS = 20;
 export const HOOP_MEND = 10;
 export const HOOP_BURST = 2.5;
 export const BURST_SPEED = 175;
@@ -680,12 +687,16 @@ function craft(id: number, side: Side, kind: CraftKind, pos: Vec3, yaw: number):
 }
 
 /** Where a mothership launches its fighters: just off its prow, spread by the fighter's number. */
+/** How far ahead of its carrier's prow a fighter starts: clear of the hull, so the first view is
+ * open space with the carrier behind you, not a wall beside you. */
+export const LAUNCH_CLEAR = 160;
+
 export function launchPoint(m: Mothership, k: number): Vec3 {
   const f = forwardOf(m.yaw, 0);
   const across: Vec3 = [f[2], 0, -f[0]];
   const side = (k % 2 === 0 ? 1 : -1) * (20 + (k >> 1) * 18);
   return add(
-    add(m.pos, scale(f, m.half + m.radius + 12)),
+    add(m.pos, scale(f, m.half + m.radius + LAUNCH_CLEAR)),
     add(scale(across, side), [0, (k % 3) * 12, 0]),
   );
 }
@@ -708,7 +719,7 @@ export function passesThrough(a: Vec3, b: Vec3, centre: Vec3, yaw: number, r: nu
 }
 
 /** The hoops: a gently curving chain above the field, from your side toward theirs. */
-export function makeHoops(n = 6): Hoop[] {
+export function makeHoops(n = 9): Hoop[] {
   return Array.from({ length: n }, (_, k) => {
     const u = k / (n - 1);
     const pos: Vec3 = far([

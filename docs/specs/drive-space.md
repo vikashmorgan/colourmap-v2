@@ -579,6 +579,10 @@ a red-orange half ring ("I want that kind of red light inside the mothership").
   Saturn band of deck sweeps through it with lamps and a neon rim. Swept wings reach from its
   sides and fins stand top and bottom. His play-test (2026-12-21: "a more deep dark metallic
   colour and no the cross and 4 turrets") took off the four spokes and the four engines.
+  His next word (2026-12-21: "make the inner light of the circles … like the yellow core, and
+  make the core more pulsing, kind of a bit more warm") made every window and lamp on its rings
+  the core's own warm gold, and the sun now breathes slowly, swelling and warming from deep
+  orange to gold, with a wide faint amber halo that breathes a beat behind it.
 - **The emblem in neon.** Our own Rebel emblem (ring, small sun, tilted orbit, four-point star;
   never a copy of his picture) is drawn in neon tubes. Its star stands out beyond the ring and
   never touches it. It glows on the Ring-drive's swoops, over the hangar door (with no ring of
@@ -658,6 +662,79 @@ Item 2 of the improvement plan: smoother play on Android (rules lib/art/space-qu
   landing circle.
 - **The glass-helmet robot** (preview only, a choice in the character list, not in the game): a
   plain chrome egg head with one amber line and an antenna, under a clear glass dome.
+
+## Round 16: the battlefield pass (built 2026-12-21)
+
+Asked: "deep improvements on the battlefield. Distances etc", "have my squadron w me", "squadron
+gets taken out over time. But start with them. And my life should be longer", "boost rings better
+design for impulse feeling", "cool bar for my life", buttons "a bit bigger", and "longer trace
+behind ships more faded as it gets longer but still leaving trace so it makes calligraphies".
+
+- **Distances**: the pirates' skull mothership sits further back (1200 x WORLD out, was 900), so
+  its escorts and fighters meet you mid-field while it looms on the horizon. The battle's edge
+  and the far portal moved out with it. Fighters launch 160 m clear of their carrier's prow, so
+  the first view is open space with your squadron, not a hull wall.
+- **Your squadron in sight**: a tight V round your ship (the lead 52 m ahead and above, two at
+  your wingtips 11 m out), so all three stay on screen even on a phone held upright. You start
+  with them; they fall one by one in the fight, and a fresh squadron comes only 90 s after the
+  last one is down.
+- **Longer life**: your hull is 180 (was 100).
+- **The life bar**: HULL and the number over a row of 12 slanted cells lit amber to gold from the
+  left with a soft glow; the last lit cell dims by how much of it is left; under a third it all
+  turns red and pulses.
+- **Bigger buttons**: Fire 104 px, Boost 78, Roll 68, the gun rings 44, the Menu pill larger.
+- **Boost rings** (the sound barrier): three thin rings, pale gold then amber, burst out round
+  your ship one after another and slide back along the hull as they widen. The old filled vapour
+  cone (a grey disc from behind) is gone. Flying through a hoop does the same, with the view
+  kicking wide.
+- **Hoops**: nine (was six), wider (20 m), a dark metal ring with 12 amber light segments chasing
+  round it, two thin inner rings turning against each other, and a funnel of three smaller rings
+  behind its face, pulsing the way you fly. It flares amber when you pass.
+- **Trails**: about five seconds long (120 points), bright at the ship, falling fast, then a faint
+  line that lingers to the end, so a dogfight writes calligraphy in the sky. Trails fade out within
+  70 m of the camera so none crosses the view as a band.
+
+## Round 18: the sound pass (built 2026-12-21)
+
+He said: "all the sounds are shit, so we really need to improve the sounds for the laser. It's like
+more powerful, more impressive".
+
+- **Your laser** is now three sounds at once. A hard snap starts it. Then comes a snarling beam: three
+  slightly detuned saws diving from high to low through a resonant filter that closes as they fall,
+  driven for grit. Under it is a deep punch for weight. Wingmen's lasers are the same, a little
+  lighter. Pirate rays are lower and buzzier, a growl with a wobble.
+- **Hits** ring like metal: a ping with sparks. A hit on you lands as a heavy thud with crackle.
+- **Explosions** start with a crack. Then a roaring body darkens as it fades, a deep thump runs
+  under it, and debris pops for a moment after. The big ones last longer and roll on.
+- **The sound barrier** builds up as rushing air, then breaks with a double crack and a deep boom.
+- **The space they sound in.** The sounds share a dark, wide reverb. Booms ring on in it a lot,
+  lasers a little, and the radio stays dry. A gentle limiter sits last in the mix, so big moments
+  hit hard without clipping. The whole mix still sits under your own music and never interrupts it.
+- When gunfire fills every voice, explosions, hits on you and the sound barrier still play.
+
+## Round 19: the soundtrack (built 2026-12-22)
+
+Asked 2026-12-21: "can you do like a soundtrack, like a background soundtrack?" Then, on the
+first take: keep the alien background, make it longer, the fast notes "can be just at the start"
+and come back "but not all the time", and "I need something deep in some parts". On the second
+take: "Perfect. Just put it into the video game", and "do another one that's more soft,
+psychedelic … echoes behind … long drones … voices or murmurs or alien animal sounds in the
+distance". Made in code with Web Audio (`components/space/music.ts`), no audio files.
+
+- **Pulse** (the default): a slow, warm synth pad through four chords in a desert scale, a far-off
+  sliding flute, echoes. A 48-bar form: the fast plucked notes play in the intro, then return for
+  four bars once a cycle (the flute rests then); two deep passages a cycle (a low boom, a sub-bass
+  drone and a growl), never in the intro.
+- It builds with the fight: the heat is the live pirates within 500 of you (four is full). Calm, the
+  pad and flute float alone; as it grows the low pulse, the arpeggio and soft drums come in, over a
+  few seconds.
+- **Drift**: soft and psychedelic. Long wandering drones, the slow pad, sparse glass bells heard
+  mostly in long echoes, and now and then murmuring voices and a creature's call far off to one
+  side. It stays calm in a fight, with the same deep passages.
+- **The Music switch** in the menu, its own beside Sound: Music: Pulse, Music: Drift, Music off,
+  round again, kept on this device. It never touches the effects, and Sound off never stops the
+  music. The music sits under the effects, and like all the game's sound mixes in with your own
+  music app rather than stopping it.
 
 ## Still to come (round 5 plan)
 
