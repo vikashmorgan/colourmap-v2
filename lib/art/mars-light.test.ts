@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { MARS_DOMES, type MarsSolid } from './mars-city';
+import {
+  cityFeet,
+  levelAt,
+  MARS_LIGHT,
+  MARS_MAP,
+  MARS_SUN,
+  marsGroundMap,
+  marsStorm,
+  rayHits,
+  STORM_EVERY,
+  STORM_LAST,
+} from './mars-light';
+
+describe('the light over Mars', () => {
+  it('hangs the sun low, behind the towers', () => {
+    expect(MARS_SUN[0]).toBeGreaterThan(0.8);
+    expect(MARS_SUN[1]).toBeLessThan(0.35);
+    expect(Math.hypot(...MARS_LIGHT)).toBeCloseTo(1);
+  });
+
+  it('sees a box, a column and a ball in the way of the light, and nothing behind it', () => {
+    const solids: MarsSolid[] = [
+      { kind: 'box', min: [100, 0, -20], max: [140, 200, 20], tag: 'b' },
+      { kind: 'column', x: 120, z: 0, r: 20, y0: 0, y1: 200, tag: 'c' },
+      { kind: 'ball', pos: [120, 60, 0], r: 50, tag: 'o' },
+    ];
+    const d: [number, number, number] = [0.9, 0.43, 0.02];
+    for (const s of solids) {
+      expect(rayHits(s, [0, 0, 0], d)).toBe(true);
+      expect(rayHits(s, [300, 0, 0], d)).toBe(false);
+      expect(rayHits(s, [0, 0, 300], d)).toBe(false);
+    }
+    // Far enough out, the light passes over the top.
+    expect(rayHits(solids[1], [-900, 0, 0], d)).toBe(false);
+  });
+
+  it('paints shade away from the sun, and light on the sand by the domes', () => {
+    const map = marsGroundMap();
+    const { x0, x1, z0, z1, w, h } = MARS_MAP;
+    expect(map.length).toBe(w * h * 4);
+    const at = (x: number, z: number) => {
+      const i = Math.floor(((x - x0) / (x1 - x0)) * w);
+      const j = Math.floor(((z - z0) / (z1 - z0)) * h);
+      return { shade: map[(j * w + i) * 4], glow: map[(j * w + i) * 4 + 1] };
+    };
+    // Just past the foundry on the side away from the sun; and open desert.
+    expect(at(850, 140).shade).toBeGreaterThan(200);
+    expect(at(-700, -900).shade).toBe(0);
+    const d = MARS_DOMES[0];
+    expect(at(d.x, d.z - d.r - 10).glow).toBeGreaterThan(150);
+    expect(at(-700, -900).glow).toBe(0);
+  });
+
+  it('levels the sand where the city stands and lets the dunes go beyond it', () => {
+    const feet = cityFeet();
+    for (const d of MARS_DOMES) expect(levelAt(d.x, d.z, feet)).toBe(1);
+    expect(levelAt(-3000, -3000, feet)).toBe(0);
+    const edge = levelAt(200, 0, [[0, 0, 0]]);
+    expect(edge).toBeGreaterThan(0);
+    expect(edge).toBeLessThan(1);
+  });
+
+  it('rolls a storm through now and then, and starts clear', () => {
+    expect(marsStorm(0)).toBe(0);
+    expect(marsStorm(STORM_EVERY - STORM_LAST - 1)).toBe(0);
+    expect(marsStorm(STORM_EVERY - STORM_LAST / 2)).toBeCloseTo(1);
+    expect(marsStorm(STORM_EVERY + 1)).toBe(0);
+  });
+});

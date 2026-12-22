@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   insideSolid,
   MARS_ARCH,
+  MARS_BLOCKS,
   MARS_BRIDGES,
   MARS_BUBBLES,
   MARS_COOLERS,
@@ -53,6 +54,24 @@ describe('the Mars city plan', () => {
       expect(b.every).toBe(0);
       expect(b.y).toBeGreaterThan(300);
     }
+  });
+
+  it('fills the streets with blocks that stand clear of the towers, bridges and pipes', () => {
+    expect(MARS_BLOCKS.length).toBeGreaterThan(60);
+    const rest = solids.filter((s) => s.tag !== 'block');
+    for (const b of MARS_BLOCKS) {
+      for (const x of [-b.hx, 0, b.hx])
+        for (const z of [-b.hz, 0, b.hz])
+          for (const y of [2, b.h])
+            expect(rest.some((s) => insideSolid(s, [b.x + x, G + y, b.z + z], 4))).toBe(false);
+    }
+    // A street to fly down between any two.
+    for (const a of MARS_BLOCKS)
+      for (const b of MARS_BLOCKS) {
+        if (a === b) continue;
+        const gap = Math.max(Math.abs(a.x - b.x) - a.hx - b.hx, Math.abs(a.z - b.z) - a.hz - b.hz);
+        expect(gap).toBeGreaterThan(30);
+      }
   });
 
   it('runs pipes on trestle legs', () => {

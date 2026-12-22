@@ -116,7 +116,24 @@ export const MARS_TOWERS: MarsTower[] = [
   { kind: 'tubes', x: 1640, z: -430, hx: 55, hz: 55, h: 480 },
   { kind: 'diagrid', x: 1980, z: -260, hx: 50, hz: 50, h: 720 },
   { kind: 'blade', x: 1500, z: 640, hx: 22, hz: 90, h: 600 },
+  // The second row, deeper in the dust, so the skyline has depth.
+  { kind: 'setback', x: 2230, z: 330, hx: 72, hz: 72, h: 820 },
+  { kind: 'twist', x: 2360, z: -90, hx: 60, hz: 60, h: 960 },
+  { kind: 'tubes', x: 2060, z: 640, hx: 58, hz: 58, h: 610 },
+  { kind: 'blade', x: 2280, z: -560, hx: 24, hz: 100, h: 740 },
 ];
+
+/** A city block at the towers' feet: a box standing on the floor, streets all round it. */
+export interface MarsBlock {
+  x: number;
+  z: number;
+  hx: number;
+  hz: number;
+  h: number;
+}
+
+/** The street grid the blocks stand on: where it starts, how far apart, and how wide its streets. */
+export const MARS_STREETS = { x0: 1480, x1: 2440, z0: -760, z1: 800, step: 96, street: 34 };
 
 export const MARS_BRIDGES: MarsBridge[] = [
   // A viaduct from the works out to the towers: fly under it, or over.
@@ -162,6 +179,65 @@ export const MARS_TUBE_LINKS: [number, number][] = [
   [1, 3],
   [2, 4],
 ];
+
+/** The distance from a point on the floor to a run from a to b. */
+function runGap(x: number, z: number, a: [number, number], b: [number, number]): number {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u);
+}
+
+/**
+ * The blocks round the towers' feet: one to a square of the street grid, taller toward the big
+ * towers, some squares left open. None stands under a bridge or a pipe, or against a tower or a
+ * works, so every way through stays open.
+ */
+export const MARS_BLOCKS: MarsBlock[] = (() => {
+  const out: MarsBlock[] = [];
+  const s = MARS_STREETS;
+  let seed = 97;
+  const r = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let x = s.x0; x <= s.x1; x += s.step) {
+    for (let z = s.z0; z <= s.z1; z += s.step) {
+      const [open, w, d, tall] = [r(), r(), r(), r()];
+      if (open < 0.24) continue;
+      const hx = ((s.step - s.street) / 2) * (0.7 + 0.3 * w);
+      const hz = ((s.step - s.street) / 2) * (0.7 + 0.3 * d);
+      const reach = Math.hypot(hx, hz) + 14;
+      const near = Math.min(...MARS_TOWERS.map((t) => Math.hypot(t.x - x, t.z - z)));
+      if (
+        MARS_TOWERS.some(
+          (t) => Math.abs(t.x - x) < t.hx + hx + 16 && Math.abs(t.z - z) < t.hz + hz + 16,
+        )
+      )
+        continue;
+      if (MARS_COOLERS.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + reach)) continue;
+      if (
+        MARS_HALLS.some(
+          (h) =>
+            x + hx + 16 > h.min[0] &&
+            x - hx - 16 < h.max[0] &&
+            z + hz + 16 > h.min[2] &&
+            z - hz - 16 < h.max[2],
+        )
+      )
+        continue;
+      if (MARS_BRIDGES.some((b) => runGap(x, z, b.from, b.to) < b.half + reach)) continue;
+      if (
+        MARS_PIPES.some(
+          (p) => runGap(x, z, [p.from[0], p.from[2]], [p.to[0], p.to[2]]) < p.r + reach,
+        )
+      )
+        continue;
+      out.push({ x, z, hx, hz, h: 26 + 60 * tall ** 2 + 110 * Math.exp(-near / 170) });
+    }
+  }
+  return out;
+})();
 
 /** The pieces of a bridge: its deck as a box run along its line (boxes along x or z, or
  * stepped along a slant), and its pillars. */
@@ -274,6 +350,14 @@ export function marsCitySolids(ground: number): MarsSolid[] {
       min: [t.x - t.hx, ground, t.z - t.hz],
       max: [t.x + t.hx, ground + t.h, t.z + t.hz],
       tag: t.kind,
+    });
+  }
+  for (const b of MARS_BLOCKS) {
+    out.push({
+      kind: 'box',
+      min: [b.x - b.hx, ground, b.z - b.hz],
+      max: [b.x + b.hx, ground + b.h, b.z + b.hz],
+      tag: 'block',
     });
   }
   for (const b of MARS_BRIDGES) out.push(...bridgeSolids(b, ground));

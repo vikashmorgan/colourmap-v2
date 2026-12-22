@@ -496,8 +496,7 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
 - **Pipelines**: big pipes on trestle legs, flanged every 30 m, low from the foundry to the cooling
   towers and high (120 to 200 m) out to the towers.
 - **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
-  Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top, dust hanging low
-  among them.
+  Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
   between the pillars, or over), and two sky bridges hung between towers at 330 and 470 m.
 - **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
@@ -509,6 +508,38 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   bubbles all bump you like rocks (pushed out, half speed, 8 hull) and stop bolts. The arch's gap
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
+
+## Mars: the air, the land and the lights (built 2026-12-21)
+
+Asked: "Do deep improvements on mars atmosphere cities etc". Code: `lib/art/mars-light.ts` (sun,
+shade, storm), `components/space/mars-air.ts` (sky and haze), `mars-land.ts`, `mars-skin.ts`,
+`mars-life.ts` and `bake.ts`.
+
+- **One air.** A small pale sun hangs low behind the towers with the cool halo Mars's own sunsets
+  have. The sky runs from pale gold on the sun's side to dark rust away from it, with long bands of
+  high dust and a few stars overhead. Everything far takes the colour of the sky right behind it.
+  Dust lies thick on the ground and thins as you climb.
+- **Storms.** Every two minutes a dust storm rolls through for 45 seconds: the air thickens, sand
+  streams over the floor, then it clears. You always arrive in clear air. It changes only the look.
+- **The land.** Wind ripples, craters and snakes of blowing sand; buttes in layers of rock with
+  skirts of fallen stone; one great volcano far off; boulders in the dips; three dust devils walking
+  the open plain (scenery you can fly through). The sand is levelled under the city and the dish
+  fields, so nothing floats. The moon has seas, craters and a dark side, and sinks into the haze.
+- **Shade and light on the sand.** Every building throws its real shadow away from the sun, and the
+  domes, the works and the streets spill amber on the ground.
+- **The city, deeper.** Four more giant towers (610 to 960 m) stand behind the first five. City
+  blocks (26 to about 170 m) fill a street grid at their feet, solid like the rest, with streets at
+  least 30 m wide to fly down. A far megacity stands on the horizon in the sun's glow, out of reach.
+- **Walls.** Plates and seams, rust streaks, dust at the foot and on the roofs, and lit amber
+  windows that clump by floor. Far off, the fine detail melts into its average so nothing crawls.
+- **Under the glass.** Each dome and bubble holds a real little city: a spire, rings of towers
+  stepping down to the rim, and parkland. The glass is clear where you look straight in and amber
+  at its rim, with a geodesic frame.
+- **Life.** Craft fly lanes between the towers, down the streets and out to the domes (warm lights
+  coming, red going); searchlights sweep the dust; steam and smoke lean on the wind; a gas flare
+  burns at the kilns; street lamps and red warning lamps.
+- **Light on a phone.** What stands still is merged, and each kind of moving thing is one drawing.
+  The whole city costs under 90 draws.
 
 ## Round 11: dogfights that flow (built 2026-12-21)
 

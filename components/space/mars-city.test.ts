@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  MARS_BLOCKS,
   MARS_BUBBLES,
   MARS_COOLERS,
   MARS_DOMES,
@@ -44,20 +45,58 @@ describe('the Mars city view', () => {
     expect(glass).toBe(MARS_DOMES.length + MARS_BUBBLES.length);
   });
 
-  it('breathes steam up from the stacks and bobs the bubbles', () => {
+  it('gives every stack a plume, fills the streets with blocks and a town under each glass', () => {
     const v = marsCity(0);
-    const steam: THREE.Sprite[] = [];
-    const bubbles: THREE.Object3D[] = [];
+    const found: Record<string, number> = {};
+    let towns = 0;
     v.group.traverse((o) => {
-      if (o.userData.steam) steam.push(o as THREE.Sprite);
-      if (o.userData.bubble) bubbles.push(o);
+      for (const k of ['plumes', 'lamps', 'traffic', 'searchlights', 'blocks'])
+        if (o.userData[k]) found[k] = o.userData[k];
+      if (o.userData.town) towns++;
     });
-    expect(steam.length).toBeGreaterThan(MARS_COOLERS.length * 4);
+    // Three coolers, three foundry chimneys, three kilns.
+    expect(found.plumes).toBe(MARS_COOLERS.length + 6);
+    expect(found.blocks).toBe(MARS_BLOCKS.length);
+    expect(found.lamps).toBeGreaterThan(100);
+    expect(found.traffic).toBeGreaterThan(200);
+    expect(found.searchlights).toBeGreaterThan(2);
+    expect(towns).toBe(MARS_DOMES.length + MARS_BUBBLES.length);
+  });
+
+  it('draws each block inside the box you bump into', () => {
+    const v = marsCity(0);
+    let blocks: THREE.InstancedMesh | null = null;
+    v.group.traverse((o) => {
+      if (o.userData.blocks) blocks = o as THREE.InstancedMesh;
+    });
+    const mesh = blocks as unknown as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      const box = new THREE.Box3(
+        new THREE.Vector3(-0.5, -0.5, -0.5),
+        new THREE.Vector3(0.5, 0.5, 0.5),
+      ).applyMatrix4(m);
+      const b = MARS_BLOCKS[Math.floor(i / 3)];
+      expect(box.min.x).toBeGreaterThan(b.x - b.hx - 0.01);
+      expect(box.max.x).toBeLessThan(b.x + b.hx + 0.01);
+      expect(box.max.z).toBeLessThan(b.z + b.hz + 0.01);
+      expect(box.max.y).toBeLessThan(b.h + 0.01);
+    }
+  });
+
+  it('bobs the bubbles, and costs a phone few draws', () => {
+    const v = marsCity(0);
+    const bubbles: THREE.Object3D[] = [];
+    let draws = 0;
+    v.group.traverse((o) => {
+      if (o.userData.bubble) bubbles.push(o);
+      if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) draws++;
+    });
+    expect(draws).toBeLessThan(90);
     v.update(1);
-    const y1 = steam[0].position.y;
     const b1 = bubbles[0].position.y;
     v.update(4);
-    expect(steam[0].position.y).not.toBe(y1);
     expect(bubbles[0].position.y).not.toBe(b1);
   });
 });
