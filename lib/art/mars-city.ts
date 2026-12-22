@@ -11,6 +11,7 @@
  * share one plan. Pure: no three.js.
  */
 
+import { marsTownSolids } from './mars-towns';
 import type { Vec3 } from './space';
 
 /** A solid you cannot fly through: a box, a standing column, or a ball. */
@@ -430,6 +431,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
     out.push({ kind: 'ball', pos: [b.pos[0], ground + b.pos[1], b.pos[2]], r: b.r, tag: 'bubble' });
   }
   for (const g of MARS_GATES) out.push(...gateSolids(g, ground));
+  out.push(...marsTownSolids(ground));
   return out;
 }
 

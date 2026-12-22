@@ -509,6 +509,29 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
 
+## Mars: the cliff city, the crater city and the mesa towns (built 2026-12-22)
+
+Asked 2026-12-22: "develop the city and show me the other cities as well", "that mix of like rocks
+and structures and glass … the use of neons as well … and natural rocky elements", then "merge all
+the stuff for the cities and the new Mars developments". Plan in `lib/art/mars-towns.ts`, drawing
+in `components/space/mars-towns.ts`.
+
+- **The cliff city**, south-west of the fight: a long wall of banded red rock about 500 high, its
+  east face cut into homes in six rows: a glass front set into the rock, a metal ledge below with a
+  warm neon rail. Four saucer homes jut out on arms, each with a lit rim and a band of glass.
+- **The crater city**, north-west: a ragged rim of rock blocks with one tunnel through it (a metal
+  ring with neon rings inside) facing the fight. Inside, three terraces step down, each edged with
+  a neon line and ringed with lit towers; the way from the tunnel to the middle is left open. A
+  tall spire banded in neon stands at the centre in a small glass dome.
+- **The mesa towns**, south-east: three flat-topped mesas, each with a paved top, a small town of
+  lit towers and a glass dome, and homes with glass fronts cut into its sides. Bridges with neon
+  rails swing between the first mesa and the other two.
+- Neon is the gates' warm orange, never yellow; lamps on tower tips and spires blink red.
+- The rock, the towers, the saucers, the spire and its dome are solid: fly into them and you bump,
+  like the old city. Nothing starts inside them, and the sand is levelled under them.
+- All of the glass in the three towns is drawn as one piece, and everything that stands still is
+  merged, to keep the draw count low on a phone.
+
 ## Mars: the great gates (built 2026-12-22)
 
 Asked 2026-12-22: "big arcs or huge like gates … made of stone, and the metallic gate … a thing I
