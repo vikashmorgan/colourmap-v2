@@ -58,6 +58,27 @@ export function arpNote(bar: number, step: number): number {
   return n + 12;
 }
 
+/** The song's form: a 48-bar cycle (about 2 minutes 15). */
+export const CYCLE = 48;
+
+/**
+ * Which parts the form lets play at a bar (asked 2026-12-22: the fast plucked notes "can be just at
+ * the start", then come back "but not all the time"; "I need something deep in some parts").
+ * The fight's heat (`layersAt`) still decides how loud each part is.
+ */
+export function partsAt(bar: number) {
+  const b = bar % CYCLE;
+  const intro = bar < 8;
+  return {
+    /** The fast plucked notes: the intro, then one short return late in each cycle. */
+    arp: intro || (b >= 32 && b < 36),
+    /** The deep sub drone and low booms: two long passages per cycle, never in the intro. */
+    deep: !intro && ((b >= 12 && b < 24) || (b >= 36 && b < 46)),
+    /** The flute rests while the arpeggio's back, so the two never crowd each other. */
+    reed: !(b >= 32 && b < 36),
+  };
+}
+
 /** The reed's slow line: a few long notes per four bars, sliding between them. */
 export const REED = [7, 8, 7, 4, 5, 4, 1, 0];
 
@@ -66,6 +87,7 @@ export class SpaceMusic {
   private layers: Record<keyof ReturnType<typeof layersAt>, GainNode>;
   private delay: DelayNode;
   private noise: AudioBuffer;
+  private deepOut: GainNode;
   private next = 0;
   private step = 0;
   heat = 0;
@@ -84,6 +106,9 @@ export class SpaceMusic {
       return g;
     };
     this.layers = { pad: layer(), reed: layer(), pulse: layer(), arp: layer(), drums: layer() };
+    this.deepOut = ctx.createGain();
+    this.deepOut.gain.value = 0.22;
+    this.deepOut.connect(this.out);
     // A dotted-eighth echo on the arpeggio and the reed: the wide, open feel.
     this.delay = ctx.createDelay(2);
     this.delay.delayTime.value = BEAT * 0.75;
@@ -131,11 +156,14 @@ export class SpaceMusic {
       const bar = Math.floor(s / 16);
       const inBar = s % 16;
       const t = this.next;
+      const parts = partsAt(bar);
       if (inBar === 0 && bar % 2 === 0) this.pad(t, chordAt(bar), BAR * 2);
       if (inBar % 2 === 0) this.pulse(t, chordAt(bar)[0], inBar % 8 === 0);
-      this.pluck(t, arpNote(bar, inBar), inBar % 4 === 0 ? 1 : 0.6);
-      if (inBar === 0 && bar % 2 === 0) this.reed(t, bar);
-      this.drums(t, inBar);
+      if (parts.arp) this.pluck(t, arpNote(bar, inBar), inBar % 4 === 0 ? 1 : 0.6);
+      if (inBar === 0 && bar % 2 === 0 && parts.reed) this.reed(t, bar);
+      if (inBar === 0 && bar % 2 === 0 && parts.deep) this.deep(t, chordAt(bar)[0], BAR * 2);
+      if (inBar === 0 && parts.deep && !partsAt(bar - 1).deep) this.boom(t);
+      this.drums(t, inBar, parts.arp);
       this.step++;
       this.next += sixteenth;
     }
@@ -260,8 +288,57 @@ export class SpaceMusic {
     }
   }
 
+  /** The deep part: a sub-bass sine an octave under the pulse, with a slow growl of filtered noise. */
+  private deep(t: number, n: number, len: number) {
+    const ctx = this.ctx;
+    const g = this.env(t, len * 0.25, len * 0.65, len * 0.4, 0.8);
+    g.connect(this.deepOut);
+    const sub = ctx.createOscillator();
+    sub.frequency.value = midiHz(ROOT - 12 + n);
+    const fifth = ctx.createOscillator();
+    fifth.frequency.value = midiHz(ROOT - 12 + n + 7);
+    const fg = ctx.createGain();
+    fg.gain.value = 0.25;
+    fifth.connect(fg);
+    fg.connect(g);
+    sub.connect(g);
+    const growl = ctx.createBufferSource();
+    growl.buffer = this.noise;
+    growl.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 140;
+    lp.Q.value = 4;
+    const ng = ctx.createGain();
+    ng.gain.value = 0.35;
+    growl.connect(lp);
+    lp.connect(ng);
+    ng.connect(g);
+    for (const s of [sub, fifth, growl]) {
+      s.start(t);
+      s.stop(t + len * 1.35);
+    }
+  }
+
+  /** A low boom that opens each deep passage: a falling sine, felt more than heard. */
+  private boom(t: number) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(90, t);
+    o.frequency.exponentialRampToValueAtTime(28, t + 2.5);
+    const g = this.env(t, 0.01, 0.2, 3, 1);
+    o.connect(g);
+    g.connect(this.deepOut);
+    const send = ctx.createGain();
+    send.gain.value = 0.3;
+    g.connect(send);
+    send.connect(this.delay);
+    o.start(t);
+    o.stop(t + 3.4);
+  }
+
   /** Soft drums: a deep kick on 1 and 3, a brushed snare on 2 and 4, a shaker on the eighths. */
-  private drums(t: number, inBar: number) {
+  private drums(t: number, inBar: number, fast: boolean) {
     const ctx = this.ctx;
     if (inBar === 0 || inBar === 8 || inBar === 14) {
       const o = ctx.createOscillator();
@@ -287,6 +364,6 @@ export class SpaceMusic {
       n.stop(t + len + 0.05);
     };
     if (inBar === 4 || inBar === 12) hit('bandpass', 1800, 0.18, 0.35);
-    if (inBar % 2 === 0) hit('bandpass', 6500, 0.05, inBar % 4 === 2 ? 0.07 : 0.035);
+    if (fast && inBar % 2 === 0) hit('bandpass', 6500, 0.05, inBar % 4 === 2 ? 0.07 : 0.035);
   }
 }
