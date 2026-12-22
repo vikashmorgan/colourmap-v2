@@ -77,4 +77,22 @@ describe('the Rebels', () => {
       r.dispose();
     }
   });
+
+  it('raises its arms to aim, with a gun in the right hand', () => {
+    const v = buildRebel('lanternBall');
+    const gun = new THREE.Object3D();
+    v.hold(gun);
+    const tip = new THREE.Object3D();
+    tip.position.z = 1;
+    gun.add(tip);
+    v.update(0, 0);
+    v.aim(1);
+    v.group.updateMatrixWorld(true);
+    const at = tip.getWorldPosition(new THREE.Vector3());
+    // Straight out ahead, at shoulder height, on the right.
+    expect(at.z).toBeGreaterThan(1.5);
+    expect(at.y).toBeGreaterThan(1.7);
+    expect(at.x).toBeLessThan(0);
+    v.dispose();
+  });
 });
