@@ -705,8 +705,11 @@ function wingLights(inner: THREE.Object3D): THREE.Sprite[] {
  * wings … a Sputnik with parenthèse wings, delta wings"). */
 export const BIG_SPUTNIK_WINGS = ['bracket', 'delta', 'none'] as const;
 export type SputnikWings = (typeof BIG_SPUTNIK_WINGS)[number];
-/** How much bigger a big Sputnik is drawn. */
-export const BIG_SPUTNIK_SCALE = 2.3;
+/** How much bigger a big Sputnik is drawn (was 2.3; asked 2026-12-22: the Sputniks are "a bit too
+ * small"). */
+export const BIG_SPUTNIK_SCALE = 3.6;
+/** How much bigger a small Sputnik drone is drawn than its model. */
+export const SPUTNIK_SCALE = 1.6;
 
 function sputnik(
   env: THREE.Texture | null,
@@ -878,6 +881,7 @@ export function buildFighter(
           : kind === 'bigsputnik'
             ? { ...bigSputnik(env, livery), plumes: [] as Plume[] }
             : { ...sputnik(env), plumes: [] as Plume[] };
+    if (kind === 'sputnik') group.scale.setScalar(SPUTNIK_SCALE);
     let spin = 0;
     return {
       group,
