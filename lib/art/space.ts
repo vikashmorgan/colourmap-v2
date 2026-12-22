@@ -6,7 +6,16 @@
  * World axes: x right, y up, z forward from the Ember carrier toward the Raider dreadnought.
  */
 
-import { insideSolid, type MarsSolid, marsCitySolids, pushOut, solidAhead } from './mars-city';
+import {
+  gateCentre,
+  insideSolid,
+  MARS_GATES,
+  type MarsGateKind,
+  type MarsSolid,
+  marsCitySolids,
+  pushOut,
+  solidAhead,
+} from './mars-city';
 import {
   type BoltLook,
   CHAIN_HOPS,
@@ -203,7 +212,7 @@ export type BattleEvent =
   | { type: 'shot'; pos: Vec3; side: Side; player: boolean }
   | { type: 'bump'; pos: Vec3 }
   | { type: 'warp'; from: Vec3; to: Vec3 }
-  | { type: 'hoop'; pos: Vec3; index: number }
+  | { type: 'hoop'; pos: Vec3; index: number; gate?: MarsGateKind }
   | { type: 'mine'; pos: Vec3; you: boolean }
   | { type: 'streak'; count: number }
   | { type: 'chased'; count: number }
@@ -349,6 +358,9 @@ export interface Hoop {
   yaw: number;
   /** Seconds since you last flew through it (it glows, then fades), large when never. */
   lit: number;
+  /** A great gate on Mars instead of a plain ring: its make and its opening. */
+  gate?: MarsGateKind;
+  r?: number;
 }
 
 export interface Mine {
@@ -765,6 +777,17 @@ export function makeHoops(n = 9): Hoop[] {
   });
 }
 
+/** The great gates on Mars, flown through like hoops: hull and a burst. */
+export function marsGateHoops(): Hoop[] {
+  return MARS_GATES.map((g) => ({
+    pos: gateCentre(g, MARS_GROUND),
+    yaw: g.yaw,
+    lit: 99,
+    gate: g.kind,
+    r: g.r,
+  }));
+}
+
 /** The mines: a dozen scattered through the field, seeded. */
 export function makeMines(seed = 11, n = 12): Mine[] {
   const r = rng(seed + 31);
@@ -912,7 +935,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     events: [],
     portals: [PORTAL_A, PORTAL_B],
     warpCool: 0,
-    hoops: makeHoops(),
+    hoops: s.place === 'mars' ? [...makeHoops(), ...marsGateHoops()] : makeHoops(),
     hoopsPassed: 0,
     burst: 0,
     spin: 0,
@@ -1983,12 +2006,20 @@ export const EVADE_NOTES: Record<MoveKind, string> = {
   split: 'Bandit dives away',
 };
 
+/** What the great gates are called when you fly through them. */
+export const GATE_NAMES: Record<MarsGateKind, string> = {
+  stone: 'Stone gate',
+  forged: 'Forged gate',
+  metal: 'Steel gate',
+};
+
 export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'warp') return 'Through the portal';
   if (e.type === 'drive') return e.on ? 'Travel drive' : null;
   if (e.type === 'trench') return e.on ? 'In the trench' : null;
   if (e.type === 'vent') return 'Vent hit: triple damage';
   if (e.type === 'travel') return e.to === 'mars' ? 'Through the gate: over Mars' : 'Back to space';
+  if (e.type === 'hoop' && e.gate) return `${GATE_NAMES[e.gate]}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';
   if (e.type === 'streak') return `${e.count} in a row`;
@@ -2029,12 +2060,16 @@ function flyThrough(b: Battle, c: Craft, before: Vec3) {
     }
   }
   b.hoops.forEach((h, index) => {
-    if (!passesThrough(before, c.pos, h.pos, h.yaw, HOOP_RADIUS)) return;
+    if (!passesThrough(before, c.pos, h.pos, h.yaw, h.r ?? HOOP_RADIUS)) return;
     h.lit = 0;
     b.hoopsPassed++;
     b.burst = HOOP_BURST;
     c.hp = Math.min(c.maxHp, c.hp + HOOP_MEND);
-    b.events.push({ type: 'hoop', pos: [...h.pos], index });
+    b.events.push(
+      h.gate
+        ? { type: 'hoop', pos: [...h.pos], index, gate: h.gate }
+        : { type: 'hoop', pos: [...h.pos], index },
+    );
   });
 }
 

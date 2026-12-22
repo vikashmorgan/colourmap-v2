@@ -30,6 +30,7 @@ import {
   formWing,
   forwardOf,
   GATE_MARS,
+  GATE_NAMES,
   GATE_SPACE,
   GROUND_CLEAR,
   GROUND_HIT,
@@ -57,6 +58,7 @@ import {
   makeMines,
   makeRocks,
   marsDishSpots,
+  marsGateHoops,
   newBattle,
   nextLock,
   nextMod,
@@ -1114,6 +1116,45 @@ describe('the fight over Mars', () => {
     for (let i = 0; i < 120; i++) step(c, IDLE_PAD, 1 / 30);
     expect(me.pos[0]).toBeGreaterThan(MARS_ARCH.x + MARS_ARCH.depth / 2);
     expect(me.hp).toBe(full);
+  });
+
+  it('stands three great gates over Mars, stone, forged and steel, flown like hoops', () => {
+    expect(newBattle().hoops.some((h) => h.gate)).toBe(false);
+    const gates = newBattle(11, { place: 'mars' }).hoops.filter((h) => h.gate);
+    expect(gates.map((h) => h.gate)).toEqual(['stone', 'forged', 'metal']);
+    for (const kind of ['stone', 'forged', 'metal'] as const) {
+      const b = marsClear();
+      b.hoops = marsGateHoops().filter((h) => h.gate === kind);
+      const h = b.hoops[0];
+      const you = playerOf(b);
+      you.pos = [h.pos[0] - faceOf(h.yaw)[0] * 2, h.pos[1], h.pos[2] - faceOf(h.yaw)[2] * 2];
+      you.yaw = h.yaw;
+      you.pitch = 0;
+      you.speed = 70;
+      you.hp = 50;
+      step(b, IDLE_PAD, 0.05);
+      expect(b.hoopsPassed).toBe(1);
+      expect(b.burst).toBeGreaterThan(0);
+      expect(you.hp).toBeGreaterThanOrEqual(50 + HOOP_MEND);
+      const e = b.events.find((x) => x.type === 'hoop');
+      expect(e && eventNote(e)).toBe(`${GATE_NAMES[kind]}: +${HOOP_MEND} hull, burst`);
+      expect(b.events.some((x) => x.type === 'bump')).toBe(false);
+    }
+    // The gate's ring is stone or steel: fly into it and you bump.
+    const b = marsClear();
+    const g = marsGateHoops()[0];
+    const you = playerOf(b);
+    const top: Vec3 = [g.pos[0], g.pos[1] + (g.r ?? 0) + 11, g.pos[2]];
+    you.pos = [top[0] - faceOf(g.yaw)[0] * 20, top[1], top[2] - faceOf(g.yaw)[2] * 20];
+    you.yaw = g.yaw;
+    you.pitch = 0;
+    you.speed = 120;
+    let bumped = false;
+    for (let i = 0; i < 10; i++) {
+      step(b, IDLE_PAD, 1 / 30);
+      bumped ||= b.events.some((x) => x.type === 'bump');
+    }
+    expect(bumped).toBe(true);
   });
 
   it("stops bolts on the city's walls", () => {

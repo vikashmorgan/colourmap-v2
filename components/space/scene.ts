@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import type { ShipParts } from '@/lib/art/drive-design';
+import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import {
   arriveAtGate,
@@ -93,6 +94,7 @@ import {
   StunMarks,
 } from './feel';
 import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighters';
+import { marsArchGate } from './mars-gates';
 import {
   MARS_FOG,
   MARS_SKY,
@@ -517,7 +519,9 @@ export class SpaceScene {
       return g;
     });
     this.hoops = this.battle.hoops.map((h) => {
-      const g = hoop();
+      // The great gates on Mars fly like hoops but stand as stone, forged or steel rings.
+      const plan = h.gate && MARS_GATES.find((m) => m.kind === h.gate);
+      const g = plan ? marsArchGate(plan) : hoop();
       g.position.set(...h.pos);
       g.rotation.y = h.yaw;
       this.scene.add(g);
