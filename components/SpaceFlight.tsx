@@ -21,7 +21,7 @@ import {
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
-import { loadMuted } from '@/components/space/sound';
+import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import {
@@ -61,6 +61,13 @@ const SHIELD_TONE = '#f6c978';
 /** Within this many metres of a mission target the ship's reticle closes round it. */
 const GOAL_NEAR = 700;
 const serif = 'var(--font-serif), Georgia, serif';
+
+/** What the Music switch says for each choice. */
+const MUSIC_LABEL: Record<MusicChoice, string> = {
+  pulse: 'Music: Pulse',
+  drift: 'Music: Drift',
+  off: 'Music off',
+};
 /** How far the thumb moves for a full turn (px). */
 export const STICK_REACH = 56;
 /** How far the lock marker stays from the screen's edges (px). */
@@ -241,11 +248,22 @@ export default function SpaceFlight() {
     s.sound.setMuted(!s.sound.muted);
     setSoundOn(!s.sound.muted);
   };
+  const [music, setMusic] = useState<MusicChoice>('pulse');
+  /** Steps the soundtrack: Pulse, Drift, off (its own switch: the effects stay as they are). */
+  const stepMusic = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    s.sound.start();
+    const next = nextMusic(s.sound.musicChoice);
+    s.sound.setMusic(next);
+    setMusic(next);
+  };
   const toggleSoundRef = useRef(toggleSound);
   toggleSoundRef.current = toggleSound;
   // Browsers only let sound start after a tap or a key: the first one starts it.
   useEffect(() => {
     setSoundOn(!loadMuted());
+    setMusic(loadMusic());
     const wake = () => sceneRef.current?.sound.start();
     window.addEventListener('pointerdown', wake);
     window.addEventListener('keydown', wake);
@@ -786,6 +804,15 @@ export default function SpaceFlight() {
               style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
             >
               {soundOn ? 'Sound on' : 'Sound off'}
+            </button>
+            <button
+              type="button"
+              data-testid="music"
+              aria-pressed={music !== 'off'}
+              onClick={stepMusic}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            >
+              {MUSIC_LABEL[music]}
             </button>
             <button
               type="button"

@@ -685,9 +685,51 @@ behind ships more faded as it gets longer but still leaving trace so it makes ca
   a thin skin of energy in your ship's own shape, standing just off the hull (7% larger). You can't
   see it until pirate fire lands on it. Then it lights up, brightest at its edges, with a ripple of
   light running over it, and fades in half a second. It is stronger when full and only glimmers when
-  worn, and it flares red once when it gives out. It comes in warm yellow or blue energy (his choice
-  to make; warm for now). Its bar is a thin pale-amber line above the hull cells, slanted the same
+  worn, and it flares red once when it gives out. It is warm yellow energy (his pick on
+  2026-12-22: "the protection fields in yellow warm look good"; blue stays in the code). Its bar is a thin pale-amber line above the hull cells, slanted the same
   way, labelled SHIELD with its number, or DOWN.
+
+## Round 18: the sound pass (built 2026-12-21)
+
+He said: "all the sounds are shit, so we really need to improve the sounds for the laser. It's like
+more powerful, more impressive".
+
+- **Your laser** is now three sounds at once. A hard snap starts it. Then comes a snarling beam: three
+  slightly detuned saws diving from high to low through a resonant filter that closes as they fall,
+  driven for grit. Under it is a deep punch for weight. Wingmen's lasers are the same, a little
+  lighter. Pirate rays are lower and buzzier, a growl with a wobble.
+- **Hits** ring like metal: a ping with sparks. A hit on you lands as a heavy thud with crackle.
+- **Explosions** start with a crack. Then a roaring body darkens as it fades, a deep thump runs
+  under it, and debris pops for a moment after. The big ones last longer and roll on.
+- **The sound barrier** builds up as rushing air, then breaks with a double crack and a deep boom.
+- **The space they sound in.** The sounds share a dark, wide reverb. Booms ring on in it a lot,
+  lasers a little, and the radio stays dry. A gentle limiter sits last in the mix, so big moments
+  hit hard without clipping. The whole mix still sits under your own music and never interrupts it.
+- When gunfire fills every voice, explosions, hits on you and the sound barrier still play.
+
+## Round 19: the soundtrack (built 2026-12-22)
+
+Asked 2026-12-21: "can you do like a soundtrack, like a background soundtrack?" Then, on the
+first take: keep the alien background, make it longer, the fast notes "can be just at the start"
+and come back "but not all the time", and "I need something deep in some parts". On the second
+take: "Perfect. Just put it into the video game", and "do another one that's more soft,
+psychedelic … echoes behind … long drones … voices or murmurs or alien animal sounds in the
+distance". Made in code with Web Audio (`components/space/music.ts`), no audio files.
+
+- **Pulse** (the default): a slow, warm synth pad through four chords in a desert scale, a far-off
+  sliding flute, echoes. A 48-bar form: the fast plucked notes play in the intro, then return for
+  four bars once a cycle (the flute rests then); two deep passages a cycle (a low boom, a sub-bass
+  drone and a growl), never in the intro.
+- It builds with the fight: the heat is the live pirates within 500 of you (four is full). Calm, the
+  pad and flute float alone; as it grows the low pulse, the arpeggio and soft drums come in, over a
+  few seconds.
+- **Drift**: soft and psychedelic. Long wandering drones, the slow pad, sparse glass bells heard
+  mostly in long echoes, and now and then murmuring voices and a creature's call far off to one
+  side. It stays calm in a fight, with the same deep passages.
+- **The Music switch** in the menu, its own beside Sound: Music: Pulse, Music: Drift, Music off,
+  round again, kept on this device. It never touches the effects, and Sound off never stops the
+  music. The music sits under the effects, and like all the game's sound mixes in with your own
+  music app rather than stopping it.
 
 ## Still to come (round 5 plan)
 

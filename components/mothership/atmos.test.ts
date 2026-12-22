@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { holoProjection, lightShaft, motes } from './atmos';
+import { HOLO_SHIPS, holoProjection, holoSaturn, lightShaft, motes } from './atmos';
 
 describe('mothership air', () => {
   it('a light shaft is additive, faint and fades to nothing at the floor', () => {
@@ -41,5 +41,30 @@ describe('mothership air', () => {
     h.update(1);
     expect(h.rings[0].position.y).toBeGreaterThan(0);
     expect((h.rings[0].material as THREE.MeshBasicMaterial).opacity).toBeGreaterThan(0.3);
+  });
+
+  it('can leave out the climbing rings', () => {
+    const h = holoProjection('#ffa860', 5, 9, 0);
+    expect(h.rings).toHaveLength(0);
+    h.update(1);
+  });
+
+  it('shows a Saturn of light with ships circling it, turning slowly', () => {
+    const h = holoSaturn('#ffa860');
+    expect(h.group.userData.holoSaturn).toBe(true);
+    let planet = false;
+    let ring = false;
+    h.group.traverse((o) => {
+      if (o.userData.planet) planet = true;
+      if (o.userData.ring) ring = true;
+    });
+    expect(planet && ring).toBe(true);
+    expect(h.ships).toHaveLength(HOLO_SHIPS);
+    h.update(0);
+    const at = h.ships[0].position.clone();
+    h.update(2);
+    expect(h.ships[0].position.distanceTo(at)).toBeGreaterThan(0.5);
+    // Each ship keeps to its lane, round the planet.
+    expect(h.ships[0].position.length()).toBeGreaterThan(8);
   });
 });
