@@ -1,11 +1,17 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { STORM_EVERY, STORM_LAST } from '@/lib/art/mars-light';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { AIR } from './mars-air';
 import { marsGate, marsWorld, warpTunnel } from './mars-props';
 
 describe('the Mars props', () => {
+  // All of Mars takes seconds to build, so the tests share one.
+  let w: ReturnType<typeof marsWorld>;
+  beforeAll(() => {
+    w = marsWorld();
+  }, 60_000);
+
   it('shows the other place inside the gate', () => {
     for (const to of ['mars', 'space'] as const) {
       const g = marsGate(to);
@@ -20,7 +26,6 @@ describe('the Mars props', () => {
   });
 
   it('lays the desert at the floor, every dish of the fields, and a moon in the sky', () => {
-    const w = marsWorld();
     let desert: THREE.Object3D | null = null;
     let dishes = 0;
     let moon: THREE.Object3D | null = null;
@@ -39,7 +44,6 @@ describe('the Mars props', () => {
   });
 
   it('puts everything in the one Mars air: a sky, mesas, a far city, rocks and dust devils', () => {
-    const w = marsWorld();
     const seen = new Set<string>();
     w.group.traverse((o) => {
       for (const k of ['sky', 'mesas', 'farCity', 'boulders', 'devils'])
@@ -54,7 +58,6 @@ describe('the Mars props', () => {
   });
 
   it('thickens the air when the storm comes', () => {
-    const w = marsWorld();
     w.update(1);
     expect(AIR.uStorm.value).toBe(0);
     w.update(STORM_EVERY - STORM_LAST / 2);

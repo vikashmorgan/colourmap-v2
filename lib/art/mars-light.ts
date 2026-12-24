@@ -174,6 +174,24 @@ export function levelAt(x: number, z: number, feet: [number, number, number][]):
   return 1 - u * u * (3 - 2 * u);
 }
 
+/** `levelAt` for asking about many points: each looks only at the feet near its own square. */
+export function leveller(feet: [number, number, number][]): (x: number, z: number) => number {
+  const size = 400;
+  const squares = new Map<string, [number, number, number][]>();
+  for (const f of feet) {
+    const reach = f[2] + 350;
+    for (let i = Math.floor((f[0] - reach) / size); i <= (f[0] + reach) / size; i++)
+      for (let j = Math.floor((f[1] - reach) / size); j <= (f[1] + reach) / size; j++) {
+        const k = `${i},${j}`;
+        const here = squares.get(k);
+        if (here) here.push(f);
+        else squares.set(k, [f]);
+      }
+  }
+  return (x, z) =>
+    levelAt(x, z, squares.get(`${Math.floor(x / size)},${Math.floor(z / size)}`) ?? []);
+}
+
 /** The feet of the whole city, for levelling the sand under it. */
 export function cityFeet(): [number, number, number][] {
   const feet = marsCitySolids(0)

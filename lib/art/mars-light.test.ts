@@ -3,6 +3,7 @@ import { MARS_DOMES, type MarsSolid } from './mars-city';
 import {
   cityFeet,
   levelAt,
+  leveller,
   MARS_LIGHT,
   MARS_MAP,
   MARS_SUN,
@@ -67,5 +68,12 @@ describe('the light over Mars', () => {
     expect(marsStorm(STORM_EVERY - STORM_LAST - 1)).toBe(0);
     expect(marsStorm(STORM_EVERY - STORM_LAST / 2)).toBeCloseTo(1);
     expect(marsStorm(STORM_EVERY + 1)).toBe(0);
+  });
+
+  it('gives the same ground square by square as from every foot at once', () => {
+    const feet = cityFeet();
+    const level = leveller(feet);
+    for (let x = -4400; x <= 4400; x += 173)
+      for (let z = -4400; z <= 4400; z += 197) expect(level(x, z)).toBe(levelAt(x, z, feet));
   });
 });
