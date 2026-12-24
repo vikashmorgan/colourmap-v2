@@ -16,10 +16,10 @@ describe('drawing the new towns', () => {
     expect(group.position.y).toBe(-320);
     expect(group.userData.marsTowns).toBe(true);
     expect(meshes.length).toBeLessThan(80);
-    // Every pane of glass, in all three towns, is one piece.
+    // Every pane of tinted glass, in the crater city and the mesa towns, is one piece.
     const glass = meshes.filter((m) => m.userData.glass);
     expect(glass).toHaveLength(1);
-    expect(glass[0].userData.glass).toBeGreaterThan(40);
+    expect(glass[0].userData.glass).toBeGreaterThan(20);
     expect(meshes.some((m) => m.userData.lamps || m.geometry.getAttribute('blink'))).toBe(true);
   });
 

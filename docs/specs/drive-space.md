@@ -28,7 +28,7 @@ vision (travel in your spaceship) as a first playable battle.
   (a ring on spokes round a hub, a few warm windows) turns slowly off to the side.
 - **Jupiter** (asked 2026-12-19: "you can just do Jupiter as the first planet in the distance"):
   big and far off ahead of your start, banded cream, ochre and rust with its red spot, lit from
-  the sun's side so part of it stays in shadow.
+  the sun's side so part of it stays in shadow. How it looks up close: Round 25.
 - **Two portals** (asked 2026-12-19: "a few portals with a few like mechanic stuff around them, with a
   few cool like … satellite-ish vibes around it"): big dark-metal rings, each held by four clamps
   with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
@@ -532,9 +532,8 @@ and structures and glass … the use of neons as well … and natural rocky elem
 the stuff for the cities and the new Mars developments". Plan in `lib/art/mars-towns.ts`, drawing
 in `components/space/mars-towns.ts`.
 
-- **The cliff city**, south-west of the fight: a long wall of banded red rock about 500 high, its
-  east face cut into homes in six rows: a glass front set into the rock, a metal ledge below with a
-  warm neon rail. Four saucer homes jut out on arms, each with a lit rim and a band of glass.
+- **The cliff city**, south-west of the fight: a long wall of red rock about 500 high. Rebuilt in
+  round 23 ("the copper cliff city" below).
 - **The crater city**, north-west: a ragged rim of rock blocks with one tunnel through it (a metal
   ring with neon rings inside) facing the fight. Inside, three terraces step down, each edged with
   a neon line and ringed with lit towers; the way from the tunnel to the middle is left open. A
@@ -545,7 +544,7 @@ in `components/space/mars-towns.ts`.
 - Neon is the gates' warm orange, never yellow; lamps on tower tips and spires blink red.
 - The rock, the towers, the saucers, the spire and its dome are solid: fly into them and you bump,
   like the old city. Nothing starts inside them, and the sand is levelled under them.
-- All of the glass in the three towns is drawn as one piece, and everything that stands still is
+- All of the glass in the crater city and the mesa towns is drawn as one piece, and everything that stands still is
   merged, to keep the draw count low on a phone.
 
 ## Mars: the great gates (built 2026-12-22)
@@ -868,6 +867,30 @@ warm orange lights", "how they cluster to combine", "on meteorites or … on som
 - **Dome ship**: a copper hull with three flat domes on its back and one below. It holds its place.
 - Same metal, light, solidity, drawing limits and design-space entry as the copper stations above.
 
+## Round 23: bigger stations, new rocks and the copper cliff city (built 2026-12-24)
+
+Asked 2026-12-24: "make some of those space stations even bigger in proportions … more space to move
+around them … just expand the sides"; "you made some new rocks … really cool, and some of the old
+ones are still there, they're not as good"; "an area of domes on one side of this" (the ring mine);
+"Mars parts like that" (the split rock); and, of the old Mars cliffs, "this part weakest of all".
+
+- **Bigger.** Each copper station stands about twice its first size, what is solid with it, and moved
+  so all keep clear of each other, the fleets, the portals, the hoops and the mines. The ring mine's
+  ring is also wider for its rock, so there is more room to fly between them.
+- **A side of domes** on the ring mine: its rock is cut level on one side for a cluster of flat domes
+  round a tower, with cup antennas, whips and a pipe over the edge.
+- **One stone everywhere.** The drifting asteroids are the stations' own rock: broken faces, bowls and
+  ridges. One in four shapes is split open on glowing ore. The big ones are drawn finer than the small.
+- **The copper cliff city.** The wall is layered rock: buttresses with dark cracks between, hard and
+  soft beds, a ragged top, sand piled at its foot and fallen blocks before it.
+  - A **canyon** splits it, its walls glowing with ore. A copper smelter hangs across it with a bridge
+    above and one below. You can fly through, over or under the smelter.
+  - The four saucers are **flat copper domes** on bowls, held by braced arms, one of each kind.
+  - **Homes** gather round each dome: round copper pods with warm windows, half sunk in the rock, and
+    small flat domes on round shelves. The rock between is left bare.
+  - Domes, towers and masts stand on top, against the sky.
+- Rock, domes, smelter, bridges and what stands on top are solid.
+
 ## Round 23: the rays, the lock and the Shockwave (built 2026-12-24)
 
 Asked 2026-12-24: "right now I just have 3 attacks, and the missiles in the middle is not cool … I
@@ -897,6 +920,24 @@ all the ships around … you have to get close to them".
   fighters within 110 m are destroyed and the others in reach are shocked. Alien drones in reach fall
   too. It cannot be wasted on empty space, and its own kills do not fill the next one. It does not
   hurt motherships, guns or towers.
+
+## Round 25: the planet (built 2026-12-24)
+
+Asked 2026-12-24, with a picture of the plain striped ball behind the fight: "Improve the planet in
+the background".
+
+- **Real clouds.** Jupiter's belts have ragged, folded edges and fine streaks along the winds, never
+  straight bars. Cream, ochre, rust and umber: the same family as the copper stations.
+- **The great red storm** turns the belts round itself, in a pale hollow, with a string of small pale
+  storms further south.
+- **Light with depth.** Most of the face is lit. Day falls to night through copper red, cloud tops
+  catch the low sun, and a thin line of warm air glows on the sunlit edge only.
+- **It moves, barely.** The planet turns and its belts slide past each other, too slowly to notice in
+  a glance.
+- **Behind, not in front.** It stays darker than the ships' engines and the aim, so the fight still
+  reads in front of it.
+- **Saturn** gets the same light and softer, paler clouds, level with its rings.
+- **Light to run.** The clouds are painted once when the scene is built. No picture is downloaded.
 
 ## Round 25: the Mars Rally (built 2026-12-24, from his pictures)
 
