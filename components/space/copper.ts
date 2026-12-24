@@ -180,7 +180,21 @@ export function bakeLight(
   const p = geo.attributes.position;
   const n = geo.attributes.normal;
   const out = new Float32Array(p.count * 4);
-  const lamps = spills.map((s) => ({ ...s.at, reach: s.reach, power: s.power }));
+  // Lamps by the squares of ground they reach, so each point looks only at the few near it.
+  const lamps = new Map<
+    number,
+    { x: number; y: number; z: number; reach: number; power: number }[]
+  >();
+  const square = (x: number, z: number) => Math.floor(x / 64) * 100003 + Math.floor(z / 64);
+  for (const { at, reach, power } of spills)
+    for (let i = Math.floor((at.x - reach) / 64); i <= Math.floor((at.x + reach) / 64); i++)
+      for (let j = Math.floor((at.z - reach) / 64); j <= Math.floor((at.z + reach) / 64); j++) {
+        const k = i * 100003 + j;
+        const here = lamps.get(k);
+        const lamp = { x: at.x, y: at.y, z: at.z, reach, power };
+        if (here) here.push(lamp);
+        else lamps.set(k, [lamp]);
+      }
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const y = p.getY(i);
@@ -206,10 +220,9 @@ export function bakeLight(
       lit *= k * k * (3 - 2 * k);
     }
     let warm = 0;
-    for (const s of lamps) {
+    for (const s of lamps.get(square(x, z)) ?? []) {
       const dx = s.x - x;
       const dz = s.z - z;
-      // Most lamps are far off: they go before any root is taken.
       const flat = dx * dx + dz * dz;
       if (flat > s.reach * s.reach) continue;
       const dy = s.y - y;
