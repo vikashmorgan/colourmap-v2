@@ -12,12 +12,14 @@ import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
+import { ShipPaint } from '@/components/space/ShipPaint';
 import { SpaceSound } from '@/components/space/sound';
 import { crabCue } from '@/lib/art/crab-sound';
 import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
+import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -75,6 +77,7 @@ export default function Mothership() {
   const [status, setStatus] = useState<MothershipStatus>(START);
   const [say, setSay] = useState('');
   const [kind, setKind] = useState<EmberKind>('manta');
+  const [look, setLook] = useState<ShipLook>(DEFAULT_SHIP_LOOK);
   const [failed, setFailed] = useState(false);
   const kindRef = useRef(kind);
   kindRef.current = kind;
@@ -82,9 +85,10 @@ export default function Mothership() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const saved = loadSpaceDesign().ship;
+    const { ship: saved, colour, wear, glass } = loadSpaceDesign();
     const start: EmberKind = saved === 'garage' ? 'manta' : saved;
     setKind(start);
+    setLook({ colour, wear, glass });
     let scene: MothershipScene;
     let gone = false;
     let fit: (() => void) | null = null;
@@ -129,7 +133,7 @@ export default function Mothership() {
       .then(({ MothershipScene }) => {
         if (gone) return;
         try {
-          scene = new MothershipScene(canvas, { side, ship: start });
+          scene = new MothershipScene(canvas, { side, ship: start, look: { colour, wear, glass } });
         } catch {
           setFailed(true);
           return;
@@ -188,6 +192,12 @@ export default function Mothership() {
     if (!s) return;
     const k = s.stepShip(dir);
     setKind(k);
+  };
+  /** Paints the ship on the pod, kept on this device like the ship menu's choice. */
+  const paint = (next: ShipLook) => {
+    setLook(next);
+    saveSpaceDesign({ ...loadSpaceDesign(), ...next });
+    sceneRef.current?.setLook(next);
   };
   const stepRef = useRef(step);
   stepRef.current = step;
@@ -328,12 +338,19 @@ export default function Mothership() {
           aria-label="Choose your ship"
           style={{
             position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 'calc(264px + env(safe-area-inset-bottom))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'max-content',
+            // Above the thumb controls; between them, under the ship, on a phone held sideways.
+            bottom: 'calc(clamp(16px, 100vh - 412px, 264px) + env(safe-area-inset-bottom))',
+            // Over the walking stick's zone, so a tap on a button is never a step.
+            zIndex: 1,
             display: 'grid',
             justifyItems: 'center',
             gap: 8,
+            padding: '12px 16px',
+            borderRadius: 16,
+            background: 'rgba(11,9,7,0.6)',
             pointerEvents: 'none',
           }}
         >
@@ -354,6 +371,9 @@ export default function Mothership() {
           <span data-testid="pod-power" style={{ fontSize: 14, color: `${ink}0.7)` }}>
             {SHIP_TRAITS[kind].power} · {EMBER_KINDS.indexOf(kind) + 1} of {EMBER_KINDS.length}
           </span>
+          <div style={{ pointerEvents: 'auto' }}>
+            <ShipPaint look={look} onChange={paint} />
+          </div>
         </section>
       )}
       <div

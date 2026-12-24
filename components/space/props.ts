@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { glowSprite, glowTexture } from '@/components/drive/vehicles';
+import { glowSprite, glowTexture, HULL_MATERIAL } from '@/components/drive/vehicles';
 import { AMBER } from '@/components/space/amber';
 import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, rng, type Side } from '@/lib/art/space';
 
@@ -266,6 +266,7 @@ export function mothership(
   const g = new THREE.Group();
   const ember = side === 'ember';
   const hull = new THREE.MeshStandardMaterial({
+    name: HULL_MATERIAL,
     color: FINISHES[finish][side],
     metalness: ember ? 0.85 : 0.7,
     roughness: ember ? 0.42 : 0.6,
