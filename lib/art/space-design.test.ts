@@ -8,6 +8,7 @@ import {
   optionName,
   parseSpaceDesign,
   SPACE_CATEGORIES,
+  sameButPaint,
 } from './space-design';
 
 const at = (id: string) => SPACE_CATEGORIES.findIndex((c) => c.id === id);
@@ -52,6 +53,14 @@ describe('the space design space', () => {
     expect(d.ship).toBe('saucer');
     expect(d.station).toBe('ring');
     expect('extra' in d).toBe(false);
+  });
+
+  it('keeps your ship’s colour and finish, and knows when only they change', () => {
+    const d = parseSpaceDesign({ colour: 'rust', wear: 'worn', ship: 'dart' });
+    expect(d).toMatchObject({ colour: 'rust', wear: 'worn', ship: 'dart' });
+    expect(parseSpaceDesign({ colour: 'tartan', wear: 1 })).toEqual(DEFAULT_SPACE_DESIGN);
+    expect(sameButPaint(d, { ...d, colour: 'sage', wear: 'clean' })).toBe(true);
+    expect(sameButPaint(d, { ...d, colour: 'sage', ship: 'talon' })).toBe(false);
   });
 
   it('goes right and left through the categories, round the ends', () => {

@@ -10,8 +10,9 @@
 
 import type { EmberKind } from './space';
 import type { OutpostChoice } from './space-outposts';
+import { DEFAULT_SHIP_LOOK, SHIP_COLOURS, SHIP_WEARS, type ShipLook } from './space-paint';
 
-export interface SpaceDesign {
+export interface SpaceDesign extends ShipLook {
   /** Your ship: the one from your Garage, or any Ember ship. */
   ship: 'garage' | EmberKind;
   /** Your wingmen: a mix of every Ember ship, or all one kind. */
@@ -55,6 +56,8 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     name: 'Your ship',
     options: [{ id: 'garage', name: 'Your Garage ship' }, ...SHIPS],
   },
+  { id: 'colour', name: 'Ship colour', options: SHIP_COLOURS },
+  { id: 'wear', name: 'Ship finish', options: SHIP_WEARS },
   { id: 'wingmen', name: 'Wingmen', options: [{ id: 'mixed', name: 'All kinds' }, ...SHIPS] },
   {
     id: 'pirates',
@@ -156,6 +159,7 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
 
 export const DEFAULT_SPACE_DESIGN: SpaceDesign = {
   ship: 'garage',
+  ...DEFAULT_SHIP_LOOK,
   wingmen: 'mixed',
   pirates: 'mixed',
   carrier: 'ring',
@@ -183,6 +187,11 @@ export function parseSpaceDesign(raw: unknown): SpaceDesign {
     }
   }
   return d;
+}
+
+/** Whether two designs differ in nothing but your ship's paint (the battle need not start over). */
+export function sameButPaint(a: SpaceDesign, b: SpaceDesign): boolean {
+  return SPACE_CATEGORIES.every((c) => c.id === 'colour' || c.id === 'wear' || a[c.id] === b[c.id]);
 }
 
 /** The variation a design has in a category (its index). */

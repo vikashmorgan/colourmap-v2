@@ -14,10 +14,12 @@
 import * as THREE from 'three';
 import { buildBody } from '@/components/drive/bodies';
 import { buildShip, glowSprite, hullMaterial, type VehicleView } from '@/components/drive/vehicles';
-import { type FrameId, fireById, hullById, type ShipParts } from '@/lib/art/drive-design';
+import { type FrameId, fireById, type ShipParts } from '@/lib/art/drive-design';
 import type { CraftKind, EmberKind } from '@/lib/art/space';
+import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
 import type { Vehicle } from '@/lib/art/vehicle';
 import { type Plume, plume, SIDE_FIRE } from './capital-ships';
+import { shipHull, wearShip } from './ship-paint';
 
 /** How a ship is flying, for the parts that move with it (the Cross's wings). */
 export interface Pose {
@@ -798,16 +800,18 @@ function bigSputnik(env: THREE.Texture | null, n: number) {
   return { group, glows: inner.glows };
 }
 
-/** One Ember ship: a racing frame in chrome with warm red fire, and its wing kit. */
+/** One Ember ship: a racing frame in its paint (chrome unless you chose another) with warm red
+ * fire, and its wing kit. */
 function emberShip(
   kind: EmberKind,
   env: THREE.Texture | null,
   parts?: Partial<ShipParts>,
+  look: ShipLook = DEFAULT_SHIP_LOOK,
 ): { group: THREE.Group; ship: VehicleView; glows: THREE.Sprite[] } {
-  const chromeHull = hullById('chrome');
+  const hull = shipHull(look.colour);
   if (kind === 'saucer') {
     // The Garage's UFO Classic (asked 2026-12-19: "the saucer, the flying UFO, as a classic one").
-    const ship = buildBody('ufo', chromeHull, fireById(EMBER_FIRE), env);
+    const ship = buildBody('ufo', hull, fireById(EMBER_FIRE), env);
     const group = new THREE.Group();
     const box = new THREE.Box3().setFromObject(ship.group);
     const c = box.getCenter(new THREE.Vector3());
@@ -817,9 +821,10 @@ function emberShip(
     inner.add(ship.group);
     inner.scale.setScalar(SAUCER_SCALE);
     group.add(inner);
+    wearShip(group, look);
     return { group, ship, glows: [] };
   }
-  const ship = buildShip(chromeHull, fireById(EMBER_FIRE), env, {
+  const ship = buildShip(hull, fireById(EMBER_FIRE), env, {
     frame: FRAME_OF[kind],
     tail: kind === 'talon' ? 'lean' : 'twin',
     glass: 'chrome',
@@ -831,14 +836,15 @@ function emberShip(
   const group = new THREE.Group();
   const inner = new THREE.Group();
   inner.add(ship.group);
-  const chrome = hullMaterial(chromeHull, env);
+  const paint = hullMaterial(hull, env);
   const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a20, metalness: 0.8, roughness: 0.4 });
-  if (kind === 'talon') inner.add(talonWings(chrome));
-  if (kind === 'bracket') inner.add(bracketWings(chrome));
-  if (kind === 'cross') inner.add(crossWings(chrome, dark));
+  if (kind === 'talon') inner.add(talonWings(paint));
+  if (kind === 'bracket') inner.add(bracketWings(paint));
+  if (kind === 'cross') inner.add(crossWings(paint, dark));
   // Centre it: the racing frames run from z = -1 to about 6 with the tail at 0.
   inner.position.set(0, -0.6, -2.4);
   group.add(inner);
+  wearShip(group, look);
   for (const l of wingLights(inner)) group.add(l);
   const glows: THREE.Sprite[] = [];
   inner.traverse((o) => {
@@ -871,6 +877,8 @@ export function buildFighter(
   parts?: Partial<ShipParts>,
   /** Which pirate paint job a gunship wears (its number in the battle). */
   livery = 0,
+  /** An Ember ship's colour and wear (yours, from the ship menu). */
+  look?: ShipLook,
 ): FighterView {
   if (kind === 'gunship' || kind === 'sputnik' || kind === 'reaver' || kind === 'bigsputnik') {
     const { group, glows, plumes } =
@@ -901,7 +909,7 @@ export function buildFighter(
       dispose: () => disposeAll(group),
     };
   }
-  const { group, ship, glows } = emberShip(kind, env, parts);
+  const { group, ship, glows } = emberShip(kind, env, parts, look);
   const lights = group.children.filter(
     (o): o is THREE.Sprite => o instanceof THREE.Sprite && o.userData.runLight,
   );

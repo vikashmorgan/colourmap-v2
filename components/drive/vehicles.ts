@@ -269,6 +269,9 @@ export function applyRim(
   m.needsUpdate = true;
 }
 
+/** The name every hull paint carries, so a finish can find it on a built ship. */
+export const HULL_MATERIAL = 'hull';
+
 export function hullMaterial(h: Hull, env: THREE.Texture | null): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(h.colour),
@@ -280,6 +283,7 @@ export function hullMaterial(h: Hull, env: THREE.Texture | null): THREE.MeshPhys
     // New chrome mirrors the most; old chrome a little less, its haze softening the reflection.
     envMapIntensity: h.id === 'chrome' ? 1.4 : h.id === 'oldChrome' ? 1.15 : 0.8,
   });
+  m.name = HULL_MATERIAL;
   if (h.pattern === 'tarnish') {
     const map = tarnishTexture();
     if (map) {

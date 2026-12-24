@@ -347,6 +347,28 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('repaints only your ship, the battle left running', () => {
+    const { scene } = make();
+    run(scene, 0.3);
+    const drawn = (scene as unknown as { scene: THREE.Scene }).scene.children;
+    const battle = scene.battle;
+    const count = drawn.length;
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, colour: 'rust', wear: 'worn' });
+    expect(scene.battle).toBe(battle);
+    expect(drawn).toHaveLength(count);
+    let worn = 0;
+    for (const o of drawn) {
+      let has = false;
+      o.traverse((m) => {
+        if (m instanceof THREE.Mesh && m.geometry.getAttribute('wearAt')) has = true;
+      });
+      if (has) worn++;
+    }
+    expect(worn).toBe(1);
+    run(scene, 0.1);
+    scene.dispose();
+  });
+
   it('shows each category while the battle waits, then goes back to the fight', () => {
     const { scene, marks } = make();
     const t0 = scene.battle.time;

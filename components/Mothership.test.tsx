@@ -17,10 +17,15 @@ class FakeScene {
   armed = false;
   acts = 0;
   disposed = false;
-  constructor(_c: HTMLCanvasElement, opts: { side: string; ship: string }) {
+  paint: unknown;
+  constructor(_c: HTMLCanvasElement, opts: { side: string; ship: string; look: unknown }) {
     this.kind = opts.ship;
+    this.paint = opts.look;
     this.side = opts.side;
     FakeScene.made.push(this);
+  }
+  setLook(look: unknown) {
+    this.paint = look;
   }
   stepShip(dir: number) {
     this.kind = dir > 0 ? 'dart' : 'saucer';
@@ -106,6 +111,20 @@ describe('Mothership', () => {
     act(() => s.onStatus(status({ launching: true, events: [{ type: 'launched' }] })));
     expect(push).toHaveBeenCalledWith('/geometry-field/space?from=hangar');
     expect(JSON.parse(localStorage.getItem('drive.space.design') ?? '{}').ship).toBe('dart');
+  });
+
+  it('paints the ship on the pod, and flies it in that paint', async () => {
+    localStorage.setItem('drive.space.design', JSON.stringify({ colour: 'sand' }));
+    const s = await mount();
+    expect(s.paint).toEqual({ colour: 'sand', wear: 'clean' });
+    act(() => s.onStatus(status({ atPod: true })));
+    fireEvent.click(screen.getByRole('button', { name: 'Worn' }));
+    expect(s.paint).toEqual({ colour: 'sand', wear: 'worn' });
+    act(() => s.onStatus(status({ launching: true, events: [{ type: 'launched' }] })));
+    expect(JSON.parse(localStorage.getItem('drive.space.design') ?? '{}')).toMatchObject({
+      colour: 'sand',
+      wear: 'worn',
+    });
   });
 
   it('switches to the pirate mothership', async () => {

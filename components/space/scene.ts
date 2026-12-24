@@ -54,6 +54,7 @@ import {
   DEFAULT_SPACE_DESIGN,
   type SpaceCategoryId,
   type SpaceDesign,
+  sameButPaint,
 } from '@/lib/art/space-design';
 import {
   BRIDGE_UP,
@@ -223,6 +224,8 @@ export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 export const HAZE_SKY = '#1e140c';
 /** The design space's turntable for ships: above the field, clear of everything. */
 export const SHOWROOM: Vec3 = [0, 420, -500];
+/** How far under the ship the turntable's camera looks on an upright screen (metres). */
+const SHOW_LIFT = 2.3;
 
 /** The camera behind and over your ship (metres), and how wide it sees in portrait or landscape. */
 export const CHASE = { back: 11, up: 3.6, ahead: 40 };
@@ -467,12 +470,31 @@ export class SpaceScene {
       v.dispose();
     }
     this.views.clear();
-    for (const c of this.battle.crafts) {
-      const garage = c.player && this.design.ship === 'garage';
-      const v = buildFighter(c.kind, this.env, garage ? this.parts : undefined, c.id);
-      this.scene.add(v.group);
-      this.views.set(c.id, v);
+    for (const c of this.battle.crafts) this.buildFighter(c);
+  }
+
+  private buildFighter(c: Craft) {
+    const garage = c.player && this.design.ship === 'garage';
+    const v = buildFighter(
+      c.kind,
+      this.env,
+      garage ? this.parts : undefined,
+      c.id,
+      c.player ? this.design : undefined,
+    );
+    this.scene.add(v.group);
+    this.views.set(c.id, v);
+  }
+
+  /** Your ship built again in the design's paint, the battle left as it is. */
+  private repaint() {
+    const you = playerOf(this.battle);
+    const old = this.views.get(you.id);
+    if (old) {
+      this.scene.remove(old.group);
+      old.dispose();
     }
+    this.buildFighter(you);
   }
 
   /** The props the design space changes: station, portal, planet, motherships, rocks, sky. */
@@ -663,9 +685,15 @@ export class SpaceScene {
     });
   }
 
-  /** Takes a new design: the props are rebuilt and the battle starts over with it. */
+  /** Takes a new design: the props are rebuilt and the battle starts over with it. New paint alone
+   * only changes your ship. */
   setDesign(d: SpaceDesign) {
+    const paintOnly = sameButPaint(d, this.design);
     this.design = d;
+    if (paintOnly) {
+      this.repaint();
+      return;
+    }
     const lockOn = this.battle.lockOn;
     this.newRound(this.place);
     setLockOn(this.battle, lockOn);
@@ -684,7 +712,7 @@ export class SpaceScene {
   /** The ships the design space shows on its turntable for a category (none for the rest). */
   showroomCrafts(cat: SpaceCategoryId): Craft[] {
     const b = this.battle;
-    if (cat === 'ship') return [playerOf(b)];
+    if (cat === 'ship' || cat === 'colour' || cat === 'wear') return [playerOf(b)];
     if (cat === 'wingmen')
       return b.crafts.filter((c) => c.side === 'ember' && !c.player).slice(0, 1);
     if (cat !== 'pirates') return [];
@@ -699,6 +727,8 @@ export class SpaceScene {
     const v = (p: Vec3) => new THREE.Vector3(...p);
     switch (cat) {
       case 'ship':
+      case 'colour':
+      case 'wear':
       case 'wingmen':
       case 'pirates':
         return { at: v(SHOWROOM), d: 0 };
@@ -745,7 +775,7 @@ export class SpaceScene {
       });
       this.camera.position
         .copy(at)
-        .addScaledVector(JUPITER_DIR, -(ships.length > 1 ? 22 : 15))
+        .addScaledVector(JUPITER_DIR, -(ships.length > 1 ? 22 : this.camera.aspect < 1 ? 19 : 15))
         .add(new THREE.Vector3(0, 3.5, 0));
     } else if (d === 0) {
       this.camera.position.set(-500, 260, EMBER_AT[2] - 450);
@@ -755,7 +785,10 @@ export class SpaceScene {
       this.camera.position.set(at.x + Math.sin(a) * d, at.y + d * 0.3, at.z + Math.cos(a) * d);
     }
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(at);
+    // Upright on a phone the menu fills the lower half: the ship turns a little above the middle.
+    if (ships.length > 0 && this.camera.aspect < 1)
+      this.camera.lookAt(at.x, at.y - SHOW_LIFT, at.z);
+    else this.camera.lookAt(at);
   }
 
   /** A fresh battle in a place, with its mission, supernova, swarm, voices and war. */
