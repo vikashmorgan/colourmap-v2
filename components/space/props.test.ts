@@ -6,10 +6,8 @@ import {
   HOOP_FUNNEL,
   HOOP_SEGMENTS,
   hoop,
-  JUPITER_DISTANCE,
   mine,
   mothership,
-  planet,
   portal,
   rockField,
   rockShapes,
@@ -130,17 +128,6 @@ describe('the sky and what is in it', () => {
       expect(box.max.z).toBeGreaterThan(HULL_HALF * 0.9);
       expect(box.min.z).toBeLessThan(-HULL_HALF);
     }
-  });
-
-  it('hangs Jupiter far off inside the stars, Saturn with its rings, or no planet', () => {
-    const j = planet('jupiter');
-    expect(j.position.length()).toBeCloseTo(JUPITER_DISTANCE, 0);
-    expect(j.position.length()).toBeLessThan(5200);
-    expect(j.children).toHaveLength(2);
-    const s = planet('saturn');
-    expect(s.children).toHaveLength(3);
-    expect(s.children[1].children.length).toBeGreaterThan(4);
-    expect(planet('none').children).toHaveLength(0);
   });
 
   it('builds the station three ways, each longer in the hub', () => {

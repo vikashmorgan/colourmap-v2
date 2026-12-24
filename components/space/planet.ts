@@ -1,0 +1,358 @@
+/**
+ * The planet behind the battle (docs/specs/drive-space.md, "Round 25"): Jupiter, or Saturn with its
+ * rings. Its clouds are painted once by the graphics chip into one picture when the scene is built;
+ * after that each frame only slides that picture along the winds and lights it.
+ */
+
+import * as THREE from 'three';
+import { SUN_DIR } from '@/components/space/props';
+import { rng } from '@/lib/art/space';
+
+/** Where Jupiter hangs in the distance (asked 2026-12-19: "Jupiter as the first planet"). */
+export const JUPITER_DIR = new THREE.Vector3(0.38, 0.16, 1).normalize();
+export const JUPITER_DISTANCE = 4300;
+export const JUPITER_RADIUS = 760;
+
+/** The cloud picture's width; it is half as tall. */
+const CLOUDS_WIDTH = 2048;
+/** How far the planet's own glow reaches, in planet radii. */
+const AIR_REACH = 1.35;
+
+/** The sun as the planet sees it: from the same side, swung toward you so most of the face is lit. */
+export const PLANET_SUN = SUN_DIR.clone().addScaledVector(JUPITER_DIR, -0.75).normalize();
+
+const PASS_VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+/**
+ * Paints the clouds: colour (square-rooted, to keep the darks smooth) and cloud height in alpha.
+ * Belts sit at chosen latitudes; noise pulled through noise bends their edges into eddies.
+ */
+const CLOUDS_FRAGMENT = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform float uSaturn;
+
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x),
+        mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x),
+        mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 5; i++) {
+    s += a * (noise(p) - 0.5);
+    p = p * 2.03 + 11.7;
+    a *= 0.5;
+  }
+  return s;
+}
+float belt(float lat, float at, float half_, float soft) {
+  return 1.0 - smoothstep(half_ - soft, half_ + soft, abs(lat - at));
+}
+/* An oval storm at (longitude, latitude): distance from its middle, 1 at its edge. */
+vec2 storm(vec2 ll, vec2 at, vec2 size) {
+  vec2 d = ll - at;
+  d.x = mod(d.x + 3.14159265, 6.2831853) - 3.14159265;
+  d.x *= cos(at.y);
+  return d / size;
+}
+
+void main() {
+  vec2 ll = vec2(vUv.x * 6.2831853, (vUv.y - 0.5) * 3.14159265);
+
+  /* The great storm winds the clouds round itself. */
+  vec2 g = storm(ll, vec2(4.93, -0.36), vec2(0.225, 0.108));
+  float gr = length(g);
+  float grip = (1.0 - uSaturn) * exp(-gr * gr * 0.42);
+  float turn = grip * 3.4;
+  vec2 gw = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * g;
+  ll += (gw - g) * vec2(0.225, 0.108) * (1.0 - uSaturn);
+
+  vec3 p = vec3(cos(ll.y) * cos(ll.x), sin(ll.y), cos(ll.y) * sin(ll.x));
+  float calm = mix(1.0, 0.22, uSaturn);
+
+  /* Long along the winds, short across them. */
+  vec3 q = p * vec3(3.2, 13.0, 3.2);
+  vec3 w = vec3(fbm(q), fbm(q + 5.2), fbm(q + 9.1));
+  vec3 w2 = vec3(fbm(q * 1.7 + w * 3.4), fbm(q * 1.7 + w * 3.4 + 3.3), fbm(q * 1.7 + 7.7));
+  float eddy = fbm(q * 2.1 + w2 * 4.2 * calm);
+  float fine = fbm(p * vec3(9.0, 62.0, 9.0) + w2 * 5.0 * calm);
+  float lat = ll.y + (w.x * 0.085 + w2.y * 0.06) * calm;
+
+  /* 0 is a pale high zone, 1 a deep dark belt. */
+  float t = 0.13;
+  t += 0.80 * belt(lat, 0.225, 0.095, 0.035);
+  t += 0.70 * belt(lat, -0.215, 0.115, 0.04);
+  t -= 0.22 * belt(lat, -0.205, 0.02, 0.02);
+  t += 0.34 * belt(lat, 0.47, 0.035, 0.03);
+  t += 0.42 * belt(lat, 0.66, 0.06, 0.05);
+  t += 0.40 * belt(lat, -0.56, 0.05, 0.04);
+  t += 0.34 * belt(lat, -0.76, 0.05, 0.05);
+  t += 0.10 * belt(lat, 0.02, 0.012, 0.014);
+  t = mix(t, 0.16 + t * 0.34, uSaturn);
+  t += (eddy * 1.25 + fine * 0.6) * mix(1.0, 0.3, uSaturn);
+
+  /* Storms: the great one, and a string of small pale ones below it. */
+  float red = 0.0;
+  if (uSaturn < 0.5) {
+    float hollow = smoothstep(1.75, 1.2, gr);
+    t = mix(t, 0.02 + eddy * 0.3, hollow * 0.8);
+    red = smoothstep(1.08, 0.86, gr);
+    for (int i = 0; i < 7; i++) {
+      float k = float(i);
+      vec2 s = storm(ll, vec2(0.5 + k * 0.86 + sin(k * 2.4) * 0.16, -0.655 + sin(k * 1.7) * 0.02),
+                     vec2(0.062, 0.04) * (0.8 + 0.35 * sin(k * 3.1)));
+      float r = length(s);
+      t = mix(t, 0.72, smoothstep(1.7, 1.1, r) * 0.6);
+      t = mix(t, -0.05, smoothstep(1.0, 0.6, r));
+    }
+  }
+
+  t = clamp(t, -0.25, 1.15);
+  vec3 cream = vec3(0.76, 0.54, 0.31);
+  vec3 ochre = vec3(0.47, 0.245, 0.10);
+  vec3 rust = vec3(0.235, 0.078, 0.028);
+  vec3 umber = vec3(0.10, 0.035, 0.018);
+  vec3 col = mix(cream, ochre, smoothstep(-0.22, 0.42, t));
+  col = mix(col, rust, smoothstep(0.40, 0.80, t));
+  col = mix(col, umber, smoothstep(0.82, 1.15, t));
+  vec3 storm_ = mix(vec3(0.42, 0.125, 0.042), vec3(0.27, 0.06, 0.022),
+                    smoothstep(-0.35, 0.4, eddy * 1.4 + 0.16 * sin(gr * 11.0)));
+  col = mix(col, storm_, red);
+
+  /* The poles go dusky and smooth. */
+  float pole = smoothstep(0.72, 1.35, abs(ll.y));
+  col = mix(col, vec3(0.20, 0.125, 0.075) * (1.0 + eddy), pole * 0.85);
+
+  gl_FragColor = vec4(sqrt(max(col, 0.0)), clamp(1.0 - t * 0.75 + red * 0.35, 0.0, 1.0));
+}`;
+
+const BODY_VERTEX = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vAt;
+void main() {
+  vUv = uv;
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  vec4 at = modelMatrix * vec4(position, 1.0);
+  vAt = at.xyz;
+  gl_Position = projectionMatrix * viewMatrix * at;
+}`;
+
+/**
+ * Three looks at the cloud picture: two to carry it along the winds without ever tearing (each
+ * drifts, fades out and starts again while the other shows) and one toward the sun for relief.
+ */
+const BODY_FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vAt;
+uniform sampler2D uClouds;
+uniform vec3 uSun;
+uniform float uTime;
+void main() {
+  vec3 n = normalize(vNormalW);
+  vec3 v = normalize(cameraPosition - vAt);
+  float sun = dot(n, uSun);
+  float facing = clamp(dot(n, v), 0.0, 1.0);
+
+  float lat = (vUv.y - 0.5) * 3.14159265;
+  float wind = cos(lat * 13.0) * cos(lat) * 0.012;
+  float a = fract(uTime / 80.0);
+  float b = fract(uTime / 80.0 + 0.5);
+  vec2 at = vec2(vUv.x - uTime * 0.00025, vUv.y);
+  vec4 ca = texture2D(uClouds, at + vec2(wind * (a - 0.5), 0.0));
+  vec4 cb = texture2D(uClouds, at + vec2(wind * (b - 0.5), 0.0));
+  vec4 c = mix(ca, cb, abs(a * 2.0 - 1.0));
+  float toSun = texture2D(uClouds, at + vec2(wind * (a - 0.5) + 0.0022, 0.0011)).a;
+  vec3 col = c.rgb * c.rgb;
+
+  /* Cloud tops catch the sun, most where it is low. */
+  float low = 1.0 - smoothstep(0.1, 0.9, sun);
+  float relief = (ca.a - toSun) * mix(0.7, 2.4, low);
+  float day = smoothstep(-0.28, 0.95, sun + relief * 0.1);
+  col *= day * clamp(1.0 + relief, 0.5, 1.6) * mix(0.42, 1.0, pow(facing, 0.55)) * 0.72;
+
+  /* Day turns to night through copper red. */
+  float dusk = smoothstep(-0.2, 0.06, sun) * (1.0 - smoothstep(0.06, 0.5, sun));
+  col *= mix(vec3(1.0), vec3(1.25, 0.72, 0.5), dusk);
+  col += c.rgb * c.rgb * vec3(0.030, 0.017, 0.011);
+
+  /* Thin lit air at the edge. */
+  float rim = pow(1.0 - facing, 3.2);
+  col += vec3(1.0, 0.50, 0.20) * rim * smoothstep(-0.25, 0.7, sun) * 0.42;
+
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const AIR_FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vAt;
+uniform vec3 uSun;
+uniform vec3 uCentre;
+uniform float uEdge;
+uniform float uReach;
+void main() {
+  vec2 d = (vUv - 0.5) * 2.0 * uReach;
+  float r = length(d);
+  float out_ = max(r - uEdge, 0.0) / (uReach - uEdge);
+  vec3 side = normalize(vAt - uCentre);
+  float lit = smoothstep(-0.45, 0.9, dot(side, uSun));
+  float glow = 0.42 * exp(-out_ * 34.0) + 0.10 * exp(-out_ * 7.0);
+  glow *= lit * (1.0 - smoothstep(0.7, 1.0, out_));
+  gl_FragColor = vec4(vec3(1.0, 0.52, 0.22) * glow, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** Saturn's rings: a few thin bands of pale dust. */
+function saturnRings(R: number): THREE.Group {
+  const rings = new THREE.Group();
+  const r = rng(41);
+  for (let k = 0; k < 7; k++) {
+    const inner = R * (1.3 + k * 0.13);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(inner, inner + R * (0.06 + r() * 0.06), 96),
+      new THREE.MeshStandardMaterial({
+        color: k % 2 ? 0xcab896 : 0xa89070,
+        transparent: true,
+        opacity: 0.35 + r() * 0.4,
+        side: THREE.DoubleSide,
+        roughness: 1,
+        envMapIntensity: 0,
+        fog: false,
+        depthWrite: false,
+      }),
+    );
+    rings.add(ring);
+  }
+  rings.rotation.x = -Math.PI / 2 + 0.42;
+  rings.rotation.y = 0.25;
+  return rings;
+}
+
+/**
+ * The planet in the distance: Jupiter, Saturn with its rings, or none. Its clouds stay blank until
+ * `paintPlanet` has painted them.
+ */
+export function planet(kind: 'jupiter' | 'saturn' | 'none' = 'jupiter'): THREE.Group {
+  const g = new THREE.Group();
+  if (kind === 'none') return g;
+  const saturn = kind === 'saturn';
+  const R = saturn ? JUPITER_RADIUS * 0.8 : JUPITER_RADIUS;
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(R, 128, 64),
+    new THREE.ShaderMaterial({
+      vertexShader: BODY_VERTEX,
+      fragmentShader: BODY_FRAGMENT,
+      uniforms: {
+        uClouds: { value: null },
+        uSun: { value: PLANET_SUN },
+        uTime: { value: 0 },
+      },
+    }),
+  );
+  body.name = 'body';
+  body.userData.saturn = saturn;
+  body.rotation.z = 0.2;
+  g.add(body);
+  g.position.copy(JUPITER_DIR).multiplyScalar(JUPITER_DISTANCE);
+
+  // The air round it: one flat card facing you. The planet rides with the camera, so it never turns.
+  const air = new THREE.Mesh(
+    new THREE.PlaneGeometry(2 * R * AIR_REACH, 2 * R * AIR_REACH),
+    new THREE.ShaderMaterial({
+      vertexShader: BODY_VERTEX,
+      fragmentShader: AIR_FRAGMENT,
+      uniforms: {
+        uSun: { value: PLANET_SUN },
+        uCentre: { value: g.position },
+        // Seen from this near, a ball's outline sits a little outside its true radius.
+        uEdge: { value: 1 / Math.sqrt(1 - (R / JUPITER_DISTANCE) ** 2) },
+        uReach: { value: AIR_REACH },
+      },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  air.name = 'air';
+  air.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), JUPITER_DIR.clone().negate());
+  g.add(air);
+
+  if (saturn) {
+    const rings = saturnRings(R);
+    rings.name = 'rings';
+    // Its bands run level with its rings.
+    body.quaternion
+      .copy(rings.quaternion)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+    g.add(rings);
+  }
+  return g;
+}
+
+function bodyOf(g: THREE.Group) {
+  return g.getObjectByName('body') as
+    | THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
+    | undefined;
+}
+
+/** Paints the planet's clouds, once, into a picture that lives as long as its material. */
+export function paintPlanet(g: THREE.Group, renderer: THREE.WebGLRenderer) {
+  const body = bodyOf(g);
+  if (!body) return;
+  const picture = new THREE.WebGLRenderTarget(CLOUDS_WIDTH, CLOUDS_WIDTH / 2, {
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    wrapS: THREE.RepeatWrapping,
+    anisotropy: 4,
+  });
+  const pass = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      vertexShader: PASS_VERTEX,
+      fragmentShader: CLOUDS_FRAGMENT,
+      uniforms: { uSaturn: { value: body.userData.saturn ? 1 : 0 } },
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  pass.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(pass);
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(picture);
+  renderer.render(scene, new THREE.Camera());
+  renderer.setRenderTarget(before);
+  pass.geometry.dispose();
+  pass.material.dispose();
+  body.material.uniforms.uClouds.value = picture.texture;
+  body.material.addEventListener('dispose', () => picture.dispose());
+}
+
+/** The planet at a time: its clouds drift along their winds and it turns, very slowly. */
+export function turnPlanet(g: THREE.Group, t: number) {
+  const body = bodyOf(g);
+  if (body) body.material.uniforms.uTime.value = t;
+}

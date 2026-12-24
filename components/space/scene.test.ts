@@ -13,6 +13,10 @@ vi.mock('three', async (importOriginal) => {
     toneMappingExposure = 1;
     setPixelRatio() {}
     setSize() {}
+    getRenderTarget() {
+      return null;
+    }
+    setRenderTarget() {}
     render() {}
     dispose() {}
   }
