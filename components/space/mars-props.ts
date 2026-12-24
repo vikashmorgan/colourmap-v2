@@ -21,6 +21,7 @@ import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
+import { marsRail } from './mars-rail';
 import { marsTowns } from './mars-towns';
 import { spindrift, stormWall } from './mars-weather';
 import { marsOasis } from './oasis';
@@ -250,6 +251,10 @@ export function marsWorld(): MarsWorldView {
   group.add(fire);
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
+  // The high railway that joins them all (lib/art/mars-rail.ts).
+  const rail = marsRail();
+  rail.group.position.y = MARS_GROUND;
+  group.add(rail.group);
   const look = new THREE.Vector3();
   return {
     group,
@@ -260,6 +265,7 @@ export function marsWorld(): MarsWorldView {
       (devils.userData.tick as (t: number) => void)(t);
       (wall.userData.tick as (t: number) => void)(t);
       city.update(t);
+      rail.update(t, camera);
     },
     haze(camera, out) {
       skyToward(camera.getWorldDirection(look), camera.position, out);

@@ -45,9 +45,10 @@ describe('the light over Mars', () => {
       const j = Math.floor(((z - z0) / (z1 - z0)) * h);
       return { shade: map[(j * w + i) * 4], glow: map[(j * w + i) * 4 + 1] };
     };
-    // Just past the foundry on the side away from the sun; and open desert.
+    // Just past the foundry on the side away from the sun; and open desert, on the
+    // sunny side of the high railway.
     expect(at(850, 140).shade).toBeGreaterThan(200);
-    expect(at(2600, -1000).shade).toBe(0);
+    expect(at(2850, -1000).shade).toBe(0);
     const d = MARS_DOMES[0];
     expect(at(d.x, d.z - d.r - 10).glow).toBeGreaterThan(150);
     expect(at(-700, -900).glow).toBe(0);

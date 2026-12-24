@@ -213,7 +213,8 @@ export function cityFeet(): [number, number, number][] {
   // A formation is one foot, however many lumps it is, level out to the edge of its sand.
   const rocks = FORMATIONS.map((f): [number, number, number] => [f.x, f.z, reachOf(f) - 85]);
   const built = marsCitySolids(0)
-    .filter((s) => s.tag !== 'bubble' && s.tag !== 'formation')
+    // The railway steps over the dunes on its piers and leaves them as they lie.
+    .filter((s) => s.tag !== 'bubble' && s.tag !== 'formation' && !s.tag.startsWith('rail'))
     .map((s) => {
       const f = footprint(s);
       return [(f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, Math.hypot(f.x1 - f.x0, f.z1 - f.z0) / 2] as [

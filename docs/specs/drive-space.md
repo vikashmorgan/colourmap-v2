@@ -1346,3 +1346,32 @@ and golden domes, "we need a few more, like in the space stations in some parts"
 - A station's body keeps still and only its ring turns, so its sunny side stays the sunny side.
 - The first station and portal shapes stay in the design space.
 - Far away each portal and station is drawn simply, so a phone can keep up.
+
+## Round 36: the high railway (built 2026-12-24)
+
+Asked 2026-12-24: "a Mars train … that goes on rails that are high up … this railroad that's up in
+Mars connecting things", with "stuff moving up, stuff moving down", and above all: "the light effects
+are the most important thing of it all. They create the atmosphere the best." The plan is data in
+`lib/art/mars-rail.ts`; the view is `components/space/mars-rail.ts`, its light
+`components/space/rail-light.ts`. (Round 35 is the deep mine's.)
+
+- **The line.** One loop of 17 km, 140 to 225 m over the sand, two tracks side by side on tall copper
+  piers with arches between them. It keeps clear of everything built on Mars, and the dunes run on
+  under it.
+- **Seven stops**: the mesa towns, the city of towers, the oasis, the dome city, the crater, the mine
+  and the cliff city. Each is a ribbed copper hall with amber glass, open along its roof, on a tower
+  with round windows. Two lit lifts ride up and down each tower. One small golden dome stands at the
+  towers' stop.
+- **Eight trains**, four each way. They slow down, wait at each stop and pull away; once round takes
+  about five minutes. Half carry people, in round-windowed cars; half carry what the mines give:
+  glowing ore in open wagons and red liquid in glass.
+- **The light runs with the trains.** The line sleeps in ember. Beads of light run on ahead of a
+  train, the edges of the deck burn amber under it, and they cool to red behind it. As it passes, the
+  same light drips down the piers, hangs under the deck as rays in the dust, slides over the sand as a
+  warm pool and falls on the copper round it. Each lamp throws a long beam, thicker in a storm, and
+  sparks fall from the wheels. Light stands over the roof of each hall and grows as a train comes in.
+- Trains follow the clock alone, so what you see and what you bump into always agree. The deck, piers,
+  halls and trains are solid; you can fly under the arches and through the halls. Pirates climb over
+  the line but do not mind the trains.
+- **Light on a phone**: the line is cut into pieces, each with a coarse copy for far away, and cars far
+  from you are drawn simply. Each kind of light is one drawing for the whole railway.
