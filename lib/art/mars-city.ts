@@ -12,6 +12,7 @@
  */
 
 import { oasisSolids } from './mars-oasis';
+import { MARS_SHIPS, marsShipSolids } from './mars-ships';
 import { marsTownSolids } from './mars-towns';
 import type { Vec3 } from './space';
 import { marsCrystalSolids } from './space-crystals';
@@ -201,8 +202,8 @@ export const MARS_STREETS = { x0: 1480, x1: 2440, z0: -760, z1: 800, step: 96, s
 
 /**
  * The city grown (asked 2026-12-22: "develop the city … that mix of like rocks and structures and
- * glass"): glass skyways high between towers, by index in MARS_TOWERS, and a red rock outcrop south
- * of the works that the city has built into.
+ * glass"): glass skyways high between towers, by index in MARS_TOWERS, and a rock house south of the
+ * works: a crag with rooms cut into it (components/space/rock-house.ts).
  */
 export const MARS_SKYWAYS: { a: number; b: number; y: number }[] = [
   { a: 1, b: 0, y: 380 },
@@ -220,7 +221,7 @@ export function skywayEnds(w: { a: number; b: number; y: number }): [Vec3, Vec3]
   ];
 }
 
-export const MARS_OUTCROP = { x: 1100, z: -900, hx: 130, hz: 90, h: 190, saucer: 56 };
+export const MARS_OUTCROP = { x: 1100, z: -900, hx: 130, hz: 90, h: 190, dome: 48 };
 
 export const MARS_BRIDGES: MarsBridge[] = [
   // A viaduct from the works out to the towers: fly under it, or over.
@@ -479,12 +480,13 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   });
   out.push({
     kind: 'ball',
-    pos: [o.x, ground + o.h + 46, o.z],
-    r: o.saucer,
-    tag: 'outcrop-saucer',
+    pos: [o.x, ground + o.h * 0.93, o.z],
+    r: o.dome,
+    tag: 'outcrop-dome',
   });
   out.push(...marsTownSolids(ground));
   out.push(...marsCrystalSolids(ground));
+  for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
   out.push(...oasisSolids(ground));
   return out;
 }

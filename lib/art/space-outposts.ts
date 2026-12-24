@@ -152,7 +152,7 @@ const PLANS: OutpostPlan[] = [
     turn: 0.5,
     reach: 180,
     balls: [
-      ...[-124, -96, -68, -40, -12, 16, 44, 72, 96].map((x): [number, number, number, number] => [
+      ...[-134, -96, -68, -40, -12, 16, 44, 72, 96].map((x): [number, number, number, number] => [
         x,
         0,
         0,

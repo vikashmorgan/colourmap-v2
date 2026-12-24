@@ -126,7 +126,7 @@ describe('the sky and what is in it', () => {
     const colour = (g: THREE.Group) =>
       ((g.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHex();
     expect(colour(mothership('ember', null, 'rusted'))).not.toBe(
-      colour(mothership('ember', null, 'steel')),
+      colour(mothership('ember', null, 'copper')),
     );
   });
 
