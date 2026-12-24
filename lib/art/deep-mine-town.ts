@@ -188,7 +188,8 @@ export const RIM_RAMS: [number, number][] = [
   [1.82, 1.2],
   [3.12, 1.35],
   [5.27, 1.2],
-  [5.88, 1.35],
+  // Between a pier of the high railway and its stop tower.
+  [5.866, 1.35],
 ];
 /** The rows of gears hung on the pit's walls: angle, turn of the road, the gears' radii. */
 export const GEARS: [number, number, number[]][] = [
