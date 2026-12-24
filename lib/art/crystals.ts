@@ -25,6 +25,8 @@ export const CRYSTAL_SHAPES = [
   'sprig',
   'raft',
   'gateway',
+  'meteor',
+  'boulder',
 ] as const;
 export type CrystalShape = (typeof CRYSTAL_SHAPES)[number];
 
@@ -102,6 +104,29 @@ function prism(
     if (both) tip(low, -1);
   }
   if (!both) out.push([0, -1, 0, -low]);
+  return out;
+}
+
+/**
+ * One great crystal, grown the way cathedral quartz does: a core, and round it steps of the same
+ * crystal, all pointing one way, ending at different heights. `wide` is how broad, `long` half its
+ * length, both with the steps on. The core comes first.
+ */
+function cathedral(rnd: () => number, wide: number, long: number, steps: number): Shard[] {
+  const core = { r: wide * 0.62, low: -long * 0.94, high: long, slope: 0.55, both: true };
+  const out = [prism(rnd, core)];
+  for (let i = 0; i < steps; i++) {
+    const a = i * 2.39996 + rnd() * 0.4;
+    const u = (i + 0.5) / steps;
+    const r = wide * (0.44 - 0.26 * u) * (0.8 + 0.4 * rnd());
+    const far = wide * (0.5 + 0.34 * u);
+    // The further out, the shorter; each sits a little up or down the core.
+    const half = long * (0.8 - 0.5 * u) * (0.75 + 0.4 * rnd());
+    const y = (rnd() - 0.5) * 1.5 * (long * 0.92 - half);
+    const step = prism(rnd, { r, low: -half, high: half, slope: 0.55, both: true });
+    const at: Vec = [far * Math.cos(a), y, far * Math.sin(a)];
+    out.push(place(step, at, [(rnd() - 0.5) * 0.07, 1, (rnd() - 0.5) * 0.07], Math.PI / 2));
+  }
   return out;
 }
 
@@ -283,6 +308,10 @@ export function crystalShards(shape: CrystalShape): Shard[] {
       }
       return out;
     }
+    case 'meteor':
+      return cathedral(rnd, 0.52, 1.12, 20);
+    case 'boulder':
+      return cathedral(rnd, 0.82, 0.92, 26);
     case 'gateway': {
       // Dark cubes standing in a ring, wide enough to fly through.
       const out: Shard[] = [];
@@ -416,7 +445,14 @@ export const CRYSTAL_LOOKS: CrystalLook[] = [
   look('sulfur', 'Sulfur yellow', 'clear', '#d08a18', '#fbdc6c', { milk: 0.5 }),
   look('deep', 'Deep blue', 'clear', '#1c4690', '#88bee0', { milk: 0.35 }),
   look('amber', 'Mars amber', 'clear', '#b83c0c', '#fcb450', { milk: 0.25 }),
+  look('copper-stone', 'Clear copper', 'clear', '#a03a10', '#f09c56', { milk: 0.2 }),
   look('smoke', 'Clear with a rust root', 'clear', '#a8552c', '#f4ece0', { milk: 0.2, crust: 0.2 }),
+
+  // Whole crystals as big as a station: deep colour.
+  look('whole-gold', 'Whole gold', 'clear', '#a85208', '#ffc438', { milk: 0.3 }),
+  look('whole-red', 'Whole red', 'clear', '#6e1408', '#e8683a', { milk: 0.3 }),
+  look('whole-amber', 'Whole amber', 'clear', '#8c2e08', '#f09a40', { milk: 0.3 }),
+  look('whole-blue', 'Whole blue', 'clear', '#10285c', '#6ea4d8', { milk: 0.3 }),
 
   look('glow-green', 'Green glow', 'glow', '#1f8a5c', '#a8e6a0', { glow: '#2fe06a', power: 1 }),
   look('glow-gold', 'Warm yellow glow', 'glow', '#c87410', '#fcd870', {

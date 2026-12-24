@@ -19,6 +19,7 @@ import {
   crystalAxes,
   zoneCrystals,
 } from '@/lib/art/space-crystals';
+import { CRYSTAL_METEORS } from '@/lib/art/space-meteors';
 import { rockShape, rockSkin } from './copper';
 import { crystalGeometry, crystalSkin, stepCrystals } from './crystals';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
@@ -153,9 +154,9 @@ export function crystalField(spots: CrystalSpot[], o: CrystalFieldOptions = {}):
 function footstones(
   spots: CrystalSpot[],
 ): THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material> | null {
-  const big = spots.filter((s) => s.size > 38 && CRYSTAL_FOOT[s.shape] !== undefined);
+  const big = spots.filter((s) => s.size > 38 && s.shape === 'spray');
   if (!big.length) return null;
-  const { geo } = rockShape({ r: 1, seed: 37, shape: [1.2, 0.8, 1] }, 2);
+  const { geo } = rockShape({ r: 1, seed: 37, shape: [1.2, 0.8, 1] }, 3);
   // Open light, with the crystals' own warmth left to the pool on the sand.
   const n = geo.attributes.position.count;
   const bake = new Float32Array(n * 4);
@@ -172,11 +173,13 @@ function footstones(
     for (let i = 0; i < EACH; i++) {
       const u = (Math.sin(k * 12.9 + i * 78.2) * 43758.5 + 1e5) % 1;
       const a = ((i + u) / EACH) * Math.PI * 2;
-      const wide = s.size * (s.shape === 'octahedra' ? 0.62 : 0.46) * (0.85 + 0.4 * u);
+      const wide = s.size * 0.46 * (0.85 + 0.4 * u);
       const y = s.at[1] - (CRYSTAL_FOOT[s.shape] ?? 0) * s.size;
-      o.position.set(s.at[0] + Math.cos(a) * wide, y, s.at[2] + Math.sin(a) * wide);
+      // Small, and more than half under the sand.
+      const r = s.size * (0.035 + 0.055 * ((u * 7) % 1));
+      o.position.set(s.at[0] + Math.cos(a) * wide, y - r * 0.4, s.at[2] + Math.sin(a) * wide);
       o.rotation.set(u * 5, a * 3, u * 9);
-      o.scale.setScalar(s.size * (0.09 + 0.13 * ((u * 7) % 1)));
+      o.scale.setScalar(r);
       o.updateMatrix();
       m.setMatrixAt(k * EACH + i, o.matrix);
     }
@@ -338,14 +341,8 @@ export function sprout(
   return out;
 }
 
-/** Drifting rocks this big carry crystals (m), and their colours, one after the other. */
+/** Drifting rocks this big carry crystals (m). */
 const CRYSTAL_ROCK = 45;
-const ROCK_LOOKS: { looks: string[]; shape: CrystalShape }[] = [
-  { looks: ['glow-gold', 'glow-gold', 'sand'], shape: 'spray' },
-  { looks: ['amber', 'amber', 'rust'], shape: 'spray' },
-  { looks: ['glow-ember', 'rust', 'amber'], shape: 'octahedra' },
-  { looks: ['sand', 'glow-gold', 'sand'], shape: 'spray' },
-];
 
 export interface RockCrystals {
   group: THREE.Group;
@@ -367,13 +364,12 @@ export function rockCrystals(
   let n = 0;
   rocks.forEach((r, i) => {
     if (r.r < CRYSTAL_ROCK) return;
-    const kind = ROCK_LOOKS[n % ROCK_LOOKS.length];
     const a = n * 2.4;
     const spots = sprout(
       new THREE.Mesh(shapeFor(r)),
       new THREE.Vector3(),
       new THREE.Vector3(Math.cos(a), 0.7, Math.sin(a)),
-      { size: size * 0.62, seed: 7 + n * 13, ...kind },
+      { size: size * 0.62, looks: ['copper-stone'], seed: 7 + n * 13 },
     );
     const f = crystalField(spots, { sun });
     f.group.matrixAutoUpdate = false;
@@ -394,6 +390,30 @@ export function rockCrystals(
     },
     dispose() {
       for (const f of fields.values()) f.dispose();
+    },
+  };
+}
+
+/** The crystal meteorites, each turning slowly about its own long axis. */
+export function crystalMeteors(sun: THREE.Vector3): CrystalField {
+  const group = new THREE.Group();
+  const all = CRYSTAL_METEORS.map((m) => {
+    const f = crystalField([{ ...m, at: [0, 0, 0], up: [0, 1, 0], spin: 0 }], { sun });
+    f.group.matrixAutoUpdate = false;
+    group.add(f.group);
+    return { m, f };
+  });
+  return {
+    group,
+    update(t, camera) {
+      for (const { m, f } of all) {
+        f.group.matrix.copy(spotMatrix({ ...m, size: 1, spin: m.spin + t * m.turn }));
+        f.group.matrixWorldNeedsUpdate = true;
+        f.update(t, camera);
+      }
+    },
+    dispose() {
+      for (const { f } of all) f.dispose();
     },
   };
 }

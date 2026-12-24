@@ -81,6 +81,7 @@ import {
   moveGoal,
   pickMove,
 } from './space-dogfight';
+import { clearOfMeteors, meteorSolids } from './space-meteors';
 import { clearOfOutposts, type OutpostChoice, outpostSolids } from './space-outposts';
 import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
@@ -297,6 +298,8 @@ export interface Battle {
   rocks: Rock[];
   /** The outposts' solid balls (space only). */
   outposts: Rock[];
+  /** The crystal meteorites' solid balls (space only). */
+  crystals: Rock[];
   motherships: [Mothership, Mothership];
   time: number;
   /** Pirates you downed yourself. */
@@ -947,6 +950,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
       .filter(
         (r) =>
           clearOfOutposts(s.mines, r.pos, r.r) &&
+          clearOfMeteors(r.pos, r.r) &&
           dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
           dist(r.pos, GATE_SPACE.pos) > r.r + 110 &&
           dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
@@ -955,6 +959,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
       )
       .slice(0, ROCK_COUNTS[s.rocks]),
     outposts: s.place === 'mars' ? [] : outpostSolids(s.mines),
+    crystals: s.place === 'mars' ? [] : meteorSolids(),
     motherships: [ember, raider],
     time: 0,
     kills: 0,
@@ -1119,6 +1124,7 @@ export function flyToward(c: Craft, p: Vec3, dt: number, rate = 1.1) {
 export function* solidsOf(b: Battle): Generator<Rock> {
   yield* b.rocks;
   yield* b.outposts;
+  yield* b.crystals;
   yield* b.dishes;
 }
 

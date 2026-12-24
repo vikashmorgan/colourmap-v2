@@ -1,11 +1,12 @@
 /**
  * Where crystals grow in the space game (docs/specs/drive-space.md, "Round 26: the crystals"): the
- * places on Mars, colour by colour, and which of them you can fly into. Asked 2026-12-24: "in some
- * areas you get those more yellow crystals, in others there's more red … explosions of crystals …
- * the dark cubes … float above the sky in Mars". Plain data; components/space/crystal-land.ts draws it.
+ * places on Mars, and which of them you can fly into. Asked 2026-12-24: only the
+ * copper ones belong on Mars and on rocks; the other colours only as whole meteorites, "entire
+ * meteorites of one crystal. Big" (space-meteors.ts). Plain data; components/space/crystal-land.ts
+ * draws it.
  */
 
-import { type CrystalShape, crystalShards, faceCorners } from './crystals';
+import { type CrystalShape, crystalShards, faceCorners, type Shard } from './crystals';
 import type { MarsSolid } from './mars-city';
 import type { Vec3 } from './space';
 
@@ -34,6 +35,8 @@ function chance(seed: number): () => number {
 export const CRYSTAL_FOOT: Partial<Record<CrystalShape, number>> = {
   octahedra: 0.34,
   spray: -0.02,
+  // The fallen meteorite, a third of it under the sand.
+  meteor: 0.33,
   sprig: -0.02,
 };
 
@@ -147,149 +150,50 @@ function round(
   return angles.map((a, i) => ({ ...make(i), x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }));
 }
 
-/** The red field: pyramids and amber on the ground, the dark cubes above it. */
-export const CUBE_FIELD = { x: -3400, z: 700, r: 600 };
+/** The field in the west: the fallen meteorite, copper round it. */
+export const FALLEN_AT = { x: -3400, z: 700 };
 
-export type CrystalZone = 'lake' | 'crater' | 'cliffs' | 'mesas' | 'field' | 'ship' | 'oasis';
+export type CrystalZone = 'crater' | 'cliffs' | 'field';
+
+/** Copper on the ground, one colour everywhere, close to the rock it grew from. */
+const copper = (size: number, seed: number, more: Partial<Colony> = {}) => ({
+  size,
+  spread: size * 0.95,
+  seed,
+  shape: 'spray' as const,
+  look: 'copper-stone',
+  round: ['copper-stone'],
+  ...more,
+});
 
 const COLONIES: Record<CrystalZone, Colony[]> = {
-  // Warm yellow round the domes' sulfur lake.
-  lake: round(-620, 1150, 285, [1.2, 2.3, 3.5, 4.4, 5.35], (i) => ({
-    size: [104, 62, 84, 54, 72][i],
-    spread: 92,
-    seed: 11 + i,
-    shape: 'spray',
-    look: 'glow-gold',
-    round: ['glow-gold', 'sulfur', 'sand'],
-  })),
-  // Yellow at the crater's rim, turning amber on the side toward the cliffs.
-  crater: round(-1550, 1800, 770, [0.25, 1.1, 1.95, 2.8, 3.5, 4.3], (i) => ({
-    size: [92, 66, 104, 78, 96, 70][i],
-    spread: 100,
-    seed: 31 + i,
-    shape: 'spray',
-    look: i < 3 ? 'glow-gold' : 'amber',
-    round: i < 3 ? ['glow-gold', 'sand', 'amber'] : ['amber', 'glow-ember', 'rust'],
-  })),
-  // Amber along the foot of the cliffs, with a few red pyramids.
-  cliffs: [-1880, -1660, -1430, -1190, -640, -470].map((z, i) => ({
+  crater: round(-1550, 1800, 740, [0.3, 1.9, 2.8, 4.2], (i) => copper([84, 62, 92, 70][i], 31 + i)),
+  cliffs: [-1880, -1430, -1190, -640].map((z, i) => ({
+    ...copper([92, 66, 80, 96][i], 51 + i),
     x: -2345 + (i % 2) * 24,
     z,
-    size: [92, 58, 80, 62, 66, 96][i],
-    spread: 74,
-    seed: 51 + i,
-    shape: i % 3 === 1 ? ('octahedra' as const) : ('spray' as const),
-    look: i % 3 === 1 ? 'rust' : 'amber',
-    round: ['amber', 'amber', 'rust'],
   })),
-  // Ember pyramids among the mesas.
-  mesas: (
-    [
-      [1720, -1420, 62],
-      [2420, -2000, 74],
-      [1560, -2620, 56],
-      [2760, -2300, 48],
-      [1960, -2860, 44],
-    ] as const
-  ).map(([x, z, size], i) => ({
-    x,
-    z,
-    size,
-    spread: 90,
-    seed: 71 + i,
-    shape: 'octahedra',
-    look: 'glow-ember',
-    round: ['glow-ember', 'amber', 'rust'],
-  })),
-  // The red field: great rust pyramids, amber bursts between them.
-  field: [
-    ...round(CUBE_FIELD.x, CUBE_FIELD.z, 330, [0.3, 1.5, 2.7, 3.9, 5.1], (i) => ({
-      size: [104, 72, 92, 66, 84][i],
-      spread: 150,
-      seed: 91 + i,
-      shape: 'octahedra' as const,
-      look: 'rust',
-      round: ['rust', 'amber', 'amber'],
-      small: 14,
-    })),
-    ...round(CUBE_FIELD.x, CUBE_FIELD.z, 150, [0.9, 3.0, 5.0], (i) => ({
-      size: [96, 74, 86][i],
-      spread: 90,
-      seed: 101 + i,
-      shape: 'spray' as const,
-      look: i ? 'amber' : 'glow-ember',
-      round: ['amber', 'rust'],
-    })),
-  ],
-  // Sand gold, small and scattered, round the landed ship.
-  ship: round(1060, 1120, 470, [1.35, 2.1, 2.85, 3.5], (i) => ({
-    size: [40, 28, 46, 33][i],
-    spread: 70,
-    seed: 121 + i,
-    shape: 'spray',
-    look: 'sand',
-    round: ['sand', 'sand', 'glow-gold'],
-    small: 9,
-  })),
-  // The rare one: deep blue pyramids by the oasis.
-  oasis: [
-    {
-      x: 1900,
-      z: 2850,
-      size: 52,
-      spread: 62,
-      seed: 141,
-      shape: 'octahedra',
-      look: 'deep',
-      round: ['deep', 'teal'],
-      mid: 4,
-      small: 8,
-    },
-  ],
+  field: round(FALLEN_AT.x, FALLEN_AT.z, 210, [0.4, 2.3, 3.6, 5.2], (i) =>
+    copper([62, 48, 70, 42][i], 91 + i),
+  ),
 };
 
-const cube = (
-  shape: CrystalShape,
-  x: number,
-  y: number,
-  z: number,
-  size: number,
-  spin: number,
-  up: Vec3 = [0, 1, 0],
-): CrystalSpot => ({ shape, look: 'ember', at: [x, y, z], size, up, spin });
-
-/** The dark cubes over the red field: rafts like small cities, two gateways to fly through, and
- * loose ones that thin out toward the cliffs. */
-export const FLOATING_CUBES: CrystalSpot[] = (() => {
-  const { x, z } = CUBE_FIELD;
-  const out = [
-    cube('raft', x - 60, 300, z - 40, 190, 0.4, [0.05, 1, 0.03]),
-    cube('raft', x + 330, 215, z + 260, 110, 1.3, [-0.06, 1, 0.05]),
-    cube('raft', x - 330, 430, z + 250, 120, 2.2, [0.04, 1, -0.08]),
-    cube('gateway', x + 300, 210, z - 170, 150, 1.05),
-    cube('gateway', x - 220, 190, z - 380, 125, 0.5),
-    cube('cubes', x + 60, 470, z + 190, 74, 0.8, [0.3, 1, 0.1]),
-  ];
-  const r = chance(161);
-  for (let i = 0; i < 16; i++) {
-    // Out from the field toward the cliffs' south end, smaller and higher as they go.
-    const u = (i + r()) / 16;
-    const px = x + 380 + u * 560 + (r() - 0.5) * 240;
-    const pz = z - 120 - u * 760 + (r() - 0.5) * 260;
-    const lean: Vec3 = [(r() - 0.5) * 0.7, 1, (r() - 0.5) * 0.7];
-    out.push(
-      cube('cubes', px, 230 + u * 300 + r() * 120, pz, 44 * (1 - 0.72 * u) + 6, r() * 6, lean),
-    );
-  }
-  return out;
-})();
+/** The one that fell: a whole crystal standing out of the sand where it struck. */
+export const FALLEN: CrystalSpot = {
+  shape: 'meteor',
+  look: 'whole-amber',
+  at: [FALLEN_AT.x, 0.33 * 250, FALLEN_AT.z],
+  size: 250,
+  up: [0.42, 1, -0.24],
+  spin: 0.7,
+};
 
 /** Every crystal of a zone, its heights over the floor. */
 export function zoneCrystals(zone: CrystalZone): CrystalSpot[] {
   const ground = COLONIES[zone]
     .flatMap(colony)
     .filter((s) => crystalMayStand(s.at[0], s.at[2], s.size * 0.45));
-  return zone === 'field' ? [...ground, ...FLOATING_CUBES] : ground;
+  return zone === 'field' ? [FALLEN, ...ground] : ground;
 }
 
 export const CRYSTAL_ZONES = Object.keys(COLONIES) as CrystalZone[];
@@ -298,6 +202,16 @@ export const CRYSTAL_ZONES = Object.keys(COLONIES) as CrystalZone[];
 
 /** Crystals smaller than this are too slight to stop a ship (m). */
 const SOLID_FROM = 30;
+
+/** Balls strung up a long crystal's own axis, each as wide as the crystal is there. */
+function alongAxis(shard: Shard): [Vec3, number][] {
+  const out: [Vec3, number][] = [];
+  for (let y = -0.8; y <= 0.81; y += 0.2) {
+    const r = Math.min(...shard.map((f) => f[3] - f[1] * y));
+    if (r > 0.12) out.push([[0, y, 0], r * 1.45]);
+  }
+  return out;
+}
 
 /** A shape's solid balls, at size 1: each shard big enough to matter, filled by one ball. */
 const BALLS = new Map<CrystalShape, [Vec3, number][]>();
@@ -310,16 +224,20 @@ function balls(shape: CrystalShape): [Vec3, number][] {
           [[0, 0.22, 0], 0.36],
           [[0, 0.62, 0], 0.2],
         ]
-      : crystalShards(shape).flatMap((shard) => {
-          const all = faceCorners(shard).flat();
-          const mid = [0, 1, 2].map((k) => all.reduce((t, p) => t + p[k], 0) / all.length) as Vec3;
-          const inner = Math.min(
-            ...shard.map((f) => f[3] - f[0] * mid[0] - f[1] * mid[1] - f[2] * mid[2]),
-          );
-          return inner > (shape === 'octahedra' ? 0.25 : 0.11)
-            ? [[mid, inner * 1.2] as [Vec3, number]]
-            : [];
-        });
+      : shape === 'meteor' || shape === 'boulder'
+        ? alongAxis(crystalShards(shape)[0])
+        : crystalShards(shape).flatMap((shard) => {
+            const all = faceCorners(shard).flat();
+            const mid = [0, 1, 2].map(
+              (k) => all.reduce((t, p) => t + p[k], 0) / all.length,
+            ) as Vec3;
+            const inner = Math.min(
+              ...shard.map((f) => f[3] - f[0] * mid[0] - f[1] * mid[1] - f[2] * mid[2]),
+            );
+            return inner > (shape === 'octahedra' ? 0.25 : 0.11)
+              ? [[mid, inner * 1.2] as [Vec3, number]]
+              : [];
+          });
   BALLS.set(shape, out);
   return out;
 }

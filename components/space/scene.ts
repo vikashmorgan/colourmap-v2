@@ -83,6 +83,7 @@ import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/spac
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
+import { crystalMeteors } from './crystal-land';
 import { Blasts, Debris, Smoke, Streaks, Trails } from './effects';
 import {
   Arcs,
@@ -286,6 +287,8 @@ export class SpaceScene {
   private rocks!: RockField;
   /** The copper mining stations on their asteroids: built once, shown by choice. */
   private outposts: OutpostsView = outposts();
+  /** The great whole crystals drifting in space. */
+  private meteors = crystalMeteors(SUN_DIR);
   private sats: THREE.Group[] = [];
   /** The far sky (stars, sun, haze) rides with the camera, so the bigger field never reaches it. */
   private sky: { o: THREE.Object3D; at: THREE.Vector3 }[] = [];
@@ -456,7 +459,7 @@ export class SpaceScene {
     this.repairGlow.position.set(...REPAIR_AT);
     this.scene.add(this.repairGlow);
 
-    this.scene.add(this.tunnel.group, this.swarmPic.group, this.outposts.group);
+    this.scene.add(this.tunnel.group, this.swarmPic.group, this.outposts.group, this.meteors.group);
     this.buildFighters();
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -626,6 +629,7 @@ export class SpaceScene {
     this.planet.visible = !onMars;
     this.rocks.group.visible = !onMars;
     this.outposts.group.visible = !onMars;
+    this.meteors.group.visible = !onMars;
     // Mars: a low gold sun behind the city, the shadows filled by a dusty sky. Space: a hard sun.
     const L = MARS_SUNLIGHT;
     if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
@@ -1074,6 +1078,7 @@ export class SpaceScene {
     if (halo) (halo.material as THREE.SpriteMaterial).opacity = open ? 0.8 : 0.2;
     this.rocks.update(this.t, this.camera);
     this.outposts.update(this.t, this.camera);
+    this.meteors.update(this.t, this.camera);
     for (const s of this.sats) {
       s.rotation.y += dt * 0.05;
       for (const c of s.children) {

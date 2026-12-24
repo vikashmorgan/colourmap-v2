@@ -2,7 +2,15 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeRocks } from '@/lib/art/space';
 import { CRYSTAL_ZONES, type CrystalSpot, zoneCrystals } from '@/lib/art/space-crystals';
-import { crystalField, marsCrystals, rockCrystals, spotMatrix, sprout } from './crystal-land';
+import { CRYSTAL_METEORS } from '@/lib/art/space-meteors';
+import {
+  crystalField,
+  crystalMeteors,
+  marsCrystals,
+  rockCrystals,
+  spotMatrix,
+  sprout,
+} from './crystal-land';
 
 const spot = (o: Partial<CrystalSpot> = {}): CrystalSpot => ({
   shape: 'spray',
@@ -103,5 +111,25 @@ describe('crystals in the land', () => {
     );
     gems.update(1, eyeAt(0, 0, 0));
     gems.dispose();
+  });
+
+  it('draws each meteorite in its place and turns it slowly about its long axis', () => {
+    const v = crystalMeteors(new THREE.Vector3(1, 0, 0));
+    const at = (t: number) => {
+      v.update(t, eyeAt(0, 0, 0));
+      return v.group.children.map((c) => c.matrix.clone());
+    };
+    const before = at(0);
+    const after = at(60);
+    expect(before).toHaveLength(CRYSTAL_METEORS.length);
+    CRYSTAL_METEORS.forEach((m, i) => {
+      expect(new THREE.Vector3().setFromMatrixPosition(before[i]).toArray()).toEqual(m.at);
+      const [x0, up0] = [0, 1].map((k) => new THREE.Vector3().setFromMatrixColumn(before[i], k));
+      const [x1, up1] = [0, 1].map((k) => new THREE.Vector3().setFromMatrixColumn(after[i], k));
+      expect(up1.distanceTo(up0)).toBeLessThan(1e-6);
+      expect(x1.angleTo(x0)).toBeGreaterThan(0.3);
+      expect(x1.angleTo(x0)).toBeLessThan(0.9);
+    });
+    v.dispose();
   });
 });

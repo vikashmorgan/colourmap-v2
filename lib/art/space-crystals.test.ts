@@ -5,11 +5,10 @@ import type { Vec3 } from './space';
 import {
   CRYSTAL_CLEAR,
   CRYSTAL_ZONES,
-  CUBE_FIELD,
   colony,
   crystalMayStand,
   crystalSolids,
-  FLOATING_CUBES,
+  FALLEN,
   marsCrystalSolids,
   zoneCrystals,
 } from './space-crystals';
@@ -46,8 +45,7 @@ describe('the crystals over Mars', () => {
     expect(crystalMayStand(-3400, 700, 60)).toBe(true);
     for (const zone of CRYSTAL_ZONES)
       for (const s of zoneCrystals(zone))
-        if (s.look !== 'ember')
-          expect(crystalMayStand(s.at[0], s.at[2], s.size * 0.4), `${zone} ${s.at}`).toBe(true);
+        expect(crystalMayStand(s.at[0], s.at[2], s.size * 0.4), `${zone} ${s.at}`).toBe(true);
   });
 
   it.each(CRYSTAL_ZONES)('%s has crystals in known colours, none inside a building', (zone) => {
@@ -61,38 +59,21 @@ describe('the crystals over Mars', () => {
     }
   });
 
-  it('gives each area its own colour', () => {
-    const most = (zone: (typeof CRYSTAL_ZONES)[number]) => {
-      const big = zoneCrystals(zone).filter((s) => s.size > 20 && s.look !== 'ember');
-      const n = new Map<string, number>();
-      for (const s of big) n.set(s.look, (n.get(s.look) ?? 0) + s.size);
-      return [...n].sort((a, b) => b[1] - a[1])[0][0];
-    };
-    expect(['glow-gold', 'sulfur']).toContain(most('lake'));
-    expect(most('cliffs')).toBe('amber');
-    expect(['glow-ember', 'amber']).toContain(most('mesas'));
-    expect(most('ship')).toBe('sand');
-    expect(most('oasis')).toBe('deep');
-  });
-
-  it('floats the dark cubes well over the sand, solid, with gateways open in the middle', () => {
-    const solids = crystalSolids(FLOATING_CUBES, 0);
-    expect(solids.length).toBeGreaterThan(40);
-    for (const s of FLOATING_CUBES) {
-      expect(s.at[1] - s.size).toBeGreaterThan(40);
-      if (s.shape !== 'gateway') continue;
-      // A ship fits through the opening.
-      expect(solids.some((o) => insideSolid(o, s.at, 25))).toBe(false);
-    }
-    expect(
-      FLOATING_CUBES.some((s) => Math.hypot(s.at[0] - CUBE_FIELD.x, s.at[2] - CUBE_FIELD.z) > 700),
-    ).toBe(true);
+  it('grows only copper on Mars, and one fallen meteorite of another colour', () => {
+    const all = CRYSTAL_ZONES.flatMap(zoneCrystals);
+    expect(all.filter((s) => s.look !== 'copper-stone')).toEqual([FALLEN]);
+    // As tall as a tower, its foot under the sand, and nothing grown through it.
+    expect(FALLEN.size).toBeGreaterThan(200);
+    expect(FALLEN.at[1]).toBeLessThan(FALLEN.size);
+    for (const s of all)
+      if (s !== FALLEN)
+        expect(Math.hypot(s.at[0] - FALLEN.at[0], s.at[2] - FALLEN.at[2])).toBeGreaterThan(110);
   });
 
   it('stops ships at the big crystals only, and not too many of them', () => {
     const solids = marsCrystalSolids(-320);
-    expect(solids.length).toBeGreaterThan(100);
-    expect(solids.length).toBeLessThan(450);
+    expect(solids.length).toBeGreaterThan(20);
+    expect(solids.length).toBeLessThan(200);
     expect(solids.every((s) => s.kind === 'ball' && s.r >= 9)).toBe(true);
     const [small] = colony({
       x: 0,

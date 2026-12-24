@@ -229,6 +229,10 @@ void main(){
   float fc = max(0.0, -dot(n, rd)); vec3 far1 = space(reflect(rd, n), uRough + 0.15);
   float deep = uCount > 3 ? mix(0.5, 1.0, smoothstep(0.1, 0.55, length(p))) : 1.0;
   float day = max(0.0, dot(vTurn * n, uSun));
+#ifndef AIR
+  // In space there is no lit sky to fill it, so a clear one stays as dark as it is up close.
+  if (uClear > 0.5) day *= 0.3;
+#endif
   float facet = 0.62 + 0.38 * dot(vTurn * n, normalize(vec3(uSun.x, 0.8, uSun.z))) + 0.12 * sin(float(vOwn.y) * 4.0 + float(s));
   vec3 fcol;
   if (uClear > 0.5) fcol = tone(p) * (0.75 * space(refract(rd, n, 0.62), 0.4) + 0.10 + 0.28 * day) * deep + far1 * (0.055 + 0.945 * fres(fc)) + tone(p) * tone(p) * (0.1 + 0.4 * day) + uGlow * uPower * (0.12 + 0.5 * heart(p, s)) * facet;
