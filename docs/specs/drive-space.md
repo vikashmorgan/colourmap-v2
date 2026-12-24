@@ -259,8 +259,8 @@ device (`drive.space.design`).
 | Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
 | Pirate mothership | Skull dreadnought, Classic | the pirate mothership from afar |
 | Hull finish | Copper, Dark bronze, Rusted (both motherships' finish; round 24) | the pirate mothership |
-| Space station | Six-sided wheel, Needle, Two shells (Round 29), Round ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
-| Portal | Each its own (Round 29), Round ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
+| Space station | Six-sided wheel, Needle, Two shells (Round 34), Round ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
+| Portal | Each its own (Round 34), Round ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
 | Planet | Jupiter, Saturn (with rings), None | the whole scene from behind your carrier |
 | Asteroids | Field (150), Dense (260), Sparse (70) | circling the biggest rock |
 | Sky | Night, Warm haze (sepia sky, thicker fog) | the whole scene |
@@ -1139,7 +1139,68 @@ crystal. Big".
   those on drifting rocks, are not.
 - None stands in a flight lane, a lake, a building or the ground kept for the desert race.
 
-## Round 29: rings with corners, and stations of their own
+## Round 28: the works along the track (built 2026-12-24)
+
+Asked 2026-12-24, for the wide Mars track: "play with those crystals, with the crystals and with the
+factories, as some factories pump stuff, and with the lakes, like a whole ecosystem that's coherent
+and graphically beautiful. And definitely using pipelines as an element, a graphical element,
+pipelines, but also tubes and cables".
+
+- **One story you can follow while racing**: pumps nod on the shore of the race lake and draw from
+  it, a tank gathers it, and a double pipeline carries it beside the track to the factories.
+- **The pipeline** lies on low stands about 97 m from the middle of the track. In three places it
+  climbs and crosses over the track on a lattice bridge, 40 m up: you race under it.
+- **Slow pulses of light** run along the pipes, away from the lake, all in one beat.
+- **Three factories** beside the line: a long hall with lit windows, tanks, a dome, tubes over the
+  roof, two stacks that breathe slow smoke, and a nodding pump on each side.
+- **Cables** hang between a row of pylons after the first jump.
+- **The last of it leaves to the east** as one wide tube, up to the edge of the plain.
+- **Copper crystals, one colour only.** Seen on Mars in many colours, the answer was: "The copper
+  colour crystal the only one that treally works. The others look too disconnected." So bursts of
+  that one crystal grow where the water is: the greatest on the lake's far shore, others beside the
+  pipeline and the factories, fewer on the way home.
+- **Never stuck**: held against a pipe or a rock for 2.5 seconds, you are put back on the track, before
+  the gate you still have to take.
+- **The lake** is a copper lake: warmer water, with pale rings of salt along its shore.
+- **Solid**: pipes, factories, pumps, pylons and the big crystals stop ships and bolts. None stands on
+  the track or within the room you race in.
+- **The look**: the same worn copper, sand and rust as the domes. No new colour.
+- Code: where it stands `lib/art/space-rally-works.ts` and `lib/art/space-rally-crystals.ts`, how it looks
+  `components/space/rally-works.ts`.
+
+## Round 29: the rocks of Mars, and moss (built 2026-12-24)
+
+Asked 2026-12-24, with three photos of orange lichen on a grey stone: "improve overall rock game on
+mars and use these mousses as vegetal life on the planet. With lighter on the outer parts to give it a
+vibe". Then: "show me rocks on mars and rock formations. And how u blend it with the sand vibes. And
+how u can use cool geological styles"; and, with a photo of a desert rose, "rose des sables vibes
+interesting as well". Plan in `lib/art/mars-formations.ts`.
+
+- **Sixteen rock formations in seven real styles**, in families over the open desert: hoodoos (spires
+  under hard caps), natural arches you can fly through, yardangs (ridges the wind has cut, all pointing
+  much the same way), cross-bedded sandstone (dunes turned to stone), honeycomb rock, basalt columns and
+  desert roses. Each is one piece of rock, never blocks put together. They are solid; the way through an
+  arch is open.
+- **Rock and sand are one ground.** Sand is banked against every foot and lies on ledges, in the
+  floor's own colour and with its ripples, so there is no line where rock meets sand. This goes for
+  the cliffs, the crater, the mesas, the gates and the loose rocks too.
+- **Moss is the plant life of Mars, in big patches.** A patch is one growth, 50 to 100 m wide: dark
+  and crumbled in the middle, orange folds, a pale rim that keeps a little light of its own in the
+  shade. A few patches in some stretches of land, on rock and on the sand round the formations, and
+  bare ground everywhere else. Never small spots (asked 2026-12-24: "small it looks more like illness,
+  and big it looks like something interesting"), never on glowing ore, and never on
+  the basalt pillars or the sand at their foot (asked 2026-12-24). The race ground stays clean too.
+- **Cliffs are one wall in long layers** (asked 2026-12-24: "it's too divided … coherent from left to
+  right, as long stripes, like a geological structure. Maybe with a bit of diagonal"). Every bed runs
+  from end to end with a slight dip, hard ones as ledges, soft ones worn back, and carries on from one
+  cliff to the next. No upright cracks cut the wall into blocks. The same goes for the canyon walls,
+  the crater, the mesas and the rock house. The homes on the wall stay where they are.
+- **Better loose rocks.** The boulders and the blocks fallen from the cliffs are broken stone, no
+  longer boxes. The far mesas have beds, ledges and gullies, in a browner red.
+- **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
+  smallest patches and its fine folds.
+
+## Round 34: rings with corners, and stations of their own
 
 Asked 2026-12-24: "unique angular rings", stations and motherships in the sky as well as on Mars,
 and golden domes, "we need a few more, like in the space stations in some parts".

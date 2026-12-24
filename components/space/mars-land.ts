@@ -7,12 +7,15 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { cityFeet, levelAt, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
+import { mossAt } from '@/lib/art/mars-formations';
+import { cityFeet, levelAt, MARS_LIGHT, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
 import { OASIS } from '@/lib/art/mars-oasis';
 import { SULFUR } from '@/lib/art/mars-sulfur';
 import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
+import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
+import { MOSS_GLSL, marsRock, noMoss, SAND_GLSL } from './mars-rock';
 import { skin } from './mars-skin';
 
 /** Repeatable chance, so the land is the same every time. */
@@ -35,6 +38,7 @@ export function desert(): THREE.Mesh {
   for (const s of marsDishSpots()) feet.push([s[0], s[2], 10]);
   // The sulfur fields lie level, so their edges meet the sand.
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
+  const grown = new Float32Array(p.count * 3);
   const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
   for (let i = 0; i < p.count; i++) {
     // The middle of the grid sits between the dish fields and the city.
@@ -46,20 +50,24 @@ export function desert(): THREE.Mesh {
     // Under the oasis's own ground it drops away, so the two never fight.
     const under = Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r - 170 ? -16 : 0;
     p.setXYZ(i, x, Math.min(0, h) + under, z);
+    grown[i * 3] = mossAt(x, z);
   }
+  // Not a colour: how richly moss grows here, for the sand's own shader.
+  geo.setAttribute('color', new THREE.BufferAttribute(grown, 3));
   geo.computeVertexNormals();
   const map = new THREE.DataTexture(marsGroundMap(), MARS_MAP.w, MARS_MAP.h, THREE.RGBAFormat);
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   const m = MARS_MAP;
-  const mat = inAir(new THREE.MeshLambertMaterial({ color: 0xffffff }), {
+  const mat = inAir(new THREE.MeshLambertMaterial({ vertexColors: true }), {
     key: 'desert',
     uniforms: {
       uMap: { value: map },
       uBox: { value: new THREE.Vector4(m.x0, m.z0, m.x1 - m.x0, m.z1 - m.z0) },
     },
     pars: `uniform sampler2D uMap; uniform vec4 uBox; vec2 sand;
+      ${SAND_GLSL}${MOSS_GLSL}
       // A field of craters, one to a square: x is the light on its rim and bowl.
       float crater(vec2 p, float size){
         vec2 g = p / size; vec2 i = floor(g); vec2 f = fract(g) - 0.5;
@@ -77,24 +85,16 @@ export function desert(): THREE.Mesh {
       vec2 inMap = (gp - uBox.xy) / uBox.zw;
       float on = step(0.0, inMap.x) * step(inMap.x, 1.0) * step(0.0, inMap.y) * step(inMap.y, 1.0);
       sand = texture2D(uMap, clamp(inMap, 0.0, 1.0)).rg * on;
-      float big = airNoise(gp * 0.0016) * 0.6 + airNoise(gp * 0.006 + 9.0) * 0.4;
-      vec3 rust = vec3(0.40, 0.155, 0.07);
-      vec3 pale = vec3(0.64, 0.34, 0.18);
-      vec3 dark = vec3(0.17, 0.075, 0.05);
-      vec3 ground = mix(rust, pale, smoothstep(0.35, 0.7, big));
-      ground = mix(ground, dark, 0.65 * smoothstep(0.58, 0.8, airNoise(gp * 0.0011 + 31.0)));
-      // Wind ripples, only where they can be seen; grit close up.
-      float warp = airNoise(gp * 0.02) * 9.0;
-      float ripple = sin(gp.x * 0.34 + gp.y * 0.09 + warp);
-      ground *= 1.0 + 0.13 * ripple * smoothstep(900.0, 120.0, far);
-      float ridge = sin(gp.x * 0.045 + gp.y * 0.014 + big * 14.0);
-      ground *= 1.0 + 0.10 * ridge * smoothstep(3200.0, 500.0, far);
-      if (far < 260.0) ground *= 0.9 + 0.2 * mix(0.5, airNoise(gp * 0.9), smoothstep(260.0, 40.0, far));
+      vec3 ground = marsSand(gp, far);
       ground *= 1.0 + 0.8 * (crater(gp, 620.0) + 0.7 * crater(gp + 311.0, 240.0)) * (1.0 - 0.9 * sand.g);
-      // Sand streaming over the floor on the wind, in long low snakes.
-      float run = airNoise(vec2(gp.x * 0.006 + uAirT * 0.55, gp.y * 0.035 + big * 6.0));
-      ground = mix(ground, pale * 1.25, smoothstep(0.62, 0.9, run) * (0.22 + 0.5 * uStorm));
-      diffuseColor.rgb = ground;`,
+      diffuseColor.rgb = ground;
+      // Moss on the sand, thick round the rocks; the low sun picks out one side of every fold.
+      float lift; float rim;
+      vec4 grow = moss(vec3(gp.x, 0.0, gp.y), smoothstep(0.0, 0.45, vColor.r), far, 1.0, lift, rim);
+      vec2 gx = dFdx(gp); vec2 gy = dFdy(gp);
+      vec2 slope = (dFdx(lift) * vec2(gy.y, -gy.x) + dFdy(lift) * vec2(-gx.y, gx.x)) / (gx.x * gy.y - gx.y * gy.x + 1e-6);
+      float lean = clamp(-dot(slope, normalize(uSun.xz)) * 1.2, -0.3, 0.4) * smoothstep(500.0, 100.0, far);
+      diffuseColor.rgb = mix(diffuseColor.rgb, grow.rgb * (0.72 + 0.5 * lift + lean), grow.a * 0.94);`,
     light: `
       reflectedLight.directDiffuse *= 1.0 - 0.9 * sand.r;
       reflectedLight.indirectDiffuse *= 1.0 - 0.28 * sand.r;
@@ -110,7 +110,7 @@ export function desert(): THREE.Mesh {
 
 /** Bare rock in layers: bands of dark and pale, streaked by falls of dust. */
 export function strata(): THREE.MeshLambertMaterial {
-  return inAir(new THREE.MeshLambertMaterial({ color: 0x7a3c22, flatShading: true }), {
+  return inAir(new THREE.MeshLambertMaterial({ color: 0x7d4a2f, flatShading: true }), {
     key: 'strata',
     colour: `
       float up = vAirP.y + airNoise(vAirP.xz * 0.006) * 46.0;
@@ -123,30 +123,39 @@ export function strata(): THREE.MeshLambertMaterial {
   });
 }
 
-/** A butte: a flat top, a steep cliff and a skirt of fallen rock, its edge worn unevenly. */
+/**
+ * A butte: a flat top, a cliff of hard and soft beds split into buttresses, and a wide skirt of
+ * fallen rock that runs out into the sand.
+ */
 function butte(r: number, h: number, seed: number): THREE.BufferGeometry {
-  const n = 26;
+  const n = 60;
+  // Out from the middle, and how high: a skirt, then three beds with a ledge over each.
   const pts: [number, number][] = [
-    [1.75, 0],
-    [1.32, 0.2],
-    [1.06, 0.42],
-    [1.0, 0.7],
-    [0.94, 0.74],
-    [0.9, 1],
+    [2.1, 0],
+    [1.55, 0.1],
+    [1.24, 0.27],
+    [1.08, 0.42],
+    [1.06, 0.58],
+    [1.0, 0.6],
+    [1.02, 0.63],
+    [1.0, 0.8],
+    [0.94, 0.82],
+    [0.96, 0.85],
+    [0.92, 0.985],
+    [0.84, 1],
   ];
-  const worn = Array.from(
-    { length: n },
-    (_, i) =>
-      1 +
-      0.2 * Math.sin((i / n) * Math.PI * 4 + seed) +
-      0.12 * Math.sin((i / n) * Math.PI * 10 + seed * 2.3) +
-      0.06 * Math.sin((i / n) * Math.PI * 22 + seed * 5.1),
-  );
   const v: number[] = [];
   const at = (i: number, k: number) => {
-    const a = (i / n) * Math.PI * 2;
-    const q = r * pts[k][0] * worn[i % n];
-    return [Math.cos(a) * q, pts[k][1] * h, Math.sin(a) * q];
+    const t = (i % n) / n;
+    const a = t * Math.PI * 2;
+    const wave = (m: number, q: number) => Math.sin(a * m + seed * q);
+    const plan = 1 + 0.2 * wave(2, 1) + 0.12 * wave(5, 2.3) + 0.06 * wave(11, 5.1);
+    // Gullies cut the cliff, and fade into the skirt.
+    const steep = k > 1 && k < pts.length - 1 ? 1 : 0.25;
+    const gully = 0.09 * Math.abs(wave(9, 3.7)) ** 0.5 + 0.05 * Math.abs(wave(15, 1.9)) ** 0.5;
+    const q = r * pts[k][0] * plan * (1 - steep * (0.12 - gully));
+    const y = pts[k][1] * h * (k > 4 ? 1 - 0.05 * Math.abs(wave(4, 2.9)) : 1);
+    return [Math.cos(a) * q, y, Math.sin(a) * q];
   };
   for (let i = 0; i < n; i++) {
     for (let k = 0; k < pts.length - 1; k++) {
@@ -203,22 +212,23 @@ export function mesas(): THREE.Mesh {
   return m;
 }
 
-/** Boulders strewn over the plain, in clumps, clear of the city. */
-export function boulders(): THREE.InstancedMesh {
+/** A boulder's own size as drawn (m), so its stone has a grain that suits it. */
+const BOULDER = 12;
+
+/** Boulders strewn over the plain, in clumps: broken stone, sunk in the sand, clear of the city. */
+export function boulders(): THREE.Group {
+  const shapes: RockLook[] = [
+    { r: BOULDER, seed: 12, shape: [1.3, 0.72, 1] },
+    { r: BOULDER, seed: 37, shape: [0.95, 0.9, 1.15], cuts: [cut(0.5, 0.8, 0.2, 0.62)] },
+    { r: BOULDER, seed: 64, shape: [1.5, 0.6, 0.9], cuts: [cut(-0.3, 0.9, 0.3, 0.45)] },
+    { r: BOULDER, seed: 85, shape: [1, 1.15, 0.85], cuts: [cut(0.9, 0.2, -0.4, 0.66)] },
+  ];
   const n = 520;
-  const geo = new THREE.IcosahedronGeometry(1, 1);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const k =
-      0.8 + 0.3 * Math.sin(p.getX(i) * 5.1 + p.getY(i) * 3.7) * Math.sin(p.getZ(i) * 4.3 + 1);
-    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
-  }
-  geo.computeVertexNormals();
-  const mesh = new THREE.InstancedMesh(geo, strata(), n);
   const feet = cityFeet();
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
   const r = chance(23);
   const o = new THREE.Object3D();
+  const spots: THREE.Matrix4[][] = shapes.map(() => []);
   let made = 0;
   while (made < n) {
     const cx = -2400 + r() * 5200;
@@ -229,15 +239,31 @@ export function boulders(): THREE.InstancedMesh {
       o.position.set(cx + (r() - 0.5) * 190, -26, cz + (r() - 0.5) * 190);
       // They sit in the dips, never higher than the flying floor.
       o.position.y = Math.min(-s, -14 + 6 * r() - s * 0.3);
-      o.rotation.set(r() * 6, r() * 6, r() * 6);
-      o.scale.set(s, s * 0.75, s);
+      o.rotation.set((r() - 0.5) * 0.7, r() * 6, (r() - 0.5) * 0.7);
+      o.scale.setScalar(s / BOULDER);
       o.updateMatrix();
-      mesh.setMatrixAt(made++, o.matrix);
+      spots[made++ % shapes.length].push(o.matrix.clone());
     }
   }
-  mesh.position.y = MARS_GROUND;
-  mesh.userData.boulders = n;
-  return mesh;
+  const mat = marsRock();
+  const group = new THREE.Group();
+  shapes.forEach((look, k) => {
+    const { geo } = rockShape(look, 2);
+    bakeLight(geo, new THREE.Vector3(...MARS_LIGHT), [], []);
+    noMoss(geo);
+    const mesh = new THREE.InstancedMesh(geo, mat, spots[k].length);
+    spots[k].forEach((m, i) => {
+      mesh.setMatrixAt(i, m);
+    });
+    group.add(mesh);
+  });
+  group.position.y = MARS_GROUND;
+  group.userData.boulders = n;
+  return group;
+}
+
+function cut(x: number, y: number, z: number, h: number): Cut {
+  return { n: new THREE.Vector3(x, y, z).normalize(), h: h * BOULDER };
 }
 
 /** The megacity on the horizon, in the sun's glow: hundreds of towers, too far to reach. */

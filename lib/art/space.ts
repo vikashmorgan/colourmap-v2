@@ -83,7 +83,9 @@ import {
 } from './space-dogfight';
 import { clearOfMeteors, meteorSolids } from './space-meteors';
 import { clearOfOutposts, type OutpostChoice, outpostSolids } from './space-outposts';
+import { rallyCrystalSolids } from './space-rally-crystals';
 import { campSolids, rallyFloor, rallySolids } from './space-rally-land';
+import { worksSolids } from './space-rally-works';
 import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
 export type { BoltLook, ModId, WeaponId };
@@ -1007,7 +1009,13 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     dishes: s.place === 'mars' ? marsDishSolids() : [],
     city:
       s.place === 'mars'
-        ? [...marsCitySolids(MARS_GROUND), ...rallySolids(MARS_GROUND), ...campSolids(MARS_GROUND)]
+        ? [
+            ...marsCitySolids(MARS_GROUND),
+            ...rallySolids(MARS_GROUND),
+            ...campSolids(MARS_GROUND),
+            ...worksSolids(MARS_GROUND),
+            ...rallyCrystalSolids(MARS_GROUND),
+          ]
         : [],
     mods: { ...DEFAULT_MODS, ...s.mods },
     jam: 0,

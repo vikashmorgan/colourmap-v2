@@ -1,5 +1,5 @@
 /**
- * The angular rings and the stations that keep them (docs/specs/drive-space.md, "Round 29: rings
+ * The angular rings and the stations that keep them (docs/specs/drive-space.md, "Round 34: rings
  * with corners, and stations of their own"): portals, boost rings and sky stations cut from
  * straight copper beams, each with a shape of its own and only a few things on it. One golden dome
  * stands on each portal and on two of the three stations.

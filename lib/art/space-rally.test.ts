@@ -195,6 +195,50 @@ describe('getting in', () => {
   });
 });
 
+describe('held against a pipe', () => {
+  // On the pipeline's far side at the first factory, pushing straight at it.
+  const against = () => {
+    const r = started();
+    const y = yourRacer(r);
+    const c = courseAt(4540);
+    const out = [-Math.cos(c.yaw), Math.sin(c.yaw)];
+    y.pos = [c.x + out[0] * 82, y.pos[1], c.z + out[1] * 82];
+    y.yaw = Math.atan2(out[0], out[1]);
+    y.heading = y.yaw;
+    y.next = 6;
+    y.passed = 6;
+    return r;
+  };
+
+  it('puts you back on the track, before the gate you still have to take', () => {
+    const r = against();
+    const seen: BattleEvent[] = [];
+    for (let t = 0; t < 8 && !said(seen, 'lost').length; t += DT) {
+      stepRally(r, IDLE_PAD, DT);
+      seen.push(...r.events);
+    }
+    expect(said(seen, 'lost')).toEqual([
+      { type: 'rally', what: 'lost', text: 'Back on the track' },
+    ]);
+    const y = yourRacer(r);
+    const at = nearCourse(y.pos[0], y.pos[2]);
+    expect(at.off).toBeLessThan(5);
+    expect(at.s).toBeLessThan(GATES[6].s);
+    expect(at.s).toBeGreaterThan(GATES[5].s);
+    expect(y.next).toBe(6);
+  });
+
+  it('leaves you be while you brake', () => {
+    const r = against();
+    const seen: BattleEvent[] = [];
+    for (let t = 0; t < 8; t += DT) {
+      stepRally(r, { ...IDLE_PAD, fire: true }, DT);
+      seen.push(...r.events);
+    }
+    expect(said(seen, 'lost').filter((e) => 'text' in e && e.text?.startsWith('Back'))).toEqual([]);
+  });
+});
+
 it('reads the clock in minutes, seconds and tenths', () => {
   expect(raceClock(83.4)).toBe('1:23.4');
   expect(raceClock(5)).toBe('0:05.0');

@@ -923,7 +923,13 @@ export class SpaceScene {
     const you = playerOf(b);
     // A faster ship is a little faster on the sand too, never so much that it decides the race.
     stepRally(rally, this.pad, dt, 1 + (traitsOf(you.kind).speed - 1) * 0.3);
+    const was = you.pos;
     shipFollows(you, yourRacer(rally));
+    // Lifted back to the track: the view goes with you.
+    if (Math.hypot(you.pos[0] - was[0], you.pos[2] - was[2]) > 40) {
+      this.trails.clear();
+      this.snapCamera();
+    }
     b.events = rally.events;
   }
 
@@ -1287,7 +1293,13 @@ export class SpaceScene {
     }
     this.mars?.update(this.t, this.camera);
     if (this.place === 'mars')
-      this.rallyView?.update(this.rally, this.t, dt, this.height * RATIO_STEPS[this.budget.step]);
+      this.rallyView?.update(
+        this.rally,
+        this.t,
+        dt,
+        this.height * RATIO_STEPS[this.budget.step],
+        this.camera,
+      );
     this.swarmPic.group.visible = this.battle.place === 'space';
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {

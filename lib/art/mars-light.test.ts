@@ -47,7 +47,7 @@ describe('the light over Mars', () => {
     };
     // Just past the foundry on the side away from the sun; and open desert.
     expect(at(850, 140).shade).toBeGreaterThan(200);
-    expect(at(-700, -900).shade).toBe(0);
+    expect(at(2600, -1000).shade).toBe(0);
     const d = MARS_DOMES[0];
     expect(at(d.x, d.z - d.r - 10).glow).toBeGreaterThan(150);
     expect(at(-700, -900).glow).toBe(0);
@@ -60,6 +60,16 @@ describe('the light over Mars', () => {
     const edge = levelAt(200, 0, [[0, 0, 0]]);
     expect(edge).toBeGreaterThan(0);
     expect(edge).toBeLessThan(1);
+  });
+
+  it('forgets no foot by looking only at the near ones', () => {
+    const feet = cityFeet();
+    for (let i = 0; i < 1500; i++) {
+      const [x, z] = [((i * 733) % 9000) - 4500, ((i * 1181) % 9000) - 4500];
+      const gap = Math.min(350, ...feet.map(([a, b, r]) => Math.hypot(x - a, z - b) - r));
+      const u = Math.max(0, Math.min(1, (gap - 90) / 260));
+      expect(levelAt(x, z, feet)).toBeCloseTo(1 - u * u * (3 - 2 * u), 6);
+    }
   });
 
   it('rolls a storm through now and then, and starts clear', () => {

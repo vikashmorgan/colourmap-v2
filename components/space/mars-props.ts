@@ -12,6 +12,7 @@ import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
 import { marsCrystals } from './crystal-land';
+import { formations } from './formations';
 import { landedShip } from './landed-ship';
 import { inAir, marsSkyDome, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
@@ -229,6 +230,7 @@ export function marsWorld(): MarsWorldView {
   group.add(city.group);
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   group.add(marsTowns(MARS_GROUND).group);
+  group.add(formations(MARS_GROUND));
   // The copper crystals and the fallen meteorite (lib/art/space-crystals.ts).
   const crystals = marsCrystals(MARS_GROUND);
   group.add(crystals.group);
