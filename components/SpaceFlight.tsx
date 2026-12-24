@@ -871,7 +871,7 @@ export default function SpaceFlight() {
               href={DRIVE_HREF}
               style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
             >
-              Drive
+              Space Race
             </Link>
             <button
               type="button"

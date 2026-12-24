@@ -104,7 +104,7 @@ describe('the capital ships', () => {
     expect(size(carrier('wing', null).group).x).not.toBe(size(carrier('ark', null).group).x);
   });
 
-  it('builds the white Halo carrier, about your hull size, with the Rebel emblem', () => {
+  it('builds the Halo carrier, about your hull size, with the Rebel emblem', () => {
     const v = carrier('halo', null);
     const box = size(v.group);
     expect(box.z).toBeGreaterThan(HULL_HALF * 1.4);
@@ -128,34 +128,26 @@ describe('the capital ships', () => {
     }
   });
 
-  it('builds the white Ring-drive carrier: stacked lit decks, swoops and a ring engine', () => {
+  it('builds the Ring-drive carrier: stacked lit decks, rounded backs and a ring engine', () => {
     const v = carrier('ring', null);
     const box = size(v.group);
     expect(box.z).toBeGreaterThan(HULL_HALF * 1.6);
     expect(box.z).toBeLessThan(HULL_HALF * 2.8);
-    // Taller than wide: the swoops rise over and under the stack.
+    // Taller than wide: the backs rise over and under the stack.
     expect(box.y).toBeGreaterThan(HULL_HALF * 0.7);
     expect(skulls(v.group)).toBe(0);
     let windows = 0;
-    let swoops = 0;
     let rings = 0;
     let neon = 0;
     v.group.traverse((o) => {
       if (o.userData.windows) windows += o.userData.windows;
-      if (o.userData.swoop) swoops++;
       if (o.userData.ringEngine) rings++;
       if (o.userData.neonEmblem) neon++;
     });
     expect(windows).toBeGreaterThan(200);
-    expect(swoops).toBe(2);
     expect(rings).toBe(1);
     expect(neon).toBe(4);
-    // Wings either side, reaching well out past the stack.
-    let wings = 0;
-    v.group.traverse((o) => {
-      if (o.userData.wing) wings++;
-    });
-    expect(wings).toBe(2);
+    // Its wings reach well out past the stack.
     expect(box.x).toBeGreaterThan(HULL_HALF * 1.1);
     expect(flames(v.group).length).toBeGreaterThan(0);
     // The ring engine sits at the stern.

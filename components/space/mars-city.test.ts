@@ -5,15 +5,15 @@ import {
   MARS_BUBBLES,
   MARS_COOLERS,
   MARS_DOMES,
-  MARS_HALLS,
   MARS_SKYWAYS,
   MARS_TOWERS,
 } from '@/lib/art/mars-city';
+import { CHIMNEYS } from '@/lib/art/pulse-works';
 import { GATE_NEON } from './amber';
 import { marsCity } from './mars-city';
 
 describe('the Mars city view', () => {
-  it('draws every hall, cooler, tower, dome and bubble of the plan on the floor', () => {
+  it('draws the pulse factory, and every tower, dome and bubble of the plan on the floor', () => {
     const v = marsCity(-320);
     expect(v.group.position.y).toBe(-320);
     const count = (key: string) => {
@@ -23,13 +23,11 @@ describe('the Mars city view', () => {
       });
       return n;
     };
-    expect(count('hall')).toBe(MARS_HALLS.length);
-    expect(count('cooler')).toBe(MARS_COOLERS.length);
+    expect(count('pulseWorks')).toBe(1);
     expect(count('tower')).toBe(MARS_TOWERS.length);
     expect(count('dome')).toBe(MARS_DOMES.length);
     expect(count('bubble')).toBe(MARS_BUBBLES.length);
     expect(count('tube')).toBeGreaterThan(MARS_DOMES.length);
-    expect(count('arch')).toBe(1);
     expect(count('bridge')).toBeGreaterThan(2);
   });
 
@@ -56,8 +54,8 @@ describe('the Mars city view', () => {
         if (o.userData[k]) found[k] = o.userData[k];
       if (o.userData.town) towns++;
     });
-    // Three coolers, three foundry chimneys, three kilns.
-    expect(found.plumes).toBe(MARS_COOLERS.length + 6);
+    // The cooling towers steam and the factory's chimneys smoke.
+    expect(found.plumes).toBe(MARS_COOLERS.length + CHIMNEYS.length);
     expect(found.blocks).toBe(MARS_BLOCKS.length);
     expect(found.lamps).toBeGreaterThan(100);
     expect(found.traffic).toBeGreaterThan(200);
@@ -93,6 +91,9 @@ describe('the Mars city view', () => {
     let draws = 0;
     v.group.traverse((o) => {
       if (o.userData.bubble) bubbles.push(o);
+      // Only one of a far copy's two levels is ever drawn.
+      for (let up = o; up.parent; up = up.parent)
+        if (up.parent instanceof THREE.LOD && up.parent.levels[0].object !== up) return;
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) draws++;
     });
     expect(draws).toBeLessThan(90);

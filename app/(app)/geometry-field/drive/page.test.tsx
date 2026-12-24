@@ -10,7 +10,7 @@ describe('Drive page', () => {
   it('shows the game under its own title', () => {
     render(<DrivePage />);
     expect(screen.getByTestId('drive-game')).toBeDefined();
-    expect(metadata.title).toBe('Drive');
+    expect(metadata.title).toBe('Space Race');
     expect(String(metadata.description)).toMatch(/Salt Flat/);
   });
 });

@@ -10,12 +10,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mossAt } from '@/lib/art/mars-formations';
 import { cityFeet, levelAt, MARS_LIGHT, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
 import { OASIS } from '@/lib/art/mars-oasis';
+import { FALLEN_RING } from '@/lib/art/mars-ring';
+import { floorDip } from '@/lib/art/mars-sand';
 import { SULFUR } from '@/lib/art/mars-sulfur';
 import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
-import { MOSS_GLSL, marsRock, noMoss, SAND_GLSL } from './mars-rock';
+import { SAND, SAND_GLSL } from './mars-dunes';
+import { MOSS_GLSL, marsRock, noMoss } from './mars-rock';
 import { skin } from './mars-skin';
 
 /** Repeatable chance, so the land is the same every time. */
@@ -44,15 +47,16 @@ export function desert(): THREE.Mesh {
     // The middle of the grid sits between the dish fields and the city.
     const x = wide(p.getX(i)) + 700;
     const z = wide(p.getZ(i)) + 300;
-    const dune = Math.abs(Math.sin(x * 0.004 + Math.sin(z * 0.002) * 1.5));
-    const swell = 0.5 + 0.5 * Math.sin(x * 0.0011 - z * 0.0017);
-    const h = -(dune * 22 + swell * 34) * (1 - levelAt(x, z, feet));
+    const level = levelAt(x, z, feet);
+    const h = floorDip(x, z) * (1 - level);
     // Under the oasis's own ground it drops away, so the two never fight.
     const under = Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r - 170 ? -16 : 0;
     p.setXYZ(i, x, Math.min(0, h) + under, z);
     grown[i * 3] = mossAt(x, z);
+    grown[i * 3 + 1] = level;
   }
-  // Not a colour: how richly moss grows here, for the sand's own shader.
+  // Not a colour: how richly moss grows here, and how level the sand lies (the dunes lie down where
+  // things stand), for the sand's own shader.
   geo.setAttribute('color', new THREE.BufferAttribute(grown, 3));
   geo.computeVertexNormals();
   const map = new THREE.DataTexture(marsGroundMap(), MARS_MAP.w, MARS_MAP.h, THREE.RGBAFormat);
@@ -63,21 +67,24 @@ export function desert(): THREE.Mesh {
   const mat = inAir(new THREE.MeshLambertMaterial({ vertexColors: true }), {
     key: 'desert',
     uniforms: {
+      uDunes: SAND.uDunes,
       uMap: { value: map },
       uBox: { value: new THREE.Vector4(m.x0, m.z0, m.x1 - m.x0, m.z1 - m.z0) },
     },
+    ownSand: true,
+    flat: true,
     pars: `uniform sampler2D uMap; uniform vec4 uBox; vec2 sand;
       ${SAND_GLSL}${MOSS_GLSL}
-      // A field of craters, one to a square: x is the light on its rim and bowl.
+      // A field of old craters, one to a square, worn soft: the light on each rim and bowl.
       float crater(vec2 p, float size){
         vec2 g = p / size; vec2 i = floor(g); vec2 f = fract(g) - 0.5;
         float r = airHash(i + 7.7);
-        if (r < 0.55) return 0.0;
+        if (r < 0.72) return 0.0;
         f += (vec2(airHash(i + 1.3), airHash(i + 4.1)) - 0.5) * 0.4;
-        float R = 0.08 + 0.2 * (r - 0.55);
+        float R = 0.1 + 0.3 * (r - 0.72);
         float d = length(f) / R;
         float side = dot(f / max(length(f), 1e-4), normalize(uSun.xz));
-        return (side * smoothstep(0.35, 0.9, d) * smoothstep(1.0, 0.92, d) - side * 0.6 * smoothstep(0.95, 1.05, d) * smoothstep(1.7, 1.0, d)) ;
+        return side * (smoothstep(0.2, 0.85, d) * smoothstep(1.05, 0.85, d) - 0.6 * smoothstep(0.9, 1.1, d) * smoothstep(1.8, 1.1, d));
       }`,
     colour: `
       vec2 gp = vAirP.xz;
@@ -86,7 +93,8 @@ export function desert(): THREE.Mesh {
       float on = step(0.0, inMap.x) * step(inMap.x, 1.0) * step(0.0, inMap.y) * step(inMap.y, 1.0);
       sand = texture2D(uMap, clamp(inMap, 0.0, 1.0)).rg * on;
       vec3 ground = marsSand(gp, far);
-      ground *= 1.0 + 0.8 * (crater(gp, 620.0) + 0.7 * crater(gp + 311.0, 240.0)) * (1.0 - 0.9 * sand.g);
+      // Quiet where things stand: the great dunes belong to the open desert.
+      ground *= 1.0 + 0.5 * crater(gp, 760.0) * (1.0 - sand.g);
       diffuseColor.rgb = ground;
       // Moss on the sand, thick round the rocks; the low sun picks out one side of every fold.
       float lift; float rim;
@@ -95,10 +103,13 @@ export function desert(): THREE.Mesh {
       vec2 slope = (dFdx(lift) * vec2(gy.y, -gy.x) + dFdy(lift) * vec2(-gx.y, gx.x)) / (gx.x * gy.y - gx.y * gy.x + 1e-6);
       float lean = clamp(-dot(slope, normalize(uSun.xz)) * 1.2, -0.3, 0.4) * smoothstep(500.0, 100.0, far);
       diffuseColor.rgb = mix(diffuseColor.rgb, grow.rgb * (0.72 + 0.5 * lift + lean), grow.a * 0.94);`,
+    emissive: `
+      // The dunes' own slopes catch the low sun: long lit backs, steep dark lees.
+      normal = normalize((viewMatrix * vec4(marsDunes(vAirP.xz, vColor.g), 0.0)).xyz);`,
     light: `
-      reflectedLight.directDiffuse *= 1.0 - 0.9 * sand.r;
-      reflectedLight.indirectDiffuse *= 1.0 - 0.28 * sand.r;
-      reflectedLight.indirectDiffuse += vec3(1.0, 0.46, 0.13) * sand.g * sand.g * 0.42;`,
+      reflectedLight.directDiffuse *= 1.0 - 0.94 * sand.r;
+      reflectedLight.indirectDiffuse *= 1.0 - 0.2 * sand.r;
+      reflectedLight.indirectDiffuse += vec3(1.0, 0.46, 0.13) * sand.g * sand.g * 0.34 * cityBreath(vAirP.xz);`,
   });
   const ground = new THREE.Mesh(geo, mat);
   ground.position.y = MARS_GROUND;
@@ -112,6 +123,7 @@ export function desert(): THREE.Mesh {
 export function strata(): THREE.MeshLambertMaterial {
   return inAir(new THREE.MeshLambertMaterial({ color: 0x7d4a2f, flatShading: true }), {
     key: 'strata',
+    ownSand: true,
     colour: `
       float up = vAirP.y + airNoise(vAirP.xz * 0.006) * 46.0;
       float bed = airNoise(vec2(up * 0.045, 3.0)) * 0.6 + airNoise(vec2(up * 0.16, 9.0)) * 0.4;
@@ -174,6 +186,7 @@ function butte(r: number, h: number, seed: number): THREE.BufferGeometry {
 export function mesas(): THREE.Mesh {
   const parts: THREE.BufferGeometry[] = [];
   const r = chance(41);
+  const ring = Math.atan2(FALLEN_RING.z, FALLEN_RING.x);
   for (let i = 0; i < 30; i++) {
     const a = (i / 30) * Math.PI * 2 + (r() - 0.5) * 0.16;
     // The far city stands in the gap the sun shines through.
@@ -184,6 +197,8 @@ export function mesas(): THREE.Mesh {
     // None stands in the oasis.
     const gap = Math.hypot(Math.cos(a) * d - OASIS.x, Math.sin(a) * d - OASIS.z);
     if (gap < OASIS.r + w * 2) continue;
+    // Nothing but the moon stands behind the fallen ring.
+    if (Math.abs(a - ring) < 0.24) continue;
     const g = butte(w, high, i * 1.7);
     g.translate(Math.cos(a) * d, -30, Math.sin(a) * d);
     parts.push(g);
@@ -310,12 +325,12 @@ export function marsMoon(): THREE.Group {
         vec3 d = normalize(vW - cameraPosition);
         vec2 q = vec2(atan(n.x, -n.z), n.y * 1.6);
         float sea = airNoise(q * 2.2 + 4.0) * 0.6 + airNoise(q * 5.0) * 0.28 + airNoise(q * 13.0) * 0.12;
-        vec3 c = mix(vec3(0.93, 0.47, 0.20), vec3(0.60, 0.24, 0.10), smoothstep(0.42, 0.66, sea));
-        c *= 1.0 + 0.34 * pits(q * 2.6 + sea) + 0.2 * pits(q * 7.0 + 5.0 + sea * 2.0) + 0.12 * pits(q * 19.0);
+        vec3 c = mix(vec3(0.86, 0.55, 0.33), vec3(0.58, 0.30, 0.17), smoothstep(0.36, 0.72, sea));
+        c *= 1.0 + 0.13 * pits(q * 2.6 + sea) + 0.12 * pits(q * 7.0 + 5.0 + sea * 2.0) + 0.09 * pits(q * 19.0);
         float lit = smoothstep(-0.35, 0.55, dot(n, normalize(vec3(0.75, 0.25, -0.62))));
         float rim = 1.0 - max(dot(n, -d), 0.0);
         c *= mix(0.22, 1.06, lit) * (1.0 - 0.28 * rim * rim);
-        c = mix(c, marsSky(d), clamp(0.16 + 0.8 * exp(-max(d.y, 0.0) * 13.0) + 0.45 * uStorm, 0.0, 1.0));
+        c = mix(c, marsSky(d), clamp(0.12 + 0.85 * exp(-max(d.y, 0.0) * 9.0) + 0.5 * stormHere(), 0.0, 1.0));
         gl_FragColor = vec4(c, 1.0);
       }`,
     fog: false,

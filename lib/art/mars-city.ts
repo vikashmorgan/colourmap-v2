@@ -12,9 +12,12 @@
  */
 
 import { formationSolids } from './mars-formations';
+import { magmaSolids } from './mars-magma';
 import { oasisSolids } from './mars-oasis';
+import { ringSolids } from './mars-ring';
 import { MARS_SHIPS, marsShipSolids } from './mars-ships';
 import { marsTownSolids } from './mars-towns';
+import { worksSolid } from './pulse-works';
 import type { Vec3 } from './space';
 import { marsCrystalSolids } from './space-crystals';
 
@@ -36,15 +39,15 @@ export interface MarsTower {
   h: number;
 }
 
-/** A factory hall from the City app (sawtooth roof, foundry, assembly line, kilns). */
-export type MarsHallKind = 'sawtooth' | 'foundry' | 'assembly' | 'kilns';
+/** A hall of the pulse factory: a copper vault, or the pump house. */
+export type MarsHallKind = 'vault' | 'pumps';
 export interface MarsHall {
   kind: MarsHallKind;
   min: Vec3;
   max: Vec3;
 }
 
-/** A gate in the works: two halls and a roof deck over a gap you fly through. */
+/** The gate in the works: two legs and a deck, the reactor on it, over a gap you fly through. */
 export interface MarsArch {
   /** The gap's middle on the floor; you fly through it along x. */
   x: number;
@@ -162,12 +165,11 @@ export interface MarsBubble {
 export const MARS_ARCH: MarsArch = { x: 950, z: 0, half: 45, high: 120, depth: 140, deck: 34 };
 
 export const MARS_HALLS: MarsHall[] = [
-  // The arch's two halls, a sawtooth works and a foundry.
-  { kind: 'sawtooth', min: [880, 0, -230], max: [1020, 150, -45] },
-  { kind: 'foundry', min: [880, 0, 45], max: [1020, 150, 230] },
-  // A long assembly hall and a kiln works beyond them.
-  { kind: 'assembly', min: [1080, 0, -520], max: [1420, 90, -420] },
-  { kind: 'kilns', min: [700, 0, -470], max: [820, 70, -330] },
+  // The great vault beside the gate, and a long one beyond it.
+  { kind: 'vault', min: [876, 0, -236], max: [1024, 134, -82] },
+  { kind: 'vault', min: [1080, 0, -520], max: [1420, 90, -420] },
+  // The pump house: three pumps whose pistons rise and fall.
+  { kind: 'pumps', min: [700, 0, -470], max: [820, 70, -330] },
 ];
 
 export const MARS_COOLERS: MarsCooler[] = [
@@ -225,8 +227,8 @@ export function skywayEnds(w: { a: number; b: number; y: number }): [Vec3, Vec3]
 export const MARS_OUTCROP = { x: 1100, z: -900, hx: 130, hz: 90, h: 190, dome: 48 };
 
 export const MARS_BRIDGES: MarsBridge[] = [
-  // A viaduct from the works out to the towers: fly under it, or over.
-  { from: [1030, 300], to: [1600, 300], y: 150, half: 16, thick: 12, every: 140 },
+  // A viaduct from its own drum at the works (VIADUCT_HEAD) into the Twist: fly under it, or over.
+  { from: [1006, 300], to: [1650, 300], y: 150, half: 16, thick: 12, every: 140 },
   // A sky bridge hung between the Twist and the Setback.
   { from: [1650, 320], to: [1820, 40], y: 330, half: 14, thick: 10, every: 0 },
   // And one between the Setback and the Diagrid, higher still.
@@ -486,9 +488,11 @@ export function marsCitySolids(ground: number): MarsSolid[] {
     tag: 'outcrop-dome',
   });
   out.push(...marsTownSolids(ground));
+  out.push(...magmaSolids(ground), ...worksSolid(ground, MARS_ARCH));
   out.push(...marsCrystalSolids(ground));
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
   out.push(...formationSolids(ground));
+  out.push(...ringSolids(ground));
   out.push(...oasisSolids(ground));
   return out;
 }

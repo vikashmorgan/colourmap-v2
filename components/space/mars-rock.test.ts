@@ -23,6 +23,14 @@ describe('the stone of Mars', () => {
     }
   });
 
+  it('lays its sand as the desert does, so no edge shows where they meet: ripples, no shine, no rim', () => {
+    const rock = shaderOf(marsRock());
+    expect(rock).toContain('settled = dust;');
+    expect(rock).toContain('marsDunes(vAirP.xz, 1.0)');
+    expect(rock).toContain('reflectedLight.directSpecular *= 1.0 - settled');
+    expect(rock).toMatch(/directDiffuse \+= vec3\([^)]*\) \* edge .*\(1\.0 - settled\)/);
+  });
+
   it('keeps the stations’ rock and its ore, clean, off Mars', () => {
     expect(shaderOf(rockSkin())).not.toContain('moss(');
     expect(shaderOf(marsRock())).toContain('uPulse');

@@ -19,6 +19,17 @@ import { type Fire, fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF, type Side } from '@/lib/art/space';
 import { CRUISER_HALF } from '@/lib/art/space-mission';
 import { TRENCH, TRENCH_GUNS } from '@/lib/art/space-trench';
+import {
+  bellEnd,
+  type CarrierHull,
+  carrierHull,
+  HALO_ENGINES,
+  HALO_MOUTH,
+  haloHull,
+  RING_ENGINE,
+  RING_LAYERS,
+  ringHull,
+} from './carrier-hulls';
 import { HULL, hullSkin } from './hull-skin';
 
 /* ── Engine fire ───────────────────────────────────────────── */
@@ -1048,149 +1059,53 @@ export function rebelEmblem(size: number): THREE.Group {
  */
 function haloCarrier(env: THREE.Texture | null): CapitalView {
   const H = HULL_HALF;
-  // The palest of the coppers, blown with sand.
-  const k = {
-    ...kit('ember', env, HULL.sand),
-    hull: hullSkin(HULL.sand, { name: HULL_MATERIAL, env, chrome: 1 }),
-  };
-  const red = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#ff3020').multiplyScalar(1.8),
-    toneMapped: false,
-  });
   const fire = fireById(SIDE_FIRE.ember);
   const plumes: Plume[] = [];
-  const g = new THREE.Group();
-  g.add(
-    slab(
-      mirrored(
-        scaled(
-          [
-            [0, 1],
-            [0.1, 0.8],
-            [0.16, 0.3],
-            [0.17, -0.6],
-            [0.12, -1],
-          ],
-          H,
-        ),
-      ),
-      0.14 * H,
-      k.hull,
-      3,
-    ),
-  );
-  const deck = slab(
-    mirrored(
-      scaled(
-        [
-          [0, 0.6],
-          [0.08, 0.4],
-          [0.1, -0.5],
-          [0.06, -0.8],
-        ],
-        H,
-      ),
-    ),
-    0.08 * H,
-    k.hull,
-    2,
-  );
-  deck.position.y = 0.1 * H;
-  g.add(deck);
-  // The great ring round its middle, with a red neon line along its face.
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42 * H, 0.035 * H, 12, 64), k.hull);
-  ring.position.z = -0.1 * H;
-  g.add(ring);
-  const ringNeon = new THREE.Mesh(new THREE.TorusGeometry(0.42 * H, 0.004 * H, 6, 96), red);
-  ringNeon.position.z = -0.1 * H + 0.036 * H;
-  g.add(ringNeon);
-  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.02 * H, 0.3 * H, 0.03 * H), k.dark);
-    spoke.position.set(Math.cos(a) * 0.27 * H, Math.sin(a) * 0.27 * H, -0.1 * H);
-    spoke.rotation.z = a - Math.PI / 2;
-    g.add(spoke);
+  const hull = carrierHull(haloHull, env);
+  const g = hull.group;
+  for (const [i, { at, r }] of HALO_ENGINES.entries()) {
+    const p = plume(fire, (r * 0.72) / 0.3, i);
+    p.group.position.set(at[0], at[1], at[2] - bellEnd(r));
+    g.add(p.group);
+    plumes.push(p);
   }
-  // Swept wings with red neon on their trailing edges and an engine at each tip.
-  for (const sx of [-1, 1]) {
-    const wing = slab(
-      scaled(
-        [
-          [0.15, 0.1],
-          [0.75, -0.45],
-          [0.78, -0.62],
-          [0.15, -0.42],
-        ],
-        H,
-      ).map(([x, z]) => [x * sx, z] as [number, number]),
-      0.02 * H,
-      k.hull,
-      1,
-    );
-    g.add(wing);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.64 * H, 0.006 * H, 0.006 * H), red);
-    edge.position.set(sx * 0.465 * H, 0.012 * H, -0.52 * H);
-    edge.rotation.y = sx * Math.atan2(0.2, 0.63);
-    g.add(edge);
-    const tip = engine(k, fire, 0.035 * H, sx + 3, plumes);
-    tip.position.set(sx * 0.76 * H, 0, -0.64 * H);
-    g.add(tip);
-  }
-  // The stern: three engines.
-  for (const [i, x] of [-0.07, 0, 0.07].entries()) {
-    const e = engine(k, fire, 0.045 * H, i, plumes);
-    e.position.set(x * H, 0, -1.02 * H);
-    g.add(e);
-  }
-  // The launch mouth at the prow: a triangle of warm light.
+  // The launch hatch on the bow: a triangle of warm light, in his amber: yellower toward its edges
+  // (asked 2026-12-21).
   const tri = new THREE.Shape();
-  tri.moveTo(-0.07 * H, -0.05 * H);
-  tri.lineTo(0.07 * H, -0.05 * H);
-  tri.lineTo(0, 0.07 * H);
-  tri.lineTo(-0.07 * H, -0.05 * H);
-  // In his amber: yellower toward the triangle's edges (asked 2026-12-21).
+  tri.moveTo(-0.062 * H, -0.045 * H);
+  tri.lineTo(0.062 * H, -0.045 * H);
+  tri.lineTo(0, 0.066 * H);
+  tri.lineTo(-0.062 * H, -0.045 * H);
   const mouth = new THREE.Mesh(
     new THREE.ShapeGeometry(tri),
-    amberField(0.08 * H, [0, -0.01 * H], 1.6),
+    amberField(0.07 * H, [0, -0.01 * H], 1.6),
   );
-  // A glowing triangle hatch on the nose, pointing forward, seen from above and ahead.
-  mouth.position.set(0, 0.07 * H + 4, 0.76 * H);
-  mouth.rotation.set(-Math.PI / 2, 0, Math.PI);
+  mouth.position.set(0, HALO_MOUTH.y + 2.5, HALO_MOUTH.z);
+  mouth.rotation.set(-Math.PI / 2 + HALO_MOUTH.tilt, 0, Math.PI);
   mouth.userData.mouth = true;
   g.add(mouth);
-  const mouthGlow = glowSprite(AMBER.body, 0.4 * H, 0.5);
-  mouthGlow.position.set(0, 0.07 * H + 6, 0.76 * H);
+  const mouthGlow = glowSprite(AMBER.body, 0.3 * H, 0.4);
+  mouthGlow.position.set(0, HALO_MOUTH.y + 8, HALO_MOUTH.z);
   g.add(mouthGlow);
-  // Red neon running lines along the flanks.
+  // Painted on each wing, inboard of its dome.
   for (const sx of [-1, 1]) {
-    const line = new THREE.Mesh(new THREE.BoxGeometry(0.004 * H, 0.004 * H, 1.1 * H), red);
-    line.position.set(sx * 0.165 * H, 0.02 * H, -0.1 * H);
-    g.add(line);
+    const emblem = rebelEmblem(0.085 * H);
+    emblem.position.set(sx * 0.27 * H, 12.5, -0.2 * H);
+    g.add(emblem);
   }
-  g.add(
-    windows(
-      k,
-      12,
-      new THREE.Vector3(0.11 * H, 0.12 * H, 0.35 * H),
-      new THREE.Vector3(0.11 * H, 0.12 * H, -0.6 * H),
-      0.01 * H,
-    ),
-  );
-  g.add(
-    windows(
-      k,
-      12,
-      new THREE.Vector3(-0.11 * H, 0.12 * H, 0.35 * H),
-      new THREE.Vector3(-0.11 * H, 0.12 * H, -0.6 * H),
-      0.01 * H,
-    ),
-  );
-  const emblem = rebelEmblem(0.16 * H);
-  emblem.position.set(0, 0.15 * H + 1, 0.05 * H);
-  g.add(emblem);
-  const m = mast(k, 0.12 * H, 0.004 * H);
-  m.position.set(0, 0.14 * H, -0.7 * H);
-  g.add(m);
-  return view(g, plumes);
+  return hullView(hull, plumes);
+}
+
+/** A forged hull's flames, and the clock its halos blink by. */
+function hullView(hull: CarrierHull, plumes: Plume[]): CapitalView {
+  const v = view(hull.group, plumes);
+  return {
+    group: hull.group,
+    update(t) {
+      v.update(t);
+      hull.time.value = t;
+    },
+  };
 }
 
 /* ── The Rebels' emblem in neon ─────────────────────────────── */
@@ -1262,156 +1177,52 @@ export function neonEmblem(size: number, colour: string = AMBER.edge): THREE.Gro
  */
 function ringCarrier(env: THREE.Texture | null): CapitalView {
   const H = HULL_HALF;
-  const k = {
-    ...kit('ember', env, HULL.sand),
-    hull: hullSkin(HULL.copper, { name: HULL_MATERIAL, env, plate: 34, glow: 0.08, chrome: 1 }),
-    seam: hullSkin(HULL.umber, { env, plate: 18, glow: 0.02 }),
-  };
+  const k = kit('ember', env, HULL.sand);
   const fire = fireById(SIDE_FIRE.ember);
   const plumes: Plume[] = [];
-  const g = new THREE.Group();
-  const deck = (w: number, zf: number, zb: number, y: number, h: number, mat: THREE.Material) => {
-    const s = slab(
-      mirrored(
-        scaled(
-          [
-            [0, zf],
-            [w * 0.55, zf - 0.03],
-            [w, zf - 0.14],
-            [w, zb + 0.06],
-            [w * 0.7, zb],
-          ],
-          H,
-        ),
-      ),
-      h * H,
-      mat,
-      1.5,
-    );
-    s.position.y = y * H;
-    g.add(s);
-    return s;
-  };
+  const hull = carrierHull(ringHull, env);
+  const g = hull.group;
   const m4 = new THREE.Matrix4();
-  // The stack, as in his picture: thin white decks with dark lit floors between, symmetric top
-  // and bottom, the ledges and slim fingers reaching further out past the prow the nearer they
-  // run to the middle. [half width, prow, stern, height, thickness, lit floor?]
-  const LAYERS: [number, number, number, number, number, boolean][] = [
-    [0.13, 0.86, -0.7, 0.17, 0.03, false],
-    [0.115, 0.8, -0.72, 0.14, 0.03, true],
-    [0.15, 1.0, -0.74, 0.115, 0.018, false],
-    [0.12, 0.7, -0.72, 0.09, 0.03, true],
-    [0.09, 1.16, 0.1, 0.065, 0.018, false],
-    [0.1, 0.5, -0.7, 0.045, 0.03, true],
-    [0.06, 1.3, 0.45, 0.022, 0.016, false],
-  ];
-  for (const sy of [-1, 1]) {
-    for (const [w, zf, zb, y, h, dark] of LAYERS)
-      deck(w, zf, zb, sy * y, h, dark ? k.seam : k.hull);
-  }
-  deck(0.17, 1.04, -0.76, 0, 0.03, k.hull);
-  deck(0.03, 1.38, 0.7, 0, 0.04, k.hull);
-  // Rows of small lit windows along the dark floors (one instanced mesh: hundreds of windows).
+  // Rows of small round windows along the dark floors (one instanced mesh: hundreds of windows).
   const spots: THREE.Vector3[] = [];
   let seed = 7;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  for (const sy of [-1, 1]) {
-    for (const sx of [-1, 1]) {
-      for (const [w, zf, zb, y, , dark] of LAYERS) {
+  for (const sy of [-1, 1])
+    for (const sx of [-1, 1])
+      for (const [w, zf, zb, y, , dark] of RING_LAYERS) {
         if (!dark) continue;
-        for (let z = zf - 0.06; z > zb + 0.04; z -= 0.014) {
+        for (let z = zf - 0.27; z > zb + 0.06; z -= 0.016) {
           if (rnd() < 0.3) continue;
-          spots.push(new THREE.Vector3(sx * (w * H + 2.2), sy * y * H, z * H));
+          spots.push(new THREE.Vector3(sx * (w * H + 0.4), sy * y * H, z * H));
         }
       }
-    }
-  }
-  // Small blocks along the decks: vents, hatches, aerials, the busy detail of a ship this size.
-  const bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), k.hull, 90);
-  for (let i = 0; i < 90; i++) {
-    const [w, zf, zb, y, h] = LAYERS[[0, 2, 4][i % 3]];
-    const sy = i % 2 ? 1 : -1;
-    const z = zb + 0.08 + rnd() * (zf - zb - 0.2);
-    const sz = 0.008 + rnd() * 0.02;
-    m4.compose(
-      new THREE.Vector3((rnd() * 2 - 1) * (w - 0.03) * H, sy * (y + h / 2 + sz / 2) * H, z * H),
-      new THREE.Quaternion(),
-      new THREE.Vector3(sz * H * (1 + rnd()), sz * H, sz * H * (1 + 2 * rnd())),
-    );
-    bits.setMatrixAt(i, m4);
-  }
-  g.add(bits);
-  const lit = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1.2, 0.017 * H, 0.008 * H),
-    k.lamp,
-    spots.length,
-  );
+  const pane = new THREE.CylinderGeometry(2.3, 2.3, 1.2, 10);
+  pane.rotateZ(Math.PI / 2);
+  const lit = new THREE.InstancedMesh(pane, k.lamp, spots.length);
   spots.forEach((p, i) => {
     lit.setMatrixAt(i, m4.makeTranslation(p.x, p.y, p.z));
   });
   lit.userData.windows = spots.length;
   g.add(lit);
-  // The great swoops over and under the stack: a white shell rising toward the stern and falling
-  // over the ring engine.
-  const swoop = (sy: number) => {
-    const s = new THREE.Shape();
-    const p = (z: number, y: number) => new THREE.Vector2(z * H, sy * y * H);
-    const a = p(0.42, 0.185);
-    s.moveTo(a.x, a.y);
-    const c1 = p(0.1, 0.17);
-    const c2 = p(-0.32, 0.44);
-    const top = p(-0.6, 0.44);
-    s.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, top.x, top.y);
-    const c3 = p(-0.78, 0.44);
-    const c4 = p(-0.8, 0.3);
-    const end = p(-0.92, 0.26);
-    s.bezierCurveTo(c3.x, c3.y, c4.x, c4.y, end.x, end.y);
-    // Down to the deck behind and solid all along it, a shell grown out of the stack.
-    const back = p(-0.9, 0.185);
-    s.lineTo(back.x, back.y);
-    const base = p(0.42, 0.182);
-    s.lineTo(base.x, base.y);
-    s.lineTo(a.x, a.y);
-    const width = 0.14 * H;
-    const geo = new THREE.ExtrudeGeometry(s, {
-      depth: width,
-      bevelEnabled: true,
-      bevelSize: 3,
-      bevelThickness: 3,
-      bevelSegments: 2,
-      curveSegments: 24,
-    });
-    // Shape x is the length (z), y is up, its depth runs across the ship.
-    geo.rotateY(-Math.PI / 2);
-    geo.translate(width / 2, 0, 0);
-    const mesh = new THREE.Mesh(geo, k.hull);
-    mesh.userData.swoop = sy;
-    g.add(mesh);
-    // A dark lit band along the swoop's flank, and the neon emblem.
+  // The neon emblem on each flank of the two backs.
+  for (const sy of [-1, 1])
     for (const sx of [-1, 1]) {
-      const em = neonEmblem(0.12 * H);
-      em.position.set(sx * (width / 2 + 3.5), sy * 0.3 * H, -0.58 * H);
+      const em = neonEmblem(0.098 * H);
+      em.position.set(sx * 0.1 * H, sy * 0.262 * H, -0.5 * H);
       em.rotation.y = (sx * Math.PI) / 2;
       g.add(em);
     }
-  };
-  swoop(1);
-  swoop(-1);
-  // The ring engine at the stern.
-  const ez = -0.9 * H;
-  const R = 0.23 * H;
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(R, 0.035 * H, 16, 72), k.hull);
-  collar.position.z = ez;
-  g.add(collar);
+  // The ring engine at the stern: a drum with a turbine of dark slats in the copper collar.
+  const { z: ez, r: R } = RING_ENGINE;
+  const lining = hullSkin(HULL.umber, { env, plate: 18, glow: 0.02 });
+  lining.side = THREE.DoubleSide;
   const drum = new THREE.Mesh(
     new THREE.CylinderGeometry(R * 0.92, R * 0.92, 0.16 * H, 48, 1, true),
-    k.seam,
+    lining,
   );
-  drum.material = hullSkin(HULL.umber, { env, plate: 18, glow: 0.02 });
-  drum.material.side = THREE.DoubleSide;
   drum.rotation.x = Math.PI / 2;
   drum.position.z = ez + 0.06 * H;
   g.add(drum);
@@ -1456,101 +1267,12 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
   const outerGlow = glowSprite(RING_RED.body, R * 4, 0.3);
   outerGlow.position.z = ez - 0.06 * H;
   g.add(outerGlow);
-  // Struts tie the stack to the collar.
-  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.025 * H, 0.025 * H, 0.2 * H), k.hull);
-    strut.position.set(Math.cos(a) * R * 0.75, Math.sin(a) * R * 0.75, ez + 0.14 * H);
-    g.add(strut);
-  }
   // A soft flame out of the ring, so it moves like every other engine in the battle.
   const p = plume(fire, (0.1 * H) / 0.3, 21);
   p.group.position.z = ez - 0.03 * H;
   g.add(p.group);
   plumes.push(p);
-  // Wings and fins (asked 2026-12-21: "it's a ring … more like wings and fins, to give it like
-  // cool"): a great swept wing each side off the middle deck, its trailing edge lit in red-orange
-  // neon, a lamp at each tip, and small canard fins forward.
-  const neon = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(RING_RED.body).multiplyScalar(1.8),
-    toneMapped: false,
-  });
-  for (const sx of [-1, 1]) {
-    const plan: [number, number][] = [
-      [0.16, 0.35],
-      [0.62, -0.38],
-      [0.66, -0.5],
-      [0.58, -0.52],
-      [0.16, -0.25],
-    ];
-    // Mirrored by its outline, not by a negative scale (that turns its faces inside out).
-    const side = (pts: [number, number][]) => pts.map(([x, z]) => [sx * x, z] as [number, number]);
-    const wing = slab(scaled(side(plan), H), 0.016 * H, k.hull, 1.5);
-    wing.rotation.z = sx * 0.06;
-    wing.userData.wing = sx;
-    g.add(wing);
-    // The neon along the trailing edge, from the hull out to the tip.
-    const a = new THREE.Vector3(sx * 0.17 * H, 0, -0.26 * H);
-    const b = new THREE.Vector3(sx * 0.58 * H, 0.035 * H * 0.6, -0.525 * H);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.006 * H, 0.006 * H, a.distanceTo(b)), neon);
-    edge.position.copy(a).add(b).multiplyScalar(0.5);
-    edge.lookAt(b.clone().add(g.position));
-    g.add(edge);
-    const tip = mast(k, 0.05 * H, 0.003 * H);
-    tip.position.set(sx * 0.64 * H, 0.02 * H, -0.46 * H);
-    g.add(tip);
-    // A tall fin standing on each wing near its root.
-    const fin = slab(
-      scaled(
-        [
-          [0, 0.05],
-          [0.012, -0.05],
-          [0.012, -0.2],
-          [0, -0.22],
-          [-0.012, -0.2],
-          [-0.012, -0.05],
-        ],
-        H,
-      ),
-      0.12 * H,
-      k.hull,
-      1,
-    );
-    fin.position.set(sx * 0.36 * H, 0.07 * H, -0.2 * H);
-    fin.rotation.z = -sx * 0.25;
-    g.add(fin);
-    const canard = slab(
-      scaled(
-        side([
-          [0.15, 0.78],
-          [0.3, 0.6],
-          [0.3, 0.55],
-          [0.15, 0.6],
-        ]),
-        H,
-      ),
-      0.01 * H,
-      k.hull,
-      1,
-    );
-    g.add(canard);
-  }
-  // Masts and a bridge on the top deck.
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08 * H, 0.03 * H, 0.1 * H), k.hull);
-  bridge.position.set(0, 0.19 * H, 0.55 * H);
-  g.add(bridge);
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.082 * H, 0.008 * H, 0.06 * H), k.lamp);
-  glass.position.set(0, 0.2 * H, 0.58 * H);
-  g.add(glass);
-  for (const [x, z, h] of [
-    [0.03, 0.5, 0.08],
-    [-0.04, 0.3, 0.05],
-    [0.06, 0.1, 0.06],
-  ] as const) {
-    const m = mast(k, h * H, 0.003 * H);
-    m.position.set(x * H, 0.18 * H, z * H);
-    g.add(m);
-  }
-  const v = view(g, plumes);
+  const v = hullView(hull, plumes);
   return {
     group: g,
     update(t) {

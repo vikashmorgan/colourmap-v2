@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { HOOP_RADIUS, HULL_HALF } from '@/lib/art/space';
+import { HULL_HALF } from '@/lib/art/space';
 import {
   farSun,
-  HOOP_FUNNEL,
-  HOOP_SEGMENTS,
-  hoop,
   mine,
   mothership,
   portal,
   SKY,
   satellite,
   spaceEnv,
-  spinHoop,
   starfield,
   station,
   turnPortal,
@@ -63,36 +59,6 @@ describe('the sky and what is in it', () => {
     expect(blinks).toBeGreaterThanOrEqual(2);
   });
 
-  it('builds a hoop you fit through, with a glow ring that can light up', () => {
-    const g = hoop();
-    const box = new THREE.Box3().setFromObject(g);
-    expect(box.max.x).toBeGreaterThan(HOOP_RADIUS * 0.9);
-    expect(box.max.x).toBeLessThan(HOOP_RADIUS * 1.6);
-    expect(g.children.some((c) => c.userData.glow)).toBe(true);
-  });
-
-  it('makes a boost ring whose lights chase round and flare when you fly through', () => {
-    const g = hoop();
-    const kids = (key: string) => g.children.filter((c) => c.userData[key] !== undefined);
-    expect(kids('segment')).toHaveLength(HOOP_SEGMENTS);
-    expect(kids('funnel')).toHaveLength(HOOP_FUNNEL);
-    expect(kids('spin')).toHaveLength(2);
-    // The funnel leads through the ring the way you fly (+z), narrowing.
-    const funnel = kids('funnel') as THREE.Mesh[];
-    expect(funnel.every((f) => f.position.z > 0)).toBe(true);
-    const op = (c: THREE.Object3D) =>
-      ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity;
-    const glow = g.children.find((c) => c.userData.glow) as THREE.Object3D;
-    spinHoop(g, 1, 99);
-    expect(op(glow)).toBeLessThan(0.01);
-    const segs = kids('segment').map(op);
-    // One segment leads the chase, the rest are dimmer.
-    expect(Math.max(...segs) - Math.min(...segs)).toBeGreaterThan(0.3);
-    spinHoop(g, 1, 0);
-    expect(op(glow)).toBeGreaterThan(0.8);
-    expect(kids('segment').every((c) => op(c) === 1)).toBe(true);
-  });
-
   it('builds a spiked mine with a red light that blinks', () => {
     const g = mine();
     expect(g.children.length).toBeGreaterThan(6);
@@ -109,7 +75,7 @@ describe('the sky and what is in it', () => {
   });
 
   it('builds the station three ways, each longer in the hub', () => {
-    const hubs = (['ring', 'twin', 'spindle'] as const).map((k) => station(k).userData.hub);
+    const hubs = (['round', 'twin', 'spindle'] as const).map((k) => station(k).userData.hub);
     expect(hubs[0]).toBeLessThan(hubs[1]);
     expect(hubs[1]).toBeLessThan(hubs[2]);
   });
@@ -119,7 +85,7 @@ describe('the sky and what is in it', () => {
     const spin = twin.children.find((c) => c.userData.spin) as THREE.Object3D;
     turnPortal(twin, 4);
     expect(spin.rotation.y).toBeCloseTo(1);
-    expect(portal('hex').children.length).toBe(portal('ring').children.length);
+    expect(portal('hex').children.length).toBe(portal('round').children.length);
   });
 
   it('gives the motherships their finish', () => {

@@ -4,7 +4,7 @@ import DriveGame from '@/components/DriveGame';
 
 /** The drive game on its own, full screen, no app around it (lib/drive-site.ts). */
 export const metadata: Metadata = {
-  title: 'Colour Drive',
+  title: 'Space Race',
   description:
     'A racing game: a hover ship or a car across sunset salt flats, banked coast roads, canyons, Chinatown at night with Undertown under its street, the Neon District and Mars.',
 };

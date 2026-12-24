@@ -72,6 +72,7 @@ import {
   PORTAL_A,
   PORTAL_B,
   PORTAL_OPENING,
+  PORTAL_STATIONS,
   passesThrough,
   pickTarget,
   pirateCounts,
@@ -96,6 +97,7 @@ import {
   SHIP_TRAITS,
   SPUTNIKS,
   SQUAD,
+  STATION_CLEAR,
   STREAK_GAP,
   scale,
   segmentHits,
@@ -591,6 +593,16 @@ describe('portals, hoops and mines', () => {
     expect(passesThrough([0, 0, 1], [0, 0, -1], c, 0, 10)).toBe(true);
     expect(passesThrough([20, 0, -1], [20, 0, 1], c, 0, 10)).toBe(false);
     expect(passesThrough([0, 0, -3], [0, 0, -1], c, 0, 10)).toBe(false);
+  });
+
+  it('stands a sky station beside each warp portal, clear of its mouth and of the rocks', () => {
+    const b = newBattle();
+    PORTAL_STATIONS.forEach((st, i) => {
+      const off = dist(st.pos, [PORTAL_A, PORTAL_B][i].pos);
+      expect(off).toBeGreaterThan(STATION_CLEAR + 100);
+      expect(off).toBeLessThan(600);
+      for (const r of b.rocks) expect(dist(r.pos, st.pos)).toBeGreaterThan(r.r + STATION_CLEAR);
+    });
   });
 
   it('starts with two linked portals, nine hoops and a dozen mines, rocks kept off the portals', () => {

@@ -40,6 +40,7 @@ import {
   type Phase,
   type Place,
   PORTAL_A,
+  PORTAL_STATIONS,
   playerOf,
   RAIDER_HALF,
   REPAIR_AT,
@@ -97,6 +98,7 @@ import {
 } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
 import { cueFor, engineTone } from '@/lib/art/space-sound';
+import { hiddenBy, sunsetAt, sunToward } from '@/lib/art/space-sunset';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
@@ -136,11 +138,18 @@ import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-p
 import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import { type OutpostsView, outposts } from './outposts';
-import { JUPITER_DIR, JUPITER_DISTANCE, paintPlanet, planet, turnPlanet } from './planet';
+import {
+  JUPITER_DIR,
+  JUPITER_DISTANCE,
+  JUPITER_RADIUS,
+  paintPlanet,
+  planet,
+  sunsetPlanet,
+  turnPlanet,
+} from './planet';
 import {
   FINISHES,
   farSun,
-  hoop,
   mine,
   mothership,
   portal,
@@ -155,6 +164,7 @@ import {
 } from './props';
 import { RallyView } from './rally';
 import { Rays } from './rays';
+import { cutPortal, cutStation, hoop, PORTAL_CUTS, STATION_CUTS, type StationCut } from './rings';
 import { type RockField, rockField } from './rocks';
 import { weather } from './ship-paint';
 import { SpaceSound } from './sound';
@@ -231,9 +241,11 @@ export interface LockMark {
   stun: 'freeze' | 'shock' | null;
 }
 
-/** Where the satellites drift. */
+/** How strong the sun is over the fight in space. */
+const SPACE_SUN = 2.4;
 /** Thinner haze for the bigger battlefield: the far fleet reads as a silhouette. */
 export const SPACE_FOG = 0.00028 / Math.sqrt(WORLD);
+/** Where the satellites drift. */
 export const SATELLITES: Vec3[] = (
   [
     [420, 160, -300],
@@ -245,6 +257,9 @@ export const SATELLITES: Vec3[] = (
 ).map(([x, y, z]) => [x * WORLD, y * WORLD, z * WORLD]);
 /** The station sits in its own repair field (lib/art/space.ts REPAIR_AT). */
 export const STATION_AT: Vec3 = REPAIR_AT;
+const STATION_YAW = 0.9;
+/** The first stations, from before the copper ones. */
+type OldStation = Exclude<SpaceDesign['station'], StationCut>;
 /** The Nova Core station, below and to one side of the supernova it feeds on. */
 export const NOVA_CORE_AT: Vec3 = [NOVA_AT[0] + 330, NOVA_AT[1] - 180, NOVA_AT[2] - 280];
 /** The portal, off to one side of the field, facing across the battle. */
@@ -309,6 +324,7 @@ export class SpaceScene {
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
+  private sunDisc: THREE.Group;
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
   private capitals: CapitalView[] = [];
@@ -335,6 +351,8 @@ export class SpaceScene {
   /** The far sky (stars, sun, haze) rides with the camera, so the bigger field never reaches it. */
   private sky: { o: THREE.Object3D; at: THREE.Vector3 }[] = [];
   private station!: THREE.Group;
+  /** The sky stations beside the warp portals. */
+  private keepers: THREE.Group[] = [];
   /** The two linked portals, the hoops and the mines. */
   private portals: THREE.Group[] = [];
   private hoops: THREE.Group[] = [];
@@ -447,6 +465,7 @@ export class SpaceScene {
     this.scene.add(this.sun, this.fill);
     const stars = starfield();
     const sunDisc = farSun();
+    this.sunDisc = sunDisc;
     this.scene.add(stars, sunDisc);
     // A broad warm haze round the battle, stronger under the Warm haze sky.
     this.haze = glowSprite('#7a4a28', 6000, 0);
@@ -552,6 +571,7 @@ export class SpaceScene {
     const d = this.design;
     for (const g of [
       this.station,
+      ...this.keepers,
       this.planet,
       ...this.portals,
       ...this.motherships,
@@ -574,31 +594,48 @@ export class SpaceScene {
     this.rocks = rockField(this.battle.rocks);
     this.scene.add(this.rocks.group);
     if (this.place === 'space') this.outposts.choose(d.mines);
-    this.station = station(d.station);
     // Two UFO Classic saucers docked at the station (asked 2026-12-19: "the saucer, the flying
     // UFO, as a classic one to have in the space stations").
-    for (const z of [-1, 1]) {
+    const home = STATION_CUTS.find((c) => c === d.station);
+    this.station = home ? cutStation(home, STATION_YAW) : station(d.station as OldStation);
+    for (const s of [-1, 1]) {
       const saucer = buildFighter('saucer', this.env);
       saucer.group.scale.setScalar(2.4);
-      // On the hub's two ends, standing off them like ships at a dock.
-      saucer.group.position.set(0, 0, z * (this.station.userData.hub / 2 + 9));
-      saucer.group.rotation.x = Math.PI / 2;
+      // Off the hub's two sides, like ships at a dock.
+      const off = s * (this.station.userData.hub / 2 + 9);
+      if (this.station.userData.dock === 'x') saucer.group.position.set(off, 0, 0);
+      else {
+        saucer.group.position.set(0, 0, off);
+        saucer.group.rotation.x = Math.PI / 2;
+      }
       this.station.add(saucer.group);
     }
     this.station.position.set(...STATION_AT);
-    this.station.rotation.y = 0.9;
+    this.station.rotation.y = STATION_YAW;
     this.scene.add(this.station);
-    this.portals = this.battle.portals.map((p) => {
-      const g = portal(d.portal);
+    // The other two sky stations keep a warp portal each, so no two are alike.
+    this.keepers =
+      this.battle.place === 'space'
+        ? STATION_CUTS.filter((c) => c !== (home ?? 'wheel')).map((c, i) => {
+            const { pos, yaw } = PORTAL_STATIONS[i];
+            const g = cutStation(c, yaw);
+            g.position.set(...pos);
+            g.rotation.y = yaw;
+            this.scene.add(g);
+            return g;
+          })
+        : [];
+    this.portals = this.battle.portals.map((p, i) => {
+      const g = d.portal === 'each' ? cutPortal(PORTAL_CUTS[i % 2], p.yaw) : portal(d.portal);
       g.position.set(...p.pos);
       g.rotation.y = p.yaw;
       this.scene.add(g);
       return g;
     });
-    this.hoops = this.battle.hoops.map((h) => {
+    this.hoops = this.battle.hoops.map((h, i) => {
       // The great gates on Mars fly like hoops but stand as stone, forged or steel rings.
       const plan = h.gate && MARS_GATES.find((m) => m.kind === h.gate);
-      const g = plan ? marsArchGate(plan) : hoop();
+      const g = plan ? marsArchGate(plan) : hoop(i);
       g.position.set(...h.pos);
       g.rotation.y = h.yaw;
       this.scene.add(g);
@@ -706,7 +743,7 @@ export class SpaceScene {
     if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
     else this.sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.sun.color.set(onMars ? L.sun : '#ffd8b0');
-    this.sun.intensity = onMars ? L.power : 2.4;
+    this.sun.intensity = onMars ? L.power : SPACE_SUN;
     this.fill.color.set(onMars ? L.sky : '#4a3c30');
     this.fill.groundColor.set(onMars ? L.sand : '#0a0806');
     this.fill.intensity = onMars ? L.fill : 0.5;
@@ -1164,11 +1201,28 @@ export class SpaceScene {
       .multiplyScalar(JUPITER_DISTANCE)
       .add(this.camera.position);
     turnPlanet(this.planet, this.t);
+    this.lightSky();
     this.tunnel.group.position.copy(this.camera.position);
     this.tunnel.group.quaternion.copy(this.camera.quaternion);
     this.tunnel.update(this.t, this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
     this.renderer.render(this.scene, this.camera);
     this.sendStatus(false);
+  }
+
+  /** The sky's own light, frame by frame: in space the sun that sets behind the planet now and then,
+   * over Mars the ships' haze, which takes the sky's colour wherever you look. */
+  private lightSky() {
+    if (this.battle.place === 'mars') {
+      this.mars?.haze(this.camera, (this.scene.fog as THREE.FogExp2).color);
+      return;
+    }
+    const k = this.design.planet === 'none' ? 0 : sunsetAt(this.t);
+    const dir = new THREE.Vector3(...sunToward(SUN_DIR.toArray(), JUPITER_DIR.toArray(), k));
+    const gone = hiddenBy(dir.toArray(), JUPITER_DIR.toArray(), JUPITER_RADIUS / JUPITER_DISTANCE);
+    this.sunDisc.quaternion.setFromUnitVectors(SUN_DIR, dir);
+    sunsetPlanet(this.planet, dir, k, gone);
+    this.sun.position.copy(dir).multiplyScalar(100);
+    this.sun.intensity = SPACE_SUN * (1 - 0.72 * gone);
   }
 
   private placeCraft(c: Craft, v: FighterView, dt: number) {
@@ -1258,7 +1312,10 @@ export class SpaceScene {
         if (c.userData.blink) c.visible = Math.sin(this.t * 2 + s.id) > 0.6;
       }
     }
-    this.station.rotation.z += dt * 0.03;
+    for (const g of [this.station, ...this.keepers]) {
+      if (g.userData.turn) g.userData.turn(this.t);
+      else g.rotation.z += dt * 0.03;
+    }
     for (const p of this.portals) turnPortal(p, this.t);
     if (this.gate) {
       turnPortal(this.gate, this.t);

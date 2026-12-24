@@ -4,7 +4,7 @@ import { siteFor, sitePath } from '@/lib/drive-site';
 import { updateSession } from '@/lib/supabase/proxy';
 
 export async function proxy(request: NextRequest) {
-  // A game's own site (Colour Drive, Delta Clash): every page is the game, no session, no login.
+  // A game's own site (Space Race, Delta Clash): every page is the game, no session, no login.
   const page = siteFor(request.headers.get('host'));
   if (page) {
     const to = sitePath(request.nextUrl.pathname, page);

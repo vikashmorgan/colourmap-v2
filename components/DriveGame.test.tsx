@@ -552,7 +552,7 @@ describe('Drive', () => {
   it('opens on the title, then the ring on the track raced last', () => {
     window.localStorage.setItem(LAST_TRACK_KEY, 'neon');
     render(<DriveGame />);
-    expect(screen.getByTestId('title-screen').textContent).toContain('Colour Drive');
+    expect(screen.getByTestId('title-screen').textContent).toContain('Space Race');
     expect(screen.queryByTestId('track-ring')).toBeNull();
     // Behind the title the Golden Track drives itself in the hover ship.
     expect(engine.setPreview).toHaveBeenLastCalledWith(false);

@@ -56,6 +56,13 @@ describe('the Mars city plan', () => {
     expect(solids.filter((s) => s.tag === 'pillar').length).toBeGreaterThan(2);
   });
 
+  it('runs every bridge from inside one building to inside another', () => {
+    const inside = (p: Vec3) =>
+      solids.some((s) => s.tag !== 'bridge' && s.tag !== 'pillar' && insideSolid(s, p));
+    for (const b of MARS_BRIDGES)
+      for (const [x, z] of [b.from, b.to]) expect(inside([x, G + b.y, z])).toBe(true);
+  });
+
   it('hangs the sky bridges between towers, high up', () => {
     for (const b of MARS_BRIDGES.slice(1)) {
       expect(b.every).toBe(0);
@@ -84,6 +91,12 @@ describe('the Mars city plan', () => {
   it('runs pipes on trestle legs', () => {
     for (const p of MARS_PIPES) expect(pipeLegs(p).length).toBeGreaterThan(0);
     expect(solids.filter((s) => s.tag === 'pipe').length).toBeGreaterThan(MARS_PIPES.length);
+  });
+
+  it('makes the factory solid: legs, reactor, tanks, chimneys, pump stations and pipelines', () => {
+    const tags = new Set(solids.map((s) => s.tag));
+    for (const t of ['vault', 'pumps', 'pier', 'reactor', 'tank', 'chimney', 'intake', 'pipeline'])
+      expect(tags, t).toContain(t);
   });
 
   it('sets domes on the floor and bubbles floating above them', () => {

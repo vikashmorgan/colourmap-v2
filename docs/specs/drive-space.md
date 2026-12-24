@@ -259,8 +259,8 @@ device (`drive.space.design`).
 | Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
 | Pirate mothership | Skull dreadnought, Classic | the pirate mothership from afar |
 | Hull finish | Copper, Dark bronze, Rusted (both motherships' finish; round 24) | the pirate mothership |
-| Space station | Ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
-| Portal | Ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
+| Space station | Six-sided wheel, Needle, Two shells (Round 34), Round ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
+| Portal | Each its own (Round 34), Round ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
 | Planet | Jupiter, Saturn (with rings), None | the whole scene from behind your carrier |
 | Asteroids | Field (150), Dense (260), Sparse (70) | circling the biggest rock |
 | Sky | Night, Warm haze (sepia sky, thicker fog) | the whole scene |
@@ -490,25 +490,19 @@ ship, or the big bridges on top so you can pass through and below", and "domes t
 inside them … connect to bigger domes with bubbles … in the air … tubes going around, connecting
 roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/space/mars-city.ts`.
 
-- **The works** (east of the dish fields): two halls in the City app's shapes (a sawtooth works
-  with lit glass in each tooth, a foundry with three chimneys and a lit pour door) stand either side
-  of an **arch**: a 90 m wide, 120 m high gap under a solid deck, lit by lamps marching through, to
-  fly through along x. An assembly hall under a ribbed vault and a kiln works with glowing mouths
-  sit beyond.
-- **Atomic plants**: three cooling towers (210 to 240 m), steam rising and spreading from their
-  lips; smoke from the chimneys and kilns.
-- **Pipelines**: big pipes on trestle legs, flanged every 30 m, low from the foundry to the cooling
-  towers and high (120 to 200 m) out to the towers.
+- **The works** (east of the dish fields): the pulse factory (Round 26, below) round a 90 m wide,
+  120 m high gate you fly through along x, with three cooling towers (210 to 240 m) steaming.
+- **Pipelines**: big pipes on trestle legs, high (120 to 200 m) out to the towers.
 - **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
   Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
-  between the pillars, or over), and two sky bridges hung between towers at 330 and 470 m.
+  between the pillars, or over), from a copper drum at the works into the first tower, and two sky bridges hung between towers at 330 and 470 m.
 - **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
   from inside in his amber with a city in silhouette, a lit ring at its foot. Five glass bubbles
   float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
   domes and wind up round each dome to its bubble; lit roads run on the sand beneath, and one runs
   to the works.
-- **Solid**: towers, halls, the arch's deck, coolers, bridge decks, pillars, pipes, domes and
+- **Solid**: towers, the works, the gate's deck, coolers, bridge decks, pillars, pipes, domes and
   bubbles all bump you like rocks (pushed out, half speed, 8 hull) and stop bolts. The arch's gap
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
@@ -1002,7 +996,10 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   in its inner face and domes on top. Domes and towers stand round the sulfur lake; a tower stands on
   a rock in the middle of it, with a lit bridge out to it. The way in from the tunnel is open.
 - **The mesa towns.** Three drums of layered rock, a dome town on each, homes round their upper half,
-  the pulse running up an open seam, and lit bridges from the first to the other two.
+  the pulse running up an open seam, and a long lit arch from each to each of the others. Every arch
+  lands on the rock well in from the edge, on a copper gate with a ramp down into the town, and a
+  strut out of the cliff holds each end up (asked 2026-12-24: bridges "actually connecting all the
+  way across the different mesas").
 - **Copper motherships.** Every big ship in the sky wears the domes' plates, stains and settled sand:
   yours pale copper, the pirates' darker rusty copper, the Orbit ship deep bronze. No grey, no white
   paint; the skull and the Rebel emblem stay cream. So do the pirates' guns and towers, the portals,
@@ -1200,6 +1197,44 @@ interesting as well". Plan in `lib/art/mars-formations.ts`.
 - **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
   smallest patches and its fine folds.
 
+## Round 30: one world (built 2026-12-24)
+
+Asked 2026-12-24: "what other things we can do that give the world coherence and beauty and something
+that looks visually amazing", then "All of them" to a list of eight ideas. Where this differs from
+"Mars: the air, the land and the lights", this is right.
+
+- **One light.** Over Mars a broad golden sun hangs low behind the towers. Every building, rock and
+  dome throws a long shadow on the sand (the ground picture now covers the cliffs, the crater, the
+  mesas and the ring), and anything with the sun behind it wears the same thin gold rim.
+- **One dust.** What is near stays crisp; what is far goes pale in layers. Three ranks of mountains
+  stand on the horizon, each more dust than the one before. Ships fade into the colour of the sky
+  behind them, gold toward the sun and umber away from it.
+- **Everything touches the ground.** Sand banks against the foot of whatever stands on Mars and lies
+  on its ledges and roofs. It is matt, even on copper, and takes no rim. Rock lays its own
+  sand, rippled like the desert, so no edge shows where they meet; glass stays clean. The race's
+  plain and the oasis keep their own ground, and run out into the same desert sand.
+- **Real dunes.** The wind blows from the sun's side, so each dune has a long lit back and a steep
+  dark lee, with ripples over it. They lie down where things stand. Craters are few and worn.
+- **One story.** The city's windows, the glow in the domes and the light they spill on the sand
+  breathe in one slow wave that goes out from the works, on the same beat as the ore (6.25 s).
+- **Empty desert, one giant landmark.** The north is left to the dunes and **the fallen ring**: the
+  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. Seen from the middle of the
+  fight, the moon hangs inside it. It broke near the top. Some windows are still warm and the pulse
+  runs round it to the break. The band is solid; fly through the middle or the gap. The moon is
+  paler and calmer, in the sand's own colours.
+- **Moments that move.**
+  - *The storm has a front.* A wall of dust over a kilometre high rolls across the field from the
+    sun's side. The air is clear until it passes you and thick after. Same times as before (45 s,
+    every two minutes), and still only a look.
+  - *Sand streams* off the dunes' crests, more in a storm.
+  - *The sun sets behind Jupiter.* Every five minutes over the fight in space the sun slides across
+    the sky and goes behind the planet, whose edge burns as one thin ring for 16 s; then it comes
+    back. The light dims with it. You always arrive in full light. With no planet in the design
+    space, the sun stays put.
+- **Light on a phone.** The dunes come from one small picture made on the device; the mountains are
+  part of the sky. The wall, the streaming sand and the ring (with a coarse far copy) are the only
+  new drawings. Nothing is downloaded.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
@@ -1222,3 +1257,92 @@ the cities with their turrets … attack and conquer them."
 - A solar system menu: pick a planet to fly to.
 - Each planet has its own station in the sky above it.
 - You can dive into a planet's atmosphere and attack its cities and their turrets, to conquer them.
+
+## Round 31: the two great motherships rebuilt (built 2026-12-24)
+
+Asked, of the Halo carrier and the Ring-drive: "improve both motherships of the designs we've made
+for the rest". They are built like the domes and stations, in `components/space/carrier-hulls.ts`.
+
+- **Halo.** A long round hull in place of the square block, belted, with two rows of round windows
+  down each side and pipes along its shoulders. Its stern swells into a round shoulder that closes
+  like a dome over three cowled engines. Flat domes stand on its back and hang below. The great ring
+  is sixteen rounded copper hulls on a dark core, eight of them with a dome, on four braced arms.
+- **Ring-drive.** The same ship: stacked decks with lit floors, long fingers past the prow, the ring
+  engine. The decks have soft edges, the backs over and under them are whalebacks with a great dome
+  on the crest and others stepping down to the bow, and the engine sits in a deep ribbed collar.
+- One dome on each is golden: the Halo's second, the Ring-drive's greatest.
+- **Wings** on both are thick, rounded in front and thin behind, with neon along the back edge, domes
+  on top and a pod at each tip. The emblem, the launch hatch and the flames stay.
+- Both weather as they are hurt, and have a coarse copy for far away.
+- **No grey from far off.** Distance washed the copper hulls out to grey, the pirate mothership most.
+  They keep their warmth now. The Nova Core station, its comet's factories and the clockwork round
+  the Mars gate are copper too.
+
+## Round 32: the pulse factory (built 2026-12-24)
+
+Asked: factories that harness the pulse in the land "through webs of tubes, tunnels, cables", that
+"pump stuff", with "pipelines as an element, a graphical element, pipelines, but also tubes and
+cables", so lakes, ore and works read as "a whole ecosystem". The plan is data in
+`lib/art/pulse-works.ts`; the view is `components/space/pulse-works.ts`. It replaces the plain halls
+of the works.
+
+- **The reactor gate.** Two copper legs hold a deck, and on it a copper ball round the pulse. You fly
+  under it, along a glowing crack in the ground.
+- **The halls.** Two long copper vaults with great round-topped windows, and a pump house whose three
+  pistons ride up slowly and fall with the beat, one after another. Four tanks, three smoking
+  chimneys, three cooling towers and a flare stand round them, joined by pipes, cables and domes.
+- **Pump stations** stand on legs in three of the sulfur lakes (rock house, dome city, mesa towns).
+- **Pipelines** run from each to the works: two pipes and a glass conduit with the pulse running in
+  it, on trestles, stepping up into square gates 96 m wide and 84 m high to fly under. They keep
+  clear of every other building and of the dishes.
+- **Cracks in the land** carry the pulse from the rock house and the dome city to the gate, with
+  broken lips of rock (from the desert it comes as a river of magma, Round 33). The ground is levelled along them.
+- One clock: ore, cracks, conduits and pistons follow the same slow beat.
+- **Light on a phone.** The works and each pipeline have a coarse copy that stands in from far away.
+- Legs, reactor, halls, tanks, chimneys, pump stations and pipes are solid; gates are open.
+
+## Round 33: the magma (built 2026-12-24)
+
+Asked 2026-12-24: "fire being pumped around the pumps on the factories in some of those cities, and
+more places with that flow, that magma field to be developed". The plan is data in
+`lib/art/mars-magma.ts`; the view is `components/space/magma.ts`.
+
+- **Three magma fields.** The great one, 780 m across, lies on the plain before the pulse factory;
+  one between the great gates and the way in from space; one between the dome city and its landed
+  ship. Dark plates of crust drift on the melt, crack and glow, inside banks of burnt umber rock that
+  thin out over the sand. Deep orange to amber, never yellow or white.
+- **Rivers** run from them: under the reactor's gate, past the pump house, along the foot of the cliff
+  city and out through its canyon, across the open desert, round the crater's lake, down from the
+  mesas to the long vault, straight through the city of towers as a canal, and round the domes. They
+  flow, and the pulse runs along them on the same clock as the ore, the cracks and the pipes.
+- **Copper spouts** pour it out of the cliff city, the crater's wall, two mesas and the pump house
+  into pools at the heads of the rivers.
+- **Wells**: five ribbed copper collars that throw magma up with the beat, 64 to 120 m high. Sparks
+  rise off the fields.
+- **It feeds the factory**: a fourth pump station stands in the great field, with its own pipeline to
+  the pump house.
+- It keeps clear of every building, dish, rock formation and the race ground, and the desert lies level
+  under it. Only the wells and the pump station are solid; the magma itself is floor like any other.
+- **Light on a phone**: all the magma is one drawing, and so are its copper, its sparks and each of its
+  three kinds of stone.
+
+## Round 34: rings with corners, and stations of their own
+
+Asked 2026-12-24: "unique angular rings", stations and motherships in the sky as well as on Mars,
+and golden domes, "we need a few more, like in the space stations in some parts".
+
+- **Three portals, three shapes**, all cut from straight copper beams with round warm windows and
+  thin light, and each with one golden dome. **Plates**: a hexagon of six heavy plates with a piston
+  at each corner. **Brackets**: two great halves with open space between them, a truss and the pulse
+  behind each. **Horns**: a thin twelve-sided ring with three long blades; this one is the Mars gate.
+  The opening you fly through is as wide as before and nothing stands in it.
+- **Boost rings with corners.** Along the chain they go six sides, a diamond, eight sides, five
+  sides, then round again. Their light still chases round, now along straight sides, and the pass
+  counts exactly as before.
+- **Three sky stations.** The **wheel** (home, where you repair) is six-sided and turns round a
+  drum. The **needle** is a tall stack of angular drums with a square ring turning at its waist. The
+  **two shells** turn round one great eye. The two that are not home each stand beside a warp portal,
+  and rocks keep clear of them. The wheel and the needle have one golden dome each, the shells none.
+- A station's body keeps still and only its ring turns, so its sunny side stays the sunny side.
+- The first station and portal shapes stay in the design space.
+- Far away each portal and station is drawn simply, so a phone can keep up.

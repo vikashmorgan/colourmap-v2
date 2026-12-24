@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { glowSprite, glowTexture, HULL_MATERIAL } from '@/components/drive/vehicles';
 import { AMBER } from '@/components/space/amber';
-import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, rng, type Side } from '@/lib/art/space';
+import { HULL_HALF, MINE_RADIUS, rng, type Side } from '@/lib/art/space';
 import type { SpaceDesign } from '@/lib/art/space-design';
 import { HULL, hullSkin } from './hull-skin';
 
@@ -168,7 +168,7 @@ function wheel(g: THREE.Group, metal: THREE.Material, win: THREE.Material, R: nu
  * The space station, three ways: a Ring on four spokes round a hub; Twin rings on a longer hub;
  * a Spindle, a long hub of stacked drums with dark solar wings. A few warm windows, one red blink.
  */
-export function station(kind: 'ring' | 'twin' | 'spindle' = 'ring'): THREE.Group {
+export function station(kind: 'round' | 'twin' | 'spindle' = 'round'): THREE.Group {
   const g = new THREE.Group();
   const metal = hullSkin(HULL.copper, { plate: 8 });
   const dark = hullSkin(HULL.umber, { plate: 6 });
@@ -176,12 +176,12 @@ export function station(kind: 'ring' | 'twin' | 'spindle' = 'ring'): THREE.Group
     color: new THREE.Color('#ffb870').multiplyScalar(1.4),
     toneMapped: false,
   });
-  const hubLength = kind === 'ring' ? 60 : kind === 'twin' ? 130 : 240;
+  const hubLength = kind === 'round' ? 60 : kind === 'twin' ? 130 : 240;
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, hubLength, 20), dark);
   hub.rotation.x = Math.PI / 2;
   g.add(hub);
   g.userData.hub = hubLength;
-  if (kind === 'ring') wheel(g, metal, win, 90, 0);
+  if (kind === 'round') wheel(g, metal, win, 90, 0);
   if (kind === 'twin') {
     wheel(g, metal, win, 80, -45);
     wheel(g, metal, win, 80, 45);
@@ -511,7 +511,7 @@ export function mothership(
  * few cool like … satellite-ish vibes around it"): a big ring of dark metal held by four clamps
  * with pistons, a slow warm swirl inside, and small satellites circling it.
  */
-export function portal(kind: 'ring' | 'hex' | 'twin' = 'ring'): THREE.Group {
+export function portal(kind: 'round' | 'hex' | 'twin' = 'round'): THREE.Group {
   const g = new THREE.Group();
   const metal = hullSkin(HULL.copper, { plate: 7 });
   const dark = hullSkin(HULL.umber, { plate: 6 });
@@ -550,6 +550,12 @@ export function portal(kind: 'ring' | 'hex' | 'twin' = 'ring'): THREE.Group {
     clamp.rotation.z = a - Math.PI / 2;
     g.add(clamp);
   }
+  portalHeart(g, R);
+  return g;
+}
+
+/** What every portal has in it: a slow warm swirl, and small satellites circling the ring. */
+export function portalHeart(g: THREE.Group, R: number) {
   // The swirl inside: a faint warm disc that turns slowly.
   const swirl = new THREE.Mesh(
     new THREE.CircleGeometry(R - 9, 48),
@@ -573,7 +579,6 @@ export function portal(kind: 'ring' | 'hex' | 'twin' = 'ring'): THREE.Group {
     s.userData.orbit = { a: (k / 3) * Math.PI * 2, r: R + 34 + k * 10, speed: 0.12 + k * 0.05 };
     g.add(s);
   }
-  return g;
 }
 
 /** Turns the portal's swirl and moves its satellites round it. */
@@ -597,16 +602,18 @@ export const HOOP_SEGMENTS = 12;
 export const HOOP_FUNNEL = 3;
 
 /**
- * A boost ring of the chain above the field (asked 2026-12-21: "boost rings better design for
- * impulse feeling"): a dark metal ring ringed with amber light segments that chase round it, two
- * thin inner rings turning against each other, and a funnel of smaller rings behind its face that
- * narrows the way you fly, pulsing forward like a drive. A glow ring (userData.glow) flares when you
- * fly through. Animate it with spinHoop.
+ * The light on a boost ring of the chain above the field (asked 2026-12-21: "boost rings better
+ * design for impulse feeling"): amber segments that chase round its `n` straight sides, two thin
+ * inner lines turning against each other, and a funnel of smaller rings behind its face that
+ * narrows the way you fly, pulsing forward like a drive. A glow (userData.glow) flares when you fly
+ * through. The ring they sit on is rings.ts `hoop`; animate them with spinHoop.
  */
-export function hoop(r = HOOP_RADIUS): THREE.Group {
-  const g = new THREE.Group();
-  const metal = hullSkin(HULL.rust, { plate: 2 });
-  g.add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.1, 10, 64), metal));
+export function addBoostLights(g: THREE.Group, r: number, n: number) {
+  // A ring with n straight sides, one corner up, its sides `s` from the middle.
+  const cut = (s: number, t: number, sides = 4) => {
+    const geo = new THREE.TorusGeometry(s / Math.cos(Math.PI / n), t, sides, n);
+    return geo.rotateZ(Math.PI / 2);
+  };
   const amber = (k = 1.6) =>
     new THREE.MeshBasicMaterial({
       color: new THREE.Color(AMBER.body).multiplyScalar(k),
@@ -616,34 +623,45 @@ export function hoop(r = HOOP_RADIUS): THREE.Group {
       depthWrite: false,
       toneMapped: false,
     });
-  const arc = (Math.PI * 2) / HOOP_SEGMENTS;
+  // The segments share the sides out evenly, each lying straight along its own.
+  const point = (u: number) => {
+    const k = Math.floor(u * n + 1e-6) % n;
+    const at = (i: number) => {
+      const a = Math.PI / 2 + (i / n) * Math.PI * 2;
+      return new THREE.Vector2(Math.cos(a), Math.sin(a)).multiplyScalar(r / Math.cos(Math.PI / n));
+    };
+    return at(k).lerp(at(k + 1), Math.min(1, Math.max(0, u * n - Math.floor(u * n + 1e-6))));
+  };
   for (let k = 0; k < HOOP_SEGMENTS; k++) {
-    const seg = new THREE.Mesh(new THREE.TorusGeometry(r, 0.42, 6, 10, arc * 0.62), amber());
-    seg.rotation.z = k * arc;
-    seg.position.z = 1.0;
+    const line = new THREE.CurvePath<THREE.Vector3>();
+    const cuts = [0.19, 0.81].map((e) => (k + e) / HOOP_SEGMENTS);
+    // Where a segment goes round a corner it bends there.
+    for (let i = 0; i < n; i++)
+      if (i / n > cuts[0] && i / n < cuts[1]) cuts.splice(cuts.length - 1, 0, i / n);
+    const pts = cuts.map((u) => point(u)).map((q) => new THREE.Vector3(q.x, q.y, 0));
+    for (let i = 1; i < pts.length; i++) line.add(new THREE.LineCurve3(pts[i - 1], pts[i]));
+    const seg = new THREE.Mesh(new THREE.TubeGeometry(line, 8, 0.42, 5), amber());
+    seg.position.z = 1.8;
     seg.userData.segment = k;
     g.add(seg);
   }
   for (const [rr, dir] of [
     [0.8, 1],
-    [0.66, -1],
+    [0.64, -1],
   ] as const) {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(r * rr, 0.12, 4, 64, Math.PI * 1.6),
-      amber(1.2),
-    );
+    const ring = new THREE.Mesh(cut(r * rr, 0.14), amber(1.2));
     ring.userData.spin = dir;
     g.add(ring);
   }
   for (let k = 0; k < HOOP_FUNNEL; k++) {
     const u = (k + 1) / (HOOP_FUNNEL + 1);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (1 - u * 0.45), 0.16, 4, 64), amber(1));
+    const ring = new THREE.Mesh(cut(r * (1 - u * 0.45), 0.18), amber(1));
     ring.position.z = u * r * 1.4;
     ring.userData.funnel = k;
     g.add(ring);
   }
   const glow = new THREE.Mesh(
-    new THREE.TorusGeometry(r, 2.6, 8, 64),
+    cut(r, 2.6, 8),
     new THREE.MeshBasicMaterial({
       color: new THREE.Color('#ff9a50').multiplyScalar(1.1),
       transparent: true,
@@ -655,7 +673,6 @@ export function hoop(r = HOOP_RADIUS): THREE.Group {
   );
   glow.userData.glow = true;
   g.add(glow);
-  return g;
 }
 
 /**

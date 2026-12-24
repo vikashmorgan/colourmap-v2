@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { insideSolid, marsCitySolids } from './mars-city';
 import { SULFUR } from './mars-sulfur';
 import {
-  bridgeEnds,
+  BRIDGE_LAND,
+  bridgeAt,
   CLIFF_GAP,
   CLIFF_HOMES,
   CLIFF_SAUCERS,
@@ -16,6 +17,7 @@ import {
   MESA_BRIDGES,
   MESA_WORKS,
   marsTownSolids,
+  mesaTop,
   saucerOut,
   type Works,
 } from './mars-towns';
@@ -139,11 +141,24 @@ describe('the cliff city, the crater city and the mesa towns', () => {
       expect(town.some((s) => insideSolid(s, [m.x, G + m.h / 2, m.z]))).toBe(true);
     }
     apart(MESA_WORKS);
+  });
+
+  it('joins every mesa to every other with an arch that lands well in on both tops', () => {
+    expect(MESA_BRIDGES).toHaveLength(3);
     for (const [i, j] of MESA_BRIDGES) {
-      const [a, b] = bridgeEnds(i, j);
-      expect(a[1]).toBe(MARS_MESAS[i].h);
-      expect(b[1]).toBe(MARS_MESAS[j].h);
-      expect(flat(a[0] - MARS_MESAS[i].x, a[2] - MARS_MESAS[i].z)).toBeLessThan(MARS_MESAS[i].r);
+      const [a, b] = [MARS_MESAS[i], MARS_MESAS[j]];
+      for (const [m, u] of [
+        [a, 0],
+        [b, 1],
+      ] as const) {
+        const [x, y, z] = bridgeAt(i, j, u);
+        expect(flat(x - m.x, z - m.z)).toBeLessThan(m.r * 0.65);
+        expect(y - mesaTop(m)).toBeCloseTo(BRIDGE_LAND.up);
+        // Its landing stands clear of the town's buildings.
+        for (const w of MESA_WORKS) expect(flat(x - w.x, z - w.z)).toBeGreaterThan(w.r + 18);
+      }
+      // High in the middle, with room for ships under it.
+      expect(bridgeAt(i, j, 0.5)[1]).toBeGreaterThan(Math.min(a.h, b.h) + 40);
     }
   });
 });

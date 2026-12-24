@@ -12,15 +12,19 @@ import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
 import { marsCrystals } from './crystal-land';
+import { fallenRing } from './fallen-ring';
 import { formations } from './formations';
+import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
-import { inAir, marsSkyDome, stepAir } from './mars-air';
+import { magma } from './magma';
+import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsTowns } from './mars-towns';
+import { spindrift, stormWall } from './mars-weather';
 import { marsOasis } from './oasis';
-import { portal } from './props';
+import { cutPortal } from './rings';
 import { sulfurLakes } from './sulfur';
 
 /** The dusty Mars sky the fight there is fought under. */
@@ -29,11 +33,11 @@ export const MARS_SKY = '#a2623c';
 export const MARS_FOG = 0.00024;
 /** The low sun's light on ships and buildings, and what the sky and the sand throw back. */
 export const MARS_SUNLIGHT = {
-  sun: '#ffc48c',
-  power: 3.1,
-  sky: '#b87c58',
-  sand: '#5e2e1a',
-  fill: 1.5,
+  sun: '#ffb56e',
+  power: 4.5,
+  sky: '#9c5a40',
+  sand: '#6a3218',
+  fill: 1.05,
 };
 
 /**
@@ -43,12 +47,8 @@ export const MARS_SUNLIGHT = {
  */
 export function clockwork(R: number): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({
-    color: 0x5a544c,
-    metalness: 0.85,
-    roughness: 0.4,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x221e1b, metalness: 0.6, roughness: 0.6 });
+  const metal = hullSkin(HULL.copper, { plate: 9 });
+  const dark = hullSkin(HULL.umber, { plate: 6, glow: 0.02 });
   const lit = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ffb070').multiplyScalar(1.5),
     toneMapped: false,
@@ -126,7 +126,7 @@ export function turnClockwork(g: THREE.Object3D, t: number) {
  * under its orange sky; from Mars you see the dark of space with a few stars.
  */
 export function marsGate(to: Place): THREE.Group {
-  const g = portal('ring');
+  const g = cutPortal('horns');
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uMars: { value: to === 'mars' ? 1 : 0 } },
     vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
@@ -175,6 +175,8 @@ export function marsGate(to: Place): THREE.Group {
 export interface MarsWorldView {
   group: THREE.Group;
   update(t: number, camera?: THREE.Camera): void;
+  /** The colour of the haze where the camera looks, for the ships' own fog. */
+  haze(camera: THREE.Camera, out: THREE.Color): void;
 }
 
 /** Everything below and around the fight over Mars. */
@@ -182,6 +184,11 @@ export function marsWorld(): MarsWorldView {
   const group = new THREE.Group();
   const devils = dustDevils();
   group.add(marsSkyDome(), desert(), mesas(), boulders(), farCity(), devils);
+  const wall = stormWall();
+  group.add(wall, spindrift());
+  const ring = fallenRing();
+  ring.position.y += MARS_GROUND;
+  group.add(ring);
   // The radio-dish fields, twice the racing map's size, each field turned its own way.
   const spots = marsDishSpots();
   const metal = inAir(
@@ -237,8 +244,13 @@ export function marsWorld(): MarsWorldView {
   const lakes = sulfurLakes();
   lakes.position.y = MARS_GROUND;
   group.add(lakes);
+  // The magma: fields, rivers, spouts and wells (lib/art/mars-magma.ts).
+  const fire = magma();
+  fire.position.y = MARS_GROUND;
+  group.add(fire);
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
+  const look = new THREE.Vector3();
   return {
     group,
     update(t, camera) {
@@ -246,7 +258,11 @@ export function marsWorld(): MarsWorldView {
       if (camera) crystals.update(t, camera);
       PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);
+      (wall.userData.tick as (t: number) => void)(t);
       city.update(t);
+    },
+    haze(camera, out) {
+      skyToward(camera.getWorldDirection(look), camera.position, out);
     },
   };
 }

@@ -1,8 +1,7 @@
 /**
  * The Rebel city on Mars, drawn from the plan in lib/art/mars-city.ts (docs/specs/drive-space.md,
- * "Mars: the gigafactories and the dome city"): the works with the City app's factory shapes and
- * its gate to fly through, atomic cooling towers breathing steam, pipelines on trestles, the five
- * City tower designs built huge in the dust with bridges between them, and out toward the moon the
+ * "Mars: the gigafactories and the dome city"): the pulse factory (pulse-works.ts), the five City
+ * tower designs built huge in the dust with bridges between them, and out toward the moon the
  * dome city: domes lit from inside, floating bubbles with the same light, glass tubes winding
  * between them and lit roads on the sand. City blocks fill the streets at the towers' feet. Every
  * wall wears the Mars cladding (mars-skin.ts), every lamp, plume and craft is one of a few shared
@@ -12,30 +11,26 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import {
-  MARS_ARCH,
   MARS_BLOCKS,
   MARS_BRIDGES,
   MARS_BUBBLES,
-  MARS_COOLERS,
   MARS_DOMES,
-  MARS_HALLS,
-  MARS_PIPES,
   MARS_SKYWAYS,
   MARS_STREETS,
   MARS_TOWERS,
   MARS_TUBE_LINKS,
-  type MarsHall,
   type MarsTower,
-  pipeLegs,
   SKYWAY_HALF,
   skywayEnds,
 } from '@/lib/art/mars-city';
+import { FLARE } from '@/lib/art/pulse-works';
 import { AMBER, GATE_NEON } from './amber';
 import { bakeStill } from './bake';
 import { inAir } from './mars-air';
 import { chance } from './mars-land';
-import { type Lamp, lampField, plumes, type Stack, searchlights, traffic } from './mars-life';
+import { type Lamp, lampField, plumes, searchlights, traffic } from './mars-life';
 import { skin } from './mars-skin';
+import { pulseWorks } from './pulse-works';
 import { rockHouse } from './rock-house';
 
 export interface MarsCityView {
@@ -73,132 +68,6 @@ function beam(a: THREE.Vector3, b: THREE.Vector3, w: number, h: number, mat: THR
   m.position.copy(a).add(b).multiplyScalar(0.5);
   m.lookAt(b);
   return m;
-}
-
-function pipe(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) {
-  const l = a.distanceTo(b);
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 14, 1, true), mat);
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-  return m;
-}
-
-/* ── The works ─────────────────────────────────────────────── */
-
-/** A factory hall in one of the City app's shapes. */
-function hall(h: MarsHall, k: Mats, stacks: Stack[]): THREE.Group {
-  const g = new THREE.Group();
-  g.userData.hall = h.kind;
-  const [x0, , z0] = h.min;
-  const [x1, y1, z1] = h.max;
-  const w = x1 - x0;
-  const d = z1 - z0;
-  if (h.kind === 'sawtooth') {
-    // Walls to 60%, then a row of saw teeth, each with a lit glass face.
-    g.add(boxFrom([x0, 0, z0], [x1, y1 * 0.6, z1], k.rust));
-    const n = 6;
-    const tooth = new THREE.Shape();
-    const tw = w / n;
-    tooth.moveTo(0, 0);
-    tooth.lineTo(tw, 0);
-    tooth.lineTo(tw, y1 * 0.4);
-    tooth.lineTo(0, 0);
-    const geo = new THREE.ExtrudeGeometry(tooth, { depth: d, bevelEnabled: false });
-    for (let i = 0; i < n; i++) {
-      const t = new THREE.Mesh(geo, k.iron);
-      t.position.set(x0 + i * tw, y1 * 0.6, z0);
-      g.add(t);
-      const pane = new THREE.Mesh(new THREE.PlaneGeometry(d * 0.94, y1 * 0.32), k.lit);
-      pane.rotation.y = Math.PI / 2;
-      pane.position.set(x0 + (i + 1) * tw + 0.3, y1 * 0.6 + y1 * 0.19, (z0 + z1) / 2);
-      g.add(pane);
-    }
-  } else if (h.kind === 'foundry') {
-    // A tall shed with a stepped roof, three chimneys and a lit pour door.
-    g.add(boxFrom([x0, 0, z0], [x1, y1 * 0.8, z1], k.rust));
-    g.add(
-      boxFrom([x0 + w * 0.2, y1 * 0.8, z0 + d * 0.1], [x1 - w * 0.2, y1, z1 - d * 0.1], k.iron),
-    );
-    for (let i = 0; i < 3; i++) {
-      const cx = x0 + w * 0.82;
-      const cz = z0 + d * (0.25 + i * 0.25);
-      const ch = new THREE.Mesh(new THREE.CylinderGeometry(7, 10, y1 * 1.9, 10), k.concrete);
-      ch.position.set(cx, (y1 * 1.9) / 2, cz);
-      g.add(ch);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.6, 3, 10), k.red);
-      band.position.set(cx, y1 * 1.8, cz);
-      g.add(band);
-      stacks.push({ at: new THREE.Vector3(cx, y1 * 1.9, cz), steam: false });
-    }
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(d * 0.3, y1 * 0.45), k.lit);
-    door.rotation.y = -Math.PI / 2;
-    door.position.set(x0 - 0.3, y1 * 0.23, (z0 + z1) / 2);
-    g.add(door);
-  } else if (h.kind === 'assembly') {
-    // A long low hall under a ribbed vault, a band of lit windows down its length.
-    g.add(boxFrom([x0, 0, z0], [x1, y1 * 0.6, z1], k.rust));
-    // Half a drum lying along the hall, open side down.
-    const drum = new THREE.CylinderGeometry(d / 2, d / 2, w, 24, 1, false, 0, Math.PI);
-    const vault = new THREE.Mesh(drum.rotateZ(Math.PI / 2), k.iron);
-    vault.scale.y = (y1 * 0.4) / (d / 2);
-    vault.position.set((x0 + x1) / 2, y1 * 0.6, (z0 + z1) / 2);
-    g.add(vault);
-    for (let x = x0 + 20; x < x1; x += 40) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(d / 2, 1.6, 4, 16, Math.PI), k.concrete);
-      rib.rotation.y = Math.PI / 2;
-      rib.scale.set(1, (y1 * 0.4) / (d / 2), 1);
-      rib.position.set(x, y1 * 0.6, (z0 + z1) / 2);
-      g.add(rib);
-    }
-    for (const z of [z0 - 0.3, z1 + 0.3]) {
-      const band = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.94, 6), k.lit);
-      band.position.set((x0 + x1) / 2, y1 * 0.4, z);
-      if (z < z0) band.rotation.y = Math.PI;
-      g.add(band);
-    }
-  } else {
-    // Kilns: a row of fat cones on a plinth, each with a glowing mouth and a smoke stack.
-    g.add(boxFrom([x0, 0, z0], [x1, y1 * 0.25, z1], k.concrete));
-    for (let i = 0; i < 3; i++) {
-      const cz = z0 + d * (0.2 + i * 0.3);
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(9, 34, y1 * 0.75, 12), k.rust);
-      cone.position.set((x0 + x1) / 2, y1 * 0.25 + (y1 * 0.75) / 2, cz);
-      g.add(cone);
-      const mouth = new THREE.Mesh(new THREE.CircleGeometry(8, 12), k.lit);
-      mouth.rotation.y = -Math.PI / 2;
-      mouth.position.set((x0 + x1) / 2 - 27, y1 * 0.4, cz);
-      g.add(mouth);
-      stacks.push({ at: new THREE.Vector3((x0 + x1) / 2, y1, cz), steam: false });
-    }
-  }
-  return g;
-}
-
-/** An atomic plant's cooling tower: a concrete waist, a dark rim, steam rising. */
-function cooler(r: number, h: number, mat: THREE.Material, rim: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  g.userData.cooler = true;
-  const pts: THREE.Vector2[] = [];
-  for (let i = 0; i <= 16; i++) {
-    const u = i / 16;
-    // A hyperboloid: wide at the foot, narrow at two thirds, flaring a little to the lip.
-    const waist = 0.62 + 0.38 * ((u - 0.68) / 0.68) ** 2;
-    pts.push(new THREE.Vector2(r * Math.min(1, waist), u * h));
-  }
-  const shell = new THREE.Mesh(new THREE.LatheGeometry(pts, 32), mat);
-  g.add(shell);
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(pts[16].x, 2.2, 6, 32), rim);
-  lip.rotation.x = Math.PI / 2;
-  lip.position.y = h;
-  g.add(lip);
-  // Struts round the foot, where the air comes in.
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const s = new THREE.Mesh(new THREE.BoxGeometry(2.4, 14, 2.4), rim);
-    s.position.set(Math.cos(a) * r * 0.98, 7, Math.sin(a) * r * 0.98);
-    g.add(s);
-  }
-  return g;
 }
 
 /* ── The towers ────────────────────────────────────────────── */
@@ -478,7 +347,7 @@ function litGlass(r: number, dome: boolean): THREE.Group {
         vec3 gn = normalize(cross(dFdx(vAirP), dFdy(vAirP)));
         float rim = pow(1.0 - abs(dot(gn, normalize(cameraPosition - vAirP))), 2.4);
         float bars = frame(normalize(vAirP - uMid));
-        totalEmissiveRadiance *= 0.35 + 1.5 * rim;
+        totalEmissiveRadiance *= (0.35 + 1.5 * rim) * cityBreath(uMid.xz);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.09, 0.05), bars);
         totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.30, 0.13, 0.04), bars * 0.8);
         diffuseColor.a = clamp(0.07 + 0.62 * rim + 0.6 * bars, 0.0, 0.92);`,
@@ -560,80 +429,9 @@ export function marsCity(ground: number): MarsCityView {
     }),
   );
   const lamps: Lamp[] = [];
-  const stacks: Stack[] = [];
 
-  // The works and their gate.
-  for (const h of MARS_HALLS) group.add(hall(h, k, stacks));
-  const a = MARS_ARCH;
-  const deck = boxFrom(
-    [a.x - a.depth / 2, a.high, a.z - a.half - 4],
-    [a.x + a.depth / 2, a.high + a.deck, a.z + a.half + 4],
-    k.iron,
-  );
-  deck.userData.arch = true;
-  group.add(deck);
-  // Lamps under the deck, marching through the gap, and lit edges on its mouth.
-  for (let x = a.x - a.depth / 2 + 10; x < a.x + a.depth / 2; x += 20) {
-    for (const s of [-1, 0, 1])
-      lamps.push({ at: [x, a.high - 3, a.z + s * a.half * 0.8], colour: AMBER.edge, size: 15 });
-  }
-  for (const x of [a.x - a.depth / 2 - 0.5, a.x + a.depth / 2 + 0.5]) {
-    group.add(
-      boxFrom([x - 0.5, a.high - 1.5, a.z - a.half], [x + 0.5, a.high + 1.5, a.z + a.half], k.lit),
-    );
-    for (const z of [a.z - a.half, a.z + a.half]) {
-      group.add(boxFrom([x - 0.5, 0, z - 1], [x + 0.5, a.high, z + 1], k.lit));
-    }
-  }
-
-  // The atomic plants.
-  for (const c of MARS_COOLERS) {
-    const g = cooler(c.r, c.h, k.concrete, k.iron);
-    g.position.set(c.x, 0, c.z);
-    group.add(g);
-    stacks.push({ at: new THREE.Vector3(c.x, c.h, c.z), steam: true });
-    for (let i = 0; i < 4; i++) {
-      const at = (i / 4) * Math.PI * 2;
-      lamps.push({
-        at: [c.x + Math.cos(at) * c.r * 0.68, c.h + 3, c.z + Math.sin(at) * c.r * 0.68],
-        colour: '#ff3a22',
-        size: 13,
-        blink: 2.2,
-      });
-    }
-  }
-
-  // The pipelines on their trestles, flanged every 30 m.
-  for (const p of MARS_PIPES) {
-    const from = new THREE.Vector3(...p.from);
-    const to = new THREE.Vector3(...p.to);
-    const run = pipe(from, to, p.r, k.rust);
-    run.userData.pipe = true;
-    group.add(run);
-    const l = from.distanceTo(to);
-    for (let d = 15; d < l; d += 30) {
-      const at = from.clone().lerp(to, d / l);
-      const f = pipe(
-        at.clone().addScaledVector(to.clone().sub(from).normalize(), -1),
-        at.clone().addScaledVector(to.clone().sub(from).normalize(), 1),
-        p.r * 1.25,
-        k.iron,
-      );
-      group.add(f);
-    }
-    for (const [x, z] of pipeLegs(p)) {
-      const u =
-        Math.hypot(x - p.from[0], z - p.from[2]) /
-        Math.hypot(p.to[0] - p.from[0], p.to[2] - p.from[2]);
-      const y = p.from[1] + (p.to[1] - p.from[1]) * u - p.r;
-      for (const s of [-1, 1]) {
-        group.add(
-          beam(new THREE.Vector3(x + s * p.r, 0, z), new THREE.Vector3(x, y, z), 2.2, 2.2, k.iron),
-        );
-      }
-    }
-  }
-
+  // The pulse factory: its gate and reactor, vaults, pumps, cooling towers and pipelines.
+  const works = pulseWorks();
   // The towers in the dust, and the bridges between them.
   for (const t of MARS_TOWERS) group.add(tower(t, k, lamps));
   for (const b of MARS_BRIDGES) {
@@ -730,12 +528,9 @@ export function marsCity(ground: number): MarsCityView {
   });
   group.add(bodies);
 
-  // A flare burning off gas over the kilns.
-  const kiln = MARS_HALLS[3];
-  const flare: [number, number] = [kiln.min[0] - 34, kiln.min[2] + 20];
-  group.add(boxFrom([flare[0] - 2, 0, flare[1] - 2], [flare[0] + 2, 128, flare[1] + 2], k.iron));
-  lamps.push({ at: [flare[0], 136, flare[1]], colour: '#ff7a28', size: 58, blink: -1 });
-  lamps.push({ at: [flare[0], 131, flare[1]], colour: '#ffd080', size: 22, blink: -1 });
+  // A flare burning off gas over the pumps.
+  lamps.push({ at: [FLARE.x, 136, FLARE.z], colour: '#ff7a28', size: 58, blink: -1 });
+  lamps.push({ at: [FLARE.x, 131, FLARE.z], colour: '#ffd080', size: 22, blink: -1 });
 
   // The dome city: lit domes, floating bubbles, tubes between them, lit roads on the sand.
   const ringMat = inAir(
@@ -861,12 +656,13 @@ export function marsCity(ground: number): MarsCityView {
   // Everything that stands still, in a few pieces; then what burns, breathes and flies.
   bakeStill(group);
   const beams = searchlights();
-  group.add(lampField(lamps), plumes(stacks), traffic(), beams, rockHouse());
+  group.add(lampField(lamps), plumes(works.stacks), traffic(), beams, rockHouse(), works.group);
 
   return {
     group,
     update(t) {
       (beams.userData.tick as (t: number) => void)(t);
+      works.update(t);
       for (const [i, b] of bubbles.entries())
         b.position.y = b.userData.home + Math.sin(t * 0.4 + i) * 3;
     },

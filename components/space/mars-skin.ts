@@ -27,6 +27,7 @@ export function skin(colour: number, look: SkinLook): THREE.MeshLambertMaterial 
   const mat = new THREE.MeshLambertMaterial({ color: colour, flatShading: true });
   mat.userData.windows = windows;
   return inAir(mat, {
+    ownSand: true,
     key: `skin-${look.key}`,
     pars: 'vec3 wallN; vec2 wallP; float wallUp; float wallSide;',
     colour: `
@@ -50,7 +51,7 @@ export function skin(colour: number, look: SkinLook): THREE.MeshLambertMaterial 
       // Rust and soot run down the walls; dust banks at the foot and lies on every roof.
       float run = airNoise(vec2(wallP.x * 0.16, wallUp * 0.012)) * 0.65 + airNoise(vec2(wallP.x * 0.5, wallUp * 0.03)) * 0.35;
       diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.5, 0.82, run) * wall;
-      vec3 dust = vec3(0.47, 0.235, 0.125);
+      vec3 dust = vec3(0.46, 0.225, 0.105);
       float bank = exp(-max(wallUp, 0.0) / 20.0) * (0.55 + 0.45 * airNoise(vAirP.xz * 0.08));
       diffuseColor.rgb = mix(diffuseColor.rgb, dust, clamp(0.75 * bank + 0.55 * smoothstep(0.6, 0.95, wallN.y), 0.0, 0.85));`,
     emissive:
@@ -70,7 +71,7 @@ export function skin(colour: number, look: SkinLook): THREE.MeshLambertMaterial 
       vec3 lamp = mix(vec3(1.0, 0.18, 0.015), vec3(1.0, 0.37, 0.07), airHash(wi + 11.0));
       float light = mix(share * 0.22, on * pane * slow, close);
       float walls = (1.0 - smoothstep(0.35, 0.6, abs(wallN.y))) * smoothstep(3.0, 9.0, wallUp);
-      totalEmissiveRadiance += lamp * light * walls * 0.95;`
+      totalEmissiveRadiance += lamp * light * walls * 0.95 * cityBreath(vAirP.xz);`
         : '',
   });
 }
