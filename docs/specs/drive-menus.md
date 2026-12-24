@@ -38,7 +38,10 @@ Esc goes back one step; in a race it pauses.
 
   hands back your own track and vehicle.
 
-- "Colour Drive" (working title) in the display serif, one line: "Click to enter".
+- "Space Race" (named 2026-12-24; before that "Colour Drive") in the glowing
+  Sky Maps lettering with its star (docs/specs/drive-design-language.md, "Type"), one line:
+  "Click to enter". Every menu and page that names the game says Space Race; its addresses are
+  unchanged.
 
 - Any key or click opens the ring, on the track raced last (`drive.lastTrack`). A `?world=` link
 
@@ -112,6 +115,9 @@ Esc goes back one step; in a race it pauses.
 - Beside the map: the name, the tagline, the run label ("4.8 km course"), difficulty as three
 
   marks, your best time, and the rivals' colours if they race there.
+
+- On a phone held upright the name, the map and the buttons stand one above the other, and the
+  key hints and highlights are left out (2026-12-24; they used to lie over each other).
 
 - Enter or "Race" starts the intro; "Garage +" opens the garage on top of the ring.
 
@@ -283,7 +289,7 @@ category in itself." Built in `components/drive/DriveMenu.tsx`; replaces the men
 
   the lower half.
 
-- Four categories along its top, named in the display serif, the chosen one underlined in gold:
+- Four categories along its top, named in the Sky Maps lettering, the chosen one lit and underlined in gold:
 
   - **Tracks**: the nine worlds with their keys (the current one lit), and "Track ring ›".
 

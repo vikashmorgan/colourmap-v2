@@ -180,7 +180,7 @@ describe('the quick menu', () => {
 
 describe('placeOf: where a page sits on the map', () => {
   it('finds the hub and page by the longest matching address', () => {
-    expect(placeOf('/geometry-field/drive')?.node.label).toBe('Drive');
+    expect(placeOf('/geometry-field/drive')?.node.label).toBe('Space Race');
     expect(placeOf('/geometry-field/drive')?.hub.label).toBe('Play');
     expect(placeOf('/geometry-field/city')?.node.label).toBe('City of Dreams');
     expect(placeOf('/geometry-field/city/vision')?.node.label).toBe('City vision');

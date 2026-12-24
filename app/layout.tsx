@@ -7,6 +7,7 @@ import {
   Outfit,
   Playfair_Display,
   Righteous,
+  Shrikhand,
 } from 'next/font/google';
 import './globals.css';
 
@@ -39,6 +40,15 @@ const righteous = Righteous({
   subsets: ['latin'],
   variable: '--font-groovy',
   weight: ['400'],
+});
+
+// The Sky Maps title, used by Space Race's menus (components/drive/lettering.tsx); only pages that
+// draw it fetch it.
+const shrikhand = Shrikhand({
+  subsets: ['latin'],
+  variable: '--font-glow',
+  weight: '400',
+  preload: false,
 });
 
 const caveat = Caveat({
@@ -94,6 +104,7 @@ export default function RootLayout({
         courier.variable,
         outfit.variable,
         righteous.variable,
+        shrikhand.variable,
         caveat.variable,
         kalam.variable,
       )}

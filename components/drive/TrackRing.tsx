@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { GLOW, labelFace, lit, unlit } from '@/components/drive/lettering';
 import { type TrackTier, tierOf, WORLDS, type WorldId } from '@/lib/art/drive-design';
 import { WORLD_CFG } from '@/lib/art/drive-worlds';
 import { trackMap } from '@/lib/art/track-map';
@@ -151,6 +152,13 @@ export default function TrackRing({
         @keyframes tr-in { from { opacity: 0 } to { opacity: 1 } }
         @keyframes tr-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
         @keyframes tr-breathe { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+        /* On a phone held upright: the words, the map and the buttons stand one above the other. */
+        @media (max-width: 600px) and (orientation: portrait) {
+          .tr-info { bottom: 33% !important; }
+          .tr-map { bottom: 13% !important; }
+          .tr-go { bottom: 4% !important; }
+          .tr-more, .tr-keys { display: none; }
+        }
         @media (prefers-reduced-motion: reduce) {
           [data-testid="track-ring"] * { animation-duration: 1ms !important; transition-duration: 1ms !important; }
         }
@@ -237,9 +245,7 @@ export default function TrackRing({
                     position: 'absolute',
                     left: 14,
                     bottom: 10,
-                    fontSize: 15,
-                    letterSpacing: '0.04em',
-                    textShadow: '0 1px 8px rgba(0,0,0,0.8)',
+                    ...(on ? lit(20, true) : unlit(20)),
                   }}
                 >
                   {tr.name}
@@ -265,6 +271,7 @@ export default function TrackRing({
 
       {/* Its map, under the ring, tilted so the rises show. */}
       <div
+        className="tr-map"
         style={{
           position: 'absolute',
           left: '50%',
@@ -337,6 +344,7 @@ export default function TrackRing({
       {/* What the track is. */}
       <div
         aria-live="polite"
+        className="tr-info"
         style={{
           position: 'absolute',
           left: 'max(16px, 5vw)',
@@ -346,7 +354,7 @@ export default function TrackRing({
           gap: 6,
         }}
       >
-        <div style={{ fontSize: 30, lineHeight: 1.05, color: `${quiet}0.95)` }}>{t.name}</div>
+        <div style={lit(32)}>{t.name}</div>
         <div style={{ fontSize: 13, color: `${quiet}0.6)` }}>{t.tagline}</div>
         <div
           style={{
@@ -374,11 +382,14 @@ export default function TrackRing({
         {best?.(t.id) && (
           <div style={{ fontFamily: mono, fontSize: 11, color: GOLD }}>best {best(t.id)}</div>
         )}
-        <div style={{ fontSize: 12, color: `${quiet}0.45)` }}>{t.highlights.join(' · ')}</div>
+        <div className="tr-more" style={{ fontSize: 12, color: `${quiet}0.45)` }}>
+          {t.highlights.join(' · ')}
+        </div>
       </div>
 
       {/* The one action. */}
       <div
+        className="tr-go"
         style={{
           position: 'absolute',
           right: 'max(16px, 5vw)',
@@ -427,7 +438,10 @@ export default function TrackRing({
             Race
           </button>
         </div>
-        <span style={{ fontFamily: mono, fontSize: 10, color: `${quiet}0.35)` }}>
+        <span
+          className="tr-keys"
+          style={{ fontFamily: mono, fontSize: 10, color: `${quiet}0.35)` }}
+        >
           ← → choose · ↑ ↓ racing / in development · enter race · esc close
         </span>
       </div>
@@ -468,11 +482,11 @@ export default function TrackRing({
                 border: 'none',
                 padding: '4px 0',
                 cursor: 'pointer',
-                fontFamily: serif,
-                fontSize: 10,
-                letterSpacing: '0.3em',
+                fontFamily: labelFace,
+                fontSize: 13,
+                letterSpacing: '0.14em',
                 textTransform: 'uppercase',
-                color: tier === id ? `${quiet}0.85)` : `${quiet}0.35)`,
+                color: tier === id ? GLOW : 'rgba(255,226,180,0.6)',
                 borderBottom: `1px solid ${tier === id ? GOLD : 'transparent'}`,
               }}
             >

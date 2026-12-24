@@ -2,7 +2,7 @@
  * Websites of their own: on a site's own domain every page is that one page, with no accounts
  * and no login. Asset and framework paths pass through untouched.
  *
- * - Colour Drive (docs/specs/drive-menus.md, "The standalone site"): the racing game at /play.
+ * - Space Race, once Colour Drive (docs/specs/drive-menus.md, "The standalone site"): the racing game at /play.
  * - Delta Clash (docs/specs/drive-arena.md, "Its own website"): the arena at /delta-clash.
  * - Sky Maps (docs/specs/sky-maps-site.md): the public website at /sky-maps.
  */

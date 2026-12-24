@@ -13,6 +13,6 @@ describe('Play page', () => {
   it('is the drive game on its own', () => {
     render(<PlayPage />);
     expect(screen.getByTestId('drive-game').dataset.standalone).toBe('true');
-    expect(String(metadata.title)).toBe('Colour Drive');
+    expect(String(metadata.title)).toBe('Space Race');
   });
 });

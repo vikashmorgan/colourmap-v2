@@ -160,7 +160,7 @@ export const HUBS: Hub[] = [
       { href: '/entertainment', label: 'Billy', line: "Billy's infinite comic" },
       {
         href: '/geometry-field/drive',
-        label: 'Drive',
+        label: 'Space Race',
         line: 'Racing worlds: salt, coast, canyon, night, neon, sky',
       },
       {

@@ -8,6 +8,7 @@
  */
 
 import type { IntroState } from '@/components/drive/engine';
+import { lit } from '@/components/drive/lettering';
 import type { WorldId } from '@/lib/art/drive-design';
 import { trackInfo } from '@/lib/art/track-registry';
 
@@ -51,7 +52,7 @@ export default function RaceIntro({
       }}
     >
       <style>{`
-        @keyframes ri-name { 0% { opacity: 0; letter-spacing: .5em } 25%, 70% { opacity: 1; letter-spacing: .18em } 100% { opacity: 0; letter-spacing: .14em } }
+        @keyframes ri-name { 0%, 100% { opacity: 0 } 25%, 70% { opacity: 1 } }
         @keyframes ri-breathe { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
         @keyframes ri-beat { from { opacity: 1; transform: scale(1) } to { opacity: .25; transform: scale(.92) } }
         @keyframes ri-go { 0% { opacity: 0; transform: scale(.9) } 20% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.12) } }
@@ -69,15 +70,7 @@ export default function RaceIntro({
             animation: 'ri-name 4s ease both',
           }}
         >
-          <div
-            style={{
-              fontSize: 'clamp(34px, 6vw, 72px)',
-              textTransform: 'uppercase',
-              textShadow: `0 0 30px ${t.colour}66, 0 2px 12px rgba(0,0,0,0.7)`,
-            }}
-          >
-            {t.name}
-          </div>
+          <div style={lit('clamp(40px, 7vw, 88px)', true)}>{t.name}</div>
           <div style={{ marginTop: 10, fontSize: 14, color: `${quiet}0.6)` }}>{t.tagline}</div>
         </div>
       )}
