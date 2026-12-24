@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MINE } from './jungle-land';
 import { insideSolid, MARS_ARCH, MARS_TOWERS } from './mars-city';
 import {
   ALLIES,
@@ -18,6 +19,7 @@ import {
   callWing,
   craftName,
   DOCK_RANGE,
+  DOOR_MARS,
   DRIVE_CLEAR,
   DRIVE_SPOOL,
   damage,
@@ -32,6 +34,7 @@ import {
   GATE_MARS,
   GATE_NAMES,
   GATE_SPACE,
+  GATES_AT,
   GROUND_CLEAR,
   GROUND_HIT,
   GUNSHIPS,
@@ -39,8 +42,10 @@ import {
   HOOP_RADIUS,
   HULL_HALF,
   HULL_RADIUS,
+  holdOff,
   hullDistance,
   IDLE_PAD,
+  inGround,
   inWave,
   isSputnik,
   LAUNCH_CLEAR,
@@ -73,6 +78,7 @@ import {
   PORTAL_B,
   PORTAL_OPENING,
   PORTAL_STATIONS,
+  type Portal,
   passesThrough,
   pickTarget,
   pirateCounts,
@@ -1089,6 +1095,82 @@ describe('the fight over Mars', () => {
     expect(dist(you.pos, GATE_MARS.pos)).toBeCloseTo(WARP_OUT);
     expect(you.yaw).toBe(GATE_MARS.yaw);
     expect(b.warpCool).toBe(WARP_COOL);
+  });
+
+  it('has a door over Mars to the jungle side, and the jungle a door home', () => {
+    expect(newBattle().door).toBeNull();
+    const through = (b: Battle, g: Portal) => {
+      const you = playerOf(b);
+      const f = faceOf(g.yaw);
+      you.yaw = g.yaw;
+      you.pitch = 0;
+      you.speed = 70;
+      you.pos = [g.pos[0] - f[0] * 2, g.pos[1], g.pos[2] - f[2] * 2];
+      b.warpCool = 0;
+      step(b, IDLE_PAD, 0.05);
+      return b.events.find((e) => e.type === 'travel');
+    };
+    const mars = newBattle(11, { place: 'mars' });
+    expect(mars.door).toEqual(DOOR_MARS);
+    const there = through(mars, DOOR_MARS);
+    expect(there).toEqual({ type: 'travel', to: 'jungle' });
+    expect(eventNote(there as BattleEvent)).toBe('Hyperspeed: the other side of Mars');
+    const jungle = newBattle(11, { place: 'jungle' });
+    expect(jungle.door).toBeNull();
+    expect(jungle.gate).toEqual(GATES_AT.jungle);
+    expect(through(jungle, jungle.gate)).toEqual({ type: 'travel', to: 'mars' });
+  });
+
+  it('brings you back out of the desert door when you come from the jungle', () => {
+    const b = newBattle(11, { place: 'mars' });
+    arriveAtGate(b, 'jungle');
+    expect(dist(playerOf(b).pos, DOOR_MARS.pos)).toBeCloseTo(WARP_OUT);
+    arriveAtGate(b, 'space');
+    expect(dist(playerOf(b).pos, GATE_MARS.pos)).toBeCloseTo(WARP_OUT);
+  });
+
+  it('fills the jungle with what its picture brings, and floats no mine inside it', () => {
+    const plain = newBattle(11, { place: 'jungle' });
+    expect(plain.rocks).toEqual([]);
+    expect(plain.dishes).toEqual([]);
+    const home = plain.mines[0].home;
+    const ball = { kind: 'ball' as const, pos: home, r: 30, tag: 'jungle' };
+    const b = newBattle(11, { place: 'jungle', jungle: [ball] });
+    expect(b.city).toContain(ball);
+    expect(b.mines).toHaveLength(plain.mines.length - 1);
+  });
+
+  it('lets you fly down into the jungle mine, knocks you off its wall, and stops shots there', () => {
+    const b = newBattle(11, { place: 'jungle' });
+    for (const c of b.crafts) if (!c.player) c.alive = false;
+    const you = playerOf(b);
+    const y = MARS_GROUND - 300;
+    you.pos = [MINE.x, y, MINE.z];
+    you.yaw = 0;
+    you.pitch = 0;
+    const hp = you.hp + b.shield;
+    step(b, IDLE_PAD, 0.05);
+    expect(you.pos[1]).toBeCloseTo(y, 0);
+    expect(you.hp + b.shield).toBe(hp);
+    you.pos = [MINE.x, y, MINE.z + 570];
+    step(b, IDLE_PAD, 0.05);
+    expect(you.pos[2] - MINE.z).toBeLessThan(540);
+    expect(you.hp + b.shield).toBeLessThan(hp);
+    expect(inGround('jungle', [MINE.x, y, MINE.z + 570])).toBe(true);
+    expect(inGround('mars', [0, MARS_GROUND - 1, 0])).toBe(true);
+    expect(inGround('space', [0, -9999, 0])).toBe(false);
+    expect(holdOff('space', [0, -9999, 0], 6)).toEqual([0, -9999, 0]);
+  });
+
+  it('keeps the pirates above the trees when you hide in the mine', () => {
+    const b = newBattle(11, { place: 'jungle' });
+    playerOf(b).pos = [MINE.x, MARS_GROUND - 400, MINE.z];
+    for (let i = 0; i < 400; i++) {
+      playerOf(b).pos = [MINE.x, MARS_GROUND - 400, MINE.z];
+      step(b, IDLE_PAD, 0.05);
+    }
+    for (const c of b.crafts)
+      if (c.side === 'raider' && c.alive) expect(c.pos[1]).toBeGreaterThan(MARS_GROUND - 20);
   });
 
   it('keeps you above the sand: skimming is free, a steep dive into it costs hull', () => {

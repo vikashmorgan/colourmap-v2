@@ -31,7 +31,9 @@ vi.mock('three', async (importOriginal) => {
 
 import {
   type BattleEvent,
+  DOOR_MARS,
   damage,
+  dist,
   faceOf,
   IDLE_PAD,
   PLAYER_HP,
@@ -47,7 +49,7 @@ import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
-import { TUNNEL_TIME, tunnelFade } from './mars-props';
+import { TUNNEL_SWAP, TUNNEL_TIME, tunnelFade } from './mars-props';
 import {
   CHASE,
   FAR,
@@ -481,6 +483,56 @@ describe('the space scene', () => {
     scene.frame(1 / 30);
     expect(scene.battle.time).toBeGreaterThan(t0);
     scene.dispose();
+  });
+
+  it('rides the hyperspeed passage through the desert door to the jungle, and home again', async () => {
+    const { scene } = make();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    const shows = (key: string) => {
+      let seen = false;
+      graph(scene).traverseVisible((o) => {
+        if (o.userData[key]) seen = true;
+      });
+      return seen;
+    };
+    const through = (g: { pos: readonly number[]; yaw: number }) => {
+      const b = scene.battle;
+      const f = faceOf(g.yaw);
+      const you = playerOf(b);
+      you.yaw = g.yaw;
+      you.pitch = 0;
+      you.pos = [g.pos[0] - f[0] * 2, g.pos[1], g.pos[2] - f[2] * 2];
+      b.warpCool = 0;
+      scene.frame(1 / 30);
+    };
+    scene.goTo('mars');
+    // Its code may still be on the way: you stay in the ride until it is here.
+    through(DOOR_MARS);
+    expect(events.some((e) => e.type === 'travel' && e.to === 'jungle')).toBe(true);
+    run(scene, 1);
+    if (scene.place === 'mars') expect(scene.tunnelAt).toBeLessThan(TUNNEL_SWAP);
+    await vi.waitFor(() => {
+      scene.frame(1 / 30);
+      expect(scene.place).toBe('jungle');
+    }, 45000);
+    run(scene, TUNNEL_TIME);
+    expect(scene.tunnelAt).toBe(-1);
+    expect(shows('redLake')).toBe(true);
+    expect(shows('desert')).toBe(false);
+    expect(scene.battle.city.length).toBeGreaterThan(100);
+    // A new round here starts here.
+    scene.reset();
+    expect(scene.place).toBe('jungle');
+    through(scene.battle.gate);
+    run(scene, 0.3);
+    expect(shows('tunnel')).toBe(true);
+    run(scene, TUNNEL_TIME);
+    expect(scene.place).toBe('mars');
+    expect(shows('redLake')).toBe(false);
+    // Out of the desert door, which stands there now.
+    expect(dist(playerOf(scene.battle).pos, DOOR_MARS.pos)).toBeLessThan(400);
+    expect(shows('mouth')).toBe(true);
   });
 
   it('flies through the Mars gate into a fight over the desert, and back out again', () => {
