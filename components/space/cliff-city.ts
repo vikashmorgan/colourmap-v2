@@ -156,7 +156,7 @@ function tops(f: Forge) {
   for (const t of CLIFF_TOPS)
     f.at(MARS_CLIFF.x - t.in, y, t.z, 0, () => {
       if (t.kind === 'split') {
-        splitDome(f, t.r);
+        f.gilded(() => splitDome(f, t.r));
         f.at(-10, 0, -t.r * 1.5, 0, () => silos(f, 11));
       } else if (t.kind === 'tower') {
         finTower(f, t.r, t.r * 5);

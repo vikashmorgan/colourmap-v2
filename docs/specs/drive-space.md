@@ -995,6 +995,20 @@ the background".
 - **Saturn** gets the same light and softer, paler clouds, level with its rings.
 - **Light to run.** The clouds are painted once when the scene is built. No picture is downloaded.
 
+## Golden accents (built 2026-12-24)
+
+Asked 2026-12-24: "Those golden domes are amazing, and we need a few more, like in the space stations
+in some parts … and on Mars. It's just like some places can have a golden dome."
+
+- **One gold dome in a place, never all of them**: the copper town's great split dome, the one on top
+  of the ring mine, the lantern dome on the split rock, a stacked dome on the flat-dome rock, and
+  the split dome on top of the Mars cliffs. Everything round them stays copper. The dome ship is
+  copper all over (asked 2026-12-24: "Keep this one like the ship not gold").
+- **One single gold for each of these domes** (asked 2026-12-24 about these domes: "one colour
+  golden"): shell, rings, ribs, the open slice and the gaps between tiers are all the same gold, with
+  no pale or orange bands. Only the iron foot, bars and cap stay dark, and thin neon and small
+  windows stay lit. Shapes are the same as before; what is solid does not change.
+
 ## Round 25: the Mars Rally (built 2026-12-24, from his pictures)
 
 Asked 2026-12-24, with five pictures of cars racing over a red desert: "Does this give u idea for
