@@ -39,6 +39,20 @@ describe('the outposts in the field', () => {
     }
   });
 
+  it('has a gold dome in some places, never in all', () => {
+    const golden = view.group.children.filter((s) => {
+      let gold = false;
+      s.traverse((o) => {
+        if (o.userData.gold) gold = true;
+      });
+      return gold;
+    });
+    expect(golden.length).toBeGreaterThan(2);
+    expect(golden.length).toBeLessThan(OUTPOST_KINDS.length);
+    // The dome ship keeps its own copper.
+    expect(golden.map((s) => s.userData.outpost)).not.toContain('ship');
+  });
+
   it('stands each where its plan says, inside its reach', () => {
     view.group.updateMatrixWorld(true);
     for (const o of OUTPOSTS) {
@@ -58,6 +72,28 @@ describe('the outposts in the field', () => {
       });
       expect(far).toBeLessThan(o.reach);
     }
+  });
+
+  it('gives the dome ship a round stern, not a square block', () => {
+    const ship = view.group.children.find((c) => c.userData.outpost === 'ship') as THREE.Object3D;
+    ship.updateMatrixWorld(true);
+    const home = ship.matrixWorld.clone().invert();
+    // How far the shoulder reaches from the hull's middle line, looked at from behind.
+    const reach = new Array(12).fill(0);
+    const p = new THREE.Vector3();
+    ship.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const at = o.geometry.getAttribute('position');
+      for (let i = 0; i < at.count; i++) {
+        p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).applyMatrix4(home);
+        if (p.x > -126 || p.x < -134) continue;
+        const turn = (Math.atan2(p.y, p.z) / (2 * Math.PI) + 1) % 1;
+        const k = Math.floor(turn * 12) % 12;
+        reach[k] = Math.max(reach[k], Math.hypot(p.y, p.z));
+      }
+    });
+    expect(Math.min(...reach)).toBeGreaterThan(28);
+    expect(Math.max(...reach) / Math.min(...reach)).toBeLessThan(1.12);
   });
 
   it('turns the drill as time passes', () => {

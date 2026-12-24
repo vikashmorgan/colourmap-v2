@@ -13,11 +13,19 @@
 
 import * as THREE from 'three';
 import { buildBody } from '@/components/drive/bodies';
-import { buildShip, glowSprite, hullMaterial, type VehicleView } from '@/components/drive/vehicles';
-import { type FrameId, fireById, hullById, type ShipParts } from '@/lib/art/drive-design';
+import {
+  buildShip,
+  glowSprite,
+  HULL_MATERIAL,
+  hullMaterial,
+  type VehicleView,
+} from '@/components/drive/vehicles';
+import { type FrameId, fireById, type ShipParts } from '@/lib/art/drive-design';
 import type { CraftKind, EmberKind } from '@/lib/art/space';
+import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
 import type { Vehicle } from '@/lib/art/vehicle';
 import { type Plume, plume, SIDE_FIRE } from './capital-ships';
+import { glazeShip, shipHull, weather } from './ship-paint';
 
 /** How a ship is flying, for the parts that move with it (the Cross's wings). */
 export interface Pose {
@@ -34,6 +42,8 @@ export interface FighterView {
   group: THREE.Group;
   /** speedN 0..1 (boost is 1), the flicker of the fire; the pose moves wings. */
   update(t: number, dt: number, speedN: number, pose?: Pose): void;
+  /** How hurt it is, 0 whole to 1: its hull weathers as it weakens. */
+  damage(n: number): void;
   /** A downed ship loses a wing as it spins; mend() puts it back for its next launch. */
   breakWing(): void;
   mend(): void;
@@ -253,6 +263,7 @@ function gunship(
   // Black that still reads against space (asked 2026-12-21: "black, but that it still looks
   // visible"): satin paint that catches the light, lifted a touch from pure black.
   const hull = new THREE.MeshStandardMaterial({
+    name: HULL_MATERIAL,
     color: new THREE.Color(paint.hull).lerp(new THREE.Color(0x4a4a52), 0.35),
     metalness: 0.25,
     roughness: 0.3,
@@ -513,6 +524,7 @@ function reaver(env: THREE.Texture | null): {
   // Plain black paint and grey metal, no scratches (his call, 2026-12-21: "just black, gray,
   // black, no scratches").
   const paint = new THREE.MeshStandardMaterial({
+    name: HULL_MATERIAL,
     color: 0x2c2c32,
     metalness: 0.25,
     roughness: 0.3,
@@ -717,6 +729,7 @@ function sputnik(
 ): { group: THREE.Group; glows: THREE.Sprite[] } {
   const group = new THREE.Group();
   const shell = new THREE.MeshStandardMaterial({
+    name: HULL_MATERIAL,
     color: 0xd8d2c8,
     metalness: 1,
     roughness: 0.12,
@@ -798,16 +811,18 @@ function bigSputnik(env: THREE.Texture | null, n: number) {
   return { group, glows: inner.glows };
 }
 
-/** One Ember ship: a racing frame in chrome with warm red fire, and its wing kit. */
+/** One Ember ship: a racing frame in its paint (chrome unless you chose another) with warm red
+ * fire, and its wing kit. */
 function emberShip(
   kind: EmberKind,
   env: THREE.Texture | null,
   parts?: Partial<ShipParts>,
+  look: ShipLook = DEFAULT_SHIP_LOOK,
 ): { group: THREE.Group; ship: VehicleView; glows: THREE.Sprite[] } {
-  const chromeHull = hullById('chrome');
+  const hull = shipHull(look.colour);
   if (kind === 'saucer') {
     // The Garage's UFO Classic (asked 2026-12-19: "the saucer, the flying UFO, as a classic one").
-    const ship = buildBody('ufo', chromeHull, fireById(EMBER_FIRE), env);
+    const ship = buildBody('ufo', hull, fireById(EMBER_FIRE), env);
     const group = new THREE.Group();
     const box = new THREE.Box3().setFromObject(ship.group);
     const c = box.getCenter(new THREE.Vector3());
@@ -817,28 +832,31 @@ function emberShip(
     inner.add(ship.group);
     inner.scale.setScalar(SAUCER_SCALE);
     group.add(inner);
+    glazeShip(group, look.glass, env);
     return { group, ship, glows: [] };
   }
-  const ship = buildShip(chromeHull, fireById(EMBER_FIRE), env, {
+  const ship = buildShip(hull, fireById(EMBER_FIRE), env, {
     frame: FRAME_OF[kind],
     tail: kind === 'talon' ? 'lean' : 'twin',
-    glass: 'chrome',
     reactors: kind === 'cross' ? 'quad' : 'side',
     bubble: kind === 'bracket' ? 'visor' : 'racer',
     core: 'none',
     ...parts,
+    // The space look sets the windows, over the Garage's glass.
+    glass: 'chrome',
   });
   const group = new THREE.Group();
   const inner = new THREE.Group();
   inner.add(ship.group);
-  const chrome = hullMaterial(chromeHull, env);
+  const paint = hullMaterial(hull, env);
   const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a20, metalness: 0.8, roughness: 0.4 });
-  if (kind === 'talon') inner.add(talonWings(chrome));
-  if (kind === 'bracket') inner.add(bracketWings(chrome));
-  if (kind === 'cross') inner.add(crossWings(chrome, dark));
+  if (kind === 'talon') inner.add(talonWings(paint));
+  if (kind === 'bracket') inner.add(bracketWings(paint));
+  if (kind === 'cross') inner.add(crossWings(paint, dark));
   // Centre it: the racing frames run from z = -1 to about 6 with the tail at 0.
   inner.position.set(0, -0.6, -2.4);
   group.add(inner);
+  glazeShip(group, look.glass, env);
   for (const l of wingLights(inner)) group.add(l);
   const glows: THREE.Sprite[] = [];
   inner.traverse((o) => {
@@ -871,6 +889,8 @@ export function buildFighter(
   parts?: Partial<ShipParts>,
   /** Which pirate paint job a gunship wears (its number in the battle). */
   livery = 0,
+  /** An Ember ship's colour and wear (yours, from the ship menu). */
+  look?: ShipLook,
 ): FighterView {
   if (kind === 'gunship' || kind === 'sputnik' || kind === 'reaver' || kind === 'bigsputnik') {
     const { group, glows, plumes } =
@@ -885,6 +905,7 @@ export function buildFighter(
     let spin = 0;
     return {
       group,
+      damage: weather(group),
       update(t, dt, speedN) {
         // The plain balls turn slowly; the winged big ones fly level.
         if (kind === 'sputnik' || group.userData.sputnikWings === 'none') {
@@ -901,7 +922,7 @@ export function buildFighter(
       dispose: () => disposeAll(group),
     };
   }
-  const { group, ship, glows } = emberShip(kind, env, parts);
+  const { group, ship, glows } = emberShip(kind, env, parts, look);
   const lights = group.children.filter(
     (o): o is THREE.Sprite => o instanceof THREE.Sprite && o.userData.runLight,
   );
@@ -911,6 +932,7 @@ export function buildFighter(
   });
   return {
     group,
+    damage: weather(group, { worn: look?.wear === 'worn' }),
     update(t, dt, speedN, pose = CRUISE_POSE) {
       ship.update(FLYING, t, dt, 0.8 + speedN, speedN, speedN > 0.8 ? speedN - 0.6 : 0);
       for (const l of lights) l.visible = (t * 1.2 + l.position.x * 0.01) % 1 < 0.18;

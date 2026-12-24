@@ -21,6 +21,46 @@ export const COPPER = {
   iron: '#3b271b',
 } as const;
 export type Tone = keyof typeof COPPER;
+/** The same four tones in worn gold, for the oasis on Mars (oasis.ts). */
+export const GOLD: Record<Tone, string> = {
+  sand: '#ffdc8a',
+  copper: '#f0a92c',
+  burnt: '#b0742a',
+  iron: '#4a321d',
+};
+/** One gold for a whole golden dome: shell, ribs, rims and what shows through its gaps. */
+export const ONE_GOLD = '#f2b440';
+/** Gold takes more of the sky than worn copper does. */
+export const GOLD_SHINE = 2.2;
+/** What settles on a metal and what shows where it is rubbed bare (linear red, green, blue), and
+ * how much of the dust and of the dark stains it takes. `patchy`: how far the dust dulls whole flanks;
+ * `glow`: the colour lamps give it. `gilt` is the even gold of a golden dome. */
+const WEAR = {
+  copper: {
+    dust: '0.60, 0.40, 0.235',
+    bare: '0.86, 0.52, 0.29',
+    settled: '0.55',
+    stain: '0.34',
+    patchy: '1.0',
+    glow: '1.0, 0.37, 0.1',
+  },
+  gold: {
+    dust: '0.95, 0.62, 0.22',
+    bare: '1.0, 0.76, 0.34',
+    settled: '0.3',
+    stain: '0.2',
+    patchy: '1.0',
+    glow: '1.0, 0.37, 0.1',
+  },
+  gilt: {
+    dust: '0.95, 0.62, 0.22',
+    bare: '0.95, 0.62, 0.22',
+    settled: '0.1',
+    stain: '0.08',
+    patchy: '0.25',
+    glow: '1.0, 0.62, 0.2',
+  },
+} as const;
 /** Light: the thin neon, a dimmer window, a deep glow seen through a gap. */
 export const GLOW = {
   neon: [GATE_NEON, 1.25],
@@ -52,6 +92,7 @@ function withBake(
   mat: THREE.MeshStandardMaterial,
   key: string,
   surface: string,
+  glow = '1.0, 0.37, 0.1',
 ): THREE.MeshStandardMaterial {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uPulse = PULSE;
@@ -95,7 +136,7 @@ function withBake(
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * vBake.z * vec3(1.0, 0.37, 0.1) + cGlow;`,
+        totalEmissiveRadiance += diffuseColor.rgb * vBake.z * vec3(${glow}) + cGlow;`,
       )
       .replace(
         '#include <lights_fragment_end>',
@@ -112,10 +153,11 @@ function withBake(
  * The metal: plates with dark seams, bare bright copper where the edges have worn, long stains and
  * pale sand settled over it. The plates come from each piece's uv, one unit a plate.
  */
-export function copperSkin(): THREE.MeshStandardMaterial {
+export function copperSkin(metal: keyof typeof WEAR = 'copper'): THREE.MeshStandardMaterial {
+  const { dust, bare, settled, stain, patchy, glow } = WEAR[metal];
   return withBake(
     new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.55 }),
-    'copper',
+    metal,
     `
     // Broad sheets, three plates by three, laid square: metal panels, never bricks.
     vec2 pl = vPlate / vec2(2.0, 3.0);
@@ -127,17 +169,18 @@ export function copperSkin(): THREE.MeshStandardMaterial {
     float brushed = cNoise(vec3(vPlate.x * 7.0, vPlate.y * 0.35, 5.0));
     vec3 base = diffuseColor.rgb * mix(1.0, 0.9 + 0.2 * tone, near);
     // Long soft stains, then sand blown pale over whole flanks, then copper rubbed bare by the seams.
-    base *= 1.0 - 0.34 * smoothstep(0.5, 0.85, brushed * 0.6 + fine * 0.4);
+    base *= 1.0 - ${stain} * smoothstep(0.5, 0.85, brushed * 0.6 + fine * 0.4);
     // (Dark iron takes far less of both, so it stays one quiet tone.)
     float pale = 0.12 + 0.88 * smoothstep(0.03, 0.16, dot(diffuseColor.rgb, vec3(0.33)));
-    float sand = smoothstep(0.4, 0.68, wide * 0.8 + fine * 0.25) * pale;
-    base = mix(base, vec3(0.60, 0.40, 0.235), sand * 0.55);
+    float sand = smoothstep(0.4, 0.68, wide * 0.8 + fine * 0.25) * pale * ${patchy};
+    base = mix(base, vec3(${dust}), sand * ${settled});
     float worn = smoothstep(0.09, 0.0, edge) * smoothstep(0.45, 0.62, fine) * near * pale;
-    base = mix(base, vec3(0.86, 0.52, 0.29), worn * 0.55);
+    base = mix(base, vec3(${bare}), worn * 0.55);
     diffuseColor.rgb = base * (1.0 - 0.5 * seam);
     cRough = clamp(0.40 + 0.08 * tone + 0.26 * sand + 0.12 * fine - 0.1 * worn, 0.28, 1.0);
     cMetal = clamp(0.74 - 0.45 * sand, 0.1, 0.8);
     cHigh = fine * 0.05 * near;`,
+    glow,
   );
 }
 
@@ -321,17 +364,23 @@ const TAU = Math.PI * 2;
 export class Forge {
   /**
    * A plain Forge draws everything. A `coarse` one is given the same thing to build and leaves out
-   * what is too small to see from far away, for the copy that stands in at a distance.
+   * what is too small to see from far away, for the copy that stands in at a distance. `tones` is
+   * the metal it works in, copper unless told otherwise.
    */
-  constructor(readonly coarse = false) {}
+  constructor(
+    readonly coarse = false,
+    private tones: Record<Tone, string> = COPPER,
+  ) {}
   spills: Spill[] = [];
-  private lots: Record<'metal' | 'light' | 'amber' | 'pulse', THREE.BufferGeometry[]> = {
+  private lots: Record<'metal' | 'gold' | 'light' | 'amber' | 'pulse', THREE.BufferGeometry[]> = {
     metal: [],
+    gold: [],
     light: [],
     amber: [],
     pulse: [],
   };
   private here = new THREE.Matrix4();
+  private gilding = false;
 
   /** Everything `build` adds stands at this spot, turned by `turn` about up (or by `q`). */
   at(x: number, y: number, z: number, turn: number | THREE.Quaternion, build: () => void) {
@@ -343,13 +392,24 @@ export class Forge {
     this.here = back;
   }
 
+  /** Everything `build` adds comes out in one gold, glass and glowing gaps too: an accent among the
+   * copper. Only the iron stays dark, and thin neon and windows stay lit. */
+  gilded(build: () => void) {
+    const back = this.gilding;
+    this.gilding = true;
+    build();
+    this.gilding = back;
+  }
+
   /** The same thing n times round the middle, each facing out along +x. */
   round(n: number, build: (i: number) => void, from = 0) {
     for (let i = 0; i < n; i++) this.at(0, 0, 0, from + (i / n) * TAU, () => build(i));
   }
 
   /** Puts a piece in, in one paint, or in colours of its own point by point. */
-  add(geo: THREE.BufferGeometry, paint: Paint, own?: Float32Array) {
+  add(geo: THREE.BufferGeometry, asked: Paint, own?: Float32Array) {
+    // A golden dome is one gold all over: its glass and the glow in its gaps are gold too.
+    const paint = this.gilding && (asked === 'amber' || asked === 'deep') ? 'copper' : asked;
     const g = geo.index ? geo : mergeVertices(geo);
     g.applyMatrix4(this.here);
     for (const k of Object.keys(g.attributes))
@@ -361,11 +421,11 @@ export class Forge {
     const light = paint in GLOW;
     const c = light
       ? new THREE.Color(GLOW[paint as Glow][0]).multiplyScalar(GLOW[paint as Glow][1])
-      : new THREE.Color(COPPER[paint as Tone]);
+      : new THREE.Color(this.gilding && paint !== 'iron' ? ONE_GOLD : this.tones[paint as Tone]);
     const col = own ?? new Float32Array(g.attributes.position.count * 3);
     if (!own) for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.lots[light ? 'light' : 'metal'].push(g);
+    this.lots[light ? 'light' : this.gilding ? 'gold' : 'metal'].push(g);
   }
 
   lamp(x: number, y: number, z: number, reach = 30, power = 1, halo = 9, blink = 0) {
@@ -662,11 +722,20 @@ export class Forge {
   /** The finished pieces, with their light worked out. */
   finish(sun: THREE.Vector3, shades: Shade[], spills: Spill[], metal: THREE.Material): THREE.Group {
     const g = new THREE.Group();
-    const { metal: solid, light, amber, pulse } = this.lots;
+    const { metal: solid, gold, light, amber, pulse } = this.lots;
     if (solid.length) {
       const one = mergeGeometries(solid) as THREE.BufferGeometry;
       bakeLight(one, sun, shades, spills);
       g.add(new THREE.Mesh(one, metal));
+    }
+    if (gold.length) {
+      const one = mergeGeometries(gold) as THREE.BufferGeometry;
+      bakeLight(one, sun, shades, spills);
+      const skin = copperSkin('gilt');
+      skin.envMapIntensity = GOLD_SHINE;
+      const m = new THREE.Mesh(one, skin);
+      m.userData.gold = true;
+      g.add(m);
     }
     if (light.length) {
       const m = new THREE.Mesh(

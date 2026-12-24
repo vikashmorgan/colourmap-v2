@@ -28,13 +28,17 @@ export const HULL = {
 
 /**
  * A plated hull in one of those metals. `plate` is a plate's width (m, in the piece's own size);
- * `glow` is how much it lights itself, so the shadow side never goes black.
+ * `glow` is how much it lights itself, so the shadow side never goes black; give the ship's main
+ * hull the name ship-paint.ts knows it by, and it weathers as the ship is hurt. `chrome` (0 to 1)
+ * polishes the plates into sand chrome: the sky slides over them and the dust lies thinner (asked
+ * 2026-12-24: "either chrome or sand chrome kind of color").
  */
 export function hullSkin(
   color: number,
-  { plate = 34, glow = 0.05, env = null as THREE.Texture | null } = {},
+  { plate = 34, glow = 0.05, env = null as THREE.Texture | null, name = '', chrome = 0 } = {},
 ): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
+    name,
     color,
     metalness: 0.85,
     roughness: 0.5,
@@ -42,6 +46,7 @@ export function hullSkin(
     emissive: new THREE.Color(color).multiplyScalar(glow),
   });
   const size = plate.toFixed(2);
+  const shine = chrome.toFixed(2);
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 hOwn; varying vec3 hFace;')
@@ -78,14 +83,19 @@ export function hullSkin(
         base *= 0.86 + 0.3 * broad;
         float pale = 0.1 + 0.9 * smoothstep(0.03, 0.2, dot(diffuseColor.rgb, vec3(0.33)));
         float sand = smoothstep(0.42, 0.7, broad * 0.8 + fine * 0.25) * pale;
-        base = mix(base, vec3(0.62, 0.44, 0.27), sand * 0.6);
+        base = mix(base, vec3(0.62, 0.44, 0.27), sand * (0.6 - 0.3 * ${shine}));
         base = mix(base, vec3(0.36, 0.17, 0.09), 0.5 * smoothstep(0.5, 0.3, broad * 0.8 + fine * 0.25) * pale);
         float worn = smoothstep(0.1, 0.0, edge) * smoothstep(0.45, 0.62, fine) * near * pale;
         base = mix(base, vec3(0.86, 0.52, 0.29), worn * 0.5);
+        // Polished metal takes the sky's colour, so it is warmed and lifted: never a grey mirror.
+        base *= mix(vec3(1.0), vec3(1.5, 1.17, 0.86), ${shine});
         diffuseColor.rgb = base * (1.0 - 0.45 * seam);
         hRough = clamp(0.5 + 0.08 * tone + 0.2 * sand + 0.12 * fine - 0.1 * worn, 0.3, 1.0);
         hMetal = clamp(0.78 - 0.25 * sand, 0.1, 0.8);
-        hHigh = fine * 0.12 * near;`,
+        hHigh = fine * 0.12 * near;
+        hRough = mix(hRough, 0.24 + 0.1 * tone * near + 0.16 * sand + 0.05 * fine, ${shine});
+        hMetal = mix(hMetal, 0.88 - 0.12 * sand, ${shine});
+        hHigh *= 1.0 - 0.75 * ${shine};`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -100,7 +110,7 @@ export function hullSkin(
         '#include <normal_fragment_maps>\nnormal = bumped(normal, -vViewPosition, hHigh);',
       );
   };
-  mat.customProgramCacheKey = () => `hull-${size}`;
+  mat.customProgramCacheKey = () => `hull-${size}-${shine}`;
   mat.userData.hull = true;
   return mat;
 }

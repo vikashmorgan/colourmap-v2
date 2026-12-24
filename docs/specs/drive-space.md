@@ -44,7 +44,8 @@ vision (travel in your spaceship) as a first playable battle.
 - **The battle**: six Ember fighters (one of each kind) fly with you against seven pirate
   gunships, six Sputniks and a dozen **mines**. Every fighter
   picks the nearest enemy, chases it and fires when it is lined up, and steers round rocks.
-- **You** fly your Garage ship (its frame and parts) in chrome with warm red fire.
+- **You** fly your Garage ship (its frame and parts) in the paint you chose (chrome at first) with
+  warm red fire.
 
 ## The ships
 
@@ -125,7 +126,7 @@ close." So there is **no shield** any more.
 3. **Core**: the armour is down and the core glows at the stern. Down the mothership to win.
 
 - A **gold goal marker** points at the nearest target of the step (on screen, or pinned to the
-  screen's edge toward it) with its name and distance. A gold line under the panel says the step
+  screen's edge toward it) with its name and distance. A gold line in the panel, under the ship's parts, says the step
   ("Escort guns and towers left: 5", "Destroyer guns and towers left: 3", "Core open …").
 - **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
   passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
@@ -250,6 +251,9 @@ device (`drive.space.design`).
 | Category | Variations (first is the default) | Shown |
 | --- | --- | --- |
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
+| Ship colour | Chrome and fifteen more shades (Round 24) | your ship on the turntable |
+| Ship finish | Clean, Worn | your ship on the turntable |
+| Ship windows | Black, Same metal | your ship on the turntable |
 | Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
 | Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
 | Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
@@ -261,14 +265,14 @@ device (`drive.space.design`).
 | Asteroids | Field (150), Dense (260), Sparse (70) | circling the biggest rock |
 | Sky | Night, Warm haze (sepia sky, thicker fog) | the whole scene |
 
-Your Garage ship flies your Garage frame and parts in chrome; every other choice is the ship as
-shown.
+Your Garage ship flies your Garage frame and parts; every ship of yours wears the colour and finish
+you chose, chrome and clean until you do.
 
 ## Round 5 (built 2026-12-19)
 
 - **The SPACE menu**: before you fly, a dark eclipse with a thin burning rim over "SPACE" in thin,
-  widely spaced capitals and "REBELS AGAINST THE PIRATES". Pick your ship with the arrows or the
-  pills (keys: left/right or A/D; Enter or Space launches); your ship turns in the showroom behind;
+  widely spaced capitals and "REBELS AGAINST THE PIRATES". Pick your ship with the arrows
+  (keys: left/right or A/D; Enter or Space launches); your ship turns in the showroom behind;
   its power is written under its name. LAUNCH starts the fight. "Walk the mothership" opens the
   walking mode (docs/specs/drive-mothership.md). Arriving from the mothership's pod skips the menu.
 - **Each ship flies a little differently** (asked 2026-12-19: "each ship has like a bit of
@@ -855,7 +859,9 @@ warm orange lights", "how they cluster to combine", "on meteorites or … on som
 - **What joins them**: ribbed tubes from dome to dome, pipes over the edge into the rock, cables from
   the tower, cup antennas on braced masts, and thin whip antennas.
 - **Flat domes**: all of it as one settlement on an asteroid of its own.
-- **Dome ship**: a copper hull with three flat domes on its back and one below. It holds its place.
+- **Dome ship**: a copper hull with three flat domes on its back and one below. The stern is round: a
+  copper shoulder closing like a dome, three engines clustered in it, each in its own cowl. It holds
+  its place.
 - Same metal, light, solidity, drawing limits and design-space entry as the copper stations above.
 
 ## Round 23: bigger stations, new rocks and the copper cliff city (built 2026-12-24)
@@ -881,6 +887,26 @@ ones are still there, they're not as good"; "an area of domes on one side of thi
     small flat domes on round shelves. The rock between is left bare.
   - Domes, towers and masts stand on top, against the sky.
 - Rock, domes, smelter, bridges and what stands on top are solid.
+
+## Mars: the golden oasis (built 2026-12-24)
+
+Asked 2026-12-24: "a zone where there's an oasis and palm trees … golden domes and the water is like
+turquoise and deep, like a blue hole … from deep blue to like super light tropical blue"; and "add
+these zones to the map so they kind of create a larger map".
+
+- **Where.** In the empty desert past the dome city (x 2400, z 2400, 800 m across each way from its
+  middle), so there is a reason to fly out there. The base says a line on the radio as you arrive.
+- **The water.** Almost clear at the sand, then light tropical turquoise over a pale shelf, then blue,
+  and in the middle a **blue hole** 300 m wide with ledged walls going down into deep blue. You see
+  down into it: it sinks as you fly over. Weed and coral on the shelf, sunlight playing on the sand,
+  thin foam at the shore, and the domes and the sky mirrored in it. You skim it as you skim the sand.
+- **Golden domes**, in the stations' own worn metal but gold: one great ribbed dome with a round door
+  over the water, a cluster, a tower, and one each of the eye, the stacked and the split dome round the
+  shore, and one on an islet. Four round houses stand on legs over the shallows, joined by a pier.
+- **Palms**: groves leaning over the water, thinner up the sand, moving in the wind and more in a
+  storm, with grass and tufts at their feet. You can fly through them and the pier; domes are solid.
+- The pale sand fades into Mars's red, with the same red stone at the waterline.
+- From far off the palms are drawn plainer.
 
 ## Round 23: the rays, the lock and the Shockwave (built 2026-12-24)
 
@@ -911,6 +937,38 @@ all the ships around … you have to get close to them".
   fighters within 110 m are destroyed and the others in reach are shocked. Alien drones in reach fall
   too. It cannot be wasted on empty space, and its own kills do not fill the next one. It does not
   hurt motherships, guns or towers.
+
+## Round 24: your ship's colour and wear (built 2026-12-24)
+
+Asked 2026-12-24: "in the start when I choose my spaceship, like let's say for the rebels, then I can
+also choose like the tone of color that I want for the ship … a worn or not worn effect and the
+different like color shades, so I can choose my color."
+
+- **Sixteen shades** as two rows of dots under the ship's name, light over deep: Chrome, Bone, Copper,
+  Amber, Ember red, Dusty rose, Sage, Pale blue; Gunmetal, Sand, Rust, Umber, Oxblood, Plum, Olive,
+  Night blue. The chosen one is ringed and named.
+- **Clean or Worn**. Clean is satin paint (chrome stays a mirror). Worn has sun-faded patches, stains
+  drawn back by the flight, soot by the engines and paint flaked to the metal, most at the nose;
+  chrome tarnishes brown instead. No thin scratches. Glass, engines and lights stay as they are.
+- In the SPACE menu, at the mothership's pod and in the design space. A tap paints the ship at once;
+  the battle does not start over. It works on every ship, stays when you change ship, flies with you
+  into the fight, and is kept on this device with the rest of the design. The default is clean chrome.
+- The menu: the arrows alone change ship (the row of ship pills is gone, to leave the ship in view), the
+  flying controls are hidden behind it, and on a phone held sideways it stands in two columns either
+  side of the ship, so LAUNCH is always on screen.
+- Only your ship is painted: wingmen, parked ships and pirates keep their own looks.
+
+Asked 2026-12-24: "make the windows of the spaceships like either black, like for the UFO, or the same
+metal as the spaceship. And make it that the spaceships look more weathered as they get destroyed and
+weak."
+
+- **Windows**: no more mirror canopies. Every Rebel ship has glossy black windows; for yours you can
+  choose **Black** or **Same metal** (they then take its colour and finish), next to Clean / Worn. The
+  Garage's own glass choice does not apply in space. The pirates' cockpits were dark already.
+- **Damage shows**: every fighter on both sides weathers with the life it has lost: paint flakes to
+  the metal, stains spread, burnt patches grow. Repair cleans it off again. It adds to your Worn finish.
+- The big ships do too: an escort by the guns and towers shot off it, the pirate mothership by its
+  guns or its hull, your carrier by its hull. Their marks are drawn larger, to their size.
 
 ## Round 24: the rest of Mars in copper and rock, and copper motherships (built 2026-12-24)
 
@@ -949,6 +1007,8 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   yours pale copper, the pirates' darker rusty copper, the Orbit ship deep bronze. No grey, no white
   paint; the skull and the Rebel emblem stay cream. So do the pirates' guns and towers, the portals,
   hoops, satellites and the old station. The finishes are Copper (default), Dark bronze and Rusted.
+- **Sand chrome.** Your motherships' plates are polished: the sky slides over them in warm sand tones.
+  The pirates' are half as shiny. Seen from behind or far away, no big ship reads as flat grey.
 - **Light on a phone.** Each town and landed ship has a second, coarse copy of its copper that stands
   in from about 900 m past its edge, without the portholes, ribs and cables too small to see.
 - Rock, domes, towers, hulls and ring engines are solid; trenches, tunnels and openings are clear.
@@ -971,6 +1031,56 @@ the background".
 - **Saturn** gets the same light and softer, paler clouds, level with its rings.
 - **Light to run.** The clouds are painted once when the scene is built. No picture is downloaded.
 
+## Golden accents (built 2026-12-24)
+
+Asked 2026-12-24: "Those golden domes are amazing, and we need a few more, like in the space stations
+in some parts … and on Mars. It's just like some places can have a golden dome."
+
+- **One gold dome in a place, never all of them**: the copper town's great split dome, the one on top
+  of the ring mine, the lantern dome on the split rock, a stacked dome on the flat-dome rock, and
+  the split dome on top of the Mars cliffs. Everything round them stays copper. The dome ship is
+  copper all over (asked 2026-12-24: "Keep this one like the ship not gold").
+- **One single gold for each of these domes** (asked 2026-12-24 about these domes: "one colour
+  golden"): shell, rings, ribs, the open slice and the gaps between tiers are all the same gold, with
+  no pale or orange bands. Only the iron foot, bars and cap stay dark, and thin neon and small
+  windows stay lit. Shapes are the same as before; what is solid does not change.
+
+## Round 25: the Mars Rally (built 2026-12-24, from his pictures)
+
+Asked 2026-12-24, with five pictures of cars racing over a red desert: "Does this give u idea for
+drive game / I like the large race ground with diff cars. Does it offer elements for mars planet",
+then "ideally it should be part of the 3d map. But race able in spaceship drive mode".
+
+- **Part of the map**: a wide plain of cracked red sand on the Mars place, south of the cities, with
+  a 7.5 km loop between layered red buttes, four dunes to jump, a shallow lake and five copper dome
+  camps. You see it from the fight above and can fly down over it. The sand and the rocks are solid
+  to ships and bolts.
+- **Drive mode**: your own ship drops to the sand and drives. It floats just over the ground, slides
+  in the turns, flies off the dunes and skims the lake, with a torn red flag at its tail. The fight
+  waits, out of sight, until you leave.
+- **Three rivals**, each its own car: **Rust** (a teal muscle car, even at everything), **The Ox** (an
+  armoured truck on six wheels: slowest flame, never minds water or a shove) and **Needle** (a low
+  black wedge: fastest, and the lake slows it most). They wait on the grid whenever you are over Mars.
+- **The race**: a count of three, two laps through ten gates of red flags. A gate you miss must be
+  gone back for; the gold ring shows the next one. Far off the way you are told to turn back.
+- **Flame**: a tank that burns for about 3 seconds and fills again by itself in about 11; each gate
+  gives a little back. Without it you come last, with it well used you win.
+- **The look**: long low shadows, dust trails, tyre tracks pressed in the sand that the wind fills in
+  again, spray in the lake, which mirrors the sky and the nearest rocks. No streak lines while racing.
+- **How you get in**: **Mars Rally** in the launch menu or the Menu, or fly low through the start
+  under your carrier in the middle of the fight. From space you ride the tunnel first.
+- **The screen**: your place, the lap, the clock and km/h along the top; **Flame** and **Brake** for
+  the thumb, the flame left over them. Guns, roll, hull, shield and the mission line are hidden. Keys:
+  left and right steer, Shift flame, Space or down brakes, V view, Esc leaves.
+- **The end**: your place, your time and the order, with **Race again** (Enter) and **Fly on** (Esc),
+  which puts you back in the fight, climbing away with your squadron. The start will not take you in
+  again for 8 seconds.
+- **Light to run**: buttes are four shapes repeated and drawn by quarter; a phone gets coarser rock,
+  fewer stones and fewer puffs of dust. Nothing is loaded.
+- Not yet: choosing one of the cars for yourself, and best times kept.
+- Code: rules `lib/art/space-rally.ts`, ground `lib/art/space-rally-land.ts`, pictures
+  `components/space/rally*.ts`, screen `components/space/RallyHud.tsx`.
+
 ## Round 26: the rocks of Mars, and moss (built 2026-12-24)
 
 Asked 2026-12-24, with three photos of orange lichen on a grey stone: "improve overall rock game on
@@ -991,7 +1101,8 @@ interesting as well". Plan in `lib/art/mars-formations.ts`.
   and crumbled in the middle, orange folds, a pale rim that keeps a little light of its own in the
   shade. A few patches in some stretches of land, on rock and on the sand round the formations, and
   bare ground everywhere else. Never small spots (asked 2026-12-24: "small it looks more like illness,
-  and big it looks like something interesting"), and never on glowing ore.
+  and big it looks like something interesting"), never on glowing ore, and never on
+  the basalt pillars or the sand at their foot (asked 2026-12-24).
 - **Cliffs are one wall in long layers** (asked 2026-12-24: "it's too divided … coherent from left to
   right, as long stripes, like a geological structure. Maybe with a bit of diagonal"). Every bed runs
   from end to end with a slight dip, hard ones as ledges, soft ones worn back, and carries on from one
@@ -1016,7 +1127,8 @@ that looks visually amazing", then "All of them" to a list of eight ideas. Where
   behind them, gold toward the sun and umber away from it.
 - **Everything touches the ground.** Sand banks against the foot of whatever stands on Mars and lies
   on its ledges and roofs. It is matt, even on copper, and takes no rim. Rock lays its own
-  sand, rippled like the desert, so no edge shows where they meet; glass stays clean.
+  sand, rippled like the desert, so no edge shows where they meet; glass stays clean. The race's
+  plain and the oasis keep their own ground, and run out into the same desert sand.
 - **Real dunes.** The wind blows from the sun's side, so each dune has a long lit back and a steep
   dark lee, with ripples over it. They lie down where things stand. Craters are few and worn.
 - **One story.** The city's windows, the glow in the domes and the light they spill on the sand

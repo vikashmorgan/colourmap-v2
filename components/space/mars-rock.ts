@@ -95,7 +95,7 @@ export const MOSS_GLSL = `
 /**
  * Rock in the Mars air: sand banked on its foot and its ledges, thin old beds in it, and moss.
  * A geometry's uv says what kind of stone it is: x, how finely it is bedded (0..1); y, how much it
- * is dark basalt (above 0) or pale desert rose (below 0). Add 2 to x where it is a bank of sand;
+ * is dark basalt (above 0, and bare of moss) or pale desert rose (below 0). Add 2 to x where it is a bank of sand;
  * -0.5 is a loose stone, where no moss grows.
  * A cliff instead gives x as minus its height in the beds (BEDDED), so its stripes follow its ledges, and y
  * as how much sand is banked there.
@@ -151,9 +151,9 @@ export function marsRock(color = 0x8f5636): THREE.MeshStandardMaterial {
       settled = dust;
       float flatly = dust * smoothstep(0.86, 0.98, up.y);
       normal = normalize(mix(normal, normalize((viewMatrix * vec4(marsDunes(vAirP.xz, 1.0), 0.0)).xyz), flatly));
-      // Moss: on open rock, thickest where the light is soft, thin on deep sand and blades.
+      // Moss: never on basalt pillars (asked 2026-12-24); on open rock, thickest where the light is soft, thin on deep sand and blades.
       float lift; float rim;
-      vec4 grow = moss(vAirP, (1.0 - ore) * (1.0 - step(-0.9, vPlate.x) * step(vPlate.x, -0.1)) * (1.0 - 0.25 * dust) * (1.0 - 0.75 * gyp) * smoothstep(0.02, 0.2, vBake.x), far, 0.0, lift, rim);
+      vec4 grow = moss(vAirP, (1.0 - ore) * (1.0 - step(-0.9, vPlate.x) * step(vPlate.x, -0.1)) * (1.0 - 0.25 * dust) * (1.0 - 0.75 * gyp) * (1.0 - step(-1.0, vPlate.x) * step(0.01, vPlate.y)) * smoothstep(0.02, 0.2, vBake.x), far, 0.0, lift, rim);
       diffuseColor.rgb = mix(diffuseColor.rgb, grow.rgb, grow.a);
       normal = bumped(normal, -vViewPosition, lift * 1.5 * smoothstep(500.0, 100.0, far));
       // The rims keep a little light of their own when the sun is off them.

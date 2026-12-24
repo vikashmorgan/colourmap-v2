@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mossAt } from '@/lib/art/mars-formations';
 import { cityFeet, levelAt, MARS_LIGHT, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
+import { OASIS } from '@/lib/art/mars-oasis';
 import { FALLEN_RING } from '@/lib/art/mars-ring';
 import { floorDip } from '@/lib/art/mars-sand';
 import { SULFUR } from '@/lib/art/mars-sulfur';
@@ -48,7 +49,9 @@ export function desert(): THREE.Mesh {
     const z = wide(p.getZ(i)) + 300;
     const level = levelAt(x, z, feet);
     const h = floorDip(x, z) * (1 - level);
-    p.setXYZ(i, x, Math.min(0, h), z);
+    // Under the oasis's own ground it drops away, so the two never fight.
+    const under = Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r - 170 ? -16 : 0;
+    p.setXYZ(i, x, Math.min(0, h) + under, z);
     grown[i * 3] = mossAt(x, z);
     grown[i * 3 + 1] = level;
   }
@@ -190,10 +193,13 @@ export function mesas(): THREE.Mesh {
     if (Math.cos(a) > 0.86) continue;
     const d = 3900 + r() * 2300;
     const w = 170 + r() * 330;
-    const h = 170 + r() * 420;
+    const high = 170 + r() * 420;
+    // None stands in the oasis.
+    const gap = Math.hypot(Math.cos(a) * d - OASIS.x, Math.sin(a) * d - OASIS.z);
+    if (gap < OASIS.r + w * 2) continue;
     // Nothing but the moon stands behind the fallen ring.
     if (Math.abs(a - ring) < 0.24) continue;
-    const g = butte(w, h, i * 1.7);
+    const g = butte(w, high, i * 1.7);
     g.translate(Math.cos(a) * d, -30, Math.sin(a) * d);
     parts.push(g);
   }

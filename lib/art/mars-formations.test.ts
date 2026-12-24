@@ -100,7 +100,9 @@ describe('the rock formations of Mars', () => {
     const feet = cityFeet();
     for (const f of FORMATIONS) {
       expect(levelAt(f.x + reachOf(f) * 0.95, f.z, feet)).toBe(1);
-      expect(mossAt(f.x, f.z)).toBe(1);
+      // The basalt pillars stay clean of it (asked 2026-12-24), and the sand at their foot too.
+      expect(mossAt(f.x, f.z)).toBe(f.kind === 'columns' ? 0 : 1);
+      if (f.kind === 'columns') expect(mossAt(f.x + reachOf(f) * 0.95, f.z)).toBe(0);
     }
     expect(mossAt(-3900, -3900)).toBe(0);
   });

@@ -466,9 +466,13 @@ export const reachOf = (f: Formation) => Math.max(...STYLES[f.kind].half) * f.sc
 /** How richly moss may grow on the sand here (0..1): thick round the rocks, thin far out. */
 export function mossAt(x: number, z: number): number {
   let best = 0;
+  let bare = 1;
   for (const f of FORMATIONS) {
     const gap = Math.hypot(x - f.x, z - f.z) - reachOf(f) * 0.7;
     best = Math.max(best, 1 - clamp(gap / 420));
+    // The basalt pillars stand clean, on clean sand.
+    if (f.kind === 'columns')
+      bare = Math.min(bare, clamp((Math.hypot(x - f.x, z - f.z) - reachOf(f)) / 120));
   }
-  return best;
+  return best * bare;
 }
