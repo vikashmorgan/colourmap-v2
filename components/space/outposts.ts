@@ -345,7 +345,7 @@ interface Station {
 function town(): Station {
   const f = new Forge();
   // Every slice, mouth and pad looks out to where you come from (-z, and a little to +x).
-  f.at(0, 0, 0, 1.05, () => splitDome(f, TOWN.main));
+  f.at(0, 0, 0, 1.05, () => f.gilded(() => splitDome(f, TOWN.main)));
   f.at(-96, 0, 52, 0.4, () => tierDome(f, 36));
   f.at(84, 0, 84, 0, () => shellDome(f, 30));
   f.at(104, 0, -62, 0.3, () => finTower(f, 12, 92));
@@ -616,7 +616,7 @@ function ring(): Station {
     },
   );
   // Two domes on the rock's poles.
-  f.at(0, 74, 0, 0.6, () => splitDome(f, 25, 1.4));
+  f.at(0, 74, 0, 0.6, () => f.gilded(() => splitDome(f, 25, 1.4)));
   f.at(0, -74, 0, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI), () =>
     tierDome(f, 20),
   );
@@ -696,7 +696,7 @@ function split(): Station {
   f.at(-out - 32, 86, -2, 1, () => shellDome(f, 44));
   f.at(-out - 92, 86, -30, 0, () => finTower(f, 8, 66));
   f.at(-out - 4, 86, -66, 0.3, () => silos(f, 7));
-  f.at(out + 36, 86, 8, 2.1, () => tierDome(f, 40));
+  f.at(out + 36, 86, 8, 2.1, () => f.gilded(() => tierDome(f, 40)));
   f.at(out + 22, 86, -62, 1.3, () => vaultHall(f, 42, 13));
   f.at(out + 88, 86, -36, 0.7, () => dishMast(f, 17, 32));
   const half = (s: number, seed: number): Body => ({
@@ -721,7 +721,7 @@ function flats(): Station {
   f.at(0, 0, 0, 1.2, () => domeTower(f, 50, 128));
   f.at(-92, 0, -20, 1.9, () => domeCluster(f, 32));
   f.at(66, 0, -56, 1.3, () => eyeDome(f, 40));
-  f.at(80, 0, 36, 0.3, () => stackDome(f, 38));
+  f.at(80, 0, 36, 0.3, () => f.gilded(() => stackDome(f, 38)));
   f.at(-40, 0, 80, 0, () => stackDome(f, 34));
   f.at(12, 0, -78, 1.5, () => bandDome(f, 23));
   f.at(-22, 0, -94, 1.5, () => portholeDome(f, 17, 10));
