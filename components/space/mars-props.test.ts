@@ -6,7 +6,7 @@ import { AIR } from './mars-air';
 import { marsGate, marsWorld, warpTunnel } from './mars-props';
 
 describe('the Mars props', () => {
-  // The whole of Mars takes seconds to build with coverage on, so the tests share one.
+  // The whole of Mars takes seconds to build, so every test looks at the same one.
   let w: ReturnType<typeof marsWorld>;
   beforeAll(() => {
     w = marsWorld();
@@ -76,13 +76,13 @@ describe('the Mars props', () => {
       if (o.userData.halo) halo = o;
     });
     expect(wall).not.toBeNull();
-    const tube = wall as unknown as THREE.Mesh;
-    const pos = tube.geometry.getAttribute('position');
+    const w = wall as unknown as THREE.Mesh;
+    const pos = w.geometry.getAttribute('position');
     const v = new THREE.Vector3();
     let near = { z: -Infinity, r: 0 };
     let far = { z: Infinity, r: 0 };
     for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(tube.matrixWorld);
+      v.fromBufferAttribute(pos, i).applyMatrix4(w.matrixWorld);
       const r = Math.hypot(v.x, v.y);
       if (v.z > near.z) near = { z: v.z, r };
       if (v.z < far.z) far = { z: v.z, r };

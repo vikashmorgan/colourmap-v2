@@ -1,5 +1,5 @@
 /**
- * Where crystals grow in the space game (docs/specs/drive-space.md, "Round 26: the crystals"): the
+ * Where crystals grow in the space game (docs/specs/drive-space.md, "Round 27: the crystals"): the
  * places on Mars, and which of them you can fly into. Asked 2026-12-24: only the
  * copper ones belong on Mars and on rocks; the other colours only as whole meteorites, "entire
  * meteorites of one crystal. Big" (space-meteors.ts). Plain data; components/space/crystal-land.ts
