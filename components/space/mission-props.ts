@@ -6,12 +6,9 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import { HULL, hullSkin } from './hull-skin';
 
 const RED = '#ff3a20';
-
-function metal(env: THREE.Texture | null, color = 0x4a4a50) {
-  return new THREE.MeshStandardMaterial({ color, metalness: 0.8, roughness: 0.45, envMap: env });
-}
 
 /**
  * A control tower on a big pirate ship's back: a dark armoured column, a wide bridge with a band
@@ -20,8 +17,8 @@ function metal(env: THREE.Texture | null, color = 0x4a4a50) {
  */
 export function controlTower(env: THREE.Texture | null): THREE.Group {
   const g = new THREE.Group();
-  const hull = metal(env, 0x4a4b52);
-  const dark = metal(env, 0x1c1c22);
+  const hull = hullSkin(HULL.rust, { env, plate: 3 });
+  const dark = hullSkin(HULL.umber, { env, plate: 2 });
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5, 10, 8), dark);
   neck.position.y = 5;
   g.add(neck);
@@ -50,8 +47,8 @@ export function controlTower(env: THREE.Texture | null): THREE.Group {
 /** A turret: an armoured dome on a ring with twin long barrels (the scene aims its head). */
 export function turretGun(env: THREE.Texture | null): THREE.Group {
   const g = new THREE.Group();
-  const hull = metal(env, 0x55565c);
-  const dark = metal(env, 0x1c1c22);
+  const hull = hullSkin(HULL.copper, { env, plate: 2.4 });
+  const dark = hullSkin(HULL.umber, { env, plate: 2 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(6, 7, 2, 16), dark);
   g.add(base);
   const head = new THREE.Group();
