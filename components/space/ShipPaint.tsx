@@ -1,5 +1,5 @@
 /**
- * The paint choice under your ship (docs/specs/drive-space.md, "Round 23"), in the launch menu and
+ * The paint choice under your ship (docs/specs/drive-space.md, "Round 24"), in the launch menu and
  * at the mothership's pod: sixteen shades, light over deep, a clean or a worn finish,
  * and the windows. A tap paints the ship at once.
  */

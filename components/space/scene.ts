@@ -26,6 +26,7 @@ import {
   forwardOf,
   HULL_HALF,
   IDLE_PAD,
+  inWave,
   MINE_SENSE,
   type ModId,
   newBattle,
@@ -43,13 +44,15 @@ import {
   REPAIR_RADIUS,
   rollTurn,
   setLockOn,
+  setMod,
+  shockwave,
   startRoll,
   step,
   type Vec3,
   type WeaponId,
   WORLD,
 } from '@/lib/art/space';
-import { SHIELD_MAX } from '@/lib/art/space-arms';
+import { SHIELD_MAX, WAVE_KILLS } from '@/lib/art/space-arms';
 import {
   DEFAULT_SPACE_DESIGN,
   type SpaceCategoryId,
@@ -93,6 +96,7 @@ import {
   boltPool,
   boltSize,
   Dust,
+  type End,
   RAY_LOOK,
   ShieldSkin,
   SonicBoom,
@@ -138,6 +142,7 @@ import {
   station,
   turnPortal,
 } from './props';
+import { Rays } from './rays';
 import { weather } from './ship-paint';
 import { SpaceSound } from './sound';
 import { type SwarmView, swarmView } from './swarm';
@@ -175,6 +180,9 @@ export interface SpaceStatus {
   /** Your squadron: wingmen flying, and seconds before you can call them again. */
   wing: number;
   wingCool: number;
+  /** Your Shockwave's charge (1: ready), and the pirates in its reach. */
+  charge: number;
+  inWave: number;
   /** Your speed, 0 at half cruise to 1 at top boost (the cockpit's dial). */
   speed: number;
 }
@@ -204,6 +212,8 @@ export interface LockMark {
   hull: number;
   /** Which craft (-1 when none): a new one builds the ship's reticle again. */
   id: number;
+  /** What your stasis has done to it (null: nothing now). */
+  stun: 'freeze' | 'shock' | null;
 }
 
 /** Where the satellites drift. */
@@ -255,11 +265,13 @@ export const SPRING = {
   shake: 0.6,
   driveBack: 5,
   driveFov: 16,
+  /** The Shockwave throws the camera back and up, so you see yourself in the middle of it. */
+  waveBack: 22,
+  waveUp: 9,
 };
 export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
 
 const BOLT_POOL = 240;
-const MISSILE_POOL = 40;
 
 /** How hard a boost ring kicks the view wide (as a share of the warp's kick). */
 export const HOOP_KICK = 0.55;
@@ -353,7 +365,10 @@ export class SpaceScene {
   private smoke = new Smoke();
   private debris: Debris;
   private streaks = new Streaks();
-  private missiles: THREE.InstancedMesh;
+  /** Your Echo, Lance, Nova and Shockwave. */
+  readonly beams = new Rays();
+  /** How far the Shockwave has pushed the camera back (0..1). */
+  private waveEase = 0;
   private repairGlow: THREE.Sprite;
   private raf = 0;
   /** A phone or tablet: drawn lighter. */
@@ -458,17 +473,7 @@ export class SpaceScene {
 
     this.debris = new Debris(this.env);
     this.scene.add(this.trails.group, this.smoke.group, this.debris.mesh, this.streaks.mesh);
-    this.missiles = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.18, 0.28, 2.6, 8).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#ffe0a8').multiplyScalar(1.6),
-        toneMapped: false,
-      }),
-      MISSILE_POOL,
-    );
-    this.missiles.frustumCulled = false;
-    this.missiles.count = 0;
-    this.scene.add(this.missiles);
+    this.scene.add(this.beams.group);
     // The station's repair field: a slow warm glow you can find from afar.
     this.repairGlow = glowSprite('#ffb070', REPAIR_RADIUS * 2.2, 0.16);
     this.repairGlow.position.set(...REPAIR_AT);
@@ -692,6 +697,7 @@ export class SpaceScene {
     this.trails.clear();
     this.smoke.clear();
     this.debris.clear();
+    this.beams.clear();
     this.snapCamera();
     this.sendStatus(true);
     this.onEvent({
@@ -831,6 +837,7 @@ export class SpaceScene {
     this.trails.clear();
     this.smoke.clear();
     this.debris.clear();
+    this.beams.clear();
     this.blasts.clear();
     this.snapCamera();
     this.sendStatus(true);
@@ -850,17 +857,29 @@ export class SpaceScene {
     return startRoll(this.battle, dir);
   }
 
-  /** Switches to your next gun. */
   /** Takes this gun. */
   setWeapon(id: WeaponId) {
     this.battle.weapon = id;
     this.sendStatus(true);
   }
 
+  /** Switches to your next gun. */
   nextWeapon(): WeaponId {
     const w = nextWeapon(this.battle);
     this.sendStatus(true);
     return w;
+  }
+
+  /** Takes this attack: a gun and the choice inside it (kept for the next battles too). */
+  setMod(id: WeaponId, mod: ModId) {
+    setMod(this.battle, id, mod);
+    this.mods = { ...this.battle.mods };
+    this.sendStatus(true);
+  }
+
+  /** Your Shockwave: false until it is charged and a pirate is in its reach. */
+  shockwave(): boolean {
+    return shockwave(this.battle);
   }
 
   /** Changes the choice inside the gun in hand (kept for the next battles too). */
@@ -958,7 +977,17 @@ export class SpaceScene {
         if (e.big) this.debris.burst(e.pos, 36, 7);
         else this.debris.burst(e.pos, e.kind === 'sputnik' ? 5 : 9);
       }
-      if (e.type === 'hit') this.boom(e.pos, 5, 0.25);
+      // An Echo or a Lance lands in a bloom of its own light, not a spark.
+      if (e.type === 'hit' && e.look === 'lance') this.beams.bloom(e.pos, 14);
+      else if (e.type === 'hit' && e.look !== 'echo') this.boom(e.pos, 5, 0.25);
+      if (e.type === 'shockwave') {
+        this.beams.wave(e.pos);
+        for (const id of e.struck)
+          this.rays.add(() => playerOf(this.battle).pos, this.onCraft(id, e.pos));
+        this.waveEase = 1;
+        this.warpKick = Math.max(this.warpKick, 0.5);
+        this.shake = Math.max(this.shake, 0.6);
+      }
       // Downed: a wing breaks off in a burst of pieces; the fall and the boom come after.
       if (e.type === 'wreck') {
         this.views.get(e.id)?.breakWing();
@@ -975,8 +1004,9 @@ export class SpaceScene {
         this.sonic.trigger();
         this.warpKick = Math.max(this.warpKick, 0.45);
       }
-      if (e.type === 'arc') this.arcs.add(e.from, e.to);
-      if (e.type === 'ray') this.rays.add(e.from, e.to);
+      if (e.type === 'arc') this.arcs.add(e.from, this.onCraft(e.id, e.to));
+      // The Shock ray holds on: from your nose to the pirate it struck, as you both move.
+      if (e.type === 'ray') this.rays.add(e.hit ? this.nose : e.from, this.onCraft(e.id, e.to));
       if (e.type === 'shield') this.shieldShell.hit(e.broke);
       if (e.type === 'blast') this.boom(e.pos, e.size, e.far ? 2.6 : 1.1);
       if (e.type === 'bump' || (e.type === 'hit' && e.side === 'raider' && this.hitsYou(e.pos)))
@@ -1010,6 +1040,7 @@ export class SpaceScene {
         e.type === 'nova' ||
         e.type === 'wreck' ||
         e.type === 'jammed' ||
+        e.type === 'charged' ||
         e.type === 'wing' ||
         e.type === 'sonic'
       )
@@ -1148,17 +1179,9 @@ export class SpaceScene {
     // Bolts: stretched along their flight.
     const o = new THREE.Object3D();
     const counts = Object.fromEntries(BOLT_POOLS.map((k) => [k, 0])) as Record<BoltPool, number>;
-    let missiles = 0;
     for (const bolt of b.bolts) {
-      if (bolt.look === 'missiles' || bolt.look === 'heavy') {
-        if (missiles >= MISSILE_POOL) continue;
-        o.position.set(...bolt.pos);
-        o.lookAt(bolt.pos[0] + bolt.vel[0], bolt.pos[1] + bolt.vel[1], bolt.pos[2] + bolt.vel[2]);
-        o.scale.setScalar(bolt.look === 'heavy' ? 2.2 : 1);
-        o.updateMatrix();
-        this.missiles.setMatrixAt(missiles++, o.matrix);
-        continue;
-      }
+      // Your rays are drawn whole, from your nose (rays.ts).
+      if (bolt.look === 'echo' || bolt.look === 'lance' || bolt.look === 'nova') continue;
       const k = boltPool(bolt);
       if (counts[k] >= BOLT_POOL) continue;
       o.position.set(...bolt.pos);
@@ -1171,13 +1194,10 @@ export class SpaceScene {
       this.bolts[k].count = counts[k];
       this.bolts[k].instanceMatrix.needsUpdate = true;
     }
-    this.missiles.count = missiles;
-    this.missiles.instanceMatrix.needsUpdate = true;
 
-    // Trails, smoke (missiles smoke too), pieces and your boost streaks.
+    // Trails, smoke, pieces and your boost streaks.
     this.trails.update(b.crafts, this.camera.position, dt);
     this.smoke.update(b.crafts, dt, [
-      ...b.bolts.filter((x) => x.look === 'missiles').map((x) => x.pos),
       // Guns and towers past half their life smoke, and so do wrecks spinning down.
       ...this.mission.turrets.filter((t) => t.alive && t.hp < t.maxHp / 2).map((t) => t.pos),
       ...b.crafts.filter((c) => c.wreck > 0).map((c) => c.pos),
@@ -1200,6 +1220,7 @@ export class SpaceScene {
     this.stuns.jam(youCam.pos, b.jam > 0 && youCam.alive);
     this.arcs.update(dt);
     this.rays.update(dt);
+    this.beams.update(dt, this.t, this.camera, youCam, b.bolts, b.crafts);
     this.debris.update(dt);
     this.streaks.update(you, dt);
     this.novaView.update(this.t, this.nova.heat / NOVA_HEAT);
@@ -1212,12 +1233,25 @@ export class SpaceScene {
 
     if (this.showing) {
       this.showcaseCamera();
-      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1 });
+      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
     } else {
       this.chase(dt);
       this.mark();
       this.goal();
     }
+  }
+
+  /** Your nose, wherever you are now. */
+  private nose = (): Vec3 => {
+    const you = playerOf(this.battle);
+    const f = forwardOf(you.yaw, you.pitch);
+    return [you.pos[0] + f[0] * 4, you.pos[1] + f[1] * 4, you.pos[2] + f[2] * 4];
+  };
+
+  /** A point that stays on a craft as it moves (or a fixed one, with no craft). */
+  private onCraft(id: number | undefined, at: Vec3): End {
+    const c = id === undefined ? undefined : this.battle.crafts[id];
+    return c ? () => (c.alive || c.wreck > 0 ? c.pos : at) : at;
   }
 
   private boom(at: Vec3, size: number, life: number) {
@@ -1240,9 +1274,14 @@ export class SpaceScene {
         .clone()
         .addScaledVector(
           f,
-          -(c.back + SPRING.boostBack * this.boostEase + SPRING.driveBack * this.driveEase),
+          -(
+            c.back +
+            SPRING.boostBack * this.boostEase +
+            SPRING.driveBack * this.driveEase +
+            SPRING.waveBack * this.waveEase
+          ),
         )
-        .addScaledVector(up, c.up)
+        .addScaledVector(up, c.up + SPRING.waveUp * this.waveEase)
         .addScaledVector(right, this.swing),
       look: p.clone().addScaledVector(f, c.ahead),
     };
@@ -1268,6 +1307,7 @@ export class SpaceScene {
     this.swing += (swingTo - this.swing) * Math.min(1, dt * 2);
     this.shake = Math.max(0, this.shake - dt * 2.5);
     this.warpKick = Math.max(0, this.warpKick - dt * 1.5);
+    this.waveEase = Math.max(0, this.waveEase - dt * 0.8);
     this.camera.fov =
       fovFor(this.width, this.height) +
       28 * this.warpKick ** 2 +
@@ -1307,7 +1347,7 @@ export class SpaceScene {
     const b = this.battle;
     const t = b.lock === null ? null : b.crafts[b.lock];
     if (!t?.alive) {
-      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1 });
+      this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
       return;
     }
     const v = new THREE.Vector3(...t.pos).project(this.camera);
@@ -1320,6 +1360,7 @@ export class SpaceScene {
       range: Math.round(dist(t.pos, playerOf(b).pos)),
       hull: Math.max(0, t.hp / t.maxHp),
       id: t.id,
+      stun: t.stun > 0 ? t.stunKind : null,
     });
   }
 
@@ -1384,6 +1425,8 @@ export class SpaceScene {
       drive: b.drive,
       wing: b.crafts.filter((c) => c.wing >= 0 && c.alive).length,
       wingCool: Math.ceil(b.wingCool),
+      charge: b.charge / WAVE_KILLS,
+      inWave: inWave(b).length,
       speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
     };
   }

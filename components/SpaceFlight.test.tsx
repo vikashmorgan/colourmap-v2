@@ -8,7 +8,9 @@ const { made, FakeScene } = vi.hoisted(() => {
     battle = {
       lockOn: true,
       phase: 'fight',
-      mods: { lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' },
+      charge: 0,
+      inWave: 0,
+      mods: { lasers: 'rapid', rays: 'echo', stasis: 'freeze' },
     };
     onStatus: (s: unknown) => void = () => {};
     onMark: (m: unknown) => void = () => {};
@@ -25,6 +27,8 @@ const { made, FakeScene } = vi.hoisted(() => {
     nextView = vi.fn();
     callWing = vi.fn(() => true);
     setWeapon = vi.fn();
+    setMod = vi.fn();
+    shockwave = vi.fn();
     setDesign = vi.fn();
     show = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
@@ -87,7 +91,7 @@ const status = (over: object = {}) => ({
   heat: 0,
   overcharge: 0,
   docked: false,
-  mods: { lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' },
+  mods: { lasers: 'rapid', rays: 'echo', stasis: 'freeze' },
   view: 'chase',
   jammed: false,
   wing: 0,
@@ -328,24 +332,52 @@ describe('Space', () => {
   it('picks a gun from its glowing ring, switches with Q, and lights the gun in hand', () => {
     fly();
     const s = made[0];
-    fireEvent.click(screen.getByRole('button', { name: 'Missiles: Seeker' }));
-    expect(s.setWeapon).toHaveBeenCalledWith('missiles');
+    fireEvent.click(screen.getByRole('button', { name: 'Rays: Echo' }));
+    expect(s.setWeapon).toHaveBeenCalledWith('rays');
     fireEvent.keyDown(window, { code: 'KeyQ' });
     expect(s.nextWeapon).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Lasers: Rapid' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
-    act(() => s.onStatus(status({ weapon: 'missiles' })));
-    expect(
-      screen.getByRole('button', { name: 'Missiles: Seeker' }).getAttribute('aria-pressed'),
-    ).toBe('true');
+    act(() => s.onStatus(status({ weapon: 'rays' })));
+    expect(screen.getByRole('button', { name: 'Rays: Echo' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect(screen.getByRole('button', { name: 'Lasers: Rapid' }).getAttribute('aria-pressed')).toBe(
       'false',
     );
-    // Tapping the gun in hand, or X, changes its choice.
-    fireEvent.click(screen.getByRole('button', { name: 'Missiles: Seeker' }));
+    // Its attacks are all there by name: one tap takes one. X steps through them.
+    fireEvent.click(screen.getByRole('button', { name: 'Nova' }));
+    expect(s.setMod).toHaveBeenCalledWith('rays', 'nova');
     fireEvent.keyDown(window, { code: 'KeyX' });
-    expect(s.nextMod).toHaveBeenCalledTimes(2);
+    expect(s.nextMod).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills the Shockwave with kills, asks you closer, and goes off only with pirates near', () => {
+    fly();
+    const s = made[0];
+    const wave = () => screen.getByTestId('wave') as HTMLButtonElement;
+    expect(wave().disabled).toBe(true);
+    expect(wave().textContent).toBe('Shockwave');
+    act(() => s.onStatus(status({ charge: 1, inWave: 0 })));
+    expect(wave().disabled).toBe(true);
+    expect(wave().textContent).toContain('Get close');
+    act(() => s.onStatus(status({ charge: 1, inWave: 3 })));
+    expect(wave().textContent).toContain('3 near');
+    fireEvent.click(wave());
+    fireEvent.keyDown(window, { code: 'KeyF' });
+    expect(s.shockwave).toHaveBeenCalledTimes(2);
+  });
+
+  it('says on the lock when your stasis has hold of the pirate', () => {
+    fly();
+    const m = { visible: true, x: 0, y: 0, name: 'Reaver', range: 300, hull: 1, id: 7 };
+    act(() => made[0].onMark({ ...m, stun: null }));
+    expect(screen.queryByTestId('lock-stun')).toBeNull();
+    act(() => made[0].onMark({ ...m, stun: 'shock' }));
+    expect(screen.getByTestId('lock-stun').textContent).toBe('Shocked');
+    act(() => made[0].onMark({ ...m, stun: 'freeze' }));
+    expect(screen.getByTestId('lock-stun').textContent).toBe('Frozen');
   });
 
   it('shows a kill streak large and a chase as a warning', () => {
@@ -553,11 +585,11 @@ describe('round 8 in the panel', () => {
 
   it('keeps your gun choices on this device', () => {
     window.localStorage.removeItem(MODS_KEY);
-    expect(loadMods()).toEqual({ lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' });
+    expect(loadMods()).toEqual({ lasers: 'rapid', rays: 'echo', stasis: 'freeze' });
     fly();
     const s = made[0];
     expect((s.opts as { mods: unknown }).mods).toEqual(loadMods());
-    s.battle.mods = { lasers: 'twin', missiles: 'seeker', stasis: 'freeze' };
+    s.battle.mods = { lasers: 'twin', rays: 'echo', stasis: 'freeze' };
     fireEvent.keyDown(window, { code: 'KeyX' });
     expect(loadMods().lasers).toBe('twin');
     window.localStorage.setItem(MODS_KEY, '{"lasers":"nope"}');

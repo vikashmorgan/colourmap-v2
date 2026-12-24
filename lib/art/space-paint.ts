@@ -1,5 +1,5 @@
 /**
- * Your ship's paint (docs/specs/drive-space.md, "Round 23"). Asked 2026-12-24: "when I choose my
+ * Your ship's paint (docs/specs/drive-space.md, "Round 24"). Asked 2026-12-24: "when I choose my
  * spaceship … I can also choose like the tone of color that I want for the ship … a worn or not
  * worn effect and the different like color shades, so I can choose my color."
  *
