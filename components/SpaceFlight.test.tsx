@@ -416,6 +416,10 @@ describe('Space', () => {
     fly();
     act(() => made[0].onStatus(status({ stage: 'turrets', left: 2 })));
     expect(screen.getByTestId('stage-line').textContent).toBe('Destroyer guns and towers left: 2');
+    // It stands in the panel's own column, after the ship's parts, so the two never overlap.
+    const column = screen.getByTestId('stage-line').parentElement as HTMLElement;
+    expect(column.contains(screen.getByTestId('hull'))).toBe(true);
+    expect(column.lastElementChild).toBe(screen.getByTestId('stage-line'));
     const goal = screen.getByTestId('goal-mark');
     act(() =>
       made[0].onGoal({ visible: true, x: 200, y: 300, name: 'Turret', range: 812, edge: false }),

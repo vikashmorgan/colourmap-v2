@@ -19,15 +19,15 @@ import {
   saucerOut,
 } from '@/lib/art/mars-towns';
 import { cliffSlab } from './cliff';
-import { copperSkin, Forge, halos, rockSkin, type Shade } from './copper';
+import { copperSkin, Forge, halos, nearAndFar, rockSkin, type Shade } from './copper';
 import {
   antennaMast,
   bandDome,
   domeCluster,
   domeTower,
   eyeDome,
-  porthole,
   portholeDome,
+  rockPod,
   stackDome,
   whips,
 } from './flat-domes';
@@ -37,37 +37,7 @@ import { finTower, silos, splitDome, tierDome } from './outposts';
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const ALONG = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), HALF);
 const FLIP = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI);
-
-/** A home in the rock: a long round copper pod half sunk in it, with a row of warm windows. */
-function home(f: Forge, h: CliffHome) {
-  const r = h.h * 0.62;
-  const half = h.w / 2;
-  f.at(MARS_CLIFF.x - 7, h.y, h.z, 0, () => {
-    // Turned on a lathe lying along the face, its ends rounded off.
-    f.at(0, 0, 0, ALONG, () => {
-      const cap = Forge.curve(r, 0.7, 0, HALF, 5);
-      f.turned(
-        [
-          ...cap.map(([x, y]): [number, number] => [x, -half - y]).reverse(),
-          ...cap.map(([x, y]): [number, number] => [x, half + y]),
-        ],
-        [0, 0, 0],
-        'copper',
-        { seg: 20, plate: 7 },
-      );
-      for (const y of [-half, half]) f.hoop(r * 1.03, 1.1, y, 'sand', 0, TAU, 20);
-    });
-    // A visor over the windows, and a thin line of light under them.
-    f.box([7, 1.6, h.w * 0.96], [r * 0.82, r * 0.6, 0], 'sand', { plate: 7 });
-    f.box([0.9, 0.9, h.w * 0.9], [r * 0.9, -r * 0.52, 0], 'neon');
-    const n = Math.max(2, Math.round(h.w / 15));
-    for (let i = 0; i < n; i++)
-      f.at(r * 0.97, 0.6, (i - (n - 1) / 2) * (h.w / n), 0, () => porthole(f, 4));
-    f.lamp(r + 14, -4, 0, 62, 1.5, 0);
-  });
-}
 
 /** Every third home: a small flat dome on a round shelf out of the face. */
 function ledgeDome(f: Forge, h: CliffHome) {
@@ -156,7 +126,7 @@ function tops(f: Forge) {
   for (const t of CLIFF_TOPS)
     f.at(MARS_CLIFF.x - t.in, y, t.z, 0, () => {
       if (t.kind === 'split') {
-        splitDome(f, t.r);
+        f.gilded(() => splitDome(f, t.r));
         f.at(-10, 0, -t.r * 1.5, 0, () => silos(f, 11));
       } else if (t.kind === 'tower') {
         finTower(f, t.r, t.r * 5);
@@ -170,29 +140,32 @@ function tops(f: Forge) {
   f.cable([MARS_CLIFF.x - 120, y + 120, -1590], [MARS_CLIFF.x - 135, y + 34, -1420], 12, 0.6);
 }
 
-/** The whole cliff city, standing on y = 0. */
-export function cliffCity(): THREE.Group {
-  const f = new Forge();
+/** The metal, the lights and the glass all fade into the dust. */
+const dusty = (m: THREE.Material) => {
+  if (!m.userData.air) inAir(m, { key: `cliff-${m.type}` });
+};
+
+function works(f: Forge) {
   CLIFF_HOMES.forEach((h, i) => {
     if (i % 3 === 1) ledgeDome(f, h);
-    else home(f, h);
+    else f.at(MARS_CLIFF.x - 7, h.y, h.z, 0, () => rockPod(f, h.w, h.h));
   });
   for (let i = 0; i < CLIFF_SAUCERS.length; i++) outDome(f, i);
   canyon(f);
   tops(f);
+}
+
+/** The whole cliff city, standing on y = 0. */
+export function cliffCity(): THREE.Group {
   const sun = V(...MARS_LIGHT);
   const c = MARS_CLIFF;
   const shades: Shade[] = CLIFF_SAUCERS.map((s) => [c.x + saucerOut(s), s.y, s.z, s.r * 0.9]);
   const group = new THREE.Group();
   group.userData.cliffCity = true;
-  const works = f.finish(sun, shades, f.spills, inAir(copperSkin(), { key: 'cliff' }));
-  // The lights and the glass fade into the dust as the metal does.
-  works.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const m = o.material as THREE.Material;
-    if (!m.userData.air) inAir(m, { key: `cliff-${m.type}` });
-  });
-  group.add(works);
+  const metal = inAir(copperSkin(), { key: 'cliff' });
+  const middle = V(c.x, 200, (c.z0 + c.z1) / 2);
+  const { works: copper, spills } = nearAndFar(works, sun, shades, metal, middle, 1100, dusty);
+  group.add(copper);
   const rock = inAir(rockSkin(0x8f5636), { key: 'cliff' });
   // Every face is flat, as split stone is.
   rock.flatShading = true;
@@ -200,12 +173,12 @@ export function cliffCity(): THREE.Group {
     const slab = { x0: c.x - c.deep, x1: c.x, z0, z1, high: c.high, seed: 311 + i * 40 };
     const ore = i === 0 ? ('z1' as const) : ('z0' as const);
     const m = new THREE.Mesh(
-      cliffSlab({ ...slab, ore }, sun, shades, f.spills, i === 0 ? 70 : 26),
+      cliffSlab({ ...slab, ore }, sun, shades, spills, i === 0 ? 70 : 26),
       rock,
     );
     m.userData.rock = true;
     group.add(m);
   });
-  group.add(halos(f.spills, AIR.uAirT));
+  group.add(halos(spills, AIR.uAirT));
   return group;
 }

@@ -2,9 +2,14 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   bakeLight,
+  COPPER,
+  conduitSkin,
   copperSkin,
   Forge,
   halos,
+  nearAndFar,
+  ONE_GOLD,
+  PULSE,
   rockBody,
   rockFace,
   rockSkin,
@@ -69,6 +74,39 @@ describe('the forge', () => {
     expect(g.children[1].userData.light).toBe(true);
   });
 
+  it('gilds only what it is told to, as one more piece', () => {
+    const f = new Forge();
+    f.box([2, 2, 2], [0, 0, 0], 'copper');
+    f.gilded(() => f.box([2, 2, 2], [9, 0, 0], 'copper'));
+    f.box([2, 2, 2], [18, 0, 0], 'copper');
+    const g = f.finish(UP, [], [], copperSkin());
+    expect(g.children).toHaveLength(2);
+    const [metal, gold] = g.children as THREE.Mesh[];
+    expect(gold.userData.gold).toBe(true);
+    expect(gold.geometry.attributes.color.getX(0)).toBeCloseTo(new THREE.Color(ONE_GOLD).r);
+    expect(metal.geometry.attributes.color.getX(0)).toBeCloseTo(new THREE.Color(COPPER.copper).r);
+    expect(metal.geometry.attributes.position.count).toBe(
+      gold.geometry.attributes.position.count * 2,
+    );
+  });
+
+  it('gives a golden dome one gold all over, glass and glowing gaps too', () => {
+    const f = new Forge();
+    f.gilded(() => {
+      for (const paint of ['sand', 'copper', 'burnt', 'amber', 'deep'] as const)
+        f.box([2, 2, 2], [0, 0, 0], paint);
+    });
+    const g = f.finish(UP, [], [], copperSkin());
+    expect(g.children).toHaveLength(1);
+    const { color } = (g.children[0] as THREE.Mesh).geometry.attributes;
+    const gold = new THREE.Color(ONE_GOLD);
+    for (let i = 0; i < color.count; i++) {
+      expect(color.getX(i)).toBeCloseTo(gold.r);
+      expect(color.getY(i)).toBeCloseTo(gold.g);
+      expect(color.getZ(i)).toBeCloseTo(gold.b);
+    }
+  });
+
   it('builds where it is told, turned the way it is told', () => {
     const f = new Forge();
     f.at(100, 0, 0, Math.PI / 2, () => {
@@ -81,6 +119,85 @@ describe('the forge', () => {
     expect(at.x).toBeCloseTo(100);
     expect(at.z).toBeCloseTo(-10);
     expect(f.spills[0].at.distanceTo(new THREE.Vector3(100, 0, -10))).toBeLessThan(0.01);
+  });
+
+  it('runs a conduit from end to end, its beat carrying on where the last one stopped', () => {
+    const f = new Forge();
+    const first = f.conduit(
+      [
+        [0, 0, 0],
+        [60, 0, 0],
+      ],
+      2,
+    );
+    expect(first).toBeCloseTo(60);
+    const last = f.conduit(
+      [
+        [60, 0, 0],
+        [100, 0, 0],
+      ],
+      2,
+      { from: first },
+    );
+    expect(last).toBeCloseTo(100);
+    const g = f.finish(UP, [], f.spills, copperSkin());
+    const glass = g.children.find((c) => c.userData.pulse) as THREE.Mesh;
+    expect(glass.userData.pulse).toBe(2);
+    const run = Array.from(glass.geometry.attributes.uv.array).filter((_, i) => i % 2 === 0);
+    expect(Math.max(...run)).toBeCloseTo(100);
+    // Rock and conduit read the same clock.
+    for (const skin of [conduitSkin(), rockSkin()]) {
+      const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+      skin.onBeforeCompile(shader as never, undefined as never);
+      expect((shader.uniforms as { uPulse: unknown }).uPulse).toBe(PULSE);
+    }
+  });
+
+  it('lights a window from the middle, with dust round its edge and most at its foot', () => {
+    const f = new Forge();
+    f.pane(10, 0, 40);
+    const m = f.finish(UP, [], [], copperSkin()).children[0] as THREE.Mesh;
+    const [p, c] = [m.geometry.attributes.position, m.geometry.attributes.color];
+    const red = (test: (x: number, r: number) => boolean) => {
+      const all: number[] = [];
+      for (let i = 0; i < p.count; i++)
+        if (test(p.getX(i), Math.hypot(p.getX(i), p.getZ(i)))) all.push(c.getX(i));
+      return all.reduce((a, b) => a + b, 0) / all.length;
+    };
+    const middle = red((_, r) => r < 3);
+    expect(red((_, r) => r > 9.5)).toBeLessThan(middle * 0.7);
+    expect(red((x, r) => r > 6 && r < 8 && x > 5)).toBeLessThan(
+      red((x, r) => r > 6 && r < 8 && x < -5),
+    );
+  });
+
+  it('stands a light copy in for the works from far away, the same size', () => {
+    const { works, spills } = nearAndFar(
+      (f) => {
+        f.turned(Forge.curve(40, 0.5, 0, Math.PI / 2), [100, 0, 0], 'copper');
+        f.round(12, () => f.box([3, 3, 3], [40, 0, 0], 'sand'));
+        f.lamp(100, 20, 0);
+      },
+      UP,
+      [],
+      copperSkin(),
+      new THREE.Vector3(100, 0, 0),
+      50,
+      () => {},
+    );
+    expect(works.levels).toHaveLength(2);
+    expect(works.levels[1].distance).toBeGreaterThan(500);
+    expect(spills).toHaveLength(1);
+    works.updateMatrixWorld(true);
+    const [near, far] = works.levels.map(({ object }) => {
+      let n = 0;
+      object.traverse((o) => {
+        if (o instanceof THREE.Mesh) n += o.geometry.index?.count ?? 0;
+      });
+      return { n, top: new THREE.Box3().setFromObject(object).max.y };
+    });
+    expect(far.n).toBeLessThan(near.n / 3);
+    expect(far.top).toBeCloseTo(near.top, 0);
   });
 
   it('draws every halo at once, skipping lamps that only warm', () => {

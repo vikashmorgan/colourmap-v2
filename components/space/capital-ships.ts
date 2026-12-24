@@ -19,6 +19,7 @@ import { type Fire, fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF, type Side } from '@/lib/art/space';
 import { CRUISER_HALF } from '@/lib/art/space-mission';
 import { TRENCH, TRENCH_GUNS } from '@/lib/art/space-trench';
+import { HULL, hullSkin } from './hull-skin';
 
 /* ── Engine fire ───────────────────────────────────────────── */
 
@@ -182,15 +183,14 @@ interface Kit {
 
 function kit(side: Side, env: THREE.Texture | null, colour: number): Kit {
   return {
-    hull: new THREE.MeshStandardMaterial({
+    hull: hullSkin(colour, {
       name: HULL_MATERIAL,
-      color: colour,
-      metalness: side === 'ember' ? 0.85 : 0.72,
-      roughness: side === 'ember' ? 0.38 : 0.55,
-      envMap: env,
+      env,
+      plate: side === 'ember' ? 34 : 60,
+      chrome: side === 'ember' ? 1 : 0.5,
     }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x1c1b1c, metalness: 0.6, roughness: 0.6 }),
-    rust: new THREE.MeshStandardMaterial({ color: 0x5c3420, metalness: 0.3, roughness: 0.85 }),
+    dark: hullSkin(HULL.umber, { env, plate: 24, glow: 0.02 }),
+    rust: hullSkin(HULL.rust, { env, plate: 22 }),
     lamp: new THREE.MeshBasicMaterial({
       color: new THREE.Color('#ffc080').multiplyScalar(1.5),
       toneMapped: false,
@@ -286,7 +286,7 @@ function view(group: THREE.Group, plumes: Plume[]): CapitalView {
  * at each tip, forward canards, a bridge tower aft, a stern bank of six engines, rust plates, rows
  * of warm windows and a big white skull and crossbones painted on its back.
  */
-export function dreadnought(env: THREE.Texture | null, colour = 0x56555b): CapitalView {
+export function dreadnought(env: THREE.Texture | null, colour: number = HULL.rust): CapitalView {
   const H = RAIDER_HALF;
   const k = kit('raider', env, colour);
   const fire = fireById(SIDE_FIRE.raider);
@@ -687,7 +687,7 @@ function greebles(g: THREE.Group, k: Kit, H: number, inner: number) {
  * An escort cruiser: a hammerhead prow on a long spine, two engine pods aft, a small skull on the
  * hammer and a comms dish on a mast (the scene adds its guns and control tower).
  */
-export function cruiser(env: THREE.Texture | null, colour = 0x56555b): CapitalView {
+export function cruiser(env: THREE.Texture | null, colour: number = HULL.rust): CapitalView {
   const H = CRUISER_HALF;
   const k = kit('raider', env, colour);
   const fire = fireById(SIDE_FIRE.raider);
@@ -1048,16 +1048,10 @@ export function rebelEmblem(size: number): THREE.Group {
  */
 function haloCarrier(env: THREE.Texture | null): CapitalView {
   const H = HULL_HALF;
-  // White, not chrome: a low-metal glossy paint so it stays white in the warm dark.
+  // The palest of the coppers, blown with sand.
   const k = {
-    ...kit('ember', env, 0xd8d2c8),
-    hull: new THREE.MeshStandardMaterial({
-      name: HULL_MATERIAL,
-      color: 0xe6e0d6,
-      metalness: 0.25,
-      roughness: 0.32,
-      envMap: env,
-    }),
+    ...kit('ember', env, HULL.sand),
+    hull: hullSkin(HULL.sand, { name: HULL_MATERIAL, env, chrome: 1 }),
   };
   const red = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ff3020').multiplyScalar(1.8),
@@ -1269,17 +1263,9 @@ export function neonEmblem(size: number, colour: string = AMBER.edge): THREE.Gro
 function ringCarrier(env: THREE.Texture | null): CapitalView {
   const H = HULL_HALF;
   const k = {
-    ...kit('ember', env, 0xd8d2c8),
-    // A cool white paint, faintly lit from within so the warm sun does not turn it tan.
-    hull: new THREE.MeshStandardMaterial({
-      name: HULL_MATERIAL,
-      color: 0xeef0f4,
-      metalness: 0.15,
-      roughness: 0.3,
-      emissive: 0x4a4e58,
-      envMap: env,
-    }),
-    seam: new THREE.MeshStandardMaterial({ color: 0x2a2624, metalness: 0.5, roughness: 0.6 }),
+    ...kit('ember', env, HULL.sand),
+    hull: hullSkin(HULL.copper, { name: HULL_MATERIAL, env, plate: 34, glow: 0.08, chrome: 1 }),
+    seam: hullSkin(HULL.umber, { env, plate: 18, glow: 0.02 }),
   };
   const fire = fireById(SIDE_FIRE.ember);
   const plumes: Plume[] = [];
@@ -1424,12 +1410,8 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
     new THREE.CylinderGeometry(R * 0.92, R * 0.92, 0.16 * H, 48, 1, true),
     k.seam,
   );
-  drum.material = new THREE.MeshStandardMaterial({
-    color: 0x1e1b1a,
-    metalness: 0.6,
-    roughness: 0.5,
-    side: THREE.DoubleSide,
-  });
+  drum.material = hullSkin(HULL.umber, { env, plate: 18, glow: 0.02 });
+  drum.material.side = THREE.DoubleSide;
   drum.rotation.x = Math.PI / 2;
   drum.position.z = ez + 0.06 * H;
   g.add(drum);
@@ -1582,7 +1564,7 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
 /* ── The Orbit ship ────────────────────────────────────────── */
 
 /** The Orbit ship's deep dark metal: hull and panels. */
-export const ORBIT_METAL = { hull: 0x2b2d33, panel: 0x1c1d22 } as const;
+export const ORBIT_METAL = { hull: HULL.bronze, panel: HULL.umber } as const;
 
 /** The Orbit core's warm colours: from its deep ember glow to its hot gold peak. */
 export const ORBIT_CORE = { warm: '#e8701c', hot: '#ffa838' } as const;
@@ -1605,24 +1587,10 @@ export const orbitPulse = (t: number) => (0.5 + 0.5 * Math.sin(t * 1.6)) ** 1.5;
 function orbitShip(env: THREE.Texture | null): CapitalView {
   const H = HULL_HALF;
   const k = {
-    ...kit('ember', env, 0xd8d2c8),
-    // Deep dark metal (his play-test, 2026-12-21: "a more deep dark metallic colour").
-    hull: new THREE.MeshStandardMaterial({
-      name: HULL_MATERIAL,
-      color: ORBIT_METAL.hull,
-      metalness: 0.9,
-      roughness: 0.32,
-      emissive: 0x0b0c0f,
-      envMap: env,
-    }),
-    panel: new THREE.MeshStandardMaterial({
-      name: HULL_MATERIAL,
-      color: ORBIT_METAL.panel,
-      metalness: 0.85,
-      roughness: 0.42,
-      emissive: 0x08090b,
-      envMap: env,
-    }),
+    ...kit('ember', env, HULL.sand),
+    // Deep dark metal (his play-test, 2026-12-21: "a more deep dark metallic colour"), and warm.
+    hull: hullSkin(ORBIT_METAL.hull, { name: HULL_MATERIAL, env, plate: 34, chrome: 1 }),
+    panel: hullSkin(ORBIT_METAL.panel, { name: HULL_MATERIAL, env, plate: 20, chrome: 1 }),
   };
   const neon = new THREE.MeshBasicMaterial({
     color: new THREE.Color(RING_RED.body).multiplyScalar(1.8),
@@ -1818,7 +1786,7 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
 export function carrier(
   id: Exclude<CarrierId, 'classic'>,
   env: THREE.Texture | null,
-  colour = 0x8a857e,
+  colour: number = HULL.copper,
 ): CapitalView {
   if (id === 'halo') return haloCarrier(env);
   // The Ring-drive carries its emblem in neon on the swoops.
