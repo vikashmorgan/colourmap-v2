@@ -14,7 +14,7 @@ import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
-import { MOSS_GLSL, marsRock, SAND_GLSL } from './mars-rock';
+import { MOSS_GLSL, marsRock, noMoss, SAND_GLSL } from './mars-rock';
 import { skin } from './mars-skin';
 
 /** Repeatable chance, so the land is the same every time. */
@@ -87,7 +87,7 @@ export function desert(): THREE.Mesh {
       diffuseColor.rgb = ground;
       // Moss on the sand, thick round the rocks; the low sun picks out one side of every fold.
       float lift; float rim;
-      vec4 grow = moss(vec3(gp.x, 0.0, gp.y), vColor.r * 0.9, far, 1.0, lift, rim);
+      vec4 grow = moss(vec3(gp.x, 0.0, gp.y), smoothstep(0.0, 0.45, vColor.r), far, 1.0, lift, rim);
       vec2 gx = dFdx(gp); vec2 gy = dFdy(gp);
       vec2 slope = (dFdx(lift) * vec2(gy.y, -gy.x) + dFdy(lift) * vec2(-gx.y, gx.x)) / (gx.x * gy.y - gx.y * gy.x + 1e-6);
       float lean = clamp(-dot(slope, normalize(uSun.xz)) * 1.2, -0.3, 0.4) * smoothstep(500.0, 100.0, far);
@@ -243,6 +243,7 @@ export function boulders(): THREE.Group {
   shapes.forEach((look, k) => {
     const { geo } = rockShape(look, 2);
     bakeLight(geo, new THREE.Vector3(...MARS_LIGHT), [], []);
+    noMoss(geo);
     const mesh = new THREE.InstancedMesh(geo, mat, spots[k].length);
     spots[k].forEach((m, i) => {
       mesh.setMatrixAt(i, m);
