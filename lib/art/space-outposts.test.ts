@@ -27,6 +27,7 @@ import {
   outpostSolids,
   outpostsFor,
   RING,
+  RING_SIDE,
   SPLIT,
 } from './space-outposts';
 import { NOVA_AT } from './space-supernova';
@@ -84,8 +85,23 @@ describe('the copper outposts', () => {
       // Right-handed, so nothing is drawn inside out.
       expect(x[1] * y[2] - x[2] * y[1]).toBeCloseTo(z[0]);
       for (const [bx, by, bz, r] of o.balls)
-        expect(Math.hypot(bx, by, bz) + r).toBeLessThanOrEqual(o.reach);
+        expect((Math.hypot(bx, by, bz) + r) * o.scale).toBeLessThanOrEqual(o.reach);
     }
+  });
+
+  it('stands big: every station is about twice the size it was built at', () => {
+    for (const o of OUTPOSTS) expect(o.scale).toBeGreaterThanOrEqual(1.8);
+    // The smallest is still bigger than your carrier is long.
+    expect(Math.min(...OUTPOSTS.map((o) => o.reach * 2))).toBeGreaterThan(700);
+  });
+
+  it('is solid where the ring mine grew its side of domes', () => {
+    const b = newBattle();
+    const ring = plan('ring');
+    const [nx, ny, nz] = RING_SIDE.n;
+    const up = (h: number) => outpostPoint(ring, [nx * h, ny * h, nz * h]);
+    expect(solidAt(b, up(RING_SIDE.h + 20))).toBe(true);
+    expect(solidAt(b, up(150))).toBe(false);
   });
 
   it('lets you fly between the ring and its rock, and through the split', () => {
@@ -106,7 +122,7 @@ describe('the copper outposts', () => {
     b.rocks = [];
     const drill = plan('drill');
     const you = playerOf(b);
-    you.pos = [drill.pos[0], drill.pos[1] - 60, drill.pos[2] - 240];
+    you.pos = [drill.pos[0], drill.pos[1] - 60 * drill.scale, drill.pos[2] - 240 * drill.scale];
     you.yaw = 0;
     you.pitch = 0;
     expect(rockAhead(b, you, 200)).not.toBeNull();

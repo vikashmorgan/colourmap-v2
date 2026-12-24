@@ -17,9 +17,11 @@ export interface OutpostPlan {
   /** Which way its own "up" points, and its turn about that. */
   up: Vec3;
   turn: number;
-  /** All of it fits in a ball this big. */
+  /** How many times its own size it stands in the field (asked 2026-12-24: "even bigger"). */
+  scale: number;
+  /** All of it fits in a ball this big, out in the field. */
   reach: number;
-  /** What is solid, as balls in its own space: middle, then radius. */
+  /** What is solid, as balls in its own space and size: middle, then radius. */
   balls: [number, number, number, number][];
 }
 
@@ -28,7 +30,13 @@ export const TOWN = { r: 212, main: 58 };
 /** The drill's rock: its ground at y = 0, the tower's height and the bore's radius. */
 export const DRILL = { r: 150, tower: 150, bore: 25 };
 /** The ring mine: the rock in the middle, and the ring round it. */
-export const RING = { rock: 92, r: 178, w: 13 };
+export const RING = { rock: 92, r: 212, w: 14 };
+/** The side of the ring mine's rock the domes stand on: which way it looks, how far out it is cut. */
+const SIDE_UP = 0.3;
+export const RING_SIDE = {
+  n: [0, SIDE_UP, -Math.sqrt(1 - SIDE_UP ** 2)] as [number, number, number],
+  h: 74,
+};
 /** The split rock: each half's radius, how far its middle is out, and half the gap between them. */
 export const SPLIT = { r: 165, out: 112, gap: 40, core: 21 };
 
@@ -38,10 +46,12 @@ const round = (n: number, r: number, y: number, ball: number): [number, number, 
     return [Math.cos(a) * r, y, Math.sin(a) * r, ball];
   });
 
-export const OUTPOSTS: OutpostPlan[] = [
+/** Drawn at their own size, then stood in the field `scale` times as big. */
+const PLANS: OutpostPlan[] = [
   {
     kind: 'town',
-    pos: [840, -330, -1080],
+    pos: [810, -320, -1080],
+    scale: 2,
     up: [-0.34, 0.93, -0.14],
     turn: 0,
     reach: 330,
@@ -57,7 +67,8 @@ export const OUTPOSTS: OutpostPlan[] = [
   },
   {
     kind: 'drill',
-    pos: [-1350, -260, -420],
+    pos: [-1400, -290, -410],
+    scale: 1.8,
     up: [-0.2, 0.97, -0.12],
     turn: 0.5,
     reach: 270,
@@ -72,15 +83,23 @@ export const OUTPOSTS: OutpostPlan[] = [
   },
   {
     kind: 'ring',
-    pos: [-640, 210, -860],
+    pos: [-610, 270, -930],
+    scale: 2.1,
     up: [0.42, 0.62, -0.66],
     turn: 0.3,
-    reach: 215,
-    balls: [[0, 0, 0, RING.rock], ...round(36, RING.r, 0, 17)],
+    reach: 252,
+    balls: [
+      [0, 0, 0, RING.rock],
+      ...round(36, RING.r, 0, 17),
+      // The domes on its side, and their tower.
+      [0, RING_SIDE.n[1] * 66, RING_SIDE.n[2] * 66, 40],
+      [6, RING_SIDE.n[1] * 116, RING_SIDE.n[2] * 116, 12],
+    ],
   },
   {
     kind: 'split',
-    pos: [860, 470, 320],
+    pos: [900, 380, 330],
+    scale: 2,
     up: [0.16, 0.98, 0.1],
     turn: 0,
     reach: 330,
@@ -98,7 +117,8 @@ export const OUTPOSTS: OutpostPlan[] = [
   },
   {
     kind: 'flats',
-    pos: [-260, -400, 330],
+    pos: [-340, -560, 310],
+    scale: 2,
     up: [-0.24, 0.95, -0.2],
     turn: 0,
     reach: 270,
@@ -117,7 +137,8 @@ export const OUTPOSTS: OutpostPlan[] = [
   },
   {
     kind: 'ship',
-    pos: [1480, 160, -480],
+    pos: [1600, 270, -560],
+    scale: 2,
     up: [-0.12, 0.98, -0.16],
     turn: 0.5,
     reach: 180,
@@ -135,6 +156,8 @@ export const OUTPOSTS: OutpostPlan[] = [
     ],
   },
 ];
+
+export const OUTPOSTS: OutpostPlan[] = PLANS.map((o) => ({ ...o, reach: o.reach * o.scale }));
 
 /** The plans a choice puts in the field. */
 export function outpostsFor(choice: OutpostChoice): OutpostPlan[] {
@@ -163,7 +186,7 @@ export function outpostAxes(o: OutpostPlan): [Vec3, Vec3, Vec3] {
 /** A point of the outpost's own space, out in the field. */
 export function outpostPoint(o: OutpostPlan, p: Vec3): Vec3 {
   const [x, y, z] = outpostAxes(o);
-  return o.pos.map((v, i) => v + x[i] * p[0] + y[i] * p[1] + z[i] * p[2]) as Vec3;
+  return o.pos.map((v, i) => v + (x[i] * p[0] + y[i] * p[1] + z[i] * p[2]) * o.scale) as Vec3;
 }
 
 /** Every solid ball of the chosen outposts, as still rocks. */
@@ -171,7 +194,7 @@ export function outpostSolids(choice: OutpostChoice): Rock[] {
   return outpostsFor(choice).flatMap((o) =>
     o.balls.map(([x, y, z, r]) => ({
       pos: outpostPoint(o, [x, y, z]),
-      r,
+      r: r * o.scale,
       shape: 0,
       spin: [0, 0] as [number, number],
     })),

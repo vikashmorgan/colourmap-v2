@@ -5,29 +5,26 @@
  * rocks and structures and glass … the use of neons as well … and natural rocky elements"): the
  * rock is the land's own banded strata, the walls wear the Mars cladding with lit windows, the
  * glass is tinted amber, and the neon is the gates' warm orange, never yellow. What stands still
- * is merged (bake.ts); the lamps on the tips blink.
+ * is merged (bake.ts); the lamps on the tips blink. The cliff city has its own file: cliff-city.ts.
  */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   bridgeEnds,
-  CLIFF_HOMES,
-  CLIFF_SAUCERS,
   CRATER_RIM,
   CRATER_SPIRE,
   CRATER_TERRACES,
   CRATER_TOWERS,
-  MARS_CLIFF,
   MARS_CRATER,
   MARS_MESAS,
   MESA_BRIDGES,
   MESA_FLARE,
   MESA_TOWERS,
-  saucerOut,
 } from '@/lib/art/mars-towns';
 import { AMBER } from './amber';
 import { bakeStill } from './bake';
+import { cliffCity } from './cliff-city';
 import { inAir } from './mars-air';
 import { GATE_NEON } from './mars-gates';
 import { chance, strata } from './mars-land';
@@ -102,62 +99,6 @@ function tower(
     g.add(at(new THREE.BoxGeometry(1.4, h, 1.4), k.neon, x + (s * w) / 2, y + h / 2, z + w / 2));
   g.add(at(new THREE.BoxGeometry(w + 1.6, 1.4, w + 1.6), k.neon, x, y + h, z));
   lamps.push({ at: [x, y + h + 4, z], colour: '#ff4a2a', size: 9, blink: 2 + (x % 3) * 0.4 });
-}
-
-/** A saucer home: a disc with a lit rim, a band of glass and a lid. */
-function saucer(g: THREE.Group, k: Kit, x: number, y: number, z: number, r: number) {
-  g.add(at(new THREE.CylinderGeometry(r, r * 0.7, r * 0.22, 32), k.iron, x, y, z));
-  g.add(
-    at(
-      new THREE.CylinderGeometry(r * 0.82, r * 0.82, r * 0.12, 32, 1, true),
-      k.glass,
-      x,
-      y + r * 0.17,
-      z,
-    ),
-  );
-  g.add(at(new THREE.CylinderGeometry(r * 0.7, r * 0.8, r * 0.1, 32), k.iron, x, y + r * 0.28, z));
-  const rim = at(new THREE.TorusGeometry(r, r * 0.025, 6, 48), k.neon, x, y + r * 0.11, z);
-  rim.rotation.x = Math.PI / 2;
-  g.add(rim);
-}
-
-/* ── The cliff city ─────────────────────────────────────────── */
-
-function cliffCity(g: THREE.Group, k: Kit, lamps: Lamp[]) {
-  const c = MARS_CLIFF;
-  const long = c.z1 - c.z0;
-  // The wall in stacked slabs, each rough, so its top is ragged and its face never flat.
-  const n = 6;
-  for (let i = 0; i < n; i++) {
-    const zl = long / n;
-    const h = c.high * (0.94 + 0.12 * Math.sin(i * 2.3));
-    const geo = new THREE.BoxGeometry(c.deep + 40, h, zl + 30, 4, 6, 6);
-    geo.translate(0, h / 2, 0);
-    g.add(at(rough(geo, 34, 90 + i), k.rock, c.x - c.deep / 2 - 10, 0, c.z0 + zl * (i + 0.5)));
-  }
-  // Homes cut into the face: a glass front set in, a ledge below with a lit rail.
-  for (const h of CLIFF_HOMES) {
-    const fx = c.x + 6;
-    g.add(at(new THREE.BoxGeometry(14, h.h, h.w), k.glass, fx - 4, h.y, h.z));
-    g.add(at(new THREE.BoxGeometry(1, 1, h.w), k.neon, fx + 3, h.y + h.h / 2, h.z));
-    g.add(at(new THREE.BoxGeometry(34, 3, h.w + 10), k.iron, fx + 12, h.y - h.h / 2 - 2, h.z));
-    g.add(at(new THREE.BoxGeometry(1, 1, h.w + 10), k.neon, fx + 28, h.y - h.h / 2 + 6, h.z));
-  }
-  // Saucers out on arms, each with a lamp below.
-  for (const s of CLIFF_SAUCERS) {
-    const sx = c.x + saucerOut(s);
-    g.add(
-      bar(
-        new THREE.Vector3(c.x - 4, s.y - s.r * 0.8, s.z),
-        new THREE.Vector3(sx, s.y, s.z),
-        5,
-        k.iron,
-      ),
-    );
-    saucer(g, k, sx, s.y, s.z, s.r);
-    lamps.push({ at: [sx, s.y - s.r * 0.15, s.z], colour: AMBER.edge, size: 14 });
-  }
 }
 
 /* ── The crater city ────────────────────────────────────────── */
@@ -318,7 +259,6 @@ export function marsTowns(ground: number): MarsTownsView {
     }),
   };
   const lamps: Lamp[] = [];
-  cliffCity(raw, k, lamps);
   craterCity(raw, k, lamps);
   mesaTowns(raw, k, lamps);
   // The glass is see-through, so bake leaves it be: it is all one material, so merge it here.
@@ -343,6 +283,7 @@ export function marsTowns(ground: number): MarsTownsView {
   raw.add(glass);
   const group = bakeStill(raw);
   group.add(lampField(lamps));
+  group.add(cliffCity());
   group.position.y = ground;
   group.userData.marsTowns = true;
   return { group };

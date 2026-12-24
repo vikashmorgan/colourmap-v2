@@ -146,9 +146,9 @@ export function copperSkin(): THREE.MeshStandardMaterial {
 }
 
 /** The rock: warm grey-brown stone under sand, with ore that glows deep in a fresh cut. */
-export function rockSkin(): THREE.MeshStandardMaterial {
+export function rockSkin(color = 0x67523f): THREE.MeshStandardMaterial {
   return withBake(
-    new THREE.MeshStandardMaterial({ color: 0x67523f, metalness: 0.02, roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color, metalness: 0.02, roughness: 0.95 }),
     'rock',
     `
     float wide = cFbm(vOwn * 0.022); float mid = cFbm(vOwn * 0.09 + 4.0); float fine = cFbm(vOwn * 0.42);
@@ -180,16 +180,21 @@ export function bakeLight(
   const p = geo.attributes.position;
   const n = geo.attributes.normal;
   const out = new Float32Array(p.count * 4);
+  const lamps = spills.map((s) => ({ ...s.at, reach: s.reach, power: s.power }));
   for (let i = 0; i < p.count; i++) {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const [nx, ny, nz] = [n.getX(i), n.getY(i), n.getZ(i)];
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const nx = n.getX(i);
+    const ny = n.getY(i);
+    const nz = n.getZ(i);
     let near = 1;
     let lit = 1;
     for (const [sx, sy, sz, r] of shades) {
       const dx = sx - x;
       const dy = sy - y;
       const dz = sz - z;
-      const d = Math.hypot(dx, dy, dz);
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       // What stands inside or on the ball is the thing itself.
       if (d < r * 1.12) continue;
       near *= 1 - 0.85 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d) * (r / d) ** 2;
@@ -201,11 +206,14 @@ export function bakeLight(
       lit *= k * k * (3 - 2 * k);
     }
     let warm = 0;
-    for (const s of spills) {
-      const dx = s.at.x - x;
-      const dy = s.at.y - y;
-      const dz = s.at.z - z;
-      const d = Math.hypot(dx, dy, dz) + 0.01;
+    for (const s of lamps) {
+      const dx = s.x - x;
+      const dz = s.z - z;
+      // Most lamps are far off: they go before any root is taken.
+      const flat = dx * dx + dz * dz;
+      if (flat > s.reach * s.reach) continue;
+      const dy = s.y - y;
+      const d = Math.sqrt(flat + dy * dy) + 0.01;
       if (d > s.reach) continue;
       const face = Math.max(0, 0.3 + (0.7 * (dx * nx + dy * ny + dz * nz)) / d);
       warm += (s.power * face * (1 - d / s.reach) ** 2) / (1 + (4 * d) / s.reach);
@@ -240,8 +248,9 @@ export function halos(spills: Spill[], time: { value: number }): THREE.Mesh {
           float u = fract(uT / max(aLook.x, 0.01) + aLook.y);
           vOn = aLook.x > 0.0 ? smoothstep(0.0, 0.1, u) * smoothstep(0.6, 0.4, u) : 0.94 + 0.06 * sin(uT * 0.8 + aLook.y * 30.0);
           vec4 v = modelViewMatrix * vec4(aAt.xyz, 1.0);
-          v.xy += position.xy * max(aAt.w, -v.z * 0.004);
-          v.z += min(aAt.w * 0.3, 5.0);
+          float big = length(modelMatrix[0].xyz);
+          v.xy += position.xy * max(aAt.w * big, -v.z * 0.004);
+          v.z += min(aAt.w * 0.3, 5.0) * big;
           gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: `uniform vec3 uC; varying vec2 vU; varying float vOn; varying float vDot;
@@ -607,20 +616,17 @@ export function rockFace(
   return { r: out, cut, ore };
 }
 
-/** The rock, its light worked out. */
-export function rockBody(
+/** The rock's surface as drawn: how fine it is, and where its ore lies. */
+export function rockShape(
   look: RockLook,
-  at: THREE.Vector3,
-  sun: THREE.Vector3,
-  shades: Shade[],
-  spills: Spill[],
-  mat: THREE.Material,
-): THREE.Mesh {
-  const ball = new THREE.IcosahedronGeometry(1, 34);
+  detail: number,
+  at = new THREE.Vector3(),
+): { geo: THREE.BufferGeometry; ore: Float32Array } {
+  const ball = new THREE.IcosahedronGeometry(1, detail);
   ball.deleteAttribute('normal');
   ball.deleteAttribute('uv');
-  const g = mergeVertices(ball, 1e-5);
-  const p = g.attributes.position;
+  const geo = mergeVertices(ball, 1e-5);
+  const p = geo.attributes.position;
   const ore = new Float32Array(p.count);
   const d = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -630,10 +636,23 @@ export function rockBody(
     d.multiplyScalar(f.r).add(at);
     p.setXYZ(i, d.x, d.y, d.z);
   }
-  g.computeVertexNormals();
-  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
-  bakeLight(g, sun, shades, spills, (i) => ore[i]);
-  const m = new THREE.Mesh(g, mat);
+  geo.computeVertexNormals();
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
+  return { geo, ore };
+}
+
+/** The rock, its light worked out. */
+export function rockBody(
+  look: RockLook,
+  at: THREE.Vector3,
+  sun: THREE.Vector3,
+  shades: Shade[],
+  spills: Spill[],
+  mat: THREE.Material,
+): THREE.Mesh {
+  const { geo, ore } = rockShape(look, 34, at);
+  bakeLight(geo, sun, shades, spills, (i) => ore[i]);
+  const m = new THREE.Mesh(geo, mat);
   m.userData.rock = true;
   return m;
 }

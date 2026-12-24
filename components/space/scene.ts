@@ -123,8 +123,6 @@ import {
   mothership,
   planet,
   portal,
-  type RockField,
-  rockField,
   SKY,
   SUN_DIR,
   satellite,
@@ -134,6 +132,7 @@ import {
   station,
   turnPortal,
 } from './props';
+import { type RockField, rockField } from './rocks';
 import { SpaceSound } from './sound';
 import { type SwarmView, swarmView } from './swarm';
 

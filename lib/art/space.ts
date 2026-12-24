@@ -824,6 +824,8 @@ export const DEFAULT_SETUP: BattleSetup = {
   mods: {},
 };
 
+/** Rocks drawn over the count, to stand in for the ones that would block something. */
+const SPARE_ROCKS = 12;
 /** How many rocks each asteroid choice lays. */
 export const ROCK_COUNTS: Record<BattleSetup['rocks'], number> = {
   field: 150,
@@ -923,16 +925,19 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
   const b: Battle = {
     crafts,
     bolts: [],
-    // The portals' mouths are kept clear of rocks.
-    rocks: (s.place === 'mars' ? [] : makeRocks(seed, ROCK_COUNTS[s.rocks])).filter(
-      (r) =>
-        clearOfOutposts(s.mines, r.pos, r.r) &&
-        dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
-        dist(r.pos, GATE_SPACE.pos) > r.r + 110 &&
-        dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
-        hullDistance(ember, r.pos) > r.r + 40 &&
-        hullDistance(raider, r.pos) > r.r + 60,
-    ),
+    // The portals' mouths are kept clear of rocks. A few spare ones make up for those that would
+    // stand in a station, so big stations never thin the field.
+    rocks: (s.place === 'mars' ? [] : makeRocks(seed, ROCK_COUNTS[s.rocks] + SPARE_ROCKS))
+      .filter(
+        (r) =>
+          clearOfOutposts(s.mines, r.pos, r.r) &&
+          dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
+          dist(r.pos, GATE_SPACE.pos) > r.r + 110 &&
+          dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
+          hullDistance(ember, r.pos) > r.r + 40 &&
+          hullDistance(raider, r.pos) > r.r + 60,
+      )
+      .slice(0, ROCK_COUNTS[s.rocks]),
     outposts: s.place === 'mars' ? [] : outpostSolids(s.mines),
     motherships: [ember, raider],
     time: 0,

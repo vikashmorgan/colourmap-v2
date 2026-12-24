@@ -85,8 +85,12 @@ export function inAir<M extends THREE.Material>(
   } = {},
 ): M {
   mat.userData.air = true;
-  mat.customProgramCacheKey = () => `mars-air-${extra.key ?? ''}`;
-  mat.onBeforeCompile = (s) => {
+  // A material that already patches its own shader keeps that, under the air.
+  const own = Object.hasOwn(mat, 'onBeforeCompile') ? mat.onBeforeCompile : null;
+  const ownKey = own ? mat.customProgramCacheKey() : '';
+  mat.customProgramCacheKey = () => `mars-air-${extra.key ?? ''}${ownKey}`;
+  mat.onBeforeCompile = (s, renderer) => {
+    own?.(s, renderer);
     Object.assign(s.uniforms, AIR, extra.uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAirP;')
