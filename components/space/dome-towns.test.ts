@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CRATER_SPIRE, MARS_CRATER, MARS_MESAS, marsTownSolids } from '@/lib/art/mars-towns';
+import {
+  bridgeEnds,
+  bridgeStrut,
+  CRATER_SPIRE,
+  MARS_CRATER,
+  MARS_MESAS,
+  MESA_BRIDGES,
+  marsTownSolids,
+  mesaTop,
+} from '@/lib/art/mars-towns';
 import { craterCity, mesaTowns } from './dome-towns';
 
 function read(group: THREE.Group) {
@@ -69,5 +78,26 @@ describe('the crater city and the mesa towns', () => {
         }
       expect(Math.abs(reach - s.r)).toBeLessThan(45);
     });
+  });
+
+  it('lands every mesa bridge on the rock at both ends, its struts deep in the cliff', () => {
+    const { rock } = towns.mesas;
+    (rock.material as THREE.Material).side = THREE.DoubleSide;
+    const cast = (from: THREE.Vector3, dir: THREE.Vector3) =>
+      new THREE.Raycaster(from, dir).intersectObject(rock)[0];
+    for (const [i, j] of MESA_BRIDGES)
+      for (const [p, q, end] of [
+        [i, j, bridgeEnds(i, j)[0]],
+        [j, i, bridgeEnds(i, j)[1]],
+      ] as const) {
+        const m = MARS_MESAS[p];
+        // The landing block reaches from 22 m under the flat top to 22 m over it.
+        const top = cast(new THREE.Vector3(end[0], 900, end[2]), new THREE.Vector3(0, -1, 0));
+        expect(Math.abs(top.point.y - mesaTop(m))).toBeLessThan(18);
+        const [x, y, z] = bridgeStrut(p, q)[0];
+        const out = new THREE.Vector3(x - m.x, 0, z - m.z);
+        const face = cast(new THREE.Vector3(m.x, y, m.z), out.clone().normalize());
+        expect(face.distance).toBeGreaterThan(out.length() + 4);
+      }
   });
 });

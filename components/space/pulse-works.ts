@@ -34,6 +34,7 @@ import {
   TANKS,
   type Tank,
   trestles,
+  VIADUCT_HEAD,
 } from '@/lib/art/pulse-works';
 import type { Vec3 } from '@/lib/art/space';
 import {
@@ -312,6 +313,20 @@ function tank(f: Forge, t: Tank) {
   f.lamp(-t.r - 12, 20, 0, 70, 1, 0);
 }
 
+/** Where the viaduct starts: a tall drum with windows round it, the deck's mouth, a dome on top. */
+function viaductHead(f: Forge, { r, h }: Tank) {
+  f.shaft([r * 1.25, r * 1.1, 12], [0, 0, 0], 'iron');
+  f.shaft([r * 1.02, r * 0.92, h], [0, 0, 0], 'copper', { seg: 36, plate: 9 });
+  for (let y = 26; y < h - 30; y += 26)
+    f.hoop(r * (1.03 - (0.1 * y) / h), 1.1, y, 'sand', 0, TAU, 36);
+  for (const y of [52, 104])
+    f.round(8, () => f.at(r * (1.02 - (0.1 * y) / h), y, 0, 0, () => porthole(f, 3.4)), 0.5);
+  f.box([14, 20, 40], [r, 142, 0], 'burnt', { taper: 0.94 });
+  f.box([0.9, 0.9, 36], [r + 7, 163, 0], 'neon');
+  f.at(0, h, 0, 0, () => portholeDome(f, r * 1.12, 12));
+  f.lamp(r + 18, 168, 0, 90, 1.2, 0);
+}
+
 function chimney(f: Forge, t: Tank) {
   f.shaft([t.r * 1.5, t.r * 1.2, 16], [0, 0, 0], 'iron');
   f.shaft([t.r, t.r * 0.62, t.h - 6], [0, 0, 0], 'burnt', { seg: 18, plate: 8 });
@@ -558,6 +573,7 @@ function works(f: Forge) {
   }
   for (const c of MARS_COOLERS) f.at(c.x, 0, c.z, 0, () => coolTower(f, c.r, c.h));
   for (const t of TANKS) f.at(t.x, 0, t.z, 0, () => tank(f, t));
+  f.at(VIADUCT_HEAD.x, 0, VIADUCT_HEAD.z, 0, () => viaductHead(f, VIADUCT_HEAD));
   for (const t of CHIMNEYS) f.at(t.x, 0, t.z, 0, () => chimney(f, t));
   overhead(f);
   // Tubes from tank to tank and up to the gate; the pumps' own main to the vault and the gate.
@@ -771,7 +787,7 @@ export function pulseWorks(): PulseWorksView {
       [c.x, c.h * 0.3, c.z, c.r * 0.8],
       [c.x, c.h * 0.75, c.z, c.r * 0.6],
     ]),
-    ...TANKS.map((t): Shade => [t.x, t.h * 0.6, t.z, t.r]),
+    ...[...TANKS, VIADUCT_HEAD].map((t): Shade => [t.x, t.h * 0.6, t.z, t.r]),
     [950, 50, -159, 70],
   ];
   const spills: Spill[] = [];

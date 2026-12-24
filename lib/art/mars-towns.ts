@@ -40,7 +40,7 @@ export const CLIFF_WALLS: [number, number][] = [
 
 /** Bridges over the canyon: how high, and how far in from the face. */
 export const CLIFF_BRIDGES = [
-  { y: 392, in: 60 },
+  { y: 392, in: 92 },
   { y: 120, in: 110 },
 ];
 
@@ -202,10 +202,14 @@ export const MARS_MESAS: Mesa[] = [
 export const MESA_BRIDGES: [number, number][] = [
   [0, 1],
   [0, 2],
+  [1, 2],
 ];
 
 /** How much wider a mesa is at its foot than at its top. */
 export const MESA_FLARE = 1.35;
+
+/** The height of a mesa's flat top, where its town stands. */
+export const mesaTop = (m: Mesa) => m.h * 0.93;
 
 /** The town on each mesa: a big building near the middle, smaller ones round it. */
 export const MESA_WORKS: Works[] = (
@@ -234,20 +238,55 @@ export const MESA_WORKS: Works[] = (
 ).flatMap((town, i) => {
   const m = MARS_MESAS[i];
   return town.map(([kind, a, d, r, h]) =>
-    works(kind, [m.x, m.z, m.h * 0.93], [a, m.r * d], r, { h }),
+    works(kind, [m.x, m.z, mesaTop(m)], [a, m.r * d], r, { h }),
   );
 });
 
-/** Where a bridge's deck runs: from the rim of one mesa to the rim of the other. */
+/** How far out on a mesa's top a bridge lands (of its radius), and how high over the rock there. */
+export const BRIDGE_LAND = { out: 0.6, up: 14 };
+
+/** Where a bridge's deck runs: from well in on the top of one mesa to well in on the other. */
 export function bridgeEnds(i: number, j: number): [Vec3, Vec3] {
   const a = MARS_MESAS[i];
   const b = MARS_MESAS[j];
+  const { out, up } = BRIDGE_LAND;
   const d = Math.hypot(b.x - a.x, b.z - a.z);
   const ux = (b.x - a.x) / d;
   const uz = (b.z - a.z) / d;
   return [
-    [a.x + ux * a.r * 0.8, a.h, a.z + uz * a.r * 0.8],
-    [b.x - ux * b.r * 0.8, b.h, b.z - uz * b.r * 0.8],
+    [a.x + ux * a.r * out, mesaTop(a) + up, a.z + uz * a.r * out],
+    [b.x - ux * b.r * out, mesaTop(b) + up, b.z - uz * b.r * out],
+  ];
+}
+
+/** A mesa's rock leans in as it climbs: its radius before wear, and how much wider its foot is. */
+export const mesaRock = (m: Mesa) => ({ R: m.r + 34, flare: m.r * 0.24 });
+
+/** About how far a mesa's face stands from its middle at a height. */
+export function mesaFace(m: Mesa, y: number): number {
+  const { R, flare } = mesaRock(m);
+  return R - 14 - 26 * (y / m.h) ** 2 + flare * (1 - y / m.h) ** 1.7;
+}
+
+/** A place on a bridge's arch, `u` of the way over (0..1). It rises a tenth of its length. */
+export function bridgeAt(i: number, j: number, u: number): Vec3 {
+  const [a, b] = bridgeEnds(i, j);
+  const rise = Math.hypot(b[0] - a[0], b[2] - a[2]) * 0.1;
+  const [x, y, z] = a.map((v, k) => v + (b[k] - v) * u);
+  return [x, y + Math.sin(u * Math.PI) * rise, z];
+}
+
+/** The strut under the end of a bridge that stands on mesa `i`: from inside its cliff to the arch. */
+export function bridgeStrut(i: number, j: number): [Vec3, Vec3] {
+  const m = MARS_MESAS[i];
+  const [a, b] = bridgeEnds(i, j);
+  const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  const y = m.h * 0.66;
+  const out = mesaFace(m, y) - 46;
+  const [x, up, z] = bridgeAt(i, j, 0.28);
+  return [
+    [m.x + ((b[0] - a[0]) / l) * out, y, m.z + ((b[2] - a[2]) / l) * out],
+    [x, up - 9, z],
   ];
 }
 
