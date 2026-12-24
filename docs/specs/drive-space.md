@@ -1081,6 +1081,34 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
 - Code: rules `lib/art/space-rally.ts`, ground `lib/art/space-rally-land.ts`, pictures
   `components/space/rally*.ts`, screen `components/space/RallyHud.tsx`.
 
+## Round 26: real sounds (built 2026-12-24)
+
+Asked 2026-12-24: "the sound effects are really shit, so they really need to be improved for the
+lasers". It was the second time, so the sounds made in code by the browser (rounds 13 and 18) are
+gone. Every effect is now a small recording, mixed beforehand from real blasts, metal, glass and
+thunder. This section replaces what rounds 13 and 18 say about how each sound is made. Where a sound
+comes from, how many play at once, the Sound switch and living alongside your own music stay as
+they were.
+
+- **Your lasers.** Rapid is the classic film blaster: a struck steel cable, whose highs arrive before
+  its lows, over a recorded blast and a knock. Twin is a heavier cannon with metal in it. Spread is
+  three cables a hair apart, a tearing sound.
+- **The other weapons.** Echo is one endless liquid tone, so held fire flows without a beat. Lance is a
+  great string struck once that rings away. Nova is pushed out of the hull with a deep thump. Freeze
+  is glass and cold air, Shock is a crack of lightning chewed by arcs, and the Shockwave has its own
+  slam with lightning rolling out.
+- **Theirs.** Pirate rays are lower, torn and growling, so you know without looking who is shooting.
+- **Hits and explosions.** Armour rings under a hit; a hit on you knocks the whole hull. A ship goes up
+  in a crack, fire, a deep weight and falling wreckage. A mothership cracks first, holds its breath,
+  then goes.
+- **Your engine** is a recorded engine that rises with speed, with real fire under boost.
+- **Never the same twice.** The sounds you hear most have two to four takes that play in turn, each a
+  touch higher or lower.
+- **Distance dulls.** A far explosion loses its highs as well as its loudness.
+- **Made for a phone.** Deep sounds carry overtones a small speaker can play. All the files together
+  are about 500 KB. They load on your first tap and are kept for playing with no internet.
+- If a file cannot be loaded, that one sound stays silent and the game goes on.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
