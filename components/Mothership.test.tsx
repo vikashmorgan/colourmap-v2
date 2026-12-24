@@ -11,6 +11,10 @@ class FakeScene {
   side: string;
   pad = { x: 0, y: 0, run: false };
   onStatus: (s: MothershipStatus) => void = () => {};
+  onCrabs = () => {};
+  fire = false;
+  swaps = 0;
+  armed = false;
   acts = 0;
   disposed = false;
   constructor(_c: HTMLCanvasElement, opts: { side: string; ship: string }) {
@@ -27,7 +31,10 @@ class FakeScene {
     return true;
   }
   status() {
-    return { atPod: true };
+    return { atPod: true, armed: this.armed };
+  }
+  swapGun() {
+    this.swaps++;
   }
   resize() {}
   dispose() {
@@ -36,7 +43,7 @@ class FakeScene {
 }
 vi.mock('@/components/mothership/scene', () => ({ MothershipScene: FakeScene }));
 
-import Mothership, { padOf, shipName, walkOf } from './Mothership';
+import Mothership, { padOf, sayTime, shipName, walkOf } from './Mothership';
 
 const status = (o: Partial<MothershipStatus> = {}): MothershipStatus => ({
   room: 'hangar',
@@ -44,6 +51,9 @@ const status = (o: Partial<MothershipStatus> = {}): MothershipStatus => ({
   atPod: false,
   launching: false,
   events: [],
+  armed: false,
+  gun: 'ray',
+  crabs: 0,
   ...o,
 });
 
@@ -130,6 +140,57 @@ describe('Mothership', () => {
     fireEvent.keyUp(window, { key: 'w' });
     fireEvent.keyDown(window, { key: 'e' });
     expect(s.acts).toBe(1);
+  });
+
+  it('fires while the Fire button is held, and changes gun, only when the gun is out', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('fire')).toBeNull();
+    act(() => s.onStatus(status({ armed: true, gun: 'machine', crabs: 1 })));
+    expect(screen.getByTestId('gun').textContent).toBe('Ray machine gun');
+    expect(screen.getByTestId('crabs-left').textContent).toBe('1 crab left');
+    fireEvent.pointerDown(screen.getByTestId('fire'), { pointerId: 2 });
+    expect(s.fire).toBe(true);
+    fireEvent.pointerUp(screen.getByTestId('fire'), { pointerId: 2 });
+    expect(s.fire).toBe(false);
+    fireEvent.click(screen.getByTestId('gun'));
+    expect(s.swaps).toBe(1);
+  });
+
+  it('shows the ship picker or the gun by your ship, never both', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ atPod: true, armed: true })));
+    expect(screen.queryByTestId('fire')).toBeNull();
+    expect(screen.getByTestId('pod-ship')).toBeDefined();
+    act(() => s.onStatus(status({ atPod: true, armed: true, crabs: 2 })));
+    expect(screen.getByTestId('fire')).toBeDefined();
+    expect(screen.queryByTestId('pod-ship')).toBeNull();
+  });
+
+  it('fires with Space while the gun is out, and acts with it everywhere else', async () => {
+    const s = await mount();
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(s.acts).toBe(1);
+    expect(s.fire).toBe(false);
+    s.armed = true;
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(s.acts).toBe(1);
+    expect(s.fire).toBe(true);
+    fireEvent.keyUp(window, { key: ' ' });
+    expect(s.fire).toBe(false);
+    fireEvent.keyDown(window, { key: 'g' });
+    expect(s.swaps).toBe(1);
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.blur(window);
+    expect(s.fire).toBe(false);
+  });
+
+  it('takes a line away once there was time to read it', async () => {
+    const s = await mount();
+    vi.useFakeTimers();
+    act(() => s.onStatus(status({ events: [{ type: 'say', text: 'Hangar clear.' }] })));
+    act(() => vi.advanceTimersByTime(sayTime('Hangar clear.') + 10));
+    vi.useRealTimers();
+    expect(screen.queryByTestId('say')).toBeNull();
   });
 
   it('turns the thumb offset into walking, turning and running', () => {

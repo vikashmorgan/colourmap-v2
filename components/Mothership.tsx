@@ -12,8 +12,11 @@ import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
+import { SpaceSound } from '@/components/space/sound';
+import { crabCue } from '@/lib/art/crab-sound';
 import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
+import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 
 const ink = 'rgba(245,236,220,';
@@ -25,6 +28,9 @@ const START: MothershipStatus = {
   atPod: false,
   launching: false,
   events: [],
+  armed: false,
+  gun: 'ray',
+  crabs: 0,
 };
 
 /** A ship's name as the Space menu says it. */
@@ -48,6 +54,9 @@ export function walkOf(dx: number, dy: number) {
   const p = stickOf(dx, dy);
   return { x: p.turn + 0, y: p.climb + 0, run: Math.hypot(dx, dy) >= STICK_REACH * 0.95 };
 }
+
+/** How long a line stays up (ms): short calls go quickly, a briefing has time to be read. */
+export const sayTime = (text: string) => Math.max(3000, text.length * 90);
 
 /** No text selection, long-press menu or magnifier anywhere on a game screen. */
 export const NO_SELECT = {
@@ -80,8 +89,20 @@ export default function Mothership() {
     let gone = false;
     let fit: (() => void) | null = null;
     const keys = new Set<string>();
+    const sound = new SpaceSound();
+    // Browsers only let sound start on a tap or a key.
+    const wake = () => sound.start();
     const onKey = (e: KeyboardEvent, down: boolean) => {
       const k = e.key.toLowerCase();
+      // Space fires while the gun is out; E or Enter act.
+      if (k === ' ' && sceneRef.current && (!down || sceneRef.current.status().armed)) {
+        sceneRef.current.fire = down;
+        return;
+      }
+      if (down && k === 'g' && !e.repeat) {
+        if (sceneRef.current?.status().armed) sceneRef.current.swapGun();
+        return;
+      }
       if (down && (k === 'e' || k === 'enter' || k === ' ')) {
         sceneRef.current?.act();
         return;
@@ -96,6 +117,13 @@ export default function Mothership() {
     };
     const down = (e: KeyboardEvent) => onKey(e, true);
     const up = (e: KeyboardEvent) => onKey(e, false);
+    // Leaving the window lets go of everything held.
+    const still = () => {
+      keys.clear();
+      if (!sceneRef.current) return;
+      sceneRef.current.fire = false;
+      sceneRef.current.pad = padOf(keys);
+    };
     // three.js is loaded only here, in the browser.
     import('@/components/mothership/scene')
       .then(({ MothershipScene }) => {
@@ -118,10 +146,20 @@ export default function Mothership() {
             }
           }
         };
+        scene.onCrabs = (events) => {
+          const { pos, y, yaw } = scene.ship.you;
+          for (const e of events) {
+            const cue = crabCue(e, { pos: [pos[0], y, pos[1]], yaw });
+            if (cue) sound.play(cue);
+          }
+        };
         fit = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
         window.addEventListener('resize', fit);
         window.addEventListener('keydown', down);
         window.addEventListener('keyup', up);
+        window.addEventListener('blur', still);
+        window.addEventListener('pointerdown', wake);
+        window.addEventListener('keydown', wake);
       })
       .catch(() => setFailed(true));
     return () => {
@@ -129,10 +167,21 @@ export default function Mothership() {
       if (fit) window.removeEventListener('resize', fit);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', still);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+      sound.dispose();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
   }, [side]);
+
+  // What is said fades once there was time to read it.
+  useEffect(() => {
+    if (!say) return;
+    const id = setTimeout(() => setSay(''), sayTime(say));
+    return () => clearTimeout(id);
+  }, [say]);
 
   const step = (dir: number) => {
     const s = sceneRef.current;
@@ -165,6 +214,13 @@ export default function Mothership() {
     setStick(null);
     if (sceneRef.current) sceneRef.current.pad = { x: 0, y: 0, run: false };
   };
+
+  const hold = (on: boolean) => {
+    if (sceneRef.current) sceneRef.current.fire = on;
+  };
+
+  // By your ship you choose it or, with crabs about, you fight: never both sets of buttons.
+  const choosing = status.atPod && !status.launching && status.crabs === 0;
 
   const pill = {
     border: `1px solid ${ink}0.35)`,
@@ -224,6 +280,11 @@ export default function Mothership() {
           <span data-testid="room" style={{ fontSize: 20 }}>
             {ROOM_NAMES[status.room]}
           </span>
+          {status.crabs > 0 && (
+            <span data-testid="crabs-left" style={{ fontSize: 14, color: '#f2ac3a' }}>
+              {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
+            </span>
+          )}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {(['rebels', 'pirates'] as Side[]).map((s) => (
@@ -261,7 +322,7 @@ export default function Mothership() {
           {say}
         </p>
       )}
-      {status.atPod && !status.launching && (
+      {choosing && (
         <section
           data-testid="pod"
           aria-label="Choose your ship"
@@ -357,8 +418,9 @@ export default function Mothership() {
           right: 16,
           bottom: 'calc(72px + env(safe-area-inset-bottom))',
           display: 'flex',
-          justifyContent: 'flex-end',
+          flexDirection: 'column',
           alignItems: 'flex-end',
+          gap: 16,
           // Only the action button takes touches; the rest stays free for the stick.
           pointerEvents: 'none',
         }}
@@ -380,6 +442,46 @@ export default function Mothership() {
           >
             {status.action}
           </button>
+        )}
+        {status.armed && !choosing && (
+          <>
+            <button
+              type="button"
+              data-testid="gun"
+              aria-label={`Change gun, now ${GUNS[status.gun].name}`}
+              onClick={() => sceneRef.current?.swapGun()}
+              style={{ ...pill, pointerEvents: 'auto' }}
+            >
+              {GUNS[status.gun].name}
+            </button>
+            <button
+              type="button"
+              data-testid="fire"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                hold(true);
+              }}
+              onPointerUp={() => hold(false)}
+              onPointerCancel={() => hold(false)}
+              onLostPointerCapture={() => hold(false)}
+              style={{
+                width: 96,
+                height: 96,
+                borderRadius: '50%',
+                border: '1px solid rgba(242,172,58,0.9)',
+                background: 'rgba(120,48,20,0.55)',
+                boxShadow: '0 0 24px rgba(255,140,50,0.4)',
+                color: '#F5ECDC',
+                fontFamily: serif,
+                fontSize: 20,
+                cursor: 'pointer',
+                touchAction: 'none',
+                pointerEvents: 'auto',
+              }}
+            >
+              Fire
+            </button>
+          </>
         )}
       </nav>
     </div>

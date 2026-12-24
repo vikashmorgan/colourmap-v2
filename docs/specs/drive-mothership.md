@@ -98,16 +98,51 @@ One orange for the Rebels: matte amber, yellower toward the edges, no white shin
 
 Every room has air you can see: dust drifting slowly up and swaying, and soft shafts of light that fade toward the floor. The hangar has a line of ceiling lamps every 8 m, each with its shaft, and a pulse of light runs down the line toward the gate. The command room's holo-table throws a fan of light up from the table, with a polar grid of light. Over it hangs the commander's hologram (asked 2026-12-21: "a big Saturn planet, big as a hologram in the center … I don't need those rings going up and moving … maybe spaceships flying around the planet so that … we understand that it's a hologram"). It is a big banded Saturn drawn in warm light, bright at its rim and crossed by drifting scan lines that flicker a little. Its tilted ring is made of bands. Six small light-drawn fighters circle it on three tilted lanes, each lane a faint dotted orbit. The whole hologram turns slowly. The three climbing rings are gone. In the sacred room light falls on the seal, and when the seal opens, light rises from the stairs as they light. The temple has golden dust turning in the holy light. The pirates' ball room has six red shafts round the sphere and embers drifting up; both stay dark until the lights come on.
 
+## Space crabs (asked 2026-12-22)
+
+"When I'm in the main house of my motherships, I want to have like space crab invasions … make the
+space crabs cool from the arena game … we have to like shoot them with lasers with our main guy. It
+doesn't have too many crabs at the start … a cool like ray gun or ray machine gun."
+
+Rules: `lib/art/space-crabs.ts`. Crabs: `components/mothership/space-crab.ts`. Guns and shots:
+`components/mothership/ray-guns.ts`. Sounds: `lib/art/crab-sound.ts` (the space game's own sounds;
+its Sound switch turns these off too).
+
+- **Where**: the Rebel takeoff hall only. Crabs never leave it and the gun is out only there.
+- **Waves**: the first comes after 6 s in the hall, with three small crabs. Each one after comes 14 s
+  after the last is cleared, a little bigger: a brute joins from the third. Never more than five
+  crabs out at once and eight in a wave. The clock holds while you choose a ship at the pod or are
+  in another room.
+- **The crabs** are Krabir's kind from Delta Clash, grown up in space: his speckled shell and claws,
+  eyes on stalks under a glass bubble, a chrome jet pack, amber light in the shell's seams.
+  **Scuttlers** are low and wide on eight legs, in three crab colours; **brutes** are upright like
+  Krabir and stand well over you. They drop from the roof ahead of you, land with sparks, scuttle at
+  you sideways, rear and snap.
+- **A snap only shoves you back.** There is no life to lose here.
+- **Ray gun**: one strong beam that goes through every crab in line; light rings at the muzzle close
+  into one clean laser. One shot bursts a scuttler. **Ray machine gun**: six spinning barrels, about
+  twelve bolts a second.
+- **Aiming**: the gun finds the nearest crab in front of you by itself, and can catch one in the
+  air as it drops. While you fire without
+  steering, you turn toward it.
+- **A burst**: the shell flares white-hot, swells, then bursts into shell chips, sparks and a glow
+  on the floor.
+- **On screen**: a round **Fire** button (hold it) and the gun's name above it (tap to change), and
+  how many crabs are left under the room's name. By your ship the picker takes the gun buttons' place,
+  unless crabs are out. Keys: Space fires, G changes gun.
+
 ## Controls
 
-- Keys: W/S or up/down walk, A/D or left/right turn, Shift runs; E, Enter or Space act; at the pod
+- Keys: W/S or up/down walk, A/D or left/right turn, Shift runs; E or Enter act (Space too, outside the
+  hangar, where it fires); at the pod
   Q and R change ship.
 - Touch: a thumb stick, as when flying (asked 2026-12-21: "a rolling thing, not arrows"). Put a
   thumb down anywhere on the lower left and roll it: up walks, down backs off, sideways turns,
   pushed all the way runs. A faint ring shows where it sits when idle. The action button
   bottom-right appears when something is in reach and says what it does.
 - A long press never selects text or opens the phone's Copy menu, here or in flight.
-- A line of what is said (the Commander, the seal, the light) shows near the top.
+- A line of what is said (the Commander, the seal, the light, the crabs) shows near the top
+  and goes once there was time to read it.
 
 ## Rules
 

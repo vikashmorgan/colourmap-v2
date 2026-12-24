@@ -21,7 +21,7 @@ import {
   tube,
 } from './delta-rig';
 
-function shellTexture(colour: string) {
+export function shellTexture(colour: string) {
   const c = new THREE.Color(colour);
   const SHELL = [c.r * 255, c.g * 255, c.b * 255];
   return paint(256, (x, y) => {
@@ -37,7 +37,7 @@ function shellTexture(colour: string) {
  * A claw: a swollen palm with a fixed finger above and a moving finger below that opens and
  * closes (`dactyl`). Built pointing along −y from the wrist, like a hand.
  */
-function claw(size: number, slim: number, shell: THREE.Material, tip: THREE.Material) {
+export function claw(size: number, slim: number, shell: THREE.Material, tip: THREE.Material) {
   const g = new THREE.Group();
   const palm = sphere(size * 0.5, shell, 20);
   palm.scale.set(0.75 * slim, 1.25, 0.9);
