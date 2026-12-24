@@ -987,9 +987,16 @@ interesting as well". Plan in `lib/art/mars-formations.ts`.
 - **Rock and sand are one ground.** Sand is banked against every foot and lies on ledges, in the
   floor's own colour and with its ripples, so there is no line where rock meets sand. This goes for
   the cliffs, the crater, the mesas, the gates and the loose rocks too.
-- **Moss is the plant life of Mars.** It grows in rosettes that run together: dark and crumbled in the
-  middle, orange folds, a pale rim that keeps a little light of its own in the shade. It grows on rock
-  and on the sand round the formations, in patches, with bare ground between. Never on glowing ore.
+- **Moss is the plant life of Mars, in big patches.** A patch is one growth, 50 to 100 m wide: dark
+  and crumbled in the middle, orange folds, a pale rim that keeps a little light of its own in the
+  shade. A few patches in some stretches of land, on rock and on the sand round the formations, and
+  bare ground everywhere else. Never small spots (asked 2026-12-24: "small it looks more like illness,
+  and big it looks like something interesting"), and never on glowing ore.
+- **Cliffs are one wall in long layers** (asked 2026-12-24: "it's too divided … coherent from left to
+  right, as long stripes, like a geological structure. Maybe with a bit of diagonal"). Every bed runs
+  from end to end with a slight dip, hard ones as ledges, soft ones worn back, and carries on from one
+  cliff to the next. No upright cracks cut the wall into blocks. The same goes for the canyon walls,
+  the crater, the mesas and the rock house. The homes on the wall stay where they are.
 - **Better loose rocks.** The boulders and the blocks fallen from the cliffs are broken stone, no
   longer boxes. The far mesas have beds, ledges and gullies, in a browner red.
 - **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
@@ -1008,7 +1015,8 @@ that looks visually amazing", then "All of them" to a list of eight ideas. Where
   stand on the horizon, each more dust than the one before. Ships fade into the colour of the sky
   behind them, gold toward the sun and umber away from it.
 - **Everything touches the ground.** Sand banks against the foot of whatever stands on Mars and lies
-  on its ledges and roofs. It is matt, even on copper. Rock lays its own sand; glass stays clean.
+  on its ledges and roofs. It is matt, even on copper, and takes no rim. Rock lays its own
+  sand, rippled like the desert, so no edge shows where they meet; glass stays clean.
 - **Real dunes.** The wind blows from the sun's side, so each dune has a long lit back and a steep
   dark lee, with ripples over it. They lie down where things stand. Craters are few and worn.
 - **One story.** The city's windows, the glow in the domes and the light they spill on the sand

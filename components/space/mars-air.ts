@@ -115,7 +115,7 @@ const SETTLE = `
     diffuseColor.rgb = mix(diffuseColor.rgb, ${glsl(SAND)} * (0.82 + 0.3 * n), settled);
   }`;
 
-/** The one warm rim: the edge of anything with the sun behind it burns gold. */
+/** The one warm rim: the edge of anything with the sun behind it burns gold. Sand takes none. */
 const RIM = `
   {
     vec3 toEye = normalize(vViewPosition);
@@ -123,7 +123,7 @@ const RIM = `
     float edge = pow(1.0 - clamp(dot(normalize(normal), toEye), 0.0, 1.0), 3.0);
     float behind = 0.25 + 0.75 * pow(max(dot(-toEye, sunV), 0.0), 1.5);
     float side = smoothstep(-0.35, 0.5, dot(normalize(normal), sunV));
-    reflectedLight.directDiffuse += vec3(1.0, 0.55, 0.22) * edge * behind * side * 1.1 * (1.0 - 0.7 * stormHere());
+    reflectedLight.directDiffuse += vec3(1.0, 0.55, 0.22) * edge * behind * side * 1.1 * (1.0 - settled) * (1.0 - 0.7 * stormHere());
   }`;
 
 /** GLSL for a point's place in the world, for patched three.js materials. */
@@ -190,7 +190,9 @@ export function inAir<M extends THREE.Material>(
       )
       .replace(
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>\n${extra.light ?? ''}\n${shaded && !extra.flat ? RIM : ''}`,
+        `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= 1.0 - settled; reflectedLight.indirectSpecular *= 1.0 - settled;
+        ${extra.light ?? ''}\n${shaded && !extra.flat ? RIM : ''}`,
       )
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = marsAir(gl_FragColor.rgb, vAirP);');
   };
