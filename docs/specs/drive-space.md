@@ -1168,6 +1168,38 @@ pipelines, but also tubes and cables".
 - Code: where it stands `lib/art/space-rally-works.ts` and `lib/art/space-rally-crystals.ts`, how it looks
   `components/space/rally-works.ts`.
 
+## Round 29: the rocks of Mars, and moss (built 2026-12-24)
+
+Asked 2026-12-24, with three photos of orange lichen on a grey stone: "improve overall rock game on
+mars and use these mousses as vegetal life on the planet. With lighter on the outer parts to give it a
+vibe". Then: "show me rocks on mars and rock formations. And how u blend it with the sand vibes. And
+how u can use cool geological styles"; and, with a photo of a desert rose, "rose des sables vibes
+interesting as well". Plan in `lib/art/mars-formations.ts`.
+
+- **Sixteen rock formations in seven real styles**, in families over the open desert: hoodoos (spires
+  under hard caps), natural arches you can fly through, yardangs (ridges the wind has cut, all pointing
+  much the same way), cross-bedded sandstone (dunes turned to stone), honeycomb rock, basalt columns and
+  desert roses. Each is one piece of rock, never blocks put together. They are solid; the way through an
+  arch is open.
+- **Rock and sand are one ground.** Sand is banked against every foot and lies on ledges, in the
+  floor's own colour and with its ripples, so there is no line where rock meets sand. This goes for
+  the cliffs, the crater, the mesas, the gates and the loose rocks too.
+- **Moss is the plant life of Mars, in big patches.** A patch is one growth, 50 to 100 m wide: dark
+  and crumbled in the middle, orange folds, a pale rim that keeps a little light of its own in the
+  shade. A few patches in some stretches of land, on rock and on the sand round the formations, and
+  bare ground everywhere else. Never small spots (asked 2026-12-24: "small it looks more like illness,
+  and big it looks like something interesting"), never on glowing ore, and never on
+  the basalt pillars or the sand at their foot (asked 2026-12-24). The race ground stays clean too.
+- **Cliffs are one wall in long layers** (asked 2026-12-24: "it's too divided … coherent from left to
+  right, as long stripes, like a geological structure. Maybe with a bit of diagonal"). Every bed runs
+  from end to end with a slight dip, hard ones as ledges, soft ones worn back, and carries on from one
+  cliff to the next. No upright cracks cut the wall into blocks. The same goes for the canyon walls,
+  the crater, the mesas and the rock house. The homes on the wall stay where they are.
+- **Better loose rocks.** The boulders and the blocks fallen from the cliffs are broken stone, no
+  longer boxes. The far mesas have beds, ledges and gullies, in a browner red.
+- **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
+  smallest patches and its fine folds.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

@@ -24,7 +24,7 @@ import {
   type Works,
 } from '@/lib/art/mars-towns';
 import { cliffSlab, type Slab } from './cliff';
-import { copperSkin, type Forge, halos, nearAndFar, rockSkin, type Shade } from './copper';
+import { copperSkin, type Forge, halos, nearAndFar, type Shade } from './copper';
 import {
   antennaMast,
   bandDome,
@@ -38,6 +38,7 @@ import {
 } from './flat-domes';
 import { AIR, inAir } from './mars-air';
 import { copperRing } from './mars-gates';
+import { marsRock } from './mars-rock';
 import { splitDome, tierDome } from './outposts';
 
 const TAU = Math.PI * 2;
@@ -85,7 +86,7 @@ function town(
   const metal = inAir(copperSkin(), { key: 'cliff' });
   const f = nearAndFar(works, sun, shades, metal, V(...middle), reach, dusty);
   group.add(f.works);
-  const rock = inAir(rockSkin(0x8f5636), { key: 'cliff' });
+  const rock = marsRock();
   rock.flatShading = true;
   const parts = slabs.map(({ slab, at, boulders }) => {
     // A slab is made round its own middle, so the light is moved to it and not the slab to the light.
