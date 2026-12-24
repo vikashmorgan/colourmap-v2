@@ -39,6 +39,20 @@ describe('the outposts in the field', () => {
     }
   });
 
+  it('has a gold dome in some places, never in all', () => {
+    const golden = view.group.children.filter((s) => {
+      let gold = false;
+      s.traverse((o) => {
+        if (o.userData.gold) gold = true;
+      });
+      return gold;
+    });
+    expect(golden.length).toBeGreaterThan(2);
+    expect(golden.length).toBeLessThan(OUTPOST_KINDS.length);
+    // The dome ship keeps its own copper.
+    expect(golden.map((s) => s.userData.outpost)).not.toContain('ship');
+  });
+
   it('stands each where its plan says, inside its reach', () => {
     view.group.updateMatrixWorld(true);
     for (const o of OUTPOSTS) {

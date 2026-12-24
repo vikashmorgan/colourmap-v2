@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   bakeLight,
+  COPPER,
   copperSkin,
   Forge,
   halos,
+  ONE_GOLD,
   rockBody,
   rockFace,
   rockSkin,
@@ -67,6 +69,39 @@ describe('the forge', () => {
     const metal = g.children[0] as THREE.Mesh;
     expect(metal.geometry.attributes.aBake.count).toBe(metal.geometry.attributes.position.count);
     expect(g.children[1].userData.light).toBe(true);
+  });
+
+  it('gilds only what it is told to, as one more piece', () => {
+    const f = new Forge();
+    f.box([2, 2, 2], [0, 0, 0], 'copper');
+    f.gilded(() => f.box([2, 2, 2], [9, 0, 0], 'copper'));
+    f.box([2, 2, 2], [18, 0, 0], 'copper');
+    const g = f.finish(UP, [], [], copperSkin());
+    expect(g.children).toHaveLength(2);
+    const [metal, gold] = g.children as THREE.Mesh[];
+    expect(gold.userData.gold).toBe(true);
+    expect(gold.geometry.attributes.color.getX(0)).toBeCloseTo(new THREE.Color(ONE_GOLD).r);
+    expect(metal.geometry.attributes.color.getX(0)).toBeCloseTo(new THREE.Color(COPPER.copper).r);
+    expect(metal.geometry.attributes.position.count).toBe(
+      gold.geometry.attributes.position.count * 2,
+    );
+  });
+
+  it('gives a golden dome one gold all over, glass and glowing gaps too', () => {
+    const f = new Forge();
+    f.gilded(() => {
+      for (const paint of ['sand', 'copper', 'burnt', 'amber', 'deep'] as const)
+        f.box([2, 2, 2], [0, 0, 0], paint);
+    });
+    const g = f.finish(UP, [], [], copperSkin());
+    expect(g.children).toHaveLength(1);
+    const { color } = (g.children[0] as THREE.Mesh).geometry.attributes;
+    const gold = new THREE.Color(ONE_GOLD);
+    for (let i = 0; i < color.count; i++) {
+      expect(color.getX(i)).toBeCloseTo(gold.r);
+      expect(color.getY(i)).toBeCloseTo(gold.g);
+      expect(color.getZ(i)).toBeCloseTo(gold.b);
+    }
   });
 
   it('builds where it is told, turned the way it is told', () => {
