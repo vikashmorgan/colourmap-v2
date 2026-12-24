@@ -86,7 +86,8 @@ export const AIR_GLSL = `
     vec3 v = wp - cameraPosition;
     float l = length(v);
     float H = 95.0;
-    float dy = v.y / max(l, 1e-3);
+    // Below the floor (in the mine) the dust is no thicker than on it.
+    float dy = (max(wp.y - (${MARS_GROUND.toFixed(1)}), 0.0) - max(cameraPosition.y - (${MARS_GROUND.toFixed(1)}), 0.0)) / max(l, 1e-3);
     float y0 = max(cameraPosition.y - (${MARS_GROUND.toFixed(1)}), 0.0);
     float k = l * dy / H;
     float pool = abs(k) < 1e-3 ? l : l * (1.0 - exp(-k)) / k;

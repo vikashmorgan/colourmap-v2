@@ -86,6 +86,12 @@ describe('the Mars city plan', () => {
     expect(solids.filter((s) => s.tag === 'pipe').length).toBeGreaterThan(MARS_PIPES.length);
   });
 
+  it('makes the factory solid: legs, reactor, tanks, chimneys, pump stations and pipelines', () => {
+    const tags = new Set(solids.map((s) => s.tag));
+    for (const t of ['vault', 'pumps', 'pier', 'reactor', 'tank', 'chimney', 'intake', 'pipeline'])
+      expect(tags, t).toContain(t);
+  });
+
   it('sets domes on the floor and bubbles floating above them', () => {
     const domes = solids.filter((s) => s.tag === 'dome');
     const bubbles = solids.filter((s) => s.tag === 'bubble');

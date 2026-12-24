@@ -490,15 +490,9 @@ ship, or the big bridges on top so you can pass through and below", and "domes t
 inside them … connect to bigger domes with bubbles … in the air … tubes going around, connecting
 roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/space/mars-city.ts`.
 
-- **The works** (east of the dish fields): two halls in the City app's shapes (a sawtooth works
-  with lit glass in each tooth, a foundry with three chimneys and a lit pour door) stand either side
-  of an **arch**: a 90 m wide, 120 m high gap under a solid deck, lit by lamps marching through, to
-  fly through along x. An assembly hall under a ribbed vault and a kiln works with glowing mouths
-  sit beyond.
-- **Atomic plants**: three cooling towers (210 to 240 m), steam rising and spreading from their
-  lips; smoke from the chimneys and kilns.
-- **Pipelines**: big pipes on trestle legs, flanged every 30 m, low from the foundry to the cooling
-  towers and high (120 to 200 m) out to the towers.
+- **The works** (east of the dish fields): the pulse factory (Round 26, below) round a 90 m wide,
+  120 m high gate you fly through along x, with three cooling towers (210 to 240 m) steaming.
+- **Pipelines**: big pipes on trestle legs, high (120 to 200 m) out to the towers.
 - **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
   Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
@@ -508,7 +502,7 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
   domes and wind up round each dome to its bubble; lit roads run on the sand beneath, and one runs
   to the works.
-- **Solid**: towers, halls, the arch's deck, coolers, bridge decks, pillars, pipes, domes and
+- **Solid**: towers, the works, the gate's deck, coolers, bridge decks, pillars, pipes, domes and
   bubbles all bump you like rocks (pushed out, half speed, 8 hull) and stop bolts. The arch's gap
   and the space under the bridges stay open. Pirates climb over a building in their path. Glass
   tubes are scenery you can fly through.
@@ -1173,3 +1167,26 @@ the cities with their turrets … attack and conquer them."
 - A solar system menu: pick a planet to fly to.
 - Each planet has its own station in the sky above it.
 - You can dive into a planet's atmosphere and attack its cities and their turrets, to conquer them.
+
+## Round 26: the pulse factory (built 2026-12-24)
+
+Asked: factories that harness the pulse in the land "through webs of tubes, tunnels, cables", that
+"pump stuff", with "pipelines as an element, a graphical element, pipelines, but also tubes and
+cables", so lakes, ore and works read as "a whole ecosystem". The plan is data in
+`lib/art/pulse-works.ts`; the view is `components/space/pulse-works.ts`. It replaces the plain halls
+of the works.
+
+- **The reactor gate.** Two copper legs hold a deck, and on it a copper ball round the pulse. You fly
+  under it, along a glowing crack in the ground.
+- **The halls.** Two long copper vaults with great round-topped windows, and a pump house whose three
+  pistons ride up slowly and fall with the beat, one after another. Four tanks, three smoking
+  chimneys, three cooling towers and a flare stand round them, joined by pipes, cables and domes.
+- **Pump stations** stand on legs in three of the sulfur lakes (rock house, dome city, mesa towns).
+- **Pipelines** run from each to the works: two pipes and a glass conduit with the pulse running in
+  it, on trestles, stepping up into square gates 96 m wide and 84 m high to fly under. They keep
+  clear of every other building and of the dishes.
+- **Cracks in the land** carry the pulse from the desert, the rock house and the dome city to the
+  gate, with broken lips of rock. The ground is levelled along them.
+- One clock: ore, cracks, conduits and pistons follow the same slow beat.
+- **Light on a phone.** The works and each pipeline have a coarse copy that stands in from far away.
+- Legs, reactor, halls, tanks, chimneys, pump stations and pipes are solid; gates are open.
