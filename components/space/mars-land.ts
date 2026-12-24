@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { HARVEST, MINE } from '@/lib/art/deep-mine';
 import { mossAt } from '@/lib/art/mars-formations';
 import { cityFeet, levelAt, MARS_LIGHT, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
 import { OASIS } from '@/lib/art/mars-oasis';
@@ -40,6 +41,8 @@ export function desert(): THREE.Mesh {
   for (const s of marsDishSpots()) feet.push([s[0], s[2], 10]);
   // The sulfur fields lie level, so their edges meet the sand.
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
+  // Flat out to where the mine's own ground and the terraces' take over.
+  feet.push([MINE.x, MINE.z, MINE.out], [HARVEST.x, HARVEST.z, HARVEST.out - 60]);
   const grown = new Float32Array(p.count * 3);
   const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
   for (let i = 0; i < p.count; i++) {
@@ -87,10 +90,14 @@ export function desert(): THREE.Mesh {
       }`,
     colour: `
       vec2 gp = vAirP.xz;
+      // The mine is a hole in the desert, with ground of its own.
+      if (distance(gp, vec2(${MINE.x.toFixed(1)}, ${MINE.z.toFixed(1)})) < ${(MINE.out - 14).toFixed(1)}) discard;
       float far = length(vAirP - cameraPosition);
       vec2 inMap = (gp - uBox.xy) / uBox.zw;
       float on = step(0.0, inMap.x) * step(inMap.x, 1.0) * step(0.0, inMap.y) * step(inMap.y, 1.0);
       sand = texture2D(uMap, clamp(inMap, 0.0, 1.0)).rg * on;
+      // The city's shadow thins out before it, so none is cut off at its edge.
+      sand.r *= smoothstep(0.0, 300.0, distance(gp, vec2(${MINE.x.toFixed(1)}, ${MINE.z.toFixed(1)})) - ${MINE.out.toFixed(1)});
       vec3 ground = marsSand(gp, far);
       // Quiet where things stand: the great dunes belong to the open desert.
       ground *= 1.0 + 0.5 * crater(gp, 760.0) * (1.0 - sand.g);
@@ -196,6 +203,9 @@ export function mesas(): THREE.Mesh {
     // None stands in the oasis.
     const gap = Math.hypot(Math.cos(a) * d - OASIS.x, Math.sin(a) * d - OASIS.z);
     if (gap < OASIS.r + w * 2) continue;
+    // Nor on the mine.
+    if (Math.hypot(Math.cos(a) * d - MINE.x, Math.sin(a) * d - MINE.z) < MINE.out + w * 2.2)
+      continue;
     // Nothing but the moon stands behind the fallen ring.
     if (Math.abs(a - ring) < 0.24) continue;
     const g = butte(w, high, i * 1.7);
@@ -240,6 +250,8 @@ export function boulders(): THREE.Group {
   const n = 520;
   const feet = cityFeet();
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
+  // Flat out to where the mine's own ground and the terraces' take over.
+  feet.push([MINE.x, MINE.z, MINE.out], [HARVEST.x, HARVEST.z, HARVEST.out - 60]);
   const r = chance(23);
   const o = new THREE.Object3D();
   const spots: THREE.Matrix4[][] = shapes.map(() => []);

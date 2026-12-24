@@ -1386,3 +1386,48 @@ and golden domes, "we need a few more, like in the space stations in some parts"
 - A station's body keeps still and only its ring turns, so its sunny side stays the sunny side.
 - The first station and portal shapes stay in the design space.
 - Far away each portal and station is drawn simply, so a phone can keep up.
+
+## Round 35: the deep mine and the harvest terraces (built 2026-12-24)
+
+Asked 2026-12-24: "a deep mining town in Mars … huge like craters going down", with machines that spin,
+pump and drill, "the pulse of light … on the cables", and ore that "blends with the sand" in "a
+progressive transition"; "glass tubes that have the color of the liquid", "a bit alien color between
+green and blue"; and, as a place of its own, terraces "like the rice fields" where "they're harvesting
+the liquid". The plan is data in `lib/art/deep-mine.ts` and `lib/art/deep-mine-town.ts`; the views are
+`components/space/deep-mine.ts` and `components/space/harvest-terraces.ts`.
+
+- **The mine** is a pit 1400 m wide and 430 m deep behind the crater city. One haul road winds down it
+  five times. Out on the desert the sand turns to plates of ore bit by bit, and the walls grow darker
+  and more metal the deeper you go. On one side a river of sand runs in over the edge.
+- **It never stops.** A great bucket wheel cuts the wall, a drill hangs from a bridge over the middle,
+  beam pumps nod one after another, lifts and ore trains go up and down.
+- **The town** is round windows and pods sunk in the walls, copper domes on the road and the rim, and
+  one golden dome.
+- **The liquid is red** (picked 2026-12-24 over green-blue and amber: "I prefer the red through the tubes
+  and the red for the terraces"). It lies in a lake 540 m wide at the bottom, under drifting plates of
+  dark crust, and climbs the walls in glass tubes to tanks on the rim.
+  Veins of it pulse in the rock, and the foot of the pit is warm orange and red all through. Some
+  stretches of every tube run hotter and glow.
+- **The harvest terraces** are a hill of nineteen steps, each a chain of shallow pools with mud walls,
+  dark at the crown and bright at the foot. Water wheels and slow arms work the pools, and glass
+  carries the liquid between the hill and the mine. Part of the hill stays plain sand.
+- **The planet breathes** (asked 2026-12-24: "the pulse … goes deep … softer in some parts … Like the
+  planet is breathing"). One breath, about every six seconds and deeper every fourth time, is shared by
+  all of Mars (`lib/art/mars-breath.ts`). In the mine it starts at the lake, which rises and glows, and
+  climbs through the beds of rock at 36 m a second, so three or four bands of light stand in the pit at
+  once. It is stronger deep down and softer in some places. Fires, springs, gears and lamps all take it.
+- **Light makes the place** ("the most important thing of it all"): rays standing over the lake in the
+  dust, four beams sweeping from the drill's house, lamps strung down the whole road that light up as the
+  breath climbs past, and a crack that burns all the way round the rim.
+- **Fire** ("around the circular mine on Mars there must be fire"): a ring of great burners, low flames
+  between them, more on the lake's shore, and chimneys that pump fire and smoke.
+- **Machines on springs** ("comme avec des ressorts"): rams that pump on coiled springs round the lake
+  and on the rim, sprung collars on the chimneys, and rows of meshing gears on the walls.
+- **Funiculars** ("comme des funiculaires"): two cars on one rope carry glowing ore up the side, one line
+  ending at a dock on the rim for the high railway, and glass tubes carry capsules up and down.
+- One set of numbers colours the liquid everywhere (`pour()`).
+- **You can fly down into it**, under the bridge and beside the drill to the pool. Walls and hill lift
+  you as the ground does. The wheel, drill, bridge, pumps, headframes, domes, tanks, chimneys, burners, rams
+  and funicular lines are solid.
+- **Light on a phone.** The ground, the copper and each machine have a coarse copy for far off, and the
+  small machines are not drawn from afar.
