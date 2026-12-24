@@ -4,7 +4,8 @@ import { HULL_MATERIAL } from '@/components/drive/vehicles';
 import { EMBER_KINDS } from '@/lib/art/space';
 import { SHIP_COLOURS, type ShipLook, shipColour } from '@/lib/art/space-paint';
 import { buildFighter } from './fighters';
-import { shipHull } from './ship-paint';
+import { HULL, hullSkin } from './hull-skin';
+import { shipHull, weather } from './ship-paint';
 
 const wearOf = (m: THREE.Material) => m.userData.wear.value as THREE.Vector2;
 
@@ -100,5 +101,34 @@ describe('your ship’s paint', () => {
     ])
       expect(s.fragmentShader).toContain(part);
     expect(s.uniforms.uWearSpan.value.y).toBeGreaterThan(s.uniforms.uWearSpan.value.x);
+  });
+
+  it('weathers a big ship over its own copper plates, rubbed bright and never grey', () => {
+    const mat = hullSkin(HULL.copper, { name: HULL_MATERIAL });
+    const plain = mat.customProgramCacheKey();
+    const ship = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(9, 4, 30), mat));
+    weather(ship)(0.7);
+    expect(wearOf(mat).y).toBe(0.7);
+    expect(mat.customProgramCacheKey()).toContain(plain);
+    const lib = THREE.ShaderLib.standard;
+    const s = {
+      uniforms: {} as Record<string, THREE.IUniform>,
+      vertexShader: lib.vertexShader,
+      fragmentShader: lib.fragmentShader,
+    };
+    mat.onBeforeCompile(s as never, null as never);
+    expect(s.vertexShader).toContain('hOwn = position');
+    expect(s.vertexShader).toContain('vWearAt = wearAt;');
+    // The plates are laid first, then what the fight has done to them.
+    for (const [first, then] of [
+      ['float seam', 'vec3 wearPaint'],
+      ['roughnessFactor = hRough', 'roughnessFactor = mix('],
+      ['metalnessFactor = hMetal', 'metalnessFactor = mix('],
+    ]) {
+      expect(s.fragmentShader.indexOf(first)).toBeGreaterThan(0);
+      expect(s.fragmentShader.indexOf(then)).toBeGreaterThan(s.fragmentShader.indexOf(first));
+    }
+    const under = s.uniforms.uWearUnder.value as THREE.Color;
+    expect(under.r).toBeGreaterThan(under.b * 1.8);
   });
 });

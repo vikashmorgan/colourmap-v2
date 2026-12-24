@@ -10,8 +10,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AMBER, amberGlass } from './amber';
-import { GATE_NEON } from './mars-gates';
+import { AMBER, amberGlass, GATE_NEON } from './amber';
+import { NOISE } from './hull-skin';
 
 /** The copper family, light to dark: one tone, worn four ways. */
 export const COPPER = {
@@ -28,11 +28,38 @@ export const GOLD: Record<Tone, string> = {
   burnt: '#b0742a',
   iron: '#4a321d',
 };
+/** One gold for a whole golden dome: shell, ribs, rims and what shows through its gaps. */
+export const ONE_GOLD = '#f2b440';
+/** Gold takes more of the sky than worn copper does. */
+export const GOLD_SHINE = 2.2;
 /** What settles on a metal and what shows where it is rubbed bare (linear red, green, blue), and
- * how much of the dust and of the dark stains it takes. */
+ * how much of the dust and of the dark stains it takes. `patchy`: how far the dust dulls whole flanks;
+ * `glow`: the colour lamps give it. `gilt` is the even gold of a golden dome. */
 const WEAR = {
-  copper: { dust: '0.60, 0.40, 0.235', bare: '0.86, 0.52, 0.29', settled: '0.55', stain: '0.34' },
-  gold: { dust: '0.95, 0.62, 0.22', bare: '1.0, 0.76, 0.34', settled: '0.3', stain: '0.2' },
+  copper: {
+    dust: '0.60, 0.40, 0.235',
+    bare: '0.86, 0.52, 0.29',
+    settled: '0.55',
+    stain: '0.34',
+    patchy: '1.0',
+    glow: '1.0, 0.37, 0.1',
+  },
+  gold: {
+    dust: '0.95, 0.62, 0.22',
+    bare: '1.0, 0.76, 0.34',
+    settled: '0.3',
+    stain: '0.2',
+    patchy: '1.0',
+    glow: '1.0, 0.37, 0.1',
+  },
+  gilt: {
+    dust: '0.95, 0.62, 0.22',
+    bare: '0.95, 0.62, 0.22',
+    settled: '0.1',
+    stain: '0.08',
+    patchy: '0.25',
+    glow: '1.0, 0.62, 0.2',
+  },
 } as const;
 /** Light: the thin neon, a dimmer window, a deep glow seen through a gap. */
 export const GLOW = {
@@ -41,7 +68,7 @@ export const GLOW = {
   deep: [AMBER.deep, 0.85],
 } as const;
 export type Glow = keyof typeof GLOW;
-export type Paint = Tone | Glow | 'amber';
+export type Paint = Tone | Glow | 'amber' | 'pulse';
 
 /** A lamp: it lights what is round it, and shows as a soft halo. */
 export interface Spill {
@@ -57,22 +84,18 @@ export interface Spill {
 /** A ball standing in for something big, to throw a shadow. */
 export type Shade = [number, number, number, number];
 
-const NOISE = `
-  float cHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-  float cNoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(cHash(i), cHash(i + vec3(1,0,0)), f.x), mix(cHash(i + vec3(0,1,0)), cHash(i + vec3(1,1,0)), f.x), f.y),
-      mix(mix(cHash(i + vec3(0,0,1)), cHash(i + vec3(1,0,1)), f.x), mix(cHash(i + vec3(0,1,1)), cHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
-  float cFbm(vec3 p){ return cNoise(p) * 0.53 + cNoise(p * 2.13 + 7.1) * 0.28 + cNoise(p * 4.41 + 3.7) * 0.19; }
-  vec3 bumped(vec3 n, vec3 p, float h){ vec3 dx = dFdx(p); vec3 dy = dFdy(p); vec3 r1 = cross(dy, n); vec3 r2 = cross(n, dx);
-    float det = dot(dx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * n - g); }`;
+/** The pulse's clock (s), shared by every rock with ore and every conduit, so they beat as one. */
+export const PULSE = { value: 0 };
 
 /** The worked-out light, laid over three's own: sun shadow, closeness, warm spill. */
 function withBake(
   mat: THREE.MeshStandardMaterial,
   key: string,
   surface: string,
+  glow = '1.0, 0.37, 0.1',
 ): THREE.MeshStandardMaterial {
   mat.onBeforeCompile = (s) => {
+    s.uniforms.uPulse = PULSE;
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
@@ -88,6 +111,7 @@ function withBake(
       .replace(
         '#include <common>',
         `#include <common>
+        uniform float uPulse;
         varying vec4 vBake; varying vec3 vOwn; varying vec2 vPlate; float cRough; float cMetal; float cHigh; vec3 cGlow;
         ${NOISE}`,
       )
@@ -112,7 +136,7 @@ function withBake(
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * vBake.z * vec3(1.0, 0.37, 0.1) + cGlow;`,
+        totalEmissiveRadiance += diffuseColor.rgb * vBake.z * vec3(${glow}) + cGlow;`,
       )
       .replace(
         '#include <lights_fragment_end>',
@@ -130,7 +154,7 @@ function withBake(
  * pale sand settled over it. The plates come from each piece's uv, one unit a plate.
  */
 export function copperSkin(metal: keyof typeof WEAR = 'copper'): THREE.MeshStandardMaterial {
-  const { dust, bare, settled, stain } = WEAR[metal];
+  const { dust, bare, settled, stain, patchy, glow } = WEAR[metal];
   return withBake(
     new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.55 }),
     metal,
@@ -148,7 +172,7 @@ export function copperSkin(metal: keyof typeof WEAR = 'copper'): THREE.MeshStand
     base *= 1.0 - ${stain} * smoothstep(0.5, 0.85, brushed * 0.6 + fine * 0.4);
     // (Dark iron takes far less of both, so it stays one quiet tone.)
     float pale = 0.12 + 0.88 * smoothstep(0.03, 0.16, dot(diffuseColor.rgb, vec3(0.33)));
-    float sand = smoothstep(0.4, 0.68, wide * 0.8 + fine * 0.25) * pale;
+    float sand = smoothstep(0.4, 0.68, wide * 0.8 + fine * 0.25) * pale * ${patchy};
     base = mix(base, vec3(${dust}), sand * ${settled});
     float worn = smoothstep(0.09, 0.0, edge) * smoothstep(0.45, 0.62, fine) * near * pale;
     base = mix(base, vec3(${bare}), worn * 0.55);
@@ -156,6 +180,7 @@ export function copperSkin(metal: keyof typeof WEAR = 'copper'): THREE.MeshStand
     cRough = clamp(0.40 + 0.08 * tone + 0.26 * sand + 0.12 * fine - 0.1 * worn, 0.28, 1.0);
     cMetal = clamp(0.74 - 0.45 * sand, 0.1, 0.8);
     cHigh = fine * 0.05 * near;`,
+    glow,
   );
 }
 
@@ -176,11 +201,45 @@ export function rockSkin(color = 0x67523f): THREE.MeshStandardMaterial {
     float v1 = abs(cFbm(vOwn * 0.021 + 2.0) - 0.5); float v2 = abs(cFbm(vOwn * 0.05 + 9.0) - 0.5);
     float vein = smoothstep(0.011, 0.0, v1) + 0.25 * smoothstep(0.007, 0.0, v2) * smoothstep(0.12, 0.02, v1);
     float bed = smoothstep(0.1, 0.0, v1);
-    cGlow = vBake.w * (vec3(1.0, 0.30, 0.07) * vein * 0.7 + vec3(0.09, 0.02, 0.004) * bed);
+    // The pulse: a front of heat runs up through the veins and dies away behind itself, with thin
+    // side veins that only light as it passes, like current.
+    float ahead = fract(uPulse * 0.16 - vOwn.y * 0.0035 - wide * 2.6);
+    float beat = exp(-ahead * 5.0) + smoothstep(0.965, 1.0, ahead);
+    float spark = smoothstep(0.008, 0.0, v2) * smoothstep(0.22, 0.03, v1);
+    cGlow = vBake.w * (mix(vec3(1.0, 0.30, 0.07), vec3(1.0, 0.40, 0.09), beat) * vein * (0.5 + 0.75 * beat)
+      + vec3(1.0, 0.34, 0.07) * spark * beat * 0.7 + vec3(0.09, 0.02, 0.004) * bed * (0.7 + 2.0 * beat));
     diffuseColor.rgb = base * (1.0 - 0.35 * vBake.w);
     cRough = 0.95; cMetal = 0.02;
     cHigh = mid * 3.2 + fine * 0.8 * px;`,
   );
+}
+
+/**
+ * A conduit's glass: deep amber with bright beats running along it (docs/specs/drive-space.md,
+ * "Round 24: the pulse"). Its uv.x is metres along the run, so a beat keeps its pace round a bend.
+ */
+export function conduitSkin(): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uPulse = PULSE;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRun;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRun = uv;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uPulse; varying vec2 vRun;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float u = fract(uPulse * 0.55 - vRun.x / 120.0);
+        float beat = exp(-u * 7.0) + smoothstep(0.97, 1.0, u);
+        float small = exp(-fract(uPulse * 1.1 - vRun.x / 46.0 + 0.3) * 9.0) * 0.35;
+        float core = 0.6 + 0.4 * sin(vRun.y * 6.2832);
+        diffuseColor.rgb = vec3(0.13, 0.022, 0.004) * (0.6 + 0.6 * core)
+          + vec3(1.25, 0.43, 0.08) * (beat + small);`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'conduit';
+  return mat;
 }
 
 /** Works out the light at every corner of a piece: closeness, sun, warm spill, and ore. */
@@ -303,16 +362,25 @@ const TAU = Math.PI * 2;
 
 /** Collects pieces, then gives them back as one mesh for each kind of surface. */
 export class Forge {
+  /**
+   * A plain Forge draws everything. A `coarse` one is given the same thing to build and leaves out
+   * what is too small to see from far away, for the copy that stands in at a distance. `tones` is
+   * the metal it works in, copper unless told otherwise.
+   */
+  constructor(
+    readonly coarse = false,
+    private tones: Record<Tone, string> = COPPER,
+  ) {}
   spills: Spill[] = [];
-  private lots: Record<'metal' | 'light' | 'amber', THREE.BufferGeometry[]> = {
+  private lots: Record<'metal' | 'gold' | 'light' | 'amber' | 'pulse', THREE.BufferGeometry[]> = {
     metal: [],
+    gold: [],
     light: [],
     amber: [],
+    pulse: [],
   };
   private here = new THREE.Matrix4();
-
-  /** `tones`: the metal it works in, copper unless told otherwise. */
-  constructor(private tones: Record<Tone, string> = COPPER) {}
+  private gilding = false;
 
   /** Everything `build` adds stands at this spot, turned by `turn` about up (or by `q`). */
   at(x: number, y: number, z: number, turn: number | THREE.Quaternion, build: () => void) {
@@ -324,28 +392,40 @@ export class Forge {
     this.here = back;
   }
 
+  /** Everything `build` adds comes out in one gold, glass and glowing gaps too: an accent among the
+   * copper. Only the iron stays dark, and thin neon and windows stay lit. */
+  gilded(build: () => void) {
+    const back = this.gilding;
+    this.gilding = true;
+    build();
+    this.gilding = back;
+  }
+
   /** The same thing n times round the middle, each facing out along +x. */
   round(n: number, build: (i: number) => void, from = 0) {
     for (let i = 0; i < n; i++) this.at(0, 0, 0, from + (i / n) * TAU, () => build(i));
   }
 
-  add(geo: THREE.BufferGeometry, paint: Paint) {
+  /** Puts a piece in, in one paint, or in colours of its own point by point. */
+  add(geo: THREE.BufferGeometry, asked: Paint, own?: Float32Array) {
+    // A golden dome is one gold all over: its glass and the glow in its gaps are gold too.
+    const paint = this.gilding && (asked === 'amber' || asked === 'deep') ? 'copper' : asked;
     const g = geo.index ? geo : mergeVertices(geo);
     g.applyMatrix4(this.here);
     for (const k of Object.keys(g.attributes))
       if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    if (paint === 'amber') {
-      this.lots.amber.push(g);
+    if (paint === 'amber' || paint === 'pulse') {
+      this.lots[paint].push(g);
       return;
     }
     const light = paint in GLOW;
     const c = light
       ? new THREE.Color(GLOW[paint as Glow][0]).multiplyScalar(GLOW[paint as Glow][1])
-      : new THREE.Color(this.tones[paint as Tone]);
-    const col = new Float32Array(g.attributes.position.count * 3);
-    for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
+      : new THREE.Color(this.gilding && paint !== 'iron' ? ONE_GOLD : this.tones[paint as Tone]);
+    const col = own ?? new Float32Array(g.attributes.position.count * 3);
+    if (!own) for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.lots[light ? 'light' : 'metal'].push(g);
+    this.lots[light ? 'light' : this.gilding ? 'gold' : 'metal'].push(g);
   }
 
   lamp(x: number, y: number, z: number, reach = 30, power = 1, halo = 9, blink = 0) {
@@ -359,7 +439,8 @@ export class Forge {
     paint: Paint,
     { taper = 1, plate = 6 }: { taper?: number; plate?: number } = {},
   ) {
-    const cut = (l: number) => Math.max(1, Math.min(5, Math.ceil(l / 14)));
+    if (this.coarse && Math.max(w, h, d) < 9) return;
+    const cut = (l: number) => (this.coarse ? 1 : Math.max(1, Math.min(5, Math.ceil(l / 14))));
     const g = new THREE.BoxGeometry(w, h, d, cut(w), cut(h), cut(d));
     const p = g.attributes.position;
     const n = g.attributes.normal;
@@ -398,6 +479,37 @@ export class Forge {
     );
   }
 
+  /**
+   * A round pane of warm glass `r` across the middle, facing +y at height y. Dust has settled round
+   * its edge, and lies thicker at the foot (+x), so it glows clear only in the middle.
+   */
+  pane(r: number, y: number, seg = 14) {
+    if (this.coarse && r < 3) return;
+    const rings = this.coarse ? 1 : seg > 20 ? 9 : 2;
+    const g = new THREE.RingGeometry(0.001, r, this.coarse ? 8 : seg, rings);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, y, 0);
+    const p = g.attributes.position;
+    const [colour, k] = GLOW.window;
+    const warm = new THREE.Color(colour).multiplyScalar(k);
+    const dust = new THREE.Color(COPPER.sand).multiplyScalar(0.5);
+    const col = new Float32Array(p.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const [x, z] = [p.getX(i) / r, p.getZ(i) / r];
+      const a = Math.atan2(z, x);
+      const drift = 0.1 * Math.sin(a * 3 + 1.3) + 0.06 * Math.sin(a * 7.0 + 0.4);
+      const d = Math.hypot(x, z) + 0.2 * Math.max(0, x) + drift;
+      const t = Math.min(1, Math.max(0, (d - 0.66) / 0.42));
+      // Hotter in the middle, where the lamp behind it is.
+      c.copy(warm)
+        .multiplyScalar(1.22 - 0.4 * Math.min(1, d))
+        .lerp(dust, 0.82 * t * t * (3 - 2 * t));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    this.add(g, 'window', col);
+  }
+
   /** A shape turned on a lathe, from [radius, height] points; doubled points keep an edge hard. */
   turned(
     pts: [number, number][],
@@ -410,6 +522,8 @@ export class Forge {
       arc = TAU,
     }: { seg?: number; plate?: number; from?: number; arc?: number } = {},
   ) {
+    if (this.coarse && Math.max(...pts.map((q) => q[0])) < 3) return;
+    const round = this.coarse ? Math.max(7, Math.round(seg * 0.32)) : seg;
     // Each run between hard edges is its own lathe, so its normals stay its own.
     const runs: [number, number][][] = [[]];
     pts.forEach((q, i) => {
@@ -417,11 +531,14 @@ export class Forge {
       if (last && last[0] === q[0] && last[1] === q[1]) runs.push([]);
       runs[runs.length - 1].push(q);
     });
-    for (const run of runs) {
-      if (run.length < 2) continue;
+    for (const all of runs) {
+      if (all.length < 2) continue;
+      const run = this.coarse
+        ? all.filter((_, i) => i % 3 === 0 || i === all.length - 1 || all.length < 5)
+        : all;
       const g = new THREE.LatheGeometry(
         run.map(([r, h]) => new THREE.Vector2(r, h)),
-        seg,
+        round,
         from,
         arc,
       );
@@ -450,7 +567,9 @@ export class Forge {
 
   /** A hoop lying flat at y. */
   hoop(r: number, t: number, y: number, paint: Paint, from = 0, arc = TAU, seg = 56) {
-    const g = new THREE.TorusGeometry(r, t, 5, seg, arc);
+    // From far away only the lines of light still read.
+    if (this.coarse && (!(paint in GLOW) || r < 14)) return;
+    const g = new THREE.TorusGeometry(r, t, this.coarse ? 3 : 5, this.coarse ? 16 : seg, arc);
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * r * arc) / 5, uv.getY(i));
     g.rotateX(Math.PI / 2);
@@ -469,6 +588,7 @@ export class Forge {
     paint: Paint,
     top = Math.PI / 2,
   ) {
+    if (this.coarse) return;
     const g = new THREE.TorusGeometry(r, t, 4, r < 24 ? 8 : 14, top);
     g.scale(1, squash, 1);
     g.rotateY(-angle);
@@ -479,8 +599,15 @@ export class Forge {
 
   /** A square bar (or a round pipe) from a to b. */
   bar(a: THREE.Vector3, b: THREE.Vector3, w: number, paint: Paint, sides = 4) {
+    if (this.coarse && w < 1.5 && !(paint in GLOW)) return;
     const l = a.distanceTo(b);
-    const g = new THREE.CylinderGeometry(w * 0.7, w * 0.7, l, sides, Math.ceil(l / 40));
+    const g = new THREE.CylinderGeometry(
+      w * 0.7,
+      w * 0.7,
+      l,
+      this.coarse ? 4 : sides,
+      this.coarse ? 1 : Math.ceil(l / 40),
+    );
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, (uv.getY(i) * l) / 6);
     g.applyQuaternion(
@@ -492,16 +619,59 @@ export class Forge {
 
   /** A round pipe bending through every point, in the space it is built in. */
   pipe(pts: [number, number, number][], r: number, paint: Paint, sides = 9) {
+    if (this.coarse && r < 1.2) return;
     const line = new THREE.CatmullRomCurve3(
       pts.map((q) => V(...q)),
       false,
       'centripetal',
     );
     const l = line.getLength();
-    const g = new THREE.TubeGeometry(line, Math.max(6, pts.length * 4), r, sides, false);
+    const g = new THREE.TubeGeometry(
+      line,
+      this.coarse ? pts.length * 2 : Math.max(6, pts.length * 4),
+      r,
+      this.coarse ? 4 : sides,
+      false,
+    );
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (l / 5), uv.getY(i) * 2);
     this.add(g, paint);
+  }
+
+  /**
+   * A glass conduit the pulse runs through, held in copper rings. `from` is how far along its line
+   * it starts (m), so one run can carry on where another ends. Returns where it leaves off.
+   */
+  conduit(pts: [number, number, number][], r: number, { from = 0, every = r * 9 } = {}): number {
+    const line = new THREE.CatmullRomCurve3(
+      pts.map((q) => V(...q)),
+      false,
+      'centripetal',
+    );
+    const l = line.getLength();
+    const g = new THREE.TubeGeometry(
+      line,
+      this.coarse ? pts.length * 2 : Math.max(6, pts.length * 3, Math.round(l / 24)),
+      r,
+      this.coarse ? 4 : 7,
+      false,
+    );
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, from + uv.getX(i) * l);
+    this.add(g, 'pulse');
+    if (this.coarse) return from + l;
+    const n = Math.max(1, Math.round(l / every));
+    for (let i = 0; i <= n; i++) {
+      const p = line.getPointAt(i / n);
+      const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), line.getTangentAt(i / n));
+      this.at(p.x, p.y, p.z, q, () => {
+        this.shaft([r * 1.55, r * 1.55, r * 1.1], [0, -r * 0.55, 0], i % 2 ? 'burnt' : 'sand', {
+          seg: 10,
+        });
+        if (i % 2) this.lamp(r * 2.4, 0, 0, r * 13, 0.5, 0);
+      });
+    }
+    return from + l;
   }
 
   /** A thin cable hanging between two places. */
@@ -516,6 +686,10 @@ export class Forge {
 
   /** A braced square truss from a to b, `w` wide. */
   truss(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number, paint: Paint) {
+    if (this.coarse) {
+      this.bar(a, b, w * 0.7, paint);
+      return;
+    }
     const along = b.clone().sub(a);
     const n = Math.max(2, Math.round(along.length() / (w * 1.1)));
     const dir = along.clone().normalize();
@@ -548,11 +722,20 @@ export class Forge {
   /** The finished pieces, with their light worked out. */
   finish(sun: THREE.Vector3, shades: Shade[], spills: Spill[], metal: THREE.Material): THREE.Group {
     const g = new THREE.Group();
-    const { metal: solid, light, amber } = this.lots;
+    const { metal: solid, gold, light, amber, pulse } = this.lots;
     if (solid.length) {
       const one = mergeGeometries(solid) as THREE.BufferGeometry;
       bakeLight(one, sun, shades, spills);
       g.add(new THREE.Mesh(one, metal));
+    }
+    if (gold.length) {
+      const one = mergeGeometries(gold) as THREE.BufferGeometry;
+      bakeLight(one, sun, shades, spills);
+      const skin = copperSkin('gilt');
+      skin.envMapIntensity = GOLD_SHINE;
+      const m = new THREE.Mesh(one, skin);
+      m.userData.gold = true;
+      g.add(m);
     }
     if (light.length) {
       const m = new THREE.Mesh(
@@ -564,9 +747,46 @@ export class Forge {
     }
     if (amber.length)
       g.add(new THREE.Mesh(mergeGeometries(amber) as THREE.BufferGeometry, amberGlass(0.8)));
+    if (pulse.length) {
+      const m = new THREE.Mesh(mergeGeometries(pulse) as THREE.BufferGeometry, conduitSkin());
+      m.userData.pulse = pulse.length;
+      g.add(m);
+    }
     for (const lot of Object.values(this.lots)) for (const x of lot) x.dispose();
     return g;
   }
+}
+
+/** How far past a place's own edge its finest pieces are still worth drawing (m). */
+const FINE = 900;
+
+/**
+ * Builds the same works twice, whole and coarse, and shows the one the distance asks for, so a
+ * phone never draws the portholes of a town a mile away. `middle` and `reach` are where the town
+ * stands and how wide it is; `dress` puts its materials in the air. Its lamps come back too.
+ */
+export function nearAndFar(
+  build: (f: Forge) => void,
+  sun: THREE.Vector3,
+  shades: Shade[],
+  metal: THREE.Material,
+  middle: THREE.Vector3,
+  reach: number,
+  dress: (m: THREE.Material) => void,
+): { works: THREE.LOD; spills: Spill[] } {
+  const works = new THREE.LOD();
+  works.position.copy(middle);
+  const [fine, coarse] = [new Forge(), new Forge(true)];
+  for (const f of [fine, coarse]) {
+    build(f);
+    const g = f.finish(sun, shades, fine.spills, metal);
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh) dress(o.material as THREE.Material);
+    });
+    g.position.copy(middle).negate();
+    works.addLevel(g, f.coarse ? reach + FINE : 0, 0.05);
+  }
+  return { works, spills: fine.spills };
 }
 
 /* ── The rock ──────────────────────────────────────────────── */

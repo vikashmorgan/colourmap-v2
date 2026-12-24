@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { insideSolid, marsCitySolids } from './mars-city';
+import { SULFUR } from './mars-sulfur';
 import {
   bridgeEnds,
   CLIFF_GAP,
   CLIFF_HOMES,
   CLIFF_SAUCERS,
   CLIFF_TOPS,
-  CRATER_RIM,
-  CRATER_TOWERS,
+  CRATER_SPIRE,
+  CRATER_TOPS,
+  CRATER_WORKS,
   MARS_CLIFF,
   MARS_CRATER,
   MARS_MESAS,
   MESA_BRIDGES,
-  MESA_TOWERS,
+  MESA_WORKS,
   marsTownSolids,
   saucerOut,
+  type Works,
 } from './mars-towns';
 import { ARENA, MARS_GROUND, marsDishSpots, newBattle, type Vec3 } from './space';
 
@@ -22,6 +25,13 @@ const G = MARS_GROUND;
 const town = marsTownSolids(G);
 const all = marsCitySolids(G);
 const flat = (x: number, z: number) => Math.hypot(x, z);
+/** No building of a town stands in another. */
+function apart(works: Works[]) {
+  works.forEach((a, i) => {
+    for (const b of works.slice(i + 1))
+      expect(flat(a.x - b.x, a.z - b.z), `${a.kind} ${b.kind}`).toBeGreaterThan(a.r + b.r);
+  });
+}
 
 describe('the cliff city, the crater city and the mesa towns', () => {
   it('stands every town inside the field, clear of the old city, the dishes and the gates', () => {
@@ -88,28 +98,47 @@ describe('the cliff city, the crater city and the mesa towns', () => {
     }
   });
 
-  it('rings the crater with rock, leaves a tunnel in, and keeps the way to the spire open', () => {
+  it('rings the crater with rock, leaves a tunnel in, and keeps the way to the lake open', () => {
     const k = MARS_CRATER;
-    expect(CRATER_RIM.length).toBeGreaterThan(24);
     const R = k.rim + k.thick / 2;
-    // Solid on the rim away from the tunnel; open where the tunnel goes through.
-    const onRim = (a: number): Vec3 => [k.x + Math.cos(a) * R, G + 60, k.z + Math.sin(a) * R];
-    expect(town.some((s) => insideSolid(s, onRim(k.gate + Math.PI)))).toBe(true);
+    // Solid all round the wall; open where the tunnel goes through.
+    for (let a = 0.3; a < Math.PI * 2 - 0.3; a += 0.1) {
+      const p: Vec3 = [k.x + Math.cos(k.gate + a) * R, G + 60, k.z + Math.sin(k.gate + a) * R];
+      expect(town.some((s) => insideSolid(s, p))).toBe(true);
+    }
     for (let d = k.rim + k.thick + 20; d > 160; d -= 20) {
       const p: Vec3 = [k.x + Math.cos(k.gate) * d, G + 70, k.z + Math.sin(k.gate) * d];
-      expect(town.some((s) => insideSolid(s, p))).toBe(false);
+      expect(town.some((s) => insideSolid(s, p, 30))).toBe(false);
     }
-    expect(CRATER_TOWERS.length).toBeGreaterThan(40);
-    expect(town.some((s) => insideSolid(s, [k.x, G + 300, k.z]))).toBe(true);
+    // The tower in the lake.
+    expect(town.some((s) => insideSolid(s, [k.x, G + CRATER_SPIRE.high - 20, k.z]))).toBe(true);
   });
 
-  it('puts a town on each mesa with bridges between, and the mesas are solid', () => {
-    for (const [i, m] of MARS_MESAS.entries()) {
-      expect(MESA_TOWERS.filter((t) => t.mesa === i).length).toBeGreaterThanOrEqual(6);
-      expect(town.some((s) => insideSolid(s, [m.x, G + m.h / 2, m.z]))).toBe(true);
-      for (const t of MESA_TOWERS.filter((x) => x.mesa === i))
-        expect(flat(t.x - m.x, t.z - m.z)).toBeLessThan(m.r * 0.8);
+  it('stands the crater’s domes between lake and wall, and more on the wall, none in another', () => {
+    const k = MARS_CRATER;
+    expect(CRATER_WORKS.length).toBeGreaterThanOrEqual(8);
+    const lake = SULFUR.find((f) => f.id === 'crater');
+    for (const w of CRATER_WORKS) {
+      const d = flat(w.x - k.x, w.z - k.z);
+      expect(d + w.r).toBeLessThan(k.rim);
+      expect(d - w.r).toBeGreaterThan((lake?.r ?? 0) * 0.8);
     }
+    for (const w of CRATER_TOPS) {
+      const d = flat(w.x - k.x, w.z - k.z);
+      expect(d).toBeGreaterThan(k.rim);
+      expect(d).toBeLessThan(k.rim + k.thick);
+    }
+    apart([...CRATER_WORKS, ...CRATER_TOPS]);
+  });
+
+  it('puts a dome town on each mesa with bridges between, and the mesas are solid', () => {
+    for (const m of MARS_MESAS) {
+      const on = MESA_WORKS.filter((w) => flat(w.x - m.x, w.z - m.z) < m.r);
+      expect(on.length).toBeGreaterThanOrEqual(4);
+      for (const w of on) expect(w.y).toBeLessThan(m.h);
+      expect(town.some((s) => insideSolid(s, [m.x, G + m.h / 2, m.z]))).toBe(true);
+    }
+    apart(MESA_WORKS);
     for (const [i, j] of MESA_BRIDGES) {
       const [a, b] = bridgeEnds(i, j);
       expect(a[1]).toBe(MARS_MESAS[i].h);

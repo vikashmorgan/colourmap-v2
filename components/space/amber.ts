@@ -10,6 +10,9 @@ import * as THREE from 'three';
 /** The amber: its deep middle, its body and its yellow edge. */
 export const AMBER = { deep: '#b8521c', body: '#d9741f', edge: '#f2ac3a' } as const;
 
+/** The warm neon of the gates and the domes: an orange that runs to amber, never cold. */
+export const GATE_NEON = '#ff8a3a';
+
 /** A colour's sRGB values for a raw shader (which writes them straight to the screen). */
 const vec = (hex: string, k = 1) => {
   const c = new THREE.Color(hex).convertLinearToSRGB();

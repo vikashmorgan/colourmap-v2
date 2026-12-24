@@ -32,6 +32,7 @@ import {
   copperSkin,
   Forge,
   GOLD,
+  GOLD_SHINE,
   halos,
   rockShape,
   rockSkin,
@@ -639,13 +640,12 @@ function pier(f: Forge) {
 }
 
 function golden(): THREE.Group {
-  const f = new Forge(GOLD);
+  const f = new Forge(false, GOLD);
   for (const d of OASIS_DOMES) standDome(f, d);
   pier(f);
   const shades: Shade[] = OASIS_DOMES.map((d) => [d.x, d.deck, d.z, d.r * 0.8]);
   const skin = inAir(copperSkin('gold'), { key: 'oasis' });
-  // Gold takes more of the sky than worn copper does.
-  skin.envMapIntensity = 2.2;
+  skin.envMapIntensity = GOLD_SHINE;
   const g = f.finish(V(...MARS_LIGHT), shades, f.spills, skin);
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
