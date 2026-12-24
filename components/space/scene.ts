@@ -121,18 +121,14 @@ import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-p
 import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import { type OutpostsView, outposts } from './outposts';
+import { JUPITER_DIR, JUPITER_DISTANCE, paintPlanet, planet, turnPlanet } from './planet';
 import {
   FINISHES,
   farSun,
   hoop,
-  JUPITER_DIR,
-  JUPITER_DISTANCE,
   mine,
   mothership,
-  planet,
   portal,
-  type RockField,
-  rockField,
   SKY,
   SUN_DIR,
   satellite,
@@ -143,6 +139,7 @@ import {
   turnPortal,
 } from './props';
 import { Rays } from './rays';
+import { type RockField, rockField } from './rocks';
 import { weather } from './ship-paint';
 import { SpaceSound } from './sound';
 import { type SwarmView, swarmView } from './swarm';
@@ -582,6 +579,7 @@ export class SpaceScene {
       return g;
     });
     this.planet = planet(d.planet);
+    paintPlanet(this.planet, this.renderer);
     this.scene.add(this.planet);
     this.capitals = [];
     this.hurt = [];
@@ -1052,6 +1050,7 @@ export class SpaceScene {
       .copy(JUPITER_DIR)
       .multiplyScalar(JUPITER_DISTANCE)
       .add(this.camera.position);
+    turnPlanet(this.planet, this.t);
     this.tunnel.group.position.copy(this.camera.position);
     this.tunnel.group.quaternion.copy(this.camera.quaternion);
     this.tunnel.update(this.t, this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);

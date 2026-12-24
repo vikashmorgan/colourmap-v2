@@ -14,6 +14,7 @@ import {
   type OutpostPlan,
   outpostAxes,
   RING,
+  RING_SIDE,
   SPLIT,
   TOWN,
 } from '@/lib/art/space-outposts';
@@ -565,6 +566,55 @@ function ring(): Station {
     },
     TAU / 8,
   );
+  // A quarter of flat domes on the side you come to, where the rock is cut level for them
+  // (asked 2026-12-24: "an area of domes on one side of this").
+  const { n: face, h: level } = RING_SIDE;
+  const out = V(...face);
+  f.at(
+    out.x * level,
+    out.y * level,
+    out.z * level,
+    new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), out),
+    () => {
+      f.at(-6, 0, 0, 0, () => domeTower(f, 19, 50));
+      f.at(24, 0, -13, 0.4, () => bandDome(f, 14));
+      f.at(21, 0, 18, 5.6, () => eyeDome(f, 14));
+      f.at(-13, 0, -29, 0, () => bandDome(f, 13));
+      f.at(-35, 0, -9, 0, () => portholeDome(f, 12, 10));
+      f.at(-27, 0, 22, 0, () => bandDome(f, 14));
+      f.at(-3, 0, 32, 0, () => portholeDome(f, 9, 8));
+      f.at(41, 0, 3, 2, () => antennaMast(f, 17, 5));
+      f.at(-43, 0, 9, 0, () => whips(f, 14));
+      walkway(
+        f,
+        [
+          [11, -7],
+          [16, -9],
+        ],
+        2.4,
+      );
+      walkway(
+        f,
+        [
+          [-22, 12],
+          [-19, 9],
+        ],
+        2.4,
+      );
+      f.cable([-6, 48, 0], [41, 17, 3], 5, 0.2);
+      f.cable([-6, 48, 0], [-43, 13, 9], 4, 0.2);
+      pipeRun(
+        f,
+        [
+          [26, 2, 30],
+          [31, 2, 40],
+          [34, -5, 49],
+          [34, -24, 56],
+        ],
+        1.1,
+      );
+    },
+  );
   // Two domes on the rock's poles.
   f.at(0, 74, 0, 0.6, () => splitDome(f, 25, 1.4));
   f.at(0, -74, 0, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI), () =>
@@ -581,6 +631,7 @@ function ring(): Station {
           cuts: [
             { n: V(0, 1, 0), h: 75 },
             { n: V(0, -1, 0), h: 75 },
+            { n: out, h: level },
           ],
         },
         at: V(0, 0, 0),
@@ -895,6 +946,7 @@ function raise(
   group.userData.outpost = o.kind;
   const [x, y, z] = outpostAxes(o).map((v) => V(...v));
   group.position.set(...o.pos);
+  group.scale.setScalar(o.scale);
   group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
   // The sun, seen from the station's own space.
   const sun = SUN_DIR.clone().applyQuaternion(group.quaternion.clone().invert());

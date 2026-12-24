@@ -13,6 +13,10 @@ vi.mock('three', async (importOriginal) => {
     toneMappingExposure = 1;
     setPixelRatio() {}
     setSize() {}
+    getRenderTarget() {
+      return null;
+    }
+    setRenderTarget() {}
     render() {}
     dispose() {}
   }
@@ -74,6 +78,9 @@ const graph = (s: SpaceScene) => (s as unknown as { scene: import('three').Scene
 const run = (s: SpaceScene, secs: number) => {
   for (let t = 0; t < secs; t += 1 / 30) s.frame(1 / 30);
 };
+
+// Some of these build space and Mars whole in one test: slow where coverage is counted.
+vi.setConfig({ testTimeout: 60_000 });
 
 describe('the space scene', () => {
   it('sees wider in portrait than in landscape', () => {

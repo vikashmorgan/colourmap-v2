@@ -3,8 +3,8 @@
  * city and the mesa towns"). Asked 2026-12-22: "develop the city and show me the other cities as
  * well", then "merge all the stuff for the cities and the new Mars developments".
  *
- * - The cliff city: a long wall of red rock south-west of the fight, its face cut into homes with
- *   glass fronts and lit ledges, saucer homes jutting out on arms.
+ * - The cliff city: a long wall of layered red rock south-west of the fight, split by a canyon that
+ *   glows with ore; copper homes cut into its face, flat copper domes out on brackets and on top.
  * - The crater city: an old crater north-west, its rim of rock with one tunnel in, terraces of
  *   towers stepping down to a tower at the centre under a small glass dome.
  * - The mesa towns: three flat-topped mesas south-east, a small town on each, bridges between.
@@ -29,6 +29,30 @@ function chance(seed: number): () => number {
 /** The wall runs along z, its face at x looking east (+x); it is `deep` thick behind the face. */
 export const MARS_CLIFF = { x: -2450, z0: -2500, z1: -300, deep: 280, high: 500 };
 
+/** The canyon through the wall: its middle along z, half its width, and the smelter hung in it. */
+export const CLIFF_GAP = { z: -875, half: 65, ball: { r: 32, y: 235, in: 70 } };
+
+/** The two walls either side of it, from z0 to z1. */
+export const CLIFF_WALLS: [number, number][] = [
+  [MARS_CLIFF.z0, CLIFF_GAP.z - CLIFF_GAP.half],
+  [CLIFF_GAP.z + CLIFF_GAP.half, MARS_CLIFF.z1],
+];
+
+/** Bridges over the canyon: how high, and how far in from the face. */
+export const CLIFF_BRIDGES = [
+  { y: 392, in: 60 },
+  { y: 120, in: 110 },
+];
+
+/** What stands on top of the wall: how far in from the face, where along it, and how big. */
+export const CLIFF_TOPS = [
+  { kind: 'split', in: 120, z: -1010, r: 62 },
+  { kind: 'tower', in: 110, z: -735, r: 26 },
+  { kind: 'cluster', in: 135, z: -1420, r: 48 },
+  { kind: 'tier', in: 125, z: -470, r: 50 },
+  { kind: 'mast', in: 110, z: -1940, r: 22 },
+] as const;
+
 export interface CliffHome {
   /** Up the face, and along it. */
   y: number;
@@ -44,28 +68,34 @@ export interface CliffSaucer {
   r: number;
 }
 
-/** Homes cut into the face in six rows, with gaps. */
-export const CLIFF_HOMES: CliffHome[] = (() => {
-  const r = chance(71);
-  const out: CliffHome[] = [];
-  const c = MARS_CLIFF;
-  for (let row = 0; row < 6; row++) {
-    const y = 50 + row * 70;
-    for (let z = c.z0 + 80; z < c.z1 - 80; z += 130 + r() * 90) {
-      if (r() < 0.3) continue;
-      out.push({ y, z, w: 50 + r() * 60, h: 30 });
-    }
-  }
-  return out;
-})();
-
-/** Saucer homes on arms out of the face. */
+/** Flat copper domes on brackets out of the face. */
 export const CLIFF_SAUCERS: CliffSaucer[] = [
   { y: 300, z: -600, r: 50 },
   { y: 400, z: -1150, r: 66 },
   { y: 230, z: -1700, r: 44 },
   { y: 360, z: -2200, r: 58 },
 ];
+
+/** Homes cut into the face in short rows, gathered round each dome, the rock between left bare. */
+export const CLIFF_HOMES: CliffHome[] = (() => {
+  const r = chance(71);
+  const out: CliffHome[] = [];
+  for (const s of CLIFF_SAUCERS)
+    for (let row = 0; row < 5; row++) {
+      const y = 95 + row * 72;
+      // The dome's own bracket and the rock just round it stay clear.
+      const clear = Math.abs(y - s.y) < 70 ? s.r + 24 : 0;
+      for (const side of [-1, 1])
+        for (let k = 0; k < 2; k++) {
+          const w = 34 + Math.round(r() * 2) * 16;
+          const z = s.z + side * (clear + 34 + k * 88 + r() * 24);
+          if (r() < 0.42 || Math.abs(z - CLIFF_GAP.z) < CLIFF_GAP.half + 60) continue;
+          if (z < MARS_CLIFF.z0 + 60 || z > MARS_CLIFF.z1 - 60) continue;
+          out.push({ y, z, w, h: 20 });
+        }
+    }
+  return out;
+})();
 
 /** How far a saucer stands out from the face. */
 export const saucerOut = (s: CliffSaucer) => s.r * 1.4;
@@ -205,13 +235,38 @@ export function bridgeEnds(i: number, j: number): [Vec3, Vec3] {
 export function marsTownSolids(ground: number): MarsSolid[] {
   const out: MarsSolid[] = [];
   const c = MARS_CLIFF;
-  // The cliff: one long slab of rock, and the saucers standing out of it.
+  // The cliff: a slab of rock each side of the canyon, the domes out of it and on it.
+  for (const [z0, z1] of CLIFF_WALLS)
+    out.push({
+      kind: 'box',
+      min: [c.x - c.deep, ground, z0],
+      max: [c.x, ground + c.high * 0.93, z1],
+      tag: 'cliff',
+    });
+  const g = CLIFF_GAP;
   out.push({
-    kind: 'box',
-    min: [c.x - c.deep, ground, c.z0],
-    max: [c.x, ground + c.high, c.z1],
-    tag: 'cliff',
+    kind: 'ball',
+    pos: [c.x - g.ball.in, ground + g.ball.y, g.z],
+    r: g.ball.r,
+    tag: 'cliff-smelter',
   });
+  for (const b of CLIFF_BRIDGES)
+    out.push({
+      kind: 'box',
+      min: [c.x - b.in - 9, ground + b.y - 9, g.z - g.half],
+      max: [c.x - b.in + 9, ground + b.y + 9, g.z + g.half],
+      tag: 'cliff-bridge',
+    });
+  for (const t of CLIFF_TOPS)
+    out.push({
+      kind: 'column',
+      x: c.x - t.in,
+      z: t.z,
+      r: t.r * (t.kind === 'mast' ? 0.3 : 0.9),
+      y0: ground + c.high * 0.9,
+      y1: ground + c.high * 0.93 + t.r * (t.kind === 'tower' ? 5.4 : t.kind === 'mast' ? 5 : 0.7),
+      tag: 'cliff-top',
+    });
   for (const s of CLIFF_SAUCERS)
     out.push({
       kind: 'ball',

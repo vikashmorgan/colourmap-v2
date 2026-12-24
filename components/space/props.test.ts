@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { HOOP_RADIUS, HULL_HALF, makeRocks } from '@/lib/art/space';
+import { HOOP_RADIUS, HULL_HALF } from '@/lib/art/space';
 import {
   farSun,
   HOOP_FUNNEL,
   HOOP_SEGMENTS,
   hoop,
-  JUPITER_DISTANCE,
   mine,
   mothership,
-  planet,
   portal,
-  rockField,
-  rockShapes,
   SKY,
   satellite,
   spaceEnv,
@@ -50,26 +46,6 @@ describe('the sky and what is in it', () => {
     expect(p.count).toBe(100);
     expect(Math.hypot(p.getX(0), p.getY(0), p.getZ(0))).toBeCloseTo(5200, 0);
     expect(farSun().children).toHaveLength(3);
-  });
-
-  it('makes four lumpy rock shapes and places every rock in the field', () => {
-    const shapes = rockShapes();
-    expect(shapes).toHaveLength(4);
-    const rocks = makeRocks(11, 40);
-    const field = rockField(rocks);
-    const total = field.group.children.reduce((n, m) => n + (m as THREE.InstancedMesh).count, 0);
-    expect(total).toBe(40);
-    const m = field.group.children[rocks[0].shape] as THREE.InstancedMesh;
-    const before = new THREE.Matrix4();
-    m.getMatrixAt(0, before);
-    field.update(0.2);
-    field.update(10);
-    const after = new THREE.Matrix4();
-    m.getMatrixAt(0, after);
-    expect(after.equals(before)).toBe(
-      rocks.filter((r) => r.shape === rocks[0].shape)[0].spin[0] === 0,
-    );
-    field.dispose();
   });
 
   it('builds a satellite and the station, each with a blinking light', () => {
@@ -130,17 +106,6 @@ describe('the sky and what is in it', () => {
       expect(box.max.z).toBeGreaterThan(HULL_HALF * 0.9);
       expect(box.min.z).toBeLessThan(-HULL_HALF);
     }
-  });
-
-  it('hangs Jupiter far off inside the stars, Saturn with its rings, or no planet', () => {
-    const j = planet('jupiter');
-    expect(j.position.length()).toBeCloseTo(JUPITER_DISTANCE, 0);
-    expect(j.position.length()).toBeLessThan(5200);
-    expect(j.children).toHaveLength(2);
-    const s = planet('saturn');
-    expect(s.children).toHaveLength(3);
-    expect(s.children[1].children.length).toBeGreaterThan(4);
-    expect(planet('none').children).toHaveLength(0);
   });
 
   it('builds the station three ways, each longer in the hub', () => {
