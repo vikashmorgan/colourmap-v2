@@ -13,7 +13,7 @@ import {
 
 describe('gun schools and their choices', () => {
   it('gives each school three choices, the first its default', () => {
-    for (const w of ['lasers', 'missiles', 'stasis'] as const) {
+    for (const w of ['lasers', 'rays', 'stasis'] as const) {
       expect(MODS[w]).toHaveLength(3);
       expect(MODS[w][0].id).toBe(DEFAULT_MODS[w]);
     }
@@ -22,13 +22,15 @@ describe('gun schools and their choices', () => {
   });
 
   it('steps through a school’s choices and wraps round', () => {
-    expect(nextModOf('missiles', 'seeker')).toBe('cluster');
-    expect(nextModOf('missiles', 'heavy')).toBe('seeker');
+    expect(nextModOf('rays', 'echo')).toBe('lance');
+    expect(nextModOf('rays', 'nova')).toBe('echo');
   });
 
   it('checks stored choices belong to their school', () => {
     expect(validMods(DEFAULT_MODS)).toBe(true);
-    expect(validMods({ lasers: 'freeze', missiles: 'seeker', stasis: 'freeze' })).toBe(false);
+    expect(validMods({ lasers: 'freeze', rays: 'echo', stasis: 'freeze' })).toBe(false);
+    // Choices kept from before the rays took the missiles' place.
+    expect(validMods({ lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' })).toBe(false);
     expect(validMods(null)).toBe(false);
     expect(validMods('x')).toBe(false);
   });

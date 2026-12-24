@@ -35,15 +35,30 @@ describe('the Rebels', () => {
     expect(height(nomad.group)).toBeGreaterThan(height(hunter.group));
   });
 
-  it('makes the glowing-ball Lantern the biggest, with its own light', () => {
+  it('makes your Lantern the biggest, with its own light and no glow around its head', () => {
     const ball = buildRebel('lanternBall');
     const visor = buildRebel('lanternVisor');
     expect(height(ball.group)).toBeGreaterThan(height(visor.group));
     let lights = 0;
     ball.group.traverse((o) => {
+      expect(o).not.toBeInstanceOf(THREE.Sprite);
       if (o instanceof THREE.PointLight) lights++;
     });
     expect(lights).toBeGreaterThan(0);
+  });
+
+  it('puts the neon rim helmet on you, and keeps it round on the wide chest', () => {
+    const you = buildRebel('lanternBall');
+    you.group.updateMatrixWorld(true);
+    let shell: THREE.Object3D | undefined;
+    you.group.traverse((o) => {
+      if (o.userData.part === 'shell') shell = o;
+    });
+    const size = new THREE.Box3()
+      .setFromObject(shell as THREE.Object3D)
+      .getSize(new THREE.Vector3());
+    expect(size.x / size.y).toBeCloseTo(0.275 / 0.28, 1);
+    expect(size.z / size.y).toBeCloseTo(0.285 / 0.28, 1);
   });
 
   it('gives the Lantern a rounded suit: air tanks on the back and no boxes above the boots', () => {

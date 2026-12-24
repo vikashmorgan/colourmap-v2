@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CueKind } from '@/lib/art/space-sound';
 import {
   gritCurve,
   loadMusic,
@@ -72,7 +73,7 @@ function fakeContext() {
   return ctx;
 }
 
-const cue = (kind: 'laser' | 'bigBoom' = 'laser') => ({ kind, gain: 0.5, pan: 0.3, pitch: 1 });
+const cue = (kind: CueKind = 'laser') => ({ kind, gain: 0.5, pan: 0.3, pitch: 1 });
 
 afterEach(() => {
   window.localStorage.clear();
@@ -186,6 +187,23 @@ describe('the sound pass (lasers with snap and weight, booms with crack and debr
     expect(laser.filter((k) => k === 'osc').length).toBeGreaterThanOrEqual(5);
     expect(laser).toContain('grit');
     expect(laser).toContain('noise');
+  });
+
+  it('flows the Echo from soft tones, and gives Lance, Nova and Shock their own weight', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    s.start();
+    const made = (k: Parameters<typeof cue>[0]) => {
+      const before = ctx.made.length;
+      s.play(cue(k));
+      return ctx.made.slice(before);
+    };
+    const echo = made('echo');
+    expect(echo.filter((k) => k === 'osc')).toHaveLength(3);
+    expect(echo).not.toContain('noise');
+    for (const k of ['lance', 'nova', 'shock'] as const) {
+      expect(made(k)).toContain('noise');
+    }
   });
 
   it('rings booms on in the reverb far more than the guns, and keeps the radio dry', () => {
