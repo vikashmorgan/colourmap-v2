@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { insideSolid, marsCitySolids } from './mars-city';
 import {
   bridgeEnds,
+  CLIFF_GAP,
   CLIFF_HOMES,
   CLIFF_SAUCERS,
+  CLIFF_TOPS,
   CRATER_RIM,
   CRATER_TOWERS,
   MARS_CLIFF,
@@ -56,6 +58,33 @@ describe('the cliff city, the crater city and the mesa towns', () => {
     expect(town.some((s) => insideSolid(s, [c.x + 10, G + 120, -900]))).toBe(false);
     for (const s of CLIFF_SAUCERS)
       expect(town.some((x) => insideSolid(x, [c.x + saucerOut(s), G + s.y, s.z]))).toBe(true);
+  });
+
+  it('splits the cliff with a canyon you can fly through, over and under the smelter', () => {
+    const { z, ball } = CLIFF_GAP;
+    const at = (x: number, y: number) => town.some((s) => insideSolid(s, [x, G + y, z], 4));
+    for (let x = MARS_CLIFF.x - MARS_CLIFF.deep - 20; x < MARS_CLIFF.x + 40; x += 10) {
+      expect(at(x, 180)).toBe(false);
+      expect(at(x, 320)).toBe(false);
+    }
+    expect(at(MARS_CLIFF.x - ball.in, ball.y)).toBe(true);
+    // Rock on either side of it, and no home hangs in it.
+    for (const s of [-1, 1])
+      expect(
+        town.some((q) =>
+          insideSolid(q, [MARS_CLIFF.x - 40, G + 200, z + s * (CLIFF_GAP.half + 5)]),
+        ),
+      ).toBe(true);
+    for (const h of CLIFF_HOMES)
+      expect(Math.abs(h.z - z) - h.w / 2).toBeGreaterThan(CLIFF_GAP.half);
+  });
+
+  it('stands domes and towers on the cliff top, clear of the canyon', () => {
+    for (const t of CLIFF_TOPS) {
+      expect(Math.abs(t.z - CLIFF_GAP.z)).toBeGreaterThan(CLIFF_GAP.half + t.r);
+      const p: Vec3 = [MARS_CLIFF.x - t.in, G + MARS_CLIFF.high * 0.93 + t.r * 0.4, t.z];
+      expect(town.some((s) => insideSolid(s, p))).toBe(true);
+    }
   });
 
   it('rings the crater with rock, leaves a tunnel in, and keeps the way to the spire open', () => {

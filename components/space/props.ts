@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { glowSprite, glowTexture } from '@/components/drive/vehicles';
 import { AMBER } from '@/components/space/amber';
-import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, type Rock, rng, type Side } from '@/lib/art/space';
+import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, rng, type Side } from '@/lib/art/space';
 
 /** The sky's colour: a warm near-black, never pure black. */
 export const SKY = '#0b0907';
@@ -102,85 +102,6 @@ export function farSun(): THREE.Group {
     g.add(s);
   }
   return g;
-}
-
-/* ── Rocks ─────────────────────────────────────────────────── */
-
-/** Four lumpy rock shapes, radius 1, flat-shaded. */
-export function rockShapes(): THREE.BufferGeometry[] {
-  return [0, 1, 2, 3].map((k) => {
-    const geo = new THREE.IcosahedronGeometry(1, 2);
-    const r = rng(101 + k * 37);
-    const p = geo.attributes.position;
-    // Same corners must move together: key by rounded position.
-    const moved = new Map<string, number>();
-    const squash = 0.65 + r() * 0.3;
-    for (let i = 0; i < p.count; i++) {
-      const key = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
-      let f = moved.get(key);
-      if (f === undefined) {
-        f = 0.72 + r() * 0.5;
-        moved.set(key, f);
-      }
-      p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * squash, p.getZ(i) * f);
-    }
-    geo.computeVertexNormals();
-    return geo;
-  });
-}
-
-export interface RockField {
-  group: THREE.Group;
-  update(t: number): void;
-  dispose(): void;
-}
-
-/** The asteroid field, one instanced mesh per shape. */
-export function rockField(rocks: Rock[]): RockField {
-  const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0x55504a,
-    roughness: 0.95,
-    metalness: 0.05,
-    flatShading: true,
-  });
-  const shapes = rockShapes();
-  const meshes = shapes.map((geo, k) => {
-    const count = rocks.filter((r) => r.shape === k).length;
-    const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
-    m.count = count;
-    m.frustumCulled = false;
-    group.add(m);
-    return m;
-  });
-  const o = new THREE.Object3D();
-  const place = (t: number) => {
-    const idx = [0, 0, 0, 0];
-    for (const r of rocks) {
-      o.position.set(...r.pos);
-      o.rotation.set(r.spin[0] * t + r.shape, r.spin[1] * t + r.r, 0);
-      o.scale.setScalar(r.r);
-      o.updateMatrix();
-      meshes[r.shape].setMatrixAt(idx[r.shape]++, o.matrix);
-    }
-    for (const m of meshes) m.instanceMatrix.needsUpdate = true;
-  };
-  place(0);
-  let last = 0;
-  return {
-    group,
-    update(t) {
-      // The tumble is slow: twice a second is enough.
-      if (t - last < 0.5) return;
-      last = t;
-      place(t);
-    },
-    dispose() {
-      for (const g of shapes) g.dispose();
-      for (const m of meshes) m.dispose();
-      mat.dispose();
-    },
-  };
 }
 
 /* ── Satellites and the station ────────────────────────────── */
