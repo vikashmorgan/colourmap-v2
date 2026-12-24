@@ -57,12 +57,15 @@ import {
   DEFAULT_SPACE_DESIGN,
   type SpaceCategoryId,
   type SpaceDesign,
+  sameButPaint,
 } from '@/lib/art/space-design';
 import {
   BRIDGE_UP,
+  CRUISER_HALF,
   coreOf,
   DREAD_TOWER,
   type Mission,
+  type MissionTarget,
   newMission,
   objectives,
   partRadius,
@@ -70,6 +73,7 @@ import {
   stepMission,
 } from '@/lib/art/space-mission';
 import { OUTPOSTS, outpostAxes } from '@/lib/art/space-outposts';
+import { DEFAULT_SHIP_LOOK } from '@/lib/art/space-paint';
 import {
   budgetFrame,
   type FrameBudget,
@@ -137,6 +141,7 @@ import {
 } from './props';
 import { Rays } from './rays';
 import { type RockField, rockField } from './rocks';
+import { weather } from './ship-paint';
 import { SpaceSound } from './sound';
 import { type SwarmView, swarmView } from './swarm';
 
@@ -231,6 +236,19 @@ export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 export const HAZE_SKY = '#1e140c';
 /** The design space's turntable for ships: above the field, clear of everything. */
 export const SHOWROOM: Vec3 = [0, 420, -500];
+/** A big ship's half length in weather marks: the smaller, the larger its burns and flakes. */
+const MARKS = 16;
+
+/** How much of the life of a big ship's guns and towers is gone, 0..1. */
+export function gunsLost(all: MissionTarget[], on: number): number {
+  const its = all.filter((t) => t.on === on && t.kind !== 'cruiser');
+  const max = its.reduce((n, t) => n + t.maxHp, 0);
+  return max ? 1 - its.reduce((n, t) => n + (t.alive ? Math.max(0, t.hp) : 0), 0) / max : 0;
+}
+
+/** How far under the ship the turntable's camera looks on an upright screen (metres), more on a
+ * shorter one, where the menu reaches higher. */
+const showLift = (aspect: number) => 10 * aspect * aspect;
 
 /** The camera behind and over your ship (metres), and how wide it sees in portrait or landscape. */
 export const CHASE = { back: 11, up: 3.6, ahead: 40 };
@@ -272,7 +290,9 @@ export class SpaceScene {
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
   private capitals: CapitalView[] = [];
-  private cruisers: { view: CapitalView }[] = [];
+  private cruisers: { view: CapitalView; hurt: (n: number) => void }[] = [];
+  /** Sets each mothership's damage. */
+  private hurt: ((n: number) => void)[] = [];
   private turrets: THREE.Group[] = [];
   /** A life bar over each gun and tower, shown once it is hit. */
   private bars: THREE.Group[] = [];
@@ -472,12 +492,31 @@ export class SpaceScene {
       v.dispose();
     }
     this.views.clear();
-    for (const c of this.battle.crafts) {
-      const garage = c.player && this.design.ship === 'garage';
-      const v = buildFighter(c.kind, this.env, garage ? this.parts : undefined, c.id);
-      this.scene.add(v.group);
-      this.views.set(c.id, v);
+    for (const c of this.battle.crafts) this.buildFighter(c);
+  }
+
+  private buildFighter(c: Craft) {
+    const garage = c.player && this.design.ship === 'garage';
+    const v = buildFighter(
+      c.kind,
+      this.env,
+      garage ? this.parts : undefined,
+      c.id,
+      c.player ? this.design : undefined,
+    );
+    this.scene.add(v.group);
+    this.views.set(c.id, v);
+  }
+
+  /** Your ship built again in the design's paint, the battle left as it is. */
+  private repaint() {
+    const you = playerOf(this.battle);
+    const old = this.views.get(you.id);
+    if (old) {
+      this.scene.remove(old.group);
+      old.dispose();
     }
+    this.buildFighter(you);
   }
 
   /** The props the design space changes: station, portal, planet, motherships, rocks, sky. */
@@ -546,6 +585,7 @@ export class SpaceScene {
     paintPlanet(this.planet, this.renderer);
     this.scene.add(this.planet);
     this.capitals = [];
+    this.hurt = [];
     this.motherships = this.battle.motherships.map((m) => {
       const colour = FINISHES[d.motherships][m.side];
       let g: THREE.Group;
@@ -562,6 +602,7 @@ export class SpaceScene {
         // The classic pirate hull grown to the main ship's size.
         if (m.side === 'raider') g.scale.setScalar(RAIDER_HALF / HULL_HALF);
       }
+      this.hurt.push(weather(g, { scale: MARKS / m.half }));
       g.position.set(...m.pos);
       g.rotation.y = m.yaw;
       this.scene.add(g);
@@ -575,7 +616,7 @@ export class SpaceScene {
       view.group.rotation.y = c.yaw;
       this.scene.add(view.group);
       this.capitals.push(view);
-      return { view };
+      return { view, hurt: weather(view.group, { scale: MARKS / CRUISER_HALF }) };
     });
     this.turrets = this.mission.turrets.map((t) => {
       const g = t.kind === 'tower' ? controlTower(this.env) : turretGun(this.env);
@@ -671,9 +712,15 @@ export class SpaceScene {
     });
   }
 
-  /** Takes a new design: the props are rebuilt and the battle starts over with it. */
+  /** Takes a new design: the props are rebuilt and the battle starts over with it. New paint alone
+   * only changes your ship. */
   setDesign(d: SpaceDesign) {
+    const paintOnly = sameButPaint(d, this.design);
     this.design = d;
+    if (paintOnly) {
+      this.repaint();
+      return;
+    }
     const lockOn = this.battle.lockOn;
     this.newRound(this.place);
     setLockOn(this.battle, lockOn);
@@ -692,7 +739,7 @@ export class SpaceScene {
   /** The ships the design space shows on its turntable for a category (none for the rest). */
   showroomCrafts(cat: SpaceCategoryId): Craft[] {
     const b = this.battle;
-    if (cat === 'ship') return [playerOf(b)];
+    if (cat === 'ship' || cat in DEFAULT_SHIP_LOOK) return [playerOf(b)];
     if (cat === 'wingmen')
       return b.crafts.filter((c) => c.side === 'ember' && !c.player).slice(0, 1);
     if (cat !== 'pirates') return [];
@@ -707,6 +754,9 @@ export class SpaceScene {
     const v = (p: Vec3) => new THREE.Vector3(...p);
     switch (cat) {
       case 'ship':
+      case 'colour':
+      case 'wear':
+      case 'glass':
       case 'wingmen':
       case 'pirates':
         return { at: v(SHOWROOM), d: 0 };
@@ -753,7 +803,7 @@ export class SpaceScene {
       });
       this.camera.position
         .copy(at)
-        .addScaledVector(JUPITER_DIR, -(ships.length > 1 ? 22 : 15))
+        .addScaledVector(JUPITER_DIR, -(ships.length > 1 ? 22 : this.camera.aspect < 1 ? 19 : 15))
         .add(new THREE.Vector3(0, 3.5, 0));
     } else if (d === 0) {
       this.camera.position.set(-500, 260, EMBER_AT[2] - 450);
@@ -763,7 +813,10 @@ export class SpaceScene {
       this.camera.position.set(at.x + Math.sin(a) * d, at.y + d * 0.3, at.z + Math.cos(a) * d);
     }
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(at);
+    // Upright on a phone the menu fills the lower half: the ship turns a little above the middle.
+    if (ships.length > 0 && this.camera.aspect < 1)
+      this.camera.lookAt(at.x, at.y - showLift(this.camera.aspect), at.z);
+    else this.camera.lookAt(at);
   }
 
   /** A fresh battle in a place, with its mission, supernova, swarm, voices and war. */
@@ -1041,16 +1094,23 @@ export class SpaceScene {
     const b = this.battle;
     for (const c of b.crafts) {
       const v = this.views.get(c.id);
-      if (v) this.placeCraft(c, v, dt);
+      if (!v) continue;
+      this.placeCraft(c, v, dt);
+      v.damage(1 - c.hp / c.maxHp);
     }
     b.motherships.forEach((m, i) => {
       this.motherships[i].visible = m.hp > 0;
+      // The pirates' main ship also shows the guns and towers it has lost.
+      const lost = i === 1 ? gunsLost(this.mission.turrets, -1) : 0;
+      this.hurt[i](Math.max(1 - m.hp / m.maxHp, lost * 0.7));
     });
     for (const c of this.capitals) c.update(this.t);
     const mission = this.mission;
     mission.cruisers.forEach((c, i) => {
       const v = this.cruisers[i];
-      if (v) v.view.group.visible = c.alive;
+      if (!v) return;
+      v.view.group.visible = c.alive;
+      v.hurt(Math.max(1 - c.hp / c.maxHp, gunsLost(mission.turrets, i)));
     });
     const youNow = playerOf(b);
     mission.turrets.forEach((t, i) => {

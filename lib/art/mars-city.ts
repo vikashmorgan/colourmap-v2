@@ -11,6 +11,7 @@
  * share one plan. Pure: no three.js.
  */
 
+import { oasisSolids } from './mars-oasis';
 import { marsTownSolids } from './mars-towns';
 import type { Vec3 } from './space';
 import { marsCrystalSolids } from './space-crystals';
@@ -484,6 +485,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   });
   out.push(...marsTownSolids(ground));
   out.push(...marsCrystalSolids(ground));
+  out.push(...oasisSolids(ground));
   return out;
 }
 

@@ -1155,6 +1155,7 @@ function ufoClassic(hull: Hull, fire: Fire, env: THREE.Texture | null): Parts {
   );
   dome.scale.set(1, 0.85, 1);
   dome.position.set(0, 0.22, CZ);
+  dome.userData.canopy = 'dark';
   body.add(dome);
   const domeRing = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.025, 8, 40), rim);
   domeRing.rotation.x = Math.PI / 2;
