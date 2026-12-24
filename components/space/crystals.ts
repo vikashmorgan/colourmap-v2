@@ -14,6 +14,7 @@ import {
   MAX_SHARDS,
   type Shard,
 } from '@/lib/art/crystals';
+import { AIR, AIR_GLSL } from './mars-air';
 
 /** Texture columns: the faces, then the ball round the shard, then how many faces it has. */
 const WIDE = MAX_FACES + 2;
@@ -57,10 +58,16 @@ export function crystalGeometry(shards: Shard[]): {
 
 const FRAG = /* glsl */ `
 precision highp float; precision highp int;
-uniform sampler2D uFaces; uniform int uCount; uniform mat3 uTurn; uniform vec3 uEye; uniform float uT;
+uniform sampler2D uFaces; uniform int uCount; uniform float uT;
 uniform vec3 uRoot, uTip, uRock, uGlow;
 uniform float uClear, uRough, uLines, uCrust, uPatina, uFilm, uMilk, uPower;
-varying vec3 vP; varying vec3 vN; flat varying ivec2 vOwn;
+varying vec3 vP; varying vec3 vN; varying vec3 vW; flat varying ivec2 vOwn; flat varying mat3 vTurn; flat varying vec3 vEye; varying float vHigh;
+#include <fog_pars_fragment>
+#ifdef AIR
+${AIR_GLSL}
+#else
+uniform vec3 uSun;
+#endif
 
 float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
@@ -70,7 +77,6 @@ float fbm(vec3 p){ return noise(p)*0.5 + noise(p*2.1+7.1)*0.27 + noise(p*4.3+3.7
 
 vec4 face(int s, int i){ return texelFetch(uFaces, ivec2(i, s), 0); }
 
-const vec3 SUN = vec3(-0.52, 0.62, 0.587);
 // One soft lamp panel facing the crystal: direction, its two half-sizes, how soft its rim is.
 float panel(vec3 d, vec3 at, float w, float h, float soft){
   vec3 x = normalize(cross(vec3(0.0,1.0,0.0), at)); vec3 y = cross(at, x);
@@ -78,26 +84,41 @@ float panel(vec3 d, vec3 at, float w, float h, float soft){
   vec2 q = abs(vec2(dot(d,x), dot(d,y)) / f) - vec2(w,h);
   return (1.0 - smoothstep(-soft, soft, q.x)) * (1.0 - smoothstep(-soft, soft, q.y));
 }
-// What the crystal sees round it: dark space, warm sun panels, Mars' red light from below, a cool far sky.
+// What the crystal sees round it: big soft lamps where the sun is, and either dark space with a red
+// light from below, or the Mars sky over lit sand.
 vec3 space(vec3 o, float rough){
-  vec3 d = normalize(uTurn * o);
+  vec3 d = normalize(vTurn * o);
   float s = 0.05 + rough * 0.7;
+  float dim = 1.0 / (1.0 + rough * 2.0);
+  vec3 key = normalize(uSun + vec3(0.0, 0.12, 0.0));
+  vec3 side = normalize(vec3(-key.z, 0.12, key.x) + key * 0.25);
+#ifdef AIR
+  float az = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), normalize(uSun.xz)); az *= az;
+  vec3 c = mix(mix(vec3(0.15,0.045,0.02), vec3(0.62,0.25,0.09), az), vec3(0.035,0.013,0.010), 1.0 - exp(-max(d.y, 0.0) * 3.2));
+  c = mix(c, vec3(0.20,0.065,0.026) * (0.7 + 0.5 * az), smoothstep(0.03, -0.05, d.y));
+  c += vec3(1.0,0.78,0.52) * (1.7 + 1.1 * sin(d.x * 5.0 + d.y * 7.0)) * dim * panel(d, key, 0.42, 0.55, s);
+  c += vec3(1.0,0.74,0.50) * 1.2 * dim * panel(d, side, 0.16, 1.1, s);
+  c += vec3(0.62,0.48,0.38) * 0.4 * dim * panel(d, normalize(vec3(-key.x, 0.75, -key.z)), 0.7, 0.32, s * 2.0);
+  c += vec3(1.0,0.60,0.32) * 0.8 * dim * panel(d, -side, 0.22, 0.8, s);
+#else
   vec3 c = mix(vec3(0.030,0.016,0.010), vec3(0.016,0.018,0.026), smoothstep(-0.2, 0.7, d.y));
   c += vec3(0.40,0.20,0.11) * smoothstep(0.1, -1.0, d.y) * 0.8;
   c += vec3(0.30,0.16,0.08) * pow(max(0.0, 1.0 - abs(d.y + 0.05)), 5.0) * (0.5 + 0.5 * sin(atan(d.z, d.x) * 3.0 + 1.0));
-  float dim = 1.0 / (1.0 + rough * 2.0);
-  c += vec3(1.0,0.87,0.69) * (1.9 + 1.5 * sin(d.x * 5.0 + d.y * 7.0)) * dim * panel(d, normalize(SUN), 0.42, 0.55, s);
-  c += vec3(1.0,0.72,0.44) * 1.9 * dim * panel(d, normalize(vec3(0.92,0.12,0.30)), 0.16, 1.1, s);
-  c += vec3(0.42,0.60,0.78) * 0.85 * dim * panel(d, normalize(vec3(0.35,0.55,-0.75)), 0.7, 0.32, s * 2.0);
-  c += vec3(1.0,0.62,0.34) * 1.1 * dim * panel(d, normalize(vec3(-0.85,-0.1,-0.5)), 0.22, 0.8, s);
-  c += vec3(1.0,0.90,0.76) * 0.55 * dim * panel(d, normalize(vec3(0.15,0.2,0.97)), 0.75, 0.10, s);
-  c += vec3(0.52,0.44,0.36) * 0.42 * dim * smoothstep(0.25, 1.0, d.z) * (0.45 + 0.55 * sin(d.y * 9.0 + d.x * 4.0));
+  c += vec3(1.0,0.87,0.69) * (1.9 + 1.5 * sin(d.x * 5.0 + d.y * 7.0)) * dim * panel(d, key, 0.42, 0.55, s);
+  c += vec3(1.0,0.72,0.44) * 1.9 * dim * panel(d, side, 0.16, 1.1, s);
+  c += vec3(0.42,0.60,0.78) * 0.85 * dim * panel(d, normalize(vec3(-key.x, 0.75, -key.z)), 0.7, 0.32, s * 2.0);
+  c += vec3(1.0,0.62,0.34) * 1.1 * dim * panel(d, -side, 0.22, 0.8, s);
+  c += vec3(0.52,0.44,0.36) * 0.42 * dim * smoothstep(0.25, 1.0, dot(d, normalize(key * vec3(-0.3,0.0,1.0) + side))) * (0.45 + 0.55 * sin(d.y * 9.0 + d.x * 4.0));
+#endif
   return c;
 }
 
 // Where a ray first meets any other shard (or -1).
 float meet(vec3 ro, vec3 rd, int skip, out vec3 n, out int who){
   float best = 1e9; who = -1; n = vec3(0.0);
+#ifndef SOLO
+  return -1.0;
+#endif
   for (int s = 0; s < ${MAX_SHARDS}; s++) {
     if (s >= uCount) break;
     if (s == skip) continue;
@@ -142,7 +163,7 @@ vec3 clearStone(vec3 p, vec3 n, vec3 rd, int s){
   vec3 col = vec3(0.0); vec3 left = vec3(1.0);
   vec3 d = refract(rd, n, 1.0 / IOR); vec3 q = p;
   int k = int(face(s, ${MAX_FACES + 1}).x);
-  for (int j = 0; j < 6; j++) {
+  for (int j = 0; j < BOUNCES; j++) {
     float t = 1e9; vec3 m = vec3(0.0,1.0,0.0);
     for (int i = 0; i < ${MAX_FACES}; i++) {
       if (i >= k) break;
@@ -155,7 +176,7 @@ vec3 clearStone(vec3 p, vec3 n, vec3 rd, int s){
     if (j < 3) {
       float veil = smoothstep(0.42, 0.75, fbm(mid * vec3(4.0,2.2,4.0) + 3.0));
       float got = 1.0 - exp(-t * (0.5 + 3.0 * veil) * uMilk);
-      col += left * got * tint * (0.42 + 0.75 * max(0.0, dot(normalize(uTurn * mid + 0.001), SUN)));
+      col += left * got * tint * (0.42 + 0.75 * max(0.0, dot(normalize(vTurn * mid + 0.001), uSun)));
       left *= 1.0 - got * 0.7;
       if (uPower > 0.0) col += left * uGlow * uPower * t * 0.62 * (heart(q + d * t * 0.25, s) + heart(mid, s) + heart(q + d * t * 0.75, s));
     }
@@ -183,8 +204,39 @@ vec3 clearStone(vec3 p, vec3 n, vec3 rd, int s){
   return col + left * tone(q) * 0.12;
 }
 
+void finish(vec3 col){
+#ifdef AIR
+  // Sand lies against its foot.
+  float blown = vHigh + 0.05 - 0.13 * noise(vW * 0.21) - 0.05 * noise(vW * 0.9);
+  if (blown < 0.03) {
+    vec3 sn = normalize(vTurn * vN * vec3(0.5) + vec3(0.0, 0.8, 0.0));
+    col = mix(vec3(0.50,0.21,0.095) * (0.22 + 1.5 * max(0.0, dot(sn, uSun))), col, smoothstep(-0.01, 0.03, blown));
+  }
+#endif
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+#ifdef AIR
+  gl_FragColor.rgb = marsAir(gl_FragColor.rgb, vW);
+#endif
+}
+
 void main(){
-  vec3 p = vP; vec3 n = normalize(vN); vec3 rd = normalize(p - uEye); int s = vOwn.x;
+  vec3 p = vP; vec3 n = normalize(vN); vec3 rd = normalize(p - vEye); int s = vOwn.x;
+#ifdef FAR
+  // Far off: the colour, the sky in each face and the glow, and nothing followed inside.
+  float fc = max(0.0, -dot(n, rd)); vec3 far1 = space(reflect(rd, n), uRough + 0.15);
+  float deep = uCount > 3 ? mix(0.5, 1.0, smoothstep(0.1, 0.55, length(p))) : 1.0;
+  float day = max(0.0, dot(vTurn * n, uSun));
+  float facet = 0.62 + 0.38 * dot(vTurn * n, normalize(vec3(uSun.x, 0.8, uSun.z))) + 0.12 * sin(float(vOwn.y) * 4.0 + float(s));
+  vec3 fcol;
+  if (uClear > 0.5) fcol = tone(p) * (0.75 * space(refract(rd, n, 0.62), 0.4) + 0.10 + 0.28 * day) * deep + far1 * (0.055 + 0.945 * fres(fc)) + tone(p) * tone(p) * (0.1 + 0.4 * day) + uGlow * uPower * (0.12 + 0.5 * heart(p, s)) * facet;
+  else fcol = metalOf(p, n, fc) * (far1 + 0.02 + 0.10 * day) * deep;
+  float held = smoothstep(0.0, 0.3, 0.95 * (1.0 - length(p)) + 0.02 - (1.0 - uCrust) * 0.72) * step(0.001, uCrust);
+  fcol = mix(fcol, uRock * (0.5 + 0.5 * noise(p * 6.0)) * (day * vec3(2.4,2.1,1.8) + vec3(0.22,0.15,0.11)), held);
+  finish(fcol); return;
+#endif
   // Rubbed edges: near an edge the face leans toward its neighbour and catches the light.
   float edge = 1e9; vec3 nb = n; int k = int(face(s, ${MAX_FACES + 1}).x);
   for (int i = 0; i < ${MAX_FACES}; i++) {
@@ -218,7 +270,7 @@ void main(){
     sky = uClear > 0.5 ? tone(hp) * again * 0.6 + uGlow * uPower * heart(hp, who) * 0.8 : metalOf(hp, hn, 0.6) * again * 0.85;
   } else sky = space(r, uRough);
 
-  vec3 sun = SUN * uTurn; vec3 sn; int sw;
+  vec3 sun = uSun * vTurn; vec3 sn; int sw;
   float lit = meet(off, sun, s, sn, sw) > 0.0 ? 0.0 : 1.0;
   // Close to the heart of a cluster little light gets in.
   float open = uCount > 3 ? mix(0.5, 1.0, smoothstep(0.1, 0.55, length(p))) : 1.0;
@@ -226,12 +278,22 @@ void main(){
   vec3 col;
   if (uClear > 0.5) {
     float f = 0.055 + 0.945 * fres(c);
-    col = clearStone(p, n, rd, s) * mix(open, 1.0, 0.5) * (1.0 - f) * 1.45 + sky * f + rim * tone(p) * (0.10 + 0.25 * lit * max(0.0, dot(n, sun)));
+#ifdef AIR
+    // The low sun shines through them, so they stand bright on the sand.
+    float thru = 0.5 + 0.5 * dot(n, -sun); float hot = pow(max(0.0, dot(vTurn * rd, uSun)), 3.0);
+    vec3 warm = tone(p) * tone(p) * (0.16 + 0.34 * thru * smoothstep(0.0, 0.7, length(p)) + 0.5 * lit * max(0.0, dot(n, sun)) + 0.8 * hot);
+#else
+    vec3 warm = tone(p) * tone(p) * 0.05;
+#endif
+    col = warm + clearStone(p, n, rd, s) * mix(open, 1.0, 0.5) * (1.0 - f) * 1.45 + sky * f + rim * tone(p) * (0.03 + 0.25 * lit * max(0.0, dot(n, sun)));
   } else {
     vec3 m = metalOf(p, flatN, c);
     m += (1.0 - m) * fres(c) * 0.8;
     float worn = 0.86 + 0.28 * fbm(p * 7.0);
     col = m * sky * open * worn + m * 0.05 * open;
+#ifdef AIR
+    col += m * open * (vec3(0.05,0.03,0.02) + vec3(0.13,0.09,0.06) * lit * max(0.0, dot(n, sun)));
+#endif
     col += rim * m * (0.02 + 0.55 * lit * max(0.0, dot(n, sun)) * smoothstep(0.3, 0.7, noise(p * 9.0))) * open;
     col += m * lit * pow(max(0.0, dot(r, sun)), mix(260.0, 24.0, uRough * 2.0)) * 1.2;
   }
@@ -256,82 +318,125 @@ void main(){
     dry += uGlow * uPower * 0.1;
     col = mix(col, dry, a);
   }
-  gl_FragColor = vec4(col, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  finish(col);
 }`;
+
+const VERT = /* glsl */ `
+attribute vec2 aOwn; varying vec3 vP; varying vec3 vN; varying vec3 vW; flat varying ivec2 vOwn; flat varying mat3 vTurn; flat varying vec3 vEye; varying float vHigh; uniform float uFoot;
+#include <fog_pars_vertex>
+void main(){
+  vP = position; vN = normal; vOwn = ivec2(aOwn + 0.5);
+  mat4 at = modelMatrix;
+  #ifdef USE_INSTANCING
+    at = at * instanceMatrix;
+  #endif
+  // The eye and the way it is turned, seen from the crystal's own space.
+  mat3 m = mat3(at); float big = length(m[0]);
+  vTurn = m / big;
+  vEye = (cameraPosition - at[3].xyz) * vTurn / big;
+  vec4 world = at * vec4(position, 1.0); vW = world.xyz;
+  // How high over the ground it stands on, in its own sizes.
+  vHigh = (world.y - at[3].y) / big + uFoot;
+  vec4 mvPosition = viewMatrix * world;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
+
+/** How closely a crystal is drawn: alone and mirrored in itself, one of many, or far away. */
+export type CrystalDetail = 'solo' | 'near' | 'far';
+
+const TIME = { value: 0 };
+/** One slow breath for every glowing crystal. */
+export function stepCrystals(t: number) {
+  TIME.value = t;
+}
+
+/** Where the light comes from when nothing says otherwise. */
+const STUDIO_SUN = new THREE.Vector3(-0.52, 0.62, 0.587);
+
+/** A crystal's surface, for one shape's faces. `air`: it stands on Mars, in its light and
+ * dust. `foot`: how far its root is over the ground, in its own sizes (left out: it floats). */
+export function crystalSkin(
+  faces: THREE.DataTexture,
+  count: number,
+  look: CrystalLook,
+  o: {
+    detail?: CrystalDetail;
+    air?: boolean;
+    sun?: THREE.Vector3;
+    fog?: boolean;
+    foot?: number;
+  } = {},
+): THREE.ShaderMaterial {
+  const { detail = 'near', air = false, sun = STUDIO_SUN, fog = false, foot = 99 } = o;
+  const defines: Record<string, string | number> = { BOUNCES: detail === 'solo' ? 6 : 4 };
+  if (detail === 'solo') defines.SOLO = 1;
+  if (detail === 'far') defines.FAR = 1;
+  if (air) defines.AIR = 1;
+  const mat = new THREE.ShaderMaterial({
+    defines,
+    fog,
+    uniforms: {
+      ...(fog ? THREE.UniformsUtils.clone(THREE.UniformsLib.fog) : {}),
+      ...(air ? AIR : { uSun: { value: sun } }),
+      uFaces: { value: faces },
+      uCount: { value: count },
+      uFoot: { value: foot },
+      uT: TIME,
+      uRoot: { value: new THREE.Color() },
+      uTip: { value: new THREE.Color() },
+      uRock: { value: new THREE.Color() },
+      uGlow: { value: new THREE.Color() },
+      uClear: { value: 0 },
+      uRough: { value: 0 },
+      uLines: { value: 0 },
+      uCrust: { value: 0 },
+      uPatina: { value: 0 },
+      uFilm: { value: 0 },
+      uMilk: { value: 0 },
+      uPower: { value: 0 },
+    },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+  });
+  setCrystalLook(mat, look);
+  return mat;
+}
+
+export function setCrystalLook(mat: THREE.ShaderMaterial, l: CrystalLook) {
+  const u = mat.uniforms;
+  u.uRoot.value.set(l.root);
+  u.uTip.value.set(l.tip);
+  u.uRock.value.set(l.rock);
+  u.uGlow.value.set(l.glow);
+  u.uClear.value = l.clear ? 1 : 0;
+  u.uRough.value = l.rough;
+  u.uLines.value = l.lines;
+  u.uCrust.value = l.crust;
+  u.uPatina.value = l.patina;
+  u.uFilm.value = l.film;
+  u.uMilk.value = l.milk;
+  u.uPower.value = l.power;
+}
 
 export interface Crystal {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   setLook(look: CrystalLook): void;
-  /** Call once a frame, after the crystal and the camera have moved. */
-  update(t: number, camera: THREE.Camera): void;
   dispose(): void;
 }
 
+/** One crystal on its own, drawn as closely as it goes: for a room, a pod, or a picture. */
 export function crystal(shape: CrystalShape, look: CrystalLook): Crystal {
   const shards = crystalShards(shape);
   const { geo, faces } = crystalGeometry(shards);
-  const colour = () => ({ value: new THREE.Color() });
-  const u = {
-    uFaces: { value: faces },
-    uCount: { value: shards.length },
-    uTurn: { value: new THREE.Matrix3() },
-    uEye: { value: new THREE.Vector3() },
-    uT: { value: 0 },
-    uRoot: colour(),
-    uTip: colour(),
-    uRock: colour(),
-    uGlow: colour(),
-    uClear: { value: 0 },
-    uRough: { value: 0 },
-    uLines: { value: 0 },
-    uCrust: { value: 0 },
-    uPatina: { value: 0 },
-    uFilm: { value: 0 },
-    uMilk: { value: 0 },
-    uPower: { value: 0 },
-  };
-  const mat = new THREE.ShaderMaterial({
-    uniforms: u,
-    vertexShader: `attribute vec2 aOwn; varying vec3 vP; varying vec3 vN; flat varying ivec2 vOwn;
-      void main(){ vP = position; vN = normal; vOwn = ivec2(aOwn + 0.5);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: FRAG,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  const setLook = (l: CrystalLook) => {
-    u.uRoot.value.set(l.root);
-    u.uTip.value.set(l.tip);
-    u.uRock.value.set(l.rock);
-    u.uGlow.value.set(l.glow);
-    u.uClear.value = l.clear ? 1 : 0;
-    u.uRough.value = l.rough;
-    u.uLines.value = l.lines;
-    u.uCrust.value = l.crust;
-    u.uPatina.value = l.patina;
-    u.uFilm.value = l.film;
-    u.uMilk.value = l.milk;
-    u.uPower.value = l.power;
-  };
-  setLook(look);
-  const back = new THREE.Matrix4();
-  const turn = new THREE.Matrix4();
+  const mesh = new THREE.Mesh(geo, crystalSkin(faces, shards.length, look, { detail: 'solo' }));
   return {
     mesh,
-    setLook,
-    update(t, camera) {
-      u.uT.value = t;
-      mesh.updateWorldMatrix(true, false);
-      camera.updateWorldMatrix(true, false);
-      u.uEye.value.setFromMatrixPosition(camera.matrixWorld);
-      u.uEye.value.applyMatrix4(back.copy(mesh.matrixWorld).invert());
-      u.uTurn.value.setFromMatrix4(turn.extractRotation(mesh.matrixWorld));
-    },
+    setLook: (l) => setCrystalLook(mesh.material, l),
     dispose() {
       geo.dispose();
       faces.dispose();
-      mat.dispose();
+      mesh.material.dispose();
     },
   };
 }

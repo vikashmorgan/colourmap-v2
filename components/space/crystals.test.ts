@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CRYSTAL_LOOKS, crystalShards } from '@/lib/art/crystals';
-import { crystal, crystalGeometry } from './crystals';
+import { crystal, crystalGeometry, crystalSkin } from './crystals';
 
 describe('crystal drawing', () => {
   it('draws every face pointing outward', () => {
@@ -27,14 +27,13 @@ describe('crystal drawing', () => {
     gem.dispose();
   });
 
-  it('sees the camera from its own place, however it is moved, turned and scaled', () => {
-    const gem = crystal('crown', CRYSTAL_LOOKS[0]);
-    gem.mesh.position.set(10, 0, 0);
-    gem.mesh.scale.setScalar(2);
-    const camera = new THREE.PerspectiveCamera();
-    camera.position.set(10, 0, 8);
-    gem.update(0, camera);
-    expect(gem.mesh.material.uniforms.uEye.value.toArray()).toEqual([0, 0, 4]);
-    gem.dispose();
+  it('draws one of many without looking for its neighbours, and a far one plainly', () => {
+    const { faces } = crystalGeometry(crystalShards('sprig'));
+    const defines = (detail: 'solo' | 'near' | 'far', air = false) =>
+      Object.keys(crystalSkin(faces, 8, CRYSTAL_LOOKS[0], { detail, air }).defines);
+    expect(defines('solo')).toContain('SOLO');
+    expect(defines('near')).not.toContain('SOLO');
+    expect(defines('far')).toContain('FAR');
+    expect(defines('near', true)).toContain('AIR');
   });
 });

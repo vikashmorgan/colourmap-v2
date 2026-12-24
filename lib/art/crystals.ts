@@ -21,6 +21,10 @@ export const CRYSTAL_SHAPES = [
   'octahedra',
   'staircase',
   'crown',
+  'spray',
+  'sprig',
+  'raft',
+  'gateway',
 ] as const;
 export type CrystalShape = (typeof CRYSTAL_SHAPES)[number];
 
@@ -116,6 +120,23 @@ function pyritohedron(h: number): Shard {
     }
   for (const f of box(h * 1.09, h * 1.09, h * 1.09)) out.push(f);
   for (const [x, y, z] of octahedron(1)) out.push([x, y, z, h * 1.23]);
+  return out;
+}
+
+const snap = (v: number) => Math.round(v / 0.11) * 0.11;
+
+/** An explosion of crystals out of the ground at y = 0: long ones up, short ones out to the sides. */
+function burst(rnd: () => number, n: number): Shard[] {
+  const out: Shard[] = [];
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1);
+    const lean = 0.06 + 1.3 * u ** 0.8;
+    const a = i * 2.39996;
+    const up: Vec = [Math.sin(lean) * Math.cos(a), Math.cos(lean), Math.sin(lean) * Math.sin(a)];
+    const high = (1.2 - 0.62 * u) * (0.62 + 0.45 * rnd());
+    const r = (0.115 - 0.06 * u) * (0.65 + 0.6 * rnd());
+    out.push(place(prism(rnd, { r, low: -0.12, high }), [0, -0.06, 0], up, a));
+  }
   return out;
 }
 
@@ -245,6 +266,42 @@ export function crystalShards(shape: CrystalShape): Shard[] {
       }
       return out;
     }
+    case 'spray':
+      return burst(rnd, 30);
+    case 'sprig':
+      return burst(rnd, 8);
+    case 'raft': {
+      // A floating block of cubes on one grid, some raised and some hanging: a small dark city.
+      const out: Shard[] = [];
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.39996;
+        const far = 0.86 * Math.sqrt(i / 26);
+        const h = 0.24 * (1 - 0.62 * far) * (0.7 + 0.6 * rnd());
+        const y = (rnd() - 0.55) * 0.34 * (1 - 0.5 * far);
+        const at: Vec = [snap(far * Math.cos(a)), y, snap(far * Math.sin(a) * 0.8)];
+        out.push(place(box(h, h * (0.8 + 0.7 * rnd()), h), at));
+      }
+      return out;
+    }
+    case 'gateway': {
+      // Dark cubes standing in a ring, wide enough to fly through.
+      const out: Shard[] = [];
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * TAU;
+        const h = 0.13 + 0.07 * rnd() + (i % 5 === 0 ? 0.05 : 0);
+        const far = 0.72 + 0.09 * rnd();
+        const at: Vec = [far * Math.cos(a), far * Math.sin(a), (rnd() - 0.5) * 0.16];
+        out.push(place(box(h, h, h * (0.9 + 0.6 * rnd())), at, [0.16, 1, 0], 0.12));
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = rnd() * TAU;
+        const h = 0.03 + 0.04 * rnd();
+        const far = 0.95 + 0.12 * rnd();
+        const at: Vec = [far * Math.cos(a), far * Math.sin(a), (rnd() - 0.5) * 0.4];
+        out.push(place(box(h, h, h), at, [rnd() - 0.5, 1, rnd() - 0.5], rnd()));
+      }
+      return out;
+    }
   }
 }
 
@@ -346,7 +403,7 @@ export const CRYSTAL_LOOKS: CrystalLook[] = [
   look('rainbow', 'Rainbow metal', 'metal', '#d8b880', '#e8c8a0', { rough: 0.12, film: 1 }),
 
   look('rust', 'Rust red metal', 'mars', '#74382a', '#d88860', { rough: 0.2, crust: 0.3 }),
-  look('sand', 'Sand gold in rock', 'mars', '#b98a50', '#f2cf94', { crust: 0.55, lines: 0.8 }),
+  look('sand', 'Sand gold in rock', 'mars', '#b98a50', '#f2cf94', { crust: 0.4, lines: 0.8 }),
   look('verdigris', 'Copper gone green', 'mars', '#a85e38', '#e89a66', { patina: 1, rough: 0.18 }),
   look('ember', 'Dark metal, red rock', 'mars', '#3b271b', '#c0683c', {
     crust: 0.45,
@@ -356,7 +413,7 @@ export const CRYSTAL_LOOKS: CrystalLook[] = [
 
   look('lake', 'Lake green', 'clear', '#0f8a58', '#9cec94', { milk: 0.4 }),
   look('teal', 'Blue into green', 'clear', '#1060b0', '#84ecb0', { milk: 0.35 }),
-  look('sulfur', 'Sulfur yellow', 'clear', '#c98a1c', '#f6e678', { milk: 0.4 }),
+  look('sulfur', 'Sulfur yellow', 'clear', '#d08a18', '#fbdc6c', { milk: 0.5 }),
   look('deep', 'Deep blue', 'clear', '#1c4690', '#88bee0', { milk: 0.35 }),
   look('amber', 'Mars amber', 'clear', '#b83c0c', '#fcb450', { milk: 0.25 }),
   look('smoke', 'Clear with a rust root', 'clear', '#a8552c', '#f4ece0', { milk: 0.2, crust: 0.2 }),

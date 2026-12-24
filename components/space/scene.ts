@@ -1041,8 +1041,8 @@ export class SpaceScene {
     this.core.scale.setScalar(open ? 1.2 + 0.15 * Math.sin(this.t * 5) : 0.6);
     const halo = this.core.children.find((c) => c.userData.halo) as THREE.Sprite | undefined;
     if (halo) (halo.material as THREE.SpriteMaterial).opacity = open ? 0.8 : 0.2;
-    this.rocks.update(this.t);
-    this.outposts.update(this.t);
+    this.rocks.update(this.t, this.camera);
+    this.outposts.update(this.t, this.camera);
     for (const s of this.sats) {
       s.rotation.y += dt * 0.05;
       for (const c of s.children) {
@@ -1055,7 +1055,7 @@ export class SpaceScene {
       turnPortal(this.gate, this.t);
       (this.gate.userData.tick as (t: number) => void)(this.t);
     }
-    this.mars?.update(this.t);
+    this.mars?.update(this.t, this.camera);
     this.swarmPic.group.visible = this.battle.place === 'space';
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {
