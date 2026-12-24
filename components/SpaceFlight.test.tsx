@@ -31,6 +31,8 @@ const { made, FakeScene } = vi.hoisted(() => {
     shockwave = vi.fn();
     setDesign = vi.fn();
     show = vi.fn();
+    startRally = vi.fn();
+    endRally = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
     });
@@ -653,5 +655,84 @@ describe('round 13 sound in the panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('button', { name: 'Music: Drift' })).toBeDefined();
     window.localStorage.removeItem('space.music');
+  });
+});
+
+describe('the Mars Rally screen', () => {
+  const race = (over: object = {}) => ({
+    phase: 'race',
+    place: 2,
+    of: 4,
+    lap: 1,
+    laps: 2,
+    time: 20,
+    tank: 0.5,
+    speed: 418,
+    order: ['Needle', 'You', 'Rust', 'The Ox'],
+    ...over,
+  });
+  const button = (name: string) => screen.queryByRole('button', { name });
+
+  it('starts from the launch menu and from the Menu', () => {
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'MARS RALLY' }));
+    expect(screen.queryByTestId('launch-menu')).toBeNull();
+    expect(made[0].startRally).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
+    expect(made[0].startRally).toHaveBeenCalledTimes(2);
+  });
+
+  it('trades the guns for a flame and a brake, and the hull for your place', () => {
+    fly();
+    act(() => made[0].onStatus(status({ race: race() })));
+    expect(screen.getByTestId('rally-place').textContent).toContain('2nd of 4');
+    for (const gone of ['Fire', 'Boost', 'Roll']) expect(button(gone)).toBeNull();
+    expect(screen.queryByTestId('hull')).toBeNull();
+    expect(screen.queryByTestId('stage-line')).toBeNull();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Flame' }));
+    expect(made[0].pad.boost).toBe(true);
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Flame' }));
+    expect(made[0].pad.boost).toBe(false);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Brake' }));
+    expect(made[0].pad.fire).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the race' }));
+    expect(made[0].endRally).toHaveBeenCalledOnce();
+  });
+
+  it('listens only to the race keys', () => {
+    fly();
+    act(() => made[0].onStatus(status({ race: race() })));
+    fireEvent.keyDown(window, { code: 'KeyQ' });
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    expect(made[0].nextWeapon).not.toHaveBeenCalled();
+    expect(button('Fly')).toBeNull();
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    fireEvent.keyUp(window, { code: 'ArrowLeft' });
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    expect(made[0].roll).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { code: 'ArrowDown' });
+    expect(made[0].pad.fire).toBe(true);
+    fireEvent.keyDown(window, { code: 'KeyV' });
+    expect(made[0].nextView).toHaveBeenCalledOnce();
+    fireEvent.keyDown(window, { code: 'Escape' });
+    expect(made[0].endRally).toHaveBeenCalledOnce();
+  });
+
+  it('counts big, and ends on a card with a way back in and a way out', () => {
+    fly();
+    act(() => made[0].onEvent({ type: 'rally', what: 'count', text: '2' }));
+    expect(screen.getByTestId('space-note').getAttribute('data-tone')).toBe('count');
+    act(() => made[0].onStatus(status({ race: race({ phase: 'done', place: 1 }) })));
+    expect(screen.getByTestId('rally-card').textContent).toContain('You won the Mars Rally');
+    expect(button('Flame')).toBeNull();
+    // Nothing is written over the result.
+    expect(screen.queryByTestId('space-note')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Race again' }));
+    fireEvent.keyDown(window, { code: 'Enter' });
+    expect(made[0].startRally).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Fly on' }));
+    expect(made[0].endRally).toHaveBeenCalledOnce();
   });
 });
