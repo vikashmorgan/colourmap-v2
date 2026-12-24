@@ -161,11 +161,40 @@ export function marsGroundMap(): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/** Past this far from anything standing, the dunes run free (m). */
+const FREE = 350;
+/** The plain in squares this wide, each keeping only the feet that can matter in it. */
+const SQUARE = 256;
+type Feet = [number, number, number][];
+const near = new WeakMap<Feet, Map<number, Feet>>();
+
+/** The feet close enough to a point to level it, from a list sorted into squares once. */
+function feetNear(x: number, z: number, feet: Feet): Feet {
+  let squares = near.get(feet);
+  if (!squares) {
+    squares = new Map();
+    near.set(feet, squares);
+  }
+  const [i, j] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)];
+  const key = i * 100003 + j;
+  let here = squares.get(key);
+  if (!here) {
+    const [cx, cz] = [(i + 0.5) * SQUARE, (j + 0.5) * SQUARE];
+    here = feet.filter(
+      ([fx, fz, r]) =>
+        Math.abs(cx - fx) <= SQUARE / 2 + FREE + r && Math.abs(cz - fz) <= SQUARE / 2 + FREE + r,
+    );
+    squares.set(key, here);
+  }
+  return here;
+}
+
 /** How level the desert is at a point: 1 where something stands (at floor height), 0 out in the
- * dunes. `feet` are the middles of what stands there and how wide each is. */
-export function levelAt(x: number, z: number, feet: [number, number, number][]): number {
-  let gap = 350;
-  for (const [fx, fz, r] of feet) {
+ * dunes. `feet` are the middles of what stands there and how wide each is; the list must not
+ * change between calls. */
+export function levelAt(x: number, z: number, feet: Feet): number {
+  let gap = FREE;
+  for (const [fx, fz, r] of feetNear(x, z, feet)) {
     // Most feet are too far off to matter: skip them before the square root.
     const dx = Math.abs(x - fx);
     const dz = Math.abs(z - fz);
