@@ -1031,6 +1031,36 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
 - Code: rules `lib/art/space-rally.ts`, ground `lib/art/space-rally-land.ts`, pictures
   `components/space/rally*.ts`, screen `components/space/RallyHud.tsx`.
 
+## Round 26: the crystals (built 2026-12-24)
+
+Asked 2026-12-24, after 24 single crystals to pick from: "The warm yellow burst … would be my first …
+in some areas you get those more yellow crystals, in others there's more red crystals … explosions of
+crystals … you get this whole sort of landscape of colors that work with the overall universe and
+that blend in a beautiful way … the dark cubes are amazing … in some parts they even float above the
+sky in Mars … creates entire areas and constructions, but they have to blend in with the environment
+… maybe those deep blue pyramids can be somewhere in the game as well."
+
+Changed 2026-12-24, after seeing them placed: "The copper colour crystal the only one that really
+works. The others look too disconnected … They would only be cool as entire meteorites of one
+crystal. Big".
+
+- **Copper is the only colour that grows on things.** Clear copper bursts stand at the foot of the
+  Mars cliffs and round the crater wall, on the split rock and the drill rock, and on the biggest
+  drifting rocks, tumbling with them. No other colour grows on Mars or on a rock.
+- **Crystal meteorites.** The other colours come only as meteorites that are each one whole crystal,
+  about as big as a station: gold near your start, then red, amber and deep blue further out. Each is
+  a core with steps of the same crystal round it, all pointing one way, and turns slowly about its
+  long axis.
+- **The fallen one.** One amber meteorite struck Mars, far in the west. It stands out of the sand,
+  tilted, with a little copper round it.
+- **They belong to the ground.** On Mars, sand gathers at each foot, broken stones lie round the big
+  bursts, and all of them fade into the dust.
+- Light bends and bounces inside each shard. Far bursts are drawn with fewer shards and a simpler
+  light, so a phone can keep up.
+- The meteorites, the big bursts on Mars and those on the two stations are solid. The small ones, and
+  those on drifting rocks, are not.
+- None stands in a flight lane, a lake, a building or the ground kept for the desert race.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

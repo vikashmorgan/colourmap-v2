@@ -10,6 +10,7 @@ import { dishGeometry, hulkMesh } from '@/components/drive/rebel-world-view';
 import { glowSprite } from '@/components/drive/vehicles';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { bakeStill } from './bake';
+import { marsCrystals } from './crystal-land';
 import { inAir, marsSkyDome, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
@@ -169,7 +170,7 @@ export function marsGate(to: Place): THREE.Group {
 
 export interface MarsWorldView {
   group: THREE.Group;
-  update(t: number): void;
+  update(t: number, camera?: THREE.Camera): void;
 }
 
 /** A landed carrier as a few still pieces, its paint moved into the Mars air. */
@@ -245,12 +246,16 @@ export function marsWorld(): MarsWorldView {
   group.add(city.group);
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   group.add(marsTowns(MARS_GROUND).group);
+  // The copper crystals and the fallen meteorite (lib/art/space-crystals.ts).
+  const crystals = marsCrystals(MARS_GROUND);
+  group.add(crystals.group);
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
   return {
     group,
-    update(t) {
+    update(t, camera) {
       stepAir(t);
+      if (camera) crystals.update(t, camera);
       (devils.userData.tick as (t: number) => void)(t);
       city.update(t);
     },

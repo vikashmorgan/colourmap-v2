@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import type { Vec3 } from '@/lib/art/space';
 import {
   DRILL,
   OUTPOSTS,
@@ -19,6 +20,7 @@ import {
   TOWN,
 } from '@/lib/art/space-outposts';
 import { copperSkin, Forge, halos, type RockLook, rockBody, rockFace, rockSkin } from './copper';
+import { type CrystalField, crystalField, sprout } from './crystal-land';
 import {
   antennaMast,
   bandDome,
@@ -932,8 +934,47 @@ export interface OutpostsView {
   group: THREE.Group;
   /** Shows the chosen stations only, building each the first time it is wanted. */
   choose(choice: OutpostChoice): void;
-  update(t: number): void;
+  update(t: number, camera?: THREE.Camera): void;
 }
+
+/**
+ * The crystals breaking out of the stations' rocks: warm yellow on the split rock, red on the
+ * drill's. Which rock, which side of it, and how big, in the station's own space.
+ */
+const COPPER = ['copper-stone'];
+const GEMS: Partial<
+  Record<OutpostKind, (Parameters<typeof sprout>[3] & { body: number; toward: Vec3 })[]>
+> = {
+  split: [
+    {
+      body: 0,
+      toward: [-0.8, -0.25, -0.75],
+      size: 62,
+      looks: COPPER,
+      seed: 5,
+    },
+    { body: 0, toward: [-0.4, -0.9, 0.35], size: 44, looks: COPPER, seed: 17 },
+    {
+      body: 1,
+      toward: [0.85, 0.05, -0.7],
+      size: 54,
+      looks: COPPER,
+      seed: 29,
+    },
+    { body: 1, toward: [0.3, -0.95, -0.2], size: 40, looks: COPPER, seed: 41 },
+  ],
+  drill: [
+    { body: 0, toward: [0.7, -0.55, 0.6], size: 60, looks: COPPER, seed: 53 },
+    {
+      body: 0,
+      toward: [-0.6, -0.8, 0.1],
+      size: 46,
+      looks: COPPER,
+      seed: 67,
+    },
+    { body: 0, toward: [0.1, -0.6, -0.9], size: 40, looks: COPPER, seed: 79 },
+  ],
+};
 
 /** One station, standing where its plan puts it. */
 function raise(
@@ -941,7 +982,7 @@ function raise(
   metal: THREE.Material,
   stone: THREE.Material,
   time: { value: number },
-): { group: THREE.Group; turn: (t: number) => void } {
+): { group: THREE.Group; gems: CrystalField[]; turn: (t: number) => void } {
   const group = new THREE.Group();
   group.userData.outpost = o.kind;
   const [x, y, z] = outpostAxes(o).map((v) => V(...v));
@@ -953,12 +994,24 @@ function raise(
   const { still, bodies, turning } = BUILD[o.kind]();
   const spills = [...still.spills, ...(turning?.forge.spills ?? [])];
   group.add(still.finish(sun, o.balls, spills, metal));
-  for (const b of bodies) group.add(rockBody(b.look, b.at, sun, o.balls, spills, stone));
+  const gems: CrystalField[] = [];
+  bodies.forEach((b, i) => {
+    const rock = rockBody(b.look, b.at, sun, o.balls, spills, stone);
+    group.add(rock);
+    const grown = (GEMS[o.kind] ?? [])
+      .filter((g) => g.body === i)
+      .flatMap((g) => sprout(rock, b.at, V(...g.toward), g));
+    if (!grown.length) return;
+    const field = crystalField(grown, { sun: SUN_DIR });
+    gems.push(field);
+    group.add(field.group);
+  });
   group.add(halos(spills, time));
   const spin = turning?.forge.finish(sun, [], spills, metal);
   if (spin) group.add(spin);
   return {
     group,
+    gems,
     turn: (t) => {
       if (spin && turning) spin.rotation.y = t * turning.speed;
     },
@@ -985,9 +1038,12 @@ export function outposts(): OutpostsView {
         if (s) s.group.visible = on;
       }
     },
-    update(t) {
+    update(t, camera) {
       time.value = t;
-      for (const s of up.values()) s.turn(t);
+      for (const s of up.values()) {
+        s.turn(t);
+        if (camera && s.group.visible) for (const g of s.gems) g.update(t, camera);
+      }
     },
   };
 }
