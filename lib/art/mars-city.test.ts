@@ -56,6 +56,13 @@ describe('the Mars city plan', () => {
     expect(solids.filter((s) => s.tag === 'pillar').length).toBeGreaterThan(2);
   });
 
+  it('runs every bridge from inside one building to inside another', () => {
+    const inside = (p: Vec3) =>
+      solids.some((s) => s.tag !== 'bridge' && s.tag !== 'pillar' && insideSolid(s, p));
+    for (const b of MARS_BRIDGES)
+      for (const [x, z] of [b.from, b.to]) expect(inside([x, G + b.y, z])).toBe(true);
+  });
+
   it('hangs the sky bridges between towers, high up', () => {
     for (const b of MARS_BRIDGES.slice(1)) {
       expect(b.every).toBe(0);

@@ -11,6 +11,7 @@
  * share one plan. Pure: no three.js.
  */
 
+import { desertTownSolids } from './desert-town';
 import { formationSolids } from './mars-formations';
 import { magmaSolids } from './mars-magma';
 import { oasisSolids } from './mars-oasis';
@@ -227,8 +228,8 @@ export function skywayEnds(w: { a: number; b: number; y: number }): [Vec3, Vec3]
 export const MARS_OUTCROP = { x: 1100, z: -900, hx: 130, hz: 90, h: 190, dome: 48 };
 
 export const MARS_BRIDGES: MarsBridge[] = [
-  // A viaduct from the works out to the towers: fly under it, or over.
-  { from: [1030, 300], to: [1600, 300], y: 150, half: 16, thick: 12, every: 140 },
+  // A viaduct from its own drum at the works (VIADUCT_HEAD) into the Twist: fly under it, or over.
+  { from: [1006, 300], to: [1650, 300], y: 150, half: 16, thick: 12, every: 140 },
   // A sky bridge hung between the Twist and the Setback.
   { from: [1650, 320], to: [1820, 40], y: 330, half: 14, thick: 10, every: 0 },
   // And one between the Setback and the Diagrid, higher still.
@@ -493,7 +494,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
   out.push(...formationSolids(ground));
   out.push(...ringSolids(ground));
-  out.push(...oasisSolids(ground));
+  out.push(...oasisSolids(ground), ...desertTownSolids(ground));
   return out;
 }
 

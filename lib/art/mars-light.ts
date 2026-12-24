@@ -6,6 +6,7 @@
  * Pure: no three.js.
  */
 
+import { CLAY_HOUSES, DESERT_TOWN } from './desert-town';
 import {
   MARS_BLOCKS,
   MARS_BUBBLES,
@@ -35,7 +36,7 @@ export const MARS_LIGHT: Vec3 = unit([0.95, 0.32, -0.2]);
 export const MARS_WIND: [number, number] = [-0.978, 0.206];
 
 /** The square of desert the ground picture covers, and how many samples across and along it. */
-export const MARS_MAP = { x0: -3300, x1: 2900, z0: -3000, z1: 4100, w: 720, h: 824 };
+export const MARS_MAP = { x0: -3300, x1: 3880, z0: -3000, z1: 4100, w: 836, h: 824 };
 
 /** How far a ray from p along unit d enters a solid, or null when it misses. */
 export function rayHits(s: MarsSolid, p: Vec3, d: Vec3): boolean {
@@ -152,6 +153,8 @@ export function marsGroundMap(): Uint8Array<ArrayBuffer> {
   // The streets glow between the blocks.
   for (const b of MARS_BLOCKS)
     pool(b.x, b.z, Math.max(b.hx, b.hz), MARS_STREETS.street * 1.5, 0.75);
+  // The lanes of the desert town, by its lamps.
+  for (const b of CLAY_HOUSES) pool(DESERT_TOWN.x + b.x, DESERT_TOWN.z + b.z, b.hx, 30, 0.34);
   shade = soften(soften(shade, w, h), w, h) as Float32Array<ArrayBuffer>;
   glow = soften(glow, w, h) as Float32Array<ArrayBuffer>;
   const out = new Uint8Array(w * h * 4);

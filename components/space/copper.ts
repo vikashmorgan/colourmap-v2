@@ -28,6 +28,13 @@ export const GOLD: Record<Tone, string> = {
   burnt: '#b0742a',
   iron: '#4a321d',
 };
+/** The same four tones in sun-baked clay: plaster, bare mud brick, dyed cloth and old timber. */
+export const CLAY: Record<Tone, string> = {
+  sand: '#d8b080',
+  copper: '#bd8250',
+  burnt: '#8f4a2c',
+  iron: '#38241a',
+};
 /** One gold for a whole golden dome: shell, ribs, rims and what shows through its gaps. */
 export const ONE_GOLD = '#f2b440';
 /** Gold takes more of the sky than worn copper does. */
@@ -181,6 +188,26 @@ export function copperSkin(metal: keyof typeof WEAR = 'copper'): THREE.MeshStand
     cMetal = clamp(0.74 - 0.45 * sand, 0.1, 0.8);
     cHigh = fine * 0.05 * near;`,
     glow,
+  );
+}
+
+/** Clay plaster, laid on by hand: soft bumps, long rain streaks, damp-dark at the foot. */
+export function claySkin(): THREE.MeshStandardMaterial {
+  return withBake(
+    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.95 }),
+    'clay',
+    `
+    float wide = cFbm(vOwn * 0.035 + 3.0); float mid = cFbm(vOwn * 0.16); float fine = cFbm(vOwn * 0.7 + 5.0);
+    float px = 1.0 - smoothstep(0.3, 1.4, length(fwidth(vOwn)));
+    float run = cNoise(vec3(vOwn.x * 0.5, vOwn.y * 0.035, vOwn.z * 0.5));
+    vec3 base = diffuseColor.rgb * (0.80 + 0.42 * wide);
+    // Plaster gone in places, the browner brick showing; rain has drawn long streaks down it.
+    base = mix(base, base * vec3(0.78, 0.66, 0.56), smoothstep(0.54, 0.68, mid * 0.7 + wide * 0.3));
+    base *= 1.0 - 0.24 * smoothstep(0.5, 0.85, run);
+    base *= mix(1.0, 0.84 + 0.32 * fine, px);
+    diffuseColor.rgb = base;
+    cRough = 0.95; cMetal = 0.0;
+    cHigh = mid * 0.7 + fine * 0.22 * px;`,
   );
 }
 
@@ -780,10 +807,11 @@ export function nearAndFar(
   middle: THREE.Vector3,
   reach: number,
   dress: (m: THREE.Material) => void,
+  tones: Record<Tone, string> = COPPER,
 ): { works: THREE.LOD; spills: Spill[] } {
   const works = new THREE.LOD();
   works.position.copy(middle);
-  const [fine, coarse] = [new Forge(), new Forge(true)];
+  const [fine, coarse] = [new Forge(false, tones), new Forge(true, tones)];
   for (const f of [fine, coarse]) {
     build(f);
     const g = f.finish(sun, shades, fine.spills, metal);

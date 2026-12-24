@@ -496,7 +496,7 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
 - **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
   Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
-  between the pillars, or over), and two sky bridges hung between towers at 330 and 470 m.
+  between the pillars, or over), from a copper drum at the works into the first tower, and two sky bridges hung between towers at 330 and 470 m.
 - **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
   from inside in his amber with a city in silhouette, a lit ring at its foot. Five glass bubbles
   float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
@@ -572,7 +572,8 @@ shade, storm), `components/space/mars-air.ts` (sky and haze), `mars-land.ts`, `m
   domes, the works and the streets spill amber on the ground.
 - **The city, deeper.** Four more giant towers (610 to 960 m) stand behind the first five. City
   blocks (26 to about 170 m) fill a street grid at their feet, solid like the rest, with streets at
-  least 30 m wide to fly down. A far megacity stands on the horizon in the sun's glow, out of reach.
+  least 30 m wide to fly down. A far clay town climbs a hill on the horizon in the sun's glow, out of
+  reach (it was a megacity of dark towers until 2026-12-24).
 - **Walls.** Plates and seams, rust streaks, dust at the foot and on the roofs, and lit amber
   windows that clump by floor. Far off, the fine detail melts into its average so nothing crawls.
 - **Under the glass.** Each dome and bubble holds a real little city: a spire, rings of towers
@@ -890,8 +891,10 @@ these zones to the map so they kind of create a larger map".
 
 - **Where.** In the empty desert past the dome city (x 2400, z 2400, 800 m across each way from its
   middle), so there is a reason to fly out there. The base says a line on the radio as you arrive.
-- **The water.** Almost clear at the sand, then light tropical turquoise over a pale shelf, then blue,
-  and in the middle a **blue hole** 300 m wide with ledged walls going down into deep blue. You see
+- **The water.** Almost clear at the sand, then soft green-blue over a pale shelf, then deeper teal,
+  and in the middle a **blue hole** 300 m wide with ledged walls going down into the dark. Its colours
+  are calm and take the desert's gold light and dust (it was a bright turquoise until 2026-12-24, "too
+  saturated, out of context"). You see
   down into it: it sinks as you fly over. Weed and coral on the shelf, sunlight playing on the sand,
   thin foam at the shore, and the domes and the sky mirrored in it. You skim it as you skim the sand.
 - **Golden domes**, in the stations' own worn metal but gold: one great ribbed dome with a round door
@@ -900,7 +903,27 @@ these zones to the map so they kind of create a larger map".
 - **Palms**: groves leaning over the water, thinner up the sand, moving in the wind and more in a
   storm, with grass and tufts at their feet. You can fly through them and the pier; domes are solid.
 - The pale sand fades into Mars's red, with the same red stone at the waterline.
+- The leaves are a dry olive green, not a bright one, and hold no sand.
 - From far off the palms are drawn plainer.
+
+## Mars: the desert town (built 2026-12-24)
+
+Asked 2026-12-24, of the lake and the dark box towers that stood behind it: "too saturated, out of
+context"; "make it more desert town with an adapted architecture and style".
+
+- **Where.** On the sunward side of the oasis (x 3500, z 1990, wall 345 m from its middle). A street
+  runs from the citadel through the gate toward the lake, with palms along the way.
+- **How it is built.** Sun-baked clay in the game's own sand and copper tones: thick walls that lean in
+  as they climb, flat roofs with low walls round them, rows of beam ends, small deep arched windows.
+  About a hundred houses in five rings, taller toward the middle: plain, stepped, domed, wind
+  towers with open slots at the head, and round granaries. No two stand quite alike.
+- **The citadel** has the one golden dome, between four wind towers. A slim tower with a lamp gallery
+  stands by the gate and is seen from across the lake. The old wall is worn, with two breaches.
+- **The light** is a few warm lamps, lit windows and the market's lanterns under its cloths.
+- Houses, wall, citadel and towers are solid. Palms, cloths and the head of the gate are not, so you
+  can fly in through the gate and up the street.
+- **The far town** on the horizon has the same shapes in the same clay, with very few lights.
+- From far off the town is drawn plainer.
 
 ## Round 23: the rays, the lock and the Shockwave (built 2026-12-24)
 
@@ -996,7 +1019,10 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   in its inner face and domes on top. Domes and towers stand round the sulfur lake; a tower stands on
   a rock in the middle of it, with a lit bridge out to it. The way in from the tunnel is open.
 - **The mesa towns.** Three drums of layered rock, a dome town on each, homes round their upper half,
-  the pulse running up an open seam, and lit bridges from the first to the other two.
+  the pulse running up an open seam, and a long lit arch from each to each of the others. Every arch
+  lands on the rock well in from the edge, on a copper gate with a ramp down into the town, and a
+  strut out of the cliff holds each end up (asked 2026-12-24: bridges "actually connecting all the
+  way across the different mesas").
 - **Copper motherships.** Every big ship in the sky wears the domes' plates, stains and settled sand:
   yours pale copper, the pirates' darker rusty copper, the Orbit ship deep bronze. No grey, no white
   paint; the skull and the Rebel emblem stay cream. So do the pirates' guns and towers, the portals,

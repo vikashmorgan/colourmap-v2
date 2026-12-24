@@ -3,11 +3,13 @@
 /*
  * A place's name over the picture as you ride into it (docs/specs/drive-tracks.md, "Undertown",
  * "The lake behind the start"):
- * big spaced letters that come in slowly, hold, and fade, like the race intro's track name. Shown
+ * big lit letters that come in slowly, hold, and fade, like the race intro's track name. Shown
  * once each time you enter; never flashing (docs/specs/drive-design-language.md).
  */
 
 import { useEffect, useRef, useState } from 'react';
+
+import { lit } from '@/components/drive/lettering';
 
 const ZONES = {
   undertown: { name: 'Undertown', sub: '下町 · the other side of the road', colour: '#c89cff' },
@@ -61,19 +63,9 @@ export default function ZoneTitle({ zone }: { zone: ZoneId | null | undefined })
       }}
     >
       <style>{`
-        @keyframes zt-name { 0% { opacity: 0; letter-spacing: .6em } 25%, 68% { opacity: 1; letter-spacing: .3em } 100% { opacity: 0; letter-spacing: .24em } }
-        @keyframes zt-fade { 0%, 100% { opacity: 0 } 20%, 75% { opacity: 1 } }
-        @media (prefers-reduced-motion: reduce) { [data-testid="zone-title"] { animation-name: zt-fade !important; letter-spacing: .3em } }
+        @keyframes zt-name { 0%, 100% { opacity: 0 } 25%, 68% { opacity: 1 } }
       `}</style>
-      <div
-        style={{
-          fontSize: 'clamp(34px, 7vw, 84px)',
-          textTransform: 'uppercase',
-          textShadow: `0 0 34px ${z.colour}88, 0 2px 12px rgba(0,0,0,0.75)`,
-        }}
-      >
-        {z.name}
-      </div>
+      <div style={lit('clamp(40px, 7vw, 88px)', true)}>{z.name}</div>
       <div style={{ marginTop: 10, fontSize: 14, color: `${z.colour}cc` }}>{z.sub}</div>
     </div>
   );

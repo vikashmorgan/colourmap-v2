@@ -18,6 +18,7 @@
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
+import { lit, unlit } from '@/components/drive/lettering';
 import { GarageScene } from '@/components/garage/scene';
 import {
   BIKE_LIFTS,
@@ -251,7 +252,7 @@ function GarageStage({ design, kind }: { design: Design; kind: VehicleKind }) {
           color: `${quiet}0.9)`,
         }}
       >
-        <div style={{ fontSize: 30, letterSpacing: '0.04em' }}>Garage</div>
+        <div style={lit(32, true)}>Garage</div>
         <div style={{ fontSize: 12, color: `${quiet}0.55)`, marginTop: 2 }}>
           Drag to turn your ride · scroll to look closer
         </div>
@@ -391,7 +392,12 @@ export default function DriveMenu({
           <div
             role="tablist"
             aria-label="Menu categories"
-            style={{ display: 'flex', gap: 18, borderBottom: `1px solid ${quiet}0.08)` }}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 8,
+              borderBottom: `1px solid ${quiet}0.08)`,
+            }}
           >
             {MENU_TABS.map((t) => {
               const on = t.id === tab;
@@ -418,11 +424,8 @@ export default function DriveMenu({
                     padding: '0 0 9px',
                     marginBottom: -1,
                     cursor: 'pointer',
-                    fontFamily: serif,
-                    fontSize: 16,
-                    letterSpacing: '0.02em',
-                    color: `${quiet}${on ? 0.95 : 0.45})`,
-                    transition: 'color 300ms, border-color 300ms',
+                    ...(on ? lit(16) : unlit(16)),
+                    transition: 'color 300ms, text-shadow 300ms, border-color 300ms',
                   }}
                 >
                   {t.name}

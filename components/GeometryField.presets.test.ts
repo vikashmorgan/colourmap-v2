@@ -404,7 +404,7 @@ describe('GeometryField featured presets', () => {
       'Ocean',
       'City',
       'Hyper-speed',
-      'Drive',
+      'Space Race',
       'Riverdust',
       'Experiment',
     ]);

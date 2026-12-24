@@ -111,11 +111,12 @@ function canyon(f: Forge) {
   });
   for (const b of CLIFF_BRIDGES) {
     const x = MARS_CLIFF.x - b.in;
-    f.truss(V(x, b.y, g.z - g.half - 26), V(x, b.y, g.z + g.half + 26), 17, 1.6, 'sand');
-    f.box([13, 1.6, g.half * 2 + 40], [x, b.y + 8, g.z], 'burnt');
+    f.truss(V(x, b.y, g.z - g.half - 56), V(x, b.y, g.z + g.half + 56), 17, 1.6, 'sand');
+    f.box([13, 1.6, g.half * 2 + 108], [x, b.y + 8, g.z], 'burnt');
     for (const s of [-1, 1]) {
-      f.box([0.9, 0.9, g.half * 2 + 30], [x + s * 6.6, b.y + 12, g.z], 'neon');
-      f.box([30, 26, 20], [x, b.y - 16, g.z + s * (g.half + 6)], 'copper', { taper: 0.86 });
+      f.box([0.9, 0.9, g.half * 2 + 104], [x + s * 6.6, b.y + 12, g.z], 'neon');
+      // The foot it rests on goes well into the rock.
+      f.box([30, 26, 48], [x, b.y - 16, g.z + s * (g.half + 36)], 'copper', { taper: 0.86 });
       f.lamp(x, b.y + 6, g.z + s * g.half * 0.5, 80, 1.4, 0);
     }
   }
