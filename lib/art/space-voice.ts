@@ -9,6 +9,7 @@
  * have to navigate around them and you see them in the distance".
  */
 
+import { OASIS } from './mars-oasis';
 import {
   type Battle,
   type BattleEvent,
@@ -26,7 +27,7 @@ import {
 import { NOVA_AT, NOVA_ZONE } from './space-supernova';
 import { SWARM_AT } from './space-swarm';
 
-export type ZoneId = 'belt' | 'nova' | 'gate' | 'lights' | 'dread' | 'home';
+export type ZoneId = 'belt' | 'nova' | 'gate' | 'lights' | 'dread' | 'home' | 'oasis';
 
 /** What the commander says as you enter each zone. */
 export const ZONE_LINES: Record<ZoneId, { who: CrewId; text: string }> = {
@@ -36,6 +37,7 @@ export const ZONE_LINES: Record<ZoneId, { who: CrewId; text: string }> = {
   lights: { who: 'base', text: 'The lights are close. Keep your guns cold.' },
   dread: { who: 'commander', text: 'You are under the dreadnought. Its guns cover every angle.' },
   home: { who: 'base', text: 'Welcome home. The carrier crew can patch you up.' },
+  oasis: { who: 'base', text: 'You found the oasis. Fly low over the blue hole, it goes deep.' },
 };
 
 /** A zone speaks at most once in this many seconds. */
@@ -93,7 +95,8 @@ export function newVoice(): Voice {
 
 /** Which zone you are in, if any (the first that matches, nearest first in this order). */
 export function zoneAt(b: Battle, p: Vec3): ZoneId | null {
-  if (b.place === 'mars') return null;
+  if (b.place === 'mars')
+    return Math.hypot(p[0] - OASIS.x, p[2] - OASIS.z) < OASIS.r ? 'oasis' : null;
   if (hullDistance(b.motherships[0], p) < 160 || dist(p, REPAIR_AT) < 200) return 'home';
   if (b.motherships[1].hp > 0 && hullDistance(b.motherships[1], p) < 260) return 'dread';
   if (dist(p, NOVA_AT) < NOVA_ZONE + 60) return 'nova';

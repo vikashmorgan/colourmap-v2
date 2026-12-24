@@ -82,6 +82,7 @@ import {
   pickMove,
 } from './space-dogfight';
 import { clearOfOutposts, type OutpostChoice, outpostSolids } from './space-outposts';
+import { campSolids, rallyFloor, rallySolids } from './space-rally-land';
 import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
 export type { BoltLook, ModId, WeaponId };
@@ -265,7 +266,11 @@ export type BattleEvent =
   /** Your squadron took off (how many). */
   | { type: 'wing'; count: number }
   /** An explosion in the war round you: a flak burst, or a far one (lib/art/space-voice.ts). */
-  | { type: 'blast'; pos: Vec3; size: number; far: boolean };
+  | { type: 'blast'; pos: Vec3; size: number; far: boolean }
+  /** Something in the Mars Rally (lib/art/space-rally.ts), with a line to show or none. */
+  | { type: 'rally'; what: RallyNews; text: string | null };
+
+export type RallyNews = 'count' | 'go' | 'gate' | 'lap' | 'finish' | 'lost' | 'land' | 'splash';
 
 /** Where the fight is: out in space, or low over the Mars desert (asked 2026-12-20: "a portal to
  * Mars and another space fight above Mars landscape … with those satellite fields on Mars"). */
@@ -987,7 +992,10 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     place: s.place,
     gate: s.place === 'mars' ? GATE_MARS : GATE_SPACE,
     dishes: s.place === 'mars' ? marsDishSolids() : [],
-    city: s.place === 'mars' ? marsCitySolids(MARS_GROUND) : [],
+    city:
+      s.place === 'mars'
+        ? [...marsCitySolids(MARS_GROUND), ...rallySolids(MARS_GROUND), ...campSolids(MARS_GROUND)]
+        : [],
     mods: { ...DEFAULT_MODS, ...s.mods },
     jam: 0,
     echoes: [],
@@ -1269,8 +1277,11 @@ export function onTail(b: Battle, c: Craft): boolean {
 }
 
 /** Keeps a craft above the Mars floor; your hard dive into it is a crash that costs hull. */
+/** The top of the sand under a point: the flat desert, or the rally's higher plain. */
+export const marsFloor = (p: Vec3) => MARS_GROUND + rallyFloor(p[0], p[2]);
+
 function groundCheck(b: Battle, c: Craft) {
-  const floor = MARS_GROUND + GROUND_CLEAR;
+  const floor = marsFloor(c.pos) + GROUND_CLEAR;
   if (c.pos[1] >= floor) return;
   const hard = c.pitch < -0.25;
   c.pos = [c.pos[0], floor, c.pos[2]];
@@ -1561,7 +1572,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
         }
       }
     }
-    if (!spent && bolt.pos[1] < MARS_GROUND && b.place === 'mars') spent = true;
+    if (!spent && b.place === 'mars' && bolt.pos[1] < marsFloor(bolt.pos)) spent = true;
     if (!spent) {
       for (const r of solids) {
         if (dist(bolt.pos, r.pos) < r.r) {
@@ -1880,7 +1891,7 @@ function fall(b: Battle, c: Craft, dt: number) {
   c.pitch = Math.max(-MAX_PITCH, c.pitch - 0.45 * dt);
   c.speed *= 1 - (1 - WRECK_SLOW) * Math.min(1, dt / WRECK_TIME) * 2;
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
-  if (b.place === 'mars') c.pos[1] = Math.max(c.pos[1], MARS_GROUND + 2);
+  if (b.place === 'mars') c.pos[1] = Math.max(c.pos[1], marsFloor(c.pos) + 2);
   if (c.wreck === 0) b.events.push({ type: 'boom', pos: [...c.pos], big: false, kind: c.kind });
 }
 
@@ -2100,6 +2111,7 @@ export const GATE_NAMES: Record<MarsGateKind, string> = {
 };
 
 export function eventNote(e: BattleEvent): string | null {
+  if (e.type === 'rally') return e.text;
   if (e.type === 'warp') return 'Through the portal';
   if (e.type === 'drive') return e.on ? 'Travel drive' : null;
   if (e.type === 'trench') return e.on ? 'In the trench' : null;

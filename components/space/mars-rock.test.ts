@@ -30,6 +30,14 @@ describe('the stone of Mars', () => {
     expect(marsRock(0x96522c).color.getHex()).toBe(0x96522c);
   });
 
+  it('grows no moss on basalt', () => {
+    // Basalt is a y above 0 in the uv, away from the cliffs, whose x is below -1.
+    const want = shaderOf(marsRock())
+      .split('\n')
+      .find((l) => l.includes('grow = moss('));
+    expect(want).toContain('(1.0 - step(-1.0, vPlate.x) * step(0.01, vPlate.y))');
+  });
+
   it('strews broken boulders in the dips, none above the flying floor', () => {
     const g = boulders();
     const all = g.children as THREE.InstancedMesh[];

@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three';
-import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
+import { fireMaterial, glowSprite, HULL_MATERIAL } from '@/components/drive/vehicles';
 import { AMBER, amberField, RING_RED, ringLight } from '@/components/space/amber';
 import { type Fire, fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF, type Side } from '@/lib/art/space';
@@ -183,7 +183,12 @@ interface Kit {
 
 function kit(side: Side, env: THREE.Texture | null, colour: number): Kit {
   return {
-    hull: hullSkin(colour, { env, plate: side === 'ember' ? 34 : 60 }),
+    hull: hullSkin(colour, {
+      name: HULL_MATERIAL,
+      env,
+      plate: side === 'ember' ? 34 : 60,
+      chrome: side === 'ember' ? 1 : 0.5,
+    }),
     dark: hullSkin(HULL.umber, { env, plate: 24, glow: 0.02 }),
     rust: hullSkin(HULL.rust, { env, plate: 22 }),
     lamp: new THREE.MeshBasicMaterial({
@@ -1046,7 +1051,7 @@ function haloCarrier(env: THREE.Texture | null): CapitalView {
   // The palest of the coppers, blown with sand.
   const k = {
     ...kit('ember', env, HULL.sand),
-    hull: hullSkin(HULL.sand, { env }),
+    hull: hullSkin(HULL.sand, { name: HULL_MATERIAL, env, chrome: 1 }),
   };
   const red = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ff3020').multiplyScalar(1.8),
@@ -1259,7 +1264,7 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
   const H = HULL_HALF;
   const k = {
     ...kit('ember', env, HULL.sand),
-    hull: hullSkin(HULL.copper, { env, plate: 34, glow: 0.08 }),
+    hull: hullSkin(HULL.copper, { name: HULL_MATERIAL, env, plate: 34, glow: 0.08, chrome: 1 }),
     seam: hullSkin(HULL.umber, { env, plate: 18, glow: 0.02 }),
   };
   const fire = fireById(SIDE_FIRE.ember);
@@ -1584,8 +1589,8 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
   const k = {
     ...kit('ember', env, HULL.sand),
     // Deep dark metal (his play-test, 2026-12-21: "a more deep dark metallic colour"), and warm.
-    hull: hullSkin(ORBIT_METAL.hull, { env, plate: 34 }),
-    panel: hullSkin(ORBIT_METAL.panel, { env, plate: 20 }),
+    hull: hullSkin(ORBIT_METAL.hull, { name: HULL_MATERIAL, env, plate: 34, chrome: 1 }),
+    panel: hullSkin(ORBIT_METAL.panel, { name: HULL_MATERIAL, env, plate: 20, chrome: 1 }),
   };
   const neon = new THREE.MeshBasicMaterial({
     color: new THREE.Color(RING_RED.body).multiplyScalar(1.8),

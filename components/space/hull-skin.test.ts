@@ -36,6 +36,21 @@ describe('the copper hulls', () => {
     expect(shader.vertexShader).toContain('hOwn = position');
   });
 
+  it('polish into a warm sand chrome, never a grey mirror', () => {
+    const plain = hullSkin(HULL.sand);
+    const chrome = hullSkin(HULL.sand, { chrome: 1 });
+    expect(chrome.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '#include <color_fragment>' };
+    chrome.onBeforeCompile(shader as never, undefined as never);
+    const [r, g, b] = (
+      shader.fragmentShader.match(/vec3\(1\.0\), vec3\(([^)]+)\), 1\.00/)?.[1] ?? ''
+    )
+      .split(',')
+      .map(Number);
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+  });
+
   it('dress every big ship, so no grey metal is left on any of them', () => {
     const ships = [
       ...(['ring', 'orbit', 'wing', 'ark', 'halo'] as const).map((id) => carrier(id, null).group),
