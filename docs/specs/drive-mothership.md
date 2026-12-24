@@ -71,6 +71,8 @@ platform, the way out to space (a look for now). It starts
 dark; **Light it up** at the switch and red neon rings, the sphere's red glow and the windows all
 come up at once.
 
+From the ball room, "Draw your light blade" opens the light blade fight (`drive-blade.md`).
+
 ### The Rebels
 
 - **Nomad**: hooded, brown cloak, glossy black helmet, a lance with a crackling red spade held
