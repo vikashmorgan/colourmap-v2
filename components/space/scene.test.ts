@@ -42,6 +42,7 @@ import {
   REPAIR_AT,
   SQUAD,
 } from '@/lib/art/space';
+import { WAVE_KILLS } from '@/lib/art/space-arms';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { TUNNEL_TIME, tunnelFade } from './mars-props';
@@ -190,6 +191,46 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('holds the Shock ray on the pirate it struck, and names it on the lock', () => {
+    const { scene, marks } = make();
+    const b = scene.battle;
+    const you = playerOf(b);
+    const p = b.crafts.find((c) => c.kind === 'gunship');
+    if (!p) throw new Error('no gunship');
+    p.pos = [you.pos[0], you.pos[1], you.pos[2] + 700];
+    you.yaw = 0;
+    you.pitch = 0;
+    b.lock = p.id;
+    scene.setMod('stasis', 'shock');
+    expect(b.mods.stasis).toBe('shock');
+    you.cool = 0;
+    scene.pad = { ...IDLE_PAD, fire: true };
+    scene.frame(1 / 30);
+    expect(marks.at(-1)).toMatchObject({ id: p.id, stun: 'shock' });
+    scene.dispose();
+  });
+
+  it('sets off your Shockwave only when charged and close, and reports its charge', () => {
+    const { scene, statuses } = make();
+    const b = scene.battle;
+    const you = playerOf(b);
+    expect(scene.shockwave()).toBe(false);
+    b.charge = WAVE_KILLS;
+    const p = b.crafts.find((c) => c.kind === 'gunship');
+    if (!p) throw new Error('no gunship');
+    p.pos = [you.pos[0] + 50, you.pos[1], you.pos[2]];
+    run(scene, 0.2);
+    expect(statuses.at(-1)?.charge).toBe(1);
+    expect(statuses.at(-1)?.inWave).toBeGreaterThan(0);
+    expect(scene.shockwave()).toBe(true);
+    scene.frame(1 / 30);
+    expect(p.alive).toBe(false);
+    expect(scene.beams.waveAge).toBeLessThan(0.1);
+    run(scene, 0.2);
+    expect(statuses.at(-1)?.charge).toBe(0);
+    scene.dispose();
+  });
+
   it('rolls your ship a full turn, switches guns and reports both', () => {
     const { scene, statuses } = make();
     expect(scene.roll(1)).toBe(true);
@@ -199,13 +240,12 @@ describe('the space scene', () => {
       scene as unknown as { views: Map<number, { group: { rotation: { z: number } } }> }
     ).views;
     expect(Math.abs(view.get(playerOf(scene.battle).id)?.group.rotation.z ?? 0)).toBeGreaterThan(1);
-    expect(scene.nextWeapon()).toBe('missiles');
-    expect(statuses.at(-1)?.weapon).toBe('missiles');
+    expect(scene.nextWeapon()).toBe('rays');
+    expect(statuses.at(-1)?.weapon).toBe('rays');
     scene.pad = { ...IDLE_PAD, fire: true };
     playerOf(scene.battle).cool = 0;
     run(scene, 0.2);
-    const missiles = (scene as unknown as { missiles: { count: number } }).missiles;
-    expect(missiles.count).toBeGreaterThan(0);
+    expect(scene.beams.echo.mesh.visible).toBe(true);
     scene.dispose();
   });
 

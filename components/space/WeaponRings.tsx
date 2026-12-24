@@ -1,51 +1,78 @@
 'use client';
 
 /**
- * Your three guns as warm glowing rings (his picture, 2026-12-21: the "low kick, mid snare,
- * hi-hats … those 3 rings … for the types of laser that you use"): each gun a dark ring with a
- * glow inside; the gun in hand burns bright, the others smoulder. Tap one to take it; tap the one
- * in hand to change its choice (asked 2026-12-21: "different types of attacks for each, and you can
- * choose that"). A pattern to reuse for menus elsewhere (Sky Maps).
+ * Your attacks, all of them in sight (his picture, 2026-12-21: "those 3 rings … for the types of
+ * laser that you use"; and 2026-12-24: "right now I just have 3 attacks … I don't know how I move to
+ * the other ones"). Three warm glowing rings are the guns, each with its name; over them, by name,
+ * the three attacks of the gun in hand. One tap takes a gun, one tap takes an attack: nothing hides
+ * behind a second tap. A pattern to reuse for menus elsewhere (Sky Maps).
  */
 
 import { type ModId, WEAPONS, type WeaponId } from '@/lib/art/space';
-import { DEFAULT_MODS, modName } from '@/lib/art/space-arms';
+import { DEFAULT_MODS, MODS, modName } from '@/lib/art/space-arms';
 
 export interface WeaponRingsProps {
   weapon: WeaponId;
-  /** The choice inside each gun, shown under its name. */
+  /** The attack chosen inside each gun. */
   mods?: Record<WeaponId, ModId>;
   onPick(id: WeaponId): void;
-  /** Tapping the gun in hand: its next choice. */
-  onMod?(): void;
+  /** Takes one of the attacks of the gun in hand. */
+  onMod(id: ModId): void;
   /** Ring width in pixels. */
   size?: number;
-  /** Rings only, with just the gun in hand named under them (the calm phone screen). */
-  compact?: boolean;
 }
+
+const INK = '#F5ECDC';
+const columns = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(3, 76px)',
+  gap: 4,
+  border: 'none',
+  margin: 0,
+  padding: 0,
+  minWidth: 0,
+} as const;
+const shade = '0 1px 3px rgba(11,9,7,0.9)';
 
 export function WeaponRings({
   weapon,
   mods = DEFAULT_MODS,
   onPick,
   onMod,
-  size = 44,
-  compact = false,
+  size = 38,
 }: WeaponRingsProps) {
-  const active = WEAPONS.find((w) => w.id === weapon);
+  const gun = WEAPONS.find((w) => w.id === weapon) ?? WEAPONS[0];
   return (
-    <fieldset
-      aria-label="Guns"
-      style={{
-        display: compact ? 'grid' : 'flex',
-        justifyItems: 'center',
-        gap: compact ? 4 : 12,
-        border: 'none',
-        margin: 0,
-        padding: 0,
-      }}
-    >
-      <div style={{ display: 'flex', gap: compact ? 10 : 12 }}>
+    <div style={{ display: 'grid', gap: 6 }}>
+      <fieldset aria-label={`${gun.name}: attacks`} style={columns}>
+        {MODS[weapon].map((m) => {
+          const on = m.id === mods[weapon];
+          return (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onMod(m.id)}
+              style={{
+                height: 36,
+                padding: 0,
+                borderRadius: 999,
+                border: `1px solid ${on ? '#ffc890' : 'rgba(245,236,220,0.35)'}`,
+                background: on ? '#ffb878' : 'rgba(28,20,14,0.6)',
+                color: on ? '#5C3018' : INK,
+                font: 'inherit',
+                fontSize: 14,
+                fontWeight: on ? 700 : 400,
+                cursor: 'pointer',
+                touchAction: 'none',
+              }}
+            >
+              {m.name}
+            </button>
+          );
+        })}
+      </fieldset>
+      <fieldset aria-label="Guns" style={columns}>
         {WEAPONS.map((w) => {
           const on = w.id === weapon;
           return (
@@ -54,8 +81,7 @@ export function WeaponRings({
               type="button"
               aria-pressed={on}
               aria-label={`${w.name}: ${modName(mods[w.id])}`}
-              title={on ? 'Tap again to change' : undefined}
-              onClick={() => (on && onMod ? onMod() : onPick(w.id))}
+              onClick={() => onPick(w.id)}
               style={{
                 display: 'grid',
                 justifyItems: 'center',
@@ -64,8 +90,9 @@ export function WeaponRings({
                 border: 'none',
                 padding: 0,
                 cursor: 'pointer',
-                color: '#F5ECDC',
+                color: INK,
                 font: 'inherit',
+                touchAction: 'none',
               }}
             >
               <span
@@ -81,28 +108,13 @@ export function WeaponRings({
                   transition: 'box-shadow 200ms ease, background 200ms ease',
                 }}
               />
-              {!compact && (
-                <>
-                  <span style={{ fontSize: 12, letterSpacing: 2, fontWeight: on ? 700 : 400 }}>
-                    {w.name.toUpperCase()}
-                  </span>
-                  <span style={{ fontSize: 12, letterSpacing: 1, opacity: 0.6, marginTop: -4 }}>
-                    {modName(mods[w.id])}
-                  </span>
-                </>
-              )}
+              <span style={{ fontSize: 14, fontWeight: on ? 700 : 400, textShadow: shade }}>
+                {w.name}
+              </span>
             </button>
           );
         })}
-      </div>
-      {compact && active && (
-        <span
-          data-testid="gun-name"
-          style={{ fontSize: 12, letterSpacing: 2, color: '#F5ECDC', opacity: 0.8 }}
-        >
-          {active.name.toUpperCase()} · {modName(mods[active.id])}
-        </span>
-      )}
-    </fieldset>
+      </fieldset>
+    </div>
   );
 }

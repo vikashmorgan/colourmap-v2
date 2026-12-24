@@ -380,12 +380,11 @@ the X-Wing's moving wings and the cockpit from the reflection.
   for 1.6 s, trailing fire and smoke along its last heading, dropping a little, then explodes. You
   too: when you are down a line shows in large thin caps, one of: WRECKED · TORN APART · SCRAP METAL
   · SPUN OUT · THAT ONE HURT · GROUNDED FOR GOOD.
-- **Three gun schools, each with three choices** (tap the gun's ring when it is already in hand,
-  or **X**, to change its choice; your choices are kept on this device):
+- **Three gun schools, each with three choices** (all by name on screen since round 23, one tap
+  each, or **X**; your choices are kept on this device):
   - **Lasers** (orange-yellow): *Rapid* (as before), *Twin* (two heavier bolts side by side,
     slower) or *Spread* (the old scatter fan).
-  - **Missiles** (gold): *Seeker* (as before), *Cluster* (three smaller seekers fanned out) or
-    *Heavy* (one slow torpedo that hits 90 and bursts over 30 m).
+  - **Rays**: *Echo*, *Lance* or *Nova* (they took the missiles' place in round 23, below).
   - **Stasis** (pale amber, takes Scatter's place): a slow pulse that hits for 6 and: *Freeze*
     locks the target in a pale crystal shell, it drifts straight for 3 s and cannot shoot;
     *Shock* wraps it in violet-white lightning for 2 s, it tumbles on, burns 8 a second and cannot
@@ -868,6 +867,36 @@ warm orange lights", "how they cluster to combine", "on meteorites or … on som
 - **Flat domes**: all of it as one settlement on an asteroid of its own.
 - **Dome ship**: a copper hull with three flat domes on its back and one below. It holds its place.
 - Same metal, light, solidity, drawing limits and design-space entry as the copper stations above.
+
+## Round 23: the rays, the lock and the Shockwave (built 2026-12-24)
+
+Asked 2026-12-24: "right now I just have 3 attacks, and the missiles in the middle is not cool … I
+don't know how I move to the other ones"; "maybe for the missiles we can use it with other attacks …
+I think we had ideas designed"; of the electric one, "it feels like I'm shooting into the unknown,
+but I love how it looks"; and "when you shoot a few pirates, then you have a special attack … you go
+in the middle of pirates and do like an explosion … it shocks all the people around, or it destroys
+all the ships around … you have to get close to them".
+
+- **Every attack in sight.** The three guns are rings with their names under them. Over them, always,
+  are the three attacks of the gun in hand, by name. One tap takes a gun, one tap takes an attack.
+  Nothing hides behind a second tap on the same ring.
+- **Rays in place of the missiles**, from the looks designed on 2026-12-22:
+  - *Echo*: a liquid ray, violet at its heart, then pale blue, cream and orange, that flows as one
+    for as long as you hold Fire, with a dense round bloom of light where it lands (45 a second).
+  - *Lance*: one gold strike with soft rings only at the gun; it goes on through every fighter in its
+    line (60, every 1.4 s).
+  - *Nova*: a ball of light that flies to your lock and bursts over 60 m (90 at its heart, every 2 s).
+- **What the diamond holds is what you hit.** Rays go to your lock as far as the lock reaches (900 m),
+  Freeze and Chain pulses curve to it, and the Shock ray (its look unchanged) always strikes it; it
+  used to stop at 420 m. The Shock ray holds on to the pirate while you both move. With no pirate to
+  strike it only sputters at your nose.
+- **You see it take hold**: the diamond turns pale violet and says Shocked or Frozen while it lasts.
+- **The Shockwave**: four pirates down fill it (the pill over Fire fills, and a note says it is
+  ready). It says "Get close" until a pirate is within 240 m, then how many are. A tap (or **F**)
+  sets it off round your ship: the camera is thrown back, a wall of liquid light races out,
+  fighters within 110 m are destroyed and the others in reach are shocked. Alien drones in reach fall
+  too. It cannot be wasted on empty space, and its own kills do not fill the next one. It does not
+  hurt motherships, guns or towers.
 
 ## Round 25: the planet (built 2026-12-24)
 

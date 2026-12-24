@@ -56,6 +56,8 @@ const GOLD = '#C4A060';
 /** The aim's light red: the reticle and its marks run from RED to this (asked 2026-12-21: "all in
  * red or light dégradé"). */
 const LIGHT_RED = '#ff9a80';
+/** The lock while your stasis holds the pirate in it: the pale violet of the lightning. */
+const STRUCK = '#e0d4ff';
 /** The shield bar's pale amber (the shell round your ship is the same amber). */
 const SHIELD_TONE = '#f6c978';
 /** Within this many metres of a mission target the ship's reticle closes round it. */
@@ -98,6 +100,8 @@ const START: SpaceStatus = {
   wing: 0,
   wingCool: 0,
   speed: 0,
+  charge: 0,
+  inWave: 0,
 };
 
 /** Where your gun choices are kept on this device. */
@@ -214,11 +218,12 @@ export default function SpaceFlight() {
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [status, setStatus] = useState<SpaceStatus>(START);
-  const [mark, setMark] = useState<Pick<LockMark, 'name' | 'range' | 'hull' | 'id'>>({
+  const [mark, setMark] = useState<Pick<LockMark, 'name' | 'range' | 'hull' | 'id' | 'stun'>>({
     name: '',
     range: 0,
     hull: 1,
     id: -1,
+    stun: null,
   });
   const [touch, setTouch] = useState(false);
   /** Times you have been wrecked (each picks the next wreck line). */
@@ -342,6 +347,7 @@ export default function SpaceFlight() {
     let lastName = '';
     let lastRange = -1;
     let lastId = -1;
+    let lastStun: LockMark['stun'] = null;
     scene.onMark = (m) => {
       const el = markRef.current;
       if (el) {
@@ -353,11 +359,15 @@ export default function SpaceFlight() {
       }
       // Re-render the label only when what it says changes.
       const range = Math.round(m.range / 10) * 10;
-      if (m.visible && (m.name !== lastName || range !== lastRange || m.id !== lastId)) {
+      if (
+        m.visible &&
+        (m.name !== lastName || range !== lastRange || m.id !== lastId || m.stun !== lastStun)
+      ) {
         lastName = m.name;
         lastRange = range;
         lastId = m.id;
-        setMark({ name: m.name, range, hull: m.hull, id: m.id });
+        lastStun = m.stun;
+        setMark({ name: m.name, range, hull: m.hull, id: m.id, stun: m.stun });
       }
     };
     const onResize = () => scene.resize(canvas.clientWidth, canvas.clientHeight);
@@ -429,6 +439,10 @@ export default function SpaceFlight() {
       if (e.code === 'KeyX') {
         s.nextMod();
         saveMods(s.battle.mods);
+        return;
+      }
+      if (e.code === 'KeyF') {
+        s.shockwave();
         return;
       }
       if (e.code === 'KeyV') {
@@ -683,9 +697,12 @@ export default function SpaceFlight() {
               top: -18,
               width: 36,
               height: 36,
-              border: `2px solid ${RED}`,
+              // The diamond itself lights up while your stasis holds what is in it.
+              border: `2px solid ${mark.stun ? STRUCK : RED}`,
               transform: 'rotate(45deg)',
-              boxShadow: `0 0 8px ${RED}, inset 0 0 10px ${LIGHT_RED}66`,
+              boxShadow: mark.stun
+                ? `0 0 18px ${STRUCK}, inset 0 0 14px ${STRUCK}`
+                : `0 0 8px ${RED}, inset 0 0 10px ${LIGHT_RED}66`,
             }}
           />
           <div
@@ -700,6 +717,11 @@ export default function SpaceFlight() {
             }}
           >
             <div style={{ fontSize: 12, letterSpacing: 2, color: LIGHT_RED }}>{mark.name}</div>
+            {mark.stun && (
+              <div data-testid="lock-stun" style={{ fontSize: 14, fontWeight: 700, color: STRUCK }}>
+                {mark.stun === 'shock' ? 'Shocked' : 'Frozen'}
+              </div>
+            )}
           </div>
           <div style={{ position: 'absolute', left: -40, width: 80, top: 30, textAlign: 'center' }}>
             <div
@@ -953,7 +975,7 @@ export default function SpaceFlight() {
           >
             Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive)
             · L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X
-            its choice · C squadron · V view · E design
+            its attack · F Shockwave · C squadron · V view · E design
           </p>
         )}
 
@@ -971,15 +993,13 @@ export default function SpaceFlight() {
               }}
             >
               <WeaponRings
-                compact
-                size={44}
                 weapon={status.weapon}
                 mods={status.mods}
                 onPick={(id) => sceneRef.current?.setWeapon(id)}
-                onMod={() => {
+                onMod={(mod) => {
                   const s = sceneRef.current;
                   if (!s) return;
-                  s.nextMod();
+                  s.setMod(status.weapon, mod);
                   saveMods(s.battle.mods);
                 }}
               />
@@ -1000,20 +1020,27 @@ export default function SpaceFlight() {
                     Boost
                   </button>
                 </div>
-                <button
-                  type="button"
-                  {...holdProps('fire')}
-                  style={{
-                    ...pill,
-                    width: 104,
-                    height: 104,
-                    fontSize: 18,
-                    borderColor: 'rgba(224,68,42,0.7)',
-                    background: 'rgba(90,30,16,0.55)',
-                  }}
-                >
-                  Fire
-                </button>
+                <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
+                  <WaveButton
+                    charge={status.charge}
+                    near={status.inWave}
+                    onPress={() => sceneRef.current?.shockwave()}
+                  />
+                  <button
+                    type="button"
+                    {...holdProps('fire')}
+                    style={{
+                      ...pill,
+                      width: 104,
+                      height: 104,
+                      fontSize: 18,
+                      borderColor: 'rgba(224,68,42,0.7)',
+                      background: 'rgba(90,30,16,0.55)',
+                    }}
+                  >
+                    Fire
+                  </button>
+                </div>
               </div>
             </div>
           </>
@@ -1062,6 +1089,54 @@ export default function SpaceFlight() {
         <DesignBar cat={cat} design={design} onMove={designMove} onDone={() => openDesign(false)} />
       )}
     </main>
+  );
+}
+
+/**
+ * The Shockwave, your special attack, over Fire. It fills as you shoot pirates down; full, it says
+ * to get in close, then how many it would reach, and burns bright once it would strike.
+ */
+function WaveButton({
+  charge,
+  near,
+  onPress,
+}: {
+  charge: number;
+  near: number;
+  onPress: () => void;
+}) {
+  const ready = charge >= 1;
+  const go = ready && near > 0;
+  const full = `${Math.round(charge * 100)}%`;
+  return (
+    <button
+      type="button"
+      data-testid="wave"
+      disabled={!go}
+      onClick={onPress}
+      style={{
+        width: 112,
+        height: 52,
+        padding: 0,
+        borderRadius: 999,
+        border: `1px solid ${ready ? STRUCK : `${ink}0.35)`}`,
+        background: go
+          ? STRUCK
+          : `linear-gradient(90deg, rgba(150,120,230,0.6) ${full}, rgba(28,20,14,0.6) ${full})`,
+        boxShadow: go ? `0 0 20px ${STRUCK}` : 'none',
+        color: go ? '#5C3018' : `${ink}0.92)`,
+        fontFamily: serif,
+        fontSize: 14,
+        lineHeight: 1.2,
+        cursor: go ? 'pointer' : 'default',
+        touchAction: 'none',
+      }}
+    >
+      <span style={{ display: 'block', fontWeight: ready ? 700 : 400 }}>Shockwave</span>
+      {ready && (
+        <span style={{ display: 'block', fontSize: 13 }}>{go ? `${near} near` : 'Get close'}</span>
+      )}
+    </button>
   );
 }
 
