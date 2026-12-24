@@ -15,6 +15,7 @@ import {
   type MarsSolid,
   marsCitySolids,
 } from './mars-city';
+import { riftFeet } from './pulse-works';
 import type { Vec3 } from './space';
 
 const unit = (v: Vec3): Vec3 => {
@@ -174,7 +175,7 @@ export function levelAt(x: number, z: number, feet: [number, number, number][]):
 
 /** The feet of the whole city, for levelling the sand under it. */
 export function cityFeet(): [number, number, number][] {
-  return marsCitySolids(0)
+  const solid = marsCitySolids(0)
     .filter((s) => s.tag !== 'bubble')
     .map((s) => {
       const f = footprint(s);
@@ -184,6 +185,7 @@ export function cityFeet(): [number, number, number][] {
         number,
       ];
     });
+  return [...solid, ...riftFeet()];
 }
 
 /** A storm comes every STORM_EVERY seconds and takes STORM_LAST to pass. */

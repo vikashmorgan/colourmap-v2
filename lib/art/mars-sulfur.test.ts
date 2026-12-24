@@ -6,7 +6,10 @@ import { MARS_GROUND, marsDishSpots } from './space';
 describe('the sulfur lakes', () => {
   it('lie in five zones of their own, on open ground', () => {
     expect(new Set(SULFUR.map((f) => f.id)).size).toBe(5);
-    const solids = marsCitySolids(MARS_GROUND).filter((s) => !s.tag.startsWith('crater'));
+    // Bar the crater's own town, and the pump stations and pipes that draw from three of them.
+    const solids = marsCitySolids(MARS_GROUND).filter(
+      (s) => !s.tag.startsWith('crater') && s.tag !== 'intake' && s.tag !== 'pipeline',
+    );
     SULFUR.forEach((f, i) => {
       for (const g of SULFUR.slice(i + 1))
         expect(Math.hypot(f.x - g.x, f.z - g.z)).toBeGreaterThan(f.r + g.r + 300);

@@ -13,6 +13,7 @@
 
 import { MARS_SHIPS, marsShipSolids } from './mars-ships';
 import { marsTownSolids } from './mars-towns';
+import { worksSolid } from './pulse-works';
 import type { Vec3 } from './space';
 
 /** A solid you cannot fly through: a box, a standing column, or a ball. */
@@ -33,15 +34,15 @@ export interface MarsTower {
   h: number;
 }
 
-/** A factory hall from the City app (sawtooth roof, foundry, assembly line, kilns). */
-export type MarsHallKind = 'sawtooth' | 'foundry' | 'assembly' | 'kilns';
+/** A hall of the pulse factory: a copper vault, or the pump house. */
+export type MarsHallKind = 'vault' | 'pumps';
 export interface MarsHall {
   kind: MarsHallKind;
   min: Vec3;
   max: Vec3;
 }
 
-/** A gate in the works: two halls and a roof deck over a gap you fly through. */
+/** The gate in the works: two legs and a deck, the reactor on it, over a gap you fly through. */
 export interface MarsArch {
   /** The gap's middle on the floor; you fly through it along x. */
   x: number;
@@ -159,12 +160,11 @@ export interface MarsBubble {
 export const MARS_ARCH: MarsArch = { x: 950, z: 0, half: 45, high: 120, depth: 140, deck: 34 };
 
 export const MARS_HALLS: MarsHall[] = [
-  // The arch's two halls, a sawtooth works and a foundry.
-  { kind: 'sawtooth', min: [880, 0, -230], max: [1020, 150, -45] },
-  { kind: 'foundry', min: [880, 0, 45], max: [1020, 150, 230] },
-  // A long assembly hall and a kiln works beyond them.
-  { kind: 'assembly', min: [1080, 0, -520], max: [1420, 90, -420] },
-  { kind: 'kilns', min: [700, 0, -470], max: [820, 70, -330] },
+  // The great vault beside the gate, and a long one beyond it.
+  { kind: 'vault', min: [876, 0, -236], max: [1024, 134, -82] },
+  { kind: 'vault', min: [1080, 0, -520], max: [1420, 90, -420] },
+  // The pump house: three pumps whose pistons rise and fall.
+  { kind: 'pumps', min: [700, 0, -470], max: [820, 70, -330] },
 ];
 
 export const MARS_COOLERS: MarsCooler[] = [
@@ -483,6 +483,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
     tag: 'outcrop-dome',
   });
   out.push(...marsTownSolids(ground));
+  out.push(...worksSolid(ground, MARS_ARCH));
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
   return out;
 }
