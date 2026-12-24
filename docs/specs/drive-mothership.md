@@ -21,8 +21,8 @@ orange neon with symmetric banners carrying the Rebel emblem on both sides.
 
 ## What it is
 
-You walk as a **Lantern** (the glowing-ball Rebel, his favourite) in third person; the camera
-follows behind and above you. A header names the mothership and the room; buttons switch between
+You walk as a **Lantern** (the big one, in the neon rim helmet) in third person; the camera follows
+behind and above you. A header names the mothership and the room; buttons switch between
 the **Rebels** and the **Pirates** mothership and go to **Space**.
 
 ### The Rebel mothership
@@ -76,9 +76,16 @@ come up at once.
   upright, proud (the door guards).
 - **Hunter**: wide hat, black helmet with an orange visor slit, worn leather coat, scarf.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
-  visor, and the glowing-ball helmet: bigger and beefier, with its own light (you). Their suits are
+  visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,
   a padded waist ring.
+
+- **Your helmet** (2026-12-24: from behind the chrome and "those 2 bottles of oxygen" looked "super
+  cool … so simple", "but that golden bubble around his head was not great"; he picked this one from
+  eight, "This one great"). It replaces the glowing ball: a round chrome helmet with a black glass
+  face inside a thin line of warm light, small dark discs at the ears and a chrome neck ring. From
+  behind it is plain chrome with one thin line of light at the nape. No halo round the head. The
+  body, the two tanks and the warm light on them stay as they were.
 
 ### His amber (asked 2026-12-21, from his ski-goggles picture)
 
