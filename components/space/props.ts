@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { glowSprite, glowTexture } from '@/components/drive/vehicles';
+import { glowSprite, glowTexture, HULL_MATERIAL } from '@/components/drive/vehicles';
 import { AMBER } from '@/components/space/amber';
 import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, rng, type Side } from '@/lib/art/space';
 import type { SpaceDesign } from '@/lib/art/space-design';
@@ -262,7 +262,7 @@ export function mothership(
 ): THREE.Group {
   const g = new THREE.Group();
   const ember = side === 'ember';
-  const hull = hullSkin(FINISHES[finish][side], { env });
+  const hull = hullSkin(FINISHES[finish][side], { name: HULL_MATERIAL, env });
   const dark = hullSkin(HULL.umber, { env, plate: 10, glow: 0.02 });
   const rust = hullSkin(HULL.rust, { env, plate: 9 });
   const glow = ember ? '#ff5a2a' : '#ffa040';

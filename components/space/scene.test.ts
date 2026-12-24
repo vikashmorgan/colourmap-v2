@@ -45,14 +45,18 @@ import {
 import { WAVE_KILLS } from '@/lib/art/space-arms';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
+import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
+import { GATES } from '@/lib/art/space-rally-land';
 import { TUNNEL_TIME, tunnelFade } from './mars-props';
 import {
   CHASE,
   FAR,
   fovFor,
   type GoalMark,
+  gunsLost,
   type LockMark,
   PORTAL_AT,
+  RALLY_REST,
   SHOWROOM,
   SpaceScene,
   type SpaceStatus,
@@ -394,6 +398,53 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('weathers fighters and big ships as they lose life', () => {
+    const { scene } = make();
+    const views = (scene as unknown as { views: Map<number, { group: THREE.Group }> }).views;
+    const damage = (g: THREE.Object3D) => {
+      let y = -1;
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material.userData?.wear)
+          y = o.material.userData.wear.value.y;
+      });
+      return y;
+    };
+    const c = scene.battle.crafts.find((x) => x.kind === 'gunship');
+    if (!c) throw new Error('no gunship');
+    c.hp = c.maxHp / 2;
+    const guns = scene.mission.turrets.filter((t) => t.on === 0);
+    for (const t of guns) t.hp = t.maxHp / 2;
+    scene.frame(1 / 60);
+    expect(damage((views.get(c.id) as { group: THREE.Group }).group)).toBeCloseTo(0.5, 1);
+    const big = (scene as unknown as { cruisers: { view: { group: THREE.Group } }[] }).cruisers;
+    expect(damage(big[0].view.group)).toBeCloseTo(0.5, 1);
+    expect(damage(big[1].view.group)).toBeLessThan(0.1);
+    expect(gunsLost([], 0)).toBe(0);
+    scene.dispose();
+  });
+
+  it('repaints only your ship, the battle left running', () => {
+    const { scene } = make();
+    run(scene, 0.3);
+    const drawn = (scene as unknown as { scene: THREE.Scene }).scene.children;
+    const battle = scene.battle;
+    const count = drawn.length;
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, colour: 'rust', wear: 'worn' });
+    expect(scene.battle).toBe(battle);
+    expect(drawn).toHaveLength(count);
+    let worn = 0;
+    for (const o of drawn) {
+      let has = false;
+      o.traverse((m) => {
+        if (m instanceof THREE.Mesh && m.material.userData?.wear?.value.x) has = true;
+      });
+      if (has) worn++;
+    }
+    expect(worn).toBe(1);
+    run(scene, 0.1);
+    scene.dispose();
+  });
+
   it('shows each category while the battle waits, then goes back to the fight', () => {
     const { scene, marks } = make();
     const t0 = scene.battle.time;
@@ -663,5 +714,88 @@ describe('round 14: phone speed', () => {
     expect(scene.phone).toBe(false);
     expect(three.WebGLRenderer.made.at(-1)?.antialias).toBe(true);
     scene.dispose();
+  });
+});
+
+describe('the Mars Rally in the scene', () => {
+  // Building Mars takes a while: these tests share one, each with a fresh fight.
+  let shared: SpaceScene | null = null;
+  const overMars = () => {
+    shared ??= make().scene;
+    shared.goTo('mars');
+    return shared;
+  };
+
+  it('rides the tunnel down from space and puts you on the grid, the fight out of sight', () => {
+    const { scene } = make();
+    const goals: GoalMark[] = [];
+    scene.onGoal = (g) => goals.push(g);
+    scene.startRally();
+    expect(scene.rally).toBeNull();
+    run(scene, TUNNEL_TIME + 0.2);
+    expect(scene.place).toBe('mars');
+    expect(scene.rally?.phase).toBe('grid');
+    const hp = playerOf(scene.battle).hp;
+    run(scene, GRID_TIME + 1);
+    const s = scene.status();
+    expect(s.race?.phase).toBe('race');
+    expect(s.race?.speed).toBeGreaterThan(50);
+    expect(playerOf(scene.battle).pos).toEqual(yourRacer(scene.rally as never).pos);
+    expect(playerOf(scene.battle).hp).toBe(hp);
+    expect(goals.at(-1)?.name).toMatch(/Gate|Start line/);
+    // Your Shockwave waits with the fight, even fully charged with a pirate beside you.
+    const pirate = scene.battle.crafts.find((c) => c.kind === 'gunship');
+    if (!pirate) throw new Error('no gunship');
+    const [x, y, z] = playerOf(scene.battle).pos;
+    pirate.pos = [x + 20, y, z];
+    scene.battle.charge = WAVE_KILLS;
+    expect(scene.shockwave()).toBe(false);
+    // Asked for twice, it is still the same race.
+    const same = scene.rally;
+    scene.startRally();
+    expect(scene.rally).toBe(same);
+  });
+
+  it('leaves for the fight, climbing', () => {
+    const scene = overMars();
+    scene.startRally();
+    run(scene, 1);
+    const y = playerOf(scene.battle).pos[1];
+    scene.endRally();
+    expect(scene.rally).toBeNull();
+    expect(scene.status().race).toBeNull();
+    expect(playerOf(scene.battle).pos[1]).toBeGreaterThan(y);
+    expect(playerOf(scene.battle).pitch).toBeGreaterThan(0);
+  });
+
+  it('takes you in when you fly low through the start, not just after you left it', () => {
+    const scene = overMars();
+    const g = GATES[0];
+    const pass = () => {
+      const you = playerOf(scene.battle);
+      you.pos = [g.x - Math.sin(g.yaw) * 1, -320 + 40, g.z - Math.cos(g.yaw) * 1];
+      you.yaw = g.yaw;
+      you.pitch = 0;
+      scene.frame(1 / 30);
+    };
+    pass();
+    expect(scene.rally).not.toBeNull();
+    scene.endRally();
+    pass();
+    expect(scene.rally).toBeNull();
+    run(scene, RALLY_REST);
+    playerOf(scene.battle).alive = true;
+    pass();
+    expect(scene.rally).not.toBeNull();
+  });
+
+  it('starts another race only once this one is over', () => {
+    const scene = overMars();
+    scene.startRally();
+    const first = scene.rally as NonNullable<typeof scene.rally>;
+    first.phase = 'done';
+    scene.startRally();
+    expect(scene.rally).not.toBe(first);
+    expect(scene.rally?.phase).toBe('grid');
   });
 });

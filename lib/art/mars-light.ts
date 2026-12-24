@@ -15,6 +15,7 @@ import {
   type MarsSolid,
   marsCitySolids,
 } from './mars-city';
+import { OASIS } from './mars-oasis';
 import { riftFeet } from './pulse-works';
 import type { Vec3 } from './space';
 
@@ -175,7 +176,7 @@ export function levelAt(x: number, z: number, feet: [number, number, number][]):
 
 /** The feet of the whole city, for levelling the sand under it. */
 export function cityFeet(): [number, number, number][] {
-  const solid = marsCitySolids(0)
+  const feet = marsCitySolids(0)
     .filter((s) => s.tag !== 'bubble')
     .map((s) => {
       const f = footprint(s);
@@ -185,7 +186,9 @@ export function cityFeet(): [number, number, number][] {
         number,
       ];
     });
-  return [...solid, ...riftFeet()];
+  // The whole oasis lies level, so its own ground can lie on the sand.
+  feet.push([OASIS.x, OASIS.z, OASIS.r]);
+  return [...feet, ...riftFeet()];
 }
 
 /** A storm comes every STORM_EVERY seconds and takes STORM_LAST to pass. */

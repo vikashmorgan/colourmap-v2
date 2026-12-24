@@ -17,6 +17,7 @@ import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsTowns } from './mars-towns';
+import { marsOasis } from './oasis';
 import { portal } from './props';
 import { sulfurLakes } from './sulfur';
 
@@ -230,6 +231,8 @@ export function marsWorld(): MarsWorldView {
   const lakes = sulfurLakes();
   lakes.position.y = MARS_GROUND;
   group.add(lakes);
+  // The oasis, out past the dome city (lib/art/mars-oasis.ts).
+  group.add(marsOasis(MARS_GROUND));
   return {
     group,
     update(t) {

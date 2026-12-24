@@ -31,6 +31,8 @@ const { made, FakeScene } = vi.hoisted(() => {
     shockwave = vi.fn();
     setDesign = vi.fn();
     show = vi.fn();
+    startRally = vi.fn();
+    endRally = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
     });
@@ -414,6 +416,10 @@ describe('Space', () => {
     fly();
     act(() => made[0].onStatus(status({ stage: 'turrets', left: 2 })));
     expect(screen.getByTestId('stage-line').textContent).toBe('Destroyer guns and towers left: 2');
+    // It stands in the panel's own column, after the ship's parts, so the two never overlap.
+    const column = screen.getByTestId('stage-line').parentElement as HTMLElement;
+    expect(column.contains(screen.getByTestId('hull'))).toBe(true);
+    expect(column.lastElementChild).toBe(screen.getByTestId('stage-line'));
     const goal = screen.getByTestId('goal-mark');
     act(() =>
       made[0].onGoal({ visible: true, x: 200, y: 300, name: 'Turret', range: 812, edge: false }),
@@ -460,15 +466,15 @@ describe('Space', () => {
     expect(s.setDesign).toHaveBeenLastCalledWith(expect.objectContaining({ ship: 'manta' }));
     expect(loadSpaceDesign().ship).toBe('manta');
     fireEvent.click(screen.getByRole('button', { name: 'Next category' }));
-    expect(s.show).toHaveBeenLastCalledWith('wingmen');
+    expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.click(screen.getByRole('button', { name: 'Last category' }));
     fireEvent.click(screen.getByRole('button', { name: 'Last variation' }));
     expect(loadSpaceDesign().ship).toBe('garage');
     // The keys move too; Escape goes back to the fight.
     fireEvent.keyDown(window, { code: 'ArrowRight' });
-    expect(s.show).toHaveBeenLastCalledWith('wingmen');
+    expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.keyDown(window, { code: 'ArrowUp' });
-    expect(loadSpaceDesign().wingmen).toBe('manta');
+    expect(loadSpaceDesign().colour).toBe('bone');
     fireEvent.keyDown(window, { code: 'KeyQ' });
     fireEvent.keyDown(window, { code: 'Escape' });
     expect(s.show).toHaveBeenLastCalledWith(null);
@@ -487,14 +493,14 @@ describe('Space', () => {
     const zone = screen.getByTestId('design-swipe');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 200, clientY: 410 });
-    expect(s.show).toHaveBeenLastCalledWith('wingmen');
+    expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 305, clientY: 300 });
-    expect(loadSpaceDesign().wingmen).toBe('manta');
+    expect(loadSpaceDesign().colour).toBe('bone');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 310, clientY: 405 });
     fireEvent.pointerUp(zone, { clientX: 0, clientY: 0 });
-    expect(loadSpaceDesign().wingmen).toBe('manta');
+    expect(loadSpaceDesign().colour).toBe('bone');
   });
 
   it('falls back to the default design when storage holds nonsense', () => {
@@ -507,7 +513,7 @@ describe('the launch menu, parts and the supernova', () => {
   it('opens on the SPACE menu: pick a ship, see its power, then launch', () => {
     render(<SpaceFlight />);
     expect(screen.getByTestId('launch-menu').textContent).toContain('SPACE');
-    expect(screen.getByTestId('launch-power').textContent).toBe('All-rounder');
+    expect(screen.getByTestId('launch-power').textContent).toBe('All-rounder · 1 of 7');
     fireEvent.click(screen.getByLabelText('Next ship'));
     expect(screen.getByTestId('launch-ship').textContent).toBe('Manta');
     fireEvent.click(screen.getByLabelText('Next ship'));
@@ -520,6 +526,20 @@ describe('the launch menu, parts and the supernova', () => {
     fireEvent.click(screen.getByRole('button', { name: 'LAUNCH' }));
     expect(screen.queryByTestId('launch-menu')).toBeNull();
     expect(made[0].show).toHaveBeenLastCalledWith(null);
+  });
+
+  it('paints your ship from the menu and keeps it for next time', () => {
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Worn' }));
+    expect(made[0].setDesign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ship: 'garage', colour: 'rust', wear: 'worn' }),
+    );
+    expect(made[0].show).toHaveBeenLastCalledWith('ship');
+    expect(loadSpaceDesign()).toMatchObject({ colour: 'rust', wear: 'worn' });
+    // Another ship keeps the paint.
+    fireEvent.click(screen.getByLabelText('Next ship'));
+    expect(loadSpaceDesign()).toMatchObject({ ship: 'manta', colour: 'rust', wear: 'worn' });
   });
 
   it('skips the menu when you launch from the mothership pod', () => {
@@ -635,5 +655,84 @@ describe('round 13 sound in the panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('button', { name: 'Music: Drift' })).toBeDefined();
     window.localStorage.removeItem('space.music');
+  });
+});
+
+describe('the Mars Rally screen', () => {
+  const race = (over: object = {}) => ({
+    phase: 'race',
+    place: 2,
+    of: 4,
+    lap: 1,
+    laps: 2,
+    time: 20,
+    tank: 0.5,
+    speed: 418,
+    order: ['Needle', 'You', 'Rust', 'The Ox'],
+    ...over,
+  });
+  const button = (name: string) => screen.queryByRole('button', { name });
+
+  it('starts from the launch menu and from the Menu', () => {
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'MARS RALLY' }));
+    expect(screen.queryByTestId('launch-menu')).toBeNull();
+    expect(made[0].startRally).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
+    expect(made[0].startRally).toHaveBeenCalledTimes(2);
+  });
+
+  it('trades the guns for a flame and a brake, and the hull for your place', () => {
+    fly();
+    act(() => made[0].onStatus(status({ race: race() })));
+    expect(screen.getByTestId('rally-place').textContent).toContain('2nd of 4');
+    for (const gone of ['Fire', 'Boost', 'Roll']) expect(button(gone)).toBeNull();
+    expect(screen.queryByTestId('hull')).toBeNull();
+    expect(screen.queryByTestId('stage-line')).toBeNull();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Flame' }));
+    expect(made[0].pad.boost).toBe(true);
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Flame' }));
+    expect(made[0].pad.boost).toBe(false);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Brake' }));
+    expect(made[0].pad.fire).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the race' }));
+    expect(made[0].endRally).toHaveBeenCalledOnce();
+  });
+
+  it('listens only to the race keys', () => {
+    fly();
+    act(() => made[0].onStatus(status({ race: race() })));
+    fireEvent.keyDown(window, { code: 'KeyQ' });
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    expect(made[0].nextWeapon).not.toHaveBeenCalled();
+    expect(button('Fly')).toBeNull();
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    fireEvent.keyUp(window, { code: 'ArrowLeft' });
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    expect(made[0].roll).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { code: 'ArrowDown' });
+    expect(made[0].pad.fire).toBe(true);
+    fireEvent.keyDown(window, { code: 'KeyV' });
+    expect(made[0].nextView).toHaveBeenCalledOnce();
+    fireEvent.keyDown(window, { code: 'Escape' });
+    expect(made[0].endRally).toHaveBeenCalledOnce();
+  });
+
+  it('counts big, and ends on a card with a way back in and a way out', () => {
+    fly();
+    act(() => made[0].onEvent({ type: 'rally', what: 'count', text: '2' }));
+    expect(screen.getByTestId('space-note').getAttribute('data-tone')).toBe('count');
+    act(() => made[0].onStatus(status({ race: race({ phase: 'done', place: 1 }) })));
+    expect(screen.getByTestId('rally-card').textContent).toContain('You won the Mars Rally');
+    expect(button('Flame')).toBeNull();
+    // Nothing is written over the result.
+    expect(screen.queryByTestId('space-note')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Race again' }));
+    fireEvent.keyDown(window, { code: 'Enter' });
+    expect(made[0].startRally).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Fly on' }));
+    expect(made[0].endRally).toHaveBeenCalledOnce();
   });
 });
