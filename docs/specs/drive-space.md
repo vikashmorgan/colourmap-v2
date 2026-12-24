@@ -1013,6 +1013,9 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   house and among the mesas. Green and lime water, pale crusts between the pools, yellow to orange
   ground that fades into the red sand, beige salt mounds and orange split rocks. The sand lies level
   under them.
+  They are great lakes ("the Green Lakes can be much bigger", asked 2026-12-24): from about 270 to
+  460 m from middle to edge, wherever the ground is free. Their shores bend round what stands there:
+  the dome city, the landed mothership, the rock house and the mesas. Pump stations stand in the water.
 - **Two landed motherships** replace the old grey hulls: worn copper hulls half sunk in the sand, a
   town of domes on their backs, aground on glowing rock. A trench runs down the back to fly along,
   and a ring engine stands at the stern to fly through. The one by the gates lies in their row.
