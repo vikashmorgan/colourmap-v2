@@ -21,7 +21,9 @@ describe('the drifting rocks', () => {
   it('places every rock at its own size, big ones drawn finely, and tumbles them slowly', () => {
     const rocks = makeRocks(11, 40);
     const field = rockField(rocks);
-    const meshes = field.group.children as THREE.InstancedMesh[];
+    const meshes = field.group.children.filter(
+      (c) => c instanceof THREE.InstancedMesh,
+    ) as THREE.InstancedMesh[];
     expect(meshes.reduce((n, m) => n + m.count, 0)).toBe(40);
     const big = meshes.slice(4).reduce((n, m) => n + m.count, 0);
     expect(big).toBe(rocks.filter((r) => r.r >= 24).length);
