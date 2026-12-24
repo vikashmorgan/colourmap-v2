@@ -414,6 +414,10 @@ describe('Space', () => {
     fly();
     act(() => made[0].onStatus(status({ stage: 'turrets', left: 2 })));
     expect(screen.getByTestId('stage-line').textContent).toBe('Destroyer guns and towers left: 2');
+    // It stands in the panel's own column, after the ship's parts, so the two never overlap.
+    const column = screen.getByTestId('stage-line').parentElement as HTMLElement;
+    expect(column.contains(screen.getByTestId('hull'))).toBe(true);
+    expect(column.lastElementChild).toBe(screen.getByTestId('stage-line'));
     const goal = screen.getByTestId('goal-mark');
     act(() =>
       made[0].onGoal({ visible: true, x: 200, y: 300, name: 'Turret', range: 812, edge: false }),
@@ -460,15 +464,15 @@ describe('Space', () => {
     expect(s.setDesign).toHaveBeenLastCalledWith(expect.objectContaining({ ship: 'manta' }));
     expect(loadSpaceDesign().ship).toBe('manta');
     fireEvent.click(screen.getByRole('button', { name: 'Next category' }));
-    expect(s.show).toHaveBeenLastCalledWith('wingmen');
+    expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.click(screen.getByRole('button', { name: 'Last category' }));
     fireEvent.click(screen.getByRole('button', { name: 'Last variation' }));
     expect(loadSpaceDesign().ship).toBe('garage');
     // The keys move too; Escape goes back to the fight.
     fireEvent.keyDown(window, { code: 'ArrowRight' });
-    expect(s.show).toHaveBeenLastCalledWith('wingmen');
+    expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.keyDown(window, { code: 'ArrowUp' });
-    expect(loadSpaceDesign().wingmen).toBe('manta');
+    expect(loadSpaceDesign().colour).toBe('bone');
     fireEvent.keyDown(window, { code: 'KeyQ' });
     fireEvent.keyDown(window, { code: 'Escape' });
     expect(s.show).toHaveBeenLastCalledWith(null);
@@ -487,14 +491,14 @@ describe('Space', () => {
     const zone = screen.getByTestId('design-swipe');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 200, clientY: 410 });
-    expect(s.show).toHaveBeenLastCalledWith('wingmen');
+    expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 305, clientY: 300 });
-    expect(loadSpaceDesign().wingmen).toBe('manta');
+    expect(loadSpaceDesign().colour).toBe('bone');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 310, clientY: 405 });
     fireEvent.pointerUp(zone, { clientX: 0, clientY: 0 });
-    expect(loadSpaceDesign().wingmen).toBe('manta');
+    expect(loadSpaceDesign().colour).toBe('bone');
   });
 
   it('falls back to the default design when storage holds nonsense', () => {
@@ -507,7 +511,7 @@ describe('the launch menu, parts and the supernova', () => {
   it('opens on the SPACE menu: pick a ship, see its power, then launch', () => {
     render(<SpaceFlight />);
     expect(screen.getByTestId('launch-menu').textContent).toContain('SPACE');
-    expect(screen.getByTestId('launch-power').textContent).toBe('All-rounder');
+    expect(screen.getByTestId('launch-power').textContent).toBe('All-rounder · 1 of 7');
     fireEvent.click(screen.getByLabelText('Next ship'));
     expect(screen.getByTestId('launch-ship').textContent).toBe('Manta');
     fireEvent.click(screen.getByLabelText('Next ship'));
@@ -520,6 +524,20 @@ describe('the launch menu, parts and the supernova', () => {
     fireEvent.click(screen.getByRole('button', { name: 'LAUNCH' }));
     expect(screen.queryByTestId('launch-menu')).toBeNull();
     expect(made[0].show).toHaveBeenLastCalledWith(null);
+  });
+
+  it('paints your ship from the menu and keeps it for next time', () => {
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rust' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Worn' }));
+    expect(made[0].setDesign).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ship: 'garage', colour: 'rust', wear: 'worn' }),
+    );
+    expect(made[0].show).toHaveBeenLastCalledWith('ship');
+    expect(loadSpaceDesign()).toMatchObject({ colour: 'rust', wear: 'worn' });
+    // Another ship keeps the paint.
+    fireEvent.click(screen.getByLabelText('Next ship'));
+    expect(loadSpaceDesign()).toMatchObject({ ship: 'manta', colour: 'rust', wear: 'worn' });
   });
 
   it('skips the menu when you launch from the mothership pod', () => {

@@ -44,7 +44,8 @@ vision (travel in your spaceship) as a first playable battle.
 - **The battle**: six Ember fighters (one of each kind) fly with you against seven pirate
   gunships, six Sputniks and a dozen **mines**. Every fighter
   picks the nearest enemy, chases it and fires when it is lined up, and steers round rocks.
-- **You** fly your Garage ship (its frame and parts) in chrome with warm red fire.
+- **You** fly your Garage ship (its frame and parts) in the paint you chose (chrome at first) with
+  warm red fire.
 
 ## The ships
 
@@ -125,7 +126,7 @@ close." So there is **no shield** any more.
 3. **Core**: the armour is down and the core glows at the stern. Down the mothership to win.
 
 - A **gold goal marker** points at the nearest target of the step (on screen, or pinned to the
-  screen's edge toward it) with its name and distance. A gold line under the panel says the step
+  screen's edge toward it) with its name and distance. A gold line in the panel, under the ship's parts, says the step
   ("Escort guns and towers left: 5", "Destroyer guns and towers left: 3", "Core open …").
 - **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
   passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
@@ -250,6 +251,9 @@ device (`drive.space.design`).
 | Category | Variations (first is the default) | Shown |
 | --- | --- | --- |
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
+| Ship colour | Chrome and fifteen more shades (Round 24) | your ship on the turntable |
+| Ship finish | Clean, Worn | your ship on the turntable |
+| Ship windows | Black, Same metal | your ship on the turntable |
 | Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
 | Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
 | Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
@@ -261,14 +265,14 @@ device (`drive.space.design`).
 | Asteroids | Field (150), Dense (260), Sparse (70) | circling the biggest rock |
 | Sky | Night, Warm haze (sepia sky, thicker fog) | the whole scene |
 
-Your Garage ship flies your Garage frame and parts in chrome; every other choice is the ship as
-shown.
+Your Garage ship flies your Garage frame and parts; every ship of yours wears the colour and finish
+you chose, chrome and clean until you do.
 
 ## Round 5 (built 2026-12-19)
 
 - **The SPACE menu**: before you fly, a dark eclipse with a thin burning rim over "SPACE" in thin,
-  widely spaced capitals and "REBELS AGAINST THE PIRATES". Pick your ship with the arrows or the
-  pills (keys: left/right or A/D; Enter or Space launches); your ship turns in the showroom behind;
+  widely spaced capitals and "REBELS AGAINST THE PIRATES". Pick your ship with the arrows
+  (keys: left/right or A/D; Enter or Space launches); your ship turns in the showroom behind;
   its power is written under its name. LAUNCH starts the fight. "Walk the mothership" opens the
   walking mode (docs/specs/drive-mothership.md). Arriving from the mothership's pod skips the menu.
 - **Each ship flies a little differently** (asked 2026-12-19: "each ship has like a bit of
@@ -855,7 +859,9 @@ warm orange lights", "how they cluster to combine", "on meteorites or … on som
 - **What joins them**: ribbed tubes from dome to dome, pipes over the edge into the rock, cables from
   the tower, cup antennas on braced masts, and thin whip antennas.
 - **Flat domes**: all of it as one settlement on an asteroid of its own.
-- **Dome ship**: a copper hull with three flat domes on its back and one below. It holds its place.
+- **Dome ship**: a copper hull with three flat domes on its back and one below. The stern is round: a
+  copper shoulder closing like a dome, three engines clustered in it, each in its own cowl. It holds
+  its place.
 - Same metal, light, solidity, drawing limits and design-space entry as the copper stations above.
 
 ## Round 23: bigger stations, new rocks and the copper cliff city (built 2026-12-24)
@@ -912,6 +918,38 @@ all the ships around … you have to get close to them".
   too. It cannot be wasted on empty space, and its own kills do not fill the next one. It does not
   hurt motherships, guns or towers.
 
+## Round 24: your ship's colour and wear (built 2026-12-24)
+
+Asked 2026-12-24: "in the start when I choose my spaceship, like let's say for the rebels, then I can
+also choose like the tone of color that I want for the ship … a worn or not worn effect and the
+different like color shades, so I can choose my color."
+
+- **Sixteen shades** as two rows of dots under the ship's name, light over deep: Chrome, Bone, Copper,
+  Amber, Ember red, Dusty rose, Sage, Pale blue; Gunmetal, Sand, Rust, Umber, Oxblood, Plum, Olive,
+  Night blue. The chosen one is ringed and named.
+- **Clean or Worn**. Clean is satin paint (chrome stays a mirror). Worn has sun-faded patches, stains
+  drawn back by the flight, soot by the engines and paint flaked to the metal, most at the nose;
+  chrome tarnishes brown instead. No thin scratches. Glass, engines and lights stay as they are.
+- In the SPACE menu, at the mothership's pod and in the design space. A tap paints the ship at once;
+  the battle does not start over. It works on every ship, stays when you change ship, flies with you
+  into the fight, and is kept on this device with the rest of the design. The default is clean chrome.
+- The menu: the arrows alone change ship (the row of ship pills is gone, to leave the ship in view), the
+  flying controls are hidden behind it, and on a phone held sideways it stands in two columns either
+  side of the ship, so LAUNCH is always on screen.
+- Only your ship is painted: wingmen, parked ships and pirates keep their own looks.
+
+Asked 2026-12-24: "make the windows of the spaceships like either black, like for the UFO, or the same
+metal as the spaceship. And make it that the spaceships look more weathered as they get destroyed and
+weak."
+
+- **Windows**: no more mirror canopies. Every Rebel ship has glossy black windows; for yours you can
+  choose **Black** or **Same metal** (they then take its colour and finish), next to Clean / Worn. The
+  Garage's own glass choice does not apply in space. The pirates' cockpits were dark already.
+- **Damage shows**: every fighter on both sides weathers with the life it has lost: paint flakes to
+  the metal, stains spread, burnt patches grow. Repair cleans it off again. It adds to your Worn finish.
+- The big ships do too: an escort by the guns and towers shot off it, the pirate mothership by its
+  guns or its hull, your carrier by its hull. Their marks are drawn larger, to their size.
+
 ## Round 24: the rest of Mars in copper and rock, and copper motherships (built 2026-12-24)
 
 Asked 2026-12-24, of the weaker Mars buildings: "you can improve all of that … develop that now with
@@ -949,6 +987,8 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   yours pale copper, the pirates' darker rusty copper, the Orbit ship deep bronze. No grey, no white
   paint; the skull and the Rebel emblem stay cream. So do the pirates' guns and towers, the portals,
   hoops, satellites and the old station. The finishes are Copper (default), Dark bronze and Rusted.
+- **Sand chrome.** Your motherships' plates are polished: the sky slides over them in warm sand tones.
+  The pirates' are half as shiny. Seen from behind or far away, no big ship reads as flat grey.
 - **Light on a phone.** Each town and landed ship has a second, coarse copy of its copper that stands
   in from about 900 m past its edge, without the portholes, ribs and cables too small to see.
 - Rock, domes, towers, hulls and ring engines are solid; trenches, tunnels and openings are clear.

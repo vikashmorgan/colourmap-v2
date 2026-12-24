@@ -61,6 +61,7 @@ import {
   otherGun,
   stepInvasion,
 } from '@/lib/art/space-crabs';
+import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
 
 export interface MothershipStatus {
   room: RoomId;
@@ -103,6 +104,8 @@ export class MothershipScene {
   ship: Ship;
   side: Side;
   kind: EmberKind;
+  /** The paint on your ship. */
+  paint: ShipLook;
   pad: Pad = { ...IDLE };
   onStatus: (s: MothershipStatus) => void = () => {};
   /** Every frame's crab and gun events, for the sound. */
@@ -142,7 +145,7 @@ export class MothershipScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { side?: Side; ship?: EmberKind; autoplay?: boolean } = {},
+    opts: { side?: Side; ship?: EmberKind; look?: ShipLook; autoplay?: boolean } = {},
   ) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -154,6 +157,7 @@ export class MothershipScene {
     this.scene.environment = this.env;
     this.side = opts.side ?? 'rebels';
     this.kind = opts.ship ?? 'manta';
+    this.paint = opts.look ?? DEFAULT_SHIP_LOOK;
     this.ship = this.side === 'rebels' ? rebelShip() : pirateShip();
     this.scene.add(new THREE.HemisphereLight('#5a4a3a', '#0a0806', 0.6));
     this.padGlow = glowSprite('#ff8a3a', 34, 0.25);
@@ -254,11 +258,17 @@ export class MothershipScene {
       this.pod.remove(this.yours.group);
       this.yours.dispose();
     }
-    this.yours = buildFighter(kind, this.env);
+    this.yours = buildFighter(kind, this.env, undefined, 0, this.paint);
     this.yours.group.position.set(0, POD_Y, 0);
     this.yours.group.scale.setScalar(POD_SCALE);
     this.pod.add(this.yours.group);
     this.sendStatus(true);
+  }
+
+  /** Paints the ship on the pod. */
+  setLook(look: ShipLook) {
+    this.paint = look;
+    this.setShip(this.kind);
   }
 
   /** The next or previous ship on the pod. */
