@@ -22,7 +22,7 @@ export const BOLT_COLOURS: Record<BoltPool, string> = {
   shock: '#c8b4ff',
 };
 
-/** Which pool draws a bolt (missiles and heavy torpedoes are drawn as missiles, not here). */
+/** Which pool draws a bolt (your rays are drawn whole in rays.ts, not here). */
 export function boltPool(b: Pick<Bolt, 'look' | 'side'>): BoltPool {
   switch (b.look) {
     case 'twin':
@@ -346,17 +346,21 @@ const CHAIN_LOOK: ArcLook = { colour: '#e0d4ff', life: ARC_LIFE, steps: 10, amp:
  * electricity ray that can echo rebound to multiple enemies"). */
 export const RAY_LOOK: ArcLook = {
   colour: '#efe4ff',
-  life: 0.24,
+  life: 0.4,
   steps: 18,
   amp: 8,
   strands: 3,
   taper: true,
 };
 
+/** An end of an arc: a fixed point, or one that moves with the craft it holds on to. */
+export type End = Vec3 | (() => Vec3);
+const endAt = (e: End): Vec3 => (typeof e === 'function' ? e() : e);
+
 /** Lightning jumping from one point to another: a chain shock's hops, or the Shock ray. */
 export class Arcs {
   readonly group = new THREE.Group();
-  private arcs: { line: THREE.LineSegments; age: number; from: Vec3; to: Vec3 }[] = [];
+  private arcs: { line: THREE.LineSegments; age: number; from: End; to: End }[] = [];
   private seed = 7;
   readonly look: ArcLook;
 
@@ -384,7 +388,7 @@ export class Arcs {
     }
   }
 
-  add(from: Vec3, to: Vec3) {
+  add(from: End, to: End) {
     const a = this.arcs.find((x) => x.age >= this.look.life) ?? this.arcs[0];
     a.age = 0;
     a.from = from;
@@ -403,8 +407,10 @@ export class Arcs {
       if (!a.line.visible) continue;
       const pos = a.line.geometry.getAttribute('position') as THREE.BufferAttribute;
       const arr = pos.array as Float32Array;
+      const from = endAt(a.from);
+      const to = endAt(a.to);
       for (let k = 0; k < strands; k++)
-        arr.set(jagged(a.from, a.to, steps, amp * (1 + 0.35 * k), r, taper), k * steps * 6);
+        arr.set(jagged(from, to, steps, amp * (1 + 0.35 * k), r, taper), k * steps * 6);
       pos.needsUpdate = true;
     }
   }

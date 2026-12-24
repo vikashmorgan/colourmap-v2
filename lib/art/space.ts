@@ -20,18 +20,23 @@ import {
   type BoltLook,
   CHAIN_HOPS,
   CHAIN_RANGE,
-  CLUSTER_COUNT,
-  CLUSTER_DMG,
-  CLUSTER_FAN,
   DEFAULT_MODS,
+  ECHO_COOL,
+  ECHO_DMG,
   FREEZE_TIME,
-  HEAVY_BLAST,
-  HEAVY_COOL,
-  HEAVY_DMG,
-  HEAVY_SPEED,
   JAM_TIME,
+  LANCE_COOL,
+  LANCE_DMG,
   type ModId,
+  NOVA_SHELL_BLAST,
+  NOVA_SHELL_COOL,
+  NOVA_SHELL_DMG,
+  NOVA_SHELL_LIFE,
+  NOVA_SHELL_SPEED,
+  NOVA_SHELL_TURN,
   nextModOf,
+  RAY_REACH,
+  RAY_SPEED,
   SHIELD_MAX,
   SHIELD_REGEN,
   SHIELD_WAIT,
@@ -45,6 +50,7 @@ import {
   SHOCK_RAY_COOL,
   SHOCK_RAY_DMG,
   SHOCK_RAY_REACH,
+  SHOCK_SPUTTER,
   SHOCK_TIME,
   SONIC_AT,
   SONIC_REARM,
@@ -52,8 +58,13 @@ import {
   STASIS_DMG,
   STASIS_LIFE,
   STASIS_SPEED,
+  STASIS_TURN,
   TWIN_COOL,
   TWIN_DMG,
+  WAVE_DMG,
+  WAVE_KILLS,
+  WAVE_NEAR,
+  WAVE_REACH,
   type WeaponId,
   WRECK_SLOW,
   WRECK_SPIN,
@@ -177,13 +188,16 @@ export interface Bolt {
   heavy: boolean;
   /** Fired by you (it counts toward your kills). */
   mine: boolean;
-  /** A missile homing on this craft id (null flies straight); missiles only. */
+  /** Homing on this craft id (null flies straight), turning this fast (rad/s; a ray at once). */
   seek?: number | null;
+  turn?: number;
+  /** Goes on through what it hits; the craft it has struck already. */
+  struck?: number[];
   /** What it looks like (the view colours it by this). */
   look?: BoltLook;
   /** What a hit does besides damage: stops the target, or jams your guns. */
   effect?: 'freeze' | 'shock' | 'chain' | 'jam';
-  /** A heavy torpedo also hurts every enemy fighter within this many metres. */
+  /** A Nova shell also hurts every enemy fighter within this many metres. */
   blast?: number;
 }
 
@@ -209,9 +223,9 @@ export interface Mothership {
 }
 
 export type BattleEvent =
-  | { type: 'hit'; pos: Vec3; side: Side }
+  | { type: 'hit'; pos: Vec3; side: Side; look?: BoltLook }
   | { type: 'boom'; pos: Vec3; big: boolean; kind: CraftKind | 'mothership' }
-  | { type: 'shot'; pos: Vec3; side: Side; player: boolean }
+  | { type: 'shot'; pos: Vec3; side: Side; player: boolean; look?: BoltLook }
   | { type: 'bump'; pos: Vec3 }
   | { type: 'warp'; from: Vec3; to: Vec3 }
   | { type: 'hoop'; pos: Vec3; index: number; gate?: MarsGateKind }
@@ -239,9 +253,12 @@ export type BattleEvent =
   | { type: 'stun'; id: number; kind: 'freeze' | 'shock' }
   /** A pirate you were chasing throws a manoeuvre to shake you. */
   | { type: 'evade'; id: number; move: MoveKind }
-  | { type: 'arc'; from: Vec3; to: Vec3 }
-  /** Your Shock ray leaving the nose (hit: it struck a pirate). */
-  | { type: 'ray'; from: Vec3; to: Vec3; hit: boolean }
+  /** Your Shockwave went off round you; it is ready again. */
+  | { type: 'shockwave'; pos: Vec3; struck: number[] }
+  | { type: 'charged' }
+  | { type: 'arc'; from: Vec3; to: Vec3; id?: number }
+  /** Your Shock ray leaving the nose (hit: it struck a pirate, the craft `id`). */
+  | { type: 'ray'; from: Vec3; to: Vec3; hit: boolean; id?: number }
   /** Pirate fire on your shield (broke: it just gave out). */
   | { type: 'shield'; pos: Vec3; broke: boolean }
   /** A pirate's electric bolt jammed your guns. */
@@ -314,6 +331,9 @@ export interface Battle {
   /** Pirates you downed in a row, and seconds left to down the next one and keep it going. */
   streak: number;
   streakLeft: number;
+  /** Pirates down toward your Shockwave (WAVE_KILLS: ready), and one asked for this step. */
+  charge: number;
+  wave: boolean;
   /** Pirates on your tail now, and seconds before the warning can show again. */
   chasers: number;
   chasedQuiet: number;
@@ -554,13 +574,9 @@ export const ROLL_COOL = 1.6;
 /** Your three gun schools; each has three choices (lib/art/space-arms.ts MODS). */
 export const WEAPONS: { id: WeaponId; name: string; cool: number }[] = [
   { id: 'lasers', name: 'Lasers', cool: 0.16 },
-  { id: 'missiles', name: 'Missiles', cool: 1.1 },
+  { id: 'rays', name: 'Rays', cool: ECHO_COOL },
   { id: 'stasis', name: 'Stasis', cool: STASIS_COOL },
 ];
-export const MISSILE_SPEED = 190;
-export const MISSILE_DMG = 45;
-export const MISSILE_TURN = 2.4;
-export const MISSILE_LIFE = 4;
 export const SCATTER_PELLETS = 5;
 export const SCATTER_SPREAD = 0.1;
 export const SCATTER_DMG = 7;
@@ -957,6 +973,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     weapon: 'lasers',
     streak: 0,
     streakLeft: 0,
+    charge: 0,
+    wave: false,
     chasers: 0,
     chasedQuiet: 0,
     repairing: false,
@@ -1319,6 +1337,7 @@ function hurt(b: Battle, c: Craft, dmg: number, byPlayer: boolean) {
     b.streak = b.streakLeft > 0 ? b.streak + 1 : 1;
     b.streakLeft = STREAK_GAP;
     if (b.streak >= 2) b.events.push({ type: 'streak', count: b.streak });
+    if (b.charge < WAVE_KILLS && ++b.charge === WAVE_KILLS) b.events.push({ type: 'charged' });
   }
   if (c.player) b.phase = 'down';
   if (b.lock === c.id) b.lock = null;
@@ -1351,6 +1370,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   b.time += dt;
   const you = playerOf(b);
   const solids = [...solidsOf(b)];
+  if (b.wave) goOff(b);
   echoOn(b, dt);
   if (you.alive) shieldMend(b, dt);
 
@@ -1483,22 +1503,28 @@ export function step(b: Battle, pad: Pad, dt: number) {
   const keep: Bolt[] = [];
   for (const bolt of b.bolts) {
     bolt.life -= dt;
-    if (bolt.seek != null) steerMissile(b, bolt, dt);
+    if (bolt.seek != null) steerBolt(b, bolt, dt);
     const from = bolt.pos;
     bolt.pos = add(bolt.pos, scale(bolt.vel, dt));
     let spent = bolt.life <= 0;
     if (!spent) {
       for (const c of b.crafts) {
-        if (!c.alive || c.side === bolt.side) continue;
+        if (!c.alive || c.side === bolt.side || bolt.struck?.includes(c.id)) continue;
         // Mid-roll, bolts slip past you.
         if (c.player && b.spin > 0) continue;
         const rad = radiusOf(c.kind) + (bolt.heavy ? 3 : 0);
         if (segmentHits(from, bolt.pos, c.pos, rad)) {
-          b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+          b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side, look: bolt.look });
           const through = c.player ? shieldTakes(b, bolt.dmg, bolt.pos) : bolt.dmg;
           if (through > 0) hurt(b, c, through, bolt.mine);
           if (bolt.effect && (!c.player || through > 0)) takeEffect(b, bolt.effect, c);
           if (bolt.blast) blastAround(b, bolt, c);
+          if (bolt.struck) {
+            // A lance goes on, straight, through the rest of its line.
+            bolt.struck.push(c.id);
+            bolt.seek = null;
+            continue;
+          }
           spent = true;
           break;
         }
@@ -1513,12 +1539,14 @@ export function step(b: Battle, pad: Pad, dt: number) {
           if (m.side === 'raider' && !vent && inTrench(m, bolt.pos, 0)) continue;
           if (m.side === 'raider' && b.raiderGuard) {
             // Armour: it sparks but holds until the turrets fall.
-            b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+            b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side, look: bolt.look });
+            if (bolt.blast) blastAround(b, bolt);
             spent = true;
             break;
           }
           m.hp = Math.max(0, m.hp - bolt.dmg * (vent ? VENT_X : 1));
-          b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side });
+          b.events.push({ type: 'hit', pos: [...bolt.pos], side: bolt.side, look: bolt.look });
+          if (bolt.blast) blastAround(b, bolt);
           if (vent) b.events.push({ type: 'vent', pos: [...bolt.pos] });
           if (m.hp === 0) {
             b.events.push({ type: 'boom', pos: [...m.pos], big: true, kind: 'mothership' });
@@ -1571,7 +1599,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   else b.lock = null;
 }
 
-/** Your gun fires: lasers as before, a homing missile, or a short scatter fan. */
+/** Your gun fires: lasers, a ray, or a stasis pulse. */
 function firePlayer(b: Battle, c: Craft) {
   const first = b.bolts.length;
   shoot(b, c);
@@ -1603,8 +1631,9 @@ function shoot(b: Battle, c: Craft) {
     fire(b, c, playerAim(b));
     return;
   }
-  // It homes on your lock; with lock-on off it flies straight.
+  // Rays and stasis go to your lock wherever the diamond holds it; with no lock, straight ahead.
   const seek = b.lockOn ? b.lock : null;
+  const held = seek === null ? null : b.crafts[seek];
   let cool = w.cool;
   if (mod === 'twin') {
     const aim = playerAim(b);
@@ -1623,34 +1652,32 @@ function shoot(b: Battle, c: Craft) {
       b.bolts.push(bolt(dir, BOLT_SPEED, { life: SCATTER_LIFE, dmg: SCATTER_DMG, look: 'spread' }));
     }
     cool = SCATTER_COOL;
-  } else if (mod === 'seeker' || mod === 'cluster') {
-    const n = mod === 'cluster' ? CLUSTER_COUNT : 1;
-    for (let i = 0; i < n; i++) {
-      const k = n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * CLUSTER_FAN;
-      const dir = norm(add(f, scale(across, k)));
-      b.bolts.push({
-        ...bolt(dir, MISSILE_SPEED, {
-          life: MISSILE_LIFE,
-          dmg: n === 1 ? MISSILE_DMG : CLUSTER_DMG,
-          seek,
-          look: 'missiles',
-        }),
-        pos: add(c.pos, add(scale(f, 4), [0, -1, 0])),
-        vel: add(scale(dir, MISSILE_SPEED), scale(f, c.speed * 0.5)),
-      });
-    }
-  } else if (mod === 'heavy') {
+  } else if (mod === 'echo' || mod === 'lance') {
+    const dir = held?.alive ? norm(sub(held.pos, nose)) : f;
     b.bolts.push({
-      ...bolt(f, HEAVY_SPEED, {
-        life: MISSILE_LIFE * 1.5,
-        dmg: HEAVY_DMG,
+      ...bolt(dir, RAY_SPEED, {
+        life: RAY_REACH / RAY_SPEED,
+        dmg: mod === 'echo' ? ECHO_DMG : LANCE_DMG,
+        look: mod,
         seek,
-        look: 'heavy',
-        blast: HEAVY_BLAST,
+        turn: Number.POSITIVE_INFINITY,
+        ...(mod === 'lance' ? { struck: [] } : {}),
       }),
-      vel: add(scale(f, HEAVY_SPEED), scale(f, c.speed * 0.4)),
+      vel: scale(dir, RAY_SPEED),
     });
-    cool = HEAVY_COOL;
+    if (mod === 'lance') cool = LANCE_COOL;
+  } else if (mod === 'nova') {
+    b.bolts.push(
+      bolt(f, NOVA_SHELL_SPEED, {
+        life: NOVA_SHELL_LIFE,
+        dmg: NOVA_SHELL_DMG,
+        look: 'nova',
+        seek,
+        turn: NOVA_SHELL_TURN,
+        blast: NOVA_SHELL_BLAST,
+      }),
+    );
+    cool = NOVA_SHELL_COOL;
   } else if (mod === 'shock') {
     shockRay(b, c, nose, f);
     cool = SHOCK_RAY_COOL;
@@ -1660,6 +1687,8 @@ function shoot(b: Battle, c: Craft) {
     const dir = aim ? norm(sub(aim, c.pos)) : f;
     b.bolts.push(
       bolt(dir, STASIS_SPEED, {
+        seek,
+        turn: STASIS_TURN,
         life: STASIS_LIFE,
         dmg: STASIS_DMG,
         look: 'stasis',
@@ -1668,7 +1697,8 @@ function shoot(b: Battle, c: Craft) {
     );
   }
   c.cool = cool;
-  b.events.push({ type: 'shot', pos: [...c.pos], side: c.side, player: true });
+  const look = mod === 'shock' ? 'shock' : b.bolts.at(-1)?.look;
+  b.events.push({ type: 'shot', pos: [...c.pos], side: c.side, player: true, look });
 }
 
 /** What a bolt's effect does to what it hit. */
@@ -1695,7 +1725,7 @@ function takeEffect(b: Battle, effect: NonNullable<Bolt['effect']>, c: Craft) {
       .sort((x, y) => dist(x.pos, from.pos) - dist(y.pos, from.pos))[0];
     if (!next) break;
     hit.add(next.id);
-    b.events.push({ type: 'arc', from: [...from.pos], to: [...next.pos] });
+    b.events.push({ type: 'arc', from: [...from.pos], to: [...next.pos], id: next.id });
     hurt(b, next, STASIS_DMG, true);
     if (next.alive) stun(b, next, 'shock');
     from = next;
@@ -1716,20 +1746,21 @@ function shockRay(b: Battle, c: Craft, nose: Vec3, f: Vec3) {
     o.side !== c.side &&
     dist(o.pos, c.pos) < SHOCK_RAY_REACH &&
     offNose(c, o.pos) < SHOCK_RAY_CONE;
+  // What the red diamond holds is what the ray strikes, wherever in the lock's cone it is.
   const t =
-    lock && near(lock)
+    b.lockOn && lock?.alive
       ? lock
       : b.crafts.filter(near).sort((x, y) => offNose(c, x.pos) - offNose(c, y.pos))[0];
   if (!t) {
     b.events.push({
       type: 'ray',
       from: [...nose],
-      to: add(nose, scale(f, SHOCK_RAY_REACH)),
+      to: add(nose, scale(f, SHOCK_SPUTTER)),
       hit: false,
     });
     return;
   }
-  b.events.push({ type: 'ray', from: [...nose], to: [...t.pos], hit: true });
+  b.events.push({ type: 'ray', from: [...nose], to: [...t.pos], hit: true, id: t.id });
   zap(b, t, SHOCK_RAY_DMG);
   b.echoes.push({
     from: [...t.pos],
@@ -1764,7 +1795,7 @@ function echoOn(b: Battle, dt: number) {
       )
       .sort((x, y) => dist(x.pos, e.from) - dist(y.pos, e.from))[0];
     if (!next) continue;
-    b.events.push({ type: 'arc', from: e.from, to: [...next.pos] });
+    b.events.push({ type: 'arc', from: e.from, to: [...next.pos], id: next.id });
     zap(b, next, e.dmg);
     if (e.hops > 1)
       left.push({
@@ -1776,6 +1807,35 @@ function echoOn(b: Battle, dt: number) {
       });
   }
   b.echoes = left;
+}
+
+/** The pirates your Shockwave would reach from where you are. */
+export const inWave = (b: Battle): Craft[] =>
+  b.crafts.filter(
+    (o) => o.alive && o.side === 'raider' && dist(o.pos, playerOf(b).pos) < WAVE_REACH,
+  );
+
+/** Sets off your Shockwave: false (and nothing spent) until it is charged and a pirate is near. */
+export function shockwave(b: Battle): boolean {
+  if (b.charge < WAVE_KILLS || b.phase !== 'fight' || !playerOf(b).alive) return false;
+  if (inWave(b).length === 0) return false;
+  b.wave = true;
+  return true;
+}
+
+/** The wave itself: near pirates are destroyed, the rest in its reach shocked. */
+function goOff(b: Battle) {
+  b.wave = false;
+  const at = playerOf(b).pos;
+  const struck = inWave(b);
+  b.events.push({ type: 'shockwave', pos: [...at], struck: struck.map((o) => o.id) });
+  for (const o of struck) {
+    if (dist(o.pos, at) < WAVE_NEAR) hurt(b, o, WAVE_DMG, true);
+    if (o.alive) stun(b, o, 'shock');
+  }
+  // Its own kills do not fill the next one.
+  b.charge = 0;
+  b.events = b.events.filter((e) => e.type !== 'charged');
 }
 
 /** Pirate fire on you: the shield takes what it can; returns what gets through to the hull. */
@@ -1794,10 +1854,10 @@ function shieldMend(b: Battle, dt: number) {
   if (b.shieldCalm > SHIELD_WAIT) b.shield = Math.min(SHIELD_MAX, b.shield + SHIELD_REGEN * dt);
 }
 
-/** A heavy torpedo's burst hurts every other enemy fighter near where it hit. */
-function blastAround(b: Battle, bolt: Bolt, hit: Craft) {
+/** A Nova shell's burst hurts every other enemy fighter near where it hit. */
+export function blastAround(b: Battle, bolt: Bolt, hit?: Craft) {
   const r = bolt.blast ?? 0;
-  b.events.push({ type: 'boom', pos: [...bolt.pos], big: false, kind: 'gunship' });
+  b.events.push({ type: 'blast', pos: [...bolt.pos], size: r, far: false });
   for (const o of b.crafts) {
     if (o === hit || !o.alive || o.side === bolt.side) continue;
     const d = dist(o.pos, bolt.pos);
@@ -1924,8 +1984,8 @@ function flyWing(b: Battle, c: Craft, dt: number) {
   if (t && c.cool <= 0) fire(b, c, leadPoint(c.pos, t.pos, velocityOf(t)));
 }
 
-/** A missile turns toward its target at its own rate; a lost target leaves it flying straight. */
-function steerMissile(b: Battle, bolt: Bolt, dt: number) {
+/** A homing shot turns toward its target at its own rate; a lost target leaves it flying straight. */
+function steerBolt(b: Battle, bolt: Bolt, dt: number) {
   const t = bolt.seek == null ? undefined : b.crafts[bolt.seek];
   if (!t?.alive) {
     bolt.seek = null;
@@ -1935,7 +1995,7 @@ function steerMissile(b: Battle, bolt: Bolt, dt: number) {
   const have = norm(bolt.vel);
   const want = norm(sub(t.pos, bolt.pos));
   const ang = Math.acos(Math.max(-1, Math.min(1, dot(have, want))));
-  const k = ang > 1e-6 ? Math.min(1, (MISSILE_TURN * dt) / ang) : 1;
+  const k = ang > 1e-6 ? Math.min(1, ((bolt.turn ?? 0) * dt) / ang) : 1;
   bolt.vel = scale(norm(add(scale(have, 1 - k), scale(want, k))), speed);
 }
 
@@ -1944,6 +2004,12 @@ export function nextWeapon(b: Battle): WeaponId {
   const i = WEAPONS.findIndex((w) => w.id === b.weapon);
   b.weapon = WEAPONS[(i + 1) % WEAPONS.length].id;
   return b.weapon;
+}
+
+/** Takes this attack: its gun, and the choice inside it. */
+export function setMod(b: Battle, w: WeaponId, m: ModId) {
+  b.weapon = w;
+  b.mods[w] = m;
 }
 
 /** Changes the choice inside the gun in hand (Rapid, Twin, Spread …). */
@@ -2054,6 +2120,7 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'repair') return 'Repairing at the station';
   if (e.type === 'fixed') return 'Carrier crew: all parts mended';
   if (e.type === 'nova') return 'Supernova held: guns overcharged';
+  if (e.type === 'charged') return 'Shockwave ready: get in close';
   if (e.type === 'jammed') return 'Guns jammed!';
   if (e.type === 'wing') return 'Squadron launched';
   if (e.type === 'evade') return EVADE_NOTES[e.move];

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST, CRUISE, type RallyNews } from './space';
+import type { BattleEvent, RallyNews } from './space';
+import { BOOST, CRUISE } from './space';
+import type { BoltLook } from './space-arms';
 import { cueFor, type Ear, engineTone, falloff, HEAR, panOf } from './space-sound';
 
 const ear: Ear = { pos: [0, 0, 0], yaw: 0 };
@@ -39,6 +41,19 @@ describe('space sound rules', () => {
     expect(
       cueFor({ type: 'shot', pos: [HEAR * 2, 0, 0], side: 'raider', player: false }, ear),
     ).toBeNull();
+  });
+
+  it('gives each ray, the Shock and the Shockwave a voice of its own; the Echo never pings', () => {
+    const shot = (look: BoltLook) =>
+      cueFor({ type: 'shot', pos: [0, 0, 0], side: 'ember', player: true, look }, ear)?.kind;
+    const looks: BoltLook[] = ['echo', 'lance', 'nova', 'shock'];
+    expect(looks.map(shot)).toEqual(looks);
+    expect(shot('twin')).toBe('laser');
+    const hit: BattleEvent = { type: 'hit', pos: [50, 0, 0], side: 'ember' };
+    expect(cueFor({ ...hit, look: 'echo' }, ear)).toBeNull();
+    expect(cueFor({ ...hit, look: 'lance' }, ear)?.kind).toBe('hit');
+    expect(cueFor({ type: 'shockwave', pos: [0, 0, 0], struck: [] }, ear)?.kind).toBe('bigBoom');
+    expect(cueFor({ type: 'charged' }, ear)?.kind).toBe('chime');
   });
 
   it('booms louder for the big ones, and you feel a hit on you', () => {

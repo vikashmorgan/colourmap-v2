@@ -41,6 +41,7 @@ import {
   HULL_RADIUS,
   hullDistance,
   IDLE_PAD,
+  inWave,
   isSputnik,
   LAUNCH_CLEAR,
   LOCK_RANGE,
@@ -53,7 +54,6 @@ import {
   MINE_DMG,
   MINE_FUSE,
   MINE_SENSE,
-  MISSILE_DMG,
   makeHoops,
   makeMines,
   makeRocks,
@@ -100,6 +100,7 @@ import {
   scale,
   segmentHits,
   setLockOn,
+  shockwave,
   startRoll,
   step,
   sub,
@@ -117,9 +118,11 @@ import {
 } from './space';
 import {
   CHAIN_HOPS,
+  ECHO_DMG,
   FREEZE_TIME,
-  HEAVY_DMG,
   JAM_TIME,
+  LANCE_DMG,
+  NOVA_SHELL_BLAST,
   SHIELD_MAX,
   SHIELD_WAIT,
   SHOCK_ECHO_DELAY,
@@ -127,8 +130,11 @@ import {
   SHOCK_EVERY,
   SHOCK_RAY_COOL,
   SHOCK_RAY_DMG,
-  SHOCK_RAY_REACH,
+  SHOCK_SPUTTER,
   SHOCK_TIME,
+  WAVE_KILLS,
+  WAVE_NEAR,
+  WAVE_REACH,
   WRECK_TIME,
 } from './space-arms';
 import { JUMPS } from './space-rally-land';
@@ -745,44 +751,65 @@ describe('barrel roll', () => {
 });
 
 describe('guns', () => {
-  it('starts on lasers and cycles lasers, missiles, stasis', () => {
+  it('starts on lasers and cycles lasers, rays, stasis', () => {
     const b = clear();
     expect(b.weapon).toBe('lasers');
-    expect(WEAPONS.map((w) => w.id)).toEqual(['lasers', 'missiles', 'stasis']);
-    expect(nextWeapon(b)).toBe('missiles');
+    expect(WEAPONS.map((w) => w.id)).toEqual(['lasers', 'rays', 'stasis']);
+    expect(nextWeapon(b)).toBe('rays');
     expect(nextWeapon(b)).toBe('stasis');
     expect(nextWeapon(b)).toBe('lasers');
     expect(weaponName('stasis')).toBe('Stasis');
   });
 
-  it('fires one missile that homes on your lock and hits hard', () => {
+  it('flows an Echo ray to whatever your lock holds, at the far edge of the lock', () => {
     const b = clear();
-    b.weapon = 'missiles';
+    b.weapon = 'rays';
     playerOf(b).cool = 0;
     const p = pirate(b);
-    p.pos = [60, 0, 200];
+    p.pos = [400, 0, LOCK_RANGE - 150];
     p.speed = 0;
-    p.yaw = 0;
+    p.cool = 99;
     b.lock = p.id;
-    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
-    const missiles = b.bolts.filter((x) => x.look === 'missiles');
-    expect(missiles).toHaveLength(1);
-    expect(missiles[0].seek).toBe(p.id);
     const hp = p.hp;
-    for (let i = 0; i < 180 && p.hp === hp; i++) {
-      b.lock = p.id;
-      step(b, IDLE_PAD, 1 / 60);
+    let beats = 0;
+    for (let i = 0; i < 60; i++) {
+      step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+      beats += b.events.filter((e) => e.type === 'hit' && e.look === 'echo').length;
     }
-    expect(hp - p.hp).toBeGreaterThanOrEqual(Math.min(hp, MISSILE_DMG));
+    expect(beats).toBeGreaterThan(3);
+    expect(hp - p.hp).toBeGreaterThan(ECHO_DMG * 3);
   });
 
-  it('sends missiles straight with lock-on off', () => {
+  it('sends rays straight ahead with lock-on off', () => {
     const b = clear();
-    b.weapon = 'missiles';
+    b.weapon = 'rays';
     playerOf(b).cool = 0;
     b.lockOn = false;
+    pirate(b).pos = [60, 0, 200];
     step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
     expect(b.bolts[0].seek).toBeNull();
+    expect(b.bolts[0].vel[0]).toBeCloseTo(0);
+  });
+
+  it('strikes with a Lance through every pirate in its line, each once', () => {
+    const b = clear();
+    b.weapon = 'rays';
+    b.mods.rays = 'lance';
+    playerOf(b).cool = 0;
+    b.lockOn = false;
+    const line = b.crafts.filter((c) => c.kind === 'gunship').slice(0, 3);
+    line.forEach((c, i) => {
+      c.pos = [0, 0, 150 + i * 120];
+      c.speed = 0;
+      c.cool = 99;
+      c.hp = c.maxHp = 500;
+    });
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    for (let i = 0; i < 40; i++) step(b, IDLE_PAD, 1 / 60);
+    const lost = line.map((c) => c.maxHp - c.hp);
+    expect(lost[0]).toBeGreaterThanOrEqual(LANCE_DMG * 0.9);
+    expect(lost[1]).toBeCloseTo(lost[0]);
+    expect(lost[2]).toBeCloseTo(lost[0]);
   });
 
   it('fires a short fan of pellets with the Spread choice', () => {
@@ -1359,14 +1386,14 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
 
   it('changes the choice inside the gun in hand, round and round', () => {
     const b = clear();
-    expect(b.mods).toEqual({ lasers: 'rapid', missiles: 'seeker', stasis: 'freeze' });
+    expect(b.mods).toEqual({ lasers: 'rapid', rays: 'echo', stasis: 'freeze' });
     expect(nextMod(b)).toBe('twin');
     expect(nextMod(b)).toBe('spread');
     expect(nextMod(b)).toBe('rapid');
     b.weapon = 'stasis';
     expect(nextMod(b)).toBe('shock');
     expect(b.mods.lasers).toBe('rapid');
-    expect(newBattle(11, { mods: { missiles: 'heavy' } }).mods.missiles).toBe('heavy');
+    expect(newBattle(11, { mods: { rays: 'nova' } }).mods.rays).toBe('nova');
   });
 
   it('fires two heavier bolts side by side with Twin', () => {
@@ -1380,29 +1407,38 @@ describe('round 8: gun choices, stasis, wrecks, sound barrier and squadron', () 
     expect(twins[0].dmg).toBeGreaterThan(14);
   });
 
-  it('fans out three seekers with Cluster, and one slow heavy torpedo that bursts', () => {
+  it('flies a Nova shell to your lock and bursts over the pack round it', () => {
     const b = clear();
-    b.weapon = 'missiles';
-    b.mods.missiles = 'cluster';
-    fireOnce(b);
-    expect(b.bolts.filter((x) => x.look === 'missiles')).toHaveLength(3);
-    const h = clear();
-    h.weapon = 'missiles';
-    h.mods.missiles = 'heavy';
-    h.lockOn = false;
-    const p = ahead(h);
-    const q = pirate(h, 'sputnik');
-    q.pos = [10, 0, 125];
+    b.weapon = 'rays';
+    b.mods.rays = 'nova';
+    const p = ahead(b);
+    const q = pirate(b, 'sputnik');
+    q.pos = [p.pos[0] + 25, 0, p.pos[2]];
     q.speed = 0;
     q.cool = 99;
-    fireOnce(h);
-    const torpedo = h.bolts.find((x) => x.look === 'heavy');
-    expect(torpedo?.dmg).toBe(HEAVY_DMG);
-    expect(torpedo?.blast).toBeGreaterThan(0);
-    for (let i = 0; i < 120 && p.hp === p.maxHp; i++) step(h, IDLE_PAD, 1 / 60);
+    b.lock = p.id;
+    fireOnce(b);
+    expect(b.bolts.find((x) => x.look === 'nova')?.seek).toBe(p.id);
+    const bursts: number[] = [];
+    for (let i = 0; i < 120 && p.hp === p.maxHp; i++) {
+      step(b, IDLE_PAD, 1 / 60);
+      for (const e of b.events) if (e.type === 'blast') bursts.push(e.size);
+    }
     expect(p.hp).toBeLessThan(p.maxHp);
-    // The burst caught the Sputnik beside it too.
     expect(q.hp).toBeLessThan(q.maxHp);
+    expect(bursts).toEqual([NOVA_SHELL_BLAST]);
+  });
+
+  it('curves a stasis pulse to your lock, off to the side', () => {
+    const b = clear();
+    b.weapon = 'stasis';
+    const p = ahead(b, 'gunship', 300);
+    p.pos = [150, 0, 300];
+    p.speed = 0;
+    b.lock = p.id;
+    fireOnce(b);
+    for (let i = 0; i < 150 && p.stun === 0; i++) step(b, IDLE_PAD, 1 / 60);
+    expect(p.stunKind).toBe('freeze');
   });
 
   it('freezes a pirate: it flies straight and holds fire, then is free again', () => {
@@ -1698,6 +1734,67 @@ describe('round 10: giant ships and the trench run', () => {
   });
 });
 
+describe('the Shockwave', () => {
+  const at = (c: Craft, x: number) => {
+    c.pos = [x, 0, 0];
+    c.speed = 0;
+    c.cool = 99;
+  };
+
+  it('fills with four pirates down, then waits for you to be close', () => {
+    const b = clear();
+    const heard: string[] = [];
+    const foes = b.crafts.filter((c) => c.side === 'raider').slice(0, WAVE_KILLS);
+    foes.forEach((p, i) => {
+      expect(shockwave(b)).toBe(false);
+      expect(b.charge).toBe(i);
+      p.pos = [0, 0, 60];
+      p.hp = 1;
+      b.bolts = [
+        {
+          pos: [0, 0, 50],
+          vel: [0, 0, 300],
+          side: 'ember',
+          life: 1,
+          dmg: 5,
+          heavy: false,
+          mine: true,
+        },
+      ];
+      step(b, IDLE_PAD, 1 / 30);
+      for (const e of b.events) if (e.type === 'charged') heard.push(e.type);
+    });
+    expect(b.charge).toBe(WAVE_KILLS);
+    expect(heard).toHaveLength(1);
+    expect(eventNote({ type: 'charged' })).toMatch(/Shockwave ready/);
+    // No pirate in reach: nothing goes off, nothing is spent.
+    expect(inWave(b)).toHaveLength(0);
+    expect(shockwave(b)).toBe(false);
+    expect(b.charge).toBe(WAVE_KILLS);
+  });
+
+  it('destroys pirates right round you, shocks those further out, spares the rest', () => {
+    const b = clear();
+    b.charge = WAVE_KILLS;
+    const [near, mid, far] = b.crafts.filter((c) => c.kind === 'gunship');
+    at(near, WAVE_NEAR - 20);
+    at(mid, WAVE_REACH - 20);
+    at(far, WAVE_REACH + 60);
+    playerOf(b).pos = [0, 0, 0];
+    expect(shockwave(b)).toBe(true);
+    step(b, IDLE_PAD, 1 / 60);
+    expect(near.alive).toBe(false);
+    expect(mid.alive).toBe(true);
+    expect(mid.stunKind).toBe('shock');
+    expect(far.stunKind).toBeNull();
+    const wave = b.events.find((e) => e.type === 'shockwave');
+    expect(wave).toMatchObject({ struck: [near.id, mid.id] });
+    // Spent, and its own kills do not fill the next.
+    expect(b.charge).toBe(0);
+    expect(shockwave(b)).toBe(false);
+  });
+});
+
 describe('the Shock ray and your shield', () => {
   const still = (c: Craft, pos: [number, number, number]) => {
     c.pos = pos;
@@ -1742,12 +1839,26 @@ describe('the Shock ray and your shield', () => {
     expect(gunships[1].maxHp - gunships[1].hp).toBeGreaterThan(gunships[3].maxHp - gunships[3].hp);
   });
 
-  it('shoots out into nothing when no pirate is near your nose', () => {
+  it('always strikes the pirate your lock holds, at the edge of the lock (2026-12-24)', () => {
+    const b = clear();
+    const p = pirate(b);
+    // Far beyond the old 420 m, and well off the nose, but inside the red diamond.
+    still(p, [380, 0, 700]);
+    b.weapon = 'stasis';
+    b.mods.stasis = 'shock';
+    b.lock = p.id;
+    playerOf(b).cool = 0;
+    step(b, { ...IDLE_PAD, fire: true }, 1 / 60);
+    expect(b.events.find((e) => e.type === 'ray')).toMatchObject({ hit: true, id: p.id });
+    expect(p.stunKind).toBe('shock');
+  });
+
+  it('only sputters at your nose when there is no pirate to strike', () => {
     const b = clear();
     shockAt(b);
     const ray = b.events.find((e) => e.type === 'ray');
     expect(ray).toMatchObject({ hit: false });
-    if (ray?.type === 'ray') expect(ray.to[2] - ray.from[2]).toBeCloseTo(SHOCK_RAY_REACH);
+    if (ray?.type === 'ray') expect(ray.to[2] - ray.from[2]).toBeCloseTo(SHOCK_SPUTTER);
     expect(b.echoes).toHaveLength(0);
   });
 

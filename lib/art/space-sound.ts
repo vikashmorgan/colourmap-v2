@@ -12,6 +12,10 @@ import { type BattleEvent, BOOST, CRUISE, type RallyNews, type Vec3 } from './sp
 export type CueKind =
   | 'laser'
   | 'laserFoe'
+  | 'echo'
+  | 'lance'
+  | 'nova'
+  | 'shock'
   | 'laserAlly'
   | 'hit'
   | 'hitYou'
@@ -92,11 +96,19 @@ function rallyCue(what: RallyNews): Cue | null {
 export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
   switch (e.type) {
     case 'shot':
-      if (e.player) return own('laser', 0.45);
+      if (e.player) {
+        if (e.look === 'echo') return own('echo', 0.3);
+        if (e.look === 'lance') return own('lance', 0.6);
+        if (e.look === 'nova') return own('nova', 0.6);
+        if (e.look === 'shock') return own('shock', 0.55);
+        return own('laser', 0.45);
+      }
       return at(ear, e.pos, e.side === 'raider' ? 'laserFoe' : 'laserAlly', 0.4);
     case 'hit':
       // A pirate's hit right on you is felt, not only heard.
       if (e.side === 'raider' && dist(ear.pos, e.pos) < 20) return own('hitYou', 0.8);
+      // An Echo ray hums as it burns; it does not ping on every beat.
+      if (e.look === 'echo') return null;
       return at(ear, e.pos, 'hit', 0.35);
     case 'boom':
       if (e.big) return at(ear, e.pos, 'bigBoom', 1, 5);
@@ -108,6 +120,10 @@ export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
         2,
         e.kind === 'sputnik' ? 1.3 : 1,
       );
+    case 'shockwave':
+      return own('bigBoom', 1, 1.2);
+    case 'charged':
+      return own('chime', 0.6, 0.75);
     case 'wreck':
       return e.player ? own('bigBoom', 1, 0.9) : null;
     case 'blast':
