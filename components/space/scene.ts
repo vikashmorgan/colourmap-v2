@@ -79,6 +79,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import { cueFor, engineTone } from '@/lib/art/space-sound';
+import { hiddenBy, sunsetAt, sunToward } from '@/lib/art/space-sunset';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
@@ -117,7 +118,15 @@ import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-p
 import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import { type OutpostsView, outposts } from './outposts';
-import { JUPITER_DIR, JUPITER_DISTANCE, paintPlanet, planet, turnPlanet } from './planet';
+import {
+  JUPITER_DIR,
+  JUPITER_DISTANCE,
+  JUPITER_RADIUS,
+  paintPlanet,
+  planet,
+  sunsetPlanet,
+  turnPlanet,
+} from './planet';
 import {
   FINISHES,
   farSun,
@@ -208,9 +217,11 @@ export interface LockMark {
   stun: 'freeze' | 'shock' | null;
 }
 
-/** Where the satellites drift. */
+/** How strong the sun is over the fight in space. */
+const SPACE_SUN = 2.4;
 /** Thinner haze for the bigger battlefield: the far fleet reads as a silhouette. */
 export const SPACE_FOG = 0.00028 / Math.sqrt(WORLD);
+/** Where the satellites drift. */
 export const SATELLITES: Vec3[] = (
   [
     [420, 160, -300],
@@ -268,6 +279,7 @@ export class SpaceScene {
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
+  private sunDisc: THREE.Group;
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
   private capitals: CapitalView[] = [];
@@ -396,6 +408,7 @@ export class SpaceScene {
     this.scene.add(this.sun, this.fill);
     const stars = starfield();
     const sunDisc = farSun();
+    this.sunDisc = sunDisc;
     this.scene.add(stars, sunDisc);
     // A broad warm haze round the battle, stronger under the Warm haze sky.
     this.haze = glowSprite('#7a4a28', 6000, 0);
@@ -631,7 +644,7 @@ export class SpaceScene {
     if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
     else this.sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.sun.color.set(onMars ? L.sun : '#ffd8b0');
-    this.sun.intensity = onMars ? L.power : 2.4;
+    this.sun.intensity = onMars ? L.power : SPACE_SUN;
     this.fill.color.set(onMars ? L.sky : '#4a3c30');
     this.fill.groundColor.set(onMars ? L.sand : '#0a0806');
     this.fill.intensity = onMars ? L.fill : 0.5;
@@ -998,11 +1011,28 @@ export class SpaceScene {
       .multiplyScalar(JUPITER_DISTANCE)
       .add(this.camera.position);
     turnPlanet(this.planet, this.t);
+    this.lightSky();
     this.tunnel.group.position.copy(this.camera.position);
     this.tunnel.group.quaternion.copy(this.camera.quaternion);
     this.tunnel.update(this.t, this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
     this.renderer.render(this.scene, this.camera);
     this.sendStatus(false);
+  }
+
+  /** The sky's own light, frame by frame: in space the sun that sets behind the planet now and then,
+   * over Mars the ships' haze, which takes the sky's colour wherever you look. */
+  private lightSky() {
+    if (this.battle.place === 'mars') {
+      this.mars?.haze(this.camera, (this.scene.fog as THREE.FogExp2).color);
+      return;
+    }
+    const k = this.design.planet === 'none' ? 0 : sunsetAt(this.t);
+    const dir = new THREE.Vector3(...sunToward(SUN_DIR.toArray(), JUPITER_DIR.toArray(), k));
+    const gone = hiddenBy(dir.toArray(), JUPITER_DIR.toArray(), JUPITER_RADIUS / JUPITER_DISTANCE);
+    this.sunDisc.quaternion.setFromUnitVectors(SUN_DIR, dir);
+    sunsetPlanet(this.planet, dir, k, gone);
+    this.sun.position.copy(dir).multiplyScalar(100);
+    this.sun.intensity = SPACE_SUN * (1 - 0.72 * gone);
   }
 
   private placeCraft(c: Craft, v: FighterView, dt: number) {

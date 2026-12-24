@@ -11,12 +11,15 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
+import { fallenRing } from './fallen-ring';
+import { formations } from './formations';
 import { landedShip } from './landed-ship';
-import { inAir, marsSkyDome, stepAir } from './mars-air';
+import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsTowns } from './mars-towns';
+import { spindrift, stormWall } from './mars-weather';
 import { portal } from './props';
 import { sulfurLakes } from './sulfur';
 
@@ -26,11 +29,11 @@ export const MARS_SKY = '#a2623c';
 export const MARS_FOG = 0.00024;
 /** The low sun's light on ships and buildings, and what the sky and the sand throw back. */
 export const MARS_SUNLIGHT = {
-  sun: '#ffc48c',
-  power: 3.1,
-  sky: '#b87c58',
-  sand: '#5e2e1a',
-  fill: 1.5,
+  sun: '#ffb56e',
+  power: 4.5,
+  sky: '#9c5a40',
+  sand: '#6a3218',
+  fill: 1.05,
 };
 
 /**
@@ -172,6 +175,8 @@ export function marsGate(to: Place): THREE.Group {
 export interface MarsWorldView {
   group: THREE.Group;
   update(t: number): void;
+  /** The colour of the haze where the camera looks, for the ships' own fog. */
+  haze(camera: THREE.Camera, out: THREE.Color): void;
 }
 
 /** Everything below and around the fight over Mars. */
@@ -179,6 +184,11 @@ export function marsWorld(): MarsWorldView {
   const group = new THREE.Group();
   const devils = dustDevils();
   group.add(marsSkyDome(), desert(), mesas(), boulders(), farCity(), devils);
+  const wall = stormWall();
+  group.add(wall, spindrift());
+  const ring = fallenRing();
+  ring.position.y += MARS_GROUND;
+  group.add(ring);
   // The radio-dish fields, twice the racing map's size, each field turned its own way.
   const spots = marsDishSpots();
   const metal = inAir(
@@ -227,16 +237,22 @@ export function marsWorld(): MarsWorldView {
   group.add(city.group);
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   group.add(marsTowns(MARS_GROUND).group);
+  group.add(formations(MARS_GROUND));
   const lakes = sulfurLakes();
   lakes.position.y = MARS_GROUND;
   group.add(lakes);
+  const look = new THREE.Vector3();
   return {
     group,
     update(t) {
       stepAir(t);
       PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);
+      (wall.userData.tick as (t: number) => void)(t);
       city.update(t);
+    },
+    haze(camera, out) {
+      skyToward(camera.getWorldDirection(look), camera.position, out);
     },
   };
 }

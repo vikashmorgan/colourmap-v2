@@ -971,6 +971,66 @@ the background".
 - **Saturn** gets the same light and softer, paler clouds, level with its rings.
 - **Light to run.** The clouds are painted once when the scene is built. No picture is downloaded.
 
+## Round 26: the rocks of Mars, and moss (built 2026-12-24)
+
+Asked 2026-12-24, with three photos of orange lichen on a grey stone: "improve overall rock game on
+mars and use these mousses as vegetal life on the planet. With lighter on the outer parts to give it a
+vibe". Then: "show me rocks on mars and rock formations. And how u blend it with the sand vibes. And
+how u can use cool geological styles"; and, with a photo of a desert rose, "rose des sables vibes
+interesting as well". Plan in `lib/art/mars-formations.ts`.
+
+- **Sixteen rock formations in seven real styles**, in families over the open desert: hoodoos (spires
+  under hard caps), natural arches you can fly through, yardangs (ridges the wind has cut, all pointing
+  much the same way), cross-bedded sandstone (dunes turned to stone), honeycomb rock, basalt columns and
+  desert roses. Each is one piece of rock, never blocks put together. They are solid; the way through an
+  arch is open.
+- **Rock and sand are one ground.** Sand is banked against every foot and lies on ledges, in the
+  floor's own colour and with its ripples, so there is no line where rock meets sand. This goes for
+  the cliffs, the crater, the mesas, the gates and the loose rocks too.
+- **Moss is the plant life of Mars.** It grows in rosettes that run together: dark and crumbled in the
+  middle, orange folds, a pale rim that keeps a little light of its own in the shade. It grows on rock
+  and on the sand round the formations, in patches, with bare ground between. Never on glowing ore.
+- **Better loose rocks.** The boulders and the blocks fallen from the cliffs are broken stone, no
+  longer boxes. The far mesas have beds, ledges and gullies, in a browner red.
+- **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
+  smallest patches and its fine folds.
+
+## Round 27: one world (built 2026-12-24)
+
+Asked 2026-12-24: "what other things we can do that give the world coherence and beauty and something
+that looks visually amazing", then "All of them" to a list of eight ideas. Where this differs from
+"Mars: the air, the land and the lights", this is right.
+
+- **One light.** Over Mars a broad golden sun hangs low behind the towers. Every building, rock and
+  dome throws a long shadow on the sand (the ground picture now covers the cliffs, the crater, the
+  mesas and the ring), and anything with the sun behind it wears the same thin gold rim.
+- **One dust.** What is near stays crisp; what is far goes pale in layers. Three ranks of mountains
+  stand on the horizon, each more dust than the one before. Ships fade into the colour of the sky
+  behind them, gold toward the sun and umber away from it.
+- **Everything touches the ground.** Sand banks against the foot of whatever stands on Mars and lies
+  on its ledges and roofs. It is matt, even on copper. Rock lays its own sand; glass stays clean.
+- **Real dunes.** The wind blows from the sun's side, so each dune has a long lit back and a steep
+  dark lee, with ripples over it. They lie down where things stand. Craters are few and worn.
+- **One story.** The city's windows, the glow in the domes and the light they spill on the sand
+  breathe in one slow wave that goes out from the works, on the same beat as the ore (6.25 s).
+- **Empty desert, one giant landmark.** The north is left to the dunes and **the fallen ring**: the
+  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. Seen from the middle of the
+  fight, the moon hangs inside it. It broke near the top. Some windows are still warm and the pulse
+  runs round it to the break. The band is solid; fly through the middle or the gap. The moon is
+  paler and calmer, in the sand's own colours.
+- **Moments that move.**
+  - *The storm has a front.* A wall of dust over a kilometre high rolls across the field from the
+    sun's side. The air is clear until it passes you and thick after. Same times as before (45 s,
+    every two minutes), and still only a look.
+  - *Sand streams* off the dunes' crests, more in a storm.
+  - *The sun sets behind Jupiter.* Every five minutes over the fight in space the sun slides across
+    the sky and goes behind the planet, whose edge burns as one thin ring for 16 s; then it comes
+    back. The light dims with it. You always arrive in full light. With no planet in the design
+    space, the sun stays put.
+- **Light on a phone.** The dunes come from one small picture made on the device; the mountains are
+  part of the sky. The wall, the streaming sand and the ring (with a coarse far copy) are the only
+  new drawings. Nothing is downloaded.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

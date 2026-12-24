@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { bakeLight, type Shade, type Spill } from './copper';
+import { bakeLight, rockShape, type Shade, type Spill } from './copper';
 import { chance } from './mars-land';
 
 export interface Slab {
@@ -245,17 +245,17 @@ export function cliffSlab(
   for (let i = 0; i < boulders; i++) {
     const out = 34 + 150 * r() * r();
     const size = (5 + 20 * r() ** 3) * (1.2 - out / 260);
-    const rock = new THREE.BoxGeometry(size * 1.5, size, size * 1.2, 2, 2, 2);
-    const p = rock.attributes.position;
-    const [a, b, c] = [r() * 9, r() * 9, r() * 9];
-    for (let k = 0; k < p.count; k++) {
-      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
-      const m =
-        0.84 + 0.17 * Math.sin(x * 0.9 + a) * Math.sin(y * 1.3 + b) + 0.09 * Math.sin(z + c);
-      p.setXYZ(k, x * m, y * m, z * m);
-    }
-    rock.rotateY(a);
-    rock.rotateX((b - 4.5) * 0.12);
+    // Broken off the face: the wall's own stone, one side sheared flat.
+    const cut = new THREE.Vector3(r() - 0.5, 0.4 + r() * 0.6, r() - 0.5).normalize();
+    const { geo: rock } = rockShape(
+      {
+        r: size * 0.8,
+        seed: Math.floor(r() * 900),
+        shape: [1.25, 0.8, 1],
+        cuts: [{ n: cut, h: size * 0.5 }],
+      },
+      size > 11 ? 4 : 2,
+    );
     const along = r();
     const spot = [s.x1 + (s.flare ?? 0) + out, size * 0.3, s.z0 + along * l];
     if (s.bend !== undefined) bent(s, s.bend, spot, 0);
@@ -266,9 +266,8 @@ export function cliffSlab(
       spot[2] = mid[1] + Math.sin(along * Math.PI * 2) * (far + (l - w) / 2);
     }
     rock.translate(spot[0], spot[1], spot[2]);
-    rock.computeVertexNormals();
-    rock.deleteAttribute('uv');
     bakeLight(rock, sun, [], []);
+    rock.deleteAttribute('uv');
     parts.push(rock);
   }
   const all = mergeGeometries(parts) as THREE.BufferGeometry;

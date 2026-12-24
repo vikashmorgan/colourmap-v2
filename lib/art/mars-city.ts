@@ -11,6 +11,8 @@
  * share one plan. Pure: no three.js.
  */
 
+import { formationSolids } from './mars-formations';
+import { ringSolids } from './mars-ring';
 import { MARS_SHIPS, marsShipSolids } from './mars-ships';
 import { marsTownSolids } from './mars-towns';
 import type { Vec3 } from './space';
@@ -484,6 +486,8 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   });
   out.push(...marsTownSolids(ground));
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
+  out.push(...formationSolids(ground));
+  out.push(...ringSolids(ground));
   return out;
 }
 

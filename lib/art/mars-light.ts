@@ -15,6 +15,7 @@ import {
   type MarsSolid,
   marsCitySolids,
 } from './mars-city';
+import { FORMATIONS, reachOf } from './mars-formations';
 import type { Vec3 } from './space';
 
 const unit = (v: Vec3): Vec3 => {
@@ -22,13 +23,16 @@ const unit = (v: Vec3): Vec3 => {
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 
-/** The sun's disc: low behind the towers, so the city stands dark against its glow. */
-export const MARS_SUN: Vec3 = unit([0.95, 0.24, -0.2]);
-/** The light it throws, a little steeper than the disc so the shadows stay on the plain. */
-export const MARS_LIGHT: Vec3 = unit([0.95, 0.46, -0.2]);
+/** The sun's disc: low and golden behind the towers, so the city stands dark against its glow. */
+export const MARS_SUN: Vec3 = unit([0.95, 0.185, -0.2]);
+/** The light it throws, a little steeper than the disc so the long shadows stay on the plain. */
+export const MARS_LIGHT: Vec3 = unit([0.95, 0.32, -0.2]);
+/** The way the wind blows over the floor (x, z): out of the sun, so dunes are lit on their long
+ * side and dark on their steep one. */
+export const MARS_WIND: [number, number] = [-0.978, 0.206];
 
 /** The square of desert the ground picture covers, and how many samples across and along it. */
-export const MARS_MAP = { x0: -900, x1: 2700, z0: -1100, z1: 2100, w: 512, h: 456 };
+export const MARS_MAP = { x0: -3300, x1: 2900, z0: -3000, z1: 4100, w: 720, h: 824 };
 
 /** How far a ray from p along unit d enters a solid, or null when it misses. */
 export function rayHits(s: MarsSolid, p: Vec3, d: Vec3): boolean {
@@ -174,8 +178,10 @@ export function levelAt(x: number, z: number, feet: [number, number, number][]):
 
 /** The feet of the whole city, for levelling the sand under it. */
 export function cityFeet(): [number, number, number][] {
-  return marsCitySolids(0)
-    .filter((s) => s.tag !== 'bubble')
+  // A formation is one foot, however many lumps it is, level out to the edge of its sand.
+  const rocks = FORMATIONS.map((f): [number, number, number] => [f.x, f.z, reachOf(f) - 85]);
+  const built = marsCitySolids(0)
+    .filter((s) => s.tag !== 'bubble' && s.tag !== 'formation')
     .map((s) => {
       const f = footprint(s);
       return [(f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, Math.hypot(f.x1 - f.x0, f.z1 - f.z0) / 2] as [
@@ -184,6 +190,7 @@ export function cityFeet(): [number, number, number][] {
         number,
       ];
     });
+  return [...built, ...rocks];
 }
 
 /** A storm comes every STORM_EVERY seconds and takes STORM_LAST to pass. */
@@ -194,4 +201,19 @@ export const STORM_LAST = 45;
 export function marsStorm(t: number): number {
   const u = (t % STORM_EVERY) - (STORM_EVERY - STORM_LAST);
   return u <= 0 ? 0 : Math.sin((Math.PI * u) / STORM_LAST) ** 2;
+}
+
+/** How far out the wall of dust starts, and ends (m upwind of the middle, then downwind). */
+export const STORM_REACH = 7200;
+
+/** Where the storm's front stands: metres upwind of the middle (below 0: it has passed), and how
+ * solid its wall of dust looks (0: there is none). Behind the front the air is thick. */
+export function stormFront(t: number): { at: number; wall: number } {
+  const u = ((t % STORM_EVERY) - (STORM_EVERY - STORM_LAST)) / STORM_LAST;
+  if (u <= 0) return { at: STORM_REACH, wall: 0 };
+  const rise = (a: number, b: number) => {
+    const k = Math.min(1, Math.max(0, (u - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  return { at: STORM_REACH * (1 - 2 * u), wall: rise(0, 0.12) * (1 - rise(0.86, 1)) };
 }
