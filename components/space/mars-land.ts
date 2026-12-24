@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { cityFeet, levelAt, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
+import { cityFeet, leveller, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
 import { OASIS } from '@/lib/art/mars-oasis';
 import { SULFUR } from '@/lib/art/mars-sulfur';
 import { REBEL_MOON } from '@/lib/art/rebel-world';
@@ -35,6 +35,7 @@ export function desert(): THREE.Mesh {
   for (const s of marsDishSpots()) feet.push([s[0], s[2], 10]);
   // The sulfur fields lie level, so their edges meet the sand.
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
+  const level = leveller(feet);
   const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
   for (let i = 0; i < p.count; i++) {
     // The middle of the grid sits between the dish fields and the city.
@@ -42,7 +43,7 @@ export function desert(): THREE.Mesh {
     const z = wide(p.getZ(i)) + 300;
     const dune = Math.abs(Math.sin(x * 0.004 + Math.sin(z * 0.002) * 1.5));
     const swell = 0.5 + 0.5 * Math.sin(x * 0.0011 - z * 0.0017);
-    const h = -(dune * 22 + swell * 34) * (1 - levelAt(x, z, feet));
+    const h = -(dune * 22 + swell * 34) * (1 - level(x, z));
     // Under the oasis's own ground it drops away, so the two never fight.
     const under = Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r - 170 ? -16 : 0;
     p.setXYZ(i, x, Math.min(0, h) + under, z);
@@ -217,13 +218,14 @@ export function boulders(): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geo, strata(), n);
   const feet = cityFeet();
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
+  const level = leveller(feet);
   const r = chance(23);
   const o = new THREE.Object3D();
   let made = 0;
   while (made < n) {
     const cx = -2400 + r() * 5200;
     const cz = -2200 + r() * 5000;
-    if (levelAt(cx, cz, feet) > 0.3) continue;
+    if (level(cx, cz) > 0.3) continue;
     for (let j = 0; j < 9 && made < n; j++) {
       const s = 1.5 + 9 * r() ** 4;
       o.position.set(cx + (r() - 0.5) * 190, -26, cz + (r() - 0.5) * 190);
