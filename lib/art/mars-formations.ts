@@ -1,5 +1,5 @@
 /**
- * The rock formations of Mars (docs/specs/drive-space.md, "Round 26"). Asked 2026-12-24: "show me
+ * The rock formations of Mars (docs/specs/drive-space.md, "Round 29"). Asked 2026-12-24: "show me
  * rocks on mars and rock formations. And how u blend it with the sand vibes. And how u can use cool
  * geological styles", and, with a photo of one he holds, "rose des sables vibes".
  *
@@ -463,10 +463,16 @@ export function formationSolids(ground: number): MarsSolid[] {
 /** How far a formation reaches over the plain, sand and all (m). */
 export const reachOf = (f: Formation) => Math.max(...STYLES[f.kind].half) * f.scale;
 
+/** The race ground of the Mars Rally, which keeps its own clean sand. */
+const RACE = { x0: -2230, x1: 1240, z0: -4060, z1: -1220 };
+
 /** How richly moss may grow on the sand here (0..1): thick round the rocks, thin far out. */
 export function mossAt(x: number, z: number): number {
   let best = 0;
-  let bare = 1;
+  // Bare on the race ground, and thinning toward its edge.
+  const dx = Math.max(RACE.x0 - x, x - RACE.x1, 0);
+  const dz = Math.max(RACE.z0 - z, z - RACE.z1, 0);
+  let bare = clamp(Math.hypot(dx, dz) / 120);
   for (const f of FORMATIONS) {
     const gap = Math.hypot(x - f.x, z - f.z) - reachOf(f) * 0.7;
     best = Math.max(best, 1 - clamp(gap / 420));

@@ -11,6 +11,7 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
+import { marsCrystals } from './crystal-land';
 import { formations } from './formations';
 import { landedShip } from './landed-ship';
 import { inAir, marsSkyDome, stepAir } from './mars-air';
@@ -173,7 +174,7 @@ export function marsGate(to: Place): THREE.Group {
 
 export interface MarsWorldView {
   group: THREE.Group;
-  update(t: number): void;
+  update(t: number, camera?: THREE.Camera): void;
 }
 
 /** Everything below and around the fight over Mars. */
@@ -230,6 +231,9 @@ export function marsWorld(): MarsWorldView {
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   group.add(marsTowns(MARS_GROUND).group);
   group.add(formations(MARS_GROUND));
+  // The copper crystals and the fallen meteorite (lib/art/space-crystals.ts).
+  const crystals = marsCrystals(MARS_GROUND);
+  group.add(crystals.group);
   const lakes = sulfurLakes();
   lakes.position.y = MARS_GROUND;
   group.add(lakes);
@@ -237,8 +241,9 @@ export function marsWorld(): MarsWorldView {
   group.add(marsOasis(MARS_GROUND));
   return {
     group,
-    update(t) {
+    update(t, camera) {
       stepAir(t);
+      if (camera) crystals.update(t, camera);
       PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);
       city.update(t);

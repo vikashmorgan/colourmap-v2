@@ -260,6 +260,25 @@ vec3 starLayer(vec2 p, float cells, float seed, float keep) {
   return col * (core * (0.03 + 1.1 * mag) + halo) * tw;
 }
 
+/* Space under the road (2026-12-24: "so we can see the space below and above"): no ground and no
+   mirror, only the same night carrying on down, its warm band fading below the horizon as it does
+   above, other stars and a second faint arm of the Milky Way. Saturn stands above only. */
+vec3 deepSpace(float az, float yE) {
+  float dn = -yE;
+  vec3 c = mix(C(0.05, 0.035, 0.02), C(0.006, 0.005, 0.004), smoothstep(-0.05, 0.4, dn));
+  c += C(0.9, 0.6, 0.25) * exp(-dn * 16.0) * 0.16;
+  vec2 p = vec2(F0 * az, dn);
+  float mwc = 0.5 + 0.24 * sin(az + 2.6);
+  float mw = exp(-pow((dn - mwc) / 0.2, 2.0));
+  float clump = vn(p * 7.0 + 11.0) * 0.6 + vn(p * 19.0 + 5.0) * 0.4;
+  float below = smoothstep(0.0, 0.12, dn);
+  c += C(0.78, 0.68, 0.56) * mw * (0.2 + 0.8 * clump) * 0.04 * below;
+  // Looking straight down the sky's grid is pinched, so the finest stars give way first.
+  float steep = 1.0 - smoothstep(1.2, 3.0, dn);
+  vec3 st = starLayer(p, 50.0, 41.0, 0.1) + starLayer(p, 120.0, 47.0, 0.06 + 0.16 * mw) * 0.6 * steep + starLayer(p, 260.0, 53.0, 0.02 + 0.1 * mw) * 0.4 * steep;
+  return c + st * below;
+}
+
 // How much of the light Saturn's rings stop at r (in Saturn radii): C, B, Cassini, A, Encke.
 // fine: how much of the ringlets to draw (0 where they would shimmer).
 float ringOpacity(float r, float fine) {
@@ -549,6 +568,12 @@ vec3 scene(vec2 p, out float yHz) {
   float sh = exp(-abs(yE) * 40.0);
   yE += (vn(vec2(az * 60.0, uTime * 3.0)) - 0.5) * 0.004 * sh;
   d.y = yE / F0 * hl;
+#endif
+#if WORLD == 5
+  if (yE < 0.0) {
+    vec3 under = deepSpace(az, yE);
+    return mix(under, uFogCol, (1.0 - exp(-6000.0 * uFogDen)) * (1.0 - smoothstep(0.0, 0.6, -yE)));
+  }
 #endif
   vec3 col = horizon(dir, az, yE);
   // Haze over the sky, thickest low down.

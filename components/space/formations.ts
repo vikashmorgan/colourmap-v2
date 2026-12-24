@@ -1,5 +1,5 @@
 /**
- * The rock formations of Mars as drawn (docs/specs/drive-space.md, "Round 26"): hoodoos, natural
+ * The rock formations of Mars as drawn (docs/specs/drive-space.md, "Round 29"): hoodoos, natural
  * arches, yardangs, cross-bedded sandstone, honeycomb rock, basalt columns and desert roses. The
  * plan and the shapes are lib/art/mars-formations.ts. Each is one skin that runs down into the sand,
  * and wears the same stone, sand and moss as every other rock there (mars-rock.ts).
