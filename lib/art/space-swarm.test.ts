@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Battle, dist, newBattle, playerOf, scale, sub } from './space';
+import { add, type Battle, dist, newBattle, playerOf, scale, sub } from './space';
 import {
   DRONE_RADIUS,
   DRONES,
@@ -88,6 +88,33 @@ describe('the alien swarm', () => {
     expect(b.bolts).toHaveLength(0);
     expect(b.events.some((e) => e.type === 'boom')).toBe(true);
     expect(b.events.some((e) => e.type === 'radio')).toBe(true);
+  });
+
+  it('lets a Lance through every drone in its line, and a Nova shell take the pack round it', () => {
+    for (const look of ['lance', 'nova'] as const) {
+      const b = quiet();
+      const s = newSwarm();
+      // Two drones across the swarm from each other, and a shot along the line through both.
+      stepSwarm(b, s, 1 / 60);
+      const [p, q] = [s.drones[0].pos, s.drones[PER_RING / 2].pos];
+      const line = sub(q, p);
+      b.bolts.push({
+        pos: add(q, scale(line, 0.2)),
+        vel: scale(line, 1.4 * 60),
+        side: 'ember',
+        life: 1,
+        dmg: 60,
+        heavy: false,
+        mine: true,
+        look,
+        ...(look === 'lance' ? { struck: [] } : { blast: 60 }),
+      });
+      b.events = [];
+      stepSwarm(b, s, 1 / 60);
+      expect(s.downed).toBeGreaterThan(1);
+      expect(b.bolts).toHaveLength(look === 'lance' ? 1 : 0);
+      expect(b.events.some((e) => e.type === 'blast')).toBe(look === 'nova');
+    }
   });
 
   it('hunts you when hostile, weaving close and firing, then goes quiet when cleared and wakes again', () => {

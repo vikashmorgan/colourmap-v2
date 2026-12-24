@@ -75,7 +75,7 @@ describe('engine trails', () => {
 });
 
 describe('smoke and debris', () => {
-  it('smokes only from badly hurt fighters, and missiles leave puffs too', () => {
+  it('smokes only from badly hurt fighters, and anything else that burns', () => {
     const b = newBattle();
     const smoke = new Smoke();
     smoke.update(b.crafts, 0.1);
