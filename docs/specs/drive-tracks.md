@@ -777,7 +777,32 @@ A road of gold dots under Saturn.
       STAY WILD in golden serif capitals standing over the way in.
 - [ ] The gate: blue gas fires along both sides, a ring above drawing the gas up, pulsing harder
       as you come closer; it becomes the start/finish of a lap.
-- [ ] A black ocean round the track and a distant landscape on the horizon.
+- [x] The golden track in space (2026-12-24: "work on the golden track and on those bubbles, domes
+      around the golden track in architectures … towers … factories … they have to be like in space
+      so we can see the space below and above"). It takes the place of the black ocean once planned.
+      - **Space below:** no dark ground and no mirror under the track any more. The night carries on
+        below the horizon with its own stars. Saturn is drawn exactly as before, and on the first
+        lap nothing stands in front of it as seen from the grid.
+      - **The road floats:** its floor ends just past the edge (at the lip of a banked bend's
+        kicker, over a high deck, or at the lane beside a loop), and nothing is left under a loop
+        or a jump. A copper keel hangs under it with a sand rail along each side. What you can
+        drive on has not changed.
+      - **Seven kinds of station**, in the space game's worn copper with round warm windows: a rock
+        with a town of domes and glowing ore; glass and copper bubbles joined by tubes; a tower that
+        points down as well as up; a factory on a raft with tanks slung under it; a slowly turning
+        ring of domes; a great copper ring the road runs through; and an open dome of ribs, 260 m
+        across, the road runs through. All but the tower carry one golden dome, in one single gold.
+      - **Where:** about 45 a lap, over, under and beside the road, never in it nor in the air a
+        racer flies through (58 m of clear air beside, 45 m over, 22 m under). One floats far below
+        each long jump.
+      - **The gold dots stay:** the edges, arches, rings, spheres and portal as they were. One dotted
+        tower in three is left, none inside a station, and the constellations drift over and under
+        the road instead of lying on the ground.
+      - **On a phone:** each kind is built once and copied. Past 560 m a station is drawn in a
+        simpler shape, past 2.6 km not at all.
+      - **Code:** `lib/art/gold-space.ts` (what floats where, the floor's edge),
+        `components/drive/gold-space-view.ts` (the stations and the keel), `deepSpace` in
+        `lib/art/drive-shaders.ts`.
 - [ ] The rings change with a colour mode: fire rings, or a few neon ones.
 - [ ] The track draws itself ahead of you; the dots breathe slowly with the music.
 

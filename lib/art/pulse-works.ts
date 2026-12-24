@@ -1,5 +1,5 @@
 /*
- * The pulse factory on Mars (docs/specs/drive-space.md, "Round 26"). Asked 2026-12-24: factories
+ * The pulse factory on Mars (docs/specs/drive-space.md, "Round 32"). Asked 2026-12-24: factories
  * that "harness" the pulse in the land "through webs of tubes, tunnels, cables", that "pump stuff",
  * with "pipelines as an element, a graphical element, pipelines, but also tubes and cables", so that
  * lakes, ore and works are "a whole ecosystem that's coherent and graphically beautiful".
