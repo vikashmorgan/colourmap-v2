@@ -66,11 +66,12 @@ function world(online: { value: boolean }) {
 }
 
 describe('the space offline worker', () => {
-  it('keeps the page and every built file it names when installed', async () => {
+  it('keeps the page, every built file it names and the sounds when installed', async () => {
     const w = world({ value: true });
     await w.life('install');
     const kept = [...(w.stores.get('space-offline-v1')?.keys() ?? [])];
-    expect(kept.sort()).toEqual([
+    expect(kept.filter((k) => k.startsWith('/sounds/space/')).length).toBeGreaterThan(20);
+    expect(kept.filter((k) => !k.startsWith('/sounds/space/')).sort()).toEqual([
       '/_next/static/chunks/a.js',
       '/_next/static/css/b.css',
       '/space-play',

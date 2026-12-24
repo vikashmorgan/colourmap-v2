@@ -1,18 +1,23 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CueKind } from '@/lib/art/space-sound';
 import {
-  gritCurve,
+  LOOPS,
   loadMusic,
   loadMuted,
   MAX_VOICES,
   MIX,
   MUSIC_MIX,
   nextMusic,
+  SAMPLES_AT,
   SEND,
   SpaceSound,
+  sampleFiles,
   saveMusic,
   saveMuted,
   shareAudio,
+  TAKES,
 } from './sound';
 
 /** A stand-in for the browser's Web Audio: records what was made and played. */
@@ -25,8 +30,14 @@ function fakeContext() {
     setTargetAtTime: vi.fn(),
     linearRampToValueAtTime: vi.fn(),
   });
+  const nodes: ReturnType<typeof build>[] = [];
   const node = (kind: string) => {
     made.push(kind);
+    const n = build(kind);
+    nodes.push(n);
+    return n;
+  };
+  const build = (kind: string) => {
     return {
       kind,
       connect: vi.fn(),
@@ -36,6 +47,7 @@ function fakeContext() {
       gain: param(),
       frequency: param(),
       pan: param(),
+      playbackRate: param(),
       Q: param(),
       detune: param(),
       delayTime: param(),
@@ -49,10 +61,13 @@ function fakeContext() {
       type: '',
       buffer: null as unknown,
       loop: false,
+      loopStart: 0,
+      loopEnd: 0,
     };
   };
   const ctx = {
     made,
+    nodes,
     currentTime: 0,
     sampleRate: 100,
     state: 'suspended',
@@ -68,6 +83,10 @@ function fakeContext() {
     createConvolver: () => node('verb'),
     createWaveShaper: () => node('grit'),
     createDelay: () => node('delay'),
+    decodeAudioData: async (data: ArrayBuffer) => ({
+      duration: 1,
+      name: new TextDecoder().decode(data),
+    }),
     createBuffer: (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) }),
   };
   return ctx;
@@ -75,7 +94,35 @@ function fakeContext() {
 
 const cue = (kind: CueKind = 'laser') => ({ kind, gain: 0.5, pan: 0.3, pitch: 1 });
 
+type Fake = ReturnType<typeof fakeContext>;
+type Played = { buffer: { name: string }; playbackRate: { value: number } };
+
+/** The recordings played so far, by file name. */
+const played = (ctx: Fake) =>
+  ctx.nodes
+    .map((n) => n as unknown as Played)
+    .filter((n) => typeof n.buffer?.name === 'string')
+    .map((n) => n.buffer.name);
+
+/** A player that has started and has every recording in. */
+async function ready(ctx = fakeContext()) {
+  const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+  s.start();
+  await vi.waitFor(() => expect(played(ctx)).toHaveLength(LOOPS.length));
+  return { s, ctx };
+}
+
+beforeEach(() => {
+  // Each file "sounds" like its own name.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => new Response(url.replace(SAMPLES_AT, '').replace('.mp3', ''))),
+  );
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   window.localStorage.clear();
   vi.useRealTimers();
 });
@@ -122,37 +169,37 @@ describe('the space sound player', () => {
     s.dispose();
   });
 
-  it('starts on a tap: wakes the browser, hums the engine, then plays sounds', () => {
-    const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
-    s.start();
+  it('starts on a tap: wakes the browser, loads the recordings, then plays', async () => {
+    const { s, ctx } = await ready();
     expect(ctx.resume).toHaveBeenCalled();
     expect(s.playing).toBe(true);
-    // The hum's two tones, and space itself: a three-note chord and its slow breath.
-    expect(ctx.made.filter((k) => k === 'osc')).toHaveLength(6);
-    // Two loops of noise: the engine's rumble and space's faint hiss.
-    expect(ctx.made.filter((k) => k === 'noise')).toHaveLength(2);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.map((c) => c[0])
+        .sort(),
+    ).toEqual(sampleFiles().sort());
+    // Your engine loops from the start, silent until you fly.
+    expect(played(ctx).sort()).toEqual([...LOOPS].sort());
     s.engine({ freq: 60, gain: 0.2, rumble: 0.5 });
     expect(s.play(cue('bigBoom'))).toBe(true);
-    expect(ctx.made).toContain('pan');
+    expect(played(ctx).at(-1)).toBe('big-boom-1');
     s.dispose();
     expect(ctx.close).toHaveBeenCalled();
     expect(s.playing).toBe(false);
   });
 
-  it('plays the same sound once per instant, and never more than a handful at once', () => {
+  it('plays the same sound once per instant, and never more than a handful at once', async () => {
+    const { s, ctx } = await ready();
     vi.useFakeTimers();
-    const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
-    s.start();
     expect(s.play(cue())).toBe(true);
     expect(s.play(cue())).toBe(false);
-    let played = 1;
+    let count = 1;
     for (let i = 0; i < MAX_VOICES * 2; i++) {
       ctx.currentTime += 0.05;
-      if (s.play(cue())) played++;
+      if (s.play(cue())) count++;
     }
-    expect(played).toBe(MAX_VOICES);
+    expect(count).toBe(MAX_VOICES);
     // Once they finish, there is room again.
     vi.advanceTimersByTime(3000);
     ctx.currentTime += 0.05;
@@ -173,37 +220,54 @@ describe('the space sound player', () => {
   });
 });
 
-describe('the sound pass (lasers with snap and weight, booms with crack and debris)', () => {
-  it('builds a laser from a snap, a driven beam and a punch under it, sent into the reverb', () => {
-    const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
-    s.start();
-    expect(ctx.made).toContain('limit');
-    expect(ctx.made).toContain('verb');
-    const before = ctx.made.length;
-    s.play(cue('laser'));
-    const laser = ctx.made.slice(before);
-    // Three detuned oscillators in the beam, plus the punch and the ring.
-    expect(laser.filter((k) => k === 'osc').length).toBeGreaterThanOrEqual(5);
-    expect(laser).toContain('grit');
-    expect(laser).toContain('noise');
+describe('the recordings', () => {
+  it('has a file for every take, small enough together for a phone', () => {
+    const files = sampleFiles().map((f) => join(process.cwd(), 'public', f));
+    for (const f of files) expect(existsSync(f), f).toBe(true);
+    expect(files.reduce((sum, f) => sum + statSync(f).size, 0)).toBeLessThan(700_000);
   });
 
-  it('flows the Echo from soft tones, and gives Lance, Nova and Shock their own weight', () => {
+  it('keeps the same files for playing with no internet', () => {
+    const worker = readFileSync(join(process.cwd(), 'public/space-sw.js'), 'utf8');
+    const listed = new Function('self', `${worker}; return SOUNDS;`)({ addEventListener() {} });
+    expect([...listed].sort()).toEqual(sampleFiles().sort());
+  });
+
+  it('takes turns between takes, each a touch higher or lower', async () => {
+    const { s, ctx } = await ready();
+    for (let i = 0; i < 5; i++) {
+      ctx.currentTime += 0.2;
+      s.play({ ...cue('laser'), pitch: 2 });
+    }
+    expect(played(ctx).slice(-5)).toEqual([...TAKES.laser, TAKES.laser[0]]);
+    const rates = ctx.nodes.slice(-20).map((n) => (n as unknown as Played).playbackRate.value);
+    for (const r of rates.filter((v) => v > 0)) {
+      expect(r).toBeGreaterThan(1.9);
+      expect(r).toBeLessThan(2.1);
+    }
+  });
+
+  it('dulls a far sound and leaves your own bright', async () => {
+    const { s, ctx } = await ready();
+    const airOf = (far?: number) => {
+      const before = ctx.nodes.length;
+      ctx.currentTime += 0.2;
+      s.play({ ...cue('boom'), far });
+      return ctx.nodes.slice(before).find((n) => n.kind === 'filter')?.frequency.value;
+    };
+    expect(airOf()).toBeUndefined();
+    expect(airOf(0.9)).toBeLessThan(airOf(0.1) as number);
+  });
+
+  it('stays silent, never breaking, when a recording cannot be had', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(fetch).mockImplementation(async () => new Response('', { status: 404 }));
     const ctx = fakeContext();
     const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
     s.start();
-    const made = (k: Parameters<typeof cue>[0]) => {
-      const before = ctx.made.length;
-      s.play(cue(k));
-      return ctx.made.slice(before);
-    };
-    const echo = made('echo');
-    expect(echo.filter((k) => k === 'osc')).toHaveLength(3);
-    expect(echo).not.toContain('noise');
-    for (const k of ['lance', 'nova', 'shock'] as const) {
-      expect(made(k)).toContain('noise');
-    }
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(sampleFiles().length));
+    expect(s.play(cue())).toBe(false);
+    s.engine({ freq: 60, gain: 0.2, rumble: 0.5 });
   });
 
   it('rings booms on in the reverb far more than the guns, and keeps the radio dry', () => {
@@ -212,17 +276,8 @@ describe('the sound pass (lasers with snap and weight, booms with crack and debr
     expect(SEND.radio).toBe(0);
   });
 
-  it('soft-clips: the grit curve runs from -1 to 1 and bends toward the ends', () => {
-    const c = gritCurve(3);
-    expect(c[0]).toBeCloseTo(-1);
-    expect(c[c.length - 1]).toBeCloseTo(1);
-    expect(c[Math.floor(c.length * 0.75)]).toBeGreaterThan(0.5);
-  });
-
-  it('still plays a boom when gunfire has filled every voice', () => {
-    const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
-    s.start();
+  it('still plays a boom when gunfire has filled every voice', async () => {
+    const { s, ctx } = await ready();
     for (let i = 0; i < MAX_VOICES; i++) {
       ctx.currentTime += 0.05;
       s.play(cue('laser'));
@@ -271,10 +326,8 @@ describe('the soundtrack', () => {
     expect(ctx.made).toContain('delay');
   });
 
-  it('goes quiet when switched off, without touching the effects', () => {
-    const ctx = fakeContext();
-    const s = new SpaceSound(() => ctx as unknown as AudioContext, false, 'pulse');
-    s.start();
+  it('goes quiet when switched off, without touching the effects', async () => {
+    const { s, ctx } = await ready();
     s.setMusic('off');
     expect(loadMusic()).toBe('off');
     const before = ctx.made.length;

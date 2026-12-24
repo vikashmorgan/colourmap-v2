@@ -3,7 +3,7 @@
  * with no internet. Registered by /space-play with scope /space-play, so it only ever serves
  * that page and the files it loads; the rest of the site never goes through it.
  *
- * - Install: keeps the page and every script and style it names.
+ * - Install: keeps the page, every script and style it names, and the game's sounds.
  * - The page: from the network when there is one (so updates arrive), else the kept copy.
  * - Built files (/_next/static, named by their content): the kept copy first, else fetched
  *   and kept.
@@ -11,6 +11,52 @@
  */
 const CACHE = 'space-offline-v1';
 const PAGE = '/space-play';
+/** The game's recordings: the same list as sampleFiles() in components/space/sound.ts. */
+const SOUNDS = [
+  'ally-1',
+  'ally-2',
+  'big-boom-1',
+  'big-boom-2',
+  'boom-1',
+  'boom-2',
+  'boom-3',
+  'bump-1',
+  'cannon-1',
+  'cannon-2',
+  'cannon-3',
+  'chime-1',
+  'echo-1',
+  'echo-2',
+  'echo-3',
+  'echo-4',
+  'engine',
+  'foe-1',
+  'foe-2',
+  'foe-3',
+  'freeze-1',
+  'hit-1',
+  'hit-2',
+  'hit-3',
+  'hit-you-1',
+  'hit-you-2',
+  'jam-1',
+  'lance-1',
+  'laser-1',
+  'laser-2',
+  'laser-3',
+  'laser-4',
+  'nova-1',
+  'radio-1',
+  'shock-1',
+  'shock-2',
+  'shockwave-1',
+  'sonic-1',
+  'spread-1',
+  'spread-2',
+  'spread-3',
+  'thrust',
+  'warp-1',
+].map((name) => `/sounds/space/${name}.mp3`);
 
 /** The built files a page's HTML names. */
 function assetsIn(html) {
@@ -26,7 +72,7 @@ async function keepPage() {
   await cache.put(PAGE, res.clone());
   const html = await res.text();
   await Promise.all(
-    assetsIn(html).map((url) =>
+    [...assetsIn(html), ...SOUNDS].map((url) =>
       fetch(url)
         .then((r) => (r.ok ? cache.put(url, r) : undefined))
         // A file that fails now is fetched and kept the first time the game asks for it.

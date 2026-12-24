@@ -6,11 +6,11 @@ import { AIR } from './mars-air';
 import { marsGate, marsWorld, warpTunnel } from './mars-props';
 
 describe('the Mars props', () => {
-  // The whole of Mars takes a while to build, so it is built once for all that look at it.
+  // The whole of Mars takes seconds to build, so every test looks at the same one.
   let w: ReturnType<typeof marsWorld>;
   beforeAll(() => {
     w = marsWorld();
-  }, 60000);
+  }, 60_000);
 
   it('shows the other place inside the gate', () => {
     for (const to of ['mars', 'space'] as const) {
