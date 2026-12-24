@@ -21,9 +21,10 @@ import type { MarsGate } from '@/lib/art/mars-city';
 import { GATE_FOOT } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { GATE_NEON } from './amber';
-import { bakeLight, copperSkin, Forge, halos, rockSkin, type Shade, type Tone } from './copper';
+import { bakeLight, copperSkin, Forge, halos, type Shade, type Tone } from './copper';
 import { bandDome, porthole, portholeDome, whips } from './flat-domes';
 import { AIR, inAir } from './mars-air';
+import { marsRock } from './mars-rock';
 import { HOOP_SEGMENTS } from './props';
 
 function neon(k = 1.6): THREE.MeshBasicMaterial {
@@ -256,7 +257,7 @@ export function marsArchGate(gate: MarsGate, seed = 5): THREE.Group {
     }
   }
   const shades: Shade[] = [];
-  const rock = inAir(rockSkin(0x8f5636), { key: 'cliff' });
+  const rock = marsRock();
   const stones: THREE.BufferGeometry[] = [];
   const arc: [number, number] = gate.kind === 'stone' ? [0, TAU] : [c1 - 0.03, c0 + 0.03 + TAU];
   const ring = rockRing(gate, seed, arc);

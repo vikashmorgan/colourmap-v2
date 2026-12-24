@@ -953,6 +953,30 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   in from about 900 m past its edge, without the portholes, ribs and cables too small to see.
 - Rock, domes, towers, hulls and ring engines are solid; trenches, tunnels and openings are clear.
 
+## Round 26: the rocks of Mars, and moss (built 2026-12-24)
+
+Asked 2026-12-24, with three photos of orange lichen on a grey stone: "improve overall rock game on
+mars and use these mousses as vegetal life on the planet. With lighter on the outer parts to give it a
+vibe". Then: "show me rocks on mars and rock formations. And how u blend it with the sand vibes. And
+how u can use cool geological styles"; and, with a photo of a desert rose, "rose des sables vibes
+interesting as well". Plan in `lib/art/mars-formations.ts`.
+
+- **Sixteen rock formations in seven real styles**, in families over the open desert: hoodoos (spires
+  under hard caps), natural arches you can fly through, yardangs (ridges the wind has cut, all pointing
+  much the same way), cross-bedded sandstone (dunes turned to stone), honeycomb rock, basalt columns and
+  desert roses. Each is one piece of rock, never blocks put together. They are solid; the way through an
+  arch is open.
+- **Rock and sand are one ground.** Sand is banked against every foot and lies on ledges, in the
+  floor's own colour and with its ripples, so there is no line where rock meets sand. This goes for
+  the cliffs, the crater, the mesas, the gates and the loose rocks too.
+- **Moss is the plant life of Mars.** It grows in rosettes that run together: dark and crumbled in the
+  middle, orange folds, a pale rim that keeps a little light of its own in the shade. It grows on rock
+  and on the sand round the formations, in patches, with bare ground between. Never on glowing ore.
+- **Better loose rocks.** The boulders and the blocks fallen from the cliffs are broken stone, no
+  longer boxes. The far mesas have beds, ledges and gullies, in a browner red.
+- **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
+  smallest patches and its fine folds.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

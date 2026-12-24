@@ -15,6 +15,7 @@ import {
   type MarsSolid,
   marsCitySolids,
 } from './mars-city';
+import { FORMATIONS, reachOf } from './mars-formations';
 import type { Vec3 } from './space';
 
 const unit = (v: Vec3): Vec3 => {
@@ -174,8 +175,10 @@ export function levelAt(x: number, z: number, feet: [number, number, number][]):
 
 /** The feet of the whole city, for levelling the sand under it. */
 export function cityFeet(): [number, number, number][] {
-  return marsCitySolids(0)
-    .filter((s) => s.tag !== 'bubble')
+  // A formation is one foot, however many lumps it is, level out to the edge of its sand.
+  const rocks = FORMATIONS.map((f): [number, number, number] => [f.x, f.z, reachOf(f) - 85]);
+  const built = marsCitySolids(0)
+    .filter((s) => s.tag !== 'bubble' && s.tag !== 'formation')
     .map((s) => {
       const f = footprint(s);
       return [(f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, Math.hypot(f.x1 - f.x0, f.z1 - f.z0) / 2] as [
@@ -184,6 +187,7 @@ export function cityFeet(): [number, number, number][] {
         number,
       ];
     });
+  return [...built, ...rocks];
 }
 
 /** A storm comes every STORM_EVERY seconds and takes STORM_LAST to pass. */

@@ -47,7 +47,7 @@ describe('the light over Mars', () => {
     };
     // Just past the foundry on the side away from the sun; and open desert.
     expect(at(850, 140).shade).toBeGreaterThan(200);
-    expect(at(-700, -900).shade).toBe(0);
+    expect(at(2600, -1000).shade).toBe(0);
     const d = MARS_DOMES[0];
     expect(at(d.x, d.z - d.r - 10).glow).toBeGreaterThan(150);
     expect(at(-700, -900).glow).toBe(0);

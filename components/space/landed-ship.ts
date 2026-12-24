@@ -17,7 +17,6 @@ import {
   nearAndFar,
   type Paint,
   rockShape,
-  rockSkin,
   type Shade,
 } from './copper';
 import {
@@ -34,6 +33,7 @@ import {
 } from './flat-domes';
 import { AIR, inAir } from './mars-air';
 import { copperRing } from './mars-gates';
+import { marsRock } from './mars-rock';
 import { silos } from './outposts';
 
 const TAU = Math.PI * 2;
@@ -421,7 +421,7 @@ export function landedShip(plan: LandedShip): THREE.Group {
     },
   );
   group.add(f.works);
-  const rock = inAir(rockSkin(0x8f5636), { key: 'cliff' });
+  const rock = marsRock();
   rock.flatShading = true;
   const reef = REEF.map((b) => {
     const { geo, ore } = rockShape(

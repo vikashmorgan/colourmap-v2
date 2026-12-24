@@ -19,7 +19,7 @@ import {
   saucerOut,
 } from '@/lib/art/mars-towns';
 import { cliffSlab } from './cliff';
-import { copperSkin, Forge, halos, nearAndFar, rockSkin, type Shade } from './copper';
+import { copperSkin, Forge, halos, nearAndFar, type Shade } from './copper';
 import {
   antennaMast,
   bandDome,
@@ -32,6 +32,7 @@ import {
   whips,
 } from './flat-domes';
 import { AIR, inAir } from './mars-air';
+import { marsRock } from './mars-rock';
 import { finTower, silos, splitDome, tierDome } from './outposts';
 
 const TAU = Math.PI * 2;
@@ -166,7 +167,7 @@ export function cliffCity(): THREE.Group {
   const middle = V(c.x, 200, (c.z0 + c.z1) / 2);
   const { works: copper, spills } = nearAndFar(works, sun, shades, metal, middle, 1100, dusty);
   group.add(copper);
-  const rock = inAir(rockSkin(0x8f5636), { key: 'cliff' });
+  const rock = marsRock();
   // Every face is flat, as split stone is.
   rock.flatShading = true;
   CLIFF_WALLS.forEach(([z0, z1], i) => {
