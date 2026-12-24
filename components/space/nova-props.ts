@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { NOVA_CORE, NOVA_RING } from '@/lib/art/space-supernova';
+import { HULL, hullSkin } from './hull-skin';
 
 const fireVert = /* glsl */ `
   varying vec2 vUv;
@@ -152,13 +153,8 @@ export interface NovaCoreView {
  */
 export function novaCore(env: THREE.Texture | null): NovaCoreView {
   const group = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({
-    color: 0x4a4744,
-    metalness: 0.8,
-    roughness: 0.45,
-    envMap: env,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1c1a18, metalness: 0.5, roughness: 0.7 });
+  const metal = hullSkin(HULL.copper, { env, plate: 9 });
+  const dark = hullSkin(HULL.umber, { env, plate: 6, glow: 0.02 });
   const lamp = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ff9a50').multiplyScalar(1.8),
     toneMapped: false,
@@ -254,15 +250,10 @@ export function cometFactory(env: THREE.Texture | null): THREE.Group {
   g.add(
     new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.9, flatShading: true }),
+      new THREE.MeshStandardMaterial({ color: 0x86684b, roughness: 0.9, flatShading: true }),
     ),
   );
-  const block = new THREE.MeshStandardMaterial({
-    color: 0x3a3634,
-    metalness: 0.6,
-    roughness: 0.5,
-    envMap: env,
-  });
+  const block = hullSkin(HULL.rust, { env, plate: 4 });
   const win = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ffb070').multiplyScalar(1.5),
     toneMapped: false,

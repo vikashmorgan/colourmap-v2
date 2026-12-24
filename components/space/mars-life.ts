@@ -305,7 +305,7 @@ export function searchlights(): THREE.InstancedMesh {
 /** Where each dust devil wanders: the middle of its walk, how far it strays, its height. */
 export const DEVILS = [
   { x: -900, z: -900, stray: 260, h: 420 },
-  { x: -700, z: 600, stray: 220, h: 340 },
+  { x: -760, z: 640, stray: 220, h: 340 },
   { x: 300, z: -1250, stray: 300, h: 520 },
 ];
 

@@ -1,0 +1,52 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { MARS_SUN, MARS_WIND, STORM_EVERY, STORM_LAST, stormFront } from '@/lib/art/mars-light';
+import { AIR, inAir, skyToward, stepAir, stormHere } from './mars-air';
+
+const shader = () => ({
+  uniforms: {} as Record<string, THREE.IUniform>,
+  vertexShader: '#include <common>\n#include <project_vertex>',
+  fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+});
+const compiled = (m: THREE.Material) => {
+  const s = shader();
+  m.onBeforeCompile(s as never, null as never);
+  return s.fragmentShader;
+};
+
+describe('the one Mars air', () => {
+  it('is thick only behind the storm front', () => {
+    stepAir(STORM_EVERY - STORM_LAST / 2);
+    expect(stormFront(AIR.uAirT.value).at).toBeCloseTo(0);
+    expect(stormHere(-MARS_WIND[0] * 2000, -MARS_WIND[1] * 2000)).toBeCloseTo(1);
+    expect(stormHere(MARS_WIND[0] * 2000, MARS_WIND[1] * 2000)).toBe(0);
+    stepAir(0);
+    expect(stormHere(0, 0)).toBe(0);
+  });
+
+  it('gives ships gold haze toward the sun and dark haze away from it', () => {
+    stepAir(0);
+    const sun = new THREE.Vector3(...MARS_SUN);
+    const at = new THREE.Vector3();
+    const gold = skyToward(sun, at, new THREE.Color());
+    const dark = skyToward(sun.clone().negate(), at, new THREE.Color());
+    expect(gold.r).toBeGreaterThan(dark.r * 1.8);
+    expect(gold.r).toBeGreaterThan(gold.b);
+  });
+
+  it('lays sand and the warm rim on what stands there, but no sand on sand, glass or rock', () => {
+    const plain = compiled(inAir(new THREE.MeshLambertMaterial()));
+    expect(plain).toContain('settled = clamp');
+    expect(plain).toContain('float behind');
+    const floor = compiled(inAir(new THREE.MeshLambertMaterial(), { ownSand: true, flat: true }));
+    expect(floor).not.toContain('settled = clamp');
+    expect(floor).not.toContain('float behind');
+    expect(compiled(inAir(new THREE.MeshLambertMaterial({ transparent: true })))).not.toContain(
+      'settled = clamp',
+    );
+    const rock = new THREE.MeshStandardMaterial();
+    rock.onBeforeCompile = () => {};
+    rock.customProgramCacheKey = () => 'outpost-rock';
+    expect(compiled(inAir(rock))).not.toContain('settled = clamp');
+  });
+});

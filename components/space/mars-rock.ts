@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
 import { rockSkin } from './copper';
 import { inAir } from './mars-air';
+import { SAND, SAND_GLSL } from './mars-dunes';
 
 /** A cliff's uv.x is minus this and minus how high in the beds it lies, for the stone to
  * paint; its uv.y is how much sand lies over it there. */
@@ -23,23 +24,6 @@ export function noMoss(g: THREE.BufferGeometry): THREE.BufferGeometry {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
-
-/** The desert's sand at a spot on the plain. The floor and every rock's foot are painted by it. */
-export const SAND_GLSL = `
-  vec3 marsSand(vec2 gp, float far){
-    float big = airNoise(gp * 0.0016) * 0.6 + airNoise(gp * 0.006 + 9.0) * 0.4;
-    vec3 pale = vec3(0.64, 0.34, 0.18);
-    vec3 ground = mix(vec3(0.40, 0.155, 0.07), pale, smoothstep(0.35, 0.7, big));
-    ground = mix(ground, vec3(0.17, 0.075, 0.05), 0.65 * smoothstep(0.58, 0.8, airNoise(gp * 0.0011 + 31.0)));
-    // Wind ripples, only where they can be seen; grit close up.
-    float warp = airNoise(gp * 0.02) * 9.0;
-    ground *= 1.0 + 0.13 * sin(gp.x * 0.34 + gp.y * 0.09 + warp) * smoothstep(900.0, 120.0, far);
-    ground *= 1.0 + 0.10 * sin(gp.x * 0.045 + gp.y * 0.014 + big * 14.0) * smoothstep(3200.0, 500.0, far);
-    if (far < 260.0) ground *= 0.9 + 0.2 * mix(0.5, airNoise(gp * 0.9), smoothstep(260.0, 40.0, far));
-    // Sand streaming over the floor on the wind, in long low snakes.
-    float run = airNoise(vec2(gp.x * 0.006 + uAirT * 0.55, gp.y * 0.035 + big * 6.0));
-    return mix(ground, pale * 1.25, smoothstep(0.62, 0.9, run) * (0.22 + 0.5 * uStorm));
-  }`;
 
 /**
  * Moss. A few big patches in some places and bare ground everywhere else (asked 2026-12-24: "I like
@@ -119,6 +103,7 @@ export const MOSS_GLSL = `
 export function marsRock(color = 0x8f5636): THREE.MeshStandardMaterial {
   return inAir(rockSkin(color), {
     key: 'mars-rock',
+    uniforms: { uDunes: SAND.uDunes },
     pars: `${SAND_GLSL}${MOSS_GLSL}
       float along(vec3 p){ return p.z + 0.6 * p.x; }`,
     emissive: `
@@ -162,6 +147,10 @@ export function marsRock(color = 0x8f5636): THREE.MeshStandardMaterial {
       #ifndef FLAT_SHADED
         normal = normalize(mix(normal, normalize(vNormal), dust));
       #endif
+      // Level sand is the desert running on: the same ripples, no shine and no rim.
+      settled = dust;
+      float flatly = dust * smoothstep(0.86, 0.98, up.y);
+      normal = normalize(mix(normal, normalize((viewMatrix * vec4(marsDunes(vAirP.xz, 1.0), 0.0)).xyz), flatly));
       // Moss: never on basalt pillars (asked 2026-12-24); on open rock, thickest where the light is soft, thin on deep sand and blades.
       float lift; float rim;
       vec4 grow = moss(vAirP, (1.0 - ore) * (1.0 - step(-0.9, vPlate.x) * step(vPlate.x, -0.1)) * (1.0 - 0.25 * dust) * (1.0 - 0.75 * gyp) * (1.0 - step(-1.0, vPlate.x) * step(0.01, vPlate.y)) * smoothstep(0.02, 0.2, vBake.x), far, 0.0, lift, rim);

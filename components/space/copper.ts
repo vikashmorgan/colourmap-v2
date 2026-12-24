@@ -217,6 +217,8 @@ export function rockSkin(color = 0x67523f): THREE.MeshStandardMaterial {
 /**
  * A conduit's glass: deep amber with bright beats running along it (docs/specs/drive-space.md,
  * "Round 24: the pulse"). Its uv.x is metres along the run, so a beat keeps its pace round a bend.
+ * Where uv.y is 50 or more it is the pulse laid bare (a crack in the land, the reactor): molten all
+ * the time, hottest down its middle, and hotter still as the beat goes by.
  */
 export function conduitSkin(): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
@@ -235,7 +237,12 @@ export function conduitSkin(): THREE.MeshBasicMaterial {
         float small = exp(-fract(uPulse * 1.1 - vRun.x / 46.0 + 0.3) * 9.0) * 0.35;
         float core = 0.6 + 0.4 * sin(vRun.y * 6.2832);
         diffuseColor.rgb = vec3(0.13, 0.022, 0.004) * (0.6 + 0.6 * core)
-          + vec3(1.25, 0.43, 0.08) * (beat + small);`,
+          + vec3(1.25, 0.43, 0.08) * (beat + small);
+        if (vRun.y >= 50.0) {
+          float mid = 1.0 - abs(fract(vRun.y) * 2.0 - 1.0);
+          diffuseColor.rgb = vec3(0.62, 0.115, 0.015) * (0.35 + mid)
+            + vec3(0.75, 0.34, 0.07) * (0.35 * mid * mid + (beat + small) * (0.3 + 0.7 * mid));
+        }`,
       );
   };
   mat.customProgramCacheKey = () => 'conduit';

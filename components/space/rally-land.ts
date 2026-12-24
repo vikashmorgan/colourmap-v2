@@ -29,6 +29,7 @@ import {
 import { copperSkin, Forge, halos } from './copper';
 import { antennaMast, bandDome, domeCluster, domeTower, eyeDome, whips } from './flat-domes';
 import { inAir } from './mars-air';
+import { SAND, SAND_GLSL } from './mars-dunes';
 import { chance } from './mars-land';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -107,14 +108,18 @@ export function plain(): THREE.Mesh {
   map.needsUpdate = true;
   const mat = inAir(new THREE.MeshLambertMaterial({ color: 0xffffff }), {
     key: 'rally-plain',
+    ownSand: true,
+    flat: true,
     uniforms: {
+      uDunes: SAND.uDunes,
       uShade: { value: map },
       uLine: { value: new THREE.Vector4(GATES[0].x, GATES[0].z, GATES[0].yaw, START_HALF) },
       uPlain: {
         value: new THREE.Vector4(PLAIN.x0, PLAIN.z0, PLAIN.x1 - PLAIN.x0, PLAIN.z1 - PLAIN.z0),
       },
     },
-    pars: `uniform sampler2D uShade; uniform vec4 uPlain; uniform vec4 uLine; vec2 shade; float crust;
+    pars: `${SAND_GLSL}
+      uniform sampler2D uShade; uniform vec4 uPlain; uniform vec4 uLine; vec2 shade; float crust;
       vec2 cell2(vec2 i){ return vec2(airHash(i + 2.3), airHash(i + 8.9)); }
       // Baked mud: how near a crack is, and a number for the plate you stand on.
       vec2 cracks(vec2 p){
@@ -134,7 +139,7 @@ export function plain(): THREE.Mesh {
       shade = texture2D(uShade, (gp - uPlain.xy) / uPlain.zw).rg;
       float big = airNoise(gp * 0.0031) * 0.6 + airNoise(gp * 0.011 + 9.0) * 0.4;
       vec3 red = vec3(0.47, 0.195, 0.085);
-      vec3 gold = vec3(0.74, 0.42, 0.22);
+      vec3 gold = vec3(0.66, 0.35, 0.17);
       vec3 ground = mix(red, gold, smoothstep(0.28, 0.72, big));
       // Baked crust in plates, half buried by blown sand.
       vec2 bent = gp + 5.0 * vec2(airNoise(gp * 0.06), airNoise(gp * 0.06 + 40.0));
@@ -172,9 +177,9 @@ export function plain(): THREE.Mesh {
       // Wet sand round the lake.
       float wetD = length((gp - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${LAKE.rx.toFixed(1)}, ${LAKE.rz.toFixed(1)}));
       ground *= mix(0.5, 1.0, smoothstep(0.97, 1.09, wetD + 0.05 * airNoise(gp * 0.03)));
-      // Where it sinks into the old desert it takes the old desert's colour.
+      // Where it sinks into the desert it is the desert's own sand.
       float low = smoothstep(15.0, 1.0, vAirP.y - (${MARS_GROUND.toFixed(1)})) * smoothstep(1.3, 1.6, wetD);
-      ground = mix(ground, vec3(0.47, 0.21, 0.10) * (0.85 + 0.3 * big), 0.85 * low);
+      ground = mix(ground, marsSand(gp, far), low);
       // The start line, chalked in squares across the sand and scuffed by tyres.
       vec2 st = gp - uLine.xy; vec2 on = vec2(dot(st, vec2(cos(uLine.z), -sin(uLine.z))), dot(st, vec2(sin(uLine.z), cos(uLine.z))));
       if (abs(on.x) < uLine.w && abs(on.y) < 5.0) {
@@ -183,10 +188,10 @@ export function plain(): THREE.Mesh {
         ground = mix(ground, mix(vec3(0.20, 0.10, 0.06), vec3(0.92, 0.78, 0.60), white), 0.62 * smoothstep(0.3, 0.62, airNoise(gp * 0.7) * 0.7 + airNoise(gp * 3.0) * 0.3));
       }
       float run = airNoise(vec2(gp.x * 0.009 + uAirT * 0.6, gp.y * 0.05 + big * 6.0));
-      ground = mix(ground, gold * 1.2, smoothstep(0.66, 0.92, run) * (0.2 + 0.5 * uStorm));
+      ground = mix(ground, gold * 1.2, smoothstep(0.66, 0.92, run) * (0.2 + 0.5 * stormHere()));
       diffuseColor.rgb = ground;`,
     light: `
-      reflectedLight.directDiffuse *= 1.35 * (1.0 - 0.94 * shade.r);
+      reflectedLight.directDiffuse *= 1.08 * (1.0 - 0.94 * shade.r);
       reflectedLight.indirectDiffuse *= 1.0 - 0.3 * shade.r;`,
   });
   const m = new THREE.Mesh(geo, mat);
@@ -331,6 +336,7 @@ export function redRock(key = 'red-rock', vertexColors = true): THREE.MeshLamber
     new THREE.MeshLambertMaterial({ color: 0xb8623a, vertexColors, flatShading: true }),
     {
       key,
+      ownSand: true,
       colour: `
       vec3 rn = normalize(cross(dFdx(vAirP), dFdy(vAirP)));
       float rfar = length(vAirP - cameraPosition);
@@ -347,7 +353,7 @@ export function redRock(key = 'red-rock', vertexColors = true): THREE.MeshLamber
       float line = min(abs(airNoise(face * vec2(0.13, 0.05)) - 0.5), abs(airNoise(face * vec2(0.05, 0.21) + 7.0) - 0.5));
       diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.022, 0.0, line) * smoothstep(900.0, 200.0, rfar) * side;
       diffuseColor.rgb *= mix(1.0, 0.8 + 0.4 * airNoise(face * 0.55), smoothstep(520.0, 90.0, rfar));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.33, 0.17), 0.88 * smoothstep(0.6, 0.92, rn.y));`,
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.25, 0.12), 0.88 * smoothstep(0.6, 0.92, rn.y));`,
       light: 'reflectedLight.directDiffuse *= 1.35;',
     },
   );
