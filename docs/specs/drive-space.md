@@ -1431,3 +1431,24 @@ the liquid". The plan is data in `lib/art/deep-mine.ts` and `lib/art/deep-mine-t
   and funicular lines are solid.
 - **Light on a phone.** The ground, the copper and each machine have a coarse copy for far off, and the
   small machines are not drawn from afar.
+
+## Round 37: the super clocks
+
+Asked 2026-12-24: "huge rings coming into each other … an entire huge planet in the distance that's
+like that … a higher, more intelligent clock. And also in space". The time is data in
+`lib/art/super-clock.ts`; the view is `components/space/super-clock.ts`.
+
+- **Seven rings**, one inside the other, each hung on axles in the ring outside it: a breath, a day, a
+  year, a life, a city, a forest, a planet. Each is made of what it counts: plain gold, day and night,
+  twelve months, one wandering line, towers with lit windows, trees, cracked rock. An ember burns in the
+  middle.
+- **It tells the real time.** The inner ring turns once in nine breaths of Mars (56.25 s) and each ring
+  outward takes twice as long, so the outer one takes an hour. On every full hour all seven lie in
+  one circle, for every player at once. Each ring has one gate; then the gates stand in line and a beam
+  runs out through all of them. At a quarter past and to, five rings are home; at half past, six.
+- **The breath goes outward.** A golden river runs round every ring and brightens a little later the
+  further out it is, on the same breath as the ground (`lib/art/mars-breath.ts`).
+- **In space** the open clock hangs a quarter turn from Jupiter. **Over Mars** its rings are broad belts, a
+  planet cut open, pale with the air in front of it. Both are too far to reach.
+- **Shadows and shafts of light** between the rings are exact: every ring is a slice of a ball.
+- **On a phone** there are fewer towers, trees and steps through the light.
