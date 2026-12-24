@@ -505,6 +505,13 @@ export const PORTAL_A: Portal = { pos: far([900, -60, 200]), yaw: -1.1 };
 export const PORTAL_B: Portal = { pos: far([0, 140, 1750]), yaw: Math.PI };
 /** The portal's opening (the ring's inside) and how far past the far portal you come out. */
 export const PORTAL_OPENING = 60;
+/** The two sky stations that keep the warp portals, one beside each: where, and how it is turned. */
+export const PORTAL_STATIONS: { pos: Vec3; yaw: number }[] = [
+  { pos: [PORTAL_A.pos[0] + 60, PORTAL_A.pos[1] + 70, PORTAL_A.pos[2] + 380], yaw: -1.9 },
+  { pos: [PORTAL_B.pos[0] - 390, PORTAL_B.pos[1] + 50, PORTAL_B.pos[2] + 60], yaw: 2.6 },
+];
+/** How far round a sky station the rocks keep clear. */
+export const STATION_CLEAR = 170;
 export const WARP_OUT = 40;
 export const WARP_COOL = 3;
 
@@ -962,6 +969,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
           dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
           dist(r.pos, GATE_SPACE.pos) > r.r + 110 &&
           dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
+          PORTAL_STATIONS.every((s) => dist(r.pos, s.pos) > r.r + STATION_CLEAR) &&
           hullDistance(ember, r.pos) > r.r + 40 &&
           hullDistance(raider, r.pos) > r.r + 60,
       )
