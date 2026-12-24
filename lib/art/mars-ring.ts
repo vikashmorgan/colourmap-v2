@@ -1,5 +1,5 @@
 /**
- * The fallen ring (docs/specs/drive-space.md, "Round 27: one world"): the wreck of a colossal
+ * The fallen ring (docs/specs/drive-space.md, "Round 30: one world"): the wreck of a colossal
  * copper ring ship, standing half sunk in the empty dunes north of the fight. It is the one thing
  * you see from everywhere over Mars, it frames the moon, and you can fly through it.
  */

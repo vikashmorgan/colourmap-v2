@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import type { Rock } from '@/lib/art/space';
 import { type Cut, type RockLook, rockShape, rockSkin } from './copper';
+import { rockCrystals } from './crystal-land';
+import { SUN_DIR } from './props';
 
 /** A drifting rock's own size as drawn, so its stone has the same grain as the stations' rock. */
 const ROCK_SIZE = 60;
@@ -42,7 +44,7 @@ function cutAt(x: number, y: number, z: number, h: number): Cut {
 
 export interface RockField {
   group: THREE.Group;
-  update(t: number): void;
+  update(t: number, camera?: THREE.Camera): void;
   dispose(): void;
 }
 
@@ -60,24 +62,28 @@ export function rockField(rocks: Rock[]): RockField {
     group.add(m);
     return m;
   });
+  const gems = rockCrystals(rocks, (r) => shapes[kind(r)], ROCK_SIZE, SUN_DIR);
+  group.add(gems.group);
   const o = new THREE.Object3D();
   const place = (t: number) => {
     const idx = shapes.map(() => 0);
-    for (const r of rocks) {
+    rocks.forEach((r, i) => {
       const k = kind(r);
       o.position.set(...r.pos);
       o.rotation.set(r.spin[0] * t + r.shape, r.spin[1] * t + r.r, 0);
       o.scale.setScalar(r.r / ROCK_SIZE);
       o.updateMatrix();
       meshes[k].setMatrixAt(idx[k]++, o.matrix);
-    }
+      gems.follow(i, o.matrix);
+    });
     for (const m of meshes) m.instanceMatrix.needsUpdate = true;
   };
   place(0);
   let last = 0;
   return {
     group,
-    update(t) {
+    update(t, camera) {
+      if (camera) gems.update(t, camera);
       // The tumble is slow: twice a second is enough.
       if (t - last < 0.5) return;
       last = t;
@@ -87,6 +93,7 @@ export function rockField(rocks: Rock[]): RockField {
       for (const g of shapes) g.dispose();
       for (const m of meshes) m.dispose();
       mat.dispose();
+      gems.dispose();
     },
   };
 }

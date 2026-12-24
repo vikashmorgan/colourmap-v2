@@ -4,7 +4,7 @@
  * far things take the colour of the sky right behind them: gold toward the low sun, deep umber away
  * from it. The dust lies thick on the ground and thins as you climb, and a storm thickens it behind
  * its front. Everything that stands on Mars also gets the same warm rim where the sun is behind it,
- * and the same sand on its foot and its ledges (Round 27, "one world").
+ * and the same sand on its foot and its ledges (Round 30, "one world").
  */
 
 import * as THREE from 'three';

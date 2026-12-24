@@ -267,6 +267,7 @@ import { buildArsenalView } from './arsenal-view';
 import { setRingMood } from './design-space';
 import { CAVERN } from './fiji-volcano-view';
 import { GatesView, tickGates } from './gates-view';
+import { buildGoldSpaceView, copperSky, type GoldSpaceView } from './gold-space-view';
 import { buildLakeView, type LakeView } from './lake-view';
 import { type AttackHud, type Marker, MarsRun, type MarsWhere, type MissionHud } from './mars-run';
 import { buildMarsView, type MarsView } from './mars-view';
@@ -760,6 +761,8 @@ export class DriveEngine {
   private lakeView: LakeView | null = null;
   /** Chinatown's rain round the camera (lib/art/neon-rain.ts). */
   private rain: NeonRain | null = null;
+  /** The copper stations round the Golden Track (docs/specs/drive-tracks.md). */
+  private goldSpace: GoldSpaceView | null = null;
   private lakeRun: LakeRun = newLakeRun();
   private ripples: RippleTrail = newRipples();
   private woke: (number | null)[] = [null, null];
@@ -1135,6 +1138,7 @@ export class DriveEngine {
     this.enterMars();
     this.enterLake();
     this.enterRain();
+    this.enterGold();
     this.scene.add(this.view.group);
     if (this.gates) this.gates.dispose();
     // On Mars the gates stand on the dunes.
@@ -1172,6 +1176,19 @@ export class DriveEngine {
     if (this.cfg.id !== 'chinatown') return;
     this.rain = buildNeonRain();
     this.scene.add(this.rain.group);
+  }
+
+  /** The stations in space: built on the Golden Track, gone elsewhere. */
+  private enterGold() {
+    if (this.goldSpace) {
+      this.scene.remove(this.goldSpace.group);
+      this.goldSpace.dispose();
+      this.goldSpace = null;
+    }
+    const tr = this.trackWorld?.track;
+    if (this.cfg.id !== 'gold' || !tr) return;
+    this.goldSpace = buildGoldSpaceView(tr, copperSky(this.renderer));
+    this.scene.add(this.goldSpace.group);
   }
 
   /** Whether the camera is under a roof (Undertown, a roofed side road): no rain falls there. */
@@ -2566,6 +2583,7 @@ export class DriveEngine {
     this.marsView?.dispose();
     this.lakeView?.dispose();
     this.rain?.dispose();
+    this.goldSpace?.dispose();
     this.shiftRings.dispose();
     this.obstaclesView.dispose();
     this.blastFlash.dispose();
@@ -3074,6 +3092,7 @@ export class DriveEngine {
         const tv = this.view as TrackView;
         tv.update(ox, oy, this.s, t, w);
         tv.fiji?.update(ox, oy, this.s, t, this.cam.z);
+        this.goldSpace?.update(ox, oy, this.s, t);
         tv.volcano?.update(ox, oy, this.s, t, this.cam.z);
         const vz = this.vehicle;
         tv.life?.update(
@@ -3128,7 +3147,9 @@ export class DriveEngine {
           ? 0.00035
           : 0.00018;
     const baseCol: [number, number, number] = night
-      ? [0.03, 0.03, 0.05]
+      ? this.cfg.id === 'gold'
+        ? [0.03, 0.022, 0.014]
+        : [0.03, 0.03, 0.05]
       : this.cfg.id === 'coast'
         ? [1, 0.7, 0.55]
         : this.cfg.id === 'fiji'

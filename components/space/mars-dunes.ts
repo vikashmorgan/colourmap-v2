@@ -1,5 +1,5 @@
 /**
- * The sand's own look (docs/specs/drive-space.md, "Round 27: one world"), in one place, for the
+ * The sand's own look (docs/specs/drive-space.md, "Round 30: one world"), in one place, for the
  * desert floor and for whatever lays sand on itself: its colour, and the slopes of its dunes and
  * ripples. The shapes come from one small repeating picture (lib/art/mars-sand.ts), which costs a
  * phone far less than working them out at every point, and goes smooth by itself far away.

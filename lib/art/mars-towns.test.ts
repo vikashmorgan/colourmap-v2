@@ -36,7 +36,8 @@ function apart(works: Works[]) {
 describe('the cliff city, the crater city and the mesa towns', () => {
   it('stands every town inside the field, clear of the old city, the dishes and the gates', () => {
     const ownTags = new Set(town.map((s) => s.tag));
-    const others = all.filter((s) => !ownTags.has(s.tag));
+    // Crystals grow close round the towns; they are checked in space-crystals.test.ts.
+    const others = all.filter((s) => !ownTags.has(s.tag) && s.tag !== 'crystal');
     for (const s of town) {
       const p: Vec3 =
         s.kind === 'box'

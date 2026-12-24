@@ -1,5 +1,5 @@
 /**
- * The fallen ring (docs/specs/drive-space.md, "Round 27: one world"): the wreck of a colossal
+ * The fallen ring (docs/specs/drive-space.md, "Round 30: one world"): the wreck of a colossal
  * copper ring ship standing in the northern dunes, the moon hung inside it. A few of its windows
  * are still warm and the pulse still runs round it as far as the break.
  */

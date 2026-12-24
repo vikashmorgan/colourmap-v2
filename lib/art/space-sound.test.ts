@@ -48,12 +48,30 @@ describe('space sound rules', () => {
       cueFor({ type: 'shot', pos: [0, 0, 0], side: 'ember', player: true, look }, ear)?.kind;
     const looks: BoltLook[] = ['echo', 'lance', 'nova', 'shock'];
     expect(looks.map(shot)).toEqual(looks);
-    expect(shot('twin')).toBe('laser');
+
     const hit: BattleEvent = { type: 'hit', pos: [50, 0, 0], side: 'ember' };
     expect(cueFor({ ...hit, look: 'echo' }, ear)).toBeNull();
     expect(cueFor({ ...hit, look: 'lance' }, ear)?.kind).toBe('hit');
-    expect(cueFor({ type: 'shockwave', pos: [0, 0, 0], struck: [] }, ear)?.kind).toBe('bigBoom');
+    expect(cueFor({ type: 'shockwave', pos: [0, 0, 0], struck: [] }, ear)?.kind).toBe('shockwave');
     expect(cueFor({ type: 'charged' }, ear)?.kind).toBe('chime');
+  });
+
+  it('gives each laser and the freezing pulse a sound of its own', () => {
+    const shot = (look: 'lasers' | 'twin' | 'spread' | 'stasis') =>
+      cueFor({ type: 'shot', pos: [0, 0, 0], side: 'ember', player: true, look }, ear)?.kind;
+    expect(shot('lasers')).toBe('laser');
+    expect(shot('twin')).toBe('cannon');
+    expect(shot('spread')).toBe('spread');
+    expect(shot('stasis')).toBe('freeze');
+  });
+
+  it('says how far off a sound is, so distance can dull it; your own is right here', () => {
+    const boom = (x: number) =>
+      cueFor({ type: 'boom', pos: [x, 0, 0], big: false, kind: 'gunship' }, ear)?.far ?? 0;
+    expect(boom(900)).toBeGreaterThan(boom(90));
+    expect(boom(900)).toBeLessThanOrEqual(1);
+    const own = cueFor({ type: 'shot', pos: [0, 0, 0], side: 'ember', player: true }, ear);
+    expect(own?.far).toBeUndefined();
   });
 
   it('booms louder for the big ones, and you feel a hit on you', () => {
