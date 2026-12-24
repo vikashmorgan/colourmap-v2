@@ -116,10 +116,10 @@ describe('Mothership', () => {
   it('paints the ship on the pod, and flies it in that paint', async () => {
     localStorage.setItem('drive.space.design', JSON.stringify({ colour: 'sand' }));
     const s = await mount();
-    expect(s.paint).toEqual({ colour: 'sand', wear: 'clean' });
+    expect(s.paint).toEqual({ colour: 'sand', wear: 'clean', glass: 'black' });
     act(() => s.onStatus(status({ atPod: true })));
     fireEvent.click(screen.getByRole('button', { name: 'Worn' }));
-    expect(s.paint).toEqual({ colour: 'sand', wear: 'worn' });
+    expect(s.paint).toEqual({ colour: 'sand', wear: 'worn', glass: 'black' });
     act(() => s.onStatus(status({ launching: true, events: [{ type: 'launched' }] })));
     expect(JSON.parse(localStorage.getItem('drive.space.design') ?? '{}')).toMatchObject({
       colour: 'sand',

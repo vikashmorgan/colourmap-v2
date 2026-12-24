@@ -1061,7 +1061,7 @@ export default function SpaceFlight() {
       {launching && !failed && (
         <LaunchMenu
           ship={design.ship}
-          look={{ colour: design.colour, wear: design.wear }}
+          look={{ colour: design.colour, wear: design.wear, glass: design.glass }}
           onStep={pickShip}
           onPaint={paintShip}
           onLaunch={launch}

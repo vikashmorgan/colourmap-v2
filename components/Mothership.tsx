@@ -85,10 +85,10 @@ export default function Mothership() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const { ship: saved, colour, wear } = loadSpaceDesign();
+    const { ship: saved, colour, wear, glass } = loadSpaceDesign();
     const start: EmberKind = saved === 'garage' ? 'manta' : saved;
     setKind(start);
-    setLook({ colour, wear });
+    setLook({ colour, wear, glass });
     let scene: MothershipScene;
     let gone = false;
     let fit: (() => void) | null = null;
@@ -133,7 +133,7 @@ export default function Mothership() {
       .then(({ MothershipScene }) => {
         if (gone) return;
         try {
-          scene = new MothershipScene(canvas, { side, ship: start, look: { colour, wear } });
+          scene = new MothershipScene(canvas, { side, ship: start, look: { colour, wear, glass } });
         } catch {
           setFailed(true);
           return;

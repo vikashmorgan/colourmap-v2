@@ -46,6 +46,7 @@ import {
   FAR,
   fovFor,
   type GoalMark,
+  gunsLost,
   type LockMark,
   PORTAL_AT,
   SHOWROOM,
@@ -347,6 +348,31 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('weathers fighters and big ships as they lose life', () => {
+    const { scene } = make();
+    const views = (scene as unknown as { views: Map<number, { group: THREE.Group }> }).views;
+    const damage = (g: THREE.Object3D) => {
+      let y = -1;
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material.userData?.wear)
+          y = o.material.userData.wear.value.y;
+      });
+      return y;
+    };
+    const c = scene.battle.crafts.find((x) => x.kind === 'gunship');
+    if (!c) throw new Error('no gunship');
+    c.hp = c.maxHp / 2;
+    const guns = scene.mission.turrets.filter((t) => t.on === 0);
+    for (const t of guns) t.hp = t.maxHp / 2;
+    scene.frame(1 / 60);
+    expect(damage((views.get(c.id) as { group: THREE.Group }).group)).toBeCloseTo(0.5, 1);
+    const big = (scene as unknown as { cruisers: { view: { group: THREE.Group } }[] }).cruisers;
+    expect(damage(big[0].view.group)).toBeCloseTo(0.5, 1);
+    expect(damage(big[1].view.group)).toBeLessThan(0.1);
+    expect(gunsLost([], 0)).toBe(0);
+    scene.dispose();
+  });
+
   it('repaints only your ship, the battle left running', () => {
     const { scene } = make();
     run(scene, 0.3);
@@ -360,7 +386,7 @@ describe('the space scene', () => {
     for (const o of drawn) {
       let has = false;
       o.traverse((m) => {
-        if (m instanceof THREE.Mesh && m.geometry.getAttribute('wearAt')) has = true;
+        if (m instanceof THREE.Mesh && m.material.userData?.wear?.value.x) has = true;
       });
       if (has) worn++;
     }

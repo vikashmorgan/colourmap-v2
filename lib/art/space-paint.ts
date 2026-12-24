@@ -27,9 +27,14 @@ export type ShipColour =
 
 export type ShipWear = 'clean' | 'worn';
 
+/** The ship's windows (asked 2026-12-24: "either black, like for the UFO, or the same metal as the
+ * spaceship"). */
+export type ShipGlass = 'black' | 'metal';
+
 export interface ShipLook {
   colour: ShipColour;
   wear: ShipWear;
+  glass: ShipGlass;
 }
 
 /** Sixteen shades in palette order: the eight light ones, then the deep one of each. */
@@ -57,8 +62,13 @@ export const SHIP_WEARS: { id: ShipWear; name: string }[] = [
   { id: 'worn', name: 'Worn' },
 ];
 
-/** The ships as they always were: clean chrome. */
-export const DEFAULT_SHIP_LOOK: ShipLook = { colour: 'chrome', wear: 'clean' };
+export const SHIP_GLASSES: { id: ShipGlass; name: string }[] = [
+  { id: 'black', name: 'Black' },
+  { id: 'metal', name: 'Same metal' },
+];
+
+/** Clean chrome with black windows: every Rebel ship unless you choose another look for yours. */
+export const DEFAULT_SHIP_LOOK: ShipLook = { colour: 'chrome', wear: 'clean', glass: 'black' };
 
 export function shipColour(id: ShipColour) {
   return SHIP_COLOURS.find((c) => c.id === id) ?? SHIP_COLOURS[0];

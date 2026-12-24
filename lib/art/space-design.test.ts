@@ -59,7 +59,7 @@ describe('the space design space', () => {
     const d = parseSpaceDesign({ colour: 'rust', wear: 'worn', ship: 'dart' });
     expect(d).toMatchObject({ colour: 'rust', wear: 'worn', ship: 'dart' });
     expect(parseSpaceDesign({ colour: 'tartan', wear: 1 })).toEqual(DEFAULT_SPACE_DESIGN);
-    expect(sameButPaint(d, { ...d, colour: 'sage', wear: 'clean' })).toBe(true);
+    expect(sameButPaint(d, { ...d, colour: 'sage', wear: 'clean', glass: 'metal' })).toBe(true);
     expect(sameButPaint(d, { ...d, colour: 'sage', ship: 'talon' })).toBe(false);
   });
 

@@ -859,6 +859,7 @@ export function buildShip(
     g.scale.set(...scale);
     g.position.set(...at);
     g.renderOrder = 5;
+    g.userData.canopy = true;
     deck.add(g);
   };
   if (parts.bubble === 'racer') {
@@ -902,6 +903,7 @@ export function buildShip(
     );
     // Drawn long and low, like a racer's canopy.
     pearl.scale.set(0.8, 0.62, 1.7);
+    pearl.userData.canopy = true;
     pearl.position.set(0, 0.62, 2.0);
     deck.add(pearl);
   } else if (parts.bubble !== 'clean') {

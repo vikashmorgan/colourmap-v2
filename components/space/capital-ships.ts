@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three';
-import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
+import { fireMaterial, glowSprite, HULL_MATERIAL } from '@/components/drive/vehicles';
 import { AMBER, amberField, RING_RED, ringLight } from '@/components/space/amber';
 import { type Fire, fireById } from '@/lib/art/drive-design';
 import { HULL_HALF, RAIDER_HALF, type Side } from '@/lib/art/space';
@@ -183,6 +183,7 @@ interface Kit {
 function kit(side: Side, env: THREE.Texture | null, colour: number): Kit {
   return {
     hull: new THREE.MeshStandardMaterial({
+      name: HULL_MATERIAL,
       color: colour,
       metalness: side === 'ember' ? 0.85 : 0.72,
       roughness: side === 'ember' ? 0.38 : 0.55,
@@ -1051,6 +1052,7 @@ function haloCarrier(env: THREE.Texture | null): CapitalView {
   const k = {
     ...kit('ember', env, 0xd8d2c8),
     hull: new THREE.MeshStandardMaterial({
+      name: HULL_MATERIAL,
       color: 0xe6e0d6,
       metalness: 0.25,
       roughness: 0.32,
@@ -1270,6 +1272,7 @@ function ringCarrier(env: THREE.Texture | null): CapitalView {
     ...kit('ember', env, 0xd8d2c8),
     // A cool white paint, faintly lit from within so the warm sun does not turn it tan.
     hull: new THREE.MeshStandardMaterial({
+      name: HULL_MATERIAL,
       color: 0xeef0f4,
       metalness: 0.15,
       roughness: 0.3,
@@ -1605,6 +1608,7 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
     ...kit('ember', env, 0xd8d2c8),
     // Deep dark metal (his play-test, 2026-12-21: "a more deep dark metallic colour").
     hull: new THREE.MeshStandardMaterial({
+      name: HULL_MATERIAL,
       color: ORBIT_METAL.hull,
       metalness: 0.9,
       roughness: 0.32,
@@ -1612,6 +1616,7 @@ function orbitShip(env: THREE.Texture | null): CapitalView {
       envMap: env,
     }),
     panel: new THREE.MeshStandardMaterial({
+      name: HULL_MATERIAL,
       color: ORBIT_METAL.panel,
       metalness: 0.85,
       roughness: 0.42,

@@ -7,7 +7,9 @@ afterEach(cleanup);
 
 describe('the paint choice', () => {
   it('shows every shade by name, the chosen one and its finish pressed', () => {
-    render(<ShipPaint look={{ colour: 'rust', wear: 'worn' }} onChange={() => {}} />);
+    render(
+      <ShipPaint look={{ colour: 'rust', wear: 'worn', glass: 'black' }} onChange={() => {}} />,
+    );
     for (const c of SHIP_COLOURS)
       expect(screen.getByRole('button', { name: c.name }).getAttribute('aria-pressed')).toBe(
         String(c.id === 'rust'),
@@ -19,12 +21,16 @@ describe('the paint choice', () => {
     );
   });
 
-  it('changes the colour and the finish each on its own', () => {
+  it('changes the colour, the finish and the windows each on its own', () => {
     const onChange = vi.fn();
-    render(<ShipPaint look={{ colour: 'rust', wear: 'worn' }} onChange={onChange} />);
+    render(
+      <ShipPaint look={{ colour: 'rust', wear: 'worn', glass: 'black' }} onChange={onChange} />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Sage' }));
-    expect(onChange).toHaveBeenLastCalledWith({ colour: 'sage', wear: 'worn' });
+    expect(onChange).toHaveBeenLastCalledWith({ colour: 'sage', wear: 'worn', glass: 'black' });
+    fireEvent.click(screen.getByRole('button', { name: 'Same metal' }));
+    expect(onChange).toHaveBeenLastCalledWith({ colour: 'rust', wear: 'worn', glass: 'metal' });
     fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
-    expect(onChange).toHaveBeenLastCalledWith({ colour: 'rust', wear: 'clean' });
+    expect(onChange).toHaveBeenLastCalledWith({ colour: 'rust', wear: 'clean', glass: 'black' });
   });
 });

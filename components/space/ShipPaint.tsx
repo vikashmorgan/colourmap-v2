@@ -1,10 +1,16 @@
 /**
  * The paint choice under your ship (docs/specs/drive-space.md, "Round 23"), in the launch menu and
- * at the mothership's pod: sixteen shades, light over deep, and a clean or a worn finish. A tap
- * paints the ship at once.
+ * at the mothership's pod: sixteen shades, light over deep, a clean or a worn finish,
+ * and the windows. A tap paints the ship at once.
  */
 
-import { SHIP_COLOURS, SHIP_WEARS, type ShipLook, shipColour } from '@/lib/art/space-paint';
+import {
+  SHIP_COLOURS,
+  SHIP_GLASSES,
+  SHIP_WEARS,
+  type ShipLook,
+  shipColour,
+} from '@/lib/art/space-paint';
 
 const ink = 'rgba(245,236,220,';
 const GOLD = '#C4A060';
@@ -76,31 +82,49 @@ export function ShipPaint({
         >
           {shipColour(look.colour).name}
         </span>
-        {SHIP_WEARS.map((w) => {
-          const on = w.id === look.wear;
-          return (
-            <button
-              key={w.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onChange({ ...look, wear: w.id })}
-              style={{
-                border: `1px solid ${on ? GOLD : `${ink}0.3)`}`,
-                background: on ? 'rgba(196,160,96,0.18)' : 'rgba(28,20,14,0.55)',
-                color: `${ink}0.92)`,
-                fontFamily: serif,
-                borderRadius: 999,
-                minHeight: 40,
-                padding: '8px 16px',
-                fontSize: 14,
-                cursor: 'pointer',
-              }}
-            >
-              {w.name}
-            </button>
-          );
-        })}
+        {SHIP_WEARS.map((w) => (
+          <Pick
+            key={w.id}
+            name={w.name}
+            on={w.id === look.wear}
+            onPick={() => onChange({ ...look, wear: w.id })}
+          />
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: 14, color: `${ink}0.8)` }}>Windows</span>
+        {SHIP_GLASSES.map((w) => (
+          <Pick
+            key={w.id}
+            name={w.name}
+            on={w.id === look.glass}
+            onPick={() => onChange({ ...look, glass: w.id })}
+          />
+        ))}
       </div>
     </div>
+  );
+}
+
+function Pick({ name, on, onPick }: { name: string; on: boolean; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onPick}
+      style={{
+        border: `1px solid ${on ? GOLD : `${ink}0.3)`}`,
+        background: on ? 'rgba(196,160,96,0.18)' : 'rgba(28,20,14,0.55)',
+        color: `${ink}0.92)`,
+        fontFamily: serif,
+        borderRadius: 999,
+        minHeight: 40,
+        padding: '8px 16px',
+        fontSize: 14,
+        cursor: 'pointer',
+      }}
+    >
+      {name}
+    </button>
   );
 }

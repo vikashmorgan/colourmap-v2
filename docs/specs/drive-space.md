@@ -253,6 +253,7 @@ device (`drive.space.design`).
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
 | Ship colour | Chrome and fifteen more shades (Round 23) | your ship on the turntable |
 | Ship finish | Clean, Worn | your ship on the turntable |
+| Ship windows | Black, Same metal | your ship on the turntable |
 | Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
 | Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
 | Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
@@ -891,6 +892,18 @@ different like color shades, so I can choose my color."
   flying controls are hidden behind it, and on a phone held sideways it stands in two columns either
   side of the ship, so LAUNCH is always on screen.
 - Only your ship is painted: wingmen, parked ships and pirates keep their own looks.
+
+Asked 2026-12-24: "make the windows of the spaceships like either black, like for the UFO, or the same
+metal as the spaceship. And make it that the spaceships look more weathered as they get destroyed and
+weak."
+
+- **Windows**: no more mirror canopies. Every Rebel ship has glossy black windows; for yours you can
+  choose **Black** or **Same metal** (they then take its colour and finish), next to Clean / Worn. The
+  Garage's own glass choice does not apply in space. The pirates' cockpits were dark already.
+- **Damage shows**: every fighter on both sides weathers with the life it has lost: paint flakes to
+  the metal, stains spread, burnt patches grow. Repair cleans it off again. It adds to your Worn finish.
+- The big ships do too: an escort by the guns and towers shot off it, the pirate mothership by its
+  guns or its hull, your carrier by its hull. Their marks are drawn larger, to their size.
 
 ## Still to come (round 5 plan)
 
