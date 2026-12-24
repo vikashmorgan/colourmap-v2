@@ -15,6 +15,7 @@ import {
   add,
   type Battle,
   type Bolt,
+  blastAround,
   dist,
   len,
   norm,
@@ -25,6 +26,7 @@ import {
   type Vec3,
   WORLD,
 } from './space';
+import { WAVE_REACH } from './space-arms';
 
 export type SwarmMood = 'calm' | 'turning' | 'hostile' | 'gone';
 
@@ -220,6 +222,15 @@ export function stepSwarm(b: Battle, s: Swarm, dt: number) {
 /** Your bolts against the drones: a hit downs one, and wakes a calm swarm into turning. */
 function hitDrones(b: Battle, s: Swarm, dt: number) {
   if (s.mood === 'gone') return;
+  // Your Shockwave takes every drone in its reach.
+  const wave = b.events.find((e) => e.type === 'shockwave');
+  if (wave?.type === 'shockwave')
+    for (const d of s.drones) {
+      if (!d.alive || dist(d.pos, wave.pos) > WAVE_REACH) continue;
+      d.alive = false;
+      s.downed++;
+      if (s.mood === 'calm') setMood(b, s, 'turning');
+    }
   const keep: Bolt[] = [];
   for (const bolt of b.bolts) {
     if (bolt.side !== 'ember') {
@@ -227,14 +238,23 @@ function hitDrones(b: Battle, s: Swarm, dt: number) {
       continue;
     }
     const from = sub(bolt.pos, scale(bolt.vel, dt));
-    const d = s.drones.find((x) => x.alive && segmentHits(from, bolt.pos, x.pos, DRONE_RADIUS));
-    if (!d) {
-      keep.push(bolt);
-      continue;
+    const on = (x: { pos: Vec3 }) => segmentHits(from, bolt.pos, x.pos, DRONE_RADIUS);
+    let hit = s.drones.filter((x) => x.alive && on(x));
+    // A lance goes on through every drone in its line; anything else stops at the first.
+    if (!bolt.struck) hit = hit.slice(0, 1);
+    if (hit.length === 0 || bolt.struck) keep.push(bolt);
+    if (hit.length === 0) continue;
+    // A Nova shell takes the whole pack round it.
+    const { blast } = bolt;
+    if (blast) {
+      blastAround(b, bolt);
+      hit = s.drones.filter((x) => x.alive && (hit.includes(x) || dist(x.pos, bolt.pos) < blast));
     }
-    d.alive = false;
-    s.downed++;
-    b.events.push({ type: 'boom', pos: [...d.pos], big: false, kind: 'sputnik' });
+    for (const d of hit) {
+      d.alive = false;
+      s.downed++;
+      b.events.push({ type: 'boom', pos: [...d.pos], big: false, kind: 'sputnik' });
+    }
     if (s.mood === 'calm') setMood(b, s, 'turning');
   }
   b.bolts = keep;

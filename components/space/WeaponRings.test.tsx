@@ -1,52 +1,48 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WeaponRings } from './WeaponRings';
 
 afterEach(cleanup);
 
+const names = (group: HTMLElement) =>
+  within(group)
+    .getAllByRole('button')
+    .map((r) => r.textContent);
+
 describe('the gun rings', () => {
-  it('shows each gun with its choice, the one in hand checked, and picks on tap', () => {
+  it('names every gun, lights the one in hand, and takes one on a tap', () => {
     const pick = vi.fn();
+    render(<WeaponRings weapon="stasis" onPick={pick} onMod={() => {}} />);
+    const guns = screen.getByRole('group', { name: 'Guns' });
+    expect(names(guns)).toEqual(['Lasers', 'Rays', 'Stasis']);
+    const pressed = within(guns)
+      .getAllByRole('button')
+      .map((r) => r.getAttribute('aria-pressed'));
+    expect(pressed).toEqual(['false', 'false', 'true']);
+    fireEvent.click(screen.getByRole('button', { name: 'Rays: Echo' }));
+    expect(pick).toHaveBeenCalledWith('rays');
+  });
+
+  it('shows all three attacks of the gun in hand by name, one tap each', () => {
     const mod = vi.fn();
-    render(
+    const { rerender } = render(
       <WeaponRings
-        weapon="stasis"
-        mods={{ lasers: 'twin', missiles: 'heavy', stasis: 'chain' }}
-        onPick={pick}
+        weapon="rays"
+        mods={{ lasers: 'twin', rays: 'nova', stasis: 'chain' }}
+        onPick={() => {}}
         onMod={mod}
       />,
     );
-    const rings = screen.getAllByRole('button');
-    expect(rings.map((r) => r.getAttribute('aria-label'))).toEqual([
-      'Lasers: Twin',
-      'Missiles: Heavy',
-      'Stasis: Chain',
+    const attacks = screen.getByRole('group', { name: 'Rays: attacks' });
+    expect(names(attacks)).toEqual(['Echo', 'Lance', 'Nova']);
+    expect(screen.getByRole('button', { name: 'Nova' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Lance' }));
+    expect(mod).toHaveBeenCalledWith('lance');
+    rerender(<WeaponRings weapon="lasers" onPick={() => {}} onMod={mod} />);
+    expect(names(screen.getByRole('group', { name: 'Lasers: attacks' }))).toEqual([
+      'Rapid',
+      'Twin',
+      'Spread',
     ]);
-    expect(rings.map((r) => r.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
-    expect(rings[0].textContent).toContain('Twin');
-    fireEvent.click(rings[0]);
-    expect(pick).toHaveBeenCalledWith('lasers');
-    // The gun in hand: a tap changes its choice instead.
-    fireEvent.click(rings[2]);
-    expect(mod).toHaveBeenCalledTimes(1);
-    expect(pick).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the default choices when none are given', () => {
-    render(<WeaponRings weapon="lasers" onPick={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Lasers: Rapid' })).toBeTruthy();
-  });
-
-  it('compact: rings only, with just the gun in hand named under them', () => {
-    render(
-      <WeaponRings
-        compact
-        weapon="missiles"
-        mods={{ lasers: 'twin', missiles: 'heavy', stasis: 'chain' }}
-        onPick={() => {}}
-      />,
-    );
-    for (const r of screen.getAllByRole('button')) expect(r.textContent).toBe('');
-    expect(screen.getByTestId('gun-name').textContent).toBe('MISSILES · Heavy');
   });
 });

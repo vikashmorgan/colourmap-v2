@@ -8,13 +8,15 @@
  *   the doors inside the mothership".
  * - The Hunter: a wide desert hat, a black helmet with a glowing orange visor slit, a worn coat.
  * - The Lantern, three kinds: "one has the visor more like all orange, the other has more the glow
- *   around it … Or the whole ball … bigger and beefier and stronger".
+ *   around it … Or the whole ball … bigger and beefier and stronger". The big one is you; since
+ *   2026-12-24 it wears the neon rim helmet (rim-helmet.ts) in place of the glowing ball.
  *
  * Each is a small rig (hips, legs, arms) that stands, breathes and walks. +z is the way it faces.
  */
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import { rimHelmet } from '@/components/mothership/rim-helmet';
 import { amberGlass } from '@/components/space/amber';
 
 export type RebelKind =
@@ -39,7 +41,7 @@ export const REBEL_NAMES: Record<RebelKind, string> = {
   hunter: 'Hunter',
   lanternVisor: 'Lantern (orange visor)',
   lanternRim: 'Lantern (neon rim)',
-  lanternBall: 'Lantern (glowing ball)',
+  lanternBall: 'Lantern (you)',
   robotGlass: 'Robot (glass helmet)',
 };
 
@@ -299,15 +301,27 @@ function lantern(m: Mats, kind: RebelKind): Rig {
   if (big) r.chest.scale.set(1.15, 1, 1.1);
   const helmetR = 0.26 * k;
   if (kind === 'lanternBall') {
-    // The whole helmet is one glowing ball.
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(helmetR * 1.15, 24, 16), m.glow);
-    r.head.add(ball);
-    const halo = glowSprite(ORANGE, 2.6, 0.75);
-    r.head.add(halo);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(helmetR, 0.05 * k, 8, 20), m.gear);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = -helmetR * 0.95;
-    r.head.add(collar);
+    const helmet = rimHelmet({
+      chrome: new THREE.MeshStandardMaterial({
+        color: 0xa39d96,
+        metalness: 0.95,
+        roughness: 0.2,
+        envMap: m.gear.envMap,
+      }),
+      dark: new THREE.MeshStandardMaterial({
+        color: 0x24211f,
+        metalness: 0.6,
+        roughness: 0.5,
+        envMap: m.gear.envMap,
+      }),
+      glass: m.helmet,
+      glow: m.glow,
+    });
+    // The chest is stretched wide; the helmet stays round.
+    helmet.scale.set(1.15, 1.15, 1.15).divide(r.chest.scale);
+    helmet.position.y = 0.03;
+    r.head.add(helmet);
+    // The warm light the ball gave off stays: it is what makes the shoulders and tanks shine.
     const light = new THREE.PointLight(ORANGE, 6, 8, 2);
     r.head.add(light);
   } else {

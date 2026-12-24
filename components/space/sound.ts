@@ -115,6 +115,10 @@ export const SEND: Record<CueKind, number> = {
   laser: 0.22,
   laserFoe: 0.25,
   laserAlly: 0.2,
+  echo: 0.4,
+  lance: 0.45,
+  nova: 0.4,
+  shock: 0.3,
   hit: 0.2,
   hitYou: 0.15,
   boom: 0.45,
@@ -447,6 +451,22 @@ export class SpaceSound {
     o.stop(t + len + 0.02);
   }
 
+  /** A soft sine that swells in and out, so beats laid one over another flow as one. */
+  private swell(out: AudioNode, t: number, hz: number, len: number, level: number) {
+    const ctx = this.ctx as Ctx;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(hz, t);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + len * 0.4);
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g);
+    g.connect(out);
+    o.start(t);
+    o.stop(t + len + 0.02);
+  }
+
   /** A burst of noise through a filter that sweeps from one frequency to another. */
   private burst(
     out: AudioNode,
@@ -549,6 +569,37 @@ export class SpaceSound {
         this.tone(out, t, 'sine', 190 * p, 48 * p, 0.16, 0.9);
         this.tone(out, t + 0.01, 'triangle', 1400 * p, 700 * p, 0.09, 0.25);
         return 0.26;
+      case 'echo':
+        // One beat of the liquid ray: soft, long enough to melt into the next, never a click.
+        for (const f of [196, 294, 441]) this.swell(out, t, f * p, 0.36, 0.16);
+        return 0.4;
+      case 'lance':
+        // A bright strike that rings on, over a deep push.
+        this.burst(out, t, 'highpass', 7000, 2400, 0.05, 0.6, 0.001);
+        this.tone(out, t, 'triangle', 1320 * p, 660 * p, 0.7, 0.4);
+        this.tone(out, t, 'sine', 990 * p, 495 * p, 0.9, 0.3);
+        this.tone(out, t, 'sine', 160 * p, 40 * p, 0.35, 1);
+        return 0.95;
+      case 'nova':
+        // A heavy launch: a deep thump and a rising breath.
+        this.tone(out, t, 'sine', 120 * p, 42 * p, 0.4, 1);
+        this.burst(out, t, 'bandpass', 300, 1800, 0.6, 0.5, 0.05);
+        return 0.65;
+      case 'shock':
+        // Lightning: a hard crack, then spitting sparks.
+        this.burst(out, t, 'highpass', 6500, 2500, 0.04, 0.9, 0.001);
+        this.zap(out, t, {
+          from: 900 * p,
+          to: 110 * p,
+          len: 0.22,
+          level: 0.45,
+          cut: [7000, 900],
+          q: 6,
+          wave: 'square',
+          spread: 40,
+        });
+        this.crackle(out, t + 0.03, 0.35, 0.5, 9);
+        return 0.45;
       case 'laserAlly':
         this.burst(out, t, 'highpass', 5000, 2600, 0.02, 0.4, 0.001);
         this.zap(out, t, {

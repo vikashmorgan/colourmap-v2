@@ -231,7 +231,7 @@ export class Smoke {
   }
 
   update(crafts: Craft[], dt: number, extra: Vec3[] = []) {
-    // Missiles leave a thin line of puffs every step.
+    // Burning guns, towers and wrecks leave a thin line of puffs every step.
     this.extraSince += dt;
     if (this.extraSince >= SMOKE_EVERY) {
       this.extraSince = 0;

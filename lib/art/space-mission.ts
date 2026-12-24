@@ -26,6 +26,7 @@ import {
   add,
   type Battle,
   type BattleEvent,
+  blastAround,
   type CrewId,
   dist,
   forwardOf,
@@ -322,7 +323,8 @@ function hitTargets(b: Battle, mission: Mission, dt: number) {
       continue;
     }
     hit.hp -= bolt.dmg;
-    b.events.push({ type: 'hit', pos: [...bolt.pos], side: 'ember' });
+    b.events.push({ type: 'hit', pos: [...bolt.pos], side: 'ember', look: bolt.look });
+    if (bolt.blast) blastAround(b, bolt);
     if (hit.hp <= 0) knockOut(b, mission, hit);
   }
   b.bolts = keep;
