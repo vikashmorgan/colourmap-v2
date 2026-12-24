@@ -1061,6 +1061,35 @@ crystal. Big".
   those on drifting rocks, are not.
 - None stands in a flight lane, a lake, a building or the ground kept for the desert race.
 
+## Round 27: the works along the track (built 2026-12-24)
+
+Asked 2026-12-24, for the wide Mars track: "play with those crystals, with the crystals and with the
+factories, as some factories pump stuff, and with the lakes, like a whole ecosystem that's coherent
+and graphically beautiful. And definitely using pipelines as an element, a graphical element,
+pipelines, but also tubes and cables".
+
+- **One story you can follow while racing**: pumps nod on the shore of the race lake and draw from
+  it, a tank gathers it, and a double pipeline carries it beside the track to the factories.
+- **The pipeline** lies on low stands about 97 m from the middle of the track. In three places it
+  climbs and crosses over the track on a lattice bridge, 40 m up: you race under it.
+- **Slow pulses of light** run along the pipes, away from the lake, all in one beat.
+- **Three factories** beside the line: a long hall with lit windows, tanks, a dome, tubes over the
+  roof, two stacks that breathe slow smoke, and a nodding pump on each side.
+- **Cables** hang between a row of pylons after the first jump.
+- **The last of it leaves to the east** as one wide tube, up to the edge of the plain.
+- **Copper crystals, one colour only.** Seen on Mars in many colours, the answer was: "The copper
+  colour crystal the only one that treally works. The others look too disconnected." So bursts of
+  that one crystal grow where the water is: the greatest on the lake's far shore, others beside the
+  pipeline and the factories, fewer on the way home.
+- **Never stuck**: held against a pipe or a rock for 2.5 seconds, you are put back on the track, before
+  the gate you still have to take.
+- **The lake** is a copper lake: warmer water, with pale rings of salt along its shore.
+- **Solid**: pipes, factories, pumps, pylons and the big crystals stop ships and bolts. None stands on
+  the track or within the room you race in.
+- **The look**: the same worn copper, sand and rust as the domes. No new colour.
+- Code: where it stands `lib/art/space-rally-works.ts` and `lib/art/space-rally-crystals.ts`, how it looks
+  `components/space/rally-works.ts`.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
