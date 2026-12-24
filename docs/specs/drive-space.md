@@ -830,6 +830,7 @@ tools that create powerful visual impact", and "it matters that we don't burn to
   - **Copper town**: domes and buildings on a flat-topped rock, mine mouths glowing in its flank.
   - **The drill**: a tall braced tower over a bright bore, its drill turning, a belt out to a hopper.
   - **Ring mine**: a copper ring clamped round a rock by four arms, each biting it with a hot cutter.
+    (Its rock is now one copper building: see "The metal heart of the ring mine".)
     You can fly between the ring and the rock.
   - **Split rock**: an asteroid opened like a book on glowing ore, a smelter ball held in the gap on
     bridges. You can fly through the gap.
@@ -1234,6 +1235,22 @@ that looks visually amazing", then "All of them" to a list of eight ideas. Where
 - **Light on a phone.** The dunes come from one small picture made on the device; the mountains are
   part of the sky. The wall, the streaming sand and the ring (with a coarse far copy) are the only
   new drawings. Nothing is downloaded.
+
+## The metal heart of the ring mine (built 2026-12-24)
+
+Asked with a picture of the ring mine: "What if this rock was just one metallic structure. So the
+rock becomes buildings or copper stuff or windows etc... for unity keep the buildings on it". This
+replaces the rock at the middle of the ring mine; the other stations keep their rocks.
+
+- **One building the size of the rock.** Long copper decks run all the way round, one over another
+  like beds of stone, stepping in and out in broad bays. It is one body, never loose blocks.
+- **Warm windows, low light.** Dark decks set back between the broad ones carry long rows of lit
+  windows; tall ones stand in groups higher up. No part outshines the domes.
+- **The buildings stay.** The gold dome, the lantern dome below, the quarter of domes on its side
+  and the ring keep their places. The side domes stand on a round deck let into the body, and the
+  four arms plug into copper collars instead of biting stone.
+- **New on it:** a tower and low blocks on the roof, three flat domes on the other flanks.
+- What is solid is unchanged, and the station stays as light to draw as before.
 
 ## Still to come (round 5 plan)
 
