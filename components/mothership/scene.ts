@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
 import { glowSprite } from '@/components/drive/vehicles';
+import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { buildRebel, type RebelKind, type RebelView } from '@/components/mothership/rebels';
 import {
   ballroom,
@@ -24,6 +25,7 @@ import {
   sacredRoom,
   temple,
 } from '@/components/mothership/rooms';
+import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { spaceEnv } from '@/components/space/props';
 import {
@@ -46,6 +48,19 @@ import {
 } from '@/lib/art/mothership';
 import { robotById } from '@/lib/art/robots';
 import { EMBER_KINDS, type EmberKind } from '@/lib/art/space';
+import {
+  armed,
+  type CrabEvent,
+  type CrabKind,
+  crabsLeft,
+  GUN_IDS,
+  type GunId,
+  type Invasion,
+  muzzleOf,
+  newInvasion,
+  otherGun,
+  stepInvasion,
+} from '@/lib/art/space-crabs';
 
 export interface MothershipStatus {
   room: RoomId;
@@ -56,6 +71,11 @@ export interface MothershipStatus {
   launching: boolean;
   /** The last thing said, and the events of this frame. */
   events: ShipEvent[];
+  /** Your ray gun is out (the Rebel hangar), and which one it is. */
+  armed: boolean;
+  gun: GunId;
+  /** Space crabs still to shoot in this invasion. */
+  crabs: number;
 }
 
 /** Where the walkers pace up and down the hangar (x, z from, z to). */
@@ -85,6 +105,21 @@ export class MothershipScene {
   kind: EmberKind;
   pad: Pad = { ...IDLE };
   onStatus: (s: MothershipStatus) => void = () => {};
+  /** Every frame's crab and gun events, for the sound. */
+  onCrabs: (events: CrabEvent[]) => void = () => {};
+  /** Fire is held down. */
+  fire = false;
+  invasion: Invasion = newInvasion();
+  private crabs = new Map<number, SpaceCrabView>();
+  /** Crabs built and waiting to be used again, so a drop never stutters. */
+  private spare: SpaceCrabView[] = [];
+  private guns: Record<GunId, GunView> | null = null;
+  private fx: RayFx | null = null;
+  private aimUp = 0;
+  private aimTilt = 0;
+  private sinceShot = 9;
+  private spin = 0;
+  private shake = 0;
   private env: THREE.Texture | null;
   private you: RebelView;
   private rooms: RoomView[] = [];
@@ -194,6 +229,14 @@ export class MothershipScene {
     warden.group.rotation.y = -Math.PI / 2;
     this.scene.add(warden.group);
     this.robots.push({ v: warden, a: -1 });
+    this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
+    const hand = new THREE.Group();
+    for (const id of GUN_IDS) hand.add(this.guns[id].group);
+    this.you.hold(hand);
+    this.fx = new RayFx();
+    this.scene.add(this.fx.group);
+    // The first wave's crabs are made now, while the hall loads.
+    for (let i = 0; i < 3; i++) this.shelve(buildSpaceCrab('scuttler', this.env, i));
   }
 
   private buildPirates() {
@@ -233,6 +276,27 @@ export class MothershipScene {
     return done;
   }
 
+  /** Changes gun. */
+  swapGun(): GunId {
+    this.invasion.gun = otherGun(this.invasion.gun);
+    this.sendStatus(true);
+    return this.invasion.gun;
+  }
+
+  private shelve(v: SpaceCrabView) {
+    v.group.visible = false;
+    if (!v.group.parent) this.scene.add(v.group);
+    this.spare.push(v);
+  }
+
+  private takeCrab(kind: CrabKind, look: number): SpaceCrabView {
+    const i = this.spare.findIndex((v) => v.kind === kind);
+    const v = i >= 0 ? this.spare.splice(i, 1)[0] : buildSpaceCrab(kind, this.env, look);
+    if (!v.group.parent) this.scene.add(v.group);
+    v.group.visible = true;
+    return v;
+  }
+
   /* ── Running ──────────────────────────────────────────────── */
 
   resize(w: number, h: number) {
@@ -256,13 +320,17 @@ export class MothershipScene {
   frame(dt: number) {
     this.t += dt;
     stepShip(this.ship, this.pad, dt);
+    // A button let go off-screen never leaves the gun firing in the next room.
+    if (!armed(this.ship)) this.fire = false;
+    stepInvasion(this.invasion, this.ship, { fire: this.fire, steer: this.pad.x }, dt);
     this.flush();
     this.draw(dt);
     this.renderer.render(this.scene, this.camera);
   }
 
   private flush() {
-    this.sendStatus(this.ship.events.length > 0);
+    const told = this.invasion.events.some((e) => e.type === 'wave' || e.type === 'clear');
+    this.sendStatus(this.ship.events.length > 0 || told);
   }
 
   private draw(dt: number) {
@@ -279,6 +347,7 @@ export class MothershipScene {
     y.rotation.y = s.you.yaw;
     y.visible = s.launch < 0;
     this.you.update(t, Math.min(1, Math.abs(s.you.speed) / 6));
+    this.drawFight(dt);
     for (const r of this.rebels) {
       if (r.pace) {
         const [x, z0, z1] = r.pace;
@@ -329,6 +398,57 @@ export class MothershipScene {
     this.moveCamera(dt);
   }
 
+  /** Your gun, the crabs, the shots and what they hit. */
+  private drawFight(dt: number) {
+    const { guns, fx, invasion: inv } = this;
+    if (!guns || !fx) return;
+    const out = armed(this.ship);
+    this.sinceShot += dt;
+    if (inv.events.some((e) => e.type === 'shot')) this.sinceShot = 0;
+    // The gun comes up while there is something to shoot, or while you fire.
+    const up = out && (this.fire || inv.target !== null || this.sinceShot < 1);
+    this.aimUp += ((up ? 1 : 0) - this.aimUp) * Math.min(1, dt * 14);
+    const target = inv.crabs.find((c) => c.id === inv.target);
+    const view = target && this.crabs.get(target.id);
+    let tilt = 0;
+    if (target && view) {
+      const m = muzzleOf(this.ship);
+      const d = Math.hypot(target.pos[0] - m[0], target.pos[1] - m[2]);
+      tilt = Math.atan2(m[1] - (target.y + 1.2), Math.max(1, d));
+    }
+    this.aimTilt += (tilt - this.aimTilt) * Math.min(1, dt * 12);
+    this.you.aim(this.aimUp, this.aimTilt, kickOf(inv.gun, this.sinceShot));
+    this.spin += dt * (this.sinceShot < 0.25 ? 26 : 1.5);
+    for (const id of GUN_IDS) {
+      guns[id].group.visible = out && id === inv.gun;
+      guns[id].update(Math.max(0, 1 - this.sinceShot * 4), this.spin);
+    }
+    this.you.group.updateMatrixWorld(true);
+    const tip = guns[inv.gun].tip.getWorldPosition(new THREE.Vector3());
+    for (const e of inv.events) {
+      fx.on(e, tip);
+      if (e.type === 'nip') this.shake = e.kind === 'brute' ? 0.7 : 0.4;
+      if (e.type === 'pop') this.shake = Math.max(this.shake, e.kind === 'brute' ? 0.45 : 0.15);
+    }
+    for (const [id, v] of this.crabs) {
+      if (inv.crabs.some((c) => c.id === id)) continue;
+      this.crabs.delete(id);
+      this.shelve(v);
+    }
+    for (const c of inv.crabs) {
+      let v = this.crabs.get(c.id);
+      if (!v) {
+        v = this.takeCrab(c.kind, c.id);
+        this.crabs.set(c.id, v);
+      }
+      v.group.position.set(c.pos[0], c.y, c.pos[1]);
+      v.group.rotation.y = c.yaw;
+      v.update(this.t, c);
+    }
+    fx.update(dt, inv.bolts, this.camera.position);
+    if (inv.events.length > 0) this.onCrabs(inv.events);
+  }
+
   private camWant(): { at: THREE.Vector3; look: THREE.Vector3 } {
     const s = this.ship;
     if (s.launch >= 0 && this.yours) {
@@ -362,6 +482,11 @@ export class MothershipScene {
     this.camAt.lerp(w.at, k);
     this.look.lerp(w.look, Math.min(1, dt * 8));
     this.camera.position.copy(this.camAt);
+    this.shake *= Math.exp(-7 * dt);
+    if (this.shake > 0.01) {
+      this.camera.position.x += Math.sin(this.t * 71) * this.shake * 0.4;
+      this.camera.position.y += Math.sin(this.t * 83) * this.shake * 0.4;
+    }
     this.camera.lookAt(this.look);
   }
 
@@ -372,8 +497,20 @@ export class MothershipScene {
       action: near?.label ?? null,
       atPod: near?.id === 'ship',
       launching: this.ship.launch >= 0,
-      events: [...this.ship.events],
+      events: [...this.ship.events, ...this.news()],
+      armed: armed(this.ship),
+      gun: this.invasion.gun,
+      crabs: this.invasion.wait >= 0 ? 0 : crabsLeft(this.invasion),
     };
+  }
+
+  /** The invasion's own lines, said like the rest. */
+  private news(): ShipEvent[] {
+    return this.invasion.events.flatMap((e): ShipEvent[] => {
+      if (e.type === 'wave') return [{ type: 'say', text: 'Space crabs! Dropping in.' }];
+      if (e.type === 'clear') return [{ type: 'say', text: 'Hangar clear.' }];
+      return [];
+    });
   }
 
   private sendStatus(now: boolean) {
@@ -388,6 +525,8 @@ export class MothershipScene {
     for (const r of this.robots) r.v.dispose();
     for (const f of this.parked) f.dispose();
     this.yours?.dispose();
+    for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
+    this.fx?.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
         o.geometry.dispose();

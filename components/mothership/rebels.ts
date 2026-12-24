@@ -48,6 +48,10 @@ export interface RebelView {
   kind: RebelKind;
   /** walk 0 stands (a slow breath), 1 walks; a guard keeps its lance arm still. */
   update(t: number, walk: number): void;
+  /** Raises both arms to point a gun: how far up (0..1), its tilt (radians, down is +), its kick. */
+  aim(up: number, tilt?: number, kick?: number): void;
+  /** Puts a gun (built pointing along +z) in the right hand. */
+  hold(gun: THREE.Object3D): void;
   dispose(): void;
 }
 
@@ -433,6 +437,19 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
         const k = 0.9 * (0.75 + 0.25 * Math.sin(t * 31) * Math.sin(t * 17));
         spark.scale.set(k, k, 1);
       }
+    },
+    aim(up, tilt = 0, kick = 0) {
+      const to = -Math.PI / 2 + tilt - kick * 0.25;
+      r.armR.rotation.x += (to - r.armR.rotation.x) * up;
+      // The left hand reaches across to the barrel.
+      r.armL.rotation.x += (to + 0.12 - r.armL.rotation.x) * up;
+      r.armL.rotation.z = -0.5 * up;
+      r.chest.rotation.x -= kick * 0.08;
+    },
+    hold(gun) {
+      gun.rotation.x = Math.PI / 2;
+      gun.position.y = -0.8 * (kind === 'lanternBall' ? 1.2 : 1);
+      r.armR.add(gun);
     },
     dispose() {
       group.traverse((o) => {

@@ -91,6 +91,40 @@ describe('the mothership scene', () => {
     scene.dispose();
   });
 
+  it('drops the first crabs in, shoots them, and reuses their models', () => {
+    const { scene, statuses } = make();
+    const heard: string[] = [];
+    scene.onCrabs = (es) => heard.push(...es.map((e) => e.type));
+    run(scene, 7.5);
+    expect(statuses.at(-1)?.armed).toBe(true);
+    expect(statuses.at(-1)?.crabs).toBe(3);
+    scene.fire = true;
+    run(scene, 12);
+    expect(heard).toEqual(expect.arrayContaining(['wave', 'land', 'shot', 'hit', 'pop', 'clear']));
+    expect(statuses.at(-1)?.crabs).toBe(0);
+    const said = statuses.flatMap((s) => s.events.map((e) => (e.type === 'say' ? e.text : '')));
+    expect(said).toContain('Hangar clear.');
+    scene.dispose();
+  });
+
+  it('changes gun, and lets go of the trigger outside the hangar', () => {
+    const { scene } = make();
+    expect(scene.swapGun()).toBe('machine');
+    scene.fire = true;
+    scene.ship.you.pos = [0, -48];
+    run(scene, 0.1);
+    expect(scene.fire).toBe(false);
+    expect(scene.status().armed).toBe(false);
+    scene.dispose();
+  });
+
+  it('has no gun or crabs on the pirates', () => {
+    const { scene } = make('pirates');
+    run(scene, 10);
+    expect(scene.status().crabs).toBe(0);
+    scene.dispose();
+  });
+
   it('builds a corridor between two points', () => {
     const g = corridor(8, 0, -20);
     expect(g.children.length).toBeGreaterThan(4);
