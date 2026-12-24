@@ -15,6 +15,7 @@ import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsTowns } from './mars-towns';
+import { marsOasis } from './oasis';
 import { portal } from './props';
 
 /** The dusty Mars sky the fight there is fought under. */
@@ -244,6 +245,8 @@ export function marsWorld(): MarsWorldView {
   group.add(city.group);
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   group.add(marsTowns(MARS_GROUND).group);
+  // The oasis, out past the dome city (lib/art/mars-oasis.ts).
+  group.add(marsOasis(MARS_GROUND));
   return {
     group,
     update(t) {

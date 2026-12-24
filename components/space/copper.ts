@@ -21,6 +21,19 @@ export const COPPER = {
   iron: '#3b271b',
 } as const;
 export type Tone = keyof typeof COPPER;
+/** The same four tones in worn gold, for the oasis on Mars (oasis.ts). */
+export const GOLD: Record<Tone, string> = {
+  sand: '#ffdc8a',
+  copper: '#f0a92c',
+  burnt: '#b0742a',
+  iron: '#4a321d',
+};
+/** What settles on a metal and what shows where it is rubbed bare (linear red, green, blue), and
+ * how much of the dust and of the dark stains it takes. */
+const WEAR = {
+  copper: { dust: '0.60, 0.40, 0.235', bare: '0.86, 0.52, 0.29', settled: '0.55', stain: '0.34' },
+  gold: { dust: '0.95, 0.62, 0.22', bare: '1.0, 0.76, 0.34', settled: '0.3', stain: '0.2' },
+} as const;
 /** Light: the thin neon, a dimmer window, a deep glow seen through a gap. */
 export const GLOW = {
   neon: [GATE_NEON, 1.25],
@@ -116,10 +129,11 @@ function withBake(
  * The metal: plates with dark seams, bare bright copper where the edges have worn, long stains and
  * pale sand settled over it. The plates come from each piece's uv, one unit a plate.
  */
-export function copperSkin(): THREE.MeshStandardMaterial {
+export function copperSkin(metal: keyof typeof WEAR = 'copper'): THREE.MeshStandardMaterial {
+  const { dust, bare, settled, stain } = WEAR[metal];
   return withBake(
     new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.55 }),
-    'copper',
+    metal,
     `
     // Broad sheets, three plates by three, laid square: metal panels, never bricks.
     vec2 pl = vPlate / vec2(2.0, 3.0);
@@ -131,13 +145,13 @@ export function copperSkin(): THREE.MeshStandardMaterial {
     float brushed = cNoise(vec3(vPlate.x * 7.0, vPlate.y * 0.35, 5.0));
     vec3 base = diffuseColor.rgb * mix(1.0, 0.9 + 0.2 * tone, near);
     // Long soft stains, then sand blown pale over whole flanks, then copper rubbed bare by the seams.
-    base *= 1.0 - 0.34 * smoothstep(0.5, 0.85, brushed * 0.6 + fine * 0.4);
+    base *= 1.0 - ${stain} * smoothstep(0.5, 0.85, brushed * 0.6 + fine * 0.4);
     // (Dark iron takes far less of both, so it stays one quiet tone.)
     float pale = 0.12 + 0.88 * smoothstep(0.03, 0.16, dot(diffuseColor.rgb, vec3(0.33)));
     float sand = smoothstep(0.4, 0.68, wide * 0.8 + fine * 0.25) * pale;
-    base = mix(base, vec3(0.60, 0.40, 0.235), sand * 0.55);
+    base = mix(base, vec3(${dust}), sand * ${settled});
     float worn = smoothstep(0.09, 0.0, edge) * smoothstep(0.45, 0.62, fine) * near * pale;
-    base = mix(base, vec3(0.86, 0.52, 0.29), worn * 0.55);
+    base = mix(base, vec3(${bare}), worn * 0.55);
     diffuseColor.rgb = base * (1.0 - 0.5 * seam);
     cRough = clamp(0.40 + 0.08 * tone + 0.26 * sand + 0.12 * fine - 0.1 * worn, 0.28, 1.0);
     cMetal = clamp(0.74 - 0.45 * sand, 0.1, 0.8);
@@ -297,6 +311,9 @@ export class Forge {
   };
   private here = new THREE.Matrix4();
 
+  /** `tones`: the metal it works in, copper unless told otherwise. */
+  constructor(private tones: Record<Tone, string> = COPPER) {}
+
   /** Everything `build` adds stands at this spot, turned by `turn` about up (or by `q`). */
   at(x: number, y: number, z: number, turn: number | THREE.Quaternion, build: () => void) {
     const back = this.here.clone();
@@ -324,7 +341,7 @@ export class Forge {
     const light = paint in GLOW;
     const c = light
       ? new THREE.Color(GLOW[paint as Glow][0]).multiplyScalar(GLOW[paint as Glow][1])
-      : new THREE.Color(COPPER[paint as Tone]);
+      : new THREE.Color(this.tones[paint as Tone]);
     const col = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
