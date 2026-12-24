@@ -40,7 +40,7 @@ function noise(x: number, y: number): number {
     (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v
   );
 }
-const fbm = (x: number, y: number) =>
+export const fbm = (x: number, y: number) =>
   noise(x, y) * 0.55 + noise(x * 2.1 + 5, y * 2.1) * 0.29 + noise(x * 4.3, y * 4.3 + 9) * 0.16;
 
 export interface SulfurPoint {

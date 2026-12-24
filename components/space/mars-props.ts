@@ -12,6 +12,7 @@ import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
 import { landedShip } from './landed-ship';
+import { magma } from './magma';
 import { inAir, marsSkyDome, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
@@ -231,6 +232,10 @@ export function marsWorld(): MarsWorldView {
   const lakes = sulfurLakes();
   lakes.position.y = MARS_GROUND;
   group.add(lakes);
+  // The magma: fields, rivers, spouts and wells (lib/art/mars-magma.ts).
+  const fire = magma();
+  fire.position.y = MARS_GROUND;
+  group.add(fire);
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
   return {

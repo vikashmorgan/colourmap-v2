@@ -11,6 +11,7 @@
  * share one plan. Pure: no three.js.
  */
 
+import { magmaSolids } from './mars-magma';
 import { oasisSolids } from './mars-oasis';
 import { MARS_SHIPS, marsShipSolids } from './mars-ships';
 import { marsTownSolids } from './mars-towns';
@@ -484,7 +485,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
     tag: 'outcrop-dome',
   });
   out.push(...marsTownSolids(ground));
-  out.push(...worksSolid(ground, MARS_ARCH));
+  out.push(...magmaSolids(ground), ...worksSolid(ground, MARS_ARCH));
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
   out.push(...oasisSolids(ground));
   return out;
