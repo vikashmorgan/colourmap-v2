@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { OUTPOST_KINDS, OUTPOSTS } from '@/lib/art/space-outposts';
+import { outposts } from './outposts';
+
+const shown = (g: THREE.Group) =>
+  g.children.filter((c) => c.visible).map((c) => c.userData.outpost);
+
+describe('the outposts in the field', () => {
+  const view = outposts();
+
+  it('builds nothing until it is wanted, then shows only what was chosen', () => {
+    expect(view.group.children).toHaveLength(0);
+    view.choose('ring');
+    expect(shown(view.group)).toEqual(['ring']);
+    view.choose('all');
+    expect(shown(view.group).sort()).toEqual([...OUTPOST_KINDS].sort());
+    // Built once and kept.
+    expect(view.group.children).toHaveLength(OUTPOST_KINDS.length);
+    view.choose('town');
+    expect(shown(view.group)).toEqual(['town']);
+    view.choose('none');
+    expect(shown(view.group)).toEqual([]);
+    view.choose('all');
+    expect(view.group.children).toHaveLength(OUTPOST_KINDS.length);
+  });
+
+  it('draws each station in a handful of pieces, light enough for a phone', () => {
+    for (const s of view.group.children) {
+      let pieces = 0;
+      let corners = 0;
+      s.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        pieces++;
+        corners += o.geometry.index?.count ?? 0;
+      });
+      expect(pieces).toBeLessThanOrEqual(7);
+      expect(corners / 3).toBeLessThan(120000);
+    }
+  });
+
+  it('stands each where its plan says, inside its reach', () => {
+    view.group.updateMatrixWorld(true);
+    for (const o of OUTPOSTS) {
+      const s = view.group.children.find((c) => c.userData.outpost === o.kind) as THREE.Group;
+      const at = new THREE.Vector3(...o.pos);
+      expect(s.position.distanceTo(at)).toBeLessThan(0.01);
+      const p = new THREE.Vector3();
+      let far = 0;
+      s.traverse((m) => {
+        if (!(m instanceof THREE.Mesh) || m.userData.halos) return;
+        const a = m.geometry.attributes.position;
+        for (let i = 0; i < a.count; i += 7)
+          far = Math.max(
+            far,
+            p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).distanceTo(at),
+          );
+      });
+      expect(far).toBeLessThan(o.reach);
+    }
+  });
+
+  it('turns the drill as time passes', () => {
+    const drill = view.group.children.find((c) => c.userData.outpost === 'drill') as THREE.Group;
+    const turned = () => drill.children.map((c) => c.rotation.y);
+    view.update(0);
+    const before = turned();
+    view.update(2);
+    expect(turned()).not.toEqual(before);
+  });
+});

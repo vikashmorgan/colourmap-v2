@@ -70,6 +70,7 @@ import {
   moveGoal,
   pickMove,
 } from './space-dogfight';
+import { clearOfOutposts, type OutpostChoice, outpostSolids } from './space-outposts';
 import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
 export type { BoltLook, ModId, WeaponId };
@@ -277,6 +278,8 @@ export interface Battle {
   crafts: Craft[];
   bolts: Bolt[];
   rocks: Rock[];
+  /** The outposts' solid balls (space only). */
+  outposts: Rock[];
   motherships: [Mothership, Mothership];
   time: number;
   /** Pirates you downed yourself. */
@@ -804,6 +807,8 @@ export interface BattleSetup {
   wingmen: 'mixed' | EmberKind;
   pirates: 'mixed' | 'gunships' | 'sputniks';
   rocks: 'field' | 'dense' | 'sparse';
+  /** The copper mining stations on their asteroids (lib/art/space-outposts.ts). */
+  mines: OutpostChoice;
   place: Place;
   /** Your gun choices, kept on this device by the panel. */
   mods: Partial<Record<WeaponId, ModId>>;
@@ -814,6 +819,7 @@ export const DEFAULT_SETUP: BattleSetup = {
   wingmen: 'mixed',
   pirates: 'mixed',
   rocks: 'field',
+  mines: 'all',
   place: 'space',
   mods: {},
 };
@@ -920,12 +926,14 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     // The portals' mouths are kept clear of rocks.
     rocks: (s.place === 'mars' ? [] : makeRocks(seed, ROCK_COUNTS[s.rocks])).filter(
       (r) =>
+        clearOfOutposts(s.mines, r.pos, r.r) &&
         dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
         dist(r.pos, GATE_SPACE.pos) > r.r + 110 &&
         dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
         hullDistance(ember, r.pos) > r.r + 40 &&
         hullDistance(raider, r.pos) > r.r + 60,
     ),
+    outposts: s.place === 'mars' ? [] : outpostSolids(s.mines),
     motherships: [ember, raider],
     time: 0,
     kills: 0,
@@ -1084,10 +1092,17 @@ export function flyToward(c: Craft, p: Vec3, dt: number, rate = 1.1) {
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
 }
 
+/** Every ball you bump into: the rocks, the outposts, the dishes over Mars. */
+export function* solidsOf(b: Battle): Generator<Rock> {
+  yield* b.rocks;
+  yield* b.outposts;
+  yield* b.dishes;
+}
+
 /** A rock in the way within `ahead` metres, if any. */
 export function rockAhead(b: Battle, c: Craft, ahead = 120): Rock | null {
   const f = forwardOf(c.yaw, c.pitch);
-  for (const r of b.dishes.length ? [...b.rocks, ...b.dishes] : b.rocks) {
+  for (const r of solidsOf(b)) {
     const d = sub(r.pos, c.pos);
     const along = dot(d, f);
     if (along < 0 || along > ahead + r.r) continue;
@@ -1324,7 +1339,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   if (b.phase !== 'fight') dt *= 0.3;
   b.time += dt;
   const you = playerOf(b);
-  const solids = b.dishes.length ? [...b.rocks, ...b.dishes] : b.rocks;
+  const solids = [...solidsOf(b)];
   echoOn(b, dt);
   if (you.alive) shieldMend(b, dt);
 

@@ -9,6 +9,7 @@
  */
 
 import type { EmberKind } from './space';
+import type { OutpostChoice } from './space-outposts';
 
 export interface SpaceDesign {
   /** Your ship: the one from your Garage, or any Ember ship. */
@@ -26,6 +27,8 @@ export interface SpaceDesign {
   portal: 'ring' | 'hex' | 'twin';
   planet: 'jupiter' | 'saturn' | 'none';
   rocks: 'field' | 'dense' | 'sparse';
+  /** The copper mining stations on asteroids (asked 2026-12-24). */
+  mines: OutpostChoice;
   sky: 'night' | 'haze';
 }
 
@@ -128,6 +131,20 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     ],
   },
   {
+    id: 'mines',
+    name: 'Copper stations',
+    options: [
+      { id: 'all', name: 'All of them' },
+      { id: 'town', name: 'Copper town' },
+      { id: 'drill', name: 'The drill' },
+      { id: 'ring', name: 'Ring mine' },
+      { id: 'split', name: 'Split rock' },
+      { id: 'flats', name: 'Flat domes' },
+      { id: 'ship', name: 'Dome ship' },
+      { id: 'none', name: 'None' },
+    ],
+  },
+  {
     id: 'sky',
     name: 'Sky',
     options: [
@@ -148,6 +165,7 @@ export const DEFAULT_SPACE_DESIGN: SpaceDesign = {
   portal: 'ring',
   planet: 'jupiter',
   rocks: 'field',
+  mines: 'all',
   sky: 'night',
 };
 
