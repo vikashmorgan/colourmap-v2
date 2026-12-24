@@ -16,6 +16,7 @@ import { fallenRing } from './fallen-ring';
 import { formations } from './formations';
 import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
+import { magma } from './magma';
 import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
@@ -243,6 +244,10 @@ export function marsWorld(): MarsWorldView {
   const lakes = sulfurLakes();
   lakes.position.y = MARS_GROUND;
   group.add(lakes);
+  // The magma: fields, rivers, spouts and wells (lib/art/mars-magma.ts).
+  const fire = magma();
+  fire.position.y = MARS_GROUND;
+  group.add(fire);
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
   const look = new THREE.Vector3();

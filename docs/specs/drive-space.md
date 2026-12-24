@@ -1292,8 +1292,33 @@ of the works.
 - **Pipelines** run from each to the works: two pipes and a glass conduit with the pulse running in
   it, on trestles, stepping up into square gates 96 m wide and 84 m high to fly under. They keep
   clear of every other building and of the dishes.
-- **Cracks in the land** carry the pulse from the desert, the rock house and the dome city to the
-  gate, with broken lips of rock. The ground is levelled along them.
+- **Cracks in the land** carry the pulse from the rock house and the dome city to the gate, with
+  broken lips of rock (from the desert it comes as a river of magma, Round 33). The ground is levelled along them.
 - One clock: ore, cracks, conduits and pistons follow the same slow beat.
 - **Light on a phone.** The works and each pipeline have a coarse copy that stands in from far away.
 - Legs, reactor, halls, tanks, chimneys, pump stations and pipes are solid; gates are open.
+
+## Round 33: the magma (built 2026-12-24)
+
+Asked 2026-12-24: "fire being pumped around the pumps on the factories in some of those cities, and
+more places with that flow, that magma field to be developed". The plan is data in
+`lib/art/mars-magma.ts`; the view is `components/space/magma.ts`.
+
+- **Three magma fields.** The great one, 780 m across, lies on the plain before the pulse factory;
+  one between the great gates and the way in from space; one between the dome city and its landed
+  ship. Dark plates of crust drift on the melt, crack and glow, inside banks of burnt umber rock that
+  thin out over the sand. Deep orange to amber, never yellow or white.
+- **Rivers** run from them: under the reactor's gate, past the pump house, along the foot of the cliff
+  city and out through its canyon, across the open desert, round the crater's lake, down from the
+  mesas to the long vault, straight through the city of towers as a canal, and round the domes. They
+  flow, and the pulse runs along them on the same clock as the ore, the cracks and the pipes.
+- **Copper spouts** pour it out of the cliff city, the crater's wall, two mesas and the pump house
+  into pools at the heads of the rivers.
+- **Wells**: five ribbed copper collars that throw magma up with the beat, 64 to 120 m high. Sparks
+  rise off the fields.
+- **It feeds the factory**: a fourth pump station stands in the great field, with its own pipeline to
+  the pump house.
+- It keeps clear of every building, dish, rock formation and the race ground, and the desert lies level
+  under it. Only the wells and the pump station are solid; the magma itself is floor like any other.
+- **Light on a phone**: all the magma is one drawing, and so are its copper, its sparks and each of its
+  three kinds of stone.

@@ -12,6 +12,7 @@
  */
 
 import { formationSolids } from './mars-formations';
+import { magmaSolids } from './mars-magma';
 import { oasisSolids } from './mars-oasis';
 import { ringSolids } from './mars-ring';
 import { MARS_SHIPS, marsShipSolids } from './mars-ships';
@@ -487,7 +488,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
     tag: 'outcrop-dome',
   });
   out.push(...marsTownSolids(ground));
-  out.push(...worksSolid(ground, MARS_ARCH));
+  out.push(...magmaSolids(ground), ...worksSolid(ground, MARS_ARCH));
   out.push(...marsCrystalSolids(ground));
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
   out.push(...formationSolids(ground));

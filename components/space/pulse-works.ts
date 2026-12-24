@@ -618,7 +618,7 @@ function works(f: Forge) {
   f.at(846, 0, 236, 0.5, () => bandDome(f, 17));
   f.at(850, 0, -268, 2.6, () => portholeDome(f, 20, 12));
   f.at(1052, 0, -262, 0, () => bandDome(f, 15));
-  f.at(846, 0, -250, 0, () => f.at(-22, 0, -30, 0, () => antennaMast(f, 74, 15)));
+  f.at(846, 0, -250, 0, () => f.at(-40, 0, 32, 0, () => antennaMast(f, 74, 15)));
   f.at(1090, 0, -180, 0, () => antennaMast(f, 96, 17));
 }
 
@@ -781,22 +781,28 @@ export function pulseWorks(): PulseWorksView {
     spills.push(...made.spills);
   };
   site(works, shades, 1060, -120, 460);
-  for (const p of PIPELINES) {
-    const xs = p.pts.map((q) => q[0]);
-    const zs = p.pts.map((q) => q[2]);
+  // The race ground's pipe comes out by the mesas' own pump station, so the two are one drawing.
+  const runs = PIPELINES.filter((p) => p.id !== 'race').map((p) =>
+    p.id === 'mesas' ? [p, ...PIPELINES.filter((q) => q.id === 'race')] : [p],
+  );
+  for (const run of runs) {
+    const xs = run.flatMap((p) => p.pts.map((q) => q[0]));
+    const zs = run.flatMap((p) => p.pts.map((q) => q[2]));
     const [x, z] = [
       (Math.min(...xs) + Math.max(...xs)) / 2,
       (Math.min(...zs) + Math.max(...zs)) / 2,
     ];
-    const lake = INTAKES.find((i) => i.id === p.id);
     site(
       (f) => {
-        pipeline(f, p);
-        if (lake) f.at(lake.x, 0, lake.z, 0, () => intake(f, lake));
-        if (p.id === 'race')
-          MESA_MOUTHS.forEach(([mx, my, mz], i) => {
-            f.at(mx, my, mz, i ? 0 : Math.PI, () => collar(f, p.r));
-          });
+        for (const p of run) {
+          pipeline(f, p);
+          const lake = INTAKES.find((i) => i.id === p.id);
+          if (lake) f.at(lake.x, 0, lake.z, 0, () => intake(f, lake));
+          if (p.id === 'race')
+            MESA_MOUTHS.forEach(([mx, my, mz], i) => {
+              f.at(mx, my, mz, i ? 0 : Math.PI, () => collar(f, p.r));
+            });
+        }
       },
       [],
       x,

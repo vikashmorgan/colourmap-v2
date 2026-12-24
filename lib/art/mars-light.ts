@@ -16,6 +16,7 @@ import {
   marsCitySolids,
 } from './mars-city';
 import { FORMATIONS, reachOf } from './mars-formations';
+import { magmaFeet } from './mars-magma';
 import { OASIS } from './mars-oasis';
 import { riftFeet } from './pulse-works';
 import type { Vec3 } from './space';
@@ -222,7 +223,7 @@ export function cityFeet(): [number, number, number][] {
       ];
     });
   // The whole oasis lies level, so its own ground can lie on the sand.
-  return [...built, ...rocks, [OASIS.x, OASIS.z, OASIS.r], ...riftFeet()];
+  return [...built, ...rocks, [OASIS.x, OASIS.z, OASIS.r], ...riftFeet(), ...magmaFeet()];
 }
 
 /** A storm comes every STORM_EVERY seconds and takes STORM_LAST to pass. */

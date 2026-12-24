@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { insideSolid, MARS_ARCH, marsCitySolids } from './mars-city';
+import { MAGMA_FIELDS } from './mars-magma';
 import { SULFUR } from './mars-sulfur';
 import {
   bundle,
@@ -22,9 +23,11 @@ describe('the pulse factory plan', () => {
   const solids = marsCitySolids(MARS_GROUND);
   const others = solids.filter((s) => !OWN.includes(s.tag));
 
-  it('stands each pump station in a sulfur lake, with a pipeline from it', () => {
+  it('stands each pump station in a sulfur lake or the great magma field, with a pipeline from it', () => {
     for (const i of INTAKES) {
-      const lake = SULFUR.find((f) => Math.hypot(f.x - i.x, f.z - i.z) + i.r < f.r);
+      const lake = [...SULFUR, ...MAGMA_FIELDS].find(
+        (f) => Math.hypot(f.x - i.x, f.z - i.z) + i.r < f.r,
+      );
       expect(lake?.id).toBe(i.id);
       const from = PIPELINES.find((p) => p.id === i.id)?.pts[0] ?? [0, 0, 0];
       expect(Math.hypot(from[0] - i.x, from[2] - i.z)).toBeLessThan(i.r * 1.6);
@@ -46,7 +49,7 @@ describe('the pulse factory plan', () => {
   });
 
   it('steps the pipelines up into gates with room to fly under', () => {
-    for (const id of ['house', 'domes', 'mesas']) {
+    for (const id of ['house', 'domes', 'mesas', 'plain']) {
       const p = PIPELINES.find((q) => q.id === id) as (typeof PIPELINES)[number];
       let gates = 0;
       for (let i = 1; i < p.pts.length; i++) {
