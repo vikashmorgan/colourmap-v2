@@ -1264,6 +1264,7 @@ export class SpaceScene {
       turnPortal(this.gate, this.t);
       (this.gate.userData.tick as (t: number) => void)(this.t);
     }
+    this.mars?.update(this.t, this.camera);
     if (this.place === 'mars')
       this.rallyView?.update(
         this.rally,
@@ -1272,7 +1273,6 @@ export class SpaceScene {
         this.height * RATIO_STEPS[this.budget.step],
         this.camera,
       );
-    this.mars?.update(this.t, this.camera);
     this.swarmPic.group.visible = this.battle.place === 'space';
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {
