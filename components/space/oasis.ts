@@ -160,12 +160,12 @@ function water(map: THREE.Texture): THREE.Mesh {
           + airNoise(p * 0.80 + uAirT * vec2(0.5, -0.4)) * 0.16;
       }
       vec3 deepness(float d){
-        vec3 c = mix(vec3(0.80, 0.93, 0.80), vec3(0.47, 0.90, 0.83), smoothstep(0.0, 2.4, d));
-        c = mix(c, vec3(0.13, 0.76, 0.76), smoothstep(1.8, 6.5, d));
-        c = mix(c, vec3(0.03, 0.52, 0.68), smoothstep(6.0, 17.0, d));
-        c = mix(c, vec3(0.015, 0.34, 0.64), smoothstep(14.0, 36.0, d));
-        c = mix(c, vec3(0.01, 0.19, 0.50), smoothstep(32.0, 80.0, d));
-        return mix(c, vec3(0.008, 0.095, 0.33), smoothstep(75.0, 150.0, d));
+        vec3 c = mix(vec3(0.86, 0.74, 0.53), vec3(0.62, 0.68, 0.52), smoothstep(0.0, 2.4, d));
+        c = mix(c, vec3(0.34, 0.54, 0.47), smoothstep(1.8, 6.5, d));
+        c = mix(c, vec3(0.16, 0.39, 0.39), smoothstep(6.0, 17.0, d));
+        c = mix(c, vec3(0.085, 0.265, 0.30), smoothstep(14.0, 36.0, d));
+        c = mix(c, vec3(0.03, 0.18, 0.245), smoothstep(32.0, 80.0, d));
+        return mix(c, vec3(0.012, 0.095, 0.155), smoothstep(75.0, 150.0, d));
       }
       void main(){
         vec2 p = vW.xz - vec2(${num(OASIS.x)}, ${num(OASIS.z)});
@@ -228,8 +228,8 @@ function water(map: THREE.Texture): THREE.Mesh {
           seen = mix(vec3(0.34, 0.19, 0.07), vec3(1.0, 0.76, 0.36), 0.18 + 0.82 * lit);
         }
         float glance = 1.0 - max(dot(-v, n), 0.0);
-        // A mirrored sky takes on some of the water's own blue, so the rusty air never muddies it.
-        seen = mix(seen, c * 0.6 + vec3(0.10, 0.16, 0.19), best > 1e5 ? 0.62 : 0.12);
+        // A mirrored sky takes on some of the water's own blue, and stays warm in the desert's light.
+        seen = mix(seen, c * 0.7 + vec3(0.09, 0.10, 0.09), best > 1e5 ? 0.3 : 0.1);
         c = mix(c, seen, (0.03 + 0.62 * pow(glance, 4.0)) * smoothstep(0.0, 6.0, s));
         float spark = pow(max(dot(up, uSun), 0.0), 340.0);
         c += vec3(1.0, 0.86, 0.58) * min(spark * 2.2, 1.0) * (1.0 - 0.7 * stormHere());
@@ -237,8 +237,8 @@ function water(map: THREE.Texture): THREE.Mesh {
         float wash = 1.6 + 1.4 * sin(uAirT * 0.7 + airNoise(p * 0.03) * 12.0);
         float foam = smoothstep(wash + 1.6, wash, abs(s - 1.5)) * smoothstep(0.35, 0.65, airNoise(p * 0.5 + uAirT * 0.12));
         c = mix(c, vec3(0.98, 0.95, 0.87), 0.75 * foam);
-        // The dust reddens it less than the land, so it stays turquoise from far off.
-        gl_FragColor = vec4(mix(marsAir(c, vW), c, 0.55), 1.0);
+        // The dust lies over it nearly as over the land, so far off it belongs to the desert.
+        gl_FragColor = vec4(mix(marsAir(c, vW), c, 0.15), 1.0);
       }`,
     fog: false,
     toneMapped: false,
@@ -257,8 +257,8 @@ function water(map: THREE.Texture): THREE.Mesh {
 /* ── The palms ────────────────────────────────────────────── */
 
 const BARK = [0.3, 0.185, 0.1];
-const LEAF = [0.12, 0.23, 0.055];
-const YOUNG = [0.3, 0.38, 0.09];
+const LEAF = [0.126, 0.175, 0.081];
+const YOUNG = [0.284, 0.3, 0.146];
 const DRY = [0.42, 0.25, 0.09];
 
 /** Triangles with their own colour and how far the wind moves each corner. */
@@ -399,6 +399,9 @@ function leafSkin(wind: number): THREE.MeshLambertMaterial {
   mat.customProgramCacheKey = () => `leaf-${wind}`;
   return inAir(mat, {
     key: 'leaf',
+    // Leaves shake the sand off and take no rim of light: both bleached the crowns nearly white.
+    ownSand: true,
+    flat: true,
     light: `
       // Sun through the leaves.
       float behind = pow(max(dot(normalize(vAirP - cameraPosition), uSun), 0.0), 3.0);
@@ -406,19 +409,20 @@ function leafSkin(wind: number): THREE.MeshLambertMaterial {
   });
 }
 
-function palms(fine: boolean): THREE.Group {
+/** Palms at the given places, `y` high at the foot, drawn finely or plainly. */
+export function palmGrove(spots: (Palm & { y: number })[], fine: boolean): THREE.Group {
   const g = new THREE.Group();
   const mat = leafSkin(0.035);
   const o = new THREE.Object3D();
   for (const shape of [0, 1] as const) {
-    const mine = OASIS_PALMS.filter((p) => p.shape === shape);
+    const mine = spots.filter((p) => p.shape === shape);
     const m = new THREE.InstancedMesh(
       palmShape(shape ? 0.42 : 0.1, 5 + shape * 8, fine),
       mat,
       mine.length,
     );
-    mine.forEach((p: Palm, i) => {
-      o.position.set(p.x, landAt(p.x, p.z) - 0.4, p.z);
+    mine.forEach((p, i) => {
+      o.position.set(p.x, p.y, p.z);
       o.rotation.set(0, p.turn, 0);
       o.scale.setScalar(p.h);
       o.updateMatrix();
@@ -429,6 +433,12 @@ function palms(fine: boolean): THREE.Group {
   }
   return g;
 }
+
+const palms = (fine: boolean) =>
+  palmGrove(
+    OASIS_PALMS.map((p) => ({ ...p, y: landAt(p.x, p.z) - 0.4 })),
+    fine,
+  );
 
 /** Low green under the palms and reeds by the water: tufts of arching blades. */
 function tufts(): THREE.InstancedMesh {
