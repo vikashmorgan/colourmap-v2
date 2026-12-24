@@ -28,6 +28,7 @@ import { islandsBetween } from '@/lib/art/fiji-islands';
 import { landColour as fijiRoadColour, landChunk } from '@/lib/art/fiji-land';
 import { lavaChunk, onLava } from '@/lib/art/fiji-lava';
 import { edgeOverSea, islandFade, islandGround } from '@/lib/art/fiji-volcano';
+import { floorReach, KEEL, SPACE_SIZE, stationsNear } from '@/lib/art/gold-space';
 import { LAKE_CITY, lakeAnchor, lakeNear } from '@/lib/art/lake-city';
 import {
   ARCH_STEP,
@@ -1205,8 +1206,11 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         [d[0] - c[0], d[1] - c[1], d[2] - c[2]],
       );
     };
+    // The Golden Track floats in space: its floor ends just past the road (lib/art/gold-space.ts).
+    const floats = cfg.id === 'gold';
     const rowAt = (at: number, bridged: boolean) => {
       const half = def.half(at);
+      const reach = floats ? [floorReach(track, at, -1), floorReach(track, at, 1)] : null;
       const row: V3[] = [];
       const crow: V3[] = [];
       const nrow: V3[] = [];
@@ -1219,7 +1223,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       for (const u0 of columns(half)) {
         // On a bridge only the deck is drawn: no ground beside it to hang over the road beneath.
         if (bridged && Math.abs(u0) > half + 0.7) continue;
-        const u = hi === null ? u0 : Math.max(u0, hi);
+        let u = hi === null ? u0 : Math.max(u0, hi);
+        if (reach) u = Math.min(reach[1], Math.max(-reach[0], u));
         const onRoad = Math.abs(u) <= half;
         row.push(twisting && onRoad ? L(at, u, -0.4) : L(at, u));
         crow.push(
@@ -1228,7 +1233,9 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
             ? groundColour(cfg, at, 0, half, snowLevel)
             : groundColour(cfg, at, u, twisting ? -1 : half, snowLevel),
         );
-        nrow.push(normalAt(at, u));
+        // Measured just inside a floating floor's edge, never across the drop.
+        const un = reach ? Math.min(reach[1] - 0.3, Math.max(0.3 - reach[0], u)) : u;
+        nrow.push(normalAt(at, un));
       }
       pts.push(row);
       cols.push(crow);
@@ -1237,7 +1244,8 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
     let wasBridged: boolean | null = null;
     for (let s = s0; s <= s1 + 0.01; s += ROW) {
       // A gap breaks the road: what is before it ends at its lip, what is after starts again.
-      if (gapAt(s) && gapAt(s - ROW + 0.01)) {
+      // So does a loop on the Golden Track: nothing but space is left under it.
+      if ((gapAt(s) && gapAt(s - ROW + 0.01)) || (floats && twistAt(s) !== 0)) {
         flush();
         wasBridged = null;
         continue;
@@ -1958,10 +1966,23 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       if (!into && !outOf) continue;
       const sl = into ? s + ROW - 0.01 : s + ROW;
       const half = def.half(sl);
-      const cs = columns(half);
       const face: V3[][] = [];
       const fc: V3[][] = [];
-      for (const d of [0, 6, 40]) {
+      // The Golden Track's road ends as a slab in space, as deep as its keel, not on a cliff.
+      const out = [-1, 1].map((k) => floorReach(track, into ? sl : sl + 0.02, k as 1 | -1));
+      const cs = floats
+        ? columns(half).map((u) => Math.min(out[1], Math.max(-out[0], u)))
+        : columns(half);
+      if (floats) {
+        const keel = (u: number) =>
+          KEEL.DEPTH * (1 - 0.65 * Math.abs(u / (u < 0 ? out[0] : out[1])));
+        face.push(
+          cs.map((u) => L(sl, u)),
+          cs.map((u) => L(sl, u, -keel(u))),
+        );
+        fc.push(...[lin(0.5, 0.36, 0.14), lin(0.2, 0.11, 0.06)].map((c) => cs.map(() => c)));
+      }
+      for (const d of floats ? [] : [0, 6, 40]) {
         face.push(cs.map((u) => L(sl, u, -d)));
         fc.push(cs.map(() => (d === 0 ? lin(0.5, 0.36, 0.14) : lin(0.03, 0.025, 0.02))));
       }
@@ -2165,7 +2186,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       }
     }
 
-    // The Golden Track has no buildings: only its gold dots.
+    // The Golden Track's gold dots. (Its copper stations are gold-space-view.ts.)
     if (theme === 'gold') goldDots(s0, s1, g);
     if (fireMat) fireTunnel(s0, s1, g);
     if (fireMat && def.deck) deckFire(s0, s1, g);
@@ -2199,7 +2220,7 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
   /**
    * The Golden Track's dots (the City's and Art's gold dots): a row along each edge, a second
    * higher and fainter; a dotted arch over the road every 90 m; now and then a ring of dots
-   * standing beside the road; and constellations scattered over the dark ground either side.
+   * standing beside the road; and constellations adrift in space either side.
    * All on the shared dot material, so the streams run ahead of you as in Sky Canyon.
    */
   /** The fire tunnels in this stretch: arches of burners over the road, each jet shooting its
@@ -2633,8 +2654,9 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
           sr + (t / (Math.PI * 2)) * 90,
         );
     }
-    // The city of gold (2026-11-19: "more graphic elements to decorate it, like a city around"):
-    // towers drawn as dots, their edges and a ring at every floor, set back on both sides; fewer
+    // The city of gold (2026-11-19: "more graphic elements to decorate it, like a city around"),
+    // one tower in three since the copper stations came (2026-12-24, gold-space-view.ts): towers
+    // drawn as dots, their edges and a ring at every floor, set back on both sides; fewer
     // and lower close to the road, tall far off. None stands on the inside of a tight bend, where
     // it would land on the road.
     const P = (s: number, u: number) => {
@@ -2647,12 +2669,22 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
       ss.push(s);
       size.push(sz);
     };
+    const stations = stationsNear(track, s0, a, 900);
     for (let st = Math.ceil(s0 / 45) * 45; st < s1; st += 45) {
       for (const side of [1, -1]) {
+        if (hashN(st * 0.23 + side * 2.9) > 0.36) continue;
         const r = hashN(st * 0.11 + side * 5.7);
         const u = side * (def.half(st) + 30 + r * 110);
         if (def.curv(st) * u > 0.45 || !clear(st, u, 30)) continue;
         const c = P(st, u);
+        // None grows through a station.
+        if (
+          stations.some(
+            (o) =>
+              Math.hypot(o.x - a.x - c.x, o.y - a.y + c.y) < SPACE_SIZE[o.kind].r * o.scale + 14,
+          )
+        )
+          continue;
         const e = hAt(st, side * def.half(st));
         const w = 8 + hashN(st + side * 3) * 14;
         const d = 8 + hashN(st * 1.7 + side) * 14;
@@ -2708,13 +2740,14 @@ export function buildTrackView(cfg: WorldCfg, world: TrackWorld, sunDir: THREE.V
         dot(c.x + Math.cos(t) * rr * R, e + y * R, c.y + Math.sin(t) * rr * R, golds[0], 0.9, sf);
       }
     }
-    // Constellations on the dark ground either side.
+    // Constellations either side, adrift under the road and over it, so space has depth.
     for (let s = Math.ceil(s0 / 4) * 4; s < s1; s += 4)
       for (const side of [1, -1]) {
         const r = hashN(s * 0.37 + side * 11.3);
         if (r > 0.45 || gapAt(s) || bridgeAt(s)) continue;
         const u = side * (def.half(s) + 6 + hashN(s + side) * 70);
-        put(s, u, hAt(s, u) + 0.15 + hashN(s * 3.1) * 0.6, golds[Math.floor(r * 6.6) % 3], 0.5);
+        const drift = 12 - hashN(s * 3.1) * 80;
+        put(s, u * 1.6, hAt(s, 0) + drift, golds[Math.floor(r * 6.6) % 3], 0.8);
       }
     // The pillars' bodies: dark columns under the light.
     if (pillars.length) {

@@ -1,11 +1,11 @@
 /**
- * The space mode's sound, made in code with the browser's Web Audio (docs/specs/drive-space.md,
- * "Round 13: sound"). lib/art/space-sound.ts says what each event sounds like; this plays it: a
- * zap for a laser, a burst of filtered noise and a falling thump for a boom, a whoosh for the
- * sound barrier, a crackle and beep for the radio, and under it all your engine's hum.
+ * The space mode's sound (docs/specs/drive-space.md, "Round 26: real sounds").
+ * lib/art/space-sound.ts says what each event sounds like; this plays it from small recordings in
+ * public/sounds/space (real blasts, metal and thunder, layered and mixed beforehand). Only space's
+ * own faint chord is made in code, and the soundtrack (music.ts).
  *
- * Browsers only let sound start after a tap or a key, so `start()` is called on the first one.
- * Without Web Audio (or before `start`) every call does nothing.
+ * Browsers only let sound start after a tap or a key, so `start()` is called on the first one; the
+ * recordings load then. Without Web Audio (or before `start`) every call does nothing.
  *
  * It plays alongside your own music (asked 2026-12-21: "make it so I can still listen to my
  * Spotify music"): only Web Audio, never a media element, so the phone's music keeps its focus;
@@ -105,28 +105,92 @@ function makeContext(): Ctx | null {
 }
 
 /** Sounds that still play when the cap is reached. */
-const LOUD = new Set<CueKind>(['boom', 'bigBoom', 'hitYou', 'sonic']);
+const LOUD = new Set<CueKind>(['boom', 'bigBoom', 'shockwave', 'hitYou', 'sonic']);
+
+/** Where the recordings are. */
+export const SAMPLES_AT = '/sounds/space/';
+
+/** Each sound's recordings: several takes play in turn, so a held trigger never repeats itself. */
+export const TAKES: Record<CueKind, string[]> = {
+  laser: ['laser-1', 'laser-2', 'laser-3', 'laser-4'],
+  cannon: ['cannon-1', 'cannon-2', 'cannon-3'],
+  spread: ['spread-1', 'spread-2', 'spread-3'],
+  laserFoe: ['foe-1', 'foe-2', 'foe-3'],
+  laserAlly: ['ally-1', 'ally-2'],
+  echo: ['echo-1', 'echo-2', 'echo-3', 'echo-4'],
+  lance: ['lance-1'],
+  nova: ['nova-1'],
+  freeze: ['freeze-1'],
+  shock: ['shock-1', 'shock-2'],
+  shockwave: ['shockwave-1'],
+  hit: ['hit-1', 'hit-2', 'hit-3'],
+  hitYou: ['hit-you-1', 'hit-you-2'],
+  boom: ['boom-1', 'boom-2', 'boom-3'],
+  bigBoom: ['big-boom-1', 'big-boom-2'],
+  bump: ['bump-1'],
+  sonic: ['sonic-1'],
+  warp: ['warp-1'],
+  chime: ['chime-1'],
+  radio: ['radio-1'],
+  jam: ['jam-1'],
+};
+
+/** Your engine's two loops: the hum, and the fire of the boost. */
+export const LOOPS = ['engine', 'thrust'] as const;
+
+/** Every recording's file. The offline worker keeps the same list (public/space-sw.js). */
+export const sampleFiles = (): string[] =>
+  [...Object.values(TAKES).flat(), ...LOOPS].map((n) => `${SAMPLES_AT}${n}.mp3`);
+
+/** A loop repeats this stretch of its file (s): away from the ends, where an mp3 has silence. */
+const LOOP_FROM = 0.4;
+const LOOP_LENGTH = 3;
+/** The hum's pitch as recorded: an engine tone of this frequency plays it unchanged. */
+const HUM_HZ = 70;
+
+/** Each shot is this much higher or lower than the last, at most. */
+const WANDER = 0.035;
+
+/** Distance swallows the highs: what still comes through close by, and at the edge of hearing. */
+const CLEAR_HZ = 18000;
+const DULL_HZ = 900;
+
+/** Fetches one recording; null when it cannot be had (that sound then stays silent). */
+async function fetchSample(ctx: Ctx, name: string): Promise<AudioBuffer | null> {
+  try {
+    const res = await fetch(`${SAMPLES_AT}${name}.mp3`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await ctx.decodeAudioData(await res.arrayBuffer());
+  } catch (err) {
+    console.warn(`Space sound "${name}" did not load`, err);
+    return null;
+  }
+}
 
 /** How long the reverb rings on after a sound (s). */
 export const VERB_TAIL = 2.4;
 
-/** How much of each sound rings on in the reverb: lasers a little, booms a lot. */
+/** How much of each sound rings on in the reverb: guns a little, booms a lot. */
 export const SEND: Record<CueKind, number> = {
-  laser: 0.22,
-  laserFoe: 0.25,
+  laser: 0.12,
+  cannon: 0.16,
+  spread: 0.12,
+  laserFoe: 0.2,
   laserAlly: 0.2,
-  echo: 0.4,
-  lance: 0.45,
-  nova: 0.4,
-  shock: 0.3,
-  hit: 0.2,
-  hitYou: 0.15,
-  boom: 0.45,
-  bigBoom: 0.6,
+  echo: 0.3,
+  lance: 0.3,
+  nova: 0.3,
+  freeze: 0.35,
+  shock: 0.2,
+  shockwave: 0.45,
+  hit: 0.15,
+  hitYou: 0.1,
+  boom: 0.35,
+  bigBoom: 0.5,
   bump: 0.1,
-  sonic: 0.4,
-  warp: 0.45,
-  chime: 0.4,
+  sonic: 0.35,
+  warp: 0.35,
+  chime: 0.35,
   radio: 0,
   jam: 0.1,
 };
@@ -165,16 +229,6 @@ function makeVerb(ctx: Ctx, into: AudioNode): GainNode {
   return send;
 }
 
-/** A soft-clip curve: warms and thickens what goes through it (more `k`, more grit). */
-export function gritCurve(k: number, n = 1024): Float32Array<ArrayBuffer> {
-  const c = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = (i / (n - 1)) * 2 - 1;
-    c[i] = Math.tanh(k * x) / Math.tanh(k);
-  }
-  return c;
-}
-
 export class SpaceSound {
   private ctx: Ctx | null = null;
   private master: GainNode | null = null;
@@ -182,8 +236,12 @@ export class SpaceSound {
   private verb: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private space: AudioScheduledSourceNode[] = [];
-  private hum: { a: OscillatorNode; b: OscillatorNode; gain: GainNode; rumble: GainNode } | null =
-    null;
+  private samples = new Map<string, AudioBuffer>();
+  private loops = new Map<
+    (typeof LOOPS)[number],
+    { source: AudioBufferSourceNode; gain: GainNode }
+  >();
+  private turn = new Map<CueKind, number>();
   private voices = 0;
   private last = new Map<CueKind, number>();
   /** The soundtrack, on its own bus so its switch never touches the effects, and theirs never it. */
@@ -235,8 +293,8 @@ export class SpaceSound {
         seed = (seed * 16807) % 2147483647;
         data[i] = (seed / 2147483647) * 2 - 1;
       }
-      this.startHum();
       this.startSpace();
+      this.load(ctx);
     }
     // A refused resume only means no tap yet: the next tap tries again.
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
@@ -268,21 +326,25 @@ export class SpaceSound {
     this.song.schedule(ctx.currentTime + MUSIC_AHEAD);
   }
 
-  /** Your engine's hum, every frame. */
+  /** Your engine, every frame: the hum follows your speed, the fire swells under boost. */
   engine(tone: EngineTone) {
-    if (!this.ctx || !this.hum) return;
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.hum.a.frequency.setTargetAtTime(tone.freq, t, 0.25);
-    this.hum.b.frequency.setTargetAtTime(tone.freq * 2.01, t, 0.25);
+    const hum = this.loops.get('engine');
+    hum?.source.playbackRate.setTargetAtTime(tone.freq / HUM_HZ, t, 0.25);
     // Kept under the guns and booms: a bed, not a drone.
-    this.hum.gain.gain.setTargetAtTime(tone.gain * 0.45, t, 0.2);
-    this.hum.rumble.gain.setTargetAtTime(tone.rumble * 0.3, t, 0.3);
+    hum?.gain.gain.setTargetAtTime(tone.gain * 0.6, t, 0.2);
+    this.loops.get('thrust')?.gain.gain.setTargetAtTime(tone.rumble * 0.5, t, 0.3);
   }
 
-  /** Plays one cue. Returns whether it played. */
+  /** Plays one cue. Returns whether it played (not before its recording has loaded). */
   play(cue: Cue): boolean {
     const ctx = this.ctx;
     if (!ctx || !this.master || this.muted) return false;
+    const takes = TAKES[cue.kind];
+    const turn = this.turn.get(cue.kind) ?? 0;
+    const sample = this.samples.get(takes[turn % takes.length]);
+    if (!sample) return false;
     const t = ctx.currentTime;
     const prev = this.last.get(cue.kind);
     if (prev !== undefined && t - prev < SAME_GAP) return false;
@@ -290,6 +352,7 @@ export class SpaceSound {
     if (this.voices >= MAX_VOICES && !(this.voices < MAX_VOICES + 4 && LOUD.has(cue.kind)))
       return false;
     this.last.set(cue.kind, t);
+    this.turn.set(cue.kind, turn + 1);
     const out = ctx.createGain();
     out.gain.value = cue.gain;
     let tail: AudioNode = out;
@@ -307,7 +370,21 @@ export class SpaceSound {
       tail.connect(send);
       send.connect(this.verb);
     }
-    const length = this.voice(cue, out, t);
+    const source = ctx.createBufferSource();
+    source.buffer = sample;
+    const rate = cue.pitch * (1 + (Math.random() * 2 - 1) * WANDER);
+    source.playbackRate.value = rate;
+    if (cue.far) {
+      const air = ctx.createBiquadFilter();
+      air.type = 'lowpass';
+      air.frequency.value = CLEAR_HZ * (DULL_HZ / CLEAR_HZ) ** Math.min(1, cue.far);
+      source.connect(air);
+      air.connect(out);
+    } else {
+      source.connect(out);
+    }
+    source.start(t);
+    const length = sample.duration / rate;
     this.voices++;
     setTimeout(
       () => {
@@ -320,8 +397,9 @@ export class SpaceSound {
   }
 
   dispose() {
-    this.hum?.a.stop();
-    this.hum?.b.stop();
+    for (const l of this.loops.values()) l.source.stop();
+    this.loops.clear();
+    this.samples.clear();
     for (const o of this.space) o.stop();
     this.space = [];
     // Closing an already closed context is harmless.
@@ -329,48 +407,40 @@ export class SpaceSound {
     this.ctx = null;
     this.master = null;
     this.verb = null;
-    this.hum = null;
     this.musicBus = null;
     this.song = null;
   }
 
-  /* ── The instruments ─────────────────────────────────────── */
+  /* ── The recordings ──────────────────────────────────────── */
 
-  private startHum() {
-    const ctx = this.ctx;
-    const master = this.master;
-    if (!ctx || !master || !this.noise) return;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 320;
+  /** Loads every recording; each can play as soon as it is in. */
+  private load(ctx: Ctx) {
+    for (const name of Object.values(TAKES).flat()) {
+      fetchSample(ctx, name).then((b) => {
+        if (b && this.ctx === ctx) this.samples.set(name, b);
+      });
+    }
+    for (const name of LOOPS) {
+      fetchSample(ctx, name).then((b) => {
+        if (b && this.ctx === ctx) this.startLoop(ctx, name, b);
+      });
+    }
+  }
+
+  /** Starts one of the engine's loops, silent until `engine` says how loud. */
+  private startLoop(ctx: Ctx, name: (typeof LOOPS)[number], buffer: AudioBuffer) {
+    if (!this.master) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = LOOP_FROM;
+    source.loopEnd = LOOP_FROM + LOOP_LENGTH;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    const a = ctx.createOscillator();
-    a.type = 'sawtooth';
-    a.frequency.value = 50;
-    const b = ctx.createOscillator();
-    b.type = 'sine';
-    b.frequency.value = 100;
-    a.connect(lp);
-    b.connect(lp);
-    lp.connect(gain);
-    gain.connect(master);
-    a.start();
-    b.start();
-    // The rumble: noise kept low, swelling under boost.
-    const n = ctx.createBufferSource();
-    n.buffer = this.noise;
-    n.loop = true;
-    const nlp = ctx.createBiquadFilter();
-    nlp.type = 'lowpass';
-    nlp.frequency.value = 180;
-    const rumble = ctx.createGain();
-    rumble.gain.value = 0;
-    n.connect(nlp);
-    nlp.connect(rumble);
-    rumble.connect(master);
-    n.start();
-    this.hum = { a, b, gain, rumble };
+    source.connect(gain);
+    gain.connect(this.master);
+    source.start();
+    this.loops.set(name, { source, gain });
   }
 
   /** Space itself: a deep, slow-breathing chord and a faint airy hiss, always there, very low. */
@@ -425,284 +495,5 @@ export class SpaceSound {
     air.connect(master);
     n.start();
     this.space.push(n);
-  }
-
-  /** A falling tone. */
-  private tone(
-    out: AudioNode,
-    t: number,
-    type: OscillatorType,
-    from: number,
-    to: number,
-    len: number,
-    level: number,
-  ) {
-    const ctx = this.ctx as Ctx;
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(from, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + len);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(level, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    o.connect(g);
-    g.connect(out);
-    o.start(t);
-    o.stop(t + len + 0.02);
-  }
-
-  /** A soft sine that swells in and out, so beats laid one over another flow as one. */
-  private swell(out: AudioNode, t: number, hz: number, len: number, level: number) {
-    const ctx = this.ctx as Ctx;
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(hz, t);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.exponentialRampToValueAtTime(level, t + len * 0.4);
-    g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    o.connect(g);
-    g.connect(out);
-    o.start(t);
-    o.stop(t + len + 0.02);
-  }
-
-  /** A burst of noise through a filter that sweeps from one frequency to another. */
-  private burst(
-    out: AudioNode,
-    t: number,
-    type: BiquadFilterType,
-    from: number,
-    to: number,
-    len: number,
-    level: number,
-    attack = 0.005,
-  ) {
-    const ctx = this.ctx as Ctx;
-    const n = ctx.createBufferSource();
-    n.buffer = this.noise;
-    const f = ctx.createBiquadFilter();
-    f.type = type;
-    f.frequency.setValueAtTime(from, t);
-    f.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + len);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.exponentialRampToValueAtTime(level, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    n.connect(f);
-    f.connect(g);
-    g.connect(out);
-    n.start(t, Math.random() * 0.5);
-    n.stop(t + len + 0.02);
-  }
-
-  /**
-   * A gun's beam: detuned saws diving in pitch through a resonant filter that closes as they fall,
-   * driven for grit. This is the snarl of a laser.
-   */
-  private zap(
-    out: AudioNode,
-    t: number,
-    o: {
-      from: number;
-      to: number;
-      len: number;
-      level: number;
-      cut: [number, number];
-      q: number;
-      wave?: OscillatorType;
-      spread?: number;
-    },
-  ) {
-    const ctx = this.ctx as Ctx;
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.Q.value = o.q;
-    f.frequency.setValueAtTime(o.cut[0], t);
-    f.frequency.exponentialRampToValueAtTime(o.cut[1], t + o.len);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.exponentialRampToValueAtTime(o.level, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.001, t + o.len);
-    const shaper = ctx.createWaveShaper();
-    shaper.curve = gritCurve(2.4);
-    f.connect(shaper);
-    shaper.connect(g);
-    g.connect(out);
-    for (const d of [-(o.spread ?? 14), 0, o.spread ?? 14]) {
-      const osc = ctx.createOscillator();
-      osc.type = o.wave ?? 'sawtooth';
-      osc.detune.value = d;
-      osc.frequency.setValueAtTime(o.from, t);
-      osc.frequency.exponentialRampToValueAtTime(o.to, t + o.len);
-      osc.connect(f);
-      osc.start(t);
-      osc.stop(t + o.len + 0.02);
-    }
-  }
-
-  /** A run of tiny random cracks after a blast: debris and fire popping. */
-  private crackle(out: AudioNode, t: number, len: number, level: number, count: number) {
-    let seed = Math.floor(t * 1000) + 3;
-    for (let i = 0; i < count; i++) {
-      seed = (seed * 16807) % 2147483647;
-      const at = t + (seed / 2147483647) * len;
-      this.burst(out, at, 'highpass', 3500, 2200, 0.03, level * (1 - (at - t) / len));
-    }
-  }
-
-  /** Builds one sound into `out`; returns its length in seconds. */
-  private voice(cue: Cue, out: AudioNode, t: number): number {
-    const p = cue.pitch;
-    switch (cue.kind) {
-      case 'laser':
-        // Yours: a hard snap, a snarling beam diving down, and a punch of weight under it.
-        this.burst(out, t, 'highpass', 6000, 3000, 0.025, 0.7, 0.001);
-        this.zap(out, t, {
-          from: 2600 * p,
-          to: 210 * p,
-          len: 0.24,
-          level: 0.55,
-          cut: [9000, 500],
-          q: 9,
-        });
-        this.tone(out, t, 'sine', 190 * p, 48 * p, 0.16, 0.9);
-        this.tone(out, t + 0.01, 'triangle', 1400 * p, 700 * p, 0.09, 0.25);
-        return 0.26;
-      case 'echo':
-        // One beat of the liquid ray: soft, long enough to melt into the next, never a click.
-        for (const f of [196, 294, 441]) this.swell(out, t, f * p, 0.36, 0.16);
-        return 0.4;
-      case 'lance':
-        // A bright strike that rings on, over a deep push.
-        this.burst(out, t, 'highpass', 7000, 2400, 0.05, 0.6, 0.001);
-        this.tone(out, t, 'triangle', 1320 * p, 660 * p, 0.7, 0.4);
-        this.tone(out, t, 'sine', 990 * p, 495 * p, 0.9, 0.3);
-        this.tone(out, t, 'sine', 160 * p, 40 * p, 0.35, 1);
-        return 0.95;
-      case 'nova':
-        // A heavy launch: a deep thump and a rising breath.
-        this.tone(out, t, 'sine', 120 * p, 42 * p, 0.4, 1);
-        this.burst(out, t, 'bandpass', 300, 1800, 0.6, 0.5, 0.05);
-        return 0.65;
-      case 'shock':
-        // Lightning: a hard crack, then spitting sparks.
-        this.burst(out, t, 'highpass', 6500, 2500, 0.04, 0.9, 0.001);
-        this.zap(out, t, {
-          from: 900 * p,
-          to: 110 * p,
-          len: 0.22,
-          level: 0.45,
-          cut: [7000, 900],
-          q: 6,
-          wave: 'square',
-          spread: 40,
-        });
-        this.crackle(out, t + 0.03, 0.35, 0.5, 9);
-        return 0.45;
-      case 'laserAlly':
-        this.burst(out, t, 'highpass', 5000, 2600, 0.02, 0.4, 0.001);
-        this.zap(out, t, {
-          from: 2200 * p,
-          to: 240 * p,
-          len: 0.2,
-          level: 0.4,
-          cut: [7000, 500],
-          q: 7,
-        });
-        this.tone(out, t, 'sine', 170 * p, 55 * p, 0.12, 0.5);
-        return 0.22;
-      case 'laserFoe':
-        // Theirs: lower and buzzier, a growl with a wobble in it.
-        this.zap(out, t, {
-          from: 1100 * p,
-          to: 75 * p,
-          len: 0.3,
-          level: 0.5,
-          cut: [4200, 260],
-          q: 12,
-          wave: 'square',
-          spread: 30,
-        });
-        this.tone(out, t, 'sine', 120 * p, 40 * p, 0.2, 0.6);
-        return 0.32;
-      case 'hit':
-        // A strike on armour: a metal ping and a spit of sparks.
-        this.burst(out, t, 'bandpass', 3200, 1800, 0.08, 0.6, 0.001);
-        this.tone(out, t, 'triangle', 2300, 1900, 0.18, 0.25);
-        this.tone(out, t, 'triangle', 3460, 2900, 0.12, 0.12);
-        this.tone(out, t, 'sine', 140, 60, 0.08, 0.5);
-        return 0.18;
-      case 'hitYou':
-        this.burst(out, t, 'lowpass', 2500, 300, 0.25, 1, 0.002);
-        this.tone(out, t, 'sine', 110, 38, 0.3, 1);
-        this.tone(out, t, 'square', 260, 120, 0.12, 0.2);
-        this.crackle(out, t + 0.04, 0.2, 0.4, 5);
-        return 0.32;
-      case 'boom':
-        // A crack, a roaring body that darkens, a deep thump, and debris popping after.
-        this.burst(out, t, 'highpass', 5000, 1500, 0.06, 0.8, 0.001);
-        this.burst(out, t, 'lowpass', 4200 * p, 90 * p, 1.2, 1, 0.006);
-        this.tone(out, t, 'sine', 95 * p, 26 * p, 0.8, 1);
-        this.tone(out, t, 'triangle', 60 * p, 30 * p, 0.6, 0.5);
-        this.crackle(out, t + 0.15, 0.9, 0.35, 9);
-        return 1.25;
-      case 'bigBoom':
-        this.burst(out, t, 'highpass', 4000, 900, 0.1, 0.9, 0.001);
-        this.burst(out, t, 'lowpass', 2600 * p, 50 * p, 2.6, 1, 0.012);
-        this.tone(out, t, 'sine', 70 * p, 16 * p, 2, 1);
-        this.tone(out, t + 0.04, 'triangle', 44 * p, 20 * p, 1.6, 0.6);
-        this.burst(out, t + 0.25, 'bandpass', 600 * p, 80 * p, 1.8, 0.6, 0.15);
-        this.crackle(out, t + 0.3, 1.8, 0.35, 16);
-        return 2.7;
-      case 'bump':
-        this.tone(out, t, 'sine', 150, 42, 0.22, 1);
-        this.burst(out, t, 'lowpass', 1600, 200, 0.14, 0.7, 0.001);
-        this.tone(out, t, 'triangle', 620, 380, 0.25, 0.15);
-        return 0.25;
-      case 'sonic':
-        // The air piling up, then the barrier breaking: a double crack and a deep boom.
-        this.burst(out, t, 'bandpass', 250, 3200, 0.42, 0.7, 0.3);
-        this.burst(out, t + 0.4, 'highpass', 4500, 1200, 0.05, 1, 0.001);
-        this.burst(out, t + 0.47, 'highpass', 4000, 1100, 0.05, 0.8, 0.001);
-        this.burst(out, t + 0.4, 'lowpass', 3000, 90, 0.7, 1, 0.004);
-        this.tone(out, t + 0.4, 'sine', 80, 24, 0.7, 1);
-        return 1.1;
-      case 'warp':
-        this.tone(out, t, 'sine', 90 * p, 900 * p, 1, 0.5);
-        this.zap(out, t, {
-          from: 60 * p,
-          to: 700 * p,
-          len: 1,
-          level: 0.25,
-          cut: [400, 6000],
-          q: 6,
-        });
-        this.burst(out, t, 'bandpass', 200 * p, 2400 * p, 1, 0.5, 0.5);
-        return 1;
-      case 'chime':
-        this.tone(out, t, 'sine', 880 * p, 870 * p, 0.6, 0.4);
-        this.tone(out, t + 0.07, 'sine', 1320 * p, 1310 * p, 0.6, 0.3);
-        this.tone(out, t + 0.14, 'sine', 1760 * p, 1750 * p, 0.5, 0.15);
-        return 0.65;
-      case 'radio':
-        this.burst(out, t, 'bandpass', 2600, 2200, 0.12, 0.4);
-        this.tone(out, t + 0.1, 'square', 1250, 1240, 0.06, 0.15);
-        return 0.18;
-      case 'jam':
-        this.zap(out, t, {
-          from: 75,
-          to: 62,
-          len: 0.4,
-          level: 0.3,
-          cut: [2400, 800],
-          q: 4,
-          wave: 'square',
-          spread: 40,
-        });
-        this.burst(out, t, 'highpass', 3000, 2000, 0.35, 0.3);
-        this.crackle(out, t, 0.35, 0.4, 7);
-        return 0.4;
-    }
   }
 }
