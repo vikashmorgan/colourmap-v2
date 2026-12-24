@@ -1,5 +1,5 @@
 /**
- * The copper crystals along the Mars Rally's track (docs/specs/drive-space.md, "Round 27: the works
+ * The copper crystals along the Mars Rally's track (docs/specs/drive-space.md, "Round 28: the works
  * along the track"). Asked 2026-12-24: "along the track … play with those crystals", then, of all
  * the colours on Mars, "The copper colour crystal the only one that treally works. The others look
  * too disconnected". So one look only. They grow where the water is: the greatest on the lake's far

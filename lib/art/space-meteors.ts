@@ -1,5 +1,5 @@
 /**
- * The crystal meteorites (docs/specs/drive-space.md, "Round 26: the crystals"): each one whole
+ * The crystal meteorites (docs/specs/drive-space.md, "Round 27: the crystals"): each one whole
  * crystal, as big as a station, turning slowly in space. Asked 2026-12-24: "They would only be cool
  * as entire meteorites of one crystal. Big". Plain data; components/space/crystal-land.ts draws them.
  */

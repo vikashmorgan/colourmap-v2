@@ -75,6 +75,24 @@ All sample files shipped in `public/sounds/` must be commercially redistributabl
 
 ---
 
+## Space game — `public/sounds/space/` (43 files, ~500 KB)
+
+Our own mixes for the space game: recorded layers from the two CC0 sets below, layered with sounds
+we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 kbps MP3.
+
+- **Kenney**: [Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) and
+  [Impact Sounds](https://kenney.nl/assets/impact-sounds), by Kenney (kenney.nl)
+  - **License:** CC0 1.0
+  - **Retrieved from:** npm package `game-sound-effects` 0.2.5 (its README states Kenney, CC0)
+- **SFX Kit by Wyzowl**: [github.com/wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit) (impacts,
+  booms, cinematic hits)
+  - **License:** CC0 1.0
+  - **Retrieved from:** npm package `@fastmotion/sfx` 0.7.0 (`LICENSE-SOUNDS`)
+- **Retrieval date:** 2026-12-24
+- **Attribution required:** no (CC0); credited as good practice
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:

@@ -1,5 +1,5 @@
 /**
- * The works along the Mars Rally's track, drawn (docs/specs/drive-space.md, "Round 27: the works
+ * The works along the Mars Rally's track, drawn (docs/specs/drive-space.md, "Round 28: the works
  * along the track"): the double pipeline with its one slow pulse of light, the lattice legs that
  * carry it over the track, three factories, nodding pumps, and pylons with hanging cables. Where it
  * all stands is lib/art/space-rally-works.ts.
