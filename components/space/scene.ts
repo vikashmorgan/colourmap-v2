@@ -97,10 +97,12 @@ import {
 } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
 import { cueFor, engineTone } from '@/lib/art/space-sound';
+import { hiddenBy, sunsetAt, sunToward } from '@/lib/art/space-sunset';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
+import { crystalMeteors } from './crystal-land';
 import { Blasts, Debris, Smoke, Streaks, Trails } from './effects';
 import {
   Arcs,
@@ -135,7 +137,15 @@ import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-p
 import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import { type OutpostsView, outposts } from './outposts';
-import { JUPITER_DIR, JUPITER_DISTANCE, paintPlanet, planet, turnPlanet } from './planet';
+import {
+  JUPITER_DIR,
+  JUPITER_DISTANCE,
+  JUPITER_RADIUS,
+  paintPlanet,
+  planet,
+  sunsetPlanet,
+  turnPlanet,
+} from './planet';
 import {
   FINISHES,
   farSun,
@@ -230,9 +240,11 @@ export interface LockMark {
   stun: 'freeze' | 'shock' | null;
 }
 
-/** Where the satellites drift. */
+/** How strong the sun is over the fight in space. */
+const SPACE_SUN = 2.4;
 /** Thinner haze for the bigger battlefield: the far fleet reads as a silhouette. */
 export const SPACE_FOG = 0.00028 / Math.sqrt(WORLD);
+/** Where the satellites drift. */
 export const SATELLITES: Vec3[] = (
   [
     [420, 160, -300],
@@ -308,6 +320,7 @@ export class SpaceScene {
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
+  private sunDisc: THREE.Group;
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
   private capitals: CapitalView[] = [];
@@ -328,6 +341,8 @@ export class SpaceScene {
   private rocks!: RockField;
   /** The copper mining stations on their asteroids: built once, shown by choice. */
   private outposts: OutpostsView = outposts();
+  /** The great whole crystals drifting in space. */
+  private meteors = crystalMeteors(SUN_DIR);
   private sats: THREE.Group[] = [];
   /** The far sky (stars, sun, haze) rides with the camera, so the bigger field never reaches it. */
   private sky: { o: THREE.Object3D; at: THREE.Vector3 }[] = [];
@@ -444,6 +459,7 @@ export class SpaceScene {
     this.scene.add(this.sun, this.fill);
     const stars = starfield();
     const sunDisc = farSun();
+    this.sunDisc = sunDisc;
     this.scene.add(stars, sunDisc);
     // A broad warm haze round the battle, stronger under the Warm haze sky.
     this.haze = glowSprite('#7a4a28', 6000, 0);
@@ -504,7 +520,7 @@ export class SpaceScene {
     this.repairGlow.position.set(...REPAIR_AT);
     this.scene.add(this.repairGlow);
 
-    this.scene.add(this.tunnel.group, this.swarmPic.group, this.outposts.group);
+    this.scene.add(this.tunnel.group, this.swarmPic.group, this.outposts.group, this.meteors.group);
     this.buildFighters();
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -697,12 +713,13 @@ export class SpaceScene {
     this.planet.visible = !onMars;
     this.rocks.group.visible = !onMars;
     this.outposts.group.visible = !onMars;
+    this.meteors.group.visible = !onMars;
     // Mars: a low gold sun behind the city, the shadows filled by a dusty sky. Space: a hard sun.
     const L = MARS_SUNLIGHT;
     if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
     else this.sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.sun.color.set(onMars ? L.sun : '#ffd8b0');
-    this.sun.intensity = onMars ? L.power : 2.4;
+    this.sun.intensity = onMars ? L.power : SPACE_SUN;
     this.fill.color.set(onMars ? L.sky : '#4a3c30');
     this.fill.groundColor.set(onMars ? L.sand : '#0a0806');
     this.fill.intensity = onMars ? L.fill : 0.5;
@@ -895,7 +912,13 @@ export class SpaceScene {
     const you = playerOf(b);
     // A faster ship is a little faster on the sand too, never so much that it decides the race.
     stepRally(rally, this.pad, dt, 1 + (traitsOf(you.kind).speed - 1) * 0.3);
+    const was = you.pos;
     shipFollows(you, yourRacer(rally));
+    // Lifted back to the track: the view goes with you.
+    if (Math.hypot(you.pos[0] - was[0], you.pos[2] - was[2]) > 40) {
+      this.trails.clear();
+      this.snapCamera();
+    }
     b.events = rally.events;
   }
 
@@ -1154,11 +1177,28 @@ export class SpaceScene {
       .multiplyScalar(JUPITER_DISTANCE)
       .add(this.camera.position);
     turnPlanet(this.planet, this.t);
+    this.lightSky();
     this.tunnel.group.position.copy(this.camera.position);
     this.tunnel.group.quaternion.copy(this.camera.quaternion);
     this.tunnel.update(this.t, this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
     this.renderer.render(this.scene, this.camera);
     this.sendStatus(false);
+  }
+
+  /** The sky's own light, frame by frame: in space the sun that sets behind the planet now and then,
+   * over Mars the ships' haze, which takes the sky's colour wherever you look. */
+  private lightSky() {
+    if (this.battle.place === 'mars') {
+      this.mars?.haze(this.camera, (this.scene.fog as THREE.FogExp2).color);
+      return;
+    }
+    const k = this.design.planet === 'none' ? 0 : sunsetAt(this.t);
+    const dir = new THREE.Vector3(...sunToward(SUN_DIR.toArray(), JUPITER_DIR.toArray(), k));
+    const gone = hiddenBy(dir.toArray(), JUPITER_DIR.toArray(), JUPITER_RADIUS / JUPITER_DISTANCE);
+    this.sunDisc.quaternion.setFromUnitVectors(SUN_DIR, dir);
+    sunsetPlanet(this.planet, dir, k, gone);
+    this.sun.position.copy(dir).multiplyScalar(100);
+    this.sun.intensity = SPACE_SUN * (1 - 0.72 * gone);
   }
 
   private placeCraft(c: Craft, v: FighterView, dt: number) {
@@ -1239,8 +1279,9 @@ export class SpaceScene {
     this.core.scale.setScalar(open ? 1.2 + 0.15 * Math.sin(this.t * 5) : 0.6);
     const halo = this.core.children.find((c) => c.userData.halo) as THREE.Sprite | undefined;
     if (halo) (halo.material as THREE.SpriteMaterial).opacity = open ? 0.8 : 0.2;
-    this.rocks.update(this.t);
-    this.outposts.update(this.t);
+    this.rocks.update(this.t, this.camera);
+    this.outposts.update(this.t, this.camera);
+    this.meteors.update(this.t, this.camera);
     for (const s of this.sats) {
       s.rotation.y += dt * 0.05;
       for (const c of s.children) {
@@ -1253,9 +1294,15 @@ export class SpaceScene {
       turnPortal(this.gate, this.t);
       (this.gate.userData.tick as (t: number) => void)(this.t);
     }
-    this.mars?.update(this.t);
+    this.mars?.update(this.t, this.camera);
     if (this.place === 'mars')
-      this.rallyView?.update(this.rally, this.t, dt, this.height * RATIO_STEPS[this.budget.step]);
+      this.rallyView?.update(
+        this.rally,
+        this.t,
+        dt,
+        this.height * RATIO_STEPS[this.budget.step],
+        this.camera,
+      );
     this.swarmPic.group.visible = this.battle.place === 'space';
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {

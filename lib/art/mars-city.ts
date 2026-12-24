@@ -11,12 +11,15 @@
  * share one plan. Pure: no three.js.
  */
 
+import { formationSolids } from './mars-formations';
 import { magmaSolids } from './mars-magma';
 import { oasisSolids } from './mars-oasis';
+import { ringSolids } from './mars-ring';
 import { MARS_SHIPS, marsShipSolids } from './mars-ships';
 import { marsTownSolids } from './mars-towns';
 import { worksSolid } from './pulse-works';
 import type { Vec3 } from './space';
+import { marsCrystalSolids } from './space-crystals';
 
 /** A solid you cannot fly through: a box, a standing column, or a ball. */
 export type MarsSolid =
@@ -486,7 +489,10 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   });
   out.push(...marsTownSolids(ground));
   out.push(...magmaSolids(ground), ...worksSolid(ground, MARS_ARCH));
+  out.push(...marsCrystalSolids(ground));
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
+  out.push(...formationSolids(ground));
+  out.push(...ringSolids(ground));
   out.push(...oasisSolids(ground));
   return out;
 }

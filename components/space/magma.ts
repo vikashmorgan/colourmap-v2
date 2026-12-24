@@ -1,5 +1,5 @@
 /**
- * The magma over Mars (docs/specs/drive-space.md, "Round 28"; plan: lib/art/mars-magma.ts). Fields
+ * The magma over Mars (docs/specs/drive-space.md, "Round 33"; plan: lib/art/mars-magma.ts). Fields
  * and rivers of it between burnt banks, dark crust drifting on it and cracking open; copper spouts
  * that pour it out of the cities' rock; wells that throw it up with the beat. All the magma is one
  * drawing, and so are its rocks, its copper and its sparks.
@@ -508,7 +508,7 @@ export function magma(): THREE.Group {
   for (const q of MAGMA_RIVERS) {
     const line = course(q);
     const l = line.getLength();
-    for (let d = 20, i = 0; d < l; d += 46, i++) {
+    for (let d = 20; d < l; d += 46) {
       const p = line.getPointAt(d / l);
       f.lamp(p.x, q.w * 1.3, p.z, 60, 1, q.w * 2.6);
     }

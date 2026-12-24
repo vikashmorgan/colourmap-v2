@@ -1,5 +1,5 @@
 /**
- * The magma over Mars (docs/specs/drive-space.md, "Round 28"). Asked 2026-12-24: "fire being pumped
+ * The magma over Mars (docs/specs/drive-space.md, "Round 33"). Asked 2026-12-24: "fire being pumped
  * around the pumps on the factories in some of those cities, and more places with that flow, that
  * magma field to be developed".
  *
@@ -82,12 +82,14 @@ export const MAGMA_RIVERS: MagmaRiver[] = [
     id: 'cliff',
     w: 10,
     pts: [
-      [-2366, -1955],
-      [-2330, -1800],
-      [-2340, -1600],
-      [-2338, -1430],
-      [-2310, -1200],
-      [-2300, -1000],
+      [-2366, -1784],
+      // Out round the crystals that grow at the cliff's foot.
+      [-2326, -1720],
+      [-2284, -1600],
+      [-2284, -1500],
+      [-2262, -1400],
+      [-2260, -1180],
+      [-2292, -1000],
       [-2380, -885],
       [-2500, -875],
       [-2745, -875],
@@ -186,8 +188,8 @@ const rim = (a: number): Pick<MagmaPour, 'lip' | 'pool'> => {
 };
 
 export const MAGMA_POURS: MagmaPour[] = [
-  { id: 'cliff-far', lip: [-2408, 300, -1955], pool: [-2364, -1955], r: 30, w: 6.5, back: 120 },
-  { id: 'cliff-mid', lip: [-2408, 232, -1430], pool: [-2368, -1430], r: 26, w: 5.5, back: 60 },
+  { id: 'cliff-far', lip: [-2408, 300, -1784], pool: [-2364, -1784], r: 30, w: 6.5, back: 120 },
+  { id: 'cliff-mid', lip: [-2408, 232, -1496], pool: [-2368, -1496], r: 26, w: 5.5, back: 60 },
   { id: 'cliff-near', lip: [-2408, 262, -400], pool: [-2366, -400], r: 30, w: 6.5, back: 60 },
   { id: 'crater-a', ...rim(3.1), r: 24, w: 5, back: 60 },
   { id: 'crater-b', ...rim(5.9), r: 24, w: 5, back: 60 },
@@ -199,7 +201,7 @@ export const MAGMA_POURS: MagmaPour[] = [
 
 /** Short runs from a pool to the river it feeds, where the pool is not the river's own head. */
 export const MAGMA_FEEDERS: MagmaRiver[] = [
-  { id: 'cliff-mid', w: 7, pts: [MAGMA_POURS[1].pool, [-2336, -1424]] },
+  { id: 'cliff-mid', w: 7, pts: [MAGMA_POURS[1].pool, [-2284, -1500]] },
   ...[3, 4].map((i): MagmaRiver => {
     const { id, pool } = MAGMA_POURS[i];
     const k = 292 / Math.hypot(pool[0] + 1550, pool[1] - 1800);

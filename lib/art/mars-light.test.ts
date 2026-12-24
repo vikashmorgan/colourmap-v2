@@ -3,7 +3,6 @@ import { MARS_DOMES, type MarsSolid } from './mars-city';
 import {
   cityFeet,
   levelAt,
-  leveller,
   MARS_LIGHT,
   MARS_MAP,
   MARS_SUN,
@@ -48,7 +47,7 @@ describe('the light over Mars', () => {
     };
     // Just past the foundry on the side away from the sun; and open desert.
     expect(at(850, 140).shade).toBeGreaterThan(200);
-    expect(at(-700, -900).shade).toBe(0);
+    expect(at(2600, -1000).shade).toBe(0);
     const d = MARS_DOMES[0];
     expect(at(d.x, d.z - d.r - 10).glow).toBeGreaterThan(150);
     expect(at(-700, -900).glow).toBe(0);
@@ -63,17 +62,20 @@ describe('the light over Mars', () => {
     expect(edge).toBeLessThan(1);
   });
 
+  it('forgets no foot by looking only at the near ones', () => {
+    const feet = cityFeet();
+    for (let i = 0; i < 1500; i++) {
+      const [x, z] = [((i * 733) % 9000) - 4500, ((i * 1181) % 9000) - 4500];
+      const gap = Math.min(350, ...feet.map(([a, b, r]) => Math.hypot(x - a, z - b) - r));
+      const u = Math.max(0, Math.min(1, (gap - 90) / 260));
+      expect(levelAt(x, z, feet)).toBeCloseTo(1 - u * u * (3 - 2 * u), 6);
+    }
+  });
+
   it('rolls a storm through now and then, and starts clear', () => {
     expect(marsStorm(0)).toBe(0);
     expect(marsStorm(STORM_EVERY - STORM_LAST - 1)).toBe(0);
     expect(marsStorm(STORM_EVERY - STORM_LAST / 2)).toBeCloseTo(1);
     expect(marsStorm(STORM_EVERY + 1)).toBe(0);
-  });
-
-  it('gives the same ground square by square as from every foot at once', () => {
-    const feet = cityFeet();
-    const level = leveller(feet);
-    for (let x = -4400; x <= 4400; x += 173)
-      for (let z = -4400; z <= 4400; z += 197) expect(level(x, z)).toBe(levelAt(x, z, feet));
   });
 });

@@ -21,6 +21,16 @@ const AIR_REACH = 1.35;
 /** The sun as the planet sees it: from the same side, swung toward you so most of the face is lit. */
 export const PLANET_SUN = SUN_DIR.clone().addScaledVector(JUPITER_DIR, -0.75).normalize();
 
+/** Lights the planet for a sun that stands along `dir`, `k` of the way to setting behind it (0..1),
+ * `hidden` of it already gone. */
+export function sunsetPlanet(g: THREE.Group, dir: THREE.Vector3, k: number, hidden: number) {
+  PLANET_SUN.copy(dir)
+    .addScaledVector(JUPITER_DIR, -0.75 * (1 - k))
+    .normalize();
+  const air = g.getObjectByName('air') as THREE.Mesh | undefined;
+  if (air) (air.material as THREE.ShaderMaterial).uniforms.uRing.value = hidden;
+}
+
 const PASS_VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -211,6 +221,7 @@ uniform vec3 uSun;
 uniform vec3 uCentre;
 uniform float uEdge;
 uniform float uReach;
+uniform float uRing;
 void main() {
   vec2 d = (vUv - 0.5) * 2.0 * uReach;
   float r = length(d);
@@ -219,6 +230,9 @@ void main() {
   float lit = smoothstep(-0.45, 0.9, dot(side, uSun));
   float glow = 0.42 * exp(-out_ * 34.0) + 0.10 * exp(-out_ * 7.0);
   glow *= lit * (1.0 - smoothstep(0.7, 1.0, out_));
+  /* The sun behind it: its whole edge burns as one thin ring, brightest where the sun went down. */
+  float close = 0.55 + 0.45 * smoothstep(-0.2, 1.0, dot(side, uSun));
+  glow += uRing * close * (1.5 * exp(-out_ * 60.0) + 0.34 * exp(-out_ * 9.0)) * (1.0 - smoothstep(0.7, 1.0, out_));
   gl_FragColor = vec4(vec3(1.0, 0.52, 0.22) * glow, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -289,6 +303,7 @@ export function planet(kind: 'jupiter' | 'saturn' | 'none' = 'jupiter'): THREE.G
         // Seen from this near, a ball's outline sits a little outside its true radius.
         uEdge: { value: 1 / Math.sqrt(1 - (R / JUPITER_DISTANCE) ** 2) },
         uReach: { value: AIR_REACH },
+        uRing: { value: 0 },
       },
       transparent: true,
       blending: THREE.AdditiveBlending,

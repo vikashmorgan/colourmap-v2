@@ -1,17 +1,19 @@
 /**
- * Mars cliffs in layered blocks (docs/specs/drive-space.md, "Round 23: the copper cliff city").
- * Asked 2026-12-24 of the old smooth wall: "this part weakest of all", and "Mars parts like that" of
- * the split rock with its glowing ore.
+ * Mars cliffs in long layers (docs/specs/drive-space.md, "Round 23: the copper cliff city" and
+ * "Round 29"). Asked 2026-12-24 of the old smooth wall: "this part weakest of all"; then of the same
+ * wall cut in blocks: "it's too divided. I need something more coherent … from left to right, as long
+ * stripes, like a geological structure. Maybe with a bit of diagonal".
  *
- * A slab is walked round its foot and up its face. Both walks step at real edges: buttresses with
- * dark cracks between them along it, hard and soft beds up it. So the rock breaks where rock would,
- * and the points go only where there is an edge to draw. Sand lies piled against the foot.
+ * A slab is walked round its foot and up its face. Every bed runs the whole way round it, hard ones
+ * standing out as ledges, soft ones worn back under them, all dipping the same way. Bays, headlands
+ * and shallow gullies bend the beds and never cut them. Sand lies piled against the foot.
  */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { bakeLight, type Shade, type Spill } from './copper';
+import { bakeLight, rockShape, type Shade, type Spill } from './copper';
 import { chance } from './mars-land';
+import { BEDDED, noMoss } from './mars-rock';
 
 export interface Slab {
   /** The footprint: from x0 (back) to x1 (the face), z0 to z1. */
@@ -42,12 +44,12 @@ interface Bed {
   out: number;
 }
 
-interface Buttress {
-  u0: number;
-  u1: number;
-  out: number;
-  top: number;
-}
+/** One pile of beds under all of Mars, so a layer carries on from one cliff to the next. */
+const STRATA = 41;
+
+/** How far the beds have sunk at a place (m): a long gentle dip with a slow swell in it. */
+export const dip = (x: number, z: number) =>
+  0.062 * z - 0.03 * x + 15 * Math.sin(z * 0.0042 + 1) + 5 * Math.sin(z * 0.013 + x * 0.006);
 
 /** Beds from the floor to the top, thick and thin, hard and soft by turns. */
 export function beds(high: number, seed: number): Bed[] {
@@ -58,18 +60,6 @@ export function beds(high: number, seed: number): Bed[] {
     const y1 = high - y < 34 ? high : Math.min(high, y + (soft ? 10 + r() * 14 : 24 + r() * 46));
     out.push({ y0: y, y1, out: (soft ? -11 : 3) + (r() - 0.5) * 7 });
     y = y1;
-  }
-  return out;
-}
-
-function buttresses(long: number, seed: number): Buttress[] {
-  const r = chance(seed);
-  const out: Buttress[] = [];
-  for (let u = 0; u < long; ) {
-    const w = 34 + r() * r() * 120;
-    const u1 = long - (u + w) < 34 ? long : u + w;
-    out.push({ u0: u, u1, out: -30 * r() ** 1.5, top: 0.8 + 0.2 * r() });
-    u = u1;
   }
   return out;
 }
@@ -104,8 +94,10 @@ export function cliffSlab(
   const [ws, ls] = [w - 2 * R, l - 2 * R];
   const long = 2 * (ws + ls) + 4 * turn;
   const r = chance(s.seed + 5);
-  const layers = beds(s.high, s.seed);
-  const walls = buttresses(long, s.seed + 1);
+  // The dip lifts and drops the beds, so the pile is cut thick enough to show at both ends.
+  const [cx, cz] = [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2];
+  const sunk = (x: number, z: number) => dip(x, z) - dip(cx, cz);
+  const layers = beds(s.high, STRATA);
   /** A place on the footprint, and which way it faces: end z0, the face, end z1, the back. */
   const foot = (u0: number): [number, number, number, number] => {
     let u = u0;
@@ -129,15 +121,8 @@ export function cliffSlab(
     }
     return [s.x0 + R, s.z0, 0, -1];
   };
-  const cols = walls.flatMap((b, i) => {
-    const back = b.u0 > 2 * ws + ls + 3 * turn;
-    return steps(b.u0, b.u1, back ? (s.back ?? 60) : 12).map((u, k, all) => ({
-      u,
-      b,
-      i,
-      crack: k === 0 || k === all.length - 1,
-    }));
-  });
+  const seen = 2 * ws + ls + 3 * turn;
+  const cols = [...steps(0, seen, 12), ...(long - seen > 1 ? steps(seen, long, s.back ?? 60) : [])];
   const rows = layers.flatMap((bed, i) =>
     steps(bed.y0, bed.y1, 13).map((y, k, all) => ({
       y,
@@ -145,27 +130,21 @@ export function cliffSlab(
       lip: k === 0 || k === all.length - 1,
     })),
   );
-  // Every block (one bed of one buttress) stands a little out or in of its own.
-  const block = new Map<number, number>();
-  const own = (i: number, j: number) => {
-    const k = i * 100 + j;
-    let v = block.get(k);
-    if (v === undefined) {
-      v = (r() - 0.5) * 13;
-      block.set(k, v);
-    }
-    return v;
-  };
-  const r2 = (i: number) => Math.abs((Math.sin(i * 91.7 + s.seed) * 43758.5) % 1);
-  /** A soft bed runs deep in one buttress and not at all in the next, so no line runs right along. */
-  const worn = (i: number, j: number) =>
-    layers[j].out * (layers[j].out < 0 ? 1.9 * r2(i * 7.3 + j) : 1);
+  /** A slow wander along the wall, the same all the way up: 0 to 1. */
+  const slow = (u: number, long1: number, k: number) =>
+    0.5 + 0.5 * Math.sin((u / long1) * Math.PI * 2 + s.seed * 1.7 + k * 2.4);
+  /** A ledge swells and thins along its bed, but never stops. */
+  const worn = (u: number, j: number) =>
+    layers[j].out *
+    (0.55 + 0.6 * slow(u, 260 + 40 * (j % 5), j)) *
+    (layers[j].out < 0 ? 1.35 : 1.2);
   const pos: number[] = [];
   const near: number[] = [];
+  const bed: number[] = [];
   const ore: number[] = [];
   const mid: [number, number] = [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2];
   for (const { y, i: j, lip } of rows)
-    for (const { u, b, i, crack } of cols) {
+    for (const u of cols) {
       const [x, z, nx, nz] = foot(u);
       const up = y / s.high;
       // How squarely this place looks into the canyon.
@@ -174,31 +153,37 @@ export function cliffSlab(
         : s.ore === 'both'
           ? Math.abs(nz)
           : Math.max(0, s.ore === 'z0' ? -nz : nz);
+      // Gullies: shallow, wide, and only where two slow waves meet.
+      const gully = Math.max(0, slow(u, 310, 1) * slow(u, 97, 2) - 0.62) / 0.38;
       const inOut =
-        b.out * (0.4 + up * 0.8) +
-        worn(i, j) +
-        own(i, j) -
+        worn(u, j) -
+        22 -
         30 * up * up +
         // The whole wall wanders: bays and headlands.
         13 * Math.sin(u * 0.0088 + s.seed) +
         7 * Math.sin(u * 0.027) -
-        10 -
-        (crack ? 13 : 0) -
+        20 * gully * (0.4 + 0.6 * up) -
         (lip ? 2 : 0) +
-        5 * Math.sin(u * 0.16 + y * 0.07) * Math.sin(y * 0.13 - u * 0.05) +
-        (r() - 0.5) * 5 +
+        // Worn faces: long low swells that lie along the bed.
+        3 * Math.sin(u * 0.043 + y * 0.21) * Math.sin(y * 0.13 + j) +
+        (r() - 0.5) * 3 +
         // A wide foot, its slope steepening toward the top.
         (s.flare ?? 0) * (1 - up) ** 1.7;
       // The sand: a slope against the foot, higher in some bays than in others.
-      const pile = 30 + 22 * Math.sin(u * 0.013 + s.seed) + 12 * Math.sin(u * 0.041);
+      const pile = 46 + 13 * Math.sin(u * 0.013 + s.seed) + 6 * Math.sin(u * 0.041);
       const sand = y < pile && nx > -0.5 ? (pile - y) * 1.5 - 14 : -999;
-      const d = Math.max(inOut * (1 - 0.4 * cut), sand);
-      // Beds lie bent and broken: each buttress has slipped a little against the next.
-      const slip = ((r2(i) - 0.5) * 26 + 16 * Math.sin(u * 0.007)) * Math.min(1, up * 4) * (1 - up);
-      pos.push(x + nx * d, Math.min(y + slip, s.high * b.top) + (r() - 0.5) * 2.4, z + nz * d);
+      const rock = inOut * (1 - 0.4 * cut);
+      // The slope runs up onto the rock in a curve, with no step where it ends.
+      const meet = Math.max(0, 1 - Math.abs(rock - sand) / 26);
+      const d = Math.max(rock, sand) + 6.5 * meet * meet;
+      // The dip moves every bed together, held still at the floor and at the rim.
+      const lean = sunk(x, z) * Math.min(1, up * 5) * Math.min(1, (1 - up) * 5);
+      const rim = s.high * (0.9 + 0.1 * slow(u, 420, 3));
+      pos.push(x + nx * d, Math.min(y + lean, rim) + (r() - 0.5) * 1.2, z + nz * d);
       near.push(
-        sand > inOut ? 1 : (crack ? 0.22 : 1) * (worn(i, j) < -6 ? 0.5 : 1) * (lip ? 0.76 : 1),
+        sand > inOut ? 1 : (layers[j].out < 0 ? 0.5 : 1) * (lip ? 0.72 : 1) * (1 - 0.5 * gully),
       );
+      bed.push(-(BEDDED + y), Math.min(1, Math.max(0, (sand - inOut) / 6 + 0.5)));
       const [e0, e1] = [Math.abs(z - s.z0), Math.abs(z - s.z1)];
       const end = s.ore === 'both' ? Math.min(e0, e1) : s.ore === 'z0' ? e0 : e1;
       const deep = s.ore ? Math.max(cut, nx > 0 ? 0.85 * (1 - end / 150) : 0) : 0;
@@ -221,6 +206,7 @@ export function cliffSlab(
         pos[i + 2] + (z - pos[i + 2]) * k,
       );
       near.push(1);
+      bed.push(-(BEDDED + s.high), 0);
       ore.push(0);
     }
   const index: number[] = [];
@@ -240,22 +226,23 @@ export function cliffSlab(
     bake.setX(i, bake.getX(i) * near[i]);
     bake.setY(i, bake.getY(i) * (0.35 + 0.65 * near[i]));
   }
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(bed, 2));
   const parts = [g];
   // Fallen blocks on the sand before the face, big ones close in.
   for (let i = 0; i < boulders; i++) {
     const out = 34 + 150 * r() * r();
     const size = (5 + 20 * r() ** 3) * (1.2 - out / 260);
-    const rock = new THREE.BoxGeometry(size * 1.5, size, size * 1.2, 2, 2, 2);
-    const p = rock.attributes.position;
-    const [a, b, c] = [r() * 9, r() * 9, r() * 9];
-    for (let k = 0; k < p.count; k++) {
-      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
-      const m =
-        0.84 + 0.17 * Math.sin(x * 0.9 + a) * Math.sin(y * 1.3 + b) + 0.09 * Math.sin(z + c);
-      p.setXYZ(k, x * m, y * m, z * m);
-    }
-    rock.rotateY(a);
-    rock.rotateX((b - 4.5) * 0.12);
+    // Broken off the face: the wall's own stone, one side sheared flat.
+    const cut = new THREE.Vector3(r() - 0.5, 0.4 + r() * 0.6, r() - 0.5).normalize();
+    const { geo: rock } = rockShape(
+      {
+        r: size * 0.8,
+        seed: Math.floor(r() * 900),
+        shape: [1.25, 0.8, 1],
+        cuts: [{ n: cut, h: size * 0.5 }],
+      },
+      size > 11 ? 4 : 2,
+    );
     const along = r();
     const spot = [s.x1 + (s.flare ?? 0) + out, size * 0.3, s.z0 + along * l];
     if (s.bend !== undefined) bent(s, s.bend, spot, 0);
@@ -266,15 +253,9 @@ export function cliffSlab(
       spot[2] = mid[1] + Math.sin(along * Math.PI * 2) * (far + (l - w) / 2);
     }
     rock.translate(spot[0], spot[1], spot[2]);
-    rock.computeVertexNormals();
-    rock.deleteAttribute('uv');
     bakeLight(rock, sun, [], []);
+    noMoss(rock);
     parts.push(rock);
   }
-  const all = mergeGeometries(parts) as THREE.BufferGeometry;
-  all.setAttribute(
-    'uv',
-    new THREE.BufferAttribute(new Float32Array(all.attributes.position.count * 2), 2),
-  );
-  return all;
+  return mergeGeometries(parts) as THREE.BufferGeometry;
 }

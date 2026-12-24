@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { MARS_OUTCROP } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { cliffSlab, type Slab } from './cliff';
-import { copperSkin, Forge, halos, rockSkin, type Shade } from './copper';
+import { copperSkin, Forge, halos, type Shade } from './copper';
 import {
   antennaMast,
   bandDome,
@@ -21,6 +21,7 @@ import {
   whips,
 } from './flat-domes';
 import { AIR, inAir } from './mars-air';
+import { marsRock } from './mars-rock';
 import { splitDome } from './outposts';
 
 const TAU = Math.PI * 2;
@@ -114,7 +115,7 @@ export function rockHouse(): THREE.Group {
     if (o instanceof THREE.Mesh) inAir(o.material as THREE.Material, { key: 'house' });
   });
   group.add(works);
-  const rock = inAir(rockSkin(0x8f5636), { key: 'cliff' });
+  const rock = marsRock();
   rock.flatShading = true;
   const body: Slab = {
     x0: -c.hz,
