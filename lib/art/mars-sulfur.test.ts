@@ -16,10 +16,13 @@ describe('the sulfur lakes', () => {
     });
   });
 
-  it('are great lakes, their water bending round every building but the pumps that draw from it', () => {
-    // Bar the tower on its rock in the crater's lake, and the pump stations and their pipes.
+  it('are great lakes, their water bending round every building but the pumps and the railway piers', () => {
+    // Bar the tower on its rock in the crater's lake, the pump stations and their pipes, and the
+    // high railway, whose piers stand in the water.
     const own = ['intake', 'pipeline', 'crater-rock', 'crater-spire'];
-    const solids = marsCitySolids(MARS_GROUND).filter((s) => !own.includes(s.tag));
+    const solids = marsCitySolids(MARS_GROUND).filter(
+      (s) => !own.includes(s.tag) && !s.tag.startsWith('rail'),
+    );
     for (const f of SULFUR) {
       const near = solids.filter((s) => insideSolid(s, [f.x, MARS_GROUND + 4, f.z], f.r));
       let wet = 0;
