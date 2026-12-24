@@ -28,7 +28,7 @@ vision (travel in your spaceship) as a first playable battle.
   (a ring on spokes round a hub, a few warm windows) turns slowly off to the side.
 - **Jupiter** (asked 2026-12-19: "you can just do Jupiter as the first planet in the distance"):
   big and far off ahead of your start, banded cream, ochre and rust with its red spot, lit from
-  the sun's side so part of it stays in shadow.
+  the sun's side so part of it stays in shadow. How it looks up close: Round 25.
 - **Two portals** (asked 2026-12-19: "a few portals with a few like mechanic stuff around them, with a
   few cool like … satellite-ish vibes around it"): big dark-metal rings, each held by four clamps
   with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
@@ -952,6 +952,24 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
 - **Light on a phone.** Each town and landed ship has a second, coarse copy of its copper that stands
   in from about 900 m past its edge, without the portholes, ribs and cables too small to see.
 - Rock, domes, towers, hulls and ring engines are solid; trenches, tunnels and openings are clear.
+
+## Round 25: the planet (built 2026-12-24)
+
+Asked 2026-12-24, with a picture of the plain striped ball behind the fight: "Improve the planet in
+the background".
+
+- **Real clouds.** Jupiter's belts have ragged, folded edges and fine streaks along the winds, never
+  straight bars. Cream, ochre, rust and umber: the same family as the copper stations.
+- **The great red storm** turns the belts round itself, in a pale hollow, with a string of small pale
+  storms further south.
+- **Light with depth.** Most of the face is lit. Day falls to night through copper red, cloud tops
+  catch the low sun, and a thin line of warm air glows on the sunlit edge only.
+- **It moves, barely.** The planet turns and its belts slide past each other, too slowly to notice in
+  a glance.
+- **Behind, not in front.** It stays darker than the ships' engines and the aim, so the fight still
+  reads in front of it.
+- **Saturn** gets the same light and softer, paler clouds, level with its rings.
+- **Light to run.** The clouds are painted once when the scene is built. No picture is downloaded.
 
 ## Still to come (round 5 plan)
 
