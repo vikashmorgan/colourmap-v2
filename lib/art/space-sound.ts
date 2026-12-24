@@ -1,7 +1,6 @@
 /**
- * The space mode's sound (docs/specs/drive-space.md, "Round 13: sound"). The improvement plan of
- * 2026-12-21 found the game silent: no engine, no guns, no booms. Every sound is made in code by
- * the browser (components/space/sound.ts), no files to load.
+ * The space mode's sound (docs/specs/drive-space.md, "Round 13: sound" and "Round 26: real
+ * sounds"). components/space/sound.ts plays it from recordings.
  *
  * Pure: what each battle event sounds like, how loud and from which side, as heard from your ship,
  * and how your engine hums at a speed. The view plays it.
@@ -11,11 +10,15 @@ import { type BattleEvent, BOOST, CRUISE, type Vec3 } from './space';
 
 export type CueKind =
   | 'laser'
+  | 'cannon'
+  | 'spread'
   | 'laserFoe'
   | 'echo'
   | 'lance'
   | 'nova'
+  | 'freeze'
   | 'shock'
+  | 'shockwave'
   | 'laserAlly'
   | 'hit'
   | 'hitYou'
@@ -36,6 +39,8 @@ export interface Cue {
   pan: number;
   /** 1 = as made; lower is deeper. */
   pitch: number;
+  /** How far off it is, 0 (here) to 1 (the edge of hearing): the further, the duller. */
+  far?: number;
 }
 
 /** Where you hear from: your ship. */
@@ -74,9 +79,10 @@ const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b
 
 /** A sound at a place in the battle, or null when it is too far to hear. */
 function at(ear: Ear, pos: Vec3, kind: CueKind, gain: number, reach = 1, pitch = 1): Cue | null {
-  const g = gain * falloff(dist(ear.pos, pos), reach);
+  const d = dist(ear.pos, pos);
+  const g = gain * falloff(d, reach);
   if (g < 0.01) return null;
-  return { kind, gain: g, pan: panOf(ear, pos), pitch };
+  return { kind, gain: g, pan: panOf(ear, pos), pitch, far: Math.min(1, d / (HEAR * reach)) };
 }
 
 /** A sound in your own cockpit: full, centred. */
@@ -87,6 +93,9 @@ export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
   switch (e.type) {
     case 'shot':
       if (e.player) {
+        if (e.look === 'twin') return own('cannon', 0.5);
+        if (e.look === 'spread') return own('spread', 0.5);
+        if (e.look === 'stasis') return own('freeze', 0.5);
         if (e.look === 'echo') return own('echo', 0.3);
         if (e.look === 'lance') return own('lance', 0.6);
         if (e.look === 'nova') return own('nova', 0.6);
@@ -99,7 +108,7 @@ export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
       if (e.side === 'raider' && dist(ear.pos, e.pos) < 20) return own('hitYou', 0.8);
       // An Echo ray hums as it burns; it does not ping on every beat.
       if (e.look === 'echo') return null;
-      return at(ear, e.pos, 'hit', 0.35);
+      return at(ear, e.pos, 'hit', 0.55);
     case 'boom':
       if (e.big) return at(ear, e.pos, 'bigBoom', 1, 5);
       return at(
@@ -111,7 +120,7 @@ export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
         e.kind === 'sputnik' ? 1.3 : 1,
       );
     case 'shockwave':
-      return own('bigBoom', 1, 1.2);
+      return own('shockwave', 1);
     case 'charged':
       return own('chime', 0.6, 0.75);
     case 'wreck':
