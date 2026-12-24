@@ -159,7 +159,8 @@ side). Later you can play either side, each with its own base, station and mothe
     worn leather coat, in a dusty sepia haze.
   - **The Lantern** (his OK on the name): a pilot in a dark, bulky, worn spacesuit with a glowing
     helmet, in three kinds: a visor filled with solid orange; a dark visor with a neon glow round
-    its rim; and the biggest, beefiest one whose whole helmet is one glowing ball (his favourite).
+    its rim; and the biggest, beefiest one whose whole helmet is one glowing ball (his favourite
+    then; since 2026-12-24 it wears the neon rim helmet, see drive-mothership.md).
 - **Interiors** (his 10 mood pictures, project files colour-brain/racing-game/space/inspiration/):
   super modern, round porthole windows, dark with light effects, never blue; an orange field
   filling the round windows or orange neon round windows and doors, stairs with lit edges; a bit
