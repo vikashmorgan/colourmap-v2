@@ -40,12 +40,12 @@ describe('the pulse factory', () => {
     for (const s of seen) expect(Math.max(...s) - Math.min(...s)).toBeGreaterThan(1);
   });
 
-  it('gives the works and each pipeline a coarse copy for far away', () => {
+  it('gives the works and each pipeline a coarse copy for far away, the race pipe sharing the one it meets', () => {
     const lods: THREE.LOD[] = [];
     view.group.traverse((o) => {
       if (o instanceof THREE.LOD) lods.push(o);
     });
-    expect(lods).toHaveLength(1 + PIPELINES.length);
+    expect(lods).toHaveLength(PIPELINES.length);
     const size = (g: THREE.Object3D) => {
       let n = 0;
       g.traverse((o) => {

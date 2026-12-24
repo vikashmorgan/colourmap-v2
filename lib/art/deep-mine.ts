@@ -107,8 +107,8 @@ export function apronAt(a: number, r: number): { y: number; ore: number } {
 
 /* ── The harvest terraces ──────────────────────────────────── */
 
-/** Where the hill stands, how far its foot reaches, how high it is and how many steps it has. */
-export const HARVEST = { x: -3200, z: 1060, r: 520, high: 124, levels: 19 };
+/** Where the hill stands, its size, how far out its sand runs, how high it is, how many steps. */
+export const HARVEST = { x: -3200, z: 1060, r: 520, out: 770, high: 124, levels: 19 };
 /** How wide the crown is, where the liquid comes up. */
 export const CROWN = 66;
 

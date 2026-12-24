@@ -1,5 +1,5 @@
 /*
- * The pulse factory on Mars (docs/specs/drive-space.md, "Round 26"). Asked 2026-12-24: factories
+ * The pulse factory on Mars (docs/specs/drive-space.md, "Round 32"). Asked 2026-12-24: factories
  * that "harness" the pulse in the land "through webs of tubes, tunnels, cables", that "pump stuff",
  * with "pipelines as an element, a graphical element, pipelines, but also tubes and cables", so that
  * lakes, ore and works are "a whole ecosystem that's coherent and graphically beautiful".
@@ -54,6 +54,8 @@ export const INTAKES: Intake[] = [
   { id: 'house', x: 712, z: -864, r: 24 },
   { id: 'domes', x: -704, z: 1130, r: 28 },
   { id: 'mesas', x: 1815, z: -2205, r: 28 },
+  // This one stands in the great magma field and draws fire (lib/art/mars-magma.ts).
+  { id: 'plain', x: 262, z: -600, r: 30 },
 ];
 /** How high a pump station's deck stands over the water. */
 export const INTAKE_DECK = 30;
@@ -134,6 +136,18 @@ export const PIPELINES: Pipeline[] = [
     ],
     [330, 860, 1420],
   ),
+  line(
+    'plain',
+    8,
+    24,
+    [
+      [292, -590],
+      [400, -430],
+      [580, -374],
+      [700, -374],
+    ],
+    [110],
+  ),
   // The race ground's own pipeline goes into the first mesa; this is it coming out again.
   line(
     'race',
@@ -190,19 +204,6 @@ export interface Rift {
   pts: [number, number][];
 }
 export const RIFTS: Rift[] = [
-  // From the open desert, through the gate under the reactor, out to the cooling towers.
-  {
-    id: 'gate',
-    w: 5,
-    pts: [
-      [180, -250],
-      [400, -190],
-      [640, -110],
-      [800, -20],
-      [950, 0],
-      [1130, 6],
-    ],
-  },
   // From the rock house's own ore, past the pumps.
   {
     id: 'house',

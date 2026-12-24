@@ -11,9 +11,14 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
+import { marsCrystals } from './crystal-land';
+import { deepMine } from './deep-mine';
 import { fallenRing } from './fallen-ring';
 import { formations } from './formations';
+import { harvestTerraces } from './harvest-terraces';
+import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
+import { magma } from './magma';
 import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
@@ -44,12 +49,8 @@ export const MARS_SUNLIGHT = {
  */
 export function clockwork(R: number): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({
-    color: 0x5a544c,
-    metalness: 0.85,
-    roughness: 0.4,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x221e1b, metalness: 0.6, roughness: 0.6 });
+  const metal = hullSkin(HULL.copper, { plate: 9 });
+  const dark = hullSkin(HULL.umber, { plate: 6, glow: 0.02 });
   const lit = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ffb070').multiplyScalar(1.5),
     toneMapped: false,
@@ -175,7 +176,7 @@ export function marsGate(to: Place): THREE.Group {
 
 export interface MarsWorldView {
   group: THREE.Group;
-  update(t: number): void;
+  update(t: number, camera?: THREE.Camera): void;
   /** The colour of the haze where the camera looks, for the ships' own fog. */
   haze(camera: THREE.Camera, out: THREE.Color): void;
 }
@@ -239,20 +240,35 @@ export function marsWorld(): MarsWorldView {
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   group.add(marsTowns(MARS_GROUND).group);
   group.add(formations(MARS_GROUND));
+  // The copper crystals and the fallen meteorite (lib/art/space-crystals.ts).
+  const crystals = marsCrystals(MARS_GROUND);
+  group.add(crystals.group);
   const lakes = sulfurLakes();
   lakes.position.y = MARS_GROUND;
   group.add(lakes);
+  // The magma: fields, rivers, spouts and wells (lib/art/mars-magma.ts).
+  const fire = magma();
+  fire.position.y = MARS_GROUND;
+  group.add(fire);
+  // The deep mine, and the terraces where its liquid is harvested (lib/art/deep-mine.ts).
+  const deep = [deepMine(), harvestTerraces()];
+  for (const d of deep) {
+    d.group.position.y = MARS_GROUND;
+    group.add(d.group);
+  }
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
   const look = new THREE.Vector3();
   return {
     group,
-    update(t) {
+    update(t, camera) {
       stepAir(t);
+      if (camera) crystals.update(t, camera);
       PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);
       (wall.userData.tick as (t: number) => void)(t);
       city.update(t);
+      for (const d of deep) d.update(t);
     },
     haze(camera, out) {
       skyToward(camera.getWorldDirection(look), camera.position, out);

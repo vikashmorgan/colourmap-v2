@@ -1,6 +1,6 @@
 /**
  * Mars cliffs in long layers (docs/specs/drive-space.md, "Round 23: the copper cliff city" and
- * "Round 26"). Asked 2026-12-24 of the old smooth wall: "this part weakest of all"; then of the same
+ * "Round 29"). Asked 2026-12-24 of the old smooth wall: "this part weakest of all"; then of the same
  * wall cut in blocks: "it's too divided. I need something more coherent … from left to right, as long
  * stripes, like a geological structure. Maybe with a bit of diagonal".
  *

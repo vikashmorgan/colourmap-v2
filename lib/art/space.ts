@@ -6,6 +6,7 @@
  * World axes: x right, y up, z forward from the Ember carrier toward the Raider dreadnought.
  */
 
+import { deepMineFloor, deepMineSolids } from './deep-mine-town';
 import {
   gateCentre,
   insideSolid,
@@ -81,8 +82,11 @@ import {
   moveGoal,
   pickMove,
 } from './space-dogfight';
+import { clearOfMeteors, meteorSolids } from './space-meteors';
 import { clearOfOutposts, type OutpostChoice, outpostSolids } from './space-outposts';
+import { rallyCrystalSolids } from './space-rally-crystals';
 import { campSolids, rallyFloor, rallySolids } from './space-rally-land';
+import { worksSolids } from './space-rally-works';
 import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
 export type { BoltLook, ModId, WeaponId };
@@ -302,6 +306,8 @@ export interface Battle {
   rocks: Rock[];
   /** The outposts' solid balls (space only). */
   outposts: Rock[];
+  /** The crystal meteorites' solid balls (space only). */
+  crystals: Rock[];
   motherships: [Mothership, Mothership];
   time: number;
   /** Pirates you downed yourself. */
@@ -952,6 +958,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
       .filter(
         (r) =>
           clearOfOutposts(s.mines, r.pos, r.r) &&
+          clearOfMeteors(r.pos, r.r) &&
           dist(r.pos, PORTAL_A.pos) > r.r + 110 &&
           dist(r.pos, GATE_SPACE.pos) > r.r + 110 &&
           dist(r.pos, PORTAL_B.pos) > r.r + 110 &&
@@ -960,6 +967,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
       )
       .slice(0, ROCK_COUNTS[s.rocks]),
     outposts: s.place === 'mars' ? [] : outpostSolids(s.mines),
+    crystals: s.place === 'mars' ? [] : meteorSolids(),
     motherships: [ember, raider],
     time: 0,
     kills: 0,
@@ -994,7 +1002,14 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     dishes: s.place === 'mars' ? marsDishSolids() : [],
     city:
       s.place === 'mars'
-        ? [...marsCitySolids(MARS_GROUND), ...rallySolids(MARS_GROUND), ...campSolids(MARS_GROUND)]
+        ? [
+            ...marsCitySolids(MARS_GROUND),
+            ...rallySolids(MARS_GROUND),
+            ...campSolids(MARS_GROUND),
+            ...worksSolids(MARS_GROUND),
+            ...rallyCrystalSolids(MARS_GROUND),
+            ...deepMineSolids(MARS_GROUND),
+          ]
         : [],
     mods: { ...DEFAULT_MODS, ...s.mods },
     jam: 0,
@@ -1127,6 +1142,7 @@ export function flyToward(c: Craft, p: Vec3, dt: number, rate = 1.1) {
 export function* solidsOf(b: Battle): Generator<Rock> {
   yield* b.rocks;
   yield* b.outposts;
+  yield* b.crystals;
   yield* b.dishes;
 }
 
@@ -1278,7 +1294,8 @@ export function onTail(b: Battle, c: Craft): boolean {
 
 /** Keeps a craft above the Mars floor; your hard dive into it is a crash that costs hull. */
 /** The top of the sand under a point: the flat desert, or the rally's higher plain. */
-export const marsFloor = (p: Vec3) => MARS_GROUND + rallyFloor(p[0], p[2]);
+export const marsFloor = (p: Vec3) =>
+  MARS_GROUND + (deepMineFloor(p[0], p[2]) ?? rallyFloor(p[0], p[2]));
 
 function groundCheck(b: Battle, c: Craft) {
   const floor = marsFloor(c.pos) + GROUND_CLEAR;

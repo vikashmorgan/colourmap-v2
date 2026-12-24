@@ -1,5 +1,5 @@
 /**
- * The dunes' shape (docs/specs/drive-space.md, "Round 27: one world"): one small square of sand
+ * The dunes' shape (docs/specs/drive-space.md, "Round 30: one world"): one small square of sand
  * that repeats without a seam, worked out once. The wind blows from the sun's side, so every dune
  * climbs gently toward it and drops steeply behind: lit faces and dark ones, the way real dunes
  * read under a low sun. Pure: no three.js.

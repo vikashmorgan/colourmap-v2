@@ -17,8 +17,26 @@ import {
   SANDFALL,
   sandAt,
 } from '@/lib/art/deep-mine';
+import {
+  DRILL,
+  GOLDEN,
+  HEAD_HIGH,
+  HEADS,
+  headAt,
+  inward,
+  PUMPS,
+  RIM_DOMES,
+  RIM_TANKS,
+  RISER,
+  ROAD_DOMES,
+  SPAN,
+  spanEnds,
+  spanHigh,
+  WHEEL,
+  wheelAt,
+} from '@/lib/art/deep-mine-town';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { copperSkin, Forge, halos, rockShape } from './copper';
+import { copperSkin, Forge, halos, nearAndFar, rockShape } from './copper';
 import { glassSkin, inPit, mineGround, poolSkin } from './deep-mine-skin';
 import { antennaMast, bandDome, domeCluster, porthole, portholeDome, rockPod } from './flat-domes';
 import { AIR, inAir } from './mars-air';
@@ -147,13 +165,13 @@ export class Glass {
 
 /* ── The ground ────────────────────────────────────────────── */
 
-const COLS = 721;
-
-function pitGround(): THREE.Mesh {
+/** `thin`: 1 is the ground as you fly in it; 3 is a third as fine each way, for far off. */
+function pitGround(thin: number): THREE.Mesh {
+  const COLS = 540 / thin + 1;
   const s = new Sheet(COLS);
   const ang = (i: number) => (i / (COLS - 1)) * TAU;
   const rim = Array.from({ length: COLS }, (_, i) => mineAt(ang(i) % TAU, 0).p);
-  const out = 64;
+  const out = Math.round(48 / thin);
   for (let j = 0; j <= out; j++) {
     const t = j / out;
     s.row((i) => {
@@ -169,7 +187,8 @@ function pitGround(): THREE.Mesh {
       };
     });
   }
-  for (const q of mineRows()) {
+  const rows = mineRows().filter((_, i, all) => i % thin === 0 || i === all.length - 1);
+  for (const q of rows) {
     s.row((i) => {
       // The last column carries on the winding where the first began.
       const last = i === COLS - 1;
@@ -217,7 +236,7 @@ function slabs(): THREE.Group {
         shape: [1.5, 0.75, 1],
         cuts: [cut(0.2, 1, 0.1, 4.6), cut(-0.9, 0.3, 0.3, 8), cut(0.4, 0.2, 0.9, 6.5)],
       },
-      3,
+      2,
     );
     const n = geo.attributes.position.count;
     geo.setAttribute('aA', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
@@ -265,7 +284,7 @@ function slabs(): THREE.Group {
 /* ── Machines ──────────────────────────────────────────────── */
 
 export type Mover = (t: number) => void;
-/** One moving piece: built round its own middle, set down at a place, turned by `move`. */
+/** One moving piece, no longer drawn from `gone` metres off (0: always): built round its own middle, set down at a place, turned by `move`. */
 export function moving(
   group: THREE.Group,
   build: (f: Forge) => void,
@@ -273,19 +292,31 @@ export function moving(
   turnY: number,
   metal: THREE.Material,
   dress: (m: THREE.Material) => void,
+  gone = 2400,
 ): THREE.Group {
-  const f = new Forge();
-  build(f);
-  const g = f.finish(SUN, [], f.spills, metal);
-  g.traverse((o) => {
-    if (o instanceof THREE.Mesh) dress(o.material as THREE.Material);
+  const [g, plain] = [false, true].map((coarse) => {
+    const f = new Forge(coarse);
+    build(f);
+    const made = f.finish(SUN, [], f.spills, metal);
+    made.traverse((o) => {
+      if (o instanceof THREE.Mesh) dress(o.material as THREE.Material);
+    });
+    return made;
   });
   const frame = new THREE.Group();
   frame.position.set(...at);
   frame.rotation.y = turnY;
-  frame.add(g);
+  // The same piece, plainer from a way off; the small machines are not drawn at all from afar.
+  const piece = new THREE.Group();
+  const lod = farOff([
+    [g, 0],
+    [plain, 900],
+  ]);
+  if (gone) lod.addLevel(new THREE.Object3D(), gone, 0.05);
+  piece.add(lod);
+  frame.add(piece);
   group.add(frame);
-  return g;
+  return piece;
 }
 
 /** A wheel standing up in the x/y plane: rim, spokes, hub, and `n` buckets round it. */
@@ -361,9 +392,6 @@ export function wheel(f: Forge, r: number, n: number, deep: number, spokes = 10)
   }
 }
 
-/** The great wheel's middle, radius and depth, and the way it stands. */
-const WHEEL = { r: 128, y: -118, deep: 34 };
-
 /** Frame that holds the great wheel: two leaning trusses and a cab with a lit band. */
 function wheelHouse(f: Forge, c: V3, yaw: number) {
   f.at(c[0], c[1], c[2], yaw, () => {
@@ -431,13 +459,8 @@ function headframe(f: Forge, h: number) {
 }
 
 /** The bridge over the pit with the drill's house in its middle, and the glass that hangs from it. */
-const DRILL = { y: 64, house: 58 };
-/** The way the bridge crosses, as an angle round the pit. */
-const SPAN = 0.42;
-
 function drillBridge(f: Forge, glass: Glass) {
-  const ends = [SPAN, SPAN + Math.PI].map((a) => mineAt(a % TAU, 0).p);
-  const e = ends.map((p) => V(p[0], 0, p[2]).multiplyScalar(1.07));
+  const e = spanEnds().map((p) => V(...p));
   const mid = V(0, DRILL.y, 0);
   for (const p of e) {
     const side = V(-p.z, 0, p.x).normalize();
@@ -447,7 +470,7 @@ function drillBridge(f: Forge, glass: Glass) {
         p
           .clone()
           .lerp(V(0, 0, 0), u)
-          .setY(6 + (DRILL.y - 6) * Math.sin(u * HALF))
+          .setY(spanHigh(u))
           .addScaledVector(side, s * 17);
       for (let i = 0; i < 4; i++)
         f.truss(at((i / 4) * 0.93), at(((i + 1) / 4) * 0.93), 15, 1.9, 'burnt');
@@ -457,7 +480,7 @@ function drillBridge(f: Forge, glass: Glass) {
       p
         .clone()
         .lerp(V(0, 0, 0), u)
-        .setY(17 + (DRILL.y - 6) * Math.sin(u * HALF));
+        .setY(spanHigh(u) + 11);
     for (let i = 0; i < 10; i++) {
       const [a, b] = [deck((i / 10) * 0.93), deck(((i + 1) / 10) * 0.93)];
       const d = b.clone().sub(a);
@@ -510,7 +533,7 @@ function drillBridge(f: Forge, glass: Glass) {
     const p = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
     glass.tube(
       f,
-      [p(78, POOL.y - 4), p(72, POOL.y + 50), p(58, POOL.y + 210), p(47, 10), p(43, 34)],
+      RISER.map(([r, y]) => p(r, y)),
       7.5,
       74,
       i * 47,
@@ -578,9 +601,6 @@ function drillShaft(f: Forge) {
 
 /* ── The town, the road, the tubes ─────────────────────────── */
 
-/** Turned so that +x looks from the wall toward the middle of the pit. */
-const inward = (a: number) => Math.atan2(Math.sin(a), -Math.cos(a));
-
 function town(f: Forge) {
   // Homes sunk in the walls: rows of copper pods and round windows, half rock and half building.
   for (let k = 0; k < 4; k++) {
@@ -616,17 +636,7 @@ function town(f: Forge) {
     }
   }
   // Domes standing on the road where it is widest.
-  for (const [a, k, r] of [
-    [2.35, 0, 24],
-    [1.98, 1, 22],
-    [2.55, 1, 20],
-    [2.2, 2, 20],
-    [4.0, 1, 22],
-    [5.0, 0, 24],
-    [2.65, 3, 17],
-    [4.6, 2, 19],
-    [3.75, 2, 18],
-  ]) {
+  for (const [a, k, r] of ROAD_DOMES) {
     const p = roadAt(a, k, 0.2);
     f.at(p[0], p[1] - 1, p[2], inward(a), () => (k % 2 ? bandDome(f, r) : portholeDome(f, r, 12)));
   }
@@ -648,35 +658,19 @@ function town(f: Forge) {
 /** The quarter on the rim: one golden dome, copper ones round it, tanks of glass, masts. */
 function rimTown(f: Forge, glass: Glass) {
   const on = (a: number, r: number): V3 => [Math.cos(a) * r, 2, Math.sin(a) * r];
-  const [gx, , gz] = on(2.42, 700);
-  f.at(gx, 6, gz, inward(2.42), () => {
-    f.gilded(() => bandDome(f, 66));
+  const [gx, , gz] = on(GOLDEN.a, GOLDEN.out);
+  f.at(gx, 6, gz, inward(GOLDEN.a), () => {
+    f.gilded(() => bandDome(f, GOLDEN.r));
     f.lamp(90, 20, 0, 140, 1.6, 0);
   });
-  for (const [a, r, k, kind] of [
-    [2.24, 668, 34, 0],
-    [2.6, 690, 30, 1],
-    [2.36, 790, 38, 0],
-    [2.1, 730, 26, 1],
-    [5.35, 660, 34, 2],
-    [3.7, 690, 30, 0],
-    [4.35, 670, 26, 1],
-  ]) {
+  for (const [a, r, k, kind] of RIM_DOMES) {
     const p = on(a, r);
     f.at(p[0], p[1] + 3, p[2], inward(a), () =>
       kind === 2 ? domeCluster(f, k) : kind ? bandDome(f, k) : portholeDome(f, k, 14),
     );
   }
   // The tanks: what comes up from the pool stands here in glass before it leaves.
-  for (const [i, [a, r, w, h]] of [
-    [1.98, 664, 20, 92],
-    [1.9, 672, 16, 70],
-    [2.0, 712, 16, 66],
-    [3.42, 668, 20, 84],
-    [3.5, 690, 15, 62],
-    [5.62, 660, 18, 80],
-    [5.72, 676, 14, 56],
-  ].entries())
+  for (const [i, [a, r, w, h]] of RIM_TANKS.entries())
     glass.tank(f, [on(a, r)[0], 6, on(a, r)[2]], w, h, i + 1);
 }
 
@@ -763,11 +757,47 @@ export const dress = (m: THREE.Material) => {
   }
 };
 
+/** The same thing in a few grades: each shown from its own distance on. */
+export function farOff(grades: [THREE.Object3D, number][]): THREE.LOD {
+  const lod = new THREE.LOD();
+  for (const [o, from] of grades) lod.addLevel(o, from, 0.05);
+  return lod;
+}
+
+/** Something that stands still: its copper goes to the Forge, its liquid to the glass. */
+export type Still = (f: Forge, glass: Glass) => void;
+
+/** Builds all that stands still into a place, with a coarse copy that takes over far off. */
+export function stand(group: THREE.Group, still: Still[], reach: number, metal: THREE.Material) {
+  const glass = new Glass();
+  const { works, spills } = nearAndFar(
+    (f) => {
+      // The liquid is the same from any distance, so only the first pass keeps it.
+      const into = f.coarse ? new Glass() : glass;
+      for (const s of still) s(f, into);
+    },
+    SUN,
+    [],
+    metal,
+    V(0, 0, 0),
+    reach,
+    dress,
+  );
+  group.add(works, halos(spills, AIR.uAirT));
+  glass.into(group);
+}
+
 export function deepMine(): DeepMineView {
   const group = new THREE.Group();
   const movers: Mover[] = [];
   const metal = inPit(copperSkin());
-  group.add(pitGround(), slabs());
+  group.add(
+    farOff([
+      [pitGround(1), 0],
+      [pitGround(3), 1300],
+    ]),
+    slabs(),
+  );
   const pool = new THREE.Mesh(
     new THREE.CircleGeometry(POOL.r * 1.08, 72).rotateX(-HALF),
     poolSkin(),
@@ -775,41 +805,22 @@ export function deepMine(): DeepMineView {
   pool.position.y = POOL.y;
   group.add(pool);
 
-  const f = new Forge();
-  const glass = new Glass();
-  town(f);
-  rimTown(f, glass);
-  drillBridge(f, glass);
-  wallTubes(f, glass);
-  cables(f);
+  // What stands still, built once whole and once coarse for far off.
+  const still: Still[] = [town, rimTown, drillBridge, wallTubes, cables];
 
   // The great wheel, biting into the raw face.
-  const facing = inward(FACE);
-  const w = mineAt(FACE, FACE / TAU + (-WHEEL.y / MINE.deep) * MINE.turns).p;
-  const reach = Math.hypot(w[0], w[2]) - WHEEL.r * 0.74;
-  const hub: V3 = [Math.cos(FACE) * reach, WHEEL.y, Math.sin(FACE) * reach];
-  const yaw = facing + 0.62;
-  wheelHouse(f, hub, yaw);
-  const big = moving(group, (q) => wheel(q, WHEEL.r, 18, WHEEL.deep), hub, yaw, metal, dress);
+  const { hub, yaw } = wheelAt();
+  still.push((f) => wheelHouse(f, hub, yaw));
+  const big = moving(group, (q) => wheel(q, WHEEL.r, 18, WHEEL.deep), hub, yaw, metal, dress, 0);
   movers.push((t) => {
     big.rotation.z = -t * 0.16;
   });
 
   // The pumps, one after another round the road, like breathing.
-  const spots: [number, number][] = [
-    [1.95, 0],
-    [2.6, 0],
-    [3.95, 0],
-    [2.15, 1],
-    [4.35, 1],
-    [2.45, 2],
-    [4.9, 1],
-    [2.0, 2],
-  ];
-  spots.forEach(([a, k], i) => {
+  PUMPS.forEach(([a, k], i) => {
     const p = roadAt(a, k, 0.19);
     const y = inward(a) + HALF;
-    f.at(p[0], p[1], p[2], y, () => pumpStand(f));
+    still.push((f) => f.at(p[0], p[1], p[2], y, () => pumpStand(f)));
     const beam = moving(group, pumpBeam, [p[0], p[1] + 54, p[2]], y, metal, dress);
     const crank = moving(
       group,
@@ -828,22 +839,17 @@ export function deepMine(): DeepMineView {
   });
 
   // The drill.
-  const drill = moving(group, drillShaft, [0, DRILL.y - 40, 0], 0, metal, dress);
+  const drill = moving(group, drillShaft, [0, DRILL.y - 40, 0], 0, metal, dress, 0);
   movers.push((t) => {
     drill.rotation.y = -t * 0.9;
     drill.position.y = 6 * Math.sin(t * 0.35) - 4;
   });
 
   // Two headframes on the rim, their wheels winding the lifts up and down the wall.
-  for (const [a, dir] of [
-    [2.86, 1],
-    [4.05, -1],
-  ] as const) {
-    const n = a / TAU;
-    const p = mineAt(a, n).p;
-    const l = Math.hypot(p[0], p[2]);
-    const at: V3 = [(p[0] / l) * (l + 26), 0, (p[2] / l) * (l + 26)];
-    f.at(at[0], 0, at[2], inward(a), () => headframe(f, 118));
+  for (const [a, dir] of HEADS) {
+    const { p } = mineAt(a, a / TAU);
+    const at = headAt(a);
+    still.push((f) => f.at(at[0], 0, at[2], inward(a), () => headframe(f, HEAD_HIGH)));
     for (const s of [-1, 1]) {
       const sheave = moving(
         group,
@@ -859,13 +865,15 @@ export function deepMine(): DeepMineView {
       });
       // The cage, on its rope down to the second turn of the road.
       const foot = roadAt(a, 1, 0.3);
-      const top = V(at[0], 118, at[2]).add(V(-p[0], 0, -p[2]).setLength(18));
+      const top = V(at[0], HEAD_HIGH, at[2]).add(V(-p[0], 0, -p[2]).setLength(18));
       const side = V(-p[2], 0, p[0]).setLength(s * 8);
       const low = V(...foot)
         .setY(foot[1] + 12)
         .add(side);
       top.add(side);
-      f.cable(top.toArray(), low.toArray(), 0, 0.7);
+      still.push((f) => {
+        f.cable(top.toArray(), low.toArray(), 0, 0.7);
+      });
       const cage = moving(
         group,
         (q) => {
@@ -900,12 +908,7 @@ export function deepMine(): DeepMineView {
       });
     }
 
-  const built = f.finish(SUN, [], f.spills, metal);
-  built.traverse((o) => {
-    if (o instanceof THREE.Mesh) dress(o.material as THREE.Material);
-  });
-  group.add(built, halos(f.spills, AIR.uAirT));
-  glass.into(group);
+  stand(group, still, 200, metal);
   group.add(
     plumes(
       (

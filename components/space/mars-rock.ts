@@ -1,5 +1,5 @@
 /**
- * The stone of Mars (docs/specs/drive-space.md, "Round 26"): the copper stations' rock, with sand
+ * The stone of Mars (docs/specs/drive-space.md, "Round 29"): the copper stations' rock, with sand
  * lying on it in the desert's own colour and moss growing over it. Asked 2026-12-24, with photos of
  * orange lichen on a grey stone: "use these mousses as vegetal life on the planet. With lighter on
  * the outer parts to give it a vibe"; and of the rocks, "how u blend it with the sand vibes".

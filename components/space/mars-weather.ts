@@ -1,5 +1,5 @@
 /**
- * Moments that move over Mars (docs/specs/drive-space.md, "Round 27: one world"): the wall of dust
+ * Moments that move over Mars (docs/specs/drive-space.md, "Round 30: one world"): the wall of dust
  * a storm rolls in behind, and the sand that streams off the dunes' crests. Each is one drawing,
  * moved on the graphics chip.
  */

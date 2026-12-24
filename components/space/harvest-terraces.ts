@@ -17,15 +17,27 @@ import {
   soft,
   tilled,
 } from '@/lib/art/deep-mine';
-import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { copperSkin, Forge, halos } from './copper';
+import {
+  CROWN_DOME,
+  DRAWS,
+  drawDome,
+  footAt,
+  harvestTanks,
+  stepAt,
+  waterWheels,
+  widest,
+} from '@/lib/art/deep-mine-town';
+import { copperSkin, type Forge } from './copper';
 import {
   type DeepMineView,
   dress,
-  Glass,
+  farOff,
+  type Glass,
   type Mover,
   moving,
   Sheet,
+  type Still,
+  stand,
   TAU,
   V,
   type V3,
@@ -33,33 +45,18 @@ import {
 } from './deep-mine';
 import { inPit, mineGround } from './deep-mine-skin';
 import { antennaMast, bandDome, porthole, portholeDome, walkway } from './flat-domes';
-import { AIR } from './mars-air';
 
-const SUN = V(...MARS_LIGHT);
-const COLS = 1321;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const LAST = HARVEST.levels;
 /** How high a pool's mud wall stands over the liquid, and how wide it is (m). */
 const LIP = 1.7;
 const WIDE = 3;
 
-const angle = (i: number) => (i / (COLS - 1)) * TAU;
-
-/** How wide step k is at an angle, and the middle of it. */
-export function stepAt(a: number, k: number): { p: V3; wide: number } {
-  const e = edges(a);
-  const r = (e[k - 1] + e[k]) / 2;
-  return { p: [Math.cos(a) * r, levelOf(k), Math.sin(a) * r], wide: e[k] - e[k - 1] };
-}
-
-/** The step at an angle, among `from`..`to`, that is widest. */
-function widest(a: number, from: number, to: number): number {
-  let best = from;
-  for (let k = from; k <= to; k++) if (stepAt(a, k).wide > stepAt(a, best).wide) best = k;
-  return best;
-}
-
-function hill(): THREE.Mesh {
+/** `cols`: how finely it is cut round the hill; a coarse one leaves out the small steps of a pool. */
+function hill(cols: number): THREE.Mesh {
+  const COLS = cols;
+  const fine = cols > 500;
+  const angle = (i: number) => (i / (COLS - 1)) * TAU;
   const s = new Sheet(COLS);
   const rim = Array.from({ length: COLS }, (_, i) => edges(angle(i)));
   const till = Array.from({ length: COLS }, (_, i) => tilled(angle(i)));
@@ -121,11 +118,11 @@ function hill(): THREE.Mesh {
       });
     const lip = (q: { wide: number }) => Math.min(WIDE, q.wide * 0.3);
     pt((q) => ({ r: q.r0 + 1.6, up: 0.9, wet: 0, ao: 0.5 }));
-    pt((q) => ({ r: q.r0 + 2.4, up: 0, wet: 0.2, ao: 0.6 }));
+    if (fine) pt((q) => ({ r: q.r0 + 2.4, up: 0, wet: 0.2, ao: 0.6 }));
     pt((q) => ({ r: q.r0 + 4, up: 0, wet: 1, ao: 0.8 }));
-    pt((q) => ({ r: mix(q.r0 + 4, q.r1 - lip(q) - 1.6, 0.5), up: 0, wet: 1, ao: 1 }));
+    if (fine) pt((q) => ({ r: mix(q.r0 + 4, q.r1 - lip(q) - 1.6, 0.5), up: 0, wet: 1, ao: 1 }));
     pt((q) => ({ r: Math.max(q.r1 - lip(q) - 1.6, q.r0 + 4.2), up: 0, wet: 1, ao: 1 }));
-    pt((q) => ({ r: Math.max(q.r1 - lip(q), q.r0 + 4.4), up: 0.3, wet: 0.1, ao: 0.9 }));
+    if (fine) pt((q) => ({ r: Math.max(q.r1 - lip(q), q.r0 + 4.4), up: 0.3, wet: 0.1, ao: 0.9 }));
     pt((q) => ({ r: Math.max(q.r1 - lip(q) * 0.75, q.r0 + 4.6), up: LIP, wet: 0, ao: 1 }));
     pt((q) => ({ r: q.r1 - 0.2, up: LIP * 0.9, wet: 0, ao: 1 }));
   }
@@ -146,74 +143,15 @@ function sweeper(f: Forge, l: number) {
   f.lamp(l, 7, 0, 20, 0.7, 7);
 }
 
-export function harvestTerraces(): DeepMineView {
-  const group = new THREE.Group();
-  const movers: Mover[] = [];
-  const metal = inPit(copperSkin());
-  const f = new Forge();
-  const glass = new Glass();
-  group.add(hill());
-
+/** All that stands still on the hill and round its foot. */
+function grounds(f: Forge, glass: Glass) {
   // The crown: tanks of what has come up from the mine, round a still house.
   f.at(0, HARVEST.high - 1, 0, 0, () => {
-    portholeDome(f, 34, 14);
+    portholeDome(f, CROWN_DOME, 14);
     f.at(-46, 0, -20, 0, () => antennaMast(f, 58, 12));
   });
-  for (let i = 0; i < 5; i++) {
-    const a = -0.75 + i * 0.58;
-    glass.tank(
-      f,
-      [Math.cos(a) * 52, HARVEST.high - 1, Math.sin(a) * 52],
-      8.5,
-      40 + 12 * (i % 2),
-      i + 11,
-    );
-  }
-
-  // Water wheels on the steps, each standing in one pool and pouring into the next.
-  for (const [i, [a, from, to, r]] of (
-    [
-      [1.02, 5, 8, 21],
-      [-0.35, 7, 11, 24],
-      [0.5, 10, 14, 25],
-      [1.5, 8, 12, 20],
-      [0.05, 13, 16, 27],
-      [1.05, 14, 17, 25],
-      [-0.72, 11, 15, 20],
-    ] as const
-  ).entries()) {
-    const k = widest(a, from, to);
-    const e = edges(a)[k];
-    const y = levelOf(k) + r * 0.82;
-    const at: V3 = [Math.cos(a) * (e + 1), y - 4, Math.sin(a) * (e + 1)];
-    const face = -a;
-    f.at(at[0], at[1], at[2], face, () => {
-      for (const s of [-1, 1]) {
-        f.bar(V(-r * 0.55, -r * 1.05, s * 6.4), V(0, 0, s * 5), 1.5, 'burnt');
-        f.bar(V(r * 0.55, -r * 1.6, s * 6.4), V(0, 0, s * 5), 1.5, 'burnt');
-      }
-      f.lamp(0, 0, 9, 34, 1, 12);
-    });
-    const w = moving(group, (q) => wheel(q, r, 14, 6, 8), at, face, metal, dress);
-    movers.push((t) => {
-      w.rotation.z = -t * 0.34 - i;
-    });
-  }
-
-  // Long arms turning slowly over the widest pools.
-  for (const [i, a] of [0.27, 0.78, 1.28, -0.2, -0.55, 0.6].entries()) {
-    const k = widest(a, 9 + (i % 3) * 2, LAST - 1);
-    const { p, wide } = stepAt(a, k);
-    if (wide < 16) continue;
-    f.at(p[0], p[1], p[2], 0, () => {
-      f.shaft([2.4, 1.6, 7], [0, -1, 0], 'burnt', { seg: 12 });
-    });
-    const arm = moving(group, (q) => sweeper(q, wide * 0.4), p, 0, metal, dress);
-    movers.push((t) => {
-      arm.rotation.y = t * 0.22 + i * 1.9;
-    });
-  }
-
+  for (const [i, t] of harvestTanks().entries())
+    glass.tank(f, t.at, t.r, t.h, i + (i < 5 ? 11 : 16));
   // Huts on the mud walls, half sunk, and paths of lamps down the steps.
   for (let i = 0; i < 12; i++) {
     const a = -0.95 + i * 0.235 + 0.06 * chanceAt(i, 21);
@@ -233,11 +171,7 @@ export function harvestTerraces(): DeepMineView {
     }
 
   // At the foot the ripe liquid is drawn into glass, round the hill and away to the mine.
-  const foot = (a: number, d: number, y: number): V3 => {
-    const r = edges(a)[LAST] + d;
-    return [Math.cos(a) * r, y, Math.sin(a) * r];
-  };
-  const round: V3[] = Array.from({ length: 15 }, (_, i) => foot(-0.95 + i * 0.165, 22, 13));
+  const round: V3[] = Array.from({ length: 15 }, (_, i) => footAt(-0.95 + i * 0.165, 22, 13));
   const to: V3 = [
     MINE.x - HARVEST.x + Math.cos(-HALF_) * 640,
     26,
@@ -260,37 +194,78 @@ export function harvestTerraces(): DeepMineView {
         f.box([24, 2, 5], [4, p[1] - 8, 0], 'sand');
       });
   // The draw houses: a tank and a dome at each low corner.
-  for (const [i, a] of [-0.6, 0.12, 0.72, 1.22].entries()) {
-    const p = foot(a, 62, 0);
-    glass.tank(f, p, 13, 48 + 10 * (i % 2), i + 21);
-    const d = foot(a + 0.1, 74, 0);
-    f.at(d[0], 0, d[2], -a, () => (i % 2 ? bandDome(f, 24) : portholeDome(f, 22, 12)));
+  for (const [i, a] of DRAWS.entries()) {
+    const p = footAt(a, 62, 0);
+    const { at: d, r } = drawDome(i);
+    f.at(d[0], 0, d[2], -a, () => (i % 2 ? bandDome(f, r) : portholeDome(f, r, 12)));
     glass.tube(
       f,
-      [foot(a, -4, 14), foot(a, 14, 22), foot(a, 38, 40), [p[0], 64 + 10 * (i % 2), p[2]]],
+      [footAt(a, -4, 14), footAt(a, 14, 22), footAt(a, 38, 40), [p[0], 64 + 10 * (i % 2), p[2]]],
       2.6,
       20,
     );
   }
   walkway(
     f,
-    [foot(-0.5, 78, 0), foot(-0.2, 96, 0), foot(0.22, 78, 0)].map((p): [number, number] => [
+    [footAt(-0.5, 78, 0), footAt(-0.2, 96, 0), footAt(0.22, 78, 0)].map((p): [number, number] => [
       p[0],
       p[2],
     ]),
     5,
   );
-  f.at(...foot(0.42, 120, 0), -0.42, () => {
+  f.at(...footAt(0.42, 120, 0), -0.42, () => {
     f.box([30, 16, 40], [0, 0, 0], 'burnt', { taper: 0.9 });
     for (const z of [-12, 0, 12]) f.at(14.4, 8, z, 0, () => porthole(f, 3.6));
   });
+}
 
-  const built = f.finish(SUN, [], f.spills, metal);
-  built.traverse((o) => {
-    if (o instanceof THREE.Mesh) dress(o.material as THREE.Material);
-  });
-  group.add(built, halos(f.spills, AIR.uAirT));
-  glass.into(group);
+export function harvestTerraces(): DeepMineView {
+  const group = new THREE.Group();
+  const movers: Mover[] = [];
+  const metal = inPit(copperSkin());
+  group.add(
+    farOff([
+      [hill(721), 0],
+      [hill(241), 1100],
+    ]),
+  );
+  const still: Still[] = [grounds];
+
+  // Water wheels on the steps, each standing in one pool and pouring into the next.
+  for (const [i, { at, a, r }] of waterWheels().entries()) {
+    const face = -a;
+    still.push((f) => {
+      f.at(at[0], at[1], at[2], face, () => {
+        for (const s of [-1, 1]) {
+          f.bar(V(-r * 0.55, -r * 1.05, s * 6.4), V(0, 0, s * 5), 1.5, 'burnt');
+          f.bar(V(r * 0.55, -r * 1.6, s * 6.4), V(0, 0, s * 5), 1.5, 'burnt');
+        }
+        f.lamp(0, 0, 9, 34, 1, 12);
+      });
+    });
+    const w = moving(group, (q) => wheel(q, r, 14, 6, 8), at, face, metal, dress);
+    movers.push((t) => {
+      w.rotation.z = -t * 0.34 - i;
+    });
+  }
+
+  // Long arms turning slowly over the widest pools.
+  for (const [i, a] of [0.27, 0.78, 1.28, -0.2, -0.55, 0.6].entries()) {
+    const k = widest(a, 9 + (i % 3) * 2, LAST - 1);
+    const { p, wide } = stepAt(a, k);
+    if (wide < 16) continue;
+    still.push((f) => {
+      f.at(p[0], p[1], p[2], 0, () => {
+        f.shaft([2.4, 1.6, 7], [0, -1, 0], 'burnt', { seg: 12 });
+      });
+    });
+    const arm = moving(group, (q) => sweeper(q, wide * 0.4), p, 0, metal, dress);
+    movers.push((t) => {
+      arm.rotation.y = t * 0.22 + i * 1.9;
+    });
+  }
+
+  stand(group, still, 200, metal);
   group.position.set(HARVEST.x, 0, HARVEST.z);
   group.userData.harvest = LAST;
   return {

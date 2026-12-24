@@ -14,6 +14,7 @@ import {
 import { cityFeet, levelAt } from './mars-light';
 import { SULFUR } from './mars-sulfur';
 import { ARENA, MARS_GROUND, marsDishSpots, newBattle } from './space';
+import { CRYSTAL_ZONES, zoneCrystals } from './space-crystals';
 
 const G = MARS_GROUND;
 const rocks = formationSolids(G);
@@ -50,6 +51,15 @@ describe('the rock formations of Mars', () => {
       expect(f.x > -2230 - r && f.x < 1240 + r && f.z < -1220 + r).toBe(false);
       expect(f.x > -1700 - r && f.x < -1400 + r && f.z > -1400 - r && f.z < 700 + r).toBe(false);
     }
+  });
+
+  it('leaves the copper crystals room, and the race ground its clean sand', () => {
+    for (const c of CRYSTAL_ZONES.flatMap(zoneCrystals))
+      for (const f of FORMATIONS)
+        expect(Math.hypot(f.x - c.at[0], f.z - c.at[2])).toBeGreaterThan(reachOf(f) + c.size / 2);
+    for (let x = -2230; x <= 1240; x += 70)
+      for (let z = -4060; z <= -1220; z += 71) expect(mossAt(x, z)).toBe(0);
+    expect(mossAt(-800, -850)).toBeGreaterThan(0.5);
   });
 
   it('is solid only where there is rock, and part of what you bump into', () => {

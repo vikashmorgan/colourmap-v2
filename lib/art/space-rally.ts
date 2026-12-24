@@ -19,6 +19,7 @@ import {
   type Vec3,
   wrapAngle,
 } from './space';
+import { rallyCrystalSolids } from './space-rally-crystals';
 import {
   COURSE_LENGTH,
   campSolids,
@@ -31,6 +32,7 @@ import {
   rallyFloor,
   rallySolids,
 } from './space-rally-land';
+import { worksSolids } from './space-rally-works';
 
 export type RacerId = 'you' | 'rust' | 'ox' | 'needle';
 
@@ -148,10 +150,17 @@ export interface Rally {
   events: BattleEvent[];
   /** Far off the way (said once, until you are back). */
   lost: boolean;
+  /** Where you last got away from, and the seconds you have pushed since without getting far. */
+  held: { at: Vec3; for: number };
 }
 
 /** Everything solid on the plain, once. */
-const SOLIDS = [...rallySolids(MARS_GROUND), ...campSolids(MARS_GROUND)];
+const SOLIDS = [
+  ...rallySolids(MARS_GROUND),
+  ...campSolids(MARS_GROUND),
+  ...worksSolids(MARS_GROUND),
+  ...rallyCrystalSolids(MARS_GROUND),
+];
 
 const floorAt = (x: number, z: number) => MARS_GROUND + rallyFloor(x, z);
 /** Where a racer rests: the cars roll on the sand and wade the lake, your ship floats over both. */
@@ -202,6 +211,7 @@ export function newRally(): Rally {
     racers,
     events: [say('count', '3')],
     lost: false,
+    held: { at: [0, 0, 0], for: 0 },
   };
 }
 
@@ -406,6 +416,26 @@ function shove(r: Rally) {
   }
 }
 
+/** Still this near after this many seconds without braking, something holds you: you are helped. */
+const HELD = { near: 24, after: 2.5 };
+
+/** Lifts you back to the middle of the track, never past the gate you still have to take. */
+function backOnTrack(r: Rally, c: Racer) {
+  const gap = COURSE_LENGTH / RALLY_GATES;
+  const from = GATES[c.next].s - gap;
+  const near = nearCourse(c.pos[0], c.pos[2]).s;
+  const on = (((near - from) % COURSE_LENGTH) + COURSE_LENGTH) % COURSE_LENGTH;
+  const p = courseAt(from + (on < gap - 40 ? on : 10));
+  c.pos = [p.x, restAt(c.id, p.x, p.z), p.z];
+  c.yaw = p.yaw;
+  c.heading = p.yaw;
+  c.vy = 0;
+  c.air = false;
+  c.way = wayOf(c);
+  r.held = { at: [...c.pos], for: 0 };
+  r.events.push(say('lost', 'Back on the track'));
+}
+
 /** One step of the race. The pad flies the ship as always: turn, Boost is the flame, Fire brakes. */
 export function stepRally(r: Rally, pad: Pad, dt: number, pace = 1) {
   r.events = [];
@@ -427,6 +457,10 @@ export function stepRally(r: Rally, pad: Pad, dt: number, pace = 1) {
   }
   shove(r);
   const you = yourRacer(r);
+  const away = Math.hypot(you.pos[0] - r.held.at[0], you.pos[2] - r.held.at[2]);
+  if (you.done !== null || pad.fire || away > HELD.near) r.held = { at: [...you.pos], for: 0 };
+  else r.held.for += dt;
+  if (r.held.for > HELD.after) backOnTrack(r, you);
   const off = nearCourse(you.pos[0], you.pos[2]).off;
   if (!r.lost && off > LOST) {
     r.lost = true;
