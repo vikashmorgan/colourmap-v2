@@ -1200,6 +1200,44 @@ interesting as well". Plan in `lib/art/mars-formations.ts`.
 - **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
   smallest patches and its fine folds.
 
+## Round 30: one world (built 2026-12-24)
+
+Asked 2026-12-24: "what other things we can do that give the world coherence and beauty and something
+that looks visually amazing", then "All of them" to a list of eight ideas. Where this differs from
+"Mars: the air, the land and the lights", this is right.
+
+- **One light.** Over Mars a broad golden sun hangs low behind the towers. Every building, rock and
+  dome throws a long shadow on the sand (the ground picture now covers the cliffs, the crater, the
+  mesas and the ring), and anything with the sun behind it wears the same thin gold rim.
+- **One dust.** What is near stays crisp; what is far goes pale in layers. Three ranks of mountains
+  stand on the horizon, each more dust than the one before. Ships fade into the colour of the sky
+  behind them, gold toward the sun and umber away from it.
+- **Everything touches the ground.** Sand banks against the foot of whatever stands on Mars and lies
+  on its ledges and roofs. It is matt, even on copper, and takes no rim. Rock lays its own
+  sand, rippled like the desert, so no edge shows where they meet; glass stays clean. The race's
+  plain and the oasis keep their own ground, and run out into the same desert sand.
+- **Real dunes.** The wind blows from the sun's side, so each dune has a long lit back and a steep
+  dark lee, with ripples over it. They lie down where things stand. Craters are few and worn.
+- **One story.** The city's windows, the glow in the domes and the light they spill on the sand
+  breathe in one slow wave that goes out from the works, on the same beat as the ore (6.25 s).
+- **Empty desert, one giant landmark.** The north is left to the dunes and **the fallen ring**: the
+  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. Seen from the middle of the
+  fight, the moon hangs inside it. It broke near the top. Some windows are still warm and the pulse
+  runs round it to the break. The band is solid; fly through the middle or the gap. The moon is
+  paler and calmer, in the sand's own colours.
+- **Moments that move.**
+  - *The storm has a front.* A wall of dust over a kilometre high rolls across the field from the
+    sun's side. The air is clear until it passes you and thick after. Same times as before (45 s,
+    every two minutes), and still only a look.
+  - *Sand streams* off the dunes' crests, more in a storm.
+  - *The sun sets behind Jupiter.* Every five minutes over the fight in space the sun slides across
+    the sky and goes behind the planet, whose edge burns as one thin ring for 16 s; then it comes
+    back. The light dims with it. You always arrive in full light. With no planet in the design
+    space, the sun stays put.
+- **Light on a phone.** The dunes come from one small picture made on the device; the mountains are
+  part of the sky. The wall, the streaming sand and the ring (with a coarse far copy) are the only
+  new drawings. Nothing is downloaded.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

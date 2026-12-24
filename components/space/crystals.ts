@@ -210,7 +210,7 @@ void finish(vec3 col){
   float blown = vHigh + 0.05 - 0.13 * noise(vW * 0.21) - 0.05 * noise(vW * 0.9);
   if (blown < 0.03) {
     vec3 sn = normalize(vTurn * vN * vec3(0.5) + vec3(0.0, 0.8, 0.0));
-    col = mix(vec3(0.50,0.21,0.095) * (0.22 + 1.5 * max(0.0, dot(sn, uSun))), col, smoothstep(-0.01, 0.03, blown));
+    col = mix(vec3(0.66,0.205,0.06) * (0.34 + 0.5 * max(0.0, dot(sn, uSun))), col, smoothstep(-0.01, 0.03, blown));
   }
 #endif
   gl_FragColor = vec4(col, 1.0);

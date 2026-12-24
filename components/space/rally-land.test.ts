@@ -29,6 +29,16 @@ describe('the plain', () => {
     expect(m.position.y).toBe(MARS_GROUND);
   });
 
+  it('sinks into the desert as the same sand, with none laid over its own', () => {
+    const mat = plain().material as THREE.MeshLambertMaterial;
+    const lib = THREE.ShaderLib.lambert;
+    const s = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+    mat.onBeforeCompile(s as never, undefined as never);
+    expect(s.fragmentShader).toContain('mix(ground, marsSand(gp, far), low)');
+    expect(s.uniforms).toHaveProperty('uDunes');
+    expect(mat.customProgramCacheKey()).not.toContain('sand');
+  });
+
   it('is shaded on the side of a rock away from the sun', () => {
     const map = shadeMap();
     let dark = 0;

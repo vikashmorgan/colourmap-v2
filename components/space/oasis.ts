@@ -100,6 +100,7 @@ function ground(map: THREE.Texture): THREE.Mesh {
   geo.computeVertexNormals();
   const mat = inAir(new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true }), {
     key: 'oasis-ground',
+    flat: true,
     uniforms: { uMap: { value: map } },
     pars: `uniform sampler2D uMap; vec4 here; ${READ}`,
     colour: `
@@ -231,7 +232,7 @@ function water(map: THREE.Texture): THREE.Mesh {
         seen = mix(seen, c * 0.6 + vec3(0.10, 0.16, 0.19), best > 1e5 ? 0.62 : 0.12);
         c = mix(c, seen, (0.03 + 0.62 * pow(glance, 4.0)) * smoothstep(0.0, 6.0, s));
         float spark = pow(max(dot(up, uSun), 0.0), 340.0);
-        c += vec3(1.0, 0.86, 0.58) * min(spark * 2.2, 1.0) * (1.0 - 0.7 * uStorm);
+        c += vec3(1.0, 0.86, 0.58) * min(spark * 2.2, 1.0) * (1.0 - 0.7 * stormHere());
         // Thin foam where it meets the sand, coming and going.
         float wash = 1.6 + 1.4 * sin(uAirT * 0.7 + airNoise(p * 0.03) * 12.0);
         float foam = smoothstep(wash + 1.6, wash, abs(s - 1.5)) * smoothstep(0.35, 0.65, airNoise(p * 0.5 + uAirT * 0.12));
