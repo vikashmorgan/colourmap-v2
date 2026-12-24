@@ -1,5 +1,5 @@
 /**
- * Where crystals grow in the space game (docs/specs/drive-space.md, "Round 25: the crystals"): the
+ * Where crystals grow in the space game (docs/specs/drive-space.md, "Round 26: the crystals"): the
  * places on Mars, colour by colour, and which of them you can fly into. Asked 2026-12-24: "in some
  * areas you get those more yellow crystals, in others there's more red … explosions of crystals …
  * the dark cubes … float above the sky in Mars". Plain data; components/space/crystal-land.ts draws it.

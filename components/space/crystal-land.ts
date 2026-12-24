@@ -1,5 +1,5 @@
 /**
- * Draws many crystals at once (docs/specs/drive-space.md, "Round 25: the crystals"): one instanced
+ * Draws many crystals at once (docs/specs/drive-space.md, "Round 26: the crystals"): one instanced
  * mesh for each shape and look, the light they spill on the ground round them, and a lighter far
  * copy. The places are lib/art/space-crystals.ts.
  */
