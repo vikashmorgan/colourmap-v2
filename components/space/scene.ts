@@ -23,11 +23,13 @@ import {
   craftName,
   dist,
   EMBER_AT,
+  formWing,
   forwardOf,
   HULL_HALF,
   IDLE_PAD,
   MINE_SENSE,
   type ModId,
+  marsFloor,
   newBattle,
   nextLock,
   nextMod,
@@ -45,6 +47,7 @@ import {
   setLockOn,
   startRoll,
   step,
+  traitsOf,
   type Vec3,
   type WeaponId,
   WORLD,
@@ -75,6 +78,17 @@ import {
   RATIO_STEPS,
   startStep,
 } from '@/lib/art/space-quality';
+import {
+  entersRally,
+  newRally,
+  type Rally,
+  type RallyStatus,
+  rallyStatus,
+  shipFollows,
+  stepRally,
+  yourRacer,
+} from '@/lib/art/space-rally';
+import { GATES } from '@/lib/art/space-rally-land';
 import { cueFor, engineTone } from '@/lib/art/space-sound';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
@@ -134,6 +148,7 @@ import {
   station,
   turnPortal,
 } from './props';
+import { RallyView } from './rally';
 import { SpaceSound } from './sound';
 import { type SwarmView, swarmView } from './swarm';
 
@@ -172,6 +187,8 @@ export interface SpaceStatus {
   wingCool: number;
   /** Your speed, 0 at half cruise to 1 at top boost (the cockpit's dial). */
   speed: number;
+  /** The Mars Rally, while you race (lib/art/space-rally.ts), or null. */
+  race: RallyStatus | null;
 }
 
 /** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
@@ -246,6 +263,11 @@ const MISSILE_POOL = 40;
 /** How hard a boost ring kicks the view wide (as a share of the warp's kick). */
 export const HOOP_KICK = 0.55;
 
+/** The camera keeps this far off the sand, and the race's start stays shut this long (seconds)
+ * after you leave it. */
+export const SAND_CLEAR = 1.6;
+export const RALLY_REST = 8;
+
 export class SpaceScene {
   battle!: Battle;
   pad: Pad = { ...IDLE_PAD };
@@ -294,6 +316,12 @@ export class SpaceScene {
   place: Place = 'space';
   private gate: THREE.Group | null = null;
   private mars: MarsWorldView | null = null;
+  /** The Mars Rally: its ground and cars, the race you are in (null in the fight), whether one waits
+   * for you at the tunnel's end, and seconds before its start can take you in again. */
+  private rallyView: RallyView | null = null;
+  rally: Rally | null = null;
+  private rallyNext = false;
+  private rallyRest = 0;
   private spaceOnly: THREE.Object3D[] = [];
   /** The warp tunnel, seconds into the ride (-1 when not riding), and where it leads. */
   private tunnel: TunnelView = warpTunnel();
@@ -616,6 +644,8 @@ export class SpaceScene {
     const onMars = b.place === 'mars';
     if (onMars && !this.mars) {
       this.mars = marsWorld();
+      this.rallyView = new RallyView(this.phone);
+      this.mars.group.add(this.rallyView.group);
       this.scene.add(this.mars.group);
     }
     if (this.mars) this.mars.group.visible = onMars;
@@ -658,7 +688,7 @@ export class SpaceScene {
       who: 'commander',
       text:
         place === 'mars'
-          ? 'Pirates over Mars. Stay low by the dish fields, and mind the sand.'
+          ? 'Pirates over Mars. To race the desert, fly low through the start under our carrier.'
           : 'Back with the fleet. Good flying down there.',
     });
   }
@@ -758,8 +788,64 @@ export class SpaceScene {
     this.camera.lookAt(at);
   }
 
+  /** Down to the sand for the Mars Rally: through the tunnel first when the fight is in space. */
+  startRally() {
+    if (this.tunnelAt >= 0 || (this.rally && this.rally.phase !== 'done')) return;
+    this.showing = null;
+    if (this.place !== 'mars') {
+      this.rallyNext = true;
+      this.tunnelAt = 0;
+      this.tunnelTo = 'mars';
+      return;
+    }
+    if (this.battle.phase !== 'fight' || !playerOf(this.battle).alive) this.reset();
+    const b = this.battle;
+    b.bolts = [];
+    b.lock = null;
+    b.chasers = 0;
+    b.repairing = false;
+    this.rally = newRally();
+    shipFollows(playerOf(b), yourRacer(this.rally));
+    this.trails.clear();
+    this.smoke.clear();
+    this.debris.clear();
+    this.blasts.clear();
+    this.boostEase = 0;
+    this.snapCamera();
+    for (const e of this.rally.events) this.onEvent(e);
+    this.sendStatus(true);
+  }
+
+  /** Off the sand and back into the fight, climbing away with your squadron round you. */
+  endRally() {
+    if (!this.rally) return;
+    this.rally = null;
+    this.rallyRest = RALLY_REST;
+    const you = playerOf(this.battle);
+    you.pos = [you.pos[0], you.pos[1] + 30, you.pos[2]];
+    you.pitch = 0.45;
+    you.roll = 0;
+    you.speed = CRUISE;
+    formWing(this.battle);
+    this.trails.clear();
+    this.snapCamera();
+    this.sendStatus(true);
+  }
+
+  /** One step of the race, your ship riding along with your racer. */
+  private race(rally: Rally, dt: number) {
+    const b = this.battle;
+    const you = playerOf(b);
+    // A faster ship is a little faster on the sand too, never so much that it decides the race.
+    stepRally(rally, this.pad, dt, 1 + (traitsOf(you.kind).speed - 1) * 0.3);
+    shipFollows(you, yourRacer(rally));
+    b.events = rally.events;
+  }
+
   /** A fresh battle in a place, with its mission, supernova, swarm, voices and war. */
   private newRound(place: Place, seed?: number) {
+    this.rally = null;
+    this.rallyRest = 0;
     this.battle = newBattle(seed, { ...setupOf(this.design), place, mods: this.mods });
     this.mission = newMission(this.battle);
     this.nova = newNova();
@@ -870,11 +956,20 @@ export class SpaceScene {
         this.tunnelTo = null;
         this.goTo(to);
       }
-      if (this.tunnelAt >= TUNNEL_TIME) this.tunnelAt = -1;
+      if (this.tunnelAt >= TUNNEL_TIME) {
+        this.tunnelAt = -1;
+        if (this.rallyNext) {
+          this.rallyNext = false;
+          this.startRally();
+        }
+      }
     }
+    this.rallyRest = Math.max(0, this.rallyRest - dt);
     const riding = this.tunnelAt >= 0;
-    if (riding) this.battle.events = [];
-    else if (!this.showing) {
+    if (riding || this.showing) this.battle.events = [];
+    else if (this.rally) this.race(this.rally, dt);
+    else {
+      const before = playerOf(this.battle).pos;
       step(this.battle, this.pad, dt);
       stepMission(this.battle, this.mission, dt);
       if (this.battle.place === 'space') {
@@ -883,7 +978,10 @@ export class SpaceScene {
         stepWar(this.battle, this.war, dt);
       }
       stepVoice(this.battle, this.voice, dt);
-    } else this.battle.events = [];
+      const you = playerOf(this.battle);
+      if (this.place === 'mars' && you.alive && this.rallyRest <= 0 && entersRally(before, you.pos))
+        this.startRally();
+    }
     this.hear();
     for (const e of this.battle.events) {
       if (e.type === 'travel') {
@@ -933,7 +1031,11 @@ export class SpaceScene {
         this.boom(e.pos, e.what === 'tower' ? 90 : 55, 1.6);
         this.debris.burst(e.pos, e.what === 'tower' ? 26 : 16, 4);
       }
-      if (e.type === 'bump') this.boom(e.pos, 8, 0.4);
+      if (e.type === 'rally') {
+        if (e.what === 'land') this.shake = Math.max(this.shake, 0.6);
+        if (e.what === 'splash') this.shake = Math.max(this.shake, 0.3);
+      }
+      if (e.type === 'bump' && !this.rally) this.boom(e.pos, 8, 0.4);
       if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
       if (e.type === 'warp') {
         this.boom(e.from, 40, 0.6);
@@ -958,7 +1060,8 @@ export class SpaceScene {
         e.type === 'wreck' ||
         e.type === 'jammed' ||
         e.type === 'wing' ||
-        e.type === 'sonic'
+        e.type === 'sonic' ||
+        e.type === 'rally'
       )
         this.onEvent(e);
     }
@@ -992,7 +1095,8 @@ export class SpaceScene {
     const b = this.battle;
     if (c.player) {
       const fight = this.pad.fire || b.lock !== null || b.chasers > 0 ? 1 : 0;
-      return { turn: this.pad.turn, fight, boost: this.pad.boost || b.burst > 0 };
+      const boost = this.rally ? yourRacer(this.rally).flame : this.pad.boost || b.burst > 0;
+      return { turn: this.pad.turn, fight: this.rally ? 0 : fight, boost };
     }
     const near = c.target !== null && b.crafts[c.target]?.alive;
     return { turn: -c.roll / 0.6, fight: near ? 1 : 0, boost: c.speed > BOOST * 0.9 };
@@ -1005,9 +1109,13 @@ export class SpaceScene {
 
   private draw(dt: number) {
     const b = this.battle;
+    // While you race, the fight waits out of sight.
+    const flying = this.rally ? [playerOf(b)] : b.crafts;
     for (const c of b.crafts) {
       const v = this.views.get(c.id);
-      if (v) this.placeCraft(c, v, dt);
+      if (!v) continue;
+      if (flying.includes(c)) this.placeCraft(c, v, dt);
+      else v.group.visible = false;
     }
     b.motherships.forEach((m, i) => {
       this.motherships[i].visible = m.hp > 0;
@@ -1057,6 +1165,8 @@ export class SpaceScene {
       (this.gate.userData.tick as (t: number) => void)(this.t);
     }
     this.mars?.update(this.t);
+    if (this.place === 'mars')
+      this.rallyView?.update(this.rally, this.t, dt, this.height * RATIO_STEPS[this.budget.step]);
     this.swarmPic.group.visible = this.battle.place === 'space';
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {
@@ -1072,7 +1182,7 @@ export class SpaceScene {
     this.battle.mines.forEach((m, i) => {
       const g = this.mines[i];
       if (!g) return;
-      g.visible = m.alive;
+      g.visible = m.alive && !this.rally;
       g.position.set(...m.pos);
       g.rotation.y = this.t * 0.4 + i;
       // The blink quickens once the mine has noticed you.
@@ -1115,15 +1225,15 @@ export class SpaceScene {
     this.missiles.instanceMatrix.needsUpdate = true;
 
     // Trails, smoke (missiles smoke too), pieces and your boost streaks.
-    this.trails.update(b.crafts, this.camera.position, dt);
-    this.smoke.update(b.crafts, dt, [
+    this.trails.update(flying, this.camera.position, dt);
+    this.smoke.update(flying, dt, [
       ...b.bolts.filter((x) => x.look === 'missiles').map((x) => x.pos),
       // Guns and towers past half their life smoke, and so do wrecks spinning down.
       ...this.mission.turrets.filter((t) => t.alive && t.hp < t.maxHp / 2).map((t) => t.pos),
       ...b.crafts.filter((c) => c.wreck > 0).map((c) => c.pos),
     ]);
     // Wrecks burn as they fall: a flicker of fire on each.
-    for (const c of b.crafts) if (c.wreck > 0 && Math.random() < 0.5) this.boom(c.pos, 7, 0.3);
+    for (const c of flying) if (c.wreck > 0 && Math.random() < 0.5) this.boom(c.pos, 7, 0.3);
     const youCam = playerOf(b);
     const speedNow = Math.max(0, Math.min(1, (youCam.speed - CRUISE) / (BOOST - CRUISE)));
     this.dust.update(
@@ -1132,16 +1242,19 @@ export class SpaceScene {
       forwardOf(youCam.yaw, youCam.pitch),
       youCam.alive ? speedNow : 0,
     );
+    // Racing, the sand you throw up says how fast you go; streaks would only be noise.
+    this.dust.lines.visible = !this.rally;
     const youView = this.views.get(youCam.id);
     if (youView) this.sonic.update(dt, youView.group.position, youView.group.quaternion);
     if (youView)
       this.shieldShell.update(dt, youView.group, youCam.alive ? b.shield / SHIELD_MAX : 0, this.t);
-    this.stuns.update(b.crafts, this.t);
+    this.stuns.update(flying, this.t);
     this.stuns.jam(youCam.pos, b.jam > 0 && youCam.alive);
     this.arcs.update(dt);
     this.rays.update(dt);
     this.debris.update(dt);
     this.streaks.update(you, dt);
+    if (this.rally) this.streaks.mesh.visible = false;
     this.novaView.update(this.t, this.nova.heat / NOVA_HEAT);
     faceCamera(this.novaView, this.camera);
     this.novaCore.update(this.t);
@@ -1226,6 +1339,10 @@ export class SpaceScene {
     this.camPos.lerp(pos, k);
     this.camLook.lerp(look, Math.min(1, k * 1.5));
     this.camera.position.copy(this.camPos);
+    if (this.place === 'mars') {
+      const sand = marsFloor([this.camPos.x, 0, this.camPos.z]) + SAND_CLEAR;
+      this.camera.position.y = Math.max(this.camera.position.y, sand);
+    }
     if (this.shake > 0) {
       const a = SPRING.shake * this.shake ** 2;
       this.camera.position.add(
@@ -1263,12 +1380,23 @@ export class SpaceScene {
     });
   }
 
+  /** What the ring points at: the mission's targets, or the next gate of the race. */
+  private goals(): { name: string; pos: Vec3 }[] {
+    const b = this.battle;
+    if (!this.rally) return b.phase === 'fight' ? objectives(b, this.mission) : [];
+    if (this.rally.phase !== 'race') return [];
+    const c = yourRacer(this.rally);
+    const g = GATES[c.next];
+    const up = marsFloor([g.x, 0, g.z]) + 24;
+    return [{ name: c.next === 0 ? 'Start line' : `Gate ${c.next}`, pos: [g.x, up, g.z] }];
+  }
+
   /** Points at the nearest target of the mission's current step, on screen or pinned to its edge. */
   private goal() {
     const b = this.battle;
     const you = playerOf(b);
-    const goals = objectives(b, this.mission);
-    if (!you.alive || goals.length === 0 || b.phase !== 'fight') {
+    const goals = this.goals();
+    if (!you.alive || goals.length === 0) {
       this.onGoal({ visible: false, x: 0, y: 0, name: '', range: 0, edge: false });
       return;
     }
@@ -1325,6 +1453,7 @@ export class SpaceScene {
       wing: b.crafts.filter((c) => c.wing >= 0 && c.alive).length,
       wingCool: Math.ceil(b.wingCool),
       speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
+      race: this.rally && rallyStatus(this.rally),
     };
   }
 
@@ -1347,7 +1476,11 @@ export class SpaceScene {
     }
     const riding = this.tunnelAt >= 0 || this.showing;
     this.sound.engine(
-      engineTone(riding ? 0 : you.speed, this.pad.boost || this.battle.burst > 0, you.alive),
+      engineTone(
+        riding ? 0 : you.speed,
+        this.rally ? yourRacer(this.rally).flame : this.pad.boost || this.battle.burst > 0,
+        you.alive,
+      ),
     );
   }
 

@@ -58,6 +58,7 @@ import {
   makeMines,
   makeRocks,
   marsDishSpots,
+  marsFloor,
   marsGateHoops,
   newBattle,
   nextLock,
@@ -130,6 +131,7 @@ import {
   SHOCK_TIME,
   WRECK_TIME,
 } from './space-arms';
+import { JUMPS } from './space-rally-land';
 import { fromHull, inTrench, VENT_X, ventOf } from './space-trench';
 
 /** A battle with no rocks, everyone far away except what a test places. */
@@ -1785,5 +1787,40 @@ describe('the Shock ray and your shield', () => {
     damage(b, playerOf(b), 10);
     expect(b.shield).toBe(SHIELD_MAX);
     expect(playerOf(b).hp).toBe(PLAYER_HP - 10);
+  });
+});
+
+describe('the rally ground under the fight', () => {
+  const dune = JUMPS[0];
+  const sand = marsFloor([dune.x, 0, dune.z]);
+
+  it('is higher than the old desert floor, which stays where it was elsewhere', () => {
+    expect(sand).toBeGreaterThan(MARS_GROUND + 10);
+    expect(marsFloor([0, 0, 0])).toBe(MARS_GROUND);
+  });
+
+  it('keeps your ship over the sand and stops bolts in it', () => {
+    const b = newBattle(3, { place: 'mars' });
+    const you = playerOf(b);
+    you.pos = [dune.x, sand - 5, dune.z];
+    b.bolts = [
+      {
+        pos: [dune.x, sand - 3, dune.z],
+        vel: [0, 0, 0],
+        side: 'ember',
+        life: 5,
+        dmg: 1,
+        heavy: false,
+        mine: false,
+      },
+    ];
+    step(b, IDLE_PAD, 0.02);
+    expect(you.pos[1]).toBeGreaterThan(marsFloor(you.pos) - 0.01);
+    expect(b.bolts.filter((x) => x.life > 4)).toHaveLength(0);
+  });
+
+  it('says what the race says', () => {
+    expect(eventNote({ type: 'rally', what: 'go', text: 'Go' })).toBe('Go');
+    expect(eventNote({ type: 'rally', what: 'land', text: null })).toBeNull();
   });
 });

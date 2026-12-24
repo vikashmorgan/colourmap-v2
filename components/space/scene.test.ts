@@ -40,6 +40,8 @@ import {
 } from '@/lib/art/space';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
+import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
+import { GATES } from '@/lib/art/space-rally-land';
 import { TUNNEL_TIME, tunnelFade } from './mars-props';
 import {
   CHASE,
@@ -48,6 +50,7 @@ import {
   type GoalMark,
   type LockMark,
   PORTAL_AT,
+  RALLY_REST,
   SHOWROOM,
   SpaceScene,
   type SpaceStatus,
@@ -610,5 +613,81 @@ describe('round 14: phone speed', () => {
     expect(scene.phone).toBe(false);
     expect(three.WebGLRenderer.made.at(-1)?.antialias).toBe(true);
     scene.dispose();
+  });
+});
+
+describe('the Mars Rally in the scene', () => {
+  // Building Mars takes a while: these tests share one, each with a fresh fight.
+  let shared: SpaceScene | null = null;
+  const overMars = () => {
+    shared ??= make().scene;
+    shared.goTo('mars');
+    return shared;
+  };
+
+  it('rides the tunnel down from space and puts you on the grid, the fight out of sight', () => {
+    const { scene } = make();
+    const goals: GoalMark[] = [];
+    scene.onGoal = (g) => goals.push(g);
+    scene.startRally();
+    expect(scene.rally).toBeNull();
+    run(scene, TUNNEL_TIME + 0.2);
+    expect(scene.place).toBe('mars');
+    expect(scene.rally?.phase).toBe('grid');
+    const hp = playerOf(scene.battle).hp;
+    run(scene, GRID_TIME + 1);
+    const s = scene.status();
+    expect(s.race?.phase).toBe('race');
+    expect(s.race?.speed).toBeGreaterThan(50);
+    expect(playerOf(scene.battle).pos).toEqual(yourRacer(scene.rally as never).pos);
+    expect(playerOf(scene.battle).hp).toBe(hp);
+    expect(goals.at(-1)?.name).toMatch(/Gate|Start line/);
+    // Asked for twice, it is still the same race.
+    const same = scene.rally;
+    scene.startRally();
+    expect(scene.rally).toBe(same);
+  });
+
+  it('leaves for the fight, climbing', () => {
+    const scene = overMars();
+    scene.startRally();
+    run(scene, 1);
+    const y = playerOf(scene.battle).pos[1];
+    scene.endRally();
+    expect(scene.rally).toBeNull();
+    expect(scene.status().race).toBeNull();
+    expect(playerOf(scene.battle).pos[1]).toBeGreaterThan(y);
+    expect(playerOf(scene.battle).pitch).toBeGreaterThan(0);
+  });
+
+  it('takes you in when you fly low through the start, not just after you left it', () => {
+    const scene = overMars();
+    const g = GATES[0];
+    const pass = () => {
+      const you = playerOf(scene.battle);
+      you.pos = [g.x - Math.sin(g.yaw) * 1, -320 + 40, g.z - Math.cos(g.yaw) * 1];
+      you.yaw = g.yaw;
+      you.pitch = 0;
+      scene.frame(1 / 30);
+    };
+    pass();
+    expect(scene.rally).not.toBeNull();
+    scene.endRally();
+    pass();
+    expect(scene.rally).toBeNull();
+    run(scene, RALLY_REST);
+    playerOf(scene.battle).alive = true;
+    pass();
+    expect(scene.rally).not.toBeNull();
+  });
+
+  it('starts another race only once this one is over', () => {
+    const scene = overMars();
+    scene.startRally();
+    const first = scene.rally as NonNullable<typeof scene.rally>;
+    first.phase = 'done';
+    scene.startRally();
+    expect(scene.rally).not.toBe(first);
+    expect(scene.rally?.phase).toBe('grid');
   });
 });

@@ -7,7 +7,7 @@
  * and how your engine hums at a speed. The view plays it.
  */
 
-import { type BattleEvent, BOOST, CRUISE, type Vec3 } from './space';
+import { type BattleEvent, BOOST, CRUISE, type RallyNews, type Vec3 } from './space';
 
 export type CueKind =
   | 'laser'
@@ -78,6 +78,16 @@ function at(ear: Ear, pos: Vec3, kind: CueKind, gain: number, reach = 1, pitch =
 /** A sound in your own cockpit: full, centred. */
 const own = (kind: CueKind, gain: number, pitch = 1): Cue => ({ kind, gain, pan: 0, pitch });
 
+/** The Mars Rally's sounds: the count, the flag, a gate, a lap, a landing, the lake. */
+function rallyCue(what: RallyNews): Cue | null {
+  if (what === 'count') return own('radio', 0.45, 0.8);
+  if (what === 'go') return own('sonic', 0.6);
+  if (what === 'gate') return own('chime', 0.25, 1.2);
+  if (what === 'lap' || what === 'finish') return own('chime', 0.5);
+  if (what === 'lost') return own('jam', 0.3);
+  return own('bump', what === 'land' ? 0.45 : 0.25, what === 'land' ? 0.8 : 1.3);
+}
+
 /** What an event sounds like from your ship, or null for one with no sound. */
 export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
   switch (e.type) {
@@ -125,6 +135,8 @@ export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
       return own('chime', 0.35, 1 + Math.min(4, e.count) * 0.12);
     case 'radio':
       return own('radio', 0.35);
+    case 'rally':
+      return rallyCue(e.what);
     case 'jammed':
       return own('jam', 0.5);
     default:
