@@ -445,6 +445,21 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('has three sky stations in space, no two alike, and none of the old one', () => {
+    const { scene } = make();
+    const cuts = () =>
+      graph(scene)
+        .children.filter((c) => c.userData.hub)
+        .map((c) => c.userData.cut ?? 'old');
+    expect(cuts().sort()).toEqual(['needle', 'shell', 'wheel']);
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, station: 'needle' });
+    expect(cuts().sort()).toEqual(['needle', 'shell', 'wheel']);
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, station: 'spindle' });
+    expect(cuts().sort()).toEqual(['needle', 'old', 'shell']);
+    scene.frame(1 / 30);
+    scene.dispose();
+  });
+
   it('shows each category while the battle waits, then goes back to the fight', () => {
     const { scene, marks } = make();
     const t0 = scene.battle.time;

@@ -259,8 +259,8 @@ device (`drive.space.design`).
 | Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
 | Pirate mothership | Skull dreadnought, Classic | the pirate mothership from afar |
 | Hull finish | Copper, Dark bronze, Rusted (both motherships' finish; round 24) | the pirate mothership |
-| Space station | Ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
-| Portal | Ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
+| Space station | Six-sided wheel, Needle, Two shells (Round 34), Round ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
+| Portal | Each its own (Round 34), Round ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
 | Planet | Jupiter, Saturn (with rings), None | the whole scene from behind your carrier |
 | Asteroids | Field (150), Dense (260), Sparse (70) | circling the biggest rock |
 | Sky | Night, Warm haze (sepia sky, thicker fog) | the whole scene |
@@ -1322,3 +1322,24 @@ more places with that flow, that magma field to be developed". The plan is data 
   under it. Only the wells and the pump station are solid; the magma itself is floor like any other.
 - **Light on a phone**: all the magma is one drawing, and so are its copper, its sparks and each of its
   three kinds of stone.
+
+## Round 34: rings with corners, and stations of their own
+
+Asked 2026-12-24: "unique angular rings", stations and motherships in the sky as well as on Mars,
+and golden domes, "we need a few more, like in the space stations in some parts".
+
+- **Three portals, three shapes**, all cut from straight copper beams with round warm windows and
+  thin light, and each with one golden dome. **Plates**: a hexagon of six heavy plates with a piston
+  at each corner. **Brackets**: two great halves with open space between them, a truss and the pulse
+  behind each. **Horns**: a thin twelve-sided ring with three long blades; this one is the Mars gate.
+  The opening you fly through is as wide as before and nothing stands in it.
+- **Boost rings with corners.** Along the chain they go six sides, a diamond, eight sides, five
+  sides, then round again. Their light still chases round, now along straight sides, and the pass
+  counts exactly as before.
+- **Three sky stations.** The **wheel** (home, where you repair) is six-sided and turns round a
+  drum. The **needle** is a tall stack of angular drums with a square ring turning at its waist. The
+  **two shells** turn round one great eye. The two that are not home each stand beside a warp portal,
+  and rocks keep clear of them. The wheel and the needle have one golden dome each, the shells none.
+- A station's body keeps still and only its ring turns, so its sunny side stays the sunny side.
+- The first station and portal shapes stay in the design space.
+- Far away each portal and station is drawn simply, so a phone can keep up.
