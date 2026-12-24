@@ -41,11 +41,11 @@ describe('the deep mine and the harvest terraces', () => {
     expect(box.min.y).toBeLessThan(-MINE.deep);
   }, 30_000);
 
-  it('pours one liquid everywhere at once', () => {
+  it('pours one liquid everywhere at once, red unless told otherwise', () => {
+    expect(LIQUID.uBody.value.toArray()).toEqual([...LIQUIDS.lava.body]);
     pour('amber');
     expect(LIQUID.uBody.value.toArray()).toEqual([...LIQUIDS.amber.body]);
     pour('lava');
     expect(LIQUID.uCrust.value).toBe(1);
-    pour('alien');
   });
 });

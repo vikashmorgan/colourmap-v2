@@ -27,7 +27,12 @@ export const LIQUIDS = {
     hot: [1.0, 0.42, 0.06],
     crust: 0,
   },
-  lava: { deep: [0.05, 0.006, 0.001], body: [0.62, 0.05, 0.003], hot: [1.0, 0.25, 0.02], crust: 1 },
+  lava: {
+    deep: [0.05, 0.006, 0.001],
+    body: [0.62, 0.042, 0.003],
+    hot: [1.0, 0.17, 0.012],
+    crust: 1,
+  },
 } as const;
 export type Liquid = keyof typeof LIQUIDS;
 
@@ -45,7 +50,7 @@ export function pour(name: Liquid) {
   LIQUID.uHot.value.fromArray(l.hot);
   LIQUID.uCrust.value = l.crust;
 }
-pour('alien');
+pour('lava');
 
 const num = (v: number) => v.toFixed(2);
 const flat = Math.hypot(MARS_LIGHT[0], MARS_LIGHT[2]);
@@ -88,7 +93,7 @@ const PULSE_M = 'uniform float uPulseM;\n';
 
 /** The liquid's surface, seen from `v` (toward the eye): `rich` 0 (thin) to 1 (ready to draw). */
 const LIQUID_GLSL = `
-  vec3 liquid(vec2 p, vec3 v, float rich, float near, float beat, out vec3 n){
+  vec3 liquid(vec2 p, vec3 v, float rich, float near, float beat, float crust, out vec3 n){
     float t = uAirT;
     vec2 w = vec2(airNoise(p * 0.21 + t * 0.35) - airNoise(p * 0.21 + vec2(3.1, 0.0) - t * 0.3), airNoise(p * 0.2 + 9.0 - t * 0.3) - airNoise(p * 0.23 + 4.0 + t * 0.32));
     n = normalize(vec3(w.x * 0.10, 1.0, w.y * 0.10));
@@ -98,23 +103,23 @@ const LIQUID_GLSL = `
     vec3 c = mix(uDeep, uBody, smoothstep(0.05, 0.6, heat));
     c = mix(c, uHot, 0.6 * smoothstep(0.62, 1.35, heat + 0.2 * fine));
     // Lava: a dark skin of plates, bright only where it splits.
-    if (uCrust > 0.5) {
-      vec2 q = p * 0.06 + 0.6 * vec2(fine, swirl) + t * 0.006;
+    if (crust > 0.5) {
+      vec2 q = p * 0.036 + 0.6 * vec2(fine, swirl) + t * 0.006;
       vec2 i = floor(q); float a = 9.0; float b = 9.0;
       for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
         vec2 o = i + vec2(float(x), float(y)); vec2 at = o + 0.2 + 0.6 * vec2(airHash(o), airHash(o + 7.7));
         float d = distance(q, at); if (d < a) { b = a; a = d; } else b = min(b, d); }
       // The plates drift in rafts, with open melt between them, redder as it cools.
-      float raft = smoothstep(0.38, 0.62, airNoise(p * 0.028 + 7.0 - t * 0.012) + 0.25 * (1.0 - rich));
-      float skin = smoothstep(0.05, 0.05 + 0.14, b - a) * raft;
-      vec3 melt = mix(uBody, uHot, clamp(0.25 + 0.7 * swirl * rich + 0.35 * beat, 0.0, 1.0));
-      c = mix(melt, vec3(0.022, 0.009, 0.006) + uBody * 0.10 * (0.4 + beat) * smoothstep(0.5, 0.1, b - a), skin);
+      float raft = smoothstep(0.46, 0.74, airNoise(p * 0.028 + 7.0 - t * 0.012) + 0.22 * (1.0 - rich));
+      float skin = smoothstep(0.04, 0.34, b - a) * raft;
+      vec3 melt = mix(uBody, uHot, clamp(0.9 * (swirl - 0.3) * rich + 0.3 * beat, 0.0, 1.0));
+      c = mix(melt, vec3(0.07, 0.012, 0.006) + uBody * 0.22 * (0.4 + beat) * smoothstep(0.5, 0.1, b - a), skin);
     }
     float fres = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     vec3 r = reflect(-v, n); r.y = abs(r.y);
     vec3 sky = marsSky(normalize(r)); sky *= sky;
-    c = mix(c, sky, min(fres, 0.72) * (1.0 - 0.75 * uCrust));
-    c += vec3(1.0, 0.72, 0.4) * pow(max(dot(r, uSun), 0.0), 420.0) * 2.2 * (1.0 - uCrust);
+    c = mix(c, sky, min(fres, 0.72) * (1.0 - 0.75 * crust));
+    c += vec3(1.0, 0.72, 0.4) * pow(max(dot(r, uSun), 0.0), 420.0) * mix(2.2, 0.5, uCrust) * (1.0 - crust);
     return c;
   }`;
 
@@ -171,7 +176,7 @@ export function mineGround(): THREE.MeshStandardMaterial {
       float v = broad * 0.5 + thin * 0.32 + hair * 0.18;
       vec3 pale = mix(vec3(0.30, 0.115, 0.055), vec3(0.62, 0.36, 0.20), smoothstep(0.3, 0.68, v));
       vec3 red = mix(vec3(0.13, 0.038, 0.022), vec3(0.42, 0.15, 0.065), smoothstep(0.3, 0.7, v));
-      vec3 metal = mix(vec3(0.045, 0.026, 0.022), vec3(0.34, 0.165, 0.085), smoothstep(0.42, 0.74, v));
+      vec3 metal = mix(vec3(0.105, 0.024, 0.012), vec3(0.50, 0.165, 0.055), smoothstep(0.36, 0.74, v));
       vec3 stone = mix(pale, red, smoothstep(0.06, 0.34, deep + 0.12 * (mid - 0.5)));
       float iron = smoothstep(0.35, 0.72, deep + 0.22 * (mid - 0.5));
       stone = mix(stone, metal, iron) * (0.84 + 0.32 * fine);
@@ -226,6 +231,8 @@ export function mineGround(): THREE.MeshStandardMaterial {
       rich *= mix(1.0, openland, step(0.0, y));
       rich *= (1.0 - 0.9 * blown) * (1.0 - vA.y);
       gGlow = rich * (mix(uBody, uHot, 0.15 + 0.45 * beat) * vein * (0.6 + 1.3 * beat) + uBody * hug * hug * (0.03 + 0.22 * beat));
+      // The foot of the pit is warm all through, hottest along its beds of ore.
+      gGlow += uBody * smoothstep(0.55, 1.0, deep) * (0.05 + 0.16 * smoothstep(0.45, 0.75, v)) * (1.0 - openland) * step(y, 0.0);
       gHigh = (mid * 5.0 + fine * mix(0.5, 1.5, step(y, 0.0)) + 0.12 * grit * near + 1.5 * plate * openland) * (1.0 - 0.85 * gSand);
       gWet = vA.z;
       // Mud and salt round every pool: a pale crust the liquid leaves as it dries.
@@ -241,7 +248,7 @@ export function mineGround(): THREE.MeshStandardMaterial {
       vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
       totalEmissiveRadiance += gGlow + (diffuseColor.rgb * 0.9 + 0.05) * poolLight(p, wn) * vA.w;
       if (gWet > 0.001) {
-        vec3 ln; vec3 lc = liquid(p.xz, normalize(cameraPosition - p), vB.x, near, 0.6 * climb(dot(p.xz - PIT, vec2(0.35, 0.94))), ln);
+        vec3 ln; vec3 lc = liquid(p.xz, normalize(cameraPosition - p), vB.x, near, 0.6 * climb(dot(p.xz - PIT, vec2(0.35, 0.94))), 0.0, ln);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0), gWet);
         totalEmissiveRadiance = mix(totalEmissiveRadiance, lc, gWet);
       }`,
@@ -282,7 +289,7 @@ export function poolSkin(): THREE.ShaderMaterial {
         float r = length(vR) / ${num(POOL.r)};
         float beat = exp(-fract(uPulseM * 0.16 - r * 0.12) * 4.5);
         vec3 n; float swirl = airNoise(vec2(r * 7.0 - uAirT * 0.25, atan(vR.y, vR.x) * 1.27 + r * 3.0 + uAirT * 0.12));
-        vec3 c = liquid(vR * 0.8 + 6.0 * swirl, normalize(cameraPosition - vP), 1.15 - 0.75 * r + 0.35 * (swirl - 0.5), 1.0, beat, n);
+        vec3 c = liquid(vR * 0.8 + 6.0 * swirl, normalize(cameraPosition - vP), 1.15 - 0.75 * r + 0.35 * (swirl - 0.5), 1.0, beat, uCrust, n);
         c *= 1.1 + 0.7 * beat;
         gl_FragColor = vec4(shown(c * 1.3), 1.0);
         gl_FragColor.rgb = marsAir(gl_FragColor.rgb, vP);
@@ -291,6 +298,10 @@ export function poolSkin(): THREE.ShaderMaterial {
     fog: false,
   });
 }
+
+/** Where along a tube (in metres) the liquid runs hottest: long stretches that stay put, breathing. */
+const HOT_GLSL = `
+  float hotAt(float x){ return smoothstep(0.55, 0.7, airNoise(vec2(x * 0.0125, 5.0))) * (0.8 + 0.2 * sin(uPulseM * 0.9 - x * 0.02)); }`;
 
 /**
  * Glass with the liquid in it. uv.x runs along it in metres. `level` makes it a standing tank, full
@@ -301,7 +312,7 @@ export function glassSkin(tank = false): THREE.ShaderMaterial {
     uniforms: { ...AIR, ...pit },
     vertexShader: `attribute vec2 aRun; varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vRun;
       void main(){ vU = uv; vRun = aRun; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vRun; ${PULSE_M}${AIR_GLSL} ${PIT_GLSL}${SHOWN_GLSL}
+    fragmentShader: `varying vec3 vP; varying vec3 vN; varying vec2 vU; varying vec2 vRun; ${PULSE_M}${AIR_GLSL} ${PIT_GLSL}${HOT_GLSL}${SHOWN_GLSL}
       void main(){
         vec3 v = normalize(cameraPosition - vP); vec3 n = normalize(vN); float f = clamp(dot(n, v), 0.0, 1.0);
         float t = uPulseM; float x = vU.x; float far = distance(cameraPosition, vP);
@@ -316,7 +327,8 @@ export function glassSkin(tank = false): THREE.ShaderMaterial {
         float slug = fract((x + wander) / 190.0 - t * 0.115);
         float wet = smoothstep(0.0, 0.012, slug) * smoothstep(0.86, 0.845, slug);
         float top = smoothstep(0.03, 0.0, abs(slug - 0.852)) + smoothstep(0.03, 0.0, slug);
-        float beat = pow(slug / 0.86, 3.0) * wet; float slow = 0.5; float grid = 5.0;`
+        float beat = pow(slug / 0.86, 3.0) * wet; float slow = 0.5; float grid = 5.0;
+        float hot = hotAt(x); wet = max(wet, hot); beat = max(beat, hot);`
         }
         // Bubbles riding along in it.
         vec2 g = vec2(x / grid - t * slow * 2.2, vU.y * 8.0); vec2 i = floor(g); vec2 o = fract(g) - 0.5;
@@ -325,6 +337,7 @@ export function glassSkin(tank = false): THREE.ShaderMaterial {
         float swirl = airNoise(vec2(x * 0.09 - t * 1.6, vU.y * 5.0));
         vec3 c = mix(uDeep * 1.5 + uBody * 0.25, uBody, smoothstep(0.1, 0.75, f + 0.35 * (swirl - 0.5)));
         c = mix(c, uHot, clamp(0.35 * pow(f, 3.0) * (0.3 + beat) + 0.75 * beat * f * f + 0.5 * bub, 0.0, 1.0));
+        ${tank ? '' : 'c = mix(c, uHot * (1.0 + 0.35 * f) + vec3(0.12, 0.10, 0.01) * f * f, 0.85 * hot * smoothstep(0.1, 0.8, f));'}
         vec3 empty = mix(vec3(0.16, 0.09, 0.06), uBody * 0.5, 0.35);
         c = mix(empty, c, wet) + uHot * top * 0.5 * f;
         // The glass itself: dark at its edge, then a clear line of sky, and the sun down one side.
@@ -340,6 +353,27 @@ export function glassSkin(tank = false): THREE.ShaderMaterial {
         gl_FragColor = vec4(marsAir(c, vP), a);
       }`,
     transparent: true,
+    toneMapped: false,
+    fog: false,
+  });
+}
+
+/** The light that hangs round a tube where the liquid in it runs hottest. */
+export function glowSkin(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...AIR, ...pit },
+    vertexShader: `varying vec3 vP; varying vec3 vN; varying float vX;
+      void main(){ vX = uv.x; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec3 vP; varying vec3 vN; varying float vX; ${PULSE_M}${AIR_GLSL} ${PIT_GLSL}${HOT_GLSL}
+      void main(){
+        float f = abs(dot(normalize(vN), normalize(cameraPosition - vP)));
+        float k = hotAt(vX) * f * f * f * exp(-distance(cameraPosition, vP) / 2600.0);
+        if (k < 0.004) discard;
+        gl_FragColor = vec4(sqrt(mix(uBody, uHot, 0.35)) * k * 0.62, 1.0);
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
     toneMapped: false,
     fog: false,
   });

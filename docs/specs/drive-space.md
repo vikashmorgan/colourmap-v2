@@ -1353,19 +1353,22 @@ green and blue"; and, as a place of its own, terraces "like the rice fields" whe
 the liquid". The plan is data in `lib/art/deep-mine.ts` and `lib/art/deep-mine-town.ts`; the views are
 `components/space/deep-mine.ts` and `components/space/harvest-terraces.ts`.
 
-- **The mine** is a pit 1100 m wide and 430 m deep behind the crater city. One haul road winds down it
+- **The mine** is a pit 1400 m wide and 430 m deep behind the crater city. One haul road winds down it
   five times. Out on the desert the sand turns to plates of ore bit by bit, and the walls grow darker
   and more metal the deeper you go. On one side a river of sand runs in over the edge.
 - **It never stops.** A great bucket wheel cuts the wall, a drill hangs from a bridge over the middle,
   beam pumps nod one after another, lifts and ore trains go up and down.
 - **The town** is round windows and pods sunk in the walls, copper domes on the road and the rim, and
   one golden dome.
-- **The liquid** lies in a pool at the bottom and climbs the walls in glass tubes to tanks on the rim.
-  Veins of it pulse in the rock.
+- **The liquid is red** (picked 2026-12-24 over green-blue and amber: "I prefer the red through the tubes
+  and the red for the terraces"). It lies in a lake 540 m wide at the bottom, under drifting plates of
+  dark crust, and climbs the walls in glass tubes to tanks on the rim.
+  Veins of it pulse in the rock, and the foot of the pit is warm orange and red all through. Some
+  stretches of every tube run hotter and glow.
 - **The harvest terraces** are a hill of nineteen steps, each a chain of shallow pools with mud walls,
   dark at the crown and bright at the foot. Water wheels and slow arms work the pools, and glass
   carries the liquid between the hill and the mine. Part of the hill stays plain sand.
-- One set of numbers colours the liquid everywhere (`pour()`): green-blue, warm amber or lava.
+- One set of numbers colours the liquid everywhere (`pour()`).
 - **You can fly down into it**, under the bridge and beside the drill to the pool. Walls and hill lift
   you as the ground does. The wheel, drill, bridge, pumps, headframes, domes and tanks are solid.
 - **Light on a phone.** The ground, the copper and each machine have a coarse copy for far off, and the

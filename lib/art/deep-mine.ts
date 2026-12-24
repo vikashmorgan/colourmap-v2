@@ -32,9 +32,9 @@ const turn = (a: number, b: number) => Math.abs(((((a - b) % TAU) + TAU * 1.5) %
  * Where it lies, its rim's radius, how far out the ground turns to ore, how deep it goes, the
  * radius of its floor, and how many times the haul road winds down.
  */
-export const MINE = { x: -3050, z: 2250, r: 560, out: 880, deep: 430, floor: 168, turns: 5 };
+export const MINE = { x: -3050, z: 2250, r: 690, out: 920, deep: 430, floor: 330, turns: 5 };
 /** The pool of liquid at the bottom: its radius and its level. */
-export const POOL = { r: 132, y: -MINE.deep + 7 };
+export const POOL = { r: 270, y: -MINE.deep + 7 };
 /** The share of each turn that is level road; the rest is wall. */
 const ROAD = 0.34;
 /** Where a river of sand runs in over the edge, right down to the floor. */
@@ -108,7 +108,7 @@ export function apronAt(a: number, r: number): { y: number; ore: number } {
 /* ── The harvest terraces ──────────────────────────────────── */
 
 /** Where the hill stands, its size, how far out its sand runs, how high it is, how many steps. */
-export const HARVEST = { x: -3200, z: 1060, r: 520, out: 770, high: 124, levels: 19 };
+export const HARVEST = { x: -3200, z: 1010, r: 520, out: 770, high: 124, levels: 19 };
 /** How wide the crown is, where the liquid comes up. */
 export const CROWN = 66;
 

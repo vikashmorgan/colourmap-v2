@@ -173,9 +173,9 @@ function grounds(f: Forge, glass: Glass) {
   // At the foot the ripe liquid is drawn into glass, round the hill and away to the mine.
   const round: V3[] = Array.from({ length: 15 }, (_, i) => footAt(-0.95 + i * 0.165, 22, 13));
   const to: V3 = [
-    MINE.x - HARVEST.x + Math.cos(-HALF_) * 640,
+    MINE.x - HARVEST.x + Math.cos(-HALF_) * (MINE.r + 90),
     26,
-    MINE.z - HARVEST.z + Math.sin(-HALF_) * 640,
+    MINE.z - HARVEST.z + Math.sin(-HALF_) * (MINE.r + 90),
   ];
   const last = round[round.length - 1];
   const run: V3[] = [...round, [mix(last[0], to[0], 0.4), 20, mix(last[2], to[2], 0.4)], to];

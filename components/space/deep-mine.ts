@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   apronAt,
   chanceAt,
@@ -37,7 +38,7 @@ import {
 } from '@/lib/art/deep-mine-town';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { copperSkin, Forge, halos, nearAndFar, rockShape } from './copper';
-import { glassSkin, inPit, mineGround, poolSkin } from './deep-mine-skin';
+import { glassSkin, glowSkin, inPit, mineGround, poolSkin } from './deep-mine-skin';
 import { antennaMast, bandDome, domeCluster, porthole, portholeDome, rockPod } from './flat-domes';
 import { AIR, inAir } from './mars-air';
 import { plumes } from './mars-life';
@@ -97,6 +98,7 @@ export class Sheet {
 export class Glass {
   private tubes: THREE.BufferGeometry[] = [];
   private tanks: THREE.BufferGeometry[] = [];
+  private glows: THREE.BufferGeometry[] = [];
   /** A tube through some points, a copper ring every `every` metres; `from`: metres already run. */
   tube(f: Forge, pts: V3[], r: number, every = r * 9, from = 0): number {
     const line = new THREE.CatmullRomCurve3(
@@ -110,6 +112,11 @@ export class Glass {
     for (let i = 0; i < uv.count; i++) uv.setX(i, from + uv.getX(i) * l);
     g.setAttribute('aRun', new THREE.BufferAttribute(new Float32Array(uv.count * 2), 2));
     this.tubes.push(g);
+    // The light round its hottest stretches.
+    const wide = new THREE.TubeGeometry(line, Math.max(12, Math.round(l / 14)), r * 2.6, 10, false);
+    const at = wide.attributes.uv;
+    for (let i = 0; i < at.count; i++) at.setX(i, from + at.getX(i) * l);
+    this.glows.push(wide);
     const n = Math.max(1, Math.round(l / every));
     for (let i = 0; i <= n; i++) {
       const p = line.getPointAt(i / n);
@@ -149,6 +156,11 @@ export class Glass {
     });
   }
   into(group: THREE.Group) {
+    if (this.glows.length) {
+      const m = new THREE.Mesh(mergeGeometries(this.glows) as THREE.BufferGeometry, glowSkin());
+      m.renderOrder = 5;
+      group.add(m);
+    }
     for (const [lot, tank] of [
       [this.tubes, false],
       [this.tanks, true],
@@ -689,8 +701,8 @@ function wallTubes(f: Forge, glass: Glass) {
       const l = Math.hypot(p[0], p[2]);
       return [p[0] * (1 - d / l), p[1] + y, p[2] * (1 - d / l)];
     };
-    pts.push([Math.cos(a) * 112, POOL.y - 6, Math.sin(a) * 112]);
-    pts.push([Math.cos(a) * 128, POOL.y + 26, Math.sin(a) * 128]);
+    pts.push([Math.cos(a) * POOL.r * 0.88, POOL.y - 6, Math.sin(a) * POOL.r * 0.88]);
+    pts.push([Math.cos(a) * POOL.r * 0.98, POOL.y + 26, Math.sin(a) * POOL.r * 0.98]);
     for (let q = Math.ceil(MINE.turns + n) - 1; q > n; q--) {
       const at = (v: number) => mineAt(a, Math.max(v, n + 0.002)).p;
       pts.push(out(at(q + 0.3), 9, 13), out(at(q + 0.04), 11, 13));
@@ -913,8 +925,8 @@ export function deepMine(): DeepMineView {
     plumes(
       (
         [
-          [2.36, 790],
-          [5.35, 700],
+          [2.36, 862],
+          [5.35, 795],
         ] as const
       ).map(([a, r]) => ({
         at: V(Math.cos(a) * r, 40, Math.sin(a) * r),

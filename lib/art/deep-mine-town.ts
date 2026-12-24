@@ -73,25 +73,25 @@ export const ROAD_DOMES: [number, number, number][] = [
   [3.75, 2, 18],
 ];
 /** The quarter on the rim: one golden dome, then the others (angle, how far out, radius, kind). */
-export const GOLDEN = { a: 2.42, out: 700, r: 66 };
+export const GOLDEN = { a: 2.42, out: 800, r: 66 };
 export const RIM_DOMES: [number, number, number, number][] = [
-  [2.24, 668, 34, 0],
-  [2.6, 690, 30, 1],
-  [2.36, 790, 38, 0],
-  [2.1, 730, 26, 1],
-  [5.35, 660, 34, 2],
-  [3.7, 690, 30, 0],
-  [4.35, 670, 26, 1],
+  [2.24, 771, 34, 0],
+  [2.6, 788, 30, 1],
+  [2.36, 862, 38, 0],
+  [2.1, 818, 26, 1],
+  [5.35, 765, 34, 2],
+  [3.7, 788, 30, 0],
+  [4.35, 772, 26, 1],
 ];
 /** Glass tanks on the rim: angle, how far out, radius, height. */
 export const RIM_TANKS: [number, number, number, number][] = [
-  [1.98, 664, 20, 92],
-  [1.9, 672, 16, 70],
-  [2.0, 712, 16, 66],
-  [3.42, 668, 20, 84],
-  [3.5, 690, 15, 62],
-  [5.62, 660, 18, 80],
-  [5.72, 676, 14, 56],
+  [1.98, 768, 20, 92],
+  [1.9, 774, 16, 70],
+  [2.0, 804, 16, 66],
+  [3.42, 771, 20, 84],
+  [3.5, 788, 15, 62],
+  [5.62, 765, 18, 80],
+  [5.72, 777, 14, 56],
 ];
 /** The beam pumps on the road: angle, turn. */
 export const PUMPS: [number, number][] = [

@@ -110,7 +110,7 @@ describe('what you bump into there', () => {
             : [(s.min[0] + s.max[0]) / 2, s.min[1], (s.min[2] + s.max[2]) / 2];
       const gap = Math.hypot(p[0] - MINE.x, p[2] - MINE.z);
       // The crater's own crystals may grow on the sandy edge; nothing stands nearer the pit.
-      expect(gap, s.tag).toBeGreaterThan(MINE.out - (s.tag === 'crystal' ? 100 : 0));
+      expect(gap, s.tag).toBeGreaterThan(MINE.out - (s.tag === 'crystal' ? 130 : 0));
       expect(hit(p[0], p[1], p[2], 10), s.tag).toEqual([]);
     }
   });
