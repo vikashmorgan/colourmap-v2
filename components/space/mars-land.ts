@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cityFeet, levelAt, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
+import { OASIS } from '@/lib/art/mars-oasis';
 import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
@@ -39,7 +40,9 @@ export function desert(): THREE.Mesh {
     const dune = Math.abs(Math.sin(x * 0.004 + Math.sin(z * 0.002) * 1.5));
     const swell = 0.5 + 0.5 * Math.sin(x * 0.0011 - z * 0.0017);
     const h = -(dune * 22 + swell * 34) * (1 - levelAt(x, z, feet));
-    p.setXYZ(i, x, Math.min(0, h), z);
+    // Under the oasis's own ground it drops away, so the two never fight.
+    const under = Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r - 170 ? -16 : 0;
+    p.setXYZ(i, x, Math.min(0, h) + under, z);
   }
   geo.computeVertexNormals();
   const map = new THREE.DataTexture(marsGroundMap(), MARS_MAP.w, MARS_MAP.h, THREE.RGBAFormat);
@@ -165,7 +168,11 @@ export function mesas(): THREE.Mesh {
     if (Math.cos(a) > 0.86) continue;
     const d = 3900 + r() * 2300;
     const w = 170 + r() * 330;
-    const g = butte(w, 170 + r() * 420, i * 1.7);
+    const high = 170 + r() * 420;
+    // None stands in the oasis.
+    const gap = Math.hypot(Math.cos(a) * d - OASIS.x, Math.sin(a) * d - OASIS.z);
+    if (gap < OASIS.r + w * 2) continue;
+    const g = butte(w, high, i * 1.7);
     g.translate(Math.cos(a) * d, -30, Math.sin(a) * d);
     parts.push(g);
   }

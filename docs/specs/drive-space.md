@@ -895,6 +895,26 @@ ones are still there, they're not as good"; "an area of domes on one side of thi
   - Domes, towers and masts stand on top, against the sky.
 - Rock, domes, smelter, bridges and what stands on top are solid.
 
+## Mars: the golden oasis (built 2026-12-24)
+
+Asked 2026-12-24: "a zone where there's an oasis and palm trees … golden domes and the water is like
+turquoise and deep, like a blue hole … from deep blue to like super light tropical blue"; and "add
+these zones to the map so they kind of create a larger map".
+
+- **Where.** In the empty desert past the dome city (x 2400, z 2400, 800 m across each way from its
+  middle), so there is a reason to fly out there. The base says a line on the radio as you arrive.
+- **The water.** Almost clear at the sand, then light tropical turquoise over a pale shelf, then blue,
+  and in the middle a **blue hole** 300 m wide with ledged walls going down into deep blue. You see
+  down into it: it sinks as you fly over. Weed and coral on the shelf, sunlight playing on the sand,
+  thin foam at the shore, and the domes and the sky mirrored in it. You skim it as you skim the sand.
+- **Golden domes**, in the stations' own worn metal but gold: one great ribbed dome with a round door
+  over the water, a cluster, a tower, and one each of the eye, the stacked and the split dome round the
+  shore, and one on an islet. Four round houses stand on legs over the shallows, joined by a pier.
+- **Palms**: groves leaning over the water, thinner up the sand, moving in the wind and more in a
+  storm, with grass and tufts at their feet. You can fly through them and the pier; domes are solid.
+- The pale sand fades into Mars's red, with the same red stone at the waterline.
+- From far off the palms are drawn plainer.
+
 ## Round 23: the rays, the lock and the Shockwave (built 2026-12-24)
 
 Asked 2026-12-24: "right now I just have 3 attacks, and the missiles in the middle is not cool … I
