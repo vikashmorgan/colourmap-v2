@@ -10,13 +10,13 @@ describe('the copper cliff city', () => {
     if (o instanceof THREE.Mesh) meshes.push(o);
   });
 
-  it('is a handful of pieces: copper, light, glass, two walls of rock and the halos', () => {
-    expect(meshes.length).toBeLessThanOrEqual(7);
+  it('is a handful of pieces: copper, light, glass, two walls of rock and the halos, and a far copy of the copper', () => {
+    expect(meshes.length).toBeLessThanOrEqual(11);
     expect(meshes.filter((m) => m.userData.rock)).toHaveLength(2);
     expect(meshes.some((m) => m.userData.light)).toBe(true);
     expect(meshes.some((m) => m.userData.halos > 20)).toBe(true);
     const corners = meshes.reduce((n, m) => n + (m.geometry.index?.count ?? 0), 0);
-    expect(corners / 3).toBeLessThan(320000);
+    expect(corners / 3).toBeLessThan(350000);
   });
 
   it('leaves the canyon open between the walls, glowing on both sides', () => {

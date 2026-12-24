@@ -22,7 +22,7 @@ export interface SpaceDesign {
   carrier: 'ring' | 'orbit' | 'wing' | 'ark' | 'halo' | 'classic';
   flagship: 'skull' | 'classic';
   /** Both motherships' hull finish. */
-  motherships: 'steel' | 'blackened' | 'rusted';
+  motherships: 'copper' | 'bronze' | 'rusted';
   station: 'ring' | 'twin' | 'spindle';
   portal: 'ring' | 'hex' | 'twin';
   planet: 'jupiter' | 'saturn' | 'none';
@@ -89,8 +89,8 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     id: 'motherships',
     name: 'Hull finish',
     options: [
-      { id: 'steel', name: 'Steel' },
-      { id: 'blackened', name: 'Blackened' },
+      { id: 'copper', name: 'Copper' },
+      { id: 'bronze', name: 'Dark bronze' },
       { id: 'rusted', name: 'Rusted' },
     ],
   },
@@ -160,7 +160,7 @@ export const DEFAULT_SPACE_DESIGN: SpaceDesign = {
   pirates: 'mixed',
   carrier: 'ring',
   flagship: 'skull',
-  motherships: 'steel',
+  motherships: 'copper',
   station: 'ring',
   portal: 'ring',
   planet: 'jupiter',

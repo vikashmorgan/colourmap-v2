@@ -254,7 +254,7 @@ device (`drive.space.design`).
 | Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
 | Your carrier | Wing carrier, Ark, Classic | your carrier from its flank |
 | Pirate mothership | Skull dreadnought, Classic | the pirate mothership from afar |
-| Hull finish | Steel, Blackened, Rusted (both motherships' finish) | the pirate mothership |
+| Hull finish | Copper, Dark bronze, Rusted (both motherships' finish; round 24) | the pirate mothership |
 | Space station | Ring, Twin rings, Spindle (stacked drums with dark solar wings) | swaying round its face |
 | Portal | Ring, Hexagon, Twin ring (a second ring turning through it) | swaying round its face |
 | Planet | Jupiter, Saturn (with rings), None | the whole scene from behind your carrier |
@@ -520,10 +520,8 @@ neons", and "don't make that too yellowy yellow … more reddish yellow, orangey
   fly into one and you bump; above and below it is open.
 - Neon dashes run down the middle of every street between the city blocks, wherever no tower
   stands.
-- South of the works stands a red rock outcrop the city has built into: a jagged crag and two lower
-  shoulders, three rows of glass fronts with neon edges and ledges on its south face (toward where
-  the fight starts), and a saucer on a mast on top with a lit rim and a red lamp. The rock and the
-  saucer are solid.
+- South of the works stands a crag the city has built into. Rebuilt in round 24 ("the rock house"
+  below).
 
 ## Mars: the cliff city, the crater city and the mesa towns (built 2026-12-22)
 
@@ -534,18 +532,12 @@ in `components/space/mars-towns.ts`.
 
 - **The cliff city**, south-west of the fight: a long wall of red rock about 500 high. Rebuilt in
   round 23 ("the copper cliff city" below).
-- **The crater city**, north-west: a ragged rim of rock blocks with one tunnel through it (a metal
-  ring with neon rings inside) facing the fight. Inside, three terraces step down, each edged with
-  a neon line and ringed with lit towers; the way from the tunnel to the middle is left open. A
-  tall spire banded in neon stands at the centre in a small glass dome.
-- **The mesa towns**, south-east: three flat-topped mesas, each with a paved top, a small town of
-  lit towers and a glass dome, and homes with glass fronts cut into its sides. Bridges with neon
-  rails swing between the first mesa and the other two.
+- **The crater city**, north-west, and **the mesa towns**, south-east. Rebuilt in round 24 ("the
+  rest of Mars in copper and rock" below).
 - Neon is the gates' warm orange, never yellow; lamps on tower tips and spires blink red.
 - The rock, the towers, the saucers, the spire and its dome are solid: fly into them and you bump,
   like the old city. Nothing starts inside them, and the sand is levelled under them.
-- All of the glass in the crater city and the mesa towns is drawn as one piece, and everything that stands still is
-  merged, to keep the draw count low on a phone.
+- Everything that stands still is merged, to keep the draw count low on a phone.
 
 ## Mars: the great gates (built 2026-12-22)
 
@@ -553,9 +545,7 @@ Asked 2026-12-22: "big arcs or huge like gates … made of stone, and the metall
 can pass through", and "the use of neons … the use of textures, of metals, of glasses and rocks".
 
 - Three great gates stand in the open desert west of the dish fields, in a row you can thread at
-  speed: a **stone** gate (a ring of rough-cut rock blocks on a heap of rock), a **forged** gate
-  (the stone ring holding a ring of dark metal, clamped by ribs) and a **steel** gate (plated steel
-  with clamps, on a steel pylon).
+  speed: a **stone** gate, a **forged** gate and a **steel** gate. Their look is round 24's.
 - Each carries warm orange neon on both faces of its opening, which chases round like a hoop's and
   flares when you fly through.
 - Flying through the opening counts as a hoop: +10 hull and a burst of speed, with the note
@@ -620,6 +610,7 @@ mothership, one of the ways it could look like"), a ringed-orbit logo ("the logo
 like inside of their ships, but made of neon light"), and a dark crescent ship whose engine glows as
 a red-orange half ring ("I want that kind of red light inside the mothership").
 
+- (Round 24 repainted every big ship in copper: where this says white, read pale copper.)
 - **The Ring-drive carrier** is a new design for your carrier, and the default; the Orbit ship,
   Wing (the one he liked of the old ones), Ark, Halo and Classic stay in the design space. White decks are stacked with dark floors between them,
   full of small lit windows. Slim fingers of deck run out past the prow, and great white swoops rise
@@ -920,6 +911,47 @@ all the ships around … you have to get close to them".
   fighters within 110 m are destroyed and the others in reach are shocked. Alien drones in reach fall
   too. It cannot be wasted on empty space, and its own kills do not fill the next one. It does not
   hurt motherships, guns or towers.
+
+## Round 24: the rest of Mars in copper and rock, and copper motherships (built 2026-12-24)
+
+Asked 2026-12-24, of the weaker Mars buildings: "you can improve all of that … develop that now with
+those kinds of architectures and textures"; "improve … where there's a mixture of rocks … and
+buildings"; of the glowing rock, "a pulse … through the land", and factories that harness it "through
+webs of tubes, tunnels, cables"; four pictures of sulfur lakes, "always working in harmony" with the
+red, "in other areas, not just one"; "how can the motherships on Mars have that kind of
+architecture"; and "all the other like motherships around … in those tones of color and not like flat
+gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
+
+- **The pulse.** The ore in the rock beats: a front of heat climbs the veins and fades behind itself.
+  Glass conduits held in copper rings carry the same beat along them, from the ore to the buildings.
+  One clock drives them all, in space and over Mars.
+- **The great gates.** Rock gates are **one arch of rock, all one piece**, with beds running round it
+  and a foot that spreads into the sand ("don't make like pieces of rocks added together, but make
+  one coherent arc of rock"). The stone gate wears two copper collars; the forged gate has a copper
+  crown set into rock legs; the steel gate is a plated copper ring. Names, neon and rules stay.
+- **The rock house.** The crag is layered rock with one great round window, round copper rooms sunk in
+  its face, a split dome at its foot and an eye dome and masts on top.
+- **Round windows** hold only warm light, brighter in the middle, with dust settled round the edge and
+  thicker at the foot. No bars or target in them (his ask).
+- **Sulfur lakes** lie in five zones: under the cliffs, in the crater, by the dome city, by the rock
+  house and among the mesas. Green and lime water, pale crusts between the pools, yellow to orange
+  ground that fades into the red sand, beige salt mounds and orange split rocks. The sand lies level
+  under them.
+- **Two landed motherships** replace the old grey hulls: worn copper hulls half sunk in the sand, a
+  town of domes on their backs, aground on glowing rock. A trench runs down the back to fly along,
+  and a ring engine stands at the stern to fly through. The one by the gates lies in their row.
+- **The crater city.** The rim is one ring of layered rock, cut open on ore at its tunnel, with homes
+  in its inner face and domes on top. Domes and towers stand round the sulfur lake; a tower stands on
+  a rock in the middle of it, with a lit bridge out to it. The way in from the tunnel is open.
+- **The mesa towns.** Three drums of layered rock, a dome town on each, homes round their upper half,
+  the pulse running up an open seam, and lit bridges from the first to the other two.
+- **Copper motherships.** Every big ship in the sky wears the domes' plates, stains and settled sand:
+  yours pale copper, the pirates' darker rusty copper, the Orbit ship deep bronze. No grey, no white
+  paint; the skull and the Rebel emblem stay cream. So do the pirates' guns and towers, the portals,
+  hoops, satellites and the old station. The finishes are Copper (default), Dark bronze and Rusted.
+- **Light on a phone.** Each town and landed ship has a second, coarse copy of its copper that stands
+  in from about 900 m past its edge, without the portholes, ribs and cables too small to see.
+- Rock, domes, towers, hulls and ring engines are solid; trenches, tunnels and openings are clear.
 
 ## Still to come (round 5 plan)
 

@@ -21,8 +21,18 @@ export interface Slab {
   z1: number;
   high: number;
   seed: number;
-  /** Which end (z0 or z1) is cut open on ore, if any. */
-  ore?: 'z0' | 'z1';
+  /** Which end (z0, z1 or both) is cut open on ore, if any. */
+  ore?: 'z0' | 'z1' | 'both';
+  /** How round its corners are (m): half its width makes a drum. */
+  round?: number;
+  /** How much wider it is at the foot than at the top (0: straight up). */
+  flare?: number;
+  /** Bent round a circle: the face (x1) stands `bend` from the middle, z runs round it. */
+  bend?: number;
+  /** How far apart the points of its back stand (m); the back is seldom seen. */
+  back?: number;
+  /** A band up the face cut open on ore, by how far round it is (0..1) and how wide. */
+  seam?: [number, number];
 }
 
 interface Bed {
@@ -71,6 +81,14 @@ function steps(a: number, b: number, gap: number): number[] {
   return Array.from({ length: n + 1 }, (_, i) => a + e + ((b - a - 2 * e) * i) / n);
 }
 
+/** Wraps a point of a straight slab round the circle its face stands on. */
+function bent(s: Slab, radius: number, p: number[], i: number) {
+  const far = radius + p[i] - s.x1;
+  const a = p[i + 2] / radius;
+  p[i] = Math.cos(a) * far;
+  p[i + 2] = Math.sin(a) * far;
+}
+
 /** One slab of cliff standing on y = 0, its light worked out. */
 export function cliffSlab(
   s: Slab,
@@ -81,7 +99,7 @@ export function cliffSlab(
 ): THREE.BufferGeometry {
   const [w, l] = [s.x1 - s.x0, s.z1 - s.z0];
   // The footprint's corners are round, so the rock turns them and never folds.
-  const R = Math.min(34, w / 3);
+  const R = s.round ?? Math.min(34, w / 3);
   const turn = (Math.PI / 2) * R;
   const [ws, ls] = [w - 2 * R, l - 2 * R];
   const long = 2 * (ws + ls) + 4 * turn;
@@ -113,7 +131,7 @@ export function cliffSlab(
   };
   const cols = walls.flatMap((b, i) => {
     const back = b.u0 > 2 * ws + ls + 3 * turn;
-    return steps(b.u0, b.u1, back ? 60 : 12).map((u, k, all) => ({
+    return steps(b.u0, b.u1, back ? (s.back ?? 60) : 12).map((u, k, all) => ({
       u,
       b,
       i,
@@ -151,7 +169,11 @@ export function cliffSlab(
       const [x, z, nx, nz] = foot(u);
       const up = y / s.high;
       // How squarely this place looks into the canyon.
-      const cut = s.ore ? Math.max(0, s.ore === 'z0' ? -nz : nz) : 0;
+      const cut = !s.ore
+        ? 0
+        : s.ore === 'both'
+          ? Math.abs(nz)
+          : Math.max(0, s.ore === 'z0' ? -nz : nz);
       const inOut =
         b.out * (0.4 + up * 0.8) +
         worn(i, j) +
@@ -164,7 +186,9 @@ export function cliffSlab(
         (crack ? 13 : 0) -
         (lip ? 2 : 0) +
         5 * Math.sin(u * 0.16 + y * 0.07) * Math.sin(y * 0.13 - u * 0.05) +
-        (r() - 0.5) * 5;
+        (r() - 0.5) * 5 +
+        // A wide foot, its slope steepening toward the top.
+        (s.flare ?? 0) * (1 - up) ** 1.7;
       // The sand: a slope against the foot, higher in some bays than in others.
       const pile = 30 + 22 * Math.sin(u * 0.013 + s.seed) + 12 * Math.sin(u * 0.041);
       const sand = y < pile && nx > -0.5 ? (pile - y) * 1.5 - 14 : -999;
@@ -175,10 +199,14 @@ export function cliffSlab(
       near.push(
         sand > inOut ? 1 : (crack ? 0.22 : 1) * (worn(i, j) < -6 ? 0.5 : 1) * (lip ? 0.76 : 1),
       );
-      const deep = s.ore
-        ? Math.max(cut, nx > 0 ? 0.85 * (1 - Math.abs(z - s[s.ore]) / 150) : 0)
+      const [e0, e1] = [Math.abs(z - s.z0), Math.abs(z - s.z1)];
+      const end = s.ore === 'both' ? Math.min(e0, e1) : s.ore === 'z0' ? e0 : e1;
+      const deep = s.ore ? Math.max(cut, nx > 0 ? 0.85 * (1 - end / 150) : 0) : 0;
+      const seam = s.seam
+        ? Math.max(0, 1 - Math.abs(u / long - s.seam[0] - 0.02 * Math.sin(y * 0.03)) / s.seam[1])
         : 0;
-      ore.push(sand > inOut ? 0 : Math.max(0, deep) * Math.min(1, Math.max(0, (y - 24) / 40)));
+      const open = Math.max(deep, Math.min(1, seam * 1.6));
+      ore.push(sand > inOut ? 0 : Math.max(0, open) * Math.min(1, Math.max(0, (y - 24) / 40)));
     }
   // The top: the rim, then in to a line down the middle, so the cap is closed.
   const n = cols.length;
@@ -201,6 +229,7 @@ export function cliffSlab(
       const [a, b] = [j * n + c, j * n + ((c + 1) % n)];
       index.push(a, a + n, b, b, a + n, b + n);
     }
+  if (s.bend !== undefined) for (let i = 0; i < pos.length; i += 3) bent(s, s.bend, pos, i);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(index);
@@ -227,7 +256,16 @@ export function cliffSlab(
     }
     rock.rotateY(a);
     rock.rotateX((b - 4.5) * 0.12);
-    rock.translate(s.x1 + out, size * 0.3, s.z0 + r() * l);
+    const along = r();
+    const spot = [s.x1 + (s.flare ?? 0) + out, size * 0.3, s.z0 + along * l];
+    if (s.bend !== undefined) bent(s, s.bend, spot, 0);
+    else if (s.round) {
+      // Round a drum, they lie all the way round.
+      const far = w / 2 + (s.flare ?? 0) + out;
+      spot[0] = mid[0] + Math.cos(along * Math.PI * 2) * far;
+      spot[2] = mid[1] + Math.sin(along * Math.PI * 2) * (far + (l - w) / 2);
+    }
+    rock.translate(spot[0], spot[1], spot[2]);
     rock.computeVertexNormals();
     rock.deleteAttribute('uv');
     bakeLight(rock, sun, [], []);

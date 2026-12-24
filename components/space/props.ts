@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { glowSprite, glowTexture } from '@/components/drive/vehicles';
 import { AMBER } from '@/components/space/amber';
 import { HOOP_RADIUS, HULL_HALF, MINE_RADIUS, rng, type Side } from '@/lib/art/space';
+import type { SpaceDesign } from '@/lib/art/space-design';
+import { HULL, hullSkin } from './hull-skin';
 
 /** The sky's colour: a warm near-black, never pure black. */
 export const SKY = '#0b0907';
@@ -109,7 +111,7 @@ export function farSun(): THREE.Group {
 /** A small satellite: a box with two dark solar panels, a dish and one slow red blink. */
 export function satellite(): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0x8a8070, metalness: 0.8, roughness: 0.4 });
+  const metal = hullSkin(HULL.sand, { plate: 1.6 });
   const panel = new THREE.MeshStandardMaterial({
     color: 0x1c1a20,
     metalness: 0.5,
@@ -168,12 +170,8 @@ function wheel(g: THREE.Group, metal: THREE.Material, win: THREE.Material, R: nu
  */
 export function station(kind: 'ring' | 'twin' | 'spindle' = 'ring'): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({
-    color: 0x7a7268,
-    metalness: 0.75,
-    roughness: 0.45,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2622, metalness: 0.6, roughness: 0.6 });
+  const metal = hullSkin(HULL.copper, { plate: 8 });
+  const dark = hullSkin(HULL.umber, { plate: 6 });
   const win = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ffb870').multiplyScalar(1.4),
     toneMapped: false,
@@ -251,28 +249,22 @@ function mirrored(half: [number, number][]): [number, number][] {
  * prow like two claws, rust-streaked plates and orange engines.
  */
 /** The motherships' hull finishes (the design space's Motherships). */
-export const FINISHES: Record<'steel' | 'blackened' | 'rusted', { ember: number; raider: number }> =
-  {
-    steel: { ember: 0x6e6a64, raider: 0x5a5860 },
-    blackened: { ember: 0x34322f, raider: 0x2a282b },
-    rusted: { ember: 0x6a4a36, raider: 0x5a3626 },
-  };
+export const FINISHES: Record<SpaceDesign['motherships'], { ember: number; raider: number }> = {
+  copper: { ember: HULL.copper, raider: HULL.rust },
+  bronze: { ember: HULL.rust, raider: HULL.bronze },
+  rusted: { ember: 0x9a5532, raider: 0x6e3520 },
+};
 
 export function mothership(
   side: Side,
   env: THREE.Texture | null,
-  finish: keyof typeof FINISHES = 'steel',
+  finish: keyof typeof FINISHES = 'copper',
 ): THREE.Group {
   const g = new THREE.Group();
   const ember = side === 'ember';
-  const hull = new THREE.MeshStandardMaterial({
-    color: FINISHES[finish][side],
-    metalness: ember ? 0.85 : 0.7,
-    roughness: ember ? 0.42 : 0.6,
-    envMap: env,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1e1c1c, metalness: 0.6, roughness: 0.6 });
-  const rust = new THREE.MeshStandardMaterial({ color: 0x5c3420, metalness: 0.3, roughness: 0.85 });
+  const hull = hullSkin(FINISHES[finish][side], { env });
+  const dark = hullSkin(HULL.umber, { env, plate: 10, glow: 0.02 });
+  const rust = hullSkin(HULL.rust, { env, plate: 9 });
   const glow = ember ? '#ff5a2a' : '#ffa040';
   const H = HULL_HALF;
   const put = (m: THREE.Mesh, y: number) => {
@@ -626,12 +618,8 @@ export function planet(kind: 'jupiter' | 'saturn' | 'none' = 'jupiter'): THREE.G
  */
 export function portal(kind: 'ring' | 'hex' | 'twin' = 'ring'): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({
-    color: 0x6a645c,
-    metalness: 0.85,
-    roughness: 0.4,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x24201e, metalness: 0.6, roughness: 0.6 });
+  const metal = hullSkin(HULL.copper, { plate: 7 });
+  const dark = hullSkin(HULL.umber, { plate: 6 });
   const R = 70;
   // The Hexagon is the same ring with six straight sides.
   const sides = kind === 'hex' ? 6 : 72;
@@ -722,11 +710,7 @@ export const HOOP_FUNNEL = 3;
  */
 export function hoop(r = HOOP_RADIUS): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({
-    color: 0x3a3430,
-    metalness: 0.9,
-    roughness: 0.3,
-  });
+  const metal = hullSkin(HULL.rust, { plate: 2 });
   g.add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.1, 10, 64), metal));
   const amber = (k = 1.6) =>
     new THREE.MeshBasicMaterial({

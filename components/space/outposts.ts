@@ -18,7 +18,16 @@ import {
   SPLIT,
   TOWN,
 } from '@/lib/art/space-outposts';
-import { copperSkin, Forge, halos, type RockLook, rockBody, rockFace, rockSkin } from './copper';
+import {
+  copperSkin,
+  Forge,
+  halos,
+  PULSE,
+  type RockLook,
+  rockBody,
+  rockFace,
+  rockSkin,
+} from './copper';
 import {
   antennaMast,
   bandDome,
@@ -987,6 +996,7 @@ export function outposts(): OutpostsView {
     },
     update(t) {
       time.value = t;
+      PULSE.value = t;
       for (const s of up.values()) s.turn(t);
     },
   };

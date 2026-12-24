@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cityFeet, levelAt, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
+import { SULFUR } from '@/lib/art/mars-sulfur';
 import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
@@ -31,6 +32,8 @@ export function desert(): THREE.Mesh {
   const p = geo.attributes.position;
   const feet = cityFeet();
   for (const s of marsDishSpots()) feet.push([s[0], s[2], 10]);
+  // The sulfur fields lie level, so their edges meet the sand.
+  for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
   const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
   for (let i = 0; i < p.count; i++) {
     // The middle of the grid sits between the dish fields and the city.
@@ -206,6 +209,7 @@ export function boulders(): THREE.InstancedMesh {
   geo.computeVertexNormals();
   const mesh = new THREE.InstancedMesh(geo, strata(), n);
   const feet = cityFeet();
+  for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
   const r = chance(23);
   const o = new THREE.Object3D();
   let made = 0;

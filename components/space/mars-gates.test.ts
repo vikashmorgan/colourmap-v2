@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MARS_GATES } from '@/lib/art/mars-city';
-import { GATE_NEON, marsArchGate } from './mars-gates';
+import { GATE_NEON } from './amber';
+import { marsArchGate, rockRing } from './mars-gates';
 import { HOOP_SEGMENTS, spinHoop } from './props';
 
 const neonOf = (g: THREE.Group) =>
@@ -23,7 +24,6 @@ describe('the great gates on Mars', () => {
       expect(colour.r).toBeGreaterThan(colour.g);
       expect(colour.g).toBeGreaterThan(colour.b);
       expect(new THREE.Color(GATE_NEON).r).toBeGreaterThan(new THREE.Color(GATE_NEON).b);
-      // Solid pieces too: rock for stone and forged, steel for forged and metal.
       expect(g.children.filter((c) => c.userData.segment === undefined).length).toBeGreaterThan(1);
     }
   });
@@ -32,7 +32,7 @@ describe('the great gates on Mars', () => {
     for (const plan of MARS_GATES) {
       const g = marsArchGate(plan);
       for (const c of g.children) {
-        if (c.userData.segment !== undefined || c.userData.glow) continue;
+        if (c.userData.segment !== undefined || c.userData.glow || c.userData.halos) continue;
         const mesh = c as THREE.Mesh;
         const pos = mesh.geometry.attributes.position;
         let inside = 0;
@@ -44,6 +44,30 @@ describe('the great gates on Mars', () => {
         expect(inside).toBe(0);
       }
     }
+  });
+
+  it('makes the stone gate one arch: no crack across it, its foot wide in the sand', () => {
+    const plan = MARS_GATES[0];
+    const { geo } = rockRing(plan, 5);
+    const p = geo.attributes.position;
+    const around = 30;
+    const rings = p.count / around;
+    // How thick the arch is, ring by ring: it swells slowly and never steps.
+    const wide = Array.from({ length: rings }, (_, i) => {
+      const far = Array.from({ length: around }, (_, j) =>
+        Math.hypot(p.getX(i * around + j), p.getY(i * around + j)),
+      );
+      return Math.max(...far) - Math.min(...far);
+    });
+    for (let i = 0; i < rings; i++)
+      if (p.getY(i * around) > 0)
+        expect(Math.abs(wide[i] - wide[(i + 1) % rings])).toBeLessThan(plan.thick * 0.2);
+    const spread = (test: (y: number) => boolean) => {
+      let z = 0;
+      for (let i = 0; i < p.count; i++) if (test(p.getY(i))) z = Math.max(z, Math.abs(p.getZ(i)));
+      return z;
+    };
+    expect(spread((y) => y < -plan.r)).toBeGreaterThan(spread((y) => y > 0) * 1.5);
   });
 
   it('flares and chases like a hoop when you fly through', () => {

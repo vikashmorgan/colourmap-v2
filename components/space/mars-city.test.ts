@@ -9,8 +9,8 @@ import {
   MARS_SKYWAYS,
   MARS_TOWERS,
 } from '@/lib/art/mars-city';
+import { GATE_NEON } from './amber';
 import { marsCity } from './mars-city';
-import { GATE_NEON } from './mars-gates';
 
 describe('the Mars city view', () => {
   it('draws every hall, cooler, tower, dome and bubble of the plan on the floor', () => {
