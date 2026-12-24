@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { MINE, POOL } from '@/lib/art/deep-mine';
+import { BREATH_GLSL, BREATH_SPEED } from '@/lib/art/mars-breath';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
 import { PULSE } from './copper';
@@ -74,15 +75,16 @@ export const PIT_GLSL = `
     vec2 q = p.xz - PIT;
     return dot(q, q) > ${num((MINE.r * 1.12) ** 2)} ? 1.0 : mix(0.3, 1.0, exp(min(below(p), 0.0) / 210.0));
   }
-  // The pulse leaves the pool every few seconds and climbs: 1 as it passes, dying away behind.
-  float climb(float far){ float u = fract(uPulseM * 0.16 - far / 1100.0); return exp(-u * 4.5) + smoothstep(0.95, 1.0, u); }
+  // The planet's breath leaves the pool and goes out through the rock, one band behind another.
+  ${BREATH_GLSL}
+  float climb(float far){ return marsBreath(uPulseM, far / ${num(BREATH_SPEED)}); }
   vec3 poolLight(vec3 p, vec3 n){
     vec3 to = vec3(PIT.x, ${num(MARS_GROUND + POOL.y)}, PIT.y) - p;
     float l = length(to);
     if (l > 900.0 || below(p) > 60.0) return vec3(0.0);
     float face = 0.3 + 0.7 * max(dot(n, to / l), 0.0);
     float k = ${num((POOL.r * 1.05) ** 2)} / (l * l + ${num((POOL.r * 0.75) ** 2)});
-    return mix(uBody, uHot, 0.35) * k * face * (0.75 + 0.7 * climb(l)) * smoothstep(60.0, -40.0, below(p));
+    return mix(uBody, uHot, 0.35) * k * face * (0.55 + 0.95 * marsBreath(uPulseM, 0.0) + 0.35 * climb(l)) * smoothstep(60.0, -40.0, below(p));
   }
 `;
 /** To the screen, with the colour kept full (these are drawn without the scene's own tone curve). */
@@ -227,10 +229,23 @@ export function mineGround(): THREE.MeshStandardMaterial {
       float vein = (smoothstep(0.0085 + 0.004 * px, 0.0005, v1) + 0.4 * smoothstep(0.005 + 0.003 * px, 0.0, v2) * smoothstep(0.07, 0.01, v1)) * smoothstep(0.36, 0.56, cNoise(p * 0.011 + 31.0));
       float hug = smoothstep(0.055, 0.0, v1);
       float beat = climb(length(p - vec3(PIT.x, ${num(MARS_GROUND + POOL.y)}, PIT.y)) + 160.0 * (mid - 0.5));
+      // Softer in some parts than in others, and stronger the deeper it goes.
+      beat *= mix(0.45, 1.15, smoothstep(0.3, 0.65, airNoise(p.xz * 0.004 + 3.0))) * mix(0.7, 1.25, deep);
       // (None on the terraces: there the liquid lies in the open.)
       rich *= mix(1.0, openland, step(0.0, y));
       rich *= (1.0 - 0.9 * blown) * (1.0 - vA.y);
       gGlow = rich * (mix(uBody, uHot, 0.15 + 0.45 * beat) * vein * (0.6 + 1.3 * beat) + uBody * hug * hug * (0.03 + 0.22 * beat));
+      // Whole beds of ore light up as it goes by, layer under layer, all the way down.
+      float seam = smoothstep(0.60, 0.78, broad * 0.6 + thin * 0.4) * (1.0 - openland) * (1.0 - vA.y) * (1.0 - 0.8 * blown) * step(y, 0.0);
+      gGlow += mix(uBody, uHot, 0.4 * beat) * seam * beat * beat * mix(0.10, 0.62, smoothstep(0.05, 0.7, deep));
+      // Out on the open ground it shows in the gaps between the plates, further and further off.
+      float gapGlow = smoothstep(0.11, 0.01, gap + 0.05 * (fine - 0.5)) * smoothstep(0.35, 0.8, ore) * openland * step(vA.z, 0.01);
+      gGlow += mix(uBody, uHot, 0.5 * beat) * gapGlow * (0.05 + 0.75 * beat) * (0.4 + 0.6 * smoothstep(0.0, 0.7, vB.x));
+      // And one crack burns all the way round the rim.
+      float ringD = abs(vB.x - ${(1 - 30 / 230).toFixed(3)} + 0.03 * (mid - 0.5) + 0.018 * (fine - 0.5));
+      float ringOn = openland * step(0.01, vB.x) * smoothstep(0.35, 0.6, ore);
+      gGlow += ringOn * (mix(uBody, uHot, 0.55 + 0.45 * beat) * smoothstep(0.016, 0.004, ringD) * (0.7 + 0.9 * beat) + uBody * exp(-ringD * 26.0) * (0.10 + 0.32 * beat));
+      diffuseColor.rgb *= 1.0 - 0.6 * ringOn * smoothstep(0.04, 0.012, ringD);
       // The foot of the pit is warm all through, hottest along its beds of ore.
       gGlow += uBody * smoothstep(0.55, 1.0, deep) * (0.05 + 0.16 * smoothstep(0.45, 0.75, v)) * (1.0 - openland) * step(y, 0.0);
       gHigh = (mid * 5.0 + fine * mix(0.5, 1.5, step(y, 0.0)) + 0.12 * grit * near + 1.5 * plate * openland) * (1.0 - 0.85 * gSand);
@@ -287,7 +302,7 @@ export function poolSkin(): THREE.ShaderMaterial {
     fragmentShader: `varying vec3 vP; varying vec2 vR; ${PULSE_M}${AIR_GLSL} ${PIT_GLSL}${LIQUID_GLSL}${SHOWN_GLSL}
       void main(){
         float r = length(vR) / ${num(POOL.r)};
-        float beat = exp(-fract(uPulseM * 0.16 - r * 0.12) * 4.5);
+        float beat = marsBreath(uPulseM, r * 1.6);
         vec3 n; float swirl = airNoise(vec2(r * 7.0 - uAirT * 0.25, atan(vR.y, vR.x) * 1.27 + r * 3.0 + uAirT * 0.12));
         vec3 c = liquid(vR * 0.8 + 6.0 * swirl, normalize(cameraPosition - vP), 1.15 - 0.75 * r + 0.35 * (swirl - 0.5), 1.0, beat, uCrust, n);
         c *= 1.1 + 0.7 * beat;
@@ -373,6 +388,100 @@ export function glowSkin(): THREE.ShaderMaterial {
       }`,
     transparent: true,
     blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false,
+  });
+}
+
+/** Light standing in the dusty air: a hollow cone, brightest at its foot. */
+export function shaftSkin(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...AIR, ...pit },
+    vertexShader: `attribute vec2 aRay; varying vec2 vU; varying vec3 vP; varying vec3 vN; varying vec2 vRay;
+      void main(){ vU = uv; vRay = aRay; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    // aRay.x: 0 the light over the lake, 1 a lamp's beam; aRay.y: how strong.
+    fragmentShader: `varying vec2 vU; varying vec3 vP; varying vec3 vN; varying vec2 vRay; ${PULSE_M}${AIR_GLSL} ${PIT_GLSL}
+      void main(){
+        float f = abs(dot(normalize(vN), normalize(cameraPosition - vP)));
+        float up = vU.y; float a; vec3 c;
+        float mote = airNoise(vP.xz * 0.03 + vec2(uPulseM * 0.3, vP.y * 0.02)) * 0.6 + airNoise(vP.xy * 0.07 - uPulseM * 0.4) * 0.4;
+        if (vRay.x < 0.5) {
+          float ray = airNoise(vec2(vU.x * 46.0 + uPulseM * 0.10, 2.0)) * 0.6 + airNoise(vec2(vU.x * 17.0 - uPulseM * 0.06, 8.0)) * 0.4;
+          float wave = climb(up * 520.0);
+          a = pow(1.0 - up, 1.7) * smoothstep(0.28, 0.72, ray) * (0.30 + 0.85 * wave) * smoothstep(0.0, 0.35, f);
+          c = mix(sqrt(uBody), sqrt(uHot), 0.35 + 0.5 * wave);
+        } else {
+          a = pow(1.0 - up, 1.25) * f * f * (0.45 + 0.75 * mote); c = vec3(1.0, 0.60, 0.27);
+        }
+        a *= vRay.y * (0.55 + 0.7 * mote) * smoothstep(20.0, 160.0, distance(cameraPosition, vP));
+        gl_FragColor = vec4(c * a, 1.0);
+      }`,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    fog: false,
+  });
+}
+
+/** Lamps that take the planet's breath, one after another: aAt is a place and its lag, aSize metres. */
+export function breathLamps(spots: { at: [number, number, number]; lag: number; size: number }[]) {
+  const g = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  g.index = quad.index;
+  g.setAttribute('position', quad.attributes.position);
+  g.setAttribute('uv', quad.attributes.uv);
+  const at = new Float32Array(spots.flatMap((s) => [...s.at, s.lag]));
+  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
+  const size = new Float32Array(spots.map((s) => s.size));
+  g.setAttribute('aSize', new THREE.InstancedBufferAttribute(size, 1));
+  g.instanceCount = spots.length;
+  const m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      uniforms: { ...pit },
+      vertexShader: `attribute vec4 aAt; attribute float aSize; uniform float uPulseM; varying vec2 vU; varying float vOn; ${BREATH_GLSL}
+        void main(){
+          vU = uv - 0.5; vOn = marsBreath(uPulseM, aAt.w);
+          vec4 v = modelViewMatrix * vec4(aAt.xyz, 1.0);
+          v.xy += position.xy * max(aSize * (0.55 + 0.75 * vOn), -v.z * 0.004); v.z += 3.0;
+          gl_Position = projectionMatrix * v;
+        }`,
+      fragmentShader: `uniform vec3 uHot; varying vec2 vU; varying float vOn;
+        void main(){
+          float r = min(length(vU) * 2.0, 1.0);
+          float a = pow(1.0 - r, 3.0) * 0.5 + smoothstep(0.16, 0.0, r) * 0.6;
+          gl_FragColor = vec4(mix(sqrt(uHot), vec3(1.0, 0.72, 0.38), 0.45) * a * (0.22 + 0.95 * vOn), 1.0);
+        }`,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+    }),
+  );
+  m.frustumCulled = false;
+  m.renderOrder = 6;
+  return m;
+}
+
+/** Clear glass, for tubes that carry things rather than liquid: a bright edge and a line of sky. */
+export function clearGlass(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...AIR, ...pit },
+    vertexShader: `varying vec3 vP; varying vec3 vN; varying float vX;
+      void main(){ vX = uv.x; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `varying vec3 vP; varying vec3 vN; varying float vX; ${PULSE_M}${AIR_GLSL} ${PIT_GLSL}
+      void main(){
+        vec3 v = normalize(cameraPosition - vP); vec3 n = normalize(vN); float f = abs(dot(n, v));
+        float rim = pow(1.0 - f, 2.2);
+        vec3 r = reflect(-v, n); vec3 c = marsSky(normalize(vec3(r.x, abs(r.y) + 0.02, r.z))) * 0.5 + vec3(0.9, 0.5, 0.25) * rim;
+        c += vec3(1.0, 0.8, 0.55) * smoothstep(0.93, 0.985, dot(r, uSun)) * 0.8;
+        gl_FragColor = vec4(marsAir(c * 1.25, vP), 0.14 + 0.8 * rim);
+      }`,
+    transparent: true,
     depthWrite: false,
     toneMapped: false,
     fog: false,

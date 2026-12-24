@@ -19,29 +19,71 @@ import {
   sandAt,
 } from '@/lib/art/deep-mine';
 import {
+  along,
+  byRim,
+  CHIMNEYS,
+  CRACK,
+  carAt,
   DRILL,
+  deepMineFloor,
+  GEARS,
   GOLDEN,
   HEAD_HIGH,
   HEADS,
   headAt,
   inward,
+  LINES,
+  lagAt,
+  lineAt,
   PUMPS,
   RIM_DOMES,
+  RIM_RAMS,
   RIM_TANKS,
+  RING_FIRES,
   RISER,
   ROAD_DOMES,
+  SHORE,
+  SHORE_RAMS,
   SPAN,
   spanEnds,
   spanHigh,
   WHEEL,
   wheelAt,
 } from '@/lib/art/deep-mine-town';
+import { breath } from '@/lib/art/mars-breath';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { copperSkin, Forge, halos, nearAndFar, rockShape } from './copper';
-import { glassSkin, glowSkin, inPit, mineGround, poolSkin } from './deep-mine-skin';
+import {
+  breathLamps,
+  clearGlass,
+  glassSkin,
+  glowSkin,
+  inPit,
+  mineGround,
+  poolSkin,
+  shaftSkin,
+} from './deep-mine-skin';
 import { antennaMast, bandDome, domeCluster, porthole, portholeDome, rockPod } from './flat-domes';
 import { AIR, inAir } from './mars-air';
+import { fires, type MarsFire } from './mars-fire';
 import { plumes } from './mars-life';
+import {
+  BOWL,
+  burner,
+  COIL,
+  COLLAR,
+  chimney,
+  collar,
+  collarSpring,
+  drive,
+  gear,
+  gearRow,
+  gearTurns,
+  ramAt,
+  ramFrame,
+  ramHead,
+  ramSpring,
+} from './spring-works';
 
 export type V3 = [number, number, number];
 export const TAU = Math.PI * 2;
@@ -195,7 +237,8 @@ function pitGround(thin: number): THREE.Mesh {
       return {
         p: [Math.cos(a) * r, g.y * (1 - t ** 14), Math.sin(a) * r],
         a: [g.ore, 0, 0, 1],
-        b: [0, 0, 1],
+        // How near the rim it lies, and that it is open ground.
+        b: [t, 0, 1],
       };
     });
   }
@@ -799,6 +842,322 @@ export function stand(group: THREE.Group, still: Still[], reach: number, metal: 
   glass.into(group);
 }
 
+/** Another of the same moving piece: it shares its shapes, and moves by itself. */
+function another(piece: THREE.Group, at: V3, turnY: number): THREE.Group {
+  const frame = (piece.parent as THREE.Group).clone();
+  frame.position.set(...at);
+  frame.rotation.y = turnY;
+  piece.parent?.parent?.add(frame);
+  return frame.children[0] as THREE.Group;
+}
+
+/** A car of the funicular, level on its sloping frame, its load of ore glowing. Its front is +x. */
+function lineCar(f: Forge) {
+  f.box([30, 3, 15], [0, 3, 0], 'iron');
+  f.box([28, 12, 14], [0, 6, 0], 'copper', { taper: 1.12, plate: 6 });
+  f.box([25, 2.4, 12], [0, 17, 0], 'neon');
+  f.box([31, 2, 17], [0, 15.4, 0], 'sand');
+  for (const s of [-1, 1])
+    for (const x of [-9, 0, 9]) f.at(x, 11, s * 7.4, -s * HALF, () => porthole(f, 2.6));
+  for (const s of [-1, 1]) f.at(s * 15, 9, 0, s > 0 ? 0 : Math.PI, () => porthole(f, 3.4));
+  f.lamp(18, 10, 0, 60, 1.4, 34);
+  f.lamp(0, 24, 0, 50, 1.2, 30);
+}
+
+/** A line up the pit's side: two rails on a truss, legs down to the rock, a station at each end. */
+function lineTrack(f: Forge, a: number, tube: boolean) {
+  const line = lineAt(a);
+  const side = V(-Math.sin(a), 0, Math.cos(a));
+  const n = 15;
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [along(line, i / n), along(line, (i + 1) / n)].map((v) => V(...v));
+    f.truss(p.clone().setY(p.y - 8), q.clone().setY(q.y - 8), 13, 1.3, 'burnt');
+    for (const s of [-1, 1]) {
+      const [u, v] = [p, q].map((w) => w.clone().addScaledVector(side, s * 9));
+      if (!tube) f.bar(u, v, 1.3, 'sand');
+      f.lamp(u.x, u.y + 1, u.z, 26, 0.6, 7);
+    }
+    // Legs, down to whatever lies under them.
+    const low = (deepMineFloor(MINE.x + q.x, MINE.z + q.z) ?? 0) - 6;
+    if (q.y - low > 14)
+      for (const s of [-1, 1]) {
+        const top = q.clone().setY(q.y - 12);
+        f.bar(
+          top,
+          top
+            .clone()
+            .addScaledVector(side, s * 14)
+            .setY(low),
+          2.2,
+          'burnt',
+        );
+      }
+  }
+  // The dock on the rim, open below, and the house by the lake.
+  const [foot, , end] = line;
+  f.at(end[0], 0, end[2], inward(a), () => {
+    for (const [x, z] of [
+      [-14, -14],
+      [-14, 14],
+      [12, -14],
+      [12, 14],
+    ])
+      f.shaft([2.6, 2.2, 34], [x, -2, z], 'burnt', { seg: 12 });
+    f.box([42, 4, 40], [0, 31, 0], 'copper', { plate: 8 });
+    f.box([4, 1, 40], [21, 34, 0], 'neon');
+    f.at(-11, 35, 0, 0, () => portholeDome(f, 12, 10));
+    f.lamp(16, 44, 0, 90, 1.5, 34);
+  });
+  f.at(foot[0], -MINE.deep + 4, foot[2], inward(a), () => {
+    f.shaft([20, 18, 20], [0, -4, 0], 'burnt', { seg: 28, plate: 7 });
+    f.hoop(19, 1, 14, 'neon', 0, TAU, 32);
+    f.lamp(14, 30, 0, 90, 1.5, 34);
+  });
+}
+
+/** A cone of light from a point, out along -y, its wide end open. */
+function cone(r0: number, r1: number, h: number, kind: number, power: number, seg = 40) {
+  const g = new THREE.CylinderGeometry(r1, r0, h, seg, 1, true);
+  g.translate(0, h / 2, 0);
+  const ray = new Float32Array(g.attributes.position.count * 2);
+  for (let i = 0; i < ray.length; i += 2) ray.set([kind, power], i);
+  g.setAttribute('aRay', new THREE.BufferAttribute(ray, 2));
+  return g;
+}
+
+/** The fire, the light and the machinery that breathe with the planet. */
+function works(group: THREE.Group, still: Still[], movers: Mover[], metal: THREE.Material) {
+  /* Fire: a ring of it round the mine, more at the lake's shore, and out of every chimney. */
+  const burning: MarsFire[] = [];
+  RING_FIRES.forEach(([a, r], i) => {
+    const p = byRim(a, CRACK);
+    still.push((f) => f.at(p[0], p[1], p[2], a, () => burner(f, r)));
+    const high = r * (3.9 + 2.3 * chanceAt(i, 63));
+    burning.push({ at: [p[0], p[1] + r * BOWL, p[2]], r: r * 0.95, high, lag: lagAt(0) });
+  });
+  // Low flames licking out of the crack between them.
+  for (let i = 0; i < 84; i++) {
+    const a = ((i + 0.6 * chanceAt(i, 64)) / 84) * TAU;
+    if (sandAt(a, 0) > 0.05 || chanceAt(i, 65) < 0.22) continue;
+    const p = byRim(a, CRACK + 5 * (chanceAt(i, 66) - 0.5));
+    const high = 12 + 20 * chanceAt(i, 67);
+    burning.push({ at: [p[0], p[1] - 1, p[2]], r: 4 + 3 * chanceAt(i, 68), high, lag: lagAt(0) });
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = ((i + 0.7 * chanceAt(i, 71)) / 26) * TAU;
+    if (sandAt(a, 1) > 0.05) continue;
+    const r = POOL.r * (0.97 + 0.04 * chanceAt(i, 72));
+    const high = 20 + 30 * chanceAt(i, 73) ** 2;
+    burning.push({
+      at: [Math.cos(a) * r, POOL.y, Math.sin(a) * r],
+      r: high * 0.24,
+      high,
+      lag: 0.4,
+    });
+  }
+  let first: { spring: THREE.Group; ring: THREE.Group } | null = null;
+  for (const [a, d, r, h] of CHIMNEYS) {
+    const p = byRim(a, d);
+    const lag = lagAt(p[1] + h * 0.3);
+    still.push((f) => f.at(p[0], p[1], p[2], a, () => chimney(f, r, h)));
+    burning.push({ at: [p[0], p[1] + h - 3, p[2]], r: r * 0.95, high: h * 0.62, lag });
+    // Its collar pumps on its spring, just ahead of the fire.
+    const y = p[1] + h * COLLAR.from;
+    // One pair is built, for a chimney 10 thick and 100 high, and the rest are drawn from it.
+    first ??= {
+      spring: moving(group, (f) => collarSpring(f, 10, 100), [0, 0, 0], 0, metal, dress, 1700),
+      ring: moving(group, (f) => collar(f, 10), [0, 0, 0], 0, metal, dress, 1700),
+    };
+    const spring = another(first.spring, [p[0], y, p[2]], a);
+    const ring = another(first.ring, [p[0], y, p[2]], a);
+    ring.scale.setScalar(r / 10);
+    movers.push((t) => {
+      const k = ramAt(t, lag - 0.5);
+      spring.scale.set(r / 10, (h / 100) * k, r / 10);
+      ring.position.y = h * COLLAR.coil * k;
+    });
+  }
+  first?.spring.parent?.removeFromParent();
+  first?.ring.parent?.removeFromParent();
+  group.add(fires(burning));
+
+  /* Rams on their springs: round the lake, and greater ones on the rim. */
+  const rams = [
+    ...SHORE_RAMS.map(([a, s]) => ({
+      at: [Math.cos(a) * SHORE, -MINE.deep + 6, Math.sin(a) * SHORE] as V3,
+      a,
+      s,
+    })),
+    ...RIM_RAMS.map(([a, s]) => ({ at: byRim(a, 72), a, s })),
+  ];
+  const headOf = moving(group, (f) => ramHead(f, 1), [0, 0, 0], 0, metal, dress, 1700);
+  const coilOf = moving(group, (f) => ramSpring(f, 1), [0, 0, 0], 0, metal, dress, 1700);
+  rams.forEach(({ at, a, s }, i) => {
+    still.push((f) => f.at(at[0], at[1], at[2], -a, () => ramFrame(f, s)));
+    const up: V3 = [at[0], at[1] + 6 * s, at[2]];
+    const [head, spring] = [another(headOf, up, -a), another(coilOf, up, -a)];
+    head.scale.setScalar(s);
+    // Neighbours a little apart, so the stroke runs round the lake.
+    const lag = lagAt(at[1]) + (i % 3) * 0.45;
+    movers.push((t) => {
+      const k = ramAt(t, lag);
+      spring.scale.set(s, s * k, s);
+      head.position.y = COIL * s * k;
+    });
+  });
+  headOf.parent?.removeFromParent();
+  coilOf.parent?.removeFromParent();
+
+  /* Gears on the walls, meshing. */
+  const sizes = new Map<number, THREE.Group>();
+  for (const [a, k, radii] of GEARS) {
+    const w = roadAt(a, k, 0.5);
+    const l = Math.hypot(w[0], w[2]);
+    const places = gearRow(radii);
+    const mid = places[places.length - 1] / 2;
+    const turn = inward(a) + HALF;
+    const [dx, dz] = [Math.cos(turn), -Math.sin(turn)];
+    const lag = lagAt(w[1]);
+    const row = radii.map((r, i) => {
+      const x = places[i] - mid;
+      const at: V3 = [w[0] * (1 - 15 / l) + dx * x, w[1] + 14, w[2] * (1 - 15 / l) + dz * x];
+      const own = sizes.get(r) ?? moving(group, (f) => gear(f, r, 8), at, turn, metal, dress, 1700);
+      const g = sizes.has(r) ? another(own, at, turn) : own;
+      sizes.set(r, own);
+      // Its axle, back into the rock.
+      const wall = V(...at);
+      const back = V(w[0] / l, 0, w[2] / l).multiplyScalar(34);
+      still.push((f) => f.bar(wall, wall.clone().add(back), r * 0.16, 'burnt', 8));
+      return g;
+    });
+    movers.push((t) => {
+      gearTurns(radii, drive(t, lag)).forEach((v, i) => {
+        row[i].rotation.z = v;
+      });
+    });
+  }
+
+  /* Funiculars straight up the side, and capsules in a tube of glass. */
+  const car = moving(group, lineCar, [0, 0, 0], 0, metal, dress, 2600);
+  for (const { a, kind } of LINES) {
+    still.push((f) => lineTrack(f, a, kind === 'tube'));
+    const line = lineAt(a);
+    const side = V(-Math.sin(a), 0, Math.cos(a));
+    if (kind === 'cars') {
+      // Two cars on one rope: as one goes up the other comes down.
+      for (const s of [-1, 1]) {
+        const c = another(car, [0, 0, 0], 0);
+        c.rotation.y = -a;
+        movers.push((t) => {
+          const u = carAt(t, a * 9);
+          c.position.set(...along(line, s > 0 ? u : 1 - u)).addScaledVector(side, s * 9);
+        });
+      }
+    } else {
+      for (const s of [-1, 1]) {
+        const path = new THREE.CatmullRomCurve3(
+          [0, 0.2, 0.4, 0.6, 0.8, 0.9, 1].map((u) =>
+            V(...along(line, u))
+              .addScaledVector(side, s * 9)
+              .setY(along(line, u)[1] + 4),
+          ),
+          false,
+          'centripetal',
+        );
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(path, 60, 7, 16, false), clearGlass());
+        tube.renderOrder = 5;
+        group.add(tube);
+        still.push((f) => {
+          for (let i = 0; i <= 14; i++) {
+            const p = path.getPointAt(i / 14);
+            const q = new THREE.Quaternion().setFromUnitVectors(
+              V(0, 1, 0),
+              path.getTangentAt(i / 14),
+            );
+            f.at(p.x, p.y, p.z, q, () => f.shaft([8, 8, 3.4], [0, -1.7, 0], 'sand', { seg: 18 }));
+          }
+        });
+        capsules(group, path, s, movers);
+      }
+    }
+  }
+  car.parent?.removeFromParent();
+
+  /* Light: standing over the lake, sweeping down from the drill's house, and strung down the road. */
+  const over = new THREE.Mesh(
+    mergeGeometries([
+      cone(POOL.r * 0.94, 470, 560, 0, 0.42, 72),
+      cone(POOL.r * 0.6, 280, 640, 0, 0.36, 56),
+      cone(POOL.r * 0.26, 120, 700, 0, 0.3, 40),
+    ]) as THREE.BufferGeometry,
+    shaftSkin(),
+  );
+  over.position.y = POOL.y + 4;
+  over.renderOrder = 7;
+  group.add(over);
+  const beamShape = cone(3, 44, 470, 1, 0.34, 26);
+  const beamSkin = over.material;
+  for (let i = 0; i < 4; i++) {
+    const beam = new THREE.Mesh(beamShape, beamSkin);
+    const from = (i / 4) * TAU + 0.3;
+    beam.position.set(Math.cos(from) * 54, DRILL.y - 24, Math.sin(from) * 54);
+    beam.renderOrder = 7;
+    group.add(beam);
+    const aim = V(0, 0, 0);
+    movers.push((t) => {
+      // Down the walls and round, each at its own height.
+      const w = from + t * (i % 2 ? -0.11 : 0.14);
+      aim.set(Math.cos(w), -0.62 - 0.3 * Math.sin(t * 0.21 + i * 1.7), Math.sin(w)).normalize();
+      beam.quaternion.setFromUnitVectors(UP, aim);
+    });
+  }
+  const strung: { at: V3; lag: number; size: number }[] = [];
+  for (let i = 0; i < 300; i++) {
+    const v = 0.03 + (i / 300) * 4.9;
+    const a = (v % 1) * TAU;
+    if (sandAt(a, v / 5) > 0.1) continue;
+    const p = mineAt(a, v + (v % 1 < 0.05 ? 0.05 : 0) + 0.03).p;
+    const l = Math.hypot(p[0], p[2]);
+    // Along the outer edge of the road, at a man's height and a half.
+    const at: V3 = [p[0] * (1 - 3 / l), p[1] + 7, p[2] * (1 - 3 / l)];
+    strung.push({ at, lag: lagAt(at[1]), size: 11 });
+  }
+  for (let i = 0; i < 96; i++) {
+    const p = byRim((i / 96) * TAU, 10);
+    strung.push({ at: [p[0], p[1] + 5, p[2]], lag: lagAt(0), size: 13 });
+  }
+  group.add(breathLamps(strung));
+}
+const UP = V(0, 1, 0);
+
+/** Glowing capsules shot through a glass tube, one behind another: up on one side, down the other. */
+function capsules(
+  group: THREE.Group,
+  path: THREE.Curve<THREE.Vector3>,
+  way: number,
+  movers: Mover[],
+) {
+  const n = 5;
+  const shell = new THREE.CapsuleGeometry(4.4, 11, 6, 14);
+  const lit = new THREE.MeshBasicMaterial({ toneMapped: false, color: '#e2701f' });
+  const m = new THREE.InstancedMesh(shell, inAir(lit, { flat: true }), n);
+  m.frustumCulled = false;
+  group.add(m);
+  const o = new THREE.Object3D();
+  movers.push((t) => {
+    for (let i = 0; i < n; i++) {
+      const v = (((t * 0.055 * way + i / n) % 1) + 1) % 1;
+      // Quick in the long run, slower at the ends.
+      const u = v + 0.05 * Math.sin(v * TAU * 2);
+      o.position.copy(path.getPointAt(Math.min(1, Math.max(0, u))));
+      o.quaternion.setFromUnitVectors(UP, path.getTangentAt(Math.min(1, Math.max(0, u))));
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    }
+    m.instanceMatrix.needsUpdate = true;
+  });
+}
+
 export function deepMine(): DeepMineView {
   const group = new THREE.Group();
   const movers: Mover[] = [];
@@ -920,6 +1279,7 @@ export function deepMine(): DeepMineView {
       });
     }
 
+  works(group, still, movers, metal);
   stand(group, still, 200, metal);
   group.add(
     plumes(
@@ -928,10 +1288,14 @@ export function deepMine(): DeepMineView {
           [2.36, 862],
           [5.35, 795],
         ] as const
-      ).map(([a, r]) => ({
-        at: V(Math.cos(a) * r, 40, Math.sin(a) * r),
-        steam: false,
-      })),
+      )
+        .map(([a, r]) => ({ at: V(Math.cos(a) * r, 40, Math.sin(a) * r), steam: false }))
+        .concat(
+          CHIMNEYS.map(([a, d, , h]) => {
+            const p = byRim(a, d);
+            return { at: V(p[0], p[1] + h + 24, p[2]), steam: false };
+          }),
+        ),
     ),
   );
   group.position.set(MINE.x, 0, MINE.z);
@@ -939,6 +1303,8 @@ export function deepMine(): DeepMineView {
   return {
     group,
     update(t) {
+      // The lake itself rises and sinks with the breath.
+      pool.position.y = POOL.y - 2 + 5 * breath(t);
       for (const m of movers) m(t);
     },
   };

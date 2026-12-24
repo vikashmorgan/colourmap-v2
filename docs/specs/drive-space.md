@@ -1368,8 +1368,23 @@ the liquid". The plan is data in `lib/art/deep-mine.ts` and `lib/art/deep-mine-t
 - **The harvest terraces** are a hill of nineteen steps, each a chain of shallow pools with mud walls,
   dark at the crown and bright at the foot. Water wheels and slow arms work the pools, and glass
   carries the liquid between the hill and the mine. Part of the hill stays plain sand.
+- **The planet breathes** (asked 2026-12-24: "the pulse … goes deep … softer in some parts … Like the
+  planet is breathing"). One breath, about every six seconds and deeper every fourth time, is shared by
+  all of Mars (`lib/art/mars-breath.ts`). In the mine it starts at the lake, which rises and glows, and
+  climbs through the beds of rock at 36 m a second, so three or four bands of light stand in the pit at
+  once. It is stronger deep down and softer in some places. Fires, springs, gears and lamps all take it.
+- **Light makes the place** ("the most important thing of it all"): rays standing over the lake in the
+  dust, four beams sweeping from the drill's house, lamps strung down the whole road that light up as the
+  breath climbs past, and a crack that burns all the way round the rim.
+- **Fire** ("around the circular mine on Mars there must be fire"): a ring of great burners, low flames
+  between them, more on the lake's shore, and chimneys that pump fire and smoke.
+- **Machines on springs** ("comme avec des ressorts"): rams that pump on coiled springs round the lake
+  and on the rim, sprung collars on the chimneys, and rows of meshing gears on the walls.
+- **Funiculars** ("comme des funiculaires"): two cars on one rope carry glowing ore up the side, one line
+  ending at a dock on the rim for the high railway, and glass tubes carry capsules up and down.
 - One set of numbers colours the liquid everywhere (`pour()`).
 - **You can fly down into it**, under the bridge and beside the drill to the pool. Walls and hill lift
-  you as the ground does. The wheel, drill, bridge, pumps, headframes, domes and tanks are solid.
+  you as the ground does. The wheel, drill, bridge, pumps, headframes, domes, tanks, chimneys, burners, rams
+  and funicular lines are solid.
 - **Light on a phone.** The ground, the copper and each machine have a coarse copy for far off, and the
   small machines are not drawn from afar.

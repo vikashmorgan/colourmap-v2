@@ -97,6 +97,8 @@ export function desert(): THREE.Mesh {
       vec2 inMap = (gp - uBox.xy) / uBox.zw;
       float on = step(0.0, inMap.x) * step(inMap.x, 1.0) * step(0.0, inMap.y) * step(inMap.y, 1.0);
       sand = texture2D(uMap, clamp(inMap, 0.0, 1.0)).rg * on;
+      // The city's shadow thins out before it, so none is cut off at its edge.
+      sand.r *= smoothstep(0.0, 300.0, distance(gp, vec2(${MINE.x.toFixed(1)}, ${MINE.z.toFixed(1)})) - ${MINE.out.toFixed(1)});
       vec3 ground = marsSand(gp, far);
       // Quiet where things stand: the great dunes belong to the open desert.
       ground *= 1.0 + 0.5 * crater(gp, 760.0) * (1.0 - sand.g);

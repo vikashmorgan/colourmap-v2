@@ -8,6 +8,7 @@
 import {
   apronAt,
   CROWN,
+  chanceAt,
   edges,
   FACE,
   HARVEST,
@@ -17,8 +18,10 @@ import {
   mineRows,
   POOL,
   roadAt,
+  SANDFALL,
   tilled,
 } from './deep-mine';
+import { BREATH_SPEED } from './mars-breath';
 import type { MarsSolid } from './mars-city';
 
 type V3 = [number, number, number];
@@ -114,6 +117,125 @@ export function headAt(a: number): V3 {
   const { p } = mineAt(a, a / TAU);
   const l = Math.hypot(p[0], p[2]);
   return [(p[0] / l) * (l + 26), 0, (p[2] / l) * (l + 26)];
+}
+
+/* ── Fire, springs, gears and funiculars ───────────────────── */
+
+/** How many seconds after the lake something at a height breathes. */
+export const lagAt = (y: number) => Math.max(0, y - POOL.y) / BREATH_SPEED;
+
+/** The rim's own radius at an angle. */
+export function rimAt(a: number): number {
+  const { p } = mineAt(((a % TAU) + TAU) % TAU, 0);
+  return Math.hypot(p[0], p[2]);
+}
+/** A place on the open ground, `d` out from the rim. */
+export function byRim(a: number, d: number): V3 {
+  const r = rimAt(a) + d;
+  const near = MINE.out + ((r - MINE.out) * (MINE.r - MINE.out)) / (rimAt(a) - MINE.out);
+  return [Math.cos(a) * r, apronAt(a, near).y, Math.sin(a) * r];
+}
+/** How far out from the rim the burning crack runs that rings the whole mine. */
+export const CRACK = 30;
+
+const away = (a: number, b: number) => Math.abs(((((a - b) % TAU) + TAU * 1.5) % TAU) - Math.PI);
+/** Ways into the pit that no fire stands in: the bridge's ends, the headframes, the sand, the lines. */
+const KEPT: [number, number][] = [
+  [SPAN, 0.09],
+  [SPAN + Math.PI, 0.09],
+  [2.86, 0.07],
+  [4.05, 0.07],
+  [SANDFALL, 0.27],
+  [6.01, 0.08],
+  [0.85, 0.07],
+  [5.15, 0.07],
+];
+const free = (a: number) => KEPT.every(([b, w]) => away(a, b) > w);
+
+/** The great fires that ring the mine, each in its burner: angle and the burner's radius. */
+export const RING_FIRES: [number, number][] = Array.from(
+  { length: 30 },
+  (_, i): [number, number] => [
+    (i / 30) * TAU + 0.05 * (chanceAt(i, 61) - 0.5),
+    12 + 7 * chanceAt(i, 62),
+  ],
+).filter(([a]) => free(a));
+/** The chimneys on the rim: angle, how far out from it, radius, height. */
+export const CHIMNEYS: [number, number, number, number][] = [
+  [0.14, 84, 13, 128],
+  [0.21, 122, 10, 98],
+  [0.66, 96, 14, 142],
+  [1.08, 88, 11, 112],
+  [3.24, 92, 14, 150],
+  [3.33, 132, 11, 112],
+  [5.47, 118, 12, 124],
+];
+/** The rams on the shore of the lake, and the greater ones on the rim: angle, size. */
+export const SHORE = 303;
+export const SHORE_RAMS: [number, number][] = [
+  [0.18, 1.1],
+  [0.68, 0.95],
+  [2.35, 1.1],
+  [2.75, 0.95],
+  [3.15, 1.1],
+  [3.8, 0.95],
+  [4.62, 1.1],
+  [4.95, 0.95],
+  [5.4, 1.1],
+];
+export const RIM_RAMS: [number, number][] = [
+  [0.95, 1.35],
+  [1.82, 1.2],
+  [3.12, 1.35],
+  [5.27, 1.2],
+  [5.88, 1.35],
+];
+/** The rows of gears hung on the pit's walls: angle, turn of the road, the gears' radii. */
+export const GEARS: [number, number, number[]][] = [
+  [0.62, 1, [30, 17, 23]],
+  [2.4, 1, [20, 32, 16]],
+  [3.72, 1, [26, 16, 30]],
+  [5.38, 1, [30, 17, 23]],
+  [4.55, 2, [18, 28, 16]],
+  [0.12, 2, [24, 15, 27]],
+];
+
+/**
+ * The lines straight up the pit's side: angle, what rides there, and the point
+ * [out, up] it climbs steeply to, clear of the roads' edges, before it runs on to its dock.
+ */
+export const LINES: { a: number; kind: 'cars' | 'tube'; over: [number, number] }[] = [
+  // This one ends at the dock where the high railway takes the ore on.
+  { a: 6.01, kind: 'cars', over: [640, 24] },
+  { a: 0.85, kind: 'cars', over: [570, -8] },
+  { a: 5.15, kind: 'tube', over: [566, 10] },
+];
+/** A line's foot by the lake, where it bends, and its end at the dock: [radius, height]. */
+export const LINE_FOOT = { r: 274, y: -MINE.deep + 34 };
+export const DOCK_OUT = 747;
+export function lineAt(a: number): [V3, V3, V3] {
+  const on = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r];
+  const [r, y] = LINES.find((l) => l.a === a)?.over ?? [rimAt(a), 50];
+  return [on(LINE_FOOT.r, LINE_FOOT.y), on(r, y), on(DOCK_OUT, 42)];
+}
+/** A point along a line, from its foot (0) to its dock (1), by the way it runs. */
+export function along([p, q, s]: [V3, V3, V3], u: number): V3 {
+  const one = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+  const two = Math.hypot(s[0] - q[0], s[1] - q[1], s[2] - q[2]);
+  const d = Math.max(0, Math.min(1, u)) * (one + two);
+  const [from, to, k] = d < one ? [p, q, d / one] : [q, s, (d - one) / two];
+  return [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k) as V3;
+}
+/** Where a car is on its line at a moment: up, a rest at the top, down, a rest at the foot. */
+export const RIDE = 26;
+const REST = 5;
+export function carAt(t: number, start = 0): number {
+  const u = (((t + start) % (2 * (RIDE + REST))) + 2 * (RIDE + REST)) % (2 * (RIDE + REST));
+  const ease = (v: number) => v * v * (3 - 2 * v);
+  if (u < RIDE) return ease(u / RIDE);
+  if (u < RIDE + REST) return 1;
+  if (u < 2 * RIDE + REST) return 1 - ease((u - RIDE - REST) / RIDE);
+  return 0;
 }
 
 /* ── The terraces' places ──────────────────────────────────── */
@@ -242,6 +364,17 @@ export function deepMineSolids(ground: number): MarsSolid[] {
   column(ring(GOLDEN.a, GOLDEN.out), GOLDEN.r, GOLDEN.r * DOME_HIGH, 'mine-gold');
   for (const [a, d, r] of RIM_DOMES) column(ring(a, d), r, r * DOME_HIGH, 'mine-dome');
   for (const [a, d, r, h] of RIM_TANKS) column(ring(a, d), r * 1.2, h * 1.15 + r, 'mine-tank');
+
+  for (const [a, d, r, h] of CHIMNEYS) column(byRim(a, d), r * 1.25, h, 'mine-chimney');
+  for (const [a, s] of SHORE_RAMS)
+    column([Math.cos(a) * SHORE, -MINE.deep + 6, Math.sin(a) * SHORE], 22 * s, 92 * s, 'mine-ram');
+  for (const [a, s] of RIM_RAMS) column(byRim(a, 72), 22 * s, 92 * s, 'mine-ram');
+  for (const [a, r] of RING_FIRES) column(byRim(a, CRACK), r, r, 'mine-burner');
+  for (const { a } of LINES) {
+    const line = lineAt(a);
+    for (let i = 0; i <= 16; i++) ball(along(line, i / 16), 11, 'mine-line');
+    column([line[2][0], 2, line[2][2]], 17, 38, 'mine-dock');
+  }
 
   [ox, oz] = [HARVEST.x, HARVEST.z];
   column([0, HARVEST.high, 0], CROWN_DOME, CROWN_DOME * DOME_HIGH, 'harvest-dome');

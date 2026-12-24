@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { HARVEST, MINE, mineAt, POOL } from './deep-mine';
 import {
+  along,
+  byRim,
+  CHIMNEYS,
+  CRACK,
+  carAt,
   DRILL,
   deepMineFloor,
   deepMineSolids,
   drawDome,
   GOLDEN,
   headAt,
+  LINES,
+  lagAt,
+  lineAt,
+  RIDE,
+  RIM_RAMS,
+  RING_FIRES,
+  SPAN,
   spanEnds,
   spanHigh,
   stepAt,
@@ -113,5 +125,79 @@ describe('what you bump into there', () => {
       expect(gap, s.tag).toBeGreaterThan(MINE.out - (s.tag === 'crystal' ? 130 : 0));
       expect(hit(p[0], p[1], p[2], 10), s.tag).toEqual([]);
     }
+  });
+});
+
+describe('fire, springs and funiculars', () => {
+  const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  it('rings the mine with fire, clear of the bridge and the lines', () => {
+    expect(RING_FIRES.length).toBeGreaterThan(15);
+    for (const [a] of RING_FIRES)
+      for (const b of [SPAN, SPAN + Math.PI, ...LINES.map((l) => l.a)])
+        expect(apart(a, b)).toBeGreaterThan(0.06);
+  });
+
+  it('stands the fires, chimneys and rams on the open ground, never over the pit', () => {
+    const spots: [number, number][] = [
+      ...RING_FIRES.map(([a]): [number, number] => [a, CRACK]),
+      ...CHIMNEYS.map(([a, d]): [number, number] => [a, d]),
+      ...RIM_RAMS.map(([a]): [number, number] => [a, 72]),
+    ];
+    for (const [a, d] of spots) {
+      const [x, y, z] = byRim(a, d);
+      const floor = deepMineFloor(MINE.x + x, MINE.z + z);
+      // The floor you fly over rounds off the lip, so it may lie a little under the ground you see.
+      expect(Math.abs(y - (floor ?? 0))).toBeLessThan(18);
+    }
+  });
+
+  it('keeps chimneys and rams from standing in one another', () => {
+    const spots = [
+      ...CHIMNEYS.map(([a, d, r]) => ({ p: byRim(a, d), r: r * 1.25 })),
+      ...RIM_RAMS.map(([a, s]) => ({ p: byRim(a, 72), r: 22 * s })),
+    ];
+    spots.forEach((u, i) => {
+      for (const v of spots.slice(i + 1))
+        expect(Math.hypot(u.p[0] - v.p[0], u.p[2] - v.p[2])).toBeGreaterThan(u.r + v.r);
+    });
+  });
+
+  it('stops you at a chimney and at a funicular', () => {
+    const [a, d, , h] = CHIMNEYS[0];
+    const [x, y, z] = byRim(a, d);
+    expect(hit(MINE.x + x, y + h / 2, MINE.z + z)).toContain('mine-chimney');
+    const [u, v, w] = along(lineAt(LINES[0].a), 0.5);
+    expect(hit(MINE.x + u, v, MINE.z + w)).toContain('mine-line');
+  });
+
+  it('runs its lines clear above the ground, from the lake to the dock', () => {
+    for (const { a } of LINES) {
+      const line = Array.from({ length: 401 }, (_, i) => along(lineAt(a), i / 400));
+      const far = (p: number[]) => Math.hypot(p[0], p[2]);
+      for (let q = 0.06; q < 5.9; q += 0.02) {
+        const wall = mineAt(a, q).p;
+        const over = line.find((p) => Math.abs(far(p) - far(wall)) < 2);
+        // The rails hang 15 m under the cars' path at most.
+        if (over && far(over) > 300) expect(over[1]).toBeGreaterThan(wall[1] + 15);
+      }
+    }
+  });
+
+  it('hands its ore over where the high railway stops', () => {
+    const [x, , z] = lineAt(LINES[0].a)[2];
+    expect(Math.hypot(MINE.x + x + 2330, MINE.z + z - 2050)).toBeLessThan(12);
+  });
+
+  it('rides up, rests, and rides down again without a jump', () => {
+    expect(carAt(0)).toBe(0);
+    expect(carAt(RIDE + 1)).toBe(1);
+    for (let t = 0; t < 130; t += 0.25)
+      expect(Math.abs(carAt(t + 0.25) - carAt(t))).toBeLessThan(0.02);
+  });
+
+  it('breathes later the higher it stands', () => {
+    expect(lagAt(POOL.y)).toBe(0);
+    expect(lagAt(0)).toBeGreaterThan(lagAt(-200));
   });
 });
