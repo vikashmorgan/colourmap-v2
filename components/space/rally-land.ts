@@ -484,8 +484,13 @@ export function lake(): THREE.Mesh {
         bed += vec3(0.12, 0.07, 0.03) * pow(net, 12.0) * smoothstep(130.0, 20.0, away);
         float glint = pow(max(dot(normalize(rd), uSun), 0.0), 260.0);
         diffuseColor.rgb = mix(bed, seen, glance) + vec3(1.0, 0.85, 0.6) * glint * 1.4;
-        diffuseColor.rgb *= vec3(1.12, 0.94, 0.78);
-        diffuseColor.a = mix(0.55, 0.97, max(glance, smoothstep(0.0, 0.25, deep))) * smoothstep(0.0, 0.02, deep);`,
+        // Copper in the water, and pale salt it leaves in rings along the shore.
+        diffuseColor.rgb *= vec3(1.16, 0.82, 0.55);
+        float edge = deep + (airNoise(wp * 0.05) - 0.5) * 0.05 + (airNoise(wp * 0.21) - 0.5) * 0.02;
+        float ring = 0.6 + 0.4 * smoothstep(0.25, 0.5, abs(fract(edge * 46.0) - 0.5));
+        float salt = smoothstep(0.075, 0.03, edge) * ring;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.62, 0.34), salt * 0.85);
+        diffuseColor.a = max(mix(0.55, 0.97, max(glance, smoothstep(0.0, 0.25, deep))), salt) * smoothstep(0.0, 0.02, deep);`,
     },
   );
   const geo = new THREE.CircleGeometry(1, 64);

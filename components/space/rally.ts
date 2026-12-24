@@ -9,14 +9,19 @@ import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
 import { FIRES } from '@/lib/art/drive-design';
 import { MARS_GROUND } from '@/lib/art/space';
 import { newRally, type Racer, type RacerId, type Rally, RIVALS } from '@/lib/art/space-rally';
+import { RALLY_CRYSTALS } from '@/lib/art/space-rally-crystals';
 import { GATES, LAKE, rallyFloor } from '@/lib/art/space-rally-land';
+import { type CrystalField, crystalField } from './crystal-land';
 import { inAir } from './mars-air';
 import { buildCar, type CarView } from './rally-cars';
 import { Dust, flagCloth, flagShape, LongShadow, Tracks } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
+import { type WorksView, worksView } from './rally-works';
 
 /** How many puffs hang in the air at most: fewer on a phone. */
 export const DUST = { desk: 620, phone: 280 };
+/** Puffs of factory smoke in the air at most. */
+export const SMOKE = 56;
 /** A gate's poles, and the cloth on them. */
 const POLE = 17;
 const CLOTH = 11;
@@ -80,6 +85,16 @@ export class RallyView {
   readonly group = new THREE.Group();
   private time = { value: 0 };
   private packs: Pack[];
+  private works: WorksView = worksView();
+  /** The copper crystals, a field for each colony, so far ones are drawn the light way. */
+  private crystals: CrystalField[] = RALLY_CRYSTALS.map((c) => {
+    const f = crystalField(c.spots, { air: true });
+    f.group.position.y = MARS_GROUND;
+    return f;
+  });
+  /** The factories' smoke, always in the air. */
+  private smoke = new Dust(SMOKE, 'smoke');
+  private smokeOwed = 0;
   private dust: Dust;
   /** Your flag, flown only in the race; the scene keeps it on your ship. */
   readonly yourFlag = new THREE.Group();
@@ -96,7 +111,8 @@ export class RallyView {
       lake(),
       camps(this.time),
     );
-    this.group.add(this.gateFlags());
+    this.group.add(this.gateFlags(), this.works.group, this.smoke.points);
+    this.group.add(...this.crystals.map((c) => c.group));
     this.dust = new Dust(phone ? DUST.phone : DUST.desk);
     this.group.add(this.dust.points);
     this.packs = [...RIVALS, 'you' as const].map((id): Pack => {
@@ -220,8 +236,11 @@ export class RallyView {
   }
 
   /** `tall` is the picture's height in pixels, for the size of the puffs. */
-  update(rally: Rally | null, t: number, dt: number, tall: number) {
+  update(rally: Rally | null, t: number, dt: number, tall: number, camera?: THREE.Camera) {
     this.time.value = t;
+    this.works.update(t);
+    if (camera) for (const c of this.crystals) c.update(t, camera);
+    this.breathe(dt, tall);
     if (!rally) {
       if (this.racing) this.park();
       return;
@@ -252,6 +271,17 @@ export class RallyView {
       this.kick(p, c, dt);
     }
     this.dust.update(dt, tall);
+  }
+
+  /** The stacks smoke: one slow puff after another from each. */
+  private breathe(dt: number, tall: number) {
+    this.smokeOwed += dt * 0.9 * this.works.stacks.length;
+    while (this.smokeOwed >= 1) {
+      this.smokeOwed--;
+      const from = this.works.stacks[Math.floor(Math.random() * this.works.stacks.length)];
+      this.smoke.puff(from, new THREE.Vector3(-4, 9 + Math.random() * 3, 1.5), 15, 9);
+    }
+    this.smoke.update(dt, tall);
   }
 
   /** What a racer throws up this step: dust off its back, more in a slide or a landing; water. */
