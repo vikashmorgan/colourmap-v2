@@ -51,7 +51,7 @@ describe('the space design space', () => {
     const d = parseSpaceDesign({ planet: 'saturn', station: 'moon', ship: 'saucer', extra: 1 });
     expect(d.planet).toBe('saturn');
     expect(d.ship).toBe('saucer');
-    expect(d.station).toBe('ring');
+    expect(d.station).toBe('wheel');
     expect('extra' in d).toBe(false);
   });
 

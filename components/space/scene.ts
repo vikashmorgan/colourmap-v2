@@ -40,6 +40,7 @@ import {
   type Phase,
   type Place,
   PORTAL_A,
+  PORTAL_STATIONS,
   playerOf,
   RAIDER_HALF,
   REPAIR_AT,
@@ -140,7 +141,6 @@ import { JUPITER_DIR, JUPITER_DISTANCE, paintPlanet, planet, turnPlanet } from '
 import {
   FINISHES,
   farSun,
-  hoop,
   mine,
   mothership,
   portal,
@@ -155,6 +155,7 @@ import {
 } from './props';
 import { RallyView } from './rally';
 import { Rays } from './rays';
+import { cutPortal, cutStation, hoop, PORTAL_CUTS, STATION_CUTS, type StationCut } from './rings';
 import { type RockField, rockField } from './rocks';
 import { weather } from './ship-paint';
 import { SpaceSound } from './sound';
@@ -245,6 +246,9 @@ export const SATELLITES: Vec3[] = (
 ).map(([x, y, z]) => [x * WORLD, y * WORLD, z * WORLD]);
 /** The station sits in its own repair field (lib/art/space.ts REPAIR_AT). */
 export const STATION_AT: Vec3 = REPAIR_AT;
+const STATION_YAW = 0.9;
+/** The first stations, from before the copper ones. */
+type OldStation = Exclude<SpaceDesign['station'], StationCut>;
 /** The Nova Core station, below and to one side of the supernova it feeds on. */
 export const NOVA_CORE_AT: Vec3 = [NOVA_AT[0] + 330, NOVA_AT[1] - 180, NOVA_AT[2] - 280];
 /** The portal, off to one side of the field, facing across the battle. */
@@ -335,6 +339,8 @@ export class SpaceScene {
   /** The far sky (stars, sun, haze) rides with the camera, so the bigger field never reaches it. */
   private sky: { o: THREE.Object3D; at: THREE.Vector3 }[] = [];
   private station!: THREE.Group;
+  /** The sky stations beside the warp portals. */
+  private keepers: THREE.Group[] = [];
   /** The two linked portals, the hoops and the mines. */
   private portals: THREE.Group[] = [];
   private hoops: THREE.Group[] = [];
@@ -552,6 +558,7 @@ export class SpaceScene {
     const d = this.design;
     for (const g of [
       this.station,
+      ...this.keepers,
       this.planet,
       ...this.portals,
       ...this.motherships,
@@ -574,31 +581,48 @@ export class SpaceScene {
     this.rocks = rockField(this.battle.rocks);
     this.scene.add(this.rocks.group);
     if (this.place === 'space') this.outposts.choose(d.mines);
-    this.station = station(d.station);
     // Two UFO Classic saucers docked at the station (asked 2026-12-19: "the saucer, the flying
     // UFO, as a classic one to have in the space stations").
-    for (const z of [-1, 1]) {
+    const home = STATION_CUTS.find((c) => c === d.station);
+    this.station = home ? cutStation(home, STATION_YAW) : station(d.station as OldStation);
+    for (const s of [-1, 1]) {
       const saucer = buildFighter('saucer', this.env);
       saucer.group.scale.setScalar(2.4);
-      // On the hub's two ends, standing off them like ships at a dock.
-      saucer.group.position.set(0, 0, z * (this.station.userData.hub / 2 + 9));
-      saucer.group.rotation.x = Math.PI / 2;
+      // Off the hub's two sides, like ships at a dock.
+      const off = s * (this.station.userData.hub / 2 + 9);
+      if (this.station.userData.dock === 'x') saucer.group.position.set(off, 0, 0);
+      else {
+        saucer.group.position.set(0, 0, off);
+        saucer.group.rotation.x = Math.PI / 2;
+      }
       this.station.add(saucer.group);
     }
     this.station.position.set(...STATION_AT);
-    this.station.rotation.y = 0.9;
+    this.station.rotation.y = STATION_YAW;
     this.scene.add(this.station);
-    this.portals = this.battle.portals.map((p) => {
-      const g = portal(d.portal);
+    // The other two sky stations keep a warp portal each, so no two are alike.
+    this.keepers =
+      this.battle.place === 'space'
+        ? STATION_CUTS.filter((c) => c !== (home ?? 'wheel')).map((c, i) => {
+            const { pos, yaw } = PORTAL_STATIONS[i];
+            const g = cutStation(c, yaw);
+            g.position.set(...pos);
+            g.rotation.y = yaw;
+            this.scene.add(g);
+            return g;
+          })
+        : [];
+    this.portals = this.battle.portals.map((p, i) => {
+      const g = d.portal === 'each' ? cutPortal(PORTAL_CUTS[i % 2], p.yaw) : portal(d.portal);
       g.position.set(...p.pos);
       g.rotation.y = p.yaw;
       this.scene.add(g);
       return g;
     });
-    this.hoops = this.battle.hoops.map((h) => {
+    this.hoops = this.battle.hoops.map((h, i) => {
       // The great gates on Mars fly like hoops but stand as stone, forged or steel rings.
       const plan = h.gate && MARS_GATES.find((m) => m.kind === h.gate);
-      const g = plan ? marsArchGate(plan) : hoop();
+      const g = plan ? marsArchGate(plan) : hoop(i);
       g.position.set(...h.pos);
       g.rotation.y = h.yaw;
       this.scene.add(g);
@@ -1252,7 +1276,10 @@ export class SpaceScene {
         if (c.userData.blink) c.visible = Math.sin(this.t * 2 + s.id) > 0.6;
       }
     }
-    this.station.rotation.z += dt * 0.03;
+    for (const g of [this.station, ...this.keepers]) {
+      if (g.userData.turn) g.userData.turn(this.t);
+      else g.rotation.z += dt * 0.03;
+    }
     for (const p of this.portals) turnPortal(p, this.t);
     if (this.gate) {
       turnPortal(this.gate, this.t);

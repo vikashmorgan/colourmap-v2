@@ -30,8 +30,8 @@ export interface SpaceDesign extends ShipLook {
   flagship: 'skull' | 'classic';
   /** Both motherships' hull finish. */
   motherships: 'copper' | 'bronze' | 'rusted';
-  station: 'ring' | 'twin' | 'spindle';
-  portal: 'ring' | 'hex' | 'twin';
+  station: 'wheel' | 'needle' | 'shell' | 'round' | 'twin' | 'spindle';
+  portal: 'each' | 'round' | 'hex' | 'twin';
   planet: 'jupiter' | 'saturn' | 'none';
   rocks: 'field' | 'dense' | 'sparse';
   /** The copper mining stations on asteroids (asked 2026-12-24). */
@@ -108,7 +108,10 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     id: 'station',
     name: 'Space station',
     options: [
-      { id: 'ring', name: 'Ring' },
+      { id: 'wheel', name: 'Six-sided wheel' },
+      { id: 'needle', name: 'Needle' },
+      { id: 'shell', name: 'Two shells' },
+      { id: 'round', name: 'Round ring' },
       { id: 'twin', name: 'Twin rings' },
       { id: 'spindle', name: 'Spindle' },
     ],
@@ -117,7 +120,8 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
     id: 'portal',
     name: 'Portal',
     options: [
-      { id: 'ring', name: 'Ring' },
+      { id: 'each', name: 'Each its own' },
+      { id: 'round', name: 'Round ring' },
       { id: 'hex', name: 'Hexagon' },
       { id: 'twin', name: 'Twin ring' },
     ],
@@ -172,8 +176,8 @@ export const DEFAULT_SPACE_DESIGN: SpaceDesign = {
   carrier: 'ring',
   flagship: 'skull',
   motherships: 'copper',
-  station: 'ring',
-  portal: 'ring',
+  station: 'wheel',
+  portal: 'each',
   planet: 'jupiter',
   rocks: 'field',
   mines: 'all',

@@ -19,7 +19,7 @@ import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsTowns } from './mars-towns';
 import { marsOasis } from './oasis';
-import { portal } from './props';
+import { cutPortal } from './rings';
 import { sulfurLakes } from './sulfur';
 
 /** The dusty Mars sky the fight there is fought under. */
@@ -125,7 +125,7 @@ export function turnClockwork(g: THREE.Object3D, t: number) {
  * under its orange sky; from Mars you see the dark of space with a few stars.
  */
 export function marsGate(to: Place): THREE.Group {
-  const g = portal('ring');
+  const g = cutPortal('horns');
   const mat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uMars: { value: to === 'mars' ? 1 : 0 } },
     vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
