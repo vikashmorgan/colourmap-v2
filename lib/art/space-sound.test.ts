@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BattleEvent } from './space';
+import type { BattleEvent, RallyNews } from './space';
 import { BOOST, CRUISE } from './space';
 import type { BoltLook } from './space-arms';
 import { cueFor, type Ear, engineTone, falloff, HEAR, panOf } from './space-sound';
@@ -89,6 +89,16 @@ describe('space sound rules', () => {
     expect(cueFor({ type: 'target', pos: [100, 0, 0], what: 'tower' }, ear)?.kind).toBe('bigBoom');
     expect(cueFor({ type: 'vent', pos: [100, 0, 0] }, ear)?.kind).toBe('boom');
     expect(cueFor({ type: 'nova' }, ear)).toBeNull();
+  });
+
+  it('counts you down, sends you off and rings each gate of the Mars Rally', () => {
+    const cue = (what: RallyNews) => cueFor({ type: 'rally', what, text: null }, ear);
+    expect(cue('count')?.kind).toBe('radio');
+    expect(cue('go')?.kind).toBe('sonic');
+    expect(cue('gate')?.kind).toBe('chime');
+    expect(cue('finish')?.gain ?? 0).toBeGreaterThan(cue('gate')?.gain ?? 1);
+    expect(cue('lost')?.kind).toBe('jam');
+    expect(cue('land')?.gain ?? 0).toBeGreaterThan(cue('splash')?.gain ?? 1);
   });
 
   it('hums your engine higher with speed, roars under boost, silent when down', () => {
