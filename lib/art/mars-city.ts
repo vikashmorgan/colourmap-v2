@@ -11,6 +11,7 @@
  * share one plan. Pure: no three.js.
  */
 
+import { desertTownSolids } from './desert-town';
 import { formationSolids } from './mars-formations';
 import { magmaSolids } from './mars-magma';
 import { oasisSolids } from './mars-oasis';
@@ -494,7 +495,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));
   out.push(...formationSolids(ground));
   out.push(...ringSolids(ground));
-  out.push(...oasisSolids(ground));
+  out.push(...oasisSolids(ground), ...desertTownSolids(ground));
   out.push(...railSolids(ground));
   return out;
 }

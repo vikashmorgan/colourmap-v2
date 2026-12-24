@@ -1,7 +1,7 @@
 /**
  * The land over Mars's fight (docs/specs/drive-space.md, "Mars: the air, the land and the lights"):
  * dunes with wind ripples and craters, levelled where the city stands and wearing its shadows and
- * its spilled light; layered mesas and one great volcano on the horizon; rocks; the far megacity;
+ * its spilled light; layered mesas and one great volcano on the horizon; rocks;
  * and the orange moon behind the dust.
  */
 
@@ -19,7 +19,6 @@ import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { SAND, SAND_GLSL } from './mars-dunes';
 import { MOSS_GLSL, marsRock, noMoss } from './mars-rock';
-import { skin } from './mars-skin';
 
 /** Repeatable chance, so the land is the same every time. */
 export function chance(seed: number): () => number {
@@ -279,33 +278,6 @@ export function boulders(): THREE.Group {
 
 function cut(x: number, y: number, z: number, h: number): Cut {
   return { n: new THREE.Vector3(x, y, z).normalize(), h: h * BOULDER };
-}
-
-/** The megacity on the horizon, in the sun's glow: hundreds of towers, too far to reach. */
-export function farCity(): THREE.InstancedMesh {
-  const n = 230;
-  const mesh = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.36, 0.5, 1, 4, 1).rotateY(Math.PI / 4).toNonIndexed(),
-    skin(0x33241d, { key: 'far', windows: 0.42, size: 3 }),
-    n,
-  );
-  const r = chance(67);
-  const o = new THREE.Object3D();
-  for (let i = 0; i < n; i++) {
-    const a = (r() + r() + r() - 1.5) * 0.62 - 0.1;
-    const d = 4500 + r() * 1700;
-    const mid = Math.exp(-((a + 0.1) ** 2) / 0.05);
-    const h = 130 + 260 * r() + 1150 * mid * r() ** 2.6;
-    const w = 60 + 120 * r() + h * 0.05;
-    o.position.set(Math.cos(a) * d, h / 2 - 10, Math.sin(a) * d);
-    o.scale.set(w, h, w * (0.6 + 0.6 * r()));
-    o.rotation.y = r() * 1.5;
-    o.updateMatrix();
-    mesh.setMatrixAt(i, o.matrix);
-  }
-  mesh.position.y = MARS_GROUND;
-  mesh.userData.farCity = n;
-  return mesh;
 }
 
 /** The huge orange moon: seas, craters and a lit side, sunk to its waist in the dust. */
