@@ -251,7 +251,7 @@ describe('GridMenu', () => {
     const { unmount } = render(<GridMenu />);
     const tab = screen.getByTestId('place-tab');
     expect(tab.textContent).toContain('Play');
-    expect(tab.textContent).toContain('Drive');
+    expect(tab.textContent).toContain('Space Race');
     fireEvent.click(screen.getByRole('button', { name: /Play/ }));
     expect(screen.getByRole('dialog', { name: 'Network menu' })).toBeTruthy();
     unmount();

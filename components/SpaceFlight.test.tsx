@@ -146,7 +146,7 @@ describe('Space', () => {
     expect(made).toHaveLength(1);
     expect(made[0].opts).toMatchObject({ parts: { frame: expect.any(String) } });
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getByRole('link', { name: 'Drive' }).getAttribute('href')).toBe(DRIVE_HREF);
+    expect(screen.getByRole('link', { name: 'Space Race' }).getAttribute('href')).toBe(DRIVE_HREF);
   });
 
   it('shows only hull and kills along the top (a calm screen)', () => {

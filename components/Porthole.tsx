@@ -22,8 +22,8 @@ export function Porthole({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      aria-label="Drive, on autopilot: open Drive"
-      title="Drive · autopilot · tap to drive"
+      aria-label="Space Race, on autopilot: open Space Race"
+      title="Space Race · autopilot · tap to drive"
       className="porthole"
       style={{
         position: 'absolute',

@@ -16,7 +16,7 @@ describe('the porthole', () => {
     const open = vi.fn();
     render(<Porthole onOpen={open} />);
     expect(screen.getByTitle('Drive on autopilot').getAttribute('src')).toBe(PORTHOLE_SRC);
-    fireEvent.click(screen.getByRole('button', { name: /open Drive/ }));
+    fireEvent.click(screen.getByRole('button', { name: /open Space Race/ }));
     expect(open).toHaveBeenCalled();
   });
 });

@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 
+import { GAME_NAME, GameName, labelFace, lit } from '@/components/drive/lettering';
 import type { WorldId } from '@/lib/art/drive-design';
 import { ordinal, type RaceResult } from '@/lib/art/race-result';
 import { trackInfo } from '@/lib/art/track-registry';
@@ -127,7 +128,7 @@ export function TitleScreen({ onEnter }: { onEnter: () => void }) {
   return (
     <div
       role="dialog"
-      aria-label="Colour Drive"
+      aria-label={GAME_NAME}
       data-testid="title-screen"
       onPointerDown={(e) => {
         e.stopPropagation();
@@ -151,21 +152,13 @@ export function TitleScreen({ onEnter }: { onEnter: () => void }) {
         @keyframes gs-in { from { opacity: 0 } to { opacity: 1 } }
         @keyframes gs-breathe { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
       `}</style>
-      <div
-        style={{
-          fontSize: 'clamp(40px, 8vw, 96px)',
-          letterSpacing: '0.16em',
-          textTransform: 'uppercase',
-          textShadow: `0 0 40px ${GOLD}55, 0 2px 14px rgba(0,0,0,0.7)`,
-        }}
-      >
-        Colour Drive
-      </div>
+      <GameName fontSize="clamp(48px, min(11vw, 20vh), 128px)" />
       <div
         style={{
           marginTop: 18,
-          fontSize: 12,
-          letterSpacing: '0.34em',
+          fontFamily: labelFace,
+          fontSize: 14,
+          letterSpacing: '0.3em',
           textTransform: 'uppercase',
           color: GOLD,
           animation: 'gs-breathe 2.6s ease-in-out infinite',
@@ -243,16 +236,7 @@ export function PauseMenu({
         .pause-bar:hover, .pause-bar:focus-within { animation: none; opacity: 1 }
         @media (prefers-reduced-motion: reduce) { .pause-bar { animation: none } }
       `}</style>
-      <span
-        style={{
-          fontSize: 11,
-          letterSpacing: '0.24em',
-          textTransform: 'uppercase',
-          color: t.colour,
-        }}
-      >
-        Paused
-      </span>
+      <span style={lit(20)}>Paused</span>
       <button type="button" onClick={onResume} style={{ ...link, color: `${quiet}0.95)` }}>
         Resume
       </button>
@@ -298,9 +282,7 @@ export function RaceResults({
         <div style={{ ...sheet('#ff5a1f'), textAlign: 'center', justifyItems: 'center' }}>
           <div
             style={{
-              fontSize: 'clamp(30px, 6vw, 46px)',
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
+              ...lit('clamp(32px, 6vw, 48px)'),
               color: '#ff7a2a',
               textShadow: '0 0 30px rgba(255,90,20,0.55)',
             }}
@@ -334,22 +316,9 @@ export function RaceResults({
   return (
     <Veil label="Results" testId="race-results">
       <div style={sheet(t.colour)}>
-        <div
-          style={{
-            fontSize: 11,
-            letterSpacing: '0.24em',
-            textTransform: 'uppercase',
-            color: t.colour,
-          }}
-        >
-          {t.name}
-        </div>
+        <div style={lit(24)}>{t.name}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
-          {result.place !== null && (
-            <span style={{ fontSize: 40, color: result.place === 1 ? GOLD : `${quiet}0.92)` }}>
-              {ordinal(result.place)}
-            </span>
-          )}
+          {result.place !== null && <span style={lit(40)}>{ordinal(result.place)}</span>}
           <span style={{ fontFamily: mono, fontSize: 26, fontVariantNumeric: 'tabular-nums' }}>
             {result.time}
           </span>

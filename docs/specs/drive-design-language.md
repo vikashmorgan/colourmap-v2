@@ -22,7 +22,14 @@ results. The rest of the app keeps `rules/design.md`; this is the game's own lay
 
 ## Type
 
-- The app's display serif for names (track names, titles, results), large and spaced.
+- Names and titles (the game's name, track names, menu categories, places, results) wear the Sky
+  Maps lettering (2026-12-24: "use the titles, use the typo of sky maps with the light effect"):
+  Shrikhand in warm cream (`#ffe2b4`) with a soft two-step glow, in plain title case, never spaced
+  out or all capitals. The current choice is lit; the others are the same letters with the light
+  off. The game's name also has the Sky Maps star before it, and both breathe over 6 to 7 seconds
+  (still when motion is reduced). Code: `components/drive/lettering.tsx`.
+- Righteous, its companion in Sky Maps, for the few small labels in capitals. The display serif
+  stays for reading text, options and buttons.
 - A narrow monospace for numbers (speed, times, places), tabular figures so they never jump.
 - Two sizes per screen at most besides the numbers.
 

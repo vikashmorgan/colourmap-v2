@@ -7,6 +7,7 @@ vi.mock('next/font/google', () => ({
   Courier_Prime: () => ({ variable: 'courier-font' }),
   Outfit: () => ({ variable: 'outfit-font' }),
   Righteous: () => ({ variable: 'righteous-font' }),
+  Shrikhand: () => ({ variable: 'shrikhand-font' }),
   Caveat: () => ({ variable: 'caveat-font' }),
   Kalam: () => ({ variable: 'kalam-font' }),
 }));
@@ -26,6 +27,7 @@ describe('RootLayout', () => {
     );
 
     expect(html).toContain('geist-font');
+    expect(html).toContain('shrikhand-font');
     expect(html).toContain('min-h-screen');
     expect(html).toContain('Child content');
   });
