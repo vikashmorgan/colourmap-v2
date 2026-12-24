@@ -1,7 +1,7 @@
 /**
  * The copper outposts in the asteroid field (docs/specs/drive-space.md, "Round 21: copper domes and
  * mining stations"): a town of domes on a flat-topped rock, a drill over a glowing bore, a ring
- * clamped round a rock, and a rock split open on its ore. A few simple shapes, worn sand copper,
+ * round a great copper building (metal-core.ts), and a rock split open on its ore. A few simple shapes, worn sand copper,
  * and thin warm light. Where they stand and what is solid is lib/art/space-outposts.ts.
  */
 
@@ -45,6 +45,7 @@ import {
   walkway,
   whips,
 } from './flat-domes';
+import { bodyOut, facing, metalCore } from './metal-core';
 import { SUN_DIR } from './props';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -553,31 +554,23 @@ function ring(): Station {
     f.lamp(R - w * 1.7, 0, 0, 44, 0.8, 0);
     f.lamp(R + w * 1.8, 0, 0, 34, 0.6, 0);
   });
-  // Four arms reaching in, each biting the rock with a bright cutter.
+  // Four arms reaching in, each let into the heart through a thick copper collar.
   f.round(
     4,
     () => {
       f.box([w * 1.9, w * 1.9, w * 2.8], [R + w * 0.16, -w * 0.95, 0], 'sand', { plate: 5 });
-      f.truss(V(R - w, 0, 0), V(112, 0, 0), 11, 1.2, 'sand');
-      f.bar(V(R - w, 0, 0), V(98, 0, 0), 4.4, 'copper', 10);
-      f.at(108, 0, 0, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), HALF), () => {
-        f.shaft([12, 8, 9], [0, -6, 0], 'iron', { seg: 20 });
-        f.turned(
-          [
-            [12, 0],
-            [9, 10],
-            [3, 22],
-          ],
-          [0, 3, 0],
-          'copper',
-          { seg: 20, plate: 4 },
-        );
-        f.hoop(12.4, 0.6, 2, 'neon', 0, TAU, 28);
+      f.truss(V(R - w, 0, 0), V(104, 0, 0), 11, 1.2, 'sand');
+      f.bar(V(R - w, 0, 0), V(94, 0, 0), 4.4, 'copper', 10);
+      f.at(96, 0, 0, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -HALF), () => {
+        f.shaft([15, 13.5, 6], [0, -1, 0], 'burnt', { seg: 28 });
+        f.shaft([11, 9.5, 7], [0, 5, 0], 'copper', { seg: 28 });
+        f.hoop(12.4, 0.35, 5.2, 'neon', 0, TAU, 28);
       });
-      f.lamp(94, 0, 0, 74, 4, 58);
+      f.lamp(108, 0, 0, 34, 1.1, 0);
     },
     TAU / 8,
   );
+  metalCore(f, RING_SIDE);
   // A quarter of flat domes on the side you come to, where the rock is cut level for them
   // (asked 2026-12-24: "an area of domes on one side of this").
   const { n: face, h: level } = RING_SIDE;
@@ -588,6 +581,16 @@ function ring(): Station {
     out.z * level,
     new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), out),
     () => {
+      // The round deck they stand on, let into the heart's flat side.
+      f.shaft([57, 57, 13], [0, -16, 0], 'burnt', { seg: 64 });
+      f.shaft([54, 54, 2], [0, -3, 0], 'iron', { seg: 64 });
+      f.shaft([56, 55, 1.2], [0, -1.2, 0], 'copper', { seg: 64, plate: 9 });
+      f.round(28, (i) => {
+        if (i % 7 < 5) f.box([0.5, 2.6, 6.5], [57, -11, 0], 'window');
+      });
+      for (const r of [22, 38]) f.hoop(r, 0.5, 0, 'burnt', 0, TAU, 28);
+      f.hoop(55.4, 0.9, -0.2, 'sand', 0, TAU, 48);
+      f.hoop(54.6, 0.28, -2, 'neon', 0, TAU, 48);
       f.at(-6, 0, 0, 0, () => domeTower(f, 19, 50));
       f.at(24, 0, -13, 0.4, () => bandDome(f, 14));
       f.at(21, 0, 18, 5.6, () => eyeDome(f, 14));
@@ -632,24 +635,31 @@ function ring(): Station {
   f.at(0, -74, 0, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI), () =>
     tierDome(f, 20),
   );
-  return {
-    still: f,
-    bodies: [
-      {
-        look: {
-          r: RING.rock,
-          seed: 41,
-          shape: [1.05, 1, 1.05],
-          cuts: [
-            { n: V(0, 1, 0), h: 75 },
-            { n: V(0, -1, 0), h: 75 },
-            { n: out, h: level },
-          ],
-        },
-        at: V(0, 0, 0),
-      },
-    ],
-  };
+  // Works along its shoulders, so the roofs read as a town and not as bare ledges.
+  for (const [a, y, inset, build] of [
+    [0.3, 75, 14, () => mesaBlock(f, 18, 12, 15)],
+    [1.2, 75, 11, () => mesaBlock(f, 12, 7, 20)],
+    [2.45, 75, 14, () => finTower(f, 4.6, 28)],
+    [3.4, 75, 14, () => mesaBlock(f, 17, 15, 13)],
+    [4.4, 75, 13, () => mesaBlock(f, 15, 9, 22)],
+    [5.4, 75, 13, () => mesaBlock(f, 13, 18, 12)],
+  ] as [number, number, number, () => void][]) {
+    const [x, z] = facing(a);
+    const r = bodyOut(a, y, RING_SIDE) - inset;
+    f.at(x * r, y, z * r, a, build);
+  }
+  // Domes growing out of its other flanks.
+  for (const [a, y, build] of [
+    [-HALF, 14, () => bandDome(f, 17)],
+    [-HALF + 0.42, -14, () => bandDome(f, 11)],
+    [0.1, 12, () => bandDome(f, 14)],
+  ] as [number, number, () => void][]) {
+    const [x, z] = facing(a);
+    const r = bodyOut(a, y, RING_SIDE) + 2.5;
+    const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(x, 0, z));
+    f.at(x * r, y, z * r, q, build);
+  }
+  return { still: f, bodies: [] };
 }
 
 function split(): Station {

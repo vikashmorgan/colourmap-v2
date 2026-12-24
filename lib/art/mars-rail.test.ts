@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { deepMineSolids } from './deep-mine-town';
 import { insideSolid, type MarsSolid, marsCitySolids } from './mars-city';
 import { BANKS, MAGMA_RIVERS } from './mars-magma';
 import {
@@ -27,6 +28,7 @@ const others: MarsSolid[] = [
   ...marsCitySolids(0).filter((s) => !s.tag.startsWith('rail')),
   ...rallySolids(0),
   ...worksSolids(0),
+  ...deepMineSolids(0),
 ];
 
 describe('the high railway', () => {

@@ -6,6 +6,7 @@
  * World axes: x right, y up, z forward from the Ember carrier toward the Raider dreadnought.
  */
 
+import { deepMineFloor, deepMineSolids } from './deep-mine-town';
 import {
   gateCentre,
   insideSolid,
@@ -1018,6 +1019,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
             ...campSolids(MARS_GROUND),
             ...worksSolids(MARS_GROUND),
             ...rallyCrystalSolids(MARS_GROUND),
+            ...deepMineSolids(MARS_GROUND),
           ]
         : [],
     clock: 0,
@@ -1304,7 +1306,8 @@ export function onTail(b: Battle, c: Craft): boolean {
 
 /** Keeps a craft above the Mars floor; your hard dive into it is a crash that costs hull. */
 /** The top of the sand under a point: the flat desert, or the rally's higher plain. */
-export const marsFloor = (p: Vec3) => MARS_GROUND + rallyFloor(p[0], p[2]);
+export const marsFloor = (p: Vec3) =>
+  MARS_GROUND + (deepMineFloor(p[0], p[2]) ?? rallyFloor(p[0], p[2]));
 
 function groundCheck(b: Battle, c: Craft) {
   const floor = marsFloor(c.pos) + GROUND_CLEAR;
