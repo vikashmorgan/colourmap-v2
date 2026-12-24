@@ -108,6 +108,14 @@ export function hullSkin(
       .replace(
         '#include <normal_fragment_maps>',
         '#include <normal_fragment_maps>\nnormal = bumped(normal, -vViewPosition, hHigh);',
+      )
+      // Far off, the haze washes the copper out to grey: it is given its warmth back.
+      .replace(
+        '#include <fog_fragment>',
+        `#include <fog_fragment>
+        #ifdef USE_FOG
+          gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.25, 0.78, 0.44), fogFactor);
+        #endif`,
       );
   };
   mat.customProgramCacheKey = () => `hull-${size}-${shine}`;

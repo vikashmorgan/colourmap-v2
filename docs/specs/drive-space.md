@@ -1255,6 +1255,26 @@ the cities with their turrets … attack and conquer them."
 - Each planet has its own station in the sky above it.
 - You can dive into a planet's atmosphere and attack its cities and their turrets, to conquer them.
 
+## Round 31: the two great motherships rebuilt (built 2026-12-24)
+
+Asked, of the Halo carrier and the Ring-drive: "improve both motherships of the designs we've made
+for the rest". They are built like the domes and stations, in `components/space/carrier-hulls.ts`.
+
+- **Halo.** A long round hull in place of the square block, belted, with two rows of round windows
+  down each side and pipes along its shoulders. Its stern swells into a round shoulder that closes
+  like a dome over three cowled engines. Flat domes stand on its back and hang below. The great ring
+  is sixteen rounded copper hulls on a dark core, eight of them with a dome, on four braced arms.
+- **Ring-drive.** The same ship: stacked decks with lit floors, long fingers past the prow, the ring
+  engine. The decks have soft edges, the backs over and under them are whalebacks with a great dome
+  on the crest and others stepping down to the bow, and the engine sits in a deep ribbed collar.
+- One dome on each is golden: the Halo's second, the Ring-drive's greatest.
+- **Wings** on both are thick, rounded in front and thin behind, with neon along the back edge, domes
+  on top and a pod at each tip. The emblem, the launch hatch and the flames stay.
+- Both weather as they are hurt, and have a coarse copy for far away.
+- **No grey from far off.** Distance washed the copper hulls out to grey, the pirate mothership most.
+  They keep their warmth now. The Nova Core station, its comet's factories and the clockwork round
+  the Mars gate are copper too.
+
 ## Round 32: the pulse factory (built 2026-12-24)
 
 Asked: factories that harness the pulse in the land "through webs of tubes, tunnels, cables", that
