@@ -12,9 +12,11 @@ import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
 import { marsCrystals } from './crystal-land';
+import { deepMine } from './deep-mine';
 import { desertTown, farTown } from './desert-town';
 import { fallenRing } from './fallen-ring';
 import { formations } from './formations';
+import { harvestTerraces } from './harvest-terraces';
 import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
 import { magma } from './magma';
@@ -249,6 +251,12 @@ export function marsWorld(): MarsWorldView {
   const fire = magma();
   fire.position.y = MARS_GROUND;
   group.add(fire);
+  // The deep mine, and the terraces where its liquid is harvested (lib/art/deep-mine.ts).
+  const deep = [deepMine(), harvestTerraces()];
+  for (const d of deep) {
+    d.group.position.y = MARS_GROUND;
+    group.add(d.group);
+  }
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
   // The clay town by its shore (lib/art/desert-town.ts).
@@ -263,6 +271,7 @@ export function marsWorld(): MarsWorldView {
       (devils.userData.tick as (t: number) => void)(t);
       (wall.userData.tick as (t: number) => void)(t);
       city.update(t);
+      for (const d of deep) d.update(t);
     },
     haze(camera, out) {
       skyToward(camera.getWorldDirection(look), camera.position, out);
