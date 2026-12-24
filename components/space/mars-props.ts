@@ -12,6 +12,7 @@ import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
 import { marsCrystals } from './crystal-land';
+import { desertTown, farTown } from './desert-town';
 import { fallenRing } from './fallen-ring';
 import { formations } from './formations';
 import { HULL, hullSkin } from './hull-skin';
@@ -19,7 +20,7 @@ import { landedShip } from './landed-ship';
 import { magma } from './magma';
 import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
-import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
+import { boulders, desert, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsTowns } from './mars-towns';
 import { spindrift, stormWall } from './mars-weather';
@@ -183,7 +184,7 @@ export interface MarsWorldView {
 export function marsWorld(): MarsWorldView {
   const group = new THREE.Group();
   const devils = dustDevils();
-  group.add(marsSkyDome(), desert(), mesas(), boulders(), farCity(), devils);
+  group.add(marsSkyDome(), desert(), mesas(), boulders(), farTown(), devils);
   const wall = stormWall();
   group.add(wall, spindrift());
   const ring = fallenRing();
@@ -250,6 +251,8 @@ export function marsWorld(): MarsWorldView {
   group.add(fire);
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
+  // The clay town by its shore (lib/art/desert-town.ts).
+  group.add(desertTown(MARS_GROUND));
   const look = new THREE.Vector3();
   return {
     group,

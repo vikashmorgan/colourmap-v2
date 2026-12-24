@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   bakeLight,
+  CLAY,
   COPPER,
+  claySkin,
   conduitSkin,
   copperSkin,
   Forge,
@@ -231,5 +233,30 @@ describe('the rock', () => {
     for (let i = 0; i < bake.count; i++) if (bake.getW(i) > 0.5) glowing++;
     expect(glowing).toBeGreaterThan(0);
     expect(glowing).toBeLessThan(bake.count / 2);
+  });
+});
+
+describe('clay', () => {
+  it('is never metal, and builds near and far in its own tones', () => {
+    expect(claySkin().metalness).toBe(0);
+    const { works } = nearAndFar(
+      (f) => f.box([40, 40, 40], [0, 0, 0], 'sand'),
+      UP,
+      [],
+      claySkin(),
+      new THREE.Vector3(),
+      10,
+      () => {},
+      CLAY,
+    );
+    const sand = new THREE.Color(CLAY.sand);
+    let found = 0;
+    works.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const c = o.geometry.attributes.color;
+      expect(c.getX(0) / c.getZ(0)).toBeCloseTo(sand.r / sand.b, 1);
+      found++;
+    });
+    expect(found).toBe(2);
   });
 });

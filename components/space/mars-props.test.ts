@@ -43,10 +43,10 @@ describe('the Mars props', () => {
     w.update(1);
   });
 
-  it('puts everything in the one Mars air: a sky, mesas, a far city, rocks and dust devils', () => {
+  it('puts everything in the one Mars air: a sky, mesas, a far town, rocks and dust devils', () => {
     const seen = new Set<string>();
     w.group.traverse((o) => {
-      for (const k of ['sky', 'mesas', 'farCity', 'boulders', 'devils'])
+      for (const k of ['sky', 'mesas', 'farTown', 'boulders', 'devils'])
         if (o.userData[k]) seen.add(k);
       if (!(o instanceof THREE.Mesh)) return;
       const m = o.material as THREE.Material;
