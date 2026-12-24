@@ -1009,6 +1009,42 @@ in some parts … and on Mars. It's just like some places can have a golden dome
   no pale or orange bands. Only the iron foot, bars and cap stay dark, and thin neon and small
   windows stay lit. Shapes are the same as before; what is solid does not change.
 
+## Round 25: the Mars Rally (built 2026-12-24, from his pictures)
+
+Asked 2026-12-24, with five pictures of cars racing over a red desert: "Does this give u idea for
+drive game / I like the large race ground with diff cars. Does it offer elements for mars planet",
+then "ideally it should be part of the 3d map. But race able in spaceship drive mode".
+
+- **Part of the map**: a wide plain of cracked red sand on the Mars place, south of the cities, with
+  a 7.5 km loop between layered red buttes, four dunes to jump, a shallow lake and five copper dome
+  camps. You see it from the fight above and can fly down over it. The sand and the rocks are solid
+  to ships and bolts.
+- **Drive mode**: your own ship drops to the sand and drives. It floats just over the ground, slides
+  in the turns, flies off the dunes and skims the lake, with a torn red flag at its tail. The fight
+  waits, out of sight, until you leave.
+- **Three rivals**, each its own car: **Rust** (a teal muscle car, even at everything), **The Ox** (an
+  armoured truck on six wheels: slowest flame, never minds water or a shove) and **Needle** (a low
+  black wedge: fastest, and the lake slows it most). They wait on the grid whenever you are over Mars.
+- **The race**: a count of three, two laps through ten gates of red flags. A gate you miss must be
+  gone back for; the gold ring shows the next one. Far off the way you are told to turn back.
+- **Flame**: a tank that burns for about 3 seconds and fills again by itself in about 11; each gate
+  gives a little back. Without it you come last, with it well used you win.
+- **The look**: long low shadows, dust trails, tyre tracks pressed in the sand that the wind fills in
+  again, spray in the lake, which mirrors the sky and the nearest rocks. No streak lines while racing.
+- **How you get in**: **Mars Rally** in the launch menu or the Menu, or fly low through the start
+  under your carrier in the middle of the fight. From space you ride the tunnel first.
+- **The screen**: your place, the lap, the clock and km/h along the top; **Flame** and **Brake** for
+  the thumb, the flame left over them. Guns, roll, hull, shield and the mission line are hidden. Keys:
+  left and right steer, Shift flame, Space or down brakes, V view, Esc leaves.
+- **The end**: your place, your time and the order, with **Race again** (Enter) and **Fly on** (Esc),
+  which puts you back in the fight, climbing away with your squadron. The start will not take you in
+  again for 8 seconds.
+- **Light to run**: buttes are four shapes repeated and drawn by quarter; a phone gets coarser rock,
+  fewer stones and fewer puffs of dust. Nothing is loaded.
+- Not yet: choosing one of the cars for yourself, and best times kept.
+- Code: rules `lib/art/space-rally.ts`, ground `lib/art/space-rally-land.ts`, pictures
+  `components/space/rally*.ts`, screen `components/space/RallyHud.tsx`.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

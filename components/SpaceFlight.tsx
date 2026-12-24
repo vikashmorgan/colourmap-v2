@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
+import { FlameTank, RallyBar, RallyCard, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
@@ -49,6 +50,7 @@ import {
 } from '@/lib/art/space-design';
 import { CREW } from '@/lib/art/space-mission';
 import type { ShipLook } from '@/lib/art/space-paint';
+import type { RallyStatus } from '@/lib/art/space-rally';
 import { WEATHERS } from '@/lib/art/weather';
 
 export const DRIVE_HREF = '/geometry-field/drive';
@@ -102,6 +104,7 @@ const START: SpaceStatus = {
   wing: 0,
   wingCool: 0,
   speed: 0,
+  race: null,
   charge: 0,
   inWave: 0,
 };
@@ -138,14 +141,16 @@ export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
 /** Two taps of the same turn key within this many ms make a barrel roll. */
 export const DOUBLE_TAP_MS = 260;
 
-/** How a note looks: a plain line, a kill streak, or a warning. */
-export type NoteTone = 'plain' | 'streak' | 'warn';
+/** How a note looks: a plain line, a kill streak, a warning, or a race's big count. */
+export type NoteTone = 'plain' | 'streak' | 'warn' | 'count';
 export const toneOf = (e: BattleEvent): NoteTone =>
   e.type === 'streak'
     ? 'streak'
     : e.type === 'chased' || (e.type === 'mine' && e.you)
       ? 'warn'
-      : 'plain';
+      : e.type === 'rally' && (e.what === 'count' || e.what === 'go')
+        ? 'count'
+        : 'plain';
 
 /** The thumb's offset from where it went down, as a stick: -1..1 each way (up is +climb). */
 export function stickOf(dx: number, dy: number, reach = STICK_REACH) {
@@ -389,7 +394,8 @@ export default function SpaceFlight() {
       const h = held.current;
       s.pad.turn = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0);
       s.pad.climb = (h.has('up') ? 1 : 0) - (h.has('down') ? 1 : 0);
-      s.pad.fire = h.has('fire');
+      // Racing, Down brakes as well as Space.
+      s.pad.fire = h.has('fire') || (racingRef.current !== null && h.has('down'));
       s.pad.boost = h.has('boost');
     };
     const down = (e: KeyboardEvent) => {
@@ -403,6 +409,18 @@ export default function SpaceFlight() {
       }
       const s = sceneRef.current;
       if (!s) return;
+      if (racingRef.current) {
+        // In the race only the wheel, the flame, the brake, the view and the sound answer.
+        if (e.code === 'Escape') {
+          s.endRally();
+          return;
+        }
+        if (e.code === 'Enter' && racingRef.current === 'done') {
+          s.startRally();
+          return;
+        }
+        if (!KEYS[e.code] && e.code !== 'KeyV' && e.code !== 'KeyM') return;
+      }
       if (designRef.current.designing) {
         const moves: Record<string, [number, number]> = {
           ArrowRight: [1, 0],
@@ -467,7 +485,7 @@ export default function SpaceFlight() {
       if (!k) return;
       e.preventDefault();
       // A quick double tap left or right rolls that way.
-      if ((k === 'left' || k === 'right') && !e.repeat) {
+      if ((k === 'left' || k === 'right') && !e.repeat && !racingRef.current) {
         const now = performance.now();
         const last = lastTap.current;
         if (last.key === k && now - last.at < DOUBLE_TAP_MS) {
@@ -512,6 +530,17 @@ export default function SpaceFlight() {
   const launch = () => {
     setLaunching(false);
     sceneRef.current?.show(null);
+  };
+  /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
+  const race = () => {
+    setMenu(false);
+    if (launchingRef.current) launch();
+    sceneRef.current?.startRally();
+  };
+  const leaveRace = () => {
+    setMenu(false);
+    setNote(null);
+    sceneRef.current?.endRally();
   };
   const pickShipRef = useRef(pickShip);
   pickShipRef.current = pickShip;
@@ -595,6 +624,9 @@ export default function SpaceFlight() {
     onPointerLeave: () => hold(key, false),
   });
 
+  const rally = status.race;
+  const racingRef = useRef<RallyStatus['phase'] | null>(null);
+  racingRef.current = rally?.phase ?? null;
   const message = verdict(status, Math.max(0, downs - 1));
   // You are going down (or down): the screen is the fall, no buttons.
   const downed = status.hp <= 0 || status.phase === 'down';
@@ -678,7 +710,9 @@ export default function SpaceFlight() {
           </div>
         )}
 
-        {note && <Note key={note.n} text={note.text} tone={note.tone} onDone={clearNote} />}
+        {note && rally?.phase !== 'done' && (
+          <Note key={note.n} text={note.text} tone={note.tone} onDone={clearNote} />
+        )}
 
         {/* The lock marker over the locked pirate (moved by the scene each frame). */}
         <div
@@ -780,18 +814,25 @@ export default function SpaceFlight() {
               Menu
             </button>
           )}
-          <div style={{ display: 'grid', gap: 4, minWidth: 150 }}>
-            <ShieldBar shield={status.shield} />
-            <HullBar hp={status.hp} share={hpN} />
-            <Parts parts={status.parts} docked={status.docked} />
-          </div>
-          <span data-testid="kills" style={{ marginLeft: 'auto', fontSize: 13 }}>
-            <strong style={{ fontSize: 16 }}>{status.kills}</strong> down
-          </span>
+          {rally ? (
+            <RallyBar race={rally} />
+          ) : (
+            <>
+              <div style={{ display: 'grid', gap: 4, minWidth: 150 }}>
+                <ShieldBar shield={status.shield} />
+                <HullBar hp={status.hp} share={hpN} />
+                <Parts parts={status.parts} docked={status.docked} />
+              </div>
+              <span data-testid="kills" style={{ marginLeft: 'auto', fontSize: 13 }}>
+                <strong style={{ fontSize: 16 }}>{status.kills}</strong> down
+              </span>
+            </>
+          )}
         </div>
         {menu && !designing && (
           <fieldset
             aria-label="Menu"
+            className="space-menu"
             style={{
               position: 'absolute',
               top: 'calc(96px + env(safe-area-inset-top))',
@@ -807,6 +848,10 @@ export default function SpaceFlight() {
               zIndex: 2,
             }}
           >
+            {/* On a phone held sideways one column would run off the screen. */}
+            <style>{`@media (max-height: 480px) {
+              .space-menu { grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
+            }`}</style>
             <Link
               href={DRIVE_HREF}
               style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
@@ -815,14 +860,23 @@ export default function SpaceFlight() {
             </Link>
             <button
               type="button"
-              onClick={() => {
-                setMenu(false);
-                openDesign(true);
-              }}
+              onClick={rally ? leaveRace : race}
               style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
             >
-              Design
+              {rally ? 'Leave the race' : 'Mars Rally'}
             </button>
+            {!rally && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenu(false);
+                  openDesign(true);
+                }}
+                style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+              >
+                Design
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={soundOn}
@@ -848,35 +902,39 @@ export default function SpaceFlight() {
             >
               View: {status.view === 'chase' ? 'Chase' : status.view === 'far' ? 'Far' : 'Cockpit'}
             </button>
-            <button
-              type="button"
-              aria-pressed={status.lockOn}
-              onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
-              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
-            >
-              {status.lockOn ? 'Lock on' : 'Lock off'}
-            </button>
+            {!rally && (
+              <button
+                type="button"
+                aria-pressed={status.lockOn}
+                onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
+                style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+              >
+                {status.lockOn ? 'Lock on' : 'Lock off'}
+              </button>
+            )}
           </fieldset>
         )}
-        <div
-          data-testid="stage-line"
-          style={{
-            position: 'absolute',
-            top: 'calc(96px + env(safe-area-inset-top))',
-            left: 12,
-            fontSize: 12,
-            color: GOLD,
-            pointerEvents: 'none',
-          }}
-        >
-          {stageLine(status)}
-          {status.overcharge > 0 && (
-            <span data-testid="overcharge" style={{ marginLeft: 12, color: '#ff9a50' }}>
-              Overcharged {status.overcharge} s
-            </span>
-          )}
-        </div>
-        {status.heat > 0.02 && (
+        {!rally && (
+          <div
+            data-testid="stage-line"
+            style={{
+              position: 'absolute',
+              top: 'calc(96px + env(safe-area-inset-top))',
+              left: 12,
+              fontSize: 12,
+              color: GOLD,
+              pointerEvents: 'none',
+            }}
+          >
+            {stageLine(status)}
+            {status.overcharge > 0 && (
+              <span data-testid="overcharge" style={{ marginLeft: 12, color: '#ff9a50' }}>
+                Overcharged {status.overcharge} s
+              </span>
+            )}
+          </div>
+        )}
+        {status.heat > 0.02 && !rally && (
           <div
             data-testid="heat"
             style={{
@@ -935,7 +993,7 @@ export default function SpaceFlight() {
             willChange: 'transform',
           }}
         >
-          {goal.near && <IntelReticle size={150} color={GOLD} lockKey={goal.name} />}
+          {goal.near && !rally && <IntelReticle size={150} color={GOLD} lockKey={goal.name} />}
           <div
             style={{
               position: 'absolute',
@@ -955,8 +1013,10 @@ export default function SpaceFlight() {
               left: -80,
               width: 160,
               textAlign: 'center',
-              fontSize: 12,
-              color: GOLD,
+              fontSize: rally ? 13 : 12,
+              // Gold would be lost on the pale sand.
+              color: rally ? '#F5ECDC' : GOLD,
+              textShadow: rally ? SHADE : undefined,
               whiteSpace: 'nowrap',
             }}
           >
@@ -972,18 +1032,56 @@ export default function SpaceFlight() {
               width: '100%',
               textAlign: 'center',
               fontSize: 12,
-              color: `${ink}0.55)`,
+              color: rally ? '#F5ECDC' : `${ink}0.55)`,
+              textShadow: rally ? SHADE : undefined,
               margin: 0,
               pointerEvents: 'none',
             }}
           >
-            Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive)
-            · L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X
-            its attack · F Shockwave · C squadron · V view · E design
+            {rally
+              ? 'Left and right steer · Shift flame · Space or down brake · V view · Esc leave'
+              : `Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive) · L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X its attack · F Shockwave · C squadron · V view · E design`}
           </p>
         )}
 
-        {!designing && (
+        {rally && rally.phase !== 'done' && (
+          <div
+            style={{
+              position: 'absolute',
+              right: 16,
+              bottom: 'calc(28px + env(safe-area-inset-bottom))',
+              display: 'grid',
+              justifyItems: 'end',
+              gap: 12,
+            }}
+          >
+            <FlameTank tank={rally.tank} />
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+              <button
+                type="button"
+                {...holdProps('fire')}
+                style={{ ...pill, width: 78, height: 78, fontSize: 15 }}
+              >
+                Brake
+              </button>
+              <button
+                type="button"
+                {...holdProps('boost')}
+                style={{
+                  ...pill,
+                  width: 104,
+                  height: 104,
+                  fontSize: 18,
+                  borderColor: 'rgba(255,140,60,0.8)',
+                  background: 'rgba(120,48,20,0.55)',
+                }}
+              >
+                Flame
+              </button>
+            </div>
+          </div>
+        )}
+        {!designing && !rally && (
           <>
             {/* Fire, Boost and Lock, bottom right for the thumb. */}
             <div
@@ -1051,6 +1149,7 @@ export default function SpaceFlight() {
         )}
       </div>
 
+      {rally?.phase === 'done' && <RallyCard race={rally} onAgain={race} onLeave={leaveRace} />}
       {message && !designing && (
         <div
           style={{
@@ -1092,6 +1191,7 @@ export default function SpaceFlight() {
           onStep={pickShip}
           onPaint={paintShip}
           onLaunch={launch}
+          onRace={race}
         />
       )}
 
@@ -1278,7 +1378,16 @@ function Note({ text, tone, onDone }: { text: string; tone: NoteTone; onDone: ()
         }
       : tone === 'warn'
         ? { border: `1px solid ${RED}` }
-        : {};
+        : tone === 'count'
+          ? {
+              background: 'transparent',
+              border: 'none',
+              top: '16%',
+              fontSize: 64,
+              lineHeight: 1.2,
+              textShadow: '0 2px 8px rgba(11,9,7,0.8), 0 0 24px rgba(255,140,60,0.55)',
+            }
+          : {};
   useEffect(() => {
     const t = window.setTimeout(onDone, NOTE_MS);
     return () => window.clearTimeout(t);
@@ -1518,12 +1627,14 @@ function LaunchMenu({
   onStep,
   onPaint,
   onLaunch,
+  onRace,
 }: {
   ship: string;
   look: ShipLook;
   onStep: (dir: number) => void;
   onPaint: (look: ShipLook) => void;
   onLaunch: () => void;
+  onRace: () => void;
 }) {
   const wide = useShortWide();
   const name = SHIP_CHOICES.find((o) => o.id === ship)?.name ?? ship;
@@ -1594,24 +1705,43 @@ function LaunchMenu({
   const go = (
     <div style={{ display: 'grid', justifyItems: 'center', gap: 16 }}>
       <ShipPaint look={look} onChange={onPaint} />
-      <button
-        type="button"
-        onClick={onLaunch}
-        style={{
-          border: '1px solid rgba(255,140,60,0.8)',
-          background: 'rgba(120,48,20,0.55)',
-          boxShadow: '0 0 16px rgba(255,110,40,0.35)',
-          color: '#F5ECDC',
-          fontFamily: serif,
-          borderRadius: 999,
-          padding: '12px 48px',
-          fontSize: 16,
-          letterSpacing: '0.3em',
-          cursor: 'pointer',
-        }}
-      >
-        LAUNCH
-      </button>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
+        <button
+          type="button"
+          onClick={onLaunch}
+          style={{
+            border: '1px solid rgba(255,140,60,0.8)',
+            background: 'rgba(120,48,20,0.55)',
+            boxShadow: '0 0 16px rgba(255,110,40,0.35)',
+            color: '#F5ECDC',
+            fontFamily: serif,
+            borderRadius: 999,
+            padding: '12px 32px',
+            fontSize: 16,
+            letterSpacing: '0.3em',
+            cursor: 'pointer',
+          }}
+        >
+          LAUNCH
+        </button>
+        <button
+          type="button"
+          onClick={onRace}
+          style={{
+            border: `1px solid ${ink}0.35)`,
+            background: 'rgba(28,20,14,0.55)',
+            color: `${ink}0.92)`,
+            fontFamily: serif,
+            borderRadius: 999,
+            padding: '12px 24px',
+            fontSize: 16,
+            letterSpacing: '0.2em',
+            cursor: 'pointer',
+          }}
+        >
+          MARS RALLY
+        </button>
+      </div>
       <Link
         href="/geometry-field/mothership"
         style={{ fontSize: 14, letterSpacing: '0.2em', color: `${ink}0.7)` }}
@@ -1623,6 +1753,7 @@ function LaunchMenu({
   return (
     <section
       data-testid="launch-menu"
+      className="launch-menu"
       aria-label="Choose your ship"
       style={{
         position: 'absolute',
