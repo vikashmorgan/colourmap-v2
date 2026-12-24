@@ -606,6 +606,12 @@ describe('round 14: phone speed', () => {
     } finally {
       window.matchMedia = was;
     }
+  });
+
+  it('keeps antialiasing on a computer', async () => {
+    const three = (await import('three')) as unknown as {
+      WebGLRenderer: { made: Record<string, unknown>[] };
+    };
     const { scene } = make();
     expect(scene.phone).toBe(false);
     expect(three.WebGLRenderer.made.at(-1)?.antialias).toBe(true);
