@@ -17,6 +17,7 @@ import {
   pushOut,
   solidAhead,
 } from './mars-city';
+import { trainSolidsNear } from './mars-rail';
 import {
   type BoltLook,
   CHAIN_HOPS,
@@ -361,6 +362,8 @@ export interface Battle {
   dishes: Rock[];
   /** Over Mars, the city's towers, works, bridges, pipes, domes and bubbles (lib/art/mars-city.ts). */
   city: MarsSolid[];
+  /** The world's clock (s), which the Mars trains run by; the scene keeps it. */
+  clock: number;
   /** The choice inside each gun school (lib/art/space-arms.ts). */
   mods: Record<WeaponId, ModId>;
   /** Seconds your guns stay jammed by a pirate's electric bolt. */
@@ -1019,6 +1022,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
             ...deepMineSolids(MARS_GROUND),
           ]
         : [],
+    clock: 0,
     mods: { ...DEFAULT_MODS, ...s.mods },
     jam: 0,
     echoes: [],
@@ -1462,7 +1466,9 @@ export function step(b: Battle, pad: Pad, dt: number) {
       }
     }
     // The city over Mars: towers, works, bridges, pipes and domes push you out and cost hull.
-    for (const sol of b.city) {
+    const trains =
+      c.player && b.place === 'mars' ? trainSolidsNear(b.clock, c.pos, MARS_GROUND) : [];
+    for (const sol of trains.length ? [...b.city, ...trains] : b.city) {
       const out = pushOut(sol, c.pos, radiusOf(c.kind));
       if (!out) continue;
       c.pos = out;

@@ -15,6 +15,7 @@ import { desertTownSolids } from './desert-town';
 import { formationSolids } from './mars-formations';
 import { magmaSolids } from './mars-magma';
 import { oasisSolids } from './mars-oasis';
+import { railSolids } from './mars-rail';
 import { ringSolids } from './mars-ring';
 import { MARS_SHIPS, marsShipSolids } from './mars-ships';
 import { marsTownSolids } from './mars-towns';
@@ -495,6 +496,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   out.push(...formationSolids(ground));
   out.push(...ringSolids(ground));
   out.push(...oasisSolids(ground), ...desertTownSolids(ground));
+  out.push(...railSolids(ground));
   return out;
 }
 
