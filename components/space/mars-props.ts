@@ -11,6 +11,7 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
+import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
 import { inAir, marsSkyDome, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
@@ -41,12 +42,8 @@ export const MARS_SUNLIGHT = {
  */
 export function clockwork(R: number): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({
-    color: 0x5a544c,
-    metalness: 0.85,
-    roughness: 0.4,
-  });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x221e1b, metalness: 0.6, roughness: 0.6 });
+  const metal = hullSkin(HULL.copper, { plate: 9 });
+  const dark = hullSkin(HULL.umber, { plate: 6, glow: 0.02 });
   const lit = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#ffb070').multiplyScalar(1.5),
     toneMapped: false,

@@ -18,6 +18,7 @@ import {
   SPLIT,
   TOWN,
 } from '@/lib/art/space-outposts';
+import { cowl } from './carrier-hulls';
 import {
   copperSkin,
   Forge,
@@ -914,39 +915,7 @@ function ship(): Station {
       Math.sin(a) * 16,
       Math.cos(a) * 16,
       new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), HALF),
-      () => {
-        // The cowl, then the bell flaring out of it.
-        f.turned(
-          [
-            [12.4, -14],
-            [12.8, 2],
-            [12, 9],
-            [12, 9],
-            [9, 12],
-            [6.4, 12.5],
-          ],
-          [0, 0, 0],
-          'burnt',
-          { seg: 28, plate: 6 },
-        );
-        f.hoop(12.2, 0.9, 9, 'sand', 0, TAU, 28);
-        f.turned(
-          [
-            [6.5, 8],
-            [8.4, 14],
-            [11, 26],
-            [11, 26],
-            [10, 26],
-            [6.4, 12],
-          ],
-          [0, 0, 0],
-          'copper',
-          { seg: 28, plate: 5 },
-        );
-        f.hoop(10.6, 0.6, 26, 'sand', 0, TAU, 28);
-        f.shaft([7.4, 7.4, 0.5], [0, 15, 0], 'neon', { seg: 24 });
-        f.lamp(0, 28, 0, 36, 1.4, 50);
-      },
+      () => cowl(f, 12.8),
     );
   // Cups, masts, pipes along the flanks and cables between the domes.
   f.at(-96, 20, 0, 2.2, () => antennaMast(f, 46, 13));
