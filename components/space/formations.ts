@@ -135,12 +135,17 @@ function lightOf(geo: THREE.BufferGeometry, look: Net['look'], yaw: number): THR
 }
 
 /** One formation's skin, lit for the way it is turned. */
-function shaped(kind: FormationKind, yaw: number, base: ReturnType<typeof skinOf>) {
+function shaped(
+  kind: FormationKind,
+  yaw: number,
+  base: ReturnType<typeof skinOf>,
+  posts: () => THREE.BufferGeometry,
+) {
   // The points are shared by every one of its kind; only the light is its own.
   const geo = base.geo.clone();
   geo.setAttribute('aBake', lightOf(base.geo, base.net.look, yaw));
   const parts = [geo];
-  if (kind === 'columns') parts.push(pillars());
+  if (kind === 'columns') parts.push(posts());
   const all =
     parts.length > 1
       ? (mergeGeometries(
@@ -168,6 +173,12 @@ export function formations(ground: number, plan: Formation[] = FORMATIONS): THRE
   const group = new THREE.Group();
   const mat = marsRock();
   const skins = new Map<FormationKind, ReturnType<typeof skinOf>[]>();
+  // One set of pillars does for every columns formation and both its skins.
+  let posts: THREE.BufferGeometry | undefined;
+  const pillarsOnce = () => {
+    posts ??= pillars();
+    return posts;
+  };
   const skin = (kind: FormationKind) => {
     let made = skins.get(kind);
     if (!made) {
@@ -181,7 +192,7 @@ export function formations(ground: number, plan: Formation[] = FORMATIONS): THRE
     const lod = new THREE.LOD();
     const reach = reachOf(f);
     skin(f.kind).forEach((base, k) => {
-      const mesh = new THREE.Mesh(shaped(f.kind, f.yaw, base), mat);
+      const mesh = new THREE.Mesh(shaped(f.kind, f.yaw, base, pillarsOnce), mat);
       lod.addLevel(mesh, k ? reach + FINE : 0, 0.05);
     });
     lod.position.set(f.x, ground, f.z);

@@ -62,6 +62,16 @@ describe('the light over Mars', () => {
     expect(edge).toBeLessThan(1);
   });
 
+  it('forgets no foot by looking only at the near ones', () => {
+    const feet = cityFeet();
+    for (let i = 0; i < 1500; i++) {
+      const [x, z] = [((i * 733) % 9000) - 4500, ((i * 1181) % 9000) - 4500];
+      const gap = Math.min(350, ...feet.map(([a, b, r]) => Math.hypot(x - a, z - b) - r));
+      const u = Math.max(0, Math.min(1, (gap - 90) / 260));
+      expect(levelAt(x, z, feet)).toBeCloseTo(1 - u * u * (3 - 2 * u), 6);
+    }
+  });
+
   it('rolls a storm through now and then, and starts clear', () => {
     expect(marsStorm(0)).toBe(0);
     expect(marsStorm(STORM_EVERY - STORM_LAST - 1)).toBe(0);
