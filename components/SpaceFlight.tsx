@@ -790,7 +790,7 @@ export default function SpaceFlight() {
             left: 12,
             right: 12,
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             gap: 12,
             fontSize: 14,
           }}
@@ -822,6 +822,21 @@ export default function SpaceFlight() {
                 <ShieldBar shield={status.shield} />
                 <HullBar hp={status.hp} share={hpN} />
                 <Parts parts={status.parts} docked={status.docked} />
+                <div
+                  data-testid="stage-line"
+                  style={{
+                    fontSize: 12,
+                    color: GOLD,
+                    textShadow: '0 0 5px rgba(24,12,4,0.95), 0 0 2px rgba(24,12,4,0.9)',
+                  }}
+                >
+                  {stageLine(status)}
+                  {status.overcharge > 0 && (
+                    <span data-testid="overcharge" style={{ marginLeft: 12, color: '#ff9a50' }}>
+                      Overcharged {status.overcharge} s
+                    </span>
+                  )}
+                </div>
               </div>
               <span data-testid="kills" style={{ marginLeft: 'auto', fontSize: 13 }}>
                 <strong style={{ fontSize: 16 }}>{status.kills}</strong> down
@@ -913,26 +928,6 @@ export default function SpaceFlight() {
               </button>
             )}
           </fieldset>
-        )}
-        {!rally && (
-          <div
-            data-testid="stage-line"
-            style={{
-              position: 'absolute',
-              top: 'calc(96px + env(safe-area-inset-top))',
-              left: 12,
-              fontSize: 12,
-              color: GOLD,
-              pointerEvents: 'none',
-            }}
-          >
-            {stageLine(status)}
-            {status.overcharge > 0 && (
-              <span data-testid="overcharge" style={{ marginLeft: 12, color: '#ff9a50' }}>
-                Overcharged {status.overcharge} s
-              </span>
-            )}
-          </div>
         )}
         {status.heat > 0.02 && !rally && (
           <div

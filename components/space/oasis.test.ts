@@ -71,7 +71,7 @@ describe('its pieces', () => {
   });
 
   it('makes the great dome flatter than a half circle, in gold', () => {
-    const f = new Forge(GOLD);
+    const f = new Forge(false, GOLD);
     greatDome(f, 100);
     const g = f.finish(new THREE.Vector3(0, 1, 0), [], [], new THREE.MeshStandardMaterial());
     const metal = g.children[0] as THREE.Mesh;

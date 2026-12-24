@@ -18,7 +18,16 @@ import {
   SPLIT,
   TOWN,
 } from '@/lib/art/space-outposts';
-import { copperSkin, Forge, halos, type RockLook, rockBody, rockFace, rockSkin } from './copper';
+import {
+  copperSkin,
+  Forge,
+  halos,
+  PULSE,
+  type RockLook,
+  rockBody,
+  rockFace,
+  rockSkin,
+} from './copper';
 import {
   antennaMast,
   bandDome,
@@ -875,27 +884,70 @@ function ship(): Station {
     bandDome(f, 31);
     f.at(0, 17, 0, 0, () => whips(f, 30));
   });
-  // The engine block and its three bells.
-  f.box([30, 40, 58], [-124, -20, 0], 'burnt', { plate: 7 });
-  f.box([20, 46, 12], [-122, -23, 0], 'sand', { plate: 6 });
-  for (const z of [-19, 0, 19])
-    f.at(-138, 0, z, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), HALF), () => {
-      f.turned(
-        [
-          [5, 0],
-          [7, 6],
-          [9, 18],
-          [9, 18],
-          [8, 18],
-          [5.5, 5],
-        ],
-        [0, 0, 0],
-        'iron',
-        { seg: 24 },
-      );
-      f.shaft([6.6, 6.6, 0.5], [0, 10, 0], 'neon', { seg: 24 });
-      f.lamp(0, 20, 0, 34, 1.4, 44);
-    });
+  // The stern: the hull swells into a round copper shoulder and closes like a dome, and three
+  // engines stand clustered in it, each in a cowl of its own (asked 2026-12-24: "not that square").
+  f.at(0, 0, 0, flat, () => {
+    f.turned(
+      [
+        [21, -108],
+        [25, -114],
+        [29, -122],
+        [30.5, -130],
+        [30.5, -130],
+        [30, -136],
+        [27, -143],
+        [21, -149],
+        [12, -153],
+        [0.01, -154],
+      ],
+      [0, 0, 0],
+      'copper',
+      { seg: 44, plate: 7 },
+    );
+    f.hoop(30.8, 1.3, -130, 'sand', 0, TAU, 52);
+    f.hoop(25.4, 0.7, -114, 'neon', 0, TAU, 48);
+    f.at(0, -122, 0, 0, () => f.round(12, () => f.rib(29.4, 0.7, 0.4, 0, 0, 'burnt', 0.5)));
+  });
+  for (const a of [HALF, HALF + TAU / 3, HALF - TAU / 3])
+    f.at(
+      -139,
+      Math.sin(a) * 16,
+      Math.cos(a) * 16,
+      new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), HALF),
+      () => {
+        // The cowl, then the bell flaring out of it.
+        f.turned(
+          [
+            [12.4, -14],
+            [12.8, 2],
+            [12, 9],
+            [12, 9],
+            [9, 12],
+            [6.4, 12.5],
+          ],
+          [0, 0, 0],
+          'burnt',
+          { seg: 28, plate: 6 },
+        );
+        f.hoop(12.2, 0.9, 9, 'sand', 0, TAU, 28);
+        f.turned(
+          [
+            [6.5, 8],
+            [8.4, 14],
+            [11, 26],
+            [11, 26],
+            [10, 26],
+            [6.4, 12],
+          ],
+          [0, 0, 0],
+          'copper',
+          { seg: 28, plate: 5 },
+        );
+        f.hoop(10.6, 0.6, 26, 'sand', 0, TAU, 28);
+        f.shaft([7.4, 7.4, 0.5], [0, 15, 0], 'neon', { seg: 24 });
+        f.lamp(0, 28, 0, 36, 1.4, 50);
+      },
+    );
   // Cups, masts, pipes along the flanks and cables between the domes.
   f.at(-96, 20, 0, 2.2, () => antennaMast(f, 46, 13));
   f.at(108, 8, 0, 0, () => whips(f, 20));
@@ -987,6 +1039,7 @@ export function outposts(): OutpostsView {
     },
     update(t) {
       time.value = t;
+      PULSE.value = t;
       for (const s of up.values()) s.turn(t);
     },
   };

@@ -6,10 +6,12 @@
  */
 
 import * as THREE from 'three';
-import { dishGeometry, hulkMesh } from '@/components/drive/rebel-world-view';
+import { dishGeometry } from '@/components/drive/rebel-world-view';
 import { glowSprite } from '@/components/drive/vehicles';
+import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
-import { bakeStill } from './bake';
+import { PULSE } from './copper';
+import { landedShip } from './landed-ship';
 import { inAir, marsSkyDome, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
 import { boulders, desert, farCity, marsMoon, mesas } from './mars-land';
@@ -17,6 +19,7 @@ import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsTowns } from './mars-towns';
 import { marsOasis } from './oasis';
 import { portal } from './props';
+import { sulfurLakes } from './sulfur';
 
 /** The dusty Mars sky the fight there is fought under. */
 export const MARS_SKY = '#a2623c';
@@ -172,22 +175,6 @@ export interface MarsWorldView {
   update(t: number): void;
 }
 
-/** A landed carrier as a few still pieces, its paint moved into the Mars air. */
-function stillHulk(hulk: THREE.Group): THREE.Group {
-  const own = new Map<THREE.Material, THREE.Material>();
-  hulk.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
-    if (o.material instanceof THREE.ShaderMaterial) return;
-    // Its own copy: the flying carriers keep theirs.
-    const m = own.get(o.material) ?? inAir((o.material as THREE.Material).clone());
-    own.set(o.material, m);
-    o.material = m;
-  });
-  const still = new THREE.Group();
-  still.add(hulk);
-  return bakeStill(still);
-}
-
 /** Everything below and around the fight over Mars. */
 export function marsWorld(): MarsWorldView {
   const group = new THREE.Group();
@@ -226,15 +213,11 @@ export function marsWorld(): MarsWorldView {
     }
   });
   group.add(dishes, lampField(lamps));
-  // Two Rebel carriers landed in the sand, far out to the sides.
-  for (const [x, z, h, model] of [
-    [1300, 900, 2.2, 'wing'],
-    [-1500, -700, 0.7, 'ark'],
-  ] as const) {
-    const hulk = hulkMesh({ x: 0, y: 0, h, model, roll: 0.1, sink: 6 });
-    hulk.scale.multiplyScalar(2.5);
-    hulk.position.set(x, MARS_GROUND - 14, z);
-    group.add(stillHulk(hulk));
+  // Two motherships that landed long ago and became towns.
+  for (const plan of MARS_SHIPS) {
+    const ship = landedShip(plan);
+    ship.position.y = MARS_GROUND;
+    group.add(ship);
   }
   // The huge orange moon, low ahead of the fight.
   const moon = marsMoon();
@@ -245,12 +228,16 @@ export function marsWorld(): MarsWorldView {
   group.add(city.group);
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   group.add(marsTowns(MARS_GROUND).group);
+  const lakes = sulfurLakes();
+  lakes.position.y = MARS_GROUND;
+  group.add(lakes);
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
   group.add(marsOasis(MARS_GROUND));
   return {
     group,
     update(t) {
       stepAir(t);
+      PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);
       city.update(t);
     },

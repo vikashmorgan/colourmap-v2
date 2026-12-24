@@ -18,18 +18,42 @@ const tilt = (z: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Ve
 /** How finely a round thing is drawn: small ones need fewer sides. */
 const sides = (r: number) => (r < 14 ? 20 : r < 24 ? 26 : 44);
 
-/** A round window facing +x: a thick sand rim round warm glass. */
-export function porthole(f: Forge, r: number, bars = false) {
+/** A round window facing +x: a thick sand rim round warm glass, dust lying in its edge. */
+export function porthole(f: Forge, r: number, great = false) {
   f.at(0, 0, 0, tilt(-HALF), () => {
-    const n = bars ? 32 : 14;
+    const n = great ? 40 : 14;
     f.hoop(r, r * 0.2, 0, 'sand', 0, TAU, n);
-    f.shaft([r, r, r * 0.12], [0, -r * 0.06, 0], 'window', { seg: n });
-    if (bars) {
-      f.hoop(r * 0.55, r * 0.035, r * 0.08, 'iron', 0, TAU, 24);
-      for (const a of [0, HALF])
-        f.at(0, 0, 0, a, () => f.box([r * 1.9, r * 0.07, r * 0.06], [0, r * 0.05, 0], 'iron'));
-    }
+    f.pane(r, r * 0.06, n);
   });
+}
+
+const ALONG = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), HALF);
+
+/** A home in the rock: a round copper pod `w` long, `h` high, half sunk in a face looking +x. */
+export function rockPod(f: Forge, w: number, h: number) {
+  const r = h * 0.62;
+  const half = w / 2;
+  // Turned on a lathe lying along the face, its ends rounded off.
+  f.at(0, 0, 0, ALONG, () => {
+    const cap = Forge.curve(r, 0.7, 0, HALF, 5);
+    f.turned(
+      [
+        ...cap.map(([x, y]): [number, number] => [x, -half - y]).reverse(),
+        ...cap.map(([x, y]): [number, number] => [x, half + y]),
+      ],
+      [0, 0, 0],
+      'copper',
+      { seg: 20, plate: 7 },
+    );
+    for (const y of [-half, half]) f.hoop(r * 1.03, 1.1, y, 'sand', 0, TAU, 20);
+  });
+  // A visor over the windows, and a thin line of light under them.
+  f.box([7, 1.6, w * 0.96], [r * 0.82, r * 0.6, 0], 'sand', { plate: 7 });
+  f.box([0.9, 0.9, w * 0.9], [r * 0.9, -r * 0.52, 0], 'neon');
+  const n = Math.max(2, Math.round(w / 15));
+  for (let i = 0; i < n; i++)
+    f.at(r * 0.97, 0.6, (i - (n - 1) / 2) * (w / n), 0, () => porthole(f, 4));
+  f.lamp(r + 14, -4, 0, 62, 1.5, 0);
 }
 
 /** The shell over a flat dome: shallow plates, slim ribs, one collar, a cap. Its foot is at y. */

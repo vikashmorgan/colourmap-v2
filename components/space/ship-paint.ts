@@ -15,6 +15,8 @@ import { type ShipColour, type ShipGlass, shipColour } from '@/lib/art/space-pai
 /** Bare metal under flaked paint, and the brown tarnish that eats into chrome. */
 const BARE = '#8f8272';
 const TARNISH = '#6b4128';
+/** The big ships' copper is rubbed bright where its plates are scarred: never grey. */
+const BRIGHT = '#c08a5a';
 
 /** A ship colour as a hull: chrome stays the mirror it was, the rest is satin metallic paint. */
 export function shipHull(id: ShipColour): Hull {
@@ -131,14 +133,16 @@ function wearMaterial(m: THREE.MeshStandardMaterial, wear: Wear, span: THREE.Vec
   const uniforms = {
     uWear: wear,
     uWearSpan: { value: span },
-    uWearUnder: { value: new THREE.Color(mirror ? TARNISH : BARE) },
+    uWearUnder: { value: new THREE.Color(m.userData.hull ? BRIGHT : mirror ? TARNISH : BARE) },
     // The weathered roughness, and the roughness and metalness of what shows underneath.
     uWearMetal: {
       value: mirror ? new THREE.Vector3(0.2, 0.7, 0.45) : new THREE.Vector3(0.5, 0.38, 0.9),
     },
   };
   m.userData.wear = wear;
-  m.onBeforeCompile = (s) => {
+  // A hull with a skin of its own (hull-skin.ts) keeps it: the wear is laid over its plates.
+  const own = m.userData.hull ? { skin: m.onBeforeCompile, key: m.customProgramCacheKey() } : null;
+  m.onBeforeCompile = (s, renderer) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
       .replace(
@@ -166,8 +170,10 @@ metalnessFactor = mix(metalnessFactor, uWearMetal.z, wearBare) * (1.0 - 0.6 * we
 material.clearcoat *= 1.0 - wearAll;
 #endif`,
       );
+    // Written in after the wear, so it runs before it.
+    own?.skin.call(m, s, renderer);
   };
-  m.customProgramCacheKey = () => 'ship-wear';
+  m.customProgramCacheKey = () => `ship-wear${own ? `-${own.key}` : ''}`;
   m.needsUpdate = true;
 }
 

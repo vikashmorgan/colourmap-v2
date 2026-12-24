@@ -19,7 +19,6 @@ import {
   MARS_COOLERS,
   MARS_DOMES,
   MARS_HALLS,
-  MARS_OUTCROP,
   MARS_PIPES,
   MARS_SKYWAYS,
   MARS_STREETS,
@@ -31,14 +30,13 @@ import {
   SKYWAY_HALF,
   skywayEnds,
 } from '@/lib/art/mars-city';
-import { AMBER } from './amber';
+import { AMBER, GATE_NEON } from './amber';
 import { bakeStill } from './bake';
 import { inAir } from './mars-air';
-import { GATE_NEON } from './mars-gates';
-import { chance, strata } from './mars-land';
+import { chance } from './mars-land';
 import { type Lamp, lampField, plumes, type Stack, searchlights, traffic } from './mars-life';
 import { skin } from './mars-skin';
-import { rough } from './mars-towns';
+import { rockHouse } from './rock-house';
 
 export interface MarsCityView {
   group: THREE.Group;
@@ -395,50 +393,6 @@ function grown(group: THREE.Group, k: Mats, glass: THREE.Material, lamps: Lamp[]
   dashes.forEach((m, i) => lines.setMatrixAt(i, m));
   lines.userData.streetNeon = dashes.length;
   group.add(lines);
-  // The outcrop: rough red rock, glass fronts in three rows on its south face, a saucer on top.
-  const c = MARS_OUTCROP;
-  // A main crag and two lower shoulders, all inside the plan's box, so what you see is what you hit.
-  for (const [dx, w, h, d, seed] of [
-    [0, 1.5, 1, 1.6, 411],
-    [-0.62, 0.7, 0.62, 1.7, 412],
-    [0.6, 0.75, 0.48, 1.5, 413],
-  ] as const) {
-    const geo = new THREE.BoxGeometry(c.hx * w, c.h * h, c.hz * d, 5, 6, 4);
-    geo.translate(0, (c.h * h) / 2, 0);
-    const rock = new THREE.Mesh(rough(geo, 46, seed), strata());
-    rock.position.set(c.x + dx * c.hx, 0, c.z);
-    rock.userData.outcrop = true;
-    group.add(rock);
-  }
-  for (const [y, w] of [
-    [40, 150],
-    [90, 110],
-    [140, 70],
-  ] as const) {
-    // On the south face, toward where the fight starts.
-    const fz = c.z - c.hz - 4;
-    group.add(boxFrom([c.x - w / 2, y - 14, fz], [c.x + w / 2, y + 14, fz + 10], glass));
-    group.add(boxFrom([c.x - w / 2, y + 14, fz - 1], [c.x + w / 2, y + 15, fz], k.lit));
-    group.add(
-      boxFrom([c.x - w / 2 - 10, y - 18, fz - 12], [c.x + w / 2 + 10, y - 15, fz + 2], k.iron),
-    );
-  }
-  const sy = c.h + 46;
-  group.add(boxFrom([c.x - 4, c.h - 10, c.z - 4], [c.x + 4, sy, c.z + 4], k.iron));
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(c.saucer, c.saucer * 0.7, 12, 32), k.iron);
-  disc.position.set(c.x, sy, c.z);
-  group.add(disc);
-  const band = new THREE.Mesh(
-    new THREE.CylinderGeometry(c.saucer * 0.8, c.saucer * 0.8, 7, 32, 1, true),
-    glass,
-  );
-  band.position.set(c.x, sy + 9, c.z);
-  group.add(band);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(c.saucer, 1.3, 6, 48), k.lit);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.set(c.x, sy + 6, c.z);
-  group.add(rim);
-  lamps.push({ at: [c.x, sy + 18, c.z], colour: '#ff3a22', size: 14, blink: 2.2 });
 }
 
 /* ── The dome city ─────────────────────────────────────────── */
@@ -907,7 +861,7 @@ export function marsCity(ground: number): MarsCityView {
   // Everything that stands still, in a few pieces; then what burns, breathes and flies.
   bakeStill(group);
   const beams = searchlights();
-  group.add(lampField(lamps), plumes(stacks), traffic(), beams);
+  group.add(lampField(lamps), plumes(stacks), traffic(), beams, rockHouse());
 
   return {
     group,

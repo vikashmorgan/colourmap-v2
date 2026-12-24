@@ -5,9 +5,9 @@
  *
  * - The cliff city: a long wall of layered red rock south-west of the fight, split by a canyon that
  *   glows with ore; copper homes cut into its face, flat copper domes out on brackets and on top.
- * - The crater city: an old crater north-west, its rim of rock with one tunnel in, terraces of
- *   towers stepping down to a tower at the centre under a small glass dome.
- * - The mesa towns: three flat-topped mesas south-east, a small town on each, bridges between.
+ * - The crater city: an old crater north-west, one tunnel in through its wall of rock, copper
+ *   domes and towers round a sulfur lake, and a tower on a rock in the middle of the water.
+ * - The mesa towns: three flat-topped mesas south-east, a dome town on each, bridges between.
  *
  * Plain data and the solids you bump into; components/space/mars-towns.ts draws them.
  */
@@ -102,68 +102,85 @@ export const saucerOut = (s: CliffSaucer) => s.r * 1.4;
 
 /* ── The crater city ────────────────────────────────────────── */
 
-/** The rim's inner edge, its height and thickness; the tunnel in faces the fight (+x, -z). */
-export const MARS_CRATER = { x: -1550, z: 1800, rim: 520, high: 170, thick: 130, gate: -0.6 };
-
-export interface CraterTower {
+/** What stands in the crater and on the mesas: a copper building, how wide, and how tall. */
+export interface Works {
+  kind: 'band' | 'port' | 'eye' | 'stack' | 'cluster' | 'tier' | 'split' | 'tower' | 'mast';
   x: number;
   z: number;
-  w: number;
-  h: number;
-  /** Which terrace it stands on (0 is the top, by the rim), and that terrace's floor. */
-  step: number;
+  /** Its floor over the ground. */
   y: number;
+  r: number;
+  h: number;
+  /** Which way its front looks (radians about up, from +x). */
+  turn: number;
 }
 
-/** Each terrace: its outer radius and its floor, stepping down toward the middle. */
-export const CRATER_TERRACES = [
-  { r: 500, y: 0 },
-  { r: 380, y: -14 },
-  { r: 260, y: -26 },
-];
+/** How tall each kind stands for its width. */
+const TALL = { band: 0.7, port: 0.8, eye: 0.85, stack: 0.9, cluster: 0.8, tier: 1, split: 0.85 };
 
-/** The rock blocks round the rim, with a gap for the tunnel. */
-export const CRATER_RIM: { a: number; h: number }[] = (() => {
-  const r = chance(29);
-  const out: { a: number; h: number }[] = [];
-  const n = 30;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    if (Math.abs(Math.atan2(Math.sin(a - MARS_CRATER.gate), Math.cos(a - MARS_CRATER.gate))) < 0.12)
-      continue;
-    out.push({ a, h: MARS_CRATER.high * (0.85 + r() * 0.35) });
-  }
-  return out;
-})();
+/** One, at an angle and a distance from a middle, its front turned `face` from straight out. */
+function works(
+  kind: Works['kind'],
+  [mx, mz, y]: [number, number, number],
+  [a, d]: [number, number],
+  r: number,
+  { h, face = 0 }: { h?: number; face?: number } = {},
+): Works {
+  const tall = h ?? (kind === 'tower' || kind === 'mast' ? r * 4 : r * TALL[kind]);
+  return {
+    kind,
+    x: mx + Math.cos(a) * d,
+    z: mz + Math.sin(a) * d,
+    y,
+    r,
+    h: tall,
+    turn: -a + face,
+  };
+}
 
-export const CRATER_TOWERS: CraterTower[] = (() => {
-  const r = chance(53);
-  const out: CraterTower[] = [];
-  CRATER_TERRACES.forEach((t, step) => {
-    const ring = t.r - 60;
-    const n = 26 - step * 6;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + step;
-      // Leave the way in from the tunnel open.
-      if (
-        Math.abs(Math.atan2(Math.sin(a - MARS_CRATER.gate), Math.cos(a - MARS_CRATER.gate))) < 0.3
-      )
-        continue;
-      out.push({
-        x: MARS_CRATER.x + Math.cos(a) * ring,
-        z: MARS_CRATER.z + Math.sin(a) * ring,
-        w: 22 + r() * 16,
-        h: 50 + r() * 80 + step * 30,
-        step,
-        y: t.y,
-      });
-    }
-  });
-  return out;
-})();
+/** The crater: `rim` is the inside of its wall, `gate` the angle its one tunnel comes in at. */
+export const MARS_CRATER = { x: -1550, z: 1800, rim: 520, high: 170, thick: 130, gate: -0.6 };
 
-/** The tower at the centre and the little glass dome round its foot. */
-export const CRATER_SPIRE = { r: 40, high: 420, dome: 120 };
+/** Half the angle the wall leaves open for the tunnel. */
+export const CRATER_OPEN = 0.12;
+
+const k0 = MARS_CRATER;
+
+/** Round the lake, their fronts to the water: angles are from the tunnel. */
+export const CRATER_WORKS: Works[] = (
+  [
+    ['cluster', 0.72, 398, 48],
+    ['tower', 1.24, 385, 42, 190],
+    ['stack', 1.68, 408, 58],
+    ['band', 2.08, 375, 34],
+    ['tower', 2.42, 418, 36, 150],
+    ['eye', 3.78, 405, 62],
+    ['port', 4.2, 365, 34],
+    ['tower', 4.56, 412, 48, 235],
+    ['cluster', 5.1, 398, 46],
+    ['band', 5.55, 380, 30],
+  ] as [Works['kind'], number, number, number, number?][]
+).map(([kind, a, d, r, h]) =>
+  works(kind, [k0.x, k0.z, 0], [k0.gate + a, d], r, { h, face: Math.PI }),
+);
+
+/** On top of the wall, looking out over the sand. */
+export const CRATER_TOPS: Works[] = (
+  [
+    ['mast', 0.36, 16],
+    ['port', 1.0, 36],
+    ['eye', 2.2, 42],
+    ['tier', 3.14, 40],
+    ['stack', 4.05, 38],
+    ['mast', 4.7, 20],
+    ['band', 5.35, 34],
+  ] as [Works['kind'], number, number][]
+).map(([kind, a, r]) =>
+  works(kind, [k0.x, k0.z, k0.high * 0.9], [k0.gate + a, k0.rim + k0.thick * 0.5], r),
+);
+
+/** The tower in the middle of the lake, on its rock, and the bridge out to it. */
+export const CRATER_SPIRE = { r: 56, high: 330, rock: { r: 78, h: 34 }, bridge: 58 };
 
 /* ── The mesa towns ─────────────────────────────────────────── */
 
@@ -190,32 +207,36 @@ export const MESA_BRIDGES: [number, number][] = [
 /** How much wider a mesa is at its foot than at its top. */
 export const MESA_FLARE = 1.35;
 
-export interface MesaTower {
-  mesa: number;
-  x: number;
-  z: number;
-  w: number;
-  h: number;
-}
-
-export const MESA_TOWERS: MesaTower[] = (() => {
-  const r = chance(17);
-  const out: MesaTower[] = [];
-  MARS_MESAS.forEach((m, mesa) => {
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + r() * 0.5;
-      const d = m.r * (0.25 + r() * 0.4);
-      out.push({
-        mesa,
-        x: m.x + Math.cos(a) * d,
-        z: m.z + Math.sin(a) * d,
-        w: 16 + r() * 18,
-        h: 40 + r() * 110,
-      });
-    }
-  });
-  return out;
-})();
+/** The town on each mesa: a big building near the middle, smaller ones round it. */
+export const MESA_WORKS: Works[] = (
+  [
+    [
+      ['tower', 0, 0.12, 44, 210],
+      ['cluster', 2.4, 0.56, 34],
+      ['eye', 3.95, 0.58, 40],
+      ['stack', 5.05, 0.58, 34],
+      ['band', 1.45, 0.6, 32],
+    ],
+    [
+      ['tier', 0, 0, 48],
+      ['tower', 1.05, 0.62, 28, 140],
+      ['port', 5.6, 0.62, 27],
+      ['band', 2.4, 0.62, 26],
+      ['mast', 0.1, 0.66, 13],
+    ],
+    [
+      ['stack', 0, 0, 44],
+      ['tower', 4.6, 0.62, 26, 125],
+      ['eye', 1.2, 0.62, 27],
+      ['mast', 5.9, 0.62, 13],
+    ],
+  ] as [Works['kind'], number, number, number, number?][][]
+).flatMap((town, i) => {
+  const m = MARS_MESAS[i];
+  return town.map(([kind, a, d, r, h]) =>
+    works(kind, [m.x, m.z, m.h * 0.93], [a, m.r * d], r, { h }),
+  );
+});
 
 /** Where a bridge's deck runs: from the rim of one mesa to the rim of the other. */
 export function bridgeEnds(i: number, j: number): [Vec3, Vec3] {
@@ -225,8 +246,8 @@ export function bridgeEnds(i: number, j: number): [Vec3, Vec3] {
   const ux = (b.x - a.x) / d;
   const uz = (b.z - a.z) / d;
   return [
-    [a.x + ux * a.r * 0.9, a.h, a.z + uz * a.r * 0.9],
-    [b.x - ux * b.r * 0.9, b.h, b.z - uz * b.r * 0.9],
+    [a.x + ux * a.r * 0.8, a.h, a.z + uz * a.r * 0.8],
+    [b.x - ux * b.r * 0.8, b.h, b.z - uz * b.r * 0.8],
   ];
 }
 
@@ -274,41 +295,42 @@ export function marsTownSolids(ground: number): MarsSolid[] {
       r: s.r,
       tag: 'cliff-saucer',
     });
-  // The crater: its rim blocks, the towers on the terraces, the spire and its dome.
+  // The crater: its wall as a ring of columns, what stands in it and on it, the tower in the lake.
   const k = MARS_CRATER;
-  for (const b of CRATER_RIM)
+  for (let i = 0; i < 30; i++) {
+    const a = k.gate + ((i + 0.5) / 30) * Math.PI * 2;
+    // The tunnel, either side of the angle the count starts from.
+    if (i === 0 || i === 29) continue;
     out.push({
       kind: 'column',
-      x: k.x + Math.cos(b.a) * (k.rim + k.thick / 2),
-      z: k.z + Math.sin(b.a) * (k.rim + k.thick / 2),
-      r: k.thick * 0.62,
+      x: k.x + Math.cos(a) * (k.rim + k.thick / 2),
+      z: k.z + Math.sin(a) * (k.rim + k.thick / 2),
+      r: k.thick * 0.6,
       y0: ground,
-      y1: ground + b.h,
+      y1: ground + k.high * 0.95,
       tag: 'crater-rim',
     });
-  for (const t of CRATER_TOWERS)
-    out.push({
-      kind: 'box',
-      min: [t.x - t.w / 2, ground + t.y, t.z - t.w / 2],
-      max: [t.x + t.w / 2, ground + t.y + t.h, t.z + t.w / 2],
-      tag: 'crater-tower',
-    });
-  out.push({
-    kind: 'column',
-    x: k.x,
-    z: k.z,
-    r: CRATER_SPIRE.r,
-    y0: ground,
-    y1: ground + CRATER_SPIRE.high,
-    tag: 'crater-spire',
-  });
-  out.push({
-    kind: 'ball',
-    pos: [k.x, ground - 30, k.z],
-    r: CRATER_SPIRE.dome,
-    tag: 'crater-dome',
-  });
-  // The mesas, as columns as wide as their middle, and the towers on top.
+  }
+  const s = CRATER_SPIRE;
+  out.push(
+    {
+      kind: 'column',
+      x: k.x,
+      z: k.z,
+      r: s.rock.r,
+      y0: ground,
+      y1: ground + s.rock.h,
+      tag: 'crater-spire',
+    },
+    ...worksSolids(
+      { kind: 'tower', x: k.x, z: k.z, y: s.rock.h, r: s.r, h: s.high - s.rock.h, turn: 0 },
+      ground,
+      'crater-spire',
+    ),
+  );
+  for (const w of [...CRATER_WORKS, ...CRATER_TOPS])
+    out.push(...worksSolids(w, ground, 'crater-works'));
+  // The mesas, as columns as wide as their middle, and the towns on top.
   for (const m of MARS_MESAS)
     out.push({
       kind: 'column',
@@ -316,17 +338,18 @@ export function marsTownSolids(ground: number): MarsSolid[] {
       z: m.z,
       r: m.r * (1 + MESA_FLARE) * 0.5,
       y0: ground,
-      y1: ground + m.h,
+      y1: ground + m.h * 0.95,
       tag: 'mesa',
     });
-  for (const t of MESA_TOWERS) {
-    const top = ground + MARS_MESAS[t.mesa].h;
-    out.push({
-      kind: 'box',
-      min: [t.x - t.w / 2, top, t.z - t.w / 2],
-      max: [t.x + t.w / 2, top + t.h, t.z + t.w / 2],
-      tag: 'mesa-tower',
-    });
-  }
+  for (const w of MESA_WORKS) out.push(...worksSolids(w, ground, 'mesa-works'));
   return out;
+}
+
+/** A building as columns: its dome, and the thin shaft over it if it is a tower. */
+function worksSolids(w: Works, ground: number, tag: string): MarsSolid[] {
+  const at = { kind: 'column' as const, x: w.x, z: w.z, y0: ground + w.y, tag };
+  if (w.kind === 'mast') return [{ ...at, r: w.r * 0.4, y1: ground + w.y + w.h }];
+  const dome = { ...at, r: w.r, y1: ground + w.y + (w.kind === 'tower' ? w.r * 0.8 : w.h) };
+  if (w.kind !== 'tower') return [dome];
+  return [dome, { ...at, r: w.r * 0.34, y1: ground + w.y + w.h + w.r * 0.4 }];
 }
