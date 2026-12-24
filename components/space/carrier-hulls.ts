@@ -1,5 +1,5 @@
 /**
- * The hulls of your two great motherships in worn copper (docs/specs/drive-space.md, "Round 27").
+ * The hulls of your two great motherships in worn copper (docs/specs/drive-space.md, "Round 31").
  * Asked 2026-12-24, of the Halo carrier and the Ring-drive: "improve both motherships of the designs
  * we've made for the rest". Rounded bodies in place of the square blocks, thick wings in place of
  * flat plates, and the stations' flat domes, round windows, cups and cables on their backs. The bow

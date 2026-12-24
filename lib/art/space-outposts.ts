@@ -79,6 +79,10 @@ const PLANS: OutpostPlan[] = [
       [0, 80, 0, 22],
       [0, 122, 0, 14],
       [-80, 0, 34, 27],
+      // The great crystals on its underside.
+      [113, -161, 100, 25],
+      [-88, -198, 17, 19],
+      [11, -155, -121, 17],
     ],
   },
   {
@@ -113,6 +117,11 @@ const PLANS: OutpostPlan[] = [
         [s * 144, 92, 0, 40],
       ]),
       [0, 0, 0, SPLIT.core + 4],
+      // The great crystals on the outside of each half.
+      [-231, -48, -103, 26],
+      [-166, -142, 45, 18],
+      [234, -7, -95, 23],
+      [158, -154, -34, 17],
     ],
   },
   {

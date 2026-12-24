@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { beds, cliffSlab } from './cliff';
+import { beds, cliffSlab, dip } from './cliff';
+import { BEDDED } from './mars-rock';
 
 const SUN = new THREE.Vector3(1, 0.4, 0).normalize();
 const slab = { x0: -200, x1: 0, z0: 0, z1: 400, high: 300, seed: 5 };
@@ -28,15 +29,40 @@ describe('the layered cliff', () => {
     expect(all.some((b) => b.out < -5)).toBe(true);
   });
 
-  it('fills its footprint, broken by dark cracks, with sand spread at its foot', () => {
+  it('fills its footprint, dark under its ledges, with sand spread at its foot', () => {
     const all = points(cliffSlab(slab, SUN, [], []));
     const high = all.filter((p) => p.y > 120);
     expect(Math.max(...high.map((p) => p.x))).toBeLessThan(40);
     expect(Math.min(...all.map((p) => p.x))).toBeLessThan(-180);
     expect(Math.max(...all.map((p) => p.y))).toBeGreaterThan(280);
-    expect(all.some((p) => p.near < 0.4)).toBe(true);
+    expect(all.some((p) => p.near < 0.45)).toBe(true);
     const foot = all.filter((p) => p.y < 10).map((p) => p.x);
     expect(Math.max(...foot)).toBeGreaterThan(Math.max(...high.map((p) => p.x)) + 10);
+  });
+
+  it('is one wall: each bed runs from end to end, dipping the same way, and is never cut', () => {
+    const g = cliffSlab(slab, SUN, [], []);
+    const [p, uv] = [g.attributes.position, g.attributes.uv];
+    // Follow one line of the face, well up the wall.
+    const rows = new Map<number, { y: number; z: number; x: number }[]>();
+    for (let i = 0; i < p.count; i++) {
+      const bed = -uv.getX(i) - BEDDED;
+      if (bed < 110 || bed > 190 || p.getX(i) < -60 || p.getZ(i) < 80 || p.getZ(i) > 320) continue;
+      const key = Math.round(bed * 10);
+      rows.set(key, [...(rows.get(key) ?? []), { x: p.getX(i), y: p.getY(i), z: p.getZ(i) }]);
+    }
+    expect(rows.size).toBeGreaterThan(4);
+    for (const line of rows.values()) {
+      line.sort((a, b) => a.z - b.z);
+      expect(line.length).toBeGreaterThan(15);
+      line.slice(1).forEach((q, i) => {
+        expect(q.z - line[i].z).toBeLessThan(20);
+        // No step up, down, in or out as big as a block's.
+        expect(Math.abs(q.y - line[i].y)).toBeLessThan(9);
+        expect(Math.abs(q.x - line[i].x)).toBeLessThan(13);
+      });
+    }
+    expect(dip(0, 400)).toBeGreaterThan(dip(0, 0));
   });
 
   it('is the same every time, and glows only at the end that was cut', () => {
@@ -76,7 +102,10 @@ describe('the layered cliff', () => {
 
   it('drops boulders on the sand before the face', () => {
     const plain = cliffSlab(slab, SUN, [], []).attributes.position.count;
-    const strewn = points(cliffSlab(slab, SUN, [], [], 12)).slice(plain);
+    const g = cliffSlab(slab, SUN, [], [], 12);
+    const strewn = points(g).slice(plain);
+    // Marked as loose stones, so no moss grows on them.
+    for (let i = plain; i < g.attributes.uv.count; i++) expect(g.attributes.uv.getX(i)).toBe(-0.5);
     expect(strewn.length).toBeGreaterThan(12 * 8);
     for (const p of strewn) expect(p.x).toBeGreaterThan(0);
   });

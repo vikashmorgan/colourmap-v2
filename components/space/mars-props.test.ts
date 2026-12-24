@@ -6,7 +6,7 @@ import { AIR } from './mars-air';
 import { marsGate, marsWorld, warpTunnel } from './mars-props';
 
 describe('the Mars props', () => {
-  // All of Mars takes seconds to build, so the tests share one.
+  // The whole of Mars takes seconds to build, so every test looks at the same one.
   let w: ReturnType<typeof marsWorld>;
   beforeAll(() => {
     w = marsWorld();

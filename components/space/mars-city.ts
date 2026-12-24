@@ -478,7 +478,7 @@ function litGlass(r: number, dome: boolean): THREE.Group {
         vec3 gn = normalize(cross(dFdx(vAirP), dFdy(vAirP)));
         float rim = pow(1.0 - abs(dot(gn, normalize(cameraPosition - vAirP))), 2.4);
         float bars = frame(normalize(vAirP - uMid));
-        totalEmissiveRadiance *= 0.35 + 1.5 * rim;
+        totalEmissiveRadiance *= (0.35 + 1.5 * rim) * cityBreath(uMid.xz);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.09, 0.05), bars);
         totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.30, 0.13, 0.04), bars * 0.8);
         diffuseColor.a = clamp(0.07 + 0.62 * rim + 0.6 * bars, 0.0, 0.92);`,

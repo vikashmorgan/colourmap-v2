@@ -1081,6 +1081,163 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
 - Code: rules `lib/art/space-rally.ts`, ground `lib/art/space-rally-land.ts`, pictures
   `components/space/rally*.ts`, screen `components/space/RallyHud.tsx`.
 
+## Round 26: real sounds (built 2026-12-24)
+
+Asked 2026-12-24: "the sound effects are really shit, so they really need to be improved for the
+lasers". It was the second time, so the sounds made in code by the browser (rounds 13 and 18) are
+gone. Every effect is now a small recording, mixed beforehand from real blasts, metal, glass and
+thunder. This section replaces what rounds 13 and 18 say about how each sound is made. Where a sound
+comes from, how many play at once, the Sound switch and living alongside your own music stay as
+they were.
+
+- **Your lasers.** Rapid is the classic film blaster: a struck steel cable, whose highs arrive before
+  its lows, over a recorded blast and a knock. Twin is a heavier cannon with metal in it. Spread is
+  three cables a hair apart, a tearing sound.
+- **The other weapons.** Echo is one endless liquid tone, so held fire flows without a beat. Lance is a
+  great string struck once that rings away. Nova is pushed out of the hull with a deep thump. Freeze
+  is glass and cold air, Shock is a crack of lightning chewed by arcs, and the Shockwave has its own
+  slam with lightning rolling out.
+- **Theirs.** Pirate rays are lower, torn and growling, so you know without looking who is shooting.
+- **Hits and explosions.** Armour rings under a hit; a hit on you knocks the whole hull. A ship goes up
+  in a crack, fire, a deep weight and falling wreckage. A mothership cracks first, holds its breath,
+  then goes.
+- **Your engine** is a recorded engine that rises with speed, with real fire under boost.
+- **Never the same twice.** The sounds you hear most have two to four takes that play in turn, each a
+  touch higher or lower.
+- **Distance dulls.** A far explosion loses its highs as well as its loudness.
+- **Made for a phone.** Deep sounds carry overtones a small speaker can play. All the files together
+  are about 500 KB. They load on your first tap and are kept for playing with no internet.
+- If a file cannot be loaded, that one sound stays silent and the game goes on.
+
+## Round 27: the crystals (built 2026-12-24)
+
+Asked 2026-12-24, after 24 single crystals to pick from: "The warm yellow burst … would be my first …
+in some areas you get those more yellow crystals, in others there's more red crystals … explosions of
+crystals … you get this whole sort of landscape of colors that work with the overall universe and
+that blend in a beautiful way … the dark cubes are amazing … in some parts they even float above the
+sky in Mars … creates entire areas and constructions, but they have to blend in with the environment
+… maybe those deep blue pyramids can be somewhere in the game as well."
+
+Changed 2026-12-24, after seeing them placed: "The copper colour crystal the only one that really
+works. The others look too disconnected … They would only be cool as entire meteorites of one
+crystal. Big".
+
+- **Copper is the only colour that grows on things.** Clear copper bursts stand at the foot of the
+  Mars cliffs and round the crater wall, on the split rock and the drill rock, and on the biggest
+  drifting rocks, tumbling with them. No other colour grows on Mars or on a rock.
+- **Crystal meteorites.** The other colours come only as meteorites that are each one whole crystal,
+  about as big as a station: gold near your start, then red, amber and deep blue further out. Each is
+  a core with steps of the same crystal round it, all pointing one way, and turns slowly about its
+  long axis.
+- **The fallen one.** One amber meteorite struck Mars, far in the west. It stands out of the sand,
+  tilted, with a little copper round it.
+- **They belong to the ground.** On Mars, sand gathers at each foot, broken stones lie round the big
+  bursts, and all of them fade into the dust.
+- Light bends and bounces inside each shard. Far bursts are drawn with fewer shards and a simpler
+  light, so a phone can keep up.
+- The meteorites, the big bursts on Mars and those on the two stations are solid. The small ones, and
+  those on drifting rocks, are not.
+- None stands in a flight lane, a lake, a building or the ground kept for the desert race.
+
+## Round 28: the works along the track (built 2026-12-24)
+
+Asked 2026-12-24, for the wide Mars track: "play with those crystals, with the crystals and with the
+factories, as some factories pump stuff, and with the lakes, like a whole ecosystem that's coherent
+and graphically beautiful. And definitely using pipelines as an element, a graphical element,
+pipelines, but also tubes and cables".
+
+- **One story you can follow while racing**: pumps nod on the shore of the race lake and draw from
+  it, a tank gathers it, and a double pipeline carries it beside the track to the factories.
+- **The pipeline** lies on low stands about 97 m from the middle of the track. In three places it
+  climbs and crosses over the track on a lattice bridge, 40 m up: you race under it.
+- **Slow pulses of light** run along the pipes, away from the lake, all in one beat.
+- **Three factories** beside the line: a long hall with lit windows, tanks, a dome, tubes over the
+  roof, two stacks that breathe slow smoke, and a nodding pump on each side.
+- **Cables** hang between a row of pylons after the first jump.
+- **The last of it leaves to the east** as one wide tube, up to the edge of the plain.
+- **Copper crystals, one colour only.** Seen on Mars in many colours, the answer was: "The copper
+  colour crystal the only one that treally works. The others look too disconnected." So bursts of
+  that one crystal grow where the water is: the greatest on the lake's far shore, others beside the
+  pipeline and the factories, fewer on the way home.
+- **Never stuck**: held against a pipe or a rock for 2.5 seconds, you are put back on the track, before
+  the gate you still have to take.
+- **The lake** is a copper lake: warmer water, with pale rings of salt along its shore.
+- **Solid**: pipes, factories, pumps, pylons and the big crystals stop ships and bolts. None stands on
+  the track or within the room you race in.
+- **The look**: the same worn copper, sand and rust as the domes. No new colour.
+- Code: where it stands `lib/art/space-rally-works.ts` and `lib/art/space-rally-crystals.ts`, how it looks
+  `components/space/rally-works.ts`.
+
+## Round 29: the rocks of Mars, and moss (built 2026-12-24)
+
+Asked 2026-12-24, with three photos of orange lichen on a grey stone: "improve overall rock game on
+mars and use these mousses as vegetal life on the planet. With lighter on the outer parts to give it a
+vibe". Then: "show me rocks on mars and rock formations. And how u blend it with the sand vibes. And
+how u can use cool geological styles"; and, with a photo of a desert rose, "rose des sables vibes
+interesting as well". Plan in `lib/art/mars-formations.ts`.
+
+- **Sixteen rock formations in seven real styles**, in families over the open desert: hoodoos (spires
+  under hard caps), natural arches you can fly through, yardangs (ridges the wind has cut, all pointing
+  much the same way), cross-bedded sandstone (dunes turned to stone), honeycomb rock, basalt columns and
+  desert roses. Each is one piece of rock, never blocks put together. They are solid; the way through an
+  arch is open.
+- **Rock and sand are one ground.** Sand is banked against every foot and lies on ledges, in the
+  floor's own colour and with its ripples, so there is no line where rock meets sand. This goes for
+  the cliffs, the crater, the mesas, the gates and the loose rocks too.
+- **Moss is the plant life of Mars, in big patches.** A patch is one growth, 50 to 100 m wide: dark
+  and crumbled in the middle, orange folds, a pale rim that keeps a little light of its own in the
+  shade. A few patches in some stretches of land, on rock and on the sand round the formations, and
+  bare ground everywhere else. Never small spots (asked 2026-12-24: "small it looks more like illness,
+  and big it looks like something interesting"), never on glowing ore, and never on
+  the basalt pillars or the sand at their foot (asked 2026-12-24). The race ground stays clean too.
+- **Cliffs are one wall in long layers** (asked 2026-12-24: "it's too divided … coherent from left to
+  right, as long stripes, like a geological structure. Maybe with a bit of diagonal"). Every bed runs
+  from end to end with a slight dip, hard ones as ledges, soft ones worn back, and carries on from one
+  cliff to the next. No upright cracks cut the wall into blocks. The same goes for the canyon walls,
+  the crater, the mesas and the rock house. The homes on the wall stay where they are.
+- **Better loose rocks.** The boulders and the blocks fallen from the cliffs are broken stone, no
+  longer boxes. The far mesas have beds, ledges and gullies, in a browner red.
+- **Light on a phone.** Past about 700 m a formation changes to a coarse copy, and moss drops its
+  smallest patches and its fine folds.
+
+## Round 30: one world (built 2026-12-24)
+
+Asked 2026-12-24: "what other things we can do that give the world coherence and beauty and something
+that looks visually amazing", then "All of them" to a list of eight ideas. Where this differs from
+"Mars: the air, the land and the lights", this is right.
+
+- **One light.** Over Mars a broad golden sun hangs low behind the towers. Every building, rock and
+  dome throws a long shadow on the sand (the ground picture now covers the cliffs, the crater, the
+  mesas and the ring), and anything with the sun behind it wears the same thin gold rim.
+- **One dust.** What is near stays crisp; what is far goes pale in layers. Three ranks of mountains
+  stand on the horizon, each more dust than the one before. Ships fade into the colour of the sky
+  behind them, gold toward the sun and umber away from it.
+- **Everything touches the ground.** Sand banks against the foot of whatever stands on Mars and lies
+  on its ledges and roofs. It is matt, even on copper, and takes no rim. Rock lays its own
+  sand, rippled like the desert, so no edge shows where they meet; glass stays clean. The race's
+  plain and the oasis keep their own ground, and run out into the same desert sand.
+- **Real dunes.** The wind blows from the sun's side, so each dune has a long lit back and a steep
+  dark lee, with ripples over it. They lie down where things stand. Craters are few and worn.
+- **One story.** The city's windows, the glow in the domes and the light they spill on the sand
+  breathe in one slow wave that goes out from the works, on the same beat as the ore (6.25 s).
+- **Empty desert, one giant landmark.** The north is left to the dunes and **the fallen ring**: the
+  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. Seen from the middle of the
+  fight, the moon hangs inside it. It broke near the top. Some windows are still warm and the pulse
+  runs round it to the break. The band is solid; fly through the middle or the gap. The moon is
+  paler and calmer, in the sand's own colours.
+- **Moments that move.**
+  - *The storm has a front.* A wall of dust over a kilometre high rolls across the field from the
+    sun's side. The air is clear until it passes you and thick after. Same times as before (45 s,
+    every two minutes), and still only a look.
+  - *Sand streams* off the dunes' crests, more in a storm.
+  - *The sun sets behind Jupiter.* Every five minutes over the fight in space the sun slides across
+    the sky and goes behind the planet, whose edge burns as one thin ring for 16 s; then it comes
+    back. The light dims with it. You always arrive in full light. With no planet in the design
+    space, the sun stays put.
+- **Light on a phone.** The dunes come from one small picture made on the device; the mountains are
+  part of the sky. The wall, the streaming sand and the ring (with a coarse far copy) are the only
+  new drawings. Nothing is downloaded.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).
@@ -1104,7 +1261,7 @@ the cities with their turrets … attack and conquer them."
 - Each planet has its own station in the sky above it.
 - You can dive into a planet's atmosphere and attack its cities and their turrets, to conquer them.
 
-## Round 27: the two great motherships rebuilt (built 2026-12-24)
+## Round 31: the two great motherships rebuilt (built 2026-12-24)
 
 Asked, of the Halo carrier and the Ring-drive: "improve both motherships of the designs we've made
 for the rest". They are built like the domes and stations, in `components/space/carrier-hulls.ts`.

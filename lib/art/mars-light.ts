@@ -15,6 +15,7 @@ import {
   type MarsSolid,
   marsCitySolids,
 } from './mars-city';
+import { FORMATIONS, reachOf } from './mars-formations';
 import { OASIS } from './mars-oasis';
 import type { Vec3 } from './space';
 
@@ -23,13 +24,16 @@ const unit = (v: Vec3): Vec3 => {
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 
-/** The sun's disc: low behind the towers, so the city stands dark against its glow. */
-export const MARS_SUN: Vec3 = unit([0.95, 0.24, -0.2]);
-/** The light it throws, a little steeper than the disc so the shadows stay on the plain. */
-export const MARS_LIGHT: Vec3 = unit([0.95, 0.46, -0.2]);
+/** The sun's disc: low and golden behind the towers, so the city stands dark against its glow. */
+export const MARS_SUN: Vec3 = unit([0.95, 0.185, -0.2]);
+/** The light it throws, a little steeper than the disc so the long shadows stay on the plain. */
+export const MARS_LIGHT: Vec3 = unit([0.95, 0.32, -0.2]);
+/** The way the wind blows over the floor (x, z): out of the sun, so dunes are lit on their long
+ * side and dark on their steep one. */
+export const MARS_WIND: [number, number] = [-0.978, 0.206];
 
 /** The square of desert the ground picture covers, and how many samples across and along it. */
-export const MARS_MAP = { x0: -900, x1: 2700, z0: -1100, z1: 2100, w: 512, h: 456 };
+export const MARS_MAP = { x0: -3300, x1: 2900, z0: -3000, z1: 4100, w: 720, h: 824 };
 
 /** How far a ray from p along unit d enters a solid, or null when it misses. */
 export function rayHits(s: MarsSolid, p: Vec3, d: Vec3): boolean {
@@ -157,11 +161,40 @@ export function marsGroundMap(): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/** Past this far from anything standing, the dunes run free (m). */
+const FREE = 350;
+/** The plain in squares this wide, each keeping only the feet that can matter in it. */
+const SQUARE = 256;
+type Feet = [number, number, number][];
+const near = new WeakMap<Feet, Map<number, Feet>>();
+
+/** The feet close enough to a point to level it, from a list sorted into squares once. */
+function feetNear(x: number, z: number, feet: Feet): Feet {
+  let squares = near.get(feet);
+  if (!squares) {
+    squares = new Map();
+    near.set(feet, squares);
+  }
+  const [i, j] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)];
+  const key = i * 100003 + j;
+  let here = squares.get(key);
+  if (!here) {
+    const [cx, cz] = [(i + 0.5) * SQUARE, (j + 0.5) * SQUARE];
+    here = feet.filter(
+      ([fx, fz, r]) =>
+        Math.abs(cx - fx) <= SQUARE / 2 + FREE + r && Math.abs(cz - fz) <= SQUARE / 2 + FREE + r,
+    );
+    squares.set(key, here);
+  }
+  return here;
+}
+
 /** How level the desert is at a point: 1 where something stands (at floor height), 0 out in the
- * dunes. `feet` are the middles of what stands there and how wide each is. */
-export function levelAt(x: number, z: number, feet: [number, number, number][]): number {
-  let gap = 350;
-  for (const [fx, fz, r] of feet) {
+ * dunes. `feet` are the middles of what stands there and how wide each is; the list must not
+ * change between calls. */
+export function levelAt(x: number, z: number, feet: Feet): number {
+  let gap = FREE;
+  for (const [fx, fz, r] of feetNear(x, z, feet)) {
     // Most feet are too far off to matter: skip them before the square root.
     const dx = Math.abs(x - fx);
     const dz = Math.abs(z - fz);
@@ -173,28 +206,12 @@ export function levelAt(x: number, z: number, feet: [number, number, number][]):
   return 1 - u * u * (3 - 2 * u);
 }
 
-/** `levelAt` for asking about many points: each looks only at the feet near its own square. */
-export function leveller(feet: [number, number, number][]): (x: number, z: number) => number {
-  const size = 400;
-  const squares = new Map<string, [number, number, number][]>();
-  for (const f of feet) {
-    const reach = f[2] + 350;
-    for (let i = Math.floor((f[0] - reach) / size); i <= (f[0] + reach) / size; i++)
-      for (let j = Math.floor((f[1] - reach) / size); j <= (f[1] + reach) / size; j++) {
-        const k = `${i},${j}`;
-        const here = squares.get(k);
-        if (here) here.push(f);
-        else squares.set(k, [f]);
-      }
-  }
-  return (x, z) =>
-    levelAt(x, z, squares.get(`${Math.floor(x / size)},${Math.floor(z / size)}`) ?? []);
-}
-
 /** The feet of the whole city, for levelling the sand under it. */
 export function cityFeet(): [number, number, number][] {
-  const feet = marsCitySolids(0)
-    .filter((s) => s.tag !== 'bubble')
+  // A formation is one foot, however many lumps it is, level out to the edge of its sand.
+  const rocks = FORMATIONS.map((f): [number, number, number] => [f.x, f.z, reachOf(f) - 85]);
+  const built = marsCitySolids(0)
+    .filter((s) => s.tag !== 'bubble' && s.tag !== 'formation')
     .map((s) => {
       const f = footprint(s);
       return [(f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, Math.hypot(f.x1 - f.x0, f.z1 - f.z0) / 2] as [
@@ -204,8 +221,7 @@ export function cityFeet(): [number, number, number][] {
       ];
     });
   // The whole oasis lies level, so its own ground can lie on the sand.
-  feet.push([OASIS.x, OASIS.z, OASIS.r]);
-  return feet;
+  return [...built, ...rocks, [OASIS.x, OASIS.z, OASIS.r]];
 }
 
 /** A storm comes every STORM_EVERY seconds and takes STORM_LAST to pass. */
@@ -216,4 +232,19 @@ export const STORM_LAST = 45;
 export function marsStorm(t: number): number {
   const u = (t % STORM_EVERY) - (STORM_EVERY - STORM_LAST);
   return u <= 0 ? 0 : Math.sin((Math.PI * u) / STORM_LAST) ** 2;
+}
+
+/** How far out the wall of dust starts, and ends (m upwind of the middle, then downwind). */
+export const STORM_REACH = 7200;
+
+/** Where the storm's front stands: metres upwind of the middle (below 0: it has passed), and how
+ * solid its wall of dust looks (0: there is none). Behind the front the air is thick. */
+export function stormFront(t: number): { at: number; wall: number } {
+  const u = ((t % STORM_EVERY) - (STORM_EVERY - STORM_LAST)) / STORM_LAST;
+  if (u <= 0) return { at: STORM_REACH, wall: 0 };
+  const rise = (a: number, b: number) => {
+    const k = Math.min(1, Math.max(0, (u - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  };
+  return { at: STORM_REACH * (1 - 2 * u), wall: rise(0, 0.12) * (1 - rise(0.86, 1)) };
 }

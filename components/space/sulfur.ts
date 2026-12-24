@@ -9,9 +9,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
-import { bakeLight, rockShape, rockSkin } from './copper';
+import { bakeLight, rockShape } from './copper';
 import { inAir } from './mars-air';
 import { chance } from './mars-land';
+import { marsRock } from './mars-rock';
 
 const TAU = Math.PI * 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -152,9 +153,7 @@ export function sulfurLakes(): THREE.Group {
   const group = new THREE.Group();
   const ground = sulfurSkin();
   const [beige, orange] = [0xb08a5a, 0x96522c].map((c) => {
-    const m = inAir(rockSkin(c), { key: 'cliff' });
-    m.flatShading = true;
-    return m;
+    return marsRock(c);
   });
   for (const f of SULFUR) {
     const lake = new THREE.Mesh(sulfurGround(f), ground);

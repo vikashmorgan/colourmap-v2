@@ -25,16 +25,46 @@ describe('the outposts in the field', () => {
     expect(view.group.children).toHaveLength(OUTPOST_KINDS.length);
   });
 
+  it.each(['split', 'drill'] as const)('makes the great crystals on the %s rock solid', (kind) => {
+    const plan = OUTPOSTS.find((o) => o.kind === kind);
+    const station = view.group.children.find((c) => c.userData.outpost === kind);
+    if (!plan || !station) throw new Error(`no ${kind}`);
+    view.choose(kind);
+    view.update(0, new THREE.PerspectiveCamera());
+    const m = new THREE.Matrix4();
+    let great = 0;
+    station.traverse((o) => {
+      if (!(o instanceof THREE.InstancedMesh) || !o.userData.crystals) return;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m);
+        if (m.getMaxScaleOnAxis() < 40) continue;
+        great++;
+        // A third of the way up it, where it is thickest.
+        const [x, y, z] = new THREE.Vector3(0, 0.35, 0).applyMatrix4(m).toArray();
+        const solid = plan.balls.some(([a, b, c, r]) => Math.hypot(a - x, b - y, c - z) < r / 2);
+        expect(solid, `${x} ${y} ${z}`).toBe(true);
+      }
+    });
+    expect(great).toBeGreaterThanOrEqual(2);
+    view.choose('all');
+  });
+
   it('draws each station in a handful of pieces, light enough for a phone', () => {
     for (const s of view.group.children) {
       let pieces = 0;
+      let gems = 0;
       let corners = 0;
-      s.traverse((o) => {
+      s.traverseVisible((o) => {
         if (!(o instanceof THREE.Mesh)) return;
-        pieces++;
-        corners += o.geometry.index?.count ?? 0;
+        if (o instanceof THREE.InstancedMesh || o.userData.auras) gems++;
+        else pieces++;
+        const { index, attributes } = o.geometry;
+        const many = o instanceof THREE.InstancedMesh ? o.count : 1;
+        corners += (index?.count ?? attributes.position.count) * many;
       });
       expect(pieces).toBeLessThanOrEqual(7);
+      // Its crystals: one piece for each colour and shape.
+      expect(gems).toBeLessThanOrEqual(12);
       expect(corners / 3).toBeLessThan(120000);
     }
   });
