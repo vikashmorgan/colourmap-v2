@@ -11,7 +11,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import {
+  bridgeAt,
   bridgeEnds,
+  bridgeStrut,
   CRATER_OPEN,
   CRATER_SPIRE,
   CRATER_TOPS,
@@ -21,6 +23,9 @@ import {
   MESA_BRIDGES,
   MESA_WORKS,
   type Mesa,
+  mesaFace,
+  mesaRock,
+  mesaTop,
   type Works,
 } from '@/lib/art/mars-towns';
 import { cliffSlab, type Slab } from './cliff';
@@ -31,6 +36,7 @@ import {
   domeCluster,
   domeTower,
   eyeDome,
+  porthole,
   portholeDome,
   rockPod,
   stackDome,
@@ -230,14 +236,10 @@ export function craterCity(): THREE.Group {
 
 /* ── The mesa towns ─────────────────────────────────────────── */
 
-/** The rock leans in as it climbs, so it starts wider than the top it ends with. */
-const mesaRock = (m: Mesa) => ({ R: m.r + 34, flare: m.r * 0.24 });
-
 function mesaWorks(f: Forge) {
   for (const w of MESA_WORKS) stand(f, w);
   MARS_MESAS.forEach((m, i) => {
-    const { R, flare } = mesaRock(m);
-    const face = (y: number) => R - 14 - 26 * (y / m.h) ** 2 + flare * (1 - y / m.h) ** 1.7;
+    const face = (y: number) => mesaFace(m, y);
     // Homes round the upper half, a balcony dome among them.
     for (let j = 0; j < 15; j++) {
       const a = (j / 15) * TAU + i;
@@ -261,49 +263,71 @@ function mesaWorks(f: Forge) {
       );
     }
   });
-  // The bridges: a light arch of truss, a lit deck on it and the pulse under it.
-  for (const [i, j] of MESA_BRIDGES) {
-    const [a, b] = bridgeEnds(i, j).map((p) => V(...p));
-    const at = (u: number, up = 0) =>
-      a
-        .clone()
-        .lerp(b, u)
-        .add(V(0, Math.sin(u * Math.PI) * 34 + up, 0));
-    const side = b
-      .clone()
-      .sub(a)
-      .cross(V(0, 1, 0))
-      .normalize();
-    const n = 8;
-    for (let s = 0; s < n; s++) {
-      const [p, q] = [at(s / n), at((s + 1) / n)];
-      f.truss(p, q, 18, 1.6, 'sand');
-      for (const k of [-1, 1]) {
-        const off = side
+  for (const pair of MESA_BRIDGES) mesaBridge(f, ...pair);
+}
+
+/**
+ * A long arch of truss from the top of one mesa to the top of another, a lit deck on it and the pulse
+ * under it. Each end lies on a copper block let into the rock, runs down a ramp into the town, and is
+ * held up by a strut from the cliff below.
+ */
+function mesaBridge(f: Forge, i: number, j: number) {
+  const [a, b] = bridgeEnds(i, j).map((p) => V(...p));
+  const along = V(b.x - a.x, 0, b.z - a.z);
+  along.normalize();
+  const side = V(-along.z, 0, along.x);
+  const at = (u: number, up = 0) => V(...bridgeAt(i, j, u)).add(V(0, up, 0));
+  /** The deck between two points of the arch: two boards and a line of light at each edge. */
+  const deck = (p: THREE.Vector3, q: THREE.Vector3) => {
+    for (const k of [-1, 1]) {
+      const off = (d: number, up: number) =>
+        side
           .clone()
-          .multiplyScalar(k * 8)
-          .add(V(0, 11, 0));
-        f.bar(p.clone().add(off), q.clone().add(off), 1, 'neon');
-        f.bar(
-          p
-            .clone()
-            .addScaledVector(side, k * 4)
-            .add(V(0, 9, 0)),
-          q
-            .clone()
-            .addScaledVector(side, k * 4)
-            .add(V(0, 9, 0)),
-          6,
-          'burnt',
-        );
-      }
-      if (s) f.lamp(p.x, p.y + 14, p.z, 90, 1.3, 0);
+          .multiplyScalar(k * d)
+          .setY(up);
+      f.bar(p.clone().add(off(8, 11)), q.clone().add(off(8, 11)), 1, 'neon');
+      f.bar(p.clone().add(off(4, 9)), q.clone().add(off(4, 9)), 6, 'burnt');
     }
-    f.conduit(
-      Array.from({ length: n + 1 }, (_, s) => at(s / n, -14).toArray() as P),
-      2.8,
-      { every: 48 },
+  };
+  const n = 12;
+  for (let s = 0; s < n; s++) {
+    const [p, q] = [at(s / n), at((s + 1) / n)];
+    f.truss(p, q, 18, 1.6, 'sand');
+    deck(p, q);
+    if (s) f.lamp(p.x, p.y + 14, p.z, 90, 1.3, 0);
+  }
+  f.conduit(
+    Array.from({ length: n + 1 }, (_, s) => at(s / n, -14).toArray() as P),
+    2.8,
+    { every: 48 },
+  );
+  for (const [end, m, k] of [
+    [a, MARS_MESAS[i], 1],
+    [b, MARS_MESAS[j], -1],
+  ] as const) {
+    const out = along.clone().multiplyScalar(k);
+    const top = mesaTop(m);
+    f.at(end.x, top - 22, end.z, Math.atan2(-out.z, out.x), () => {
+      f.box([34, 44, 34], [0, 0, 0], 'copper', { taper: 0.86 });
+      f.box([32, 3, 32], [0, 43, 0], 'sand');
+      for (const s of [-1, 1]) {
+        f.box([8, 36, 7], [0, 44, s * 14], 'copper', { taper: 0.8 });
+        f.at(4, 62, s * 14, 0, () => porthole(f, 2));
+      }
+      f.box([7, 5, 36], [0, 78, 0], 'burnt');
+      f.box([0.9, 0.9, 30], [3.9, 77, 0], 'neon');
+    });
+    f.lamp(end.x, end.y + 30, end.z, 80, 1.4, 0);
+    deck(
+      end,
+      end
+        .clone()
+        .addScaledVector(out, -m.r * 0.2)
+        .setY(top - 14),
     );
+    // The strut: from deep in the cliff up to the arch.
+    const [root, head] = k > 0 ? bridgeStrut(i, j) : bridgeStrut(j, i);
+    f.truss(V(...root), V(...head), 12, 1.5, 'sand');
   }
 }
 

@@ -37,6 +37,9 @@ export const CHIMNEYS: Tank[] = [
   { x: 1044, z: 236, r: 9, h: 225 },
 ];
 
+/** The drum the viaduct to the towers starts from: its deck runs in at 150 m, a dome on top. */
+export const VIADUCT_HEAD: Tank = { x: 1006, z: 300, r: 27, h: 160 };
+
 /** The three pumps of the pump house, and how far their pistons ride. */
 export const PUMPS = { x: 760, z: [-444, -400, -356], r: 17, y: 46, stroke: 18 };
 
@@ -274,6 +277,7 @@ export function worksSolid(
   });
   for (const [list, tag] of [
     [TANKS, 'tank'],
+    [[VIADUCT_HEAD], 'viaduct-head'],
     [CHIMNEYS, 'chimney'],
   ] as const)
     for (const t of list)

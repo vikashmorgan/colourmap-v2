@@ -496,7 +496,7 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
 - **Towers in the dust**: the City app's five designs built huge (480 to 720 m): Twist, Setback,
   Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
-  between the pillars, or over), and two sky bridges hung between towers at 330 and 470 m.
+  between the pillars, or over), from a copper drum at the works into the first tower, and two sky bridges hung between towers at 330 and 470 m.
 - **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
   from inside in his amber with a city in silhouette, a lit ring at its foot. Five glass bubbles
   float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
@@ -996,7 +996,10 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   in its inner face and domes on top. Domes and towers stand round the sulfur lake; a tower stands on
   a rock in the middle of it, with a lit bridge out to it. The way in from the tunnel is open.
 - **The mesa towns.** Three drums of layered rock, a dome town on each, homes round their upper half,
-  the pulse running up an open seam, and lit bridges from the first to the other two.
+  the pulse running up an open seam, and a long lit arch from each to each of the others. Every arch
+  lands on the rock well in from the edge, on a copper gate with a ramp down into the town, and a
+  strut out of the cliff holds each end up (asked 2026-12-24: bridges "actually connecting all the
+  way across the different mesas").
 - **Copper motherships.** Every big ship in the sky wears the domes' plates, stains and settled sand:
   yours pale copper, the pirates' darker rusty copper, the Orbit ship deep bronze. No grey, no white
   paint; the skull and the Rebel emblem stay cream. So do the pirates' guns and towers, the portals,
