@@ -1,0 +1,639 @@
+/**
+ * Worn sand copper (docs/specs/drive-space.md, "Round 21: copper domes and mining stations"): the
+ * metal, the rock and the warm light the outposts are made of. Asked 2026-12-24: "use those worn
+ * sand copper tones to create domes and some buildings … some sort of warm neon lights … subtle ones".
+ *
+ * A Forge collects many small pieces and gives back a few meshes. The light that would cost a phone
+ * dearly live is worked out once for every corner: the shadows the domes throw, the dark where
+ * things meet, and the warm pools round each lamp.
+ */
+
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { AMBER, amberGlass } from './amber';
+import { GATE_NEON } from './mars-gates';
+
+/** The copper family, light to dark: one tone, worn four ways. */
+export const COPPER = {
+  sand: '#d3b084',
+  copper: '#bd8559',
+  burnt: '#85543a',
+  iron: '#3b271b',
+} as const;
+export type Tone = keyof typeof COPPER;
+/** Light: the thin neon, a dimmer window, a deep glow seen through a gap. */
+export const GLOW = {
+  neon: [GATE_NEON, 1.25],
+  window: [AMBER.body, 0.95],
+  deep: [AMBER.deep, 0.85],
+} as const;
+export type Glow = keyof typeof GLOW;
+export type Paint = Tone | Glow | 'amber';
+
+/** A lamp: it lights what is round it, and shows as a soft halo. */
+export interface Spill {
+  at: THREE.Vector3;
+  /** How far its warmth reaches (m), and how strong it is. */
+  reach: number;
+  power: number;
+  /** The halo's size (0: none), and seconds it takes to blink (0: steady). */
+  halo: number;
+  blink: number;
+}
+
+/** A ball standing in for something big, to throw a shadow. */
+export type Shade = [number, number, number, number];
+
+const NOISE = `
+  float cHash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float cNoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(cHash(i), cHash(i + vec3(1,0,0)), f.x), mix(cHash(i + vec3(0,1,0)), cHash(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(cHash(i + vec3(0,0,1)), cHash(i + vec3(1,0,1)), f.x), mix(cHash(i + vec3(0,1,1)), cHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  float cFbm(vec3 p){ return cNoise(p) * 0.53 + cNoise(p * 2.13 + 7.1) * 0.28 + cNoise(p * 4.41 + 3.7) * 0.19; }
+  vec3 bumped(vec3 n, vec3 p, float h){ vec3 dx = dFdx(p); vec3 dy = dFdy(p); vec3 r1 = cross(dy, n); vec3 r2 = cross(n, dx);
+    float det = dot(dx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * n - g); }`;
+
+/** The worked-out light, laid over three's own: sun shadow, closeness, warm spill. */
+function withBake(
+  mat: THREE.MeshStandardMaterial,
+  key: string,
+  surface: string,
+): THREE.MeshStandardMaterial {
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec4 aBake; varying vec4 vBake; varying vec3 vOwn; varying vec2 vPlate;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vBake = aBake; vOwn = position; vPlate = uv;`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec4 vBake; varying vec3 vOwn; varying vec2 vPlate; float cRough; float cMetal; float cHigh; vec3 cGlow;
+        ${NOISE}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        cHigh = 0.0; cGlow = vec3(0.0);
+        ${surface}`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = cRough;',
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        '#include <metalnessmap_fragment>\nmetalnessFactor = cMetal;',
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        '#include <normal_fragment_maps>\nnormal = bumped(normal, -vViewPosition, cHigh);',
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * vBake.z * vec3(1.0, 0.37, 0.1) + cGlow;`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        reflectedLight.directDiffuse *= vBake.y; reflectedLight.directSpecular *= vBake.y;
+        reflectedLight.indirectDiffuse *= vBake.x; reflectedLight.indirectSpecular *= vBake.x * vBake.x;`,
+      );
+  };
+  mat.customProgramCacheKey = () => `outpost-${key}`;
+  return mat;
+}
+
+/**
+ * The metal: plates with dark seams, bare bright copper where the edges have worn, long stains and
+ * pale sand settled over it. The plates come from each piece's uv, one unit a plate.
+ */
+export function copperSkin(): THREE.MeshStandardMaterial {
+  return withBake(
+    new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.55 }),
+    'copper',
+    `
+    // Broad sheets, three plates by three, laid square: metal panels, never bricks.
+    vec2 pl = vPlate / vec2(2.0, 3.0);
+    vec2 pw = fwidth(pl); float wide1 = max(pw.x, pw.y); float near = 1.0 - smoothstep(0.1, 0.4, wide1);
+    vec2 pe = min(fract(pl), 1.0 - fract(pl)); float edge = min(pe.x, pe.y);
+    float seam = (1.0 - smoothstep(0.006, 0.006 + max(wide1, 0.006) * 1.2, edge)) * near;
+    float tone = cHash(vec3(floor(pl), 3.0));
+    float wide = cFbm(vOwn * 0.03 + 11.0); float fine = cFbm(vOwn * 0.4);
+    float brushed = cNoise(vec3(vPlate.x * 7.0, vPlate.y * 0.35, 5.0));
+    vec3 base = diffuseColor.rgb * mix(1.0, 0.9 + 0.2 * tone, near);
+    // Long soft stains, then sand blown pale over whole flanks, then copper rubbed bare by the seams.
+    base *= 1.0 - 0.34 * smoothstep(0.5, 0.85, brushed * 0.6 + fine * 0.4);
+    // (Dark iron takes far less of both, so it stays one quiet tone.)
+    float pale = 0.12 + 0.88 * smoothstep(0.03, 0.16, dot(diffuseColor.rgb, vec3(0.33)));
+    float sand = smoothstep(0.4, 0.68, wide * 0.8 + fine * 0.25) * pale;
+    base = mix(base, vec3(0.60, 0.40, 0.235), sand * 0.55);
+    float worn = smoothstep(0.09, 0.0, edge) * smoothstep(0.45, 0.62, fine) * near * pale;
+    base = mix(base, vec3(0.86, 0.52, 0.29), worn * 0.55);
+    diffuseColor.rgb = base * (1.0 - 0.5 * seam);
+    cRough = clamp(0.40 + 0.08 * tone + 0.26 * sand + 0.12 * fine - 0.1 * worn, 0.28, 1.0);
+    cMetal = clamp(0.74 - 0.45 * sand, 0.1, 0.8);
+    cHigh = fine * 0.05 * near;`,
+  );
+}
+
+/** The rock: warm grey-brown stone under sand, with ore that glows deep in a fresh cut. */
+export function rockSkin(): THREE.MeshStandardMaterial {
+  return withBake(
+    new THREE.MeshStandardMaterial({ color: 0x67523f, metalness: 0.02, roughness: 0.95 }),
+    'rock',
+    `
+    float wide = cFbm(vOwn * 0.022); float mid = cFbm(vOwn * 0.09 + 4.0); float fine = cFbm(vOwn * 0.42);
+    float bands = cNoise(vec3(vOwn.y * 0.16 + wide * 5.0, wide * 3.0, 1.0));
+    vec3 base = diffuseColor.rgb * (0.55 + 0.9 * mid);
+    base = mix(base, vec3(0.30, 0.17, 0.10), 0.5 * smoothstep(0.45, 0.75, bands));
+    base = mix(base, vec3(0.34, 0.23, 0.145), 0.6 * smoothstep(0.5, 0.72, wide));
+    float px = 1.0 - smoothstep(0.4, 1.6, length(fwidth(vOwn)));
+    base *= mix(1.0, 0.62 + 0.76 * fine, px);
+    // Ore: thin branching veins, only where the rock was cut open.
+    float v1 = abs(cFbm(vOwn * 0.021 + 2.0) - 0.5); float v2 = abs(cFbm(vOwn * 0.05 + 9.0) - 0.5);
+    float vein = smoothstep(0.011, 0.0, v1) + 0.25 * smoothstep(0.007, 0.0, v2) * smoothstep(0.12, 0.02, v1);
+    float bed = smoothstep(0.1, 0.0, v1);
+    cGlow = vBake.w * (vec3(1.0, 0.30, 0.07) * vein * 0.7 + vec3(0.09, 0.02, 0.004) * bed);
+    diffuseColor.rgb = base * (1.0 - 0.35 * vBake.w);
+    cRough = 0.95; cMetal = 0.02;
+    cHigh = mid * 3.2 + fine * 0.8 * px;`,
+  );
+}
+
+/** Works out the light at every corner of a piece: closeness, sun, warm spill, and ore. */
+export function bakeLight(
+  geo: THREE.BufferGeometry,
+  sun: THREE.Vector3,
+  shades: Shade[],
+  spills: Spill[],
+  ore?: (i: number) => number,
+) {
+  const p = geo.attributes.position;
+  const n = geo.attributes.normal;
+  const out = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const [nx, ny, nz] = [n.getX(i), n.getY(i), n.getZ(i)];
+    let near = 1;
+    let lit = 1;
+    for (const [sx, sy, sz, r] of shades) {
+      const dx = sx - x;
+      const dy = sy - y;
+      const dz = sz - z;
+      const d = Math.hypot(dx, dy, dz);
+      // What stands inside or on the ball is the thing itself.
+      if (d < r * 1.12) continue;
+      near *= 1 - 0.85 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d) * (r / d) ** 2;
+      const along = dx * sun.x + dy * sun.y + dz * sun.z;
+      if (along <= 0) continue;
+      const off = Math.sqrt(Math.max(0, d * d - along * along));
+      const soft = 2 + along * 0.04;
+      const k = Math.min(1, Math.max(0, (off - r + soft) / (2 * soft)));
+      lit *= k * k * (3 - 2 * k);
+    }
+    let warm = 0;
+    for (const s of spills) {
+      const dx = s.at.x - x;
+      const dy = s.at.y - y;
+      const dz = s.at.z - z;
+      const d = Math.hypot(dx, dy, dz) + 0.01;
+      if (d > s.reach) continue;
+      const face = Math.max(0, 0.3 + (0.7 * (dx * nx + dy * ny + dz * nz)) / d);
+      warm += (s.power * face * (1 - d / s.reach) ** 2) / (1 + (4 * d) / s.reach);
+    }
+    out.set([near, lit, Math.min(warm, 4), ore?.(i) ?? 0], i * 4);
+  }
+  geo.setAttribute('aBake', new THREE.BufferAttribute(out, 4));
+}
+
+/** Soft warm halos on every lamp, one drawing. */
+export function halos(spills: Spill[], time: { value: number }): THREE.Mesh {
+  const shown = spills.filter((s) => s.halo > 0);
+  const g = new THREE.InstancedBufferGeometry();
+  const quad = new THREE.PlaneGeometry(1, 1);
+  g.index = quad.index;
+  g.setAttribute('position', quad.attributes.position);
+  g.setAttribute('uv', quad.attributes.uv);
+  g.instanceCount = shown.length;
+  const at = new Float32Array(shown.flatMap((s) => [s.at.x, s.at.y, s.at.z, s.halo]));
+  g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
+  const look = new Float32Array(shown.flatMap((s, i) => [s.blink, (i * 0.618) % 1]));
+  g.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 2));
+  const c = new THREE.Color(GATE_NEON).convertLinearToSRGB();
+  const m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      uniforms: { uT: time, uC: { value: new THREE.Vector3(c.r, c.g, c.b) } },
+      vertexShader: `attribute vec4 aAt; attribute vec2 aLook; uniform float uT; varying vec2 vU; varying float vOn; varying float vDot;
+        void main(){
+          vDot = step(aAt.w, 24.0);
+          vU = uv - 0.5;
+          float u = fract(uT / max(aLook.x, 0.01) + aLook.y);
+          vOn = aLook.x > 0.0 ? smoothstep(0.0, 0.1, u) * smoothstep(0.6, 0.4, u) : 0.94 + 0.06 * sin(uT * 0.8 + aLook.y * 30.0);
+          vec4 v = modelViewMatrix * vec4(aAt.xyz, 1.0);
+          v.xy += position.xy * max(aAt.w, -v.z * 0.004);
+          v.z += min(aAt.w * 0.3, 5.0);
+          gl_Position = projectionMatrix * v;
+        }`,
+      fragmentShader: `uniform vec3 uC; varying vec2 vU; varying float vOn; varying float vDot;
+        void main(){
+          float r = min(length(vU) * 2.0, 1.0);
+          float a = pow(1.0 - r, 3.0) * 0.42 + smoothstep(0.12, 0.0, r) * 0.5 * vDot;
+          gl_FragColor = vec4(uC * a * vOn, 1.0);
+        }`,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  m.frustumCulled = false;
+  m.userData.halos = shown.length;
+  return m;
+}
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const TAU = Math.PI * 2;
+
+/** Collects pieces, then gives them back as one mesh for each kind of surface. */
+export class Forge {
+  spills: Spill[] = [];
+  private lots: Record<'metal' | 'light' | 'amber', THREE.BufferGeometry[]> = {
+    metal: [],
+    light: [],
+    amber: [],
+  };
+  private here = new THREE.Matrix4();
+
+  /** Everything `build` adds stands at this spot, turned by `turn` about up (or by `q`). */
+  at(x: number, y: number, z: number, turn: number | THREE.Quaternion, build: () => void) {
+    const back = this.here.clone();
+    const q =
+      typeof turn === 'number' ? new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), turn) : turn;
+    this.here.multiply(new THREE.Matrix4().compose(V(x, y, z), q, V(1, 1, 1)));
+    build();
+    this.here = back;
+  }
+
+  /** The same thing n times round the middle, each facing out along +x. */
+  round(n: number, build: (i: number) => void, from = 0) {
+    for (let i = 0; i < n; i++) this.at(0, 0, 0, from + (i / n) * TAU, () => build(i));
+  }
+
+  add(geo: THREE.BufferGeometry, paint: Paint) {
+    const g = geo.index ? geo : mergeVertices(geo);
+    g.applyMatrix4(this.here);
+    for (const k of Object.keys(g.attributes))
+      if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (paint === 'amber') {
+      this.lots.amber.push(g);
+      return;
+    }
+    const light = paint in GLOW;
+    const c = light
+      ? new THREE.Color(GLOW[paint as Glow][0]).multiplyScalar(GLOW[paint as Glow][1])
+      : new THREE.Color(COPPER[paint as Tone]);
+    const col = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.lots[light ? 'light' : 'metal'].push(g);
+  }
+
+  lamp(x: number, y: number, z: number, reach = 30, power = 1, halo = 9, blink = 0) {
+    this.spills.push({ at: V(x, y, z).applyMatrix4(this.here), reach, power, halo, blink });
+  }
+
+  /** A box standing on y, its top drawn in by `taper` (1: straight). */
+  box(
+    [w, h, d]: [number, number, number],
+    [x, y, z]: [number, number, number],
+    paint: Paint,
+    { taper = 1, plate = 6 }: { taper?: number; plate?: number } = {},
+  ) {
+    const cut = (l: number) => Math.max(1, Math.min(5, Math.ceil(l / 14)));
+    const g = new THREE.BoxGeometry(w, h, d, cut(w), cut(h), cut(d));
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const across = Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i);
+      const up = Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) : p.getY(i);
+      uv.setXY(i, across / plate, up / (plate * 0.7));
+      const k = 1 + (taper - 1) * (p.getY(i) / h + 0.5);
+      p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k);
+    }
+    if (taper !== 1) g.computeVertexNormals();
+    g.translate(x, y + h / 2, z);
+    this.add(g, paint);
+  }
+
+  /** A round shaft standing on y: its foot's radius, its top's, its height. */
+  shaft(
+    [foot, top, h]: [number, number, number],
+    [x, y, z]: [number, number, number],
+    paint: Paint,
+    { seg = 28, plate = 6 }: { seg?: number; plate?: number } = {},
+  ) {
+    this.turned(
+      [
+        [0.01, 0],
+        [foot, 0],
+        [foot, 0],
+        [top, h],
+        [top, h],
+        [0.01, h],
+      ],
+      [x, y, z],
+      paint,
+      { seg, plate },
+    );
+  }
+
+  /** A shape turned on a lathe, from [radius, height] points; doubled points keep an edge hard. */
+  turned(
+    pts: [number, number][],
+    [x, y, z]: [number, number, number],
+    paint: Paint,
+    {
+      seg = 36,
+      plate = 6,
+      from = 0,
+      arc = TAU,
+    }: { seg?: number; plate?: number; from?: number; arc?: number } = {},
+  ) {
+    // Each run between hard edges is its own lathe, so its normals stay its own.
+    const runs: [number, number][][] = [[]];
+    pts.forEach((q, i) => {
+      const last = pts[i - 1];
+      if (last && last[0] === q[0] && last[1] === q[1]) runs.push([]);
+      runs[runs.length - 1].push(q);
+    });
+    for (const run of runs) {
+      if (run.length < 2) continue;
+      const g = new THREE.LatheGeometry(
+        run.map(([r, h]) => new THREE.Vector2(r, h)),
+        seg,
+        from,
+        arc,
+      );
+      const wide = Math.max(...run.map((q) => q[0]));
+      const long = run.reduce(
+        (l, q, i) => (i ? l + Math.hypot(q[0] - run[i - 1][0], q[1] - run[i - 1][1]) : 0),
+        0,
+      );
+      // Whole plates round it and up it, so no plate is cut.
+      const nu = Math.max(3, Math.round((wide * arc) / plate));
+      const nv = Math.max(1, Math.round(long / (plate * 0.8)));
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * nu, uv.getY(i) * nv);
+      g.translate(x, y, z);
+      this.add(g, paint);
+    }
+  }
+
+  /** Points up a dome's side from one height angle to another (0 at its foot, 90° at its top). */
+  static curve(r: number, squash: number, a0: number, a1: number, n = 14): [number, number][] {
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const a = a0 + ((a1 - a0) * i) / n;
+      return [Math.max(0.01, Math.cos(a) * r), Math.sin(a) * r * squash];
+    });
+  }
+
+  /** A hoop lying flat at y. */
+  hoop(r: number, t: number, y: number, paint: Paint, from = 0, arc = TAU, seg = 56) {
+    const g = new THREE.TorusGeometry(r, t, 5, seg, arc);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * r * arc) / 5, uv.getY(i));
+    g.rotateX(Math.PI / 2);
+    g.rotateY(-from);
+    g.translate(0, y, 0);
+    this.add(g, paint);
+  }
+
+  /** A rib up a dome's side at an angle round it, standing on y. */
+  rib(
+    r: number,
+    t: number,
+    squash: number,
+    y: number,
+    angle: number,
+    paint: Paint,
+    top = Math.PI / 2,
+  ) {
+    const g = new THREE.TorusGeometry(r, t, 4, r < 24 ? 8 : 14, top);
+    g.scale(1, squash, 1);
+    g.rotateY(-angle);
+    g.translate(0, y, 0);
+    g.computeVertexNormals();
+    this.add(g, paint);
+  }
+
+  /** A square bar (or a round pipe) from a to b. */
+  bar(a: THREE.Vector3, b: THREE.Vector3, w: number, paint: Paint, sides = 4) {
+    const l = a.distanceTo(b);
+    const g = new THREE.CylinderGeometry(w * 0.7, w * 0.7, l, sides, Math.ceil(l / 40));
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, (uv.getY(i) * l) / 6);
+    g.applyQuaternion(
+      new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()),
+    );
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    this.add(g, paint);
+  }
+
+  /** A round pipe bending through every point, in the space it is built in. */
+  pipe(pts: [number, number, number][], r: number, paint: Paint, sides = 9) {
+    const line = new THREE.CatmullRomCurve3(
+      pts.map((q) => V(...q)),
+      false,
+      'centripetal',
+    );
+    const l = line.getLength();
+    const g = new THREE.TubeGeometry(line, Math.max(6, pts.length * 4), r, sides, false);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (l / 5), uv.getY(i) * 2);
+    this.add(g, paint);
+  }
+
+  /** A thin cable hanging between two places. */
+  cable(a: [number, number, number], b: [number, number, number], sag: number, t = 0.28) {
+    const mid = (u: number): [number, number, number] => [
+      a[0] + (b[0] - a[0]) * u,
+      a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u),
+      a[2] + (b[2] - a[2]) * u,
+    ];
+    this.pipe([a, mid(0.25), mid(0.5), mid(0.75), b], t, 'iron', 4);
+  }
+
+  /** A braced square truss from a to b, `w` wide. */
+  truss(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number, paint: Paint) {
+    const along = b.clone().sub(a);
+    const n = Math.max(2, Math.round(along.length() / (w * 1.1)));
+    const dir = along.clone().normalize();
+    const side = V(0, 1, 0).cross(dir);
+    if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+    side.normalize().multiplyScalar(w / 2);
+    const up = dir
+      .clone()
+      .cross(side)
+      .normalize()
+      .multiplyScalar(w / 2);
+    const corner = (u: number, k: number) => {
+      const p = a.clone().addScaledVector(along, u);
+      return p
+        .addScaledVector(side, k === 0 || k === 3 ? 1 : -1)
+        .addScaledVector(up, k < 2 ? 1 : -1);
+    };
+    for (let k = 0; k < 4; k++) {
+      this.bar(corner(0, k), corner(1, k), t, paint);
+      for (let i = 0; i < n; i++)
+        this.bar(
+          corner((i + (i % 2)) / n, k),
+          corner((i + 1 - (i % 2)) / n, (k + 1) % 4),
+          t * 0.6,
+          paint,
+        );
+    }
+  }
+
+  /** The finished pieces, with their light worked out. */
+  finish(sun: THREE.Vector3, shades: Shade[], spills: Spill[], metal: THREE.Material): THREE.Group {
+    const g = new THREE.Group();
+    const { metal: solid, light, amber } = this.lots;
+    if (solid.length) {
+      const one = mergeGeometries(solid) as THREE.BufferGeometry;
+      bakeLight(one, sun, shades, spills);
+      g.add(new THREE.Mesh(one, metal));
+    }
+    if (light.length) {
+      const m = new THREE.Mesh(
+        mergeGeometries(light) as THREE.BufferGeometry,
+        new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+      );
+      m.userData.light = true;
+      g.add(m);
+    }
+    if (amber.length)
+      g.add(new THREE.Mesh(mergeGeometries(amber) as THREE.BufferGeometry, amberGlass(0.8)));
+    for (const lot of Object.values(this.lots)) for (const x of lot) x.dispose();
+    return g;
+  }
+}
+
+/* ── The rock ──────────────────────────────────────────────── */
+
+const hash = (x: number, y: number, z: number) => {
+  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+
+function noise(x: number, y: number, z: number): number {
+  const i = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  const f = [x - i[0], y - i[1], z - i[2]].map((v) => v * v * (3 - 2 * v));
+  let s = 0;
+  for (let k = 0; k < 8; k++) {
+    const [a, b, c] = [k & 1, (k >> 1) & 1, k >> 2];
+    s +=
+      hash(i[0] + a, i[1] + b, i[2] + c) *
+      (a ? f[0] : 1 - f[0]) *
+      (b ? f[1] : 1 - f[1]) *
+      (c ? f[2] : 1 - f[2]);
+  }
+  return s;
+}
+
+/** A flat face cut in the rock: which way it looks, how far out, and whether ore shows in it. */
+export interface Cut {
+  n: THREE.Vector3;
+  h: number;
+  ore?: boolean;
+}
+
+export interface RockLook {
+  r: number;
+  seed: number;
+  /** Stretch along x, y, z. */
+  shape?: [number, number, number];
+  cuts?: Cut[];
+}
+
+/** How far out the rock's face is along a direction, and how much of it is a cut there (0..1). */
+export function rockFace(
+  look: RockLook,
+  d: THREE.Vector3,
+): { r: number; cut: number; ore: number } {
+  const { r, seed, shape = [1, 1, 1], cuts = [] } = look;
+  let out = r / Math.hypot(d.x / shape[0], d.y / shape[1], d.z / shape[2]);
+  const big = noise(d.x * 1.6 + seed, d.y * 1.6, d.z * 1.6) - 0.5;
+  const mid = Math.abs(noise(d.x * 3.7, d.y * 3.7 + seed, d.z * 3.7) - 0.5);
+  const small = noise(d.x * 9 + seed, d.y * 9, d.z * 9) - 0.5;
+  out *= 1 + 0.4 * big - 0.34 * mid + 0.09 * small;
+  // Craters: bowls with a raised lip.
+  for (let k = 0; k < 11; k++) {
+    const u = hash(k, seed, 1) * 2 - 1;
+    const a = hash(k, seed, 2) * TAU;
+    const s = Math.sqrt(1 - u * u);
+    const wide = 0.12 + 0.26 * hash(k, seed, 3) ** 2;
+    const off =
+      Math.acos(
+        Math.min(1, Math.max(-1, d.x * s * Math.cos(a) + d.y * u + d.z * s * Math.sin(a))),
+      ) / wide;
+    if (off < 1.5)
+      out += r * wide * (off < 1 ? 0.34 * (off * off - 1) + 0.07 : 0.07 * (3 - 2 * off));
+  }
+  let cut = 0;
+  let ore = 0;
+  for (const c of cuts) {
+    const to = d.dot(c.n);
+    if (to <= 0.02) continue;
+    // The cut's face keeps a little of the rock's roughness.
+    const flat = (c.h * (1 + (c.ore ? 0.16 * big + 0.05 * small : 0.012 * small))) / to;
+    if (flat < out) {
+      cut = Math.min(1, (out - flat) / (r * 0.06));
+      ore = c.ore ? cut : 0;
+      out = flat;
+    }
+  }
+  return { r: out, cut, ore };
+}
+
+/** The rock, its light worked out. */
+export function rockBody(
+  look: RockLook,
+  at: THREE.Vector3,
+  sun: THREE.Vector3,
+  shades: Shade[],
+  spills: Spill[],
+  mat: THREE.Material,
+): THREE.Mesh {
+  const ball = new THREE.IcosahedronGeometry(1, 34);
+  ball.deleteAttribute('normal');
+  ball.deleteAttribute('uv');
+  const g = mergeVertices(ball, 1e-5);
+  const p = g.attributes.position;
+  const ore = new Float32Array(p.count);
+  const d = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    d.fromBufferAttribute(p, i).normalize();
+    const f = rockFace(look, d);
+    ore[i] = f.ore;
+    d.multiplyScalar(f.r).add(at);
+    p.setXYZ(i, d.x, d.y, d.z);
+  }
+  g.computeVertexNormals();
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
+  bakeLight(g, sun, shades, spills, (i) => ore[i]);
+  const m = new THREE.Mesh(g, mat);
+  m.userData.rock = true;
+  return m;
+}

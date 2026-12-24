@@ -66,6 +66,7 @@ import {
   type Stage,
   stepMission,
 } from '@/lib/art/space-mission';
+import { OUTPOSTS, outpostAxes } from '@/lib/art/space-outposts';
 import {
   budgetFrame,
   type FrameBudget,
@@ -111,6 +112,7 @@ import {
 import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-props';
 import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
+import { type OutpostsView, outposts } from './outposts';
 import {
   FINISHES,
   farSun,
@@ -273,6 +275,8 @@ export class SpaceScene {
   private novaCore!: NovaCoreView;
   onGoal: (m: GoalMark) => void = () => {};
   private rocks!: RockField;
+  /** The copper mining stations on their asteroids: built once, shown by choice. */
+  private outposts: OutpostsView = outposts();
   private sats: THREE.Group[] = [];
   /** The far sky (stars, sun, haze) rides with the camera, so the bigger field never reaches it. */
   private sky: { o: THREE.Object3D; at: THREE.Vector3 }[] = [];
@@ -450,7 +454,7 @@ export class SpaceScene {
     this.repairGlow.position.set(...REPAIR_AT);
     this.scene.add(this.repairGlow);
 
-    this.scene.add(this.tunnel.group, this.swarmPic.group);
+    this.scene.add(this.tunnel.group, this.swarmPic.group, this.outposts.group);
     this.buildFighters();
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -497,6 +501,7 @@ export class SpaceScene {
     }
     this.rocks = rockField(this.battle.rocks);
     this.scene.add(this.rocks.group);
+    if (this.place === 'space') this.outposts.choose(d.mines);
     this.station = station(d.station);
     // Two UFO Classic saucers docked at the station (asked 2026-12-19: "the saucer, the flying
     // UFO, as a classic one to have in the space stations").
@@ -617,6 +622,7 @@ export class SpaceScene {
     for (const o of this.spaceOnly) o.visible = !onMars;
     this.planet.visible = !onMars;
     this.rocks.group.visible = !onMars;
+    this.outposts.group.visible = !onMars;
     // Mars: a low gold sun behind the city, the shadows filled by a dusty sky. Space: a hard sun.
     const L = MARS_SUNLIGHT;
     if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
@@ -708,6 +714,12 @@ export class SpaceScene {
       case 'rocks': {
         const big = b.rocks.reduce((a, r) => (r.r > a.r ? r : a), b.rocks[0]);
         return { at: v(big ? big.pos : [0, 0, 0]), d: big ? big.r * 5 : 300 };
+      }
+      case 'mines': {
+        // The chosen station from the side you come to it, or the town for all of them.
+        const o = OUTPOSTS.find((x) => x.kind === this.design.mines) ?? OUTPOSTS[0];
+        const [, , z] = outpostAxes(o);
+        return { at: v(o.pos), d: o.reach * 1.9, face: Math.atan2(-z[0], -z[2]) };
       }
       default:
         // The planet and the sky: the whole scene from behind your carrier.
@@ -1031,6 +1043,7 @@ export class SpaceScene {
     const halo = this.core.children.find((c) => c.userData.halo) as THREE.Sprite | undefined;
     if (halo) (halo.material as THREE.SpriteMaterial).opacity = open ? 0.8 : 0.2;
     this.rocks.update(this.t);
+    this.outposts.update(this.t);
     for (const s of this.sats) {
       s.rotation.y += dt * 0.05;
       for (const c of s.children) {
@@ -1362,6 +1375,7 @@ export function setupOf(d: SpaceDesign): Partial<BattleSetup> {
     wingmen: d.wingmen,
     pirates: d.pirates,
     rocks: d.rocks,
+    mines: d.mines,
   };
 }
 

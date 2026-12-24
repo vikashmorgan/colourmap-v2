@@ -825,6 +825,49 @@ small". The small Sputnik drones are drawn 1.6 times their model (hit radius 2.4
 big Sputniks grow from 2.3 to 3.6 times (hit radius 5.5 → 8.6), so a big one stays more than twice
 a small one.
 
+## Round 21: copper domes and mining stations (built 2026-12-24)
+
+Asked 2026-12-24: "use those worn sand copper tones to create domes and some buildings", "mining
+stations on asteroids in the main space place", "some sort of warm neon lights … subtle ones", "simple
+tools that create powerful visual impact", and "it matters that we don't burn too much energy".
+
+- **One metal.** Every piece is worn sand copper in four shades (sand, copper, burnt, dark iron):
+  broad panels with thin seams, long stains, pale sand blown over whole flanks, copper rubbed bare at
+  the edges. The only light is the warm orange neon, in thin lines and small windows.
+- **Three domes.** The split dome (a slice left open on amber glass), the lantern dome (stacked
+  tiers with light leaking between them) and the shell dome (ribs and a lit lantern on top).
+- **Buildings.** A finned tower, a vaulted hall with a lit mouth, tanks, a stepped block, a landing
+  pad, a dish on a mast, ribbed tubes between them, round mine mouths in the rock.
+- **Four stations**, each on its own asteroid between the two fleets:
+  - **Copper town**: domes and buildings on a flat-topped rock, mine mouths glowing in its flank.
+  - **The drill**: a tall braced tower over a bright bore, its drill turning, a belt out to a hopper.
+  - **Ring mine**: a copper ring clamped round a rock by four arms, each biting it with a hot cutter.
+    You can fly between the ring and the rock.
+  - **Split rock**: an asteroid opened like a book on glowing ore, a smelter ball held in the gap on
+    bridges. You can fly through the gap.
+- **Solid.** Rock, domes, tower and ring bump you like any asteroid, stop shots, and other pilots steer
+  round them. Drifting rocks, hoops, mines and launches keep clear.
+- **Copper stations** in the design space: all of them (the default), any one alone, or none.
+- **Light to run.** Each station is at most seven drawings. Shadows, dark corners and the warm pools
+  round lamps are worked out once when it is built, never per frame, and no pictures are loaded.
+
+## Round 22: the flat domes (built 2026-12-24)
+
+Asked 2026-12-24: "cooler domes that were a bit more flat, so not completely half circle", "connected
+to towers or … the lower parts of the buildings", "a neon light in the middle or round windows with
+warm orange lights", "how they cluster to combine", "on meteorites or … on some spaceships", and
+"antennas … with the cup around them", "tubes, cables".
+
+- **Never a half circle.** Every flat dome is well under half as tall as it is wide.
+- **Six ways to use one**: a neon line round the middle, a ring of round windows, one big round
+  window, two stacked with windows between, a tower growing out of one, and small ones clustered round
+  a big one.
+- **What joins them**: ribbed tubes from dome to dome, pipes over the edge into the rock, cables from
+  the tower, cup antennas on braced masts, and thin whip antennas.
+- **Flat domes**: all of it as one settlement on an asteroid of its own.
+- **Dome ship**: a copper hull with three flat domes on its back and one below. It holds its place.
+- Same metal, light, solidity, drawing limits and design-space entry as the copper stations above.
+
 ## Still to come (round 5 plan)
 
 - **Ship looks**: red neon lights like his crescent ship reference (not its shape).

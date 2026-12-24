@@ -39,6 +39,7 @@ import {
   SQUAD,
 } from '@/lib/art/space';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
+import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { TUNNEL_TIME, tunnelFade } from './mars-props';
 import {
   CHASE,
@@ -90,6 +91,24 @@ describe('the space scene', () => {
     const mixed = pirateCounts('mixed');
     expect(s.pirates).toBe(mixed.gunships + mixed.reavers + mixed.sputniks + mixed.bigSputniks);
     expect(s.ember).toBe(1);
+    scene.dispose();
+  });
+
+  it('stands the copper mines in space, shows the one you choose, and none over Mars', () => {
+    const { scene } = make();
+    const mines = () =>
+      (scene as unknown as { outposts: { group: import('three').Group } }).outposts.group;
+    const seen = () => mines().children.filter((c) => c.visible).length;
+    expect(seen()).toBe(OUTPOSTS.length);
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, mines: 'drill' });
+    expect(seen()).toBe(1);
+    expect(scene.battle.outposts.length).toBeGreaterThan(0);
+    const { at, d } = scene.showcase('mines');
+    expect(at.x).toBe(OUTPOSTS[1].pos[0]);
+    expect(d).toBeGreaterThan(OUTPOSTS[1].reach);
+    scene.goTo('mars');
+    expect(mines().visible).toBe(false);
+    expect(scene.battle.outposts).toEqual([]);
     scene.dispose();
   });
 
