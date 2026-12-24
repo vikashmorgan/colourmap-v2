@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OASIS } from './mars-oasis';
 import {
   type Battle,
   damage,
@@ -48,7 +49,10 @@ describe('zones', () => {
     expect(zoneAt(b, SWARM_AT)).toBe('lights');
     expect(zoneAt(b, [300, 0, 100])).toBe('belt');
     expect(zoneAt(b, [0, 2000, 0])).toBeNull();
-    expect(zoneAt(newBattle(11, { place: 'mars' }), REPAIR_AT)).toBeNull();
+    const mars = newBattle(11, { place: 'mars' });
+    expect(zoneAt(mars, REPAIR_AT)).toBeNull();
+    expect(zoneAt(mars, [OASIS.x + 300, -200, OASIS.z])).toBe('oasis');
+    expect(zoneAt(newBattle(11), [OASIS.x, -200, OASIS.z])).not.toBe('oasis');
   });
 
   it('speaks as you enter a zone, at most once in its quiet time', () => {
