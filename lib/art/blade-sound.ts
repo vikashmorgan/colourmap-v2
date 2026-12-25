@@ -1,0 +1,88 @@
+/**
+ * What a blade fight sounds like (docs/specs/drive-blade.md): which recording each moment plays, how
+ * loud, how high and from which side; and how a blade's hum bends as it moves. Pure.
+ */
+
+import type { DuelEvent, Vec2 } from './blade-duel';
+
+export type BladeSound =
+  | 'swing'
+  | 'clash'
+  | 'parry'
+  | 'hit'
+  | 'slice'
+  | 'push'
+  | 'fly'
+  | 'flip'
+  | 'land'
+  | 'slam'
+  | 'ignite'
+  | 'wake';
+
+export interface BladeCue {
+  kind: BladeSound;
+  gain: number;
+  pitch: number;
+  pan: number;
+}
+
+/** -1 (left) to 1 (right) of where the camera looks. */
+export function sideOf(ear: { pos: Vec2; view: number }, at: Vec2): number {
+  const dx = at[0] - ear.pos[0];
+  const dz = at[1] - ear.pos[1];
+  const right = -Math.cos(ear.view) * dx + Math.sin(ear.view) * dz;
+  return Math.max(-1, Math.min(1, right / 6));
+}
+
+export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeCue | null {
+  const own = (kind: BladeSound, gain: number, pitch = 1): BladeCue => ({
+    kind,
+    gain,
+    pitch,
+    pan: 0,
+  });
+  switch (e.type) {
+    case 'swing': {
+      const long = e.move === 'whirl' || e.move === 'comet' || e.move === 'finish';
+      const mine = e.id === 0;
+      return own('swing', mine ? 0.7 : 0.5, (long ? 0.75 : 1) * (mine ? 1 : 0.82));
+    }
+    case 'clash':
+      return { ...own(e.parry ? 'parry' : 'clash', e.parry ? 0.9 : 0.75), pan: sideOf(ear, e.pos) };
+    case 'hit':
+      return {
+        ...own('hit', e.heavy ? 0.9 : 0.6, e.heavy ? 0.85 : 1.05),
+        pan: sideOf(ear, e.pos),
+      };
+    case 'slice':
+      return own('slice', e.kind === 'scuttler' ? 0.65 : 0.95, e.kind === 'scuttler' ? 1.15 : 0.9);
+    case 'push':
+      return own('push', e.id === 0 ? 0.9 : 0.7, e.id === 0 ? 1 : 0.85);
+    case 'fly':
+      return own('fly', 0.5 + Math.min(0.4, e.count * 0.1));
+    case 'jump':
+      return own('flip', e.id === 0 ? 0.5 : 0.35, 1 + e.turns * 0.12);
+    case 'land':
+      return own('land', e.id === 0 ? 0.4 : 0.3);
+    case 'burst':
+      return own('slam', e.r > 4 ? 1 : 0.6, e.r > 4 ? 0.9 : 1.2);
+    case 'lock':
+      return own('clash', 0.9, 0.8);
+    case 'break':
+      return own('parry', 0.6, 0.7);
+    case 'stage':
+      return own('ignite', 0.6, 0.9);
+    case 'phase':
+      return own('ignite', 0.9, 0.7);
+    case 'power':
+      return own('wake', 1);
+    default:
+      return null;
+  }
+}
+
+/** A blade's hum while its tip runs at `speed` m/s: it rises and swells as it sweeps past. */
+export function humOf(speed: number): { gain: number; pitch: number } {
+  const u = Math.min(1, speed / 32);
+  return { gain: 0.1 + 0.34 * u, pitch: 1 + 0.75 * u };
+}

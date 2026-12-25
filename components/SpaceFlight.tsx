@@ -1743,6 +1743,12 @@ function LaunchMenu({
       >
         WALK THE MOTHERSHIP
       </Link>
+      <Link
+        href="/geometry-field/blade"
+        style={{ fontSize: 14, letterSpacing: '0.2em', color: `${ink}0.7)` }}
+      >
+        LIGHT BLADE FIGHT
+      </Link>
     </div>
   );
   return (
