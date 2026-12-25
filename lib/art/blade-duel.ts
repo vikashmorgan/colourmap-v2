@@ -1,0 +1,1344 @@
+/**
+ * The light blade fight (docs/specs/drive-blade.md): you against crabs, then robots, then the
+ * rival, on the round floor of the pirates' ball room. Pure rules: no three.js.
+ *
+ * Asked 2026-12-24: "the core is the lightsaber fights … it has to look cool and fluid and natural …
+ * he can just cut crabs and leave like a trail of light as he slices them in pieces of 2 after like a
+ * few hits … But then he fights like other robots and then lightsaber people"; "you jump once, it
+ * puts you high, a second jump you do the front flip, then you can attack through it"; "force
+ * elements that push people back"; "what could be innovative that … no one's ever done before".
+ *
+ * The new thing is **hung light**: every cut stays in the air where you made it. Push, and all the
+ * light you have hung flies at whoever is in front of you. Blows you land charge the Force, and a
+ * push with a full charge also calls the place you fight in (a `Power`).
+ */
+
+import { CHAIN, fromAir, MOVES, type MoveId, PUSH } from './blade-moves';
+
+export type Vec2 = [number, number];
+export type FoeKind = 'scuttler' | 'brute' | 'guard' | 'rival';
+export type Kind = 'you' | FoeKind;
+
+export type Act =
+  | 'free'
+  | 'strike'
+  | 'guard'
+  /** Off the floor: a jump, or a flip (`turns` says how many). */
+  | 'air'
+  | 'push'
+  /** Knocked back. */
+  | 'reel'
+  /** Guard broken, on one knee: anyone can end it. */
+  | 'open'
+  /** Two blades locked. */
+  | 'lock'
+  | 'down'
+  /** Crabs: dropping in, snapping, backing off. */
+  | 'drop'
+  | 'snap'
+  | 'back';
+
+export interface Body {
+  /** Life, guard strength, metres a second, how wide it stands. */
+  life: number;
+  poise: number;
+  speed: number;
+  r: number;
+  /** A blade in its hands. */
+  armed: boolean;
+}
+
+export const BODIES: Record<Kind, Body> = {
+  you: { life: 100, poise: 100, speed: 6.2, r: 0.6, armed: true },
+  scuttler: { life: 20, poise: 0, speed: 5, r: 0.95, armed: false },
+  brute: { life: 62, poise: 0, speed: 3.2, r: 1.05, armed: false },
+  guard: { life: 60, poise: 50, speed: 4.2, r: 0.6, armed: true },
+  rival: { life: 420, poise: 110, speed: 5.6, r: 0.6, armed: true },
+};
+
+/** Who comes, in order (his words: crabs, "then … other robots and then lightsaber people"). */
+export const STAGES: { name: string; foes: FoeKind[] }[] = [
+  { name: 'Space crabs', foes: ['scuttler', 'scuttler', 'scuttler'] },
+  { name: 'The brute', foes: ['scuttler', 'brute', 'scuttler'] },
+  { name: 'Pirate guards', foes: ['guard', 'guard'] },
+  { name: 'The whole watch', foes: ['guard', 'guard', 'guard'] },
+  { name: 'Eclipse', foes: ['rival'] },
+];
+
+/* ── Numbers ───────────────────────────────────────────────── */
+
+/** The floor you fight on, inside the broken ring (m). */
+export const RING = 13;
+/** A jump: up, and the pull back down. The first goes high; each flip lifts you again. */
+export const JUMP = 10.8;
+export const FLIP_LIFT = [8.9, 7.6];
+export const GRAVITY = 25;
+/** A flip's fastest turn (rad/s): it gathers, whips over, and opens out to land. */
+export const FLIP_SPIN = 13.5;
+/** A press this early still counts once you are free (s). */
+export const BUFFER = 0.3;
+/** Guard raised this late turns a blow back (s). */
+export const PARRY = 0.2;
+/** A broken guard stays open this long; the rival's last one until you end it. */
+export const OPEN_TIME = 2.6;
+/** Pushing: how far, how wide, how often. */
+export const FORCE = { reach: 9, arc: 0.95, wait: 0.9, knock: 13, height: 1 };
+/** Hung light: how long it stays, how much of it, how fast it flies, its share of the cut. */
+export const HANG = { life: 3.2, most: 5, speed: 21, far: 20, share: 0.55, r: 1.5 };
+/** This much damage dealt fills the Force. */
+export const CHARGE = 110;
+/** What a place does to whoever it catches. */
+export const CALLED = { damage: 26, knock: 9, float: 1.7, height: 1.5 };
+/** Two blades landing within this of each other lock (s). */
+export const LOCK_NEAR = 0.15;
+export const LOCK = { tap: 0.17, most: 3, wait: 5, gap: 1.75 };
+/** Crabs' snap, as the crab models draw it. */
+export const SNAP = { time: 0.8, at: 0.48, reach: 2.5, damage: 9 };
+const TAU = Math.PI * 2;
+
+export interface Fighter {
+  id: number;
+  kind: Kind;
+  pos: Vec2;
+  y: number;
+  vy: number;
+  /** Walking speed, and speed from being thrown (dies away). */
+  vel: Vec2;
+  shove: Vec2;
+  yaw: number;
+  act: Act;
+  /** Seconds in this act (a strike's runs on its own clock). */
+  t: number;
+  life: number;
+  poise: number;
+  /** 1 as it is hurt, fading. */
+  hurt: number;
+  move: MoveId;
+  /** The strike has landed; its light has been hung. */
+  struck: boolean;
+  hungIt: boolean;
+  /** Where in the ground chain the next cut is, and how long the chain stays warm. */
+  chain: number;
+  warm: number;
+  from: Vec2;
+  to: Vec2;
+  y0: number;
+  spin0: number;
+  spin1: number;
+  /** Turned over in the air (radians, + forward), where it is headed, how fast. */
+  spin: number;
+  spinTo: number;
+  spinRate: number;
+  turns: number;
+  /** Seconds left without weight (a place's power). */
+  float: number;
+  /** Seconds since the feet came down. */
+  landed: number;
+  /** How long a reel or an open guard lasts. */
+  hold: number;
+  pushWait: number;
+  /* The computer's side of it. */
+  wait: number;
+  string: number;
+  side: number;
+  /** Which of your strikes it has already made up its mind about. */
+  read: number;
+  /** Blows taken lately: nobody stands there for a fourth. */
+  taken: number;
+  /** The rival: 1, 2 or 3. */
+  phase: number;
+}
+
+/** A cut left hanging in the air. */
+export interface Hung {
+  id: number;
+  by: number;
+  mine: boolean;
+  move: MoveId;
+  pos: Vec2;
+  y: number;
+  yaw: number;
+  age: number;
+  /** Flying: which way, and how far it has gone; null while it hangs. */
+  dir: Vec2 | null;
+  gone: number;
+  damage: number;
+  hit: number[];
+}
+
+export type DuelEvent =
+  | { type: 'stage'; stage: number; name: string }
+  | { type: 'swing'; id: number; move: MoveId }
+  | { type: 'tell'; id: number }
+  | { type: 'hit'; id: number; by: number; move: MoveId; heavy: boolean; pos: Vec2; y: number }
+  | { type: 'clash'; a: number; b: number; pos: Vec2; y: number; parry: boolean }
+  | { type: 'slice'; id: number; kind: FoeKind; move: MoveId; yaw: number }
+  | { type: 'hang'; hung: number; by: number }
+  | { type: 'fly'; count: number; by: number }
+  | { type: 'spent'; hung: number }
+  | { type: 'push'; id: number }
+  | { type: 'burst'; id: number; pos: Vec2; r: number }
+  | { type: 'jump'; id: number; turns: number; back: boolean }
+  | { type: 'land'; id: number }
+  | { type: 'dodge'; id: number }
+  | { type: 'break'; id: number }
+  | { type: 'lock'; a: number; b: number }
+  | { type: 'unlock'; won: boolean }
+  | { type: 'phase'; phase: number }
+  | { type: 'crab'; id: number }
+  | { type: 'power'; name: string; at: Vec2 }
+  | { type: 'down' }
+  | { type: 'won' };
+
+/**
+ * What a place does when a full push calls it: a warning (`wind`), the moment it lands, and when it
+ * is over (s). `touches` says whether it is hitting a spot on the floor at that age.
+ */
+export interface Power {
+  name: string;
+  wind: number;
+  land: number;
+  over: number;
+  /** Starts from you rather than from your target. */
+  fromYou?: boolean;
+  /** Lifts whoever it catches off the floor, for you to cut, rather than striking them. */
+  lifts?: boolean;
+  touches(at: Vec2, age: number, p: Vec2): boolean;
+}
+
+/** The ball room's own: the great sphere wakes and everything near loses its weight. */
+export const WEIGHTLESS: Power = {
+  name: 'Weightless',
+  wind: 0.5,
+  land: 0.5,
+  over: 2.4,
+  lifts: true,
+  touches: (_at, age) => age >= 0.5 && age < 0.75,
+};
+
+export type Command = 'strike' | 'jump' | 'push';
+
+export interface Pad {
+  /** Stick: x right, y away from the camera, each -1..1. */
+  x: number;
+  y: number;
+  guard: boolean;
+  /** Which way the camera looks (radians, 0 along +z). */
+  view: number;
+}
+
+export const REST: Pad = { x: 0, y: 0, guard: false, view: 0 };
+
+/** A button that comes up in the fight, over whoever it is about. */
+export type Prompt = { kind: 'finish' | 'lock' | 'jump' | 'guard' | 'push'; foe: number } | null;
+
+export interface Duel {
+  you: Fighter;
+  foes: Fighter[];
+  hung: Hung[];
+  stage: number;
+  /** Seconds until the next stage comes in, or -1 while one is on. */
+  wait: number;
+  over: 'none' | 'down' | 'won';
+  /** Who you are facing. */
+  target: number | null;
+  press: { what: Command; left: number } | null;
+  /** The Force, 0..1: full, the next push calls the place. */
+  charge: number;
+  power: Power;
+  /** The place at work: where, for how long, whom it has caught. */
+  called: { at: Vec2; age: number; hit: number[] } | null;
+  /** Blades locked: with whom, how it is going (-1 lost, 1 won), for how long. */
+  lock: { foe: number; push: number; t: number } | null;
+  lockWait: number;
+  /** The world stands still, or runs slow, for this long (real seconds). */
+  stop: number;
+  slow: number;
+  slowTo: number;
+  strikes: number;
+  /** Seconds until another foe may start on you. */
+  turn: number;
+  nextId: number;
+  time: number;
+  events: DuelEvent[];
+  rand: () => number;
+}
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const gapOf = (a: Fighter, b: Fighter) => Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]);
+const toward = (a: Fighter, b: Fighter): Vec2 => {
+  const d = gapOf(a, b) || 1;
+  return [(b.pos[0] - a.pos[0]) / d, (b.pos[1] - a.pos[1]) / d];
+};
+const yawOf = (d: Vec2) => Math.atan2(d[0], d[1]);
+const isCrab = (f: Fighter) => f.kind === 'scuttler' || f.kind === 'brute';
+const facing = (a: Fighter, b: Fighter, within: number) =>
+  Math.abs(wrap(yawOf(toward(a, b)) - a.yaw)) <= within;
+
+function fighter(id: number, kind: Kind, pos: Vec2, yaw: number): Fighter {
+  const b = BODIES[kind];
+  return {
+    id,
+    kind,
+    pos,
+    y: 0,
+    vy: 0,
+    vel: [0, 0],
+    shove: [0, 0],
+    yaw,
+    act: 'free',
+    t: 0,
+    life: b.life,
+    poise: b.poise,
+    hurt: 0,
+    move: 'cut1',
+    struck: false,
+    hungIt: false,
+    chain: 0,
+    warm: 0,
+    from: pos,
+    to: pos,
+    y0: 0,
+    spin0: 0,
+    spin1: 0,
+    spin: 0,
+    spinTo: 0,
+    spinRate: 0,
+    turns: 0,
+    float: 0,
+    landed: 9,
+    hold: 0,
+    pushWait: 0,
+    wait: 1,
+    string: 0,
+    side: id % 2 ? 1 : -1,
+    read: 0,
+    taken: 0,
+    phase: 1,
+  };
+}
+
+export function newDuel(
+  stage = 0,
+  rand: () => number = Math.random,
+  power: Power = WEIGHTLESS,
+): Duel {
+  return {
+    you: fighter(0, 'you', [0, 7], Math.PI),
+    foes: [],
+    hung: [],
+    stage: stage - 1,
+    wait: 1,
+    over: 'none',
+    target: null,
+    press: null,
+    charge: 0,
+    power,
+    called: null,
+    lock: null,
+    lockWait: 0,
+    stop: 0,
+    slow: 0,
+    slowTo: 1,
+    strikes: 0,
+    turn: 1,
+    nextId: 1,
+    time: 0,
+    events: [],
+    rand,
+  };
+}
+
+/** Back on your feet, at the stage you fell in. */
+export function retry(d: Duel) {
+  const { rand, stage, power } = d;
+  Object.assign(d, newDuel(d.over === 'won' ? 0 : stage, rand, power));
+}
+
+export const foeOf = (d: Duel, id: number | null) => d.foes.find((f) => f.id === id) ?? null;
+const byId = (d: Duel, id: number) => (id === 0 ? d.you : foeOf(d, id));
+
+function set(f: Fighter, act: Act) {
+  f.act = act;
+  f.t = 0;
+}
+
+/** Slows the world; a deeper or longer slow wins over a lighter one. */
+function slowDown(d: Duel, secs: number, to: number) {
+  if (d.slow > 0 && d.slowTo < to) return;
+  d.slow = secs;
+  d.slowTo = to;
+}
+
+/* ── Striking ──────────────────────────────────────────────── */
+
+/** Starts a move, carrying the fighter to where it lands. */
+export function strike(d: Duel, f: Fighter, id: MoveId, at: Fighter | null) {
+  const m = MOVES[id];
+  const inAir = f.y > 0.05;
+  set(f, 'strike');
+  f.move = id;
+  f.struck = false;
+  f.hungIt = false;
+  f.from = f.pos;
+  f.y0 = f.y;
+  f.vy = 0;
+  const want = at ? toward(f, at) : ([Math.sin(f.yaw), Math.cos(f.yaw)] as Vec2);
+  const room = at ? gapOf(f, at) - m.gap - (isCrab(at) ? 0.5 : 0) : m.carry * 0.45;
+  const go = clamp(room, id === 'back' || !inAir ? -0.4 : -1.2, m.carry);
+  f.to = keepIn([f.pos[0] + want[0] * go, f.pos[1] + want[1] * go]);
+  f.vel = [0, 0];
+  // Out of a turn it carries on round the same way and comes out upright.
+  f.spin0 = f.spin;
+  const need = m.spin * (f.spin < -0.01 ? -1 : 1);
+  if (m.spin > 0) f.spin1 = Math.ceil((f.spin + need) / TAU - 0.02) * TAU;
+  else f.spin1 = Math.round(f.spin / TAU) * TAU;
+  if (id === 'back') f.spin1 = -Math.ceil(Math.abs(f.spin) / TAU - 0.05) * TAU;
+  f.turns = 0;
+  if (f.id === 0) d.strikes++;
+  d.events.push({ type: 'swing', id: f.id, move: id });
+}
+
+/** What the strike button does for you now. */
+export function chooseMove(d: Duel, pad: Pad): { move: MoveId; at: Fighter | null } {
+  const { you } = d;
+  const at = foeOf(d, d.target);
+  const open = d.foes.filter((f) => f.act === 'open').sort((a, b) => gapOf(you, a) - gapOf(you, b));
+  if (open[0] && gapOf(you, open[0]) < 9) return { move: 'finish', at: open[0] };
+  if (you.act === 'air') {
+    if (you.spinTo < 0) return { move: 'back', at };
+    return { move: you.turns >= 2 ? 'comet' : you.turns === 1 ? 'wheel' : 'fall', at };
+  }
+  const chained = you.warm > 0 ? you.chain : 0;
+  const d0 = at ? gapOf(you, at) : 99;
+  if (chained === 0 && at && d0 > 4 && d0 < 9 && pad.y > 0.3) return { move: 'dash', at };
+  return { move: CHAIN[chained], at: d0 < 6 ? at : null };
+}
+
+/** Holds a spot inside the ring. */
+function keepIn(p: Vec2): Vec2 {
+  const r = Math.hypot(p[0], p[1]);
+  return r > RING ? [(p[0] / r) * RING, (p[1] / r) * RING] : p;
+}
+
+function throwBack(f: Fighter, dir: Vec2, speed: number) {
+  const k = f.kind === 'brute' ? 0.35 : f.kind === 'rival' ? 0.7 : 1;
+  f.shove = [dir[0] * speed * k, dir[1] * speed * k];
+}
+
+/** A blow that gets through. */
+function hurt(
+  d: Duel,
+  f: Fighter,
+  by: number,
+  move: MoveId,
+  damage: number,
+  dir: Vec2,
+  knock: number,
+) {
+  const m = MOVES[move];
+  const heavy = damage >= 20;
+  const extra = f.act === 'reel' || f.act === 'open' ? 1.5 : 1;
+  f.life -= damage * extra;
+  f.taken += 1;
+  f.hurt = 1;
+  throwBack(f, dir, knock);
+  d.stop = Math.max(d.stop, m.stop);
+  if (by === 0) d.charge = Math.min(1, d.charge + damage / CHARGE);
+  d.events.push({ type: 'hit', id: f.id, by, move, heavy, pos: f.pos, y: f.y });
+  if (d.lock && (d.lock.foe === f.id || f.id === 0)) endLock(d);
+  if (f.id === 0) {
+    if (f.life <= 0) {
+      f.life = 0;
+      set(f, 'down');
+      d.over = 'down';
+      slowDown(d, 0.9, 0.3);
+      d.events.push({ type: 'down' });
+      return;
+    }
+  } else if (f.kind === 'rival') {
+    if (f.life <= 0 && move !== 'finish') {
+      // It takes the last cut to end it.
+      f.life = 1;
+      openUp(d, f, 99);
+      return;
+    }
+    if (f.life > 0) nextPhase(d, f);
+  }
+  if (f.life <= 0) {
+    slice(d, f, move, yawOf(dir));
+    return;
+  }
+  if (f.act === 'open') return;
+  // Heavy things shrug off a light cut; nobody is reeled out of the air into the floor.
+  if (f.kind === 'brute' && !heavy) return;
+  // The rival cuts through a light blow to land its own.
+  if (f.kind === 'rival' && !heavy && f.act === 'strike' && !f.struck) return;
+  // Cut while it floats, it goes on floating.
+  if (f.float > 0) return;
+  f.hold = (heavy ? 0.7 : 0.42) * (f.kind === 'rival' ? 0.75 : 1);
+  set(f, 'reel');
+  f.string = 0;
+}
+
+function slice(d: Duel, f: Fighter, move: MoveId, yaw: number) {
+  d.foes = d.foes.filter((o) => o !== f);
+  d.events.push({ type: 'slice', id: f.id, kind: f.kind as FoeKind, move, yaw });
+  if (d.foes.length === 0) slowDown(d, f.kind === 'rival' ? 1.6 : 0.55, 0.25);
+}
+
+function openUp(d: Duel, f: Fighter, secs: number) {
+  f.hold = secs;
+  f.poise = 0;
+  set(f, 'open');
+  d.events.push({ type: 'break', id: f.id });
+}
+
+/** The rival at two thirds and one third of its life throws you off and comes back harder. */
+function nextPhase(d: Duel, f: Fighter) {
+  const full = BODIES.rival.life;
+  const phase = f.life > (full * 2) / 3 ? 1 : f.life > full / 3 ? 2 : 3;
+  if (phase <= f.phase) return;
+  f.phase = phase;
+  f.poise = BODIES.rival.poise;
+  f.act = 'free';
+  d.events.push({ type: 'phase', phase });
+  force(d, f, 0.5);
+}
+
+/** What the guard does with a blow. Returns whether it held. */
+function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean {
+  if (f.act !== 'guard' || !facing(f, a, 1.4)) return false;
+  const m = MOVES[move];
+  const mid: Vec2 = [(f.pos[0] + a.pos[0]) / 2, (f.pos[1] + a.pos[1]) / 2];
+  const parry = f.id === 0 && f.t < PARRY;
+  d.events.push({ type: 'clash', a: a.id, b: f.id, pos: mid, y: 1.6, parry });
+  d.stop = Math.max(d.stop, parry ? 0.12 : 0.06);
+  if (parry) {
+    a.poise -= 36;
+    throwBack(a, toward(f, a), 5);
+    if (a.poise <= 0 && !isCrab(a)) openUp(d, a, OPEN_TIME);
+    else {
+      a.hold = 0.95;
+      a.string = 0;
+      set(a, 'reel');
+    }
+    slowDown(d, 0.28, 0.35);
+    // You are free at once: the answer is yours.
+    set(f, 'free');
+    f.warm = 0.6;
+    return true;
+  }
+  f.poise -= m.poise * (f.id === 0 ? 0.8 : 1);
+  throwBack(f, toward(a, f), m.knock * 0.6);
+  if (f.poise <= 0) {
+    if (f.id === 0) {
+      f.poise = 40;
+      f.hold = 0.8;
+      set(f, 'reel');
+    } else openUp(d, f, OPEN_TIME);
+  } else if (m.breaks) {
+    f.hold = 0.5;
+    set(f, 'reel');
+  }
+  return true;
+}
+
+/** Whether a blow passes under or past somebody in the air. */
+const slips = (f: Fighter, a: Fighter) =>
+  (f.act === 'air' && (f.y > 1 || f.turns > 0)) ||
+  (f.act === 'strike' && fromAir(f.move) && !f.struck) ||
+  Math.abs(f.y - a.y) > 1.8;
+
+/** Lands a strike on everyone in its way. */
+function land(d: Duel, f: Fighter) {
+  const m = MOVES[f.move];
+  const others = f.id === 0 ? [...d.foes] : [d.you];
+  let landed = false;
+  for (const o of others) {
+    if (o.act === 'down') continue;
+    const reach = m.reach + (isCrab(o) ? 0.8 : 0);
+    const dist = gapOf(f, o);
+    const inBurst = m.burst > 0 && dist < m.burst;
+    if (!(dist < reach && (facing(f, o, m.arc) || dist < 0.9)) && !inBurst) continue;
+    if (slips(o, f)) {
+      if (o.id === 0) {
+        d.events.push({ type: 'dodge', id: 0 });
+        slowDown(d, 0.22, 0.4);
+      }
+      continue;
+    }
+    landed = true;
+    const dir = toward(f, o);
+    if (canLock(d, f, o)) {
+      startLock(d, f.id === 0 ? o : f);
+      return;
+    }
+    if (inBurst && dist >= reach) {
+      hurt(d, o, f.id, f.move, m.damage * 0.35, dir, m.knock * 0.8);
+      continue;
+    }
+    if (guarded(d, o, f, f.move)) continue;
+    hurt(d, o, f.id, f.move, m.damage, dir, m.knock);
+  }
+  if (m.burst > 0 || f.move === 'wheel')
+    d.events.push({ type: 'burst', id: f.id, pos: f.pos, r: m.burst || 2.4 });
+  if (landed && f.move === 'finish') slowDown(d, 0.9, 0.22);
+}
+
+/* ── Blades locked ─────────────────────────────────────────── */
+
+/** Both cutting at the same moment, blade to blade. */
+function canLock(d: Duel, a: Fighter, b: Fighter): boolean {
+  if (d.lockWait > 0 || d.lock || isCrab(a) || isCrab(b)) return false;
+  if (b.act !== 'strike' || fromAir(b.move) || fromAir(a.move)) return false;
+  return Math.abs(b.t - MOVES[b.move].hit) < LOCK_NEAR && facing(b, a, 1);
+}
+
+function startLock(d: Duel, foe: Fighter) {
+  const { you } = d;
+  d.lock = { foe: foe.id, push: 0, t: 0 };
+  set(you, 'lock');
+  set(foe, 'lock');
+  you.shove = [0, 0];
+  foe.shove = [0, 0];
+  you.struck = true;
+  foe.struck = true;
+  foe.string = 0;
+  d.stop = 0.1;
+  d.events.push({ type: 'lock', a: 0, b: foe.id });
+}
+
+function endLock(d: Duel) {
+  const foe = d.lock && foeOf(d, d.lock.foe);
+  d.lock = null;
+  d.lockWait = LOCK.wait;
+  if (d.you.act === 'lock') set(d.you, 'free');
+  if (foe?.act === 'lock') set(foe, 'free');
+}
+
+function stepLock(d: Duel, dt: number) {
+  const l = d.lock;
+  if (!l) return;
+  const foe = foeOf(d, l.foe);
+  if (!foe) {
+    endLock(d);
+    return;
+  }
+  l.t += dt;
+  l.push -= dt * (foe.kind === 'rival' ? 0.42 + foe.phase * 0.08 : 0.34);
+  const { you } = d;
+  const dir = toward(you, foe);
+  you.yaw = yawOf(dir);
+  foe.yaw = yawOf([-dir[0], -dir[1]]);
+  // The one giving way is walked back.
+  const mid: Vec2 = [
+    (you.pos[0] + foe.pos[0]) / 2 + dir[0] * l.push * dt * 1.6,
+    (you.pos[1] + foe.pos[1]) / 2 + dir[1] * l.push * dt * 1.6,
+  ];
+  const k = Math.min(1, dt * 14);
+  for (const [f, s] of [
+    [you, -1],
+    [foe, 1],
+  ] as const) {
+    const at: Vec2 = [mid[0] + (dir[0] * s * LOCK.gap) / 2, mid[1] + (dir[1] * s * LOCK.gap) / 2];
+    f.pos = keepIn([f.pos[0] + (at[0] - f.pos[0]) * k, f.pos[1] + (at[1] - f.pos[1]) * k]);
+  }
+  if (Math.abs(l.push) < 1 && l.t < LOCK.most) return;
+  const won = l.push > 0;
+  endLock(d);
+  d.events.push({ type: 'unlock', won });
+  if (won) {
+    throwBack(foe, dir, 11);
+    foe.poise -= 45;
+    if (foe.poise <= 0) openUp(d, foe, OPEN_TIME);
+    else {
+      foe.hold = 1.2;
+      set(foe, 'reel');
+    }
+    you.warm = 0.8;
+    slowDown(d, 0.25, 0.4);
+  } else {
+    hurt(d, you, foe.id, 'cut1', 6, [-dir[0], -dir[1]], 9);
+  }
+}
+
+/* ── The push, and the light you hang ──────────────────────── */
+
+/** The push goes out: everyone in front is thrown, and the light this one hung flies. */
+function force(d: Duel, f: Fighter, share = 1) {
+  d.events.push({ type: 'push', id: f.id });
+  const mine = f.id === 0;
+  const others = mine ? [...d.foes] : [d.you];
+  const aim = mine ? foeOf(d, d.target) : d.you;
+  for (const o of others) {
+    const dist = gapOf(f, o);
+    if (dist > FORCE.reach || (!facing(f, o, FORCE.arc) && dist > 1.6)) continue;
+    // It runs along the floor: over it you are safe.
+    if (o.y > FORCE.height || o.act === 'down') {
+      if (o.id === 0 && o.act === 'air') d.events.push({ type: 'dodge', id: 0 });
+      continue;
+    }
+    if (o.act === 'open') continue;
+    if (d.lock) endLock(d);
+    throwBack(o, toward(f, o), FORCE.knock * share * (1 - (dist / FORCE.reach) * 0.5));
+    o.hold = 0.55;
+    o.string = 0;
+    set(o, 'reel');
+  }
+  const flying = d.hung.filter((h) => h.mine === mine && !h.dir);
+  for (const h of flying) {
+    const to: Vec2 = aim
+      ? aim.pos
+      : [f.pos[0] + Math.sin(f.yaw) * 9, f.pos[1] + Math.cos(f.yaw) * 9];
+    const dx = to[0] - h.pos[0];
+    const dz = to[1] - h.pos[1];
+    const l = Math.hypot(dx, dz);
+    // Light already past them flies on the way you push.
+    h.dir = l > 0.6 ? [dx / l, dz / l] : [Math.sin(f.yaw), Math.cos(f.yaw)];
+    h.yaw = yawOf(h.dir);
+  }
+  if (flying.length) d.events.push({ type: 'fly', count: flying.length, by: f.id });
+  if (mine && d.charge >= 1 && !d.called) {
+    d.charge = 0;
+    const at: Vec2 = aim && !d.power.fromYou ? [...aim.pos] : [...f.pos];
+    d.called = { at, age: 0, hit: [] };
+    d.events.push({ type: 'power', name: d.power.name, at });
+  }
+}
+
+/** The place at work on everyone it touches. */
+function stepPower(d: Duel, dt: number) {
+  const c = d.called;
+  if (!c) return;
+  c.age += dt;
+  for (const o of [...d.foes]) {
+    if (c.hit.includes(o.id) || !d.power.touches(c.at, c.age, o.pos)) continue;
+    c.hit.push(o.id);
+    if (d.power.lifts) {
+      if (o.act === 'open') continue;
+      if (d.lock) endLock(d);
+      o.float = CALLED.float;
+      o.hold = CALLED.float + 0.4;
+      o.string = 0;
+      set(o, 'reel');
+      continue;
+    }
+    const away = Math.hypot(o.pos[0] - c.at[0], o.pos[1] - c.at[1]) > 0.5;
+    const from = away ? c.at : d.you.pos;
+    const l = Math.hypot(o.pos[0] - from[0], o.pos[1] - from[1]) || 1;
+    const dir: Vec2 = [(o.pos[0] - from[0]) / l, (o.pos[1] - from[1]) / l];
+    hurt(d, o, -1, 'comet', CALLED.damage, dir, CALLED.knock);
+  }
+  if (c.age >= d.power.over) d.called = null;
+}
+
+function hang(d: Duel, f: Fighter) {
+  const m = MOVES[f.move];
+  const mine = f.id === 0;
+  const id = d.nextId++;
+  d.hung.push({
+    id,
+    by: f.id,
+    mine,
+    move: f.move,
+    pos: [f.pos[0] + Math.sin(f.yaw) * 1.3, f.pos[1] + Math.cos(f.yaw) * 1.3],
+    y: 1.5,
+    yaw: f.yaw,
+    age: 0,
+    dir: null,
+    gone: 0,
+    damage: m.damage * HANG.share * (mine ? 1 : 0.7),
+    hit: [],
+  });
+  const own = d.hung.filter((h) => h.mine === mine && !h.dir);
+  if (own.length > HANG.most) spend(d, own[0]);
+  d.events.push({ type: 'hang', hung: id, by: f.id });
+}
+
+function spend(d: Duel, h: Hung) {
+  d.hung = d.hung.filter((o) => o !== h);
+  d.events.push({ type: 'spent', hung: h.id });
+}
+
+function stepHung(d: Duel, dt: number) {
+  for (const h of [...d.hung]) {
+    h.age += dt;
+    if (!h.dir) {
+      if (h.age > HANG.life) spend(d, h);
+      else {
+        // Anyone who walks into it is burned.
+        const others = h.mine ? d.foes : [d.you];
+        const o = others.find(
+          (f) =>
+            h.age > 0.5 &&
+            f.act === 'free' &&
+            f.y < 1 &&
+            Math.hypot(f.pos[0] - h.pos[0], f.pos[1] - h.pos[1]) < 0.7,
+        );
+        if (o) {
+          hurt(d, o, h.by, h.move, h.damage * 0.6, [-Math.sin(o.yaw), -Math.cos(o.yaw)], 3);
+          spend(d, h);
+        }
+      }
+      continue;
+    }
+    const step = HANG.speed * dt;
+    h.pos = [h.pos[0] + h.dir[0] * step, h.pos[1] + h.dir[1] * step];
+    h.gone += step;
+    for (const o of h.mine ? [...d.foes] : [d.you]) {
+      if (h.hit.includes(o.id) || o.act === 'down') continue;
+      const near = Math.hypot(o.pos[0] - h.pos[0], o.pos[1] - h.pos[1]);
+      if (near > HANG.r + BODIES[o.kind].r * 0.4) continue;
+      h.hit.push(o.id);
+      if (o.y > 1.4) {
+        if (o.id === 0) d.events.push({ type: 'dodge', id: 0 });
+        continue;
+      }
+      if (o.act === 'guard') {
+        const mid: Vec2 = [o.pos[0] - h.dir[0], o.pos[1] - h.dir[1]];
+        const back = o.id === 0 && o.t < PARRY * 1.5;
+        d.events.push({ type: 'clash', a: h.by, b: o.id, pos: mid, y: 1.5, parry: back });
+        if (back) {
+          // Turned back at whoever threw it.
+          h.mine = true;
+          h.dir = [-h.dir[0], -h.dir[1]];
+          h.yaw = yawOf(h.dir);
+          h.gone = 0;
+          h.hit = [];
+          continue;
+        }
+        o.poise -= h.damage;
+        spend(d, h);
+        break;
+      }
+      hurt(d, o, h.by, h.move, h.damage, h.dir, 6);
+    }
+    if (h.gone > HANG.far && d.hung.includes(h)) spend(d, h);
+  }
+}
+
+/* ── You ───────────────────────────────────────────────────── */
+
+/** A button pressed: kept a moment, so a press just before you are free still counts. */
+export function press(d: Duel, what: Command) {
+  d.press = { what, left: BUFFER };
+}
+
+/** Whether something new may start now. */
+function ready(f: Fighter, what: Command): boolean {
+  if (f.act === 'free' || f.act === 'guard') return true;
+  if (f.act === 'air') return what !== 'push';
+  if (f.act === 'strike') return f.struck && f.t >= MOVES[f.move].chain;
+  if (f.act === 'push') return f.t > PUSH.out + 0.12;
+  if (f.act === 'reel') return what === 'jump' && f.t > f.hold * 0.5;
+  return false;
+}
+
+/** The stick as a direction on the floor. */
+export function stickDir(pad: Pad): Vec2 {
+  const s = Math.sin(pad.view);
+  const c = Math.cos(pad.view);
+  return [s * pad.y - c * pad.x, c * pad.y + s * pad.x];
+}
+
+function jump(d: Duel, f: Fighter, back: boolean) {
+  const inAir = f.act === 'air';
+  if (inAir && f.turns >= 2) return false;
+  if (inAir) {
+    // The second press turns you over; a third, while you turn, sends you round again.
+    f.vy = Math.max(f.vy, FLIP_LIFT[f.turns]);
+    f.turns++;
+    const way = f.spinTo !== 0 ? Math.sign(f.spinTo) : back ? -1 : 1;
+    f.spinTo = way * TAU * f.turns;
+  } else {
+    set(f, 'air');
+    f.vy = JUMP;
+    f.turns = 0;
+    f.spin = 0;
+    f.spinTo = 0;
+    f.spinRate = 0;
+    if (back) {
+      // Pulling back, the first press is already the back flip.
+      f.vy = FLIP_LIFT[0];
+      f.turns = 1;
+      f.spinTo = -TAU;
+    }
+  }
+  if (back) {
+    const away: Vec2 = [-Math.sin(f.yaw) * 7.5, -Math.cos(f.yaw) * 7.5];
+    f.vel = away;
+  }
+  d.events.push({ type: 'jump', id: f.id, turns: f.turns, back: f.spinTo < 0 });
+  return true;
+}
+
+function stepYou(d: Duel, pad: Pad, dt: number) {
+  const { you } = d;
+  if (you.act === 'down') return;
+  const dir = stickDir(pad);
+  const push = Math.min(1, Math.hypot(pad.x, pad.y));
+  d.target = pickTarget(d, dir, push);
+  const at = foeOf(d, d.target);
+  const p = d.press;
+  if (p) {
+    if (you.act === 'lock') {
+      if (p.what === 'strike' && d.lock) d.lock.push += LOCK.tap;
+      d.press = null;
+    } else if (ready(you, p.what)) {
+      if (p.what === 'strike') {
+        const { move, at: who } = chooseMove(d, pad);
+        const i = CHAIN.indexOf(move);
+        if (who) you.yaw = yawOf(toward(you, who));
+        strike(d, you, move, who);
+        you.chain = i >= 0 ? (i + 1) % CHAIN.length : 1;
+        d.press = null;
+      } else if (p.what === 'jump') {
+        const back = pad.y < -0.35;
+        if (jump(d, you, back)) d.press = null;
+      } else if (you.pushWait <= 0) {
+        set(you, 'push');
+        you.struck = false;
+        you.pushWait = FORCE.wait;
+        d.press = null;
+      }
+    }
+  }
+  if (d.press) {
+    d.press.left -= dt;
+    if (d.press.left <= 0) d.press = null;
+  }
+  const canGuard =
+    you.act === 'free' || (you.act === 'strike' && !fromAir(you.move) && ready(you, 'strike'));
+  if (pad.guard && canGuard) set(you, 'guard');
+  if (!pad.guard && you.act === 'guard') set(you, 'free');
+  // Walking.
+  const pace =
+    BODIES.you.speed *
+    (you.act === 'free' ? 1 : you.act === 'guard' ? 0.4 : you.act === 'air' ? 1 : 0);
+  const grip = you.act === 'air' ? 2.5 : 11;
+  const want: Vec2 = [dir[0] * pace, dir[1] * pace];
+  if (you.act !== 'air' || push > 0.1) {
+    if (!(you.act === 'air' && you.spinTo < 0)) ease2(you.vel, want, Math.min(1, dt * grip));
+  }
+  if (at && (you.act === 'free' || you.act === 'guard' || you.act === 'air' || you.act === 'push'))
+    turnTo(you, yawOf(toward(you, at)), 13, dt);
+  else if (!at && you.act === 'free' && push > 0.15) turnTo(you, yawOf(dir), 11, dt);
+  // Life comes back slowly once you are left alone.
+  if (you.hurt <= 0 && you.act === 'free')
+    you.life = Math.min(BODIES.you.life, you.life + dt * 2.2);
+}
+
+function ease2(v: Vec2, to: Vec2, k: number) {
+  v[0] += (to[0] - v[0]) * k;
+  v[1] += (to[1] - v[1]) * k;
+}
+
+function turnTo(f: Fighter, yaw: number, rate: number, dt: number) {
+  f.yaw = wrap(f.yaw + clamp(wrap(yaw - f.yaw) * Math.min(1, dt * 14), -rate * dt, rate * dt));
+}
+
+/** Who you face: near ones first, the way you push the stick, and it does not flicker. */
+function pickTarget(d: Duel, dir: Vec2, push: number): number | null {
+  let best: number | null = null;
+  let score = Number.POSITIVE_INFINITY;
+  for (const f of d.foes) {
+    if (f.act === 'drop' && f.y > 3) continue;
+    const to = toward(d.you, f);
+    let s = gapOf(d.you, f) - push * 2.4 * (to[0] * dir[0] + to[1] * dir[1]);
+    if (f.id === d.target) s -= d.you.act === 'free' || d.you.act === 'air' ? 1.6 : 4;
+    if (f.act === 'open') s -= 2;
+    if (s < score) {
+      score = s;
+      best = f.id;
+    }
+  }
+  return best;
+}
+
+/* ── The others ────────────────────────────────────────────── */
+
+/** How fast a strike's clock runs: a foe loads slower than you, so you can see it come. */
+export function paceOf(f: Fighter): number {
+  if (f.id === 0 || f.struck) return 1;
+  if (f.kind === 'rival') return 0.46 + f.phase * 0.07 + (f.string > 0 && f.chain > 1 ? 0.12 : 0);
+  return 0.4;
+}
+
+function foeStrike(d: Duel, f: Fighter, id: MoveId) {
+  strike(d, f, id, d.you);
+  if (f.chain <= 1) d.events.push({ type: 'tell', id: f.id });
+}
+
+function stepCrab(d: Duel, f: Fighter, dt: number) {
+  const { you } = d;
+  const b = BODIES[f.kind];
+  const dist = gapOf(f, you);
+  const to = toward(f, you);
+  let ahead = 0;
+  let side = 0;
+  if (f.act === 'drop') {
+    f.y = Math.max(0, f.y - 26 * dt);
+    if (f.y === 0) {
+      set(f, 'free');
+      d.events.push({ type: 'land', id: f.id });
+    }
+    return;
+  }
+  if (f.act === 'reel') {
+    if (f.t >= f.hold) set(f, 'free');
+  } else if (f.act === 'snap') {
+    if (!f.struck && f.t >= SNAP.at) {
+      f.struck = true;
+      if (dist < SNAP.reach + b.r + 0.3 && you.act !== 'down') {
+        if (slips(you, f)) d.events.push({ type: 'dodge', id: 0 });
+        else if (!guarded(d, you, f, 'cut1'))
+          hurt(
+            d,
+            you,
+            f.id,
+            'cut1',
+            SNAP.damage * (f.kind === 'brute' ? 1.8 : 1),
+            to,
+            f.kind === 'brute' ? 9 : 5,
+          );
+      }
+    }
+    if (f.act === 'snap' && f.t >= SNAP.time) set(f, 'back');
+  } else if (f.act === 'back') {
+    ahead = -0.7;
+    side = f.side;
+    if (f.t > 1) {
+      set(f, 'free');
+      f.side = d.rand() < 0.5 ? -1 : 1;
+    }
+  } else if (dist < SNAP.reach + b.r * 0.5 && d.turn <= 0 && you.act !== 'down') {
+    set(f, 'snap');
+    f.struck = false;
+    d.turn = 0.7;
+    d.events.push({ type: 'crab', id: f.id });
+  } else {
+    side = f.side * Math.min(0.8, dist / 12);
+    ahead = dist > SNAP.reach + b.r * 0.4 ? 1 : 0;
+  }
+  turnTo(f, yawOf(to), 7, dt);
+  ease2(
+    f.vel,
+    [(to[0] * ahead + to[1] * side) * b.speed, (to[1] * ahead - to[0] * side) * b.speed],
+    Math.min(1, dt * 8),
+  );
+}
+
+/** Caught in your chain, it breaks out: the rival throws you off or flips away, a guard blocks. */
+function breakOut(d: Duel, f: Fighter) {
+  f.taken = 0;
+  f.read = d.strikes;
+  if (f.kind !== 'rival') {
+    set(f, 'guard');
+    f.hold = 0.7;
+  } else if (f.pushWait <= 0 && d.rand() < 0.5) {
+    f.pushWait = 5;
+    set(f, 'push');
+    f.struck = true;
+    force(d, f, 0.7);
+  } else jump(d, f, true);
+}
+
+function stepFoe(d: Duel, f: Fighter, dt: number) {
+  const { you } = d;
+  const b = BODIES[f.kind];
+  const rival = f.kind === 'rival';
+  const dist = gapOf(f, you);
+  const to = toward(f, you);
+  let want: Vec2 = [0, 0];
+  if (f.act !== 'open') f.poise = Math.min(b.poise, f.poise + dt * (rival ? 5 : 3));
+  if (f.act === 'free' || f.act === 'guard') {
+    turnTo(f, yawOf(to), 9, dt);
+    // Your blade comes: guard it, slip back out of it, or take it.
+    const danger =
+      you.act === 'strike' && !you.struck && f.read !== d.strikes && dist < 5.5 && f.act === 'free';
+    if (danger) {
+      f.read = d.strikes;
+      const roll = d.rand();
+      if (rival && fromAir(you.move) && roll < 0.35) jump(d, f, true);
+      else if (roll < (rival ? 0.62 : 0.45) + f.taken * 0.15) {
+        set(f, 'guard');
+        f.hold = 0.5;
+      }
+    }
+  }
+  if (f.act === 'guard' && f.t >= f.hold) {
+    set(f, 'free');
+    // It answers out of its guard.
+    f.wait = Math.min(f.wait, rival ? 0.05 : 0.35);
+  }
+  if (f.act === 'reel' && f.t >= f.hold) {
+    set(f, 'free');
+    f.wait = Math.min(f.wait, rival ? 0.2 : 0.45);
+    if (f.taken > 1.6 && dist < 4) breakOut(d, f);
+  }
+  if (f.act === 'open' && f.t >= f.hold) {
+    f.poise = b.poise;
+    set(f, 'free');
+  }
+  if (f.act === 'push' && f.t >= PUSH.time) set(f, 'free');
+  if (f.act === 'strike' && f.struck && f.string > 0 && f.t >= MOVES[f.move].chain + 0.04) {
+    f.string--;
+    f.chain++;
+    if (dist < 5) foeStrike(d, f, CHAIN[Math.min(3, f.chain - 1)]);
+  }
+  if (f.act === 'air' && !f.struck && f.vy < 1 && f.spinTo > 0 && f.y > 1) {
+    // Up and over: the rival comes down on you.
+    strike(d, f, f.turns >= 2 ? 'comet' : 'wheel', you);
+    d.events.push({ type: 'tell', id: f.id });
+  }
+  if (f.act === 'free' && you.act !== 'down') {
+    f.wait -= dt;
+    const mine = f.wait <= 0 && d.turn <= 0;
+    if (mine) {
+      const roll = d.rand();
+      if (rival && dist > 4.5 && roll < 0.4) {
+        f.vel = [to[0] * 3, to[1] * 3];
+        jump(d, f, false);
+        f.struck = false;
+        jump(d, f, false);
+        if (f.phase === 3 && d.rand() < 0.5) jump(d, f, false);
+        d.turn = 1.2;
+        f.wait = 1.2;
+      } else if (rival && f.phase > 1 && f.pushWait <= 0 && roll > 0.74) {
+        set(f, 'push');
+        f.struck = false;
+        f.pushWait = 5;
+        f.wait = 0.5;
+        d.events.push({ type: 'tell', id: f.id });
+      } else if (dist < 4.2) {
+        f.chain = 1;
+        f.string = Math.floor(d.rand() * (rival ? 2 + f.phase : 2));
+        foeStrike(d, f, 'cut1');
+        d.turn = rival ? 0.5 : 0.8;
+        f.wait = rival ? 0.35 + d.rand() * 0.7 : 0.7 + d.rand() * 1;
+      } else if (rival && dist < 8 && roll < 0.8) {
+        f.chain = 1;
+        f.string = f.phase - 1;
+        foeStrike(d, f, 'dash');
+        d.turn = 0.8;
+        f.wait = 0.8;
+      }
+    }
+    if (f.act === 'free') {
+      // Circles you, closing in as its moment comes.
+      const near = f.wait <= 0.3 ? 2.8 : rival ? 4 : 4.8;
+      const ahead = clamp((dist - near) * 0.9, -0.7, 1);
+      const side = f.side * (dist < 8 ? 0.5 : 0.15);
+      want = [(to[0] * ahead + to[1] * side) * b.speed, (to[1] * ahead - to[0] * side) * b.speed];
+      if (d.rand() < dt * 0.35) f.side = -f.side;
+    }
+  }
+  if (f.act !== 'air') ease2(f.vel, want, Math.min(1, dt * 9));
+}
+
+/* ── Bodies in motion ──────────────────────────────────────── */
+
+const smooth = (u: number) => u * u * (3 - 2 * u);
+
+/** A strike's own clock: the carry, the fall, the turn, the blow, the light it leaves. */
+function stepStrike(d: Duel, f: Fighter) {
+  const m = MOVES[f.move];
+  const u = clamp(f.t / m.hit, 0, 1);
+  if (!f.struck) {
+    const air = fromAir(f.move);
+    // The return lands first, then shoots in; everything else travels all the way through.
+    const go = f.move === 'back' ? smooth(clamp((u - 0.42) / 0.58, 0, 1)) : smooth(u);
+    f.pos = [f.from[0] + (f.to[0] - f.from[0]) * go, f.from[1] + (f.to[1] - f.from[1]) * go];
+    if (air) {
+      const hop =
+        f.move === 'finish' ? 2.7 : f.move === 'comet' ? 1.3 : f.move === 'back' ? 0 : 0.5;
+      const fall = f.move === 'back' ? clamp(u / 0.42, 0, 1) ** 1.6 : u ** 3;
+      f.y = Math.max(0, f.y0 * (1 - fall) + hop * 4 * u * (1 - u));
+      const over = clamp(u / (f.move === 'back' ? 0.4 : 0.94), 0, 1);
+      f.spin = f.spin0 + (f.spin1 - f.spin0) * (over * 0.75 + over * over * 0.25);
+    }
+    if (f.t >= m.hit) {
+      f.struck = true;
+      f.y = 0;
+      f.spin = 0;
+      f.spinTo = 0;
+      f.landed = fromAir(f.move) ? 0 : f.landed;
+      land(d, f);
+    }
+  }
+  if (f.act !== 'strike') return;
+  if (f.struck && !f.hungIt && f.t >= m.hit + 0.09) {
+    f.hungIt = true;
+    if (f.id === 0 || (f.kind === 'rival' && f.phase === 3)) hang(d, f);
+  }
+  if (f.t >= m.time) {
+    set(f, 'free');
+    f.warm = 0.35;
+  } else if (f.struck) f.warm = 0.35;
+}
+
+function stepAir(d: Duel, f: Fighter, dt: number) {
+  f.vy -= GRAVITY * dt;
+  f.y += f.vy * dt;
+  const left = Math.abs(f.spinTo - f.spin);
+  if (left > 0) {
+    // Gathers fast, whips round, and opens out as the feet come under.
+    const most = Math.min(FLIP_SPIN, 2.4 + left * 7);
+    f.spinRate += (most - f.spinRate) * Math.min(1, dt * 16);
+    f.spin += Math.sign(f.spinTo - f.spin) * Math.min(left, f.spinRate * dt);
+  }
+  if (f.y <= 0 && f.vy < 0) {
+    f.y = 0;
+    f.vy = 0;
+    f.spin = 0;
+    f.spinTo = 0;
+    f.turns = 0;
+    f.landed = 0;
+    set(f, 'free');
+    d.events.push({ type: 'land', id: f.id });
+  }
+}
+
+function stepBody(d: Duel, f: Fighter, dt: number) {
+  f.t += dt * (f.act === 'strike' ? paceOf(f) : 1);
+  f.hurt = Math.max(0, f.hurt - dt * 1.4);
+  f.warm = Math.max(0, f.warm - dt);
+  f.taken = Math.max(0, f.taken - dt * 0.9);
+  f.landed += dt;
+  f.pushWait = Math.max(0, f.pushWait - dt);
+  if (f.float > 0) {
+    // Adrift: up, and a slow turn, until the weight comes back.
+    f.float = f.act === 'reel' ? f.float - dt : 0;
+    f.y += (CALLED.height - f.y) * Math.min(1, dt * 3.5);
+    f.vy = 0;
+  } else if (f.act === 'strike') stepStrike(d, f);
+  else if (f.act === 'air') stepAir(d, f, dt);
+  else if (f.act !== 'drop' && f.y > 0) {
+    // Hit out of the air: down you come.
+    f.vy -= GRAVITY * dt;
+    f.y = Math.max(0, f.y + f.vy * dt);
+    f.spin += (Math.round(f.spin / TAU) * TAU - f.spin) * Math.min(1, dt * 12);
+    if (f.y === 0) f.spin = 0;
+  }
+  if (f.act === 'push' && !f.struck && f.t >= PUSH.out * (f.id === 0 ? 1 : 3)) {
+    f.struck = true;
+    force(d, f);
+  }
+  if (f.id === 0) {
+    if (f.act === 'push' && f.t >= PUSH.time) set(f, 'free');
+    if (f.act === 'reel' && f.t >= f.hold) set(f, 'free');
+    if (f.act !== 'guard') f.poise = Math.min(BODIES.you.poise, f.poise + dt * 16);
+  }
+  const drift =
+    f.act === 'strike' || f.act === 'lock' || f.act === 'down' || f.act === 'open' ? 0 : 1;
+  const planted = f.act === 'reel' || f.act === 'push' ? 0 : drift;
+  f.pos = keepIn([
+    f.pos[0] + (f.vel[0] * planted + f.shove[0]) * dt,
+    f.pos[1] + (f.vel[1] * planted + f.shove[1]) * dt,
+  ]);
+  const fade = Math.exp(-7 * dt);
+  f.shove = [f.shove[0] * fade, f.shove[1] * fade];
+}
+
+/** Nobody stands inside anybody. */
+function spread(d: Duel) {
+  const all = [d.you, ...d.foes].filter((f) => f.y < 1 && f.act !== 'lock');
+  for (let i = 0; i < all.length; i++) {
+    for (let j = i + 1; j < all.length; j++) {
+      const a = all[i];
+      const b = all[j];
+      const min = BODIES[a.kind].r + BODIES[b.kind].r + 0.1;
+      const g = gapOf(a, b);
+      if (g >= min || g < 1e-4) continue;
+      const to = toward(a, b);
+      const k = (min - g) / 2;
+      a.pos = keepIn([a.pos[0] - to[0] * k, a.pos[1] - to[1] * k]);
+      b.pos = keepIn([b.pos[0] + to[0] * k, b.pos[1] + to[1] * k]);
+    }
+  }
+}
+
+function enter(d: Duel) {
+  d.stage++;
+  d.wait = -1;
+  const s = STAGES[d.stage];
+  d.turn = 1.2;
+  s.foes.forEach((kind, i) => {
+    const n = s.foes.length;
+    // They come in on the far side from you, spread out.
+    const a =
+      yawOf([-d.you.pos[0], Math.abs(d.you.pos[1]) < 0.5 ? -1 : -d.you.pos[1]]) +
+      (i - (n - 1) / 2) * 0.55;
+    const r = kind === 'rival' ? 6 : 7.5;
+    const pos = keepIn([Math.sin(a) * r, Math.cos(a) * r]);
+    const f = fighter(d.nextId++, kind, pos, a + Math.PI);
+    f.y = isCrab(f) ? 14 + i * 5 : 0;
+    if (isCrab(f)) f.act = 'drop';
+    f.wait = 1.2 + i * 0.9;
+    d.foes.push(f);
+  });
+  d.events.push({ type: 'stage', stage: d.stage, name: s.name });
+}
+
+/** The button that comes up now, if any. */
+export function promptOf(d: Duel): Prompt {
+  if (d.lock) return { kind: 'lock', foe: d.lock.foe };
+  if (d.you.act === 'down') return null;
+  const open = d.foes.find((f) => f.act === 'open' && gapOf(f, d.you) < 9);
+  if (open) return { kind: 'finish', foe: open.id };
+  const pushing = d.foes.find((f) => f.act === 'push' && !f.struck);
+  if (pushing) return { kind: 'jump', foe: pushing.id };
+  const coming = d.foes.find(
+    (f) =>
+      (f.act === 'strike' && !f.struck && f.t > MOVES[f.move].hit * 0.25) ||
+      (f.act === 'snap' && !f.struck),
+  );
+  if (coming && gapOf(coming, d.you) < 6 && d.you.act !== 'air')
+    return { kind: 'guard', foe: coming.id };
+  const hung = d.hung.filter((h) => h.mine && !h.dir).length;
+  if (hung >= 3 && d.target !== null) return { kind: 'push', foe: d.target };
+  return null;
+}
+
+/** One step of the fight; `dt` is real time, the world's own can stand still or run slow. */
+export function stepDuel(d: Duel, pad: Pad, dt: number): number {
+  d.events = [];
+  let w = dt;
+  if (d.stop > 0) {
+    d.stop -= dt;
+    w = dt * 0.04;
+  } else if (d.slow > 0) {
+    d.slow -= dt;
+    // Eases back up to speed at the end.
+    w = dt * (d.slowTo + (1 - d.slowTo) * clamp(1 - d.slow / 0.25, 0, 1));
+  }
+  d.time += w;
+  d.turn = Math.max(0, d.turn - w);
+  d.lockWait = Math.max(0, d.lockWait - w);
+  if (d.wait >= 0) {
+    d.wait -= w;
+    if (d.wait < 0) enter(d);
+  }
+  stepYou(d, pad, w);
+  for (const f of [...d.foes]) {
+    if (isCrab(f)) stepCrab(d, f, w);
+    else stepFoe(d, f, w);
+  }
+  stepLock(d, w);
+  for (const f of [d.you, ...d.foes]) if (byId(d, f.id)) stepBody(d, f, w);
+  stepHung(d, w);
+  stepPower(d, w);
+  spread(d);
+  if (d.wait < 0 && d.foes.length === 0 && d.over === 'none') {
+    if (d.stage + 1 < STAGES.length) {
+      d.wait = 2.4;
+      d.you.life = Math.min(BODIES.you.life, d.you.life + 35);
+    } else {
+      d.over = 'won';
+      d.events.push({ type: 'won' });
+    }
+  }
+  return w;
+}

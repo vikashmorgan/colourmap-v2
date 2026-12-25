@@ -147,6 +147,7 @@ side). Later you can play either side, each with its own base, station and mothe
 
 - **Pirate bases**: dark inside, red, orange and sometimes yellow neon, tubes you fly through with
   neon light circles.
+- **LIGHT BLADE FIGHT** in the space menu, under WALK THE MOTHERSHIP, opens the blade fight (`drive-blade.md`).
 - **The pirates' ball room** (his picture, inspiration/round5/pirate-ball-room-*): walking inside
   the pirate mothership, a hall around a great ball sits nearly dark. Press a button there and the
   whole room lights up at once in a reddish glow.
