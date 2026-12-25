@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
-import { buildRebel, type RebelView } from '@/components/mothership/rebels';
+import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
 import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
@@ -31,6 +31,7 @@ import {
   WALK,
   youAt,
 } from '@/lib/art/lizard-ride';
+import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { CRABS, type CrabKind, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
 import {
@@ -112,7 +113,10 @@ export class RideScene {
   private camAt = new THREE.Vector3();
   private look = new THREE.Vector3();
 
-  constructor(canvas: HTMLCanvasElement, opts: { autoplay?: boolean; rand?: () => number } = {}) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: { autoplay?: boolean; rand?: () => number; who?: MainCharacter } = {},
+  ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
       canvas,
@@ -149,7 +153,7 @@ export class RideScene {
 
     this.lizard = buildLizard(this.env);
     this.scene.add(this.lizard.group);
-    this.you = buildRebel('lanternBall', this.env);
+    this.you = buildRebel(YOU[opts.who ?? 'lantern'], this.env);
     this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
     const hand = new THREE.Group();
     for (const id of GUN_IDS) hand.add(this.guns[id].group);

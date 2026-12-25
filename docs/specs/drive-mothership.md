@@ -21,7 +21,7 @@ orange neon with symmetric banners carrying the Rebel emblem on both sides.
 
 ## What it is
 
-You walk as a **Lantern** (the big one, in the neon rim helmet) in third person; the camera follows
+You walk as **Lantern** (the big one, in the neon rim helmet) or **Shades** in third person; the camera follows
 behind and above you. A header names the mothership and the room; buttons switch between
 the **Rebels** and the **Pirates** mothership and go to **Space**.
 
@@ -89,6 +89,16 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   face inside a thin line of warm light, small dark discs at the ears and a chrome neck ring. From
   behind it is plain chrome with one thin line of light at the nape. No halo round the head. The
   body, the two tanks and the warm light on them stay as they were.
+
+- **Shades, the second main character** (asked 2026-12-25, with a photo: "Add this guy as main
+  character too"). A drawn-up character in the game's own look, not a copy of the photo: round dark
+  glasses, swept light-brown hair that is longer at the nape, and a black shirt open at the collar.
+  He is as tall as your Lantern, plays exactly the same, holds the same guns and carries the same
+  two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
+  `components/mothership/shades-shirt.ts`.
+- **Choosing**: two buttons, Lantern and Shades, under the room's name here and over the list of
+  places in the light blade fight. In the hangar you change on the spot. The choice is kept on this
+  device as a setting and holds in both, and on the robot lizard (`drive-lizard.md`). Lantern is who you are until you choose.
 
 ### His amber (asked 2026-12-21, from his ski-goggles picture)
 

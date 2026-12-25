@@ -133,6 +133,31 @@ describe('the fighters’ bodies', () => {
     b.dispose();
   });
 
+  it('fights as Shades just as it does as Lantern, holding the hilt in his own hands', () => {
+    const lantern = new DuelBody('you');
+    const shades = new DuelBody('you', null, 'shades');
+    const has = (b: DuelBody, part: string) => {
+      let n = 0;
+      b.group.traverse((o) => {
+        if (o.userData.part === part) n++;
+      });
+      return n;
+    };
+    expect([has(lantern, 'visor'), has(lantern, 'hair')]).toEqual([1, 0]);
+    expect([has(shades, 'visor'), has(shades, 'hair')]).toEqual([0, 1]);
+    const d = newDuel(0, () => 0.99);
+    d.foes.length = 0;
+    for (let i = 0; i < 60; i++) {
+      if (i === 20) press(d, 'strike');
+      const dt = stepDuel(d, pad, DT);
+      for (const b of [lantern, shades]) b.update(d.you, dt, 99);
+      expect(shades.edges[0].tip.distanceTo(lantern.edges[0].tip)).toBeLessThan(1e-6);
+    }
+    expect(Math.max(...shades.slip())).toBeLessThan(0.02);
+    lantern.dispose();
+    shades.dispose();
+  });
+
   it('starts the light right above the fist', () => {
     const b = new DuelBody('you');
     const { you } = newDuel();
