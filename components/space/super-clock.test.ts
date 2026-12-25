@@ -81,11 +81,10 @@ describe('the super clock', () => {
   });
 
   it('is lighter for a phone', () => {
-    const size = (coarse: boolean) =>
-      CLOCK_RINGS.reduce(
-        (n, r) => n + (part(superClock({ coarse }).group, r.id).geometry.index?.count ?? 0),
-        0,
-      );
+    const size = (coarse: boolean) => {
+      const { group } = superClock({ coarse });
+      return CLOCK_RINGS.reduce((n, r) => n + (part(group, r.id).geometry.index?.count ?? 0), 0);
+    };
     expect(size(true)).toBeLessThan(size(false) / 3);
   });
 

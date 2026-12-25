@@ -533,7 +533,8 @@ describe('the space scene', () => {
     // Out of the desert door, which stands there now.
     expect(dist(playerOf(scene.battle).pos, DOOR_MARS.pos)).toBeLessThan(400);
     expect(shows('mouth')).toBe(true);
-  });
+    // It builds space, all of Mars and all of the jungle: three times as slow where coverage is counted.
+  }, 120_000);
 
   it('flies through the Mars gate into a fight over the desert, and back out again', () => {
     const { scene } = make();
