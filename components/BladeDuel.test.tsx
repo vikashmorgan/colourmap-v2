@@ -16,7 +16,7 @@ class FakeScene {
   onPrompt: (at: { x: number; y: number } | null) => void = () => {};
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { stage: number; place?: (r: unknown) => unknown },
+    readonly opts: { stage: number; who?: string; place?: (r: unknown) => unknown },
   ) {
     if (FakeScene.fail) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -60,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  localStorage.clear();
 });
 
 describe('the blade fight on screen', () => {
@@ -174,7 +175,8 @@ describe('the blade fight on screen', () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
     const choice = await screen.findByRole('region', { name: 'Where to fight' });
-    expect(choice.querySelectorAll('button')).toHaveLength(5);
+    // Five places, and the two you can be.
+    expect(choice.querySelectorAll('button')).toHaveLength(7);
     expect(FakeScene.made).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
@@ -182,6 +184,21 @@ describe('the blade fight on screen', () => {
     const paper = {};
     expect(FakeScene.made[0].opts.place?.(paper)).toEqual({ id: 'temple' });
     expect(arenaPlace).toHaveBeenCalledWith('temple', paper, false);
+  });
+
+  it('fights as the character you choose, and remembers it', async () => {
+    window.history.replaceState(null, '', '/');
+    render(<BladeDuel />);
+    const shades = await screen.findByRole('button', { name: 'Shades' });
+    fireEvent.click(shades);
+    expect(shades.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
+    await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+    expect(FakeScene.made[0].opts.who).toBe('shades');
+    cleanup();
+    FakeScene.made = [];
+    window.history.replaceState(null, '', '/?place=ball');
+    expect((await mount()).opts.who).toBe('shades');
   });
 
   it('lets you go and fight somewhere else when it is over', async () => {

@@ -18,10 +18,12 @@ import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
+import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import type { MainCharacter } from '@/lib/art/main-character';
 import { HUNT } from '@/lib/art/mound-hunt';
 
 const ink = 'rgba(245,236,220,';
@@ -111,6 +113,7 @@ export default function BladeDuel({
   const promptRef = useRef<HTMLButtonElement>(null);
   /** Where you fight: null while you choose, undefined until the address has been read. */
   const [place, setPlace] = useState<PlaceId | 'mound' | null | undefined>(undefined);
+  const [who, setWho] = useState<MainCharacter>('lantern');
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
@@ -123,6 +126,7 @@ export default function BladeDuel({
   const press = (what: Command) => sceneRef.current?.press(what);
 
   useEffect(() => {
+    setWho(loadMainCharacter());
     setPlace(hunt ? 'mound' : placeOf(new URLSearchParams(window.location.search).get('place')));
   }, [hunt]);
 
@@ -177,6 +181,7 @@ export default function BladeDuel({
           : 0;
         scene = new DuelScene(canvas, {
           stage,
+          who: loadMainCharacter(),
           place: mound
             ? () => mound.moundPlace(phone)
             : arenas && place !== 'ball' && place !== 'mound'
@@ -562,6 +567,9 @@ export default function BladeDuel({
           >
             Light blade
           </h1>
+          <div style={{ display: 'grid', justifyItems: 'center', marginBottom: 16 }}>
+            <CharacterPick who={who} onChange={setWho} pill={pill} />
+          </div>
           {PLACES.map((p) => (
             <button
               key={p.id}

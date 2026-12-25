@@ -19,8 +19,8 @@ class FakeScene {
   resize = vi.fn();
   dispose = vi.fn();
   constructor(
-    _canvas: unknown,
-    readonly opts?: { game?: boolean },
+    _c: HTMLCanvasElement,
+    readonly opts: { who?: string; game?: boolean },
   ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -57,7 +57,10 @@ beforeEach(() => {
   FakeScene.made = [];
   FakeScene.broken = false;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe('LizardRide', () => {
   it('says it is getting ready, then hands over the reins', async () => {
@@ -67,6 +70,11 @@ describe('LizardRide', () => {
     expect(screen.getByRole('link', { name: 'Space' }).getAttribute('href')).toBe(
       '/geometry-field/space',
     );
+  });
+
+  it('puts the character you chose in the saddle', async () => {
+    localStorage.setItem('drive.space.character', 'shades');
+    expect((await mount()).opts.who).toBe('shades');
   });
 
   it('steers with one thumb while the other holds Fire', async () => {
