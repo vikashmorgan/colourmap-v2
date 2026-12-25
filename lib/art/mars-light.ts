@@ -19,6 +19,7 @@ import {
 import { FORMATIONS, reachOf } from './mars-formations';
 import { magmaFeet } from './mars-magma';
 import { OASIS } from './mars-oasis';
+import { SHORE_REACH, SULFUR, sulfurAt } from './mars-sulfur';
 import { riftFeet } from './pulse-works';
 import type { Vec3 } from './space';
 
@@ -99,8 +100,33 @@ function soften(a: Float32Array, w: number, h: number): Float32Array {
 }
 
 /**
+ * How near the water of the sulfur lakes each sample lies: 1 in it, down to 0 at SHORE_REACH from it.
+ * `dist` starts at 0 in the water and is swept across the picture and back.
+ */
+function lakeNear(
+  dist: Float32Array,
+  w: number,
+  h: number,
+  sx: number,
+  sz: number,
+): (k: number) => number {
+  const slant = Math.hypot(sx, sz);
+  const step = (k: number, i: number, back: -1 | 1) => {
+    let d = dist[k];
+    if (i > 0) d = Math.min(d, dist[k + back * w - 1] + slant);
+    if (i < w - 1) d = Math.min(d, dist[k + back * w + 1] + slant);
+    d = Math.min(d, dist[k + back * w] + sz);
+    if (back < 0 ? i > 0 : i < w - 1) d = Math.min(d, dist[k + back] + sx);
+    dist[k] = d;
+  };
+  for (let j = 1; j < h; j++) for (let i = 0; i < w; i++) step(j * w + i, i, -1);
+  for (let j = h - 2; j >= 0; j--) for (let i = w - 1; i >= 0; i--) step(j * w + i, i, 1);
+  return (k) => Math.max(0, 1 - dist[k] / SHORE_REACH);
+}
+
+/**
  * The ground picture: red is the shade (0 lit, 255 in shadow), green the warm light spilled on the
- * sand by the domes, the works and the streets. Four bytes a sample, rows along z.
+ * sand by the domes, the works and the streets, blue how near a sulfur lake's water is. Four bytes a sample, rows along z.
  */
 export function marsGroundMap(): Uint8Array<ArrayBuffer> {
   const { x0, x1, z0, z1, w, h } = MARS_MAP;
@@ -155,12 +181,19 @@ export function marsGroundMap(): Uint8Array<ArrayBuffer> {
     pool(b.x, b.z, Math.max(b.hx, b.hz), MARS_STREETS.street * 1.5, 0.75);
   // The lanes of the desert town, by its lamps.
   for (const b of CLAY_HOUSES) pool(DESERT_TOWN.x + b.x, DESERT_TOWN.z + b.z, b.hx, 30, 0.34);
+  const dry = new Float32Array(w * h).fill(SHORE_REACH);
+  for (const f of SULFUR)
+    each({ x0: f.x - f.r, x1: f.x + f.r, z0: f.z - f.r, z1: f.z + f.r }, (k, x, z) => {
+      if (Math.hypot(x - f.x, z - f.z) < f.r && sulfurAt(f, x - f.x, z - f.z).shore < 0) dry[k] = 0;
+    });
+  const near = lakeNear(dry, w, h, sx, sz);
   shade = soften(soften(shade, w, h), w, h) as Float32Array<ArrayBuffer>;
   glow = soften(glow, w, h) as Float32Array<ArrayBuffer>;
   const out = new Uint8Array(w * h * 4);
   for (let k = 0; k < w * h; k++) {
     out[k * 4] = Math.round(shade[k] * 255);
     out[k * 4 + 1] = Math.round(glow[k] * 255);
+    out[k * 4 + 2] = Math.round(near(k) * 255);
     out[k * 4 + 3] = 255;
   }
   return out;

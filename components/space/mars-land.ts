@@ -13,7 +13,7 @@ import { cityFeet, levelAt, MARS_LIGHT, MARS_MAP, marsGroundMap } from '@/lib/ar
 import { OASIS } from '@/lib/art/mars-oasis';
 import { FALLEN_RING } from '@/lib/art/mars-ring';
 import { floorDip } from '@/lib/art/mars-sand';
-import { SULFUR } from '@/lib/art/mars-sulfur';
+import { SHORE_REACH, SHORE_STEPS, SULFUR } from '@/lib/art/mars-sulfur';
 import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
@@ -28,6 +28,19 @@ export function chance(seed: number): () => number {
     s = (s * 16807) % 2147483647;
     return s / 2147483647;
   };
+}
+
+/** The ground round the sulfur lakes: `ground` pales in three soft steps, `d` metres from the water. */
+export function shoreGlsl(): string {
+  const n = (v: number) => v.toFixed(3);
+  // Colour and cover in one, so each step melts into the next, and the last into bare sand.
+  const step = (i: number) => {
+    const { colour, cover } = SHORE_STEPS[Math.min(i, SHORE_STEPS.length - 1)];
+    return `vec4(${colour.map(n).join(', ')}, ${n(i < SHORE_STEPS.length ? cover : 0)})`;
+  };
+  return `vec4 shore = ${step(0)};
+      ${SHORE_STEPS.map(({ to }, i) => `shore = mix(shore, ${step(i + 1)}, smoothstep(${n(to - 17)}, ${n(to + 17)}, d));`).join('\n      ')}
+      ground = mix(ground, shore.rgb, shore.a);`;
 }
 
 /** The desert floor: it only dips (nothing pokes above the flying floor), fine near the middle. */
@@ -95,12 +108,18 @@ export function desert(): THREE.Mesh {
       float far = length(vAirP - cameraPosition);
       vec2 inMap = (gp - uBox.xy) / uBox.zw;
       float on = step(0.0, inMap.x) * step(inMap.x, 1.0) * step(0.0, inMap.y) * step(inMap.y, 1.0);
-      sand = texture2D(uMap, clamp(inMap, 0.0, 1.0)).rg * on;
+      vec3 here = texture2D(uMap, clamp(inMap, 0.0, 1.0)).rgb * on;
+      sand = here.rg;
       // The city's shadow thins out before it, so none is cut off at its edge.
       sand.r *= smoothstep(0.0, 300.0, distance(gp, vec2(${MINE.x.toFixed(1)}, ${MINE.z.toFixed(1)})) - ${MINE.out.toFixed(1)});
       vec3 ground = marsSand(gp, far);
       // Quiet where things stand: the great dunes belong to the open desert.
       ground *= 1.0 + 0.5 * crater(gp, 760.0) * (1.0 - sand.g);
+      if (here.b > 0.0) {
+        float d = (1.0 - here.b) * ${SHORE_REACH.toFixed(1)};
+        d += ((airNoise(gp * 0.018 + 3.0) - 0.5) * 34.0 + (airNoise(gp * 0.07) - 0.5) * 9.0) * smoothstep(0.0, 30.0, d);
+        ${shoreGlsl()}
+      }
       diffuseColor.rgb = ground;
       // Moss on the sand, thick round the rocks; the low sun picks out one side of every fold.
       float lift; float rim;

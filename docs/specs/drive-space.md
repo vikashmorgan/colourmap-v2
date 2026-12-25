@@ -1011,12 +1011,15 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
 - **Round windows** hold only warm light, brighter in the middle, with dust settled round the edge and
   thicker at the foot. No bars or target in them (his ask).
 - **Sulfur lakes** lie in five zones: under the cliffs, in the crater, by the dome city, by the rock
-  house and among the mesas. Green and lime water, pale crusts between the pools, yellow to orange
-  ground that fades into the red sand, beige salt mounds and orange split rocks. The sand lies level
+  house and among the mesas. Green and lime water, pale crusts between the pools, beige salt mounds and orange split rocks. The sand lies level
   under them.
   They are great lakes ("the Green Lakes can be much bigger", asked 2026-12-24): from about 270 to
   460 m from middle to edge, wherever the ground is free. Their shores bend round what stands there:
   the dome city, the landed mothership, the rock house and the mesas. Pump stations stand in the water.
+  The desert's own sand pales toward the water "in 3 progressive steps" (asked 2026-12-25): warm
+  yellow from about 145 m, pale yellow from 90 m, near white in the last 40 m, each melting into the
+  next with the sand's ripples showing through. The water has "a very light touch of blue" where it
+  is deep; the lakes stay green.
 - **Two landed motherships** replace the old grey hulls: worn copper hulls half sunk in the sand, a
   town of domes on their backs, aground on glowing rock. A trench runs down the back to fly along,
   and a ring engine stands at the stern to fly through. The one by the gates lies in their row.

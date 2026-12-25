@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { insideSolid, marsCitySolids } from './mars-city';
-import { SULFUR, SULFUR_LEVEL, sulfurAt } from './mars-sulfur';
+import { SHORE_REACH, SHORE_STEPS, SULFUR, SULFUR_LEVEL, sulfurAt } from './mars-sulfur';
 import { INTAKES } from './pulse-works';
 import { MARS_GROUND, marsDishSpots, type Vec3 } from './space';
 import { rallyFloor } from './space-rally-land';
@@ -43,6 +43,21 @@ describe('the sulfur lakes', () => {
       const f = SULFUR.find((l) => l.id === i.id);
       if (f) expect(sulfurAt(f, i.x - f.x, i.z - f.z).shore).toBeLessThan(0);
     }
+  });
+
+  it('pale the sand in three steps, whiter and thicker with each one nearer the water', () => {
+    expect(SHORE_STEPS).toHaveLength(3);
+    SHORE_STEPS.slice(1).forEach((outer, i) => {
+      const inner = SHORE_STEPS[i];
+      expect(outer.to).toBeGreaterThan(inner.to + 30);
+      expect(outer.cover).toBeLessThan(inner.cover);
+      // Yellow is what is left as the blue goes out of white.
+      outer.colour.forEach((c, k) => {
+        expect(c).toBeLessThan(inner.colour[k]);
+      });
+      expect(outer.colour[2] / outer.colour[0]).toBeLessThan(inner.colour[2] / inner.colour[0]);
+    });
+    expect(SHORE_STEPS[2].to).toBeLessThan(SHORE_REACH);
   });
 
   it('have water inside and bare ground at the edge, the water level between its crusts', () => {
