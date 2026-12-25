@@ -82,6 +82,8 @@ export interface Snail {
   /** How fast the ground lifts it (m/s). */
   rise: number;
   mode: SnailMode;
+  /** In its super boost: from sliding in until the shell stops rolling. */
+  boosting: boolean;
   /** Seconds in this mode, and until it can boost again. */
   since: number;
   rest: number;
@@ -106,6 +108,7 @@ export const newSnail = (land: Land, at: Vec2, yaw: number): Snail => ({
   air: false,
   rise: 0,
   mode: 'crawl',
+  boosting: false,
   since: 0,
   rest: 0,
   tuck: 0,
@@ -145,6 +148,7 @@ export const stanceOf = (tuck: number) => ({
 function become(s: Snail, mode: SnailMode) {
   s.mode = mode;
   s.since = 0;
+  s.boosting = mode === 'in' || mode === 'roll';
 }
 
 /** One step of a snail, whoever holds the pad. */

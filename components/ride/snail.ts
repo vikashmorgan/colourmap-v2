@@ -492,6 +492,7 @@ export function buildSnail(
       air: false,
       rise: 0,
       mode: 'crawl',
+      boosting: false,
       since: 0,
       rest: 0,
       tuck: 0,

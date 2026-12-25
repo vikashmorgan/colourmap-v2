@@ -65,11 +65,11 @@ describe('the super boost', () => {
     expect(boostSnail(s)).toBe(true);
     expect(boostSnail(s)).toBe(false);
     go(s, SNAIL.in + 1.5);
-    expect(s).toMatchObject({ mode: 'roll', tuck: 1 });
+    expect(s).toMatchObject({ mode: 'roll', tuck: 1, boosting: true });
     expect(s.speed).toBeCloseTo(SNAIL.roll, 0);
     expect(s.heat).toBeGreaterThan(0.8);
     go(s, SNAIL.time + SNAIL.out + 1);
-    expect(s).toMatchObject({ mode: 'crawl', tuck: 0, spin: 0 });
+    expect(s).toMatchObject({ mode: 'crawl', tuck: 0, spin: 0, boosting: false });
     expect(s.heat).toBeLessThan(0.05);
     expect(s.pos[1]).toBeGreaterThan(110);
     expect(takeSnailEvents(s).map((e) => e.type)).toEqual(['tuck', 'roll', 'out']);
