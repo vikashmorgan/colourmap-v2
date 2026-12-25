@@ -929,7 +929,8 @@ export class DuelScene {
           this.sparkle.add(floor.clone().addScaledVector(back, 1.6), floor, 0.7, c, 0.4);
         }
       } else l.fade -= w * 5;
-      u.uK.value *= 0.4 + 0.6 * this.wide;
+      // Blade on blade, what hangs steps back from the view.
+      u.uK.value *= (0.4 + 0.6 * this.wide) * (1 - 0.9 * this.grip);
       if (l.fade < 1) u.uK.value *= Math.max(0, l.fade);
       if (l.fade <= 0) this.drop(id);
     }
