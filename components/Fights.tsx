@@ -1,6 +1,6 @@
 /**
- * The ways to fight (docs/specs/drive-fights.md): space combat, the arena sword fights and the
- * mound hunt, each a picture that fills its share of the screen. One tap and you are in it.
+ * The ways to fight (docs/specs/drive-fights.md): space combat, the arena sword fights, the
+ * mound hunt and the lizard rider, each a picture that fills its share of the screen. One tap and you are in it.
  */
 
 import Link from 'next/link';
