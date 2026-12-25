@@ -11,6 +11,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { rideCue } from '@/lib/art/lizard-sound';
 import { GUNS } from '@/lib/art/space-crabs';
@@ -70,7 +71,7 @@ export default function LizardRide() {
     import('@/components/ride/scene')
       .then(({ RideScene }) => {
         if (gone) return;
-        const scene = new RideScene(canvas);
+        const scene = new RideScene(canvas, { who: loadMainCharacter() });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);

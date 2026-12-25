@@ -29,7 +29,8 @@ higher"; "Hits leave mark of light on opponent."
 
 ## The fight
 
-You are the main character, unchanged: the rim helmet, the two oxygen bottles, the chrome. You
+You are the main character you chose, Lantern or Shades (`drive-mothership.md`, "The Rebels"); both
+move and fight the same. Lantern is unchanged: the rim helmet, the two oxygen bottles, the chrome. You
 choose where (see "Where you fight"). Five rounds: three space
 crabs; the brute with two crabs; two pirate guards; three of them; then **Eclipse**, the rival: black
 and red, taller than you, a cape, and a hilt that lights a second blade at two thirds of its life and
