@@ -33,6 +33,7 @@ import {
   wrap,
 } from '@/lib/art/blade-duel';
 import { DRIVE, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
+import type { MainCharacter } from '@/lib/art/main-character';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
 import { Marks } from './marks';
 
@@ -202,6 +203,8 @@ export class DuelScene {
       autoplay?: boolean;
       place?: (r: THREE.WebGLRenderer) => Place;
       rand?: () => number;
+      /** Who you are. */
+      who?: MainCharacter;
     } = {},
   ) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -234,7 +237,7 @@ export class DuelScene {
     }
     this.flash.renderOrder = 7;
     this.field.add(this.rings.group, this.flash);
-    this.enlist(this.duel.you, new DuelBody('you', this.env));
+    this.enlist(this.duel.you, new DuelBody('you', this.env, opts.who));
     // Everyone who will come is made now, so nobody's entrance stutters.
     const { beasts } = this.place;
     if (beasts) {

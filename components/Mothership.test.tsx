@@ -18,11 +18,19 @@ class FakeScene {
   acts = 0;
   disposed = false;
   paint: unknown;
-  constructor(_c: HTMLCanvasElement, opts: { side: string; ship: string; look: unknown }) {
+  who: string;
+  constructor(
+    _c: HTMLCanvasElement,
+    opts: { side: string; ship: string; look: unknown; who: string },
+  ) {
+    this.who = opts.who;
     this.kind = opts.ship;
     this.paint = opts.look;
     this.side = opts.side;
     FakeScene.made.push(this);
+  }
+  setWho(who: string) {
+    this.who = who;
   }
   setLook(look: unknown) {
     this.paint = look;
@@ -84,6 +92,19 @@ describe('Mothership', () => {
     expect(screen.getByTestId('room').textContent).toBe('Main hangar');
     act(() => s.onStatus(status({ room: 'temple' })));
     expect(screen.getByTestId('room').textContent).toBe('Temple');
+  });
+
+  it('makes you Lantern or Shades on the spot, and remembers it', async () => {
+    const s = await mount();
+    expect(s.who).toBe('lantern');
+    fireEvent.click(screen.getByRole('button', { name: 'Shades' }));
+    expect(s.who).toBe('shades');
+    expect(FakeScene.made).toHaveLength(1);
+    cleanup();
+    expect((await mount()).who).toBe('shades');
+    expect(screen.getByRole('button', { name: 'Shades' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
   });
 
   it('shows the action button only when something is in reach', async () => {

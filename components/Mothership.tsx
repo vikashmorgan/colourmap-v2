@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Walking inside the motherships (docs/specs/drive-mothership.md). You are a Lantern; walk the
+ * Walking inside the motherships (docs/specs/drive-mothership.md). You are Lantern or Shades; walk the
  * Rebel mothership's hangar, command room, sacred room and temple, or the pirates' ball room.
  * Stand by your ship on the round pod to choose it (each flies a little differently), then board:
  * it lifts, lines up and boosts out through the triangle gate into the Space battle.
@@ -12,9 +12,11 @@ import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
+import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import { ShipPaint } from '@/components/space/ShipPaint';
 import { SpaceSound } from '@/components/space/sound';
 import { crabCue } from '@/lib/art/crab-sound';
+import type { MainCharacter } from '@/lib/art/main-character';
 import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
@@ -79,6 +81,7 @@ export default function Mothership() {
   const [say, setSay] = useState('');
   const [kind, setKind] = useState<EmberKind>('manta');
   const [look, setLook] = useState<ShipLook>(DEFAULT_SHIP_LOOK);
+  const [who, setWho] = useState<MainCharacter>('lantern');
   const [failed, setFailed] = useState(false);
   const kindRef = useRef(kind);
   kindRef.current = kind;
@@ -92,6 +95,7 @@ export default function Mothership() {
     const start: EmberKind = saved === 'garage' ? 'manta' : saved;
     setKind(start);
     setLook(paint);
+    setWho(loadMainCharacter());
     let scene: MothershipScene;
     let gone = false;
     let fit: (() => void) | null = null;
@@ -136,7 +140,12 @@ export default function Mothership() {
       .then(({ MothershipScene }) => {
         if (gone) return;
         try {
-          scene = new MothershipScene(canvas, { side, ship: start, look: paint });
+          scene = new MothershipScene(canvas, {
+            side,
+            ship: start,
+            look: paint,
+            who: loadMainCharacter(),
+          });
         } catch {
           setFailed(true);
           return;
@@ -280,61 +289,85 @@ export default function Mothership() {
           top: 'calc(12px + env(safe-area-inset-top))',
           left: 16,
           right: 16,
-          display: 'flex',
-          // On a narrow phone the names go under the buttons.
-          flexWrap: 'wrap-reverse',
-          justifyContent: 'space-between',
-          alignItems: 'center',
+          display: 'grid',
           gap: 8,
         }}
       >
-        {/* First here, lowest on screen: wrap-reverse stacks the rows upward. */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: 8,
+          }}
+        >
+          {/* The names give way on a small phone, never the buttons beside them. */}
+          <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+            <span
+              style={{
+                fontSize: 12,
+                letterSpacing: 'clamp(0.1em, 2vw - 0.4em, 0.3em)',
+                color: `${ink}0.6)`,
+              }}
+            >
+              {side === 'rebels' ? 'REBEL MOTHERSHIP' : 'PIRATE MOTHERSHIP'}
+            </span>
+            <span data-testid="room" style={{ fontSize: 20 }}>
+              {ROOM_NAMES[status.room]}
+            </span>
+            {status.crabs > 0 && (
+              <span data-testid="crabs-left" style={{ fontSize: 14, color: '#f2ac3a' }}>
+                {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 'clamp(4px, 2vw - 4px, 8px)', flexShrink: 0 }}>
+            {(['rebels', 'pirates'] as Side[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={side === s}
+                onClick={() => setSide(s)}
+                style={{
+                  ...pill,
+                  padding: '8px 12px',
+                  borderColor: side === s ? 'rgba(255,140,60,0.8)' : pill.border,
+                }}
+              >
+                {s === 'rebels' ? 'Rebels' : 'Pirates'}
+              </button>
+            ))}
+            <Link
+              href="/geometry-field/space"
+              style={{ ...pill, padding: '8px 12px', textDecoration: 'none' }}
+            >
+              Space
+            </Link>
+          </div>
+        </div>
+        <CharacterPick
+          who={who}
+          pill={pill}
+          onChange={(next) => {
+            setWho(next);
+            sceneRef.current?.setWho(next);
+          }}
+        />
         {say && (
           <p
             data-testid="say"
             style={{
-              flexBasis: '100%',
               margin: 0,
               textAlign: 'center',
               fontSize: 16,
               lineHeight: 1.5,
               color: '#F5ECDC',
               textShadow: '0 1px 8px rgba(11,9,7,0.9)',
-              pointerEvents: 'none',
             }}
           >
             {say}
           </p>
         )}
-        <div style={{ display: 'grid', gap: 4, whiteSpace: 'nowrap' }}>
-          <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
-            {side === 'rebels' ? 'REBEL MOTHERSHIP' : 'PIRATE MOTHERSHIP'}
-          </span>
-          <span data-testid="room" style={{ fontSize: 20 }}>
-            {ROOM_NAMES[status.room]}
-          </span>
-          {status.crabs > 0 && (
-            <span data-testid="crabs-left" style={{ fontSize: 14, color: '#f2ac3a' }}>
-              {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
-            </span>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {(['rebels', 'pirates'] as Side[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={side === s}
-              onClick={() => setSide(s)}
-              style={{ ...pill, borderColor: side === s ? 'rgba(255,140,60,0.8)' : pill.border }}
-            >
-              {s === 'rebels' ? 'Rebels' : 'Pirates'}
-            </button>
-          ))}
-          <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
-            Space
-          </Link>
-        </div>
       </header>
       {choosing && (
         <section
