@@ -19,6 +19,7 @@ import {
   solidAhead,
 } from './mars-city';
 import { trainSolidsNear } from './mars-rail';
+import { leanTo, swingTo } from './ship-feel';
 import {
   type BoltLook,
   CHAIN_HOPS,
@@ -1069,6 +1070,8 @@ export function arriveAtGate(b: Battle, from?: Place) {
   you.pos = add(gate.pos, scale(faceOf(gate.yaw), WARP_OUT));
   you.yaw = gate.yaw;
   you.pitch = 0;
+  you.yawRate = 0;
+  you.pitchRate = 0;
   b.warpCool = WARP_COOL;
   formWing(b);
 }
@@ -1149,15 +1152,17 @@ export function flyByPad(
   travel = false,
 ) {
   // Seen from behind, +x is on the left: turning right lowers the yaw.
-  c.yaw = wrapAngle(c.yaw - pad.turn * TURN_RATE * dt);
-  c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + pad.climb * CLIMB_RATE * dt));
+  c.yawRate = swingTo(c.yawRate, -pad.turn * TURN_RATE, false, dt);
+  c.pitchRate = swingTo(c.pitchRate, pad.climb * CLIMB_RATE, false, dt);
+  c.yaw = wrapAngle(c.yaw + c.yawRate * dt);
+  c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + c.pitchRate * dt));
   const want = travel
     ? TRAVEL
     : pace * (engineOut ? CRUISE * ENGINE_OUT : burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE);
   // The drive pulls up to speed slowly and lets go fast, so you drop out ready to fight.
   const rate = travel ? 0.9 : c.speed > BOOST * 1.2 ? 2.5 : burst ? 4 : 2;
   c.speed += (want - c.speed) * Math.min(1, dt * rate);
-  c.roll += (pad.turn * 0.7 - c.roll) * Math.min(1, dt * 5);
+  c.roll = leanTo(c.roll, -c.yawRate / TURN_RATE, false, dt);
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
 }
 

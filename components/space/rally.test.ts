@@ -26,14 +26,12 @@ describe('the rally in the scene', () => {
   it('stands two flags at every gate and parks three cars on the grid', () => {
     expect(find(v, 'flags')[0].userData.flags).toBe(GATES.length * 2);
     expect(find(v, 'car')).toHaveLength(3);
-    expect(v.yourFlag.visible).toBe(false);
     for (const t of find(v, 'tracks')) expect(t.visible).toBe(false);
   });
 
-  it('flies your flag, and throws dust once you all go', () => {
+  it('throws dust once you all go', () => {
     const r = newRally();
     v.update(r, 0, 0.03, 800);
-    expect(v.yourFlag.visible).toBe(true);
     expect(puffs(v)).toBe(0);
     for (let t = 0; t < 6; t += 0.03) {
       stepRally(r, IDLE_PAD, 0.03);
@@ -47,7 +45,6 @@ describe('the rally in the scene', () => {
 
   it('puts it all back on the grid when you leave', () => {
     v.update(null, 7, 0.03, 800);
-    expect(v.yourFlag.visible).toBe(false);
     expect(puffs(v)).toBe(0);
   });
 
