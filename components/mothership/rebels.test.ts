@@ -29,6 +29,28 @@ describe('the Rebels', () => {
     r.dispose();
   });
 
+  it('makes Shades as tall as your Lantern, with the two bottles, glasses and no helmet', () => {
+    const lantern = buildRebel('lanternBall');
+    const shades = buildRebel('shades');
+    expect(Math.abs(height(shades.group) - height(lantern.group))).toBeLessThan(0.2);
+    const parts: string[] = [];
+    let tanks = 0;
+    shades.group.traverse((o) => {
+      if (o.userData.part) parts.push(o.userData.part);
+      if (o.userData.tank) tanks++;
+    });
+    expect(tanks).toBe(2);
+    expect(parts).toEqual(expect.arrayContaining(['face', 'hair', 'lens', 'shirt', 'collar']));
+    expect(parts).not.toContain('visor');
+    // The gun sits in his hand where the Lantern has it.
+    const [a, b] = [lantern, shades].map((r) => {
+      const gun = new THREE.Object3D();
+      r.hold(gun);
+      return gun.position.y;
+    });
+    expect(b).toBe(a);
+  });
+
   it('gives the Nomad an upright lance taller than he is', () => {
     const nomad = buildRebel('nomad');
     const hunter = buildRebel('hunter');
@@ -111,8 +133,11 @@ describe('the Rebels', () => {
     v.dispose();
   });
 
-  it('rides: one hand on the grip, the other swinging the gun, and stands up again after', () => {
-    const v = buildRebel('lanternBall');
+  it.each([
+    'lanternBall',
+    'shades',
+  ] as const)('%s rides: one hand on the grip, the other swinging the gun, and stands up again after', (kind) => {
+    const v = buildRebel(kind);
     const tip = new THREE.Object3D();
     tip.position.z = 1;
     v.hold(new THREE.Object3D().add(tip));
