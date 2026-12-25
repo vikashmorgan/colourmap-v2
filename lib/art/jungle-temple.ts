@@ -3,14 +3,14 @@
  * 2026-12-24: "make that one be above a whole complex of those temples with the stairs, but also
  * water running down, and bridges above the water … this clear sense of perspective … creating
  * something majestic is the whole point". Seven levels climb from the lake to the clock temple; a
- * river of liquid gold runs down the middle of them, over a fall at every level, and a stream down
+ * blue-green river runs down the middle of them, over a fall at every level, and a stream down
  * each side. Metres from the lake's middle, the lake at 0. Pure.
  */
 
 import { COURT_BACK, LEVELS, TEMPLE } from './jungle-land';
 import type { MarsSolid } from './mars-city';
 
-/** Half the width of the gold river, and of a stream; how far out the great stairs run beside it. */
+/** Half the width of the river, and of a stream; how far out the great stairs run beside it. */
 export const RIVER_HALF = 28;
 export const STREAM_HALF = 8;
 export const STAIR = { x: 60, half: 15, run: 58 } as const;

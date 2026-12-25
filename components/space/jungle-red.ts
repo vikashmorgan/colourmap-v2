@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { jungleLand, LAND_R, shoreAt, TEMPLE, TEMPLE_YAW } from '@/lib/art/jungle-land';
 import { MARS_GROUND } from '@/lib/art/space';
 import { inMist, MIST, MIST_GLSL, SHADE_GLSL } from './jungle-air';
+import { FOAM_GLSL } from './jungle-river';
 
 const TAU = Math.PI * 2;
 const num = (v: number) => v.toFixed(3);
@@ -58,7 +59,7 @@ export function redLake(): THREE.Mesh {
     uniforms: { ...MIST },
     vertexShader: `attribute float aShore; varying float vShore; varying vec3 vP;
       void main(){ vShore = aShore; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying float vShore; varying vec3 vP; ${MIST_GLSL}${SHADE_GLSL}${RED_GLSL}
+    fragmentShader: `varying float vShore; varying vec3 vP; ${MIST_GLSL}${SHADE_GLSL}${RED_GLSL}${FOAM_GLSL}
       float swell(vec2 p){ return airNoise(p * 0.085 + uAirT * vec2(0.16, 0.10)) + 0.42 * airNoise(p * 0.25 - uAirT * vec2(0.17, 0.26)) + 0.14 * airNoise(p * 0.8 + uAirT * vec2(0.4, -0.3)); }
       // What stands round the lake, as it lies mirrored: the trees, and the clock temple.
       vec3 mirrored(vec3 from, vec3 up){
@@ -77,11 +78,11 @@ export function redLake(): THREE.Mesh {
           float wide = 186.0 - step1 * 18.5;
           float on = smoothstep(wide + 3.0, wide - 3.0, x) * smoothstep(34.0 + step1 * 2.0 - 3.0, 37.0 + step1 * 2.0, x) * step(y, 176.0) * step(0.0, t);
           float lit = dot(h, side) < 0.0 ? 0.8 : 1.0;
-          // The levels under it, wider and wider, and the gold down their middle.
+          // The levels under it, wider and wider, and the river down their middle.
           float under = smoothstep(-2.0, 2.0, -y) * smoothstep(-290.0, -270.0, y) * smoothstep(3.0, -3.0, x - 225.0 + y * 0.28) * step(0.0, t);
           float lvl = fract(-y / 44.0);
           seen = mix(seen, mix(vec3(0.30, 0.25, 0.17), vec3(0.62, 0.50, 0.33), lvl), under * 0.85);
-          seen = mix(seen, vec3(1.0, 0.70, 0.28), under * smoothstep(23.0, 19.0, x) * 0.9);
+          seen = mix(seen, vec3(0.42, 0.68, 0.62), under * smoothstep(23.0, 19.0, x) * 0.9);
           seen = mix(seen, mix(vec3(0.33, 0.27, 0.19), vec3(0.72, 0.58, 0.39), lit * (0.5 + 0.5 * fract(y / 28.0))), on * 0.9);
           float r = length(vec2(x, y - 128.0));
           float ring = max(smoothstep(4.0, 1.5, abs(r - 88.0)), max(smoothstep(3.0, 1.0, abs(r - 62.0)), smoothstep(3.0, 1.0, abs(r - 36.0))));
@@ -102,12 +103,15 @@ export function redLake(): THREE.Mesh {
         float beat = beatAt(mid);
         float heat = 0.18 + 0.75 * smoothstep(0.42, 0.82, silk) * (0.55 + 0.45 * exp(-mid / 260.0)) + 0.34 * exp(-mid / 85.0) + 0.16 * beat * exp(-mid / 420.0);
         vec3 c = mix(R_DEEP, R_BODY, smoothstep(0.08, 0.62, heat)); c = mix(c, R_HOT, 0.62 * smoothstep(0.62, 1.25, heat));
-        // The gold comes in at the foot of the great stair and marbles the red, thread by thread.
+        // The river comes in at the foot of the great stair: blue-green, marbling the red thread by
+        // thread, with its foam afloat on it.
         vec2 fold = p * vec2(0.040, 0.026) + vec2(0.0, -uAirT * 0.05); fold += 1.5 * vec2(airNoise(fold * 0.8 + 5.0), airNoise(fold * 0.8 + 31.0));
         float vein = airNoise(fold * 1.6) * 0.65 + airNoise(fold * 4.3 + 11.0) * 0.35;
-        float au = length((p - vec2(0.0, -336.0)) * vec2(0.85, 1.0)) / 150.0 + 1.5 * (vein - 0.5);
-        float gilt = smoothstep(0.60, 0.52, au);
-        c = mix(c, mix(vec3(0.66, 0.29, 0.024), vec3(1.65, 0.93, 0.15), smoothstep(0.30, 0.62, vein)), gilt * 0.95);
+        float au = length((p - vec2(0.0, -336.0)) * vec2(0.85, 1.0)) / 118.0 + 1.5 * (vein - 0.5);
+        float fresh = smoothstep(0.66, 0.46, au);
+        c = mix(c, mix(vec3(0.010, 0.085, 0.095), vec3(0.075, 0.300, 0.270), smoothstep(0.30, 0.62, vein)), fresh * 0.95);
+        float froth = smoothstep(0.70, 0.90, foamLace(p * 0.6 - vec2(0.0, uAirT * 0.8)) + 0.34 * smoothstep(0.42, -0.25, au) - 0.06) * smoothstep(0.62, 0.30, au);
+        c = mix(c, vec3(0.80, 0.93, 0.86), froth * 0.6);
         // Thin over the shore, where the mud shows through it.
         c = mix(vec3(0.21, 0.050, 0.026), c, deep);
         float open = mix(0.55, 1.0, sunAt(vP, vec3(0.0, 1.0, 0.0)));
@@ -116,7 +120,7 @@ export function redLake(): THREE.Mesh {
         float fres = 0.035 + 0.965 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
         vec3 seen = mirrored(vP - vec3(0.0, ${num(MARS_GROUND)}, 0.0), normalize(up));
         // What it mirrors is stained by it.
-        c = mix(c, seen * vec3(1.0, 0.80, 0.70), clamp(fres * 0.92, 0.0, 0.74) * (1.0 - 0.82 * gilt));
+        c = mix(c, seen * vec3(1.0, 0.80, 0.70), clamp(fres * 0.92, 0.0, 0.74) * (1.0 - 0.6 * fresh));
         c += vec3(1.0, 0.78, 0.46) * min(pow(max(dot(normalize(up), uSun), 0.0), 260.0) * 1.6, 0.9) * open;
         float s = vShore + 3.0 * (airNoise(p * 0.12) - 0.5) + 1.2 * sin(uAirT * 0.6 + airNoise(p * 0.03) * 12.0);
         // A pale salt line, broken, where it laps the bank.

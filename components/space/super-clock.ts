@@ -41,6 +41,15 @@ const COUNT: Record<ClockRing['id'], number> = {
   planet: 60,
 };
 
+/** How many flowers stand on a ring's flat side for each of its marks, so that they come out about
+ * three half widths apart; and that distance, in half widths. */
+const SIDES = CLOCK_RINGS.map(({ id, r, thick }) => {
+  const half = thick * 0.66;
+  const mark = (Math.PI * 2 * r) / COUNT[id] / half;
+  const each = Math.max(1, Math.round(mark / 3));
+  return { half, each, cell: mark / each };
+});
+
 /** The air in front of the clock: GLSL that changes gl_FragColor (screen colours) for a fragment
  * seen along `vec3 airDir`, and what it reads. */
 export interface ClockAir {
@@ -230,7 +239,7 @@ function ringShape(i: number, half: number, coarse: boolean, crowd: number): THR
         s > 0 ? [lip, half] : [-half, -lip],
         [inner - thick * 0.16, outer + thick * (crust ? 0.02 : 0.16)],
         half,
-        i % 2 || crust ? PART.iron : PART.gold,
+        PART.gold,
         { n, m: 1 },
       ),
     );
@@ -437,6 +446,8 @@ uniform vec3 uSky;
 uniform mat3 uTurn;
 uniform float uSide;
 uniform float uCount;
+uniform float uEach;
+uniform float uCell;
 ${CLOCK_GLSL}
 ${air?.pars ?? ''}
 
@@ -456,6 +467,44 @@ float frieze(vec2 q, float id) {
   return mix(smoothstep(0.35 - w, 0.35 + w, cut), 0.2, border);
 }
 float line(float x, float at, float w) { float e = fwidth(x) * 1.2 + 1e-5; return 1.0 - smoothstep(w, w + e, abs(x - at)); }
+
+/* What a goldsmith would leave on the flat side of a ring, as a height 0..1. turn: marks counted
+   round it, deep: -1..1 from its inner rim to its outer, px: how much of that one pixel covers. A twisted cord runs along both rims, a row
+   of beads inside each, and between them a flower for every mark with scrolls curling to the next. */
+float goldwork(float turn, float deep, float px) {
+  float d = abs(deep);
+  float x = (fract(turn) - 0.5) * uCell;
+  float w = clamp(px * 1.2, 0.015, 0.5);
+  float cords = max(floor(uCell * 5.0), 1.0);
+  float cord = 0.5 + 0.5 * sin(6.2831853 * (turn * cords + deep * 3.0));
+  cord = mix(cord, 0.6, smoothstep(0.05, 0.2, px)) * smoothstep(0.80 - w, 0.80 + w, d) * (1.0 - smoothstep(0.97 - w, 0.97 + w, d));
+  float beads = max(floor(uCell * 6.0), 1.0);
+  vec2 b = vec2((fract(turn * beads) - 0.5) * uCell / beads, d - 0.70);
+  float bead = mix(1.0 - smoothstep(0.045, 0.075 + w, length(b)), 0.35 * step(abs(b.y), 0.07), smoothstep(0.04, 0.12, px));
+  /* The flower. */
+  vec2 p = vec2(x, deep);
+  float r = length(p); float a = atan(p.y, p.x);
+  float petal = 0.30 + 0.17 * abs(cos(a * 4.0));
+  float flower = (1.0 - smoothstep(petal - 0.03 - w, petal + w, r)) * (0.55 + 0.45 * smoothstep(0.0, 0.5, abs(sin(a * 4.0 + 1.5707963))));
+  flower *= smoothstep(0.13, 0.17 + w, r);
+  flower = max(flower, 1.0 - smoothstep(0.09, 0.12 + w, r));
+  float ringed = 1.0 - smoothstep(0.025, 0.045 + w, abs(r - 0.54));
+  /* Scrolls that curl out of it, up on one side and down on the other. */
+  float s = 0.0;
+  float room = uCell * 0.5 - 0.56;
+  if (room > 0.12) {
+    float k = min(room, 0.52);
+    vec2 q = vec2(abs(x) - 0.58 - k * 0.52, deep * sign(x)) / k;
+    for (int i = 0; i < 2; i++) {
+      vec2 c = q - vec2(0.0, i == 0 ? 0.52 : -0.52);
+      float rr = length(c); float t = atan(c.y, c.x) / 6.2831853;
+      float coil = abs(fract(rr * 2.6 - (i == 0 ? t : -t)) - 0.5) * 2.0;
+      s = max(s, smoothstep(0.42 - w * 2.0, 0.62 + w * 2.0, coil) * (1.0 - smoothstep(0.50, 0.56, rr)));
+    }
+  }
+  float inner = max(max(flower, ringed), s) * (1.0 - smoothstep(0.58, 0.62 + w, d));
+  return mix(max(max(cord, bead), inner), 0.55, smoothstep(0.14, 0.45, px));
+}
 
 struct Stuff { vec3 col; float metal; float rough; float high; vec3 glow; };
 
@@ -599,21 +648,17 @@ void main() {
       s.col = mix(s.col, vec3(0.55, 0.25, 0.06), step(0.86, t) * 0.8) * (0.7 + 0.6 * n3(vRest * 900.0));
       s.metal = 0.0; s.rough = 0.95;
     } else { s.col = IRON * (0.8 + 0.6 * wear); s.metal = 0.8; s.rough = 0.42 + 0.2 * wear; }
-    /* The two flat sides of a ring, seen when it faces you: carved cells between two fine rims,
-       and a mark for each step of its own count. */
-    if (side > 1.5 && abs(vOwn.y) > 0.99 && (part < 1.5 || part > 3.5) && uSide > 0.0) {
+    /* The two flat sides of a ring, seen when it faces you: goldsmith's work, all one gold. */
+    if (side > 1.5 && abs(vOwn.y) > 0.99 && part < 1.5 && uSide > 0.0) {
       float deep = (length(vRest) - uR[RING]) / uSide;
-      float count = uCount;
-      vec2 c = vec2(vOwn.x / 6.2831853 * count * 4.0, deep * 0.62 + 0.5);
-      float in_ = step(abs(deep), 0.74);
-      float f = frieze(c, 9.0) * in_;
-      float far = clamp(fwidth(c.x) * 1.6 - 0.5, 0.0, 1.0);
-      f = mix(f, 0.55 * in_, far);
-      float mark = line(abs(fract(vOwn.x / 6.2831853 * count - 0.25 * count + 0.5) - 0.5), 0.0, 0.035) * in_;
-      float rim = line(abs(deep), 0.86, 0.05);
-      s.col = mix(s.col * mix(0.40, 1.0, max(f, 1.0 - in_)), GOLD, max(rim, mark) * 0.9);
-      s.metal = mix(s.metal, 1.0, max(rim, mark)); s.high += 0.6 * max(f, mark);
-      s.glow += vec3(1.0, 0.46, 0.12) * mark * (0.10 + 0.4 * uBreath[RING] + uMeet);
+      /* From where it lies, not from its own angle, so it runs on over the teeth. */
+      float turn = atan(vRest.y, vRest.x) / 6.2831853 * uCount;
+      float work = goldwork(turn * uEach, deep, length(fwidth(vRest)) / uSide);
+      /* Chased low and polished high: the hollows are older gold, never dark. */
+      s.col = vec3(1.0, 0.60, 0.17) * mix(0.82, 1.10, work);
+      s.rough = mix(0.46, 0.22, work); s.high = work * 1.5;
+      float mark = 1.0 - smoothstep(0.0, 0.30, length(vec2((fract(turn) - 0.5 / uEach) * uCell * uEach, deep)));
+      s.glow += vec3(1.0, 0.54, 0.10) * (0.25 + 0.30 * work * work) + vec3(1.0, 0.46, 0.12) * mark * (0.10 + 0.4 * uBreath[RING] + uMeet);
     }
   }
   /* The carving, felt by the light. */
@@ -805,8 +850,10 @@ export function superClock({
         uniforms: {
           ...uniforms,
           uTurn: { value: new THREE.Matrix3() },
-          uSide: { value: ring.thick * 0.66 },
+          uSide: { value: SIDES[i].half },
           uCount: { value: COUNT[ring.id] },
+          uEach: { value: SIDES[i].each },
+          uCell: { value: SIDES[i].cell },
         },
       }),
     );

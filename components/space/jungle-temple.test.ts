@@ -10,14 +10,14 @@ describe('the great temple, built', () => {
   const temple = greatTemple(y);
   const stone = y.finish().group;
   stone.updateMatrixWorld(true);
-  const golds: THREE.Box3[] = [];
+  const waters: THREE.Box3[] = [];
   temple.group.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.userData.river) golds.push(new THREE.Box3().setFromObject(o));
+    if (o instanceof THREE.Mesh && o.userData.river) waters.push(new THREE.Box3().setFromObject(o));
   });
 
   it('carries the river and a stream down each side, inside its own banks', () => {
-    expect(golds).toHaveLength(3);
-    const [mid, left, right] = golds;
+    expect(waters).toHaveLength(3);
+    const [mid, left, right] = waters;
     expect(mid.max.x).toBeLessThan(STAIR.x - STAIR.half);
     expect(left.max.x).toBeLessThan(-150);
     expect(right.min.x).toBeCloseTo(-left.max.x);

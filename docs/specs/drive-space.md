@@ -1482,10 +1482,13 @@ and "a massive golden bell".
   same left and right: the great temple north, the door south, the city west, the mine east. Six
   engraved figures lie between the ways and mark ground for what comes next.
 - **The great temple.** Seven levels climb from the lake to the clock temple, on one straight line,
-  so every fall and arch stands over the last. **Liquid gold** comes out from under the clock, falls
-  at every level and meets the red in the lake; a thinner stream falls down each side. The river is
-  one unbroken sheet of smooth liquid metal: it fills its bed, curls over each lip, draws out into
-  threads as it falls and marbles the red where it enters the lake. Great stairs run beside it. A
+  so every fall and arch stands over the last. **A blue-green river** comes out from under the clock,
+  falls at every level and meets the red in the lake; a thinner stream falls down each side. It is
+  one unbroken sheet of water: it fills its bed, curls over each lip, draws out into threads as it
+  falls and marbles the red where it enters the lake. White foam boils where it lands, drifts on as
+  lace and lines the banks; spray stands at the foot of every fall and low mist lies on the water.
+  (It was liquid gold until 2026-12-25: "make the river blue-green, not golden … an element of
+  foaminess and fogginess around the river a little bit".) Great stairs run beside it. A
   small bridge crosses above every fall, and three great arched bridges span from temple to temple.
   Two lesser temples stand on each level, in three kinds: a hall of columns with a gold dome, a
   small clock with wheels in its ring, a stepped pyramid. The highest pair of pyramids has flat,
@@ -1506,7 +1509,7 @@ and "a massive golden bell".
 - **One breath** with the desert side: the same slow beat (Round 35) runs in the red, the fires and
   the machines.
 - **Solid**: stone, temples, the bell, great bridges, rocks, towers and the cavern's walls stop a
-  ship. The line up the golden river is open, under the great bridges, and so is the way out through
+  ship. The line up the river is open, under the great bridges, and so is the way out through
   the clock.
 - **Lighter on a phone**: fewer plants and lamps, and simpler trees sooner.
 - **Kept out of the first load**: the jungle's code comes only when you first ride there.
@@ -1521,6 +1524,10 @@ like that … a higher, more intelligent clock. And also in space". The time is 
   year, a life, a city, a forest, a planet. Each is made of what it counts: plain gold, day and night,
   twelve months, one wandering line, towers with lit windows, trees, cracked rock. An ember burns in the
   middle.
+- **Goldsmith's work.** The flat sides of all seven rings are one gold, never dark: a twisted cord along
+  both rims, a row of beads inside each, and a flower for every mark with scrolls curling to the next.
+  (Asked 2026-12-25 of the "black and yellow borders": "should be golden … artisan workmanship around
+  it".)
 - **It tells the real time.** The inner ring turns once in nine breaths of Mars (56.25 s) and each ring
   outward takes twice as long, so the outer one takes an hour. On every full hour all seven lie in
   one circle, for every player at once. Each ring has one gate; then the gates stand in line and a beam
