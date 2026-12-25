@@ -80,6 +80,17 @@ describe('the super clock', () => {
     expect(u.uSunC.value.y).toBeCloseTo(1, 6);
   });
 
+  it('has all seven rings edged in gold, never in dark iron', () => {
+    const { group } = superClock({ cut: 'planet', coarse: true });
+    for (const r of CLOCK_RINGS) {
+      const own = part(group, r.id).geometry.attributes.aOwn;
+      const edge = new Set<number>();
+      for (let i = 0; i < own.count; i++)
+        if (own.getZ(i) === 2 && Math.abs(own.getY(i)) > 0.99) edge.add(own.getW(i));
+      expect([...edge], r.id).toEqual([1]);
+    }
+  });
+
   it('is lighter for a phone', () => {
     const size = (coarse: boolean) => {
       const { group } = superClock({ coarse });

@@ -4,14 +4,16 @@ import { RIVER_HALF, STREAM_HALF } from '@/lib/art/jungle-temple';
 import {
   BASIN,
   drop,
-  goldRivers,
-  goldSkin,
   level,
+  mistCards,
+  mistOver,
   type Reach,
   river,
   sheet,
   stream,
-} from './jungle-gold';
+  templeRivers,
+  waterSkin,
+} from './jungle-river';
 
 const START: Reach = { x: 0, y: 50, z: 0, half: 10, foam: 0 };
 const unbroken = (r: Reach[]) => {
@@ -23,7 +25,7 @@ const unbroken = (r: Reach[]) => {
   }
 };
 
-describe('the liquid gold', () => {
+describe('the temple river', () => {
   it('runs in one unbroken sheet from under the clock into the lake, never uphill', () => {
     const r = river();
     unbroken(r);
@@ -77,10 +79,44 @@ describe('the liquid gold', () => {
     expect(time(fall)).toBeLessThan(time(flat) * 0.8);
   });
 
-  it('is three drawings in one solid skin', () => {
-    const all = goldRivers();
-    expect(all).toHaveLength(3);
-    for (const m of all) expect(m.material).toBe(goldSkin());
-    expect(goldSkin().transparent).toBe(false);
+  it('knows how far each point is from its bank, for the foam there', () => {
+    const run = sheet([START, ...level(START, 40, 0, 10, 1)]).attributes.aRun;
+    const row = 15;
+    expect(run.getZ(0)).toBeCloseTo(0);
+    expect(run.getZ((row - 1) / 2)).toBeCloseTo(10);
+    expect(run.getZ(row - 1)).toBeCloseTo(0);
+  });
+
+  it('throws up mist at the foot of a fall, more for a higher one, and lays it on the level', () => {
+    const fall = (to: number) => mistOver([START, ...drop(START, 0, to, 6)]);
+    const [low, high] = [fall(44)[0], fall(6)[0]];
+    expect(low.y).toBe(44);
+    expect(high.y).toBe(6);
+    expect(high.high).toBeGreaterThan(low.high);
+    expect(high.thick).toBeGreaterThan(low.thick);
+    const still = mistOver([START, ...level(START, 200, 0, 10, 1)]);
+    expect(still.length).toBeGreaterThan(4);
+    for (const p of still) expect(Math.abs(p.x)).toBeLessThan(10);
+  });
+
+  it('puts mist at every fall of the river, over the water', () => {
+    const puffs = mistOver(river());
+    for (const l of LEVELS)
+      expect(puffs.some((p) => p.y > l.y && p.y < l.y + 3 && Math.abs(p.x) < RIVER_HALF)).toBe(
+        true,
+      );
+  });
+
+  it('is three sheets in one solid skin and one drawing of mist you can see through', () => {
+    const all = templeRivers();
+    const water = all.filter((m) => m.userData.river);
+    expect(water).toHaveLength(3);
+    for (const m of water) expect(m.material).toBe(waterSkin());
+    expect(waterSkin().transparent).toBe(false);
+    const mist = all.filter((m) => m.userData.mist);
+    expect(mist).toHaveLength(1);
+    expect(mist[0].material).toMatchObject({ transparent: true, depthWrite: false });
+    const one = { x: 0, y: 0, z: 0, wide: 9, high: 5, thick: 1 };
+    expect(mistCards([one, one]).geometry.index?.count).toBe(12);
   });
 });

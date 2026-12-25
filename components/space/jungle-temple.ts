@@ -1,6 +1,6 @@
 /**
  * The great temple of the jungle (lib/art/jungle-temple.ts): seven levels of old stone climbing from
- * the red lake to the clock temple, a river of liquid gold falling down the middle of them, streams
+ * the red lake to the clock temple, a blue-green river falling down the middle of them, streams
  * down both sides, bridges over every fall, and a pair of lesser temples on each level.
  */
 
@@ -21,8 +21,8 @@ import {
 } from '@/lib/art/jungle-temple';
 import { meeting, worldTime } from '@/lib/art/super-clock';
 import { Forge, type Paint } from './copper';
-import { BASIN, goldRivers } from './jungle-gold';
 import { type Vine, vines } from './jungle-plants';
+import { BASIN, templeRivers } from './jungle-river';
 import { carved, eye, type Mover, moving, STAND, stoneRing, type Yard } from './jungle-stone';
 
 const TAU = Math.PI * 2;
@@ -440,7 +440,7 @@ export function greatTemple(y: Yard): GreatTemple {
   });
   for (const c of CROSSINGS) (c.great ? viaduct : hump)(y, c);
   const group = new THREE.Group();
-  group.add(...goldRivers());
+  group.add(...templeRivers());
   const movers: Mover[] = [];
   for (const t of SIDE_TEMPLES) {
     const mine: Mover[] = [];
