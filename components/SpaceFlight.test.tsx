@@ -542,6 +542,9 @@ describe('the launch menu, parts and the supernova', () => {
     expect(screen.getByRole('link', { name: 'LIGHT BLADE FIGHT' }).getAttribute('href')).toBe(
       '/geometry-field/blade',
     );
+    expect(screen.getByRole('link', { name: 'RIDE THE LIZARD' }).getAttribute('href')).toBe(
+      '/geometry-field/ride',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'LAUNCH' }));
     expect(screen.queryByTestId('launch-menu')).toBeNull();
     expect(made[0].show).toHaveBeenLastCalledWith(null);

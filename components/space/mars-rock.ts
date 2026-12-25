@@ -65,6 +65,8 @@ export const MOSS_GLSL = `
     vec3 m = a.x < b.x ? a : b;
     // Two that meet grow into one.
     float join = max(0.35 - abs(a.x - b.x), 0.0) / 0.35;
+    // Only inside both: at the end of one's cube the other must be left as it was, or it is cut straight.
+    join *= 1.0 - smoothstep(0.85, 1.0, max(a.x, b.x));
     m.x -= join * join * 0.12;
     // It thins out toward ground it does not like by drawing its edge in, never by breaking up.
     m.x += 0.9 * (1.0 - clamp(want, 0.0, 1.0));
@@ -89,6 +91,17 @@ export const MOSS_GLSL = `
     col = mix(col, vec3(0.95, 0.66, 0.36), smoothstep(3.6, 0.8, edge + 1.5 * (crumb - 0.5)) * 0.75 * clear);
     on *= mix(0.7, 1.0, smoothstep(1800.0, 300.0, far));
     lift = on * (0.35 + 0.65 * fold) * (0.75 + 0.5 * crumb) * smoothstep(0.0, 4.0, edge);
+    // Underfoot (a rider comes this near, a ship never does): knots and crumbs with sand between.
+    if (far < 90.0) {
+      float close = smoothstep(90.0, 25.0, far);
+      float knot = mNoise(at * 3.1) * 0.6 + mNoise(at * 7.3 + 3.0) * 0.4;
+      float grit = mix(0.5, mNoise(at * 19.0), smoothstep(40.0, 12.0, far));
+      float body = clamp((knot - 0.5) * 2.4 + 0.5 + 0.5 * (grit - 0.5), 0.0, 1.0);
+      col *= mix(1.0, 0.45 + 1.0 * body, close);
+      col = mix(col, vec3(0.72, 0.36, 0.15), 0.45 * close * smoothstep(0.72, 1.0, body));
+      on *= mix(1.0, smoothstep(0.12, 0.4, body + 0.25 * (fold - 0.3)), close * 0.85);
+      lift = mix(lift, on * body, close * 0.7);
+    }
     return vec4(col, on);
   }`;
 
@@ -138,6 +151,17 @@ export function marsRock(color = 0x8f5636): THREE.MeshStandardMaterial {
       // Weathered stone round the moss is greyer, so the orange stands out against it.
       float grown = mossLand(vAirP.xz) * (1.0 - ore) * (1.0 - gyp);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.135, 0.10) * (0.5 + mid), 0.5 * grown);
+      // Underfoot (a rider climbs it, a ship never comes this near): fine beds, grit and thin cracks.
+      float stone = 0.0;
+      if (far < 90.0) {
+        float here = smoothstep(90.0, 30.0, far);
+        vec3 bent = vAirP + 0.5 * mNoise(vAirP * 0.7);
+        float leaf = mNoise(bent * vec3(0.25, 1.9, 0.25)) * 0.6 + mNoise(bent * vec3(0.6, 4.6, 0.6) + 5.0) * 0.4 * smoothstep(70.0, 25.0, far);
+        float grit = mix(0.5, mNoise(vAirP * 5.0) * 0.6 + mNoise(vAirP * 13.0 + 2.0) * 0.4, smoothstep(35.0, 10.0, far));
+        float crack = smoothstep(0.03, 0.0, abs(mNoise(bent * 0.3 + 20.0) - 0.5));
+        stone = here * ((leaf - 0.5) * 0.8 + (grit - 0.5) * 0.4 - 0.12 * crack);
+        diffuseColor.rgb *= clamp(1.0 + stone, 0.4, 1.5);
+      }
       // Sand: deep at the foot, and wherever it can lie.
       float ragged = airNoise(vAirP.xz * 0.035) * 0.6 + airNoise(vAirP.xz * 0.16 + 5.0) * 0.4;
       float bank = smoothstep(30.0, 2.0, over + 26.0 * (ragged - 0.45)) * smoothstep(0.25, 0.7, up.y);
@@ -147,14 +171,17 @@ export function marsRock(color = 0x8f5636): THREE.MeshStandardMaterial {
       #ifndef FLAT_SHADED
         normal = normalize(mix(normal, normalize(vNormal), dust));
       #endif
+      normal = bumped(normal, -vViewPosition, stone * 0.12 * (1.0 - dust) * smoothstep(45.0, 15.0, far));
       // Level sand is the desert running on: the same ripples, no shine and no rim.
       settled = dust;
       float flatly = dust * smoothstep(0.86, 0.98, up.y);
       normal = normalize(mix(normal, normalize((viewMatrix * vec4(marsDunes(vAirP.xz, 1.0), 0.0)).xyz), flatly));
       // Moss: never on basalt pillars (asked 2026-12-24); on open rock, thickest where the light is soft, thin on deep sand and blades.
       float lift; float rim;
-      vec4 grow = moss(vAirP, (1.0 - ore) * (1.0 - step(-0.9, vPlate.x) * step(vPlate.x, -0.1)) * (1.0 - 0.25 * dust) * (1.0 - 0.75 * gyp) * (1.0 - step(-1.0, vPlate.x) * step(0.01, vPlate.y)) * smoothstep(0.02, 0.2, vBake.x), far, 0.0, lift, rim);
-      diffuseColor.rgb = mix(diffuseColor.rgb, grow.rgb, grow.a);
+      // On the sand at its foot it is the desert's own moss, so no patch stops where the bank begins.
+      float foot = flatly * smoothstep(9.0, 2.0, over) * step(-1.0, vPlate.x);
+      vec4 grow = moss(vAirP, (1.0 - ore) * (1.0 - step(-0.9, vPlate.x) * step(vPlate.x, -0.1)) * (1.0 - step(-1.0, vPlate.x) * step(0.01, vPlate.y)) * mix((1.0 - 0.25 * dust) * (1.0 - 0.75 * gyp) * smoothstep(0.02, 0.2, vBake.x), 1.0, foot), far, foot, lift, rim);
+      diffuseColor.rgb = mix(diffuseColor.rgb, grow.rgb * mix(1.0, 0.72 + 0.5 * lift, foot), grow.a);
       normal = bumped(normal, -vViewPosition, lift * 1.5 * smoothstep(500.0, 100.0, far));
       // The rims keep a little light of their own when the sun is off them.
       totalEmissiveRadiance += grow.rgb * grow.a * (0.05 + 0.16 * rim);`,
