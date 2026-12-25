@@ -25,8 +25,12 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
       return crabCue({ type: 'pop', pos: e.pos, kind: 'scuttler', id: 0 }, ear);
     case 'swipe':
       return own(e.hit ? 'hitYou' : 'sonic', e.hit ? 0.45 : 0.1, e.hit ? 1.5 : 2.6);
+    case 'wings':
+      return own('sonic', 0.5, 0.8);
     case 'flip':
       return own('sonic', 0.35, 2.1);
+    case 'over':
+      return own('boom', 0.8, 0.6);
     case 'stand':
       return own('bump', 0.3, 0.8);
     case 'mount':

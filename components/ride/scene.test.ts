@@ -45,6 +45,21 @@ const run = (secs: number, pad = {}) => {
 };
 
 describe('the lizard ride, drawn', () => {
+  it('draws the game: a mound, its termites and the crabs, to the end and again', () => {
+    s.ride.game = true;
+    run(14, { x: 0.2, y: 0.1 });
+    const kinds = new Set(s.ride.crabs.map((c) => c.kind));
+    expect(kinds.has('nest') && kinds.has('mason')).toBe(true);
+    expect(statuses.some((x) => x.say === 'Wave 1')).toBe(true);
+    s.ride.life = 1;
+    run(12);
+    expect(statuses.at(-1)).toMatchObject({ over: true, life: 0, wave: 1 });
+    s.again();
+    expect(statuses.at(-1)).toMatchObject({ over: false, life: 100, wave: 0, crabs: 0 });
+    s.ride.game = false;
+    run(0.1);
+  });
+
   it('sits you on the lizard and follows it from behind', () => {
     run(0.3);
     expect(statuses.at(-1)).toMatchObject({ riding: true, action: 'off', gun: 'ray', crabs: 0 });
@@ -118,9 +133,6 @@ describe('the lizard ride, drawn', () => {
     run(3);
     expect(events.some((e) => e.type === 'burn')).toBe(true);
 
-    s.leap();
-    run(0.2);
-    expect(statuses.at(-1)?.flip).toBe(true);
     expect(s.kickflip()).toBe(true);
     run(0.34);
     // Its feet are up and you are over it, still upright.
@@ -136,6 +148,23 @@ describe('the lizard ride, drawn', () => {
     expect(s.ride.lizard.air).toBe(false);
     expect(up.set(0, 1, 0).applyQuaternion(s.lizard.group.quaternion).y).toBeGreaterThan(0.8);
     expect(s.ride.lizard.pos[0]).toBeCloseTo(pos[0], 0);
+  });
+
+  it('opens its wings in a superboost, and shuts them away when it is down', () => {
+    s.again();
+    const { fov } = s.camera;
+    const wings = s.lizard.group.getObjectByName('wings');
+    s.ride.wait = 60;
+    expect(wings?.visible).toBe(false);
+    expect(s.boost()).toBe(true);
+    run(2.5);
+    expect(statuses.at(-1)).toMatchObject({ glide: true, ready: false });
+    expect(wings?.visible).toBe(true);
+    expect(s.camera.fov).toBeGreaterThan(fov + 4);
+    run(12);
+    expect(statuses.at(-1)).toMatchObject({ glide: false, ready: true });
+    expect(wings?.visible).toBe(false);
+    expect(s.camera.fov).toBeCloseTo(fov, 0);
   });
 
   it('changes gun, and lets you off, off to walk, and on again', () => {

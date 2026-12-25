@@ -3,18 +3,26 @@ import {
   act,
   actionOf,
   BACK_UP,
+  BITE,
+  boost,
+  broodOf,
   CLAW,
   crabsLeft,
   DEEP,
   FIRST_WAIT,
   FLIP,
+  FOES,
   FOLLOW,
   findTarget,
+  GLIDE,
+  gameWave,
   gather,
   kickflip,
   type Land,
+  LIFE,
   LOST,
   leap,
+  MEND,
   mouthOf,
   muzzleOf,
   NEXT_WAIT,
@@ -403,22 +411,210 @@ describe('up on its back legs, with claws and fire', () => {
     expect(r.balls).toEqual([]);
   });
 
-  it('kickflips once a leap, only in the air, and comes round before it lands', () => {
+  it('kickflips from the ground or in the air, once a leap, and is round before it lands', () => {
     const r = start();
+    expect(kickflip(r)).toBe(true);
+    expect(r.lizard.air).toBe(true);
     expect(kickflip(r)).toBe(false);
+    run(r, FLIP.time + 0.03);
+    expect(r.lizard.flip).toBeNull();
+    expect(r.lizard.air).toBe(true);
+    run(r, 2);
     leap(r);
     // Late, on its way down.
     run(r, 0.95);
     expect(kickflip(r)).toBe(true);
-    expect(kickflip(r)).toBe(false);
     run(r, FLIP.time / 2);
     expect(r.lizard.flip).toBeCloseTo(0.5, 1);
     run(r, FLIP.time / 2 + 0.03);
     expect(r.lizard.flip).toBeNull();
     expect(r.lizard.air).toBe(true);
-    expect(kickflip(r)).toBe(false);
+    act(r, FLAT);
     run(r, 1);
+    act(r, FLAT);
+    expect(kickflip(r)).toBe(false);
+  });
+
+  it('superboosts: springs, glides ahead over the dunes, lands, runs on a bit, and can go again', () => {
+    const r = start();
+    standUp(r);
+    run(r, 1);
+    expect(boost(r)).toBe(true);
+    expect(r.lizard.air).toBe(true);
+    expect(r.lizard.up).toBe(false);
+    expect(boost(r)).toBe(false);
+    run(r, 3);
+    expect(r.lizard.speed).toBeCloseTo(GLIDE.speed);
+    expect(r.lizard.y).toBeGreaterThan(GLIDE.high - 2);
+    expect(r.lizard.y).toBeLessThan(GLIDE.high + 3);
+    run(r, GLIDE.time - 3);
+    for (let t = 0; t < 3 && r.lizard.air; t += 0.05) run(r, 0.05);
+    expect(r.lizard.air).toBe(false);
+    expect(r.lizard.glide).toBeNull();
+    // It runs on by itself, and is not ready yet.
+    expect(boost(r)).toBe(false);
+    run(r, GLIDE.rest);
+    expect(r.lizard.speed).toBeGreaterThan(RUN - 1);
+    expect(boost(r)).toBe(true);
+  });
+
+  it('steers in a glide, comes down early when pulled back, and opens its wings in a leap', () => {
+    const r = start();
     leap(r);
-    expect(kickflip(r)).toBe(true);
+    run(r, 0.4);
+    expect(boost(r)).toBe(true);
+    const { yaw } = r.lizard;
+    run(r, 1, go({ x: 1 }));
+    expect(Math.abs(r.lizard.yaw - yaw)).toBeGreaterThan(0.4);
+    run(r, 2.5, go({ y: -1 }));
+    expect(r.lizard.air).toBe(false);
+    expect(r.lizard.rest).toBe(0);
+    run(r, 6);
+    act(r, FLAT);
+    expect(boost(r)).toBe(false);
+  });
+
+  it('swerves round a tall rock by itself, without losing its speed', () => {
+    const rock: Land = {
+      floor: () => 0,
+      hold: ([x, z], r) => {
+        const d = Math.hypot(x - 2, z - 120);
+        return d < 20 + r
+          ? [2 + ((x - 2) / d) * (20 + r), 120 + ((z - 120) / d) * (20 + r)]
+          : [x, z];
+      },
+    };
+    const r = newRide(rock, [0, 0], 0, () => 0.5);
+    r.wait = 99;
+    boost(r);
+    for (let t = 0; t < 4; t += 1 / 60) {
+      stepRide(r, rock, STILL, 1 / 60);
+      if (t > 2) expect(r.lizard.speed).toBeGreaterThan(GLIDE.speed - 6);
+    }
+    expect(r.lizard.pos[1]).toBeGreaterThan(130);
+  });
+
+  it('glides over a dune as high as itself without touching it', () => {
+    const hill = {
+      ...FLAT,
+      floor: (_x: number, z: number) => 8 * Math.exp(-(((z - 110) / 25) ** 2)),
+    };
+    const r = newRide(hill, [0, 0], 0, () => 0.5);
+    r.wait = 99;
+    boost(r);
+    let least = 99;
+    for (let t = 0; t < 4; t += 1 / 60) {
+      stepRide(r, hill, STILL, 1 / 60);
+      if (t > 0.5) least = Math.min(least, r.lizard.y - hill.floor(...r.lizard.pos));
+    }
+    expect(r.lizard.pos[1]).toBeGreaterThan(150);
+    expect(least).toBeGreaterThan(3);
+  });
+});
+
+describe('the Lizard Rider game', () => {
+  const game = () => newRide(FLAT, [0, 0], 0, () => 0.5, true);
+  /** Into the first wave, with only its mound, up out of the sand. */
+  const atNest = () => {
+    const r = game();
+    run(r, FIRST_WAIT + 0.1);
+    r.queue = [];
+    run(r, 2);
+    const nest = r.crabs[0];
+    return { r, nest };
+  };
+
+  it('sends crabs and termites from the first wave, and more and more of them', () => {
+    expect(gameWave(1)).toEqual(expect.arrayContaining(['nest', 'scuttler']));
+    expect(gameWave(4).filter((k) => k === 'nest')).toHaveLength(2);
+    expect(broodOf(1)).not.toContain('warden');
+    expect(broodOf(4).length).toBeGreaterThan(broodOf(1).length);
+    const r = game();
+    run(r, FIRST_WAIT + 0.1);
+    expect(crabsLeft(r)).toBe(gameWave(1).length + broodOf(1).length);
+    // The quiet ride has none of them.
+    const calm = start();
+    run(calm, FIRST_WAIT + 0.1);
+    expect(calm.queue.concat(calm.crabs.map((c) => c.kind))).not.toContain('nest');
+  });
+
+  it('a mound breaks out of the sand, and lets its termites out until it is broken', () => {
+    const { r, nest } = atNest();
+    expect(nest).toMatchObject({ kind: 'nest', state: 'run', y: 0 });
+    run(r, 1.4);
+    expect(r.crabs.some((c) => c.kind === 'mason')).toBe(true);
+    const inside = nest.brood?.length ?? 0;
+    expect(inside).toBeLessThan(broodOf(1).length);
+    expect(inside).toBeGreaterThan(0);
+    nest.hp = 1;
+    r.crabs = [nest];
+    r.cool = 0;
+    run(r, 3, go({ fire: true }));
+    // Those still inside go with it.
+    expect(r.crabs).toEqual([]);
+    expect(crabsLeft(r)).toBe(0);
+  });
+
+  it('you go round a mound, and one left behind comes up again ahead', () => {
+    const { r, nest } = atNest();
+    nest.brood = [];
+    r.lizard.pos = [nest.pos[0], nest.pos[1] - 12];
+    r.lizard.yaw = 0;
+    run(r, 2, go({ y: 1 }));
+    const off = Math.hypot(r.lizard.pos[0] - nest.pos[0], r.lizard.pos[1] - nest.pos[1]);
+    expect(off).toBeGreaterThanOrEqual(FOES.nest.r + 2 - 0.01);
+    nest.hp = 20;
+    r.lizard.pos = [0, -500];
+    run(r, 0.1);
+    expect(Math.hypot(nest.pos[0], nest.pos[1] + 500)).toBeLessThan(LOST);
+    expect(nest.hp).toBe(20);
+  });
+
+  it('a mason springs through the air and bites, which costs life', () => {
+    const r = game();
+    r.wait = 60;
+    r.crabs = [
+      {
+        id: 1,
+        kind: 'mason',
+        pos: [0, 12],
+        y: 0,
+        hp: 4,
+        yaw: Math.PI,
+        state: 'run',
+        since: 0,
+        side: 1,
+        turnAt: 0,
+        push: [0, 0],
+        hurt: 0,
+      },
+    ];
+    run(r, 0.6);
+    expect(r.crabs[0].state).toBe('leap');
+    expect(r.crabs[0].y).toBeGreaterThan(1);
+    const bites = run(r, 0.5).filter((e) => e.type === 'nip');
+    expect(bites).toHaveLength(1);
+    expect(r.life).toBe(LIFE - BITE.mason);
+  });
+
+  it('mends a little after a wave', () => {
+    const r = game();
+    r.life = 40;
+    r.wait = -1;
+    run(r, 0.1);
+    expect(r.life).toBe(40 + MEND);
+  });
+
+  it('ends when the life is gone: the lizard lies still and nothing more comes', () => {
+    const r = game();
+    r.life = 1;
+    const out = run(r, 40);
+    expect(out.filter((e) => e.type === 'over')).toEqual([{ type: 'over', wave: 1, beaten: 0 }]);
+    expect(r.over).toBe(true);
+    expect(gather(r) || standUp(r) || leap(r) || act(r, FLAT)).toBe(false);
+    const at = [...r.lizard.pos];
+    const more = run(r, 5, go({ y: 1, fire: true }));
+    expect(r.lizard.pos).toEqual(at);
+    expect(more.some((e) => e.type === 'nip' || e.type === 'shot')).toBe(false);
   });
 });

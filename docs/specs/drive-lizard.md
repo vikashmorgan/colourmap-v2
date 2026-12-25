@@ -1,6 +1,6 @@
 # Drive: the lizard ride
 
-Route: `/geometry-field/ride`. Rules: `lib/art/lizard-ride.ts`. Body and gait: `lib/art/lizard.ts`.
+Routes: `/geometry-field/ride`, `/lizard-rider` (the game). Rules: `lib/art/lizard-ride.ts`. Body and gait: `lib/art/lizard.ts`.
 Place: `lib/art/lizard-land.ts`, `lib/art/lizard-rocks.ts`. View: `components/ride/`,
 `components/LizardRide.tsx`.
 
@@ -12,7 +12,9 @@ each side … work on the movements and the gestures so he can jump and stuff, m
 shapes and stuff", and "2 eyes per side one smaller. In front. Camera eyes … Better body and leg
 gesture no black claws … Show head options mechanic feel". Then "Lizard is perfect. Make him spit
 fire and ability to walk on 2 back legs and keep with 2 front legs attacking while he spits
-fireballs", and "also ability to do a kick flip with the lizard".
+fireballs", "also ability to do a kick flip with the lizard", and "a second boost that goes faster to
+travel anda button for the kickflip", then "superboost he gets wings and starts [gliding] ahead, he then lands
+after a jump, runs a bit and you can start again".
 
 ## What it is
 
@@ -45,14 +47,42 @@ same Mars: the fallen copper ring and the orange moon ahead, the dome city and t
 - **It spits fire** while Fire is held, along with your gun: a fireball every 1.6 s on four feet,
   every 0.7 s stood up. Its head turns to the crab the gun is on, as far as its neck goes (75
   degrees). A ball bursts on the first thing it meets and burns every crab within about 4 m.
-- **Kickflip.** Pressed again in the air, Leap (the button says Flip) rolls the lizard once right
-  round under you like a skateboard, while you hang over the saddle. Once a leap; it always comes
-  round before it lands. It is for show: nothing is won by it.
+- **Kickflip**, on a button of its own, springs the lizard up and rolls it once right round under you
+  like a skateboard, while you hang over the saddle. It works in the middle of a leap too, once a
+  leap, and always comes round before it lands. It is for show: nothing is won by it.
+- **Superboost**, to travel: it springs, its wings open and beat down once, and it glides ahead about
+  9 m over the dunes at 60 m/s, where a run is 26. After 4.5 s it comes down, runs on by itself for
+  2 s, and can go again. You steer all the way, and it banks into the turn; round a tall rock ahead it
+  swerves by itself; pulling back brings it
+  down early. In a leap the wings open where it is. Gun and fire work in the air, and nothing on the
+  sand can bite you there.
+- **Its wings** are a bat's in worn copper: an arm of two bones, a clawed wrist, four long fingers and
+  a thin skin of beaten copper the sun shines through, 21 m from tip to tip. Shut, they are inside
+  its shell and nothing of them shows.
 - **Get off** shows when it goes slowly, **Climb on** when you stand beside it. On foot you walk and
   shoot; walk away and it follows you, then waits at your side.
 - **Crabs** dig themselves out of the sand ahead of you in waves, with a quiet stretch after each. At
   speed the lizard runs over the small ones. A snap only costs you speed, or shoves you back on foot.
   There is no life to lose and no score.
+
+## Lizard Rider, the game
+
+Asked 2026-12-25: "Can I open lizard rider as its own entry point against the crabs and the
+termites". `/lizard-rider`, the fourth picture on `/fights`, needs no login, and Leave goes back
+there. The same lizard, moves and dunes as the ride, with these on top:
+
+- **Termites** come with the crabs from the first wave: the aliens of the Mound Hunt
+  (`drive-mounds.md`), half as big again. A small mound breaks out of the sand ahead of you, and they
+  pour out of it one by one. Break the mound and those still inside are gone with it. From the
+  fourth wave there are two mounds. You go round a mound, not through it; one left far behind comes
+  up again ahead of you, as broken as it was.
+- The small termite **springs** at you from up to 14 m, about 3 m high. The big one is slow and tough.
+- **The lizard has life**, a bar at the top left: a small bite costs 6 of 100, a big one 14, at most
+  one every 0.6 s. A wave beaten gives 25 back.
+- Every wave has more of them, quicker and tougher. When the life is gone the lizard lies down, and
+  you see your wave and how many you beat, with Ride again. Nothing is saved.
+
+The quiet ride at `/geometry-field/ride` keeps its crabs only, with no life to lose.
 
 ## The ground
 
@@ -70,10 +100,13 @@ same Mars: the fallen copper ring and the orange moon ahead, the dome city and t
 | --- | --- | --- |
 | Steer, speed | left thumb stick | WASD or arrows |
 | Fire: gun, fireballs, claws | hold Fire | hold space |
-| Leap | hold and let go Leap | J or Shift, the same |
-| Kickflip | Flip (Leap's button) in the air | J or Shift in the air |
-| Up on two legs, down on fours | Stand up, Down on all fours | R |
+| Leap | hold and let go Leap | J, the same |
+| Kickflip | Kickflip | K |
+| Superboost | Superboost | Shift |
+| Up on two legs, down on fours | Stand up, All fours | R |
 | Change gun | the gun's name | G |
 | Get off, climb on | the button when it shows | E or Enter |
+
+On a computer these keys are written at the bottom left; on a touch screen the thumb stick shows there.
 
 Ways in: RIDE THE LIZARD in the space menu, and Lizard Ride in the Grid under Play. "Space" leaves.

@@ -52,6 +52,9 @@ export interface Gait {
   claw?: { side: 1 | -1; k: number } | null;
   /** Where its head looks, as it aims its fire: to its left, and down (radians). */
   gaze?: [number, number];
+  /** How far its wings are open, 0 to 1, and their beat: up above 0, down below it. */
+  wings?: number;
+  beat?: number;
 }
 
 /** What it does with itself when it stands about. */
@@ -84,7 +87,7 @@ export function idleAt(still: number): Idle {
 export const REST: Gait = { phase: 0, pace: 0, bend: 0, air: 0, t: 0 };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 export const smooth = (a: number, b: number, v: number) => {
   const k = clamp((v - a) / (b - a), 0, 1);
   return k * k * (3 - 2 * k);

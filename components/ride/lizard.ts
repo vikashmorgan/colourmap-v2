@@ -26,6 +26,7 @@ import {
 import { DARK, forge, horn, lathe, loft, moved, type Piece, RIM, TAU, V } from './forge';
 import { buildHead } from './lizard-head';
 import { lizardSkin, warmLight } from './skin';
+import { buildWings } from './wings';
 
 /* ── Pieces ────────────────────────────────────────────────── */
 
@@ -419,6 +420,8 @@ export const SHELLS: { s: number; l: number }[] = (() => {
 /** The shells that carry a round window on each side. */
 const WINDOWS = [1.05, 1.6, 2.15, 2.7];
 const CORD = 12;
+/** Where on its spine the wings are hung. */
+const WINGS = 0.55;
 /** How far the saddle tips forward again under you when it stands up. */
 const LEVEL = 0.62;
 
@@ -518,6 +521,8 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
     g.traverse((o) => {
       if (o instanceof THREE.Mesh) o.castShadow = true;
     });
+  const wings = buildWings(skin, env);
+  group.add(wings.group);
   const cords = many(
     forge([{ geo: new THREE.CylinderGeometry(0.022, 0.022, 1, 7), colour: '#4a2c1c' }], 9),
     skin,
@@ -725,6 +730,11 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
     seat.position.copy(at).addScaledVector(up, girth(PLAN.seat)[1] + 0.12);
     // Stood up, the saddle swivels under you, so that you still sit on it.
     seat.quaternion.copy(q.multiply(b0.setFromAxisAngle(X, LEVEL * (g.stand ?? 0))));
+    // Its wings hang on its shoulders, just ahead of you.
+    frame(WINGS, g);
+    wings.group.position.copy(at);
+    wings.group.quaternion.copy(q);
+    wings.update(g.wings ?? 0, g.beat ?? 0, g.t);
     // The reins: from the bits, slack, to the grip.
     face.group.updateMatrix();
     seat.updateMatrix();
@@ -780,6 +790,7 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
         if (o instanceof THREE.InstancedMesh) o.dispose();
       });
       face.dispose();
+      wings.dispose();
       for (const x of [skin, eyes, seam, line]) x.dispose();
     },
   };

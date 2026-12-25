@@ -7,8 +7,13 @@ import { FIGHTS } from './fights';
 const root = join(__dirname, '../..');
 
 describe('the fights', () => {
-  it('are space combat, the arena sword fights and the mound hunt', () => {
-    expect(FIGHTS.map((f) => f.name)).toEqual(['Space Combat', 'Arena Sword Fights', 'Mound Hunt']);
+  it('are space combat, sword fights, the mound hunt and the lizard rider', () => {
+    expect(FIGHTS.map((f) => f.name)).toEqual([
+      'Space Combat',
+      'Arena Sword Fights',
+      'Mound Hunt',
+      'Lizard Rider',
+    ]);
   });
 
   it.each(FIGHTS)('$name has its own page and picture', (f) => {

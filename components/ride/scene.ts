@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { buildRebel, type RebelView } from '@/components/mothership/rebels';
-import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
+import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
@@ -16,8 +16,11 @@ import { START } from '@/lib/art/lizard-land';
 import {
   act,
   actionOf,
+  boost,
   CLAW,
   crabsLeft,
+  FOES,
+  type FoeKind,
   gather,
   kickflip,
   leap,
@@ -36,7 +39,7 @@ import {
   youAt,
 } from '@/lib/art/lizard-ride';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { CRABS, type CrabKind, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
+import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
 import {
   budgetFrame,
   type FrameBudget,
@@ -48,6 +51,7 @@ import {
 import type { Ear } from '@/lib/art/space-sound';
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
+import { buildNest, buildTermite, type FoeView } from './termite';
 import { type RideWorld, rideWorld } from './world';
 
 export interface RideStatus {
@@ -57,8 +61,14 @@ export interface RideStatus {
   gun: GunId;
   /** On its back legs. */
   up: boolean;
-  /** It is in the air and has its kickflip left. */
-  flip: boolean;
+  /** In a superboost, and ready for one. */
+  glide: boolean;
+  ready: boolean;
+  /** In the game: the lizard's life left, 0 to 100, the wave, what you have beaten, and the end. */
+  life: number;
+  wave: number;
+  beaten: number;
+  over: boolean;
   /** Crabs still to shoot in this wave. */
   crabs: number;
   /** A line to say, or null. */
@@ -84,6 +94,10 @@ const near = (a: number, k: number, dt: number) => a * Math.exp(-k * dt);
 const ease = (k: number) => k * k * (3 - 2 * k);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** The wings' beat, `s` seconds after they opened: up, hard down, up again, then held in the wind. */
+export const beatAt = (s: number, t: number) =>
+  0.95 * Math.sin(s * 5.6) * Math.exp(-0.9 * s) + 0.06 * Math.sin(t * 1.7);
+
 export class RideScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -100,11 +114,14 @@ export class RideScene {
   private fx: RayFx;
   private dust: Dust;
   private fire: FireBreath;
+  /** How far its wings are open, and seconds since they began to. */
+  private wings = 0;
+  private beat = 9;
   /** Seconds since it last spat, and where its head points as it aims. */
   private spat = 9;
   private gaze: [number, number] = [0, 0];
-  private crabs = new Map<number, SpaceCrabView>();
-  private spare: SpaceCrabView[] = [];
+  private crabs = new Map<number, FoeView>();
+  private spare: FoeView[] = [];
   private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
   private env: THREE.Texture;
   private budget: FrameBudget;
@@ -113,6 +130,8 @@ export class RideScene {
   private raf = 0;
   private statusAt = -1;
   private height = 1;
+  /** The camera's angle at a run. */
+  private wide = 58;
   private sinceShot = 9;
   private spin = 0;
   private shake = 0;
@@ -132,7 +151,10 @@ export class RideScene {
   private camAt = new THREE.Vector3();
   private look = new THREE.Vector3();
 
-  constructor(canvas: HTMLCanvasElement, opts: { autoplay?: boolean; rand?: () => number } = {}) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: { autoplay?: boolean; rand?: () => number; game?: boolean } = {},
+  ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
       canvas,
@@ -164,7 +186,7 @@ export class RideScene {
 
     this.world = rideWorld();
     this.scene.add(this.world.group);
-    this.ride = newRide(this.world.land, START.at, START.yaw, opts.rand);
+    this.ride = newRide(this.world.land, START.at, START.yaw, opts.rand, opts.game);
     this.world.ground.around(...START.at, true);
 
     this.lizard = buildLizard(this.env);
@@ -180,12 +202,27 @@ export class RideScene {
     this.fire = new FireBreath(this.phone ? 260 : 520);
     this.scene.add(this.fx.group, this.dust.points, this.fire.group);
     // The first wave's crabs are made now, while the desert loads.
-    for (let i = 0; i < 3; i++) this.shelve(buildSpaceCrab('scuttler', this.env, i));
+    for (let i = 0; i < 3; i++) this.shelve(buildFoe('scuttler', this.env, i));
+    if (opts.game) {
+      for (let i = 0; i < 3; i++) this.shelve(buildFoe('mason', this.env, i));
+      this.shelve(buildFoe('nest', this.env, 0));
+    }
     this.sit();
     this.draw(0, []);
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
     if (opts.autoplay !== false) this.start();
+  }
+
+  /** The game again from the start, on the same dunes. */
+  again() {
+    const { rand, game } = this.ride;
+    Object.assign(this.ride, newRide(this.world.land, START.at, START.yaw, rand, game));
+    this.world.ground.around(...START.at, true);
+    this.rearing = 9;
+    this.sit();
+    this.snapCamera();
+    this.sendStatus(true);
   }
 
   /* ── What you press ───────────────────────────────────────── */
@@ -205,7 +242,14 @@ export class RideScene {
     return leap(this.ride);
   }
 
-  /** Leap pressed again in the air. */
+  /** Superboost: it springs, opens its wings and glides ahead. */
+  boost(): boolean {
+    const done = boost(this.ride);
+    this.sendStatus(true);
+    return done;
+  }
+
+  /** Springs if it stands, and rolls once round under you. */
   kickflip(): boolean {
     return kickflip(this.ride);
   }
@@ -242,7 +286,8 @@ export class RideScene {
     this.renderer.setSize(Math.max(1, w), Math.max(1, h), false);
     this.height = Math.max(1, h);
     this.camera.aspect = Math.max(1, w) / Math.max(1, h);
-    this.camera.fov = this.camera.aspect < 1 ? 72 : 58;
+    this.wide = this.camera.aspect < 1 ? 72 : 58;
+    this.camera.fov = this.wide;
     this.camera.updateProjectionMatrix();
   }
 
@@ -278,14 +323,16 @@ export class RideScene {
       const { yaw } = youAt(this.ride);
       this.onEvents(events, { pos: [pos[0], this.world.land.floor(...pos), pos[1]], yaw });
     }
-    const said = events.map((e) => SAY[e.type]).find(Boolean);
+    const said = events
+      .map((e) => (e.type === 'wave' && this.ride.game ? `Wave ${e.wave}` : SAY[e.type]))
+      .find(Boolean);
     this.sendStatus(!!said, said);
   }
 
   private draw(dt: number, events: RideEvent[]) {
     this.drawLizard(dt, events);
     this.drawYou(dt, events);
-    this.drawCrabs();
+    this.drawCrabs(dt);
     this.drawEvents(dt, events);
     // The shadow's square follows the lizard, in whole steps, so its edge never crawls.
     const { pos, y } = this.ride.lizard;
@@ -312,7 +359,7 @@ export class RideScene {
       .multiply(
         new THREE.Quaternion().setFromAxisAngle(
           new THREE.Vector3(0, 0, 1),
-          -l.turn * 0.16 * Math.min(1, l.speed / RUN),
+          -l.turn * (l.glide !== null ? 0.6 : 0.16) * Math.min(1, l.speed / RUN),
         ),
       );
     this.lean.slerp(want, dt > 0 ? 1 - Math.exp(-(l.air ? 6 : 11) * dt) : 1);
@@ -338,12 +385,17 @@ export class RideScene {
     const k = 1 - Math.exp(-6 * dt);
     this.bend += (bend - this.bend) * k;
     this.air += ((l.air ? 1 : 0) - this.air) * (1 - Math.exp(-9 * dt));
+    // The wings open as it springs, beat down once hard, and shut again as it lands.
+    const spread = l.glide !== null ? 1 : 0;
+    this.wings += Math.max(-dt * 2.2, Math.min(dt * 3.2, spread - this.wings));
+    if (events.some((e) => e.type === 'wings')) this.beat = 0;
+    this.beat += dt;
     const slow = Math.abs(l.speed) < 5 && !l.air;
     this.rearing += dt;
     const calm = this.ride.crabs.every(
       (c) => Math.hypot(c.pos[0] - l.pos[0], c.pos[1] - l.pos[1]) > 25,
     );
-    this.still = slow && l.load === null && calm ? this.still + dt : 0;
+    this.still = slow && l.load === null && calm && !this.ride.over ? this.still + dt : 0;
     for (const e of events) {
       if (e.type === 'leap' || e.type === 'nip' || e.type === 'mount') this.jaw = 1;
       if (e.type === 'leap') this.dipV = -7;
@@ -353,7 +405,7 @@ export class RideScene {
     }
     const idle = idleAt(this.still);
     // Its body hangs in its legs as on a spring: down to gather, and down again as it lands.
-    const low = l.load === null ? idle.crouch : 0.55 + 0.45 * l.load;
+    const low = this.ride.over ? 1 : l.load === null ? idle.crouch : 0.55 + 0.45 * l.load;
     this.dipV += ((low - this.dip) * 170 - this.dipV * 17) * dt;
     this.dip = Math.max(-0.3, Math.min(1.1, this.dip + this.dipV * dt));
     const rear =
@@ -380,6 +432,8 @@ export class RideScene {
       stand: ease(l.stand),
       claw: l.claw && { side: l.claw.side, k: l.claw.t / CLAW.time },
       gaze: this.gaze,
+      wings: this.wings,
+      beat: beatAt(this.beat, this.t),
     };
     // How far the ground is over or under the lizard's own flat floor, right there.
     const under = (x: number, z: number) => {
@@ -411,7 +465,7 @@ export class RideScene {
       const way = Math.atan2(c.pos[0] - x, c.pos[1] - z) - r.lizard.yaw;
       yaw = Math.atan2(Math.sin(way), Math.cos(way));
       if (Math.abs(yaw) > 1.3) yaw = 0;
-      else down = Math.atan2(y - c.y - CRABS[c.kind].mid, Math.hypot(c.pos[0] - x, c.pos[1] - z));
+      else down = Math.atan2(y - c.y - FOES[c.kind].mid, Math.hypot(c.pos[0] - x, c.pos[1] - z));
     }
     const k = 1 - Math.exp(-10 * dt);
     this.gaze[0] += (yaw - this.gaze[0]) * k;
@@ -506,21 +560,21 @@ export class RideScene {
     return -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
   }
 
-  private shelve(v: SpaceCrabView) {
+  private shelve(v: FoeView) {
     v.group.visible = false;
     if (!v.group.parent) this.scene.add(v.group);
     this.spare.push(v);
   }
 
-  private takeCrab(kind: CrabKind, look: number): SpaceCrabView {
+  private takeCrab(kind: FoeKind, look: number): FoeView {
     const i = this.spare.findIndex((v) => v.kind === kind);
-    const v = i >= 0 ? this.spare.splice(i, 1)[0] : buildSpaceCrab(kind, this.env, look);
+    const v = i >= 0 ? this.spare.splice(i, 1)[0] : buildFoe(kind, this.env, look);
     if (!v.group.parent) this.scene.add(v.group);
     v.group.visible = true;
     return v;
   }
 
-  private drawCrabs() {
+  private drawCrabs(dt: number) {
     const { crabs } = this.ride;
     for (const [id, v] of this.crabs) {
       if (crabs.some((c) => c.id === id)) continue;
@@ -533,9 +587,7 @@ export class RideScene {
         v = this.takeCrab(c.kind, c.id);
         this.crabs.set(c.id, v);
       }
-      v.group.position.set(c.pos[0], c.y, c.pos[1]);
-      v.group.rotation.y = c.yaw;
-      v.update(this.t, c);
+      v.update(this.t, c, this.world.land.floor, dt);
     }
   }
 
@@ -564,7 +616,9 @@ export class RideScene {
         e.type !== 'mount' &&
         e.type !== 'dismount' &&
         e.type !== 'stand' &&
-        e.type !== 'flip'
+        e.type !== 'flip' &&
+        e.type !== 'wings' &&
+        e.type !== 'over'
       ) {
         this.fx.on(e, tip);
         if (e.type === 'nip') this.shake = e.kind === 'brute' ? 0.7 : 0.4;
@@ -597,11 +651,18 @@ export class RideScene {
     const { floor } = this.world.land;
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     const foot = r.riding ? r.lizard.y : floor(...pos);
+    // At a boost it falls further back, and sees wider.
     const pace = r.riding ? Math.max(0, r.lizard.speed) / RUN : 0;
     const tall = r.riding ? ease(r.lizard.stand) : 0;
+    const wide = r.riding ? this.wings : 0;
     // Behind and a little to the right, so the gun and the way ahead both show.
     const [back, up, right, eye] = r.riding
-      ? [10.5 + 2.5 * pace + 3 * tall, 5.4 + 1.6 * tall, 1.5 + 1.8 * tall, 3.4 + 0.6 * tall]
+      ? [
+          10.5 + 2.5 * pace + 3 * tall + 3 * wide,
+          5.4 + 1.6 * tall + 1.2 * wide,
+          1.5 + 1.8 * tall,
+          3.4 + 0.6 * tall,
+        ]
       : [7.5, 4.2, 0.6, 2.4];
     const at = new THREE.Vector3();
     // With a rock close behind it comes nearer first, then looks over it.
@@ -629,6 +690,12 @@ export class RideScene {
     this.camAt.lerp(w.at, 1 - Math.exp(-6 * dt));
     this.look.lerp(w.look, 1 - Math.exp(-10 * dt));
     this.camera.position.copy(this.camAt);
+    const fast = this.ride.riding ? Math.max(0, this.ride.lizard.speed / RUN - 1) : 0;
+    const fov = this.wide + 12 * Math.min(1, fast);
+    if (Math.abs(fov - this.camera.fov) > 0.05) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
     this.shake = near(this.shake, 7, dt);
     if (this.shake > 0.01) {
       this.camera.position.x += Math.sin(this.t * 71) * this.shake * 0.4;
@@ -643,8 +710,13 @@ export class RideScene {
       riding: r.riding,
       action: actionOf(r),
       gun: r.gun,
+      life: r.life,
+      wave: r.wave,
+      beaten: r.popped,
+      over: r.over,
       up: r.lizard.up,
-      flip: r.riding && r.lizard.air && !r.lizard.flipped,
+      glide: r.lizard.glide !== null,
+      ready: r.lizard.glide === null && r.lizard.rest === 0,
       crabs: r.wait >= 0 ? 0 : crabsLeft(r),
       say,
     };
@@ -674,6 +746,23 @@ export class RideScene {
     this.env.dispose();
     this.renderer.dispose();
   }
+}
+
+/** One of what comes at you: a crab, a termite, or a mound. */
+function buildFoe(kind: FoeKind, env: THREE.Texture | null, look: number): FoeView {
+  if (kind === 'nest') return buildNest();
+  if (kind === 'mason' || kind === 'warden') return buildTermite(kind, env, look);
+  const v = buildSpaceCrab(kind, env, look);
+  return {
+    group: v.group,
+    kind,
+    update(t, c) {
+      v.group.position.set(c.pos[0], c.y, c.pos[1]);
+      v.group.rotation.y = c.yaw;
+      v.update(t, { ...c, kind, state: c.state === 'leap' ? 'run' : c.state });
+    },
+    dispose: () => v.dispose(),
+  };
 }
 
 /** Puts you in the Mars air, with its gold rim, and gives you a shadow. */

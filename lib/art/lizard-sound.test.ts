@@ -25,6 +25,7 @@ describe('what the ride sounds like', () => {
     for (const e of [
       { type: 'spit', id: 1, from: [0, 0, 0] },
       { type: 'flip' },
+      { type: 'over', wave: 1, beaten: 0 },
       { type: 'stand', up: true },
     ] as RideEvent[])
       expect(cue(e)).not.toBeNull();

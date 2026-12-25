@@ -1,6 +1,6 @@
 # Drive: the fights
 
-Routes: `/fights`, `/space-combat`, `/sword-fights`, `/mound-hunt`. Code: `lib/art/fights.ts`,
+Routes: `/fights`, `/space-combat`, `/sword-fights`, `/mound-hunt`, `/lizard-rider`. Code: `lib/art/fights.ts`,
 `components/Fights.tsx`.
 
 ## Why
@@ -11,7 +11,8 @@ link inside it, so neither could be opened on its own.
 
 ## What it is
 
-- **`/fights`** is three pictures and nothing else: Space Combat, Arena Sword Fights and Mound Hunt.
+- **`/fights`** is four pictures and nothing else: Space Combat, Arena Sword Fights, Mound Hunt and
+  Lizard Rider.
   Stacked on an upright phone, side by side on a wide screen. One tap opens the fight. Names wear the game's lit
   lettering (`drive-design-language.md`).
 - **`/space-combat`** goes straight into the ship battle (`drive-space.md`) in the ship you chose
@@ -21,6 +22,8 @@ link inside it, so neither could be opened on its own.
   Leave goes back to `/fights`.
 - **`/mound-hunt`** goes straight to the foot of the aliens' mound (`drive-mounds.md`, asked 2026-12-25:
   "as another category"). Leave goes back to `/fights`.
+- **`/lizard-rider`** goes straight into the saddle, against crabs and termites (`drive-lizard.md`,
+  "Lizard Rider"). Leave goes back to `/fights`.
 - All of them are full screen, need no login, and never zoom from quick taps. The fights are also in
   the Grid, under Play.
 - The Space game, the mothership and their own ways into the fights are unchanged.
