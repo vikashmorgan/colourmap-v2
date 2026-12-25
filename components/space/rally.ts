@@ -19,9 +19,8 @@ import {
 import { RALLY_CRYSTALS } from '@/lib/art/space-rally-crystals';
 import { rallyFloor } from '@/lib/art/space-rally-land';
 import { type CrystalField, crystalField } from './crystal-land';
-import { inAir } from './mars-air';
 import { buildCar, type CarView } from './rally-cars';
-import { Dust, flagCloth, flagShape, LongShadow, Tracks } from './rally-fx';
+import { Dust, LongShadow, Tracks } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
 import { type WayView, wayView } from './rally-way';
 import { type WorksView, worksView } from './rally-works';
@@ -30,9 +29,6 @@ import { type WorksView, worksView } from './rally-works';
 export const DUST = { desk: 620, phone: 280 };
 /** Puffs of factory smoke in the air at most. */
 export const SMOKE = 56;
-
-/** Where your ship's flag is stepped: at its tail, to the left, leaning back. */
-const YOUR_FLAG = { x: 1.15, y: 0.75, z: -1.1, pole: 3.3, cloth: 2.7 };
 
 interface Burn {
   group: THREE.Group;
@@ -103,9 +99,6 @@ export class RallyView {
   private smoke = new Dust(SMOKE, 'smoke');
   private smokeOwed = 0;
   private dust: Dust;
-  /** Your flag, flown only in the race; the scene keeps it on your ship. */
-  readonly yourFlag = new THREE.Group();
-  private fast = { value: 0 };
   private racing = false;
   private parked = newRally();
 
@@ -147,37 +140,7 @@ export class RallyView {
       if (car) this.group.add(car.group);
       return { id, car, burns, heat: 0, tracks, shadow, owed: 0, wasAir: false };
     });
-    this.buildYourFlag();
     this.park();
-  }
-
-  /** The torn flag you race under (his pictures: a red flag on a pole at the car's tail). */
-  private buildYourFlag() {
-    const f = YOUR_FLAG;
-    const mast = new THREE.Group();
-    const iron = inAir(
-      new THREE.MeshStandardMaterial({ color: 0x4a382c, metalness: 0.7, roughness: 0.5 }),
-    );
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.045, f.pole, 7), iron);
-    pole.position.y = f.pole / 2;
-    mast.add(pole);
-    for (const k of [0.25, 0.55, 0.97]) {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.09, 8), iron);
-      ring.position.y = f.pole * k;
-      mast.add(ring);
-    }
-    const cloth = new THREE.Mesh(flagShape(), flagCloth(this.fast));
-    cloth.scale.set(f.cloth, f.cloth, f.cloth);
-    cloth.position.y = f.pole - f.cloth * 0.33;
-    // It streams back, and out to the side, so you see it from behind.
-    cloth.rotation.y = 0.62;
-    mast.add(cloth);
-    mast.position.set(f.x, f.y, f.z);
-    mast.rotation.set(-0.2, 0, -0.14);
-    this.yourFlag.add(mast);
-    this.yourFlag.visible = false;
-    this.yourFlag.userData.yourFlag = true;
-    this.group.add(this.yourFlag);
   }
 
   /** The cars wait on the grid for you. */
@@ -185,7 +148,6 @@ export class RallyView {
     this.racing = false;
     this.parked = newRally();
     this.dust.clear();
-    this.yourFlag.visible = false;
     for (const p of this.packs) {
       p.tracks.clear();
       p.tracks.mesh.visible = false;
@@ -221,18 +183,12 @@ export class RallyView {
         p.tracks.mesh.visible = true;
         p.shadow.mesh.visible = true;
       }
-      this.yourFlag.visible = true;
     }
     for (const p of this.packs) {
       const c = rally.racers.find((r) => r.id === p.id);
       if (!c) continue;
       this.place(p, c, dt);
-      if (!p.car) {
-        p.shadow.update(c.pos[0], c.pos[1], c.pos[2], c.yaw);
-        this.yourFlag.position.set(...c.pos);
-        this.yourFlag.rotation.set(-c.pitch, c.yaw, c.roll, 'YXZ');
-        this.fast.value = Math.min(1, c.speed / 130);
-      }
+      if (!p.car) p.shadow.update(c.pos[0], c.pos[1], c.pos[2], c.yaw);
       p.heat += ((c.flame ? 1 : 0) - p.heat) * Math.min(1, dt * 9);
       p.burns.forEach((b, i) => {
         b.set(p.heat, t + i);

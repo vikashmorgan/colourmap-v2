@@ -1,5 +1,5 @@
 /**
- * The way the Mars Rally runs, drawn (docs/specs/drive-space.md, "Round 39: the rally in the look of
+ * The way the Mars Rally runs, drawn (docs/specs/drive-space.md, "Round 41: the rally in the look of
  * Mars"): a picture of the track for the sand to paint itself by, a copper arch over every gate that
  * burns gold while it is the next, small lamps along both edges, and the wells and embers of the
  * magma beside it. Where it all stands is lib/art/space-rally-land.ts.

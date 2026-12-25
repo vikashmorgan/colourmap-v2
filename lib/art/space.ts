@@ -19,6 +19,7 @@ import {
   solidAhead,
 } from './mars-city';
 import { trainSolidsNear } from './mars-rail';
+import { leanTo, swingTo } from './ship-feel';
 import {
   type BoltLook,
   CHAIN_HOPS,
@@ -269,6 +270,11 @@ export type BattleEvent =
   | { type: 'shield'; pos: Vec3; broke: boolean }
   /** A pirate's electric bolt jammed your guns. */
   | { type: 'jammed' }
+  /** Aliens of the mounds leaping at you, on your hull, or all off it (lib/art/boarders.ts);
+   * `roll`: whether you still can. */
+  | { type: 'boarders'; what: 'leap' | 'on' | 'off'; count: number; roll: boolean }
+  /** One of them bit into a part of your ship. */
+  | { type: 'bite'; id: number; part: PartId }
   /** Your squadron took off (how many). */
   | { type: 'wing'; count: number }
   /** An explosion in the war round you: a flak burst, or a far one (lib/art/space-voice.ts). */
@@ -1079,6 +1085,8 @@ export function arriveAtGate(b: Battle, from?: Place) {
   you.pos = add(gate.pos, scale(faceOf(gate.yaw), WARP_OUT));
   you.yaw = gate.yaw;
   you.pitch = 0;
+  you.yawRate = 0;
+  you.pitchRate = 0;
   b.warpCool = WARP_COOL;
   formWing(b);
 }
@@ -1159,15 +1167,17 @@ export function flyByPad(
   travel = false,
 ) {
   // Seen from behind, +x is on the left: turning right lowers the yaw.
-  c.yaw = wrapAngle(c.yaw - pad.turn * TURN_RATE * dt);
-  c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + pad.climb * CLIMB_RATE * dt));
+  c.yawRate = swingTo(c.yawRate, -pad.turn * TURN_RATE, false, dt);
+  c.pitchRate = swingTo(c.pitchRate, pad.climb * CLIMB_RATE, false, dt);
+  c.yaw = wrapAngle(c.yaw + c.yawRate * dt);
+  c.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, c.pitch + c.pitchRate * dt));
   const want = travel
     ? TRAVEL
     : pace * (engineOut ? CRUISE * ENGINE_OUT : burst ? BURST_SPEED : pad.boost ? BOOST : CRUISE);
   // The drive pulls up to speed slowly and lets go fast, so you drop out ready to fight.
   const rate = travel ? 0.9 : c.speed > BOOST * 1.2 ? 2.5 : burst ? 4 : 2;
   c.speed += (want - c.speed) * Math.min(1, dt * rate);
-  c.roll += (pad.turn * 0.7 - c.roll) * Math.min(1, dt * 5);
+  c.roll = leanTo(c.roll, -c.yawRate / TURN_RATE, false, dt);
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
 }
 
@@ -2214,6 +2224,11 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'charged') return 'Shockwave ready: get in close';
   if (e.type === 'jammed') return 'Guns jammed!';
   if (e.type === 'wing') return 'Squadron launched';
+  if (e.type === 'boarders') {
+    if (e.what === 'off') return 'Hull clear';
+    if (e.what === 'leap') return 'Spiders leaping at you';
+    return e.roll ? 'On your hull: roll them off' : 'On your hull: boost and turn hard';
+  }
   if (e.type === 'evade') return EVADE_NOTES[e.move];
   if (e.type === 'part')
     return e.part === 'engine'

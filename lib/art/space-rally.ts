@@ -10,6 +10,7 @@
  */
 
 import { pushOut } from './mars-city';
+import { AIR_STEER, leanTo, swingTo } from './ship-feel';
 import {
   type BattleEvent,
   type Craft,
@@ -129,6 +130,8 @@ export interface Racer {
   heading: number;
   pitch: number;
   roll: number;
+  /** Your ship's turn rate now (right is +): it swings in and out as in the Drive game. */
+  swing: number;
   speed: number;
   vy: number;
   air: boolean;
@@ -206,6 +209,7 @@ export function newRally(): Rally {
       heading: c.yaw,
       pitch: 0,
       roll: 0,
+      swing: 0,
       speed: 0,
       vy: 0,
       air: false,
@@ -289,8 +293,16 @@ function drive(
   c.tank = c.flame
     ? Math.max(0, c.tank - dt / FLAME_BURNS)
     : Math.min(1, c.tank + dt / FLAME_FILLS);
-  // No grip in the air: the nose turns a little, the way you go does not.
-  c.yaw = wrapAngle(c.yaw - turn * t.turn * (c.air ? 0.35 : brake ? 1.35 : 1) * dt);
+  const you = c.id === 'you';
+  if (you) {
+    // The Drive game's feel: the turn swings in and out, and a jump bends with it.
+    const want = turn * t.turn * (c.air ? AIR_STEER : brake ? 1.35 : 1);
+    c.swing = swingTo(c.swing, want, c.air, dt);
+    c.yaw = wrapAngle(c.yaw - c.swing * dt);
+    if (c.air) c.heading = wrapAngle(c.heading - c.swing * AIR_STEER * dt);
+  }
+  // A car has no grip in the air: the nose turns a little, the way it goes does not.
+  else c.yaw = wrapAngle(c.yaw - turn * t.turn * (c.air ? 0.35 : brake ? 1.35 : 1) * dt);
   const slide = wrapAngle(c.yaw - c.heading);
   if (!c.air) c.heading = wrapAngle(c.heading + slide * Math.min(1, dt * (brake ? 1.9 : 3.4)));
   // The flame pushes harder than the engine pulls; a slide scrubs speed off.
@@ -367,8 +379,13 @@ function drive(
         ahead * 2,
       );
   c.pitch += (slope - c.pitch) * Math.min(1, dt * 7);
-  const lean = c.id === 'you' ? 0.5 : -0.09;
-  c.roll += (turn * lean - c.roll) * Math.min(1, dt * 6);
+  if (you) {
+    // In a jump it still leans with the stick; on the sand with the turn and the land's own slope.
+    const side = 4;
+    const [rx, rz] = [-Math.cos(c.yaw) * side, Math.sin(c.yaw) * side];
+    const tip = -Math.atan2(floorAt(x + rx, z + rz) - floorAt(x - rx, z - rz), side * 2);
+    c.roll = leanTo(c.roll, c.air ? turn : c.swing / t.turn, c.air, dt, tip);
+  } else c.roll += (turn * -0.09 - c.roll) * Math.min(1, dt * 6);
 
   // The finish has to be driven through; the others forgive a wide line.
   const wide = c.next === 0 ? GATES[0].half : GATE_WIDE;
@@ -450,6 +467,7 @@ function backOnTrack(r: Rally, c: Racer, why = 'Back on the track') {
   c.pos = [p.x, restAt(c.id, p.x, p.z), p.z];
   c.yaw = p.yaw;
   c.heading = p.yaw;
+  c.swing = 0;
   c.vy = 0;
   c.air = false;
   c.way = wayOf(c);

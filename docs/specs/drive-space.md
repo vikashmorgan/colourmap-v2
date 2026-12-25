@@ -252,8 +252,12 @@ device (`drive.space.design`).
 | Category | Variations (first is the default) | Shown |
 | --- | --- | --- |
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
-| Ship colour | Chrome and fifteen more shades (Round 24) | your ship on the turntable |
-| Ship finish | Clean, Worn | your ship on the turntable |
+| Ship colour | Five metals and fifteen shades (Rounds 24, 40) | your ship on the turntable |
+| Ship finish | Clean, Worn, Damaged | your ship on the turntable |
+| Ship hull | Black, Same metal, No hull | your ship on the turntable |
+| Ship reactors | Turbines, Open rings, Flat slits, Clusters, Four, One big | your ship on the turntable |
+| Neon colour | Fire, Gold, Amber, Red, Rose, Cream, Ice blue | your ship on the turntable |
+| Neon lines | Edges, Stripes, Flow, Chevrons, No neon | your ship on the turntable |
 | Ship windows | Black, Same metal | your ship on the turntable |
 | Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
 | Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
@@ -941,6 +945,12 @@ necessarily need to see what's inside … a bit geometric, triangles shape … t
 - Solid as before, the walls of windows too, and they throw a full shadow on the sand.
 - From far off each is drawn plainer.
 
+## Mars: the mounds (built 2026-12-25)
+
+Six termite mounds built by aliens stand at (1350, 3500), 210 m round, on level sand: `moundField()` in
+`components/mound/field.ts`. What happens in them is `drive-mounds.md`, and so are the aliens that
+leap onto your ship in flight.
+
 ## Mars: the desert town (built 2026-12-24)
 
 Asked 2026-12-24, of the lake and the dark box towers that stood behind it: "too saturated, out of
@@ -992,6 +1002,8 @@ all the ships around … you have to get close to them".
 
 ## Round 24: your ship's colour and wear (built 2026-12-24)
 
+(Round 40 made the shades balls to swipe and calls this Worn finish Damaged.)
+
 Asked 2026-12-24: "in the start when I choose my spaceship, like let's say for the rebels, then I can
 also choose like the tone of color that I want for the ship … a worn or not worn effect and the
 different like color shades, so I can choose my color."
@@ -1016,7 +1028,7 @@ weak."
 
 - **Windows**: no more mirror canopies. Every Rebel ship has glossy black windows; for yours you can
   choose **Black** or **Same metal** (they then take its colour and finish), next to Clean / Worn. The
-  Garage's own glass choice does not apply in space. The pirates' cockpits were dark already.
+  Garage's own glass choice does not apply in space. The third choice is **No hull** (Round 39). The pirates' cockpits were dark already.
 - **Damage shows**: every fighter on both sides weathers with the life it has lost: paint flakes to
   the metal, stains spread, burnt patches grow. Repair cleans it off again. It adds to your Worn finish.
 - The big ships do too: an escort by the guns and towers shot off it, the pirate mothership by its
@@ -1119,7 +1131,8 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
   camps. You see it from the fight above and can fly down over it. The sand and the rocks are solid
   to ships and bolts.
 - **Drive mode**: your own ship drops to the sand and drives. It floats just over the ground, slides
-  in the turns, flies off the dunes and skims the lake, with a torn red flag at its tail. The fight
+  in the turns, flies off the dunes and skims the lake (it had a torn red flag at its tail; taken off
+  2026-12-25: "No flag on my ship"). The fight
   waits, out of sight, until you leave.
 - **Three rivals**, each its own car: **Rust** (a teal muscle car, even at everything), **The Ox** (an
   armoured truck on six wheels: slowest flame, never minds water or a shove) and **Needle** (a low
@@ -1577,30 +1590,6 @@ like that … a higher, more intelligent clock. And also in space". The time is 
 - **Shadows and shafts of light** between the rings are exact: every ring is a slice of a ball.
 - **On a phone** there are fewer towers, trees and steps through the light.
 
-## Round 39: the rally in the look of Mars (built 2026-12-25)
-
-Asked 2026-12-25, with a picture of a race lost on empty sand behind a gate that was never found:
-"develop mars rally with mars game style". The race ground takes on what Mars has become since: cracked
-rock, magma, copper and a little gold, pale shores. This replaces what round 25 says of the gates.
-
-- **You can see the way.** The track is paler, packed sand with a rim of dark burnt rock on each side,
-  cracked into plates. Light glows in the cracks and runs ahead of you round the loop, on the one slow
-  beat of Mars. Small copper lamps stand along both rims and brighten as it passes them.
-- **Nine copper arches** stand over the track in place of the bare flag poles. The one you must take
-  next is lit in gold, the others are dim. The torn red flags fly from their feet.
-- **The start is golden**, and so is one dome along the way. All other domes stay copper.
-- **Magma beside the track**, in five places: dark crust drifting on fire, embers over it and four small
-  wells that throw. In one stretch it lies on both sides. Skim it and your flame fills in under two
-  seconds: the wide line that pays. It never hurts you.
-- **A gate forgives.** Pass one outside its feet, up to 260 m from its middle, and it counts, only
-  without the bit of flame it gives. Go on without it and you are put back before it: "You missed a
-  gate". The finish still has to be driven through.
-- **The lake** pales toward the water in three soft steps like the green lakes, and the rocks' mirror
-  image in it has a soft edge.
-- **Solid**: the feet of the arches and the wells. The lamps are not.
-- Code: where it lies `lib/art/space-rally-land.ts`, how it looks `components/space/rally-way.ts` and the
-  sand in `components/space/rally-land.ts`.
-
 ## The duel arenas (built 2026-12-24)
 
 Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
@@ -1634,3 +1623,80 @@ is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts
   either fighter can call it and either can get away.
 - **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.
 - **The blades are the brightest thing there.** The floors are dark and their shine is held down.
+
+## Round 39: your ship's back, no hull, and the Drive game's lean (built 2026-12-25)
+
+Asked 2026-12-25, from the Mars Rally on a phone: "No flag on my ship. And more tilt to the movements of
+ship like in the drive game same dynamics as drive game. Two vertical fins at back of ship same colour
+as ship. No hull should be an option in ship design at start and nothin behind the ractorz. So it leaves
+space for fire. If not clean make reactors longer than back of ship".
+
+- **No flag** on your ship in the rally. The flags at the gates stay.
+- **Two upright fins** at the back of every Rebel ship, in the ship's own colour and finish, standing
+  between the reactors. They replace the tail chosen in the Garage, in the space game only.
+- **Only fire behind the reactors**: their mouths open just past the ship's back, so no wing, fin or hull
+  lies under or behind the flames. The Saucer's two thrusters reach out past its rim and always glow.
+- **No hull**: a third choice beside Black and Same metal windows, now under the name Hull. The middle
+  body and cockpit come off, and the wing, the reactors and the fins fly on. The Cross keeps a thin blade
+  and the Saucer its disc.
+- **The Drive game's lean**: in the rally and in free flight the ship leans up to about 60 degrees into a
+  full turn (it was 29 and 40), with the same numbers as the hover ship on the Drive's Mars. A turn
+  swings in and out instead of starting at once; on the sand the ship also tips with the ground; in a
+  jump it leans further and its flight bends with the stick. The camera takes a third of the lean. A
+  wide ship rises a little as it leans low over the sand, so no wing cuts into it.
+- The race itself is unchanged: speeds, flame, rivals and track.
+- Code: `lib/art/ship-feel.ts`, `components/drive/ship-frames.ts` (`pairFins`), `components/space/fighters.ts`.
+
+## Round 40: the start menu, metal balls, reactors and neon (built 2026-12-25)
+
+Asked 2026-12-25: "show me diff reactor types for the ships. And how we do a good start menu where I can
+spin ship full way also a bit up down rotations. Loves the diff metal balls we had at the start for
+mars. That we swiped left right and texture we had. Not full worn but textured metal we had. So clean
+worn and damaged is the last one (current worn)", "And diff neon light variations for each ship."
+
+- **Spin it.** In the start menu a drag anywhere round the ship turns it, all the way round and as often
+  as you like, and tips it up to 34 degrees up or down. A flick runs on and settles. Three seconds after
+  you let go it turns slowly by itself again, tipped a
+  little toward you.
+- **Four parts under the ship**, one at a time so it fits a phone: Metal, Reactors, Neon, Hull. On
+  Reactors the ship turns its back to you.
+- **Metal balls.** Every metal is a ball drawn in the ship's own material and light. Swipe the row left
+  and right: the ball that stops in the middle is your metal. A tap works too. Four bare metals are new:
+  old chrome, gold, bronze and pyrite. The balls wear the chosen finish. Without 3D they are plain colours.
+- **Three finishes.** Clean. **Worn**: whole metal with a soft hand-beaten surface and warm darker shades,
+  no flakes, stains or scratches. **Damaged**: what Worn was until now. A ship saved as Worn before this
+  opens as Damaged, so it looks the same.
+- **Six reactors**: Turbines (each ship's own), Open rings (a hoop with a spike in it), Flat slits (one
+  wide flat flame), Clusters (three small bells each), Four, and One big on top. On every ship, with
+  only fire behind them. The Cross has four already, so its Turbines and Four are the same. They change
+  the look, not how the ship flies.
+- **Neon**: seven colours, Fire being the flame's own, in four ways: the frame's **Edges**, **Stripes**
+  across, **Flow** along, or **Chevrons**. The lines are placed by the ship's own shape, so each ship
+  wears them differently. The Saucer's rim lamps take the colour too. No neon puts every line out.
+- The hangar's pod has the same four parts. Everything is kept on this device, like the rest of the design.
+- Code: `lib/art/ship-stand.ts`, `components/space/ShipPaint.tsx`, `components/space/metal-balls.ts`,
+  `components/drive/reactors.ts`, `components/space/ship-paint.ts`.
+
+## Round 41: the rally in the look of Mars (built 2026-12-25)
+
+Asked 2026-12-25, with a picture of a race lost on empty sand behind a gate that was never found:
+"develop mars rally with mars game style". The race ground takes on what Mars has become since: cracked
+rock, magma, copper and a little gold, pale shores. This replaces what round 25 says of the gates.
+
+- **You can see the way.** The track is paler, packed sand with a rim of dark burnt rock on each side,
+  cracked into plates. Light glows in the cracks and runs ahead of you round the loop, on the one slow
+  beat of Mars. Small copper lamps stand along both rims and brighten as it passes them.
+- **Nine copper arches** stand over the track in place of the bare flag poles. The one you must take
+  next is lit in gold, the others are dim. The torn red flags fly from their feet.
+- **The start is golden**, and so is one dome along the way. All other domes stay copper.
+- **Magma beside the track**, in five places: dark crust drifting on fire, embers over it and four small
+  wells that throw. In one stretch it lies on both sides. Skim it and your flame fills in under two
+  seconds: the wide line that pays. It never hurts you.
+- **A gate forgives.** Pass one outside its feet, up to 260 m from its middle, and it counts, only
+  without the bit of flame it gives. Go on without it and you are put back before it: "You missed a
+  gate". The finish still has to be driven through.
+- **The lake** pales toward the water in three soft steps like the green lakes, and the rocks' mirror
+  image in it has a soft edge.
+- **Solid**: the feet of the arches and the wells. The lamps are not.
+- Code: where it lies `lib/art/space-rally-land.ts`, how it looks `components/space/rally-way.ts` and the
+  sand in `components/space/rally-land.ts`.

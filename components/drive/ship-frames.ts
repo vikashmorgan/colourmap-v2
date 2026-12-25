@@ -169,9 +169,12 @@ const MANTA_SPINE: Station[] = [
   { z: -0.3, w: 0, top: 0, bot: 0, y: 0.55 },
 ];
 
-function manta(body: THREE.Group, m: FrameMats) {
+function manta(body: THREE.Group, m: FrameMats, bare: boolean) {
   const wing = smoothStations(MANTA_WING, 40);
   body.add(new THREE.Mesh(loft(wing, 2.2, 56), m.paint));
+  // Light along both wing edges, nose to tail.
+  for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(wing, side), m.light));
+  if (bare) return;
   const spine = smoothStations(MANTA_SPINE, 32);
   body.add(new THREE.Mesh(loft(spine, 2.4, 40), m.paint));
   // A dark belly under the spine, where the hover field sits.
@@ -180,8 +183,6 @@ function manta(body: THREE.Group, m: FrameMats) {
     24,
   );
   body.add(new THREE.Mesh(loft(belly, 2, 32), m.dark));
-  // Light along both wing edges, nose to tail.
-  for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(wing, side), m.light));
 }
 
 /* ── Dart ──────────────────────────────────────────────────── */
@@ -205,12 +206,13 @@ const DART_WING: Station[] = [
   { z: -0.05, w: 0, top: 0, bot: 0, y: 0.5 },
 ];
 
-function dart(body: THREE.Group, m: FrameMats) {
-  const hull = smoothStations(DART_BODY, 40);
-  body.add(new THREE.Mesh(loft(hull, 2.3, 40), m.paint));
+function dart(body: THREE.Group, m: FrameMats, bare: boolean) {
   const wing = smoothStations(DART_WING, 28);
   body.add(new THREE.Mesh(loft(wing, 2, 48), m.paint));
   for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(wing, side), m.light, 0.016));
+  if (bare) return;
+  const hull = smoothStations(DART_BODY, 40);
+  body.add(new THREE.Mesh(loft(hull, 2.3, 40), m.paint));
   // A light line down the spine.
   const spine = new THREE.CatmullRomCurve3(
     hull.filter((s) => s.w > 0.05).map((s) => new THREE.Vector3(0, s.y + s.top + 0.005, s.z)),
@@ -267,7 +269,7 @@ const CAT_WING: Station[] = [
 ];
 
 /** Catamaran (2026-12-17, "different spaceships"): two slim hulls, a cockpit pod between them. */
-function catamaran(body: THREE.Group, m: FrameMats) {
+function catamaran(body: THREE.Group, m: FrameMats, bare: boolean) {
   const hull = smoothStations(CAT_HULL, 36);
   for (const side of [1, -1]) {
     const h = new THREE.Mesh(loft(hull, 2.2, 36), m.paint);
@@ -280,7 +282,7 @@ function catamaran(body: THREE.Group, m: FrameMats) {
     l.position.x = side * CAT_X;
     body.add(l);
   }
-  body.add(new THREE.Mesh(loft(smoothStations(CAT_POD, 30), 2.2, 40), m.paint));
+  if (!bare) body.add(new THREE.Mesh(loft(smoothStations(CAT_POD, 30), 2.2, 40), m.paint));
   const wing = smoothStations(CAT_WING, 16);
   body.add(new THREE.Mesh(loft(wing, 6, 40), m.dark));
   for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(wing, side), m.light, 0.012));
@@ -300,10 +302,15 @@ const WEDGE_BODY: Station[] = [
 ];
 
 /** Wedge (2026-12-17, "different spaceships"): one hard-edged slab, light along its edges. */
-function wedge(body: THREE.Group, m: FrameMats) {
-  const hull = smoothStations(WEDGE_BODY, 36);
+function wedge(body: THREE.Group, m: FrameMats, bare: boolean) {
+  // Bare, the slab is a thin plate.
+  const hull = smoothStations(
+    bare ? WEDGE_BODY.map((s) => ({ ...s, top: s.top * 0.2 })) : WEDGE_BODY,
+    36,
+  );
   body.add(new THREE.Mesh(loft(hull, 6, 48), m.paint));
   for (const side of [1, -1] as const) body.add(lightLine(edgeCurve(hull, side), m.light, 0.016));
+  if (bare) return;
   // A dark intake slot across the back, above the engines.
   const slot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.08), m.dark);
   slot.position.set(0, 0.82, -0.34);
@@ -493,18 +500,66 @@ export function buildTail(
   floatingWing(body, m, 0.55, f.tip.y + 0.02, f.tip.z + 0.34, 0.36);
 }
 
-/** Build a frame's hull (and its tail) into the ship's body. */
+/** Where the space ships' two fins stand: inside the reactors, on the wing, clear of the fire. */
+const PAIR_AT: Record<FrameId, { x: number; y: number; z: number }> = {
+  classic: { x: 0.42, y: 0.5, z: 0.1 },
+  manta: { x: 0.72, y: 0.5, z: -0.2 },
+  dart: { x: 0.6, y: 0.46, z: 0.1 },
+  catamaran: { x: 0.8, y: 0.48, z: 0.55 },
+  wedge: { x: 0.8, y: 0.5, z: -0.3 },
+};
+
+/** The ship's paint for its fins, lifted a little: a thin fin's back edge faces away from the light,
+ * and would read black from behind. */
+export function finPaint(paint: THREE.Material): THREE.Material {
+  const p = paint.clone();
+  if (p instanceof THREE.MeshStandardMaterial) {
+    const { l } = p.color.getHSL({ h: 0, s: 0, l: 0 });
+    p.emissive.copy(p.color).multiplyScalar(0.24 * (1 - 0.6 * l));
+  }
+  return p;
+}
+
+/** The space game's tail (asked 2026-12-25: "Two vertical fins at back of ship same colour as
+ * ship"): two tall upright fins in the ship's paint. */
+export function pairFins(frame: FrameId, body: THREE.Group, paint: THREE.Material, bare: boolean) {
+  const at = PAIR_AT[frame];
+  // The Wedge's back stands high, unless its hull is off.
+  const h = frame === 'wedge' && !bare ? 1.55 : 1.3;
+  const skin = finPaint(paint);
+  for (const side of [1, -1]) {
+    const f = tailFin(
+      [
+        [0, 0],
+        [1.35, 0],
+        [0.4, h],
+        [-0.1, h],
+      ],
+      0.07,
+      skin,
+      new THREE.Vector3(side * at.x, at.y, at.z),
+      0,
+    ).mesh;
+    f.userData.fin = true;
+    body.add(f);
+  }
+}
+
+/** Build a frame's hull (and its tail) into the ship's body. `bare` leaves the middle body off:
+ * only the wing carries the reactors. */
 export function buildFrame(
   frame: Exclude<FrameId, 'classic'>,
   body: THREE.Group,
   m: FrameMats,
-  tail: TailId = 'lean',
+  tail: TailId | 'pair' = 'lean',
+  bare = false,
 ): void {
-  if (frame === 'manta') manta(body, m);
-  else if (frame === 'dart') dart(body, m);
-  else if (frame === 'catamaran') catamaran(body, m);
-  else wedge(body, m);
-  buildTail(tail, frame, body, m);
+  if (frame === 'manta') manta(body, m, bare);
+  else if (frame === 'dart') dart(body, m, bare);
+  else if (frame === 'catamaran') catamaran(body, m, bare);
+  else wedge(body, m, bare);
+  if (tail === 'pair') pairFins(frame, body, m.paint, bare);
+  else buildTail(tail, frame, body, m);
 }
 
 /**

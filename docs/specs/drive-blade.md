@@ -36,7 +36,7 @@ and red, taller than you, a cape, and a hilt that lights a second blade at two t
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
 the same round.
 
-- **Strike.** Four cuts in a chain, the fourth a full turn. Two chains take turns: down, down, level,
+- **Strike.** Toward whoever you face, or with nobody there, the way you push the stick. Four cuts in a chain, the fourth a full turn. Two chains take turns: down, down, level,
   round; and down, back up the same line, down, round. With the stick forward and a gap, a dash.
 - **Jump.** Once: high. Again in the air: a front flip (4.6 m up). A third time: a double (7.6 m up,
   however quickly you pressed). The turn takes the whole flight and opens out before the floor. Pulling back, the first
@@ -72,6 +72,9 @@ most every nine seconds. The floor shows where before it lands: walk out of the 
 the bell's wave (the Jump button comes up). The sand and the floating are only ever yours.
 
 In daylight the wide sheets of light are held to half, so the blades stay the brightest thing there.
+
+A place can also bring its own rounds, its own beasts and its own rooms: the mound hunt
+(`drive-mounds.md`) is this same fight led through a termite mound.
 
 ## Buttons that come up
 

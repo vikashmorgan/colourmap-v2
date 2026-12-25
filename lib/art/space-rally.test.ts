@@ -197,6 +197,38 @@ describe('getting in', () => {
   });
 });
 
+describe('your ship drives like the Drive game', () => {
+  const run = (r: ReturnType<typeof started>, turn: number, s: number) => {
+    for (let t = 0; t < s; t += DT) stepRally(r, { ...IDLE_PAD, turn }, DT);
+    return yourRacer(r);
+  };
+
+  it('swings into a turn, leans far over to its side, and comes level again', () => {
+    const r = started();
+    run(r, 0, 1.5);
+    const first = run(r, 1, DT).swing;
+    const c = run(r, 1, 0.8);
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(c.swing * 0.6);
+    // Far more than the half radian it had.
+    expect(c.roll).toBeGreaterThan(0.75);
+    expect(run(r, -1, 1).roll).toBeLessThan(-0.75);
+    expect(Math.abs(run(r, 0, 1.2).roll)).toBeLessThan(0.3);
+  });
+
+  it('bends its flight with the stick in a jump', () => {
+    const r = started();
+    const c = run(r, 0, 1);
+    c.air = true;
+    c.pos = [c.pos[0], c.pos[1] + 60, c.pos[2]];
+    const from = c.heading;
+    run(r, 1, 0.5);
+    expect(c.air).toBe(true);
+    expect(c.heading).toBeLessThan(from);
+    expect(c.roll).toBeGreaterThan(0.6);
+  });
+});
+
 describe('held against a pipe', () => {
   // On the pipeline's far side at the first factory, pushing straight at it.
   const against = () => {

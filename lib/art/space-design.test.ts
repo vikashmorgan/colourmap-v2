@@ -56,8 +56,11 @@ describe('the space design space', () => {
   });
 
   it('keeps your ship’s colour and finish, and knows when only they change', () => {
-    const d = parseSpaceDesign({ colour: 'rust', wear: 'worn', ship: 'dart' });
-    expect(d).toMatchObject({ colour: 'rust', wear: 'worn', ship: 'dart' });
+    const d = parseSpaceDesign({ colour: 'rust', wear: 'worn', neon: 'gold', ship: 'dart' });
+    expect(d).toMatchObject({ colour: 'rust', wear: 'worn', neon: 'gold', ship: 'dart' });
+    // Saved before the middle finish came: the full wear you chose is called Damaged now.
+    expect(parseSpaceDesign({ wear: 'worn' }).wear).toBe('damaged');
+    expect(parseSpaceDesign({ wear: 'clean' }).wear).toBe('clean');
     expect(parseSpaceDesign({ colour: 'tartan', wear: 1 })).toEqual(DEFAULT_SPACE_DESIGN);
     expect(sameButPaint(d, { ...d, colour: 'sage', wear: 'clean', glass: 'metal' })).toBe(true);
     expect(sameButPaint(d, { ...d, colour: 'sage', ship: 'talon' })).toBe(false);
