@@ -11,7 +11,21 @@ vi.mock('three', async (importOriginal) => {
     }
     toneMapping = 0;
     toneMappingExposure = 1;
-    setPixelRatio() {}
+    autoClear = true;
+    ratio = 1;
+    copies = 0;
+    setPixelRatio(r: number) {
+      this.ratio = r;
+    }
+    getPixelRatio() {
+      return this.ratio;
+    }
+    getDrawingBufferSize(out: import('three').Vector2) {
+      return out.set(400, 800);
+    }
+    copyFramebufferToTexture() {
+      this.copies++;
+    }
     setSize() {}
     getRenderTarget() {
       return null;
@@ -38,6 +52,7 @@ import {
   dist,
   faceOf,
   IDLE_PAD,
+  MARS_GROUND,
   PLAYER_HP,
   PORTAL_A,
   PORTAL_B,
@@ -107,6 +122,48 @@ describe('the space scene', () => {
     const mixed = pirateCounts('mixed');
     expect(s.pirates).toBe(mixed.gunships + mixed.reavers + mixed.sputniks + mixed.bigSputniks);
     expect(s.ember).toBe(1);
+    scene.dispose();
+  });
+
+  it('gives your ship the reflections of where it flies, and lays the glow over each picture', () => {
+    const { scene } = make();
+    const inside = scene as unknown as {
+      env: import('three').Texture;
+      scene: import('three').Scene;
+      renderer: { copies: number };
+      glow: { on: boolean };
+      groundLight: { group: import('three').Group };
+    };
+    const space = inside.env;
+    expect(inside.scene.environment).toBe(space);
+    const mirrored = (tex: import('three').Texture) => {
+      let n = 0;
+      graph(scene).traverse((o) => {
+        const m = (o as import('three').Mesh).material as import('three').MeshStandardMaterial;
+        if (m?.envMap === tex) n++;
+      });
+      return n;
+    };
+    expect(mirrored(space)).toBeGreaterThan(0);
+    scene.goTo('mars');
+    expect(inside.env).not.toBe(space);
+    expect(mirrored(inside.env)).toBeGreaterThan(0);
+    // The buildings keep the light their colours were chosen in.
+    expect(inside.scene.environment).toBe(space);
+    const you = playerOf(scene.battle);
+    you.pos = [-300, MARS_GROUND + 12, 3300];
+    you.pitch = 0;
+    const before = inside.renderer.copies;
+    scene.frame(1 / 60);
+    expect(inside.renderer.copies).toBe(before + 1);
+    expect(inside.groundLight.group.visible).toBe(true);
+    inside.glow.on = false;
+    scene.frame(1 / 60);
+    expect(inside.renderer.copies).toBe(before + 1);
+    scene.goTo('space');
+    expect(inside.env).toBe(space);
+    scene.frame(1 / 60);
+    expect(inside.groundLight.group.visible).toBe(false);
     scene.dispose();
   });
 
@@ -725,9 +782,10 @@ describe('round 9 in the scene', () => {
 
 describe('the deep dive', () => {
   type Drawn = { scene: import('three').Scene; camera: import('three').PerspectiveCamera };
-  /** Everything drawn in one frame, in order. */
+  /** Every place drawn in one frame, in order (the glow over them is a picture of the picture). */
   const drawn = (s: SpaceScene) => {
     const out: Drawn[] = [];
+    (s as unknown as { glow: { on: boolean } }).glow.on = false;
     const r = (s as unknown as { renderer: { render(a: unknown, b: unknown): void } }).renderer;
     const was = r.render;
     r.render = (a, b) => void out.push({ scene: a, camera: b } as Drawn);
@@ -805,6 +863,23 @@ describe('the deep dive', () => {
 });
 
 describe('round 14: phone speed', () => {
+  it('drops the glow for good the first time the device cannot keep up', () => {
+    const { scene } = make();
+    const inside = scene as unknown as {
+      glow: { on: boolean };
+      sharpen(ratio: number): void;
+      renderer: { getPixelRatio(): number };
+    };
+    const was = inside.renderer.getPixelRatio();
+    inside.sharpen(was);
+    expect(inside.glow.on).toBe(true);
+    inside.sharpen(was * 0.8);
+    expect(inside.glow.on).toBe(false);
+    inside.sharpen(was);
+    expect(inside.glow.on).toBe(false);
+    scene.dispose();
+  });
+
   it('draws lighter on a phone: no antialiasing, no kept frame, sharpness 1', async () => {
     const three = (await import('three')) as unknown as {
       WebGLRenderer: { made: Record<string, unknown>[] };

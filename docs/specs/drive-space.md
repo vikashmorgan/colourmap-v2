@@ -1577,6 +1577,22 @@ like that … a higher, more intelligent clock. And also in space". The time is 
 - **Shadows and shafts of light** between the rings are exact: every ring is a slice of a ball.
 - **On a phone** there are fewer towers, trees and steps through the light.
 
+## Round 39: the light on things (built 2026-12-25)
+
+Asked 2026-12-25: "Check if you can improve it all for the video game … the aesthetics of it, maybe the
+light, reflections. The sky seems to be pretty good." So the sky stays as it was.
+
+- **Ships mirror where they are.** Chrome, paint and glass on every ship reflect the place's own sky,
+  sun and ground: gold and copper over Mars, soft green in the jungle, one warm sun in the dark of space.
+  Buildings keep the light their golds were chosen in. (`components/space/place-light.ts`)
+- **A soft glow** round the sun, fire, engines and polished edges, and shafts of sunlight that break
+  round whatever stands before the sun. It is laid on the finished picture and never burns anything out
+  to white. (`components/space/glow.ts`)
+- **Your ship touches Mars.** Its long shadow runs over the sand away from the low sun and meets you as
+  you come down (gone 130 m up), and its engines light the sand when you fly under 45 m, more on boost.
+  None over the deep mine; in the race your racer keeps its own shadow. (`components/space/ground-light.ts`)
+- **On a slow device** the glow is the first thing to go, and it stays off until you start again.
+
 ## The duel arenas (built 2026-12-24)
 
 Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
