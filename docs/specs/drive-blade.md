@@ -28,8 +28,7 @@ Asked 2026-12-25, later: "Improve light saber fights further and body poses and 
 higher"; "Hits leave mark of light on opponent."
 
 Asked 2026-12-25, in the evening: "improve the sword phases when they are blocked sword to sword, make them
-more dramatic with a clear focus on the best view angle behind to show landscape"; "when he walks to fight
-space crab the main character has a funny walk and main boss as well we need to develop these funky walks".
+more dramatic with a clear focus on the best view angle behind to show landscape".
 
 ## The fight
 
@@ -119,11 +118,6 @@ and cool. Guards and Eclipse are cut in two as well. No blood.
   in front and the shoulders against them, and all of it leans into the way it goes. Sideways, the hips
   turn part of the way and the chest stays on the foe.
 - **Running** with nobody near, the blade trails low behind in one hand and the other arm swings.
-- **Their own walks.** With nobody in reach you strut: bouncing on every step, head nodding to the beat,
-  shoulders dipping, a wide free arm, the blade over your shoulder and now and then once round like a cane.
-  At a run the bounce stays. Eclipse prowls: one foot across the other, knees high, hips rolling, leaning
-  back, head tipping from side to side; from afar it comes at a walk, never in a hurry. Both stop at once
-  when somebody is near. Between two waves in a round place you walk at half speed.
 - **The spine bends** at the waist: hips and chest are two parts. The hips begin every cut and the
   shoulders follow; the weight goes over the front foot.
 - **Flips.** Long as it leaves the floor, folded tight while it turns, opened out to land. Out of a double

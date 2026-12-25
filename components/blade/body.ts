@@ -15,7 +15,7 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { rimHelmet } from '@/components/mothership/rim-helmet';
 import type { Fighter } from '@/lib/art/blade-duel';
 import { Flow } from '@/lib/art/blade-flow';
-import { Gait, type Going, type Manner, type Ride } from '@/lib/art/blade-gait';
+import { Gait, type Going, type Ride } from '@/lib/art/blade-gait';
 import {
   BACKWARD,
   EASY,
@@ -27,7 +27,6 @@ import {
   lockPose,
   MOVES,
   type MoveId,
-  mannerPose,
   metPose,
   movePose,
   OPEN,
@@ -65,8 +64,6 @@ export const BLADE: Record<Skin, number> = { you: 1.12, guard: 0.98, rival: 1.14
 const ROOM = { swing: 3.9, wait: 3.2 };
 
 /** Faster than this, with nobody this near, it runs with the blade trailing (m/s, m). */
-/** How near somebody may be, and how slow it may go, before it walks in its own manner (m, m/s). */
-const SHOW = { room: 3.6, speed: 0.7 };
 const DASHING = { speed: 3.4, room: 4.6 };
 /** After a double flip it stays down on one knee this long (s), unless it has something to do. */
 const KNEEL = 0.46;
@@ -428,10 +425,6 @@ interface Middle {
   knee: boolean;
   /** Running with the blade trailing. */
   running: boolean;
-  /** Walking in its own manner, how many rounds of it so far, and how many a second. */
-  manner: Manner | null;
-  rounds: number;
-  rate: number;
 }
 
 /** The movement a fighter is in, by name, and where its body is `ahead` seconds from now. */
@@ -467,8 +460,6 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
       if (tail) return [`${tail} ${f.from}`, (a) => movePose(tail, since + a)];
       if (m.knee) return ['land', () => LAND];
       if (m.running) return ['run', () => RUN];
-      const { manner } = m;
-      if (manner) return [manner, (a) => mannerPose(manner, m.rounds + a * m.rate)];
       if (!near) return ['easy', () => EASY];
       if (swing !== null) return ['swing', (a) => flowPose(swing + a)];
       return ['ready', (a) => readyPose(clock + a)];
@@ -520,9 +511,6 @@ export class DuelBody {
     ahead: 0,
     knee: false,
     running: false,
-    manner: null,
-    rounds: 0,
-    rate: 0,
   };
   /** How far the lower hand has let go of the hilt (0..1), and where to. */
   private loosed = 0;
@@ -631,16 +619,7 @@ export class DuelBody {
     m.clock += dt;
     m.ahead = f.vel[0] * Math.sin(f.yaw) + f.vel[1] * Math.cos(f.yaw);
     const room = DASHING.room - (m.running ? 0.8 : 0);
-    m.running =
-      m.ahead > (this.skin === 'you' ? DASHING.speed : 9) * (m.running ? 0.8 : 1) && gap > room;
-    const own = this.skin === 'you' ? 'strut' : this.skin === 'rival' ? 'prowl' : null;
-    const pace = Math.hypot(f.vel[0], f.vel[1]);
-    const show = f.act === 'free' && !m.tail && gap > SHOW.room - (m.manner ? 0.5 : 0);
-    // You strut the way you look; Eclipse prowls round you too.
-    const way = own === 'prowl' ? pace : m.ahead;
-    m.manner = show && way > SHOW.speed ? own : null;
-    m.rounds = this.gait.ride.rounds;
-    m.rate = this.gait.ride.rate;
+    m.running = m.ahead > DASHING.speed * (m.running ? 0.8 : 1) && gap > room;
     if (f.act === 'air') {
       this.flown.top = Math.max(f.t < 0.05 ? 0 : this.flown.top, f.y);
       this.flown.turns = f.turns;
@@ -704,7 +683,7 @@ export class DuelBody {
     );
     const bow = p.lean + ride.lean + curl * 0.35;
     const twist = p.twist + ride.chest * floor;
-    const tip = p.side + ride.tip + ride.dip * floor;
+    const tip = p.side + ride.tip;
     this.chest.rotation.set(bow, -twist, -tip, 'YXZ');
     // The chest turns on the waist, wherever the hips have taken it.
     const waist = v(0, WAIST, 0);
@@ -714,12 +693,7 @@ export class DuelBody {
       .add(hips)
       .sub(waist.applyEuler(this.chest.rotation));
     // The eyes stay on whoever it faces.
-    this.head.rotation.set(
-      -bow * 0.78 + curl * 0.9 + ride.nod * floor,
-      twist * 0.9,
-      tip * 0.7 - ride.tilt * floor,
-    );
-    this.head.position.z = ride.poke * floor;
+    this.head.rotation.set(-bow * 0.78 + curl * 0.9, twist * 0.9, tip * 0.7);
     this.chest.updateMatrix();
     this.hips.updateMatrix();
     this.placeArms(p, hips, breath, ride);
@@ -738,11 +712,6 @@ export class DuelBody {
     this.marks.add(v(0, 0.36 + high * 0.13, 0), up, out, heavy ? 0.42 : 0.33, colour);
   }
 
-  /** The manner it walks in now, if any. */
-  get manner(): Manner | null {
-    return this.middle.manner;
-  }
-
   /** How bright its marks are. */
   get marked(): number[] {
     return this.marks.heat;
@@ -755,7 +724,7 @@ export class DuelBody {
 
   private placeArms(p: Pose, hips: THREE.Vector3, breath: number, ride: Ride) {
     // What the walk does to the shoulders, the hands go along with.
-    const sway = new THREE.Euler(ride.lean, -ride.chest * 0.5, -(ride.tip + ride.dip * 0.6), 'YXZ');
+    const sway = new THREE.Euler(ride.lean, -ride.chest * 0.5, -ride.tip, 'YXZ');
     const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize().applyEuler(sway);
     const at = v(-p.hilt[0], p.hilt[1] + breath, p.hilt[2])
       .applyEuler(sway)
@@ -836,7 +805,6 @@ export class DuelBody {
       size: k,
       stand: [spot(p.left), spot(p.right)],
       free: f.act === 'free' || f.act === 'guard' || f.act === 'reel' || f.act === 'lock',
-      manner: this.middle.manner,
     };
     const lost = Math.hypot(this.gait.feet[0].at[0] - f.pos[0], this.gait.feet[0].at[1] - f.pos[1]);
     if (!this.placed || this.aloft > 0.5 || lost > 4) this.gait.set(going);

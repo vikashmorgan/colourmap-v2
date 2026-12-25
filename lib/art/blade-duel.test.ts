@@ -596,27 +596,6 @@ describe('locked blades', () => {
   });
 });
 
-describe('walking up', () => {
-  it('goes easy between two waves, and at full speed once they are there', () => {
-    const d = newDuel(0, () => 0.99);
-    d.wait = 1;
-    run(d, 0.8, pad({ y: 1 }));
-    const easy = Math.hypot(...d.you.vel);
-    expect(easy).toBeLessThan(BODIES.you.speed * 0.6);
-    const { d: on } = facing('rival', 9);
-    run(on, 0.4, pad({ y: 1 }));
-    expect(Math.hypot(...on.you.vel)).toBeGreaterThan(BODIES.you.speed * 0.9);
-  });
-
-  it('Eclipse comes from afar at a walk', () => {
-    const { d, f } = facing('rival', 11);
-    run(d, 0.6);
-    const ahead = f.vel[0] * Math.sin(f.yaw) + f.vel[1] * Math.cos(f.yaw);
-    expect(ahead).toBeGreaterThan(1.5);
-    expect(ahead).toBeLessThan(3);
-  });
-});
-
 describe('Eclipse', () => {
   it('comes back harder at two thirds and one third', () => {
     const { d, f } = facing('rival');

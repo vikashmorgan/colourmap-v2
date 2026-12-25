@@ -10,11 +10,9 @@ import {
   MOVES,
   type MoveId,
   OPEN,
-  PROWL,
   RISE,
   RUN,
   SPREAD,
-  STRUT,
   TUCKED,
 } from '@/lib/art/blade-moves';
 import { bend, DuelBody, movement, SIZE } from './body';
@@ -41,9 +39,6 @@ describe('the fighters’ bodies', () => {
       ahead: 0,
       knee: false,
       running: false,
-      manner: null,
-      rounds: 0,
-      rate: 0,
     };
     const now = (o: Partial<Fighter>, near = true, m = still) =>
       movement({ ...you, ...o }, near, m);
@@ -65,32 +60,10 @@ describe('the fighters’ bodies', () => {
     expect(pose({ act: 'air', turns: 1, spin: 5.8, spinTo: 6 })).toBe(SPREAD);
     expect(pose({}, true, { ...still, knee: true })).toBe(LAND);
     expect(pose({}, false, { ...still, running: true })).toBe(RUN);
-    expect(pose({}, false, { ...still, manner: 'strut' } as never)).toBe(STRUT);
-    expect(pose({}, true, { ...still, manner: 'prowl' } as never)).toBe(PROWL);
     // Locked, the one winning leans over the other.
     expect(pose({ act: 'lock', press: 0.8 }).lean).toBeGreaterThan(
       pose({ act: 'lock', press: -0.8 }).lean,
     );
-  });
-
-  it.each([
-    ['you', 'strut'],
-    ['rival', 'prowl'],
-    ['guard', null],
-  ] as const)('%s walks its own way with room for it, and not next to somebody', (skin, manner) => {
-    const b = new DuelBody(skin);
-    const f = newDuel().you;
-    const go = (gap: number) => {
-      f.vel = [0, 2];
-      f.yaw = 0;
-      for (let t = 0; t < 1; t += DT) {
-        f.pos = [f.pos[0], f.pos[1] + 2 * DT];
-        b.update(f, DT, gap);
-      }
-      return b.manner;
-    };
-    expect(go(8)).toBe(manner);
-    expect(go(2)).toBeNull();
   });
 
   it.each(['you', 'guard', 'rival'] as const)('keeps both fists of %s on the hilt', (skin) => {

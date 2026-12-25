@@ -13,8 +13,6 @@
  * Left alone, a cut swings on round to ready: its last keys play while you already walk.
  */
 
-import type { Manner } from './blade-gait';
-
 /** Right, up, ahead of the hips (a body 1.8 m tall; the view scales it). */
 export type V3 = [number, number, number];
 /** A foot on the floor: right, ahead of the hips. */
@@ -271,20 +269,6 @@ export const EASY = pose({
   left: [-0.12, 0.04],
   right: [0.12, -0.04],
   palm: [-0.34, -0.12, 0.08],
-});
-/** Your strut: the blade over your right shoulder, in one hand. */
-export const STRUT = pose({
-  ...EASY,
-  hilt: [0.33, 0.2, 0.24],
-  blade: [0.28, 0.6, -0.75],
-  palm: [-0.4, -0.06, 0.06],
-});
-/** Eclipse's prowl: the blade held away behind it, the other hand out to the side. */
-export const PROWL = pose({
-  ...EASY,
-  hilt: [0.44, 0.08, -0.02],
-  blade: [0.42, -0.42, -0.8],
-  palm: [-0.48, 0.06, 0.04],
 });
 /** Running with nobody near: the blade trails low behind on the right, the left arm swings. */
 export const RUN = pose({
@@ -981,28 +965,6 @@ export const settled = (id: MoveId) => FULL[id][FULL[id].length - 1].at;
 
 /** The easy figure of eight, `t` seconds in; it never ends. */
 export const flowPose = (t: number): Pose => along(EIGHT, t % FLOW_TIME, true);
-
-/** One whole turn of the blade beside it, in the second half of every other round of the walk. */
-const wheeled = (rounds: number) => {
-  const u = Math.max(0, Math.min(1, ((rounds % 2) - 1.05) / 0.9));
-  return u * u * (3 - 2 * u);
-};
-/** Walking in its own manner, `rounds` into it: now and then the blade goes round like a cane. */
-export function mannerPose(manner: Manner, rounds: number): Pose {
-  const p = manner === 'strut' ? STRUT : PROWL;
-  const u = wheeled(rounds);
-  if (u === 0 || u === 1) return p;
-  const [x, y, z] = p.blade;
-  const long = Math.hypot(y, z);
-  // Yours comes over the top and forward; Eclipse's the other way, up from behind the heel.
-  const at = Math.atan2(y, z) - u * TAU * (manner === 'strut' ? 1 : -1);
-  const out = Math.sin(Math.PI * u);
-  return {
-    ...p,
-    hilt: [p.hilt[0] + 0.12 * out, p.hilt[1] + 0.06 * out, p.hilt[2] + 0.08 * out],
-    blade: unit([x, Math.sin(at) * long, Math.cos(at) * long]),
-  };
-}
 
 /** Ready, close to somebody: the blade is never quite still, tip drifting side to side. */
 export function readyPose(t: number): Pose {
