@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { HULL_MATERIAL } from '@/components/drive/vehicles';
 import { EMBER_KINDS } from '@/lib/art/space';
+import { DEFAULT_SHIP_LOOK } from '@/lib/art/space-paint';
 import {
   BIG_SPUTNIK_WINGS,
   buildFighter,
@@ -279,6 +281,60 @@ describe('the Cross’s moving wings and breaking wings', () => {
       expect(still).toBe(0);
       expect(size(f.group).x).toBeCloseTo(before.x);
       f.dispose();
+    }
+  });
+});
+
+describe('the back of your ship', () => {
+  const boxOf = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
+  const all = (g: THREE.Object3D, key: string) => {
+    const out: THREE.Mesh[] = [];
+    g.updateMatrixWorld(true);
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.userData[key] !== undefined) out.push(o);
+    });
+    return out;
+  };
+
+  it('stands two upright fins in the ship’s own colour on every Rebel ship', () => {
+    for (const kind of EMBER_KINDS) {
+      const g = buildFighter(kind, null, undefined, 0, {
+        ...DEFAULT_SHIP_LOOK,
+        colour: 'rust',
+      }).group;
+      const fins = all(g, 'fin');
+      expect(fins, kind).toHaveLength(2);
+      for (const f of fins) {
+        const m = f.material as THREE.MeshStandardMaterial;
+        expect(m.color.getHexString(), kind).toBe('85452a');
+        const size = boxOf(f).getSize(new THREE.Vector3());
+        expect(size.y, kind).toBeGreaterThan(size.x * 3);
+      }
+    }
+  });
+
+  it('leaves only fire behind the reactors, with a hull or without', () => {
+    for (const glass of ['black', 'none'] as const)
+      for (const kind of EMBER_KINDS) {
+        const g = buildFighter(kind, null, undefined, 0, { ...DEFAULT_SHIP_LOOK, glass }).group;
+        const flames = all(g, 'lenK');
+        const mouth = Math.max(...flames.map((f) => f.getWorldPosition(new THREE.Vector3()).z));
+        g.traverse((o) => {
+          if (!(o instanceof THREE.Mesh) || o.material.transparent) return;
+          if (o.material.name !== HULL_MATERIAL) return;
+          expect(boxOf(o).min.z, kind).toBeGreaterThan(mouth - 0.15);
+        });
+      }
+  });
+
+  it('takes the hull and its windows off when you choose No hull, and keeps the wings', () => {
+    for (const kind of EMBER_KINDS) {
+      const look = { ...DEFAULT_SHIP_LOOK, glass: 'none' as const };
+      const whole = buildFighter(kind, null);
+      const bare = buildFighter(kind, null, undefined, 0, look);
+      expect(all(whole.group, 'canopy').length, kind).toBeGreaterThan(0);
+      expect(all(bare.group, 'canopy'), kind).toHaveLength(0);
+      expect(bare.half, kind).toBeCloseTo(whole.half, 1);
     }
   });
 });

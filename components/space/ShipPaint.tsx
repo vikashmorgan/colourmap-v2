@@ -92,7 +92,7 @@ export function ShipPaint({
         ))}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 14, color: `${ink}0.8)` }}>Windows</span>
+        <span style={{ fontSize: 14, color: `${ink}0.8)` }}>Hull</span>
         {SHIP_GLASSES.map((w) => (
           <Pick
             key={w.id}

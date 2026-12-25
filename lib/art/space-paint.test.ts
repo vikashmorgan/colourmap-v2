@@ -22,7 +22,7 @@ describe('ship paint', () => {
   it('starts as clean chrome with black windows, and can be worn', () => {
     expect(DEFAULT_SHIP_LOOK).toEqual({ colour: 'chrome', wear: 'clean', glass: 'black' });
     expect(SHIP_WEARS.map((w) => w.id)).toEqual(['clean', 'worn']);
-    expect(SHIP_GLASSES.map((g) => g.id)).toEqual(['black', 'metal']);
+    expect(SHIP_GLASSES.map((g) => g.id)).toEqual(['black', 'metal', 'none']);
   });
 
   it('finds a colour, chrome when unknown', () => {

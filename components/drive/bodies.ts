@@ -1156,17 +1156,21 @@ function ufoClassic(hull: Hull, fire: Fire, env: THREE.Texture | null): Parts {
   dome.scale.set(1, 0.85, 1);
   dome.position.set(0, 0.22, CZ);
   dome.userData.canopy = 'dark';
+  dome.userData.cabin = true;
   body.add(dome);
   const domeRing = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.025, 8, 40), rim);
   domeRing.rotation.x = Math.PI / 2;
   domeRing.position.set(0, 0.23, CZ);
+  domeRing.userData.cabin = true;
   body.add(domeRing);
   const suit = new THREE.MeshStandardMaterial({ color: 0x1a1a1f, roughness: 0.6 });
   const pilot = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.14, 4, 10), suit);
   pilot.position.set(0, 0.38, CZ - 0.05);
+  pilot.userData.cabin = true;
   body.add(pilot);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 10), suit);
   head.position.set(0, 0.58, CZ - 0.02);
+  head.userData.cabin = true;
   body.add(head);
 
   // The rim lamps: a warm ring that breathes in a slow wave round the saucer.
@@ -1193,6 +1197,7 @@ function ufoClassic(hull: Hull, fire: Fire, env: THREE.Texture | null): Parts {
     const n = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.16, 14), rim);
     n.rotation.x = Math.PI / 2;
     n.position.set(x, y, z + 0.06);
+    n.userData.thruster = true;
     body.add(n);
   }
   const flames = exhaustFlames(body, fire, nozzles, 0.06);

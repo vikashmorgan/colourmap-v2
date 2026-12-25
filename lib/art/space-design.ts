@@ -64,7 +64,7 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
   },
   { id: 'colour', name: 'Ship colour', options: SHIP_COLOURS },
   { id: 'wear', name: 'Ship finish', options: SHIP_WEARS },
-  { id: 'glass', name: 'Ship windows', options: SHIP_GLASSES },
+  { id: 'glass', name: 'Ship hull', options: SHIP_GLASSES },
   { id: 'wingmen', name: 'Wingmen', options: [{ id: 'mixed', name: 'All kinds' }, ...SHIPS] },
   {
     id: 'pirates',

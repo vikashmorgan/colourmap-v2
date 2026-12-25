@@ -28,8 +28,9 @@ export type ShipColour =
 export type ShipWear = 'clean' | 'worn';
 
 /** The ship's windows (asked 2026-12-24: "either black, like for the UFO, or the same metal as the
- * spaceship"). */
-export type ShipGlass = 'black' | 'metal';
+ * spaceship"), or no hull at all, so no windows either (asked 2026-12-25: "No hull should be an
+ * option in ship design at start"). */
+export type ShipGlass = 'black' | 'metal' | 'none';
 
 export interface ShipLook {
   colour: ShipColour;
@@ -65,6 +66,7 @@ export const SHIP_WEARS: { id: ShipWear; name: string }[] = [
 export const SHIP_GLASSES: { id: ShipGlass; name: string }[] = [
   { id: 'black', name: 'Black' },
   { id: 'metal', name: 'Same metal' },
+  { id: 'none', name: 'No hull' },
 ];
 
 /** Clean chrome with black windows: every Rebel ship unless you choose another look for yours. */

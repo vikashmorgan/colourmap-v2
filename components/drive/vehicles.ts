@@ -16,7 +16,7 @@ import * as THREE from 'three';
 
 import { buildBody } from '@/components/drive/bodies';
 import { addNeon } from '@/components/drive/neon';
-import { buildFrame, nacelle, pylon } from '@/components/drive/ship-frames';
+import { buildFrame, nacelle, pairFins, pylon } from '@/components/drive/ship-frames';
 import type {
   BikeLiftId,
   BodyId,
@@ -667,6 +667,16 @@ export function reactorLayout(
   ];
 }
 
+/** How the space game builds a ship (asked 2026-12-25): two upright fins, the reactors' mouths out
+ * past the ship's back so only fire is behind them, and the hull left off if you choose so. */
+export interface SpaceBuild {
+  bare: boolean;
+}
+/** How far a reactor's mouth is behind its middle, and where it opens on a space ship: every frame
+ * ends by z -0.5. */
+const NOZZLE_BACK = 1.22;
+export const SPACE_NOZZLE = -0.68;
+
 /** The pilot's height from the hips to the helmet's top, at full size. */
 export const PILOT_HEIGHT = 0.56;
 
@@ -793,7 +803,9 @@ export function buildShip(
     bubble: 'dome',
     core: 'none',
   },
+  space?: SpaceBuild,
 ): VehicleView {
+  const bare = space?.bare ?? false;
   const classic = parts.frame === 'classic';
   const group = new THREE.Group();
   const body = new THREE.Group();
@@ -813,7 +825,8 @@ export function buildShip(
       parts.frame as Exclude<FrameId, 'classic'>,
       body,
       { paint, dark, trim, light },
-      parts.tail,
+      space ? 'pair' : parts.tail,
+      bare,
     );
   }
   // The new frames stand taller: the cockpit and the core sit up on their backs.
@@ -825,7 +838,8 @@ export function buildShip(
   // The Classic hull: a low lens, longer than wide.
   if (classic) {
     const lens = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), paint);
-    lens.scale.set(1.05, 0.32, 2.3);
+    // Bare, it is only a thin blade that holds the reactors.
+    lens.scale.set(1.05, bare ? 0.09 : 0.32, 2.3);
     lens.position.set(0, 0.45, 2.0);
     body.add(lens);
     // (Its separate cone nose was taken off on 2026-12-17: "that triangle cone in front is not
@@ -834,7 +848,8 @@ export function buildShip(
     const keel = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 12), dark);
     keel.scale.set(0.8, 0.16, 1.9);
     keel.position.set(0, 0.26, 2.0);
-    body.add(keel);
+    if (!bare) body.add(keel);
+    if (space) pairFins('classic', body, paint, bare);
   }
 
   // The cockpit: clear glass over the pilot, in one of four shapes. The pilot is fitted to the
@@ -862,7 +877,9 @@ export function buildShip(
     g.userData.canopy = true;
     deck.add(g);
   };
-  if (parts.bubble === 'racer') {
+  if (bare) {
+    // No hull, no cockpit.
+  } else if (parts.bubble === 'racer') {
     // A long low canopy, drawn back like a racer's. On the new frames it is shorter and set
     // further back, so it sits on the hull instead of running out over the narrowing nose
     // (2026-12-17: "the cockpit glass goes too much forward … disconnected").
@@ -972,7 +989,9 @@ export function buildShip(
   const fires: THREE.ShaderMaterial[] = [];
   const glows: THREE.Sprite[] = [];
   const nozzles: THREE.Vector3[] = [];
-  const layout = reactorLayout(parts.reactors);
+  const layout = reactorLayout(parts.reactors).map((p) =>
+    space ? { ...p, z: SPACE_NOZZLE + NOZZLE_BACK * p.s } : p,
+  );
   for (const [k, pl] of layout.entries()) {
     const side = Math.sign(pl.x) || 1;
     const pod = new THREE.Group();

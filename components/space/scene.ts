@@ -11,6 +11,7 @@ import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import {
   arriveAtGate,
   type Battle,
@@ -92,6 +93,7 @@ import {
 import {
   entersRally,
   newRally,
+  RACERS,
   type Rally,
   type RallyStatus,
   rallyStatus,
@@ -1340,6 +1342,12 @@ export class SpaceScene {
     if (!c.alive && c.wreck <= 0) return;
     if (c.alive && c.hp === c.maxHp) v.mend();
     v.group.position.set(...c.pos);
+    // Low over the sand a wide ship rises as it leans, so its lower wing never cuts into the ground.
+    if (c.player && this.rally)
+      v.group.position.y += Math.max(
+        0,
+        Math.abs(Math.sin(c.roll)) * v.half - RACERS.you.ride + 0.4,
+      );
     const spin = c.player ? rollTurn(this.battle) : 0;
     v.group.rotation.set(-c.pitch, c.yaw, c.roll + spin, 'YXZ');
     const speedN = Math.max(0, Math.min(1, (c.speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5)));
@@ -1629,13 +1637,13 @@ export class SpaceScene {
         new THREE.Vector3(Math.sin(this.t * 61) * a, Math.sin(this.t * 47 + 1) * a, 0),
       );
     }
-    // A touch of the ship's bank in the camera.
+    // The camera takes a share of the ship's lean, as in the Drive game.
     const you = playerOf(this.battle);
+    const tilt = you.roll * CAMERA_LEAN;
     this.camera.up
       .set(-Math.cos(you.yaw), 0, Math.sin(you.yaw))
-      .multiplyScalar(Math.sin(you.roll) * 0.25)
-      .add(new THREE.Vector3(0, 1, 0))
-      .normalize();
+      .multiplyScalar(Math.sin(tilt))
+      .add(new THREE.Vector3(0, Math.cos(tilt), 0));
     this.camera.lookAt(this.camLook);
   }
 

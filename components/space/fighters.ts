@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { buildBody } from '@/components/drive/bodies';
+import { finPaint } from '@/components/drive/ship-frames';
 import {
   buildShip,
   glowSprite,
@@ -40,6 +41,8 @@ export const CRUISE_POSE: Pose = { turn: 0, fight: 0, boost: false };
 
 export interface FighterView {
   group: THREE.Group;
+  /** From its middle to a wing tip (metres). */
+  half: number;
   /** speedN 0..1 (boost is 1), the flicker of the fire; the pose moves wings. */
   update(t: number, dt: number, speedN: number, pose?: Pose): void;
   /** How hurt it is, 0 whole to 1: its hull weathers as it weakens. */
@@ -196,7 +199,7 @@ function crossWings(mat: THREE.Material, dark: THREE.Material): THREE.Group {
       gun.position.set(4.25, 0.06, 1.4);
       arm.add(gun);
       const n = nacelle(mat, 0.34, 2.4);
-      n.position.set(0.9, 0.06, 0.2);
+      n.position.set(0.9, 0.06, -0.3);
       arm.add(n);
       // A warm light at the tip, and a thin fire trail behind it that burns on boost.
       const tip = glowSprite(0xffa040, 1.3, 0.9);
@@ -827,24 +830,31 @@ function emberShip(
     const box = new THREE.Box3().setFromObject(ship.group);
     const c = box.getCenter(new THREE.Vector3());
     ship.group.position.set(-c.x, -c.y, -c.z);
+    saucerTail(ship.group, look.glass === 'none');
     // Grown to a fighter's size: the Garage's saucer is a car.
     const inner = new THREE.Group();
     inner.add(ship.group);
     inner.scale.setScalar(SAUCER_SCALE);
     group.add(inner);
     glazeShip(group, look.glass, env);
-    return { group, ship, glows: [] };
+    return { group, ship, glows: glowsOf(group) };
   }
-  const ship = buildShip(hull, fireById(EMBER_FIRE), env, {
-    frame: FRAME_OF[kind],
-    tail: kind === 'talon' ? 'lean' : 'twin',
-    reactors: kind === 'cross' ? 'quad' : 'side',
-    bubble: kind === 'bracket' ? 'visor' : 'racer',
-    core: 'none',
-    ...parts,
-    // The space look sets the windows, over the Garage's glass.
-    glass: 'chrome',
-  });
+  const ship = buildShip(
+    hull,
+    fireById(EMBER_FIRE),
+    env,
+    {
+      frame: FRAME_OF[kind],
+      tail: kind === 'talon' ? 'lean' : 'twin',
+      reactors: kind === 'cross' ? 'quad' : 'side',
+      bubble: kind === 'bracket' ? 'visor' : 'racer',
+      core: 'none',
+      ...parts,
+      // The space look sets the windows, over the Garage's glass.
+      glass: 'chrome',
+    },
+    { bare: look.glass === 'none' },
+  );
   const group = new THREE.Group();
   const inner = new THREE.Group();
   inner.add(ship.group);
@@ -858,11 +868,74 @@ function emberShip(
   group.add(inner);
   glazeShip(group, look.glass, env);
   for (const l of wingLights(inner)) group.add(l);
+  return { group, ship, glows: glowsOf(inner) };
+}
+
+/** The engine glows that breathe with the speed. */
+function glowsOf(of: THREE.Object3D): THREE.Sprite[] {
   const glows: THREE.Sprite[] = [];
-  inner.traverse((o) => {
+  of.traverse((o) => {
     if (o instanceof THREE.Sprite && o.userData.glow) glows.push(o);
   });
-  return { group, ship, glows };
+  return glows;
+}
+
+/** The saucer's space tail: two fins in its paint, its thrusters drawn out past the rim, and the
+ * dome off when it flies without a hull. */
+function saucerTail(ship: THREE.Group, bare: boolean) {
+  const body = ship.children[0];
+  const cabin: THREE.Object3D[] = [];
+  let paint: THREE.Material | undefined;
+  body.traverse((o) => {
+    if (o.userData.cabin) cabin.push(o);
+    if (!(o instanceof THREE.Mesh)) return;
+    if (o.material.name === HULL_MATERIAL) paint ??= o.material;
+    if (o.userData.thruster) {
+      o.scale.set(1.7, 4, 1.7);
+      o.position.z = 0;
+    } else if (o.userData.lenK) {
+      o.scale.set(1.7, 1, 1.7);
+      o.position.z = -0.32;
+    }
+  });
+  if (bare)
+    for (const o of cabin) {
+      o.removeFromParent();
+      disposeAll(o);
+    }
+  if (!paint) return;
+  const skin = finPaint(paint);
+  for (const s of [-1, 1]) {
+    const fire = glowSprite(WARM_RED, 0.5, 0.9);
+    fire.position.set(s * 0.3, -0.02, -0.34);
+    fire.userData.glow = 0.5;
+    body.add(fire);
+    const fin = wingFrom(
+      [
+        [0, 0.62],
+        [0.5, 0.14],
+        [0.5, -0.1],
+        [0, -0.02],
+      ],
+      0.04,
+      skin,
+    );
+    // Stood up on its root.
+    fin.rotation.z = Math.PI / 2;
+    fin.position.set(s * 0.52, 0.06, 0.3);
+    fin.userData.fin = true;
+    body.add(fin);
+  }
+}
+
+/** From a ship's middle to its furthest wing tip, fires and lights left out. */
+function halfSpan(group: THREE.Group): number {
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  group.traverse((o) => {
+    if (o instanceof THREE.Mesh && !o.material.transparent) box.expandByObject(o);
+  });
+  return Math.max(box.max.x, -box.min.x);
 }
 
 /** Hides one wing (or, on ships without, one side piece) and brings it back. */
@@ -905,6 +978,7 @@ export function buildFighter(
     let spin = 0;
     return {
       group,
+      half: halfSpan(group),
       damage: weather(group),
       update(t, dt, speedN) {
         // The plain balls turn slowly; the winged big ones fly level.
@@ -932,6 +1006,7 @@ export function buildFighter(
   });
   return {
     group,
+    half: halfSpan(group),
     damage: weather(group, { worn: look?.wear === 'worn' }),
     update(t, dt, speedN, pose = CRUISE_POSE) {
       ship.update(FLYING, t, dt, 0.8 + speedN, speedN, speedN > 0.8 ? speedN - 0.6 : 0);

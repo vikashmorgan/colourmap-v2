@@ -983,7 +983,7 @@ weak."
 
 - **Windows**: no more mirror canopies. Every Rebel ship has glossy black windows; for yours you can
   choose **Black** or **Same metal** (they then take its colour and finish), next to Clean / Worn. The
-  Garage's own glass choice does not apply in space. The pirates' cockpits were dark already.
+  Garage's own glass choice does not apply in space. The third choice is **No hull** (Round 39). The pirates' cockpits were dark already.
 - **Damage shows**: every fighter on both sides weathers with the life it has lost: paint flakes to
   the metal, stains spread, burnt patches grow. Repair cleans it off again. It adds to your Worn finish.
 - The big ships do too: an escort by the guns and towers shot off it, the pirate mothership by its
@@ -1086,7 +1086,8 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
   camps. You see it from the fight above and can fly down over it. The sand and the rocks are solid
   to ships and bolts.
 - **Drive mode**: your own ship drops to the sand and drives. It floats just over the ground, slides
-  in the turns, flies off the dunes and skims the lake, with a torn red flag at its tail. The fight
+  in the turns, flies off the dunes and skims the lake (it had a torn red flag at its tail; taken off
+  2026-12-25: "No flag on my ship"). The fight
   waits, out of sight, until you leave.
 - **Three rivals**, each its own car: **Rust** (a teal muscle car, even at everything), **The Ox** (an
   armoured truck on six wheels: slowest flame, never minds water or a shove) and **Needle** (a low
@@ -1577,3 +1578,26 @@ is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts
   either fighter can call it and either can get away.
 - **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.
 - **The blades are the brightest thing there.** The floors are dark and their shine is held down.
+
+## Round 39: your ship's back, no hull, and the Drive game's lean (built 2026-12-25)
+
+Asked 2026-12-25, from the Mars Rally on a phone: "No flag on my ship. And more tilt to the movements of
+ship like in the drive game same dynamics as drive game. Two vertical fins at back of ship same colour
+as ship. No hull should be an option in ship design at start and nothin behind the ractorz. So it leaves
+space for fire. If not clean make reactors longer than back of ship".
+
+- **No flag** on your ship in the rally. The flags at the gates stay.
+- **Two upright fins** at the back of every Rebel ship, in the ship's own colour and finish, standing
+  between the reactors. They replace the tail chosen in the Garage, in the space game only.
+- **Only fire behind the reactors**: their mouths open just past the ship's back, so no wing, fin or hull
+  lies under or behind the flames. The Saucer's two thrusters reach out past its rim and always glow.
+- **No hull**: a third choice beside Black and Same metal windows, now under the name Hull. The middle
+  body and cockpit come off, and the wing, the reactors and the fins fly on. The Cross keeps a thin blade
+  and the Saucer its disc.
+- **The Drive game's lean**: in the rally and in free flight the ship leans up to about 60 degrees into a
+  full turn (it was 29 and 40), with the same numbers as the hover ship on the Drive's Mars. A turn
+  swings in and out instead of starting at once; on the sand the ship also tips with the ground; in a
+  jump it leans further and its flight bends with the stick. The camera takes a third of the lean. A
+  wide ship rises a little as it leans low over the sand, so no wing cuts into it.
+- The race itself is unchanged: speeds, flame, rivals and track.
+- Code: `lib/art/ship-feel.ts`, `components/drive/ship-frames.ts` (`pairFins`), `components/space/fighters.ts`.

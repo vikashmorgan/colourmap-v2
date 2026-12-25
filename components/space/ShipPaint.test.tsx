@@ -30,6 +30,8 @@ describe('the paint choice', () => {
     expect(onChange).toHaveBeenLastCalledWith({ colour: 'sage', wear: 'worn', glass: 'black' });
     fireEvent.click(screen.getByRole('button', { name: 'Same metal' }));
     expect(onChange).toHaveBeenLastCalledWith({ colour: 'rust', wear: 'worn', glass: 'metal' });
+    fireEvent.click(screen.getByRole('button', { name: 'No hull' }));
+    expect(onChange).toHaveBeenLastCalledWith({ colour: 'rust', wear: 'worn', glass: 'none' });
     fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
     expect(onChange).toHaveBeenLastCalledWith({ colour: 'rust', wear: 'clean', glass: 'black' });
   });
