@@ -17,18 +17,27 @@ export interface Hit {
 }
 
 export interface Place {
-  /** Standing so that the middle of the fight is at 0,0,0. */
+  /** All there is to see. */
   group: THREE.Group;
+  /** Where in it the fight stands, its middle at 0,0,0; the world's own middle when left out. */
+  stage?: THREE.Object3D;
+  /** It brings its own sun; the fight then adds only a thin light from behind. */
+  sunlit?: boolean;
+  /** How far there is something to see (m). */
+  far?: number;
   power: Power;
   /** The place's own floor is drawn; otherwise the fight lays its dark mirror floor. */
   floor: boolean;
   /** Something low stands round the floor from this far out, this high: the camera looks over it. */
   rim?: { r: number; top: number };
   background: THREE.ColorRepresentation;
-  fog: THREE.Fog | null;
-  step(t: number, dt: number, hits: Hit[]): void;
-  /** Draws its power at work: where, and how long since the call (-1: at rest). */
-  force(at: Vec2, age: number): void;
+  fog: THREE.Fog | THREE.FogExp2 | null;
+  step(t: number, dt: number, hits: Hit[], camera?: THREE.Camera): void;
+  /** Draws its power at work: where, how long since the call (-1: at rest), and who called it. */
+  force(at: Vec2, age: number, from: Vec2): void;
+  /** How far from the camera you stand (m): its power must not hide you from there. */
+  near?(away: number): void;
+  dispose?(): void;
 }
 
 /** Everything drifting up off the floor while the weight is gone. */

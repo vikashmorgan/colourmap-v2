@@ -239,6 +239,8 @@ describe('Mothership', () => {
     fireEvent.click(screen.getByRole('button', { name: /pirate/i }));
     await waitFor(() => expect(FakeScene.made.at(-1)?.side).toBe('pirates'));
     act(() => FakeScene.made.at(-1)?.onStatus(status({ room: 'ballroom' })));
-    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe('/geometry-field/blade');
+    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(
+      '/geometry-field/blade?place=ball',
+    );
   });
 });

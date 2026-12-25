@@ -446,8 +446,12 @@ interface Ring {
 }
 
 /** Rings that open and fade: flat on the floor for a landing, standing up for a push. */
+const AHEAD = new THREE.Vector3(0, 0, 1);
+
 export class Rings {
   readonly group = new THREE.Group();
+  /** How bright they all are: less in daylight. */
+  strength = 1;
   private all: Ring[] = [];
   constructor(readonly most = 10) {
     for (let i = 0; i < most; i++) {
@@ -485,7 +489,7 @@ export class Rings {
   ) {
     const r = this.all.reduce((a, b) => (b.t / (b.life || 1e-3) > a.t / (a.life || 1e-3) ? b : a));
     r.mesh.position.copy(at);
-    if (way) r.mesh.lookAt(at.clone().add(way));
+    if (way) r.mesh.quaternion.setFromUnitVectors(AHEAD, way.clone().normalize());
     else r.mesh.rotation.set(-Math.PI / 2, 0, 0);
     r.move = way ? way.clone() : new THREE.Vector3();
     r.t = -delay;
@@ -511,7 +515,7 @@ export class Rings {
       r.mesh.scale.setScalar(r.from + (r.to - r.from) * e);
       r.mesh.position.addScaledVector(r.move, dt);
       const m = (r.mesh.material as THREE.ShaderMaterial).uniforms;
-      m.uK.value = r.k * (1 - u) ** 1.6;
+      m.uK.value = this.strength * r.k * (1 - u) ** 1.6;
       m.uIn.value = 0.45 + 0.4 * u;
     }
   }

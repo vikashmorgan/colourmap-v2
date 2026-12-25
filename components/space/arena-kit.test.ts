@@ -4,11 +4,13 @@ import {
   BIG,
   blows,
   deckSkin,
+  dissolveNear,
   floorMesh,
   floorSkin,
   floorState,
   freeAll,
   heldFor,
+  NEAR,
   NOISE_ONLY,
   shaftOfLight,
   shrunk,
@@ -76,5 +78,26 @@ describe('what the arenas share', () => {
     for (const o of [dust, shaft, floor]) o.geometry.addEventListener('dispose', gone);
     freeAll(g);
     expect(gone).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('what comes between the camera and you', () => {
+  it('dissolves, once, and keeps the skin it had', () => {
+    const skin = new THREE.MeshStandardMaterial();
+    skin.onBeforeCompile = (s) => {
+      s.uniforms.uOwn = { value: 1 };
+    };
+    const both = new THREE.Group();
+    both.add(new THREE.Mesh(undefined, skin), new THREE.Mesh(undefined, skin));
+    dissolveNear(both);
+    const s = { uniforms: {}, vertexShader: '', fragmentShader: 'void main() {\n}' } as never as {
+      uniforms: Record<string, unknown>;
+      fragmentShader: string;
+    };
+    skin.onBeforeCompile(s as never, null as never);
+    expect(s.uniforms.uOwn).toBeDefined();
+    expect(s.uniforms.uNear).toBe(NEAR);
+    expect(s.fragmentShader.match(/discard/g)).toHaveLength(1);
+    expect(skin.customProgramCacheKey()).toMatch(/\|near$/);
   });
 });

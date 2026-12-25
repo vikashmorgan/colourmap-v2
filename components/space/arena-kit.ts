@@ -26,6 +26,38 @@ export const shrunk = <T extends THREE.Object3D>(g: T): T => {
   return g;
 };
 
+/**
+ * How far off the fighter you follow stands (m): a Force thins to a veil nearer than that, so it never
+ * hides you from the camera. 0: nothing thins.
+ */
+export const NEAR = { value: 0 };
+export const NEAR_GLSL = `uniform float uNear;
+  float veil(){ return mix(0.12, 1.0, smoothstep(uNear - 1.2, uNear - 0.2, 1.0 / gl_FragCoord.w)); }`;
+
+/** The same for something solid: what is nearer than the fighter dissolves. */
+export function dissolveNear(o: THREE.Object3D) {
+  o.traverse((m) => {
+    if (!(m instanceof THREE.Mesh)) return;
+    const skin = m.material as THREE.Material;
+    if (skin.userData.dissolves) return;
+    skin.userData.dissolves = true;
+    const { onBeforeCompile } = skin;
+    const key = skin.customProgramCacheKey();
+    skin.onBeforeCompile = (s, r) => {
+      onBeforeCompile.call(skin, s, r);
+      s.uniforms.uNear = NEAR;
+      s.fragmentShader = `${NEAR_GLSL}\n${s.fragmentShader.replace(
+        'void main() {',
+        `void main() {
+          float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (veil() < 0.14 + 0.85 * grain) discard;`,
+      )}`;
+    };
+    skin.customProgramCacheKey = () => `${key}|near`;
+  });
+  return o;
+}
+
 /** A heavy landing, a push or a last cut: where on the floor (m), and how hard (0..1). */
 export interface Hit {
   at: [number, number];

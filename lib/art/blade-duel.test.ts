@@ -9,6 +9,7 @@ import {
   HANG,
   newDuel,
   type Pad,
+  type Power,
   paceOf,
   press,
   promptOf,
@@ -315,11 +316,117 @@ describe('the Force', () => {
 
   it('strikes instead of lifting where the place says so', () => {
     const { d, f } = facing('guard', 3);
-    d.power = { ...WEIGHTLESS, name: 'Bell', lifts: false };
+    d.power = { ...WEIGHTLESS, name: 'Bell', does: 'strike' };
     d.charge = 1;
     const life = f.life;
     tap(d, 'push', 1);
     expect(f.life).toBeLessThan(life);
+  });
+});
+
+describe('the powers of the four arenas', () => {
+  /** What the arenas bring: a circle on the floor, there from `wind` to `land`. */
+  const power = (o: Partial<Power>): Power => ({
+    ...WEIGHTLESS,
+    name: 'Test',
+    wind: 0.5,
+    land: 1.2,
+    over: 1.5,
+    touches: (at, age, p) => age > 0.5 && age < 1.2 && Math.hypot(p[0] - at[0], p[1] - at[1]) < 3,
+    ...o,
+  });
+  /** Eclipse in its second phase, about to call the place on you. */
+  const calling = (o: Partial<Power>) => {
+    const got = facing('rival', 4);
+    got.d.power = power(o);
+    Object.assign(got.f, { phase: 2, callWait: 0, wait: 0 });
+    got.d.turn = 0;
+    return got;
+  };
+
+  it('hold whoever the ring closes round, and barely hurt', () => {
+    const { d, f } = facing('guard', 3);
+    d.power = power({ does: 'hold' });
+    d.charge = 1;
+    const life = f.life;
+    tap(d, 'push', 0.8);
+    expect(f.act).toBe('reel');
+    expect(life - f.life).toBeLessThan(20);
+    const at = [...f.pos];
+    run(d, 1);
+    expect(f.act).toBe('reel');
+    expect(Math.hypot(f.pos[0] - at[0], f.pos[1] - at[1])).toBeLessThan(0.6);
+  });
+
+  it('hide you behind a wall no blow comes through', () => {
+    const blow = (wall: boolean) => {
+      const { d, f } = facing('guard', 1.8);
+      d.power = power({ does: 'wall', wind: 0, over: 9, touches: (_a, _t, p) => p[1] < 6.4 });
+      if (wall) d.called = { at: [0, 5], from: [0, 7], mine: true, age: 0, hit: [] };
+      f.wait = 0;
+      d.turn = 0;
+      run(d, 2);
+      return d.you.life;
+    };
+    const whole = facing('guard').d.you.life;
+    expect(blow(false)).toBeLessThan(whole);
+    expect(blow(true)).toBe(whole);
+  });
+
+  it('are called on you by Eclipse too, for half the harm, and miss you if you walk off', () => {
+    const { d } = calling({ does: 'strike' });
+    const whole = d.you.life;
+    const seen = run(d, 0.9);
+    expect(seen.find((e) => e.type === 'power')).toMatchObject({ mine: false });
+    expect(d.you.life).toBeLessThan(whole);
+
+    const { d: e } = calling({ does: 'strike' });
+    run(e, 0.1);
+    expect(e.called?.at).toEqual([0, 7]);
+    e.you.pos = [6, 7];
+    run(e, 0.6);
+    expect(e.called?.hit).toEqual([]);
+  });
+
+  it('never let Eclipse hide or float: those are yours', () => {
+    for (const does of ['wall', 'lift'] as const) {
+      const { d } = calling({ does });
+      expect(has(run(d, 0.5), 'power')).toBe(false);
+    }
+  });
+
+  it('bring up Jump as a wave along the floor comes, and jumping clears it', () => {
+    const wave: Partial<Power> = {
+      does: 'strike',
+      fromCaller: true,
+      wind: 0.5,
+      over: 2,
+      touches: (at, age, p, o) =>
+        o.y < 0.8 &&
+        age > 0.5 &&
+        Math.abs(Math.hypot(p[0] - at[0], p[1] - at[1]) - (age - 0.5) * 9) < 0.6,
+    };
+    const { d } = calling(wave);
+    const whole = d.you.life;
+    let asked = false;
+    for (let i = 0; i < 100; i++) {
+      run(d, DT);
+      if (!asked && promptOf(d)?.kind === 'jump') {
+        asked = true;
+        press(d, 'jump');
+      }
+    }
+    expect(asked).toBe(true);
+    expect(d.you.life).toBe(whole);
+  });
+
+  it('answer to you first: a full push takes the place back', () => {
+    const { d } = calling({ does: 'strike' });
+    run(d, 0.05);
+    expect(d.called?.mine).toBe(false);
+    d.charge = 1;
+    tap(d, 'push', 0.3);
+    expect(d.called?.mine).toBe(true);
   });
 });
 

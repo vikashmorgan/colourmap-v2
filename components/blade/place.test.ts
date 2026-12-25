@@ -28,11 +28,11 @@ describe('the pirates’ ball room as a place to fight', () => {
       });
       return most;
     };
-    p.force([0, 0], -1);
+    p.force([0, 0], -1, [0, 0]);
     p.step(0, 1 / 60, []);
     const rest = motes();
     for (let t = 0; t < 1; t += 1 / 60) {
-      p.force([0, 0], t);
+      p.force([0, 0], t, [0, 0]);
       p.step(t, 1 / 60, []);
     }
     expect(motes()).toBeGreaterThan(rest);

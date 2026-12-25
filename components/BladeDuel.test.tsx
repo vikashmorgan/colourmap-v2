@@ -16,7 +16,7 @@ class FakeScene {
   onPrompt: (at: { x: number; y: number } | null) => void = () => {};
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { stage: number },
+    readonly opts: { stage: number; place?: (r: unknown) => unknown },
   ) {
     if (FakeScene.fail) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -26,6 +26,8 @@ class FakeScene {
   }
 }
 vi.mock('@/components/blade/scene', () => ({ DuelScene: FakeScene }));
+const arenaPlace = vi.hoisted(() => vi.fn((id: string) => ({ id })));
+vi.mock('@/components/blade/arena-place', () => ({ arenaPlace }));
 
 import BladeDuel, { keyOf } from './BladeDuel';
 
@@ -50,7 +52,7 @@ async function mount() {
 beforeEach(() => {
   FakeScene.made = [];
   FakeScene.fail = false;
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?place=ball');
 });
 afterEach(() => {
   cleanup();
@@ -161,8 +163,35 @@ describe('the blade fight on screen', () => {
   });
 
   it('starts at the stage the address names, within reason', async () => {
-    window.history.replaceState(null, '', '/?stage=99');
+    window.history.replaceState(null, '', '/?place=ball&stage=99');
     expect((await mount()).opts.stage).toBe(4);
+  });
+
+  it('asks where to fight, and builds the arena you choose', async () => {
+    window.history.replaceState(null, '', '/');
+    render(<BladeDuel />);
+    const choice = await screen.findByRole('region', { name: 'Where to fight' });
+    expect(choice.querySelectorAll('button')).toHaveLength(5);
+    expect(FakeScene.made).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
+    await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+    expect(screen.queryByRole('region', { name: 'Where to fight' })).toBeNull();
+    const paper = {};
+    expect(FakeScene.made[0].opts.place?.(paper)).toEqual({ id: 'temple' });
+    expect(arenaPlace).toHaveBeenCalledWith('temple', paper, false);
+  });
+
+  it('lets you go and fight somewhere else when it is over', async () => {
+    const s = await mount();
+    expect(s.opts.place).toBeUndefined();
+    act(() => s.onStatus(status({ over: 'down' })));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Another place' }, { timeout: 3000 }),
+    );
+    expect(s.dispose).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: /The Red Lake/ }));
+    await waitFor(() => expect(FakeScene.made).toHaveLength(2));
+    expect(screen.queryByTestId('over')).toBeNull();
   });
 
   it('says so when there is no WebGL', async () => {

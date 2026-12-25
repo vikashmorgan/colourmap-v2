@@ -497,9 +497,21 @@ export class DuelBody {
     }));
   }
 
+  /** Where a part of the body is in the arena's metres, wherever in the world the arena stands. */
+  private here(o: THREE.Object3D): THREE.Vector3 {
+    return o.getWorldPosition(v()).applyMatrix4(this.home());
+  }
+
+  /** From the world back to the arena's metres. */
+  private home(): THREE.Matrix4 {
+    const at = this.group.parent;
+    return at ? this.back.copy(at.matrixWorld).invert() : this.back.identity();
+  }
+  private back = new THREE.Matrix4();
+
   /** The hand that pushes, in the arena's metres. */
   palm(): THREE.Vector3 {
-    return this.arms[0].parts[3].getWorldPosition(v());
+    return this.here(this.arms[0].parts[3]);
   }
 
   /** Moves the body to where the rules have it. `near`: somebody to fight is about. */
@@ -629,9 +641,8 @@ export class DuelBody {
 
   private placeEdges(p: Pose) {
     const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize();
-    const q = this.inner.getWorldQuaternion(new THREE.Quaternion());
-    dir.applyQuaternion(q).normalize();
-    const mid = this.hilt.getWorldPosition(v());
+    dir.transformDirection(this.inner.matrixWorld).transformDirection(this.home());
+    const mid = this.here(this.hilt);
     const len = BLADE[this.skin] * this.size;
     const root = 0.16 * this.size;
     this.edges.forEach((e, i) => {
@@ -643,7 +654,7 @@ export class DuelBody {
 
   private drape(dt: number) {
     if (!this.cape) return;
-    const m = this.chest.matrixWorld;
+    const m = this.home().clone().multiply(this.chest.matrixWorld);
     const body = v(0, 0.05, 0).applyMatrix4(m);
     this.cape.update(
       dt,

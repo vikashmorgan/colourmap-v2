@@ -22,6 +22,7 @@ vi.mock('three', async (importOriginal) => {
 
 import * as THREE from 'three';
 import type { DuelEvent } from '@/lib/art/blade-duel';
+import { ballPlace } from './place';
 import { crossing, cutNormal, DuelScene, type DuelStatus } from './scene';
 
 const DT = 1 / 60;
@@ -110,6 +111,34 @@ describe('the blade fight, drawn', () => {
     run(DT);
     expect(at).toHaveBeenLastCalledWith(null);
     scene.dispose();
+  });
+
+  it('is fought where the place has its floor, however far out that is', () => {
+    const stage = new THREE.Group();
+    stage.position.set(500, 80, -300);
+    const step = vi.fn();
+    const dispose = vi.fn();
+    const near = vi.fn();
+    const scene = new DuelScene(document.createElement('canvas'), {
+      stage: 4,
+      autoplay: false,
+      rand,
+      place: () => {
+        const group = new THREE.Group();
+        group.add(stage);
+        return { ...ballPlace(), group, stage, rim: undefined, sunlit: true, step, near, dispose };
+      },
+    });
+    for (let t = 0; t < 2; t += DT) scene.frame(DT);
+    const eye = scene.camera.getWorldPosition(new THREE.Vector3());
+    expect(eye.distanceTo(stage.position)).toBeLessThan(25);
+    expect(eye.y).toBeGreaterThan(80);
+    expect(step.mock.lastCall?.[3]).toBe(scene.camera);
+    // Told how far you stand, so its power never hides you.
+    expect(near.mock.lastCall?.[0]).toBeGreaterThan(2);
+    expect(near.mock.lastCall?.[0]).toBeLessThan(12);
+    scene.dispose();
+    expect(dispose).toHaveBeenCalled();
   });
 
   it('keeps the camera above what stands round the floor', () => {

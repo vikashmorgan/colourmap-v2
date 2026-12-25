@@ -90,6 +90,9 @@ export class Halves {
     push: THREE.Vector3,
   ) {
     what.updateMatrixWorld(true);
+    // Everything here is in the arena's metres, wherever in the world the arena stands.
+    const home = new THREE.Matrix4();
+    if (what.parent) home.copy(what.parent.matrixWorld).invert();
     this.middle.copy(at);
     const plane = new THREE.Vector4(normal.x, normal.y, normal.z, normal.dot(at));
     for (const side of [1, -1]) {
@@ -101,11 +104,12 @@ export class Halves {
         // Light and glass go out; only the body falls.
         if (Array.isArray(o.material) || src instanceof THREE.ShaderMaterial || src.transparent)
           return;
-        const cut = cutMaterial(src, plane, this.hot, side, o.matrixWorld.clone());
+        const rest = home.clone().multiply(o.matrixWorld);
+        const cut = cutMaterial(src, plane, this.hot, side, rest);
         this.mats.push(cut);
         const mesh = new THREE.Mesh(o.geometry, cut);
         mesh.matrixAutoUpdate = false;
-        mesh.matrix.copy(o.matrixWorld);
+        mesh.matrix.copy(rest);
         mesh.matrix.premultiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
         mesh.frustumCulled = false;
         g.add(mesh);
