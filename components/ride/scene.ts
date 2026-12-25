@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { buildStroll, type StrollView } from '@/components/dali/stroll';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
@@ -11,6 +12,7 @@ import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
+import { closeDoor, mayStep, newStroll, type Stroll, stepStroll } from '@/lib/art/dali-stroll';
 import { type Gait, idleAt, PLAN } from '@/lib/art/lizard';
 import { START } from '@/lib/art/lizard-land';
 import {
@@ -77,6 +79,8 @@ export interface RideStatus {
   wave: number;
   beaten: number;
   over: boolean;
+  /** Dalí has painted a door, and you stand near enough to step through. */
+  door: boolean;
   /** Crabs still to shoot in this wave. */
   crabs: number;
   /** A line to say, or null. */
@@ -92,6 +96,12 @@ const SAY: Partial<Record<RideEvent['type'], string>> = {
   dismount: 'It waits for you here.',
   wild: 'A wild snail! Chase it, and jump on.',
   caught: 'You caught it! Hold on.',
+};
+/** What Dalí's door says for itself (docs/specs/drive-dali.md). */
+const DOOR_SAY = {
+  paint: 'Dalí is painting something for you.',
+  open: 'A door. Step through.',
+  far: 'Dalí has painted you a door. Come closer.',
 };
 /** Half the width of the square of sand that takes shadows. */
 const SHADE = 17;
@@ -142,6 +152,9 @@ export class RideScene {
   /** It has told you once that there are wild snails. */
   private toldWild = false;
   private spare: FoeView[] = [];
+  /** Dalí and his anteater, out for a walk. */
+  readonly stroll: Stroll = newStroll();
+  private dali: StrollView;
   private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
   private env: THREE.Texture;
   private budget: FrameBudget;
@@ -237,6 +250,8 @@ export class RideScene {
       this.slime.set(id, slime);
       this.scene.add(v.group, slime.mesh);
     });
+    this.dali = buildStroll(this.env, this.tracks, !this.phone);
+    this.scene.add(this.dali.group);
     this.sit();
     this.draw(0, []);
     this.snapCamera();
@@ -248,6 +263,7 @@ export class RideScene {
   again() {
     const { rand, game } = this.ride;
     Object.assign(this.ride, newRide(this.world.land, START.at, START.yaw, rand, game));
+    Object.assign(this.stroll, newStroll());
     this.world.ground.around(...START.at, true);
     this.rearing = 9;
     this.sit();
@@ -334,6 +350,20 @@ export class RideScene {
     this.raf = requestAnimationFrame(loop);
   }
 
+  /** Mars stands still while you are in the throne room. */
+  pause() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  /** You are back: Dalí lets his door go, and everything moves on. */
+  resume() {
+    if (this.raf) return;
+    this.last = 0;
+    closeDoor(this.stroll);
+    this.start();
+  }
+
   frame(dt: number) {
     this.step(dt);
     this.renderer.render(this.scene, this.camera);
@@ -346,6 +376,7 @@ export class RideScene {
     const events = takeEvents(this.ride);
     const { pos } = youAt(this.ride);
     this.world.ground.around(...pos);
+    const door = stepStroll(this.stroll, this.world.land, pos, dt);
     this.draw(dt, events);
     this.moveCamera(dt);
     this.world.update(this.t, this.camera);
@@ -354,7 +385,7 @@ export class RideScene {
       const { yaw } = youAt(this.ride);
       this.onEvents(events, { pos: [pos[0], this.world.land.floor(...pos), pos[1]], yaw });
     }
-    const said = events
+    const heard = events
       .map((e) => {
         if (e.type === 'wave' && this.ride.game) return `Wave ${e.wave}`;
         // The first one is worth a word; after that you know them.
@@ -363,12 +394,15 @@ export class RideScene {
         return SAY[e.type];
       })
       .find(Boolean);
+    const far = door === 'open' && !mayStep(this.stroll, pos);
+    const said = heard ?? (door ? DOOR_SAY[far ? 'far' : door] : undefined);
     this.sendStatus(!!said, said);
   }
 
   private draw(dt: number, events: RideEvent[]) {
     this.drawLizard(dt, events);
     this.drawSnails(dt);
+    this.dali.update(this.t, this.stroll, this.world.land, youAt(this.ride).pos);
     this.drawTracks(dt);
     if (events.some((e) => e.type === 'mount')) this.sit();
     this.drawYou(dt, events);
@@ -837,6 +871,7 @@ export class RideScene {
       up: r.lizard.up,
       glide: on ? on.boosting : r.lizard.glide !== null,
       ready: on ? !on.boosting && on.rest === 0 : r.lizard.glide === null && r.lizard.rest === 0,
+      door: !r.over && mayStep(this.stroll, youAt(r).pos),
       crabs: r.wait >= 0 ? 0 : crabsLeft(r),
       say,
     };
@@ -851,6 +886,7 @@ export class RideScene {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.lizard.dispose();
+    this.dali.dispose();
     this.you.dispose();
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
     for (const v of [...this.snails.values(), ...this.slime.values()]) v.dispose();

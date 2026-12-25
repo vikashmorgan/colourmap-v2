@@ -6,6 +6,7 @@
  * slow down and get off to walk.
  */
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
@@ -19,6 +20,8 @@ import { GUNS } from '@/lib/art/space-crabs';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
+// Dalí's throne room loads only when you step into it.
+const ThroneRoom = dynamic(() => import('@/components/ThroneRoom'), { ssr: false });
 const START: RideStatus = {
   riding: true,
   action: null,
@@ -31,6 +34,7 @@ const START: RideStatus = {
   wave: 0,
   beaten: 0,
   over: false,
+  door: false,
   crabs: 0,
   say: null,
 };
@@ -43,6 +47,10 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
   const [say, setSay] = useState('');
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [inRoom, setInRoom] = useState(false);
+  const inRoomRef = useRef(false);
+
+  const enterRef = useRef(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -55,14 +63,16 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
     const steer = () => {
       const s = sceneRef.current;
       if (!s) return;
+      if (inRoomRef.current) return;
       const { x, y } = padOf(keys);
       s.pad = { x, y, fire: keys.has(' ') };
     };
     const down = (e: KeyboardEvent) => {
       const s = sceneRef.current;
       const k = e.key.toLowerCase();
-      if (!s) return;
+      if (!s || inRoomRef.current) return;
       if (!e.repeat) {
+        if (k === 'f') enterRef.current();
         if (k === 'g') s.swapGun();
         if (k === 'e' || k === 'enter') s.act();
         if (k === 'r') s.standUp();
@@ -126,6 +136,23 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
       sceneRef.current = null;
     };
   }, [game]);
+
+  /** Through Dalí's painted door: Mars stands still while you are away. */
+  const enter = () => {
+    const s = sceneRef.current;
+    if (!s?.status().door) return;
+    s.pad = { x: 0, y: 0, fire: false };
+    s.pause();
+    inRoomRef.current = true;
+    setInRoom(true);
+    setSay('');
+  };
+  enterRef.current = enter;
+  const leave = () => {
+    inRoomRef.current = false;
+    setInRoom(false);
+    sceneRef.current?.resume();
+  };
 
   // What is said fades once there was time to read it.
   useEffect(() => {
@@ -348,7 +375,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           }}
         >
           WASD or arrows ride · Space fire · Shift superboost · J leap (hold: higher) · K kickflip ·
-          R stand up · G gun · E jump on, get off
+          R stand up · G gun · E jump on, get off · F step through a door
         </p>
       )}
       <nav
@@ -368,6 +395,22 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           pointerEvents: 'none',
         }}
       >
+        {status.door && (
+          <button
+            type="button"
+            data-testid="door"
+            onClick={enter}
+            style={{
+              ...pill,
+              padding: '12px 24px',
+              fontSize: 16,
+              background: '#f2ac3a',
+              color: '#5C3018',
+            }}
+          >
+            Step through the door
+          </button>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {status.action && (
             <button
@@ -470,6 +513,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           </button>
         </div>
       </nav>
+      {inRoom && <ThroneRoom onLeave={leave} />}
       {status.over && (
         <div
           role="dialog"

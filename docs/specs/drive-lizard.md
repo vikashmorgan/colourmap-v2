@@ -66,6 +66,11 @@ shadows (`drive-space.md`, "Round 43").
   speed the lizard runs over the small ones. A snap only costs you speed, or shoves you back on foot.
   There is no life to lose and no score.
 
+## Dalí
+
+He walks his anteater on the dunes ahead of where you start, and paints a door when you come near. See
+`drive-dali.md`.
+
 ## Wild snails
 
 Asked 2026-12-25: "when I'm in my lizard … I can see like other mounts in the game, like the snails on
