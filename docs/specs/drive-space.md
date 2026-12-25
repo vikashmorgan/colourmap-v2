@@ -945,6 +945,12 @@ necessarily need to see what's inside … a bit geometric, triangles shape … t
 - Solid as before, the walls of windows too, and they throw a full shadow on the sand.
 - From far off each is drawn plainer.
 
+## Mars: the mounds (built 2026-12-25)
+
+Six termite mounds built by aliens stand at (1350, 3500), 210 m round, on level sand: `moundField()` in
+`components/mound/field.ts`. What happens in them is `drive-mounds.md`, and so are the aliens that
+leap onto your ship in flight.
+
 ## Mars: the desert town (built 2026-12-24)
 
 Asked 2026-12-24, of the lake and the dark box towers that stood behind it: "too saturated, out of

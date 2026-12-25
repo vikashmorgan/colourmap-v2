@@ -109,6 +109,7 @@ const START: SpaceStatus = {
   falling: false,
   charge: 0,
   inWave: 0,
+  boarders: 0,
 };
 
 /** Where your gun choices are kept on this device. */
@@ -140,6 +141,13 @@ export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
   return 'Pirate mothership down';
 }
 
+/** A button that would help you right now: aliens are on your hull (lib/art/boarders.ts). */
+const CALLED: CSSProperties = {
+  border: '1px solid #ffd58a',
+  background: 'rgba(190,100,30,0.7)',
+  boxShadow: '0 0 28px rgba(255,170,70,0.75)',
+  fontWeight: 700,
+};
 /** Two taps of the same turn key within this many ms make a barrel roll. */
 export const DOUBLE_TAP_MS = 260;
 
@@ -1113,14 +1121,26 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                   <button
                     type="button"
                     onClick={roll}
-                    style={{ ...pill, width: 68, height: 68, fontSize: 14 }}
+                    style={{
+                      ...pill,
+                      width: 68,
+                      height: 68,
+                      fontSize: 14,
+                      ...(status.boarders > 0 && status.parts.wings ? CALLED : {}),
+                    }}
                   >
                     Roll
                   </button>
                   <button
                     type="button"
                     {...holdProps('boost')}
-                    style={{ ...pill, width: 78, height: 78, fontSize: 15 }}
+                    style={{
+                      ...pill,
+                      width: 78,
+                      height: 78,
+                      fontSize: 15,
+                      ...(status.boarders > 0 && !status.parts.wings ? CALLED : {}),
+                    }}
                   >
                     Boost
                   </button>

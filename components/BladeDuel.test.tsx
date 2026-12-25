@@ -29,6 +29,9 @@ vi.mock('@/components/blade/scene', () => ({ DuelScene: FakeScene }));
 const arenaPlace = vi.hoisted(() => vi.fn((id: string) => ({ id })));
 vi.mock('@/components/blade/arena-place', () => ({ arenaPlace }));
 
+const moundPlace = vi.hoisted(() => vi.fn((light: boolean) => ({ mound: light })));
+vi.mock('@/components/mound/place', () => ({ moundPlace }));
+
 import BladeDuel, { keyOf } from './BladeDuel';
 
 const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
@@ -204,6 +207,26 @@ describe('the blade fight on screen', () => {
 
   it('goes back to the fights when opened from there', () => {
     render(<BladeDuel fights />);
+    expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
+  });
+
+  it('goes straight to the mounds on a hunt, with a queen at the end of it', async () => {
+    window.history.replaceState(null, '', '/mound-hunt?stage=9');
+    render(<BladeDuel hunt />);
+    await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+    const s = FakeScene.made[0];
+    expect(screen.queryByRole('region', { name: 'Where to fight' })).toBeNull();
+    expect(s.opts.stage).toBe(3);
+    expect(s.opts.place?.({})).toEqual({ mound: false });
+    await screen.findByRole('navigation', { name: 'Fight' });
+    act(() => s.onEvents([{ type: 'open', stage: 1 }], { pos: [0, 0], view: 0 }));
+    expect(screen.getByTestId('stage').textContent).toBe('The way is open');
+    act(() => s.onStatus(status({ rival: 0.5 })));
+    expect(screen.getByLabelText('The queen')).toBeDefined();
+    act(() => s.onStatus(status({ over: 'won' })));
+    const over = await screen.findByTestId('over', {}, { timeout: 4000 });
+    expect(over.textContent).toContain('The queen is gone.');
+    expect(screen.queryByRole('button', { name: 'Another place' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
   });
 

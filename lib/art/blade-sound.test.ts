@@ -26,6 +26,19 @@ describe('what a blade fight sounds like', () => {
     expect(bladeCue({ ...at, parry: false }, ear)?.kind).toBe('clash');
   });
 
+  it('voices the mounds: a way falling open, something hatching, the roof coming down', () => {
+    const open = bladeCue({ type: 'open', stage: 1 }, ear);
+    const hatch = bladeCue({ type: 'hatch', bud: 1, pos: [4, 0] }, ear);
+    expect(open?.kind).toBe('slam');
+    expect(hatch?.gain).toBeLessThan(open?.gain ?? 0);
+    expect(bladeCue({ type: 'power', name: 'Cave-in', at: [0, 0] } as never, ear)?.kind).toBe(
+      'sand',
+    );
+    const slice = (kind: 'mason' | 'queen') =>
+      bladeCue({ type: 'slice', id: 1, kind, move: 'cut1', yaw: 0 }, ear);
+    expect(slice('mason')?.pitch).toBeGreaterThan(slice('queen')?.pitch ?? 9);
+  });
+
   it('voices every big moment and leaves the small ones silent', () => {
     const p: [number, number] = [0, 0];
     const kinds = [

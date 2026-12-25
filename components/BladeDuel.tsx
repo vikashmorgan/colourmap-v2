@@ -22,6 +22,7 @@ import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import { HUNT } from '@/lib/art/mound-hunt';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -90,13 +91,26 @@ function Line({ u, colour, label }: { u: number; colour: string; label: string }
   );
 }
 
-/** `fights`: opened as Arena Sword Fights (docs/specs/drive-fights.md), so Leave goes back there. */
-export default function BladeDuel({ fights = false }: { fights?: boolean }) {
+/** What is said of the last one standing in your way. */
+const ECLIPSE = { name: 'Eclipse', beaten: 'Eclipse is broken.' };
+const QUEEN = { name: 'The queen', beaten: 'The queen is gone.' };
+
+/**
+ * `fights`: opened as Arena Sword Fights (docs/specs/drive-fights.md), so Leave goes back there.
+ * `hunt`: opened as the Mound Hunt (docs/specs/drive-mounds.md): one place, its own rooms and queen.
+ */
+export default function BladeDuel({
+  fights = false,
+  hunt = false,
+}: {
+  fights?: boolean;
+  hunt?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<DuelScene | null>(null);
   const promptRef = useRef<HTMLButtonElement>(null);
   /** Where you fight: null while you choose, undefined until the address has been read. */
-  const [place, setPlace] = useState<PlaceId | null | undefined>(undefined);
+  const [place, setPlace] = useState<PlaceId | 'mound' | null | undefined>(undefined);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
@@ -109,8 +123,8 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
   const press = (what: Command) => sceneRef.current?.press(what);
 
   useEffect(() => {
-    setPlace(placeOf(new URLSearchParams(window.location.search).get('place')));
-  }, []);
+    setPlace(hunt ? 'mound' : placeOf(new URLSearchParams(window.location.search).get('place')));
+  }, [hunt]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -152,15 +166,22 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
     Promise.all([
       import('@/components/blade/scene'),
       // The four arenas bring the jungle and the mine with them: only when one is chosen.
-      place === 'ball' ? null : import('@/components/blade/arena-place'),
+      place === 'ball' || place === 'mound' ? null : import('@/components/blade/arena-place'),
+      place === 'mound' ? import('@/components/mound/place') : null,
     ])
-      .then(([{ DuelScene }, arenas]) => {
+      .then(([{ DuelScene }, arenas, mound]) => {
         if (gone) return;
         const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
-        const stage = Number.isInteger(from) ? Math.max(0, Math.min(STAGES.length - 1, from)) : 0;
+        const stage = Number.isInteger(from)
+          ? Math.max(0, Math.min((mound ? HUNT : STAGES).length - 1, from))
+          : 0;
         scene = new DuelScene(canvas, {
           stage,
-          place: arenas && place !== 'ball' ? (r) => arenas.arenaPlace(place, r, phone) : undefined,
+          place: mound
+            ? () => mound.moundPlace(phone)
+            : arenas && place !== 'ball' && place !== 'mound'
+              ? (r) => arenas.arenaPlace(place, r, phone)
+              : undefined,
         });
         setReady(true);
         sceneRef.current = scene;
@@ -171,6 +192,7 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
             const cue = bladeCue(e, ear);
             if (cue) sound.play(cue);
             if (e.type === 'stage') setTitle(e.name);
+            if (e.type === 'open') setTitle('The way is open');
           }
         };
         scene.onPrompt = (at) => {
@@ -248,6 +270,7 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
     steer(0, 0);
   };
 
+  const last = hunt ? QUEEN : ECLIPSE;
   const prompt = status.prompt;
   const calls = prompt?.kind;
   const round = (size: number, lit: boolean): CSSProperties => ({
@@ -358,12 +381,14 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
           <Line u={status.life} colour="#f2ac3a" label="Your life" />
           {status.rival !== null && (
             <div style={{ display: 'grid', gap: 4 }}>
-              <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>ECLIPSE</span>
-              <Line u={status.rival} colour="#ff3a24" label="Eclipse" />
+              <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>
+                {last.name.toUpperCase()}
+              </span>
+              <Line u={status.rival} colour="#ff3a24" label={last.name} />
             </div>
           )}
         </div>
-        <Link href={fights ? FIGHTS_HREF : '/geometry-field/mothership'} style={pill}>
+        <Link href={fights || hunt ? FIGHTS_HREF : '/geometry-field/mothership'} style={pill}>
           Leave
         </Link>
       </header>
@@ -570,7 +595,7 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
             letterSpacing: '0.12em',
           }}
         >
-          {PLACES.find((p) => p.id === place)?.name}
+          {hunt ? 'The mounds' : PLACES.find((p) => p.id === place)?.name}
         </p>
       )}
       {ended && (
@@ -589,7 +614,7 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
           }}
         >
           <p style={{ margin: 0, fontSize: 32, textShadow: '0 1px 12px rgba(7,5,5,0.9)' }}>
-            {status.over === 'won' ? 'Eclipse is broken.' : 'You are down.'}
+            {status.over === 'won' ? last.beaten : 'You are down.'}
           </p>
           <button
             type="button"
@@ -598,9 +623,11 @@ export default function BladeDuel({ fights = false }: { fights?: boolean }) {
           >
             {status.over === 'won' ? 'Fight again' : 'Get up'}
           </button>
-          <button type="button" onClick={() => setPlace(null)} style={pill}>
-            Another place
-          </button>
+          {!hunt && (
+            <button type="button" onClick={() => setPlace(null)} style={pill}>
+              Another place
+            </button>
+          )}
         </section>
       )}
     </div>
