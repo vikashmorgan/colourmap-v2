@@ -328,7 +328,7 @@ it. Enemies have a bit more life … so I have to follow them, chase them".
 - **Clockwork round the gate** ("high-tech stuff around, like clockwork"): the Mars gate wears thin
   dark-metal rings turning at their own speeds (one each way), a geared ring, a ring of ticks with
   every sixth lit amber, broken arcs, and four still brackets with small blinking lamps.
-- **The warp tunnel** ("tunnels with that distant like halo ring … it should be orange"): flying
+- **The warp tunnel** (now the deep dive, see its own part; "tunnels with that distant like halo ring … it should be orange"): flying
   through the gate, you ride 1.8 s down a tube of torn orange light toward a glowing halo ring
   round a dark centre. The fight holds while you ride; the other place is swapped in behind the
   tunnel (0.45 s in), and it fades out over you as you come out of the far gate.
@@ -446,16 +446,35 @@ He asked for "the distance is bigger … so you feel you travel".
   - The core-stage line tells you to drop into the trench.
   - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
 
-## The amber tunnel (built 2026-12-21)
+## The deep dive (built 2026-12-25)
 
-Asked: "the portals that go to Mars … or that shoot you into the furthest part of the map … you
-need to go through that tunnel … like going through some kind of an ocean … at speed."
+First an amber tunnel and a hyperspeed passage: flat pictures held before the camera, painted over
+everything, your ship too. Asked 2026-12-25: "Make the tunnels much better … a feeling of going deep,
+deep, deep down into the earth, or … into the jungle. Just a feeling of moving down, down, down … We
+don't see the spaceship in them." The plan is `lib/art/deep-dive.ts`, the view
+`components/space/deep-dive.ts`.
 
-- **Every portal** rides the tunnel: the Mars gate both ways and the two warp portals.
-- **Look**: his blue vortex picture in his amber. Ring on ring of torn, glowing shelves stream
-  toward you, wide round you and narrowing to a dark core with an amber ring of light far ahead.
-- **Timing**: 3.2 s in all. The tunnel covers the view in 0.5 s, the swap happens at 0.6 s, and it
-  fades off you over the last 0.7 s.
+- **Every gate** leads through it: the Mars gate, the desert and jungle doors, the warp portals, and the
+  way down to the Mars Rally.
+- **You always see your ship.** It flies nose down in front of you from the gate to the far side,
+  engines at full, leaning into each bend. (In the cockpit view you sit in it, as always.)
+- **A real shaft.** One ledge winds down its wall like a stair, so turn under turn shows how deep it
+  goes. The shaft bends, so there is always something still deeper. Great roots cross it and rush
+  past, well off your way. Dust and leaves fall beside you, slower than you do.
+- **Down into the earth** (space, Mars, the portals): beds of rock laid one on another, molten veins,
+  amber crystals, dry roots, sand pouring from the ledge.
+- **Down into the jungle** (to and from the jungle side): moss, ferns, broad leaves and grass growing up
+  toward you, glowing caps, hanging vines, blue-green water. Between desert and jungle the one turns
+  into the other half way down.
+- **Light.** Day at the mouth, then only your ship's lamp, what glows by itself, and a slow light that
+  runs down the shaft ahead of you. At the bottom a glow, which opens onto the place you come to.
+- **In and out without a cut.** The ground opens before you with the world still round it; at the end you
+  see the far place through the open bottom and fall out into it.
+- **Timing**: 6 s. The fight holds, and target markers and the attack buttons are put
+  away, so nothing covers your ship. The far place is swapped in at
+  0.95 s, out of sight. If its code is still on the way, you go on falling until it is there.
+- **Light on a phone**: the world is not drawn while you cannot see it, and the shaft has fewer
+  leaves, crystals and motes.
 
 ## The Reaver and the big Sputniks (built 2026-12-21)
 
@@ -1482,7 +1501,7 @@ and "a massive golden bell".
 
 - **A second door on Mars**, a stone ring in the desert, leads through a passage of red light to the
   jungle, and the same door leads home. It is a place of its own, like space and Mars. If its code
-  is still on the way, the ride lasts until it is there.
+  is still on the way, the ride lasts until it is there. (The passage is now the deep dive, down into the jungle.)
 - **One plan from the sky.** A red lake in the middle, straight ways and circles round it, and the
   same left and right: the great temple north, the door south, the city west, the mine east. Six
   engraved figures lie between the ways and mark ground for what comes next.
