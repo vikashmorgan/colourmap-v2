@@ -296,6 +296,9 @@ export function gunsLost(all: MissionTarget[], on: number): number {
 /** How far under the ship the turntable's camera looks on an upright screen (metres), more on a
  * shorter one, where the menu reaches higher. */
 const showLift = (aspect: number) => Math.max(2, Math.min(7.5, 3.6 + (aspect - 0.48) * 47));
+/** How far the camera turns (radians, times the screen's shape) to stand the ship in the gap between
+ * the start menu's halves. */
+const MENU_GAP = 0.032;
 /** The turntable's camera looks along JUPITER_DIR: its right, and the yaw that shows a ship's back. */
 const UP = new THREE.Vector3(0, 1, 0);
 const SCREEN_RIGHT = new THREE.Vector3().crossVectors(JUPITER_DIR, UP).normalize();
@@ -444,6 +447,7 @@ export class SpaceScene {
   private design: SpaceDesign;
   /** The design space's category being shown (the battle waits), or null in the fight. */
   private showing: SpaceCategoryId | null = null;
+  private menuOpen = false;
   private bolts = {} as Record<BoltPool, THREE.InstancedMesh>;
   /** Round 8: the dust, the sound barrier, stasis marks, chain arcs, the voices and the war. */
   private dust = new Dust();
@@ -894,11 +898,8 @@ export class SpaceScene {
     this.beams.clear();
     this.snapCamera();
     this.sendStatus(true);
-    this.onEvent({
-      type: 'radio',
-      who: 'commander',
-      text: ARRIVALS[place],
-    });
+    // On your way to the race's grid there is nobody to tell how to find it.
+    if (!this.rallyNext) this.onEvent({ type: 'radio', who: 'commander', text: ARRIVALS[place] });
   }
 
   /** Takes a new design: the props are rebuilt and the battle starts over with it. New paint alone
@@ -919,9 +920,11 @@ export class SpaceScene {
     this.sendStatus(true);
   }
 
-  /** Shows one category's element up close while the battle waits; null goes back to the fight. */
-  show(cat: SpaceCategoryId | null) {
+  /** Shows one category's element up close while the battle waits; null goes back to the fight.
+   * `menu`: in the start menu, whose two halves leave a gap for it on a wide screen. */
+  show(cat: SpaceCategoryId | null, menu = false) {
     this.showing = cat;
+    this.menuOpen = menu;
     if (!cat) this.snapCamera();
   }
 
@@ -1028,6 +1031,9 @@ export class SpaceScene {
     if (ships.length > 0 && this.camera.aspect < 1)
       this.camera.lookAt(at.x, at.y - showLift(this.camera.aspect), at.z);
     else this.camera.lookAt(at);
+    // Between the menu's two halves, which are not equally wide.
+    if (this.menuOpen && this.camera.aspect >= 1)
+      this.camera.rotateY(-MENU_GAP * this.camera.aspect);
   }
 
   /** Down to the sand for the Mars Rally: through the tunnel first when the fight is in space. */
@@ -1663,6 +1669,7 @@ export class SpaceScene {
       stepStand(this.stand, dt);
       this.showcaseCamera();
       this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
+      this.onGoal({ visible: false, x: 0, y: 0, name: '', range: 0, edge: false });
     } else {
       this.chase(dt);
       this.mark();

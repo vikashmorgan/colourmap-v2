@@ -131,7 +131,8 @@ close." So there is **no shield** any more.
 - **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
   passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
   carrier is clear.
-- **The team radio**: one small line at a time in the bottom-left corner, so it never covers your
+- **The team radio**: one small line at a time in the bottom-left corner (on a phone held upright,
+  under the top panel, where it covers neither the buttons nor your ship), so it never covers your
   view (asked 2026-12-19: "you don't block my view with his texts. They have to be in small in
   the corner"), 4.5 s each, up to three waiting, in the speaker's colour with a small round badge
   of their robot's initial: **Commander Warden** (gold, leads the attack: the briefing, each step,
@@ -1717,3 +1718,21 @@ rock, magma, copper and a little gold, pale shores. This replaces what round 25 
 - **Solid**: the feet of the arches and the wells. The lamps are not.
 - Code: where it lies `lib/art/space-rally-land.ts`, how it looks `components/space/rally-way.ts` and the
   sand in `components/space/rally-land.ts`.
+
+## Round 42: bugs cleaned (built 2026-12-25)
+
+Asked 2026-12-25: "Clean all bugs". What must hold from now on:
+
+- **A held button lets go** when the finger lifts anywhere, when the window is left, and when the button
+  goes away under the finger. Crossing the line on the flame used to leave it burning in the next race.
+  Held keys let go too when the window is left. Code: `lib/hooks/use-hold.ts`, also for the hangar's Fire.
+- **The stick answers again** after the design space was opened with a thumb on it.
+- **A whole hull is a full bar** for every ship, also the light Dart.
+- **Straight to the race**: no radio line on how to find a race you are already in.
+- **Start menu on a wide screen**: title and ship's name on the left, its parts and Launch on the right,
+  the ship between them. Before, the menu lay over the ship.
+- **Small phones** (360 px): the race's speed and the hangar's buttons stay on the screen, the cockpit's
+  dials stand over each other clear of Roll, and its frame lies under the panel and the buttons.
+- **No target ring** over the ship or the station you look at in the design space.
+- **Sparks keep their size on sharp screens** (magma, rails, the jungle's mine, the arenas): measured
+  against the picture's height, not in pixels. Code: `components/space/true-size.ts`.

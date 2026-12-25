@@ -33,6 +33,7 @@ import {
 } from './copper';
 import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
+import { TALL, trueSize } from './true-size';
 
 const TAU = Math.PI * 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -471,7 +472,7 @@ export function sparks(
     g,
     new THREE.ShaderMaterial({
       uniforms: { ...AIR, uPulse: PULSE },
-      vertexShader: `attribute vec4 aAt; attribute vec4 aGo; uniform float uPulse; varying float vHot;
+      vertexShader: `attribute vec4 aAt; attribute vec4 aGo; uniform float uPulse; ${TALL} varying float vHot;
         void main(){
           vec3 p = aAt.xyz; float size = aAt.w;
           if (aGo.y > 0.0) {
@@ -488,7 +489,7 @@ export function sparks(
           }
           vec4 v = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * v;
-          gl_PointSize = vHot > 0.0 ? clamp(size * 620.0 / max(-v.z, 1.0), 1.3, 64.0) : 0.0;
+          gl_PointSize = vHot > 0.0 ? clamp(size * 0.86 / max(-v.z, 1.0), 0.0018, 0.09) * uTall : 0.0;
         }`,
       fragmentShader: `varying float vHot;
         void main(){
@@ -506,7 +507,7 @@ export function sparks(
   );
   p.frustumCulled = false;
   p.userData.sparks = at.length / 4;
-  return p;
+  return trueSize(p);
 }
 
 /** All of it, standing on y = 0. */

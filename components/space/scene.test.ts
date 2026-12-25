@@ -403,6 +403,13 @@ describe('the space scene', () => {
     expect(statuses.at(-1)?.left).toBe(9);
     expect(goals.at(-1)?.visible).toBe(true);
     expect(goals.at(-1)?.name).toMatch(/^Escort (gun|tower)$/);
+    // Looking at a design, there is no target to point at.
+    scene.show('station');
+    run(scene, 0.1);
+    expect(goals.at(-1)?.visible).toBe(false);
+    scene.show(null);
+    run(scene, 0.1);
+    expect(goals.at(-1)?.visible).toBe(true);
     expect(events.some((e) => e.type === 'radio' && e.who === 'commander')).toBe(true);
     // Every escort down: the goal moves to the destroyer's guns and towers.
     for (const c of scene.mission.cruisers) {
@@ -958,10 +965,14 @@ describe('the Mars Rally in the scene', () => {
   it('rides the tunnel down from space and puts you on the grid, the fight out of sight', () => {
     const { scene } = make();
     const goals: GoalMark[] = [];
+    const said: BattleEvent[] = [];
     scene.onGoal = (g) => goals.push(g);
+    scene.onEvent = (e) => said.push(e);
     scene.startRally();
     expect(scene.rally).toBeNull();
     run(scene, DIVE_TIME + 0.2);
+    // Nobody tells you how to find a race you are already in.
+    expect(said.filter((e) => e.type === 'radio')).toHaveLength(0);
     expect(scene.place).toBe('mars');
     expect(scene.rally?.phase).toBe('grid');
     const hp = playerOf(scene.battle).hp;

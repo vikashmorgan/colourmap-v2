@@ -20,6 +20,7 @@ import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
+import { useHold } from '@/lib/hooks/use-hold';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -227,9 +228,9 @@ export default function Mothership() {
     if (sceneRef.current) sceneRef.current.pad = { x: 0, y: 0, run: false };
   };
 
-  const hold = (on: boolean) => {
+  const fire = useHold((on) => {
     if (sceneRef.current) sceneRef.current.fire = on;
-  };
+  });
 
   // By your ship you choose it or, with crabs about, you fight: never both sets of buttons.
   const choosing = status.atPod && !status.launching && status.crabs === 0;
@@ -280,12 +281,32 @@ export default function Mothership() {
           left: 16,
           right: 16,
           display: 'flex',
+          // On a narrow phone the names go under the buttons.
+          flexWrap: 'wrap-reverse',
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: 8,
         }}
       >
-        <div style={{ display: 'grid', gap: 4 }}>
+        {/* First here, lowest on screen: wrap-reverse stacks the rows upward. */}
+        {say && (
+          <p
+            data-testid="say"
+            style={{
+              flexBasis: '100%',
+              margin: 0,
+              textAlign: 'center',
+              fontSize: 16,
+              lineHeight: 1.5,
+              color: '#F5ECDC',
+              textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+              pointerEvents: 'none',
+            }}
+          >
+            {say}
+          </p>
+        )}
+        <div style={{ display: 'grid', gap: 4, whiteSpace: 'nowrap' }}>
           <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
             {side === 'rebels' ? 'REBEL MOTHERSHIP' : 'PIRATE MOTHERSHIP'}
           </span>
@@ -315,25 +336,6 @@ export default function Mothership() {
           </Link>
         </div>
       </header>
-      {say && (
-        <p
-          data-testid="say"
-          style={{
-            position: 'absolute',
-            top: 'calc(84px + env(safe-area-inset-top))',
-            left: 16,
-            right: 16,
-            margin: 0,
-            textAlign: 'center',
-            fontSize: 16,
-            lineHeight: 1.5,
-            color: '#F5ECDC',
-            textShadow: '0 1px 8px rgba(11,9,7,0.9)',
-          }}
-        >
-          {say}
-        </p>
-      )}
       {choosing && (
         <section
           data-testid="pod"
@@ -493,13 +495,7 @@ export default function Mothership() {
             <button
               type="button"
               data-testid="fire"
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-                hold(true);
-              }}
-              onPointerUp={() => hold(false)}
-              onPointerCancel={() => hold(false)}
-              onLostPointerCapture={() => hold(false)}
+              {...fire}
               style={{
                 width: 96,
                 height: 96,

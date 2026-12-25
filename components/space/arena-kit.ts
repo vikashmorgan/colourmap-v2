@@ -8,6 +8,7 @@ import { type ArenaId, FLOOR_R } from '@/lib/art/duel-arenas';
 import { BREATH_GLSL } from '@/lib/art/mars-breath';
 import { bakeLight, copperSkin, Forge, PULSE, type Shade, type Spill } from './copper';
 import { NOISE } from './hull-skin';
+import { TALL, trueSize } from './true-size';
 
 /** The noise alone, for vertex shaders: the rest needs the screen's own slopes. */
 export const NOISE_ONLY = NOISE.slice(0, NOISE.indexOf('vec3 bumped'));
@@ -248,13 +249,13 @@ export function specks(
     g,
     new THREE.ShaderMaterial({
       uniforms: { uT: PULSE, uC: { value: new THREE.Color(colour).multiplyScalar(glow) } },
-      vertexShader: `attribute float aSeed; uniform float uT; varying float vA;
+      vertexShader: `attribute float aSeed; uniform float uT; ${TALL} varying float vA;
         void main(){ vec3 p = position; float k = aSeed * 40.0;
           p.y = mod(p.y + uT * ${rise.toFixed(3)} * (0.5 + aSeed), ${high.toFixed(1)});
           p.xz += 0.7 * sin(vec2(uT * 0.21 + k, uT * 0.17 + k * 1.7));
           vA = smoothstep(0.0, 1.5, p.y) * smoothstep(${high.toFixed(1)}, ${(high * 0.7).toFixed(1)}, p.y) * (0.4 + 0.6 * sin(uT * (0.6 + aSeed) + k) * sin(k));
           vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v;
-          gl_PointSize = clamp(${size.toFixed(3)} * (0.6 + aSeed) * projectionMatrix[1][1] * 540.0 / max(-v.z, 0.5), 0.0, 9.0); }`,
+          gl_PointSize = clamp(${size.toFixed(3)} * (0.6 + aSeed) * projectionMatrix[1][1] * 0.5 / max(-v.z, 0.5), 0.0, 0.0083) * uTall; }`,
       fragmentShader: `uniform vec3 uC; varying float vA;
         void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(uC * max(vA, 0.0) * smoothstep(1.0, 0.1, d), 1.0); }`,
       transparent: true,
@@ -265,7 +266,7 @@ export function specks(
   );
   m.frustumCulled = false;
   m.renderOrder = 7;
-  return m;
+  return trueSize(m);
 }
 
 /** A shaft of light from `from` to `to`, `r0` wide where it comes in and `r1` where it lands. */
