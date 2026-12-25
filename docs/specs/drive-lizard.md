@@ -19,7 +19,8 @@ after a jump, runs a bit and you can start again".
 ## What it is
 
 You are Lantern, the main character of the Space game (or Shades, when you swapped to him: `drive-mothership.md`), sitting on a long robot lizard in the northern dunes of the
-same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind.
+same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind. Now and then three long-legged elephants cross far off, mostly as
+shadows (`drive-space.md`, "Round 43").
 
 - **The lizard** is worn sand and copper: overlapping shells with a seam of warm light between them,
   a row of fins, pale copper claws (never black). Its head is an open metal frame with a jaw on
