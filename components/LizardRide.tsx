@@ -9,6 +9,7 @@
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
+import RidePick from '@/components/ride/RidePick';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
@@ -233,6 +234,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.7)` }}>
             {game ? 'LIZARD RIDER' : 'MARS DUNES'}
           </span>
+          {!game && <RidePick on="lizard" />}
           {game && (
             <div
               style={{

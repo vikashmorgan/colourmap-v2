@@ -72,6 +72,14 @@ describe('LizardRide', () => {
     );
   });
 
+  it('offers the bicycle instead, but not in the middle of the game', async () => {
+    await mount();
+    expect(screen.getByRole('link', { name: 'Bicycle' }).getAttribute('href')).toBe('/petit-velo');
+    cleanup();
+    render(<LizardRide game />);
+    expect(screen.queryByRole('link', { name: 'Bicycle' })).toBeNull();
+  });
+
   it('puts the character you chose in the saddle', async () => {
     localStorage.setItem('drive.space.character', 'shades');
     expect((await mount()).opts.who).toBe('shades');
