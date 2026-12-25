@@ -132,15 +132,23 @@ export const LOCK_NEAR = 0.15;
  * A lock: what a tap is worth, how long it holds at most, how long until the next, how far apart the
  * two stand, the moment at its start when neither gives way (s), how fast the two of them wheel round
  * together to face the view (rad/s), and how slowly the world runs as the blades meet.
+ *
+ * It has two parts. `turn` seconds in, the blades grind home a second time, both start again from
+ * the middle, and the pair wheels on by `round`, to be seen from the side. Nobody has won before
+ * `show` seconds of that: until then a push goes no farther than `least`.
  */
 export const LOCK = {
-  tap: 0.13,
-  most: 3.2,
-  wait: 7,
+  tap: 0.17,
+  most: 6.4,
+  wait: 9,
   gap: 1.75,
   hold: 0.35,
   wheel: 2.6,
   slow: { secs: 0.9, to: 0.32 },
+  turn: 1.7,
+  show: 1.5,
+  least: 0.7,
+  round: Math.PI / 2 - 0.58,
 };
 /** Crabs' snap, as the crab models draw it. */
 export const SNAP = { time: 0.8, at: 0.48, reach: 2.5, damage: 9 };
@@ -243,6 +251,8 @@ export type DuelEvent =
   | { type: 'dodge'; id: number }
   | { type: 'break'; id: number }
   | { type: 'lock'; a: number; b: number }
+  /** The second part of a lock: the blades grind home again. */
+  | { type: 'grind' }
   | { type: 'unlock'; won: boolean }
   | { type: 'phase'; phase: number }
   | { type: 'crab'; id: number }
@@ -318,7 +328,14 @@ export interface Duel {
   called: { at: Vec2; from: Vec2; mine: boolean; age: number; hit: number[] } | null;
   /** Blades locked: with whom, how it is going (-1 lost, 1 won), for how long, and which way you
    * come to face (radians; null: as you stood). */
-  lock: { foe: number; push: number; t: number; yaw: number; face: number | null } | null;
+  lock: {
+    foe: number;
+    push: number;
+    t: number;
+    yaw: number;
+    face: number | null;
+    side: boolean;
+  } | null;
   lockWait: number;
   /** The ways worth looking here (radians): a lock wheels round until you face the nearest one. */
   vistas: number[];
@@ -729,7 +746,7 @@ function startLock(d: Duel, foe: Fighter) {
   const yaw = yawOf(toward(you, foe));
   const off = (v: number) => Math.abs(wrap(v - yaw));
   const face = d.vistas.length ? d.vistas.reduce((a, b) => (off(b) < off(a) ? b : a)) : null;
-  d.lock = { foe: foe.id, push: 0, t: 0, yaw, face };
+  d.lock = { foe: foe.id, push: 0, t: 0, yaw, face, side: false };
   set(you, 'lock');
   set(foe, 'lock');
   you.shove = [0, 0];
@@ -762,6 +779,15 @@ function stepLock(d: Duel, dt: number) {
   }
   l.t += dt;
   if (l.t > LOCK.hold) l.push -= dt * (foe.kind === 'rival' ? 0.42 + foe.phase * 0.08 : 0.34);
+  if (l.t < LOCK.turn + LOCK.show) l.push = clamp(l.push, -LOCK.least, LOCK.least);
+  if (!l.side && l.t >= LOCK.turn) {
+    l.side = true;
+    l.push *= 0.3;
+    if (l.face !== null) l.face = wrap(l.face - LOCK.round);
+    d.stop = 0.1;
+    slowDown(d, 0.6, 0.35);
+    d.events.push({ type: 'grind' });
+  }
   const { you } = d;
   you.press = clamp(l.push, -1, 1);
   foe.press = -you.press;

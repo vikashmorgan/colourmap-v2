@@ -161,7 +161,17 @@ describe('the blade fight, drawn', () => {
     }
     expect(scene.camera.fov).toBeLessThan(wide);
     expect(scene.renderer.toneMappingExposure).toBeLessThan(light);
-    run(4);
+    // Then round to the side: as far from one as from the other, and still both in sight.
+    for (let i = 0; i < 300 && !(d.lock?.side && d.lock.t > 3); i++) {
+      if (d.lock) d.lock.push = 0;
+      run(DT);
+    }
+    expect(Math.abs(to(d.you.pos) - to(f.pos))).toBeLessThan(0.5);
+    for (const p of [d.you.pos, f.pos]) {
+      const on = v(p[0], 1.6, p[1]).project(scene.camera);
+      expect(Math.max(Math.abs(on.x), Math.abs(on.y))).toBeLessThan(0.9);
+    }
+    run(9);
     expect(events.some((e) => e.type === 'unlock')).toBe(true);
     expect(scene.renderer.toneMappingExposure).toBeCloseTo(light, 1);
   });

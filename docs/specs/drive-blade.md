@@ -28,7 +28,9 @@ Asked 2026-12-25, later: "Improve light saber fights further and body poses and 
 higher"; "Hits leave mark of light on opponent."
 
 Asked 2026-12-25, in the evening: "improve the sword phases when they are blocked sword to sword, make them
-more dramatic with a clear focus on the best view angle behind to show landscape".
+more dramatic with a clear focus on the best view angle behind to show landscape"; and, once seen: "make the clashes be longer … It starts with that
+view, but then it goes to second view where it's really like from sideways … so you have a better view of the
+background. Like a second phase in the standoff."
 
 ## The fight
 
@@ -93,11 +95,14 @@ and cool. Guards and Eclipse are cut in two as well. No blood.
 ## Blade on blade
 
 - **When.** Two cuts that meet lock; so does your third cut in a row into a guard, and a second blow on a
-  guard you hold. Then not again for 7 s. Only somebody with a blade of light, and never out of the air.
+  guard you hold. Then not again for 9 s. Only somebody with a blade of light, and never out of the air.
 - **What you see.** The world slows as they meet. The camera goes low behind you, a little to the right,
   on a longer lens, and creeps in. Each place knows where its land is at its best (the sun through the
   stone arch, the ringed planet, the great wheel, the low sun over the valley): the two of you wheel round,
   blade on blade, until you face the nearest of them. The picture darkens a little so the blades glow.
+- **Two parts.** After 1.7 s the blades grind home again, both start from the middle, and the pair turns on
+  into profile while the camera goes round to their side: lower, farther off, two figures against the whole
+  of the land. Nobody can win before 1.5 s of that, so a lock lasts about 5 s on the screen, slow moments included.
 - **The bodies.** Blades crossed between the two heads. Whoever is winning leans over the other, who
   bends back and gives ground; both tremble. Sparks run off the crossing, more the harder it is pushed,
   toward the one giving way.
@@ -169,7 +174,7 @@ by stepping the chain at 240 steps a second. "Still" is the share of the chain t
 | 5. Kept until Dec 25 | 0.29 s | 2% | 88 m/s | 11.3% | 25 s | One line of movement, a little hurried |
 | 6. Longer swings, no stops | 0.37 s | 2% | 90 m/s | 10.0% | 25 s | You see the whole swing, and it runs on |
 | 7. Two chains in turn, high flips | 0.37 s | 2% | 90 m/s | 10.1% | 26 s | The same pace, less the same every time |
-| 8. Now: locks of about 2 s, one or two a fight | 0.37 s | 2% | 90 m/s | 10.8% | 25 s | The same cuts, with a held breath in the middle |
+| 8. Now: long locks in two parts, one or two a fight | 0.37 s | 2% | 90 m/s | 9.7% | 30 s | The same cuts, with a held breath in the middle |
 
 A press up to 0.3 s early still counts; in every pass about 95% of presses were answered. Your hand on
 it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.

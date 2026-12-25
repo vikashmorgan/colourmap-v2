@@ -82,7 +82,8 @@ export const LOCK_VIEW = {
   look: 2.05,
   fov: 46,
 };
-
+/** Then from beside them, lower and wider: two figures in profile under a big sky. */
+export const FLANK_VIEW = { side: Math.PI / 2, back: 8.6, in: 1.1, eye: 1.05, look: 2.75, fov: 50 };
 /** A space crab, as the blade fight has it. */
 function crabView(kind: CrabKind, env: THREE.Texture | null, look = 0): BeastView {
   const v = buildSpaceCrab(kind, env, look);
@@ -208,6 +209,9 @@ export class DuelScene {
   private burstAt = 0;
   /** How far the camera has gone over to the lock's own view (0..1), and the lock it last saw. */
   private grip = 0;
+  /** And how far from there to the side of the two of them, and for how long. */
+  private flank = 0;
+  private aside = 0;
   private locked: { mid: THREE.Vector3; yaw: number; t: number } | null = null;
   private shower = 0;
   private daylight = 1;
@@ -618,6 +622,17 @@ export class DuelScene {
         this.hits.push({ at: d.you.pos, power: 0.8 });
         break;
       }
+      case 'grind': {
+        const l = this.locked;
+        if (!l) break;
+        const at = l.mid.clone().setY(1.75);
+        this.sparks.burst(at, 150, 15, null, new THREE.Color(1, 0.8, 0.5));
+        this.pop(at, 4.2, 1);
+        this.rings.open(l.mid.clone().setY(0.03), LIGHT.guard, 0.5, 9, 0.9, null, 1);
+        this.shake = Math.max(this.shake, 0.6);
+        this.hits.push({ at: [l.mid.x, l.mid.z], power: 0.8 });
+        break;
+      }
       case 'unlock': {
         const l = this.locked;
         if (!l) break;
@@ -965,13 +980,19 @@ export class DuelScene {
     const l = this.locked;
     if (l && this.grip > 0.001) {
       const u = 1 - Math.exp(-l.t * 0.7);
-      const look = ahead(l.yaw + LOCK_VIEW.side + (u - 0.5) * LOCK_VIEW.drift);
-      const away = (LOCK_VIEW.back - LOCK_VIEW.in * u) * (tall ? 1 : 0.86);
-      const low = l.mid.clone().addScaledVector(look, -away).setY(LOCK_VIEW.eye);
+      // The second part: round to their side, both in profile, and the land wide open behind.
+      const f = this.flank * this.flank * (3 - 2 * this.flank);
+      const go = (a: number, b: number) => a + (b - a) * f;
+      const near = go(LOCK_VIEW.in * u, FLANK_VIEW.in * (1 - Math.exp(-this.aside * 0.5)));
+      const side = go(LOCK_VIEW.side, FLANK_VIEW.side);
+      const look = ahead(l.yaw + side + (u - 0.5) * LOCK_VIEW.drift);
+      const away = (go(LOCK_VIEW.back, FLANK_VIEW.back) - near) * (tall ? 1 : 0.8);
+      const eye = go(LOCK_VIEW.eye, FLANK_VIEW.eye);
+      const low = l.mid.clone().addScaledVector(look, -away).setY(eye);
       this.within(low);
       const k = this.grip * this.grip * (3 - 2 * this.grip);
       pos.lerp(low, k);
-      focus.lerp(l.mid.clone().setY(tall ? LOCK_VIEW.look : 1.7), k);
+      focus.lerp(l.mid.clone().setY(tall ? go(LOCK_VIEW.look, FLANK_VIEW.look) : 1.7), k);
     }
     return { pos, focus };
   }
@@ -1008,6 +1029,9 @@ export class DuelScene {
     }
     // It goes over at once, and stays a moment after to see who flew.
     this.grip += ((d.lock ? 1 : 0) - this.grip) * (1 - Math.exp(-(d.lock ? 6 : 1.9) * dt));
+    const aside = d.lock ? d.lock.side : this.flank > 0.5 && this.grip > 0.05;
+    this.flank += ((aside ? 1 : 0) - this.flank) * (1 - Math.exp(-(aside ? 2.6 : 9) * dt));
+    this.aside = aside ? this.aside + dt : 0;
     const { grip } = this;
     this.renderer.toneMappingExposure = this.daylight * (1 - 0.2 * grip);
   }
@@ -1055,7 +1079,8 @@ export class DuelScene {
     this.kick = near(this.kick, 4.5, dt);
     this.shake = near(this.shake, 8, dt);
     const base = this.camera.aspect < 1 ? 62 : 50;
-    this.camera.fov = base + (LOCK_VIEW.fov - base) * this.grip + this.kick * 9;
+    const lens = LOCK_VIEW.fov + (FLANK_VIEW.fov - LOCK_VIEW.fov) * this.flank;
+    this.camera.fov = base + (lens - base) * this.grip + this.kick * 9;
     this.camera.updateProjectionMatrix();
     this.camera.position.copy(this.camAt);
     const s = this.shake * 0.22;

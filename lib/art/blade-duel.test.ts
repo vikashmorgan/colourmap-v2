@@ -527,7 +527,7 @@ describe('locked blades', () => {
     expect(has(seen, 'lock')).toBe(true);
     expect(promptOf(d)).toEqual({ kind: 'lock', foe: f.id });
     const rest: DuelEvent[] = [];
-    for (let i = 0; i < 16 && d.lock; i++) rest.push(...tap(d, 'strike', 0.1));
+    for (let i = 0; i < 80 && d.lock; i++) rest.push(...tap(d, 'strike', 0.1));
     expect(rest).toContainEqual({ type: 'unlock', won: true });
     expect(['reel', 'open']).toContain(f.act);
   });
@@ -565,13 +565,50 @@ describe('locked blades', () => {
     for (let i = 0; i < 3; i++) tap(d, 'strike', 0.4);
     expect(d.lock?.face).toBeCloseTo(Math.PI - 1.2);
     // Neither gives way.
-    for (let i = 0; i < 80; i++) {
-      if (d.lock) d.lock.push = 0;
+    for (let i = 0; i < 400 && d.lock && !d.lock.side; i++) {
+      d.lock.push = 0;
       run(d, DT);
     }
     const yaw = Math.atan2(f.pos[0] - d.you.pos[0], f.pos[1] - d.you.pos[1]);
     expect(Math.abs(wrap(yaw - (Math.PI - 1.2)))).toBeLessThan(0.15);
     expect(Math.hypot(f.pos[0] - d.you.pos[0], f.pos[1] - d.you.pos[1])).toBeCloseTo(LOCK.gap, 1);
+  });
+
+  it('go on into a second part, seen from the side, before anyone can win', () => {
+    const { d, f } = facing('rival');
+    d.vistas = [Math.PI - 0.5];
+    f.act = 'guard';
+    f.hold = 9;
+    for (let i = 0; i < 3; i++) tap(d, 'strike', 0.4);
+    const seen: DuelEvent[] = [];
+    let held = 0;
+    let pushed = 0;
+    while (d.lock && held < 12) {
+      seen.push(...tap(d, 'strike', 0.05));
+      held += 0.05;
+      if (d.lock && !d.lock.side) pushed = Math.max(pushed, d.lock.push);
+    }
+    expect(
+      seen.filter((e) => e.type === 'grind' || e.type === 'unlock').map((e) => e.type),
+    ).toEqual(['grind', 'unlock']);
+    // However fast the hand, it lasts, and the first part settles nothing.
+    expect(held).toBeGreaterThan(LOCK.turn + LOCK.show);
+    expect(pushed).toBeLessThanOrEqual(LOCK.least + LOCK.tap);
+  });
+
+  it('turn on into profile for the second part', () => {
+    const { d, f } = facing('rival');
+    d.vistas = [Math.PI - 0.5];
+    f.act = 'guard';
+    f.hold = 9;
+    for (let i = 0; i < 3; i++) tap(d, 'strike', 0.4);
+    for (let i = 0; i < 200 && d.lock; i++) {
+      d.lock.push = 0;
+      run(d, DT);
+    }
+    expect(d.lock?.side).toBe(true);
+    const yaw = Math.atan2(f.pos[0] - d.you.pos[0], f.pos[1] - d.you.pos[1]);
+    expect(Math.abs(wrap(yaw - (Math.PI - 0.5 - LOCK.round)))).toBeLessThan(0.15);
   });
 
   it('show in the bodies who is winning', () => {
@@ -591,7 +628,7 @@ describe('locked blades', () => {
 
   it('are lost by doing nothing', () => {
     const { d } = locked();
-    expect(run(d, 3)).toContainEqual({ type: 'unlock', won: false });
+    expect(run(d, LOCK.most + 1)).toContainEqual({ type: 'unlock', won: false });
     expect(d.you.life).toBeLessThan(100);
   });
 });

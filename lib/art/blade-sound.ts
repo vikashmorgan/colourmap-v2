@@ -83,6 +83,8 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
       return own('slam', e.r > 4 ? 1 : 0.6, e.r > 4 ? 0.9 : 1.2);
     case 'lock':
       return own('clash', 0.9, 0.8);
+    case 'grind':
+      return own('clash', 0.9, 0.65);
     case 'unlock':
       return own('slam', 0.9, e.won ? 1.1 : 0.85);
     case 'break':
