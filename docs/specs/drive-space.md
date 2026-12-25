@@ -1014,6 +1014,9 @@ gray". Plans in `lib/art/mars-towns.ts`, `mars-ships.ts` and `mars-sulfur.ts`.
   house and among the mesas. Green and lime water, pale crusts between the pools, yellow to orange
   ground that fades into the red sand, beige salt mounds and orange split rocks. The sand lies level
   under them.
+  They are great lakes ("the Green Lakes can be much bigger", asked 2026-12-24): from about 270 to
+  460 m from middle to edge, wherever the ground is free. Their shores bend round what stands there:
+  the dome city, the landed mothership, the rock house and the mesas. Pump stations stand in the water.
 - **Two landed motherships** replace the old grey hulls: worn copper hulls half sunk in the sand, a
   town of domes on their backs, aground on glowing rock. A trench runs down the back to fly along,
   and a ring engine stands at the stern to fly through. The one by the gates lies in their row.
@@ -1528,3 +1531,34 @@ like that … a higher, more intelligent clock. And also in space". The time is 
   planet cut open, pale with the air in front of it. Both are too far to reach.
 - **Shadows and shafts of light** between the rings are exact: every ring is a slice of a ball.
 - **On a phone** there are fewer towers, trees and steps through the light.
+
+## The duel arenas (built 2026-12-24)
+
+Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
+fighting arena in the sand … above one of the stones … on a station in the sky in a copper golden dome.
+And it could be in a mine as well", and "some elements of the arena will be used by the force … It has
+to be simple and useful, and think about how it can be aesthetically beautiful". These are the places;
+the fight itself has its own part of this spec. The plan is data in `lib/art/duel-arenas.ts`; each place
+is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts` puts it in its world.
+
+- **One floor, four places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
+  above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
+  everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
+- **The Ring Temple** is the roof of a stepped temple in the jungle city. Four gold horns carry seven
+  turning rings overhead, in the planet's own rhythm: the inner one turns in nine breaths, each outer
+  one in twice as long, and all lie flat on the hour. A small sun in their middle throws their shadows
+  over the floor as the hands of a clock.
+- **The Lone Stone** is the flat top of a rock 150 m over the desert: a garden of combed sand, one brush
+  stroke cut in the bare stone, and one arch that frames the sun. Its edge is bare, dark rock.
+- **The Golden Dome** is a station of its own, closed behind you and open on the planet. A polished
+  floor with a star laid in it, and a golden bell under the round light at the top.
+- **The Red Lake** hangs over the liquid at the bottom of the Deep Mine, on six legs with a toothed ring
+  turning round them. The lake glows up through the gaps in the floor. A bridge joins it to the rock.
+- **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
+  the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
+  of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
+  clears. Mine: a jet of red liquid shoots up through the floor.
+- **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so
+  either fighter can call it and either can get away.
+- **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.
+- **The blades are the brightest thing there.** The floors are dark and their shine is held down.

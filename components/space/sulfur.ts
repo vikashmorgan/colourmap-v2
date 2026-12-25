@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
+import { SULFUR, type SulfurField, sulfurAt, sulfurFar } from '@/lib/art/mars-sulfur';
 import { bakeLight, rockShape } from './copper';
 import { inAir } from './mars-air';
 import { chance } from './mars-land';
@@ -81,8 +81,8 @@ export function sulfurSkin(): THREE.MeshLambertMaterial {
 
 /** The ground of one field: a round sheet, its rings closer where the shores are. */
 export function sulfurGround(f: SulfurField): THREE.BufferGeometry {
-  const rings = 50;
-  const round = 104;
+  const rings = Math.round(38 + f.r * 0.06);
+  const round = Math.round(rings * 2.1);
   const pos = [f.x, 0, f.z];
   const mid = sulfurAt(f, 0, 0);
   pos[1] = mid.y;
@@ -94,17 +94,22 @@ export function sulfurGround(f: SulfurField): THREE.BufferGeometry {
       const [dx, dz] = [Math.cos(a) * far * f.r, Math.sin(a) * far * f.r];
       const p = sulfurAt(f, dx, dz);
       pos.push(f.x + dx, p.y, f.z + dz);
-      su.push(p.shore, p.pool, f.deep, far);
+      su.push(p.shore, p.pool, f.deep, sulfurFar(f, dx, dz));
     }
   const index: number[] = [];
+  // Where it bends round something it has thinned out to nothing: nothing to draw there.
+  const add = (...t: number[]) => {
+    for (let i = 0; i < t.length; i += 3)
+      if (t.slice(i, i + 3).some((k) => su[k * 4 + 3] < 0.98)) index.push(...t.slice(i, i + 3));
+  };
   const at = (i: number, j: number) => 1 + (i - 1) * round + (j % round);
-  for (let j = 0; j < round; j++) index.push(0, at(1, j + 1), at(1, j));
+  for (let j = 0; j < round; j++) add(0, at(1, j + 1), at(1, j));
   for (let i = 1; i < rings; i++)
     for (let j = 0; j < round; j++) {
       const [a, b, c, d] = [at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)];
       // Every other ring is turned half a step, so the seams never line up.
-      if (i % 2) index.push(a, b, c, b, d, c);
-      else index.push(a, d, c, a, b, d);
+      if (i % 2) add(a, b, c, b, d, c);
+      else add(a, d, c, a, b, d);
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -119,6 +124,8 @@ function stones(f: SulfurField, beige: boolean): THREE.BufferGeometry {
   const r = chance(700 + f.seed * 3 + (beige ? 1 : 0));
   const sun = V(...MARS_LIGHT);
   const parts: THREE.BufferGeometry[] = [];
+  // Bigger ones round a bigger lake.
+  const wide = Math.min(1.8, f.r / 200);
   const want = beige ? 22 : 13;
   for (let tries = 0; parts.length < want && tries < 900; tries++) {
     const a = r() * TAU;
@@ -126,7 +133,8 @@ function stones(f: SulfurField, beige: boolean): THREE.BufferGeometry {
     const [dx, dz] = [Math.cos(a) * far * f.r, Math.sin(a) * far * f.r];
     const p = sulfurAt(f, dx, dz);
     if (beige ? p.shore < -0.12 || p.shore > 0.2 : p.shore < 0.12) continue;
-    const size = beige ? 2.4 + 6 * r() ** 2 : 5 + 15 * r() ** 2.2;
+    const size = (beige ? 2.4 + 6 * r() ** 2 : 5 + 15 * r() ** 2.2) * wide ** 0.7;
+    if (sulfurFar(f, dx, dz) > 0.9) continue;
     const { geo, ore } = rockShape(
       {
         r: size,
