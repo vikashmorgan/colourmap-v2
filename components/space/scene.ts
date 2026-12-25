@@ -1172,6 +1172,7 @@ export class SpaceScene {
     else if (this.rally) this.race(this.rally, dt);
     else {
       const before = playerOf(this.battle).pos;
+      this.battle.clock = this.t;
       step(this.battle, this.pad, dt);
       stepMission(this.battle, this.mission, dt);
       if (this.battle.place === 'space') {

@@ -28,7 +28,10 @@ describe('the rock formations of Mars', () => {
   });
 
   it('stands them in open desert, clear of towns, lakes, dishes and each other', () => {
-    const built = marsCitySolids(G).filter((s) => s.tag !== 'formation' && s.tag !== 'skyway');
+    // The railway goes by close to some; that it touches none is checked in mars-rail.test.ts.
+    const built = marsCitySolids(G).filter(
+      (s) => s.tag !== 'formation' && s.tag !== 'skyway' && !s.tag.startsWith('rail'),
+    );
     FORMATIONS.forEach((f, i) => {
       const reach = reachOf(f);
       expect(Math.hypot(f.x, f.z) + reach).toBeLessThan(ARENA);
