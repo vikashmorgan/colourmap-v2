@@ -31,6 +31,12 @@ describe('the stone of Mars', () => {
     expect(rock).toMatch(/directDiffuse \+= vec3\([^)]*\) \* edge .*\(1\.0 - settled\)/);
   });
 
+  it('grows the desert’s own moss on the sand at its foot, so no patch is cut where they meet', () => {
+    const rock = shaderOf(marsRock());
+    expect(rock).toMatch(/float foot = flatly \* .*over/);
+    expect(rock).toContain('far, foot, lift, rim)');
+  });
+
   it('keeps the stations’ rock and its ore, clean, off Mars', () => {
     expect(shaderOf(rockSkin())).not.toContain('moss(');
     expect(shaderOf(marsRock())).toContain('uPulse');

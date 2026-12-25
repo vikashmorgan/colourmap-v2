@@ -188,6 +188,11 @@ export const HUBS: Hub[] = [
         label: 'Mothership',
         line: 'Walk the Rebel mothership: hangar, command room, temple',
       },
+      {
+        href: '/geometry-field/ride',
+        label: 'Lizard Ride',
+        line: 'Ride a copper robot lizard over the dunes of Mars',
+      },
     ],
   },
   {

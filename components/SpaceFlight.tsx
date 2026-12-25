@@ -1751,6 +1751,12 @@ function LaunchMenu({
       >
         LIGHT BLADE FIGHT
       </Link>
+      <Link
+        href="/geometry-field/ride"
+        style={{ fontSize: 14, letterSpacing: '0.2em', color: `${ink}0.7)` }}
+      >
+        RIDE THE LIZARD
+      </Link>
     </div>
   );
   return (

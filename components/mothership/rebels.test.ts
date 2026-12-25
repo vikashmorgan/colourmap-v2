@@ -110,4 +110,45 @@ describe('the Rebels', () => {
     expect(at.x).toBeLessThan(0);
     v.dispose();
   });
+
+  it('rides: one hand on the grip, the other swinging the gun, and stands up again after', () => {
+    const v = buildRebel('lanternBall');
+    const tip = new THREE.Object3D();
+    tip.position.z = 1;
+    v.hold(new THREE.Object3D().add(tip));
+    v.update(0, 0);
+    v.group.updateMatrixWorld(true);
+    const low = () => {
+      const box = new THREE.Box3();
+      v.group.traverseVisible((o) => {
+        if (o instanceof THREE.Mesh) box.union(new THREE.Box3().setFromObject(o, true));
+      });
+      return box.min.y;
+    };
+    const standing = low();
+    const pose = {
+      grip: new THREE.Vector3(0, 1.45, 0.75),
+      tilt: 0,
+      up: 1,
+      kick: 0,
+      lean: 0.1,
+      bank: 0,
+    };
+    const gunAt = (yaw: number) => {
+      v.ride({ ...pose, yaw });
+      v.group.updateMatrixWorld(true);
+      return tip.getWorldPosition(new THREE.Vector3());
+    };
+    const [left, ahead, right] = [1.2, 0, -1.2].map(gunAt);
+    expect(ahead.z).toBeGreaterThan(1.2);
+    expect(left.x).toBeGreaterThan(ahead.x + 0.5);
+    expect(right.x).toBeLessThan(ahead.x - 0.5);
+    // Bent legs: the feet are drawn up.
+    expect(low()).toBeGreaterThan(standing + 0.2);
+    v.ride(null);
+    v.update(0, 0);
+    v.group.updateMatrixWorld(true);
+    expect(low()).toBeCloseTo(standing, 2);
+    v.dispose();
+  });
 });

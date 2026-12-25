@@ -1,0 +1,191 @@
+/**
+ * The dunes under the lizard's feet (docs/specs/drive-lizard.md). The space game's desert is drawn
+ * to be flown over: broad and nearly flat, its dunes only painted. Round the rider the same sand is
+ * laid again in small tiles that really rise where the paint shows a dune, and sink back into the
+ * desert far off.
+ */
+
+import * as THREE from 'three';
+import { desert } from '@/components/space/mars-land';
+import { DUNES, duneLift } from '@/lib/art/lizard-land';
+import { readRocks } from '@/lib/art/lizard-rocks';
+import { reachOf } from '@/lib/art/mars-formations';
+import { MARS_GROUND } from '@/lib/art/space';
+
+export const TILE = 120;
+const CELLS = 30;
+/** The dunes stand full height this near, and are gone this far off. */
+const NEAR = 250;
+export const FAR = 420;
+/** Tiles made in one frame at most, so running never stutters. */
+const A_FRAME = 2;
+
+/** Reads the desert's own mesh: its height and how level it lies, at any place. */
+export function readDesert(mesh: THREE.Mesh) {
+  const p = mesh.geometry.attributes.position;
+  const c = mesh.geometry.attributes.color;
+  const n = Math.round(Math.sqrt(p.count));
+  // The grid's lines: every row shares its z, every column its x.
+  const xs = Array.from({ length: n }, (_, i) => p.getX(i));
+  const zs = Array.from({ length: n }, (_, i) => p.getZ(i * n));
+  const cell = (line: number[], v: number) => {
+    let lo = 0;
+    let hi = n - 2;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (line[mid] <= v) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  return (x: number, z: number): { y: number; moss: number; level: number } => {
+    const i = cell(xs, x);
+    const j = cell(zs, z);
+    const u = (x - xs[i]) / (xs[i + 1] - xs[i]);
+    const v = (z - zs[j]) / (zs[j + 1] - zs[j]);
+    const [a, b] = [j * n + i, (j + 1) * n + i];
+    // The same two triangles the mesh draws.
+    const at = (get: (k: number) => number) =>
+      u + v < 1
+        ? get(a) + u * (get(a + 1) - get(a)) + v * (get(b) - get(a))
+        : get(b + 1) + (1 - u) * (get(b) - get(b + 1)) + (1 - v) * (get(a + 1) - get(b + 1));
+    return {
+      y: at((k) => p.getY(k)),
+      moss: at((k) => c.getX(k)),
+      level: at((k) => c.getY(k)),
+    };
+  };
+}
+
+/** The desert's own sand, on tiles that sink away from the rider, and taking shadows. */
+function nearSand(far: THREE.Material, you: { value: THREE.Vector2 }): THREE.Material {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (s, r) => {
+    far.onBeforeCompile(s, r);
+    s.uniforms.uYou = you;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aLow; uniform vec2 uYou;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float gone = smoothstep(${NEAR.toFixed(1)}, ${(FAR - 30).toFixed(1)}, distance((modelMatrix * vec4(position, 1.0)).xz, uYou));
+        transformed.y = mix(transformed.y, aLow - 1.5, gone);`,
+      );
+  };
+  mat.customProgramCacheKey = () => `${far.customProgramCacheKey()}-near`;
+  return mat;
+}
+
+export class Ground {
+  readonly group = new THREE.Group();
+  private read: ReturnType<typeof readDesert>;
+  private tiles = new Map<string, THREE.Mesh>();
+  private spare: THREE.Mesh[] = [];
+  private you = { value: new THREE.Vector2() };
+  private mat: THREE.Material;
+  private index: THREE.BufferAttribute;
+  /** The rocks in the dunes: their banked sand is ground too, their faces are walls. */
+  readonly rocks = readRocks(
+    (f) => Math.hypot(f.x - DUNES.x, f.z - DUNES.z) < DUNES.r + reachOf(f),
+  );
+
+  constructor() {
+    const far = desert();
+    this.read = readDesert(far);
+    this.group.add(far);
+    this.mat = nearSand(far.material as THREE.Material, this.you);
+    const idx: number[] = [];
+    const w = CELLS + 1;
+    for (let j = 0; j < CELLS; j++)
+      for (let i = 0; i < CELLS; i++) {
+        const a = j * w + i;
+        idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
+      }
+    this.index = new THREE.BufferAttribute(new Uint16Array(idx), 1);
+  }
+
+  /** The sand's height in the world. */
+  floor = (x: number, z: number): number => {
+    const { y, level } = this.read(x, z);
+    return MARS_GROUND + Math.max(y + duneLift(x, z, level), this.rocks.height(x, z));
+  };
+
+  get laid(): number {
+    return this.tiles.size;
+  }
+
+  private lay(i: number, j: number): THREE.Mesh {
+    const mesh = this.spare.pop() ?? this.blank();
+    const { position, color, aLow } = mesh.geometry.attributes as Record<
+      string,
+      THREE.BufferAttribute
+    >;
+    let k = 0;
+    for (let b = 0; b <= CELLS; b++)
+      for (let a = 0; a <= CELLS; a++) {
+        const x = (i + a / CELLS) * TILE;
+        const z = (j + b / CELLS) * TILE;
+        const { y, moss, level } = this.read(x, z);
+        position.setXYZ(k, x, y + duneLift(x, z, level), z);
+        color.setXYZ(k, moss, level, 0);
+        aLow.setX(k, y);
+        k++;
+      }
+    for (const a of [position, color, aLow]) a.needsUpdate = true;
+    mesh.geometry.computeBoundingSphere();
+    mesh.visible = true;
+    return mesh;
+  }
+
+  private blank(): THREE.Mesh {
+    const n = (CELLS + 1) ** 2;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('aLow', new THREE.BufferAttribute(new Float32Array(n), 1));
+    // The sand's shader works out which way it faces by itself.
+    const up = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) up[i * 3 + 1] = 1;
+    geo.setAttribute('normal', new THREE.BufferAttribute(up, 3));
+    geo.setIndex(this.index);
+    const mesh = new THREE.Mesh(geo, this.mat);
+    mesh.position.y = MARS_GROUND;
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 2;
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  /** Lays the tiles round a place; `all` at once at the start, else a few a frame. */
+  around(x: number, z: number, all = false) {
+    this.you.value.set(x, z);
+    const reach = (i: number, j: number) => {
+      const dx = Math.max(i * TILE - x, 0, x - (i + 1) * TILE);
+      const dz = Math.max(j * TILE - z, 0, z - (j + 1) * TILE);
+      return Math.hypot(dx, dz);
+    };
+    for (const [key, mesh] of this.tiles) {
+      const [i, j] = key.split(',').map(Number);
+      if (reach(i, j) < FAR + TILE / 2) continue;
+      mesh.visible = false;
+      this.spare.push(mesh);
+      this.tiles.delete(key);
+    }
+    const want: { key: string; i: number; j: number; d: number }[] = [];
+    const [ci, cj] = [Math.floor(x / TILE), Math.floor(z / TILE)];
+    const n = Math.ceil(FAR / TILE);
+    for (let j = cj - n; j <= cj + n; j++)
+      for (let i = ci - n; i <= ci + n; i++) {
+        const d = reach(i, j);
+        const key = `${i},${j}`;
+        if (d < FAR && !this.tiles.has(key)) want.push({ key, i, j, d });
+      }
+    want.sort((a, b) => a.d - b.d);
+    for (const t of all ? want : want.slice(0, A_FRAME)) this.tiles.set(t.key, this.lay(t.i, t.j));
+  }
+
+  dispose() {
+    for (const m of [...this.tiles.values(), ...this.spare]) m.geometry.dispose();
+    this.mat.dispose();
+  }
+}
