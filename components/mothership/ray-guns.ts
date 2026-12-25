@@ -237,7 +237,8 @@ export class RayFx {
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
 
-  constructor() {
+  /** `floor`: how high the ground is at a place, for what falls on it and burns into it. */
+  constructor(private floor: (x: number, z: number) => number = () => 0) {
     this.group.name = 'ray-fx';
     for (let i = 0; i < BEAMS; i++) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), beamMaterial());
@@ -337,11 +338,11 @@ export class RayFx {
     else if (e.type === 'wall') {
       const at = new THREE.Vector3(...e.pos);
       this.impact(at, e.gun, 0.6);
-      if (at.y < 0.2) this.scar(at, e.gun === 'ray' ? 2.6 : 1);
+      if (at.y - this.floor(at.x, at.z) < 0.2) this.scar(at, e.gun === 'ray' ? 2.6 : 1);
     } else if (e.type === 'land') {
       const at = new THREE.Vector3(...e.pos);
       this.scar(at, e.kind === 'brute' ? 9 : 5.5);
-      this.fling(at.setY(0.3), 14, 7);
+      this.fling(at.setY(this.floor(at.x, at.z) + 0.3), 14, 7);
     } else if (e.type === 'pop') this.pop(new THREE.Vector3(...e.pos), e.kind);
   }
 
@@ -353,10 +354,22 @@ export class RayFx {
     this.muzzleLight.intensity = gun === 'ray' ? 60 : 24;
     if (gun !== 'ray') return;
     const b = this.beams[this.nextBeam++ % BEAMS];
-    b.from.copy(from);
     b.to.copy(to);
     b.age = 0;
-    const dir = to.clone().sub(from).normalize();
+    this.leave(b, from);
+  }
+
+  /** Keeps the light of a shot at the tip of a gun that moves on, so it never hangs behind. */
+  pin(tip: THREE.Vector3) {
+    this.muzzle.position.copy(tip);
+    this.muzzleLight.position.copy(tip);
+    for (const b of this.beams) if (b.age < BEAM_LIFE) this.leave(b, tip);
+  }
+
+  /** Starts a beam, and the rings round it, at a place. */
+  private leave(b: Beam, from: THREE.Vector3) {
+    b.from.copy(from);
+    const dir = b.to.clone().sub(from).normalize();
     b.rings.forEach((r, i) => {
       r.position.copy(from).addScaledVector(dir, 0.35 + i * 0.75);
       r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
@@ -377,7 +390,7 @@ export class RayFx {
   private scar(at: THREE.Vector3, size: number) {
     const s = this.scars[this.nextScar++ % SCARS];
     s.age = 0;
-    s.mesh.position.set(at.x, 0.06, at.z);
+    s.mesh.position.set(at.x, this.floor(at.x, at.z) + 0.06, at.z);
     s.mesh.scale.setScalar(size);
   }
 
@@ -483,8 +496,9 @@ export class RayFx {
       if (b.age >= b.life) continue;
       b.vel.y -= pull * dt;
       b.pos.addScaledVector(b.vel, dt);
-      if (b.pos.y < 0.05 && b.vel.y < 0) {
-        b.pos.y = 0.05;
+      const low = this.floor(b.pos.x, b.pos.z) + 0.05;
+      if (b.pos.y < low && b.vel.y < 0) {
+        b.pos.y = low;
         b.vel.set(b.vel.x * 0.6, -b.vel.y * bounce, b.vel.z * 0.6);
         b.spin.multiplyScalar(0.5);
       }

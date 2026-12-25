@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { BUTTES, LAKE, lakeAt, nearCourse, rallyFloor } from './space-rally-land';
+import {
+  BUTTES,
+  GATE_FOOT,
+  GATES,
+  gateFeet,
+  hotAt,
+  LAKE,
+  lakeAt,
+  nearCourse,
+  onCourse,
+  rallyFloor,
+} from './space-rally-land';
 import {
   beside,
   EAST_END,
@@ -51,6 +62,21 @@ describe('the pipeline', () => {
 });
 
 describe('what stands beside it', () => {
+  it('leaves the magma and the feet of the gates free', () => {
+    for (const p of [...PUMPS, ...PYLONS, ...FACTORIES]) {
+      const c = onCourse(p.x, p.z);
+      expect(hotAt(c.s, c.off)).toBeGreaterThan(4);
+    }
+    // The pipe too, except where it is high over your head.
+    for (const [x, y, z] of LINES.flat().flatMap((l) => l.pts)) {
+      const c = onCourse(x, z);
+      if (y - rallyFloor(x, z) < PIPE.over / 2) expect(hotAt(c.s, c.off)).toBeGreaterThan(0);
+      for (const g of GATES.slice(1))
+        for (const [fx, , fz] of gateFeet(g))
+          expect(Math.hypot(x - fx, z - fz)).toBeGreaterThan(GATE_FOOT.r + PIPE.r);
+    }
+  });
+
   it('is in open sand: no rock, no water, not on the track', () => {
     for (const f of FACTORIES) {
       expect(clearOfRock(f.x, f.z, 40)).toBe(true);

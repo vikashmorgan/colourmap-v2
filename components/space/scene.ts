@@ -10,7 +10,7 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import { DIVE_SWAP, DIVE_TIME, fallAt } from '@/lib/art/deep-dive';
 import type { ShipParts } from '@/lib/art/drive-design';
-import { JUNGLE_LIGHT } from '@/lib/art/jungle-land';
+import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
@@ -131,7 +131,10 @@ import {
   StunMarks,
 } from './feel';
 import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighters';
+import { Glow } from './glow';
+import { GroundLight } from './ground-light';
 import type { JungleView } from './jungle';
+import { AIR } from './mars-air';
 import { marsArchGate } from './mars-gates';
 import {
   MARS_FOG,
@@ -145,6 +148,7 @@ import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-p
 import { fightHeat } from './music';
 import { faceCamera, type NovaCoreView, type NovaView, novaCore, supernova } from './nova-props';
 import { type OutpostsView, outposts } from './outposts';
+import { Mirrors } from './place-light';
 import {
   JUPITER_DIR,
   JUPITER_DISTANCE,
@@ -163,7 +167,6 @@ import {
   SKY,
   SUN_DIR,
   satellite,
-  spaceEnv,
   spinHoop,
   starfield,
   station,
@@ -336,6 +339,7 @@ const SPACE_SUNLIGHT = {
   fill: 0.5,
 };
 const JUNGLE_FOG = 0.0002;
+const JUNGLE_DISC = new THREE.Vector3(...JUNGLE_SUN);
 /** What the commander says as you come out in a place, and when the door will not open. */
 const ARRIVALS: Record<Place, string> = {
   space: 'Back with the fleet. Good flying down there.',
@@ -354,7 +358,13 @@ export class SpaceScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
+  /** What shiny things mirror in each place, and the one for here. */
+  private mirrors: Mirrors;
   private env: THREE.Texture | null = null;
+  /** The soft light laid over the finished picture, and your shadow and engine light on the sand. */
+  private glow = new Glow();
+  private groundLight = new GroundLight();
+  private way = new THREE.Vector3();
   private stand = newStand();
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
@@ -506,12 +516,13 @@ export class SpaceScene {
     this.renderer = r;
     this.parts = opts.parts;
     this.design = opts.design ?? DEFAULT_SPACE_DESIGN;
-    this.env = spaceEnv(r);
+    this.mirrors = new Mirrors(r);
+    this.env = this.mirrors.of('space');
     this.scene.background = new THREE.Color(SKY);
     this.scene.fog = new THREE.FogExp2(SKY, SPACE_FOG);
     this.scene.environment = this.env;
 
-    this.scene.add(this.sun, this.fill);
+    this.scene.add(this.sun, this.fill, this.groundLight.group);
     const stars = starfield();
     const sunDisc = farSun();
     this.sunDisc = sunDisc;
@@ -868,6 +879,9 @@ export class SpaceScene {
   goTo(place: Place) {
     const from = this.place;
     this.place = place;
+    // Before anything is built: the ships here mirror this place. Buildings keep the even light
+    // (scene.environment) their golds and coppers were chosen in.
+    this.env = this.mirrors.of(place);
     const lockOn = this.battle.lockOn;
     this.newRound(place);
     arriveAtGate(this.battle, from);
@@ -1189,14 +1203,19 @@ export class SpaceScene {
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
       this.last = now;
       const ratio = budgetFrame(this.budget, dt);
-      if (ratio !== null) {
-        this.renderer.setPixelRatio(ratio);
-        this.renderer.setSize(this.width, this.height, false);
-      }
+      if (ratio !== null) this.sharpen(ratio);
       this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  /** Draws at a new sharpness. Going down means the device is too slow: the glow goes too, and
+   * stays off so it does not come and go. */
+  private sharpen(ratio: number) {
+    if (ratio < this.renderer.getPixelRatio()) this.glow.on = false;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(this.width, this.height, false);
   }
 
   /** One step: the rules, then the picture. */
@@ -1352,7 +1371,20 @@ export class SpaceScene {
     this.clocks[this.battle.place]?.follow(worldTime(), this.camera);
     this.lightSky();
     this.drawDive();
+    this.glow.draw(
+      this.renderer,
+      this.place,
+      this.camera,
+      this.tunnelAt < 0 ? this.sunWay() : null,
+    );
     this.sendStatus(false);
+  }
+
+  /** The way to the sun's disc from here. */
+  private sunWay(): THREE.Vector3 {
+    if (this.place === 'mars') return AIR.uSun.value;
+    if (this.place === 'jungle') return JUNGLE_DISC;
+    return this.way.copy(this.sun.position).normalize();
   }
 
   /** The ride waits at a moment for the far side, still falling. */
@@ -1533,6 +1565,12 @@ export class SpaceScene {
         this.height * RATIO_STEPS[this.budget.step],
         this.camera,
       );
+    // In the race your racer has a shadow of its own; in the shaft and on the menu's stand there is
+    // no sand.
+    const me = playerOf(b);
+    const flyingHere = me.alive && !this.rally && !this.showing && this.tunnelAt < 0;
+    const onSand = this.place === 'mars' && flyingHere;
+    this.groundLight.update(onSand, me.pos, me.yaw, this.pad.boost);
     this.swarmPic.group.visible = this.battle.place === 'space';
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {
@@ -1882,7 +1920,8 @@ export class SpaceScene {
     };
     this.scene.traverse(drop);
     this.dive.scene.traverse(drop);
-    this.env?.dispose();
+    this.mirrors.dispose();
+    this.glow.dispose();
     this.renderer.dispose();
   }
 }

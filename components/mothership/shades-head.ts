@@ -16,7 +16,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const SIZE = 0.2;
 
 const SKIN = '#d9a283';
-const HAIR = { deep: '#3b2a1e', mid: '#76573c', light: '#b3946a' };
+const HAIR = { deep: '#362b23', mid: '#6f5f4d', light: '#b5a184' };
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** A soft bump: 1 in its middle, gone about two widths away. */

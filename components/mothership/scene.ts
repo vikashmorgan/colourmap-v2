@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
 import { glowSprite } from '@/components/drive/vehicles';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
-import { buildRebel, type RebelKind, type RebelView } from '@/components/mothership/rebels';
+import { buildRebel, type RebelKind, type RebelView, YOU } from '@/components/mothership/rebels';
 import {
   ballroom,
   commandRoom,
@@ -79,9 +79,6 @@ export interface MothershipStatus {
   /** Space crabs still to shoot in this invasion. */
   crabs: number;
 }
-
-/** Each main character among the Rebels. */
-const YOU: Record<MainCharacter, RebelKind> = { lantern: 'lanternBall', shades: 'shades' };
 
 /** Where the walkers pace up and down the hangar (x, z from, z to). */
 const PACES: [RebelKind, number, number, number][] = [

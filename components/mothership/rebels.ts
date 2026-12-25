@@ -20,6 +20,7 @@ import { rimHelmet } from '@/components/mothership/rim-helmet';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
+import type { MainCharacter } from '@/lib/art/main-character';
 
 export type RebelKind =
   | 'nomad'
@@ -29,6 +30,12 @@ export type RebelKind =
   | 'lanternBall'
   | 'robotGlass'
   | 'shades';
+
+/** Each main character among the Rebels. */
+export const YOU: Record<MainCharacter, RebelKind> = {
+  lantern: 'lanternBall',
+  shades: 'shades',
+};
 
 export const REBEL_KINDS: RebelKind[] = [
   'nomad',
@@ -59,7 +66,26 @@ export interface RebelView {
   aim(up: number, tilt?: number, kick?: number): void;
   /** Puts a gun (built pointing along +z) in the right hand. */
   hold(gun: THREE.Object3D): void;
+  /**
+   * Sits astride: knees out, the left hand on a grip and the right one free to point its gun. Call
+   * it after update(); null gets back on its feet.
+   */
+  ride(pose: RidePose | null): void;
   dispose(): void;
+}
+
+export interface RidePose {
+  /** What the left hand holds, in the group's own space. */
+  grip: THREE.Vector3;
+  /** Which way the gun points, from straight ahead (+ to the left), and how far down. */
+  yaw: number;
+  tilt: number;
+  /** 0 the gun rests low, 1 it is up and pointing. */
+  up: number;
+  kick: number;
+  /** How far the body leans forward (radians), and into a turn. */
+  lean: number;
+  bank: number;
 }
 
 const ORANGE = '#ff8a3a';
@@ -423,6 +449,10 @@ function robotGlass(m: Mats): Rig {
   return r;
 }
 
+/** A round-toed boot. */
+const bootGeometry = (k: number) =>
+  new THREE.CapsuleGeometry(0.095 * k, 0.17 * k, 6, 20).rotateX(Math.PI / 2).scale(1, 0.8, 1);
+
 /**
  * Shades, the other one you can be (asked 2026-12-25, with a photo: "Add this guy as main character
  * too"): bare-headed in round dark glasses and an open black shirt, as tall as your Lantern, with
@@ -455,8 +485,7 @@ function shades(m: Mats, env: THREE.Texture | null): Rig {
   for (const leg of [r.legL, r.legR]) {
     const boot = leg.children[1] as THREE.Mesh;
     boot.geometry.dispose();
-    boot.geometry = new THREE.CapsuleGeometry(0.095 * k, 0.17 * k, 6, 20);
-    boot.geometry.rotateX(Math.PI / 2).scale(1, 0.8, 1);
+    boot.geometry = bootGeometry(k);
   }
   const top = shirt(cloth, m.gear, [
     [0.2, -0.04],
@@ -492,9 +521,77 @@ function shades(m: Mats, env: THREE.Texture | null): Rig {
   r.head.add(head);
   // The same warm light as the Lantern's, from behind: it is what makes the bottles shine.
   const light = new THREE.PointLight(ORANGE, 1.6, 6, 2);
-  light.position.set(0, 0.35 * k, -0.95);
+  light.position.set(0, 0.1 * k, -0.95);
   r.chest.add(light);
   return r;
+}
+
+/** An arm or a leg with a joint in it: put() sets both ends and the joint, in its parent's space. */
+function jointed(r: number, mat: THREE.Material, end: THREE.Object3D, joint: THREE.Material) {
+  const g = new THREE.Group();
+  const bones = [0, 1].map((i) => {
+    const bone = new THREE.Mesh(new THREE.CapsuleGeometry(r * (1 - i * 0.12), 1, 4, 10), mat);
+    g.add(bone);
+    return bone;
+  });
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 14, 10), joint);
+  g.add(knob, end);
+  const up = new THREE.Vector3(0, 1, 0);
+  const d = new THREE.Vector3();
+  const put = (a: THREE.Vector3, k: THREE.Vector3, b: THREE.Vector3) => {
+    [
+      [a, k],
+      [k, b],
+    ].forEach(([from, to], i) => {
+      d.subVectors(to, from);
+      bones[i].position.copy(from).addScaledVector(d, 0.5);
+      bones[i].scale.y = d.length() / (1 + r);
+      bones[i].quaternion.setFromUnitVectors(up, d.normalize());
+    });
+    knob.position.copy(k);
+    end.position.copy(b);
+  };
+  return { g, put };
+}
+
+/**
+ * The bent legs and the holding arm a rider wears in place of the straight ones, dressed as the ones
+ * they stand in for: `bare` is plain cloth with no metal at the joints.
+ */
+function astride(r: Rig, m: Mats, k: number, bare: boolean) {
+  const worn = (limb: THREE.Group, i: number) => (limb.children[i] as THREE.Mesh).material;
+  const [cloth, foot] = [worn(r.legL, 0), worn(r.legL, 1)] as THREE.Material[];
+  const [sleeve, hand] = [worn(r.armL, 0), worn(r.armL, 1)] as THREE.Material[];
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(k);
+  const legs = [1, -1].map((x) => {
+    const boot = new THREE.Mesh(
+      bare ? bootGeometry(k) : new THREE.BoxGeometry(0.2 * k, 0.15 * k, 0.36 * k),
+      foot,
+    );
+    const leg = jointed(0.12 * k, cloth, boot, bare ? cloth : m.gear);
+    leg.put(v(x * 0.13, 0, 0), v(x * 0.56, -0.02, 0.4), v(x * 0.72, -0.48, 0.14));
+    boot.position.z += 0.06 * k;
+    boot.rotation.set(0.12, x * 0.3, 0);
+    r.hips.add(leg.g);
+    return leg.g;
+  });
+  const glove = new THREE.Mesh(new THREE.SphereGeometry((bare ? 0.085 : 0.105) * k, 12, 10), hand);
+  const arm = jointed(0.085 * k, sleeve, glove, bare ? sleeve : m.gear);
+  r.chest.add(arm.g);
+  const shoulder = r.armL.position.clone();
+  const parts = [...legs, arm.g];
+  return {
+    show(on: boolean) {
+      for (const p of parts) p.visible = on;
+      for (const p of [r.legL, r.legR, r.armL]) p.visible = !on;
+    },
+    /** Reaches for a grip given in the chest's own space, elbow out and down. */
+    reach(grip: THREE.Vector3) {
+      const mid = shoulder.clone().lerp(grip, 0.5);
+      const bend = Math.max(0.08, 0.42 * k - shoulder.distanceTo(grip) * 0.35);
+      arm.put(shoulder, mid.add(new THREE.Vector3(bend * 0.8, -bend, 0)), grip);
+    },
+  };
 }
 
 /** Builds one Rebel. A guard (`guard`) holds its lance (or stands) still and proud. */
@@ -514,6 +611,8 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
   group.add(r.root);
   group.userData.kind = kind;
   const hipsY = r.hips.position.y;
+  const size = kind === 'lanternBall' || kind === 'shades' ? YOURS : 1;
+  let rider: ReturnType<typeof astride> | null = null;
   const spark = pole?.children.find((c) => c.userData.spark) as THREE.Sprite | undefined;
   return {
     group,
@@ -544,8 +643,33 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
     },
     hold(gun) {
       gun.rotation.x = Math.PI / 2;
-      gun.position.y = -0.8 * (kind === 'lanternBall' || kind === 'shades' ? YOURS : 1);
+      gun.position.y = -0.8 * size;
       r.armR.add(gun);
+    },
+    ride(pose) {
+      if (!pose) {
+        rider?.show(false);
+        r.chest.rotation.set(0, 0, 0);
+        r.armR.rotation.set(0, 0, 0, 'XYZ');
+        return;
+      }
+      rider ??= astride(r, m, size, kind === 'shades');
+      rider.show(true);
+      r.hips.position.y = hipsY;
+      // The body turns part of the way with the gun, and the arm goes the rest.
+      const twist = pose.yaw * 0.5 * pose.up;
+      r.chest.rotation.set(pose.lean - pose.kick * 0.07, twist, pose.bank, 'YXZ');
+      r.head.rotation.set(-pose.lean * 0.7, pose.yaw * pose.up * 0.35, 0);
+      const rest = -0.5;
+      const point = -Math.PI / 2 + pose.tilt - pose.lean - pose.kick * 0.22;
+      r.armR.rotation.set(
+        rest + (point - rest) * pose.up,
+        (pose.yaw - twist) * pose.up,
+        -0.12 * (1 - pose.up),
+        'YXZ',
+      );
+      r.root.updateMatrixWorld(true);
+      rider.reach(r.chest.worldToLocal(group.localToWorld(pose.grip.clone())));
     },
     dispose() {
       group.traverse((o) => {

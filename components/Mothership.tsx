@@ -288,69 +288,79 @@ export default function Mothership() {
           top: 'calc(12px + env(safe-area-inset-top))',
           left: 16,
           right: 16,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
+          display: 'grid',
           gap: 8,
         }}
       >
-        <div style={{ display: 'grid', gap: 4 }}>
-          <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
-            {side === 'rebels' ? 'REBEL MOTHERSHIP' : 'PIRATE MOTHERSHIP'}
-          </span>
-          <span data-testid="room" style={{ fontSize: 20 }}>
-            {ROOM_NAMES[status.room]}
-          </span>
-          <CharacterPick
-            who={who}
-            pill={pill}
-            onChange={(next) => {
-              setWho(next);
-              sceneRef.current?.setWho(next);
-            }}
-          />
-          {status.crabs > 0 && (
-            <span data-testid="crabs-left" style={{ fontSize: 14, color: '#f2ac3a' }}>
-              {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
-            </span>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {(['rebels', 'pirates'] as Side[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={side === s}
-              onClick={() => setSide(s)}
-              style={{ ...pill, borderColor: side === s ? 'rgba(255,140,60,0.8)' : pill.border }}
-            >
-              {s === 'rebels' ? 'Rebels' : 'Pirates'}
-            </button>
-          ))}
-          <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
-            Space
-          </Link>
-        </div>
-      </header>
-      {say && (
-        <p
-          data-testid="say"
+        <div
           style={{
-            position: 'absolute',
-            top: 'calc(124px + env(safe-area-inset-top))',
-            left: 16,
-            right: 16,
-            margin: 0,
-            textAlign: 'center',
-            fontSize: 16,
-            lineHeight: 1.5,
-            color: '#F5ECDC',
-            textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: 8,
           }}
         >
-          {say}
-        </p>
-      )}
+          <div style={{ display: 'grid', gap: 4 }}>
+            <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
+              {side === 'rebels' ? 'REBEL MOTHERSHIP' : 'PIRATE MOTHERSHIP'}
+            </span>
+            <span data-testid="room" style={{ fontSize: 20 }}>
+              {ROOM_NAMES[status.room]}
+            </span>
+            {status.crabs > 0 && (
+              <span data-testid="crabs-left" style={{ fontSize: 14, color: '#f2ac3a' }}>
+                {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {(['rebels', 'pirates'] as Side[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={side === s}
+                onClick={() => setSide(s)}
+                style={{
+                  ...pill,
+                  padding: '8px 12px',
+                  borderColor: side === s ? 'rgba(255,140,60,0.8)' : pill.border,
+                }}
+              >
+                {s === 'rebels' ? 'Rebels' : 'Pirates'}
+              </button>
+            ))}
+            <Link
+              href="/geometry-field/space"
+              style={{ ...pill, padding: '8px 12px', textDecoration: 'none' }}
+            >
+              Space
+            </Link>
+          </div>
+        </div>
+        <CharacterPick
+          who={who}
+          pill={pill}
+          onChange={(next) => {
+            setWho(next);
+            sceneRef.current?.setWho(next);
+          }}
+        />
+        {say && (
+          <p
+            data-testid="say"
+            style={{
+              margin: 0,
+              textAlign: 'center',
+              fontSize: 16,
+              lineHeight: 1.5,
+              color: '#F5ECDC',
+              textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+            }}
+          >
+            {say}
+          </p>
+        )}
+      </header>
       {choosing && (
         <section
           data-testid="pod"

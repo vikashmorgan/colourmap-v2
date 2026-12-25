@@ -42,6 +42,20 @@ describe('the ray guns', () => {
     fx.dispose();
   });
 
+  it('burns into the ground where it really is, and keeps the light at a gun that moves', () => {
+    const fx = new RayFx(() => -40);
+    fx.on({ type: 'shot', gun: 'ray', from: [0, 2, 62], to: [0, -40, 90] }, tip);
+    fx.on({ type: 'wall', pos: [0, -40, 90], gun: 'ray' }, tip);
+    const at = (z: number) => fx.group.children.filter((o) => Math.abs(o.position.z - z) < 0.01);
+    const scar = at(90).find((o) => o instanceof THREE.Mesh && o.position.y < -39.9);
+    expect(scar).toBeDefined();
+    const before = at(62).length;
+    expect(before).toBeGreaterThan(0);
+    fx.pin(new THREE.Vector3(0, 2, 67));
+    expect(at(67).length).toBe(before);
+    fx.dispose();
+  });
+
   it('draws machine-gun bolts, not beams', () => {
     const fx = new RayFx();
     fx.on({ type: 'shot', gun: 'machine', from: [0, 2, 62], to: [0, 0, 90] }, tip);

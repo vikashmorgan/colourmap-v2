@@ -98,7 +98,7 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   `components/mothership/shades-shirt.ts`.
 - **Choosing**: two buttons, Lantern and Shades, under the room's name here and over the list of
   places in the light blade fight. In the hangar you change on the spot. The choice is kept on this
-  device as a setting and holds in both. Lantern is who you are until you choose.
+  device as a setting and holds in both, and on the robot lizard (`drive-lizard.md`). Lantern is who you are until you choose.
 
 ### His amber (asked 2026-12-21, from his ski-goggles picture)
 

@@ -118,6 +118,76 @@ export function nearCourse(x: number, z: number): { s: number; off: number } {
   return { s: at * COURSE_STEP, off: Math.sqrt(best) };
 }
 
+/** How far along the loop a point is (m), and how far to its side: + is the way `beside` counts. */
+export function onCourse(x: number, z: number): { s: number; off: number } {
+  let best = Number.POSITIVE_INFINITY;
+  let at = 0;
+  const look = (i: number) => {
+    const k = (i + COURSE.length) % COURSE.length;
+    const d = (COURSE[k][0] - x) ** 2 + (COURSE[k][1] - z) ** 2;
+    if (d < best) [best, at] = [d, k];
+  };
+  // Every fifth point first, then the ones round the nearest.
+  for (let i = 0; i < COURSE.length; i += 5) look(i);
+  const mid = at;
+  for (let i = mid - 5; i <= mid + 5; i++) look(i);
+  const c = courseAt(at * COURSE_STEP);
+  const [dx, dz] = [x - c.x, z - c.z];
+  return {
+    s: at * COURSE_STEP + dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw),
+    off: dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw),
+  };
+}
+
+/* ── The way ───────────────────────────────────────────────── */
+
+/** Half the width of the packed track. Light runs along its cracked edges. */
+export const WAY_HALF = 46;
+
+/** Magma beside the track: from and to along the loop, and on which side. The second is a causeway
+ * with magma on both. */
+export const HOT: { from: number; to: number; side: 1 | -1 }[] = [
+  { from: 1290, to: 1690, side: 1 },
+  { from: 1870, to: 2400, side: 1 },
+  { from: 1890, to: 2380, side: -1 },
+  { from: 4070, to: 4670, side: 1 },
+  { from: 6310, to: 6850, side: -1 },
+];
+/** How far from the middle of the track the magma runs, and half its greatest width. */
+export const HOT_OFF = 79;
+const HOT_HALF = 20;
+/** As far from a shore as anything asks. */
+const COLD = 60;
+
+/** Metres from the shore of the magma beside the track: under 0 is molten. */
+export function hotAt(s: number, off: number): number {
+  let shore = COLD;
+  for (const h of HOT) {
+    const along = Math.min(s - h.from, h.to - s);
+    if (along < -COLD) continue;
+    // It swells and narrows, and draws in to nothing at its two ends.
+    const wide =
+      HOT_HALF *
+      (0.72 + 0.2 * Math.sin(s * 0.031) + 0.1 * Math.sin(s * 0.083)) *
+      smooth(0, 90, along);
+    const mid = HOT_OFF + 4 * Math.sin(s * 0.019);
+    shore = Math.min(shore, Math.max(Math.abs(off * h.side - mid) - wide, -along));
+  }
+  return shore;
+}
+
+/** The copper wells in the magma, throwing it up with the beat. */
+export const HOT_WELLS: { x: number; z: number; r: number; high: number }[] = [
+  [1500, 1, 40],
+  [2130, -1, 58],
+  [4380, 1, 58],
+  [6600, -1, 46],
+].map(([s, side, high]) => {
+  const c = courseAt(s);
+  const off = side * (HOT_OFF + 6);
+  return { x: c.x + Math.cos(c.yaw) * off, z: c.z - Math.sin(c.yaw) * off, r: 6.5, high };
+});
+
 /* ── The gates ─────────────────────────────────────────────── */
 
 /** Pairs of flags you drive between; the first is the start and the finish. */
@@ -268,6 +338,11 @@ function sandAt(x: number, z: number, off: number): number {
     if (d < 70) h += 11 * smooth(70, -8, d);
   }
   h += jumpHeight(x, z);
+  // The magma has cut itself a trough.
+  if (off < 130) {
+    const c = onCourse(x, z);
+    h -= 1.6 * smooth(4, -8, hotAt(c.s, c.off));
+  }
   // The lake lies in a level pan.
   const wet = lakeAt(x, z);
   const d = 1 - Math.hypot((x - LAKE.x) / (LAKE.rx * 1.35), (z - LAKE.z) / (LAKE.rz * 1.35));
@@ -357,10 +432,50 @@ export const CAMPS: Camp[] = (() => {
   return out;
 })();
 
-/** The camps as solids, a ball sunk in the sand under each dome, and the start's two towers. */
+/** A gate's two feet stand this far outside its opening, on a round base this wide. */
+export const GATE_FOOT = { out: 9, r: 8 };
+
+/** Where a gate's feet stand on the sand (or the lake's surface). */
+export function gateFeet(g: RallyGate): [Spot3, Spot3] {
+  const at = (side: number): Spot3 => {
+    const off = side * (g.half + GATE_FOOT.out);
+    const x = g.x + Math.cos(g.yaw) * off;
+    const z = g.z - Math.sin(g.yaw) * off;
+    return [x, Math.max(rallyFloor(x, z), LAKE.level - 3), z];
+  };
+  return [at(-1), at(1)];
+}
+export type Spot3 = [number, number, number];
+
+/** The camps as solids, a ball sunk in the sand under each dome, the start's two towers, the feet
+ * of the gates and the wells. */
 export function campSolids(ground: number): MarsSolid[] {
   const g = GATES[0];
   return [
+    ...GATES.slice(1).flatMap((k) =>
+      gateFeet(k).map(
+        ([x, y, z]): MarsSolid => ({
+          kind: 'column',
+          x,
+          z,
+          r: GATE_FOOT.r,
+          y0: ground,
+          y1: ground + y + 30,
+          tag: 'rally-gate',
+        }),
+      ),
+    ),
+    ...HOT_WELLS.map(
+      (w): MarsSolid => ({
+        kind: 'column',
+        x: w.x,
+        z: w.z,
+        r: w.r * 1.3,
+        y0: ground,
+        y1: ground + rallyFloor(w.x, w.z) + w.r * 1.1,
+        tag: 'rally-well',
+      }),
+    ),
     ...CAMPS.map(
       (c): MarsSolid => ({
         kind: 'ball',

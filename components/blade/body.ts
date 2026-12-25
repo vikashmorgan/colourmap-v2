@@ -273,7 +273,7 @@ function dressShades(m: Mats, chest: THREE.Group, hips: THREE.Group, env: THREE.
   face.position.y = 0.23;
   head.add(face);
   const light = new THREE.PointLight(WARM, 1.2, 5, 2);
-  light.position.set(0, 0.3, -0.9);
+  light.position.set(0, 0.05, -0.9);
   chest.add(light);
   const skin = skinMaterial();
   const cloth = { ...m, plate: m.suit };

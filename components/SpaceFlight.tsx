@@ -1801,6 +1801,7 @@ function LaunchMenu({
           [
             ['/geometry-field/mothership', 'WALK THE MOTHERSHIP'],
             ['/geometry-field/blade', 'LIGHT BLADE FIGHT'],
+            ['/geometry-field/ride', 'RIDE THE LIZARD'],
           ] as const
         ).map(([href, text]) => (
           <Link

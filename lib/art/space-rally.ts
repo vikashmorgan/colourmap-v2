@@ -26,9 +26,11 @@ import {
   campSolids,
   courseAt,
   GATES,
+  hotAt,
   LAKE,
   lakeAt,
   nearCourse,
+  onCourse,
   RALLY_GATES,
   rallyFloor,
   rallySolids,
@@ -104,6 +106,15 @@ export const GRID_TIME = 3;
 export const FLAME_BURNS = 3.2;
 export const FLAME_FILLS = 11;
 export const GATE_FLAME = 0.12;
+/** Seconds the magma beside the track takes to fill the tank while you skim it. */
+export const HOT_FILLS = 1.6;
+/** How low over it (m) that is: a small hop does not break it. */
+const HOT_LOW = 6;
+/** Past a gate but outside it, up to this far from its middle, still counts: it only gives nothing
+ * back. */
+export const GATE_WIDE = 260;
+/** This far past the gate you still have to take, you are put back before it. */
+export const MISSED = 160;
 /** Mars pulls gently, so a jump hangs. */
 export const RALLY_G = 24;
 /** Fly this low through the start in the middle of the fight and the race is on. */
@@ -126,6 +137,8 @@ export interface Racer {
   air: boolean;
   /** In the lake now. */
   wet: boolean;
+  /** Over the magma now. */
+  hot: boolean;
   /** 0..1 of flame left, and whether it burns now. */
   tank: number;
   flame: boolean;
@@ -153,6 +166,8 @@ export interface Rally {
   events: BattleEvent[];
   /** Far off the way (said once, until you are back). */
   lost: boolean;
+  /** You have been told what the magma does. */
+  skimmed: boolean;
   /** Where you last got away from, and the seconds you have pushed since without getting far. */
   held: { at: Vec3; for: number };
 }
@@ -199,6 +214,7 @@ export function newRally(): Rally {
       vy: 0,
       air: false,
       wet: false,
+      hot: false,
       tank: 1,
       flame: false,
       next: 0,
@@ -215,6 +231,7 @@ export function newRally(): Rally {
     racers,
     events: [say('count', '3')],
     lost: false,
+    skimmed: false,
     held: { at: [0, 0, 0], for: 0 },
   };
 }
@@ -232,8 +249,9 @@ export function standings(r: Rally): RacerId[] {
     .map((c) => c.id);
 }
 
-/** Whether the way from a to b crosses gate i between its flags, going the right way. */
-export function crosses(i: number, a: Vec3, b: Vec3): boolean {
+/** Whether the way from a to b crosses gate i going the right way: between its feet, unless told how
+ * far from its middle still counts. */
+export function crosses(i: number, a: Vec3, b: Vec3, half = GATES[i].half): boolean {
   const g = GATES[i];
   const f: [number, number] = [Math.sin(g.yaw), Math.cos(g.yaw)];
   const side = (p: Vec3) => (p[0] - g.x) * f[0] + (p[2] - g.z) * f[1];
@@ -242,7 +260,7 @@ export function crosses(i: number, a: Vec3, b: Vec3): boolean {
   const t = u / (u - v);
   const x = a[0] + (b[0] - a[0]) * t - g.x;
   const z = a[2] + (b[2] - a[2]) * t - g.z;
-  return Math.abs(x * f[1] - z * f[0]) <= g.half;
+  return Math.abs(x * f[1] - z * f[0]) <= half;
 }
 
 /** Whether you just flew low through the start in the middle of the fight. */
@@ -369,15 +387,18 @@ function drive(
     c.roll = leanTo(c.roll, c.air ? turn : c.swing / t.turn, c.air, dt, tip);
   } else c.roll += (turn * -0.09 - c.roll) * Math.min(1, dt * 6);
 
-  if (c.done === null && crosses(c.next, before, c.pos)) pass(r, c);
+  // The finish has to be driven through; the others forgive a wide line.
+  const wide = c.next === 0 ? GATES[0].half : GATE_WIDE;
+  if (c.done === null && crosses(c.next, before, c.pos, wide))
+    pass(r, c, crosses(c.next, before, c.pos));
   if (c.done === null) c.way = wayOf(c);
 }
 
-function pass(r: Rally, c: Racer) {
+function pass(r: Rally, c: Racer, clean: boolean) {
   const lapped = c.next === 0 && c.passed > 0;
   c.passed++;
   c.next = (c.next + 1) % RALLY_GATES;
-  if (c.passed > 1) c.tank = Math.min(1, c.tank + GATE_FLAME);
+  if (c.passed > 1 && clean) c.tank = Math.min(1, c.tank + GATE_FLAME);
   const you = c.id === 'you';
   if (c.passed > LAPS * RALLY_GATES) {
     c.done = r.time;
@@ -387,7 +408,7 @@ function pass(r: Rally, c: Racer) {
       r.events.push(say('finish'));
     }
   } else if (you && lapped) r.events.push(say('lap', LAPS === 2 ? 'Last lap' : 'Next lap'));
-  else if (you && c.passed > 1) r.events.push(say('gate'));
+  else if (you && c.passed > 1 && clean) r.events.push(say('gate'));
 }
 
 /** A rival drives its own line round the loop, and wanders a little across it. */
@@ -437,7 +458,7 @@ function shove(r: Rally) {
 const HELD = { near: 24, after: 2.5 };
 
 /** Lifts you back to the middle of the track, never past the gate you still have to take. */
-function backOnTrack(r: Rally, c: Racer) {
+function backOnTrack(r: Rally, c: Racer, why = 'Back on the track') {
   const gap = COURSE_LENGTH / RALLY_GATES;
   const from = GATES[c.next].s - gap;
   const near = nearCourse(c.pos[0], c.pos[2]).s;
@@ -451,7 +472,7 @@ function backOnTrack(r: Rally, c: Racer) {
   c.air = false;
   c.way = wayOf(c);
   r.held = { at: [...c.pos], for: 0 };
-  r.events.push(say('lost', 'Back on the track'));
+  r.events.push(say('lost', why));
 }
 
 /** One step of the race. The pad flies the ship as always: turn, Boost is the flame, Fire brakes. */
@@ -479,7 +500,23 @@ export function stepRally(r: Rally, pad: Pad, dt: number, pace = 1) {
   if (you.done !== null || pad.fire || away > HELD.near) r.held = { at: [...you.pos], for: 0 };
   else r.held.for += dt;
   if (r.held.for > HELD.after) backOnTrack(r, you);
-  const off = nearCourse(you.pos[0], you.pos[2]).off;
+  const at = onCourse(you.pos[0], you.pos[2]);
+  // Skimming the magma fills the tank.
+  const wasHot = you.hot;
+  const low = you.pos[1] - floorAt(you.pos[0], you.pos[2]) < HOT_LOW;
+  you.hot = you.done === null && low && hotAt(at.s, at.off) < 0;
+  if (you.hot) you.tank = Math.min(1, you.tank + dt / HOT_FILLS);
+  if (you.hot && !wasHot) {
+    r.events.push(say('hot', r.skimmed ? null : 'Magma fills your flame'));
+    r.skimmed = true;
+  }
+  const off = Math.abs(at.off);
+  // On along the track without the gate: back before it, not lost.
+  const past =
+    ((((at.s - GATES[you.next].s) % COURSE_LENGTH) + COURSE_LENGTH * 1.5) % COURSE_LENGTH) -
+    COURSE_LENGTH / 2;
+  if (you.done === null && you.passed > 0 && past > MISSED && past < MISSED * 3 && off < LOST)
+    backOnTrack(r, you, 'You missed a gate');
   if (!r.lost && off > LOST) {
     r.lost = true;
     r.events.push(say('lost', 'Turn back to the flags'));

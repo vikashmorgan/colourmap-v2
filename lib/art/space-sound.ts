@@ -95,6 +95,7 @@ function rallyCue(what: RallyNews): Cue | null {
   if (what === 'gate') return own('chime', 0.25, 1.2);
   if (what === 'lap' || what === 'finish') return own('chime', 0.5);
   if (what === 'lost') return own('jam', 0.3);
+  if (what === 'hot') return own('chime', 0.25, 0.8);
   return own('bump', what === 'land' ? 0.45 : 0.25, what === 'land' ? 0.8 : 1.3);
 }
 

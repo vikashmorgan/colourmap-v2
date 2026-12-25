@@ -1,0 +1,82 @@
+import * as THREE from 'three';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { START } from '@/lib/art/lizard-land';
+import { NONE } from '@/lib/art/lizard-rocks';
+import { MARS_GROUND } from '@/lib/art/space';
+import { FAR, Ground, gullySand, readDesert, TILE } from './ground';
+
+let g: Ground;
+beforeAll(() => {
+  g = new Ground();
+}, 30000);
+afterAll(() => g.dispose());
+
+const shown = () =>
+  g.group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible).slice(1);
+
+describe('the ground under the lizard', () => {
+  it('reads a grid’s height between its points as the grid is drawn', () => {
+    const geo = new THREE.PlaneGeometry(2, 2, 1, 1).rotateX(-Math.PI / 2);
+    const p = geo.attributes.position;
+    p.setY(0, 4);
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(0.5), 3));
+    const read = readDesert(new THREE.Mesh(geo));
+    expect(read(-1, -1).y).toBe(4);
+    expect(read(0, -1).y).toBe(2);
+    expect(read(0.9, 0.9).y).toBeCloseTo(0);
+    expect(read(0, 0).level).toBe(0.5);
+  });
+
+  it('draws the very ground it says is there', () => {
+    g.around(...START.at, true);
+    const [x, z] = START.at;
+    // Four corners of a cell, on whichever tile holds them.
+    const step = TILE / 30;
+    const [cx, cz] = [Math.round(x / step) * step, Math.round(z / step) * step];
+    let found = 0;
+    for (const m of shown()) {
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        if (Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) > 0.01) continue;
+        expect(MARS_GROUND + p.getY(i)).toBeCloseTo(g.floor(cx, cz), 2);
+        found++;
+      }
+    }
+    expect(found).toBeGreaterThan(0);
+  });
+
+  it('lays a few tiles a frame as you run, and takes up those left behind', () => {
+    g.around(...START.at, true);
+    const all = g.laid;
+    expect(all).toBeGreaterThan(30);
+    const there: [number, number] = [START.at[0], START.at[1] + FAR * 3];
+    g.around(...there);
+    expect(g.laid).toBeLessThan(6);
+    for (let i = 0; i < 60; i++) g.around(...there);
+    expect(g.laid).toBeGreaterThan(30);
+    // The same tiles are used again.
+    expect(g.group.children.length).toBeLessThan(all + 20);
+  });
+});
+
+describe('the sand in the rocks’ clefts', () => {
+  it('is drawn where it lies deep, faces up, and runs in under the rock at its rim', () => {
+    const geo = gullySand(g.rocks.gullies);
+    const { position, normal } = geo.attributes;
+    expect(position.count).toBeGreaterThan(100);
+    let [on, below] = [0, 0];
+    for (let i = 0; i < position.count; i++) {
+      const there = g.rocks.height(position.getX(i), position.getZ(i));
+      // The very edge of a rock's sand is read as open desert.
+      if (there === NONE) continue;
+      const gap = there - position.getY(i);
+      expect(gap).toBeGreaterThan(-0.01);
+      if (gap < 0.3) on++;
+      if (gap > 1) below++;
+      expect(normal.getY(i)).toBeGreaterThan(0);
+    }
+    expect(on).toBeGreaterThan(20);
+    expect(below).toBeGreaterThan(20);
+    geo.dispose();
+  });
+});

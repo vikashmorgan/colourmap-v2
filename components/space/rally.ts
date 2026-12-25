@@ -8,23 +8,27 @@ import * as THREE from 'three';
 import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
 import { FIRES } from '@/lib/art/drive-design';
 import { MARS_GROUND } from '@/lib/art/space';
-import { newRally, type Racer, type RacerId, type Rally, RIVALS } from '@/lib/art/space-rally';
+import {
+  newRally,
+  type Racer,
+  type RacerId,
+  type Rally,
+  RIVALS,
+  yourRacer,
+} from '@/lib/art/space-rally';
 import { RALLY_CRYSTALS } from '@/lib/art/space-rally-crystals';
-import { GATES, LAKE, rallyFloor } from '@/lib/art/space-rally-land';
+import { rallyFloor } from '@/lib/art/space-rally-land';
 import { type CrystalField, crystalField } from './crystal-land';
-import { inAir } from './mars-air';
 import { buildCar, type CarView } from './rally-cars';
-import { Dust, flagCloth, flagShape, LongShadow, Tracks } from './rally-fx';
+import { Dust, LongShadow, Tracks } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
+import { type WayView, wayView } from './rally-way';
 import { type WorksView, worksView } from './rally-works';
 
 /** How many puffs hang in the air at most: fewer on a phone. */
 export const DUST = { desk: 620, phone: 280 };
 /** Puffs of factory smoke in the air at most. */
 export const SMOKE = 56;
-/** A gate's poles, and the cloth on them. */
-const POLE = 17;
-const CLOTH = 11;
 
 interface Burn {
   group: THREE.Group;
@@ -83,6 +87,8 @@ export class RallyView {
   private time = { value: 0 };
   private packs: Pack[];
   private works: WorksView = worksView();
+  /** The gates, the lamps along the track and what the magma throws up. */
+  private way: WayView;
   /** The copper crystals, a field for each colony, so far ones are drawn the light way. */
   private crystals: CrystalField[] = RALLY_CRYSTALS.map((c) => {
     const f = crystalField(c.spots, { air: true });
@@ -97,6 +103,7 @@ export class RallyView {
   private parked = newRally();
 
   constructor(phone = false) {
+    this.way = wayView(phone);
     this.group.userData.rally = true;
     this.group.add(
       plain(),
@@ -105,7 +112,7 @@ export class RallyView {
       lake(),
       camps(this.time),
     );
-    this.group.add(this.gateFlags(), this.works.group, this.smoke.points);
+    this.group.add(this.way.group, this.works.group, this.smoke.points);
     this.group.add(...this.crystals.map((c) => c.group));
     this.dust = new Dust(phone ? DUST.phone : DUST.desk);
     this.group.add(this.dust.points);
@@ -136,45 +143,6 @@ export class RallyView {
     this.park();
   }
 
-  /** The poles and torn flags at every gate. */
-  private gateFlags(): THREE.Group {
-    const g = new THREE.Group();
-    const spots = GATES.flatMap((gate) =>
-      [-1, 1].map((side) => {
-        const x = gate.x + Math.cos(gate.yaw) * side * gate.half;
-        const z = gate.z - Math.sin(gate.yaw) * side * gate.half;
-        // A flag in the lake stands on its bed.
-        return new THREE.Vector3(x, MARS_GROUND + Math.max(rallyFloor(x, z), LAKE.level - 3), z);
-      }),
-    );
-    const iron = inAir(new THREE.MeshLambertMaterial({ color: 0x3a2a20 }), { key: 'flag-pole' });
-    const poles = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.16, 0.26, 1, 7),
-      iron,
-      spots.length,
-    );
-    const cloths = new THREE.InstancedMesh(flagShape(), flagCloth({ value: 0.35 }), spots.length);
-    const o = new THREE.Object3D();
-    spots.forEach((p, i) => {
-      o.position.set(p.x, p.y + POLE / 2 - 0.5, p.z);
-      o.scale.set(1, POLE + 1, 1);
-      o.rotation.set(0, 0, 0);
-      o.updateMatrix();
-      poles.setMatrixAt(i, o.matrix);
-      // They all stream the way the wind blows.
-      o.position.set(p.x, p.y + POLE - CLOTH * 0.33, p.z);
-      o.scale.set(CLOTH, CLOTH, CLOTH * 0.8);
-      o.rotation.y = 2.75 + 0.3 * Math.sin(i * 2.1);
-      o.updateMatrix();
-      cloths.setMatrixAt(i, o.matrix);
-    });
-    poles.computeBoundingSphere();
-    cloths.computeBoundingSphere();
-    cloths.userData.flags = spots.length;
-    g.add(poles, cloths);
-    return g;
-  }
-
   /** The cars wait on the grid for you. */
   park() {
     this.racing = false;
@@ -202,6 +170,7 @@ export class RallyView {
   update(rally: Rally | null, t: number, dt: number, tall: number, camera?: THREE.Camera) {
     this.time.value = t;
     this.works.update(t);
+    this.way.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     if (camera) for (const c of this.crystals) c.update(t, camera);
     this.breathe(dt, tall);
     if (!rally) {

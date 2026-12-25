@@ -1,0 +1,316 @@
+import { describe, expect, it } from 'vitest';
+import {
+  act,
+  actionOf,
+  BACK_UP,
+  crabsLeft,
+  DEEP,
+  FIRST_WAIT,
+  FOLLOW,
+  findTarget,
+  gather,
+  type Land,
+  LOST,
+  leap,
+  muzzleOf,
+  NEXT_WAIT,
+  newRide,
+  RANGE,
+  type Ride,
+  type RideEvent,
+  type RidePad,
+  RUN,
+  STILL,
+  sandAt,
+  seatOf,
+  stepRide,
+  swapGun,
+  takeEvents,
+  WALK,
+  youAt,
+} from './lizard-ride';
+import { CRABS, type Crab, type CrabKind, waveOf } from './space-crabs';
+
+const FLAT: Land = { floor: () => 0, hold: (p) => p };
+const go = (o: Partial<RidePad>): RidePad => ({ ...STILL, ...o });
+const start = (land = FLAT) => newRide(land, [0, 0], 0, () => 0.5);
+
+/** Steps the ride and gathers what happened. */
+function run(r: Ride, secs: number, pad: RidePad = STILL, land = FLAT): RideEvent[] {
+  const out: RideEvent[] = [];
+  for (let t = 0; t < secs; t += 1 / 60) {
+    stepRide(r, land, pad, 1 / 60);
+    out.push(...takeEvents(r));
+  }
+  return out;
+}
+/** No waves, so a test meets only the crabs it puts there. */
+function quiet(land = FLAT) {
+  const r = start(land);
+  r.wait = 1e9;
+  return r;
+}
+function put(r: Ride, pos: [number, number], kind: CrabKind = 'scuttler'): Crab {
+  const c: Crab = {
+    id: r.nextId++,
+    kind,
+    pos,
+    y: 0,
+    hp: CRABS[kind].hp,
+    yaw: 0,
+    state: 'run',
+    since: 0,
+    side: 1,
+    turnAt: 9,
+    push: [0, 0],
+    hurt: 0,
+  };
+  r.crabs.push(c);
+  return c;
+}
+const types = (e: RideEvent[]) => e.map((x) => x.type);
+
+describe('riding', () => {
+  it('runs up to full speed, brakes to a stand, and backs slowly', () => {
+    const r = quiet();
+    run(r, 3, go({ y: 1 }));
+    expect(r.lizard.speed).toBeCloseTo(RUN);
+    expect(r.lizard.pos[1]).toBeGreaterThan(30);
+    expect(r.lizard.phase).toBeGreaterThan(3);
+    run(r, 2);
+    expect(r.lizard.speed).toBe(0);
+    run(r, 2, go({ y: -1 }));
+    expect(r.lizard.speed).toBeCloseTo(-BACK_UP);
+  });
+
+  it('turns right when you push right, tighter when slow', () => {
+    const slow = quiet();
+    run(slow, 1, go({ x: 1 }));
+    expect(slow.lizard.yaw).toBeLessThan(-0.5);
+    const fast = quiet();
+    fast.lizard.speed = RUN;
+    run(fast, 1, go({ x: 1, y: 1 }));
+    expect(fast.lizard.yaw).toBeGreaterThan(slow.lizard.yaw);
+  });
+
+  it('is stopped by what is solid, and climbs with the sand', () => {
+    const wall: Land = { floor: (_x, z) => z * 0.1, hold: ([x, z]) => [x, Math.min(z, 10)] };
+    const r = quiet(wall);
+    run(r, 4, go({ y: 1 }), wall);
+    expect(r.lizard.pos[1]).toBe(10);
+    expect(r.lizard.speed).toBeLessThan(RUN * 0.6);
+    expect(r.lizard.y).toBeCloseTo(1, 1);
+  });
+
+  it('leaps once at a time, keeps its speed in the air, and lands', () => {
+    const r = quiet();
+    r.lizard.speed = 20;
+    expect(leap(r)).toBe(true);
+    expect(leap(r)).toBe(false);
+    run(r, 0.4);
+    expect(r.lizard.air).toBe(true);
+    expect(r.lizard.y).toBeGreaterThan(2);
+    expect(r.lizard.speed).toBe(20);
+    expect(types(run(r, 1.2))).toContain('touch');
+    expect(r.lizard.air).toBe(false);
+  });
+
+  it('jumps higher the longer Leap is held, and gathers nothing in the air', () => {
+    const top = (hold: number) => {
+      const r = quiet();
+      expect(gather(r)).toBe(true);
+      run(r, hold);
+      expect(r.lizard.air).toBe(false);
+      expect(leap(r)).toBe(true);
+      expect(gather(r)).toBe(false);
+      let high = 0;
+      for (let i = 0; i < 90; i++) {
+        run(r, 1 / 30);
+        high = Math.max(high, r.lizard.y);
+      }
+      return high;
+    };
+    expect(top(0.4)).toBeGreaterThan(top(0.05) * 1.3);
+    expect(top(1)).toBeGreaterThan(top(0.4) * 1.3);
+    expect(top(3)).toBeCloseTo(top(1), 1);
+  });
+
+  it('climbs a steep rock on its surface, covering less ground than on the flat', () => {
+    const rock: Land = { floor: (_x, z) => Math.max(0, z - 10) * 1.5, hold: (p) => p };
+    const [up, flat] = [quiet(rock), quiet()];
+    run(up, 4, go({ y: 1 }), rock);
+    run(flat, 4, go({ y: 1 }));
+    const [x, z] = up.lizard.pos;
+    expect(up.lizard.air).toBe(false);
+    expect(up.lizard.y).toBeGreaterThan(20);
+    expect(up.lizard.y).toBeCloseTo(rock.floor(x, z), 0);
+    expect(z).toBeLessThan(flat.lizard.pos[1] * 0.7);
+  });
+
+  it('flies off a cliff and lands below', () => {
+    const cliff: Land = { floor: (_x, z) => (z < 10 ? 20 : 0), hold: (p) => p };
+    const r = quiet(cliff);
+    r.lizard.speed = RUN;
+    run(r, 0.6, go({ y: 1 }), cliff);
+    expect(r.lizard.air).toBe(true);
+    expect(r.lizard.y).toBeGreaterThan(12);
+    expect(types(run(r, 2, go({ y: 1 }), cliff))).toContain('touch');
+    expect(r.lizard.y).toBeCloseTo(0);
+  });
+});
+
+describe('getting off and on', () => {
+  it('lets you off only when slow and on the sand, on its left side', () => {
+    const r = quiet();
+    r.lizard.speed = RUN;
+    expect(actionOf(r)).toBeNull();
+    expect(act(r, FLAT)).toBe(false);
+    r.lizard.speed = 0;
+    expect(actionOf(r)).toBe('off');
+    expect(act(r, FLAT)).toBe(true);
+    expect(r.riding).toBe(false);
+    // Facing +z, its left is +x.
+    expect(r.you.pos[0]).toBeGreaterThan(2);
+    expect(leap(r)).toBe(false);
+    expect(types(takeEvents(r))).toEqual(['dismount']);
+  });
+
+  it('walks, is followed, and climbs on again beside it', () => {
+    const r = quiet();
+    act(r, FLAT);
+    expect(actionOf(r)).toBe('on');
+    run(r, 2, go({ y: 1 }));
+    expect(r.you.speed).toBeCloseTo(WALK);
+    expect(actionOf(r)).toBeNull();
+    expect(act(r, FLAT)).toBe(false);
+    run(r, 6, go({ y: 1 }));
+    run(r, 8);
+    const gap = Math.hypot(r.you.pos[0] - r.lizard.pos[0], r.you.pos[1] - r.lizard.pos[1]);
+    expect(gap).toBeLessThan(FOLLOW.far);
+    r.you.pos = seatOf(r);
+    expect(act(r, FLAT)).toBe(true);
+    expect(youAt(r).pos).toEqual(seatOf(r));
+  });
+});
+
+describe('one hand for the gun', () => {
+  it('finds the near crab by itself, to the side too, but not behind you or far off', () => {
+    const r = quiet();
+    expect(findTarget(r)).toBeNull();
+    put(r, [0, -40]);
+    put(r, [0, RANGE + 20]);
+    expect(findTarget(r)).toBeNull();
+    const far = put(r, [0, 60]);
+    expect(findTarget(r)).toBe(far);
+    const side = put(r, [30, 0]);
+    expect(findTarget(r)).toBe(side);
+    side.state = 'pop';
+    expect(findTarget(r)).toBe(far);
+  });
+
+  it('swings to a crab on the left while you ride straight, and shoots it dead', () => {
+    const r = quiet();
+    put(r, [40, 30], 'scuttler');
+    const e = run(r, 3, go({ fire: true }));
+    expect(r.lizard.yaw).toBe(0);
+    expect(types(e)).toContain('shot');
+    expect(types(e)).toContain('pop');
+    expect(r.popped).toBe(1);
+  });
+
+  it('kills with the machine gun’s bolts as well, and changes gun both ways', () => {
+    const r = quiet();
+    expect(swapGun(r)).toBe('machine');
+    put(r, [0, 40]);
+    const e = run(r, 4, go({ fire: true }));
+    expect(types(e)).toContain('pop');
+    expect(swapGun(r)).toBe('ray');
+  });
+
+  it('fires from over the lizard, lower on foot, and a shot ends in the dune it meets', () => {
+    const r = quiet();
+    const high = muzzleOf(r, FLAT)[1];
+    act(r, FLAT);
+    expect(muzzleOf(r, FLAT)[1]).toBeLessThan(high);
+    const dune: Land = { ...FLAT, floor: (_x, z) => (z > 30 ? 50 : 0) };
+    expect(sandAt(dune, [0, 2, 0], [0, 0, 1])).toBeCloseTo(30, 0);
+    expect(sandAt(FLAT, [0, 2, 0], [0, 0, 1])).toBe(RANGE);
+    run(r, 0.1, STILL);
+    stepRide(r, dune, go({ fire: true }), 1 / 60);
+    expect(types(takeEvents(r))).toContain('wall');
+    // And the machine gun's bolts end there too.
+    swapGun(r);
+    expect(types(run(r, 1.5, go({ fire: true }), dune))).toContain('wall');
+  });
+});
+
+describe('the crabs in the sand', () => {
+  it('come after a quiet start, digging themselves up ahead of you', () => {
+    const r = start();
+    expect(run(r, FIRST_WAIT - 0.5)).toEqual([]);
+    const e: RideEvent[] = [];
+    while (r.crabs.length === 0) {
+      stepRide(r, FLAT, STILL, 1 / 60);
+      e.push(...takeEvents(r));
+    }
+    expect(types(e)).toEqual(['wave', 'dig']);
+    expect(crabsLeft(r)).toBe(waveOf(1).length);
+    expect(r.crabs[0].pos[1]).toBeGreaterThan(20);
+    expect(r.crabs[0].y).toBeLessThan(0);
+    expect(r.crabs[0].y).toBeGreaterThanOrEqual(-DEEP);
+    expect(types(run(r, 1))).toContain('land');
+    expect(r.crabs[0].y).toBe(0);
+  });
+
+  it('are run over at speed when small, and leapt clear of', () => {
+    const r = quiet();
+    r.lizard.speed = RUN;
+    put(r, [0, 12]);
+    expect(types(run(r, 1, go({ y: 1 })))).toContain('pop');
+  });
+
+  it('slow you with a snap on the lizard, and shove you back on foot', () => {
+    const r = quiet();
+    r.lizard.speed = 5;
+    put(r, [0, 5], 'brute');
+    expect(types(run(r, 2))).toContain('nip');
+    const f = quiet();
+    act(f, FLAT);
+    f.lizard.pos = [0, -60];
+    put(f, [f.you.pos[0], f.you.pos[1] + 2], 'brute');
+    const z = f.you.pos[1];
+    f.lizard.speed = 0;
+    expect(types(run(f, 1.5))).toContain('nip');
+    expect(f.you.pos[1]).toBeLessThan(z);
+  });
+
+  it('dig in again and come up ahead when you leave them behind', () => {
+    const r = start();
+    r.wait = -1;
+    put(r, [0, -LOST - 5]);
+    stepRide(r, FLAT, STILL, 1 / 60);
+    expect(r.crabs).toHaveLength(0);
+    expect(r.queue).toEqual(['scuttler']);
+    run(r, 0.6);
+    expect(r.crabs[0].pos[1]).toBeGreaterThan(0);
+  });
+
+  it('leave a longer quiet once the wave is done, then come again', () => {
+    const r = start();
+    r.wave = 1;
+    r.wait = -1;
+    const c = put(r, [0, 30]);
+    c.state = 'pop';
+    expect(types(run(r, 1))).toContain('clear');
+    expect(r.wait).toBeGreaterThan(NEXT_WAIT - 1.5);
+    expect(types(run(r, NEXT_WAIT))).toContain('wave');
+    expect(r.wave).toBe(2);
+  });
+
+  it('keep out of each other', () => {
+    const r = quiet();
+    const [a, b] = [put(r, [0, 50]), put(r, [0.5, 50])];
+    run(r, 0.5);
+    expect(Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1])).toBeGreaterThan(1);
+  });
+});

@@ -1,10 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { CRYSTAL_LOOKS } from './crystals';
 import { RALLY_CRYSTALS, RALLY_LOOK, rallyCrystalSolids } from './space-rally-crystals';
-import { BUTTES, CAMPS, LAKE, lakeAt, nearCourse, rallyFloor } from './space-rally-land';
+import {
+  BUTTES,
+  CAMPS,
+  GATES,
+  gateFeet,
+  hotAt,
+  LAKE,
+  lakeAt,
+  nearCourse,
+  onCourse,
+  rallyFloor,
+} from './space-rally-land';
 import { FACTORIES, LINES, PUMPS, PYLONS } from './space-rally-works';
 
 describe('the crystals along the track', () => {
+  it('leave the magma and the feet of the gates free', () => {
+    for (const s of rallyCrystalSolids(0)) {
+      if (!('pos' in s)) continue;
+      const c = onCourse(s.pos[0], s.pos[2]);
+      expect(hotAt(c.s, c.off)).toBeGreaterThan(0);
+      for (const g of GATES.slice(1))
+        for (const [x, , z] of gateFeet(g))
+          expect(Math.hypot(s.pos[0] - x, s.pos[2] - z)).toBeGreaterThan(8);
+    }
+  });
+
   it('are all the one copper look', () => {
     expect(CRYSTAL_LOOKS.some((l) => l.id === RALLY_LOOK)).toBe(true);
     for (const { spots } of RALLY_CRYSTALS) for (const s of spots) expect(s.look).toBe(RALLY_LOOK);

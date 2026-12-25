@@ -220,6 +220,7 @@ const SHADOW = { wide: 5, long: 9 };
 export class LongShadow {
   readonly mesh: THREE.Mesh;
   private pos: THREE.BufferAttribute;
+  private uDark = { value: 1 };
 
   constructor(
     private wide: number,
@@ -232,14 +233,14 @@ export class LongShadow {
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        uniforms: { ...AIR },
+        uniforms: { ...AIR, uDark: this.uDark },
         vertexShader: `varying vec2 vU; varying vec3 vP; void main(){ vU = uv; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_Position.z -= 0.00005 * gl_Position.w; }`,
-        fragmentShader: `varying vec2 vU; varying vec3 vP; ${AIR_GLSL}
+        fragmentShader: `varying vec2 vU; varying vec3 vP; uniform float uDark; ${AIR_GLSL}
           void main(){
             float x = abs(vU.x - 0.5) * 2.0; float y = vU.y;
             // Round at its near end, thinning out at its far one.
             float a = smoothstep(1.0, 0.35, length(vec2(x + 0.2 * y, max(0.0, 0.42 - y) * 2.3))) * smoothstep(1.0, 0.4, y);
-            gl_FragColor = vec4(marsAir(vec3(0.13, 0.055, 0.035), vP), a * 0.62);
+            gl_FragColor = vec4(marsAir(vec3(0.13, 0.055, 0.035), vP), a * 0.62 * uDark);
           }`,
         transparent: true,
         depthWrite: false,
@@ -251,6 +252,11 @@ export class LongShadow {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
     this.mesh.userData.shadow = true;
+  }
+
+  /** How dark it is: 1 near the ground, less as you climb. */
+  set dark(k: number) {
+    this.uDark.value = k;
   }
 
   update(x: number, y: number, z: number, yaw: number) {

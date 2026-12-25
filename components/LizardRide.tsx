@@ -1,0 +1,349 @@
+'use client';
+
+/**
+ * Riding the robot lizard over the dunes of Mars (docs/specs/drive-lizard.md). Left thumb steers,
+ * right thumb fires: the gun finds the crabs itself. Leap over what is in the way, change gun, or
+ * slow down and get off to walk.
+ */
+
+import Link from 'next/link';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
+import type { RideScene, RideStatus } from '@/components/ride/scene';
+import { STICK_REACH } from '@/components/SpaceFlight';
+import { loadMainCharacter } from '@/components/space/CharacterPick';
+import { SpaceSound } from '@/components/space/sound';
+import { rideCue } from '@/lib/art/lizard-sound';
+import { GUNS } from '@/lib/art/space-crabs';
+
+const ink = 'rgba(245,236,220,';
+const serif = 'var(--font-serif), Georgia, serif';
+const START: RideStatus = { riding: true, action: null, gun: 'ray', crabs: 0, say: null };
+
+export default function LizardRide() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<RideScene | null>(null);
+  const [status, setStatus] = useState<RideStatus>(START);
+  const [say, setSay] = useState('');
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let gone = false;
+    const keys = new Set<string>();
+    const sound = new SpaceSound();
+    // Browsers only let sound start on a tap or a key.
+    const wake = () => sound.start();
+    const steer = () => {
+      const s = sceneRef.current;
+      if (!s) return;
+      const { x, y } = padOf(keys);
+      s.pad = { x, y, fire: keys.has(' ') };
+    };
+    const down = (e: KeyboardEvent) => {
+      const s = sceneRef.current;
+      const k = e.key.toLowerCase();
+      if (!s) return;
+      if (!e.repeat) {
+        if (k === 'g') s.swapGun();
+        if (k === 'e' || k === 'enter') s.act();
+        if (k === 'j' || k === 'shift') s.gather();
+      }
+      keys.add(k);
+      steer();
+    };
+    const up = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'j' || k === 'shift') sceneRef.current?.leap();
+      keys.delete(k);
+      steer();
+    };
+    // Leaving the window lets go of everything held.
+    const still = () => {
+      if (keys.has('j') || keys.has('shift')) sceneRef.current?.leap();
+      keys.clear();
+      steer();
+    };
+    const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
+    // three.js is loaded only here, in the browser.
+    import('@/components/ride/scene')
+      .then(({ RideScene }) => {
+        if (gone) return;
+        const scene = new RideScene(canvas, { who: loadMainCharacter() });
+        sceneRef.current = scene;
+        scene.onStatus = (s) => {
+          setStatus(s);
+          if (s.say) setSay(s.say);
+        };
+        scene.onEvents = (events, ear) => {
+          for (const e of events) {
+            const cue = rideCue(e, ear);
+            if (cue) sound.play(cue);
+          }
+        };
+        setReady(true);
+      })
+      .catch(() => {
+        if (!gone) setFailed(true);
+      });
+    window.addEventListener('resize', fit);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', still);
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      gone = true;
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', still);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+      sound.dispose();
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  // What is said fades once there was time to read it.
+  useEffect(() => {
+    if (!say) return;
+    const id = setTimeout(() => setSay(''), sayTime(say));
+    return () => clearTimeout(id);
+  }, [say]);
+
+  // The thumb stick: put a thumb down anywhere low on the left and roll it.
+  const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const push = (x: number, y: number) => {
+    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, x, y };
+  };
+  const stickDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current) return;
+    stickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setStick({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+  };
+  const stickMove = (e: PointerEvent<HTMLDivElement>) => {
+    const st = stickRef.current;
+    if (!st || st.id !== e.pointerId) return;
+    const p = walkOf(e.clientX - st.x, e.clientY - st.y);
+    push(p.x, p.y);
+    setStick({ x: st.x, y: st.y, dx: p.x * STICK_REACH, dy: -p.y * STICK_REACH });
+  };
+  const stickUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current?.id !== e.pointerId) return;
+    stickRef.current = null;
+    setStick(null);
+    push(0, 0);
+  };
+  const hold = (fire: boolean) => {
+    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, fire };
+  };
+
+  const pill = {
+    border: `1px solid ${ink}0.35)`,
+    background: 'rgba(28,20,14,0.6)',
+    color: `${ink}0.92)`,
+    fontFamily: serif,
+    borderRadius: 999,
+    padding: '8px 16px',
+    fontSize: 14,
+    cursor: 'pointer',
+    pointerEvents: 'auto',
+    touchAction: 'none',
+  } as const;
+  const round = (size: number) =>
+    ({
+      ...pill,
+      width: size,
+      height: size,
+      borderRadius: '50%',
+      padding: 0,
+      color: '#F5ECDC',
+    }) as const;
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        // Over the site's bars and round button: the game takes the whole screen.
+        zIndex: 1300,
+        background: '#3b271b',
+        fontFamily: serif,
+        color: `${ink}0.92)`,
+        touchAction: 'none',
+        ...NO_SELECT,
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <canvas
+        ref={canvasRef}
+        data-testid="ride-canvas"
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      />
+      {(failed || !ready) && (
+        <p
+          role={failed ? 'alert' : 'status'}
+          style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
+        >
+          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Saddling the lizard'}
+        </p>
+      )}
+      <header
+        style={{
+          position: 'absolute',
+          top: 'calc(12px + env(safe-area-inset-top))',
+          left: 16,
+          right: 16,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 8,
+        }}
+      >
+        <div style={{ display: 'grid', gap: 4 }}>
+          <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.7)` }}>
+            MARS DUNES
+          </span>
+          {status.crabs > 0 && (
+            <span data-testid="crabs-left" style={{ fontSize: 16, color: '#F5ECDC' }}>
+              {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
+            </span>
+          )}
+        </div>
+        <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
+          Space
+        </Link>
+      </header>
+      {say && (
+        <p
+          data-testid="say"
+          style={{
+            position: 'absolute',
+            top: 'calc(72px + env(safe-area-inset-top))',
+            left: 16,
+            right: 16,
+            margin: 0,
+            textAlign: 'center',
+            fontSize: 16,
+            lineHeight: 1.5,
+            color: '#F5ECDC',
+            textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+            pointerEvents: 'none',
+          }}
+        >
+          {say}
+        </p>
+      )}
+      <div
+        data-testid="ride-stick"
+        onPointerDown={stickDown}
+        onPointerMove={stickMove}
+        onPointerUp={stickUp}
+        onPointerCancel={stickUp}
+        style={{ position: 'absolute', left: 0, top: '40%', bottom: 0, width: '50%' }}
+      />
+      <div
+        aria-hidden
+        data-testid={stick ? 'stick' : 'stick-hint'}
+        style={{
+          position: 'absolute',
+          ...(stick
+            ? { left: stick.x - STICK_REACH, top: stick.y - STICK_REACH }
+            : { left: 32, bottom: 'calc(48px + env(safe-area-inset-bottom))' }),
+          width: STICK_REACH * 2,
+          height: STICK_REACH * 2,
+          borderRadius: '50%',
+          border: `1px solid ${ink}0.3)`,
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: STICK_REACH - 20 + (stick?.dx ?? 0),
+            top: STICK_REACH - 20 + (stick?.dy ?? 0),
+            width: 40,
+            height: 40,
+            borderRadius: '50%',
+            background: `${ink}0.25)`,
+          }}
+        />
+      </div>
+      <nav
+        aria-label="Controls"
+        style={{
+          position: 'absolute',
+          right: 16,
+          bottom: 'calc(40px + env(safe-area-inset-bottom))',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          gap: 16,
+          pointerEvents: 'none',
+        }}
+      >
+        {status.action && (
+          <button
+            type="button"
+            data-testid="action"
+            onClick={() => sceneRef.current?.act()}
+            style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
+          >
+            {status.action === 'on' ? 'Climb on' : 'Get off'}
+          </button>
+        )}
+        <button
+          type="button"
+          data-testid="gun"
+          aria-label={`Change gun, now ${GUNS[status.gun].name}`}
+          onClick={() => sceneRef.current?.swapGun()}
+          style={pill}
+        >
+          {GUNS[status.gun].name}
+        </button>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
+          {status.riding && (
+            <button
+              type="button"
+              data-testid="leap"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                sceneRef.current?.gather();
+              }}
+              onPointerUp={() => sceneRef.current?.leap()}
+              onPointerCancel={() => sceneRef.current?.leap()}
+              style={{ ...round(72), fontSize: 16 }}
+            >
+              Leap
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="fire"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              hold(true);
+            }}
+            onPointerUp={() => hold(false)}
+            onPointerCancel={() => hold(false)}
+            onLostPointerCapture={() => hold(false)}
+            style={{
+              ...round(96),
+              border: '1px solid rgba(242,172,58,0.9)',
+              background: 'rgba(120,48,20,0.55)',
+              fontSize: 20,
+            }}
+          >
+            Fire
+          </button>
+        </div>
+      </nav>
+    </div>
+  );
+}
