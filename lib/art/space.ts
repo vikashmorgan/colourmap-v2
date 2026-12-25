@@ -16,10 +16,10 @@ import {
   type MarsSolid,
   marsCitySolids,
   pushOut,
-  solidAhead,
 } from './mars-city';
 import { trainSolidsNear } from './mars-rail';
 import { leanTo, swingTo } from './ship-feel';
+import { mapOf } from './solid-map';
 import {
   type BoltLook,
   CHAIN_HOPS,
@@ -1326,7 +1326,7 @@ function think(b: Battle, c: Craft, dt: number) {
     goal = [goal[0], Math.max(goal[1], floor + LOW_PASS), goal[2]];
   }
   // Over Mars, a tower or works ahead: climb over it.
-  if (b.city.length && solidAhead(b.city, c.pos, forwardOf(c.yaw, c.pitch), 140, 14)) {
+  if (b.city.length && mapOf(b.city).ahead(c.pos, forwardOf(c.yaw, c.pitch), 140, 14)) {
     goal = add(c.pos, add(scale(forwardOf(c.yaw, 0), 60), [0, 140, 0]));
   }
   const rock = rockAhead(b, c);
@@ -1469,6 +1469,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   b.time += dt;
   const you = playerOf(b);
   const solids = [...solidsOf(b)];
+  const city = mapOf(b.city);
   if (b.wave) goOff(b);
   echoOn(b, dt);
   if (you.alive) shieldMend(b, dt);
@@ -1531,18 +1532,19 @@ export function step(b: Battle, pad: Pad, dt: number) {
       }
     }
     // The city over Mars: towers, works, bridges, pipes and domes push you out and cost hull.
-    const trains =
-      c.player && b.place === 'mars' ? trainSolidsNear(b.clock, c.pos, MARS_GROUND) : [];
-    for (const sol of trains.length ? [...b.city, ...trains] : b.city) {
-      const out = pushOut(sol, c.pos, radiusOf(c.kind));
-      if (!out) continue;
-      c.pos = out;
-      if (c.player) {
-        c.speed *= 0.5;
-        b.events.push({ type: 'bump', pos: [...c.pos] });
-        hurt(b, c, 8, false);
+    const shove = (to: Vec3) => {
+      c.pos = to;
+      if (!c.player) return;
+      c.speed *= 0.5;
+      b.events.push({ type: 'bump', pos: [...to] });
+      hurt(b, c, 8, false);
+    };
+    if (b.city.length) for (const to of city.pushes(c.pos, radiusOf(c.kind))) shove(to);
+    if (c.player && b.place === 'mars')
+      for (const car of trainSolidsNear(b.clock, c.pos, MARS_GROUND)) {
+        const to = pushOut(car, c.pos, radiusOf(c.kind));
+        if (to) shove(to);
       }
-    }
     // Over Mars the desert floor, or the jungle's: skim it, but a steep dive into it costs hull.
     if (b.place !== 'space') groundCheck(b, c);
     // Motherships' hulls push fighters out too, except down in the dreadnought's trench.
@@ -1676,7 +1678,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
           break;
         }
       }
-      if (!spent) for (const sol of b.city) if (insideSolid(sol, bolt.pos)) spent = true;
+      if (!spent && city.at(bolt.pos)) spent = true;
     }
     if (!spent) keep.push(bolt);
   }

@@ -21,6 +21,7 @@ import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { SAND, SAND_GLSL } from './mars-dunes';
 import { MOSS_GLSL, marsRock, noMoss } from './mars-rock';
+import { later } from './slices';
 
 /** Repeatable chance, so the land is the same every time. */
 export function chance(seed: number): () => number {
@@ -60,7 +61,7 @@ export function desert(): THREE.Mesh {
   feet.push([MOUND_FIELD.x, MOUND_FIELD.z, MOUND_FIELD.r]);
   const grown = new Float32Array(p.count * 3);
   const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
-  for (let i = 0; i < p.count; i++) {
+  const lay = (i: number) => {
     // The middle of the grid sits between the dish fields and the city.
     const x = wide(p.getX(i)) + 700;
     const z = wide(p.getZ(i)) + 300;
@@ -71,11 +72,17 @@ export function desert(): THREE.Mesh {
     p.setXYZ(i, x, Math.min(0, h) + under, z);
     grown[i * 3] = mossAt(x, z);
     grown[i * 3 + 1] = level;
-  }
+  };
+  // A band of the sand at a time.
+  const band = Math.ceil(p.count / 6);
+  for (let from = 0; from < p.count; from += band)
+    later(() => {
+      for (let i = from; i < Math.min(p.count, from + band); i++) lay(i);
+    });
   // Not a colour: how richly moss grows here, and how level the sand lies (the dunes lie down where
   // things stand), for the sand's own shader.
   geo.setAttribute('color', new THREE.BufferAttribute(grown, 3));
-  geo.computeVertexNormals();
+  later(() => geo.computeVertexNormals());
   const map = new THREE.DataTexture(marsGroundMap(), MARS_MAP.w, MARS_MAP.h, THREE.RGBAFormat);
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearFilter;

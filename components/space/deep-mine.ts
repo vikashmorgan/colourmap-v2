@@ -67,6 +67,7 @@ import { antennaMast, bandDome, domeCluster, porthole, portholeDome, rockPod } f
 import { AIR, inAir } from './mars-air';
 import { fires, type MarsFire } from './mars-fire';
 import { plumes } from './mars-life';
+import { later } from './slices';
 import {
   BOWL,
   burner,
@@ -824,22 +825,24 @@ export type Still = (f: Forge, glass: Glass) => void;
 
 /** Builds all that stands still into a place, with a coarse copy that takes over far off. */
 export function stand(group: THREE.Group, still: Still[], reach: number, metal: THREE.Material) {
-  const glass = new Glass();
-  const { works, spills } = nearAndFar(
-    (f) => {
-      // The liquid is the same from any distance, so only the first pass keeps it.
-      const into = f.coarse ? new Glass() : glass;
-      for (const s of still) s(f, into);
-    },
-    SUN,
-    [],
-    metal,
-    V(0, 0, 0),
-    reach,
-    dress,
-  );
-  group.add(works, halos(spills, AIR.uAirT));
-  glass.into(group);
+  later(() => {
+    const glass = new Glass();
+    const { works, spills } = nearAndFar(
+      (f) => {
+        // The liquid is the same from any distance, so only the first pass keeps it.
+        const into = f.coarse ? new Glass() : glass;
+        for (const s of still) s(f, into);
+      },
+      SUN,
+      [],
+      metal,
+      V(0, 0, 0),
+      reach,
+      dress,
+    );
+    group.add(works, halos(spills, AIR.uAirT));
+    glass.into(group);
+  });
 }
 
 /** Another of the same moving piece: it shares its shapes, and moves by itself. */
@@ -1162,12 +1165,14 @@ export function deepMine(): DeepMineView {
   const group = new THREE.Group();
   const movers: Mover[] = [];
   const metal = inPit(copperSkin());
-  group.add(
-    farOff([
-      [pitGround(1), 0],
-      [pitGround(3), 1300],
-    ]),
-    slabs(),
+  later(() =>
+    group.add(
+      farOff([
+        [pitGround(1), 0],
+        [pitGround(3), 1300],
+      ]),
+      slabs(),
+    ),
   );
   const pool = new THREE.Mesh(
     new THREE.CircleGeometry(POOL.r * 1.08, 72).rotateX(-HALF),

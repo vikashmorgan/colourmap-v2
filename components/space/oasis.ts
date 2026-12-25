@@ -52,6 +52,7 @@ import {
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { splitDome } from './outposts';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -681,12 +682,16 @@ export function marsOasis(floor: number): THREE.Group {
   lake.position.y = OASIS_WATER;
   lake.userData.lake = true;
   // What grows is drawn finely only from nearby; from across Mars, plainer palms do.
-  const near = new THREE.Group();
-  near.add(palms(true), tufts(), stones());
   const growth = new THREE.LOD();
-  growth.addLevel(near, 0);
-  growth.addLevel(palms(false), OASIS.r * 1.9);
-  g.add(ground(map), lake, golden(), growth);
+  later(() => g.add(ground(map), lake));
+  later(() => g.add(golden()));
+  later(() => {
+    const near = new THREE.Group();
+    near.add(palms(true), tufts(), stones());
+    growth.addLevel(near, 0);
+    growth.addLevel(palms(false), OASIS.r * 1.9);
+    g.add(growth);
+  });
   g.position.set(OASIS.x, floor, OASIS.z);
   g.userData.oasis = true;
   return g;

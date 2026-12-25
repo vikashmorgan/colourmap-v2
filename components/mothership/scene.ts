@@ -27,6 +27,7 @@ import {
 } from '@/components/mothership/rooms';
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
+import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
@@ -566,7 +567,7 @@ export class MothershipScene {
       }
     });
     this.env?.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }
 

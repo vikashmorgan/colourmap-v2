@@ -19,6 +19,7 @@ import {
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { type Net, surfaceNet } from '@/lib/art/surface-net';
 import { marsRock } from './mars-rock';
+import { later } from './slices';
 
 /** How wide a cell of the skin is up close (m, before the formation's scale); far off, twice that. */
 const CELL: Record<FormationKind, number> = {
@@ -182,19 +183,23 @@ export function formations(ground: number, plan: Formation[] = FORMATIONS): THRE
   const skin = (kind: FormationKind) => {
     let made = skins.get(kind);
     if (!made) {
-      const fine = skinOf(kind, CELL[kind]);
-      made = [fine, skinOf(kind, CELL[kind] * 2.1, fine.net.look)];
-      skins.set(kind, made);
+      const both: ReturnType<typeof skinOf>[] = [];
+      later(() => both.push(skinOf(kind, CELL[kind])));
+      later(() => both.push(skinOf(kind, CELL[kind] * 2.1, both[0].net.look)));
+      skins.set(kind, both);
+      made = both;
     }
     return made;
   };
   for (const f of plan) {
     const lod = new THREE.LOD();
     const reach = reachOf(f);
-    skin(f.kind).forEach((base, k) => {
-      const mesh = new THREE.Mesh(shaped(f.kind, f.yaw, base, pillarsOnce), mat);
-      lod.addLevel(mesh, k ? reach + FINE : 0, 0.05);
-    });
+    const base = skin(f.kind);
+    for (const k of [0, 1])
+      later(() => {
+        const mesh = new THREE.Mesh(shaped(f.kind, f.yaw, base[k], pillarsOnce), mat);
+        lod.addLevel(mesh, k ? reach + FINE : 0, 0.05);
+      });
     lod.position.set(f.x, ground, f.z);
     lod.rotation.y = f.yaw;
     lod.scale.setScalar(f.scale);

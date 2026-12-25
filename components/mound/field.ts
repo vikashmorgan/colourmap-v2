@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { later } from '@/components/space/slices';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MOUND_FIELD } from '@/lib/art/mound-hunt';
 import { outside, type Vec3 } from '@/lib/art/mound-shape';
@@ -25,7 +26,8 @@ export const MOUNDS: { x: number; z: number; size: number; turn: number }[] = [
 export function moundField(whole = true): THREE.Mesh {
   const up = new THREE.Vector3(0, 1, 0);
   const shape = skin(outside, [-46, -3, -92], [40, 68, -8], 2.4);
-  const parts = MOUNDS.slice(whole ? 0 : 1).map((m) => {
+  const parts: THREE.BufferGeometry[] = [];
+  const one = (m: (typeof MOUNDS)[number]) => {
     const sun = new THREE.Vector3(...MARS_LIGHT).applyAxisAngle(up, -m.turn);
     const g = shape.clone();
     bakeEarth(g, outside, 1, sunOn(outside, sun.toArray() as Vec3));
@@ -36,10 +38,14 @@ export function moundField(whole = true): THREE.Mesh {
         new THREE.Vector3(m.size, m.size, m.size),
       ),
     );
-    return g;
+    parts.push(g);
+  };
+  for (const m of MOUNDS.slice(whole ? 0 : 1)) later(() => one(m));
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), outerEarth());
+  later(() => {
+    mesh.geometry = mergeGeometries(parts);
+    for (const g of [shape, ...parts]) g.dispose();
   });
-  const mesh = new THREE.Mesh(mergeGeometries(parts), outerEarth());
-  for (const g of [shape, ...parts]) g.dispose();
   mesh.position.set(MOUND_FIELD.x, MOUND_FIELD.y, MOUND_FIELD.z);
   mesh.name = 'mounds';
   return mesh;

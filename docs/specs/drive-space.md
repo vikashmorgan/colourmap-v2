@@ -1736,3 +1736,23 @@ Asked 2026-12-25: "Clean all bugs". What must hold from now on:
 - **No target ring** over the ship or the station you look at in the design space.
 - **Sparks keep their size on sharp screens** (magma, rails, the jungle's mine, the arenas): measured
   against the picture's height, not in pixels. Code: `components/space/true-size.ts`.
+
+## Round 43: no more freezes (built 2026-12-25)
+
+Asked 2026-12-25: "Think about coherence and flow of the game, so it works with less bugs, because now
+it's starting to bug a lot more." The game had grown heavier with every new place. What must hold from
+now on, however much is added:
+
+- **The way to Mars never stands still.** Mars is built and made ready to draw in small pieces: in the
+  start menu and the design space while you look at your ship, the rest while you fall through the
+  tunnel. The first ride may take longer than its 6 s while the far side is made ready; you keep
+  falling. In the fight nothing is built. The jungle comes the same way, in its tunnel.
+- **New things on Mars or in the jungle** hand their slow parts to `later`, so they too come in pieces.
+  A test fails when one piece grows too long. Code: `components/space/slices.ts`, `arrival.ts`.
+- **A ship asks only about the walls near it**, by the square of ground it is over. Before, each of
+  thirty ships checked all 3,000 walls of Mars eight times a frame. Code: `lib/art/solid-map.ts`.
+- **A trip back is quick**: the ships and props that are built again take over the old ones' shaders.
+- **Sharpness settles.** When the game stutters it draws less sharp, and climbs back once. If it cannot
+  hold that, it stays where it runs well, rather than changing up and down for ever.
+- **Leaving a part of the game lets go of it.** Every part gives its place on the graphics card back, as
+  a phone has only a few. Code: `components/space/let-go.ts`, used by every scene of the game.

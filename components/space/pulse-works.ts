@@ -51,6 +51,7 @@ import { antennaMast, bandDome, porthole, portholeDome, whips } from './flat-dom
 import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
 import type { Stack } from './mars-life';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -791,11 +792,12 @@ export function pulseWorks(): PulseWorksView {
     [950, 50, -159, 70],
   ];
   const spills: Spill[] = [];
-  const site = (build: (f: Forge) => void, dark: Shade[], x: number, z: number, reach: number) => {
-    const made = nearAndFar(build, sun, dark, metal, V(x, 40, z), reach, dusty);
-    group.add(made.works);
-    spills.push(...made.spills);
-  };
+  const site = (build: (f: Forge) => void, dark: Shade[], x: number, z: number, reach: number) =>
+    later(() => {
+      const made = nearAndFar(build, sun, dark, metal, V(x, 40, z), reach, dusty);
+      group.add(made.works);
+      spills.push(...made.spills);
+    });
   site(works, shades, 1060, -120, 460);
   // The race ground's pipe comes out by the mesas' own pump station, so the two are one drawing.
   const runs = PIPELINES.filter((p) => p.id !== 'race').map((p) =>
@@ -839,8 +841,8 @@ export function pulseWorks(): PulseWorksView {
     heads.instanceMatrix.needsUpdate = true;
   };
   update(0);
-  group.add(heads, rifts(RIFTS, spills));
-  group.add(halos(spills, AIR.uAirT));
+  later(() => group.add(heads, rifts(RIFTS, spills)));
+  later(() => group.add(halos(spills, AIR.uAirT)));
   group.userData.pulseWorks = true;
   const stacks: Stack[] = [
     ...MARS_COOLERS.map((c) => ({ at: V(c.x, c.h, c.z), steam: true })),
