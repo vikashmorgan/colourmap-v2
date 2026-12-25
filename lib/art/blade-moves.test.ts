@@ -2,18 +2,25 @@ import { describe, expect, it } from 'vitest';
 import {
   arc,
   CHAIN,
-  EASY,
+  FLOW_TIME,
+  flowPose,
   fromAir,
+  guardPose,
   KEYS,
   LOCKED,
   MOVES,
   type MoveId,
+  metPose,
   mix,
   movePose,
   type Pose,
   PUSH,
   pushPose,
   READY,
+  REBOUND,
+  readyPose,
+  reboundPose,
+  settled,
   TILT,
 } from './blade-moves';
 
@@ -37,7 +44,6 @@ describe('light blade moves', () => {
       expect(m.chain, id).toBeLessThan(m.time);
       for (const k of KEYS[id]) {
         expect(k.at, id).toBeGreaterThanOrEqual(-m.hit);
-        expect(k.at, id).toBeLessThanOrEqual(m.time - m.hit + 1e-6);
       }
     }
   });
@@ -45,11 +51,11 @@ describe('light blade moves', () => {
   it('chain quickly, and end on one long heavy blow', () => {
     const quick = CHAIN.slice(0, 3).map((id) => MOVES[id].chain);
     for (const c of quick) {
-      expect(c).toBeGreaterThan(0.24);
-      expect(c).toBeLessThan(0.33);
+      expect(c).toBeGreaterThan(0.3);
+      expect(c).toBeLessThan(0.45);
     }
     const last = MOVES[CHAIN[3]];
-    expect(last.chain).toBeGreaterThan(Math.max(...quick) * 1.8);
+    expect(last.chain).toBeGreaterThan(Math.max(...quick) * 1.5);
     expect(last.damage).toBeGreaterThan(MOVES.cut3.damage);
   });
 
@@ -60,42 +66,85 @@ describe('light blade moves', () => {
     expect(ids.filter(fromAir)).toEqual(['fall', 'wheel', 'comet', 'back', 'finish']);
   });
 
-  it('flow: through the whole chain the blade never jumps and hardly ever stands still', () => {
+  it('flow: one cut ends where the next begins, and the blade never stops or turns back', () => {
     const dt = 1 / 240;
-    let from: Pose = READY;
     let last: number[] | null = null;
+    let way: number[] | null = null;
     let still = 0;
+    let turned = 0;
     let all = 0;
-    for (const id of CHAIN) {
-      let p = from;
-      for (let t = 0; t < MOVES[id].chain; t += dt) {
-        p = movePose(id, t - MOVES[id].hit, from);
-        const at = tip(p);
+    CHAIN.forEach((id, i) => {
+      const m = MOVES[id];
+      const before = CHAIN[i - 1];
+      if (before) {
+        const end = tip(movePose(before, MOVES[before].chain - MOVES[before].hit));
+        expect(apart(end, tip(movePose(id, -m.hit))), id).toBeLessThan(0.25);
+      }
+      for (let t = 0; t < m.chain; t += dt) {
+        const at = tip(movePose(id, t - m.hit));
         if (last) {
-          const speed = apart(at, last) / dt;
-          expect(speed, id).toBeLessThan(110);
+          const step = at.map((v, k) => v - (last as number[])[k]);
+          const speed = Math.hypot(...step) / dt;
+          expect(speed, id).toBeLessThan(100);
           if (speed < 3) still++;
+          const go = step.map((v) => v / (Math.hypot(...step) || 1));
+          // A corner: the tip's way turned by more than a third of a right angle in one instant.
+          if (way && speed > 8 && go.reduce((a, v, k) => a + v * (way as number[])[k], 0) < 0.86)
+            turned++;
+          way = go;
           all++;
         }
         last = at;
       }
-      from = p;
-    }
-    expect(still / all).toBeLessThan(0.06);
+    });
+    expect(still / all).toBeLessThan(0.04);
+    expect(turned).toBe(0);
   });
 
-  it('start from the pose you were in and come back to ready', () => {
+  it('swing on round to ready when nothing follows', () => {
     for (const id of ids) {
-      const m = MOVES[id];
-      const start = movePose(id, -m.hit, EASY);
-      expect(apart(start.hilt, EASY.hilt), id).toBeLessThan(0.02);
-      const end = movePose(id, m.time - m.hit, EASY);
+      expect(settled(id), id).toBeGreaterThan(MOVES[id].chain - MOVES[id].hit);
+      const end = movePose(id, settled(id));
       expect(apart(end.hilt, READY.hilt), id).toBeLessThan(0.02);
     }
   });
 
+  it('turn through an eight that joins up with itself', () => {
+    const [a, b] = [flowPose(0), flowPose(FLOW_TIME - 1e-6)];
+    expect(apart(a.hilt, b.hilt)).toBeLessThan(0.01);
+    const sides = [0.5, 1.7].map((t) => flowPose(t).hilt[0]);
+    expect(sides[0]).toBeLessThan(-0.1);
+    expect(sides[1]).toBeGreaterThan(0.1);
+    expect(apart(readyPose(0.6).blade, readyPose(2).blade)).toBeGreaterThan(0.1);
+  });
+
+  it('put the guard across the way each blow comes', () => {
+    for (const id of ids.filter((m) => m !== 'back')) {
+      // Seen by the one who guards, left and right change places.
+      const line = [-Math.cos(TILT[id]), Math.sin(TILT[id])];
+      const g = guardPose(id).blade;
+      const n = Math.hypot(g[0], g[1]);
+      expect(Math.abs((g[0] * line[0] + g[1] * line[1]) / n), id).toBeLessThan(0.55);
+    }
+    expect(guardPose(null)).toEqual(guardPose('cut2'));
+  });
+
+  it('are thrown back the way they came when a blade stops them', () => {
+    const hit = metPose('cut1', 0);
+    // It is stopped in the air, before it would have come down on them.
+    expect(hit.blade[1]).toBeGreaterThan(movePose('cut1', 0).blade[1] + 0.2);
+    expect(metPose('cut1', -0.15)).toEqual(movePose('cut1', -0.15));
+    const back = reboundPose('cut1', REBOUND.time);
+    reboundPose('cut1', 0).hilt.forEach((v, i) => {
+      expect(v).toBeCloseTo(hit.hilt[i], 9);
+    });
+    // The hands go back up, the blade back over the head.
+    expect(back.hilt[1]).toBeGreaterThan(hit.hilt[1]);
+    expect(back.blade[2]).toBeLessThan(hit.blade[2] - 0.3);
+  });
+
   it('throws the left hand out in a push as it lands', () => {
-    const out = pushPose(PUSH.out, READY).palm;
+    const out = pushPose(PUSH.out).palm;
     expect(out?.[2]).toBeGreaterThan(0.4);
     expect(PUSH.out).toBeLessThan(PUSH.time);
   });

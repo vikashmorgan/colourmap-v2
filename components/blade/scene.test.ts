@@ -23,7 +23,7 @@ vi.mock('three', async (importOriginal) => {
 import * as THREE from 'three';
 import type { DuelEvent } from '@/lib/art/blade-duel';
 import { ballPlace } from './place';
-import { crossing, cutNormal, DuelScene, type DuelStatus } from './scene';
+import { crossing, cutNormal, DuelScene, type DuelStatus, touching } from './scene';
 
 const DT = 1 / 60;
 let seed = 9;
@@ -54,6 +54,15 @@ describe('the blade fight, drawn', () => {
       { base: v(0, 0, 0), tip: v(0, 2, 0) },
     );
     expect(at.distanceTo(v(0, 1, 0))).toBeLessThan(0.01);
+  });
+
+  it('finds the nearest points of two blades, never past their ends', () => {
+    const [p, q] = touching(
+      { base: v(0, 0, 0), tip: v(0, 1, 0) },
+      { base: v(0.5, 2, 0), tip: v(0.5, 3, 0) },
+    );
+    expect(p.distanceTo(v(0, 1, 0))).toBeLessThan(0.01);
+    expect(q.distanceTo(v(0.5, 2.1, 0))).toBeLessThan(0.01);
   });
 
   it('cuts along the way the blade was tipped', () => {

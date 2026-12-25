@@ -14,7 +14,14 @@ describe('what a blade fight sounds like', () => {
   });
 
   it('tells a parry from a block', () => {
-    const at = { type: 'clash' as const, a: 1, b: 0, pos: [0, 5] as [number, number], y: 1 };
+    const at = {
+      type: 'clash' as const,
+      move: 'cut1' as const,
+      a: 1,
+      b: 0,
+      pos: [0, 5] as [number, number],
+      y: 1,
+    };
     expect(bladeCue({ ...at, parry: true }, ear)?.kind).toBe('parry');
     expect(bladeCue({ ...at, parry: false }, ear)?.kind).toBe('clash');
   });

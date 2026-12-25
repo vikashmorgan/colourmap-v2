@@ -4,7 +4,7 @@
  * You are the main robot he already knows: the neon rim helmet, the two chrome oxygen bottles and
  * the dark suit stay (2026-12-24: from behind they "looked super cool … so simple"). New here are
  * the joints: elbows, knees, hands that hold a hilt and feet that step, so a cut comes up from the
- * floor instead of swinging a stiff arm.
+ * floor instead of swinging a stiff arm. The hands are in `hands.ts`.
  *
  * Built around the floor between the feet, a body 1.8 m tall, scaled up to stand like the main
  * robot does in the hangar. +z is the way it faces.
@@ -13,38 +13,55 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { rimHelmet } from '@/components/mothership/rim-helmet';
-import { type Fighter, wrap } from '@/lib/art/blade-duel';
+import type { Fighter } from '@/lib/art/blade-duel';
+import { Flow } from '@/lib/art/blade-flow';
 import {
   BACKWARD,
   EASY,
   type Foot,
-  GUARD,
+  flowPose,
+  guardPose,
   LOCKED,
   MOVES,
-  mix,
+  type MoveId,
+  metPose,
   movePose,
   OPEN,
   type Pose,
   pushPose,
-  READY,
   REEL,
   RISE,
+  readyPose,
+  reboundPose,
+  settled,
   TUCKED,
+  type V3,
 } from '@/lib/art/blade-moves';
+import {
+  bringTo,
+  buildHand,
+  buildHilt,
+  GRIP,
+  type Hand,
+  MOUTH,
+  POMMEL,
+  turnHand,
+  wristOf,
+} from './hands';
 
 export type Skin = 'you' | 'guard' | 'rival';
 
 /** How big each stands, and how long its blade is before scaling. */
 export const SIZE: Record<Skin, number> = { you: 1.25, guard: 1.22, rival: 1.4 };
-export const BLADE: Record<Skin, number> = { you: 1.12, guard: 0.95, rival: 1.16 };
+export const BLADE: Record<Skin, number> = { you: 1.12, guard: 0.98, rival: 1.14 };
+/** Farther than this from everybody, a fighter lets the blade swing round; nearer, it waits (m). */
+const ROOM = { swing: 3.9, wait: 3.2 };
 
 const HIP = 0.95;
-const ARM = [0.31, 0.31];
+const ARM = [0.33, 0.32];
 const LEG = [0.46, 0.46];
 const SOLE = 0.07;
 const PIVOT = 1.02;
-/** The left hand sits this far down the hilt from the right. */
-const GRIP = 0.12;
 const WARM = '#ff8a3a';
 const RED = '#ff2a1a';
 
@@ -259,32 +276,12 @@ function limb(m: Mats, leg: boolean, k: number, sides: number) {
     const ankle = new THREE.Mesh(new THREE.SphereGeometry(r * 0.86, 16, 12), m.plate);
     end.add(boot, ankle);
   } else {
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 12), m.dark);
-    palm.scale.set(0.9, 1.1, 1);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.05 * k ** 0.5, 0.012, 8, 20), m.plate);
+    // The wrist: a ring the hand turns in.
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.043 * k ** 0.5, 0.013, 8, 22), m.plate);
     cuff.rotation.x = Math.PI / 2;
-    end.add(palm, cuff);
+    end.add(new THREE.Mesh(new THREE.SphereGeometry(0.042 * k ** 0.5, 16, 12), m.dark), cuff);
   }
   return { parts: [upper, joint, lower, end] as const };
-}
-
-/** The hilt: chrome and dark rings, a lit button, a crown where the light comes out. */
-function buildHilt(m: Mats, double: boolean): THREE.Group {
-  const g = new THREE.Group();
-  const ring = (r: number, h: number, y: number, mat: THREE.Material) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat);
-    c.position.y = y;
-    g.add(c);
-  };
-  ring(0.022, 0.3, 0, m.dark);
-  for (let i = 0; i < 5; i++) ring(0.026, 0.012, -0.12 + i * 0.03, m.plate);
-  ring(0.029, 0.05, 0.1, m.plate);
-  ring(0.034, 0.018, 0.145, m.plate);
-  ring(double ? 0.034 : 0.028, 0.02, -0.15, m.plate);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), m.glow);
-  lamp.position.set(0, 0.06, 0.026);
-  g.add(lamp);
-  return g;
 }
 
 /* ── The cape ──────────────────────────────────────────────── */
@@ -392,36 +389,61 @@ export interface Edge {
   tip: THREE.Vector3;
 }
 
-/** The pose a fighter should hold now; `from` is what it held as this act began. */
-export function poseFor(f: Fighter, from: Pose, near: boolean): Pose {
+/** What a body is in the middle of, besides what the rules say. */
+interface Middle {
+  /** The cut still swinging round to ready, and when it landed on its own clock. */
+  tail: MoveId | null;
+  /** Seconds since the last cut landed. */
+  since: number;
+  /** Turning the blade through its easy eights, since when. */
+  swing: number | null;
+  clock: number;
+}
+
+/** The movement a fighter is in, by name, and where its body is `ahead` seconds from now. */
+export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead: number) => Pose] {
   switch (f.act) {
-    case 'strike':
-      return movePose(f.move, f.t - MOVES[f.move].hit, from);
-    case 'guard':
-      return GUARD;
-    case 'push':
-      return pushPose(f.id === 0 ? f.t : f.struck ? f.t - 0.3 : f.t / 3, from);
+    case 'strike': {
+      const t = f.t - MOVES[f.move].hit;
+      if (f.stopped) return [`${f.move} stopped`, (a) => reboundPose(f.move, t + a)];
+      const go = f.met && !f.struck ? metPose : movePose;
+      return [`${f.move} ${f.from}`, (a) => go(f.move, t + a)];
+    }
+    case 'guard': {
+      const p = guardPose(f.against);
+      return [`guard ${f.against}`, () => p];
+    }
+    case 'push': {
+      const t = f.id === 0 ? f.t : f.struck ? f.t - 0.3 : f.t / 3;
+      return ['push', (a) => pushPose(t + a)];
+    }
     case 'reel':
-      return REEL;
+      return ['reel', () => REEL];
     case 'open':
     case 'down':
-      return OPEN;
+      return ['open', () => OPEN];
     case 'lock':
-      return LOCKED;
+      return ['lock', () => LOCKED];
     case 'air':
-      if (f.turns === 0) return RISE;
-      return f.spinTo < 0 ? BACKWARD : TUCKED;
-    default:
-      return near ? READY : EASY;
+      if (f.turns === 0) return ['rise', () => RISE];
+      return f.spinTo < 0 ? ['backward', () => BACKWARD] : ['tucked', () => TUCKED];
+    default: {
+      const { tail, since, swing, clock } = m;
+      if (tail) return [`${tail} ${f.from}`, (a) => movePose(tail, since + a)];
+      if (!near) return ['easy', () => EASY];
+      if (swing !== null) return ['swing', (a) => flowPose(swing + a)];
+      return ['ready', (a) => readyPose(clock + a)];
+    }
   }
 }
 
-/** How fast the body goes to its pose: at once in a cut, softly at rest. */
-function chase(f: Fighter): number {
-  if (f.act === 'strike' || f.act === 'push') return 60;
+/** How fast the last movement dies away inside the next: at once in a cut, softly at rest. */
+function haste(f: Fighter): number {
+  if (f.act === 'strike') return f.stopped ? 30 : 24;
+  if (f.act === 'push') return 30;
   if (f.act === 'guard') return 26;
-  if (f.act === 'reel' || f.act === 'air') return 18;
-  return f.act === 'open' || f.act === 'down' ? 9 : 10;
+  if (f.act === 'reel' || f.act === 'air') return 17;
+  return f.act === 'open' || f.act === 'down' ? 9 : 9;
 }
 
 export class DuelBody {
@@ -442,13 +464,19 @@ export class DuelBody {
   private chest = new THREE.Group();
   private head: THREE.Group;
   private hilt: THREE.Group;
+  private hands: Hand[];
   private arms: ReturnType<typeof limb>[];
   private legs: ReturnType<typeof limb>[];
   private cape: Cape | null = null;
   private mats: Mats;
-  private pose: Pose = EASY;
-  private from: Pose = EASY;
-  private act = '';
+  private flow = new Flow(EASY);
+  private middle: Middle = { tail: null, since: 0, swing: null, clock: 0 };
+  /** How far the lower hand has let go of the hilt (0..1), and where to. */
+  private loosed = 0;
+  private spare: V3 = [-0.34, -0.12, 0.08];
+  /** Drawn this way so two blades really touch, and where that is headed (the body's own metres). */
+  private nudge = v();
+  private nudgeTo = v();
   private feet: Step[];
   private aloft = 0;
   private t = 0;
@@ -484,7 +512,9 @@ export class DuelBody {
     }
     for (const l of [...this.arms, ...this.legs]) this.inner.add(...l.parts);
     this.hilt = buildHilt(m, skin === 'rival');
-    this.inner.add(this.hilt);
+    this.hands = ([1, -1] as const).map((s) => buildHand(m, s, skin === 'you' ? 1.06 : 0.96));
+    this.hands[1].group.name = 'upper hand';
+    this.inner.add(this.hilt, ...this.hands.map((h) => h.group));
     if (skin === 'rival') {
       this.cape = new Cape(this.size);
       this.loose.add(this.cape.mesh);
@@ -511,21 +541,58 @@ export class DuelBody {
 
   /** The hand that pushes, in the arena's metres. */
   palm(): THREE.Vector3 {
-    return this.here(this.arms[0].parts[3]);
+    return this.here(this.hands[0].group);
   }
 
-  /** Moves the body to where the rules have it. `near`: somebody to fight is about. */
-  update(f: Fighter, dt: number, near: boolean) {
-    this.t += dt;
-    const key = `${f.act}${f.act === 'strike' ? f.move + f.from.join() : f.turns}`;
-    if (key !== this.act) {
-      this.act = key;
-      this.pose = { ...this.pose, turn: wrap(this.pose.turn) };
-      this.from = this.pose;
+  /** The blade knocked by another one (the way it goes: right, up, ahead of this fighter). */
+  jolt(way: V3, k: number) {
+    this.flow.jolt(way, k);
+  }
+
+  /** Shifts the hilt by this much more (the arena's metres), or lets it back where it belongs. */
+  lean(by: THREE.Vector3 | null) {
+    if (!by) {
+      this.nudgeTo.set(0, 0, 0);
+      return;
     }
-    const want = poseFor(f, this.from, near);
-    this.pose = mix(this.pose, want, 1 - Math.exp(-chase(f) * dt));
-    const p = this.pose;
+    const m = this.home().clone().multiply(this.inner.matrixWorld).invert();
+    this.nudgeTo.copy(this.nudge).add(
+      by
+        .clone()
+        .transformDirection(m)
+        .multiplyScalar(by.length() / this.size),
+    );
+    this.nudgeTo.clampLength(0, 0.3);
+  }
+
+  /** Where in its cut, its rest or its easy swings this body is. */
+  private go(f: Fighter, dt: number, gap: number) {
+    const m = this.middle;
+    m.clock += dt;
+    if (f.act === 'strike') {
+      m.tail = f.stopped ? null : f.move;
+      m.since = f.t - MOVES[f.move].hit;
+      m.swing = null;
+    } else if (f.act !== 'free') {
+      m.tail = null;
+      m.swing = null;
+    } else if (m.tail) {
+      m.since += dt;
+      if (m.since >= settled(m.tail)) m.tail = null;
+    } else if (m.swing !== null) m.swing = gap < ROOM.wait || gap > 90 ? null : m.swing + dt;
+    else if (gap > ROOM.swing && gap < 90 && f.t > 0.25) m.swing = 0;
+  }
+
+  /** Moves the body to where the rules have it. `gap`: how far the nearest one to fight is (m). */
+  update(f: Fighter, dt: number, gap: number) {
+    this.t += dt;
+    this.go(f, dt, gap);
+    const [key, at] = movement(f, gap < 90, this.middle);
+    const dead = f.act === 'strike' && f.stopped;
+    const p = this.flow.step(at, key, dt, haste(f), dead);
+    this.loosed += ((p.palm ? 1 : 0) - this.loosed) * (1 - Math.exp(-(p.palm ? 22 : 15) * dt));
+    if (p.palm) this.spare = p.palm;
+    this.nudge.lerp(this.nudgeTo, 1 - Math.exp(-34 * dt));
     const breath = Math.sin(this.t * 2.1) * 0.008;
     this.group.position.set(f.pos[0], f.y, f.pos[1]);
     this.group.rotation.y = f.yaw;
@@ -545,40 +612,62 @@ export class DuelBody {
     this.placeLegs(f, p, hips, dt);
     this.group.updateMatrixWorld(true);
     this.lit = this.lit.map((l, i) => l + (this.want[i] - l) * (1 - Math.exp(-11 * dt)));
-    this.placeEdges(p);
+    this.placeEdges();
     this.drape(dt);
     this.placed = true;
   }
 
   private placeArms(p: Pose, hips: THREE.Vector3, breath: number) {
-    const hand = v(-p.hilt[0], hips.y + p.hilt[1] + breath, hips.z + p.hilt[2]);
     const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize();
-    const palms = [
-      p.palm
-        ? v(-p.palm[0], hips.y + p.palm[1] + breath, hips.z + p.palm[2])
-        : hand.clone().addScaledVector(dir, -GRIP),
-      hand,
-    ];
+    const at = v(-p.hilt[0], hips.y + p.hilt[1] + breath, hips.z + p.hilt[2]).add(this.nudge);
+    const shoulders = [1, -1].map((s) => v(s * 0.255, 0.48, 0).applyMatrix4(this.chest.matrix));
+    // Where both arms cannot reach, the hilt comes to the hands: neither ever lets go by itself.
+    const holds = 1 - Math.min(1, this.loosed * 1.6);
+    bringTo(at, dir, shoulders[1], shoulders[0], (ARM[0] + ARM[1]) * 0.992, holds);
+    const lower = at.clone().addScaledVector(dir, -GRIP);
+    const e = this.loosed * this.loosed * (3 - 2 * this.loosed);
+    if (e > 0.002) {
+      const s = this.spare;
+      lower.lerp(v(-s[0], hips.y + s[1] + breath, hips.z + s[2]), e);
+    }
+    this.hands[0].fist.visible = e < 0.5;
+    this.hands[0].open.visible = e >= 0.5;
     this.arms.forEach(({ parts }, i) => {
       const s = i === 0 ? 1 : -1;
-      const shoulder = v(s * 0.255, 0.48, 0).applyMatrix4(this.chest.matrix);
-      const to = palms[i];
+      const shoulder = shoulders[i];
+      const palm = i === 0 ? lower : at;
+      const free = i === 0 && e >= 0.5;
+      // An open hand is held up, its palm to the front.
+      const along = free ? v(s * 0.12, 1, 0.1).normalize() : dir;
+      const wrist = free ? v(0, -0.055, -0.02).add(palm) : wristOf(palm, along, shoulder);
       // Elbows hang out and down, and lift as the hands go up.
-      const high = Math.max(0, to.y - shoulder.y);
+      const high = Math.max(0, wrist.y - shoulder.y);
       const pole = v(s * (0.7 + high), -1 + high * 1.2, -0.35);
-      const elbow = bend(shoulder, to, ARM[0], ARM[1], pole);
+      const reached = wrist.clone();
+      const elbow = bend(shoulder, reached, ARM[0], ARM[1], pole);
       lay(parts[0], shoulder, elbow);
       parts[1].position.copy(elbow);
-      lay(parts[2], to, elbow);
-      parts[3].position.copy(to);
-      parts[3].quaternion.setFromUnitVectors(
-        UP,
-        i === 1 || !p.palm ? dir : v(0, 0.3, 1).normalize(),
-      );
+      lay(parts[2], reached, elbow);
+      parts[3].position.copy(reached);
+      parts[3].quaternion.setFromUnitVectors(UP, reached.clone().sub(elbow).normalize());
+      palm.add(reached).sub(wrist);
+      turnHand(this.hands[i].group, palm, along, free ? v(0, 0, -1).add(palm) : reached);
     });
-    // The arm may have come up short: the hilt is where the hand is.
-    this.hilt.position.copy(palms[1]).addScaledVector(dir, -0.02);
+    this.hilt.position.copy(at);
     this.hilt.quaternion.setFromUnitVectors(UP, dir);
+  }
+
+  /** How far each fist is from its place on the hilt (m): nothing, while it holds it. */
+  slip(): number[] {
+    const up = v(0, 1, 0).applyQuaternion(this.hilt.quaternion);
+    return this.hands.map((h, i) =>
+      i === 0 && this.loosed > 0.02
+        ? 0
+        : this.hilt.position
+            .clone()
+            .addScaledVector(up, i === 0 ? -GRIP : 0)
+            .distanceTo(h.group.position),
+    );
   }
 
   private placeLegs(f: Fighter, p: Pose, hips: THREE.Vector3, dt: number) {
@@ -618,7 +707,9 @@ export class DuelBody {
     });
     this.legs.forEach(({ parts }, i) => {
       const s = i === 0 ? 1 : -1;
-      const hip = v(s * 0.1, hips.y - 0.04, hips.z);
+      // The hips turn a little under the shoulders.
+      const swivel = -p.twist * 0.35;
+      const hip = v(s * 0.1 * Math.cos(swivel), hips.y - 0.04, hips.z - s * 0.1 * Math.sin(swivel));
       const st = this.feet[i];
       const dx = (st.at.x - f.pos[0]) / k;
       const dz = (st.at.y - f.pos[1]) / k;
@@ -639,15 +730,15 @@ export class DuelBody {
     });
   }
 
-  private placeEdges(p: Pose) {
-    const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize();
+  private placeEdges() {
+    const dir = v(0, 1, 0).applyQuaternion(this.hilt.quaternion);
     dir.transformDirection(this.inner.matrixWorld).transformDirection(this.home());
     const mid = this.here(this.hilt);
     const len = BLADE[this.skin] * this.size;
-    const root = 0.16 * this.size;
     this.edges.forEach((e, i) => {
       const s = i === 0 ? 1 : -1;
-      e.base.copy(mid).addScaledVector(dir, s * root);
+      // The light starts in the mouth of the hilt, right above the fist.
+      e.base.copy(mid).addScaledVector(dir, s * (i === 0 ? MOUTH : POMMEL) * this.size);
       e.tip.copy(e.base).addScaledVector(dir, s * len * this.lit[i]);
     });
   }
