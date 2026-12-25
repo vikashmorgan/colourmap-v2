@@ -107,6 +107,22 @@ describe('riding the bicycle', () => {
     expect(v.y).toBe(-6);
   });
 
+  it('goes along the foot of a steep rock, not up it, and slides off one he landed on', () => {
+    // A rock face rising 2 m for each metre past z 20.
+    const land: Land = { floor: (_x, z) => Math.max(0, z - 20) * 2, hold: (p) => p };
+    const v = start(land);
+    v.yaw = 0.7;
+    run(v, 5, { y: 1 }, land);
+    expect(v.y).toBeLessThan(2);
+    // Still rolling, sideways.
+    expect(v.pos[0]).toBeGreaterThan(12);
+    v.pos = [0, 30];
+    v.y = 20;
+    v.speed = 0;
+    run(v, 3, {}, land);
+    expect(v.y).toBeLessThan(2);
+  });
+
   it('loses speed against a rock', () => {
     const land: Land = { floor: () => 0, hold: ([x, z]) => [x, Math.min(z, 12)] };
     const v = start(land);

@@ -26,7 +26,8 @@ Lantern, stays as he is and rides the lizard.
   fast it draws a line of light on the sand behind it.
 - **Riding.** Forward pedals, up to 17 m/s, and the legs really turn the pedals; let go and it rolls
   on; back brakes, then backs up. It only turns while it rolls, and leans into the turn. Downhill it
-  runs away up to 30 m/s; uphill it labours. Off a brink or fast over a crest it flies.
+  runs away up to 30 m/s; uphill it labours. Rock steeper than about 42 degrees is too much for it: it
+  goes along the foot, and slides down off a face it lands on. Off a brink or fast over a crest it flies.
 - **Whee.** From 19 m/s, in the air or on rockets, both legs come off the pedals and stick straight out.
 - **Hop** jumps about 1.6 m. **Rockets** burn 2.6 s at 42 m/s, then take 3.5 s to fill.
 - **The bell** is all there is against the space crabs; there is no gun. Its rings of light run out

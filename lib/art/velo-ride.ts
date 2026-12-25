@@ -28,6 +28,9 @@ const PULL = 13;
 const TURN = { slow: 2.1, fast: 1.15, air: 0.5 };
 export const HOP = 7.5;
 const FALL = 17;
+/** The steepest rock small wheels climb (its rise over its run), and how fast he slides off it. */
+export const STEEP = 0.9;
+const SLIDE = 7;
 /** The ground may fall away this far in a step before he is flying (m). */
 const BRINK = 0.5;
 /** The bottle rockets: how fast, how hard, how long, and seconds until they are full again. */
@@ -177,6 +180,18 @@ export const crabsLeft = (v: Velo) => v.queue.length + v.crabs.filter((c) => !c.
 
 /* ── The bicycle ───────────────────────────────────────────── */
 
+/** On rock too steep to ride he goes along its foot, not up it, and slides down off it. */
+function keepOff(land: Land, from: Vec2, to: Vec2, dt: number) {
+  const gx = land.floor(to[0] + 0.5, to[1]) - land.floor(to[0] - 0.5, to[1]);
+  const gz = land.floor(to[0], to[1] + 0.5) - land.floor(to[0], to[1] - 0.5);
+  const steep = Math.hypot(gx, gz);
+  if (steep <= STEEP) return;
+  const [ux, uz] = [gx / steep, gz / steep];
+  const up = Math.max(0, (to[0] - from[0]) * ux + (to[1] - from[1]) * uz) + SLIDE * dt;
+  to[0] -= ux * up;
+  to[1] -= uz * up;
+}
+
 function roll(v: Velo, land: Land, pad: VeloPad, dt: number) {
   const x = clamp(pad.x, -1, 1);
   const y = clamp(pad.y, -1, 1);
@@ -211,8 +226,10 @@ function roll(v: Velo, land: Land, pad: VeloPad, dt: number) {
 
   const go = v.air ? v.speed : v.speed / Math.hypot(1, clamp(slope, -1.5, 1.5));
   const to: Vec2 = [v.pos[0] + Math.sin(v.yaw) * go * dt, v.pos[1] + Math.cos(v.yaw) * go * dt];
+  const aim: Vec2 = [...to];
+  if (!v.air) keepOff(land, v.pos, to, dt);
   const at = land.hold(to, WIDE, v.y);
-  const lost = Math.hypot(at[0] - to[0], at[1] - to[1]);
+  const lost = Math.hypot(at[0] - aim[0], at[1] - aim[1]);
   if (lost > 1e-6 && dt > 0) v.speed *= Math.max(0, 1 - (lost / dt / PEDAL) * 0.6);
   v.pos = at;
   v.rolled += v.speed * dt;
