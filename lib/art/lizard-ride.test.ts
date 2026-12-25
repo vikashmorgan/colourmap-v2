@@ -3,15 +3,19 @@ import {
   act,
   actionOf,
   BACK_UP,
+  CLAW,
   crabsLeft,
   DEEP,
   FIRST_WAIT,
+  FLIP,
   FOLLOW,
   findTarget,
   gather,
+  kickflip,
   type Land,
   LOST,
   leap,
+  mouthOf,
   muzzleOf,
   NEXT_WAIT,
   newRide,
@@ -20,12 +24,15 @@ import {
   type RideEvent,
   type RidePad,
   RUN,
+  SPIT,
   STILL,
   sandAt,
   seatOf,
+  standUp,
   stepRide,
   swapGun,
   takeEvents,
+  UPRIGHT,
   WALK,
   youAt,
 } from './lizard-ride';
@@ -312,5 +319,106 @@ describe('the crabs in the sand', () => {
     const [a, b] = [put(r, [0, 50]), put(r, [0.5, 50])];
     run(r, 0.5);
     expect(Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1])).toBeGreaterThan(1);
+  });
+});
+
+describe('up on its back legs, with claws and fire', () => {
+  const crab = (id: number, kind: CrabKind, pos: [number, number]): Crab => ({
+    id,
+    kind,
+    pos,
+    y: 0,
+    hp: CRABS[kind].hp,
+    yaw: Math.PI,
+    state: 'back',
+    since: -99,
+    side: 1,
+    turnAt: 99,
+    push: [0, 0],
+    hurt: 0,
+  });
+
+  it('stands up and down, walks slower up there, and drops down to leap or to let you off', () => {
+    const r = start();
+    expect(standUp(r)).toBe(true);
+    const low = mouthOf(r)[1];
+    run(r, 4, go({ y: 1 }));
+    expect(r.lizard.stand).toBe(1);
+    expect(r.lizard.speed).toBeCloseTo(UPRIGHT.run);
+    expect(mouthOf(r)[1]).toBeGreaterThan(low + 2);
+    leap(r);
+    expect(standUp(r)).toBe(false);
+    run(r, 2);
+    expect(r.lizard.stand).toBe(0);
+    standUp(r);
+    run(r, 1);
+    act(r, FLAT);
+    expect(r.lizard.up).toBe(false);
+    expect(standUp(r)).toBe(false);
+  });
+
+  it('claws left and right by turns at a crab that comes near, without being told', () => {
+    const r = start();
+    standUp(r);
+    run(r, 1);
+    r.wait = 60;
+    r.crabs = [crab(1, 'brute', [0, CLAW.reach / 3])];
+    const hits = run(r, 1).filter((e) => e.type === 'swipe');
+    expect(hits.slice(0, 2)).toEqual([
+      { type: 'swipe', side: 1, hit: true },
+      { type: 'swipe', side: -1, hit: true },
+    ]);
+    expect(r.crabs[0]?.hp ?? 0).toBeLessThan(CRABS.brute.hp);
+    // On four feet its paws are for running.
+    r.crabs = [crab(2, 'brute', [0, 5])];
+    standUp(r);
+    run(r, 0.6);
+    expect(run(r, 1).some((e) => e.type === 'swipe')).toBe(false);
+  });
+
+  it('spits while Fire is held, faster stood up', () => {
+    const spits = (up: boolean) => {
+      const r = start();
+      if (up) standUp(r);
+      run(r, 1);
+      return run(r, 4, go({ fire: true })).filter((e) => e.type === 'spit').length;
+    };
+    expect(spits(false)).toBe(Math.ceil(4 / SPIT.every.four));
+    expect(spits(true)).toBeGreaterThanOrEqual(Math.floor(4 / SPIT.every.two));
+    const r = start();
+    act(r, FLAT);
+    expect(run(r, 2, go({ fire: true })).some((e) => e.type === 'spit')).toBe(false);
+  });
+
+  it('a fireball bursts on what it meets and burns every crab close by', () => {
+    const r = start();
+    r.wait = 60;
+    r.crabs = [crab(1, 'brute', [0, 30]), crab(2, 'brute', [3, 31]), crab(3, 'brute', [40, 30])];
+    r.cool = 99;
+    run(r, 1 / 60, go({ fire: true }));
+    const burns = run(r, 1.2).filter((e) => e.type === 'burn');
+    expect(burns).toHaveLength(1);
+    const left = CRABS.brute.hp - SPIT.damage;
+    expect(r.crabs.map((c) => c.hp)).toEqual([left, left, CRABS.brute.hp]);
+    expect(r.balls).toEqual([]);
+  });
+
+  it('kickflips once a leap, only in the air, and comes round before it lands', () => {
+    const r = start();
+    expect(kickflip(r)).toBe(false);
+    leap(r);
+    // Late, on its way down.
+    run(r, 0.95);
+    expect(kickflip(r)).toBe(true);
+    expect(kickflip(r)).toBe(false);
+    run(r, FLIP.time / 2);
+    expect(r.lizard.flip).toBeCloseTo(0.5, 1);
+    run(r, FLIP.time / 2 + 0.03);
+    expect(r.lizard.flip).toBeNull();
+    expect(r.lizard.air).toBe(true);
+    expect(kickflip(r)).toBe(false);
+    run(r, 1);
+    leap(r);
+    expect(kickflip(r)).toBe(true);
   });
 });

@@ -17,7 +17,15 @@ import { GUNS } from '@/lib/art/space-crabs';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
-const START: RideStatus = { riding: true, action: null, gun: 'ray', crabs: 0, say: null };
+const START: RideStatus = {
+  riding: true,
+  action: null,
+  gun: 'ray',
+  up: false,
+  flip: false,
+  crabs: 0,
+  say: null,
+};
 
 export default function LizardRide() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -41,6 +49,10 @@ export default function LizardRide() {
       const { x, y } = padOf(keys);
       s.pad = { x, y, fire: keys.has(' ') };
     };
+    const press = () => {
+      // In the air the same key turns the leap into a kickflip.
+      if (!sceneRef.current?.kickflip()) sceneRef.current?.gather();
+    };
     const down = (e: KeyboardEvent) => {
       const s = sceneRef.current;
       const k = e.key.toLowerCase();
@@ -48,7 +60,8 @@ export default function LizardRide() {
       if (!e.repeat) {
         if (k === 'g') s.swapGun();
         if (k === 'e' || k === 'enter') s.act();
-        if (k === 'j' || k === 'shift') s.gather();
+        if (k === 'r') s.standUp();
+        if (k === 'j' || k === 'shift') press();
       }
       keys.add(k);
       steer();
@@ -306,6 +319,16 @@ export default function LizardRide() {
         >
           {GUNS[status.gun].name}
         </button>
+        {status.riding && (
+          <button
+            type="button"
+            data-testid="stand"
+            onClick={() => sceneRef.current?.standUp()}
+            style={pill}
+          >
+            {status.up ? 'Down on all fours' : 'Stand up'}
+          </button>
+        )}
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
           {status.riding && (
             <button
@@ -313,13 +336,13 @@ export default function LizardRide() {
               data-testid="leap"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture?.(e.pointerId);
-                sceneRef.current?.gather();
+                if (!sceneRef.current?.kickflip()) sceneRef.current?.gather();
               }}
               onPointerUp={() => sceneRef.current?.leap()}
               onPointerCancel={() => sceneRef.current?.leap()}
               style={{ ...round(72), fontSize: 16 }}
             >
-              Leap
+              {status.flip ? 'Flip' : 'Leap'}
             </button>
           )}
           <button

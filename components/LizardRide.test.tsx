@@ -12,6 +12,8 @@ class FakeScene {
   gather = vi.fn();
   leap = vi.fn();
   swapGun = vi.fn();
+  standUp = vi.fn();
+  kickflip = vi.fn(() => false);
   resize = vi.fn();
   dispose = vi.fn();
   constructor() {
@@ -27,6 +29,8 @@ const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   riding: true,
   action: null,
   gun: 'ray',
+  up: false,
+  flip: false,
   crabs: 0,
   say: null,
   ...o,
@@ -87,6 +91,24 @@ describe('LizardRide', () => {
     act(() => s.onStatus(status({ riding: false, action: 'on' })));
     expect(screen.getByRole('button', { name: 'Climb on' })).toBeDefined();
     expect(screen.queryByTestId('leap')).toBeNull();
+  });
+
+  it('stands the lizard up, and turns a leap into a kickflip', async () => {
+    const s = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Stand up' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(s.standUp).toHaveBeenCalledTimes(2);
+    act(() => s.onStatus(status({ up: true })));
+    expect(screen.getByRole('button', { name: 'Down on all fours' })).toBeDefined();
+    // In the air the leap button is the flip's, and gathers no new leap.
+    s.kickflip.mockReturnValue(true);
+    act(() => s.onStatus(status({ flip: true })));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Flip' }));
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(s.kickflip).toHaveBeenCalledTimes(2);
+    expect(s.gather).not.toHaveBeenCalled();
+    act(() => s.onStatus(status({ riding: false })));
+    expect(screen.queryByTestId('stand')).toBeNull();
   });
 
   it('counts the crabs and says what happens', async () => {

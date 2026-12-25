@@ -9,6 +9,7 @@ import {
   kneeOf,
   LEGS,
   PLAN,
+  pawAt,
   REST,
   rollAt,
   smooth,
@@ -143,5 +144,38 @@ describe('how it runs', () => {
     // Out of reach: the leg goes straight and stops short.
     const long = kneeOf(hip, [0.86, -9, 0], 1);
     expect(far(hip, long.foot)).toBeCloseTo(PLAN.thigh + PLAN.shin - 0.02, 5);
+  });
+});
+
+describe('stood up', () => {
+  const up = (o: Partial<Gait> = {}): Gait => ({ ...REST, stand: 1, ...o });
+
+  it('tips its back up from the hips, keeps its tail down and its spine whole', () => {
+    expect(spineAt(0, up())[1]).toBeGreaterThan(spineAt(PLAN.hips, up())[1] + 2);
+    expect(spineAt(PLAN.tail, up())[1]).toBeCloseTo(spineAt(PLAN.tail, REST)[1]);
+    for (let s = PLAN.neck; s < PLAN.tail - 0.1; s += 0.1) {
+      const [a, b] = [spineAt(s, up()), spineAt(s + 0.1, up())];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      expect(d).toBeGreaterThan(0.05);
+      expect(d).toBeLessThan(0.16);
+    }
+  });
+
+  it('carries its weight on its back feet and holds its paws up before its chest', () => {
+    const [left, , back] = LEGS;
+    expect(footAt(back, up())[1]).toBe(0);
+    const paw = footAt(left, up());
+    const shoulder = spineAt(left.s, up());
+    expect(paw[1]).toBeGreaterThan(3);
+    expect(paw[2]).toBeGreaterThan(shoulder[2] + 1);
+  });
+
+  it('swipes one paw from high and wide to low across the middle, the other stays', () => {
+    const at = (k: number) => pawAt(1, up({ claw: { side: 1, k } }));
+    expect(at(0.32)[1]).toBeGreaterThan(at(0)[1] + 1);
+    expect(at(0.62)[0]).toBeLessThan(0);
+    expect(at(0.62)[2]).toBeGreaterThan(at(0.32)[2] + 1);
+    expect(far(at(1), pawAt(1, up()))).toBeCloseTo(0);
+    expect(pawAt(-1, up({ claw: { side: 1, k: 0.5 } }))).toEqual(pawAt(-1, up()));
   });
 });

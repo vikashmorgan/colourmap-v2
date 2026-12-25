@@ -16,15 +16,19 @@ import { START } from '@/lib/art/lizard-land';
 import {
   act,
   actionOf,
+  CLAW,
   crabsLeft,
   gather,
+  kickflip,
   leap,
+  mouthOf,
   newRide,
   type Ride,
   type RideEvent,
   type RidePad,
   RUN,
   STILL,
+  standUp,
   stepRide,
   swapGun,
   takeEvents,
@@ -42,6 +46,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import type { Ear } from '@/lib/art/space-sound';
+import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
 import { type RideWorld, rideWorld } from './world';
 
@@ -50,6 +55,10 @@ export interface RideStatus {
   /** What the action button would do now. */
   action: 'on' | 'off' | null;
   gun: GunId;
+  /** On its back legs. */
+  up: boolean;
+  /** It is in the air and has its kickflip left. */
+  flip: boolean;
   /** Crabs still to shoot in this wave. */
   crabs: number;
   /** A line to say, or null. */
@@ -61,12 +70,18 @@ const HIPS = 0.95 * 1.2;
 const SAY: Partial<Record<RideEvent['type'], string>> = {
   wave: 'Space crabs! Digging out of the sand.',
   clear: 'All clear.',
+  flip: 'Kickflip!',
   dismount: 'It follows you when you walk off.',
 };
 /** Half the width of the square of sand that takes shadows. */
 const SHADE = 17;
+/** The middle of its body over its feet (m): what it rolls about in a kickflip. */
+const CORE = 1.7;
+/** How high you hang over the saddle while it rolls under you. */
+const HANG = 2.5;
 const SUN = new THREE.Vector3(...MARS_LIGHT);
 const near = (a: number, k: number, dt: number) => a * Math.exp(-k * dt);
+const ease = (k: number) => k * k * (3 - 2 * k);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class RideScene {
@@ -84,6 +99,10 @@ export class RideScene {
   private guns: Record<GunId, GunView>;
   private fx: RayFx;
   private dust: Dust;
+  private fire: FireBreath;
+  /** Seconds since it last spat, and where its head points as it aims. */
+  private spat = 9;
+  private gaze: [number, number] = [0, 0];
   private crabs = new Map<number, SpaceCrabView>();
   private spare: SpaceCrabView[] = [];
   private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
@@ -107,6 +126,7 @@ export class RideScene {
   /** Seconds since it last reared up, and since it last had to move. */
   private rearing = 9;
   private still = 0;
+  private mouth = new THREE.Vector3();
   private lean = new THREE.Quaternion();
   private wasDown = [true, true, true, true];
   private camAt = new THREE.Vector3();
@@ -157,7 +177,8 @@ export class RideScene {
     warm(this.you.group);
     this.fx = new RayFx(this.world.land.floor);
     this.dust = new Dust(this.phone ? 160 : 320);
-    this.scene.add(this.fx.group, this.dust.points);
+    this.fire = new FireBreath(this.phone ? 260 : 520);
+    this.scene.add(this.fx.group, this.dust.points, this.fire.group);
     // The first wave's crabs are made now, while the desert loads.
     for (let i = 0; i < 3; i++) this.shelve(buildSpaceCrab('scuttler', this.env, i));
     this.sit();
@@ -182,6 +203,18 @@ export class RideScene {
 
   leap(): boolean {
     return leap(this.ride);
+  }
+
+  /** Leap pressed again in the air. */
+  kickflip(): boolean {
+    return kickflip(this.ride);
+  }
+
+  /** Up on its back legs, or down again. */
+  standUp(): boolean {
+    const done = standUp(this.ride);
+    this.sendStatus(true);
+    return done;
   }
 
   swapGun(): GunId {
@@ -323,8 +356,16 @@ export class RideScene {
     const low = l.load === null ? idle.crouch : 0.55 + 0.45 * l.load;
     this.dipV += ((low - this.dip) * 170 - this.dipV * 17) * dt;
     this.dip = Math.max(-0.3, Math.min(1.1, this.dip + this.dipV * dt));
-    const rear = l.air ? 0 : Math.sin(Math.min(1, this.rearing / 2.2) * Math.PI) ** 0.8;
+    const rear =
+      l.air || l.stand > 0 ? 0 : Math.sin(Math.min(1, this.rearing / 2.2) * Math.PI) ** 0.8;
     if (rear > 0.3) this.jaw = 1;
+    this.spat += dt;
+    if (events.some((e) => e.type === 'spit')) {
+      this.spat = 0;
+      this.jaw = 1;
+      this.dipV += 2.2;
+    }
+    this.aimFire(dt);
     this.jaw = near(this.jaw, 2.2, dt);
     const pace = Math.min(1, (Math.abs(l.speed) + Math.abs(l.turn) * 1.6) / RUN);
     const gait: Gait = {
@@ -336,6 +377,9 @@ export class RideScene {
       crouch: this.dip,
       rear,
       dance: idle.dance,
+      stand: ease(l.stand),
+      claw: l.claw && { side: l.claw.side, k: l.claw.t / CLAW.time },
+      gaze: this.gaze,
     };
     // How far the ground is over or under the lizard's own flat floor, right there.
     const under = (x: number, z: number) => {
@@ -355,6 +399,50 @@ export class RideScene {
       }
       this.wasDown[i] = f.down;
     });
+  }
+
+  /** Its head turns to what it will spit at, and kicks up as it does. */
+  private aimFire(dt: number) {
+    const r = this.ride;
+    const c = this.pad.fire && r.riding ? r.crabs.find((x) => x.id === r.target) : undefined;
+    let [yaw, down] = [0, 0];
+    if (c) {
+      const [x, y, z] = mouthOf(r);
+      const way = Math.atan2(c.pos[0] - x, c.pos[1] - z) - r.lizard.yaw;
+      yaw = Math.atan2(Math.sin(way), Math.cos(way));
+      if (Math.abs(yaw) > 1.3) yaw = 0;
+      else down = Math.atan2(y - c.y - CRABS[c.kind].mid, Math.hypot(c.pos[0] - x, c.pos[1] - z));
+    }
+    const k = 1 - Math.exp(-10 * dt);
+    this.gaze[0] += (yaw - this.gaze[0]) * k;
+    this.gaze[1] +=
+      (Math.max(-0.4, Math.min(0.6, down)) - 0.3 * near(1, 9, this.spat) - this.gaze[1]) * k;
+  }
+
+  /** In a kickflip the lizard rolls about its own middle, and you hang in the air over it. */
+  private roll() {
+    const { flip } = this.ride.lizard;
+    const g = this.lizard.group;
+    const you = this.you.group;
+    if (flip === null || !this.ride.riding) return;
+    const { seat } = this.lizard;
+    g.updateMatrixWorld(true);
+    const u = ease(flip);
+    const lift = HANG * Math.sin(Math.PI * flip) ** 0.7;
+    const still = new THREE.Matrix4()
+      .multiplyMatrices(seat.matrixWorld, new THREE.Matrix4().makeTranslation(0, lift, 0))
+      .multiply(you.matrix);
+    const turn = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1),
+      -u * Math.PI * 2,
+    );
+    const middle = new THREE.Vector3(0, CORE, 0);
+    const before = middle.clone().applyQuaternion(g.quaternion);
+    g.quaternion.multiply(turn);
+    g.position.add(before).sub(middle.applyQuaternion(g.quaternion));
+    g.updateMatrixWorld(true);
+    still.premultiply(seat.matrixWorld.clone().invert());
+    still.decompose(you.position, you.quaternion, you.scale);
   }
 
   /** Sand thrown back by a foot. */
@@ -378,6 +466,8 @@ export class RideScene {
     const kick = kickOf(r.gun, this.sinceShot);
     const g = this.you.group;
     if (r.riding) {
+      g.rotation.set(0, 0, 0);
+      g.position.set(0, 0, 0);
       const pace = Math.min(1, Math.abs(r.lizard.speed) / RUN);
       // You rise and fall with its stride, a beat behind.
       const beat = Math.sin(r.lizard.phase * Math.PI * 4 - 0.8);
@@ -392,6 +482,8 @@ export class RideScene {
         lean: 0.08 + 0.24 * pace + 0.03 * beat * pace - 0.45 * this.lizardPitch(),
         bank: -r.lizard.turn * 0.14 * pace,
       });
+      g.updateMatrix();
+      this.roll();
     } else {
       const { pos, yaw, speed } = r.you;
       g.position.set(pos[0], this.world.land.floor(...pos), pos[1]);
@@ -408,7 +500,9 @@ export class RideScene {
 
   /** How far the lizard's back is tipped nose down, so the gun stays on its crab. */
   private lizardPitch(): number {
-    const ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(this.lean);
+    const ahead = new THREE.Vector3(0, 0, 1)
+      .applyQuaternion(this.lizard.seat.quaternion)
+      .applyQuaternion(this.lean);
     return -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
   }
 
@@ -457,7 +551,21 @@ export class RideScene {
       else if (e.type === 'leap') {
         const { pos, y } = this.ride.lizard;
         this.burst([pos[0], y, pos[1]], this.phone ? 6 : 12, 2.2, 3);
-      } else if (e.type !== 'mount' && e.type !== 'dismount') {
+      } else if (e.type === 'spit') {
+        this.lizard.mouth.getWorldPosition(this.mouth);
+        this.fire.spit(e.id, this.mouth);
+      } else if (e.type === 'burn') {
+        this.fire.burst(e.pos);
+        this.burst(e.pos, this.phone ? 4 : 8, 1.6, 4);
+        this.shake = Math.max(this.shake, 0.2);
+      } else if (e.type === 'swipe') {
+        if (e.hit) this.shake = Math.max(this.shake, 0.25);
+      } else if (
+        e.type !== 'mount' &&
+        e.type !== 'dismount' &&
+        e.type !== 'stand' &&
+        e.type !== 'flip'
+      ) {
         this.fx.on(e, tip);
         if (e.type === 'nip') this.shake = e.kind === 'brute' ? 0.7 : 0.4;
         if (e.type === 'pop') {
@@ -468,6 +576,7 @@ export class RideScene {
       }
     }
     this.fx.update(dt, this.ride.bolts, this.camera.position);
+    this.fire.update(dt, this.ride.balls, this.height * RATIO_STEPS[this.budget.step]);
   }
 
   /** A ring of sand thrown up from a place. */
@@ -489,9 +598,10 @@ export class RideScene {
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     const foot = r.riding ? r.lizard.y : floor(...pos);
     const pace = r.riding ? Math.max(0, r.lizard.speed) / RUN : 0;
+    const tall = r.riding ? ease(r.lizard.stand) : 0;
     // Behind and a little to the right, so the gun and the way ahead both show.
     const [back, up, right, eye] = r.riding
-      ? [10.5 + 2.5 * pace, 5.4, 1.5, 3.4]
+      ? [10.5 + 2.5 * pace + 3 * tall, 5.4 + 1.6 * tall, 1.5 + 1.8 * tall, 3.4 + 0.6 * tall]
       : [7.5, 4.2, 0.6, 2.4];
     const at = new THREE.Vector3();
     // With a rock close behind it comes nearer first, then looks over it.
@@ -533,6 +643,8 @@ export class RideScene {
       riding: r.riding,
       action: actionOf(r),
       gun: r.gun,
+      up: r.lizard.up,
+      flip: r.riding && r.lizard.air && !r.lizard.flipped,
       crabs: r.wait >= 0 ? 0 : crabsLeft(r),
       say,
     };
@@ -550,6 +662,7 @@ export class RideScene {
     this.you.dispose();
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
     this.fx.dispose();
+    this.fire.dispose();
     this.world.ground.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {

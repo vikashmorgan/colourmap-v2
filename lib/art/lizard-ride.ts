@@ -5,7 +5,7 @@
  * their numbers are the mothership's (space-crabs.ts); here they dig themselves out of the sand.
  */
 
-import { strideAt } from './lizard';
+import { PLAN, REST, spineAt, strideAt } from './lizard';
 import {
   BACK_TIME,
   CRABS,
@@ -76,8 +76,37 @@ export const LOST = 130;
 /** From this speed the lizard runs a small crab over. */
 export const TRAMPLE = 10;
 
+/** Up on its back legs it walks, and turns quicker than on four. */
+export const UPRIGHT = { run: 10, turn: 2.4, time: 0.55 };
+/** Its front claws, when it stands up: one swipe after the other, each landing `at` of the way in. */
+export const CLAW = { time: 0.4, at: 0.45, reach: 6.2, wide: 1.25, damage: 3, kick: 13 };
+/** What it spits while Fire is held: seconds between, on four feet and on two, and what a ball does
+ * to every crab within `blast` metres of where it bursts. */
+export const SPIT = {
+  every: { four: 1.6, two: 0.7 },
+  speed: 46,
+  range: 80,
+  blast: 4.2,
+  damage: 5,
+  kick: 11,
+};
+/** A kickflip: the lizard rolls once right round under you, in this long. */
+export const FLIP = { time: 0.7, up: 8 };
+/** From the end of its neck out to its mouth (m). */
+const SNOUT = 1.5;
+
+export interface FireBall extends GunBolt {
+  /** Seconds since it left the mouth. */
+  age: number;
+}
+
 export type RideEvent =
   | CrabEvent
+  | { type: 'stand'; up: boolean }
+  | { type: 'swipe'; side: 1 | -1; hit: boolean }
+  | { type: 'spit'; id: number; from: Vec3 }
+  | { type: 'burn'; pos: Vec3 }
+  | { type: 'flip' }
   | { type: 'leap' }
   | { type: 'touch'; pos: Vec3; hard: number }
   | { type: 'dig'; pos: Vec3; kind: CrabKind }
@@ -110,6 +139,17 @@ export interface Ride {
     rise: number;
     /** Strides taken. */
     phase: number;
+    /** Told to go on its back legs, and how far up it is, 0 to 1. */
+    up: boolean;
+    stand: number;
+    /** Its claws: which paw swipes (+1 its left), and seconds into the swipe; null when they rest. */
+    claw: { side: 1 | -1; t: number } | null;
+    /** Seconds until it can spit again. */
+    spit: number;
+    /** How far through a kickflip it is, 0 to 1; null when it is not in one. */
+    flip: number | null;
+    /** It has done its flip in this leap. */
+    flipped: boolean;
   };
   /** You, on foot. */
   you: { pos: Vec2; yaw: number; speed: number };
@@ -125,6 +165,7 @@ export interface Ride {
   digIn: number;
   crabs: Crab[];
   bolts: GunBolt[];
+  balls: FireBall[];
   nextId: number;
   popped: number;
   events: RideEvent[];
@@ -151,6 +192,12 @@ export function newRide(land: Land, at: Vec2, yaw: number, rand: () => number = 
       load: null,
       rise: 0,
       phase: 0,
+      up: false,
+      stand: 0,
+      claw: null,
+      spit: 0,
+      flip: null,
+      flipped: false,
     },
     you: { pos: at, yaw, speed: 0 },
     gun: 'ray',
@@ -163,6 +210,7 @@ export function newRide(land: Land, at: Vec2, yaw: number, rand: () => number = 
     digIn: 0,
     crabs: [],
     bolts: [],
+    balls: [],
     nextId: 1,
     popped: 0,
     events: [],
@@ -223,6 +271,8 @@ export function act(r: Ride, land: Land): boolean {
   };
   r.lizard.speed = 0;
   r.lizard.load = null;
+  r.lizard.up = false;
+  r.lizard.claw = null;
   r.riding = false;
   r.aim = { yaw: 0, tilt: 0 };
   r.events.push({ type: 'dismount' });
@@ -242,8 +292,32 @@ export function leap(r: Ride): boolean {
   r.lizard.load = null;
   if (!r.riding || r.lizard.air) return false;
   r.lizard.air = true;
+  r.lizard.up = false;
+  r.lizard.flipped = false;
   r.lizard.vy = LEAP * (1 + GATHER.more * (load ?? 0)) + clamp(r.lizard.rise, 0, 5);
   r.events.push({ type: 'leap' });
+  return true;
+}
+
+/** Up on its back legs, or down on all four again. */
+export function standUp(r: Ride): boolean {
+  const l = r.lizard;
+  if (!r.riding || l.air) return false;
+  l.up = !l.up;
+  l.load = null;
+  r.events.push({ type: 'stand', up: l.up });
+  return true;
+}
+
+/** In the air: the lizard rolls right round under you, like a skateboard. Once a leap. */
+export function kickflip(r: Ride): boolean {
+  const l = r.lizard;
+  if (!r.riding || !l.air || l.flipped) return false;
+  l.flip = 0;
+  l.flipped = true;
+  // Enough height to come round before it lands.
+  l.vy = Math.max(l.vy, FLIP.up);
+  r.events.push({ type: 'flip' });
   return true;
 }
 
@@ -259,12 +333,18 @@ export const crabsLeft = (r: Ride) =>
 
 function run(r: Ride, land: Land, x: number, y: number, dt: number) {
   const l = r.lizard;
-  const want = y >= 0 ? y * RUN : y * BACK_UP;
+  l.stand = toward(l.stand, l.up ? 1 : 0, dt / UPRIGHT.time);
+  if (l.flip !== null) {
+    l.flip += dt / FLIP.time;
+    if (l.flip >= 1) l.flip = null;
+  }
+  const want = y >= 0 ? y * (l.up ? UPRIGHT.run : RUN) : y * BACK_UP;
   // Off the ground it keeps the speed it leapt with.
   if (!l.air)
     l.speed = toward(l.speed, want, (Math.abs(want) < Math.abs(l.speed) ? BRAKE : PICK_UP) * dt);
   const pace = clamp(Math.abs(l.speed) / RUN, 0, 1);
-  const rate = TURN.slow + (TURN.fast - TURN.slow) * pace;
+  const four = TURN.slow + (TURN.fast - TURN.slow) * pace;
+  const rate = four + (UPRIGHT.turn - four) * l.stand;
   l.turn = ease(l.turn, -x * rate * (l.air ? 0.35 : 1), 7, dt);
   l.yaw = wrap(l.yaw + l.turn * dt);
   if (l.load !== null) l.load = Math.min(1, l.load + dt / GATHER.time);
@@ -299,6 +379,7 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
         hard: clamp(-l.vy / 14, 0.3, 1.4),
       });
       l.air = false;
+      l.flip = null;
       l.vy = 0;
       l.y = floor;
     }
@@ -309,6 +390,7 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
   const crest = l.rise > 6 && lift < l.rise - 7 && l.speed > 12;
   if (floor < was - BRINK || crest) {
     l.air = true;
+    l.flipped = false;
     l.vy = clamp(l.rise, -6, 9);
     l.load = null;
     l.rise = 0;
@@ -383,8 +465,13 @@ export function sandAt(land: Land, from: Vec3, dir: Vec3): number {
   return RANGE;
 }
 
-function hurt(r: Ride, c: Crab, dir: Vec3, at: Vec3) {
-  const g = GUNS[r.gun];
+function hurt(
+  r: Ride,
+  c: Crab,
+  dir: Vec3,
+  at: Vec3,
+  g: { damage: number; kick: number } = GUNS[r.gun],
+) {
   c.hp -= g.damage;
   c.hurt = 1;
   const heavy = c.kind === 'brute' ? 0.25 : 1;
@@ -461,6 +548,107 @@ function flyBolts(r: Ride, dt: number) {
     b.left -= step;
     if (b.left > 0) return true;
     r.events.push({ type: 'wall', pos: b.pos, gun: 'machine' });
+    return false;
+  });
+}
+
+/* ── Its claws and its fire ────────────────────────────────── */
+
+/** Where its mouth is. */
+export function mouthOf(r: Ride): Vec3 {
+  const { pos, y, yaw, stand } = r.lizard;
+  const [, up, z] = spineAt(PLAN.neck, { ...REST, stand });
+  const ahead = z + SNOUT;
+  return [pos[0] + Math.sin(yaw) * ahead, y + up, pos[1] + Math.cos(yaw) * ahead];
+}
+
+/** The crabs its claws can reach. */
+const inReach = (r: Ride) =>
+  r.crabs.filter((c) => {
+    if (c.state === 'pop' || c.state === 'drop') return false;
+    const dx = c.pos[0] - r.lizard.pos[0];
+    const dz = c.pos[1] - r.lizard.pos[1];
+    return (
+      Math.hypot(dx, dz) < CLAW.reach + CRABS[c.kind].r &&
+      Math.abs(wrap(Math.atan2(dx, dz) - r.lizard.yaw)) < CLAW.wide
+    );
+  });
+
+/** Up on two legs it claws, left and right by turns, at any crab that comes near and all the while
+ * Fire is held. */
+function swipe(r: Ride, fire: boolean, dt: number) {
+  const l = r.lizard;
+  if (l.stand < 0.8) {
+    l.claw = null;
+    return;
+  }
+  if (!l.claw) {
+    if (fire || inReach(r).length > 0) l.claw = { side: 1, t: 0 };
+    return;
+  }
+  const { side, t } = l.claw;
+  l.claw.t += dt;
+  const at = CLAW.time * CLAW.at;
+  if (t < at && l.claw.t >= at) {
+    const near = inReach(r);
+    // Forward, and across to the other side.
+    const a = l.yaw - side * 0.5;
+    const dir: Vec3 = [Math.sin(a), 0, Math.cos(a)];
+    for (const c of near) hurt(r, c, dir, middle(c), CLAW);
+    r.events.push({ type: 'swipe', side, hit: near.length > 0 });
+  }
+  if (l.claw.t >= CLAW.time)
+    l.claw = fire || inReach(r).length > 0 ? { side: side > 0 ? -1 : 1, t: 0 } : null;
+}
+
+function spit(r: Ride, land: Land, target: Crab | null, fire: boolean, dt: number) {
+  const l = r.lizard;
+  l.spit = Math.max(0, l.spit - dt);
+  if (!r.riding || !fire || l.spit > 0 || l.flip !== null) return;
+  const from = mouthOf(r);
+  let to: Vec3 = [Math.sin(l.yaw), 0, Math.cos(l.yaw)];
+  if (target) {
+    const m = middle(target);
+    const d = Math.hypot(m[0] - from[0], m[1] - from[1], m[2] - from[2]) || 1;
+    const off = wrap(Math.atan2(m[0] - from[0], m[2] - from[2]) - l.yaw);
+    // Its neck turns only so far: what is behind it is yours to shoot.
+    if (Math.abs(off) < 1.3)
+      to = [(m[0] - from[0]) / d, (m[1] - from[1]) / d, (m[2] - from[2]) / d];
+  }
+  r.balls.push({
+    id: r.nextId++,
+    pos: from,
+    dir: to,
+    left: Math.min(SPIT.range, sandAt(land, from, to)),
+    age: 0,
+  });
+  r.events.push({ type: 'spit', id: r.nextId - 1, from });
+  l.spit = l.stand > 0.5 ? SPIT.every.two : SPIT.every.four;
+}
+
+function flyBalls(r: Ride, dt: number) {
+  r.balls = r.balls.filter((b) => {
+    b.age += dt;
+    const step = Math.min(b.left, (SPIT.speed + Math.max(0, r.lizard.speed)) * dt);
+    let hit = step;
+    for (const c of r.crabs) {
+      if (c.state === 'pop') continue;
+      const t = lineHits(b.pos, b.dir, step, c);
+      if (t !== null) hit = Math.min(hit, t);
+    }
+    b.pos = along(b.pos, b.dir, hit);
+    b.left -= hit;
+    if (hit === step && b.left > 0) return true;
+    for (const c of r.crabs) {
+      if (c.state === 'pop') continue;
+      const m = middle(c);
+      const d: Vec3 = [m[0] - b.pos[0], m[1] - b.pos[1], m[2] - b.pos[2]];
+      const far = Math.hypot(...d);
+      if (far > SPIT.blast + CRABS[c.kind].r) continue;
+      const out: Vec3 = far > 0.3 ? [d[0] / far, 0, d[2] / far] : b.dir;
+      hurt(r, c, out, m, SPIT);
+    }
+    r.events.push({ type: 'burn', pos: b.pos });
     return false;
   });
 }
@@ -636,6 +824,9 @@ export function stepRide(r: Ride, land: Land, pad: RidePad, dt: number) {
     r.cool = GUNS[r.gun].every;
   }
   flyBolts(r, dt);
+  swipe(r, pad.fire, dt);
+  spit(r, land, target, pad.fire, dt);
+  flyBalls(r, dt);
   for (const c of r.crabs) stepCrab(r, land, c, dt);
   const you = youAt(r).pos;
   r.crabs = r.crabs.filter((c) => {

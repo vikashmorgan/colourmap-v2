@@ -21,7 +21,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { type RideEvent, STILL } from '@/lib/art/lizard-ride';
+import { mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -97,6 +97,45 @@ describe('the lizard ride, drawn', () => {
     expect(statuses.at(-1)?.crabs).toBeGreaterThan(0);
     run(12, { fire: true });
     expect(s.ride.popped).toBeGreaterThan(0);
+  });
+
+  it('stands up, claws and spits fire, and flips under you', () => {
+    s.ride.wait = 60;
+    s.ride.crabs = [];
+    s.ride.queue = [];
+    expect(s.standUp()).toBe(true);
+    expect(statuses.at(-1)?.up).toBe(true);
+    run(1);
+    const mouth = () => s.lizard.mouth.getWorldPosition(new THREE.Vector3());
+    const { pos, y } = s.ride.lizard;
+    expect(mouth().y).toBeGreaterThan(y + 5);
+    // The drawn mouth is where the rules spit from.
+    const [mx, my, mz] = mouthOf(s.ride);
+    expect(mouth().distanceTo(new THREE.Vector3(mx, my, mz))).toBeLessThan(1.6);
+    events.length = 0;
+    run(1.5, { fire: true });
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['spit', 'swipe']));
+    run(3);
+    expect(events.some((e) => e.type === 'burn')).toBe(true);
+
+    s.leap();
+    run(0.2);
+    expect(statuses.at(-1)?.flip).toBe(true);
+    expect(s.kickflip()).toBe(true);
+    run(0.34);
+    // Its feet are up and you are over it, still upright.
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(s.lizard.group.quaternion);
+    expect(up.y).toBeLessThan(-0.5);
+    const you = s.lizard.seat.children.at(-1) as THREE.Object3D;
+    const youUp = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      you.getWorldQuaternion(new THREE.Quaternion()),
+    );
+    expect(youUp.y).toBeGreaterThan(0.7);
+    expect(you.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(s.ride.lizard.y + 3);
+    run(2);
+    expect(s.ride.lizard.air).toBe(false);
+    expect(up.set(0, 1, 0).applyQuaternion(s.lizard.group.quaternion).y).toBeGreaterThan(0.8);
+    expect(s.ride.lizard.pos[0]).toBeCloseTo(pos[0], 0);
   });
 
   it('changes gun, and lets you off, off to walk, and on again', () => {

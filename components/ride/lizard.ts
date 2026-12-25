@@ -419,6 +419,8 @@ export const SHELLS: { s: number; l: number }[] = (() => {
 /** The shells that carry a round window on each side. */
 const WINDOWS = [1.05, 1.6, 2.15, 2.7];
 const CORD = 12;
+/** How far the saddle tips forward again under you when it stands up. */
+const LEVEL = 0.62;
 
 export interface LizardView {
   group: THREE.Group;
@@ -431,6 +433,8 @@ export interface LizardView {
    * mouth, 0 to 1; `idle` is what it does while it stands.
    */
   update(g: Gait, floor?: (x: number, z: number) => number, jaw?: number, idle?: Idle): void;
+  /** Where its fire comes out. Moves with its head. */
+  mouth: THREE.Object3D;
   /** Where each foot was put last, in the lizard's own space, and whether it bears weight. */
   feet: { at: V3; down: boolean }[];
   dispose(): void;
@@ -506,6 +510,9 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
   const seat = new THREE.Group();
   const sad = saddle(skin);
   seat.add(sad.group);
+  const mouth = new THREE.Object3D();
+  mouth.position.set(0, -0.12, 1.75);
+  face.group.add(mouth);
   group.add(face.group, seat);
   for (const g of [face.group, seat])
     g.traverse((o) => {
@@ -526,6 +533,8 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
   const ahead = V(0, 0, 1);
   const up = V(0, 1, 0);
   const side = V(1, 0, 0);
+  const b0 = new THREE.Quaternion();
+  const X = V(1, 0, 0);
   const glowing = new THREE.Color();
   const deep = new THREE.Color(AMBER.deep);
   const hot = new THREE.Color(AMBER.edge);
@@ -546,7 +555,7 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
       s < 0
         ? 0.6 - 0.25 * smooth(0, PLAN.neck, s)
         : 0.6 + 0.4 * smooth(PLAN.hips, PLAN.hips + 3, s);
-    const own = low * give * (1 - (g.rear ?? 0) * smooth(PLAN.hips, 0, s));
+    const own = low * give * (1 - Math.max(g.rear ?? 0, g.stand ?? 0) * smooth(PLAN.hips, 0, s));
     return out.set(p[0], Math.max(p[1] + own, low + girth(s)[1] * 0.9), p[2]);
   };
   const a = V(0, 0, 0);
@@ -637,7 +646,9 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
       const flat = footAt(leg, g);
       const step = stepOf(leg.beat, g);
       // The ankle stands a little over the sand it lands on.
-      const goal: V3 = [flat[0], flat[1] + floor(flat[0], flat[2]) + ANKLE, flat[2]];
+      const held = leg.s < 1 ? (g.stand ?? 0) : 0;
+      const sand = floor(flat[0], flat[2]) * (1 - held);
+      const goal: V3 = [flat[0], flat[1] + sand + ANKLE, flat[2]];
       const { knee, foot } = kneeOf(hip.toArray() as V3, goal, leg.side);
       const kneeV = V(...knee);
       const ankle = V(...foot);
@@ -657,18 +668,21 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
       const free = Math.max(
         g.air,
         step.down ? 0 : Math.min(1, step.y / 0.6),
-        leg.s < 1 ? (g.rear ?? 0) : 0,
-        Math.min(1, (flat[1] - step.y) * (1 - g.air) * 2),
+        leg.s < 1 ? Math.max(g.rear ?? 0, held) : 0,
+        held > 0 ? 0 : Math.min(1, (flat[1] - step.y) * (1 - g.air) * 2),
       );
+      // Reared back to strike the paw opens to the front; it comes down claws first.
+      const strike = held > 0 && g.claw?.side === leg.side ? Math.sin(g.claw.k * Math.PI) : 0;
+      const lift = held * (0.5 + 0.9 * strike * Math.cos(g.claw ? g.claw.k * 4.2 : 0));
       const splay = leg.side * 0.28 + Math.max(-0.4, Math.min(0.4, g.bend * 3));
-      q.setFromEuler(new THREE.Euler(free * 0.85, splay, 0, 'YXZ'));
+      q.setFromEuler(new THREE.Euler(free * 0.85 - lift, splay, 0, 'YXZ'));
       a.copy(ankle).add(b.set(0, -ANKLE, 0).applyQuaternion(q));
       palms.setMatrixAt(i, m.compose(a, q, size));
       const paw = m.clone();
       // Its toes close as it lifts, open wide to land, and press down with the weight on them.
       TOES.forEach(([way, long], k) => {
         const wide = way * (1 - 0.35 * free);
-        const curl = free * (0.55 + 0.1 * Math.sin(g.t * 9 + k));
+        const curl = free * (1 - 0.75 * strike) * (0.55 + 0.1 * Math.sin(g.t * 9 + k));
         const turn = leg.side * wide;
         const id = i * TOES.length + k;
         joint.compose(
@@ -691,7 +705,8 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
       });
       size.set(1, 1, 1);
       placed[i].at = [ankle.x, ankle.y - ANKLE, ankle.z];
-      placed[i].down = step.down && g.air < 0.3 && !(leg.s < 1 && (g.rear ?? 0) > 0.2);
+      placed[i].down =
+        step.down && g.air < 0.3 && !(leg.s < 1 && Math.max(g.rear ?? 0, held) > 0.2);
     });
     // The head holds itself nearly level at the end of the neck, and looks into the turn.
     frame(PLAN.neck, g);
@@ -702,11 +717,14 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
       0.05 * Math.sin(g.t * 1.1) * (1 - g.pace) -
       g.air * 0.25 +
       0.3 * (g.rear ?? 0);
-    face.group.rotation.set(nod, yaw + (idle?.look ?? 0) * (1 - g.pace), -g.bend * 1.6, 'YXZ');
+    const [aside, down] = g.gaze ?? [0, 0];
+    const look = aside + (idle?.look ?? 0) * (1 - g.pace);
+    face.group.rotation.set(nod + down, yaw + look, -g.bend * 1.6, 'YXZ');
     face.pose(g.t, jaw, 1 - g.pace);
     frame(PLAN.seat, g);
     seat.position.copy(at).addScaledVector(up, girth(PLAN.seat)[1] + 0.12);
-    seat.quaternion.copy(q);
+    // Stood up, the saddle swivels under you, so that you still sit on it.
+    seat.quaternion.copy(q.multiply(b0.setFromAxisAngle(X, LEVEL * (g.stand ?? 0))));
     // The reins: from the bits, slack, to the grip.
     face.group.updateMatrix();
     seat.updateMatrix();
@@ -753,6 +771,7 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
     group,
     seat,
     grip: sad.grip.position,
+    mouth,
     feet: placed,
     update,
     dispose() {

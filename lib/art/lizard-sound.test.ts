@@ -17,6 +17,19 @@ describe('what the ride sounds like', () => {
     expect(cue({ type: 'mount' })).toEqual(cue({ type: 'dismount' }));
   });
 
+  it('sounds a claw that lands louder than one that misses, and hears a fireball burst', () => {
+    const hit = cue({ type: 'swipe', side: 1, hit: true });
+    const miss = cue({ type: 'swipe', side: 1, hit: false });
+    expect(hit?.gain).toBeGreaterThan(miss?.gain ?? 9);
+    expect(cue({ type: 'burn', pos: [0, 0, 9] })?.kind).toBe('boom');
+    for (const e of [
+      { type: 'spit', id: 1, from: [0, 0, 0] },
+      { type: 'flip' },
+      { type: 'stand', up: true },
+    ] as RideEvent[])
+      expect(cue(e)).not.toBeNull();
+  });
+
   it('hears a crab dig near by louder than far off, and leaves the rest to the crabs', () => {
     const near = cue({ type: 'dig', pos: [0, 0, 10], kind: 'scuttler' });
     const far = cue({ type: 'dig', pos: [0, 0, 90], kind: 'scuttler' });
