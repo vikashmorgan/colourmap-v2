@@ -17,6 +17,8 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { rimHelmet } from '@/components/mothership/rim-helmet';
+import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
+import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
 
 export type RebelKind =
@@ -25,7 +27,8 @@ export type RebelKind =
   | 'lanternVisor'
   | 'lanternRim'
   | 'lanternBall'
-  | 'robotGlass';
+  | 'robotGlass'
+  | 'shades';
 
 export const REBEL_KINDS: RebelKind[] = [
   'nomad',
@@ -34,6 +37,7 @@ export const REBEL_KINDS: RebelKind[] = [
   'lanternRim',
   'lanternBall',
   'robotGlass',
+  'shades',
 ];
 
 export const REBEL_NAMES: Record<RebelKind, string> = {
@@ -43,6 +47,7 @@ export const REBEL_NAMES: Record<RebelKind, string> = {
   lanternRim: 'Lantern (neon rim)',
   lanternBall: 'Lantern (you)',
   robotGlass: 'Robot (glass helmet)',
+  shades: 'Shades (you)',
 };
 
 export interface RebelView {
@@ -58,6 +63,8 @@ export interface RebelView {
 }
 
 const ORANGE = '#ff8a3a';
+/** How much bigger than the others the one you are is. */
+const YOURS = 1.2;
 
 function mats(env: THREE.Texture | null) {
   return {
@@ -269,7 +276,7 @@ function hunter(m: Mats): Rig {
 
 function lantern(m: Mats, kind: RebelKind): Rig {
   const big = kind === 'lanternBall';
-  const k = big ? 1.2 : 1;
+  const k = big ? YOURS : 1;
   const r = rig(m, k, m.suit, m.suit);
   // Bulky worn suit: shoulder pads, a chest pack, a back pack.
   for (const sx of [-1, 1]) {
@@ -416,6 +423,80 @@ function robotGlass(m: Mats): Rig {
   return r;
 }
 
+/**
+ * Shades, the other one you can be (asked 2026-12-25, with a photo: "Add this guy as main character
+ * too"): bare-headed in round dark glasses and an open black shirt, as tall as your Lantern, with
+ * the same two chrome bottles on his back.
+ */
+function shades(m: Mats, env: THREE.Texture | null): Rig {
+  const k = YOURS;
+  const cloth = new THREE.MeshStandardMaterial({ color: 0x17151a, roughness: 0.82 });
+  const boots = new THREE.MeshStandardMaterial({ color: 0x1b1613, roughness: 0.5 });
+  const r = rig({ ...m, leather: boots }, k, m.suit, cloth);
+  // The plain body and gloves of the rig make way for the shirt and his own hands.
+  r.chest.remove(r.chest.children[0]);
+  const skin = skinMaterial();
+  for (const arm of [r.armL, r.armR]) {
+    const hand = arm.children[1] as THREE.Mesh;
+    hand.material = skin;
+    hand.scale.set(0.8, 1.15, 0.95);
+    const cuff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.088 * k, 0.092 * k, 0.09 * k, 20),
+      cloth,
+    );
+    cuff.position.y = -0.68 * k;
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.088 * k, 20, 14), cloth);
+    shoulder.scale.y = 1.5;
+    shoulder.position.y = -0.1 * k;
+    arm.add(cuff, shoulder);
+    arm.position.x *= 0.88;
+  }
+  // Round-toed boots in place of the plain ones.
+  for (const leg of [r.legL, r.legR]) {
+    const boot = leg.children[1] as THREE.Mesh;
+    boot.geometry.dispose();
+    boot.geometry = new THREE.CapsuleGeometry(0.095 * k, 0.17 * k, 6, 20);
+    boot.geometry.rotateX(Math.PI / 2).scale(1, 0.8, 1);
+  }
+  const top = shirt(cloth, m.gear, [
+    [0.2, -0.04],
+    [0.205, 0.1],
+    [0.225, 0.3],
+    [0.275, 0.52],
+    [0.295, 0.66],
+    [0.265, 0.75],
+    [0.15, 0.82],
+    [0.085, 0.86],
+  ]);
+  top.scale.setScalar(k);
+  r.chest.add(top);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2 * k, 0.03 * k, 8, 32), m.helmet);
+  belt.rotation.x = Math.PI / 2;
+  belt.scale.y = 0.72;
+  belt.position.y = -0.03 * k;
+  const buckle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04 * k, 0.04 * k, 0.03 * k, 24),
+    m.gear,
+  );
+  buckle.rotation.x = Math.PI / 2;
+  buckle.position.set(0, -0.03 * k, 0.165 * k);
+  r.chest.add(belt, buckle);
+  for (const sx of [-1, 1]) {
+    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.1 * k, 0.32 * k, 6, 20), m.gear);
+    tank.position.set(sx * 0.11 * k, 0.46 * k, -0.27 * k);
+    tank.userData.tank = true;
+    r.chest.add(tank);
+  }
+  const head = shadesHead(env);
+  head.position.y = 0.09;
+  r.head.add(head);
+  // The same warm light as the Lantern's, from behind: it is what makes the bottles shine.
+  const light = new THREE.PointLight(ORANGE, 1.6, 6, 2);
+  light.position.set(0, 0.35 * k, -0.95);
+  r.chest.add(light);
+  return r;
+}
+
 /** Builds one Rebel. A guard (`guard`) holds its lance (or stands) still and proud. */
 export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): RebelView {
   const m = mats(env);
@@ -427,6 +508,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
     pole = n.lance;
   } else if (kind === 'hunter') r = hunter(m);
   else if (kind === 'robotGlass') r = robotGlass(m);
+  else if (kind === 'shades') r = shades(m, env);
   else r = lantern(m, kind);
   const group = new THREE.Group();
   group.add(r.root);
@@ -462,7 +544,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
     },
     hold(gun) {
       gun.rotation.x = Math.PI / 2;
-      gun.position.y = -0.8 * (kind === 'lanternBall' ? 1.2 : 1);
+      gun.position.y = -0.8 * (kind === 'lanternBall' || kind === 'shades' ? YOURS : 1);
       r.armR.add(gun);
     },
     dispose() {

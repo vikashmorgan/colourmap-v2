@@ -28,6 +28,7 @@ import {
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { spaceEnv } from '@/components/space/props';
+import type { MainCharacter } from '@/lib/art/main-character';
 import {
   act,
   IDLE,
@@ -79,6 +80,9 @@ export interface MothershipStatus {
   crabs: number;
 }
 
+/** Each main character among the Rebels. */
+const YOU: Record<MainCharacter, RebelKind> = { lantern: 'lanternBall', shades: 'shades' };
+
 /** Where the walkers pace up and down the hangar (x, z from, z to). */
 const PACES: [RebelKind, number, number, number][] = [
   ['hunter', -12, 20, 150],
@@ -116,6 +120,8 @@ export class MothershipScene {
   private crabs = new Map<number, SpaceCrabView>();
   /** Crabs built and waiting to be used again, so a drop never stutters. */
   private spare: SpaceCrabView[] = [];
+  /** What you hold: both guns, one of them showing. */
+  private hand = new THREE.Group();
   private guns: Record<GunId, GunView> | null = null;
   private fx: RayFx | null = null;
   private aimUp = 0;
@@ -145,7 +151,13 @@ export class MothershipScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { side?: Side; ship?: EmberKind; look?: ShipLook; autoplay?: boolean } = {},
+    opts: {
+      side?: Side;
+      ship?: EmberKind;
+      look?: ShipLook;
+      who?: MainCharacter;
+      autoplay?: boolean;
+    } = {},
   ) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -161,7 +173,7 @@ export class MothershipScene {
     this.ship = this.side === 'rebels' ? rebelShip() : pirateShip();
     this.scene.add(new THREE.HemisphereLight('#5a4a3a', '#0a0806', 0.6));
     this.padGlow = glowSprite('#ff8a3a', 34, 0.25);
-    this.you = buildRebel('lanternBall', this.env);
+    this.you = buildRebel(YOU[opts.who ?? 'lantern'], this.env);
     this.scene.add(this.you.group);
     if (this.side === 'rebels') this.buildRebels();
     else this.buildPirates();
@@ -234,9 +246,9 @@ export class MothershipScene {
     this.scene.add(warden.group);
     this.robots.push({ v: warden, a: -1 });
     this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
-    const hand = new THREE.Group();
-    for (const id of GUN_IDS) hand.add(this.guns[id].group);
-    this.you.hold(hand);
+    this.hand.name = 'your guns';
+    for (const id of GUN_IDS) this.hand.add(this.guns[id].group);
+    this.you.hold(this.hand);
     this.fx = new RayFx();
     this.scene.add(this.fx.group);
     // The first wave's crabs are made now, while the hall loads.
@@ -269,6 +281,18 @@ export class MothershipScene {
   setLook(look: ShipLook) {
     this.paint = look;
     this.setShip(this.kind);
+  }
+
+  /** Changes who you are, on the spot, whatever you hold still in your hand. */
+  setWho(who: MainCharacter) {
+    if (this.you.kind === YOU[who]) return;
+    const old = this.you;
+    this.hand.removeFromParent();
+    this.scene.remove(old.group);
+    old.dispose();
+    this.you = buildRebel(YOU[who], this.env);
+    if (this.guns) this.you.hold(this.hand);
+    this.scene.add(this.you.group);
   }
 
   /** The next or previous ship on the pod. */
