@@ -18,10 +18,35 @@ const RUN_UP = 170;
 const SLOW = 230;
 const PUSH = 200;
 
+const ease = (x: number) => {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+};
+
 /** How deep you are `u` seconds in: 0 at the mouth, below zero before it. Fastest half way. */
 export function fallAt(u: number): number {
   const turn = (2 * Math.PI) / DIVE_TIME;
   return SLOW * u + (PUSH / 2) * (u - Math.sin(turn * u) / turn) - RUN_UP;
+}
+
+/** How far the ground has opened before you: well open before you reach it. */
+const OPENING = 0.64;
+/** Metres a second you fly at either end of the ride, and how far short of the way out you start. */
+const FLYING = 70;
+const RUN_OUT = 90;
+
+/** How wide the ground has opened `u` seconds in: 0 shut, 1 the whole shaft. */
+export const openAt = (u: number) => ease(u / OPENING);
+
+/**
+ * How far the view of the world has moved `u` seconds in, so it never stands still round the shaft:
+ * on toward the opening as you go in (above zero), and up to where you come out at the end (below
+ * zero, and 0 as the ride ends, at flying speed).
+ */
+export function driftAt(u: number): number {
+  if (u < DIVE_TIME / 2) return FLYING * u + PUSH * 0.45 * u * u;
+  const left = Math.max(0, DIVE_TIME - u);
+  return -RUN_OUT * (1 - Math.exp((-FLYING * left) / RUN_OUT));
 }
 
 /** How deep the shaft is: you leave its open bottom as the ride ends. */
@@ -64,11 +89,6 @@ export function ledgeAt(a: number, d: number): number {
 export function ledgeDepth(a: number, coil: number): number {
   return (((coil - a / TAU) * COIL) % LAP) + (coil - a / TAU < 0 ? LAP : 0);
 }
-
-const ease = (x: number) => {
-  const k = Math.min(1, Math.max(0, x));
-  return k * k * (3 - 2 * k);
-};
 
 /** How much the shaft may bend at a depth: straight at its mouth and above its open bottom. */
 export function bendAt(d: number, bottom: number): number {

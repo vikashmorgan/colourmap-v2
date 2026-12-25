@@ -45,6 +45,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { DIVE_SWAP, DIVE_TIME } from '@/lib/art/deep-dive';
+import { DEPART_TIME } from '@/lib/art/departure';
 import {
   type BattleEvent,
   DOOR_MARS,
@@ -214,7 +215,7 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
-  it('warps you through the portal, widening the view for a moment, and says so', () => {
+  it('warps you through the portal without a jolt of the view, and says so', () => {
     const { scene } = make();
     const events: BattleEvent[] = [];
     scene.onEvent = (e) => events.push(e);
@@ -228,11 +229,8 @@ describe('the space scene', () => {
     scene.frame(1 / 30);
     expect(events.map((e) => e.type)).toContain('warp');
     const cam = (scene as unknown as { camera: { fov: number } }).camera;
-    const wide = cam.fov;
-    expect(wide).toBeGreaterThan(fovFor(400, 800) + 10);
+    expect(cam.fov).toBeCloseTo(fovFor(400, 800), 0);
     expect(Math.hypot(...you.pos.map((v, i) => v - PORTAL_B.pos[i]))).toBeLessThan(60);
-    run(scene, 2);
-    expect(cam.fov).toBeLessThan(wide);
     scene.dispose();
   });
 
@@ -830,6 +828,7 @@ describe('the deep dive', () => {
   const enter = () => {
     const made = make();
     const { scene } = made;
+    scene.frame(1 / 30);
     const you = playerOf(scene.battle);
     const f = faceOf(PORTAL_A.yaw);
     you.pos = [PORTAL_A.pos[0] - f[0], PORTAL_A.pos[1], PORTAL_A.pos[2] - f[2]];
@@ -883,6 +882,42 @@ describe('the deep dive', () => {
     scene.dispose();
   });
 
+  it('keeps the view you went in with, moving on toward the opening', () => {
+    const { scene } = enter();
+    const cam = (scene as unknown as { camera: import('three').PerspectiveCamera }).camera;
+    const [at, turn] = [cam.position.clone(), cam.quaternion.clone()];
+    run(scene, 0.4);
+    expect(cam.quaternion.angleTo(turn)).toBeLessThan(1e-3);
+    const moved = cam.position.distanceTo(at);
+    expect(moved).toBeGreaterThan(10);
+    run(scene, 0.4);
+    expect(cam.position.distanceTo(at)).toBeGreaterThan(moved);
+    scene.dispose();
+  });
+
+  it('has your ship mirror the world round you in the shaft, and as ever once you are out', () => {
+    const { scene } = enter();
+    const cam = (scene as unknown as { camera: import('three').PerspectiveCamera }).camera;
+    const mirror = () => {
+      const out: import('three').MeshStandardMaterial[] = [];
+      ship(scene).traverse((o) => {
+        const m = (o as import('three').Mesh).material as import('three').MeshStandardMaterial;
+        if (m?.isMeshStandardMaterial) out.push(m);
+      });
+      return out;
+    };
+    const last = drawn(scene).at(-1) as Drawn;
+    expect(mirror().length).toBeGreaterThan(0);
+    for (const m of mirror()) {
+      // Turned back by it, the shaft's camera looks where the world's camera looks.
+      const q = cam.quaternion.clone().setFromEuler(m.envMapRotation).invert();
+      expect(q.multiply(last.camera.quaternion).angleTo(cam.quaternion)).toBeLessThan(0.01);
+    }
+    run(scene, DIVE_TIME);
+    for (const m of mirror()) expect(m.envMapRotation.x).toBeCloseTo(0);
+    scene.dispose();
+  });
+
   it('puts the markers away while you fall', () => {
     const { scene, marks } = enter();
     const goals: GoalMark[] = [];
@@ -892,6 +927,56 @@ describe('the deep dive', () => {
     expect(marks.at(-1)?.visible).toBe(false);
     run(scene, DIVE_TIME);
     expect(goals.at(-1)?.visible).toBe(true);
+    scene.dispose();
+  });
+});
+
+describe('out of the triangle gate', () => {
+  const gate = (s: SpaceScene) =>
+    (s as unknown as { exit: { group: import('three').Group } }).exit.group;
+  const carrier = (s: SpaceScene) =>
+    (s as unknown as { motherships: import('three').Object3D[] }).motherships[0];
+
+  it('waits for the first pictures, then flies you to where the fight begins', () => {
+    const { scene, statuses } = make();
+    const b = scene.battle;
+    const you = playerOf(b);
+    const start = [...you.pos];
+    const f = faceOf(you.yaw);
+    const left = () => start.reduce((sum, v, i) => sum + (v - you.pos[i]) * f[i], 0);
+    const out = vi.fn();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    scene.depart(out);
+    expect(statuses.at(-1)?.leaving).toBe(true);
+    const far = left();
+    expect(far).toBeGreaterThan(200);
+    expect(out).not.toHaveBeenCalled();
+    scene.frame(1 / 30);
+    expect(left()).toBeCloseTo(far);
+    // In the tunnel you see no hull before you, but the gate itself.
+    expect(carrier(scene).visible).toBe(false);
+    expect(gate(scene).visible).toBe(true);
+    run(scene, 0.2);
+    expect(out).toHaveBeenCalledTimes(1);
+    run(scene, DEPART_TIME - 0.5);
+    expect(carrier(scene).visible).toBe(true);
+    expect(events).toEqual([]);
+    while (scene.leavingAt >= 0) scene.frame(1 / 30);
+    // At most a step past it: the fight has begun.
+    expect(Math.abs(left())).toBeLessThan(5);
+    expect(statuses.at(-1)?.leaving).toBe(false);
+    expect(out).toHaveBeenCalledTimes(1);
+    scene.dispose();
+  });
+
+  it('never leaves the light over you when a new round starts first', () => {
+    const { scene } = make();
+    const out = vi.fn();
+    scene.depart(out);
+    scene.reset();
+    expect(out).toHaveBeenCalledTimes(1);
+    expect(scene.leavingAt).toBe(-1);
     scene.dispose();
   });
 });
