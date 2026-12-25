@@ -79,11 +79,12 @@ describe('the magma over Mars', () => {
   });
 
   it('runs in rivers clear of every building, dish and race track', () => {
+    const dishes = marsDishSpots();
     for (const r of [...MAGMA_RIVERS, ...MAGMA_FEEDERS])
       for (const [x, z] of along(r.pts)) {
-        for (const s of standing)
-          expect(gap(s, x, z), `${r.id} ${s.tag} ${x},${z}`).toBeGreaterThan(r.w);
-        for (const [dx, , dz] of marsDishSpots())
+        const inIt = standing.find((s) => !(gap(s, x, z) > r.w));
+        expect(inIt?.tag, `${r.id} at ${x},${z}`).toBeUndefined();
+        for (const [dx, , dz] of dishes)
           expect(Math.hypot(dx - x, dz - z)).toBeGreaterThan(r.w + 10);
         expect(Math.abs(rallyFloor(x, z))).toBeLessThan(0.5);
       }
