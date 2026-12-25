@@ -7,6 +7,7 @@ class FakeScene {
   static fail = false;
   pad = { x: 0, y: 0, guard: false, view: 0 };
   pressed: string[] = [];
+  duel: { lock: object | null } = { lock: null };
   again = vi.fn();
   dispose = vi.fn();
   resize = vi.fn();
@@ -120,6 +121,28 @@ describe('the blade fight on screen', () => {
     expect(b.style.left).toBe('84%');
     fireEvent.pointerDown(b);
     expect(s.pressed).toEqual([what]);
+  });
+
+  it('puts the button low in the middle while blades are locked, and any tap pushes', async () => {
+    const s = await mount();
+    s.duel.lock = {};
+    act(() => {
+      s.onStatus(status({ prompt: { kind: 'lock', foe: 1 }, lock: 0.5 }));
+      s.onPrompt({ x: 0.7, y: 0.3 });
+    });
+    const button = screen.getByTestId('prompt');
+    expect(button.style.left).toBe('50%');
+    expect(button.style.bottom).not.toBe('');
+    expect(screen.getByRole('navigation', { name: 'Fight' }).style.opacity).toBe('0.18');
+    fireEvent.pointerDown(screen.getByTestId('blade-canvas'));
+    expect(s.pressed).toEqual(['strike']);
+    // The button itself counts once.
+    fireEvent.pointerDown(button);
+    expect(s.pressed).toEqual(['strike', 'strike']);
+    act(() => s.onStatus(status()));
+    fireEvent.pointerDown(screen.getByTestId('blade-canvas'));
+    expect(s.pressed).toHaveLength(2);
+    expect(screen.getByRole('navigation', { name: 'Fight' }).style.opacity).toBe('1');
   });
 
   it.each([

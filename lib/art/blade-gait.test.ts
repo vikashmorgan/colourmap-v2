@@ -128,6 +128,59 @@ describe('how a fighter walks', () => {
     for (const s of g.feet) expect(Math.abs(s.yaw - 1.6)).toBeLessThan(0.65);
   });
 
+  it.each(['strut', 'prowl'] as const)('has a manner of its own: a %s', (manner) => {
+    const range = (m: typeof manner | null) => {
+      const seen = { up: [9, -9], right: [9, -9], tilt: [9, -9], lift: [9, -9] };
+      const g = new Gait();
+      const pos: Vec2 = [0, 0];
+      let slid = 0;
+      let was: (Vec2 | null)[] = [null, null];
+      for (let t = 0; t < 4; t += DT) {
+        pos[1] += 2 * DT;
+        g.step(at([...pos], [0, 2], { manner: m }), DT);
+        if (t < 1.5) continue;
+        const now = { up: g.ride.up, right: g.ride.right, tilt: g.ride.tilt, lift: g.feet[0].lift };
+        for (const k of ['up', 'right', 'tilt', 'lift'] as const)
+          seen[k] = [Math.min(seen[k][0], now[k]), Math.max(seen[k][1], now[k])];
+        g.feet.forEach((s, i) => {
+          const w = was[i];
+          if (s.down && w) slid = Math.max(slid, Math.hypot(s.at[0] - w[0], s.at[1] - w[1]));
+        });
+        was = g.feet.map((s) => (s.down ? [...s.at] : null));
+      }
+      const far = (k: keyof typeof seen) => seen[k][1] - seen[k][0];
+      return { up: far('up'), right: far('right'), tilt: far('tilt'), lift: far('lift'), slid, g };
+    };
+    const plain = range(null);
+    const own = range(manner);
+    for (const k of ['up', 'right', 'tilt', 'lift'] as const)
+      expect(own[k]).toBeGreaterThan(plain[k] * 1.4 + 0.01);
+    // However it moves, a foot that is down stays put.
+    expect(own.slid).toBeLessThan(1e-9);
+    expect(own.g.ride.rounds).toBeGreaterThan(2);
+    expect(plain.g.ride.funk).toBe(0);
+    // Somebody comes near: it is gone in a moment.
+    for (let i = 0; i < 60; i++) own.g.step(at([0, 8], [0, 2], { manner: null }), DT);
+    expect(own.g.ride.funk).toBeLessThan(0.02);
+  });
+
+  it('sets the feet across each other in a prowl', () => {
+    const apart = (manner: 'strut' | 'prowl') => {
+      const g = new Gait();
+      let sum = 0;
+      const pos: Vec2 = [0, 0];
+      for (let t = 0; t < 4; t += DT) {
+        pos[1] += 2 * DT;
+        g.step(at([...pos], [0, 2], { manner }), DT);
+        // Facing +z, +x is to the left.
+        if (t > 2) sum += g.feet[0].at[0] - g.feet[1].at[0];
+      }
+      return sum;
+    };
+    expect(apart('strut')).toBeGreaterThan(0);
+    expect(apart('prowl')).toBeLessThan(0);
+  });
+
   it('goes farther and quicker with each step the faster it is', () => {
     expect(strideOf(6)).toBeGreaterThan(strideOf(1.5) * 2);
     expect(strideOf(6) / 6).toBeLessThan(strideOf(1.5) / 1.5);
