@@ -7,7 +7,7 @@
 > link it to supabase. make sure each box has time where it was saved
 > registered. a clear register button."
 
-The triple-tap dev overlay (`components/FeedbackOverlay.tsx`) used to
+The dev overlay (`components/FeedbackOverlay.tsx`) used to
 save **one note string** to localStorage. It now captures **multiple
 distinct observations**, each tagged with the area of the app it's
 about, persisted to Supabase, with timestamps and an explicit
@@ -15,7 +15,10 @@ about, persisted to Supabase, with timestamps and an explicit
 
 ## Capture flow
 
-1. Triple-tap anywhere → dev overlay opens (unchanged).
+1. Tap the small dot in the bottom-right corner → dev overlay opens. Quick taps
+   on the page never open it, and the games (`/geometry-field/**`,
+   `/space-play`) have no dot (Vikash, 2026-12-25: "it opens that old notes menu
+   for feedback that I don't need"). Saved observations are untouched.
 2. Pick an **area pill**: Day · Music · Circles · Overview · Profile ·
    Studios · Other. Selection persists between sessions so consecutive
    blocks usually don't need re-tagging.

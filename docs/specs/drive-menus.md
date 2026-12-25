@@ -325,3 +325,12 @@ category in itself." Built in `components/drive/DriveMenu.tsx`; replaces the men
 
   design as before (`drive.design`).
 
+## Zoom on a phone (2026-12-25)
+
+Vikash, stuck in a zoomed page: "I click a few times and then it zooms", "two finger pinch doesn't put
+it back".
+
+- Quick taps never zoom any page of the app. Pinch zoom stays on outside the games.
+- In a game (`/geometry-field/**`, `/space-play`) neither taps nor two fingers zoom the page.
+- A game that opens already zoomed can always be pinched back to normal size, also with the browser's
+  "Desktop site" on.
