@@ -9,7 +9,7 @@ import type { Place } from '@/components/blade/place';
 import { NEAR } from '@/components/space/arena-kit';
 import { aroundArena, BUILD_ARENA } from '@/components/space/duel-arenas';
 import type { Power } from '@/lib/art/blade-duel';
-import { ARENAS, type ArenaId, FORCE, forceTouches } from '@/lib/art/duel-arenas';
+import { ARENAS, type ArenaId, FORCE, forceTouches, VISTAS } from '@/lib/art/duel-arenas';
 
 const DOES: Record<ArenaId, Power['does']> = {
   temple: 'hold',
@@ -45,6 +45,7 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
     far: ARENAS[id].world === 'space' ? 12000 : 9000,
     power: arenaPower(id),
     floor: true,
+    vistas: VISTAS[id],
     background: around.background,
     fog: around.fog,
     step(t, _dt, hits, camera) {
