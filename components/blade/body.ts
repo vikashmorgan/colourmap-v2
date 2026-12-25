@@ -4,7 +4,7 @@
  * You are the main robot he already knows: the neon rim helmet, the two chrome oxygen bottles and
  * the dark suit stay (2026-12-24: from behind they "looked super cool … so simple"). New here are
  * the joints: elbows, knees, hands that hold a hilt and feet that step, so a cut comes up from the
- * floor instead of swinging a stiff arm. The hands are in `hands.ts`.
+ * floor instead of swinging a stiff arm. The hands are in `hands.ts`, the walk in `blade-gait.ts`.
  *
  * Built around the floor between the feet, a body 1.8 m tall, scaled up to stand like the main
  * robot does in the hangar. +z is the way it faces.
@@ -15,12 +15,15 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { rimHelmet } from '@/components/mothership/rim-helmet';
 import type { Fighter } from '@/lib/art/blade-duel';
 import { Flow } from '@/lib/art/blade-flow';
+import { Gait, type Going, type Ride } from '@/lib/art/blade-gait';
 import {
   BACKWARD,
   EASY,
   type Foot,
   flowPose,
   guardPose,
+  LAND,
+  LAUNCH,
   LOCKED,
   MOVES,
   type MoveId,
@@ -31,8 +34,10 @@ import {
   pushPose,
   REEL,
   RISE,
+  RUN,
   readyPose,
   reboundPose,
+  SPREAD,
   settled,
   TUCKED,
   type V3,
@@ -48,6 +53,7 @@ import {
   turnHand,
   wristOf,
 } from './hands';
+import { Marks } from './marks';
 
 export type Skin = 'you' | 'guard' | 'rival';
 
@@ -57,7 +63,15 @@ export const BLADE: Record<Skin, number> = { you: 1.12, guard: 0.98, rival: 1.14
 /** Farther than this from everybody, a fighter lets the blade swing round; nearer, it waits (m). */
 const ROOM = { swing: 3.9, wait: 3.2 };
 
+/** Faster than this, with nobody this near, it runs with the blade trailing (m/s, m). */
+const DASHING = { speed: 3.4, room: 4.6 };
+/** After a double flip it stays down on one knee this long (s), unless it has something to do. */
+const KNEEL = 0.46;
+
 const HIP = 0.95;
+/** Where the spine bends, over the hips; and from the ankle to the ball of the foot. */
+const WAIST = 0.14;
+const BALL = 0.12;
 const ARM = [0.33, 0.32];
 const LEG = [0.46, 0.46];
 const SOLE = 0.07;
@@ -133,26 +147,39 @@ function skinMats(skin: Skin, env: THREE.Texture | null) {
 
 type Mats = ReturnType<typeof skinMats>;
 
-/** A torso turned on a lathe: hips in, chest out, flattened front to back. */
-function torso(m: Mats, waist: number, chest: number): THREE.Mesh {
-  const at = [
-    [0.02, -0.1],
-    [waist * 1.05, -0.08],
-    [waist * 1.08, 0.02],
-    [waist, 0.12],
-    [waist * 1.12, 0.24],
-    [chest, 0.38],
-    [chest * 1.02, 0.46],
-    [chest * 0.8, 0.54],
-    [0.09, 0.59],
-    [0.07, 0.62],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const mesh = new THREE.Mesh(
-    new THREE.LatheGeometry(new THREE.SplineCurve(at).getPoints(36), 32),
-    m.suit,
-  );
+/** A part of a torso turned on a lathe, flattened front to back. */
+function turned(m: Mats, at: [number, number][]): THREE.Mesh {
+  const line = new THREE.SplineCurve(at.map(([x, y]) => new THREE.Vector2(x, y)));
+  const mesh = new THREE.Mesh(new THREE.LatheGeometry(line.getPoints(30), 32), m.suit);
   mesh.scale.z = 0.74;
   return mesh;
+}
+
+/** Two parts that turn on each other at the waist: the hips, and the chest over them. */
+function torso(m: Mats, chest: THREE.Group, hips: THREE.Group, waist: number, broad: number) {
+  chest.add(
+    turned(m, [
+      [0.02, WAIST - waist * 0.9],
+      [waist * 0.7, WAIST - waist * 0.62],
+      [waist * 0.98, WAIST],
+      [waist * 1.12, 0.24],
+      [broad, 0.38],
+      [broad * 1.02, 0.46],
+      [broad * 0.8, 0.54],
+      [0.09, 0.59],
+      [0.07, 0.62],
+    ]),
+  );
+  hips.add(
+    turned(m, [
+      [0.02, -0.12],
+      [waist * 0.82, -0.09],
+      [waist * 1.1, 0],
+      [waist * 1.02, WAIST * 0.72],
+      [waist * 0.8, WAIST],
+      [0.02, WAIST + 0.02],
+    ]),
+  );
 }
 
 interface Dress {
@@ -162,8 +189,8 @@ interface Dress {
   sides: number;
 }
 
-function dressYou(m: Mats, chest: THREE.Group): Dress {
-  chest.add(torso(m, 0.17, 0.25));
+function dressYou(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
+  torso(m, chest, hips, 0.17, 0.25);
   for (const s of [-1, 1]) {
     const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.32, 8, 24), m.plate);
     tank.position.set(s * 0.12, 0.34, -0.25);
@@ -184,7 +211,8 @@ function dressYou(m: Mats, chest: THREE.Group): Dress {
   waist.rotation.x = Math.PI / 2;
   waist.scale.y = 0.78;
   waist.position.y = 0.03;
-  chest.add(plate, lamp, waist);
+  hips.add(waist);
+  chest.add(plate, lamp);
   const head = new THREE.Group();
   const helmet = rimHelmet({ chrome: m.plate, dark: m.dark, glass: m.glass, glow: m.glow });
   helmet.scale.setScalar(0.94);
@@ -196,8 +224,8 @@ function dressYou(m: Mats, chest: THREE.Group): Dress {
   return { head, k: 1, sides: 20 };
 }
 
-function dressGuard(m: Mats, chest: THREE.Group): Dress {
-  chest.add(torso(m, 0.12, 0.24));
+function dressGuard(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
+  torso(m, chest, hips, 0.12, 0.24);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 32), m.plate);
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 0.55;
@@ -223,8 +251,8 @@ function dressGuard(m: Mats, chest: THREE.Group): Dress {
 }
 
 /** Eclipse: black on black, thin and tall, a dark disc for a head with a ring of red light round it. */
-function dressRival(m: Mats, chest: THREE.Group): Dress {
-  chest.add(torso(m, 0.115, 0.225));
+function dressRival(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
+  torso(m, chest, hips, 0.115, 0.225);
   for (const s of [-1, 1]) {
     const blade = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 4), m.plate);
     blade.position.set(s * 0.29, 0.54, -0.02);
@@ -376,13 +404,6 @@ class Cape {
 
 /* ── The whole body ────────────────────────────────────────── */
 
-interface Step {
-  at: THREE.Vector2;
-  from: THREE.Vector2;
-  u: number;
-  time: number;
-}
-
 /** Where a blade is now, in the arena's metres. */
 export interface Edge {
   base: THREE.Vector3;
@@ -398,6 +419,12 @@ interface Middle {
   /** Turning the blade through its easy eights, since when. */
   swing: number | null;
   clock: number;
+  /** How fast it goes the way it faces (m/s). */
+  ahead: number;
+  /** Down from a double flip, and nothing asked of it yet. */
+  knee: boolean;
+  /** Running with the blade trailing. */
+  running: boolean;
 }
 
 /** The movement a fighter is in, by name, and where its body is `ahead` seconds from now. */
@@ -425,11 +452,14 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
     case 'lock':
       return ['lock', () => LOCKED];
     case 'air':
-      if (f.turns === 0) return ['rise', () => RISE];
+      if (f.turns === 0) return f.t < 0.16 ? ['launch', () => LAUNCH] : ['rise', () => RISE];
+      if (Math.abs(f.spinTo - f.spin) < 1.1) return ['spread', () => SPREAD];
       return f.spinTo < 0 ? ['backward', () => BACKWARD] : ['tucked', () => TUCKED];
     default: {
       const { tail, since, swing, clock } = m;
       if (tail) return [`${tail} ${f.from}`, (a) => movePose(tail, since + a)];
+      if (m.knee) return ['land', () => LAND];
+      if (m.running) return ['run', () => RUN];
       if (!near) return ['easy', () => EASY];
       if (swing !== null) return ['swing', (a) => flowPose(swing + a)];
       return ['ready', (a) => readyPose(clock + a)];
@@ -438,12 +468,13 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
 }
 
 /** How fast the last movement dies away inside the next: at once in a cut, softly at rest. */
-function haste(f: Fighter): number {
+function haste(f: Fighter, m: Middle): number {
+  if (m.knee) return 22;
   if (f.act === 'strike') return f.stopped ? 30 : 24;
   if (f.act === 'push') return 30;
   if (f.act === 'guard') return 26;
   if (f.act === 'reel' || f.act === 'air') return 17;
-  return f.act === 'open' || f.act === 'down' ? 9 : 9;
+  return 9;
 }
 
 export class DuelBody {
@@ -462,6 +493,7 @@ export class DuelBody {
   private spinner = new THREE.Group();
   private inner = new THREE.Group();
   private chest = new THREE.Group();
+  private hips = new THREE.Group();
   private head: THREE.Group;
   private hilt: THREE.Group;
   private hands: Hand[];
@@ -469,15 +501,31 @@ export class DuelBody {
   private legs: ReturnType<typeof limb>[];
   private cape: Cape | null = null;
   private mats: Mats;
+  private marks: Marks;
   private flow = new Flow(EASY);
-  private middle: Middle = { tail: null, since: 0, swing: null, clock: 0 };
+  private middle: Middle = {
+    tail: null,
+    since: 0,
+    swing: null,
+    clock: 0,
+    ahead: 0,
+    knee: false,
+    running: false,
+  };
   /** How far the lower hand has let go of the hilt (0..1), and where to. */
   private loosed = 0;
   private spare: V3 = [-0.34, -0.12, 0.08];
+  /** That hand held open. */
+  private flat = false;
   /** Drawn this way so two blades really touch, and where that is headed (the body's own metres). */
   private nudge = v();
   private nudgeTo = v();
-  private feet: Step[];
+  private gait = new Gait();
+  /** Where the hips are over the feet (right, ahead), going to where the weight is. */
+  private weight = new THREE.Vector2();
+  /** The highest it got since it left the floor, and how many times it went over. */
+  private flown = { top: 0, turns: 0 };
+  private dip = 0;
   private aloft = 0;
   private t = 0;
   private placed = false;
@@ -494,11 +542,17 @@ export class DuelBody {
     this.inner.position.y = -PIVOT;
     this.group.add(this.spinner);
     this.spinner.add(this.inner);
-    this.inner.add(this.chest);
-    const dress = { you: dressYou, guard: dressGuard, rival: dressRival }[skin](m, this.chest);
+    this.inner.add(this.chest, this.hips);
+    const dress = { you: dressYou, guard: dressGuard, rival: dressRival }[skin](
+      m,
+      this.chest,
+      this.hips,
+    );
     this.head = dress.head;
     this.head.position.y = 0.58;
     this.chest.add(this.head);
+    // Blows mark the chest, the hips and the head.
+    this.marks = new Marks(this.chest, [this.chest, this.hips]);
     this.arms = [0, 1].map(() => limb(m, false, dress.k, dress.sides));
     this.legs = [0, 1].map(() => limb(m, true, dress.k, dress.sides));
     for (const s of [-1, 1]) {
@@ -519,12 +573,6 @@ export class DuelBody {
       this.cape = new Cape(this.size);
       this.loose.add(this.cape.mesh);
     }
-    this.feet = [0, 1].map(() => ({
-      at: new THREE.Vector2(),
-      from: new THREE.Vector2(),
-      u: 1,
-      time: 0.15,
-    }));
   }
 
   /** Where a part of the body is in the arena's metres, wherever in the world the arena stands. */
@@ -569,6 +617,17 @@ export class DuelBody {
   private go(f: Fighter, dt: number, gap: number) {
     const m = this.middle;
     m.clock += dt;
+    m.ahead = f.vel[0] * Math.sin(f.yaw) + f.vel[1] * Math.cos(f.yaw);
+    const room = DASHING.room - (m.running ? 0.8 : 0);
+    m.running = m.ahead > DASHING.speed * (m.running ? 0.8 : 1) && gap > room;
+    if (f.act === 'air') {
+      this.flown.top = Math.max(f.t < 0.05 ? 0 : this.flown.top, f.y);
+      this.flown.turns = f.turns;
+    } else if (f.act !== 'free') this.flown.turns = 0;
+    // On one knee after a double flip, unless it already walks off.
+    const walks = Math.hypot(f.vel[0], f.vel[1]) > 2.4 && f.landed > 0.12;
+    if (f.landed > KNEEL || walks) this.flown.turns = f.act === 'air' ? f.turns : 0;
+    m.knee = f.act === 'free' && this.flown.turns >= 2;
     if (f.act === 'strike') {
       m.tail = f.stopped ? null : f.move;
       m.since = f.t - MOVES[f.move].hit;
@@ -589,37 +648,89 @@ export class DuelBody {
     this.go(f, dt, gap);
     const [key, at] = movement(f, gap < 90, this.middle);
     const dead = f.act === 'strike' && f.stopped;
-    const p = this.flow.step(at, key, dt, haste(f), dead);
+    const p = this.flow.step(at, key, dt, haste(f, this.middle), dead);
     this.loosed += ((p.palm ? 1 : 0) - this.loosed) * (1 - Math.exp(-(p.palm ? 22 : 15) * dt));
     if (p.palm) this.spare = p.palm;
+    this.flat = f.act === 'push' || f.act === 'open' || this.middle.knee;
     this.nudge.lerp(this.nudgeTo, 1 - Math.exp(-34 * dt));
     const breath = Math.sin(this.t * 2.1) * 0.008;
     this.group.position.set(f.pos[0], f.y, f.pos[1]);
     this.group.rotation.y = f.yaw;
     this.spinner.rotation.x = f.spin;
     this.inner.rotation.y = -p.turn;
-    // Landing goes down into the knees and comes up again.
-    const sink = 0.3 * Math.exp(-f.landed * 7) * Math.min(1, f.landed * 40);
     const up = f.y > 0.12 || f.act === 'air';
     this.aloft += ((up ? 1 : 0) - this.aloft) * (1 - Math.exp(-(up ? 22 : 40) * dt));
-    const hipY = HIP - (p.drop * 0.62 + sink) * (1 - this.aloft) - 0.015 + breath;
-    const hips = v(0, hipY, -0.1 * p.lean);
-    this.chest.position.copy(hips);
-    this.chest.rotation.set(p.lean, -p.twist, -p.side, 'YXZ');
-    this.head.rotation.set(-p.lean * 0.75, p.twist * 0.85, 0);
+    const ride = this.walk(f, p, dt);
+    // Landing goes down into the knees and comes up again, deeper from higher up.
+    const deep = Math.min(0.44, 0.2 + this.flown.top * 0.045);
+    const sink = deep * Math.exp(-f.landed * 7) * Math.min(1, f.landed * 40);
+    const floor = 1 - this.aloft;
+    // The hips begin a turn and the shoulders follow: a cut comes up from the floor.
+    const lead = f.act === 'strike' ? (at(0.05).twist - at(0).twist) * 0.6 : 0;
+    const curl = p.tuck * this.aloft;
+    const hips = v(
+      -(this.weight.x + ride.right) * floor,
+      HIP - (p.drop * 0.62 + sink - ride.up) * floor - 0.015 + breath,
+      -0.1 * p.lean + this.weight.y * floor,
+    );
+    hips.y = Math.min(hips.y, this.reach(f, p, hips));
+    this.hips.position.copy(hips);
+    this.hips.rotation.set(
+      p.lean * 0.4 + ride.lean * 0.7 - curl * 0.55,
+      -(p.twist * 0.4 + lead + ride.hips * floor),
+      -(p.side * 0.5 + ride.roll * floor + ride.tip * 0.6),
+      'YXZ',
+    );
+    const bow = p.lean + ride.lean + curl * 0.35;
+    const twist = p.twist + ride.chest * floor;
+    const tip = p.side + ride.tip;
+    this.chest.rotation.set(bow, -twist, -tip, 'YXZ');
+    // The chest turns on the waist, wherever the hips have taken it.
+    const waist = v(0, WAIST, 0);
+    this.chest.position
+      .copy(waist)
+      .applyEuler(this.hips.rotation)
+      .add(hips)
+      .sub(waist.applyEuler(this.chest.rotation));
+    // The eyes stay on whoever it faces.
+    this.head.rotation.set(-bow * 0.78 + curl * 0.9, twist * 0.9, tip * 0.7);
     this.chest.updateMatrix();
-    this.placeArms(p, hips, breath);
-    this.placeLegs(f, p, hips, dt);
+    this.hips.updateMatrix();
+    this.placeArms(p, hips, breath, ride);
+    this.placeLegs(p, hips);
     this.group.updateMatrixWorld(true);
     this.lit = this.lit.map((l, i) => l + (this.want[i] - l) * (1 - Math.exp(-11 * dt)));
     this.placeEdges();
+    // Your own go out again as you mend.
+    this.marks.step(dt, this.skin === 'you' ? 0 : undefined);
     this.drape(dt);
     this.placed = true;
   }
 
-  private placeArms(p: Pose, hips: THREE.Vector3, breath: number) {
-    const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize();
-    const at = v(-p.hilt[0], hips.y + p.hilt[1] + breath, hips.z + p.hilt[2]).add(this.nudge);
+  /** A blow leaves its line on the body: across `up`, on the side `out` it came from. */
+  mark(up: THREE.Vector3, out: THREE.Vector3, colour: THREE.Color, high: number, heavy: boolean) {
+    this.marks.add(v(0, 0.36 + high * 0.13, 0), up, out, heavy ? 0.42 : 0.33, colour);
+  }
+
+  /** How bright its marks are. */
+  get marked(): number[] {
+    return this.marks.heat;
+  }
+
+  /** Whole again, for the next one who comes in this body. */
+  fresh() {
+    this.marks.clear();
+  }
+
+  private placeArms(p: Pose, hips: THREE.Vector3, breath: number, ride: Ride) {
+    // What the walk does to the shoulders, the hands go along with.
+    const sway = new THREE.Euler(ride.lean, -ride.chest * 0.5, -ride.tip, 'YXZ');
+    const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize().applyEuler(sway);
+    const at = v(-p.hilt[0], p.hilt[1] + breath, p.hilt[2])
+      .applyEuler(sway)
+      .add(hips);
+    at.z -= ride.arm * 0.07 * this.loosed;
+    at.add(this.nudge);
     const shoulders = [1, -1].map((s) => v(s * 0.255, 0.48, 0).applyMatrix4(this.chest.matrix));
     // Where both arms cannot reach, the hilt comes to the hands: neither ever lets go by itself.
     const holds = 1 - Math.min(1, this.loosed * 1.6);
@@ -628,18 +739,26 @@ export class DuelBody {
     const e = this.loosed * this.loosed * (3 - 2 * this.loosed);
     if (e > 0.002) {
       const s = this.spare;
-      lower.lerp(v(-s[0], hips.y + s[1] + breath, hips.z + s[2]), e);
+      const pump = ride.arm * (0.1 + 0.24 * ride.run);
+      const free = v(-s[0], s[1] + breath + ride.run * 0.1 + Math.max(0, pump) * 0.5, s[2] + pump);
+      lower.lerp(free.applyEuler(sway).add(hips), e);
     }
-    this.hands[0].fist.visible = e < 0.5;
-    this.hands[0].open.visible = e >= 0.5;
+    const flat = e >= 0.5 && this.flat;
+    this.hands[0].fist.visible = !flat;
+    this.hands[0].open.visible = flat;
     this.arms.forEach(({ parts }, i) => {
       const s = i === 0 ? 1 : -1;
       const shoulder = shoulders[i];
       const palm = i === 0 ? lower : at;
       const free = i === 0 && e >= 0.5;
       // An open hand is held up, its palm to the front.
-      const along = free ? v(s * 0.12, 1, 0.1).normalize() : dir;
-      const wrist = free ? v(0, -0.055, -0.02).add(palm) : wristOf(palm, along, shoulder);
+      // One that swings by the side is a loose fist, its thumb to the front.
+      const along = !free
+        ? dir
+        : flat
+          ? v(s * 0.12, 1, 0.1).normalize()
+          : v(0, 0.45, 1).normalize();
+      const wrist = free && flat ? v(0, -0.055, -0.02).add(palm) : wristOf(palm, along, shoulder);
       // Elbows hang out and down, and lift as the hands go up.
       const high = Math.max(0, wrist.y - shoulder.y);
       const pole = v(s * (0.7 + high), -1 + high * 1.2, -0.35);
@@ -651,7 +770,7 @@ export class DuelBody {
       parts[3].position.copy(reached);
       parts[3].quaternion.setFromUnitVectors(UP, reached.clone().sub(elbow).normalize());
       palm.add(reached).sub(wrist);
-      turnHand(this.hands[i].group, palm, along, free ? v(0, 0, -1).add(palm) : reached);
+      turnHand(this.hands[i].group, palm, along, free && flat ? v(0, 0, -1).add(palm) : reached);
     });
     this.hilt.position.copy(at);
     this.hilt.quaternion.setFromUnitVectors(UP, dir);
@@ -670,63 +789,99 @@ export class DuelBody {
     );
   }
 
-  private placeLegs(f: Fighter, p: Pose, hips: THREE.Vector3, dt: number) {
-    const speed = Math.hypot(f.vel[0], f.vel[1]) + Math.hypot(f.shove[0], f.shove[1]);
+  /** Takes the feet on, and the weight over them. */
+  private walk(f: Fighter, p: Pose, dt: number): Ride {
     const face = f.yaw - p.turn;
-    const sin = Math.sin(face);
-    const cos = Math.cos(face);
+    const [sin, cos] = [Math.sin(face), Math.cos(face)];
     const k = this.size;
-    const onFloor = (foot: Foot) => {
-      // Ahead of the body by where it will be when the foot comes down.
-      const lead = f.act === 'strike' ? 0 : 0.11;
-      return new THREE.Vector2(
-        f.pos[0] + (-cos * foot[0] + sin * foot[1]) * k + (f.vel[0] + f.shove[0]) * lead,
-        f.pos[1] + (sin * foot[0] + cos * foot[1]) * k + (f.vel[1] + f.shove[1]) * lead,
-      );
+    const spot = (foot: Foot): [number, number] => [
+      f.pos[0] + (-cos * foot[0] + sin * foot[1]) * k,
+      f.pos[1] + (sin * foot[0] + cos * foot[1]) * k,
+    ];
+    const going: Going = {
+      pos: f.pos,
+      vel: [f.vel[0] + f.shove[0], f.vel[1] + f.shove[1]],
+      face,
+      size: k,
+      stand: [spot(p.left), spot(p.right)],
+      free: f.act === 'free' || f.act === 'guard' || f.act === 'reel',
     };
-    const wants = [onFloor(p.left), onFloor(p.right)];
-    const off = this.feet.map((s, i) => s.at.distanceTo(wants[i]));
-    this.feet.forEach((s, i) => {
-      if (!this.placed || this.aloft > 0.5 || off[i] > 3.5) {
-        s.at.copy(wants[i]);
-        s.u = 1;
-        return;
-      }
-      const other = this.feet[1 - i];
-      const late = off[i] > 0.75;
-      if (s.u >= 1 && off[i] > 0.2 && (other.u >= 0.55 || late) && (off[i] >= off[1 - i] || late)) {
-        s.from.copy(s.at);
-        s.u = 0;
-        s.time = f.act === 'strike' ? 0.11 : Math.max(0.1, 0.21 - speed * 0.016);
-      }
-      if (s.u < 1) {
-        s.u = Math.min(1, s.u + dt / s.time);
-        const e = s.u * s.u * (3 - 2 * s.u);
-        s.at.lerpVectors(s.from, wants[i], e);
-      }
+    const lost = Math.hypot(this.gait.feet[0].at[0] - f.pos[0], this.gait.feet[0].at[1] - f.pos[1]);
+    if (!this.placed || this.aloft > 0.5 || lost > 4) this.gait.set(going);
+    const ride = this.gait.step(going, dt);
+    // Standing, the weight is between the feet, and goes ahead with a lean.
+    const [a, b] = [0, 1].map((i) => this.foot(f, p, i).at);
+    const still = 1 - ride.on;
+    const over = new THREE.Vector2(
+      (-(a.x + b.x) / 2) * 0.8 * still,
+      (((a.z + b.z) / 2) * 0.7 + p.lean * 0.3) * still,
+    ).clampLength(0, 0.26);
+    this.weight.lerp(over, 1 - Math.exp(-13 * dt));
+    return ride;
+  }
+
+  /** A foot on the floor in the body's own metres: its ankle, the way it points, its pitch. */
+  private foot(f: Fighter, p: Pose, i: number) {
+    const s = this.gait.feet[i];
+    const face = f.yaw - p.turn;
+    const [sin, cos] = [Math.sin(face), Math.cos(face)];
+    const dx = (s.at[0] - f.pos[0]) / this.size;
+    const dz = (s.at[1] - f.pos[1]) / this.size;
+    const yaw = s.yaw - face;
+    // It rolls over the ball of the foot, and lands on the heel.
+    const pivot = s.pitch > 0 ? BALL : -0.04;
+    const back = pivot * (1 - Math.cos(s.pitch));
+    const at = v(
+      cos * dx - sin * dz + Math.sin(yaw) * back,
+      SOLE + s.lift / this.size + Math.sin(s.pitch) * pivot,
+      sin * dx + cos * dz + Math.cos(yaw) * back,
+    );
+    return { at, yaw, pitch: s.pitch, down: s.down };
+  }
+
+  /** How high the hips may be and both legs still reach the floor. */
+  private reach(f: Fighter, p: Pose, hips: THREE.Vector3): number {
+    this.stands = [0, 1].map((i) => this.foot(f, p, i));
+    if (this.aloft > 0.4) return hips.y;
+    let most = hips.y;
+    this.stands.forEach(({ at, down }, i) => {
+      if (!down) return;
+      const flat = Math.hypot(at.x - hips.x - (i === 0 ? 0.1 : -0.1), at.z - hips.z);
+      const long = (LEG[0] + LEG[1]) * 0.985;
+      most = Math.min(most, at.y + 0.04 + Math.sqrt(Math.max(0.3, long * long - flat * flat)));
     });
+    // It gives in smoothly: the hips never jump.
+    const want = hips.y - Math.max(hips.y - 0.3, most);
+    this.dip += (want - this.dip) * 0.4;
+    return hips.y - this.dip;
+  }
+  private stands = [0, 1].map(() => ({ at: v(0, SOLE, 0), yaw: 0, pitch: 0, down: true }));
+
+  private placeLegs(p: Pose, hips: THREE.Vector3) {
     this.legs.forEach(({ parts }, i) => {
       const s = i === 0 ? 1 : -1;
-      // The hips turn a little under the shoulders.
-      const swivel = -p.twist * 0.35;
-      const hip = v(s * 0.1 * Math.cos(swivel), hips.y - 0.04, hips.z - s * 0.1 * Math.sin(swivel));
-      const st = this.feet[i];
-      const dx = (st.at.x - f.pos[0]) / k;
-      const dz = (st.at.y - f.pos[1]) / k;
-      const swing = st.u < 1 ? Math.sin(st.u * Math.PI) : 0;
-      const lift = swing * (0.1 + Math.min(0.12, speed * 0.018));
-      const ground = v(cos * dx - sin * dz, SOLE + lift, sin * dx + cos * dz);
-      // Off the floor: one knee higher than the other, folding as it turns over.
-      const loose = i === 0 ? v(0.12, -0.66, 0.2) : v(-0.12, -0.8, -0.26);
-      const fold = i === 0 ? v(0.12, -0.36, 0.2) : v(-0.12, -0.42, 0.12);
-      const air = loose.lerp(fold, p.tuck).add(hips);
-      const foot = ground.lerp(air, this.aloft);
-      const knee = bend(hip, foot, LEG[0], LEG[1], v(s * 0.16, 0.12, 1));
+      const hip = v(s * 0.1, -0.04, 0).applyMatrix4(this.hips.matrix);
+      const st = this.stands[i];
+      // Off the floor: long at first, then one knee higher than the other, folding as it turns over.
+      const long = i === 0 ? v(0.1, -0.95, 0.08) : v(-0.1, -0.93, -0.18);
+      const loose = i === 0 ? v(0.12, -0.6, 0.24) : v(-0.12, -0.78, -0.28);
+      const fold = i === 0 ? v(0.13, -0.3, 0.06) : v(-0.13, -0.33, 0.03);
+      const half = Math.min(1, p.tuck / 0.55);
+      const air = long.lerp(loose, half).lerp(fold, Math.max(0, (p.tuck - 0.55) / 0.45));
+      const foot = st.at.clone().lerp(air.add(hips), this.aloft);
+      const yaw = st.yaw * (1 - this.aloft);
+      const knee = bend(
+        hip,
+        foot,
+        LEG[0],
+        LEG[1],
+        v(s * 0.12 + Math.sin(yaw), 0.12, Math.cos(yaw)),
+      );
       lay(parts[0], hip, knee);
       parts[1].position.copy(knee);
       lay(parts[2], foot, knee);
       parts[3].position.copy(foot);
-      parts[3].rotation.set(swing * 0.5 + this.aloft * 0.85, s * 0.16, 0);
+      parts[3].rotation.set(st.pitch * (1 - this.aloft) + this.aloft * 0.95, yaw, 0, 'YXZ');
     });
   }
 
@@ -760,9 +915,11 @@ export class DuelBody {
       m.emissive.set('#ff7a30');
       m.emissiveIntensity = k * 0.55;
     }
+    this.marks.follow();
   }
 
   dispose() {
+    this.marks.dispose();
     for (const g of [this.group, this.loose])
       g.traverse((o) => {
         if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {

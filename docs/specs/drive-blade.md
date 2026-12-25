@@ -2,8 +2,8 @@
 
 Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/blade-moves.ts`.
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
-`components/blade/{scene,body,hands,light,slice,place,arena-place}.ts`. Movement between moves:
-`lib/art/blade-flow.ts`. Places: `lib/art/blade-places.ts`.
+`components/blade/{scene,body,hands,marks,light,slice,place,arena-place}.ts`. Movement between moves:
+`lib/art/blade-flow.ts`. Walking: `lib/art/blade-gait.ts`. Places: `lib/art/blade-places.ts`.
 Panel: `components/BladeDuel.tsx`.
 
 ## Why
@@ -24,6 +24,9 @@ fights need to be improved a lot … how the blocks and attacks work. How like t
 with like cool transitions where he's like swinging his sword like left and right in between … That
 proper lightsaber continuous movement kind of feeling."
 
+Asked 2026-12-25, later: "Improve light saber fights further and body poses and walking and double flips
+higher"; "Hits leave mark of light on opponent."
+
 ## The fight
 
 You are the main character, unchanged: the rim helmet, the two oxygen bottles, the chrome. You
@@ -33,8 +36,10 @@ and red, taller than you, a cape, and a hilt that lights a second blade at two t
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
 the same round.
 
-- **Strike.** Four cuts in a chain, the fourth a full turn. With the stick forward and a gap, a dash.
-- **Jump.** Once: high. Again in the air: a front flip. A third time: a double. Pulling back, the first
+- **Strike.** Four cuts in a chain, the fourth a full turn. Two chains take turns: down, down, level,
+  round; and down, back up the same line, down, round. With the stick forward and a gap, a dash.
+- **Jump.** Once: high. Again in the air: a front flip (4.6 m up). A third time: a double (7.6 m up,
+  however quickly you pressed). The turn takes the whole flight and opens out before the floor. Pulling back, the first
   press is a back flip. A cut out of each is its own move: drop cut, wheel cut (goes through a guard),
   comet (lands with a ring that throws everyone near), and out of a back flip, a shot back in.
 - **Guard.** Hold it. Raised at the last moment it turns the blow back and opens them.
@@ -85,6 +90,25 @@ and cool. Guards and Eclipse are cut in two as well. No blood.
   way. A test measures it: under 2 cm in every move, for both kinds of body.
 - The light starts at the hilt's mouth, right above the upper fist.
 
+## The body
+
+- **Walking.** A foot that is down stays exactly where it is on the floor until it lifts. A walk always
+  has one foot down, a run has neither for a moment. The heel rolls up behind, the hips turn with the leg
+  in front and the shoulders against them, and all of it leans into the way it goes. Sideways, the hips
+  turn part of the way and the chest stays on the foe.
+- **Running** with nobody near, the blade trails low behind in one hand and the other arm swings.
+- **The spine bends** at the waist: hips and chest are two parts. The hips begin every cut and the
+  shoulders follow; the weight goes over the front foot.
+- **Flips.** Long as it leaves the floor, folded tight while it turns, opened out to land. Out of a double
+  flip you come down on one knee, a hand on the floor, the blade swept out behind, unless you cut or walk
+  on.
+
+## Marks of light
+
+Every hit leaves a line in the metal of whoever was hit, along the way the blade ran: white hot, then the
+striker's colour, then an amber ember that stays as long as they stand (up to six). On crabs, guards and
+Eclipse alike. Yours, red, go out again after a few seconds.
+
 ## One movement
 
 - **The chain is one line.** A figure of eight: down across from the right, back up from the left,
@@ -121,7 +145,8 @@ by stepping the chain at 240 steps a second. "Still" is the share of the chain t
 | 3. A quarter faster | 0.20 s | 1% | 298 m/s | 12.9% | 21 s | The blade jumps, blows blur |
 | 4. Nearly twice the hold on a blow | 0.29 s | 2% | 88 m/s | 14.9% | 25 s | Stutters |
 | 5. Kept until Dec 25 | 0.29 s | 2% | 88 m/s | 11.3% | 25 s | One line of movement, a little hurried |
-| 6. Now: longer swings, no stops | 0.37 s | 2% | 90 m/s | 10.0% | 25 s | You see the whole swing, and it runs on |
+| 6. Longer swings, no stops | 0.37 s | 2% | 90 m/s | 10.0% | 25 s | You see the whole swing, and it runs on |
+| 7. Now: two chains in turn, high flips | 0.37 s | 2% | 90 m/s | 10.1% | 26 s | The same pace, less the same every time |
 
 A press up to 0.3 s early still counts; in every pass about 95% of presses were answered. Your hand on
 it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.

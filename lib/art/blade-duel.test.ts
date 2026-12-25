@@ -5,6 +5,7 @@ import {
   chooseMove,
   type Duel,
   type DuelEvent,
+  FLIP_TOP,
   type FoeKind,
   HANG,
   newDuel,
@@ -22,7 +23,7 @@ import {
   WEIGHTLESS,
   wrap,
 } from './blade-duel';
-import { MOVES, type MoveId } from './blade-moves';
+import { CHAIN, CHAIN_UP, MOVES, type MoveId } from './blade-moves';
 
 const DT = 1 / 60;
 const pad = (o: Partial<Pad> = {}): Pad => ({ ...REST, view: Math.PI, ...o });
@@ -99,6 +100,29 @@ describe('jumping', () => {
     expect(d.you.spin).toBe(0);
   });
 
+  it.each([
+    0.05, 0.2, 0.4,
+  ])('goes high in a double flip, however quickly it is pressed: %s s', (wait) => {
+    const { d } = facing('guard', 9);
+    let top = 0;
+    for (let i = 0; i < 3; i++) {
+      press(d, 'jump');
+      for (let t = 0; t < wait; t += DT) {
+        stepDuel(d, pad(), DT);
+        top = Math.max(top, d.you.y);
+      }
+    }
+    // One flip alone would not get there.
+    expect(top).toBeLessThan(FLIP_TOP[1]);
+    for (let i = 0; i < 90; i++) {
+      stepDuel(d, pad(), DT);
+      top = Math.max(top, d.you.y);
+    }
+    expect(top).toBeGreaterThan(FLIP_TOP[1] - 0.4);
+    expect(top).toBeLessThan(FLIP_TOP[1] + 0.8);
+    expect(FLIP_TOP[1]).toBeGreaterThan(FLIP_TOP[0] + 2);
+  });
+
   it('comes all the way round before the feet are down', () => {
     const { d } = facing('guard', 9);
     tap(d, 'jump', 0.25);
@@ -166,6 +190,23 @@ describe('cutting', () => {
       for (const e of d.events) if (e.type === 'swing' && e.id === 0) moves.push(e.move);
     }
     expect(moves.slice(0, 4)).toEqual(['cut1', 'cut2', 'cut3', 'whirl']);
+  });
+
+  it('goes the other way about it the next time round', () => {
+    const { d, f } = facing('guard');
+    const moves: MoveId[] = [];
+    for (let i = 0; i < 260 && moves.length < 8; i++) {
+      Object.assign(f, {
+        life: 999,
+        act: 'free',
+        wait: 9,
+        pos: [d.you.pos[0], d.you.pos[1] - 1.9],
+      });
+      if (!d.press) press(d, 'strike');
+      stepDuel(d, pad(), DT);
+      for (const e of d.events) if (e.type === 'swing' && e.id === 0) moves.push(e.move);
+    }
+    expect(moves).toEqual([...CHAIN, ...CHAIN_UP]);
   });
 
   it('keeps a press made a moment too early', () => {

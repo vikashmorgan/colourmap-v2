@@ -13,7 +13,7 @@
  * push with a full charge also calls the place you fight in (a `Power`).
  */
 
-import { CHAIN, fromAir, MOVES, type MoveId, PUSH } from './blade-moves';
+import { CHAIN, chainOf, fromAir, MOVES, type MoveId, PUSH } from './blade-moves';
 
 export type Vec2 = [number, number];
 export type FoeKind = 'scuttler' | 'brute' | 'guard' | 'rival';
@@ -69,12 +69,15 @@ export const STAGES: { name: string; foes: FoeKind[] }[] = [
 
 /** The floor you fight on, inside the broken ring (m). */
 export const RING = 13;
-/** A jump: up, and the pull back down. The first goes high; each flip lifts you again. */
+/** A jump: up, and the pull back down. A back flip goes straight into its turn. */
 export const JUMP = 10.8;
-export const FLIP_LIFT = [8.9, 7.6];
+export const BACK_JUMP = 10.4;
 export const GRAVITY = 25;
-/** A flip's fastest turn (rad/s): it gathers, whips over, and opens out to land. */
-export const FLIP_SPIN = 13.5;
+/** How high the first flip takes you, and the second, wherever you were when you pressed (m). */
+export const FLIP_TOP = [4.6, 7.6];
+/** A flip's slowest and fastest turn (rad/s), and how long before the floor it is over (s). */
+export const FLIP_SPIN = [7, 14];
+const FLIP_OPEN = 0.3;
 /** A press this early still counts once you are free (s). */
 export const BUFFER = 0.3;
 /** Guard raised this late turns a blow back (s). */
@@ -126,6 +129,8 @@ export interface Fighter {
   against: MoveId | null;
   /** Where in the ground chain the next cut is, and how long the chain stays warm. */
   chain: number;
+  /** How many chains it has begun: they take turns. */
+  round: number;
   warm: number;
   from: Vec2;
   to: Vec2;
@@ -311,6 +316,7 @@ function fighter(id: number, kind: Kind, pos: Vec2, yaw: number): Fighter {
     stopped: false,
     against: null,
     chain: 0,
+    round: 0,
     warm: 0,
     from: pos,
     to: pos,
@@ -431,7 +437,7 @@ export function chooseMove(d: Duel, pad: Pad): { move: MoveId; at: Fighter | nul
   const chained = you.warm > 0 ? you.chain : 0;
   const d0 = at ? gapOf(you, at) : 99;
   if (chained === 0 && at && d0 > 4 && d0 < 9 && pad.y > 0.3) return { move: 'dash', at };
-  return { move: CHAIN[chained], at: d0 < 6 ? at : null };
+  return { move: chainOf(you.round)[chained], at: d0 < 6 ? at : null };
 }
 
 /** Holds a spot inside the ring. */
@@ -921,7 +927,7 @@ function jump(d: Duel, f: Fighter, back: boolean) {
   if (inAir && f.turns >= 2) return false;
   if (inAir) {
     // The second press turns you over; a third, while you turn, sends you round again.
-    f.vy = Math.max(f.vy, FLIP_LIFT[f.turns]);
+    f.vy = Math.max(f.vy, Math.sqrt(2 * GRAVITY * Math.max(1.2, FLIP_TOP[f.turns] - f.y)));
     f.turns++;
     const way = f.spinTo !== 0 ? Math.sign(f.spinTo) : back ? -1 : 1;
     f.spinTo = way * TAU * f.turns;
@@ -934,7 +940,7 @@ function jump(d: Duel, f: Fighter, back: boolean) {
     f.spinRate = 0;
     if (back) {
       // Pulling back, the first press is already the back flip.
-      f.vy = FLIP_LIFT[0];
+      f.vy = BACK_JUMP;
       f.turns = 1;
       f.spinTo = -TAU;
     }
@@ -962,10 +968,13 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
     } else if (ready(you, p.what)) {
       if (p.what === 'strike') {
         const { move, at: who } = chooseMove(d, pad);
-        const i = CHAIN.indexOf(move);
+        const next = you.warm > 0 ? you.chain : 0;
+        const i = chainOf(you.round)[next] === move ? next : -1;
         if (who) you.yaw = yawOf(toward(you, who));
         strike(d, you, move, who);
         you.chain = i >= 0 ? (i + 1) % CHAIN.length : 1;
+        // Once through, the next goes the other way.
+        if (i === CHAIN.length - 1) you.round++;
         d.press = null;
       } else if (p.what === 'jump') {
         const back = pad.y < -0.35;
@@ -1168,7 +1177,7 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
   if (f.act === 'strike' && f.struck && f.string > 0 && f.t >= MOVES[f.move].chain + 0.04) {
     f.string--;
     f.chain++;
-    if (dist < 5) foeStrike(d, f, CHAIN[Math.min(3, f.chain - 1)]);
+    if (dist < 5) foeStrike(d, f, chainOf(f.round)[Math.min(3, f.chain - 1)]);
   }
   if (f.act === 'air' && !f.struck && f.vy < 1 && f.spinTo > 0 && f.y > 1) {
     // Up and over: the rival comes down on you.
@@ -1205,6 +1214,7 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
       } else if (dist < 4.2) {
         f.chain = 1;
         f.string = Math.floor(d.rand() * (rival ? 2 + f.phase : 2));
+        f.round++;
         foeStrike(d, f, 'cut1');
         d.turn = rival ? 0.5 : 0.8;
         f.wait = rival ? 0.35 + d.rand() * 0.7 : 0.7 + d.rand() * 1;
@@ -1274,8 +1284,10 @@ function stepAir(d: Duel, f: Fighter, dt: number) {
   f.y += f.vy * dt;
   const left = Math.abs(f.spinTo - f.spin);
   if (left > 0) {
-    // Gathers fast, whips round, and opens out as the feet come under.
-    const most = Math.min(FLIP_SPIN, 2.4 + left * 7);
+    // Gathers fast, takes the whole flight to go round, and opens out as the feet come under.
+    const flight = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 2 * GRAVITY * f.y))) / GRAVITY;
+    const even = left / Math.max(0.05, flight - FLIP_OPEN);
+    const most = Math.min(clamp(even * 1.15, FLIP_SPIN[0], FLIP_SPIN[1]), 2.4 + left * 7);
     f.spinRate += (most - f.spinRate) * Math.min(1, dt * 16);
     f.spin += Math.sign(f.spinTo - f.spin) * Math.min(left, f.spinRate * dt);
   }
