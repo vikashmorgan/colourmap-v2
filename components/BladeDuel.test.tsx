@@ -1,0 +1,184 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DuelStatus } from '@/components/blade/scene';
+
+class FakeScene {
+  static made: FakeScene[] = [];
+  static fail = false;
+  pad = { x: 0, y: 0, guard: false, view: 0 };
+  pressed: string[] = [];
+  again = vi.fn();
+  dispose = vi.fn();
+  resize = vi.fn();
+  onStatus: (s: DuelStatus) => void = () => {};
+  onEvents: (e: unknown[], ear: unknown) => void = () => {};
+  onHum = () => {};
+  onPrompt: (at: { x: number; y: number } | null) => void = () => {};
+  constructor(
+    _c: HTMLCanvasElement,
+    readonly opts: { stage: number },
+  ) {
+    if (FakeScene.fail) throw new Error('no WebGL');
+    FakeScene.made.push(this);
+  }
+  press(what: string) {
+    this.pressed.push(what);
+  }
+}
+vi.mock('@/components/blade/scene', () => ({ DuelScene: FakeScene }));
+
+import BladeDuel, { keyOf } from './BladeDuel';
+
+const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
+  life: 1,
+  charge: 0,
+  power: 'Weightless',
+  stage: 0,
+  rival: null,
+  prompt: null,
+  lock: 0,
+  hung: 0,
+  over: 'none',
+  ...o,
+});
+async function mount() {
+  render(<BladeDuel />);
+  await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+  return FakeScene.made[0];
+}
+
+beforeEach(() => {
+  FakeScene.made = [];
+  FakeScene.fail = false;
+  window.history.replaceState(null, '', '/');
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('the blade fight on screen', () => {
+  it('has a button for each thing you can do', async () => {
+    const s = await mount();
+    for (const [name, what] of [
+      ['Strike', 'strike'],
+      ['Jump', 'jump'],
+      ['Force', 'push'],
+    ]) {
+      fireEvent.pointerDown(screen.getByRole('button', { name }));
+      expect(s.pressed.at(-1)).toBe(what);
+    }
+    const guard = screen.getByRole('button', { name: 'Guard' });
+    fireEvent.pointerDown(guard);
+    expect(s.pad.guard).toBe(true);
+    fireEvent.pointerUp(guard);
+    expect(s.pad.guard).toBe(false);
+  });
+
+  it('walks with the thumb, keeping the guard up', async () => {
+    const s = await mount();
+    const stick = screen.getByTestId('stick');
+    fireEvent.pointerDown(stick, { pointerId: 1, clientX: 100, clientY: 500 });
+    fireEvent.pointerMove(stick, { pointerId: 1, clientX: 100, clientY: 400 });
+    expect(s.pad.y).toBe(1);
+    fireEvent.pointerUp(stick, { pointerId: 1 });
+    expect(s.pad).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('plays from the keys too', async () => {
+    const s = await mount();
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(s.pad.y).toBe(1);
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.keyDown(window, { key: 'j' });
+    fireEvent.keyDown(window, { key: 'j', repeat: true });
+    expect(s.pressed).toEqual(['jump', 'strike']);
+    fireEvent.keyDown(window, { key: 'Shift' });
+    expect(s.pad.guard).toBe(true);
+    fireEvent.blur(window);
+    expect(s.pad).toMatchObject({ y: 0, guard: false });
+    expect(keyOf('l')).toBe('push');
+    expect(keyOf('w')).toBeNull();
+  });
+
+  it.each([
+    ['finish', 'Finish', 'strike'],
+    ['lock', 'Tap tap', 'strike'],
+    ['jump', 'Jump', 'jump'],
+    ['push', 'Push', 'push'],
+  ] as const)('brings up a button to %s', async (kind, word, what) => {
+    const s = await mount();
+    act(() => s.onStatus(status({ prompt: { kind, foe: 1 } })));
+    const b = screen.getByTestId('prompt');
+    expect(b.textContent).toBe(word);
+    act(() => s.onPrompt({ x: 2, y: 0.4 }));
+    expect(b.style.left).toBe('84%');
+    fireEvent.pointerDown(b);
+    expect(s.pressed).toEqual([what]);
+  });
+
+  it('holds the guard from the button that comes up', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1 } })));
+    fireEvent.pointerDown(screen.getByTestId('prompt'));
+    expect(s.pad.guard).toBe(true);
+    fireEvent.pointerUp(screen.getByTestId('prompt'));
+    expect(s.pad.guard).toBe(false);
+  });
+
+  it('shows both lives, and when the Force is full', async () => {
+    const s = await mount();
+    expect(screen.queryByRole('meter', { name: 'Eclipse' })).toBeNull();
+    act(() => s.onStatus(status({ life: 0.4, rival: 0.7, charge: 1 })));
+    expect((screen.getByRole('meter', { name: 'Your life' }) as HTMLMeterElement).value).toBe(0.4);
+    expect((screen.getByRole('meter', { name: 'Eclipse' }) as HTMLMeterElement).value).toBe(0.7);
+    expect(screen.getByRole('button', { name: 'Force, Weightless ready' })).toBeDefined();
+  });
+
+  it('names who comes, then takes the name away', async () => {
+    const s = await mount();
+    vi.useFakeTimers();
+    act(() => s.onEvents([{ type: 'stage', stage: 1, name: 'The brute' }], {}));
+    expect(screen.getByTestId('stage').textContent).toBe('The brute');
+    act(() => vi.advanceTimersByTime(2300));
+    expect(screen.queryByTestId('stage')).toBeNull();
+  });
+
+  it('lets the last cut be seen before it says how it ended', async () => {
+    const s = await mount();
+    vi.useFakeTimers();
+    act(() => s.onStatus(status({ over: 'won' })));
+    expect(screen.queryByTestId('over')).toBeNull();
+    act(() => vi.advanceTimersByTime(3100));
+    expect(screen.getByTestId('over').textContent).toContain('Eclipse is broken.');
+    fireEvent.click(screen.getByRole('button', { name: 'Fight again' }));
+    expect(s.again).toHaveBeenCalled();
+    act(() => s.onStatus(status()));
+    expect(screen.queryByTestId('over')).toBeNull();
+    act(() => s.onStatus(status({ over: 'down' })));
+    act(() => vi.advanceTimersByTime(1500));
+    expect(screen.getByRole('button', { name: 'Get up' })).toBeDefined();
+  });
+
+  it('starts at the stage the address names, within reason', async () => {
+    window.history.replaceState(null, '', '/?stage=99');
+    expect((await mount()).opts.stage).toBe(4);
+  });
+
+  it('says so when there is no WebGL', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    FakeScene.fail = true;
+    render(<BladeDuel />);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/WebGL/);
+    quiet.mockRestore();
+  });
+
+  it('puts everything away when you leave', async () => {
+    const s = await mount();
+    expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe(
+      '/geometry-field/mothership',
+    );
+    cleanup();
+    expect(s.dispose).toHaveBeenCalled();
+  });
+});

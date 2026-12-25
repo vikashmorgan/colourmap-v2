@@ -1,0 +1,430 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BODIES,
+  type Command,
+  chooseMove,
+  type Duel,
+  type DuelEvent,
+  type FoeKind,
+  HANG,
+  newDuel,
+  type Pad,
+  paceOf,
+  press,
+  promptOf,
+  REST,
+  RING,
+  retry,
+  STAGES,
+  stepDuel,
+  stickDir,
+  WEIGHTLESS,
+  wrap,
+} from './blade-duel';
+import { MOVES, type MoveId } from './blade-moves';
+
+const DT = 1 / 60;
+const pad = (o: Partial<Pad> = {}): Pad => ({ ...REST, view: Math.PI, ...o });
+
+function run(d: Duel, secs: number, p: Pad = pad()): DuelEvent[] {
+  const seen: DuelEvent[] = [];
+  for (let t = 0; t < secs; t += DT) {
+    stepDuel(d, p, DT);
+    seen.push(...d.events);
+  }
+  return seen;
+}
+const tap = (d: Duel, what: Command, secs = DT, p = pad()) => {
+  press(d, what);
+  return run(d, secs, p);
+};
+const has = (e: DuelEvent[], type: DuelEvent['type']) => e.some((x) => x.type === type);
+
+/** A fight against these, standing where you say, none of them starting anything. */
+function facing(kind: FoeKind, gap = 2.4, stage = STAGES.findIndex((s) => s.foes[0] === kind)) {
+  // 0.99: nobody guards, dodges or pushes.
+  const d = newDuel(stage, () => 0.99);
+  run(d, 1.1);
+  d.foes = d.foes.filter((f) => f.kind === kind).slice(0, 1);
+  const f = d.foes[0];
+  f.pos = [0, 7 - gap];
+  f.y = 0;
+  f.vel = [0, 0];
+  f.act = 'free';
+  f.yaw = 0;
+  f.wait = 99;
+  d.you.pos = [0, 7];
+  d.turn = 99;
+  run(d, DT);
+  return { d, f };
+}
+
+describe('who comes', () => {
+  it('is crabs, then robots, then the rival', () => {
+    expect(STAGES[0].foes.every((k) => k === 'scuttler')).toBe(true);
+    expect(STAGES[2].foes.every((k) => k === 'guard')).toBe(true);
+    expect(STAGES.at(-1)?.foes).toEqual(['rival']);
+    const d = newDuel();
+    const seen = run(d, 1.2);
+    expect(seen.find((e) => e.type === 'stage')).toMatchObject({ name: 'Space crabs' });
+    expect(d.foes).toHaveLength(3);
+  });
+
+  it('brings the next lot when these are gone, and mends you a little', () => {
+    const { d } = facing('scuttler');
+    d.you.life = 40;
+    d.foes = [];
+    run(d, 2.6);
+    expect(d.stage).toBe(1);
+    expect(d.you.life).toBeGreaterThanOrEqual(75);
+  });
+});
+
+describe('jumping', () => {
+  it('goes high on the first press, over on the second, round again on the third', () => {
+    const { d } = facing('guard', 9);
+    tap(d, 'jump', 0.3);
+    expect(d.you.y).toBeGreaterThan(1.5);
+    expect(d.you.turns).toBe(0);
+    tap(d, 'jump', 0.1);
+    expect(d.you.turns).toBe(1);
+    expect(d.you.spin).toBeGreaterThan(0);
+    tap(d, 'jump', 0.1);
+    expect(d.you.turns).toBe(2);
+    expect(d.you.spinTo).toBeCloseTo(Math.PI * 4);
+    const seen = run(d, 2);
+    expect(has(seen, 'land')).toBe(true);
+    expect(d.you.act).toBe('free');
+    expect(d.you.spin).toBe(0);
+  });
+
+  it('comes all the way round before the feet are down', () => {
+    const { d } = facing('guard', 9);
+    tap(d, 'jump', 0.25);
+    tap(d, 'jump', 0.2);
+    press(d, 'jump');
+    let left = 9;
+    for (let i = 0; i < 200 && d.you.act !== 'free'; i++) {
+      stepDuel(d, pad(), DT);
+      if (d.you.act === 'air') left = d.you.spinTo - d.you.spin;
+    }
+    expect(left).toBeLessThan(0.5);
+  });
+
+  it('flips backwards when you pull back', () => {
+    const { d } = facing('guard', 3);
+    const z = d.you.pos[1];
+    tap(d, 'jump', 0.3, pad({ y: -1 }));
+    expect(d.you.spin).toBeLessThan(0);
+    expect(d.you.pos[1]).toBeGreaterThan(z + 1);
+  });
+
+  it.each([
+    [0, 'fall'],
+    [1, 'wheel'],
+    [2, 'comet'],
+  ])('cuts differently out of %i turns', (turns, move) => {
+    const { d } = facing('guard', 4);
+    tap(d, 'jump', 0.2);
+    for (let i = 0; i < turns; i++) tap(d, 'jump', 0.12);
+    expect(chooseMove(d, pad()).move).toBe(move);
+    const seen = tap(d, 'strike', 0.9);
+    expect(seen).toContainEqual({ type: 'swing', id: 0, move });
+    expect(has(seen, 'hit')).toBe(true);
+    expect(d.you.y).toBe(0);
+  });
+
+  it('shoots back in out of a back flip', () => {
+    const { d } = facing('guard', 3);
+    tap(d, 'jump', 0.25, pad({ y: -1 }));
+    expect(chooseMove(d, pad()).move).toBe('back');
+  });
+
+  it('carries you over a push along the floor', () => {
+    const { d, f } = facing('rival', 4);
+    tap(d, 'jump', 0.15);
+    tap(d, 'jump', 0.05);
+    f.act = 'push';
+    f.t = 0.3;
+    f.struck = false;
+    const seen = run(d, 0.3);
+    expect(seen).toContainEqual({ type: 'push', id: f.id });
+    expect(has(seen, 'dodge')).toBe(true);
+    expect(d.you.act).toBe('air');
+  });
+});
+
+describe('cutting', () => {
+  it('chains four cuts, each from the last', () => {
+    const { d, f } = facing('guard');
+    f.life = 999;
+    const moves: MoveId[] = [];
+    for (let i = 0; i < 150; i++) {
+      if (i % 12 === 0 && moves.length < 4) press(d, 'strike');
+      stepDuel(d, pad(), DT);
+      for (const e of d.events) if (e.type === 'swing' && e.id === 0) moves.push(e.move);
+    }
+    expect(moves.slice(0, 4)).toEqual(['cut1', 'cut2', 'cut3', 'whirl']);
+  });
+
+  it('keeps a press made a moment too early', () => {
+    const { d } = facing('guard');
+    tap(d, 'strike', MOVES.cut1.hit + 0.02);
+    const seen = tap(d, 'strike', 0.3);
+    expect(seen).toContainEqual({ type: 'swing', id: 0, move: 'cut2' });
+  });
+
+  it('cuts a crab in two after two blows', () => {
+    const { d, f } = facing('scuttler');
+    expect(BODIES.scuttler.life).toBeGreaterThan(MOVES.cut1.damage);
+    const first = tap(d, 'strike', 0.4);
+    expect(has(first, 'hit')).toBe(true);
+    expect(has(first, 'slice')).toBe(false);
+    const then = tap(d, 'strike', 0.5);
+    expect(then.find((e) => e.type === 'slice')).toMatchObject({ id: f.id, kind: 'scuttler' });
+    expect(d.foes).toHaveLength(0);
+  });
+
+  it('runs in from afar with the stick forward', () => {
+    const { d } = facing('guard', 7);
+    expect(chooseMove(d, pad({ y: 1 })).move).toBe('dash');
+    tap(d, 'strike', 0.4, pad({ y: 1 }));
+    expect(d.you.pos[1]).toBeLessThan(3);
+  });
+
+  it('holds the world still a moment as it lands', () => {
+    const { d } = facing('guard');
+    press(d, 'strike');
+    let slowest = 1;
+    for (let i = 0; i < 30; i++) slowest = Math.min(slowest, stepDuel(d, pad(), DT));
+    expect(slowest).toBeLessThan(DT * 0.1);
+  });
+});
+
+describe('guarding', () => {
+  function struckAt(t: number) {
+    const { d, f } = facing('guard');
+    d.you.act = 'guard';
+    d.you.t = t;
+    f.act = 'strike';
+    f.move = 'cut1';
+    f.t = MOVES.cut1.hit - 0.001;
+    f.from = f.pos;
+    f.to = f.pos;
+    return { d, f, seen: run(d, DT * 2, pad({ guard: true })) };
+  }
+  it('stops a blow', () => {
+    const { d, seen } = struckAt(1);
+    expect(seen.find((e) => e.type === 'clash')).toMatchObject({ parry: false });
+    expect(d.you.life).toBe(100);
+  });
+
+  it('turns it back when it goes up at the last moment', () => {
+    const { d, f, seen } = struckAt(0.05);
+    expect(seen.find((e) => e.type === 'clash')).toMatchObject({ parry: true });
+    expect(f.act).toBe('reel');
+    expect(d.slow).toBeGreaterThan(0);
+  });
+
+  it('breaks at last, and then one cut ends it', () => {
+    const { d, f } = facing('guard');
+    f.act = 'guard';
+    f.hold = 9;
+    f.poise = 5;
+    expect(has(tap(d, 'strike', 0.35), 'break')).toBe(true);
+    expect(f.act).toBe('open');
+    expect(promptOf(d)).toEqual({ kind: 'finish', foe: f.id });
+    const seen = tap(d, 'strike', 1.6);
+    expect(seen).toContainEqual({ type: 'swing', id: 0, move: 'finish' });
+    expect(has(seen, 'slice')).toBe(true);
+  });
+});
+
+describe('hung light', () => {
+  it('leaves each cut in the air and throws them all with one push', () => {
+    const { d, f } = facing('guard');
+    f.life = 999;
+    for (let i = 0; i < 3; i++) tap(d, 'strike', 0.36);
+    expect(d.hung.filter((h) => h.mine)).toHaveLength(3);
+    expect(promptOf(d)).toEqual({ kind: 'push', foe: f.id });
+    f.pos = [0, d.you.pos[1] - 6];
+    const life = f.life;
+    const seen = tap(d, 'push', 1);
+    expect(seen).toContainEqual({ type: 'fly', count: 3, by: 0 });
+    expect(seen.filter((e) => e.type === 'hit' && e.by === 0)).toHaveLength(3);
+    expect(f.life).toBeLessThan(life);
+    expect(d.hung.every((h) => h.dir)).toBe(true);
+  });
+
+  it('fades by itself, and never fills the room', () => {
+    const { d, f } = facing('guard');
+    f.life = 9999;
+    for (let i = 0; i < 9; i++) tap(d, 'strike', 0.36);
+    expect(d.hung.length).toBeLessThanOrEqual(HANG.most);
+    f.pos = [0, -12];
+    run(d, HANG.life + 0.5);
+    expect(d.hung).toHaveLength(0);
+  });
+
+  it('can be sent back with a guard raised in time', () => {
+    const { d, f } = facing('rival', 6);
+    d.hung.push({
+      id: 77,
+      by: f.id,
+      mine: false,
+      move: 'cut1',
+      pos: [0, 4.5],
+      y: 1.5,
+      yaw: 0,
+      age: 1,
+      dir: [0, 1],
+      gone: 0,
+      damage: 8,
+      hit: [],
+    });
+    const seen = run(d, 0.12, pad({ guard: true }));
+    expect(seen.find((e) => e.type === 'clash')).toMatchObject({ parry: true });
+    expect(d.hung[0]).toMatchObject({ mine: true });
+    expect(d.hung[0].dir?.[1]).toBeLessThan(0);
+  });
+});
+
+describe('the Force', () => {
+  it('throws back whoever is in front', () => {
+    const { d, f } = facing('guard', 3);
+    const z = f.pos[1];
+    tap(d, 'push', 0.6);
+    expect(f.pos[1]).toBeLessThan(z - 1);
+  });
+
+  it('fills as blows land, and full it calls the place', () => {
+    const { d, f } = facing('guard', 3);
+    f.life = 999;
+    tap(d, 'strike', 0.4);
+    expect(d.charge).toBeGreaterThan(0);
+    d.charge = 1;
+    const seen = tap(d, 'push', 1);
+    expect(seen.find((e) => e.type === 'power')).toMatchObject({ name: 'Weightless' });
+    // Emptied; the light it throws has begun to fill it again.
+    expect(d.charge).toBeLessThan(0.1);
+    expect(f.float).toBeGreaterThan(0);
+    expect(f.y).toBeGreaterThan(0.5);
+    run(d, 2.5);
+    expect(f.y).toBe(0);
+  });
+
+  it('strikes instead of lifting where the place says so', () => {
+    const { d, f } = facing('guard', 3);
+    d.power = { ...WEIGHTLESS, name: 'Bell', lifts: false };
+    d.charge = 1;
+    const life = f.life;
+    tap(d, 'push', 1);
+    expect(f.life).toBeLessThan(life);
+  });
+});
+
+describe('locked blades', () => {
+  function locked() {
+    const { d, f } = facing('rival');
+    press(d, 'strike');
+    run(d, MOVES.cut1.hit - 0.05);
+    f.act = 'strike';
+    f.move = 'cut1';
+    f.t = MOVES.cut1.hit - 0.02;
+    f.yaw = 0;
+    f.from = f.pos;
+    f.to = f.pos;
+    const seen = run(d, 0.12);
+    return { d, f, seen };
+  }
+  it('come when both cut at once, and the faster hand wins', () => {
+    const { d, f, seen } = locked();
+    expect(has(seen, 'lock')).toBe(true);
+    expect(promptOf(d)).toEqual({ kind: 'lock', foe: f.id });
+    const rest: DuelEvent[] = [];
+    for (let i = 0; i < 16 && d.lock; i++) rest.push(...tap(d, 'strike', 0.1));
+    expect(rest).toContainEqual({ type: 'unlock', won: true });
+    expect(['reel', 'open']).toContain(f.act);
+  });
+
+  it('are lost by doing nothing', () => {
+    const { d } = locked();
+    expect(run(d, 3)).toContainEqual({ type: 'unlock', won: false });
+    expect(d.you.life).toBeLessThan(100);
+  });
+});
+
+describe('Eclipse', () => {
+  it('comes back harder at two thirds and one third', () => {
+    const { d, f } = facing('rival');
+    const slow = paceOf(f);
+    f.life = BODIES.rival.life * 0.67;
+    expect(tap(d, 'strike', 0.4)).toContainEqual({ type: 'phase', phase: 2 });
+    expect(paceOf(f)).toBeGreaterThan(slow);
+  });
+
+  it('only falls to the last cut', () => {
+    const { d, f } = facing('rival');
+    f.phase = 3;
+    f.life = 5;
+    tap(d, 'strike', 0.4);
+    expect(f.act).toBe('open');
+    expect(d.over).toBe('none');
+    tap(d, 'strike', 2);
+    expect(d.over).toBe('won');
+    retry(d);
+    expect(d).toMatchObject({ over: 'none', stage: -1 });
+  });
+});
+
+describe('the whole fight', () => {
+  it('puts you down when your life is gone, and starts again where you fell', () => {
+    const { d } = facing('guard');
+    d.you.life = 1;
+    const f = d.foes[0];
+    f.act = 'strike';
+    f.move = 'cut1';
+    f.t = MOVES.cut1.hit - 0.001;
+    f.from = f.pos;
+    f.to = f.pos;
+    expect(has(run(d, 0.1), 'down')).toBe(true);
+    expect(promptOf(d)).toBeNull();
+    const { stage } = d;
+    retry(d);
+    run(d, 1.2);
+    expect(d.stage).toBe(stage);
+    expect(d.you.life).toBe(100);
+  });
+
+  it('can be played through by somebody who just keeps at it, inside the ring', () => {
+    let seed = 3;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const d = newDuel(0, rand);
+    let guard = 0;
+    for (let i = 0; i < 60 * 240 && d.over !== 'won'; i++) {
+      if (d.over === 'down') retry(d);
+      const p = promptOf(d);
+      if (p?.kind === 'guard' && rand() < 0.06) guard = 20;
+      guard--;
+      if (rand() < 0.07) {
+        const r = rand();
+        press(d, r < 0.65 || p?.kind === 'lock' ? 'strike' : r < 0.86 ? 'jump' : 'push');
+      }
+      stepDuel(d, pad({ y: 0.5, guard: guard > 0 }), DT);
+      for (const f of [d.you, ...d.foes]) {
+        expect(Math.hypot(...f.pos)).toBeLessThanOrEqual(RING + 0.01);
+        expect(Number.isFinite(f.y + f.spin + f.life)).toBe(true);
+      }
+    }
+    expect(d.over).toBe('won');
+  });
+});
+
+it('reads the stick from where the camera looks', () => {
+  expect(stickDir(pad({ y: 1 }))[1]).toBeCloseTo(-1);
+  expect(stickDir(pad({ x: 1 }))[0]).toBeCloseTo(1);
+  expect(wrap(Math.PI * 3)).toBeCloseTo(Math.PI);
+});

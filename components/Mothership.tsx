@@ -445,6 +445,20 @@ export default function Mothership() {
           pointerEvents: 'none',
         }}
       >
+        {side === 'pirates' && status.room === 'ballroom' && !status.action && (
+          <Link
+            href="/geometry-field/blade"
+            style={{
+              ...pill,
+              padding: '12px 24px',
+              fontSize: 16,
+              textDecoration: 'none',
+              pointerEvents: 'auto',
+            }}
+          >
+            Draw your light blade
+          </Link>
+        )}
         {status.action && (
           <button
             type="button"

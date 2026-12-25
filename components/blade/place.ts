@@ -1,0 +1,97 @@
+/**
+ * Where a blade fight happens (docs/specs/drive-blade.md). A place is what stands round the floor
+ * and what it does when a full push calls it; the fight itself is always at the middle, floor at 0.
+ *
+ * The first is the pirates' ball room: the great sphere hangs over the fight, and wakes to take
+ * everyone's weight away.
+ */
+
+import * as THREE from 'three';
+import { ballroom } from '@/components/mothership/rooms';
+import { type Power, type Vec2, WEIGHTLESS } from '@/lib/art/blade-duel';
+
+export interface Hit {
+  at: Vec2;
+  /** 0..1. */
+  power: number;
+}
+
+export interface Place {
+  /** Standing so that the middle of the fight is at 0,0,0. */
+  group: THREE.Group;
+  power: Power;
+  /** The place's own floor is drawn; otherwise the fight lays its dark mirror floor. */
+  floor: boolean;
+  /** Something low stands round the floor from this far out, this high: the camera looks over it. */
+  rim?: { r: number; top: number };
+  background: THREE.ColorRepresentation;
+  fog: THREE.Fog | null;
+  step(t: number, dt: number, hits: Hit[]): void;
+  /** Draws its power at work: where, and how long since the call (-1: at rest). */
+  force(at: Vec2, age: number): void;
+}
+
+/** Everything drifting up off the floor while the weight is gone. */
+const MOTES = 260;
+
+export function ballPlace(): Place {
+  const room = ballroom();
+  const group = new THREE.Group();
+  group.add(room.group);
+  // The switch and its post stand in the walkers' room, not in the fight; its floor is ours.
+  room.switchAt.visible = false;
+  room.group.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.geometry instanceof THREE.CircleGeometry && o.position.y === 0)
+      o.visible = false;
+    // The broken ring and the red line along its top sink into the floor, so the camera can stand
+    // outside them and look in.
+    if (o instanceof THREE.Mesh && o.geometry instanceof THREE.TorusGeometry)
+      if (o.position.y === 1.2 || o.position.y === 2.6) o.position.y -= 1.8;
+  });
+  const pos = new Float32Array(MOTES * 3);
+  const seed = Array.from({ length: MOTES }, (_, i) => {
+    const a = i * 2.399;
+    const r = 13 * Math.sqrt((i + 0.5) / MOTES);
+    return [Math.sin(a) * r, Math.cos(a) * r, (i * 0.618) % 1];
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    color: new THREE.Color(1, 0.5, 0.22),
+    size: 0.09,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const motes = new THREE.Points(geo, mat);
+  motes.frustumCulled = false;
+  group.add(motes);
+  let wake = 0;
+  let age = -1;
+  return {
+    group,
+    power: WEIGHTLESS,
+    floor: false,
+    rim: { r: 14.4, top: 1 },
+    background: '#070505',
+    fog: new THREE.Fog('#070505', 26, 95),
+    step(t, dt) {
+      room.update(t);
+      const up = age >= 0 && age < WEIGHTLESS.over - 0.5;
+      wake += ((up ? 1 : 0) - wake) * Math.min(1, dt * (up ? 7 : 2.5));
+      room.setLights(0.32 + wake * 0.9);
+      mat.opacity = wake * 0.9;
+      if (wake > 0.01) {
+        seed.forEach(([x, z, s], i) => {
+          const y = ((s + t * 0.22) % 1) * 5;
+          pos.set([x + Math.sin(t + i) * 0.2, y, z + Math.cos(t * 0.8 + i) * 0.2], i * 3);
+        });
+        geo.attributes.position.needsUpdate = true;
+      }
+    },
+    force(_at, a) {
+      age = a;
+    },
+  };
+}
