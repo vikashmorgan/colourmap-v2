@@ -5,9 +5,11 @@ import {
   chooseMove,
   type Duel,
   type DuelEvent,
+  type Fighter,
   FLIP_TOP,
   type FoeKind,
   HANG,
+  LOCK,
   newDuel,
   type Pad,
   type Power,
@@ -283,6 +285,8 @@ describe('guarding', () => {
     f.act = 'guard';
     f.hold = 0.5;
     f.poise = 999;
+    // The blades have only just been locked: the third cut does not lock them again.
+    d.lockWait = 99;
     const met: (string | null)[] = [];
     for (let i = 0; i < 3; i++) {
       const seen = tap(d, 'strike', 0.4);
@@ -526,6 +530,63 @@ describe('locked blades', () => {
     for (let i = 0; i < 16 && d.lock; i++) rest.push(...tap(d, 'strike', 0.1));
     expect(rest).toContainEqual({ type: 'unlock', won: true });
     expect(['reel', 'open']).toContain(f.act);
+  });
+
+  it('come out of the third cut into a guard', () => {
+    const { d, f } = facing('rival');
+    f.act = 'guard';
+    f.hold = 9;
+    const seen = [0, 1, 2].map(() => has(tap(d, 'strike', 0.4), 'lock'));
+    expect(seen).toEqual([false, false, true]);
+    expect([d.you.act, f.act]).toEqual(['lock', 'lock']);
+  });
+
+  it('come out of a second blow on the guard you hold, not the first, and not twice in a row', () => {
+    const blow = (chain: number, wait = 0) => {
+      const { d, f } = facing('rival');
+      d.lockWait = wait;
+      d.you.act = 'guard';
+      d.you.t = 1;
+      Object.assign(f, { act: 'strike', move: 'cut2', chain, t: MOVES.cut2.hit - 0.001 });
+      Object.assign(f, { from: f.pos, to: f.pos } satisfies Partial<Fighter>);
+      return has(run(d, DT * 2, pad({ guard: true })), 'lock');
+    };
+    expect(blow(1)).toBe(false);
+    expect(blow(2)).toBe(true);
+    expect(blow(2, LOCK.wait)).toBe(false);
+  });
+
+  it('wheel round to face the nearest view, blade on blade', () => {
+    const { d, f } = facing('rival');
+    // From here you look down -z; the views are to either side of that.
+    d.vistas = [Math.PI - 1.2, 0.4];
+    f.act = 'guard';
+    f.hold = 9;
+    for (let i = 0; i < 3; i++) tap(d, 'strike', 0.4);
+    expect(d.lock?.face).toBeCloseTo(Math.PI - 1.2);
+    // Neither gives way.
+    for (let i = 0; i < 80; i++) {
+      if (d.lock) d.lock.push = 0;
+      run(d, DT);
+    }
+    const yaw = Math.atan2(f.pos[0] - d.you.pos[0], f.pos[1] - d.you.pos[1]);
+    expect(Math.abs(wrap(yaw - (Math.PI - 1.2)))).toBeLessThan(0.15);
+    expect(Math.hypot(f.pos[0] - d.you.pos[0], f.pos[1] - d.you.pos[1])).toBeCloseTo(LOCK.gap, 1);
+  });
+
+  it('show in the bodies who is winning', () => {
+    const { d, f } = locked();
+    for (let i = 0; i < 3; i++) tap(d, 'strike', 0.05);
+    run(d, DT);
+    expect(d.you.press).toBeGreaterThan(0.1);
+    expect(f.press).toBe(-d.you.press);
+  });
+
+  it('keep the views when you get up again', () => {
+    const { d } = facing('rival');
+    d.vistas = [1];
+    retry(d);
+    expect(d.vistas).toEqual([1]);
   });
 
   it('are lost by doing nothing', () => {
