@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('LizardRide', () => {
@@ -61,8 +61,11 @@ describe('LizardRide', () => {
     );
   });
 
-  it('puts the character you chose in the saddle', async () => {
-    localStorage.setItem('drive.space.character', 'shades');
+  it('puts Lantern in the saddle, or Shades when you swapped', async () => {
+    expect((await mount()).opts.who).toBe('lantern');
+    cleanup();
+    FakeScene.made = [];
+    sessionStorage.setItem('drive.space.character', 'shades');
     expect((await mount()).opts.who).toBe('shades');
   });
 
