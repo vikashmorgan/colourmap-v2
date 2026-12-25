@@ -76,6 +76,18 @@ export const ARENAS: Record<ArenaId, ArenaPlan> = {
   },
 };
 
+/** The ways worth looking from each floor (radians, 0 along +z), the best of them first. */
+export const VISTAS: Record<ArenaId, number[]> = {
+  // The low sun over the valley; the great rock in the jungle.
+  temple: [4.56, 2.46],
+  // The sun through the stone arch.
+  mesa: [2.99],
+  // The ringed planet.
+  dome: [3.05],
+  // The great wheel over the lake; the lava pipes.
+  mine: [2.46, 3.5],
+};
+
 /** Keeps a fighter of radius r on the floor. */
 export function holdOnFloor([x, z]: V2, r = 0.5): V2 {
   const d = Math.hypot(x, z);
