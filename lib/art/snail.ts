@@ -47,7 +47,7 @@ export const MOUTH = 0.42;
 export const COIL = { grow: 2.35, r: 1.4, a: 0.68 } as const;
 export const DOOR: V3 = [0, HUB[1] - COIL.r * Math.cos(MOUTH), HUB[2] + COIL.r * Math.sin(MOUTH)];
 /** Between its eyes. */
-export const EYES: V3 = [0, 4.66, 3.46];
+export const EYES: V3 = [0, 4.95, 3.46];
 /** The saddle over the shell's middle: resting on the shell, and clear of it as it rolls. */
 export const SADDLE = { crawl: 1.72, roll: 2.5 } as const;
 

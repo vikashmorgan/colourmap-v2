@@ -1,6 +1,6 @@
 /**
  * The space snail as meshes (docs/specs/drive-snail.md); lib/art/snail.ts holds its plan and how it
- * moves. A soft grumpy body in sunglasses, a coiled shell of copper plates, and a saddle that hangs
+ * moves. A soft grumpy body with huge eyes (snail-eyes.ts), a coiled shell of copper plates, and a saddle that hangs
  * on the shell's own axle, so the rider stays the right way up while the shell spins.
  *
  * Kept light: every snail shares the same geometry, and the body bends in its shader.
@@ -28,6 +28,7 @@ import {
 } from '@/lib/art/snail';
 import { DARK, forge, horn, lathe, loft, moved, type Piece, RIM, TAU, V } from './forge';
 import { warmLight } from './skin';
+import { buildEyes, type SnailLook, tube } from './snail-eyes';
 import {
   bodyShade,
   bodySkin,
@@ -91,9 +92,6 @@ function coilGeometry(steps: number, round: number): THREE.BufferGeometry {
   geo.computeVertexNormals();
   return geo;
 }
-
-const tube = (pts: THREE.Vector3[], r: number, seg: number, round = 8, closed = false) =>
-  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), seg, r, round, closed);
 
 function shellGeometry(near: boolean): THREE.BufferGeometry {
   const mouth = coil(0);
@@ -161,9 +159,9 @@ const NECK: Bead[] = [
   [0, 2.95, 3.12, 0.72],
 ];
 const STALK: Bead[] = [
-  [0.26, 3.2, 3.1, 0.24],
-  [0.38, 3.8, 3.2, 0.16],
-  [0.47, 4.45, 3.42, 0.15],
+  [0.27, 3.2, 3.1, 0.26],
+  [0.46, 3.85, 3.2, 0.17],
+  [0.62, 4.55, 3.4, 0.17],
 ];
 const FEELER: Bead[] = [
   [0.6, 2.3, 3.4, 0.11],
@@ -215,115 +213,10 @@ export function bodyShape(side: number, y: number, z: number): number {
 }
 
 const bodyGeometry = (cell: number) => {
-  const geo = net(bodyShape, [-1.6, -0.1, -4.3], [1.6, 4.8, 4.3], cell);
+  const geo = net(bodyShape, [-1.6, -0.1, -4.3], [1.6, 5, 4.3], cell);
   geo.computeVertexNormals();
   return geo;
 };
-
-/* ── The eyes and the gold aviators ────────────────────────── */
-
-/** Wraps a flat shape a little round the face. */
-const wrap = (x: number, y: number) => V(x, y, -0.16 * x * x - 0.07 * y * y);
-
-/** One lens round its own middle, for its left eye: a flat brow, and a full drop to the outside. */
-const LENS: [number, number][] = Array.from({ length: 56 }, (_, i) => {
-  const a = (i / 56) * TAU;
-  const [c, s] = [Math.cos(a), Math.sin(a)];
-  const r = (Math.abs(c) ** 2.7 + Math.abs(s) ** 2.7) ** (-1 / 2.7);
-  const low = Math.max(0, -s * r);
-  return [c * r * 0.46 * (1 - 0.2 * low) + 0.07 * low, s * r * (s > 0 ? 0.29 : 0.52)];
-});
-const lensOf = (x: number) => LENS.map(([u, v]): [number, number] => [x * (0.52 + u), v]);
-
-function glassGeometry(): THREE.BufferGeometry {
-  const rings = 8;
-  return mergeGeometries(
-    [1, -1].map((x) => {
-      const edge = lensOf(x);
-      const n = edge.length;
-      const pos: number[] = [];
-      const index: number[] = [];
-      for (let j = 0; j <= rings; j++)
-        for (const [ex, ey] of edge) {
-          const u = j / rings;
-          const p = wrap(x * 0.52 + (ex - x * 0.52) * u, ey * u);
-          pos.push(p.x, p.y, p.z + 0.07 * (1 - u * u));
-        }
-      for (let j = 0; j < rings; j++)
-        for (let i = 0; i < n; i++) {
-          const a = j * n + i;
-          const b = j * n + ((i + 1) % n);
-          if (x > 0) index.push(a, a + n, b + n, a, b + n, b);
-          else index.push(a, b + n, a + n, a, b, b + n);
-        }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setIndex(index);
-      geo.computeVertexNormals();
-      return geo;
-    }),
-  );
-}
-
-function frameGeometry(): THREE.BufferGeometry {
-  const parts = [
-    tube([wrap(-0.13, 0.06), wrap(0, 0.12).add(V(0, 0, 0.05)), wrap(0.13, 0.06)], 0.03, 10),
-    tube([wrap(-0.36, 0.28), wrap(0, 0.27).add(V(0, 0, 0.04)), wrap(0.36, 0.28)], 0.027, 14),
-  ];
-  for (const x of [1, -1])
-    parts.push(
-      tube(
-        lensOf(x).map(([u, v]) => wrap(u, v)),
-        0.03,
-        90,
-        8,
-        true,
-      ),
-      tube(
-        [
-          wrap(x * 0.97, 0.1),
-          V(x * 1.03, 0.11, -0.3),
-          V(x * 0.99, 0.1, -0.75),
-          V(x * 0.93, -0.08, -1.02),
-        ],
-        0.032,
-        18,
-      ),
-    );
-  return mergeGeometries(parts);
-}
-
-/** Both eyes in one piece: heavy lids that slant to the middle, for it is not amused. */
-function eyeGeometry(): THREE.BufferGeometry {
-  const pieces: Piece[] = [];
-  const lid = '#b07a4c';
-  const cap = (r: number, cut: number) => new THREE.SphereGeometry(r, 24, 10, 0, TAU, 0, cut);
-  const disc = (r: number, out: number) =>
-    cap(0.36 * out, Math.asin(r / (0.36 * out))).rotateX(Math.PI / 2 - 0.02);
-  for (const x of [1, -1]) {
-    const eye: Piece[] = [
-      { geo: new THREE.SphereGeometry(0.36, 24, 16), colour: '#f3e3c6' },
-      // From behind its eyes are all skin.
-      { geo: cap(0.38, Math.PI / 2 - 0.1).rotateX(-Math.PI / 2), colour: lid },
-      { geo: disc(0.19, 1.008), colour: '#b5561a' },
-      { geo: disc(0.1, 1.016), colour: '#070505' },
-      { geo: moved(cap(0.385, Math.PI / 2 - 0.5), [0, 0, 0], [Math.PI + 0.1, 0, 0]), colour: lid },
-    ];
-    const tilt = new THREE.Matrix4().makeRotationFromEuler(
-      new THREE.Euler(0.16, 0, x * 0.34, 'ZXY'),
-    );
-    for (const geo of [
-      cap(0.392, Math.PI / 2),
-      new THREE.TorusGeometry(0.392, 0.035, 8, 32).rotateX(Math.PI / 2),
-    ])
-      eye.push({ geo: geo.applyMatrix4(tilt), colour: lid });
-    for (const p of eye) {
-      p.geo.translate(x * 0.47, 0, 0);
-      pieces.push(p);
-    }
-  }
-  return forge(pieces);
-}
 
 /* ── The saddle and its arms ───────────────────────────────── */
 
@@ -422,9 +315,6 @@ const shapes = () => ({
   shell: { near: shellGeometry(true), far: shellGeometry(false) },
   groove: grooveGeometry(),
   dark: new THREE.SphereGeometry(1, 20, 12),
-  eyes: eyeGeometry(),
-  frame: frameGeometry(),
-  glass: glassGeometry(),
   saddle: saddleGeometry(),
   sleeves: sleeveGeometry(),
   rod: new THREE.CylinderGeometry(0.07, 0.07, 1, 12),
@@ -439,14 +329,18 @@ export interface SnailView {
   seat: THREE.Group;
   /** Where the holding hand goes, in the seat's own space. */
   grip: THREE.Vector3;
-  /** Its eyes and its glasses. */
+  /** Its eyes and what it wears on them. */
   eyes: THREE.Group;
   /** Poses it at a time (s) over the sand; `far` draws a coarse one, for when it is a speck. */
   update(s: Snail, t: number, floor: (x: number, z: number) => number, far?: boolean): void;
   dispose(): void;
 }
 
-export function buildSnail(env: THREE.Texture | null = null): SnailView {
+/** `look`: what it wears on its eyes; give each snail its own. */
+export function buildSnail(
+  env: THREE.Texture | null = null,
+  look: SnailLook = 'aviators',
+): SnailView {
   shared ??= { all: shapes(), users: 0 };
   shared.users++;
   const g = shared.all;
@@ -459,39 +353,6 @@ export function buildSnail(env: THREE.Texture | null = null): SnailView {
   const shade = bodyShade(flex);
   const neon = warmLight(GATE_NEON, 1.2);
   const hollow = inAir(new THREE.MeshBasicMaterial({ color: '#0a0504' }), { key: 'glow' });
-  const gold = inAir(
-    new THREE.MeshStandardMaterial({
-      color: '#f0b95e',
-      metalness: 1,
-      roughness: 0.16,
-      envMap: env,
-      envMapIntensity: 2.2,
-    }),
-    { ownSand: true },
-  );
-  const glass = inAir(
-    new THREE.MeshPhysicalMaterial({
-      color: '#120b08',
-      metalness: 0.55,
-      roughness: 0.06,
-      clearcoat: 1,
-      clearcoatRoughness: 0.03,
-      envMap: env,
-      envMapIntensity: 2.4,
-      side: THREE.DoubleSide,
-    }),
-    { ownSand: true },
-  );
-  const wet = inAir(
-    new THREE.MeshPhysicalMaterial({
-      vertexColors: true,
-      roughness: 0.35,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.12,
-      envMap: env,
-    }),
-    { ownSand: true },
-  );
   const chrome = inAir(
     new THREE.MeshStandardMaterial({
       color: '#cfc4b6',
@@ -504,7 +365,7 @@ export function buildSnail(env: THREE.Texture | null = null): SnailView {
   );
   const part = (geo: THREE.BufferGeometry, mat: THREE.Material, into: THREE.Object3D) => {
     const m = new THREE.Mesh(geo, mat);
-    m.castShadow = mat !== neon && mat !== hollow && mat !== glass;
+    m.castShadow = mat !== neon && mat !== hollow;
     into.add(m);
     return m;
   };
@@ -526,17 +387,9 @@ export function buildSnail(env: THREE.Texture | null = null): SnailView {
   dark.position.set(0, -deep.c * deep.down, deep.c * deep.ahead);
   dark.rotation.x = MOUTH - 0.42;
 
-  const eyes = new THREE.Group();
+  const face = buildEyes(look, env);
+  const eyes = face.group;
   group.add(eyes);
-  part(g.eyes, wet, eyes);
-  // Slid a little down its eyes, and not quite straight.
-  const shades = new THREE.Group();
-  shades.name = 'sunglasses';
-  shades.position.set(0, -0.12, 0.47);
-  shades.rotation.set(0.1, 0, -0.045);
-  eyes.add(shades);
-  const rims = part(g.frame, gold, shades);
-  part(g.glass, glass, shades);
 
   const frame = new THREE.Group();
   group.add(frame);
@@ -605,7 +458,7 @@ export function buildSnail(env: THREE.Texture | null = null): SnailView {
     coat.geometry = far ? g.shell.far : g.shell.near;
     groove.visible = !far;
     sleeves.visible = !far;
-    rims.visible = !far;
+    face.coarse(far);
 
     // Its eyes slide in last, and the glasses close the door.
     const inn = smooth(0.55, 1, s.tuck);
@@ -613,7 +466,7 @@ export function buildSnail(env: THREE.Texture | null = null): SnailView {
     at.set(...flexed(EYES, pose));
     eyes.position.copy(at).lerp(sit.copy(door).setY(door.y + drop), inn);
     eyes.rotation.set(-MOUTH * 0.8 * inn, pose.look * (1 - s.tuck), 0);
-    eyes.scale.setScalar(1 - 0.14 * inn);
+    eyes.scale.setScalar(1 - 0.34 * inn);
     if (s.tuck >= 1 && s.spin !== 0) {
       eyes.position.sub(shell.position).applyAxisAngle(axle, s.spin).add(shell.position);
       eyes.rotation.x += s.spin;
@@ -659,8 +512,9 @@ export function buildSnail(env: THREE.Texture | null = null): SnailView {
     eyes,
     update,
     dispose() {
-      for (const m of [copper, soft, shade, neon, hollow, gold, glass, wet, chrome]) m.dispose();
+      for (const m of [copper, soft, shade, neon, hollow, chrome]) m.dispose();
       fire.dispose();
+      face.dispose();
       if (!shared || --shared.users > 0) return;
       const { body, shell: coats, ...rest } = shared.all;
       for (const geo of [body.near, body.far, coats.near, coats.far, ...Object.values(rest)])

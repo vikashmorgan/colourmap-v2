@@ -53,6 +53,7 @@ describe('the snail', () => {
     const eyes = placeOf(v.eyes);
     expect(eyes.y).toBeCloseTo(EYES[1], 0);
     expect(placeOf(part('sunglasses')).z).toBeGreaterThan(eyes.z + 0.3);
+    expect(buildSnail(null, 'bare').group.getObjectByName('sunglasses')).toBeUndefined();
   });
 
   it('takes the glasses into the shell last, to close the door', () => {
