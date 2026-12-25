@@ -1,24 +1,48 @@
 import { describe, expect, it } from 'vitest';
 import { insideSolid, marsCitySolids } from './mars-city';
 import { SULFUR, SULFUR_LEVEL, sulfurAt } from './mars-sulfur';
-import { MARS_GROUND, marsDishSpots } from './space';
+import { INTAKES } from './pulse-works';
+import { MARS_GROUND, marsDishSpots, type Vec3 } from './space';
+import { rallyFloor } from './space-rally-land';
 
 describe('the sulfur lakes', () => {
   it('lie in five zones of their own, on open ground', () => {
     expect(new Set(SULFUR.map((f) => f.id)).size).toBe(5);
-    // Bar the crater's own town, and the pump stations and pipes that draw from three of them.
-    const solids = marsCitySolids(MARS_GROUND).filter(
-      (s) => !s.tag.startsWith('crater') && s.tag !== 'intake' && s.tag !== 'pipeline',
-    );
     SULFUR.forEach((f, i) => {
       for (const g of SULFUR.slice(i + 1))
         expect(Math.hypot(f.x - g.x, f.z - g.z)).toBeGreaterThan(f.r + g.r + 300);
       for (const d of marsDishSpots())
         expect(Math.hypot(f.x - d[0], f.z - d[2])).toBeGreaterThan(f.r);
-      expect(solids.some((s) => insideSolid(s, [f.x, MARS_GROUND + 10, f.z], f.r * 0.7))).toBe(
-        false,
-      );
     });
+  });
+
+  it('are great lakes, their water bending round every building but the pumps and the railway piers', () => {
+    // Bar the tower on its rock in the crater's lake, the pump stations and their pipes, and the
+    // high railway, whose piers stand in the water.
+    const own = ['intake', 'pipeline', 'crater-rock', 'crater-spire'];
+    const solids = marsCitySolids(MARS_GROUND).filter(
+      (s) => !own.includes(s.tag) && !s.tag.startsWith('rail'),
+    );
+    for (const f of SULFUR) {
+      const near = solids.filter((s) => insideSolid(s, [f.x, MARS_GROUND + 4, f.z], f.r));
+      let wet = 0;
+      for (let x = -f.r; x <= f.r; x += 10)
+        for (let z = -f.r; z <= f.r; z += 10) {
+          if (Math.hypot(x, z) > f.r || sulfurAt(f, x, z).shore > 0) continue;
+          wet += 100;
+          const p: Vec3 = [f.x + x, MARS_GROUND + 4, f.z + z];
+          expect(near.find((s) => insideSolid(s, p, 6))?.tag, f.id).toBeUndefined();
+          expect(rallyFloor(p[0], p[2])).toBe(0);
+        }
+      expect(wet).toBeGreaterThan(78_000);
+    }
+  });
+
+  it('keep the pump stations standing in water', () => {
+    for (const i of INTAKES) {
+      const f = SULFUR.find((l) => l.id === i.id);
+      if (f) expect(sulfurAt(f, i.x - f.x, i.z - f.z).shore).toBeLessThan(0);
+    }
   });
 
   it('have water inside and bare ground at the edge, the water level between its crusts', () => {
