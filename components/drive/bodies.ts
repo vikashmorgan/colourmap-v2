@@ -1181,6 +1181,7 @@ function ufoClassic(hull: Hull, fire: Fire, env: THREE.Texture | null): Parts {
     const m = lampMat(1.6, 1.15, 0.55);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), m);
     lamp.position.set(Math.cos(a) * (RAD - 0.02), 0.05, CZ + Math.sin(a) * (RAD - 0.02));
+    lamp.userData.lamp = true;
     body.add(lamp);
     lamps.push(m);
   }

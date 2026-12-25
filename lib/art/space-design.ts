@@ -13,7 +13,10 @@ import type { OutpostChoice } from './space-outposts';
 import {
   DEFAULT_SHIP_LOOK,
   SHIP_COLOURS,
+  SHIP_ENGINES,
   SHIP_GLASSES,
+  SHIP_LINES,
+  SHIP_NEONS,
   SHIP_WEARS,
   type ShipLook,
 } from './space-paint';
@@ -65,6 +68,9 @@ export const SPACE_CATEGORIES: SpaceCategory[] = [
   { id: 'colour', name: 'Ship colour', options: SHIP_COLOURS },
   { id: 'wear', name: 'Ship finish', options: SHIP_WEARS },
   { id: 'glass', name: 'Ship hull', options: SHIP_GLASSES },
+  { id: 'engine', name: 'Ship reactors', options: SHIP_ENGINES },
+  { id: 'neon', name: 'Neon colour', options: SHIP_NEONS },
+  { id: 'lines', name: 'Neon lines', options: SHIP_LINES },
   { id: 'wingmen', name: 'Wingmen', options: [{ id: 'mixed', name: 'All kinds' }, ...SHIPS] },
   {
     id: 'pirates',
@@ -197,6 +203,8 @@ export function parseSpaceDesign(raw: unknown): SpaceDesign {
       (d as unknown as Record<string, string>)[c.id] = v;
     }
   }
+  // Until 2026-12-25 'worn' was the full wear now called Damaged; those designs had no neon yet.
+  if (o.wear === 'worn' && !('neon' in o)) d.wear = 'damaged';
   return d;
 }
 

@@ -13,6 +13,7 @@ import { JUNGLE_LIGHT } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
+import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
 import {
   arriveAtGate,
   type Battle,
@@ -274,7 +275,7 @@ export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 /** The Warm haze sky's colour: a deep sepia. */
 export const HAZE_SKY = '#1e140c';
 /** The design space's turntable for ships: above the field, clear of everything. */
-export const SHOWROOM: Vec3 = [0, 420, -500];
+export const SHOWROOM: Vec3 = [0, 820, -500];
 /** A big ship's half length in weather marks: the smaller, the larger its burns and flakes. */
 const MARKS = 16;
 
@@ -287,7 +288,12 @@ export function gunsLost(all: MissionTarget[], on: number): number {
 
 /** How far under the ship the turntable's camera looks on an upright screen (metres), more on a
  * shorter one, where the menu reaches higher. */
-const showLift = (aspect: number) => 10 * aspect * aspect;
+const showLift = (aspect: number) => Math.max(2, Math.min(7.5, 3.6 + (aspect - 0.48) * 47));
+/** The turntable's camera looks along JUPITER_DIR: its right, and the yaw that shows a ship's back. */
+const UP = new THREE.Vector3(0, 1, 0);
+const SCREEN_RIGHT = new THREE.Vector3().crossVectors(JUPITER_DIR, UP).normalize();
+const TURN = new THREE.Quaternion();
+const BACK_YAW = Math.atan2(JUPITER_DIR.x, JUPITER_DIR.z) + 0.45;
 
 /** The camera behind and over your ship (metres), and how wide it sees in portrait or landscape. */
 export const CHASE = { back: 11, up: 3.6, ahead: 40 };
@@ -345,6 +351,7 @@ export class SpaceScene {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
   private env: THREE.Texture | null = null;
+  private stand = newStand();
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
@@ -895,6 +902,20 @@ export class SpaceScene {
     if (!cat) this.snapCamera();
   }
 
+  /** Your finger on the start menu's ship: spins it, and tips it a little. */
+  spinShip(dx: number, dy: number, dt: number) {
+    dragStand(this.stand, dx, dy, dt);
+  }
+
+  letGoShip() {
+    releaseStand(this.stand);
+  }
+
+  /** Turns your ship's back to you, to choose its reactors; false lets it turn on. */
+  showBack(on: boolean) {
+    faceStand(this.stand, on ? BACK_YAW : null);
+  }
+
   /** The ships the design space shows on its turntable for a category (none for the rest). */
   showroomCrafts(cat: SpaceCategoryId): Craft[] {
     const b = this.battle;
@@ -916,6 +937,9 @@ export class SpaceScene {
       case 'colour':
       case 'wear':
       case 'glass':
+      case 'engine':
+      case 'neon':
+      case 'lines':
       case 'wingmen':
       case 'pirates':
         return { at: v(SHOWROOM), d: 0 };
@@ -958,7 +982,12 @@ export class SpaceScene {
         if (!g) return;
         g.visible = true;
         g.position.copy(at).add(new THREE.Vector3((i - (ships.length - 1) / 2) * 9, 0, 0));
-        g.rotation.set(-0.1, this.t * 0.5, 0, 'YXZ');
+        if (c.player) {
+          // Turned on its height, then tipped toward the camera.
+          g.quaternion
+            .setFromAxisAngle(SCREEN_RIGHT, this.stand.pitch)
+            .multiply(TURN.setFromAxisAngle(UP, this.stand.yaw));
+        } else g.rotation.set(-0.1, this.t * 0.5, 0, 'YXZ');
       });
       this.camera.position
         .copy(at)
@@ -1574,6 +1603,7 @@ export class SpaceScene {
     this.blasts.update(dt);
 
     if (this.showing) {
+      stepStand(this.stand, dt);
       this.showcaseCamera();
       this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
     } else {

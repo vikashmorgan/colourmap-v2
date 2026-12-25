@@ -13,9 +13,11 @@
 
 import * as THREE from 'three';
 import { buildBody } from '@/components/drive/bodies';
-import { finPaint } from '@/components/drive/ship-frames';
+import { type ReactorShape, reactorFlames, reactorPod } from '@/components/drive/reactors';
+import { type FrameMats, finPaint, nacelle as turbine } from '@/components/drive/ship-frames';
 import {
   buildShip,
+  fireMaterial,
   glowSprite,
   HULL_MATERIAL,
   hullMaterial,
@@ -23,10 +25,10 @@ import {
 } from '@/components/drive/vehicles';
 import { type FrameId, fireById, type ShipParts } from '@/lib/art/drive-design';
 import type { CraftKind, EmberKind } from '@/lib/art/space';
-import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
+import { DEFAULT_SHIP_LOOK, type ShipEngine, type ShipLook } from '@/lib/art/space-paint';
 import type { Vehicle } from '@/lib/art/vehicle';
 import { type Plume, plume, SIDE_FIRE } from './capital-ships';
-import { glazeShip, shipHull, weather } from './ship-paint';
+import { glazeShip, neonColour, shipHull, weather } from './ship-paint';
 
 /** How a ship is flying, for the parts that move with it (the Cross's wings). */
 export interface Pose {
@@ -814,6 +816,14 @@ function bigSputnik(env: THREE.Texture | null, n: number) {
   return { group, glows: inner.glows };
 }
 
+/** The reactors that are a shape of their own; the others are turbines, more or fewer of them. */
+const shapeOf = (e: ShipEngine): ReactorShape | undefined =>
+  e === 'ring' || e === 'slit' || e === 'cluster' ? e : undefined;
+
+/** The neon a ship really shows, the fire's own when none is chosen. */
+const litColour = (look: ShipLook) =>
+  neonColour(look) ?? new THREE.Color(...fireById(EMBER_FIRE).stops[1]).multiplyScalar(1.6);
+
 /** One Ember ship: a racing frame in its paint (chrome unless you chose another) with warm red
  * fire, and its wing kit. */
 function emberShip(
@@ -831,13 +841,19 @@ function emberShip(
     const c = box.getCenter(new THREE.Vector3());
     ship.group.position.set(-c.x, -c.y, -c.z);
     saucerTail(ship.group, look.glass === 'none');
+    const burn = saucerReactors(ship.group, look);
+    saucerLamps(ship.group, look);
     // Grown to a fighter's size: the Garage's saucer is a car.
     const inner = new THREE.Group();
     inner.add(ship.group);
     inner.scale.setScalar(SAUCER_SCALE);
     group.add(inner);
     glazeShip(group, look.glass, env);
-    return { group, ship, glows: glowsOf(group) };
+    const update: VehicleView['update'] = (v, t, dt, power, speedN, flame) => {
+      ship.update(v, t, dt, power, speedN, flame);
+      burn(t, speedN, flame ?? 0);
+    };
+    return { group, ship: { ...ship, update }, glows: glowsOf(group) };
   }
   const ship = buildShip(
     hull,
@@ -850,10 +866,12 @@ function emberShip(
       bubble: kind === 'bracket' ? 'visor' : 'racer',
       core: 'none',
       ...parts,
+      ...(look.engine === 'four' && { reactors: 'quad' as const }),
+      ...(look.engine === 'lone' && { reactors: 'top' as const }),
       // The space look sets the windows, over the Garage's glass.
       glass: 'chrome',
     },
-    { bare: look.glass === 'none' },
+    { bare: look.glass === 'none', mouth: shapeOf(look.engine), neon: neonColour(look) },
   );
   const group = new THREE.Group();
   const inner = new THREE.Group();
@@ -928,6 +946,87 @@ function saucerTail(ship: THREE.Group, bare: boolean) {
   }
 }
 
+/** Where the saucer's other reactors sit under its rim (how far out), and their size. */
+const SAUCER_PODS: Record<Exclude<ShipEngine, 'turbine'>, [number, number][]> = {
+  ring: [[0.32, 0.3]],
+  slit: [[0.32, 0.3]],
+  cluster: [[0.32, 0.3]],
+  four: [
+    [0.2, 0.2],
+    [0.72, 0.2],
+  ],
+  lone: [[0, 0.42]],
+};
+
+/** Puts the chosen reactors in place of the saucer's two thrusters, and returns how they burn. */
+function saucerReactors(ship: THREE.Group, look: ShipLook) {
+  const flames: { mat: THREE.ShaderMaterial; lenK: number }[] = [];
+  const burn = (t: number, speedN: number, flame: number) => {
+    for (const f of flames) {
+      f.mat.uniforms.uTime.value = t;
+      f.mat.uniforms.uPower.value = 0.7 + 0.5 * Math.min(1, speedN + flame);
+      f.mat.uniforms.uLenK.value = (1.2 + 3.2 * speedN + 5 * flame) * f.lenK;
+    }
+  };
+  if (look.engine === 'turbine') return burn;
+  const body = ship.children[0];
+  const old: THREE.Object3D[] = [];
+  let paint: THREE.Material | undefined;
+  body.traverse((o) => {
+    if (o.userData.thruster || o.userData.lenK || o.userData.glow) old.push(o);
+    if (o instanceof THREE.Mesh && o.material.name === HULL_MATERIAL) paint ??= o.material;
+  });
+  if (!paint) return burn;
+  for (const o of old) {
+    o.removeFromParent();
+    disposeAll(o);
+  }
+  const mats: FrameMats = {
+    paint,
+    dark: new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.45, metalness: 0.7 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.3, metalness: 0.9 }),
+    light: new THREE.MeshBasicMaterial({ color: litColour(look), toneMapped: false }),
+  };
+  const shape = shapeOf(look.engine);
+  const fire = fireById(EMBER_FIRE);
+  for (const [out, size] of SAUCER_PODS[look.engine])
+    for (const side of out ? [-1, 1] : [1]) {
+      const pod = new THREE.Group();
+      pod.scale.setScalar(size);
+      // Its mouth opens just past the rim.
+      pod.position.set(side * out, -0.03, -0.14 + 1.22 * size);
+      if (shape) reactorPod(pod, shape, mats);
+      else turbine(pod, mats);
+      for (const [n, { x, y, w, h, lenK }] of reactorFlames(shape).entries()) {
+        const mat = fireMaterial(fire, side * (1.3 + 1.4 * n));
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 24, 6, true).scale(w, 1, h), mat);
+        cone.rotation.x = -Math.PI / 2;
+        cone.position.set(x, y, -1.3);
+        cone.renderOrder = 6;
+        pod.add(cone);
+        flames.push({ mat, lenK });
+      }
+      const glow = glowSprite(WARM_RED, 1.4, 0.8);
+      glow.position.z = -1.35;
+      glow.userData.glow = 1.4;
+      pod.add(glow);
+      body.add(pod);
+    }
+  return burn;
+}
+
+/** The saucer's rim lamps are its neon: their own warm breath with the fire's, or the chosen colour. */
+function saucerLamps(ship: THREE.Group, look: ShipLook) {
+  const colour = neonColour(look);
+  if (!colour) return;
+  const mat = new THREE.MeshBasicMaterial({ color: colour, toneMapped: false });
+  ship.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.userData.lamp) return;
+    o.material.dispose();
+    o.material = mat;
+  });
+}
+
 /** From a ship's middle to its furthest wing tip, fires and lights left out. */
 function halfSpan(group: THREE.Group): number {
   group.updateMatrixWorld(true);
@@ -963,7 +1062,7 @@ export function buildFighter(
   /** Which pirate paint job a gunship wears (its number in the battle). */
   livery = 0,
   /** An Ember ship's colour and wear (yours, from the ship menu). */
-  look?: ShipLook,
+  look: ShipLook = DEFAULT_SHIP_LOOK,
 ): FighterView {
   if (kind === 'gunship' || kind === 'sputnik' || kind === 'reaver' || kind === 'bigsputnik') {
     const { group, glows, plumes } =
@@ -1007,7 +1106,7 @@ export function buildFighter(
   return {
     group,
     half: halfSpan(group),
-    damage: weather(group, { worn: look?.wear === 'worn' }),
+    damage: weather(group, { finish: look.wear, neon: litColour(look), lines: look.lines }),
     update(t, dt, speedN, pose = CRUISE_POSE) {
       ship.update(FLYING, t, dt, 0.8 + speedN, speedN, speedN > 0.8 ? speedN - 0.6 : 0);
       for (const l of lights) l.visible = (t * 1.2 + l.position.x * 0.01) % 1 < 0.18;

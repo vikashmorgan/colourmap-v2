@@ -252,8 +252,12 @@ device (`drive.space.design`).
 | Category | Variations (first is the default) | Shown |
 | --- | --- | --- |
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
-| Ship colour | Chrome and fifteen more shades (Round 24) | your ship on the turntable |
-| Ship finish | Clean, Worn | your ship on the turntable |
+| Ship colour | Five metals and fifteen shades (Rounds 24, 40) | your ship on the turntable |
+| Ship finish | Clean, Worn, Damaged | your ship on the turntable |
+| Ship hull | Black, Same metal, No hull | your ship on the turntable |
+| Ship reactors | Turbines, Open rings, Flat slits, Clusters, Four, One big | your ship on the turntable |
+| Neon colour | Fire, Gold, Amber, Red, Rose, Cream, Ice blue | your ship on the turntable |
+| Neon lines | Edges, Stripes, Flow, Chevrons, No neon | your ship on the turntable |
 | Ship windows | Black, Same metal | your ship on the turntable |
 | Wingmen | All kinds, or all one of the six | the first wingman on the turntable |
 | Pirates | Gunships and Sputniks (7 + 6), Gunships (10), Sputnik swarm (2 + 14) | a gunship and a Sputnik |
@@ -992,6 +996,8 @@ all the ships around … you have to get close to them".
 
 ## Round 24: your ship's colour and wear (built 2026-12-24)
 
+(Round 40 made the shades balls to swipe and calls this Worn finish Damaged.)
+
 Asked 2026-12-24: "in the start when I choose my spaceship, like let's say for the rebels, then I can
 also choose like the tone of color that I want for the ship … a worn or not worn effect and the
 different like color shades, so I can choose my color."
@@ -1634,3 +1640,33 @@ space for fire. If not clean make reactors longer than back of ship".
   wide ship rises a little as it leans low over the sand, so no wing cuts into it.
 - The race itself is unchanged: speeds, flame, rivals and track.
 - Code: `lib/art/ship-feel.ts`, `components/drive/ship-frames.ts` (`pairFins`), `components/space/fighters.ts`.
+
+## Round 40: the start menu, metal balls, reactors and neon (built 2026-12-25)
+
+Asked 2026-12-25: "show me diff reactor types for the ships. And how we do a good start menu where I can
+spin ship full way also a bit up down rotations. Loves the diff metal balls we had at the start for
+mars. That we swiped left right and texture we had. Not full worn but textured metal we had. So clean
+worn and damaged is the last one (current worn)", "And diff neon light variations for each ship."
+
+- **Spin it.** In the start menu a drag anywhere round the ship turns it, all the way round and as often
+  as you like, and tips it up to 34 degrees up or down. A flick runs on and settles. Three seconds after
+  you let go it turns slowly by itself again, tipped a
+  little toward you.
+- **Four parts under the ship**, one at a time so it fits a phone: Metal, Reactors, Neon, Hull. On
+  Reactors the ship turns its back to you.
+- **Metal balls.** Every metal is a ball drawn in the ship's own material and light. Swipe the row left
+  and right: the ball that stops in the middle is your metal. A tap works too. Four bare metals are new:
+  old chrome, gold, bronze and pyrite. The balls wear the chosen finish. Without 3D they are plain colours.
+- **Three finishes.** Clean. **Worn**: whole metal with a soft hand-beaten surface and warm darker shades,
+  no flakes, stains or scratches. **Damaged**: what Worn was until now. A ship saved as Worn before this
+  opens as Damaged, so it looks the same.
+- **Six reactors**: Turbines (each ship's own), Open rings (a hoop with a spike in it), Flat slits (one
+  wide flat flame), Clusters (three small bells each), Four, and One big on top. On every ship, with
+  only fire behind them. The Cross has four already, so its Turbines and Four are the same. They change
+  the look, not how the ship flies.
+- **Neon**: seven colours, Fire being the flame's own, in four ways: the frame's **Edges**, **Stripes**
+  across, **Flow** along, or **Chevrons**. The lines are placed by the ship's own shape, so each ship
+  wears them differently. The Saucer's rim lamps take the colour too. No neon puts every line out.
+- The hangar's pod has the same four parts. Everything is kept on this device, like the rest of the design.
+- Code: `lib/art/ship-stand.ts`, `components/space/ShipPaint.tsx`, `components/space/metal-balls.ts`,
+  `components/drive/reactors.ts`, `components/space/ship-paint.ts`.

@@ -427,13 +427,41 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('turns your ship on the menu’s stand under your finger, tips it, and shows its back', () => {
+    const { scene } = make();
+    scene.show('ship');
+    run(scene, 0.1);
+    const you = scene.battle.crafts.find((c) => c.player);
+    const group = () =>
+      (scene as unknown as { views: Map<number, { group: THREE.Group }> }).views.get(you?.id ?? -1)
+        ?.group as THREE.Group;
+    const toward = (v: THREE.Vector3) => v.clone().applyQuaternion(group().quaternion);
+    const camera = (scene as unknown as { camera: THREE.Camera }).camera;
+    const nose = new THREE.Vector3(0, 0, 1);
+    const before = toward(nose);
+    scene.spinShip(90, 0, 0.1);
+    run(scene, 0.05);
+    expect(before.angleTo(toward(nose))).toBeGreaterThan(0.8);
+    // Dragged down, its top comes toward you.
+    const off = camera.position.clone().sub(group().position).setY(0).normalize();
+    scene.spinShip(0, 60, 0.1);
+    run(scene, 0.05);
+    expect(toward(new THREE.Vector3(0, 1, 0)).dot(off)).toBeGreaterThan(0.2);
+    scene.letGoShip();
+    scene.showBack(true);
+    run(scene, 4);
+    // Its nose points away from the camera.
+    expect(toward(nose).dot(off)).toBeLessThan(-0.6);
+    scene.dispose();
+  });
+
   it('repaints only your ship, the battle left running', () => {
     const { scene } = make();
     run(scene, 0.3);
     const drawn = (scene as unknown as { scene: THREE.Scene }).scene.children;
     const battle = scene.battle;
     const count = drawn.length;
-    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, colour: 'rust', wear: 'worn' });
+    scene.setDesign({ ...DEFAULT_SPACE_DESIGN, colour: 'rust', wear: 'damaged' });
     expect(scene.battle).toBe(battle);
     expect(drawn).toHaveLength(count);
     let worn = 0;

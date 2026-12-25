@@ -16,6 +16,7 @@ import * as THREE from 'three';
 
 import { buildBody } from '@/components/drive/bodies';
 import { addNeon } from '@/components/drive/neon';
+import { type ReactorShape, reactorFlames, reactorPod } from '@/components/drive/reactors';
 import { buildFrame, nacelle, pairFins, pylon } from '@/components/drive/ship-frames';
 import type {
   BikeLiftId,
@@ -671,6 +672,10 @@ export function reactorLayout(
  * past the ship's back so only fire is behind them, and the hull left off if you choose so. */
 export interface SpaceBuild {
   bare: boolean;
+  /** The reactors' shape; the ribbed or sleek turbine when left out. */
+  mouth?: ReactorShape;
+  /** The light lines' colour; the fire's when left out. */
+  neon?: THREE.Color;
 }
 /** How far a reactor's mouth is behind its middle, and where it opens on a space ship: every frame
  * ends by z -0.5. */
@@ -819,7 +824,10 @@ export function buildShip(
   // The light lines along the new frames' edges and engines (and the pilot's helmet), in the fire's
   // colour.
   const lineColour = (f: Fire) => new THREE.Color(...f.stops[1]).multiplyScalar(1.6);
-  const light = new THREE.MeshBasicMaterial({ color: lineColour(fire), toneMapped: false });
+  const light = new THREE.MeshBasicMaterial({
+    color: space?.neon ?? lineColour(fire),
+    toneMapped: false,
+  });
   if (!classic) {
     buildFrame(
       parts.frame as Exclude<FrameId, 'classic'>,
@@ -998,8 +1006,10 @@ export function buildShip(
     pod.position.set(pl.x, pl.y, pl.z);
     pod.scale.setScalar(pl.s);
     body.add(pod);
-    if (!classic) nacelle(pod, { paint, dark, trim, light });
-    if (classic) {
+    const mouth = space?.mouth;
+    if (mouth) reactorPod(pod, mouth, { paint, dark, trim, light });
+    else if (!classic) nacelle(pod, { paint, dark, trim, light });
+    else {
       const housing = new THREE.Mesh(
         new THREE.CylinderGeometry(0.42, 0.36, 2.2, 28, 1, true),
         paint,
@@ -1037,13 +1047,15 @@ export function buildShip(
       arm.add(blade);
       fan.add(arm);
     }
-    pod.add(fan);
-    fans.push(fan);
+    if (!mouth || mouth === 'cluster') {
+      pod.add(fan);
+      fans.push(fan);
+    }
     // The nozzle at the back, glowing from inside.
     const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.3, 24, 1, true), dark);
     nozzle.rotation.x = Math.PI / 2;
     nozzle.position.z = -1.22;
-    if (classic) pod.add(nozzle);
+    if (classic && !mouth) pod.add(nozzle);
     // A strut from the pod to the hull, however the pod sits: flat on the Classic, a smooth
     // pylon on the new frames.
     const dx = ((pl.x === 0 ? 0 : side * 0.55) - pl.x) / pl.s;
@@ -1058,18 +1070,16 @@ export function buildShip(
       pod.add(pylon(dx, dy, paint));
     }
     // The fire: a long outer flame and a short hot core, pointing back.
-    for (const [rad, lenK, seed] of [
-      [0.3, 1, side * 1.3 + k],
-      [0.16, 0.55, side * 2.7 + k],
-    ] as const) {
-      const geo = new THREE.ConeGeometry(rad, 1, 24, 6, true);
-      const mat = fireMaterial(fire, seed);
+    for (const [n, { x, y, w, h, lenK }] of reactorFlames(mouth).entries()) {
+      const geo = new THREE.ConeGeometry(1, 1, 24, 6, true);
+      geo.scale(w, 1, h);
+      const mat = fireMaterial(fire, side * (1.3 + 1.4 * n) + k);
       mat.uniforms.uLenK.value = lenK;
       const flame = new THREE.Mesh(geo, mat);
       flame.userData.lenK = lenK;
       // Cone tip +y → pointing back (-z).
       flame.rotation.x = -Math.PI / 2;
-      flame.position.z = -1.3;
+      flame.position.set(x, y, -1.3);
       flame.renderOrder = 6;
       pod.add(flame);
       fires.push(mat);
