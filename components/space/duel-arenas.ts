@@ -12,6 +12,7 @@ import { mineArena } from './arena-mine';
 import { templeArena } from './arena-temple';
 import { PULSE } from './copper';
 import { deepMine } from './deep-mine';
+import { domeSky } from './dome-sky';
 import { formations } from './formations';
 import { jungle } from './jungle';
 import { marsSkyDome, skyToward, stepAir } from './mars-air';
@@ -19,8 +20,7 @@ import { boulders, desert, mesas } from './mars-land';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from './mars-props';
 import { marsOasis } from './oasis';
 import { outposts } from './outposts';
-import { JUPITER_DIR, paintPlanet, planet, turnPlanet } from './planet';
-import { SKY, SUN_DIR, starfield } from './props';
+import { SKY, SUN_DIR } from './props';
 
 export type { ArenaView } from './arena-kit';
 
@@ -71,25 +71,18 @@ function spaceAround(renderer: THREE.WebGLRenderer): AroundView {
   const group = new THREE.Group();
   const sun = new THREE.DirectionalLight('#ffd9ad', 2.4);
   sun.position.copy(SUN_DIR).multiplyScalar(100);
-  const jupiter = planet('jupiter');
-  paintPlanet(jupiter, renderer);
-  const far = new THREE.Group();
-  far.add(starfield(), jupiter);
+  const sky = domeSky(renderer);
   const stations = outposts();
   stations.choose('all');
   group.add(sun, sun.target, new THREE.HemisphereLight('#6a5240', '#1a0f0a', 0.7));
-  group.add(far, stations.group);
-  const from = JUPITER_DIR.clone().multiplyScalar(jupiter.position.length());
+  group.add(sky.group, stations.group);
   return {
     group,
     background: new THREE.Color(SKY),
     fog: null,
     update(t, camera) {
       PULSE.value = t;
-      // The stars and the planet ride with the eye, as they do in flight.
-      camera.getWorldPosition(far.position);
-      jupiter.position.copy(from);
-      turnPlanet(jupiter, t);
+      sky.update(t, camera);
       stations.update(t, camera);
     },
   };

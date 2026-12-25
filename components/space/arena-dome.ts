@@ -57,9 +57,6 @@ function shell(f: Forge) {
       const edge = i === 0 || i === n;
       f.rib(m(r - 0.2), m(edge ? 0.85 : 0.42), 1, 0, a, 'copper', eye);
     }
-    // Thin gold bars across the open slice, as an observatory has.
-    for (let i = 1; i < 5; i++)
-      f.rib(m(r), m(0.16), 1, 0, FACE - open / 2 + (open * i) / 5, 'copper', eye);
   });
   for (const s of [-1, 1])
     f.rib(m(r - 1), m(0.09), 1, 0, FACE + s * (open / 2 + 0.035), 'neon', eye);

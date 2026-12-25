@@ -6,7 +6,6 @@
 
 import * as THREE from 'three';
 import { SUN_DIR } from '@/components/space/props';
-import { rng } from '@/lib/art/space';
 
 /** Where Jupiter hangs in the distance (asked 2026-12-19: "Jupiter as the first planet"). */
 export const JUPITER_DIR = new THREE.Vector3(0.38, 0.16, 1).normalize();
@@ -157,12 +156,37 @@ const BODY_VERTEX = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vNormalW;
 varying vec3 vAt;
+varying vec3 vCentre;
 void main() {
   vUv = uv;
+  vCentre = modelMatrix[3].xyz;
   vNormalW = normalize(mat3(modelMatrix) * normal);
   vec4 at = modelMatrix * vec4(position, 1.0);
   vAt = at.xyz;
   gl_Position = projectionMatrix * viewMatrix * at;
+}`;
+
+/** The rings' inner and outer edge, in planet radii. */
+export const RING_REACH: [number, number] = [1.24, 2.27];
+
+/** How thick the rings are (0..1) at a distance from the middle, in planet radii. */
+const RINGS_GLSL = /* glsl */ `
+float ringGrain(float x) {
+  float i = floor(x);
+  float f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(fract(sin(i * 91.17) * 4375.85), fract(sin((i + 1.0) * 91.17) * 4375.85), f);
+}
+float ringAt(float r, float px) {
+  float e = 0.004 + px;
+  float veil = smoothstep(1.24, 1.40, r) * smoothstep(1.53 + e, 1.53 - e, r) * 0.26;
+  float broad = smoothstep(1.53 - e, 1.53 + e, r) * smoothstep(1.95 + e, 1.95 - e, r) * mix(0.72, 1.0, smoothstep(1.55, 1.75, r));
+  float outer_ = smoothstep(2.03 - e, 2.03 + e, r) * smoothstep(2.27 + e, 2.27 - e, r) * 0.68;
+  outer_ *= 1.0 - 0.85 * smoothstep(0.010 + e, 0.004, abs(r - 2.205));
+  /* Hundreds of ringlets, which run together before they would shimmer. */
+  float g = ringGrain(r * 26.0) * 0.45 + mix(0.5, ringGrain(r * 85.0), smoothstep(0.016, 0.005, px)) * 0.35
+    + mix(0.5, ringGrain(r * 240.0), smoothstep(0.006, 0.002, px)) * 0.2;
+  return (veil + broad + outer_ + 0.02 * step(1.95, r) * step(r, 2.03)) * mix(0.42, 1.0, g);
 }`;
 
 /**
@@ -176,6 +200,12 @@ varying vec3 vAt;
 uniform sampler2D uClouds;
 uniform vec3 uSun;
 uniform float uTime;
+#ifdef RINGED
+varying vec3 vCentre;
+uniform vec3 uFlat;
+uniform float uR;
+${RINGS_GLSL}
+#endif
 void main() {
   vec3 n = normalize(vNormalW);
   vec3 v = normalize(cameraPosition - vAt);
@@ -208,6 +238,16 @@ void main() {
   float rim = pow(1.0 - facing, 3.2);
   col += vec3(1.0, 0.50, 0.20) * rim * smoothstep(-0.25, 0.7, sun) * 0.42;
 
+  #ifdef RINGED
+  /* The rings' shadow lies over the clouds as fine dark bands. */
+  vec3 d = (vAt - vCentre) / uR;
+  float up = -dot(d, uFlat) / dot(uSun, uFlat);
+  if (up > 0.0) {
+    float cross_ = length(d + uSun * up);
+    col *= 1.0 - 0.72 * ringAt(cross_, 0.006) * smoothstep(-0.05, 0.15, sun);
+  }
+  #endif
+
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -238,41 +278,81 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** Saturn's rings: a few thin bands of pale dust. */
-function saturnRings(R: number): THREE.Group {
-  const rings = new THREE.Group();
-  const r = rng(41);
-  for (let k = 0; k < 7; k++) {
-    const inner = R * (1.3 + k * 0.13);
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(inner, inner + R * (0.06 + r() * 0.06), 96),
-      new THREE.MeshStandardMaterial({
-        color: k % 2 ? 0xcab896 : 0xa89070,
-        transparent: true,
-        opacity: 0.35 + r() * 0.4,
-        side: THREE.DoubleSide,
-        roughness: 1,
-        envMapIntensity: 0,
-        fog: false,
-        depthWrite: false,
-      }),
-    );
-    rings.add(ring);
-  }
-  rings.rotation.x = -Math.PI / 2 + 0.42;
-  rings.rotation.y = 0.25;
+const RINGS_VERTEX = /* glsl */ `
+varying vec2 vRing;
+varying vec3 vAt;
+varying vec3 vCentre;
+varying vec3 vFlat;
+uniform float uR;
+void main() {
+  vRing = position.xy / uR;
+  vec4 at = modelMatrix * vec4(position, 1.0);
+  vAt = at.xyz;
+  vCentre = modelMatrix[3].xyz;
+  vFlat = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
+  gl_Position = projectionMatrix * viewMatrix * at;
+}`;
+
+/** Ice and dust in the planet's own warm light, with the planet's shadow lying across the far side. */
+const RINGS_FRAGMENT = /* glsl */ `
+varying vec2 vRing;
+varying vec3 vAt;
+varying vec3 vCentre;
+varying vec3 vFlat;
+uniform vec3 uSun;
+uniform float uR;
+${RINGS_GLSL}
+void main() {
+  float r = length(vRing);
+  float a = ringAt(r, fwidth(r));
+  vec3 v = normalize(cameraPosition - vAt);
+  /* Lit from the side you see, or shining through from behind: ice lets most of it pass. */
+  float same = smoothstep(-0.05, 0.05, dot(vFlat, uSun) * dot(vFlat, v));
+  float light = mix(1.0 - 0.25 * a, 1.0, same);
+  /* Behind the planet, seen from the sun. */
+  vec3 d = (vAt - vCentre) / uR;
+  float along = dot(d, uSun);
+  float off = length(d - along * uSun);
+  light *= mix(1.0, smoothstep(0.96, 1.03, off), step(along, 0.0));
+  float tone = ringGrain(r * 17.0 + 3.0);
+  vec3 col = mix(vec3(0.46, 0.23, 0.095), vec3(0.95, 0.60, 0.29), 0.25 + 0.55 * tone + 0.3 * smoothstep(1.5, 1.8, r));
+  col = mix(col, vec3(0.62, 0.45, 0.30), smoothstep(1.98, 2.06, r) * 0.6);
+  gl_FragColor = vec4(col * (light * 0.88 + 0.012), clamp(a, 0.0, 0.96));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** Saturn's rings: one flat sheet, turned a little toward you and leaning, so they stand wide open. */
+function saturnRings(R: number): THREE.Mesh {
+  const rings = new THREE.Mesh(
+    new THREE.RingGeometry(R * RING_REACH[0], R * RING_REACH[1], 256, 1),
+    new THREE.ShaderMaterial({
+      vertexShader: RINGS_VERTEX,
+      fragmentShader: RINGS_FRAGMENT,
+      uniforms: { uSun: { value: PLANET_SUN }, uR: { value: R } },
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  const toYou = JUPITER_DIR.clone().negate();
+  const side = new THREE.Vector3(0, 1, 0).cross(toYou).normalize();
+  const flat = new THREE.Vector3(0, 1, 0).addScaledVector(toYou, 0.36).addScaledVector(side, 0.34);
+  rings.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), flat.normalize());
+  // Drawn after the planet's glow, so the near side lies over it.
+  rings.renderOrder = 1;
   return rings;
 }
 
 /**
  * The planet in the distance: Jupiter, Saturn with its rings, or none. Its clouds stay blank until
- * `paintPlanet` has painted them.
+ * `paintPlanet` has painted them. `size`: against its usual one.
  */
-export function planet(kind: 'jupiter' | 'saturn' | 'none' = 'jupiter'): THREE.Group {
+export function planet(kind: 'jupiter' | 'saturn' | 'none' = 'jupiter', size = 1): THREE.Group {
   const g = new THREE.Group();
   if (kind === 'none') return g;
   const saturn = kind === 'saturn';
-  const R = saturn ? JUPITER_RADIUS * 0.8 : JUPITER_RADIUS;
+  const R = size * (saturn ? JUPITER_RADIUS * 0.8 : JUPITER_RADIUS);
   const body = new THREE.Mesh(
     new THREE.SphereGeometry(R, 128, 64),
     new THREE.ShaderMaterial({
@@ -282,7 +362,10 @@ export function planet(kind: 'jupiter' | 'saturn' | 'none' = 'jupiter'): THREE.G
         uClouds: { value: null },
         uSun: { value: PLANET_SUN },
         uTime: { value: 0 },
+        uFlat: { value: new THREE.Vector3(0, 1, 0) },
+        uR: { value: R },
       },
+      defines: saturn ? { RINGED: 1 } : {},
     }),
   );
   body.name = 'body';
@@ -321,6 +404,7 @@ export function planet(kind: 'jupiter' | 'saturn' | 'none' = 'jupiter'): THREE.G
     body.quaternion
       .copy(rings.quaternion)
       .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+    body.material.uniforms.uFlat.value.set(0, 0, 1).applyQuaternion(rings.quaternion);
     g.add(rings);
   }
   return g;
