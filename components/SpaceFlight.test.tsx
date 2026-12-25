@@ -672,6 +672,18 @@ describe('round 13 sound in the panel', () => {
   });
 });
 
+describe('falling through a gate', () => {
+  it('puts the guns away so nothing covers your ship, and brings them back after', () => {
+    fly();
+    expect(screen.getByRole('button', { name: 'Fire' })).toBeTruthy();
+    act(() => made[0].onStatus(status({ falling: true })));
+    expect(screen.queryByRole('button', { name: 'Fire' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
+    act(() => made[0].onStatus(status({ falling: false })));
+    expect(screen.getByRole('button', { name: 'Fire' })).toBeTruthy();
+  });
+});
+
 describe('the Mars Rally screen', () => {
   const race = (over: object = {}) => ({
     phase: 'race',

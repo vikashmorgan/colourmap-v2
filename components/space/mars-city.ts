@@ -2,14 +2,13 @@
  * The Rebel city on Mars, drawn from the plan in lib/art/mars-city.ts (docs/specs/drive-space.md,
  * "Mars: the gigafactories and the dome city"): the pulse factory (pulse-works.ts), the five City
  * tower designs built huge in the dust with bridges between them, and out toward the moon the
- * dome city: domes lit from inside, floating bubbles with the same light, glass tubes winding
+ * dome city: golden domes and floating golden balls (golden-city.ts), glass tubes winding
  * between them and lit roads on the sand. City blocks fill the streets at the towers' feet. Every
  * wall wears the Mars cladding (mars-skin.ts), every lamp, plume and craft is one of a few shared
  * drawings (mars-life.ts), and what stands still is merged (bake.ts).
  */
 
 import * as THREE from 'three';
-import { glowSprite } from '@/components/drive/vehicles';
 import {
   MARS_BLOCKS,
   MARS_BRIDGES,
@@ -26,6 +25,7 @@ import {
 import { FLARE } from '@/lib/art/pulse-works';
 import { AMBER, GATE_NEON } from './amber';
 import { bakeStill } from './bake';
+import { goldenCity } from './golden-city';
 import { inAir } from './mars-air';
 import { chance } from './mars-land';
 import { type Lamp, lampField, plumes, searchlights, traffic } from './mars-life';
@@ -44,8 +44,6 @@ interface Mats {
   /** Tower walls with rows of lit windows, dark and pale. */
   tower: THREE.Material;
   slab: THREE.Material;
-  /** The little towers under glass: nearly every window lit. */
-  town: THREE.Material;
   concrete: THREE.Material;
   lit: THREE.Material;
   red: THREE.Material;
@@ -266,111 +264,6 @@ function grown(group: THREE.Group, k: Mats, glass: THREE.Material, lamps: Lamp[]
 
 /* ── The dome city ─────────────────────────────────────────── */
 
-/**
- * A small city under glass: a spire in the middle and rings of towers stepping down to the rim,
- * with a ring avenue left open between them. `r` is the glass's radius, `at` how high its floor is.
- */
-function town(r: number, floor: number, seed: number, k: Mats): THREE.Group {
-  const g = new THREE.Group();
-  g.userData.town = true;
-  const next = chance(seed);
-  const wide = Math.sqrt(r * r - floor * floor);
-  const box = (x: number, z: number, w: number, d: number, h: number, turn: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), k.town);
-    m.position.set(x, floor + h / 2, z);
-    m.rotation.y = turn;
-    g.add(m);
-  };
-  // The spire: three steps and a needle.
-  for (const [w, h] of [
-    [0.13, 0.42],
-    [0.09, 0.62],
-    [0.05, 0.76],
-  ])
-    box(0, 0, wide * w, wide * w, wide * h, w * 9);
-  for (const [ring, n, tall] of [
-    [0.24, 9, 0.42],
-    [0.4, 15, 0.31],
-    [0.62, 22, 0.2],
-    [0.78, 28, 0.11],
-  ]) {
-    for (let i = 0; i < n; i++) {
-      if (next() < 0.12) continue;
-      const a = (i / n) * Math.PI * 2 + ring * 5;
-      const rr = wide * (ring + (next() - 0.5) * 0.05);
-      const w = wide * (0.05 + 0.035 * next());
-      box(
-        Math.cos(a) * rr,
-        Math.sin(a) * rr,
-        w,
-        w * (0.7 + 0.6 * next()),
-        wide * tall * (0.55 + 0.7 * next()),
-        -a,
-      );
-    }
-  }
-  return g;
-}
-
-/**
- * A glass ball (or dome): clear where you look straight in, gathering amber toward its rim, with a
- * fine geodesic frame. The warm light comes from the city inside it.
- */
-function litGlass(r: number, dome: boolean): THREE.Group {
-  const g = new THREE.Group();
-  const uMid = { value: new THREE.Vector3() };
-  const glass = inAir(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color(AMBER.body),
-      emissive: new THREE.Color(AMBER.body),
-      emissiveIntensity: 0.5,
-      transparent: true,
-      opacity: 0.9,
-      roughness: 0.3,
-      metalness: 0.1,
-      depthWrite: false,
-    }),
-    {
-      key: 'glass',
-      uniforms: { uMid },
-      pars: `uniform vec3 uMid;
-        // The frame: great triangles over the ball, each line a bar about a metre wide.
-        float frame(vec3 n){
-          vec2 q = vec2(atan(n.x, n.z) * 3.8197, asin(clamp(n.y, -1.0, 1.0)) * 5.7296);
-          vec3 l = vec3(q.y, q.x + q.y * 0.5, q.x - q.y * 0.5);
-          vec3 e = abs(fract(l + 0.5) - 0.5);
-          vec3 w = max(fwidth(l), 0.012);
-          vec3 b = 1.0 - smoothstep(w * 0.6, w * 1.6, e);
-          return max(b.x, max(b.y, b.z)) * smoothstep(0.985, 0.95, abs(n.y));
-        }`,
-      emissive: `
-        vec3 gn = normalize(cross(dFdx(vAirP), dFdy(vAirP)));
-        float rim = pow(1.0 - abs(dot(gn, normalize(cameraPosition - vAirP))), 2.4);
-        float bars = frame(normalize(vAirP - uMid));
-        totalEmissiveRadiance *= (0.35 + 1.5 * rim) * cityBreath(uMid.xz);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.09, 0.05), bars);
-        totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.30, 0.13, 0.04), bars * 0.8);
-        diffuseColor.a = clamp(0.07 + 0.62 * rim + 0.6 * bars, 0.0, 0.92);`,
-    },
-  );
-  const shell = new THREE.Mesh(
-    new THREE.SphereGeometry(r, 64, 32, 0, Math.PI * 2, 0, dome ? Math.PI / 2 : Math.PI),
-    glass,
-  );
-  shell.userData.litGlass = true;
-  // The frame is measured from the ball's own middle, wherever it hangs.
-  shell.onBeforeRender = () => {
-    shell.getWorldPosition(uMid.value);
-  };
-  g.add(shell);
-  // The glow of the city filling the glass, soft and low.
-  const glow = glowSprite(AMBER.body, r * 2.2, dome ? 0.34 : 0.5);
-  (glow.material as THREE.SpriteMaterial).fog = false;
-  glow.position.y = dome ? r * 0.22 : 0;
-  g.add(glow);
-  return g;
-}
-
 /** A glass tube along a curve, with lit rings along it. */
 function glassTube(
   curve: THREE.Curve<THREE.Vector3>,
@@ -405,7 +298,6 @@ export function marsCity(ground: number): MarsCityView {
     iron: skin(0x382c26, { key: 'iron' }),
     tower: skin(0x3a2e29, { key: 'tower', windows: 0.36 }),
     slab: skin(0x6b5142, { key: 'slab', windows: 0.28 }),
-    town: skin(0x5a4436, { key: 'town', windows: 0.55, size: 0.5 }),
     concrete: skin(0x7c6250, { key: 'concrete' }),
     // The lit bands, edges and panes: the warm orange neon (asked 2026-12-22: "not too yellowy …
     // more reddish yellow, orangey"); the lamps keep the lighter amber as the odd touch.
@@ -532,34 +424,15 @@ export function marsCity(ground: number): MarsCityView {
   lamps.push({ at: [FLARE.x, 136, FLARE.z], colour: '#ff7a28', size: 58, blink: -1 });
   lamps.push({ at: [FLARE.x, 131, FLARE.z], colour: '#ffd080', size: 22, blink: -1 });
 
-  // The dome city: lit domes, floating bubbles, tubes between them, lit roads on the sand.
+  // The dome city: golden domes and floating golden balls (golden-city.ts), tubes between them, lit roads on the sand.
   const ringMat = inAir(
     new THREE.MeshBasicMaterial({
       color: new THREE.Color(AMBER.edge).multiplyScalar(1.1),
       toneMapped: false,
     }),
   );
-  const garden = inAir(new THREE.MeshLambertMaterial({ color: 0x4c4a2a }), { key: 'garden' });
-  for (const [i, d] of MARS_DOMES.entries()) {
-    const g = litGlass(d.r, true);
-    g.userData.dome = true;
-    g.position.set(d.x, 0, d.z);
-    g.add(town(d.r * 0.97, d.r * 0.03, 31 + i * 17, k));
-    // Parkland round the towers, and a stone collar where the glass meets the sand.
-    const park = new THREE.Mesh(new THREE.CylinderGeometry(d.r * 0.96, d.r * 0.96, 2, 48), garden);
-    park.position.y = d.r * 0.03 - 0.6;
-    g.add(park);
-    const collar = new THREE.Mesh(
-      new THREE.CylinderGeometry(d.r * 1.015, d.r * 1.06, d.r * 0.05, 64, 1, true),
-      k.concrete,
-    );
-    collar.position.y = d.r * 0.025;
-    g.add(collar);
-    const base = new THREE.Mesh(new THREE.TorusGeometry(d.r * 1.015, 1.3, 6, 72), ringMat);
-    base.rotation.x = Math.PI / 2;
-    base.position.y = d.r * 0.05;
-    g.add(base);
-    lamps.push({ at: [d.x, d.r + 4, d.z], colour: '#ff3a22', size: 16, blink: 3 });
+  for (const d of MARS_DOMES) {
+    lamps.push({ at: [d.x, d.r * 1.17, d.z], colour: '#ff3a22', size: 16, blink: 3 });
     for (let j = 0; j < 12; j++) {
       const at = (j / 12) * Math.PI * 2;
       lamps.push({
@@ -568,27 +441,6 @@ export function marsCity(ground: number): MarsCityView {
         size: 14,
       });
     }
-    group.add(g);
-  }
-  const bubbles: THREE.Group[] = [];
-  for (const [i, b] of MARS_BUBBLES.entries()) {
-    const g = litGlass(b.r, false);
-    g.userData.bubble = true;
-    // A floating town on a deck a little under the bubble's middle.
-    const inside = new THREE.Group();
-    inside.add(town(b.r * 0.94, -b.r * 0.25, 71 + i * 13, k));
-    const deck = new THREE.Mesh(
-      new THREE.CylinderGeometry(b.r * 0.9, b.r * 0.35, b.r * 0.4, 32),
-      k.iron,
-    );
-    deck.position.y = -b.r * 0.45;
-    inside.add(deck);
-    g.add(bakeStill(inside));
-    g.position.set(...b.pos);
-    g.userData.home = b.pos[1];
-    g.userData.moving = true;
-    group.add(g);
-    bubbles.push(g);
   }
   for (const [i, j] of MARS_TUBE_LINKS) {
     const A = MARS_DOMES[i];
@@ -655,15 +507,24 @@ export function marsCity(ground: number): MarsCityView {
 
   // Everything that stands still, in a few pieces; then what burns, breathes and flies.
   bakeStill(group);
+  const gold = goldenCity();
   const beams = searchlights();
-  group.add(lampField(lamps), plumes(works.stacks), traffic(), beams, rockHouse(), works.group);
+  group.add(
+    lampField(lamps),
+    plumes(works.stacks),
+    traffic(),
+    beams,
+    rockHouse(),
+    works.group,
+    gold.group,
+  );
 
   return {
     group,
     update(t) {
       (beams.userData.tick as (t: number) => void)(t);
       works.update(t);
-      for (const [i, b] of bubbles.entries())
+      for (const [i, b] of gold.balls.entries())
         b.position.y = b.userData.home + Math.sin(t * 0.4 + i) * 3;
     },
   };

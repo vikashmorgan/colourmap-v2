@@ -18,7 +18,6 @@ import { stoneSkin, Yard } from './jungle-stone';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 
 export { jungle } from './jungle';
-export { hyperPassage } from './jungle-door';
 
 /** What a ship can hit in the jungle, beside its door. */
 export const JUNGLE_SOLIDS = [

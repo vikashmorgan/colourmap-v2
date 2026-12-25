@@ -94,6 +94,21 @@ describe('the domes and palms', () => {
     expect(OASIS_DOMES.some((d) => d.deck > 0)).toBe(true);
   });
 
+  it('stands some domes on one more floor, solid too, and leaves the great dome as it was', () => {
+    const raised = OASIS_DOMES.filter((d) => d.floor > 0);
+    expect(raised.length).toBeGreaterThanOrEqual(4);
+    expect(raised.length).toBeLessThan(OASIS_DOMES.length);
+    expect(OASIS_DOMES.find((d) => d.kind === 'great')?.floor).toBe(0);
+    const solids = oasisSolids(0);
+    const floors = solids.filter((s) => s.tag === 'oasis-floor');
+    expect(floors).toHaveLength(raised.length);
+    for (const [i, s] of floors.entries()) {
+      if (s.kind !== 'column') throw new Error('a floor is a column');
+      expect(s.r).toBeGreaterThan(raised[i].r);
+      expect(s.y1).toBeGreaterThanOrEqual(raised[i].floor);
+    }
+  });
+
   it('keeps the domes apart', () => {
     OASIS_DOMES.forEach((a, i) => {
       for (const b of OASIS_DOMES.slice(i + 1))

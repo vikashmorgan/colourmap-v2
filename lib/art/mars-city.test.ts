@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DOME_FLOOR,
   GATE_FOOT,
   gateCentre,
   gateSolids,
@@ -104,6 +105,14 @@ describe('the Mars city plan', () => {
     const bubbles = solids.filter((s) => s.tag === 'bubble');
     expect(domes).toHaveLength(MARS_DOMES.length);
     expect(bubbles).toHaveLength(MARS_BUBBLES.length);
+    // Each dome's wall of windows is solid too, right round its foot.
+    const floors = solids.filter((s) => s.tag === 'dome-floor');
+    expect(floors).toHaveLength(MARS_DOMES.length);
+    for (const [i, s] of floors.entries()) {
+      if (s.kind !== 'column') throw new Error('a floor is a column');
+      expect(s.r).toBeGreaterThan(MARS_DOMES[i].r);
+      expect(s.y1 - s.y0).toBeCloseTo(MARS_DOMES[i].r * DOME_FLOOR);
+    }
     for (const b of MARS_BUBBLES) {
       const under = MARS_DOMES.some(
         (d) => Math.hypot(d.x - b.pos[0], d.z - b.pos[2]) < d.r && b.pos[1] - b.r > d.r,

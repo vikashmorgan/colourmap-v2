@@ -329,7 +329,7 @@ it. Enemies have a bit more life … so I have to follow them, chase them".
 - **Clockwork round the gate** ("high-tech stuff around, like clockwork"): the Mars gate wears thin
   dark-metal rings turning at their own speeds (one each way), a geared ring, a ring of ticks with
   every sixth lit amber, broken arcs, and four still brackets with small blinking lamps.
-- **The warp tunnel** ("tunnels with that distant like halo ring … it should be orange"): flying
+- **The warp tunnel** (now the deep dive, see its own part; "tunnels with that distant like halo ring … it should be orange"): flying
   through the gate, you ride 1.8 s down a tube of torn orange light toward a glowing halo ring
   round a dark centre. The fight holds while you ride; the other place is swapped in behind the
   tunnel (0.45 s in), and it fades out over you as you come out of the far gate.
@@ -447,16 +447,35 @@ He asked for "the distance is bigger … so you feel you travel".
   - The core-stage line tells you to drop into the trench.
   - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
 
-## The amber tunnel (built 2026-12-21)
+## The deep dive (built 2026-12-25)
 
-Asked: "the portals that go to Mars … or that shoot you into the furthest part of the map … you
-need to go through that tunnel … like going through some kind of an ocean … at speed."
+First an amber tunnel and a hyperspeed passage: flat pictures held before the camera, painted over
+everything, your ship too. Asked 2026-12-25: "Make the tunnels much better … a feeling of going deep,
+deep, deep down into the earth, or … into the jungle. Just a feeling of moving down, down, down … We
+don't see the spaceship in them." The plan is `lib/art/deep-dive.ts`, the view
+`components/space/deep-dive.ts`.
 
-- **Every portal** rides the tunnel: the Mars gate both ways and the two warp portals.
-- **Look**: his blue vortex picture in his amber. Ring on ring of torn, glowing shelves stream
-  toward you, wide round you and narrowing to a dark core with an amber ring of light far ahead.
-- **Timing**: 3.2 s in all. The tunnel covers the view in 0.5 s, the swap happens at 0.6 s, and it
-  fades off you over the last 0.7 s.
+- **Every gate** leads through it: the Mars gate, the desert and jungle doors, the warp portals, and the
+  way down to the Mars Rally.
+- **You always see your ship.** It flies nose down in front of you from the gate to the far side,
+  engines at full, leaning into each bend. (In the cockpit view you sit in it, as always.)
+- **A real shaft.** One ledge winds down its wall like a stair, so turn under turn shows how deep it
+  goes. The shaft bends, so there is always something still deeper. Great roots cross it and rush
+  past, well off your way. Dust and leaves fall beside you, slower than you do.
+- **Down into the earth** (space, Mars, the portals): beds of rock laid one on another, molten veins,
+  amber crystals, dry roots, sand pouring from the ledge.
+- **Down into the jungle** (to and from the jungle side): moss, ferns, broad leaves and grass growing up
+  toward you, glowing caps, hanging vines, blue-green water. Between desert and jungle the one turns
+  into the other half way down.
+- **Light.** Day at the mouth, then only your ship's lamp, what glows by itself, and a slow light that
+  runs down the shaft ahead of you. At the bottom a glow, which opens onto the place you come to.
+- **In and out without a cut.** The ground opens before you with the world still round it; at the end you
+  see the far place through the open bottom and fall out into it.
+- **Timing**: 6 s. The fight holds, and target markers and the attack buttons are put
+  away, so nothing covers your ship. The far place is swapped in at
+  0.95 s, out of sight. If its code is still on the way, you go on falling until it is there.
+- **Light on a phone**: the world is not drawn while you cannot see it, and the shaft has fewer
+  leaves, crystals and motes.
 
 ## The Reaver and the big Sputniks (built 2026-12-21)
 
@@ -499,9 +518,9 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
   between the pillars, or over), from a copper drum at the works into the first tower, and two sky bridges hung between towers at 330 and 470 m.
-- **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
-  from inside in his amber with a city in silhouette, a lit ring at its foot. Five glass bubbles
-  float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
+- **The dome city** (out toward the moon): five domes in full gold, the middle one 220 m in radius, and
+  five golden balls floating above them, bobbing gently (they were glass until 2026-12-25; see
+  "the golden dome city" below). Glass tubes with lit rings arc between the
   domes and wind up round each dome to its bubble; lit roads run on the sand beneath, and one runs
   to the works.
 - **Solid**: towers, the works, the gate's deck, coolers, bridge decks, pillars, pipes, domes and
@@ -578,9 +597,6 @@ shade, storm), `components/space/mars-air.ts` (sky and haze), `mars-land.ts`, `m
   reach (it was a megacity of dark towers until 2026-12-24).
 - **Walls.** Plates and seams, rust streaks, dust at the foot and on the roofs, and lit amber
   windows that clump by floor. Far off, the fine detail melts into its average so nothing crawls.
-- **Under the glass.** Each dome and bubble holds a real little city: a spire, rings of towers
-  stepping down to the rim, and parkland. The glass is clear where you look straight in and amber
-  at its rim, with a geodesic frame.
 - **Life.** Craft fly lanes between the towers, down the streets and out to the domes (warm lights
   coming, red going); searchlights sweep the dust; steam and smoke lean on the wind; a gas flare
   burns at the kilns; street lamps and red warning lamps.
@@ -903,11 +919,28 @@ these zones to the map so they kind of create a larger map".
 - **Golden domes**, in the stations' own worn metal but gold: one great ribbed dome with a round door
   over the water, a cluster, a tower, and one each of the eye, the stacked and the split dome round the
   shore, and one on an islet. Four round houses stand on legs over the shallows, joined by a pier.
+- **One more floor** (2026-12-25: "this one's fine as it is, but others can have like one more layer
+  below with like windows"): the eye, the stacked and the split dome, and two of the houses on legs,
+  stand on an extra floor of round windows with a ledge and a line of light. The great dome does not.
 - **Palms**: groves leaning over the water, thinner up the sand, moving in the wind and more in a
   storm, with grass and tufts at their feet. You can fly through them and the pier; domes are solid.
 - The pale sand fades into Mars's red, with the same red stone at the waterline.
 - The leaves are a dry olive green, not a bright one, and hold no sand.
 - From far off the palms are drawn plainer.
+
+## Mars: the golden dome city (built 2026-12-25)
+
+Asked 2026-12-25, of the glass domes and the glass balls over them: "do them in full gold … we don't
+necessarily need to see what's inside … a bit geometric, triangles shape … those balls of gold".
+
+- **Shells.** Flat gold triangles in paler gold bars, in the gold of the oasis's great dome. Each
+  triangle takes the low sun its own way. Round warm windows sit in a regular pattern of triangles.
+- **Domes** stand on a wall of round windows, two floors of it under the greatest, with a line of light
+  under each ledge and a small lantern on the crown. Places and sizes are as before.
+- **Balls** wear a belt with a thin line of light, a spire, and a collar where the glass tube arrives.
+- Nothing is drawn inside any more. The tubes, roads and lamps between them stay.
+- Solid as before, the walls of windows too, and they throw a full shadow on the sand.
+- From far off each is drawn plainer.
 
 ## Mars: the desert town (built 2026-12-24)
 
@@ -1483,7 +1516,7 @@ and "a massive golden bell".
 
 - **A second door on Mars**, a stone ring in the desert, leads through a passage of red light to the
   jungle, and the same door leads home. It is a place of its own, like space and Mars. If its code
-  is still on the way, the ride lasts until it is there.
+  is still on the way, the ride lasts until it is there. (The passage is now the deep dive, down into the jungle.)
 - **One plan from the sky.** A red lake in the middle, straight ways and circles round it, and the
   same left and right: the great temple north, the door south, the city west, the mine east. Six
   engraved figures lie between the ways and mark ground for what comes next.

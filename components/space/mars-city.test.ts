@@ -25,34 +25,18 @@ describe('the Mars city view', () => {
     };
     expect(count('pulseWorks')).toBe(1);
     expect(count('tower')).toBe(MARS_TOWERS.length);
-    expect(count('dome')).toBe(MARS_DOMES.length);
-    expect(count('bubble')).toBe(MARS_BUBBLES.length);
+    expect(count('goldDomes')).toBe(1);
+    expect(count('goldBall')).toBe(MARS_BUBBLES.length);
     expect(count('tube')).toBeGreaterThan(MARS_DOMES.length);
     expect(count('bridge')).toBeGreaterThan(2);
   });
 
-  it('lights the domes and bubbles from inside with glowing glass', () => {
-    const v = marsCity(0);
-    let glass = 0;
-    v.group.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.userData.litGlass) {
-        glass++;
-        const m = o.material as THREE.MeshStandardMaterial;
-        expect(m.transparent).toBe(true);
-        expect(m.emissiveIntensity).toBeGreaterThan(0);
-      }
-    });
-    expect(glass).toBe(MARS_DOMES.length + MARS_BUBBLES.length);
-  });
-
-  it('gives every stack a plume, fills the streets with blocks and a town under each glass', () => {
+  it('gives every stack a plume and fills the streets with blocks', () => {
     const v = marsCity(0);
     const found: Record<string, number> = {};
-    let towns = 0;
     v.group.traverse((o) => {
       for (const k of ['plumes', 'lamps', 'traffic', 'searchlights', 'blocks'])
         if (o.userData[k]) found[k] = o.userData[k];
-      if (o.userData.town) towns++;
     });
     // The cooling towers steam and the factory's chimneys smoke.
     expect(found.plumes).toBe(MARS_COOLERS.length + CHIMNEYS.length);
@@ -60,7 +44,6 @@ describe('the Mars city view', () => {
     expect(found.lamps).toBeGreaterThan(100);
     expect(found.traffic).toBeGreaterThan(200);
     expect(found.searchlights).toBeGreaterThan(2);
-    expect(towns).toBe(MARS_DOMES.length + MARS_BUBBLES.length);
   });
 
   it('draws each block inside the box you bump into', () => {
@@ -85,12 +68,12 @@ describe('the Mars city view', () => {
     }
   });
 
-  it('bobs the bubbles, and costs a phone few draws', () => {
+  it('bobs the golden balls, and costs a phone few draws', () => {
     const v = marsCity(0);
     const bubbles: THREE.Object3D[] = [];
     let draws = 0;
     v.group.traverse((o) => {
-      if (o.userData.bubble) bubbles.push(o);
+      if (o.userData.goldBall) bubbles.push(o);
       // Only one of a far copy's two levels is ever drawn.
       for (let up = o; up.parent; up = up.parent)
         if (up.parent instanceof THREE.LOD && up.parent.levels[0].object !== up) return;
