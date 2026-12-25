@@ -91,9 +91,14 @@ const light = (colour: string, k = 1) =>
 
 /* ── Plates ────────────────────────────────────────────────── */
 
+/** Set while a plain shark is being made, for phones: the same shapes with fewer corners. */
+let plain = false;
+
 /** Where samples go across a plate `long` m wide: close together at its rolled edges. */
 function cuts(long: number, n: number): number[] {
-  const rim = [0, 0.02, 0.045, 0.08, 0.14].filter((v) => v < long * 0.35);
+  const rim = (plain ? [0, 0.03, 0.08] : [0, 0.02, 0.045, 0.08, 0.14]).filter(
+    (v) => v < long * 0.35,
+  );
   const last = rim[rim.length - 1];
   const mid = Array.from({ length: n - 1 }, (_, i) => last + ((long - 2 * last) * (i + 1)) / n);
   return [...rim, ...mid, ...rim.map((v) => long - v).reverse()].map((v) => v / long);
@@ -109,8 +114,12 @@ function plate(
   long: number,
   { deep = 0.12, lap = 0.05, n = 10, flip = false } = {},
 ): THREE.BufferGeometry {
-  const us = cuts(wide, n);
-  const vs = cuts(long, Math.max(4, Math.round(n * 0.7)));
+  const few = plain ? Math.max(2, Math.round(n * 0.45)) : n;
+  const us = cuts(wide, few);
+  const vs = cuts(
+    long,
+    plain ? Math.max(2, Math.round(few * 0.6)) : Math.max(4, Math.round(n * 0.7)),
+  );
   const pos: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
@@ -197,7 +206,7 @@ const skull = (a: number, z: number, h: number): V3 => {
 };
 
 const bolts = (at: V3[], r = 0.035): Piece[] =>
-  at.map((p) => ({ geo: moved(new THREE.SphereGeometry(r, 8, 6), p), colour: RIMG }));
+  plain ? [] : at.map((p) => ({ geo: moved(new THREE.SphereGeometry(r, 8, 6), p), colour: RIMG }));
 
 /** Plates laid over a round surface: rows of angles (degrees from the top), each with its colour. */
 function armour(
@@ -417,7 +426,7 @@ function teeth(
       [1, 0.05],
       [0.9, 0.2],
     ];
-    const geo = lathe(prof, 14);
+    const geo = lathe(prof, plain ? 7 : 14);
     geo.scale(wide, h, wide * 0.42);
     geo.rotateX(lean);
     geo.rotateY(turn);
@@ -474,7 +483,7 @@ void main() {
   vec3 p = mix(uFrom, uTo, position.x);
   vec3 eye = cameraPosition - p;
   vec3 side = normalize(cross(uTo - uFrom, eye) + vec3(1e-5, 0.0, 0.0));
-  p += side * position.y * max(uWidth, length(eye) * 0.004);
+  p += side * position.y * max(uWidth, length(eye) * 0.0055);
   vS = position.x * distance(uFrom, uTo); vU = position.x; vV = position.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
@@ -614,6 +623,7 @@ export interface MegalodonView {
   update(s: Swim): void;
   /** Fires both eyes at a place in the world; `amount` 0 is off. Call after update(). */
   look(at: THREE.Vector3, amount: number): void;
+  dispose(): void;
 }
 
 const SEAT_Z = 3.15;
@@ -641,7 +651,17 @@ function sway(z: number, s: Swim): [number, number] {
   return [at(z), (at(z + 0.3) - at(z - 0.3)) / 0.6];
 }
 
-export function buildMegalodon(env: THREE.Texture | null = null): MegalodonView {
+/** `simple` makes it of far fewer triangles, for phones. */
+export function buildMegalodon(env: THREE.Texture | null = null, simple = false): MegalodonView {
+  plain = simple;
+  try {
+    return build(env);
+  } finally {
+    plain = false;
+  }
+}
+
+function build(env: THREE.Texture | null): MegalodonView {
   const group = new THREE.Group();
   group.name = 'megalodon';
   const skin = goldSkin(env);
@@ -1196,7 +1216,15 @@ export function buildMegalodon(env: THREE.Texture | null = null): MegalodonView 
     }
   };
   update({ t: 0, pace: 0, bend: 0, jaw: 0 });
-  return { group, seat, grip, rays, update, look };
+  const dispose = () => {
+    for (const root of [group, rays])
+      root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      });
+  };
+  return { group, seat, grip, rays, update, look, dispose };
 }
 
 /** Lower teeth: the same blades, pointing up. */

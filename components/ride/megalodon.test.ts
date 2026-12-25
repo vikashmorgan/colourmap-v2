@@ -33,6 +33,23 @@ describe('the golden megalodon', () => {
     expect(v.grip.y).toBeGreaterThan(0);
   });
 
+  it('has far fewer triangles for a phone, in the same size', () => {
+    const count = (o: THREE.Object3D) => {
+      let n = 0;
+      o.traverse((m) => {
+        if (m instanceof THREE.Mesh)
+          n += (m.geometry.index ?? m.geometry.attributes.position).count / 3;
+      });
+      return n;
+    };
+    v.update(STILL);
+    const small = buildMegalodon(null, true);
+    expect(count(small.group)).toBeLessThan(count(v.group) * 0.45);
+    const size = new THREE.Box3().setFromObject(small.group).getSize(new THREE.Vector3());
+    expect(size.z).toBeCloseTo(box().getSize(new THREE.Vector3()).z, 0);
+    small.dispose();
+  });
+
   it('opens its mouth downward', () => {
     v.look(new THREE.Vector3(0, 0, 60), 0);
     const chin = () => {
