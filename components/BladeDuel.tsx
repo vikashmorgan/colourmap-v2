@@ -21,6 +21,7 @@ import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
+import { FIGHTS_HREF } from '@/lib/art/fights';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -89,7 +90,8 @@ function Line({ u, colour, label }: { u: number; colour: string; label: string }
   );
 }
 
-export default function BladeDuel() {
+/** `fights`: opened as Arena Sword Fights (docs/specs/drive-fights.md), so Leave goes back there. */
+export default function BladeDuel({ fights = false }: { fights?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<DuelScene | null>(null);
   const promptRef = useRef<HTMLButtonElement>(null);
@@ -361,7 +363,7 @@ export default function BladeDuel() {
             </div>
           )}
         </div>
-        <Link href="/geometry-field/mothership" style={pill}>
+        <Link href={fights ? FIGHTS_HREF : '/geometry-field/mothership'} style={pill}>
           Leave
         </Link>
       </header>

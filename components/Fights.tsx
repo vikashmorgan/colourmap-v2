@@ -1,0 +1,36 @@
+/**
+ * The two ways to fight (docs/specs/drive-fights.md): space combat and the arena sword fights, each
+ * a picture that fills its half of the screen. One tap and you are in it.
+ */
+
+import Link from 'next/link';
+import { labelFace, lit } from '@/components/drive/lettering';
+import { FIGHTS } from '@/lib/art/fights';
+
+export default function Fights() {
+  return (
+    <main className="fights">
+      <style>{`
+        .fights { position: fixed; inset: 0; z-index: 1300; display: grid; gap: 4px; background: #0b0907; grid-auto-rows: minmax(0, 1fr) }
+        .fight { position: relative; overflow: hidden; display: grid; align-content: end; justify-items: center; gap: 8px; text-align: center; text-decoration: none;
+          padding: 24px 24px calc(32px + env(safe-area-inset-bottom)) }
+        .fight img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transition: transform 600ms ease-out }
+        .fight::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(rgba(11,9,7,0), rgba(11,9,7,.88)) }
+        .fight > span { position: relative; z-index: 1 }
+        .fight:hover img, .fight:focus-visible img { transform: scale(1.03) }
+        .fight:focus-visible { outline: 2px solid #ffe2b4; outline-offset: -8px }
+        @media (orientation: landscape) { .fights { grid-auto-rows: auto; grid-template-columns: 1fr 1fr } }
+        @media (prefers-reduced-motion: reduce) { .fight img { transition: none } }
+      `}</style>
+      {FIGHTS.map((f) => (
+        <Link key={f.href} href={f.href} className="fight" aria-label={f.name}>
+          <img src={f.picture} alt="" />
+          <span style={lit('clamp(28px, 3.4vw, 48px)', true)}>{f.name}</span>
+          <span style={{ fontFamily: labelFace, fontSize: 16, color: 'rgba(255,248,240,0.88)' }}>
+            {f.line}
+          </span>
+        </Link>
+      ))}
+    </main>
+  );
+}

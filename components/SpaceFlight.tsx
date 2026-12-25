@@ -26,6 +26,7 @@ import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
+import { FIGHTS_HREF } from '@/lib/art/fights';
 import {
   type BattleEvent,
   type CrewId,
@@ -216,7 +217,8 @@ export function saveSpaceDesign(d: SpaceDesign) {
   }
 }
 
-export default function SpaceFlight() {
+/** `fights`: opened as Space Combat (docs/specs/drive-fights.md), straight into the battle. */
+export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<SpaceScene | null>(null);
@@ -245,7 +247,7 @@ export default function SpaceFlight() {
   const nextRadio = useCallback(() => setRadio(radioQueue.current.shift() ?? null), []);
   /** The launch menu, open before you fly (asked 2026-12-19: "choose your ship in the little
    * menu"). */
-  const [launching, setLaunching] = useState(true);
+  const [launching, setLaunching] = useState(!fights);
   const launchingRef = useRef(launching);
   launchingRef.current = launching;
   /** The design space: open or not, the category shown, and the design. */
@@ -868,10 +870,10 @@ export default function SpaceFlight() {
               .space-menu { grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
             }`}</style>
             <Link
-              href={DRIVE_HREF}
+              href={fights ? FIGHTS_HREF : DRIVE_HREF}
               style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
             >
-              Space Race
+              {fights ? 'All fights' : 'Space Race'}
             </Link>
             <button
               type="button"
