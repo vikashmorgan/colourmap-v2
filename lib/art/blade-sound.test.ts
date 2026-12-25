@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bladeCue, humOf, sideOf } from './blade-sound';
+import { ARENA_IDS, FORCE } from './duel-arenas';
 
 const ear = { pos: [0, 7] as [number, number], view: Math.PI };
 
@@ -49,6 +50,12 @@ describe('what a blade fight sounds like', () => {
       'wake',
     ]);
     expect(bladeCue({ type: 'dodge', id: 0 }, ear)).toBeNull();
+  });
+
+  it('gives each arena’s power a voice of its own', () => {
+    const kind = (name: string) =>
+      bladeCue({ type: 'power', name, at: [0, 0], mine: true }, ear)?.kind;
+    expect(ARENA_IDS.map((id) => kind(FORCE[id].name))).toEqual(['ring', 'sand', 'bell', 'jet']);
   });
 
   it('comes from the side it happens on', () => {

@@ -2,7 +2,8 @@
 
 Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/blade-moves.ts`.
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
-`components/blade/{scene,body,light,slice,place}.ts`. Panel: `components/BladeDuel.tsx`.
+`components/blade/{scene,body,light,slice,place,arena-place}.ts`. Places: `lib/art/blade-places.ts`.
+Panel: `components/BladeDuel.tsx`.
 
 ## Why
 
@@ -18,8 +19,8 @@ make it flow well".
 
 ## The fight
 
-You are the main character, unchanged: the rim helmet, the two oxygen bottles, the chrome. The fight
-is in the pirates' ball room, on a dark polished floor the blades show in. Five rounds: three space
+You are the main character, unchanged: the rim helmet, the two oxygen bottles, the chrome. You
+choose where (see "Where you fight"). Five rounds: three space
 crabs; the brute with two crabs; two pirate guards; three of them; then **Eclipse**, the rival: black
 and red, taller than you, a cape, and a hilt that lights a second blade at two thirds of its life and
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
@@ -35,10 +36,34 @@ the same round.
   about three seconds. One Force press throws them all at whoever you face. The rival does the same to
   you late in the fight; a guard raised in time sends its light back.
 - **The place.** Blows you land fill the ring round the Force button. Full, the push also wakes the
-  place: here the great sphere, and everyone near loses their weight and floats, for you to cut. A
-  place is a `Place` with a `Power` (`components/blade/place.ts`), so other arenas bring their own.
+  place you fight in, each its own way. If Eclipse is calling the place on you, your full push takes
+  it back.
 
-**Buttons that come up**, over whoever they are about: Finish (a broken guard: one leaping last cut),
+## Where you fight
+
+The page opens on five names, each with a line on what a full Force does there. `?place=ball`,
+`temple`, `mesa`, `dome` or `mine` goes straight in, as "Draw your light blade" does for the ball
+room. When a fight ends, "Another place" brings the names back. The arenas are the four in
+`drive-space.md` ("Four duel arenas"), at their real spots with their own surroundings, and are only
+loaded once chosen.
+
+| Place | Full Force | What it does |
+| --- | --- | --- |
+| The Ball Room | Weightless | The great sphere wakes; everyone near floats, for you to cut |
+| The Ring Temple | Ring fall | A gold ring comes down round your rival and holds it for two seconds |
+| The Lone Stone | Sand wall | A wall of sand between you: no blow, push or thrown light comes through it, and whoever it hides you from can neither guard nor attack |
+| The Golden Dome | Bell | A wave of sound runs out over the floor from you and throws whoever it meets |
+| The Red Lake | Red jet | The lake shoots up under your rival and throws it |
+
+From its second phase Eclipse calls the ring, the bell and the jet on you, at half the harm and at
+most every nine seconds. The floor shows where before it lands: walk out of the ring or the jet, jump
+the bell's wave (the Jump button comes up). The sand and the floating are only ever yours.
+
+In daylight the wide sheets of light are held to half, so the blades stay the brightest thing there.
+
+## Buttons that come up
+
+They come up over whoever they are about: Finish (a broken guard: one leaping last cut),
 Tap tap (blades locked: the faster hand wins), Jump (a push is coming), Guard (a blow is coming), Push
 (three or more cuts hang). The same button below lights up with it. No other words in the fight but
 the name of who comes.
@@ -76,11 +101,12 @@ and "Draw your light blade" in the pirates' ball room.
 
 ## Rules
 
-- Nothing is saved. `?stage=0` to `4` starts at that round.
+- Nothing is saved. `?stage=0` to `4` starts at that round, with or without `?place=`.
 - Sound is Web Audio only, under your own music, and follows the space game's Sound switch.
-- Nothing stands between the camera and the fight: what stands round the floor is low enough to look over.
+- Nothing stands between the camera and the fight: what stands round the floor is low enough to
+  look over, and a wall of sand or a jet between the camera and you thins to a veil, and
+  the near side of the falling ring dissolves.
 
 ## Not yet
 
-- The four arenas with powers of their own (temple, desert, dome, mine) as places to fight.
 - Playing it offline.

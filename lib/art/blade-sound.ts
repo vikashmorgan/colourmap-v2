@@ -17,7 +17,19 @@ export type BladeSound =
   | 'land'
   | 'slam'
   | 'ignite'
-  | 'wake';
+  | 'wake'
+  | 'ring'
+  | 'sand'
+  | 'bell'
+  | 'jet';
+
+/** What each place's power sounds like; the recording runs from the call, its warning included. */
+export const CALLS: Record<string, BladeSound> = {
+  'Ring fall': 'ring',
+  'Sand wall': 'sand',
+  Bell: 'bell',
+  'Red jet': 'jet',
+};
 
 export interface BladeCue {
   kind: BladeSound;
@@ -75,7 +87,7 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
     case 'phase':
       return own('ignite', 0.9, 0.7);
     case 'power':
-      return own('wake', 1);
+      return own(CALLS[e.name] ?? 'wake', 1);
     default:
       return null;
   }

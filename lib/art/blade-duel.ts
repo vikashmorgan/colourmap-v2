@@ -88,7 +88,9 @@ export const HANG = { life: 3.2, most: 5, speed: 21, far: 20, share: 0.55, r: 1.
 /** This much damage dealt fills the Force. */
 export const CHARGE = 110;
 /** What a place does to whoever it catches. */
-export const CALLED = { damage: 26, knock: 9, float: 1.7, height: 1.5 };
+export const CALLED = { damage: 26, knock: 9, float: 1.7, height: 1.5, held: 1.9, graze: 8 };
+/** The rival calls the place too, from its second phase on: how often, and what it does to you. */
+export const RIVAL_CALL = { wait: 9, share: 0.5, held: 0.9 };
 /** Two blades landing within this of each other lock (s). */
 export const LOCK_NEAR = 0.15;
 export const LOCK = { tap: 0.17, most: 3, wait: 5, gap: 1.75 };
@@ -137,6 +139,7 @@ export interface Fighter {
   /** How long a reel or an open guard lasts. */
   hold: number;
   pushWait: number;
+  callWait: number;
   /* The computer's side of it. */
   wait: number;
   string: number;
@@ -186,7 +189,7 @@ export type DuelEvent =
   | { type: 'unlock'; won: boolean }
   | { type: 'phase'; phase: number }
   | { type: 'crab'; id: number }
-  | { type: 'power'; name: string; at: Vec2 }
+  | { type: 'power'; name: string; at: Vec2; mine: boolean }
   | { type: 'down' }
   | { type: 'won' };
 
@@ -199,11 +202,15 @@ export interface Power {
   wind: number;
   land: number;
   over: number;
-  /** Starts from you rather than from your target. */
-  fromYou?: boolean;
-  /** Lifts whoever it catches off the floor, for you to cut, rather than striking them. */
-  lifts?: boolean;
-  touches(at: Vec2, age: number, p: Vec2): boolean;
+  /** Starts from whoever calls it rather than from their target. */
+  fromCaller?: boolean;
+  /**
+   * What it does: `lift` takes their weight, `strike` hurts and throws, `hold` closes round them for
+   * you to cut, `wall` only stands between: nobody behind it sees, strikes or guards against you.
+   */
+  does: 'lift' | 'strike' | 'hold' | 'wall';
+  /** Whether it is on a spot; `from` is whoever called it, `y` how high the one there is. */
+  touches(at: Vec2, age: number, p: Vec2, o: { from: Vec2; y: number }): boolean;
 }
 
 /** The ball room's own: the great sphere wakes and everything near loses its weight. */
@@ -212,7 +219,7 @@ export const WEIGHTLESS: Power = {
   wind: 0.5,
   land: 0.5,
   over: 2.4,
-  lifts: true,
+  does: 'lift',
   touches: (_at, age) => age >= 0.5 && age < 0.75,
 };
 
@@ -247,7 +254,7 @@ export interface Duel {
   charge: number;
   power: Power;
   /** The place at work: where, for how long, whom it has caught. */
-  called: { at: Vec2; age: number; hit: number[] } | null;
+  called: { at: Vec2; from: Vec2; mine: boolean; age: number; hit: number[] } | null;
   /** Blades locked: with whom, how it is going (-1 lost, 1 won), for how long. */
   lock: { foe: number; push: number; t: number } | null;
   lockWait: number;
@@ -310,6 +317,7 @@ function fighter(id: number, kind: Kind, pos: Vec2, yaw: number): Fighter {
     landed: 9,
     hold: 0,
     pushWait: 0,
+    callWait: 3,
     wait: 1,
     string: 0,
     side: id % 2 ? 1 : -1,
@@ -557,7 +565,7 @@ function land(d: Duel, f: Fighter) {
   const others = f.id === 0 ? [...d.foes] : [d.you];
   let landed = false;
   for (const o of others) {
-    if (o.act === 'down') continue;
+    if (o.act === 'down' || (f.id !== 0 && walled(d, f.pos, o.pos))) continue;
     const reach = m.reach + (isCrab(o) ? 0.8 : 0);
     const dist = gapOf(f, o);
     const inBurst = m.burst > 0 && dist < m.burst;
@@ -680,7 +688,7 @@ function force(d: Duel, f: Fighter, share = 1) {
       if (o.id === 0 && o.act === 'air') d.events.push({ type: 'dodge', id: 0 });
       continue;
     }
-    if (o.act === 'open') continue;
+    if (o.act === 'open' || (!mine && walled(d, f.pos, o.pos))) continue;
     if (d.lock) endLock(d);
     throwBack(o, toward(f, o), FORCE.knock * share * (1 - (dist / FORCE.reach) * 0.5));
     o.hold = 0.55;
@@ -700,12 +708,39 @@ function force(d: Duel, f: Fighter, share = 1) {
     h.yaw = yawOf(h.dir);
   }
   if (flying.length) d.events.push({ type: 'fly', count: flying.length, by: f.id });
-  if (mine && d.charge >= 1 && !d.called) {
+  // Yours takes the place back from a rival who is calling it.
+  if (mine && d.charge >= 1 && !d.called?.mine) {
     d.charge = 0;
-    const at: Vec2 = aim && !d.power.fromYou ? [...aim.pos] : [...f.pos];
-    d.called = { at, age: 0, hit: [] };
-    d.events.push({ type: 'power', name: d.power.name, at });
+    call(d, f, aim);
+    // The push holds the one it is meant for until it lands.
+    if (aim?.act === 'reel') aim.hold = Math.max(aim.hold, d.power.wind + 0.15);
   }
+}
+
+/** How far a shove still carries somebody (m): it dies away at SHOVE_FADE a second. */
+const SHOVE_FADE = 7;
+
+/** Calls the place, to where its target will have been thrown by then. */
+function call(d: Duel, f: Fighter, aim: Fighter | null) {
+  const at: Vec2 =
+    aim && !d.power.fromCaller
+      ? keepIn([aim.pos[0] + aim.shove[0] / SHOVE_FADE, aim.pos[1] + aim.shove[1] / SHOVE_FADE])
+      : [...f.pos];
+  const mine = f.id === 0;
+  d.called = { at, from: [...f.pos], mine, age: 0, hit: [] };
+  d.events.push({ type: 'power', name: d.power.name, at, mine });
+}
+
+/** Whether a wall you called stands between two spots now. */
+function walled(d: Duel, a: Vec2, b: Vec2): boolean {
+  const c = d.called;
+  if (!c || d.power.does !== 'wall') return false;
+  for (let i = 0; i <= 16; i++) {
+    const u = i / 16;
+    const p: Vec2 = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    if (d.power.touches(c.at, c.age, p, { from: c.from, y: 0 })) return true;
+  }
+  return false;
 }
 
 /** The place at work on everyone it touches. */
@@ -713,10 +748,12 @@ function stepPower(d: Duel, dt: number) {
   const c = d.called;
   if (!c) return;
   c.age += dt;
-  for (const o of [...d.foes]) {
-    if (c.hit.includes(o.id) || !d.power.touches(c.at, c.age, o.pos)) continue;
+  const { does } = d.power;
+  for (const o of does === 'wall' ? [] : c.mine ? [...d.foes] : [d.you]) {
+    if (c.hit.includes(o.id) || o.act === 'down') continue;
+    if (!d.power.touches(c.at, c.age, o.pos, { from: c.from, y: o.y })) continue;
     c.hit.push(o.id);
-    if (d.power.lifts) {
+    if (does === 'lift') {
       if (o.act === 'open') continue;
       if (d.lock) endLock(d);
       o.float = CALLED.float;
@@ -726,10 +763,18 @@ function stepPower(d: Duel, dt: number) {
       continue;
     }
     const away = Math.hypot(o.pos[0] - c.at[0], o.pos[1] - c.at[1]) > 0.5;
-    const from = away ? c.at : d.you.pos;
+    const from = away ? c.at : c.from;
     const l = Math.hypot(o.pos[0] - from[0], o.pos[1] - from[1]) || 1;
     const dir: Vec2 = [(o.pos[0] - from[0]) / l, (o.pos[1] - from[1]) / l];
-    hurt(d, o, -1, 'comet', CALLED.damage, dir, CALLED.knock);
+    const by = c.mine ? -1 : -2;
+    const held = does === 'hold';
+    const damage = (held ? CALLED.graze : CALLED.damage) * (c.mine ? 1 : RIVAL_CALL.share);
+    hurt(d, o, by, 'comet', damage, dir, held ? 0 : CALLED.knock);
+    if (held && o.life > 0 && (o.act as Act) !== 'open') {
+      if (d.lock) endLock(d);
+      set(o, 'reel');
+      o.hold = c.mine ? CALLED.held : RIVAL_CALL.held;
+    }
   }
   if (c.age >= d.power.over) d.called = null;
 }
@@ -785,7 +830,12 @@ function stepHung(d: Duel, dt: number) {
       continue;
     }
     const step = HANG.speed * dt;
+    const was = h.pos;
     h.pos = [h.pos[0] + h.dir[0] * step, h.pos[1] + h.dir[1] * step];
+    if (!h.mine && walled(d, was, h.pos)) {
+      spend(d, h);
+      continue;
+    }
     h.gone += step;
     for (const o of h.mine ? [...d.foes] : [d.you]) {
       if (h.hit.includes(o.id) || o.act === 'down') continue;
@@ -976,6 +1026,7 @@ function stepCrab(d: Duel, f: Fighter, dt: number) {
   const b = BODIES[f.kind];
   const dist = gapOf(f, you);
   const to = toward(f, you);
+  const blind = walled(d, f.pos, you.pos);
   let ahead = 0;
   let side = 0;
   if (f.act === 'drop') {
@@ -991,7 +1042,7 @@ function stepCrab(d: Duel, f: Fighter, dt: number) {
   } else if (f.act === 'snap') {
     if (!f.struck && f.t >= SNAP.at) {
       f.struck = true;
-      if (dist < SNAP.reach + b.r + 0.3 && you.act !== 'down') {
+      if (dist < SNAP.reach + b.r + 0.3 && you.act !== 'down' && !blind) {
         if (slips(you, f)) d.events.push({ type: 'dodge', id: 0 });
         else if (!guarded(d, you, f, 'cut1'))
           hurt(
@@ -1013,6 +1064,9 @@ function stepCrab(d: Duel, f: Fighter, dt: number) {
       set(f, 'free');
       f.side = d.rand() < 0.5 ? -1 : 1;
     }
+  } else if (blind) {
+    // It has lost you: it feels its way along the sand.
+    side = f.side * 0.4;
   } else if (dist < SNAP.reach + b.r * 0.5 && d.turn <= 0 && you.act !== 'down') {
     set(f, 'snap');
     f.struck = false;
@@ -1045,12 +1099,17 @@ function breakOut(d: Duel, f: Fighter) {
   } else jump(d, f, true);
 }
 
+/** Taking your weight or hiding from you would only stop the fight: the rival leaves those to you. */
+const callable = (d: Duel) => d.power.does === 'strike' || d.power.does === 'hold';
+
 function stepFoe(d: Duel, f: Fighter, dt: number) {
   const { you } = d;
   const b = BODIES[f.kind];
   const rival = f.kind === 'rival';
   const dist = gapOf(f, you);
   const to = toward(f, you);
+  // Behind a wall it has lost you: it neither guards nor strikes, and feels its way along.
+  const blind = walled(d, f.pos, you.pos);
   let want: Vec2 = [0, 0];
   if (f.act !== 'open') f.poise = Math.min(b.poise, f.poise + dt * (rival ? 5 : 3));
   if (f.act === 'free' || f.act === 'guard') {
@@ -1058,7 +1117,7 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     // Your blade comes: guard it, slip back out of it, or take it.
     const danger =
       you.act === 'strike' && !you.struck && f.read !== d.strikes && dist < 5.5 && f.act === 'free';
-    if (danger) {
+    if (danger && !blind) {
       f.read = d.strikes;
       const roll = d.rand();
       if (rival && fromAir(you.move) && roll < 0.35) jump(d, f, true);
@@ -1095,10 +1154,18 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
   }
   if (f.act === 'free' && you.act !== 'down') {
     f.wait -= dt;
-    const mine = f.wait <= 0 && d.turn <= 0;
+    const mine = f.wait <= 0 && d.turn <= 0 && !blind;
     if (mine) {
       const roll = d.rand();
-      if (rival && dist > 4.5 && roll < 0.4) {
+      if (rival && f.phase > 1 && f.callWait <= 0 && !d.called && callable(d)) {
+        // It calls the place on you: the floor shows where, and you have until it lands.
+        set(f, 'push');
+        f.struck = true;
+        f.callWait = RIVAL_CALL.wait;
+        f.wait = 0.9;
+        d.turn = 0.9;
+        call(d, f, you);
+      } else if (rival && dist > 4.5 && roll < 0.4) {
         f.vel = [to[0] * 3, to[1] * 3];
         jump(d, f, false);
         f.struck = false;
@@ -1129,8 +1196,8 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     if (f.act === 'free') {
       // Circles you, closing in as its moment comes.
       const near = f.wait <= 0.3 ? 2.8 : rival ? 4 : 4.8;
-      const ahead = clamp((dist - near) * 0.9, -0.7, 1);
-      const side = f.side * (dist < 8 ? 0.5 : 0.15);
+      const ahead = blind ? 0 : clamp((dist - near) * 0.9, -0.7, 1);
+      const side = f.side * (blind ? 0.25 : dist < 8 ? 0.5 : 0.15);
       want = [(to[0] * ahead + to[1] * side) * b.speed, (to[1] * ahead - to[0] * side) * b.speed];
       if (d.rand() < dt * 0.35) f.side = -f.side;
     }
@@ -1208,6 +1275,7 @@ function stepBody(d: Duel, f: Fighter, dt: number) {
   f.taken = Math.max(0, f.taken - dt * 0.9);
   f.landed += dt;
   f.pushWait = Math.max(0, f.pushWait - dt);
+  f.callWait = Math.max(0, f.callWait - dt);
   if (f.float > 0) {
     // Adrift: up, and a slow turn, until the weight comes back.
     f.float = f.act === 'reel' ? f.float - dt : 0;
@@ -1238,7 +1306,7 @@ function stepBody(d: Duel, f: Fighter, dt: number) {
     f.pos[0] + (f.vel[0] * planted + f.shove[0]) * dt,
     f.pos[1] + (f.vel[1] * planted + f.shove[1]) * dt,
   ]);
-  const fade = Math.exp(-7 * dt);
+  const fade = Math.exp(-SHOVE_FADE * dt);
   f.shove = [f.shove[0] * fade, f.shove[1] * fade];
 }
 
@@ -1290,6 +1358,15 @@ export function promptOf(d: Duel): Prompt {
   if (open) return { kind: 'finish', foe: open.id };
   const pushing = d.foes.find((f) => f.act === 'push' && !f.struck);
   if (pushing) return { kind: 'jump', foe: pushing.id };
+  // A wave along the floor called on you: over it, as it reaches you.
+  const c = d.called;
+  if (c && !c.mine && d.power.fromCaller && d.you.y < 0.5 && !c.hit.includes(0)) {
+    const soon = c.age + 0.3;
+    const foe = d.foes.find((f) => f.kind === 'rival');
+    for (let a = c.age; foe && a < soon; a += 0.04)
+      if (d.power.touches(c.at, a, d.you.pos, { from: c.from, y: 0 }))
+        return { kind: 'jump', foe: foe.id };
+  }
   const coming = d.foes.find(
     (f) =>
       (f.act === 'strike' && !f.struck && f.t > MOVES[f.move].hit * 0.25) ||

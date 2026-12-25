@@ -22,6 +22,8 @@ import {
   forged,
   freeAll,
   heldFor,
+  NEAR,
+  NEAR_GLSL,
   NOISE_ONLY,
   shrunk,
   specks,
@@ -228,7 +230,7 @@ const HEX_GLSL = `
 function redJet() {
   const uUp = { value: 0 };
   const uAge = { value: 0 };
-  const uniforms = { uUp, uAge, uT: PULSE, uBody: LIQUID.uBody, uHot: LIQUID.uHot };
+  const uniforms = { uUp, uAge, uT: PULSE, uBody: LIQUID.uBody, uHot: LIQUID.uHot, uNear: NEAR };
   const g = new THREE.CylinderGeometry(1, 1, 1, 40, 40, true).translate(0, 0.5, 0);
   const column = (r: number, inner: number) => {
     const mesh = new THREE.Mesh(
@@ -242,13 +244,13 @@ function redJet() {
             wide *= 1.0 + 0.34 * (cNoise(vec3(n.xz * 1.6, y * 5.0 - uT * 6.0)) - 0.5);
             vec3 p = n * wide; p.y = y * 10.5 * uUp * (0.9 + 0.2 * cNoise(vec3(n.xz * 2.2, uT * 3.0)));
             vec4 v = modelViewMatrix * vec4(p, 1.0); vN = normalMatrix * n; vE = -v.xyz; gl_Position = projectionMatrix * v; }`,
-        fragmentShader: `uniform float uUp; uniform float uT; uniform vec3 uBody; uniform vec3 uHot; varying vec2 vU; varying vec3 vN; varying vec3 vE; ${NOISE}
+        fragmentShader: `uniform float uUp; uniform float uT; uniform vec3 uBody; uniform vec3 uHot; varying vec2 vU; varying vec3 vN; varying vec3 vE; ${NOISE} ${NEAR_GLSL}
           void main(){ float e = abs(dot(normalize(vN), normalize(vE))); vec2 c = vec2(cos(vU.x * 6.2832), sin(vU.x * 6.2832));
             float n = cNoise(vec3(c * 2.0, vU.y * 7.0 - uT * 7.0)) * 0.6 + cNoise(vec3(c * 5.0, vU.y * 15.0 - uT * 11.0)) * 0.4;
             float a = smoothstep(1.0, 0.62, vU.y + 0.5 * (0.55 - n)) * smoothstep(0.0, 0.1, uUp);
             float heat = clamp(e * 1.1 + 0.8 * (n - 0.45) - 0.5 * vU.y + ${inner.toFixed(2)}, 0.0, 1.2);
             vec3 col = mix(uBody * 0.7, uHot, heat) + vec3(1.0, 0.55, 0.16) * smoothstep(0.75, 1.2, heat) * 0.8;
-            gl_FragColor = vec4(pow(col, vec3(0.62)), a * ${inner > 0 ? '1.0' : '0.72'}); }`,
+            gl_FragColor = vec4(pow(col, vec3(0.62)), a * veil() * ${inner > 0 ? '1.0' : '0.72'}); }`,
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,

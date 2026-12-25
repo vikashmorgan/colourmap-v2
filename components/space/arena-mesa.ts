@@ -18,6 +18,8 @@ import {
   floorState,
   freeAll,
   heldFor,
+  NEAR,
+  NEAR_GLSL,
   specks,
   TAU,
   V,
@@ -208,18 +210,18 @@ function sandWall() {
     const m = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        uniforms: { ...AIR, uUp: up },
+        uniforms: { ...AIR, uUp: up, uNear: NEAR },
         vertexShader: `uniform float uUp; uniform float uAirT; varying vec2 vU; varying vec3 vW; varying vec3 vN;
           void main(){ vU = uv; vec3 p = position; p.y *= mix(0.05, 1.0, uUp);
             p.z += ${out.toFixed(2)} + 0.16 * sin(p.x * 2.3 + uAirT * 3.0 + p.y * 1.7) * uv.y; vN = normalize(mat3(modelMatrix) * normal);
             vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-        fragmentShader: `uniform float uUp; varying vec2 vU; varying vec3 vW; varying vec3 vN; ${AIR_GLSL}
+        fragmentShader: `uniform float uUp; varying vec2 vU; varying vec3 vW; varying vec3 vN; ${AIR_GLSL} ${NEAR_GLSL}
           void main(){
             float x = vU.x * 11.0 + ${seed.toFixed(1)}; float t = uAirT;
             float pour = airNoise(vec2(x * 1.7, vU.y * 2.4 - t * 2.6)) * 0.55 + airNoise(vec2(x * 5.0, vU.y * 5.0 - t * 4.4)) * 0.3 + airNoise(vec2(x * 15.0, vU.y * 9.0 - t * 6.5)) * 0.15;
             float ends = smoothstep(0.0, 0.12, vU.x) * smoothstep(1.0, 0.88, vU.x);
             float crest = smoothstep(1.02, 0.55, vU.y + 0.5 * (0.6 - pour));
-            float a = ends * crest * smoothstep(0.02, 0.35, uUp) * (0.62 + 0.75 * pour);
+            float a = ends * crest * smoothstep(0.02, 0.35, uUp) * (0.62 + 0.75 * pour) * veil();
             // The sun comes through where the sand is thin.
             float sunny = 0.5 + 0.5 * abs(dot(normalize(vN), uSun)); vec3 v = normalize(vW - cameraPosition);
             float through = pow(max(dot(v, uSun), 0.0), 3.0) * (1.0 - pour);

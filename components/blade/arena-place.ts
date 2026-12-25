@@ -1,0 +1,60 @@
+/**
+ * The four duel arenas as places for a blade fight (docs/specs/drive-blade.md): each stands at its
+ * real spot in the game, with what lies round it, and its Force is what a full push calls. Loaded
+ * only when one is chosen: the jungle and the mine come with it.
+ */
+
+import * as THREE from 'three';
+import type { Place } from '@/components/blade/place';
+import { NEAR } from '@/components/space/arena-kit';
+import { aroundArena, BUILD_ARENA } from '@/components/space/duel-arenas';
+import type { Power } from '@/lib/art/blade-duel';
+import { ARENAS, type ArenaId, FORCE, forceTouches } from '@/lib/art/duel-arenas';
+
+const DOES: Record<ArenaId, Power['does']> = {
+  temple: 'hold',
+  mesa: 'wall',
+  dome: 'strike',
+  mine: 'strike',
+};
+
+export function arenaPower(id: ArenaId): Power {
+  const { name, wind, land, over } = FORCE[id];
+  return {
+    name,
+    wind,
+    land,
+    over,
+    does: DOES[id],
+    // The bell's wave runs out from whoever rings it.
+    fromCaller: id === 'dome',
+    touches: (at, age, p, o) => forceTouches(id, at, age, p, o),
+  };
+}
+
+/** `light`: the lighter copy of what lies round it, for a phone. */
+export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: boolean): Place {
+  const view = BUILD_ARENA[id]();
+  const around = aroundArena(id, renderer, light);
+  const group = new THREE.Group();
+  group.add(around.group, view.group);
+  return {
+    group,
+    stage: view.stage,
+    sunlit: true,
+    far: ARENAS[id].world === 'space' ? 12000 : 9000,
+    power: arenaPower(id),
+    floor: true,
+    background: around.background,
+    fog: around.fog,
+    step(t, _dt, hits, camera) {
+      view.step(t, hits);
+      if (camera) around.update(t, camera);
+    },
+    force: (at, age, from) => view.force(at, age, from),
+    near(away) {
+      NEAR.value = away;
+    },
+    dispose: () => view.dispose(),
+  };
+}

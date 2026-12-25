@@ -19,6 +19,7 @@ import { BladeAudio } from '@/components/blade/sound';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
+import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 
 const ink = 'rgba(245,236,220,';
@@ -64,7 +65,7 @@ function Line({ u, colour, label }: { u: number; colour: string; label: string }
         width: '100%',
         height: 4,
         borderRadius: 4,
-        background: `${ink}0.14)`,
+        background: 'rgba(28,16,10,0.6)',
       }}
     >
       <meter
@@ -92,6 +93,9 @@ export default function BladeDuel() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<DuelScene | null>(null);
   const promptRef = useRef<HTMLButtonElement>(null);
+  /** Where you fight: null while you choose, undefined until the address has been read. */
+  const [place, setPlace] = useState<PlaceId | null | undefined>(undefined);
+  const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
   const [ended, setEnded] = useState(false);
@@ -103,8 +107,14 @@ export default function BladeDuel() {
   const press = (what: Command) => sceneRef.current?.press(what);
 
   useEffect(() => {
+    setPlace(placeOf(new URLSearchParams(window.location.search).get('place')));
+  }, []);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    setReady(false);
+    setStatus(START);
+    if (!canvas || !place) return;
     let scene: DuelScene | null = null;
     let gone = false;
     const sound = new BladeAudio();
@@ -136,12 +146,21 @@ export default function BladeDuel() {
     };
     const fit = () => scene?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('@/components/blade/scene')
-      .then(({ DuelScene }) => {
+    const phone = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    Promise.all([
+      import('@/components/blade/scene'),
+      // The four arenas bring the jungle and the mine with them: only when one is chosen.
+      place === 'ball' ? null : import('@/components/blade/arena-place'),
+    ])
+      .then(([{ DuelScene }, arenas]) => {
         if (gone) return;
         const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
         const stage = Number.isInteger(from) ? Math.max(0, Math.min(STAGES.length - 1, from)) : 0;
-        scene = new DuelScene(canvas, { stage });
+        scene = new DuelScene(canvas, {
+          stage,
+          place: arenas && place !== 'ball' ? (r) => arenas.arenaPlace(place, r, phone) : undefined,
+        });
+        setReady(true);
         sceneRef.current = scene;
         scene.onStatus = setStatus;
         scene.onHum = (mine, theirs) => sound.hum(mine, theirs);
@@ -184,7 +203,7 @@ export default function BladeDuel() {
       scene?.dispose();
       sceneRef.current = null;
     };
-  }, [guard]);
+  }, [guard, place]);
 
   useEffect(() => {
     if (!title) return;
@@ -234,7 +253,7 @@ export default function BladeDuel() {
     height: size,
     borderRadius: '50%',
     border: `1px solid ${lit ? 'rgba(255,214,140,1)' : 'rgba(242,172,58,0.55)'}`,
-    background: lit ? 'rgba(190,100,30,0.7)' : 'rgba(60,28,14,0.5)',
+    background: lit ? 'rgba(190,100,30,0.7)' : 'rgba(46,22,12,0.66)',
     boxShadow: lit ? '0 0 32px rgba(255,170,70,0.8)' : 'none',
     color: '#F5ECDC',
     fontFamily: serif,
@@ -288,6 +307,7 @@ export default function BladeDuel() {
       onContextMenu={(e) => e.preventDefault()}
     >
       <canvas
+        key={place ?? 'none'}
         ref={canvasRef}
         data-testid="blade-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
@@ -300,6 +320,17 @@ export default function BladeDuel() {
           This needs WebGL, which this browser has turned off.
         </p>
       )}
+      {/* A little dusk at the top, so the words read against a bright sky. */}
+      <div
+        aria-hidden
+        style={{
+          position: 'absolute',
+          inset: '0 0 auto',
+          height: 160,
+          background: 'linear-gradient(rgba(16,8,5,0.6), rgba(16,8,5,0))',
+          pointerEvents: 'none',
+        }}
+      />
       <header
         style={{
           position: 'absolute',
@@ -313,7 +344,15 @@ export default function BladeDuel() {
           zIndex: 2,
         }}
       >
-        <div style={{ width: 'min(44vw, 260px)', display: 'grid', gap: 16, paddingTop: 12 }}>
+        <div
+          style={{
+            width: 'min(44vw, 260px)',
+            display: 'grid',
+            gap: 16,
+            paddingTop: 12,
+            visibility: ready ? 'visible' : 'hidden',
+          }}
+        >
           <Line u={status.life} colour="#f2ac3a" label="Your life" />
           {status.rival !== null && (
             <div style={{ display: 'grid', gap: 4 }}>
@@ -365,7 +404,8 @@ export default function BladeDuel() {
           width: STICK_REACH * 2,
           height: STICK_REACH * 2,
           borderRadius: '50%',
-          border: `1px solid ${ink}${stick ? 0.3 : 0.18})`,
+          border: `1px solid ${ink}${stick ? 0.5 : 0.35})`,
+          background: 'rgba(28,16,10,0.22)',
           pointerEvents: 'none',
         }}
       >
@@ -377,11 +417,11 @@ export default function BladeDuel() {
             width: 40,
             height: 40,
             borderRadius: '50%',
-            background: `${ink}${stick ? 0.25 : 0.14})`,
+            background: `${ink}${stick ? 0.45 : 0.3})`,
           }}
         />
       </div>
-      {status.over === 'none' && (
+      {ready && status.over === 'none' && (
         <nav
           aria-label="Fight"
           style={{
@@ -470,6 +510,67 @@ export default function BladeDuel() {
           {PROMPTS[prompt.kind]}
         </button>
       )}
+      {place === null && (
+        <section
+          aria-label="Where to fight"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 1,
+            display: 'grid',
+            placeContent: 'center',
+            gap: 12,
+            padding: 24,
+            background: 'radial-gradient(circle at 50% 40%, #2a130a, #070505 70%)',
+          }}
+        >
+          <h1
+            style={{
+              margin: '0 0 16px',
+              textAlign: 'center',
+              fontSize: 24,
+              fontWeight: 400,
+              letterSpacing: '0.2em',
+            }}
+          >
+            Light blade
+          </h1>
+          {PLACES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setPlace(p.id)}
+              style={{
+                ...pill,
+                display: 'grid',
+                gap: 4,
+                width: 'min(80vw, 320px)',
+                padding: '12px 24px',
+                textAlign: 'center',
+              }}
+            >
+              <span style={{ fontSize: 20 }}>{p.name}</span>
+              <span style={{ fontSize: 14, color: `${ink}0.72)` }}>{p.power}</span>
+            </button>
+          ))}
+        </section>
+      )}
+      {place && !ready && !failed && (
+        <p
+          role="status"
+          style={{
+            position: 'absolute',
+            top: '44%',
+            width: '100%',
+            margin: 0,
+            textAlign: 'center',
+            fontSize: 20,
+            letterSpacing: '0.12em',
+          }}
+        >
+          {PLACES.find((p) => p.id === place)?.name}
+        </p>
+      )}
       {ended && (
         <section
           data-testid="over"
@@ -494,6 +595,9 @@ export default function BladeDuel() {
             style={{ ...pill, fontSize: 20, padding: '12px 32px', borderColor: '#f2ac3a' }}
           >
             {status.over === 'won' ? 'Fight again' : 'Get up'}
+          </button>
+          <button type="button" onClick={() => setPlace(null)} style={pill}>
+            Another place
           </button>
         </section>
       )}

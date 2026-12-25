@@ -20,6 +20,7 @@ import {
   type ArenaView,
   BIG,
   blows,
+  dissolveNear,
   floorMesh,
   floorSkin,
   floorState,
@@ -251,7 +252,7 @@ function fallingRing() {
     );
   });
   c.hoop(m(r - 0.19), m(0.035), 0, 'neon', 0, TAU, 80);
-  const ring = shrunk(y.finish().group);
+  const ring = dissolveNear(shrunk(y.finish().group));
   const fade = { value: 0 };
   const stem = new THREE.Mesh(
     new THREE.CylinderGeometry(r - 0.2, r - 0.2, 1, 56, 1, true).translate(0, 0.5, 0),

@@ -447,7 +447,7 @@ export default function Mothership() {
       >
         {side === 'pirates' && status.room === 'ballroom' && !status.action && (
           <Link
-            href="/geometry-field/blade"
+            href="/geometry-field/blade?place=ball"
             style={{
               ...pill,
               padding: '12px 24px',

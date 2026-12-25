@@ -101,6 +101,8 @@ export function cutNormal(yaw: number, tilt: number): THREE.Vector3 {
 export class DuelScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
+  /** Everything of the fight, the camera too: it stands wherever the place has its floor. */
+  readonly field = new THREE.Group();
   readonly camera = new THREE.PerspectiveCamera(54, 1, 0.1, 400);
   duel: Duel;
   pad: Pad = { ...REST };
@@ -137,6 +139,7 @@ export class DuelScene {
   private view = Math.PI;
   private orbit = 0;
   private zoom = 1;
+  private wide = 1;
   private shake = 0;
   private kick = 0;
   private burstAt = 0;
@@ -145,29 +148,42 @@ export class DuelScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { stage?: number; autoplay?: boolean; place?: Place; rand?: () => number } = {},
+    opts: {
+      stage?: number;
+      autoplay?: boolean;
+      place?: (r: THREE.WebGLRenderer) => Place;
+      rand?: () => number;
+    } = {},
   ) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.2;
     this.renderer = r;
     this.env = spaceEnv(r);
     this.scene.environment = this.env;
     this.scene.environmentIntensity = 0.55;
-    this.place = opts.place ?? ballPlace();
+    this.place = opts.place?.(r) ?? ballPlace();
+    // In daylight a wide sheet of light would wash the picture out: it is held down, the blades not.
+    r.toneMappingExposure = this.place.sunlit ? 1 : 1.2;
+    this.wide = this.place.sunlit ? 0.5 : 1;
+    this.rings.strength = this.wide;
     this.duel = newDuel(opts.stage ?? 0, opts.rand, this.place.power);
     this.scene.background = new THREE.Color(this.place.background);
     this.scene.fog = this.place.fog;
     this.scene.add(this.place.group);
+    const stage = this.place.stage ?? this.scene;
+    stage.add(this.field);
+    this.field.add(this.camera);
+    this.field.updateWorldMatrix(true, false);
+    if (this.place.far) this.camera.far = this.place.far;
     this.light();
     this.floor();
     for (const s of [this.glow, this.sparkle]) {
       s.mesh.renderOrder = 6;
-      this.scene.add(s.mesh);
+      this.field.add(s.mesh);
     }
     this.flash.renderOrder = 7;
-    this.scene.add(this.rings.group, this.flash);
+    this.field.add(this.rings.group, this.flash);
     this.enlist(this.duel.you, new DuelBody('you', this.env));
     // Everyone who will come is made now, so nobody's entrance stutters.
     for (const skin of ['guard', 'guard', 'guard', 'rival'] as Skin[])
@@ -184,24 +200,25 @@ export class DuelScene {
   /* ── Building ─────────────────────────────────────────────── */
 
   private light() {
-    this.scene.add(new THREE.HemisphereLight('#6a5648', '#120806', 0.75));
+    const { sunlit } = this.place;
+    if (!sunlit) this.field.add(new THREE.HemisphereLight('#6a5648', '#120806', 0.75));
     // From behind and above, so a dark body always has a lit edge.
-    const rim = new THREE.DirectionalLight('#ffc890', 1.5);
+    const rim = new THREE.DirectionalLight('#ffc890', sunlit ? 0.7 : 1.5);
     rim.position.set(6, 11, -9);
-    const fill = new THREE.DirectionalLight('#ff8a5a', 0.5);
+    const fill = new THREE.DirectionalLight('#ff8a5a', sunlit ? 0.25 : 0.5);
     fill.position.set(-7, 6, 8);
-    this.scene.add(rim, fill);
+    this.field.add(rim, rim.target, fill, fill.target);
     for (let i = 0; i < LAMPS; i++) {
       const l = new THREE.PointLight('#ffb060', 0, 11, 1.7);
       this.lamps.push(l);
-      this.scene.add(l);
+      this.field.add(l);
     }
     for (let i = 0; i < 5; i++) {
       const b = groundBlob('#000000', 2, 2, false, 0.7);
       b.position.y = 0.012;
       b.renderOrder = 1;
       this.blobs.push(b);
-      this.scene.add(b);
+      this.field.add(b);
     }
   }
 
@@ -209,7 +226,7 @@ export class DuelScene {
   private floor() {
     if (this.place.floor) return;
     this.below.mesh.renderOrder = -2;
-    this.scene.add(this.below.mesh);
+    this.field.add(this.below.mesh);
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(46, 96),
       new THREE.MeshStandardMaterial({
@@ -223,7 +240,7 @@ export class DuelScene {
     );
     floor.rotation.x = -Math.PI / 2;
     floor.renderOrder = -1;
-    this.scene.add(floor);
+    this.field.add(floor);
     for (const [r, k] of [
       [13.6, 0.5],
       [6.5, 0.16],
@@ -240,7 +257,7 @@ export class DuelScene {
       );
       line.rotation.x = -Math.PI / 2;
       line.position.y = 0.025;
-      this.scene.add(line);
+      this.field.add(line);
     }
   }
 
@@ -250,25 +267,25 @@ export class DuelScene {
     b.lit = [0, 0];
     b.want = [1, 0];
     b.flash(0);
-    if (!b.group.parent) this.scene.add(b.group, b.loose);
+    if (!b.group.parent) this.field.add(b.group, b.loose);
     this.bench.push(b);
   }
 
   private shelve(v: SpaceCrabView) {
     v.group.visible = false;
-    if (!v.group.parent) this.scene.add(v.group);
+    if (!v.group.parent) this.field.add(v.group);
     this.spare.push(v);
   }
 
   private enlist(f: Fighter, body: DuelBody): Fist {
     body.group.visible = true;
     body.loose.visible = true;
-    if (!body.group.parent) this.scene.add(body.group, body.loose);
+    if (!body.group.parent) this.field.add(body.group, body.loose);
     const colour = f.id === 0 ? LIGHT.mine : f.kind === 'rival' ? LIGHT.theirs : LIGHT.guard;
     const trails = Array.from({ length: f.kind === 'rival' ? 2 : 1 }, () => {
       const t = new Trail(colour);
       t.mesh.renderOrder = 5;
-      this.scene.add(t.mesh);
+      this.field.add(t.mesh);
       return t;
     });
     const fist = { body, colour, trails, sweep: new Sweep() };
@@ -282,7 +299,7 @@ export class DuelScene {
     this.fists.delete(id);
     this.speeds.delete(id);
     for (const t of f.trails) {
-      this.scene.remove(t.mesh);
+      this.field.remove(t.mesh);
       t.mesh.geometry.dispose();
       (t.mesh.material as THREE.Material).dispose();
     }
@@ -333,9 +350,12 @@ export class DuelScene {
     for (const e of d.events) this.on(e);
     this.lights(w, dt);
     if (d.events.length) this.onEvents(d.events, { pos: d.you.pos, view: this.view });
-    this.place.force(d.called?.at ?? [0, 0], d.called?.age ?? -1);
-    this.place.step(this.t, w, this.hits);
+    this.place.force(d.called?.at ?? [0, 0], d.called?.age ?? -1, d.called?.from ?? [0, 0]);
     this.moveCamera(dt);
+    const { pos, y } = d.you;
+    const eye = this.camera.position;
+    this.place.near?.(Math.hypot(eye.x - pos[0], eye.y - y - 1, eye.z - pos[1]));
+    this.place.step(this.t, w, this.hits, this.camera);
     this.tell(d.events.length > 0);
     this.renderer.render(this.scene, this.camera);
   }
@@ -395,7 +415,7 @@ export class DuelScene {
     if (!v) {
       const i = this.spare.findIndex((s) => s.kind === kind);
       v = i >= 0 ? this.spare.splice(i, 1)[0] : buildSpaceCrab(kind, this.env, f.id);
-      if (!v.group.parent) this.scene.add(v.group);
+      if (!v.group.parent) this.field.add(v.group);
       v.group.visible = true;
       this.crabs.set(f.id, v);
     }
@@ -569,9 +589,11 @@ export class DuelScene {
         break;
       }
       case 'power':
+        this.kick = 1;
+        // An arena draws its own warning on its floor.
+        if (this.place.floor) break;
         this.rings.open(vec(e.at, 0.03), LIGHT.mine, 12, 0.5, d.power.wind + 0.2, null, 0.7);
         this.rings.open(vec(e.at, 0.03), LIGHT.mine, 0.5, 13, 0.9, null, 1.4, d.power.land);
-        this.kick = 1;
         break;
     }
   }
@@ -592,7 +614,7 @@ export class DuelScene {
     const n = cutNormal(e.yaw, TILT[e.move]);
     const h = new Halves(what, at, n, ahead(e.yaw).multiplyScalar(MOVES[e.move].knock * 0.42));
     this.halves.push(h);
-    this.scene.add(h.group);
+    this.field.add(h.group);
     // A line of light through where it was cut, and everything it had inside.
     this.sparks.burst(at, 120, 12, ahead(e.yaw).multiplyScalar(0.6));
     this.pop(at, 5, 1);
@@ -614,14 +636,14 @@ export class DuelScene {
     const mesh = fist.sweep.sheet(from, fist.colour);
     if (!mesh) return;
     mesh.renderOrder = 4;
-    this.scene.add(mesh);
+    this.field.add(mesh);
     this.held.set(id, { mesh, from, yaw: h.yaw, t: 0, fade: 1 });
   }
 
   private drop(id: number) {
     const h = this.held.get(id);
     if (!h) return;
-    this.scene.remove(h.mesh);
+    this.field.remove(h.mesh);
     h.mesh.geometry.dispose();
     (h.mesh.material as THREE.Material).dispose();
     this.held.delete(id);
@@ -648,14 +670,18 @@ export class DuelScene {
         this.below.add(down(e.base), down(e.tip), 0.34, fist.colour, 0.8 / (1 + high * 0.35), 0.15);
         if (i === 0) {
           const at = e.base.clone().lerp(e.tip, 0.55);
-          lamps.push({ at, c: fist.colour, k: 12 * k * fist.body.lit[0] });
+          lamps.push({ at, c: fist.colour, k: 12 * this.wide * k * fist.body.lit[0] });
         }
       });
     }
     this.burstAt = near(this.burstAt, 13, dt);
     this.flash.material.opacity = near(this.flash.material.opacity, 15, dt);
     if (this.burstAt > 0.05)
-      lamps.splice(1, 0, { at: this.flash.position, c: LIGHT.mine, k: 34 * this.burstAt });
+      lamps.splice(1, 0, {
+        at: this.flash.position,
+        c: LIGHT.mine,
+        k: 34 * this.wide * this.burstAt,
+      });
     this.lamps.forEach((l, i) => {
       const on = lamps[i];
       l.intensity = on?.k ?? 0;
@@ -681,7 +707,7 @@ export class DuelScene {
     this.rings.update(w);
     this.halves = this.halves.filter((h) => {
       if (h.update(w)) return true;
-      this.scene.remove(h.group);
+      this.field.remove(h.group);
       h.dispose();
       return false;
     });
@@ -710,6 +736,7 @@ export class DuelScene {
           this.sparkle.add(floor.clone().addScaledVector(back, 1.6), floor, 0.7, c, 0.4);
         }
       } else l.fade -= w * 5;
+      u.uK.value *= 0.4 + 0.6 * this.wide;
       if (l.fade < 1) u.uK.value *= Math.max(0, l.fade);
       if (l.fade <= 0) this.drop(id);
     }
@@ -750,12 +777,18 @@ export class DuelScene {
     return { pos, focus };
   }
 
+  /** Looks at a spot in the arena's metres. */
+  private aim(at: THREE.Vector3) {
+    this.camera.lookAt(at.clone().applyMatrix4(this.field.matrixWorld));
+    this.camera.updateMatrixWorld(true);
+  }
+
   private snapCamera() {
     const { pos, focus } = this.camWant();
     this.camAt.copy(pos);
     this.look.copy(focus);
     this.camera.position.copy(pos);
-    this.camera.lookAt(focus);
+    this.aim(focus);
   }
 
   private moveCamera(dt: number) {
@@ -787,7 +820,7 @@ export class DuelScene {
     const s = this.shake * 0.22;
     this.camera.position.x += Math.sin(this.last * 0.071 + this.t * 61) * s;
     this.camera.position.y += Math.sin(this.last * 0.083 + this.t * 73) * s;
-    this.camera.lookAt(this.look);
+    this.aim(this.look);
   }
 
   /* ── Telling the panel ────────────────────────────────────── */
@@ -814,7 +847,7 @@ export class DuelScene {
     if (f) {
       const at = this.middle(f);
       at.y += 1.3;
-      at.project(this.camera);
+      at.applyMatrix4(this.field.matrixWorld).project(this.camera);
       this.onPrompt({ x: at.x * 0.5 + 0.5, y: 0.5 - at.y * 0.5 });
     } else this.onPrompt(null);
     this.told -= 1;
@@ -836,6 +869,7 @@ export class DuelScene {
         for (const m of mats) m.dispose();
       }
     });
+    this.place.dispose?.();
     this.env?.dispose();
     this.renderer.dispose();
   }

@@ -21,7 +21,13 @@ export const BLADE_TAKES: Record<BladeSound, string[]> = {
   slam: ['slam'],
   ignite: ['ignite'],
   wake: ['wake'],
+  ring: ['ring'],
+  sand: ['sand'],
+  bell: ['bell'],
+  jet: ['jet'],
 };
+/** These run beside something seen: never stretched. */
+const TIMED = new Set<BladeSound>(['ring', 'sand', 'bell', 'jet']);
 const HUM = 'hum';
 const HUM_FROM = 0.5;
 const HUM_LENGTH = 3;
@@ -112,7 +118,7 @@ export class BladeAudio {
     this.turns.set(cue.kind, n + 1);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = cue.pitch * (0.96 + Math.random() * 0.08);
+    source.playbackRate.value = cue.pitch * (TIMED.has(cue.kind) ? 1 : 0.96 + Math.random() * 0.08);
     const gain = ctx.createGain();
     gain.gain.value = cue.gain;
     const pan = ctx.createStereoPanner();
