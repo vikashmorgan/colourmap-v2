@@ -14,7 +14,6 @@ describe('the Golden Dome', () => {
       if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent) walls.push(o);
     });
     const hit = (z: number) => {
-      // A little off the middle, so the look goes between two bars.
       const to = view.stage
         .localToWorld(new THREE.Vector3(1.5, 6, z))
         .sub(at)
@@ -24,6 +23,23 @@ describe('the Golden Dome', () => {
     expect(hit(10)).toBeGreaterThan(0);
     expect(hit(-10)).toBe(0);
   });
+
+  it('has nothing across its window: every look out through it is clear', () => {
+    const eye = view.stage.localToWorld(new THREE.Vector3(0, 6, 0));
+    const walls: THREE.Object3D[] = [];
+    view.stage.traverse((o) => {
+      if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent) walls.push(o);
+    });
+    let met = 0;
+    for (let a = -0.42 * DOME.open; a <= 0.42 * DOME.open; a += 0.004) {
+      const to = view.stage.localToWorld(new THREE.Vector3(Math.sin(a) * 20, 9, -Math.cos(a) * 20));
+      met += new THREE.Raycaster(eye, to.sub(eye).normalize(), 0, DOME.r + 3).intersectObjects(
+        walls,
+        false,
+      ).length;
+    }
+    expect(met).toBe(0);
+  }, 30_000);
 
   it('swings its bell and sends the wave out as wide as the rules say', () => {
     const age = FORCE.dome.wind + 0.6;

@@ -1053,7 +1053,9 @@ the background".
   a glance.
 - **Behind, not in front.** It stays darker than the ships' engines and the aim, so the fight still
   reads in front of it.
-- **Saturn** gets the same light and softer, paler clouds, level with its rings.
+- **Saturn** gets the same light and softer, paler clouds, level with its rings. Its rings are one sheet
+  of hundreds of fine ringlets with the dark gap between the two broad ones (rebuilt 2026-12-25). The
+  planet's shadow lies across them, and theirs across its clouds.
 - **Light to run.** The clouds are painted once when the scene is built. No picture is downloaded.
 
 ## Golden accents (built 2026-12-24)
@@ -1550,7 +1552,10 @@ is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts
   over the floor as the hands of a clock.
 - **The Lone Stone** is the flat top of a rock 150 m over the desert: a garden of combed sand, one brush
   stroke cut in the bare stone, and one arch that frames the sun. Its edge is bare, dark rock.
-- **The Golden Dome** is a station of its own, closed behind you and open on the planet. A polished
+- **The Golden Dome** is a station of its own, closed behind you and open on space. Nothing crosses its
+  great window (asked 2026-12-25: "just a window to space without those 4 yellow lines … I need to be
+  able to see the stars, and I need to be able to see the planet as we have, but with Saturn rings around
+  it"). Saturn hangs in the middle of it, before clear stars and one soft band of far light. A polished
   floor with a star laid in it, and a golden bell under the round light at the top.
 - **The Red Lake** hangs over the liquid at the bottom of the Deep Mine, on six legs with a toothed ring
   turning round them. The lake glows up through the gaps in the floor. A bridge joins it to the rock.

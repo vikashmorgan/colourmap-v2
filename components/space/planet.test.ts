@@ -6,6 +6,7 @@ import {
   PLANET_SUN,
   paintPlanet,
   planet,
+  RING_REACH,
   turnPlanet,
 } from './planet';
 
@@ -34,7 +35,14 @@ describe('the planet', () => {
     expect(j.position.length()).toBeCloseTo(JUPITER_DISTANCE, 0);
     expect(j.position.length()).toBeLessThan(5200);
     expect(j.getObjectByName('rings')).toBeUndefined();
-    expect(planet('saturn').getObjectByName('rings')?.children.length).toBeGreaterThan(4);
+    const s = planet('saturn');
+    const rings = s.getObjectByName('rings') as THREE.Mesh;
+    rings.geometry.computeBoundingSphere();
+    body(s).geometry.computeBoundingSphere();
+    const wide =
+      (rings.geometry.boundingSphere?.radius ?? 0) / (body(s).geometry.boundingSphere?.radius ?? 1);
+    expect(wide).toBeCloseTo(RING_REACH[1], 1);
+    expect(RING_REACH[0]).toBeGreaterThan(1);
     expect(planet('none').children).toHaveLength(0);
   });
 
