@@ -517,9 +517,9 @@ roads". The plan is data in `lib/art/mars-city.ts`; the view is `components/spac
   Tubes, Diagrid and Blade, each with lit bands and a blinking red lamp on top.
 - **Bridges**: a viaduct at 150 m on pillars every 140 m from the works to the towers (fly under
   between the pillars, or over), from a copper drum at the works into the first tower, and two sky bridges hung between towers at 330 and 470 m.
-- **The dome city** (out toward the moon): five glass domes, the middle one 220 m across, each lit
-  from inside in his amber with a city in silhouette, a lit ring at its foot. Five glass bubbles
-  float above them with the same light, bobbing gently. Glass tubes with lit rings arc between the
+- **The dome city** (out toward the moon): five domes in full gold, the middle one 220 m in radius, and
+  five golden balls floating above them, bobbing gently (they were glass until 2026-12-25; see
+  "the golden dome city" below). Glass tubes with lit rings arc between the
   domes and wind up round each dome to its bubble; lit roads run on the sand beneath, and one runs
   to the works.
 - **Solid**: towers, the works, the gate's deck, coolers, bridge decks, pillars, pipes, domes and
@@ -596,9 +596,6 @@ shade, storm), `components/space/mars-air.ts` (sky and haze), `mars-land.ts`, `m
   reach (it was a megacity of dark towers until 2026-12-24).
 - **Walls.** Plates and seams, rust streaks, dust at the foot and on the roofs, and lit amber
   windows that clump by floor. Far off, the fine detail melts into its average so nothing crawls.
-- **Under the glass.** Each dome and bubble holds a real little city: a spire, rings of towers
-  stepping down to the rim, and parkland. The glass is clear where you look straight in and amber
-  at its rim, with a geodesic frame.
 - **Life.** Craft fly lanes between the towers, down the streets and out to the domes (warm lights
   coming, red going); searchlights sweep the dust; steam and smoke lean on the wind; a gas flare
   burns at the kilns; street lamps and red warning lamps.
@@ -921,11 +918,28 @@ these zones to the map so they kind of create a larger map".
 - **Golden domes**, in the stations' own worn metal but gold: one great ribbed dome with a round door
   over the water, a cluster, a tower, and one each of the eye, the stacked and the split dome round the
   shore, and one on an islet. Four round houses stand on legs over the shallows, joined by a pier.
+- **One more floor** (2026-12-25: "this one's fine as it is, but others can have like one more layer
+  below with like windows"): the eye, the stacked and the split dome, and two of the houses on legs,
+  stand on an extra floor of round windows with a ledge and a line of light. The great dome does not.
 - **Palms**: groves leaning over the water, thinner up the sand, moving in the wind and more in a
   storm, with grass and tufts at their feet. You can fly through them and the pier; domes are solid.
 - The pale sand fades into Mars's red, with the same red stone at the waterline.
 - The leaves are a dry olive green, not a bright one, and hold no sand.
 - From far off the palms are drawn plainer.
+
+## Mars: the golden dome city (built 2026-12-25)
+
+Asked 2026-12-25, of the glass domes and the glass balls over them: "do them in full gold … we don't
+necessarily need to see what's inside … a bit geometric, triangles shape … those balls of gold".
+
+- **Shells.** Flat gold triangles in paler gold bars, in the gold of the oasis's great dome. Each
+  triangle takes the low sun its own way. Round warm windows sit in a regular pattern of triangles.
+- **Domes** stand on a wall of round windows, two floors of it under the greatest, with a line of light
+  under each ledge and a small lantern on the crown. Places and sizes are as before.
+- **Balls** wear a belt with a thin line of light, a spire, and a collar where the glass tube arrives.
+- Nothing is drawn inside any more. The tubes, roads and lamps between them stay.
+- Solid as before, the walls of windows too, and they throw a full shadow on the sand.
+- From far off each is drawn plainer.
 
 ## Mars: the desert town (built 2026-12-24)
 

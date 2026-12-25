@@ -85,17 +85,27 @@ export interface OasisDome {
   turn: number;
   /** The deck it stands on over the water (0: it stands on the ground). */
   deck: number;
+  /** How high the extra floor of windows under it is (0: it has none). */
+  floor: number;
 }
 
 /** A turn about up that makes a dome's front (+x) look at a point. */
 const facing = (x: number, z: number, tx = 0, tz = 0) => -Math.atan2(tz - z, tx - x);
-const on = (kind: OasisDomeKind, x: number, z: number, r: number, deck = 0): OasisDome => ({
+const on = (
+  kind: OasisDomeKind,
+  x: number,
+  z: number,
+  r: number,
+  deck = 0,
+  floor = 0,
+): OasisDome => ({
   kind,
   x,
   z,
   r,
   turn: facing(x, z),
   deck,
+  floor,
 });
 
 /** The pier's line over the shelf, from the great dome's shore round toward the islet. */
@@ -114,16 +124,19 @@ export const OASIS_DOMES: OasisDome[] = [
   on('great', 408, 356, 104),
   on('cluster', 70, 520, 54),
   on('tower', 548, 60, 40),
-  on('eye', -372, 392, 50),
-  on('stack', -560, -60, 46),
-  on('split', -150, -520, 50),
+  on('eye', -372, 392, 50, 0, 17),
+  on('stack', -560, -60, 46, 0, 16),
+  on('split', -150, -520, 50, 0, 18),
   on('band', ISLET.x + 6, ISLET.z - 6, 27),
   // Round houses on legs, out over the pale water along the pier.
-  on('porthole', 192, 208, 21, PIER_HIGH),
+  on('porthole', 192, 208, 21, PIER_HIGH, 8),
   on('porthole', 306, 134, 18, PIER_HIGH),
-  on('porthole', 238, 52, 22, PIER_HIGH),
+  on('porthole', 238, 52, 22, PIER_HIGH, 8),
   on('porthole', 318, -36, 17, PIER_HIGH),
 ];
+
+/** How wide an extra floor is, against the dome that stands on it. */
+export const OASIS_FLOOR_WIDE = 1.05;
 
 /** The tower's shaft: how tall it stands. */
 export const OASIS_TOWER_HIGH = 185;
@@ -203,10 +216,20 @@ export function oasisSolids(ground: number): MarsSolid[] {
     const sink = full ? 0 : d.r * 0.3;
     out.push({
       kind: 'ball',
-      pos: [x + d.x, y - sink, z + d.z],
+      pos: [x + d.x, y + d.floor - sink, z + d.z],
       r: d.r * (full ? 1.02 : 1.05),
       tag,
     });
+    if (d.floor)
+      out.push({
+        kind: 'column',
+        x: x + d.x,
+        z: z + d.z,
+        r: d.r * OASIS_FLOOR_WIDE * 1.05,
+        y0: ground,
+        y1: y + d.floor,
+        tag: 'oasis-floor',
+      });
     if (d.kind === 'tower')
       out.push({
         kind: 'column',
