@@ -27,6 +27,37 @@ export function porthole(f: Forge, r: number, great = false) {
   });
 }
 
+/**
+ * One more floor to stand a dome on, `r` wide and `h` high: a step, a wall of round windows between
+ * slim gold posts, and a ledge with a line of light tucked under it.
+ */
+export function windowFloor(f: Forge, r: number, h: number, n: number) {
+  const seg = r < 30 ? 28 : r < 80 ? 44 : 64;
+  f.shaft([r * 1.05, r * 1.03, h * 0.12], [0, 0, 0], 'sand', { seg, plate: r * 0.12 });
+  f.shaft([r * 0.99, r * 0.99, h * 0.82], [0, h * 0.1, 0], 'burnt', { seg, plate: r * 0.13 });
+  f.round(n, () => {
+    f.at(r * 0.992, h * 0.49, 0, 0, () => porthole(f, Math.min(h * 0.24, (r * 1.5) / n)));
+    f.at(0, 0, 0, TAU / n / 2, () =>
+      f.box([r * 0.04, h * 0.8, (r * 0.8) / n], [r * 0.985, h * 0.1, 0], 'copper'),
+    );
+  });
+  f.hoop(r * 1.012, h * 0.03, h * 0.87, 'neon', 0, TAU, seg);
+  f.turned(
+    [
+      [r * 0.97, h * 0.9],
+      [r * 1.05, h * 0.92],
+      [r * 1.05, h * 0.92],
+      [r * 1.045, h],
+      [r * 1.045, h],
+      [r * 0.9, h * 1.02],
+    ],
+    [0, 0, 0],
+    'sand',
+    { seg, plate: r * 0.12 },
+  );
+  f.round(8, () => f.lamp(r * 1.2, h * 0.45, 0, r * 0.6, 0.7, 0), TAU / 16);
+}
+
 const ALONG = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), HALF);
 
 /** A home in the rock: a round copper pod `w` long, `h` high, half sunk in a face looking +x. */

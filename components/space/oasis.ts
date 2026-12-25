@@ -14,6 +14,7 @@ import {
   landAt,
   OASIS,
   OASIS_DOMES,
+  OASIS_FLOOR_WIDE,
   OASIS_MAP,
   OASIS_PALMS,
   OASIS_TOWER_HIGH,
@@ -46,6 +47,7 @@ import {
   porthole,
   portholeDome,
   stackDome,
+  windowFloor,
 } from './flat-domes';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { chance } from './mars-land';
@@ -610,14 +612,17 @@ export function greatDome(f: Forge, r: number) {
 /** One dome of the plan, on the sand or on a deck with legs down into the shallows. */
 function standDome(f: Forge, d: OasisDome) {
   f.at(d.x, d.deck || landAt(d.x, d.z) - 0.6, d.z, d.turn, () => {
-    if (d.kind === 'great') greatDome(f, d.r);
-    else if (d.kind === 'cluster') domeCluster(f, d.r);
-    else if (d.kind === 'tower') domeTower(f, d.r, OASIS_TOWER_HIGH);
-    else if (d.kind === 'eye') eyeDome(f, d.r);
-    else if (d.kind === 'stack') stackDome(f, d.r);
-    else if (d.kind === 'split') splitDome(f, d.r);
-    else if (d.kind === 'band') bandDome(f, d.r);
-    else portholeDome(f, d.r, 12);
+    if (d.floor) windowFloor(f, d.r * OASIS_FLOOR_WIDE, d.floor, d.r > 30 ? 16 : 10);
+    f.at(0, d.floor, 0, 0, () => {
+      if (d.kind === 'great') greatDome(f, d.r);
+      else if (d.kind === 'cluster') domeCluster(f, d.r);
+      else if (d.kind === 'tower') domeTower(f, d.r, OASIS_TOWER_HIGH);
+      else if (d.kind === 'eye') eyeDome(f, d.r);
+      else if (d.kind === 'stack') stackDome(f, d.r);
+      else if (d.kind === 'split') splitDome(f, d.r);
+      else if (d.kind === 'band') bandDome(f, d.r);
+      else portholeDome(f, d.r, 12);
+    });
     if (!d.deck) return;
     f.shaft([d.r * 1.36, d.r * 1.36, 1], [0, -1, 0], 'sand', { seg: 40, plate: 5 });
     f.hoop(d.r * 1.36, 0.3, -1.3, 'neon', 0, TAU, 48);
@@ -654,7 +659,7 @@ function golden(): THREE.Group {
   const f = new Forge(false, GOLD);
   for (const d of OASIS_DOMES) standDome(f, d);
   pier(f);
-  const shades: Shade[] = OASIS_DOMES.map((d) => [d.x, d.deck, d.z, d.r * 0.8]);
+  const shades: Shade[] = OASIS_DOMES.map((d) => [d.x, d.deck + d.floor, d.z, d.r * 0.8]);
   const skin = inAir(copperSkin('gold'), { key: 'oasis' });
   skin.envMapIntensity = GOLD_SHINE;
   const g = f.finish(V(...MARS_LIGHT), shades, f.spills, skin);

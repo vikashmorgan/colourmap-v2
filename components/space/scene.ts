@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import { DIVE_SWAP, DIVE_TIME, fallAt } from '@/lib/art/deep-dive';
 import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
@@ -110,6 +111,7 @@ import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/li
 import { worldTime } from '@/lib/art/super-clock';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { crystalMeteors } from './crystal-land';
+import { type DiveView, deepDive } from './deep-dive';
 import { Blasts, Debris, Smoke, Streaks, Trails } from './effects';
 import {
   Arcs,
@@ -127,7 +129,6 @@ import {
 } from './feel';
 import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighters';
 import type { JungleView } from './jungle';
-import type { PassageView } from './jungle-door';
 import { marsArchGate } from './mars-gates';
 import {
   MARS_FOG,
@@ -136,11 +137,6 @@ import {
   type MarsWorldView,
   marsGate,
   marsWorld,
-  TUNNEL_SWAP,
-  TUNNEL_TIME,
-  type TunnelView,
-  tunnelFade,
-  warpTunnel,
 } from './mars-props';
 import { controlTower, coreGlow, lifeBar, setLife, turretGun } from './mission-props';
 import { fightHeat } from './music';
@@ -219,6 +215,8 @@ export interface SpaceStatus {
   speed: number;
   /** The Mars Rally, while you race (lib/art/space-rally.ts), or null. */
   race: RallyStatus | null;
+  /** Whether you are falling down the shaft behind a gate. */
+  falling: boolean;
 }
 
 /** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
@@ -393,12 +391,11 @@ export class SpaceScene {
   private gate: THREE.Group | null = null;
   private mars: MarsWorldView | null = null;
   /** The other side of Mars (jungle-side.ts): its code, which loads once you are over the desert, the
-   * jungle, the desert's door to it, and the passage between. */
+   * jungle, and the desert's door to it. */
   private side: typeof import('./jungle-side') | null = null;
   private sideLoading: Promise<void> | null = null;
   private jungle: JungleView | null = null;
   private desertDoor: { group: THREE.Group; update(t: number): void } | null = null;
-  private passage: PassageView | null = null;
   /** The Mars Rally: its ground and cars, the race you are in (null in the fight), whether one waits
    * for you at the tunnel's end, and seconds before its start can take you in again. */
   private rallyView: RallyView | null = null;
@@ -406,11 +403,12 @@ export class SpaceScene {
   private rallyNext = false;
   private rallyRest = 0;
   private spaceOnly: THREE.Object3D[] = [];
-  /** The warp tunnel, seconds into the ride (-1 when not riding), and where it leads. */
-  private tunnel: TunnelView = warpTunnel();
-  /** The one you ride now: the warp tunnel, or the hyperspeed passage. */
-  private ride: TunnelView = this.tunnel;
+  /** The deep dive behind every gate: seconds into the ride (-1 when not riding), where it leads, the
+   * metres fallen while the far side's code was on its way, and frames the world must still be drawn. */
+  private dive!: DiveView;
   tunnelAt = -1;
+  private fallen = 0;
+  private wake = 0;
   /** The alien swarm (space only) and its picture. */
   swarm: Swarm = newSwarm();
   private swarmPic: SwarmView = swarmView();
@@ -563,7 +561,8 @@ export class SpaceScene {
     this.repairGlow.position.set(...REPAIR_AT);
     this.scene.add(this.repairGlow);
 
-    this.scene.add(this.tunnel.group, this.swarmPic.group, this.outposts.group, this.meteors.group);
+    this.dive = deepDive(this.phone);
+    this.scene.add(this.swarmPic.group, this.outposts.group, this.meteors.group);
     this.buildFighters();
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -572,7 +571,7 @@ export class SpaceScene {
 
   private buildFighters() {
     for (const v of this.views.values()) {
-      this.scene.remove(v.group);
+      v.group.removeFromParent();
       v.dispose();
     }
     this.views.clear();
@@ -597,7 +596,7 @@ export class SpaceScene {
     const you = playerOf(this.battle);
     const old = this.views.get(you.id);
     if (old) {
-      this.scene.remove(old.group);
+      old.group.removeFromParent();
       old.dispose();
     }
     this.buildFighter(you);
@@ -822,8 +821,7 @@ export class SpaceScene {
         this.side = side;
         this.desertDoor = side.desertDoor();
         this.desertDoor.group.visible = this.place === 'mars';
-        this.passage = side.hyperPassage();
-        this.scene.add(this.desertDoor.group, this.passage.group);
+        this.scene.add(this.desertDoor.group);
       },
       () => {
         // No signal: the next try over the desert, or at the door, fetches it again.
@@ -833,13 +831,15 @@ export class SpaceScene {
     return this.sideLoading;
   }
 
-  /** Into the tunnel that leads to a place: the hyperspeed passage to or from the jungle. */
-  private rideTo(to: Place) {
-    const passage = to === 'jungle' || this.place === 'jungle' ? this.passage : null;
-    if (passage) passage.toward = to === 'jungle' ? 'jungle' : 'desert';
-    this.ride = passage ?? this.tunnel;
+  /** Down the shaft to a place (null: out of a portal's other end), through the ground of both sides. */
+  private rideTo(to: Place | null) {
+    const ground = (p: Place) => (p === 'jungle' ? 'jungle' : 'earth');
+    const out = to ?? this.place;
+    this.dive.begin(ground(this.place), ground(out), out);
     this.tunnelAt = 0;
+    this.fallen = 0;
     this.tunnelTo = to;
+    this.sendStatus(true);
     if (to === 'jungle' && !this.side)
       this.loadSide().then(() => {
         if (this.side || this.tunnelTo !== 'jungle') return;
@@ -1144,6 +1144,8 @@ export class SpaceScene {
   }
 
   start() {
+    // The shaft's shaders are made ready now, not as you first fall in.
+    this.renderer.compile(this.dive.scene, this.dive.camera);
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
       this.last = now;
@@ -1165,14 +1167,15 @@ export class SpaceScene {
     if (this.tunnelAt >= 0) {
       this.tunnelAt += dt;
       // The jungle's code still on its way: the ride goes on until it is here.
-      if (this.tunnelTo === 'jungle' && !this.side)
-        this.tunnelAt = Math.min(this.tunnelAt, TUNNEL_SWAP * 0.95);
-      if (this.tunnelTo && this.tunnelAt >= TUNNEL_SWAP) {
+      if (this.tunnelTo === 'jungle' && !this.side) this.hold(DIVE_SWAP * 0.95);
+      if (this.tunnelTo && this.tunnelAt >= DIVE_SWAP) {
         const to = this.tunnelTo;
         this.tunnelTo = null;
         this.goTo(to);
+        // Drawn once out of sight, so it is ready when you fall out into it.
+        this.wake = 2;
       }
-      if (this.tunnelAt >= TUNNEL_TIME) {
+      if (this.tunnelAt >= DIVE_TIME) {
         this.tunnelAt = -1;
         if (this.rallyNext) {
           this.rallyNext = false;
@@ -1269,10 +1272,8 @@ export class SpaceScene {
         this.boom(e.to, 50, 0.8);
         this.warpKick = 1;
         this.snapCamera();
-        // Every portal rides the deep amber tunnel, not only the gate to Mars (asked 2026-12-21).
-        this.ride = this.tunnel;
-        this.tunnelAt = 0;
-        this.tunnelTo = null;
+        // Every portal takes the deep dive, not only the gate to Mars (asked 2026-12-21).
+        this.rideTo(null);
       }
       if (
         e.type === 'warp' ||
@@ -1304,14 +1305,48 @@ export class SpaceScene {
     // The world's own time, not the game's: everybody sees the rings meet on the hour.
     this.clocks[this.battle.place]?.follow(worldTime(), this.camera);
     this.lightSky();
-    for (const v of [this.tunnel, this.passage]) {
-      if (!v) continue;
-      v.group.position.copy(this.camera.position);
-      v.group.quaternion.copy(this.camera.quaternion);
-      v.update(this.t, v === this.ride && this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
-    }
-    this.renderer.render(this.scene, this.camera);
+    this.drawDive();
     this.sendStatus(false);
+  }
+
+  /** The ride waits at a moment for the far side, still falling. */
+  private hold(at: number) {
+    if (this.tunnelAt <= at) return;
+    this.fallen += fallAt(this.tunnelAt) - fallAt(at);
+    this.tunnelAt = at;
+  }
+
+  /** The picture: the world, and over it the shaft you fall down, your ship always before you in it. */
+  private drawDive() {
+    const ship = this.views.get(playerOf(this.battle).id)?.group;
+    if (this.tunnelAt < 0) {
+      if (ship && ship.parent !== this.scene) this.scene.add(ship);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    const { dive } = this;
+    dive.update(this.t, this.tunnelAt, this.fallen, this.camera);
+    if (ship) {
+      // From where the chase camera holds it to its place in the shaft, and back at the end.
+      this.camera.updateMatrixWorld();
+      const turn = this.camera.quaternion.clone().invert();
+      const pos = this.camera.worldToLocal(ship.position.clone());
+      turn.multiply(ship.quaternion);
+      ship.position
+        .copy(pos.lerp(dive.ship.pos, dive.ship.share))
+        .applyMatrix4(dive.camera.matrixWorld);
+      ship.quaternion
+        .copy(dive.camera.quaternion)
+        .multiply(turn.slerp(dive.ship.turn, dive.ship.share));
+      dive.scene.add(ship);
+    }
+    const world = dive.worldShows || this.wake > 0;
+    this.wake = Math.max(0, this.wake - 1);
+    if (world) this.renderer.render(this.scene, this.camera);
+    // Over the world its colours stay, but nothing in it stands before the shaft.
+    this.renderer.autoClearColor = !dive.worldShows;
+    this.renderer.render(dive.scene, dive.camera);
+    this.renderer.autoClearColor = true;
   }
 
   /** The sky's own light, frame by frame: in space the sun that sets behind the planet now and then,
@@ -1350,7 +1385,10 @@ export class SpaceScene {
       );
     const spin = c.player ? rollTurn(this.battle) : 0;
     v.group.rotation.set(-c.pitch, c.yaw, c.roll + spin, 'YXZ');
-    const speedN = Math.max(0, Math.min(1, (c.speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5)));
+    const falling = c.player && this.tunnelAt >= 0;
+    const speedN = falling
+      ? 1
+      : Math.max(0, Math.min(1, (c.speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5)));
     v.update(this.t, dt, speedN, c.alive ? this.poseOf(c) : CRUISE_POSE);
   }
 
@@ -1651,7 +1689,7 @@ export class SpaceScene {
   private mark() {
     const b = this.battle;
     const t = b.lock === null ? null : b.crafts[b.lock];
-    if (!t?.alive) {
+    if (!t?.alive || this.tunnelAt >= 0) {
       this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
       return;
     }
@@ -1672,6 +1710,8 @@ export class SpaceScene {
   /** What the ring points at: the mission's targets, or the next gate of the race. */
   private goals(): { name: string; pos: Vec3 }[] {
     const b = this.battle;
+    // Falling down the shaft there is nothing to point at.
+    if (this.tunnelAt >= 0) return [];
     if (!this.rally) return b.phase === 'fight' ? objectives(b, this.mission) : [];
     if (this.rally.phase !== 'race') return [];
     const c = yourRacer(this.rally);
@@ -1745,6 +1785,7 @@ export class SpaceScene {
       inWave: inWave(b).length,
       speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
       race: this.rally && rallyStatus(this.rally),
+      falling: this.tunnelAt >= 0,
     };
   }
 
@@ -1765,11 +1806,12 @@ export class SpaceScene {
       const cue = cueFor(e, ear);
       if (cue) this.sound.play(cue);
     }
-    const riding = this.tunnelAt >= 0 || this.showing;
+    const falling = this.tunnelAt >= 0;
     this.sound.engine(
       engineTone(
-        riding ? 0 : you.speed,
-        this.rally ? yourRacer(this.rally).flame : this.pad.boost || this.battle.burst > 0,
+        falling ? BOOST : this.showing ? 0 : you.speed,
+        falling ||
+          (this.rally ? yourRacer(this.rally).flame : this.pad.boost || this.battle.burst > 0),
         you.alive,
       ),
     );
@@ -1780,13 +1822,15 @@ export class SpaceScene {
     this.sound.dispose();
     for (const v of this.views.values()) v.dispose();
     this.rocks.dispose();
-    this.scene.traverse((o) => {
+    const drop = (o: THREE.Object3D) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
         o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) m.dispose();
       }
-    });
+    };
+    this.scene.traverse(drop);
+    this.dive.scene.traverse(drop);
     this.env?.dispose();
     this.renderer.dispose();
   }
