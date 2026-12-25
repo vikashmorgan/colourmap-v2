@@ -105,6 +105,7 @@ const START: SpaceStatus = {
   wingCool: 0,
   speed: 0,
   race: null,
+  falling: false,
   charge: 0,
   inWave: 0,
 };
@@ -1078,9 +1079,14 @@ export default function SpaceFlight() {
         )}
         {!designing && !rally && (
           <>
-            {/* Fire, Boost and Lock, bottom right for the thumb. */}
+            {/* Fire, Boost and Lock, bottom right for the thumb. Out of the way while you fall
+                through a gate: they do nothing then, and on a phone they would cover your ship. */}
             <div
+              data-testid="controls"
               style={{
+                opacity: status.falling ? 0 : 1,
+                visibility: status.falling ? 'hidden' : 'visible',
+                transition: 'opacity 0.3s, visibility 0.3s',
                 position: 'absolute',
                 right: 16,
                 bottom: 'calc(28px + env(safe-area-inset-bottom))',

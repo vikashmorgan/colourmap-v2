@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DOOR_R, DOOR_UP } from '@/lib/art/jungle-land';
-import { doorMouth, doorStone, hyperPassage } from './jungle-door';
+import { doorMouth, doorStone } from './jungle-door';
 import { Yard } from './jungle-stone';
 
 describe('the door', () => {
@@ -41,30 +41,5 @@ describe('the door', () => {
       return c;
     };
     expect(colour('jungle')).not.toBe(colour('desert'));
-  });
-});
-
-describe('the hyperspeed passage', () => {
-  it('shows only while you ride, and turns into the colours of where you are going', () => {
-    const p = hyperPassage();
-    p.toward = 'jungle';
-    p.update(10, 0);
-    expect(p.group.visible).toBe(false);
-    p.update(10.1, 1);
-    expect(p.group.visible).toBe(true);
-    const body = () => {
-      let c = new THREE.Color();
-      p.group.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
-        if (m?.uniforms?.uBody) c = (m.uniforms.uBody.value as THREE.Color).clone();
-      });
-      return c;
-    };
-    const start = body();
-    for (let t = 10.1; t < 13; t += 0.1) p.update(t, 1);
-    const end = body();
-    // Out of the desert's orange, into the jungle's green gold.
-    expect(end.g / end.r).toBeGreaterThan((start.g / start.r) * 1.2);
-    expect(p.group.userData.tunnel).toBe(true);
   });
 });

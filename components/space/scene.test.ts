@@ -18,6 +18,7 @@ vi.mock('three', async (importOriginal) => {
     }
     setRenderTarget() {}
     render() {}
+    compile() {}
     dispose() {}
   }
   class FakePmrem {
@@ -29,6 +30,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+import { DIVE_SWAP, DIVE_TIME } from '@/lib/art/deep-dive';
 import {
   type BattleEvent,
   DOOR_MARS,
@@ -49,7 +51,6 @@ import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
-import { TUNNEL_SWAP, TUNNEL_TIME, tunnelFade } from './mars-props';
 import {
   CHASE,
   FAR,
@@ -486,7 +487,7 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
-  it('rides the hyperspeed passage through the desert door to the jungle, and home again', async () => {
+  it('dives through the desert door to the jungle, and home again', async () => {
     const { scene } = make();
     const events: BattleEvent[] = [];
     scene.onEvent = (e) => events.push(e);
@@ -512,12 +513,12 @@ describe('the space scene', () => {
     through(DOOR_MARS);
     expect(events.some((e) => e.type === 'travel' && e.to === 'jungle')).toBe(true);
     run(scene, 1);
-    if (scene.place === 'mars') expect(scene.tunnelAt).toBeLessThan(TUNNEL_SWAP);
+    if (scene.place === 'mars') expect(scene.tunnelAt).toBeLessThan(DIVE_SWAP);
     await vi.waitFor(() => {
       scene.frame(1 / 30);
       expect(scene.place).toBe('jungle');
     }, 45000);
-    run(scene, TUNNEL_TIME);
+    run(scene, DIVE_TIME);
     expect(scene.tunnelAt).toBe(-1);
     expect(shows('redLake')).toBe(true);
     expect(shows('desert')).toBe(false);
@@ -527,8 +528,8 @@ describe('the space scene', () => {
     expect(scene.place).toBe('jungle');
     through(scene.battle.gate);
     run(scene, 0.3);
-    expect(shows('tunnel')).toBe(true);
-    run(scene, TUNNEL_TIME);
+    expect(scene.tunnelAt).toBeGreaterThan(0);
+    run(scene, DIVE_TIME);
     expect(scene.place).toBe('mars');
     expect(shows('redLake')).toBe(false);
     // Out of the desert door, which stands there now.
@@ -552,16 +553,11 @@ describe('the space scene', () => {
     };
     lineUpGate();
     scene.frame(1 / 30);
-    // The ride through the orange tunnel first, the desert swapped in behind it.
+    // The dive first, the desert swapped in behind it.
     expect(scene.place).toBe('space');
     expect(scene.tunnelAt).toBeGreaterThanOrEqual(0);
     run(scene, 0.3);
-    let tunnel = false;
-    graph(scene).traverseVisible((o) => {
-      if (o.userData.tunnel) tunnel = true;
-    });
-    expect(tunnel).toBe(true);
-    run(scene, TUNNEL_TIME);
+    run(scene, DIVE_TIME);
     expect(scene.tunnelAt).toBe(-1);
     expect(scene.place).toBe('mars');
     expect(scene.battle.place).toBe('mars');
@@ -578,7 +574,7 @@ describe('the space scene', () => {
     expect(scene.battle.place).toBe('mars');
     lineUpGate();
     scene.frame(1 / 30);
-    run(scene, TUNNEL_TIME);
+    run(scene, DIVE_TIME);
     expect(scene.place).toBe('space');
     desert = false;
     graph(scene).traverseVisible((o) => {
@@ -727,9 +723,21 @@ describe('round 9 in the scene', () => {
   });
 });
 
-describe('the amber tunnel', () => {
-  it('carries you through a portal too, not only the gate to Mars, and stays in space', () => {
-    const { scene } = make();
+describe('the deep dive', () => {
+  type Drawn = { scene: import('three').Scene; camera: import('three').PerspectiveCamera };
+  /** Everything drawn in one frame, in order. */
+  const drawn = (s: SpaceScene) => {
+    const out: Drawn[] = [];
+    const r = (s as unknown as { renderer: { render(a: unknown, b: unknown): void } }).renderer;
+    const was = r.render;
+    r.render = (a, b) => void out.push({ scene: a, camera: b } as Drawn);
+    s.frame(1 / 30);
+    r.render = was;
+    return out;
+  };
+  const enter = () => {
+    const made = make();
+    const { scene } = made;
     const you = playerOf(scene.battle);
     const f = faceOf(PORTAL_A.yaw);
     you.pos = [PORTAL_A.pos[0] - f[0], PORTAL_A.pos[1], PORTAL_A.pos[2] - f[2]];
@@ -737,19 +745,62 @@ describe('the amber tunnel', () => {
     you.pitch = 0;
     scene.battle.warpCool = 0;
     scene.frame(1 / 30);
+    return made;
+  };
+  const ship = (s: SpaceScene) => {
+    const views = (s as unknown as { views: Map<number, { group: import('three').Group }> }).views;
+    return views.get(playerOf(s.battle).id)?.group as import('three').Group;
+  };
+
+  it('carries you through a portal too, not only the gate to Mars, and stays in space', () => {
+    const { scene } = enter();
     expect(scene.tunnelAt).toBeGreaterThanOrEqual(0);
-    run(scene, TUNNEL_TIME);
+    expect(scene.status().falling).toBe(true);
+    run(scene, DIVE_TIME);
     expect(scene.tunnelAt).toBe(-1);
+    expect(scene.status().falling).toBe(false);
     expect(scene.place).toBe('space');
     scene.dispose();
   });
 
-  it('rides long and calm: in gently, held, out gently', () => {
-    expect(TUNNEL_TIME).toBeGreaterThan(3);
-    expect(tunnelFade(0.25)).toBeCloseTo(0.5);
-    expect(tunnelFade(TUNNEL_TIME / 2)).toBe(1);
-    expect(tunnelFade(TUNNEL_TIME - 0.35)).toBeCloseTo(0.5);
-    expect(tunnelFade(TUNNEL_TIME)).toBe(0);
+  it('shows your ship in front of you the whole way down, then hands it back to the fight', () => {
+    const { scene } = enter();
+    while (scene.tunnelAt >= 0 && scene.tunnelAt < DIVE_TIME - 0.1) {
+      const last = drawn(scene).at(-1) as Drawn;
+      const you = ship(scene);
+      expect(you.visible).toBe(true);
+      expect(you.parent).toBe(last.scene);
+      last.camera.updateMatrixWorld();
+      const at = you.position.clone().project(last.camera);
+      expect(Math.abs(at.x)).toBeLessThan(0.7);
+      expect(Math.abs(at.y)).toBeLessThan(0.7);
+      expect(at.z).toBeLessThan(1);
+    }
+    run(scene, 0.5);
+    expect(ship(scene).parent).toBe(graph(scene));
+    scene.dispose();
+  });
+
+  it('draws the world round the mouth and through the bottom, and not in between', () => {
+    const { scene } = enter();
+    expect(drawn(scene)).toHaveLength(2);
+    run(scene, DIVE_TIME / 2);
+    expect(drawn(scene)).toHaveLength(1);
+    run(scene, DIVE_TIME / 2 - 0.4);
+    expect(drawn(scene)).toHaveLength(2);
+    scene.dispose();
+  });
+
+  it('puts the markers away while you fall', () => {
+    const { scene, marks } = enter();
+    const goals: GoalMark[] = [];
+    scene.onGoal = (g) => goals.push(g);
+    run(scene, 1);
+    expect(goals.at(-1)?.visible).toBe(false);
+    expect(marks.at(-1)?.visible).toBe(false);
+    run(scene, DIVE_TIME);
+    expect(goals.at(-1)?.visible).toBe(true);
+    scene.dispose();
   });
 });
 
@@ -801,7 +852,7 @@ describe('the Mars Rally in the scene', () => {
     scene.onGoal = (g) => goals.push(g);
     scene.startRally();
     expect(scene.rally).toBeNull();
-    run(scene, TUNNEL_TIME + 0.2);
+    run(scene, DIVE_TIME + 0.2);
     expect(scene.place).toBe('mars');
     expect(scene.rally?.phase).toBe('grid');
     const hp = playerOf(scene.battle).hp;
