@@ -6,9 +6,11 @@
  * "front flips, back flips … even double front flips … then you can attack through it", "how to make
  * it flow, so check different times that you make it flow well".
  *
- * A cut is a run of keys: where the hilt is, where the blade points, how the body turns under it.
- * The keys crowd round the moment it lands, so the blade is slow to load, a blur through the middle,
- * and heavy as it stops. Each chained cut starts where the last one ended.
+ * A cut is a run of keys: where the hilt is, where the blade points, how the body turns under it, with
+ * one smooth curve drawn through them all. The blade never stops and never turns back on itself: out of
+ * one cut it swings round behind you and that swing is the start of the next (asked 2026-12-25: "cool
+ * transitions where he's like swinging his sword like left and right in between … continuous movement").
+ * Left alone, a cut swings on round to ready: its last keys play while you already walk.
  */
 
 /** Right, up, ahead of the hips (a body 1.8 m tall; the view scales it). */
@@ -76,43 +78,42 @@ const GROUND = { gap: 1.9, reach: 3.1, arc: 1.15, breaks: false, spin: 0, burst:
 const TAU = Math.PI * 2;
 
 /**
- * The timings after five passes (see the spec's table): a cut every 0.27 to 0.31 s while you chain,
- * then one long, heavy whirl to end on. Faster than this the blows blur into one; slower and the
- * chain stops between cuts.
+ * A cut every 0.36 to 0.4 s while you chain, then one long, heavy whirl to end on. The blade goes all
+ * the way round between two cuts: any faster and the eye loses it (see the spec's table).
  */
 export const MOVES: Record<MoveId, Move> = {
   cut1: {
     ...GROUND,
     name: 'Falling cut',
-    time: 0.56,
-    hit: 0.17,
-    chain: 0.28,
+    time: 0.62,
+    hit: 0.2,
+    chain: 0.36,
     carry: 2.2,
-    damage: 10,
+    damage: 12,
     poise: 14,
     knock: 2.2,
     stop: 0.055,
   },
   cut2: {
     ...GROUND,
-    name: 'Cross cut',
-    time: 0.54,
-    hit: 0.15,
-    chain: 0.27,
+    name: 'Answering cut',
+    time: 0.62,
+    hit: 0.2,
+    chain: 0.36,
     carry: 1.8,
-    damage: 10,
+    damage: 12,
     poise: 14,
     knock: 2.2,
     stop: 0.055,
   },
   cut3: {
     ...GROUND,
-    name: 'Rising cut',
-    time: 0.58,
-    hit: 0.17,
-    chain: 0.31,
+    name: 'Level cut',
+    time: 0.68,
+    hit: 0.22,
+    chain: 0.4,
     carry: 1.8,
-    damage: 13,
+    damage: 15,
     poise: 18,
     knock: 3,
     stop: 0.07,
@@ -120,12 +121,12 @@ export const MOVES: Record<MoveId, Move> = {
   whirl: {
     ...GROUND,
     name: 'Whirl',
-    time: 0.95,
-    hit: 0.4,
-    chain: 0.62,
+    time: 1.02,
+    hit: 0.46,
+    chain: 0.7,
     carry: 2.6,
     arc: Math.PI,
-    damage: 22,
+    damage: 25,
     poise: 34,
     knock: 8,
     stop: 0.12,
@@ -252,13 +253,35 @@ export const EASY = pose({
   right: [0.12, -0.04],
   palm: [-0.34, -0.12, 0.08],
 });
-/** Guard: the blade across the body. */
+/** Guard: the blade across the body, tip to the left. */
 export const GUARD = pose({
-  hilt: [0.24, 0.2, 0.42],
-  blade: [-0.82, 0.62, 0.12],
-  twist: 0.1,
-  lean: 0.02,
+  hilt: [0.26, 0.1, 0.42],
+  blade: [-0.52, 0.84, 0.16],
+  twist: 0.12,
+  lean: 0.04,
   drop: 0.18,
+});
+const GUARD_LEFT = pose({
+  hilt: [-0.24, 0.1, 0.42],
+  blade: [0.52, 0.84, 0.16],
+  twist: -0.3,
+  lean: 0.04,
+  drop: 0.18,
+  ...{ left: [-0.2, -0.24] as Foot, right: [0.17, 0.3] as Foot },
+});
+const GUARD_LEVEL = pose({
+  hilt: [-0.16, 0.04, 0.44],
+  blade: [0.06, 0.99, 0.14],
+  twist: -0.34,
+  lean: 0.06,
+  drop: 0.2,
+});
+const GUARD_HIGH = pose({
+  hilt: [0.3, 0.6, 0.36],
+  blade: [-0.97, 0.16, 0.18],
+  twist: 0.1,
+  lean: -0.06,
+  drop: 0.3,
 });
 /** In the air, arms up and ready to cut. */
 export const RISE = pose({
@@ -322,375 +345,362 @@ export interface Key extends Partial<Pose> {
 const L_AHEAD = { left: [-0.16, 0.46] as Foot, right: [0.2, -0.34] as Foot };
 const R_AHEAD = { left: [-0.2, -0.32] as Foot, right: [0.16, 0.48] as Foot };
 
+/** Ready, but for how far a turn has brought you round: that stays. */
+const { turn: _, ...SETTLED } = READY;
+
+/** Swinging on round to ready, once a cut is over: from the left, and from the right. */
+const homeLeft = (at: number): Key[] => [
+  { at, hilt: [-0.24, 0.38, 0.18], blade: [-0.45, 0.62, -0.62], twist: -0.55, drop: 0.12 },
+  { at: at + 0.13, hilt: [-0.04, 0.34, 0.34], blade: [-0.24, 0.96, 0.12], twist: -0.1, ...R_AHEAD },
+  { at: at + 0.32, ...SETTLED },
+];
+const homeRight = (at: number): Key[] => [
+  { at, hilt: [0.32, 0.38, 0.16], blade: [0.5, 0.6, -0.6], twist: 0.7, drop: 0.12 },
+  { at: at + 0.13, hilt: [0.18, 0.32, 0.34], blade: [0.12, 0.98, 0.1], twist: 0.35, ...L_AHEAD },
+  { at: at + 0.32, ...SETTLED },
+];
+/** Out of a cut that ended low in front: scooped back on the right, and round. */
+const homeLow = (at: number): Key[] => [
+  { at, hilt: [0.28, 0.02, 0.28], blade: [0.62, -0.72, -0.1], twist: 0.6, lean: 0.24, drop: 0.24 },
+  { at: at + 0.12, hilt: [0.36, 0.14, 0.14], blade: [0.6, -0.1, -0.78], twist: 0.8, lean: 0.12 },
+  ...homeRight(at + 0.25),
+];
+
 /** Each move's keys, timed from the moment it lands. */
 export const KEYS: Record<MoveId, Key[]> = {
-  // Down from the right shoulder to the left hip.
+  // Down from the right shoulder to the left hip, and on round behind the left.
   cut1: [
-    { at: -0.09, hilt: [0.3, 0.72, 0.02], blade: [0.4, 0.62, -0.7], twist: 0.75, lean: -0.02 },
-    { at: -0.035, hilt: [0.22, 0.66, 0.32], blade: [0.3, 0.9, 0.35], twist: 0.4, lean: 0.12 },
+    { at: -0.2, hilt: [0.22, 0.4, 0.26], blade: [0.2, 0.95, -0.05], twist: 0.4, drop: 0.12 },
+    { at: -0.1, hilt: [0.3, 0.64, 0.08], blade: [0.42, 0.6, -0.68], twist: 0.72, lean: -0.02 },
+    { at: -0.035, hilt: [0.2, 0.6, 0.34], blade: [0.28, 0.9, 0.34], twist: 0.35, lean: 0.12 },
     {
-      at: 0.005,
-      hilt: [0.02, 0.36, 0.6],
-      blade: [-0.05, 0.12, 1],
+      at: 0,
+      hilt: [0.02, 0.4, 0.55],
+      blade: [-0.05, 0.2, 1],
       twist: -0.1,
-      lean: 0.28,
+      lean: 0.26,
       drop: 0.2,
       ...R_AHEAD,
     },
     {
-      at: 0.06,
-      hilt: [-0.28, 0.04, 0.4],
-      blade: [-0.75, -0.55, 0.4],
-      twist: -0.7,
+      at: 0.045,
+      hilt: [-0.2, 0.12, 0.44],
+      blade: [-0.55, -0.56, 0.6],
+      twist: -0.55,
       lean: 0.3,
       drop: 0.23,
-      ...R_AHEAD,
     },
-    {
-      at: 0.17,
-      hilt: [-0.34, 0.02, 0.28],
-      blade: [-0.86, -0.42, -0.1],
-      twist: -0.85,
-      lean: 0.24,
-      drop: 0.2,
-      ...R_AHEAD,
-    },
-  ],
-  // Back across from the left, flat.
-  cut2: [
-    { at: -0.08, hilt: [-0.38, 0.3, 0.18], blade: [-0.9, 0.08, -0.5], twist: -0.95, ...R_AHEAD },
-    { at: -0.03, hilt: [-0.24, 0.36, 0.46], blade: [-0.85, 0.12, 0.45], twist: -0.5 },
-    {
-      at: 0.005,
-      hilt: [0.02, 0.36, 0.62],
-      blade: [0.05, 0.06, 1],
-      twist: 0.05,
-      lean: 0.2,
-      drop: 0.2,
-      ...L_AHEAD,
-    },
-    {
-      at: 0.055,
-      hilt: [0.36, 0.34, 0.36],
-      blade: [0.92, 0.0, 0.15],
-      twist: 0.7,
-      lean: 0.16,
-      drop: 0.2,
-      ...L_AHEAD,
-    },
+    { at: 0.1, hilt: [-0.32, 0.06, 0.26], blade: [-0.8, -0.52, -0.15], twist: -0.8, lean: 0.26 },
     {
       at: 0.16,
-      hilt: [0.4, 0.2, 0.14],
-      blade: [0.8, -0.3, -0.5],
+      hilt: [-0.32, 0.16, 0.14],
+      blade: [-0.72, -0.05, -0.7],
+      twist: -0.85,
+      lean: 0.18,
+      drop: 0.18,
+    },
+    ...homeLeft(0.27),
+  ],
+  // Up behind the left shoulder and down across to the right hip.
+  cut2: [
+    {
+      at: -0.2,
+      hilt: [-0.32, 0.16, 0.14],
+      blade: [-0.72, -0.05, -0.7],
+      twist: -0.85,
+      lean: 0.18,
+      drop: 0.18,
+      ...R_AHEAD,
+    },
+    { at: -0.1, hilt: [-0.26, 0.54, 0.12], blade: [-0.48, 0.58, -0.66], twist: -0.75, lean: 0.02 },
+    { at: -0.035, hilt: [-0.18, 0.58, 0.35], blade: [-0.3, 0.9, 0.32], twist: -0.35, lean: 0.12 },
+    {
+      at: 0,
+      hilt: [0, 0.4, 0.55],
+      blade: [0.05, 0.2, 1],
+      twist: 0.05,
+      lean: 0.26,
+      drop: 0.2,
+      ...L_AHEAD,
+    },
+    {
+      at: 0.045,
+      hilt: [0.22, 0.14, 0.44],
+      blade: [0.55, -0.56, 0.6],
+      twist: 0.5,
+      lean: 0.28,
+      drop: 0.23,
+    },
+    { at: 0.1, hilt: [0.35, 0.06, 0.26], blade: [0.8, -0.52, -0.15], twist: 0.85, lean: 0.24 },
+    {
+      at: 0.16,
+      hilt: [0.37, 0.14, 0.13],
+      blade: [0.74, -0.08, -0.68],
       twist: 0.95,
-      lean: 0.14,
+      lean: 0.16,
+      drop: 0.18,
+    },
+    ...homeRight(0.27),
+  ],
+  // Level, from behind the right, everything turning to the left behind it.
+  cut3: [
+    {
+      at: -0.22,
+      hilt: [0.37, 0.14, 0.13],
+      blade: [0.74, -0.08, -0.68],
+      twist: 0.95,
+      lean: 0.16,
       drop: 0.18,
       ...L_AHEAD,
     },
+    { at: -0.12, hilt: [0.38, 0.36, 0.08], blade: [0.62, 0.26, -0.76], twist: 1.05, lean: 0.1 },
+    { at: -0.04, hilt: [0.32, 0.38, 0.32], blade: [0.86, 0.14, 0.35], twist: 0.6, lean: 0.14 },
+    {
+      at: 0,
+      hilt: [0.05, 0.36, 0.56],
+      blade: [0.12, 0.05, 1],
+      twist: 0.02,
+      lean: 0.2,
+      drop: 0.22,
+      ...R_AHEAD,
+    },
+    { at: 0.045, hilt: [-0.22, 0.33, 0.44], blade: [-0.8, 0, 0.52], twist: -0.6, lean: 0.18 },
+    { at: 0.1, hilt: [-0.35, 0.3, 0.22], blade: [-0.95, 0, -0.25], twist: -0.95, lean: 0.14 },
+    {
+      at: 0.18,
+      hilt: [-0.34, 0.28, 0.12],
+      blade: [-0.62, 0.08, -0.78],
+      twist: -1.05,
+      lean: 0.1,
+      drop: 0.16,
+    },
+    ...homeLeft(0.31),
   ],
-  // Up from low on the right.
-  cut3: [
-    {
-      at: -0.09,
-      hilt: [0.36, -0.06, 0.06],
-      blade: [0.5, -0.6, -0.55],
-      twist: 0.9,
-      lean: 0.32,
-      drop: 0.32,
-      ...L_AHEAD,
-    },
-    { at: -0.035, hilt: [0.26, 0.0, 0.4], blade: [0.4, -0.75, 0.45], twist: 0.45, drop: 0.28 },
-    {
-      at: 0.005,
-      hilt: [0.06, 0.32, 0.62],
-      blade: [0.02, 0.05, 1],
-      twist: -0.1,
-      lean: 0.08,
-      drop: 0.12,
-      ...R_AHEAD,
-    },
-    {
-      at: 0.06,
-      hilt: [-0.16, 0.74, 0.38],
-      blade: [-0.4, 0.88, 0.2],
-      twist: -0.5,
-      lean: -0.1,
-      drop: 0.02,
-      ...R_AHEAD,
-    },
-    {
-      at: 0.19,
-      hilt: [-0.18, 0.84, 0.12],
-      blade: [-0.45, 0.6, -0.6],
-      twist: -0.62,
-      lean: -0.14,
-      drop: 0.02,
-      ...R_AHEAD,
-    },
-  ],
-  // A whole turn on the spot, the blade out flat, ending low.
+  // The turn goes on: once right round on the spot, and the blade comes through last and heaviest.
   whirl: [
     {
-      at: -0.34,
-      hilt: [-0.2, 0.62, 0.2],
-      blade: [-0.7, 0.4, -0.5],
-      twist: -0.7,
-      turn: 0,
+      at: -0.46,
+      hilt: [-0.34, 0.28, 0.12],
+      blade: [-0.62, 0.08, -0.78],
+      twist: -1.05,
+      lean: 0.1,
       drop: 0.16,
+      turn: 0,
       ...R_AHEAD,
     },
     {
-      at: -0.18,
-      hilt: [0.1, 0.42, 0.44],
-      blade: [-0.5, 0.15, 0.85],
-      twist: -0.5,
-      turn: Math.PI * 0.85,
-      drop: 0.24,
-      left: [-0.2, 0.1],
-      right: [0.2, -0.1],
+      at: -0.29,
+      hilt: [0.0, 0.6, 0.24],
+      blade: [-0.1, 0.92, -0.38],
+      twist: -0.3,
+      turn: -Math.PI * 0.42,
+      drop: 0.1,
+      left: [-0.16, 0.12],
+      right: [0.18, -0.12],
     },
     {
-      at: 0.0,
-      hilt: [0.0, 0.3, 0.62],
-      blade: [-0.1, 0.02, 1],
-      twist: 0.05,
-      turn: TAU * 0.97,
-      lean: 0.26,
-      drop: 0.28,
+      at: -0.15,
+      hilt: [0.36, 0.42, 0.18],
+      blade: [0.86, 0.3, -0.4],
+      twist: 0.65,
+      turn: -Math.PI * 1.2,
+      drop: 0.2,
+      left: [-0.18, -0.1],
+      right: [0.2, 0.14],
+    },
+    {
+      at: -0.045,
+      hilt: [0.32, 0.36, 0.34],
+      blade: [0.9, 0.08, 0.36],
+      twist: 0.55,
+      turn: -Math.PI * 1.82,
+      lean: 0.2,
+      drop: 0.26,
       ...L_AHEAD,
     },
     {
-      at: 0.07,
-      hilt: [0.36, 0.12, 0.4],
-      blade: [0.9, -0.28, 0.2],
-      twist: 0.75,
-      turn: TAU,
-      lean: 0.3,
+      at: 0,
+      hilt: [0.04, 0.32, 0.56],
+      blade: [0.1, -0.03, 1],
+      twist: 0,
+      turn: -TAU * 0.985,
+      lean: 0.28,
+      drop: 0.28,
+      ...R_AHEAD,
+    },
+    {
+      at: 0.055,
+      hilt: [-0.25, 0.18, 0.42],
+      blade: [-0.84, -0.28, 0.4],
+      twist: -0.7,
+      turn: -TAU,
+      lean: 0.32,
       drop: 0.32,
-      ...L_AHEAD,
     },
-    {
-      at: 0.24,
-      hilt: [0.42, 0.04, 0.18],
-      blade: [0.82, -0.4, -0.35],
-      twist: 0.95,
-      turn: TAU,
-      lean: 0.24,
-      drop: 0.28,
-      ...L_AHEAD,
-    },
+    { at: 0.12, hilt: [-0.35, 0.1, 0.22], blade: [-0.88, -0.36, -0.3], twist: -0.95, lean: 0.28 },
+    { at: 0.24, hilt: [-0.34, 0.14, 0.13], blade: [-0.68, -0.12, -0.72], twist: -1, lean: 0.18 },
+    ...homeLeft(0.38),
   ],
-  // Low and fast, the blade trailing, then through.
+  // Low and fast, the blade trailing, then through and on round.
   dash: [
     {
-      at: -0.17,
-      hilt: [0.38, 0.08, -0.02],
-      blade: [0.45, -0.18, -0.88],
-      twist: 0.95,
-      lean: 0.5,
+      at: -0.25,
+      hilt: [0.3, 0.2, 0.2],
+      blade: [0.5, 0.4, -0.5],
+      twist: 0.6,
+      lean: 0.24,
+      drop: 0.2,
+    },
+    {
+      at: -0.15,
+      hilt: [0.36, 0.1, 0.06],
+      blade: [0.5, -0.12, -0.86],
+      twist: 1,
+      lean: 0.46,
       drop: 0.3,
       ...L_AHEAD,
     },
-    { at: -0.05, hilt: [0.36, 0.14, 0.26], blade: [0.85, -0.05, 0.1], twist: 0.7, lean: 0.52 },
+    { at: -0.045, hilt: [0.33, 0.18, 0.32], blade: [0.88, -0.05, 0.3], twist: 0.6, lean: 0.48 },
     {
-      at: 0.005,
-      hilt: [0.04, 0.3, 0.64],
-      blade: [-0.05, 0.06, 1],
-      twist: -0.1,
-      lean: 0.44,
+      at: 0,
+      hilt: [0.04, 0.32, 0.57],
+      blade: [0.05, 0.06, 1],
+      twist: -0.05,
+      lean: 0.42,
       drop: 0.28,
       ...R_AHEAD,
     },
+    { at: 0.045, hilt: [-0.22, 0.34, 0.43], blade: [-0.8, 0.15, 0.5], twist: -0.6, lean: 0.36 },
+    { at: 0.11, hilt: [-0.35, 0.34, 0.2], blade: [-0.92, 0.18, -0.3], twist: -1, lean: 0.24 },
     {
-      at: 0.06,
-      hilt: [-0.32, 0.34, 0.4],
-      blade: [-0.9, 0.2, 0.2],
-      twist: -0.8,
-      lean: 0.34,
-      drop: 0.26,
-      ...R_AHEAD,
+      at: 0.19,
+      hilt: [-0.33, 0.34, 0.12],
+      blade: [-0.62, 0.24, -0.74],
+      twist: -1.05,
+      lean: 0.16,
+      drop: 0.18,
     },
-    {
-      at: 0.2,
-      hilt: [-0.4, 0.4, 0.16],
-      blade: [-0.8, 0.3, -0.5],
-      twist: -1,
-      lean: 0.22,
-      drop: 0.2,
-      ...R_AHEAD,
-    },
+    ...homeLeft(0.32),
   ],
   // Straight down out of a jump.
   fall: [
+    { at: -0.32, hilt: [0.14, 0.62, 0.2], blade: [0.12, 0.9, -0.45], lean: 0, tuck: 0.6 },
+    { at: -0.18, hilt: [0.06, 0.8, 0.02], blade: [0.05, 0.4, -0.92], lean: -0.24, tuck: 0.7 },
+    { at: -0.05, hilt: [0.04, 0.72, 0.34], blade: [0, 0.95, 0.3], lean: 0.15, tuck: 0.35 },
     {
-      at: -0.2,
-      hilt: [0.06, 0.86, 0.0],
-      blade: [0.05, 0.4, -0.92],
-      twist: 0.1,
-      lean: -0.24,
-      tuck: 0.7,
-    },
-    { at: -0.05, hilt: [0.04, 0.78, 0.36], blade: [0, 0.95, 0.3], lean: 0.15, tuck: 0.35 },
-    {
-      at: 0.005,
-      hilt: [0, 0.3, 0.62],
-      blade: [0, -0.05, 1],
+      at: 0,
+      hilt: [0, 0.32, 0.56],
+      blade: [0, -0.02, 1],
       twist: 0,
       lean: 0.46,
       drop: 0.36,
       ...R_AHEAD,
     },
-    {
-      at: 0.05,
-      hilt: [-0.06, 0.0, 0.5],
-      blade: [-0.1, -0.5, 0.86],
-      lean: 0.55,
-      drop: 0.44,
-      ...R_AHEAD,
-    },
-    {
-      at: 0.2,
-      hilt: [-0.08, -0.02, 0.44],
-      blade: [-0.16, -0.42, 0.88],
-      lean: 0.48,
-      drop: 0.4,
-      ...R_AHEAD,
-    },
+    { at: 0.05, hilt: [-0.04, 0.04, 0.46], blade: [-0.05, -0.5, 0.86], lean: 0.55, drop: 0.44 },
+    { at: 0.17, hilt: [0.02, 0.0, 0.42], blade: [0.08, -0.55, 0.82], lean: 0.46, drop: 0.38 },
+    ...homeLow(0.29),
   ],
   // The blade locked out over the head: the body's own turn swings it.
   wheel: [
-    { at: -0.38, hilt: [0.08, 0.74, 0.2], blade: [0.12, 0.9, -0.3], lean: 0.1, tuck: 0.95 },
-    { at: -0.12, hilt: [0.04, 0.84, 0.22], blade: [0.05, 0.98, 0.05], lean: 0.05, tuck: 0.8 },
+    { at: -0.46, hilt: [0.14, 0.4, 0.34], blade: [0.2, 0.8, 0.4], lean: 0.4, tuck: 1 },
+    { at: -0.34, hilt: [0.08, 0.7, 0.2], blade: [0.12, 0.9, -0.3], lean: 0.1, tuck: 0.95 },
+    { at: -0.1, hilt: [0.04, 0.76, 0.24], blade: [0.05, 0.98, 0.05], lean: 0.05, tuck: 0.8 },
     {
-      at: 0.005,
-      hilt: [0, 0.32, 0.62],
-      blade: [0, 0.0, 1],
+      at: 0,
+      hilt: [0, 0.34, 0.56],
+      blade: [0, 0.02, 1],
       twist: 0,
       lean: 0.45,
       drop: 0.36,
       ...L_AHEAD,
     },
-    {
-      at: 0.055,
-      hilt: [0.02, -0.02, 0.5],
-      blade: [0, -0.55, 0.84],
-      lean: 0.58,
-      drop: 0.46,
-      ...L_AHEAD,
-    },
-    {
-      at: 0.24,
-      hilt: [0.04, -0.04, 0.44],
-      blade: [0.05, -0.45, 0.88],
-      lean: 0.5,
-      drop: 0.42,
-      ...L_AHEAD,
-    },
+    { at: 0.055, hilt: [0.02, 0.02, 0.46], blade: [0, -0.55, 0.84], lean: 0.58, drop: 0.46 },
+    { at: 0.2, hilt: [0.04, 0.0, 0.42], blade: [0.08, -0.55, 0.82], lean: 0.48, drop: 0.4 },
+    ...homeLow(0.33),
   ],
   comet: [
-    { at: -0.55, hilt: [0.1, 0.4, 0.34], blade: [0.2, 0.8, 0.5], lean: 0.5, tuck: 1 },
-    { at: -0.16, hilt: [0.05, 0.84, 0.2], blade: [0.05, 0.98, -0.05], lean: 0.05, tuck: 0.9 },
+    { at: -0.62, hilt: [0.16, 0.24, 0.4], blade: [0.3, 0.5, 0.8], lean: 0.55, tuck: 1 },
+    { at: -0.5, hilt: [0.1, 0.42, 0.34], blade: [0.2, 0.8, 0.5], lean: 0.5, tuck: 1 },
+    { at: -0.14, hilt: [0.05, 0.76, 0.22], blade: [0.05, 0.98, -0.05], lean: 0.05, tuck: 0.9 },
     {
-      at: 0.005,
-      hilt: [0, 0.3, 0.6],
-      blade: [0, -0.08, 1],
+      at: 0,
+      hilt: [0, 0.32, 0.55],
+      blade: [0, -0.05, 1],
       twist: 0,
       lean: 0.5,
       drop: 0.44,
       left: [-0.24, 0.42],
       right: [0.22, -0.42],
     },
-    {
-      at: 0.06,
-      hilt: [0, -0.1, 0.46],
-      blade: [0, -0.66, 0.76],
-      lean: 0.7,
-      drop: 0.54,
-      left: [-0.26, 0.42],
-      right: [0.2, -0.46],
-    },
-    {
-      at: 0.36,
-      hilt: [0.02, -0.1, 0.42],
-      blade: [0.03, -0.62, 0.8],
-      lean: 0.62,
-      drop: 0.52,
-      left: [-0.26, 0.42],
-      right: [0.2, -0.46],
-    },
+    { at: 0.06, hilt: [0, -0.04, 0.42], blade: [0, -0.66, 0.76], lean: 0.7, drop: 0.54 },
+    { at: 0.32, hilt: [0.02, -0.04, 0.4], blade: [0.05, -0.64, 0.78], lean: 0.6, drop: 0.5 },
+    ...homeLow(0.46),
   ],
   // Lands from a back flip and shoots straight back in, point first.
   back: [
+    { at: -0.36, hilt: [0.24, 0.2, 0.24], blade: [0.3, 0.4, 0.85], twist: 0.4, tuck: 0.5 },
     {
       at: -0.2,
-      hilt: [0.34, 0.3, -0.06],
+      hilt: [0.32, 0.3, 0.04],
       blade: [0.12, 0.05, 1],
       twist: 0.9,
       lean: 0.2,
       drop: 0.4,
       ...L_AHEAD,
     },
-    { at: -0.06, hilt: [0.3, 0.32, 0.1], blade: [0.06, 0.02, 1], twist: 0.6, lean: 0.42 },
+    { at: -0.06, hilt: [0.28, 0.32, 0.16], blade: [0.06, 0.02, 1], twist: 0.6, lean: 0.42 },
     {
-      at: 0.0,
-      hilt: [0.06, 0.42, 0.68],
+      at: 0,
+      hilt: [0.06, 0.4, 0.58],
       blade: [0, 0.02, 1],
-      twist: -0.55,
+      twist: -0.4,
       lean: 0.48,
       drop: 0.32,
       ...R_AHEAD,
     },
-    {
-      at: 0.1,
-      hilt: [0.02, 0.42, 0.66],
-      blade: [-0.05, 0.05, 1],
-      twist: -0.6,
-      lean: 0.46,
-      drop: 0.32,
-      ...R_AHEAD,
-    },
-    {
-      at: 0.26,
-      hilt: [0.3, 0.34, 0.4],
-      blade: [0.8, 0.3, 0.4],
-      twist: 0.3,
-      lean: 0.2,
-      drop: 0.2,
-      ...R_AHEAD,
-    },
+    { at: 0.08, hilt: [0.02, 0.4, 0.56], blade: [0.02, 0.04, 1], twist: -0.45, lean: 0.46 },
+    { at: 0.17, hilt: [0.3, 0.3, 0.36], blade: [0.86, 0.1, 0.4], twist: 0.4, lean: 0.24 },
+    { at: 0.25, hilt: [0.36, 0.26, 0.14], blade: [0.75, 0, -0.66], twist: 0.95, lean: 0.14 },
+    ...homeRight(0.37),
   ],
   finish: [
-    { at: -0.6, hilt: [0.1, 0.4, 0.34], blade: [0.2, 0.8, 0.5], lean: 0.5, tuck: 1 },
-    { at: -0.16, hilt: [0.26, 0.8, 0.1], blade: [0.4, 0.85, -0.3], twist: 0.5, tuck: 0.8 },
+    { at: -0.7, hilt: [0.16, 0.24, 0.4], blade: [0.3, 0.5, 0.8], lean: 0.5, tuck: 1 },
+    { at: -0.52, hilt: [0.1, 0.42, 0.34], blade: [0.2, 0.8, 0.5], lean: 0.5, tuck: 1 },
+    { at: -0.15, hilt: [0.26, 0.72, 0.12], blade: [0.4, 0.8, -0.4], twist: 0.6, tuck: 0.8 },
+    { at: -0.04, hilt: [0.2, 0.62, 0.34], blade: [0.3, 0.9, 0.32], twist: 0.35, tuck: 0.3 },
     {
-      at: 0.005,
-      hilt: [0.02, 0.34, 0.62],
-      blade: [-0.12, 0.05, 1],
+      at: 0,
+      hilt: [0.02, 0.36, 0.56],
+      blade: [-0.08, 0.1, 1],
       twist: -0.05,
       lean: 0.42,
       drop: 0.34,
       ...R_AHEAD,
     },
-    {
-      at: 0.06,
-      hilt: [-0.3, -0.02, 0.4],
-      blade: [-0.8, -0.5, 0.3],
-      twist: -0.8,
-      lean: 0.46,
-      drop: 0.42,
-      ...R_AHEAD,
-    },
-    {
-      at: 0.42,
-      hilt: [-0.38, -0.02, 0.2],
-      blade: [-0.88, -0.36, -0.3],
-      twist: -0.95,
-      lean: 0.32,
-      drop: 0.36,
-      ...R_AHEAD,
-    },
+    { at: 0.05, hilt: [-0.22, 0.06, 0.42], blade: [-0.62, -0.55, 0.55], twist: -0.65, drop: 0.42 },
+    { at: 0.12, hilt: [-0.34, 0.02, 0.22], blade: [-0.85, -0.45, -0.25], twist: -0.95, lean: 0.4 },
+    { at: 0.45, hilt: [-0.35, 0.05, 0.15], blade: [-0.8, -0.3, -0.5], twist: -1, lean: 0.3 },
+    ...homeLeft(0.62),
   ],
 };
+
+/**
+ * Between blows, with room to do it: the blade turns easily through a figure of eight, once round on
+ * your left, once on your right. Its last key is its first.
+ */
+const FLOW: Key[] = [
+  { at: 0, hilt: [0.06, 0.28, 0.4], blade: [-0.1, 0.9, 0.42], twist: 0.05 },
+  { at: 0.28, hilt: [-0.1, 0.22, 0.42], blade: [-0.5, 0.05, 0.86], twist: -0.25 },
+  { at: 0.52, hilt: [-0.22, 0.1, 0.3], blade: [-0.62, -0.76, 0.05], twist: -0.5 },
+  { at: 0.78, hilt: [-0.25, 0.16, 0.18], blade: [-0.5, -0.1, -0.85], twist: -0.6 },
+  { at: 1.02, hilt: [-0.14, 0.34, 0.26], blade: [-0.28, 0.86, -0.4], twist: -0.35 },
+  { at: 1.2, hilt: [0.04, 0.3, 0.4], blade: [0.08, 0.92, 0.38], twist: 0 },
+  { at: 1.48, hilt: [0.22, 0.22, 0.42], blade: [0.5, 0.05, 0.86], twist: 0.3 },
+  { at: 1.72, hilt: [0.34, 0.1, 0.28], blade: [0.62, -0.76, 0.05], twist: 0.65 },
+  { at: 1.98, hilt: [0.36, 0.16, 0.15], blade: [0.5, -0.1, -0.85], twist: 0.8 },
+  { at: 2.22, hilt: [0.26, 0.34, 0.24], blade: [0.3, 0.86, -0.4], twist: 0.5 },
+  { at: 2.4, hilt: [0.06, 0.28, 0.4], blade: [-0.1, 0.9, 0.42], twist: 0.05 },
+];
 
 /* ── In between ────────────────────────────────────────────── */
 
@@ -742,47 +752,143 @@ export function mix(a: Pose, b: Pose, u: number): Pose {
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
-/** The keys of a move as whole poses: what a key leaves out carries over from the one before. */
-const FULL = Object.fromEntries(
-  Object.entries(KEYS).map(([id, keys]) => {
-    let last = READY;
-    return [
-      id,
-      keys.map(({ at, ...rest }) => {
-        // Knees come up for the air and go down for the landing, never by carry-over.
-        last = { ...last, tuck: 0, ...rest };
-        return { at, pose: last };
-      }),
-    ];
-  }),
-) as Record<MoveId, { at: number; pose: Pose }[]>;
+interface Placed {
+  at: number;
+  pose: Pose;
+}
 
-/**
- * The body `t` seconds from the moment the move lands (negative: before), coming out of `from`.
- * Loading eases in and out; from the load to the end of the cut it never slows, then it settles.
- */
-export function movePose(id: MoveId, t: number, from: Pose): Pose {
-  const keys = FULL[id];
-  const move = MOVES[id];
-  if (t <= keys[0].at) {
-    const start = -move.hit;
-    const span = keys[0].at - start;
-    const u = span > 0 ? Math.max(0, Math.min(1, (t - start) / span)) : 1;
-    return mix(from, keys[0].pose, smooth(u));
-  }
-  const last = keys[keys.length - 1];
-  if (t >= last.at) {
-    const end = move.time - move.hit;
-    const u = Math.max(0, Math.min(1, (t - last.at) / Math.max(0.01, end - last.at)));
-    const back = { ...READY, turn: last.pose.turn };
-    return mix(last.pose, back, smooth(u));
-  }
+/** The keys of a move as whole poses: what a key leaves out carries over from the one before. */
+function whole(keys: Key[]): Placed[] {
+  let last = READY;
+  return keys.map(({ at, ...rest }) => {
+    // Knees come up for the air and go down for the landing, never by carry-over; a turn made stays.
+    last = { ...last, tuck: 0, ...rest, blade: unit(rest.blade ?? last.blade) };
+    return { at, pose: last };
+  });
+}
+
+const FULL = Object.fromEntries(
+  Object.entries(KEYS).map(([id, keys]) => [id, whole(keys)]),
+) as Record<MoveId, Placed[]>;
+const EIGHT = whole(FLOW);
+/** Once through the figure of eight (s). */
+export const FLOW_TIME = EIGHT[EIGHT.length - 1].at;
+
+/** One smooth curve through the keys: it passes each at its time and never turns a corner there. */
+function along(keys: Placed[], t: number, round = false): Pose {
+  const n = keys.length - 1;
+  if (t <= keys[0].at) return keys[0].pose;
+  if (t >= keys[n].at) return keys[n].pose;
   let i = 0;
   while (t > keys[i + 1].at) i++;
-  const u = (t - keys[i].at) / (keys[i + 1].at - keys[i].at);
-  // Into the cut: gathers speed. Out of it: spends it.
-  const eased = i === 0 ? u * u * 0.6 + u * 0.4 : i === keys.length - 2 ? 1 - (1 - u) ** 2 : u;
-  return mix(keys[i].pose, keys[i + 1].pose, eased);
+  const span = keys[n].at - keys[0].at;
+  const near = (k: number): Placed => {
+    if (k >= 0 && k <= n) return keys[k];
+    if (!round) return keys[Math.max(0, Math.min(n, k))];
+    // Before the first comes the last but one, a whole round earlier.
+    const j = k < 0 ? n + k : k - n;
+    return { at: keys[j].at + (k < 0 ? -span : span), pose: keys[j].pose };
+  };
+  const [a, b, c, d] = [near(i - 1), near(i), near(i + 1), near(i + 2)];
+  const h = c.at - b.at;
+  const u = (t - b.at) / h;
+  const run = (w: number, x: number, y: number, z: number) => {
+    const slope = (y - x) / h;
+    const into = b.at - a.at;
+    const out = d.at - c.at;
+    const m0 = into > 0 ? (((x - w) / into) * h + slope * into) / (h + into) : 0;
+    const m1 = out > 0 ? (slope * out + ((z - y) / out) * h) / (h + out) : 0;
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return (
+      (2 * u3 - 3 * u2 + 1) * x +
+      (u3 - 2 * u2 + u) * h * m0 +
+      (3 * u2 - 2 * u3) * y +
+      (u3 - u2) * h * m1
+    );
+  };
+  const [p, q, r, s] = [a.pose, b.pose, c.pose, d.pose];
+  const one = (k: 'twist' | 'lean' | 'side' | 'turn' | 'drop' | 'tuck') =>
+    run(p[k], q[k], r[k], s[k]);
+  const three = (k: 'hilt' | 'blade'): V3 => [
+    run(p[k][0], q[k][0], r[k][0], s[k][0]),
+    run(p[k][1], q[k][1], r[k][1], s[k][1]),
+    run(p[k][2], q[k][2], r[k][2], s[k][2]),
+  ];
+  return {
+    hilt: three('hilt'),
+    blade: unit(three('blade')),
+    twist: one('twist'),
+    lean: one('lean'),
+    side: one('side'),
+    turn: one('turn'),
+    drop: Math.max(0, one('drop')),
+    tuck: Math.max(0, Math.min(1, one('tuck'))),
+    // Feet are set down, not swung: they go where the next key has them.
+    left: r.left,
+    right: r.right,
+    palm: null,
+  };
+}
+
+/** The body `t` seconds from the moment the move lands (negative: before), and on to ready. */
+export const movePose = (id: MoveId, t: number): Pose => along(FULL[id], t);
+
+/** How long after landing the blade is still swinging round to ready (s). */
+export const settled = (id: MoveId) => FULL[id][FULL[id].length - 1].at;
+
+/** The easy figure of eight, `t` seconds in; it never ends. */
+export const flowPose = (t: number): Pose => along(EIGHT, t % FLOW_TIME, true);
+
+/** Ready, close to somebody: the blade is never quite still, tip drifting side to side. */
+export function readyPose(t: number): Pose {
+  const s = Math.sin(t * 2.3);
+  const c = Math.sin(t * 4.6);
+  const { hilt, blade } = READY;
+  return {
+    ...READY,
+    hilt: [hilt[0] - 0.05 * s, hilt[1] + 0.02 * c, hilt[2]],
+    blade: unit([blade[0] + 0.24 * s, blade[1], blade[2] + 0.1 * c]),
+    twist: READY.twist - 0.1 * s,
+  };
+}
+
+/**
+ * A blade held in the way stops a cut this long before it would have landed (s): it meets it in the
+ * air between the two of them, never through the body behind.
+ */
+const short = (id: MoveId) => (id === 'cut3' || id === 'whirl' || id === 'dash' ? 0.018 : 0.032);
+/** A cut on its way into a raised guard: it slows into the meeting. */
+export function metPose(id: MoveId, t: number): Pose {
+  const from = -0.1;
+  if (t <= from) return movePose(id, t);
+  return movePose(id, from + (Math.min(t, 0) - from) * (1 + short(id) / from));
+}
+
+/** A cut that met a blade: thrown back the way it came, then held there a moment. */
+export const REBOUND = { time: 0.13, back: 0.075 };
+export function reboundPose(id: MoveId, t: number): Pose {
+  const u = Math.min(1, t / REBOUND.time);
+  return movePose(id, -short(id) - REBOUND.back * Math.sin((u * Math.PI) / 2));
+}
+
+/** How a blow is met: the blade square across the line it comes down. */
+export function guardPose(against: MoveId | null): Pose {
+  switch (against) {
+    case 'cut1':
+    case 'finish':
+      return GUARD_LEFT;
+    case 'cut3':
+    case 'whirl':
+    case 'dash':
+      return GUARD_LEVEL;
+    case 'fall':
+    case 'wheel':
+    case 'comet':
+      return GUARD_HIGH;
+    default:
+      return GUARD;
+  }
 }
 
 /** A push: the left hand draws back, then goes out with everything behind it. */
@@ -806,25 +912,40 @@ const PUSH_OUT = pose({
   ...L_AHEAD,
 });
 
-export function pushPose(t: number, from: Pose): Pose {
-  if (t < PUSH.out * 0.7) return mix(from, PUSH_LOAD, smooth(t / (PUSH.out * 0.7)));
+export function pushPose(t: number): Pose {
+  const load = PUSH.out * 0.6;
+  if (t < load) return PUSH_LOAD;
   if (t < PUSH.out + 0.03)
-    return mix(PUSH_LOAD, PUSH_OUT, (t - PUSH.out * 0.7) / (PUSH.out * 0.3 + 0.03));
+    return mix(PUSH_LOAD, PUSH_OUT, smooth((t - load) / (PUSH.out + 0.03 - load)));
   const hold = PUSH.time - 0.16;
   if (t < hold) return PUSH_OUT;
   return mix(PUSH_OUT, READY, smooth(Math.min(1, (t - hold) / 0.16)));
 }
 
-/** How a cut's plane is tipped: 0 flat, a quarter turn straight down (radians). */
+/** The way each blow drives a blade that stops it, as the one who guards sees it. */
+export const DRIVE: Record<MoveId, V3> = {
+  cut1: [0.7, -0.6, -0.4],
+  cut2: [-0.7, -0.6, -0.4],
+  cut3: [0.9, 0, -0.4],
+  whirl: [1, -0.1, -0.4],
+  dash: [0.9, 0, -0.5],
+  fall: [0, -0.9, -0.4],
+  wheel: [0, -1, -0.4],
+  comet: [0, -1, -0.4],
+  back: [0.2, 0.2, -1],
+  finish: [0.7, -0.7, -0.4],
+};
+
+/** How a cut's plane is tipped: 0 flat, + from high on the right, a quarter turn straight down. */
 export const TILT: Record<MoveId, number> = {
-  cut1: -0.7,
-  cut2: 0.05,
-  cut3: 0.75,
-  whirl: -0.15,
-  dash: 0.12,
+  cut1: 0.7,
+  cut2: -0.7,
+  cut3: 0.05,
+  whirl: 0.2,
+  dash: -0.12,
   fall: 1.45,
   wheel: 1.5,
   comet: 1.5,
   back: 0.2,
-  finish: -0.65,
+  finish: 0.65,
 };

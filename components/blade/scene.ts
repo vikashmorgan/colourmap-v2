@@ -31,7 +31,7 @@ import {
   type Vec2,
   wrap,
 } from '@/lib/art/blade-duel';
-import { MOVES, TILT } from '@/lib/art/blade-moves';
+import { DRIVE, MOVES, TILT } from '@/lib/art/blade-moves';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
 
 export interface DuelStatus {
@@ -74,20 +74,25 @@ interface HeldLight {
   fade: number;
 }
 
-/** Where two blades cross, or come nearest. */
-export function crossing(a: Edge, b: Edge): THREE.Vector3 {
+/** Where two blades come nearest: the spot on each, a little clear of the hilts. */
+export function touching(a: Edge, b: Edge): [THREE.Vector3, THREE.Vector3] {
   const u = a.tip.clone().sub(a.base);
   const w = b.tip.clone().sub(b.base);
   const r = a.base.clone().sub(b.base);
   const [uu, ww, uw, ur, wr] = [u.dot(u), w.dot(w), u.dot(w), u.dot(r), w.dot(r)];
   const den = uu * ww - uw * uw;
-  const s = den > 1e-5 ? Math.max(0.1, Math.min(1, (uw * wr - ww * ur) / den)) : 0.6;
-  const t = ww > 1e-5 ? Math.max(0.1, Math.min(1, (uw * s + wr) / ww)) : 0.6;
-  return a.base
-    .clone()
-    .addScaledVector(u, s)
-    .add(b.base.clone().addScaledVector(w, t))
-    .multiplyScalar(0.5);
+  const along = (k: number) => Math.max(0.1, Math.min(1, k));
+  const first = den > 1e-5 ? along((uw * wr - ww * ur) / den) : 0.6;
+  const t = ww > 1e-5 ? along((uw * first + wr) / ww) : 0.6;
+  // Held to the end of one blade, the nearest spot on the other moves with it.
+  const s = uu > 1e-5 ? along((uw * t - ur) / uu) : first;
+  return [a.base.clone().addScaledVector(u, s), b.base.clone().addScaledVector(w, t)];
+}
+
+/** Where two blades cross, or half way between where they come nearest. */
+export function crossing(a: Edge, b: Edge): THREE.Vector3 {
+  const [p, q] = touching(a, b);
+  return p.add(q).multiplyScalar(0.5);
 }
 
 /** The plane a blow cuts by: through the way it was struck, tipped as the blade was. */
@@ -122,7 +127,7 @@ export class DuelScene {
   private shells = new Map<number, Fighter>();
   private halves: Halves[] = [];
   private held = new Map<number, HeldLight>();
-  private glow = new Streaks(24);
+  private glow = new Streaks(8, true);
   private below = new Streaks(24);
   private sparkle = new Streaks(620);
   private sparks = new Sparks(560);
@@ -390,12 +395,11 @@ export class DuelScene {
       const { body } = fist;
       if (f.act === 'down') body.want = [0, 0];
       else body.want = [1, f.kind === 'rival' && f.phase >= 2 ? 1 : 0];
-      body.update(f, w, f.id !== 0 || d.foes.length > 0);
+      body.update(f, w, this.gap(f));
       body.flash(f.hurt ** 3);
       shade(f, 1);
-      const cutting = f.act === 'strike' || f.act === 'air';
       body.edges.forEach((e, i) => {
-        fist.trails[i]?.push(e.base, e.tip, w, cutting && body.lit[i] > 0.5);
+        fist.trails[i]?.push(e.base, e.tip, w, body.lit[i] > 0.5);
       });
       if (f.act === 'strike') fist.sweep.add(body.edges[0].base, body.edges[0].tip);
       const tip = body.edges[0].tip;
@@ -406,8 +410,40 @@ export class DuelScene {
         s.tip.copy(tip);
       }
     }
+    this.meet();
     const other = [...this.speeds].filter(([id]) => id !== 0).map(([, s]) => s.v);
     this.onHum(this.speeds.get(0)?.v ?? 0, other.length ? Math.max(...other) : null);
+  }
+
+  /** How far the nearest one to fight is (m). */
+  private gap(f: Fighter) {
+    const { you, foes } = this.duel;
+    const from = f.id === 0 ? foes : [you];
+    return Math.min(99, ...from.map((o) => Math.hypot(o.pos[0] - f.pos[0], o.pos[1] - f.pos[1])));
+  }
+
+  /** Blades that stop each other are drawn touching: each hilt gives a little toward the other. */
+  private meet() {
+    const { you, foes } = this.duel;
+    const leaning = new Set<number>();
+    const pair = (a: Fighter, b: Fighter) => {
+      const [p, q] = [this.fists.get(a.id), this.fists.get(b.id)];
+      if (!p || !q) return;
+      const late = Math.abs(a.t - MOVES[a.move].hit);
+      const blow =
+        a.act === 'strike' && b.act === 'guard' && late < 0.07 && (a.stopped || !a.struck);
+      if (!blow && !(a.act === 'lock' && b.act === 'lock')) return;
+      const [on, to] = touching(p.body.edges[0], q.body.edges[0]);
+      const apart = on.sub(to);
+      p.body.lean(apart.clone().multiplyScalar(-0.35));
+      q.body.lean(apart.multiplyScalar(0.65));
+      leaning.add(a.id).add(b.id);
+    };
+    for (const f of foes) {
+      pair(you, f);
+      if (f.act !== 'lock') pair(f, you);
+    }
+    for (const [id, f] of this.fists) if (!leaning.has(id)) f.body.lean(null);
   }
 
   private crab(f: Fighter, kind: CrabKind) {
@@ -497,6 +533,7 @@ export class DuelScene {
           null,
           new THREE.Color(1, 0.8, 0.5),
         );
+        b?.body.jolt(DRIVE[e.move], e.parry ? 0.5 : 1);
         this.pop(at, e.parry ? 5 : 3, 1);
         this.shake = Math.max(this.shake, e.parry ? 0.4 : 0.2);
         if (e.parry) this.rings.open(at, LIGHT.mine, 0.2, 2.6, 0.4, ahead(this.view).negate(), 0.8);
@@ -653,6 +690,7 @@ export class DuelScene {
   private lights(w: number, dt: number) {
     const d = this.duel;
     this.glow.clear();
+    this.glow.time.value = this.t;
     this.below.clear();
     this.sparkle.clear();
     const lamps: { at: THREE.Vector3; c: THREE.Color; k: number }[] = [];
@@ -664,7 +702,7 @@ export class DuelScene {
         if (fist.body.lit[i] < 0.03) return;
         // A faint restless shimmer, never a blink.
         const k = (0.94 + 0.06 * Math.sin(this.t * 47 + f.id * 3) * Math.sin(this.t * 31)) * hot;
-        this.glow.add(e.base, e.tip, 0.25, fist.colour, 1.15 * k, 0.185);
+        this.glow.add(e.base, e.tip, 0.27, fist.colour, k, 0.16);
         const down = (p: THREE.Vector3) => new THREE.Vector3(p.x, -p.y, p.z);
         const high = Math.min(e.base.y, e.tip.y);
         this.below.add(down(e.base), down(e.tip), 0.34, fist.colour, 0.8 / (1 + high * 0.35), 0.15);

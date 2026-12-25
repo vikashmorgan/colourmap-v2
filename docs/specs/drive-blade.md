@@ -2,7 +2,8 @@
 
 Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/blade-moves.ts`.
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
-`components/blade/{scene,body,light,slice,place,arena-place}.ts`. Places: `lib/art/blade-places.ts`.
+`components/blade/{scene,body,hands,light,slice,place,arena-place}.ts`. Movement between moves:
+`lib/art/blade-flow.ts`. Places: `lib/art/blade-places.ts`.
 Panel: `components/BladeDuel.tsx`.
 
 ## Why
@@ -16,6 +17,12 @@ buttons that appear and you have to press through the fight"; "force elements th
 "what could be innovative that … no one's ever done before"; "some elements of the arena will be used
 by the force … simple and useful, and … aesthetically beautiful"; "check different times that you
 make it flow well".
+
+Asked 2026-12-25: "the lightsaber's not touching the hands of our robot guys. So we need to mainly
+improve that. The look of the lightsaber as well needs to be improved. Probably the fluidity of the
+fights need to be improved a lot … how the blocks and attacks work. How like the combos look smooth
+with like cool transitions where he's like swinging his sword like left and right in between … That
+proper lightsaber continuous movement kind of feeling."
 
 ## The fight
 
@@ -71,14 +78,39 @@ the name of who comes.
 Crabs fall in two in two light cuts or one heavy one, along the line the blade ran; the cut faces glow
 and cool. Guards and Eclipse are cut in two as well. No blood.
 
+## Holding the blade
+
+- Both fists close on the hilt, one under the other, through every move; only a push lets one go, and
+  then the palm opens. Where two arms cannot both reach, the hilt comes to the hands, never the other
+  way. A test measures it: under 2 cm in every move, for both kinds of body.
+- The light starts at the hilt's mouth, right above the upper fist.
+
+## One movement
+
+- **The chain is one line.** A figure of eight: down across from the right, back up from the left,
+  level, then the full turn. Each cut ends where the next begins; the blade never stops between them.
+- **Between moves** the blade keeps the speed it has and goes round to where it is wanted, never
+  straight back. A cut nobody follows up swings home through a last loop.
+- **Waiting** near a foe, the blade keeps swinging slowly from side to side. With nobody near it is
+  held still, ready.
+- **A block goes to the blow.** The guard has a place for each line of attack: to its left, its right,
+  level, and high. The two blades really meet, in the air between the two bodies: the cut stops there
+  and bounces back up the way it came, the guard is knocked the way the blow ran. From the bounce the
+  next cut swings on.
+- A foe that guards keeps its guard up while your cuts keep coming, and moves it to meet each one.
+
 ## Light
+
+The blade is a solid thing: white hot through the middle, a tight skin of its colour, a soft halo. It
+covers what is behind it, so it stays as clear in daylight as in the dark.
+
 
 Warm only: yours white gold, theirs red. One slow swell of light along each trail, never lines. No
 bloom pass; every glow is its own soft edge.
 
 ## Timing
 
-Five passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
+Six passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
 by stepping the chain at 240 steps a second. "Still" is the share of the chain the blade moves under
 3 m/s; "held" the share of the fight the world stands still on blows.
 
@@ -88,7 +120,8 @@ by stepping the chain at 240 steps a second. "Still" is the share of the chain t
 | 2. A little slower | 0.36 s | 7% | 90 m/s | 9.5% | 34 s | Heavy, still stops |
 | 3. A quarter faster | 0.20 s | 1% | 298 m/s | 12.9% | 21 s | The blade jumps, blows blur |
 | 4. Nearly twice the hold on a blow | 0.29 s | 2% | 88 m/s | 14.9% | 25 s | Stutters |
-| 5. Kept | 0.29 s | 2% | 88 m/s | 11.3% | 25 s | One line of movement |
+| 5. Kept until Dec 25 | 0.29 s | 2% | 88 m/s | 11.3% | 25 s | One line of movement, a little hurried |
+| 6. Now: longer swings, no stops | 0.37 s | 2% | 90 m/s | 10.0% | 25 s | You see the whole swing, and it runs on |
 
 A press up to 0.3 s early still counts; in every pass about 95% of presses were answered. Your hand on
 it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.

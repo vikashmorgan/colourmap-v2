@@ -227,6 +227,29 @@ describe('guarding', () => {
     expect(d.slow).toBeGreaterThan(0);
   });
 
+  it('meets each blow where it comes from, and stays up while they keep coming', () => {
+    const { d, f } = facing('guard');
+    f.act = 'guard';
+    f.hold = 0.5;
+    f.poise = 999;
+    const met: (string | null)[] = [];
+    for (let i = 0; i < 3; i++) {
+      const seen = tap(d, 'strike', 0.4);
+      expect(seen.find((e) => e.type === 'clash')).toMatchObject({ a: 0, b: f.id });
+      expect(d.you.stopped).toBe(true);
+      expect(f.act).toBe('guard');
+      met.push(f.against);
+    }
+    expect(met).toEqual(['cut1', 'cut2', 'cut3']);
+    run(d, 1);
+    expect(f.act).not.toBe('guard');
+    expect(f.against).toBeNull();
+    // The next blow starts whole.
+    f.act = 'free';
+    tap(d, 'strike', DT);
+    expect(d.you.stopped).toBe(false);
+  });
+
   it('breaks at last, and then one cut ends it', () => {
     const { d, f } = facing('guard');
     f.act = 'guard';
@@ -245,7 +268,7 @@ describe('hung light', () => {
   it('leaves each cut in the air and throws them all with one push', () => {
     const { d, f } = facing('guard');
     f.life = 999;
-    for (let i = 0; i < 3; i++) tap(d, 'strike', 0.36);
+    for (let i = 0; i < 3; i++) tap(d, 'strike', 0.42);
     expect(d.hung.filter((h) => h.mine)).toHaveLength(3);
     expect(promptOf(d)).toEqual({ kind: 'push', foe: f.id });
     f.pos = [0, d.you.pos[1] - 6];
@@ -260,10 +283,10 @@ describe('hung light', () => {
   it('fades by itself, and never fills the room', () => {
     const { d, f } = facing('guard');
     f.life = 9999;
-    for (let i = 0; i < 9; i++) tap(d, 'strike', 0.36);
+    for (let i = 0; i < 9; i++) tap(d, 'strike', 0.42);
     expect(d.hung.length).toBeLessThanOrEqual(HANG.most);
     f.pos = [0, -12];
-    run(d, HANG.life + 0.5);
+    run(d, HANG.life + 0.8);
     expect(d.hung).toHaveLength(0);
   });
 

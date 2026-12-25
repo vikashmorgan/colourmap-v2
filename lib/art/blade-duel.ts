@@ -119,6 +119,11 @@ export interface Fighter {
   /** The strike has landed; its light has been hung. */
   struck: boolean;
   hungIt: boolean;
+  /** A guard is up in the way of its blow; and once it lands: a blade stopped it. */
+  met: boolean;
+  stopped: boolean;
+  /** Guarding: the blow it is meeting, so the blade goes where that one comes from. */
+  against: MoveId | null;
   /** Where in the ground chain the next cut is, and how long the chain stays warm. */
   chain: number;
   warm: number;
@@ -174,7 +179,7 @@ export type DuelEvent =
   | { type: 'swing'; id: number; move: MoveId }
   | { type: 'tell'; id: number }
   | { type: 'hit'; id: number; by: number; move: MoveId; heavy: boolean; pos: Vec2; y: number }
-  | { type: 'clash'; a: number; b: number; pos: Vec2; y: number; parry: boolean }
+  | { type: 'clash'; a: number; b: number; move: MoveId; pos: Vec2; y: number; parry: boolean }
   | { type: 'slice'; id: number; kind: FoeKind; move: MoveId; yaw: number }
   | { type: 'hang'; hung: number; by: number }
   | { type: 'fly'; count: number; by: number }
@@ -302,6 +307,9 @@ function fighter(id: number, kind: Kind, pos: Vec2, yaw: number): Fighter {
     move: 'cut1',
     struck: false,
     hungIt: false,
+    met: false,
+    stopped: false,
+    against: null,
     chain: 0,
     warm: 0,
     from: pos,
@@ -389,6 +397,8 @@ export function strike(d: Duel, f: Fighter, id: MoveId, at: Fighter | null) {
   f.move = id;
   f.struck = false;
   f.hungIt = false;
+  f.met = false;
+  f.stopped = false;
   f.from = f.pos;
   f.y0 = f.y;
   f.vy = 0;
@@ -521,7 +531,9 @@ function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean {
   const m = MOVES[move];
   const mid: Vec2 = [(f.pos[0] + a.pos[0]) / 2, (f.pos[1] + a.pos[1]) / 2];
   const parry = f.id === 0 && f.t < PARRY;
-  d.events.push({ type: 'clash', a: a.id, b: f.id, pos: mid, y: 1.6, parry });
+  a.stopped = true;
+  f.against = isCrab(a) ? null : move;
+  d.events.push({ type: 'clash', a: a.id, b: f.id, move, pos: mid, y: 1.6, parry });
   d.stop = Math.max(d.stop, parry ? 0.12 : 0.06);
   if (parry) {
     a.poise -= 36;
@@ -549,6 +561,9 @@ function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean {
   } else if (m.breaks) {
     f.hold = 0.5;
     set(f, 'reel');
+  } else if (f.id !== 0) {
+    // It stays behind its blade while you keep coming: blow, block, blow, block.
+    f.hold = Math.max(f.hold, f.t + MOVES[CHAIN[2]].chain + 0.12);
   }
   return true;
 }
@@ -849,7 +864,15 @@ function stepHung(d: Duel, dt: number) {
       if (o.act === 'guard') {
         const mid: Vec2 = [o.pos[0] - h.dir[0], o.pos[1] - h.dir[1]];
         const back = o.id === 0 && o.t < PARRY * 1.5;
-        d.events.push({ type: 'clash', a: h.by, b: o.id, pos: mid, y: 1.5, parry: back });
+        d.events.push({
+          type: 'clash',
+          a: h.by,
+          b: o.id,
+          move: h.move,
+          pos: mid,
+          y: 1.5,
+          parry: back,
+        });
         if (back) {
           // Turned back at whoever threw it.
           h.mine = true;
@@ -1379,6 +1402,33 @@ export function promptOf(d: Duel): Prompt {
   return null;
 }
 
+/** Every guard goes to meet the blow that is on its way to it. */
+function meet(d: Duel) {
+  const coming = (f: Fighter, a: Fighter) =>
+    a.act === 'strike' && !a.struck && gapOf(f, a) < 6 ? a.move : null;
+  for (const f of [d.you, ...d.foes]) if (!f.struck) f.met = false;
+  for (const f of [d.you, ...d.foes]) {
+    if (f.act !== 'guard') {
+      f.against = null;
+      continue;
+    }
+    const from = f.id === 0 ? d.foes : [d.you];
+    let best: MoveId | null = null;
+    let left = Number.POSITIVE_INFINITY;
+    for (const a of from) {
+      const move = coming(f, a);
+      if (!move) continue;
+      if (facing(f, a, 1.4) && gapOf(f, a) < 4 && facing(a, f, 0.5)) a.met = true;
+      const soon = (MOVES[move].hit - a.t) / paceOf(a);
+      if (soon < left) {
+        left = soon;
+        best = move;
+      }
+    }
+    if (best) f.against = best;
+  }
+}
+
 /** One step of the fight; `dt` is real time, the world's own can stand still or run slow. */
 export function stepDuel(d: Duel, pad: Pad, dt: number): number {
   d.events = [];
@@ -1405,6 +1455,7 @@ export function stepDuel(d: Duel, pad: Pad, dt: number): number {
   }
   stepLock(d, w);
   for (const f of [d.you, ...d.foes]) if (byId(d, f.id)) stepBody(d, f, w);
+  meet(d);
   stepHung(d, w);
   stepPower(d, w);
   spread(d);

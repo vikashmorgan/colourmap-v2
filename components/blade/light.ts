@@ -59,6 +59,34 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+/**
+ * A blade itself: a solid white-hot rod with a tight skin of its colour and a soft halo, thinner
+ * toward a round tip, square where it leaves the hilt. It covers what is behind it, so it keeps its
+ * colour in daylight. Light runs out along it in one slow swell.
+ */
+const BLADE_FRAG = `
+uniform float uT;
+varying vec2 vP; varying float vL; varying vec4 vC; varying float vW; varying float vH;
+void main(){
+  float up = clamp(vP.y / max(vL, 0.01), 0.0, 1.0);
+  float r = vH * mix(1.0, 0.74, up * up);
+  float past = max(vP.y - (vL - r * vW), 0.0);
+  float d = length(vec2(vP.x, past)) / vW;
+  float foot = smoothstep(-0.012, 0.012, vP.y);
+  float glow = length(vec2(vP.x, max(past, -vP.y))) / vW;
+  if (min(d, glow) > 1.0) discard;
+  float swell = 0.95 + 0.05 * sin(vP.y * 3.4 - uT * 17.0);
+  float core = smoothstep(r, r * 0.72, d) * foot;
+  float skin = exp(-pow(max(d - r * 0.86, 0.0) / (r * 0.62), 1.5)) * foot;
+  float halo = pow(max(1.0 - glow, 0.0), 3.0) * 0.42 * swell;
+  vec3 deep = vC.rgb * vec3(1.0, 0.72, 0.6);
+  vec3 col = deep * skin * 1.25 * swell + vC.rgb * halo;
+  col = mix(col, mix(vC.rgb, vec3(1.0, 0.99, 0.95), 0.93) * 1.25, core);
+  float cover = clamp(core + skin * 0.72, 0.0, 1.0);
+  gl_FragColor = vec4(col * vC.a, cover * min(vC.a, 1.0));
+  #include <colorspace_fragment>
+}`;
+
 /** Many glowing lines in one draw. */
 export class Streaks {
   readonly mesh: THREE.Mesh;
@@ -69,7 +97,13 @@ export class Streaks {
   private w: THREE.InstancedBufferAttribute;
   private geo = new THREE.InstancedBufferGeometry();
 
-  constructor(readonly most: number) {
+  readonly time = { value: 0 };
+
+  /** `solid`: blades, drawn as rods that cover what is behind them; else plain light. */
+  constructor(
+    readonly most: number,
+    solid = false,
+  ) {
     this.geo.setAttribute(
       'position',
       new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3),
@@ -91,7 +125,17 @@ export class Streaks {
     this.geo.instanceCount = 0;
     this.mesh = new THREE.Mesh(
       this.geo,
-      new THREE.ShaderMaterial({ ...ADD, vertexShader: STREAK_VERT, fragmentShader: STREAK_FRAG }),
+      new THREE.ShaderMaterial({
+        ...ADD,
+        ...(solid && {
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+        }),
+        uniforms: { uT: this.time },
+        vertexShader: STREAK_VERT,
+        fragmentShader: solid ? BLADE_FRAG : STREAK_FRAG,
+      }),
     );
     this.mesh.frustumCulled = false;
   }
@@ -132,15 +176,16 @@ const SHEET_FRAG = `
 uniform vec3 uC; uniform float uK; uniform float uHeld; uniform float uT;
 varying vec2 vS; varying float vK;
 void main(){
-  float edge = smoothstep(0.0, 1.0, vS.x);
+  float edge = pow(smoothstep(0.0, 1.0, vS.x), 1.5);
   float body = pow(edge, 3.4) * mix(0.26, 0.2, uHeld);
   float rim = smoothstep(0.86, 0.97, vS.x) * (1.0 - smoothstep(0.97, 1.0, vS.x) * 0.6);
   // One slow swell of light running along the cut: it flows whole, never in lines.
   float flow = 0.86 + 0.14 * sin(vS.y * 2.2 + vS.x * 1.4 - uT * 3.4);
-  float fresh = pow(vK, 4.0) * (1.0 - uHeld);
+  // Where the blade was a moment ago it is still nearly the blade: one fan of light, hand to tip.
+  float fresh = pow(vK, 5.0) * (1.0 - uHeld);
   vec3 col = uC * body * flow * (0.35 + 0.65 * vK);
   col += mix(uC, vec3(1.0), 0.22) * rim * (0.35 * vK + 0.65 * uHeld);
-  col += mix(uC, vec3(1.0), 0.25) * fresh * edge * 0.28;
+  col += mix(uC, vec3(1.0), 0.4) * fresh * (0.3 + 0.7 * edge) * 0.5;
   gl_FragColor = vec4(col * uK * smoothstep(0.0, 0.25, vK), 1.0);
   #include <colorspace_fragment>
 }`;
@@ -168,8 +213,8 @@ interface Sample {
 }
 
 /** How long a trail lasts, and how many slices a frame's sweep is cut into so the arc stays round. */
-export const TRAIL_LIFE = 0.24;
-const SAMPLES = 72;
+export const TRAIL_LIFE = 0.3;
+const SAMPLES = 96;
 const SLICES = 5;
 
 const spline = (p: THREE.Vector3[], u: number) => {
@@ -262,7 +307,7 @@ export class Trail {
   private draw() {
     const n = this.samples.length;
     this.samples.forEach((p, i) => {
-      const k = p.heat * (1 - p.age / TRAIL_LIFE);
+      const k = p.heat * (1 - p.age / TRAIL_LIFE) ** 1.6;
       this.pos.setXYZ(i * 2, p.base.x, p.base.y, p.base.z);
       this.pos.setXYZ(i * 2 + 1, p.tip.x, p.tip.y, p.tip.z);
       this.s.setXY(i * 2, 0, i / 8);

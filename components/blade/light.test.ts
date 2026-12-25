@@ -21,6 +21,14 @@ describe('the light of a blade fight', () => {
     expect(s.count).toBe(0);
   });
 
+  it('draws a blade as a solid thing that covers what is behind it, a glow as added light', () => {
+    const blade = new Streaks(2, true).mesh.material as THREE.ShaderMaterial;
+    const glow = new Streaks(2).mesh.material as THREE.ShaderMaterial;
+    expect(glow.blending).toBe(THREE.AdditiveBlending);
+    expect(blade.blending).toBe(THREE.CustomBlending);
+    expect(blade.blendDst).toBe(THREE.OneMinusSrcAlphaFactor);
+  });
+
   it('leaves a trail behind a fast cut and lets it go', () => {
     const t = new Trail(LIGHT.mine);
     for (let i = 0; i < 8; i++) t.push(...blade(i * 0.25), 1 / 60, true);

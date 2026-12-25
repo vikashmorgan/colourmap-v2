@@ -1,8 +1,17 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { newDuel, press, REST, stepDuel } from '@/lib/art/blade-duel';
-import { BACKWARD, EASY, GUARD, OPEN, READY, RISE, TUCKED } from '@/lib/art/blade-moves';
-import { bend, DuelBody, poseFor, SIZE } from './body';
+import { type Fighter, newDuel, press, REST, stepDuel } from '@/lib/art/blade-duel';
+import {
+  BACKWARD,
+  EASY,
+  guardPose,
+  MOVES,
+  type MoveId,
+  OPEN,
+  RISE,
+  TUCKED,
+} from '@/lib/art/blade-moves';
+import { bend, DuelBody, movement, SIZE } from './body';
 
 const DT = 1 / 60;
 const pad = { ...REST, view: Math.PI };
@@ -16,15 +25,69 @@ describe('the fighters’ bodies', () => {
     expect(mid.distanceTo(a)).toBeCloseTo(0.45, 2);
   });
 
-  it('holds the pose each act asks for', () => {
+  it('is in the movement each act asks for', () => {
     const { you } = newDuel();
-    expect(poseFor(you, READY, false)).toBe(EASY);
-    expect(poseFor(you, READY, true)).toBe(READY);
-    expect(poseFor({ ...you, act: 'guard' }, READY, true)).toBe(GUARD);
-    expect(poseFor({ ...you, act: 'open' }, READY, true)).toBe(OPEN);
-    expect(poseFor({ ...you, act: 'air' }, READY, true)).toBe(RISE);
-    expect(poseFor({ ...you, act: 'air', turns: 1, spinTo: 6 }, READY, true)).toBe(TUCKED);
-    expect(poseFor({ ...you, act: 'air', turns: 1, spinTo: -6 }, READY, true)).toBe(BACKWARD);
+    const still = { tail: null, since: 0, swing: null, clock: 0 };
+    const now = (o: Partial<Fighter>, near = true, m = still) =>
+      movement({ ...you, ...o }, near, m);
+    const pose = (...a: Parameters<typeof now>) => now(...a)[1](0);
+    expect(pose({}, false)).toBe(EASY);
+    expect(now({})[0]).toBe('ready');
+    expect(now({}, true, { ...still, swing: 1 } as never)[0]).toBe('swing');
+    // The rest of a cut plays on, by the same name, once you are free.
+    const cut = now({ act: 'strike', move: 'cut2' })[0];
+    expect(now({}, true, { ...still, tail: 'cut2' } as never)[0]).toBe(cut);
+    expect(now({ act: 'strike', move: 'cut2', stopped: true })[0]).not.toBe(cut);
+    expect(pose({ act: 'guard', against: 'cut1' })).toBe(guardPose('cut1'));
+    expect(pose({ act: 'open' })).toBe(OPEN);
+    expect(pose({ act: 'air' })).toBe(RISE);
+    expect(pose({ act: 'air', turns: 1, spinTo: 6 })).toBe(TUCKED);
+    expect(pose({ act: 'air', turns: 1, spinTo: -6 })).toBe(BACKWARD);
+  });
+
+  it.each(['you', 'guard', 'rival'] as const)('keeps both fists of %s on the hilt', (skin) => {
+    const d = newDuel();
+    const b = new DuelBody(skin);
+    const f = d.you;
+    let worst = 0;
+    let where = '';
+    const run = (secs: number, gap: number, name: string) => {
+      for (let t = 0; t < secs; t += DT) {
+        f.t += DT;
+        b.update(f, DT, gap);
+        const slip = Math.max(...b.slip());
+        if (slip > worst) {
+          worst = slip;
+          where = name;
+        }
+      }
+    };
+    run(0.5, 2, 'ready');
+    for (const id of Object.keys(MOVES) as MoveId[]) {
+      Object.assign(f, { act: 'strike', move: id, t: 0, from: [0, f.from[1] + 1] });
+      run(MOVES[id].time, 2, id);
+      Object.assign(f, { act: 'free', t: 0 });
+      run(0.5, 2, `after ${id}`);
+      Object.assign(f, { act: 'guard', t: 0, against: id });
+      run(0.3, 2, `guard ${id}`);
+    }
+    Object.assign(f, { act: 'free', t: 0 });
+    run(3, 6, 'swinging');
+    for (const act of ['reel', 'lock', 'air'] as const) {
+      Object.assign(f, { act, t: 0 });
+      run(0.4, 2, act);
+    }
+    expect(worst, where).toBeLessThan(0.02);
+    b.dispose();
+  });
+
+  it('starts the light right above the fist', () => {
+    const b = new DuelBody('you');
+    const { you } = newDuel();
+    for (let i = 0; i < 40; i++) b.update(you, DT, 2);
+    const fist = b.group.getObjectByName('upper hand')?.getWorldPosition(new THREE.Vector3());
+    expect(fist && b.edges[0].base.distanceTo(fist)).toBeLessThan(0.17);
+    b.dispose();
   });
 
   it('lights its blade and sweeps it fast through a cut', () => {
@@ -32,7 +95,7 @@ describe('the fighters’ bodies', () => {
     const b = new DuelBody('you');
     for (let i = 0; i < 40; i++) {
       stepDuel(d, pad, DT);
-      b.update(d.you, DT, true);
+      b.update(d.you, DT, 5);
     }
     expect(b.lit[0]).toBeGreaterThan(0.9);
     const [{ base, tip }] = b.edges;
@@ -41,7 +104,7 @@ describe('the fighters’ bodies', () => {
     press(d, 'strike');
     let far = 0;
     for (let i = 0; i < 20; i++) {
-      b.update(d.you, stepDuel(d, pad, DT), true);
+      b.update(d.you, stepDuel(d, pad, DT), 5);
       far = Math.max(far, b.edges[0].tip.distanceTo(still));
     }
     expect(far).toBeGreaterThan(1.5);
@@ -55,7 +118,7 @@ describe('the fighters’ bodies', () => {
     b.want = [1, 1];
     for (let i = 0; i < 60; i++) {
       stepDuel(d, pad, DT);
-      b.update(d.you, DT, true);
+      b.update(d.you, DT, 5);
     }
     expect(b.lit[1]).toBeGreaterThan(0.9);
     expect(b.loose.children).toHaveLength(1);
