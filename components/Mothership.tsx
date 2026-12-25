@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Walking inside the motherships (docs/specs/drive-mothership.md). You are Lantern or Shades; walk the
+ * Walking inside the motherships (docs/specs/drive-mothership.md). You are Lantern (or Shades); walk the
  * Rebel mothership's hangar, command room, sacred room and temple, or the pirates' ball room.
  * Stand by your ship on the round pod to choose it (each flies a little differently), then board:
  * it lifts, lines up and boosts out through the triangle gate into the Space battle.
