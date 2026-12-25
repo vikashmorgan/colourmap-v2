@@ -192,6 +192,16 @@ describe('cutting', () => {
     expect(moves.slice(0, 4)).toEqual(['cut1', 'cut2', 'cut3', 'whirl']);
   });
 
+  it('goes the way you push the stick when nobody is there', () => {
+    const d = newDuel(0, () => 0.5);
+    d.foes = [];
+    d.you.yaw = 0;
+    press(d, 'strike');
+    stepDuel(d, { x: 0, y: 1, view: Math.PI, guard: false }, 1 / 60);
+    expect(d.you.act).toBe('strike');
+    expect(Math.cos(d.you.yaw)).toBeCloseTo(-1);
+  });
+
   it('goes the other way about it the next time round', () => {
     const { d, f } = facing('guard');
     const moves: MoveId[] = [];

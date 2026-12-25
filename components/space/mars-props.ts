@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { dishGeometry } from '@/components/drive/rebel-world-view';
 import { glowSprite } from '@/components/drive/vehicles';
+import { moundField } from '@/components/mound/field';
 import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { PULSE } from './copper';
@@ -232,6 +233,8 @@ export function marsWorld(): MarsWorldView {
     ship.position.y = MARS_GROUND;
     group.add(ship);
   }
+  // The mounds the aliens build (docs/specs/drive-mounds.md).
+  group.add(moundField());
   // The huge orange moon, low ahead of the fight.
   const moon = marsMoon();
   moon.position.set(-2600, 1300, 7600);

@@ -29,6 +29,7 @@ export const CALLS: Record<string, BladeSound> = {
   'Sand wall': 'sand',
   Bell: 'bell',
   'Red jet': 'jet',
+  'Cave-in': 'sand',
 };
 
 export interface BladeCue {
@@ -66,8 +67,10 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
         ...own('hit', e.heavy ? 0.9 : 0.6, e.heavy ? 0.85 : 1.05),
         pan: sideOf(ear, e.pos),
       };
-    case 'slice':
-      return own('slice', e.kind === 'scuttler' ? 0.65 : 0.95, e.kind === 'scuttler' ? 1.15 : 0.9);
+    case 'slice': {
+      const small = e.kind === 'scuttler' || e.kind === 'mason';
+      return own('slice', small ? 0.65 : 0.95, small ? 1.15 : 0.9);
+    }
     case 'push':
       return own('push', e.id === 0 ? 0.9 : 0.7, e.id === 0 ? 1 : 0.85);
     case 'fly':
@@ -86,6 +89,11 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
       return own('ignite', 0.6, 0.9);
     case 'phase':
       return own('ignite', 0.9, 0.7);
+    // A wall of earth coming down, then something small breaking out of its bud.
+    case 'open':
+      return own('slam', 0.8, 0.7);
+    case 'hatch':
+      return { ...own('slam', 0.4, 1.5), pan: sideOf(ear, e.pos) };
     case 'power':
       return own(CALLS[e.name] ?? 'wake', 1);
     default:
