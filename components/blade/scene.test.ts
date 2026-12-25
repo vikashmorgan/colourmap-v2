@@ -22,6 +22,8 @@ vi.mock('three', async (importOriginal) => {
 
 import * as THREE from 'three';
 import type { DuelEvent } from '@/lib/art/blade-duel';
+import { MOUND_HUNT } from '@/lib/art/mound-hunt';
+import { type AlienKind, buildAlien } from '../mound/alien';
 import { DuelBody } from './body';
 import { LIGHT } from './light';
 import { ballPlace } from './place';
@@ -144,6 +146,37 @@ describe('the blade fight, drawn', () => {
     scene.duel.foes = [];
     run(DT);
     expect(at).toHaveBeenLastCalledWith(null);
+    scene.dispose();
+  });
+
+  it('fights a hunt with the beasts of the place, room after room', () => {
+    const built: string[] = [];
+    const follow = vi.fn();
+    const eye = vi.fn((at: THREE.Vector3) => at);
+    const scene = new DuelScene(document.createElement('canvas'), {
+      autoplay: false,
+      rand,
+      place: () => ({
+        ...ballPlace(),
+        quest: MOUND_HUNT,
+        beasts: {
+          cast: [['mason', 2]],
+          build: (kind, env, n) => {
+            built.push(kind);
+            return buildAlien(kind as AlienKind, env, n);
+          },
+        },
+        follow,
+        eye,
+      }),
+    });
+    const events: DuelEvent[] = [];
+    scene.onEvents = (e) => events.push(...e);
+    for (let t = 0; t < 4; t += DT) scene.frame(DT);
+    expect(built.slice(0, 2)).toEqual(['mason', 'mason']);
+    expect(events.find((e) => e.type === 'stage')).toMatchObject({ name: 'The builders' });
+    expect(follow).toHaveBeenCalled();
+    expect(eye).toHaveBeenCalled();
     scene.dispose();
   });
 

@@ -57,6 +57,10 @@ describe('the Mars props', () => {
     expect(seen.size).toBe(5);
   });
 
+  it('has the mounds standing in the desert', () => {
+    expect(w.group.getObjectByName('mounds')).toBeDefined();
+  });
+
   it('thickens the air when the storm comes', () => {
     w.update(1);
     expect(AIR.uStorm.value).toBe(0);

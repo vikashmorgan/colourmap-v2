@@ -7,10 +7,10 @@
 import * as THREE from 'three';
 import { DuelBody, type Edge, type Skin } from '@/components/blade/body';
 import { LIGHT, Rings, Sparks, Streaks, Sweep, Trail } from '@/components/blade/light';
-import { ballPlace, type Hit, type Place } from '@/components/blade/place';
+import { type BeastView, ballPlace, type Hit, type Place } from '@/components/blade/place';
 import { Halves } from '@/components/blade/slice';
 import { glowSprite, groundBlob } from '@/components/drive/vehicles';
-import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
+import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { spaceEnv } from '@/components/space/props';
 import {
   BODIES,
@@ -18,6 +18,7 @@ import {
   type Duel,
   type DuelEvent,
   type Fighter,
+  type FoeKind,
   foeOf,
   newDuel,
   type Pad,
@@ -26,7 +27,7 @@ import {
   promptOf,
   REST,
   retry,
-  STAGES,
+  stagesOf,
   stepDuel,
   type Vec2,
   wrap,
@@ -53,12 +54,52 @@ export interface DuelStatus {
 
 const vec = (p: Vec2, y = 0) => new THREE.Vector3(p[0], y, p[1]);
 const ahead = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-const isCrab = (k: Fighter['kind']): k is CrabKind => k === 'scuttler' || k === 'brute';
+const isBeast = (k: Fighter['kind']) => !BODIES[k].armed;
+/** How high the middle of each beast is, where blows land and the blade cuts through (m). */
+const MIDDLE: Partial<Record<Fighter['kind'], number>> = {
+  scuttler: 0.8,
+  brute: 1.7,
+  mason: 0.75,
+  warden: 1.15,
+  queen: 1.9,
+};
 const near = (a: number, k: number, dt: number) => a * Math.exp(-k * dt);
 
 /** Three blades can throw light on the room at once. */
 const LAMPS = 3;
 const CRAB_SIZE = 0.74;
+
+/** A space crab, as the blade fight has it. */
+function crabView(kind: CrabKind, env: THREE.Texture | null, look = 0): BeastView {
+  const v = buildSpaceCrab(kind, env, look);
+  return {
+    group: v.group,
+    kind,
+    update(t, f) {
+      const state =
+        f.act === 'drop' ? 'drop' : f.act === 'snap' ? 'snap' : f.act === 'back' ? 'back' : 'run';
+      const like: Crab = {
+        id: f.id,
+        kind,
+        pos: f.pos,
+        y: f.y,
+        hp: f.life,
+        yaw: f.yaw,
+        state,
+        since: f.t,
+        side: f.side,
+        turnAt: 0,
+        push: f.shove,
+        hurt: f.hurt ** 3,
+      };
+      v.update(t, like);
+      v.group.scale.multiplyScalar(CRAB_SIZE);
+      v.group.position.set(f.pos[0], f.y, f.pos[1]);
+      v.group.rotation.set(0, f.yaw, f.act === 'reel' ? Math.sin(f.t * 22) * 0.1 : 0);
+    },
+    dispose: v.dispose,
+  };
+}
 
 interface Fist {
   body: DuelBody;
@@ -122,12 +163,11 @@ export class DuelScene {
   private fists = new Map<number, Fist>();
   /** Bodies made while the place loads, waiting their turn. */
   private bench: DuelBody[] = [];
-  private crabs = new Map<number, SpaceCrabView>();
-  private spare: SpaceCrabView[] = [];
-  private bitten = new Map<SpaceCrabView, Marks>();
+  private beasts = new Map<number, BeastView>();
+  private spare: BeastView[] = [];
+  private bitten = new Map<BeastView, Marks>();
   private blows = 0;
-  private tick = 0;
-  /** Each crab as it was last drawn. */
+  /** Each beast as it was last drawn. */
   private shells = new Map<number, Fighter>();
   private halves: Halves[] = [];
   private held = new Map<number, HeldLight>();
@@ -176,7 +216,8 @@ export class DuelScene {
     r.toneMappingExposure = this.place.sunlit ? 1 : 1.2;
     this.wide = this.place.sunlit ? 0.5 : 1;
     this.rings.strength = this.wide;
-    this.duel = newDuel(opts.stage ?? 0, opts.rand, this.place.power);
+    this.duel = newDuel(opts.stage ?? 0, opts.rand, this.place.power, this.place.quest ?? null);
+    this.view = this.duel.you.yaw;
     this.scene.background = new THREE.Color(this.place.background);
     this.scene.fog = this.place.fog;
     this.scene.add(this.place.group);
@@ -195,10 +236,16 @@ export class DuelScene {
     this.field.add(this.rings.group, this.flash);
     this.enlist(this.duel.you, new DuelBody('you', this.env));
     // Everyone who will come is made now, so nobody's entrance stutters.
-    for (const skin of ['guard', 'guard', 'guard', 'rival'] as Skin[])
-      this.seat(new DuelBody(skin, this.env));
-    for (let i = 0; i < 3; i++) this.shelve(buildSpaceCrab('scuttler', this.env, i));
-    this.shelve(buildSpaceCrab('brute', this.env));
+    const { beasts } = this.place;
+    if (beasts) {
+      for (const [kind, n] of beasts.cast)
+        for (let i = 0; i < n; i++) this.shelve(beasts.build(kind, this.env, i));
+    } else {
+      for (const skin of ['guard', 'guard', 'guard', 'rival'] as Skin[])
+        this.seat(new DuelBody(skin, this.env));
+      for (let i = 0; i < 3; i++) this.shelve(crabView('scuttler', this.env, i));
+      this.shelve(crabView('brute', this.env));
+    }
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
     if (opts.autoplay !== false) this.start();
@@ -280,7 +327,7 @@ export class DuelScene {
     this.bench.push(b);
   }
 
-  private shelve(v: SpaceCrabView) {
+  private shelve(v: BeastView) {
     v.group.visible = false;
     if (!v.group.parent) this.field.add(v.group);
     this.spare.push(v);
@@ -326,12 +373,13 @@ export class DuelScene {
   again() {
     retry(this.duel);
     for (const id of [...this.fists.keys()]) if (id !== 0) this.dismiss(id);
-    for (const [id, v] of this.crabs) {
-      this.crabs.delete(id);
+    for (const [id, v] of this.beasts) {
+      this.beasts.delete(id);
       this.shelve(v);
     }
     for (const id of [...this.held.keys()]) this.drop(id);
-    this.view = Math.PI;
+    this.view = this.duel.you.yaw;
+    this.snapCamera();
     this.tell(true);
   }
 
@@ -355,10 +403,10 @@ export class DuelScene {
     const d = this.duel;
     const w = stepDuel(d, { ...this.pad, view: this.view }, dt);
     this.t += w;
-    this.tick = w;
     this.hits = [];
     this.bodies(w);
     for (const e of d.events) this.on(e);
+    this.place.follow?.(d, w);
     this.lights(w, dt);
     if (d.events.length) this.onEvents(d.events, { pos: d.you.pos, view: this.view });
     this.place.force(d.called?.at ?? [0, 0], d.called?.age ?? -1, d.called?.from ?? [0, 0]);
@@ -386,9 +434,9 @@ export class DuelScene {
     };
     for (const b of this.blobs) b.visible = false;
     for (const f of [d.you, ...d.foes]) {
-      if (isCrab(f.kind)) {
-        this.crab(f, f.kind);
-        shade(f, 1.7);
+      if (isBeast(f.kind)) {
+        this.beast(f, f.kind as FoeKind, w);
+        shade(f, BODIES[f.kind].r * 1.8);
         continue;
       }
       let fist = this.fists.get(f.id);
@@ -452,49 +500,30 @@ export class DuelScene {
     for (const [id, f] of this.fists) if (!leaning.has(id)) f.body.lean(null);
   }
 
-  private crab(f: Fighter, kind: CrabKind) {
-    let v = this.crabs.get(f.id);
+  private beast(f: Fighter, kind: FoeKind, w: number) {
+    let v = this.beasts.get(f.id);
     if (!v) {
       const i = this.spare.findIndex((s) => s.kind === kind);
-      v = i >= 0 ? this.spare.splice(i, 1)[0] : buildSpaceCrab(kind, this.env, f.id);
+      v = i >= 0 ? this.spare.splice(i, 1)[0] : this.make(kind, f.id);
       if (!v.group.parent) this.field.add(v.group);
       v.group.visible = true;
-      this.crabs.set(f.id, v);
       if (!this.bitten.has(v)) this.bitten.set(v, new Marks(v.group, [v.group]));
       this.bitten.get(v)?.clear();
+      this.beasts.set(f.id, v);
     }
     this.shells.set(f.id, f);
-    this.drawCrab(v, f);
+    v.update(this.t, f, w);
+    v.group.updateMatrixWorld(true);
+    this.bitten.get(v)?.step(w);
   }
 
-  private drawCrab(v: SpaceCrabView, f: Fighter) {
-    const state =
-      f.act === 'drop' ? 'drop' : f.act === 'snap' ? 'snap' : f.act === 'back' ? 'back' : 'run';
-    const like: Crab = {
-      id: f.id,
-      kind: v.kind,
-      pos: f.pos,
-      y: f.y,
-      hp: f.life,
-      yaw: f.yaw,
-      state,
-      since: f.t,
-      side: f.side,
-      turnAt: 0,
-      push: f.shove,
-      hurt: f.hurt ** 3,
-    };
-    v.update(this.t, like);
-    v.group.scale.multiplyScalar(CRAB_SIZE);
-    v.group.position.set(f.pos[0], f.y, f.pos[1]);
-    v.group.rotation.set(0, f.yaw, f.act === 'reel' ? Math.sin(f.t * 22) * 0.1 : 0);
-    v.group.updateMatrixWorld(true);
-    this.bitten.get(v)?.step(this.tick);
+  private make(kind: FoeKind, n: number): BeastView {
+    return this.place.beasts?.build(kind, this.env, n) ?? crabView(kind as CrabKind, this.env, n);
   }
 
   /** Where a fighter is hit. */
   private middle(f: Fighter) {
-    return vec(f.pos, f.y + (f.kind === 'scuttler' ? 0.8 : f.kind === 'brute' ? 1.7 : 1.5));
+    return vec(f.pos, f.y + (MIDDLE[f.kind] ?? 1.5));
   }
 
   private who(id: number) {
@@ -566,6 +595,7 @@ export class DuelScene {
       case 'push': {
         const f = this.who(e.id);
         const fist = this.fists.get(e.id);
+        if (f && isBeast(f.kind)) this.stamp(f);
         if (!f || !fist) break;
         const way = ahead(f.yaw);
         const at = fist.body.palm().addScaledVector(way, 0.4);
@@ -617,7 +647,7 @@ export class DuelScene {
       }
       case 'land': {
         const f = this.who(e.id);
-        if (f && isCrab(f.kind)) {
+        if (f && isBeast(f.kind)) {
           this.sparks.burst(vec(f.pos, 0.1), 30, 7, null);
           this.rings.open(vec(f.pos, 0.03), LIGHT.guard, 0.4, 3, 0.45, null, 0.7);
           this.shake = Math.max(this.shake, 0.25);
@@ -631,9 +661,16 @@ export class DuelScene {
         break;
       }
       case 'phase': {
-        const f = d.foes.find((o) => o.kind === 'rival');
+        const f = d.foes.find((o) => o.kind === 'rival' || o.kind === 'queen');
         if (f) this.rings.open(vec(f.pos, 0.03), LIGHT.theirs, 0.5, 9, 0.9, null, 1.2);
         this.shake = Math.max(this.shake, 0.6);
+        break;
+      }
+      case 'crumble':
+      case 'hatch': {
+        const at = vec(e.pos, 0.7);
+        this.sparks.burst(at, e.type === 'hatch' ? 60 : 36, 7, null);
+        this.rings.open(vec(e.pos, 0.03), LIGHT.guard, 0.3, 2.2, 0.45, null, 0.7);
         break;
       }
       case 'power':
@@ -656,24 +693,34 @@ export class DuelScene {
     this.blows++;
     const high = ((this.blows * 0.618) % 1) * 2 - 1;
     this.fists.get(f.id)?.body.mark(up, out, colour, high, heavy);
-    const crab = this.crabs.get(f.id);
-    if (!crab) return;
-    const size = f.kind === 'brute' ? 1.7 : 0.8;
-    const at = new THREE.Vector3(0, size, 0).divideScalar(crab.group.scale.y);
-    this.bitten.get(crab)?.add(at, up, out, (size * 1.1) / crab.group.scale.y, colour);
+    const beast = this.beasts.get(f.id);
+    if (!beast) return;
+    const size = MIDDLE[f.kind] ?? 1;
+    const at = new THREE.Vector3(0, size, 0).divideScalar(beast.group.scale.y);
+    this.bitten.get(beast)?.add(at, up, out, (size * 1.1) / beast.group.scale.y, colour);
+  }
+
+  /** Something heavy brings its feet down: a wave runs out along the floor. */
+  private stamp(f: Fighter) {
+    const at = vec(f.pos, 0.05);
+    this.rings.open(at, LIGHT.theirs, 0.6, 9.5, 0.62, null, 1.5);
+    this.rings.open(at, LIGHT.guard, 0.4, 7, 0.8, null, 0.9, 0.06);
+    this.sparks.burst(at.clone().addScaledVector(ahead(f.yaw), 1.8), 70, 11, null);
+    this.shake = Math.max(this.shake, 0.8);
+    this.hits.push({ at: f.pos, power: 1 });
   }
 
   private slice(e: Extract<DuelEvent, { type: 'slice' }>) {
-    const crab = this.crabs.get(e.id);
+    const beast = this.beasts.get(e.id);
     const fist = this.fists.get(e.id);
-    const what = crab?.group ?? fist?.body.group;
+    const what = beast?.group ?? fist?.body.group;
     // The halves keep its own colours, not the flash of the blow.
     fist?.body.flash(0);
     const was = this.shells.get(e.id);
-    if (crab && was) this.drawCrab(crab, { ...was, hurt: 0 });
+    if (beast && was) beast.update(this.t, { ...was, hurt: 0 }, 0);
     this.shells.delete(e.id);
     if (!what) return;
-    const high = e.kind === 'scuttler' ? 0.85 : e.kind === 'brute' ? 1.8 : 1.55;
+    const high = (MIDDLE[e.kind] ?? 1.5) + 0.05;
     const at = what.position.clone();
     at.y += high;
     const n = cutNormal(e.yaw, TILT[e.move]);
@@ -684,11 +731,11 @@ export class DuelScene {
     this.sparks.burst(at, 120, 12, ahead(e.yaw).multiplyScalar(0.6));
     this.pop(at, 5, 1);
     this.shake = Math.max(this.shake, 0.4);
-    if (crab) {
-      this.crabs.delete(e.id);
+    if (beast) {
+      this.beasts.delete(e.id);
       // The halves keep its shapes: it waits unseen until they are gone.
-      crab.group.visible = false;
-      this.spare.push(crab);
+      beast.group.visible = false;
+      this.spare.push(beast);
     }
     if (fist) this.dismiss(e.id);
   }
@@ -832,7 +879,8 @@ export class DuelScene {
     pos.y = 2.5 + d.you.y * 0.4 + (tall ? 0.6 : 0);
     // Never through the wall of the place.
     const r = Math.hypot(pos.x, pos.z);
-    if (r > 21.5) {
+    if (this.place.eye) this.place.eye(pos);
+    else if (r > 21.5) {
       pos.x *= 21.5 / r;
       pos.z *= 21.5 / r;
     }
@@ -868,9 +916,14 @@ export class DuelScene {
       const rate = d.you.act === 'air' ? 1.6 : 1.4 + Math.min(2.6, g * 0.5);
       this.view = wrap(this.view + wrap(want - this.view) * (1 - Math.exp(-rate * dt)));
     }
+    // Nobody left here: it looks the way on, so walking is only pushing forward.
+    else if (d.quest && d.stage + 1 < stagesOf(d).length && d.over === 'none') {
+      const want = d.quest.way(d.you.pos, d.stage + 1);
+      this.view = wrap(this.view + wrap(want - this.view) * (1 - Math.exp(-2.6 * dt)));
+    }
     // Round to the side for the moments worth seeing whole.
     const ending = d.you.act === 'strike' && d.you.move === 'finish';
-    const last = d.over === 'won' || (d.slow > 0 && d.foes.length === 0);
+    const last = d.over === 'won' || (d.slow > 0 && d.foes.length === 0 && !d.quest);
     const show = d.lock || ending || last;
     this.orbit += ((show ? 0.95 : 0) - this.orbit) * (1 - Math.exp(-(show ? 4.2 : 2.6) * dt));
     const zoom = d.lock ? 0.72 : ending ? 0.86 : last ? 0.8 : 1;
@@ -894,13 +947,13 @@ export class DuelScene {
 
   status(): DuelStatus {
     const d = this.duel;
-    const rival = d.foes.find((f) => f.kind === 'rival');
+    const rival = d.foes.find((f) => f.kind === 'rival' || f.kind === 'queen');
     return {
       life: d.you.life / BODIES.you.life,
       charge: d.charge,
       power: d.power.name,
-      stage: Math.max(0, Math.min(STAGES.length - 1, d.stage)),
-      rival: rival ? rival.life / BODIES.rival.life : null,
+      stage: Math.max(0, Math.min(stagesOf(d).length - 1, d.stage)),
+      rival: rival ? rival.life / BODIES[rival.kind].life : null,
       prompt: promptOf(d),
       lock: d.lock?.push ?? 0,
       hung: d.hung.filter((h) => h.mine && !h.dir).length,
@@ -928,8 +981,8 @@ export class DuelScene {
     for (const h of this.halves) h.dispose();
     for (const f of this.fists.values()) f.body.dispose();
     for (const b of this.bench) b.dispose();
-    for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
     for (const m of this.bitten.values()) m.dispose();
+    for (const v of [...this.beasts.values(), ...this.spare]) v.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
         o.geometry.dispose();

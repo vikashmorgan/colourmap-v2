@@ -703,6 +703,9 @@ describe('portals, hoops and mines', () => {
     expect(eventNote({ type: 'hoop', pos: [0, 0, 0], index: 0 })).toContain('Hoop 1');
     expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: true })).toContain(`${MINE_DMG}`);
     expect(eventNote({ type: 'mine', pos: [0, 0, 0], you: false })).toBe('Mine cleared');
+    expect(eventNote({ type: 'boarders', what: 'on', count: 2, roll: true })).toContain('roll');
+    expect(eventNote({ type: 'boarders', what: 'on', count: 2, roll: false })).toContain('boost');
+    expect(eventNote({ type: 'boarders', what: 'off', count: 2, roll: true })).toBe('Hull clear');
     expect(eventNote({ type: 'bump', pos: [0, 0, 0] })).toBeNull();
   });
 });

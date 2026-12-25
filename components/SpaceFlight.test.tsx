@@ -10,6 +10,7 @@ const { made, FakeScene } = vi.hoisted(() => {
       phase: 'fight',
       charge: 0,
       inWave: 0,
+      boarders: 0,
       mods: { lasers: 'rapid', rays: 'echo', stasis: 'freeze' },
     };
     onStatus: (s: unknown) => void = () => {};
@@ -31,6 +32,9 @@ const { made, FakeScene } = vi.hoisted(() => {
     shockwave = vi.fn();
     setDesign = vi.fn();
     show = vi.fn();
+    spinShip = vi.fn();
+    letGoShip = vi.fn();
+    showBack = vi.fn();
     startRally = vi.fn();
     endRally = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
@@ -314,6 +318,18 @@ describe('Space', () => {
     vi.useRealTimers();
   });
 
+  it('lights the button that throws aliens off your hull', () => {
+    fly();
+    const s = made[0];
+    const lit = (name: string) => screen.getByRole('button', { name }).style.boxShadow !== '';
+    expect(lit('Roll')).toBe(false);
+    act(() => s.onStatus(status({ boarders: 2 })));
+    expect([lit('Roll'), lit('Boost')]).toEqual([true, false]);
+    const parts = { engine: true, wings: false, guns: true };
+    act(() => s.onStatus(status({ boarders: 2, parts })));
+    expect([lit('Roll'), lit('Boost')]).toEqual([false, true]);
+  });
+
   it('rolls from the Roll button, R or a double tap, the way you steer', () => {
     fly();
     const s = made[0];
@@ -474,7 +490,7 @@ describe('Space', () => {
     fireEvent.keyDown(window, { code: 'ArrowRight' });
     expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.keyDown(window, { code: 'ArrowUp' });
-    expect(loadSpaceDesign().colour).toBe('bone');
+    expect(loadSpaceDesign().colour).toBe('oldChrome');
     fireEvent.keyDown(window, { code: 'KeyQ' });
     fireEvent.keyDown(window, { code: 'Escape' });
     expect(s.show).toHaveBeenLastCalledWith(null);
@@ -496,11 +512,11 @@ describe('Space', () => {
     expect(s.show).toHaveBeenLastCalledWith('colour');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 305, clientY: 300 });
-    expect(loadSpaceDesign().colour).toBe('bone');
+    expect(loadSpaceDesign().colour).toBe('oldChrome');
     fireEvent.pointerDown(zone, { clientX: 300, clientY: 400 });
     fireEvent.pointerUp(zone, { clientX: 310, clientY: 405 });
     fireEvent.pointerUp(zone, { clientX: 0, clientY: 0 });
-    expect(loadSpaceDesign().colour).toBe('bone');
+    expect(loadSpaceDesign().colour).toBe('oldChrome');
   });
 
   it('falls back to the default design when storage holds nonsense', () => {
@@ -543,6 +559,27 @@ describe('the launch menu, parts and the supernova', () => {
     // Another ship keeps the paint.
     fireEvent.click(screen.getByLabelText('Next ship'));
     expect(loadSpaceDesign()).toMatchObject({ ship: 'manta', colour: 'rust', wear: 'worn' });
+  });
+
+  it('spins the ship under your finger, and turns its back for the reactors', () => {
+    render(<SpaceFlight />);
+    const s = made[0];
+    const pad = screen.getByTestId('spin-ship');
+    // Nothing turns before a finger is down.
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 50, clientY: 50 });
+    expect(s.spinShip).not.toHaveBeenCalled();
+    fireEvent.pointerDown(pad, { pointerId: 1, clientX: 100, clientY: 200 });
+    fireEvent.pointerMove(pad, { pointerId: 1, clientX: 130, clientY: 190 });
+    expect(s.spinShip).toHaveBeenLastCalledWith(30, -10, expect.any(Number));
+    // A second finger does not join in.
+    fireEvent.pointerMove(pad, { pointerId: 2, clientX: 0, clientY: 0 });
+    expect(s.spinShip).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(pad, { pointerId: 1 });
+    expect(s.letGoShip).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Reactors' }));
+    expect(s.showBack).toHaveBeenLastCalledWith(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Neon' }));
+    expect(s.showBack).toHaveBeenLastCalledWith(false);
   });
 
   it('skips the menu when you launch from the mothership pod', () => {

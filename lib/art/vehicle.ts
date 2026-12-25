@@ -283,6 +283,8 @@ export const FLAT: World = { ground: () => ({ h: 0, gx: 0, gy: 0, rough: 0 }) };
  * too straight and rigid"): the same open plain, but the turn comes quicker and sharper and the body
  * leans far into it.
  */
+/** The hover ship's most lean into a turn (radians), before a world's own feel. */
+export const SHIP_LEAN = 0.4;
 /** How far the body leans in the air with full steering, against its most on the ground. */
 export const AIR_LEAN = 1.2;
 
@@ -795,7 +797,7 @@ function subStep(v: Vehicle, ctl: Controls, dt: number, world: World, t: number,
   const sideSlope = -next.gx * fy + next.gy * fx;
   const aheadSlope = next.gx * fx + next.gy * fy;
   const lean = (v.kind === 'ship' ? 0.012 : 0.0035) * feel.lean;
-  const leanMax = (v.kind === 'ship' ? 0.4 : 0.09) * feel.lean;
+  const leanMax = (v.kind === 'ship' ? SHIP_LEAN : 0.09) * feel.lean;
   // In the air it still leans with the wheel (2026-11-22: "I need tilt to keep working when in the
   // air"): the tyres don't turn you there, so the lean follows your steering, not the turn.
   const rollTo = air

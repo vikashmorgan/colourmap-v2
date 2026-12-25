@@ -1,4 +1,4 @@
-/** The two ways to fight, each with its own address (docs/specs/drive-fights.md). */
+/** The ways to fight, each with its own address (docs/specs/drive-fights.md). */
 
 export const FIGHTS_HREF = '/fights';
 
@@ -21,5 +21,11 @@ export const FIGHTS: Fight[] = [
     name: 'Arena Sword Fights',
     line: 'Light blades in five arenas, up to Eclipse',
     picture: '/fights/sword-fights.webp',
+  },
+  {
+    href: '/mound-hunt',
+    name: 'Mound Hunt',
+    line: 'Into the mounds the aliens build, down to their queen',
+    picture: '/fights/mound-hunt.webp',
   },
 ];

@@ -7,11 +7,14 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import { DIVE_SWAP, DIVE_TIME, fallAt } from '@/lib/art/deep-dive';
 import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { CAMERA_LEAN } from '@/lib/art/ship-feel';
+import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
 import {
   arriveAtGate,
   type Battle,
@@ -93,6 +96,7 @@ import {
 import {
   entersRally,
   newRally,
+  RACERS,
   type Rally,
   type RallyStatus,
   rallyStatus,
@@ -107,6 +111,7 @@ import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/spac
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { worldTime } from '@/lib/art/super-clock';
+import { type BoardersView, boardersView } from './boarders';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { crystalMeteors } from './crystal-land';
 import { type DiveView, deepDive } from './deep-dive';
@@ -212,6 +217,8 @@ export interface SpaceStatus {
   /** Your Shockwave's charge (1: ready), and the pirates in its reach. */
   charge: number;
   inWave: number;
+  /** Aliens on your hull. */
+  boarders: number;
   /** Your speed, 0 at half cruise to 1 at top boost (the cockpit's dial). */
   speed: number;
   /** The Mars Rally, while you race (lib/art/space-rally.ts), or null. */
@@ -275,7 +282,7 @@ export const PORTAL_AT: Vec3 = PORTAL_A.pos;
 /** The Warm haze sky's colour: a deep sepia. */
 export const HAZE_SKY = '#1e140c';
 /** The design space's turntable for ships: above the field, clear of everything. */
-export const SHOWROOM: Vec3 = [0, 420, -500];
+export const SHOWROOM: Vec3 = [0, 820, -500];
 /** A big ship's half length in weather marks: the smaller, the larger its burns and flakes. */
 const MARKS = 16;
 
@@ -288,7 +295,12 @@ export function gunsLost(all: MissionTarget[], on: number): number {
 
 /** How far under the ship the turntable's camera looks on an upright screen (metres), more on a
  * shorter one, where the menu reaches higher. */
-const showLift = (aspect: number) => 10 * aspect * aspect;
+const showLift = (aspect: number) => Math.max(2, Math.min(7.5, 3.6 + (aspect - 0.48) * 47));
+/** The turntable's camera looks along JUPITER_DIR: its right, and the yaw that shows a ship's back. */
+const UP = new THREE.Vector3(0, 1, 0);
+const SCREEN_RIGHT = new THREE.Vector3().crossVectors(JUPITER_DIR, UP).normalize();
+const TURN = new THREE.Quaternion();
+const BACK_YAW = Math.atan2(JUPITER_DIR.x, JUPITER_DIR.z) + 0.45;
 
 /** The camera behind and over your ship (metres), and how wide it sees in portrait or landscape. */
 export const CHASE = { back: 11, up: 3.6, ahead: 40 };
@@ -353,6 +365,7 @@ export class SpaceScene {
   private glow = new Glow();
   private groundLight = new GroundLight();
   private way = new THREE.Vector3();
+  private stand = newStand();
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
@@ -417,6 +430,9 @@ export class SpaceScene {
   tunnelAt = -1;
   private fallen = 0;
   private wake = 0;
+  /** The aliens that land on your ship, and their picture. */
+  boarding: Boarding = newBoarding();
+  private boardersPic: BoardersView;
   /** The alien swarm (space only) and its picture. */
   swarm: Swarm = newSwarm();
   private swarmPic: SwarmView = swarmView();
@@ -563,6 +579,8 @@ export class SpaceScene {
     this.scene.add(this.blasts.group);
 
     this.debris = new Debris(this.env);
+    this.boardersPic = boardersView(this.env);
+    this.scene.add(this.boardersPic.group);
     this.scene.add(this.trails.group, this.smoke.group, this.debris.mesh, this.streaks.mesh);
     this.scene.add(this.beams.group);
     // The station's repair field: a slow warm glow you can find from afar.
@@ -907,6 +925,20 @@ export class SpaceScene {
     if (!cat) this.snapCamera();
   }
 
+  /** Your finger on the start menu's ship: spins it, and tips it a little. */
+  spinShip(dx: number, dy: number, dt: number) {
+    dragStand(this.stand, dx, dy, dt);
+  }
+
+  letGoShip() {
+    releaseStand(this.stand);
+  }
+
+  /** Turns your ship's back to you, to choose its reactors; false lets it turn on. */
+  showBack(on: boolean) {
+    faceStand(this.stand, on ? BACK_YAW : null);
+  }
+
   /** The ships the design space shows on its turntable for a category (none for the rest). */
   showroomCrafts(cat: SpaceCategoryId): Craft[] {
     const b = this.battle;
@@ -928,6 +960,9 @@ export class SpaceScene {
       case 'colour':
       case 'wear':
       case 'glass':
+      case 'engine':
+      case 'neon':
+      case 'lines':
       case 'wingmen':
       case 'pirates':
         return { at: v(SHOWROOM), d: 0 };
@@ -970,7 +1005,12 @@ export class SpaceScene {
         if (!g) return;
         g.visible = true;
         g.position.copy(at).add(new THREE.Vector3((i - (ships.length - 1) / 2) * 9, 0, 0));
-        g.rotation.set(-0.1, this.t * 0.5, 0, 'YXZ');
+        if (c.player) {
+          // Turned on its height, then tipped toward the camera.
+          g.quaternion
+            .setFromAxisAngle(SCREEN_RIGHT, this.stand.pitch)
+            .multiply(TURN.setFromAxisAngle(UP, this.stand.yaw));
+        } else g.rotation.set(-0.1, this.t * 0.5, 0, 'YXZ');
       });
       this.camera.position
         .copy(at)
@@ -1062,6 +1102,7 @@ export class SpaceScene {
     this.mission = newMission(this.battle);
     this.nova = newNova();
     this.swarm = newSwarm();
+    this.boarding = newBoarding();
     this.voice = newVoice();
     this.war = newWar(this.battle);
   }
@@ -1214,6 +1255,7 @@ export class SpaceScene {
         stepSwarm(this.battle, this.swarm, dt);
         stepWar(this.battle, this.war, dt);
       }
+      stepBoarding(this.battle, this.boarding, this.pad, dt);
       stepVoice(this.battle, this.voice, dt);
       const you = playerOf(this.battle);
       if (this.place === 'mars' && you.alive && this.rallyRest <= 0 && entersRally(before, you.pos))
@@ -1269,6 +1311,11 @@ export class SpaceScene {
       if (e.type === 'arc') this.arcs.add(e.from, this.onCraft(e.id, e.to));
       // The Shock ray holds on: from your nose to the pirate it struck, as you both move.
       if (e.type === 'ray') this.rays.add(e.hit ? this.nose : e.from, this.onCraft(e.id, e.to));
+      if (e.type === 'bite') {
+        const at = this.boardersPic.where(e.id);
+        if (at) this.boom(at.toArray(), 2.2, 0.22);
+      }
+      if (e.type === 'boarders' && e.what === 'on') this.shake = Math.max(this.shake, 0.4);
       if (e.type === 'shield') this.shieldShell.hit(e.broke);
       if (e.type === 'blast') this.boom(e.pos, e.size, e.far ? 2.6 : 1.1);
       if (e.type === 'bump' || (e.type === 'hit' && e.side === 'raider' && this.hitsYou(e.pos)))
@@ -1307,6 +1354,7 @@ export class SpaceScene {
         e.type === 'jammed' ||
         e.type === 'charged' ||
         e.type === 'wing' ||
+        e.type === 'boarders' ||
         e.type === 'sonic' ||
         e.type === 'rally'
       )
@@ -1407,6 +1455,12 @@ export class SpaceScene {
     if (!c.alive && c.wreck <= 0) return;
     if (c.alive && c.hp === c.maxHp) v.mend();
     v.group.position.set(...c.pos);
+    // Low over the sand a wide ship rises as it leans, so its lower wing never cuts into the ground.
+    if (c.player && this.rally)
+      v.group.position.y += Math.max(
+        0,
+        Math.abs(Math.sin(c.roll)) * v.half - RACERS.you.ride + 0.4,
+      );
     const spin = c.player ? rollTurn(this.battle) : 0;
     v.group.rotation.set(-c.pitch, c.yaw, c.roll + spin, 'YXZ');
     const falling = c.player && this.tunnelAt >= 0;
@@ -1511,9 +1565,11 @@ export class SpaceScene {
         this.height * RATIO_STEPS[this.budget.step],
         this.camera,
       );
-    // In the race your racer has a shadow of its own; in the shaft there is no sand.
+    // In the race your racer has a shadow of its own; in the shaft and on the menu's stand there is
+    // no sand.
     const me = playerOf(b);
-    const onSand = this.place === 'mars' && me.alive && !this.rally && this.tunnelAt < 0;
+    const flyingHere = me.alive && !this.rally && !this.showing && this.tunnelAt < 0;
+    const onSand = this.place === 'mars' && flyingHere;
     this.groundLight.update(onSand, me.pos, me.yaw, this.pad.boost);
     this.swarmPic.group.visible = this.battle.place === 'space';
     this.swarmPic.update(this.swarm, this.t);
@@ -1582,6 +1638,8 @@ export class SpaceScene {
     // Racing, the sand you throw up says how fast you go; streaks would only be noise.
     this.dust.lines.visible = !this.rally;
     const youView = this.views.get(youCam.id);
+    const hosting = !this.rally && !this.showing && this.tunnelAt < 0;
+    this.boardersPic.update(hosting ? this.boarding : null, youView?.group ?? null, this.t, dt);
     if (youView) this.sonic.update(dt, youView.group.position, youView.group.quaternion);
     if (youView)
       this.shieldShell.update(dt, youView.group, youCam.alive ? b.shield / SHIELD_MAX : 0, this.t);
@@ -1602,6 +1660,7 @@ export class SpaceScene {
     this.blasts.update(dt);
 
     if (this.showing) {
+      stepStand(this.stand, dt);
       this.showcaseCamera();
       this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
     } else {
@@ -1703,13 +1762,13 @@ export class SpaceScene {
         new THREE.Vector3(Math.sin(this.t * 61) * a, Math.sin(this.t * 47 + 1) * a, 0),
       );
     }
-    // A touch of the ship's bank in the camera.
+    // The camera takes a share of the ship's lean, as in the Drive game.
     const you = playerOf(this.battle);
+    const tilt = you.roll * CAMERA_LEAN;
     this.camera.up
       .set(-Math.cos(you.yaw), 0, Math.sin(you.yaw))
-      .multiplyScalar(Math.sin(you.roll) * 0.25)
-      .add(new THREE.Vector3(0, 1, 0))
-      .normalize();
+      .multiplyScalar(Math.sin(tilt))
+      .add(new THREE.Vector3(0, Math.cos(tilt), 0));
     this.camera.lookAt(this.camLook);
   }
 
@@ -1811,6 +1870,7 @@ export class SpaceScene {
       wingCool: Math.ceil(b.wingCool),
       charge: b.charge / WAVE_KILLS,
       inWave: inWave(b).length,
+      boarders: onHull(this.boarding).length,
       speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
       race: this.rally && rallyStatus(this.rally),
       falling: this.tunnelAt >= 0,
@@ -1849,6 +1909,7 @@ export class SpaceScene {
     cancelAnimationFrame(this.raf);
     this.sound.dispose();
     for (const v of this.views.values()) v.dispose();
+    this.boardersPic.dispose();
     this.rocks.dispose();
     const drop = (o: THREE.Object3D) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {

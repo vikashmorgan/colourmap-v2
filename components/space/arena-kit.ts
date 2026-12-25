@@ -146,7 +146,7 @@ export function deckSkin() {
  * a pixel is there), and sets diffuseColor.rgb, fRough, fMetal, fHigh (a height, m) and fGlow.
  */
 export function floorSkin(
-  id: ArenaId,
+  id: string,
   state: FloorState & Record<string, THREE.IUniform>,
   look: string,
   pars = '',

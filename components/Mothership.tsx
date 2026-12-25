@@ -19,7 +19,7 @@ import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
-import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
+import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -85,10 +85,12 @@ export default function Mothership() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const { ship: saved, colour, wear, glass } = loadSpaceDesign();
+    const design = loadSpaceDesign();
+    const saved = design.ship;
+    const paint = shipLook(design);
     const start: EmberKind = saved === 'garage' ? 'manta' : saved;
     setKind(start);
-    setLook({ colour, wear, glass });
+    setLook(paint);
     let scene: MothershipScene;
     let gone = false;
     let fit: (() => void) | null = null;
@@ -133,7 +135,7 @@ export default function Mothership() {
       .then(({ MothershipScene }) => {
         if (gone) return;
         try {
-          scene = new MothershipScene(canvas, { side, ship: start, look: { colour, wear, glass } });
+          scene = new MothershipScene(canvas, { side, ship: start, look: paint });
         } catch {
           setFailed(true);
           return;

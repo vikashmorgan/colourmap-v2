@@ -14,6 +14,7 @@ import { OASIS } from '@/lib/art/mars-oasis';
 import { FALLEN_RING } from '@/lib/art/mars-ring';
 import { floorDip } from '@/lib/art/mars-sand';
 import { SHORE_REACH, SHORE_STEPS, SULFUR } from '@/lib/art/mars-sulfur';
+import { MOUND_FIELD } from '@/lib/art/mound-hunt';
 import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
@@ -56,6 +57,7 @@ export function desert(): THREE.Mesh {
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
   // Flat out to where the mine's own ground and the terraces' take over.
   feet.push([MINE.x, MINE.z, MINE.out], [HARVEST.x, HARVEST.z, HARVEST.out - 60]);
+  feet.push([MOUND_FIELD.x, MOUND_FIELD.z, MOUND_FIELD.r]);
   const grown = new Float32Array(p.count * 3);
   const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
   for (let i = 0; i < p.count; i++) {
@@ -271,6 +273,7 @@ export function boulders(): THREE.Group {
   for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
   // Flat out to where the mine's own ground and the terraces' take over.
   feet.push([MINE.x, MINE.z, MINE.out], [HARVEST.x, HARVEST.z, HARVEST.out - 60]);
+  feet.push([MOUND_FIELD.x, MOUND_FIELD.z, MOUND_FIELD.r]);
   const r = chance(23);
   const o = new THREE.Object3D();
   const spots: THREE.Matrix4[][] = shapes.map(() => []);

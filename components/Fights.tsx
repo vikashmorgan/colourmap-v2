@@ -1,6 +1,6 @@
 /**
- * The two ways to fight (docs/specs/drive-fights.md): space combat and the arena sword fights, each
- * a picture that fills its half of the screen. One tap and you are in it.
+ * The ways to fight (docs/specs/drive-fights.md): space combat, the arena sword fights and the
+ * mound hunt, each a picture that fills its share of the screen. One tap and you are in it.
  */
 
 import Link from 'next/link';
@@ -19,13 +19,14 @@ export default function Fights() {
         .fight > span { position: relative; z-index: 1 }
         .fight:hover img, .fight:focus-visible img { transform: scale(1.03) }
         .fight:focus-visible { outline: 2px solid #ffe2b4; outline-offset: -8px }
-        @media (orientation: landscape) { .fights { grid-auto-rows: auto; grid-template-columns: 1fr 1fr } }
+        @media (orientation: portrait) { .fight img { object-position: 50% 45% } }
+        @media (orientation: landscape) { .fights { grid-auto-rows: auto; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column } }
         @media (prefers-reduced-motion: reduce) { .fight img { transition: none } }
       `}</style>
       {FIGHTS.map((f) => (
         <Link key={f.href} href={f.href} className="fight" aria-label={f.name}>
           <img src={f.picture} alt="" />
-          <span style={lit('clamp(28px, 3.4vw, 48px)', true)}>{f.name}</span>
+          <span style={lit('clamp(24px, 2.8vw, 44px)', true)}>{f.name}</span>
           <span style={{ fontFamily: labelFace, fontSize: 16, color: 'rgba(255,248,240,0.88)' }}>
             {f.line}
           </span>

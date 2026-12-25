@@ -21,7 +21,7 @@ import {
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import { FlameTank, RallyBar, RallyCard, SHADE } from '@/components/space/RallyHud';
-import { ShipPaint } from '@/components/space/ShipPaint';
+import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
 import { loadMusic, loadMuted, type MusicChoice, nextMusic } from '@/components/space/sound';
 import { WeaponRings } from '@/components/space/WeaponRings';
@@ -50,7 +50,7 @@ import {
   type SpaceDesign,
 } from '@/lib/art/space-design';
 import { CREW } from '@/lib/art/space-mission';
-import type { ShipLook } from '@/lib/art/space-paint';
+import { type ShipLook, shipLook } from '@/lib/art/space-paint';
 import type { RallyStatus } from '@/lib/art/space-rally';
 import { WEATHERS } from '@/lib/art/weather';
 
@@ -109,6 +109,7 @@ const START: SpaceStatus = {
   falling: false,
   charge: 0,
   inWave: 0,
+  boarders: 0,
 };
 
 /** Where your gun choices are kept on this device. */
@@ -140,6 +141,13 @@ export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
   return 'Pirate mothership down';
 }
 
+/** A button that would help you right now: aliens are on your hull (lib/art/boarders.ts). */
+const CALLED: CSSProperties = {
+  border: '1px solid #ffd58a',
+  background: 'rgba(190,100,30,0.7)',
+  boxShadow: '0 0 28px rgba(255,170,70,0.75)',
+  fontWeight: 700,
+};
 /** Two taps of the same turn key within this many ms make a barrel roll. */
 export const DOUBLE_TAP_MS = 260;
 
@@ -1113,14 +1121,26 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                   <button
                     type="button"
                     onClick={roll}
-                    style={{ ...pill, width: 68, height: 68, fontSize: 14 }}
+                    style={{
+                      ...pill,
+                      width: 68,
+                      height: 68,
+                      fontSize: 14,
+                      ...(status.boarders > 0 && status.parts.wings ? CALLED : {}),
+                    }}
                   >
                     Roll
                   </button>
                   <button
                     type="button"
                     {...holdProps('boost')}
-                    style={{ ...pill, width: 78, height: 78, fontSize: 15 }}
+                    style={{
+                      ...pill,
+                      width: 78,
+                      height: 78,
+                      fontSize: 15,
+                      ...(status.boarders > 0 && !status.parts.wings ? CALLED : {}),
+                    }}
                   >
                     Boost
                   </button>
@@ -1190,9 +1210,12 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       {launching && !failed && (
         <LaunchMenu
           ship={design.ship}
-          look={{ colour: design.colour, wear: design.wear, glass: design.glass }}
+          look={shipLook(design)}
           onStep={pickShip}
           onPaint={paintShip}
+          onPart={(part) => sceneRef.current?.showBack(part === 'reactors')}
+          onSpin={(dx, dy, dt) => sceneRef.current?.spinShip(dx, dy, dt)}
+          onLetGo={() => sceneRef.current?.letGoShip()}
           onLaunch={launch}
           onRace={race}
         />
@@ -1622,13 +1645,16 @@ function Parts({ parts, docked }: { parts: Record<PartId, boolean>; docked: bool
 /**
  * The launch menu before you fly (asked 2026-12-19: "the ability to choose your ship in the little
  * menu", and the title look: dark circles, eclipses, thin widely spaced capitals). Your chosen ship
- * turns on the stand behind it; Launch (or Enter) and you fly.
+ * turns on the stand behind it, and a drag anywhere round it spins it; Launch (or Enter) and you fly.
  */
 function LaunchMenu({
   ship,
   look,
   onStep,
   onPaint,
+  onPart,
+  onSpin,
+  onLetGo,
   onLaunch,
   onRace,
 }: {
@@ -1636,10 +1662,23 @@ function LaunchMenu({
   look: ShipLook;
   onStep: (dir: number) => void;
   onPaint: (look: ShipLook) => void;
+  onPart: (part: ShipPart) => void;
+  /** The ship dragged: pixels right and down, and the seconds they took. */
+  onSpin: (dx: number, dy: number, dt: number) => void;
+  onLetGo: () => void;
   onLaunch: () => void;
   onRace: () => void;
 }) {
-  const wide = useShortWide();
+  // A phone held sideways: wide and too short to stack the menu.
+  const wide = useMedia('(orientation: landscape) and (max-height: 600px)');
+  // A small phone upright: the title gives its room to the ship.
+  const low = useMedia('(orientation: portrait) and (max-height: 760px)');
+  const finger = useRef<{ id: number; x: number; y: number; at: number } | null>(null);
+  const letGo = () => {
+    if (!finger.current) return;
+    finger.current = null;
+    onLetGo();
+  };
   const name = SHIP_CHOICES.find((o) => o.id === ship)?.name ?? ship;
   const arrow = {
     border: `1px solid ${ink}0.35)`,
@@ -1653,12 +1692,22 @@ function LaunchMenu({
     cursor: 'pointer',
   };
   const title = (
-    <div style={{ display: 'grid', justifyItems: 'center', gap: 12, marginTop: wide ? 0 : 16 }}>
+    <div
+      style={{
+        position: 'relative',
+        display: 'grid',
+        justifyItems: 'center',
+        gap: 8,
+        // A drag that starts on the title spins the ship too.
+        pointerEvents: 'none',
+      }}
+    >
       {/* An eclipse: a dark disc with a thin burning rim. */}
       <div
         aria-hidden
         style={{
-          width: wide ? 48 : 'clamp(32px, 11vh, 96px)',
+          display: low ? 'none' : 'block',
+          width: wide ? 48 : 'clamp(32px, 7vh, 64px)',
           aspectRatio: 1,
           borderRadius: 999,
           background: '#0b0907',
@@ -1669,7 +1718,7 @@ function LaunchMenu({
       <h1
         style={{
           margin: 0,
-          fontSize: wide ? 24 : 32,
+          fontSize: wide || low ? 24 : 32,
           fontWeight: 300,
           letterSpacing: '0.6em',
           paddingLeft: '0.6em',
@@ -1678,13 +1727,15 @@ function LaunchMenu({
       >
         SPACE
       </h1>
-      <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
-        REBELS AGAINST THE PIRATES
-      </span>
+      {!low && (
+        <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
+          REBELS AGAINST THE PIRATES
+        </span>
+      )}
     </div>
   );
   const pick = (
-    <div style={{ display: 'grid', justifyItems: 'center', gap: 8 }}>
+    <div style={{ position: 'relative', display: 'grid', justifyItems: 'center', gap: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <button type="button" aria-label="Previous ship" onClick={() => onStep(-1)} style={arrow}>
           ←
@@ -1706,8 +1757,8 @@ function LaunchMenu({
     </div>
   );
   const go = (
-    <div style={{ display: 'grid', justifyItems: 'center', gap: 16 }}>
-      <ShipPaint look={look} onChange={onPaint} />
+    <div style={{ position: 'relative', display: 'grid', justifyItems: 'center', gap: 12 }}>
+      <ShipPaint look={look} onChange={onPaint} onPart={onPart} />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
         <button
           type="button"
@@ -1719,9 +1770,9 @@ function LaunchMenu({
             color: '#F5ECDC',
             fontFamily: serif,
             borderRadius: 999,
-            padding: '12px 32px',
-            fontSize: 16,
-            letterSpacing: '0.3em',
+            padding: low ? '12px 24px' : '12px 32px',
+            fontSize: low ? 14 : 16,
+            letterSpacing: low ? '0.2em' : '0.3em',
             cursor: 'pointer',
           }}
         >
@@ -1736,27 +1787,36 @@ function LaunchMenu({
             color: `${ink}0.92)`,
             fontFamily: serif,
             borderRadius: 999,
-            padding: '12px 24px',
-            fontSize: 16,
-            letterSpacing: '0.2em',
+            padding: low ? '12px 16px' : '12px 24px',
+            fontSize: low ? 14 : 16,
+            letterSpacing: low ? '0.12em' : '0.2em',
             cursor: 'pointer',
           }}
         >
           MARS RALLY
         </button>
       </div>
-      <Link
-        href="/geometry-field/mothership"
-        style={{ fontSize: 14, letterSpacing: '0.2em', color: `${ink}0.7)` }}
-      >
-        WALK THE MOTHERSHIP
-      </Link>
-      <Link
-        href="/geometry-field/blade"
-        style={{ fontSize: 14, letterSpacing: '0.2em', color: `${ink}0.7)` }}
-      >
-        LIGHT BLADE FIGHT
-      </Link>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
+        {(
+          [
+            ['/geometry-field/mothership', 'WALK THE MOTHERSHIP'],
+            ['/geometry-field/blade', 'LIGHT BLADE FIGHT'],
+          ] as const
+        ).map(([href, text]) => (
+          <Link
+            key={href}
+            href={href}
+            style={{
+              fontSize: 12,
+              letterSpacing: '0.04em',
+              color: `${ink}0.7)`,
+              padding: '12px 8px',
+            }}
+          >
+            {text}
+          </Link>
+        ))}
+      </div>
     </div>
   );
   return (
@@ -1775,17 +1835,34 @@ function LaunchMenu({
         gap: 16,
         overflowY: 'auto',
         padding:
-          'calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))',
+          'calc(16px + env(safe-area-inset-top)) 16px calc(8px + env(safe-area-inset-bottom))',
         background:
           'radial-gradient(ellipse at 50% 55%, rgba(11,9,7,0) 0%, rgba(11,9,7,0.35) 55%, rgba(11,9,7,0.85) 100%)',
         fontFamily: serif,
         color: `${ink}0.92)`,
       }}
     >
+      <div
+        data-testid="spin-ship"
+        style={{ position: 'absolute', inset: 0, touchAction: 'none', cursor: 'grab' }}
+        onPointerDown={(e) => {
+          if (finger.current) return;
+          finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const f = finger.current;
+          if (!f || f.id !== e.pointerId) return;
+          onSpin(e.clientX - f.x, e.clientY - f.y, (e.timeStamp - f.at) / 1000);
+          finger.current = { id: f.id, x: e.clientX, y: e.clientY, at: e.timeStamp };
+        }}
+        onPointerUp={letGo}
+        onPointerCancel={letGo}
+      />
       {wide ? (
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 32 }}>
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 32, pointerEvents: 'none' }}>
           {title}
-          {pick}
+          <div style={{ pointerEvents: 'auto' }}>{pick}</div>
         </div>
       ) : (
         title
@@ -1793,7 +1870,7 @@ function LaunchMenu({
       {wide ? (
         go
       ) : (
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 16 }}>
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 8 }}>
           {pick}
           {go}
         </div>
@@ -1802,16 +1879,16 @@ function LaunchMenu({
   );
 }
 
-/** A phone held sideways: wide and too short to stack the menu. */
-function useShortWide(): boolean {
+/** Whether the screen fits a media query, kept up to date. */
+function useMedia(query: string): boolean {
   const [is, setIs] = useState(false);
   useEffect(() => {
-    const q = window.matchMedia?.('(orientation: landscape) and (max-height: 600px)');
+    const q = window.matchMedia?.(query);
     if (!q) return;
     const read = () => setIs(q.matches);
     read();
     q.addEventListener?.('change', read);
     return () => q.removeEventListener?.('change', read);
-  }, []);
+  }, [query]);
   return is;
 }
