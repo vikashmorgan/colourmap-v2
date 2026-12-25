@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene and rules underneath.
@@ -21,6 +22,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { type RideEvent, STILL } from '@/lib/art/lizard-ride';
+import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
 let s: RideScene;
@@ -59,9 +61,34 @@ describe('the lizard ride, drawn', () => {
 
   it('leaps, tells it, and lands', () => {
     events.length = 0;
+    expect(s.gather()).toBe(true);
+    run(0.6, { y: 1 });
     expect(s.leap()).toBe(true);
-    run(1.6, { y: 1 });
+    // Nose up as it springs, its back feet stay out of the ground.
+    for (let i = 0; i < 8; i++) {
+      run(1 / 30, { y: 1 });
+      const back = s.lizard.group.localToWorld(new THREE.Vector3(...s.lizard.feet[2].at));
+      expect(back.y).toBeGreaterThan(s.world.land.floor(back.x, back.z) - 0.25);
+    }
+    run(2.4, { y: 1 });
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['leap', 'touch']));
+  });
+
+  it('tips up with the rock it climbs, and its camera stays out of the ground', () => {
+    const l = s.ride.lizard;
+    const [at, y, yaw] = [l.pos, l.y, l.yaw];
+    // The south foot of the wave rock.
+    l.pos = [-60, 2420];
+    l.y = s.world.land.floor(...l.pos);
+    l.yaw = 0.55;
+    run(2.6, { y: 1 });
+    const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(s.lizard.group.quaternion);
+    expect(l.y).toBeGreaterThan(MARS_GROUND + 15);
+    expect(nose.y).toBeGreaterThan(0.25);
+    const c = s.camera.position;
+    expect(c.y).toBeGreaterThan(s.world.land.floor(c.x, c.z) + 1);
+    Object.assign(l, { pos: at, y, yaw, speed: 0, air: false });
+    run(1);
   });
 
   it('counts the crabs once they dig up, and one is gone when it is shot', () => {

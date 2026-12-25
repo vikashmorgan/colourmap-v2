@@ -8,6 +8,7 @@ import {
   FIRST_WAIT,
   FOLLOW,
   findTarget,
+  gather,
   type Land,
   LOST,
   leap,
@@ -112,6 +113,49 @@ describe('riding', () => {
     expect(r.lizard.speed).toBe(20);
     expect(types(run(r, 1.2))).toContain('touch');
     expect(r.lizard.air).toBe(false);
+  });
+
+  it('jumps higher the longer Leap is held, and gathers nothing in the air', () => {
+    const top = (hold: number) => {
+      const r = quiet();
+      expect(gather(r)).toBe(true);
+      run(r, hold);
+      expect(r.lizard.air).toBe(false);
+      expect(leap(r)).toBe(true);
+      expect(gather(r)).toBe(false);
+      let high = 0;
+      for (let i = 0; i < 90; i++) {
+        run(r, 1 / 30);
+        high = Math.max(high, r.lizard.y);
+      }
+      return high;
+    };
+    expect(top(0.4)).toBeGreaterThan(top(0.05) * 1.3);
+    expect(top(1)).toBeGreaterThan(top(0.4) * 1.3);
+    expect(top(3)).toBeCloseTo(top(1), 1);
+  });
+
+  it('climbs a steep rock on its surface, covering less ground than on the flat', () => {
+    const rock: Land = { floor: (_x, z) => Math.max(0, z - 10) * 1.5, hold: (p) => p };
+    const [up, flat] = [quiet(rock), quiet()];
+    run(up, 4, go({ y: 1 }), rock);
+    run(flat, 4, go({ y: 1 }));
+    const [x, z] = up.lizard.pos;
+    expect(up.lizard.air).toBe(false);
+    expect(up.lizard.y).toBeGreaterThan(20);
+    expect(up.lizard.y).toBeCloseTo(rock.floor(x, z), 0);
+    expect(z).toBeLessThan(flat.lizard.pos[1] * 0.7);
+  });
+
+  it('flies off a cliff and lands below', () => {
+    const cliff: Land = { floor: (_x, z) => (z < 10 ? 20 : 0), hold: (p) => p };
+    const r = quiet(cliff);
+    r.lizard.speed = RUN;
+    run(r, 0.6, go({ y: 1 }), cliff);
+    expect(r.lizard.air).toBe(true);
+    expect(r.lizard.y).toBeGreaterThan(12);
+    expect(types(run(r, 2, go({ y: 1 }), cliff))).toContain('touch');
+    expect(r.lizard.y).toBeCloseTo(0);
   });
 });
 

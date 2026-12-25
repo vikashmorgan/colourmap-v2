@@ -4,10 +4,13 @@ import {
   footAt,
   type Gait,
   girth,
+  IDLE,
+  idleAt,
   kneeOf,
   LEGS,
   PLAN,
   REST,
+  rollAt,
   smooth,
   spineAt,
   stepOf,
@@ -49,6 +52,49 @@ describe('the lizard’s body', () => {
     expect(spineAt(PLAN.neck, { ...still, bend: 0.08 })[0]).toBeGreaterThan(
       spineAt(PLAN.neck, still)[0],
     );
+  });
+
+  it('squats without its belly touching, and rears up with its tail still down', () => {
+    const [flat, low, up] = [REST, { ...REST, crouch: 1 }, { ...REST, rear: 1 }];
+    const y = (s: number, g: Gait) => spineAt(s, g)[1];
+    expect(y(PLAN.seat, low)).toBeLessThan(y(PLAN.seat, flat) - 0.4);
+    for (let s = PLAN.neck; s <= PLAN.tail; s += 0.5)
+      expect(y(s, low)).toBeGreaterThan(girth(s)[1]);
+    expect(y(PLAN.neck, up)).toBeGreaterThan(y(PLAN.neck, flat) + 2);
+    expect(y(PLAN.tail, up)).toBeCloseTo(y(PLAN.tail, flat));
+    const lift = LEGS.map((l) => footAt(l, up)[1] - footAt(l, flat)[1]);
+    LEGS.forEach((l, i) => {
+      if (l.s < 1) expect(lift[i]).toBeGreaterThan(1);
+      else expect(lift[i]).toBeCloseTo(0);
+    });
+  });
+
+  it('passes its time standing: looks both ways, does three push-ups, flicks its tail, dances', () => {
+    const at = Array.from({ length: IDLE * 20 }, (_, i) => idleAt(i / 20));
+    expect(Math.max(...at.map((i) => i.look))).toBeGreaterThan(0.6);
+    expect(Math.min(...at.map((i) => i.look))).toBeLessThan(-0.6);
+    const ups = at.filter((i, n) => i.crouch > 0.3 && at[n - 1].crouch <= 0.3);
+    expect(ups).toHaveLength(3);
+    expect(at.some((i) => Math.abs(i.tail) > 0.8)).toBe(true);
+    expect(Math.max(...at.map((i) => i.dance))).toBeGreaterThan(0.8);
+    expect(Math.min(...at.map((i) => i.dance))).toBeLessThan(-0.8);
+    const nothing = idleAt(0);
+    for (const x of [nothing.crouch, nothing.look, nothing.tail, nothing.dance])
+      expect(x).toBeCloseTo(0);
+  });
+
+  it('dances on two paws that stand across from each other, then on the other two', () => {
+    const up = (dance: number) =>
+      LEGS.filter((l) => footAt(l, { ...REST, dance })[1] > 0.5).map((l) => l.id);
+    expect(up(1)).toEqual(['frontLeft', 'backRight']);
+    expect(up(-1)).toEqual(['frontRight', 'backLeft']);
+  });
+
+  it('rolls shoulders and hips opposite ways as it walks, and not at all when it stands', () => {
+    const g = run({ phase: 0.25 });
+    expect(rollAt(0.25, g) * rollAt(3.75, g)).toBeLessThan(0);
+    expect(rollAt(0.25, REST)).toBeCloseTo(0);
+    expect(rollAt(PLAN.neck, g)).toBeCloseTo(0);
   });
 
   it('eases between two ends either way round', () => {

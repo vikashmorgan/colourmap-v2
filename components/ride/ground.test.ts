@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { START } from '@/lib/art/lizard-land';
+import { NONE } from '@/lib/art/lizard-rocks';
 import { MARS_GROUND } from '@/lib/art/space';
-import { FAR, Ground, readDesert, TILE } from './ground';
+import { FAR, Ground, gullySand, readDesert, TILE } from './ground';
 
 let g: Ground;
 beforeAll(() => {
@@ -55,5 +56,27 @@ describe('the ground under the lizard', () => {
     expect(g.laid).toBeGreaterThan(30);
     // The same tiles are used again.
     expect(g.group.children.length).toBeLessThan(all + 20);
+  });
+});
+
+describe('the sand in the rocks’ clefts', () => {
+  it('is drawn where it lies deep, faces up, and runs in under the rock at its rim', () => {
+    const geo = gullySand(g.rocks.gullies);
+    const { position, normal } = geo.attributes;
+    expect(position.count).toBeGreaterThan(100);
+    let [on, below] = [0, 0];
+    for (let i = 0; i < position.count; i++) {
+      const there = g.rocks.height(position.getX(i), position.getZ(i));
+      // The very edge of a rock's sand is read as open desert.
+      if (there === NONE) continue;
+      const gap = there - position.getY(i);
+      expect(gap).toBeGreaterThan(-0.01);
+      if (gap < 0.3) on++;
+      if (gap > 1) below++;
+      expect(normal.getY(i)).toBeGreaterThan(0);
+    }
+    expect(on).toBeGreaterThan(20);
+    expect(below).toBeGreaterThan(20);
+    geo.dispose();
   });
 });

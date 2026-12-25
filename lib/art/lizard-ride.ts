@@ -30,8 +30,9 @@ export type Vec2 = [number, number];
 export interface Land {
   /** The sand's height at a place. */
   floor(x: number, z: number): number;
-  /** Where something `r` wide really ends up: out of the rocks, and inside the open dunes. */
-  hold(p: Vec2, r: number): Vec2;
+  /** Where something `r` wide really ends up: out of the rocks, and inside the open dunes. `y` is how
+   * high it is, for what it may pass over. */
+  hold(p: Vec2, r: number, y?: number): Vec2;
 }
 
 export const RUN = 26;
@@ -41,6 +42,10 @@ const BRAKE = 20;
 /** Radians a second it turns, at a walk and flat out. */
 const TURN = { slow: 1.7, fast: 0.95 };
 export const LEAP = 11.5;
+/** Held down, Leap gathers this much more spring, in this many seconds. */
+export const GATHER = { more: 0.75, time: 0.8 };
+/** The ground may fall away this far in a step before the lizard is flying (m). */
+const BRINK = 1.3;
 export const FALL = 21;
 export const WALK = 6.5;
 const WALK_TURN = 2.6;
@@ -99,6 +104,10 @@ export interface Ride {
     /** Radians a second, + to its left. */
     turn: number;
     air: boolean;
+    /** Leap is held: how much spring it has gathered, 0 to 1; null when it is not. */
+    load: number | null;
+    /** How fast the ground lifts it (m/s). */
+    rise: number;
     /** Strides taken. */
     phase: number;
   };
@@ -139,6 +148,8 @@ export function newRide(land: Land, at: Vec2, yaw: number, rand: () => number = 
       speed: 0,
       turn: 0,
       air: false,
+      load: null,
+      rise: 0,
       phase: 0,
     },
     you: { pos: at, yaw, speed: 0 },
@@ -198,6 +209,7 @@ export function act(r: Ride, land: Land): boolean {
   if (what === 'on') {
     r.riding = true;
     r.lizard.speed = 0;
+    r.lizard.load = null;
     r.events.push({ type: 'mount' });
     return true;
   }
@@ -210,16 +222,27 @@ export function act(r: Ride, land: Land): boolean {
     speed: 0,
   };
   r.lizard.speed = 0;
+  r.lizard.load = null;
   r.riding = false;
   r.aim = { yaw: 0, tilt: 0 };
   r.events.push({ type: 'dismount' });
   return true;
 }
 
+/** Leap is pressed: it squats and gathers itself for as long as you hold. */
+export function gather(r: Ride): boolean {
+  if (!r.riding || r.lizard.air) return false;
+  r.lizard.load = 0;
+  return true;
+}
+
+/** Leap is let go: up it springs, higher the longer it was held. */
 export function leap(r: Ride): boolean {
+  const { load } = r.lizard;
+  r.lizard.load = null;
   if (!r.riding || r.lizard.air) return false;
   r.lizard.air = true;
-  r.lizard.vy = LEAP;
+  r.lizard.vy = LEAP * (1 + GATHER.more * (load ?? 0)) + clamp(r.lizard.rise, 0, 5);
   r.events.push({ type: 'leap' });
   return true;
 }
@@ -244,11 +267,20 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
   const rate = TURN.slow + (TURN.fast - TURN.slow) * pace;
   l.turn = ease(l.turn, -x * rate * (l.air ? 0.35 : 1), 7, dt);
   l.yaw = wrap(l.yaw + l.turn * dt);
-  const to: Vec2 = [
-    l.pos[0] + Math.sin(l.yaw) * l.speed * dt,
-    l.pos[1] + Math.cos(l.yaw) * l.speed * dt,
-  ];
-  const at = land.hold(to, 2);
+  if (l.load !== null) l.load = Math.min(1, l.load + dt / GATHER.time);
+  // Its speed is along the slope, so a climb covers less ground, and is harder work.
+  const was = land.floor(...l.pos);
+  let go = l.speed;
+  if (!l.air) {
+    const way = Math.sign(l.speed) * 1.5;
+    const next = land.floor(l.pos[0] + Math.sin(l.yaw) * way, l.pos[1] + Math.cos(l.yaw) * way);
+    const slope = (next - was) / 1.5;
+    // Straight down is a brink it runs off.
+    const grade = slope < -2.5 ? 0 : slope;
+    go *= (1 - 0.3 * clamp(grade, 0, 1)) / Math.hypot(1, grade);
+  }
+  const to: Vec2 = [l.pos[0] + Math.sin(l.yaw) * go * dt, l.pos[1] + Math.cos(l.yaw) * go * dt];
+  const at = land.hold(to, 2, l.y);
   const lost = Math.hypot(at[0] - to[0], at[1] - to[1]);
   // Something is in the way: it loses what speed the bump took.
   if (lost > 1e-6 && dt > 0) l.speed *= Math.max(0, 1 - (lost / dt / RUN) * 0.5);
@@ -270,7 +302,20 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
       l.vy = 0;
       l.y = floor;
     }
-  } else l.y = ease(l.y, floor, 14, dt);
+    return;
+  }
+  const lift = dt > 0 ? (floor - was) / dt : 0;
+  // Over a brink, or fast over the top of a climb, it flies on.
+  const crest = l.rise > 6 && lift < l.rise - 7 && l.speed > 12;
+  if (floor < was - BRINK || crest) {
+    l.air = true;
+    l.vy = clamp(l.rise, -6, 9);
+    l.load = null;
+    l.rise = 0;
+    return;
+  }
+  l.rise = ease(l.rise, lift, 9, dt);
+  l.y = floor + (l.y - was) * Math.exp(-14 * dt);
 }
 
 /** On its own it comes after you, and waits at your side. */
@@ -543,6 +588,7 @@ function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
       c.pos[1] + ((to[1] * go - to[0] * side) * speed + c.push[1] + az) * dt,
     ],
     1.4,
+    c.y,
   );
   const fade = Math.exp(-6 * dt);
   c.push = [c.push[0] * fade, c.push[1] * fade];

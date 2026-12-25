@@ -37,6 +37,12 @@ describe('the stone of Mars', () => {
     expect(rock).toContain('far, foot, lift, rim)');
   });
 
+  it('shows fine beds and grit to a rider who climbs it, and only from near', () => {
+    const rock = shaderOf(marsRock());
+    expect(rock).toMatch(/float stone = 0\.0;\s+if \(far < 90\.0\)/);
+    expect(rock).toContain('stone * 0.12 * (1.0 - dust)');
+  });
+
   it('keeps the stations’ rock and its ore, clean, off Mars', () => {
     expect(shaderOf(rockSkin())).not.toContain('moss(');
     expect(shaderOf(marsRock())).toContain('uPulse');

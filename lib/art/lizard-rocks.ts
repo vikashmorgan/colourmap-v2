@@ -1,6 +1,7 @@
 /**
  * The rocks in the dunes as the lizard meets them (docs/specs/drive-lizard.md): the sand banked
- * against each formation is ground to run up, and the rock itself is a wall. Read off the very
+ * against each formation, and the rock itself up to a steep slope, is ground to run up and over; only
+ * what is steeper is a wall. Clefts too narrow for a lizard are filled with sand. Read off the very
  * shapes the rocks are drawn from (mars-formations.ts). Pure: no three.js.
  */
 
@@ -8,19 +9,31 @@ import type { Post } from './lizard-land';
 import { FORMATIONS, type Formation, STYLES } from './mars-formations';
 
 /** The grid the rocks are read on (m). */
-export const CELL = 5;
-/** A bank steeper than this is rock to go round. */
-const STEEP = 0.75;
-/** Rock is never read as higher than this over the plain. */
-const TALL = 24;
+export const CELL = 3;
+/** The steepest rock a lizard climbs (its rise over its run); steeper is a face to go round. */
+export const STEEP = 2.2;
 /** No rock here. */
 export const NONE = -1e3;
 
 export interface Rocks {
   /** The height of a formation's sand or rock over the plain, or NONE. */
   height(x: number, z: number): number;
-  /** The rock faces, as posts along their foot. */
+  /** The steep faces, as posts. Each has the height of its rock over the plain: from above, you may
+   * jump off it. */
   walls: Post[];
+  /** The sand that lies in the clefts, to be drawn. */
+  gullies: Gully[];
+}
+
+/** A square sheet of heights, `n` by `n`, CELL apart, from its corner. */
+export interface Gully {
+  x0: number;
+  z0: number;
+  n: number;
+  /** How high the ground is, sand and all. */
+  h: Float32Array;
+  /** How deep the sand is on the rock there. */
+  deep: Float32Array;
 }
 
 /** The top of a formation's lowest surface over a point of its own space: sand under an arch. */
@@ -28,23 +41,57 @@ export function topAt(f: Formation, x: number, z: number): number {
   const { field, half } = STYLES[f.kind];
   if (Math.abs(x) > half[0] || Math.abs(z) > half[1]) return NONE;
   let y = -2;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 90; i++) {
     const d = field(x, y, z);
     if (d > -0.05) return y > -2 ? y : NONE;
     y += Math.max(0.1, -d);
-    if (y * f.scale > TALL) return TALL / f.scale;
   }
   return y;
 }
 
-interface Sheet {
-  x0: number;
-  z0: number;
-  n: number;
-  h: Float32Array;
+/** How round the bottom of a filled cleft is (m). */
+const ROUND = 4;
+/** How far each way a cleft is felt for, in cells. */
+const FEEL = 5;
+
+/**
+ * Lays sand in every cleft until its bottom is as round as ROUND: a closing by a paraboloid, which
+ * goes one way and then the other because a square is a sum. Slopes and crests stay as they are.
+ */
+export function fillClefts(h: Float32Array, n: number): Float32Array {
+  const pass = (from: Float32Array, step: number, sign: 1 | -1) => {
+    const out = new Float32Array(from.length);
+    for (let k = 0; k < from.length; k++) {
+      if (from[k] < 0) {
+        out[k] = NONE;
+        continue;
+      }
+      const i = step === 1 ? k % n : Math.floor(k / n);
+      let best = from[k];
+      for (let d = -FEEL; d <= FEEL; d++) {
+        if (i + d < 0 || i + d >= n) continue;
+        const v = from[k + d * step];
+        if (v < 0) continue;
+        const bowl = v - (sign * (d * CELL) ** 2) / (2 * ROUND);
+        best = sign > 0 ? Math.max(best, bowl) : Math.min(best, bowl);
+      }
+      out[k] = best;
+    }
+    return out;
+  };
+  let full = pass(pass(pass(pass(h, 1, 1), n, 1), 1, -1), n, -1);
+  // The wind smooths what lies there.
+  for (let turn = 0; turn < 3; turn++)
+    full = full.map((y, k) => {
+      if (y - h[k] < 0.3) return y;
+      const near = [k - 1, k + 1, k - n, k + n].map((q) => full[q] ?? NONE);
+      if (near.some((v) => v < 0)) return y;
+      return Math.max(h[k], (y * 2 + near[0] + near[1] + near[2] + near[3]) / 6);
+    });
+  return full;
 }
 
-function sheetOf(f: Formation): Sheet {
+function sheetOf(f: Formation): Gully {
   const reach = Math.hypot(...STYLES[f.kind].half) * f.scale + CELL;
   const n = Math.ceil((reach * 2) / CELL) + 1;
   const [x0, z0] = [f.x - reach, f.z - reach];
@@ -58,7 +105,8 @@ function sheetOf(f: Formation): Sheet {
       const top = topAt(f, (dx * c - dz * s) / f.scale, (dx * s + dz * c) / f.scale);
       h[j * n + i] = top === NONE ? NONE : top * f.scale;
     }
-  return { x0, z0, n, h };
+  const full = fillClefts(h, n);
+  return { x0, z0, n, h: full, deep: full.map((y, k) => y - h[k]) };
 }
 
 export function readRocks(near: (f: Formation) => boolean): Rocks {
@@ -73,10 +121,11 @@ export function readRocks(near: (f: Formation) => boolean): Rocks {
         const dx = (flat(h[k + 1]) - flat(h[k - 1])) / (2 * CELL);
         const dz = (flat(h[k + n]) - flat(h[k - n])) / (2 * CELL);
         if (Math.hypot(dx, dz) > STEEP)
-          walls.push({ x: x0 + i * CELL, z: z0 + j * CELL, r: CELL * 0.8 });
+          walls.push({ x: x0 + i * CELL, z: z0 + j * CELL, r: CELL * 0.8, top: h[k] });
       }
   return {
     walls,
+    gullies: sheets,
     height(x, z) {
       let best = NONE;
       for (const { x0, z0, n, h } of sheets) {

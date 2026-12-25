@@ -48,17 +48,20 @@ export default function LizardRide() {
       if (!e.repeat) {
         if (k === 'g') s.swapGun();
         if (k === 'e' || k === 'enter') s.act();
-        if (k === 'j' || k === 'shift') s.leap();
+        if (k === 'j' || k === 'shift') s.gather();
       }
       keys.add(k);
       steer();
     };
     const up = (e: KeyboardEvent) => {
-      keys.delete(e.key.toLowerCase());
+      const k = e.key.toLowerCase();
+      if (k === 'j' || k === 'shift') sceneRef.current?.leap();
+      keys.delete(k);
       steer();
     };
     // Leaving the window lets go of everything held.
     const still = () => {
+      if (keys.has('j') || keys.has('shift')) sceneRef.current?.leap();
       keys.clear();
       steer();
     };
@@ -308,7 +311,12 @@ export default function LizardRide() {
             <button
               type="button"
               data-testid="leap"
-              onPointerDown={() => sceneRef.current?.leap()}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                sceneRef.current?.gather();
+              }}
+              onPointerUp={() => sceneRef.current?.leap()}
+              onPointerCancel={() => sceneRef.current?.leap()}
               style={{ ...round(72), fontSize: 16 }}
             >
               Leap

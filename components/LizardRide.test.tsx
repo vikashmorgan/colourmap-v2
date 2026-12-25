@@ -9,6 +9,7 @@ class FakeScene {
   onStatus: (s: RideStatus) => void = () => {};
   onEvents = () => {};
   act = vi.fn();
+  gather = vi.fn();
   leap = vi.fn();
   swapGun = vi.fn();
   resize = vi.fn();
@@ -71,8 +72,12 @@ describe('LizardRide', () => {
 
   it('leaps, changes gun, and gets off and on from its buttons', async () => {
     const s = await mount();
-    fireEvent.pointerDown(screen.getByTestId('leap'));
-    expect(s.leap).toHaveBeenCalled();
+    const leap = screen.getByTestId('leap');
+    fireEvent.pointerDown(leap);
+    expect(s.gather).toHaveBeenCalledTimes(1);
+    expect(s.leap).not.toHaveBeenCalled();
+    fireEvent.pointerUp(leap);
+    expect(s.leap).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('gun'));
     expect(s.swapGun).toHaveBeenCalled();
     expect(screen.queryByTestId('action')).toBeNull();
@@ -97,12 +102,17 @@ describe('LizardRide', () => {
     const s = await mount();
     for (const key of ['w', 'a', ' ', 'j', 'g', 'e']) fireEvent.keyDown(window, { key });
     expect(s.pad).toEqual({ x: -1, y: 1, fire: true });
-    for (const f of [s.leap, s.swapGun, s.act]) expect(f).toHaveBeenCalledTimes(1);
+    for (const f of [s.gather, s.swapGun, s.act]) expect(f).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(window, { key: 'j', repeat: true });
+    expect(s.gather).toHaveBeenCalledTimes(1);
+    expect(s.leap).not.toHaveBeenCalled();
+    fireEvent.keyUp(window, { key: 'j' });
     expect(s.leap).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: 'Shift' });
     fireEvent.keyUp(window, { key: 'a' });
     expect(s.pad.x).toBe(0);
     fireEvent.blur(window);
+    expect(s.leap).toHaveBeenCalledTimes(2);
     expect(s.pad).toEqual({ x: 0, y: 0, fire: false });
   });
 

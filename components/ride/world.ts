@@ -12,12 +12,13 @@ import { marsSkyDome, stepAir } from '@/components/space/mars-air';
 import { marsCity } from '@/components/space/mars-city';
 import { boulders, marsMoon, mesas } from '@/components/space/mars-land';
 import { dustDevils } from '@/components/space/mars-life';
+import { marsRock } from '@/components/space/mars-rock';
 import { spindrift, stormWall } from '@/components/space/mars-weather';
 import { marsOasis } from '@/components/space/oasis';
 import { holdIn, type Post, posts } from '@/lib/art/lizard-land';
 import type { Land } from '@/lib/art/lizard-ride';
 import { MARS_GROUND } from '@/lib/art/space';
-import { Ground } from './ground';
+import { Ground, gullySand } from './ground';
 
 export interface RideWorld {
   group: THREE.Group;
@@ -61,6 +62,10 @@ export function rideWorld(): RideWorld {
   moon.position.set(-2600, 1300, 7600);
   const city = marsCity(MARS_GROUND);
   const crystals = marsCrystals(MARS_GROUND);
+  const stones = formations(MARS_GROUND);
+  const sand = new THREE.Mesh(gullySand(ground.rocks.gullies), marsRock());
+  sand.position.y = MARS_GROUND;
+  stones.add(sand);
   group.add(
     marsSkyDome(),
     ground.group,
@@ -72,17 +77,25 @@ export function rideWorld(): RideWorld {
     ring,
     moon,
     city.group,
-    formations(MARS_GROUND),
+    stones,
     crystals.group,
     marsOasis(MARS_GROUND),
     desertTown(MARS_GROUND),
   );
-  const solid = [...posts(), ...loose, ...ground.rocks.walls];
+  // The lizard's shadow climbs with it.
+  stones.traverse((o) => {
+    o.receiveShadow = true;
+  });
+  const solid = [
+    ...posts(),
+    ...loose.map((p) => ({ ...p, top: ground.floor(p.x, p.z) + p.r })),
+    ...ground.rocks.walls.map((p) => ({ ...p, top: MARS_GROUND + (p.top ?? 0) })),
+  ];
   const tick = (o: THREE.Object3D, t: number) => (o.userData.tick as (t: number) => void)(t);
   return {
     group,
     ground,
-    land: { floor: ground.floor, hold: (p, r) => holdIn(solid, p, r) },
+    land: { floor: ground.floor, hold: (p, r, y) => holdIn(solid, p, r, y) },
     update(t, camera) {
       stepAir(t);
       tick(devils, t);

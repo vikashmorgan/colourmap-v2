@@ -38,4 +38,12 @@ describe('the dunes you ride in', () => {
     expect(holdIn([post], [post.x + 11, post.z + 11], 2)).toEqual([post.x + 11, post.z + 11]);
     expect(gap(holdIn([], [DUNES.x + DUNES.r * 2, DUNES.z], 2))).toBeCloseTo(DUNES.r);
   });
+
+  it('lets you over a post when you are higher than its top', () => {
+    const post = { x: DUNES.x, z: DUNES.z, r: 10, top: 5 };
+    const p: [number, number] = [post.x + 3, post.z];
+    expect(holdIn([post], p, 2, 6)).toEqual(p);
+    expect(holdIn([post], p, 2, 1)).not.toEqual(p);
+    expect(holdIn([post], p, 2)).not.toEqual(p);
+  });
 });

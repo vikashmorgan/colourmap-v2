@@ -35,6 +35,8 @@ export interface Post {
   x: number;
   z: number;
   r: number;
+  /** How high it stands: from over that, it is no bar. Left out, it is endless. */
+  top?: number;
 }
 
 /** Everything standing in the dunes that a rider would run into: what is lower than you ride. */
@@ -58,9 +60,10 @@ export function posts(): Post[] {
 }
 
 /** Out of every post, and back inside the dunes. */
-export function holdIn(all: Post[], p: Vec2, r: number): Vec2 {
+export function holdIn(all: Post[], p: Vec2, r: number, y = Number.NEGATIVE_INFINITY): Vec2 {
   let [x, z] = p;
   for (const s of all) {
+    if (s.top !== undefined && y > s.top - 0.4) continue;
     const dx = x - s.x;
     const dz = z - s.z;
     const min = s.r + r;

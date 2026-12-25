@@ -45,6 +45,15 @@ describe('the robot lizard', () => {
     expect(box().getSize(new THREE.Vector3()).z).toBeGreaterThan(12);
   });
 
+  it('lies its back over a rock and holds its front paws up when it rears', () => {
+    v.update(REST);
+    const flat = v.seat.position.y;
+    v.update(REST, () => 0.5);
+    expect(v.seat.position.y).toBeGreaterThan(flat + 0.2);
+    v.update({ ...REST, rear: 1 });
+    expect(v.feet.map((f) => f.down).sort()).toEqual([false, false, true, true]);
+  });
+
   it('has no gap at the ankle: the calf ends inside the paw’s joint', () => {
     v.update({ ...REST, pace: 0.7, phase: 0.2 });
     v.group.updateMatrixWorld(true);
@@ -53,21 +62,21 @@ describe('the robot lizard', () => {
       if (o instanceof THREE.InstancedMesh) parts.push(o);
     });
     const at = new THREE.Matrix4();
-    const ends = (n: number, y: number) =>
+    const ends = (name: string, y: number) =>
       parts
-        .filter((p) => p.count === n)
+        .filter((p) => p.name === name)
         .flatMap((p) =>
-          Array.from({ length: n }, (_, i) => {
+          Array.from({ length: 4 }, (_, i) => {
             p.getMatrixAt(i, at);
             return new THREE.Vector3(0, y, 0).applyMatrix4(at);
           }),
         );
     // Calves end a shin's length down; a paw's joint is 0.4 over its sole.
-    for (const joint of ends(2, 0.4)) {
-      const near = Math.min(...ends(4, PLAN.shin).map((e) => e.distanceTo(joint)));
+    for (const joint of ends('palms', 0.4)) {
+      const near = Math.min(...ends('shins', PLAN.shin).map((e) => e.distanceTo(joint)));
       expect(near).toBeLessThan(0.03);
     }
-    expect(ends(2, 0.4)).toHaveLength(4);
+    expect(ends('palms', 0.4)).toHaveLength(4);
   });
 
   it('carries its saddle on its back, the grip ahead of the rider', () => {
@@ -77,6 +86,25 @@ describe('the robot lizard', () => {
     const y = v.seat.position.y;
     v.update({ ...REST, pace: 1, phase: 0.3 });
     expect(v.seat.position.y).not.toBe(y);
+  });
+
+  it('opens its toes on the sand and closes them as a paw lifts, and has no black claw', () => {
+    const spread = (g: typeof REST & { dance?: number }) => {
+      v.update(g);
+      const tips = v.group.getObjectByName('claws') as THREE.InstancedMesh;
+      const at = new THREE.Matrix4();
+      // The front left paw's first and fifth toes, at the claw.
+      const [a, b] = [0, 4].map((k) => {
+        tips.getMatrixAt(k, at);
+        return new THREE.Vector3(0, -0.13, 0.62).applyMatrix4(at);
+      });
+      return a.distanceTo(b);
+    };
+    expect(spread({ ...REST, dance: 1 })).toBeLessThan(spread(REST) * 0.8);
+    const tint = (v.group.getObjectByName('claws') as THREE.InstancedMesh).geometry.attributes
+      .color;
+    for (let i = 0; i < tint.count; i++)
+      expect(tint.getX(i) + tint.getY(i) + tint.getZ(i)).toBeGreaterThan(0.25);
   });
 
   it('casts a shadow and glares at nothing: every part takes light, none is a flat grey', () => {

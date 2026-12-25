@@ -151,6 +151,17 @@ export function marsRock(color = 0x8f5636): THREE.MeshStandardMaterial {
       // Weathered stone round the moss is greyer, so the orange stands out against it.
       float grown = mossLand(vAirP.xz) * (1.0 - ore) * (1.0 - gyp);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.135, 0.10) * (0.5 + mid), 0.5 * grown);
+      // Underfoot (a rider climbs it, a ship never comes this near): fine beds, grit and thin cracks.
+      float stone = 0.0;
+      if (far < 90.0) {
+        float here = smoothstep(90.0, 30.0, far);
+        vec3 bent = vAirP + 0.5 * mNoise(vAirP * 0.7);
+        float leaf = mNoise(bent * vec3(0.25, 1.9, 0.25)) * 0.6 + mNoise(bent * vec3(0.6, 4.6, 0.6) + 5.0) * 0.4 * smoothstep(70.0, 25.0, far);
+        float grit = mix(0.5, mNoise(vAirP * 5.0) * 0.6 + mNoise(vAirP * 13.0 + 2.0) * 0.4, smoothstep(35.0, 10.0, far));
+        float crack = smoothstep(0.03, 0.0, abs(mNoise(bent * 0.3 + 20.0) - 0.5));
+        stone = here * ((leaf - 0.5) * 0.8 + (grit - 0.5) * 0.4 - 0.12 * crack);
+        diffuseColor.rgb *= clamp(1.0 + stone, 0.4, 1.5);
+      }
       // Sand: deep at the foot, and wherever it can lie.
       float ragged = airNoise(vAirP.xz * 0.035) * 0.6 + airNoise(vAirP.xz * 0.16 + 5.0) * 0.4;
       float bank = smoothstep(30.0, 2.0, over + 26.0 * (ragged - 0.45)) * smoothstep(0.25, 0.7, up.y);
@@ -160,6 +171,7 @@ export function marsRock(color = 0x8f5636): THREE.MeshStandardMaterial {
       #ifndef FLAT_SHADED
         normal = normalize(mix(normal, normalize(vNormal), dust));
       #endif
+      normal = bumped(normal, -vViewPosition, stone * 0.12 * (1.0 - dust) * smoothstep(45.0, 15.0, far));
       // Level sand is the desert running on: the same ripples, no shine and no rim.
       settled = dust;
       float flatly = dust * smoothstep(0.86, 0.98, up.y);

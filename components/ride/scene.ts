@@ -11,12 +11,13 @@ import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
-import type { Gait } from '@/lib/art/lizard';
+import { type Gait, idleAt } from '@/lib/art/lizard';
 import { START } from '@/lib/art/lizard-land';
 import {
   act,
   actionOf,
   crabsLeft,
+  gather,
   leap,
   newRide,
   type Ride,
@@ -100,6 +101,12 @@ export class RideScene {
   private bend = 0;
   private air = 0;
   private jaw = 0;
+  /** How low its body is, on a spring, and how fast that is changing. */
+  private dip = 0;
+  private dipV = 0;
+  /** Seconds since it last reared up, and since it last had to move. */
+  private rearing = 9;
+  private still = 0;
   private lean = new THREE.Quaternion();
   private wasDown = [true, true, true, true];
   private camAt = new THREE.Vector3();
@@ -166,6 +173,11 @@ export class RideScene {
     const done = act(this.ride, this.world.land);
     if (done) this.sit();
     return done;
+  }
+
+  /** Leap pressed: it gathers itself; let go, it springs. */
+  gather(): boolean {
+    return gather(this.ride);
   }
 
   leap(): boolean {
@@ -253,34 +265,89 @@ export class RideScene {
     const { floor } = this.world.land;
     const g = this.lizard.group;
     g.position.set(l.pos[0], l.y, l.pos[1]);
-    // It lies along the slope it stands on.
+    // It lies along the slope it stands on, however steep, and leans into its turns.
     const [s, c] = [Math.sin(l.yaw), Math.cos(l.yaw)];
     const at = (ahead: number, left: number) =>
       floor(l.pos[0] + s * ahead + c * left, l.pos[1] + c * ahead - s * left);
-    const pitch = l.air ? -Math.atan2(l.vy, 30) : -Math.atan2(at(1.2, 0) - at(-5, 0), 6.2);
-    const roll = l.air ? 0 : Math.atan2(at(-2, 2) - at(-2, -2), 4);
-    const want = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(pitch, l.yaw, roll - l.turn * 0.07 * Math.min(1, l.speed / RUN), 'YXZ'),
-    );
-    this.lean.slerp(want, dt > 0 ? 1 - Math.exp(-11 * dt) : 1);
+    const climb = l.air ? (0.7 * l.vy) / Math.max(16, l.speed) : (at(1.2, 0) - at(-5, 0)) / 6.2;
+    const across = l.air ? 0 : (at(-2, 2) - at(-2, -2)) / 4;
+    const [ahead, left] = [new THREE.Vector3(s, climb, c), new THREE.Vector3(c, across, -s)];
+    const up = new THREE.Vector3().crossVectors(ahead.normalize(), left).normalize();
+    left.crossVectors(up, ahead);
+    const want = new THREE.Quaternion()
+      .setFromRotationMatrix(new THREE.Matrix4().makeBasis(left, up, ahead))
+      .multiply(
+        new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 0, 1),
+          -l.turn * 0.16 * Math.min(1, l.speed / RUN),
+        ),
+      );
+    this.lean.slerp(want, dt > 0 ? 1 - Math.exp(-(l.air ? 6 : 11) * dt) : 1);
     g.quaternion.copy(this.lean);
     g.updateMatrixWorld(true);
+    const w = new THREE.Vector3();
+    if (this.air > 0.01 || l.air) {
+      // It springs off its back feet and comes down on its front ones: neither goes into the ground.
+      let deep = 0;
+      for (const [x, z] of [
+        [1.4, 2],
+        [-1.4, 2],
+        [1.4, -6],
+        [-1.4, -6],
+      ]) {
+        g.localToWorld(w.set(x, 0.6 * this.air, z));
+        deep = Math.max(deep, floor(w.x, w.z) - w.y);
+      }
+      g.position.y += deep * (l.air ? 1 : this.air);
+      g.updateMatrixWorld(true);
+    }
     const bend = Math.abs(l.speed) > 0.5 ? l.turn / Math.max(5, Math.abs(l.speed)) : l.turn * 0.08;
     const k = 1 - Math.exp(-6 * dt);
     this.bend += (bend - this.bend) * k;
     this.air += ((l.air ? 1 : 0) - this.air) * (1 - Math.exp(-9 * dt));
-    if (events.some((e) => e.type === 'leap' || e.type === 'nip' || e.type === 'mount'))
-      this.jaw = 1;
+    const slow = Math.abs(l.speed) < 5 && !l.air;
+    this.rearing += dt;
+    const calm = this.ride.crabs.every(
+      (c) => Math.hypot(c.pos[0] - l.pos[0], c.pos[1] - l.pos[1]) > 25,
+    );
+    this.still = slow && l.load === null && calm ? this.still + dt : 0;
+    for (const e of events) {
+      if (e.type === 'leap' || e.type === 'nip' || e.type === 'mount') this.jaw = 1;
+      if (e.type === 'leap') this.dipV = -7;
+      if (e.type === 'touch') this.dipV = 9 * e.hard;
+      // Up on its back legs it greets a wave, and the end of one, if it is not running.
+      if ((e.type === 'wave' || e.type === 'clear') && slow) this.rearing = 0;
+    }
+    const idle = idleAt(this.still);
+    // Its body hangs in its legs as on a spring: down to gather, and down again as it lands.
+    const low = l.load === null ? idle.crouch : 0.55 + 0.45 * l.load;
+    this.dipV += ((low - this.dip) * 170 - this.dipV * 17) * dt;
+    this.dip = Math.max(-0.3, Math.min(1.1, this.dip + this.dipV * dt));
+    const rear = l.air ? 0 : Math.sin(Math.min(1, this.rearing / 2.2) * Math.PI) ** 0.8;
+    if (rear > 0.3) this.jaw = 1;
     this.jaw = near(this.jaw, 2.2, dt);
     const pace = Math.min(1, (Math.abs(l.speed) + Math.abs(l.turn) * 1.6) / RUN);
-    const gait: Gait = { phase: l.phase, pace, bend: this.bend, air: this.air, t: this.t };
-    const w = new THREE.Vector3();
-    // How far the sand is over or under the lizard's own flat floor, right there.
+    const gait: Gait = {
+      phase: l.phase,
+      pace,
+      bend: this.bend,
+      air: this.air,
+      t: this.t,
+      crouch: this.dip,
+      rear,
+      dance: idle.dance,
+    };
+    // How far the ground is over or under the lizard's own flat floor, right there.
     const under = (x: number, z: number) => {
       g.localToWorld(w.set(x, 0, z));
-      return Math.max(-0.9, Math.min(0.9, floor(w.x, w.z) - w.y));
+      return Math.max(-2, Math.min(1.4, (floor(w.x, w.z) - w.y) * up.y));
     };
-    this.lizard.update(gait, l.air ? () => -9 : under, Math.min(1, this.jaw * 1.4));
+    this.lizard.update(
+      gait,
+      (x, z) => under(x, z) * (1 - this.air),
+      Math.min(1, this.jaw * 1.4),
+      idle,
+    );
     this.lizard.feet.forEach((f, i) => {
       if (f.down && !this.wasDown[i] && l.speed > 5) {
         g.localToWorld(w.set(...f.at));
@@ -321,7 +388,8 @@ export class RideScene {
         tilt: r.aim.tilt - this.lizardPitch(),
         up: this.aimUp,
         kick,
-        lean: 0.08 + 0.24 * pace + 0.03 * beat * pace,
+        // Forward up a climb, back on the way down.
+        lean: 0.08 + 0.24 * pace + 0.03 * beat * pace - 0.45 * this.lizardPitch(),
         bank: -r.lizard.turn * 0.14 * pace,
       });
     } else {
@@ -425,9 +493,16 @@ export class RideScene {
     const [back, up, right, eye] = r.riding
       ? [10.5 + 2.5 * pace, 5.4, 1.5, 3.4]
       : [7.5, 4.2, 0.6, 2.4];
-    const at = new THREE.Vector3(pos[0] - s * back - c * right, 0, pos[1] - c * back + s * right);
-    at.y = Math.max(foot + up, floor(at.x, at.z) + 2.4);
-    const look = new THREE.Vector3(pos[0] + s * 9, foot + eye, pos[1] + c * 9);
+    const at = new THREE.Vector3();
+    // With a rock close behind it comes nearer first, then looks over it.
+    for (const k of [1, 0.85, 0.7]) {
+      at.set(pos[0] - (s * back + c * right) * k, 0, pos[1] - (c * back - s * right) * k);
+      at.y = Math.max(foot + up, floor(at.x, at.z) + 4);
+      if (at.y < foot + up + 6) break;
+    }
+    // It looks up a climb and down a drop.
+    const rise = Math.max(-5, Math.min(5, floor(pos[0] + s * 9, pos[1] + c * 9) - foot));
+    const look = new THREE.Vector3(pos[0] + s * 9, foot + eye + rise * 0.6, pos[1] + c * 9);
     return { at, look };
   }
 

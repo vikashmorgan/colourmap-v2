@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { desert } from '@/components/space/mars-land';
 import { DUNES, duneLift } from '@/lib/art/lizard-land';
-import { readRocks } from '@/lib/art/lizard-rocks';
+import { CELL, type Gully, readRocks } from '@/lib/art/lizard-rocks';
 import { reachOf } from '@/lib/art/mars-formations';
 import { MARS_GROUND } from '@/lib/art/space';
 
@@ -188,4 +188,47 @@ export class Ground {
     for (const m of [...this.tiles.values(), ...this.spare]) m.geometry.dispose();
     this.mat.dispose();
   }
+}
+
+/** Shallow sand is drawn up to this much lower than it is, so it dives under the rock in a clean
+ * line; deep sand is drawn where it is (m). */
+const DIVE = 1.8;
+const under = (deep: number) => DIVE * Math.exp(-0.5 * (deep / DIVE) ** 2);
+
+/** The sand that lies in the rocks' clefts, where the lizard walks over them. */
+export function gullySand(gullies: Gully[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const index: number[] = [];
+  for (const { x0, z0, n, h, deep } of gullies) {
+    const seen = new Map<number, number>();
+    const corner = (k: number) => {
+      const had = seen.get(k);
+      if (had !== undefined) return had;
+      const id = pos.length / 3;
+      pos.push(x0 + (k % n) * CELL, h[k] - under(deep[k]), z0 + Math.floor(k / n) * CELL);
+      seen.set(k, id);
+      return id;
+    };
+    for (let k = 0; k < n * (n - 1); k++) {
+      if (k % n === n - 1) continue;
+      const four = [k, k + 1, k + n, k + n + 1];
+      if (four.some((q) => h[q] < 0) || !four.some((q) => deep[q] > under(deep[q]))) continue;
+      const [a, b, c, d] = four.map(corner);
+      index.push(a, c, b, b, c, d);
+    }
+  }
+  const count = pos.length / 3;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  // Open to the sky, and a bank of sand all through (see marsRock).
+  const [bake, uv] = [new Float32Array(count * 4), new Float32Array(count * 2)];
+  for (let i = 0; i < count; i++) {
+    bake.set([0.9, 1, 0, 0], i * 4);
+    uv.set([2.5, 0], i * 2);
+  }
+  geo.setAttribute('aBake', new THREE.BufferAttribute(bake, 4));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
 }
