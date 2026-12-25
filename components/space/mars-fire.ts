@@ -9,7 +9,7 @@ import { PULSE } from './copper';
 import { AIR, AIR_GLSL } from './mars-air';
 
 export interface MarsFire {
-  /** Its foot. */
+  /** Its foot. All three are in the drawing's own size, so a scaled fire keeps its shape. */
   at: [number, number, number];
   /** How wide it burns, and how high at a full breath (m). */
   r: number;
@@ -49,26 +49,27 @@ export function fires(spots: MarsFire[]): THREE.Mesh {
         ${BREATH_GLSL}
         void main(){
           vU = uv; vLook = aLook; float seed = aLook.w;
+          float big = length(modelMatrix[0].xyz);
           vFull = marsBreath(uPulse, aAt.w + 0.5 * seed);
           vLife = 1.0;
           vec3 foot = (modelMatrix * vec4(aAt.xyz, 1.0)).xyz;
           vec3 side = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));
           vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-          float tall = aLook.y * mix(0.42, 1.0, vFull);
+          float wideR = aLook.x * big; float highR = aLook.y * big; float tall = highR * mix(0.42, 1.0, vFull);
           vec3 w;
           if (aLook.z < 0.5) {
             // The glow hangs round the whole fire, turned full to the eye.
-            float s = (aLook.x * 2.2 + tall) * 1.7;
+            float s = (wideR * 2.2 + tall) * 1.7;
             w = foot + vec3(0.0, tall * 0.42, 0.0) + (side * position.x + up * position.y) * s;
           } else if (aLook.z < 2.5) {
             float inner = aLook.z - 1.0;
-            float wide = aLook.x * mix(3.0, 1.9, inner) * mix(0.85, 1.1, vFull);
+            float wide = wideR * mix(3.0, 1.9, inner) * mix(0.85, 1.1, vFull);
             w = foot + side * position.x * wide + vec3(0.0, uv.y * tall * mix(1.0, 0.66, inner), 0.0);
           } else {
             float u = fract(uPulse * 0.22 + seed * 7.0); vLife = u;
-            vec2 drift = sin(vec2(seed * 40.0, seed * 71.0) + u * vec2(5.0, 6.3)) * aLook.x * (0.4 + 1.4 * u);
-            w = foot + vec3(drift.x - u * aLook.y * 0.35, aLook.y * (0.25 + 1.5 * u), drift.y);
-            w += (side * position.x + up * position.y) * (0.6 + aLook.y * 0.022);
+            vec2 drift = sin(vec2(seed * 40.0, seed * 71.0) + u * vec2(5.0, 6.3)) * wideR * (0.4 + 1.4 * u);
+            w = foot + vec3(drift.x - u * highR * 0.35, highR * (0.25 + 1.5 * u), drift.y);
+            w += (side * position.x + up * position.y) * (0.6 * big + highR * 0.022);
           }
           vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
         }`,
