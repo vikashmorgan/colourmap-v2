@@ -120,6 +120,14 @@ export default function BladeDuel({
   const guard = useCallback((on: boolean) => {
     if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, guard: on };
   }, []);
+  /** The Guard button a thumb holds. */
+  const heldRef = useRef<Element | null>(null);
+  // A button that leaves the page under the thumb never says it was let go.
+  useEffect(() => {
+    if (!heldRef.current || heldRef.current.isConnected) return;
+    heldRef.current = null;
+    guard(false);
+  });
   const press = (what: Command) => sceneRef.current?.press(what);
 
   useEffect(() => {
@@ -293,14 +301,19 @@ export default function BladeDuel({
     e.preventDefault();
     press(what);
   };
+  const letGo = () => {
+    heldRef.current = null;
+    guard(false);
+  };
   const holdGuard = {
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       e.currentTarget.setPointerCapture?.(e.pointerId);
+      heldRef.current = e.currentTarget;
       guard(true);
     },
-    onPointerUp: () => guard(false),
-    onPointerCancel: () => guard(false),
-    onLostPointerCapture: () => guard(false),
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+    onLostPointerCapture: letGo,
   };
   const full = status.charge >= 1;
   const core = full ? 'rgb(150,78,24)' : 'rgb(48,24,13)';

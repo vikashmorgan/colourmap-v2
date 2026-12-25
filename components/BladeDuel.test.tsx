@@ -122,6 +122,25 @@ describe('the blade fight on screen', () => {
     expect(s.pressed).toEqual([what]);
   });
 
+  it.each([
+    ['the fight ends', { over: 'down' as const }],
+    ['the button goes away', {}],
+  ])('lets the guard down when %s under the thumb', async (_, after) => {
+    const s = await mount();
+    act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1 } })));
+    const which = 'over' in after ? screen.getByRole('navigation', { name: 'Fight' }) : null;
+    const button = which
+      ? [...which.querySelectorAll('button')].find((b) => b.textContent === 'Guard')
+      : screen.getByTestId('prompt');
+    fireEvent.pointerDown(button as Element);
+    expect(s.pad.guard).toBe(true);
+    // Something else on the panel changes: it stays up.
+    act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1 }, life: 0.5 })));
+    expect(s.pad.guard).toBe(true);
+    act(() => s.onStatus(status(after)));
+    expect(s.pad.guard).toBe(false);
+  });
+
   it('holds the guard from the button that comes up', async () => {
     const s = await mount();
     act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1 } })));
