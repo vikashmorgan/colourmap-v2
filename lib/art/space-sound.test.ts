@@ -130,3 +130,15 @@ describe('space sound rules', () => {
     expect(engineTone(BOOST, true, false).gain).toBe(0);
   });
 });
+
+describe('aliens on the hull', () => {
+  it('thump as they land, crunch as they bite, and chime when they are gone', () => {
+    const ear = { pos: [0, 0, 0] as [number, number, number], yaw: 0 };
+    const boarders = (what: 'leap' | 'on' | 'off') =>
+      cueFor({ type: 'boarders', what, count: 1, roll: true }, ear);
+    expect(boarders('leap')).toBeNull();
+    expect(boarders('on')).not.toBeNull();
+    expect(boarders('off')).not.toBeNull();
+    expect(cueFor({ type: 'bite', id: 1, part: 'guns' }, ear)?.gain).toBeLessThan(0.5);
+  });
+});

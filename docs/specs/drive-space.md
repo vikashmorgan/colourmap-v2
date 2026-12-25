@@ -944,7 +944,8 @@ necessarily need to see what's inside … a bit geometric, triangles shape … t
 ## Mars: the mounds (built 2026-12-25)
 
 Six termite mounds built by aliens stand at (1350, 3500), 210 m round, on level sand: `moundField()` in
-`components/mound/field.ts`. What happens in them is `drive-mounds.md`.
+`components/mound/field.ts`. What happens in them is `drive-mounds.md`, and so are the aliens that
+leap onto your ship in flight.
 
 ## Mars: the desert town (built 2026-12-24)
 

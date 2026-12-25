@@ -10,6 +10,7 @@ const { made, FakeScene } = vi.hoisted(() => {
       phase: 'fight',
       charge: 0,
       inWave: 0,
+      boarders: 0,
       mods: { lasers: 'rapid', rays: 'echo', stasis: 'freeze' },
     };
     onStatus: (s: unknown) => void = () => {};
@@ -312,6 +313,18 @@ describe('Space', () => {
     act(() => vi.advanceTimersByTime(2000));
     expect(screen.queryByTestId('space-note')).toBeNull();
     vi.useRealTimers();
+  });
+
+  it('lights the button that throws aliens off your hull', () => {
+    fly();
+    const s = made[0];
+    const lit = (name: string) => screen.getByRole('button', { name }).style.boxShadow !== '';
+    expect(lit('Roll')).toBe(false);
+    act(() => s.onStatus(status({ boarders: 2 })));
+    expect([lit('Roll'), lit('Boost')]).toEqual([true, false]);
+    const parts = { engine: true, wings: false, guns: true };
+    act(() => s.onStatus(status({ boarders: 2, parts })));
+    expect([lit('Roll'), lit('Boost')]).toEqual([false, true]);
   });
 
   it('rolls from the Roll button, R or a double tap, the way you steer', () => {

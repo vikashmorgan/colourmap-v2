@@ -269,6 +269,11 @@ export type BattleEvent =
   | { type: 'shield'; pos: Vec3; broke: boolean }
   /** A pirate's electric bolt jammed your guns. */
   | { type: 'jammed' }
+  /** Aliens of the mounds leaping at you, on your hull, or all off it (lib/art/boarders.ts);
+   * `roll`: whether you still can. */
+  | { type: 'boarders'; what: 'leap' | 'on' | 'off'; count: number; roll: boolean }
+  /** One of them bit into a part of your ship. */
+  | { type: 'bite'; id: number; part: PartId }
   /** Your squadron took off (how many). */
   | { type: 'wing'; count: number }
   /** An explosion in the war round you: a flak burst, or a far one (lib/art/space-voice.ts). */
@@ -2204,6 +2209,11 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'charged') return 'Shockwave ready: get in close';
   if (e.type === 'jammed') return 'Guns jammed!';
   if (e.type === 'wing') return 'Squadron launched';
+  if (e.type === 'boarders') {
+    if (e.what === 'off') return 'Hull clear';
+    if (e.what === 'leap') return 'Spiders leaping at you';
+    return e.roll ? 'On your hull: roll them off' : 'On your hull: boost and turn hard';
+  }
   if (e.type === 'evade') return EVADE_NOTES[e.move];
   if (e.type === 'part')
     return e.part === 'engine'

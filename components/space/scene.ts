@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
+import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import { DIVE_SWAP, DIVE_TIME, fallAt } from '@/lib/art/deep-dive';
 import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT } from '@/lib/art/jungle-land';
@@ -107,6 +108,7 @@ import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/spac
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { worldTime } from '@/lib/art/super-clock';
+import { type BoardersView, boardersView } from './boarders';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { crystalMeteors } from './crystal-land';
 import { type DiveView, deepDive } from './deep-dive';
@@ -209,6 +211,8 @@ export interface SpaceStatus {
   /** Your Shockwave's charge (1: ready), and the pirates in its reach. */
   charge: number;
   inWave: number;
+  /** Aliens on your hull. */
+  boarders: number;
   /** Your speed, 0 at half cruise to 1 at top boost (the cockpit's dial). */
   speed: number;
   /** The Mars Rally, while you race (lib/art/space-rally.ts), or null. */
@@ -407,6 +411,9 @@ export class SpaceScene {
   tunnelAt = -1;
   private fallen = 0;
   private wake = 0;
+  /** The aliens that land on your ship, and their picture. */
+  boarding: Boarding = newBoarding();
+  private boardersPic: BoardersView;
   /** The alien swarm (space only) and its picture. */
   swarm: Swarm = newSwarm();
   private swarmPic: SwarmView = swarmView();
@@ -552,6 +559,8 @@ export class SpaceScene {
     this.scene.add(this.blasts.group);
 
     this.debris = new Debris(this.env);
+    this.boardersPic = boardersView(this.env);
+    this.scene.add(this.boardersPic.group);
     this.scene.add(this.trails.group, this.smoke.group, this.debris.mesh, this.streaks.mesh);
     this.scene.add(this.beams.group);
     // The station's repair field: a slow warm glow you can find from afar.
@@ -1048,6 +1057,7 @@ export class SpaceScene {
     this.mission = newMission(this.battle);
     this.nova = newNova();
     this.swarm = newSwarm();
+    this.boarding = newBoarding();
     this.voice = newVoice();
     this.war = newWar(this.battle);
   }
@@ -1195,6 +1205,7 @@ export class SpaceScene {
         stepSwarm(this.battle, this.swarm, dt);
         stepWar(this.battle, this.war, dt);
       }
+      stepBoarding(this.battle, this.boarding, this.pad, dt);
       stepVoice(this.battle, this.voice, dt);
       const you = playerOf(this.battle);
       if (this.place === 'mars' && you.alive && this.rallyRest <= 0 && entersRally(before, you.pos))
@@ -1250,6 +1261,11 @@ export class SpaceScene {
       if (e.type === 'arc') this.arcs.add(e.from, this.onCraft(e.id, e.to));
       // The Shock ray holds on: from your nose to the pirate it struck, as you both move.
       if (e.type === 'ray') this.rays.add(e.hit ? this.nose : e.from, this.onCraft(e.id, e.to));
+      if (e.type === 'bite') {
+        const at = this.boardersPic.where(e.id);
+        if (at) this.boom(at.toArray(), 2.2, 0.22);
+      }
+      if (e.type === 'boarders' && e.what === 'on') this.shake = Math.max(this.shake, 0.4);
       if (e.type === 'shield') this.shieldShell.hit(e.broke);
       if (e.type === 'blast') this.boom(e.pos, e.size, e.far ? 2.6 : 1.1);
       if (e.type === 'bump' || (e.type === 'hit' && e.side === 'raider' && this.hitsYou(e.pos)))
@@ -1288,6 +1304,7 @@ export class SpaceScene {
         e.type === 'jammed' ||
         e.type === 'charged' ||
         e.type === 'wing' ||
+        e.type === 'boarders' ||
         e.type === 'sonic' ||
         e.type === 'rally'
       )
@@ -1546,6 +1563,8 @@ export class SpaceScene {
     // Racing, the sand you throw up says how fast you go; streaks would only be noise.
     this.dust.lines.visible = !this.rally;
     const youView = this.views.get(youCam.id);
+    const hosting = !this.rally && !this.showing && this.tunnelAt < 0;
+    this.boardersPic.update(hosting ? this.boarding : null, youView?.group ?? null, this.t, dt);
     if (youView) this.sonic.update(dt, youView.group.position, youView.group.quaternion);
     if (youView)
       this.shieldShell.update(dt, youView.group, youCam.alive ? b.shield / SHIELD_MAX : 0, this.t);
@@ -1775,6 +1794,7 @@ export class SpaceScene {
       wingCool: Math.ceil(b.wingCool),
       charge: b.charge / WAVE_KILLS,
       inWave: inWave(b).length,
+      boarders: onHull(this.boarding).length,
       speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
       race: this.rally && rallyStatus(this.rally),
       falling: this.tunnelAt >= 0,
@@ -1813,6 +1833,7 @@ export class SpaceScene {
     cancelAnimationFrame(this.raf);
     this.sound.dispose();
     for (const v of this.views.values()) v.dispose();
+    this.boardersPic.dispose();
     this.rocks.dispose();
     const drop = (o: THREE.Object3D) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {

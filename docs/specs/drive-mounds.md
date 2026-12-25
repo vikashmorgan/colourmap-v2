@@ -61,9 +61,27 @@ whoever you face.
 The six mounds stand at their real spot (x 1350, z 3500, 210 m round), clear of the towns, just east of
 the northern dunes. The sand lies level there and no boulders lie among them.
 
+## On your ship
+
+Asked 2026-12-25: "That can land on my ship and try to break it / When I fly". Rules:
+`lib/art/boarders.ts`. Drawing: `components/space/boarders.ts`. In every ship fight (space, Mars, the
+jungle side), never in the Mars Rally.
+
+- **They leap.** Half a minute into a fight two of them fling themselves at you, off a rock or up from
+  the sand if there is any near, else out of the dark. Later lots are three, then four, and every third
+  lot has a warden. After the last one is off you get 32 to 48 seconds of peace; within 700 m of their
+  mounds, four.
+- **They gnaw.** Each crawls over the real hull of your ship to a part (engine, wings or guns), and
+  bites it about once a second. In some nine seconds the part breaks, as it does from pirate fire: slower, no
+  roll, or slow guns. Then it moves on to the next. Each bite also costs a little hull.
+- **You throw them off.** A roll throws off a mason; a warden holds on through one and lets go at the
+  second. A roll begun before they land makes them miss. With your wings broken, hard turns on boost
+  shake them loose. A Shockwave takes them all. Docking, or the travel drive, does too.
+- A short note says what is happening ("Spiders leaping at you", "On your hull: roll them off", "Hull
+  clear"), and the button that helps (Roll, or Boost with broken wings) lights up.
+
 ## Not yet
 
-- The same aliens landing on your ship in flight.
 - Landing at the mounds from the ship. For now the way in is the Fights page and the Grid.
 - Speed on a real phone and the sounds have not been judged by ear or hand. The hunt uses the blade
   fight's recordings; it has none of its own.

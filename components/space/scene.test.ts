@@ -919,3 +919,18 @@ describe('the Mars Rally in the scene', () => {
     expect(scene.rally?.phase).toBe('grid');
   });
 });
+
+describe('aliens on your ship', () => {
+  it('land, are told to the panel, and are gone in a new fight', () => {
+    const { scene, statuses } = make();
+    const seen: BattleEvent[] = [];
+    scene.onEvent = (e) => seen.push(e);
+    scene.boarding.next = 0;
+    for (let i = 0; i < 180; i++) scene.frame(1 / 60);
+    expect(statuses.at(-1)?.boarders).toBe(2);
+    expect(seen.some((e) => e.type === 'boarders' && e.what === 'on')).toBe(true);
+    scene.reset();
+    expect(scene.boarding.list).toHaveLength(0);
+    scene.dispose();
+  });
+});
