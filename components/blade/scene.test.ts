@@ -129,6 +129,45 @@ describe('the blade fight, drawn', () => {
     scene.dispose();
   });
 
+  it('goes behind you and low when blades lock, the view ahead, and comes back', () => {
+    const { scene, run, events } = make(4);
+    run(2);
+    const d = scene.duel;
+    const f = d.foes[0];
+    const wide = scene.camera.fov;
+    const light = scene.renderer.toneMappingExposure;
+    expect(d.vistas.length).toBeGreaterThan(0);
+    d.you.pos = [0, 1];
+    f.pos = [0, -1.4];
+    f.act = 'guard';
+    f.hold = 9;
+    f.t = 0;
+    d.lockWait = 0;
+    for (let i = 0; i < 6 && !d.lock; i++) {
+      scene.press('strike');
+      run(0.4);
+    }
+    expect(d.lock).not.toBeNull();
+    for (let i = 0; i < 9; i++) {
+      scene.press('strike');
+      run(0.1);
+    }
+    const eye = scene.camera.position;
+    expect(eye.y).toBeLessThan(2);
+    // You are between the camera and Eclipse, and both are in sight.
+    const to = (p: readonly number[]) => Math.hypot(p[0] - eye.x, p[1] - eye.z);
+    expect(to(d.you.pos)).toBeLessThan(to(f.pos));
+    for (const p of [d.you.pos, f.pos]) {
+      const on = v(p[0], 1.6, p[1]).project(scene.camera);
+      expect(Math.max(Math.abs(on.x), Math.abs(on.y))).toBeLessThan(0.9);
+    }
+    expect(scene.camera.fov).toBeLessThan(wide);
+    expect(scene.renderer.toneMappingExposure).toBeLessThan(light);
+    run(4);
+    expect(events.some((e) => e.type === 'unlock')).toBe(true);
+    expect(scene.renderer.toneMappingExposure).toBeCloseTo(light, 1);
+  });
+
   it('says where the button belongs, and nothing without one', () => {
     const { scene, run } = make(2);
     const at = vi.fn();

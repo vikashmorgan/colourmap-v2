@@ -13,14 +13,29 @@ import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
+import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue } from '@/lib/art/lizard-sound';
 import { GUNS } from '@/lib/art/space-crabs';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
-const START: RideStatus = { riding: true, action: null, gun: 'ray', crabs: 0, say: null };
+const START: RideStatus = {
+  riding: true,
+  action: null,
+  gun: 'ray',
+  up: false,
+  glide: false,
+  ready: true,
+  life: 100,
+  wave: 0,
+  beaten: 0,
+  over: false,
+  crabs: 0,
+  say: null,
+};
 
-export default function LizardRide() {
+/** `game`: Lizard Rider (docs/specs/drive-lizard.md), against crabs and termites, with a life bar. */
+export default function LizardRide({ game = false }: { game?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<RideScene | null>(null);
   const [status, setStatus] = useState<RideStatus>(START);
@@ -49,20 +64,23 @@ export default function LizardRide() {
       if (!e.repeat) {
         if (k === 'g') s.swapGun();
         if (k === 'e' || k === 'enter') s.act();
-        if (k === 'j' || k === 'shift') s.gather();
+        if (k === 'r') s.standUp();
+        if (k === 'j') s.gather();
+        if (k === 'k') s.kickflip();
+        if (k === 'shift') s.boost();
       }
       keys.add(k);
       steer();
     };
     const up = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (k === 'j' || k === 'shift') sceneRef.current?.leap();
+      if (k === 'j') sceneRef.current?.leap();
       keys.delete(k);
       steer();
     };
     // Leaving the window lets go of everything held.
     const still = () => {
-      if (keys.has('j') || keys.has('shift')) sceneRef.current?.leap();
+      if (keys.has('j')) sceneRef.current?.leap();
       keys.clear();
       steer();
     };
@@ -71,7 +89,7 @@ export default function LizardRide() {
     import('@/components/ride/scene')
       .then(({ RideScene }) => {
         if (gone) return;
-        const scene = new RideScene(canvas, { who: loadMainCharacter() });
+        const scene = new RideScene(canvas, { game, who: loadMainCharacter() });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -106,7 +124,7 @@ export default function LizardRide() {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, []);
+  }, [game]);
 
   // What is said fades once there was time to read it.
   useEffect(() => {
@@ -114,6 +132,11 @@ export default function LizardRide() {
     const id = setTimeout(() => setSay(''), sayTime(say));
     return () => clearTimeout(id);
   }, [say]);
+
+  const [touch, setTouch] = useState(true);
+  useEffect(() => {
+    setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  }, []);
 
   // The thumb stick: put a thumb down anywhere low on the left and roll it.
   const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -208,16 +231,46 @@ export default function LizardRide() {
       >
         <div style={{ display: 'grid', gap: 4 }}>
           <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.7)` }}>
-            MARS DUNES
+            {game ? 'LIZARD RIDER' : 'MARS DUNES'}
           </span>
+          {game && (
+            <div
+              style={{
+                width: 'min(44vw, 240px)',
+                height: 12,
+                padding: 2,
+                borderRadius: 999,
+                border: `1px solid ${ink}0.45)`,
+                background: 'rgba(28,20,14,0.6)',
+              }}
+            >
+              <div
+                style={{
+                  width: `${status.life}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: status.life > 30 ? '#f2ac3a' : '#e2562a',
+                  transition: 'width 240ms ease-out',
+                }}
+              />
+              <meter className="sr-only" aria-label="Lizard's life" max={100} value={status.life} />
+            </div>
+          )}
           {status.crabs > 0 && (
             <span data-testid="crabs-left" style={{ fontSize: 16, color: '#F5ECDC' }}>
-              {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
+              {game
+                ? `Wave ${status.wave}: ${status.crabs} left`
+                : status.crabs === 1
+                  ? '1 crab left'
+                  : `${status.crabs} crabs left`}
             </span>
           )}
         </div>
-        <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
-          Space
+        <Link
+          href={game ? FIGHTS_HREF : '/geometry-field/space'}
+          style={{ ...pill, textDecoration: 'none' }}
+        >
+          {game ? 'Leave' : 'Space'}
         </Link>
       </header>
       {say && (
@@ -248,35 +301,61 @@ export default function LizardRide() {
         onPointerCancel={stickUp}
         style={{ position: 'absolute', left: 0, top: '40%', bottom: 0, width: '50%' }}
       />
-      <div
-        aria-hidden
-        data-testid={stick ? 'stick' : 'stick-hint'}
-        style={{
-          position: 'absolute',
-          ...(stick
-            ? { left: stick.x - STICK_REACH, top: stick.y - STICK_REACH }
-            : { left: 32, bottom: 'calc(48px + env(safe-area-inset-bottom))' }),
-          width: STICK_REACH * 2,
-          height: STICK_REACH * 2,
-          borderRadius: '50%',
-          border: `1px solid ${ink}0.3)`,
-          pointerEvents: 'none',
-        }}
-      >
+      {(touch || stick) && (
         <div
+          aria-hidden
+          data-testid={stick ? 'stick' : 'stick-hint'}
           style={{
             position: 'absolute',
-            left: STICK_REACH - 20 + (stick?.dx ?? 0),
-            top: STICK_REACH - 20 + (stick?.dy ?? 0),
-            width: 40,
-            height: 40,
+            ...(stick
+              ? { left: stick.x - STICK_REACH, top: stick.y - STICK_REACH }
+              : { left: 32, bottom: 'calc(48px + env(safe-area-inset-bottom))' }),
+            width: STICK_REACH * 2,
+            height: STICK_REACH * 2,
             borderRadius: '50%',
-            background: `${ink}0.25)`,
+            border: `1px solid ${ink}0.3)`,
+            pointerEvents: 'none',
           }}
-        />
-      </div>
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: STICK_REACH - 20 + (stick?.dx ?? 0),
+              top: STICK_REACH - 20 + (stick?.dy ?? 0),
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              background: `${ink}0.25)`,
+            }}
+          />
+        </div>
+      )}
+      {!touch && (
+        <p
+          data-testid="keys"
+          style={{
+            position: 'absolute',
+            left: 16,
+            bottom: 16,
+            maxWidth: 'min(48vw, 480px)',
+            margin: 0,
+            fontSize: 14,
+            lineHeight: 1.5,
+            color: '#F5ECDC',
+            textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+            pointerEvents: 'none',
+          }}
+        >
+          WASD or arrows ride · Space fire · Shift superboost · J leap (hold: higher) · K kickflip ·
+          R stand up · G gun · E get off
+        </p>
+      )}
       <nav
         aria-label="Controls"
+        // A clicked button would keep the focus, and Space, which fires, would press it again.
+        onClickCapture={() => {
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        }}
         style={{
           position: 'absolute',
           right: 16,
@@ -288,25 +367,65 @@ export default function LizardRide() {
           pointerEvents: 'none',
         }}
       >
-        {status.action && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {status.action && (
+            <button
+              type="button"
+              data-testid="action"
+              onClick={() => sceneRef.current?.act()}
+              style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
+            >
+              {status.action === 'on' ? 'Climb on' : 'Get off'}
+            </button>
+          )}
           <button
             type="button"
-            data-testid="action"
-            onClick={() => sceneRef.current?.act()}
-            style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
+            data-testid="gun"
+            aria-label={`Change gun, now ${GUNS[status.gun].name}`}
+            onClick={() => sceneRef.current?.swapGun()}
+            style={pill}
           >
-            {status.action === 'on' ? 'Climb on' : 'Get off'}
+            {GUNS[status.gun].name}
           </button>
+          {status.riding && (
+            <button
+              type="button"
+              data-testid="stand"
+              onClick={() => sceneRef.current?.standUp()}
+              style={pill}
+            >
+              {status.up ? 'All fours' : 'Stand up'}
+            </button>
+          )}
+        </div>
+        {status.riding && (
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button
+              type="button"
+              data-testid="boost"
+              disabled={!status.ready}
+              onClick={() => sceneRef.current?.boost()}
+              style={{
+                ...pill,
+                padding: '12px 20px',
+                fontSize: 16,
+                ...(status.glide
+                  ? { background: '#f2ac3a', color: '#5C3018' }
+                  : !status.ready && { opacity: 0.5 }),
+              }}
+            >
+              Superboost
+            </button>
+            <button
+              type="button"
+              data-testid="flip"
+              onClick={() => sceneRef.current?.kickflip()}
+              style={{ ...pill, padding: '12px 20px', fontSize: 16 }}
+            >
+              Kickflip
+            </button>
+          </div>
         )}
-        <button
-          type="button"
-          data-testid="gun"
-          aria-label={`Change gun, now ${GUNS[status.gun].name}`}
-          onClick={() => sceneRef.current?.swapGun()}
-          style={pill}
-        >
-          {GUNS[status.gun].name}
-        </button>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
           {status.riding && (
             <button
@@ -344,6 +463,47 @@ export default function LizardRide() {
           </button>
         </div>
       </nav>
+      {status.over && (
+        <div
+          role="dialog"
+          aria-label="The lizard is down"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeContent: 'center',
+            justifyItems: 'center',
+            gap: 16,
+            padding: 24,
+            textAlign: 'center',
+            background: 'rgba(28,16,10,0.62)',
+          }}
+        >
+          <span style={{ fontSize: 32, lineHeight: 1.2, color: '#F5ECDC' }}>
+            The lizard is down
+          </span>
+          <span data-testid="tally" style={{ fontSize: 16, lineHeight: 1.5 }}>
+            {`Wave ${status.wave}, ${status.beaten} beaten`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSay('');
+              sceneRef.current?.again();
+            }}
+            style={{
+              ...pill,
+              padding: '16px 32px',
+              fontSize: 20,
+              color: '#F5ECDC',
+              border: '1px solid rgba(242,172,58,0.9)',
+              background: 'rgba(120,48,20,0.75)',
+            }}
+          >
+            Ride again
+          </button>
+        </div>
+      )}
     </div>
   );
 }

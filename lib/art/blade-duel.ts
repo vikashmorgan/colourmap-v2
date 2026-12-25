@@ -128,7 +128,20 @@ export const CALLED = { damage: 26, knock: 9, float: 1.7, height: 1.5, held: 1.9
 export const RIVAL_CALL = { wait: 9, share: 0.5, held: 0.9 };
 /** Two blades landing within this of each other lock (s). */
 export const LOCK_NEAR = 0.15;
-export const LOCK = { tap: 0.17, most: 3, wait: 5, gap: 1.75 };
+/**
+ * A lock: what a tap is worth, how long it holds at most, how long until the next, how far apart the
+ * two stand, the moment at its start when neither gives way (s), how fast the two of them wheel round
+ * together to face the view (rad/s), and how slowly the world runs as the blades meet.
+ */
+export const LOCK = {
+  tap: 0.13,
+  most: 3.2,
+  wait: 7,
+  gap: 1.75,
+  hold: 0.35,
+  wheel: 2.6,
+  slow: { secs: 0.9, to: 0.32 },
+};
 /** Crabs' snap, as the crab models draw it. */
 export const SNAP = { time: 0.8, at: 0.48, reach: 2.5, damage: 9 };
 const TAU = Math.PI * 2;
@@ -159,6 +172,8 @@ export interface Fighter {
   stopped: boolean;
   /** Guarding: the blow it is meeting, so the blade goes where that one comes from. */
   against: MoveId | null;
+  /** Blades locked: how far it is winning (1) or giving way (-1). */
+  press: number;
   /** Where in the ground chain the next cut is, and how long the chain stays warm. */
   chain: number;
   /** How many chains it has begun: they take turns. */
@@ -301,9 +316,12 @@ export interface Duel {
   power: Power;
   /** The place at work: where, for how long, whom it has caught. */
   called: { at: Vec2; from: Vec2; mine: boolean; age: number; hit: number[] } | null;
-  /** Blades locked: with whom, how it is going (-1 lost, 1 won), for how long. */
-  lock: { foe: number; push: number; t: number } | null;
+  /** Blades locked: with whom, how it is going (-1 lost, 1 won), for how long, and which way you
+   * come to face (radians; null: as you stood). */
+  lock: { foe: number; push: number; t: number; yaw: number; face: number | null } | null;
   lockWait: number;
+  /** The ways worth looking here (radians): a lock wheels round until you face the nearest one. */
+  vistas: number[];
   quest: Quest | null;
   buds: Bud[];
   /** How many have hatched in this stage. */
@@ -361,6 +379,7 @@ export function fighter(id: number, kind: Kind, pos: Vec2, yaw: number): Fighter
     met: false,
     stopped: false,
     against: null,
+    press: 0,
     chain: 0,
     round: 0,
     warm: 0,
@@ -408,6 +427,7 @@ export function newDuel(
     called: null,
     lock: null,
     lockWait: 0,
+    vistas: [],
     quest,
     buds: [],
     hatched: 0,
@@ -425,8 +445,8 @@ export function newDuel(
 
 /** Back on your feet, at the stage you fell in. */
 export function retry(d: Duel) {
-  const { rand, stage, power, quest } = d;
-  Object.assign(d, newDuel(d.over === 'won' ? 0 : stage, rand, power, quest));
+  const { rand, stage, power, quest, vistas } = d;
+  Object.assign(d, newDuel(d.over === 'won' ? 0 : stage, rand, power, quest), { vistas });
 }
 
 /** Who comes in this fight, in order. */
@@ -598,6 +618,12 @@ export function guarded(d: Duel, f: Fighter, a: Fighter, move: MoveId): boolean 
   const parry = f.id === 0 && f.t < PARRY;
   a.stopped = true;
   f.against = isBeast(a) ? null : move;
+  // The third cut of your chain meets its guard, or its blow a guard you hold: neither gives way.
+  const deep = f.id === 0 ? !parry && a.chain > 1 : a.chain === 3;
+  if (deep && d.lockWait <= 0 && !d.lock && !isBeast(a) && !isBeast(f) && !fromAir(move)) {
+    startLock(d, f.id === 0 ? a : f);
+    return true;
+  }
   d.events.push({ type: 'clash', a: a.id, b: f.id, move, pos: mid, y: 1.6, parry });
   d.stop = Math.max(d.stop, parry ? 0.12 : 0.06);
   if (parry) {
@@ -700,7 +726,10 @@ function canLock(d: Duel, a: Fighter, b: Fighter): boolean {
 
 function startLock(d: Duel, foe: Fighter) {
   const { you } = d;
-  d.lock = { foe: foe.id, push: 0, t: 0 };
+  const yaw = yawOf(toward(you, foe));
+  const off = (v: number) => Math.abs(wrap(v - yaw));
+  const face = d.vistas.length ? d.vistas.reduce((a, b) => (off(b) < off(a) ? b : a)) : null;
+  d.lock = { foe: foe.id, push: 0, t: 0, yaw, face };
   set(you, 'lock');
   set(foe, 'lock');
   you.shove = [0, 0];
@@ -708,7 +737,10 @@ function startLock(d: Duel, foe: Fighter) {
   you.struck = true;
   foe.struck = true;
   foe.string = 0;
-  d.stop = 0.1;
+  you.press = 0;
+  foe.press = 0;
+  d.stop = 0.12;
+  slowDown(d, LOCK.slow.secs, LOCK.slow.to);
   d.events.push({ type: 'lock', a: 0, b: foe.id });
 }
 
@@ -729,9 +761,14 @@ function stepLock(d: Duel, dt: number) {
     return;
   }
   l.t += dt;
-  l.push -= dt * (foe.kind === 'rival' ? 0.42 + foe.phase * 0.08 : 0.34);
+  if (l.t > LOCK.hold) l.push -= dt * (foe.kind === 'rival' ? 0.42 + foe.phase * 0.08 : 0.34);
   const { you } = d;
-  const dir = toward(you, foe);
+  you.press = clamp(l.push, -1, 1);
+  foe.press = -you.press;
+  const left = l.face === null ? 0 : wrap(l.face - l.yaw);
+  l.yaw += clamp(left * 4.5 * dt, -LOCK.wheel * dt, LOCK.wheel * dt);
+  const { yaw } = l;
+  const dir: Vec2 = [Math.sin(yaw), Math.cos(yaw)];
   you.yaw = yawOf(dir);
   foe.yaw = yawOf([-dir[0], -dir[1]]);
   // The one giving way is walked back.

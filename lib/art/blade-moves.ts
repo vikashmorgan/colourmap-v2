@@ -382,14 +382,52 @@ export const OPEN = pose({
 });
 /** Two blades locked, everything behind it. */
 export const LOCKED = pose({
-  hilt: [0.06, 0.3, 0.44],
-  blade: [-0.42, 0.8, 0.3],
-  twist: 0.05,
-  lean: 0.34,
-  drop: 0.24,
-  left: [-0.16, 0.38],
-  right: [0.18, -0.5],
+  hilt: [0.1, 0.42, 0.44],
+  blade: [0.46, 0.84, 0.16],
+  twist: 0.06,
+  lean: 0.36,
+  side: 0.05,
+  drop: 0.26,
+  left: [-0.18, 0.4],
+  right: [0.2, -0.58],
 });
+/** Winning it: up over the other one, all the weight behind the hands. */
+export const PRESSING = pose({
+  hilt: [0.08, 0.5, 0.52],
+  blade: [0.4, 0.78, 0.42],
+  twist: 0.16,
+  lean: 0.56,
+  side: 0.02,
+  drop: 0.2,
+  left: [-0.18, 0.52],
+  right: [0.2, -0.66],
+});
+/** Losing it: bent back and down, the blade pushed in toward the face. */
+export const YIELDING = pose({
+  hilt: [0.12, 0.36, 0.3],
+  blade: [0.5, 0.84, -0.12],
+  twist: -0.12,
+  lean: -0.14,
+  side: 0.12,
+  drop: 0.52,
+  left: [-0.24, 0.3],
+  right: [0.26, -0.52],
+});
+
+/** Two blades locked, won by `press` (-1..1): both strain, in surges and with a tremble. */
+export function lockPose(press: number, t: number): Pose {
+  const k = Math.max(-1, Math.min(1, press));
+  const p = mix(LOCKED, k > 0 ? PRESSING : YIELDING, Math.abs(k));
+  const heave = Math.sin(t * 7.3) * 0.5 + Math.sin(t * 11.9 + 1) * 0.5;
+  const shake = Math.sin(t * 71) * 0.6 + Math.sin(t * 97 + 2) * 0.4;
+  return {
+    ...p,
+    hilt: [p.hilt[0] + shake * 0.006, p.hilt[1] + shake * 0.004, p.hilt[2] + heave * 0.025],
+    lean: p.lean + heave * 0.035 + shake * 0.004,
+    twist: p.twist + heave * 0.05,
+    drop: p.drop + heave * 0.02,
+  };
+}
 
 export interface Key extends Partial<Pose> {
   /** When, as seconds before (-) or after (+) the blow lands; 'start' and 'end' are the ends. */

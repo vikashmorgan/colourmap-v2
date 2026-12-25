@@ -27,7 +27,7 @@ import {
   guardPose,
   LAND,
   LAUNCH,
-  LOCKED,
+  lockPose,
   MOVES,
   type MoveId,
   metPose,
@@ -519,7 +519,7 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
     case 'down':
       return ['open', () => OPEN];
     case 'lock':
-      return ['lock', () => LOCKED];
+      return ['lock', (a) => lockPose(f.press, f.t + a)];
     case 'air':
       if (f.turns === 0) return f.t < 0.16 ? ['launch', () => LAUNCH] : ['rise', () => RISE];
       if (Math.abs(f.spinTo - f.spin) < 1.1) return ['spread', () => SPREAD];
@@ -876,7 +876,7 @@ export class DuelBody {
       face,
       size: k,
       stand: [spot(p.left), spot(p.right)],
-      free: f.act === 'free' || f.act === 'guard' || f.act === 'reel',
+      free: f.act === 'free' || f.act === 'guard' || f.act === 'reel' || f.act === 'lock',
     };
     const lost = Math.hypot(this.gait.feet[0].at[0] - f.pos[0], this.gait.feet[0].at[1] - f.pos[1]);
     if (!this.placed || this.aloft > 0.5 || lost > 4) this.gait.set(going);
