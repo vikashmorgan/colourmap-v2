@@ -15,6 +15,7 @@ import { PULSE } from './copper';
 import { marsCrystals } from './crystal-land';
 import { deepMine } from './deep-mine';
 import { desertTown, farTown } from './desert-town';
+import { dustWalkers } from './dust-walkers';
 import { fallenRing } from './fallen-ring';
 import { formations } from './formations';
 import { harvestTerraces } from './harvest-terraces';
@@ -190,7 +191,8 @@ export function marsWorld(): MarsWorldView {
   const devils = dustDevils();
   group.add(marsSkyDome(), desert(), mesas(), boulders(), farTown(), devils);
   const wall = stormWall();
-  group.add(wall, spindrift());
+  const walkers = dustWalkers();
+  group.add(wall, spindrift(), walkers);
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
   group.add(ring);
@@ -278,6 +280,7 @@ export function marsWorld(): MarsWorldView {
       PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);
       (wall.userData.tick as (t: number) => void)(t);
+      (walkers.userData.tick as (t: number) => void)(t);
       city.update(t);
       rail.update(t, camera);
       for (const d of deep) d.update(t);
