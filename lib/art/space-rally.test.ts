@@ -4,9 +4,11 @@ import {
   crosses,
   ENTER_LOW,
   entersRally,
+  GATE_WIDE,
   GRID_TIME,
   LAPS,
   LOST,
+  MISSED,
   newRally,
   RACERS,
   type Rally,
@@ -18,7 +20,7 @@ import {
   stepRally,
   yourRacer,
 } from './space-rally';
-import { courseAt, GATES, LAKE, nearCourse, rallyFloor } from './space-rally-land';
+import { courseAt, GATES, HOT, HOT_OFF, LAKE, nearCourse, rallyFloor } from './space-rally-land';
 
 const DT = 1 / 30;
 
@@ -269,6 +271,94 @@ describe('held against a pipe', () => {
     }
     expect(said(seen, 'lost').filter((e) => 'text' in e && e.text?.startsWith('Back'))).toEqual([]);
   });
+});
+
+describe('a gate taken wide', () => {
+  /** You, this far along from gate 3 and this far off the middle, with that gate next. */
+  const by = (along: number, off: number) => {
+    const r = started();
+    const y = yourRacer(r);
+    // Close to the gate its own line is the measure, further off the bend of the track is.
+    const c = Math.abs(along) < 5 ? { ...GATES[3] } : courseAt(GATES[3].s + along);
+    const on = Math.abs(along) < 5 ? along : 0;
+    const x = c.x + Math.cos(c.yaw) * off + Math.sin(c.yaw) * on;
+    const z = c.z - Math.sin(c.yaw) * off + Math.cos(c.yaw) * on;
+    y.pos = [x, MARS_GROUND + rallyFloor(x, z) + 2, z];
+    y.yaw = c.yaw;
+    y.heading = c.yaw;
+    y.speed = 100;
+    y.next = 3;
+    y.passed = 3;
+    y.tank = 0.2;
+    return r;
+  };
+  const pass = (off: number) => {
+    const r = by(-1.5, off);
+    stepRally(r, IDLE_PAD, DT);
+    return { y: yourRacer(r), seen: [...r.events] };
+  };
+
+  it('still counts, but only the way between its feet fills your flame', () => {
+    const clean = pass(0);
+    const wide = pass(-(GATES[3].half + 40));
+    expect(GATE_WIDE).toBeGreaterThan(GATES[3].half + 40);
+    expect(clean.y.next).toBe(4);
+    expect(wide.y.next).toBe(4);
+    expect(said(clean.seen, 'gate')).toHaveLength(1);
+    expect(said(wide.seen, 'gate')).toHaveLength(0);
+    expect(clean.y.tank).toBeGreaterThan(wide.y.tank + 0.05);
+  });
+
+  it('puts you back before a gate you went on without', () => {
+    const r = by(MISSED + 20, 0);
+    stepRally(r, IDLE_PAD, DT);
+    expect(said(r.events, 'lost')).toEqual([
+      { type: 'rally', what: 'lost', text: 'You missed a gate' },
+    ]);
+    const y = yourRacer(r);
+    expect(nearCourse(y.pos[0], y.pos[2]).s).toBeLessThan(GATES[3].s);
+    expect(y.next).toBe(3);
+  });
+
+  it('lets you be a little past it, or before it', () => {
+    for (const along of [MISSED - 40, -200]) {
+      const r = by(along, 0);
+      stepRally(r, IDLE_PAD, DT);
+      expect(said(r.events, 'lost')).toEqual([]);
+    }
+  });
+});
+
+it('fills your flame while you skim the magma, and explains it once', () => {
+  const r = started();
+  const y = yourRacer(r);
+  const h = HOT[0];
+  const skim = () => {
+    // Short of the well in its middle.
+    const c = courseAt(h.from + 130);
+    const off = h.side * HOT_OFF;
+    const [x, z] = [c.x + Math.cos(c.yaw) * off, c.z - Math.sin(c.yaw) * off];
+    y.pos = [x, MARS_GROUND + rallyFloor(x, z) + 2, z];
+    y.yaw = c.yaw;
+    y.heading = c.yaw;
+    y.air = false;
+    y.vy = 0;
+    y.tank = 0.1;
+    stepRally(r, IDLE_PAD, DT);
+    expect(y.hot).toBe(true);
+    return said(r.events, 'hot');
+  };
+  y.next = 2;
+  y.passed = 2;
+  expect(skim()).toEqual([{ type: 'rally', what: 'hot', text: 'Magma fills your flame' }]);
+  for (let i = 0; i < 10; i++) stepRally(r, IDLE_PAD, DT);
+  expect(y.tank).toBeGreaterThan(0.25);
+  // Off it, then on again.
+  const c = courseAt(1000);
+  y.pos = [c.x, y.pos[1], c.z];
+  stepRally(r, IDLE_PAD, DT);
+  expect(y.hot).toBe(false);
+  expect(skim()[0]).not.toMatchObject({ text: expect.any(String) });
 });
 
 it('reads the clock in minutes, seconds and tenths', () => {

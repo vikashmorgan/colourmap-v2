@@ -25,12 +25,14 @@ import {
   plainHeights,
   rallyFloor,
   START_HALF,
+  WAY_HALF,
 } from '@/lib/art/space-rally-land';
-import { copperSkin, Forge, halos } from './copper';
+import { copperSkin, Forge, halos, PULSE } from './copper';
 import { antennaMast, bandDome, domeCluster, domeTower, eyeDome, whips } from './flat-domes';
 import { inAir } from './mars-air';
 import { SAND, SAND_GLSL } from './mars-dunes';
-import { chance } from './mars-land';
+import { chance, shoreGlsl } from './mars-land';
+import { wayMap } from './rally-way';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -113,13 +115,16 @@ export function plain(): THREE.Mesh {
     uniforms: {
       uDunes: SAND.uDunes,
       uShade: { value: map },
+      uWay: { value: wayMap() },
+      uPulse: PULSE,
       uLine: { value: new THREE.Vector4(GATES[0].x, GATES[0].z, GATES[0].yaw, START_HALF) },
       uPlain: {
         value: new THREE.Vector4(PLAIN.x0, PLAIN.z0, PLAIN.x1 - PLAIN.x0, PLAIN.z1 - PLAIN.z0),
       },
     },
     pars: `${SAND_GLSL}
-      uniform sampler2D uShade; uniform vec4 uPlain; uniform vec4 uLine; vec2 shade; float crust;
+      uniform sampler2D uShade; uniform vec4 uPlain; uniform vec4 uLine; uniform sampler2D uWay; uniform float uPulse;
+      vec2 shade; float crust; vec3 wayGlow;
       vec2 cell2(vec2 i){ return vec2(airHash(i + 2.3), airHash(i + 8.9)); }
       // Baked mud: how near a crack is, and a number for the plate you stand on.
       vec2 cracks(vec2 p){
@@ -159,37 +164,89 @@ export function plain(): THREE.Mesh {
         }
       }
       ground *= 1.0 - 0.55 * crust;
+      // The way: sand packed pale by those who raced before, darker where wheels ran.
+      vec4 way = texture2D(uWay, (gp - uPlain.xy) / uPlain.zw);
+      float rag = (airNoise(gp * 0.045) - 0.5) * 9.0 + (airNoise(gp * 0.2) - 0.5) * 3.0;
+      float off = abs(way.x) + rag * 0.5;
+      float on = smoothstep(${WAY_HALF.toFixed(1)} + 1.0, ${WAY_HALF.toFixed(1)} - 5.0, off);
+      vec3 packed = vec3(0.70, 0.42, 0.225) * (0.93 + 0.14 * airNoise(vec2(way.x * 0.35, 3.0)) + 0.08 * airNoise(gp * 0.05));
+      packed *= 1.0 - 0.2 * smoothstep(9.0, 3.0, abs(abs(way.x + rag * 0.3) - 15.0));
+      ground = mix(ground, packed, on * 0.72);
+      crust *= 1.0 - 0.8 * on;
+      // Its edges are cracked, and what runs under Mars shows through: a wave of light goes ahead
+      // of you, round and round, on the one beat.
+      float beat = fract(uPulse * 0.16 - atan(way.z, way.y) / 6.2832);
+      beat = pow(beat, 7.0) + 0.35 * smoothstep(0.18, 0.0, beat);
+      float seam = abs(off - ${WAY_HALF.toFixed(1)});
+      float vein = 0.0;
+      // A rim of burnt rock, broken into plates, so the way stands out from the sand.
+      float rim = smoothstep(9.5, 5.5, seam + rag * 0.4);
+      float sandy = 1.0 - 0.85 * rim;
+      ground = mix(ground, vec3(0.13, 0.058, 0.034) * (0.65 + 0.7 * airNoise(gp * 0.35)), rim * 0.88);
+      if (far < 420.0 && seam < 16.0) {
+        vec2 c3 = cracks(bent * 0.15 + 7.0);
+        vein = smoothstep(0.075, 0.0, c3.x + 0.03 * airNoise(gp * 0.12)) * smoothstep(12.0, 4.0, seam) * smoothstep(420.0, 220.0, far);
+        ground *= 1.0 - 0.5 * smoothstep(0.16, 0.06, c3.x) * smoothstep(14.0, 5.0, seam);
+      }
+      // From far off the cracks run together into one line.
+      vein = max(vein, smoothstep(1.4 + far * 0.004, 0.0, seam) * smoothstep(120.0, 420.0, far) * 0.75);
+      wayGlow = mix(vec3(0.42, 0.04, 0.002), vec3(1.0, 0.27, 0.03), min(1.0, beat) * vein) * vein * (0.9 + 2.0 * beat);
+      wayGlow += vec3(0.34, 0.06, 0.008) * rim * beat;
+      // Magma lying beside it, crust drifting on it and torn open.
+      float lava = way.w + rag * 0.35;
+      if (lava < 26.0) {
+        float molten = smoothstep(0.7, -0.7, lava);
+        float burnt = smoothstep(24.0, 3.0, lava + rag);
+        ground = mix(ground, vec3(0.105, 0.048, 0.03) * (0.6 + 0.8 * airNoise(gp * 0.4)), burnt);
+        vec2 run = gp + vec2(sin(gp.y * 0.05), cos(gp.x * 0.05)) * 5.0 + uPulse * vec2(1.6, 1.1);
+        vec2 plate = cracks(run * 0.085);
+        float shut = smoothstep(0.74, 0.54, airNoise(run * 0.035 + 40.0) + 0.012 * lava + 0.18 * (1.0 - plate.y));
+        float skin = shut * smoothstep(0.02, 0.10, plate.x) * molten;
+        float silk = airNoise(run * vec2(0.07, 0.31));
+        float heat = 0.5 + 0.7 * silk + 0.4 * beat + 0.02 * min(-lava, 12.0);
+        vec3 fire = mix(vec3(0.34, 0.016, 0.001), vec3(0.85, 0.11, 0.006), smoothstep(0.55, 1.05, heat));
+        fire = mix(fire, vec3(1.5, 0.55, 0.08), smoothstep(1.05, 1.6, heat));
+        ground = mix(ground, vec3(0.05, 0.026, 0.018), molten);
+        sandy *= 1.0 - max(molten, 0.7 * burnt);
+        wayGlow *= 1.0 - molten;
+        wayGlow += fire * molten * (1.0 - skin) + skin * vec3(0.10, 0.012, 0.001);
+        wayGlow += (1.0 - molten) * vec3(0.40, 0.065, 0.007) * exp(-max(lava, 0.0) / 6.0) * (0.5 + 0.4 * beat);
+        crust *= 1.0 - molten;
+      }
       // Ripples and streaks combed out by the wind, and grit under you.
       float warp = airNoise(gp * 0.03) * 7.0;
       float ripple = sin(gp.x * 0.62 + gp.y * 0.21 + warp);
-      ground *= 1.0 + 0.10 * ripple * smoothstep(420.0, 50.0, far) * (1.0 - bare);
+      ground *= 1.0 + 0.10 * ripple * smoothstep(420.0, 50.0, far) * (1.0 - bare) * (1.0 - 0.8 * on);
       float streak = airNoise(vec2(gp.x * 0.008, gp.y * 0.07 + big * 5.0));
-      ground = mix(ground, gold * 1.12, 0.38 * smoothstep(0.55, 0.85, streak));
+      ground = mix(ground, gold * 1.12, 0.38 * sandy * smoothstep(0.55, 0.85, streak));
       if (far < 60.0) {
         // Grit and small pebbles right under you.
         float peb = airNoise(gp * 5.0);
-        ground *= 1.0 + (0.34 * (airNoise(gp * 11.0) - 0.5) - 0.3 * smoothstep(0.74, 0.86, peb)) * smoothstep(60.0, 12.0, far);
+        ground *= 1.0 + (0.34 * (airNoise(gp * 11.0) - 0.5) - 0.3 * (1.0 - on) * smoothstep(0.74, 0.86, peb)) * smoothstep(60.0, 12.0, far);
       }
       if (far < 120.0) ground *= 0.88 + 0.24 * mix(0.5, airNoise(gp * 1.7), smoothstep(120.0, 15.0, far));
       // Soft pale sand banked on the rock's feet, dark close in.
       ground = mix(ground, gold * 0.95, 0.6 * smoothstep(0.1, 0.6, shade.g));
       ground *= 1.0 - 0.45 * smoothstep(0.75, 1.0, shade.g);
-      // Wet sand round the lake.
+      // The lake's shore pales toward the water in three soft steps, as the green lakes' do.
       float wetD = length((gp - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${LAKE.rx.toFixed(1)}, ${LAKE.rz.toFixed(1)}));
-      ground *= mix(0.5, 1.0, smoothstep(0.97, 1.09, wetD + 0.05 * airNoise(gp * 0.03)));
+      float d = (wetD - 1.0) * ${((LAKE.rx + LAKE.rz) / 2).toFixed(1)} * 2.6 + rag * 1.6;
+      ${shoreGlsl()}
+      ground *= 0.93 + 0.14 * airNoise(gp * 0.9) * smoothstep(300.0, 60.0, far);
       // Where it sinks into the desert it is the desert's own sand.
       float low = smoothstep(15.0, 1.0, vAirP.y - (${MARS_GROUND.toFixed(1)})) * smoothstep(1.3, 1.6, wetD);
       ground = mix(ground, marsSand(gp, far), low);
       // The start line, chalked in squares across the sand and scuffed by tyres.
-      vec2 st = gp - uLine.xy; vec2 on = vec2(dot(st, vec2(cos(uLine.z), -sin(uLine.z))), dot(st, vec2(sin(uLine.z), cos(uLine.z))));
-      if (abs(on.x) < uLine.w && abs(on.y) < 5.0) {
-        vec2 sq = floor(on / 2.5);
+      vec2 st = gp - uLine.xy; vec2 at = vec2(dot(st, vec2(cos(uLine.z), -sin(uLine.z))), dot(st, vec2(sin(uLine.z), cos(uLine.z))));
+      if (abs(at.x) < uLine.w && abs(at.y) < 5.0) {
+        vec2 sq = floor(at / 2.5);
         float white = mod(sq.x + sq.y, 2.0);
         ground = mix(ground, mix(vec3(0.20, 0.10, 0.06), vec3(0.92, 0.78, 0.60), white), 0.62 * smoothstep(0.3, 0.62, airNoise(gp * 0.7) * 0.7 + airNoise(gp * 3.0) * 0.3));
       }
       float run = airNoise(vec2(gp.x * 0.009 + uAirT * 0.6, gp.y * 0.05 + big * 6.0));
-      ground = mix(ground, gold * 1.2, smoothstep(0.66, 0.92, run) * (0.2 + 0.5 * stormHere()));
+      ground = mix(ground, gold * 1.2, sandy * smoothstep(0.66, 0.92, run) * (0.2 + 0.5 * stormHere()));
       diffuseColor.rgb = ground;`,
+    emissive: 'totalEmissiveRadiance += wayGlow;',
     light: `
       reflectedLight.directDiffuse *= 1.08 * (1.0 - 0.94 * shade.r);
       reflectedLight.indirectDiffuse *= 1.0 - 0.3 * shade.r;`,
@@ -472,6 +529,8 @@ export function lake(): THREE.Mesh {
           vec2 o = wp - uRock[i].xy; float a = dot(rd.xz, rd.xz); float b = dot(o, rd.xz);
           float q = b * b - a * (dot(o, o) - uRock[i].z * uRock[i].z);
           if (q <= 0.0) continue;
+          // A drum's edge is a ruled line; rock's is not.
+          float soft = smoothstep(0.0, 0.32, q / (a * uRock[i].z * uRock[i].z) + 0.5 * (airNoise(vec2(wp.x + wp.y, wp.x - wp.y) * 0.03) - 0.5));
           float t = (-b - sqrt(q)) / a;
           float y = vAirP.y + rd.y * t;
           if (t <= 0.0 || t >= first || y > uRock[i].w) continue;
@@ -479,23 +538,25 @@ export function lake(): THREE.Mesh {
           vec2 rn = normalize(o + rd.xz * t);
           float lit = 0.32 + 0.8 * max(dot(rn, normalize(uSun.xz)), 0.0);
           vec3 rock = vec3(0.56, 0.25, 0.13) * lit * (0.75 + 0.5 * airNoise(vec2(y * 0.12, 3.0)));
-          seen = mix(rock, marsSky(normalize(rd)), 1.0 - exp(-t * 0.0009));
+          rock = mix(rock, marsSky(normalize(rd)), 1.0 - exp(-t * 0.0009));
+          soft *= smoothstep(uRock[i].w, uRock[i].w - 14.0, y);
+          seen = mix(marsSky(normalize(rd)) * vec3(1.18, 0.98, 0.8), rock, soft);
         }
         float glance = 0.2 + 0.8 * pow(1.0 - max(dot(-look, wn), 0.0), 2.6);
         vec2 mid = (wp - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${LAKE.rx.toFixed(1)}, ${LAKE.rz.toFixed(1)});
         float deep = clamp(1.0 - length(mid), 0.0, 1.0);
-        vec3 bed = mix(vec3(0.50, 0.30, 0.17), vec3(0.23, 0.125, 0.075), smoothstep(0.0, 0.4, deep));
+        // Pale over the shallows, a light touch of blue where it is deep.
+        vec3 bed = mix(vec3(0.74, 0.52, 0.29), vec3(0.27, 0.245, 0.20), smoothstep(0.0, 0.38, deep));
         // Light nets on the bottom, near you.
         float net = 1.0 - abs(airNoise(wp * 0.5 + w1 * 3.0 + uAirT * 0.3) - 0.5) * 2.0;
-        bed += vec3(0.12, 0.07, 0.03) * pow(net, 12.0) * smoothstep(130.0, 20.0, away);
+        bed += vec3(0.07, 0.05, 0.025) * pow(net, 12.0) * smoothstep(130.0, 20.0, away);
         float glint = pow(max(dot(normalize(rd), uSun), 0.0), 260.0);
         diffuseColor.rgb = mix(bed, seen, glance) + vec3(1.0, 0.85, 0.6) * glint * 1.4;
-        // Copper in the water, and pale salt it leaves in rings along the shore.
-        diffuseColor.rgb *= vec3(1.16, 0.82, 0.55);
+        // Pale salt in rings along the shore.
         float edge = deep + (airNoise(wp * 0.05) - 0.5) * 0.05 + (airNoise(wp * 0.21) - 0.5) * 0.02;
         float ring = 0.6 + 0.4 * smoothstep(0.25, 0.5, abs(fract(edge * 46.0) - 0.5));
         float salt = smoothstep(0.075, 0.03, edge) * ring;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.62, 0.34), salt * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.80, 0.55), salt * 0.7);
         diffuseColor.a = max(mix(0.55, 0.97, max(glance, smoothstep(0.0, 0.25, deep))), salt) * smoothstep(0.0, 0.02, deep);`,
     },
   );
@@ -526,6 +587,8 @@ export function camps(time: { value: number }): THREE.Group {
     const f = new Forge();
     f.at(c.x, rallyFloor(c.x, c.z) - 1.5, c.z, c.turn, () => {
       if (i % 3 === 0) domeCluster(f, c.size);
+      // One golden dome by the way, the rest copper.
+      else if (i === 1) f.gilded(() => eyeDome(f, c.size));
       else if (i % 3 === 1) eyeDome(f, c.size);
       else bandDome(f, c.size);
       f.at(c.size * 1.7, 0, -c.size * 0.7, 0.6, () => bandDome(f, c.size * 0.45));
@@ -543,7 +606,9 @@ export function camps(time: { value: number }): THREE.Group {
       return rallyFloor(g.x + Math.cos(g.yaw) * x, g.z - Math.sin(g.yaw) * x) - 1;
     });
     [-1, 1].forEach((side, i) => {
-      f.at(side * (START_HALF + 14), foot[i], 0, side * 0.4, () => domeTower(f, 19, 62));
+      f.at(side * (START_HALF + 14), foot[i], 0, side * 0.4, () =>
+        f.gilded(() => domeTower(f, 19, 62)),
+      );
     });
     const ends = [-1, 1].map((side, i) => V(side * (START_HALF + 14), foot[i] + 44, 0));
     f.truss(ends[0], ends[1], 4, 0.5, 'iron');

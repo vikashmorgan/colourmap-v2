@@ -316,9 +316,9 @@ function spout(f: Forge, p: MagmaPour) {
 }
 
 /** A well: a ribbed copper collar round its mouth, held down by claws. */
-function well(f: Forge, w: MagmaWell) {
+export function well(f: Forge, w: MagmaWell) {
   const r = w.r;
-  f.at(w.x, 0, w.z, w.x, () => {
+  f.at(w.x, w.y ?? 0, w.z, w.x, () => {
     f.turned(
       [
         [r * 1.7, -3],
@@ -423,21 +423,35 @@ function stones(spills: Spill[]): THREE.Group {
 /** How many drops one well throws in a burst. */
 const JET = 260;
 
-/** Sparks over the fields, and what the wells throw: up with the beat, over, and down again. */
-export function sparks(): THREE.Points {
+/** Sparks over the fields (or from the spots in `embers`), and what the wells throw: up with the
+ * beat, over, and down again. */
+export function sparks(
+  wells = MAGMA_WELLS,
+  fields = MAGMA_FIELDS,
+  embers: [number, number, number][] = [],
+): THREE.Points {
   const r = chance(812);
   const at: number[] = [];
   const go: number[] = [];
-  for (const w of MAGMA_WELLS)
+  for (const w of wells)
     for (let i = 0; i < JET; i++) {
       const a = r() * TAU;
       const lean = 0.01 + 0.13 * r() ** 3;
       const up = Math.sqrt(2 * 30 * w.high) * (0.55 + 0.45 * r());
       // Fat and close together at the start of the burst, thin drops after.
-      at.push(w.x, w.r, w.z, i < JET * 0.6 ? w.r * (0.42 + 0.3 * r()) : 1 + w.r * 0.14 * r());
+      at.push(
+        w.x,
+        (w.y ?? 0) + w.r,
+        w.z,
+        i < JET * 0.6 ? w.r * (0.42 + 0.3 * r()) : 1 + w.r * 0.14 * r(),
+      );
       go.push(Math.cos(a) * lean * up, up, Math.sin(a) * lean * up, i / JET);
     }
-  for (const f of MAGMA_FIELDS)
+  for (const e of embers) {
+    at.push(...e, 0.4 + 0.5 * r());
+    go.push(r() - 0.5, 0, r() - 0.5, r());
+  }
+  for (const f of fields)
     for (let i = 0, got = 0; i < 5000 && got < f.r * 0.8; i++) {
       const [dx, dz] = [(r() * 2 - 1) * f.r, (r() * 2 - 1) * f.r];
       if (Math.hypot(dx, dz) > f.r || magmaAt(f, dx, dz).shore > 0) continue;

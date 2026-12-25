@@ -220,6 +220,8 @@ export interface MagmaWell {
   r: number;
   /** How high it throws (m). */
   high: number;
+  /** The ground it stands on, where that is not the desert floor. */
+  y?: number;
 }
 export const MAGMA_WELLS: MagmaWell[] = [
   { x: 20, z: -560, r: 17, high: 120 },
