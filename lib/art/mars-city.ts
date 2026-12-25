@@ -246,7 +246,7 @@ export const MARS_PIPES: MarsPipe[] = [
   { from: [1420, 120, -120], to: [1820, 120, 40], r: 10 },
 ];
 
-/** The dome city, out toward the moon: lit domes linked by tubes, bubbles floating above. */
+/** The dome city, out toward the moon: golden domes linked by tubes, golden balls floating above. */
 export const MARS_DOMES: MarsDome[] = [
   { x: 150, z: 1320, r: 220 },
   { x: -170, z: 1150, r: 130 },
@@ -254,6 +254,9 @@ export const MARS_DOMES: MarsDome[] = [
   { x: -60, z: 1640, r: 140 },
   { x: 410, z: 1600, r: 110 },
 ];
+
+/** How high the wall of windows at a dome's foot stands, against how wide the dome is. */
+export const DOME_FLOOR = 0.24;
 
 export const MARS_BUBBLES: MarsBubble[] = [
   { pos: [150, 430, 1320], r: 70 },
@@ -457,6 +460,16 @@ export function marsCitySolids(ground: number): MarsSolid[] {
   for (const p of MARS_PIPES) out.push(...pipeSolids(p, ground));
   for (const d of MARS_DOMES) {
     out.push({ kind: 'ball', pos: [d.x, ground, d.z], r: d.r, tag: 'dome' });
+    // The wall of windows round its foot stands a little proud of the ball.
+    out.push({
+      kind: 'column',
+      x: d.x,
+      z: d.z,
+      r: d.r * 1.06,
+      y0: ground,
+      y1: ground + d.r * DOME_FLOOR,
+      tag: 'dome-floor',
+    });
   }
   for (const b of MARS_BUBBLES) {
     out.push({ kind: 'ball', pos: [b.pos[0], ground + b.pos[1], b.pos[2]], r: b.r, tag: 'bubble' });

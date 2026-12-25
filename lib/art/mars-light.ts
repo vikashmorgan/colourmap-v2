@@ -123,8 +123,6 @@ export function marsGroundMap(): Uint8Array<ArrayBuffer> {
   };
   for (const s of solids) {
     const f = footprint(s);
-    // Glass lets most of the light through.
-    const dark = s.tag === 'dome' || s.tag === 'bubble' ? 0.4 : 1;
     // The shade reaches away from the sun as far as the top's own ray takes to come down.
     const dx = (-L[0] / L[1]) * f.top;
     const dz = (-L[2] / L[1]) * f.top;
@@ -135,7 +133,7 @@ export function marsGroundMap(): Uint8Array<ArrayBuffer> {
       z1: Math.max(f.z1, f.z1 + dz),
     };
     each(box, (k, x, z) => {
-      if (shade[k] < dark && rayHits(s, [x, 0, z], L)) shade[k] = dark;
+      if (shade[k] < 1 && rayHits(s, [x, 0, z], L)) shade[k] = 1;
     });
   }
   const pool = (x: number, z: number, r: number, reach: number, k: number) =>

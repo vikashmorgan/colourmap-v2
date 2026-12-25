@@ -13,6 +13,7 @@ import {
   stackDome,
   walkway,
   whips,
+  windowFloor,
 } from './flat-domes';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -69,5 +70,17 @@ describe('the flat domes', () => {
       ),
     );
     expect(run.size.y).toBeGreaterThan(29);
+  });
+});
+
+describe('the extra floor', () => {
+  it('is as high as asked, lit, and wide enough to carry a dome', () => {
+    const { size, light, lamps } = made((f) => windowFloor(f, 50, 16, 20));
+    expect(size.y).toBeGreaterThan(15.5);
+    expect(size.y).toBeLessThan(17);
+    expect(size.x).toBeGreaterThan(100);
+    expect(size.x).toBeLessThan(108);
+    expect(light).toBe(true);
+    expect(lamps).toBe(8);
   });
 });

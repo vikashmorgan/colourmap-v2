@@ -51,6 +51,8 @@ describe('the light over Mars', () => {
     expect(at(2850, -1000).shade).toBe(0);
     const d = MARS_DOMES[0];
     expect(at(d.x, d.z - d.r - 10).glow).toBeGreaterThan(150);
+    // The golden domes are solid, so their shade is as deep as a wall's.
+    expect(at(d.x - d.r * 1.3, d.z + d.r * 0.27).shade).toBeGreaterThan(200);
     expect(at(-700, -900).glow).toBe(0);
   });
 
