@@ -7,6 +7,7 @@
  */
 
 import { deepMineFloor, deepMineSolids } from './deep-mine-town';
+import { DOOR_R, doorAt, doorSolids, inJungleGround, jungleHold, jungleLand } from './jungle-land';
 import {
   gateCentre,
   insideSolid,
@@ -17,6 +18,7 @@ import {
   pushOut,
   solidAhead,
 } from './mars-city';
+import { trainSolidsNear } from './mars-rail';
 import {
   type BoltLook,
   CHAIN_HOPS,
@@ -276,9 +278,10 @@ export type BattleEvent =
 
 export type RallyNews = 'count' | 'go' | 'gate' | 'lap' | 'finish' | 'lost' | 'land' | 'splash';
 
-/** Where the fight is: out in space, or low over the Mars desert (asked 2026-12-20: "a portal to
- * Mars and another space fight above Mars landscape … with those satellite fields on Mars"). */
-export type Place = 'space' | 'mars';
+/** Where the fight is: out in space, low over the Mars desert (asked 2026-12-20: "a portal to
+ * Mars and another space fight above Mars landscape … with those satellite fields on Mars"), or over
+ * the jungle on the other side of Mars (asked 2026-12-24), through the door in the desert. */
+export type Place = 'space' | 'mars' | 'jungle';
 
 /** Your ship's parts that can break (asked 2026-12-19: "your ship can have like different parts
  * broken down, so you can slow down … or you can't roll anymore"). */
@@ -358,9 +361,13 @@ export interface Battle {
   /** Where the fight is, the gate to the other place, and (over Mars) the dishes you can hit. */
   place: Place;
   gate: Portal;
+  /** Over Mars, the door to its other side (lib/art/jungle-land.ts). */
+  door: Portal | null;
   dishes: Rock[];
   /** Over Mars, the city's towers, works, bridges, pipes, domes and bubbles (lib/art/mars-city.ts). */
   city: MarsSolid[];
+  /** The world's clock (s), which the Mars trains run by; the scene keeps it. */
+  clock: number;
   /** The choice inside each gun school (lib/art/space-arms.ts). */
   mods: Record<WeaponId, ModId>;
   /** Seconds your guns stay jammed by a pirate's electric bolt. */
@@ -521,6 +528,18 @@ export const GATE_SPACE: Portal = { pos: far([-800, 200, -150]), yaw: 1.2 };
 export const GATE_MARS: Portal = { pos: [-800, 60, -150], yaw: 1.2 };
 /** Over Mars: the desert floor's height, how close above it you can fly, what a crash costs. */
 export const MARS_GROUND = -320;
+/** The door in the desert to the jungle side, and the door there that leads home. */
+export const DOOR_MARS: Portal = doorAt('mars', MARS_GROUND);
+export const GATES_AT: Record<Place, Portal> = {
+  space: GATE_SPACE,
+  mars: GATE_MARS,
+  jungle: doorAt('jungle', MARS_GROUND),
+};
+const TRAVEL_NOTES: Record<Place, string> = {
+  space: 'Back to space',
+  mars: 'Through the gate: over Mars',
+  jungle: 'Hyperspeed: the other side of Mars',
+};
 export const GROUND_CLEAR = 6;
 export const GROUND_HIT = 10;
 /** The pirates keep this far above the dishes. */
@@ -844,6 +863,8 @@ export interface BattleSetup {
   /** The copper mining stations on their asteroids (lib/art/space-outposts.ts). */
   mines: OutpostChoice;
   place: Place;
+  /** What there is to hit in the jungle. It comes with the jungle's picture, which loads late. */
+  jungle?: MarsSolid[];
   /** Your gun choices, kept on this device by the panel. */
   mods: Partial<Record<WeaponId, ModId>>;
 }
@@ -956,12 +977,13 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     ]);
     crafts.push(craft(crafts.length, 'raider', 'bigsputnik', pos, Math.PI));
   }
+  const low = s.place !== 'space';
   const b: Battle = {
     crafts,
     bolts: [],
     // The portals' mouths are kept clear of rocks. A few spare ones make up for those that would
     // stand in a station, so big stations never thin the field.
-    rocks: (s.place === 'mars' ? [] : makeRocks(seed, ROCK_COUNTS[s.rocks] + SPARE_ROCKS))
+    rocks: (low ? [] : makeRocks(seed, ROCK_COUNTS[s.rocks] + SPARE_ROCKS))
       .filter(
         (r) =>
           clearOfOutposts(s.mines, r.pos, r.r) &&
@@ -974,8 +996,8 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
           hullDistance(raider, r.pos) > r.r + 60,
       )
       .slice(0, ROCK_COUNTS[s.rocks]),
-    outposts: s.place === 'mars' ? [] : outpostSolids(s.mines),
-    crystals: s.place === 'mars' ? [] : meteorSolids(),
+    outposts: low ? [] : outpostSolids(s.mines),
+    crystals: low ? [] : meteorSolids(),
     motherships: [ember, raider],
     time: 0,
     kills: 0,
@@ -1004,9 +1026,10 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
     partHits: 0,
     docked: false,
     overcharge: 0,
-    mines: makeMines(seed),
+    mines: makeMines(seed).filter((m) => !s.jungle?.some((o) => insideSolid(o, m.home, 20))),
     place: s.place,
-    gate: s.place === 'mars' ? GATE_MARS : GATE_SPACE,
+    gate: GATES_AT[s.place],
+    door: s.place === 'mars' ? DOOR_MARS : null,
     dishes: s.place === 'mars' ? marsDishSolids() : [],
     city:
       s.place === 'mars'
@@ -1017,8 +1040,12 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
             ...worksSolids(MARS_GROUND),
             ...rallyCrystalSolids(MARS_GROUND),
             ...deepMineSolids(MARS_GROUND),
+            ...doorSolids('mars', MARS_GROUND),
           ]
-        : [],
+        : s.place === 'jungle'
+          ? [...(s.jungle ?? []), ...doorSolids('jungle', MARS_GROUND)]
+          : [],
+    clock: 0,
     mods: { ...DEFAULT_MODS, ...s.mods },
     jam: 0,
     echoes: [],
@@ -1034,11 +1061,13 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
   return b;
 }
 
-/** You come out of the gate you arrived by, facing the fight. */
-export function arriveAtGate(b: Battle) {
+/** You come out of the gate you arrived by, facing the fight: over the desert, the door if you come
+ * from the jungle. */
+export function arriveAtGate(b: Battle, from?: Place) {
   const you = playerOf(b);
-  you.pos = add(b.gate.pos, scale(faceOf(b.gate.yaw), WARP_OUT));
-  you.yaw = b.gate.yaw;
+  const gate = (from === 'jungle' && b.door) || b.gate;
+  you.pos = add(gate.pos, scale(faceOf(gate.yaw), WARP_OUT));
+  you.yaw = gate.yaw;
   you.pitch = 0;
   b.warpCool = WARP_COOL;
   formWing(b);
@@ -1271,6 +1300,11 @@ function think(b: Battle, c: Craft, dt: number) {
     }
   }
   if (b.place === 'mars') goal = [goal[0], Math.max(goal[1], MARS_GROUND + LOW_PASS), goal[2]];
+  // The jungle has hills, and a mine you can hide in: they wait above the trees.
+  if (b.place === 'jungle') {
+    const floor = MARS_GROUND + Math.max(0, jungleLand(c.pos[0], c.pos[2]));
+    goal = [goal[0], Math.max(goal[1], floor + LOW_PASS), goal[2]];
+  }
   // Over Mars, a tower or works ahead: climb over it.
   if (b.city.length && solidAhead(b.city, c.pos, forwardOf(c.yaw, c.pitch), 140, 14)) {
     goal = add(c.pos, add(scale(forwardOf(c.yaw, 0), 60), [0, 140, 0]));
@@ -1300,17 +1334,32 @@ export function onTail(b: Battle, c: Craft): boolean {
   return dot(forwardOf(c.yaw, c.pitch), sub(you.pos, c.pos)) < 0;
 }
 
-/** Keeps a craft above the Mars floor; your hard dive into it is a crash that costs hull. */
 /** The top of the sand under a point: the flat desert, or the rally's higher plain. */
 export const marsFloor = (p: Vec3) =>
   MARS_GROUND + (deepMineFloor(p[0], p[2]) ?? rallyFloor(p[0], p[2]));
 
+/** Where something ends up that needs `clear` metres of air over (or, in the jungle's mine, inside)
+ * the ground: the same point when it has them. */
+export function holdOff(place: Place, p: Vec3, clear: number): Vec3 {
+  if (place === 'space') return p;
+  if (place === 'jungle') return jungleHold(p, MARS_GROUND, clear);
+  const floor = marsFloor(p) + clear;
+  return p[1] < floor ? [p[0], floor, p[2]] : p;
+}
+
+/** Whether a point is under the ground of a place. */
+export const inGround = (place: Place, p: Vec3): boolean =>
+  place === 'mars' ? p[1] < marsFloor(p) : place === 'jungle' && inJungleGround(p, MARS_GROUND);
+
+/** Keeps a craft out of the ground; your hard dive into it is a crash that costs hull. */
 function groundCheck(b: Battle, c: Craft) {
-  const floor = marsFloor(c.pos) + GROUND_CLEAR;
-  if (c.pos[1] >= floor) return;
-  const hard = c.pitch < -0.25;
-  c.pos = [c.pos[0], floor, c.pos[2]];
-  c.pitch = Math.max(c.pitch, 0.15);
+  const held = holdOff(b.place, c.pos, GROUND_CLEAR);
+  if (held === c.pos) return;
+  // Pushed up, it was the floor; pushed only sideways, the mine's wall, which is always a knock.
+  const floor = held[1] > c.pos[1];
+  const hard = !floor || c.pitch < -0.25;
+  c.pos = held;
+  if (floor) c.pitch = Math.max(c.pitch, 0.15);
   if (c.player && hard) {
     c.speed *= 0.6;
     b.events.push({ type: 'bump', pos: [...c.pos] });
@@ -1462,7 +1511,9 @@ export function step(b: Battle, pad: Pad, dt: number) {
       }
     }
     // The city over Mars: towers, works, bridges, pipes and domes push you out and cost hull.
-    for (const sol of b.city) {
+    const trains =
+      c.player && b.place === 'mars' ? trainSolidsNear(b.clock, c.pos, MARS_GROUND) : [];
+    for (const sol of trains.length ? [...b.city, ...trains] : b.city) {
       const out = pushOut(sol, c.pos, radiusOf(c.kind));
       if (!out) continue;
       c.pos = out;
@@ -1472,8 +1523,8 @@ export function step(b: Battle, pad: Pad, dt: number) {
         hurt(b, c, 8, false);
       }
     }
-    // Over Mars the desert floor: skim it, but a steep dive into it costs hull.
-    if (b.place === 'mars') groundCheck(b, c);
+    // Over Mars the desert floor, or the jungle's: skim it, but a steep dive into it costs hull.
+    if (b.place !== 'space') groundCheck(b, c);
     // Motherships' hulls push fighters out too, except down in the dreadnought's trench.
     for (const m of b.motherships) {
       if (m.side === 'raider' && m.hp > 0) {
@@ -1597,7 +1648,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
         }
       }
     }
-    if (!spent && b.place === 'mars' && bolt.pos[1] < marsFloor(bolt.pos)) spent = true;
+    if (!spent && inGround(b.place, bolt.pos)) spent = true;
     if (!spent) {
       for (const r of solids) {
         if (dist(bolt.pos, r.pos) < r.r) {
@@ -1916,7 +1967,7 @@ function fall(b: Battle, c: Craft, dt: number) {
   c.pitch = Math.max(-MAX_PITCH, c.pitch - 0.45 * dt);
   c.speed *= 1 - (1 - WRECK_SLOW) * Math.min(1, dt / WRECK_TIME) * 2;
   c.pos = add(c.pos, scale(forwardOf(c.yaw, c.pitch), c.speed * dt));
-  if (b.place === 'mars') c.pos[1] = Math.max(c.pos[1], marsFloor(c.pos) + 2);
+  c.pos = [...holdOff(b.place, c.pos, 2)];
   if (c.wreck === 0) b.events.push({ type: 'boom', pos: [...c.pos], big: false, kind: c.kind });
 }
 
@@ -1931,7 +1982,7 @@ function soundBarrier(b: Battle, c: Craft) {
 
 /** Whether anything that should pull you out of the drive is near: a pirate or a hull. */
 export function driveBlocked(b: Battle, c: Craft): boolean {
-  if (b.place === 'mars') return true;
+  if (b.place !== 'space') return true;
   if (b.crafts.some((o) => o.alive && o.side !== c.side && dist(o.pos, c.pos) < DRIVE_CLEAR)) {
     return true;
   }
@@ -2141,7 +2192,7 @@ export function eventNote(e: BattleEvent): string | null {
   if (e.type === 'drive') return e.on ? 'Travel drive' : null;
   if (e.type === 'trench') return e.on ? 'In the trench' : null;
   if (e.type === 'vent') return 'Vent hit: triple damage';
-  if (e.type === 'travel') return e.to === 'mars' ? 'Through the gate: over Mars' : 'Back to space';
+  if (e.type === 'travel') return TRAVEL_NOTES[e.to];
   if (e.type === 'hoop' && e.gate) return `${GATE_NAMES[e.gate]}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'hoop') return `Hoop ${e.index + 1}: +${HOOP_MEND} hull, burst`;
   if (e.type === 'mine') return e.you ? `Mine hit: -${MINE_DMG} hull` : 'Mine cleared';
@@ -2166,7 +2217,12 @@ export function eventNote(e: BattleEvent): string | null {
 /** You through a portal (out of its twin, facing the battle) or a hoop (hull and a burst). */
 function flyThrough(b: Battle, c: Craft, before: Vec3) {
   if (b.warpCool <= 0 && passesThrough(before, c.pos, b.gate.pos, b.gate.yaw, PORTAL_OPENING)) {
-    b.events.push({ type: 'travel', to: b.place === 'space' ? 'mars' : 'space' });
+    // The gate leads to space from the desert, and to the desert from space and from the jungle.
+    b.events.push({ type: 'travel', to: b.place === 'mars' ? 'space' : 'mars' });
+    b.warpCool = WARP_COOL;
+  }
+  if (b.warpCool <= 0 && b.door && passesThrough(before, c.pos, b.door.pos, b.door.yaw, DOOR_R)) {
+    b.events.push({ type: 'travel', to: 'jungle' });
     b.warpCool = WARP_COOL;
   }
   if (b.warpCool <= 0) {

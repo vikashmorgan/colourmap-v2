@@ -1,5 +1,5 @@
 /**
- * The super clock (docs/specs/drive-space.md, "Round 37: the super clocks"): seven rings hung
+ * The super clock (docs/specs/drive-space.md, "Round 38: the super clocks"): seven rings hung
  * inside each other, from a breath to the age of a planet. Asked 2026-12-24: "huge rings coming into
  * each other … the movement of it, the rotation of it, the feeling of like a higher, more intelligent
  * clock". Each ring takes twice as long as the one inside it, and they are set to the world's own

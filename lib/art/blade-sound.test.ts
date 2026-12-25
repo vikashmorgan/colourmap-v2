@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { bladeCue, humOf, sideOf } from './blade-sound';
+
+const ear = { pos: [0, 7] as [number, number], view: Math.PI };
+
+describe('what a blade fight sounds like', () => {
+  it('gives your swing more than theirs, and long moves a lower voice', () => {
+    const mine = bladeCue({ type: 'swing', id: 0, move: 'cut1' }, ear);
+    const theirs = bladeCue({ type: 'swing', id: 3, move: 'cut1' }, ear);
+    const long = bladeCue({ type: 'swing', id: 0, move: 'comet' }, ear);
+    expect(mine?.gain).toBeGreaterThan(theirs?.gain ?? 1);
+    expect(long?.pitch).toBeLessThan(mine?.pitch ?? 0);
+  });
+
+  it('tells a parry from a block', () => {
+    const at = { type: 'clash' as const, a: 1, b: 0, pos: [0, 5] as [number, number], y: 1 };
+    expect(bladeCue({ ...at, parry: true }, ear)?.kind).toBe('parry');
+    expect(bladeCue({ ...at, parry: false }, ear)?.kind).toBe('clash');
+  });
+
+  it('voices every big moment and leaves the small ones silent', () => {
+    const p: [number, number] = [0, 0];
+    const kinds = [
+      { type: 'hit', id: 1, by: 0, move: 'cut1', heavy: true, pos: p, y: 0 },
+      { type: 'slice', id: 1, kind: 'brute', move: 'cut1', yaw: 0 },
+      { type: 'push', id: 0 },
+      { type: 'fly', count: 3, by: 0 },
+      { type: 'jump', id: 0, turns: 2, back: false },
+      { type: 'land', id: 0 },
+      { type: 'burst', id: 0, pos: p, r: 5.5 },
+      { type: 'lock', a: 0, b: 1 },
+      { type: 'break', id: 1 },
+      { type: 'stage', stage: 0, name: 'x' },
+      { type: 'phase', phase: 2 },
+      { type: 'power', name: 'x', at: p },
+    ] as const;
+    expect(kinds.map((e) => bladeCue(e as never, ear)?.kind)).toEqual([
+      'hit',
+      'slice',
+      'push',
+      'fly',
+      'flip',
+      'land',
+      'slam',
+      'clash',
+      'parry',
+      'ignite',
+      'ignite',
+      'wake',
+    ]);
+    expect(bladeCue({ type: 'dodge', id: 0 }, ear)).toBeNull();
+  });
+
+  it('comes from the side it happens on', () => {
+    expect(sideOf(ear, [3, 5])).toBeGreaterThan(0);
+    expect(sideOf(ear, [-3, 5])).toBeLessThan(0);
+  });
+
+  it('lifts the hum as the blade sweeps', () => {
+    expect(humOf(30).pitch).toBeGreaterThan(humOf(0).pitch);
+    expect(humOf(30).gain).toBeGreaterThan(humOf(0).gain);
+    expect(humOf(500)).toEqual(humOf(32));
+  });
+});

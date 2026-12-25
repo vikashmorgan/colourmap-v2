@@ -40,11 +40,15 @@ describe('life over Mars', () => {
     }
   });
 
-  it('keeps the dust devils out on the plain, off the city', () => {
+  it('keeps the dust devils out on the plain, off the city and the railway', () => {
     const solids = marsCitySolids(0);
+    // the whole walk, close enough together that a pier cannot slip between two steps
+    const steps = Array.from({ length: 9 }, (_, i) => i / 4 - 1);
     for (const d of DEVILS)
-      for (const x of [-d.stray, 0, d.stray])
-        for (const z of [-d.stray, 0, d.stray])
-          expect(solids.some((s) => insideSolid(s, [d.x + x, 40, d.z + z], 40))).toBe(false);
+      for (const x of steps)
+        for (const z of steps)
+          expect(
+            solids.some((s) => insideSolid(s, [d.x + x * d.stray, 40, d.z + z * d.stray], 40)),
+          ).toBe(false);
   });
 });

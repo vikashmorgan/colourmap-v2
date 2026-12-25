@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import type { ShipParts } from '@/lib/art/drive-design';
+import { JUNGLE_LIGHT } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import {
@@ -26,8 +27,10 @@ import {
   formWing,
   forwardOf,
   HULL_HALF,
+  holdOff,
   IDLE_PAD,
   inWave,
+  MARS_GROUND,
   MINE_SENSE,
   type ModId,
   marsFloor,
@@ -121,6 +124,8 @@ import {
   StunMarks,
 } from './feel';
 import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighters';
+import type { JungleView } from './jungle';
+import type { PassageView } from './jungle-door';
 import { marsArchGate } from './mars-gates';
 import {
   MARS_FOG,
@@ -311,6 +316,23 @@ export const HOOP_KICK = 0.55;
 /** The camera keeps this far off the sand, and the race's start stays shut this long (seconds)
  * after you leave it. */
 export const SAND_CLEAR = 1.6;
+/** The light over the jungle, and out in space (sun, sky and ground colours, and how strong). */
+const JUNGLE_SUNLIGHT = { sun: '#ffd9a0', power: 4.4, sky: '#aab89a', sand: '#4c3a22', fill: 1.5 };
+const SPACE_SUNLIGHT = {
+  sun: '#ffd8b0',
+  power: SPACE_SUN,
+  sky: '#4a3c30',
+  sand: '#0a0806',
+  fill: 0.5,
+};
+const JUNGLE_FOG = 0.0002;
+/** What the commander says as you come out in a place, and when the door will not open. */
+const ARRIVALS: Record<Place, string> = {
+  space: 'Back with the fleet. Good flying down there.',
+  mars: 'Pirates over Mars. To race the desert, fly low through the start under our carrier.',
+  jungle: 'The other side of Mars. The mine east of the lake is deep enough to fly into.',
+};
+const DOOR_SHUT = 'The door will not open without a signal. Try it again in a moment.';
 export const RALLY_REST = 8;
 
 export class SpaceScene {
@@ -368,6 +390,13 @@ export class SpaceScene {
   place: Place = 'space';
   private gate: THREE.Group | null = null;
   private mars: MarsWorldView | null = null;
+  /** The other side of Mars (jungle-side.ts): its code, which loads once you are over the desert, the
+   * jungle, the desert's door to it, and the passage between. */
+  private side: typeof import('./jungle-side') | null = null;
+  private sideLoading: Promise<void> | null = null;
+  private jungle: JungleView | null = null;
+  private desertDoor: { group: THREE.Group; update(t: number): void } | null = null;
+  private passage: PassageView | null = null;
   /** The Mars Rally: its ground and cars, the race you are in (null in the fight), whether one waits
    * for you at the tunnel's end, and seconds before its start can take you in again. */
   private rallyView: RallyView | null = null;
@@ -377,6 +406,8 @@ export class SpaceScene {
   private spaceOnly: THREE.Object3D[] = [];
   /** The warp tunnel, seconds into the ride (-1 when not riding), and where it leads. */
   private tunnel: TunnelView = warpTunnel();
+  /** The one you ride now: the warp tunnel, or the hyperspeed passage. */
+  private ride: TunnelView = this.tunnel;
   tunnelAt = -1;
   /** The alien swarm (space only) and its picture. */
   swarm: Swarm = newSwarm();
@@ -384,7 +415,7 @@ export class SpaceScene {
   private tunnelTo: Place | null = null;
   private planet!: THREE.Group;
   /** The super clocks: open rings in space, the ring planet over Mars. Each is built when first seen. */
-  private clocks: Partial<Record<'space' | 'mars', FarClock>> = {};
+  private clocks: Partial<Record<Place, FarClock>> = {};
   private haze: THREE.Sprite;
   private design: SpaceDesign;
   /** The design space's category being shown (the battle waits), or null in the fight. */
@@ -725,10 +756,16 @@ export class SpaceScene {
       disposeTree(this.gate);
     }
     const b = this.battle;
-    this.gate = marsGate(b.place === 'space' ? 'mars' : 'space');
-    this.gate.position.set(...b.gate.pos);
-    this.gate.rotation.y = b.gate.yaw;
-    this.scene.add(this.gate);
+    this.gate = null;
+    // The jungle's own door is its gate.
+    if (b.place !== 'jungle') {
+      this.gate = marsGate(b.place === 'space' ? 'mars' : 'space');
+      this.gate.position.set(...b.gate.pos);
+      this.gate.rotation.y = b.gate.yaw;
+      this.scene.add(this.gate);
+    }
+    const inSpace = b.place === 'space';
+    const inJungle = b.place === 'jungle';
     const onMars = b.place === 'mars';
     if (onMars && !this.mars) {
       this.mars = marsWorld();
@@ -736,41 +773,86 @@ export class SpaceScene {
       this.mars.group.add(this.rallyView.group);
       this.scene.add(this.mars.group);
     }
+    if (onMars) this.loadSide();
+    if (inJungle && this.side && !this.jungle) {
+      this.jungle = this.side.jungle(this.phone);
+      this.jungle.group.position.y = MARS_GROUND;
+      this.scene.add(this.jungle.group);
+    }
     if (this.mars) this.mars.group.visible = onMars;
-    for (const o of this.spaceOnly) o.visible = !onMars;
-    this.planet.visible = !onMars;
-    if (!this.clocks[b.place]) {
+    if (this.desertDoor) this.desertDoor.group.visible = onMars;
+    if (this.jungle) this.jungle.group.visible = inJungle;
+    for (const o of this.spaceOnly) o.visible = inSpace;
+    this.planet.visible = inSpace;
+    this.rocks.group.visible = inSpace;
+    this.outposts.group.visible = inSpace;
+    this.meteors.group.visible = inSpace;
+    // The jungle has a ring planet of its own over the temple, so neither of these goes there.
+    if (!inJungle && !this.clocks[b.place]) {
       const clock = onMars ? marsClock(this.phone) : spaceClock(this.phone);
       this.clocks[b.place] = clock;
       this.scene.add(clock.group);
     }
-    if (this.clocks.space) this.clocks.space.group.visible = !onMars;
+    if (this.clocks.space) this.clocks.space.group.visible = inSpace;
     if (this.clocks.mars) this.clocks.mars.group.visible = onMars;
-    this.rocks.group.visible = !onMars;
-    this.outposts.group.visible = !onMars;
-    this.meteors.group.visible = !onMars;
     // Mars: a low gold sun behind the city, the shadows filled by a dusty sky. Space: a hard sun.
-    const L = MARS_SUNLIGHT;
+    const L = onMars ? MARS_SUNLIGHT : inJungle ? JUNGLE_SUNLIGHT : SPACE_SUNLIGHT;
     if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
+    else if (inJungle) this.sun.position.set(...JUNGLE_LIGHT).multiplyScalar(100);
     else this.sun.position.copy(SUN_DIR).multiplyScalar(100);
-    this.sun.color.set(onMars ? L.sun : '#ffd8b0');
-    this.sun.intensity = onMars ? L.power : SPACE_SUN;
-    this.fill.color.set(onMars ? L.sky : '#4a3c30');
-    this.fill.groundColor.set(onMars ? L.sand : '#0a0806');
-    this.fill.intensity = onMars ? L.fill : 0.5;
+    this.sun.color.set(L.sun);
+    this.sun.intensity = L.power;
+    this.fill.color.set(L.sky);
+    this.fill.groundColor.set(L.sand);
+    this.fill.intensity = L.fill;
     if (onMars) {
       (this.scene.fog as THREE.FogExp2).density = MARS_FOG;
       (this.scene.fog as THREE.FogExp2).color.set(MARS_SKY);
       (this.scene.background as THREE.Color).set(MARS_SKY);
     }
+    if (inJungle) (this.scene.fog as THREE.FogExp2).density = JUNGLE_FOG;
+  }
+
+  /** Fetches the other side of Mars, once: its door then stands in the desert. */
+  private loadSide(): Promise<void> {
+    this.sideLoading ??= import('./jungle-side').then(
+      (side) => {
+        this.side = side;
+        this.desertDoor = side.desertDoor();
+        this.desertDoor.group.visible = this.place === 'mars';
+        this.passage = side.hyperPassage();
+        this.scene.add(this.desertDoor.group, this.passage.group);
+      },
+      () => {
+        // No signal: the next try over the desert, or at the door, fetches it again.
+        this.sideLoading = null;
+      },
+    );
+    return this.sideLoading;
+  }
+
+  /** Into the tunnel that leads to a place: the hyperspeed passage to or from the jungle. */
+  private rideTo(to: Place) {
+    const passage = to === 'jungle' || this.place === 'jungle' ? this.passage : null;
+    if (passage) passage.toward = to === 'jungle' ? 'jungle' : 'desert';
+    this.ride = passage ?? this.tunnel;
+    this.tunnelAt = 0;
+    this.tunnelTo = to;
+    if (to === 'jungle' && !this.side)
+      this.loadSide().then(() => {
+        if (this.side || this.tunnelTo !== 'jungle') return;
+        this.tunnelTo = null;
+        this.onEvent({ type: 'radio', who: 'commander', text: DOOR_SHUT });
+      });
   }
 
   /** Through the gate: the fight starts over in the other place, and you come out of its gate. */
   goTo(place: Place) {
+    const from = this.place;
     this.place = place;
     const lockOn = this.battle.lockOn;
     this.newRound(place);
-    arriveAtGate(this.battle);
+    arriveAtGate(this.battle, from);
     setLockOn(this.battle, lockOn);
     this.buildProps();
     this.buildFighters();
@@ -783,10 +865,7 @@ export class SpaceScene {
     this.onEvent({
       type: 'radio',
       who: 'commander',
-      text:
-        place === 'mars'
-          ? 'Pirates over Mars. To race the desert, fly low through the start under our carrier.'
-          : 'Back with the fleet. Good flying down there.',
+      text: ARRIVALS[place],
     });
   }
 
@@ -903,8 +982,7 @@ export class SpaceScene {
     this.showing = null;
     if (this.place !== 'mars') {
       this.rallyNext = true;
-      this.tunnelAt = 0;
-      this.tunnelTo = 'mars';
+      this.rideTo('mars');
       return;
     }
     if (this.battle.phase !== 'fight' || !playerOf(this.battle).alive) this.reset();
@@ -961,7 +1039,12 @@ export class SpaceScene {
   private newRound(place: Place, seed?: number) {
     this.rally = null;
     this.rallyRest = 0;
-    this.battle = newBattle(seed, { ...setupOf(this.design), place, mods: this.mods });
+    this.battle = newBattle(seed, {
+      ...setupOf(this.design),
+      place,
+      mods: this.mods,
+      jungle: this.side?.JUNGLE_SOLIDS,
+    });
     this.mission = newMission(this.battle);
     this.nova = newNova();
     this.swarm = newSwarm();
@@ -1079,6 +1162,9 @@ export class SpaceScene {
     // Riding the tunnel: the fight holds; halfway in, the other place is swapped in behind it.
     if (this.tunnelAt >= 0) {
       this.tunnelAt += dt;
+      // The jungle's code still on its way: the ride goes on until it is here.
+      if (this.tunnelTo === 'jungle' && !this.side)
+        this.tunnelAt = Math.min(this.tunnelAt, TUNNEL_SWAP * 0.95);
       if (this.tunnelTo && this.tunnelAt >= TUNNEL_SWAP) {
         const to = this.tunnelTo;
         this.tunnelTo = null;
@@ -1098,6 +1184,7 @@ export class SpaceScene {
     else if (this.rally) this.race(this.rally, dt);
     else {
       const before = playerOf(this.battle).pos;
+      this.battle.clock = this.t;
       step(this.battle, this.pad, dt);
       stepMission(this.battle, this.mission, dt);
       if (this.battle.place === 'space') {
@@ -1114,8 +1201,7 @@ export class SpaceScene {
     for (const e of this.battle.events) {
       if (e.type === 'travel') {
         this.onEvent(e);
-        this.tunnelAt = 0;
-        this.tunnelTo = e.to;
+        this.rideTo(e.to);
         break;
       }
       if (e.type === 'boom') {
@@ -1182,6 +1268,7 @@ export class SpaceScene {
         this.warpKick = 1;
         this.snapCamera();
         // Every portal rides the deep amber tunnel, not only the gate to Mars (asked 2026-12-21).
+        this.ride = this.tunnel;
         this.tunnelAt = 0;
         this.tunnelTo = null;
       }
@@ -1215,9 +1302,12 @@ export class SpaceScene {
     // The world's own time, not the game's: everybody sees the rings meet on the hour.
     this.clocks[this.battle.place]?.follow(worldTime(), this.camera);
     this.lightSky();
-    this.tunnel.group.position.copy(this.camera.position);
-    this.tunnel.group.quaternion.copy(this.camera.quaternion);
-    this.tunnel.update(this.t, this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
+    for (const v of [this.tunnel, this.passage]) {
+      if (!v) continue;
+      v.group.position.copy(this.camera.position);
+      v.group.quaternion.copy(this.camera.quaternion);
+      v.update(this.t, v === this.ride && this.tunnelAt >= 0 ? tunnelFade(this.tunnelAt) : 0);
+    }
     this.renderer.render(this.scene, this.camera);
     this.sendStatus(false);
   }
@@ -1227,6 +1317,11 @@ export class SpaceScene {
   private lightSky() {
     if (this.battle.place === 'mars') {
       this.mars?.haze(this.camera, (this.scene.fog as THREE.FogExp2).color);
+      return;
+    }
+    if (this.battle.place === 'jungle') {
+      const way = this.camera.getWorldDirection(new THREE.Vector3());
+      this.jungle?.haze(way, (this.scene.fog as THREE.FogExp2).color);
       return;
     }
     const k = this.design.planet === 'none' ? 0 : sunsetAt(this.t);
@@ -1335,7 +1430,9 @@ export class SpaceScene {
       turnPortal(this.gate, this.t);
       (this.gate.userData.tick as (t: number) => void)(this.t);
     }
-    this.mars?.update(this.t, this.camera);
+    if (this.place === 'jungle') this.jungle?.update(this.t, this.camera);
+    else this.mars?.update(this.t, this.camera);
+    if (this.place === 'mars') this.desertDoor?.update(this.t);
     if (this.place === 'mars')
       this.rallyView?.update(
         this.rally,
@@ -1525,10 +1622,7 @@ export class SpaceScene {
     this.camPos.lerp(pos, k);
     this.camLook.lerp(look, Math.min(1, k * 1.5));
     this.camera.position.copy(this.camPos);
-    if (this.place === 'mars') {
-      const sand = marsFloor([this.camPos.x, 0, this.camPos.z]) + SAND_CLEAR;
-      this.camera.position.y = Math.max(this.camera.position.y, sand);
-    }
+    this.camera.position.set(...holdOff(this.place, this.camPos.toArray(), SAND_CLEAR));
     if (this.shake > 0) {
       const a = SPRING.shake * this.shake ** 2;
       this.camera.position.add(

@@ -147,6 +147,7 @@ side). Later you can play either side, each with its own base, station and mothe
 
 - **Pirate bases**: dark inside, red, orange and sometimes yellow neon, tubes you fly through with
   neon light circles.
+- **LIGHT BLADE FIGHT** in the space menu, under WALK THE MOTHERSHIP, opens the blade fight (`drive-blade.md`).
 - **The pirates' ball room** (his picture, inspiration/round5/pirate-ball-room-*): walking inside
   the pirate mothership, a hall around a great ball sits nearly dark. Press a button there and the
   whole room lights up at once in a reddish glow.
@@ -1432,7 +1433,82 @@ the liquid". The plan is data in `lib/art/deep-mine.ts` and `lib/art/deep-mine-t
 - **Light on a phone.** The ground, the copper and each machine have a coarse copy for far off, and the
   small machines are not drawn from afar.
 
-## Round 37: the super clocks
+## Round 36: the high railway (built 2026-12-24)
+
+Asked 2026-12-24: "a Mars train … that goes on rails that are high up … this railroad that's up in
+Mars connecting things", with "stuff moving up, stuff moving down", and above all: "the light effects
+are the most important thing of it all. They create the atmosphere the best." The plan is data in
+`lib/art/mars-rail.ts`; the view is `components/space/mars-rail.ts`, its light
+`components/space/rail-light.ts`. (Round 35 is the deep mine's.)
+
+- **The line.** One loop of 17 km, 140 to 225 m over the sand, two tracks side by side on tall copper
+  piers with arches between them. It keeps clear of everything built on Mars, and the dunes run on
+  under it.
+- **Seven stops**: the mesa towns, the city of towers, the oasis, the dome city, the crater, the mine
+  and the cliff city. Each is a ribbed copper hall with amber glass, open along its roof, on a tower
+  with round windows. Two lit lifts ride up and down each tower. One small golden dome stands at the
+  towers' stop.
+- **Eight trains**, four each way. They slow down, wait at each stop and pull away; once round takes
+  about five minutes. Half carry people, in round-windowed cars; half carry what the mines give:
+  glowing ore in open wagons and red liquid in glass.
+- **The light runs with the trains.** The line sleeps in ember. Beads of light run on ahead of a
+  train, the edges of the deck burn amber under it, and they cool to red behind it. As it passes, the
+  same light drips down the piers, hangs under the deck as rays in the dust, slides over the sand as a
+  warm pool and falls on the copper round it. Each lamp throws a long beam, thicker in a storm, and
+  sparks fall from the wheels. Light stands over the roof of each hall and grows as a train comes in.
+- Trains follow the clock alone, so what you see and what you bump into always agree. The deck, piers,
+  halls and trains are solid; you can fly under the arches and through the halls. Pirates climb over
+  the line but do not mind the trains.
+- **Light on a phone**: the line is cut into pieces, each with a coarse copy for far away, and cars far
+  from you are drawn simply. Each kind of light is one drawing for the whole railway.
+
+## Round 37: the jungle side of Mars
+
+Asked 2026-12-24: "the other side of Mars … connected by a hyperspeed passage … and a door", a deep
+alien jungle with stone temples "with our own twist", super clocks, "red liquid through the tubes and
+red lakes", "very deep mines … with whole ecosystems in them", a city "on many levels … almost like
+it's flying rocks", big shapes "like from the Nazca lines from above"; then of the clock temple: "make
+that one be above a whole complex of those temples … stairs … water running down … bridges above …
+it can be golden liquid … the stone above is a bit too big and disconnected", with towers on both sides
+and "a massive golden bell".
+
+- **A second door on Mars**, a stone ring in the desert, leads through a passage of red light to the
+  jungle, and the same door leads home. It is a place of its own, like space and Mars. If its code
+  is still on the way, the ride lasts until it is there.
+- **One plan from the sky.** A red lake in the middle, straight ways and circles round it, and the
+  same left and right: the great temple north, the door south, the city west, the mine east. Six
+  engraved figures lie between the ways and mark ground for what comes next.
+- **The great temple.** Seven levels climb from the lake to the clock temple, on one straight line,
+  so every fall and arch stands over the last. **Liquid gold** comes out from under the clock, falls
+  at every level and meets the red in the lake; a thinner stream falls down each side. The river is
+  one unbroken sheet of smooth liquid metal: it fills its bed, curls over each lip, draws out into
+  threads as it falls and marbles the red where it enters the lake. Great stairs run beside it. A
+  small bridge crosses above every fall, and three great arched bridges span from temple to temple.
+  Two lesser temples stand on each level, in three kinds: a hall of columns with a gold dome, a
+  small clock with wheels in its ring, a stepped pyramid. The highest pair of pyramids has flat,
+  open roofs.
+- **The golden bell** hangs over the river in the highest bridge. A small crystal stands in a gold
+  claw on the crown of the clock temple. Two pairs of tall rock towers stand behind it, and a temple
+  of blades on either side.
+- **One clock.** The planet of seven rings hangs over the great temple, on its line. The three rings
+  in the temple's clock lie as the planet's three innermost do, read off the world's own time, so on
+  every full hour they all lie in one circle, for everybody at once, and the golden bell swings
+  wide.
+- **Carving.** Circles in circles run in bands along every edge, and a flower of circles lies in
+  walls and floors. A golden light climbs through the carving with the breath of the planet.
+- **The city** stands on flying rocks at many heights, joined by bridges that reach rock at both
+  ends.
+- **The mine** is a cavern you can fly down into: jungle on its ledges, fires, springs and wheels,
+  cars that ride the tubes, and a lake at the bottom.
+- **One breath** with the desert side: the same slow beat (Round 35) runs in the red, the fires and
+  the machines.
+- **Solid**: stone, temples, the bell, great bridges, rocks, towers and the cavern's walls stop a
+  ship. The line up the golden river is open, under the great bridges, and so is the way out through
+  the clock.
+- **Lighter on a phone**: fewer plants and lamps, and simpler trees sooner.
+- **Kept out of the first load**: the jungle's code comes only when you first ride there.
+
+## Round 38: the super clocks
 
 Asked 2026-12-24: "huge rings coming into each other … an entire huge planet in the distance that's
 like that … a higher, more intelligent clock. And also in space". The time is data in

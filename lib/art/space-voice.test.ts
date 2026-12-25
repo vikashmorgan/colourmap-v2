@@ -52,6 +52,7 @@ describe('zones', () => {
     const mars = newBattle(11, { place: 'mars' });
     expect(zoneAt(mars, REPAIR_AT)).toBeNull();
     expect(zoneAt(mars, [OASIS.x + 300, -200, OASIS.z])).toBe('oasis');
+    expect(zoneAt(newBattle(11, { place: 'jungle' }), [300, 0, 100])).toBeNull();
     expect(zoneAt(newBattle(11), [OASIS.x, -200, OASIS.z])).not.toBe('oasis');
   });
 

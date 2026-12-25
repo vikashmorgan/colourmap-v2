@@ -1,0 +1,502 @@
+'use client';
+
+/**
+ * The light blade fight (docs/specs/drive-blade.md): the screen over it. One thumb walks, the other
+ * strikes, jumps, guards and pushes; at the big moments a button comes up over whoever it is about.
+ */
+
+import Link from 'next/link';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { DuelScene, DuelStatus } from '@/components/blade/scene';
+import { BladeAudio } from '@/components/blade/sound';
+import { NO_SELECT, padOf } from '@/components/Mothership';
+import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
+import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
+import { bladeCue } from '@/lib/art/blade-sound';
+
+const ink = 'rgba(245,236,220,';
+const serif = 'var(--font-serif), Georgia, serif';
+
+const START: DuelStatus = {
+  life: 1,
+  charge: 0,
+  power: '',
+  stage: 0,
+  rival: null,
+  prompt: null,
+  lock: 0,
+  hung: 0,
+  over: 'none',
+};
+
+/** The word on the button that comes up. */
+export const PROMPTS: Record<NonNullable<Prompt>['kind'], string> = {
+  finish: 'Finish',
+  lock: 'Tap tap',
+  jump: 'Jump',
+  guard: 'Guard',
+  push: 'Push',
+};
+
+/** What a key does, or null. */
+export function keyOf(key: string): Command | 'guard' | null {
+  const k = key.toLowerCase();
+  if (k === 'j' || k === 'enter') return 'strike';
+  if (k === ' ') return 'jump';
+  if (k === 'k' || k === 'shift') return 'guard';
+  if (k === 'l' || k === 'f') return 'push';
+  return null;
+}
+
+/** A thin line of light: how much is left. */
+function Line({ u, colour, label }: { u: number; colour: string; label: string }) {
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: 4,
+        borderRadius: 4,
+        background: `${ink}0.14)`,
+      }}
+    >
+      <meter
+        aria-label={label}
+        min={0}
+        max={1}
+        value={u}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0 }}
+      />
+      <div
+        style={{
+          width: `${Math.max(0, u) * 100}%`,
+          height: '100%',
+          borderRadius: 4,
+          background: colour,
+          boxShadow: `0 0 12px ${colour}`,
+          transition: 'width 160ms ease-out',
+        }}
+      />
+    </div>
+  );
+}
+
+export default function BladeDuel() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<DuelScene | null>(null);
+  const promptRef = useRef<HTMLButtonElement>(null);
+  const [status, setStatus] = useState<DuelStatus>(START);
+  const [title, setTitle] = useState('');
+  const [ended, setEnded] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const guard = useCallback((on: boolean) => {
+    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, guard: on };
+  }, []);
+  const press = (what: Command) => sceneRef.current?.press(what);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let scene: DuelScene | null = null;
+    let gone = false;
+    const sound = new BladeAudio();
+    const keys = new Set<string>();
+    const wake = () => sound.start();
+    const walk = () => {
+      const { x, y } = padOf(keys);
+      if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, x, y };
+    };
+    const onKey = (e: KeyboardEvent, down: boolean) => {
+      const what = keyOf(e.key);
+      if (what === 'guard') guard(down);
+      else if (what) {
+        if (down && !e.repeat) sceneRef.current?.press(what);
+        if (e.key === ' ') e.preventDefault();
+      } else {
+        const k = e.key.toLowerCase();
+        if (down) keys.add(k);
+        else keys.delete(k);
+        walk();
+      }
+    };
+    const down = (e: KeyboardEvent) => onKey(e, true);
+    const up = (e: KeyboardEvent) => onKey(e, false);
+    const still = () => {
+      keys.clear();
+      walk();
+      guard(false);
+    };
+    const fit = () => scene?.resize(canvas.clientWidth, canvas.clientHeight);
+    // three.js is loaded only here, in the browser.
+    import('@/components/blade/scene')
+      .then(({ DuelScene }) => {
+        if (gone) return;
+        const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
+        const stage = Number.isInteger(from) ? Math.max(0, Math.min(STAGES.length - 1, from)) : 0;
+        scene = new DuelScene(canvas, { stage });
+        sceneRef.current = scene;
+        scene.onStatus = setStatus;
+        scene.onHum = (mine, theirs) => sound.hum(mine, theirs);
+        scene.onEvents = (events, ear) => {
+          for (const e of events) {
+            const cue = bladeCue(e, ear);
+            if (cue) sound.play(cue);
+            if (e.type === 'stage') setTitle(e.name);
+          }
+        };
+        scene.onPrompt = (at) => {
+          const el = promptRef.current;
+          if (!el || !at) return;
+          // Kept clear of the edges and of the thumbs.
+          const x = Math.max(0.16, Math.min(0.84, at.x));
+          const y = Math.max(0.2, Math.min(0.55, at.y));
+          el.style.left = `${x * 100}%`;
+          el.style.top = `${y * 100}%`;
+        };
+      })
+      .catch((err) => {
+        console.error('The blade fight could not start', err);
+        setFailed(true);
+      });
+    window.addEventListener('resize', fit);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', still);
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      gone = true;
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', still);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+      sound.dispose();
+      scene?.dispose();
+      sceneRef.current = null;
+    };
+  }, [guard]);
+
+  useEffect(() => {
+    if (!title) return;
+    const id = setTimeout(() => setTitle(''), 2200);
+    return () => clearTimeout(id);
+  }, [title]);
+
+  // The last cut is worth seeing: the words wait until it has landed and settled.
+  useEffect(() => {
+    if (status.over === 'none') {
+      setEnded(false);
+      return;
+    }
+    const id = setTimeout(() => setEnded(true), status.over === 'won' ? 3000 : 1400);
+    return () => clearTimeout(id);
+  }, [status.over]);
+
+  const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const steer = (x: number, y: number) => {
+    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, x, y };
+  };
+  const stickDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current) return;
+    stickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setStick({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+  };
+  const stickMove = (e: PointerEvent<HTMLDivElement>) => {
+    const st = stickRef.current;
+    if (!st || st.id !== e.pointerId) return;
+    const p = stickOf(e.clientX - st.x, e.clientY - st.y);
+    steer(p.turn, p.climb);
+    setStick({ x: st.x, y: st.y, dx: p.turn * STICK_REACH, dy: -p.climb * STICK_REACH });
+  };
+  const stickUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current?.id !== e.pointerId) return;
+    stickRef.current = null;
+    setStick(null);
+    steer(0, 0);
+  };
+
+  const prompt = status.prompt;
+  const calls = prompt?.kind;
+  const round = (size: number, lit: boolean): CSSProperties => ({
+    width: size,
+    height: size,
+    borderRadius: '50%',
+    border: `1px solid ${lit ? 'rgba(255,214,140,1)' : 'rgba(242,172,58,0.55)'}`,
+    background: lit ? 'rgba(190,100,30,0.7)' : 'rgba(60,28,14,0.5)',
+    boxShadow: lit ? '0 0 32px rgba(255,170,70,0.8)' : 'none',
+    color: '#F5ECDC',
+    fontFamily: serif,
+    fontSize: size > 80 ? 20 : 16,
+    cursor: 'pointer',
+    touchAction: 'none',
+    pointerEvents: 'auto',
+    position: 'absolute',
+    transition: 'background 120ms, box-shadow 120ms',
+  });
+  const act = (what: Command) => (e: PointerEvent) => {
+    e.preventDefault();
+    press(what);
+  };
+  const holdGuard = {
+    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      guard(true);
+    },
+    onPointerUp: () => guard(false),
+    onPointerCancel: () => guard(false),
+    onLostPointerCapture: () => guard(false),
+  };
+  const full = status.charge >= 1;
+  const core = full ? 'rgb(150,78,24)' : 'rgb(48,24,13)';
+  const pill: CSSProperties = {
+    border: `1px solid ${ink}0.35)`,
+    background: 'rgba(28,20,14,0.6)',
+    color: `${ink}0.92)`,
+    fontFamily: serif,
+    borderRadius: 999,
+    padding: '8px 16px',
+    fontSize: 14,
+    cursor: 'pointer',
+    textDecoration: 'none',
+  };
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1300,
+        background: '#070505',
+        fontFamily: serif,
+        color: `${ink}0.92)`,
+        touchAction: 'none',
+        overflow: 'hidden',
+        ...NO_SELECT,
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <canvas
+        ref={canvasRef}
+        data-testid="blade-canvas"
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      />
+      {failed && (
+        <p
+          role="alert"
+          style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
+        >
+          This needs WebGL, which this browser has turned off.
+        </p>
+      )}
+      <header
+        style={{
+          position: 'absolute',
+          top: 'calc(16px + env(safe-area-inset-top))',
+          left: 16,
+          right: 16,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 24,
+          zIndex: 2,
+        }}
+      >
+        <div style={{ width: 'min(44vw, 260px)', display: 'grid', gap: 16, paddingTop: 12 }}>
+          <Line u={status.life} colour="#f2ac3a" label="Your life" />
+          {status.rival !== null && (
+            <div style={{ display: 'grid', gap: 4 }}>
+              <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>ECLIPSE</span>
+              <Line u={status.rival} colour="#ff3a24" label="Eclipse" />
+            </div>
+          )}
+        </div>
+        <Link href="/geometry-field/mothership" style={pill}>
+          Leave
+        </Link>
+      </header>
+      {title && status.over === 'none' && (
+        <p
+          data-testid="stage"
+          style={{
+            position: 'absolute',
+            top: '22%',
+            width: '100%',
+            margin: 0,
+            textAlign: 'center',
+            fontSize: 24,
+            letterSpacing: '0.2em',
+            color: '#F5ECDC',
+            textShadow: '0 0 24px rgba(255,140,50,0.7), 0 1px 8px rgba(7,5,5,0.9)',
+            pointerEvents: 'none',
+          }}
+        >
+          {title}
+        </p>
+      )}
+      {/* The left thumb's half: put it down anywhere and roll it. */}
+      <div
+        data-testid="stick"
+        onPointerDown={stickDown}
+        onPointerMove={stickMove}
+        onPointerUp={stickUp}
+        onPointerCancel={stickUp}
+        style={{ position: 'absolute', left: 0, bottom: 0, width: '50%', height: '60%' }}
+      />
+      <div
+        aria-hidden
+        style={{
+          position: 'absolute',
+          left: stick ? stick.x - STICK_REACH : 32,
+          ...(stick
+            ? { top: stick.y - STICK_REACH }
+            : { bottom: 'calc(56px + env(safe-area-inset-bottom))' }),
+          width: STICK_REACH * 2,
+          height: STICK_REACH * 2,
+          borderRadius: '50%',
+          border: `1px solid ${ink}${stick ? 0.3 : 0.18})`,
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: STICK_REACH - 20 + (stick?.dx ?? 0),
+            top: STICK_REACH - 20 + (stick?.dy ?? 0),
+            width: 40,
+            height: 40,
+            borderRadius: '50%',
+            background: `${ink}${stick ? 0.25 : 0.14})`,
+          }}
+        />
+      </div>
+      {status.over === 'none' && (
+        <nav
+          aria-label="Fight"
+          style={{
+            position: 'absolute',
+            right: 16,
+            bottom: 'calc(40px + env(safe-area-inset-bottom))',
+            width: 204,
+            height: 220,
+            pointerEvents: 'none',
+          }}
+        >
+          <button
+            type="button"
+            onPointerDown={act('strike')}
+            style={{
+              ...round(100, calls === 'finish' || calls === 'lock'),
+              right: 0,
+              bottom: 0,
+            }}
+          >
+            Strike
+          </button>
+          <button
+            type="button"
+            onPointerDown={act('jump')}
+            style={{ ...round(76, calls === 'jump'), right: 112, bottom: 4 }}
+          >
+            Jump
+          </button>
+          <button
+            type="button"
+            {...holdGuard}
+            style={{ ...round(76, calls === 'guard'), right: 84, bottom: 92 }}
+          >
+            Guard
+          </button>
+          <button
+            type="button"
+            aria-label={full ? `Force, ${status.power} ready` : 'Force'}
+            onPointerDown={act('push')}
+            style={{
+              ...round(76, calls === 'push' || full),
+              right: 0,
+              bottom: 116,
+              // The ring round it fills as your blows land.
+              border: '3px solid transparent',
+              background: `linear-gradient(${core}, ${core}) padding-box, conic-gradient(#ffcf7a ${status.charge * 360}deg, rgba(242,172,58,0.25) 0deg) border-box`,
+            }}
+          >
+            Force
+          </button>
+        </nav>
+      )}
+      {prompt && status.over === 'none' && (
+        <button
+          ref={promptRef}
+          type="button"
+          data-testid="prompt"
+          key={prompt.kind}
+          {...(prompt.kind === 'guard'
+            ? holdGuard
+            : {
+                onPointerDown: act(
+                  prompt.kind === 'jump' ? 'jump' : prompt.kind === 'push' ? 'push' : 'strike',
+                ),
+              })}
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '35%',
+            transform: 'translate(-50%, -50%)',
+            width: prompt.kind === 'finish' || prompt.kind === 'lock' ? 92 : 68,
+            height: prompt.kind === 'finish' || prompt.kind === 'lock' ? 92 : 68,
+            borderRadius: '50%',
+            border: '2px solid #ffd58a',
+            background: 'rgba(110,48,14,0.62)',
+            boxShadow: '0 0 36px rgba(255,170,70,0.75), inset 0 0 16px rgba(255,190,100,0.4)',
+            color: '#F5ECDC',
+            fontFamily: serif,
+            fontSize: prompt.kind === 'finish' || prompt.kind === 'lock' ? 20 : 16,
+            cursor: 'pointer',
+            touchAction: 'none',
+            zIndex: 1,
+          }}
+        >
+          {PROMPTS[prompt.kind]}
+        </button>
+      )}
+      {ended && (
+        <section
+          data-testid="over"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeContent: 'start center',
+            paddingTop: '24vh',
+            justifyItems: 'center',
+            gap: 24,
+            zIndex: 3,
+            background: 'radial-gradient(rgba(7,5,5,0.1), rgba(7,5,5,0.55))',
+          }}
+        >
+          <p style={{ margin: 0, fontSize: 32, textShadow: '0 1px 12px rgba(7,5,5,0.9)' }}>
+            {status.over === 'won' ? 'Eclipse is broken.' : 'You are down.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => sceneRef.current?.again()}
+            style={{ ...pill, fontSize: 20, padding: '12px 32px', borderColor: '#f2ac3a' }}
+          >
+            {status.over === 'won' ? 'Fight again' : 'Get up'}
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}
