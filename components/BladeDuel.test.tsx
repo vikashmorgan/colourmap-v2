@@ -202,6 +202,11 @@ describe('the blade fight on screen', () => {
     quiet.mockRestore();
   });
 
+  it('goes back to the fights when opened from there', () => {
+    render(<BladeDuel fights />);
+    expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
+  });
+
   it('puts everything away when you leave', async () => {
     const s = await mount();
     expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe(

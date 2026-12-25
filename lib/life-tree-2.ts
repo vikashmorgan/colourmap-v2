@@ -61,6 +61,8 @@ export const AREAS_2: Record<Branch, Area2[]> = {
         '/geometry-field/garage',
         '/geometry-field/space',
         '/geometry-field/mothership',
+        '/space-combat',
+        '/sword-fights',
       ],
     },
   ],

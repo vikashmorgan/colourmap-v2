@@ -552,6 +552,14 @@ describe('the launch menu, parts and the supernova', () => {
     window.history.pushState({}, '', '/');
   });
 
+  it('opens straight into the battle as Space Combat, with the way back to the fights', () => {
+    render(<SpaceFlight fights />);
+    expect(screen.queryByTestId('launch-menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('link', { name: 'All fights' }).getAttribute('href')).toBe('/fights');
+    expect(screen.queryByRole('link', { name: 'Space Race' })).toBeNull();
+  });
+
   it('strikes through a broken part and shows the heat and the overcharge', () => {
     fly();
     act(() =>

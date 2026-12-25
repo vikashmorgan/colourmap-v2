@@ -174,6 +174,16 @@ export const HUBS: Hub[] = [
         line: 'A fleet battle by Jupiter: motherships, asteroids, pirates',
       },
       {
+        href: '/space-combat',
+        label: 'Space Combat',
+        line: 'Straight into the ship battle against the pirates',
+      },
+      {
+        href: '/sword-fights',
+        label: 'Arena Sword Fights',
+        line: 'Light blade fights in five arenas',
+      },
+      {
         href: '/geometry-field/mothership',
         label: 'Mothership',
         line: 'Walk the Rebel mothership: hangar, command room, temple',
