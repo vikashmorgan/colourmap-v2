@@ -83,7 +83,8 @@ const run = (s: SpaceScene, secs: number) => {
 };
 
 // Some of these build space and Mars whole in one test: slow where coverage is counted.
-vi.setConfig({ testTimeout: 60_000 });
+// The Mars flights take 35 s on a fast CI machine under coverage, and 65 s on a slow one.
+vi.setConfig({ testTimeout: 180_000 });
 
 describe('the space scene', () => {
   it('sees wider in portrait than in landscape', () => {
