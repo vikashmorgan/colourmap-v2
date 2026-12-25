@@ -1577,6 +1577,30 @@ like that … a higher, more intelligent clock. And also in space". The time is 
 - **Shadows and shafts of light** between the rings are exact: every ring is a slice of a ball.
 - **On a phone** there are fewer towers, trees and steps through the light.
 
+## Round 39: the rally in the look of Mars (built 2026-12-25)
+
+Asked 2026-12-25, with a picture of a race lost on empty sand behind a gate that was never found:
+"develop mars rally with mars game style". The race ground takes on what Mars has become since: cracked
+rock, magma, copper and a little gold, pale shores. This replaces what round 25 says of the gates.
+
+- **You can see the way.** The track is paler, packed sand with a rim of dark burnt rock on each side,
+  cracked into plates. Light glows in the cracks and runs ahead of you round the loop, on the one slow
+  beat of Mars. Small copper lamps stand along both rims and brighten as it passes them.
+- **Nine copper arches** stand over the track in place of the bare flag poles. The one you must take
+  next is lit in gold, the others are dim. The torn red flags fly from their feet.
+- **The start is golden**, and so is one dome along the way. All other domes stay copper.
+- **Magma beside the track**, in five places: dark crust drifting on fire, embers over it and four small
+  wells that throw. In one stretch it lies on both sides. Skim it and your flame fills in under two
+  seconds: the wide line that pays. It never hurts you.
+- **A gate forgives.** Pass one outside its feet, up to 260 m from its middle, and it counts, only
+  without the bit of flame it gives. Go on without it and you are put back before it: "You missed a
+  gate". The finish still has to be driven through.
+- **The lake** pales toward the water in three soft steps like the green lakes, and the rocks' mirror
+  image in it has a soft edge.
+- **Solid**: the feet of the arches and the wells. The lamps are not.
+- Code: where it lies `lib/art/space-rally-land.ts`, how it looks `components/space/rally-way.ts` and the
+  sand in `components/space/rally-land.ts`.
+
 ## The duel arenas (built 2026-12-24)
 
 Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another

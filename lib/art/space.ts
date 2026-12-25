@@ -276,7 +276,17 @@ export type BattleEvent =
   /** Something in the Mars Rally (lib/art/space-rally.ts), with a line to show or none. */
   | { type: 'rally'; what: RallyNews; text: string | null };
 
-export type RallyNews = 'count' | 'go' | 'gate' | 'lap' | 'finish' | 'lost' | 'land' | 'splash';
+export type RallyNews =
+  | 'count'
+  | 'go'
+  | 'gate'
+  | 'lap'
+  | 'finish'
+  | 'lost'
+  | 'land'
+  | 'splash'
+  /** Skimming the magma, which fills the flame. */
+  | 'hot';
 
 /** Where the fight is: out in space, low over the Mars desert (asked 2026-12-20: "a portal to
  * Mars and another space fight above Mars landscape … with those satellite fields on Mars"), or over

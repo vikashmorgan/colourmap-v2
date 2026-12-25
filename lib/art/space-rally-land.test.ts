@@ -10,10 +10,16 @@ import {
   campSolids,
   courseAt,
   GATES,
+  gateFeet,
+  HOT,
+  HOT_OFF,
+  HOT_WELLS,
+  hotAt,
   JUMPS,
   LAKE,
   lakeAt,
   nearCourse,
+  onCourse,
   PLAIN,
   PLAIN_H,
   PLAIN_W,
@@ -21,6 +27,7 @@ import {
   RALLY_GATES,
   rallyFloor,
   rallySolids,
+  WAY_HALF,
 } from './space-rally-land';
 
 describe('the loop', () => {
@@ -78,6 +85,59 @@ describe('what stands on the plain', () => {
     const camps = campSolids(-320);
     expect(camps.filter((s) => s.tag === 'rally-camp')).toHaveLength(CAMPS.length);
     expect(camps.filter((s) => s.tag === 'rally-start')).toHaveLength(2);
+    expect(camps.filter((s) => s.tag === 'rally-gate')).toHaveLength((RALLY_GATES - 1) * 2);
+    expect(camps.filter((s) => s.tag === 'rally-well')).toHaveLength(HOT_WELLS.length);
+  });
+
+  it('stands the feet of its gates outside the way through, clear of rock and camps', () => {
+    for (const g of GATES.slice(1))
+      for (const [x, , z] of gateFeet(g)) {
+        expect(Math.hypot(x - g.x, z - g.z)).toBeGreaterThan(g.half + 8);
+        for (const b of BUTTES) expect(Math.hypot(x - b.x, z - b.z)).toBeGreaterThan(b.r + 6);
+        for (const c of CAMPS) expect(Math.hypot(x - c.x, z - c.z)).toBeGreaterThan(c.size + 8);
+      }
+  });
+});
+
+describe('the magma beside the track', () => {
+  const place = (s: number, off: number) => {
+    const c = courseAt(s);
+    return [c.x + Math.cos(c.yaw) * off, c.z - Math.sin(c.yaw) * off] as const;
+  };
+
+  it('knows which side of the track you are on', () => {
+    for (const off of [-60, 60]) {
+      const at = onCourse(...place(3000, off));
+      expect(Math.sign(at.off)).toBe(Math.sign(off));
+      expect(Math.abs(at.off)).toBeCloseTo(60, -1);
+    }
+  });
+
+  it('is molten in its middle, dry on the track and gone past its ends', () => {
+    for (const h of HOT) {
+      const mid = (h.from + h.to) / 2;
+      expect(hotAt(mid, h.side * HOT_OFF)).toBeLessThan(-5);
+      expect(hotAt(h.from - 40, h.side * HOT_OFF)).toBeGreaterThan(0);
+      for (let s = h.from; s <= h.to; s += 10)
+        for (const off of [-WAY_HALF, 0, WAY_HALF]) expect(hotAt(s, off)).toBeGreaterThan(5);
+    }
+  });
+
+  it('lies clear of rock, camps, gates and the lake', () => {
+    const hot = (x: number, z: number) => {
+      const c = onCourse(x, z);
+      return hotAt(c.s, c.off);
+    };
+    for (const h of HOT)
+      for (let s = h.from + 20; s < h.to; s += 20) {
+        const [x, z] = place(s, h.side * HOT_OFF);
+        expect(lakeAt(x, z)).toBe(0);
+        for (const b of BUTTES) expect(Math.hypot(x - b.x, z - b.z)).toBeGreaterThan(b.r);
+      }
+    for (const c of CAMPS) expect(hot(c.x, c.z)).toBeGreaterThan(c.size * 0.8);
+    for (const g of GATES.slice(1))
+      for (const [x, , z] of gateFeet(g)) expect(hot(x, z)).toBeGreaterThan(8);
+    for (const w of HOT_WELLS) expect(hot(w.x, w.z)).toBeLessThan(0);
   });
 });
 
