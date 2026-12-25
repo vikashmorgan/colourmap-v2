@@ -1,5 +1,5 @@
 /**
- * The super clock, drawn (docs/specs/drive-space.md, "Round 37: the super clocks"): seven rings from
+ * The super clock, drawn (docs/specs/drive-space.md, "Round 38: the super clocks"): seven rings from
  * lib/art/super-clock.ts round an ember, each made of what it counts. Gold for a breath, day and
  * night, twelve months, a life, a city, a forest, and the crust of a planet.
  *

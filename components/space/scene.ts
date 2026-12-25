@@ -105,6 +105,7 @@ import { hiddenBy, sunsetAt, sunToward } from '@/lib/art/space-sunset';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
+import { worldTime } from '@/lib/art/super-clock';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { crystalMeteors } from './crystal-land';
 import { Blasts, Debris, Smoke, Streaks, Trails } from './effects';
@@ -173,6 +174,7 @@ import { cutPortal, cutStation, hoop, PORTAL_CUTS, STATION_CUTS, type StationCut
 import { type RockField, rockField } from './rocks';
 import { weather } from './ship-paint';
 import { SpaceSound } from './sound';
+import { type FarClock, marsClock, spaceClock } from './super-clock';
 import { type SwarmView, swarmView } from './swarm';
 
 export interface SpaceStatus {
@@ -412,6 +414,8 @@ export class SpaceScene {
   private swarmPic: SwarmView = swarmView();
   private tunnelTo: Place | null = null;
   private planet!: THREE.Group;
+  /** The super clocks: open rings in space, the ring planet over Mars. Each is built when first seen. */
+  private clocks: Partial<Record<Place, FarClock>> = {};
   private haze: THREE.Sprite;
   private design: SpaceDesign;
   /** The design space's category being shown (the battle waits), or null in the fight. */
@@ -783,6 +787,14 @@ export class SpaceScene {
     this.rocks.group.visible = inSpace;
     this.outposts.group.visible = inSpace;
     this.meteors.group.visible = inSpace;
+    // The jungle has a ring planet of its own over the temple, so neither of these goes there.
+    if (!inJungle && !this.clocks[b.place]) {
+      const clock = onMars ? marsClock(this.phone) : spaceClock(this.phone);
+      this.clocks[b.place] = clock;
+      this.scene.add(clock.group);
+    }
+    if (this.clocks.space) this.clocks.space.group.visible = inSpace;
+    if (this.clocks.mars) this.clocks.mars.group.visible = onMars;
     // Mars: a low gold sun behind the city, the shadows filled by a dusty sky. Space: a hard sun.
     const L = onMars ? MARS_SUNLIGHT : inJungle ? JUNGLE_SUNLIGHT : SPACE_SUNLIGHT;
     if (onMars) this.sun.position.set(...MARS_LIGHT).multiplyScalar(100);
@@ -1287,6 +1299,8 @@ export class SpaceScene {
       .multiplyScalar(JUPITER_DISTANCE)
       .add(this.camera.position);
     turnPlanet(this.planet, this.t);
+    // The world's own time, not the game's: everybody sees the rings meet on the hour.
+    this.clocks[this.battle.place]?.follow(worldTime(), this.camera);
     this.lightSky();
     for (const v of [this.tunnel, this.passage]) {
       if (!v) continue;
@@ -1317,6 +1331,7 @@ export class SpaceScene {
     sunsetPlanet(this.planet, dir, k, gone);
     this.sun.position.copy(dir).multiplyScalar(100);
     this.sun.intensity = SPACE_SUN * (1 - 0.72 * gone);
+    this.clocks.space?.sunlight(dir, 1 - 0.72 * gone);
   }
 
   private placeCraft(c: Craft, v: FighterView, dt: number) {
