@@ -16,6 +16,7 @@ import {
   ringTurn,
   SAND_WALL,
   STARTS,
+  VISTAS,
   wallSpot,
   wallYaw,
   waveAt,
@@ -110,5 +111,12 @@ describe('the rings over the temple', () => {
     expect(ringShadow(last, INNER_TURN / 4)).toBeCloseTo(0);
     expect(Math.abs(ringShadow(last, 0))).toBeGreaterThan(1000);
     expect(new Set(RINGS.map((_, i) => ringAxle(i))).size).toBe(RINGS.length);
+  });
+});
+
+describe('where the land is at its best', () => {
+  it.each(ARENA_IDS)('knows a view from the %s', (id) => {
+    expect(VISTAS[id].length).toBeGreaterThan(0);
+    for (const v of VISTAS[id]) expect(v).toBeGreaterThanOrEqual(0);
   });
 });
