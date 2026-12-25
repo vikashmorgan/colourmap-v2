@@ -28,4 +28,10 @@ export const FIGHTS: Fight[] = [
     line: 'Into the mounds the aliens build, down to their queen',
     picture: '/fights/mound-hunt.webp',
   },
+  {
+    href: '/lizard-rider',
+    name: 'Lizard Rider',
+    line: 'On a fire-spitting lizard, against crabs and termites',
+    picture: '/fights/lizard-rider.webp',
+  },
 ];

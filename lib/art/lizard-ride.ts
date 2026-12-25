@@ -5,17 +5,18 @@
  * their numbers are the mothership's (space-crabs.ts); here they dig themselves out of the sand.
  */
 
-import { strideAt } from './lizard';
+import { PLAN, REST, spineAt, strideAt } from './lizard';
 import {
   BACK_TIME,
   CRABS,
   type Crab,
   type CrabEvent,
   type CrabKind,
+  type CrabSpec,
+  type CrabState,
   GUNS,
   type GunBolt,
   type GunId,
-  lineHits,
   otherGun,
   POP_TIME,
   SNAP_AT,
@@ -36,11 +37,17 @@ export interface Land {
 }
 
 export const RUN = 26;
+/**
+ * The superboost, to travel: it springs, opens its wings and glides ahead `high` metres over the
+ * sand at `speed`, for `time` seconds. Then it comes down, runs on by itself for `rest` seconds, and
+ * can go again.
+ */
+export const GLIDE = { speed: 60, pull: 34, up: 16, high: 9, time: 4.5, sink: 7, rest: 2 };
 export const BACK_UP = 3.5;
 const PICK_UP = 13;
 const BRAKE = 20;
 /** Radians a second it turns, at a walk and flat out. */
-const TURN = { slow: 1.7, fast: 0.95 };
+const TURN = { slow: 1.7, fast: 0.95, glide: 0.8, swerve: 2 };
 export const LEAP = 11.5;
 /** Held down, Leap gathers this much more spring, in this many seconds. */
 export const GATHER = { more: 0.75, time: 0.8 };
@@ -76,9 +83,102 @@ export const LOST = 130;
 /** From this speed the lizard runs a small crab over. */
 export const TRAMPLE = 10;
 
+/** Up on its back legs it walks, and turns quicker than on four. */
+export const UPRIGHT = { run: 10, turn: 2.4, time: 0.55 };
+/** Its front claws, when it stands up: one swipe after the other, each landing `at` of the way in. */
+export const CLAW = { time: 0.4, at: 0.45, reach: 6.2, wide: 1.25, damage: 3, kick: 13 };
+/** What it spits while Fire is held: seconds between, on four feet and on two, and what a ball does
+ * to every crab within `blast` metres of where it bursts. */
+export const SPIT = {
+  every: { four: 1.6, two: 0.7 },
+  speed: 46,
+  range: 80,
+  blast: 4.2,
+  damage: 5,
+  kick: 11,
+};
+/** A kickflip: the lizard rolls once right round under you, in this long. */
+export const FLIP = { time: 0.7, up: 8 };
+/** From the end of its neck out to its mouth (m). */
+const SNOUT = 1.5;
+
+/* ── What comes at you ─────────────────────────────────────── */
+
+/** The crabs, and in the Lizard Rider game the termites too, with the mounds they pour out of. */
+export type FoeKind = CrabKind | 'mason' | 'warden' | 'nest';
+export const FOES: Record<FoeKind, CrabSpec> = {
+  ...CRABS,
+  mason: { hp: 4, speed: 5.6, r: 1.5, mid: 1.4, reach: 3.2, shove: 2.5 },
+  warden: { hp: 16, speed: 3.8, r: 2, mid: 1.9, reach: 4.2, shove: 5 },
+  nest: { hp: 45, speed: 0, r: 4.6, mid: 4.2, reach: 0, shove: 0 },
+};
+export interface Foe extends Omit<Crab, 'kind' | 'state'> {
+  kind: FoeKind;
+  state: CrabState | 'leap';
+  /** A leap: from where to where. */
+  from?: Vec2;
+  to?: Vec2;
+  /** A mound: the termites still inside, and seconds until the next comes out. */
+  brood?: FoeKind[];
+  hatch?: number;
+}
+/** What a foe sounds and bursts like: the small crab or the big one. */
+export const likeCrab = (k: FoeKind): CrabKind =>
+  k === 'mason' ? 'scuttler' : k === 'warden' || k === 'nest' ? 'brute' : k;
+
+/** A mason gathers itself, then flies at you: seconds, how high, and from how far. */
+export const SPRING = { wind: 0.3, fly: 0.6, high: 3.2, near: 6.5, far: 14 };
+/** How deep a mound starts, how fast it breaks out, and seconds between two termites. */
+const NEST = { deep: 9, rise: 7, hatch: 1.3 };
+
+/** In the game a bite costs the lizard life, and a wave beaten gives some back. */
+export const LIFE = 100;
+export const BITE: Record<FoeKind, number> = {
+  scuttler: 6,
+  brute: 14,
+  mason: 6,
+  warden: 14,
+  nest: 0,
+};
+export const MEND = 25;
+/** After a bite, seconds before the next can cost life. */
+const SPARE = 0.6;
+/** Each wave of the game is harder: more out at once, quicker, and tougher. */
+const hardOf = (r: Ride) => {
+  const n = r.game ? Math.max(0, r.wave - 1) : 0;
+  return {
+    out: Math.min(12, MAX_OUT + n),
+    haste: 1 + Math.min(0.6, 0.07 * n),
+    hp: 1 + Math.min(3, 0.2 * n),
+  };
+};
+
+/** The game's waves: crabs and termites from the first, a second mound from the fourth. */
+export const gameWave = (n: number): FoeKind[] => {
+  const crabs = waveOf(n).slice(n === 1 ? 1 : 0);
+  return ['nest', ...crabs, ...(n >= 4 ? (['nest'] as const) : [])];
+};
+/** The termites in one mound of wave `n`. */
+export const broodOf = (n: number): FoeKind[] => [
+  ...Array<FoeKind>(Math.min(6, 2 + n)).fill('mason'),
+  ...Array<FoeKind>(Math.min(2, Math.floor(n / 2))).fill('warden'),
+];
+
+export interface FireBall extends GunBolt {
+  /** Seconds since it left the mouth. */
+  age: number;
+}
+
 export type RideEvent =
   | CrabEvent
+  | { type: 'stand'; up: boolean }
+  | { type: 'swipe'; side: 1 | -1; hit: boolean }
+  | { type: 'spit'; id: number; from: Vec3 }
+  | { type: 'burn'; pos: Vec3 }
+  | { type: 'flip' }
+  | { type: 'over'; wave: number; beaten: number }
   | { type: 'leap' }
+  | { type: 'wings' }
   | { type: 'touch'; pos: Vec3; hard: number }
   | { type: 'dig'; pos: Vec3; kind: CrabKind }
   | { type: 'mount' }
@@ -93,6 +193,13 @@ export interface RidePad {
 export const STILL: RidePad = { x: 0, y: 0, fire: false };
 
 export interface Ride {
+  /** The Lizard Rider game: termites come too, and bites cost life. */
+  game: boolean;
+  life: number;
+  /** Seconds until a bite costs life again. */
+  spare: number;
+  /** The lizard has no life left: the game is done. */
+  over: boolean;
   riding: boolean;
   /** The lizard: its shoulders over the sand, and the way it faces. */
   lizard: {
@@ -110,6 +217,21 @@ export interface Ride {
     rise: number;
     /** Strides taken. */
     phase: number;
+    /** In a superboost: seconds of glide left (0: it is coming down); null when it is not. */
+    glide: number | null;
+    /** Seconds it runs on after one before it can start another. */
+    rest: number;
+    /** Told to go on its back legs, and how far up it is, 0 to 1. */
+    up: boolean;
+    stand: number;
+    /** Its claws: which paw swipes (+1 its left), and seconds into the swipe; null when they rest. */
+    claw: { side: 1 | -1; t: number } | null;
+    /** Seconds until it can spit again. */
+    spit: number;
+    /** How far through a kickflip it is, 0 to 1; null when it is not in one. */
+    flip: number | null;
+    /** It has done its flip in this leap. */
+    flipped: boolean;
   };
   /** You, on foot. */
   you: { pos: Vec2; yaw: number; speed: number };
@@ -121,10 +243,11 @@ export interface Ride {
   wave: number;
   /** Seconds until the next wave, or -1 while one is on. */
   wait: number;
-  queue: CrabKind[];
+  queue: FoeKind[];
   digIn: number;
-  crabs: Crab[];
+  crabs: Foe[];
   bolts: GunBolt[];
+  balls: FireBall[];
   nextId: number;
   popped: number;
   events: RideEvent[];
@@ -137,8 +260,18 @@ const toward = (v: number, to: number, by: number) => v + clamp(to - v, -by, by)
 const ease = (v: number, to: number, k: number, dt: number) =>
   v + (to - v) * (1 - Math.exp(-k * dt));
 
-export function newRide(land: Land, at: Vec2, yaw: number, rand: () => number = Math.random): Ride {
+export function newRide(
+  land: Land,
+  at: Vec2,
+  yaw: number,
+  rand: () => number = Math.random,
+  game = false,
+): Ride {
   return {
+    game,
+    life: LIFE,
+    spare: 0,
+    over: false,
     riding: true,
     lizard: {
       pos: at,
@@ -151,6 +284,14 @@ export function newRide(land: Land, at: Vec2, yaw: number, rand: () => number = 
       load: null,
       rise: 0,
       phase: 0,
+      glide: null,
+      rest: 0,
+      up: false,
+      stand: 0,
+      claw: null,
+      spit: 0,
+      flip: null,
+      flipped: false,
     },
     you: { pos: at, yaw, speed: 0 },
     gun: 'ray',
@@ -163,6 +304,7 @@ export function newRide(land: Land, at: Vec2, yaw: number, rand: () => number = 
     digIn: 0,
     crabs: [],
     bolts: [],
+    balls: [],
     nextId: 1,
     popped: 0,
     events: [],
@@ -197,6 +339,7 @@ export function muzzleOf(r: Ride, land: Land): Vec3 {
 
 /** What the action button would do now, or null. */
 export function actionOf(r: Ride): 'on' | 'off' | null {
+  if (r.over) return null;
   if (r.riding) return !r.lizard.air && Math.abs(r.lizard.speed) < HOP_OFF ? 'off' : null;
   const [x, z] = seatOf(r);
   return Math.hypot(r.you.pos[0] - x, r.you.pos[1] - z) < REACH ? 'on' : null;
@@ -223,6 +366,9 @@ export function act(r: Ride, land: Land): boolean {
   };
   r.lizard.speed = 0;
   r.lizard.load = null;
+  r.lizard.up = false;
+  r.lizard.rest = 0;
+  r.lizard.claw = null;
   r.riding = false;
   r.aim = { yaw: 0, tilt: 0 };
   r.events.push({ type: 'dismount' });
@@ -231,7 +377,7 @@ export function act(r: Ride, land: Land): boolean {
 
 /** Leap is pressed: it squats and gathers itself for as long as you hold. */
 export function gather(r: Ride): boolean {
-  if (!r.riding || r.lizard.air) return false;
+  if (r.over || !r.riding || r.lizard.air) return false;
   r.lizard.load = 0;
   return true;
 }
@@ -240,10 +386,51 @@ export function gather(r: Ride): boolean {
 export function leap(r: Ride): boolean {
   const { load } = r.lizard;
   r.lizard.load = null;
-  if (!r.riding || r.lizard.air) return false;
+  if (r.over || !r.riding || r.lizard.air) return false;
   r.lizard.air = true;
+  r.lizard.up = false;
+  r.lizard.flipped = false;
   r.lizard.vy = LEAP * (1 + GATHER.more * (load ?? 0)) + clamp(r.lizard.rise, 0, 5);
   r.events.push({ type: 'leap' });
+  return true;
+}
+
+/** Up on its back legs, or down on all four again. */
+export function standUp(r: Ride): boolean {
+  const l = r.lizard;
+  if (r.over || !r.riding || l.air) return false;
+  l.up = !l.up;
+  l.rest = 0;
+  l.load = null;
+  r.events.push({ type: 'stand', up: l.up });
+  return true;
+}
+
+/** Superboost: up it springs, and its wings open. In a leap they open where it is. */
+export function boost(r: Ride): boolean {
+  const l = r.lizard;
+  if (r.over || !r.riding || l.glide !== null || l.rest > 0) return false;
+  if (!l.air) {
+    leap(r);
+    l.vy = Math.max(l.vy, GLIDE.up);
+  }
+  l.glide = GLIDE.time;
+  r.events.push({ type: 'wings' });
+  return true;
+}
+
+/** The lizard springs if it stands, and rolls right round under you, like a skateboard. Once a
+ * leap. */
+export function kickflip(r: Ride): boolean {
+  const l = r.lizard;
+  if (r.over || !r.riding) return false;
+  if (!l.air) leap(r);
+  if (l.flipped) return false;
+  l.flip = 0;
+  l.flipped = true;
+  // Enough height to come round before it lands.
+  l.vy = Math.max(l.vy, FLIP.up);
+  r.events.push({ type: 'flip' });
   return true;
 }
 
@@ -253,19 +440,52 @@ export function swapGun(r: Ride): GunId {
 }
 
 export const crabsLeft = (r: Ride) =>
-  r.queue.length + r.crabs.filter((c) => c.state !== 'pop').length;
+  r.crabs.reduce(
+    (n, c) => n + (c.state === 'pop' ? 0 : 1 + (c.brood?.length ?? 0)),
+    r.queue.length + r.queue.filter((k) => k === 'nest').length * broodOf(r.wave).length,
+  );
 
 /* ── The lizard and you ────────────────────────────────────── */
 
+/** Gliding, which way round what stands ahead: + left, - right, 0 when the way is free. */
+function swerve(r: Ride, land: Land): number {
+  const l = r.lizard;
+  const [s, c] = [Math.sin(l.yaw), Math.cos(l.yaw)];
+  for (const d of [10, 20, 30, 42]) {
+    const to: Vec2 = [l.pos[0] + s * d, l.pos[1] + c * d];
+    const at = land.hold(to, 6, l.y);
+    const [dx, dz] = [at[0] - to[0], at[1] - to[1]];
+    if (Math.hypot(dx, dz) > 0.01) return dx * c - dz * s >= 0 ? 1 : -1;
+  }
+  return 0;
+}
+
 function run(r: Ride, land: Land, x: number, y: number, dt: number) {
   const l = r.lizard;
-  const want = y >= 0 ? y * RUN : y * BACK_UP;
+  l.stand = toward(l.stand, l.up ? 1 : 0, dt / UPRIGHT.time);
+  if (l.flip !== null) {
+    l.flip += dt / FLIP.time;
+    if (l.flip >= 1) l.flip = null;
+  }
+  // Pulling back is the brake: it brings a glide down too.
+  if (y < -0.3 || r.over) {
+    l.rest = 0;
+    if (l.glide !== null) l.glide = 0;
+  }
+  if (!l.air) l.rest = Math.max(0, l.rest - dt);
+  const top = l.up ? UPRIGHT.run : RUN;
+  const want = l.rest > 0 ? RUN : y >= 0 ? y * top : y * BACK_UP;
   // Off the ground it keeps the speed it leapt with.
   if (!l.air)
     l.speed = toward(l.speed, want, (Math.abs(want) < Math.abs(l.speed) ? BRAKE : PICK_UP) * dt);
+  else if (l.glide !== null) l.speed = toward(l.speed, GLIDE.speed, GLIDE.pull * dt);
   const pace = clamp(Math.abs(l.speed) / RUN, 0, 1);
-  const rate = TURN.slow + (TURN.fast - TURN.slow) * pace;
-  l.turn = ease(l.turn, -x * rate * (l.air ? 0.35 : 1), 7, dt);
+  const four = TURN.slow + (TURN.fast - TURN.slow) * pace;
+  const rate = l.glide !== null ? TURN.glide : four + (UPRIGHT.turn - four) * l.stand;
+  // It is too fast to be steered round a rock in time, so it sees to that itself.
+  const round = l.glide === null ? 0 : swerve(r, land);
+  const steer = round ? round * TURN.swerve : -x * rate * (l.air && l.glide === null ? 0.35 : 1);
+  l.turn = ease(l.turn, steer, 7, dt);
   l.yaw = wrap(l.yaw + l.turn * dt);
   if (l.load !== null) l.load = Math.min(1, l.load + dt / GATHER.time);
   // Its speed is along the slope, so a climb covers less ground, and is harder work.
@@ -290,7 +510,13 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
   if (!l.air) l.phase += (Math.sign(l.speed || 1) * steps * dt) / strideAt(pace);
   const floor = land.floor(...l.pos);
   if (l.air) {
-    l.vy -= FALL * dt;
+    if (l.glide !== null && l.vy < 6) {
+      // Its wings carry it: over the dunes ahead while the glide lasts, then gently down.
+      const on = land.floor(l.pos[0] + Math.sin(l.yaw) * 24, l.pos[1] + Math.cos(l.yaw) * 24);
+      const over = Math.max(floor, on) + GLIDE.high - l.y;
+      l.vy = ease(l.vy, l.glide > 0 ? clamp(over * 1.4, -GLIDE.sink, 9) : -GLIDE.sink, 4, dt);
+    } else l.vy -= FALL * dt;
+    if (l.glide !== null) l.glide = Math.max(0, l.glide - dt);
     l.y += l.vy * dt;
     if (l.vy < 0 && l.y <= floor) {
       r.events.push({
@@ -298,7 +524,10 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
         pos: [l.pos[0], floor, l.pos[1]],
         hard: clamp(-l.vy / 14, 0.3, 1.4),
       });
+      if (l.glide !== null) l.rest = GLIDE.rest;
+      l.glide = null;
       l.air = false;
+      l.flip = null;
       l.vy = 0;
       l.y = floor;
     }
@@ -309,6 +538,7 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
   const crest = l.rise > 6 && lift < l.rise - 7 && l.speed > 12;
   if (floor < was - BRINK || crest) {
     l.air = true;
+    l.flipped = false;
     l.vy = clamp(l.rise, -6, 9);
     l.load = null;
     l.rise = 0;
@@ -334,12 +564,25 @@ function follow(r: Ride, land: Land, dt: number) {
 
 /* ── The gun ───────────────────────────────────────────────── */
 
-const middle = (c: Crab): Vec3 => [c.pos[0], c.y + CRABS[c.kind].mid, c.pos[1]];
+const middle = (c: Foe): Vec3 => [c.pos[0], c.y + FOES[c.kind].mid, c.pos[1]];
+
+/** How far along a shot meets a foe, or null. */
+function hits(from: Vec3, dir: Vec3, len: number, c: Foe): number | null {
+  const m = middle(c);
+  const t = clamp(
+    (m[0] - from[0]) * dir[0] + (m[1] - from[1]) * dir[1] + (m[2] - from[2]) * dir[2],
+    0,
+    len,
+  );
+  const p = along(from, dir, t);
+  const { r } = FOES[c.kind];
+  return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]) > r ? null : Math.max(0, t - r * 0.6);
+}
 
 /** The crab the gun would shoot: near ones first, and those ahead before those behind. */
-export function findTarget(r: Ride): Crab | null {
+export function findTarget(r: Ride): Foe | null {
   const { pos, yaw } = youAt(r);
-  let best: Crab | null = null;
+  let best: Foe | null = null;
   let score = Number.POSITIVE_INFINITY;
   for (const c of r.crabs) {
     if (c.state === 'pop') continue;
@@ -349,7 +592,8 @@ export function findTarget(r: Ride): Crab | null {
     const off = Math.abs(wrap(Math.atan2(dx, dz) - yaw));
     if (d > RANGE || off > SWING) continue;
     // It stays on the one it has unless another is clearly better.
-    const s = d * (1 + off * 0.6) * (c.id === r.target ? 0.75 : 1);
+    // What bites goes before the mound it came from.
+    const s = d * (1 + off * 0.6) * (c.kind === 'nest' ? 1.7 : 1) * (c.id === r.target ? 0.75 : 1);
     if (s < score) {
       best = c;
       score = s;
@@ -383,22 +627,27 @@ export function sandAt(land: Land, from: Vec3, dir: Vec3): number {
   return RANGE;
 }
 
-function hurt(r: Ride, c: Crab, dir: Vec3, at: Vec3) {
-  const g = GUNS[r.gun];
+function hurt(
+  r: Ride,
+  c: Foe,
+  dir: Vec3,
+  at: Vec3,
+  g: { damage: number; kick: number } = GUNS[r.gun],
+) {
   c.hp -= g.damage;
   c.hurt = 1;
-  const heavy = c.kind === 'brute' ? 0.25 : 1;
+  const heavy = c.kind === 'nest' ? 0 : likeCrab(c.kind) === 'brute' ? 0.25 : 1;
   c.push = [c.push[0] + dir[0] * g.kick * heavy, c.push[1] + dir[2] * g.kick * heavy];
   r.events.push({ type: 'hit', pos: at, gun: r.gun, id: c.id });
   if (c.hp <= 0) burst(c);
 }
 
-const burst = (c: Crab) => {
+const burst = (c: Foe) => {
   c.state = 'pop';
   c.since = 0;
 };
 
-function aimGun(r: Ride, land: Land, target: Crab | null, dt: number) {
+function aimGun(r: Ride, land: Land, target: Foe | null, dt: number) {
   let yaw = 0;
   let tilt = 0;
   if (target) {
@@ -414,7 +663,7 @@ function aimGun(r: Ride, land: Land, target: Crab | null, dt: number) {
   r.aim.tilt = ease(r.aim.tilt, clamp(tilt, -0.7, 1), k, dt);
 }
 
-function shoot(r: Ride, land: Land, target: Crab | null) {
+function shoot(r: Ride, land: Land, target: Foe | null) {
   const g = GUNS[r.gun];
   const from = muzzleOf(r, land);
   const a = youAt(r).yaw + r.aim.yaw;
@@ -438,7 +687,7 @@ function shoot(r: Ride, land: Land, target: Crab | null) {
   }
   for (const c of r.crabs) {
     if (c.state === 'pop') continue;
-    const t = lineHits(from, dir, len, c);
+    const t = hits(from, dir, len, c);
     if (t !== null) hurt(r, c, dir, along(from, dir, t));
   }
   if (len < RANGE) r.events.push({ type: 'wall', pos: along(from, dir, len), gun: r.gun });
@@ -447,10 +696,10 @@ function shoot(r: Ride, land: Land, target: Crab | null) {
 function flyBolts(r: Ride, dt: number) {
   r.bolts = r.bolts.filter((b) => {
     const step = Math.min(b.left, BOLT * dt);
-    let first: { c: Crab; t: number } | null = null;
+    let first: { c: Foe; t: number } | null = null;
     for (const c of r.crabs) {
       if (c.state === 'pop') continue;
-      const t = lineHits(b.pos, b.dir, step, c);
+      const t = hits(b.pos, b.dir, step, c);
       if (t !== null && (!first || t < first.t)) first = { c, t };
     }
     if (first) {
@@ -461,6 +710,107 @@ function flyBolts(r: Ride, dt: number) {
     b.left -= step;
     if (b.left > 0) return true;
     r.events.push({ type: 'wall', pos: b.pos, gun: 'machine' });
+    return false;
+  });
+}
+
+/* ── Its claws and its fire ────────────────────────────────── */
+
+/** Where its mouth is. */
+export function mouthOf(r: Ride): Vec3 {
+  const { pos, y, yaw, stand } = r.lizard;
+  const [, up, z] = spineAt(PLAN.neck, { ...REST, stand });
+  const ahead = z + SNOUT;
+  return [pos[0] + Math.sin(yaw) * ahead, y + up, pos[1] + Math.cos(yaw) * ahead];
+}
+
+/** The crabs its claws can reach. */
+const inReach = (r: Ride) =>
+  r.crabs.filter((c) => {
+    if (c.state === 'pop' || c.state === 'drop') return false;
+    const dx = c.pos[0] - r.lizard.pos[0];
+    const dz = c.pos[1] - r.lizard.pos[1];
+    return (
+      Math.hypot(dx, dz) < CLAW.reach + FOES[c.kind].r &&
+      Math.abs(wrap(Math.atan2(dx, dz) - r.lizard.yaw)) < CLAW.wide
+    );
+  });
+
+/** Up on two legs it claws, left and right by turns, at any crab that comes near and all the while
+ * Fire is held. */
+function swipe(r: Ride, fire: boolean, dt: number) {
+  const l = r.lizard;
+  if (l.stand < 0.8) {
+    l.claw = null;
+    return;
+  }
+  if (!l.claw) {
+    if (fire || inReach(r).length > 0) l.claw = { side: 1, t: 0 };
+    return;
+  }
+  const { side, t } = l.claw;
+  l.claw.t += dt;
+  const at = CLAW.time * CLAW.at;
+  if (t < at && l.claw.t >= at) {
+    const near = inReach(r);
+    // Forward, and across to the other side.
+    const a = l.yaw - side * 0.5;
+    const dir: Vec3 = [Math.sin(a), 0, Math.cos(a)];
+    for (const c of near) hurt(r, c, dir, middle(c), CLAW);
+    r.events.push({ type: 'swipe', side, hit: near.length > 0 });
+  }
+  if (l.claw.t >= CLAW.time)
+    l.claw = fire || inReach(r).length > 0 ? { side: side > 0 ? -1 : 1, t: 0 } : null;
+}
+
+function spit(r: Ride, land: Land, target: Foe | null, fire: boolean, dt: number) {
+  const l = r.lizard;
+  l.spit = Math.max(0, l.spit - dt);
+  if (!r.riding || !fire || l.spit > 0 || l.flip !== null) return;
+  const from = mouthOf(r);
+  let to: Vec3 = [Math.sin(l.yaw), 0, Math.cos(l.yaw)];
+  if (target) {
+    const m = middle(target);
+    const d = Math.hypot(m[0] - from[0], m[1] - from[1], m[2] - from[2]) || 1;
+    const off = wrap(Math.atan2(m[0] - from[0], m[2] - from[2]) - l.yaw);
+    // Its neck turns only so far: what is behind it is yours to shoot.
+    if (Math.abs(off) < 1.3)
+      to = [(m[0] - from[0]) / d, (m[1] - from[1]) / d, (m[2] - from[2]) / d];
+  }
+  r.balls.push({
+    id: r.nextId++,
+    pos: from,
+    dir: to,
+    left: Math.min(SPIT.range, sandAt(land, from, to)),
+    age: 0,
+  });
+  r.events.push({ type: 'spit', id: r.nextId - 1, from });
+  l.spit = l.stand > 0.5 ? SPIT.every.two : SPIT.every.four;
+}
+
+function flyBalls(r: Ride, dt: number) {
+  r.balls = r.balls.filter((b) => {
+    b.age += dt;
+    const step = Math.min(b.left, (SPIT.speed + Math.max(0, r.lizard.speed)) * dt);
+    let hit = step;
+    for (const c of r.crabs) {
+      if (c.state === 'pop') continue;
+      const t = hits(b.pos, b.dir, step, c);
+      if (t !== null) hit = Math.min(hit, t);
+    }
+    b.pos = along(b.pos, b.dir, hit);
+    b.left -= hit;
+    if (hit === step && b.left > 0) return true;
+    for (const c of r.crabs) {
+      if (c.state === 'pop') continue;
+      const m = middle(c);
+      const d: Vec3 = [m[0] - b.pos[0], m[1] - b.pos[1], m[2] - b.pos[2]];
+      const far = Math.hypot(...d);
+      if (far > SPIT.blast + FOES[c.kind].r) continue;
+      const out: Vec3 = far > 0.3 ? [d[0] / far, 0, d[2] / far] : b.dir;
+      hurt(r, c, out, m, SPIT);
+    }
+    r.events.push({ type: 'burn', pos: b.pos });
     return false;
   });
 }
@@ -476,16 +826,16 @@ function ahead(r: Ride, land: Land): Vec2 {
   return land.hold([pos[0] + Math.sin(a) * d, pos[1] + Math.cos(a) * d], 3);
 }
 
-function dig(r: Ride, land: Land, kind: CrabKind) {
-  const at = ahead(r, land);
+function dig(r: Ride, land: Land, kind: FoeKind, at = ahead(r, land)): Foe {
   const floor = land.floor(...at);
   const you = youAt(r).pos;
-  r.crabs.push({
+  const deep = kind === 'nest' ? NEST.deep : DEEP * (likeCrab(kind) === 'brute' ? 1.6 : 1);
+  const c: Foe = {
     id: r.nextId++,
     kind,
     pos: at,
-    y: floor - DEEP * (kind === 'brute' ? 1.6 : 1),
-    hp: CRABS[kind].hp,
+    y: floor - deep,
+    hp: FOES[kind].hp * hardOf(r).hp,
     yaw: Math.atan2(you[0] - at[0], you[1] - at[1]),
     state: 'drop',
     since: 0,
@@ -493,15 +843,83 @@ function dig(r: Ride, land: Land, kind: CrabKind) {
     turnAt: 0.5 + r.rand(),
     push: [0, 0],
     hurt: 0,
-  });
-  r.events.push({ type: 'dig', pos: [at[0], floor, at[1]], kind });
+  };
+  if (kind === 'nest') Object.assign(c, { brood: broodOf(r.wave), hatch: NEST.hatch });
+  r.crabs.push(c);
+  r.events.push({ type: 'dig', pos: [at[0], floor, at[1]], kind: likeCrab(kind) });
+  return c;
 }
 
-function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
-  const spec = CRABS[c.kind];
+/** Something has its jaws in you: it costs you ground, and in the game some life. */
+function bite(r: Ride, land: Land, c: Foe) {
+  const { kind } = c;
+  const you = youAt(r).pos;
+  const d = Math.hypot(you[0] - c.pos[0], you[1] - c.pos[1]) || 1;
+  const { shove } = FOES[kind];
+  if (r.riding) r.lizard.speed *= 0.35;
+  else
+    r.you.pos = land.hold(
+      [
+        r.you.pos[0] + ((you[0] - c.pos[0]) / d) * shove,
+        r.you.pos[1] + ((you[1] - c.pos[1]) / d) * shove,
+      ],
+      0.6,
+    );
+  r.events.push({ type: 'nip', kind: likeCrab(kind) });
+  if (!r.game || r.spare > 0) return;
+  r.spare = SPARE;
+  r.life = Math.max(0, r.life - BITE[kind]);
+  if (r.life > 0 || r.over) return;
+  r.over = true;
+  r.events.push({ type: 'over', wave: r.wave, beaten: r.popped });
+}
+
+/** A mound breaks out of the sand, and its termites come out one by one until it is broken. */
+function stepNest(r: Ride, land: Land, c: Foe, dt: number) {
+  const floor = land.floor(...c.pos);
+  if (c.state === 'drop') {
+    c.y = Math.min(floor, c.y + NEST.rise * dt);
+    if (c.y >= floor) c.state = 'run';
+    return;
+  }
+  c.y = floor;
+  c.hatch = (c.hatch ?? 0) - dt;
+  const out = r.crabs.filter((o) => o.kind !== 'nest' && o.state !== 'pop').length;
+  if (!c.brood?.length || c.hatch > 0 || out >= hardOf(r).out || r.over) return;
+  c.hatch = NEST.hatch;
+  const you = youAt(r).pos;
+  const a = Math.atan2(you[0] - c.pos[0], you[1] - c.pos[1]) + (r.rand() - 0.5) * 1.6;
+  const off = FOES.nest.r + 2;
+  dig(r, land, c.brood.shift() as FoeKind, [
+    c.pos[0] + Math.sin(a) * off,
+    c.pos[1] + Math.cos(a) * off,
+  ]);
+}
+
+/** A mason in the air. Returns once it is down, its bite done or missed. */
+function spring(r: Ride, land: Land, c: Foe, floor: number, low: boolean) {
+  const [from, to] = [c.from ?? c.pos, c.to ?? c.pos];
+  const u = clamp((c.since - SPRING.wind) / SPRING.fly, 0, 1);
+  c.pos = land.hold([from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u], 1.4, c.y);
+  c.y = land.floor(...c.pos) + SPRING.high * Math.sin(u * Math.PI);
+  if (u < 1) return;
+  c.y = floor;
+  const you = youAt(r).pos;
+  const d = Math.hypot(you[0] - c.pos[0], you[1] - c.pos[1]);
+  if (low && !r.over && d < FOES[c.kind].reach + girthOf(r)) bite(r, land, c);
+  c.state = 'back';
+  c.since = 0;
+}
+
+function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
+  const spec = FOES[c.kind];
   c.since += dt;
   c.hurt = Math.max(0, c.hurt - dt * 6);
   if (c.state === 'pop') return;
+  if (c.kind === 'nest') {
+    stepNest(r, land, c, dt);
+    return;
+  }
   const floor = land.floor(...c.pos);
   if (c.state === 'drop') {
     c.y += DIG_SPEED * dt;
@@ -509,10 +927,10 @@ function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
     c.y = floor;
     c.state = 'run';
     c.since = 0;
-    r.events.push({ type: 'land', pos: [c.pos[0], floor, c.pos[1]], kind: c.kind });
+    r.events.push({ type: 'land', pos: [c.pos[0], floor, c.pos[1]], kind: likeCrab(c.kind) });
     return;
   }
-  c.y = floor;
+  if (c.state !== 'leap') c.y = floor;
   const you = youAt(r).pos;
   const dx = you[0] - c.pos[0];
   const dz = you[1] - c.pos[1];
@@ -522,7 +940,7 @@ function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
   const low = !r.riding || r.lizard.y - floor < 1.6;
   if (
     r.riding &&
-    c.kind === 'scuttler' &&
+    likeCrab(c.kind) === 'scuttler' &&
     low &&
     d < 2.6 + spec.r &&
     Math.abs(r.lizard.speed) > TRAMPLE
@@ -531,21 +949,20 @@ function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
     return;
   }
   c.yaw += wrap(Math.atan2(dx, dz) - c.yaw) * Math.min(1, dt * 6);
+  if (c.state === 'leap') {
+    spring(r, land, c, floor, low);
+    return;
+  }
   let go = 0;
   let side = 0;
-  if (c.state === 'snap') {
+  if (r.over) {
+    // It is done with you: it wanders off.
+    c.state = 'back';
+    go = -0.6;
+  } else if (c.state === 'snap') {
     const was = c.since - dt;
     const shut = SNAP_TIME * SNAP_AT;
-    if (was < shut && c.since >= shut && low && d < reach + 1) {
-      // A snap only costs you ground: the lizard baulks, or you are shoved back.
-      if (r.riding) r.lizard.speed *= 0.35;
-      else
-        r.you.pos = land.hold(
-          [r.you.pos[0] + to[0] * spec.shove, r.you.pos[1] + to[1] * spec.shove],
-          0.6,
-        );
-      r.events.push({ type: 'nip', kind: c.kind });
-    }
+    if (was < shut && c.since >= shut && low && d < reach + 1) bite(r, land, c);
     if (c.since >= SNAP_TIME) {
       c.state = 'back';
       c.since = 0;
@@ -565,6 +982,19 @@ function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
     if (c.turnAt <= 0) {
       c.side = -c.side;
       c.turnAt = 0.7 + r.rand() * 1.1;
+      if (c.kind === 'mason' && d > SPRING.near && d < SPRING.far) {
+        // It springs at where you will be.
+        const lead = r.riding ? r.lizard.speed * (SPRING.wind + SPRING.fly) * 0.8 : 0;
+        const { yaw } = r.lizard;
+        c.state = 'leap';
+        c.since = 0;
+        c.from = c.pos;
+        c.to = [
+          you[0] + Math.sin(yaw) * lead - to[0] * 2,
+          you[1] + Math.cos(yaw) * lead - to[1] * 2,
+        ];
+        return;
+      }
     }
     side = c.side * Math.min(0.8, d / 40);
     go = Math.sqrt(1 - side * side);
@@ -576,12 +1006,12 @@ function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
     const ox = c.pos[0] - o.pos[0];
     const oz = c.pos[1] - o.pos[1];
     const od = Math.hypot(ox, oz);
-    const min = spec.r + CRABS[o.kind].r + 0.4;
+    const min = spec.r + FOES[o.kind].r + 0.4;
     if (od < 0.01 || od >= min) continue;
     ax += (ox / od) * (min - od) * 4;
     az += (oz / od) * (min - od) * 4;
   }
-  const speed = spec.speed * HASTE;
+  const speed = spec.speed * HASTE * hardOf(r).haste;
   c.pos = land.hold(
     [
       c.pos[0] + ((to[0] * go + to[1] * side) * speed + c.push[0] + ax) * dt,
@@ -596,8 +1026,27 @@ function stepCrab(r: Ride, land: Land, c: Crab, dt: number) {
 
 /* ── One step ──────────────────────────────────────────────── */
 
+/** You and the lizard go round a mound, not through it. */
+function roundNests(r: Ride) {
+  const out = (p: Vec2, wide: number): Vec2 => {
+    let at = p;
+    for (const c of r.crabs) {
+      if (c.kind !== 'nest' || c.state === 'pop') continue;
+      const [dx, dz] = [at[0] - c.pos[0], at[1] - c.pos[1]];
+      const d = Math.hypot(dx, dz) || 1;
+      const k = (FOES.nest.r + wide) / d;
+      if (k > 1) at = [c.pos[0] + dx * k, c.pos[1] + dz * k];
+    }
+    return at;
+  };
+  r.lizard.pos = out(r.lizard.pos, 2);
+  if (!r.riding) r.you.pos = out(r.you.pos, 0.6);
+}
+
 /** One step of the ride. Leaps and getting on or off are their own calls, between steps. */
-export function stepRide(r: Ride, land: Land, pad: RidePad, dt: number) {
+export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
+  // With no life left the lizard only lies there.
+  const pad = r.over ? STILL : given;
   if (r.riding) run(r, land, pad.x, pad.y, dt);
   else {
     const you = r.you;
@@ -612,21 +1061,24 @@ export function stepRide(r: Ride, land: Land, pad: RidePad, dt: number) {
     );
     follow(r, land, dt);
   }
-  if (r.wait >= 0) {
+  roundNests(r);
+  if (r.over) r.queue = [];
+  else if (r.wait >= 0) {
     r.wait -= dt;
     if (r.wait < 0) {
       r.wave++;
-      r.queue = waveOf(r.wave);
+      r.queue = r.game ? gameWave(r.wave) : waveOf(r.wave);
       r.digIn = 0;
       r.events.push({ type: 'wave', wave: r.wave, count: r.queue.length });
     }
   } else {
     r.digIn -= dt;
-    if (r.queue.length > 0 && r.crabs.length < MAX_OUT && r.digIn <= 0) {
-      dig(r, land, r.queue.shift() as CrabKind);
+    if (r.queue.length > 0 && r.crabs.length < hardOf(r).out && r.digIn <= 0) {
+      dig(r, land, r.queue.shift() as FoeKind);
       r.digIn = DIG_GAP;
     }
   }
+  r.spare = Math.max(0, r.spare - dt);
   const target = findTarget(r);
   r.target = target?.id ?? null;
   aimGun(r, land, target, dt);
@@ -636,21 +1088,32 @@ export function stepRide(r: Ride, land: Land, pad: RidePad, dt: number) {
     r.cool = GUNS[r.gun].every;
   }
   flyBolts(r, dt);
+  swipe(r, pad.fire, dt);
+  spit(r, land, target, pad.fire, dt);
+  flyBalls(r, dt);
   for (const c of r.crabs) stepCrab(r, land, c, dt);
   const you = youAt(r).pos;
   r.crabs = r.crabs.filter((c) => {
     if (c.state === 'pop') {
       if (c.since < POP_TIME) return true;
       r.popped++;
-      r.events.push({ type: 'pop', pos: middle(c), kind: c.kind, id: c.id });
+      r.events.push({ type: 'pop', pos: middle(c), kind: likeCrab(c.kind), id: c.id });
       return false;
     }
     if (Math.hypot(c.pos[0] - you[0], c.pos[1] - you[1]) < LOST) return true;
+    if (c.kind === 'nest') {
+      // A mound left behind comes up again ahead of you, as broken as it was.
+      c.pos = ahead(r, land);
+      c.y = land.floor(...c.pos) - NEST.deep;
+      c.state = 'drop';
+      return true;
+    }
     r.queue.push(c.kind);
     return false;
   });
-  if (r.wait < 0 && r.queue.length === 0 && r.crabs.length === 0) {
+  if (!r.over && r.wait < 0 && r.queue.length === 0 && r.crabs.length === 0) {
     r.wait = NEXT_WAIT;
+    r.life = Math.min(LIFE, r.life + MEND);
     r.events.push({ type: 'clear', wave: r.wave });
   }
 }

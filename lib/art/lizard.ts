@@ -46,6 +46,15 @@ export interface Gait {
   rear?: number;
   /** Lifts two paws that stand across from each other, 0 to 1; the other two below 0. */
   dance?: number;
+  /** How far up on its back legs it walks, 0 to 1. */
+  stand?: number;
+  /** Which paw swipes (+1 its left), and how far through the swipe it is, 0 to 1. */
+  claw?: { side: 1 | -1; k: number } | null;
+  /** Where its head looks, as it aims its fire: to its left, and down (radians). */
+  gaze?: [number, number];
+  /** How far its wings are open, 0 to 1, and their beat: up above 0, down below it. */
+  wings?: number;
+  beat?: number;
 }
 
 /** What it does with itself when it stands about. */
@@ -78,12 +87,34 @@ export function idleAt(still: number): Idle {
 export const REST: Gait = { phase: 0, pace: 0, bend: 0, air: 0, t: 0 };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 export const smooth = (a: number, b: number, v: number) => {
   const k = clamp((v - a) / (b - a), 0, 1);
   return k * k * (3 - 2 * k);
 };
 const TAU = Math.PI * 2;
+
+/** Standing up: how far its back tips up from the hips, how much of that its neck takes back so that
+ * its head still looks ahead, and how much higher its hips are carried (m). */
+export const UP = { back: 1.05, neck: 1.25, hips: 0.72 } as const;
+/** Its back curves up from just behind the hips. */
+const ROOT = PLAN.hips + 0.9;
+
+/** The middle line stood up: where the point at `s` goes, that lies `over` the plain line. */
+function stoodUp(s: number, stand: number, over: number): [number, number] {
+  const tip = (at: number) =>
+    stand * (UP.back * smooth(ROOT, PLAN.hips - 1.4, at) - UP.neck * smooth(0.5, -1.9, at));
+  const n = 8;
+  const d = (ROOT - s) / n;
+  let [y, z] = [0, 0];
+  for (let i = 0; i < n; i++) {
+    const a = tip(ROOT - (i + 0.5) * d);
+    y += Math.sin(a) * d;
+    z += Math.cos(a) * d;
+  }
+  const a = tip(s);
+  return [PLAN.high + y + over * Math.cos(a), z - ROOT - over * Math.sin(a)];
+}
 
 /** The middle line of the body at `s`. */
 export function spineAt(s: number, g: Gait): V3 {
@@ -94,6 +125,7 @@ export function spineAt(s: number, g: Gait): V3 {
   const breath = 0.02 * Math.sin(g.t * 1.7) * (1 - g.pace);
   // The back lifts twice a stride, and the neck reaches forward and low as it runs.
   const bob = 0.1 * g.pace * Math.sin(g.phase * TAU * 2 + s * 0.62);
+  const stand = g.stand ?? 0;
   const y =
     PLAN.high +
     breath +
@@ -112,11 +144,16 @@ export function spineAt(s: number, g: Gait): V3 {
     0.45 * tail ** 1.5 * (1 - g.pace);
   const wave = g.pace > 0.02 ? g.phase * TAU - s * 0.55 : g.t * 0.9 - s * 0.4;
   const round = clamp(g.bend, -0.09, 0.09) * (s < 0 ? s * s * 1.5 : s * s * 0.42);
-  return [
-    sway * Math.sin(wave) + round,
-    y,
-    -s * (1 - 0.12 * up * (1 - g.pace)) - 0.1 * rear * Math.max(0, PLAN.hips - s),
-  ];
+  const x = sway * Math.sin(wave) + round;
+  const z = -s * (1 - 0.12 * up * (1 - g.pace)) - 0.1 * rear * Math.max(0, PLAN.hips - s);
+  if (stand <= 0) return [x, y, z];
+  // Its tail stays down behind it as the third leg.
+  const lift = UP.hips * stand * smooth(PLAN.hips + 5, PLAN.hips, s);
+  if (s >= ROOT) return [x, y + lift, z];
+  const [sy, sz] = stoodUp(s, stand, y - PLAN.high);
+  // Upright it sways from foot to foot instead.
+  const step = 0.16 * stand * smooth(0, 0.2, g.pace) * Math.sin(g.phase * TAU);
+  return [x + step * smooth(ROOT, 0, s), sy + lift, sz + (z + s)];
 }
 
 /** How wide and how high (half sizes) its body is at `s`. */
@@ -189,8 +226,44 @@ export function rollAt(s: number, g: Gait): number {
   return -0.13 * smooth(0, 0.3, g.pace) * (1 - g.air) * way * fade * Math.sin(g.phase * TAU);
 }
 
+/** Where a front paw is held or swiped, stood up: from its shoulder, out to its own side, up and
+ * ahead. It rears back high and wide, then rakes down across to the other side. */
+export function pawAt(side: 1 | -1, g: Gait): V3 {
+  const guard: V3 = [0.75, 0.1 + 0.07 * Math.sin(g.t * 3 + side), 1.75];
+  if (g.claw?.side !== side) return guard;
+  const back: V3 = [1.35, 1.75, 0.95];
+  const hit: V3 = [-0.35, -0.75, 2.75];
+  const { k } = g.claw;
+  const [from, to, u] =
+    k < 0.32
+      ? [guard, back, smooth(0, 0.32, k)]
+      : k < 0.62
+        ? [back, hit, smooth(0.32, 0.62, k)]
+        : [hit, guard, smooth(0.62, 1, k)];
+  // Out ahead in an arc, not through its own chest.
+  const arc = k < 0.32 || k > 0.62 ? 0 : Math.sin(u * Math.PI);
+  return [mix(from[0], to[0], u), mix(from[1], to[1], u), mix(from[2], to[2], u) + 0.55 * arc];
+}
+
 /** Where a foot is, in the lizard's space, over flat sand. */
 export function footAt(leg: Leg, g: Gait): V3 {
+  const on = onFoot(leg, g);
+  const stand = g.stand ?? 0;
+  if (stand <= 0) return on;
+  if (leg.s < 1) {
+    const from = spineAt(leg.s, g);
+    const paw = pawAt(leg.side, g);
+    return [
+      mix(on[0], from[0] + leg.side * (0.8 + paw[0]), stand),
+      mix(on[1], from[1] + paw[1], stand),
+      mix(on[2], from[2] + paw[2], stand),
+    ];
+  }
+  // Its back feet come in under its weight.
+  return [on[0] - leg.side * 0.35 * stand, on[1], on[2] + 0.75 * stand];
+}
+
+function onFoot(leg: Leg, g: Gait): V3 {
   const step = stepOf(leg.beat, g);
   const front = leg.s < 1;
   // In a leap the front feet reach ahead and the back ones trail.

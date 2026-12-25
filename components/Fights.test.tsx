@@ -13,9 +13,11 @@ describe('the fights page', () => {
       '/space-combat',
       '/sword-fights',
       '/mound-hunt',
+      '/lizard-rider',
     ]);
     expect(screen.getByRole('link', { name: 'Space Combat' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Arena Sword Fights' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Mound Hunt' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Lizard Rider' })).toBeDefined();
   });
 });
