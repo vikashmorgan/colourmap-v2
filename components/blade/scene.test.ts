@@ -1,0 +1,156 @@
+import { describe, expect, it, vi } from 'vitest';
+
+// No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
+vi.mock('three', async (importOriginal) => {
+  const three = await importOriginal<typeof import('three')>();
+  class FakeRenderer {
+    toneMapping = 0;
+    toneMappingExposure = 1;
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+  }
+  class FakePmrem {
+    fromScene() {
+      return { texture: new three.Texture() };
+    }
+    dispose() {}
+  }
+  return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
+});
+
+import * as THREE from 'three';
+import type { DuelEvent } from '@/lib/art/blade-duel';
+import { crossing, cutNormal, DuelScene, type DuelStatus } from './scene';
+
+const DT = 1 / 60;
+let seed = 9;
+const rand = () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+function make(stage = 0) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 400;
+  canvas.height = 800;
+  const scene = new DuelScene(canvas, { stage, autoplay: false, rand });
+  const told: DuelStatus[] = [];
+  const events: DuelEvent[] = [];
+  scene.onStatus = (s) => told.push(s);
+  scene.onEvents = (e) => events.push(...e);
+  const run = (secs: number) => {
+    for (let t = 0; t < secs; t += DT) scene.frame(DT);
+  };
+  return { scene, told, events, run };
+}
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+describe('the blade fight, drawn', () => {
+  it('finds where two blades cross', () => {
+    const at = crossing(
+      { base: v(-1, 1, 0), tip: v(1, 1, 0) },
+      { base: v(0, 0, 0), tip: v(0, 2, 0) },
+    );
+    expect(at.distanceTo(v(0, 1, 0))).toBeLessThan(0.01);
+  });
+
+  it('cuts along the way the blade was tipped', () => {
+    expect(Math.abs(cutNormal(0, 0).y)).toBeCloseTo(1);
+    expect(Math.abs(cutNormal(0, Math.PI / 2).x)).toBeCloseTo(1);
+  });
+
+  it('tells the panel who has come, and hums', () => {
+    const { scene, told, events, run } = make(4);
+    const hum = vi.fn();
+    scene.onHum = hum;
+    run(1.5);
+    expect(told.at(-1)).toMatchObject({ stage: 4, life: 1, rival: 1, power: 'Weightless' });
+    expect(events[0]).toMatchObject({ type: 'stage', name: 'Eclipse' });
+    expect(hum.mock.lastCall?.[1]).not.toBeNull();
+    scene.dispose();
+  });
+
+  it('cuts a crab in two, and the halves are gone soon after', () => {
+    const { scene, events, run } = make();
+    run(3);
+    const before = scene.scene.children.length;
+    let k = 0;
+    while (!events.some((e) => e.type === 'slice') && k++ < 60) {
+      scene.duel.you.life = 100;
+      scene.press('strike');
+      run(0.2);
+    }
+    expect(events.some((e) => e.type === 'slice')).toBe(true);
+    expect(events.some((e) => e.type === 'hang')).toBe(true);
+    scene.duel.foes = [];
+    scene.duel.wait = 99;
+    run(5);
+    expect(scene.scene.children.length).toBeLessThanOrEqual(before);
+    scene.dispose();
+  });
+
+  it('says where the button belongs, and nothing without one', () => {
+    const { scene, run } = make(2);
+    const at = vi.fn();
+    scene.onPrompt = at;
+    run(1.3);
+    const f = scene.duel.foes[0];
+    f.act = 'open';
+    f.hold = 9;
+    f.t = 0;
+    f.pos = [0, 4];
+    run(0.5);
+    const p = at.mock.lastCall?.[0];
+    expect(p.x).toBeGreaterThan(0);
+    expect(p.x).toBeLessThan(1);
+    scene.press('strike');
+    run(1.6);
+    scene.duel.foes = [];
+    run(DT);
+    expect(at).toHaveBeenLastCalledWith(null);
+    scene.dispose();
+  });
+
+  it('keeps the camera above what stands round the floor', () => {
+    const { scene, run } = make(2);
+    run(1.3);
+    scene.duel.you.pos = [0, 12.5];
+    run(2);
+    const { x, y, z } = scene.camera.position;
+    const rim = scene.place.rim;
+    expect(rim).toBeDefined();
+    if (rim && Math.hypot(x, z) > rim.r) expect(y).toBeGreaterThan(rim.top + 1);
+    scene.dispose();
+  });
+
+  it('plays the whole of Eclipse through and starts again', () => {
+    const { scene, told, events, run } = make(4);
+    run(1.3);
+    const f = scene.duel.foes[0];
+    f.phase = 3;
+    scene.duel.charge = 1;
+    scene.press('push');
+    run(1.5);
+    expect(events.some((e) => e.type === 'power')).toBe(true);
+    scene.duel.you.life = 100;
+    f.act = 'open';
+    f.hold = 99;
+    f.t = 0;
+    f.life = 1;
+    f.float = 0;
+    f.pos = [scene.duel.you.pos[0], scene.duel.you.pos[1] - 3];
+    let k = 0;
+    while (scene.duel.over === 'none' && k++ < 30) {
+      scene.press('strike');
+      run(0.2);
+    }
+    expect(told.at(-1)?.over).toBe('won');
+    run(0.5);
+    scene.again();
+    expect(told.at(-1)).toMatchObject({ over: 'none', rival: null });
+    run(1.5);
+    expect(told.at(-1)?.stage).toBe(0);
+    scene.dispose();
+  });
+});

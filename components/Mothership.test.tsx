@@ -230,4 +230,15 @@ describe('Mothership', () => {
     expect(padOf(new Set(['arrowdown', 'arrowleft']))).toEqual({ x: -1, y: -1, run: false });
     expect(shipName('saucer')).toMatch(/Saucer/);
   });
+
+  it('lets you draw your light blade in the pirates’ ball room', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ room: 'ballroom' })));
+    const name = 'Draw your light blade';
+    if (s.side === 'rebels') expect(screen.queryByRole('link', { name })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /pirate/i }));
+    await waitFor(() => expect(FakeScene.made.at(-1)?.side).toBe('pirates'));
+    act(() => FakeScene.made.at(-1)?.onStatus(status({ room: 'ballroom' })));
+    expect(screen.getByRole('link', { name }).getAttribute('href')).toBe('/geometry-field/blade');
+  });
 });

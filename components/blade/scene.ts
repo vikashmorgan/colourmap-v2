@@ -1,0 +1,842 @@
+/**
+ * The light blade fight, drawn (docs/specs/drive-blade.md). The rules are lib/art/blade-duel.ts, the
+ * moves blade-moves.ts; the bodies, the light and the cutting in two are beside this file. The fight
+ * always stands at 0,0,0; the place is put round it.
+ */
+
+import * as THREE from 'three';
+import { DuelBody, type Edge, type Skin } from '@/components/blade/body';
+import { LIGHT, Rings, Sparks, Streaks, Sweep, Trail } from '@/components/blade/light';
+import { ballPlace, type Hit, type Place } from '@/components/blade/place';
+import { Halves } from '@/components/blade/slice';
+import { glowSprite, groundBlob } from '@/components/drive/vehicles';
+import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
+import { spaceEnv } from '@/components/space/props';
+import {
+  BODIES,
+  type Command,
+  type Duel,
+  type DuelEvent,
+  type Fighter,
+  foeOf,
+  newDuel,
+  type Pad,
+  type Prompt,
+  press,
+  promptOf,
+  REST,
+  retry,
+  STAGES,
+  stepDuel,
+  type Vec2,
+  wrap,
+} from '@/lib/art/blade-duel';
+import { MOVES, TILT } from '@/lib/art/blade-moves';
+import type { Crab, CrabKind } from '@/lib/art/space-crabs';
+
+export interface DuelStatus {
+  /** 0..1. */
+  life: number;
+  charge: number;
+  /** The place's power, by name. */
+  power: string;
+  stage: number;
+  /** The rival's life, 0..1, or null while it is not there. */
+  rival: number | null;
+  prompt: Prompt;
+  /** How a lock is going, -1..1. */
+  lock: number;
+  hung: number;
+  over: Duel['over'];
+}
+
+const vec = (p: Vec2, y = 0) => new THREE.Vector3(p[0], y, p[1]);
+const ahead = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+const isCrab = (k: Fighter['kind']): k is CrabKind => k === 'scuttler' || k === 'brute';
+const near = (a: number, k: number, dt: number) => a * Math.exp(-k * dt);
+
+/** Three blades can throw light on the room at once. */
+const LAMPS = 3;
+const CRAB_SIZE = 0.74;
+
+interface Fist {
+  body: DuelBody;
+  colour: THREE.Color;
+  trails: Trail[];
+  sweep: Sweep;
+}
+
+interface HeldLight {
+  mesh: THREE.Mesh;
+  from: THREE.Vector3;
+  yaw: number;
+  t: number;
+  fade: number;
+}
+
+/** Where two blades cross, or come nearest. */
+export function crossing(a: Edge, b: Edge): THREE.Vector3 {
+  const u = a.tip.clone().sub(a.base);
+  const w = b.tip.clone().sub(b.base);
+  const r = a.base.clone().sub(b.base);
+  const [uu, ww, uw, ur, wr] = [u.dot(u), w.dot(w), u.dot(w), u.dot(r), w.dot(r)];
+  const den = uu * ww - uw * uw;
+  const s = den > 1e-5 ? Math.max(0.1, Math.min(1, (uw * wr - ww * ur) / den)) : 0.6;
+  const t = ww > 1e-5 ? Math.max(0.1, Math.min(1, (uw * s + wr) / ww)) : 0.6;
+  return a.base
+    .clone()
+    .addScaledVector(u, s)
+    .add(b.base.clone().addScaledVector(w, t))
+    .multiplyScalar(0.5);
+}
+
+/** The plane a blow cuts by: through the way it was struck, tipped as the blade was. */
+export function cutNormal(yaw: number, tilt: number): THREE.Vector3 {
+  const f = ahead(yaw);
+  const right = new THREE.Vector3(-f.z, 0, f.x);
+  const line = right.multiplyScalar(Math.cos(tilt)).add(new THREE.Vector3(0, Math.sin(tilt), 0));
+  return new THREE.Vector3().crossVectors(line, f).normalize();
+}
+
+export class DuelScene {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(54, 1, 0.1, 400);
+  duel: Duel;
+  pad: Pad = { ...REST };
+  onStatus: (s: DuelStatus) => void = () => {};
+  onEvents: (e: DuelEvent[], ear: { pos: Vec2; view: number }) => void = () => {};
+  /** Every frame: how fast your blade and the nearest other one run (m/s), for their hum. */
+  onHum: (mine: number, theirs: number | null) => void = () => {};
+  /** Where the button that comes up belongs on the screen (0..1), every frame. */
+  onPrompt: (at: { x: number; y: number } | null) => void = () => {};
+  private env: THREE.Texture | null;
+  private fists = new Map<number, Fist>();
+  /** Bodies made while the place loads, waiting their turn. */
+  private bench: DuelBody[] = [];
+  private crabs = new Map<number, SpaceCrabView>();
+  private spare: SpaceCrabView[] = [];
+  /** Each crab as it was last drawn. */
+  private shells = new Map<number, Fighter>();
+  private halves: Halves[] = [];
+  private held = new Map<number, HeldLight>();
+  private glow = new Streaks(24);
+  private below = new Streaks(24);
+  private sparkle = new Streaks(620);
+  private sparks = new Sparks(560);
+  private rings = new Rings(12);
+  private flash = glowSprite('#ffd9a0', 1, 0);
+  private lamps: THREE.PointLight[] = [];
+  private blobs: THREE.Mesh[] = [];
+  private speeds = new Map<number, { tip: THREE.Vector3; v: number }>();
+  private hits: Hit[] = [];
+  private t = 0;
+  private last = 0;
+  private raf = 0;
+  private told = -1;
+  private view = Math.PI;
+  private orbit = 0;
+  private zoom = 1;
+  private shake = 0;
+  private kick = 0;
+  private burstAt = 0;
+  private camAt = new THREE.Vector3();
+  private look = new THREE.Vector3();
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: { stage?: number; autoplay?: boolean; place?: Place; rand?: () => number } = {},
+  ) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.2;
+    this.renderer = r;
+    this.env = spaceEnv(r);
+    this.scene.environment = this.env;
+    this.scene.environmentIntensity = 0.55;
+    this.place = opts.place ?? ballPlace();
+    this.duel = newDuel(opts.stage ?? 0, opts.rand, this.place.power);
+    this.scene.background = new THREE.Color(this.place.background);
+    this.scene.fog = this.place.fog;
+    this.scene.add(this.place.group);
+    this.light();
+    this.floor();
+    for (const s of [this.glow, this.sparkle]) {
+      s.mesh.renderOrder = 6;
+      this.scene.add(s.mesh);
+    }
+    this.flash.renderOrder = 7;
+    this.scene.add(this.rings.group, this.flash);
+    this.enlist(this.duel.you, new DuelBody('you', this.env));
+    // Everyone who will come is made now, so nobody's entrance stutters.
+    for (const skin of ['guard', 'guard', 'guard', 'rival'] as Skin[])
+      this.seat(new DuelBody(skin, this.env));
+    for (let i = 0; i < 3; i++) this.shelve(buildSpaceCrab('scuttler', this.env, i));
+    this.shelve(buildSpaceCrab('brute', this.env));
+    this.snapCamera();
+    this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
+    if (opts.autoplay !== false) this.start();
+  }
+
+  readonly place: Place;
+
+  /* ── Building ─────────────────────────────────────────────── */
+
+  private light() {
+    this.scene.add(new THREE.HemisphereLight('#6a5648', '#120806', 0.75));
+    // From behind and above, so a dark body always has a lit edge.
+    const rim = new THREE.DirectionalLight('#ffc890', 1.5);
+    rim.position.set(6, 11, -9);
+    const fill = new THREE.DirectionalLight('#ff8a5a', 0.5);
+    fill.position.set(-7, 6, 8);
+    this.scene.add(rim, fill);
+    for (let i = 0; i < LAMPS; i++) {
+      const l = new THREE.PointLight('#ffb060', 0, 11, 1.7);
+      this.lamps.push(l);
+      this.scene.add(l);
+    }
+    for (let i = 0; i < 5; i++) {
+      const b = groundBlob('#000000', 2, 2, false, 0.7);
+      b.position.y = 0.012;
+      b.renderOrder = 1;
+      this.blobs.push(b);
+      this.scene.add(b);
+    }
+  }
+
+  /** A dark polished floor: the blades show in it, a little under the surface. */
+  private floor() {
+    if (this.place.floor) return;
+    this.below.mesh.renderOrder = -2;
+    this.scene.add(this.below.mesh);
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(46, 96),
+      new THREE.MeshStandardMaterial({
+        color: 0x0d0908,
+        metalness: 0.3,
+        roughness: 0.4,
+        transparent: true,
+        opacity: 0.74,
+        depthWrite: true,
+      }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.renderOrder = -1;
+    this.scene.add(floor);
+    for (const [r, k] of [
+      [13.6, 0.5],
+      [6.5, 0.16],
+      [6.3, 0.16],
+    ]) {
+      const line = new THREE.Mesh(
+        new THREE.RingGeometry(r - 0.025, r + 0.025, 128),
+        new THREE.MeshBasicMaterial({
+          color: new THREE.Color(1, 0.3, 0.12).multiplyScalar(k),
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      line.rotation.x = -Math.PI / 2;
+      line.position.y = 0.025;
+      this.scene.add(line);
+    }
+  }
+
+  private seat(b: DuelBody) {
+    b.group.visible = false;
+    b.loose.visible = false;
+    b.lit = [0, 0];
+    b.want = [1, 0];
+    b.flash(0);
+    if (!b.group.parent) this.scene.add(b.group, b.loose);
+    this.bench.push(b);
+  }
+
+  private shelve(v: SpaceCrabView) {
+    v.group.visible = false;
+    if (!v.group.parent) this.scene.add(v.group);
+    this.spare.push(v);
+  }
+
+  private enlist(f: Fighter, body: DuelBody): Fist {
+    body.group.visible = true;
+    body.loose.visible = true;
+    if (!body.group.parent) this.scene.add(body.group, body.loose);
+    const colour = f.id === 0 ? LIGHT.mine : f.kind === 'rival' ? LIGHT.theirs : LIGHT.guard;
+    const trails = Array.from({ length: f.kind === 'rival' ? 2 : 1 }, () => {
+      const t = new Trail(colour);
+      t.mesh.renderOrder = 5;
+      this.scene.add(t.mesh);
+      return t;
+    });
+    const fist = { body, colour, trails, sweep: new Sweep() };
+    this.fists.set(f.id, fist);
+    return fist;
+  }
+
+  private dismiss(id: number) {
+    const f = this.fists.get(id);
+    if (!f) return;
+    this.fists.delete(id);
+    this.speeds.delete(id);
+    for (const t of f.trails) {
+      this.scene.remove(t.mesh);
+      t.mesh.geometry.dispose();
+      (t.mesh.material as THREE.Material).dispose();
+    }
+    this.seat(f.body);
+  }
+
+  /* ── Playing ──────────────────────────────────────────────── */
+
+  press(what: Command) {
+    press(this.duel, what);
+  }
+
+  /** Up again: at the stage you fell in, or from the start once you have won. */
+  again() {
+    retry(this.duel);
+    for (const id of [...this.fists.keys()]) if (id !== 0) this.dismiss(id);
+    for (const [id, v] of this.crabs) {
+      this.crabs.delete(id);
+      this.shelve(v);
+    }
+    for (const id of [...this.held.keys()]) this.drop(id);
+    this.view = Math.PI;
+    this.tell(true);
+  }
+
+  resize(w: number, h: number) {
+    this.renderer.setSize(Math.max(1, w), Math.max(1, h), false);
+    this.camera.aspect = Math.max(1, w) / Math.max(1, h);
+    this.camera.updateProjectionMatrix();
+  }
+
+  start() {
+    const loop = (now: number) => {
+      const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+      this.last = now;
+      this.frame(dt);
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  frame(dt: number) {
+    const d = this.duel;
+    const w = stepDuel(d, { ...this.pad, view: this.view }, dt);
+    this.t += w;
+    this.hits = [];
+    this.bodies(w);
+    for (const e of d.events) this.on(e);
+    this.lights(w, dt);
+    if (d.events.length) this.onEvents(d.events, { pos: d.you.pos, view: this.view });
+    this.place.force(d.called?.at ?? [0, 0], d.called?.age ?? -1);
+    this.place.step(this.t, w, this.hits);
+    this.moveCamera(dt);
+    this.tell(d.events.length > 0);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private bodies(w: number) {
+    const d = this.duel;
+    let blob = 0;
+    const shade = (f: Fighter, size: number) => {
+      const b = this.blobs[blob++];
+      if (!b) return;
+      b.visible = true;
+      b.position.x = f.pos[0];
+      b.position.z = f.pos[1];
+      const k = Math.max(0.15, 1 - f.y / 5);
+      b.scale.setScalar(size * (1.25 - k * 0.25));
+      (b.material as THREE.MeshBasicMaterial).opacity = 0.75 * k;
+    };
+    for (const b of this.blobs) b.visible = false;
+    for (const f of [d.you, ...d.foes]) {
+      if (isCrab(f.kind)) {
+        this.crab(f, f.kind);
+        shade(f, 1.7);
+        continue;
+      }
+      let fist = this.fists.get(f.id);
+      if (!fist) {
+        const skin: Skin = f.kind === 'rival' ? 'rival' : 'guard';
+        const i = this.bench.findIndex((b) => b.skin === skin);
+        const body = i >= 0 ? this.bench.splice(i, 1)[0] : new DuelBody(skin, this.env);
+        fist = this.enlist(f, body);
+      }
+      const { body } = fist;
+      if (f.act === 'down') body.want = [0, 0];
+      else body.want = [1, f.kind === 'rival' && f.phase >= 2 ? 1 : 0];
+      body.update(f, w, f.id !== 0 || d.foes.length > 0);
+      body.flash(f.hurt ** 3);
+      shade(f, 1);
+      const cutting = f.act === 'strike' || f.act === 'air';
+      body.edges.forEach((e, i) => {
+        fist.trails[i]?.push(e.base, e.tip, w, cutting && body.lit[i] > 0.5);
+      });
+      if (f.act === 'strike') fist.sweep.add(body.edges[0].base, body.edges[0].tip);
+      const tip = body.edges[0].tip;
+      const s = this.speeds.get(f.id);
+      if (!s) this.speeds.set(f.id, { tip: tip.clone(), v: 0 });
+      else if (w > 1e-4) {
+        s.v += (s.tip.distanceTo(tip) / w - s.v) * Math.min(1, w * 30);
+        s.tip.copy(tip);
+      }
+    }
+    const other = [...this.speeds].filter(([id]) => id !== 0).map(([, s]) => s.v);
+    this.onHum(this.speeds.get(0)?.v ?? 0, other.length ? Math.max(...other) : null);
+  }
+
+  private crab(f: Fighter, kind: CrabKind) {
+    let v = this.crabs.get(f.id);
+    if (!v) {
+      const i = this.spare.findIndex((s) => s.kind === kind);
+      v = i >= 0 ? this.spare.splice(i, 1)[0] : buildSpaceCrab(kind, this.env, f.id);
+      if (!v.group.parent) this.scene.add(v.group);
+      v.group.visible = true;
+      this.crabs.set(f.id, v);
+    }
+    this.shells.set(f.id, f);
+    this.drawCrab(v, f);
+  }
+
+  private drawCrab(v: SpaceCrabView, f: Fighter) {
+    const state =
+      f.act === 'drop' ? 'drop' : f.act === 'snap' ? 'snap' : f.act === 'back' ? 'back' : 'run';
+    const like: Crab = {
+      id: f.id,
+      kind: v.kind,
+      pos: f.pos,
+      y: f.y,
+      hp: f.life,
+      yaw: f.yaw,
+      state,
+      since: f.t,
+      side: f.side,
+      turnAt: 0,
+      push: f.shove,
+      hurt: f.hurt ** 3,
+    };
+    v.update(this.t, like);
+    v.group.scale.multiplyScalar(CRAB_SIZE);
+    v.group.position.set(f.pos[0], f.y, f.pos[1]);
+    v.group.rotation.set(0, f.yaw, f.act === 'reel' ? Math.sin(f.t * 22) * 0.1 : 0);
+  }
+
+  /** Where a fighter is hit. */
+  private middle(f: Fighter) {
+    return vec(f.pos, f.y + (f.kind === 'scuttler' ? 0.8 : f.kind === 'brute' ? 1.7 : 1.5));
+  }
+
+  private who(id: number) {
+    return id === 0 ? this.duel.you : foeOf(this.duel, id);
+  }
+
+  private pop(at: THREE.Vector3, size: number, k: number) {
+    this.flash.position.copy(at);
+    this.flash.scale.setScalar(size);
+    this.flash.material.opacity = k;
+    this.burstAt = Math.max(this.burstAt, k);
+  }
+
+  private on(e: DuelEvent) {
+    const d = this.duel;
+    switch (e.type) {
+      case 'swing': {
+        this.fists.get(e.id)?.sweep.start();
+        if (e.id === 0 && (e.move === 'dash' || e.move === 'comet' || e.move === 'finish'))
+          this.kick = 1;
+        break;
+      }
+      case 'hit': {
+        const f = this.who(e.id);
+        const at = vec(e.pos, e.y + (f ? this.middle(f).y - f.y : 1));
+        const a = this.who(e.by);
+        const way = a ? vec(e.pos).sub(vec(a.pos)).normalize() : null;
+        if (way) at.addScaledVector(way, -0.35);
+        this.sparks.burst(at, e.heavy ? 70 : 32, e.heavy ? 13 : 9, way);
+        this.pop(at, e.heavy ? 3.4 : 2, 0.9);
+        this.shake = Math.max(this.shake, e.heavy ? 0.5 : e.id === 0 ? 0.4 : 0.16);
+        if (e.heavy) this.hits.push({ at: e.pos, power: 0.6 });
+        break;
+      }
+      case 'clash': {
+        const a = this.fists.get(e.a);
+        const b = this.fists.get(e.b);
+        const at = a && b ? crossing(a.body.edges[0], b.body.edges[0]) : vec(e.pos, e.y);
+        // Never drawn off away from the two of them, however the blades lay as they met.
+        const mid = vec(e.pos, e.y);
+        if (at.distanceTo(mid) > 1) at.lerp(mid, 0.7);
+        this.sparks.burst(
+          at,
+          e.parry ? 90 : 46,
+          e.parry ? 15 : 10,
+          null,
+          new THREE.Color(1, 0.8, 0.5),
+        );
+        this.pop(at, e.parry ? 5 : 3, 1);
+        this.shake = Math.max(this.shake, e.parry ? 0.4 : 0.2);
+        if (e.parry) this.rings.open(at, LIGHT.mine, 0.2, 2.6, 0.4, ahead(this.view).negate(), 0.8);
+        break;
+      }
+      case 'slice':
+        this.slice(e);
+        break;
+      case 'hang':
+        this.hang(e.hung, e.by);
+        break;
+      case 'spent':
+        // It fades where it was; the frame loop takes it away.
+        if (!d.hung.some((h) => h.id === e.hung)) {
+          const h = this.held.get(e.hung);
+          if (h) h.fade = Math.min(h.fade, 0.999);
+        }
+        break;
+      case 'push': {
+        const f = this.who(e.id);
+        const fist = this.fists.get(e.id);
+        if (!f || !fist) break;
+        const way = ahead(f.yaw);
+        const at = fist.body.palm().addScaledVector(way, 0.4);
+        for (let i = 0; i < 4; i++) {
+          const go = way.clone().multiplyScalar(17 - i * 2.4);
+          this.rings.open(
+            at,
+            fist.colour,
+            0.25,
+            2.7 - i * 0.35,
+            0.5,
+            go,
+            0.75 - i * 0.13,
+            i * 0.045,
+          );
+        }
+        this.rings.open(vec(f.pos, 0.03), fist.colour, 0.4, 4, 0.5, null, 0.5);
+        this.shake = Math.max(this.shake, 0.25);
+        this.hits.push({ at: f.pos, power: 0.5 });
+        break;
+      }
+      case 'burst': {
+        const at = vec(e.pos, 0.03);
+        const c = this.fists.get(e.id)?.colour ?? LIGHT.mine;
+        this.rings.open(at, c, 0.3, e.r, 0.55, null, 1.3);
+        if (e.r > 4) {
+          this.rings.open(at, c, 0.2, e.r * 0.7, 0.75, null, 0.8, 0.07);
+          this.shake = Math.max(this.shake, 0.9);
+        } else this.shake = Math.max(this.shake, 0.45);
+        const f = this.who(e.id);
+        if (f) {
+          // The blade bites the floor in front.
+          const way = ahead(f.yaw);
+          const bite = at.clone().addScaledVector(way, 1.5);
+          this.sparks.burst(bite.clone().setY(0.1), e.r > 4 ? 110 : 60, 12, null);
+          this.sparks.scar(
+            at.clone().addScaledVector(way, 0.7),
+            at.clone().addScaledVector(way, 2.7),
+          );
+        }
+        this.hits.push({ at: e.pos, power: e.r > 4 ? 1 : 0.7 });
+        break;
+      }
+      case 'jump': {
+        const f = this.who(e.id);
+        if (f && f.y < 0.5)
+          this.rings.open(vec(f.pos, 0.03), LIGHT.guard, 0.2, 1.5, 0.35, null, 0.4);
+        break;
+      }
+      case 'land': {
+        const f = this.who(e.id);
+        if (f && isCrab(f.kind)) {
+          this.sparks.burst(vec(f.pos, 0.1), 30, 7, null);
+          this.rings.open(vec(f.pos, 0.03), LIGHT.guard, 0.4, 3, 0.45, null, 0.7);
+          this.shake = Math.max(this.shake, 0.25);
+        }
+        break;
+      }
+      case 'break': {
+        const f = this.who(e.id);
+        if (f)
+          this.rings.open(this.middle(f), LIGHT.guard, 0.3, 2.4, 0.5, ahead(this.view).negate());
+        break;
+      }
+      case 'phase': {
+        const f = d.foes.find((o) => o.kind === 'rival');
+        if (f) this.rings.open(vec(f.pos, 0.03), LIGHT.theirs, 0.5, 9, 0.9, null, 1.2);
+        this.shake = Math.max(this.shake, 0.6);
+        break;
+      }
+      case 'power':
+        this.rings.open(vec(e.at, 0.03), LIGHT.mine, 12, 0.5, d.power.wind + 0.2, null, 0.7);
+        this.rings.open(vec(e.at, 0.03), LIGHT.mine, 0.5, 13, 0.9, null, 1.4, d.power.land);
+        this.kick = 1;
+        break;
+    }
+  }
+
+  private slice(e: Extract<DuelEvent, { type: 'slice' }>) {
+    const crab = this.crabs.get(e.id);
+    const fist = this.fists.get(e.id);
+    const what = crab?.group ?? fist?.body.group;
+    // The halves keep its own colours, not the flash of the blow.
+    fist?.body.flash(0);
+    const was = this.shells.get(e.id);
+    if (crab && was) this.drawCrab(crab, { ...was, hurt: 0 });
+    this.shells.delete(e.id);
+    if (!what) return;
+    const high = e.kind === 'scuttler' ? 0.85 : e.kind === 'brute' ? 1.8 : 1.55;
+    const at = what.position.clone();
+    at.y += high;
+    const n = cutNormal(e.yaw, TILT[e.move]);
+    const h = new Halves(what, at, n, ahead(e.yaw).multiplyScalar(MOVES[e.move].knock * 0.42));
+    this.halves.push(h);
+    this.scene.add(h.group);
+    // A line of light through where it was cut, and everything it had inside.
+    this.sparks.burst(at, 120, 12, ahead(e.yaw).multiplyScalar(0.6));
+    this.pop(at, 5, 1);
+    this.shake = Math.max(this.shake, 0.4);
+    if (crab) {
+      this.crabs.delete(e.id);
+      // The halves keep its shapes: it waits unseen until they are gone.
+      crab.group.visible = false;
+      this.spare.push(crab);
+    }
+    if (fist) this.dismiss(e.id);
+  }
+
+  private hang(id: number, by: number) {
+    const h = this.duel.hung.find((o) => o.id === id);
+    const fist = this.fists.get(by);
+    if (!h || !fist) return;
+    const from = vec(h.pos, h.y);
+    const mesh = fist.sweep.sheet(from, fist.colour);
+    if (!mesh) return;
+    mesh.renderOrder = 4;
+    this.scene.add(mesh);
+    this.held.set(id, { mesh, from, yaw: h.yaw, t: 0, fade: 1 });
+  }
+
+  private drop(id: number) {
+    const h = this.held.get(id);
+    if (!h) return;
+    this.scene.remove(h.mesh);
+    h.mesh.geometry.dispose();
+    (h.mesh.material as THREE.Material).dispose();
+    this.held.delete(id);
+  }
+
+  /** Blades, their light on the room, what hangs in the air, sparks and rings. */
+  private lights(w: number, dt: number) {
+    const d = this.duel;
+    this.glow.clear();
+    this.below.clear();
+    this.sparkle.clear();
+    const lamps: { at: THREE.Vector3; c: THREE.Color; k: number }[] = [];
+    for (const f of [d.you, ...d.foes]) {
+      const fist = this.fists.get(f.id);
+      if (!fist) continue;
+      const hot = f.act === 'strike' && !f.struck ? 1.35 : 1;
+      fist.body.edges.forEach((e, i) => {
+        if (fist.body.lit[i] < 0.03) return;
+        // A faint restless shimmer, never a blink.
+        const k = (0.94 + 0.06 * Math.sin(this.t * 47 + f.id * 3) * Math.sin(this.t * 31)) * hot;
+        this.glow.add(e.base, e.tip, 0.25, fist.colour, 1.15 * k, 0.185);
+        const down = (p: THREE.Vector3) => new THREE.Vector3(p.x, -p.y, p.z);
+        const high = Math.min(e.base.y, e.tip.y);
+        this.below.add(down(e.base), down(e.tip), 0.34, fist.colour, 0.8 / (1 + high * 0.35), 0.15);
+        if (i === 0) {
+          const at = e.base.clone().lerp(e.tip, 0.55);
+          lamps.push({ at, c: fist.colour, k: 12 * k * fist.body.lit[0] });
+        }
+      });
+    }
+    this.burstAt = near(this.burstAt, 13, dt);
+    this.flash.material.opacity = near(this.flash.material.opacity, 15, dt);
+    if (this.burstAt > 0.05)
+      lamps.splice(1, 0, { at: this.flash.position, c: LIGHT.mine, k: 34 * this.burstAt });
+    this.lamps.forEach((l, i) => {
+      const on = lamps[i];
+      l.intensity = on?.k ?? 0;
+      if (!on) return;
+      l.position.copy(on.at);
+      l.color.copy(on.c);
+    });
+    for (const f of [d.you, ...d.foes])
+      for (const t of this.fists.get(f.id)?.trails ?? [])
+        (t.mesh.material as THREE.ShaderMaterial).uniforms.uT.value = this.t;
+    if (d.lock) {
+      const a = this.fists.get(0);
+      const b = this.fists.get(d.lock.foe);
+      if (a && b) {
+        const at = crossing(a.body.edges[0], b.body.edges[0]);
+        this.sparks.burst(at, 3, 7, null);
+        this.pop(at, 1.9 + Math.sin(this.t * 60) * 0.3, 0.85);
+        this.shake = Math.max(this.shake, 0.07);
+      }
+    }
+    this.hung(w);
+    this.sparks.draw(w, this.sparkle);
+    this.rings.update(w);
+    this.halves = this.halves.filter((h) => {
+      if (h.update(w)) return true;
+      this.scene.remove(h.group);
+      h.dispose();
+      return false;
+    });
+    for (const s of [this.glow, this.below, this.sparkle]) s.flush();
+  }
+
+  private hung(w: number) {
+    for (const [id, l] of this.held) {
+      const h = this.duel.hung.find((o) => o.id === id);
+      l.t += w;
+      const u = (l.mesh.material as THREE.ShaderMaterial).uniforms;
+      u.uT.value = this.t;
+      if (h) {
+        l.mesh.position.set(h.pos[0], l.from.y, h.pos[1]);
+        l.mesh.rotation.y = h.yaw - l.yaw;
+        const old = h.dir ? 0 : Math.max(0, h.age - 2.4) / 0.8;
+        // Hanging it breathes; thrown, it burns.
+        u.uK.value = h.dir ? 1.7 : (0.72 + 0.12 * Math.sin(this.t * 5 + id)) * (1 - old);
+        if (h.dir) {
+          l.mesh.scale.setScalar(Math.min(1.25, l.mesh.scale.x + w * 2));
+          const back = new THREE.Vector3(-h.dir[0], 0, -h.dir[1]);
+          const at = l.mesh.position.clone();
+          const c = h.mine ? LIGHT.mine : LIGHT.theirs;
+          this.sparkle.add(at.clone().addScaledVector(back, 2.2), at, 0.5, c, 0.35);
+          const floor = new THREE.Vector3(at.x, 0.04, at.z);
+          this.sparkle.add(floor.clone().addScaledVector(back, 1.6), floor, 0.7, c, 0.4);
+        }
+      } else l.fade -= w * 5;
+      if (l.fade < 1) u.uK.value *= Math.max(0, l.fade);
+      if (l.fade <= 0) this.drop(id);
+    }
+  }
+
+  /* ── The camera ───────────────────────────────────────────── */
+
+  private camWant() {
+    const { duel: d, view } = this;
+    const tall = this.camera.aspect < 1;
+    const at = foeOf(d, d.target);
+    const you = vec(d.you.pos, 0);
+    const to = at ? vec(at.pos, 0).sub(you) : new THREE.Vector3();
+    const far = to.length();
+    const share = at ? Math.min(0.46, 2.6 / Math.max(1, far)) : 0;
+    const focus = you.clone().addScaledVector(to, share);
+    focus.y = 1.4 + d.you.y * 0.5;
+    const back = ((tall ? 7.6 : 5.7) + Math.min(3, far * 0.24)) * this.zoom;
+    const turn = view + this.orbit;
+    const b = ahead(turn).negate();
+    const right = new THREE.Vector3(-Math.cos(turn), 0, Math.sin(turn));
+    const pos = focus
+      .clone()
+      .addScaledVector(b, back)
+      .addScaledVector(right, tall ? 0.7 : 1.3);
+    pos.y = 2.5 + d.you.y * 0.35 + (tall ? 0.6 : 0);
+    // Never through the wall of the place.
+    const r = Math.hypot(pos.x, pos.z);
+    if (r > 21.5) {
+      pos.x *= 21.5 / r;
+      pos.z *= 21.5 / r;
+    }
+    const { rim } = this.place;
+    if (rim) {
+      const over = Math.max(0, Math.min(1, (Math.hypot(pos.x, pos.z) - rim.r + 2) / 2));
+      pos.y += Math.max(0, rim.top + 1.9 - pos.y) * over;
+    }
+    return { pos, focus };
+  }
+
+  private snapCamera() {
+    const { pos, focus } = this.camWant();
+    this.camAt.copy(pos);
+    this.look.copy(focus);
+    this.camera.position.copy(pos);
+    this.camera.lookAt(focus);
+  }
+
+  private moveCamera(dt: number) {
+    const d = this.duel;
+    const at = foeOf(d, d.target);
+    if (at) {
+      const want = Math.atan2(at.pos[0] - d.you.pos[0], at.pos[1] - d.you.pos[1]);
+      const g = Math.hypot(at.pos[0] - d.you.pos[0], at.pos[1] - d.you.pos[1]);
+      // Close by, the line between you swings about: the camera follows it more calmly.
+      const rate = d.you.act === 'air' ? 1.6 : 1.4 + Math.min(2.6, g * 0.5);
+      this.view = wrap(this.view + wrap(want - this.view) * (1 - Math.exp(-rate * dt)));
+    }
+    // Round to the side for the moments worth seeing whole.
+    const ending = d.you.act === 'strike' && d.you.move === 'finish';
+    const last = d.over === 'won' || (d.slow > 0 && d.foes.length === 0);
+    const show = d.lock || ending || last;
+    this.orbit += ((show ? 0.95 : 0) - this.orbit) * (1 - Math.exp(-(show ? 4.2 : 2.6) * dt));
+    const zoom = d.lock ? 0.72 : ending ? 0.86 : last ? 0.8 : 1;
+    this.zoom += (zoom - this.zoom) * (1 - Math.exp(-3.5 * dt));
+    const { pos, focus } = this.camWant();
+    this.camAt.lerp(pos, 1 - Math.exp(-7 * dt));
+    this.look.lerp(focus, 1 - Math.exp(-10 * dt));
+    this.kick = near(this.kick, 4.5, dt);
+    this.shake = near(this.shake, 8, dt);
+    const base = this.camera.aspect < 1 ? 62 : 50;
+    this.camera.fov = base + this.kick * 9;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(this.camAt);
+    const s = this.shake * 0.22;
+    this.camera.position.x += Math.sin(this.last * 0.071 + this.t * 61) * s;
+    this.camera.position.y += Math.sin(this.last * 0.083 + this.t * 73) * s;
+    this.camera.lookAt(this.look);
+  }
+
+  /* ── Telling the panel ────────────────────────────────────── */
+
+  status(): DuelStatus {
+    const d = this.duel;
+    const rival = d.foes.find((f) => f.kind === 'rival');
+    return {
+      life: d.you.life / BODIES.you.life,
+      charge: d.charge,
+      power: d.power.name,
+      stage: Math.max(0, Math.min(STAGES.length - 1, d.stage)),
+      rival: rival ? rival.life / BODIES.rival.life : null,
+      prompt: promptOf(d),
+      lock: d.lock?.push ?? 0,
+      hung: d.hung.filter((h) => h.mine && !h.dir).length,
+      over: d.over,
+    };
+  }
+
+  private tell(now: boolean) {
+    const p = promptOf(this.duel);
+    const f = p && foeOf(this.duel, p.foe);
+    if (f) {
+      const at = this.middle(f);
+      at.y += 1.3;
+      at.project(this.camera);
+      this.onPrompt({ x: at.x * 0.5 + 0.5, y: 0.5 - at.y * 0.5 });
+    } else this.onPrompt(null);
+    this.told -= 1;
+    if (!now && this.told > 0) return;
+    this.told = 4;
+    this.onStatus(this.status());
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    for (const h of this.halves) h.dispose();
+    for (const f of this.fists.values()) f.body.dispose();
+    for (const b of this.bench) b.dispose();
+    for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
+        o.geometry.dispose();
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) m.dispose();
+      }
+    });
+    this.env?.dispose();
+    this.renderer.dispose();
+  }
+}

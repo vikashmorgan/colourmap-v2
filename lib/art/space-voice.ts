@@ -97,6 +97,7 @@ export function newVoice(): Voice {
 export function zoneAt(b: Battle, p: Vec3): ZoneId | null {
   if (b.place === 'mars')
     return Math.hypot(p[0] - OASIS.x, p[2] - OASIS.z) < OASIS.r ? 'oasis' : null;
+  if (b.place === 'jungle') return null;
   if (hullDistance(b.motherships[0], p) < 160 || dist(p, REPAIR_AT) < 200) return 'home';
   if (b.motherships[1].hp > 0 && hullDistance(b.motherships[1], p) < 260) return 'dread';
   if (dist(p, NOVA_AT) < NOVA_ZONE + 60) return 'nova';
