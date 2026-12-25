@@ -21,7 +21,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { type RideEvent, STILL } from '@/lib/art/lizard-ride';
+import { mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -45,6 +45,21 @@ const run = (secs: number, pad = {}) => {
 };
 
 describe('the lizard ride, drawn', () => {
+  it('draws the game: a mound, its termites and the crabs, to the end and again', () => {
+    s.ride.game = true;
+    run(14, { x: 0.2, y: 0.1 });
+    const kinds = new Set(s.ride.crabs.map((c) => c.kind));
+    expect(kinds.has('nest') && kinds.has('mason')).toBe(true);
+    expect(statuses.some((x) => x.say === 'Wave 1')).toBe(true);
+    s.ride.life = 1;
+    run(12);
+    expect(statuses.at(-1)).toMatchObject({ over: true, life: 0, wave: 1 });
+    s.again();
+    expect(statuses.at(-1)).toMatchObject({ over: false, life: 100, wave: 0, crabs: 0 });
+    s.ride.game = false;
+    run(0.1);
+  });
+
   it('sits you on the lizard and follows it from behind', () => {
     run(0.3);
     expect(statuses.at(-1)).toMatchObject({ riding: true, action: 'off', gun: 'ray', crabs: 0 });
@@ -97,6 +112,59 @@ describe('the lizard ride, drawn', () => {
     expect(statuses.at(-1)?.crabs).toBeGreaterThan(0);
     run(12, { fire: true });
     expect(s.ride.popped).toBeGreaterThan(0);
+  });
+
+  it('stands up, claws and spits fire, and flips under you', () => {
+    s.ride.wait = 60;
+    s.ride.crabs = [];
+    s.ride.queue = [];
+    expect(s.standUp()).toBe(true);
+    expect(statuses.at(-1)?.up).toBe(true);
+    run(1);
+    const mouth = () => s.lizard.mouth.getWorldPosition(new THREE.Vector3());
+    const { pos, y } = s.ride.lizard;
+    expect(mouth().y).toBeGreaterThan(y + 5);
+    // The drawn mouth is where the rules spit from.
+    const [mx, my, mz] = mouthOf(s.ride);
+    expect(mouth().distanceTo(new THREE.Vector3(mx, my, mz))).toBeLessThan(1.6);
+    events.length = 0;
+    run(1.5, { fire: true });
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['spit', 'swipe']));
+    run(3);
+    expect(events.some((e) => e.type === 'burn')).toBe(true);
+
+    expect(s.kickflip()).toBe(true);
+    run(0.34);
+    // Its feet are up and you are over it, still upright.
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(s.lizard.group.quaternion);
+    expect(up.y).toBeLessThan(-0.5);
+    const you = s.lizard.seat.children.at(-1) as THREE.Object3D;
+    const youUp = new THREE.Vector3(0, 1, 0).applyQuaternion(
+      you.getWorldQuaternion(new THREE.Quaternion()),
+    );
+    expect(youUp.y).toBeGreaterThan(0.7);
+    expect(you.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(s.ride.lizard.y + 3);
+    run(2);
+    expect(s.ride.lizard.air).toBe(false);
+    expect(up.set(0, 1, 0).applyQuaternion(s.lizard.group.quaternion).y).toBeGreaterThan(0.8);
+    expect(s.ride.lizard.pos[0]).toBeCloseTo(pos[0], 0);
+  });
+
+  it('opens its wings in a superboost, and shuts them away when it is down', () => {
+    s.again();
+    const { fov } = s.camera;
+    const wings = s.lizard.group.getObjectByName('wings');
+    s.ride.wait = 60;
+    expect(wings?.visible).toBe(false);
+    expect(s.boost()).toBe(true);
+    run(2.5);
+    expect(statuses.at(-1)).toMatchObject({ glide: true, ready: false });
+    expect(wings?.visible).toBe(true);
+    expect(s.camera.fov).toBeGreaterThan(fov + 4);
+    run(12);
+    expect(statuses.at(-1)).toMatchObject({ glide: false, ready: true });
+    expect(wings?.visible).toBe(false);
+    expect(s.camera.fov).toBeCloseTo(fov, 0);
   });
 
   it('changes gun, and lets you off, off to walk, and on again', () => {

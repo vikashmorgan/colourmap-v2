@@ -27,6 +27,9 @@ proper lightsaber continuous movement kind of feeling."
 Asked 2026-12-25, later: "Improve light saber fights further and body poses and walking and double flips
 higher"; "Hits leave mark of light on opponent."
 
+Asked 2026-12-25, in the evening: "improve the sword phases when they are blocked sword to sword, make them
+more dramatic with a clear focus on the best view angle behind to show landscape".
+
 ## The fight
 
 You are Lantern, or Shades when you swapped to him for this visit (`drive-mothership.md`, "The
@@ -87,6 +90,21 @@ the name of who comes.
 Crabs fall in two in two light cuts or one heavy one, along the line the blade ran; the cut faces glow
 and cool. Guards and Eclipse are cut in two as well. No blood.
 
+## Blade on blade
+
+- **When.** Two cuts that meet lock; so does your third cut in a row into a guard, and a second blow on a
+  guard you hold. Then not again for 7 s. Only somebody with a blade of light, and never out of the air.
+- **What you see.** The world slows as they meet. The camera goes low behind you, a little to the right,
+  on a longer lens, and creeps in. Each place knows where its land is at its best (the sun through the
+  stone arch, the ringed planet, the great wheel, the low sun over the valley): the two of you wheel round,
+  blade on blade, until you face the nearest of them. The picture darkens a little so the blades glow.
+- **The bodies.** Blades crossed between the two heads. Whoever is winning leans over the other, who
+  bends back and gives ground; both tremble. Sparks run off the crossing, more the harder it is pushed,
+  toward the one giving way.
+- **What you do.** Tap, as fast as you can: on the button low in the middle, or anywhere. Its ring is how
+  far you have pushed. Everything else on the screen steps back. The loser is thrown, in a burst of the
+  winner's light.
+
 ## Holding the blade
 
 - Both fists close on the hilt, one under the other, through every move; only a push lets one go, and
@@ -138,7 +156,7 @@ bloom pass; every glow is its own soft edge.
 
 ## Timing
 
-Six passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
+Eight passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
 by stepping the chain at 240 steps a second. "Still" is the share of the chain the blade moves under
 3 m/s; "held" the share of the fight the world stands still on blows.
 
@@ -150,7 +168,8 @@ by stepping the chain at 240 steps a second. "Still" is the share of the chain t
 | 4. Nearly twice the hold on a blow | 0.29 s | 2% | 88 m/s | 14.9% | 25 s | Stutters |
 | 5. Kept until Dec 25 | 0.29 s | 2% | 88 m/s | 11.3% | 25 s | One line of movement, a little hurried |
 | 6. Longer swings, no stops | 0.37 s | 2% | 90 m/s | 10.0% | 25 s | You see the whole swing, and it runs on |
-| 7. Now: two chains in turn, high flips | 0.37 s | 2% | 90 m/s | 10.1% | 26 s | The same pace, less the same every time |
+| 7. Two chains in turn, high flips | 0.37 s | 2% | 90 m/s | 10.1% | 26 s | The same pace, less the same every time |
+| 8. Now: locks of about 2 s, one or two a fight | 0.37 s | 2% | 90 m/s | 10.8% | 25 s | The same cuts, with a held breath in the middle |
 
 A press up to 0.3 s early still counts; in every pass about 95% of presses were answered. Your hand on
 it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.

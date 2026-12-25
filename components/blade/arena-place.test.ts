@@ -18,7 +18,7 @@ vi.mock('@/components/space/duel-arenas', async (importOriginal) => {
 });
 
 import { NEAR } from '@/components/space/arena-kit';
-import { ARENA_IDS, ARENAS, FORCE } from '@/lib/art/duel-arenas';
+import { ARENA_IDS, ARENAS, FORCE, VISTAS } from '@/lib/art/duel-arenas';
 import { arenaPlace, arenaPower } from './arena-place';
 
 describe('an arena as a place to fight', () => {
@@ -26,6 +26,7 @@ describe('an arena as a place to fight', () => {
     const p = arenaPlace(id, {} as THREE.WebGLRenderer, true);
     expect(p.stage?.position.toArray()).toEqual([...ARENAS[id].at]);
     expect(p.power).toMatchObject({ name: FORCE[id].name, over: FORCE[id].over });
+    expect(p.vistas).toEqual(VISTAS[id]);
     const camera = new THREE.PerspectiveCamera();
     p.step(1, 1 / 60, [], camera);
     expect(around.update).toHaveBeenLastCalledWith(1, camera);

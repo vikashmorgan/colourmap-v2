@@ -12,11 +12,15 @@ class FakeScene {
   gather = vi.fn();
   leap = vi.fn();
   swapGun = vi.fn();
+  standUp = vi.fn();
+  kickflip = vi.fn();
+  boost = vi.fn();
+  again = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { who?: string },
+    readonly opts: { who?: string; game?: boolean },
   ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -30,6 +34,13 @@ const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   riding: true,
   action: null,
   gun: 'ray',
+  up: false,
+  glide: false,
+  ready: true,
+  life: 100,
+  wave: 0,
+  beaten: 0,
+  over: false,
   crabs: 0,
   say: null,
   ...o,
@@ -103,6 +114,41 @@ describe('LizardRide', () => {
     expect(screen.queryByTestId('leap')).toBeNull();
   });
 
+  it('stands the lizard up, boosts and kickflips, by button and by key', async () => {
+    const s = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Stand up' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(s.standUp).toHaveBeenCalledTimes(2);
+    act(() => s.onStatus(status({ up: true })));
+    expect(screen.getByRole('button', { name: 'All fours' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Superboost' }));
+    fireEvent.keyDown(window, { key: 'Shift' });
+    expect(s.boost).toHaveBeenCalledTimes(2);
+    act(() => s.onStatus(status({ glide: true, ready: false })));
+    expect(screen.getByTestId('boost')).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Kickflip' }));
+    fireEvent.keyDown(window, { key: 'k' });
+    expect(s.kickflip).toHaveBeenCalledTimes(2);
+    expect(s.gather).not.toHaveBeenCalled();
+    act(() => s.onStatus(status({ riding: false })));
+    for (const id of ['stand', 'boost', 'flip']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('as a game shows the life left, and lets you ride again when it is gone', async () => {
+    render(<LizardRide game />);
+    await waitFor(() => expect(FakeScene.made.length).toBe(1));
+    const s = FakeScene.made[0];
+    expect(s.opts?.game).toBe(true);
+    expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
+    act(() => s.onStatus(status({ life: 64, wave: 2, crabs: 5 })));
+    expect(screen.getByLabelText("Lizard's life").getAttribute('value')).toBe('64');
+    expect(screen.getByTestId('crabs-left').textContent).toBe('Wave 2: 5 left');
+    act(() => s.onStatus(status({ life: 0, wave: 2, beaten: 14, over: true })));
+    expect(screen.getByTestId('tally').textContent).toBe('Wave 2, 14 beaten');
+    fireEvent.click(screen.getByRole('button', { name: 'Ride again' }));
+    expect(s.again).toHaveBeenCalledTimes(1);
+  });
+
   it('counts the crabs and says what happens', async () => {
     const s = await mount();
     act(() => s.onStatus(status({ crabs: 3, say: 'Space crabs!' })));
@@ -122,12 +168,32 @@ describe('LizardRide', () => {
     expect(s.leap).not.toHaveBeenCalled();
     fireEvent.keyUp(window, { key: 'j' });
     expect(s.leap).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(window, { key: 'Shift' });
+    fireEvent.keyDown(window, { key: 'j' });
     fireEvent.keyUp(window, { key: 'a' });
     expect(s.pad.x).toBe(0);
     fireEvent.blur(window);
     expect(s.leap).toHaveBeenCalledTimes(2);
     expect(s.pad).toEqual({ x: 0, y: 0, fire: false });
+  });
+
+  it('shows the keys on a computer, the thumb stick on a touch screen', async () => {
+    await mount();
+    expect(screen.getByTestId('keys').textContent).toMatch(/Shift superboost.*K kickflip/);
+    expect(screen.queryByTestId('stick-hint')).toBeNull();
+    cleanup();
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    await mount();
+    expect(screen.getByTestId('stick-hint')).toBeDefined();
+    expect(screen.queryByTestId('keys')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives the focus back after a click, so Space only fires', async () => {
+    await mount();
+    const boost = screen.getByRole('button', { name: 'Superboost' });
+    boost.focus();
+    fireEvent.click(boost);
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('says so when there is no WebGL, and tidies up after itself', async () => {

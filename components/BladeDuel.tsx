@@ -123,6 +123,14 @@ export default function BladeDuel({
   const guard = useCallback((on: boolean) => {
     if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, guard: on };
   }, []);
+  /** The Guard button a thumb holds. */
+  const heldRef = useRef<Element | null>(null);
+  // A button that leaves the page under the thumb never says it was let go.
+  useEffect(() => {
+    if (!heldRef.current || heldRef.current.isConnected) return;
+    heldRef.current = null;
+    guard(false);
+  });
   const press = (what: Command) => sceneRef.current?.press(what);
 
   useEffect(() => {
@@ -202,7 +210,8 @@ export default function BladeDuel({
         };
         scene.onPrompt = (at) => {
           const el = promptRef.current;
-          if (!el || !at) return;
+          // While blades are locked it has its own place.
+          if (!el || !at || scene?.duel.lock) return;
           // Kept clear of the edges and of the thumbs.
           const x = Math.max(0.16, Math.min(0.84, at.x));
           const y = Math.max(0.2, Math.min(0.55, at.y));
@@ -278,6 +287,9 @@ export default function BladeDuel({
   const last = hunt ? QUEEN : ECLIPSE;
   const prompt = status.prompt;
   const calls = prompt?.kind;
+  // Blade on blade: the view is what matters, so everything but the one button steps back.
+  const locked = status.over === 'none' && calls === 'lock';
+  const quiet: CSSProperties = { opacity: locked ? 0.18 : 1, transition: 'opacity 240ms' };
   const round = (size: number, lit: boolean): CSSProperties => ({
     width: size,
     height: size,
@@ -298,14 +310,19 @@ export default function BladeDuel({
     e.preventDefault();
     press(what);
   };
+  const letGo = () => {
+    heldRef.current = null;
+    guard(false);
+  };
   const holdGuard = {
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       e.currentTarget.setPointerCapture?.(e.pointerId);
+      heldRef.current = e.currentTarget;
       guard(true);
     },
-    onPointerUp: () => guard(false),
-    onPointerCancel: () => guard(false),
-    onLostPointerCapture: () => guard(false),
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+    onLostPointerCapture: letGo,
   };
   const full = status.charge >= 1;
   const core = full ? 'rgb(150,78,24)' : 'rgb(48,24,13)';
@@ -335,6 +352,10 @@ export default function BladeDuel({
         ...NO_SELECT,
       }}
       onContextMenu={(e) => e.preventDefault()}
+      // A tap anywhere pushes; the buttons speak for themselves.
+      onPointerDownCapture={(e) => {
+        if (locked && !(e.target as Element).closest('button, a')) press('strike');
+      }}
     >
       <canvas
         key={place ?? 'none'}
@@ -439,6 +460,7 @@ export default function BladeDuel({
           border: `1px solid ${ink}${stick ? 0.5 : 0.35})`,
           background: 'rgba(28,16,10,0.22)',
           pointerEvents: 'none',
+          ...quiet,
         }}
       >
         <div
@@ -463,6 +485,7 @@ export default function BladeDuel({
             width: 204,
             height: 220,
             pointerEvents: 'none',
+            ...quiet,
           }}
         >
           <button
@@ -537,6 +560,17 @@ export default function BladeDuel({
             cursor: 'pointer',
             touchAction: 'none',
             zIndex: 1,
+            ...(locked && {
+              // Low in the middle, off the two of them; its ring is how far you have pushed.
+              left: '50%',
+              top: 'auto',
+              bottom: 'calc(72px + env(safe-area-inset-bottom))',
+              transform: 'translateX(-50%)',
+              width: 116,
+              height: 116,
+              border: '5px solid transparent',
+              background: `linear-gradient(#5a2a10, #5a2a10) padding-box, conic-gradient(#ffcf7a ${Math.round((status.lock + 1) * 180)}deg, rgba(255,70,40,0.75) 0deg) border-box`,
+            }),
           }}
         >
           {PROMPTS[prompt.kind]}

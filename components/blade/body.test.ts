@@ -60,6 +60,10 @@ describe('the fighters’ bodies', () => {
     expect(pose({ act: 'air', turns: 1, spin: 5.8, spinTo: 6 })).toBe(SPREAD);
     expect(pose({}, true, { ...still, knee: true })).toBe(LAND);
     expect(pose({}, false, { ...still, running: true })).toBe(RUN);
+    // Locked, the one winning leans over the other.
+    expect(pose({ act: 'lock', press: 0.8 }).lean).toBeGreaterThan(
+      pose({ act: 'lock', press: -0.8 }).lean,
+    );
   });
 
   it.each(['you', 'guard', 'rival'] as const)('keeps both fists of %s on the hilt', (skin) => {
