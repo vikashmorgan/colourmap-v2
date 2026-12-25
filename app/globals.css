@@ -417,6 +417,17 @@
   }
   html {
     @apply font-sans;
+    /* Quick taps never zoom the page; two fingers still do. */
+    touch-action: manipulation;
+  }
+  /* In a game nothing zooms. If the page is zoomed all the same, every finger goes back to the
+     browser until it is at its normal size (lib/page-zoom.ts). */
+  html[data-play] {
+    touch-action: pan-x pan-y;
+  }
+  html[data-page-zoomed],
+  html[data-page-zoomed] * {
+    touch-action: manipulation !important;
   }
   .font-serif {
     font-family: var(--font-heading);

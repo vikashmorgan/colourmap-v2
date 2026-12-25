@@ -11,6 +11,7 @@ import {
 } from 'next/font/google';
 import './globals.css';
 
+import ZoomGuard from '@/components/ZoomGuard';
 import { cn } from '@/lib/utils';
 
 const geist = Geist({
@@ -84,7 +85,7 @@ export const viewport: Viewport = {
    * viewportFit covers the notch so the page paints edge to edge in standalone
    * mode. Zoom stays enabled on purpose — disabling it is an accessibility
    * failure, and a launcher is not a reason to take pinch-zoom away from
-   * someone who needs it.
+   * someone who needs it. Only the games hold it still (lib/page-zoom.ts).
    */
   viewportFit: 'cover',
 };
@@ -109,7 +110,10 @@ export default function RootLayout({
         kalam.variable,
       )}
     >
-      <body className="min-h-screen bg-background text-foreground antialiased">{children}</body>
+      <body className="min-h-screen bg-background text-foreground antialiased">
+        <ZoomGuard />
+        {children}
+      </body>
     </html>
   );
 }

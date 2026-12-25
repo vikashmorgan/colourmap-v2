@@ -1,13 +1,16 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useDesignerObservations } from '@/lib/hooks/use-designer-observations';
+import { isPlayPath } from '@/lib/page-zoom';
 
 /*
  * FeedbackOverlay — developer mode with drawing + text notes, opened
- * by triple-tapping anywhere on the app.
+ * from its dot in the corner. (Three quick taps anywhere used to open it
+ * too: gone since 2026-12-25, it kept opening while playing.)
  *
  * Purpose: let the user annotate a live UI screenshot directly, so
  * when they screenshot the phone I get the UI state + their
@@ -23,8 +26,7 @@ import { useDesignerObservations } from '@/lib/hooks/use-designer-observations';
  *               over the page. Red pen by default.
  *
  * Toggle between the two with the mode pill at the top. Close with
- * the × or by triple-tapping again (only outside the note/draw
- * controls).
+ * the × or Escape.
  *
  * Persistence: each observation is saved as its own row in
  * `designer_observations` (Supabase) when the user hits Register.
@@ -32,8 +34,8 @@ import { useDesignerObservations } from '@/lib/hooks/use-designer-observations';
  * accidental close doesn't lose mid-typing thoughts. Drawings are
  * NOT persisted — they're ephemeral annotations for screenshots.
  *
- * Discoverability: a tiny tan dot in the bottom-right corner; single-
- * tap also opens.
+ * Discoverability: a tiny tan dot in the bottom-right corner, on every page but
+ * the games (lib/page-zoom.ts), where thumbs land on that corner.
  */
 
 const LS_LAST_NOTE = 'colourmap:feedback-overlay-last';
@@ -41,7 +43,6 @@ const LS_LAST_AREA = 'colourmap:feedback-overlay-last-area';
 const LS_CORRECTIONS = 'colourmap:notebook-corrections';
 const LS_REFLECTIONS = 'colourmap:notebook-reflections';
 const LS_HINT_DISMISSED = 'colourmap:feedback-hint-dismissed';
-const TRIPLE_TAP_WINDOW_MS = 700;
 
 type Mode = 'note' | 'draw' | 'books';
 type BookTab = 'corrections' | 'reflections';
@@ -114,6 +115,7 @@ function getSpeechRecognition(): SpeechRecognitionCtor | null {
 }
 
 export default function FeedbackOverlay() {
+  const playing = isPlayPath(usePathname());
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('note');
   const [text, setText] = useState('');
@@ -132,7 +134,6 @@ export default function FeedbackOverlay() {
     setMounted(true);
   }, []);
 
-  const tapTimestampsRef = useRef<number[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const currentStrokeRef = useRef<Stroke | null>(null);
   const noteDragStateRef = useRef<{
@@ -425,41 +426,6 @@ export default function FeedbackOverlay() {
     }
   }, [text]);
 
-  // Triple-tap detection. Ignores taps on interactive elements so normal
-  // UI gestures aren't hijacked. Also ignores taps inside the overlay
-  // itself when it's open (close via × or Escape).
-  useEffect(() => {
-    function isInteractive(t: EventTarget | null): boolean {
-      if (!(t instanceof HTMLElement)) return false;
-      const tag = t.tagName.toUpperCase();
-      if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A', 'LABEL'].includes(tag)) return true;
-      if (t.isContentEditable) return true;
-      let el: HTMLElement | null = t.parentElement;
-      let depth = 0;
-      while (el && depth < 3) {
-        const up = el.tagName.toUpperCase();
-        if (['BUTTON', 'A', 'LABEL'].includes(up)) return true;
-        el = el.parentElement;
-        depth++;
-      }
-      return false;
-    }
-    function onTap(ev: Event) {
-      if (open) return;
-      if (isInteractive(ev.target)) return;
-      const now = performance.now();
-      const cutoff = now - TRIPLE_TAP_WINDOW_MS;
-      tapTimestampsRef.current = tapTimestampsRef.current.filter((t) => t >= cutoff);
-      tapTimestampsRef.current.push(now);
-      if (tapTimestampsRef.current.length >= 3) {
-        tapTimestampsRef.current = [];
-        openOverlay();
-      }
-    }
-    window.addEventListener('pointerup', onTap);
-    return () => window.removeEventListener('pointerup', onTap);
-  }, [open, openOverlay]);
-
   // Escape key closes
   useEffect(() => {
     if (!open) return;
@@ -560,7 +526,7 @@ export default function FeedbackOverlay() {
     noteResizeStateRef.current = null;
   }
 
-  if (!mounted) return null;
+  if (!mounted || playing) return null;
 
   if (!open) {
     // Small trigger dot at bottom-right — thumb-reachable on phone.
@@ -570,8 +536,8 @@ export default function FeedbackOverlay() {
       <button
         type="button"
         onClick={openOverlay}
-        aria-label="Open developer feedback mode (or triple-tap anywhere)"
-        title="Developer feedback — triple-tap anywhere"
+        aria-label="Open developer feedback mode"
+        title="Developer feedback"
         style={{
           position: 'fixed',
           bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
