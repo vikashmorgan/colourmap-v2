@@ -12,6 +12,7 @@ import {
   STORM_EVERY,
   STORM_LAST,
 } from './mars-light';
+import { SHORE_REACH, SULFUR, sulfurAt } from './mars-sulfur';
 
 describe('the light over Mars', () => {
   it('hangs the sun low, behind the towers', () => {
@@ -52,6 +53,29 @@ describe('the light over Mars', () => {
     const d = MARS_DOMES[0];
     expect(at(d.x, d.z - d.r - 10).glow).toBeGreaterThan(150);
     expect(at(-700, -900).glow).toBe(0);
+  });
+
+  it('marks how near the water of a lake the sand lies, and none far from one', () => {
+    const map = marsGroundMap();
+    const { x0, x1, z0, z1, w, h } = MARS_MAP;
+    const near = (x: number, z: number) => {
+      const i = Math.floor(((x - x0) / (x1 - x0)) * w);
+      const j = Math.floor(((z - z0) / (z1 - z0)) * h);
+      return map[(j * w + i) * 4 + 2];
+    };
+    for (const f of SULFUR) {
+      let water: [number, number] | null = null;
+      // Walk in from the south until the water starts.
+      for (let z = f.r; z > 0 && !water; z -= 2)
+        if (sulfurAt(f, 0, z).shore < -0.03) water = [f.x, f.z + z];
+      if (!water) continue;
+      expect(near(...water), f.id).toBeGreaterThan(235);
+      expect(near(f.x, f.z + f.r + SHORE_REACH + 20), f.id).toBe(0);
+    }
+    // It falls away evenly with the distance.
+    const row = [0, 40, 80, 120, 160].map((d) => near(-650, 1140 + 460 + d));
+    for (let i = 1; i < row.length; i++) expect(row[i]).toBeLessThanOrEqual(row[i - 1]);
+    expect(near(-700, -900)).toBe(0);
   });
 
   it('levels the sand where the city stands and lets the dunes go beyond it', () => {

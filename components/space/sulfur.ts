@@ -1,14 +1,14 @@
 /**
  * The sulfur lakes (docs/specs/drive-space.md, "Round 24"; plan: lib/art/mars-sulfur.ts): jade and
- * lime pools behind pale yellow crusts, on ground that runs from yellow through orange into the
- * desert's own red, with split rocks and salt mounds standing round them. One mesh of ground and one
+ * lime pools with a touch of blue behind pale crusts, in sand that fades in three steps from near
+ * white through yellow into the desert's own (mars-land.ts), with split rocks and salt mounds standing round them. One mesh of ground and one
  * of rocks for each field.
  */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { SULFUR, type SulfurField, sulfurAt, sulfurFar } from '@/lib/art/mars-sulfur';
+import { SHORE_STEPS, SULFUR, type SulfurField, sulfurAt, sulfurFar } from '@/lib/art/mars-sulfur';
 import { bakeLight, rockShape } from './copper';
 import { inAir } from './mars-air';
 import { chance } from './mars-land';
@@ -42,23 +42,17 @@ export function sulfurSkin(): THREE.MeshLambertMaterial {
       vec3 lime = mix(vec3(0.60, 0.56, 0.17), vec3(0.33, 0.40, 0.11), depth);
       vec3 green = mix(vec3(0.36, 0.44, 0.20), vec3(0.055, 0.15, 0.085), depth);
       vec3 water = mix(lime, green, jade);
+      // A very light touch of blue, in slow drifts where it is deeper.
+      float blue = smoothstep(0.35, 0.7, airNoise(gp * 0.012 + 21.0)) * depth;
+      water = mix(water, vec3(0.10, 0.27, 0.34), 0.12 * depth + 0.26 * blue);
       // Thin crusts dividing the pools, and rafts of it adrift.
       float wall = smoothstep(0.034, 0.014, abs(vSu.y - 0.5) + (fine - 0.5) * 0.022 * seen);
       float raft = smoothstep(0.70, 0.78, fine * 0.55 + broad * 0.5) * smoothstep(-0.32, -0.04, shore);
       vec3 pale = mix(vec3(0.80, 0.60, 0.24), vec3(0.86, 0.75, 0.50), fine);
-      vec3 yellow = vec3(0.72, 0.42, 0.07);
-      vec3 orange = vec3(0.56, 0.21, 0.045);
-      vec3 rust = vec3(0.27, 0.095, 0.045);
-      float k = shore + (broad - 0.5) * 0.16 + (fine - 0.5) * 0.1;
-      vec3 land = mix(pale, yellow, smoothstep(0.03, 0.12, k));
-      land = mix(land, orange, smoothstep(0.12, 0.34, k));
-      land = mix(land, rust, smoothstep(0.4, 0.62, k) * (0.35 + 0.65 * broad));
-      // Yellow runs back out over the orange in fingers.
-      land = mix(land, yellow, 0.7 * smoothstep(0.6, 0.72, airNoise(gp * 0.028 + fine)) * smoothstep(0.7, 0.2, k));
-      land *= 0.72 + 0.5 * fine;
-      // It thins out over the sand in ragged tongues, so the desert's own ripples show through.
-      float rim = vSu.w + (airNoise(gp * 0.017 + 8.0) - 0.5) * 0.42 + (broad - 0.5) * 0.16;
-      diffuseColor.a = 1.0 - smoothstep(0.70, 0.93, max(rim, vSu.w * 0.94));
+      // A thin pale lip of its own; behind it lies the desert's sand, paled by the lake (mars-land.ts).
+      vec3 land = vec3(${SHORE_STEPS[0].colour.join(', ')}) * (0.84 + 0.24 * fine);
+      float lip = 1.0 - smoothstep(0.02, 0.14, shore + (broad - 0.5) * 0.08);
+      diffuseColor.a = max(wet, lip) * (1.0 - smoothstep(0.86, 0.97, vSu.w));
       vec3 crusted = pale * (0.8 + 0.35 * fine);
       float crust = max(wall, raft * 0.85) * wet;
       diffuseColor.rgb = mix(land, mix(water, crusted, crust), wet);

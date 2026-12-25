@@ -83,6 +83,20 @@ export const SULFUR: SulfurField[] = [
   },
 ];
 
+/** How far the ground round a lake is paled by it (m). */
+export const SHORE_REACH = 170;
+
+/**
+ * The ground round the water, from the shore outwards. Asked 2026-12-25: "the sand around it gets like
+ * yellower or whiter in 3 progressive steps". `to` is how far from the water a step ends (m), `cover`
+ * how much of the desert's own sand it hides.
+ */
+export const SHORE_STEPS = [
+  { to: 38, colour: [0.93, 0.82, 0.56], cover: 0.86 },
+  { to: 88, colour: [0.87, 0.65, 0.3], cover: 0.66 },
+  { to: 145, colour: [0.79, 0.49, 0.18], cover: 0.4 },
+] as const;
+
 /** The water's surface over the floor (m). */
 export const SULFUR_LEVEL = 0.8;
 
