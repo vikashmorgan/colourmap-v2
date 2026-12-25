@@ -26,6 +26,16 @@ import {
   waveOf,
 } from './space-crabs';
 
+import {
+  type Boss,
+  type BossWhat,
+  guarded,
+  type Hands,
+  isBossWave,
+  startHunt,
+  stepBoss,
+  watching,
+} from './tantrum-boss';
 import { newHerd, stepHerd, type Wild } from './wild-mounts';
 
 export type Vec2 = [number, number];
@@ -113,14 +123,18 @@ const SNOUT = 1.5;
 
 /* ── What comes at you ─────────────────────────────────────── */
 
-/** The crabs, and in the Lizard Rider game the termites too, with the mounds they pour out of. */
-export type FoeKind = CrabKind | 'mason' | 'warden' | 'nest';
+/** The crabs, and in the Lizard Rider game the termites too, with the mounds they pour out of, and
+ * Emperor Tantrum with his lobster (tantrum-boss.ts). */
+export type FoeKind = CrabKind | 'mason' | 'warden' | 'nest' | 'lobster' | 'emperor';
 export const FOES: Record<FoeKind, CrabSpec> = {
   ...CRABS,
   mason: { hp: 4, speed: 5.6, r: 1.5, mid: 1.4, reach: 3.2, shove: 2.5 },
   warden: { hp: 16, speed: 3.8, r: 2, mid: 1.9, reach: 4.2, shove: 5 },
   nest: { hp: 45, speed: 0, r: 4.6, mid: 4.2, reach: 0, shove: 0 },
+  lobster: { hp: 120, speed: 0, r: 3, mid: 2.2, reach: 0, shove: 7 },
+  emperor: { hp: 50, speed: 0, r: 1.5, mid: 1.7, reach: 0, shove: 4 },
 };
+const isBoss = (c: Foe) => c.kind === 'lobster' || c.kind === 'emperor';
 export interface Foe extends Omit<Crab, 'kind' | 'state'> {
   kind: FoeKind;
   state: CrabState | 'leap';
@@ -130,10 +144,14 @@ export interface Foe extends Omit<Crab, 'kind' | 'state'> {
   /** A mound: the termites still inside, and seconds until the next comes out. */
   brood?: FoeKind[];
   hatch?: number;
+  /** It stands there and neither fights nor can be hurt. */
+  calm?: boolean;
+  /** The life the boss began with. */
+  full?: number;
 }
 /** What a foe sounds and bursts like: the small crab or the big one. */
 export const likeCrab = (k: FoeKind): CrabKind =>
-  k === 'mason' ? 'scuttler' : k === 'warden' || k === 'nest' ? 'brute' : k;
+  k === 'mason' || k === 'scuttler' ? 'scuttler' : 'brute';
 
 /** A mason gathers itself, then flies at you: seconds, how high, and from how far. */
 export const SPRING = { wind: 0.3, fly: 0.6, high: 3.2, near: 6.5, far: 14 };
@@ -148,6 +166,8 @@ export const BITE: Record<FoeKind, number> = {
   mason: 6,
   warden: 14,
   nest: 0,
+  lobster: 18,
+  emperor: 10,
 };
 export const MEND = 25;
 /** After a bite, seconds before the next can cost life. */
@@ -196,6 +216,7 @@ export type RideEvent =
   | { type: 'wild'; id: number }
   | { type: 'caught'; id: number }
   | { type: 'snail'; what: 'tuck' | 'roll' | 'touch' | 'out'; pos: Vec3 }
+  | { type: 'boss'; what: BossWhat; pos: Vec3 }
   | { type: 'dismount' };
 
 export interface RidePad {
@@ -268,6 +289,8 @@ export interface Ride {
   wait: number;
   queue: FoeKind[];
   digIn: number;
+  /** Emperor Tantrum, while you hunt and fight him: no wave comes then. */
+  boss: Boss | null;
   crabs: Foe[];
   bolts: GunBolt[];
   balls: FireBall[];
@@ -329,6 +352,7 @@ export function newRide(
     wait: FIRST_WAIT,
     queue: [],
     digIn: 0,
+    boss: null,
     crabs: [],
     bolts: [],
     balls: [],
@@ -584,7 +608,7 @@ export function swapGun(r: Ride): GunId {
 
 export const crabsLeft = (r: Ride) =>
   r.crabs.reduce(
-    (n, c) => n + (c.state === 'pop' ? 0 : 1 + (c.brood?.length ?? 0)),
+    (n, c) => n + (c.state === 'pop' || isBoss(c) ? 0 : 1 + (c.brood?.length ?? 0)),
     r.queue.length + r.queue.filter((k) => k === 'nest').length * broodOf(r.wave).length,
   );
 
@@ -711,6 +735,7 @@ function follow(r: Ride, land: Land, dt: number) {
 
 /* ── The gun ───────────────────────────────────────────────── */
 
+const canHit = (c: Foe) => c.state !== 'pop' && !c.calm;
 const middle = (c: Foe): Vec3 => [c.pos[0], c.y + FOES[c.kind].mid, c.pos[1]];
 
 /** How far along a shot meets a foe, or null. */
@@ -732,7 +757,7 @@ export function findTarget(r: Ride): Foe | null {
   let best: Foe | null = null;
   let score = Number.POSITIVE_INFINITY;
   for (const c of r.crabs) {
-    if (c.state === 'pop') continue;
+    if (!canHit(c)) continue;
     const dx = c.pos[0] - pos[0];
     const dz = c.pos[1] - pos[1];
     const d = Math.hypot(dx, dz);
@@ -781,12 +806,20 @@ function hurt(
   at: Vec3,
   g: { damage: number; kick: number } = GUNS[r.gun],
 ) {
+  if (guarded(r.boss, c, dir)) {
+    r.events.push({
+      type: 'boss',
+      what: 'block',
+      pos: along(middle(c), dir, -FOES[c.kind].r),
+    });
+    return;
+  }
   c.hp -= g.damage;
   c.hurt = 1;
-  const heavy = c.kind === 'nest' ? 0 : likeCrab(c.kind) === 'brute' ? 0.25 : 1;
+  const heavy = c.kind === 'nest' || isBoss(c) ? 0 : likeCrab(c.kind) === 'brute' ? 0.25 : 1;
   c.push = [c.push[0] + dir[0] * g.kick * heavy, c.push[1] + dir[2] * g.kick * heavy];
   r.events.push({ type: 'hit', pos: at, gun: r.gun, id: c.id });
-  if (c.hp <= 0) burst(c);
+  if (c.hp <= 0 && !isBoss(c)) burst(c);
 }
 
 const burst = (c: Foe) => {
@@ -833,7 +866,7 @@ function shoot(r: Ride, land: Land, target: Foe | null) {
     return;
   }
   for (const c of r.crabs) {
-    if (c.state === 'pop') continue;
+    if (!canHit(c)) continue;
     const t = hits(from, dir, len, c);
     if (t !== null) hurt(r, c, dir, along(from, dir, t));
   }
@@ -845,7 +878,7 @@ function flyBolts(r: Ride, dt: number) {
     const step = Math.min(b.left, BOLT * dt);
     let first: { c: Foe; t: number } | null = null;
     for (const c of r.crabs) {
-      if (c.state === 'pop') continue;
+      if (!canHit(c)) continue;
       const t = hits(b.pos, b.dir, step, c);
       if (t !== null && (!first || t < first.t)) first = { c, t };
     }
@@ -874,7 +907,7 @@ export function mouthOf(r: Ride): Vec3 {
 /** The crabs its claws can reach. */
 const inReach = (r: Ride) =>
   r.crabs.filter((c) => {
-    if (c.state === 'pop' || c.state === 'drop') return false;
+    if (!canHit(c) || c.state === 'drop') return false;
     const dx = c.pos[0] - r.lizard.pos[0];
     const dz = c.pos[1] - r.lizard.pos[1];
     return (
@@ -941,7 +974,7 @@ function flyBalls(r: Ride, dt: number) {
     const step = Math.min(b.left, (SPIT.speed + Math.max(0, r.lizard.speed)) * dt);
     let hit = step;
     for (const c of r.crabs) {
-      if (c.state === 'pop') continue;
+      if (!canHit(c)) continue;
       const t = hits(b.pos, b.dir, step, c);
       if (t !== null) hit = Math.min(hit, t);
     }
@@ -949,7 +982,7 @@ function flyBalls(r: Ride, dt: number) {
     b.left -= hit;
     if (hit === step && b.left > 0) return true;
     for (const c of r.crabs) {
-      if (c.state === 'pop') continue;
+      if (!canHit(c)) continue;
       const m = middle(c);
       const d: Vec3 = [m[0] - b.pos[0], m[1] - b.pos[1], m[2] - b.pos[2]];
       const far = Math.hypot(...d);
@@ -991,6 +1024,7 @@ function dig(r: Ride, land: Land, kind: FoeKind, at = ahead(r, land)): Foe {
     push: [0, 0],
     hurt: 0,
   };
+  c.full = c.hp;
   if (kind === 'nest') Object.assign(c, { brood: broodOf(r.wave), hatch: NEST.hatch });
   r.crabs.push(c);
   r.events.push({ type: 'dig', pos: [at[0], floor, at[1]], kind: likeCrab(kind) });
@@ -1062,6 +1096,8 @@ function spring(r: Ride, land: Land, c: Foe, floor: number, low: boolean) {
 
 function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
   const spec = FOES[c.kind];
+  // What he and his lobster do is their own (tantrum-boss.ts).
+  if (isBoss(c)) return;
   c.since += dt;
   c.hurt = Math.max(0, c.hurt - dt * 6);
   if (c.state === 'pop') return;
@@ -1106,6 +1142,7 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
     return;
   }
   c.yaw += wrap(Math.atan2(dx, dz) - c.yaw) * Math.min(1, dt * 6);
+  if (c.calm) return;
   if (c.state === 'leap') {
     spring(r, land, c, floor, low);
     return;
@@ -1183,29 +1220,64 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
 
 /* ── One step ──────────────────────────────────────────────── */
 
-/** You and the lizard go round a mound, not through it. */
+/** You and the lizard go round a mound or a lobster, not through it. */
 function roundNests(r: Ride) {
-  const out = (p: Vec2, wide: number): Vec2 => {
+  const out = (p: Vec2, wide: number, y: number): Vec2 => {
     let at = p;
     for (const c of r.crabs) {
-      if (c.kind !== 'nest' || c.state === 'pop') continue;
+      if (c.kind !== 'nest' && c.kind !== 'lobster') continue;
+      // A leap carries you over the lobster.
+      if (c.state === 'pop' || (c.kind === 'lobster' && y > c.y + 2.5)) continue;
       const [dx, dz] = [at[0] - c.pos[0], at[1] - c.pos[1]];
       const d = Math.hypot(dx, dz) || 1;
-      const k = (FOES.nest.r + wide) / d;
+      const k = (FOES[c.kind].r + wide) / d;
       if (k > 1) at = [c.pos[0] + dx * k, c.pos[1] + dz * k];
     }
     return at;
   };
-  r.lizard.pos = out(r.lizard.pos, 2);
+  r.lizard.pos = out(r.lizard.pos, 2, r.lizard.y);
   const s = mountOf(r)?.snail;
-  if (s) s.pos = out(s.pos, SNAIL.r);
-  else if (!r.riding && !r.jump) r.you.pos = out(r.you.pos, 0.6);
+  if (s) s.pos = out(s.pos, SNAIL.r, s.y);
+  else if (!r.riding && !r.jump) r.you.pos = out(r.you.pos, 0.6, r.you.y);
+}
+
+/** What Emperor Tantrum may do to you and the sand. */
+function handsOf(r: Ride, land: Land, fire = false): Hands {
+  const you = youAt(r);
+  const y = r.riding ? r.lizard.y : (mountOf(r)?.snail.y ?? r.you.y);
+  return {
+    you,
+    high: Math.max(0, y - land.floor(...(r.riding ? r.lizard.pos : you.pos))),
+    fire,
+    dig: (kind, at) => dig(r, land, kind, at),
+    bite: (c) => bite(r, land, c),
+    won: () => {
+      r.life = LIFE;
+      r.popped++;
+    },
+  };
+}
+
+/** The hunt for Emperor Tantrum begins (tantrum-boss.ts). */
+export function hunt(r: Ride, land: Land) {
+  r.queue = [];
+  r.wait = NEXT_WAIT;
+  startHunt(r, land, handsOf(r, land));
+}
+
+/** Eye to eye with him, you stand and turn to him. */
+function staredDown(r: Ride): RidePad {
+  const { pos, yaw } = youAt(r);
+  const at = r.boss?.lobster.pos ?? pos;
+  const off = wrap(Math.atan2(at[0] - pos[0], at[1] - pos[1]) - yaw);
+  return { x: clamp(-off * 2, -1, 1), y: 0, fire: false };
 }
 
 /** One step of the ride. Leaps and getting on or off are their own calls, between steps. */
 export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   // With no life left the lizard only lies there.
-  const pad = r.over ? STILL : given;
+  const pad =
+    r.boss?.phase === 'stare' ? staredDown(r) : r.over || watching(r.boss) ? STILL : given;
   if (r.riding) run(r, land, pad.x, pad.y, dt);
   else if (r.jump || r.on !== null) {
     if (r.jump) flyOver(r, dt);
@@ -1232,7 +1304,8 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
       r.events.push({ type: 'snail', what, pos: [snail.pos[0], snail.y, snail.pos[1]] });
   r.settle = Math.max(0, r.settle - dt);
   roundNests(r);
-  if (r.over) r.queue = [];
+  if (r.boss) stepBoss(r, land, handsOf(r, land, given.fire), dt);
+  else if (r.over) r.queue = [];
   else if (r.wait >= 0) {
     r.wait -= dt;
     if (r.wait < 0) {
@@ -1270,7 +1343,7 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
       r.events.push({ type: 'pop', pos: middle(c), kind: likeCrab(c.kind), id: c.id });
       return false;
     }
-    if (Math.hypot(c.pos[0] - you[0], c.pos[1] - you[1]) < LOST) return true;
+    if (isBoss(c) || Math.hypot(c.pos[0] - you[0], c.pos[1] - you[1]) < LOST) return true;
     if (c.kind === 'nest') {
       // A mound left behind comes up again ahead of you, as broken as it was.
       c.pos = ahead(r, land);
@@ -1281,10 +1354,11 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
     r.queue.push(c.kind);
     return false;
   });
-  if (!r.over && r.wait < 0 && r.queue.length === 0 && r.crabs.length === 0) {
+  if (!r.over && !r.boss && r.wait < 0 && r.queue.length === 0 && r.crabs.length === 0) {
     r.wait = NEXT_WAIT;
     r.life = Math.min(LIFE, r.life + MEND);
     r.events.push({ type: 'clear', wave: r.wave });
+    if (r.game && isBossWave(r.wave)) hunt(r, land);
   }
 }
 

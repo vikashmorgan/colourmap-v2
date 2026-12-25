@@ -20,7 +20,7 @@ class FakeScene {
   dispose = vi.fn();
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { who?: string; game?: boolean },
+    readonly opts: { who?: string; game?: boolean; boss?: boolean },
   ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -43,6 +43,8 @@ const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   beaten: 0,
   over: false,
   crabs: 0,
+  boss: null,
+  scene: false,
   say: null,
   ...o,
 });
@@ -158,6 +160,24 @@ describe('LizardRide', () => {
     expect(screen.getByTestId('tally').textContent).toBe('Wave 2, 14 beaten');
     fireEvent.click(screen.getByRole('button', { name: 'Ride again' }));
     expect(s.again).toHaveBeenCalledTimes(1);
+  });
+
+  it('points the way to Emperor Tantrum, then shows his life', async () => {
+    render(<LizardRide game boss />);
+    await waitFor(() => expect(FakeScene.made.length).toBe(1));
+    const s = FakeScene.made[0];
+    expect(s.opts.boss).toBe(true);
+    const boss = { life: 1, lobster: true, hunt: true, at: { way: 'left' as const, far: 240 } };
+    act(() => s.onStatus(status({ boss })));
+    expect(screen.getByTestId('hunt').textContent).toBe('Emperor Tantrum: to your left, 240 m');
+    act(() => s.onStatus(status({ boss: { ...boss, hunt: false }, scene: true })));
+    expect(screen.queryByTestId('boss')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Controls' }).style.opacity).toBe('0');
+    act(() => s.onStatus(status({ boss: { ...boss, life: 0.4, hunt: false } })));
+    expect(screen.getByTestId('boss').textContent).toBe('Tantrum’s lobster, to your left');
+    expect(screen.getByLabelText('The lobster’s life').getAttribute('value')).toBe('0.4');
+    act(() => s.onStatus(status({ boss: { ...boss, life: 0.7, lobster: false, hunt: false } })));
+    expect(screen.getByLabelText('Emperor Tantrum’s life').getAttribute('value')).toBe('0.7');
   });
 
   it('counts the crabs and says what happens', async () => {

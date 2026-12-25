@@ -32,11 +32,71 @@ const START: RideStatus = {
   beaten: 0,
   over: false,
   crabs: 0,
+  boss: null,
+  scene: false,
   say: null,
 };
 
+/** Emperor Tantrum's life, or the way to him while you hunt. */
+function BossLine({ boss }: { boss: NonNullable<RideStatus['boss']> }) {
+  const { at, hunt, life, lobster } = boss;
+  const way = {
+    ahead: 'ahead',
+    left: 'to your left',
+    right: 'to your right',
+    behind: 'behind you',
+  };
+  if (hunt)
+    return (
+      <span data-testid="hunt" style={{ fontSize: 16, color: '#F5ECDC' }}>
+        {`Emperor Tantrum: ${way[at.way]}, ${at.far} m`}
+      </span>
+    );
+  return (
+    <div data-testid="boss" style={{ display: 'grid', gap: 4, marginTop: 4 }}>
+      <span style={{ fontSize: 16, color: '#F5ECDC' }}>
+        {lobster ? 'Tantrum’s lobster' : 'Emperor Tantrum'}
+        {at.way !== 'ahead' && `, ${way[at.way]}`}
+      </span>
+      <div
+        style={{
+          width: 'min(44vw, 240px)',
+          height: 12,
+          padding: 2,
+          borderRadius: 999,
+          border: `1px solid ${ink}0.45)`,
+          background: 'rgba(28,20,14,0.6)',
+        }}
+      >
+        <div
+          style={{
+            width: `${life * 100}%`,
+            height: '100%',
+            borderRadius: 999,
+            background: '#d8321e',
+            transition: 'width 240ms ease-out',
+          }}
+        />
+        <meter
+          className="sr-only"
+          aria-label={lobster ? 'The lobster’s life' : 'Emperor Tantrum’s life'}
+          max={1}
+          value={life}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** `game`: Lizard Rider (docs/specs/drive-lizard.md), against crabs and termites, with a life bar. */
-export default function LizardRide({ game = false }: { game?: boolean }) {
+export default function LizardRide({
+  game = false,
+  boss = false,
+}: {
+  game?: boolean;
+  /** Starts at the hunt for Emperor Tantrum (docs/specs/drive-tantrum.md). */
+  boss?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<RideScene | null>(null);
   const [status, setStatus] = useState<RideStatus>(START);
@@ -90,7 +150,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
     import('@/components/ride/scene')
       .then(({ RideScene }) => {
         if (gone) return;
-        const scene = new RideScene(canvas, { game, who: loadMainCharacter() });
+        const scene = new RideScene(canvas, { game, boss, who: loadMainCharacter() });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -125,7 +185,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [game]);
+  }, [game, boss]);
 
   // What is said fades once there was time to read it.
   useEffect(() => {
@@ -266,6 +326,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
                   : `${status.crabs} crabs left`}
             </span>
           )}
+          {status.boss && !status.scene && <BossLine boss={status.boss} />}
         </div>
         <Link
           href={game ? FIGHTS_HREF : '/geometry-field/space'}
@@ -279,7 +340,8 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           data-testid="say"
           style={{
             position: 'absolute',
-            top: 'calc(72px + env(safe-area-inset-top))',
+            // Under his bar while he has one, which a narrow phone has no room beside.
+            top: `calc(${status.boss ? 120 : 72}px + env(safe-area-inset-top))`,
             left: 16,
             right: 16,
             margin: 0,
@@ -302,7 +364,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
         onPointerCancel={stickUp}
         style={{ position: 'absolute', left: 0, top: '40%', bottom: 0, width: '50%' }}
       />
-      {(touch || stick) && (
+      {(touch || stick) && !status.scene && (
         <div
           aria-hidden
           data-testid={stick ? 'stick' : 'stick-hint'}
@@ -331,7 +393,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           />
         </div>
       )}
-      {!touch && (
+      {!touch && !status.scene && (
         <p
           data-testid="keys"
           style={{
@@ -366,6 +428,8 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           alignItems: 'flex-end',
           gap: 16,
           pointerEvents: 'none',
+          // Out of the way of the film shots, where Fire still cuts a standoff short.
+          opacity: status.scene ? 0 : 1,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

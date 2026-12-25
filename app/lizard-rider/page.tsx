@@ -9,6 +9,11 @@ export const metadata: Metadata = {
     'Ride a fire-spitting robot lizard over the dunes of Mars, against space crabs and termites.',
 };
 
-export default function LizardRiderPage() {
-  return <LizardRide game />;
+export default async function LizardRiderPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ boss?: string }>;
+}) {
+  // ?boss=1 starts at the hunt for Emperor Tantrum (docs/specs/drive-tantrum.md).
+  return <LizardRide game boss={(await searchParams).boss === '1'} />;
 }

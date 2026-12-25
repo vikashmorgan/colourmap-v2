@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RideEvent } from './lizard-ride';
 import { rideCue } from './lizard-sound';
+import type { BossWhat } from './tantrum-boss';
 
 const ear = { pos: [0, 0, 0] as [number, number, number], yaw: 0 };
 const cue = (e: RideEvent) => rideCue(e, ear);
@@ -36,5 +37,12 @@ describe('what the ride sounds like', () => {
     const far = cue({ type: 'dig', pos: [0, 0, 90], kind: 'scuttler' });
     expect(near?.gain).toBeGreaterThan(far?.gain ?? 9);
     expect(cue({ type: 'clear', wave: 1 })?.kind).toBe('chime');
+  });
+
+  it('hears Emperor Tantrum from where he is, and every turn of the fight', () => {
+    const boss = (what: BossWhat, z = 0) => cue({ type: 'boss', what, pos: [0, 0, z] });
+    expect(boss('slam', 5)?.gain).toBeGreaterThan(boss('slam', 90)?.gain ?? 9);
+    for (const what of ['hunt', 'fight', 'wind', 'charge', 'block', 'beaten', 'gone'] as const)
+      expect(boss(what)).not.toBeNull();
   });
 });

@@ -21,7 +21,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
+import { hunt, mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -33,7 +33,8 @@ beforeAll(() => {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
   canvas.height = 400;
-  s = new RideScene(canvas, { autoplay: false, rand: () => 0.5 });
+  s = new RideScene(canvas, { autoplay: false, rand: () => 0.5, game: true });
+  s.ride.game = false;
   s.onStatus = (x) => statuses.push(x);
   s.onEvents = (e) => events.push(...e);
 }, 60000);
@@ -208,6 +209,38 @@ describe('the lizard ride, drawn', () => {
     expect(s.tracks.left).toBeGreaterThan(stood + 3);
     s.again();
     run(0.2);
+  });
+
+  it('hunts Emperor Tantrum, stares him down, fights and beats him', () => {
+    s.again();
+    s.ride.game = true;
+    hunt(s.ride, s.world.land);
+    run(0.2);
+    expect(statuses.at(-1)?.boss?.at.far).toBeGreaterThan(150);
+    expect(statuses.some((x) => x.say?.includes('Follow his tracks'))).toBe(true);
+    expect(s.tantrum?.group.visible).toBe(true);
+    const b = s.ride.boss;
+    if (!b) throw new Error('no boss');
+    const { pos, yaw } = s.ride.lizard;
+    b.lobster.pos = s.world.land.hold(
+      [pos[0] + Math.sin(yaw) * 45, pos[1] + Math.cos(yaw) * 45],
+      3.2,
+    );
+    run(0.5);
+    // The camera has gone in low for the standoff.
+    expect(statuses.at(-1)?.scene).toBe(true);
+    expect(s.camera.fov).toBeLessThan(40);
+    run(5);
+    expect(statuses.at(-1)).toMatchObject({ scene: false, boss: { lobster: true, hunt: false } });
+    b.lobster.hp = 0;
+    run(5);
+    expect(statuses.at(-1)?.boss).toMatchObject({ lobster: false });
+    if (b.man) b.man.hp = 0;
+    run(7);
+    expect(statuses.at(-1)?.boss).toBeNull();
+    expect(statuses.some((x) => x.say === 'Emperor Tantrum is beaten!')).toBe(true);
+    s.ride.game = false;
+    s.again();
   });
 
   it('changes gun, and lets you off, off to walk, and on again', () => {
