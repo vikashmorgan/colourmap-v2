@@ -138,6 +138,11 @@ its Sound switch turns these off too).
   **Scuttlers** are low and wide on eight legs, in three crab colours; **brutes** are upright like
   Krabir and stand well over you. They drop from the roof ahead of you, land with sparks, scuttle at
   you sideways, rear and snap.
+- **Their eyes** (asked 2026-12-25: "give some of them even bigger eyes, a little bit higher as well,
+  so it's to have space … longer antennas"): of every three scuttlers, one keeps its small eyes in
+  one bubble, one has eyes twice as big on long antennas, and one has eyes three times as big, higher
+  still. Each big eye has a glass bubble of its own, the two lean apart, and they sway as the crab
+  runs. The same crabs come in the lizard ride and the light blade fights. Brutes keep theirs.
 - **A snap only shoves you back.** There is no life to lose here.
 - **Ray gun**: one strong beam that goes through every crab in line; light rings at the muzzle close
   into one clean laser. One shot bursts a scuttler. **Ray machine gun**: six spinning barrels, about

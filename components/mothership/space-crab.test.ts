@@ -8,7 +8,7 @@ import {
   SNAP_AT,
   SNAP_TIME,
 } from '@/lib/art/space-crabs';
-import { buildSpaceCrab, flareOf, snapPose, weld } from './space-crab';
+import { buildSpaceCrab, EYES, flareOf, snapPose, weld } from './space-crab';
 
 const crab = (kind: CrabKind, o: Partial<Crab> = {}): Crab => ({
   id: 1,
@@ -57,6 +57,39 @@ describe('the space crabs', () => {
 
   it('is few enough draws for a phone', () => {
     expect(meshes(buildSpaceCrab('scuttler').group)).toBeLessThan(50);
+  });
+
+  it('gives some scuttlers bigger eyes, higher up, and leaves some as they were', () => {
+    const top = (look: number) => {
+      const v = buildSpaceCrab('scuttler', null, look);
+      v.update(0, crab('scuttler'));
+      const y = new THREE.Box3().setFromObject(v.group).max.y;
+      expect(meshes(v.group)).toBeLessThan(50);
+      v.dispose();
+      return y;
+    };
+    const [small, big, biggest] = [top(0), top(1), top(2)];
+    expect(big).toBeGreaterThan(small + 0.2);
+    expect(biggest).toBeGreaterThan(big + 0.2);
+    expect(top(3)).toBeCloseTo(small);
+  });
+
+  it('leaves clear space between two big eyes', () => {
+    for (const look of [1, 2]) {
+      const v = buildSpaceCrab('scuttler', null, look);
+      v.update(0.7, crab('scuttler'));
+      v.group.updateMatrixWorld(true);
+      const r = (EYES[look]?.r ?? 0) * 1.28;
+      const eyes: THREE.Vector3[] = [];
+      v.group.traverse((o) => {
+        if (!(o instanceof THREE.Mesh) || !(o.geometry instanceof THREE.SphereGeometry)) return;
+        if (Math.abs(o.geometry.parameters.radius - r) < 1e-6)
+          eyes.push(o.getWorldPosition(new THREE.Vector3()));
+      });
+      expect(eyes).toHaveLength(2);
+      expect(eyes[0].distanceTo(eyes[1])).toBeGreaterThan(2 * r);
+      v.dispose();
+    }
   });
 
   it('swells as it is about to burst', () => {

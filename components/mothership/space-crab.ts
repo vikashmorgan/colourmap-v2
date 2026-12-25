@@ -4,6 +4,7 @@
  * over the eyes, a chrome jet pack, and hot amber light in the seams of the shell.
  *
  * - The Scuttler: a real crab, low and wide on eight jointed legs, one claw bigger than the other.
+ *   Two in three have bigger eyes, held up on long antennas (`EYES`).
  * - The Brute: Krabir's own upright kind, twice your height, with the same bubble and jets.
  *
  * +z is the way they face.
@@ -19,6 +20,16 @@ import { type Crab, type CrabKind, POP_TIME, SNAP_AT, SNAP_TIME } from '@/lib/ar
 
 /** Crab colours: cooked orange-red, warm orange, red. */
 export const SHELLS = ['#e0592a', '#ee8436', '#c43c2c'];
+/**
+ * How a Scuttler sees, by look: small eyes in one bubble, or bigger ones up on long antennas, each
+ * in a bubble of its own (asked 2026-12-25: "give some of them even bigger eyes, a little bit
+ * higher as well, so it's to have space … longer antennas"). `r` is the eyeball, `long` the antenna.
+ */
+export const EYES: ({ r: number; long: number } | null)[] = [
+  null,
+  { r: 0.2, long: 0.72 },
+  { r: 0.28, long: 0.98 },
+];
 export const BRUTE_SHELL = '#d24a28';
 /** Krabir's build is 2.4 tall; a brute stands well over you. */
 const BRUTE_SCALE = 1.75;
@@ -116,6 +127,45 @@ function helmet(m: Mats, r: number, eyes: boolean): THREE.Group {
   return g;
 }
 
+/** One big eye on its antenna, rooted at the shell: it leans out, so the two have space. Its rings
+ * are its own skin, not chrome: one draw fewer an eye. */
+function antenna(m: Mats, side: number, r: number, long: number): THREE.Group {
+  const g = new THREE.Group();
+  const solid = new THREE.Group();
+  const out = side * long * 0.38;
+  const at = new THREE.Vector3(out, long, 0.06);
+  solid.add(
+    tube(
+      [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(out * 0.25, long * 0.45, -0.05),
+        new THREE.Vector3(out, long - r * 0.8, 0.02),
+      ],
+      0.06,
+      0.045,
+      m.joint,
+      8,
+    ),
+  );
+  const root = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.035, 8, 18), m.joint);
+  root.rotation.x = Math.PI / 2;
+  root.position.y = 0.03;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.6, r * 0.13, 8, 22), m.joint);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(at.x, at.y - r * 1.05, at.z);
+  const eye = sphere(r, m.seam, 20);
+  eye.position.copy(at);
+  // It looks ahead and a touch inward, at you.
+  const pupil = sphere(r * 0.62, m.tip, 16);
+  pupil.position.set(at.x - side * r * 0.12, at.y, at.z + r * 0.5);
+  solid.add(root, collar, eye, pupil);
+  const bubble = sphere(r * 1.28, m.glass, 20);
+  bubble.position.copy(at);
+  bubble.renderOrder = 2;
+  g.add(weld(solid), bubble);
+  return g;
+}
+
 /** Twin chrome tanks with a nozzle under each; the jet burns while the crab drops in. */
 function jets(m: Mats, k: number) {
   const g = new THREE.Group();
@@ -148,8 +198,8 @@ export const flareOf = (c: Pick<Crab, 'state' | 'since' | 'hurt'>) =>
 
 const swell = (c: Crab) => (c.state === 'pop' ? 1 + 0.3 * Math.min(1, c.since / POP_TIME) : 1);
 
-function scuttler(env: THREE.Texture | null, colour: string): SpaceCrabView {
-  const m = mats(env, colour);
+function scuttler(env: THREE.Texture | null, look: number): SpaceCrabView {
+  const m = mats(env, SHELLS[look % SHELLS.length]);
   const group = new THREE.Group();
   const body = new THREE.Group();
   body.position.y = 0.95;
@@ -194,9 +244,20 @@ function scuttler(env: THREE.Texture | null, colour: string): SpaceCrabView {
   solid.add(rim);
   body.add(weld(solid));
 
-  const dome = helmet(m, 0.42, true);
-  dome.position.set(0, 0.62, 0.42);
-  body.add(dome);
+  const eyes = EYES[look % EYES.length];
+  const antennas: THREE.Group[] = [];
+  if (eyes) {
+    for (const side of [1, -1]) {
+      const a = antenna(m, side, eyes.r, eyes.long);
+      a.position.set(side * 0.2, 0.42, 0.4);
+      body.add(a);
+      antennas.push(a);
+    }
+  } else {
+    const dome = helmet(m, 0.42, true);
+    dome.position.set(0, 0.62, 0.42);
+    body.add(dome);
+  }
   const pack = jets(m, 0.9);
   pack.g.position.set(0, 0.42, -0.86);
   pack.g.rotation.x = 0.5;
@@ -310,6 +371,11 @@ function scuttler(env: THREE.Texture | null, colour: string): SpaceCrabView {
       body.position.y -= land * 0.35;
       body.rotation.x = -rear * 0.4;
       body.rotation.z = Math.sin(step * 0.5) * 0.05 * pace;
+      // Long antennas sway with its steps, and whip back as it rears.
+      antennas.forEach((a, i) => {
+        a.rotation.x = Math.sin(step * 0.5 + i) * (0.03 + 0.07 * pace) - rear * 0.25;
+        a.rotation.z = Math.sin(t * 1.7 + i * 2 + c.id) * 0.05;
+      });
       for (const { arm, jaw, side } of arms) {
         arm.rotation.x = -rear * 0.7 + Math.sin(t * 3 + side + c.id) * 0.06;
         jaw.rotation.x = -(0.15 + 0.12 * Math.sin(t * 5 + side * 2 + c.id) + rear * 0.6);
@@ -368,11 +434,11 @@ function brute(env: THREE.Texture | null): SpaceCrabView {
   };
 }
 
-/** Builds one space crab; `look` picks a Scuttler's shell colour. */
+/** Builds one space crab; `look` picks a Scuttler's shell colour and its eyes. */
 export function buildSpaceCrab(
   kind: CrabKind,
   env: THREE.Texture | null = null,
   look = 0,
 ): SpaceCrabView {
-  return kind === 'brute' ? brute(env) : scuttler(env, SHELLS[look % SHELLS.length]);
+  return kind === 'brute' ? brute(env) : scuttler(env, look);
 }
