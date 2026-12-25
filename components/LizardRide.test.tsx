@@ -33,6 +33,7 @@ import LizardRide from './LizardRide';
 const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   riding: true,
   action: null,
+  snail: false,
   gun: 'ray',
   up: false,
   glide: false,
@@ -103,12 +104,25 @@ describe('LizardRide', () => {
     fireEvent.click(screen.getByTestId('gun'));
     expect(s.swapGun).toHaveBeenCalled();
     expect(screen.queryByTestId('action')).toBeNull();
-    act(() => s.onStatus(status({ action: 'off' })));
+    act(() => s.onStatus(status({ action: { do: 'off', to: 'lizard' } })));
     fireEvent.click(screen.getByRole('button', { name: 'Get off' }));
     expect(s.act).toHaveBeenCalled();
-    act(() => s.onStatus(status({ riding: false, action: 'on' })));
+    act(() => s.onStatus(status({ riding: false, action: { do: 'on', to: 'lizard' } })));
     expect(screen.getByRole('button', { name: 'Climb on' })).toBeDefined();
     expect(screen.queryByTestId('leap')).toBeNull();
+  });
+
+  it('offers the jump across, and only a snail’s own buttons while you sit on one', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ action: { do: 'jump', to: 'snail' } })));
+    fireEvent.click(screen.getByRole('button', { name: 'Jump on the snail' }));
+    expect(s.act).toHaveBeenCalledTimes(1);
+    act(() =>
+      s.onStatus(status({ riding: false, snail: true, action: { do: 'jump', to: 'lizard' } })),
+    );
+    expect(screen.getByRole('button', { name: 'Jump on the lizard' })).toBeDefined();
+    expect(screen.getByTestId('boost')).toBeDefined();
+    for (const id of ['stand', 'leap', 'flip']) expect(screen.queryByTestId(id)).toBeNull();
   });
 
   it('stands the lizard up, boosts and kickflips, by button and by key', async () => {

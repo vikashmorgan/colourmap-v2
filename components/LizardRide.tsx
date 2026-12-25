@@ -22,6 +22,7 @@ const serif = 'var(--font-serif), Georgia, serif';
 const START: RideStatus = {
   riding: true,
   action: null,
+  snail: false,
   gun: 'ray',
   up: false,
   glide: false,
@@ -347,7 +348,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           }}
         >
           WASD or arrows ride · Space fire · Shift superboost · J leap (hold: higher) · K kickflip ·
-          R stand up · G gun · E get off
+          R stand up · G gun · E jump on, get off
         </p>
       )}
       <nav
@@ -375,7 +376,11 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
               onClick={() => sceneRef.current?.act()}
               style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
             >
-              {status.action === 'on' ? 'Climb on' : 'Get off'}
+              {status.action.do === 'jump'
+                ? `Jump on the ${status.action.to}`
+                : status.action.do === 'on'
+                  ? 'Climb on'
+                  : 'Get off'}
             </button>
           )}
           <button
@@ -398,7 +403,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             </button>
           )}
         </div>
-        {status.riding && (
+        {(status.riding || status.snail) && (
           <div style={{ display: 'flex', gap: 12 }}>
             <button
               type="button"
@@ -416,14 +421,16 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             >
               Superboost
             </button>
-            <button
-              type="button"
-              data-testid="flip"
-              onClick={() => sceneRef.current?.kickflip()}
-              style={{ ...pill, padding: '12px 20px', fontSize: 16 }}
-            >
-              Kickflip
-            </button>
+            {status.riding && (
+              <button
+                type="button"
+                data-testid="flip"
+                onClick={() => sceneRef.current?.kickflip()}
+                style={{ ...pill, padding: '12px 20px', fontSize: 16 }}
+              >
+                Kickflip
+              </button>
+            )}
           </div>
         )}
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
