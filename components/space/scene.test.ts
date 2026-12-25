@@ -85,7 +85,7 @@ const run = (s: SpaceScene, secs: number) => {
 };
 
 // Some of these build space and Mars whole in one test: slow where coverage is counted.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('the space scene', () => {
   it('sees wider in portrait than in landscape', () => {
