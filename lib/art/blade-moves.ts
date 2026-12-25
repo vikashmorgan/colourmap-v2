@@ -41,6 +41,7 @@ export type MoveId =
   | 'cut1'
   | 'cut2'
   | 'cut3'
+  | 'rise'
   | 'whirl'
   | 'dash'
   | 'fall'
@@ -117,6 +118,18 @@ export const MOVES: Record<MoveId, Move> = {
     poise: 18,
     knock: 3,
     stop: 0.07,
+  },
+  rise: {
+    ...GROUND,
+    name: 'Rising cut',
+    time: 0.6,
+    hit: 0.2,
+    chain: 0.36,
+    carry: 1.8,
+    damage: 13,
+    poise: 16,
+    knock: 2.6,
+    stop: 0.06,
   },
   whirl: {
     ...GROUND,
@@ -217,6 +230,10 @@ export const MOVES: Record<MoveId, Move> = {
 
 /** The ground chain: press on and each cut follows from the last. */
 export const CHAIN: MoveId[] = ['cut1', 'cut2', 'cut3', 'whirl'];
+/** Every other time it goes another way: down, back up the same line, down again, and round. */
+export const CHAIN_UP: MoveId[] = ['cut1', 'rise', 'cut1', 'whirl'];
+/** The chain a fighter is in: the two take turns. */
+export const chainOf = (time: number) => (time % 2 ? CHAIN_UP : CHAIN);
 
 /** A move that comes down out of the air. */
 export const fromAir = (id: MoveId) =>
@@ -225,16 +242,16 @@ export const fromAir = (id: MoveId) =>
 /* ── Poses ─────────────────────────────────────────────────── */
 
 const STAND: Pose = {
-  hilt: [0.1, 0.24, 0.36],
-  blade: [-0.16, 0.86, 0.5],
-  twist: 0.22,
-  lean: 0.1,
+  hilt: [0.13, 0.2, 0.34],
+  blade: [-0.2, 0.86, 0.46],
+  twist: 0.34,
+  lean: 0.12,
   side: 0,
   turn: 0,
-  drop: 0.1,
+  drop: 0.2,
   tuck: 0,
-  left: [-0.17, 0.3],
-  right: [0.2, -0.24],
+  left: [-0.15, 0.38],
+  right: [0.24, -0.34],
   palm: null,
 };
 
@@ -252,6 +269,17 @@ export const EASY = pose({
   left: [-0.12, 0.04],
   right: [0.12, -0.04],
   palm: [-0.34, -0.12, 0.08],
+});
+/** Running with nobody near: the blade trails low behind on the right, the left arm swings. */
+export const RUN = pose({
+  hilt: [0.4, 0.02, -0.08],
+  blade: [0.3, -0.34, -0.88],
+  twist: 0.06,
+  lean: 0.08,
+  drop: 0.04,
+  left: [-0.12, 0.04],
+  right: [0.12, -0.04],
+  palm: [-0.32, 0.0, 0.12],
 });
 /** Guard: the blade across the body, tip to the left. */
 export const GUARD = pose({
@@ -283,6 +311,32 @@ const GUARD_HIGH = pose({
   lean: -0.06,
   drop: 0.3,
 });
+/** Leaving the floor: everything long, the push still in the toes. */
+export const LAUNCH = pose({
+  hilt: [0.1, 0.5, 0.32],
+  blade: [0.04, 0.98, 0.16],
+  twist: 0.1,
+  lean: -0.06,
+});
+/** Out of a flip: opened long, the blade back over the head, looking for the floor. */
+export const SPREAD = pose({
+  hilt: [0.12, 0.72, 0.1],
+  blade: [0.12, 0.7, -0.7],
+  twist: 0.1,
+  lean: -0.16,
+  tuck: 0.12,
+});
+/** Down from a double flip: on one knee, the left hand on the floor, the blade swept out behind. */
+export const LAND = pose({
+  hilt: [0.44, 0.2, -0.1],
+  blade: [0.72, 0.42, -0.55],
+  twist: 0.42,
+  lean: 0.78,
+  drop: 0.9,
+  left: [-0.22, 0.34],
+  right: [0.28, -0.34],
+  palm: [-0.16, -0.3, 0.44],
+});
 /** In the air, arms up and ready to cut. */
 export const RISE = pose({
   hilt: [0.16, 0.62, 0.2],
@@ -292,9 +346,9 @@ export const RISE = pose({
 });
 /** Turning over: folded tight, the blade out to one side so it draws the circle. */
 export const TUCKED = pose({
-  hilt: [0.2, 0.14, 0.42],
+  hilt: [0.2, 0.1, 0.42],
   blade: [0.3, 0.5, 0.85],
-  lean: 0.55,
+  lean: 0.7,
   tuck: 1,
 });
 export const BACKWARD = pose({
@@ -441,6 +495,40 @@ export const KEYS: Record<MoveId, Key[]> = {
       drop: 0.18,
     },
     ...homeRight(0.27),
+  ],
+  // The first cut taken back: scooped low on the left and up through them to the right.
+  rise: [
+    {
+      at: -0.2,
+      hilt: [-0.32, 0.16, 0.14],
+      blade: [-0.72, -0.05, -0.7],
+      twist: -0.85,
+      lean: 0.18,
+      drop: 0.2,
+      ...R_AHEAD,
+    },
+    { at: -0.1, hilt: [-0.3, 0, 0.18], blade: [-0.6, -0.72, -0.34], twist: -0.75, drop: 0.38 },
+    { at: -0.035, hilt: [-0.17, 0.04, 0.42], blade: [-0.4, -0.62, 0.66], twist: -0.4, lean: 0.24 },
+    {
+      at: 0,
+      hilt: [0.02, 0.24, 0.56],
+      blade: [0.02, 0.02, 1],
+      twist: 0.05,
+      lean: 0.16,
+      drop: 0.22,
+      ...L_AHEAD,
+    },
+    { at: 0.045, hilt: [0.2, 0.46, 0.46], blade: [0.48, 0.58, 0.66], twist: 0.5, lean: 0.04 },
+    { at: 0.1, hilt: [0.3, 0.58, 0.28], blade: [0.5, 0.86, 0.04], twist: 0.75, lean: -0.04 },
+    {
+      at: 0.16,
+      hilt: [0.24, 0.45, 0.22],
+      blade: [0.26, 0.94, -0.2],
+      twist: 0.55,
+      lean: 0.02,
+      drop: 0.12,
+    },
+    { at: 0.38, ...SETTLED },
   ],
   // Level, from behind the right, everything turning to the left behind it.
   cut3: [
@@ -876,6 +964,7 @@ export function reboundPose(id: MoveId, t: number): Pose {
 export function guardPose(against: MoveId | null): Pose {
   switch (against) {
     case 'cut1':
+    case 'rise':
     case 'finish':
       return GUARD_LEFT;
     case 'cut3':
@@ -927,6 +1016,7 @@ export const DRIVE: Record<MoveId, V3> = {
   cut1: [0.7, -0.6, -0.4],
   cut2: [-0.7, -0.6, -0.4],
   cut3: [0.9, 0, -0.4],
+  rise: [-0.6, 0.7, -0.4],
   whirl: [1, -0.1, -0.4],
   dash: [0.9, 0, -0.5],
   fall: [0, -0.9, -0.4],
@@ -941,6 +1031,7 @@ export const TILT: Record<MoveId, number> = {
   cut1: 0.7,
   cut2: -0.7,
   cut3: 0.05,
+  rise: 0.7,
   whirl: 0.2,
   dash: -0.12,
   fall: 1.45,

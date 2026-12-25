@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   arc,
   CHAIN,
+  CHAIN_UP,
+  chainOf,
   FLOW_TIME,
   flowPose,
   fromAir,
@@ -64,6 +66,17 @@ describe('light blade moves', () => {
     expect(MOVES.comet.damage).toBeGreaterThan(MOVES.wheel.damage);
     expect(MOVES.comet.burst).toBeGreaterThan(0);
     expect(ids.filter(fromAir)).toEqual(['fall', 'wheel', 'comet', 'back', 'finish']);
+  });
+
+  it('take turns between two chains that begin and end alike', () => {
+    expect(chainOf(0)).toBe(CHAIN);
+    expect(chainOf(1)).toBe(CHAIN_UP);
+    expect(chainOf(2)).toBe(CHAIN);
+    expect(CHAIN_UP).toHaveLength(CHAIN.length);
+    // The rising cut comes from under the hands and ends over them.
+    const [low, high] = [-0.08, 0.08].map((t) => movePose('rise', t).blade[1]);
+    expect(low).toBeLessThan(-0.4);
+    expect(high).toBeGreaterThan(0.4);
   });
 
   it('flow: one cut ends where the next begins, and the blade never stops or turns back', () => {

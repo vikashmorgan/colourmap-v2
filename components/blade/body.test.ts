@@ -5,10 +5,14 @@ import {
   BACKWARD,
   EASY,
   guardPose,
+  LAND,
+  LAUNCH,
   MOVES,
   type MoveId,
   OPEN,
   RISE,
+  RUN,
+  SPREAD,
   TUCKED,
 } from '@/lib/art/blade-moves';
 import { bend, DuelBody, movement, SIZE } from './body';
@@ -27,7 +31,15 @@ describe('the fighters’ bodies', () => {
 
   it('is in the movement each act asks for', () => {
     const { you } = newDuel();
-    const still = { tail: null, since: 0, swing: null, clock: 0 };
+    const still = {
+      tail: null,
+      since: 0,
+      swing: null,
+      clock: 0,
+      ahead: 0,
+      knee: false,
+      running: false,
+    };
     const now = (o: Partial<Fighter>, near = true, m = still) =>
       movement({ ...you, ...o }, near, m);
     const pose = (...a: Parameters<typeof now>) => now(...a)[1](0);
@@ -40,9 +52,14 @@ describe('the fighters’ bodies', () => {
     expect(now({ act: 'strike', move: 'cut2', stopped: true })[0]).not.toBe(cut);
     expect(pose({ act: 'guard', against: 'cut1' })).toBe(guardPose('cut1'));
     expect(pose({ act: 'open' })).toBe(OPEN);
-    expect(pose({ act: 'air' })).toBe(RISE);
+    expect(pose({ act: 'air', t: 0.05 })).toBe(LAUNCH);
+    expect(pose({ act: 'air', t: 0.3 })).toBe(RISE);
     expect(pose({ act: 'air', turns: 1, spinTo: 6 })).toBe(TUCKED);
     expect(pose({ act: 'air', turns: 1, spinTo: -6 })).toBe(BACKWARD);
+    // It opens out before the turn is quite over, and may come down on one knee.
+    expect(pose({ act: 'air', turns: 1, spin: 5.8, spinTo: 6 })).toBe(SPREAD);
+    expect(pose({}, true, { ...still, knee: true })).toBe(LAND);
+    expect(pose({}, false, { ...still, running: true })).toBe(RUN);
   });
 
   it.each(['you', 'guard', 'rival'] as const)('keeps both fists of %s on the hilt', (skin) => {
@@ -78,6 +95,37 @@ describe('the fighters’ bodies', () => {
       run(0.4, 2, act);
     }
     expect(worst, where).toBeLessThan(0.02);
+    b.dispose();
+  });
+
+  it('comes down from a double flip on one knee, a hand on the floor, and gets up', () => {
+    const d = newDuel(0, () => 0.99);
+    d.foes.length = 0;
+    const b = new DuelBody('you');
+    let low = 9;
+    let head = 0;
+    const step = () => b.update(d.you, stepDuel(d, pad, DT), 99);
+    for (let i = 0; i < 260; i++) {
+      if (i === 60 || i === 72 || i === 84) press(d, 'jump');
+      step();
+      if (d.you.act === 'free' && i > 100 && d.you.landed < 0.45) low = Math.min(low, b.palm().y);
+      head = b.edges[0].base.y;
+    }
+    expect(low).toBeLessThan(0.3);
+    expect(b.palm().y).toBeGreaterThan(0.6);
+    expect(head).toBeGreaterThan(0.6);
+    b.dispose();
+  });
+
+  it('carries the marks of blows until it is made new', () => {
+    const b = new DuelBody('guard');
+    b.update(newDuel().you, DT, 2);
+    const [up, out] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+    b.mark(up, out, new THREE.Color(1, 0.6, 0.2), 0, false);
+    b.mark(up, out, new THREE.Color(1, 0.6, 0.2), 0.5, true);
+    expect(b.marked).toHaveLength(2);
+    b.fresh();
+    expect(b.marked).toHaveLength(0);
     b.dispose();
   });
 

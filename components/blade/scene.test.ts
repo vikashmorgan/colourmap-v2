@@ -22,6 +22,8 @@ vi.mock('three', async (importOriginal) => {
 
 import * as THREE from 'three';
 import type { DuelEvent } from '@/lib/art/blade-duel';
+import { DuelBody } from './body';
+import { LIGHT } from './light';
 import { ballPlace } from './place';
 import { crossing, cutNormal, DuelScene, type DuelStatus, touching } from './scene';
 
@@ -97,6 +99,29 @@ describe('the blade fight, drawn', () => {
     scene.duel.wait = 99;
     run(5);
     expect(scene.scene.children.length).toBeLessThanOrEqual(before);
+    scene.dispose();
+  });
+
+  it('leaves a mark of light on whoever is hit', () => {
+    const { scene, events, run } = make(2);
+    run(1.3);
+    const marks = vi.spyOn(DuelBody.prototype, 'mark');
+    let k = 0;
+    while (!events.some((e) => e.type === 'hit' && e.by === 0) && k++ < 40) {
+      const f = scene.duel.foes[0];
+      Object.assign(f, { act: 'free', wait: 9 });
+      f.pos = [scene.duel.you.pos[0], scene.duel.you.pos[1] - 2];
+      scene.duel.you.life = 100;
+      scene.press('strike');
+      run(0.2);
+    }
+    expect(marks).toHaveBeenCalled();
+    const [up, out, colour] = marks.mock.calls[0];
+    expect(up.length()).toBeCloseTo(1);
+    // Toward whoever struck, in the colour of that blade.
+    expect(out.y).toBeCloseTo(0);
+    expect(Object.values(LIGHT)).toContain(colour);
+    marks.mockRestore();
     scene.dispose();
   });
 

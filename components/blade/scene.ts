@@ -31,8 +31,9 @@ import {
   type Vec2,
   wrap,
 } from '@/lib/art/blade-duel';
-import { DRIVE, MOVES, TILT } from '@/lib/art/blade-moves';
+import { DRIVE, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
+import { Marks } from './marks';
 
 export interface DuelStatus {
   /** 0..1. */
@@ -123,6 +124,9 @@ export class DuelScene {
   private bench: DuelBody[] = [];
   private crabs = new Map<number, SpaceCrabView>();
   private spare: SpaceCrabView[] = [];
+  private bitten = new Map<SpaceCrabView, Marks>();
+  private blows = 0;
+  private tick = 0;
   /** Each crab as it was last drawn. */
   private shells = new Map<number, Fighter>();
   private halves: Halves[] = [];
@@ -283,6 +287,7 @@ export class DuelScene {
   }
 
   private enlist(f: Fighter, body: DuelBody): Fist {
+    body.fresh();
     body.group.visible = true;
     body.loose.visible = true;
     if (!body.group.parent) this.field.add(body.group, body.loose);
@@ -350,6 +355,7 @@ export class DuelScene {
     const d = this.duel;
     const w = stepDuel(d, { ...this.pad, view: this.view }, dt);
     this.t += w;
+    this.tick = w;
     this.hits = [];
     this.bodies(w);
     for (const e of d.events) this.on(e);
@@ -454,6 +460,8 @@ export class DuelScene {
       if (!v.group.parent) this.field.add(v.group);
       v.group.visible = true;
       this.crabs.set(f.id, v);
+      if (!this.bitten.has(v)) this.bitten.set(v, new Marks(v.group, [v.group]));
+      this.bitten.get(v)?.clear();
     }
     this.shells.set(f.id, f);
     this.drawCrab(v, f);
@@ -480,6 +488,8 @@ export class DuelScene {
     v.group.scale.multiplyScalar(CRAB_SIZE);
     v.group.position.set(f.pos[0], f.y, f.pos[1]);
     v.group.rotation.set(0, f.yaw, f.act === 'reel' ? Math.sin(f.t * 22) * 0.1 : 0);
+    v.group.updateMatrixWorld(true);
+    this.bitten.get(v)?.step(this.tick);
   }
 
   /** Where a fighter is hit. */
@@ -517,6 +527,7 @@ export class DuelScene {
         this.pop(at, e.heavy ? 3.4 : 2, 0.9);
         this.shake = Math.max(this.shake, e.heavy ? 0.5 : e.id === 0 ? 0.4 : 0.16);
         if (e.heavy) this.hits.push({ at: e.pos, power: 0.6 });
+        if (f && a && way) this.mark(f, a, e.move, way, e.heavy);
         break;
       }
       case 'clash': {
@@ -633,6 +644,23 @@ export class DuelScene {
         this.rings.open(vec(e.at, 0.03), LIGHT.mine, 0.5, 13, 0.9, null, 1.4, d.power.land);
         break;
     }
+  }
+
+  /** The blow stays on whoever it hit as a line of light, along the way the blade ran. */
+  private mark(f: Fighter, by: Fighter, move: MoveId, way: THREE.Vector3, heavy: boolean) {
+    const field = this.field.matrixWorld;
+    const up = cutNormal(by.yaw, TILT[move]).transformDirection(field);
+    const out = way.clone().negate().transformDirection(field);
+    const colour = this.fists.get(by.id)?.colour ?? LIGHT.guard;
+    // Never two in the same place, one after the other.
+    this.blows++;
+    const high = ((this.blows * 0.618) % 1) * 2 - 1;
+    this.fists.get(f.id)?.body.mark(up, out, colour, high, heavy);
+    const crab = this.crabs.get(f.id);
+    if (!crab) return;
+    const size = f.kind === 'brute' ? 1.7 : 0.8;
+    const at = new THREE.Vector3(0, size, 0).divideScalar(crab.group.scale.y);
+    this.bitten.get(crab)?.add(at, up, out, (size * 1.1) / crab.group.scale.y, colour);
   }
 
   private slice(e: Extract<DuelEvent, { type: 'slice' }>) {
@@ -791,8 +819,9 @@ export class DuelScene {
     const far = to.length();
     const share = at ? Math.min(0.46, 2.6 / Math.max(1, far)) : 0;
     const focus = you.clone().addScaledVector(to, share);
-    focus.y = 1.4 + d.you.y * 0.5;
-    const back = ((tall ? 7.6 : 5.7) + Math.min(3, far * 0.24)) * this.zoom;
+    // High up it goes along with you, and draws back so the floor stays in sight.
+    focus.y = 1.4 + d.you.y * 0.74;
+    const back = ((tall ? 7.6 : 5.7) + Math.min(3, far * 0.24) + d.you.y * 0.34) * this.zoom;
     const turn = view + this.orbit;
     const b = ahead(turn).negate();
     const right = new THREE.Vector3(-Math.cos(turn), 0, Math.sin(turn));
@@ -800,7 +829,7 @@ export class DuelScene {
       .clone()
       .addScaledVector(b, back)
       .addScaledVector(right, tall ? 0.7 : 1.3);
-    pos.y = 2.5 + d.you.y * 0.35 + (tall ? 0.6 : 0);
+    pos.y = 2.5 + d.you.y * 0.4 + (tall ? 0.6 : 0);
     // Never through the wall of the place.
     const r = Math.hypot(pos.x, pos.z);
     if (r > 21.5) {
@@ -900,6 +929,7 @@ export class DuelScene {
     for (const f of this.fists.values()) f.body.dispose();
     for (const b of this.bench) b.dispose();
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
+    for (const m of this.bitten.values()) m.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
         o.geometry.dispose();
