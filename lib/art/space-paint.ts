@@ -3,12 +3,18 @@
  * spaceship … I can also choose like the tone of color that I want for the ship … a worn or not
  * worn effect and the different like color shades, so I can choose my color."
  *
- * Eight colours, each in a light and a deep shade, and a clean or a worn finish. Pure: the ship
- * wears it in components/space/ship-paint.ts, the menus show it in components/space/ShipPaint.tsx.
+ * Metals and shades to swipe through as balls, three finishes, and since 2026-12-25 the reactors and
+ * the neon ("show me diff reactor types for the ships", "diff neon light variations for each ship").
+ * Pure: the ship wears it in components/space/ship-paint.ts, the menus show it in
+ * components/space/ShipPaint.tsx.
  */
 
 export type ShipColour =
   | 'chrome'
+  | 'oldChrome'
+  | 'gold'
+  | 'bronze'
+  | 'pyrite'
   | 'bone'
   | 'copper'
   | 'amber'
@@ -25,21 +31,38 @@ export type ShipColour =
   | 'olive'
   | 'night';
 
-export type ShipWear = 'clean' | 'worn';
+/** Asked 2026-12-25: "Not full worn but textured metal we had. So clean worn and damaged is the last
+ * one (current worn)". */
+export type ShipWear = 'clean' | 'worn' | 'damaged';
 
 /** The ship's windows (asked 2026-12-24: "either black, like for the UFO, or the same metal as the
- * spaceship"). */
-export type ShipGlass = 'black' | 'metal';
+ * spaceship"), or no hull at all, so no windows either (asked 2026-12-25: "No hull should be an
+ * option in ship design at start"). */
+export type ShipGlass = 'black' | 'metal' | 'none';
+
+/** The reactors: how many there are, or the shape of their mouths. */
+export type ShipEngine = 'turbine' | 'ring' | 'slit' | 'cluster' | 'four' | 'lone';
+
+/** The neon's colour ('fire' is the fire's own), and the lines it draws over the ship. */
+export type ShipNeon = 'fire' | 'gold' | 'amber' | 'red' | 'rose' | 'cream' | 'ice';
+export type ShipLines = 'edges' | 'stripes' | 'flow' | 'chevrons' | 'none';
 
 export interface ShipLook {
   colour: ShipColour;
   wear: ShipWear;
   glass: ShipGlass;
+  engine: ShipEngine;
+  neon: ShipNeon;
+  lines: ShipLines;
 }
 
-/** Sixteen shades in palette order: the eight light ones, then the deep one of each. */
+/** Five bare metals, then the painted shades, light before deep. */
 export const SHIP_COLOURS: { id: ShipColour; name: string; hex: string }[] = [
   { id: 'chrome', name: 'Chrome', hex: '#e8eaef' },
+  { id: 'oldChrome', name: 'Old chrome', hex: '#c9bca4' },
+  { id: 'gold', name: 'Gold', hex: '#e2b04a' },
+  { id: 'bronze', name: 'Bronze', hex: '#b06e3c' },
+  { id: 'pyrite', name: 'Pyrite', hex: '#b8a070' },
   { id: 'bone', name: 'Bone', hex: '#e2d3b8' },
   { id: 'copper', name: 'Copper', hex: '#c98a5e' },
   { id: 'amber', name: 'Amber', hex: '#e0962e' },
@@ -60,15 +83,61 @@ export const SHIP_COLOURS: { id: ShipColour; name: string; hex: string }[] = [
 export const SHIP_WEARS: { id: ShipWear; name: string }[] = [
   { id: 'clean', name: 'Clean' },
   { id: 'worn', name: 'Worn' },
+  { id: 'damaged', name: 'Damaged' },
 ];
 
 export const SHIP_GLASSES: { id: ShipGlass; name: string }[] = [
   { id: 'black', name: 'Black' },
   { id: 'metal', name: 'Same metal' },
+  { id: 'none', name: 'No hull' },
+];
+
+export const SHIP_ENGINES: { id: ShipEngine; name: string }[] = [
+  { id: 'turbine', name: 'Turbines' },
+  { id: 'ring', name: 'Open rings' },
+  { id: 'slit', name: 'Flat slits' },
+  { id: 'cluster', name: 'Clusters' },
+  { id: 'four', name: 'Four' },
+  { id: 'lone', name: 'One big' },
+];
+
+export const SHIP_NEONS: { id: ShipNeon; name: string; hex: string | null }[] = [
+  { id: 'fire', name: 'Fire', hex: null },
+  { id: 'gold', name: 'Gold', hex: '#ffb84a' },
+  { id: 'amber', name: 'Amber', hex: '#ff8a1e' },
+  { id: 'red', name: 'Red', hex: '#ff2a14' },
+  { id: 'rose', name: 'Rose', hex: '#ff5a78' },
+  { id: 'cream', name: 'Cream', hex: '#ffe2b0' },
+  { id: 'ice', name: 'Ice blue', hex: '#7cc4ff' },
+];
+
+export const SHIP_LINES: { id: ShipLines; name: string }[] = [
+  { id: 'edges', name: 'Edges' },
+  { id: 'stripes', name: 'Stripes' },
+  { id: 'flow', name: 'Flow' },
+  { id: 'chevrons', name: 'Chevrons' },
+  { id: 'none', name: 'No neon' },
 ];
 
 /** Clean chrome with black windows: every Rebel ship unless you choose another look for yours. */
-export const DEFAULT_SHIP_LOOK: ShipLook = { colour: 'chrome', wear: 'clean', glass: 'black' };
+export const DEFAULT_SHIP_LOOK: ShipLook = {
+  colour: 'chrome',
+  wear: 'clean',
+  glass: 'black',
+  engine: 'turbine',
+  neon: 'fire',
+  lines: 'edges',
+};
+
+/** Only the look out of anything that carries one (the space design does). */
+export const shipLook = ({ colour, wear, glass, engine, neon, lines }: ShipLook): ShipLook => ({
+  colour,
+  wear,
+  glass,
+  engine,
+  neon,
+  lines,
+});
 
 export function shipColour(id: ShipColour) {
   return SHIP_COLOURS.find((c) => c.id === id) ?? SHIP_COLOURS[0];

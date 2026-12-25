@@ -8,12 +8,29 @@
 
 import * as THREE from 'three';
 import { ballroom } from '@/components/mothership/rooms';
-import { type Power, type Vec2, WEIGHTLESS } from '@/lib/art/blade-duel';
+import {
+  type Duel,
+  type Fighter,
+  type FoeKind,
+  type Power,
+  type Quest,
+  type Vec2,
+  WEIGHTLESS,
+} from '@/lib/art/blade-duel';
 
 export interface Hit {
   at: Vec2;
   /** 0..1. */
   power: number;
+}
+
+/** One that fights without a blade, as drawn. */
+export interface BeastView {
+  group: THREE.Group;
+  kind: FoeKind;
+  /** Poses and places it as the fight has it. */
+  update(t: number, f: Fighter, dt: number): void;
+  dispose(): void;
 }
 
 export interface Place {
@@ -37,6 +54,17 @@ export interface Place {
   force(at: Vec2, age: number, from: Vec2): void;
   /** How far from the camera you stand (m): its power must not hide you from there. */
   near?(away: number): void;
+  /** It leads somewhere: its own rooms and its own order of who comes. */
+  quest?: Quest;
+  /** Who lives here: how many of each at once, and how to make one. */
+  beasts?: {
+    cast: [FoeKind, number][];
+    build(kind: FoeKind, env: THREE.Texture | null, n: number): BeastView;
+  };
+  /** Every frame, the fight as it stands. */
+  follow?(d: Duel, dt: number): void;
+  /** Moves a spot for the camera to where it can stand. */
+  eye?(at: THREE.Vector3): THREE.Vector3;
   dispose?(): void;
 }
 

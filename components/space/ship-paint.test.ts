@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HULL_MATERIAL } from '@/components/drive/vehicles';
 import { EMBER_KINDS } from '@/lib/art/space';
-import { SHIP_COLOURS, type ShipLook, shipColour } from '@/lib/art/space-paint';
+import {
+  DEFAULT_SHIP_LOOK,
+  SHIP_COLOURS,
+  SHIP_ENGINES,
+  type ShipLook,
+  shipColour,
+} from '@/lib/art/space-paint';
 import { buildFighter } from './fighters';
 import { HULL, hullSkin } from './hull-skin';
 import { shipHull, weather } from './ship-paint';
@@ -22,24 +28,70 @@ describe('your ship’s paint', () => {
   it('paints every hull panel and wing of every ship in the chosen colour', () => {
     const want = new THREE.Color(shipColour('sage').hex).getHex();
     for (const kind of EMBER_KINDS) {
-      const all = panels({ colour: 'sage', wear: 'clean', glass: 'black' }, kind);
+      const all = panels({ ...DEFAULT_SHIP_LOOK, colour: 'sage' }, kind);
       expect(all.length).toBeGreaterThan(0);
       for (const { mat } of all) expect(mat.color.getHex()).toBe(want);
     }
   });
 
-  it('keeps chrome a mirror and makes the other colours satin paint', () => {
+  it('keeps chrome a mirror, the metals bare and the other colours satin paint', () => {
     expect(shipHull('chrome').roughness).toBeLessThan(0.1);
-    for (const c of SHIP_COLOURS.slice(1)) {
+    for (const [i, c] of SHIP_COLOURS.entries()) {
       expect(shipHull(c.id).colour).toBe(c.hex);
-      expect(shipHull(c.id).roughness).toBeGreaterThan(0.2);
+      if (i < 5) expect(shipHull(c.id).metalness).toBe(1);
+      else expect(shipHull(c.id).roughness).toBeGreaterThan(0.2);
     }
   });
 
-  it('starts every ship whole, and worn only when chosen', () => {
-    for (const { mat } of panels()) expect(wearOf(mat).toArray()).toEqual([0, 0]);
-    for (const { mat } of panels({ colour: 'sand', wear: 'worn', glass: 'black' }))
+  it('starts every ship clean; worn is textured but whole, damaged is flaked', () => {
+    for (const { mat } of panels()) {
+      expect(wearOf(mat).toArray()).toEqual([0, 0]);
+      expect(mat.userData.skin.cast).toBe(false);
+    }
+    for (const { mat } of panels({ ...DEFAULT_SHIP_LOOK, colour: 'sand', wear: 'worn' })) {
+      expect(wearOf(mat).toArray()).toEqual([0, 0]);
+      expect(mat.userData.skin.cast).toBe(true);
+    }
+    for (const { mat } of panels({ ...DEFAULT_SHIP_LOOK, colour: 'sand', wear: 'damaged' })) {
       expect(wearOf(mat).toArray()).toEqual([1, 0]);
+      expect(mat.userData.skin.cast).toBe(false);
+    }
+  });
+
+  it('draws the chosen neon over every ship, and puts it all out on No neon', () => {
+    const bright = (c: THREE.Color) => Math.max(c.r, c.g, c.b);
+    for (const kind of EMBER_KINDS) {
+      const look: ShipLook = { ...DEFAULT_SHIP_LOOK, neon: 'ice', lines: 'flow' };
+      for (const { mat } of panels(look, kind)) {
+        expect(mat.userData.skin.lines).toBe('flow');
+        expect(mat.userData.skin.neon.b).toBeGreaterThan(mat.userData.skin.neon.r);
+      }
+      for (const { mat } of panels({ ...look, lines: 'none' }, kind))
+        expect(bright(mat.userData.skin.neon)).toBeLessThan(0.1);
+      // The fire's own neon is warm.
+      for (const { mat } of panels(DEFAULT_SHIP_LOOK, kind))
+        expect(mat.userData.skin.neon.r).toBeGreaterThan(mat.userData.skin.neon.b);
+    }
+  });
+
+  it('builds every reactor on every ship, burning, with nothing solid behind its mouths', () => {
+    for (const kind of EMBER_KINDS)
+      for (const { id } of SHIP_ENGINES) {
+        const f = buildFighter(kind, null, undefined, 0, { ...DEFAULT_SHIP_LOOK, engine: id });
+        f.update(1, 0.016, 0.6);
+        f.group.updateMatrixWorld(true);
+        const flames: THREE.Mesh[] = [];
+        f.group.traverse((o) => {
+          if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) flames.push(o);
+        });
+        expect(flames.length).toBeGreaterThan(0);
+        const shapes = new Set<string>();
+        f.group.traverse((o) => {
+          if (o.userData.reactor) shapes.add(o.userData.reactor);
+        });
+        expect([...shapes]).toEqual(['ring', 'slit', 'cluster'].includes(id) ? [id] : []);
+        f.dispose();
+      }
   });
 
   it('weathers any fighter as it is hurt, and heals it with its hull', () => {
@@ -67,7 +119,11 @@ describe('your ship’s paint', () => {
   it('puts the windows of every ship in black glass or in its own metal', () => {
     for (const kind of EMBER_KINDS)
       for (const glass of ['black', 'metal'] as const) {
-        const f = buildFighter(kind, null, undefined, 0, { colour: 'sand', wear: 'clean', glass });
+        const f = buildFighter(kind, null, undefined, 0, {
+          ...DEFAULT_SHIP_LOOK,
+          colour: 'sand',
+          glass,
+        });
         let seen = 0;
         f.group.traverse((o) => {
           if (!(o instanceof THREE.Mesh) || !o.userData.canopy) return;

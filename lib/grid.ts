@@ -184,6 +184,11 @@ export const HUBS: Hub[] = [
         line: 'Light blade fights in five arenas',
       },
       {
+        href: '/mound-hunt',
+        label: 'Mound Hunt',
+        line: 'Go into the aliens\u2019 mounds and find their queen',
+      },
+      {
         href: '/geometry-field/mothership',
         label: 'Mothership',
         line: 'Walk the Rebel mothership: hangar, command room, temple',

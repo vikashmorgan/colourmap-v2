@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { FIGHTS } from './art/fights';
 import { isPageZoomed, isPlayPath } from './page-zoom';
 
 describe('isPlayPath', () => {
@@ -7,6 +8,7 @@ describe('isPlayPath', () => {
     expect(isPlayPath('/space-play')).toBe(true);
     expect(isPlayPath('/geometry-field')).toBe(true);
     expect(isPlayPath('/geometry-field/blade')).toBe(true);
+    for (const f of FIGHTS) expect(isPlayPath(f.href)).toBe(true);
   });
 
   it('leaves the other pages alone', () => {

@@ -44,7 +44,7 @@ each door.
    As your ship lines up to launch it slides out over the middle. Your ship sits on it. Stand by
    it and a picker shows the ship's name, its power (the same traits as in Space: see
    docs/specs/drive-space.md) and arrows to change it; the ship on the pod swaps.
-   Under them are the same colours and Clean / Worn finish and windows as in the SPACE menu, painted on at once. **Board your
+   Under them are the same metals, finishes, reactors, neon and hull as in the SPACE menu, painted on at once. **Board your
    ship**: it lifts, turns to line up with the gate and boosts out through the triangle, then the
    Space battle starts with that ship (no menu).
 3. **Command room** (round, 30 m): a ring of round orange windows, consoles round a holo-table

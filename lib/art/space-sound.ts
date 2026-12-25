@@ -162,6 +162,14 @@ export function cueFor(e: BattleEvent, ear: Ear): Cue | null {
       return own('radio', 0.35);
     case 'rally':
       return rallyCue(e.what);
+    case 'boarders':
+      return e.what === 'off'
+        ? own('chime', 0.4, 0.9)
+        : e.what === 'on'
+          ? own('bump', 0.6, 1.3)
+          : null;
+    case 'bite':
+      return own('bump', 0.35, 1.9);
     case 'jammed':
       return own('jam', 0.5);
     default:
