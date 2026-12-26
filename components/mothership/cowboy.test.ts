@@ -50,7 +50,9 @@ describe('the Hunter', () => {
       r.update(t, 1);
       r.group.updateMatrixWorld(true);
       expect(Math.abs(new THREE.Box3().setFromObject(r.group, true).min.y)).toBeLessThan(0.1);
-      swing.push(coat.rotation.x);
+      // How far a point a metre down the skirt has swung back, and that its top stays shut.
+      swing.push(new THREE.Vector3(0, -1, 0).applyMatrix4(coat.matrix).z);
+      expect(new THREE.Vector3(0, 0, -0.2).applyMatrix4(coat.matrix).y).toBeCloseTo(0.06, 5);
     }
     expect(Math.max(...swing) - Math.min(...swing)).toBeGreaterThan(0.2);
     r.dispose();

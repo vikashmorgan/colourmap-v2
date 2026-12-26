@@ -726,11 +726,19 @@ export function skirts(
   }) as [THREE.Group, THREE.Group];
 }
 
-/** A knee coming up pushes its side of the coat; the wind of the walk lifts it behind. */
-export function follow(tails: THREE.Group[], legs: HungLimb[], t: number, w: number) {
+/**
+ * A knee coming up pushes its side of the coat; the wind of the walk lifts it behind. The skirts
+ * lean from the waist down, so the belt line stays shut. `much` is how far they follow.
+ */
+export function follow(tails: THREE.Group[], legs: HungLimb[], t: number, w: number, much = 1) {
   tails.forEach((tail, i) => {
-    tail.rotation.x = legs[i].group.rotation.x * 0.42 + w * (0.07 + 0.03 * Math.sin(t * 13 + i));
-    tail.rotation.z = (i ? -1 : 1) * (0.012 * Math.sin(t * 1.1 + i) + 0.05 * w);
+    const back =
+      much * (legs[i].group.rotation.x * 0.42 + w * (0.07 + 0.03 * Math.sin(t * 13 + i)));
+    const out = (i ? -1 : 1) * (0.012 * Math.sin(t * 1.1 + i) + 0.05 * w);
+    const { x, y, z } = tail.position;
+    tail.matrixAutoUpdate = false;
+    tail.matrix.set(1, -Math.tan(out), 0, x, 0, 1, 0, y, 0, Math.tan(back), 1, z, 0, 0, 0, 1);
+    tail.matrixWorldNeedsUpdate = true;
   });
 }
 

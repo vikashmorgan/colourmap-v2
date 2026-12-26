@@ -656,10 +656,12 @@ export function nomad(env: THREE.Texture | null): Dressed {
     ...b,
     fist: hand.group,
     sway(t, w) {
-      follow(tails, b.legs, t, w);
+      // Little, so the jacket stays under the cloak.
+      follow(tails, b.legs, t, w, 0.3);
       // The lance arm holds the lance straight up, always; the other stays under the cloak.
       reach(b.arms[1], ARM, wrist, out, ahead);
-      b.arms[0].group.rotation.set(b.arms[0].group.rotation.x * 0.35, 0, -0.05);
+      b.arms[0].group.rotation.set(b.arms[0].group.rotation.x * 0.12, 0, -0.05);
+      b.arms[0].low.rotation.x = -0.12;
       const k = 0.75 * (0.75 + 0.25 * Math.sin(t * 31) * Math.sin(t * 17));
       spark.scale.set(clamp(k, 0.3, 1), clamp(k, 0.3, 1), 1);
     },

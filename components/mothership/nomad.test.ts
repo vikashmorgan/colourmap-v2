@@ -62,4 +62,17 @@ describe('the Nomad', () => {
     }
     r.dispose();
   });
+
+  it('keeps his free hand under the cloak as he walks', () => {
+    const r = buildRebel('nomad');
+    const hand = find(r.group, (o) => o.userData.part === 'bracer metal')[0];
+    for (let t = 0; t < 1; t += 0.12) {
+      r.update(t, 1);
+      r.group.updateMatrixWorld(true);
+      const wrist = (hand.parent as THREE.Object3D).localToWorld(new THREE.Vector3(0, -0.3, 0));
+      const ahead = new THREE.Raycaster(wrist.clone().setZ(3), new THREE.Vector3(0, 0, -1));
+      expect(hit(ahead, r.group).object.userData.part).toBe('cloak weave');
+    }
+    r.dispose();
+  });
 });
