@@ -48,6 +48,15 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
       if (e.what === 'out') return null;
       if (e.what === 'roll') return crabCue({ type: 'land', pos: e.pos, kind: 'brute' }, ear);
       return crabCue({ type: 'land', pos: e.pos, kind: 'scuttler' }, ear);
+    case 'scorpion': {
+      // A low stir under the sand, the sand thrown open, and the tail's crack.
+      const thud = crabCue({ type: 'land', pos: e.pos, kind: 'brute' }, ear);
+      if (!thud) return null;
+      const [gain, pitch] = { stir: [1, 0.45], burst: [2, 0.6], stab: [1.3, 1.5], dive: [1, 0.7] }[
+        e.what
+      ];
+      return { ...thud, gain: thud.gain * gain, pitch };
+    }
     case 'mount':
     case 'dismount':
       return own('bump', 0.3, 1.3);

@@ -31,13 +31,18 @@ vi.setConfig({ testTimeout: 60000 });
 let s: RideScene;
 const statuses: RideStatus[] = [];
 const events: RideEvent[] = [];
+/** Every line it ever said. */
+const said: string[] = [];
 // The whole north of Mars takes a while to build: once is enough.
 beforeAll(() => {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
   canvas.height = 400;
   s = new RideScene(canvas, { autoplay: false, rand: () => 0.5 });
-  s.onStatus = (x) => statuses.push(x);
+  s.onStatus = (x) => {
+    statuses.push(x);
+    if (x.say) said.push(x.say);
+  };
   s.onEvents = (e) => events.push(...e);
 }, 60000);
 afterAll(() => s.dispose());
@@ -133,6 +138,26 @@ describe('the lizard ride, drawn', () => {
     expect(statuses.at(-1)?.crabs).toBeGreaterThan(0);
     run(12, { fire: true });
     expect(s.ride.popped).toBeGreaterThan(0);
+  });
+
+  it('sends a scorpion at you from under the sand, and says so once', () => {
+    s.again();
+    s.ride.wait = 1e9;
+    s.ride.den = 0;
+    statuses.length = 0;
+    events.length = 0;
+    const marks = s.tracks.left;
+    run(14);
+    const what = events.flatMap((e) => (e.type === 'scorpion' ? [e.what] : []));
+    expect(what.slice(0, 2)).toEqual(['stir', 'burst']);
+    expect(what).toContain('stab');
+    expect(s.tracks.left).toBeGreaterThan(marks + 10);
+    // However many stir, it is said for the first one only.
+    expect(said.filter((x) => x.includes('under the sand'))).toHaveLength(1);
+    const drawn = s.scene.getObjectsByProperty('name', 'scorpion').filter((o) => o.visible);
+    expect(drawn).toHaveLength(1);
+    s.again();
+    run(0.1);
   });
 
   it('stands up, claws and spits fire, and flips under you', () => {

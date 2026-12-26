@@ -26,6 +26,15 @@ const MELT = `
   }
 `;
 
+/** How far a point is from the cut, each of a set of like parts where it stands. */
+const WHERE = /* glsl */ `
+  vec4 cutAt = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    cutAt = instanceMatrix * cutAt;
+  #endif
+  vCut = dot((uRest * cutAt).xyz, uPlane.xyz) - uPlane.w;
+`;
+
 /** A copy of a material that keeps one side of a plane and glows along it. */
 function cutMaterial(
   src: THREE.Material,
@@ -50,7 +59,8 @@ function cutMaterial(
       )
       .replace(
         '#include <project_vertex>',
-        '#include <project_vertex>\nvCut = dot((uRest * vec4(transformed, 1.0)).xyz, uPlane.xyz) - uPlane.w;',
+        `#include <project_vertex>
+${WHERE}`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -76,6 +86,7 @@ export class Halves {
   private halves: Half[] = [];
   private t = 0;
   private mats: THREE.Material[] = [];
+  private sets: THREE.InstancedMesh[] = [];
   /** The middle of what was cut. */
   readonly middle = new THREE.Vector3();
 
@@ -99,7 +110,7 @@ export class Halves {
       const g = new THREE.Group();
       g.position.copy(at);
       what.traverseVisible((o) => {
-        if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
+        if (!(o instanceof THREE.Mesh)) return;
         const src = o.material as THREE.Material;
         // Light and glass go out; only the body falls.
         if (Array.isArray(o.material) || src instanceof THREE.ShaderMaterial || src.transparent)
@@ -107,7 +118,8 @@ export class Halves {
         const rest = home.clone().multiply(o.matrixWorld);
         const cut = cutMaterial(src, plane, this.hot, side, rest);
         this.mats.push(cut);
-        const mesh = new THREE.Mesh(o.geometry, cut);
+        const mesh =
+          o instanceof THREE.InstancedMesh ? this.like(o, cut) : new THREE.Mesh(o.geometry, cut);
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(rest);
         mesh.matrix.premultiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
@@ -125,6 +137,16 @@ export class Halves {
       if (roll.lengthSq() < 0.05) roll.set(1, 0, 0);
       this.halves.push({ group: g, v, spin: roll.normalize().multiplyScalar(-side * 2.6) });
     }
+  }
+
+  /** The same set of like parts, held as they stand now: whoever was cut may move on. */
+  private like(o: THREE.InstancedMesh, mat: THREE.Material) {
+    const set = new THREE.InstancedMesh(o.geometry, mat, o.count);
+    set.instanceMatrix.copy(o.instanceMatrix);
+    if (o.instanceColor)
+      set.instanceColor = new THREE.InstancedBufferAttribute(o.instanceColor.array.slice(), 3);
+    this.sets.push(set);
+    return set;
   }
 
   /** Falls, cools, sinks away. Returns whether it is still there. */
@@ -156,5 +178,6 @@ export class Halves {
   /** The shapes belong to whoever was cut; only the copies' paint is ours. */
   dispose() {
     for (const m of this.mats) m.dispose();
+    for (const s of this.sets) s.dispose();
   }
 }
