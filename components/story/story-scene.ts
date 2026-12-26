@@ -356,7 +356,7 @@ export class StoryScene extends RideScene {
   private fall(dt: number) {
     const d = this.tale;
     this.late += (DUSK[d.step] - this.late) * (1 - Math.exp(-dt / 6));
-    AIR.uDusk.value = this.late;
+    AIR.uEmber.value = this.late;
     this.sun.intensity = MARS_SUNLIGHT.power * (1 - 0.72 * this.late);
     this.fill.intensity = MARS_SUNLIGHT.fill * (1 - 0.42 * this.late);
     this.scene.environmentIntensity = 1 - 0.5 * this.late;
@@ -535,7 +535,7 @@ export class StoryScene extends RideScene {
   }
 
   dispose() {
-    AIR.uDusk.value = 0;
+    AIR.uEmber.value = 0;
     this.scatter();
     this.wreck.dispose();
     this.thread.dispose();

@@ -19,13 +19,22 @@ export const AIR = {
   uFront: { value: 0 },
   uAirT: { value: 0 },
   /** 0 in the long gold afternoon everywhere, up to 1 at dusk: only the story lets it fall. */
+  uEmber: { value: 0 },
+  /** The evening over the Rebel town and the red smoke over the Pirate one, 0 to 1 (setMood). */
   uDusk: { value: 0 },
+  uGloom: { value: 0 },
 };
 
 export function stepAir(t: number) {
   AIR.uAirT.value = t;
   AIR.uStorm.value = marsStorm(t);
   AIR.uFront.value = stormFront(t).at;
+}
+
+/** Each town has a sky of its own (docs/specs/drive-towns.md); null is the open desert's. */
+export function setMood(side: 'rebel' | 'pirate' | null) {
+  AIR.uDusk.value = side === 'rebel' ? 1 : 0;
+  AIR.uGloom.value = side === 'pirate' ? 1 : 0;
 }
 
 /** The sky's colour low down, toward the sun and away from it, as shown on screen. */
@@ -57,7 +66,7 @@ export function skyToward(d: THREE.Vector3, at: THREE.Vector3, out: THREE.Color)
 
 /** Colours here are the screen's own (after tone mapping), so sky and haze always meet. */
 export const AIR_GLSL = `
-  uniform vec3 uSun; uniform float uStorm; uniform float uAirT; uniform float uFront; uniform float uDusk;
+  uniform vec3 uSun; uniform float uStorm; uniform float uAirT; uniform float uFront; uniform float uDusk; uniform float uGloom; uniform float uEmber;
   float stormHere(){ return uStorm * smoothstep(-500.0, 900.0, -dot(cameraPosition.xz, vec2(${MARS_WIND[0]}, ${MARS_WIND[1]})) - uFront); }
   float airHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float airNoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -84,7 +93,20 @@ export const AIR_GLSL = `
     c = mix(c, storm, stormHere() * 0.75 * exp(-h * 1.6));
     // At dusk the gold goes to embers near the sun, and to wine and violet away from it.
     vec3 late = c * mix(vec3(0.42, 0.27, 0.40), vec3(0.80, 0.42, 0.34), az) + vec3(0.012, 0.004, 0.030);
-    return mix(c, late, uDusk);
+    c = mix(c, late, uEmber);
+    // The towns' own skies cost nothing out in the open desert.
+    if (uDusk + uGloom <= 0.0) return c;
+    // Evening over the Rebels: embers along the horizon, and plum dark coming down from above.
+    vec3 dusk = mix(mix(vec3(0.40, 0.185, 0.145), vec3(0.96, 0.52, 0.20), az), mix(vec3(0.15, 0.082, 0.105), vec3(0.34, 0.145, 0.115), az), smoothstep(0.0, 0.30, h));
+    dusk = mix(dusk, vec3(0.055, 0.036, 0.058), smoothstep(0.16, 0.75, h)) + vec3(0.55, 0.30, 0.10) * pow(s, 14.0) * 0.6;
+    c = mix(c, dusk, uDusk);
+    // Smoke over the Pirates, black above and lit red from under by their fires.
+    float roll = airNoise(d.xz / (h + 0.22) * 1.5 + vec2(uAirT * 0.02, 0.0)) * 0.65 + airNoise(d.xz / (h + 0.22) * 4.1) * 0.35;
+    vec3 smoke = mix(vec3(0.245, 0.062, 0.042), vec3(0.045, 0.026, 0.027), smoothstep(0.0, 0.42, h));
+    smoke += vec3(0.20, 0.040, 0.022) * smoothstep(0.45, 0.85, roll) * smoothstep(0.02, 0.2, h) * exp(-h * 1.8);
+    // Their furnaces burn beyond the town, north of its gate: it stands black against them.
+    smoke += vec3(0.62, 0.17, 0.055) * pow(max(-normalize(d.xz + 1e-5).y, 0.0), 7.0) * exp(-h * 5.5) * (0.72 + 0.5 * roll);
+    return mix(c, smoke, uGloom);
   }
   // How much air lies between the eye and a point: a thin even haze, and dust pooled on the ground.
   float marsHaze(vec3 wp){
@@ -129,7 +151,7 @@ const RIM = `
     float edge = pow(1.0 - clamp(dot(normalize(normal), toEye), 0.0, 1.0), 3.0);
     float behind = 0.25 + 0.75 * pow(max(dot(-toEye, sunV), 0.0), 1.5);
     float side = smoothstep(-0.35, 0.5, dot(normalize(normal), sunV));
-    reflectedLight.directDiffuse += vec3(1.0, 0.55, 0.22) * edge * behind * side * 1.1 * (1.0 - settled) * (1.0 - 0.7 * stormHere());
+    reflectedLight.directDiffuse += vec3(1.0, 0.55, 0.22) * edge * behind * side * 1.1 * (1.0 - settled) * (1.0 - 0.7 * stormHere()) * (1.0 - 0.9 * uGloom);
   }`;
 
 /** GLSL for a point's place in the world, for patched three.js materials. */
@@ -233,11 +255,11 @@ export function marsSkyDome(): THREE.Mesh {
                 + airNoise(q * vec2(2.1, 5.5) - uAirT * 0.009) * 0.3
                 + airNoise(q * vec2(5.0, 13.0)) * 0.1;
         float band = smoothstep(0.46, 0.78, n) * smoothstep(0.02, 0.16, h) * smoothstep(0.95, 0.35, h);
-        c = mix(c, c * 1.12 + vec3(0.10, 0.055, 0.03) * (0.35 + 1.6 * pow(s, 3.0)), band * 0.8);
+        c = mix(c, c * 1.12 + vec3(0.10, 0.055, 0.03) * (0.35 + 1.6 * pow(s, 3.0)), band * 0.8 * (1.0 - 0.8 * uGloom));
         // The disc: low, broad and golden.
         float st = stormHere();
         float disc = smoothstep(0.99925, 0.99945, dot(d, uSun));
-        c = mix(c, vec3(1.0, 0.93, 0.74), disc * (1.0 - 0.65 * st));
+        c = mix(c, vec3(1.0, 0.93, 0.74), disc * (1.0 - 0.65 * st) * (1.0 - 0.94 * uGloom));
         // Ranks of mountains, each nearer one a shade deeper: all of them more dust than rock.
         if (d.y < 0.13) {
           vec2 way = normalize(d.xz);
@@ -258,7 +280,7 @@ export function marsSkyDome(): THREE.Mesh {
         vec2 g = d.xz / (h + 0.4) * 90.0;
         vec2 f = fract(g) - 0.5;
         float star = step(0.985, airHash(floor(g))) * smoothstep(0.16, 0.02, length(f));
-        c += vec3(0.75, 0.68, 0.58) * star * smoothstep(0.45, 0.9, h) * (1.0 - st);
+        c += vec3(0.75, 0.68, 0.58) * star * smoothstep(mix(0.45, 0.14, uDusk), mix(0.9, 0.5, uDusk), h) * (1.0 - st) * (1.0 - uGloom);
         gl_FragColor = vec4(c + (airHash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
       }`,
     side: THREE.BackSide,

@@ -117,6 +117,8 @@ describe('space sound rules', () => {
     expect(cue('finish')?.gain ?? 0).toBeGreaterThan(cue('gate')?.gain ?? 1);
     expect(cue('lost')?.kind).toBe('jam');
     expect(cue('land')?.gain ?? 0).toBeGreaterThan(cue('splash')?.gain ?? 1);
+    expect(cue('blast')?.kind).toBe('boom');
+    expect(cue('wall')?.gain ?? 0).toBeGreaterThan(cue('blast')?.gain ?? 1);
   });
 
   it('hums your engine higher with speed, roars under boost, silent when down', () => {

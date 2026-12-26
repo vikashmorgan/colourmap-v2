@@ -148,7 +148,7 @@ describe('the opening, drawn', () => {
   it('gets dark on the way to the gap, and ends there', () => {
     s.skip();
     run(12);
-    expect(AIR.uDusk.value).toBeGreaterThan(0.6);
+    expect(AIR.uEmber.value).toBeGreaterThan(0.6);
     expect(seen.at(-1)?.goal?.name).toBe('The gap in the rocks');
     put(GAP);
     run(0.2);
@@ -165,5 +165,5 @@ describe('the opening, drawn', () => {
 
 it('gives the day back when it is gone', () => {
   s.dispose();
-  expect(AIR.uDusk.value).toBe(0);
+  expect(AIR.uEmber.value).toBe(0);
 });

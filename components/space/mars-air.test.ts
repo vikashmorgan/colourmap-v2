@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MARS_SUN, MARS_WIND, STORM_EVERY, STORM_LAST, stormFront } from '@/lib/art/mars-light';
-import { AIR, inAir, skyToward, stepAir, stormHere } from './mars-air';
+import { AIR, inAir, setMood, skyToward, stepAir, stormHere } from './mars-air';
 
 const shader = () => ({
   uniforms: {} as Record<string, THREE.IUniform>,
@@ -22,6 +22,15 @@ describe('the one Mars air', () => {
     expect(stormHere(MARS_WIND[0] * 2000, MARS_WIND[1] * 2000)).toBe(0);
     stepAir(0);
     expect(stormHere(0, 0)).toBe(0);
+  });
+
+  it('lies in dusk over the Rebels and smoke over the Pirates, and clears when you leave', () => {
+    setMood('rebel');
+    expect([AIR.uDusk.value, AIR.uGloom.value]).toEqual([1, 0]);
+    setMood('pirate');
+    expect([AIR.uDusk.value, AIR.uGloom.value]).toEqual([0, 1]);
+    setMood(null);
+    expect([AIR.uDusk.value, AIR.uGloom.value]).toEqual([0, 0]);
   });
 
   it('gives ships gold haze toward the sun and dark haze away from it', () => {
@@ -52,6 +61,6 @@ describe('the one Mars air', () => {
 });
 
 it('lets the sky go dark only at dusk, which only the story asks for', () => {
-  expect(AIR.uDusk.value).toBe(0);
-  expect(compiled(inAir(new THREE.MeshLambertMaterial()))).toContain('mix(c, late, uDusk)');
+  expect(AIR.uEmber.value).toBe(0);
+  expect(compiled(inAir(new THREE.MeshLambertMaterial()))).toContain('mix(c, late, uEmber)');
 });

@@ -1831,6 +1831,11 @@ export class SpaceScene {
         this.height * RATIO_STEPS[this.budget.step],
         this.camera,
       );
+    if (this.place === 'mars')
+      for (const what of this.rallyView?.heard ?? []) {
+        this.onEvent({ type: 'rally', what, text: null });
+        if (what === 'wall') this.shake = Math.max(this.shake, 0.35);
+      }
     // In the race your racer has a shadow of its own; in the shaft and on the menu's stand there is
     // no sand.
     const me = playerOf(b);

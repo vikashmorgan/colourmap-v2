@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { TOWNS } from './art/faction-towns';
 import { FIGHTS } from './art/fights';
 import { isPageZoomed, isPlayPath } from './page-zoom';
 
@@ -10,6 +11,7 @@ describe('isPlayPath', () => {
     expect(isPlayPath('/geometry-field')).toBe(true);
     expect(isPlayPath('/geometry-field/blade')).toBe(true);
     for (const f of FIGHTS) expect(isPlayPath(f.href)).toBe(true);
+    for (const t of Object.values(TOWNS)) expect(isPlayPath(t.href)).toBe(true);
   });
 
   it('leaves the other pages alone', () => {
