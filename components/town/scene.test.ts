@@ -25,7 +25,7 @@ vi.mock('three', async (importOriginal) => {
 
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
-import { MARKET, PIERS, type TownSide } from '@/lib/art/faction-towns';
+import { MARKET, PIERS, PIRATE_SPOTS, type TownSide } from '@/lib/art/faction-towns';
 import { TownScene, type TownStatus } from './scene';
 
 let scene: TownScene;
@@ -60,6 +60,23 @@ describe('a town as a place of its own', () => {
     scene.frame(1 / 60);
     expect(made.at(-1)).toEqual({ ready: true, part: 'The gate' });
     expect(scene.renderer.render).toHaveBeenCalled();
+  });
+
+  it('has the six pirates with a name at their places, turning to whoever comes near', () => {
+    make('pirate');
+    const who = () => {
+      const all: THREE.Object3D[] = [];
+      scene.scene.traverse((o) => o.userData.pirate && all.push(o));
+      return all;
+    };
+    expect(who().map((o) => o.userData.pirate)).toEqual(Object.keys(PIRATE_SPOTS));
+    run(0.2);
+    // From out on the sand none of them is drawn.
+    expect(who().some((o) => o.visible)).toBe(false);
+    scene.walker.pos = [PIRATE_SPOTS.dray.x, PIRATE_SPOTS.dray.z + 6];
+    run(1);
+    expect(who()[1].visible).toBe(true);
+    expect(who()[2].visible).toBe(false);
   });
 
   it('opens on a far view through a long lens, then comes in to your shoulder', () => {
