@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   arc,
+  blownPose,
   CHAIN,
   CHAIN_UP,
   chainOf,
@@ -15,8 +16,10 @@ import {
   metPose,
   mix,
   movePose,
+  POWER,
   type Pose,
   PUSH,
+  powerPose,
   pushPose,
   READY,
   REBOUND,
@@ -175,5 +178,26 @@ describe('light blade moves', () => {
 
   it('has a tilt to cut by for every move', () => {
     for (const id of ids) expect(Number.isFinite(TILT[id])).toBe(true);
+  });
+});
+
+describe('the held poses', () => {
+  it('are each their own, and he sinks into them and breathes', () => {
+    for (const who of ['you', 'rival'] as const) {
+      const all = POWER[who].map((_, i) => powerPose(who, i, 0));
+      all.forEach((a, i) => {
+        for (const b of all.slice(i + 1)) expect(apart(tip(a), tip(b))).toBeGreaterThan(0.6);
+      });
+      expect(powerPose(who, 0, 3).drop).toBeGreaterThan(powerPose(who, 0, 0).drop);
+      expect(powerPose(who, POWER[who].length, 0)).toEqual(powerPose(who, 0, 0));
+    }
+  });
+
+  it('are thrown back from a blow in the air: arms flung, then folded, then feet out', () => {
+    expect(blownPose(-0.1, true).blade[2]).toBeGreaterThan(0);
+    expect(blownPose(0.1, true).lean).toBeLessThan(-0.5);
+    expect(blownPose(0.5, true).tuck).toBeGreaterThan(0.8);
+    expect(blownPose(0.5, false).lean).toBeLessThan(-0.5);
+    expect(blownPose(0.9, true).tuck).toBeLessThan(0.5);
   });
 });

@@ -77,6 +77,22 @@ describe('the ride', () => {
     expect(v.worldShows).toBe(false);
   });
 
+  it('lights the lip of the ground as it opens, and only then', () => {
+    const v = deepDive(true);
+    v.begin('earth', 'earth', 'mars');
+    let lip: THREE.Object3D | undefined;
+    v.scene.traverse((o) => {
+      if (o.userData.lip) lip = o;
+    });
+    v.update(1, 0.3, 0, like);
+    expect(uniform(v, 'uOpen')).toBeGreaterThan(0);
+    expect(uniform(v, 'uOpen')).toBeLessThan(1);
+    expect(lip?.visible).toBe(true);
+    v.update(1, DIVE_TIME / 2, 0, like);
+    expect(uniform(v, 'uOpen')).toBe(1);
+    expect(lip?.visible).toBe(false);
+  });
+
   it('turns from one ground to the other, and takes the light of where you come out', () => {
     const v = deepDive(true);
     v.begin('earth', 'jungle', 'jungle');

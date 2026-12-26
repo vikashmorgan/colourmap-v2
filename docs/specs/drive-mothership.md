@@ -21,7 +21,7 @@ orange neon with symmetric banners carrying the Rebel emblem on both sides.
 
 ## What it is
 
-You walk as **Lantern** (the big one, in the neon rim helmet) or **Shades** in third person; the camera follows
+You walk as **Lantern**, the main character (the big one, in the neon rim helmet), in third person; the camera follows
 behind and above you. A header names the mothership and the room; buttons switch between
 the **Rebels** and the **Pirates** mothership and go to **Space**.
 
@@ -34,10 +34,8 @@ each door.
 1. **Takeoff hall** (68 m wide, 170 m long, 34 m high): ribs overhead, round orange windows down
    both walls, two lines of runway lights, ten ships parked on pads aligned left and right (every
    Ember kind), and at the far end, in perspective, the **triangle gate** (second pass from his runway pictures,
-   2026-12-20): four nested neon triangles stepping back into the hull, red at the rim, then
-   orange, pale gold and white-hot, round a soft white core of light, stars beyond; they breathe
-   gently in turn. Its glow lies as a long warm streak on the glossy floor, and rows of cream
-   lights run along both floor edges. A Hunter and two Lanterns pace the hall;
+   2026-12-20), rebuilt 2026-12-25 with a real tunnel behind it: see "The triangle gate" below. Rows of
+   cream lights run along both floor edges. A Hunter and two Lanterns pace the hall;
    three Garage robots (Spindle, Rusk, Orbit) work round your ship.
 2. **The launch pod**: a big round lit pad in the left row of parked ships, so the hall's middle
    stays a free walkway to the gate (asked 2026-12-21: "make sure that the main corridor is free").
@@ -45,8 +43,8 @@ each door.
    it and a picker shows the ship's name, its power (the same traits as in Space: see
    docs/specs/drive-space.md) and arrows to change it; the ship on the pod swaps.
    Under them are the same metals, finishes, reactors, neon and hull as in the SPACE menu, painted on at once. **Board your
-   ship**: it lifts, turns to line up with the gate and boosts out through the triangle, then the
-   Space battle starts with that ship (no menu).
+   ship**: it lifts, slides out, lines up with the gate and boosts through the triangle and down the
+   tunnel behind it, and you come out in the Space battle with that ship (no menu).
 3. **Command room** (round, 30 m): a ring of round orange windows, consoles round a holo-table
    showing the battle, a dais with lit stair edges, and the great **red-pink halo** of light under
    the ceiling. Commander Warden (the Garage robot) stands here and briefs you.
@@ -90,15 +88,16 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   behind it is plain chrome with one thin line of light at the nape. No halo round the head. The
   body, the two tanks and the warm light on them stay as they were.
 
-- **Shades, the second main character** (asked 2026-12-25, with a photo: "Add this guy as main
-  character too"). A drawn-up character in the game's own look, not a copy of the photo: round dark
+- **Shades, an extra** (asked 2026-12-25, with a photo: "Add this guy as main character too", then,
+  the same day, "don't make that new character be the main character"). A drawn-up character in the game's own look, not a copy of the photo: round dark
   glasses, swept light-brown hair that is longer at the nape, and a black shirt open at the collar.
   He is as tall as your Lantern, plays exactly the same, holds the same guns and carries the same
   two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
   `components/mothership/shades-shirt.ts`.
-- **Choosing**: two buttons, Lantern and Shades, under the room's name here and over the list of
-  places in the light blade fight. In the hangar you change on the spot. The choice is kept on this
-  device as a setting and holds in both, and on the robot lizard (`drive-lizard.md`). Lantern is who you are until you choose.
+- **Swapping**: you are always Lantern when you come to the game. One small button, "Play as Shades",
+  sits under the room's name here and below the list of places in the light blade fight; it then
+  reads "Back to Lantern". In the hangar you change on the spot. The swap also holds on the robot
+  lizard (`drive-lizard.md`), and only for this visit: nothing is kept on the device.
 
 ### His amber (asked 2026-12-21, from his ski-goggles picture)
 
@@ -111,8 +110,32 @@ One orange for the Rebels: matte amber, yellower toward the edges, no white shin
 - **The hangar (the shooting station)**: big round windows (15 m across) on both walls, every 24 m,
   looking out to space (stars through amber haze). Ceiling lamps run in a line, one after another,
   toward the triangle gate.
-- **Triangles**: the hangar gate's nested triangles run from yellow-amber outside to deep amber
-  inside, and the carrier's triangle mouth seen from space is the amber too.
+- **Triangles**: the hangar gate's ledges burn from gold at their inner edge to deep amber at their
+  outer, and the carrier's triangle mouth seen from space is the amber too.
+
+### The triangle gate (rebuilt 2026-12-25)
+
+Asked: "from inside the mothership to outside through the triangle gate, and on the stairs that walk to
+the spaceships … make that mothership gate more beautiful, feeling of depth when you go out of it".
+Before, the gate was a flat picture of nested triangles, the launch camera flew through a parked ship,
+the pod flashed back for a moment after the launch, and Space began with a cut.
+
+- **A mouth of three deep ledges** of amber, stepping back into a triangle that goes on: a real launch
+  tunnel, 210 m long, that shifts as you walk. Dark frames with a thin line of light stand all the way
+  down it. Fine ribs of light run away from you toward space, and it warms from red to pale gold at its
+  far end, where you see stars and a banded planet.
+- **Its light is in the room**: a glow and faint grooves on the wall round it, and the whole gate
+  mirrored in the dark floor. Never white, never blue.
+- **You can walk in**, 34 m down the tunnel, and board your ship from there too.
+- **Every ship has its own three steps**, 0.32 m each (yours 0.4 m), lit along their edges and clear of
+  each other. You walk up them, and so do the crew and the crabs; nobody wades through them. The
+  command room's dais is the same.
+- **The launch is one shot**: the camera drops in behind your ship down the hall's free middle and goes
+  after it through the gate, opening wider as you speed up. The panel is put away.
+- **No cut into Space**: deep in the tunnel its light fills the screen, triangles streaming past, and
+  goes on while Space is being built, however long that takes. Then it thins and you are in the last of
+  the tunnel, flying out (docs/specs/drive-space.md, "Out of the triangle gate").
+- With reduced motion set, the light is still.
 
 ### Air in the rooms (asked 2026-12-21)
 
@@ -167,11 +190,13 @@ its Sound switch turns these off too).
 ## Rules
 
 - You stand only on floors: the hall, corridors, round rooms, and the stair once the seal is open
-  (over the open stair, only the stair holds you). A step up or down of more than 1.2 m is a wall;
+  (over the open stair, only the stair holds you). A step up or down of more than 1.3 m is a wall;
   you slide along walls. A shut door blocks you.
-- Things in reach (6 m; your ship 12 m): your ship, the Commander, the seal (until opened), the
+- Things in reach (6 m; your ship 15 m; the gate 18 m): your ship, the triangle gate, the Commander, the seal (until opened), the
   figure, the ball room switch (until thrown). Nothing is in reach during the launch.
-- The launch takes 4.6 s: lift (2.2 s), line up (1.2 s), boost out.
+- The launch takes 6.4 s: lift (1.8 s), slide out and line up (1.8 s), boost. Each part runs into the
+  next. The light starts to fill the screen 0.6 s before the end.
+- No crabs come while you stand at your ship or at the gate.
 
 ## Not yet
 

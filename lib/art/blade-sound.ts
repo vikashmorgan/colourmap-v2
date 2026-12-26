@@ -61,6 +61,7 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
       return own('swing', mine ? 0.7 : 0.5, (long ? 0.75 : 1) * (mine ? 1 : 0.82));
     }
     case 'clash':
+      if (e.air) return { ...own('parry', 1, 0.7), pan: sideOf(ear, e.pos) };
       return { ...own(e.parry ? 'parry' : 'clash', e.parry ? 0.9 : 0.75), pan: sideOf(ear, e.pos) };
     case 'hit':
       return {
@@ -83,6 +84,8 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
       return own('slam', e.r > 4 ? 1 : 0.6, e.r > 4 ? 0.9 : 1.2);
     case 'lock':
       return own('clash', 0.9, 0.8);
+    case 'grind':
+      return own('clash', 0.9, 0.65);
     case 'unlock':
       return own('slam', 0.9, e.won ? 1.1 : 0.85);
     case 'break':

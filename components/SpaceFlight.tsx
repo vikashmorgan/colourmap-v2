@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
+import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
 import { FlameTank, RallyBar, RallyCard, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
@@ -108,6 +109,7 @@ const START: SpaceStatus = {
   speed: 0,
   race: null,
   falling: false,
+  leaving: false,
   charge: 0,
   inWave: 0,
   boarders: 0,
@@ -258,6 +260,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   /** The launch menu, open before you fly (asked 2026-12-19: "choose your ship in the little
    * menu"). */
   const [launching, setLaunching] = useState(!fights);
+  /** Coming out of the mothership: the tunnel's light is still over everything. */
+  const [rush, setRush] = useState(rushing);
   const launchingRef = useRef(launching);
   launchingRef.current = launching;
   /** The design space: open or not, the category shown, and the design. */
@@ -323,13 +327,19 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       return;
     }
     sceneRef.current = scene;
-    // Launched from the mothership's pod: the ship is chosen, straight into the fight.
-    if (new URLSearchParams(window.location.search).get('from') === 'hangar') {
+    scene.onStatus = setStatus;
+    // Launched from the mothership's pod: the ship is chosen, straight out of its gate.
+    const out = rushing() || new URLSearchParams(window.location.search).get('from') === 'hangar';
+    if (out) {
       launchingRef.current = false;
       setLaunching(false);
+      // Once the tunnel is on the screen, the light over it thins.
+      scene.depart(() => {
+        endRush();
+        setRush(false);
+      });
     }
     if (launchingRef.current) scene.show('ship', true);
-    scene.onStatus = setStatus;
     let notes = 0;
     scene.onEvent = (e) => {
       if (e.type === 'wreck' && e.player) setDowns((n) => n + 1);
@@ -546,14 +556,19 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     sceneRef.current?.setDesign(next);
     sceneRef.current?.show('ship', true);
   };
-  const launch = () => {
+  const closeMenu = () => {
     setLaunching(false);
     sceneRef.current?.show(null);
+  };
+  /** Out through the triangle gate, and into the fight. */
+  const launch = () => {
+    closeMenu();
+    sceneRef.current?.depart();
   };
   /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
   const race = () => {
     setMenu(false);
-    if (launchingRef.current) launch();
+    if (launchingRef.current) closeMenu();
     sceneRef.current?.startRally();
   };
   const leaveRace = () => {
@@ -681,6 +696,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       onContextMenu={(e) => e.preventDefault()}
     >
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+      <LaunchRush on={rush} arriving />
       {failed && (
         <p style={{ position: 'absolute', top: '45%', width: '100%', textAlign: 'center' }}>
           Space needs WebGL, which this browser does not have.
@@ -690,7 +706,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       {/* Everything you steer and read by, hidden while you go down so the fall is a clean shot
           (asked 2026-12-21: "when it explodes … you don't need the buttons"), and while you choose
           your ship so nothing shows through the menu. */}
-      <div data-testid="hud" style={{ display: downed || launching ? 'none' : 'contents' }}>
+      <div
+        data-testid="hud"
+        style={{ display: downed || launching || rush || status.leaving ? 'none' : 'contents' }}
+      >
         {/* First, so the panel, the buttons and the menu all lie over its frame. */}
         {status.view === 'cockpit' && !designing && !message && (
           <Cockpit speed={status.speed} hull={hpN} jammed={status.jammed} />

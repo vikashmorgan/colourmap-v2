@@ -22,7 +22,6 @@ import {
   MARS_MESAS,
   MESA_BRIDGES,
   MESA_WORKS,
-  type Mesa,
   mesaFace,
   mesaRock,
   mesaTop,

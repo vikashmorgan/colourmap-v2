@@ -33,6 +33,16 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
       return own('boom', 0.8, 0.6);
     case 'stand':
       return own('bump', 0.3, 0.8);
+    case 'jump':
+      return own('sonic', 0.3, 1.3);
+    case 'caught':
+      return own('sonic', 0.4, 1.1);
+    case 'wild':
+      return null;
+    case 'snail':
+      if (e.what === 'out') return null;
+      if (e.what === 'roll') return crabCue({ type: 'land', pos: e.pos, kind: 'brute' }, ear);
+      return crabCue({ type: 'land', pos: e.pos, kind: 'scuttler' }, ear);
     case 'mount':
     case 'dismount':
       return own('bump', 0.3, 1.3);

@@ -1,5 +1,5 @@
 /**
- * Leaving a part of the game (docs/specs/drive-space.md, "Round 43: no more freezes"). A phone keeps
+ * Leaving a part of the game (docs/specs/drive-space.md, "Round 46: no more freezes"). A phone keeps
  * only a few 3D pictures alive at once, and a renderer that is only disposed of keeps its own until
  * the browser gets round to it. Walk through enough parts and one still in use is taken instead.
  */

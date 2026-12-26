@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Walking inside the motherships (docs/specs/drive-mothership.md). You are Lantern or Shades; walk the
+ * Walking inside the motherships (docs/specs/drive-mothership.md). You are Lantern (or Shades); walk the
  * Rebel mothership's hangar, command room, sacred room and temple, or the pirates' ball room.
  * Stand by your ship on the round pod to choose it (each flies a little differently), then board:
  * it lifts, lines up and boosts out through the triangle gate into the Space battle.
@@ -13,6 +13,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
+import LaunchRush, { beginRush, endRush } from '@/components/space/LaunchRush';
 import { ShipPaint } from '@/components/space/ShipPaint';
 import { SpaceSound } from '@/components/space/sound';
 import { crabCue } from '@/lib/art/crab-sound';
@@ -23,6 +24,9 @@ import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
 import { useHold } from '@/lib/hooks/use-hold';
+
+/** Where the triangle gate leads. */
+const OUT_TO_SPACE = '/geometry-field/space?from=hangar';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -83,6 +87,8 @@ export default function Mothership() {
   const [look, setLook] = useState<ShipLook>(DEFAULT_SHIP_LOOK);
   const [who, setWho] = useState<MainCharacter>('lantern');
   const [failed, setFailed] = useState(false);
+  /** The light of the tunnel's end is filling the screen: next is space. */
+  const [away, setAway] = useState(false);
   const kindRef = useRef(kind);
   kindRef.current = kind;
 
@@ -96,6 +102,9 @@ export default function Mothership() {
     setKind(start);
     setLook(paint);
     setWho(loadMainCharacter());
+    // Back in the hangar, by any way: no launch is under way.
+    endRush();
+    setAway(false);
     let scene: MothershipScene;
     let gone = false;
     let fit: (() => void) | null = null;
@@ -156,9 +165,14 @@ export default function Mothership() {
           for (const e of s.events) {
             if (e.type === 'say') setSay(e.text);
             if (e.type === 'room') setSay('');
+            if (e.type === 'launch') routerRef.current.prefetch(OUT_TO_SPACE);
+            if (e.type === 'away') {
+              beginRush();
+              setAway(true);
+            }
             if (e.type === 'launched') {
               saveSpaceDesign({ ...loadSpaceDesign(), ship: kindRef.current });
-              routerRef.current.push('/geometry-field/space?from=hangar');
+              routerRef.current.push(OUT_TO_SPACE);
             }
           }
         };
@@ -283,12 +297,15 @@ export default function Mothership() {
           This needs WebGL, which this browser has turned off.
         </p>
       )}
+      <LaunchRush on={away} />
       <header
         style={{
           position: 'absolute',
           top: 'calc(12px + env(safe-area-inset-top))',
           left: 16,
           right: 16,
+          // A launch is a clean shot: nothing to press, nothing to read.
+          visibility: status.launching ? 'hidden' : 'visible',
           display: 'grid',
           gap: 8,
         }}
@@ -452,6 +469,7 @@ export default function Mothership() {
           aria-hidden
           data-testid="stick-hint"
           style={{
+            visibility: status.launching ? 'hidden' : 'visible',
             position: 'absolute',
             left: 32,
             bottom: 'calc(96px + env(safe-area-inset-bottom))',

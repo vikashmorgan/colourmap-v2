@@ -106,6 +106,62 @@ describe('the blade fight, drawn', () => {
     scene.dispose();
   });
 
+  it('never puts a blade through a head, your own or theirs', () => {
+    const { scene } = make(4);
+    const inner = scene as unknown as { fists: Map<number, { body: DuelBody }> };
+    const d = scene.duel;
+    let frames = 0;
+    let own = 0;
+    let other = 0;
+    let next = 0;
+    for (let i = 0; i < 60 * 45 && d.over === 'none'; i++) {
+      next -= DT;
+      d.you.life = Math.max(d.you.life, 50);
+      if (next <= 0) {
+        next = 0.15 + rand() * 0.3;
+        const r = rand();
+        scene.press(r < 0.6 || d.lock ? 'strike' : r < 0.94 ? 'jump' : 'push');
+      }
+      scene.frame(DT);
+      if (i < 90) continue;
+      const bodies = [...inner.fists.values()].map((f) => f.body);
+      for (const a of bodies)
+        for (const b of bodies) {
+          const { at, r } = b.skull();
+          const [near] = touching(a.edges[0], { base: at, tip: at.clone().setY(at.y + 1e-4) });
+          // The room it is given is a little more than the head itself.
+          const inside = near.distanceTo(at) < r * 0.86;
+          frames++;
+          if (inside && a === b) own++;
+          else if (inside) other++;
+        }
+    }
+    expect(frames).toBeGreaterThan(4000);
+    expect(own / frames).toBeLessThan(0.001);
+    expect(other / frames).toBeLessThan(0.004);
+    scene.dispose();
+  });
+
+  it('throws them apart in a flash when blades meet in the air', () => {
+    const { scene, events, run } = make(4);
+    run(1.2);
+    const d = scene.duel;
+    const f = d.foes[0];
+    f.pos = [d.you.pos[0], d.you.pos[1] - 3];
+    for (const o of [d.you, f]) {
+      o.act = 'air';
+      o.y = 3;
+      o.vy = 0;
+    }
+    scene.press('strike');
+    run(0.3);
+    expect(events.some((e) => e.type === 'clash' && e.air)).toBe(true);
+    expect(d.you.act).toBe('blown');
+    run(3);
+    expect(d.you.act).not.toBe('blown');
+    scene.dispose();
+  });
+
   it('leaves a mark of light on whoever is hit', () => {
     const { scene, events, run } = make(2);
     run(1.3);
@@ -163,7 +219,17 @@ describe('the blade fight, drawn', () => {
     }
     expect(scene.camera.fov).toBeLessThan(wide);
     expect(scene.renderer.toneMappingExposure).toBeLessThan(light);
-    run(4);
+    // Then round to the side: as far from one as from the other, and still both in sight.
+    for (let i = 0; i < 300 && !(d.lock?.side && d.lock.t > 3); i++) {
+      if (d.lock) d.lock.push = 0;
+      run(DT);
+    }
+    expect(Math.abs(to(d.you.pos) - to(f.pos))).toBeLessThan(0.5);
+    for (const p of [d.you.pos, f.pos]) {
+      const on = v(p[0], 1.6, p[1]).project(scene.camera);
+      expect(Math.max(Math.abs(on.x), Math.abs(on.y))).toBeLessThan(0.9);
+    }
+    run(9);
     expect(events.some((e) => e.type === 'unlock')).toBe(true);
     expect(scene.renderer.toneMappingExposure).toBeCloseTo(light, 1);
   });

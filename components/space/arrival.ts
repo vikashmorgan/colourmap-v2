@@ -1,5 +1,5 @@
 /**
- * A far place on its way (docs/specs/drive-space.md, "Round 43: no more freezes"): built in slices,
+ * A far place on its way (docs/specs/drive-space.md, "Round 46: no more freezes"): built in slices,
  * then made ready to draw piece by piece out of sight, so that nothing is left to do in the moment
  * you fall out into it. The start menu and the tunnel give it a little time each frame.
  */
