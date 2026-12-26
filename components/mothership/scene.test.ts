@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
 vi.mock('three', async (importOriginal) => {
@@ -178,33 +178,54 @@ describe('the mothership scene', () => {
     scene.dispose();
   });
 
-  it('builds the pirate ball room and lights it up', () => {
-    const { scene, statuses } = make('pirates');
-    scene.ship.you.pos = [0, -32];
-    run(scene, 0.1);
-    expect(statuses.at(-1)?.room).toBe('ballroom');
-    scene.act();
-    run(scene, 1);
-    expect(scene.ship.lights).toBe(1);
-    scene.dispose();
-  });
-
-  it('brings the pirates in one a frame, and they turn to you when you come near', () => {
-    const { scene, statuses } = make('pirates');
-    const crew = () => scene.scene.children.filter((c) => c.userData.pirate);
-    expect(crew().map((c) => c.userData.pirate)).toEqual(['hask']);
-    run(scene, 0.5);
-    expect(crew()).toHaveLength(PIRATES.length);
-    const hask = PIRATES[0];
-    scene.ship.you.pos = [hask.at[0] + 2, hask.at[1] - 2];
-    run(scene, 0.4);
-    expect(statuses.at(-1)?.action).toBe('Talk to Captain Hask');
-    scene.act();
-    expect(statuses.at(-1)?.events).toContainEqual({
-      type: 'say',
-      text: `Captain Hask: ${hask.says}`,
+  // One visit for all three, on a phone: sewing six pirates is most of the work.
+  describe('on the pirates’ side', () => {
+    let visit: ReturnType<typeof make>;
+    beforeAll(() => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      visit = make('pirates');
+      vi.unstubAllGlobals();
     });
-    scene.dispose();
+    afterAll(() => visit.scene.dispose());
+
+    it('brings the pirates in one a frame', () => {
+      const { scene } = visit;
+      const crew = () => scene.scene.children.filter((c) => c.userData.pirate);
+      expect(crew().map((c) => c.userData.pirate)).toEqual(['hask']);
+      scene.frame(1 / 30);
+      expect(crew()).toHaveLength(2);
+      run(scene, 0.5);
+      expect(crew()).toHaveLength(PIRATES.length);
+    });
+
+    it('has them turn to you when you come near, and talk', () => {
+      const { scene, statuses } = visit;
+      const hask = PIRATES[0];
+      scene.ship.you.pos = [hask.at[0] + 2, hask.at[1] - 2];
+      run(scene, 0.4);
+      expect(statuses.at(-1)?.action).toBe('Talk to Captain Hask');
+      scene.act();
+      expect(statuses.at(-1)?.events).toContainEqual({
+        type: 'say',
+        text: `Captain Hask: ${hask.says}`,
+      });
+    });
+
+    it('lights the ball room up', () => {
+      const { scene, statuses } = visit;
+      scene.ship.you.pos = [0, -32];
+      run(scene, 0.2);
+      expect(statuses.at(-1)?.room).toBe('ballroom');
+      scene.act();
+      run(scene, 1);
+      expect(scene.ship.lights).toBe(1);
+    });
+
+    it('has no gun or crabs', () => {
+      const { scene } = visit;
+      run(scene, 10);
+      expect(scene.status().crabs).toBe(0);
+    });
   });
 
   it('drops the first crabs in, shoots them, and reuses their models', () => {
@@ -254,13 +275,6 @@ describe('the mothership scene', () => {
     scene.setWho('shades');
     expect(people().filter((k) => k === 'shades')).toHaveLength(1);
     run(scene, 0.2);
-    scene.dispose();
-  });
-
-  it('has no gun or crabs on the pirates', () => {
-    const { scene } = make('pirates');
-    run(scene, 10);
-    expect(scene.status().crabs).toBe(0);
     scene.dispose();
   });
 

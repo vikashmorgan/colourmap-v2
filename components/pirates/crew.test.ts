@@ -74,3 +74,9 @@ describe('fur and hair', () => {
     }
   });
 });
+
+it('wears more hair on a computer than on a phone', () => {
+  const fine = buildPirate('skarn', null, true);
+  expect(triangles(fine)).toBeGreaterThan(triangles(pirate('skarn')) * 1.5);
+  fine.dispose();
+});
