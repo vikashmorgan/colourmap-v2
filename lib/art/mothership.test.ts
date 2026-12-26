@@ -7,6 +7,7 @@ import {
   COMMAND,
   DAIS_STEPS,
   DALI_ARCH,
+  ELBOW_ROOM,
   groundAt,
   HANGAR,
   IDLE,
@@ -31,6 +32,7 @@ import {
   YOUR_PAD,
   YOUR_SHIP,
 } from './mothership';
+import { PIRATES } from './pirates';
 
 const walk = (s: Ship, secs: number, pad = { x: 0, y: 1, run: true }) => {
   for (let t = 0; t < secs; t += 1 / 30) stepShip(s, pad, 1 / 30);
@@ -217,6 +219,30 @@ describe('the Rebel mothership', () => {
     const s = rebelShip();
     s.you.pos = [-30, 10];
     expect(act(s)).toBe(false);
+  });
+});
+
+describe('the pirates in it', () => {
+  it('say one line each when you talk to them', () => {
+    for (const p of PIRATES) {
+      const s = pirateShip();
+      s.lightsOn = true;
+      s.you.pos = [p.at[0], p.at[1] - ELBOW_ROOM - 0.1];
+      expect(nearThing(s)?.label).toBe(`Talk to ${p.name}`);
+      expect(act(s)).toBe(true);
+      expect(s.events).toContainEqual({ type: 'say', text: `${p.name}: ${p.says}` });
+    }
+  });
+
+  it('are not walked through, and let you step away again', () => {
+    const s = pirateShip();
+    const [x, z] = PIRATES[0].at;
+    s.you.pos = [x, z - 6];
+    walk(s, 3, { x: 0, y: 1, run: true });
+    const near = Math.hypot(s.you.pos[0] - x, s.you.pos[1] - z);
+    expect(near).toBeGreaterThan(ELBOW_ROOM - 0.01);
+    walk(s, 1, { x: 0, y: -1, run: false });
+    expect(Math.hypot(s.you.pos[0] - x, s.you.pos[1] - z)).toBeGreaterThan(near + 1);
   });
 });
 

@@ -13,7 +13,6 @@ import { ringArena } from './arena-ring';
 import { templeArena } from './arena-temple';
 import { throneArena } from './arena-throne';
 import { PULSE } from './copper';
-import { deepMine } from './deep-mine';
 import { domeSky } from './dome-sky';
 import { dustWalkers } from './dust-walkers';
 import { fallenRing } from './fallen-ring';
@@ -48,18 +47,14 @@ export interface AroundView {
   update(t: number, camera: THREE.Camera): void;
 }
 
-function marsAround(id: 'mesa' | 'mine' | 'ring'): AroundView {
+function marsAround(id: 'mesa' | 'ring'): AroundView {
   const group = new THREE.Group();
   const L = MARS_SUNLIGHT;
   const sun = new THREE.DirectionalLight(L.sun, L.power);
   sun.position.set(...MARS_LIGHT).multiplyScalar(100);
   group.add(sun, sun.target, new THREE.HemisphereLight(L.sky, L.sand, L.fill));
   group.add(marsSkyDome(), desert());
-  const deep = id === 'mine' ? deepMine() : null;
-  if (deep) {
-    deep.group.position.y = MARS_GROUND;
-    group.add(deep.group);
-  } else group.add(mesas(), boulders(), formations(MARS_GROUND));
+  group.add(mesas(), boulders(), formations(MARS_GROUND));
   if (id === 'mesa') group.add(marsOasis(MARS_GROUND));
   // The ring with the moon in it, and what drifts and walks before them.
   const walkers = id === 'ring' ? dustWalkers() : null;
@@ -78,7 +73,6 @@ function marsAround(id: 'mesa' | 'mine' | 'ring'): AroundView {
     update(t, camera) {
       stepAir(t);
       PULSE.value = t;
-      deep?.update(t);
       walkers?.userData.tick(t);
       skyToward(camera.getWorldDirection(look), camera.getWorldPosition(eye), fog.color);
     },
@@ -129,11 +123,11 @@ function jungleAround(light: boolean): AroundView {
   };
 }
 
-/** Dalí's room brings its own sky and light: nothing stands round it but the dusk. */
-function throneAround(): AroundView {
+/** Dalí's room and the miners' shaft bring their own walls and light: round them is only a sky. */
+function indoors(sky: string): AroundView {
   return {
     group: new THREE.Group(),
-    background: new THREE.Color('#2a0c1c'),
+    background: new THREE.Color(sky),
     fog: null,
     update(t) {
       PULSE.value = t;
@@ -143,7 +137,8 @@ function throneAround(): AroundView {
 
 export function aroundArena(id: ArenaId, renderer: THREE.WebGLRenderer, light = false): AroundView {
   const { world } = ARENAS[id];
-  if (world === 'throne') return throneAround();
+  if (world === 'throne') return indoors('#2a0c1c');
+  if (world === 'shaft') return indoors('#d9a078');
   if (world === 'space') return spaceAround(renderer);
-  return world === 'jungle' ? jungleAround(light) : marsAround(id as 'mesa' | 'mine' | 'ring');
+  return world === 'jungle' ? jungleAround(light) : marsAround(id as 'mesa' | 'ring');
 }

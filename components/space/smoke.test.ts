@@ -73,6 +73,14 @@ describe('factory smoke', () => {
     ).toHaveLength(LOOKS.smoke.puffs);
   });
 
+  it('keeps the page its copy of what is written again as you move', () => {
+    const m = plumes([stack('smoke')]);
+    for (const k of ['aAt', 'aLook', 'aSize', 'aTone'])
+      expect((m.geometry.getAttribute(k) as THREE.BufferAttribute).usage).toBe(
+        THREE.DynamicDrawUsage,
+      );
+  });
+
   it('shares one small picture of puffs between all factories', () => {
     const map = (m: THREE.Mesh) => (m.material as THREE.ShaderMaterial).uniforms.uPuffs.value;
     expect(map(plumes([stack('steam')]))).toBe(map(plumes([stack('trail')])));

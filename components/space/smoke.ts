@@ -170,6 +170,8 @@ function puffs(): THREE.DataTexture {
 function farFirst(m: THREE.Mesh, stacks: Stack[]) {
   const lists = ['aAt', 'aLook', 'aSize', 'aTone'].map((k) => {
     const a = m.geometry.getAttribute(k) as THREE.InstancedBufferAttribute;
+    // It is written again as you move, so the page has to keep it (spare.ts).
+    a.setUsage(THREE.DynamicDrawUsage);
     return { a, from: a.array.slice(), n: a.itemSize };
   });
   let first = 0;

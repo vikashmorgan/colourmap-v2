@@ -204,9 +204,24 @@ export const HUBS: Hub[] = [
         line: 'Ride a copper robot lizard over the dunes of Mars',
       },
       {
+        href: '/petit-velo',
+        label: 'Petit Vélo',
+        line: 'A tiny bicycle with rockets and a bell, over the dunes of Mars',
+      },
+      {
         href: '/geometry-field/megalodon',
         label: 'Megalodon Ride',
         line: 'Ride a golden mechanical shark with laser eyes through space',
+      },
+      {
+        href: '/rebel-town',
+        label: 'Rebel Town',
+        line: 'Walk to the market under the crashed ship',
+      },
+      {
+        href: '/pirate-town',
+        label: 'Pirate Town',
+        line: 'Walk through the iron gate, down to the shipyard',
       },
     ],
   },

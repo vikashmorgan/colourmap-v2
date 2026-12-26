@@ -57,6 +57,9 @@ export function sulfurSkin(): THREE.MeshLambertMaterial {
       vec3 crusted = pale * (0.8 + 0.35 * fine);
       float crust = max(wall, raft * 0.85) * wet;
       diffuseColor.rgb = mix(land, mix(water, crusted, crust), wet);
+      // Under the Pirates' smoke the lake goes dark.
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.055, 0.075, 0.06), uGloom * wet);
+      diffuseColor.rgb *= mix(1.0, 0.3, uGloom * (1.0 - wet));
       wet *= 1.0 - crust;`,
     light: `
       if (wet > 0.01) {

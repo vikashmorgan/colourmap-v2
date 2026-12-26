@@ -1,231 +1,200 @@
 /**
- * The Red Lake: a fight on an iron floor held over the liquid at the bottom of the Deep Mine
- * (lib/art/duel-arenas.ts). The floor is six-sided plates with the lake's light in the gaps. It
- * rides on great springs; six legs stand round it and carry a toothed ring that turns overhead. The
- * Force opens a plate and the lake shoots up through it.
+ * The Miners' Market: a fight at the bottom of a dead mine's round shaft (lib/art/miners-pit.ts), in a
+ * dusty ring with stone seats round it, people on them, and a market under cloth and iron behind. One
+ * patch of sun falls on the ring; one thread of the red still runs down a slot in the far wall. The
+ * Force cracks the ring open and the red shoots up through it.
  */
 
 import * as THREE from 'three';
-import { mineAt, MINE as PIT } from '@/lib/art/deep-mine';
 import { ARENAS, FLOOR_R, FORCE } from '@/lib/art/duel-arenas';
-import { breath } from '@/lib/art/mars-breath';
-import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { MARS_GROUND } from '@/lib/art/space';
+import { BOWLS, chance, SHAFT, TUNNEL, WAY } from '@/lib/art/miners-pit';
 import {
   type ArenaView,
-  BIG,
   blows,
-  copperSkin,
   floorMesh,
   floorSkin,
   floorState,
-  forged,
   freeAll,
   heldFor,
   NEAR,
   NEAR_GLSL,
   NOISE_ONLY,
-  shrunk,
+  shaftOfLight,
   specks,
   TAU,
   V,
 } from './arena-kit';
-import { type Forge, halos, PULSE } from './copper';
-import { inPit, LIQUID } from './deep-mine-skin';
+import { PULSE } from './copper';
+import { LIQUID } from './deep-mine-skin';
+import { fireBowls } from './fire-bowls';
 import { NOISE } from './hull-skin';
-import { inAir } from './mars-air';
-import { fires } from './mars-fire';
-import {
-  BOWL,
-  burner,
-  COIL,
-  chimney,
-  coil,
-  drive,
-  gear,
-  ramAt,
-  ramFrame,
-  ramHead,
-  ramSpring,
-} from './spring-works';
+import { PIT_BEAM, PIT_LIGHT, PIT_SUN } from './pit-kit';
+import { pitMarket } from './pit-market';
 import { TALL, trueSize } from './true-size';
 
-/** Metres into the forge's own size. */
-const m = (v: number) => v * BIG;
-const plan = ARENAS.mine;
-/** The lake's face, seen from the floor (m). */
-const LAKE_Y = -17;
-/** The six legs: how far out they stand, how high the ring they carry hangs. */
-const LEG = { r: 24.5, up: 19 };
-const legAt = (i: number) => ((i + 0.5) / 6) * TAU;
+const { wind, land, over, r: JET } = FORCE.mine;
+const num = (v: number) => v.toFixed(3);
 
-/** How far behind the floor the pit's wall is at the floor's own height, so the bridge meets rock. */
-export const BRIDGE_END = (() => {
-  const a = Math.atan2(plan.at[2] - PIT.z, plan.at[0] - PIT.x);
-  const mid = Math.hypot(plan.at[2] - PIT.z, plan.at[0] - PIT.x);
-  const level = plan.at[1] - MARS_GROUND;
-  const turn = a < 0 ? a + TAU : a;
-  let r: number = PIT.r;
-  // Down the wall until it is lower than the floor: there the rock reaches in under it.
-  for (let q = 0; q <= PIT.turns + 1; q += 0.01) {
-    const { p } = mineAt(turn, q);
-    r = Math.hypot(p[0], p[2]);
-    if (p[1] <= level) break;
-  }
-  return r - mid;
-})();
-
-/** Everything that stands still. */
-function works(f: Forge) {
-  // The deck under the plates, its rim, and low posts with a chain between them.
-  f.shaft([m(13.9), m(14.3), m(0.7)], [0, m(-0.78), 0], 'burnt', { seg: 72, plate: 9 });
-  f.hoop(m(13.95), m(0.16), m(-0.04), 'copper', 0, TAU, 96);
-  f.hoop(m(14.36), m(0.05), m(-0.45), 'neon', 0, TAU, 96);
-  const posts = 24;
-  f.round(posts, (i) => {
-    // Open at the back, where the bridge comes in.
-    if (i === 6) return;
-    f.shaft([m(0.13), m(0.1), m(0.5)], [m(13.95), 0, 0], 'burnt', { seg: 10, plate: 2 });
-    f.shaft([m(0.16), m(0.12), m(0.1)], [m(13.95), m(0.5), 0], 'sand', { seg: 10, plate: 2 });
-  });
-  for (let i = 0; i < posts; i++) {
-    if (i === 5 || i === 6) continue;
-    const at = (k: number): [number, number, number] => {
-      const a = (k / posts) * TAU;
-      return [Math.cos(a) * m(13.95), m(0.48), Math.sin(a) * m(13.95)];
-    };
-    f.cable(at(i), at(i + 1), m(0.16), 0.16);
-  }
-  // Beams under it, and four great springs that carry it out of the lake.
-  f.round(6, () => f.box([m(26), m(0.9), m(0.7)], [0, m(-1.7), 0], 'iron', { plate: 8 }));
-  f.shaft([m(3.4), m(2.6), m(15.6)], [0, m(LAKE_Y - 1), 0], 'burnt', { seg: 30, plate: 10 });
-  for (let i = 0; i < 4; i++) {
-    const a = ((i + 0.5) / 4) * TAU;
-    f.at(Math.cos(a) * m(9.6), 0, Math.sin(a) * m(9.6), 0, () => {
-      f.shaft([m(3.1), m(2.8), m(3.4)], [0, m(LAKE_Y - 1), 0], 'burnt', { seg: 26, plate: 8 });
-      f.hoop(m(2.9), m(0.09), m(LAKE_Y + 2.2), 'neon', 0, TAU, 40);
-      f.at(0, m(LAKE_Y + 2.4), 0, 0, () => coil(f, m(1.9), m(12.3), 5, m(0.3), 'sand'));
-      f.shaft([m(2.5), m(2.5), m(0.5)], [0, m(-2.3), 0], 'copper', { seg: 26 });
-    });
-  }
-  // Six legs out of the lake, bent in over the floor to hold the ring.
-  for (let i = 0; i < 6; i++) {
-    const a = legAt(i);
-    f.at(0, 0, 0, -a, () => {
-      const r = LEG.r;
-      f.shaft([m(2.4), m(1.9), m(5)], [m(r), m(LAKE_Y - 1), 0], 'burnt', { seg: 22, plate: 8 });
-      const bend: [number, number, number][] = [
-        [m(r), m(LAKE_Y + 3), 0],
-        [m(r + 0.6), m(-4), 0],
-        [m(r + 0.4), m(7), 0],
-        [m(r - 1.2), m(14.5), 0],
-        [m(r - 4.6), m(LEG.up), 0],
-      ];
-      f.pipe(bend, m(0.62), 'copper', 14);
-      for (const [x, y] of [
-        [r + 0.6, -4],
-        [r + 0.55, 2],
-        [r + 0.4, 7],
-        [r - 0.6, 12],
-      ])
-        f.shaft([m(0.95), m(0.95), m(0.5)], [m(x), m(y), 0], 'sand', { seg: 20 });
-      // The lake's own light runs up beside each leg.
-      f.conduit(
-        bend.map(([x, y, z]): [number, number, number] => [x + m(0.2), y, z + m(1.15)]),
-        m(0.2),
-        { every: m(3) },
-      );
-      f.bar(V(m(r + 0.4), m(8.6), 0), V(m(r + 4.4), m(9.6), 0), m(0.36), 'burnt');
-      f.at(m(r + 4.4), m(9.7), 0, 0, () => burner(f, m(1.15)));
-    });
-  }
-  // The ring they carry: two rails with the toothed wheel riding between them.
-  for (const [r, y] of [
-    [20.2, LEG.up],
-    [16.6, LEG.up + 0.3],
-  ])
-    f.hoop(m(r), m(0.42), m(y), 'copper', 0, TAU, 96);
-  f.round(12, () => f.bar(V(m(16.6), m(19.3), 0), V(m(20.2), m(19), 0), m(0.3), 'burnt'));
-  // The bridge to the rock behind.
-  const [z0, z1] = [m(13.8), m(BRIDGE_END + 3)];
-  const long = z1 - z0;
-  f.box([m(3.4), m(0.35), long], [0, m(-0.42), z0 + long / 2], 'copper', { plate: 7 });
-  for (const s of [-1, 1]) {
-    f.truss(V(s * m(1.6), m(-1.7), z0), V(s * m(1.6), m(-1.7), z1), m(1.5), m(0.16), 'burnt');
-    f.bar(V(s * m(1.75), m(0.72), z0), V(s * m(1.75), m(0.72), z1), m(0.1), 'sand');
-    const n = Math.round(long / m(3));
-    for (let i = 0; i <= n; i++) {
-      const z = z0 + (long * i) / n;
-      f.box([m(0.12), m(0.72), m(0.12)], [s * m(1.75), 0, z], 'burnt');
-      if (i % 3 === 1) f.lamp(s * m(1.75), m(0.9), z, m(5), 1.2, m(0.7));
-    }
-  }
-  const piers = Math.floor(BRIDGE_END / 26);
-  for (let i = 1; i <= piers; i++)
-    for (const s of [-1, 1])
-      f.bar(
-        V(s * m(3), m(LAKE_Y - 8), m(13.8 + i * 24)),
-        V(s * m(1.4), m(-1.6), m(13.8 + i * 24)),
-        m(0.6),
-        'burnt',
-      );
-}
-
-/** Where the big machines stand round the floor: x, z, size. */
-const RAMS: [number, number, number][] = [
-  [-43, -20, 1.7],
-  [43, -20, 1.7],
-  [-52, 16, 2],
-  [52, 16, 2],
-];
-const STACKS: [number, number][] = [
-  [-27, -47],
-  [27, -47],
-];
-
-/** Six-sided plates, worn iron and copper, over a lake of light. */
+/** Trodden dust over old slabs, an iron plate in the middle, and the mine's rails up to the ring. */
 const LOOK = `
-  vec3 h = hexAt(vF); vec2 id = h.xy; float edge = h.z; vec2 q = vF - id;
-  float tone = cHash(vec3(id * 3.1, 2.0)); float wide = cFbm(vec3(vF * 0.35, 3.0)); float fine = cFbm(vec3(vF * 3.0, 6.0));
-  float rim = smoothstep(12.2 + px, 12.2 - px, r);
-  float gap = smoothstep(0.055 + px, 0.05 - px * 0.5, edge) * rim;
-  // The plates: iron, some of copper, their edges rubbed bright.
-  vec3 iron = mix(vec3(0.075, 0.042, 0.030), vec3(0.17, 0.095, 0.062), fine);
-  vec3 copper = mix(vec3(0.24, 0.115, 0.06), vec3(0.50, 0.255, 0.135), fine * 0.7 + 0.3 * wide);
-  vec3 plate = mix(iron, copper, step(0.72, tone) * 0.85 + 0.12 * tone);
-  float worn = smoothstep(0.20, 0.07, edge) * smoothstep(0.35, 0.6, fine); plate = mix(plate, vec3(0.62, 0.36, 0.21), 0.55 * worn);
-  // Tread: short raised bars, turned from plate to plate; rivets in the six corners.
-  float turn = floor(tone * 3.0) * 1.0471976; vec2 t = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q;
-  vec2 cell = vec2(t.x / 0.26 + 0.5 * mod(floor(t.y / 0.13), 2.0), t.y / 0.13); vec2 b = abs(fract(cell) - 0.5);
-  float bar = smoothstep(0.42, 0.30, b.x) * smoothstep(0.30, 0.16, b.y) * smoothstep(0.16, 0.24, edge) * smoothstep(0.03, 0.008, px);
-  float rivet = 9.0; for (int i = 0; i < 6; i++) { float k = (float(i) + 0.5) * 1.0471976; rivet = min(rivet, length(q - 0.93 * vec2(cos(k), sin(k)))); }
-  rivet = smoothstep(0.065, 0.045, rivet);
-  fHigh = 0.012 * bar + 0.02 * rivet + 0.005 * fine; plate *= 1.0 + 0.45 * bar + 0.4 * rivet;
-  // The outer band: one ring of plate, its marks cut through to the light.
-  float band = 1.0 - rim; plate = mix(plate, copper * 0.7, band);
-  float slot = smoothstep(0.10, 0.07, abs(r - 12.75)) * smoothstep(0.30, 0.26, abs(fract(a * 24.0 / 6.2832) - 0.5)); gap = max(gap, slot);
-  gap = max(gap, stroke(r - 12.22, 0.035, px));
-  diffuseColor.rgb = plate * (0.40 + 0.5 * wide) * (1.0 - gap); fMetal = 0.72; fRough = clamp(0.58 - 0.18 * worn + 0.25 * fine, 0.3, 1.0);
-  // The lake under it all, breathing out from the middle; a blow squeezes more of it up.
-  float beat = floorBreath(r * 0.09); float s = struck(vF);
-  float churn = cNoise(vec3(vF * 0.9, uPulse * 0.3)); vec3 hot = mix(uBody, uHot, clamp(0.15 + 0.5 * beat + 0.5 * churn * beat + 0.6 * s, 0.0, 1.0));
-  fGlow = hot * gap * (1.0 + 1.3 * beat + 2.6 * s);
-  fGlow += uBody * smoothstep(0.34, 0.05, edge) * rim * (0.05 + 0.12 * beat + 0.5 * s);
-  // The plate about to open: its edge burns, then all of it.
-  if (uForce.z >= 0.0 && uForce.z < ${FORCE.mine.over.toFixed(2)}) {
-    float d = length(vF - uForce.xy); float soon = smoothstep(0.0, ${FORCE.mine.wind.toFixed(2)}, uForce.z) * smoothstep(${FORCE.mine.over.toFixed(2)}, ${FORCE.mine.land.toFixed(2)}, uForce.z);
-    float hole = smoothstep(${FORCE.mine.r.toFixed(2)} * soon + px, ${FORCE.mine.r.toFixed(2)} * soon - px, d);
+  float wide = cFbm(vec3(vF * 0.22, 3.0)); float fine = cFbm(vec3(vF * 1.7, 6.0)); float grit = cNoise(vec3(vF * 14.0, 1.0));
+  // Slabs in rings, showing only where feet have swept the dust off them.
+  float ring = r / 2.6; float k = floor(ring); float n = max(1.0, k * 6.0); float s = a / 6.2832 * n + 0.37 * k;
+  float jr = min(fract(ring), 1.0 - fract(ring)) * 2.6; float js = k < 1.0 ? 9.0 : min(fract(s), 1.0 - fract(s)) * 6.2832 * r / n;
+  float joint = smoothstep(0.03 + px, 0.008, min(jr, js));
+  vec3 slab = mix(vec3(0.060, 0.040, 0.031), vec3(0.145, 0.096, 0.071), 0.55 * wide + 0.45 * fine) * (0.86 + 0.28 * cHash(vec3(k, floor(s), 1.0)));
+  // The dust itself: swept round by the fights, thick against the kerb.
+  float sweep = cFbm(vec3(r * 1.5, a * 2.2 + 0.25 * r, 9.0)); float dust = smoothstep(0.27, 0.58, 0.55 * wide + 0.45 * sweep + 0.22 * smoothstep(8.0, 14.0, r) - 0.05);
+  vec3 sand = mix(vec3(0.150, 0.088, 0.054), vec3(0.265, 0.165, 0.104), 0.6 * sweep + 0.4 * fine) * (0.92 + 0.16 * grit);
+  vec3 c = mix(slab * (1.0 - 0.6 * joint), sand, 0.88 * dust); float crack = joint * (1.0 - 0.75 * dust);
+  // The plate the lift once stood on, riveted iron, rubbed bright by feet.
+  float plate = smoothstep(2.42 + px, 2.42 - px, r); float rivet = smoothstep(0.07, 0.045, length(vec2((fract(a * 16.0 / 6.2832) - 0.5) * r * 0.3927, r - 2.2)));
+  float seam = stroke(r - 2.42, 0.05, px); float cross_ = min(abs(vF.x), abs(vF.y)); float split = smoothstep(0.03 + px, 0.012, cross_) * plate;
+  vec3 iron = mix(vec3(0.050, 0.033, 0.026), vec3(0.150, 0.088, 0.058), fine); c = mix(c, iron, plate * (1.0 - 0.45 * dust)); c *= 1.0 + 0.8 * rivet * plate; crack = max(crack * (1.0 - plate), max(seam, split));
+  // Where the fight ends: one worn copper line.
+  float line = stroke(r - ${num(FLOOR_R - 0.35)}, 0.055, px); c = mix(c, vec3(0.62, 0.34, 0.17), line * (0.55 + 0.45 * (1.0 - dust)));
+  // Outside the ring: rails on their sleepers, up both ways.
+  float x = abs(vF.x); float out_ = smoothstep(${num(TUNNEL.railsStop)}, ${num(TUNNEL.railsStop + 0.1)}, abs(vF.y));
+  float tie = smoothstep(0.12, 0.09, abs(fract(vF.y / 0.7) - 0.5) * 0.7) * smoothstep(0.68, 0.65, x) * out_; c = mix(c, vec3(0.078, 0.050, 0.034) * (0.6 + 0.8 * fine), 0.8 * tie);
+  float rail = smoothstep(0.045 + px, 0.03, abs(x - ${num(TUNNEL.gauge / 2)})) * out_; c = mix(c, vec3(0.36, 0.215, 0.14), rail);
+  // The seats shade what lies under them, and lamps warm the ways.
+  c *= 1.0 - 0.5 * smoothstep(17.0, 27.0, r);
+  diffuseColor.rgb = c * (1.0 - 0.6 * crack); fMetal = clamp(0.8 * rail + 0.6 * line + 0.55 * plate * (1.0 - dust), 0.0, 0.85); fRough = mix(0.92, 0.5, max(max(line, rail), plate * 0.7));
+  fHigh = 0.005 * fine + 0.003 * grit * dust + 0.012 * rivet * plate - 0.012 * crack + 0.02 * rail;
+  // A blow lights the cracks: the red is still down there.
+  float sun = sunAt(vec3(vF.x, 0.0, vF.y)); c = diffuseColor.rgb;
+  float hit = struck(vF); float beat = floorBreath(r * 0.09); float inside = smoothstep(${num(FLOOR_R + 0.4)}, ${num(FLOOR_R)}, r);
+  fGlow = mix(uBody, uHot, clamp(0.2 + 0.5 * hit, 0.0, 1.0)) * crack * inside * (0.05 + 0.10 * beat + 2.2 * hit) + uHot * line * (0.05 + 0.8 * hit) + uBody * 0.10 * hit * inside;
+  // The bowls light the dust round them, never quite still.
+  float fires = 0.0; for (int i = 0; i < ${BOWLS.length}; i++) { vec2 q = vF - uFlare[i].xy; fires += (0.75 + 0.9 * uFlare[i].z + 0.18 * cNoise(vec3(uPulse * 3.1, float(i) * 5.0, 1.0))) / (0.8 + 0.7 * dot(q, q)); }
+  fGlow += c * vec3(1.9, 0.78, 0.24) * fires;
+  fGlow += c * vec3(1.4, 0.90, 0.53) * sun * (1.0 - 0.7 * fMetal);
+  if (uForce.z >= 0.0 && uForce.z < ${num(over)}) {
+    float d = length(vF - uForce.xy); float soon = smoothstep(0.0, ${num(wind)}, uForce.z) * smoothstep(${num(over)}, ${num(land)}, uForce.z);
+    // The ground splits: the cracks nearby fill first, then the hole opens.
+    float ragged = d + 0.5 * (cFbm(vec3((vF - uForce.xy) * 2.2, 4.0)) - 0.5); float hole = smoothstep(${num(JET)} * soon + px, ${num(JET)} * soon - px, ragged);
+    float vein = smoothstep(0.035, 0.0, abs(cNoise(vec3(vF * 1.6, 7.0)) - 0.5)) * exp(-max(d - ${num(JET)}, 0.0) * 1.0);
     diffuseColor.rgb *= 1.0 - hole; fMetal *= 1.0 - hole;
-    fGlow += uHot * (1.7 * hole + stroke(d - ${FORCE.mine.r.toFixed(2)}, 0.07, px) * 1.6 + 0.35 * exp(-max(d - ${FORCE.mine.r.toFixed(2)}, 0.0) * 1.1) * soon);
+    fGlow += uHot * (1.7 * hole + stroke(d - ${num(JET)}, 0.07, px) * 1.6 + (1.3 * vein + 0.30 * exp(-max(d - ${num(JET)}, 0.0) * 1.1)) * soon);
   }`;
 
-/** The middle of the six-sided plate a spot lies on, and how far it is from the plate's edge. */
-const HEX_GLSL = `
-  uniform vec3 uBody; uniform vec3 uHot;
-  vec3 hexAt(vec2 p){
-    const vec2 s = vec2(1.9, 3.2908965); vec2 a = mod(p + s * 0.5, s) - s * 0.5; vec2 b = mod(p, s) - s * 0.5;
-    vec2 q = dot(a, a) < dot(b, b) ? a : b; vec2 k = abs(q);
-    return vec3(p - q, 0.95 - max(k.x, dot(k, vec2(0.5, 0.8660254)))); }`;
+const LIQUID_PARS = `uniform vec3 uFlare[${BOWLS.length}]; uniform vec3 uBody; uniform vec3 uHot; ${PIT_LIGHT}`;
+
+/** The shaft's wall, cut by hand, with a ledge winding up it, and the slot in its far side. */
+function wall(fine: number): THREE.Mesh {
+  const { r, pitch, turns, step } = SHAFT;
+  const across = Math.round(220 * fine);
+  const rows: number[] = [];
+  for (let k = 0; k <= turns; k++)
+    for (const f of [0, 0.02, 0.04, 0.35, 0.7, 0.985]) rows.push(k + f);
+  const at: number[] = [];
+  const foot: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= across; i++) {
+    const s = i / across;
+    const a = -Math.PI / 2 + s * TAU;
+    for (const q of rows) {
+      const k = Math.floor(q);
+      const f = q - k;
+      const ledge = k > 0 && f < 0.02;
+      const out = r + k * step - (ledge ? step : 0);
+      const y = Math.max(-0.3, (k + Math.max(0, f - 0.04) / 0.96 - 1 + s) * pitch);
+      at.push(Math.cos(a) * out, y, Math.sin(a) * out);
+      foot.push(f < 0.04 ? 0 : f);
+    }
+  }
+  const n = rows.length;
+  for (let i = 0; i < across; i++)
+    for (let j = 0; j < n - 1; j++) {
+      const p = i * n + j;
+      index.push(p, p + 1, p + n, p + n, p + 1, p + n + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('aFoot', new THREE.Float32BufferAttribute(foot, 1));
+  g.setIndex(index);
+  const m = new THREE.Mesh(g, rock(false));
+  m.name = 'wall';
+  return m;
+}
+
+/** The stone of the shaft: `slot` paints the two sides of the slot, else the round wall. */
+function rock(slot: boolean) {
+  const { r, turns, pitch, slot: half, slotHigh } = SHAFT;
+  const { wide, high } = TUNNEL;
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uT: PULSE },
+    vertexShader: `attribute float aFoot; varying float vFoot; varying vec3 vP; varying vec3 vEye;
+      void main(){ vFoot = aFoot; vP = position; vEye = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying float vFoot; varying vec3 vP; varying vec3 vEye; uniform float uT; ${NOISE_ONLY} ${PIT_LIGHT}
+      void main(){ vec3 p = vP;
+        ${slot ? '' : `if (abs(p.x) < ${num(half)} && p.z < 0.0 && p.y < ${num(slotHigh)}) discard;`}
+        vec3 n = normalize(cross(dFdx(p), dFdy(p))); if (dot(n, vEye - p) < 0.0) n = -n;
+        float up = smoothstep(0.7, 0.95, n.y); float a = atan(p.z, p.x); float far = length(p - vEye); float w = a * ${num(r)};
+        // Beds of stone, and rows of short slanting strokes where the picks went in.
+        float bed = cNoise(vec3(p.y * 0.55 + 0.8 * cNoise(p * 0.12), 2.0, 5.0)); float mid = cFbm(p * 0.35); float fine = cFbm(p * 1.9);
+        float course = p.y * 0.8 + 0.5 * cNoise(p * 0.25); float row = floor(course); 
+        float cut = cNoise(vec3((w + 0.5 * p.y) * 2.2, p.y * 0.35, 3.0)); cut = mix(0.5, cut, smoothstep(75.0, 22.0, far));
+        float shelf = smoothstep(0.44, 0.49, abs(fract(course) - 0.5));
+        vec3 c = mix(vec3(0.078, 0.047, 0.034), vec3(0.205, 0.130, 0.093), 0.45 * bed + 0.35 * mid + 0.2 * fine);
+        c *= (0.93 + 0.14 * cut) * (0.88 + 0.24 * cHash(vec3(row, 3.0, 1.0))) * (1.0 - 0.15 * shelf);
+        c = mix(c, vec3(0.30, 0.18, 0.11), up * 0.6);
+        float high = clamp(p.y / ${num((turns - 1) * pitch)}, 0.0, 1.0); float sky = mix(0.05, 0.62, high * high) * mix(0.55, 1.5, up);
+        if (up < 0.5) sky *= 0.45 + 0.55 * smoothstep(0.0, 0.32, vFoot);
+        vec3 lit = vec3(0.80, 0.60, 0.50) * sky + vec3(3.4, 2.2, 1.28) * sunAt(p) * max(dot(n, SUN), 0.0) * (0.85 + 0.3 * cut);
+        lit += vec3(0.34, 0.2, 0.115) * 0.4 * exp(-p.y * 0.075);
+        // The market's lamps on the rock behind it.
+        lit += vec3(0.95, 0.46, 0.17) * 0.6 * exp(-pow((p.y - 8.6) * 0.27, 2.0)) * (0.35 + 0.65 * pow(0.5 + 0.5 * cos((a + 1.5708) * 26.0), 2.0)) * smoothstep(3.0, 7.0, abs(p.x));
+        float red = ${slot ? '1.0' : `(p.z < 0.0 ? exp(-max(abs(p.x) - ${num(half)}, 0.0) * 0.4) : 0.0)`};
+        lit += vec3(1.0, 0.13, 0.03) * red * (0.55 + 0.12 * sin(uT * 0.8)) * smoothstep(${num(slotHigh + 8)}, 0.0, p.y) * ${slot ? '1.6' : '0.6'};
+        ${
+          slot
+            ? ''
+            : `// The tunnel's mouth, black inside its timbers.
+        if (p.z > 0.0) { float in_ = smoothstep(${num(wide / 2 + 0.05)}, ${num(wide / 2 - 0.2)}, abs(p.x)) * smoothstep(${num(high + 0.05)}, ${num(high - 0.2)}, p.y); c *= 1.0 - 0.97 * in_; }`
+        }
+        gl_FragColor = vec4(dusty(c * lit, p, vEye), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** The slot: two sides of rock, and deep in it the last thread of the red, still falling. */
+function thread(): THREE.Object3D[] {
+  const { r, slot: x, slotHigh: h } = SHAFT;
+  const [z0, z1] = [-r + 0.6, -r - 24];
+  const at: number[] = [];
+  for (const s of [-x, x])
+    for (const [y, z] of [
+      [-1, z0],
+      [-1, z1],
+      [h, z1],
+      [-1, z0],
+      [h, z1],
+      [h, z0],
+    ])
+      at.push(s, y, z);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('aFoot', new THREE.Float32BufferAttribute(new Array(12).fill(0.6), 1));
+  const run = new THREE.Mesh(
+    new THREE.PlaneGeometry(x * 2, h + 1).translate(0, h / 2 - 0.5, -r - 8),
+    new THREE.ShaderMaterial({
+      uniforms: { uT: PULSE },
+      toneMapped: false,
+      vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vP; uniform float uT; ${NOISE_ONLY}
+        void main(){ float x = vP.x + 0.10 * (cNoise(vec3(vP.y * 0.25 + uT * 1.6, 1.0, uT * 0.2)) - 0.5);
+          float run = cNoise(vec3(x * 7.0, vP.y * 0.5 + uT * 5.0, 2.0)); float w = 0.17 + 0.05 * run; float core = smoothstep(w, w - 0.09, abs(x));
+          vec3 c = vec3(0.035, 0.010, 0.006) + vec3(0.28, 0.038, 0.010) * exp(-abs(x) * 1.9) + vec3(0.52, 0.09, 0.02) * exp(-max(vP.y, 0.0) * 0.55);
+          c = mix(c, mix(vec3(0.74, 0.17, 0.045), vec3(0.95, 0.52, 0.24), smoothstep(0.35, 0.8, run)), core);
+          gl_FragColor = vec4(c, 1.0); }`,
+    }),
+  );
+  return [new THREE.Mesh(g, rock(true)), run];
+}
 
 /** The jet: a column of the lake that shoots up, holds, and drops back; and the drops off its head. */
 function redJet() {
@@ -297,130 +266,101 @@ function redJet() {
   return { group, uUp, uAge, light };
 }
 
-export function mineArena(): ArenaView {
+/** The dust in the sun: blades of light side by side down the gap, none like the next. */
+function beams(n: number): THREE.Object3D[] {
+  const [x, z] = PIT_BEAM.to;
+  return Array.from({ length: n }, (_, i) => {
+    const along = PIT_BEAM.from + 3 + (i / (n - 1)) * 27;
+    const across = (chance(i, 31) - 0.5) * 6;
+    const foot = V(x * along - z * across, 0, z * along + x * across);
+    const r = 1.5 + 2.2 * chance(i, 32);
+    const from = PIT_SUN.clone().multiplyScalar(48).add(foot);
+    return shaftOfLight(from, foot, r, r * 1.15, '#ffcf9a', 0.08 + 0.09 * chance(i, 33));
+  });
+}
+
+/** `lightly`: the copy for a phone. */
+export function mineArena(lightly = false): ArenaView {
   const group = new THREE.Group();
   const stage = new THREE.Group();
-  stage.position.set(...plan.at);
-  stage.rotation.y = plan.yaw;
+  stage.position.set(...ARENAS.mine.at);
+  stage.rotation.y = ARENAS.mine.yaw;
   group.add(stage);
-  const sun = V(...MARS_LIGHT).applyAxisAngle(V(0, 1, 0), -plan.yaw);
-  const metal = inPit(copperSkin());
-  const dress = (x: THREE.Material) => {
-    if (!x.userData.air) inAir(x, { key: `duel-${x.type}` });
-  };
-  const smithy = { sun, metal, dress };
-  const at = (build: (f: Forge) => void) => forged(build, smithy);
-
-  const still = at((f) => {
-    works(f);
-    for (const [x, z, s] of RAMS) {
-      f.shaft([26 * s, 24 * s, m(7)], [m(x), m(LAKE_Y - 5), m(z)], 'burnt', { seg: 30, plate: 9 });
-      f.at(m(x), m(LAKE_Y + 2), m(z), 0, () => ramFrame(f, s));
-    }
-    for (const [x, z] of STACKS) {
-      f.shaft([m(5), m(4.4), m(5)], [m(x), m(LAKE_Y - 3), m(z)], 'burnt', { seg: 30, plate: 9 });
-      f.at(m(x), m(LAKE_Y + 2), m(z), 0, () => chimney(f, m(2.1), m(34)));
-    }
-  });
-  stage.add(still.group, shrunk(halos(still.spills, PULSE)));
-
-  const flames = [
-    ...Array.from({ length: 6 }, (_, i) => {
-      const a = legAt(i);
-      const r = LEG.r + 4.4;
-      return {
-        at: [m(Math.cos(a) * r), m(9.7 + 1.15 * BOWL), m(Math.sin(a) * r)] as [
-          number,
-          number,
-          number,
-        ],
-        r: m(0.8),
-        high: m(3.4),
-        lag: 0.25 * (i % 3),
-      };
-    }),
-    ...STACKS.map(([x, z]) => ({
-      at: [m(x), m(LAKE_Y + 36), m(z)] as [number, number, number],
-      r: m(1.5),
-      high: m(9),
-      lag: 0.6,
-    })),
-  ];
-  stage.add(shrunk(fires(flames)));
-
-  // The toothed ring, riding round over the fight.
-  const ring = new THREE.Group();
-  ring.add(
-    at((f) => {
-      f.hoop(m(18.4), m(0.5), 0, 'sand', 0, TAU, 96);
-      f.round(60, () => f.box([m(1.1), m(0.7), m(0.9)], [m(17.5), m(-0.35), 0], 'copper'));
-      f.round(6, () => {
-        f.bar(V(m(17.6), 0, 0), V(m(5.2), m(1.6), 0), m(0.34), 'burnt');
-        f.lamp(m(16.4), m(-0.5), 0, m(6), 1.2, m(1.4));
-      });
-      f.hoop(m(5.2), m(0.4), m(1.6), 'copper', 0, TAU, 48);
-      f.hoop(m(4.75), m(0.09), m(1.5), 'neon', 0, TAU, 48);
-    }).group,
-  );
-  ring.position.y = LEG.up + 0.6;
-  // Three gears in a row beyond the far edge, driving it.
-  const wheels = [-1, 1].map((s) => {
-    const w = at((f) => gear(f, m(5.4), m(1.3))).group;
-    w.position.set(s * 27.5, 12.5, -24);
-    return w;
-  });
-  stage.add(ring, ...wheels);
-
-  const pumps = RAMS.map(([x, z, s], i) => {
-    const spring = at((f) => ramSpring(f, s)).group;
-    const head = at((f) => ramHead(f, s)).group;
-    const foot = LAKE_Y + 2 + (6 * s) / BIG;
-    spring.position.set(x, foot, z);
-    head.position.set(x, foot, z);
-    stage.add(spring, head);
-    return (t: number) => {
-      const long = ramAt(t, i * 0.4);
-      spring.scale.y = long / BIG;
-      head.position.y = foot + (COIL * s * long) / BIG;
-    };
-  });
 
   const state = floorState();
+  // Where the bowls are, and how high each flares.
+  const flares = { value: BOWLS.map(([x, z]) => new THREE.Vector3(x, z, 0)) };
   const floor = floorMesh(
-    inAir(floorSkin('mine', { ...state, uBody: LIQUID.uBody, uHot: LIQUID.uHot }, LOOK, HEX_GLSL), {
-      key: 'duel-mine',
-      ownSand: true,
-      flat: true,
-    }),
-    FLOOR_R + 0.7,
+    floorSkin(
+      'mine',
+      { ...state, uBody: LIQUID.uBody, uHot: LIQUID.uHot, uFlare: flares },
+      LOOK,
+      LIQUID_PARS,
+    ),
+    SHAFT.r + 0.5,
   );
+  const market = pitMarket(lightly);
   const jet = redJet();
-  // The lake lights the iron and the fighters from under and from the far side.
-  const under = new THREE.PointLight('#ff4a18', 260, 70, 1.7);
-  under.position.set(0, 4.5, -21);
-  const high = new THREE.PointLight('#ffa060', 80, 60, 1.7);
-  high.position.set(0, 17, 5);
-  stage.add(floor, jet.group, under, high);
+  const fires = fireBowls(BOWLS);
+  // The light of the bowl you are nearest to: out where one hands over to the next.
+  const glow = new THREE.PointLight('#ff8a3c', 0, 9, 1.6);
+
+  // The patch of sun on the ring, what the sky gives, and the red at the slot's foot.
+  const sun = new THREE.SpotLight('#ffdfbd', 420, 130, 0.262, 0.4, 1.7);
+  sun.position.copy(PIT_SUN).multiplyScalar(52);
+  sun.target.position.set(0, 0, 0);
+  const red = new THREE.PointLight('#ff4a1e', 170, 42, 1.7);
+  red.position.set(0, 3.5, -SHAFT.r + 1);
+  const back = new THREE.PointLight('#ffb060', 60, 30, 1.7);
+  back.position.set(0, 4, SHAFT.r - WAY);
   stage.add(
-    specks(520, { r: 30, high: 16, colour: '#ff8a40', rise: 0.55, size: 0.045, glow: 0.9 }),
+    floor,
+    wall(lightly ? 0.6 : 1),
+    ...thread(),
+    market.group,
+    jet.group,
+    fires.group,
+    glow,
+    sun,
+    sun.target,
+    red,
+    back,
+    new THREE.HemisphereLight('#c9a184', '#3a1d12', 0.2),
+    ...beams(lightly ? 4 : 7),
+    specks(lightly ? 200 : 420, { r: 18, high: 16, colour: '#ffd9ac', rise: -0.04, glow: 0.5 }),
   );
 
   const beaten = blows(state);
-  const { wind, land, over } = FORCE.mine;
+  let last: number | null = null;
   return {
     id: 'mine',
     group,
     stage,
-    step(t, hits) {
+    step(t, hits = []) {
       beaten(t, hits);
-      ring.rotation.y = t * 0.07;
-      wheels[0].rotation.z = drive(t);
-      wheels[1].rotation.z = -drive(t);
-      for (const p of pumps) p(t);
-      under.intensity = 190 + 150 * breath(t);
+      // The crowd jumps up at a blow and sits down again, slowly.
+      const dt = last === null ? 0 : Math.max(0, t - last);
+      last = t;
+      market.cheer.value = Math.max(
+        market.cheer.value * Math.exp(-dt * 0.9),
+        ...hits.map((h) => h.power),
+      );
     },
-    force(at2, age) {
-      state.uForce.value.set(at2[0], at2[1], age);
+    feel(movers, hits, dt) {
+      fires.step(movers, hits, dt);
+      fires.flames.forEach(({ flare }, i) => {
+        flares.value[i].z = flare;
+      });
+      const [me] = movers;
+      if (!me) return;
+      const away = ({ at }: { at: [number, number] }) =>
+        Math.hypot(at[0] - me.at[0], at[1] - me.at[1]);
+      const by = fires.flames.reduce((a, b) => (away(a) < away(b) ? a : b));
+      glow.position.set(by.at[0], 1.7, by.at[1]);
+      glow.intensity = 26 * (1 + by.flare) * (1 - THREE.MathUtils.smoothstep(away(by), 2, 7.2));
+    },
+    force(at, age) {
+      state.uForce.value.set(at[0], at[1], age);
       // Nothing until it lands, then all of it at once, and a slower fall.
       const up =
         age < wind * 0.92 || age > over
@@ -429,8 +369,9 @@ export function mineArena(): ArenaView {
       jet.uUp.value = up;
       jet.uAge.value = age;
       jet.group.visible = up > 0;
-      jet.group.position.set(at2[0], 0, at2[1]);
-      jet.light.intensity = 420 * up;
+      jet.group.position.set(at[0], 0, at[1]);
+      jet.light.intensity = 280 * up;
+      if (up > 0) market.cheer.value = 1;
     },
     dispose: () => freeAll(group),
   };

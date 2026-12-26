@@ -90,6 +90,14 @@ describe('LizardRide', () => {
     );
   });
 
+  it('offers the bicycle instead, but not in the middle of the game', async () => {
+    await mount();
+    expect(screen.getByRole('link', { name: 'Bicycle' }).getAttribute('href')).toBe('/petit-velo');
+    cleanup();
+    render(<LizardRide game />);
+    expect(screen.queryByRole('link', { name: 'Bicycle' })).toBeNull();
+  });
+
   it('puts Lantern in the saddle, or Shades when you swapped', async () => {
     expect((await mount()).opts.who).toBe('lantern');
     cleanup();

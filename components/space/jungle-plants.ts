@@ -28,6 +28,7 @@ import { dice, jungleLand, LAND_R, MINE, PADS, shoreAt } from '@/lib/art/jungle-
 import { NOISE } from './hull-skin';
 import { inMist, SHADE_LAYER } from './jungle-air';
 import { later } from './slices';
+import { keepCopy } from './spare';
 
 const TAU = Math.PI * 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -604,12 +605,12 @@ export function grove(trees: Tree[], light: boolean, whole = WHOLE): THREE.Group
     if (lot) lot.push(t);
     else lots.set(key, [t]);
   }
-  shapes ??= TREE_KINDS.map((k) => [
-    treeShape(k, true),
-    treeShape(k, false),
-    treeShape(k, false, true),
-    bareShape(k),
-  ]);
+  // Kept from one visit to the next, so with their copies.
+  shapes ??= TREE_KINDS.map((k) =>
+    [treeShape(k, true), treeShape(k, false), treeShape(k, false, true), bareShape(k)].map(
+      keepCopy,
+    ),
+  );
   const cut = shapes;
   const o = new THREE.Object3D();
   const c = new THREE.Color();

@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { type ArenaId, FLOOR_R } from '@/lib/art/duel-arenas';
+import type { Mover } from '@/lib/art/fire-bowls';
 import { BREATH_GLSL } from '@/lib/art/mars-breath';
 import { bakeLight, copperSkin, Forge, PULSE, type Shade, type Spill } from './copper';
 import { NOISE } from './hull-skin';
@@ -77,6 +78,8 @@ export interface ArenaView {
    * now: the world's own clock (s), which the temple's rings are read off.
    */
   step(t: number, hits?: Hit[], now?: number): void;
+  /** Where everybody in the fight is and how they move, every frame: for what feels the air they drag. */
+  feel?(movers: Mover[], hits: Hit[], dt: number): void;
   /** Draws the Force: where it is called to, who called it, and seconds since (-1: none). */
   force(at: [number, number], age: number, from?: [number, number]): void;
   dispose(): void;

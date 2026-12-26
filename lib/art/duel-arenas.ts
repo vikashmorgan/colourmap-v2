@@ -5,11 +5,11 @@
  * dome. And it could be in a mine as well", and "some elements of the arena will be used by the
  * force". Every arena is a real place in the game, with the same floor, so the fight plays by one
  * set of rules everywhere. Two more since 2026-12-26: "we have this view in the background", the
- * fallen ring with the moon in it, and "Salvador Dali's room is also an arena". Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
+ * fallen ring with the moon in it, and "Salvador Dali's room is also an arena". The mine's was made
+ * again the same day: "more sober", a market with gradins round the ring. Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
  * view toward -z. Pure: no three.js.
  */
 
-import { MINE, POOL } from './deep-mine';
 import { FALLEN_RING, MARS_MOON } from './mars-ring';
 import { MARS_GROUND } from './space';
 
@@ -31,7 +31,7 @@ export const STARTS: { you: V2; rival: V2 } = { you: [0, 7], rival: [0, -7] };
 export interface ArenaPlan {
   name: string;
   /** Which part of the game it stands in. */
-  world: 'jungle' | 'mars' | 'space' | 'throne';
+  world: 'jungle' | 'mars' | 'space' | 'throne' | 'shaft';
   /** Where its middle is in that world, and how far it is turned about up. */
   at: V3;
   yaw: number;
@@ -39,9 +39,6 @@ export interface ArenaPlan {
 
 /** The turn that brings an arena's -z round to look along (x, z). */
 export const lookingAlong = (x: number, z: number) => Math.atan2(-x, -z);
-
-/** How far the mine's floor hangs out over the lake from its middle, and how high above it. */
-const LAKE = { a: -0.12, r: 218, up: 17 };
 
 /** Where the piece that broke off the fallen ring lies: from here the moon hangs inside the ring. */
 const PIECE = { x: -200, up: 46, z: 2060 };
@@ -74,17 +71,8 @@ export const ARENAS: Record<ArenaId, ArenaPlan> = {
     at: [260, 900, -420],
     yaw: lookingAlong(0.38, 1),
   },
-  // Over the red lake at the bottom of the Deep Mine, the great wheel across from it.
-  mine: {
-    name: 'The Red Lake',
-    world: 'mars',
-    at: [
-      MINE.x + Math.cos(LAKE.a) * LAKE.r,
-      MARS_GROUND + POOL.y + LAKE.up,
-      MINE.z + Math.sin(LAKE.a) * LAKE.r,
-    ],
-    yaw: lookingAlong(-Math.cos(LAKE.a), -Math.sin(LAKE.a)),
-  },
+  // At the bottom of a dead mine's own shaft (its own metres): lib/art/miners-pit.ts.
+  mine: { name: 'The Miners’ Market', world: 'shaft', at: [0, 0, 0], yaw: 0 },
   // On the piece that broke off the fallen ring, facing the ring and the moon inside it.
   ring: {
     name: 'The Broken Ring',
@@ -104,8 +92,8 @@ export const VISTAS: Record<ArenaId, number[]> = {
   mesa: [2.99],
   // The ringed planet.
   dome: [3.05],
-  // The great wheel over the lake; the lava pipes.
-  mine: [2.46, 3.5],
+  // The slot with the last red in it, the market on both sides.
+  mine: [Math.PI],
   // The ring with the moon in it.
   ring: [Math.PI],
   // The emperor on his throne.

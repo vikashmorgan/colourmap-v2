@@ -20,6 +20,7 @@ import { RALLY_CRYSTALS } from '@/lib/art/space-rally-crystals';
 import { rallyFloor } from '@/lib/art/space-rally-land';
 import { type CrystalField, crystalField } from './crystal-land';
 import { buildCar, type CarView } from './rally-cars';
+import { type FireView, fireView, mouthsCopper } from './rally-fire';
 import { Dust, LongShadow, Tracks } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
 import { type WayView, wayView } from './rally-way';
@@ -89,6 +90,10 @@ export class RallyView {
   private works: WorksView = worksView();
   /** The gates, the lamps along the track and what the magma throws up. */
   private way: WayView;
+  /** The fires that go off as you race past. */
+  private fire: FireView;
+  /** What you hear of the fires this step. */
+  heard: ('blast' | 'wall')[] = [];
   /** The copper crystals, a field for each colony, so far ones are drawn the light way. */
   private crystals: CrystalField[] = RALLY_CRYSTALS.map((c) => {
     const f = crystalField(c.spots, { air: true });
@@ -101,6 +106,7 @@ export class RallyView {
 
   constructor(phone = false) {
     this.way = wayView(phone);
+    this.fire = fireView(phone);
     this.group.userData.rally = true;
     for (const make of [
       plain,
@@ -108,9 +114,10 @@ export class RallyView {
       () => stones(phone ? 380 : 620),
       lake,
       () => camps(this.time),
+      mouthsCopper,
     ])
       later(() => this.group.add(make()));
-    this.group.add(this.way.group, this.works.group, plumes(this.works.stacks));
+    this.group.add(this.way.group, this.fire.group, this.works.group, plumes(this.works.stacks));
     this.group.add(...this.crystals.map((c) => c.group));
     this.dust = new Dust(phone ? DUST.phone : DUST.desk);
     this.group.add(this.dust.points);
@@ -169,6 +176,7 @@ export class RallyView {
     this.time.value = t;
     this.works.update(t);
     this.way.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
+    this.heard = this.fire.update(rally, t, dt);
     if (camera) for (const c of this.crystals) c.update(t, camera);
     if (!rally) {
       if (this.racing) this.park();

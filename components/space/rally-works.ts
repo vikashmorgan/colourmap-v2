@@ -1,6 +1,6 @@
 /**
  * The works along the Mars Rally's track, drawn (docs/specs/drive-space.md, "Round 28: the works
- * along the track"): the double pipeline with its one slow pulse of light, the lattice legs that
+ * along the track"): the double pipeline with its one slow pulse of light, the slanting arches that
  * carry it over the track, three factories, nodding pumps, and pylons with hanging cables. Where it
  * all stands is lib/art/space-rally-works.ts.
  */
@@ -11,6 +11,7 @@ import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
 import { LAKE, rallyFloor } from '@/lib/art/space-rally-land';
 import {
+  archAt,
   EAST_END,
   FACTORIES,
   JOIN,
@@ -40,19 +41,6 @@ function shifted(pts: PipePoint[], d: number): PipePoint[] {
   });
 }
 
-/** Points close to each corner, so a pipe bends there and is straight between. */
-function bends(pts: PipePoint[], r: number): PipePoint[] {
-  const out: PipePoint[] = [pts[0]];
-  for (let i = 1; i < pts.length; i++) {
-    const [a, b] = [V(pts[i - 1]), V(pts[i])];
-    const k = Math.min(0.45, r / a.distanceTo(b));
-    if (i > 1) out.push(a.clone().lerp(b, k).toArray() as PipePoint);
-    if (i < pts.length - 1) out.push(b.clone().lerp(a, k).toArray() as PipePoint);
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
-}
-
 function drawAlong(f: Forge, pts: PipePoint[]) {
   for (const d of [-PIPE.gap / 2, PIPE.gap / 2]) f.pipe(shifted(pts, d), PIPE.r, 'copper', 10);
   pts.forEach((p, i) => {
@@ -72,38 +60,70 @@ function drawAlong(f: Forge, pts: PipePoint[]) {
   });
 }
 
+/** How far the lattice hangs under the pipes at the top of an arch: a crescent, thin at its feet. */
+const CRESCENT = 11;
+
+/** An arch over the track: the pair of pipes on a crescent of lattice, a round copper foot at each
+ * end. Nothing in it is level: the ribs bow, the braces all lean the way you race. */
 function drawOver(f: Forge, leg: Extract<Leg, { kind: 'over' }>) {
-  const [low, up, , down, end] = leg.pts;
-  const side = [Math.sin(leg.yaw), Math.cos(leg.yaw)];
-  const move = (p: PipePoint, d: number): PipePoint => [
-    p[0] + side[0] * d,
-    p[1],
-    p[2] + side[1] * d,
-  ];
-  for (const d of [-PIPE.gap / 2, PIPE.gap / 2])
+  const n = leg.pts.length - 1;
+  const under = leg.pts.map(
+    ([x, y, z], i): PipePoint => [x, y - PIPE.r - 0.6 - CRESCENT * archAt((i / n) * 2 - 1), z],
+  );
+  const sides = [-PIPE.gap / 2, PIPE.gap / 2].map((d) => ({
+    pipe: shifted(leg.pts, d).map(V),
+    rib: shifted(under, d * 0.8).map(V),
+  }));
+  for (const { pipe, rib } of sides) {
     f.pipe(
-      bends(
-        [low, up, down, end].map((p) => move(p, d)),
-        9,
-      ),
+      pipe.map((p) => p.toArray() as Three),
       PIPE.r,
       'copper',
       10,
     );
-  // The lattice that carries it, and a leg on each side of the track.
-  const under = PIPE.r + 3.4;
-  const at = (p: PipePoint, y: number) => V([p[0], y, p[2]]);
-  f.truss(at(up, up[1] - under), at(down, down[1] - under), 5, 0.55, 'burnt');
-  leg.feet.forEach((foot, i) => {
-    const top = i ? down : up;
-    f.truss(at(foot, foot[1] - 2), at(top, top[1] - under), 8, 0.7, 'burnt');
-    f.box([14, 4, 14], [foot[0], foot[1] - 2, foot[2]], 'iron', { taper: 0.85 });
-  });
-  for (const u of [0.2, 0.4, 0.6, 0.8]) {
-    const p = V(up).lerp(V(down), u);
-    f.at(p.x, p.y - under - 3.4, p.z, leg.yaw, () => f.box([0.5, 0.4, 7], [0, 0, 0], 'neon'));
-    f.lamp(p.x, p.y - under - 3.6, p.z, 26, 0.9, 8);
+    f.pipe(
+      rib.map((p) => p.toArray() as Three),
+      0.8,
+      'burnt',
+      6,
+    );
+    for (let i = 1; i < n; i++) {
+      f.bar(rib[i], pipe[i], 0.55, 'burnt');
+      if (i < n - 1) f.bar(rib[i], pipe[i + 1], 0.5, 'iron');
+    }
   }
+  const [near, far] = sides;
+  for (let i = 1; i < n; i++) {
+    f.bar(near.rib[i], far.rib[i], 0.5, i % 2 ? 'burnt' : 'sand');
+    if (i < n - 1) f.bar(near.rib[i], far.rib[i + 1], 0.4, 'iron');
+    if (i % 3 !== 2) continue;
+    f.bar(
+      near.rib[i].clone().setY(near.rib[i].y - 1),
+      far.rib[i].clone().setY(far.rib[i].y - 1),
+      0.6,
+      'neon',
+    );
+    f.lamp(under[i][0], under[i][1] - 1.4, under[i][2], 26, 0.9, 8);
+  }
+  for (const [x, y, z] of leg.feet)
+    f.at(x, y, z, 0, () => {
+      f.turned(
+        [
+          [10, -4],
+          [9.6, 1.4],
+          [9.6, 1.4],
+          [8.4, 5],
+          [7.2, 9.5],
+          [7.2, 9.5],
+          [0.01, 10.5],
+        ],
+        [0, 0, 0],
+        'copper',
+        { seg: 28, plate: 4 },
+      );
+      f.hoop(9.7, 0.24, 1.7, 'sand', 0, Math.PI * 2, 28);
+      f.hoop(7.9, 0.18, 7.2, 'neon', 0, Math.PI * 2, 28);
+    });
 }
 
 /** A tank: a banded drum under a shallow lid, a thin line of light round its foot. */
@@ -230,16 +250,14 @@ export const FLOW = { every: 520, speed: 150 };
 function flow(line: Leg[], time: { value: number }): THREE.Mesh {
   let way = 0;
   const geos = line.map((leg) => {
-    const pts =
-      leg.kind === 'over' ? bends([leg.pts[0], leg.pts[1], leg.pts[3], leg.pts[4]], 9) : leg.pts;
     // Over the pair, so you see it from the track on either side.
     const curve = new THREE.CatmullRomCurve3(
-      pts.map((p) => V([p[0], p[1] + PIPE.r - 0.5, p[2]])),
+      leg.pts.map((p) => V([p[0], p[1] + PIPE.r - 0.5, p[2]])),
       false,
       'centripetal',
     );
     const long = curve.getLength();
-    const g = new THREE.TubeGeometry(curve, pts.length * 4, 0.75, 5, false);
+    const g = new THREE.TubeGeometry(curve, leg.pts.length * 4, 0.75, 5, false);
     const uv = g.attributes.uv;
     const at = new Float32Array(uv.count);
     for (let i = 0; i < at.length; i++) at[i] = way + uv.getX(i) * long;

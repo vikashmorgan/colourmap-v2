@@ -1641,6 +1641,14 @@ Asked 2026-12-26, of the fallen ring and its moon: "That could also be an arena 
 view in the background. That's a really good view for a fighting arena", and "Salvador Dali's room is
 also an arena for fighting. It looks great."
 
+Asked the same day, of the mine: "I don't really like the arena in the mines. We're gonna have to
+redefine it. To look more sober"; places "transformed by time into something they weren't meant to be …
+like the old mine that becomes an arena"; "cloth on the roofs … toit de tôle … survival shelter vibes".
+From three pictures the market was chosen, "but there's still an arena in the center. And there's like
+gradients [gradins] around … those old school like dusty arena for fighting", with "an area for … the
+important people … with like fabric over their heads to protect them from the sun", "dusty … good
+lighting that creates a real atmosphere", and "everything has to be good photography, good composition".
+
 - **One floor, six places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
   above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
   everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
@@ -1655,8 +1663,24 @@ also an arena for fighting. It looks great."
   able to see the stars, and I need to be able to see the planet as we have, but with Saturn rings around
   it"). Saturn hangs in the middle of it, before clear stars and one soft band of far light. A polished
   floor with a star laid in it, and a golden bell under the round light at the top.
-- **The Red Lake** hangs over the liquid at the bottom of the Deep Mine, on six legs with a toothed ring
-  turning round them. The lake glows up through the gaps in the floor. A bridge joins it to the rock.
+- **The Miners' Market** (in place of the Red Lake) is the bottom of a dead mine's round shaft, 68 m
+  across, that people moved into. Its own plan is data, `lib/art/miners-pit.ts`.
+  - **The ring** is trodden dust over old slabs, with the iron plate of the old lift in the middle and one
+    worn copper line round it. A low kerb of old sleepers closes it, open at two ways.
+  - **Stone seats** go all the way round in six rows, cut by the two ways. Some 300 hooded people sit on
+    them, some with miner's lamps. They jump up at a heavy blow and when the jet comes.
+  - **The box of honour** stands among the seats just left of the slot as you start: a timber floor hung with
+    rugs, a bench for five, two guards, and three lengths of cloth over their heads against the sun.
+  - **The market** rises behind the last row: stalls and scaffolding under corrugated iron and patched
+    cloth, burgundy faded by the sand, with small warm lamps. The cloth moves a little.
+  - **One light.** The sun comes through one gap in the cloths high over the pit and lies as a broad stripe
+    over the ring, up to the box, with dust hanging in it. All the rest is deep shade and lamps.
+  - **Six bowls of fire** stand outside the kerb, two beside each way and one on each side (asked the same day:
+    "fire is always cool and always useful … from like the arenas, the feeling of fire as you move"). A
+    flame leans with the air of whoever runs, rolls or is thrown past it, is blown back and flares at a
+    blow nearby, and its light falls on you when you are near. It hurts nobody. Rules: `lib/art/fire-bowls.ts`.
+  - **The one red thing** is the last of the mine's liquid, a thread falling down a slot in the far wall.
+  - Behind you the second way ends in a timbered tunnel mouth, 3 m by 2.6 m, with rails for ore carts.
 - **The Broken Ring** is the piece that broke off the fallen ring. It lies in the dunes like the back of
   a whale, with tall bent ribs at both ends of a round deck, and faces the ring it came from: the whole
   moon inside it, the elephants crossing before it now and then, the low sun behind you. The deck has the
@@ -1667,7 +1691,7 @@ also an arena for fighting. It looks great."
 - **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
   the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
   of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
-  clears. Mine: a jet of red liquid shoots up through the floor. Broken Ring: light runs
+  clears. Mine: a jet of red liquid breaks up through the ring. Broken Ring: light runs
   round the whole great ring to its break, and moonlight falls through it on the rival. Throne room: a
   soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them.
 - **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so
@@ -1881,3 +1905,45 @@ different pipes, different smaller pipes, and so on".
   you fly into thins out before it fills the screen. The small stacks on the sand are solid; smoke never is.
 - Code: `STACK_ROWS` and `ROOF_PIPES` in `lib/art/pulse-works.ts` (where, how each breathes),
   `components/space/smoke.ts` (the smoke), `components/space/pulse-works.ts` (the pipes).
+
+## Round 50: fire in the rally, and nothing flat over the track (built 2026-12-26)
+
+Asked 2026-12-26, by voice: "fire is always cool and always useful … in the space Mars rally", "Especially
+when you go fast and you get the fire that blasts as you pass. Or that blasts in front of you forward". And:
+"some of the structures above you were too flat … if it's a bridge, if it's too flat, horizontal, it looks a
+bit bad. If it has a bit of curve or diagonals, it gives it that … feeling. Being part of something that's
+dynamic". This replaces what round 28 says of the lattice legs and round 25 of the beam over the start.
+
+- **Fire mouths**: copper bowls in pairs on both edges of the track, six pairs in a run, 40 m apart. Six
+  runs, each leading up to a gate: the start and every other arch. The long stretches between stay without
+  fire, so it stays strong. A small flame always burns in each bowl; a low pipe along the edge feeds them.
+- **They blast in a run ahead of you**, one pair after another, each 1.3 seconds before you reach it. The
+  faster you go, the higher: a cough when you crawl, over 50 m at top speed, leaning the way you race. Rivals
+  set off smaller ones.
+- **A wall of fire**: above 138 m/s (you need the flame for that) your next arch bursts into fire. It runs up
+  both legs, meets at the top and fills the gate, then tears open where you come through.
+- **Fire as you move**: near top speed tongues of fire peel back off the front of the wings, and sparks fly
+  past you.
+- **It never hurts, slows or helps.** The rules of the race are the same.
+- **Heard**: a low thump with each pair, a boom with the wall.
+- **Nothing over the track is level.** The three pipe bridges are arches now: both pipes sweep up from one
+  side and down on the other, 80 m further along, on a crescent of lattice whose braces lean. Each end stands
+  in a round copper foot. The start has a copper crescent between its golden towers in place of the beam.
+- **Light for a phone**: the fires are four drawings, with fewer cards on a phone.
+- Code: `lib/art/space-rally-fire.ts` (where and when), `components/space/rally-fire.ts` (how it looks),
+  `lib/art/space-rally-works.ts` and `components/space/rally-land.ts` (the arches).
+
+## Round 51: room for more (built 2026-12-26)
+
+Asked 2026-12-26: "what's like the limits in terms of capacity of memory", with two towns full of people and a
+story still to come. Mars took about 800 MB, half of it a second copy of every shape. What must hold:
+
+- **Nothing looks different.**
+- **One copy of a shape.** Once the graphics card has a big shape of Mars or the jungle, the page lets its
+  own copy go. Such a shape can be drawn but no longer read or changed while you play. One that changes says
+  so (`DynamicDrawUsage`), and one kept from one visit to the next is marked with `keepCopy`.
+- **The jungle goes when you leave it** and is made again in its tunnel. Mars stays, as making it again would
+  hold you in the tunnel far longer.
+- **If the phone takes the graphics card away** (a call, another app) and gives it back, the place you are in
+  is made again.
+- Code: `components/space/spare.ts`, `arrival.ts`, `forget` in `scene.ts`.

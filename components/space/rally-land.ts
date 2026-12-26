@@ -572,6 +572,42 @@ export function lake(): THREE.Mesh {
 
 /* ── The camps ─────────────────────────────────────────────── */
 
+/** Where the start's crescent springs from its towers, and how high each of its ribs bows (m). */
+const START_ARCH = { from: 40, top: 44, under: 29 };
+
+/** The crescent over the start: two ribs under a third, thin at the towers and deep in the middle,
+ * every brace leaning up to the crown, a line of light along its underside. */
+function startArch(f: Forge, half: number, foot: number) {
+  const n = 18;
+  const rib = (rise: number, z: number) =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const u = (i / n) * 2 - 1;
+      return V(u * half, foot + START_ARCH.from + rise * (1 - Math.abs(u) ** 2.1), z);
+    });
+  const run = (line: THREE.Vector3[], r: number, paint: 'copper' | 'burnt' | 'neon') =>
+    f.pipe(
+      line.map((p): [number, number, number] => [p.x, p.y, p.z]),
+      r,
+      paint,
+      8,
+    );
+  const top = rib(START_ARCH.top, 0);
+  const low = [-4, 4].map((z) => rib(START_ARCH.under, z));
+  run(top, 1.5, 'copper');
+  for (const line of low) {
+    run(line, 1.1, 'burnt');
+    for (let i = 1; i < n; i++) {
+      f.bar(line[i], top[i], 0.55, 'burnt');
+      // The next one in, towards the crown.
+      const next = i < n / 2 ? i + 1 : i - 1;
+      if (i !== n / 2) f.bar(line[i], top[next], 0.5, 'iron');
+    }
+  }
+  for (let i = 1; i < n; i++) f.bar(low[0][i], low[1][i], 0.5, i % 2 ? 'burnt' : 'sand');
+  run(rib(START_ARCH.under - 1.6, 0), 0.4, 'neon');
+  for (let i = 2; i < n; i += 2) f.lamp(low[0][i].x, low[0][i].y - 2, 0, 24, 0.8, 7);
+}
+
 /** Copper dome camps by the way, and the start. Each is its own few drawings, lit by its own lamps
  * only: quick to work out, and those behind you cost nothing. */
 export function camps(time: { value: number }): THREE.Group {
@@ -597,7 +633,7 @@ export function camps(time: { value: number }): THREE.Group {
     });
     settle(f);
   });
-  // The start: two dome towers and a lattice of iron between them, high over the line.
+  // The start: two dome towers and a crescent of copper lattice between them, high over the line.
   const g = GATES[0];
   const f = new Forge();
   f.at(g.x, 0, g.z, g.yaw, () => {
@@ -610,14 +646,7 @@ export function camps(time: { value: number }): THREE.Group {
         f.gilded(() => domeTower(f, 19, 62)),
       );
     });
-    const ends = [-1, 1].map((side, i) => V(side * (START_HALF + 14), foot[i] + 44, 0));
-    f.truss(ends[0], ends[1], 4, 0.5, 'iron');
-    for (let i = -4; i <= 4; i++) {
-      const u = (i + 4.5) / 9;
-      const y = ends[0].y + (ends[1].y - ends[0].y) * u - 2.4;
-      f.box([9, 0.35, 0.35], [i * 20, y, 0], 'neon');
-      f.lamp(i * 20, y, 0, 24, 0.8, 7);
-    }
+    startArch(f, START_HALF + 14, (foot[0] + foot[1]) / 2);
   });
   settle(f);
   group.add(halos(spills, time));
