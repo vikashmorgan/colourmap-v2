@@ -77,6 +77,9 @@ export const WHEELS: [number, number, number, THREE.Vector3, number][] = [
 const [HIPS, CHEST, HEAD, ARM_R, ARM_L, LEG_R, LEG_L, TAIL, FINGERS_R, FINGERS_L] = [
   0, 1, 2, 3, 6, 9, 12, 15, 27, 29,
 ];
+/** The two halves of a coat tail. */
+const COAT = [0.372, 0.35] as const;
+const DOWN = new THREE.Vector3(0, -1, 0);
 /** Shoulder to elbow, elbow to wrist. */
 const ARMS: [number, number] = [0.258, 0.256];
 /** From the wrist to the middle of the closed hand. */
@@ -104,6 +107,21 @@ export interface DetectiveRig {
   stride(t: number, walk: number, at?: number): void;
   /** Lays the coat over a saddle, once the legs are astride. */
   drape(): void;
+  /**
+   * Hangs the coat on legs somebody else has placed (left, then right: how far each thigh and shin
+   * is forward, and the thigh out to its side), thrown as far as `swung` says (right, ahead), and
+   * closes the hands (left, right: 0 flat, 1 a fist). `low`: how high his hips are, in his own
+   * metres; the coat lies down on the floor round him when they come near it, behind
+   * him too if there is `room` (0..1) there.
+   */
+  hang(
+    t: number,
+    legs: { thigh: number; shin: number; out: number }[],
+    swung: { x: number; z: number }[],
+    fists: [number, number],
+    low?: number,
+    room?: number,
+  ): void;
   /** Closes his right hand round what he holds. */
   close(): void;
 }
@@ -295,6 +313,11 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
     });
   };
 
+  const glow = (t: number) => {
+    pulse.value = 0.85 + 0.18 * Math.sin(t * 1.35) + 0.07 * Math.sin(t * 3.1);
+    lamp.intensity = 0.05 * pulse.value;
+  };
+
   return {
     root,
     hips: bones[HIPS],
@@ -399,8 +422,52 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
         turn(bones[TAIL + i * 2 + 1], flap - tail.low, 0, out * 0.7);
       });
       works(t);
-      pulse.value = 0.85 + 0.18 * Math.sin(t * 1.35) + 0.07 * Math.sin(t * 3.1);
-      lamp.intensity = 0.05 * pulse.value;
+      glow(t);
+    },
+    hang(t, legs, swung, fists, low = 1, room = 1) {
+      // Kneeling or sitting, its upper half opens as little as it must and the rest lies down.
+      const left = low - 0.03;
+      const lying = Math.min(1.5, Math.acos(Math.min(1, Math.max(0, (left - COAT[0]) / COAT[1]))));
+      const open = Math.acos(
+        Math.min(0.985, Math.max(0.05, (left - COAT[1] * Math.cos(lying)) / COAT[0])),
+      );
+      const k = Math.min(1, Math.max(0, (COAT[0] + COAT[1] - left) / 0.12));
+      TAILS.forEach((around, i) => {
+        const leg = legs[i < 3 ? 1 : 0];
+        const { high, low: fold } = tailAt(around, leg.thigh, leg.shin, 0.03);
+        const { x, z } = swung[i];
+        const side = Math.sign(around);
+        // The leg pushes the coat out; it never swings in through the leg.
+        const out = side * leg.out * Math.abs(Math.sin(around)) * 1.05;
+        const wide = side * Math.max(side * (out + x), leg.out * 0.6);
+        const front = Math.cos(around) < 0;
+        const ahead = front ? Math.max(high + z, high * 0.9) : Math.min(high + z, high * 0.9);
+        turn(bones[TAIL + i * 2], -ahead, 0, wide);
+        turn(bones[TAIL + i * 2 + 1], -fold - z * 0.45, 0, x * 0.45 - out * 0.3);
+        if (k <= 0) return;
+        // Out to the sides, and behind him if there is room.
+        const flat = new THREE.Vector3(
+          Math.sin(around) + side * (front ? 0.5 : 0.5 * (1 - room)),
+          0,
+          front ? -Math.cos(around) * 0.3 : -Math.cos(around) * room - 0.1,
+        ).normalize();
+        const fall = (a: number) =>
+          new THREE.Quaternion().setFromUnitVectors(
+            DOWN,
+            flat.clone().multiplyScalar(Math.sin(a)).addScaledVector(DOWN, Math.cos(a)),
+          );
+        const [upper, lower] = [bones[TAIL + i * 2], bones[TAIL + i * 2 + 1]];
+        const [first, then] = [fall(open), fall(lying)];
+        const hips = bones[HIPS].quaternion.clone().invert();
+        // Knees that push it further out keep it there.
+        const pushed = upper.quaternion.angleTo(hips) > open ? 0.45 : 1;
+        upper.quaternion.slerp(hips.multiply(first), k * pushed);
+        lower.quaternion.slerp(first.invert().multiply(then), k);
+      });
+      curl(FINGERS_L, 1, fists[0]);
+      curl(FINGERS_R, -1, fists[1]);
+      works(t);
+      glow(t);
     },
     drape() {
       works(performance.now() / 1000);
