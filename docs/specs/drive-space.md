@@ -1861,3 +1861,30 @@ fight."
 - Cactuses that fight come later.
 - Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
   `components/space/mars-cacti.ts` (how they look).
+
+## The old mine: carts, and a tunnel you can enter (parts built 2026-12-26, not in the game yet)
+
+Asked 2026-12-26: "the mine needs to have like trolleys, those mine on rails, those little carts on rails for
+the mine. And the feeling that you can enter into the mines", "like you would have in Bolivia and the big mines
+over there. There's a real feeling around them", and "everything has to be good photography, good composition".
+
+- **Nothing of it shows in the game yet.** The parts stand ready and were judged on test pictures. Opening it
+  in the Deep Mine waits for a yes.
+- **The mouth** is a dry-stone arch at the foot of the Deep Mine's wall, on the haul road, small under a high
+  wall. One lamp hangs over it, broken rock lies on both sides, and rails run out to where the carts are tipped.
+- **From just inside** you look back along the rails and see the drill tower in the frame of the arch.
+- **The tunnel** is 96 m long, 3 m wide and cut by hand. It bends, so the end never shows from the mouth. Tired
+  timber holds the bad rock, some of the beams cracked; pipes, one cable, and mud with standing water. Two side
+  cuts end in the dark.
+- **The gallery** halfway is high and wide: old ladders and planks, and a siding where three carts stand.
+- **The carts** are riveted iron tubs, dented and rusty, each in its own way, on rails 0.7 m apart that are no
+  longer true. One works: pushed out full, tipped, pushed back empty.
+- **Lantern pushes it**, bent low, with a lamp on the brow. Upright, Lantern is taller than the lowest beams, so
+  whoever walks in must stoop.
+- **Light** comes only from a few weak bulbs, two of them dead, from the lamp on the brow, and from the day at the
+  mouth. All of it shows in the dust.
+- **With respect:** no shrines, figures or names from the real mines of Potosí.
+- **Its own place:** the inside is built apart from the pit, so it can load by itself and be let go of again. A
+  phone gets rougher rock and no shadows. Not yet measured on a real phone.
+- Code: `lib/art/old-mine.ts` (the plan, pure), `components/space/old-mine.ts` (the inside, and the yard before the
+  mouth), `old-mine-skin.ts` (rock, timber, iron, the dusty air), `old-mine-parts.ts`, `mine-cart.ts`, `mine-hand.ts`.

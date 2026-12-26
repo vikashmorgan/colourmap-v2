@@ -275,16 +275,19 @@ export function mineGround(): THREE.MeshStandardMaterial {
   });
 }
 
-/** Puts a metal into the pit's own light: out of the sun, and lit from under by the pool. */
-export function inPit<M extends THREE.Material>(m: M): M {
+/**
+ * Puts a metal into the pit's own light: out of the sun, and lit from under by the pool. `dust`: how
+ * much of the desert's sand lies on it.
+ */
+export function inPit<M extends THREE.Material>(m: M, dust = 1): M {
   return inAir(m, {
-    key: 'pit',
+    key: dust === 1 ? 'pit' : `pit-${num(dust)}`,
     ownSand: true,
     uniforms: pit,
     pars: PULSE_M + PIT_GLSL,
     emissive: `
       vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-      float lie = smoothstep(0.75, 0.97, wn.y) * (0.35 + 0.5 * airNoise(vAirP.xz * 0.11));
+      float lie = smoothstep(0.75, 0.97, wn.y) * (0.35 + 0.5 * airNoise(vAirP.xz * 0.11)) * ${num(dust)};
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.225, 0.105), lie * 0.8); settled = lie * 0.8;
       totalEmissiveRadiance += (diffuseColor.rgb + 0.04) * poolLight(vAirP, wn);`,
     light: `
