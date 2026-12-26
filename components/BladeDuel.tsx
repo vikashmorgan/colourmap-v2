@@ -601,9 +601,6 @@ export default function BladeDuel({
           >
             Light blade
           </h1>
-          <div style={{ display: 'grid', justifyItems: 'center', marginBottom: 16 }}>
-            <CharacterPick who={who} onChange={setWho} pill={pill} />
-          </div>
           {PLACES.map((p) => (
             <button
               key={p.id}
@@ -622,6 +619,9 @@ export default function BladeDuel({
               <span style={{ fontSize: 14, color: `${ink}0.72)` }}>{p.power}</span>
             </button>
           ))}
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
+            <CharacterPick who={who} onChange={setWho} pill={pill} />
+          </div>
         </section>
       )}
       {place && !ready && !failed && (
