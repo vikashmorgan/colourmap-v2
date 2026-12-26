@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
@@ -499,6 +500,25 @@ describe('Delta Clash', () => {
     const { scene, statuses } = make();
     scene.pick('edge');
     expect(statuses.at(-1)?.upgrades ?? []).toEqual([]);
+    scene.dispose();
+  });
+
+  it('gives one of the two little crabs bigger eyes, higher up', () => {
+    const { scene } = make(false, ['krabir']);
+    const tops = (
+      scene as unknown as {
+        bodies: { entry: { model: { kind: string } }; view: { group: THREE.Group } }[];
+      }
+    ).bodies
+      .filter((b) => b.entry.model.kind === 'crab')
+      .map(({ view }) => {
+        view.group.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(view.group);
+        return box.max.y - box.min.y;
+      })
+      .sort((x, y) => x - y);
+    expect(tops).toHaveLength(2);
+    expect(tops[1]).toBeGreaterThan(tops[0] * 1.08);
     scene.dispose();
   });
 

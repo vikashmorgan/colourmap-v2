@@ -87,7 +87,11 @@ export const LOCK_VIEW = {
 /** Then from beside them, lower and wider: two figures in profile under a big sky. */
 export const FLANK_VIEW = { side: Math.PI / 2, back: 8.6, in: 1.1, eye: 1.05, look: 2.75, fov: 50 };
 /** A space crab, as the blade fight has it. */
-function crabView(kind: CrabKind, env: THREE.Texture | null, look = 0): BeastView {
+function crabView(
+  kind: Exclude<CrabKind, 'golden'>,
+  env: THREE.Texture | null,
+  look = 0,
+): BeastView {
   const v = buildSpaceCrab(kind, env, look);
   return {
     group: v.group,
@@ -559,7 +563,10 @@ export class DuelScene {
   }
 
   private make(kind: FoeKind, n: number): BeastView {
-    return this.place.beasts?.build(kind, this.env, n) ?? crabView(kind as CrabKind, this.env, n);
+    return (
+      this.place.beasts?.build(kind, this.env, n) ??
+      crabView(kind as 'scuttler' | 'brute', this.env, n)
+    );
   }
 
   /** Where a fighter is hit. */
