@@ -72,6 +72,11 @@ platform, the way out to space (a look for now). It starts
 dark; **Light it up** at the switch and red neon rings, the sphere's red glow and the windows all
 come up at once.
 
+In front of the ring stand **the pirates** (asked 2026-12-26: "yeah, all of them"; `drive-pirates.md`):
+Captain Hask, Dray, Tamber and three robot lizards. In the dark you see them only by a low warm lamp
+and their own lights; it comes up with the switch. They breathe, turn their heads to you when you are
+within 14 m, let nobody closer than 1.9 m, and **Talk to …** within reach says their one line.
+
 From the ball room, "Draw your light blade" opens the light blade fight (`drive-blade.md`).
 
 ### The Rebels
