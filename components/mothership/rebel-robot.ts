@@ -623,7 +623,7 @@ const BUCKET: Wear = { base: '#3b2416', worn: '#93643c', deep: '#170d07' };
  * Loose trousers gathered into bucket boots, with a padded knee ("pirate pants and pirate boots kind
  * of vibes … I like how the pants have knee patches, but you can make that better").
  */
-function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
+export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
   const folds = (k: number) => (a: number, y: number) =>
     0.008 * noise(Math.sin(a) * 1.6 + side * 9, y * 9, Math.cos(a) * 1.6) +
     k * crease(Math.sin(a) * 1.3 + side * 3, y * 11, Math.cos(a) * 1.3);
