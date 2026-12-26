@@ -9,18 +9,21 @@ afterEach(() => {
 });
 
 describe('choosing who you play as', () => {
-  it('swaps to Shades and back, for this visit only', () => {
+  it('goes round the characters and back, for this visit only', () => {
     const onChange = vi.fn();
-    const { rerender } = render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
+    const { rerender } = render(<CharacterPick who="detective" onChange={onChange} pill={{}} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
+    expect(onChange).toHaveBeenLastCalledWith('lantern');
+    rerender(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(onChange).toHaveBeenLastCalledWith('shades');
     expect(loadMainCharacter()).toBe('shades');
     expect(localStorage).toHaveLength(0);
     rerender(<CharacterPick who="shades" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Lantern' }));
-    expect(onChange).toHaveBeenLastCalledWith('lantern');
-    expect(loadMainCharacter()).toBe('lantern');
+    fireEvent.click(screen.getByRole('button', { name: 'Play as the detective' }));
+    expect(onChange).toHaveBeenLastCalledWith('detective');
+    expect(loadMainCharacter()).toBe('detective');
   });
 
   it('still changes you when the device keeps nothing', () => {
@@ -34,6 +37,6 @@ describe('choosing who you play as', () => {
     render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(onChange).toHaveBeenCalledWith('shades');
-    expect(loadMainCharacter()).toBe('lantern');
+    expect(loadMainCharacter()).toBe('detective');
   });
 });

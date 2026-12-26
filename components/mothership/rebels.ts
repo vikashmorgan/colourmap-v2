@@ -36,6 +36,7 @@ import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { detective } from './detective';
 
 export type RebelKind =
   | 'nomad'
@@ -44,14 +45,17 @@ export type RebelKind =
   | 'lanternRim'
   | 'lanternBall'
   | 'robotGlass'
-  | 'shades';
+  | 'shades'
+  | 'detective';
 
 /** Each main character among the Rebels. */
 export const YOU: Record<MainCharacter, RebelKind> = {
+  detective: 'detective',
   lantern: 'lanternBall',
   shades: 'shades',
 };
 
+/** Everyone made here in code. The detective is not: his figure comes in a file (detective.ts). */
 export const REBEL_KINDS: RebelKind[] = [
   'nomad',
   'hunter',
@@ -70,6 +74,7 @@ export const REBEL_NAMES: Record<RebelKind, string> = {
   lanternBall: 'Lantern (you)',
   robotGlass: 'Robot (glass helmet)',
   shades: 'Shades (extra)',
+  detective: 'The robot detective (you)',
 };
 
 export interface RebelView {
@@ -146,15 +151,25 @@ type Mats = ReturnType<typeof mats>;
 
 interface Rig {
   root: THREE.Group;
-  hips: THREE.Group;
-  chest: THREE.Group;
-  head: THREE.Group;
-  legL: THREE.Group;
-  legR: THREE.Group;
-  armL: THREE.Group;
-  armR: THREE.Group;
+  hips: THREE.Object3D;
+  chest: THREE.Object3D;
+  head: THREE.Object3D;
+  legL: THREE.Object3D;
+  legR: THREE.Object3D;
+  armL: THREE.Object3D;
+  armR: THREE.Object3D;
   /** Lantern bends at the knees and the elbows, and holds things in the middle of his right fist. */
-  joints?: { legs: [HungLimb, HungLimb]; arms: [HungLimb, HungLimb]; fist: THREE.Object3D };
+  joints?: {
+    legs: [HungLimb, HungLimb];
+    arms: [HungLimb, HungLimb];
+    fist: THREE.Object3D;
+    /** The bones' own lengths, where they are not Lantern's. */
+    size?: { leg: [number, number]; arm: [number, number]; fist: number };
+  };
+  /** The detective walks his own way, lays his coat over a saddle and closes his hand. */
+  stride?(t: number, walk: number): void;
+  drape?(): void;
+  close?(): void;
   /** Moves what hangs loose on him, once he is posed. */
   sway?: (t: number, walk: number) => void;
 }
@@ -511,7 +526,7 @@ function jointed(r: number, mat: THREE.Material, end: THREE.Object3D, joint: THR
  * they stand in for: `bare` is plain cloth with no metal at the joints.
  */
 function astride(r: Rig, m: Mats, k: number, bare: boolean) {
-  const worn = (limb: THREE.Group, i: number) => (limb.children[i] as THREE.Mesh).material;
+  const worn = (limb: THREE.Object3D, i: number) => (limb.children[i] as THREE.Mesh).material;
   const [cloth, foot] = [worn(r.legL, 0), worn(r.legL, 1)] as THREE.Material[];
   const [sleeve, hand] = [worn(r.armL, 0), worn(r.armL, 1)] as THREE.Material[];
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(k);
@@ -551,18 +566,20 @@ const FRONT = new THREE.Vector3(0, 0, 1);
 
 /** Lantern astride: his own knees out over the flanks, his left fist on the grip. */
 function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
+  const { leg: LEGS, arm: ARMS, fist: grasp } = j.size ?? { leg: LEG, arm: ARM, fist: FIST };
+  const shorter = (LEGS[0] + LEGS[1]) / (LEG[0] + LEG[1]);
   j.legs.forEach((leg, i) => {
     const s = i === 0 ? 1 : -1;
-    const foot = new THREE.Vector3(s * 0.6, -0.42, 0.12);
+    const foot = new THREE.Vector3(s * 0.6, -0.42, 0.12).multiplyScalar(shorter);
     const front = new THREE.Vector3(s * 0.5, 0.2, 1);
-    reach(leg, LEG, foot, new THREE.Vector3(s * 0.5, 0.6, 1), front);
+    reach(leg, LEGS, foot, new THREE.Vector3(s * 0.5, 0.6, 1), front);
     leg.tip.rotation.set(0.12, 0, 0);
   });
   const shoulder = j.arms[0].group.position;
   // The fist goes on along the forearm, so the wrist settles behind it in a few steps.
   const back = shoulder.clone().sub(grip).normalize();
   for (let i = 0; i < 4; i++) {
-    reach(j.arms[0], ARM, grip.clone().addScaledVector(back, FIST), OUT, FRONT);
+    reach(j.arms[0], ARMS, grip.clone().addScaledVector(back, grasp), OUT, FRONT);
     const { group, low } = j.arms[0];
     back.set(0, 1, 0).applyQuaternion(low.quaternion).applyQuaternion(group.quaternion);
   }
@@ -579,6 +596,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
   else if (kind === 'robotGlass') r = robotGlass(m);
   else if (kind === 'shades') r = shades(m, env);
   else if (kind === 'lanternBall') r = you(env);
+  else if (kind === 'detective') r = detective(env, LANTERN);
   else r = lantern(m, kind);
   const group = new THREE.Group();
   group.add(r.root);
@@ -591,6 +609,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
     group,
     kind,
     update(t, walk) {
+      if (r.stride) return r.stride(t, walk);
       const s = Math.sin(t * 6.5);
       const w = Math.max(0, Math.min(1, walk));
       r.legL.rotation.x = s * 0.6 * w;
@@ -639,6 +658,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
       gun.rotation.x = Math.PI / 2;
       gun.position.y = j ? 0 : -0.8 * size;
       (j?.fist ?? r.armR).add(gun);
+      r.close?.();
     },
     ride(pose) {
       if (!pose) {
@@ -672,6 +692,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
       const grip = r.chest.worldToLocal(group.localToWorld(pose.grip.clone()));
       rider?.reach(grip);
       if (j) sit(j, grip, pose.up);
+      r.drape?.();
     },
     dispose() {
       group.traverse((o) => {
