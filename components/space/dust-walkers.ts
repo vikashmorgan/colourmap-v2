@@ -72,9 +72,18 @@ const body: Field = (x, y, z) => {
   return blend(d, egg(x, y - 0.25 * (x - 1.6), s - out, [1.62, 9.15, 0], [0.64, 0.95, 0.17]), 0.12);
 };
 
+/** How open the skin is to the sky at a point (1 bare, 0 shut in): dark behind an ear, between the
+ * legs and under the jaw. */
+export function openness(p: V3, n: V3): number {
+  let shut = 0;
+  for (const h of [0.14, 0.34, 0.7])
+    shut += Math.max(0, 1 - body(p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h) / h) / 3;
+  return Math.max(0, 1 - 1.35 * shut);
+}
+
 /**
  * What each point needs to walk. aLeg: its leg's x and z, when that leg lands, how far up the leg
- * it is (0 foot, 1 hip). aBone: 1 on a leg; how loosely it hangs (trunk, ears, tail); and what it
+ * it is (0 foot, 1 hip); off the legs its last number is how open to the sky it is. aBone: 1 on a leg; how loosely it hangs (trunk, ears, tail); and what it
  * carries: 0 skin, 1 ivory, 2 copper, 3 lamplight.
  */
 function dress(
@@ -140,6 +149,12 @@ export function walkerBody(): THREE.BufferGeometry {
         ? -(Math.abs(z) - 0.8)
         : 0;
   const parts = [dress(skin, NO_LEG, (x, y, z) => [0, loose(x, y, z), 0])];
+  const [at, out, open] = [skin.attributes.position, skin.attributes.normal, skin.attributes.aLeg];
+  for (let i = 0; i < at.count; i++)
+    open.setW(
+      i,
+      openness([at.getX(i), at.getY(i), at.getZ(i)], [out.getX(i), out.getY(i), out.getZ(i)]),
+    );
   for (const s of [-1, 1])
     parts.push(
       tube(
@@ -177,9 +192,9 @@ export function walkerBody(): THREE.BufferGeometry {
   );
   for (const g of parts) g.translate(0, LIFT, 0);
   parts.push(...legs());
-  const out = mergeGeometries(parts) as THREE.BufferGeometry;
+  const whole = mergeGeometries(parts) as THREE.BufferGeometry;
   for (const g of parts) g.dispose();
-  return out;
+  return whole;
 }
 
 /* ── The walk, on the graphics chip ────────────────────────── */
@@ -191,7 +206,7 @@ const v3 = (v: readonly number[]) => `vec3(${v.map(f).join(', ')})`;
 const WALK = `
   attribute vec4 aLeg; attribute vec3 aBone; attribute vec4 aSee; attribute vec2 aSelf;
   uniform float uAirT; uniform float uNarrow;
-  varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec3 vSee; varying float vKind;
+  varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec3 vSee; varying float vKind; varying vec2 vForm;
   vec3 walked(out vec3 n){
     // aSee: there, clear, steps, carries a lamp. aSelf: metres per unit, its own number.
     float turn = 6.2832 * aSee.z;
@@ -204,6 +219,8 @@ const WALK = `
       float ahead = u < ${f(GAIT.down)} ? 1.0 - 2.0 * u / ${f(GAIT.down)} : 2.0 * v * v * (3.0 - 2.0 * v) - 1.0;
       float swing = sin(3.14159 * v);
       float s = aLeg.w;
+      // A leg is drawn one high and stretched, so its slopes are far gentler than they were made.
+      n.y *= 0.1;
       vec3 foot = vec3(aLeg.x + ${f(GAIT.reach)} * ahead, ${f(GAIT.lift)} * swing, aLeg.y);
       vec3 hip = vec3(aLeg.x, ${f(WALKER.hip)}, aLeg.y) + sway;
       vec3 p = mix(foot, hip, s);
@@ -229,12 +246,16 @@ const BODY_VERTEX = `${WALK}
     vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
     vP = p; vW = w.xyz; vKind = aBone.z;
     vN = mat3(instanceMatrix) * n;
-    float away = distance((modelMatrix * instanceMatrix * vec4(0.0, 7.0, 0.0, 1.0)).xyz, cameraPosition);
+    vec3 middle = (modelMatrix * instanceMatrix * vec4(0.0, 7.0, 0.0, 1.0)).xyz;
+    float away = distance(middle, cameraPosition);
+    // How open it is to the sky (a leg is dark up under the belly), and how far round the far side.
+    vForm = vec2(aBone.x > 0.5 ? 1.0 - 0.55 * smoothstep(0.72, 1.0, aLeg.w) : aLeg.w,
+      dot(w.xz - middle.xz, normalize(middle.xz - cameraPosition.xz)) / aSelf.x);
     vSee = vec3(aSee.x * smoothstep(${f(WALKER_NEAR[0])}, ${f(WALKER_NEAR[1])}, away), aSee.y, aSelf.y);
     gl_Position = vSee.x > 0.004 ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 
-const BODY_FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec3 vSee; varying float vKind;
+const BODY_FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec3 vSee; varying float vKind; varying vec2 vForm;
   ${AIR_GLSL}
   void main(){
     vec3 d = normalize(vW - cameraPosition);
@@ -246,52 +267,77 @@ const BODY_FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vP; varyin
     float drift = airNoise(vec2(dot(vW.xz, vec2(0.0031)) - uAirT * 0.05, vP.y * 0.32 + vSee.z));
     float foot = smoothstep(-0.4, 3.6, vP.y + 1.6 * (drift - 0.5));
 
-    // A shadow: the sky behind it, gone dark.
-    vec3 shade = back * vec3(0.40, 0.33, 0.33);
-
-    // In the clear: worn hide in deep folds, gold where the low sun lies on it.
+    // Worn hide in deep folds.
     vec2 q = vec2(vP.x + vP.z * 0.7, vP.y);
     q.y += 0.35 * airNoise(q * 1.7 + vSee.z);
     float crease = abs(2.0 * airNoise(q * vec2(5.0, 13.0)) - 1.0);
-    float fold = airNoise(q * vec2(1.3, 1.7) + vSee.z) * 0.55 + 0.45 * smoothstep(0.0, 0.45, crease);
+    float fold = airNoise(q * vec2(1.3, 1.7) + vSee.z) * 0.68 + 0.32 * smoothstep(0.0, 0.45, crease);
     vec3 hide = mix(vec3(0.25, 0.145, 0.10), vec3(0.50, 0.33, 0.22), fold);
+
+    // A shadow, but a round one: the sky behind it gone dark, darkest under the belly and behind
+    // the ears, a little sky on its back, the low sun on one flank, its far side paler with dust.
+    float open = vForm.x;
+    float flank = smoothstep(-0.30, 0.95, dot(n, ${v3(MARS_LIGHT)}));
+    float up = 0.5 + 0.5 * n.y;
+    vec3 shade = back * vec3(0.40, 0.33, 0.33) * (0.30 + 1.70 * up * up) * mix(0.35, 1.0, open) * (0.62 + 0.62 * fold);
+    // The sand throws a little of its warmth back up at the belly and the insides of the legs.
+    shade += vec3(0.12, 0.055, 0.026) * (1.0 - up) * open;
+    shade += vec3(0.46, 0.245, 0.115) * flank * mix(0.35, 1.0, open) * (0.55 + 0.7 * fold);
+
+    // In the clear: gold where the low sun lies on it.
     if (vKind > 0.5) hide = vec3(0.86, 0.72, 0.52);
     if (vKind > 1.5) hide = vec3(0.66, 0.34, 0.17);
     float sun = max(dot(n, ${v3(MARS_LIGHT)}), 0.0);
-    vec3 lit = hide * (vec3(0.42, 0.29, 0.25) * (0.75 + 0.35 * n.y) + vec3(1.75, 1.18, 0.70) * sun);
+    vec3 lit = hide * (vec3(0.42, 0.29, 0.25) * (0.35 + 1.15 * up * up) * mix(0.35, 1.0, open)
+      + vec3(1.75, 1.18, 0.70) * sun * mix(0.5, 1.0, open));
     float edge = pow(1.0 - abs(dot(n, d)), 3.0);
-    lit += vec3(1.0, 0.58, 0.24) * edge * (0.12 + 0.7 * behind) * smoothstep(-0.4, 0.4, dot(n, uSun));
+    vec3 rim = vec3(1.0, 0.58, 0.24) * edge * (0.12 + 0.7 * behind) * smoothstep(-0.4, 0.4, dot(n, uSun));
+    lit += rim;
+    // Against the sun the light creeps round their edges, wide enough to turn the form.
+    float creep = pow(1.0 - abs(dot(n, d)), 1.6) * smoothstep(-0.15, 0.75, dot(n, uSun));
+    vec3 round = vec3(0.85, 0.47, 0.21) * creep * (0.30 + 0.70 * behind) * mix(0.3, 1.0, open);
+    shade += round;
+    lit += 0.7 * round;
+    shade = mix(shade, back, clamp(0.10 + 0.22 * vForm.y, 0.0, 0.34));
     lit = mix(lit, back, 0.62 * marsHaze(vW));
 
     float clear = vSee.y * (1.0 - stormHere());
     vec3 c = mix(shade, lit, clear);
-    float a = mix((0.50 + 0.32 * drift) * mix(0.12, 1.0, foot), mix(0.35, 1.0, foot), clear);
+    float a = mix((0.62 + 0.30 * drift) * mix(0.12, 1.0, foot), mix(0.35, 1.0, foot), clear);
     a *= vSee.x * (1.0 - 0.75 * stormHere());
     // The lamp burns through any dust.
     if (vKind > 2.5) { c = vec3(1.0, 0.74, 0.38); a = max(a, vSee.x * 0.95); }
     gl_FragColor = vec4(c, a);
   }`;
 
-/** Laid out flat on the sand, away from the sun. */
+/** How long their shadows lie for each metre of height. The sun's own angle would throw the bodies a
+ * mile off, out of the picture, and leave only stripes from the legs. */
+export const SHADE_LONG = 1.3;
+
+/** Laid out flat on the sand, away from the sun: legs, belly, trunk and all. */
 const SHADE_VERTEX = `${WALK}
   void main(){
     vec3 n; vec3 p = walked(n);
     vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
     vec3 L = ${v3(MARS_LIGHT)};
     float high = max(w.y - (${f(MARS_GROUND)}), 0.0);
-    w.xz -= L.xz / L.y * high;
+    w.xz -= normalize(L.xz) * ${f(SHADE_LONG)} * high;
+    vec3 slant = normalize(vec3(normalize(L.xz) * ${f(SHADE_LONG)}, 1.0).xzy);
     w.y = ${f(MARS_GROUND + 1.5)};
-    vW = w.xyz; vP = p; vN = n; vKind = high;
+    vW = w.xyz; vP = p; vKind = high;
+    // Where the light only grazes them their shadow has a soft edge, softer the higher it falls from.
+    vForm = vec2(abs(dot(normalize(mat3(instanceMatrix) * n), slant)), 0.0);
     vec3 middle = (modelMatrix * instanceMatrix * vec4(0.0, 7.0, 0.0, 1.0)).xyz;
     vSee = vec3(aSee.x * smoothstep(${f(WALKER_NEAR[0])}, ${f(WALKER_NEAR[1])}, distance(middle, cameraPosition)), aSee.y, aSelf.y);
     gl_Position = vSee.x > 0.004 ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 
-const SHADE_FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec3 vSee; varying float vKind;
+const SHADE_FRAGMENT = `varying vec3 vW; varying vec3 vSee; varying float vKind; varying vec2 vForm;
   ${AIR_GLSL}
   void main(){
     // The darker of this and the sand is kept, so folds over itself never show; fading it lightens it.
-    float a = vSee.x * mix(0.55, 1.0, vSee.y) * (1.0 - 0.9 * stormHere()) * smoothstep(900.0, 300.0, vKind);
+    float a = vSee.x * mix(0.75, 1.0, vSee.y) * (1.0 - 0.9 * stormHere()) * mix(1.0, 0.8, smoothstep(100.0, 520.0, vKind));
+    a *= smoothstep(0.0, 0.08 + 0.0007 * vKind, vForm.x);
     vec3 dark = marsAir(vec3(0.20, 0.085, 0.045), vW);
     // It fades out through the sand's own hue, or the thin parts would turn green.
     gl_FragColor = vec4(mix(vec3(1.05, 0.60, 0.34), dark, a), 1.0);

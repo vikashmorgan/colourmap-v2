@@ -1736,7 +1736,11 @@ then "there's 3 elephants, one behind the other. So they create this atmosphere"
   They come out of the dust, cross in about three minutes, go back into it, and later return the other way.
 - **Always far off.** Come nearer than 1300 m and they begin to go; at 650 m there is nothing there. So
   they are never in the way of a ship, a shot or a race. A storm hides them.
-- **Long shadows on the sand**, away from the low sun.
+- **Long shadows on the sand**, away from the low sun: the whole animal, body, trunk and all, lies
+  there, softer at the edges the higher it falls from (changed 2026-12-26).
+- **Round, not flat** (2026-12-26, "Shadows look too flat for these elephants"): as shadows in the dust
+  too they have a lit back, a dark belly, dark hollows behind the ears and between the legs, a warm
+  edge on the sun's side, and far legs paler than near ones.
 - The same walkers cross the desert of the lizard ride (`drive-lizard.md`).
 - Code: `lib/art/dust-walkers.ts` (where, which foot, how clear), `components/space/dust-walkers.ts`.
 
