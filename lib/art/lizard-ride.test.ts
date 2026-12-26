@@ -645,6 +645,34 @@ describe('the Lizard Rider game', () => {
     expect(crabsLeft(r)).toBe(0);
   });
 
+  it('a rock beside a mound does not shake you up and down', () => {
+    const { r, nest } = atNest();
+    nest.brood = [];
+    const [x, z] = nest.pos;
+    // A steep rock right beside it, whose top is ground too.
+    const by: Land = {
+      floor: (px, pz) => Math.max(0, 7 - Math.hypot(px - x - 9, pz - z)),
+      hold: (p, wide) => {
+        const [dx, dz] = [p[0] - x - 9, p[1] - z];
+        const d = Math.hypot(dx, dz) || 1;
+        return d < 5 + wide ? [x + 9 + (dx / d) * (5 + wide), z + (dz / d) * (5 + wide)] : p;
+      },
+    };
+    // It comes down on the rock's side, over the mound's edge.
+    r.lizard.pos = [x + 5, z - 0.5];
+    r.lizard.y = by.floor(...r.lizard.pos);
+    r.lizard.air = false;
+    r.lizard.yaw = 0;
+    const high: number[] = [];
+    for (let i = 0; i < 180; i++) {
+      stepRide(r, by, { x: 0, y: 1, fire: false }, 1 / 60);
+      if (!r.lizard.air) high.push(r.lizard.y);
+    }
+    const ups = high.filter((y, i) => i > 0 && y > high[i - 1] + 0.05).length;
+    expect(ups).toBe(0);
+    expect(r.lizard.y).toBeLessThan(0.1);
+  });
+
   it('you go round a mound, and one left behind comes up again ahead', () => {
     const { r, nest } = atNest();
     nest.brood = [];

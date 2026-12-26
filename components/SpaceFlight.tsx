@@ -54,6 +54,7 @@ import { CREW } from '@/lib/art/space-mission';
 import { type ShipLook, shipLook } from '@/lib/art/space-paint';
 import type { RallyStatus } from '@/lib/art/space-rally';
 import { WEATHERS } from '@/lib/art/weather';
+import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
 
 export const DRIVE_HREF = '/geometry-field/drive';
@@ -954,7 +955,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             </button>
             <button
               type="button"
-              onClick={() => sceneRef.current?.nextView()}
+              {...tap(() => sceneRef.current?.nextView())}
               aria-label={`View: ${status.view}`}
               style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
             >
@@ -964,7 +965,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
               <button
                 type="button"
                 aria-pressed={status.lockOn}
-                onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
+                {...tap(() => sceneRef.current?.setLockOn(!status.lockOn))}
                 style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
               >
                 {status.lockOn ? 'Lock on' : 'Lock off'}
@@ -1138,7 +1139,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                 <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
                   <button
                     type="button"
-                    onClick={roll}
+                    {...tap(roll)}
                     style={{
                       ...pill,
                       width: 68,
@@ -1267,7 +1268,7 @@ function WaveButton({
       type="button"
       data-testid="wave"
       disabled={!go}
-      onClick={onPress}
+      {...tap(() => go && onPress())}
       style={{
         width: 112,
         height: 52,

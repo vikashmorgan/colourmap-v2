@@ -5,6 +5,7 @@
  * their numbers are the mothership's (space-crabs.ts); here they dig themselves out of the sand.
  */
 
+import { settle, withCones } from './foothold';
 import { PLAN, REST, spineAt, strideAt } from './lizard';
 import { boostSnail, SNAIL, snailSeat, stepSnail, takeSnailEvents } from './snail';
 import {
@@ -137,8 +138,9 @@ export const likeCrab = (k: FoeKind): CrabKind =>
 
 /** A mason gathers itself, then flies at you: seconds, how high, and from how far. */
 export const SPRING = { wind: 0.3, fly: 0.6, high: 3.2, near: 6.5, far: 14 };
-/** How deep a mound starts, how fast it breaks out, and seconds between two termites. */
-const NEST = { deep: 9, rise: 7, hatch: 1.3 };
+/** How deep a mound starts, how fast it breaks out, seconds between two termites, and how high
+ * it stands. */
+const NEST = { deep: 9, rise: 7, hatch: 1.3, high: 9 };
 
 /** In the game a bite costs the lizard life, and a wave beaten gives some back. */
 export const LIFE = 100;
@@ -643,7 +645,7 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
     go *= (1 - 0.3 * clamp(grade, 0, 1)) / Math.hypot(1, grade);
   }
   const to: Vec2 = [l.pos[0] + Math.sin(l.yaw) * go * dt, l.pos[1] + Math.cos(l.yaw) * go * dt];
-  const at = land.hold(to, 2, l.y);
+  const at = settle(land, l.pos, to, 2, dt, l.air ? l.y : 'climbs');
   const lost = Math.hypot(at[0] - to[0], at[1] - to[1]);
   // Something is in the way: it loses what speed the bump took.
   if (lost > 1e-6 && dt > 0) l.speed *= Math.max(0, 1 - (lost / dt / RUN) * 0.5);
@@ -1183,47 +1185,38 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
 
 /* ── One step ──────────────────────────────────────────────── */
 
-/** You and the lizard go round a mound, not through it. */
-function roundNests(r: Ride) {
-  const out = (p: Vec2, wide: number): Vec2 => {
-    let at = p;
-    for (const c of r.crabs) {
-      if (c.kind !== 'nest' || c.state === 'pop') continue;
-      const [dx, dz] = [at[0] - c.pos[0], at[1] - c.pos[1]];
-      const d = Math.hypot(dx, dz) || 1;
-      const k = (FOES.nest.r + wide) / d;
-      if (k > 1) at = [c.pos[0] + dx * k, c.pos[1] + dz * k];
-    }
-    return at;
-  };
-  r.lizard.pos = out(r.lizard.pos, 2);
-  const s = mountOf(r)?.snail;
-  if (s) s.pos = out(s.pos, SNAIL.r);
-  else if (!r.riding && !r.jump) r.you.pos = out(r.you.pos, 0.6);
-}
+/** The land with the mounds on it: you go round one, over it, or slide down its side. */
+const withNests = (r: Ride, land: Land): Land =>
+  withCones(
+    land,
+    r.crabs.flatMap((c) =>
+      c.kind === 'nest' && c.state !== 'pop'
+        ? [{ pos: c.pos, r: FOES.nest.r, y: c.y, high: NEST.high }]
+        : [],
+    ),
+  );
 
 /** One step of the ride. Leaps and getting on or off are their own calls, between steps. */
 export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   // With no life left the lizard only lies there.
   const pad = r.over ? STILL : given;
-  if (r.riding) run(r, land, pad.x, pad.y, dt);
+  const ground = withNests(r, land);
+  if (r.riding) run(r, ground, pad.x, pad.y, dt);
   else if (r.jump || r.on !== null) {
     if (r.jump) flyOver(r, dt);
-    else rideSnail(r, land, pad, dt);
-    if (!r.riding) follow(r, land, dt);
+    else rideSnail(r, ground, pad, dt);
+    if (!r.riding) follow(r, ground, dt);
   } else {
     const you = r.you;
     you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
     you.speed = toward(you.speed, pad.y * (pad.y < 0 ? WALK * 0.5 : WALK), 30 * dt);
-    you.pos = land.hold(
-      [
-        you.pos[0] + Math.sin(you.yaw) * you.speed * dt,
-        you.pos[1] + Math.cos(you.yaw) * you.speed * dt,
-      ],
-      0.6,
-    );
+    const to: Vec2 = [
+      you.pos[0] + Math.sin(you.yaw) * you.speed * dt,
+      you.pos[1] + Math.cos(you.yaw) * you.speed * dt,
+    ];
+    you.pos = settle(ground, you.pos, to, 0.6, dt, 'walks');
     you.y = land.floor(...you.pos);
-    follow(r, land, dt);
+    follow(r, ground, dt);
   }
   for (const id of stepHerd(r.wild, youAt(r), r.on, land, r.rand, dt))
     r.events.push({ type: 'wild', id });
@@ -1231,7 +1224,6 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
     for (const { type: what } of takeSnailEvents(snail))
       r.events.push({ type: 'snail', what, pos: [snail.pos[0], snail.y, snail.pos[1]] });
   r.settle = Math.max(0, r.settle - dt);
-  roundNests(r);
   if (r.over) r.queue = [];
   else if (r.wait >= 0) {
     r.wait -= dt;

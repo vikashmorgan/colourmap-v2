@@ -1,5 +1,5 @@
 /**
- * The city's solids by the square of ground they stand on (docs/specs/drive-space.md, "Round 43: no
+ * The city's solids by the square of ground they stand on (docs/specs/drive-space.md, "Round 46: no
  * more freezes"). Mars has thousands, and every ship asked about every one of them many times a
  * frame, so each new building slowed the whole game down. Now a ship only asks about the few on its
  * own square, however many there are elsewhere.

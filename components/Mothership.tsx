@@ -23,6 +23,7 @@ import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
+import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
 
 /** Where the triangle gate leads. */
@@ -409,7 +410,7 @@ export default function Mothership() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, pointerEvents: 'auto' }}>
-            <button type="button" aria-label="Previous ship" onClick={() => step(-1)} style={pill}>
+            <button type="button" aria-label="Previous ship" {...tap(() => step(-1))} style={pill}>
               ←
             </button>
             <span
@@ -418,7 +419,7 @@ export default function Mothership() {
             >
               {shipName(kind)}
             </span>
-            <button type="button" aria-label="Next ship" onClick={() => step(1)} style={pill}>
+            <button type="button" aria-label="Next ship" {...tap(() => step(1))} style={pill}>
               →
             </button>
           </div>
@@ -518,7 +519,7 @@ export default function Mothership() {
           <button
             type="button"
             data-testid="action"
-            onClick={() => sceneRef.current?.act()}
+            {...tap(() => sceneRef.current?.act())}
             style={{
               ...pill,
               border: '1px solid rgba(255,140,60,0.8)',
@@ -538,7 +539,7 @@ export default function Mothership() {
               type="button"
               data-testid="gun"
               aria-label={`Change gun, now ${GUNS[status.gun].name}`}
-              onClick={() => sceneRef.current?.swapGun()}
+              {...tap(() => sceneRef.current?.swapGun())}
               style={{ ...pill, pointerEvents: 'auto' }}
             >
               {GUNS[status.gun].name}

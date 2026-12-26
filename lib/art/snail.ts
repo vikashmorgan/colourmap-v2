@@ -6,6 +6,7 @@
  * The same step moves a wild one and a ridden one: only the pad's owner differs.
  */
 
+import { settle } from './foothold';
 import type { V3 } from './lizard';
 import type { Land, RidePad, Vec2 } from './lizard-ride';
 
@@ -234,7 +235,7 @@ function travel(s: Snail, land: Land, dt: number) {
     go *= (1 - 0.3 * clamp(grade, 0, 1) * s.tuck) / Math.hypot(1, grade);
   }
   const to: Vec2 = [s.pos[0] + Math.sin(s.yaw) * go * dt, s.pos[1] + Math.cos(s.yaw) * go * dt];
-  const at = land.hold(to, SNAIL.r, s.y);
+  const at = settle(land, s.pos, to, SNAIL.r, dt, s.air ? s.y : 'climbs');
   const lost = Math.hypot(at[0] - to[0], at[1] - to[1]);
   if (lost > 1e-6) s.speed *= Math.max(0, 1 - (lost / dt / SNAIL.roll) * 0.6);
   s.pos = at;

@@ -1786,6 +1786,9 @@ Asked 2026-12-25: "Clean all bugs". What must hold from now on:
 - **A held button lets go** when the finger lifts anywhere, when the window is left, and when the button
   goes away under the finger. Crossing the line on the flame used to leave it burning in the next race.
   Held keys let go too when the window is left. Code: `lib/hooks/use-hold.ts`, also for the hangar's Fire.
+- **Buttons answer while the other thumb steers** (2026-12-26): Roll, Shockwave, the weapon rings, View
+  and Lock in flight, and every button on the mothership. A phone makes a click only of a finger that is
+  alone on the glass, so they act as the finger comes down. Code: `lib/hooks/tap.ts`.
 - **The stick answers again** after the design space was opened with a thumb on it.
 - **A whole hull is a full bar** for every ship, also the light Dart.
 - **Straight to the race**: no radio line on how to find a race you are already in.
