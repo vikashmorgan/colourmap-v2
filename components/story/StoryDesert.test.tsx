@@ -167,7 +167,7 @@ describe('the music', () => {
     on(
       { type: 'film', film: 'wake' },
       { type: 'film', film: 'vista' },
-      { type: 'film', film: 'gap' },
+      { type: 'film', film: 'camp' },
     );
     expect(score.play.mock.calls.flat()).toEqual(['waking', 'wide', 'lights']);
   });

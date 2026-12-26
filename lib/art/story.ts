@@ -6,7 +6,17 @@
 import type { Vec2 } from './lizard-ride';
 
 /** The steps, in order. A save holds the furthest one reached. */
-export const STEPS = ['fight', 'crash', 'walk', 'sand', 'ambush', 'chief', 'gap', 'end'] as const;
+export const STEPS = [
+  'fight',
+  'crash',
+  'walk',
+  'sand',
+  'ambush',
+  'chief',
+  'camp',
+  'gap',
+  'end',
+] as const;
 export type Step = (typeof STEPS)[number];
 export const STEP_NAMES: Record<Step, string> = {
   fight: 'The fight above Mars',
@@ -15,6 +25,7 @@ export const STEP_NAMES: Record<Step, string> = {
   sand: 'What lives in the sand',
   ambush: 'The lizard men',
   chief: 'The chief',
+  camp: 'The lizard men’s camp',
   gap: 'The gap in the rocks',
   end: 'The outpost',
 };
@@ -34,8 +45,17 @@ export const WRECK: { at: Vec2; yaw: number } = { at: [-675, 2500], yaw: -0.6 };
 export const CREST: Vec2 = [-742, 2632];
 export const HOLLOW: Vec2 = [-615, 2700];
 export const GAP: Vec2 = [-655, 2872];
+/** Their fire, by the great rock; and the mountain they show you from there, under the low sun. */
+export const CAMP: Vec2 = [-648, 2762];
+export const PEAK: Vec2 = [1450, 2650];
+/** The way into the camp, and where you stand at its fire: by the angle from the fire. */
+const COMES_IN = 2.65;
+const beside = (off: number): Vec2 => [
+  CAMP[0] + Math.sin(COMES_IN) * off,
+  CAMP[1] + Math.cos(COMES_IN) * off,
+];
 /** How near a place counts as there (m). */
-const THERE = { crest: 12, hollow: 22, gap: 12 };
+const THERE = { crest: 12, hollow: 22, fire: 6.5, gap: 12 };
 
 export type Danger = 'scorpion' | 'scuttler' | 'lizardman' | 'chief';
 /** What comes in each rush, and the quiet before it (s). */
@@ -55,7 +75,17 @@ export const CHIEF_TIME = 45;
 /** Quiet after a step's last foe is down (s). */
 const BREATH = 2.5;
 
-export type Film = 'crash' | 'wake' | 'vista' | 'rise' | 'chief' | 'talk' | 'gap' | 'arrive';
+export type Film =
+  | 'crash'
+  | 'wake'
+  | 'vista'
+  | 'rise'
+  | 'chief'
+  | 'talk'
+  | 'camp'
+  | 'lights'
+  | 'gap'
+  | 'arrive';
 /** How long each runs (s); the talk lasts until you have answered. */
 export const FILM_TIME: Record<Film, number> = {
   crash: 16.5,
@@ -64,7 +94,9 @@ export const FILM_TIME: Record<Film, number> = {
   rise: 4.2,
   chief: 4.6,
   talk: Number.POSITIVE_INFINITY,
-  gap: 9,
+  camp: 9,
+  lights: 14,
+  gap: 10.8,
   arrive: 7,
 };
 
@@ -87,7 +119,12 @@ export type DesertEvent =
   | { type: 'lost' };
 
 /** The film each step opens with. */
-const OPENS: Partial<Record<Step, Film>> = { crash: 'crash', walk: 'wake', chief: 'chief' };
+const OPENS: Partial<Record<Step, Film>> = {
+  crash: 'crash',
+  walk: 'wake',
+  chief: 'chief',
+  camp: 'camp',
+};
 
 export function newDesert(step: Step): Desert {
   // The fight is not the desert's: whoever comes from there comes down.
@@ -116,9 +153,16 @@ export function startOf(step: Step): { at: Vec2; yaw: number } {
       return { at, yaw };
     }
     case 'chief':
-    case 'gap':
-    case 'end':
       return { at: HOLLOW, yaw: toward(HOLLOW, GAP) };
+    case 'camp': {
+      const at = beside(36);
+      return { at, yaw: toward(at, CAMP) };
+    }
+    case 'gap':
+    case 'end': {
+      const at = beside(5.4);
+      return { at, yaw: toward(at, GAP) };
+    }
     default: {
       // By the wreck's nose, a little to its side.
       const { at, yaw } = WRECK;
@@ -134,6 +178,7 @@ export function goalOf(d: Desert): { name: string; at: Vec2 } | null {
   if (d.step === 'walk') return { name: 'Climb the dune', at: CREST };
   if (d.step === 'ambush' && !d.out && d.rush === 0)
     return { name: 'Something in the sand', at: HOLLOW };
+  if (d.step === 'camp') return { name: 'Their fire', at: CAMP };
   if (d.step === 'gap') return { name: 'The gap in the rocks', at: GAP };
   return null;
 }
@@ -146,7 +191,8 @@ export const DUSK: Record<Step, number> = {
   sand: 0.15,
   ambush: 0.4,
   chief: 0.6,
-  gap: 0.8,
+  camp: 0.92,
+  gap: 0.96,
   end: 1,
 };
 
@@ -172,7 +218,8 @@ function filmOver(d: Desert, film: Film, out: DesertEvent[]) {
   d.film = null;
   if (film === 'crash') enter(d, 'walk', out);
   if (film === 'vista') enter(d, 'sand', out);
-  if (film === 'talk') {
+  if (film === 'talk') enter(d, 'camp', out);
+  if (film === 'lights') {
     enter(d, 'gap', out);
     play(d, 'gap', out);
   }
@@ -218,6 +265,7 @@ export function stepDesert(
   }
   const far = (to: Vec2) => Math.hypot(to[0] - see.you[0], to[1] - see.you[1]);
   if (d.step === 'walk' && far(CREST) < THERE.crest) play(d, 'vista', out);
+  if (d.step === 'camp' && far(CAMP) < THERE.fire) play(d, 'lights', out);
   if (d.step === 'gap' && far(GAP) < THERE.gap) play(d, 'arrive', out);
   const rushes = RUSHES[d.step];
   if (!rushes) return out;
@@ -252,6 +300,9 @@ export interface Line {
   who?: string;
 }
 
+/** What the chief is called over his words. */
+export const CHIEF_NAME = 'The chief';
+
 /** While you fly. */
 export const FIGHT_LINES: Record<'open' | 'free' | 'hit', Line[]> = {
   open: [
@@ -277,9 +328,26 @@ export const FILM_LINES: Record<Film, Line[]> = {
   rise: [{ at: 0.4, text: 'Cloth, in the sand. Nobody hangs washing out here.' }],
   chief: [{ at: 0.8, text: 'The rest of them stepped back. That is never a good sign.' }],
   talk: [],
+  camp: [
+    { at: 1.4, text: 'He could have finished it. He took me home instead.' },
+    { at: 5.6, text: 'They had my wing already. It had washing on it.' },
+  ],
+  lights: [
+    { at: 0.8, text: 'You came to look for something. Look there.', who: CHIEF_NAME },
+    {
+      at: 5.2,
+      text: 'The mountain, under the sun. Machines took the tower on it.',
+      who: CHIEF_NAME,
+    },
+    { at: 10, text: 'It talks all night and says nothing.', who: CHIEF_NAME },
+  ],
   gap: [
-    { at: 0.8, text: 'He could have finished it. He pointed instead.' },
-    { at: 5, text: 'One thread of smoke. You would never have found it.' },
+    {
+      at: 0.6,
+      text: 'And there, where the smoke is: people. Pirates, but they have a fire. Start small.',
+      who: CHIEF_NAME,
+    },
+    { at: 6.8, text: 'One thread of smoke. You would never have found it.' },
   ],
   arrive: [{ at: 1, text: 'You get up. You go and see. That is the whole job.' }],
 };
@@ -307,7 +375,7 @@ export const TALK = {
     neither: 'Good. Stay that way as long as they let you.',
     unknown: 'That is the first true thing anyone from the sky has told me.',
   } satisfies Record<Answer, string>,
-  points: 'There are people in the rocks. Pirates, but they have a fire. Go before dark.',
+  comes: 'Nobody should rust alone. There is a fire. Come.',
 };
 
 /** The line for a moment, or null between lines. Each stays long enough to be read. */

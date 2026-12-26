@@ -37,10 +37,14 @@ One line of story runs through seven steps. Every step but the crash can be play
    round you, some bare copper, some in burgundy cloaks and long scarves. They come in two rushes.
    Then their chief. **You cannot win against the chief**: guns only spark on him, and he puts you down.
    He takes you for a pirate or a rebel, and asks who you are. You choose what to say ("A detective.",
-   "Neither.", "I don't know."); the story keeps your answer. He points at the rocks.
-7. **The first village.** A small pirate outpost, hidden in a gap in the rocks: one thread of smoke and
+   "Neither.", "I don't know."); the story keeps your answer. Then he takes you home.
+7. **The camp.** A clearing trodden into the moss by the great rock: one big fire in the ring of a ship's
+   engine, tents of old cloth over ship ribs, and your own lost wing with washing on it. The lizard men
+   stand round the fire. Beside it the chief shows you the mountain under the low sun, where machines
+   took the radio tower, and then the smoke in the rocks, where there are people. Nothing attacks here.
+8. **The first village.** A small pirate outpost, hidden in a gap in the rocks: one thread of smoke and
    a little fire light. As you step in, the opening ends. What comes next
-   is not in yet; the order planned is the lizard men's camp, the outpost, then the radio tower.
+   is not in yet; the order planned is the outpost, then the radio tower.
 
 - **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
   The other button changes weapon: ray gun or machine gun. He has no lightsaber yet: he finds it later

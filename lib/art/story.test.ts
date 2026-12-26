@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   begin,
   after as beyond,
+  CAMP,
   CHIEF_TIME,
   CREST,
   type Desert,
@@ -94,9 +95,19 @@ describe('the steps', () => {
       // He waits for your answer as long as it takes.
       expect(run(d, 300)).toEqual([]);
       const out = endFilm(d);
-      expect(steps(out)).toEqual(['gap']);
-      expect(films(out)).toEqual(['gap']);
+      expect(steps(out)).toEqual(['camp']);
+      expect(films(out)).toEqual(['camp']);
     }
+  });
+
+  it('take you home to their fire, where the chief shows you the mountain and then the rocks', () => {
+    const d = newDesert('camp');
+    run(d, FILM_TIME.camp + 0.2);
+    expect(goalOf(d)?.at).toEqual(CAMP);
+    expect(films(run(d, 0.1, { you: CAMP }))).toEqual(['lights']);
+    const out = run(d, FILM_TIME.lights + 0.2);
+    expect(steps(out)).toEqual(['gap']);
+    expect(films(out)).toEqual(['gap']);
   });
 
   it('end at the gap in the rocks', () => {

@@ -23,13 +23,13 @@ export function follow(score: Score, e: DesertEvent) {
   if (e.type === 'film') {
     if (e.film === 'wake') score.play('waking');
     if (e.film === 'vista') score.play('wide');
-    if (e.film === 'gap') score.play('lights');
+    if (e.film === 'camp' || e.film === 'arrive') score.play('lights');
     if (e.film !== 'crash') score.roar(0);
     if (e.film === 'talk') score.danger(false);
   }
   if (e.type === 'rush') score.danger(true);
   if (e.type === 'step') {
-    if (e.step === 'sand' || e.step === 'ambush' || e.step === 'gap') score.danger(false);
+    if (e.step === 'sand' || e.step === 'ambush' || e.step === 'camp') score.danger(false);
     // Picked up in the middle: the walk's music is simply there.
     if (e.step !== 'crash' && e.step !== 'walk' && !score.playing) score.play('walk');
   }

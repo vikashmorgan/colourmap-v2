@@ -23,7 +23,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { AIR } from '@/components/space/mars-air';
-import { CREST, type DesertEvent, FILM_TIME, GAP, HOLLOW, TALK } from '@/lib/art/story';
+import { CAMP, CREST, type DesertEvent, FILM_TIME, GAP, HOLLOW, TALK } from '@/lib/art/story';
 import { StoryScene, type StoryStatus } from './story-scene';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -123,7 +123,7 @@ describe('the opening, drawn', () => {
     expect(s.tale.step).toBe('chief');
   });
 
-  it('lets the chief put you down, asks who you are, and points at the rocks', () => {
+  it('lets the chief put you down, asks who you are, and takes you home', () => {
     run(FILM_TIME.chief + 0.3);
     expect(s.ride.crabs.map((c) => c.kind)).toContain('chief');
     s.ride.life = 0;
@@ -140,8 +140,23 @@ describe('the opening, drawn', () => {
     run(1);
     expect(seen.at(-1)).toMatchObject({ asks: false, line: { text: TALK.replies.unknown } });
     run(5);
-    expect(seen.at(-1)?.line?.text).toBe(TALK.points);
+    expect(seen.at(-1)?.line?.text).toBe(TALK.comes);
     run(6);
+    expect(s.tale.film?.id).toBe('camp');
+  });
+
+  it('has them all at their fire, and the chief shows you where to go', () => {
+    s.skip();
+    run(0.2);
+    expect(seen.at(-1)?.goal?.name).toBe('Their fire');
+    expect(s.ride.crabs).toEqual([]);
+    put(CAMP);
+    run(0.2);
+    expect(s.tale.film?.id).toBe('lights');
+    // Nobody stands in the fire, you least of all.
+    const { pos } = s.ride.you;
+    expect(Math.hypot(pos[0] - CAMP[0], pos[1] - CAMP[1])).toBeGreaterThan(3);
+    run(FILM_TIME.lights + 0.2);
     expect(s.tale.film?.id).toBe('gap');
   });
 

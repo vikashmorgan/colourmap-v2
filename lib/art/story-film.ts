@@ -7,7 +7,7 @@ import type { Vec2 } from './lizard-ride';
 import { DUNE_CACTI } from './mars-cacti';
 import { FALLEN_RING } from './mars-ring';
 import type { Vec3 } from './space-crabs';
-import { type Film, GAP, WRECK } from './story';
+import { CAMP, type Film, GAP, PEAK, WRECK } from './story';
 
 export interface Shot {
   at: Vec3;
@@ -222,6 +222,27 @@ function staged(film: Exclude<Film, 'crash'>, t: number, see: Seen): Shot {
         look: [chief[0], chief[1] + mix(1.4, 1.9, ease(t / 6)), chief[2]],
         fov: 40,
       };
+    }
+    case 'camp': {
+      // From behind you as you come out of the dark: the fire, the cloth, the rock over them.
+      const k = ease(t / 9);
+      const toFire = Math.atan2(CAMP[0] - me[0], CAMP[1] - me[1]);
+      const eye = over(from(me, toFire, mix(-9.5, -6.4, k), mix(3.6, 2.1, k)), mix(3.6, 2.3, k));
+      return { at: eye, look: over(CAMP, mix(5, 3.6, k)), fov: mix(50, 42, k) };
+    }
+    case 'lights': {
+      if (t < 5) {
+        // Across the fire: him before the wing, you beside him.
+        const toFire = Math.atan2(CAMP[0] - him[0], CAMP[1] - him[1]);
+        const eye = over(from(CAMP, toFire, 7.4, -5.4 - t * 0.3), 1.7);
+        return { at: eye, look: over(him, 2.1), fov: 48 };
+      }
+      // Over his shoulder, and out to the mountain.
+      const k = ease((t - 5) / 8);
+      const way = Math.atan2(PEAK[0] - him[0], PEAK[1] - him[1]);
+      const eye = over(from(him, way, mix(-4.6, -3.6, k), 1.9), 2.7);
+      const [lx, lz] = from([eye[0], eye[2]], way, 100);
+      return { at: eye, look: [lx, eye[1] + 9, lz], fov: mix(46, 32, k) };
     }
     case 'gap': {
       const toGap = Math.atan2(GAP[0] - him[0], GAP[1] - him[1]);
