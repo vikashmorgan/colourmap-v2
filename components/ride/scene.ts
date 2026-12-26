@@ -446,7 +446,11 @@ export class RideScene {
     const hatched = stepEggs(this.eggs, pos, dt);
     this.draw(dt, events);
     this.moveCamera(dt);
-    this.world.update(this.t, this.camera);
+    this.world.update(this.t, this.camera, Date.now(), {
+      x: pos[0],
+      z: pos[1],
+      speed: Math.abs(this.ride.lizard.speed),
+    });
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
     if (events.length + hatched.length > 0) {
       const { yaw } = youAt(this.ride);

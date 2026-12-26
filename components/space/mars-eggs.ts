@@ -52,8 +52,10 @@ const GOLD = `varying vec3 vN; varying vec3 vW; ${AIR_GLSL}
     c += gold * (0.07 + 0.24 * lit) * (1.0 - 0.6 * stormHere());
     // The sun itself, small and soft: never brighter than the domes.
     c += vec3(1.0, 0.80, 0.45) * 0.55 * pow(max(dot(r, uSun), 0.0), 60.0) * (1.0 - stormHere());
-    // Inside a shell it is all warm light.
-    if (!gl_FrontFacing) c = mix(c, vec3(1.0, 0.70, 0.28), 0.6);
+    #ifdef SHELL
+      // Inside a shell it is all warm light.
+      if (!gl_FrontFacing) c = mix(c, vec3(1.0, 0.70, 0.28), 0.6);
+    #endif
     #ifdef FRESH
       // Newly painted: brighter than the old ones up in the dust.
       c = mix(c * 1.25, dot(c, vec3(0.4, 0.5, 0.1)) * vec3(1.95, 1.33, 0.62), 0.62);
@@ -65,10 +67,11 @@ const GOLD = `varying vec3 vN; varying vec3 vW; ${AIR_GLSL}
   }`;
 
 /** The gold of an egg Dalí has just painted, placed by hand, and that may be cut open. A `wet` one is
- * painted only as far up as uDone (-1 to 1), and is plain shell instead of gold at uPlain 1. */
-export const eggGold = (wet = false) =>
+ * painted only as far up as uDone (-1 to 1), and is plain shell instead of gold at uPlain 1. Solid
+ * gold (`shell` false) has no lit inside. */
+export const eggGold = (wet = false, shell = true) =>
   new THREE.ShaderMaterial({
-    defines: { FRESH: '', ...(wet ? { WET: '' } : {}) },
+    defines: { FRESH: '', ...(wet ? { WET: '' } : {}), ...(shell ? { SHELL: '' } : {}) },
     uniforms: { ...AIR, uDone: { value: -1.3 }, uPlain: { value: 0 } },
     vertexShader: `varying vec3 vN; varying vec3 vW; varying vec3 vP;
       void main(){

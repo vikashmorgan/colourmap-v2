@@ -24,6 +24,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/lib/art/dali-eggs';
+import { CANDLES, LAGOON } from '@/lib/art/dali-land';
 import { ACTS, GREAT, TIME } from '@/lib/art/dali-stroll';
 import { mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
 import { DUNE_CACTI } from '@/lib/art/mars-cacti';
@@ -95,6 +96,19 @@ describe('the lizard ride, drawn', () => {
       expect(Math.hypot(px - x, pz - z)).toBeGreaterThan(2);
       expect(hold([x + 0.1, z], 2, y + high + 1)).toEqual([x + 0.1, z]);
     }
+  });
+
+  it('lets you wade in the clock lagoon, but not walk through a candle', () => {
+    const { floor, hold } = s.world.land;
+    const { x, z, r } = LAGOON;
+    // Level liquid under your feet, and the sand itself again outside it.
+    expect(floor(x, z)).toBeCloseTo(floor(x + r * 0.5, z), 1);
+    expect(floor(x, z)).toBeGreaterThanOrEqual(s.world.ground.floor(x, z));
+    expect(floor(x + r * 2, z)).toBe(s.world.ground.floor(x + r * 2, z));
+    expect(hold([x, z], 2)).toEqual([x, z]);
+    const c = CANDLES[0];
+    const [px, pz] = hold([c.x + 0.1, c.z], 2);
+    expect(Math.hypot(px - c.x, pz - c.z)).toBeGreaterThan(c.r);
   });
 
   it('leaps, tells it, and lands', () => {
