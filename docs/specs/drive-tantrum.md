@@ -76,9 +76,8 @@ dark smoke, stands for 50 s and has drifted away after 66 s.
   again every 80 s while the fight lasts.
 - **In the duel arenas under the sky** (`drive-blade.md`) it stands beside the best view. It goes off once you
   look its way, after 20 s at the latest; later ones wait until the last has gone, and prefer the
-  moment two blades lock. In the Golden Dome, out in space, it is a ball of fire with a wide ring. In
-  the Red Lake it rises out of the lake. The pirates' ball room and Dalí's throne room are closed, so
-  they have none.
+  moment two blades lock. In the Golden Dome, out in space, it is a ball of fire with a wide ring. The
+  miners' shaft, the pirates' ball room and Dalí's throne room are closed, so they have none.
 
 ## On screen
 

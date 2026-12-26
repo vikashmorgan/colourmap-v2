@@ -18,7 +18,7 @@ vi.mock('@/components/space/duel-arenas', async (importOriginal) => {
 });
 
 import { NEAR } from '@/components/space/arena-kit';
-import type { Duel } from '@/lib/art/blade-duel';
+import { type Duel, newDuel } from '@/lib/art/blade-duel';
 import { ARENA_IDS, ARENAS, FORCE, VISTAS } from '@/lib/art/duel-arenas';
 import { ARENA_BLASTS } from '@/lib/art/far-blast';
 import { arenaPlace, arenaPower } from './arena-place';
@@ -52,6 +52,21 @@ describe('an arena as a place to fight', () => {
     p.step(1, 0.1, [], new THREE.PerspectiveCamera());
     p.follow?.({ lock: null } as Duel, 99);
     expect(p.group.getObjectByName('glow')).toBeUndefined();
+    p.dispose?.();
+  });
+
+  it('lets the mine feel who runs past its fires', () => {
+    const p = arenaPlace('mine', {} as THREE.WebGLRenderer, true);
+    const d = newDuel(1);
+    const flames = p.group.getObjectByName('flames') as THREE.InstancedMesh;
+    d.you.pos = [12.5, 0];
+    d.you.vel = [0, 9];
+    for (let i = 0; i < 12; i++) {
+      p.follow?.(d, 1 / 60);
+      p.step(i / 60, 1 / 60, []);
+    }
+    const blown = flames.geometry.getAttribute('aBlown').array as Float32Array;
+    expect(Math.max(...blown.filter((_, i) => i % 4 === 1))).toBeGreaterThan(0.1);
     p.dispose?.();
   });
 

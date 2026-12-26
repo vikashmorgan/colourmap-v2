@@ -1641,6 +1641,14 @@ Asked 2026-12-26, of the fallen ring and its moon: "That could also be an arena 
 view in the background. That's a really good view for a fighting arena", and "Salvador Dali's room is
 also an arena for fighting. It looks great."
 
+Asked the same day, of the mine: "I don't really like the arena in the mines. We're gonna have to
+redefine it. To look more sober"; places "transformed by time into something they weren't meant to be …
+like the old mine that becomes an arena"; "cloth on the roofs … toit de tôle … survival shelter vibes".
+From three pictures the market was chosen, "but there's still an arena in the center. And there's like
+gradients [gradins] around … those old school like dusty arena for fighting", with "an area for … the
+important people … with like fabric over their heads to protect them from the sun", "dusty … good
+lighting that creates a real atmosphere", and "everything has to be good photography, good composition".
+
 - **One floor, six places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
   above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
   everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
@@ -1655,8 +1663,24 @@ also an arena for fighting. It looks great."
   able to see the stars, and I need to be able to see the planet as we have, but with Saturn rings around
   it"). Saturn hangs in the middle of it, before clear stars and one soft band of far light. A polished
   floor with a star laid in it, and a golden bell under the round light at the top.
-- **The Red Lake** hangs over the liquid at the bottom of the Deep Mine, on six legs with a toothed ring
-  turning round them. The lake glows up through the gaps in the floor. A bridge joins it to the rock.
+- **The Miners' Market** (in place of the Red Lake) is the bottom of a dead mine's round shaft, 68 m
+  across, that people moved into. Its own plan is data, `lib/art/miners-pit.ts`.
+  - **The ring** is trodden dust over old slabs, with the iron plate of the old lift in the middle and one
+    worn copper line round it. A low kerb of old sleepers closes it, open at two ways.
+  - **Stone seats** go all the way round in six rows, cut by the two ways. Some 300 hooded people sit on
+    them, some with miner's lamps. They jump up at a heavy blow and when the jet comes.
+  - **The box of honour** stands among the seats just left of the slot as you start: a timber floor hung with
+    rugs, a bench for five, two guards, and three lengths of cloth over their heads against the sun.
+  - **The market** rises behind the last row: stalls and scaffolding under corrugated iron and patched
+    cloth, burgundy faded by the sand, with small warm lamps. The cloth moves a little.
+  - **One light.** The sun comes through one gap in the cloths high over the pit and lies as a broad stripe
+    over the ring, up to the box, with dust hanging in it. All the rest is deep shade and lamps.
+  - **Six bowls of fire** stand outside the kerb, two beside each way and one on each side (asked the same day:
+    "fire is always cool and always useful … from like the arenas, the feeling of fire as you move"). A
+    flame leans with the air of whoever runs, rolls or is thrown past it, is blown back and flares at a
+    blow nearby, and its light falls on you when you are near. It hurts nobody. Rules: `lib/art/fire-bowls.ts`.
+  - **The one red thing** is the last of the mine's liquid, a thread falling down a slot in the far wall.
+  - Behind you the second way ends in a timbered tunnel mouth, 3 m by 2.6 m, with rails for ore carts.
 - **The Broken Ring** is the piece that broke off the fallen ring. It lies in the dunes like the back of
   a whale, with tall bent ribs at both ends of a round deck, and faces the ring it came from: the whole
   moon inside it, the elephants crossing before it now and then, the low sun behind you. The deck has the
@@ -1667,7 +1691,7 @@ also an arena for fighting. It looks great."
 - **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
   the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
   of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
-  clears. Mine: a jet of red liquid shoots up through the floor. Broken Ring: light runs
+  clears. Mine: a jet of red liquid breaks up through the ring. Broken Ring: light runs
   round the whole great ring to its break, and moonlight falls through it on the rival. Throne room: a
   soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them.
 - **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so

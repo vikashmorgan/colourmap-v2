@@ -96,7 +96,7 @@ function cloudMat(part: Part, uniforms: Record<string, THREE.IUniform>): THREE.S
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `${AIR_GLSL}${NOISE}
-      uniform float uUp, uHeat, uFlash, uSolid, uMars, uFoot, uAir;
+      uniform float uUp, uHeat, uFlash, uSolid, uMars, uFoot;
       varying vec3 vQ; varying vec3 vN; varying vec3 vW; varying float vY; varying float vB;
       void main(){
         vec3 eye = normalize(cameraPosition - vW);
@@ -118,7 +118,7 @@ function cloudMat(part: Part, uniforms: Record<string, THREE.IUniform>): THREE.S
           vec3 d = -eye; d.y = max(d.y, 0.015);
           float air = min(marsHaze(vW), 0.55) * mix(1.0, 0.4, smoothstep(0.0, 0.45, vY));
           air = max(air, 0.9 * smoothstep(0.05, -0.01, vY));
-          col = mix(col * mix(0.6, 1.0, uAir), marsSky(normalize(d)), air * uAir);
+          col = mix(col, marsSky(normalize(d)), air);
         }
         col = mix(col, vec3(1.0, 0.95, 0.82), clamp(uFlash * 1.2, 0.0, 1.0));
         float a = smoothstep(0.0, 0.42, abs(dot(n, eye)) + (fine - 0.5) * 0.2);
@@ -200,7 +200,6 @@ export class FarBlast {
       uFlash: num(),
       uSolid: num(),
       uFoot: num(),
-      uAir: num(1),
       uMars: num(mars ? 1 : 0),
     };
     const parts: [Part, number, number][] = mars
@@ -234,8 +233,7 @@ export class FarBlast {
 
   /** It goes off with its foot at `at`, to stand `tall` metres high; `mist` hides its foot up to
    * that part of its height, and `air` is how much of the haze between lies over it. */
-  go(at: THREE.Vector3, tall: number, mist = 0.02, air = 1) {
-    this.u.uAir.value = air;
+  go(at: THREE.Vector3, tall: number, mist = 0.02) {
     this.age = 0;
     this.u.uFoot.value = mist;
     this.cloud.position.copy(at);

@@ -3,7 +3,6 @@
  * it flashes, climbs, spreads and drifts apart. Only a sight: it hurts nobody. Pure: no three.js.
  */
 
-import { POOL } from './deep-mine';
 import type { ArenaId } from './duel-arenas';
 
 /** Seconds: when it begins to thin out, and when nothing is left of it. */
@@ -60,8 +59,6 @@ export interface BlastSpot {
   lift: number;
   /** Its foot is lost in mist up to this part of its height: where far land would cut it off. */
   mist?: number;
-  /** How much of the haze between lies over it, 1 when left out: less where all round it is red. */
-  air?: number;
 }
 
 /** Where it stands from each arena, or null where walls close the sky off. The dome floats in space:
@@ -70,8 +67,8 @@ export const ARENA_BLASTS: Record<ArenaId, BlastSpot | null> = {
   temple: { aside: 0.3, far: 3600, tall: 1500, lift: 0, mist: 0.6 },
   mesa: { aside: 0.3, far: 3600, tall: 1500, lift: 0 },
   dome: { aside: 0.42, far: 3600, tall: 1500, lift: -200 },
-  // Down in the pit you see no horizon: it rises out of the lake, between its two best views.
-  mine: { aside: 0.88, far: 330, tall: 190, lift: POOL.y, air: 0.1 },
+  // The miners' shaft is closed round you, like the rooms.
+  mine: null,
   // Beside the fallen ring, never over the moon in it.
   ring: { aside: 0.45, far: 3600, tall: 1500, lift: 0 },
   throne: null,

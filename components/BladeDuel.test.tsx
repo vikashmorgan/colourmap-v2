@@ -249,7 +249,7 @@ describe('the blade fight on screen', () => {
       await screen.findByRole('button', { name: 'Another place' }, { timeout: 3000 }),
     );
     expect(s.dispose).toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: /The Red Lake/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /The Miners’ Market/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(2));
     expect(screen.queryByTestId('over')).toBeNull();
   });
