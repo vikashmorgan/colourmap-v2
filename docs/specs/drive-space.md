@@ -1739,3 +1739,19 @@ then "there's 3 elephants, one behind the other. So they create this atmosphere"
 - **Long shadows on the sand**, away from the low sun.
 - The same walkers cross the desert of the lizard ride (`drive-lizard.md`).
 - Code: `lib/art/dust-walkers.ts` (where, which foot, how clear), `components/space/dust-walkers.ts`.
+
+## Round 44: golden eggs over the sand (built 2026-12-26)
+
+Asked 2026-12-26, of the eggs in Dalí's throne room: "the golden eggs are really cool, so we can put more
+golden eggs floating around on the surface of Mars."
+
+- **Fifty-three polished gold eggs** float low over the open desert, in small families: a great one, up to
+  86 m long, with its little ones round it. They rise, sink and nod very slowly.
+- **Their gold mirrors Mars**: its sky, the low sun and the sand below. It never shines brighter than
+  the domes, and a storm darkens it.
+- **Where:** by the gate home, over the middle of the plain, beside the race (one family ahead of the grid), round the oasis, west past
+  the crystals, and east where the elephants cross behind them. A family of small ones hangs
+  ahead of the start of the lizard ride.
+- **Solid:** a ship that hits one bumps off it. None is in the way of the race, the railway, a gate or
+  the elephants. Their shade lies on the sand.
+- Code: `lib/art/mars-eggs.ts` (where, how big, what is solid), `components/space/mars-eggs.ts` (the gold).

@@ -11,6 +11,7 @@ import { fallenRing } from '@/components/space/fallen-ring';
 import { formations } from '@/components/space/formations';
 import { marsSkyDome, stepAir } from '@/components/space/mars-air';
 import { marsCity } from '@/components/space/mars-city';
+import { marsEggs } from '@/components/space/mars-eggs';
 import { boulders, marsMoon, mesas } from '@/components/space/mars-land';
 import { dustDevils } from '@/components/space/mars-life';
 import { marsRock } from '@/components/space/mars-rock';
@@ -76,6 +77,7 @@ export function rideWorld(): RideWorld {
     devils,
     wall,
     walkers,
+    marsEggs(),
     spindrift(),
     ring,
     moon,
