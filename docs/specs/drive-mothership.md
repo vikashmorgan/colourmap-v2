@@ -153,8 +153,14 @@ noir detective, not a copy of anyone else's.
   its back with light between them, three plates on his left shoulder, a high collar, and the left
   of his skull open on turning clockwork. He has no hair: "hair is not for robots".
 - **From the front**: a cast bronze face with **round black glass eyes in metal rims**, like round
-  sunglasses, the coat worn open over a pale shirt
-  and a tie of metal links, a belt buckle of seven rings.
+  sunglasses, the coat worn open over metal ribs and a tie of metal links, a belt buckle of seven rings.
+- **A detective's hat** (asked 2026-12-26: "needs a detective hat and a bit more of a robo feel"; it
+  replaces the earlier "without the hat", and the tilted one was chosen out of three): worn brown
+  felt with a dark red band and a small brass gear pinned to it, pushed over to his right, so the
+  gears turn in the open under the raised brim.
+- **More machine**: gaps and slotted screws between the plates of his face, the left cheek open on
+  two small pistons, cables down the neck, and overlapping metal ribs under the tie instead of a
+  shirt.
 - **Gears instead of a brain** (asked 2026-12-26: "it needs gear heads inside … gear head instead of a
   brain, so there's still gears working around them", "his eyes should be like round, like
   sunglasses … round and black glass with metal around it"): eight toothed wheels in brass, copper and

@@ -1,9 +1,10 @@
 /**
  * The robot detective, the one you play (docs/specs/drive-mothership.md, "The robot detective").
  * One mesh on a skeleton, in public/models/detective.bin: a cast bronze head with round black glass
- * eyes and the left of the skull open on turning clockwork, a long dark coat worn open, seven bronze
- * vertebrae down its back. Metres before scaling, feet at y 0, facing +z. The skeleton is there at once; the figure
- * appears when its file has come.
+ * eyes and the left of the skull open on turning clockwork, a felt hat pushed over to the right, a
+ * long dark coat worn open over metal ribs, seven bronze vertebrae down its back. Metres before
+ * scaling, feet at y 0, facing +z. The skeleton is there at once; the figure appears when its file
+ * has come.
  */
 import * as THREE from 'three';
 import {
