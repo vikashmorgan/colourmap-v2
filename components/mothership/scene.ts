@@ -259,6 +259,7 @@ export class MothershipScene {
     this.scene.add(this.fx.group);
     // The first wave's crabs are made now, while the hall loads.
     for (let i = 0; i < 3; i++) this.shelve(buildSpaceCrab('scuttler', this.env, i));
+    this.shelve(buildSpaceCrab('golden', this.env));
   }
 
   private buildPirates() {

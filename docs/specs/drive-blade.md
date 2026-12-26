@@ -43,7 +43,8 @@ realistic."
 ## The fight
 
 You are Lantern, or Shades when you swapped to him for this visit (`drive-mothership.md`, "The
-Rebels"); both move and fight the same. Lantern is unchanged: the rim helmet, the two oxygen bottles, the chrome. You
+Rebels"); both move and fight the same. Lantern wears the same body as in the hangar and on the lizard
+(`drive-mothership.md`, "Your body"): the rim helmet, the two oxygen bottles, the chrome. You
 choose where (see "Where you fight"). Five rounds: three space
 crabs; the brute with two crabs; two pirate guards; three of them; then **Eclipse**, the rival: black
 and red, taller than you, a cape, and a hilt that lights a second blade at two thirds of its life and
@@ -67,10 +68,10 @@ the same round.
 
 ## Where you fight
 
-The page opens on five names, each with a line on what a full Force does there. `?place=ball`,
-`temple`, `mesa`, `dome` or `mine` goes straight in, as "Draw your light blade" does for the ball
-room. When a fight ends, "Another place" brings the names back. The arenas are the four in
-`drive-space.md` ("Four duel arenas"), at their real spots with their own surroundings, and are only
+The page opens on seven names, each with a line on what a full Force does there. `?place=ball`,
+`temple`, `mesa`, `dome`, `mine`, `ring` or `throne` goes straight in, as "Draw your light blade" does for the ball
+room. When a fight ends, "Another place" brings the names back. The arenas are the six in
+`drive-space.md` ("The duel arenas"), at their real spots with their own surroundings, and are only
 loaded once chosen.
 
 | Place | Full Force | What it does |
@@ -80,6 +81,8 @@ loaded once chosen.
 | The Lone Stone | Sand wall | A wall of sand between you: no blow, push or thrown light comes through it, and whoever it hides you from can neither guard nor attack |
 | The Golden Dome | Bell | A wave of sound runs out over the floor from you and throws whoever it meets |
 | The Red Lake | Red jet | The lake shoots up under your rival and throws it |
+| The Broken Ring | Moonbeam | The great ring lights up and the moon's light falls on your rival and throws it |
+| Dalí's Throne Room | Soft clock | A melting clock comes up under your rival and holds it for two seconds |
 
 From its second phase Eclipse calls the ring, the bell and the jet on you, at half the harm and at
 most every nine seconds. The floor shows where before it lands: walk out of the ring or the jet, jump

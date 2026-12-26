@@ -249,7 +249,8 @@ Professeur X).
   He comes with **his crabs** (asked 2026-12-18: "Krabir has crab characters with him, smaller
   crabs and a bigger crab", then "the other dudes weak"): two **little crabs** (crab men under
   half his size, quick, frail, pinching from the flanks). They always come with him, whatever
-  enemy kinds you chose. (The **big crab**, three-quarters his size, slow and shelled, is built
+  enemy kinds you chose. One of the two has **far bigger eyes on longer stalks** (asked 2026-12-25:
+  "give some of them even bigger eyes, a little bit higher as well"). (The **big crab**, three-quarters his size, slow and shelled, is built
   but stays out for now.)
   - **Claw slam**: both claws up, then down into the sand: everyone within 2.6 m all round is
     hit hard. A block only halves it.
