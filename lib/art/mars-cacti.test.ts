@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ROUND } from './dali-stroll';
+import { SAND_SLOTS, SKY_SLOTS } from './dali-eggs';
+import { GREAT, ROUND } from './dali-stroll';
 import { DUNES, START } from './lizard-land';
 import { CACTUS_KINDS, cactusPosts, DUNE_CACTI, MARS_CACTI, RACE_CACTI } from './mars-cacti';
 import { insideSolid } from './mars-city';
@@ -27,6 +28,18 @@ describe('the cactuses of Mars', () => {
       expect(Math.hypot(x - DUNES.x, z - DUNES.z)).toBeLessThan(DUNES.r);
       expect(Math.hypot(x - START.at[0], z - START.at[1])).toBeGreaterThan(60);
       expect(Math.hypot(x - ROUND.at[0], z - ROUND.at[1])).toBeGreaterThan(ROUND.r + 40);
+    }
+  });
+
+  it('leave room for his eggs, on the sand and over it, and for his ride', () => {
+    for (const { x, z, high } of DUNE_CACTI) {
+      expect(Math.hypot(x - ROUND.at[0], z - ROUND.at[1])).toBeGreaterThan(GREAT.r + 15);
+      for (const s of SAND_SLOTS)
+        expect(Math.hypot(x - s.pos[0], z - s.pos[1])).toBeGreaterThan(s.half + 10);
+      for (const s of SKY_SLOTS)
+        expect(
+          Math.hypot(x - s.pos[0], z - s.pos[1]) > s.half + 4 || s.high - s.half > high + 2,
+        ).toBe(true);
     }
   });
 

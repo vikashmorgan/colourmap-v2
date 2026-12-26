@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three';
+import { buildDoor, type DoorView } from '@/components/dali/door';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
 import { glowSprite } from '@/components/drive/vehicles';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
@@ -29,9 +30,12 @@ import {
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { spaceEnv } from '@/components/space/props';
+import { DOOR } from '@/lib/art/dali-stroll';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
   act,
+  archAt,
+  DALI_ARCH,
   FLY_AT,
   IDLE,
   LAUNCH_TUNNEL,
@@ -48,7 +52,10 @@ import {
   type Ship,
   type ShipEvent,
   type Side,
+  STAIR,
+  stairAt,
   stepShip,
+  TEMPLE,
   TRIANGLE_GATE,
   YOUR_PAD,
   YOUR_SHIP,
@@ -104,6 +111,10 @@ const POD_SCALE = 2.4;
 const POD_Y = 5;
 /** Where the crew works round your ship, on the pad with it. */
 const CREW_R = 9.6;
+/** How high over the temple's stair the camera stays (m). */
+const STAIR_CLEAR = 3;
+/** How much bigger than life Dalí painted his door in the temple. */
+const DOOR_SCALE = 5.2;
 /** The launch camera: how far behind and above your ship it flies, and how wide it opens at full
  * boost. */
 const LAUNCH_CAM = { back: 25, up: 4.4, close: 19, wide: 22 };
@@ -143,6 +154,7 @@ export class MothershipScene {
   private doors: ReturnType<typeof pillDoor>[] = [];
   private sacred: ReturnType<typeof sacredRoom> | null = null;
   private shrine: ReturnType<typeof temple> | null = null;
+  private door: DoorView | null = null;
   private ball: ReturnType<typeof ballroom> | null = null;
   private rebels: { v: RebelView; pace?: [number, number, number]; guard?: boolean }[] = [];
   private robots: { v: RobotView; a: number }[] = [];
@@ -202,6 +214,14 @@ export class MothershipScene {
     this.rooms.push(c, this.sacred, this.shrine);
     for (const v of [h, ...this.rooms]) this.scene.add(v.group);
     this.scene.add(corridor(8, 0, -20), corridor(7, -76, -102));
+    // Dalí's painted door, always open, a hand off the floor in its arch.
+    this.door = buildDoor(this.env);
+    const { pos, yaw } = archAt(DALI_ARCH, 1.2);
+    this.door.group.position.set(pos[0], TEMPLE.y + (DOOR.tall + DOOR.off) * DOOR_SCALE, pos[1]);
+    this.door.group.rotation.y = yaw;
+    this.door.group.scale.setScalar(DOOR_SCALE);
+    this.door.update(1, 1);
+    this.scene.add(this.door.group);
     // Doors with their lance guards, one Nomad on each side, facing down the corridor.
     const k = kit();
     for (const g of this.ship.gates) {
@@ -362,6 +382,18 @@ export class MothershipScene {
     this.raf = requestAnimationFrame(loop);
   }
 
+  /** The ship stands still while you are in the throne room. */
+  pause() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  resume() {
+    if (this.raf) return;
+    this.last = 0;
+    this.start();
+  }
+
   frame(dt: number) {
     this.t += dt;
     stepShip(this.ship, this.pad, dt);
@@ -516,10 +548,12 @@ export class MothershipScene {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
     const head = new THREE.Vector3(s.you.pos[0], s.you.y + 2.4, s.you.pos[1]);
-    return {
-      at: new THREE.Vector3(head.x - fx * 7.5, head.y + 2.2, head.z - fz * 7.5),
-      look: head.clone().add(new THREE.Vector3(fx * 6, 0, fz * 6)),
-    };
+    const at = new THREE.Vector3(head.x - fx * 7.5, head.y + 2.2, head.z - fz * 7.5);
+    // Down the steep stair the steps behind you are higher than your head: over them, never under.
+    const [x, z] = s.you.pos;
+    const onStair = s.sealOpen && Math.abs(x) <= STAIR.x && z < STAIR.z0 && z > STAIR.z1 - 8;
+    if (onStair && at.z > z) at.y = Math.max(at.y, stairAt(at.z) + STAIR_CLEAR);
+    return { at, look: head.clone().add(new THREE.Vector3(fx * 6, 0, fz * 6)) };
   }
 
   private snapCamera() {
@@ -594,6 +628,7 @@ export class MothershipScene {
     this.yours?.dispose();
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
     this.fx?.dispose();
+    this.door?.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
         o.geometry.dispose();

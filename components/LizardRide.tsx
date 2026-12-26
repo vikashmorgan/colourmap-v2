@@ -37,6 +37,7 @@ const START: RideStatus = {
   beaten: 0,
   over: false,
   door: false,
+  riddle: null,
   crabs: 0,
   say: null,
 };
@@ -323,6 +324,22 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
                   : `${status.crabs} crabs left`}
             </span>
           )}
+          {status.riddle && (
+            <p
+              data-testid="riddle"
+              style={{
+                margin: '8px 0 0',
+                maxWidth: 'min(56vw, 300px)',
+                fontSize: 14,
+                lineHeight: 1.5,
+                fontStyle: 'italic',
+                color: '#F5ECDC',
+                textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+              }}
+            >
+              {status.riddle}
+            </p>
+          )}
         </div>
         <Link
           href={game ? FIGHTS_HREF : '/geometry-field/space'}
@@ -336,7 +353,8 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           data-testid="say"
           style={{
             position: 'absolute',
-            top: 'calc(72px + env(safe-area-inset-top))',
+            // Under the riddle, while there is one.
+            top: `calc(${status.riddle ? 208 : 72}px + env(safe-area-inset-top))`,
             left: 16,
             right: 16,
             margin: 0,
