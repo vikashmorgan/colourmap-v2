@@ -19,7 +19,8 @@ the big fur jacket. It's this super surrealistic room."
 - **His face**: hair combed straight back, dark eyes under heavy lids that come down to the iris, so he looks
   at you calmly and never stares, and Dalí's own moustache: thin and waxed, along the lip to the corners of
   the mouth, then swept up over the cheeks to two fine points as high as his eyes. (Asked 2026-12-26: "the
-  mustache is not exactly Dali's mustache, and his eyes look a bit crazy. But the fur is impressive.")
+  mustache is not exactly Dali's mustache, and his eyes look a bit crazy. But the fur is impressive.") His lips are thin and he smiles a little, at ease.
+  (Asked 2026-12-26: not a "dog face", "more like a normal, relaxed, happy face".)
 - **His anteater** goes ahead of him on a red lead, with two small chrome air bottles on its saddle.
 - **They leave marks in the sand**: his shoes, the point of the sword, and the pet's knuckles.
 - **One thing after another.** From 170 m he begins: an egg, a ride, an egg, then the door, and again, with
@@ -46,7 +47,11 @@ and riddles."
 - **The ride.** He taps the anteater twice with his sword. It swells to 3.3 times its size, he goes up in a
   leap, and rides it round at 2.6 m/s for 44 seconds, sword up like a lance, painting an egg into the sky
   every 7 seconds. Then he leaps down as it shrinks. You cannot walk through the great pet.
-- **The sky's eggs stay**, sixteen at most, bobbing and nodding like the others over Mars.
+- **The sky's eggs stay**, bobbing and nodding like the others over Mars, until there are too many. (Asked
+  2026-12-26: "maybe too many eggs is not good … so maybe they can just pop like bubbles, you know, in a
+  beautiful way".) When he hangs up the eighth, the four oldest go, one after another: the gold runs off
+  from the top, a soap film in the same shape is left and trembles, it tears open, and small gold drops
+  fall like rain. A riddle's great egg and the small moon stay.
 - **The sand's eggs** are painted before him, flick up, fall and thud into the sand, leaning, a quarter of
   their length buried. Every third is plain shell. Three lie there before you come; eight at most.
 - **Come within 10 m of one and it opens**, no button: it shakes, breaks along a jagged edge, and the cap tips
@@ -66,10 +71,15 @@ and riddles."
 - **The emperor** sits on a golden throne that hovers 3 m over the water, in a great pale winter fur with
   dark rosettes, one big stone on each hand, his anteater lying along his arms and his sword beside him.
   His head turns to you wherever you look from, and he blinks.
-- **The throne**: a tall flame of a back with wavy rays, pink and amber neon round it, his own moustache in
-  gold for a crest, and a tapering root with two neon rings that touches nothing.
-- **The room** has stopped obeying: stairs go up to nothing, golden eggs float, arches edged in pink and
-  amber neon go away behind him. The floor is chequered under still water that mirrors it all.
+- **The throne**: a round golden sun for a back, with broad rays all alike, one swaying, one short and
+  straight, a ring of neon on its disc, and a tapering root with two neon rings that touches nothing.
+  (Asked 2026-12-26: "a round sun on his chair … the golden stuff … around his chair too crazy. But the
+  color is cool".)
+- **The room** has stopped obeying: stairs go up to nothing, golden eggs float, arches edged in
+  neon go away behind him. The floor is chequered under still water that mirrors it all.
+- **One light.** Every tube, and what it throws on him, has the same colour at the same moment. It goes
+  slowly from pink to yellow and back, 48 seconds for a round. (Asked 2026-12-26: "all the lights to be
+  pink … or they slowly change from pink to yellow but all together, so they're all in one".)
 - **Kept out for now**: blue neon, columns, and doors or screens hanging in the air. (Asked 2026-12-26: "No
   blue neons and no pillars or screens for now".)
 - **You can fight here too**, on the water before the arches, while he watches (`drive-space.md`, "The duel

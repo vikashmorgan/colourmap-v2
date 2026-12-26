@@ -329,6 +329,28 @@ describe('the lizard ride, drawn', () => {
     expect(s.stroll.mode).toBe('walk');
   });
 
+  it("says so when Dalí's eggs begin to burst, once for a row of them", () => {
+    run(6);
+    statuses.length = 0;
+    const [was, taps] = [s.eggs.sky, s.eggs.sand];
+    s.eggs.sand = [];
+    s.eggs.sky = [1, 2].map((id) => ({
+      id,
+      kind: 'egg',
+      pos: [0, 0],
+      high: 20,
+      half: 4,
+      since: 9,
+      pop: 1.9 - id * 0.6,
+    }));
+    run(5);
+    expect(s.eggs.sky).toHaveLength(0);
+    expect(events.filter((e) => e.type === 'bubble')).toHaveLength(2);
+    expect(statuses.filter((x) => x.say?.includes('Pop'))).toHaveLength(1);
+    s.eggs.sky = was;
+    s.eggs.sand = taps;
+  });
+
   it("opens one of Dalí's eggs when you come up to it: a treasure, then a riddle to ride for", () => {
     s.again();
     s.ride.wait = 600;
