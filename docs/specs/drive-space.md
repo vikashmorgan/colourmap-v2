@@ -1879,7 +1879,7 @@ with "zenith to have that warm desert feel. Then the sun goes down, you get norm
   tallest over the fallen ring, and the sand, the rocks and the water glow green with them. A muted green, never
   neon. Which hour it belongs to is his to choose from pictures.
 - **Never too dark to play**: the moon always leaves the sand, the walls and the ships readable on a phone.
-- **Where:** the whole of the Mars you fly over, the lizard's dunes and the mounds' desert. Space, the jungle,
+- **Where:** the whole of the Mars you fly over, the dunes of the lizard and the petit vélo, and the mounds’ desert. Space, the jungle,
   the duel arenas and the insides of places keep their own light until their lamps are made for it.
 - **One number.** Anything new on Mars reads `AIR.uNight` (0 day, 1 night), or in GLSL `marsLit(colour)` for a
   colour painted for the day. A thing in `inAir()` needs nothing.
