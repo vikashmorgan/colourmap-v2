@@ -152,7 +152,7 @@ export class TownScene {
     this.plan.position.set(x, this.floor(x, z), z);
     this.plan.rotation.y = yaw;
     this.scene.add(marsSkyDome(), this.plan);
-    this.you = this.dressed(buildRebel(YOU[opts.who ?? 'lantern'], this.env), YOUR_SCALE);
+    this.you = this.dressed(buildRebel(YOU[opts.who ?? 'detective'], this.env), YOUR_SCALE);
     this.plan.add(this.you.group);
     this.lamp = new THREE.PointLight(this.side === 'rebel' ? '#ff9a48' : '#ff5a3a', 26, 15, 1.5);
     this.plan.add(this.lamp);

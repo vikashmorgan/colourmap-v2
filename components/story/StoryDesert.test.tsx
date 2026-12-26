@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { weaponName } from '@/lib/art/ride-saber';
 import type { DesertEvent, Step } from '@/lib/art/story';
 import type { Score } from './score';
 import type { StoryStatus } from './story-scene';
@@ -82,8 +83,10 @@ describe('the desert', () => {
     expect(s.pad.y).toBeGreaterThan(0.9);
     fireEvent.click(screen.getByRole('button', { name: /Change weapon/ }));
     expect(s.swapGun).toHaveBeenCalled();
-    show(s, { gun: 'saber' });
-    expect(screen.getByTestId('fire').textContent).toBe('Swing');
+    show(s, { gun: 'machine' });
+    expect(
+      screen.getByRole('button', { name: `Change weapon, now ${weaponName('machine')}` }),
+    ).toBeTruthy();
   });
 
   it('takes keys, and lets go of them when the window goes', async () => {

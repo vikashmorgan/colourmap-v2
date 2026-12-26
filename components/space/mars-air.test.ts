@@ -61,6 +61,6 @@ describe('the one Mars air', () => {
 });
 
 it('lets the sky go dark only at dusk, which only the story asks for', () => {
-  expect(AIR.uEmber.value).toBe(0);
-  expect(compiled(inAir(new THREE.MeshLambertMaterial()))).toContain('mix(c, late, uEmber)');
+  expect(AIR.uLate.value).toBe(0);
+  expect(compiled(inAir(new THREE.MeshLambertMaterial()))).toContain('mix(c, late, uLate)');
 });

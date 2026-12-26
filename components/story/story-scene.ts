@@ -229,8 +229,6 @@ export class StoryScene extends RideScene {
       c.pos = from(r.you.pos, yaw, FELLED);
       c.y = this.land.floor(...c.pos);
       c.yaw = yaw + Math.PI;
-      // He has knocked the blade out of your hand: no light between the two of you.
-      r.gun = 'ray';
       this.shake = 1.2;
       this.burst([r.you.pos[0], r.you.y, r.you.pos[1]], 16, 2.4, 4);
     }
@@ -356,7 +354,7 @@ export class StoryScene extends RideScene {
   private fall(dt: number) {
     const d = this.tale;
     this.late += (DUSK[d.step] - this.late) * (1 - Math.exp(-dt / 6));
-    AIR.uEmber.value = this.late;
+    AIR.uLate.value = this.late;
     this.sun.intensity = MARS_SUNLIGHT.power * (1 - 0.72 * this.late);
     this.fill.intensity = MARS_SUNLIGHT.fill * (1 - 0.42 * this.late);
     this.scene.environmentIntensity = 1 - 0.5 * this.late;
@@ -534,8 +532,14 @@ export class StoryScene extends RideScene {
     g.position.set(you.pos[0], you.y + 0.06 * down, you.pos[1]);
   }
 
+  /** Guns only: the light blade comes later in the story. */
+  swapGun() {
+    const gun = super.swapGun();
+    return gun === 'saber' ? super.swapGun() : gun;
+  }
+
   dispose() {
-    AIR.uEmber.value = 0;
+    AIR.uLate.value = 0;
     this.scatter();
     this.wreck.dispose();
     this.thread.dispose();

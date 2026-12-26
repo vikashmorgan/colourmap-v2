@@ -126,7 +126,7 @@ export class Plume {
             vec3 toSun = normalize(uSun);
             float back = pow(max(dot(normalize(vW - cameraPosition), toSun), 0.0), 3.0);
             float lit = clamp(0.30 + 0.5 * n + 0.35 * vU.y + 0.5 * back, 0.0, 1.0);
-            vec3 c = mix(uDark, uLit, lit * mix(1.0, 0.55, uEmber));
+            vec3 c = mix(uDark, uLit, lit * mix(1.0, 0.55, uLate));
             c += vec3(1.0, 0.34, 0.07) * uEmber * exp(-vK * 16.0) * (0.35 + 0.5 * n);
             gl_FragColor = vec4(marsAir(c, vW), a);
           }`,

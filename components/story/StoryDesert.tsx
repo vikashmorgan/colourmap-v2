@@ -3,13 +3,12 @@
 /** The desert of the story's opening (docs/specs/drive-story.md): the crash, the walk, the lizard men. */
 
 import { useEffect, useRef, useState } from 'react';
-import { BladeAudio } from '@/components/blade/sound';
 import { padOf } from '@/components/Mothership';
 import { loadSpaceDesign } from '@/components/SpaceFlight';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
-import { rideCue, saberCue } from '@/lib/art/lizard-sound';
+import { rideCue } from '@/lib/art/lizard-sound';
 import { type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { type Answer, type DesertEvent, type Step, TALK } from '@/lib/art/story';
 import { WEATHERS } from '@/lib/art/weather';
@@ -67,10 +66,8 @@ export default function StoryDesert({
     const keys = new Set<string>();
     // Its effects only: the desert has its own score.
     const sound = new SpaceSound(undefined, undefined, undefined, false);
-    const blade = new BladeAudio();
     const wake = () => {
       sound.start();
-      blade.start();
       score.start();
     };
     const steer = () => {
@@ -125,8 +122,6 @@ export default function StoryDesert({
           for (const e of events) {
             const cue = rideCue(e, ear);
             if (cue) sound.play(cue);
-            const swing = saberCue(e);
-            if (swing) blade.play(swing);
           }
         };
         setStatus(scene.now());
@@ -148,7 +143,6 @@ export default function StoryDesert({
       window.removeEventListener('blur', still);
       for (const w of wakes) window.removeEventListener(w, wake);
       sound.dispose();
-      blade.dispose();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
@@ -239,7 +233,7 @@ export default function StoryDesert({
             {weaponName(status.gun as Weapon)}
           </button>
           <button type="button" data-testid="fire" {...fire} style={fireLook}>
-            {status.gun === 'saber' ? 'Swing' : 'Fire'}
+            Fire
           </button>
         </nav>
       )}

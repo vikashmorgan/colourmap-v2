@@ -24,6 +24,20 @@ describe('the detective’s model', () => {
     expect(statSync('public/models/detective.bin').size).toBeLessThan(1e6);
   });
 
+  it('wears a hat: a brim much wider than his face, tilted, higher on his open left side', () => {
+    const p = readModel(model()).attributes.position;
+    // the outermost points of the head on each side, from the eyes up
+    let left = [0, 0];
+    let right = [0, 0];
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) < 1.66) continue;
+      if (p.getX(i) > left[0]) left = [p.getX(i), p.getY(i)];
+      if (p.getX(i) < right[0]) right = [p.getX(i), p.getY(i)];
+    }
+    expect(left[0] - right[0]).toBeGreaterThan(0.24);
+    expect(left[1] - right[1]).toBeGreaterThan(0.03);
+  });
+
   it('stands on the floor, a person tall, every point held by bones he has', () => {
     const geo = readModel(model());
     geo.computeBoundingBox();

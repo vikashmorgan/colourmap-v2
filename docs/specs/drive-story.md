@@ -43,7 +43,8 @@ One line of story runs through seven steps. Every step but the crash can be play
    is not in yet; the order planned is the lizard men's camp, the outpost, then the radio tower.
 
 - **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
-  The other button changes weapon: ray gun, machine gun, lightsaber. No lizard to ride yet.
+  The other button changes weapon: ray gun or machine gun. He has no lightsaber yet: he finds it later
+  in the story. No lizard to ride yet.
 - **Life.** Bites and blades cost life. A step won gives it all back. With none left the picture goes
   dark and that step starts again; nothing else is lost.
 - **Dusk.** The light goes from gold to deep red while you walk, so that the outpost's fire shows.

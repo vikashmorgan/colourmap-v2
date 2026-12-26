@@ -13,3 +13,12 @@ it('rises by itself, and is not drawn when there is none', () => {
     p.dispose();
   }
 });
+
+it("names nothing the air already names, or the card's shader would not compile", () => {
+  const p = new Plume(SMOKE);
+  const code = p.mesh.material.fragmentShader;
+  const names = [...code.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]);
+  expect(names).toContain('uSun');
+  expect(names).toEqual([...new Set(names)]);
+  p.dispose();
+});
