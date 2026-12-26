@@ -274,7 +274,7 @@ export class DuelScene {
       for (const [kind, n] of beasts.cast)
         for (let i = 0; i < n; i++) this.shelve(beasts.build(kind, this.env, i));
     } else {
-      for (const skin of ['guard', 'guard', 'guard', 'rival'] as Skin[])
+      for (const skin of ['drifter', 'sneak', 'guard', 'guard', 'guard', 'rival'] as Skin[])
         this.seat(new DuelBody(skin, this.env));
       for (let i = 0; i < 3; i++) this.shelve(crabView('scuttler', this.env, i));
       this.shelve(crabView('brute', this.env));
@@ -474,7 +474,7 @@ export class DuelScene {
       }
       let fist = this.fists.get(f.id);
       if (!fist) {
-        const skin: Skin = f.kind === 'rival' ? 'rival' : 'guard';
+        const skin = f.kind as Skin;
         const i = this.bench.findIndex((b) => b.skin === skin);
         const body = i >= 0 ? this.bench.splice(i, 1)[0] : new DuelBody(skin, this.env);
         fist = this.enlist(f, body);
