@@ -248,11 +248,7 @@ export function marsWorld(): MarsWorldView {
   // The mounds the aliens build (docs/specs/drive-mounds.md).
   add(moundField);
   // The huge orange moon, low ahead of the fight.
-  add(() => {
-    const moon = marsMoon();
-    moon.position.set(-2600, 1300, 7600);
-    return moon;
-  });
+  add(marsMoon);
   // The Rebel city: the works, the towers in the dust and the dome city (lib/art/mars-city.ts).
   let city: MarsCityView | null = null;
   add(() => {

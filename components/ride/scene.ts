@@ -240,6 +240,7 @@ export class RideScene {
     this.scene.add(this.fx.group, this.dust.points, this.fire.group, this.tracks.mesh);
     // The first wave's crabs are made now, while the desert loads.
     for (let i = 0; i < 3; i++) this.shelve(buildFoe('scuttler', this.env, i));
+    this.shelve(buildFoe('golden', this.env, 0));
     if (opts.game) {
       for (let i = 0; i < 3; i++) this.shelve(buildFoe('mason', this.env, i));
       this.shelve(buildFoe('nest', this.env, 0));
@@ -912,6 +913,10 @@ function buildFoe(kind: FoeKind, env: THREE.Texture | null, look: number): FoeVi
   if (kind === 'nest') return buildNest();
   if (kind === 'mason' || kind === 'warden') return buildTermite(kind, env, look);
   const v = buildSpaceCrab(kind, env, look);
+  // It throws a shadow on the sand, all but its glass and its glow.
+  v.group.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.castShadow = !(o.material as THREE.Material).transparent;
+  });
   return {
     group: v.group,
     kind,

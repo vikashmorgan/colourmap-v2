@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { STORM_EVERY, STORM_LAST } from '@/lib/art/mars-light';
+import { MARS_MOON } from '@/lib/art/mars-ring';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { AIR } from './mars-air';
 import { marsGate, marsWorld } from './mars-props';
@@ -67,7 +68,7 @@ describe('the Mars props', () => {
     });
     expect((desert as THREE.Object3D | null)?.position.y).toBe(MARS_GROUND);
     expect(dishes).toBe(marsDishSpots().length);
-    expect((moon as THREE.Object3D | null)?.position.y).toBeGreaterThan(1000);
+    expect((moon as THREE.Object3D | null)?.position.toArray()).toEqual(MARS_MOON.at);
     // Nothing on the desert floor rises above where you may fly.
     const top = new THREE.Box3().setFromObject(desert as unknown as THREE.Object3D).max.y;
     expect(top).toBeLessThanOrEqual(MARS_GROUND);

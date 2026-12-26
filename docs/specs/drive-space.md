@@ -1317,8 +1317,10 @@ that looks visually amazing", then "All of them" to a list of eight ideas. Where
 - **One story.** The city's windows, the glow in the domes and the light they spill on the sand
   breathe in one slow wave that goes out from the works, on the same beat as the ore (6.25 s).
 - **Empty desert, one giant landmark.** The north is left to the dunes and **the fallen ring**: the
-  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. Seen from the middle of the
-  fight, the moon hangs inside it. It broke near the top. Some windows are still warm and the pulse
+  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. The orange
+  moon hangs whole inside it, clear of both its arms, from the northern dunes where you ride and fight
+  (asked 2026-12-26: "the composition is not perfect … So that it fits and it has a cool mood"); from
+  other sides the two part. It broke near the top. Some windows are still warm and the pulse
   runs round it to the break. The band is solid; fly through the middle or the gap. The moon is
   paler and calmer, in the sand's own colours.
 - **Moments that move.**
@@ -1626,7 +1628,7 @@ light, reflections. The sky seems to be pretty good." So the sky stays as it was
   None over the deep mine; in the race your racer keeps its own shadow. (`components/space/ground-light.ts`)
 - **On a slow device** the glow is the first thing to go, and it stays off until you start again.
 
-## The duel arenas (built 2026-12-24)
+## The duel arenas (built 2026-12-24, two more 2026-12-26)
 
 Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
 fighting arena in the sand … above one of the stones … on a station in the sky in a copper golden dome.
@@ -1635,7 +1637,11 @@ to be simple and useful, and think about how it can be aesthetically beautiful".
 the fight itself has its own part of this spec. The plan is data in `lib/art/duel-arenas.ts`; each place
 is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts` puts it in its world.
 
-- **One floor, four places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
+Asked 2026-12-26, of the fallen ring and its moon: "That could also be an arena there. So we have this
+view in the background. That's a really good view for a fighting arena", and "Salvador Dali's room is
+also an arena for fighting. It looks great."
+
+- **One floor, six places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
   above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
   everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
 - **The Ring Temple** is the roof of a stepped temple in the jungle city. Four gold horns carry seven
@@ -1651,10 +1657,19 @@ is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts
   floor with a star laid in it, and a golden bell under the round light at the top.
 - **The Red Lake** hangs over the liquid at the bottom of the Deep Mine, on six legs with a toothed ring
   turning round them. The lake glows up through the gaps in the floor. A bridge joins it to the rock.
+- **The Broken Ring** is the piece that broke off the fallen ring. It lies in the dunes like the back of
+  a whale, with tall bent ribs at both ends of a round deck, and faces the ring it came from: the whole
+  moon inside it, the elephants crossing before it now and then, the low sun behind you. The deck has the
+  same picture laid in it: a ring, open where the great one broke, round a worn moon.
+- **Dalí's Throne Room** is his own room, unchanged (`drive-dali.md`). You fight on the still water
+  before the arches, over the chequered floor, and he watches from his throne. The water shows both
+  blades a second time. Great golden eggs hang far out over it on the other sides.
 - **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
   the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
   of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
-  clears. Mine: a jet of red liquid shoots up through the floor.
+  clears. Mine: a jet of red liquid shoots up through the floor. Broken Ring: light runs
+  round the whole great ring to its break, and moonlight falls through it on the rival. Throne room: a
+  soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them.
 - **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so
   either fighter can call it and either can get away.
 - **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.
