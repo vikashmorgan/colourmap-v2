@@ -87,8 +87,13 @@ describe('the air of the jungle', () => {
     const at = new THREE.Vector3(0, MARS_GROUND + 60, 0).applyMatrix4(MIST.uShadeAt.value);
     expect(at.x).toBeCloseTo(0.5);
     expect(at.y).toBeCloseTo(0.5);
-    bakeShade(renderer, scene, 32);
+    const letGo = bakeShade(renderer, scene, 32);
     expect(seen).toHaveLength(4);
+    // Left for good, the shade goes too, and nothing asks for it any more.
+    letGo();
+    expect(MIST.uShaded.value).toBe(0);
+    expect(MIST.uShade.value).toBeNull();
+    expect(MIST.uTops.value).toBeNull();
   });
 
   it('has a sky that is never culled', () => {
