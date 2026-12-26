@@ -1,6 +1,6 @@
 # Drive: Dalí
 
-Rules: `lib/art/dali-stroll.ts`. View: `components/dali/**`. The walk lives in the lizard ride's desert
+Rules: `lib/art/dali-stroll.ts`, `lib/art/dali-eggs.ts`. View: `components/dali/**`. The walk lives in the lizard ride's desert
 (`drive-lizard.md`); the throne room is `components/ThroneRoom.tsx`.
 
 ## Why
@@ -22,13 +22,44 @@ the big fur jacket. It's this super surrealistic room."
   mustache is not exactly Dali's mustache, and his eyes look a bit crazy. But the fur is impressive.")
 - **His anteater** goes ahead of him on a red lead, with two small chrome air bottles on its saddle.
 - **They leave marks in the sand**: his shoes, the point of the sword, and the pet's knuckles.
+- **One thing after another.** From 170 m he begins: an egg, a ride, an egg, then the door, and again, with
+  5 seconds of walking between. What cannot be now, as a door for one who is far off, is passed over.
 - **He paints a door.** Within 65 m of you, far enough that a lizard at a run can still stop for it, he stops, turns side on, and draws a door in the air with the
   point of his sword: one wet golden line that runs, in 4.5 seconds. It opens from the middle onto his
   throne room, the throne empty, because he is out here. He then looks at you.
 - **Step through** within 28 m, by the button or F. Mars stands still while you are away, crabs and all.
-  When you are back, or go farther than 110 m, the door fades, he walks on, and paints again no sooner
-  than 10 seconds later.
+  When you are back, or go farther than 110 m, or leave it waiting for 40 seconds, the door fades and he
+  walks on.
 - He is no fighter: nothing hits him and he hits nothing.
+
+## The golden eggs
+
+Asked 2026-12-26: "the door that he paints is really cool, but he can also paint golden eggs … and then the
+golden eggs become real. … sometimes he touches his animal with his stick, and the animal becomes big, and
+then he rides the animal slowly and with style, and paints golden eggs into the sky … and the golden eggs
+like appear and stay there." And: "some eggs that fall to the ground and stay there like kind of a quarter
+buried in the sand. Some of them could also be normal eggs. And in them you can find treasures … mysteries
+and riddles."
+
+- **Painting one.** Paint runs from the point of his sword. He draws the outline, then fills it from the
+  foot up in long strokes with a ragged wet edge, and it is real: polished gold that mirrors Mars.
+- **The ride.** He taps the anteater twice with his sword. It swells to 3.3 times its size, he goes up in a
+  leap, and rides it round at 2.6 m/s for 44 seconds, sword up like a lance, painting an egg into the sky
+  every 7 seconds. Then he leaps down as it shrinks. You cannot walk through the great pet.
+- **The sky's eggs stay**, sixteen at most, bobbing and nodding like the others over Mars.
+- **The sand's eggs** are painted before him, flick up, fall and thud into the sand, leaning, a quarter of
+  their length buried. Every third is plain shell. Three lie there before you come; eight at most.
+- **Come within 10 m of one and it opens**, no button: it shakes, breaks along a jagged edge, and the cap tips
+  over. What is in it rises, turns and is gone after 8 seconds; the shell sinks into the sand after 16. What is said
+  of it stays for 4 seconds; other news waits that long.
+- **Treasures**: a soft watch, a pearl, a golden ant. Each gives the lizard 30 life and a fresh superboost.
+- **Mysteries**: an egg in the egg, which flies up and stays; a swarm of butterflies; a small moon that
+  climbs out and stays up.
+- **Riddles**, told by his moustache in gold. The riddle stays on the screen until you solve it, with a hint
+  after 45 seconds, and only one comes at a time. Each answer is a place on the dunes: the stone honeycomb,
+  the stone wave, the heart of the fallen ring, the stone men in their hats. Ride there and a great golden
+  egg rises out of the ground before you and stays, and you are paid like a treasure.
+- **Nothing is kept** between visits: every visit starts with a fresh set.
 
 ## The throne room
 

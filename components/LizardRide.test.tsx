@@ -56,6 +56,7 @@ const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   beaten: 0,
   over: false,
   door: false,
+  riddle: null,
   crabs: 0,
   say: null,
   ...o,
@@ -283,6 +284,21 @@ describe('LizardRide', () => {
     FakeScene.broken = true;
     render(<LizardRide />);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/WebGL/));
+  });
+
+  it('keeps the riddle you are at on the screen until it is solved', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('riddle')).toBeNull();
+    act(() =>
+      s.onStatus(status({ riddle: 'A thousand rooms and not one door.', say: 'All clear.' })),
+    );
+    expect(screen.getByTestId('riddle').textContent).toBe('A thousand rooms and not one door.');
+    // What else is said goes under it.
+    const top = () => Number.parseInt(screen.getByTestId('say').style.top.slice(5), 10);
+    const under = top();
+    act(() => s.onStatus(status()));
+    expect(screen.queryByTestId('riddle')).toBeNull();
+    expect(top()).toBeLessThan(under);
   });
 
   it("steps through Dalí's door by button or key, holds Mars still, and comes back", async () => {
