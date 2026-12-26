@@ -1735,3 +1735,25 @@ rock, magma, copper and a little gold, pale shores. This replaces what round 25 
 - **Solid**: the feet of the arches and the wells. The lamps are not.
 - Code: where it lies `lib/art/space-rally-land.ts`, how it looks `components/space/rally-way.ts` and the
   sand in `components/space/rally-land.ts`.
+
+## Round 43: the dust walkers (built 2026-12-25)
+
+Asked 2026-12-25: "And Salvador Dali's elephants walk through the desert in the distance. But sometimes
+you can see them, but generally more like shadows. You know, the elephants with the tall, long legs",
+then "there's 3 elephants, one behind the other. So they create this atmosphere".
+
+- **Three in a line**, one behind the other, about 500 m tall on legs as thin as reeds. Our own animals:
+  small worn bodies, domed heads, long trunks, and knots in their legs. The first of each three carries
+  a little copper dome with a lamp burning in it.
+- **Four such lines**, one on each side of the map, so there is one to find wherever you look: north
+  before the moon, east before the low sun, south behind the race, west past the crystals.
+- **Shadows, mostly.** They are the colour of the sky behind them gone dark, with dust drifting across
+  them and their feet lost in it. Once in each crossing the dust opens for about half a minute and you
+  see their hide, their tusks and the gold light on them. Only the lamp always shows.
+- **Slow.** A step takes about 14 seconds. A foot that is down never slides. Trunk and ears swing.
+  They come out of the dust, cross in about three minutes, go back into it, and later return the other way.
+- **Always far off.** Come nearer than 1300 m and they begin to go; at 650 m there is nothing there. So
+  they are never in the way of a ship, a shot or a race. A storm hides them.
+- **Long shadows on the sand**, away from the low sun.
+- The same walkers cross the desert of the lizard ride (`drive-lizard.md`).
+- Code: `lib/art/dust-walkers.ts` (where, which foot, how clear), `components/space/dust-walkers.ts`.

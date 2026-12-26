@@ -7,6 +7,7 @@ class FakeScene {
   static fail = false;
   pad = { x: 0, y: 0, guard: false, view: 0 };
   pressed: string[] = [];
+  duel: { lock: object | null } = { lock: null };
   again = vi.fn();
   dispose = vi.fn();
   resize = vi.fn();
@@ -60,7 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('the blade fight on screen', () => {
@@ -123,6 +124,47 @@ describe('the blade fight on screen', () => {
     expect(s.pressed).toEqual([what]);
   });
 
+  it('puts the button low in the middle while blades are locked, and any tap pushes', async () => {
+    const s = await mount();
+    s.duel.lock = {};
+    act(() => {
+      s.onStatus(status({ prompt: { kind: 'lock', foe: 1 }, lock: 0.5 }));
+      s.onPrompt({ x: 0.7, y: 0.3 });
+    });
+    const button = screen.getByTestId('prompt');
+    expect(button.style.left).toBe('50%');
+    expect(button.style.bottom).not.toBe('');
+    expect(screen.getByRole('navigation', { name: 'Fight' }).style.opacity).toBe('0.18');
+    fireEvent.pointerDown(screen.getByTestId('blade-canvas'));
+    expect(s.pressed).toEqual(['strike']);
+    // The button itself counts once.
+    fireEvent.pointerDown(button);
+    expect(s.pressed).toEqual(['strike', 'strike']);
+    act(() => s.onStatus(status()));
+    fireEvent.pointerDown(screen.getByTestId('blade-canvas'));
+    expect(s.pressed).toHaveLength(2);
+    expect(screen.getByRole('navigation', { name: 'Fight' }).style.opacity).toBe('1');
+  });
+
+  it.each([
+    ['the fight ends', { over: 'down' as const }],
+    ['the button goes away', {}],
+  ])('lets the guard down when %s under the thumb', async (_, after) => {
+    const s = await mount();
+    act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1 } })));
+    const which = 'over' in after ? screen.getByRole('navigation', { name: 'Fight' }) : null;
+    const button = which
+      ? [...which.querySelectorAll('button')].find((b) => b.textContent === 'Guard')
+      : screen.getByTestId('prompt');
+    fireEvent.pointerDown(button as Element);
+    expect(s.pad.guard).toBe(true);
+    // Something else on the panel changes: it stays up.
+    act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1 }, life: 0.5 })));
+    expect(s.pad.guard).toBe(true);
+    act(() => s.onStatus(status(after)));
+    expect(s.pad.guard).toBe(false);
+  });
+
   it('holds the guard from the button that comes up', async () => {
     const s = await mount();
     act(() => s.onStatus(status({ prompt: { kind: 'guard', foe: 1 } })));
@@ -175,8 +217,8 @@ describe('the blade fight on screen', () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
     const choice = await screen.findByRole('region', { name: 'Where to fight' });
-    // Five places, and the two you can be.
-    expect(choice.querySelectorAll('button')).toHaveLength(7);
+    // Five places, and the swap to the extra character.
+    expect(choice.querySelectorAll('button')).toHaveLength(6);
     expect(FakeScene.made).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
@@ -186,19 +228,17 @@ describe('the blade fight on screen', () => {
     expect(arenaPlace).toHaveBeenCalledWith('temple', paper, false);
   });
 
-  it('fights as the character you choose, and remembers it', async () => {
+  it('fights as Lantern, or as Shades for this visit when you swap', async () => {
+    expect((await mount()).opts.who).toBe('lantern');
+    cleanup();
+    FakeScene.made = [];
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
-    const shades = await screen.findByRole('button', { name: 'Shades' });
-    fireEvent.click(shades);
-    expect(shades.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(await screen.findByRole('button', { name: 'Play as Shades' }));
+    expect(screen.getByRole('button', { name: 'Back to Lantern' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
     expect(FakeScene.made[0].opts.who).toBe('shades');
-    cleanup();
-    FakeScene.made = [];
-    window.history.replaceState(null, '', '/?place=ball');
-    expect((await mount()).opts.who).toBe('shades');
   });
 
   it('lets you go and fight somewhere else when it is over', async () => {

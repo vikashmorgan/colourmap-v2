@@ -18,8 +18,9 @@ after a jump, runs a bit and you can start again".
 
 ## What it is
 
-You are the main character you chose in the Space game, Lantern or Shades (`drive-mothership.md`), sitting on a long robot lizard in the northern dunes of the
-same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind.
+You are Lantern, the main character of the Space game (or Shades, when you swapped to him: `drive-mothership.md`), sitting on a long robot lizard in the northern dunes of the
+same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind. Now and then three long-legged elephants cross far off, mostly as
+shadows (`drive-space.md`, "Round 43").
 
 - **The lizard** is worn sand and copper: overlapping shells with a seam of warm light between them,
   a row of fins, pale copper claws (never black). Its head is an open metal frame with a jaw on
@@ -65,6 +66,32 @@ same Mars: the fallen copper ring and the orange moon ahead, the dome city and t
   speed the lizard runs over the small ones. A snap only costs you speed, or shoves you back on foot.
   There is no life to lose and no score.
 
+## Dalí
+
+He walks his anteater on the dunes ahead of where you start, and paints a door when you come near. See
+`drive-dali.md`.
+
+## Wild snails
+
+Asked 2026-12-25: "when I'm in my lizard … I can see like other mounts in the game, like the snails on
+the desert, like 2 or 3 of them, and I can like chase for them and try to like ride them". They are in
+the ride and in the game. The snail itself, how it looks, crawls and rolls, has its own spec
+(`drive-snail.md`). Each of the three has other glasses: aviators, none, round ones.
+
+- **Three** wander about 80 to 150 m off. One you leave 340 m behind turns up ahead of you again, wild.
+- From 48 m a wild one **sees you** and rolls away in its shell. Near you it keeps its eyes on you, over
+  its shoulder if it must. It has two rolls in it, then it is out
+  of breath and only crawls; 12 s without seeing you give it its breath back. Running after one takes
+  about 18 s, with a superboost about 4 s.
+- **Jump on the snail** shows when its saddle is within 10 m of yours, at any speed and from the air
+  too. You turn one somersault over to it, and always land on it. One nobody has ridden bolts with
+  you on it; from then on it is tame, and waits where you leave it.
+- **On its back** you steer, shoot and superboost, which is its roll. Rolling it flattens small crabs;
+  crawling, a bite slows it. Leap, Kickflip and Stand up belong to the lizard.
+- **The lizard comes after you**, on its wings when you are more than 60 m ahead. Jump on the lizard
+  shows when it is near; Get off when the snail is slow. After a jump you sit for a second before the
+  button shows again.
+
 ## Lizard Rider, the game
 
 Asked 2026-12-25: "Can I open lizard rider as its own entry point against the crabs and the
@@ -94,6 +121,18 @@ The quiet ride at `/geometry-field/ride` keeps its crabs only, with no life to l
 - Sand lies in the clefts between rocks that are too narrow to walk in, so a gully can be crossed.
 - Rock seen from closer than 90 m shows fine beds, grit and thin cracks. Moss seen from closer than 90 m shows knots and crumbs with sand between them.
 
+## Tracks in the sand
+
+Asked 2026-12-25: "when we walk on the sand, it leaves a trace in the sand behind us."
+
+- Every paw that comes down presses its five toes into the sand, and the tail draws a line between
+  them. On foot you leave boot prints, left and right. A snail leaves a broad, shallow furrow.
+- Each mark is a hollow in the low sun: dark inside, with a lit rim. They show up to 150 m off, and
+  the wind has blown them over after 90 s. On a phone the last 500 are kept, on a computer 1200.
+- Nothing is left on rock, nor while the lizard, or you, is in the air.
+- `components/ride/tracks.ts` holds them. Another mount leaves its own with a `Trail`, or a `press`
+  for each foot.
+
 ## Controls
 
 | | Phone | Keys |
@@ -105,7 +144,7 @@ The quiet ride at `/geometry-field/ride` keeps its crabs only, with no life to l
 | Superboost | Superboost | Shift |
 | Up on two legs, down on fours | Stand up, All fours | R |
 | Change gun | the gun's name | G |
-| Get off, climb on | the button when it shows | E or Enter |
+| Get off, climb on, jump across | the button when it shows | E or Enter |
 
 On a computer these keys are written at the bottom left; on a touch screen the thumb stick shows there.
 

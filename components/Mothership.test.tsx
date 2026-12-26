@@ -88,6 +88,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('Mothership', () => {
@@ -98,17 +99,19 @@ describe('Mothership', () => {
     expect(screen.getByTestId('room').textContent).toBe('Temple');
   });
 
-  it('makes you Lantern or Shades on the spot, and remembers it', async () => {
+  it('makes you Lantern, with Shades one tap away and one tap back', async () => {
+    // A choice kept by the first version of this button no longer counts.
+    localStorage.setItem('drive.space.character', 'shades');
     const s = await mount();
     expect(s.who).toBe('lantern');
-    fireEvent.click(screen.getByRole('button', { name: 'Shades' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(s.who).toBe('shades');
     expect(FakeScene.made).toHaveLength(1);
     cleanup();
-    expect((await mount()).who).toBe('shades');
-    expect(screen.getByRole('button', { name: 'Shades' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    const again = await mount();
+    expect(again.who).toBe('shades');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Lantern' }));
+    expect(again.who).toBe('lantern');
   });
 
   it('shows the action button only when something is in reach', async () => {
