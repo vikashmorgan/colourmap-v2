@@ -23,6 +23,7 @@ import {
   CLAW,
   crabsLeft,
   FOES,
+  type Foe,
   type FoeKind,
   gather,
   kickflip,
@@ -44,6 +45,7 @@ import {
 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import type { ScorpionWhat } from '@/lib/art/scorpion';
 import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
 import {
   budgetFrame,
@@ -56,6 +58,7 @@ import {
 import type { Ear } from '@/lib/art/space-sound';
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
+import { buildScorpion } from './scorpion';
 import { buildSnail, type SnailView, snailTrail, type TrailView } from './snail';
 import { SNAIL_LOOKS } from './snail-eyes';
 import { buildNest, buildTermite, type FoeView } from './termite';
@@ -149,8 +152,9 @@ export class RideScene {
   private snails = new Map<number, SnailView>();
   /** The amber each one leaves on the sand. */
   private slime = new Map<number, TrailView>();
-  /** It has told you once that there are wild snails. */
+  /** It has told you once that there are wild snails, and what moves under the sand. */
   private toldWild = false;
+  private toldStir = false;
   private spare: FoeView[] = [];
   /** Dalí and his anteater, out for a walk. */
   readonly stroll: Stroll = newStroll();
@@ -239,6 +243,7 @@ export class RideScene {
     this.scene.add(this.fx.group, this.dust.points, this.fire.group, this.tracks.mesh);
     // The first wave's crabs are made now, while the desert loads.
     for (let i = 0; i < 3; i++) this.shelve(buildFoe('scuttler', this.env, i));
+    this.shelve(buildFoe('scorpion', this.env, 0));
     if (opts.game) {
       for (let i = 0; i < 3; i++) this.shelve(buildFoe('mason', this.env, i));
       this.shelve(buildFoe('nest', this.env, 0));
@@ -391,6 +396,10 @@ export class RideScene {
         // The first one is worth a word; after that you know them.
         if (e.type === 'wild' && this.toldWild) return undefined;
         if (e.type === 'wild') this.toldWild = true;
+        if (e.type === 'scorpion' && e.what === 'stir' && !this.toldStir) {
+          this.toldStir = true;
+          return 'Something moves under the sand!';
+        }
         return SAY[e.type];
       })
       .find(Boolean);
@@ -719,6 +728,7 @@ export class RideScene {
     for (const [id, v] of this.crabs) {
       if (crabs.some((c) => c.id === id)) continue;
       this.crabs.delete(id);
+      this.furrows.delete(-id);
       this.shelve(v);
     }
     for (const c of crabs) {
@@ -728,7 +738,22 @@ export class RideScene {
         this.crabs.set(c.id, v);
       }
       v.update(this.t, c, this.world.land.floor, dt);
+      if (c.kind === 'scorpion') this.drawFurrow(c);
     }
+  }
+
+  /** The sand heaves over a scorpion as it tunnels, and keeps its furrow. */
+  private drawFurrow(c: Foe) {
+    const on = c.scorpion?.act === 'tunnel';
+    let trail = this.furrows.get(-c.id);
+    if (!trail && on) {
+      trail = new Trail(this.tracks, 'furrow', 1.5);
+      this.furrows.set(-c.id, trail);
+    }
+    trail?.go(...c.pos, on);
+    if (!on || Math.random() > 0.5) return;
+    const at = new THREE.Vector3(c.pos[0], this.world.land.floor(...c.pos), c.pos[1]);
+    this.kick(at, 1, 0.8, c.yaw);
   }
 
   private drawEvents(dt: number, events: RideEvent[]) {
@@ -739,7 +764,8 @@ export class RideScene {
       if (e.type === 'touch') {
         this.burst(e.pos, this.phone ? 10 : 18, 3 * e.hard, 5);
         this.shake = Math.max(this.shake, 0.4 * e.hard);
-      } else if (e.type === 'dig') this.burst(e.pos, this.phone ? 8 : 14, 2.6, 6);
+      } else if (e.type === 'scorpion') this.drawScorpion(e.what, e.pos);
+      else if (e.type === 'dig') this.burst(e.pos, this.phone ? 8 : 14, 2.6, 6);
       else if (e.type === 'leap') {
         const { pos, y } = this.ride.lizard;
         this.burst([pos[0], y, pos[1]], this.phone ? 6 : 12, 2.2, 3);
@@ -775,6 +801,23 @@ export class RideScene {
     }
     this.fx.update(dt, this.ride.bolts, this.camera.position);
     this.fire.update(dt, this.ride.balls, this.height * RATIO_STEPS[this.budget.step]);
+  }
+
+  /** The sand a scorpion throws: most of all when it bursts out. */
+  private drawScorpion(what: ScorpionWhat, pos: [number, number, number]) {
+    const hard = { stir: 0.3, burst: 1, stab: 0.45, dive: 0.7 }[what];
+    this.burst(pos, Math.round((this.phone ? 14 : 30) * hard), 2 + 3 * hard, 3 + 7 * hard);
+    // A column goes straight up with it.
+    if (what === 'burst')
+      for (let i = 0; i < (this.phone ? 6 : 14); i++)
+        this.dust.puff(
+          new THREE.Vector3(...pos),
+          new THREE.Vector3(rand(-2.5, 2.5), rand(7, 17), rand(-2.5, 2.5)),
+          rand(2.5, 4.5),
+          rand(1, 2),
+        );
+    const near = Math.hypot(pos[0] - this.camAt.x, pos[2] - this.camAt.z);
+    this.shake = Math.max(this.shake, 0.8 * hard * Math.max(0, 1 - near / 70));
   }
 
   /** A ring of sand thrown up from a place. */
@@ -906,9 +949,10 @@ export class RideScene {
   }
 }
 
-/** One of what comes at you: a crab, a termite, or a mound. */
+/** One of what comes at you: a crab, a termite, a mound, or a scorpion. */
 function buildFoe(kind: FoeKind, env: THREE.Texture | null, look: number): FoeView {
   if (kind === 'nest') return buildNest();
+  if (kind === 'scorpion') return buildScorpion(env, look);
   if (kind === 'mason' || kind === 'warden') return buildTermite(kind, env, look);
   const v = buildSpaceCrab(kind, env, look);
   return {

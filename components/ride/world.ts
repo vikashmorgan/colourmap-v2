@@ -100,7 +100,11 @@ export function rideWorld(): RideWorld {
   return {
     group,
     ground,
-    land: { floor: ground.floor, hold: (p, r, y) => holdIn(solid, p, r, y) },
+    land: {
+      floor: ground.floor,
+      hold: (p, r, y) => holdIn(solid, p, r, y),
+      sand: (x, z) => ground.sand(x, z) !== null,
+    },
     update(t, camera) {
       stepAir(t);
       tick(devils, t);

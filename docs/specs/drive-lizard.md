@@ -62,6 +62,7 @@ shadows (`drive-space.md`, "Round 43").
   its shell and nothing of them shows.
 - **Get off** shows when it goes slowly, **Climb on** when you stand beside it. On foot you walk and
   shoot; walk away and it follows you, then waits at your side.
+- **Scorpions** hide in the sand and burst out at you (see "Scorpions").
 - **Crabs** dig themselves out of the sand ahead of you in waves, with a quiet stretch after each. At
   speed the lizard runs over the small ones. A snap only costs you speed, or shoves you back on foot.
   There is no life to lose and no score.
@@ -92,6 +93,33 @@ the ride and in the game. The snail itself, how it looks, crawls and rolls, has 
   shows when it is near; Get off when the snail is slow. After a jump you sit for a second before the
   button shows again.
 
+## Scorpions
+
+Asked 2026-12-26: "add scorpions that … are in the middle of the deserts, and they just like move up from
+the sand and appear and attack you as enemies". They are in the ride and in the game.
+
+- **One hides ahead of you**, 58 to 92 m off, never under rock. Only the end of its tail stands out of
+  the sand, with the venom shining in it. It belongs to no wave: the first hides after 11 s, the next
+  26 s after there is room for one, 15 s in the game. One is about at a time; in the game two from wave
+  3 and three from wave 6. One you leave 130 m behind is gone.
+- **It feels you** from 45 m, or after 7 s. Then it tunnels at you at 20 m/s, its sting cutting the sand
+  like a fin and a furrow behind it. The first time, the screen says "Something moves under the sand!"
+- **It bursts out** about 11 m from you, further off when you go fast: a column of sand, claws up, and it
+  drops onto its eight legs. Under the sand nothing can hit it; from the moment it comes up, everything
+  can.
+- **It hunts you**, and works its way round to your nose, a little to one side, so that you see it.
+  It never strikes from behind your back: after 1.2 s there it goes under and comes up ahead of you. Its claws snip close by (8 of 100 life), and it circles for 0.9 s
+  before the next snip. Its tail draws
+  back for 0.75 s, the venom boiling up bright, then stabs at one place (18 life). Run on or leap, and it
+  misses. Its tail then stays down for about a second: the moment to shoot. A wave that is harder makes
+  it quicker and tougher too. In the ride a bite only costs speed, as with the crabs.
+- **Hurt below half**, once, it digs in again and comes up ahead of you somewhere else.
+- **Its look** is the lizard's own worn copper, about 5 m long with its sting 5 m up: overlapping plates
+  with light between them, two camera eyes and three small ones at each corner, a tail of five rings,
+  and a glass bulb of venom in a gold cage. Claws, sting and feet are pale copper, never black. Three
+  metals, with amber, yellow or red venom.
+- Rules: `lib/art/scorpion.ts`. View: `components/ride/scorpion.ts`.
+
 ## Lizard Rider, the game
 
 Asked 2026-12-25: "Can I open lizard rider as its own entry point against the crabs and the
@@ -109,7 +137,7 @@ there. The same lizard, moves and dunes as the ride, with these on top:
 - Every wave has more of them, quicker and tougher. When the life is gone the lizard lies down, and
   you see your wave and how many you beat, with Ride again. Nothing is saved.
 
-The quiet ride at `/geometry-field/ride` keeps its crabs only, with no life to lose.
+The quiet ride at `/geometry-field/ride` keeps its crabs and scorpions only, with no life to lose.
 
 ## The ground
 

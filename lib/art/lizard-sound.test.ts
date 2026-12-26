@@ -31,6 +31,12 @@ describe('what the ride sounds like', () => {
       expect(cue(e)).not.toBeNull();
   });
 
+  it('hears a scorpion burst out louder than it stirs, and its tail higher than both', () => {
+    const of = (what: 'stir' | 'burst' | 'stab') => cue({ type: 'scorpion', what, pos: [0, 0, 9] });
+    expect(of('burst')?.gain).toBeGreaterThan(of('stir')?.gain ?? 9);
+    expect(of('stab')?.pitch).toBeGreaterThan(of('burst')?.pitch ?? 9);
+  });
+
   it('hears a crab dig near by louder than far off, and leaves the rest to the crabs', () => {
     const near = cue({ type: 'dig', pos: [0, 0, 10], kind: 'scuttler' });
     const far = cue({ type: 'dig', pos: [0, 0, 90], kind: 'scuttler' });

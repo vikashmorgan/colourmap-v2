@@ -61,10 +61,11 @@ function run(r: Ride, secs: number, pad: RidePad = STILL, land = FLAT): RideEven
   }
   return out;
 }
-/** No waves, so a test meets only the crabs it puts there. */
+/** No waves and no scorpions, so a test meets only the crabs it puts there. */
 function quiet(land = FLAT) {
   const r = start(land);
   r.wait = 1e9;
+  r.den = 1e9;
   return r;
 }
 function put(r: Ride, pos: [number, number], kind: CrabKind = 'scuttler'): Crab {
@@ -603,7 +604,11 @@ describe('jumping onto a wild snail', () => {
 });
 
 describe('the Lizard Rider game', () => {
-  const game = () => newRide(FLAT, [0, 0], 0, () => 0.5, true);
+  const game = () => {
+    const r = newRide(FLAT, [0, 0], 0, () => 0.5, true);
+    r.den = 1e9;
+    return r;
+  };
   /** Into the first wave, with only its mound, up out of the sand. */
   const atNest = () => {
     const r = game();
