@@ -18,18 +18,25 @@ import {
   RUN,
   SPREAD,
 } from '@/lib/art/blade-moves';
-import { bend, DuelBody, movement, SIZE } from './body';
+import { DuelBody, movement, SIZE } from './body';
 
 const DT = 1 / 60;
 const pad = { ...REST, view: Math.PI };
 
 describe('the fighters’ bodies', () => {
-  it('bends a limb so it reaches, both halves keeping their length', () => {
-    const a = new THREE.Vector3(0, 1, 0);
-    const c = new THREE.Vector3(0.3, 0.4, 0.2);
-    const out = bend(a, c, 0.45, 0.45, new THREE.Vector3(0, 0, 1));
-    const mid = out instanceof THREE.Vector3 ? out : (out as { mid: THREE.Vector3 }).mid;
-    expect(mid.distanceTo(a)).toBeCloseTo(0.45, 2);
+  it('puts Lantern in the suit he wears everywhere, and nobody else', () => {
+    const parts = (b: DuelBody) => {
+      const found: string[] = [];
+      b.group.traverse((o) => {
+        if (o.userData.part) found.push(o.userData.part);
+      });
+      return found;
+    };
+    const lantern = parts(new DuelBody('you'));
+    for (const part of ['greave', 'gauntlet'])
+      expect(lantern.filter((p) => p === part)).toHaveLength(2);
+    for (const other of [new DuelBody('you', null, 'shades'), new DuelBody('guard')])
+      expect(parts(other)).not.toContain('greave');
   });
 
   it('is in the movement each act asks for', () => {
