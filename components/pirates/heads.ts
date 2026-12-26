@@ -78,19 +78,34 @@ const blackGlass = (p: Paint) =>
     side: THREE.DoubleSide,
   });
 
+/** A thin welded line that lies on a head through x, y points: smooth, however coarse the skin is. */
+function seam(
+  p: Paint,
+  g: THREE.Group,
+  on: Solid,
+  at: [number, number][],
+  r: number,
+  m: THREE.Material,
+  closed = false,
+  lift = 0,
+) {
+  const line = at.map(([x, y]) => V(x, y, front(on, x, y) + lift));
+  const curve = new THREE.CatmullRomCurve3(line, closed);
+  const turns = at.length * (p.fine ? 2 : 1);
+  mesh(new THREE.TubeGeometry(curve, turns, r, p.fine ? 10 : 6, closed), m, g);
+}
+
 /** The bell with a window in it: a raised frame round it, and black glass inside. */
-function windowed(p: Paint, g: THREE.Group, t: Tone, win: Flat, more?: Solid, lines = true) {
+function windowed(p: Paint, g: THREE.Group, t: Tone, win: Flat, lines = true) {
   const whole = bell();
   const f: Solid = (x, y, z) => {
     let d = whole(x, y, z);
-    if (more) d = Math.min(d, more(x, y, z));
     if (z > 0) {
       const w = win(x, y);
       d -= 0.007 * smooth(0.012, 0.008, w);
       d = cut(d, w, 0.02);
     }
     d = cut(d, Math.abs(z + 0.005) - 0.0016, 0.004);
-    if (lines && z > 0 && y > 0.05) d = cut(d, Math.abs(Math.abs(x) - 0.022) - 0.0014, 0.003);
     return d;
   };
   const [plate, dark, soot] = [C(t.plate), C(t.dark), C('#0d0a08')];
@@ -104,6 +119,14 @@ function windowed(p: Paint, g: THREE.Group, t: Tone, win: Flat, more?: Solid, li
     p.plates(),
     g,
   );
+  // Two seams from the window over the crown.
+  if (lines)
+    for (const s of [-1, 1]) {
+      const over: [number, number][] = [];
+      for (let y = 0.02; y < 0.118; y += 0.007)
+        if (win(0.022, y) > 0.006) over.push([s * 0.022, y]);
+      seam(p, g, whole, over, 0.0016, p.metal(t.dark, 0.8, 0.4));
+    }
   return whole;
 }
 
@@ -177,8 +200,8 @@ function bolts(p: Paint, g: THREE.Group, t: Tone, r = 0.02) {
   }
 }
 
-/** A lamp for an eye, in a deep ring, seen from far off. */
-function eyeball(p: Paint, g: THREE.Group, t: Tone, at: THREE.Vector3, r: number) {
+/** A round lens in a deep ring: only black glass, or `lit` like a lamp seen from far off. */
+function eyeball(p: Paint, g: THREE.Group, t: Tone, at: THREE.Vector3, r: number, lit: boolean) {
   const o = new THREE.Group();
   o.position.copy(at);
   g.add(o);
@@ -205,11 +228,12 @@ function eyeball(p: Paint, g: THREE.Group, t: Tone, at: THREE.Vector3, r: number
   );
   lens.rotation.x = Math.PI / 2;
   lens.position.z = -r * 0.98;
+  if (!lit) return;
   // Rings of light on the glass, brightest in the middle.
   const on = (a: number) => Math.sqrt(Math.max(0, 1.25 ** 2 - a * a)) * r - r * 0.965;
   for (const [a, w, c, k] of [
-    [0.66, 0.075, '#ff8a1e', 1.7],
-    [0.4, 0.06, '#ffa53a', 2.3],
+    [0.72, 0.085, '#ff8a1e', 1.7],
+    [0.43, 0.07, '#ffa53a', 2.3],
   ] as const) {
     const ring = mesh(new THREE.TorusGeometry(a * r, w * r, 8, 56), p.glow(c, k), o);
     ring.position.z = on(a);
@@ -258,18 +282,18 @@ function visor(p: Paint, g: THREE.Group, t: Tone) {
   bolts(p, g, t);
 }
 
-/** One great eye in the middle, and nothing else on the face. */
+/** One great round of black glass in the middle, with no light in it. */
 function cyclops(p: Paint, g: THREE.Group, t: Tone) {
-  const whole = windowed(p, g, t, pane(0.03, 0.03, 0.014, 0.03));
-  eyeball(p, g, t, V(0, 0.014, front(whole, 0, 0.014) + 0.004), 0.031);
+  const whole = windowed(p, g, t, pane(0.034, 0.034, 0.016, 0.034));
+  eyeball(p, g, t, V(0, 0.016, front(whole, 0, 0.016) + 0.004), 0.036, false);
   filters(p, g, t);
   bolts(p, g, t);
 }
 
-/** Smooth metal, and a small eye off the middle. */
+/** Smooth metal, and a big lit eye. "The eye is too small": it is twice as wide as it was. */
 function eye(p: Paint, g: THREE.Group, t: Tone) {
-  const whole = windowed(p, g, t, pane(0.013, 0.013, 0.018, 0.013), undefined, false);
-  eyeball(p, g, t, V(0, 0.018, front(whole, 0, 0.018) + 0.001), 0.0135);
+  const whole = windowed(p, g, t, pane(0.031, 0.031, 0.022, 0.031), false);
+  eyeball(p, g, t, V(0, 0.022, front(whole, 0, 0.022) + 0.002), 0.0335, true);
   bolts(p, g, t, 0.026);
   // A grille where a mouth would be.
   for (let i = -3; i <= 3; i++) {
@@ -295,7 +319,7 @@ function aerials(p: Paint, g: THREE.Group, t: Tone) {
 /** A lower, narrower window under a fan of aerials: a crown, for somebody who gives orders. */
 function crown(p: Paint, g: THREE.Group, t: Tone) {
   const win = pane(0.064, 0.0155, 0.01, 0.012, 1.2);
-  glaze(p, g, windowed(p, g, t, win, undefined, false), 0.066, 0.021, 0.007);
+  glaze(p, g, windowed(p, g, t, win, false), 0.066, 0.021, 0.007);
   filters(p, g, t, 0.9);
   bolts(p, g, t, 0.024);
   for (let i = -3; i <= 3; i++) {
@@ -335,6 +359,20 @@ function glass(p: Paint, g: THREE.Group, t: Tone) {
     skinOf(pan, [-0.09, -0.125, 0.0], [0.09, 0.11, 0.12], p.cell(0.0034, 1.5)),
     blackGlass(p),
     g,
+  );
+  // A round bead closes the joint between the two.
+  seam(
+    p,
+    g,
+    whole,
+    Array.from({ length: 48 }, (_, i): [number, number] => {
+      const a = (i / 48) * Math.PI * 2;
+      return [Math.sin(a) * 0.079, Math.cos(a) * 0.103 - 0.012];
+    }),
+    0.0056,
+    p.metal(t.trim, 1, 0.25),
+    true,
+    0.0035,
   );
   bolts(p, g, t, 0.024);
 }

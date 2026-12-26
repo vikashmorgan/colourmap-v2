@@ -28,15 +28,11 @@ describe('the heads', () => {
       expect(m.geometry.attributes.position.array.every((n) => Number.isFinite(n))).toBe(true);
   });
 
-  it('have one round eye in the middle, or none at all behind their glass', () => {
-    for (const k of ['cyclops', 'eye'] as const) {
-      expect(eyes(k).length).toBeGreaterThan(0);
-      for (const e of eyes(k)) expect(box(e).getCenter(new THREE.Vector3()).x).toBeCloseTo(0);
-    }
-    for (const k of ['visor', 'aerials', 'crown', 'glass', 'mask', 'warlord'] as const)
-      expect(eyes(k)).toHaveLength(0);
-    const wide = (k: HeadKind) => Math.max(...eyes(k).map((m) => box(m).max.x));
-    expect(wide('cyclops')).toBeGreaterThan(wide('eye') * 2);
+  it('are dark behind their glass, all but the one with the big lit eye', () => {
+    for (const k of HEADS) expect(eyes(k).length > 0).toBe(k === 'eye');
+    for (const e of eyes('eye')) expect(box(e).getCenter(new THREE.Vector3()).x).toBeCloseTo(0);
+    // "The eye is too small": its light alone is now wider than that whole eye was.
+    expect(Math.max(...eyes('eye').map((m) => box(m).max.x))).toBeGreaterThan(0.0245);
   });
 
   it('carry aerials high over the crown, those that have them', () => {

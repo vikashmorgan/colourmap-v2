@@ -25,6 +25,8 @@ The people of the pirate side of the space game: `components/pirates/`, `lib/art
 
 - Every jacket and coat hangs **open**. None has buttons.
 - Robots have no hair. Fur is something they wear.
+- On the eight heads: "Number 3, the eye is too small. And number 2, it doesn't need to have the yellow
+  inside, just the black glass is good enough."
 - No hats, hooks, eyepatches or skulls. Nothing glows on a chest or a belt.
 - A coat falls round the legs, never through them.
 - They talk little, and calmly.
@@ -48,7 +50,8 @@ men"), without the drifter's hat. The names and who wears what are proposals.
 Each is its own piece, so any goes on any robot (`heads.ts`, `armour.ts`). What Hask wears is `HASK` in
 `crew.ts`: a proposal until it is chosen.
 
-- Heads: `visor` (black glass in a bell), `cyclops` (one great round eye), `eye` (one small eye),
+- Heads: `visor` (black glass in a bell), `cyclops` (one great round of black glass,
+  with no light in it), `eye` (one big lit eye),
   `aerials`, `crown` (seven aerials), `glass` (all of the face black glass), `mask` (a hull plate beaten
   into a face, our own design), `warlord` (that mask with a crest and aerials). In brass or in iron.
 - Breastplates: `cuirass`, `bands`, `twin` (two plates and three buckles), `hull` (cut from a ship).
