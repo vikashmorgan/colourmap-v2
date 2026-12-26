@@ -192,6 +192,7 @@ import { type RockField, rockField } from './rocks';
 import { weather } from './ship-paint';
 import { later } from './slices';
 import { SpaceSound } from './sound';
+import { dropPlace } from './spare';
 import { type FarClock, marsClock, spaceClock } from './super-clock';
 import { type SwarmView, swarmView } from './swarm';
 
@@ -572,6 +573,7 @@ export class SpaceScene {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.1;
     this.renderer = r;
+    canvas.addEventListener('webglcontextrestored', this.refill);
     this.parts = opts.parts;
     this.design = opts.design ?? DEFAULT_SPACE_DESIGN;
     this.mirrors = new Mirrors(r);
@@ -937,6 +939,33 @@ export class SpaceScene {
     this.jungle.group.visible = false;
     this.scene.add(this.jungle.group);
     return [this.jungle.group];
+  };
+
+  /** Lets a far place go altogether. It is made again, a little at a time, the next time it is asked
+   * for. */
+  private forget(place: 'mars' | 'jungle', drop = dropPlace) {
+    delete this.coming[place];
+    if (place === 'jungle') {
+      if (this.jungle) drop(this.jungle.group);
+      this.jungle = null;
+      return;
+    }
+    if (this.mars) drop(this.mars.group);
+    if (this.clocks.mars) drop(this.clocks.mars.group);
+    this.mars = null;
+    this.rallyView = null;
+    delete this.clocks.mars;
+    this.marsReady = false;
+  }
+
+  /** The phone took the graphics card away for a while (a call, another app) and gave it back empty.
+   * The far places keep no copy of their shapes to fill it from, so they are made again. */
+  private refill = () => {
+    // The card is empty already: there is nothing on it to take off.
+    const off = (group: THREE.Object3D) => group.removeFromParent();
+    this.forget('mars', off);
+    this.forget('jungle', off);
+    if (this.place !== 'space') this.buildPlace();
   };
 
   /** Gets a far place readier for up to `ms`. True once you can fall out into it. */
@@ -1425,9 +1454,12 @@ export class SpaceScene {
         this.hold(DIVE_SWAP * 0.95);
       }
       if (this.tunnelTo && this.tunnelAt >= DIVE_SWAP) {
+        const from = this.place;
         const to = this.tunnelTo;
         this.tunnelTo = null;
         this.goTo(to);
+        // The jungle is quick to make again, so it is not kept beside all of Mars.
+        if (from === 'jungle') this.forget('jungle');
         // Drawn once out of sight, so it is ready when you fall out into it.
         this.wake = 2;
       }
@@ -2148,6 +2180,7 @@ export class SpaceScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.refill);
     this.sound.dispose();
     for (const v of this.views.values()) v.dispose();
     this.boardersPic.dispose();
