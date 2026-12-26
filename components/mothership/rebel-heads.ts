@@ -9,8 +9,8 @@
  */
 
 import * as THREE from 'three';
-import { furMaterial } from '@/components/dali/fur';
 import { BRONZE, DARK, LINE, type Mats } from '@/components/mothership/metals';
+import { type BrushDye, romanBrush } from '@/components/mothership/roman-brush';
 import {
   clamp,
   cord,
@@ -457,110 +457,12 @@ export interface HeadChoice {
   line?: boolean;
   /** The crest of `fin`. */
   crest?: CrestKind;
+  /** The colour of its brush. */
+  dye?: BrushDye;
 }
 
 /** What is left of a crest's burgundy paint. */
 const PAINT = { base: '#74423a', worn: '#a87a55', deep: '#34191a' };
-
-/** The brush runs from over the brow to the nape, this tall above the helmet (m). */
-const BRUSH = { from: 0.03, to: 1.1, foot: 0.03, high: 0.13, wide: 0.021 };
-const ROOTS = new THREE.Color('#330a08');
-const REDS = ['#6d1512', '#7d1c16', '#8f2a1e'].map((c) => new THREE.Color(c));
-
-/**
- * Asked 2026-12-26: "should be much more like a Roman helmet with the red brosse on top". Stiff
- * bristles, cut to one length, set close in a bronze holder that runs along the crown.
- */
-function brush(p: Piece, g: THREE.Group, mats: Mats, fine: boolean) {
-  const { from, to, foot, high, wide } = BRUSH;
-  // The holder, on short posts over the helmet, open at the top.
-  p.add(
-    'metal',
-    sheet(
-      (u, v) => {
-        const a = u * Math.PI * 2;
-        const end = Math.sin(clamp(Math.min(v, 1 - v) * 22) * Math.PI * 0.5);
-        const k = 1 / (Math.abs(Math.sin(a)) ** 4 + Math.abs(Math.cos(a)) ** 4) ** 0.25;
-        const c = over(0, mix(from, to, v), foot - 0.004 + 0.013 * Math.cos(a) * k * end);
-        c.x = (wide + 0.003) * Math.sin(a) * k * mix(0.6, 1, end);
-        return c;
-      },
-      [24, 60],
-      { base: BRONZE, worn: '#d09a62', deep: '#3a2415', edges: [0, 0.02, 0.02] },
-      true,
-    ),
-  );
-  for (const t of [0.2, 0.5, 0.82]) {
-    const [a, b] = [over(0, t, -0.002), over(0, t, foot)];
-    p.add('metal', cord([a, a.clone().lerp(b, 0.5), b], 0.009, false, 10, 1), DARK);
-  }
-
-  let s = 77;
-  const some = () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-  /** Rounded down to its two ends, so it is one sweep from the brow to the nape. */
-  const length = (v: number) => high * (0.74 + 0.26 * Math.sin(clamp(v * 1.05) * Math.PI) ** 0.6);
-  const pos: number[] = [];
-  const nor: number[] = [];
-  const col: number[] = [];
-  const index: number[] = [];
-  const [long, across, bends] = fine ? [150, 13, 3] : [75, 7, 1];
-  const half = fine ? 0.0017 : 0.0036;
-  for (let i = 0; i < long; i++)
-    for (let j = 0; j < across; j++) {
-      const v = (i + 0.2 + 0.6 * some()) / long;
-      const w = ((j + 0.2 + 0.6 * some()) / across) * 2 - 1;
-      const t = mix(from + 0.008, to - 0.008, v);
-      const lean = (some() - 0.5) * 0.05;
-      const l = length(v) * (0.95 + 0.07 * some()) * (1 - 0.07 * w * w);
-      // It opens a little toward the tips.
-      const at = (q: number) => {
-        const c = over(0, t + lean * q * 0.5, foot + l * q);
-        c.x = w * wide * (0.82 + 0.42 * q) + (some() - 0.5) * 0.0025 * q;
-        return c;
-      };
-      const red = REDS[Math.floor(some() * REDS.length)];
-      const dim = 0.78 + 0.3 * some();
-      // Two blades crossed, so each has a width from every side.
-      const mid = Array.from({ length: bends + 1 }, (_, q) => at(q / bends));
-      const up = mid[bends].clone().sub(mid[0]).normalize();
-      const turn = some() * Math.PI;
-      const wayA = V(Math.cos(turn), 0, Math.sin(turn)).cross(up).normalize();
-      for (const way of fine ? [wayA] : [V(0, 0, 1).cross(up).normalize(), V(0, -up.z, up.y)]) {
-        const first = pos.length / 3;
-        mid.forEach((c, q) => {
-          const f = q / bends;
-          const tone = ROOTS.clone()
-            .lerp(red, ease(f, 0, 0.75))
-            .multiplyScalar(dim);
-          for (const e of [-1, 1]) {
-            pos.push(c.x + way.x * half * e, c.y + way.y * half * e, c.z + way.z * half * e);
-            // Lit as one thick brush: its sides face out, its top faces up.
-            const n = V(w * 1.1 + way.x * e * 0.35, 0, way.z * e * 0.35)
-              .addScaledVector(up, 0.15 + 0.85 * ease(f, 0.75, 1))
-              .normalize();
-            nor.push(n.x, n.y, n.z);
-            col.push(tone.r, tone.g, tone.b);
-          }
-        });
-        for (let q = 0; q < bends; q++) {
-          const z = first + q * 2;
-          index.push(z, z + 1, z + 2, z + 1, z + 3, z + 2);
-        }
-      }
-    }
-  const hair = new THREE.BufferGeometry();
-  hair.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  hair.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  hair.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  hair.setIndex(index);
-  const mesh = new THREE.Mesh(hair, furMaterial((mats.metal as THREE.MeshStandardMaterial).envMap));
-  mesh.userData.part = 'brush';
-  mesh.castShadow = true;
-  g.add(mesh);
-}
 
 /** A fish's fin: thin spines, with a skin of metal between them that dips from tip to tip. */
 interface Fin {
@@ -677,7 +579,10 @@ function fishFin(p: Piece, { spines, from, to, long, lean, bend, notch }: Fin) {
   );
 }
 
-const BUILD: Record<HeadKind, (p: Piece, tone: Tone, choice: Required<HeadChoice>) => void> = {
+const BUILD: Record<
+  HeadKind,
+  (p: Piece, tone: Tone, choice: Required<Omit<HeadChoice, 'dye'>>) => void
+> = {
   // The Hunter with his hat off.
   plain(p, tone, { line }) {
     visor(p, WIDE, line ? (x) => 0.034 - 0.006 * x * x : null);
@@ -761,7 +666,7 @@ const BUILD: Record<HeadKind, (p: Piece, tone: Tone, choice: Required<HeadChoice
 export function rebelHead(
   kind: HeadKind,
   mats: Mats,
-  { line = true, crest: top = 'brush' }: HeadChoice = {},
+  { line = true, crest: top = 'brush', dye = 'red' }: HeadChoice = {},
   fine = true,
 ): THREE.Group {
   const g = new THREE.Group();
@@ -772,7 +677,7 @@ export function rebelHead(
   ears(p, tone);
   bareCrown(p, tone, kind === 'tall' ? 0.42 : 0.18);
   BUILD[kind](p, tone, { line, crest: top });
-  if (kind === 'fin' && top === 'brush') brush(p, g, mats, fine);
+  if (kind === 'fin' && top === 'brush') g.add(romanBrush(mats, (t) => over(0, t, 0), fine, dye));
   p.into(g, mats, 'head');
   return g;
 }

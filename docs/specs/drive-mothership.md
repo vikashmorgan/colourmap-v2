@@ -116,7 +116,11 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   least"), and so are the open ribs, the belt button and the yellow light on the chest; two of them
   have a small disc of black glass there instead.
   - Crests of number 3: a **Roman brush** ("much more like a Roman helmet with the red brosse on top"),
-    stiff red bristles cut to one length in a bronze holder from the brow to the nape; or a **fish's
+    stiff red bristles in a bronze holder along the crown, as high in front as on top
+    ("has to be higher on the front part") and shorter down the back. The holder starts well above the
+    brow and the front bristles reach forward from there, so the forehead is bare ("a bit more
+    forehead … the top part stays up as it is"). Red, or the brown of the fur jackets. It fits any head
+    whose middle line it is given (`roman-brush.ts`); or a **fish's
     fin** ("needs to look more like fish fins"), bronze spines with a skin of metal between them and a
     notched edge, in three shapes: sail, spines, tail.
   - Jackets, always open, "more straight, more loose", in one fall from the shoulder: a **captain's
@@ -138,7 +142,14 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   boot's tread, or a robot's two toes) with a lip of pushed-up sand, and a small puff of dust. On rock
   and in the hangar there is none of that. For anybody with hips and knees:
   `lib/art/footfall.ts` (where the feet are), `components/space/walker.ts` (the legs, the prints, the
-  dust). In the game: the Rebels who pace the hangar, and you on foot in the lizard ride.
+  dust).
+  - The body over them ("the body looks very rigid. It can have a bit more contrapposto style, you
+    know, not too much, but a little bit more. More natural feeling of movement"): the hips go over
+    the leg that stands and rise on its side, the shoulders tilt and turn the other way, a little
+    late, the arms swing after them, and the head stays calm. Coming to a halt, the weight rests on
+    one leg; the other foot is loose, a little in front, toes out. Each has their own amount of it
+    and their own timing, so nobody marches in step (`lib/art/carriage.ts`). Whoever aims goes steady.
+  - In the game: the Rebels who pace the hangar, and you on foot in the lizard ride.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,

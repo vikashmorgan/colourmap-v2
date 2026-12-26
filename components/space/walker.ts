@@ -2,18 +2,26 @@
  * Feet that meet the ground (docs/specs/drive-mothership.md, "Feet on the ground"), for anybody with
  * two legs that hang from the hips and bend at the knee: the Rebels, and whoever else is built so.
  *
- *     const feet = new Walker({ leg: 1.1, wide: 0.15 }, { floor, sand, tracks, dust });
+ *     const feet = new Walker({ leg: 1.1, wide: 0.15 }, { floor, sand, tracks, dust }, { sway: 1 });
  *     // every frame, once `group` stands where it should:
  *     feet.go(group, dt);
- *     view.update(t, 0, feet); // or feet.plant({ hips, legs, bones, sole }) on your own rig
+ *     view.update(t, 0, feet);
+ *     // or on your own rig, in this order:
+ *     const { arms } = feet.carry({ hips, chest, head }, t); // you turn the arms by these
+ *     feet.plant({ hips, legs, bones, sole });
  *
- * lib/art/footfall.ts says where the feet are; this bends the legs to them, presses them a little
+ * The third thing it takes is somebody's own way of walking (Manner): how much the hips and the
+ * shoulders sway against each other, how loose the arms are, how far they lean, and `late`, which
+ * should differ within a group. sway 0 is stiff, 1 is easy, 1.4 is a swagger.
+ *
+ * lib/art/footfall.ts says where the feet are, lib/art/carriage.ts how the body goes over them; this bends the legs to them, presses them a little
  * into sand, and leaves the prints and the dust.
  */
 
 import * as THREE from 'three';
 import type { Mark, Tracks } from '@/components/ride/tracks';
 import type { Dust } from '@/components/space/rally-fx';
+import { type Carriage, carriage, type Manner } from '@/lib/art/carriage';
 import { Footfall, type Footstep } from '@/lib/art/footfall';
 
 /** What it walks on, and what it leaves there. */
@@ -63,11 +71,14 @@ export class Walker {
   readonly steps: Footfall;
   private hipsAt: number | null = null;
   private dt = 0;
+  /** Which leg has the weight as it stands: 1 the left, −1 the right. */
+  private on = 0;
   private soft: [boolean, boolean] = [false, false];
 
   constructor(
     private build: Build,
     private ground: Ground,
+    private manner: Partial<Manner> = {},
   ) {
     this.steps = new Footfall(build.leg, build.wide);
   }
@@ -141,6 +152,21 @@ export class Walker {
     return { at, turn: turn.multiply(roll) };
   }
 
+  /** Sways the body over the feet, before plant(); gives back how the arms hang. */
+  carry(b: { hips: THREE.Object3D; chest: THREE.Object3D; head: THREE.Object3D }, t: number) {
+    const { beat, pace, loose } = this.steps;
+    const on = loose === null ? 0 : loose === 1 ? 1 : -1;
+    this.on += (on - this.on) * (1 - Math.exp(-this.dt * 3.5));
+    const c: Carriage = carriage(beat, pace, t, this.on, this.manner);
+    const root = b.hips.parent as THREE.Object3D;
+    root.updateWorldMatrix(true, false);
+    b.hips.position.x = (c.shift * this.build.leg) / root.getWorldScale(new THREE.Vector3()).x;
+    b.hips.rotation.set(...c.hips);
+    b.chest.rotation.set(...c.chest);
+    b.head.rotation.set(...c.head);
+    return c;
+  }
+
   /** Bends the legs so the feet are where they stand, and lets the hips down as far as that needs. */
   plant({ hips, legs, bones: [l0, l1], sole }: Body) {
     const root = hips.parent as THREE.Object3D;
@@ -153,15 +179,15 @@ export class Walker {
     const long = (l0 + l1) * REACH;
     // As high as the legs that are down allow, a little under standing straight.
     let high = sole + long * 0.985 - legs[0].group.position.y;
+    const joint = new THREE.Vector3();
     legs.forEach((leg, i) => {
       if (!this.steps.feet[i].down) return;
       const { at } = goal[i];
-      const [dx, dz] = [
-        at.x - hips.position.x - leg.group.position.x,
-        at.z - hips.position.z - leg.group.position.z,
-      ];
+      // The joint, wherever the tilt of the hips takes it.
+      joint.copy(leg.group.position).applyQuaternion(hips.quaternion);
+      const [dx, dz] = [at.x - hips.position.x - joint.x, at.z - hips.position.z - joint.z];
       const y = at.y + Math.sqrt(Math.max(0.2 * long * long, long * long - dx * dx - dz * dz));
-      high = Math.min(high, y - leg.group.position.y);
+      high = Math.min(high, y - joint.y);
     });
     if (this.hipsAt === null) this.hipsAt = high;
     this.hipsAt += (high - this.hipsAt) * (1 - Math.exp(-this.dt * 13));

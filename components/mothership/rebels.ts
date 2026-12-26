@@ -625,7 +625,10 @@ export function buildRebel(
       r.legR.rotation.x = -s * 0.6 * w;
       r.armL.rotation.x = -s * 0.45 * w;
       r.armR.rotation.x = s * 0.45 * w;
-      r.hips.position.y = hipsY + Math.abs(s) * 0.04 * w;
+      r.hips.position.set(0, hipsY + Math.abs(s) * 0.04 * w, 0);
+      r.hips.rotation.set(0, 0, 0);
+      r.chest.rotation.set(0.04 * w + 0.015 * Math.sin(t * 1.6), 0, 0);
+      r.head.rotation.set(0, 0.15 * Math.sin(t * 0.4) * (1 - w), 0);
       if (j) {
         // The knee folds while its foot comes forward, and the elbows bend with the pace.
         const c = Math.cos(beat);
@@ -643,14 +646,20 @@ export function buildRebel(
         });
         // The hips ride as high as the longer leg lets them, so that foot is on the floor.
         r.hips.position.y = SOLE + long - HIP_JOINT[1];
-        feet?.plant({ hips: r.hips, legs: j.legs, bones: LEG, sole: SOLE });
         for (const arm of j.arms) arm.low.rotation.set(EASE.elbow - 0.55 * w, 0, 0);
         r.armL.rotation.z = 0.1;
         r.armR.rotation.z = -0.1;
+        if (feet) {
+          // The body sways over the feet, and the arms swing after it (lib/art/carriage.ts).
+          const own = feet.carry({ hips: r.hips, chest: r.chest, head: r.head }, t);
+          own.arms.forEach(({ swing, out, elbow }, i) => {
+            j.arms[i].group.rotation.set(swing, 0, out);
+            j.arms[i].low.rotation.x = elbow;
+          });
+          feet.plant({ hips: r.hips, legs: j.legs, bones: LEG, sole: SOLE });
+        }
       }
       r.sway?.(t, w);
-      r.chest.rotation.x = 0.04 * w + 0.015 * Math.sin(t * 1.6);
-      r.head.rotation.y = 0.15 * Math.sin(t * 0.4) * (1 - w);
     },
     aim(up, tilt = 0, kick = 0) {
       const to = -Math.PI / 2 + tilt - kick * 0.25;
@@ -663,6 +672,9 @@ export function buildRebel(
         for (const arm of j.arms) arm.low.rotation.x *= 1 - up;
       }
       r.chest.rotation.x -= kick * 0.08;
+      // A body that aims goes steady.
+      for (const part of [r.hips, r.chest]) part.rotation.y *= 1 - 0.8 * up;
+      r.chest.rotation.z *= 1 - 0.8 * up;
     },
     strike(at, power = 1) {
       r.strike?.(at, power);

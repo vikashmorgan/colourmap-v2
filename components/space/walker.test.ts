@@ -59,4 +59,47 @@ describe('feet on the ground', () => {
     expect(tracks.left).toBe(0);
     expect(dust.live).toBe(0);
   });
+
+  it('sways the body over the planted feet, each in their own way', () => {
+    const swing = (sway: number) => {
+      const r = buildRebel('robot-swept');
+      const feet = new Walker({ leg: 1.1, wide: 0.15 }, { floor: () => 0 }, { sway });
+      const hips = r.group.children[0].children[0];
+      let most = 0;
+      let slid = 0;
+      let was: (number[] | null)[] = [null, null];
+      for (let t = 0; t < 3; t += DT) {
+        r.group.position.z = t * 2;
+        feet.go(r.group, DT);
+        r.update(t, 1, feet);
+        most = Math.max(most, Math.abs(hips.position.x));
+        was = feet.steps.feet.map((foot, i) => {
+          const w = was[i];
+          if (foot.down && w) slid = Math.max(slid, Math.abs(foot.at[2] - w[2]));
+          return foot.down ? [...foot.at] : null;
+        });
+      }
+      r.dispose();
+      expect(slid).toBeLessThan(0.001);
+      return most;
+    };
+    expect(swing(0)).toBeCloseTo(0);
+    expect(swing(1)).toBeGreaterThan(0.015);
+    expect(swing(1)).toBeLessThan(0.05);
+  });
+
+  it('stands with the weight on one leg once it stops, the hip on that side up', () => {
+    const r = buildRebel('robot-swept');
+    const feet = new Walker({ leg: 1.1, wide: 0.15 }, { floor: () => 0 });
+    const hips = r.group.children[0].children[0];
+    for (let t = 0; t < 6; t += DT) {
+      r.group.position.z = Math.min(t, 2) * 2;
+      feet.go(r.group, DT);
+      r.update(t, 1, feet);
+    }
+    const on = feet.steps.loose === 1 ? 1 : -1;
+    expect(hips.position.x * on).toBeGreaterThan(0.03);
+    expect(hips.rotation.z * on).toBeGreaterThan(0.05);
+    r.dispose();
+  });
 });

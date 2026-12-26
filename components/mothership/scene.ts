@@ -261,13 +261,18 @@ export class MothershipScene {
     this.pod.add(this.padGlow);
     this.scene.add(this.pod);
     this.setShip(this.kind);
-    for (const [kind, x, z0, z1] of PACES) {
+    PACES.forEach(([kind, x, z0, z1], i) => {
       const v = buildRebel(kind, this.env);
       v.group.position.set(x, 0, z0);
       this.scene.add(v.group);
-      const feet = new Walker({ leg: 1.1, wide: 0.15 }, { floor: (fx, fz) => padAt([fx, fz]) });
+      // Each has a swagger of their own, and none in step with another.
+      const feet = new Walker(
+        { leg: 1.1, wide: 0.15 },
+        { floor: (fx, fz) => padAt([fx, fz]) },
+        { sway: [1.3, 0.8, 1.1][i % 3], arms: [1.1, 0.85, 1][i % 3], late: i * 3.7 },
+      );
       this.rebels.push({ v, pace: [x, z0, z1], feet });
-    }
+    });
     CREW.forEach((id, i) => {
       const v = buildRobot(robotById(id), this.env);
       this.scene.add(v.group);

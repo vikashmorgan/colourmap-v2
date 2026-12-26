@@ -46,6 +46,8 @@ interface Swing {
 const STILL = 0.15;
 /** Further than this in one go is a jump to another place, not a step (m); so is facing about. */
 const LEAP = 2.5;
+/** Where the loose foot rests: forward and out (for a leg of 1 m), and its toes turned out. */
+const REST = { ahead: 0.13, out: 0.05, toes: 0.32 };
 /** Seconds a step takes that only brings a foot back under the body. */
 const TIDY = 0.34;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -57,6 +59,8 @@ export class Footfall {
   beat = 0;
   /** 0 stands, 1 walks. */
   pace = 0;
+  /** Standing after a walk, the foot that rests a little out in front; the other has the weight. */
+  loose: 0 | 1 | null = null;
   private swings: [Swing | null, Swing | null] = [null, null];
   /** Which way the ground faces where each foot stands. */
   private slope: [number, number, number][] = [
@@ -123,9 +127,12 @@ export class Footfall {
     // The part of a stride a foot is down for: never further than the leg can reach.
     const duty = Math.min(0.6, (0.92 * this.leg) / long);
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+    const side = (i: number) => (i === 0 ? 1 : -1);
+    const eased = (i: number) => (!moving && this.loose === i ? 1 : 0);
     const home = (i: number): [number, number] => {
-      const w = i === 0 ? this.wide : -this.wide;
-      return [x + c * w, z - s * w];
+      const w = side(i) * (this.wide + eased(i) * REST.out * this.leg);
+      const on = eased(i) * REST.ahead * this.leg;
+      return [x + c * w + s * on, z - s * w + c * on];
     };
     const off = (i: number) => {
       const [hx, hz] = home(i);
@@ -135,10 +142,15 @@ export class Footfall {
 
     if (moving) {
       if (!this.walking) this.start(duty, off, floor);
+      this.loose = null;
       this.cycle = (this.cycle + gone / long) % 1;
       this.beat = this.cycle * Math.PI * 2 - Math.PI / 2;
     } else if (this.walking) {
-      // Coming to a halt, a foot in the air heads for its place beside the other from where it is.
+      // Coming to a halt, the foot in the air, or the one in front, will be the loose one.
+      const ahead = (i: number) => this.feet[i].at[0] * s + this.feet[i].at[2] * c;
+      const air = this.swings.findIndex(Boolean);
+      this.loose = (air < 0 ? ahead(1) > ahead(0) : air === 1) ? 1 : 0;
+      // A foot in the air heads for its place from where it is.
       this.swings.forEach((q, i) => {
         if (q) this.swing(i, 0, floor);
       });
@@ -149,6 +161,7 @@ export class Footfall {
       const foot = this.feet[i];
       const u = (this.cycle + i * 0.5) % 1;
       let to = home(i);
+      const aim = yaw + eased(i) * side(i) * REST.toes;
       let s1: number;
       if (moving) {
         const air = u >= duty;
@@ -158,7 +171,7 @@ export class Footfall {
         to = [to[0] + this.way[0] * ahead, to[1] + this.way[1] * ahead];
         if (air && !this.swings[i]) this.lift(i, s1, steps, floor);
       } else {
-        const askew = Math.abs(Math.sin((foot.yaw - yaw) / 2)) > 0.2;
+        const askew = Math.abs(Math.sin((foot.yaw - aim) / 2)) > 0.2;
         const other = this.swings[1 - i];
         if (!this.swings[i] && !other && (off(i) > this.leg * 0.09 || askew))
           this.lift(i, 0, steps, floor);
@@ -170,10 +183,10 @@ export class Footfall {
         if (s1 >= 1 || (moving && u < duty)) {
           this.swings[i] = null;
           foot.at = [to[0], floor(...to), to[1]];
-          foot.yaw = yaw;
+          foot.yaw = aim;
           foot.down = true;
           this.slope[i] = facing(floor, ...to);
-          steps.push({ kind: 'land', foot: i, at: [...foot.at], yaw });
+          steps.push({ kind: 'land', foot: i, at: [...foot.at], yaw: aim });
         } else {
           swing.s = Math.max(swing.s, s1);
           const k = clamp((swing.s - swing.from) / (1 - swing.from));
@@ -187,7 +200,7 @@ export class Footfall {
             floor(fx, fz) + swing.high * (1 - e) + high * Math.sin(Math.PI * k ** 0.7),
             fz,
           ];
-          const turn = Math.atan2(Math.sin(yaw - swing.yaw), Math.cos(yaw - swing.yaw));
+          const turn = Math.atan2(Math.sin(aim - swing.yaw), Math.cos(aim - swing.yaw));
           foot.yaw = swing.yaw + turn * e;
           const [up, toes] = moving ? [0.6, -0.26] : [0.18, 0];
           foot.pitch =
@@ -215,6 +228,7 @@ export class Footfall {
     this.facing = yaw;
     this.speed = this.pace = 0;
     this.walking = false;
+    this.loose = null;
     this.swings = [null, null];
     this.feet.forEach((foot, i) => {
       const w = i === 0 ? this.wide : -this.wide;

@@ -70,13 +70,27 @@ describe('footfall', () => {
       });
       was = f.feet.map((foot) => [...foot.at]);
     }
-    // It has come to rest with both feet under it.
     expect(f.pace).toBeLessThan(0.01);
     for (const foot of f.feet) {
       expect(foot.down).toBe(true);
-      expect(Math.abs(foot.at[2] - z)).toBeLessThan(0.11);
       expect(foot.pitch).toBeCloseTo(0, 2);
     }
+    // It has come to rest on one foot under it, the other loose, a little in front, toes out.
+    const loose = f.loose as 0 | 1;
+    const [free, firm] = [f.feet[loose], f.feet[1 - loose]];
+    expect(Math.abs(firm.at[2] - z)).toBeLessThan(0.11);
+    expect(free.at[2] - z).toBeGreaterThan(0.08);
+    expect(free.at[2] - z).toBeLessThan(0.25);
+    expect(Math.abs(free.yaw)).toBeGreaterThan(0.2);
+    expect(Math.sign(free.yaw)).toBe(loose === 0 ? 1 : -1);
+  });
+
+  it('has no loose foot while it walks, or where it was only put down', () => {
+    const f = new Footfall(1.1, 0.15);
+    f.go(0, 0, 0, DT, () => 0);
+    expect(f.loose).toBeNull();
+    for (let t = 0; t < 1; t += DT) f.go(0, t * 2, 0, DT, () => 0);
+    expect(f.loose).toBeNull();
   });
 
   it('turns on the spot with small steps', () => {
