@@ -123,8 +123,10 @@ describe('the fighters’ bodies', () => {
   });
 
   it.each([
-    ['you', 'cowboy'],
-    ['rival', 'prowl'],
+    ['drifter', 'cowboy'],
+    ['sneak', 'prowl'],
+    ['you', null],
+    ['rival', null],
     ['guard', null],
   ] as const)('%s walks its own way with room for it, and not next to somebody', (skin, manner) => {
     const b = new DuelBody(skin);
@@ -142,7 +144,13 @@ describe('the fighters’ bodies', () => {
     expect(go(2)).toBeNull();
   });
 
-  it.each(['you', 'guard', 'rival'] as const)('keeps both fists of %s on the hilt', (skin) => {
+  it.each([
+    'you',
+    'guard',
+    'rival',
+    'drifter',
+    'sneak',
+  ] as const)('keeps both fists of %s on the hilt', (skin) => {
     const d = newDuel();
     const b = new DuelBody(skin);
     const f = d.you;
@@ -266,7 +274,7 @@ describe('the fighters’ bodies', () => {
   });
 
   it('gives Eclipse a second blade and a cape, and more height than you', () => {
-    const d = newDuel(4, () => 0.99);
+    const d = newDuel(5, () => 0.99);
     const b = new DuelBody('rival');
     b.want = [1, 1];
     for (let i = 0; i < 60; i++) {

@@ -17,7 +17,16 @@ import { CHAIN, chainOf, fromAir, MOVES, type MoveId, PUSH } from './blade-moves
 
 export type Vec2 = [number, number];
 /** The last three live in the mounds (lib/art/mound-hunt.ts). */
-export type FoeKind = 'scuttler' | 'brute' | 'guard' | 'rival' | 'mason' | 'warden' | 'queen';
+export type FoeKind =
+  | 'scuttler'
+  | 'brute'
+  | 'drifter'
+  | 'sneak'
+  | 'guard'
+  | 'rival'
+  | 'mason'
+  | 'warden'
+  | 'queen';
 export type Kind = 'you' | FoeKind;
 
 export type Act =
@@ -58,6 +67,8 @@ export const BODIES: Record<Kind, Body> = {
   you: { life: 100, poise: 100, speed: 6.2, r: 0.6, armed: true },
   scuttler: { life: 20, poise: 0, speed: 5, r: 0.95, armed: false },
   brute: { life: 62, poise: 0, speed: 3.2, r: 1.05, armed: false },
+  drifter: { life: 58, poise: 45, speed: 3.8, r: 0.6, armed: true },
+  sneak: { life: 46, poise: 40, speed: 4.4, r: 0.6, armed: true },
   guard: { life: 60, poise: 50, speed: 4.2, r: 0.6, armed: true },
   rival: { life: 420, poise: 110, speed: 5.6, r: 0.6, armed: true },
   mason: { life: 20, poise: 0, speed: 6.4, r: 0.8, armed: false },
@@ -69,6 +80,7 @@ export const BODIES: Record<Kind, Body> = {
 export const STAGES: { name: string; foes: FoeKind[] }[] = [
   { name: 'Space crabs', foes: ['scuttler', 'scuttler', 'scuttler'] },
   { name: 'The brute', foes: ['scuttler', 'brute', 'scuttler'] },
+  { name: 'Lizard men', foes: ['drifter', 'sneak'] },
   { name: 'Pirate guards', foes: ['guard', 'guard'] },
   { name: 'The whole watch', foes: ['guard', 'guard', 'guard'] },
   { name: 'Eclipse', foes: ['rival'] },
@@ -170,10 +182,9 @@ export const AIR = {
 };
 /** Eclipse steps off and holds a pose: for how long, how far off, and at most how often (s, m, s). */
 export const PAUSE = { time: 1.9, room: 5.6, wait: 7 };
-/** Eclipse walks up to you from farther than this (m), at this share of its speed. */
-export const STALK = { from: 6, pace: 0.5 };
-/** Your own pace while the next wave is on its way, as a share of your speed. */
-export const BETWEEN = 0.5;
+/** The lizard men are in no hurry: farther off than this they walk up to you, at this share of their speed (m). */
+export const STROLL = { from: 4.4, pace: 0.55 };
+const strolls = (k: Kind) => k === 'drifter' || k === 'sneak';
 /** Crabs' snap, as the crab models draw it. */
 export const SNAP = { time: 0.8, at: 0.48, reach: 2.5, damage: 9 };
 const TAU = Math.PI * 2;
@@ -1289,11 +1300,8 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
   if (pad.guard && canGuard) set(you, 'guard');
   if (!pad.guard && you.act === 'guard') set(you, 'free');
   // Walking.
-  // Between two waves there is nobody to run to: you take your time, and strut.
-  const easy = d.wait >= 0 && !d.quest ? BETWEEN : 1;
   const pace =
     BODIES.you.speed *
-    easy *
     (you.act === 'free' ? 1 : you.act === 'guard' ? 0.4 : you.act === 'air' ? 1 : 0);
   const grip = you.act === 'air' ? 2.5 : 11;
   const want: Vec2 = [dir[0] * pace, dir[1] * pace];
@@ -1537,8 +1545,7 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     if (f.act === 'free') {
       // Circles you, closing in as its moment comes.
       const near = f.wait <= 0.3 ? 2.8 : rival ? 4 : 4.8;
-      // From afar Eclipse does not hurry: it comes for you at a walk.
-      const most = rival && dist > STALK.from ? STALK.pace : 1;
+      const most = strolls(f.kind) && dist > STROLL.from ? STROLL.pace : 1;
       const ahead = blind ? 0 : clamp((dist - near) * 0.9, -0.7, most);
       const side = f.side * (blind ? 0.25 : dist < 8 ? 0.5 : 0.15);
       want = [(to[0] * ahead + to[1] * side) * b.speed, (to[1] * ahead - to[0] * side) * b.speed];

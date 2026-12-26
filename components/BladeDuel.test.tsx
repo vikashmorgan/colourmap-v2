@@ -210,7 +210,7 @@ describe('the blade fight on screen', () => {
 
   it('starts at the stage the address names, within reason', async () => {
     window.history.replaceState(null, '', '/?place=ball&stage=99');
-    expect((await mount()).opts.stage).toBe(4);
+    expect((await mount()).opts.stage).toBe(5);
   });
 
   it('asks where to fight, and builds the arena you choose', async () => {

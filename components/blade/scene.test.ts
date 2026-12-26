@@ -75,11 +75,11 @@ describe('the blade fight, drawn', () => {
   });
 
   it('tells the panel who has come, and hums', () => {
-    const { scene, told, events, run } = make(4);
+    const { scene, told, events, run } = make(5);
     const hum = vi.fn();
     scene.onHum = hum;
     run(1.5);
-    expect(told.at(-1)).toMatchObject({ stage: 4, life: 1, rival: 1, power: 'Weightless' });
+    expect(told.at(-1)).toMatchObject({ stage: 5, life: 1, rival: 1, power: 'Weightless' });
     expect(events[0]).toMatchObject({ type: 'stage', name: 'Eclipse' });
     expect(hum.mock.lastCall?.[1]).not.toBeNull();
     scene.dispose();
@@ -105,7 +105,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('never puts a blade through a head, your own or theirs', () => {
-    const { scene } = make(4);
+    const { scene } = make(5);
     const inner = scene as unknown as { fists: Map<number, { body: DuelBody }> };
     const d = scene.duel;
     let frames = 0;
@@ -141,7 +141,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('throws them apart in a flash when blades meet in the air', () => {
-    const { scene, events, run } = make(4);
+    const { scene, events, run } = make(5);
     run(1.2);
     const d = scene.duel;
     const f = d.foes[0];
@@ -161,7 +161,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('leaves a mark of light on whoever is hit', () => {
-    const { scene, events, run } = make(2);
+    const { scene, events, run } = make(3);
     run(1.3);
     const marks = vi.spyOn(DuelBody.prototype, 'mark');
     let k = 0;
@@ -184,7 +184,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('goes behind you and low when blades lock, the view ahead, and comes back', () => {
-    const { scene, run, events } = make(4);
+    const { scene, run, events } = make(5);
     run(2);
     const d = scene.duel;
     const f = d.foes[0];
@@ -233,7 +233,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('says where the button belongs, and nothing without one', () => {
-    const { scene, run } = make(2);
+    const { scene, run } = make(3);
     const at = vi.fn();
     scene.onPrompt = at;
     run(1.3);
@@ -292,7 +292,7 @@ describe('the blade fight, drawn', () => {
     const dispose = vi.fn();
     const near = vi.fn();
     const scene = new DuelScene(document.createElement('canvas'), {
-      stage: 4,
+      stage: 5,
       autoplay: false,
       rand,
       place: () => {
@@ -314,7 +314,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('keeps the camera above what stands round the floor', () => {
-    const { scene, run } = make(2);
+    const { scene, run } = make(3);
     run(1.3);
     scene.duel.you.pos = [0, 12.5];
     run(2);
@@ -326,7 +326,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('plays the whole of Eclipse through and starts again', () => {
-    const { scene, told, events, run } = make(4);
+    const { scene, told, events, run } = make(5);
     run(1.3);
     const f = scene.duel.foes[0];
     f.phase = 3;

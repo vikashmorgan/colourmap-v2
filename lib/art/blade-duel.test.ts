@@ -70,7 +70,8 @@ function facing(kind: FoeKind, gap = 2.4, stage = STAGES.findIndex((s) => s.foes
 describe('who comes', () => {
   it('is crabs, then robots, then the rival', () => {
     expect(STAGES[0].foes.every((k) => k === 'scuttler')).toBe(true);
-    expect(STAGES[2].foes.every((k) => k === 'guard')).toBe(true);
+    expect(STAGES[2].foes).toEqual(['drifter', 'sneak']);
+    expect(STAGES[3].foes.every((k) => k === 'guard')).toBe(true);
     expect(STAGES.at(-1)?.foes).toEqual(['rival']);
     const d = newDuel();
     const seen = run(d, 1.2);
@@ -602,7 +603,7 @@ describe('blades that meet in the air', () => {
 
 describe('the moments in between', () => {
   it('Eclipse lets you look at it before it begins, and stands off now and then', () => {
-    const d = newDuel(4, () => 0.99);
+    const d = newDuel(5, () => 0.99);
     run(d, 1.1);
     const f = d.foes[0];
     expect(f.pause).toBeGreaterThan(1);
@@ -750,23 +751,19 @@ describe('locked blades', () => {
 });
 
 describe('walking up', () => {
-  it('goes easy between two waves, and at full speed once they are there', () => {
-    const d = newDuel(0, () => 0.99);
-    d.wait = 1;
-    run(d, 0.8, pad({ y: 1 }));
-    const easy = Math.hypot(...d.you.vel);
-    expect(easy).toBeLessThan(BODIES.you.speed * 0.6);
-    const { d: on } = facing('rival', 9);
-    run(on, 0.4, pad({ y: 1 }));
-    expect(Math.hypot(...on.you.vel)).toBeGreaterThan(BODIES.you.speed * 0.9);
-  });
-
-  it('Eclipse comes from afar at a walk', () => {
-    const { d, f } = facing('rival', 11);
+  it.each(['drifter', 'sneak'] as const)('%s comes from afar at a walk', (kind) => {
+    const { d, f } = facing('drifter', 9);
+    f.kind = kind;
     run(d, 0.6);
     const ahead = f.vel[0] * Math.sin(f.yaw) + f.vel[1] * Math.cos(f.yaw);
-    expect(ahead).toBeGreaterThan(1.5);
-    expect(ahead).toBeLessThan(3);
+    expect(ahead).toBeGreaterThan(1.4);
+    expect(ahead).toBeLessThan(2.8);
+  });
+
+  it('nobody else dawdles', () => {
+    const { d, f } = facing('guard', 9);
+    run(d, 0.6);
+    expect(Math.hypot(...f.vel)).toBeGreaterThan(BODIES.guard.speed * 0.8);
   });
 });
 
