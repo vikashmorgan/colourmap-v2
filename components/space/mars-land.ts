@@ -44,50 +44,14 @@ export function shoreGlsl(): string {
       ground = mix(ground, shore.rgb, shore.a);`;
 }
 
-/** The desert floor: it only dips (nothing pokes above the flying floor), fine near the middle. */
-export function desert(): THREE.Mesh {
-  const seg = 190;
-  const half = 9000;
-  const geo = new THREE.PlaneGeometry(2, 2, seg, seg);
-  geo.rotateX(-Math.PI / 2);
-  const p = geo.attributes.position;
-  const feet = cityFeet();
-  for (const s of marsDishSpots()) feet.push([s[0], s[2], 10]);
-  // The sulfur fields lie level, so their edges meet the sand.
-  for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
-  // Flat out to where the mine's own ground and the terraces' take over.
-  feet.push([MINE.x, MINE.z, MINE.out], [HARVEST.x, HARVEST.z, HARVEST.out - 60]);
-  feet.push([MOUND_FIELD.x, MOUND_FIELD.z, MOUND_FIELD.r]);
-  const grown = new Float32Array(p.count * 3);
-  const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
-  const lay = (i: number) => {
-    // The middle of the grid sits between the dish fields and the city.
-    const x = wide(p.getX(i)) + 700;
-    const z = wide(p.getZ(i)) + 300;
-    const level = levelAt(x, z, feet);
-    const h = floorDip(x, z) * (1 - level);
-    // Under the oasis's own ground it drops away, so the two never fight.
-    const under = Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r - 170 ? -16 : 0;
-    p.setXYZ(i, x, Math.min(0, h) + under, z);
-    grown[i * 3] = mossAt(x, z);
-    grown[i * 3 + 1] = level;
-  };
-  // A band of the sand at a time.
-  const band = Math.ceil(p.count / 6);
-  for (let from = 0; from < p.count; from += band)
-    later(() => {
-      for (let i = from; i < Math.min(p.count, from + band); i++) lay(i);
-    });
-  // Not a colour: how richly moss grows here, and how level the sand lies (the dunes lie down where
-  // things stand), for the sand's own shader.
-  geo.setAttribute('color', new THREE.BufferAttribute(grown, 3));
-  later(() => geo.computeVertexNormals());
+/** The sand itself. Its mesh says in `color` how richly moss grows and how level the sand lies. */
+export function desertSkin(): THREE.MeshLambertMaterial {
   const map = new THREE.DataTexture(marsGroundMap(), MARS_MAP.w, MARS_MAP.h, THREE.RGBAFormat);
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   const m = MARS_MAP;
-  const mat = inAir(new THREE.MeshLambertMaterial({ vertexColors: true }), {
+  return inAir(new THREE.MeshLambertMaterial({ vertexColors: true }), {
     key: 'desert',
     uniforms: {
       uDunes: SAND.uDunes,
@@ -128,7 +92,7 @@ export function desert(): THREE.Mesh {
         d += ((airNoise(gp * 0.018 + 3.0) - 0.5) * 34.0 + (airNoise(gp * 0.07) - 0.5) * 9.0) * smoothstep(0.0, 30.0, d);
         ${shoreGlsl()}
       }
-      diffuseColor.rgb = ground;
+      diffuseColor.rgb = ground * mix(vec3(1.0), vec3(0.42, 0.32, 0.29), uGloom);
       // Moss on the sand, thick round the rocks; the low sun picks out one side of every fold.
       float lift; float rim;
       vec4 grow = moss(vec3(gp.x, 0.0, gp.y), smoothstep(0.0, 0.45, vColor.r), far, 1.0, lift, rim);
@@ -144,7 +108,47 @@ export function desert(): THREE.Mesh {
       reflectedLight.indirectDiffuse *= 1.0 - 0.2 * sand.r;
       reflectedLight.indirectDiffuse += vec3(1.0, 0.46, 0.13) * sand.g * sand.g * (0.34 + 0.5 * uNight) * cityBreath(vAirP.xz);`,
   });
-  const ground = new THREE.Mesh(geo, mat);
+}
+
+/** The desert floor: it only dips (nothing pokes above the flying floor), fine near the middle. */
+export function desert(): THREE.Mesh {
+  const seg = 190;
+  const half = 9000;
+  const geo = new THREE.PlaneGeometry(2, 2, seg, seg);
+  geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  const feet = cityFeet();
+  for (const s of marsDishSpots()) feet.push([s[0], s[2], 10]);
+  // The sulfur fields lie level, so their edges meet the sand.
+  for (const f of SULFUR) feet.push([f.x, f.z, f.r]);
+  // Flat out to where the mine's own ground and the terraces' take over.
+  feet.push([MINE.x, MINE.z, MINE.out], [HARVEST.x, HARVEST.z, HARVEST.out - 60]);
+  feet.push([MOUND_FIELD.x, MOUND_FIELD.z, MOUND_FIELD.r]);
+  const grown = new Float32Array(p.count * 3);
+  const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
+  const lay = (i: number) => {
+    // The middle of the grid sits between the dish fields and the city.
+    const x = wide(p.getX(i)) + 700;
+    const z = wide(p.getZ(i)) + 300;
+    const level = levelAt(x, z, feet);
+    const h = floorDip(x, z) * (1 - level);
+    // Under the oasis's own ground it drops away, so the two never fight.
+    const under = Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r - 170 ? -16 : 0;
+    p.setXYZ(i, x, Math.min(0, h) + under, z);
+    grown[i * 3] = mossAt(x, z);
+    grown[i * 3 + 1] = level;
+  };
+  // A band of the sand at a time.
+  const band = Math.ceil(p.count / 6);
+  for (let from = 0; from < p.count; from += band)
+    later(() => {
+      for (let i = from; i < Math.min(p.count, from + band); i++) lay(i);
+    });
+  // Not a colour: how richly moss grows here, and how level the sand lies (the dunes lie down where
+  // things stand), for the sand's own shader.
+  geo.setAttribute('color', new THREE.BufferAttribute(grown, 3));
+  later(() => geo.computeVertexNormals());
+  const ground = new THREE.Mesh(geo, desertSkin());
   ground.position.y = MARS_GROUND;
   ground.userData.desert = true;
   // After the buildings, so the sand behind them costs nothing.

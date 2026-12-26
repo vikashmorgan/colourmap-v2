@@ -15,7 +15,7 @@ const DOES: Record<ArenaId, string> = {
   temple: 'closes round your rival',
   mesa: 'hides you from them',
   dome: 'sends a wave over the floor',
-  mine: 'shoots up from the lake',
+  mine: 'shoots up through the ring',
   ring: 'falls through the great ring',
   throne: 'melts time round your rival',
 };

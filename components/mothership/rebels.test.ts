@@ -118,24 +118,11 @@ describe('the Rebels', () => {
     you.dispose();
   });
 
-  it('puts amber ski goggles on the Nomad and the Hunter, facing forward, lens in his amber', () => {
-    for (const kind of ['nomad', 'hunter'] as const) {
-      const r = buildRebel(kind);
-      r.group.updateMatrixWorld(true);
-      const found: THREE.Object3D[] = [];
-      r.group.traverse((o) => {
-        if (o.userData.goggles) found.push(o);
-      });
-      expect(found).toHaveLength(1);
-      const lens = found[0].children.find((c) => c.userData.lens) as THREE.Mesh;
-      expect((lens.material as THREE.Material).userData.amber).toBe('glass');
-      // The lens sits in front of the face (+z), not to its side.
-      const box = new THREE.Box3().setFromObject(lens);
-      const head = new THREE.Box3().setFromObject(found[0].parent as THREE.Object3D);
-      expect(box.max.z).toBeGreaterThan((head.min.z + head.max.z) / 2);
-      expect(Math.abs(box.max.x + box.min.x)).toBeLessThan(0.05);
-      r.dispose();
-    }
+  it('makes the Hunter tall, a little under you even in his hat', () => {
+    const you = height(buildRebel('lanternBall').group);
+    const hunter = buildRebel('hunter');
+    expect(height(hunter.group)).toBeGreaterThan(you * 0.85);
+    expect(height(hunter.group)).toBeLessThan(you);
   });
 
   it('raises its arms to aim, with a gun in the right hand', () => {

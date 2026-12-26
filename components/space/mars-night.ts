@@ -1,6 +1,6 @@
 /**
  * The light that falls on Mars at each hour (docs/specs/drive-space.md, "Round 48: night on Mars").
- * The hour itself is kept with the air (mars-air.ts, AIR.uNight, uDusk and uGreen); this turns it into
+ * The hour itself is kept with the air (mars-air.ts, AIR.uNight, uSunset and uGreen); this turns it into
  * the scene's sun and sky, for every place that has a pair of them.
  */
 
@@ -52,7 +52,7 @@ export function lightMars(
   const night = AIR.uNight.value;
   blend(DAY, 1);
   blend(NIGHT, night);
-  blend(DUSK, AIR.uDusk.value);
+  blend(DUSK, AIR.uSunset.value);
   for (const part of ['sun', 'sky', 'sand'] as const)
     green[part].lerpColors(JADE[part], GLOW[part], night);
   for (const part of ['power', 'fill', 'round'] as const)

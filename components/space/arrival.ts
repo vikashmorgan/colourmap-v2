@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { Slices } from './slices';
+import { dropCopies } from './spare';
 
 /** The most to wait for the graphics card's own work before drawing anyway (ms). */
 const PATIENCE = 8000;
@@ -23,7 +24,8 @@ export class Arrival {
 
   /** Builds at once whatever is still missing. What is not made ready yet shows all the same. */
   build() {
-    this.slices.finish();
+    if (this.slices.done) return;
+    for (const g of this.slices.finish()) dropCopies(g);
   }
 
   /** Goes on for up to `ms`, one piece at the least. True once the place is ready to be seen. */
@@ -48,6 +50,7 @@ export class Arrival {
       }
       const piece = this.toCompile.shift();
       if (piece) {
+        dropCopies(piece);
         renderer.compile(piece, camera, scene);
         this.since = performance.now();
         continue;

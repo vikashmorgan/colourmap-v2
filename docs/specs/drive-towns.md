@@ -1,0 +1,96 @@
+# Drive: the Rebel town and the Pirate town
+
+Routes: `/rebel-town`, `/pirate-town`. Rules: `lib/art/faction-towns.ts` (where, what),
+`lib/art/town-walk.ts` (walking), `lib/art/town-dunes.ts`,
+`lib/art/town-people.ts`. Buildings: `components/space/town-kit.ts`,
+`components/space/rebel-town.ts`, `components/space/pirate-town.ts`. Scene: `components/town/scene.ts`,
+`components/town/people.ts`. Panel: `components/TownWalk.tsx`.
+
+## Why
+
+Asked 2026-12-26: "I think what we need is a cool like rebel town and a cool pirate town. And they all
+both need their atmosphere"; "maybe the pirate town can be next to one of those lakes and have some a
+bit of a shipyard. Of ships. Made from old ships"; "a diagonal like crashed spaceship in the … rebel
+town … and that's a building … something that gives the town its dynamic and its nature and its whole
+aesthetic. And feeling"; on the pirates: "they don't look like Disney cartoon pirates. More like badass
+space robot pirates"; on cloth: "smart use of fabrics, maybe red, dark red burgundy fabrics, a bit
+desaturated by the sand"; on the market: "those cloth on the roofs. And or like tôle … this feeling of
+old survival shelter vibes". And over all of it: "places that have been transformed by time into
+something they weren't meant to be".
+
+The mood is a wasteland at evening. Every name, building and figure is our own.
+
+## What it is
+
+Two places you walk through on foot, each **its own place**: only one is ever in memory, and none of
+Mars is loaded with it. You are Lantern (or Shades) in third person, walking as in the mothership
+(`drive-mothership.md`). A header names the town and the part of it you stand in, and leads to the
+other town or to Space. The towns have no fights and no missions yet.
+
+### The Rebel town
+
+What is left of an old ship, and the people who stayed. Rust, chrome and warm orange lamps under a
+plum evening sky.
+
+- **The gate**, two old tail fins and a string of bulbs. The **street** runs from it straight into the
+  low sun, between patched huts, a bar you can walk into, a workshop and houses made of hull.
+- **The crashed ship** stands nose down at the end of the street and leans across the sky. People live
+  in it all the way up, and the town's lamps hang from it.
+- **The market** under it. Its square is the ship's cargo hatch, lying where it fell; round it two
+  broken rings of shelters roofed in tôle and burgundy cloth. The square is kept clear for a duel:
+  13 m of floor and 22 m round it with nothing taller than 0.8 m (`drive-blade.md`).
+
+The Rebels are desert people (asked 2026-12-26: "a bit like desert people. But we have to make it like
+differentiated from Dune … still wearing desert clothes … textiles"): layered, patched and striped cloth
+in faded burgundy, ochre and old cream, wide hats, chrome goggles. Never black suits, nose tubes or plain
+beige robes. The same striped blankets and rugs hang on their houses.
+
+### The Pirate town
+
+A breaker's yard on the shore of the green lake with the old pumps in it, far from the golden domes
+(asked 2026-12-26: "too golden for pirates"), where stolen ships are cut up and black ones built from their
+bones. Black iron, red lamps, smoke, pumps that never stop. No skulls, no eyepatches.
+
+- **The gate** is a mask of black iron with two red eyes. The **street** runs from it between towers made
+  of ships stood on end, past the tavern (a hull turned keel up, open to the street).
+- **The pit**, a ring of torn plates under one great red ring.
+- **The shipyard**: a ship on the slip, half skinned, under a gantry, with cranes, wrecks and three
+  piers you can walk out on. The water stops you.
+
+### Photography
+
+Asked 2026-12-26: "everything has to be good photography, good composition when you see it. It's very
+important". So a town is composed as you walk in it, not only in its pictures.
+
+- **The first look**: you come in on the sand before the gate, seen from low and far behind through a long
+  lens; after 2.6 s the camera glides to your shoulder. The Rebels' ship rises over the shoulder of a dune
+  with the sun behind it, and the town is revealed as the camera comes in. The Pirates' iron mask stands
+  black against the glow of furnaces. Walking or looking round cuts it short.
+- **You stand a third into the picture**, never in front of what you walk toward.
+- **One subject at the end of every line**: the ship over the Rebels' street, the glowing hull on the slip
+  at the end of the Pirates'.
+
+### Rules
+
+- You never walk through a wall. Walls are read off the buildings themselves, so a change of look
+  never needs a second plan of what is solid. You slide along what you walk into.
+- The camera comes closer where a wall is behind you.
+- Each town's lamps share one beat of its own (`lib/art/town-beat.ts`, shared with every other
+  place of that side): the Rebels' slow and uneven, the Pirates' fast and hard.
+- **People**: six fully built figures per town, and only the nearest two or three of them drawn at once;
+  everybody else is one crowd in one drawing. Nobody stands between you and the camera.
+- **Memory**: a town gives back the page's copy of its shapes once the graphics card has them, and
+  everything when you leave. It steps its sharpness down when frames come slowly, like the other games.
+- A town is built a slice at a time under a line that says so, so the page never stands still.
+- Not built: the sand spirits, their totems and temples (put aside by Vikash, 2026-12-26).
+- **Dunes** stand all round each town (asked 2026-12-26: "we need dunes around them"), so it lies in a
+  hollow and you see the whole of it from the first crest. The nearest ones you can climb. The lake's
+  own high banks are trodden level where the shipyard stands.
+- **Cloth** is the one kit of all the villages (`components/space/cloth.ts`) and moves in Mars's wind.
+- **Fire** (asked 2026-12-26: "where needed, fire is always cool and always useful … from chimneys …
+  the pulsing, the pumping, the pipelines"), only where somebody would light one. Rebels: bowls either side
+  of the gate and at each way into the market, two barrels on the street, one camp fire out on the sand.
+  Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
+  pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
+- Six clear spots in the Pirate town (`PIRATE_SPOTS`) wait for the pirates who have names.
+- Next, once the look is settled: a light outline of each town on Mars with a way in.

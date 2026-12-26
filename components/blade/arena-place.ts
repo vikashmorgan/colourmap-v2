@@ -12,6 +12,7 @@ import { FarBlast } from '@/components/space/far-blast';
 import type { Power } from '@/lib/art/blade-duel';
 import { ARENAS, type ArenaId, FORCE, forceTouches, VISTAS } from '@/lib/art/duel-arenas';
 import { ARENA_BLASTS, ARENA_SEEN, type BlastSpot, blastDue } from '@/lib/art/far-blast';
+import type { Mover } from '@/lib/art/fire-bowls';
 import { MARS_GROUND } from '@/lib/art/space';
 
 const DOES: Record<ArenaId, Power['does']> = {
@@ -64,6 +65,7 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
   const look = new THREE.Vector3();
   const toBlast = new THREE.Vector3(0, 0, 1);
   let since = 0;
+  let movers: Mover[] = [];
   return {
     group,
     stage: view.stage,
@@ -76,6 +78,7 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
     fog: around.fog,
     step(t, dt, hits, camera) {
       view.step(t, hits);
+      view.feel?.(movers, hits, dt);
       if (!camera) return;
       around.update(t, camera);
       blast?.update(dt, camera.getWorldPosition(eye));
@@ -84,11 +87,16 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
     },
     // The far explosion: once you look its way, and again behind locked blades.
     follow(d, dt) {
+      if (view.feel)
+        movers = [d.you, ...d.foes].map(({ pos, vel, shove }) => ({
+          at: pos,
+          vel: [vel[0] + shove[0], vel[1] + shove[1]],
+        }));
       if (!blast || !plan) return;
       since += dt;
       const seen = toBlast.angleTo(look) < ARENA_SEEN;
       if (blastDue(since, blast.age, { seen, locked: !!d.lock }))
-        blast.go(spot, plan.tall, plan.mist, plan.air);
+        blast.go(spot, plan.tall, plan.mist);
     },
     force: (at, age, from) => view.force(at, age, from),
     near(away) {

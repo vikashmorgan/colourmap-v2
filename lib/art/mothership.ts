@@ -15,6 +15,8 @@
  * space.
  */
 
+import { PIRATES, type PirateId } from './pirates';
+
 export type Vec2 = [number, number];
 
 export type RoomId = 'hangar' | 'command' | 'sacred' | 'temple' | 'ballroom' | 'tube';
@@ -40,7 +42,15 @@ export interface Gate {
   open: number;
 }
 
-export type ThingId = 'ship' | 'gate' | 'seal' | 'figure' | 'commander' | 'switch' | 'door';
+export type ThingId =
+  | 'ship'
+  | 'gate'
+  | 'seal'
+  | 'figure'
+  | 'commander'
+  | 'switch'
+  | 'door'
+  | PirateId;
 
 export interface Thing {
   id: ThingId;
@@ -285,7 +295,10 @@ export function pirateShip(): Ship {
       { room: 'ballroom', shape: 'circle', box: [...BALLROOM.c, BALLROOM.r], y: 0 },
     ],
     gates: [],
-    things: [{ id: 'switch', pos: [0, -30], y: 0, label: 'Light it up' }],
+    things: [
+      { id: 'switch', pos: [0, -30], y: 0, label: 'Light it up' },
+      ...PIRATES.map(({ id, name, at }) => ({ id, pos: at, y: 0, label: `Talk to ${name}` })),
+    ],
     you: { pos: [0, TUBE.z0 + 8], y: 0, yaw: 0, speed: 0 },
     sealOpen: false,
     stairs: 0,
@@ -325,6 +338,18 @@ function gateBlocks(ship: Ship, a: Vec2, b: Vec2): boolean {
     if (crosses && Math.abs(b[0] - g.pos[0]) < g.width / 2 + 1) return true;
   }
   return false;
+}
+
+/** How near you come to a pirate (m): they stand where they stand. */
+export const ELBOW_ROOM = 1.9;
+
+/** Whether a step takes you into somebody. */
+function bumps(ship: Ship, a: Vec2, b: Vec2): boolean {
+  if (ship.side !== 'pirates') return false;
+  return PIRATES.some(({ at }) => {
+    const d = Math.hypot(b[0] - at[0], b[1] - at[1]);
+    return d < ELBOW_ROOM && d < Math.hypot(a[0] - at[0], a[1] - at[1]);
+  });
 }
 
 /** The floor under a point near a height, or null if it is a wall (or a closed gate). */
@@ -402,7 +427,7 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
   const step = you.speed * dt;
   const fwd: Vec2 = [Math.sin(you.yaw), Math.cos(you.yaw)];
   const tryMove = (to: Vec2) => {
-    if (gateBlocks(ship, you.pos, to)) return false;
+    if (gateBlocks(ship, you.pos, to) || bumps(ship, you.pos, to)) return false;
     const g = groundAt(ship, to, you.y);
     if (!g) return false;
     you.pos = to;
@@ -445,6 +470,9 @@ export function act(ship: Ship): boolean {
   } else if (t.id === 'switch') {
     ship.lightsOn = true;
     ship.events.push({ type: 'lights' });
+  } else {
+    const who = PIRATES.find((p) => p.id === t.id);
+    if (who) ship.events.push({ type: 'say', text: `${who.name}: ${who.says}` });
   }
   return true;
 }
