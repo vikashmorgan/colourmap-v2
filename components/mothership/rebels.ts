@@ -2,11 +2,10 @@
  * The Space Rebels (docs/specs/drive-mothership.md, "The Rebels"). Our own designs from his
  * pictures, asked 2026-12-19:
  *
- * - The Nomad: "hooded desert wanderers", brown cloak, glossy black helmet, rust and chrome gear,
- *   holding "lances with a red light on top, like a red spade … a red like electric pole …
- *   holding it straight and up, which makes them look cool and proud", standing "on both sides of
- *   the doors inside the mothership".
- * - The Hunter: a wide desert hat, a black helmet with a glowing orange visor slit, a worn coat.
+ * - The Nomad (nomad.ts): hooded, a dark globe and amber goggles, a torn cloak, and "lances with a red
+ *   light on top, like a red spade … holding it straight and up, which makes them look cool and
+ *   proud", standing "on both sides of the doors inside the mothership".
+ * - The Hunter (cowboy.ts): the cowboy, in a wide hat, a dark mask with a line of light, a long coat.
  * - The Lantern, three kinds: "one has the visor more like all orange, the other has more the glow
  *   around it … Or the whole ball … bigger and beefier and stronger". The big one is you; since
  *   2026-12-24 it wears the neon rim helmet (rim-helmet.ts) in place of the glowing ball.
@@ -17,6 +16,7 @@
 import * as THREE from 'three';
 import { buildHand } from '@/components/blade/hands';
 import { glowSprite } from '@/components/drive/vehicles';
+import { cowboy, type Dressed } from '@/components/mothership/cowboy';
 import {
   ARM,
   HIP_JOINT,
@@ -31,6 +31,7 @@ import {
   shoulderCap,
   suitMats,
 } from '@/components/mothership/lantern-suit';
+import { nomad } from '@/components/mothership/nomad';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
@@ -74,7 +75,7 @@ export const REBEL_NAMES: Record<RebelKind, string> = {
 export interface RebelView {
   group: THREE.Group;
   kind: RebelKind;
-  /** walk 0 stands (a slow breath), 1 walks; a guard keeps its lance arm still. */
+  /** walk 0 stands (a slow breath), 1 walks; the Nomad keeps his lance upright. */
   update(t: number, walk: number): void;
   /** Raises both arms to point a gun: how far up (0..1), its tilt (radians, down is +), its kick. */
   aim(up: number, tilt?: number, kick?: number): void;
@@ -107,6 +108,8 @@ const ORANGE = '#ff8a3a';
 const YOURS = 1.2;
 /** Lantern is 1.8 m tall before scaling, and this big here. */
 const LANTERN = 1.3;
+/** The Hunter and the Nomad are 1.8 m before scaling too: tall, a little under you. */
+const TALL = 1.2;
 /** From his wrist to the middle of his fist (m, before scaling). */
 const FIST = 0.062;
 /** How far his knees and elbows give when he just stands. */
@@ -116,7 +119,6 @@ const SADDLE = 0.95 * YOURS;
 
 function mats(env: THREE.Texture | null) {
   return {
-    cloak: new THREE.MeshStandardMaterial({ color: 0x5a3e2a, roughness: 0.95 }),
     leather: new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.75 }),
     suit: new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.8, metalness: 0.2 }),
     gear: new THREE.MeshStandardMaterial({
@@ -137,10 +139,6 @@ function mats(env: THREE.Texture | null) {
       color: new THREE.Color(ORANGE).multiplyScalar(1.8),
       toneMapped: false,
     }),
-    red: new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#ff2a1a').multiplyScalar(2),
-      toneMapped: false,
-    }),
   };
 }
 
@@ -157,6 +155,8 @@ interface Rig {
   armR: THREE.Group;
   /** Lantern bends at the knees and the elbows, and holds things in the middle of his right fist. */
   joints?: { legs: [HungLimb, HungLimb]; arms: [HungLimb, HungLimb]; fist: THREE.Object3D };
+  /** Moves what hangs loose on him, once he is posed. */
+  sway?: (t: number, walk: number) => void;
 }
 
 /** A plain rig: legs from the hips, a chest, arms from the shoulders, a head. `k` scales it. */
@@ -204,124 +204,23 @@ function rig(m: Mats, k: number, legMat: THREE.Material, bodyMat: THREE.Material
   return { root, hips, chest, head, legL, legR, armL, armR };
 }
 
-/** The Nomad's lance: a long dark pole held upright, a red spade of light crackling on top. */
-function lance(m: Mats, k: number): THREE.Group {
-  const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * k, 0.03 * k, 2.6 * k, 8), m.gear);
-  pole.position.y = 0.6 * k;
-  g.add(pole);
-  const spade = new THREE.Shape();
-  spade.moveTo(0, 0.32);
-  spade.quadraticCurveTo(0.16, 0.12, 0.1, -0.02);
-  spade.lineTo(0.02, -0.04);
-  spade.lineTo(0, -0.12);
-  spade.lineTo(-0.02, -0.04);
-  spade.lineTo(-0.1, -0.02);
-  spade.quadraticCurveTo(-0.16, 0.12, 0, 0.32);
-  const head = new THREE.Mesh(
-    new THREE.ExtrudeGeometry(spade, { depth: 0.02, bevelEnabled: false }),
-    m.red,
-  );
-  head.scale.setScalar(k);
-  head.position.set(0, 1.95 * k, -0.01 * k);
-  g.add(head);
-  const spark = glowSprite('#ff3a20', 0.9 * k, 0.9);
-  spark.position.y = 2.05 * k;
-  spark.userData.spark = true;
-  g.add(spark);
-  return g;
-}
-
-/**
- * Ski goggles in his amber (asked 2026-12-21, with a picture: matte amber, yellower to the edges,
- * no white reflection): a wide curved lens across the face in a black frame, on a black strap.
- */
-export function goggles(r: number, m: Mats): THREE.Group {
-  const g = new THREE.Group();
-  g.userData.goggles = true;
-  const wide = Math.PI * 0.78;
-  const lens = new THREE.Mesh(
-    new THREE.SphereGeometry(
-      r * 1.08,
-      28,
-      10,
-      Math.PI / 2 - wide / 2,
-      wide,
-      Math.PI * 0.4,
-      Math.PI * 0.3,
-    ),
-    amberGlass(1.05),
-  );
-  lens.userData.lens = true;
-  g.add(lens);
-  // The black strap round the back of the head (only the back half, so it never crosses the lens).
-  const strap = new THREE.Mesh(
-    new THREE.TorusGeometry(r * 1.08, r * 0.08, 6, 24, Math.PI),
-    m.helmet,
-  );
-  strap.rotation.x = Math.PI / 2;
-  strap.rotation.z = Math.PI;
-  strap.position.y = r * 0.12;
-  g.add(strap);
-  return g;
-}
-
-function nomad(m: Mats): { rig: Rig; lance: THREE.Group } {
-  const r = rig(m, 1, m.cloak, m.cloak);
-  // The cloak: a long cone from the shoulders to the shins, a hood over the helmet.
-  const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.55, 14, 1, true), m.cloak);
-  cloak.material.side = THREE.DoubleSide;
-  cloak.position.y = 0.05;
-  r.chest.add(cloak);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), m.helmet);
-  helmet.scale.set(1, 1.1, 1.05);
-  r.head.add(helmet);
-  const hood = new THREE.Mesh(
-    new THREE.SphereGeometry(0.27, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    m.cloak,
-  );
-  hood.rotation.x = -0.35;
-  hood.position.set(0, 0.03, -0.05);
-  r.head.add(hood);
-  r.head.add(goggles(0.2, m));
-  // Rust and chrome gear: a chest plate and a belt.
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.06), m.gear);
-  plate.position.set(0, 0.55, 0.2);
-  r.chest.add(plate);
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 6, 16), m.rust);
-  belt.rotation.x = Math.PI / 2;
-  belt.position.y = 0.05;
-  r.chest.add(belt);
-  const l = lance(m, 1);
-  l.position.set(0, -0.7, 0.06);
-  r.armR.add(l);
-  return { rig: r, lance: l };
-}
-
-function hunter(m: Mats): Rig {
-  const r = rig(m, 1, m.leather, m.leather);
-  // A worn long coat.
-  const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.46, 1.1, 12, 1, true), m.leather);
-  coat.material.side = THREE.DoubleSide;
-  coat.position.y = 0.05;
-  r.chest.add(coat);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), m.helmet);
-  helmet.scale.set(1, 1.08, 1.05);
-  r.head.add(helmet);
-  // Amber ski goggles under the hat brim, in place of the old visor slit.
-  r.head.add(goggles(0.19, m));
-  // The wide desert hat.
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.03, 20), m.leather);
-  brim.position.y = 0.17;
-  r.head.add(brim);
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.2, 14), m.leather);
-  crown.position.y = 0.27;
-  r.head.add(crown);
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.06, 6, 14), m.rust);
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = -0.17;
-  r.head.add(scarf);
-  return r;
+/** The Hunter (cowboy.ts) and the Nomad (nomad.ts) on their bones. */
+function tall(d: Dressed): Rig {
+  d.root.scale.setScalar(TALL);
+  // What he holds keeps its own size.
+  d.fist.scale.setScalar(1 / TALL);
+  return {
+    root: d.root,
+    hips: d.hips,
+    chest: d.chest,
+    head: d.head,
+    legL: d.legs[0].group,
+    legR: d.legs[1].group,
+    armL: d.arms[0].group,
+    armR: d.arms[1].group,
+    joints: d,
+    sway: d.sway,
+  };
 }
 
 function lantern(m: Mats, kind: RebelKind): Rig {
@@ -675,12 +574,8 @@ function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
 export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): RebelView {
   const m = mats(env);
   let r: Rig;
-  let pole: THREE.Group | null = null;
-  if (kind === 'nomad') {
-    const n = nomad(m);
-    r = n.rig;
-    pole = n.lance;
-  } else if (kind === 'hunter') r = hunter(m);
+  if (kind === 'nomad') r = tall(nomad(env));
+  else if (kind === 'hunter') r = tall(cowboy(env));
   else if (kind === 'robotGlass') r = robotGlass(m);
   else if (kind === 'shades') r = shades(m, env);
   else if (kind === 'lanternBall') r = you(env);
@@ -692,7 +587,6 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
   const size = kind === 'shades' ? YOURS : 1;
   const j = r.joints;
   let rider: ReturnType<typeof astride> | null = null;
-  const spark = pole?.children.find((c) => c.userData.spark) as THREE.Sprite | undefined;
   return {
     group,
     kind,
@@ -702,8 +596,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
       r.legL.rotation.x = s * 0.6 * w;
       r.legR.rotation.x = -s * 0.6 * w;
       r.armL.rotation.x = -s * 0.45 * w;
-      // The lance arm holds the lance straight up, always.
-      r.armR.rotation.x = pole ? 0 : s * 0.45 * w;
+      r.armR.rotation.x = s * 0.45 * w;
       r.hips.position.y = hipsY + Math.abs(s) * 0.04 * w;
       if (j) {
         // The knee folds while its foot comes forward, and the elbows bend with the pace.
@@ -726,12 +619,9 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
         r.armL.rotation.z = 0.1;
         r.armR.rotation.z = -0.1;
       }
+      r.sway?.(t, w);
       r.chest.rotation.x = 0.04 * w + 0.015 * Math.sin(t * 1.6);
       r.head.rotation.y = 0.15 * Math.sin(t * 0.4) * (1 - w);
-      if (spark) {
-        const k = 0.9 * (0.75 + 0.25 * Math.sin(t * 31) * Math.sin(t * 17));
-        spark.scale.set(k, k, 1);
-      }
     },
     aim(up, tilt = 0, kick = 0) {
       const to = -Math.PI / 2 + tilt - kick * 0.25;

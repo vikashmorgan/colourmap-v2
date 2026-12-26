@@ -76,9 +76,32 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
 
 ### The Rebels
 
-- **Nomad**: hooded, brown cloak, glossy black helmet, a lance with a crackling red spade held
-  upright, proud (the door guards).
-- **Hunter**: wide hat, black helmet with an orange visor slit, worn leather coat, scarf.
+- **Desert people, but not Dune** (2026-12-26: "Rebels are a bit like desert people. But we have to
+  make it like differentiated from Dune … Desert cloth."). Layers of woven, striped, mended cloth in
+  faded burgundy, ochre and old cream, dulled by the sand, with sewn patches and fringed hems; worn
+  leather, bronze and chrome. Never black body suits, nose tubes or plain beige robes. One set of
+  dyes for all of them: `DYE` in `components/mothership/cowboy.ts`.
+- **Hunter, the cowboy** (rebuilt after 2026-12-26: "we already have a cowboy in the rebels, but he's
+  not super well done"). From his picture: a wide worn hat with a pinched crown, curled brim, band
+  and buckle; a dark plated mask with one glowing orange line across the visor (it takes the place of
+  the ski goggles he wore) and round ear pieces; a big turned-up collar over a wound, striped
+  burgundy scarf; a long leather coat with a short cape, rubbed pale at its edges, torn at the hem
+  and mended with two sewn patches. A belt of lit cells
+  across his chest, a pistol low on his right, boots with spurs. The line
+  of light always shows under the brim. The coat is split in front and behind and swings with his
+  legs. `components/mothership/cowboy.ts`.
+- **His laser machine gun** (2026-12-26: "his laser machine gun … on his back, so he looks cool for
+  when he walks"). Slung across his back, muzzle over his left shoulder: six thin barrels round a rod
+  of amber light, a flared muzzle, a drum of lit cells, a leather stock. A torn strip of burgundy
+  cloth is tied behind the muzzle. It rolls a little with each step, the cloth lifts as he walks and
+  its light breathes. He wears it for now; he does not fire it. `components/mothership/back-gun.ts`.
+- **Nomad** (rebuilt with him): a deep hood round a dark glass globe, amber goggles in a chrome
+  frame, an ochre cowl, a long woven cloak pinned at his right shoulder over a worn jacket: burgundy
+  with ochre and cream bands that follow its fringed hem, patched where it tore; belts and pouches, steel on his forearms. He holds his lance in a closed fist, straight up, its foot on
+  the floor: a dark shaft bound in leather, a crackling red spade in a steel frame. He guards the
+  doors. `components/mothership/nomad.ts`.
+- Both stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
+  folds and armour come from `components/mothership/tailor.ts`.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,
@@ -115,8 +138,8 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
 One orange for the Rebels: matte amber, yellower toward the edges, no white shine
 (`components/space/amber.ts`: deep #b8521c, body #d9741f, edge #f2ac3a).
 
-- **Ski goggles**: the Nomad and the Hunter wear wide ski-goggle lenses in the amber, with a strap
-  round the back of the helmet. The Lantern visors glow in the same amber.
+- **Ski goggles**: the Nomad wears a wide ski-goggle lens in the amber. The Lantern visors glow in
+  the same amber.
 - **Windows**: every orange porthole fills with the amber, deeper in the middle, yellower at the rim.
 - **The hangar (the shooting station)**: big round windows (15 m across) on both walls, every 24 m,
   looking out to space (stars through amber haze). Ceiling lamps run in a line, one after another,
