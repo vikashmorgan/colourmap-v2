@@ -11,11 +11,10 @@ import { HARVEST, MINE } from '@/lib/art/deep-mine';
 import { mossAt } from '@/lib/art/mars-formations';
 import { cityFeet, levelAt, MARS_LIGHT, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
 import { OASIS } from '@/lib/art/mars-oasis';
-import { FALLEN_RING } from '@/lib/art/mars-ring';
+import { FALLEN_RING, MARS_MOON } from '@/lib/art/mars-ring';
 import { floorDip } from '@/lib/art/mars-sand';
 import { SHORE_REACH, SHORE_STEPS, SULFUR } from '@/lib/art/mars-sulfur';
 import { MOUND_FIELD } from '@/lib/art/mound-hunt';
-import { REBEL_MOON } from '@/lib/art/rebel-world';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
@@ -314,7 +313,7 @@ function cut(x: number, y: number, z: number, h: number): Cut {
   return { n: new THREE.Vector3(x, y, z).normalize(), h: h * BOULDER };
 }
 
-/** The huge orange moon: seas, craters and a lit side, sunk to its waist in the dust. */
+/** The huge orange moon: seas, craters and a lit side, hung inside the fallen ring. */
 export function marsMoon(): THREE.Group {
   const g = new THREE.Group();
   const mat = new THREE.ShaderMaterial({
@@ -342,8 +341,9 @@ export function marsMoon(): THREE.Group {
     fog: false,
     toneMapped: false,
   });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(REBEL_MOON.r, 64, 40), mat);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(MARS_MOON.r, 64, 40), mat);
   g.add(ball);
+  g.position.set(...MARS_MOON.at);
   g.userData.moon = true;
   return g;
 }

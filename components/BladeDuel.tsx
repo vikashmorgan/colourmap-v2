@@ -177,7 +177,7 @@ export default function BladeDuel({
     const phone = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     Promise.all([
       import('@/components/blade/scene'),
-      // The four arenas bring the jungle and the mine with them: only when one is chosen.
+      // The arenas bring the jungle, the mine and Dalí's room with them: only when one is chosen.
       place === 'ball' || place === 'mound' ? null : import('@/components/blade/arena-place'),
       place === 'mound' ? import('@/components/mound/place') : null,
     ])
@@ -584,9 +584,10 @@ export default function BladeDuel({
             inset: 0,
             zIndex: 1,
             display: 'grid',
-            placeContent: 'center',
+            placeContent: 'safe center',
+            overflowY: 'auto',
             gap: 12,
-            padding: 24,
+            padding: '64px 24px 24px',
             background: 'radial-gradient(circle at 50% 40%, #2a130a, #070505 70%)',
           }}
         >

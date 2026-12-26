@@ -1,22 +1,24 @@
 /**
- * The four places where the lightsaber fights happen (docs/specs/drive-space.md, "The duel arenas").
+ * The six places where the lightsaber fights happen (docs/specs/drive-space.md, "The duel arenas").
  * Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
  * fighting arena in the sand … above one of the stones … on a station in the sky in a copper golden
  * dome. And it could be in a mine as well", and "some elements of the arena will be used by the
  * force". Every arena is a real place in the game, with the same floor, so the fight plays by one
- * set of rules everywhere. Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
+ * set of rules everywhere. Two more since 2026-12-26: "we have this view in the background", the
+ * fallen ring with the moon in it, and "Salvador Dali's room is also an arena". Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
  * view toward -z. Pure: no three.js.
  */
 
 import { MINE, POOL } from './deep-mine';
+import { FALLEN_RING, MARS_MOON } from './mars-ring';
 import { MARS_GROUND } from './space';
 
-export const ARENA_IDS = ['temple', 'mesa', 'dome', 'mine'] as const;
+export const ARENA_IDS = ['temple', 'mesa', 'dome', 'mine', 'ring', 'throne'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 type V2 = [number, number];
 type V3 = [number, number, number];
 
-/** The floor you fight on (m): a flat round, the same in all four. */
+/** The floor you fight on (m): a flat round, the same in all of them. */
 export const FLOOR_R = 13;
 /** Nothing solid hangs lower than this over the floor. */
 export const HEADROOM = 12;
@@ -29,7 +31,7 @@ export const STARTS: { you: V2; rival: V2 } = { you: [0, 7], rival: [0, -7] };
 export interface ArenaPlan {
   name: string;
   /** Which part of the game it stands in. */
-  world: 'jungle' | 'mars' | 'space';
+  world: 'jungle' | 'mars' | 'space' | 'throne';
   /** Where its middle is in that world, and how far it is turned about up. */
   at: V3;
   yaw: number;
@@ -40,6 +42,15 @@ export const lookingAlong = (x: number, z: number) => Math.atan2(-x, -z);
 
 /** How far the mine's floor hangs out over the lake from its middle, and how high above it. */
 const LAKE = { a: -0.12, r: 218, up: 17 };
+
+/** Where the piece that broke off the fallen ring lies: from here the moon hangs inside the ring. */
+const PIECE = { x: -200, up: 46, z: 2060 };
+/** From there, the way that has the ring and its moon side by side in the middle of the view. */
+const RING_VIEW = (() => {
+  const way = (x: number, z: number) => Math.atan2(x - PIECE.x, z - PIECE.z);
+  const a = 0.6 * way(FALLEN_RING.x, FALLEN_RING.z) + 0.4 * way(MARS_MOON.at[0], MARS_MOON.at[2]);
+  return lookingAlong(Math.sin(a), Math.cos(a));
+})();
 
 export const ARENAS: Record<ArenaId, ArenaPlan> = {
   // The roof of the stepped temple on the sixth level, under the clock temple.
@@ -74,6 +85,15 @@ export const ARENAS: Record<ArenaId, ArenaPlan> = {
     ],
     yaw: lookingAlong(-Math.cos(LAKE.a), -Math.sin(LAKE.a)),
   },
+  // On the piece that broke off the fallen ring, facing the ring and the moon inside it.
+  ring: {
+    name: 'The Broken Ring',
+    world: 'mars',
+    at: [PIECE.x, MARS_GROUND + PIECE.up, PIECE.z],
+    yaw: RING_VIEW,
+  },
+  // In Dalí's throne room, on the still water before the emperor (its own metres).
+  throne: { name: 'Dalí’s Throne Room', world: 'throne', at: [0, 0, 25], yaw: 0 },
 };
 
 /** The ways worth looking from each floor (radians, 0 along +z), the best of them first. */
@@ -86,6 +106,10 @@ export const VISTAS: Record<ArenaId, number[]> = {
   dome: [3.05],
   // The great wheel over the lake; the lava pipes.
   mine: [2.46, 3.5],
+  // The ring with the moon in it.
+  ring: [Math.PI],
+  // The emperor on his throne.
+  throne: [Math.PI],
 };
 
 /** Keeps a fighter of radius r on the floor. */
@@ -114,6 +138,8 @@ export const FORCE: Record<ArenaId, ForcePlan> = {
   mesa: { name: 'Sand wall', wind: 0.55, land: 4.2, over: 5.2, r: 5 },
   dome: { name: 'Bell', wind: 0.5, land: 2.3, over: 3.2, r: 0.8 },
   mine: { name: 'Red jet', wind: 0.75, land: 2, over: 3, r: 1.5 },
+  ring: { name: 'Moonbeam', wind: 0.85, land: 1.9, over: 3, r: 1.6 },
+  throne: { name: 'Soft clock', wind: 0.8, land: 1.4, over: 3.6, r: 2.4 },
 };
 /** The bell's wave: how fast it runs (m/s), and how high you must be to be clear of it. */
 export const BELL_WAVE = { speed: 14, high: 1.1 };
