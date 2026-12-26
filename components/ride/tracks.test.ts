@@ -38,6 +38,14 @@ describe('marks in the sand', () => {
     expect(t.left).toBe(0);
   });
 
+  it('leaves a small round dot for the point of a sword', () => {
+    const t = new Tracks(4, flat);
+    expect(t.press('dot', 3, 4, 0)).toBe(true);
+    expect(middle(t, 0)).toEqual([expect.closeTo(3), expect.closeTo(4)]);
+    expect(t.mesh.geometry.attributes.aKind.getX(0)).toBe(4);
+    expect(MARK_SIZE.dot[0]).toBeLessThan(MARK_SIZE.boot[0]);
+  });
+
   it('gives the place of the oldest mark to a new one', () => {
     const t = new Tracks(2, flat);
     for (const x of [1, 2, 3]) t.press('boot', x, 0, 0);

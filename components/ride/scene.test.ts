@@ -25,6 +25,9 @@ import { mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
+// Half a minute of riding, frame by frame: counting coverage makes each frame three times slower.
+vi.setConfig({ testTimeout: 60000 });
+
 let s: RideScene;
 const statuses: RideStatus[] = [];
 const events: RideEvent[] = [];
@@ -227,5 +230,39 @@ describe('the lizard ride, drawn', () => {
     const wide = s.camera.fov;
     s.resize(400, 800);
     expect(s.camera.fov).toBeGreaterThan(wide);
+  });
+
+  it('calls you closer to a door you are too far from', () => {
+    s.again();
+    s.ride.lizard.pos = [s.stroll.pos[0], s.stroll.pos[1] - 35];
+    statuses.length = 0;
+    run(8);
+    expect(s.stroll.mode).toBe('open');
+    expect(s.status().door).toBe(false);
+    expect(statuses.some((x) => x.say === 'Dalí has painted you a door. Come closer.')).toBe(true);
+  });
+
+  it('meets Dalí: he paints a door, you may step through, and it goes when you are back', () => {
+    s.again();
+    const { lizard } = s.ride;
+    expect(s.stroll.mode).toBe('walk');
+    const { pos } = s.stroll;
+    lizard.pos = [pos[0], pos[1] - 10];
+    statuses.length = 0;
+    run(8);
+    expect(statuses.some((x) => x.say === 'Dalí is painting something for you.')).toBe(true);
+    expect(statuses.some((x) => x.say === 'A door. Step through.')).toBe(true);
+    expect(s.stroll.mode).toBe('open');
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    s.pause();
+    s.resume();
+    expect(raf).toHaveBeenCalledTimes(1);
+    s.resume();
+    expect(raf).toHaveBeenCalledTimes(1);
+    expect(s.status().door).toBe(false);
+    s.pause();
+    raf.mockRestore();
+    run(2);
+    expect(s.stroll.mode).toBe('walk');
   });
 });
