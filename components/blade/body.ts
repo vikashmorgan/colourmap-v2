@@ -21,7 +21,10 @@ import { Flow } from '@/lib/art/blade-flow';
 import { Gait, type Going, type Ride } from '@/lib/art/blade-gait';
 import {
   BACKWARD,
+  blownPose,
   EASY,
+  FLIPS,
+  FLOW_TIME,
   type Foot,
   flowPose,
   guardPose,
@@ -33,19 +36,24 @@ import {
   metPose,
   movePose,
   OPEN,
+  POWER,
+  POWER_HOLD,
   type Pose,
+  powerPose,
   pushPose,
   REEL,
   RISE,
   RUN,
   readyPose,
   reboundPose,
+  SKID,
   SPREAD,
   settled,
   TUCKED,
   type V3,
 } from '@/lib/art/blade-moves';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { type Ball, Clear } from './clear';
 import {
   bringTo,
   buildHand,
@@ -79,6 +87,9 @@ const BALL = 0.12;
 const ARM = [0.33, 0.32];
 const LEG = [0.46, 0.46];
 const SOLE = 0.07;
+/** The middle of a head over its neck, and how near a blade may come to it (m). */
+const CROWN = 0.24;
+const HEAD: Record<Skin, number> = { you: 0.26, guard: 0.23, rival: 0.25 };
 const PIVOT = 1.02;
 const WARM = '#ff8a3a';
 const RED = '#ff2a1a';
@@ -494,6 +505,12 @@ interface Middle {
   knee: boolean;
   /** Running with the blade trailing. */
   running: boolean;
+  /** Standing in a held pose: which, and since when; and which comes next. */
+  power: { n: number; t: number } | null;
+  next: number;
+  /** Standing free for this long (s); and the pose for the last one down has been held. */
+  idle: number;
+  done: boolean;
 }
 
 /** The movement a fighter is in, by name, and where its body is `ahead` seconds from now. */
@@ -520,15 +537,27 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
       return ['open', () => OPEN];
     case 'lock':
       return ['lock', (a) => lockPose(f.press, f.t + a)];
+    case 'blown': {
+      const over = f.spin1 !== 0;
+      // The blades stay on each other for as long as the world holds its breath.
+      const p = blownPose(f.t < 0.02 ? -1 : f.t / f.hold, over);
+      return [`blown ${p.lean}`, () => p];
+    }
     case 'air':
       if (f.turns === 0) return f.t < 0.16 ? ['launch', () => LAUNCH] : ['rise', () => RISE];
       if (Math.abs(f.spinTo - f.spin) < 1.1) return ['spread', () => SPREAD];
-      return f.spinTo < 0 ? ['backward', () => BACKWARD] : ['tucked', () => TUCKED];
+      if (f.spinTo < 0) return ['backward', () => BACKWARD];
+      return [`flip ${f.turns}`, () => FLIPS[f.turns - 1] ?? TUCKED];
     default: {
-      const { tail, since, swing, clock } = m;
+      const { tail, since, swing, clock, power } = m;
+      if (f.skid > 0) return ['skid', () => SKID];
       if (tail) return [`${tail} ${f.from}`, (a) => movePose(tail, since + a)];
       if (m.knee) return ['land', () => LAND];
       if (m.running) return ['run', () => RUN];
+      if (power) {
+        const who = f.kind === 'rival' ? 'rival' : 'you';
+        return [`power ${power.n}`, (a) => powerPose(who, power.n, power.t + a)];
+      }
       if (!near) return ['easy', () => EASY];
       if (swing !== null) return ['swing', (a) => flowPose(swing + a)];
       return ['ready', (a) => readyPose(clock + a)];
@@ -542,7 +571,9 @@ function haste(f: Fighter, m: Middle): number {
   if (f.act === 'strike') return f.stopped ? 30 : 24;
   if (f.act === 'push') return 30;
   if (f.act === 'guard') return 26;
-  if (f.act === 'reel' || f.act === 'air') return 17;
+  if (f.act === 'blown') return f.t < 0 ? 42 : 26;
+  if (f.act === 'reel' || f.act === 'air' || f.skid > 0) return 17;
+  if (m.power) return 11;
   return 9;
 }
 
@@ -572,6 +603,7 @@ export class DuelBody {
   private mats: Mats;
   private marks: Marks;
   private flow = new Flow(EASY);
+  private clear = [new Clear(), new Clear()];
   private middle: Middle = {
     tail: null,
     since: 0,
@@ -580,6 +612,10 @@ export class DuelBody {
     ahead: 0,
     knee: false,
     running: false,
+    power: null,
+    next: 0,
+    idle: 0,
+    done: true,
   };
   /** How far the lower hand has let go of the hilt (0..1), and where to. */
   private loosed = 0;
@@ -664,6 +700,12 @@ export class DuelBody {
     return this.here(this.hands[0].group);
   }
 
+  /** Its head, in the arena's metres, and the room a blade must leave it. */
+  skull(): Ball {
+    const at = v(0, CROWN, 0).applyMatrix4(this.head.matrixWorld).applyMatrix4(this.home());
+    return { at, r: HEAD[this.skin] * this.size };
+  }
+
   /** The blade knocked by another one (the way it goes: right, up, ahead of this fighter). */
   jolt(way: V3, k: number) {
     this.flow.jolt(way, k);
@@ -710,20 +752,61 @@ export class DuelBody {
     } else if (m.tail) {
       m.since += dt;
       if (m.since >= settled(m.tail)) m.tail = null;
-    } else if (m.swing !== null) m.swing = gap < ROOM.wait || gap > 90 ? null : m.swing + dt;
+    }
+    this.stand(f, dt, gap);
+    if (f.act !== 'free' || m.tail) return;
+    if (m.power) m.swing = null;
+    else if (m.swing !== null) m.swing = gap < ROOM.wait || gap > 90 ? null : m.swing + dt;
     else if (gap > ROOM.swing && gap < 90 && f.t > 0.25) m.swing = 0;
   }
 
-  /** Moves the body to where the rules have it. `gap`: how far the nearest one to fight is (m). */
-  update(f: Fighter, dt: number, gap: number) {
+  /**
+   * With room and nothing asked of it, it takes up a pose and holds it, then the blade goes once round
+   * before the next. The last one down, it does so once more.
+   */
+  private stand(f: Fighter, dt: number, gap: number) {
+    const m = this.middle;
+    const still = Math.hypot(f.vel[0], f.vel[1]) < 0.9;
+    const alone = gap > 90;
+    const free = f.act === 'free' && !m.tail && !m.knee && f.skid <= 0 && still;
+    if (!free || (gap < ROOM.wait && f.pause <= 0)) {
+      m.power = null;
+      m.idle = 0;
+      return;
+    }
+    m.idle += dt;
+    if (m.power) {
+      m.power.t += dt;
+      if (m.power.t < POWER_HOLD || f.pause > 0) return;
+      m.power = null;
+      m.idle = -FLOW_TIME;
+      m.next = (m.next + 1) % POWER.you.length;
+    } else if (m.idle > 0.12 && (f.pause > 0 || gap > ROOM.swing) && !(alone && m.done)) {
+      m.power = { n: m.next, t: 0 };
+      m.done = alone;
+    }
+    if (!alone) m.done = false;
+  }
+
+  /**
+   * Moves the body to where the rules have it. `gap`: how far the nearest one to fight is (m);
+   * `heads`: the others' (arena's metres), for the blade to stay out of.
+   */
+  update(f: Fighter, dt: number, gap: number, heads: Ball[] = []) {
     this.t += dt;
     this.go(f, dt, gap);
     const [key, at] = movement(f, gap < 90, this.middle);
-    const dead = f.act === 'strike' && f.stopped;
+    // Stopped short, or swung in to meet a blade in the air: nothing carries it past.
+    const dead = (f.act === 'strike' && f.stopped) || (f.act === 'blown' && f.t < 0);
     const p = this.flow.step(at, key, dt, haste(f, this.middle), dead);
     this.loosed += ((p.palm ? 1 : 0) - this.loosed) * (1 - Math.exp(-(p.palm ? 22 : 15) * dt));
     if (p.palm) this.spare = p.palm;
-    this.flat = f.act === 'push' || f.act === 'open' || this.middle.knee;
+    this.flat =
+      f.act === 'push' ||
+      f.act === 'open' ||
+      this.middle.knee ||
+      this.middle.power !== null ||
+      f.skid > 0;
     this.nudge.lerp(this.nudgeTo, 1 - Math.exp(-34 * dt));
     const breath = Math.sin(this.t * 2.1) * 0.008;
     this.group.position.set(f.pos[0], f.y, f.pos[1]);
@@ -768,7 +851,7 @@ export class DuelBody {
     this.head.rotation.set(-bow * 0.78 + curl * 0.9, twist * 0.9, tip * 0.7);
     this.chest.updateMatrix();
     this.hips.updateMatrix();
-    this.placeArms(p, hips, breath, ride);
+    this.placeArms(p, hips, breath, ride, this.near(heads), dt);
     this.placeLegs(p, hips);
     this.group.updateMatrixWorld(true);
     this.lit = this.lit.map((l, i) => l + (this.want[i] - l) * (1 - Math.exp(-11 * dt)));
@@ -794,7 +877,26 @@ export class DuelBody {
     this.marks.clear();
   }
 
-  private placeArms(p: Pose, hips: THREE.Vector3, breath: number, ride: Ride) {
+  /** Every head a blade could reach, its own first, in the body's own metres. */
+  private near(heads: Ball[]): Ball[] {
+    this.head.updateMatrix();
+    const own = v(0, CROWN, 0).applyMatrix4(this.head.matrix).applyMatrix4(this.chest.matrix);
+    this.group.updateMatrixWorld(true);
+    const m = this.home().clone().multiply(this.inner.matrixWorld).invert();
+    return [
+      { at: own, r: HEAD[this.skin] },
+      ...heads.map((h) => ({ at: h.at.clone().applyMatrix4(m), r: h.r / this.size })),
+    ];
+  }
+
+  private placeArms(
+    p: Pose,
+    hips: THREE.Vector3,
+    breath: number,
+    ride: Ride,
+    heads: Ball[],
+    dt: number,
+  ) {
     // What the walk does to the shoulders, the hands go along with.
     const sway = new THREE.Euler(ride.lean, -ride.chest * 0.5, -ride.tip, 'YXZ');
     const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize().applyEuler(sway);
@@ -806,7 +908,12 @@ export class DuelBody {
     const shoulders = [1, -1].map((s) => v(s * 0.255, 0.48, 0).applyMatrix4(this.chest.matrix));
     // Where both arms cannot reach, the hilt comes to the hands: neither ever lets go by itself.
     const holds = 1 - Math.min(1, this.loosed * 1.6);
-    bringTo(at, dir, shoulders[1], shoulders[0], (ARM[0] + ARM[1]) * 0.992, holds);
+    const reach = (ARM[0] + ARM[1]) * 0.992;
+    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds);
+    const long = BLADE[this.skin];
+    this.clear[0].step(at, dir, 0, MOUTH + long, heads, dt);
+    if (this.lit[1] > 0.1) this.clear[1].step(at, dir, -POMMEL - long, 0, heads, dt);
+    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds);
     const lower = at.clone().addScaledVector(dir, -GRIP);
     const e = this.loosed * this.loosed * (3 - 2 * this.loosed);
     if (e > 0.002) {
