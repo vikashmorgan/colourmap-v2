@@ -87,9 +87,14 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   the ski goggles he wore) and round ear pieces; a big turned-up collar over a wound, striped
   burgundy scarf; a long leather coat with a short cape, rubbed pale at its edges, torn at the hem
   and mended with two sewn patches. A belt of lit cells
-  across his chest, a pistol low on his right, a long rifle on his back, boots with spurs. The line
+  across his chest, a pistol low on his right, boots with spurs. The line
   of light always shows under the brim. The coat is split in front and behind and swings with his
   legs. `components/mothership/cowboy.ts`.
+- **His laser machine gun** (2026-12-26: "his laser machine gun … on his back, so he looks cool for
+  when he walks"). Slung across his back, muzzle over his left shoulder: six thin barrels round a rod
+  of amber light, a flared muzzle, a drum of lit cells, a leather stock. A torn strip of burgundy
+  cloth is tied behind the muzzle. It rolls a little with each step, the cloth lifts as he walks and
+  its light breathes. He wears it for now; he does not fire it. `components/mothership/back-gun.ts`.
 - **Nomad** (rebuilt with him): a deep hood round a dark glass globe, amber goggles in a chrome
   frame, an ochre cowl, a long woven cloak pinned at his right shoulder over a worn jacket: burgundy
   with ochre and cream bands that follow its fringed hem, patched where it tore; belts and pouches, steel on his forearms. He holds his lance in a closed fist, straight up, its foot on

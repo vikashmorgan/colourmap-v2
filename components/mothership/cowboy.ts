@@ -2,14 +2,15 @@
  * The Hunter, the Rebels' cowboy (docs/specs/drive-mothership.md, "The Rebels"). Asked 2026-12-26:
  * "we already have a cowboy in the rebels, but he's not super well done". Built from his picture of
  * 2026-12-19: a wide, worn desert hat, a dark plated mask with one glowing orange line across the
- * visor, round ear pieces, a big turned-up collar over a scarf, and a long leather coat. A rifle on
- * his back, a pistol low on his hip.
+ * visor, round ear pieces, a big turned-up collar over a scarf, and a long leather coat. A laser
+ * machine gun on his back (`back-gun.ts`), a pistol low on his hip.
  *
  * Built on Lantern's bones (1.8 m tall, in metres, before `rebels.ts` scales it). +z is the way he
  * faces, +x his left.
  */
 
 import * as THREE from 'three';
+import { backGun } from '@/components/mothership/back-gun';
 import {
   ARM,
   HIP_JOINT,
@@ -656,62 +657,6 @@ function coatTop(chest: THREE.Group, mats: Mats) {
       STEEL,
     );
   }
-
-  // The long rifle on his back, its ribbed barrel over the left shoulder.
-  const rifle = new THREE.Matrix4().compose(
-    V(-0.02, 0.32, -0.285),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, -0.62)),
-    V(1, 1, 1),
-  );
-  const gun = (stuff: Stuff, g: THREE.BufferGeometry, colour: string, bright = 1) =>
-    p.add(stuff, g.applyMatrix4(rifle), colour, bright);
-  const turned = (line: Point[]) =>
-    new THREE.LatheGeometry(
-      line.map(([r, y]) => new THREE.Vector2(r, y)),
-      14,
-    );
-  gun('metal', put(new THREE.CylinderGeometry(0.012, 0.014, 0.62, 12), [0, 0.42, 0]), DARK);
-  const ribs: Point[] = [];
-  for (let i = 0; i <= 12; i++) ribs.push([i % 2 ? 0.026 : 0.019, 0.3 + i * 0.013]);
-  gun('metal', turned(ribs), BRONZE);
-  gun(
-    'metal',
-    turned([
-      [0.012, 0.7],
-      [0.021, 0.705],
-      [0.021, 0.755],
-      [0.01, 0.76],
-    ]),
-    BRONZE,
-  );
-  gun(
-    'metal',
-    put(new THREE.CapsuleGeometry(0.03, 0.26, 4, 12), [0, 0.1, 0], [0, 0, 0], [0.8, 1, 1.15]),
-    DARK,
-  );
-  gun('metal', put(new THREE.CylinderGeometry(0.017, 0.017, 0.17, 12), [0, 0.16, -0.05]), BRONZE);
-  gun(
-    'glow',
-    put(new THREE.CylinderGeometry(0.0175, 0.0175, 0.008, 12), [0, 0.22, -0.05]),
-    LINE,
-    1.2,
-  );
-  gun(
-    'soft',
-    plate(
-      [
-        [-0.03, -0.06],
-        [0.03, -0.06],
-        [0.055, -0.36],
-        [-0.035, -0.38],
-        [-0.045, -0.3],
-        [-0.02, -0.16],
-      ],
-      (x, y, off) => V(off - 0.02, y, x),
-      { off: 0, thick: 0.034, bevel: 0.006, fine: 1 },
-    ),
-    '#5a321a',
-  );
   p.into(chest, mats, 'coat');
 }
 
@@ -1297,6 +1242,8 @@ export function cowboy(env: THREE.Texture | null): Dressed {
   const mats = stuffs(env);
   const b = bones();
   coatTop(b.chest, mats);
+  const gun = backGun(mats);
+  b.chest.add(gun.group);
   belts(b.hips, mats);
   const tails = skirts(b.hips, mats, COAT, 0.8, true);
   let fist: THREE.Object3D = b.root;
@@ -1318,6 +1265,9 @@ export function cowboy(env: THREE.Texture | null): Dressed {
   return {
     ...b,
     fist,
-    sway: (t, w) => follow(tails, b.legs, t, w),
+    sway: (t, w) => {
+      follow(tails, b.legs, t, w);
+      gun.update(t, w);
+    },
   };
 }
