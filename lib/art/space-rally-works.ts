@@ -15,9 +15,11 @@ import { BUTTES, courseAt, LAKE, lakeAt, nearCourse, rallyFloor } from './space-
 /** A place on the pipeline, `y` metres over the desert floor. */
 export type PipePoint = [number, number, number];
 
-/** How far beside the middle of the track the pipes lie, how high over the sand, and how high they
- * pass over the track: high enough to jump under. */
-export const PIPE = { off: 97, up: 5.5, over: 40, r: 2.6, gap: 7 };
+/** How far beside the middle of the track the pipes lie, how high over the sand, and how high the
+ * top of their arch is over the track: high enough to jump under. */
+export const PIPE = { off: 97, up: 5.5, over: 58, r: 2.6, gap: 7 };
+/** A bridge crosses at a slant: it lands this much further down the track than it sets off. */
+export const SLANT = 80;
 /** Metres between one stand and the next. */
 export const STAND = 40;
 
@@ -29,8 +31,8 @@ export function beside(s: number, off: number): { x: number; z: number; yaw: num
 
 export type Leg =
   | { kind: 'along'; pts: PipePoint[] }
-  /** Over the track on two lattice legs, square to it. */
-  | { kind: 'over'; pts: PipePoint[]; yaw: number; feet: [PipePoint, PipePoint] };
+  /** Over the track in one arch, at a slant, from foot to foot. */
+  | { kind: 'over'; pts: PipePoint[]; feet: [PipePoint, PipePoint] };
 
 const rest = (x: number, z: number): PipePoint => [x, rallyFloor(x, z) + PIPE.up, z];
 
@@ -43,16 +45,30 @@ function along(from: number, to: number, side: number): Leg {
   return { kind: 'along', pts };
 }
 
-function over(s: number, from: number): Leg {
-  const a = beside(s, from * PIPE.off);
-  const b = beside(s, -from * PIPE.off);
+/** How high an arch stands at `u` (-1 to 1 from foot to foot), of its full height: steep at the
+ * feet, never flat on top. */
+export const archAt = (u: number): number => 1 - Math.abs(u) ** 2.2;
+
+/** An arch over the track round `s`, from the side it is on to the other, `way` along the loop. */
+function over(s: number, from: 1 | -1, way: 1 | -1): Leg {
+  const a = beside(s - (way * SLANT) / 2, from * PIPE.off);
+  const b = beside(s + (way * SLANT) / 2, -from * PIPE.off);
   const mid = beside(s, 0);
-  const top = rallyFloor(mid.x, mid.z) + PIPE.over;
   const [low, end] = [rest(a.x, a.z), rest(b.x, b.z)];
+  const top = rallyFloor(mid.x, mid.z) + PIPE.over;
+  const n = 16;
+  const pts = Array.from({ length: n + 1 }, (_, i): PipePoint => {
+    const k = i / n;
+    const y = low[1] + (end[1] - low[1]) * k;
+    return [
+      a.x + (b.x - a.x) * k,
+      y + (top - (low[1] + end[1]) / 2) * archAt(k * 2 - 1),
+      a.z + (b.z - a.z) * k,
+    ];
+  });
   return {
     kind: 'over',
-    pts: [low, [a.x, top, a.z], [mid.x, top, mid.z], [b.x, top, b.z], end],
-    yaw: a.yaw,
+    pts,
     feet: [
       [a.x, rallyFloor(a.x, a.z), a.z],
       [b.x, rallyFloor(b.x, b.z), b.z],
@@ -81,14 +97,14 @@ export const LINES: Leg[][] = (() => {
   }
   return [
     [
-      along(INTAKE, 5120, 1),
-      over(5120, 1),
-      along(5120, 3560, -1),
-      over(3560, -1),
-      along(3560, 2700, 1),
+      along(INTAKE, 5160, 1),
+      over(5120, 1, -1),
+      along(5080, 3600, -1),
+      over(3560, -1, -1),
+      along(3520, 2700, 1),
       { kind: 'along', pts: spur },
     ],
-    [along(300, 960, 1), over(960, 1), along(960, 1090, -1)],
+    [along(300, 905, 1), over(945, 1, 1), along(985, 1090, -1)],
   ];
 })();
 
@@ -179,9 +195,12 @@ export function worksSolids(ground: number): MarsSolid[] {
             z,
             r: 6,
             y0: ground + y,
-            y1: leg.pts[1][1] + ground + 6,
+            y1: ground + y + 12,
             tag: 'rally-pipe',
           });
+        // The arch itself, wherever a jump could reach it.
+        for (const [x, y, z] of leg.pts)
+          out.push({ kind: 'ball', pos: [x, ground + y - 2, z], r: 7, tag: 'rally-pipe' });
         continue;
       }
       leg.pts.forEach((p, i) => {

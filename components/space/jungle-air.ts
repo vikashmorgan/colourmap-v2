@@ -255,7 +255,7 @@ export function shadeMaker(size: number): THREE.Mesh {
   m.onBeforeRender = (renderer, scene) => {
     if (done || !(scene instanceof THREE.Scene)) return;
     done = true;
-    bakeShade(renderer as THREE.WebGLRenderer, scene, size);
+    m.userData.letGo = bakeShade(renderer as THREE.WebGLRenderer, scene, size);
   };
   return m;
 }
@@ -265,8 +265,12 @@ function depthOf(
   scene: THREE.Scene,
   cam: THREE.OrthographicCamera,
   size: number,
-): THREE.Texture {
-  const t = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: false });
+): THREE.WebGLRenderTarget {
+  // Only its depth is used: the colours beside it are kept as small as they can be.
+  const t = new THREE.WebGLRenderTarget(size, size, {
+    generateMipmaps: false,
+    format: THREE.RedFormat,
+  });
   t.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
   cam.layers.set(SHADE_LAYER);
   cam.updateMatrixWorld();
@@ -302,10 +306,15 @@ function depthOf(
   scene.overrideMaterial = was.over;
   scene.background = was.back;
   renderer.setRenderTarget(was.target);
-  return t.depthTexture;
+  return t;
 }
 
-export function bakeShade(renderer: THREE.WebGLRenderer, scene: THREE.Scene, size: number) {
+/** Works out the shade, and gives the way to let go of it again. */
+export function bakeShade(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  size: number,
+): () => void {
   const mid = new THREE.Vector3(0, MARS_GROUND + 60, 0);
   const h = SHADE_HALF;
   const sun = new THREE.OrthographicCamera(-h, h, h * 0.78, -h * 0.78, 10, 4800);
@@ -322,14 +331,21 @@ export function bakeShade(renderer: THREE.WebGLRenderer, scene: THREE.Scene, siz
   const shade = depthOf(renderer, scene, sun, size);
   const tops = depthOf(renderer, scene, top, Math.min(size, 2048));
 
-  MIST.uShade.value = shade;
-  MIST.uTops.value = tops;
+  MIST.uShade.value = shade.depthTexture;
+  MIST.uTops.value = tops.depthTexture;
   MIST.uShadeAt.value
     .makeScale(0.5, 0.5, 0.5)
     .setPosition(0.5, 0.5, 0.5)
     .multiply(sun.projectionMatrix)
     .multiply(sun.matrixWorldInverse);
   MIST.uShaded.value = 1;
+  return () => {
+    MIST.uShaded.value = 0;
+    MIST.uShade.value = null;
+    MIST.uTops.value = null;
+    shade.dispose();
+    tops.dispose();
+  };
 }
 
 /** The sky: gold low by the sun, sage and old teal above, long thin cloud, and rank behind rank of

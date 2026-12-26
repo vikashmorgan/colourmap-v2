@@ -86,7 +86,7 @@ loaded once chosen.
 | The Ring Temple | Ring fall | A gold ring comes down round your rival and holds it for two seconds |
 | The Lone Stone | Sand wall | A wall of sand between you: no blow, push or thrown light comes through it, and whoever it hides you from can neither guard nor attack |
 | The Golden Dome | Bell | A wave of sound runs out over the floor from you and throws whoever it meets |
-| The Red Lake | Red jet | The lake shoots up under your rival and throws it |
+| The Miners’ Market | Red jet | The old mine's red shoots up under your rival and throws it |
 | The Broken Ring | Moonbeam | The great ring lights up and the moon's light falls on your rival and throws it |
 | Dalí's Throne Room | Soft clock | A melting clock comes up under your rival and holds it for two seconds |
 

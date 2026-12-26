@@ -57,10 +57,10 @@ describe('the far explosion', () => {
     expect(blastDue(99, next + most)).toBe(true);
   });
 
-  it('stands far off from every arena under the sky, and not in the closed throne room', () => {
+  it('stands far off from every arena under the sky, and not in the closed ones', () => {
     for (const id of ARENA_IDS) {
       const spot = ARENA_BLASTS[id];
-      if (id === 'throne') expect(spot).toBeNull();
+      if (id === 'throne' || id === 'mine') expect(spot).toBeNull();
       else expect(spot?.far).toBeGreaterThan(300);
     }
   });

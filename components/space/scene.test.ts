@@ -107,7 +107,7 @@ function make() {
   const marks: LockMark[] = [];
   scene.onStatus = (s) => statuses.push(s);
   scene.onMark = (m) => marks.push(m);
-  return { scene, statuses, marks };
+  return { scene, statuses, marks, canvas };
 }
 
 /** The scene's three.js graph, to see what shows. */
@@ -606,7 +606,7 @@ describe('the space scene', () => {
   });
 
   it('dives through the desert door to the jungle, and home again', async () => {
-    const { scene } = make();
+    const { scene, canvas } = make();
     const events: BattleEvent[] = [];
     scene.onEvent = (e) => events.push(e);
     const shows = (key: string) => {
@@ -653,6 +653,22 @@ describe('the space scene', () => {
     // Out of the desert door, which stands there now.
     expect(dist(playerOf(scene.battle).pos, DOOR_MARS.pos)).toBeLessThan(400);
     expect(shows('mouth')).toBe(true);
+    const has = (key: string) => {
+      const found: unknown[] = [];
+      graph(scene).traverse((o) => {
+        if (o.userData[key]) found.push(o);
+      });
+      return found;
+    };
+    // The jungle is not kept beside all of Mars.
+    expect(has('redLake')).toHaveLength(0);
+    // The phone took the graphics card and gave it back empty: the desert is made again.
+    const [sand] = has('desert');
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(shows('desert')).toBe(true);
+    expect(has('desert')).toHaveLength(1);
+    expect(has('desert')[0]).not.toBe(sand);
+    run(scene, 0.1);
     // It builds space, all of Mars and all of the jungle: three times as slow where coverage is counted.
   });
 
