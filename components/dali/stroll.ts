@@ -18,6 +18,8 @@ import { SWORD } from './sword';
 const SEEN = 420;
 /** Nearer than this his steps are pressed into the sand (m). */
 const PRINTS = 150;
+/** Beyond that he is a few pixels tall, and is only worked out this often (s). */
+const REST = 0.1;
 /** Where the pet goes: to his left and ahead of him, walking and while he paints, before the scale (m). */
 const HEEL: Record<'walk' | 'paint', Vec2> = { walk: [0.76, 2.0], paint: [1.2, -0.18] };
 
@@ -49,6 +51,8 @@ export function buildStroll(env: THREE.Texture | null, tracks: Tracks, fine = tr
   const points = new Trail(tracks, 'dot', CYCLE);
   const paws = new Trail(tracks, 'dot', (PET_CYCLE * SCALE) / 2, 0.1 * SCALE);
 
+  let posed = -1;
+
   /** The sword points at what he is drawing, and drops back to his side when it is done. */
   const pointing = (s: Stroll): DaliPose['sword'] => {
     if (s.mode !== 'paint') return undefined;
@@ -70,6 +74,8 @@ export function buildStroll(env: THREE.Texture | null, tracks: Tracks, fine = tr
       const far = Math.hypot(you[0] - s.pos[0], you[1] - s.pos[1]);
       group.visible = far < SEEN;
       if (!group.visible) return;
+      if (far > PRINTS && t >= posed && t < posed + REST) return;
+      posed = t;
       if (fine) pet.thin(0.12 + 0.88 * smooth(70, 22, far));
       const [sin, cos] = [Math.sin(s.yaw), Math.cos(s.yaw)];
       dali.group.position.set(s.pos[0], land.floor(...s.pos), s.pos[1]);

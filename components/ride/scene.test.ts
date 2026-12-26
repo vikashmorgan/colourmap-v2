@@ -25,6 +25,9 @@ import { mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
+// Half a minute of riding, frame by frame: counting coverage makes each frame three times slower.
+vi.setConfig({ testTimeout: 60000 });
+
 let s: RideScene;
 const statuses: RideStatus[] = [];
 const events: RideEvent[] = [];

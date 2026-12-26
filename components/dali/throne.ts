@@ -12,7 +12,6 @@ import { Hose, letGo, sheet, smooth, uneven, V } from './solids';
 const TURN = Math.PI * 2;
 const PINK = '#ff2f8e';
 const AMBER = '#ff8a2a';
-const CYAN = '#25e0ff';
 
 /** The outline of its back at angle a, `k` of full size: a drop that leans off true at the top. */
 function edge(a: number, k = 1): [number, number] {
@@ -224,7 +223,7 @@ export function buildThrone(env: THREE.Texture | null, fine = true): ThroneView 
   group.add(
     neon(loop(0.9, -0.44, 60), { colour: PINK, r: 0.02, closed: true }, fine),
     neon(loop(1.045, -0.52, 60), { colour: AMBER, r: 0.015, closed: true }, fine),
-    neon(ring(0.6, -0.8), { colour: CYAN, r: 0.02, closed: true }, fine),
+    neon(ring(0.6, -0.8), { colour: AMBER, r: 0.02, closed: true }, fine),
     neon(ring(0.36, -1.06), { colour: PINK, r: 0.016, closed: true }, fine),
   );
   return { group, dispose: () => letGo(group) };

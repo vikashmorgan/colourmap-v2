@@ -37,9 +37,10 @@ the big fur jacket. It's this super surrealistic room."
   His head turns to you wherever you look from, and he blinks.
 - **The throne**: a tall flame of a back with wavy rays, pink and amber neon round it, his own moustache in
   gold for a crest, and a tapering root with two neon rings that touches nothing.
-- **The room** has stopped obeying: columns drip instead of reaching the floor, doors hang open in the air
-  onto noon and onto night, stairs go up to nothing, golden eggs float, neon arches go away behind him. The
-  floor is chequered under still water that mirrors it all.
+- **The room** has stopped obeying: stairs go up to nothing, golden eggs float, arches edged in pink and
+  amber neon go away behind him. The floor is chequered under still water that mirrors it all.
+- **Kept out for now**: blue neon, columns, and doors or screens hanging in the air. (Asked 2026-12-26: "No
+  blue neons and no pillars or screens for now".)
 - You glide in from the door in 7 seconds. Drag to look from another side. One button, "Back to Mars", or
   Escape, takes you out.
 

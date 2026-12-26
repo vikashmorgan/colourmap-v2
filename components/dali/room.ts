@@ -1,14 +1,14 @@
 /**
  * The throne room (docs/specs/drive-dali.md): a hall in the mothership where things have stopped
- * obeying. Columns drip instead of standing, doors hang open in the air on other hours of the day,
- * stairs go up to nothing, and the floor is chequered under a finger of still water at y 0.
+ * obeying. Stairs go up to nothing, golden eggs float, and the floor is chequered under a finger of
+ * still water at y 0.
  */
 
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { bakeStill } from '@/components/space/bake';
 import { neon } from './neon';
-import { Hose, letGo, type P3, smooth, uneven, V } from './solids';
+import { Hose, letGo, type P3, V } from './solids';
 
 const NOISE = `
   float hash(vec2 p) {
@@ -82,28 +82,7 @@ const FLOOR = `${NOISE}
     gl_FragColor = vec4(c, 1.0);${FINISH}
   }`;
 
-/** Another hour of the day over a sea: noon, or night with a moon. */
-const HOUR = `${NOISE}
-  uniform float uTime; uniform float uNight; varying vec3 vAt; varying vec2 vUv;
-  void main() {
-    vec3 d = normalize(vAt - cameraPosition);
-    vec2 p = vec2(vUv.x - 0.5, vUv.y * 2.0 - 1.0);
-    float h = p.y + 0.25;
-    vec3 day = mix(vec3(0.62, 0.93, 0.95), vec3(0.05, 0.38, 0.72), smoothstep(0.0, 1.1, h));
-    vec3 night = mix(vec3(0.10, 0.16, 0.42), vec3(0.01, 0.015, 0.08), smoothstep(0.0, 1.0, h));
-    float cloud = smoothstep(0.45, 0.75, clouds(vec2(p.x * 2.0 + d.x * 3.0 + uTime * 0.02, h * 4.0)));
-    day = mix(day, vec3(1.0, 0.97, 0.92), 0.9 * cloud * smoothstep(0.0, 0.3, h));
-    float moon = length(p - vec2(0.1 + d.x * 0.3, 0.5));
-    night += vec3(0.95, 0.9, 0.75) * smoothstep(0.15, 0.143, moon) + vec3(0.3, 0.35, 0.5) * exp(-moon * 5.0);
-    if (h < 0.0) {
-      float s = noise(vec2(p.x * 8.0 / (0.05 - h), 1.2 / (0.02 - h) - uTime));
-      day = mix(vec3(0.02, 0.33, 0.45), vec3(0.65, 0.95, 0.92), s * s * s);
-      night = day * vec3(0.2, 0.25, 0.5);
-    }
-    gl_FragColor = vec4(pow(mix(day, night, uNight), vec3(2.2)) * 0.85, 1.0);${FINISH}
-  }`;
-
-const NEON = ['#ff2f8e', '#ff8a2a', '#25d8ff'];
+const NEON = ['#ff2f8e', '#ff8a2a'];
 
 export interface RoomView {
   group: THREE.Group;
@@ -151,8 +130,6 @@ export function buildRoom(env: THREE.Texture | null, fine = true): RoomView {
   const gold = mat('#d99a38', 1, 0.22, 1.4);
   const stone = mat('#f0d9bd', 0, 0.6);
   const dark = mat('#241420', 0.5, 0.35);
-  const leafWood = mat('#5a1430', 0.1, 0.5);
-  const panel = mat('#7a1d40', 0.1, 0.45);
   const shell = mat('#f2e2c8', 0, 0.3);
   const still = new THREE.Group();
   const add = (
@@ -183,82 +160,9 @@ export function buildRoom(env: THREE.Texture | null, fine = true): RoomView {
       (0.4 + 0.25 * Math.abs(Math.cos(u * Math.PI))) * (1 + 0.12 * Math.cos(a * 4));
     const bone = new Hose(some(80), some(14), thick).lay(arch(w, 12.5, z), V(0, 0, 1));
     add(bone.geo, dark, [0, 0, 0], rib);
-    const tube = { colour: NEON[i % 3], r: 0.035, bright: 1.9 };
+    const tube = { colour: NEON[i % 2], r: 0.035, bright: 1.9 };
     rib.add(neon(arch(w - 0.62, 11.95, z + 0.32), tube, fine));
   }
-
-  // Columns that never reach the floor: they stop, go soft, and drip.
-  for (let i = 0; i < 8; i++) {
-    const s = i % 2 ? 1 : -1;
-    const [x, z] = [s * 5.7, -Math.floor(i / 2) * 6.2];
-    const y0 = 1.5 + 1.5 * uneven(i, 3);
-    const sway = 0.5 * Math.sin(i * 1.3);
-    const thick = (u: number, a: number) =>
-      (0.06 +
-        0.42 * smooth(0, 0.1, u) +
-        0.06 * Math.exp(-(((u - 0.16) / 0.02) ** 2)) +
-        0.2 * smooth(0.9, 1, u)) *
-      (1 + 0.11 * Math.abs(Math.sin(a * 9)) * smooth(0.1, 0.2, u));
-    const line = [
-      V(x + sway * 0.5, y0, z),
-      V(x + sway * 0.2, y0 + 0.6, z),
-      V(x, y0 + 2, z),
-      V(x, 7, z),
-      V(s * 5.9, 12.2, z),
-    ];
-    add(new Hose(some(80), fine ? 72 : 36, thick).lay(line, V(0, 0, 1)).geo, stone);
-    for (let k = 0; k < 3; k++) {
-      const drop = new THREE.SphereGeometry(0.1 - 0.025 * k, 16, 12).scale(1, 1.35, 1);
-      add(drop, stone, [x + sway * 0.55, y0 - 0.35 - k * 0.42 - 0.25 * uneven(i, k), z]);
-    }
-    const band = new THREE.TorusGeometry(0.5, 0.06, 8, some(48)).rotateX(Math.PI / 2);
-    add(band, gold, [x + sway * 0.1, y0 + 2.1, z]);
-  }
-
-  // Doors standing open in the air, each on another hour of the day.
-  const hours = [0, 1].map(
-    (night) =>
-      new THREE.ShaderMaterial({
-        side: THREE.DoubleSide,
-        uniforms: { uTime, uNight: { value: night } },
-        vertexShader: `varying vec3 vAt; varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            vec4 q = modelMatrix * vec4(position, 1.0);
-            vAt = q.xyz;
-            gl_Position = projectionMatrix * viewMatrix * q;
-          }`,
-        fragmentShader: HOUR,
-      }),
-  );
-  const door = (at: P3, turn: number, tilt: number, size: number, night: number) => {
-    const o = new THREE.Group();
-    o.position.set(...at);
-    o.rotation.set(0, turn, tilt);
-    o.scale.setScalar(size);
-    still.add(o);
-    // Its own mesh, so its place in the room reaches the shader.
-    add(new THREE.PlaneGeometry(1, 2.1), hours[night], [0, 0, 0], o).userData.moving = true;
-    for (const [x, y, w, h] of [
-      [-0.55, 0, 0.1, 2.3],
-      [0.55, 0, 0.1, 2.3],
-      [0, 1.1, 1.2, 0.1],
-      [0, -1.1, 1.2, 0.1],
-    ])
-      add(new THREE.BoxGeometry(w, h, 0.14), gold, [x, y, 0], o);
-    const leaf = new THREE.Group();
-    leaf.position.set(-0.5, 0, 0.06);
-    leaf.rotation.y = -1.9;
-    o.add(leaf);
-    add(new THREE.BoxGeometry(1, 2.1, 0.05), leafWood, [0.5, 0, 0], leaf);
-    for (const y of [-0.52, 0.52])
-      add(new THREE.BoxGeometry(0.66, 0.74, 0.07), panel, [0.5, y, 0], leaf);
-    add(new THREE.SphereGeometry(0.035, 12, 8), gold, [0.92, 0, 0.06], leaf);
-  };
-  door([-3.75, 5.6, -5.4], 0.35, 0.1, 1.35, 0);
-  door([4.0, 7.2, -9.5], -0.4, -0.12, 1.5, 1);
-  door([-2.6, 8.9, -17], 0.2, -0.2, 1.5, 1);
-  door([3.3, 3.1, -20], -0.2, 0.06, 1.6, 0);
 
   // Stairs that go up to nothing.
   for (let i = 0; i < 15; i++) {

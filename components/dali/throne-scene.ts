@@ -128,9 +128,9 @@ export class ThroneScene {
     this.scene.add(new THREE.HemisphereLight('#7a5a78', '#2a1420', 0.45));
     // The neon's own light on him and his gold.
     put(new THREE.PointLight('#ff2f8e', 3, 6, 2), -1.7, 1.6, 1.7, this.seat);
-    put(new THREE.PointLight('#25d8ff', 2.6, 6, 2), 1.5, -0.3, 1.2, this.seat);
+    put(new THREE.PointLight('#ff8a2a', 2.6, 6, 2), 1.5, -0.3, 1.2, this.seat);
     put(new THREE.PointLight('#ff9a3a', 9, 9, 2), 0, 3.2, -1.6, this.seat);
-    put(new THREE.PointLight('#25d8ff', 6, 9, 2), 0, -1.3, 0, this.seat);
+    put(new THREE.PointLight('#ff2f8e', 6, 9, 2), 0, -1.3, 0, this.seat);
   }
 
   /** The water draws the room a second time: there his fur needs only a few of its hairs. */

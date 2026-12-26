@@ -39,6 +39,24 @@ describe('Dalí out on the dunes', () => {
     expect(view.group.visible).toBe(false);
   });
 
+  it('is worked out in every frame near you, and only now and then from far off', () => {
+    const s = newStroll();
+    const moves = (away: number) => {
+      let n = 0;
+      let last = Number.NaN;
+      for (let i = 0; i < 30; i++) {
+        const you: Vec2 = [s.pos[0] + away, s.pos[1]];
+        stepStroll(s, land, you, 1 / 30);
+        view.update(100 + i / 30 + away, s, land, you);
+        if (dali.position.x !== last) n++;
+        last = dali.position.x;
+      }
+      return n;
+    };
+    expect(moves(120)).toBe(30);
+    expect(moves(300)).toBeLessThan(12);
+  });
+
   it('paints a door that stands off the sand, on the side he faces', () => {
     const s = newStroll();
     run(s, [s.pos[0] + 10, s.pos[1]], TIME.turn + TIME.paint / 2);
