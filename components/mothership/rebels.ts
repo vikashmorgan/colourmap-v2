@@ -32,9 +32,12 @@ import {
   suitMats,
 } from '@/components/mothership/lantern-suit';
 import { nomad } from '@/components/mothership/nomad';
+import { HEAD_KINDS, type HeadChoice, type HeadKind } from '@/components/mothership/rebel-heads';
+import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
+import type { Walker } from '@/components/space/walker';
 import type { MainCharacter } from '@/lib/art/main-character';
 
 export type RebelKind =
@@ -44,7 +47,12 @@ export type RebelKind =
   | 'lanternRim'
   | 'lanternBall'
   | 'robotGlass'
-  | 'shades';
+  | 'shades'
+  | RobotKind;
+
+/** The bare robots (rebel-robot.ts), named by their heads. */
+export type RobotKind = `robot-${HeadKind}`;
+export const ROBOT_KINDS = HEAD_KINDS.map((k): RobotKind => `robot-${k}`);
 
 /** Each main character among the Rebels. */
 export const YOU: Record<MainCharacter, RebelKind> = {
@@ -52,7 +60,7 @@ export const YOU: Record<MainCharacter, RebelKind> = {
   shades: 'shades',
 };
 
-export const REBEL_KINDS: RebelKind[] = [
+export const REBEL_KINDS: Exclude<RebelKind, RobotKind>[] = [
   'nomad',
   'hunter',
   'lanternVisor',
@@ -62,7 +70,7 @@ export const REBEL_KINDS: RebelKind[] = [
   'shades',
 ];
 
-export const REBEL_NAMES: Record<RebelKind, string> = {
+export const REBEL_NAMES: Record<Exclude<RebelKind, RobotKind>, string> = {
   nomad: 'Nomad',
   hunter: 'Hunter',
   lanternVisor: 'Lantern (orange visor)',
@@ -75,8 +83,11 @@ export const REBEL_NAMES: Record<RebelKind, string> = {
 export interface RebelView {
   group: THREE.Group;
   kind: RebelKind;
-  /** walk 0 stands (a slow breath), 1 walks; the Nomad keeps his lance upright. */
-  update(t: number, walk: number): void;
+  /**
+   * walk 0 stands (a slow breath), 1 walks; the Nomad keeps his lance upright. With `feet`, which
+   * have just gone along with the group (walker.ts), the legs reach for the ground they stand on.
+   */
+  update(t: number, walk: number, feet?: Walker): void;
   /** Raises both arms to point a gun: how far up (0..1), its tilt (radians, down is +), its kick. */
   aim(up: number, tilt?: number, kick?: number): void;
   /**
@@ -578,11 +589,20 @@ function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
 }
 
 /** Builds one Rebel. A guard (`guard`) holds its lance (or stands) still and proud. */
-export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): RebelView {
+/** `choice` is for the bare robots: their line of light and their crest. */
+export function buildRebel(
+  kind: RebelKind,
+  env: THREE.Texture | null = null,
+  choice?: HeadChoice,
+  /** Off on a phone: the sheepskin has fewer, wider hairs. */
+  fine = true,
+): RebelView {
   const m = mats(env);
   let r: Rig;
   if (kind === 'nomad') r = tall(nomad(env));
   else if (kind === 'hunter') r = tall(cowboy(env));
+  else if (kind.startsWith('robot-'))
+    r = tall(rebelRobot(kind.slice(6) as HeadKind, env, choice, fine));
   else if (kind === 'robotGlass') r = robotGlass(m);
   else if (kind === 'shades') r = shades(m, env);
   else if (kind === 'lanternBall') r = you(env);
@@ -597,17 +617,21 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
   return {
     group,
     kind,
-    update(t, walk) {
-      const s = Math.sin(t * 6.5);
-      const w = Math.max(0, Math.min(1, walk));
+    update(t, walk, feet) {
+      const beat = feet ? feet.steps.beat : t * 6.5;
+      const s = Math.sin(beat);
+      const w = feet ? feet.steps.pace : Math.max(0, Math.min(1, walk));
       r.legL.rotation.x = s * 0.6 * w;
       r.legR.rotation.x = -s * 0.6 * w;
       r.armL.rotation.x = -s * 0.45 * w;
       r.armR.rotation.x = s * 0.45 * w;
-      r.hips.position.y = hipsY + Math.abs(s) * 0.04 * w;
+      r.hips.position.set(0, hipsY + Math.abs(s) * 0.04 * w, 0);
+      r.hips.rotation.set(0, 0, 0);
+      r.chest.rotation.set(0.04 * w + 0.015 * Math.sin(t * 1.6), 0, 0);
+      r.head.rotation.set(0, 0.15 * Math.sin(t * 0.4) * (1 - w), 0);
       if (j) {
         // The knee folds while its foot comes forward, and the elbows bend with the pace.
-        const c = Math.cos(t * 6.5);
+        const c = Math.cos(beat);
         let long = 0;
         j.legs.forEach((leg, i) => {
           const swing = Math.max(0, i === 0 ? -c : c);
@@ -625,10 +649,17 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
         for (const arm of j.arms) arm.low.rotation.set(EASE.elbow - 0.55 * w, 0, 0);
         r.armL.rotation.z = 0.1;
         r.armR.rotation.z = -0.1;
+        if (feet) {
+          // The body sways over the feet, and the arms swing after it (lib/art/carriage.ts).
+          const own = feet.carry({ hips: r.hips, chest: r.chest, head: r.head }, t);
+          own.arms.forEach(({ swing, out, elbow }, i) => {
+            j.arms[i].group.rotation.set(swing, 0, out);
+            j.arms[i].low.rotation.x = elbow;
+          });
+          feet.plant({ hips: r.hips, legs: j.legs, bones: LEG, sole: SOLE });
+        }
       }
       r.sway?.(t, w);
-      r.chest.rotation.x = 0.04 * w + 0.015 * Math.sin(t * 1.6);
-      r.head.rotation.y = 0.15 * Math.sin(t * 0.4) * (1 - w);
     },
     aim(up, tilt = 0, kick = 0) {
       const to = -Math.PI / 2 + tilt - kick * 0.25;
@@ -641,6 +672,9 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
         for (const arm of j.arms) arm.low.rotation.x *= 1 - up;
       }
       r.chest.rotation.x -= kick * 0.08;
+      // A body that aims goes steady.
+      for (const part of [r.hips, r.chest]) part.rotation.y *= 1 - 0.8 * up;
+      r.chest.rotation.z *= 1 - 0.8 * up;
     },
     strike(at, power = 1) {
       r.strike?.(at, power);

@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
-import { BRONZE, type Mats, STEEL } from '@/components/mothership/cowboy';
+import { BRONZE, type Mats, STEEL } from '@/components/mothership/metals';
 import { cord, Piece, type Point, put } from '@/components/mothership/tailor';
 import { jagged } from '@/components/space/feel';
 import type { Vec3 } from '@/lib/art/space';

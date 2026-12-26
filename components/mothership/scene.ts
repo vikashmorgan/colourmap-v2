@@ -32,6 +32,7 @@ import { buildPirate, type PirateView } from '@/components/pirates/crew';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
+import { Walker } from '@/components/space/walker';
 import { DOOR } from '@/lib/art/dali-stroll';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
@@ -165,7 +166,12 @@ export class MothershipScene {
   private shrine: ReturnType<typeof temple> | null = null;
   private door: DoorView | null = null;
   private ball: ReturnType<typeof ballroom> | null = null;
-  private rebels: { v: RebelView; pace?: [number, number, number]; guard?: boolean }[] = [];
+  private rebels: {
+    v: RebelView;
+    pace?: [number, number, number];
+    guard?: boolean;
+    feet?: Walker;
+  }[] = [];
   private phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
   private pirates: PirateView[] = [];
   /** Pirates still to come in, one a frame, so the ship opens at once. */
@@ -268,12 +274,18 @@ export class MothershipScene {
     this.pod.add(this.padGlow);
     this.scene.add(this.pod);
     this.setShip(this.kind);
-    for (const [kind, x, z0, z1] of PACES) {
+    PACES.forEach(([kind, x, z0, z1], i) => {
       const v = buildRebel(kind, this.env);
       v.group.position.set(x, 0, z0);
       this.scene.add(v.group);
-      this.rebels.push({ v, pace: [x, z0, z1] });
-    }
+      // Each has a swagger of their own, and none in step with another.
+      const feet = new Walker(
+        { leg: 1.1, wide: 0.15 },
+        { floor: (fx, fz) => padAt([fx, fz]) },
+        { sway: [1.3, 0.8, 1.1][i % 3], arms: [1.1, 0.85, 1][i % 3], late: i * 3.7 },
+      );
+      this.rebels.push({ v, pace: [x, z0, z1], feet });
+    });
     CREW.forEach((id, i) => {
       const v = buildRobot(robotById(id), this.env);
       this.scene.add(v.group);
@@ -485,7 +497,8 @@ export class MothershipScene {
         const z = z0 + Math.sign(z1 - z0) * (fwd ? u : len * 2 - u);
         r.v.group.position.set(x, padAt([x, z]), z);
         r.v.group.rotation.y = Math.sign(z1 - z0) > 0 === fwd ? 0 : Math.PI;
-        r.v.update(t, 0.6);
+        r.feet?.go(r.v.group, dt);
+        r.v.update(t, 0.6, r.feet);
       } else r.v.update(t, 0);
     }
     for (const r of this.robots) {

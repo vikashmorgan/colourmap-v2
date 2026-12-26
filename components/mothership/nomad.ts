@@ -15,20 +15,17 @@ import * as THREE from 'three';
 import { buildHand } from '@/components/blade/hands';
 import {
   BELT,
-  BRONZE,
   bones,
   CLOTH,
-  DARK,
   type Dressed,
   DYE,
   follow,
   gloves,
   legWear,
-  type Mats,
-  STEEL,
   skirts,
 } from '@/components/mothership/cowboy';
 import { ARM, reach } from '@/components/mothership/lantern-suit';
+import { BRONZE, DARK, type Mats, STEEL } from '@/components/mothership/metals';
 import { shockFork } from '@/components/mothership/shock-fork';
 import {
   clamp,
@@ -599,7 +596,8 @@ export function nomad(env: THREE.Texture | null): Dressed {
       follow(tails, b.legs, t, w, 0.3);
       // The lance stands straight up; to strike, the fork comes down at whoever is in front of him.
       held.position.copy(GRIP).addScaledVector(JAB, lowered);
-      held.quaternion.identity();
+      // Straight up in the world, however the hips tilt.
+      held.quaternion.copy(b.hips.quaternion).invert();
       if (foe) {
         b.hips.updateWorldMatrix(true, false);
         b.hips.worldToLocal(to.copy(foe)).sub(held.position).normalize();
@@ -607,6 +605,10 @@ export function nomad(env: THREE.Texture | null): Dressed {
       }
       wrist.set(0, 0, -WRIST).applyQuaternion(held.quaternion).add(held.position);
       ahead.set(0, 0, 1).applyQuaternion(held.quaternion);
+      // The arm hangs from the chest, which turns on the hips.
+      aimed.copy(b.chest.quaternion).invert();
+      wrist.applyQuaternion(aimed);
+      ahead.applyQuaternion(aimed);
       // One arm holds it; the other stays under the cloak.
       reach(b.arms[1], ARM, wrist, out, ahead);
       b.arms[0].group.rotation.set(b.arms[0].group.rotation.x * 0.12, 0, -0.05);
