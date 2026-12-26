@@ -22,6 +22,7 @@ import {
   type FoeKind,
   foeOf,
   gapOf,
+  isBoss,
   newDuel,
   type Pad,
   type Prompt,
@@ -66,6 +67,10 @@ const MIDDLE: Partial<Record<Fighter['kind'], number>> = {
   mason: 0.75,
   warden: 1.15,
   queen: 1.9,
+  lookout: 1.45,
+  climber: 1.1,
+  furnace: 1.9,
+  operator: 2,
 };
 const near = (a: number, k: number, dt: number) => a * Math.exp(-k * dt);
 
@@ -222,6 +227,10 @@ export class DuelScene {
   private locked: { mid: THREE.Vector3; yaw: number; t: number } | null = null;
   private shower = 0;
   private daylight = 1;
+  /** How far you have turned your head in a view the place has composed (radians: round, up). */
+  gaze: Vec2 = [0, 0];
+  /** You are somewhere else at once: the camera does not travel there, it is there. */
+  private jumped = false;
   private camAt = new THREE.Vector3();
   private look = new THREE.Vector3();
 
@@ -481,7 +490,7 @@ export class DuelScene {
         fist = this.enlist(f, body);
       }
       const { body } = fist;
-      if (f.act === 'down') body.want = [0, 0];
+      if (f.act === 'down' || this.place.calm?.()) body.want = [0, 0];
       else body.want = [1, f.kind === 'rival' && f.phase >= 2 ? 1 : 0];
       body.update(f, w, this.gap(f), this.heads(f));
       body.flash(f.hurt ** 3);
@@ -776,11 +785,15 @@ export class DuelScene {
         break;
       }
       case 'phase': {
-        const f = d.foes.find((o) => o.kind === 'rival' || o.kind === 'queen');
+        const f = d.foes.find(isBoss);
         if (f) this.rings.open(vec(f.pos, 0.03), LIGHT.theirs, 0.5, 9, 0.9, null, 1.2);
         this.shake = Math.max(this.shake, 0.6);
         break;
       }
+      case 'rise':
+        this.jumped = true;
+        this.view = d.you.yaw;
+        break;
       case 'crumble':
       case 'hatch': {
         const at = vec(e.pos, 0.7);
@@ -1079,6 +1092,8 @@ export class DuelScene {
   }
 
   private snapCamera() {
+    // The place stands where you are first: it may lie high up a mountain.
+    this.place.follow?.(this.duel, 0);
     const { pos, focus } = this.camWant();
     this.camAt.copy(pos);
     this.look.copy(focus);
@@ -1105,11 +1120,17 @@ export class DuelScene {
     const ending = d.you.act === 'strike' && d.you.move === 'finish';
     const last = d.over === 'won' || (d.slow > 0 && d.foes.length === 0 && !d.quest);
     this.hold(dt);
-    const show = ending || last;
+    // A place with a view of its own for the end shows that instead.
+    const show = ending || (last && !this.place.shot);
     this.orbit += ((show ? 0.95 : 0) - this.orbit) * (1 - Math.exp(-(show ? 4.2 : 2.6) * dt));
     const zoom = ending ? 0.86 : last ? 0.8 : 1;
     this.zoom += (zoom - this.zoom) * (1 - Math.exp(-3.5 * dt));
     const { pos, focus } = this.camWant();
+    if (this.jumped) {
+      this.camAt.copy(pos);
+      this.look.copy(focus);
+      this.jumped = false;
+    }
     this.camAt.lerp(pos, 1 - Math.exp(-7 * dt));
     this.look.lerp(focus, 1 - Math.exp(-10 * dt));
     this.kick = near(this.kick, 4.5, dt);
@@ -1117,19 +1138,22 @@ export class DuelScene {
     const base = this.camera.aspect < 1 ? 62 : 50;
     const lens = LOCK_VIEW.fov + (FLANK_VIEW.fov - LOCK_VIEW.fov) * this.flank;
     this.camera.fov = base + (lens - base) * this.grip + this.kick * 9;
+    const shot = this.place.shot?.(d, dt, this.gaze, this.camera.aspect < 1);
+    if (shot) this.camera.fov += (shot.fov - this.camera.fov) * shot.k;
     this.camera.updateProjectionMatrix();
     this.camera.position.copy(this.camAt);
+    if (shot) this.camera.position.lerp(shot.pos, shot.k);
     const s = this.shake * 0.22;
     this.camera.position.x += Math.sin(this.last * 0.071 + this.t * 61) * s;
     this.camera.position.y += Math.sin(this.last * 0.083 + this.t * 73) * s;
-    this.aim(this.look);
+    this.aim(shot ? this.look.clone().lerp(shot.look, shot.k) : this.look);
   }
 
   /* ── Telling the panel ────────────────────────────────────── */
 
   status(): DuelStatus {
     const d = this.duel;
-    const rival = d.foes.find((f) => f.kind === 'rival' || f.kind === 'queen');
+    const rival = d.foes.find(isBoss);
     return {
       life: d.you.life / BODIES.you.life,
       charge: d.charge,

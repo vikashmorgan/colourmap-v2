@@ -26,7 +26,12 @@ export type FoeKind =
   | 'rival'
   | 'mason'
   | 'warden'
-  | 'queen';
+  | 'queen'
+  /** The robots of the radio tower (lib/art/tower-fight.ts). */
+  | 'lookout'
+  | 'climber'
+  | 'furnace'
+  | 'operator';
 export type Kind = 'you' | FoeKind;
 
 export type Act =
@@ -51,7 +56,9 @@ export type Act =
   | 'back'
   /** The mounds' aliens: springing at you, and raising a bud. */
   | 'leap'
-  | 'build';
+  | 'build'
+  /** The tower's lookouts: the rifle on you, before the shot. */
+  | 'aim';
 
 export interface Body {
   /** Life, guard strength, metres a second, how wide it stands. */
@@ -74,6 +81,10 @@ export const BODIES: Record<Kind, Body> = {
   mason: { life: 20, poise: 0, speed: 6.4, r: 0.8, armed: false },
   warden: { life: 70, poise: 46, speed: 4.4, r: 1.15, armed: false },
   queen: { life: 340, poise: 0, speed: 2.1, r: 1.9, armed: false },
+  lookout: { life: 40, poise: 0, speed: 4.2, r: 0.65, armed: false },
+  climber: { life: 34, poise: 0, speed: 6.4, r: 0.85, armed: false },
+  furnace: { life: 130, poise: 80, speed: 1.9, r: 1.15, armed: false },
+  operator: { life: 320, poise: 0, speed: 4.6, r: 0.95, armed: false },
 };
 
 /** Who comes, in order (his words: crabs, "then … other robots and then lightsaber people"). */
@@ -102,6 +113,8 @@ export interface Quest {
   way(p: Vec2, stage: number): number;
   /** What its own creatures do. */
   step(d: Duel, f: Fighter, dt: number): void;
+  /** A stage has just been cleared. */
+  cleared?(d: Duel, stage: number): void;
 }
 
 /** A small spire an alien is raising: grown (1), another comes out of it. Any cut brings it down. */
@@ -309,6 +322,8 @@ export type DuelEvent =
   | { type: 'open'; stage: number }
   | { type: 'crumble'; bud: number; pos: Vec2 }
   | { type: 'hatch'; bud: number; pos: Vec2 }
+  /** You are somewhere else at once: up a stair, a lift. */
+  | { type: 'rise' }
   | { type: 'down' }
   | { type: 'won' };
 
@@ -421,7 +436,20 @@ export const yawOf = (d: Vec2) => Math.atan2(d[0], d[1]);
 /** Anything that fights without a blade. */
 const isBeast = (f: Fighter) => !BODIES[f.kind].armed;
 /** Whoever takes three phases and one last cut. */
-const isBoss = (f: Fighter) => f.kind === 'rival' || f.kind === 'queen';
+export const isBoss = (f: Fighter) =>
+  f.kind === 'rival' || f.kind === 'queen' || f.kind === 'operator';
+/** Whoever a quest moves by its own rules. */
+const QUEST_KIND: Partial<Record<Kind, true>> = {
+  mason: true,
+  warden: true,
+  queen: true,
+  lookout: true,
+  climber: true,
+  furnace: true,
+  operator: true,
+};
+/** Beasts that walk in; the others come down on you. */
+const WALKS_IN: Partial<Record<Kind, true>> = { lookout: true, furnace: true, operator: true };
 /** How much nearer a beast's hide is than a robot's chest (m). */
 const hide = (f: Fighter) => (isBeast(f) ? Math.max(0.8, BODIES[f.kind].r - 0.4) : 0);
 const facing = (a: Fighter, b: Fighter, within: number) =>
@@ -597,7 +625,14 @@ function keepIn(d: Duel, p: Vec2): Vec2 {
 }
 
 /** How far the heavy ones are thrown, against 1 for everyone else. */
-const THROWN: Partial<Record<Kind, number>> = { brute: 0.35, warden: 0.45, rival: 0.7, queen: 0.1 };
+const THROWN: Partial<Record<Kind, number>> = {
+  brute: 0.35,
+  warden: 0.45,
+  rival: 0.7,
+  queen: 0.1,
+  furnace: 0.12,
+  operator: 0.4,
+};
 
 function throwBack(f: Fighter, dir: Vec2, speed: number) {
   const k = THROWN[f.kind] ?? 1;
@@ -649,8 +684,8 @@ export function hurt(
   }
   if (f.act === 'open') return;
   // Heavy things shrug off a light cut; nobody is reeled out of the air into the floor.
-  if ((f.kind === 'brute' || f.kind === 'warden') && !heavy) return;
-  if (f.kind === 'queen' && f.act !== 'free') return;
+  if ((f.kind === 'brute' || f.kind === 'warden' || f.kind === 'furnace') && !heavy) return;
+  if ((f.kind === 'queen' || f.kind === 'operator') && f.act !== 'free') return;
   // The rival cuts through a light blow to land its own.
   if (f.kind === 'rival' && !heavy && f.act === 'strike' && !f.struck) return;
   // Cut while it floats, it goes on floating.
@@ -1044,7 +1079,7 @@ function force(d: Duel, f: Fighter, share = 1) {
 const SHOVE_FADE = 7;
 
 /** Calls the place, to where its target will have been thrown by then. */
-function call(d: Duel, f: Fighter, aim: Fighter | null) {
+export function call(d: Duel, f: Fighter, aim: Fighter | null) {
   const at: Vec2 =
     aim && !d.power.fromCaller
       ? keepIn(d, [aim.pos[0] + aim.shove[0] / SHOVE_FADE, aim.pos[1] + aim.shove[1] / SHOVE_FADE])
@@ -1695,11 +1730,13 @@ function enter(d: Duel) {
     const n = s.foes.length;
     // They come in on the far side from you, spread out.
     const a = yawOf([-at[0], Math.abs(at[1]) < 0.5 ? -1 : -at[1]]) + (i - (n - 1) / 2) * 0.55;
-    const r = kind === 'rival' ? 6 : kind === 'queen' ? 5 : 7.5;
+    const r = kind === 'rival' ? 6 : kind === 'queen' || kind === 'operator' ? 5 : 7.5;
     const pos = keepIn(d, [mid[0] + Math.sin(a) * r, mid[1] + Math.cos(a) * r]);
     const f = fighter(d.nextId++, kind, pos, a + Math.PI);
-    f.y = isBeast(f) ? 14 + i * 5 : 0;
-    if (isBeast(f)) f.act = 'drop';
+    if (isBeast(f) && !WALKS_IN[kind]) {
+      f.y = 14 + i * 5;
+      f.act = 'drop';
+    }
     f.wait = 1.2 + i * 0.9;
     // It lets you look at it first.
     if (kind === 'rival') f.pause = PAUSE.time;
@@ -1789,7 +1826,7 @@ export function stepDuel(d: Duel, pad: Pad, dt: number): number {
   }
   stepYou(d, pad, w);
   for (const f of [...d.foes]) {
-    if (f.kind === 'mason' || f.kind === 'warden' || f.kind === 'queen') d.quest?.step(d, f, w);
+    if (QUEST_KIND[f.kind]) d.quest?.step(d, f, w);
     else if (isBeast(f)) stepCrab(d, f, w);
     else stepFoe(d, f, w);
   }
@@ -1803,6 +1840,7 @@ export function stepDuel(d: Duel, pad: Pad, dt: number): number {
   spread(d);
   if (d.wait < 0 && d.foes.length === 0 && d.over === 'none') {
     for (const b of [...d.buds]) fell(d, b);
+    d.quest?.cleared?.(d, d.stage);
     if (d.stage + 1 < stagesOf(d).length) {
       d.wait = d.quest ? 0.6 : 2.4;
       if (d.quest) d.events.push({ type: 'open', stage: d.stage + 1 });
