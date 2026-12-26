@@ -1,0 +1,186 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DesertEvent, Step } from '@/lib/art/story';
+import type { Score } from './score';
+import type { StoryStatus } from './story-scene';
+
+const base: StoryStatus = {
+  step: 'sand',
+  film: null,
+  line: null,
+  asks: false,
+  goal: { name: 'Climb the dune', far: 120, side: 0.4 },
+  life: 60,
+  gun: 'ray',
+  lost: false,
+};
+class FakeScene {
+  static made: FakeScene[] = [];
+  static broken = false;
+  tale: { step: Step; film: { id: string } | null };
+  pad = { x: 0, y: 0, fire: false };
+  onStory: (s: StoryStatus) => void = () => {};
+  onTale: (e: DesertEvent) => void = () => {};
+  onEvents: (e: unknown[], ear: unknown) => void = () => {};
+  onRoar: (k: number) => void = () => {};
+  onHit = () => {};
+  onAnswer: (a: string) => void = () => {};
+  swapGun = vi.fn();
+  skip = vi.fn();
+  say = vi.fn();
+  retry = vi.fn();
+  resize = vi.fn();
+  dispose = vi.fn();
+  now = () => base;
+  constructor(_c: HTMLCanvasElement, opts: { step: Step }) {
+    if (FakeScene.broken) throw new Error('no WebGL');
+    this.tale = { step: opts.step, film: opts.step === 'crash' ? { id: 'crash' } : null };
+    FakeScene.made.push(this);
+  }
+}
+vi.mock('./story-scene', () => ({ StoryScene: FakeScene }));
+
+import StoryDesert, { follow } from './StoryDesert';
+
+const fakeScore = () => ({
+  playing: null as string | null,
+  start: vi.fn(),
+  play: vi.fn(),
+  danger: vi.fn(),
+  roar: vi.fn(),
+  hit: vi.fn(),
+});
+let score: ReturnType<typeof fakeScore>;
+const calls = { onStep: vi.fn(), onAnswer: vi.fn(), onEnd: vi.fn() };
+
+async function mount(step: Step = 'sand') {
+  render(<StoryDesert step={step} score={score as unknown as Score} {...calls} />);
+  await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+  await screen.findByRole('button', { name: /Change weapon/ });
+  return FakeScene.made[0];
+}
+const show = (s: FakeScene, o: Partial<StoryStatus>) => act(() => s.onStory({ ...base, ...o }));
+
+beforeEach(() => {
+  FakeScene.made = [];
+  FakeScene.broken = false;
+  score = fakeScore();
+  for (const c of Object.values(calls)) c.mockClear();
+});
+afterEach(cleanup);
+
+describe('the desert', () => {
+  it('shows your life, where to go and your weapon, and walks and fires', async () => {
+    const s = await mount();
+    expect(screen.getByTestId('goal').textContent).toBe('Climb the dune120 m');
+    expect(screen.getByRole('meter').getAttribute('value')).toBe('0.6');
+    fireEvent.pointerDown(screen.getByTestId('fire'), { pointerId: 3 });
+    expect(s.pad.fire).toBe(true);
+    const zone = screen.getByTestId('stick-zone');
+    fireEvent.pointerDown(zone, { pointerId: 1, clientX: 90, clientY: 300 });
+    fireEvent.pointerMove(zone, { pointerId: 1, clientX: 90, clientY: 200 });
+    expect(s.pad.y).toBeGreaterThan(0.9);
+    fireEvent.click(screen.getByRole('button', { name: /Change weapon/ }));
+    expect(s.swapGun).toHaveBeenCalled();
+    show(s, { gun: 'saber' });
+    expect(screen.getByTestId('fire').textContent).toBe('Swing');
+  });
+
+  it('takes keys, and lets go of them when the window goes', async () => {
+    const s = await mount();
+    fireEvent.keyDown(window, { key: 'w' });
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(s.pad).toMatchObject({ y: 1, fire: true });
+    fireEvent.keyUp(window, { key: ' ' });
+    expect(s.pad.fire).toBe(false);
+    fireEvent.blur(window);
+    expect(s.pad.y).toBe(0);
+    fireEvent.keyDown(window, { key: 'g' });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(s.swapGun).toHaveBeenCalled();
+    expect(s.skip).toHaveBeenCalled();
+    expect(score.start).toHaveBeenCalled();
+    fireEvent(window, new Event('resize'));
+    expect(s.resize).toHaveBeenCalled();
+  });
+
+  it('puts the buttons away in a film, which can be skipped', async () => {
+    const s = await mount();
+    show(s, { film: 'wake', line: { text: 'Then it was quiet.' } });
+    expect(screen.queryByTestId('fire')).toBeNull();
+    expect(screen.getByTestId('line').textContent).toBe('Then it was quiet.');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(s.skip).toHaveBeenCalled();
+  });
+
+  it('lets you answer the chief, and only that', async () => {
+    const s = await mount('chief');
+    show(s, { film: 'talk', asks: true, line: { text: 'Who are you?', who: 'The chief' } });
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'I don’t know.' }));
+    expect(s.say).toHaveBeenCalledWith('unknown');
+    s.onAnswer('unknown');
+    expect(calls.onAnswer).toHaveBeenCalledWith('unknown');
+  });
+
+  it('starts the step again when you go down', async () => {
+    const s = await mount();
+    show(s, { lost: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Get up' }));
+    expect(s.retry).toHaveBeenCalled();
+  });
+
+  it('hands on each step, and the end', async () => {
+    const s = await mount();
+    act(() => s.onTale({ type: 'step', step: 'ambush' }));
+    expect(calls.onStep).toHaveBeenLastCalledWith('ambush');
+    expect(calls.onEnd).not.toHaveBeenCalled();
+    act(() => s.onTale({ type: 'step', step: 'end' }));
+    expect(calls.onStep).toHaveBeenLastCalledWith('end');
+    expect(calls.onEnd).toHaveBeenCalled();
+    s.onRoar(0.5);
+    s.onHit();
+    expect(score.roar).toHaveBeenCalledWith(0.5);
+    expect(score.hit).toHaveBeenCalled();
+    s.onEvents([{ type: 'shot', pos: [0, 0, 0], gun: 'ray' }], { pos: [0, 0, 0], yaw: 0 });
+  });
+
+  it('says so when it cannot be drawn, and leaves nothing running', async () => {
+    const s = await mount();
+    cleanup();
+    expect(s.dispose).toHaveBeenCalled();
+    FakeScene.broken = true;
+    render(<StoryDesert step="crash" score={score as unknown as Score} {...calls} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('WebGL');
+  });
+});
+
+describe('the music', () => {
+  const on = (...events: DesertEvent[]) => {
+    for (const e of events) follow(score as unknown as Score, e);
+    return score;
+  };
+  it('has a part for waking, the wide view and the first lights', () => {
+    on(
+      { type: 'film', film: 'wake' },
+      { type: 'film', film: 'vista' },
+      { type: 'film', film: 'gap' },
+    );
+    expect(score.play.mock.calls.flat()).toEqual(['waking', 'wide', 'lights']);
+  });
+  it('keeps still while the ship comes down', () => {
+    on({ type: 'step', step: 'crash' }, { type: 'film', film: 'crash' });
+    expect(score.play).not.toHaveBeenCalled();
+    expect(score.roar).not.toHaveBeenCalled();
+  });
+  it('is the walk when you pick the story up in the middle, and danger when it comes', () => {
+    on({ type: 'step', step: 'ambush' });
+    expect(score.play).toHaveBeenCalledWith('walk');
+    on({ type: 'rush', foes: ['lizardman'], n: 0 });
+    expect(score.danger).toHaveBeenLastCalledWith(true);
+    on({ type: 'film', film: 'talk' });
+    expect(score.danger).toHaveBeenLastCalledWith(false);
+    on({ type: 'lost' });
+    expect(score.danger).toHaveBeenLastCalledWith(false);
+  });
+});

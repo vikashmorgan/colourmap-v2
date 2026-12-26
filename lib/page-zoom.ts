@@ -10,7 +10,7 @@
 
 import { FIGHTS } from './art/fights';
 
-const PLAY_PATHS = ['/geometry-field', '/space-play', ...FIGHTS.map((f) => f.href)];
+const PLAY_PATHS = ['/geometry-field', '/space-play', '/story', ...FIGHTS.map((f) => f.href)];
 
 /** Pages that are played full screen, with quick taps and several fingers. */
 export function isPlayPath(pathname: string | null | undefined): boolean {

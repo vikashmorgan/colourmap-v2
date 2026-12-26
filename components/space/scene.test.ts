@@ -1217,3 +1217,29 @@ describe('aliens on your ship', () => {
     scene.dispose();
   });
 });
+
+describe('the fight the story opens with', () => {
+  it('hangs over Mars, points at one place, and ends with a gold shot', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 400;
+    canvas.height = 800;
+    const scene = new SpaceScene(canvas, { autoplay: false, story: true });
+    const goals: GoalMark[] = [];
+    scene.onGoal = (m) => goals.push(m);
+    scene.frame(1 / 30);
+    expect(graph(scene).getObjectByName('mars')).toBeDefined();
+    // Nothing to fly to until the story says so.
+    expect(goals.at(-1)?.visible).toBe(false);
+    const you = playerOf(scene.battle);
+    scene.aim = { name: 'There', pos: [you.pos[0], you.pos[1], you.pos[2] + 900] };
+    scene.frame(1 / 30);
+    expect(goals.at(-1)).toMatchObject({ visible: true, name: 'There' });
+    scene.battle.shield = 100;
+    scene.strike();
+    expect(you.alive).toBe(false);
+    scene.strike();
+    scene.frame(1 / 30);
+    expect(scene.status().hp).toBe(0);
+    scene.dispose();
+  });
+});

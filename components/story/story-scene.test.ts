@@ -1,0 +1,169 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// No WebGL in tests: a renderer that draws nothing, the real scene and rules underneath.
+vi.mock('three', async (importOriginal) => {
+  const three = await importOriginal<typeof import('three')>();
+  class FakeRenderer {
+    toneMapping = 0;
+    toneMappingExposure = 1;
+    domElement = document.createElement('canvas');
+    setPixelRatio() {}
+    setSize() {}
+    forceContextLoss() {}
+    render() {}
+    dispose() {}
+  }
+  class FakePmrem {
+    fromScene() {
+      return { texture: new three.Texture() };
+    }
+    dispose() {}
+  }
+  return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
+});
+
+import { AIR } from '@/components/space/mars-air';
+import { CREST, type DesertEvent, FILM_TIME, GAP, HOLLOW, TALK } from '@/lib/art/story';
+import { StoryScene, type StoryStatus } from './story-scene';
+
+vi.setConfig({ testTimeout: 120_000 });
+
+let s: StoryScene;
+const told: DesertEvent[] = [];
+const seen: StoryStatus[] = [];
+const roars: number[] = [];
+const hit = vi.fn();
+const answered = vi.fn();
+beforeAll(() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 400;
+  canvas.height = 800;
+  s = new StoryScene(canvas, { autoplay: false, rand: () => 0.5 });
+  s.onTale = (e) => told.push(e);
+  s.onStory = (x) => seen.push(x);
+  s.onRoar = (k) => roars.push(k);
+  s.onHit = hit;
+  s.onAnswer = answered;
+}, 120_000);
+afterAll(() => s.dispose());
+
+const run = (secs: number, pad = {}) => {
+  for (let t = 0; t < secs; t += 0.1) {
+    s.pad = { x: 0, y: 0, fire: false, ...pad };
+    s.step(0.1);
+  }
+};
+const put = (at: readonly [number, number]) => {
+  s.ride.you.pos = [at[0], at[1]];
+  s.ride.you.y = s.world.land.floor(...at);
+};
+/** Everything that stands takes one blow too many. */
+const beat = () => {
+  for (const c of s.ride.crabs) if (c.state !== 'pop') Object.assign(c, { state: 'pop', since: 0 });
+};
+
+// One story, told in order: each test goes on where the one before stopped.
+describe('the opening, drawn', () => {
+  it('comes down loudly, with you out of sight, and hits the sand once', () => {
+    expect(s.tale.film?.id).toBe('crash');
+    run(FILM_TIME.crash - 1);
+    expect(seen.at(-1)).toMatchObject({ film: 'crash', goal: null });
+    expect(Math.max(...roars)).toBe(1);
+    expect(roars.at(-1)).toBe(0);
+    expect(hit).toHaveBeenCalledOnce();
+    const c = s.camera.position;
+    expect(c.y).toBeGreaterThan(s.world.land.floor(c.x, c.z));
+  });
+
+  it('wakes you by the wreck, and hides the golden eggs of the ride', () => {
+    run(1.5);
+    expect(s.tale.film?.id).toBe('wake');
+    expect(s.world.group.getObjectByName('eggs')?.visible).toBe(false);
+    s.skip();
+    run(0.2);
+    expect(seen.at(-1)?.goal).toMatchObject({ name: 'Climb the dune' });
+    expect(seen.at(-1)?.goal?.far).toBeGreaterThan(50);
+    const from = [...s.ride.you.pos];
+    run(2, { y: 1 });
+    expect(Math.hypot(s.ride.you.pos[0] - from[0], s.ride.you.pos[1] - from[1])).toBeGreaterThan(3);
+  });
+
+  it('shows the wide view from the crest, then sends what lives in the sand', () => {
+    put(CREST);
+    run(0.2);
+    expect(s.tale.film?.id).toBe('vista');
+    s.skip();
+    run(4);
+    expect(s.ride.crabs.map((c) => c.kind)).toEqual(['scorpion']);
+    s.ride.life = 0;
+    run(0.3);
+    expect(seen.at(-1)?.lost).toBe(true);
+    s.retry();
+    run(0.2);
+    expect(seen.at(-1)).toMatchObject({ lost: false, step: 'sand', life: 100 });
+    expect(s.ride.crabs).toHaveLength(0);
+  });
+
+  it('springs the ambush, never with more of them up than may be', () => {
+    s.ride.crabs = [];
+    (s as unknown as { enter: (x: string) => void }).enter('ambush');
+    put([HOLLOW[0], HOLLOW[1] - 8]);
+    run(0.2);
+    expect(s.tale.film?.id).toBe('rise');
+    run(FILM_TIME.rise);
+    let most = 0;
+    for (let i = 0; i < 60 && s.tale.step === 'ambush'; i++) {
+      run(1);
+      most = Math.max(most, s.ride.crabs.filter((c) => c.state !== 'pop').length);
+      s.ride.life = 100;
+      if (s.tale.step === 'ambush') beat();
+    }
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThanOrEqual(4);
+    expect(s.tale.step).toBe('chief');
+  });
+
+  it('lets the chief put you down, asks who you are, and points at the rocks', () => {
+    run(FILM_TIME.chief + 0.3);
+    expect(s.ride.crabs.map((c) => c.kind)).toContain('chief');
+    s.ride.life = 0;
+    run(0.2);
+    expect(s.tale.film?.id).toBe('talk');
+    s.skip();
+    expect(s.tale.film?.id).toBe('talk');
+    expect(seen.at(-1)?.line).toMatchObject({ who: 'The chief', text: TALK.asks[0] });
+    run(5);
+    expect(seen.at(-1)?.asks).toBe(true);
+    s.say('unknown');
+    s.say('neither');
+    expect(answered.mock.calls).toEqual([['unknown']]);
+    run(1);
+    expect(seen.at(-1)).toMatchObject({ asks: false, line: { text: TALK.replies.unknown } });
+    run(5);
+    expect(seen.at(-1)?.line?.text).toBe(TALK.points);
+    run(6);
+    expect(s.tale.film?.id).toBe('gap');
+  });
+
+  it('gets dark on the way to the gap, and ends there', () => {
+    s.skip();
+    run(12);
+    expect(AIR.uDusk.value).toBeGreaterThan(0.6);
+    expect(seen.at(-1)?.goal?.name).toBe('The gap in the rocks');
+    put(GAP);
+    run(0.2);
+    expect(s.tale.film?.id).toBe('arrive');
+    run(FILM_TIME.arrive + 0.2);
+    expect(told.at(-1)).toEqual({ type: 'step', step: 'end' });
+  });
+
+  it('says nothing to an answer nobody asked for', () => {
+    s.say('neither');
+    expect(answered).toHaveBeenCalledOnce();
+  });
+});
+
+it('gives the day back when it is gone', () => {
+  s.dispose();
+  expect(AIR.uDusk.value).toBe(0);
+});

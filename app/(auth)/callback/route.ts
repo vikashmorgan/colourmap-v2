@@ -30,6 +30,10 @@ function failureRedirect(next: string, request: NextRequest) {
   if (next === '/chill' || next.startsWith('/chill/') || next.startsWith('/chill?')) {
     return NextResponse.redirect(new URL('/chill/login?error=link_failed', request.url));
   }
+  // From the game's story you come back to the story, which says so (docs/specs/drive-story.md).
+  if (next === '/story') {
+    return NextResponse.redirect(new URL('/story?error=link_failed', request.url));
+  }
   return NextResponse.redirect(new URL('/login?error=auth_callback_failed', request.url));
 }
 

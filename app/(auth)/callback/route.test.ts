@@ -57,6 +57,14 @@ describe('GET /callback', () => {
     expect(response.headers.get('location')).toBe('http://localhost/');
   });
 
+  it('goes back to the story, which says so, when a sign-in from there fails', async () => {
+    exchangeCodeForSession.mockResolvedValue({ error: new Error('no') });
+    const response = await GET(
+      new NextRequest('http://localhost/callback?code=test-code&next=/story'),
+    );
+    expect(response.headers.get('location')).toBe('http://localhost/story?error=link_failed');
+  });
+
   it('redirects back to login when the auth exchange fails', async () => {
     exchangeCodeForSession.mockResolvedValue({
       error: new Error('exchange failed'),

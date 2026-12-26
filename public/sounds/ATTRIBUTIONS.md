@@ -93,6 +93,15 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
 
 ---
 
+## The story's opening — `public/sounds/story/` (5 files, ~3 MB)
+
+Our own music for the walk after the crash (`docs/specs/drive-story.md`), composed and mixed with a
+script on 2026-12-26 from the recorded CC0 orchestra already in this folder and sounds made from
+scratch: `1-waking.mp3`, `2-walk-loop.mp3`, `3-wide-view.mp3`, `4-scorpions-loop.mp3`,
+`5-first-lights.mp3`. Nothing in it comes from elsewhere.
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:

@@ -1,0 +1,18 @@
+import type { Metadata } from 'next';
+
+import StoryMode from '@/components/StoryMode';
+
+/** Story mode (docs/specs/drive-story.md). */
+export const metadata: Metadata = {
+  title: 'Story',
+  description: 'A detective is shot down over Mars, and has to walk.',
+};
+
+export default async function StoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  // A sign-in that failed comes back here with ?error=…
+  return <StoryMode error={Boolean((await searchParams).error)} />;
+}

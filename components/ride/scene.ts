@@ -62,6 +62,7 @@ import {
   stepRide,
   swapGun,
   takeEvents,
+  type Vec2,
   WALK,
   youAt,
 } from '@/lib/art/lizard-ride';
@@ -82,6 +83,7 @@ import type { Ear } from '@/lib/art/space-sound';
 import { type BossWhat, bossFoe, type Sighting, watching, whereIs } from '@/lib/art/tantrum-boss';
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
+import { buildLizardMan } from './lizard-men';
 import { RideSaber, saberAim } from './saber';
 import { buildScorpion } from './scorpion';
 import { buildSnail, type SnailView, snailTrail, type TrailView } from './snail';
@@ -178,12 +180,12 @@ export class RideScene {
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.2, 26000);
   readonly world: RideWorld;
   /** The dunes with what moves on them too: Dalí's great pet, and his eggs. */
-  private land: Land = {
+  protected land: Land = {
     floor: (x, z) => this.world.land.floor(x, z),
     hold: (p, r, y) => {
       const { floor, hold } = this.world.land;
       return holdIn(
-        [...petPosts(this.stroll, floor), ...eggPosts(this.eggs, floor)],
+        this.alone ? [] : [...petPosts(this.stroll, floor), ...eggPosts(this.eggs, floor)],
         hold(p, r, y),
         r,
         y,
@@ -191,16 +193,17 @@ export class RideScene {
     },
   };
   readonly ride: Ride;
+  protected alone = false;
   readonly phone: boolean;
   pad: RidePad = { ...STILL };
   onStatus: (s: RideStatus) => void = () => {};
   onEvents: (events: (RideEvent | EggEvent)[], ear: Ear) => void = () => {};
   readonly lizard: LizardView;
-  private you: RebelView;
+  protected you: RebelView;
   private guns: Record<GunId, GunView>;
   readonly saber: RideSaber;
   private fx: RayFx;
-  private dust: Dust;
+  protected dust: Dust;
   private fire: FireBreath;
   /** Marks in the sand, and what draws them out: its tail, your boots, each snail's sole. */
   readonly tracks: Tracks;
@@ -231,19 +234,20 @@ export class RideScene {
   private foundAt = -FOUND_STAYS;
   private later: string | undefined;
   private dali: StrollView;
-  private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
-  private env: THREE.Texture;
-  private budget: FrameBudget;
-  private t = 0;
+  protected sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
+  protected fill: THREE.HemisphereLight;
+  protected env: THREE.Texture;
+  protected budget: FrameBudget;
+  protected t = 0;
   private last = 0;
   private raf = 0;
   private statusAt = -1;
-  private height = 1;
+  protected height = 1;
   /** The camera's angle at a run. */
-  private wide = 58;
+  protected wide = 58;
   private sinceShot = 9;
   private spin = 0;
-  private shake = 0;
+  protected shake = 0;
   private aimUp = 0;
   private bend = 0;
   private air = 0;
@@ -269,6 +273,9 @@ export class RideScene {
       /** Starts at the hunt for Emperor Tantrum. */
       boss?: boolean;
       who?: MainCharacter;
+      /** The story (docs/specs/drive-story.md): you start on foot, alone in the desert. No lizard,
+       * no Dalí, no wild snails, and only what the story sends comes at you. */
+      alone?: { at: Vec2; yaw: number };
     } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -291,7 +298,8 @@ export class RideScene {
     this.scene.background = new THREE.Color(MARS_SKY);
     this.scene.fog = new THREE.FogExp2(MARS_SKY, MARS_FOG);
     const L = MARS_SUNLIGHT;
-    this.scene.add(new THREE.HemisphereLight(L.sky, L.sand, L.fill), this.sun, this.sun.target);
+    this.fill = new THREE.HemisphereLight(L.sky, L.sand, L.fill);
+    this.scene.add(this.fill, this.sun, this.sun.target);
     this.sun.castShadow = true;
     const cam = this.sun.shadow.camera;
     [cam.left, cam.right, cam.top, cam.bottom] = [-SHADE, SHADE, SHADE, -SHADE];
@@ -302,8 +310,11 @@ export class RideScene {
 
     this.world = rideWorld();
     this.scene.add(this.world.group);
-    this.ride = newRide(this.world.land, START.at, START.yaw, opts.rand, opts.game);
-    this.world.ground.around(...START.at, true);
+    const { at, yaw } = opts.alone ?? START;
+    this.ride = newRide(this.world.land, at, yaw, opts.rand, opts.game ?? !!opts.alone);
+    this.alone = !!opts.alone;
+    if (this.alone) this.goAlone();
+    this.world.ground.around(...at, true);
 
     this.lizard = buildLizard(this.env);
     this.scene.add(this.lizard.group);
@@ -348,6 +359,16 @@ export class RideScene {
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
     if (opts.autoplay !== false) this.start();
+  }
+
+  /** Nobody else is out here, and nothing comes by itself. */
+  protected goAlone() {
+    const r = this.ride;
+    r.riding = false;
+    r.lizard.away = true;
+    r.wild = [];
+    r.wait = Number.POSITIVE_INFINITY;
+    r.den = Number.POSITIVE_INFINITY;
   }
 
   /** The game again from the start, on the same dunes. */
@@ -415,7 +436,7 @@ export class RideScene {
   }
 
   /** Puts you in the saddle, or on your feet. */
-  private sit() {
+  protected sit() {
     const g = this.you.group;
     const under = this.ride.riding ? this.lizard : this.mount();
     if (under) {
@@ -473,12 +494,13 @@ export class RideScene {
   /** Everything of a frame but the drawing of it. */
   step(dt: number) {
     this.t += dt;
-    stepRide(this.ride, this.land, this.pad, dt);
+    const live = this.flow(dt);
+    if (live > 0) stepRide(this.ride, this.land, this.pad, live);
     const events = takeEvents(this.ride);
     const { pos } = youAt(this.ride);
-    this.world.ground.around(...pos);
-    const did = stepStroll(this.stroll, this.eggs, this.world.land, pos, dt);
-    const hatched = stepEggs(this.eggs, pos, dt);
+    this.world.ground.around(...this.middle(pos));
+    const did = this.alone ? null : stepStroll(this.stroll, this.eggs, this.world.land, pos, dt);
+    const hatched = this.alone ? [] : stepEggs(this.eggs, pos, dt);
     this.draw(dt, events);
     this.moveCamera(dt);
     this.world.update(this.t, this.camera);
@@ -517,6 +539,16 @@ export class RideScene {
     this.sendStatus(!!said, said);
   }
 
+  /** How much of a frame's time passes for you and what comes at you: none while a film holds it. */
+  protected flow(dt: number): number {
+    return dt;
+  }
+
+  /** Round where the sand is laid out finely, and where shadows fall: you. */
+  protected middle(you: Vec2): Vec2 {
+    return you;
+  }
+
   /** What Dalí's eggs do to you and to the sand, and what there is to say of it. */
   private hatch(events: EggEvent[]): string | undefined {
     let said: string | undefined;
@@ -553,7 +585,9 @@ export class RideScene {
   private draw(dt: number, events: RideEvent[]) {
     this.drawLizard(dt, events);
     this.drawSnails(dt);
-    this.dali.update(this.t, this.stroll, this.eggs, this.world.land, youAt(this.ride).pos);
+    this.dali.group.visible = !this.alone;
+    if (!this.alone)
+      this.dali.update(this.t, this.stroll, this.eggs, this.world.land, youAt(this.ride).pos);
     this.drawTracks(dt);
     if (events.some((e) => e.type === 'mount')) this.sit();
     this.drawYou(dt, events);
@@ -563,7 +597,8 @@ export class RideScene {
     this.drawEvents(dt, events);
     // The shadow's square follows you, in whole steps, so its edge never crawls.
     const { pos, y } = this.ride.riding ? this.ride.lizard : this.ride.you;
-    const at = this.sun.target.position.set(Math.round(pos[0]), y, Math.round(pos[1]));
+    const [x, z] = this.middle(pos);
+    const at = this.sun.target.position.set(Math.round(x), y, Math.round(z));
     this.sun.position.copy(at).addScaledVector(SUN, 60);
   }
 
@@ -571,6 +606,8 @@ export class RideScene {
     const l = this.ride.lizard;
     const { floor } = this.world.land;
     const g = this.lizard.group;
+    g.visible = !l.away;
+    if (l.away) return;
     g.position.set(l.pos[0], l.y, l.pos[1]);
     // It lies along the slope it stands on, however steep, and leans into its turns.
     const [s, c] = [Math.sin(l.yaw), Math.cos(l.yaw)];
@@ -750,7 +787,7 @@ export class RideScene {
     const l = r.lizard;
     const back = PLAN.tail - 2.5;
     const [s, c] = [Math.sin(l.yaw), Math.cos(l.yaw)];
-    this.tail.go(l.pos[0] - s * back, l.pos[1] - c * back, !l.air && this.air < 0.2);
+    this.tail.go(l.pos[0] - s * back, l.pos[1] - c * back, !l.air && !l.away && this.air < 0.2);
     this.boots.go(...r.you.pos, !r.riding && !r.jump && r.on === null);
     for (const { id, snail } of r.wild) {
       const v = this.furrows.get(id) ?? new Trail(this.tracks, 'furrow', 1.5);
@@ -844,7 +881,7 @@ export class RideScene {
     return -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
   }
 
-  private shelve(v: FoeView) {
+  protected shelve(v: FoeView) {
     v.group.visible = false;
     if (!v.group.parent) this.scene.add(v.group);
     this.spare.push(v);
@@ -852,7 +889,7 @@ export class RideScene {
 
   private takeCrab(kind: Parameters<typeof buildFoe>[0], look: number): FoeView {
     const i = this.spare.findIndex((v) => v.kind === kind);
-    const v = i >= 0 ? this.spare.splice(i, 1)[0] : buildFoe(kind, this.env, look);
+    const v = i >= 0 ? this.spare.splice(i, 1)[0] : buildFoe(kind, this.env, look, !this.phone);
     if (!v.group.parent) this.scene.add(v.group);
     v.group.visible = true;
     return v;
@@ -1019,7 +1056,7 @@ export class RideScene {
   }
 
   /** A ring of sand thrown up from a place. */
-  private burst(at: [number, number, number], n: number, size: number, speed: number) {
+  protected burst(at: [number, number, number], n: number, size: number, speed: number) {
     const p = new THREE.Vector3(...at);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rand(-0.2, 0.2);
@@ -1030,7 +1067,7 @@ export class RideScene {
 
   /* ── The camera ───────────────────────────────────────────── */
 
-  private camWant() {
+  protected camWant() {
     const r = this.ride;
     const { pos, yaw } = youAt(r);
     const { floor } = this.world.land;
@@ -1067,7 +1104,7 @@ export class RideScene {
     return { at, look };
   }
 
-  private snapCamera() {
+  protected snapCamera() {
     const w = this.camWant();
     this.camAt.copy(w.at);
     this.look.copy(w.look);
@@ -1075,7 +1112,7 @@ export class RideScene {
     this.camera.lookAt(this.look);
   }
 
-  private moveCamera(dt: number) {
+  protected moveCamera(dt: number) {
     const r = this.ride;
     const y = r.riding ? r.lizard.y : (mountOf(r)?.snail.y ?? r.you.y);
     const shot = this.tantrum?.shot(
@@ -1149,7 +1186,7 @@ export class RideScene {
     };
   }
 
-  private sendStatus(now: boolean, say: string | null = null) {
+  protected sendStatus(now: boolean, say: string | null = null) {
     if (!now && this.t - this.statusAt < 0.15) return;
     this.statusAt = this.t;
     this.onStatus(this.status(say));
@@ -1185,10 +1222,12 @@ function buildFoe(
   kind: Exclude<FoeKind, 'lobster' | 'emperor'>,
   env: THREE.Texture | null,
   look: number,
+  fine = true,
 ): FoeView {
   if (kind === 'nest') return buildNest();
   if (kind === 'scorpion') return buildScorpion(env, look);
   if (kind === 'mason' || kind === 'warden') return buildTermite(kind, env, look);
+  if (kind === 'lizardman' || kind === 'chief') return buildLizardMan(kind, env, look, fine);
   const v = buildSpaceCrab(kind, env, look);
   // It throws a shadow on the sand, all but its glass and its glow.
   v.group.traverse((o) => {
@@ -1207,7 +1246,7 @@ function buildFoe(
 }
 
 /** Puts you in the Mars air, with its gold rim, and gives you a shadow. */
-function warm(g: THREE.Object3D) {
+export function warm(g: THREE.Object3D) {
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.castShadow = true;

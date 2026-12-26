@@ -1,0 +1,80 @@
+# Drive: the story
+
+Route: `/story`. Rules: `lib/art/story.ts` (the steps, the words), `lib/art/story-film.ts` (the camera),
+`lib/story-save.ts` (saving). View: `components/StoryMode.tsx`, `components/story/`.
+It reuses the space battle (`drive-space.md`) and the dunes of the lizard ride (`drive-lizard.md`).
+
+## Why
+
+Asked 2026-12-26, by voice: "build a story mode and it starts with the ship crashing in a cinematic,
+dramatic scene. As it crashes on Mars after a fight. So it starts with a space fight above Mars, then
+you have to go to a certain point, and then you crash, and … then you're like on the steaming ship, in
+the desert, and you have to like survive." And: "the aim is that I don't have to log in every [time]".
+
+"Make it with epic views and photography, and that really a feeling and a cinematic music for like when
+you walk in the desert, after the crash. And then you have to fight like scorpions, different like
+badass, situations in the start still in desert mode. Until you get to the first like settlement."
+
+"I think you have to be ambushed by lizards." "Lizard men from the desert. Some of them have this cool
+like desert warrior clothes around them." "After killing a bunch of them … you spoke to their chief …
+they think you're like a pirate or a rebel, so you have to say like, who are you? And then you can say,
+I'm this, I don't know … and then after that he points you to like a village, and it's like a pirate
+outpost." "But very desert vibey. And it's a small outpost in the rocks hidden."
+
+## The opening
+
+One line of story runs through seven steps. Every step but the crash can be played again on its own.
+
+1. **The fight.** Space, with Mars filling the sky ahead. Shoot down three pirates.
+2. **The point.** A marker, near Mars. Fly to it. On the way in a gold shot, from nobody you know, takes
+   your wing off, and the ship spins. (Pirates shoot red and green. Who shoots gold is the first clue.)
+3. **The crash.** A film, not played: over the dunes toward the fallen ring and the moon, burning; from
+   behind the ship as the sand comes up; from the ground as it hits; along its side as it slides; still.
+4. **The walk.** You stand by the steaming wreck, in a hollow of the dunes. Climb out. On the crest the
+   camera lets go of you for the wide view: the broken ring with the moon in it.
+5. **What lives in the sand.** One scorpion bursts out, then a scorpion with space crabs.
+6. **The ambush.** Strips of cloth stand in the sand. Come near and lizard men of the desert rise all
+   round you, some bare copper, some in burgundy cloaks and long scarves. They come in two rushes.
+   Then their chief. **You cannot win against the chief**: guns only spark on him, and he puts you down.
+   He takes you for a pirate or a rebel, and asks who you are. You choose what to say ("A detective.",
+   "Neither.", "I don't know."); the story keeps your answer. He points at the rocks.
+7. **The first village.** A small pirate outpost, hidden in a gap in the rocks: one thread of smoke and
+   a little fire light. As you step in, the opening ends. What comes next
+   is not in yet; the order planned is the lizard men's camp, the outpost, then the radio tower.
+
+- **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
+  The other button changes weapon: ray gun, machine gun, lightsaber. No lizard to ride yet.
+- **Life.** Bites and blades cost life. A step won gives it all back. With none left the picture goes
+  dark and that step starts again; nothing else is lost.
+- **Dusk.** The light goes from gold to deep red while you walk, so that the outpost's fire shows.
+- **Films.** Every film can be skipped with one button. The camera never goes under the sand. On an
+  upright phone it sees wider, so that what matters stays in the picture.
+- **Words.** The detective tells it himself, first person, few words, dry and warm, at the bottom of the
+  picture. Nothing is said over the wide view. No names from other games.
+- **Who you are.** The robot detective (`detective`), whoever is chosen in the rest of the game.
+
+## Music
+
+Five parts made for it, all on Mars's breath (one bar is 6.25 s): the waking once; the walk, a loop; the wide
+view once; the danger, a loop laid over the walk that fades in when something attacks and out after;
+the first lights once. A new part always begins on a bar line, and the old one fades under it. The
+space battle keeps its own music and effects.
+
+## Saving
+
+- The step you have reached is kept on the device after every step (`drive.story`). Coming back, the
+  first screen says **Continue**, with the step's name, and offers to start over.
+- **Sign in once.** The first screen and the last one have "Continue with Google". It never blocks
+  playing. Signed in, the same save is also kept in your account (table `user_prefs`, key
+  `drive.story`, readable only by you), and Continue works on another device. The further of the two
+  saves wins; starting over wins over both.
+- The sign-in is Colour Brain's own and lasts: the session renews itself whenever you come back, so you
+  are not asked again on that device unless you sign out or clear the browser.
+- A sign-in that fails brings you back to the story with one line that says so.
+- Nothing about the story needs a new table.
+
+## Cost
+
+One scene at a time: the battle is let go before the desert is built. The desert is the lizard ride's,
+without Dalí, the snails and the lizard. At most three lizard men are up at once on a phone, four on a
+computer.

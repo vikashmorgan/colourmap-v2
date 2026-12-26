@@ -189,6 +189,11 @@ export const HUBS: Hub[] = [
         line: 'Go into the aliens\u2019 mounds and find their queen',
       },
       {
+        href: '/story',
+        label: 'Story',
+        line: 'Shot down over Mars: the crash, the desert, the lizard men',
+      },
+      {
         href: '/lizard-rider',
         label: 'Lizard Rider',
         line: 'Ride a fire-spitting lizard against crabs and termites',
