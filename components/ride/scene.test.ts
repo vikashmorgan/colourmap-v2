@@ -114,6 +114,19 @@ describe('the lizard ride, drawn', () => {
     run(1);
   });
 
+  it('has a golden crab ready, and every crab throws a shadow', () => {
+    const { spare } = s as unknown as { spare: { kind: string; group: THREE.Group }[] };
+    expect(spare.map((v) => v.kind)).toContain('golden');
+    const crabs = spare.filter((v) => ['scuttler', 'brute', 'golden'].includes(v.kind));
+    for (const v of crabs) {
+      let shadows = 0;
+      v.group.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.castShadow) shadows++;
+      });
+      expect(shadows).toBeGreaterThan(10);
+    }
+  });
+
   it('counts the crabs once they dig up, and one is gone when it is shot', () => {
     run(5);
     expect(statuses.some((x) => x.say?.includes('crabs'))).toBe(true);

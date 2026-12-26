@@ -286,6 +286,27 @@ describe('the crabs in the sand', () => {
     expect(types(run(r, 1, go({ y: 1 })))).toContain('pop');
   });
 
+  it('bring a golden one that runs side-on in darts, then turns on you to snap', () => {
+    const r = quiet();
+    put(r, [0, 45], 'golden');
+    const c = r.crabs[0];
+    const speeds: number[] = [];
+    const seen: string[] = [];
+    let off = 0;
+    for (let i = 0; i < 1200 && !seen.includes('nip'); i++) {
+      const was = [...c.pos];
+      stepRide(r, FLAT, STILL, 1 / 60);
+      seen.push(...types(takeEvents(r)));
+      speeds.push(Math.hypot(c.pos[0] - was[0], c.pos[1] - was[1]) * 60);
+      const face = Math.atan2(r.lizard.pos[0] - c.pos[0], r.lizard.pos[1] - c.pos[1]);
+      if (i === 60) off = Math.abs(Math.atan2(Math.sin(c.yaw - face), Math.cos(c.yaw - face)));
+    }
+    expect(off).toBeGreaterThan(0.8);
+    expect(Math.max(...speeds)).toBeGreaterThan(8);
+    expect(Math.min(...speeds)).toBeLessThan(0.1);
+    expect(seen).toContain('nip');
+  });
+
   it('slow you with a snap on the lizard, and shove you back on foot', () => {
     const r = quiet();
     r.lizard.speed = 5;

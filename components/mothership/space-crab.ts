@@ -15,7 +15,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildCrab, claw, shellTexture } from '@/components/drive/crab';
 import { cone, disposeAll, REST_POSE, segment, sphere, tube } from '@/components/drive/delta-rig';
 import { glowSprite } from '@/components/drive/vehicles';
+import { buildGoldenCrab, GOLDEN_SIZE } from '@/components/mothership/golden-crab';
 import { AMBER } from '@/components/space/amber';
+import { type BrutePose, blowOf, brutePose } from '@/lib/art/crab-moves';
 import { type Crab, type CrabKind, POP_TIME, SNAP_AT, SNAP_TIME } from '@/lib/art/space-crabs';
 
 /** Crab colours: cooked orange-red, warm orange, red. */
@@ -385,6 +387,34 @@ function scuttler(env: THREE.Texture | null, look: number): SpaceCrabView {
   };
 }
 
+/** Lays a pose over the walk of Krabir's rig: the legs keep their stride, the rest is the pose's. */
+function setBrute(krab: ReturnType<typeof buildCrab>, p: BrutePose, walk: number) {
+  const j = krab.joints;
+  j.hips.position.y -= p.sink;
+  j.hips.position.x = p.shift;
+  j.hips.position.z = p.ahead;
+  j.hips.rotation.set(0, p.twist * 0.35, p.tilt * 0.4);
+  j.spine.rotation.set(p.lean, p.twist * 0.65, p.tilt);
+  j.head.rotation.set(p.head, -p.twist * 0.5, -p.tilt * 0.8);
+  j.shoulderL.rotation.set(p.armL[0], 0, p.armL[1]);
+  j.shoulderR.rotation.set(p.armR[0], 0, -p.armR[1]);
+  j.elbowL.rotation.set(p.armL[2], 0, 0);
+  j.elbowR.rotation.set(p.armR[2], 0, 0);
+  // The knees give as it sinks, and its feet stay under it as it leans out ahead.
+  const [hip, knee] = [p.knees * 0.5 * (1 - walk * 0.6), p.knees * (1 - walk * 0.6)];
+  const back = Math.atan2(p.ahead, 1) * 0.9;
+  for (const [h, k, side] of [
+    [j.hipL, j.kneeL, 1],
+    [j.hipR, j.kneeR, -1],
+  ] as const) {
+    h.rotation.x += back - hip;
+    h.rotation.z = side * 0.1 - p.tilt * 0.6 - p.shift * 0.6;
+    k.rotation.x += knee;
+  }
+  krab.claws.crusher.rotation.x = -p.openR;
+  krab.claws.pincer.rotation.x = -p.openL;
+}
+
 function brute(env: THREE.Texture | null): SpaceCrabView {
   const m = mats(env, BRUTE_SHELL);
   const krab = buildCrab(env, BRUTE_SHELL);
@@ -400,7 +430,7 @@ function brute(env: THREE.Texture | null): SpaceCrabView {
   for (const s of shells) s.emissive.set('#ff7a24');
   // His long eyes stand inside a tall bubble; the jets ride on his back.
   const dome = helmet(m, 0.42, false);
-  dome.scale.y = 1.25;
+  dome.scale.set(1.25, 1.3, 1.15);
   dome.position.y = 0.42;
   krab.joints.head.add(dome);
   const pack = jets(m, 1.1);
@@ -413,15 +443,20 @@ function brute(env: THREE.Texture | null): SpaceCrabView {
   const glow = glowSprite(AMBER.body, 1, 0.5);
   glow.position.set(0, 0.36, 0.5);
   krab.joints.spine.add(glow);
+  let blows = 0;
+  let was: Crab['state'] = 'run';
+  let walk = 0;
   return {
     group,
     kind: 'brute',
     update(t, c) {
       const pace = c.state === 'run' || c.state === 'back' ? 1 : 0;
-      krab.update(t + c.id, pace, c.state === 'snap' ? Math.min(1, c.since / SNAP_TIME) : 0, {
-        ...REST_POSE,
-        rage: c.hp < 7,
-      });
+      krab.update(t + c.id, pace, 0, { ...REST_POSE, rage: c.hp < 7 });
+      // A new blow each time it rears.
+      if (c.state === 'snap' && was !== 'snap') blows++;
+      was = c.state;
+      walk += (pace - walk) * 0.12;
+      setBrute(krab, brutePose(t, c, walk, blowOf(c.id, blows)), walk);
       const falling = c.state === 'drop';
       for (const f of pack.fires) f.material.opacity = falling ? 0.9 : 0.12;
       for (const s of shells) s.emissiveIntensity = flareOf(c) * 0.8;
@@ -431,11 +466,27 @@ function brute(env: THREE.Texture | null): SpaceCrabView {
   };
 }
 
+/** The rare golden crab, bursting like the others. */
+function golden(env: THREE.Texture | null): SpaceCrabView {
+  const v = buildGoldenCrab(env);
+  return {
+    group: v.group,
+    kind: 'golden',
+    update(t, c) {
+      v.update(t, c);
+      v.flare(flareOf(c) * 0.7);
+      v.group.scale.setScalar(GOLDEN_SIZE * swell(c));
+    },
+    dispose: v.dispose,
+  };
+}
+
 /** Builds one space crab; `look` picks a Scuttler's shell colour and its eyes. */
 export function buildSpaceCrab(
   kind: CrabKind,
   env: THREE.Texture | null = null,
   look = 0,
 ): SpaceCrabView {
+  if (kind === 'golden') return golden(env);
   return kind === 'brute' ? brute(env) : scuttler(env, look);
 }

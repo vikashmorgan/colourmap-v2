@@ -92,6 +92,29 @@ describe('the space crabs', () => {
     }
   });
 
+  it('builds the golden crab, and swells it like the others', () => {
+    const v = buildSpaceCrab('golden');
+    expect(v.kind).toBe('golden');
+    v.update(1, crab('golden'));
+    const calm = v.group.scale.x;
+    v.update(1.01, crab('golden', { state: 'pop', since: POP_TIME }));
+    expect(v.group.scale.x).toBeCloseTo(calm * 1.3);
+    v.dispose();
+  });
+
+  it('throws the brute at you in a new blow each time it snaps', () => {
+    const v = buildSpaceCrab('brute');
+    const reach = () => {
+      v.update(1, crab('brute', { state: 'run' }));
+      v.update(1, crab('brute', { state: 'snap', since: SNAP_TIME * 0.38 }));
+      v.group.updateMatrixWorld(true);
+      return new THREE.Box3().setFromObject(v.group).max.y;
+    };
+    const tops = [reach(), reach(), reach()].map((y) => y.toFixed(1));
+    expect(new Set(tops).size).toBe(3);
+    v.dispose();
+  });
+
   it('swells as it is about to burst', () => {
     const v = buildSpaceCrab('scuttler', null, 5);
     v.update(1, crab('scuttler', { state: 'pop', since: POP_TIME }));

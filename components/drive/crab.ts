@@ -82,7 +82,7 @@ export function buildCrab(
   env: THREE.Texture | null = null,
   colour = '#a8341e',
   bigEyes = false,
-): DeltaView {
+): DeltaView & { claws: { crusher: THREE.Group; pincer: THREE.Group } } {
   const map = shellTexture(colour);
   const shell = new THREE.MeshStandardMaterial({
     color: map ? '#ffffff' : colour,
@@ -227,6 +227,7 @@ export function buildCrab(
   return {
     group,
     joints: j,
+    claws: { crusher: crusher.dactyl, pincer: pincer.dactyl },
     update(t, walk, strike, pose) {
       animate(rig, t, walk, strike, pose, 4.2);
       // Claws open on the wind-up and snap shut on the blow; always a little restless.
