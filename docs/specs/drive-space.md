@@ -1853,6 +1853,8 @@ fight."
 - **Normal cactuses**: ribbed saguaros 5 to 14 m tall with their arms up, dusty green with real spines, and
   small families of barrel cactuses with gold fruit on top. Twenty-three on the lizard's dunes, most of
   them alone, and seven taller ones (up to 34 m) beside the start of the race.
+- **Soft colours** (asked 2026-12-26: "keep the cactuses a bit desaturated"): their green is greyed, still green
+  against the orange sand but never bright, and the fruit and spines are paler to match.
 - **Long shadows** lie from each over every rise of the sand, away from the low sun.
 - **Solid on the dunes:** the lizard goes round a trunk, or leaps it if it is low enough. Those by the race
   stand more than 100 m from the middle of the track and are not solid to ships.
