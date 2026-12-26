@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene and rules underneath.
 vi.mock('three', async (importOriginal) => {
@@ -23,47 +23,67 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+// Every test builds a whole town: 8 to 15 seconds on a busy CI machine.
+vi.setConfig({ testTimeout: 60_000 });
+
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
-import { MARKET, PIERS, type TownSide } from '@/lib/art/faction-towns';
+import { MARKET, PIERS, PIRATE_SPOTS, type TownSide } from '@/lib/art/faction-towns';
 import { TownScene, type TownStatus } from './scene';
 
 let scene: TownScene;
 const made: TownStatus[] = [];
-function make(side: TownSide, built = true) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 900;
-  canvas.height = 600;
-  scene = new TownScene(canvas, { side, autoplay: false });
-  made.length = 0;
-  scene.onStatus = (s) => made.push(s);
-  if (built) scene.finish();
-  return scene;
-}
 const run = (secs: number) => {
   for (let t = 0; t < secs; t += 1 / 30) scene.frame(1 / 30);
 };
-const seen = () => {
-  const p = scene.camera.position.clone();
-  return p;
-};
+const seen = () => scene.camera.position.clone();
+/** What was so before the town stood. */
+let before = { ready: true, drawn: true };
 
-afterEach(() => scene.dispose());
-
-describe('a town as a place of its own', () => {
-  it('is built a little at a time, and drawn once it stands', () => {
-    make('rebel', false);
+/** Builds the town once for all of its tests: it is far too much to build for each of them. */
+function live(side: TownSide) {
+  let start: [number, number];
+  beforeAll(() => {
+    // As on a phone: the pirates come with few hairs.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const canvas = document.createElement('canvas');
+    canvas.width = 900;
+    canvas.height = 600;
+    made.length = 0;
+    scene = new TownScene(canvas, { side, autoplay: false });
+    scene.onStatus = (s) => made.push(s);
     scene.frame(1 / 60);
-    expect(scene.status().ready).toBe(false);
-    expect(scene.renderer.render).not.toHaveBeenCalled();
+    before = {
+      ready: scene.status().ready,
+      drawn: vi.mocked(scene.renderer.render).mock.calls.length > 0,
+    };
     scene.finish();
+    start = [...scene.walker.pos];
+  }, 120_000);
+  // Every test comes in from the sand, at the first look.
+  beforeEach(() => {
+    Object.assign(scene.walker, { pos: [...start], yaw: Math.PI / 2, speed: 0 });
+    scene.pad = { x: 0, y: 0, run: false };
+    (scene as unknown as { opened: number }).opened = 0;
+    scene.resize(900, 600);
+  });
+  afterAll(() => {
+    scene.dispose();
+    vi.unstubAllGlobals();
+  });
+}
+
+describe('the Rebel town as a place of its own', () => {
+  live('rebel');
+
+  it('is built a little at a time, and drawn once it stands', () => {
+    expect(before).toEqual({ ready: false, drawn: false });
     scene.frame(1 / 60);
     expect(made.at(-1)).toEqual({ ready: true, part: 'The gate' });
     expect(scene.renderer.render).toHaveBeenCalled();
   });
 
   it('opens on a far view through a long lens, then comes in to your shoulder', () => {
-    make('rebel');
     scene.frame(1 / 30);
     const [far, lens] = [seen(), scene.camera.fov];
     run(8);
@@ -75,7 +95,6 @@ describe('a town as a place of its own', () => {
   });
 
   it('gives you the camera at once when you walk', () => {
-    make('rebel');
     run(0.2);
     scene.pad = { x: 0, y: 1, run: false };
     run(3.6);
@@ -83,7 +102,6 @@ describe('a town as a place of its own', () => {
   });
 
   it('walks you from the dune through the gate into the street', () => {
-    make('rebel');
     const from = scene.walker.pos[0];
     scene.pad = { x: 0, y: 1, run: true };
     run(4);
@@ -95,7 +113,6 @@ describe('a town as a place of its own', () => {
   });
 
   it('looks where you turn your head, and ahead again once you walk on', () => {
-    make('rebel');
     scene.walker.pos = [MARKET.x, MARKET.z];
     run(7);
     const ahead = seen();
@@ -111,8 +128,43 @@ describe('a town as a place of its own', () => {
     expect(dir.y).toBeLessThan(0.3);
   });
 
+  it('swaps who you are where you stand', () => {
+    const same = scene.scene.getObjectById(0);
+    scene.setWho('shades');
+    scene.setWho('shades');
+    run(0.1);
+    expect(scene.scene.getObjectById(0)).toBe(same);
+    expect(scene.walker.pos[0]).toBeLessThan(-150);
+  });
+
+  it('fits a tall phone with a wider lens', () => {
+    run(8);
+    scene.resize(360, 640);
+    expect(scene.camera.aspect).toBeCloseTo(0.5625);
+    expect(scene.camera.fov).toBeCloseTo(70, 0);
+  });
+});
+
+describe('the Pirate town as a place of its own', () => {
+  live('pirate');
+
+  it('has the six pirates with a name at their places, turning to whoever comes near', () => {
+    const who = () => {
+      const all: THREE.Object3D[] = [];
+      scene.scene.traverse((o) => o.userData.pirate && all.push(o));
+      return all;
+    };
+    expect(who().map((o) => o.userData.pirate)).toEqual(Object.keys(PIRATE_SPOTS));
+    run(0.2);
+    // From out on the sand none of them is drawn.
+    expect(who().some((o) => o.visible)).toBe(false);
+    scene.walker.pos = [PIRATE_SPOTS.dray.x, PIRATE_SPOTS.dray.z + 6];
+    run(1);
+    expect(who()[1].visible).toBe(true);
+    expect(who()[2].visible).toBe(false);
+  });
+
   it('lets you out on the pier, but never into the lake', () => {
-    make('pirate');
     const map = scene.map;
     if (!map) throw new Error('not built');
     expect(map.free(110, PIERS[0].z)).toBe(true);
@@ -121,7 +173,6 @@ describe('a town as a place of its own', () => {
   });
 
   it('never draws more people in full than a phone can take', () => {
-    make('pirate');
     scene.walker.pos = [-60, 0];
     run(0.2);
     const full = (scene as unknown as { full: { group: THREE.Group }[] }).full;
@@ -129,26 +180,7 @@ describe('a town as a place of its own', () => {
     expect(full.filter((v) => v.group.visible).length).toBeLessThanOrEqual(2);
   });
 
-  it('swaps who you are where you stand', () => {
-    make('rebel');
-    const before = scene.scene.getObjectById(0);
-    scene.setWho('shades');
-    scene.setWho('shades');
-    run(0.1);
-    expect(scene.scene.getObjectById(0)).toBe(before);
-    expect(scene.walker.pos[0]).toBeLessThan(-150);
-  });
-
-  it('fits a tall phone with a wider lens', () => {
-    make('rebel');
-    run(8);
-    scene.resize(360, 640);
-    expect(scene.camera.aspect).toBeCloseTo(0.5625);
-    expect(scene.camera.fov).toBeCloseTo(70, 0);
-  });
-
   it('leaves clear air and nothing on the graphics card behind', () => {
-    make('pirate');
     expect(AIR.uGloom.value).toBe(1);
     scene.dispose();
     expect(AIR.uGloom.value).toBe(0);

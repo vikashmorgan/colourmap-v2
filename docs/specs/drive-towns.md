@@ -23,7 +23,8 @@ The mood is a wasteland at evening. Every name, building and figure is our own.
 ## What it is
 
 Two places you walk through on foot, each **its own place**: only one is ever in memory, and none of
-Mars is loaded with it. You are Lantern (or Shades) in third person, walking as in the mothership
+Mars is loaded with it. You are the robot detective in
+third person (one button swaps to Lantern or Shades), walking as in the mothership
 (`drive-mothership.md`). A header names the town and the part of it you stand in, and leads to the
 other town or to Space. The towns have no fights and no missions yet.
 
@@ -92,5 +93,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
   of the gate and at each way into the market, two barrels on the street, one camp fire out on the sand.
   Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
-- Six clear spots in the Pirate town (`PIRATE_SPOTS`) wait for the pirates who have names.
+- **The pirates who have names** stand in the Pirate town (`PIRATE_SPOTS`): Hask before the tavern, Dray
+  inside the gate, Tamber in the shipyard, two robot lizards on guard at the gate and one by the pit. They
+  turn their heads to you when you come near, and are drawn only from 55 m on.
 - Next, once the look is settled: a light outline of each town on Mars with a way in.

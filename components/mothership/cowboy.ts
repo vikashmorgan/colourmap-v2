@@ -19,6 +19,8 @@ import {
   SHOULDER,
   SOLE,
 } from '@/components/mothership/lantern-suit';
+import { BRONZE, DARK, LINE, type Mats, STEEL } from '@/components/mothership/metals';
+import { hunterMask } from '@/components/mothership/rebel-heads';
 import {
   clamp,
   cord,
@@ -41,7 +43,6 @@ import {
 } from '@/components/mothership/tailor';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-export type Mats = Record<Stuff, THREE.Material>;
 
 const COAT: Wear = { base: '#6b4125', worn: '#bd8a55', deep: '#2e1a0f' };
 const HAT: Wear = { base: '#7a4c2b', worn: '#c39360', deep: '#3a2112' };
@@ -61,10 +62,6 @@ const SCARF: Wear = {
 export const CLOTH: Wear = { base: '#43352a', worn: '#80674f', deep: '#1c1511' };
 const BOOT: Wear = { base: '#3f2617', worn: '#96663d', deep: '#1a0f09' };
 export const BELT: Wear = { base: '#2f1c11', worn: '#8a5d38', deep: '#140b06', edges: [0, 0, 0] };
-export const BRONZE = '#7a5a40';
-export const DARK = '#2b211b';
-export const STEEL = '#8d8074';
-const LINE = '#ff9a3c';
 
 /** A Rebel in his clothes, on bones that `rebels.ts` moves. */
 export interface Dressed {
@@ -77,6 +74,8 @@ export interface Dressed {
   fist: THREE.Object3D;
   /** After the pose: what hangs loose follows the legs, `w` how much he walks. */
   sway(t: number, w: number): void;
+  /** Lowers his weapon at a place in the world (power 0..1) and shocks it at full power. */
+  strike?(at: THREE.Vector3 | null, power: number): void;
 }
 
 /** Bones like Lantern's, with nothing on them yet. */
@@ -307,7 +306,11 @@ export function legWear(
   );
   low.into(leg.low, mats, 'shin');
 
-  // The foot: long and pointed, on a sole with a heel.
+  bootFoot(leg, mats, boot, spur);
+}
+
+/** The foot of a boot: long and pointed, on a sole with a heel. */
+export function bootFoot(leg: HungLimb, mats: Mats, boot: Wear, spur: boolean) {
   const foot = new Piece();
   const top = through([
     [-0.095, 0.03],
@@ -400,7 +403,7 @@ function spurs(foot: Piece) {
 }
 
 /** A creased leather sleeve, a deep cuff turned back over the glove. */
-function sleeves(arm: HungLimb, side: 1 | -1, mats: Mats) {
+export function sleeves(arm: HungLimb, side: 1 | -1, mats: Mats, leather = COAT) {
   const folds = (deepest: number) => (a: number, y: number) =>
     0.012 * crease(Math.sin(a) * 1.2 + side * 5, y * 16, Math.cos(a) * 1.2) * deepest +
     0.006 * noise(Math.sin(a) * 1.5, y * 9 + side * 4, Math.cos(a) * 1.5);
@@ -418,7 +421,7 @@ function sleeves(arm: HungLimb, side: 1 | -1, mats: Mats) {
         [0.01, 0.055],
       ],
       [28, 26],
-      COAT,
+      leather,
       folds(1),
     ),
   );
@@ -435,7 +438,7 @@ function sleeves(arm: HungLimb, side: 1 | -1, mats: Mats) {
         [0.03, 0.06],
       ],
       [28, 18],
-      COAT,
+      leather,
       folds(1),
     ),
   );
@@ -451,7 +454,7 @@ function sleeves(arm: HungLimb, side: 1 | -1, mats: Mats) {
         [0.06, -0.207],
       ],
       [28, 14],
-      { ...COAT, edges: [0, 0.32, 0.3] },
+      { ...leather, edges: [0, 0.32, 0.3] },
       (a, y) => 0.004 * noise(Math.sin(a) * 2, y * 20, Math.cos(a) * 2),
     ),
   );
@@ -471,60 +474,44 @@ function sleeves(arm: HungLimb, side: 1 | -1, mats: Mats) {
   low.into(arm.low, mats, 'forearm');
 }
 
-/** The coat over the chest, its cape, collar and scarf, and what he carries on his back. */
-function coatTop(chest: THREE.Group, mats: Mats) {
-  const p = new Piece();
-  const DEEP = 0.72;
-  const body = through([
-    [0.186, 0.02],
-    [0.182, 0.1],
-    [0.205, 0.22],
-    [0.245, 0.36],
-    [0.262, 0.46],
-    [0.2, 0.55],
-    [0.1, 0.6],
+/** The chest of the coat: its half width, by height. */
+const DEEP = 0.72;
+const body = through([
+  [0.186, 0.02],
+  [0.182, 0.1],
+  [0.205, 0.22],
+  [0.245, 0.36],
+  [0.262, 0.46],
+  [0.2, 0.55],
+  [0.1, 0.6],
+]);
+
+/** The shoulders of a plain jacket: a doubled piece of leather from the neck over each sleeve. */
+export function yoke(p: Piece, leather: Wear) {
+  const slope = through([
+    [0.1, 0.606],
+    [0.19, 0.594],
+    [0.288, 0.572],
+    [0.356, 0.515],
+    [0.378, 0.445],
   ]);
-  // The shirt, seen where the coat stands open.
-  p.add(
-    'weave',
-    sleeve(
-      [
-        [0.172, 0],
-        [0.17, 0.1],
-        [0.19, 0.22],
-        [0.225, 0.36],
-        [0.235, 0.46],
-        [0.17, 0.55],
-        [0.06, 0.6],
-      ],
-      [36, 18],
-      CLOTH,
-      (a, y) => 0.008 * crease(Math.sin(a) * 1.4, y * 9, Math.cos(a) * 1.4),
-      DEEP,
-    ),
-  );
-  const open = (v: number) => mix(0.16, 0.6, ease(v, 0.1, 0.95));
-  p.add(
-    'soft',
-    sheet(
-      (u, v) => {
-        const gap = open(v);
-        const a = gap + u * (Math.PI * 2 - gap * 2);
-        const { x: r, y } = body(v);
-        const [s, c] = [Math.sin(a), Math.cos(a)];
-        const lip = 0.012 * Math.max(0, 1 - Math.min(u, 1 - u) / 0.03);
-        const w =
-          r +
-          0.004 +
-          lip +
-          0.014 * crease(s * 1.5 + 3, y * 7, c * 1.5) +
-          0.012 * Math.sin(a * 9 + y * 6) * ease(y, 0.28, 0.02);
-        return V(s * w, y, c * w * DEEP);
-      },
-      [60, 20],
-      { ...COAT, edges: [0.03, 0, 0] },
-    ),
-  );
+  for (const side of [1, -1]) {
+    const at = (u: number, v: number) => {
+      const a = mix(0.98, Math.PI + 0.02, u);
+      const { x: r, y } = slope(v);
+      const [s, c] = [Math.sin(a), Math.cos(a)];
+      const w = r + 0.01 * crease(s * 2.2 + side, v * 4, c * 2.2);
+      // It comes to a point over the arm, and lies flat on the back.
+      return V(side * s * w, y - 0.03 * v * s ** 6, c * w * mix(0.8, 0.6, ease(v, 0.1, 0.8)));
+    };
+    p.add('soft', sheet(at, [34, 14], { ...leather, edges: [0.03, 0, 0.08] }));
+    const hem = Array.from({ length: 35 }, (_, i) => at(i / 34, 1));
+    p.add('soft', cord(hem, 0.0045, false, 5, 1), '#a87746');
+  }
+}
+
+/** The short cape over his shoulders, its straps, and the scarf. */
+function capeAndScarf(p: Piece) {
   // The short cape of a desert coat, over the shoulders.
   const cape = through([
     [0.1, 0.612],
@@ -593,37 +580,24 @@ function coatTop(chest: THREE.Group, mats: Mats) {
     );
   }
 
-  // The big turned-up collar: high behind the head, folding out into two long points.
-  const collar = (u: number, v: number, off = 0) => {
-    const s = u * 2 - 1;
-    const a = Math.PI + s * (Math.PI - 0.5);
-    const [sx, cz] = [Math.sin(a), Math.cos(a)];
-    const front = ease(Math.abs(s), 0.5, 1);
-    const tip = ease(Math.abs(s), 0.8, 0.97);
-    const from = V(sx * 0.15, 0.6 - 0.035 * front, cz * 0.135 + 0.012 * front);
-    const stand = V(sx * (0.02 + 0.05 * v), 0.175, cz * (0.02 + 0.05 * v)).multiplyScalar(v);
-    const long = mix(0.12, 0.215, tip);
-    const fall = V(
-      Math.sign(sx || 1) * long * v * 0.92,
-      0.085 * Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.8) - 0.115 * v * v,
-      0.13 * v * (1 - 0.3 * v),
+  // Left shoulder: a strap and a buckle over the cape, as in his picture.
+  for (const at of [0.95, 1.25]) {
+    const on = (t: number) => drape(at + (t - 0.5) * 0.08, mix(0.12, 0.99, t), 0.004);
+    p.add(
+      'soft',
+      strap(on, (t) => V(Math.sin(at), 1.2 - t, Math.cos(at)), 0.028, 0.007, 14, BELT),
     );
-    from.addScaledVector(stand, 1 - front).addScaledVector(fall, front);
-    from.y += 0.007 * noise(a * 3, v * 5, 4) * v + off;
-    from.x += 0.01 * noise(a * 2.5, v * 3, 8) * v;
-    return from;
-  };
-  p.add(
-    'soft',
-    sheet((u, v) => collar(u, v), [64, 14], { ...COAT, base: '#80502f', edges: [0.02, 0, 0.16] }),
-  );
-  const rim = [
-    ...[0.15, 0.5].map((v) => collar(0, v)),
-    ...Array.from({ length: 49 }, (_, i) => collar(i / 48, 1)),
-    ...[0.5, 0.15].map((v) => collar(1, v)),
-  ];
-  p.add('soft', cord(rim, 0.005, false, 5, 1), '#b98650');
+    const b = drape(at, 0.52, 0.016);
+    p.add(
+      'metal',
+      put(new THREE.TorusGeometry(0.022, 0.004, 4, 4), [b.x, b.y, b.z], [-0.35, at, Math.PI / 4]),
+      STEEL,
+    );
+  }
+}
 
+/** Glowing cells on a belt across the chest. */
+function bandolier(p: Piece) {
   // Across the chest: a bandolier of glowing cells, from the left shoulder to the right hip.
   const over = (t: number, off = 0) => {
     const x = mix(0.2, -0.155, t);
@@ -642,21 +616,93 @@ function coatTop(chest: THREE.Group, mats: Mats) {
     p.add('metal', shell(0.0115, 0.044), STEEL);
     p.add('glow', shell(0.0122, 0.012), LINE, 1.1);
   }
+}
 
-  // Left shoulder: a strap and a buckle over the cape, as in his picture.
-  for (const at of [0.95, 1.25]) {
-    const on = (t: number) => drape(at + (t - 0.5) * 0.08, mix(0.12, 0.99, t), 0.004);
-    p.add(
-      'soft',
-      strap(on, (t) => V(Math.sin(at), 1.2 - t, Math.cos(at)), 0.028, 0.007, 14, BELT),
+/** The big turned-up collar, standing on the coat at height `foot`. */
+export function collar(p: Piece, leather: Wear, foot: number) {
+  // High behind the head, folding out into two long points.
+  const at = (u: number, v: number, off = 0) => {
+    const s = u * 2 - 1;
+    const a = Math.PI + s * (Math.PI - 0.5);
+    const [sx, cz] = [Math.sin(a), Math.cos(a)];
+    const front = ease(Math.abs(s), 0.5, 1);
+    const tip = ease(Math.abs(s), 0.8, 0.97);
+    const from = V(sx * 0.15, foot - 0.035 * front, cz * 0.135 + 0.012 * front);
+    const stand = V(sx * (0.02 + 0.05 * v), 0.175, cz * (0.02 + 0.05 * v)).multiplyScalar(v);
+    const long = mix(0.12, 0.215, tip);
+    const fall = V(
+      Math.sign(sx || 1) * long * v * 0.92,
+      0.085 * Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.8) - 0.115 * v * v,
+      0.13 * v * (1 - 0.3 * v),
     );
-    const b = drape(at, 0.52, 0.016);
-    p.add(
-      'metal',
-      put(new THREE.TorusGeometry(0.022, 0.004, 4, 4), [b.x, b.y, b.z], [-0.35, at, Math.PI / 4]),
-      STEEL,
-    );
-  }
+    from.addScaledVector(stand, 1 - front).addScaledVector(fall, front);
+    from.y += 0.007 * noise(a * 3, v * 5, 4) * v + off;
+    from.x += 0.01 * noise(a * 2.5, v * 3, 8) * v;
+    return from;
+  };
+  p.add(
+    'soft',
+    sheet((u, v) => at(u, v), [64, 14], {
+      ...leather,
+      edges: [0.02, 0, 0.16],
+    }),
+  );
+  const rim = [
+    ...[0.15, 0.5].map((v) => at(0, v)),
+    ...Array.from({ length: 49 }, (_, i) => at(i / 48, 1)),
+    ...[0.5, 0.15].map((v) => at(1, v)),
+  ];
+  p.add('soft', cord(rim, 0.005, false, 5, 1), '#b98650');
+}
+
+/** The coat over the chest, its cape, collar and scarf, and what he carries on his back. */
+function coatTop(chest: THREE.Group, mats: Mats) {
+  const p = new Piece();
+  // The shirt, seen where the coat stands open.
+  p.add(
+    'weave',
+    sleeve(
+      [
+        [0.172, 0],
+        [0.17, 0.1],
+        [0.19, 0.22],
+        [0.225, 0.36],
+        [0.235, 0.46],
+        [0.17, 0.55],
+        [0.06, 0.6],
+      ],
+      [36, 18],
+      CLOTH,
+      (a, y) => 0.008 * crease(Math.sin(a) * 1.4, y * 9, Math.cos(a) * 1.4),
+      DEEP,
+    ),
+  );
+  const open = (v: number) => mix(0.16, 0.6, ease(v, 0.1, 0.95));
+  p.add(
+    'soft',
+    sheet(
+      (u, v) => {
+        const gap = open(v);
+        const a = gap + u * (Math.PI * 2 - gap * 2);
+        const { x: r, y } = body(v);
+        const [s, c] = [Math.sin(a), Math.cos(a)];
+        const lip = 0.012 * Math.max(0, 1 - Math.min(u, 1 - u) / 0.03);
+        const w =
+          r +
+          0.004 +
+          lip +
+          0.014 * crease(s * 1.5 + 3, y * 7, c * 1.5) +
+          0.012 * Math.sin(a * 9 + y * 6) * ease(y, 0.28, 0.02);
+        return V(s * w, y, c * w * DEEP);
+      },
+      [60, 20],
+      { ...COAT, edges: [0.03, 0, 0] },
+    ),
+  );
+  capeAndScarf(p);
+
+  collar(p, { ...COAT, base: '#80502f' }, 0.6);
+  bandolier(p);
   p.into(chest, mats, 'coat');
 }
 
@@ -891,239 +937,6 @@ function belts(hips: THREE.Group, mats: Mats) {
   p.into(hips, mats, 'belt');
 }
 
-/** His face: a dark visor with one glowing line, over a jaw of plates; a round piece at each ear. */
-function mask(p: Piece) {
-  // The head under it all, as half its width and depth at each height, chin to crown.
-  const line = through([
-    [0.045, -0.135],
-    [0.062, -0.12],
-    [0.073, -0.08],
-    [0.083, -0.02],
-    [0.09, 0.04],
-    [0.09, 0.09],
-    [0.07, 0.14],
-    [0.02, 0.16],
-  ]);
-  const wide = (y: number) => {
-    let [lo, hi] = [0, 1];
-    for (let i = 0; i < 14; i++) {
-      const m = (lo + hi) / 2;
-      if (line(m).y < y) lo = m;
-      else hi = m;
-    }
-    return line(lo).x;
-  };
-  /** On the face, `a` round from the nose, at height y: the front leans forward to a flat chin. */
-  const on = (a: number, y: number, off: number) => {
-    const r = wide(clamp(y, -0.13, 0.155));
-    const [s, c] = [Math.sin(a), Math.cos(a)];
-    const jut = c > 0 ? 1.28 - 0.1 * ease(y, -0.02, -0.12) : 1.22;
-    // Square it a little: flat cheeks, a ridge in front.
-    const k = 1 / (Math.abs(s) ** 2.6 + Math.abs(c) ** 2.6) ** (1 / 2.6);
-    const w = r * mix(1, k, 0.55);
-    return V(s * (w + off), y, c * (w * jut + off));
-  };
-  p.add(
-    'metal',
-    sheet(
-      (u, v) => {
-        const y = line(v).y;
-        return on(u * Math.PI * 2, y, -0.004);
-      },
-      [40, 24],
-      { base: DARK, worn: '#5b4738', deep: '#120d0a' },
-      true,
-    ),
-  );
-  const R = 0.1;
-  const face = (x: number, y: number, off: number) => on(x / R, y, off);
-  const both = (
-    outline: Point[],
-    bend: { off?: number; thick?: number; bevel?: number },
-    colour: string,
-    stuff: Stuff = 'metal',
-  ) => {
-    p.add(stuff, plate(outline, face, bend), colour);
-    p.add(
-      stuff,
-      plate(
-        outline.map(([x, y]) => [-x, y]),
-        face,
-        bend,
-      ),
-      colour,
-    );
-  };
-  // The visor: one smooth curved glass from ear to ear, down to a blunt point.
-  p.add(
-    'glass',
-    plate(
-      [
-        [-0.128, 0.078],
-        [0.128, 0.078],
-        [0.135, 0.05],
-        [0.11, 0.004],
-        [0.05, -0.022],
-        [0, -0.03],
-        [-0.05, -0.022],
-        [-0.11, 0.004],
-        [-0.135, 0.05],
-      ],
-      face,
-      { off: 0.012, thick: 0.004, bevel: 0.003, fine: 0.022 },
-    ),
-    '#3a1c0c',
-  );
-  // The line of light, thinner to its ends.
-  const beam = (off: number) =>
-    Array.from({ length: 25 }, (_, i) => {
-      const x = mix(-0.112, 0.112, i / 24);
-      return face(x, 0.034 - 0.006 * (x / 0.11) ** 2, off);
-    });
-  p.add('glow', cord(beam(0.0195), 0.0046, false, 6, 1), LINE, 2);
-  p.add('glow', cord(beam(0.0215), 0.0022, false, 6, 1), '#ffe0b0', 1.6);
-  // Brow and cheeks.
-  p.add(
-    'metal',
-    plate(
-      [
-        [-0.14, 0.108],
-        [0.14, 0.108],
-        [0.142, 0.08],
-        [0.05, 0.07],
-        [0, 0.064],
-        [-0.05, 0.07],
-        [-0.142, 0.08],
-      ],
-      face,
-      { off: 0.014, thick: 0.007 },
-    ),
-    BRONZE,
-  );
-  both(
-    [
-      [0.108, -0.002],
-      [0.142, 0.044],
-      [0.168, 0.03],
-      [0.158, -0.052],
-      [0.1, -0.07],
-      [0.078, -0.03],
-    ],
-    { off: 0.01, thick: 0.008 },
-    BRONZE,
-  );
-  both(
-    [
-      [0.018, -0.036],
-      [0.064, -0.024],
-      [0.084, -0.066],
-      [0.066, -0.092],
-      [0.03, -0.084],
-    ],
-    { off: 0.01, thick: 0.009 },
-    '#5d4636',
-  );
-  both(
-    [
-      [0.034, -0.094],
-      [0.07, -0.1],
-      [0.104, -0.078],
-      [0.12, -0.1],
-      [0.08, -0.128],
-      [0.034, -0.13],
-    ],
-    { off: 0.008, thick: 0.009 },
-    BRONZE,
-  );
-  // The snout: a narrow plate, three slots in it, and a chin guard.
-  p.add(
-    'metal',
-    plate(
-      [
-        [-0.016, -0.034],
-        [0.016, -0.034],
-        [0.026, -0.086],
-        [0.014, -0.098],
-        [-0.014, -0.098],
-        [-0.026, -0.086],
-      ],
-      face,
-      { off: 0.016, thick: 0.009 },
-    ),
-    BRONZE,
-  );
-  for (const y of [-0.05, -0.063, -0.076])
-    p.add(
-      'metal',
-      plate(
-        [
-          [-0.011, y + 0.003],
-          [0.011, y + 0.003],
-          [0.012, y - 0.003],
-          [-0.012, y - 0.003],
-        ],
-        face,
-        { off: 0.0255, thick: 0.002, bevel: 0.0005 },
-      ),
-      '#0c0907',
-    );
-  p.add(
-    'metal',
-    plate(
-      [
-        [-0.03, -0.1],
-        [0.03, -0.1],
-        [0.032, -0.13],
-        [0.018, -0.14],
-        [-0.018, -0.14],
-        [-0.032, -0.13],
-      ],
-      face,
-      { off: 0.014, thick: 0.01 },
-    ),
-    '#5d4636',
-  );
-  // Round ear pieces: a wide dish, rings, and a boss.
-  for (const s of [1, -1]) {
-    const ear = new THREE.LatheGeometry(
-      (
-        [
-          [0, 0.036],
-          [0.013, 0.036],
-          [0.016, 0.03],
-          [0.02, 0.028],
-          [0.024, 0.034],
-          [0.03, 0.034],
-          [0.032, 0.024],
-          [0.042, 0.022],
-          [0.046, 0.028],
-          [0.054, 0.026],
-          [0.056, 0.012],
-          [0.05, 0],
-          [0.04, -0.01],
-        ] as Point[]
-      ).map(([r, y]) => new THREE.Vector2(r, y)),
-      30,
-    );
-    p.add('metal', put(ear, [s * 0.098, 0.03, -0.018], [0, 0, (-s * Math.PI) / 2]), BRONZE);
-    p.add(
-      'glow',
-      put(
-        new THREE.TorusGeometry(0.0225, 0.0018, 5, 30),
-        [s * 0.128, 0.03, -0.018],
-        [0, Math.PI / 2, 0],
-      ),
-      LINE,
-      1,
-    );
-    p.add(
-      'metal',
-      put(new THREE.CapsuleGeometry(0.011, 0.045, 4, 10), [s * 0.1, -0.045, 0.01], [0.55, 0, 0]),
-      DARK,
-    );
-  }
-}
-
 /** The hat: a wide brim that curls up at its sides, a pinched crown, a band with a buckle. */
 function hat(): Piece {
   const g = new Piece();
@@ -1261,9 +1074,7 @@ export function cowboy(env: THREE.Texture | null): Dressed {
     fist = gloves(b.arms[i], side, mats, '#3f2717', '#6a4e38');
   });
   b.head.position.set(0, 0.79, 0.022);
-  const face = new Piece();
-  mask(face);
-  face.into(b.head, mats, 'mask');
+  hunterMask().into(b.head, mats, 'mask');
   // Pulled low, a little to one side.
   const lid = new THREE.Group();
   lid.position.set(0, 0.103, -0.006);
