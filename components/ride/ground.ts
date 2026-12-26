@@ -110,6 +110,23 @@ export class Ground {
     return MARS_GROUND + Math.max(y + duneLift(x, z, level), this.rocks.height(x, z));
   };
 
+  /** The height of the sand as it is drawn, on its own triangles; null where there is rock. */
+  sand = (x: number, z: number): number | null => {
+    const cell = TILE / CELLS;
+    const [i, j] = [Math.floor(x / cell), Math.floor(z / cell)];
+    const [u, v] = [x / cell - i, z / cell - j];
+    const at = (a: number, b: number) => {
+      const [px, pz] = [(i + a) * cell, (j + b) * cell];
+      const { y, level } = this.read(px, pz);
+      return y + duneLift(px, pz, level);
+    };
+    const y =
+      u + v < 1
+        ? at(0, 0) * (1 - u - v) + at(1, 0) * u + at(0, 1) * v
+        : at(1, 1) * (u + v - 1) + at(0, 1) * (1 - u) + at(1, 0) * (1 - v);
+    return this.rocks.height(x, z) > y + 0.1 ? null : MARS_GROUND + y;
+  };
+
   get laid(): number {
     return this.tiles.size;
   }

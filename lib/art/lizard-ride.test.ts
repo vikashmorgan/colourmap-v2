@@ -17,6 +17,7 @@ import {
   GLIDE,
   gameWave,
   gather,
+  JUMP,
   kickflip,
   type Land,
   LIFE,
@@ -32,6 +33,7 @@ import {
   type RideEvent,
   type RidePad,
   RUN,
+  SEAT,
   SPIT,
   STILL,
   sandAt,
@@ -181,7 +183,7 @@ describe('getting off and on', () => {
     expect(actionOf(r)).toBeNull();
     expect(act(r, FLAT)).toBe(false);
     r.lizard.speed = 0;
-    expect(actionOf(r)).toBe('off');
+    expect(actionOf(r)).toEqual({ do: 'off', to: 'lizard' });
     expect(act(r, FLAT)).toBe(true);
     expect(r.riding).toBe(false);
     // Facing +z, its left is +x.
@@ -193,7 +195,7 @@ describe('getting off and on', () => {
   it('walks, is followed, and climbs on again beside it', () => {
     const r = quiet();
     act(r, FLAT);
-    expect(actionOf(r)).toBe('on');
+    expect(actionOf(r)).toEqual({ do: 'on', to: 'lizard' });
     run(r, 2, go({ y: 1 }));
     expect(r.you.speed).toBeCloseTo(WALK);
     expect(actionOf(r)).toBeNull();
@@ -244,9 +246,9 @@ describe('one hand for the gun', () => {
 
   it('fires from over the lizard, lower on foot, and a shot ends in the dune it meets', () => {
     const r = quiet();
-    const high = muzzleOf(r, FLAT)[1];
+    const high = muzzleOf(r)[1];
     act(r, FLAT);
-    expect(muzzleOf(r, FLAT)[1]).toBeLessThan(high);
+    expect(muzzleOf(r)[1]).toBeLessThan(high);
     const dune: Land = { ...FLAT, floor: (_x, z) => (z > 30 ? 50 : 0) };
     expect(sandAt(dune, [0, 2, 0], [0, 0, 1])).toBeCloseTo(30, 0);
     expect(sandAt(FLAT, [0, 2, 0], [0, 0, 1])).toBe(RANGE);
@@ -509,6 +511,94 @@ describe('up on its back legs, with claws and fire', () => {
     }
     expect(r.lizard.pos[1]).toBeGreaterThan(150);
     expect(least).toBeGreaterThan(3);
+  });
+});
+
+describe('jumping onto a wild snail', () => {
+  /** Riding, with one snail `x` metres to the left. */
+  const beside = (x = 7) => {
+    const r = quiet();
+    r.wild.length = 1;
+    const [w] = r.wild;
+    w.snail.pos = [x, -SEAT.back];
+    return { r, w };
+  };
+
+  it('is offered only when one is near enough, at any speed', () => {
+    const { r, w } = beside();
+    r.lizard.speed = RUN;
+    expect(actionOf(r)).toEqual({ do: 'jump', to: 'snail' });
+    w.snail.pos = [JUMP.reach + 1, 0];
+    expect(actionOf(r)).toBeNull();
+    expect(act(r, FLAT)).toBe(false);
+  });
+
+  it('flies you over in an arc and sits you down, and the snail bolts with you', () => {
+    const { r, w } = beside();
+    expect(act(r, FLAT)).toBe(true);
+    expect(r.riding).toBe(false);
+    run(r, JUMP.time / 2);
+    expect(r.you.y).toBeGreaterThan(4);
+    expect(actionOf(r)).toBeNull();
+    const e = types(run(r, JUMP.time));
+    expect(e).toContain('caught');
+    expect(r.on).toBe(w.id);
+    expect(w.tame).toBe(true);
+    expect(w.snail.boosting).toBe(true);
+    // A second tap does not send you straight back.
+    expect(act(r, FLAT)).toBe(false);
+  });
+
+  it('goes where you steer it, superboosts, and the lizard comes after you', () => {
+    const { r, w } = beside();
+    act(r, FLAT);
+    run(r, 8);
+    const { yaw } = w.snail;
+    run(r, 1, go({ x: 1, y: 1 }));
+    expect(w.snail.yaw).toBeLessThan(yaw - 0.3);
+    expect(youAt(r).pos[0]).toBeCloseTo(w.snail.pos[0], 0);
+    expect(boost(r)).toBe(true);
+    expect(w.snail.boosting).toBe(true);
+    run(r, 18, go({ y: 1 }));
+    const [x, z] = r.lizard.pos;
+    expect(Math.hypot(x - r.you.pos[0], z - r.you.pos[1])).toBeLessThan(80);
+  });
+
+  it('jumps back onto the lizard, or lets you down when it is slow', () => {
+    const { r, w } = beside();
+    act(r, FLAT);
+    run(r, 8);
+    r.lizard.pos = [w.snail.pos[0] + 6, w.snail.pos[1]];
+    expect(actionOf(r)).toEqual({ do: 'jump', to: 'lizard' });
+    act(r, FLAT);
+    run(r, JUMP.time + 0.1);
+    expect(r.riding).toBe(true);
+    expect(r.on).toBeNull();
+
+    const b = beside();
+    act(b.r, FLAT);
+    run(b.r, 10);
+    b.r.lizard.pos = [500, 500];
+    expect(actionOf(b.r)).toEqual({ do: 'off', to: 'snail' });
+    act(b.r, FLAT);
+    expect(b.r.on).toBeNull();
+    expect(b.r.you.y).toBe(0);
+  });
+
+  it('is not out of the crabs’ reach there, but rolls the small ones flat', () => {
+    const { r, w } = beside();
+    act(r, FLAT);
+    run(r, 8);
+    w.snail.speed = 0;
+    put(r, [w.snail.pos[0] + 1, w.snail.pos[1] + 3], 'scuttler');
+    expect(types(run(r, 2))).toContain('nip');
+    r.crabs.length = 0;
+    boost(r);
+    run(r, 1.2);
+    const { pos, yaw } = w.snail;
+    const c = put(r, [pos[0] + Math.sin(yaw) * 20, pos[1] + Math.cos(yaw) * 20], 'scuttler');
+    run(r, 0.6);
+    expect(c.state).toBe('pop');
   });
 });
 

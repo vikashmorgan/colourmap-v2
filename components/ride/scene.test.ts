@@ -62,7 +62,12 @@ describe('the lizard ride, drawn', () => {
 
   it('sits you on the lizard and follows it from behind', () => {
     run(0.3);
-    expect(statuses.at(-1)).toMatchObject({ riding: true, action: 'off', gun: 'ray', crabs: 0 });
+    expect(statuses.at(-1)).toMatchObject({
+      riding: true,
+      action: { do: 'off', to: 'lizard' },
+      gun: 'ray',
+      crabs: 0,
+    });
     run(2, { y: 1 });
     const { pos, y, yaw } = s.ride.lizard;
     expect(s.lizard.group.position.toArray()).toEqual([pos[0], y, pos[1]]);
@@ -165,6 +170,44 @@ describe('the lizard ride, drawn', () => {
     expect(statuses.at(-1)).toMatchObject({ glide: false, ready: true });
     expect(wings?.visible).toBe(false);
     expect(s.camera.fov).toBeCloseTo(fov, 0);
+  });
+
+  it('jumps across to a wild snail, sits you on its shell, and back on the lizard', () => {
+    s.again();
+    s.ride.wait = 60;
+    const [w] = s.ride.wild;
+    w.snail.pos = [s.ride.lizard.pos[0] + 6, s.ride.lizard.pos[1]];
+    expect(s.act()).toBe(true);
+    run(0.4);
+    expect(statuses.at(-1)).toMatchObject({ riding: false, snail: false, action: null });
+    run(1);
+    expect(statuses.at(-1)).toMatchObject({ riding: false, snail: true });
+    // The camera is behind the snail now.
+    const { pos, yaw } = w.snail;
+    const back =
+      (s.camera.position.x - pos[0]) * Math.sin(yaw) +
+      (s.camera.position.z - pos[1]) * Math.cos(yaw);
+    expect(back).toBeLessThan(-4);
+    s.again();
+    expect(statuses.at(-1)).toMatchObject({ riding: true, snail: false });
+  });
+
+  it('leaves tracks in the sand as it runs, and yours on foot', () => {
+    s.again();
+    s.ride.wait = 60;
+    run(1);
+    const still = s.tracks.left;
+    run(2, { y: 1 });
+    const ran = s.tracks.left;
+    expect(ran).toBeGreaterThan(still + 20);
+    run(2);
+    expect(s.act()).toBe(true);
+    run(1);
+    const stood = s.tracks.left;
+    run(2, { y: 1 });
+    expect(s.tracks.left).toBeGreaterThan(stood + 3);
+    s.again();
+    run(0.2);
   });
 
   it('changes gun, and lets you off, off to walk, and on again', () => {
