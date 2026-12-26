@@ -79,6 +79,7 @@ ships over Mars.
 - **The clock lagoon**: a watch gone liquid, about 105 m wide, its golden case melted over the sand. The
   hours lie in it and go soft with its slow waves. **Its hands show the real time** where you are. It
   mirrors the sky, the moon and the flames round it. You can wade through it: rings run out from your feet.
+  Scorpions hide in the sand round it, never in the liquid.
 - **The wax towers**: 17 candles in families, 10 to 104 m high, in ivory, honey, rose and wine. They have
   bent in their own heat, wax has run down them in long drips, and drops still go down. A flame burns on
   each, shines through the wax under it and leans in the wind. Solid: you go round them.

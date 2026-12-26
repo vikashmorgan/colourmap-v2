@@ -125,7 +125,12 @@ export function rideWorld(): RideWorld {
   return {
     group,
     ground,
-    land: { floor, hold: (p, r, y) => holdIn(solid, p, r, y) },
+    land: {
+      floor,
+      hold: (p, r, y) => holdIn(solid, p, r, y),
+      // Nothing digs in the lagoon or its golden rim.
+      sand: (x, z) => wadeAt(x, z) < -0.15 && ground.sand(x, z) !== null,
+    },
     update(t, camera, now = Date.now(), feet) {
       stepAir(t);
       tick(devils, t);
