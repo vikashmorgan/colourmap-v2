@@ -86,12 +86,20 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   eight, "This one great"). It replaces the glowing ball: a round chrome helmet with a black glass
   face inside a thin line of warm light, small dark discs at the ears and a chrome neck ring. From
   behind it is plain chrome with one thin line of light at the nape. No halo round the head. The
-  body, the two tanks and the warm light on them stay as they were.
+  two tanks and the warm light on them stay as they were.
+- **Your body** (asked 2026-12-26: "the design of our robot guy's body is not the same as in the arena …
+  it feels very simple still … wider lower legs and bigger forearms"). One body everywhere: the
+  hangar, the light blade fights and the lizard, all from `components/mothership/lantern-suit.ts`.
+  Dark padded suit under chrome: one breastplate with the lamp in it, a ribbed belly, capped shoulders,
+  big forearms that narrow at the wrist, wide lower legs over round boots, and one thin line of
+  warm light at each wrist and shin. He has knees, elbows and closing hands: his knees fold as he
+  walks and one foot is always on the floor. No boxes anywhere on him. The rim helmet and the two
+  bottles are as they were.
 
 - **Shades, an extra** (asked 2026-12-25, with a photo: "Add this guy as main character too", then,
   the same day, "don't make that new character be the main character"). A drawn-up character in the game's own look, not a copy of the photo: round dark
   glasses, swept light-brown hair that is longer at the nape, and a black shirt open at the collar.
-  He is as tall as your Lantern, plays exactly the same, holds the same guns and carries the same
+  He is as tall as your Lantern, plays exactly the same, holds the same guns in his own hand and carries the same
   two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
   `components/mothership/shades-shirt.ts`.
 - **Swapping**: you are always Lantern when you come to the game. One small button, "Play as Shades",

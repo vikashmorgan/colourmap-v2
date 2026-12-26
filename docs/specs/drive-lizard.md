@@ -25,6 +25,8 @@ You are Lantern, the main character of the Space game (or Shades, when you swapp
 same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind. Now and then three long-legged elephants cross far off, mostly as
 shadows (`drive-space.md`, "Round 43").
 
+- **You** are the same Lantern as in the light blade fights: his own knees out over the lizard's flanks,
+  his left fist on the grip.
 - **The lizard** is worn sand and copper: overlapping shells with a seam of warm light between them,
   a row of fins, smooth round knees, five thick toes to a foot with short blunt claws in pale copper (never
   black). Its head is an open metal frame with a jaw on
