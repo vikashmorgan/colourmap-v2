@@ -292,7 +292,10 @@ export type RallyNews =
   | 'land'
   | 'splash'
   /** Skimming the magma, which fills the flame. */
-  | 'hot';
+  | 'hot'
+  /** Fire: a pair of mouths going off beside the track, and an arch bursting into a wall of it. */
+  | 'blast'
+  | 'wall';
 
 /** Where the fight is: out in space, low over the Mars desert (asked 2026-12-20: "a portal to
  * Mars and another space fight above Mars landscape … with those satellite fields on Mars"), or over
