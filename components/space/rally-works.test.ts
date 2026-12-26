@@ -18,7 +18,9 @@ describe('the works, drawn', () => {
     expect(find(v.group, 'flow')).toHaveLength(LINES.length);
     expect(v.stacks).toHaveLength(FACTORIES.length * STACKS.length);
     for (const s of v.stacks)
-      expect(Math.min(...FACTORIES.map((f) => Math.hypot(f.x - s.x, f.z - s.z)))).toBeLessThan(30);
+      expect(
+        Math.min(...FACTORIES.map((f) => Math.hypot(f.x - s.at.x, f.z - s.at.z))),
+      ).toBeLessThan(30);
   });
 
   it('nods every pump', () => {

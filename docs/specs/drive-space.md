@@ -1886,6 +1886,26 @@ fight."
 - Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
   `components/space/mars-cacti.ts` (how they look).
 
+## Round 49: smoke for the factories (built 2026-12-26)
+
+Asked 2026-12-26: "good smoke for the factories in the video game. In the space game", "with like different,
+different pipes, different smaller pipes, and so on".
+
+- **Four breaths.** Each cooling tower rolls out a broad cloud of steam. Each big chimney pours a thick
+  column of dark smoke. Small pipes give thin steady trails, or let steam go in puffs, on a beat.
+- **Smaller pipes round the big ones.** Fourteen small stacks stand in two rows, behind the three great
+  chimneys and before the long vault, no two alike side by side: plain, banded, or with a slim twin strapped on.
+  One main feeds each row along its foot. Seven thin pipes with bent necks stand on the tanks and the pump
+  house, and the vents on the vaults' backs let off steam.
+- **Lit like the rest of Mars.** The low sun turns the side it falls on orange, the other stays in brown
+  shade, and the furnace glows red under the first of the smoke, on the city's own slow beat. It climbs, then leans
+  with the wind, further in a storm.
+- **Everywhere on Mars that smokes:** the deep mine's chimneys and the race's three factories breathe the same way.
+- **Light to draw.** All a place's smoke is one drawing, and the puffs are looked up in one small picture. A puff
+  you fly into thins out before it fills the screen. The small stacks on the sand are solid; smoke never is.
+- Code: `STACK_ROWS` and `ROOF_PIPES` in `lib/art/pulse-works.ts` (where, how each breathes),
+  `components/space/smoke.ts` (the smoke), `components/space/pulse-works.ts` (the pipes).
+
 ## Round 50: fire in the rally, and nothing flat over the track (built 2026-12-26)
 
 Asked 2026-12-26, by voice: "fire is always cool and always useful … in the space Mars rally", "Especially

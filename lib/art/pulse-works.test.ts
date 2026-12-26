@@ -11,6 +11,7 @@ import {
   REACTOR,
   RIFTS,
   riftFeet,
+  STACK_ROWS,
   TANKS,
   trestles,
   worksSolid,
@@ -102,7 +103,20 @@ describe('the pulse factory plan', () => {
     for (let x = MARS_ARCH.x - 100; x <= MARS_ARCH.x + 100; x += 10)
       expect(own.some((s) => insideSolid(s, [x, 60, 0], 10))).toBe(false);
     expect(own.some((s) => insideSolid(s, [REACTOR.x, REACTOR.y, REACTOR.z]))).toBe(true);
-    for (const t of [...TANKS, ...CHIMNEYS])
+    for (const t of [...TANKS, ...CHIMNEYS, ...STACK_ROWS.flat()])
       expect(own.some((s) => insideSolid(s, [t.x, t.h / 2, t.z]))).toBe(true);
+  });
+
+  it('stands the small stacks clear of every building, pipe and each other', () => {
+    const small = STACK_ROWS.flat();
+    for (const v of small)
+      for (let y = 2; y < v.h; y += 6) {
+        const hit = solids.filter(
+          (s) =>
+            !(s.kind === 'column' && s.x === v.x && s.z === v.z) &&
+            insideSolid(s, [v.x, MARS_GROUND + y, v.z], v.r),
+        );
+        expect(hit.map((s) => s.tag)).toEqual([]);
+      }
   });
 });

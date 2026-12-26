@@ -1,6 +1,6 @@
 /**
  * What moves over Mars (docs/specs/drive-space.md, "Mars: the air, the land and the lights"): lamps
- * that burn and blink, steam and smoke, craft going about their business between the towers and the
+ * that burn and blink, craft going about their business between the towers and the
  * domes, searchlights sweeping the dust, and dust devils out on the plain. Each kind is one drawing,
  * moved on the graphics chip, so a whole city's worth costs a phone a handful of draws.
  */
@@ -93,69 +93,6 @@ export function lampField(lamps: Lamp[]): THREE.Mesh {
   );
   m.frustumCulled = false;
   m.userData.lamps = lamps.length;
-  return m;
-}
-
-export interface Stack {
-  at: THREE.Vector3;
-  /** Steam from a cooling tower: pale, broad and high. Otherwise dark smoke from a chimney. */
-  steam: boolean;
-}
-
-/** Steam and smoke rolling up from every stack and leaning on the wind. */
-export function plumes(stacks: Stack[]): THREE.Mesh {
-  const at: number[] = [];
-  const look: number[] = [];
-  stacks.forEach((s, i) => {
-    const n = s.steam ? 13 : 8;
-    for (let j = 0; j < n; j++) {
-      at.push(s.at.x, s.at.y, s.at.z);
-      look.push(j / n + i * 0.137, s.steam ? 1 : 0);
-    }
-  });
-  const g = cards(at.length / 3);
-  g.setAttribute('aAt', attr(at, 3));
-  g.setAttribute('aLook', attr(look, 2));
-  const m = new THREE.Mesh(
-    g,
-    new THREE.ShaderMaterial({
-      uniforms: { ...AIR },
-      vertexShader: `attribute vec3 aAt; attribute vec2 aLook; uniform float uAirT; uniform float uStorm;
-        varying vec2 vU; varying float vA; varying float vSteam; varying float vSeed; varying vec3 vW;
-        void main(){
-          vU = uv - 0.5; vSteam = aLook.y; vSeed = aLook.x * 31.0;
-          float u = fract(uAirT * mix(0.045, 0.032, vSteam) + aLook.x);
-          float rise = mix(230.0, 420.0, vSteam);
-          float lean = u * u * (1.0 + uStorm);
-          vec3 p = aAt + vec3(-lean * rise * 0.95, (1.0 - pow(1.0 - u, 1.6)) * rise, lean * rise * 0.22);
-          p.xz += sin(vec2(1.7, 2.3) * vSeed + u * 5.0) * rise * 0.04 * u;
-          vA = smoothstep(0.0, 0.08, u) * pow(1.0 - u, 1.3);
-          float s = mix(mix(26.0, 150.0, u), mix(105.0, 300.0, u), vSteam);
-          vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz;
-          vec4 v = viewMatrix * w;
-          float a = vSeed + u * 0.9; 
-          v.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * s;
-          gl_Position = projectionMatrix * v;
-        }`,
-      fragmentShader: `varying vec2 vU; varying float vA; varying float vSteam; varying float vSeed; varying vec3 vW; ${AIR_GLSL}
-        void main(){
-          float r = length(vU) * 2.0;
-          float n = airNoise(vU * 5.0 + vSeed) * 0.65 + airNoise(vU * 12.0 - vSeed) * 0.35;
-          float a = smoothstep(1.0, 0.25, r + (n - 0.5) * 0.9) * vA * mix(0.55, 0.42, vSteam);
-          if (a < 0.004) discard;
-          vec3 c = mix(vec3(0.13, 0.085, 0.07), vec3(0.72, 0.55, 0.43), vSteam) * (0.72 + 0.55 * n);
-          // Lit through from the sun's side.
-          c += vec3(0.30, 0.18, 0.09) * pow(max(dot(normalize(vW - cameraPosition), uSun), 0.0), 5.0) * (1.0 - 0.5 * a);
-          gl_FragColor = vec4(marsAir(c, vW), a);
-        }`,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-    }),
-  );
-  m.frustumCulled = false;
-  m.userData.plumes = stacks.length;
   return m;
 }
 

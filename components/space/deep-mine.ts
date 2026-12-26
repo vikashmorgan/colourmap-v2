@@ -66,8 +66,8 @@ import {
 import { antennaMast, bandDome, domeCluster, porthole, portholeDome, rockPod } from './flat-domes';
 import { AIR, inAir } from './mars-air';
 import { fires, type MarsFire } from './mars-fire';
-import { plumes } from './mars-life';
 import { later } from './slices';
+import { plumes } from './smoke';
 import {
   BOWL,
   burner,
@@ -1294,11 +1294,15 @@ export function deepMine(): DeepMineView {
           [5.35, 795],
         ] as const
       )
-        .map(([a, r]) => ({ at: V(Math.cos(a) * r, 40, Math.sin(a) * r), steam: false }))
+        .map(([a, r]) => ({
+          at: V(Math.cos(a) * r, 40, Math.sin(a) * r),
+          r: 5,
+          breath: 'smoke' as const,
+        }))
         .concat(
-          CHIMNEYS.map(([a, d, , h]) => {
+          CHIMNEYS.map(([a, d, r, h]) => {
             const p = byRim(a, d);
-            return { at: V(p[0], p[1] + h + 24, p[2]), steam: false };
+            return { at: V(p[0], p[1] + h + 24, p[2]), r: r * 0.5, breath: 'smoke' as const };
           }),
         ),
     ),

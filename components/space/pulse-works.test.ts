@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MARS_COOLERS } from '@/lib/art/mars-city';
-import { CHIMNEYS, PIPELINES, PUMPS, RIFTS } from '@/lib/art/pulse-works';
+import { CHIMNEYS, PIPELINES, PUMPS, RIFTS, STACK_ROWS } from '@/lib/art/pulse-works';
 import type { Spill } from './copper';
 import { pulseWorks, rifts } from './pulse-works';
 
@@ -17,8 +17,22 @@ describe('the pulse factory', () => {
   const view = pulseWorks();
 
   it('smokes from every chimney and steams from every cooling tower', () => {
-    expect(view.stacks.filter((s) => s.steam)).toHaveLength(MARS_COOLERS.length);
-    expect(view.stacks.filter((s) => !s.steam)).toHaveLength(CHIMNEYS.length);
+    const from = (c: { x: number; z: number; h: number }, breath: string) =>
+      view.stacks.some(
+        (s) => s.breath === breath && s.at.x === c.x && s.at.y === c.h && s.at.z === c.z,
+      );
+    for (const c of MARS_COOLERS) expect(from(c, 'steam')).toBe(true);
+    for (const c of CHIMNEYS) expect(from(c, 'smoke')).toBe(true);
+  });
+
+  it('breathes from many smaller pipes too, some in thin trails and some in beats', () => {
+    const small = view.stacks.filter((s) => s.r < Math.min(...CHIMNEYS.map((c) => c.r)) * 0.5);
+    for (const breath of ['trail', 'puff'])
+      expect(small.filter((s) => s.breath === breath).length).toBeGreaterThan(5);
+    for (const v of STACK_ROWS.flat())
+      expect(view.stacks.some((s) => s.at.x === v.x && s.at.z === v.z && s.at.y === v.h)).toBe(
+        true,
+      );
   });
 
   it('pumps: three pistons ride up and down, never together', () => {

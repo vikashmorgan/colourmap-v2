@@ -26,11 +26,10 @@ import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
 import { type WayView, wayView } from './rally-way';
 import { type WorksView, worksView } from './rally-works';
 import { later } from './slices';
+import { plumes } from './smoke';
 
 /** How many puffs hang in the air at most: fewer on a phone. */
 export const DUST = { desk: 620, phone: 280 };
-/** Puffs of factory smoke in the air at most. */
-export const SMOKE = 56;
 
 interface Burn {
   group: THREE.Group;
@@ -101,9 +100,6 @@ export class RallyView {
     f.group.position.y = MARS_GROUND;
     return f;
   });
-  /** The factories' smoke, always in the air. */
-  private smoke = new Dust(SMOKE, 'smoke');
-  private smokeOwed = 0;
   private dust: Dust;
   private racing = false;
   private parked = newRally();
@@ -121,7 +117,7 @@ export class RallyView {
       mouthsCopper,
     ])
       later(() => this.group.add(make()));
-    this.group.add(this.way.group, this.fire.group, this.works.group, this.smoke.points);
+    this.group.add(this.way.group, this.fire.group, this.works.group, plumes(this.works.stacks));
     this.group.add(...this.crystals.map((c) => c.group));
     this.dust = new Dust(phone ? DUST.phone : DUST.desk);
     this.group.add(this.dust.points);
@@ -182,7 +178,6 @@ export class RallyView {
     this.way.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     this.heard = this.fire.update(rally, t, dt);
     if (camera) for (const c of this.crystals) c.update(t, camera);
-    this.breathe(dt, tall);
     if (!rally) {
       if (this.racing) this.park();
       return;
@@ -207,17 +202,6 @@ export class RallyView {
       this.kick(p, c, dt);
     }
     this.dust.update(dt, tall);
-  }
-
-  /** The stacks smoke: one slow puff after another from each. */
-  private breathe(dt: number, tall: number) {
-    this.smokeOwed += dt * 0.9 * this.works.stacks.length;
-    while (this.smokeOwed >= 1) {
-      this.smokeOwed--;
-      const from = this.works.stacks[Math.floor(Math.random() * this.works.stacks.length)];
-      this.smoke.puff(from, new THREE.Vector3(-4, 9 + Math.random() * 3, 1.5), 15, 9);
-    }
-    this.smoke.update(dt, tall);
   }
 
   /** What a racer throws up this step: dust off its back, more in a slide or a landing; water. */

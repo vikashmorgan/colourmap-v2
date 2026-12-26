@@ -37,6 +37,61 @@ export const CHIMNEYS: Tank[] = [
   { x: 1044, z: 236, r: 9, h: 225 },
 ];
 
+/** How a pipe breathes: a cooling tower's steam, a chimney's heavy smoke, a thin steady trail, or
+ * steam let go on a beat. */
+export type Breath = 'steam' | 'smoke' | 'trail' | 'puff';
+
+/** A smaller pipe with a breath of its own: where it stands, from what height, its radius, how tall. */
+export interface Vent {
+  x: number;
+  z: number;
+  y: number;
+  r: number;
+  h: number;
+  breath: Breath;
+}
+const vent = (x: number, z: number, r: number, h: number, breath: Breath, y = 0): Vent => ({
+  x,
+  z,
+  y,
+  r,
+  h,
+  breath,
+});
+
+/** The two rows of small stacks on the sand, each fed by one main along its foot: behind the big
+ * chimneys, and before the long vault. */
+export const STACK_ROWS: Vent[][] = [
+  [
+    vent(1080, 92, 4.4, 172, 'trail'),
+    vent(1082, 104, 3.2, 128, 'puff'),
+    vent(1080, 116, 5.2, 204, 'smoke'),
+    vent(1082, 166, 3.4, 142, 'puff'),
+    vent(1080, 178, 4.6, 188, 'trail'),
+    vent(1082, 208, 5.4, 216, 'smoke'),
+    vent(1080, 222, 3.2, 118, 'trail'),
+    vent(1082, 234, 4, 158, 'puff'),
+  ],
+  [
+    vent(1112, -396, 5.4, 176, 'smoke'),
+    vent(1126, -398, 3.4, 122, 'puff'),
+    vent(1138, -396, 4.4, 148, 'trail'),
+    vent(1336, -396, 4.4, 138, 'trail'),
+    vent(1348, -398, 3.2, 112, 'puff'),
+    vent(1362, -396, 5.6, 186, 'smoke'),
+  ],
+];
+
+/** Thin pipes on the tanks' lids and the pump house's roof, their necks bent over downwind. */
+export const ROOF_PIPES: Vent[] = [
+  ...TANKS.map((t, i) =>
+    vent(t.x + t.r * 0.55, t.z - t.r * 0.3, 1.5, 24 + i * 4, i % 2 ? 'puff' : 'trail', t.h - 10),
+  ),
+  vent(708, -462, 1.6, 34, 'trail', 14),
+  vent(714, -462, 1.3, 25, 'puff', 14),
+  vent(812, -338, 1.6, 30, 'puff', 14),
+];
+
 /** The drum the viaduct to the towers starts from: its deck runs in at 150 m, a dome on top. */
 export const VIADUCT_HEAD: Tank = { x: 1006, z: 300, r: 27, h: 160 };
 
@@ -278,7 +333,7 @@ export function worksSolid(
   for (const [list, tag] of [
     [TANKS, 'tank'],
     [[VIADUCT_HEAD], 'viaduct-head'],
-    [CHIMNEYS, 'chimney'],
+    [[...CHIMNEYS, ...STACK_ROWS.flat()], 'chimney'],
   ] as const)
     for (const t of list)
       out.push({ kind: 'column', x: t.x, z: t.z, r: t.r, y0: ground, y1: ground + t.h, tag });

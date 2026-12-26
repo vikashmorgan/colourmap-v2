@@ -26,6 +26,7 @@ import {
 import { copperSkin, Forge, halos } from './copper';
 import { bandDome, cup } from './flat-domes';
 import { AIR, AIR_GLSL } from './mars-air';
+import type { Stack } from './smoke';
 
 const V = (p: PipePoint) => new THREE.Vector3(...p);
 type Three = [number, number, number];
@@ -293,8 +294,8 @@ function flow(line: Leg[], time: { value: number }): THREE.Mesh {
 
 export interface WorksView {
   group: THREE.Group;
-  /** The stacks' mouths in the world, for their smoke. */
-  stacks: THREE.Vector3[];
+  /** The factories' stacks in the world, for their smoke. */
+  stacks: Stack[];
   update(t: number): void;
 }
 
@@ -323,7 +324,7 @@ export function worksView(): WorksView {
     }
     group.add(flow(line, time));
   }
-  const stacks: THREE.Vector3[] = [];
+  const stacks: Stack[] = [];
   for (const w of FACTORIES) {
     const y = rallyFloor(w.x, w.z);
     settle((f) => {
@@ -332,11 +333,13 @@ export function worksView(): WorksView {
       feed(f, [w.x + c * 7, y + 3, w.z - s * 7], w.feed);
     });
     for (const [a, b, d] of STACKS)
-      stacks.push(
-        new THREE.Vector3(a, MARS_GROUND + y + b, d)
+      stacks.push({
+        at: new THREE.Vector3(a, MARS_GROUND + y + b, d)
           .applyAxisAngle(new THREE.Vector3(0, 1, 0), w.turn)
           .add(new THREE.Vector3(w.x, 0, w.z)),
-      );
+        r: 2.2,
+        breath: d < 0 ? 'smoke' : 'puff',
+      });
   }
 
   settle((f) => {
