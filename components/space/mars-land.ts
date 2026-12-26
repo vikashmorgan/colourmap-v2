@@ -259,6 +259,43 @@ export function mesas(): THREE.Mesh {
 /** A boulder's own size as drawn (m), so its stone has a grain that suits it. */
 const BOULDER = 12;
 
+/** Reads the desert's own mesh: its height and how level it lies, at any place. */
+export function readDesert(mesh: THREE.Mesh) {
+  const p = mesh.geometry.attributes.position;
+  const c = mesh.geometry.attributes.color;
+  const n = Math.round(Math.sqrt(p.count));
+  // The grid's lines: every row shares its z, every column its x.
+  const xs = Array.from({ length: n }, (_, i) => p.getX(i));
+  const zs = Array.from({ length: n }, (_, i) => p.getZ(i * n));
+  const cell = (line: number[], v: number) => {
+    let lo = 0;
+    let hi = n - 2;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (line[mid] <= v) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  return (x: number, z: number): { y: number; moss: number; level: number } => {
+    const i = cell(xs, x);
+    const j = cell(zs, z);
+    const u = (x - xs[i]) / (xs[i + 1] - xs[i]);
+    const v = (z - zs[j]) / (zs[j + 1] - zs[j]);
+    const [a, b] = [j * n + i, (j + 1) * n + i];
+    // The same two triangles the mesh draws.
+    const at = (get: (k: number) => number) =>
+      u + v < 1
+        ? get(a) + u * (get(a + 1) - get(a)) + v * (get(b) - get(a))
+        : get(b + 1) + (1 - u) * (get(b) - get(b + 1)) + (1 - v) * (get(a + 1) - get(b + 1));
+    return {
+      y: at((k) => p.getY(k)),
+      moss: at((k) => c.getX(k)),
+      level: at((k) => c.getY(k)),
+    };
+  };
+}
+
 /** Boulders strewn over the plain, in clumps: broken stone, sunk in the sand, clear of the city. */
 export function boulders(): THREE.Group {
   const shapes: RockLook[] = [
