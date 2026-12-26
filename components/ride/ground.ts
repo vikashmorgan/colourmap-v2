@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three';
-import { desert } from '@/components/space/mars-land';
+import { desert, readDesert } from '@/components/space/mars-land';
 import { DUNES, duneLift } from '@/lib/art/lizard-land';
 import { CELL, type Gully, readRocks } from '@/lib/art/lizard-rocks';
 import { reachOf } from '@/lib/art/mars-formations';
@@ -19,43 +19,6 @@ const NEAR = 250;
 export const FAR = 420;
 /** Tiles made in one frame at most, so running never stutters. */
 const A_FRAME = 2;
-
-/** Reads the desert's own mesh: its height and how level it lies, at any place. */
-export function readDesert(mesh: THREE.Mesh) {
-  const p = mesh.geometry.attributes.position;
-  const c = mesh.geometry.attributes.color;
-  const n = Math.round(Math.sqrt(p.count));
-  // The grid's lines: every row shares its z, every column its x.
-  const xs = Array.from({ length: n }, (_, i) => p.getX(i));
-  const zs = Array.from({ length: n }, (_, i) => p.getZ(i * n));
-  const cell = (line: number[], v: number) => {
-    let lo = 0;
-    let hi = n - 2;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (line[mid] <= v) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo;
-  };
-  return (x: number, z: number): { y: number; moss: number; level: number } => {
-    const i = cell(xs, x);
-    const j = cell(zs, z);
-    const u = (x - xs[i]) / (xs[i + 1] - xs[i]);
-    const v = (z - zs[j]) / (zs[j + 1] - zs[j]);
-    const [a, b] = [j * n + i, (j + 1) * n + i];
-    // The same two triangles the mesh draws.
-    const at = (get: (k: number) => number) =>
-      u + v < 1
-        ? get(a) + u * (get(a + 1) - get(a)) + v * (get(b) - get(a))
-        : get(b + 1) + (1 - u) * (get(b) - get(b + 1)) + (1 - v) * (get(a + 1) - get(b + 1));
-    return {
-      y: at((k) => p.getY(k)),
-      moss: at((k) => c.getX(k)),
-      level: at((k) => c.getY(k)),
-    };
-  };
-}
 
 /** The desert's own sand, on tiles that sink away from the rider, and taking shadows. */
 function nearSand(far: THREE.Material, you: { value: THREE.Vector2 }): THREE.Material {
@@ -109,6 +72,10 @@ export class Ground {
     const { y, level } = this.read(x, z);
     return MARS_GROUND + Math.max(y + duneLift(x, z, level), this.rocks.height(x, z));
   };
+
+  /** How much lower the sand is drawn from far off, where the dunes lie down. */
+  sinks = (x: number, z: number): number =>
+    this.floor(x, z) - MARS_GROUND - this.read(x, z).y + 1.5;
 
   /** The height of the sand as it is drawn, on its own triangles; null where there is rock. */
   sand = (x: number, z: number): number | null => {

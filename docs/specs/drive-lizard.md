@@ -23,7 +23,8 @@ too spiky", "fewer fireballs. So the fireball's like another button".
 
 You are Lantern, the main character of the Space game (or Shades, when you swapped to him: `drive-mothership.md`), sitting on a long robot lizard in the northern dunes of the
 same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind. Now and then three long-legged elephants cross far off, mostly as
-shadows (`drive-space.md`, "Round 43").
+shadows (`drive-space.md`, "Round 43"). Big golden eagles circle over the dunes, and a few cactuses stand on them; you go round
+those (`drive-space.md`, "Round 47").
 
 - **You** are the same Lantern as in the light blade fights: his own knees out over the lizard's flanks,
   his left fist on the grip.

@@ -24,6 +24,7 @@ vi.mock('three', async (importOriginal) => {
 import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/lib/art/dali-eggs';
 import { ACTS, GREAT, TIME } from '@/lib/art/dali-stroll';
 import { mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
+import { DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -82,6 +83,16 @@ describe('the lizard ride, drawn', () => {
     expect(back).toBeLessThan(-6);
     expect(s.camera.position.y).toBeGreaterThan(y + 2);
     expect(statuses.at(-1)?.action).toBeNull();
+  });
+
+  it('has cactuses to go round, and to pass over', () => {
+    const { floor, hold } = s.world.land;
+    for (const { x, z, high } of DUNE_CACTI) {
+      const y = floor(x, z);
+      const [px, pz] = hold([x + 0.1, z], 2, y);
+      expect(Math.hypot(px - x, pz - z)).toBeGreaterThan(2);
+      expect(hold([x + 0.1, z], 2, y + high + 1)).toEqual([x + 0.1, z]);
+    }
   });
 
   it('leaps, tells it, and lands', () => {
