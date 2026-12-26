@@ -24,6 +24,25 @@ describe('marks of light', () => {
     marks.dispose();
   });
 
+  it('leave metal that draws itself its own way as it is, underneath', () => {
+    const metal = new THREE.MeshStandardMaterial();
+    let drawn = 0;
+    metal.onBeforeCompile = () => {
+      drawn++;
+    };
+    metal.customProgramCacheKey = () => 'worn';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(), metal);
+    new Marks(body, [body]);
+    const m = body.material;
+    expect(m).not.toBe(metal);
+    m.onBeforeCompile(
+      { uniforms: {}, vertexShader: '', fragmentShader: '' } as never,
+      undefined as never,
+    );
+    expect(drawn).toBe(1);
+    expect(m.customProgramCacheKey()).toContain('worn');
+  });
+
   it('start white hot and cool to an ember that stays', () => {
     const { marks } = make();
     marks.add(v(), v(0, 1, 0), v(0, 0, 1), 0.3, gold);

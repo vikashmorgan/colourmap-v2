@@ -2,7 +2,7 @@
 
 Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/blade-moves.ts`.
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
-`components/blade/{scene,body,hands,clear,marks,light,slice,place,arena-place}.ts`. Movement between moves:
+`components/blade/{scene,body,hands,clear,marks,lizard-man,light,slice,place,arena-place}.ts`. Movement between moves:
 `lib/art/blade-flow.ts`. Walking: `lib/art/blade-gait.ts`. Places: `lib/art/blade-places.ts`.
 Panel: `components/BladeDuel.tsx`.
 
@@ -32,6 +32,12 @@ more dramatic with a clear focus on the best view angle behind to show landscape
 view, but then it goes to second view where it's really like from sideways … so you have a better view of the
 background. Like a second phase in the standoff."
 
+Asked 2026-12-25, of the walks: "when he walks to fight space crab the main character has a funny walk and main
+boss as well we need to develop these funky walks"; "do different types of funky walks … a bit like a cowboy, or a
+bit like loose … or a bit like in a funny way like you did at the start … categorized and kept as different
+walking styles." And 2026-12-26, once seen on you and Eclipse: "The cowboy and prowl would be used for some
+enemies, humanoid enemies, like some, I don't know, lizard man or something. Because it's a bit funny."
+
 Asked 2026-12-26: "I need more like power pauses in between the fights … And maybe some of the where they hit
 in the air against the other boss … and they jump and hit the sabers in the air. Their bodies need to react to
 it as they move then back, because right now their bodies stay like straight up. And then maybe you can have
@@ -45,8 +51,8 @@ realistic."
 You are Lantern, or Shades when you swapped to him for this visit (`drive-mothership.md`, "The
 Rebels"); both move and fight the same. Lantern wears the same body as in the hangar and on the lizard
 (`drive-mothership.md`, "Your body"): the rim helmet, the two oxygen bottles, the chrome. You
-choose where (see "Where you fight"). Five rounds: three space
-crabs; the brute with two crabs; two pirate guards; three of them; then **Eclipse**, the rival: black
+choose where (see "Where you fight"). Six rounds: three space
+crabs; the brute with two crabs; two lizard men; two pirate guards; three of them; then **Eclipse**, the rival: black
 and red, taller than you, a cape, and a hilt that lights a second blade at two thirds of its life and
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
 the same round.
@@ -120,6 +126,34 @@ and cool. Guards and Eclipse are cut in two as well. No blood.
 - **What you do.** Tap, as fast as you can: on the button low in the middle, or anywhere. Its ring is how
   far you have pushed. Everything else on the screen steps back. The loser is thrown, in a burst of the
   winner's light.
+
+## Walking styles
+
+Five, all kept in `WALK_STYLES` (`lib/art/blade-gait.ts`); who has which is one line, `WALKS` in
+`components/blade/body.ts`.
+
+| Style | What it is | Who |
+| --- | --- | --- |
+| first | The plain walk | you, Eclipse, the guards |
+| cowboy | Bow-legged and wide, toes out, in no hurry, the blade low like a holster | the drifter |
+| loose | Everything hangs and swings, the head most of all | nobody yet |
+| strut | Bouncy, blade over the shoulder, turned once round like a cane | nobody yet |
+| prowl | Slow and slinky, one foot across the other, the blade held away behind | the sneak |
+
+The funny walks belong to enemies on two legs, never to you or Eclipse. A style shows only with 3.6 m of
+room; nearer than that, everyone walks to fight. A foot that is down stays put in all of them.
+
+## The lizard men
+
+Two of them, in round three (`components/blade/lizard-man.ts`). They have the head of the lizard you ride (open frame,
+two camera eyes a side) and its worn copper, on two legs, with clawed feet in pale copper and a tail that trails behind each
+turn and curls up at its end. The jaw drops when they strike or are struck.
+
+- **The drifter** wears a hat and a rust neckerchief, is broad and pale, and walks like a cowboy.
+- **The sneak** is thin and dark, with a crest from its head down its back and tail, and prowls.
+
+They are in no hurry: farther off than 4.4 m they come at a walk, about half their speed. They fight as the guards
+do. Which looks and which round are Claude's choice.
 
 ## Blades that meet in the air
 
@@ -230,7 +264,7 @@ and "Draw your light blade" in the pirates' ball room.
 
 ## Rules
 
-- Nothing is saved. `?stage=0` to `4` starts at that round, with or without `?place=`.
+- Nothing is saved. `?stage=0` to `5` starts at that round, with or without `?place=`.
 - Sound is Web Audio only, under your own music, and follows the space game's Sound switch.
 - Nothing stands between the camera and the fight: what stands round the floor is low enough to
   look over, and a wall of sand or a jet between the camera and you thins to a veil, and

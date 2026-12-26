@@ -8,6 +8,113 @@
 
 import type { Vec2 } from './blade-duel';
 
+/**
+ * Walks with a character of their own, for when nobody is in reach. Asked 2026-12-25: "the main
+ * character has a funny walk and main boss as well we need to develop these funky walks"; "do
+ * different types of funky walks … a bit like a cowboy, or a bit like loose … or in a funny way like
+ * you did at the start … categorized and kept as different walking styles".
+ * `strut`: bouncy and pleased with itself. `prowl`: slow and slinky, one foot across the other.
+ * `cowboy`: bow-legged and wide, in no hurry. `loose`: everything hangs and swings.
+ */
+export type Manner = 'strut' | 'prowl' | 'cowboy' | 'loose';
+/** Every way to walk there is; the first one is the plain walk, funny as it was at the start. */
+export type WalkStyle = 'first' | Manner;
+export const WALK_STYLES: WalkStyle[] = ['first', 'cowboy', 'loose', 'strut', 'prowl'];
+
+/** How big each part of a manner is, on top of the plain walk (metres and radians, size 1). */
+const MANNERS: Record<Manner, MannerSize> = {
+  strut: {
+    bounce: 0.05,
+    sink: 0.05,
+    sway: 0.05,
+    roll: 0.17,
+    dip: 0.2,
+    twist: 0.24,
+    lean: -0.07,
+    nod: 0.2,
+    tilt: 0.1,
+    poke: 0.055,
+    lift: 0.15,
+    wide: 0.05,
+    toes: 0.22,
+    arm: 0.75,
+    bow: 0,
+  },
+  prowl: {
+    bounce: 0.022,
+    sink: 0.09,
+    sway: 0.1,
+    roll: 0.24,
+    dip: 0.13,
+    twist: 0.32,
+    lean: -0.15,
+    nod: -0.05,
+    tilt: 0.24,
+    poke: 0.02,
+    lift: 0.2,
+    wide: -0.15,
+    toes: 0.05,
+    arm: 0.5,
+    bow: 0,
+  },
+  cowboy: {
+    bounce: 0.012,
+    sink: 0.07,
+    sway: 0.075,
+    roll: 0.1,
+    dip: 0.24,
+    twist: 0.12,
+    lean: -0.13,
+    nod: 0.05,
+    tilt: 0.07,
+    poke: 0.01,
+    lift: 0.03,
+    wide: 0.13,
+    toes: 0.42,
+    arm: 0.1,
+    bow: 1.1,
+  },
+  loose: {
+    bounce: 0.06,
+    sink: 0.11,
+    sway: 0.085,
+    roll: 0.2,
+    dip: 0.3,
+    twist: 0.45,
+    lean: 0.03,
+    nod: 0.34,
+    tilt: 0.3,
+    poke: 0.05,
+    lift: 0.1,
+    wide: 0.02,
+    toes: 0.18,
+    arm: 1.7,
+    bow: 0.25,
+  },
+};
+interface MannerSize {
+  /** Up and down twice a round, and how deep in the knees it stays. */
+  bounce: number;
+  sink: number;
+  /** The hips from side to side, and tipping; the shoulders dipping against them, and turning. */
+  sway: number;
+  roll: number;
+  dip: number;
+  twist: number;
+  lean: number;
+  /** The head: nodding on the beat, tipping over, and out ahead like a pigeon's. */
+  nod: number;
+  tilt: number;
+  poke: number;
+  /** A foot: how much higher it goes, how much wider it is set down, how far its toes turn out. */
+  lift: number;
+  wide: number;
+  toes: number;
+  arm: number;
+  /** The knees out to the sides. */
+  bow: number;
+}
+
 /** A foot, in the arena's metres. */
 export interface Sole {
   at: Vec2;
@@ -46,6 +153,17 @@ export interface Ride {
   tip: number;
   /** An arm that swings free: forward (+) or back (-). */
   arm: number;
+  /** The shoulders tipping to the right on their own; the head nodding, tipping, and out ahead. */
+  dip: number;
+  nod: number;
+  tilt: number;
+  poke: number;
+  /** The knees out to the sides. */
+  bow: number;
+  /** How much of a manner is in it (0..1), rounds walked so, and how many of them a second. */
+  funk: number;
+  rounds: number;
+  rate: number;
 }
 
 export interface Going {
@@ -58,6 +176,8 @@ export interface Going {
   stand: [Vec2, Vec2];
   /** Free to walk; a cut plants its feet where it wants them, and quickly. */
   free: boolean;
+  /** Walks in its own manner, while it has the room for it. */
+  manner?: Manner | null;
 }
 
 const TAU = Math.PI * 2;
@@ -89,7 +209,17 @@ export class Gait {
     lean: 0,
     tip: 0,
     arm: 0,
+    dip: 0,
+    nod: 0,
+    tilt: 0,
+    poke: 0,
+    bow: 0,
+    funk: 0,
+    rounds: 0,
+    rate: 0,
   };
+  /** The manner it is in, or was in last, while that dies away. */
+  private manner: MannerSize = MANNERS.strut;
   private going = false;
   private vel: Vec2 = [0, 0];
   private rush: Vec2 = [0, 0];
@@ -129,6 +259,9 @@ export class Gait {
   step(g: Going, dt: number): Ride {
     const r = this.ride;
     const speed = Math.hypot(g.vel[0], g.vel[1]);
+    if (g.manner) this.manner = MANNERS[g.manner];
+    const funky = g.free && g.manner && speed > STROLL ? 1 : 0;
+    r.funk += (funky - r.funk) * (1 - Math.exp(-(funky ? 5 : 11) * dt));
     const go = g.free && speed > (this.going ? STROLL * 0.7 : STROLL);
     const run = runOf(speed);
     const duty = dutyOf(run);
@@ -138,6 +271,8 @@ export class Gait {
     const right = -g.vel[0] * cos + g.vel[1] * sin;
     if (go && !this.going) this.start(g, duty);
     this.going = go;
+    r.rate = go ? 1 / time : 0;
+    r.rounds = funky ? r.rounds + dt * r.rate : 0;
     if (go) {
       r.phase = part(r.phase + dt / time);
       const way = Math.atan2(right, ahead);
@@ -163,7 +298,8 @@ export class Gait {
   }
 
   private yawOf(g: Going, i: number) {
-    return g.face - this.toward * 1.2 + (i === 0 ? 0.1 : -0.1);
+    const out = 0.1 + this.manner.toes * this.ride.funk;
+    return g.face - this.toward * 1.2 + (i === 0 ? out : -out);
   }
 
   private stride(
@@ -199,7 +335,9 @@ export class Gait {
     const left = (1 - s.u) * (1 - w.duty) * w.time;
     // It comes down ahead by as much as the body goes over it before the middle of the stand.
     const lead = left + w.duty * w.time * mix(0.5, 0.42, w.run);
-    const wide = (i === 0 ? -1 : 1) * g.size * mix(0.1, 0.055, w.run);
+    const { funk } = this.ride;
+    const apart = mix(0.1, 0.055, w.run) + this.manner.wide * funk * (1 - w.run * 0.5);
+    const wide = (i === 0 ? -1 : 1) * g.size * apart;
     const to: Vec2 = [
       g.pos[0] + g.vel[0] * lead - Math.cos(g.face) * wide,
       g.pos[1] + g.vel[1] * lead + Math.sin(g.face) * wide,
@@ -208,7 +346,11 @@ export class Gait {
     s.at = [mix(s.from[0], to[0], e), mix(s.from[1], to[1], e)];
     s.yaw = s.yaw0 + wrap(this.yawOf(g, i) - s.yaw0) * e;
     // A runner's heel comes up behind first; a walker's foot only clears the floor.
-    s.lift = g.size * mix(0.075, 0.3, w.run) * reach * Math.sin(Math.PI * s.u ** 0.72);
+    s.lift =
+      g.size *
+      (mix(0.075, 0.3, w.run) + this.manner.lift * funk * (1 - w.run * 0.6)) *
+      reach *
+      Math.sin(Math.PI * s.u ** 0.72);
     s.pitch = mix(s.pitch0, -0.32 * front * reach, smooth(clamp(s.u * 1.15, 0, 1)));
   }
 
@@ -269,6 +411,22 @@ export class Gait {
     r.hips = swing + this.toward;
     r.chest = -swing * mix(0.7, 1.1, r.run);
     r.arm = -r.on * Math.cos(round);
+    // Its own manner, on the same beat: every part of it answers the foot that stands.
+    const m = this.manner;
+    const k = r.funk * r.on;
+    const beat = Math.cos(2 * mid);
+    const side = Math.cos(mid);
+    r.up += k * (m.bounce * beat - m.sink);
+    r.right -= k * m.sway * side;
+    r.roll += k * m.roll * side;
+    r.hips += k * m.twist * Math.cos(round);
+    r.chest -= k * m.twist * 1.25 * Math.cos(round);
+    r.dip = -k * m.dip * side;
+    r.arm *= 1 + k * m.arm;
+    r.nod = k * m.nod * Math.cos(2 * mid + 0.9);
+    r.poke = k * m.poke * Math.cos(2 * mid + 0.9);
+    r.bow = k * m.bow;
+    r.tilt = k * m.tilt * side;
     // Leaning: into the way it goes, more while it picks up speed, back while it stops.
     if (dt > 1e-4) {
       const quick = 1 - Math.exp(-9 * dt);
@@ -281,7 +439,7 @@ export class Gait {
     const free = g.free ? 1 : 0.35;
     const lean = w.ahead * 0.034 + (this.rush[0] * sin + this.rush[1] * cos) * 0.009;
     const tip = w.right * 0.022 + (-this.rush[0] * cos + this.rush[1] * sin) * 0.007;
-    r.lean += (clamp(lean, -0.24, 0.38) * free - r.lean) * soft;
+    r.lean += (clamp(lean, -0.24, 0.38) * free + m.lean * k - r.lean) * soft;
     r.tip += (clamp(tip, -0.26, 0.26) * free - r.tip) * soft;
   }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type Fighter, newDuel, press, REST, stepDuel } from '@/lib/art/blade-duel';
 import {
   BACKWARD,
+  COWBOY,
   EASY,
   FLIPS,
   guardPose,
@@ -12,6 +13,7 @@ import {
   type MoveId,
   OPEN,
   POWER,
+  PROWL,
   RISE,
   RUN,
   SPREAD,
@@ -51,6 +53,9 @@ describe('the fighters’ bodies', () => {
       next: 0,
       idle: 0,
       done: false,
+      manner: null,
+      rounds: 0,
+      rate: 0,
     };
     const now = (o: Partial<Fighter>, near = true, m = still) =>
       movement({ ...you, ...o }, near, m);
@@ -75,6 +80,8 @@ describe('the fighters’ bodies', () => {
     expect(pose({ act: 'air', turns: 1, spin: 5.8, spinTo: 6 })).toBe(SPREAD);
     expect(pose({}, true, { ...still, knee: true })).toBe(LAND);
     expect(pose({}, false, { ...still, running: true })).toBe(RUN);
+    expect(pose({}, false, { ...still, manner: 'cowboy' } as never)).toBe(COWBOY);
+    expect(pose({}, true, { ...still, manner: 'prowl' } as never)).toBe(PROWL);
     // Locked, the one winning leans over the other.
     expect(pose({ act: 'lock', press: 0.8 }).lean).toBeGreaterThan(
       pose({ act: 'lock', press: -0.8 }).lean,
@@ -115,7 +122,35 @@ describe('the fighters’ bodies', () => {
     expect(at({ act: 'free', skid: 0.4 }).drop).toBeGreaterThan(0.5);
   });
 
-  it.each(['you', 'guard', 'rival'] as const)('keeps both fists of %s on the hilt', (skin) => {
+  it.each([
+    ['drifter', 'cowboy'],
+    ['sneak', 'prowl'],
+    ['you', null],
+    ['rival', null],
+    ['guard', null],
+  ] as const)('%s walks its own way with room for it, and not next to somebody', (skin, manner) => {
+    const b = new DuelBody(skin);
+    const f = newDuel().you;
+    const go = (gap: number) => {
+      f.vel = [0, 2];
+      f.yaw = 0;
+      for (let t = 0; t < 1; t += DT) {
+        f.pos = [f.pos[0], f.pos[1] + 2 * DT];
+        b.update(f, DT, gap);
+      }
+      return b.manner;
+    };
+    expect(go(8)).toBe(manner);
+    expect(go(2)).toBeNull();
+  });
+
+  it.each([
+    'you',
+    'guard',
+    'rival',
+    'drifter',
+    'sneak',
+  ] as const)('keeps both fists of %s on the hilt', (skin) => {
     const d = newDuel();
     const b = new DuelBody(skin);
     const f = d.you;
@@ -239,7 +274,7 @@ describe('the fighters’ bodies', () => {
   });
 
   it('gives Eclipse a second blade and a cape, and more height than you', () => {
-    const d = newDuel(4, () => 0.99);
+    const d = newDuel(5, () => 0.99);
     const b = new DuelBody('rival');
     b.want = [1, 1];
     for (let i = 0; i < 60; i++) {
