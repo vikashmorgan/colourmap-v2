@@ -1859,3 +1859,18 @@ fight."
 - Cactuses that fight come later.
 - Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
   `components/space/mars-cacti.ts` (how they look).
+
+## Round 48: room for more (built 2026-12-26)
+
+Asked 2026-12-26: "what's like the limits in terms of capacity of memory", with two towns full of people and a
+story still to come. Mars took about 800 MB, half of it a second copy of every shape. What must hold:
+
+- **Nothing looks different.**
+- **One copy of a shape.** Once the graphics card has a big shape of Mars or the jungle, the page lets its
+  own copy go. Such a shape can be drawn but no longer read or changed while you play. One that changes says
+  so (`DynamicDrawUsage`), and one kept from one visit to the next is marked with `keepCopy`.
+- **The jungle goes when you leave it** and is made again in its tunnel. Mars stays, as making it again would
+  hold you in the tunnel far longer.
+- **If the phone takes the graphics card away** (a call, another app) and gives it back, the place you are in
+  is made again.
+- Code: `components/space/spare.ts`, `arrival.ts`, `forget` in `scene.ts`.
