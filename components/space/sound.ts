@@ -300,6 +300,12 @@ export class SpaceSound {
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
 
+  /** Everything quiet for a while (you are somewhere else), whatever the sound switch says. */
+  hush(quiet: boolean) {
+    if (this.ctx && this.master)
+      this.master.gain.setTargetAtTime(quiet || this.muted ? 0 : MIX, this.ctx.currentTime, 0.2);
+  }
+
   setMuted(muted: boolean) {
     this.muted = muted;
     saveMuted(muted);

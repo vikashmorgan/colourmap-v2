@@ -206,6 +206,22 @@ describe('the space sound player', () => {
     expect(s.play(cue())).toBe(true);
   });
 
+  it('goes quiet while you are elsewhere, without touching the sound switch', () => {
+    const ctx = fakeContext();
+    const s = new SpaceSound(() => ctx as unknown as AudioContext, false);
+    s.hush(true);
+    s.start();
+    const loud = () =>
+      ctx.nodes
+        .map((n) => vi.mocked(n.gain.setTargetAtTime).mock.calls.at(-1)?.[0])
+        .find((v) => v !== undefined);
+    s.hush(true);
+    expect(loud()).toBe(0);
+    s.hush(false);
+    expect(loud()).toBeGreaterThan(0);
+    expect(s.muted).toBe(false);
+  });
+
   it('can be turned off and remembers it on this device', () => {
     const ctx = fakeContext();
     const s = new SpaceSound(() => ctx as unknown as AudioContext, false);

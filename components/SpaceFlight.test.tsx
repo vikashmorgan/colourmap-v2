@@ -36,6 +36,9 @@ const { made, FakeScene } = vi.hoisted(() => {
     letGoShip = vi.fn();
     showBack = vi.fn();
     startRally = vi.fn();
+    pause = vi.fn();
+    resume = vi.fn();
+    status = vi.fn(() => ({ byMine: true }));
     depart = vi.fn((_out?: () => void) => {});
     endRally = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
@@ -61,6 +64,13 @@ const { made, FakeScene } = vi.hoisted(() => {
 });
 
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene }));
+vi.mock('@/components/OldMine', () => ({
+  default: ({ onLeave }: { onLeave: () => void }) => (
+    <button type="button" onClick={onLeave}>
+      Back to your ship
+    </button>
+  ),
+}));
 
 import { beginRush, rushing } from '@/components/space/LaunchRush';
 import { PLAYER_HP } from '@/lib/art/space';
@@ -119,6 +129,25 @@ afterEach(() => {
   cleanup();
   made.length = 0;
   window.localStorage.clear();
+});
+
+describe('the old mine', () => {
+  it('offers the way in only by its mouth, and holds the fight and its keys while you are in', async () => {
+    fly();
+    const [s] = made;
+    expect(screen.queryByTestId('enter-mine')).toBeNull();
+    act(() => s.onStatus(status({ byMine: true })));
+    fireEvent.keyDown(window, { code: 'KeyG' });
+    expect(s.pause).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('enter-mine')).toBeNull();
+    fireEvent.keyDown(window, { code: 'KeyR' });
+    expect(s.roll).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to your ship' }));
+    expect(s.resume).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('enter-mine')).toBeTruthy();
+    fireEvent.keyDown(window, { code: 'KeyR' });
+    expect(s.roll).toHaveBeenCalled();
+  });
 });
 
 describe('stick and verdict', () => {

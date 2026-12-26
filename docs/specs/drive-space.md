@@ -1927,3 +1927,36 @@ story still to come. Mars took about 800 MB, half of it a second copy of every s
 - **If the phone takes the graphics card away** (a call, another app) and gives it back, the place you are in
   is made again.
 - Code: `components/space/spare.ts`, `arrival.ts`, `forget` in `scene.ts`.
+
+## The old mine: carts, and a tunnel you can enter (built 2026-12-26)
+
+Asked 2026-12-26: "the mine needs to have like trolleys, those mine on rails, those little carts on rails for
+the mine. And the feeling that you can enter into the mines", "like you would have in Bolivia and the big mines
+over there. There's a real feeling around them", and "everything has to be good photography, good composition".
+
+- **Going in:** fly near its mouth, in the first terrace of the Deep Mine, and a button offers "Go into the old
+  mine" (key G). The fight and its sound stand still while you are away; "Back to your ship" or Escape brings you
+  back to the same spot. It also has its own address, `/old-mine`, whose way out leads to Mars.
+- **You walk** in first person: the left thumb or WASD walks and turns, dragging looks round, all the way up (or
+  Shift) runs. A lamp on your brow lights what you look at, and your eyes need a moment to get used to the dark.
+  You step round the carts, never through them, and out of the way of the one that rolls.
+- **It ends** at a fall of rock, 88 m in.
+- **The mouth** is a dry-stone arch at the foot of the Deep Mine's wall, on the haul road, small under a high
+  wall. One lamp hangs over it, broken rock lies on both sides, and rails run out to where the carts are tipped.
+- **From just inside** you look back along the rails and see the drill tower in the frame of the arch.
+- **The tunnel** is 96 m long, 3 m wide and cut by hand. It bends, so the end never shows from the mouth. Tired
+  timber holds the bad rock, some of the beams cracked; pipes, one cable, and mud with standing water. Two side
+  cuts end in the dark.
+- **The gallery** halfway is high and wide: old ladders and planks, and a siding where three carts stand.
+- **The carts** are riveted iron tubs, dented and rusty, each in its own way, on rails 0.7 m apart that are no
+  longer true. One works: pushed out full, tipped, pushed back empty.
+- **Lantern pushes it**, bent low, with a lamp on the brow. Upright, Lantern is taller than the lowest beams, so
+  whoever walks in must stoop.
+- **Light** comes only from a few weak bulbs, two of them dead, from the lamp on the brow, and from the day at the
+  mouth. All of it shows in the dust.
+- **With respect:** no shrines, figures or names from the real mines of Potosí.
+- **Its own place:** the inside is built apart from the pit, so it can load by itself and be let go of again. The
+  pit seen from its yard is one picture, taken in the game. A phone gets rougher rock and no shadows. Not yet measured on a real phone.
+- Code: `lib/art/old-mine.ts` (the plan, pure), `components/space/old-mine.ts` (the inside, and the yard before the
+  mouth), `old-mine-skin.ts` (rock, timber, iron, the dusty air), `old-mine-parts.ts`, `mine-cart.ts`, `mine-hand.ts`,
+  `old-mine-scene.ts` (walking in it), `lib/art/old-mine-walk.ts` (where you may stand, pure), `components/OldMine.tsx`.
