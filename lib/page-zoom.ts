@@ -8,9 +8,14 @@
  * <html>, app/globals.css turns them into touch-action.
  */
 
+import { TOWNS } from './art/faction-towns';
 import { FIGHTS } from './art/fights';
 
-const PLAY_PATHS = ['/geometry-field', '/space-play', ...FIGHTS.map((f) => f.href)];
+const PLAY_PATHS = [
+  '/geometry-field',
+  '/space-play',
+  ...[...FIGHTS, ...Object.values(TOWNS)].map((p) => p.href),
+];
 
 /** Pages that are played full screen, with quick taps and several fingers. */
 export function isPlayPath(pathname: string | null | undefined): boolean {
