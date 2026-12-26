@@ -10,12 +10,12 @@ import { CACTUS_KINDS, type Cactus, type CactusKind, type Limb } from '@/lib/art
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 
-const VALLEY = new THREE.Color('#2c3a20');
-const CREST = new THREE.Color('#76854f');
-const YOUNG = new THREE.Color('#99a466');
-const WOOD = new THREE.Color('#8a6a45');
-const SPINE = new THREE.Color('#f0dcae');
-const FRUIT = new THREE.Color('#e0a24a');
+const VALLEY = new THREE.Color('#31382b');
+const CREST = new THREE.Color('#767d63');
+const YOUNG = new THREE.Color('#969c7e');
+const WOOD = new THREE.Color('#7f6b54');
+const SPINE = new THREE.Color('#e9dcbd');
+const FRUIT = new THREE.Color('#cda56c');
 
 /** How thick a stem is along itself (0 foot, 1 tip), for its fullest: a little waist, a round top. */
 export function stemWide(u: number, round: number): number {

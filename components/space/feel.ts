@@ -92,7 +92,7 @@ export class Dust {
   }
 
   /** Streams the dust round the camera; each speck is a line along your flight (`speedN` 0..1). */
-  update(cam: THREE.Vector3, you: Craft, forward: Vec3, speedN: number) {
+  update(cam: THREE.Vector3, you: Pick<Craft, 'alive' | 'speed'>, forward: Vec3, speedN: number) {
     const pos = this.lines.geometry.getAttribute('position') as THREE.BufferAttribute;
     const a = pos.array as Float32Array;
     // A speck's tail: back along your flight, longer the faster you go.
