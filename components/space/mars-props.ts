@@ -9,8 +9,11 @@ import * as THREE from 'three';
 import { dishGeometry } from '@/components/drive/rebel-world-view';
 import { glowSprite } from '@/components/drive/vehicles';
 import { moundField } from '@/components/mound/field';
+import { MARS_CACTI } from '@/lib/art/mars-cacti';
+import { DUNE_KETTLES, SKY_KETTLES } from '@/lib/art/mars-eagles';
 import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
+import { rallyFloor } from '@/lib/art/space-rally-land';
 import { PULSE } from './copper';
 import { marsCrystals } from './crystal-land';
 import { deepMine } from './deep-mine';
@@ -23,9 +26,11 @@ import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
 import { magma } from './magma';
 import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
+import { marsCacti } from './mars-cacti';
 import { type MarsCityView, marsCity } from './mars-city';
+import { marsEagles } from './mars-eagles';
 import { marsEggs } from './mars-eggs';
-import { boulders, desert, marsMoon, mesas } from './mars-land';
+import { boulders, desert, marsMoon, mesas, readDesert } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsRail } from './mars-rail';
 import { marsTowns } from './mars-towns';
@@ -203,12 +208,27 @@ export function marsWorld(): MarsWorldView {
   const wall = stormWall();
   const walkers = dustWalkers();
   add(marsSkyDome);
-  add(desert);
+  const sand: THREE.Mesh[] = [];
+  add(() => {
+    sand.push(desert());
+    return sand[0];
+  });
   add(mesas);
   add(boulders);
   add(farTown);
   later(() => group.add(devils, wall, spindrift(), walkers));
   add(marsEggs);
+  // Cactuses stand on the desert, or on the race's own ground where that lies over it.
+  add(() => {
+    const plainSand = readDesert(sand[0]);
+    const floor = (x: number, z: number) => MARS_GROUND + (rallyFloor(x, z) || plainSand(x, z).y);
+    return marsCacti(MARS_CACTI, { floor });
+  });
+  let eagles: ReturnType<typeof marsEagles> | null = null;
+  add(() => {
+    eagles = marsEagles([...DUNE_KETTLES, ...SKY_KETTLES]);
+    return eagles.mesh;
+  });
   stand(fallenRing);
   // The radio-dish fields, twice the racing map's size, each field turned its own way.
   const spots = marsDishSpots();
@@ -295,6 +315,7 @@ export function marsWorld(): MarsWorldView {
       (devils.userData.tick as (t: number) => void)(t);
       (wall.userData.tick as (t: number) => void)(t);
       (walkers.userData.tick as (t: number) => void)(t);
+      eagles?.update(t);
       city?.update(t);
       rail?.update(t, camera);
       for (const d of deep) d.update(t);

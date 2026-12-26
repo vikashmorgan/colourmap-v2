@@ -18,10 +18,13 @@ import { neonEmblem, rebelEmblem } from '@/components/space/capital-ships';
 import { launchGate, lipOf, mouthOf } from '@/components/space/launch-gate';
 import { marsGate } from '@/components/space/mars-props';
 import {
+  ARCHES,
+  archAt,
   BALLROOM,
   COMMAND,
   COMMAND_PAD,
   DAIS_STEPS,
+  DALI_ARCH,
   HANGAR,
   LAUNCH_TUNNEL,
   type Pad3,
@@ -128,7 +131,8 @@ export function steps(k: Kit, n: number, width: number, rise: number, run: numbe
     s.position.set(0, -i * rise - rise / 2, -i * run - run / 2);
     g.add(s);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05, 0.05), k.neon);
-    edge.position.set(0, -i * rise, -i * run);
+    // On the lip, where you see it as you look down.
+    edge.position.set(0, -i * rise, -(i + 1) * run);
     edge.userData.edge = i;
     g.add(edge);
   }
@@ -235,6 +239,7 @@ function roundWall(
   gaps: number[],
   windows: number,
   filled: boolean,
+  hole?: THREE.Path,
 ): THREE.Group {
   const g = new THREE.Group();
   const segs = 40;
@@ -259,7 +264,9 @@ function roundWall(
     w.rotation.y = a + Math.PI;
     g.add(w);
   }
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(r, 48), k.floor);
+  const ground = new THREE.Shape().absarc(0, 0, r, 0, Math.PI * 2, false);
+  if (hole) ground.holes.push(hole);
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(ground, 48), k.floor);
   floor.rotation.x = -Math.PI / 2;
   g.add(floor);
   const ceiling = new THREE.Mesh(new THREE.CircleGeometry(r, 48), k.wall);
@@ -580,7 +587,15 @@ export function sacredRoom(): RoomView & { setOpen(u: number, stairs: number): v
   const k = kit();
   const g = new THREE.Group();
   const H = 16;
-  g.add(roundWall(k, SACRED.r, H, [0], 10, false));
+  // The floor is open over the stair; the seal lies on the hole until you open it.
+  const [top, end] = [SACRED.c[1] - STAIR.z0 + 0.5, SACRED.r - 0.6];
+  const hole = new THREE.Path([
+    new THREE.Vector2(-STAIR.x, top),
+    new THREE.Vector2(-STAIR.x, end),
+    new THREE.Vector2(STAIR.x, end),
+    new THREE.Vector2(STAIR.x, top),
+  ]);
+  g.add(roundWall(k, SACRED.r, H, [0], 10, false, hole));
   // Columns.
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
@@ -618,6 +633,17 @@ export function sacredRoom(): RoomView & { setOpen(u: number, stairs: number): v
   stairs.position.set(0, 0, STAIR.z0 - SACRED.c[1]);
   stairs.visible = false;
   g.add(stairs);
+  // Walls down both sides of it, and a roof between the two rooms.
+  const down = STAIR.z0 - (TEMPLE.c[1] + TEMPLE.r);
+  for (const sx of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, -TEMPLE.y, down), k.wall);
+    wall.position.set(sx * (STAIR.x + 0.2), TEMPLE.y / 2, -down / 2);
+    stairs.add(wall);
+  }
+  const between = SACRED.c[1] - SACRED.r - (TEMPLE.c[1] + TEMPLE.r);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(STAIR.x * 2 + 0.8, 0.4, between + 1), k.wall);
+  roof.position.set(0, 0.2, -down + between / 2);
+  stairs.add(roof);
   const edges = stairs.children.filter((c) => c.userData.edge !== undefined);
   const light = new THREE.PointLight(ORANGE, 0, 30, 1.5);
   light.position.set(0, -4, sealZ);
@@ -662,11 +688,22 @@ export function temple(): RoomView & { setHoly(u: number): void } {
   const k = kit();
   const g = new THREE.Group();
   const H = 30;
-  g.add(roundWall(k, TEMPLE.r, H, [Math.PI], 0, true));
-  // A ring of tall arches, each glowing orange from within.
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.3) continue;
+  g.add(roundWall(k, TEMPLE.r, H, [0], 0, true));
+  // The wall round the foot of the stair: closed above it and beside it.
+  const mouth = { half: STAIR.x + 0.4, tall: 11, wide: 8.8 };
+  const side = mouth.wide - mouth.half;
+  for (const [w, h, x, y] of [
+    [mouth.wide * 2, H - mouth.tall, 0, (H + mouth.tall) / 2],
+    [side, H, mouth.half + side / 2, H / 2],
+    [side, H, -mouth.half - side / 2, H / 2],
+  ]) {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.8), k.wall);
+    panel.position.set(x, y, TEMPLE.r - 0.4);
+    g.add(panel);
+  }
+  // A ring of tall arches, each glowing orange from within: but for the stair's, and Dalí's door.
+  for (let i = 1; i < ARCHES; i++) {
+    if (i === DALI_ARCH) continue;
     const arch = new THREE.Group();
     const w = 6;
     const shape = new THREE.Shape();
@@ -680,8 +717,9 @@ export function temple(): RoomView & { setHoly(u: number): void } {
     const frame = new THREE.Mesh(new THREE.TorusGeometry(w / 2 + 0.3, 0.25, 6, 24, Math.PI), k.rib);
     frame.position.y = H * 0.55;
     arch.add(frame);
-    arch.position.set(Math.sin(a) * (TEMPLE.r - 0.9), 0, Math.cos(a) * (TEMPLE.r - 0.9));
-    arch.rotation.y = a + Math.PI;
+    const { pos, yaw } = archAt(i);
+    arch.position.set(pos[0] - TEMPLE.c[0], 0, pos[1] - TEMPLE.c[1]);
+    arch.rotation.y = yaw;
     g.add(arch);
   }
   // The pedestal and the golden figure: robed, arms open, a halo disc behind its head.

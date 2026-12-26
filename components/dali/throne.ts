@@ -1,25 +1,24 @@
 /**
- * The emperor's throne (docs/specs/drive-dali.md): a tall golden flame of a back with rays all round
- * it, Dalí's own moustache for a crest and for its arms, and a tapering root under it that touches
- * nothing. Its seat is at y 0 and it faces +z.
+ * The emperor's throne (docs/specs/drive-dali.md): a round golden sun for a back, its middle
+ * behind his head, arms that end in the curl of his moustache, and a tapering root under it that
+ * touches nothing. Its seat is at y 0 and it faces +z.
  */
 
 import * as THREE from 'three';
 import { bakeStill } from '@/components/space/bake';
 import { neon } from './neon';
-import { Hose, letGo, sheet, smooth, uneven, V } from './solids';
+import { Hose, letGo, sheet, smooth, V } from './solids';
 
 const TURN = Math.PI * 2;
-const PINK = '#ff2f8e';
-const AMBER = '#ff8a2a';
+/** The sun: how high its middle is over the seat, how wide its disc, and its rays: every other one a
+ * flame that sways once, the ones between short and straight (m). */
+const SUN = { up: 1.62, r: 1.42, rays: 32, long: 0.74, short: 0.4 };
 
-/** The outline of its back at angle a, `k` of full size: a drop that leans off true at the top. */
-function edge(a: number, k = 1): [number, number] {
-  const [s, c] = [Math.sin(a), Math.cos(a)];
-  const top = smooth(0.4, 1, c);
-  const wide = 1.02 * (1 - 0.28 * smooth(-0.2, 1, c)) * (1 + 0.06 * Math.cos(3 * a));
-  return [(s * wide + 0.16 * top) * k, 1.55 + 1.75 * c * k * (1 + 0.12 * smooth(0.6, 1, c))];
-}
+/** The rim of the sun at angle a, `k` of full size. */
+const edge = (a: number, k = 1): [number, number] => [
+  Math.sin(a) * SUN.r * k,
+  SUN.up + Math.cos(a) * SUN.r * k,
+];
 const loop = (k: number, z: number, n = 120) =>
   Array.from({ length: n }, (_, i) => V(...edge((i / n) * TURN, k), z));
 
@@ -93,63 +92,49 @@ export function buildThrone(env: THREE.Texture | null, fine = true): ThroneView 
   const cushion = Array.from({ length: rows + 1 }, (_, i) =>
     Array.from({ length: round + 1 }, (_, j) => {
       const u = i / rows;
-      const [x, y] = edge((j / round) * TURN, 0.8 * u);
+      const [x, y] = edge((j / round + 0.5) * TURN, 0.82 * u);
       const cell = Math.cos(((x + y) / 0.27) * Math.PI) * Math.cos(((x - y) / 0.27) * Math.PI);
       const pull = 0.05 * (1 - Math.abs(cell)) ** 2 * (1 - u ** 8);
       return V(x, y, -0.47 + 0.13 * Math.sqrt(Math.max(0, 1 - u ** 6)) - pull);
     }),
   );
   add(sheet(cushion), plum);
-  for (let i = -8; i <= 8; i++)
-    for (let j = -2; j <= 26; j++) {
-      if ((i + j) % 2 !== 0 || !onBack(i * 0.135, j * 0.135, 0.76)) continue;
+  for (let i = -10; i <= 10; i++)
+    for (let j = 0; j <= 24; j++) {
+      if ((i + j) % 2 !== 0 || !onBack(i * 0.135, j * 0.135, 0.74)) continue;
       add(new THREE.SphereGeometry(0.017, 10, 8), gold, i * 0.135, j * 0.135, -0.375);
     }
 
-  // Long wavy golden flames all round, no two alike.
-  for (let i = 0; i < 44; i++) {
-    const a = (i / 44) * TURN;
-    if (Math.cos(a) < -0.72) continue;
-    const from = V(...edge(a, 1.02), -0.56);
-    const way = V(...edge(a, 1.1), -0.56)
-      .sub(from)
-      .normalize();
-    const aside = V(-way.y, way.x, 0);
-    const long = i % 2 === 0;
-    const tall = 1 + 0.5 * smooth(0.2, 1, Math.cos(a));
-    const l = (long ? 0.8 : 0.42) * (0.85 + 0.4 * uneven(i, 4)) * tall;
-    const line = [0, 0.2, 0.4, 0.6, 0.8, 1].map((u) =>
-      from
-        .clone()
-        .addScaledVector(way, l * u - 0.05)
-        .addScaledVector(aside, (long ? 0.05 : 0.02) * Math.sin(u * 7.5)),
-    );
-    add(
-      tube(24, 10, (u) => 0.034 * (1 - u) ** 0.7 + 0.003, line),
-      gold,
-    );
-    if (long) {
-      const tip = from.clone().addScaledVector(way, l - 0.03);
-      add(new THREE.SphereGeometry(0.022, 12, 8), gold, tip.x, tip.y, tip.z);
-    }
+  // Its rays, broad at the foot and all alike, as on an old engraved sun.
+  const ray = (long: number, wide: number, sway: number) => {
+    const n = some(24);
+    const side = (s: number) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const u = i / n;
+        const w = wide * (1 - u) ** 0.85 + 0.004;
+        return new THREE.Vector2(s * w + sway * u * Math.sin(u * TURN), u * long);
+      });
+    const shape = new THREE.Shape([...side(1), ...side(-1).reverse()]);
+    return new THREE.ExtrudeGeometry(shape, {
+      ...slab,
+      bevelSegments: some(4),
+      depth: 0.03,
+      bevelSize: 0.016,
+      bevelThickness: 0.03,
+    });
+  };
+  const foot = (Math.PI * SUN.r) / SUN.rays;
+  const kinds = [ray(SUN.long, foot * 0.95, 0.07), ray(SUN.short, foot * 0.7, 0)];
+  for (let i = 0; i < SUN.rays; i++) {
+    const a = (i / SUN.rays) * TURN;
+    const [x, y] = edge(a, 1.02);
+    add(kinds[i % 2].clone().rotateZ(-a), gold, x, y, -0.6);
   }
-
-  // The crest: his own moustache.
-  const [cx, cy] = edge(0);
-  for (const s of [-1, 1])
-    for (let k = -2; k <= 2; k++) {
-      const o = k * 0.028;
-      const thick = (u: number) =>
-        0.06 * Math.sin(Math.PI * Math.min(1, 0.2 + 0.8 * u)) ** 0.8 * (1 - 0.4 * u) + 0.006;
-      const line = [
-        V(cx + s * 0.02, cy - 0.14 + o, -0.42),
-        V(cx + s * 0.25, cy - 0.24 + o * 1.3, -0.42),
-        V(cx + s * 0.6, cy - 0.16 + o, -0.44),
-        V(cx + s * 0.86, cy + 0.16 + o * 0.6, -0.46),
-        V(cx + s * 0.92, cy + 0.58 - Math.abs(o) * 2, -0.48),
-      ];
-      add(tube(50, 10, thick, line), gold);
-    }
+  for (const k of kinds) k.dispose();
+  // A round gold frame holds the cushion.
+  const rim = new THREE.TorusGeometry(SUN.r * 0.97, 0.075, some(20), some(140));
+  add(rim, gold, 0, SUN.up, -0.47);
+  add(new THREE.TorusGeometry(SUN.r * 0.83, 0.035, some(14), some(140)), gold, 0, SUN.up, -0.43);
 
   // The seat, and arms that end in the same curl.
   const seat = new THREE.Shape();
@@ -221,10 +206,9 @@ export function buildThrone(env: THREE.Texture | null, fine = true): ThroneView 
       return V(Math.cos(a) * r, y, Math.sin(a) * r);
     });
   group.add(
-    neon(loop(0.9, -0.44, 60), { colour: PINK, r: 0.02, closed: true }, fine),
-    neon(loop(1.045, -0.52, 60), { colour: AMBER, r: 0.015, closed: true }, fine),
-    neon(ring(0.6, -0.8), { colour: AMBER, r: 0.02, closed: true }, fine),
-    neon(ring(0.36, -1.06), { colour: PINK, r: 0.016, closed: true }, fine),
+    neon(loop(0.9, -0.42, 60), { r: 0.02, closed: true }, fine),
+    neon(ring(0.6, -0.8), { r: 0.02, closed: true }, fine),
+    neon(ring(0.36, -1.06), { r: 0.016, closed: true }, fine),
   );
   return { group, dispose: () => letGo(group) };
 }

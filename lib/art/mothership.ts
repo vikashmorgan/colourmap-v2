@@ -40,7 +40,7 @@ export interface Gate {
   open: number;
 }
 
-export type ThingId = 'ship' | 'gate' | 'seal' | 'figure' | 'commander' | 'switch';
+export type ThingId = 'ship' | 'gate' | 'seal' | 'figure' | 'commander' | 'switch' | 'door';
 
 export interface Thing {
   id: ThingId;
@@ -84,6 +84,8 @@ export type ShipEvent =
   | { type: 'room'; room: RoomId }
   | { type: 'seal' }
   | { type: 'holy' }
+  /** You step through Dalí's golden door. */
+  | { type: 'door' }
   | { type: 'lights' }
   | { type: 'launch' }
   /** Deep in the launch tunnel: the light ahead starts to fill your eyes. */
@@ -132,8 +134,22 @@ export const FLY_AT = 7.5;
 export const COMMAND = { c: [0, -48] as Vec2, r: 30 };
 export const SACRED = { c: [0, -122] as Vec2, r: 22 };
 export const TEMPLE = { c: [0, -186] as Vec2, r: 36, y: -20 };
+/** Twelve arches stand round the temple, counted from the stair. Dalí painted his golden door in this
+ * one, beside the figure as you come down (docs/specs/drive-dali.md). */
+export const ARCHES = 12;
+export const DALI_ARCH = 5;
+/** Where an arch stands, `off` its wall, and the way it faces: into the room. */
+export function archAt(i: number, off = 0.9): { pos: Vec2; yaw: number } {
+  const a = (i / ARCHES) * Math.PI * 2;
+  const r = TEMPLE.r - off;
+  return { pos: [TEMPLE.c[0] + Math.sin(a) * r, TEMPLE.c[1] + Math.cos(a) * r], yaw: a + Math.PI };
+}
 /** The stair from the sacred room down to the temple. */
 export const STAIR = { x: 5, z0: -128, z1: -158 };
+/** How high the stair is at z: 0 at its top and before it, the temple's floor at its foot and beyond. */
+export function stairAt(z: number): number {
+  return TEMPLE.y * Math.max(0, Math.min(1, (STAIR.z0 - z) / (STAIR.z0 - STAIR.z1)));
+}
 export const BALLROOM = { c: [0, 0] as Vec2, r: 46 };
 /** The pirates' neon tube: the corridor you come in by, into the ball room from the back. */
 export const TUBE = { half: 4.5, z0: -114, z1: -BALLROOM.r + 2, r: 6 };
@@ -242,6 +258,12 @@ export function rebelShip(): Ship {
       { id: 'commander', pos: [8, -48], y: 0, label: 'Talk to the Commander' },
       { id: 'seal', pos: [0, -114], y: 0, label: 'Open the seal' },
       { id: 'figure', pos: [0, TEMPLE.c[1] - 12], y: TEMPLE.y, label: 'Kneel before the figure' },
+      {
+        id: 'door',
+        pos: archAt(DALI_ARCH).pos,
+        y: TEMPLE.y,
+        label: 'Step through the golden door',
+      },
     ],
     you: { pos: [0, 60], y: 0, yaw: 0, speed: 0 },
     sealOpen: false,
@@ -336,7 +358,14 @@ export function nearThing(ship: Ship): Thing | null {
     if (t.id === 'seal' && ship.sealOpen) continue;
     if (t.id === 'switch' && ship.lightsOn) continue;
     const d = Math.hypot(t.pos[0] - ship.you.pos[0], t.pos[1] - ship.you.pos[1]);
-    const reach = t.id === 'ship' ? REACH * 2.5 : t.id === 'gate' ? REACH * 3 : REACH;
+    const reach =
+      t.id === 'ship'
+        ? REACH * 2.5
+        : t.id === 'gate'
+          ? REACH * 3
+          : t.id === 'door'
+            ? REACH * 1.5
+            : REACH;
     if (d < reach && (!best || d < bestD)) {
       best = t;
       bestD = d;
@@ -405,6 +434,9 @@ export function act(ship: Ship): boolean {
     ship.holy = 1;
     ship.events.push({ type: 'holy' });
     ship.events.push({ type: 'say', text: 'The light pours down on you.' });
+  } else if (t.id === 'door') {
+    ship.you.speed = 0;
+    ship.events.push({ type: 'door' });
   } else if (t.id === 'commander') {
     ship.events.push({
       type: 'say',
