@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { daliLand } from '@/components/dali/land/land';
 import { marsCrystals } from '@/components/space/crystal-land';
 import { desertTown } from '@/components/space/desert-town';
 import { dustWalkers } from '@/components/space/dust-walkers';
@@ -19,6 +20,7 @@ import { dustDevils } from '@/components/space/mars-life';
 import { marsRock } from '@/components/space/mars-rock';
 import { spindrift, stormWall } from '@/components/space/mars-weather';
 import { marsOasis } from '@/components/space/oasis';
+import { wadeAt } from '@/lib/art/dali-land';
 import { holdIn, type Post, posts } from '@/lib/art/lizard-land';
 import type { Land } from '@/lib/art/lizard-ride';
 import { cactusPosts, DUNE_CACTI } from '@/lib/art/mars-cacti';
@@ -26,11 +28,20 @@ import { DUNE_KETTLES } from '@/lib/art/mars-eagles';
 import { MARS_GROUND } from '@/lib/art/space';
 import { Ground, gullySand } from './ground';
 
+/** How deep a paw goes into the liquid of the clock lagoon (m). */
+const WADE = 0.25;
+
 export interface RideWorld {
   group: THREE.Group;
   land: Land;
   ground: Ground;
-  update(t: number, camera: THREE.Camera): void;
+  /** `now` is what the clocks show (ms, as Date.now); `feet`, where someone rides. */
+  update(
+    t: number,
+    camera: THREE.Camera,
+    now?: number,
+    feet?: { x: number; z: number; speed: number },
+  ): void;
 }
 
 /** The loose rocks big enough to run into, read off the drawing itself. */
@@ -64,6 +75,7 @@ export function rideWorld(): RideWorld {
   const wall = stormWall();
   const walkers = dustWalkers();
   const eagles = marsEagles(DUNE_KETTLES);
+  const dali = daliLand(ground.floor);
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
   const city = marsCity(MARS_GROUND);
@@ -85,6 +97,7 @@ export function rideWorld(): RideWorld {
     marsCacti(DUNE_CACTI, ground),
     spindrift(),
     ring,
+    dali.group,
     marsMoon(),
     city.group,
     stones,
@@ -102,16 +115,23 @@ export function rideWorld(): RideWorld {
     ...ground.rocks.walls.map((p) => ({ ...p, top: MARS_GROUND + (p.top ?? 0) })),
     ...cactusPosts(ground.floor),
   ];
+  // You wade in the clock lagoon: its liquid is ground, a little way under.
+  const wade = dali.level() - WADE;
+  const floor = (x: number, z: number) => {
+    const y = ground.floor(x, z);
+    return wadeAt(x, z) > 0.015 ? Math.max(y, wade) : y;
+  };
   const tick = (o: THREE.Object3D, t: number) => (o.userData.tick as (t: number) => void)(t);
   return {
     group,
     ground,
     land: {
-      floor: ground.floor,
+      floor,
       hold: (p, r, y) => holdIn(solid, p, r, y),
-      sand: (x, z) => ground.sand(x, z) !== null,
+      // Nothing digs in the lagoon or its golden rim.
+      sand: (x, z) => wadeAt(x, z) < -0.15 && ground.sand(x, z) !== null,
     },
-    update(t, camera) {
+    update(t, camera, now = Date.now(), feet) {
       stepAir(t);
       tick(devils, t);
       tick(wall, t);
@@ -119,6 +139,8 @@ export function rideWorld(): RideWorld {
       eagles.update(t);
       city.update(t);
       crystals.update(t, camera);
+      const stir = feet && wadeAt(feet.x, feet.z) > 0 ? 0.25 + Math.min(1, feet.speed / 14) : 0;
+      dali.update(t, now, camera.position, feet && { x: feet.x, z: feet.z, stir });
     },
   };
 }

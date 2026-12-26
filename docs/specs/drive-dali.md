@@ -66,6 +66,31 @@ and riddles."
   egg rises out of the ground before you and stays, and you are paid like a treasure.
 - **Nothing is kept** between visits: every visit starts with a fresh set.
 
+## His land, where time melts
+
+Asked 2026-12-26 (spoken): "the Dalí region is like one surrealistic region, where time melts, and that
+lagoon that's a clock. I don't want the hourglass to be on it, I want the hourglass to be somewhere else";
+"also like melting candles in that area … it creates this beautiful dynamic, almost like towers". The
+elephants stay everywhere, as they are.
+
+One region: the open plain under the fallen ring, 800 m across. It is the same land for the lizard and for
+ships over Mars.
+
+- **The clock lagoon**: a watch gone liquid, about 105 m wide, its golden case melted over the sand. The
+  hours lie in it and go soft with its slow waves. **Its hands show the real time** where you are. It
+  mirrors the sky, the moon and the flames round it. You can wade through it: rings run out from your feet.
+  Scorpions hide in the sand round it, never in the liquid.
+- **The wax towers**: 17 candles in families, 10 to 104 m high, in ivory, honey, rose and wine. They have
+  bent in their own heat, wax has run down them in long drips, and drops still go down. A flame burns on
+  each, shines through the wax under it and leans in the wind. Solid: you go round them.
+- **The giant hourglass**: 62 m high, alone on the sand, about 280 m from the lagoon. Its sand is the sand
+  of Mars and **runs out once every hour**, by the same clock as the lagoon.
+- **Dead trees with soft watches**: three, round the lagoon and by the hourglass, each stopped at an hour
+  of its own.
+- **Kept clear**: the heart of the ring (a riddle's answer), the cactuses, the rocks and the start.
+- **On a phone** only the towers near you are drawn finely, the lagoon needs no second drawing of the world
+  for its mirror, and nothing is drawn from more than 5 km off.
+
 ## The throne room
 
 - **The emperor** sits on a golden throne that hovers 3 m over the water, in a great pale winter fur with

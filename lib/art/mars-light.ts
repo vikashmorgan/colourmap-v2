@@ -6,6 +6,7 @@
  * Pure: no three.js.
  */
 
+import { CANDLES } from './dali-land';
 import { CLAY_HOUSES, DESERT_TOWN } from './desert-town';
 import {
   MARS_BLOCKS,
@@ -177,6 +178,8 @@ export function marsGroundMap(): Uint8Array<ArrayBuffer> {
   // The streets glow between the blocks.
   for (const b of MARS_BLOCKS)
     pool(b.x, b.z, Math.max(b.hx, b.hz), MARS_STREETS.street * 1.5, 0.75);
+  // Dalí's candles.
+  for (const c of CANDLES) pool(c.x, c.z, c.r, 26 + c.r * 3, 0.5);
   // The lanes of the desert town, by its lamps.
   for (const b of CLAY_HOUSES) pool(DESERT_TOWN.x + b.x, DESERT_TOWN.z + b.z, b.hx, 30, 0.34);
   const dry = new Float32Array(w * h).fill(SHORE_REACH);

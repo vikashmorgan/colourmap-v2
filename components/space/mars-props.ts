@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { type DaliLandView, daliLand } from '@/components/dali/land/land';
 import { dishGeometry } from '@/components/drive/rebel-world-view';
 import { glowSprite } from '@/components/drive/vehicles';
 import { moundField } from '@/components/mound/field';
@@ -224,6 +225,13 @@ export function marsWorld(): MarsWorldView {
     const floor = (x: number, z: number) => MARS_GROUND + (rallyFloor(x, z) || plainSand(x, z).y);
     return marsCacti(MARS_CACTI, { floor });
   });
+  // Dalí's land, under the fallen ring (lib/art/dali-land.ts).
+  let dali: DaliLandView | null = null;
+  add(() => {
+    const plainSand = readDesert(sand[0]);
+    dali = daliLand((x, z) => MARS_GROUND + plainSand(x, z).y);
+    return dali.group;
+  });
   let eagles: ReturnType<typeof marsEagles> | null = null;
   add(() => {
     eagles = marsEagles([...DUNE_KETTLES, ...SKY_KETTLES]);
@@ -316,6 +324,7 @@ export function marsWorld(): MarsWorldView {
       (wall.userData.tick as (t: number) => void)(t);
       (walkers.userData.tick as (t: number) => void)(t);
       eagles?.update(t);
+      dali?.update(t, Date.now(), camera?.position);
       city?.update(t);
       rail?.update(t, camera);
       for (const d of deep) d.update(t);
