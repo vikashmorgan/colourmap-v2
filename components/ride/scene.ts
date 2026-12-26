@@ -484,6 +484,10 @@ export class RideScene {
         continue;
       }
       const at: [number, number, number] = [e.pos[0], this.world.land.floor(...e.pos), e.pos[1]];
+      if (e.type === 'bubble') {
+        if (e.first) said = 'That was enough eggs. Pop.';
+        continue;
+      }
       if (e.type === 'thud') this.burst(at, 14, 3, 5);
       else {
         this.burst(at, 6, 1.6, 3);

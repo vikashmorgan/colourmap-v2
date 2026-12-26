@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUBBLE,
   BURIED,
+  CROWD,
   dropEgg,
   EGG_TIME,
   type Eggs,
@@ -87,8 +89,48 @@ describe('where his eggs may be', () => {
     const near = freeSky(e, 0);
     hangEgg(e, near);
     expect(freeSky(e, 0)).not.toBe(near);
-    e.taken = SKY_SLOTS.map((_, i) => i);
+    for (const i of SKY_SLOTS.keys()) hangEgg(e, i);
     expect(freeSky(e, 0)).toBe(-1);
+  });
+});
+
+describe('too many in the sky', () => {
+  const crowd = () => {
+    const e = newEggs();
+    for (let i = 0; i < CROWD.many - 1; i++) hangEgg(e, i);
+    return e;
+  };
+
+  it('stay, all of them, while there are few', () => {
+    const e = crowd();
+    expect(run(e, FAR, 60)).toEqual([]);
+    expect(e.sky).toHaveLength(CROWD.many - 1);
+  });
+
+  it('burst like bubbles, the oldest first, one after another, until a few are left', () => {
+    const e = crowd();
+    hangEgg(e, 9);
+    const said = run(e, FAR, 1.8 + BUBBLE.burst);
+    expect(said.filter((x) => x.type === 'bubble').length).toBeLessThan(CROWD.many - CROWD.few);
+    said.push(...run(e, FAR, 20));
+    const gone = said.filter((x) => x.type === 'bubble');
+    expect(gone.map((x) => x.pos)).toEqual([0, 1, 2, 3].map((i) => SKY_SLOTS[i].pos));
+    expect(gone.map((x) => x.first)).toEqual([true, false, false, false]);
+    expect(e.sky.map((s) => s.slot)).toEqual([4, 5, 6, 9]);
+    // Their places are free again.
+    expect(freeSky(e, SKY_SLOTS[1].round - 0.7)).toBe(1);
+  });
+
+  it("leaves a riddle's great egg and the moon", () => {
+    const e = newEggs();
+    e.sky.push({ id: 90, kind: 'moon', pos: [0, 0], high: 40, half: 3, since: 0 });
+    e.riddle = { id: 'comb', since: 0 };
+    run(e, RIDDLES.comb.at, 0.1);
+    for (let i = 0; i < CROWD.many; i++) hangEgg(e, i);
+    run(e, FAR, 20);
+    expect(e.sky).toHaveLength(CROWD.few + 2);
+    expect(e.sky[0].kind).toBe('moon');
+    expect(e.sky[1].half).toBe(9);
   });
 });
 

@@ -22,6 +22,7 @@ import {
 import { type Work, workOf } from '@/lib/art/dali-stroll';
 import type { Land } from '@/lib/art/lizard-ride';
 import { eggBob, eggWide } from '@/lib/art/mars-eggs';
+import { buildBubbles } from './bubbles';
 import { buildFinds } from './finds';
 import { Hose, letGo, smooth, uneven, V } from './solids';
 
@@ -139,7 +140,8 @@ export function buildEggs(env: THREE.Texture | null): EggsView {
   group.add(work);
 
   const finds = buildFinds(env);
-  group.add(finds.group);
+  const bubbles = buildBubbles(whole);
+  group.add(finds.group, bubbles.group);
 
   const m = new THREE.Matrix4();
   const lid = new THREE.Matrix4();
@@ -177,13 +179,16 @@ export function buildEggs(env: THREE.Texture | null): EggsView {
     update(t, eggs, now, floor) {
       moon.visible = false;
       let n = 0;
+      const going: Parameters<typeof bubbles.update>[1] = [];
       for (const e of eggs.sky) {
         placeSky(t, e, floor);
         if (e.kind === 'moon') {
           moon.visible = true;
           m.decompose(moon.position, moon.quaternion, moon.scale);
-        } else if (n < MOST.sky) sky.setMatrixAt(n++, m);
+        } else if ((e.pop ?? -1) > 0) going.push({ egg: e, at: m.clone() });
+        else if (n < MOST.sky) sky.setMatrixAt(n++, m);
       }
+      bubbles.update(t, going);
       sky.count = n;
       sky.instanceMatrix.needsUpdate = true;
 
@@ -226,6 +231,7 @@ export function buildEggs(env: THREE.Texture | null): EggsView {
     },
     dispose() {
       finds.dispose();
+      bubbles.dispose();
       letGo(group);
     },
   };

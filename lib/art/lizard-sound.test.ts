@@ -39,6 +39,9 @@ describe('what the ride sounds like', () => {
     const find = { kind: 'treasure', id: 'ant' } as const;
     expect(cue({ type: 'crack', find, pos: [0, 0], gold: true })?.kind).toBe('bump');
     expect(cue({ type: 'solved', id: 'ring' })?.kind).toBe('sonic');
+    const bubble: EggEvent = { type: 'bubble', pos: [0, 20], high: 20, half: 4, first: true };
+    expect(cue(bubble)?.gain).toBeLessThan(cue({ ...bubble, pos: [0, 2] })?.gain ?? 0);
+    expect(cue(bubble)?.pitch).toBeLessThan(cue({ ...bubble, half: 1 })?.pitch ?? 0);
   });
 
   it('takes the lightsaber from its own recordings, and never plays it twice', () => {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { GLOW_ROUND } from './neon';
 import { buildRoom } from './room';
 
 describe('the throne room', () => {
@@ -11,15 +12,21 @@ describe('the throne room', () => {
     expect((room.floor.material as THREE.ShaderMaterial).uniforms.tDiffuse.value).toBeTruthy();
   });
 
-  it('is lit in pink and amber: no blue neon', () => {
-    const colours: THREE.Color[] = [];
+  it('is lit in one colour at a time, pink to yellow: no blue neon', () => {
+    const lights = new Set<{ value: THREE.Color }>();
     room.group.traverse((o) => {
       const m = o instanceof THREE.Mesh && o.material;
-      if (m instanceof THREE.ShaderMaterial && m.uniforms.uColour)
-        colours.push(m.uniforms.uColour.value);
+      if (m instanceof THREE.ShaderMaterial && m.uniforms.uGlow) lights.add(m.uniforms.uGlow);
     });
-    expect(colours.length).toBeGreaterThan(5);
-    for (const c of colours) expect(c.r).toBeGreaterThan(2 * c.b);
+    expect(lights.size).toBe(1);
+    const [light] = lights;
+    const seen = new Set<string>();
+    for (let t = 0; t < GLOW_ROUND; t += 4) {
+      room.update(t);
+      expect(light.value.r).toBeGreaterThan(2 * light.value.b);
+      seen.add(light.value.getHexString());
+    }
+    expect(seen.size).toBeGreaterThan(4);
   });
 
   it('floats its eggs up and down, and lets time pass in the water', () => {
