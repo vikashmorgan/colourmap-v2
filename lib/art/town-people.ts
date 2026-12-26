@@ -3,7 +3,7 @@
  * walks, found on the town's own map, so nobody ever stands in a wall however the houses change.
  */
 
-import { MARKET, PIRATE_SPOTS, PIT, type TownSide } from './faction-towns';
+import { MARKET, PIT, POSTS, type Post, type TownSide } from './faction-towns';
 import type { Spot, TownMap } from './town-walk';
 
 export interface Soul {
@@ -106,9 +106,9 @@ function stretch(map: TownMap, from: Spot, to: Spot): [Spot, Spot] | null {
   return best[1] - best[0] < 4 ? null : [at(best[0]), at(best[1])];
 }
 
-/** The spots kept for the pirates who have a name. */
+/** The spots kept for those who have a name. */
 const kept = (side: TownSide, [x, z]: Spot) =>
-  side === 'pirate' && Object.values(PIRATE_SPOTS).some((k) => Math.hypot(x - k.x, z - k.z) < 2.5);
+  POSTS[side].some((k) => Math.hypot(x - k.x, z - k.z) < 2.5);
 
 /** Everybody out this evening. The first few are the ones built in full. */
 export function townsfolk(side: TownSide, map: TownMap): Soul[] {
@@ -151,4 +151,26 @@ export function soulAt(s: Soul, t: number): { at: Spot; yaw: number } {
   const k = (out ? u : long * 2 - u) / long;
   const yaw = Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]) + (out ? 0 : Math.PI);
   return { at: [s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k], yaw };
+}
+
+/** How somebody walks their round: how fast (m/s), how long they stand at each end, and how long they
+ * take to turn about (s). */
+const ROUNDS = { pace: 2.1, rest: 6, turn: 1.4 };
+
+/** Where somebody with a name is at a moment: at their post, or on their round. */
+export function postAt({ x, z, yaw, to }: Post, t: number): { at: Spot; yaw: number } {
+  if (!to) return { at: [x, z], yaw };
+  const [dx, dz] = [to[0] - x, to[1] - z];
+  const { pace, rest, turn } = ROUNDS;
+  const walk = Math.hypot(dx, dz) / pace;
+  const half = walk + rest;
+  const u = t % (half * 2);
+  const back = u >= half;
+  const s = back ? u - half : u;
+  const k = Math.min(1, s / walk);
+  const q = back ? 1 - k : k;
+  // They stand a while first, and turn about just before they set off again.
+  const about = Math.max(0, (s - half + turn) / turn);
+  const way = Math.atan2(dx, dz) + (back ? Math.PI : 0);
+  return { at: [x + dx * q, z + dz * q], yaw: way + Math.PI * about * about * (3 - 2 * about) };
 }

@@ -7,8 +7,9 @@
 import * as THREE from 'three';
 import { buildRobot } from '@/components/drive/robots';
 import { groundBlob } from '@/components/drive/vehicles';
+import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import { buildRebel, type RebelKind, type RebelView, YOU } from '@/components/mothership/rebels';
-import { buildPirate, type PirateView } from '@/components/pirates/crew';
+import { buildPirate } from '@/components/pirates/crew';
 import { letGo, onlyOnCard } from '@/components/space/let-go';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
 import { desertSkin, mesas } from '@/components/space/mars-land';
@@ -18,6 +19,7 @@ import { spaceEnv } from '@/components/space/props';
 import { rebelTown } from '@/components/space/rebel-town';
 import { later, Slices } from '@/components/space/slices';
 import { sulfurGround, sulfurSkin } from '@/components/space/sulfur';
+import { Walker as Feet } from '@/components/space/walker';
 import {
   inTown,
   onPier,
@@ -25,7 +27,11 @@ import {
   PIRATE_LAKE,
   PIRATE_SHORE,
   PIRATE_SPOTS,
+  POSTS,
+  type Post,
   partOf,
+  REBEL_SPOTS,
+  type RebelName,
   TOWNS,
   type TownSide,
 } from '@/lib/art/faction-towns';
@@ -43,7 +49,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
-import { type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
+import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
 import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
 import { Crowd } from './people';
 
@@ -70,26 +76,30 @@ const FULL: Record<TownSide, readonly string[]> = {
 const NEAR = 32;
 /** And never more of them at once than this: each is as much to draw as a small house. */
 const MOST: Record<TownSide, number> = { rebel: 3, pirate: 2 };
-/** The pirates who have a name are drawn from nearer than this, and see you from here (m). */
+/** Those who have a name are drawn from nearer than this, and see you from here (m). */
 const NAMED = { drawn: 55, sees: 14 };
+/** And no more of the Rebels' robots at once than this, the nearest first: on a phone, and not. */
+const ROBOTS = { phone: 2, most: 3 };
 /** Where you come in: on the sand before the gate, with all of the town in the picture. */
 const START: Record<TownSide, Walker> = {
   rebel: { pos: [-201, 9], yaw: Math.PI / 2 + 0.05, speed: 0 },
   pirate: { pos: [-190, 10], yaw: Math.PI / 2 + 0.04, speed: 0 },
-};
-/** Who stands where in the Pirate town; nobody with a name lives anywhere else yet. */
-const SPOTS = {
-  rebel: [],
-  pirate: Object.entries(PIRATE_SPOTS) as [
-    keyof typeof PIRATE_SPOTS,
-    { x: number; z: number; yaw: number },
-  ][],
 };
 /** `side`: you walk a third into the picture, never in front of what you walk toward (m). */
 const CAMERA = { back: 7.6, up: 1.5, head: 3.1, side: 1.7 };
 /** The first look at a town (asked 2026-12-26: "everything has to be good photography, good
  * composition"): from low and far behind you through a long lens, then in to your shoulder. */
 const OPENING = { back: 27, low: 1.9, lens: 0.62, hold: 2.6, glide: 3.4 };
+
+/** Somebody with a place of their own. */
+interface Named {
+  group: THREE.Group;
+  post: Post;
+  /** Goes to where they are now, on their own feet. */
+  go?(at: readonly [number, number], yaw: number, dt: number): void;
+  update(t: number, look: number): void;
+  dispose(): void;
+}
 
 interface Figure {
   group: THREE.Group;
@@ -116,7 +126,9 @@ export class TownScene {
   private lamp: THREE.PointLight;
   private souls: Soul[] = [];
   private full: Figure[] = [];
-  private named: PirateView[] = [];
+  private named: Named[] = [];
+  /** Lamplight on the nearest of the Rebels' robots: the low sun is behind them all. */
+  private onThem = new THREE.PointLight('#ff9450', 0, 13, 1.4);
   private crowd: Crowd | null = null;
   private blobs: THREE.InstancedMesh | null = null;
   private tick: (t: number) => void = () => {};
@@ -170,6 +182,7 @@ export class TownScene {
     this.plan.add(this.you.group);
     this.lamp = new THREE.PointLight(this.side === 'rebel' ? '#ff9a48' : '#ff5a3a', 26, 15, 1.5);
     this.plan.add(this.lamp);
+    if (this.side === 'rebel') this.plan.add(this.onThem);
     this.building = new Slices(() => this.build());
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -260,7 +273,7 @@ export class TownScene {
       this.blobs = new THREE.InstancedMesh(
         (blob.geometry as THREE.BufferGeometry).rotateX(-Math.PI / 2),
         blob.material as THREE.Material,
-        this.souls.length + 1 + SPOTS[this.side].length,
+        this.souls.length + 1 + POSTS[this.side].length,
       );
       this.blobs.frustumCulled = false;
       this.blobs.renderOrder = 5;
@@ -275,17 +288,11 @@ export class TownScene {
         this.full[i] = this.dressed(v, THEIR_SCALE);
         this.plan.add(v.group);
       });
-    for (const [kind, at] of SPOTS[this.side])
-      later(() => {
-        // On a phone their furs have far fewer hairs.
-        const v = buildPirate(kind, this.env, !this.phone);
-        v.group.scale.multiplyScalar(THEIR_SCALE);
-        v.group.position.set(at.x, this.ground(at.x, at.z), at.z);
-        v.group.rotation.y = at.yaw;
-        inTheAir(v.group);
-        this.named.push(v);
-        this.plan.add(v.group);
-      });
+    if (this.side === 'rebel')
+      for (const who of Object.keys(REBEL_SPOTS) as RebelName[]) later(() => this.bringRobot(who));
+    else
+      for (const who of Object.keys(PIRATE_SPOTS) as (keyof typeof PIRATE_SPOTS)[])
+        later(() => this.bringPirate(who));
     later(() => {
       this.map = map;
       this.walker.pos = map.nearest(...this.walker.pos) ?? this.walker.pos;
@@ -293,6 +300,65 @@ export class TownScene {
       if (this.renderer.shadowMap) this.renderer.shadowMap.needsUpdate = true;
       this.snapCamera();
     });
+  }
+
+  private bringPirate(who: keyof typeof PIRATE_SPOTS) {
+    const post: Post = PIRATE_SPOTS[who];
+    // On a phone their furs have far fewer hairs.
+    const v = buildPirate(who, this.env, !this.phone);
+    v.group.scale.multiplyScalar(THEIR_SCALE);
+    v.group.position.set(post.x, this.ground(post.x, post.z), post.z);
+    v.group.rotation.y = post.yaw;
+    inTheAir(v.group);
+    this.named.push({
+      group: v.group,
+      post,
+      update: (t, look) => v.update(t, look),
+      dispose: () => v.dispose(),
+    });
+    this.plan.add(v.group);
+  }
+
+  private bringRobot(who: RebelName) {
+    const post = REBEL_SPOTS[who];
+    const { kind, choice, manner } = REBEL_CAST[who];
+    const v = this.dressed(buildRebel(kind, this.env, choice, !this.phone), THEIR_SCALE);
+    v.group.userData.robot = who;
+    // The shadows are worked out once, and they move.
+    v.group.traverse((o) => {
+      o.castShadow = false;
+    });
+    // Feet know the world, not the plan.
+    const feet = new Feet(
+      { leg: 1.1 * THEIR_SCALE, wide: 0.15 * THEIR_SCALE },
+      { floor: this.floor },
+      manner,
+    );
+    const town = TOWNS[this.side].at;
+    const go = ([x, z]: readonly [number, number], yaw: number, dt: number) => {
+      const [wx, wz] = inTown(town, x, z);
+      v.group.position.set(wx, this.floor(wx, wz), wz);
+      v.group.rotation.y = yaw + town.yaw;
+      feet.go(v.group, dt);
+    };
+    // They have just walked up, so they stand on one leg with the other at rest.
+    if (!post.to)
+      for (let i = 60; i >= -30; i--) {
+        const d = Math.max(0, i) * 0.05;
+        const { x, z, yaw } = post;
+        go([x - Math.sin(yaw) * d, z - Math.cos(yaw) * d], yaw, 1 / 30);
+      }
+    this.named.push({
+      group: v.group,
+      post,
+      go,
+      update: (t, look) => {
+        v.update(t, 0, feet);
+        v.look(look);
+      },
+      dispose: () => v.dispose(),
+    });
+    this.scene.add(v.group);
   }
 
   /** What is solid, off the metal the town is made of: cloth, light and smoke stop nobody. */
@@ -318,7 +384,9 @@ export class TownScene {
       const m = o.material as THREE.Material;
       if (!(m instanceof THREE.MeshStandardMaterial) || m.userData.air) return;
       if (black) m.color.multiplyScalar(0.6);
-      inAir(m, { ownSand: true });
+      // Every bristle of a crest would take the low sun's rim, and its colour be lost.
+      const crest = o.userData.part === 'bristles';
+      inAir(m, crest ? { ownSand: true, flat: true, key: 'crest' } : { ownSand: true });
     });
     return v;
   }
@@ -380,14 +448,14 @@ export class TownScene {
     // The great storms stay out in the desert.
     AIR.uStorm.value = 0;
     this.tick(this.t);
-    this.drawPeople();
+    this.drawPeople(dt);
     this.moveCamera(dt);
     this.tell();
     // Until it is built there is nothing to see but a floor.
     if (!this.building) this.renderer.render(this.scene, this.camera);
   }
 
-  private drawPeople() {
+  private drawPeople(dt: number) {
     const { t } = this;
     const { pos, yaw, speed } = this.walker;
     const y = this.ground(...pos);
@@ -431,16 +499,37 @@ export class TownScene {
       crowd.put(i, [at[0], h, at[1]], faces, near || close ? 0 : s.tall, stride, s.pace ? 1 : 0);
       blobs.setMatrixAt(i, flat.setPosition(at[0], h + 0.07, at[1]));
     });
+    const there = this.named.map((v) => postAt(v.post, t));
+    const away = there.map(({ at }) => Math.hypot(at[0] - pos[0], at[1] - pos[1]));
+    const most = this.side === 'pirate' ? away.length : this.phone ? ROBOTS.phone : ROBOTS.most;
+    const drawn = [...away].sort((a, b) => a - b)[most - 1] ?? NAMED.drawn;
     this.named.forEach((v, i) => {
-      const { x, y: foot, z } = v.group.position;
-      const far = Math.hypot(x - pos[0], z - pos[1]);
+      const {
+        at: [x, z],
+        yaw: faces,
+      } = there[i];
+      const far = away[i];
       const close = Math.hypot(x - this.camAt.x, z - this.camAt.z) < 3.4;
-      v.group.visible = far < NAMED.drawn && !close;
-      blobs.setMatrixAt(this.souls.length + 1 + i, flat.setPosition(x, foot + 0.07, z));
+      v.group.visible = far < NAMED.drawn && far <= drawn && !close;
+      const foot = this.ground(x, z) + 0.07;
+      blobs.setMatrixAt(this.souls.length + 1 + i, flat.setPosition(x, foot, z));
       if (!v.group.visible) return;
-      const turn = Math.atan2(pos[0] - x, pos[1] - z) - v.group.rotation.y;
+      v.go?.([x, z], faces, dt);
+      const turn = Math.atan2(pos[0] - x, pos[1] - z) - faces;
       v.update(t, far < NAMED.sees ? Math.atan2(Math.sin(turn), Math.cos(turn)) : 0);
     });
+    const first = away.indexOf(Math.min(...away));
+    if (this.side === 'rebel' && first >= 0) {
+      const [x, z] = there[first].at;
+      const from = Math.atan2(pos[0] - x, pos[1] - z) - 0.7;
+      this.onThem.position.set(
+        x + Math.sin(from) * 4,
+        this.ground(x, z) + 4.4,
+        z + Math.cos(from) * 4,
+      );
+      // It comes up as you come near, so it never jumps from one to another.
+      this.onThem.intensity = 30 * THREE.MathUtils.smoothstep(26 - away[first], 0, 12);
+    }
     crowd.done();
     blobs.instanceMatrix.needsUpdate = true;
   }

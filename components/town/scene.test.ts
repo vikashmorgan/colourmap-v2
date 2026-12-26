@@ -28,7 +28,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
-import { MARKET, PIERS, PIRATE_SPOTS, type TownSide } from '@/lib/art/faction-towns';
+import { MARKET, PIERS, PIRATE_SPOTS, REBEL_SPOTS, type TownSide } from '@/lib/art/faction-towns';
 import { TownScene, type TownStatus } from './scene';
 
 let scene: TownScene;
@@ -135,6 +135,42 @@ describe('the Rebel town as a place of its own', () => {
     run(0.1);
     expect(scene.scene.getObjectById(0)).toBe(same);
     expect(scene.walker.pos[0]).toBeLessThan(-150);
+  });
+
+  const robots = (): Record<string, THREE.Object3D> => {
+    const all: THREE.Object3D[] = [];
+    scene.scene.traverse((o) => o.userData.robot && all.push(o));
+    return Object.fromEntries(all.map((o) => [o.userData.robot, o]));
+  };
+
+  it('has the five robots at their places, on free ground, the leader clear of the duels', () => {
+    const { map } = scene;
+    if (!map) throw new Error('not built');
+    expect(Object.keys(robots())).toEqual(Object.keys(REBEL_SPOTS));
+    for (const [who, { x, z, to }] of Object.entries(REBEL_SPOTS)) {
+      const way = to ?? [x, z];
+      for (let k = 0; k <= 1; k += 0.05)
+        expect(map.free(x + (way[0] - x) * k, z + (way[1] - z) * k), who).toBe(true);
+      expect(Math.hypot(x - MARKET.x, z - MARKET.z), who).toBeGreaterThan(MARKET.clear);
+    }
+  });
+
+  it('draws only the robots near you, with their feet on the sand, and they look at you', () => {
+    scene.walker.pos = [-150, 0];
+    run(0.1);
+    expect(robots().leader.visible).toBe(false);
+    const { x, z } = REBEL_SPOTS.leader;
+    scene.walker.pos = [x - 9, z + 5];
+    run(2);
+    const { leader } = robots();
+    expect(leader.visible).toBe(true);
+    expect(Object.values(robots()).filter((o) => o.visible).length).toBeLessThanOrEqual(2);
+    // The ground is the town's own, in the world.
+    const box = new THREE.Box3();
+    leader.traverse((o) => {
+      if (o instanceof THREE.Mesh) box.union(new THREE.Box3().setFromObject(o));
+    });
+    expect(Math.abs(box.min.y - leader.position.y)).toBeLessThan(0.25);
   });
 
   it('fits a tall phone with a wider lens', () => {

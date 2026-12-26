@@ -129,6 +129,10 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     whose middle line it is given (`roman-brush.ts`); or a **fish's
     fin** ("needs to look more like fish fins"), bronze spines with a skin of metal between them and a
     notched edge, in three shapes: sail, spines, tail.
+  - Where they are: five in the Rebel town (`drive-towns.md`), and a captain who walks the hangar in place
+    of one of the Lanterns. The leader has the shield chest and the only red crest, the captains the chest
+    of bands under their long coats; the grille and the pistons are kept for others.
+    `components/mothership/rebel-cast.ts`.
   - Jackets, always open, "more straight, more loose", in one fall from the shoulder: a **captain's
     coat** on 2, 4 and 5 ("a bit like a blazer but more pirate, like captain style of jacket"), whose
     lapels run down the whole open front into long tails, with folded cuffs and dull bronze buttons; a

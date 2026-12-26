@@ -68,6 +68,33 @@ export const PIRATE_SPOTS = {
   grit: { x: -9, z: 5, yaw: -Math.PI / 2 },
 } as const;
 
+/** A place in a town's plan where somebody with a name stands, and which way they face; with `to`,
+ * they walk there and back. */
+export interface Post {
+  x: number;
+  z: number;
+  yaw: number;
+  to?: readonly [number, number];
+}
+
+/** Where the Rebels' robots are: their leader between the fires where the
+ * market opens on the desert; a captain
+ * before the bar and one at the fire, a pilot by the workshop, and a scout walking the gate. */
+export type RebelName = 'leader' | 'tallCaptain' | 'sandCaptain' | 'pilot' | 'scout';
+export const REBEL_SPOTS: Record<RebelName, Post> = {
+  leader: { x: 118.6, z: 13.6, yaw: -Math.PI / 2 - 0.3 },
+  tallCaptain: { x: -50, z: 8, yaw: Math.PI + 0.5 },
+  sandCaptain: { x: 32.6, z: -7.4, yaw: -0.8 },
+  pilot: { x: -12, z: -7.6, yaw: -0.6 },
+  scout: { x: -101, z: -7.4, yaw: Math.PI / 2, to: [-76, -7.4] },
+};
+
+/** Everybody with a place of their own, on each side. */
+export const POSTS: Record<TownSide, readonly Post[]> = {
+  rebel: Object.values(REBEL_SPOTS),
+  pirate: Object.values(PIRATE_SPOTS),
+};
+
 /** What the part of town at a place in its plan is called. */
 export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
