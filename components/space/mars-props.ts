@@ -39,6 +39,7 @@ import { marsOasis } from './oasis';
 import { cutPortal } from './rings';
 import { later } from './slices';
 import { sulfurLakes } from './sulfur';
+import { type WallVillageView, wallVillage } from './wall-village';
 
 /** The dusty Mars sky the fight there is fought under. */
 export const MARS_SKY = '#a2623c';
@@ -277,6 +278,12 @@ export function marsWorld(): MarsWorldView {
   });
   // The cliff city, the crater city and the mesa towns (lib/art/mars-towns.ts).
   add(() => marsTowns(MARS_GROUND).group);
+  // The village on the cliff city's wall (lib/art/wall-village.ts).
+  let village: WallVillageView | null = null;
+  stand(() => {
+    village = wallVillage();
+    return village.group;
+  });
   add(() => formations(MARS_GROUND));
   // The copper crystals and the fallen meteorite (lib/art/space-crystals.ts).
   let crystals: ReturnType<typeof marsCrystals> | null = null;
@@ -318,6 +325,7 @@ export function marsWorld(): MarsWorldView {
       eagles?.update(t);
       city?.update(t);
       rail?.update(t, camera);
+      village?.update(t, camera);
       for (const d of deep) d.update(t);
     },
     haze(camera, out) {

@@ -40,8 +40,13 @@ describe('the cliff city, the crater city and the mesa towns', () => {
     const ownTags = new Set(town.map((s) => s.tag));
     // Crystals grow close round the towns; they are checked in space-crystals.test.ts.
     // The railway stops at each; that it touches none is checked in mars-rail.test.ts.
+    // The wall village is built onto the cliff city; wall-village.test.ts checks how they join.
     const others = all.filter(
-      (s) => !ownTags.has(s.tag) && s.tag !== 'crystal' && !s.tag.startsWith('rail'),
+      (s) =>
+        !ownTags.has(s.tag) &&
+        s.tag !== 'crystal' &&
+        s.tag !== 'wall-village' &&
+        !s.tag.startsWith('rail'),
     );
     for (const s of town) {
       const p: Vec3 =

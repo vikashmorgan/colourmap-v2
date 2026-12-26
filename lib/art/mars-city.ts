@@ -23,6 +23,7 @@ import { marsTownSolids } from './mars-towns';
 import { worksSolid } from './pulse-works';
 import type { Vec3 } from './space';
 import { marsCrystalSolids } from './space-crystals';
+import { villageSolids } from './wall-village';
 
 /** A solid you cannot fly through: a box, a standing column, or a ball. */
 export type MarsSolid =
@@ -503,7 +504,7 @@ export function marsCitySolids(ground: number): MarsSolid[] {
     r: o.dome,
     tag: 'outcrop-dome',
   });
-  out.push(...marsTownSolids(ground));
+  out.push(...marsTownSolids(ground), ...villageSolids(ground));
   out.push(...magmaSolids(ground), ...worksSolid(ground, MARS_ARCH));
   out.push(...marsCrystalSolids(ground));
   for (const s of MARS_SHIPS) out.push(...marsShipSolids(s, ground));

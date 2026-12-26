@@ -38,11 +38,33 @@ export const CLIFF_WALLS: [number, number][] = [
   [CLIFF_GAP.z + CLIFF_GAP.half, MARS_CLIFF.z1],
 ];
 
-/** Bridges over the canyon: how high, and how far in from the face. */
+/** Bridges over the canyon: how high, and how far in from the face. Their decks lie level with the
+ * fifth and the first street of the wall village (wall-village.ts), and rise between them: no bridge
+ * is flat (asked 2026-12-26: "if it's too flat, horizontal, it looks a bit bad"). */
 export const CLIFF_BRIDGES = [
-  { y: 392, in: 92 },
-  { y: 120, in: 110 },
+  { y: 366.2, in: 92, rise: 15, span: 54 },
+  { y: 78.2, in: 110, rise: 12, span: 54 },
 ];
+
+/** How high a bridge over the canyon is at a place along it: level at its ends, bowed between. */
+export function bowAt(b: { y: number; rise: number; span: number }, z: number): number {
+  return b.y + b.rise * Math.max(0, 1 - ((z - CLIFF_GAP.z) / b.span) ** 2);
+}
+
+/** The solid of a bowed bridge, in a few steps: from `under` its line to `over` it. */
+export function bowBoxes(
+  b: { y: number; rise: number; span: number },
+  half: number,
+  under: number,
+  over: number,
+): { y: [number, number]; z: [number, number] }[] {
+  const n = 6;
+  return Array.from({ length: n }, (_, i) => {
+    const [p, q] = [i, i + 1].map((k) => CLIFF_GAP.z - half + (k / n) * half * 2);
+    const at = [bowAt(b, p), bowAt(b, q)];
+    return { y: [Math.min(...at) - under, Math.max(...at) + over], z: [p, q] };
+  });
+}
 
 /** What stands on top of the wall: how far in from the face, where along it, and how big. */
 export const CLIFF_TOPS = [
@@ -311,12 +333,13 @@ export function marsTownSolids(ground: number): MarsSolid[] {
     tag: 'cliff-smelter',
   });
   for (const b of CLIFF_BRIDGES)
-    out.push({
-      kind: 'box',
-      min: [c.x - b.in - 9, ground + b.y - 9, g.z - g.half],
-      max: [c.x - b.in + 9, ground + b.y + 9, g.z + g.half],
-      tag: 'cliff-bridge',
-    });
+    for (const { y, z } of bowBoxes(b, g.half, 9, 9))
+      out.push({
+        kind: 'box',
+        min: [c.x - b.in - 9, ground + y[0], z[0]],
+        max: [c.x - b.in + 9, ground + y[1], z[1]],
+        tag: 'cliff-bridge',
+      });
   for (const t of CLIFF_TOPS)
     out.push({
       kind: 'column',

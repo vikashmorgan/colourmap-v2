@@ -1861,3 +1861,39 @@ fight."
 - Cactuses that fight come later.
 - Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
   `components/space/mars-cacti.ts` (how they look).
+
+## Round 58: the wall village (built 2026-12-26)
+
+Asked 2026-12-26 of the cliff city, the rocky wall with the capsule homes: "How can we make that wall more alive so it
+feels like a little town for the video game? With stairs on it or something like that. Or a lift, that goes up
+that looks cool and futuristic in glass. Container or a chrome container or a mix of both. And then cables
+running through it, and the feeling that it becomes a bit of a livable village in the long run … So you can
+have a cool view from the top, something happens on top … And maybe bridges from the left to the right." Then:
+"smart use of fabrics, maybe red, dark red burgundy fabrics, a bit desaturated by the sand"; "places that
+have been transformed by time into something they weren't meant to be"; "the rebels also have the wall"; desert people, but
+"differentiated from Dune"; and "everything has to be good photography, good composition when you see it".
+
+- **What it was, what time made of it:** a mine's sleeping wall. The old ore hoist still stands before the
+  passage; now it carries a lift.
+- **Five streets** along both walls and into the passage, with railings, lamps and awnings. They pass most of the older
+  homes near the passage and go round each dome as a balcony. New homes stand on them: copper capsules, rooms
+  behind glass, and doorways of patched metal with curtains and tin roofs.
+- **Stairs** on both walls, from the lowest street to the top without a gap.
+- **The lift:** two tubes of glass with chrome cabins, one going up as the other comes down, stopping at every
+  street. The hoist's wheels turn with them.
+- **Bridges** cross the passage at three new heights: under cloth, in a tube of glass, and a high arch from square
+  to square. All land on a floor at both ends. The two older bridges now lie level with the first
+  and the fifth street, and a footbridge comes in from the railway hall. The way for ships through the passage stays open.
+- **No bridge is flat** (asked 2026-12-26: "if it's a bridge, if it's too flat, horizontal, it looks a bit bad. If it has a
+  bit of curve or diagonals, it gives it that feeling of ratchet"): all five rise in a bow from level ends, and
+  their rails, lights, glass, cloth and people follow it.
+- **On top:** a square on each side with stalls under cloth and a fire. People let paper lanterns go there, which
+  drift up on the wind. A round lookout with a glass floor stands out over the desert, before the sun.
+- **Cloth**, sparingly: dark burgundy dulled by sand, some of it torn, woven with a plain band of diamonds,
+  moving in the same wind as the dust. One kit for every place on Mars.
+- **People** in short square ponchos, flat hats and amber goggles. No hoods, no long robes, no black suits.
+- **Lamps** beat slowly together, as in every Rebel place.
+- **Walked floors are matt and dark**, so toward the low sun people and cloth catch the light, not the ground.
+- **Solid to ships.** Far off, what moves rests, and the works are drawn coarse.
+- Code: `lib/art/wall-village.ts` (where everything is), `lib/art/town-beat.ts` (the lamps' rhythm),
+  `components/space/wall-village.ts` (how it looks), `components/space/cloth.ts` (the cloth kit).
