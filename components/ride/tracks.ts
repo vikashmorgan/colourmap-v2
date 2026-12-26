@@ -8,15 +8,17 @@
 import * as THREE from 'three';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 
-/** What made a mark. A `paw` has the lizard's toes; `left` ones are mirrored. */
-export type Mark = 'paw' | 'boot' | 'tail' | 'furrow';
-const KIND: Record<Mark, number> = { paw: 0, boot: 1, tail: 2, furrow: 3 };
+/** What made a mark. A `paw` has the lizard's toes; `left` ones are mirrored. A `dot` is the point of
+ * Dalí's sword, or the knuckles of his anteater. */
+export type Mark = 'paw' | 'boot' | 'tail' | 'furrow' | 'dot';
+const KIND: Record<Mark, number> = { paw: 0, boot: 1, tail: 2, furrow: 3, dot: 4 };
 /** Half its width and half its length (m). */
 export const MARK_SIZE: Record<Mark, [number, number]> = {
   paw: [0.95, 0.95],
   boot: [0.2, 0.34],
   tail: [0.42, 1.0],
   furrow: [1.45, 1.5],
+  dot: [0.13, 0.13],
 };
 /** Seconds until a mark is blown over, and how far off marks still show (m). */
 export const MARK_LIFE = 90;
@@ -58,6 +60,7 @@ const FRAGMENT = `
       float d = max(pad(p, vec2(0.0, 0.3), vec2(0.66, 0.6)), pad(p, vec2(0.0, -0.6), vec2(0.54, 0.34)));
       return d * (0.8 + 0.2 * sin(p.y * 26.0));
     }
+    if (vKind > 3.5) return pad(p, vec2(0.0), vec2(0.7));
     // Each fades out as the next, half its length on, fades in.
     float ends = 1.0 - abs(p.y);
     if (vKind < 2.5) return 0.95 * ends * (1.0 - smoothstep(0.1, 0.75, abs(p.x)));
