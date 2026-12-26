@@ -24,6 +24,10 @@ describe('what a blade fight sounds like', () => {
     };
     expect(bladeCue({ ...at, parry: true }, ear)?.kind).toBe('parry');
     expect(bladeCue({ ...at, parry: false }, ear)?.kind).toBe('clash');
+    // Up in the air it rings deeper than any other.
+    const up = bladeCue({ ...at, parry: false, air: true }, ear);
+    expect(up?.kind).toBe('parry');
+    expect(up?.pitch).toBeLessThan(0.8);
   });
 
   it('voices the mounds: a way falling open, something hatching, the roof coming down', () => {

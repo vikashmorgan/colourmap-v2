@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AIR,
   BODIES,
   type Command,
   chooseMove,
@@ -11,6 +12,7 @@ import {
   HANG,
   LOCK,
   newDuel,
+  PAUSE,
   type Pad,
   type Power,
   paceOf,
@@ -57,6 +59,8 @@ function facing(kind: FoeKind, gap = 2.4, stage = STAGES.findIndex((s) => s.foes
   f.act = 'free';
   f.yaw = 0;
   f.wait = 99;
+  f.pause = 0;
+  d.pauseWait = 99;
   d.you.pos = [0, 7];
   d.turn = 99;
   run(d, DT);
@@ -125,6 +129,24 @@ describe('jumping', () => {
     expect(FLIP_TOP[1]).toBeGreaterThan(FLIP_TOP[0] + 2);
   });
 
+  it('goes over three times on a fourth press, higher still, and no more than that', () => {
+    const { d } = facing('guard', 9);
+    for (let i = 0; i < 5; i++) tap(d, 'jump', 0.12);
+    expect(d.you.turns).toBe(3);
+    let top = 0;
+    let left = 9;
+    let land: DuelEvent | undefined;
+    for (let i = 0; i < 200 && !land; i++) {
+      stepDuel(d, pad(), DT);
+      top = Math.max(top, d.you.y);
+      if (d.you.act === 'air') left = d.you.spinTo - d.you.spin;
+      land = d.events.find((e) => e.type === 'land');
+    }
+    expect(top).toBeGreaterThan(FLIP_TOP[2] - 0.4);
+    expect(left).toBeLessThan(0.5);
+    expect(land).toMatchObject({ id: 0, turns: 3 });
+  });
+
   it('comes all the way round before the feet are down', () => {
     const { d } = facing('guard', 9);
     tap(d, 'jump', 0.25);
@@ -150,6 +172,7 @@ describe('jumping', () => {
     [0, 'fall'],
     [1, 'wheel'],
     [2, 'comet'],
+    [3, 'comet'],
   ])('cuts differently out of %i turns', (turns, move) => {
     const { d } = facing('guard', 4);
     tap(d, 'jump', 0.2);
@@ -505,6 +528,99 @@ describe('the powers of the four arenas', () => {
     d.charge = 1;
     tap(d, 'push', 0.3);
     expect(d.called?.mine).toBe(true);
+  });
+});
+
+describe('blades that meet in the air', () => {
+  /** Both off the floor and closing, this high; then you cut. */
+  function meeting(y: number) {
+    const { d, f } = facing('rival', 3);
+    for (const o of [d.you, f]) {
+      o.act = 'air';
+      o.t = 0.3;
+      o.y = y;
+      o.vy = 0;
+    }
+    const seen = tap(d, 'strike', 0.4);
+    return { d, f, seen };
+  }
+
+  it('stop each other there, and hurt nobody', () => {
+    const { d, f, seen } = meeting(3);
+    expect(seen.filter((e) => e.type === 'clash')).toMatchObject([{ a: 0, b: f.id, air: true }]);
+    expect(has(seen, 'hit')).toBe(false);
+    expect([d.you.act, f.act]).toEqual(['blown', 'blown']);
+  });
+
+  it('throw the two of them apart, over backwards, and they slide to a stop facing each other', () => {
+    const { d, f } = meeting(3);
+    const start = Math.hypot(d.you.pos[0] - f.pos[0], d.you.pos[1] - f.pos[1]);
+    let over = 0;
+    let slid = 0;
+    for (let i = 0; i < 200; i++) {
+      run(d, DT);
+      over = Math.min(over, d.you.spin);
+      slid = Math.max(slid, d.you.skid);
+    }
+    expect(over).toBeLessThan(-Math.PI * 1.5);
+    expect(slid).toBeGreaterThan(AIR.skid - 0.1);
+    expect(d.you.act).toBe('free');
+    expect(d.you.spin).toBe(0);
+    expect(Math.hypot(d.you.pos[0] - f.pos[0], d.you.pos[1] - f.pos[1])).toBeGreaterThan(start + 3);
+  });
+
+  it('only bend them back when there is no height to turn over in', () => {
+    const { d } = meeting(1.4);
+    let over = 0;
+    for (let i = 0; i < 120; i++) {
+      run(d, DT);
+      over = Math.min(over, d.you.spin);
+    }
+    expect(over).toBeLessThan(-0.5);
+    expect(over).toBeGreaterThan(-1.2);
+  });
+
+  it('do so again only after a while', () => {
+    const { d, f } = meeting(3);
+    run(d, 1.6);
+    for (const o of [d.you, f]) {
+      o.act = 'air';
+      o.y = 3;
+    }
+    f.pos = [d.you.pos[0], d.you.pos[1] - 3];
+    expect(tap(d, 'strike', 0.3).some((e) => e.type === 'clash' && e.air)).toBe(false);
+  });
+
+  it('come about because Eclipse leaps up to meet you', () => {
+    const { d, f } = facing('rival', 3);
+    d.rand = () => 0.3;
+    tap(d, 'jump', 0.2);
+    tap(d, 'strike', 0.1);
+    expect(['air', 'blown']).toContain(f.act);
+  });
+});
+
+describe('the moments in between', () => {
+  it('Eclipse lets you look at it before it begins, and stands off now and then', () => {
+    const d = newDuel(4, () => 0.99);
+    run(d, 1.1);
+    const f = d.foes[0];
+    expect(f.pause).toBeGreaterThan(1);
+    d.you.pos = [f.pos[0], f.pos[1] + 7];
+    const seen = run(d, 1);
+    expect(has(seen, 'swing')).toBe(false);
+    expect(Math.hypot(...f.vel)).toBeLessThan(0.2);
+    f.pause = 0;
+    d.pauseWait = 0;
+    run(d, DT * 2);
+    expect(f.pause).toBeGreaterThan(PAUSE.time);
+  });
+
+  it('gives it up the moment you come for it', () => {
+    const { d, f } = facing('rival', 2.4);
+    f.pause = PAUSE.time;
+    run(d, DT);
+    expect(f.pause).toBe(0);
   });
 });
 

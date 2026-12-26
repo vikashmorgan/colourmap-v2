@@ -2,7 +2,7 @@
 
 Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/blade-moves.ts`.
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
-`components/blade/{scene,body,hands,marks,light,slice,place,arena-place}.ts`. Movement between moves:
+`components/blade/{scene,body,hands,clear,marks,light,slice,place,arena-place}.ts`. Movement between moves:
 `lib/art/blade-flow.ts`. Walking: `lib/art/blade-gait.ts`. Places: `lib/art/blade-places.ts`.
 Panel: `components/BladeDuel.tsx`.
 
@@ -32,6 +32,14 @@ more dramatic with a clear focus on the best view angle behind to show landscape
 view, but then it goes to second view where it's really like from sideways … so you have a better view of the
 background. Like a second phase in the standoff."
 
+Asked 2026-12-26: "I need more like power pauses in between the fights … And maybe some of the where they hit
+in the air against the other boss … and they jump and hit the sabers in the air. Their bodies need to react to
+it as they move then back, because right now their bodies stay like straight up. And then maybe you can have
+like the triple front flip, but also a double front flip, so it depends how many times you jump … Or just one
+… So those are all different, a bit in design. And like sometimes when they're in the distance, they do those
+like power pauses … the sword goes through their head, right? It blocks with their head, which is not
+realistic."
+
 ## The fight
 
 You are Lantern, or Shades when you swapped to him for this visit (`drive-mothership.md`, "The
@@ -44,8 +52,8 @@ the same round.
 
 - **Strike.** Toward whoever you face, or with nobody there, the way you push the stick. Four cuts in a chain, the fourth a full turn. Two chains take turns: down, down, level,
   round; and down, back up the same line, down, round. With the stick forward and a gap, a dash.
-- **Jump.** Once: high. Again in the air: a front flip (4.6 m up). A third time: a double (7.6 m up,
-  however quickly you pressed). The turn takes the whole flight and opens out before the floor. Pulling back, the first
+- **Jump.** Once: high. Again in the air: a front flip (4.6 m up). A third time: a double (7.6 m), a fourth:
+  a triple (10.2 m), however quickly you pressed. The turn takes the whole flight and opens out before the floor. Pulling back, the first
   press is a back flip. A cut out of each is its own move: drop cut, wheel cut (goes through a guard),
   comet (lands with a ring that throws everyone near), and out of a back flip, a shot back in.
 - **Guard.** Hold it. Raised at the last moment it turns the blow back and opens them.
@@ -110,6 +118,35 @@ and cool. Guards and Eclipse are cut in two as well. No blood.
   far you have pushed. Everything else on the screen steps back. The loser is thrown, in a burst of the
   winner's light.
 
+## Blades that meet in the air
+
+- **When.** You and somebody with a blade are both off the floor, near each other, and one of you cuts.
+  Eclipse often leaps up to meet you when you come down on it. At most every 4 s.
+- **What happens.** Both swing in, the blades touch between them and the world holds its breath. Then a
+  flash, and each is thrown back: arms flung up, the chest bent back, the legs trailing. With 2 m or more
+  under them they fold and turn right over backwards; lower, they only bend and come upright. They land
+  low, a hand down, and slide to a stop still facing each other. It hurts nobody.
+- On the ground too, a block now goes through the chest of the one who takes it, not only the arms.
+
+## The moments in between
+
+- **Held poses.** With room (about 4 m) and nothing asked of you, you take up a pose and hold it for 2.3 s;
+  then the blade goes once round, and the next one. Yours: the blade level over your head with a hand out
+  after it; low on a bent knee, the blade swept behind; upright, the blade straight up at the shoulder; side
+  on, arm and blade one long line. Eclipse's: arms wide, come then; the blade behind it and a hand held out
+  to take you; crouched long and low; drawn up tall with the blade over its shoulder.
+- **When Eclipse stops.** It poses as it comes in, after blades met in the air, after a lock, and at most
+  every 7 s when there is room: it steps off to about 5.6 m and stands there for two seconds. Come within
+  3.2 m, or cut at it, and it is over.
+- When the last one of a round falls you hold one more.
+
+## Never through a head
+
+A blade that would run through a head, its own fighter's or the other's, goes round it, over the helmet
+(`components/blade/clear.ts`). Overhead cuts pass beside the head and come down in front of it. Measured over
+12,000 frames of simulated fights: a blade was in its own fighter's head in about one frame in seven before and
+in none after, and in the other's in 241 before and 11 after, never deeper than 13 cm.
+
 ## Holding the blade
 
 - Both fists close on the hilt, one under the other, through every move; only a push lets one go, and
@@ -126,7 +163,9 @@ and cool. Guards and Eclipse are cut in two as well. No blood.
 - **Running** with nobody near, the blade trails low behind in one hand and the other arm swings.
 - **The spine bends** at the waist: hips and chest are two parts. The hips begin every cut and the
   shoulders follow; the weight goes over the front foot.
-- **Flips.** Long as it leaves the floor, folded tight while it turns, opened out to land. Out of a double
+- **Flips.** Each number its own shape. One: long and open, an arc over the top, arms wide. Two: folded, the
+  blade out to one side so it draws the circle. Three: a ball, the blade held in front of the shins, a wheel
+  of light. All open out to land, and from two on the floor answers with a ring. Out of a double or triple
   flip you come down on one knee, a hand on the floor, the blade swept out behind, unless you cut or walk
   on.
 
@@ -161,7 +200,7 @@ bloom pass; every glow is its own soft edge.
 
 ## Timing
 
-Eight passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
+Nine passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
 by stepping the chain at 240 steps a second. "Still" is the share of the chain the blade moves under
 3 m/s; "held" the share of the fight the world stands still on blows.
 
@@ -174,7 +213,8 @@ by stepping the chain at 240 steps a second. "Still" is the share of the chain t
 | 5. Kept until Dec 25 | 0.29 s | 2% | 88 m/s | 11.3% | 25 s | One line of movement, a little hurried |
 | 6. Longer swings, no stops | 0.37 s | 2% | 90 m/s | 10.0% | 25 s | You see the whole swing, and it runs on |
 | 7. Two chains in turn, high flips | 0.37 s | 2% | 90 m/s | 10.1% | 26 s | The same pace, less the same every time |
-| 8. Now: long locks in two parts, one or two a fight | 0.37 s | 2% | 90 m/s | 9.7% | 30 s | The same cuts, with a held breath in the middle |
+| 8. Long locks in two parts, one or two a fight | 0.37 s | 2% | 90 m/s | 9.7% | 30 s | The same cuts, with a held breath in the middle |
+| 9. Now: held poses, and one or two clashes in the air a fight | 0.37 s | 2% | 90 m/s | 9.4% | 33 s | Room to look at each other between the blows |
 
 A press up to 0.3 s early still counts; in every pass about 95% of presses were answered. Your hand on
 it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.

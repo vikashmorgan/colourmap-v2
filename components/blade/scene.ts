@@ -20,6 +20,7 @@ import {
   type Fighter,
   type FoeKind,
   foeOf,
+  gapOf,
   newDuel,
   type Pad,
   type Prompt,
@@ -35,6 +36,7 @@ import {
 import { DRIVE, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
 import type { MainCharacter } from '@/lib/art/main-character';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
+import type { Ball } from './clear';
 import { Marks } from './marks';
 
 export interface DuelStatus {
@@ -476,7 +478,7 @@ export class DuelScene {
       const { body } = fist;
       if (f.act === 'down') body.want = [0, 0];
       else body.want = [1, f.kind === 'rival' && f.phase >= 2 ? 1 : 0];
-      body.update(f, w, this.gap(f));
+      body.update(f, w, this.gap(f), this.heads(f));
       body.flash(f.hurt ** 3);
       shade(f, 1);
       body.edges.forEach((e, i) => {
@@ -499,6 +501,14 @@ export class DuelScene {
     else this.onHum(this.speeds.get(0)?.v ?? 0, other.length ? Math.max(...other) : null);
   }
 
+  /** The heads within reach of a fighter's blade: those of whoever it fights. */
+  private heads(f: Fighter): Ball[] {
+    const { you, foes } = this.duel;
+    return (f.id === 0 ? foes : [you])
+      .filter((o) => gapOf(o, f) < 4.5)
+      .flatMap((o) => this.fists.get(o.id)?.body.skull() ?? []);
+  }
+
   /** How far the nearest one to fight is (m). */
   private gap(f: Fighter) {
     const { you, foes } = this.duel;
@@ -516,7 +526,8 @@ export class DuelScene {
       const late = Math.abs(a.t - MOVES[a.move].hit);
       const blow =
         a.act === 'strike' && b.act === 'guard' && late < 0.07 && (a.stopped || !a.struck);
-      if (!blow && !(a.act === 'lock' && b.act === 'lock')) return;
+      const aloft = a.act === 'blown' && b.act === 'blown' && a.t < 0.03;
+      if (!blow && !aloft && !(a.act === 'lock' && b.act === 'lock')) return;
       const [on, to] = touching(p.body.edges[0], q.body.edges[0]);
       const apart = on.sub(to);
       p.body.lean(apart.clone().multiplyScalar(-0.35));
@@ -525,7 +536,7 @@ export class DuelScene {
     };
     for (const f of foes) {
       pair(you, f);
-      if (f.act !== 'lock') pair(f, you);
+      if (f.act !== 'lock' && f.act !== 'blown') pair(f, you);
     }
     for (const [id, f] of this.fists) if (!leaning.has(id)) f.body.lean(null);
   }
@@ -596,6 +607,17 @@ export class DuelScene {
         // Never drawn off away from the two of them, however the blades lay as they met.
         const mid = vec(e.pos, e.y);
         if (at.distanceTo(mid) > 1) at.lerp(mid, 0.7);
+        if (e.air) {
+          // Up there the two of them are thrown apart in one great flash.
+          this.sparks.burst(at, 150, 16, null, new THREE.Color(1, 0.8, 0.5));
+          this.pop(at, 6, 1);
+          this.rings.open(at, LIGHT.mine, 0.3, 5, 0.55, ahead(this.view).negate(), 1.1);
+          this.rings.open(vec(e.pos, 0.03), LIGHT.guard, 0.6, 7, 0.8, null, 0.8, 0.05);
+          this.shake = Math.max(this.shake, 0.7);
+          this.kick = 1;
+          this.hits.push({ at: e.pos, power: 0.8 });
+          break;
+        }
         this.sparks.burst(
           at,
           e.parry ? 90 : 46,
@@ -730,6 +752,12 @@ export class DuelScene {
           this.sparks.burst(vec(f.pos, 0.1), 30, 7, null);
           this.rings.open(vec(f.pos, 0.03), LIGHT.guard, 0.4, 3, 0.45, null, 0.7);
           this.shake = Math.max(this.shake, 0.25);
+        } else if (f && (e.turns ?? 0) > 1) {
+          // Down from two turns, and harder from three.
+          const n = e.turns ?? 0;
+          this.rings.open(vec(f.pos, 0.03), LIGHT.guard, 0.3, 1 + n, 0.45, null, 0.5);
+          this.sparks.burst(vec(f.pos, 0.08), n * 14, 6, null);
+          this.shake = Math.max(this.shake, n * 0.1);
         }
         break;
       }
