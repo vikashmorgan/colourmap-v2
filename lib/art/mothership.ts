@@ -40,7 +40,7 @@ export interface Gate {
   open: number;
 }
 
-export type ThingId = 'ship' | 'seal' | 'figure' | 'commander' | 'switch';
+export type ThingId = 'ship' | 'gate' | 'seal' | 'figure' | 'commander' | 'switch';
 
 export interface Thing {
   id: ThingId;
@@ -72,7 +72,8 @@ export interface Ship {
   /** The ball room's lights, 0..1 (the pirates). */
   lights: number;
   lightsOn: boolean;
-  /** Boarding your ship: seconds into the launch, or -1. */
+  /** Boarding your ship: seconds into the launch, or -1. It ends at LAUNCH_TIME and stays there: you
+   * are out in space, never back on the pod. */
   launch: number;
   /** Things that just happened, for the panel. */
   events: ShipEvent[];
@@ -85,6 +86,8 @@ export type ShipEvent =
   | { type: 'holy' }
   | { type: 'lights' }
   | { type: 'launch' }
+  /** Deep in the launch tunnel: the light ahead starts to fill your eyes. */
+  | { type: 'away' }
   | { type: 'launched' }
   | { type: 'say'; text: string };
 
@@ -107,17 +110,24 @@ export const REACH = 6;
 export const GATE_NEAR = 10;
 export const GATE_SPEED = 1.6;
 /** How far a step can rise or fall onto another region. */
-export const STEP = 1.2;
-/** The launch: seconds to lift, to line up, then the boost out; the whole run. */
-export const LIFT = 2.2;
-export const ALIGN = 1.2;
-export const LAUNCH_TIME = 4.6;
+export const STEP = 1.3;
+/** The launch: seconds to lift, to slide out and line up, then the boost; the whole run. */
+export const LIFT = 1.8;
+export const ALIGN = 1.8;
+export const LAUNCH_TIME = 6.4;
+/** Seconds into the launch when the light at the tunnel's end starts to fill the screen. */
+export const AWAY_AT = LAUNCH_TIME - 0.6;
 /** The hangar's size, where your ship stands, the triangle gate at its end. */
 export const HANGAR = { x: 34, z0: 0, z1: 170, height: 34 };
 /** Your ship's launch pod, in the left row of parked ships so the hall's middle stays a free
  * walkway to the gate (asked 2026-12-21: "make sure that the main corridor is free"). */
-export const YOUR_SHIP: Vec2 = [-19, 92];
+export const YOUR_SHIP: Vec2 = [-20, 92];
 export const TRIANGLE_GATE: Vec2 = [0, 170];
+/** The gate is the mouth of a launch tunnel, a triangle all the way: half its base, its height, how
+ * long it runs to open space, and how far in you may walk. */
+export const LAUNCH_TUNNEL = { half: 15.5, height: 22, long: 210, walk: 34 };
+/** How high your ship flies down it. */
+export const FLY_AT = 7.5;
 /** The rooms behind it: centres and radii. */
 export const COMMAND = { c: [0, -48] as Vec2, r: 30 };
 export const SACRED = { c: [0, -122] as Vec2, r: 22 };
@@ -146,10 +156,46 @@ export function beltAt(ship: Ship, p: Vec2): -1 | 0 | 1 {
 }
 
 /** The ships parked down both sides of the hangar, in rows (x, z). */
-export const PARKED: Vec2[] = [20, 46, 72, 116, 142].flatMap((z) => [
+export const PARKED: Vec2[] = [18, 42, 66, 118, 142].flatMap((z) => [
   [-22, z] as Vec2,
   [22, z] as Vec2,
 ]);
+
+/** A round dais of three steps you walk up: under every ship, and in the command room. */
+export interface Pad3 {
+  at: Vec2;
+  /** The top step's radius, how much wider each step below it is, and how high each one is. */
+  top: number;
+  tread: number;
+  rise: number;
+}
+
+export const DAIS_STEPS = 3;
+export const PARKED_PAD = { top: 8, tread: 1.5, rise: 0.32 };
+export const YOUR_PAD = { top: 11, tread: 1.7, rise: 0.4 };
+export const COMMAND_PAD = { top: 5.6, tread: 2.2, rise: 0.4 };
+export const PADS: Pad3[] = [
+  ...PARKED.map((at) => ({ at, ...PARKED_PAD })),
+  { at: YOUR_SHIP, ...YOUR_PAD },
+  { at: COMMAND.c, ...COMMAND_PAD },
+];
+/** Your foot starts up a step this far before its edge, and is on it this far after. */
+const FOOT = 0.45;
+
+/** How high the steps under the ships lift you there: 0 on the bare floor. */
+export function padAt(p: Vec2): number {
+  for (const { at, top, tread, rise } of PADS) {
+    const d = Math.hypot(p[0] - at[0], p[1] - at[1]);
+    if (d > top + tread * (DAIS_STEPS - 1) + FOOT) continue;
+    let y = 0;
+    for (let i = 0; i < DAIS_STEPS; i++) {
+      const u = Math.max(0, Math.min(1, (top + tread * i + FOOT - d) / (FOOT * 2)));
+      y += rise * u * u * (3 - 2 * u);
+    }
+    return y;
+  }
+  return 0;
+}
 
 /* ── Building a ship ───────────────────────────────────────── */
 
@@ -159,6 +205,13 @@ export function rebelShip(): Ship {
       room: 'hangar',
       shape: 'rect',
       box: [-HANGAR.x, HANGAR.z0, HANGAR.x, HANGAR.z1 - 4],
+      y: 0,
+    },
+    // In through the triangle gate, a little way down the launch tunnel.
+    {
+      room: 'hangar',
+      shape: 'rect',
+      box: [-10, HANGAR.z1 - 4.5, 10, HANGAR.z1 + LAUNCH_TUNNEL.walk],
       y: 0,
     },
     // Corridor from the hangar to the command room.
@@ -185,6 +238,7 @@ export function rebelShip(): Ship {
     ],
     things: [
       { id: 'ship', pos: YOUR_SHIP, y: 0, label: 'Board your ship' },
+      { id: 'gate', pos: [0, HANGAR.z1 + 8], y: 0, label: 'Board your ship' },
       { id: 'commander', pos: [8, -48], y: 0, label: 'Talk to the Commander' },
       { id: 'seal', pos: [0, -114], y: 0, label: 'Open the seal' },
       { id: 'figure', pos: [0, TEMPLE.c[1] - 12], y: TEMPLE.y, label: 'Kneel before the figure' },
@@ -235,7 +289,7 @@ function inside(r: Region, p: Vec2): boolean {
 
 /** A region's floor height at a point (stairs ramp along z). */
 export function floorAt(r: Region, p: Vec2): number {
-  if (r.y1 === undefined) return r.y;
+  if (r.y1 === undefined) return r.y + (r.room === 'hangar' || r.room === 'command' ? padAt(p) : 0);
   const [, z0, , z1] = r.box;
   const u = Math.max(0, Math.min(1, (p[1] - z0) / (z1 - z0)));
   return r.y + (r.y1 - r.y) * u;
@@ -282,7 +336,7 @@ export function nearThing(ship: Ship): Thing | null {
     if (t.id === 'seal' && ship.sealOpen) continue;
     if (t.id === 'switch' && ship.lightsOn) continue;
     const d = Math.hypot(t.pos[0] - ship.you.pos[0], t.pos[1] - ship.you.pos[1]);
-    const reach = t.id === 'ship' ? REACH * 2 : REACH;
+    const reach = t.id === 'ship' ? REACH * 2.5 : t.id === 'gate' ? REACH * 3 : REACH;
     if (d < reach && (!best || d < bestD)) {
       best = t;
       bestD = d;
@@ -307,11 +361,10 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
   if (ship.sealOpen) ship.stairs = Math.min(1, ship.stairs + dt * 0.5);
   ship.lights = Math.max(0, Math.min(1, ship.lights + (ship.lightsOn ? dt * 1.5 : -dt)));
   if (ship.launch >= 0) {
-    ship.launch += dt;
-    if (ship.launch >= LAUNCH_TIME) {
-      ship.events.push({ type: 'launched' });
-      ship.launch = -1;
-    }
+    const was = ship.launch;
+    ship.launch = Math.min(LAUNCH_TIME, was + dt);
+    if (was < AWAY_AT && ship.launch >= AWAY_AT) ship.events.push({ type: 'away' });
+    if (was < LAUNCH_TIME && ship.launch >= LAUNCH_TIME) ship.events.push({ type: 'launched' });
     return;
   }
   you.yaw -= pad.x * TURN * dt;
@@ -341,7 +394,7 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
 export function act(ship: Ship): boolean {
   const t = nearThing(ship);
   if (!t) return false;
-  if (t.id === 'ship') {
+  if (t.id === 'ship' || t.id === 'gate') {
     ship.launch = 0;
     ship.events.push({ type: 'launch' });
   } else if (t.id === 'seal') {
@@ -364,15 +417,20 @@ export function act(ship: Ship): boolean {
   return true;
 }
 
+const smooth = (x: number) => {
+  const u = Math.max(0, Math.min(1, x));
+  return u * u * (3 - 2 * u);
+};
+
 /**
- * Your ship's launch, as a pose: how high it has lifted, how far it has turned to line up with the
- * triangle gate, and how far along the boost it is (0..1, out through the gate at 1).
+ * Your ship's launch, as a pose: how high it has lifted, how far it has slid out and turned to line
+ * up with the triangle gate, and how far along the boost it is (0..1: through the gate and down the
+ * launch tunnel). Each runs into the next, so it never stops on the way.
  */
 export function launchPose(t: number): { lift: number; align: number; boost: number } {
-  const lift = Math.min(1, t / LIFT);
-  const align = Math.max(0, Math.min(1, (t - LIFT * 0.6) / ALIGN));
-  const b = Math.max(0, (t - LIFT - ALIGN * 0.5) / (LAUNCH_TIME - LIFT - ALIGN * 0.5));
-  return { lift: lift * lift * (3 - 2 * lift), align, boost: Math.min(1, b * b) };
+  const go = LIFT + ALIGN * 0.4;
+  const b = Math.max(0, Math.min(1, (t - go) / (LAUNCH_TIME - go)));
+  return { lift: smooth(t / LIFT), align: smooth((t - LIFT * 0.5) / ALIGN), boost: b ** 2.4 };
 }
 
 export const ROOM_NAMES: Record<RoomId, string> = {

@@ -34,8 +34,8 @@ vision (travel in your spaceship) as a first playable battle.
   with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
   sits off to the side of the field, the other far out past the Raider dreadnought. They are
   linked (asked 2026-12-19, "Develop space game", with flying through the portal): fly through
-  one and you come out of the other, 40 m past it, facing away from it, with a quick wide-angle
-  rush and a flash at both ends. A portal will not take you back for 3 seconds. Only you warp;
+  one and you come out of the other, 40 m past it, facing away from it, through the deep dive (see
+  its own part). A portal will not take you back for 3 seconds. Only you warp;
   rocks are kept clear of both.
 - **A chain of six hoops** high above the battle (about 380 m up), curving from your carrier's
   side toward the pirates: thin metal rings with four small lamps. Fly through one and it lights
@@ -451,6 +451,21 @@ He asked for "the distance is bigger … so you feel you travel".
   - The core-stage line tells you to drop into the trench.
   - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
 
+## Out of the triangle gate (built 2026-12-25)
+
+Asked: "from inside the mothership to outside through the triangle gate … so that it flows well". The
+plan is `lib/art/departure.ts`, the gate `components/space/launch-gate.ts`, the same one as inside.
+
+- **You fly out of your carrier.** Boarding in the hangar and LAUNCH in the menu both start in the last of
+  the launch tunnel. You burst out of the gate, slide to your own place beside its line and ease down to
+  flying speed exactly where the fight begins: 3.4 s, then the controls are yours. A race goes straight
+  to Mars as before.
+- **The gate stands on your carrier's prow** all through the fight, filled with light, as long as the
+  carrier flies.
+- **Your squadron** flies wide of the tunnel and closes in round you as you come out.
+- The fight holds and the panel is hidden until you are out.
+- Coming from the hangar, the light over the screen thins only once the tunnel is drawn behind it.
+
 ## The deep dive (built 2026-12-25)
 
 First an amber tunnel and a hyperspeed passage: flat pictures held before the camera, painted over
@@ -474,7 +489,10 @@ don't see the spaceship in them." The plan is `lib/art/deep-dive.ts`, the view
 - **Light.** Day at the mouth, then only your ship's lamp, what glows by itself, and a slow light that
   runs down the shaft ahead of you. At the bottom a glow, which opens onto the place you come to.
 - **In and out without a cut.** The ground opens before you with the world still round it; at the end you
-  see the far place through the open bottom and fall out into it.
+  see the far place through the open bottom and fall out into it. (Smoother since 2026-12-25, asked: "the
+  transitions in the tunnels … so that it flows well": the opening takes 0.6 s with a glowing lip, the
+  world and your squadron go on moving round it at both ends, your ship keeps the shine it had, and the
+  warp portals no longer start with a flash and a jolt of the view.)
 - **Timing**: 6 s. The fight holds, and target markers and the attack buttons are put
   away, so nothing covers your ship. The far place is swapped in at
   0.95 s, out of sight. If its code is still on the way, you go on falling until it is there.

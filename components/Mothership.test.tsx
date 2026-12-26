@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MothershipStatus } from '@/components/mothership/scene';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const prefetch = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, prefetch }) }));
 
 class FakeScene {
   static made: FakeScene[] = [];
@@ -56,6 +57,7 @@ class FakeScene {
 }
 vi.mock('@/components/mothership/scene', () => ({ MothershipScene: FakeScene }));
 
+import { endRush, rushing } from '@/components/space/LaunchRush';
 import Mothership, { padOf, sayTime, shipName, walkOf } from './Mothership';
 
 const status = (o: Partial<MothershipStatus> = {}): MothershipStatus => ({
@@ -79,6 +81,8 @@ async function mount() {
 beforeEach(() => {
   FakeScene.made = [];
   push.mockReset();
+  prefetch.mockReset();
+  endRush();
   localStorage.clear();
 });
 afterEach(() => {
@@ -135,6 +139,24 @@ describe('Mothership', () => {
     act(() => s.onStatus(status({ launching: true, events: [{ type: 'launched' }] })));
     expect(push).toHaveBeenCalledWith('/geometry-field/space?from=hangar');
     expect(JSON.parse(localStorage.getItem('drive.space.design') ?? '{}').ship).toBe('dart');
+  });
+
+  it('fills the screen with the light of the tunnel before you go, and clears the panel', async () => {
+    const s = await mount();
+    const light = screen.getByTestId('launch-rush');
+    expect(light.dataset.on).toBe('false');
+    act(() => s.onStatus(status({ launching: true, events: [{ type: 'launch' }] })));
+    expect(prefetch).toHaveBeenCalledWith('/geometry-field/space?from=hangar');
+    expect(screen.getByTestId('room').closest('header')?.style.visibility).toBe('hidden');
+    expect(rushing()).toBe(false);
+    act(() => s.onStatus(status({ launching: true, events: [{ type: 'away' }] })));
+    expect(light.dataset.on).toBe('true');
+    expect(rushing()).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    // Back in the hangar later: no launch is under way.
+    cleanup();
+    await mount();
+    expect(rushing()).toBe(false);
   });
 
   it('paints the ship on the pod, and flies it in that paint', async () => {
