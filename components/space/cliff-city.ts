@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import {
+  bowAt,
   CLIFF_BRIDGES,
   CLIFF_GAP,
   CLIFF_HOMES,
@@ -19,7 +20,7 @@ import {
   saucerOut,
 } from '@/lib/art/mars-towns';
 import { cliffSlab } from './cliff';
-import { copperSkin, Forge, halos, nearAndFar, type Shade } from './copper';
+import { copperSkin, Forge, halos, nearAndFar, type Paint, type Shade } from './copper';
 import {
   antennaMast,
   bandDome,
@@ -90,6 +91,38 @@ function outDome(f: Forge, i: number) {
   });
 }
 
+/** The line of a bowed bridge as [up, along]: `n` steps where it rises, straight on to its feet. */
+export function bowLine(
+  b: { y: number; rise: number; span: number },
+  half: number,
+  n: number,
+): [number, number][] {
+  const zs = Array.from({ length: n + 1 }, (_, i) => (i / (n / 2) - 1) * b.span);
+  if (half > b.span) {
+    zs.unshift(-half);
+    zs.push(half);
+  }
+  return zs.map((z) => [bowAt(b, CLIFF_GAP.z + z), CLIFF_GAP.z + z]);
+}
+
+/** A band of plate or light laid along such a line: a deck, a rail. */
+export function bowed(
+  f: Forge,
+  line: [number, number][],
+  x: number,
+  up: number,
+  [w, t]: [number, number],
+  paint: Paint,
+) {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [[y0, z0], [y1, z1]] = [line[i], line[i + 1]];
+    const q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.atan2(y1 - y0, z1 - z0));
+    f.at(x, (y0 + y1) / 2 + up, (z0 + z1) / 2, q, () =>
+      f.box([w, t, Math.hypot(y1 - y0, z1 - z0) + t * 0.4], [0, 0, 0], paint),
+    );
+  }
+}
+
 /** The canyon: the smelter ball hung between the walls, bridges over and under it, hoppers. */
 function canyon(f: Forge) {
   const g = CLIFF_GAP;
@@ -112,10 +145,14 @@ function canyon(f: Forge) {
   });
   for (const b of CLIFF_BRIDGES) {
     const x = MARS_CLIFF.x - b.in;
-    f.truss(V(x, b.y, g.z - g.half - 56), V(x, b.y, g.z + g.half + 56), 17, 1.6, 'sand');
-    f.box([13, 1.6, g.half * 2 + 108], [x, b.y + 8, g.z], 'burnt');
+    const line = bowLine(b, g.half + 56, 8);
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [p, q] = [line[i], line[i + 1]];
+      f.truss(V(x, p[0], p[1]), V(x, q[0], q[1]), 17, 1.6, 'sand');
+    }
+    bowed(f, bowLine(b, g.half + 54, 14), x, 8, [13, 1.6], 'burnt');
     for (const s of [-1, 1]) {
-      f.box([0.9, 0.9, g.half * 2 + 104], [x + s * 6.6, b.y + 12, g.z], 'neon');
+      bowed(f, bowLine(b, b.span, 14), x + s * 6.6, 12, [0.9, 0.9], 'neon');
       // The foot it rests on goes well into the rock.
       f.box([30, 26, 48], [x, b.y - 16, g.z + s * (g.half + 36)], 'copper', { taper: 0.86 });
       f.lamp(x, b.y + 6, g.z + s * g.half * 0.5, 80, 1.4, 0);
