@@ -2,6 +2,7 @@
 
 import type { BladeCue } from './blade-sound';
 import { crabCue } from './crab-sound';
+import type { EggEvent } from './dali-eggs';
 import type { RideEvent } from './lizard-ride';
 import type { Vec3 } from './space-crabs';
 import { type Cue, type Ear, panOf } from './space-sound';
@@ -48,7 +49,7 @@ function bossCue(what: BossWhat, pos: Vec3, ear: Ear): Cue | null {
   }
 }
 
-export function rideCue(e: RideEvent, ear: Ear): Cue | null {
+export function rideCue(e: RideEvent | EggEvent, ear: Ear): Cue | null {
   const own = (kind: Cue['kind'], gain: number, pitch: number): Cue => ({
     kind,
     gain,
@@ -93,6 +94,12 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
       return crabCue({ type: 'land', pos: e.pos, kind: 'scuttler' }, ear);
     case 'boss':
       return bossCue(e.what, e.pos, ear);
+    case 'thud':
+      return crabCue({ type: 'land', pos: [e.pos[0], ear.pos[1], e.pos[1]], kind: 'brute' }, ear);
+    case 'crack':
+      return own('bump', 0.45, 2.2);
+    case 'solved':
+      return own('sonic', 0.5, 1.4);
     case 'mount':
     case 'dismount':
       return own('bump', 0.3, 1.3);
@@ -102,7 +109,7 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
 }
 
 /** What your blade sounds like, from the light blade fights' recordings. */
-export function saberCue(e: RideEvent): BladeCue | null {
+export function saberCue(e: RideEvent | EggEvent): BladeCue | null {
   const own = (kind: BladeCue['kind'], gain: number, pitch: number): BladeCue => ({
     kind,
     gain,

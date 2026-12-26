@@ -21,8 +21,9 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { mayStep } from '@/lib/art/dali-stroll';
-import { hunt, mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
+import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/lib/art/dali-eggs';
+import { ACTS, GREAT, mayStep, TIME } from '@/lib/art/dali-stroll';
+import { hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -31,7 +32,7 @@ vi.setConfig({ testTimeout: 60000 });
 
 let s: RideScene;
 const statuses: RideStatus[] = [];
-const events: RideEvent[] = [];
+const events: (RideEvent | EggEvent)[] = [];
 // The whole north of Mars takes a while to build: once is enough.
 beforeAll(() => {
   const canvas = document.createElement('canvas');
@@ -106,6 +107,8 @@ describe('the lizard ride, drawn', () => {
     l.pos = [-60, 2420];
     l.y = s.world.land.floor(...l.pos);
     l.yaw = 0.55;
+    // Already at a run, whatever it met on the way here.
+    l.speed = RUN;
     run(2.6, { y: 1 });
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(s.lizard.group.quaternion);
     expect(l.y).toBeGreaterThan(MARS_GROUND + 15);
@@ -259,6 +262,12 @@ describe('the lizard ride, drawn', () => {
     Object.assign(s.stroll, { mode: 'open', door: { pos: at, yaw: 0 } });
     expect(mayStep(s.stroll, at)).toBe(true);
     expect(s.status().door).toBe(false);
+    // And nothing is said of what he does meanwhile.
+    statuses.length = 0;
+    Object.assign(s.stroll, { mode: 'paint', since: 99 });
+    run(0.1);
+    expect(s.stroll.mode).toBe('open');
+    expect(statuses.some((x) => x.say?.includes('door'))).toBe(false);
     Object.assign(s.stroll, walk);
     run(1);
     // The desert goes up far off behind him.
@@ -335,6 +344,7 @@ describe('the lizard ride, drawn', () => {
 
   it('calls you closer to a door you are too far from', () => {
     s.again();
+    s.stroll.act = ACTS.indexOf('door');
     s.ride.lizard.pos = [s.stroll.pos[0], s.stroll.pos[1] - 35];
     statuses.length = 0;
     run(8);
@@ -347,6 +357,7 @@ describe('the lizard ride, drawn', () => {
     s.again();
     const { lizard } = s.ride;
     expect(s.stroll.mode).toBe('walk');
+    s.stroll.act = ACTS.indexOf('door');
     const { pos } = s.stroll;
     lizard.pos = [pos[0], pos[1] - 10];
     statuses.length = 0;
@@ -365,5 +376,66 @@ describe('the lizard ride, drawn', () => {
     raf.mockRestore();
     run(2);
     expect(s.stroll.mode).toBe('walk');
+  });
+
+  it("opens one of Dalí's eggs when you come up to it: a treasure, then a riddle to ride for", () => {
+    s.again();
+    s.ride.wait = 600;
+    s.ride.life = 50;
+    s.ride.lizard.rest = 9;
+    statuses.length = 0;
+    events.length = 0;
+    const { pos, half } = SAND_SLOTS[2];
+    s.ride.lizard.pos = [pos[0] + half + 3, pos[1]];
+    run(0.2);
+    expect(statuses.some((x) => x.say === TREASURE_SAY.watch)).toBe(true);
+    // Nothing talks over it for a while.
+    statuses.length = 0;
+    s.stroll.rest = 0;
+    run(3);
+    expect(statuses.every((x) => x.say === null)).toBe(true);
+    expect(s.ride.life).toBe(80);
+    expect(s.status().ready).toBe(true);
+    expect(s.status().riddle).toBeNull();
+
+    const next = SAND_SLOTS[4];
+    s.ride.lizard.pos = [next.pos[0] + next.half + 3, next.pos[1]];
+    run(0.2);
+    expect(s.status().riddle).toBe(RIDDLES.comb.text);
+    run(EGG_TIME.open);
+    const sky = s.eggs.sky.length;
+    s.ride.lizard.pos = [RIDDLES.comb.at[0], RIDDLES.comb.at[1] + RIDDLES.comb.near - 2];
+    run(0.3);
+    expect(statuses.some((x) => x.say === RIDDLES.comb.solved)).toBe(true);
+    expect(s.status().riddle).toBeNull();
+    expect(s.eggs.sky.length).toBe(sky + 1);
+    expect(events.filter((e) => e.type === 'crack')).toHaveLength(2);
+    // No treasure wakes a lizard that is down.
+    const last = SAND_SLOTS[7];
+    Object.assign(s.ride, { over: true, life: 0 });
+    s.eggs.left = [{ kind: 'treasure', id: 'ant' }];
+    s.ride.lizard.pos = [last.pos[0] + last.half + 3, last.pos[1]];
+    run(0.2);
+    expect(events.filter((e) => e.type === 'crack')).toHaveLength(3);
+    expect(s.ride.life).toBe(0);
+    s.ride.over = false;
+    s.ride.life = 100;
+  });
+
+  it('will not let you ride through his great pet', () => {
+    s.again();
+    s.ride.wait = 600;
+    s.stroll.act = ACTS.indexOf('ride');
+    s.ride.lizard.pos = [s.stroll.pos[0], s.stroll.pos[1] - 40];
+    run(TIME.tap + TIME.grow + 1);
+    expect(s.stroll.mode).toBe('ride');
+    expect(s.stroll.size).toBe(GREAT.size);
+    s.ride.lizard.pos = [...s.stroll.pos];
+    run(0.3);
+    const { pos } = s.ride.lizard;
+    expect(Math.hypot(pos[0] - s.stroll.pos[0], pos[1] - s.stroll.pos[1])).toBeGreaterThan(1.5);
+    s.again();
+    expect(s.stroll).toMatchObject({ mode: 'walk', size: 1 });
+    expect(s.eggs.sky).toHaveLength(0);
   });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MARS_EGGS } from '@/lib/art/mars-eggs';
 import { MARS_GROUND } from '@/lib/art/space';
 import { AIR } from './mars-air';
-import { marsEggs } from './mars-eggs';
+import { eggGold, marsEggs } from './mars-eggs';
 
 describe('the golden eggs in the desert', () => {
   const eggs = marsEggs();
@@ -18,6 +18,15 @@ describe('the golden eggs in the desert', () => {
       expect(p.toArray()).toEqual([x, MARS_GROUND + y, z]);
       expect(size.x).toBeCloseTo(half, 4);
     });
+  });
+
+  it('share their gold with the ones Dalí paints, wet or dry', () => {
+    const [dry, wet] = [eggGold(), eggGold(true)];
+    expect(dry.fragmentShader).toBe((eggs.material as THREE.ShaderMaterial).fragmentShader);
+    expect(dry.defines).not.toHaveProperty('WET');
+    expect(wet.defines).toHaveProperty('WET');
+    expect(wet.uniforms.uSun).toBe(AIR.uSun);
+    expect(wet.uniforms.uDone).not.toBe(dry.uniforms.uDone);
   });
 
   it('move and mirror by the one clock and sky of Mars', () => {

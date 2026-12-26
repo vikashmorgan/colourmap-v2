@@ -7,6 +7,7 @@
  * it lifts, lines up and boosts out through the triangle gate into the Space battle.
  */
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
@@ -26,6 +27,9 @@ import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-pain
 
 /** Where the triangle gate leads. */
 const OUT_TO_SPACE = '/geometry-field/space?from=hangar';
+
+// Dalí's throne room loads only when you step into it.
+const ThroneRoom = dynamic(() => import('@/components/ThroneRoom'), { ssr: false });
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -88,6 +92,8 @@ export default function Mothership() {
   const [failed, setFailed] = useState(false);
   /** The light of the tunnel's end is filling the screen: next is space. */
   const [away, setAway] = useState(false);
+  const [inRoom, setInRoom] = useState(false);
+  const inRoomRef = useRef(false);
   const kindRef = useRef(kind);
   kindRef.current = kind;
 
@@ -112,6 +118,7 @@ export default function Mothership() {
     // Browsers only let sound start on a tap or a key.
     const wake = () => sound.start();
     const onKey = (e: KeyboardEvent, down: boolean) => {
+      if (inRoomRef.current && down) return;
       const k = e.key.toLowerCase();
       // Space fires while the gun is out; E or Enter act.
       if (k === ' ' && sceneRef.current && (!down || sceneRef.current.status().armed)) {
@@ -164,6 +171,7 @@ export default function Mothership() {
           for (const e of s.events) {
             if (e.type === 'say') setSay(e.text);
             if (e.type === 'room') setSay('');
+            if (e.type === 'door') enterRef.current();
             if (e.type === 'launch') routerRef.current.prefetch(OUT_TO_SPACE);
             if (e.type === 'away') {
               beginRush();
@@ -204,6 +212,24 @@ export default function Mothership() {
       sceneRef.current = null;
     };
   }, [side]);
+
+  /** Through Dalí's golden door: the ship stands still while you are away. */
+  const enter = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    s.pad = { x: 0, y: 0, run: false };
+    s.fire = false;
+    s.pause();
+    inRoomRef.current = true;
+    setInRoom(true);
+  };
+  const enterRef = useRef(enter);
+  enterRef.current = enter;
+  const leave = () => {
+    inRoomRef.current = false;
+    setInRoom(false);
+    sceneRef.current?.resume();
+  };
 
   // What is said fades once there was time to read it.
   useEffect(() => {
@@ -565,6 +591,7 @@ export default function Mothership() {
           </>
         )}
       </nav>
+      {inRoom && <ThroneRoom onLeave={leave} back="Back to the temple" />}
     </div>
   );
 }

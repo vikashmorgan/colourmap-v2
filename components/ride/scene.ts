@@ -12,9 +12,26 @@ import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
-import { closeDoor, mayStep, newStroll, type Stroll, stepStroll } from '@/lib/art/dali-stroll';
+import {
+  type EggEvent,
+  type Eggs,
+  eggPosts,
+  newEggs,
+  RIDDLES,
+  riddleNow,
+  sayOf,
+  stepEggs,
+} from '@/lib/art/dali-eggs';
+import {
+  closeDoor,
+  mayStep,
+  newStroll,
+  petPosts,
+  type Stroll,
+  stepStroll,
+} from '@/lib/art/dali-stroll';
 import { type Gait, idleAt, PLAN } from '@/lib/art/lizard';
-import { START } from '@/lib/art/lizard-land';
+import { holdIn, START } from '@/lib/art/lizard-land';
 import {
   type Action,
   act,
@@ -28,6 +45,8 @@ import {
   gather,
   hunt,
   kickflip,
+  type Land,
+  LIFE,
   leap,
   mountOf,
   mouthOf,
@@ -89,6 +108,8 @@ export interface RideStatus {
   over: boolean;
   /** Dalí has painted a door, and you stand near enough to step through. */
   door: boolean;
+  /** The riddle from one of his eggs that you are at, or null. */
+  riddle: string | null;
   /** Crabs still to shoot in this wave. */
   crabs: number;
   /** Emperor Tantrum: his life or his lobster's, 0 to 1, the way to him, and whether you still hunt. */
@@ -119,12 +140,19 @@ const BOSS_SAY: Partial<Record<BossWhat, string>> = {
   rage: 'He is having a tantrum. Now!',
   beaten: 'Emperor Tantrum is beaten!',
 };
-/** What Dalí's door says for itself (docs/specs/drive-dali.md). */
-const DOOR_SAY = {
+/** What is said of what Dalí does (docs/specs/drive-dali.md). */
+const DALI_SAY = {
+  egg: 'Dalí is painting an egg.',
+  tap: 'He taps his anteater.',
+  ride: 'Up he goes, with style.',
   paint: 'Dalí is painting something for you.',
   open: 'A door. Step through.',
   far: 'Dalí has painted you a door. Come closer.',
 };
+/** The life a treasure gives back to the lizard. */
+const TREASURE_LIFE = 30;
+/** Seconds that what is said of a find stays, whatever else there is to say. */
+const FOUND_STAYS = 4;
 /** Half the width of the square of sand that takes shadows. */
 const SHADE = 17;
 /** The middle of its body over its feet (m): what it rolls about in a kickflip. */
@@ -145,11 +173,24 @@ export class RideScene {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.2, 26000);
   readonly world: RideWorld;
+  /** The dunes with what moves on them too: Dalí's great pet, and his eggs. */
+  private land: Land = {
+    floor: (x, z) => this.world.land.floor(x, z),
+    hold: (p, r, y) => {
+      const { floor, hold } = this.world.land;
+      return holdIn(
+        [...petPosts(this.stroll, floor), ...eggPosts(this.eggs, floor)],
+        hold(p, r, y),
+        r,
+        y,
+      );
+    },
+  };
   readonly ride: Ride;
   readonly phone: boolean;
   pad: RidePad = { ...STILL };
   onStatus: (s: RideStatus) => void = () => {};
-  onEvents: (events: RideEvent[], ear: Ear) => void = () => {};
+  onEvents: (events: (RideEvent | EggEvent)[], ear: Ear) => void = () => {};
   readonly lizard: LizardView;
   private you: RebelView;
   private guns: Record<GunId, GunView>;
@@ -181,6 +222,9 @@ export class RideScene {
   private staged = false;
   /** Dalí and his anteater, out for a walk. */
   readonly stroll: Stroll = newStroll();
+  readonly eggs: Eggs = newEggs();
+  private foundAt = -FOUND_STAYS;
+  private later: string | undefined;
   private dali: StrollView;
   private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
   private env: THREE.Texture;
@@ -305,6 +349,9 @@ export class RideScene {
     const { rand, game } = this.ride;
     Object.assign(this.ride, newRide(this.world.land, START.at, START.yaw, rand, game));
     Object.assign(this.stroll, newStroll());
+    Object.assign(this.eggs, newEggs());
+    this.foundAt = -FOUND_STAYS;
+    this.later = undefined;
     this.world.ground.around(...START.at, true);
     this.rearing = 9;
     this.sit();
@@ -420,19 +467,23 @@ export class RideScene {
   /** Everything of a frame but the drawing of it. */
   step(dt: number) {
     this.t += dt;
-    stepRide(this.ride, this.world.land, this.pad, dt);
+    stepRide(this.ride, this.land, this.pad, dt);
     const events = takeEvents(this.ride);
     const { pos } = youAt(this.ride);
     this.world.ground.around(...pos);
-    const door = stepStroll(this.stroll, this.world.land, pos, dt);
+    const did = stepStroll(this.stroll, this.eggs, this.world.land, pos, dt);
+    const hatched = stepEggs(this.eggs, pos, dt);
     this.draw(dt, events);
     this.moveCamera(dt);
     this.world.update(this.t, this.camera);
     this.tantrum?.blast.update(dt, this.camera.position);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
-    if (events.length > 0) {
+    if (events.length + hatched.length > 0) {
       const { yaw } = youAt(this.ride);
-      this.onEvents(events, { pos: [pos[0], this.world.land.floor(...pos), pos[1]], yaw });
+      this.onEvents([...events, ...hatched], {
+        pos: [pos[0], this.world.land.floor(...pos), pos[1]],
+        yaw,
+      });
     }
     const heard = events
       .map((e) => {
@@ -444,15 +495,51 @@ export class RideScene {
         return SAY[e.type];
       })
       .find(Boolean);
-    const far = door === 'open' && !mayStep(this.stroll, pos);
-    const said = heard ?? (door ? DOOR_SAY[far ? 'far' : door] : undefined);
+    const found = this.hatch(hatched);
+    const far = did === 'open' && !mayStep(this.stroll, pos);
+    if (found) this.foundAt = this.t;
+    const busy = this.t - this.foundAt < FOUND_STAYS;
+    // The last thing there was to say in the meantime is said after it.
+    const dali = did && !watching(this.ride.boss) ? DALI_SAY[far ? 'far' : did] : undefined;
+    this.later = heard ?? dali ?? this.later;
+    const said = found ?? (busy ? undefined : this.later);
+    if (!busy) this.later = undefined;
     this.sendStatus(!!said, said);
+  }
+
+  /** What Dalí's eggs do to you and to the sand, and what there is to say of it. */
+  private hatch(events: EggEvent[]): string | undefined {
+    let said: string | undefined;
+    for (const e of events) {
+      if (e.type === 'solved') {
+        said = RIDDLES[e.id].solved;
+        this.reward();
+        continue;
+      }
+      const at: [number, number, number] = [e.pos[0], this.world.land.floor(...e.pos), e.pos[1]];
+      if (e.type === 'thud') this.burst(at, 14, 3, 5);
+      else {
+        this.burst(at, 6, 1.6, 3);
+        said = sayOf(e.find);
+        if (e.find.kind === 'treasure') this.reward();
+      }
+    }
+    return said;
+  }
+
+  /** A treasure, or a riddle solved: the lizard feels better, and its superboost is ready. */
+  private reward() {
+    const r = this.ride;
+    // Too late for a lizard that is down.
+    if (r.over) return;
+    r.life = Math.min(LIFE, r.life + TREASURE_LIFE);
+    r.lizard.rest = 0;
   }
 
   private draw(dt: number, events: RideEvent[]) {
     this.drawLizard(dt, events);
     this.drawSnails(dt);
-    this.dali.update(this.t, this.stroll, this.world.land, youAt(this.ride).pos);
+    this.dali.update(this.t, this.stroll, this.eggs, this.world.land, youAt(this.ride).pos);
     this.drawTracks(dt);
     if (events.some((e) => e.type === 'mount')) this.sit();
     this.drawYou(dt, events);
@@ -1008,6 +1095,7 @@ export class RideScene {
       glide: on ? on.boosting : r.lizard.glide !== null,
       ready: on ? !on.boosting && on.rest === 0 : r.lizard.glide === null && r.lizard.rest === 0,
       door: !r.over && !watching(b) && mayStep(this.stroll, youAt(r).pos),
+      riddle: riddleNow(this.eggs),
       crabs: r.wait >= 0 ? 0 : crabsLeft(r),
       say,
     };

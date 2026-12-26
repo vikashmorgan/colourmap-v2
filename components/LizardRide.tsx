@@ -37,6 +37,7 @@ const START: RideStatus = {
   beaten: 0,
   over: false,
   door: false,
+  riddle: null,
   crabs: 0,
   boss: null,
   scene: false,
@@ -384,6 +385,22 @@ export default function LizardRide({
             </span>
           )}
           {status.boss && !status.scene && <BossLine boss={status.boss} />}
+          {status.riddle && !status.scene && (
+            <p
+              data-testid="riddle"
+              style={{
+                margin: '8px 0 0',
+                maxWidth: 'min(56vw, 300px)',
+                fontSize: 14,
+                lineHeight: 1.5,
+                fontStyle: 'italic',
+                color: '#F5ECDC',
+                textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+              }}
+            >
+              {status.riddle}
+            </p>
+          )}
         </div>
         <Link
           href={game ? FIGHTS_HREF : '/geometry-field/space'}
@@ -397,11 +414,13 @@ export default function LizardRide({
           data-testid="say"
           style={{
             position: 'absolute',
-            // Under his bar while he has one, which a narrow phone has no room beside. In a film
-            // shot it stands low, off his face.
+            // Under his bar and under the riddle, while they are there, which a narrow phone has no
+            // room beside. In a film shot it stands low, off his face.
             ...(status.scene
               ? { bottom: 'calc(48px + env(safe-area-inset-bottom))' }
-              : { top: `calc(${status.boss ? 120 : 72}px + env(safe-area-inset-top))` }),
+              : {
+                  top: `calc(${72 + (status.boss ? 48 : 0) + (status.riddle ? 136 : 0)}px + env(safe-area-inset-top))`,
+                }),
             left: 16,
             right: 16,
             margin: 0,

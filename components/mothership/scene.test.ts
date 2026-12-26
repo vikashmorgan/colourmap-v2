@@ -20,7 +20,18 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { HANGAR, LAUNCH_TIME, LAUNCH_TUNNEL, padAt, YOUR_SHIP } from '@/lib/art/mothership';
+import {
+  archAt,
+  DALI_ARCH,
+  HANGAR,
+  LAUNCH_TIME,
+  LAUNCH_TUNNEL,
+  padAt,
+  STAIR,
+  stairAt,
+  TEMPLE,
+  YOUR_SHIP,
+} from '@/lib/art/mothership';
 import { corridor, MothershipScene, type MothershipStatus } from './scene';
 
 function make(side: 'rebels' | 'pirates' = 'rebels') {
@@ -43,6 +54,46 @@ describe('the mothership scene', () => {
     run(scene, 0.3);
     expect(statuses.at(-1)?.room).toBe('hangar');
     expect(statuses.at(-1)?.launching).toBe(false);
+    scene.dispose();
+  });
+
+  it('keeps the camera above the steps all the way down to the temple', () => {
+    const { scene } = make();
+    const { you } = scene.ship;
+    scene.ship.sealOpen = true;
+    you.pos = [0, STAIR.z0 + 2];
+    you.yaw = Math.PI;
+    scene.pad = { x: 0, y: 1, run: false };
+    run(scene, 2);
+    for (let t = 0; t < 7; t += 1 / 30) {
+      scene.frame(1 / 30);
+      const { y, z } = scene.camera.position;
+      expect(y).toBeGreaterThan(stairAt(z) + 1);
+    }
+    expect(you.y).toBeCloseTo(TEMPLE.y);
+    scene.dispose();
+  });
+
+  it("hangs Dalí's door open in the temple, and stands still while you are through it", () => {
+    const { scene, statuses } = make();
+    const { pos } = archAt(DALI_ARCH, 6);
+    Object.assign(scene.ship.you, { pos, y: TEMPLE.y });
+    scene.ship.sealOpen = true;
+    run(scene, 0.2);
+    expect(statuses.at(-1)?.action).toBe('Step through the golden door');
+    scene.act();
+    expect(statuses.at(-1)?.events).toContainEqual({ type: 'door' });
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
+    const stop = vi.spyOn(window, 'cancelAnimationFrame');
+    scene.start();
+    scene.resume();
+    expect(raf).toHaveBeenCalledTimes(1);
+    scene.pause();
+    expect(stop).toHaveBeenCalledWith(7);
+    scene.resume();
+    expect(raf).toHaveBeenCalledTimes(2);
+    raf.mockRestore();
+    stop.mockRestore();
     scene.dispose();
   });
 

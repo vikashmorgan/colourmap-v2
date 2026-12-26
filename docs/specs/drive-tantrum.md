@@ -38,7 +38,8 @@ It comes after the second wave, and after every third one from then on. No wave 
    row behind him. You both stand still for 7 s, seen in four shots: low over your shoulder, his
    face close, back from behind his crabs, and low before him with his crabs in a row and the far
    explosion standing over them. Fire cuts it short.
-   Dalí's door (`drive-dali.md`) is not offered while the camera is on him.
+   Dalí's door is not offered, his riddle not shown and nothing said of him (`drive-dali.md`) while the
+   camera is on Tantrum.
 3. **Lizard against lobster.** He has 120 life, more on later waves.
    - From in front its claws **block** every shot, fireball, swipe and cut of your lightsaber, with sparks. Hit it from
      behind, or from above in a leap. It turns slower than you run.

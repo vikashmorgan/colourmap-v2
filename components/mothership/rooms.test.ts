@@ -5,6 +5,7 @@ import {
   COMMAND,
   DAIS_STEPS,
   HANGAR,
+  STAIR,
   TEMPLE,
   TUBE,
   WALKWAY,
@@ -61,6 +62,36 @@ describe('the mothership rooms', () => {
     const s = sacredRoom();
     s.setOpen(1, 1);
     s.update(1);
+  });
+
+  it('opens the temple wall and the sacred floor for the stair, and nowhere else', () => {
+    const t = temple();
+    const s = sacredRoom();
+    s.setOpen(1, 1);
+    for (const v of [t, s]) v.group.updateMatrixWorld(true);
+    const hits = (from: number[], way: number[], g: THREE.Object3D, far: number) => {
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(...from),
+        new THREE.Vector3(...way).normalize(),
+        0,
+        far,
+      );
+      // Only what is solid: not the light, the glow or the dust.
+      const solid: THREE.Object3D[] = [];
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent) solid.push(o);
+      });
+      return ray.intersectObjects(solid, false).length;
+    };
+    const wall = TEMPLE.c[1] + TEMPLE.r;
+    // From the foot of the stair out through the opening; and the wall across from it is whole.
+    expect(hits([0, TEMPLE.y + 8, wall - 6], [0, 0, 1], t.group, 10)).toBe(0);
+    expect(hits([0, TEMPLE.y + 25, wall - 6], [0, 0, 1], t.group, 10)).toBeGreaterThan(0);
+    const far = TEMPLE.c[1] - TEMPLE.r;
+    expect(hits([0, TEMPLE.y + 25, far + 6], [0, 0, -1], t.group, 10)).toBeGreaterThan(0);
+    // Over the stair there is no floor; beside it there is.
+    expect(hits([0, 1, STAIR.z0 - 4], [0, -1, 0], s.group, 1.5)).toBe(0);
+    expect(hits([12, 1, STAIR.z0 + 6], [0, -1, 0], s.group, 1.5)).toBeGreaterThan(0);
   });
 
   it('slides the pill door leaves apart', () => {
