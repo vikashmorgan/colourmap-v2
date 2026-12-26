@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { newDuel } from '@/lib/art/blade-duel';
 import { DuelBody } from './body';
-import { LizardTail, lizardLimb, lizardMats } from './lizard-man';
+import { dressLizard, LizardTail, lizardLimb, lizardMats } from './lizard-man';
 
 const DT = 1 / 60;
 const KINDS = ['drifter', 'sneak'] as const;
@@ -18,6 +18,13 @@ describe('the lizard men', () => {
     const hat = (k: (typeof KINDS)[number]) => new DuelBody(k).group.getObjectByName('hat');
     expect(hat('drifter')).toBeDefined();
     expect(hat('sneak')).toBeUndefined();
+  });
+
+  it('leaves the hat off a drifter of the pirate crew', () => {
+    const chest = new THREE.Group();
+    dressLizard(lizardMats(null), 'drifter', chest, new THREE.Group(), null, false);
+    expect(chest.children.length).toBeGreaterThan(0);
+    expect(chest.getObjectByName('hat')).toBeUndefined();
   });
 
   it.each(KINDS)('%s has plates the worn copper can be laid on, and pale claws', (kind) => {

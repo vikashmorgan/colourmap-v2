@@ -1,0 +1,53 @@
+# The pirates
+
+The people of the pirate side of the space game: `components/pirates/`, `lib/art/pirates.ts`.
+
+## Asked (2026-12-26, by voice)
+
+- "I loved the fur textures … on Dalí's pet animal. So a big fur jacket for one of the pirates."
+- "Or lizard jackets, lizard fabric, or like crocodile kind of fabric."
+- "They don't look like Disney cartoon pirates. More like badass space robot pirates."
+- "Dudes with long hair", then "hair is not for robots. So you can do a human one."
+- "Pirate is a term, and it's also a vibe. But it doesn't have to be too cliché pirate."
+- Which of the three go in: "Yeah, all of them."
+- "We can also add lizards … biped robo lizards. Are part of the pirates' and some of them have cool
+  jackets." "They can also have no jackets as we have now."
+- "When I mean cool jackets, generally I imagine them having open jackets. Without the buttons being
+  buttoned."
+
+## Rules
+
+- Every jacket and coat hangs **open**. None has buttons.
+- Robots have no hair. Fur is something they wear.
+- No hats, hooks, eyepatches or skulls. Their mark is a ring of light not quite closed, on the belt.
+- They talk little, and calmly.
+
+## Who
+
+| Who | What | Wears |
+| --- | --- | --- |
+| **Captain Hask** | iron robot, two red slits for eyes, black blades swept off the crown, a red light blade held low | a great dark fur coat with pale ends |
+| **Dray** | the one human: long brown hair, short beard, hands in his pockets | a red crocodile jacket, horn plates on the shoulders and down the back |
+| **Tamber** | brass robot of the shipyard, one round eye behind a welder's window, a ray rifle over the shoulder | a long coat of small lizard scales |
+| **Skarn** | broad robot lizard | a black crocodile jacket with a fur collar |
+| **Vesk** | thin, crested robot lizard, leaning on a ray rifle | a long coat of old burgundy hide, slit for the tail |
+| **Grit** | thin robot lizard, low in the knees, an unlit hilt in hand | nothing: bare copper |
+
+The lizards have the same two bodies as in the light blade fights (`drive-blade.md`, "The lizard
+men"), without the drifter's hat. The names and who wears what are proposals.
+
+## How they are made
+
+- `buildPirate(kind, env, fine)` gives a group in metres, feet at y 0, facing +z, about 1.9 m tall.
+  `update(t, look)` breathes and turns the head toward `look` (radians), as far as that neck goes.
+  A lizard's tail sways. `thin(share)` draws fewer hairs. `dispose()` gives everything back.
+- Leathers are drawn by the shader, never a picture, in metres of cloth.
+- Long hair falls by its own weight from the scalp, off the shoulders, once, when he is built.
+- Pieces that share a paint are joined, so each pirate is at most 25 pieces to draw.
+- On a phone (`fine` false) each is under 125,000 triangles and 5 MB: fewer, wider hairs, and bigger
+  cells in every skin.
+
+## Where
+
+In the pirate mothership's ball room (`drive-mothership.md`). Their real home is the pirate town, once
+it is in the game.

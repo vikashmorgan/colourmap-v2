@@ -34,7 +34,8 @@ import {
   TEMPLE,
   YOUR_SHIP,
 } from '@/lib/art/mothership';
-import { corridor, MothershipScene, type MothershipStatus } from './scene';
+import { PIRATES } from '@/lib/art/pirates';
+import { corridor, footShadow, MothershipScene, type MothershipStatus } from './scene';
 
 function make(side: 'rebels' | 'pirates' = 'rebels') {
   const canvas = document.createElement('canvas');
@@ -188,6 +189,24 @@ describe('the mothership scene', () => {
     scene.dispose();
   });
 
+  it('brings the pirates in one a frame, and they turn to you when you come near', () => {
+    const { scene, statuses } = make('pirates');
+    const crew = () => scene.scene.children.filter((c) => c.userData.pirate);
+    expect(crew().map((c) => c.userData.pirate)).toEqual(['hask']);
+    run(scene, 0.5);
+    expect(crew()).toHaveLength(PIRATES.length);
+    const hask = PIRATES[0];
+    scene.ship.you.pos = [hask.at[0] + 2, hask.at[1] - 2];
+    run(scene, 0.4);
+    expect(statuses.at(-1)?.action).toBe('Talk to Captain Hask');
+    scene.act();
+    expect(statuses.at(-1)?.events).toContainEqual({
+      type: 'say',
+      text: `Captain Hask: ${hask.says}`,
+    });
+    scene.dispose();
+  });
+
   it('drops the first crabs in, shoots them, and reuses their models', () => {
     const { scene, statuses } = make();
     const heard: string[] = [];
@@ -249,4 +268,10 @@ describe('the mothership scene', () => {
     const g = corridor(8, 0, -20);
     expect(g.children.length).toBeGreaterThan(4);
   });
+});
+
+it('darkens the floor under somebody, and fades out at the rim', () => {
+  const shade = footShadow(2).geometry.attributes.color;
+  expect(shade.getW(0)).toBeGreaterThan(0.5);
+  for (let i = 1; i < shade.count; i++) expect(shade.getW(i)).toBe(0);
 });
