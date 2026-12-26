@@ -20,6 +20,23 @@ describe('the cactuses, drawn', () => {
     }
   });
 
+  it('are a soft, greyed green, never a bright one', () => {
+    const c = new THREE.Color();
+    const hsl = { h: 0, s: 0, l: 0 };
+    for (const kind of Object.keys(CACTUS_KINDS) as CactusKind[]) {
+      const { color } = cactusShape(kind).attributes;
+      let greens = 0;
+      for (let i = 0; i < color.count; i++) {
+        c.fromBufferAttribute(color as THREE.BufferAttribute, i).getHSL(hsl, THREE.SRGBColorSpace);
+        if (hsl.h < 0.17 || hsl.h > 0.4) continue;
+        greens++;
+        expect(hsl.s).toBeLessThan(0.16);
+        expect(hsl.s).toBeGreaterThan(0.06);
+      }
+      expect(greens).toBeGreaterThan(color.count / 10);
+    }
+  });
+
   it('round off at the top', () => {
     expect(stemWide(1, 0.2)).toBeCloseTo(0);
     expect(stemWide(0.95, 0.2)).toBeLessThan(stemWide(0.7, 0.2));
