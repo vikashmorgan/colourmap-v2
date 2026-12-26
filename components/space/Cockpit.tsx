@@ -97,7 +97,7 @@ export function Cockpit({ speed, hull, jammed }: CockpitProps) {
     <div
       data-testid="cockpit"
       aria-hidden={false}
-      style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
     >
       {/* The canopy's struts: dark wedges at the four corners and a thin brow line. */}
       <svg
@@ -121,12 +121,20 @@ export function Cockpit({ speed, hull, jammed }: CockpitProps) {
         />
         <path d="M4,22 L8,86 M96,22 L92,86" stroke={`${AMBER}`} strokeWidth={0.12} opacity={0.4} />
       </svg>
+      {/* Upright on a phone the panel is where the line would be: it goes under it. */}
+      <style>{`
+        .cockpit-heading { top: 64px }
+        @media (orientation: portrait) and (max-width: 600px) {
+          .cockpit-heading { top: calc(126px + env(safe-area-inset-top)) }
+        }
+      `}</style>
       {/* The heading line: ticks along the top, a small mark in the middle. */}
       <svg
         width={220}
         height={20}
         viewBox="0 0 220 20"
-        style={{ position: 'absolute', top: 64, left: '50%', transform: 'translateX(-50%)' }}
+        className="cockpit-heading"
+        style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}
         aria-hidden
       >
         {Array.from({ length: 23 }, (_, i) => (
@@ -142,10 +150,19 @@ export function Cockpit({ speed, hull, jammed }: CockpitProps) {
         ))}
         <path d="M106,18 L110,12 L114,18" fill="none" stroke={AMBER} strokeWidth={1.5} />
       </svg>
-      <div style={{ position: 'absolute', left: 12, bottom: 120 }}>
+      {/* Side by side, or one over the other where the buttons leave no room for two. */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 12,
+          bottom: 120,
+          width: 'min(160px, 100vw - 236px)',
+          display: 'flex',
+          flexWrap: 'wrap-reverse',
+          gap: 8,
+        }}
+      >
         <Dial value={speed} label="Speed" colour={AMBER} />
-      </div>
-      <div style={{ position: 'absolute', left: 96, bottom: 120 }}>
         <Dial value={hull} label="Hull" colour={hull < 0.3 ? RED : CREAM} />
       </div>
     </div>

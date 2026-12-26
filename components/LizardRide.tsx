@@ -8,7 +8,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { BladeAudio } from '@/components/blade/sound';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
@@ -18,6 +18,7 @@ import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
+import { tap } from '@/lib/hooks/tap';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -40,19 +41,6 @@ const START: RideStatus = {
   crabs: 0,
   say: null,
 };
-
-/**
- * A press of a button in the game. It counts as the finger comes down: while the other thumb holds
- * the stick, a browser never makes a click of it. A key on a focused button does come as a click.
- */
-const press = (go: () => unknown) => ({
-  onPointerDown: () => {
-    go();
-  },
-  onClick: (e: MouseEvent) => {
-    if (e.detail === 0) go();
-  },
-});
 
 /** What each weapon looks like, on its button. */
 const WEAPON_SHAPE: Record<Weapon, string> = {
@@ -429,7 +417,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           <button
             type="button"
             data-testid="door"
-            {...press(enter)}
+            {...tap(enter)}
             style={{
               ...pill,
               padding: '12px 24px',
@@ -445,7 +433,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           <button
             type="button"
             data-testid="action"
-            {...press(() => sceneRef.current?.act())}
+            {...tap(() => sceneRef.current?.act())}
             style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
           >
             {status.action.do === 'jump'
@@ -460,7 +448,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             <button
               type="button"
               data-testid="stand"
-              {...press(() => sceneRef.current?.standUp())}
+              {...tap(() => sceneRef.current?.standUp())}
               style={pill}
             >
               {status.up ? 'All fours' : 'Stand up'}
@@ -470,7 +458,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             type="button"
             data-testid="gun"
             aria-label={`Change weapon, now ${weaponName(status.gun)}, next ${weaponName(nextWeapon(status.gun))}`}
-            {...press(() => sceneRef.current?.swapGun())}
+            {...tap(() => sceneRef.current?.swapGun())}
             style={{
               ...pill,
               display: 'flex',
@@ -503,7 +491,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             <button
               type="button"
               data-testid="boost"
-              {...press(() => sceneRef.current?.boost())}
+              {...tap(() => sceneRef.current?.boost())}
               style={{
                 ...pill,
                 padding: '12px 20px',
@@ -519,7 +507,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
               <button
                 type="button"
                 data-testid="flip"
-                {...press(() => sceneRef.current?.kickflip())}
+                {...tap(() => sceneRef.current?.kickflip())}
                 style={{ ...pill, padding: '12px 20px', fontSize: 16 }}
               >
                 Kickflip
@@ -547,7 +535,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             <button
               type="button"
               data-testid="fireball"
-              {...press(() => sceneRef.current?.breathe())}
+              {...tap(() => sceneRef.current?.breathe())}
               style={{
                 ...round(72),
                 fontSize: 16,

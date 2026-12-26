@@ -6,6 +6,8 @@ vi.mock('three', async (importOriginal) => {
   const three = await importOriginal<typeof import('three')>();
   class FakeRenderer {
     shadowMap = {};
+    domElement = document.createElement('canvas');
+    forceContextLoss() {}
     setPixelRatio() {}
     setSize() {}
     render() {}

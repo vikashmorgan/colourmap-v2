@@ -250,6 +250,7 @@ export function shadeMaker(size: number): THREE.Mesh {
   );
   m.frustumCulled = false;
   m.renderOrder = -1000;
+  m.userData.wantsAll = true;
   let done = false;
   m.onBeforeRender = (renderer, scene) => {
     if (done || !(scene instanceof THREE.Scene)) return;

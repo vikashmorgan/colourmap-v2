@@ -30,14 +30,15 @@ export function RallyBar({ race }: { race: RallyStatus }) {
         display: 'flex',
         flex: 1,
         alignItems: 'baseline',
-        gap: 16,
+        // A small phone has just room for all four.
+        gap: 'clamp(8px, 2.4vw, 16px)',
         fontSize: 14,
         textShadow: SHADE,
         whiteSpace: 'nowrap',
       }}
     >
       <span data-testid="rally-place">
-        <strong style={{ fontSize: 32, lineHeight: 1.2, fontWeight: 400 }}>
+        <strong style={{ fontSize: 'clamp(24px, 7vw, 32px)', lineHeight: 1.2, fontWeight: 400 }}>
           {placeName(race.place)}
         </strong>{' '}
         of {race.of}

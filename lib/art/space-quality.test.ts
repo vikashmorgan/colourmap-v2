@@ -50,6 +50,16 @@ describe('phone speed', () => {
     expect(run(b, 60, 20)).toEqual([]);
   });
 
+  it('climbs back only once: what it cannot hold it does not try again', () => {
+    const b = newBudget(1);
+    expect(run(b, 30, 2.2)).toEqual([1]);
+    expect(run(b, 60, 6)).toEqual([1.25]);
+    // Slow again as soon as it is sharp again: from here on it stays, however fast frames come.
+    expect(run(b, 30, 2.2)).toEqual([1]);
+    expect(run(b, 60, 60)).toEqual([]);
+    expect(run(b, 30, 2.2)).toEqual([0.85]);
+  });
+
   it('ignores a long pause (a hidden tab)', () => {
     const b = newBudget(2);
     expect(budgetFrame(b, 2)).toBeNull();

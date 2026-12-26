@@ -24,6 +24,8 @@ import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
+import { tap } from '@/lib/hooks/tap';
+import { useHold } from '@/lib/hooks/use-hold';
 
 /** Where the triangle gate leads. */
 const OUT_TO_SPACE = '/geometry-field/space?from=hangar';
@@ -276,9 +278,9 @@ export default function Mothership() {
     if (sceneRef.current) sceneRef.current.pad = { x: 0, y: 0, run: false };
   };
 
-  const hold = (on: boolean) => {
+  const fire = useHold((on) => {
     if (sceneRef.current) sceneRef.current.fire = on;
-  };
+  });
 
   // By your ship you choose it or, with crabs about, you fight: never both sets of buttons.
   const choosing = status.atPod && !status.launching && status.crabs === 0;
@@ -343,8 +345,15 @@ export default function Mothership() {
             gap: 8,
           }}
         >
-          <div style={{ display: 'grid', gap: 4 }}>
-            <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
+          {/* The names give way on a small phone, never the buttons beside them. */}
+          <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+            <span
+              style={{
+                fontSize: 12,
+                letterSpacing: 'clamp(0.1em, 2vw - 0.4em, 0.3em)',
+                color: `${ink}0.6)`,
+              }}
+            >
               {side === 'rebels' ? 'REBEL MOTHERSHIP' : 'PIRATE MOTHERSHIP'}
             </span>
             <span data-testid="room" style={{ fontSize: 20 }}>
@@ -356,7 +365,7 @@ export default function Mothership() {
               </span>
             )}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 'clamp(4px, 2vw - 4px, 8px)', flexShrink: 0 }}>
             {(['rebels', 'pirates'] as Side[]).map((s) => (
               <button
                 key={s}
@@ -427,7 +436,7 @@ export default function Mothership() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, pointerEvents: 'auto' }}>
-            <button type="button" aria-label="Previous ship" onClick={() => step(-1)} style={pill}>
+            <button type="button" aria-label="Previous ship" {...tap(() => step(-1))} style={pill}>
               ←
             </button>
             <span
@@ -436,7 +445,7 @@ export default function Mothership() {
             >
               {shipName(kind)}
             </span>
-            <button type="button" aria-label="Next ship" onClick={() => step(1)} style={pill}>
+            <button type="button" aria-label="Next ship" {...tap(() => step(1))} style={pill}>
               →
             </button>
           </div>
@@ -536,7 +545,7 @@ export default function Mothership() {
           <button
             type="button"
             data-testid="action"
-            onClick={() => sceneRef.current?.act()}
+            {...tap(() => sceneRef.current?.act())}
             style={{
               ...pill,
               border: '1px solid rgba(255,140,60,0.8)',
@@ -556,7 +565,7 @@ export default function Mothership() {
               type="button"
               data-testid="gun"
               aria-label={`Change gun, now ${GUNS[status.gun].name}`}
-              onClick={() => sceneRef.current?.swapGun()}
+              {...tap(() => sceneRef.current?.swapGun())}
               style={{ ...pill, pointerEvents: 'auto' }}
             >
               {GUNS[status.gun].name}
@@ -564,13 +573,7 @@ export default function Mothership() {
             <button
               type="button"
               data-testid="fire"
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-                hold(true);
-              }}
-              onPointerUp={() => hold(false)}
-              onPointerCancel={() => hold(false)}
-              onLostPointerCapture={() => hold(false)}
+              {...fire}
               style={{
                 width: 96,
                 height: 96,

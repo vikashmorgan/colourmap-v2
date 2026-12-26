@@ -5,12 +5,43 @@ import { MARS_MOON } from '@/lib/art/mars-ring';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
 import { AIR } from './mars-air';
 import { marsGate, marsWorld } from './mars-props';
+import { Slices } from './slices';
 
 describe('the Mars props', () => {
   // The whole of Mars takes seconds to build, so every test looks at the same one.
   let w: ReturnType<typeof marsWorld>;
   beforeAll(() => {
     w = marsWorld();
+  }, 60_000);
+
+  it('is the same Mars built a little at a time, in pieces small enough for a frame', () => {
+    const slices = new Slices(marsWorld);
+    let turns = 0;
+    let longest = 0;
+    let all = 0;
+    for (; !slices.done; turns++) {
+      const t = performance.now();
+      slices.next();
+      const took = performance.now() - t;
+      longest = Math.max(longest, took);
+      all += took;
+    }
+    // A new part of Mars that is not handed to `later` shows up here as one long piece.
+    expect(turns).toBeGreaterThan(400);
+    expect(longest).toBeLessThan(all / 8);
+    // What stands in it, whatever the order: each shape by its size and the light worked out for it.
+    const tell = (g: THREE.Object3D) => {
+      const out: string[] = [];
+      g.traverse((o) => {
+        const { position, aBake } = (o as THREE.Mesh).geometry?.attributes ?? {};
+        let light = 0;
+        for (let i = 0; aBake && i < aBake.count; i += 37)
+          light += aBake.getX(i) + aBake.getY(i) * 3 + aBake.getZ(i) * 7;
+        out.push(`${o.type} ${position?.count ?? 0} ${light.toFixed(2)} ${o.children.length}`);
+      });
+      return out.sort();
+    };
+    expect(tell(slices.finish().group)).toEqual(tell(w.group));
   }, 60_000);
 
   it('shows the other place inside the gate', () => {

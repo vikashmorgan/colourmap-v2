@@ -11,6 +11,7 @@ import { type BeastView, ballPlace, type Hit, type Place } from '@/components/bl
 import { Halves } from '@/components/blade/slice';
 import { glowSprite, groundBlob } from '@/components/drive/vehicles';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
+import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import {
   BODIES,
@@ -1173,6 +1174,6 @@ export class DuelScene {
     });
     this.place.dispose?.();
     this.env?.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }

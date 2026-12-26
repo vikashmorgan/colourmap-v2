@@ -22,7 +22,6 @@ import {
   MARS_MESAS,
   MESA_BRIDGES,
   MESA_WORKS,
-  type Mesa,
   mesaFace,
   mesaRock,
   mesaTop,
@@ -46,6 +45,7 @@ import { AIR, inAir } from './mars-air';
 import { copperRing } from './mars-gates';
 import { marsRock } from './mars-rock';
 import { splitDome, tierDome } from './outposts';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -94,18 +94,22 @@ function town(
   group.add(f.works);
   const rock = marsRock();
   rock.flatShading = true;
-  const parts = slabs.map(({ slab, at, boulders }) => {
+  const parts: THREE.BufferGeometry[] = [];
+  const cut = ({ slab, at, boulders }: Ground) => {
     // A slab is made round its own middle, so the light is moved to it and not the slab to the light.
     const near = f.spills
       .map((s) => ({ ...s, at: s.at.clone().sub(V(...at)) }))
       .filter((s) => s.at.length() < s.reach + 1400);
     const own = shades.map(([x, y, z, r]): Shade => [x - at[0], y - at[1], z - at[2], r]);
-    return cliffSlab(slab, sun, own, near, boulders).translate(...at);
+    parts.push(cliffSlab(slab, sun, own, near, boulders).translate(...at));
+  };
+  for (const s of slabs) later(() => cut(s));
+  later(() => {
+    const stone = new THREE.Mesh(mergeGeometries(parts) as THREE.BufferGeometry, rock);
+    for (const g of parts) g.dispose();
+    stone.userData.rock = true;
+    group.add(stone, halos(f.spills, AIR.uAirT));
   });
-  const stone = new THREE.Mesh(mergeGeometries(parts) as THREE.BufferGeometry, rock);
-  for (const g of parts) g.dispose();
-  stone.userData.rock = true;
-  group.add(stone, halos(f.spills, AIR.uAirT));
   return group;
 }
 

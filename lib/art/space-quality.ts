@@ -36,13 +36,15 @@ export interface FrameBudget {
   /** Time and frames counted in this second. */
   time: number;
   frames: number;
+  /** Whether it has already climbed back once: the next drop is then for good. */
+  climbed: boolean;
   /** Seconds in a row that were slow, or fast. */
   slow: number;
   fast: number;
 }
 
 export function newBudget(step: number): FrameBudget {
-  return { step, top: step, time: 0, frames: 0, slow: 0, fast: 0 };
+  return { step, top: step, time: 0, frames: 0, climbed: false, slow: 0, fast: 0 };
 }
 
 /**
@@ -63,11 +65,14 @@ export function budgetFrame(b: FrameBudget, dt: number): number | null {
   if (b.slow >= 2 && b.step < RATIO_STEPS.length - 1) {
     b.step++;
     b.slow = 0;
+    // It climbed back and could not hold it: it stays here, rather than going up and down for ever.
+    if (b.climbed) b.top = b.step;
     return RATIO_STEPS[b.step];
   }
   if (b.fast >= 5 && b.step > b.top) {
     b.step--;
     b.fast = 0;
+    b.climbed = true;
     return RATIO_STEPS[b.step];
   }
   return null;

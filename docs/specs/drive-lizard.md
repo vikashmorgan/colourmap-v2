@@ -137,6 +137,21 @@ The quiet ride at `/geometry-field/ride` keeps its crabs only, with no life to l
 - Sand lies in the clefts between rocks that are too narrow to walk in, so a gully can be crossed.
 - Rock seen from closer than 90 m shows fine beds, grit and thin cracks. Moss seen from closer than 90 m shows knots and crumbs with sand between them.
 
+### Never stuck
+
+Asked 2026-12-26: "I got stuck above [a small rocky mound beside the big one] … moving up and down …
+if I'm stuck, it just goes down to the ground."
+
+- Rocks, mounds and the edge are asked together (`lib/art/foothold.ts`). Before, a mound pushed you onto
+  the rock beside it and the rock pushed you back, many times a second. This holds for the lizard, a
+  snail and you on foot.
+- Where there is no room between two things you stand still; turn, and you walk out.
+- Caught on top of something you may not stand on, you slide down (14 m/s at most) to the nearest free
+  ground, rather down than up, and never turn back half way.
+- A small mound narrows to its top (9 m): leap or glide over it, or come down on it and slide off its
+  side.
+- In the air you are never shoved up onto a rock you fall past.
+
 ## Tracks in the sand
 
 Asked 2026-12-25: "when we walk on the sand, it leaves a trace in the sand behind us."

@@ -571,18 +571,3 @@ export function pushOut(s: MarsSolid, p: Vec3, pad: number): Vec3 | null {
   const k = (s.r + pad + 0.5) / l;
   return [s.pos[0] + d[0] * k, s.pos[1] + d[1] * k, s.pos[2] + d[2] * k];
 }
-
-/** The first solid on a straight line ahead from p along unit f, within `ahead` metres. */
-export function solidAhead(
-  solids: MarsSolid[],
-  p: Vec3,
-  f: Vec3,
-  ahead: number,
-  pad: number,
-): MarsSolid | null {
-  for (let d = 20; d <= ahead; d += 20) {
-    const q: Vec3 = [p[0] + f[0] * d, p[1] + f[1] * d, p[2] + f[2] * d];
-    for (const s of solids) if (insideSolid(s, q, pad)) return s;
-  }
-  return null;
-}

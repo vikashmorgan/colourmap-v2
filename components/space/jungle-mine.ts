@@ -52,6 +52,7 @@ import {
   ramHead,
   ramSpring,
 } from './spring-works';
+import { TALL, trueSize } from './true-size';
 
 const TAU = Math.PI * 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -174,13 +175,13 @@ function motes(): THREE.Points {
     g,
     new THREE.ShaderMaterial({
       uniforms: { ...MIST },
-      vertexShader: `attribute vec4 aAt; varying float vA; varying float vKind; ${MIST_GLSL}
+      vertexShader: `attribute vec4 aAt; varying float vA; varying float vKind; ${TALL} ${MIST_GLSL}
         void main(){
           float u = fract(aAt.y + uAirT * (0.006 + 0.012 * aAt.w)); vec3 p = vec3(aAt.x, mix(${(-CAVE_DEEP).toFixed(1)}, -20.0, u), aAt.z);
           p.xz *= mix(1.0, 0.56, smoothstep(0.72, 1.0, u)); p.xz += 14.0 * vec2(sin(uAirT * 0.17 + aAt.w * 40.0), cos(uAirT * 0.13 + aAt.w * 70.0));
           vec4 w = modelMatrix * vec4(p, 1.0); float b = caveBreath(w.xyz); vKind = step(0.55, aAt.w);
           vA = smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.85, u) * (0.25 + 1.0 * b);
-          vec4 q = viewMatrix * w; gl_Position = projectionMatrix * q; gl_PointSize = clamp((900.0 + 900.0 * aAt.w) / -q.z, 1.2, 9.0);
+          vec4 q = viewMatrix * w; gl_Position = projectionMatrix * q; gl_PointSize = clamp((1.25 + 1.25 * aAt.w) / -q.z, 0.0017, 0.0125) * uTall;
         }`,
       fragmentShader: `varying float vA; varying float vKind;
         void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(1.0 - r, 0.0), 1.6) * vA;
@@ -195,7 +196,7 @@ function motes(): THREE.Points {
   m.frustumCulled = false;
   m.renderOrder = 6;
   m.userData.motes = n;
-  return m;
+  return trueSize(m);
 }
 
 /** Round the mouth: a carved ring of stone, its gold edge, and the lifts' great wheels. */

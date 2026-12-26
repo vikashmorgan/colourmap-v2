@@ -20,7 +20,6 @@ import {
   pipeLegs,
   pushOut,
   skywayEnds,
-  solidAhead,
 } from './mars-city';
 import type { Vec3 } from './space';
 
@@ -139,13 +138,6 @@ describe('the Mars city plan', () => {
     const ball = { kind: 'ball' as const, pos: [0, 0, 0] as Vec3, r: 10, tag: 'b' };
     const b = pushOut(ball, [0, 5, 0], 2) as Vec3;
     expect(b[1]).toBeGreaterThan(12);
-  });
-
-  it('sees a tower on the line ahead, and nothing on a clear line', () => {
-    const t = MARS_TOWERS[0];
-    const hit = solidAhead(solids, [t.x - 120, G + 100, t.z], [1, 0, 0], 140, 10);
-    expect(hit?.tag).toBe(t.kind);
-    expect(solidAhead(solids, [0, 2000, 0], [1, 0, 0], 140, 10)).toBeNull();
   });
 
   it('stands one great gate of each make, open in the middle, solid round the ring, on a foot', () => {

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { cliffCity } from './cliff-city';
 import { craterCity, mesaTowns } from './dome-towns';
+import { later } from './slices';
 
 export interface MarsTownsView {
   group: THREE.Group;
@@ -15,7 +16,7 @@ export interface MarsTownsView {
 /** All three, set on the Mars floor at `ground`. */
 export function marsTowns(ground: number): MarsTownsView {
   const group = new THREE.Group();
-  group.add(cliffCity(), craterCity(), mesaTowns());
+  for (const town of [cliffCity, craterCity, mesaTowns]) later(() => group.add(town()));
   group.position.y = ground;
   group.userData.marsTowns = true;
   return { group };
