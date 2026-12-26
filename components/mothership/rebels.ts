@@ -32,8 +32,8 @@ import {
   suitMats,
 } from '@/components/mothership/lantern-suit';
 import { nomad } from '@/components/mothership/nomad';
-import { HEAD_KINDS, type HeadChoice, type HeadKind } from '@/components/mothership/rebel-heads';
-import { rebelRobot } from '@/components/mothership/rebel-robot';
+import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
+import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
@@ -614,7 +614,7 @@ function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
 export function buildRebel(
   kind: RebelKind,
   env: THREE.Texture | null = null,
-  choice?: HeadChoice,
+  choice?: RobotChoice,
   /** Off on a phone: the sheepskin has fewer, wider hairs. */
   fine = true,
 ): RebelView {

@@ -121,10 +121,11 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   least"), and so are the open ribs, the belt button and the yellow light on the chest; two of them
   have a small disc of black glass there instead.
   - Crests of number 3: a **Roman brush** ("much more like a Roman helmet with the red brosse on top"),
-    stiff red bristles in a bronze holder along the crown, as high in front as on top
+    stiff bristles in a bronze holder along the crown, as high in front as on top
     ("has to be higher on the front part") and shorter down the back. The holder starts well above the
     brow and the front bristles reach forward from there, so the forehead is bare ("a bit more
-    forehead … the top part stays up as it is"). Red, or the brown of the fur jackets. It fits any head
+    forehead … the top part stays up as it is"). Most are sand-coloured or the brown of the fur
+    jackets; red is for a leader ("we don't need as many ones with the red one"). It fits any head
     whose middle line it is given (`roman-brush.ts`); or a **fish's
     fin** ("needs to look more like fish fins"), bronze spines with a skin of metal between them and a
     notched edge, in three shapes: sail, spines, tail.
@@ -136,6 +137,13 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     no badges.
   - Robot legs, plated, with two-toed feet; number 5 has a pirate's striped trousers with quilted knee
     patches, and bucket boots.
+  - Other chests, each with its own bare arms (his set of robot drawings and long coats: "Inspirations.
+    Arms and breasts are cool. Don't copy them exactly"), for any of the heads: **grille**, two shells
+    that meet on a slant with a round grille over one breast; **shield**, one smooth plate with a lip and
+    a single slot, and bells on the forearms; **bands**, plates that lap over each other under a slanting
+    belt, the forearms wound in burgundy cloth; **pistons**, short plates round an open breastbone, slim
+    two-boned arms. All but the bands have a narrow waist of rings. With a jacket, its sleeves are rolled
+    up so the arms show. `components/mothership/rebel-body.ts`.
   - On a phone the sheepskin and the brush have fewer, wider hairs. None of them is in the mothership
     yet. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
 - They all stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,

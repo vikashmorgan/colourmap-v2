@@ -19,6 +19,7 @@ import {
 } from '@/components/mothership/cowboy';
 import { type HungLimb, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import { BRONZE, DARK, type Mats, STEEL } from '@/components/mothership/metals';
+import { type BodyKind, robotArm, robotChest } from '@/components/mothership/rebel-body';
 import { type HeadChoice, type HeadKind, rebelHead } from '@/components/mothership/rebel-heads';
 import { captainCoat, pilotJacket } from '@/components/mothership/rebel-jackets';
 import {
@@ -751,26 +752,35 @@ export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
   bootFoot(leg, mats, BUCKET, false);
 }
 
+/** What can be chosen for one of them: its head's, another chest with its arms, and its jacket. */
+export interface RobotChoice extends HeadChoice {
+  /** One of rebel-body.ts, whose arms show: the jacket's sleeves are rolled up, or it is off. */
+  body?: BodyKind;
+  bare?: boolean;
+}
+
 /** One of them, whole. */
 export function rebelRobot(
   kind: HeadKind,
   env: THREE.Texture | null,
-  choice?: HeadChoice,
+  choice: RobotChoice = {},
   fine = true,
 ): Dressed {
   const look = LOOKS[kind];
   const mats = stuffs(env);
   const b = bones();
-  b.chest.add(rebelPlate(kind, mats));
+  const { body, bare = false } = choice;
+  b.chest.add(body ? robotChest(body, mats, look) : rebelPlate(kind, mats));
   const { jacket, lining, long = 0 } = look;
   let tails: THREE.Group[] = [];
-  if (lining) tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long);
-  else pilotJacket(b.chest, b.arms, mats, jacket, env, fine);
+  if (!bare && lining) tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, !!body);
+  else if (!bare) pilotJacket(b.chest, b.arms, mats, jacket, env, fine, !!body);
   pelvis(b.hips, mats, look);
   let fist: THREE.Object3D = b.root;
   ([1, -1] as const).forEach((side, i) => {
     if (look.dressed) pirateLeg(b.legs[i], side, mats);
     else robotLeg(b.legs[i], mats, look);
+    if (body) robotArm(b.arms[i], side, mats, body, look, !bare);
     fist = gloves(b.arms[i], side, mats, look.second, look.metal);
   });
   b.head.position.set(0, 0.8, 0.018);

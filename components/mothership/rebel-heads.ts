@@ -666,7 +666,7 @@ const BUILD: Record<
 export function rebelHead(
   kind: HeadKind,
   mats: Mats,
-  { line = true, crest: top = 'brush', dye = 'red' }: HeadChoice = {},
+  { line = true, crest: top = 'brush', dye = 'sand' }: HeadChoice = {},
   fine = true,
 ): THREE.Group {
   const g = new THREE.Group();
