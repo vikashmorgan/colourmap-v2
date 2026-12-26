@@ -125,6 +125,9 @@ there. The same lizard, moves and dunes as the ride, with these on top:
 - Every wave has more of them, quicker and tougher. When the life is gone the lizard lies down, and
   you see your wave and how many you beat, with Ride again. Nothing is saved.
 
+- After the second wave, and every third one from then on, you hunt and fight **Emperor Tantrum** on his
+  space lobster (`drive-tantrum.md`).
+
 The quiet ride at `/geometry-field/ride` keeps its crabs only, with no life to lose.
 
 ## The ground
