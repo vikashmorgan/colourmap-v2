@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { LAMPS, LONG, OPENING } from '@/lib/art/old-mine';
-import { clearYard, type MineView, mineInside, mineYard, yardAt } from './old-mine';
+import { type MineView, mineInside, mineMouth, mineYard, yardAt } from './old-mine';
 import { MINE_AIR } from './old-mine-skin';
 
 const meshes = (g: THREE.Object3D) => {
@@ -75,12 +75,16 @@ describe('before the mouth', () => {
     for (let z = 0; z < 20; z++) expect(Math.abs(yardAt(0, z))).toBeLessThan(0.15);
   });
 
-  it("clears the pit's own wall away there, once", () => {
-    const mat = new THREE.MeshStandardMaterial();
-    clearYard(mat);
-    const [painted, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
-    clearYard(mat);
-    expect(mat.onBeforeCompile).toBe(painted);
-    expect(key).not.toBe(new THREE.MeshStandardMaterial().customProgramCacheKey());
-  });
+  it('stands on Mars without its own ground or a light of its own, and only near you', () => {
+    const { group, update } = mineMouth();
+    group.traverse((o) => expect(o instanceof THREE.Light).toBe(false));
+    expect(triangles(group)).toBeLessThan(triangles(mineYard().group) * 0.75);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.copy(group.position).add(new THREE.Vector3(0, 0, 100));
+    update(camera);
+    expect(group.visible).toBe(true);
+    camera.position.x += 2000;
+    update(camera);
+    expect(group.visible).toBe(false);
+  }, 60_000);
 });

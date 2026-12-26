@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
 import { DIVE_SWAP, DIVE_TIME, driftAt, fallAt } from '@/lib/art/deep-dive';
+import { MINE } from '@/lib/art/deep-mine';
 import {
   DEPART_TIME,
   departAt,
@@ -21,6 +22,7 @@ import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { byTheMouth } from '@/lib/art/old-mine-walk';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
 import {
@@ -241,6 +243,8 @@ export interface SpaceStatus {
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
   leaving: boolean;
+  /** Whether you fly close enough to the old mine's mouth to go in (lib/art/old-mine-walk.ts). */
+  byMine: boolean;
 }
 
 /** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
@@ -2110,7 +2114,29 @@ export class SpaceScene {
       race: this.rally && rallyStatus(this.rally),
       falling: this.tunnelAt >= 0,
       leaving: this.leavingAt >= 0,
+      byMine: this.nearMine(),
     };
+  }
+
+  private nearMine(): boolean {
+    const you = playerOf(this.battle);
+    if (this.place !== 'mars' || this.rally || this.tunnelAt >= 0 || !you.alive) return false;
+    const [x, y, z] = you.pos;
+    return byTheMouth([x - MINE.x, y - MARS_GROUND, z - MINE.z]);
+  }
+
+  /** The fight stands still while you walk in the old mine. */
+  pause() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.sound.hush(true);
+  }
+
+  resume() {
+    if (this.raf) return;
+    this.sound.hush(false);
+    this.last = 0;
+    this.start();
   }
 
   private sendStatus(now: boolean) {

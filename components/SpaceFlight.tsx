@@ -9,6 +9,7 @@
  * design space (right and left: the categories; up and down: their variations).
  */
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   type CSSProperties,
@@ -32,6 +33,7 @@ import {
   type BattleEvent,
   type CrewId,
   eventNote,
+  IDLE_PAD,
   type ModId,
   PARTS,
   type PartId,
@@ -56,6 +58,9 @@ import type { RallyStatus } from '@/lib/art/space-rally';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
+
+// The old mine loads only when you go in.
+const OldMine = dynamic(() => import('@/components/OldMine'), { ssr: false });
 
 export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
@@ -111,6 +116,7 @@ const START: SpaceStatus = {
   race: null,
   falling: false,
   leaving: false,
+  byMine: false,
   charge: 0,
   inWave: 0,
   boarders: 0,
@@ -410,6 +416,26 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     };
   }, []);
 
+  /** Walking in the old mine: the fight stands still, and its keys do nothing. */
+  const [inMine, setInMine] = useState(false);
+  const inMineRef = useRef(false);
+  const enterMine = () => {
+    const s = sceneRef.current;
+    if (!s || inMineRef.current) return;
+    held.current.clear();
+    s.pad = { ...IDLE_PAD };
+    s.pause();
+    inMineRef.current = true;
+    setInMine(true);
+  };
+  const enterMineRef = useRef(enterMine);
+  enterMineRef.current = enterMine;
+  const leaveMine = () => {
+    inMineRef.current = false;
+    setInMine(false);
+    sceneRef.current?.resume();
+  };
+
   useEffect(() => {
     const apply = () => {
       const s = sceneRef.current;
@@ -422,6 +448,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       s.pad.boost = h.has('boost');
     };
     const down = (e: KeyboardEvent) => {
+      if (inMineRef.current) return;
       if (launchingRef.current) {
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
@@ -465,6 +492,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       if (e.code === 'Tab') {
         e.preventDefault();
         s.nextLock();
+        return;
+      }
+      if (e.code === 'KeyG') {
+        if (s.status().byMine) enterMineRef.current();
         return;
       }
       if (e.code === 'KeyL') {
@@ -1243,6 +1274,27 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       {designing && (
         <DesignBar cat={cat} design={design} onMove={designMove} onDone={() => openDesign(false)} />
       )}
+      {status.byMine && !inMine && !launching && !designing && (
+        <button
+          type="button"
+          data-testid="enter-mine"
+          {...tap(enterMine)}
+          style={{
+            ...pill,
+            position: 'absolute',
+            left: '50%',
+            top: '20%',
+            transform: 'translateX(-50%)',
+            padding: '12px 24px',
+            fontSize: 16,
+            whiteSpace: 'nowrap',
+            zIndex: 1,
+          }}
+        >
+          Go into the old mine
+        </button>
+      )}
+      {inMine && <OldMine onLeave={leaveMine} />}
     </main>
   );
 }

@@ -29,6 +29,7 @@ import {
   wayTo,
   YARD,
 } from '@/lib/art/old-mine';
+import { FALLEN } from '@/lib/art/old-mine-walk';
 import { inPit } from './deep-mine-skin';
 import { type CartView, mineCart, RAIL_HIGH, railAlong } from './mine-cart';
 import { Pile, TAU, V } from './old-mine-parts';
@@ -501,8 +502,24 @@ export interface MineView {
   dispose(): void;
 }
 
-/** The place behind the mouth. `phone`: rougher rock, no shadows. */
-export function mineInside({ phone = false } = {}): MineView {
+/** Where the roof came down: the way ends there, in the dark. */
+function fall(p: Pile) {
+  for (let i = 0; i < 420; i++) {
+    const c = (k: number) => chanceAt(i, 91, k);
+    const up = c(1) ** 1.3;
+    const s = FALLEN + (up - 0.35) * 2.6 + 0.9 * (c(2) - 0.5);
+    const { half, high } = roomAt(s);
+    p.lump(
+      at(beside(s, (c(3) - 0.5) * 2 * half, up * high)),
+      0.13 + 0.5 * c(4) ** 2.4,
+      [0.1 * c(5), 0.35, 0, 0],
+      c(4) > 0.6 ? 2 : 1,
+    );
+  }
+}
+
+/** The place behind the mouth. `phone`: rougher rock, no shadows; `open`: no fall of rock at its end. */
+export function mineInside({ phone = false, open = false } = {}): MineView {
   const group = new THREE.Group();
   const skin = skins(inside);
   const rock = new THREE.Group();
@@ -525,6 +542,7 @@ export function mineInside({ phone = false } = {}): MineView {
     );
   });
   arch(p.stone, beside(LONG, 0), -1, 0, 7);
+  if (!open) fall(p.stone);
   const fixed = [p.stone.mesh(skin.stone), p.timber.mesh(skin.timber), p.iron.mesh(skin.iron)];
   group.add(rock, ...fixed, bulbs);
   for (const { track: line, s, full } of PARKED) {
@@ -620,30 +638,8 @@ export function yardAt(x: number, z: number): number {
   );
 }
 
-/** Takes the pit's own coarse ground away where the yard's stands. */
-export function clearYard(mat: THREE.Material) {
-  if (mat.userData.yard) return;
-  mat.userData.yard = true;
-  const [paint, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
-  mat.onBeforeCompile = (s, r) => {
-    paint.call(mat, s, r);
-    s.uniforms.uYard = { value: MINE_AIR_YARD };
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform mat4 uYard;')
-      .replace(
-        'void main() {',
-        `void main() {
-        { vec3 y = (uYard * vec4(vAirP, 1.0)).xyz; if (abs(y.x) < ${(YARD.wide - 1.5).toFixed(1)} && y.y > -7.0 && y.y < ${(YARD.high - 4).toFixed(1)} && y.z > -40.0 && y.z < 60.0) discard; }`,
-      );
-  };
-  mat.customProgramCacheKey = () => `${key}|yard`;
-  mat.needsUpdate = true;
-}
-/** From the world to the yard's metres, set by whoever places it. */
-export const MINE_AIR_YARD = new THREE.Matrix4();
-
 /** The lamp on a crooked iron arm over the mouth. */
-function doorLamp(group: THREE.Group, skin: { iron: THREE.Material }) {
+function doorLamp(group: THREE.Group, skin: { iron: THREE.Material }, lit: boolean) {
   const p = new Pile();
   p.pipe(
     [V(0.5, 3.35, 0), V(0.5, 3.62, 0.5), V(0.46, 3.55, 0.85), V(0.46, 3.36, 0.9)],
@@ -670,25 +666,33 @@ function doorLamp(group: THREE.Group, skin: { iron: THREE.Material }) {
     new THREE.MeshBasicMaterial({ color: BULB.clone().multiplyScalar(9), fog: false }),
   );
   bulb.position.set(0.46, 3.27, 0.9);
+  group.add(p.mesh(skin.iron), bulb);
+  if (!lit) return;
   const light = new THREE.PointLight(BULB, 26, 14, 1.7);
   light.position.set(0.46, 3.2, 0.95);
-  group.add(p.mesh(skin.iron), bulb, light);
+  group.add(light);
 }
 
-/** What stands before the mouth: the wall cut back, the arch, the rails out to the tip, a tin hut. */
-export function mineYard(): { group: THREE.Group } {
+/** What stands before the mouth: the wall cut back, the arch, the rails out to the tip, a tin hut.
+ * `lit`: its lamp gives light of its own; on Mars it only glows, as one light more slows everything.
+ * `thin`: 2 for half the points each way. `ground`: with the wall and the road, or only what stands there. */
+export function mineYard({ lit = true, thin = 1, ground = true } = {}): { group: THREE.Group } {
   const group = new THREE.Group();
   const skin = skins((m) => inPit(m, 0.12));
   const p = piles();
   const cols: number[] = [];
-  for (let x = -YARD.wide; x < YARD.wide; x += Math.abs(x) < 7 ? 0.2 : Math.abs(x) < 14 ? 0.45 : 1)
+  for (
+    let x = -YARD.wide;
+    x < YARD.wide;
+    x += thin * (Math.abs(x) < 7 ? 0.2 : Math.abs(x) < 14 ? 0.45 : 1)
+  )
     cols.push(x);
   cols.push(YARD.wide);
   // Rows from high on the wall, down to its foot, over the road and a little down the next wall.
   const rows: number[] = [];
   const top = 0.27;
-  for (let y = 0; y <= 1; y += 1 / 150) rows.push(-top * (1 - y) ** 1.35);
-  for (let y = 1 / 90; y <= 1; y += 1 / 90) rows.push(y * 0.345);
+  for (let y = 0; y <= 1; y += thin / 150) rows.push(-top * (1 - y) ** 1.35);
+  for (let y = thin / 90; y <= 1.001; y += thin / 90) rows.push(y * 0.345);
   for (let y = 1; y <= 8; y++) rows.push(0.345 + y * 0.008);
   const spot = (x: number, q: number) => {
     const g = pitGround(x, q);
@@ -714,33 +718,36 @@ export function mineYard(): { group: THREE.Group } {
       rough * keep * (0.35 + 0.65 * ease(1, 4, d)) * 1.3;
     return g;
   };
-  p.stone.sheet(
-    cols.length - 1,
-    rows.length - 1,
-    (i, j) => spot(cols[i], rows[rows.length - 1 - j]),
-    (i, j) => {
-      const q = rows[rows.length - 1 - j];
-      const x = Math.abs(cols[i]);
-      // Round the mouth and along the rails lies what came out of the mountain: grey, not sand.
-      const z = q > 0 ? q * 128 : 0;
-      const spill =
-        q > 0
-          ? ease(7.5, 1.2, x + 2.6 * soft(cols[i] * 0.4, z * 0.4, 5)) * (1 - 0.35 * ease(10, 40, z))
-          : ease(11, 2.5, x + -q * 70);
-      const own = 1 - 0.8 * spill;
-      return [q > 0 ? 1 : 0, 0.3 * ease(0.012, 0, Math.abs(q)) * ease(1, 3, x), own, 0];
-    },
-    (i, j) => {
-      const q = rows[rows.length - 1 - j];
-      const g = spot((cols[i] + cols[i + 1]) / 2, q);
-      return (
-        q > 0.0 ||
-        Math.abs(g.x) > OPENING.wide / 2 + 0.22 ||
-        g.y > OPENING.high + 0.15 ||
-        g.y > 1.35 + Math.sqrt(Math.max(0, 1 - (g.x / 1.72) ** 2)) * 1.6
-      );
-    },
-  );
+  const sheet = () =>
+    p.stone.sheet(
+      cols.length - 1,
+      rows.length - 1,
+      (i, j) => spot(cols[i], rows[rows.length - 1 - j]),
+      (i, j) => {
+        const q = rows[rows.length - 1 - j];
+        const x = Math.abs(cols[i]);
+        // Round the mouth and along the rails lies what came out of the mountain: grey, not sand.
+        const z = q > 0 ? q * 128 : 0;
+        const spill =
+          q > 0
+            ? ease(7.5, 1.2, x + 2.6 * soft(cols[i] * 0.4, z * 0.4, 5)) *
+              (1 - 0.35 * ease(10, 40, z))
+            : ease(11, 2.5, x + -q * 70);
+        const own = 1 - 0.8 * spill;
+        return [q > 0 ? 1 : 0, 0.3 * ease(0.012, 0, Math.abs(q)) * ease(1, 3, x), own, 0];
+      },
+      (i, j) => {
+        const q = rows[rows.length - 1 - j];
+        const g = spot((cols[i] + cols[i + 1]) / 2, q);
+        return (
+          q > 0.0 ||
+          Math.abs(g.x) > OPENING.wide / 2 + 0.22 ||
+          g.y > OPENING.high + 0.15 ||
+          g.y > 1.35 + Math.sqrt(Math.max(0, 1 - (g.x / 1.72) ** 2)) * 1.6
+        );
+      },
+    );
+  if (ground) sheet();
   arch(p.stone, [0, 0, 0], 1, 0.12, 1);
   // Dry walls either side hold the scree back: field stones, no two alike, the big ones low.
   for (const s of [-1, 1])
@@ -754,7 +761,7 @@ export function mineYard(): { group: THREE.Group } {
           V(x, 0.1 + row * 0.25 + 0.06 * c(3), z),
           r,
           [0, 0.15 + 0.35 * c(8), 0.15, 0],
-          2,
+          thin > 1 ? 1 : 2,
         );
       }
   // Loose rock at the foot of everything.
@@ -882,7 +889,7 @@ export function mineYard(): { group: THREE.Group } {
     p.stone.lump(hut.clone().add(V(s, hh + 0.02 - 0.16 * s * 0.4, 0.7 * s)), 0.17, [0, 0, 0.4, 0]);
   group.add(p.stone.mesh(skin.stone), p.timber.mesh(skin.timber), p.iron.mesh(skin.iron));
   // One lamp over the arch, so the way in can be found at night.
-  doorLamp(group, skin);
+  doorLamp(group, skin, lit);
   // Two carts waiting outside: one full, one that will never roll again.
   const full = mineCart(skin, 12, 1);
   full.group.position.set(0, 0.03 + RAIL_HIGH, 14.5);
@@ -891,4 +898,31 @@ export function mineYard(): { group: THREE.Group } {
   dead.group.rotation.set(0.1, 0.5, 1.42);
   group.add(full.group, dead.group);
   return { group };
+}
+
+/** How near a ship must be for the mouth to be drawn (m). */
+const SHOWS = 900;
+
+/** The mouth as it stands in the Deep Mine on Mars, at the foot of its wall. */
+export function mineMouth(): { group: THREE.Group; update(camera: THREE.Camera): void } {
+  const { group } = mineYard({ lit: false, thin: 2, ground: false });
+  // The dark behind the arch: nothing of the inside is there.
+  const [w, spring] = [OPENING.wide / 2 + 0.1, OPENING.high - OPENING.wide / 2];
+  const hole = new THREE.Shape();
+  hole.moveTo(-w, -0.1).lineTo(w, -0.1).lineTo(w, spring).absarc(0, spring, w, 0, Math.PI, false);
+  const dark = new THREE.Mesh(
+    new THREE.ShapeGeometry(hole, 24),
+    new THREE.MeshBasicMaterial({ color: 0x0a0706, fog: false }),
+  );
+  dark.position.z = 0.32;
+  group.add(dark);
+  group.position.set(...MOUTH_AT.p);
+  group.rotation.y = MOUTH_AT.yaw;
+  const [eye, at] = [new THREE.Vector3(), new THREE.Vector3()];
+  return {
+    group,
+    update(camera) {
+      group.visible = camera.getWorldPosition(eye).distanceTo(group.getWorldPosition(at)) < SHOWS;
+    },
+  };
 }

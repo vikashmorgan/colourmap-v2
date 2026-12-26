@@ -36,6 +36,7 @@ import { marsRail } from './mars-rail';
 import { marsTowns } from './mars-towns';
 import { spindrift, stormWall } from './mars-weather';
 import { marsOasis } from './oasis';
+import { mineMouth } from './old-mine';
 import { cutPortal } from './rings';
 import { later } from './slices';
 import { sulfurLakes } from './sulfur';
@@ -289,10 +290,17 @@ export function marsWorld(): MarsWorldView {
   stand(magma);
   // The deep mine, and the terraces where its liquid is harvested (lib/art/deep-mine.ts).
   const deep: { update(t: number): void }[] = [];
+  // The way into the old mine, at the foot of its wall (lib/art/old-mine.ts).
+  let mouth: ReturnType<typeof mineMouth> | null = null;
   for (const make of [deepMine, harvestTerraces])
     stand(() => {
       const d = make();
       deep.push(d);
+      if (make === deepMine)
+        later(() => {
+          mouth = mineMouth();
+          d.group.add(mouth.group);
+        });
       return d.group;
     });
   // The oasis, out past the dome city (lib/art/mars-oasis.ts).
@@ -311,6 +319,7 @@ export function marsWorld(): MarsWorldView {
     update(t, camera) {
       stepAir(t);
       if (camera) crystals?.update(t, camera);
+      if (camera) mouth?.update(camera);
       PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);
       (wall.userData.tick as (t: number) => void)(t);

@@ -59,7 +59,9 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { DIVE_SWAP, DIVE_TIME } from '@/lib/art/deep-dive';
+import { MINE } from '@/lib/art/deep-mine';
 import { DEPART_TIME } from '@/lib/art/departure';
+import { MOUTH_AT } from '@/lib/art/old-mine';
 import {
   type BattleEvent,
   DOOR_MARS,
@@ -1157,6 +1159,24 @@ describe('the Mars Rally in the scene', () => {
     const same = scene.rally;
     scene.startRally();
     expect(scene.rally).toBe(same);
+  });
+
+  it('knows the old mine is near, but not in the race, and stands still while you walk in it', () => {
+    const scene = overMars();
+    expect(scene.status().byMine).toBe(false);
+    const [x, y, z] = MOUTH_AT.p;
+    playerOf(scene.battle).pos = [MINE.x + x, MARS_GROUND + y + 30, MINE.z + z - 60];
+    expect(scene.status().byMine).toBe(true);
+    const ask = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
+    scene.pause();
+    expect(ask).not.toHaveBeenCalled();
+    scene.resume();
+    scene.resume();
+    expect(ask).toHaveBeenCalledTimes(1);
+    scene.pause();
+    ask.mockRestore();
+    scene.startRally();
+    expect(scene.status().byMine).toBe(false);
   });
 
   it('leaves for the fight, climbing', () => {
