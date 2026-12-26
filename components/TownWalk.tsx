@@ -35,7 +35,14 @@ interface Hold {
   y: number;
 }
 
-export default function TownWalk({ side }: { side: TownSide }) {
+export default function TownWalk({
+  side,
+  fromTrail = false,
+}: {
+  side: TownSide;
+  /** You rode here: it opens out of the sand that closed over the trail (docs/specs/drive-trails.md). */
+  fromTrail?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<TownScene | null>(null);
   const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
@@ -71,7 +78,11 @@ export default function TownWalk({ side }: { side: TownSide }) {
     import('@/components/town/scene')
       .then(({ TownScene }) => {
         if (gone) return;
-        const scene = new TownScene(canvas, { side, who: loadMainCharacter() });
+        const scene = new TownScene(canvas, {
+          side,
+          who: loadMainCharacter(),
+          fromTrail,
+        });
         scene.onStatus = setStatus;
         sceneRef.current = scene;
         window.addEventListener('resize', fit);
@@ -89,7 +100,7 @@ export default function TownWalk({ side }: { side: TownSide }) {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [side]);
+  }, [side, fromTrail]);
 
   // The thumb stick: put a thumb down anywhere low on the left and roll it.
   const stickRef = useRef<Hold | null>(null);
@@ -139,7 +150,8 @@ export default function TownWalk({ side }: { side: TownSide }) {
         inset: 0,
         // Over the site's bars and round button: the game takes the whole screen.
         zIndex: 1300,
-        background: '#1c120c',
+        // The sand of the trail stays, until the town's own picture is there.
+        background: fromTrail ? '#8a4320' : '#1c120c',
         fontFamily: serif,
         color: `${ink}0.92)`,
         touchAction: 'none',
@@ -168,6 +180,7 @@ export default function TownWalk({ side }: { side: TownSide }) {
             textAlign: 'center',
             fontSize: 16,
             pointerEvents: 'none',
+            textShadow: '0 1px 8px rgba(28,18,12,0.9)',
           }}
         >
           {failed

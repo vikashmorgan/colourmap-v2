@@ -67,6 +67,7 @@ import {
 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { TRAIL_HEAD } from '@/lib/art/rebel-trail';
 import type { Weapon } from '@/lib/art/ride-saber';
 import type { ScorpionWhat } from '@/lib/art/scorpion';
 import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
@@ -89,6 +90,7 @@ import { SNAIL_LOOKS } from './snail-eyes';
 import { TantrumView } from './tantrum-boss';
 import { buildNest, buildTermite, type FoeView } from './termite';
 import { Tracks, Trail } from './tracks';
+import { RideTrail, type TrailEvent } from './trail';
 import { type RideWorld, rideWorld } from './world';
 
 export interface RideStatus {
@@ -183,7 +185,11 @@ export class RideScene {
     hold: (p, r, y) => {
       const { floor, hold } = this.world.land;
       return holdIn(
-        [...petPosts(this.stroll, floor), ...eggPosts(this.eggs, floor)],
+        [
+          ...petPosts(this.stroll, floor),
+          ...eggPosts(this.eggs, floor),
+          ...(this.trail?.posts ?? []),
+        ],
         hold(p, r, y),
         r,
         y,
@@ -195,6 +201,11 @@ export class RideScene {
   pad: RidePad = { ...STILL };
   onStatus: (s: RideStatus) => void = () => {};
   onEvents: (events: (RideEvent | EggEvent)[], ear: Ear) => void = () => {};
+  /** What happens on the road to the Rebel town: the guitar, and its gate. */
+  onTrail: (e: TrailEvent) => void = () => {};
+  /** The road there; the game with the waves has none. */
+  readonly trail: RideTrail | null = null;
+  private home = START;
   readonly lizard: LizardView;
   private you: RebelView;
   private guns: Record<GunId, GunView>;
@@ -231,7 +242,12 @@ export class RideScene {
   private foundAt = -FOUND_STAYS;
   private later: string | undefined;
   private dali: StrollView;
-  private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
+  readonly sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
+  readonly sky = new THREE.HemisphereLight(
+    MARS_SUNLIGHT.sky,
+    MARS_SUNLIGHT.sand,
+    MARS_SUNLIGHT.fill,
+  );
   private env: THREE.Texture;
   private budget: FrameBudget;
   private t = 0;
@@ -268,6 +284,8 @@ export class RideScene {
       game?: boolean;
       /** Starts at the hunt for Emperor Tantrum. */
       boss?: boolean;
+      /** Starts at the beginning of the road to the Rebel town. */
+      trail?: boolean;
       who?: MainCharacter;
     } = {},
   ) {
@@ -290,8 +308,7 @@ export class RideScene {
     this.scene.environment = this.env;
     this.scene.background = new THREE.Color(MARS_SKY);
     this.scene.fog = new THREE.FogExp2(MARS_SKY, MARS_FOG);
-    const L = MARS_SUNLIGHT;
-    this.scene.add(new THREE.HemisphereLight(L.sky, L.sand, L.fill), this.sun, this.sun.target);
+    this.scene.add(this.sky, this.sun, this.sun.target);
     this.sun.castShadow = true;
     const cam = this.sun.shadow.camera;
     [cam.left, cam.right, cam.top, cam.bottom] = [-SHADE, SHADE, SHADE, -SHADE];
@@ -302,8 +319,14 @@ export class RideScene {
 
     this.world = rideWorld();
     this.scene.add(this.world.group);
-    this.ride = newRide(this.world.land, START.at, START.yaw, opts.rand, opts.game);
-    this.world.ground.around(...START.at, true);
+    if (!opts.game) {
+      this.trail = new RideTrail(this.world.ground, this.env, this.phone ? 0 : SHADE);
+      this.scene.add(this.trail.group);
+      if (opts.trail) this.home = TRAIL_HEAD;
+    }
+    const { at, yaw } = this.home;
+    this.ride = newRide(this.world.land, at, yaw, opts.rand, opts.game);
+    this.world.ground.around(...at, true);
 
     this.lizard = buildLizard(this.env);
     this.scene.add(this.lizard.group);
@@ -353,12 +376,13 @@ export class RideScene {
   /** The game again from the start, on the same dunes. */
   again() {
     const { rand, game } = this.ride;
-    Object.assign(this.ride, newRide(this.world.land, START.at, START.yaw, rand, game));
+    const { at, yaw } = this.home;
+    Object.assign(this.ride, newRide(this.world.land, at, yaw, rand, game));
     Object.assign(this.stroll, newStroll());
     Object.assign(this.eggs, newEggs());
     this.foundAt = -FOUND_STAYS;
     this.later = undefined;
-    this.world.ground.around(...START.at, true);
+    this.world.ground.around(...at, true);
     this.rearing = 9;
     this.sit();
     this.snapCamera();
@@ -480,7 +504,9 @@ export class RideScene {
     const did = stepStroll(this.stroll, this.eggs, this.world.land, pos, dt);
     const hatched = stepEggs(this.eggs, pos, dt);
     this.draw(dt, events);
+    this.stepTrail(dt);
     this.moveCamera(dt);
+    this.trail?.light(youAt(this.ride).pos, this.camera, this);
     this.world.update(this.t, this.camera);
     this.tantrum?.blast.update(dt, this.camera.position);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
@@ -515,6 +541,17 @@ export class RideScene {
     const said = found ?? (busy ? undefined : this.later);
     if (!busy) this.later = undefined;
     this.sendStatus(!!said, said);
+  }
+
+  /** The road to the Rebel town, and what it has to say. */
+  private stepTrail(dt: number) {
+    const { trail, ride } = this;
+    if (!trail) return;
+    const { pos } = youAt(ride);
+    // Nothing new comes out of the sand on the last stretch.
+    if (ride.wait >= 0 && trail.quiet(pos)) ride.wait = Math.max(ride.wait, 6);
+    const y = ride.riding ? ride.lizard.y : ride.you.y;
+    for (const e of trail.step(this.t, dt, pos, y, ride.wait < 0 || ride.over)) this.onTrail(e);
   }
 
   /** What Dalí's eggs do to you and to the sand, and what there is to say of it. */
@@ -1099,6 +1136,17 @@ export class RideScene {
     this.camAt.lerp(w.at, 1 - Math.exp(-6 * dt));
     this.look.lerp(w.look, 1 - Math.exp(-10 * dt));
     this.camera.position.copy(this.camAt);
+    const wide = this.trail?.shot(
+      { at: this.camAt, look: this.look, fov: this.wide },
+      this.camera.aspect,
+    );
+    if (wide) {
+      this.camera.position.copy(wide.at);
+      this.camera.fov = wide.fov;
+      this.camera.updateProjectionMatrix();
+      this.camera.lookAt(wide.look);
+      return;
+    }
     const speed = this.ride.riding
       ? this.ride.lizard.speed
       : (mountOf(this.ride)?.snail.speed ?? 0);
@@ -1129,7 +1177,7 @@ export class RideScene {
           at: whereIs(b, youAt(r)),
           hunt: b.phase === 'hunt',
         },
-      scene: watching(b),
+      scene: watching(b) || (this.trail?.arrival.since ?? -1) >= 0,
       riding: r.riding,
       snail: r.on !== null,
       action: actionOf(r),
@@ -1163,6 +1211,7 @@ export class RideScene {
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
     for (const v of [...this.snails.values(), ...this.slime.values()]) v.dispose();
     this.tantrum?.dispose();
+    this.trail?.dispose();
     this.fx.dispose();
     this.fire.dispose();
     this.saber.dispose();

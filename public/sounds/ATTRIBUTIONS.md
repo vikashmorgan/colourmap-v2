@@ -93,6 +93,13 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
 
 ---
 
+## `trail/`
+
+`town-rebels.mp3` (2026-12-26) was made for this app in code: a plucked string worked out by the
+project's own script, with made wind. No outside recording is in it.
+
+---
+
 ## Licensing policy for new additions
 
 When adding new sample files to this repo, **only** the following licenses are acceptable:

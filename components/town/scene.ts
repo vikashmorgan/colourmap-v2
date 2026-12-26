@@ -15,6 +15,7 @@ import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props
 import { pirateTown } from '@/components/space/pirate-town';
 import { spaceEnv } from '@/components/space/props';
 import { rebelTown } from '@/components/space/rebel-town';
+import { type SandVeil, sandVeil } from '@/components/space/sand-veil';
 import { later, Slices } from '@/components/space/slices';
 import { sulfurGround, sulfurSkin } from '@/components/space/sulfur';
 import {
@@ -75,6 +76,8 @@ const START: Record<TownSide, Walker> = {
 };
 /** `side`: you walk a third into the picture, never in front of what you walk toward (m). */
 const CAMERA = { back: 7.6, up: 1.5, head: 3.1, side: 1.7 };
+/** Seconds the sand of the trail takes to blow off. */
+const SAND_OFF = 2;
 /** The first look at a town (asked 2026-12-26: "everything has to be good photography, good
  * composition"): from low and far behind you through a long lens, then in to your shoulder. */
 const OPENING = { back: 27, low: 1.9, lens: 0.62, hold: 2.6, glide: 3.4 };
@@ -118,10 +121,18 @@ export class TownScene {
   private last = 0;
   private raf = 0;
   private told = '';
+  /** The sand you came in through, and a scene with nothing else, for while the town is built. */
+  private sand: { veil: SandVeil; only: THREE.Scene } | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { side: TownSide; who?: MainCharacter; autoplay?: boolean },
+    opts: {
+      side: TownSide;
+      who?: MainCharacter;
+      autoplay?: boolean;
+      /** You rode here: it opens out of blown sand (docs/specs/drive-trails.md). */
+      fromTrail?: boolean;
+    },
   ) {
     this.side = opts.side;
     const phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -156,6 +167,10 @@ export class TownScene {
     this.plan.add(this.you.group);
     this.lamp = new THREE.PointLight(this.side === 'rebel' ? '#ff9a48' : '#ff5a3a', 26, 15, 1.5);
     this.plan.add(this.lamp);
+    if (opts.fromTrail) {
+      this.sand = { veil: sandVeil(), only: new THREE.Scene() };
+      this.sand.only.add(this.sand.veil.mesh);
+    }
     this.building = new Slices(() => this.build());
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -358,8 +373,24 @@ export class TownScene {
     this.drawPeople();
     this.moveCamera(dt);
     this.tell();
-    // Until it is built there is nothing to see but a floor.
+    // Until it is built there is nothing to see but a floor, or the sand you came in through.
     if (!this.building) this.renderer.render(this.scene, this.camera);
+    this.blowOff();
+  }
+
+  /** The sand of the trail: all over the picture until the town stands, then the wind takes it. */
+  private blowOff() {
+    if (!this.sand) return;
+    const { veil, only } = this.sand;
+    const k = Math.min(1, this.building ? 0 : this.opened / SAND_OFF);
+    veil.cover(1 - k * k * (3 - 2 * k), this.camera.aspect);
+    const r = this.renderer;
+    r.autoClear = this.building !== null;
+    r.render(only, this.camera);
+    r.autoClear = true;
+    if (k < 1) return;
+    disposeOf(veil.mesh);
+    this.sand = null;
   }
 
   private drawPeople() {
@@ -524,9 +555,15 @@ export class TownScene {
         m.dispose();
       }
     });
+    if (this.sand) disposeOf(this.sand.veil.mesh);
     this.env?.dispose();
     letGo(this.renderer);
   }
+}
+
+function disposeOf(mesh: THREE.Mesh) {
+  mesh.geometry.dispose();
+  (mesh.material as THREE.Material).dispose();
 }
 
 /** The lake's ground, level where the town stands on its shore. */

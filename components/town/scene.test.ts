@@ -155,3 +155,24 @@ describe('a town as a place of its own', () => {
     expect(scene.renderer.dispose).toHaveBeenCalled();
   });
 });
+
+describe('coming in from the trail', () => {
+  it('shows only blown sand while the town is built, then lets the wind take it', () => {
+    const canvas = document.createElement('canvas');
+    scene = new TownScene(canvas, { side: 'rebel', autoplay: false, fromTrail: true });
+    const render = vi.mocked(scene.renderer.render);
+    scene.frame(1 / 60);
+    expect(scene.status().ready).toBe(false);
+    expect(render.mock.calls.every(([drawn]) => drawn !== scene.scene)).toBe(true);
+    expect(render).toHaveBeenCalled();
+    scene.finish();
+    render.mockClear();
+    scene.frame(1 / 30);
+    expect(render.mock.calls[0][0]).toBe(scene.scene);
+    expect(render).toHaveBeenCalledTimes(2);
+    run(2.4);
+    render.mockClear();
+    scene.frame(1 / 30);
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+});

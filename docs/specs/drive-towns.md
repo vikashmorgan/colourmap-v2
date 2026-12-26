@@ -93,4 +93,5 @@ important". So a town is composed as you walk in it, not only in its pictures.
   Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
 - Six clear spots in the Pirate town (`PIRATE_SPOTS`) wait for the pirates who have names.
+- The way in from the dunes is the trail to the Rebel town (`drive-trails.md`).
 - Next, once the look is settled: a light outline of each town on Mars with a way in.
