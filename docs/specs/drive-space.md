@@ -1792,3 +1792,28 @@ golden eggs floating around on the surface of Mars."
 - **Solid:** a ship that hits one bumps off it. None is in the way of the race, the railway, a gate or
   the elephants. Their shade lies on the sand.
 - Code: `lib/art/mars-eggs.ts` (where, how big, what is solid), `components/space/mars-eggs.ts` (the gold).
+
+## Round 47: eagles and cactuses (built 2026-12-26)
+
+Asked 2026-12-26: "maybe a few flying eagles in the sky doing circles, big eagles in the sky. That could be
+nice. Or falcons, whatever you think is better. Just for aesthetics, it looks cool. It gives a desert vibe.
+Maybe a few cactuses as well. Just normal cactuses. Later we're gonna do that. Some of those cactuses can
+fight."
+
+- **Golden eagles**, not falcons: broad wings with the long feathers spread like fingers at the ends, a fanned
+  tail and a golden nape. The low sun shines through their feathers.
+- **They circle** two or three together, one above the other, leaning into the turn on still wings. Now and
+  then one gives a few slow beats. None ever flies through a building, a rock or another eagle.
+- **Where:** four groups over the lizard's dunes, the first of them before the moon as you start, 27 to 34 m
+  from tip to tip. Five more where ships fly, 47 to 62 m: between the gate home and the city, ahead of the race's
+  grid, over the oasis, east before the sun and west past the crystals.
+- **For looks only.** They do not attack, cannot be hit, and a ship passes them.
+- **Normal cactuses**: ribbed saguaros 5 to 14 m tall with their arms up, dusty green with real spines, and
+  small families of barrel cactuses with gold fruit on top. Twenty-three on the lizard's dunes, most of
+  them alone, and seven taller ones (up to 34 m) beside the start of the race.
+- **Long shadows** lie from each over every rise of the sand, away from the low sun.
+- **Solid on the dunes:** the lizard goes round a trunk, or leaps it if it is low enough. Those by the race
+  stand more than 100 m from the middle of the track and are not solid to ships.
+- Cactuses that fight come later.
+- Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
+  `components/space/mars-cacti.ts` (how they look).

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readDesert } from '@/components/space/mars-land';
 import { START } from '@/lib/art/lizard-land';
 import { NONE } from '@/lib/art/lizard-rocks';
 import { MARS_GROUND } from '@/lib/art/space';
-import { FAR, Ground, gullySand, readDesert, TILE } from './ground';
+import { FAR, Ground, gullySand, TILE } from './ground';
 
 let g: Ground;
 beforeAll(() => {
