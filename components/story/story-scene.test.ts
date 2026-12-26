@@ -158,6 +158,9 @@ describe('the opening, drawn', () => {
     expect(Math.hypot(pos[0] - CAMP[0], pos[1] - CAMP[1])).toBeGreaterThan(3);
     run(FILM_TIME.lights + 0.2);
     expect(s.tale.film?.id).toBe('gap');
+    // You turn to where you go next.
+    const to = Math.atan2(GAP[0] - s.ride.you.pos[0], GAP[1] - s.ride.you.pos[1]);
+    expect(Math.cos(s.ride.you.yaw - to)).toBeGreaterThan(0.99);
   });
 
   it('gets dark on the way to the gap, and ends there', () => {

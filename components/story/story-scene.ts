@@ -261,7 +261,10 @@ export class StoryScene extends RideScene {
       this.place(at, Math.atan2(PEAK[0] - at[0], PEAK[1] - at[1]));
       this.show(PEAK);
     }
-    if (film === 'gap') this.camped(true);
+    if (film === 'gap') {
+      this.place(startOf('gap').at, startOf('gap').yaw);
+      this.camped(true);
+    }
   }
 
   /** What comes at you, each at its own place round you. */
