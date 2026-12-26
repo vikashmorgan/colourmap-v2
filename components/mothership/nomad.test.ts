@@ -17,23 +17,36 @@ const hit = (ray: THREE.Raycaster, g: THREE.Object3D) => {
 };
 
 describe('the Nomad', () => {
-  it('wears a hood round a dark globe, with one amber lens facing forward', () => {
+  it('has one face of black glass that fills the hood up to the cloth, and no goggles', () => {
     const r = buildRebel('nomad');
     r.group.updateMatrixWorld(true);
-    const lens = find(r.group, (o) => o.userData.lens) as THREE.Mesh[];
-    expect(lens).toHaveLength(1);
-    expect((lens[0].material as THREE.Material).userData.amber).toBe('glass');
-    const at = new THREE.Box3().setFromObject(lens[0]);
-    expect(Math.abs(at.max.x + at.min.x)).toBeLessThan(0.05);
-    const ahead = new THREE.Raycaster(
-      new THREE.Vector3(0.03, (at.min.y + at.max.y) / 2, 3),
-      new THREE.Vector3(0, 0, -1),
-    );
-    expect(hit(ahead, r.group).object).toBe(lens[0]);
+    const part = (name: string) => find(r.group, (o) => o.userData.part === name) as THREE.Mesh[];
+    expect(find(r.group, (o) => o.userData.lens || o.userData.goggles)).toHaveLength(0);
+    const [face] = part('face glass');
+    const head = face.parent as THREE.Object3D;
+    const at = new THREE.Box3().setFromObject(face);
+    const [mid, size] = [at.getCenter(new THREE.Vector3()), at.getSize(new THREE.Vector3())];
+    // From the middle out to the rim, up and to both sides: glass, then cloth, never a gap between.
+    for (const a of [0, 0.4, 0.8, 1.2, 1.57, 1.9]) {
+      for (const side of [-1, 1]) {
+        const met: string[] = [];
+        for (let k = 0; k <= 1.12; k += 0.02) {
+          const from = new THREE.Vector3(
+            mid.x + (side * Math.sin(a) * k * size.x) / 2,
+            mid.y + (Math.cos(a) * k * size.y) / 2,
+            3,
+          );
+          const h = hit(new THREE.Raycaster(from, new THREE.Vector3(0, 0, -1)), head);
+          const name = h?.object.userData.part ?? 'nothing';
+          if (name !== met.at(-1)) met.push(name);
+        }
+        expect(met.slice(0, 2)).toEqual(['face glass', 'hood soft']);
+      }
+    }
     // From behind there is only cloth: the hood has no hole in it.
     for (const x of [-0.08, 0, 0.08]) {
       const behind = new THREE.Raycaster(
-        new THREE.Vector3(x, (at.min.y + at.max.y) / 2, -3),
+        new THREE.Vector3(x, mid.y, -3),
         new THREE.Vector3(0, 0, 1),
       );
       expect(hit(behind, r.group).object.userData.part).toBe('hood weave');
@@ -43,8 +56,7 @@ describe('the Nomad', () => {
 
   it('holds his lance straight up in his fist, its foot on the floor, however he moves', () => {
     const r = buildRebel('nomad');
-    const [spark] = find(r.group, (o) => o.userData.spark);
-    const lance = spark.parent as THREE.Object3D;
+    const [lance] = find(r.group, (o) => o.userData.lance);
     const forearm = find(r.group, (o) => o.userData.part === 'bracer metal')[1];
     for (const [t, w] of [
       [0, 0],
@@ -60,6 +72,34 @@ describe('the Nomad', () => {
       const wrist = (forearm.parent as THREE.Object3D).localToWorld(new THREE.Vector3(0, -0.32, 0));
       expect(wrist.distanceTo(lance.getWorldPosition(new THREE.Vector3()))).toBeLessThan(0.1);
     }
+    r.dispose();
+  });
+
+  it('brings the fork down at whoever he strikes, still in his fist, and stands it up again', () => {
+    const r = buildRebel('nomad');
+    const [lance] = find(r.group, (o) => o.userData.lance);
+    const [fork] = find(r.group, (o) => o.userData.fork);
+    const [burn] = find(r.group, (o) => o.userData.burn);
+    const forearm = find(r.group, (o) => o.userData.part === 'bracer metal')[1];
+    const foe = new THREE.Vector3(0.3, 1.2, 3.2);
+    const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
+    r.strike(foe, 0.5);
+    r.update(1, 0);
+    expect(burn.visible).toBe(false);
+    r.strike(foe);
+    r.update(1.1, 0);
+    r.group.updateMatrixWorld(true);
+    expect(burn.visible).toBe(true);
+    expect(at(burn).distanceTo(foe)).toBeLessThan(0.05);
+    const way = at(fork).sub(at(lance)).normalize();
+    expect(way.dot(foe.clone().sub(at(lance)).normalize())).toBeGreaterThan(0.999);
+    const wrist = (forearm.parent as THREE.Object3D).localToWorld(new THREE.Vector3(0, -0.32, 0));
+    expect(wrist.distanceTo(at(lance))).toBeLessThan(0.12);
+    r.strike(null);
+    r.update(1.2, 0);
+    r.group.updateMatrixWorld(true);
+    expect(at(fork).x).toBeCloseTo(at(lance).x, 3);
+    expect(burn.visible).toBe(false);
     r.dispose();
   });
 

@@ -28,7 +28,7 @@ the **Rebels** and the **Pirates** mothership and go to **Space**.
 ### The Rebel mothership
 
 All rooms run along one line, joined by corridors with orange floor lines and pill doors that slide
-open as you come near (and shut behind you). Two Nomad guards with upright red-spade lances stand at
+open as you come near (and shut behind you). Two Nomad guards with upright shock-fork lances stand at
 each door.
 
 1. **Takeoff hall** (68 m wide, 170 m long, 34 m high): ribs overhead, round orange windows down
@@ -95,11 +95,18 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   of amber light, a flared muzzle, a drum of lit cells, a leather stock. A torn strip of burgundy
   cloth is tied behind the muzzle. It rolls a little with each step, the cloth lifts as he walks and
   its light breathes. He wears it for now; he does not fire it. `components/mothership/back-gun.ts`.
-- **Nomad** (rebuilt with him): a deep hood round a dark glass globe, amber goggles in a chrome
-  frame, an ochre cowl, a long woven cloak pinned at his right shoulder over a worn jacket: burgundy
+- **Nomad** (rebuilt with him): a deep hood filled by one face of black glass, with
+  no goggles and no gap: the glass runs up to the cloth all round (2026-12-26: "it's all black glass,
+  and goes to the top where it meets with the tissue on top"), an ochre cowl, a long woven cloak pinned at his right shoulder over a worn jacket: burgundy
   with ochre and cream bands that follow its fringed hem, patched where it tore; belts and pouches, steel on his forearms. He holds his lance in a closed fist, straight up, its foot on
-  the floor: a dark shaft bound in leather, a crackling red spade in a steel frame. He guards the
+  the floor: a dark shaft bound in leather with an electric fork on top. He guards the
   doors. `components/mothership/nomad.ts`.
+- **His shock fork** (2026-12-26: "just like 2 bars, one shorter than the other … some kind of a
+  2-bar fork that can kind of like electrify the people. But it's like warm orange electricity"). It
+  takes the place of the red spade. Two steel bars on a bronze yoke, copper wound round their feet; a
+  thin orange spark climbs between them and leaps off the short one. To strike, he brings the lance
+  down at someone in front of him and the electricity jumps there and crawls over them. Nobody in the
+  mothership is struck yet: he only stands guard. `components/mothership/shock-fork.ts`.
 - Both stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
   folds and armour come from `components/mothership/tailor.ts`.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
@@ -138,8 +145,8 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
 One orange for the Rebels: matte amber, yellower toward the edges, no white shine
 (`components/space/amber.ts`: deep #b8521c, body #d9741f, edge #f2ac3a).
 
-- **Ski goggles**: the Nomad wears a wide ski-goggle lens in the amber. The Lantern visors glow in
-  the same amber.
+- **Visors**: the Lantern visors glow in the amber. Nobody wears the ski goggles any more: the
+  Nomad's came off on 2026-12-26 for a face of black glass.
 - **Windows**: every orange porthole fills with the amber, deeper in the middle, yellower at the rim.
 - **The hangar (the shooting station)**: big round windows (15 m across) on both walls, every 24 m,
   looking out to space (stars through amber haze). Ceiling lamps run in a line, one after another,

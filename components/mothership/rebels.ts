@@ -2,9 +2,9 @@
  * The Space Rebels (docs/specs/drive-mothership.md, "The Rebels"). Our own designs from his
  * pictures, asked 2026-12-19:
  *
- * - The Nomad (nomad.ts): hooded, a dark globe and amber goggles, a torn cloak, and "lances with a red
- *   light on top, like a red spade … holding it straight and up, which makes them look cool and
- *   proud", standing "on both sides of the doors inside the mothership".
+ * - The Nomad (nomad.ts): hooded, a face of black glass, a torn cloak, and a lance with a two-bar
+ *   electric fork (shock-fork.ts), held "straight and up, which makes them look cool and proud",
+ *   standing "on both sides of the doors inside the mothership".
  * - The Hunter (cowboy.ts): the cowboy, in a wide hat, a dark mask with a line of light, a long coat.
  * - The Lantern, three kinds: "one has the visor more like all orange, the other has more the glow
  *   around it … Or the whole ball … bigger and beefier and stronger". The big one is you; since
@@ -79,6 +79,11 @@ export interface RebelView {
   update(t: number, walk: number): void;
   /** Raises both arms to point a gun: how far up (0..1), its tilt (radians, down is +), its kick. */
   aim(up: number, tilt?: number, kick?: number): void;
+  /**
+   * The Nomad only: his fork comes down at a place in the world as power goes 0..1, and at 1 its
+   * electricity jumps there. Call it before update(); null stands the lance up again.
+   */
+  strike(at: THREE.Vector3 | null, power?: number): void;
   /** Puts a gun (built pointing along +z) in the right hand. */
   hold(gun: THREE.Object3D): void;
   /**
@@ -157,6 +162,7 @@ interface Rig {
   joints?: { legs: [HungLimb, HungLimb]; arms: [HungLimb, HungLimb]; fist: THREE.Object3D };
   /** Moves what hangs loose on him, once he is posed. */
   sway?: (t: number, walk: number) => void;
+  strike?: Dressed['strike'];
 }
 
 /** A plain rig: legs from the hips, a chest, arms from the shoulders, a head. `k` scales it. */
@@ -220,6 +226,7 @@ function tall(d: Dressed): Rig {
     armR: d.arms[1].group,
     joints: d,
     sway: d.sway,
+    strike: d.strike,
   };
 }
 
@@ -634,6 +641,9 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
         for (const arm of j.arms) arm.low.rotation.x *= 1 - up;
       }
       r.chest.rotation.x -= kick * 0.08;
+    },
+    strike(at, power = 1) {
+      r.strike?.(at, power);
     },
     hold(gun) {
       gun.rotation.x = Math.PI / 2;
