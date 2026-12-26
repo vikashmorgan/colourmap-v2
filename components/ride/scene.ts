@@ -10,6 +10,7 @@ import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels'
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
+import { lightMars } from '@/components/space/mars-night';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
@@ -228,6 +229,7 @@ export class RideScene {
   private later: string | undefined;
   private dali: StrollView;
   private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
+  private fill = new THREE.HemisphereLight();
   private env: THREE.Texture;
   private budget: FrameBudget;
   private t = 0;
@@ -286,8 +288,7 @@ export class RideScene {
     this.scene.environment = this.env;
     this.scene.background = new THREE.Color(MARS_SKY);
     this.scene.fog = new THREE.FogExp2(MARS_SKY, MARS_FOG);
-    const L = MARS_SUNLIGHT;
-    this.scene.add(new THREE.HemisphereLight(L.sky, L.sand, L.fill), this.sun, this.sun.target);
+    this.scene.add(this.fill, this.sun, this.sun.target);
     this.sun.castShadow = true;
     const cam = this.sun.shadow.camera;
     [cam.left, cam.right, cam.top, cam.bottom] = [-SHADE, SHADE, SHADE, -SHADE];
@@ -477,6 +478,7 @@ export class RideScene {
     this.draw(dt, events);
     this.moveCamera(dt);
     this.world.update(this.t, this.camera);
+    lightMars(this.scene, this.sun, this.fill);
     this.tantrum?.blast.update(dt, this.camera.position);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
     if (events.length + hatched.length > 0) {

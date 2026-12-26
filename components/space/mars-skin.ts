@@ -63,7 +63,7 @@ export function skin(colour: number, look: SkinLook): THREE.MeshLambertMaterial 
       float close = 1.0 - smoothstep(0.22, 0.62, max(ww.x, ww.y));
       // Whole floors and bays wake and sleep together, so the light clumps as in a real city.
       float busy = airNoise(vec2(wi.x * 0.16, wi.y * 0.31) + floor((vAirP.xz - wallN.xz * 2.0) / 157.3 + 0.137) * 7.0);
-      float share = ${num(windows)} * smoothstep(0.18, 0.75, busy) * 1.5;
+      float share = ${num(windows)} * smoothstep(0.18, 0.75, busy) * (1.5 + 0.9 * uNight);
       float r = airHash(wi + wallSide * 17.0);
       float on = step(r, share);
       float pane = smoothstep(0.16, 0.22, wf.x) * smoothstep(0.84, 0.78, wf.x) * smoothstep(0.26, 0.32, wf.y) * smoothstep(0.80, 0.74, wf.y);

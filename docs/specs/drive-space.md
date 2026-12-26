@@ -1861,3 +1861,29 @@ fight."
 - Cactuses that fight come later.
 - Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
   `components/space/mars-cacti.ts` (how they look).
+
+## Round 48: night on Mars (built 2026-12-26)
+
+Asked 2026-12-26: "we also need to do night mode … Also for Mars", "everything has to be good photography, good
+composition when you see it", then for the green: "Maybe in the middle of the night, it all lights up in green",
+with "zenith to have that warm desert feel. Then the sun goes down, you get normal sunset."
+
+- **The day turns by itself**, on the world's own time, so everybody on Mars shares the same hour. A whole day
+  takes 20 minutes: 11 of golden day, a 2 minute sunset, 5 of night and a 2 minute dawn.
+- **Sunset is red**: embers low over the sand, rose above them, deep blue overhead. The day looks as before.
+- **Night is blue and lit by lamps.** The small white moon comes up where the sun went down, so all the long
+  shadows on the sand stay true. The great orange moon stays in the fallen ring. Stars, and a river of them across
+  the sky. Rust goes to slate in the dark. Windows, lamps, fire and lava keep their colours and burn brighter,
+  more windows are lit, and the light they spill on the sand spreads further.
+- **The green moment.** Once a night, at its heart, curtains of green light fill the sky for about a minute,
+  tallest over the fallen ring, and the sand, the rocks and the water glow green with them. A muted green, never
+  neon. Which hour it belongs to is his to choose from pictures.
+- **Never too dark to play**: the moon always leaves the sand, the walls and the ships readable on a phone.
+- **Where:** the whole of the Mars you fly over, the lizard's dunes and the mounds' desert. Space, the jungle,
+  the duel arenas and the insides of places keep their own light until their lamps are made for it.
+- **One number.** Anything new on Mars reads `AIR.uNight` (0 day, 1 night), or in GLSL `marsLit(colour)` for a
+  colour painted for the day. A thing in `inAir()` needs nothing.
+- **Costs no memory**: nothing is downloaded, no picture and no shape is added. The stars and the curtains are
+  only worked out while they show.
+- Code: `lib/art/mars-night.ts` (the hours), `components/space/mars-night.ts` (the light),
+  `components/space/mars-air.ts` (sky, stars, curtains).

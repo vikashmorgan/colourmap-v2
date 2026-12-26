@@ -147,8 +147,9 @@ import { GroundLight } from './ground-light';
 import type { JungleView } from './jungle';
 import { type GateView, launchGate } from './launch-gate';
 import { letGo } from './let-go';
-import { AIR } from './mars-air';
+import { AIR, setHour } from './mars-air';
 import { marsArchGate } from './mars-gates';
+import { lightMars } from './mars-night';
 import {
   MARS_FOG,
   MARS_SKY,
@@ -1658,9 +1659,15 @@ export class SpaceScene {
    * over Mars the ships' haze, which takes the sky's colour wherever you look. */
   private lightSky() {
     if (this.battle.place === 'mars') {
+      lightMars(this.scene, this.sun, this.fill);
+      this.shineShips(1 - 0.72 * AIR.uNight.value);
       this.mars?.haze(this.camera, (this.scene.fog as THREE.FogExp2).color);
       return;
     }
+    // Night is the desert's own: nowhere else reads its hour.
+    setHour(0);
+    this.shineShips(1);
+    this.scene.environmentIntensity = 1;
     if (this.battle.place === 'jungle') {
       const way = this.camera.getWorldDirection(new THREE.Vector3());
       this.jungle?.haze(way, (this.scene.fog as THREE.FogExp2).color);
@@ -1674,6 +1681,21 @@ export class SpaceScene {
     this.sun.position.copy(dir).multiplyScalar(100);
     this.sun.intensity = SPACE_SUN * (1 - 0.72 * gone);
     this.clocks.space?.sunlight(dir, 1 - 0.72 * gone);
+  }
+
+  /** Ships mirror the place by day (place-light.ts): at night less of it is left on their chrome. */
+  private shineShips(k: number) {
+    const now = Math.round(k * 32) / 32;
+    for (const { group } of this.views.values()) {
+      if ((group.userData.shine ?? 1) === now) continue;
+      group.userData.shine = now;
+      group.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (!(m instanceof THREE.MeshStandardMaterial)) return;
+        m.userData.shine ??= m.envMapIntensity;
+        m.envMapIntensity = m.userData.shine * now;
+      });
+    }
   }
 
   private placeCraft(c: Craft, v: FighterView, dt: number) {

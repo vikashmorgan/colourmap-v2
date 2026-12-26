@@ -23,7 +23,9 @@ import { holdIn, type Post, posts } from '@/lib/art/lizard-land';
 import type { Land } from '@/lib/art/lizard-ride';
 import { cactusPosts, DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { DUNE_KETTLES } from '@/lib/art/mars-eagles';
+import { greenAt, nightAt } from '@/lib/art/mars-night';
 import { MARS_GROUND } from '@/lib/art/space';
+import { worldTime } from '@/lib/art/super-clock';
 import { Ground, gullySand } from './ground';
 
 export interface RideWorld {
@@ -108,7 +110,8 @@ export function rideWorld(): RideWorld {
     ground,
     land: { floor: ground.floor, hold: (p, r, y) => holdIn(solid, p, r, y) },
     update(t, camera) {
-      stepAir(t);
+      const now = worldTime();
+      stepAir(t, nightAt(now), greenAt(now));
       tick(devils, t);
       tick(wall, t);
       tick(walkers, t);
