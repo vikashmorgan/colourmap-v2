@@ -170,6 +170,10 @@ export const AIR = {
 };
 /** Eclipse steps off and holds a pose: for how long, how far off, and at most how often (s, m, s). */
 export const PAUSE = { time: 1.9, room: 5.6, wait: 7 };
+/** Eclipse walks up to you from farther than this (m), at this share of its speed. */
+export const STALK = { from: 6, pace: 0.5 };
+/** Your own pace while the next wave is on its way, as a share of your speed. */
+export const BETWEEN = 0.5;
 /** Crabs' snap, as the crab models draw it. */
 export const SNAP = { time: 0.8, at: 0.48, reach: 2.5, damage: 9 };
 const TAU = Math.PI * 2;
@@ -1285,8 +1289,11 @@ function stepYou(d: Duel, pad: Pad, dt: number) {
   if (pad.guard && canGuard) set(you, 'guard');
   if (!pad.guard && you.act === 'guard') set(you, 'free');
   // Walking.
+  // Between two waves there is nobody to run to: you take your time, and strut.
+  const easy = d.wait >= 0 && !d.quest ? BETWEEN : 1;
   const pace =
     BODIES.you.speed *
+    easy *
     (you.act === 'free' ? 1 : you.act === 'guard' ? 0.4 : you.act === 'air' ? 1 : 0);
   const grip = you.act === 'air' ? 2.5 : 11;
   const want: Vec2 = [dir[0] * pace, dir[1] * pace];
@@ -1530,7 +1537,9 @@ function stepFoe(d: Duel, f: Fighter, dt: number) {
     if (f.act === 'free') {
       // Circles you, closing in as its moment comes.
       const near = f.wait <= 0.3 ? 2.8 : rival ? 4 : 4.8;
-      const ahead = blind ? 0 : clamp((dist - near) * 0.9, -0.7, 1);
+      // From afar Eclipse does not hurry: it comes for you at a walk.
+      const most = rival && dist > STALK.from ? STALK.pace : 1;
+      const ahead = blind ? 0 : clamp((dist - near) * 0.9, -0.7, most);
       const side = f.side * (blind ? 0.25 : dist < 8 ? 0.5 : 0.15);
       want = [(to[0] * ahead + to[1] * side) * b.speed, (to[1] * ahead - to[0] * side) * b.speed];
       if (d.rand() < dt * 0.35) f.side = -f.side;

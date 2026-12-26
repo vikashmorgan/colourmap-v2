@@ -32,6 +32,11 @@ more dramatic with a clear focus on the best view angle behind to show landscape
 view, but then it goes to second view where it's really like from sideways … so you have a better view of the
 background. Like a second phase in the standoff."
 
+Asked 2026-12-25, of the walks: "when he walks to fight space crab the main character has a funny walk and main
+boss as well we need to develop these funky walks"; "do different types of funky walks … a bit like a cowboy, or a
+bit like loose … or a bit like in a funny way like you did at the start … categorized and kept as different
+walking styles."
+
 Asked 2026-12-26: "I need more like power pauses in between the fights … And maybe some of the where they hit
 in the air against the other boss … and they jump and hit the sabers in the air. Their bodies need to react to
 it as they move then back, because right now their bodies stay like straight up. And then maybe you can have
@@ -118,6 +123,24 @@ and cool. Guards and Eclipse are cut in two as well. No blood.
   far you have pushed. Everything else on the screen steps back. The loser is thrown, in a burst of the
   winner's light.
 
+## Walking styles
+
+Five, all kept in `WALK_STYLES` (`lib/art/blade-gait.ts`); who has which is one line, `WALKS` in
+`components/blade/body.ts`.
+
+| Style | What it is | Who |
+| --- | --- | --- |
+| first | The plain walk | the guards |
+| cowboy | Bow-legged and wide, toes out, in no hurry, the blade low like a holster | you |
+| loose | Everything hangs and swings, the head most of all | nobody yet |
+| strut | Bouncy, blade over the shoulder, turned once round like a cane | nobody yet |
+| prowl | Slow and slinky, one foot across the other, the blade held away behind | Eclipse |
+
+Cowboy and prowl are Claude's suggestion, not picked yet. A style shows only with 3.6 m of room; nearer than that, everyone
+walks to fight. A foot that is down stays put in all of them. So there is time to see it: you walk at half
+speed between two rounds, and Eclipse comes from farther than 6 m at a walk, half its speed. Sent at full tilt at
+somebody far off, you still run.
+
 ## Blades that meet in the air
 
 - **When.** You and somebody with a blade are both off the floor, near each other, and one of you cuts.
@@ -200,7 +223,7 @@ bloom pass; every glow is its own soft edge.
 
 ## Timing
 
-Nine passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
+Ten passes, each measured by a simulated player (3 to 5 presses a second, ten fights with Eclipse) and
 by stepping the chain at 240 steps a second. "Still" is the share of the chain the blade moves under
 3 m/s; "held" the share of the fight the world stands still on blows.
 
@@ -214,7 +237,8 @@ by stepping the chain at 240 steps a second. "Still" is the share of the chain t
 | 6. Longer swings, no stops | 0.37 s | 2% | 90 m/s | 10.0% | 25 s | You see the whole swing, and it runs on |
 | 7. Two chains in turn, high flips | 0.37 s | 2% | 90 m/s | 10.1% | 26 s | The same pace, less the same every time |
 | 8. Long locks in two parts, one or two a fight | 0.37 s | 2% | 90 m/s | 9.7% | 30 s | The same cuts, with a held breath in the middle |
-| 9. Now: held poses, and one or two clashes in the air a fight | 0.37 s | 2% | 90 m/s | 9.4% | 33 s | Room to look at each other between the blows |
+| 9. Held poses, and one or two clashes in the air a fight | 0.37 s | 2% | 90 m/s | 9.4% | 33 s | Room to look at each other between the blows |
+| 10. Now: walks of their own, Eclipse walks up from afar | 0.37 s | 2% | 90 m/s | 9.1% | 35 s | The same fight, with an entrance |
 
 A press up to 0.3 s early still counts; in every pass about 95% of presses were answered. Your hand on
 it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.

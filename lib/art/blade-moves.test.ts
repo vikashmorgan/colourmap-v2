@@ -13,6 +13,7 @@ import {
   LOCKED,
   MOVES,
   type MoveId,
+  mannerPose,
   metPose,
   mix,
   movePose,
@@ -199,5 +200,23 @@ describe('the held poses', () => {
     expect(blownPose(0.5, true).tuck).toBeGreaterThan(0.8);
     expect(blownPose(0.5, false).lean).toBeLessThan(-0.5);
     expect(blownPose(0.9, true).tuck).toBeLessThan(0.5);
+  });
+});
+
+describe('walking in a manner', () => {
+  it('holds the blade each its own way: low like a holster, hanging loose, over the shoulder', () => {
+    const at = (m: Parameters<typeof mannerPose>[0], r = 0) => mannerPose(m, r).blade;
+    expect(at('cowboy')[1]).toBeLessThan(-0.4);
+    expect(at('strut')[1]).toBeGreaterThan(0.4);
+    expect(at('prowl')[2]).toBeLessThan(-0.5);
+    // The loose one's swings with the arm.
+    expect(at('loose', 0.08)[2] - at('loose', 0.58)[2]).toBeGreaterThan(0.6);
+  });
+
+  it('turns the blade once round, every other round, back to where it was', () => {
+    for (const m of ['strut', 'prowl'] as const) {
+      expect(apart(mannerPose(m, 1.5).blade, mannerPose(m, 0.5).blade)).toBeGreaterThan(0.8);
+      expect(apart(mannerPose(m, 1.99).blade, mannerPose(m, 2).blade)).toBeLessThan(0.05);
+    }
   });
 });
