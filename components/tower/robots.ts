@@ -12,11 +12,11 @@ import { bump, type CoatName, ease, type Form, form, PI, robotSkin, Smith, V } f
 export type TowerRobotKind = 'lookout' | 'climber' | 'furnace' | 'operator';
 
 /** Every robot's bones, each in its own space: a limb runs down -y, its front is +z. */
-const HIPS = 0;
-const CHEST = 1;
-const HEAD = 2;
+export const HIPS = 0;
+export const CHEST = 1;
+export const HEAD = 2;
 /** From here on, three to a limb: arms first, then legs. */
-const LIMBS = 3;
+export const LIMBS = 3;
 
 export interface Frame {
   /** How tall it is beside a man of 1.8 m. */
@@ -99,7 +99,7 @@ const FRAMES: Record<TowerRobotKind, Frame> = {
 /* ── Shared parts ─────────────────────────────────────────── */
 
 /** A hand closed on whatever it holds, which runs along z through y -0.07. */
-function fist(m: Smith, side: number, k = 1, coat: CoatName = 'iron') {
+export function fist(m: Smith, side: number, k = 1, coat: CoatName = 'iron') {
   m.at(V(0, 0, 0), [0, 0, 0], () => {
     m.ball(0.03 * k, 'steel');
     m.block([0.036 * k, 0.075 * k, 0.085 * k], V(side * 0.03 * k, -0.055 * k, 0), coat, 0.25);
@@ -132,7 +132,7 @@ function fist(m: Smith, side: number, k = 1, coat: CoatName = 'iron') {
 }
 
 /** A piston lying beside a limb. */
-function piston(m: Smith, a: THREE.Vector3, b: THREE.Vector3, r: number) {
+export function piston(m: Smith, a: THREE.Vector3, b: THREE.Vector3, r: number) {
   const mid = a.clone().lerp(b, 0.55);
   m.bar(a, mid, r, r, 'iron', 10);
   m.bar(mid, b, r * 0.55, r * 0.55, 'steel', 8);
@@ -141,7 +141,7 @@ function piston(m: Smith, a: THREE.Vector3, b: THREE.Vector3, r: number) {
 }
 
 /** A ribbed rubber neck between two heights, with cables beside it. */
-function bellows(m: Smith, y0: number, y1: number, r: number, cables = 4) {
+export function bellows(m: Smith, y0: number, y1: number, r: number, cables = 4) {
   const n = 7;
   const pts: [number, number][] = [];
   for (let i = 0; i <= n * 2; i++)
@@ -184,7 +184,7 @@ function ear(m: Smith, side: number, x: number, y: number, z: number, r: number,
 }
 
 /** Rods swept back from a root, each thinner toward its end. */
-function whips(m: Smith, root: THREE.Vector3, rods: [number, number, number][], r = 0.006) {
+export function whips(m: Smith, root: THREE.Vector3, rods: [number, number, number][], r = 0.006) {
   rods.forEach(([x, y, z], i) => {
     const from = root.clone().add(V(0, -i * 0.018, -i * 0.016));
     const to = from.clone().add(V(x, y, z));
@@ -201,7 +201,7 @@ function whips(m: Smith, root: THREE.Vector3, rods: [number, number, number][], 
 }
 
 /** A half-round shell over a limb's front, from y0 down to y1. */
-function guard(
+export function guard(
   m: Smith,
   r0: number,
   r1: number,
@@ -229,7 +229,14 @@ function guard(
 }
 
 /** A shoulder: plates laid over each other like shutters, keeled, drawn out to a point behind. */
-function pauldron(m: Smith, s: number, r: number, coats: CoatName[], thick = 0.013, long = 1) {
+export function pauldron(
+  m: Smith,
+  s: number,
+  r: number,
+  coats: CoatName[],
+  thick = 0.013,
+  long = 1,
+) {
   coats.forEach((coat, i) => {
     const k = 1 - i * 0.1;
     const f: Form = (a, e) => {
@@ -350,7 +357,7 @@ function toes(m: Smith, bone: number, k: number) {
 }
 
 /** A thin arm of rods and one shell. */
-function arm(
+export function arm(
   m: Smith,
   bone: number,
   a: Frame['arms'][number],
@@ -723,7 +730,7 @@ function lookout(m: Smith, F: Frame) {
   m.on(LIMBS + 5, () => m.at(V(0, -0.075, 0), [0, 0, 0], () => rifle(m)));
 }
 
-function rifle(m: Smith) {
+export function rifle(m: Smith) {
   m.block([0.045, 0.085, 0.34], V(0, 0.055, 0.02), 'iron', 0.2);
   m.block([0.05, 0.05, 0.2], V(0, 0.07, 0.03), 'cream', 0.2);
   m.block([0.03, 0.1, 0.035], V(0, -0.02, 0), 'rubber', 0.3);
@@ -1737,25 +1744,34 @@ function aim(o: THREE.Object3D, down: THREE.Vector3, front: THREE.Vector3) {
   o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));
 }
 
+/** A body of its own: its bones' lengths, and what is forged onto them. */
+export interface Body {
+  frame: Frame;
+  build: (m: Smith, F: Frame) => void;
+}
+
 /** A robot and its bones. Feet on y 0, facing +z; poses are in a man's size and scaled with it. */
 export class TowerRobot {
   readonly group = new THREE.Group();
   readonly frame: Frame;
   /** 1 when it lives, 0 when its lights are out. */
   readonly heart = { value: 1 };
-  private bones: THREE.Bone[] = [];
+  readonly bones: THREE.Bone[] = [];
   private mesh: THREE.SkinnedMesh;
   /** The soft light round its eyes and its heart. */
   readonly halos: THREE.Object3D[] = [];
 
   constructor(
-    readonly kind: TowerRobotKind,
+    readonly kind: TowerRobotKind | Body,
     env: THREE.Texture | null = null,
+    fine = 1,
   ) {
-    this.frame = FRAMES[kind];
+    const { frame, build } =
+      typeof kind === 'string' ? { frame: FRAMES[kind], build: BUILD[kind] } : kind;
+    this.frame = frame;
     const n = LIMBS + this.frame.arms.length * 3 + 8;
-    const smith = new Smith();
-    BUILD[kind](smith, this.frame);
+    const smith = new Smith(fine);
+    build(smith, this.frame);
     for (let i = 0; i < n; i++) this.bones.push(new THREE.Bone());
     for (const h of smith.halos) {
       const s = glowSprite(h.colour, h.size, 0.55);
@@ -1763,6 +1779,7 @@ export class TowerRobot {
       this.bones[h.bone].add(s);
       this.halos.push(s);
     }
+    for (const g of smith.glass) this.bones[g.bone].add(g.mesh);
     const geo = smith.finish();
     this.mesh = new THREE.SkinnedMesh(geo, robotSkin(env, this.heart));
     this.mesh.add(...this.bones);
@@ -1851,6 +1868,12 @@ export class TowerRobot {
   }
 
   dispose() {
+    this.mesh.traverse((o) => {
+      if (o !== this.mesh && o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+    });
     this.mesh.geometry.dispose();
     (this.mesh.material as THREE.Material).dispose();
   }

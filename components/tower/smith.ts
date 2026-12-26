@@ -56,12 +56,24 @@ export const COATS = {
   glass: { colour: '#120a08', paint: 5 },
   /** Old awning cloth. */
   cloth: { colour: '#54201a', paint: 4 },
+  /** Only their bosses wear it, and they keep it polished. */
+  gold: { colour: '#e0a040', paint: 6 },
+  /** Heavy hoods and coats, faded by the sand. */
+  hood: { colour: '#5e211b', paint: 7 },
+  coat: { colour: '#3a2a22', paint: 7 },
+  wrap: { colour: '#9c8465', paint: 7 },
+  lamp: { colour: '#c8601c', paint: 2 },
   red: { colour: '#ff1a08', paint: 2 },
   ember: { colour: '#ff5a10', paint: 2 },
 } as const satisfies Record<string, Coat>;
 export type CoatName = keyof typeof COATS;
 
 export class Smith {
+  /** `fine` 1 is for a portrait; 0.5 keeps every shape with about a quarter of the triangles. */
+  constructor(private fine = 1) {}
+  private n(count: number, least: number) {
+    return Math.max(Math.min(least, count), Math.round(count * this.fine));
+  }
   private lots: THREE.BufferGeometry[] = [];
   private bone = 0;
   private here = new THREE.Matrix4();
@@ -139,6 +151,8 @@ export class Smith {
       swell,
     }: { nu?: number; nv?: number; swell?: (u: number, w: number) => number } = {},
   ) {
+    nu = this.n(nu, 8);
+    nv = this.n(nv, 6);
     const A = typeof az === 'function' ? az : () => az;
     const E = typeof el === 'function' ? el : () => el;
     const pos: number[] = [];
@@ -212,7 +226,7 @@ export class Smith {
   ) {
     const c = new THREE.CatmullRomCurve3(pts, closed);
     this.add(
-      new THREE.TubeGeometry(c, seg || pts.length * 6, r, sides, closed),
+      new THREE.TubeGeometry(c, this.n(seg || pts.length * 6, 5), r, this.n(sides, 5), closed),
       coat,
       undefined,
       glow,
@@ -233,7 +247,7 @@ export class Smith {
         [r1 - e, l],
         [0.0005, l],
       ].map(([r, y]) => new THREE.Vector2(r, y)),
-      sides,
+      this.n(sides, 6),
     );
     g.applyQuaternion(
       new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()),
@@ -246,7 +260,7 @@ export class Smith {
   turned(pts: [number, number][], coat: CoatName, sides = 32, rim?: number) {
     const g = new THREE.LatheGeometry(
       pts.map(([r, y]) => new THREE.Vector2(r, y)),
-      sides,
+      this.n(sides, 12),
     );
     const n = g.attributes.position.count;
     this.add(g, coat, rim === undefined ? undefined : new Float32Array(n).fill(rim));
@@ -254,7 +268,9 @@ export class Smith {
 
   ball(r: number, coat: CoatName, at = V(), s = V(1, 1, 1), glow = 1) {
     this.add(
-      new THREE.SphereGeometry(r, 24, 16).scale(s.x, s.y, s.z).translate(at.x, at.y, at.z),
+      new THREE.SphereGeometry(r, this.n(r < 0.02 ? 12 : 24, 6), this.n(r < 0.02 ? 8 : 16, 4))
+        .scale(s.x, s.y, s.z)
+        .translate(at.x, at.y, at.z),
       coat,
       undefined,
       glow,
@@ -263,7 +279,13 @@ export class Smith {
 
   ring(r: number, t: number, coat: CoatName, arc = TAU, glow = 1) {
     this.add(
-      new THREE.TorusGeometry(r, t, 9, Math.max(10, Math.round(arc * 9)), arc),
+      new THREE.TorusGeometry(
+        r,
+        t,
+        this.n(9, 5),
+        Math.max(10, this.n(Math.round(arc * 9), 14)),
+        arc,
+      ),
       coat,
       undefined,
       glow,
@@ -386,6 +408,72 @@ export class Smith {
     this.halos.push({ bone: this.bone, at: at.clone().applyMatrix4(this.here), size, colour });
   }
 
+  /** Clear glass is a drawing of its own, hung on its bone. */
+  readonly glass: { bone: number; mesh: THREE.Mesh }[] = [];
+  dome(geo: THREE.BufferGeometry, env: THREE.Texture | null, colour = '#c9b08c') {
+    geo.applyMatrix4(this.here);
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({
+        color: colour,
+        roughness: 0.06,
+        metalness: 0.1,
+        envMap: env,
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+      }),
+    );
+    this.glass.push({ bone: this.bone, mesh });
+  }
+
+  /** A thick hose with ribs, along points. */
+  hose(pts: THREE.Vector3[], r: number, coat: CoatName, ribs = 22) {
+    const c = new THREE.CatmullRomCurve3(pts);
+    const seg = ribs * this.n(6, 4);
+    const sides = this.n(16, 8);
+    const g = new THREE.TubeGeometry(c, seg, r, sides, false);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    const rim = new Float32Array(p.count);
+    const q = V();
+    for (let i = 0; i <= seg; i++) {
+      const mid = c.getPointAt(i / seg);
+      const k = Math.abs(Math.sin((i / seg) * PI * ribs)) ** 0.6;
+      for (let j = 0; j <= sides; j++) {
+        const n = i * (sides + 1) + j;
+        q.fromBufferAttribute(p, n)
+          .sub(mid)
+          .multiplyScalar(0.8 + 0.24 * k)
+          .add(mid);
+        p.setXYZ(n, q.x, q.y, q.z);
+        rim[n] = 0.2 + 0.7 * k;
+      }
+    }
+    g.computeVertexNormals();
+    this.add(g, coat, rim);
+  }
+
+  /** A chain of links along a curve, every second one turned on its edge. */
+  chain(pts: THREE.Vector3[], link: number, coat: CoatName, closed = false) {
+    const c = new THREE.CatmullRomCurve3(pts, closed);
+    const n = Math.round(c.getLength() / (link * 1.55));
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n;
+      const x = c.getTangentAt(u);
+      const y = V(0, 0, 1).addScaledVector(x, -x.z).normalize();
+      if (i % 2) y.cross(x);
+      m.makeBasis(x, y, x.clone().cross(y)).setPosition(c.getPointAt(u));
+      const g = new THREE.TorusGeometry(
+        link * 0.72,
+        link * 0.24,
+        this.n(8, 4),
+        this.n(16, 8),
+      ).scale(1.32, 1, 1);
+      this.add(g.applyMatrix4(m), coat);
+    }
+  }
+
   finish(): THREE.BufferGeometry {
     const g = mergeGeometries(this.lots) as THREE.BufferGeometry;
     for (const l of this.lots) l.dispose();
@@ -431,7 +519,7 @@ export function robotSkin(
         `#include <color_fragment>
         {
           float k = vLook.x; rLit = step(1.5, k) * step(k, 2.5);
-          float paint = step(0.5, k) * step(k, 1.5); float glaze = step(2.5, k) * step(k, 3.5); float rubber = step(3.5, k) * step(k, 4.5); float pane = step(4.5, k);
+          float paint = step(0.5, k) * step(k, 1.5); float glaze = step(2.5, k) * step(k, 3.5); float rubber = step(3.5, k) * step(k, 4.5); float pane = step(4.5, k) * step(k, 5.5); float gold = step(5.5, k) * step(k, 6.5); float wool = step(6.5, k);
           float px = 1.0 - smoothstep(0.02, 0.12, length(fwidth(vRest)));
           float broad = cFbm(vRest * 1.7); float mid = cFbm(vRest * 6.0 + 4.0); float fine = cFbm(vRest * 27.0);
           float run = cNoise(vec3(vRest.x * 14.0, vRest.y * 1.3, vRest.z * 14.0));
@@ -460,14 +548,22 @@ export function robotSkin(
           diffuseColor.rgb = mix(bare, coat, paint);
           diffuseColor.rgb = mix(diffuseColor.rgb, clay, glaze);
           diffuseColor.rgb = mix(diffuseColor.rgb, own * (0.8 + 0.5 * fine), rubber);
+          diffuseColor.rgb = mix(diffuseColor.rgb, own * (0.86 + 0.2 * mid), gold);
+          // Cloth: a coarse weave, bleached along its folds and rims, dark where grease has sat.
+          float weave = 0.5 + 0.25 * (sin(vRest.x * 620.0 + vRest.z * 620.0) + sin(vRest.y * 620.0)) * px;
+          vec3 cloth = own * (0.55 + 0.75 * broad) * (0.86 + 0.28 * weave) * (1.0 - 0.35 * smoothstep(0.5, 0.75, run));
+          cloth = mix(cloth, vec3(0.46, 0.30, 0.19), 0.32 * smoothstep(0.72, 1.05, vLook.y + (fine - 0.5) * 0.7));
+          diffuseColor.rgb = mix(diffuseColor.rgb, cloth, wool);
           // Red dust on whatever looks up.
           vec3 up = inverseTransformDirection(normalize(vNormal), viewMatrix);
-          float dust = smoothstep(0.35, 0.95, up.y) * smoothstep(0.35, 0.7, broad * 0.6 + mid * 0.5) * (1.0 - rLit) * (1.0 - 0.7 * pane);
+          float dust = smoothstep(0.35, 0.95, up.y) * smoothstep(0.35, 0.7, broad * 0.6 + mid * 0.5) * (1.0 - rLit) * (1.0 - 0.7 * pane) * (1.0 - 0.8 * gold);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.20, 0.10), dust * 0.55);
           rRough = mix(mix(0.42 + 0.3 * eaten - 0.16 * rub, mix(0.52, 0.6, chip) + 0.12 * fine, paint), 0.18, glaze);
           rRough = mix(rRough, 0.7, rubber); rRough = mix(rRough, 0.95, dust * 0.7);
           rMetal = mix(mix(0.95 - 0.6 * eaten, 0.7 * chip * (1.0 - halo * 0.3), paint), 0.0, max(glaze, rubber)) * (1.0 - dust * 0.8);
           rHigh = ((1.0 - chip) * paint * 0.004 + fine * 0.0022 - eaten * 0.002 * (1.0 - paint)) * px;
+          if (gold > 0.5) { rRough = 0.2 + 0.14 * mid; rMetal = 1.0; rHigh *= 0.3; }
+          if (wool > 0.5) { rRough = 0.96; rMetal = 0.0; rHigh = (fine * 0.003 + weave * 0.0006) * px; }
           if (pane > 0.5) { diffuseColor.rgb = own; rRough = 0.09 + 0.1 * smoothstep(0.6, 0.8, mid); rMetal = 0.2; rHigh = 0.0; }
           if (rLit > 0.5) { rRough = 1.0; rMetal = 0.0; }
         }`,
