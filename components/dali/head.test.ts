@@ -33,6 +33,27 @@ describe("Dalí's head", () => {
     head.look(0, 0, 0);
   });
 
+  it('smiles: the corners of his mouth are higher than its middle, and his lips do not stick out', () => {
+    let line: THREE.Box3 | null = null;
+    const p = new THREE.Vector3();
+    let [middle, corner, front] = [0, 0, 0];
+    head.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.name !== 'smile') return;
+      line = new THREE.Box3().setFromObject(o);
+      const at = o.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        p.fromBufferAttribute(at, i);
+        if (Math.abs(p.x) < 0.03) middle = p.y;
+        if (Math.abs(p.x) > 0.31) corner = p.y;
+        front = Math.max(front, p.z);
+      }
+    });
+    expect(line).not.toBeNull();
+    expect(corner).toBeGreaterThan(middle + 0.09);
+    // Well behind the tip of his nose.
+    expect(front).toBeLessThan(0.85);
+  });
+
   it('looks about, and shuts his eyes', () => {
     const turns = () => {
       const out: number[] = [];

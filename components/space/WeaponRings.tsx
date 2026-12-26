@@ -10,6 +10,7 @@
 
 import { type ModId, WEAPONS, type WeaponId } from '@/lib/art/space';
 import { DEFAULT_MODS, MODS, modName } from '@/lib/art/space-arms';
+import { tap } from '@/lib/hooks/tap';
 
 export interface WeaponRingsProps {
   weapon: WeaponId;
@@ -52,7 +53,7 @@ export function WeaponRings({
               key={m.id}
               type="button"
               aria-pressed={on}
-              onClick={() => onMod(m.id)}
+              {...tap(() => onMod(m.id))}
               style={{
                 height: 36,
                 padding: 0,
@@ -81,7 +82,7 @@ export function WeaponRings({
               type="button"
               aria-pressed={on}
               aria-label={`${w.name}: ${modName(mods[w.id])}`}
-              onClick={() => onPick(w.id)}
+              {...tap(() => onPick(w.id))}
               style={{
                 display: 'grid',
                 justifyItems: 'center',

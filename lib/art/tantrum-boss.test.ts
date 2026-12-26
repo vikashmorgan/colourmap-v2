@@ -383,7 +383,8 @@ describe('lizard against lobster', () => {
   it('stands between you, but you can leap over it', () => {
     const [r, b] = fight(4);
     act(b, 'spent');
-    run(r, 0.02);
+    // You slide out of it, as from anything solid (foothold.ts).
+    run(r, 0.3);
     const far = Math.hypot(r.lizard.pos[0] - b.lobster.pos[0], r.lizard.pos[1] - b.lobster.pos[1]);
     expect(far).toBeGreaterThan(FOES.lobster.r + 1.9);
     Object.assign(r.lizard, { air: true, y: 4, vy: 3, pos: [0, 4] });

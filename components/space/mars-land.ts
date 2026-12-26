@@ -20,6 +20,7 @@ import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { SAND, SAND_GLSL } from './mars-dunes';
 import { MOSS_GLSL, marsRock, noMoss } from './mars-rock';
+import { later } from './slices';
 
 /** Repeatable chance, so the land is the same every time. */
 export function chance(seed: number): () => number {
@@ -59,7 +60,7 @@ export function desert(): THREE.Mesh {
   feet.push([MOUND_FIELD.x, MOUND_FIELD.z, MOUND_FIELD.r]);
   const grown = new Float32Array(p.count * 3);
   const wide = (u: number) => Math.sign(u) * Math.abs(u) ** 1.7 * half;
-  for (let i = 0; i < p.count; i++) {
+  const lay = (i: number) => {
     // The middle of the grid sits between the dish fields and the city.
     const x = wide(p.getX(i)) + 700;
     const z = wide(p.getZ(i)) + 300;
@@ -70,11 +71,17 @@ export function desert(): THREE.Mesh {
     p.setXYZ(i, x, Math.min(0, h) + under, z);
     grown[i * 3] = mossAt(x, z);
     grown[i * 3 + 1] = level;
-  }
+  };
+  // A band of the sand at a time.
+  const band = Math.ceil(p.count / 6);
+  for (let from = 0; from < p.count; from += band)
+    later(() => {
+      for (let i = from; i < Math.min(p.count, from + band); i++) lay(i);
+    });
   // Not a colour: how richly moss grows here, and how level the sand lies (the dunes lie down where
   // things stand), for the sand's own shader.
   geo.setAttribute('color', new THREE.BufferAttribute(grown, 3));
-  geo.computeVertexNormals();
+  later(() => geo.computeVertexNormals());
   const map = new THREE.DataTexture(marsGroundMap(), MARS_MAP.w, MARS_MAP.h, THREE.RGBAFormat);
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearFilter;
@@ -258,6 +265,43 @@ export function mesas(): THREE.Mesh {
 
 /** A boulder's own size as drawn (m), so its stone has a grain that suits it. */
 const BOULDER = 12;
+
+/** Reads the desert's own mesh: its height and how level it lies, at any place. */
+export function readDesert(mesh: THREE.Mesh) {
+  const p = mesh.geometry.attributes.position;
+  const c = mesh.geometry.attributes.color;
+  const n = Math.round(Math.sqrt(p.count));
+  // The grid's lines: every row shares its z, every column its x.
+  const xs = Array.from({ length: n }, (_, i) => p.getX(i));
+  const zs = Array.from({ length: n }, (_, i) => p.getZ(i * n));
+  const cell = (line: number[], v: number) => {
+    let lo = 0;
+    let hi = n - 2;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (line[mid] <= v) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  return (x: number, z: number): { y: number; moss: number; level: number } => {
+    const i = cell(xs, x);
+    const j = cell(zs, z);
+    const u = (x - xs[i]) / (xs[i + 1] - xs[i]);
+    const v = (z - zs[j]) / (zs[j + 1] - zs[j]);
+    const [a, b] = [j * n + i, (j + 1) * n + i];
+    // The same two triangles the mesh draws.
+    const at = (get: (k: number) => number) =>
+      u + v < 1
+        ? get(a) + u * (get(a + 1) - get(a)) + v * (get(b) - get(a))
+        : get(b + 1) + (1 - u) * (get(b) - get(b + 1)) + (1 - v) * (get(a + 1) - get(b + 1));
+    return {
+      y: at((k) => p.getY(k)),
+      moss: at((k) => c.getX(k)),
+      level: at((k) => c.getY(k)),
+    };
+  };
+}
 
 /** Boulders strewn over the plain, in clumps: broken stone, sunk in the sand, clear of the city. */
 export function boulders(): THREE.Group {

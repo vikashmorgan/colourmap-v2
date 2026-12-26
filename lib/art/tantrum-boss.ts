@@ -112,6 +112,8 @@ export const LOBSTER = {
   call: 3,
   /** From its middle to where you sit: its claws are long. */
   reach: 7.5,
+  /** A leap this high goes over it. */
+  high: 4.5,
 };
 export const RING = { speed: 20, far: 34, wide: 1.3, high: 1 };
 export const THROWN = { buck: 0.6, fly: 1.4, far: 13, high: 7, dazed: 2, gone: 3 };

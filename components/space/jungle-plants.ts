@@ -27,6 +27,7 @@ import {
 import { dice, jungleLand, LAND_R, MINE, PADS, shoreAt } from '@/lib/art/jungle-land';
 import { NOISE } from './hull-skin';
 import { inMist, SHADE_LAYER } from './jungle-air';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -1075,13 +1076,14 @@ function bladders(): THREE.Group {
 /** Everything that grows, and the land it grows on. */
 export function junglePlants(light = false): THREE.Group {
   const g = new THREE.Group();
-  g.add(
-    floor(light),
-    needles(light),
-    grove([...TREES, ...peakTrees()], light),
-    undergrowth(leaves(), light),
-    bladders(),
-  );
+  for (const make of [
+    () => floor(light),
+    () => needles(light),
+    () => grove([...TREES, ...peakTrees()], light),
+    () => undergrowth(leaves(), light),
+    bladders,
+  ])
+    later(() => g.add(make()));
   return g;
 }
 

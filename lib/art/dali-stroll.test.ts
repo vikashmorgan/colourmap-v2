@@ -218,7 +218,7 @@ describe('the ride', () => {
   it('goes on when the sky is full', () => {
     const s = riding();
     const eggs = newEggs();
-    eggs.taken = SKY_SLOTS.map((_, i) => i);
+    eggs.sky = SKY_SLOTS.map((at, slot) => ({ ...at, id: slot, kind: 'egg', since: 0, slot }));
     run(s, beside(s, 30), TIME.tap + TIME.grow + 20, flat, eggs);
     expect(s).toMatchObject({ mode: 'ride', work: null });
   });

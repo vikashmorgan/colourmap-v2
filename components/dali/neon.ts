@@ -1,6 +1,21 @@
-/** Neon tubes for the throne room (docs/specs/drive-dali.md): bright glass with a soft glow round it. */
+/**
+ * Neon tubes for the throne room (docs/specs/drive-dali.md): bright glass with a soft glow round it.
+ * All of them are one light: they go slowly from pink to yellow and back, together.
+ */
 
 import * as THREE from 'three';
+
+const PINK = new THREE.Color('#ff2f8e');
+const YELLOW = new THREE.Color('#ffb21e');
+/** Seconds from pink to yellow and back to pink. */
+export const GLOW_ROUND = 48;
+/** The colour every tube has now. A lamp that shines with them takes this very colour as its own. */
+export const GLOW = { value: PINK.clone() };
+/** Lets time pass for all of them; it stays a while at pink and at yellow. */
+export function glowAt(t: number) {
+  const k = 0.5 - 0.5 * Math.cos((t / GLOW_ROUND) * Math.PI * 2);
+  GLOW.value.lerpColors(PINK, YELLOW, k * k * (3 - 2 * k));
+}
 
 const VERTEX = `
   varying vec3 vNormal; varying vec3 vView;
@@ -12,14 +27,20 @@ const VERTEX = `
   }`;
 /** Brightest along its middle, and gone at its rim. */
 const FRAGMENT = `
-  uniform vec3 uColour; uniform float uSoft; varying vec3 vNormal; varying vec3 vView;
+  uniform vec3 uGlow; uniform float uStrong; uniform float uSoft; varying vec3 vNormal; varying vec3 vView;
   void main() {
     float k = abs(dot(normalize(vNormal), normalize(vView)));
-    gl_FragColor = vec4(uColour * pow(k, uSoft), 1.0);
+    gl_FragColor = vec4(uGlow * uStrong * pow(k, uSoft), 1.0);
+  }`;
+/** The tube itself: nearly white. */
+const CORE = `
+  uniform vec3 uGlow; uniform float uStrong;
+  void main() {
+    gl_FragColor = vec4(mix(uGlow, vec3(1.0), 0.45) * uStrong, 1.0);
+    #include <colorspace_fragment>
   }`;
 
 export interface Tube {
-  colour: string;
   /** How thick its glass is (m). */
   r: number;
   closed?: boolean;
@@ -28,7 +49,7 @@ export interface Tube {
 
 export function neon(
   line: THREE.Vector3[],
-  { colour, r, closed = false, bright = 1.75 }: Tube,
+  { r, closed = false, bright = 1.75 }: Tube,
   fine = true,
 ): THREE.Group {
   const curve = new THREE.CatmullRomCurve3(line, closed, 'centripetal');
@@ -36,9 +57,12 @@ export function neon(
   const tube = (k: number, round: number) =>
     new THREE.TubeGeometry(curve, steps, r * k, round, closed);
   const group = new THREE.Group();
-  const core = new THREE.Color(colour).lerp(new THREE.Color('#ffffff'), 0.45);
-  const light = new THREE.MeshBasicMaterial({ color: core.multiplyScalar(bright) });
-  light.toneMapped = false;
+  const light = new THREE.ShaderMaterial({
+    uniforms: { uGlow: GLOW, uStrong: { value: bright } },
+    vertexShader: VERTEX,
+    fragmentShader: CORE,
+    toneMapped: false,
+  });
   group.add(new THREE.Mesh(tube(0.55, 6), light));
   for (const [wide, strong, soft] of [
     [1, 0.7, 1],
@@ -52,7 +76,8 @@ export function neon(
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           uniforms: {
-            uColour: { value: new THREE.Color(colour).multiplyScalar(bright * strong) },
+            uGlow: GLOW,
+            uStrong: { value: bright * strong },
             uSoft: { value: soft },
           },
           vertexShader: VERTEX,
