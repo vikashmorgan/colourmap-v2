@@ -263,21 +263,50 @@ describe('Space', () => {
     expect(s.pad.climb).toBe(0);
   });
 
+  it('lets go of the keys when the window is left', () => {
+    fly();
+    fireEvent.keyDown(window, { code: 'ArrowLeft' });
+    fireEvent.keyDown(window, { code: 'Space' });
+    expect(made[0].pad).toMatchObject({ turn: -1, fire: true });
+    fireEvent.blur(window);
+    expect(made[0].pad).toMatchObject({ turn: 0, fire: false });
+  });
+
+  it('steers again after the design space opened under a thumb on the stick', () => {
+    fly();
+    const zone = () => screen.getByTestId('stick-zone');
+    fireEvent.pointerDown(zone(), { pointerId: 1, clientX: 100, clientY: 400 });
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    fireEvent.keyDown(window, { code: 'KeyE' });
+    fireEvent.pointerDown(zone(), { pointerId: 2, clientX: 100, clientY: 400 });
+    fireEvent.pointerMove(zone(), { pointerId: 2, clientX: 100 + STICK_REACH, clientY: 400 });
+    expect(made[0].pad.turn).toBe(1);
+  });
+
+  it('shows a light ship with a whole hull as full', () => {
+    window.localStorage.setItem(SPACE_DESIGN_KEY, JSON.stringify({ ship: 'dart' }));
+    fly();
+    act(() => made[0].onStatus(status({ hp: PLAYER_HP * 0.8 })));
+    const cells = [...screen.getByTestId('hull').children] as HTMLElement[];
+    expect(cells.filter((c) => c.dataset.lit === 'true')).toHaveLength(HULL_CELLS);
+    expect(cells.at(-1)?.style.opacity).toBe('1');
+  });
+
   it('holds Fire and Boost while pressed, and switches the lock', () => {
     fly();
     const s = made[0];
     const fire = screen.getByRole('button', { name: 'Fire' });
     fireEvent.pointerDown(fire, { pointerId: 3 });
     expect(s.pad.fire).toBe(true);
-    fireEvent.pointerUp(fire);
+    fireEvent.pointerUp(fire, { pointerId: 3 });
     expect(s.pad.fire).toBe(false);
     const boost = screen.getByRole('button', { name: 'Boost' });
     fireEvent.pointerDown(boost, { pointerId: 4 });
     expect(s.pad.boost).toBe(true);
-    fireEvent.pointerLeave(boost);
+    fireEvent.pointerUp(boost, { pointerId: 4 });
     expect(s.pad.boost).toBe(false);
     fireEvent.pointerDown(boost, { pointerId: 4 });
-    fireEvent.pointerCancel(boost);
+    fireEvent.pointerCancel(boost, { pointerId: 4 });
     expect(s.pad.boost).toBe(false);
     // No Next target pill on the calm screen: the lock picks the nearest (Tab on keys).
     expect(screen.queryByRole('button', { name: 'Next target' })).toBeNull();
@@ -420,8 +449,12 @@ describe('Space', () => {
     expect(box.textContent).toContain('Commander Warden');
     expect(box.textContent).toContain('Take the cruisers.');
     // Small, in the bottom-left corner, out of the way.
-    expect(box.style.bottom).toContain('64px');
-    expect(box.style.top).toBe('');
+    const css = box.querySelector('style')?.textContent ?? '';
+    const [wide, upright] = css.split('@media');
+    expect(wide).toContain('bottom: calc(64px');
+    // On a phone held upright that corner is the buttons': it goes under the panel.
+    expect(upright).toContain('top: calc(148px');
+    expect(upright).toContain('bottom: auto');
     act(() => vi.advanceTimersByTime(RADIO_MS));
     expect(screen.getByTestId('radio').dataset.who).toBe('base');
     expect(screen.getByTestId('radio').textContent).toContain('Orbit');
@@ -537,7 +570,7 @@ describe('the launch menu, parts and the supernova', () => {
     fireEvent.click(screen.getByLabelText('Next ship'));
     expect(screen.getByTestId('launch-ship').textContent).toBe('Dart');
     expect(screen.getByTestId('launch-power').textContent).toMatch(/Fastest/);
-    expect(made[0].show).toHaveBeenCalledWith('ship');
+    expect(made[0].show).toHaveBeenCalledWith('ship', true);
     expect(screen.getByRole('link', { name: 'WALK THE MOTHERSHIP' }).getAttribute('href')).toBe(
       '/geometry-field/mothership',
     );
@@ -559,7 +592,7 @@ describe('the launch menu, parts and the supernova', () => {
     expect(made[0].setDesign).toHaveBeenLastCalledWith(
       expect.objectContaining({ ship: 'garage', colour: 'rust', wear: 'worn' }),
     );
-    expect(made[0].show).toHaveBeenLastCalledWith('ship');
+    expect(made[0].show).toHaveBeenLastCalledWith('ship', true);
     expect(loadSpaceDesign()).toMatchObject({ colour: 'rust', wear: 'worn' });
     // Another ship keeps the paint.
     fireEvent.click(screen.getByLabelText('Next ship'));
@@ -767,6 +800,16 @@ describe('the Mars Rally screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
     expect(made[0].startRally).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets go of the flame when you cross the line with a thumb still on it', () => {
+    fly();
+    act(() => made[0].onStatus(status({ race: race() })));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Flame' }), { pointerId: 1 });
+    expect(made[0].pad.boost).toBe(true);
+    act(() => made[0].onStatus(status({ race: race({ phase: 'done' }) })));
+    expect(button('Flame')).toBeNull();
+    expect(made[0].pad.boost).toBe(false);
   });
 
   it('trades the guns for a flame and a brake, and the hull for your place', () => {

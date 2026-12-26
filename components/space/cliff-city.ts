@@ -34,6 +34,7 @@ import {
 import { AIR, inAir } from './mars-air';
 import { marsRock } from './mars-rock';
 import { finTower, silos, splitDome, tierDome } from './outposts';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -174,12 +175,14 @@ export function cliffCity(): THREE.Group {
   CLIFF_WALLS.forEach(([z0, z1], i) => {
     const slab = { x0: c.x - c.deep, x1: c.x, z0, z1, high: c.high, seed: 311 + i * 40 };
     const ore = i === 0 ? ('z1' as const) : ('z0' as const);
-    const m = new THREE.Mesh(
-      cliffSlab({ ...slab, ore }, sun, shades, spills, i === 0 ? 70 : 26),
-      rock,
-    );
-    m.userData.rock = true;
-    group.add(m);
+    later(() => {
+      const m = new THREE.Mesh(
+        cliffSlab({ ...slab, ore }, sun, shades, spills, i === 0 ? 70 : 26),
+        rock,
+      );
+      m.userData.rock = true;
+      group.add(m);
+    });
   });
   group.add(halos(spills, AIR.uAirT));
   return group;

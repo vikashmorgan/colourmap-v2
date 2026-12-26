@@ -121,6 +121,7 @@ import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/spac
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { worldTime } from '@/lib/art/super-clock';
+import { Arrival } from './arrival';
 import { type BoardersView, boardersView } from './boarders';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { crystalMeteors } from './crystal-land';
@@ -145,6 +146,7 @@ import { Glow } from './glow';
 import { GroundLight } from './ground-light';
 import type { JungleView } from './jungle';
 import { type GateView, launchGate } from './launch-gate';
+import { letGo } from './let-go';
 import { AIR } from './mars-air';
 import { marsArchGate } from './mars-gates';
 import {
@@ -188,6 +190,7 @@ import { Rays } from './rays';
 import { cutPortal, cutStation, hoop, PORTAL_CUTS, STATION_CUTS, type StationCut } from './rings';
 import { type RockField, rockField } from './rocks';
 import { weather } from './ship-paint';
+import { later } from './slices';
 import { SpaceSound } from './sound';
 import { type FarClock, marsClock, spaceClock } from './super-clock';
 import { type SwarmView, swarmView } from './swarm';
@@ -309,6 +312,9 @@ export function gunsLost(all: MissionTarget[], on: number): number {
 /** How far under the ship the turntable's camera looks on an upright screen (metres), more on a
  * shorter one, where the menu reaches higher. */
 const showLift = (aspect: number) => Math.max(2, Math.min(7.5, 3.6 + (aspect - 0.48) * 47));
+/** How far the camera turns (radians, times the screen's shape) to stand the ship in the gap between
+ * the start menu's halves. */
+const MENU_GAP = 0.032;
 /** The turntable's camera looks along JUPITER_DIR: its right, and the yaw that shows a ship's back. */
 const UP = new THREE.Vector3(0, 1, 0);
 const SCREEN_RIGHT = new THREE.Vector3().crossVectors(JUPITER_DIR, UP).normalize();
@@ -338,6 +344,10 @@ export const SPRING = {
 export const fovFor = (w: number, h: number) => (h > w ? 74 : 60);
 
 const BOLT_POOL = 240;
+/** Getting a far place ready: a turn this often in the menus (s), and at least one piece or this long
+ * in each turn, or in each frame of the tunnel (ms). */
+const PIECE_REST = 0.05;
+const PIECE_TIME = 10;
 
 /** How hard a boost ring kicks the view wide (as a share of the warp's kick). */
 export const HOOP_KICK = 0.55;
@@ -436,6 +446,14 @@ export class SpaceScene {
   place: Place = 'space';
   private gate: THREE.Group | null = null;
   private mars: MarsWorldView | null = null;
+  /** The far places on their way: built and made ready a little at a time (arrival.ts). */
+  private coming: Partial<Record<Place, Arrival>> = {};
+  private lastPiece = 0;
+  /** What was replaced and is still to be thrown away (letGo). */
+  private old: (() => void)[] = [];
+  private marsReady = false;
+  /** This frame spent time getting a far place ready. */
+  private readying = false;
   /** The other side of Mars (jungle-side.ts): its code, which loads once you are over the desert, the
    * jungle, and the desert's door to it. */
   private side: typeof import('./jungle-side') | null = null;
@@ -483,6 +501,7 @@ export class SpaceScene {
   private design: SpaceDesign;
   /** The design space's category being shown (the battle waits), or null in the fight. */
   private showing: SpaceCategoryId | null = null;
+  private menuOpen = false;
   private bolts = {} as Record<BoltPool, THREE.InstancedMesh>;
   /** Round 8: the dust, the sound barrier, stasis marks, chain arcs, the voices and the war. */
   private dust = new Dust();
@@ -640,10 +659,19 @@ export class SpaceScene {
   private buildFighters() {
     for (const v of this.views.values()) {
       v.group.removeFromParent();
-      v.dispose();
+      this.old.push(() => v.dispose());
     }
     this.views.clear();
     for (const c of this.battle.crafts) this.buildFighter(c);
+    this.letGo();
+  }
+
+  /** Lets go of what was built again. The new pieces take up the old ones' shaders first: thrown away
+   * with the last piece that used them, they would all have to be made again on every trip. */
+  private letGo() {
+    this.renderer.compile(this.scene, this.camera);
+    for (const drop of this.old) drop();
+    this.old = [];
   }
 
   private buildFighter(c: Craft) {
@@ -688,12 +716,13 @@ export class SpaceScene {
     ]) {
       if (g) {
         this.scene.remove(g);
-        disposeTree(g);
+        this.old.push(() => disposeTree(g));
       }
     }
     if (this.rocks) {
-      this.scene.remove(this.rocks.group);
-      this.rocks.dispose();
+      const { rocks } = this;
+      this.scene.remove(rocks.group);
+      this.old.push(() => rocks.dispose());
     }
     this.rocks = rockField(this.battle.rocks);
     this.scene.add(this.rocks.group);
@@ -821,8 +850,9 @@ export class SpaceScene {
   /** The gate to the other place, and the look of this one: space, or the Mars desert below. */
   private buildPlace() {
     if (this.gate) {
-      this.scene.remove(this.gate);
-      disposeTree(this.gate);
+      const { gate } = this;
+      this.scene.remove(gate);
+      this.old.push(() => disposeTree(gate));
     }
     const b = this.battle;
     this.gate = null;
@@ -836,18 +866,8 @@ export class SpaceScene {
     const inSpace = b.place === 'space';
     const inJungle = b.place === 'jungle';
     const onMars = b.place === 'mars';
-    if (onMars && !this.mars) {
-      this.mars = marsWorld();
-      this.rallyView = new RallyView(this.phone);
-      this.mars.group.add(this.rallyView.group);
-      this.scene.add(this.mars.group);
-    }
     if (onMars) this.loadSide();
-    if (inJungle && this.side && !this.jungle) {
-      this.jungle = this.side.jungle(this.phone);
-      this.jungle.group.position.y = MARS_GROUND;
-      this.scene.add(this.jungle.group);
-    }
+    this.arrival(b.place)?.build();
     if (this.mars) this.mars.group.visible = onMars;
     if (this.desertDoor) this.desertDoor.group.visible = onMars;
     if (this.jungle) this.jungle.group.visible = inJungle;
@@ -857,10 +877,9 @@ export class SpaceScene {
     this.outposts.group.visible = inSpace;
     this.meteors.group.visible = inSpace;
     // The jungle has a ring planet of its own over the temple, so neither of these goes there.
-    if (!inJungle && !this.clocks[b.place]) {
-      const clock = onMars ? marsClock(this.phone) : spaceClock(this.phone);
-      this.clocks[b.place] = clock;
-      this.scene.add(clock.group);
+    if (inSpace && !this.clocks.space) {
+      this.clocks.space = spaceClock(this.phone);
+      this.scene.add(this.clocks.space.group);
     }
     if (this.clocks.space) this.clocks.space.group.visible = inSpace;
     if (this.clocks.mars) this.clocks.mars.group.visible = onMars;
@@ -880,6 +899,52 @@ export class SpaceScene {
       (this.scene.background as THREE.Color).set(MARS_SKY);
     }
     if (inJungle) (this.scene.fog as THREE.FogExp2).density = JUNGLE_FOG;
+  }
+
+  /** A far place on its way, started the first time it is asked for. Space is always here; the
+   * jungle cannot start before its code has come. */
+  private arrival(place: Place): Arrival | null {
+    if (place === 'space' || (place === 'jungle' && !this.side)) return null;
+    this.coming[place] ??= new Arrival(place === 'mars' ? this.makeMars : this.makeJungle);
+    return this.coming[place];
+  }
+
+  private makeMars = (): THREE.Object3D[] => {
+    const mars = marsWorld();
+    mars.group.visible = false;
+    this.scene.add(mars.group);
+    const groups: THREE.Object3D[] = [mars.group];
+    later(() => {
+      this.rallyView = new RallyView(this.phone);
+      mars.group.add(this.rallyView.group);
+      groups.push(this.rallyView.group);
+    });
+    later(() => {
+      const clock = marsClock(this.phone);
+      clock.group.visible = false;
+      this.clocks.mars = clock;
+      this.scene.add(clock.group);
+      groups.push(clock.group);
+    });
+    this.mars = mars;
+    return groups;
+  };
+
+  private makeJungle = (): THREE.Object3D[] => {
+    const side = this.side as typeof import('./jungle-side');
+    this.jungle = side.jungle(this.phone);
+    this.jungle.group.position.y = MARS_GROUND;
+    this.jungle.group.visible = false;
+    this.scene.add(this.jungle.group);
+    return [this.jungle.group];
+  };
+
+  /** Gets a far place readier for up to `ms`. True once you can fall out into it. */
+  private prepare(place: Place, ms: number): boolean {
+    if (place === 'space') return true;
+    // The desert's door to the jungle comes with the desert.
+    if (place === 'mars') this.loadSide();
+    return !!this.arrival(place)?.work(ms, this.renderer, this.scene, this.camera);
   }
 
   /** Fetches the other side of Mars, once: its door then stands in the desert. */
@@ -1006,11 +1071,8 @@ export class SpaceScene {
     this.beams.clear();
     this.snapCamera();
     this.sendStatus(true);
-    this.onEvent({
-      type: 'radio',
-      who: 'commander',
-      text: ARRIVALS[place],
-    });
+    // On your way to the race's grid there is nobody to tell how to find it.
+    if (!this.rallyNext) this.onEvent({ type: 'radio', who: 'commander', text: ARRIVALS[place] });
   }
 
   /** Takes a new design: the props are rebuilt and the battle starts over with it. New paint alone
@@ -1031,9 +1093,11 @@ export class SpaceScene {
     this.sendStatus(true);
   }
 
-  /** Shows one category's element up close while the battle waits; null goes back to the fight. */
-  show(cat: SpaceCategoryId | null) {
+  /** Shows one category's element up close while the battle waits; null goes back to the fight.
+   * `menu`: in the start menu, whose two halves leave a gap for it on a wide screen. */
+  show(cat: SpaceCategoryId | null, menu = false) {
     this.showing = cat;
+    this.menuOpen = menu;
     if (!cat) this.snapCamera();
   }
 
@@ -1140,6 +1204,9 @@ export class SpaceScene {
     if (ships.length > 0 && this.camera.aspect < 1)
       this.camera.lookAt(at.x, at.y - showLift(this.camera.aspect), at.z);
     else this.camera.lookAt(at);
+    // Between the menu's two halves, which are not equally wide.
+    if (this.menuOpen && this.camera.aspect >= 1)
+      this.camera.rotateY(-MENU_GAP * this.camera.aspect);
   }
 
   /** Down to the sand for the Mars Rally: through the tunnel first when the fight is in space. */
@@ -1315,11 +1382,12 @@ export class SpaceScene {
     // The shaft's shaders are made ready now, not as you first fall in.
     this.renderer.compile(this.dive.scene, this.dive.camera);
     const loop = (now: number) => {
-      const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+      const took = this.last ? (now - this.last) / 1000 : 1 / 60;
       this.last = now;
-      const ratio = budgetFrame(this.budget, dt);
+      // A far place being made ready costs time of its own: that says nothing about the drawing.
+      const ratio = this.readying ? null : budgetFrame(this.budget, took);
       if (ratio !== null) this.sharpen(ratio);
-      this.frame(dt);
+      this.frame(Math.min(0.05, took));
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -1336,11 +1404,26 @@ export class SpaceScene {
   /** One step: the rules, then the picture. */
   frame(dt: number) {
     this.t += dt;
+    this.readying = false;
+    // The start menu and the design space are quiet: Mars comes nearer there, a piece at a time.
+    if (
+      this.showing &&
+      this.tunnelAt < 0 &&
+      this.t - this.lastPiece > PIECE_REST &&
+      !this.marsReady
+    ) {
+      this.lastPiece = this.t;
+      this.readying = true;
+      this.marsReady = this.prepare('mars', PIECE_TIME);
+    }
     // Riding the tunnel: the fight holds; halfway in, the other place is swapped in behind it.
     if (this.tunnelAt >= 0) {
       this.tunnelAt += dt;
-      // The jungle's code still on its way: the ride goes on until it is here.
-      if (this.tunnelTo === 'jungle' && !this.side) this.hold(DIVE_SWAP * 0.95);
+      // The far side still on its way: the ride goes on until it is here.
+      if (this.tunnelTo && !this.prepare(this.tunnelTo, PIECE_TIME)) {
+        this.readying = true;
+        this.hold(DIVE_SWAP * 0.95);
+      }
       if (this.tunnelTo && this.tunnelAt >= DIVE_SWAP) {
         const to = this.tunnelTo;
         this.tunnelTo = null;
@@ -1814,6 +1897,7 @@ export class SpaceScene {
       stepStand(this.stand, dt);
       this.showcaseCamera();
       this.onMark({ visible: false, x: 0, y: 0, name: '', range: 0, hull: 0, id: -1, stun: null });
+      this.onGoal({ visible: false, x: 0, y: 0, name: '', range: 0, edge: false });
     } else {
       this.chase(dt);
       this.mark();
@@ -2074,7 +2158,7 @@ export class SpaceScene {
     this.dive.scene.traverse(drop);
     this.mirrors.dispose();
     this.glow.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }
 

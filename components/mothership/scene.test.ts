@@ -6,8 +6,10 @@ vi.mock('three', async (importOriginal) => {
   class FakeRenderer {
     toneMapping = 0;
     toneMappingExposure = 1;
+    domElement = document.createElement('canvas');
     setPixelRatio() {}
     setSize() {}
+    forceContextLoss() {}
     render() {}
     dispose() {}
   }

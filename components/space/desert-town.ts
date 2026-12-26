@@ -28,6 +28,7 @@ import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { skin } from './mars-skin';
 import { palmGrove } from './oasis';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -293,8 +294,8 @@ export function desertTown(floor: number): THREE.Group {
   );
   const g = new THREE.Group();
   const growth = new THREE.LOD();
-  growth.addLevel(townPalms(true), 0);
-  growth.addLevel(townPalms(false), DESERT_TOWN.r + 500);
+  later(() => growth.addLevel(townPalms(true), 0));
+  later(() => growth.addLevel(townPalms(false), DESERT_TOWN.r + 500));
   g.add(works, growth, halos(spills, AIR.uAirT));
   g.position.set(DESERT_TOWN.x, floor, DESERT_TOWN.z);
   g.userData.desertTown = CLAY_HOUSES.length;

@@ -48,6 +48,7 @@ import {
   ramHead,
   ramSpring,
 } from './spring-works';
+import { TALL, trueSize } from './true-size';
 
 /** Metres into the forge's own size. */
 const m = (v: number) => v * BIG;
@@ -270,12 +271,12 @@ function redJet() {
     pg,
     new THREE.ShaderMaterial({
       uniforms,
-      vertexShader: `uniform float uAge; uniform float uUp; varying float vL;
+      vertexShader: `uniform float uAge; uniform float uUp; ${TALL} varying float vL;
         void main(){ vec3 s = abs(position); float born = ${FORCE.mine.wind.toFixed(2)} * 0.8 + s.x * 1.1; float t = uAge - born; vL = t / 1.5;
           float a = position.y * 6.2832; float out_ = (1.2 + 3.4 * s.z); float v = 3.0 + 4.0 * s.y;
           vec3 p = vec3(cos(a) * out_ * t, 6.0 + 4.0 * s.x + v * t - 9.0 * t * t, sin(a) * out_ * t);
           if (t < 0.0 || p.y < 0.0) vL = 2.0;
-          vec4 e = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * e; gl_PointSize = clamp((0.05 + 0.13 * s.z) * projectionMatrix[1][1] * 540.0 / max(-e.z, 0.5), 1.0, 22.0); }`,
+          vec4 e = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * e; gl_PointSize = clamp((0.05 + 0.13 * s.z) * projectionMatrix[1][1] * 0.5 / max(-e.z, 0.5), 0.0009, 0.0204) * uTall; }`,
       fragmentShader: `uniform vec3 uHot; varying float vL;
         void main(){ if (vL > 1.0) discard; float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard;
           gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.30), vec3(0.85, 0.16, 0.03), vL + 0.4 * d), 1.0 - d * d); }`,
@@ -287,6 +288,7 @@ function redJet() {
   );
   drops.frustumCulled = false;
   drops.renderOrder = 6;
+  trueSize(drops);
   const light = new THREE.PointLight('#ff5a1c', 0, 26, 1.6);
   light.position.y = 3.2;
   const group = new THREE.Group();
