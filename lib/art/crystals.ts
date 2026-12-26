@@ -449,10 +449,11 @@ export const CRYSTAL_LOOKS: CrystalLook[] = [
   look('smoke', 'Clear with a rust root', 'clear', '#a8552c', '#f4ece0', { milk: 0.2, crust: 0.2 }),
 
   // Whole crystals as big as a station: deep colour.
+  look('whole-copper', 'Whole copper', 'clear', '#b0400e', '#f8a052', { milk: 0.42 }),
   look('whole-gold', 'Whole gold', 'clear', '#a85208', '#ffc438', { milk: 0.3 }),
   look('whole-red', 'Whole red', 'clear', '#6e1408', '#e8683a', { milk: 0.3 }),
   look('whole-amber', 'Whole amber', 'clear', '#8c2e08', '#f09a40', { milk: 0.3 }),
-  look('whole-blue', 'Whole blue', 'clear', '#10285c', '#6ea4d8', { milk: 0.3 }),
+  look('whole-blue', 'Whole blue', 'clear', '#0c2a78', '#4a94ee', { milk: 0.42 }),
 
   look('glow-green', 'Green glow', 'glow', '#1f8a5c', '#a8e6a0', { glow: '#2fe06a', power: 1 }),
   look('glow-gold', 'Warm yellow glow', 'glow', '#c87410', '#fcd870', {

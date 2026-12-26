@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeRocks } from '@/lib/art/space';
 import { CRYSTAL_ZONES, type CrystalSpot, zoneCrystals } from '@/lib/art/space-crystals';
-import { CRYSTAL_METEORS } from '@/lib/art/space-meteors';
+import { BLUE_CLUSTER, CRYSTAL_METEORS, clusterSpots } from '@/lib/art/space-meteors';
 import {
   crystalField,
   crystalMeteors,
@@ -116,8 +116,9 @@ describe('crystals in the land', () => {
   it('draws each meteorite in its place and turns it slowly about its long axis', () => {
     const v = crystalMeteors(new THREE.Vector3(1, 0, 0));
     const at = (t: number) => {
-      v.update(t, eyeAt(0, 0, 0));
-      return v.group.children.map((c) => c.matrix.clone());
+      v.update(t, eyeAt(0, 0, 0), t);
+      // The last child is the blue cluster.
+      return v.group.children.slice(0, -1).map((c) => c.matrix.clone());
     };
     const before = at(0);
     const after = at(60);
@@ -130,6 +131,30 @@ describe('crystals in the land', () => {
       expect(x1.angleTo(x0)).toBeGreaterThan(0.3);
       expect(x1.angleTo(x0)).toBeLessThan(0.9);
     });
+    v.dispose();
+  });
+
+  it('draws the blue cluster where the battle has it', () => {
+    const v = crystalMeteors(new THREE.Vector3(1, 0, 0));
+    const seen = (time: number) => {
+      v.update(0, eyeAt(...BLUE_CLUSTER.at), time);
+      const out: THREE.Vector3[] = [];
+      for (const m of shown(v.group.children.at(-1) as THREE.Group))
+        for (let i = 0; i < m.count; i++) {
+          const x = new THREE.Matrix4();
+          m.getMatrixAt(i, x);
+          out.push(new THREE.Vector3().setFromMatrixPosition(x));
+        }
+      return out;
+    };
+    for (const time of [0, 40]) {
+      const now = seen(time);
+      expect(now).toHaveLength(BLUE_CLUSTER.bodies.length);
+      for (const s of clusterSpots(time)) {
+        const at = new THREE.Vector3(...s.at);
+        expect(Math.min(...now.map((p) => p.distanceTo(at)))).toBeLessThan(0.01);
+      }
+    }
     v.dispose();
   });
 });

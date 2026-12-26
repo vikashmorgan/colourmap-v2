@@ -19,7 +19,7 @@ import {
   crystalAxes,
   zoneCrystals,
 } from '@/lib/art/space-crystals';
-import { CRYSTAL_METEORS } from '@/lib/art/space-meteors';
+import { CRYSTAL_METEORS, clusterSpots } from '@/lib/art/space-meteors';
 import { rockShape, rockSkin } from './copper';
 import { crystalGeometry, crystalSkin, stepCrystals } from './crystals';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
@@ -61,6 +61,8 @@ export interface CrystalField {
   group: THREE.Group;
   /** Once a frame: the breathing light, and near or far drawing. */
   update(t: number, camera: THREE.Camera): void;
+  /** Puts the same crystals, in the same order, somewhere else. */
+  move(spots: CrystalSpot[]): void;
   dispose(): void;
 }
 
@@ -83,7 +85,7 @@ export function crystalField(spots: CrystalSpot[], o: CrystalFieldOptions = {}):
     const key = `${s.shape}/${s.look}`;
     kinds.set(key, [...(kinds.get(key) ?? []), s]);
   }
-  const pairs: { near: THREE.InstancedMesh; far: THREE.InstancedMesh }[] = [];
+  const pairs: { near: THREE.InstancedMesh; far: THREE.InstancedMesh; of: number[] }[] = [];
   for (const list of kinds.values()) {
     const look = lookOf(list[0].look);
     const make = (far: boolean) => {
@@ -105,7 +107,7 @@ export function crystalField(spots: CrystalSpot[], o: CrystalFieldOptions = {}):
       group.add(m);
       return m;
     };
-    pairs.push({ near: make(false), far: make(true) });
+    pairs.push({ near: make(false), far: make(true), of: list.map((s) => spots.indexOf(s)) });
   }
   let stones: THREE.Object3D | null = null;
   if (o.air) {
@@ -143,6 +145,16 @@ export function crystalField(spots: CrystalSpot[], o: CrystalFieldOptions = {}):
         mid.copy(ball.center).applyMatrix4(group.matrixWorld);
         show(mid.distanceTo(eye) - ball.radius > big * FAR_AT, p);
       }
+    },
+    move(next) {
+      for (const { near, far, of } of pairs)
+        for (const m of [near, far]) {
+          of.forEach((k, i) => {
+            m.setMatrixAt(i, spotMatrix(next[k]));
+          });
+          m.instanceMatrix.needsUpdate = true;
+          m.computeBoundingSphere();
+        }
     },
     dispose() {
       for (const x of trash) x.dispose();
@@ -262,7 +274,7 @@ function auras(
 }
 
 /** Every crystal over Mars, a field for each zone. */
-export function marsCrystals(ground: number): CrystalField {
+export function marsCrystals(ground: number): Omit<CrystalField, 'move'> {
   const group = new THREE.Group();
   group.position.y = ground;
   const fields = CRYSTAL_ZONES.map((zone) => {
@@ -394,8 +406,13 @@ export function rockCrystals(
   };
 }
 
-/** The crystal meteorites, each turning slowly about its own long axis. */
-export function crystalMeteors(sun: THREE.Vector3): CrystalField {
+export interface CrystalMeteors extends Pick<CrystalField, 'group' | 'dispose'> {
+  /** `time` is the battle's own clock, so the circling ones are drawn where you bump into them. */
+  update(t: number, camera: THREE.Camera, time: number): void;
+}
+
+/** The crystal meteorites, each turning slowly about its long axis, and the blue cluster circling. */
+export function crystalMeteors(sun: THREE.Vector3): CrystalMeteors {
   const group = new THREE.Group();
   const all = CRYSTAL_METEORS.map((m) => {
     const f = crystalField([{ ...m, at: [0, 0, 0], up: [0, 1, 0], spin: 0 }], { sun });
@@ -403,9 +420,13 @@ export function crystalMeteors(sun: THREE.Vector3): CrystalField {
     group.add(f.group);
     return { m, f };
   });
+  const blue = crystalField(clusterSpots(0), { sun });
+  group.add(blue.group);
   return {
     group,
-    update(t, camera) {
+    update(t, camera, time) {
+      blue.move(clusterSpots(time));
+      blue.update(t, camera);
       for (const { m, f } of all) {
         f.group.matrix.copy(spotMatrix({ ...m, size: 1, spin: m.spin + t * m.turn }));
         f.group.matrixWorldNeedsUpdate = true;
@@ -414,6 +435,7 @@ export function crystalMeteors(sun: THREE.Vector3): CrystalField {
     },
     dispose() {
       for (const { f } of all) f.dispose();
+      blue.dispose();
     },
   };
 }

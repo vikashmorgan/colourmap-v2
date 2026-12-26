@@ -1218,13 +1218,21 @@ Changed 2026-12-24, after seeing them placed: "The copper colour crystal the onl
 works. The others look too disconnected … They would only be cool as entire meteorites of one
 crystal. Big".
 
+Changed 2026-12-26, about the blue one behind the split rock: "That crystal needs to be … like the
+crystal on the rock, not blue. You can put the blue crystal somewhere else on a cluster of blue
+crystals gravitating around each other, somewhere else in space."
+
 - **Copper is the only colour that grows on things.** Clear copper bursts stand at the foot of the
   Mars cliffs and round the crater wall, on the split rock and the drill rock, and on the biggest
   drifting rocks, tumbling with them. No other colour grows on Mars or on a rock.
 - **Crystal meteorites.** The other colours come only as meteorites that are each one whole crystal,
-  about as big as a station: gold near your start, then red, amber and deep blue further out. Each is
-  a core with steps of the same crystal round it, all pointing one way, and turns slowly about its
-  long axis.
+  about as big as a station: gold near your start, then red and amber further out. The one behind the
+  split rock is copper, like the crystals growing on that rock. Each is a core with steps of the same
+  crystal round it, all pointing one way, and turns slowly about its long axis.
+- **The blue cluster.** Blue lives in one place only: eight blue crystals circling each other in the
+  empty dark past your carrier, away from the fight. Two great ones swing round each other, and six
+  smaller ones, some single long points, circle further out on two tilted rounds. They never touch,
+  and they are solid where you see them.
 - **The fallen one.** One amber meteorite struck Mars, far in the west. It stands out of the sand,
   tilted, with a little copper round it.
 - **They belong to the ground.** On Mars, sand gathers at each foot, broken stones lie round the big

@@ -1470,6 +1470,7 @@ export function step(b: Battle, pad: Pad, dt: number) {
   b.events = [];
   if (b.phase !== 'fight') dt *= 0.3;
   b.time += dt;
+  if (b.place === 'space') b.crystals = meteorSolids(b.time);
   const you = playerOf(b);
   const solids = [...solidsOf(b)];
   const city = mapOf(b.city);
