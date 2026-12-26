@@ -1,13 +1,21 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BALLROOM, COMMAND, HANGAR, TEMPLE, TUBE, WALKWAY } from '@/lib/art/mothership';
+import {
+  BALLROOM,
+  COMMAND,
+  DAIS_STEPS,
+  HANGAR,
+  TEMPLE,
+  TUBE,
+  WALKWAY,
+  YOUR_PAD,
+} from '@/lib/art/mothership';
 import {
   ballroom,
   commandRoom,
   hangar,
   kit,
   liftPad,
-  PAD_STEPS,
   pillDoor,
   pirateTube,
   porthole,
@@ -27,18 +35,17 @@ describe('the mothership rooms', () => {
     h.update(1);
   });
 
-  it('frames the gate with nested neon triangles, a floor shine and white edge lights', () => {
+  it('opens the gate onto a real tunnel, its light in the floor, and edge lights down the hall', () => {
     const h = hangar();
-    const rings: number[] = [];
+    const parts = new Set<string>();
     let shine = 0;
     let edges = 0;
     h.group.traverse((o) => {
-      if (o.userData.gateRing) rings.push(o.userData.gateRing);
+      if (o.userData.gatePart) parts.add(o.userData.gatePart);
       if (o.userData.floorShine) shine++;
       if (o.userData.edgeLamp) edges++;
     });
-    expect(rings.length).toBeGreaterThanOrEqual(3);
-    expect([...rings].sort((a, b) => b - a)).toEqual(rings);
+    for (const p of ['walls', 'floor', 'frames', 'ledge', 'sky']) expect(parts).toContain(p);
     expect(shine).toBe(1);
     expect(edges).toBeGreaterThan(40);
   });
@@ -85,10 +92,13 @@ describe('the mothership rooms', () => {
   it('builds portholes, lit steps and a lift pad', () => {
     const k = kit();
     expect(box(porthole(k, 3, true)).getSize(new THREE.Vector3()).x).toBeGreaterThan(5);
-    const pad = liftPad();
-    // Three round steps, each with its neon edge.
-    expect(pad.children.filter((c) => c.userData.padStep !== undefined)).toHaveLength(PAD_STEPS);
-    expect(PAD_STEPS).toBe(3);
+    const pad = liftPad(YOUR_PAD);
+    // Three round steps, each with its neon edge, as high as the rules lift your feet.
+    expect(pad.children.filter((c) => c.userData.padStep !== undefined)).toHaveLength(DAIS_STEPS);
+    const down = new THREE.Raycaster(new THREE.Vector3(3, 20, 0), new THREE.Vector3(0, -1, 0));
+    pad.updateMatrixWorld(true);
+    const top = down.intersectObject(pad)[0].point.y;
+    expect(Math.abs(top - YOUR_PAD.rise * DAIS_STEPS)).toBeLessThan(0.15);
   });
 
   it('runs the pirates neon tube from its far end to the ball room, ringed with neon', () => {
@@ -199,7 +209,7 @@ describe('the mothership rooms', () => {
     expect(rising().reduce((a, b) => a + b, 0)).toBeGreaterThan(shut);
   });
 
-  it('opens big round windows onto space down both hangar walls, and paints the gate in amber', () => {
+  it('opens big round windows onto space down both hangar walls', () => {
     const h = hangar();
     const wins: THREE.Object3D[] = [];
     h.group.traverse((o) => {
@@ -209,14 +219,6 @@ describe('the mothership rooms', () => {
     expect(new Set(wins.map((w) => Math.sign(w.position.x))).size).toBe(2);
     const big = new THREE.Box3().setFromObject(wins[0]).getSize(new THREE.Vector3());
     expect(Math.max(big.y, big.z)).toBeGreaterThan(14);
-    h.update(2);
-    const rings = h.group.children.filter((c) => c.userData.gateRing !== undefined);
-    const colour = (r: THREE.Object3D) =>
-      ((r.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color;
-    // Yellower at the outer rim than in the middle.
-    const outer = colour(rings.find((r) => r.userData.gateRing === 1) as THREE.Object3D);
-    const inner = colour(rings.find((r) => r.userData.gateRing === 0.42) as THREE.Object3D);
-    expect(outer.g / outer.r).toBeGreaterThan(inner.g / inner.r);
   });
 
   it('fills the orange windows with the amber field', () => {

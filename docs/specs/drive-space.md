@@ -34,8 +34,8 @@ vision (travel in your spaceship) as a first playable battle.
   with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
   sits off to the side of the field, the other far out past the Raider dreadnought. They are
   linked (asked 2026-12-19, "Develop space game", with flying through the portal): fly through
-  one and you come out of the other, 40 m past it, facing away from it, with a quick wide-angle
-  rush and a flash at both ends. A portal will not take you back for 3 seconds. Only you warp;
+  one and you come out of the other, 40 m past it, facing away from it, through the deep dive (see
+  its own part). A portal will not take you back for 3 seconds. Only you warp;
   rocks are kept clear of both.
 - **A chain of six hoops** high above the battle (about 380 m up), curving from your carrier's
   side toward the pirates: thin metal rings with four small lamps. Fly through one and it lights
@@ -451,6 +451,21 @@ He asked for "the distance is bigger … so you feel you travel".
   - The core-stage line tells you to drop into the trench.
   - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
 
+## Out of the triangle gate (built 2026-12-25)
+
+Asked: "from inside the mothership to outside through the triangle gate … so that it flows well". The
+plan is `lib/art/departure.ts`, the gate `components/space/launch-gate.ts`, the same one as inside.
+
+- **You fly out of your carrier.** Boarding in the hangar and LAUNCH in the menu both start in the last of
+  the launch tunnel. You burst out of the gate, slide to your own place beside its line and ease down to
+  flying speed exactly where the fight begins: 3.4 s, then the controls are yours. A race goes straight
+  to Mars as before.
+- **The gate stands on your carrier's prow** all through the fight, filled with light, as long as the
+  carrier flies.
+- **Your squadron** flies wide of the tunnel and closes in round you as you come out.
+- The fight holds and the panel is hidden until you are out.
+- Coming from the hangar, the light over the screen thins only once the tunnel is drawn behind it.
+
 ## The deep dive (built 2026-12-25)
 
 First an amber tunnel and a hyperspeed passage: flat pictures held before the camera, painted over
@@ -474,7 +489,10 @@ don't see the spaceship in them." The plan is `lib/art/deep-dive.ts`, the view
 - **Light.** Day at the mouth, then only your ship's lamp, what glows by itself, and a slow light that
   runs down the shaft ahead of you. At the bottom a glow, which opens onto the place you come to.
 - **In and out without a cut.** The ground opens before you with the world still round it; at the end you
-  see the far place through the open bottom and fall out into it.
+  see the far place through the open bottom and fall out into it. (Smoother since 2026-12-25, asked: "the
+  transitions in the tunnels … so that it flows well": the opening takes 0.6 s with a glowing lip, the
+  world and your squadron go on moving round it at both ends, your ship keeps the shine it had, and the
+  warp portals no longer start with a flash and a jolt of the view.)
 - **Timing**: 6 s. The fight holds, and target markers and the attack buttons are put
   away, so nothing covers your ship. The far place is swapped in at
   0.95 s, out of sight. If its code is still on the way, you go on falling until it is there.
@@ -1717,3 +1735,45 @@ rock, magma, copper and a little gold, pale shores. This replaces what round 25 
 - **Solid**: the feet of the arches and the wells. The lamps are not.
 - Code: where it lies `lib/art/space-rally-land.ts`, how it looks `components/space/rally-way.ts` and the
   sand in `components/space/rally-land.ts`.
+
+## Round 43: the dust walkers (built 2026-12-25)
+
+Asked 2026-12-25: "And Salvador Dali's elephants walk through the desert in the distance. But sometimes
+you can see them, but generally more like shadows. You know, the elephants with the tall, long legs",
+then "there's 3 elephants, one behind the other. So they create this atmosphere".
+
+- **Three in a line**, one behind the other, about 500 m tall on legs as thin as reeds. Our own animals:
+  small worn bodies, domed heads, long trunks, and knots in their legs. The first of each three carries
+  a little copper dome with a lamp burning in it.
+- **Four such lines**, one on each side of the map, so there is one to find wherever you look: north
+  before the moon, east before the low sun, south behind the race, west past the crystals.
+- **Shadows, mostly.** They are the colour of the sky behind them gone dark, with dust drifting across
+  them and their feet lost in it. Once in each crossing the dust opens for about half a minute and you
+  see their hide, their tusks and the gold light on them. Only the lamp always shows.
+- **Slow.** A step takes about 14 seconds. A foot that is down never slides. Trunk and ears swing.
+  They come out of the dust, cross in about three minutes, go back into it, and later return the other way.
+- **Always far off.** Come nearer than 1300 m and they begin to go; at 650 m there is nothing there. So
+  they are never in the way of a ship, a shot or a race. A storm hides them.
+- **Long shadows on the sand**, away from the low sun: the whole animal, body, trunk and all, lies
+  there, softer at the edges the higher it falls from (changed 2026-12-26).
+- **Round, not flat** (2026-12-26, "Shadows look too flat for these elephants"): as shadows in the dust
+  too they have a lit back, a dark belly, dark hollows behind the ears and between the legs, a warm
+  edge on the sun's side, and far legs paler than near ones.
+- The same walkers cross the desert of the lizard ride (`drive-lizard.md`).
+- Code: `lib/art/dust-walkers.ts` (where, which foot, how clear), `components/space/dust-walkers.ts`.
+
+## Round 44: golden eggs over the sand (built 2026-12-26)
+
+Asked 2026-12-26, of the eggs in Dalí's throne room: "the golden eggs are really cool, so we can put more
+golden eggs floating around on the surface of Mars."
+
+- **Fifty-three polished gold eggs** float low over the open desert, in small families: a great one, up to
+  86 m long, with its little ones round it. They rise, sink and nod very slowly.
+- **Their gold mirrors Mars**: its sky, the low sun and the sand below. It never shines brighter than
+  the domes, and a storm darkens it.
+- **Where:** by the gate home, over the middle of the plain, beside the race (one family ahead of the grid), round the oasis, west past
+  the crystals, and east where the elephants cross behind them. A family of small ones hangs
+  ahead of the start of the lizard ride.
+- **Solid:** a ship that hits one bumps off it. None is in the way of the race, the railway, a gate or
+  the elephants. Their shade lies on the sand.
+- Code: `lib/art/mars-eggs.ts` (where, how big, what is solid), `components/space/mars-eggs.ts` (the gold).

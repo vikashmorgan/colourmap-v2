@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MothershipStatus } from '@/components/mothership/scene';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const prefetch = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, prefetch }) }));
 
 class FakeScene {
   static made: FakeScene[] = [];
@@ -56,6 +57,7 @@ class FakeScene {
 }
 vi.mock('@/components/mothership/scene', () => ({ MothershipScene: FakeScene }));
 
+import { endRush, rushing } from '@/components/space/LaunchRush';
 import Mothership, { padOf, sayTime, shipName, walkOf } from './Mothership';
 
 const status = (o: Partial<MothershipStatus> = {}): MothershipStatus => ({
@@ -79,11 +81,14 @@ async function mount() {
 beforeEach(() => {
   FakeScene.made = [];
   push.mockReset();
+  prefetch.mockReset();
+  endRush();
   localStorage.clear();
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('Mothership', () => {
@@ -94,17 +99,19 @@ describe('Mothership', () => {
     expect(screen.getByTestId('room').textContent).toBe('Temple');
   });
 
-  it('makes you Lantern or Shades on the spot, and remembers it', async () => {
+  it('makes you Lantern, with Shades one tap away and one tap back', async () => {
+    // A choice kept by the first version of this button no longer counts.
+    localStorage.setItem('drive.space.character', 'shades');
     const s = await mount();
     expect(s.who).toBe('lantern');
-    fireEvent.click(screen.getByRole('button', { name: 'Shades' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(s.who).toBe('shades');
     expect(FakeScene.made).toHaveLength(1);
     cleanup();
-    expect((await mount()).who).toBe('shades');
-    expect(screen.getByRole('button', { name: 'Shades' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    const again = await mount();
+    expect(again.who).toBe('shades');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Lantern' }));
+    expect(again.who).toBe('lantern');
   });
 
   it('shows the action button only when something is in reach', async () => {
@@ -132,6 +139,24 @@ describe('Mothership', () => {
     act(() => s.onStatus(status({ launching: true, events: [{ type: 'launched' }] })));
     expect(push).toHaveBeenCalledWith('/geometry-field/space?from=hangar');
     expect(JSON.parse(localStorage.getItem('drive.space.design') ?? '{}').ship).toBe('dart');
+  });
+
+  it('fills the screen with the light of the tunnel before you go, and clears the panel', async () => {
+    const s = await mount();
+    const light = screen.getByTestId('launch-rush');
+    expect(light.dataset.on).toBe('false');
+    act(() => s.onStatus(status({ launching: true, events: [{ type: 'launch' }] })));
+    expect(prefetch).toHaveBeenCalledWith('/geometry-field/space?from=hangar');
+    expect(screen.getByTestId('room').closest('header')?.style.visibility).toBe('hidden');
+    expect(rushing()).toBe(false);
+    act(() => s.onStatus(status({ launching: true, events: [{ type: 'away' }] })));
+    expect(light.dataset.on).toBe('true');
+    expect(rushing()).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    // Back in the hangar later: no launch is under way.
+    cleanup();
+    await mount();
+    expect(rushing()).toBe(false);
   });
 
   it('paints the ship on the pod, and flies it in that paint', async () => {

@@ -11,7 +11,16 @@
  * shoves you back: there is no life to lose, the fun is in the shooting.
  */
 
-import { groundAt, HANGAR, nearThing, roomOf, type Ship, type Vec2 } from './mothership';
+import {
+  groundAt,
+  HANGAR,
+  LAUNCH_TUNNEL,
+  nearThing,
+  padAt,
+  roomOf,
+  type Ship,
+  type Vec2,
+} from './mothership';
 
 export type Vec3 = [number, number, number];
 export type CrabKind = 'scuttler' | 'brute';
@@ -174,7 +183,7 @@ export const crabsLeft = (inv: Invasion) =>
 export const armed = (ship: Ship) =>
   ship.side === 'rebels' && ship.launch < 0 && roomOf(ship) === 'hangar';
 
-const middle = (c: Crab): Vec3 => [c.pos[0], c.y + CRABS[c.kind].mid, c.pos[1]];
+const middle = (c: Crab): Vec3 => [c.pos[0], padAt(c.pos) + c.y + CRABS[c.kind].mid, c.pos[1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** An angle brought into -π..π. */
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -214,7 +223,9 @@ export function findTarget(inv: Invasion, ship: Ship): Crab | null {
 /** How far a line runs before it meets the hangar's floor, roof or walls. */
 export function wallAt(from: Vec3, dir: Vec3): number {
   const lo = [-HANGAR.x, 0, HANGAR.z0];
-  const hi = [HANGAR.x, HANGAR.height, HANGAR.z1];
+  // In the launch tunnel there is only space ahead of you.
+  const end = from[2] > HANGAR.z1 - 3 ? HANGAR.z1 + LAUNCH_TUNNEL.long : HANGAR.z1;
+  const hi = [HANGAR.x, HANGAR.height, end];
   let t = RANGE;
   for (let i = 0; i < 3; i++) {
     if (Math.abs(dir[i]) < 1e-6) continue;
@@ -354,7 +365,7 @@ function stepCrab(inv: Invasion, ship: Ship, c: Crab, dt: number) {
     if (c.y === 0) {
       c.state = 'run';
       c.since = 0;
-      inv.events.push({ type: 'land', pos: [c.pos[0], 0, c.pos[1]], kind: c.kind });
+      inv.events.push({ type: 'land', pos: [c.pos[0], padAt(c.pos), c.pos[1]], kind: c.kind });
     }
     return;
   }
@@ -435,8 +446,9 @@ export function stepInvasion(
   }
   const out = armed(ship);
   if (inv.wait >= 0) {
-    // The clock only runs in the hangar, and holds while you choose a ship.
-    if (out && nearThing(ship)?.id !== 'ship') inv.wait -= dt;
+    // The clock only runs in the hangar, and holds while you choose a ship or stand at the gate.
+    const at = nearThing(ship)?.id;
+    if (out && at !== 'ship' && at !== 'gate') inv.wait -= dt;
     if (inv.wait < 0) {
       inv.wave++;
       inv.queue = waveOf(inv.wave);

@@ -20,7 +20,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { YOUR_SHIP } from '@/lib/art/mothership';
+import { HANGAR, LAUNCH_TIME, LAUNCH_TUNNEL, padAt, YOUR_SHIP } from '@/lib/art/mothership';
 import { corridor, MothershipScene, type MothershipStatus } from './scene';
 
 function make(side: 'rebels' | 'pirates' = 'rebels') {
@@ -62,8 +62,52 @@ describe('the mothership scene', () => {
     expect(statuses.at(-1)?.atPod).toBe(true);
     expect(statuses.at(-1)?.action).toBe('Board your ship');
     expect(scene.act()).toBe(true);
-    run(scene, 6);
+    run(scene, LAUNCH_TIME + 0.2);
     expect(statuses.some((s) => s.events.some((e) => e.type === 'launched'))).toBe(true);
+    scene.dispose();
+  });
+
+  it('follows your ship out through the gate and stays out there, never back on the pod', () => {
+    const { scene, statuses } = make();
+    scene.ship.you.pos = [YOUR_SHIP[0] - 10, YOUR_SHIP[1]];
+    scene.act();
+    const narrow = scene.camera.fov;
+    let last = scene.camera.position.z;
+    run(scene, 3);
+    for (let i = 0; i < (LAUNCH_TIME - 3) * 30; i++) {
+      scene.frame(1 / 30);
+      expect(scene.camera.position.z).toBeGreaterThan(last - 1);
+      last = scene.camera.position.z;
+    }
+    run(scene, 1);
+    expect(scene.camera.position.z).toBeGreaterThan(HANGAR.z1 + LAUNCH_TUNNEL.long / 2);
+    expect(Math.abs(scene.camera.position.x)).toBeLessThan(LAUNCH_TUNNEL.half / 2);
+    expect(scene.camera.fov).toBeGreaterThan(narrow + 10);
+    expect(statuses.at(-1)?.launching).toBe(true);
+    scene.dispose();
+  });
+
+  it('cuts to your ship when you board at the gate, so the camera never flies back up the hall', () => {
+    const { scene } = make();
+    scene.ship.you.pos = [0, HANGAR.z1 + 6];
+    run(scene, 1.5);
+    expect(scene.act()).toBe(true);
+    scene.frame(1 / 30);
+    expect(scene.camera.position.z).toBeLessThan(YOUR_SHIP[1]);
+    scene.dispose();
+  });
+
+  it('stands the walkers and the crew on the steps, not in them', () => {
+    const { scene } = make();
+    run(scene, 0.5);
+    type Crew = { a: number; v: { group: import('three').Object3D } };
+    const crew = (scene as unknown as { robots: Crew[] }).robots.filter((r) => r.a >= 0);
+    expect(crew.length).toBeGreaterThan(1);
+    for (const { v } of crew) expect(v.group.position.y).toBeGreaterThan(1);
+    const walkers = scene.scene.children.filter((c) => c.userData.kind);
+    expect(walkers.length).toBeGreaterThan(2);
+    for (const { position: p } of walkers)
+      if (p.z > HANGAR.z0 && p.z < HANGAR.z1) expect(p.y).toBeCloseTo(padAt([p.x, p.z]), 1);
     scene.dispose();
   });
 

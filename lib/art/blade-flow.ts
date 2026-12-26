@@ -107,8 +107,10 @@ export class Flow {
     return this.pose;
   }
 
-  /** Knocks the blade `way` (right, up, ahead), `k` hard: it gives, and comes back. */
+  /** Knocks the blade `way` (right, up, ahead), `k` hard: it gives, the chest after it, and comes back. */
   jolt(way: V3, k: number) {
+    this.v[3] += way[0] * 3 * k;
+    this.v[4] += way[2] * 6 * k;
     const spin = cross(this.pose.blade, way);
     for (let i = 0; i < 3; i++) {
       this.v[i] += way[i] * 1.5 * k;

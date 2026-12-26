@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { HANGAR, pirateShip, rebelShip, type Ship, YOUR_SHIP } from './mothership';
+import {
+  HANGAR,
+  LAUNCH_TUNNEL,
+  padAt,
+  pirateShip,
+  rebelShip,
+  type Ship,
+  YOUR_SHIP,
+} from './mothership';
 import {
   armed,
   BACK_TIME,
@@ -94,7 +102,9 @@ describe('waves', () => {
     atPod.you.pos = [YOUR_SHIP[0] + 8, YOUR_SHIP[1]];
     const away = rebelShip();
     away.you.pos = [0, -48];
-    for (const ship of [atPod, away, pirateShip()]) {
+    const atGate = rebelShip();
+    atGate.you.pos = [0, HANGAR.z1 + 8];
+    for (const ship of [atPod, atGate, away, pirateShip()]) {
       const inv = newInvasion(seeded());
       play(inv, ship, FIRST_WAIT + 2);
       expect(inv.wave).toBe(0);
@@ -154,6 +164,18 @@ describe('the guns', () => {
     expect(wall?.type === 'wall' && wall.pos[0]).toBeCloseTo(HANGAR.x);
     inv.gun = 'machine';
     expect(play(inv, ship, 2, { fire: true, steer: 0 }).some((e) => e.type === 'wall')).toBe(true);
+  });
+
+  it('meets no wall down the launch tunnel, and hits a crab up on the steps', () => {
+    expect(wallAt([0, 6, HANGAR.z1 - 30], [0, 0, 1])).toBeCloseTo(30);
+    expect(wallAt([0, 6, HANGAR.z1], [0, 0, 1])).toBeGreaterThan(
+      Math.min(RANGE, LAUNCH_TUNNEL.long) - 1,
+    );
+    const at = crab(YOUR_SHIP[0], YOUR_SHIP[1]);
+    const lift = padAt(at.pos);
+    expect(lift).toBeGreaterThan(1);
+    const y = lift + CRABS.scuttler.mid;
+    expect(lineHits([0, y, at.pos[1]], [-1, 0, 0], 40, at)).not.toBeNull();
   });
 
   it('does not fire outside the hall', () => {

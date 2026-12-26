@@ -6,6 +6,7 @@
  */
 
 import { PLAN, REST, spineAt, strideAt } from './lizard';
+import { boostSnail, SNAIL, snailSeat, stepSnail, takeSnailEvents } from './snail';
 import {
   BACK_TIME,
   CRABS,
@@ -24,6 +25,8 @@ import {
   type Vec3,
   waveOf,
 } from './space-crabs';
+
+import { newHerd, stepHerd, type Wild } from './wild-mounts';
 
 export type Vec2 = [number, number];
 
@@ -61,6 +64,12 @@ export const SEAT = { back: 1.55, gun: 4 };
 /** How near its side you stand to climb on, and how slow it goes to let you off. */
 export const REACH = 5.5;
 export const HOP_OFF = 5;
+/** From one mount to another: how near their saddles are, how long you fly, how high over both. */
+export const JUMP = { reach: 10, drop: 14, time: 0.75, high: 3.2, settle: 1 };
+/** The lizard's saddle over its feet. */
+const SADDLE = 2.9;
+/** Left this far behind by you on another mount, the lizard opens its wings to catch up. */
+const BEHIND = 60;
 /** It follows you when you walk further off than this, and stops this near. */
 export const FOLLOW = { far: 16, near: 6 };
 
@@ -182,6 +191,11 @@ export type RideEvent =
   | { type: 'touch'; pos: Vec3; hard: number }
   | { type: 'dig'; pos: Vec3; kind: CrabKind }
   | { type: 'mount' }
+  | { type: 'jump' }
+  /** A wild one sees you; you ride one for the first time; a snail tucks in, or bumps. */
+  | { type: 'wild'; id: number }
+  | { type: 'caught'; id: number }
+  | { type: 'snail'; what: 'tuck' | 'roll' | 'touch' | 'out'; pos: Vec3 }
   | { type: 'dismount' };
 
 export interface RidePad {
@@ -191,6 +205,9 @@ export interface RidePad {
   fire: boolean;
 }
 export const STILL: RidePad = { x: 0, y: 0, fire: false };
+
+/** What you can sit on: the lizard, or a snail by its number. */
+export type Mount = 'lizard' | number;
 
 export interface Ride {
   /** The Lizard Rider game: termites come too, and bites cost life. */
@@ -233,8 +250,14 @@ export interface Ride {
     /** It has done its flip in this leap. */
     flipped: boolean;
   };
-  /** You, on foot. */
-  you: { pos: Vec2; yaw: number; speed: number };
+  /** You, off the lizard: on foot, in a jump or on a snail. `y` is where your feet are. */
+  you: { pos: Vec2; y: number; yaw: number; speed: number };
+  /** The wild snails, which of them you sit on, and the jump you are in. */
+  wild: Wild[];
+  on: number | null;
+  jump: { from: Vec3; to: Mount; t: number } | null;
+  /** Seconds until you sit firmly after a jump, so that a second tap does not send you back. */
+  settle: number;
   gun: GunId;
   cool: number;
   /** Where the gun points: from the way you face (+ to the left), and down. */
@@ -293,7 +316,11 @@ export function newRide(
       flip: null,
       flipped: false,
     },
-    you: { pos: at, yaw, speed: 0 },
+    you: { pos: at, y: land.floor(...at), yaw, speed: 0 },
+    wild: newHerd(land, { pos: at, yaw }, rand),
+    on: null,
+    jump: null,
+    settle: 0,
     gun: 'ray',
     cool: 0,
     aim: { yaw: 0, tilt: 0 },
@@ -323,12 +350,15 @@ export const youAt = (r: Ride): { pos: Vec2; yaw: number } =>
   r.riding ? { pos: seatOf(r), yaw: r.lizard.yaw } : { pos: r.you.pos, yaw: r.you.yaw };
 
 /** How far from where you are the crabs meet you: the lizard is a big thing to walk round. */
-const girthOf = (r: Ride) => (r.riding ? 1.6 : 0);
+const girthOf = (r: Ride) => (r.riding || r.on !== null ? 1.6 : 0);
 
-export function muzzleOf(r: Ride, land: Land): Vec3 {
+/** The snail you sit on. */
+export const mountOf = (r: Ride): Wild | undefined => r.wild.find((w) => w.id === r.on);
+
+export function muzzleOf(r: Ride): Vec3 {
   const { pos, yaw } = youAt(r);
   const a = yaw + r.aim.yaw;
-  const up = r.riding ? r.lizard.y + SEAT.gun : land.floor(...pos) + 2;
+  const up = r.riding ? r.lizard.y + SEAT.gun : r.you.y + 2;
   // From the right shoulder, out along the gun.
   return [
     pos[0] - Math.cos(yaw) * 0.45 + Math.sin(a) * 1.8,
@@ -337,42 +367,143 @@ export function muzzleOf(r: Ride, land: Land): Vec3 {
   ];
 }
 
-/** What the action button would do now, or null. */
-export function actionOf(r: Ride): 'on' | 'off' | null {
-  if (r.over) return null;
-  if (r.riding) return !r.lizard.air && Math.abs(r.lizard.speed) < HOP_OFF ? 'off' : null;
+/** Where a mount's saddle is. */
+function saddleOf(r: Ride, m: Mount): Vec3 {
+  const w = r.wild.find((x) => x.id === m);
+  if (w) return snailSeat(w.snail);
   const [x, z] = seatOf(r);
-  return Math.hypot(r.you.pos[0] - x, r.you.pos[1] - z) < REACH ? 'on' : null;
+  return [x, r.lizard.y + SADDLE, z];
 }
 
-/** Climbs on or gets off. Returns whether anything happened. */
+/** Where you sit or stand, at your hips. */
+function hipsOf(r: Ride): Vec3 {
+  if (r.riding) return saddleOf(r, 'lizard');
+  return [r.you.pos[0], r.you.y + 1, r.you.pos[1]];
+}
+
+export interface Action {
+  do: 'on' | 'off' | 'jump';
+  to: 'lizard' | 'snail';
+}
+
+/** The mount you could get onto from where you are: the lizard first, then the nearest snail. */
+function inReachOf(r: Ride): Mount | null {
+  const [x, y, z] = hipsOf(r);
+  const foot = !r.riding && r.on === null;
+  const reach = foot ? REACH : JUMP.reach;
+  const far = (m: Mount) => {
+    const at = saddleOf(r, m);
+    if (Math.abs(at[1] - y) > JUMP.drop) return Number.POSITIVE_INFINITY;
+    return Math.hypot(at[0] - x, at[2] - z);
+  };
+  if (!r.riding && far('lizard') < reach) return 'lizard';
+  let best: Mount | null = null;
+  let least: number = reach;
+  for (const { id } of r.wild) {
+    if (id === r.on || far(id) >= least) continue;
+    best = id;
+    least = far(id);
+  }
+  return best;
+}
+
+/** What the action button would do now, or null. */
+export function actionOf(r: Ride): Action | null {
+  if (r.over || r.jump || r.settle > 0) return null;
+  const to = inReachOf(r);
+  const foot = !r.riding && r.on === null;
+  if (to !== null) return { do: foot ? 'on' : 'jump', to: to === 'lizard' ? to : 'snail' };
+  if (r.riding && !r.lizard.air && Math.abs(r.lizard.speed) < HOP_OFF)
+    return { do: 'off', to: 'lizard' };
+  const s = mountOf(r)?.snail;
+  return s && !s.boosting && Math.abs(s.speed) < HOP_OFF ? { do: 'off', to: 'snail' } : null;
+}
+
+/** Lets go of the lizard's saddle: it stays down on four feet. */
+function leave(r: Ride) {
+  const l = r.lizard;
+  l.load = null;
+  l.up = false;
+  l.claw = null;
+  r.riding = false;
+}
+
+/** Climbs on, gets off, or jumps across to another mount. Returns whether anything happened. */
 export function act(r: Ride, land: Land): boolean {
   const what = actionOf(r);
   if (!what) return false;
-  if (what === 'on') {
+  const to = inReachOf(r);
+  if (what.do === 'on' && to === 'lizard') {
     r.riding = true;
     r.lizard.speed = 0;
     r.lizard.load = null;
     r.events.push({ type: 'mount' });
     return true;
   }
-  const [x, z] = seatOf(r);
-  const { yaw } = r.lizard;
+  if (what.do !== 'off' && to !== null) {
+    const from = hipsOf(r);
+    r.you = { pos: [from[0], from[2]], y: from[1] - 1, yaw: youAt(r).yaw, speed: 0 };
+    if (r.riding) leave(r);
+    r.on = null;
+    r.jump = { from, to, t: 0 };
+    r.events.push({ type: 'jump' });
+    return true;
+  }
+  const [x, , z] = hipsOf(r);
+  const { yaw } = youAt(r);
   // Down on its left side, as one gets off a horse.
-  r.you = {
-    pos: land.hold([x + Math.cos(yaw) * 3.2, z - Math.sin(yaw) * 3.2], 0.6),
-    yaw,
-    speed: 0,
-  };
-  r.lizard.speed = 0;
-  r.lizard.load = null;
-  r.lizard.up = false;
-  r.lizard.rest = 0;
-  r.lizard.claw = null;
-  r.riding = false;
+  const pos = land.hold([x + Math.cos(yaw) * 3.2, z - Math.sin(yaw) * 3.2], 0.6);
+  r.you = { pos, y: land.floor(...pos), yaw, speed: 0 };
+  if (r.riding) {
+    leave(r);
+    r.lizard.speed = 0;
+    r.lizard.rest = 0;
+  }
+  r.on = null;
   r.aim = { yaw: 0, tilt: 0 };
   r.events.push({ type: 'dismount' });
   return true;
+}
+
+/** In the air between two saddles. You land on the one you jumped for, however it runs. */
+function flyOver(r: Ride, dt: number) {
+  const j = r.jump;
+  if (!j) return;
+  j.t = Math.min(1, j.t + dt / JUMP.time);
+  const at = saddleOf(r, j.to);
+  const mix = (i: number) => j.from[i] + (at[i] - j.from[i]) * j.t;
+  const w = r.wild.find((x) => x.id === j.to);
+  const yaw = w ? w.snail.yaw : r.lizard.yaw;
+  r.you = {
+    pos: [mix(0), mix(2)],
+    y: mix(1) - 1 + JUMP.high * 4 * j.t * (1 - j.t),
+    yaw: wrap(r.you.yaw + wrap(yaw - r.you.yaw) * Math.min(1, dt * 8)),
+    speed: 0,
+  };
+  if (j.t < 1) return;
+  r.jump = null;
+  r.settle = JUMP.settle;
+  r.events.push({ type: 'mount' });
+  if (!w) {
+    r.riding = true;
+    return;
+  }
+  r.on = w.id;
+  if (w.tame) return;
+  // It has never been ridden: off it bolts, with you on it.
+  w.tame = true;
+  w.snail.rest = 0;
+  boostSnail(w.snail);
+  r.events.push({ type: 'caught', id: w.id });
+}
+
+/** On a snail: it goes where you steer, and you with it. */
+function rideSnail(r: Ride, land: Land, pad: RidePad, dt: number) {
+  const w = mountOf(r);
+  if (!w) return;
+  stepSnail(w.snail, land, pad, dt);
+  const [x, y, z] = snailSeat(w.snail);
+  r.you = { pos: [x, z], y: y - 1, yaw: w.snail.yaw, speed: w.snail.speed };
 }
 
 /** Leap is pressed: it squats and gathers itself for as long as you hold. */
@@ -409,14 +540,26 @@ export function standUp(r: Ride): boolean {
 /** Superboost: up it springs, and its wings open. In a leap they open where it is. */
 export function boost(r: Ride): boolean {
   const l = r.lizard;
-  if (r.over || !r.riding || l.glide !== null || l.rest > 0) return false;
+  if (r.over) return false;
+  const s = mountOf(r)?.snail;
+  if (s) return boostSnail(s);
+  if (!r.riding || l.glide !== null || l.rest > 0) return false;
+  spreadWings(r);
+  return true;
+}
+
+function spreadWings(r: Ride) {
+  const l = r.lizard;
   if (!l.air) {
-    leap(r);
-    l.vy = Math.max(l.vy, GLIDE.up);
+    l.air = true;
+    l.up = false;
+    l.load = null;
+    l.flipped = false;
+    l.vy = GLIDE.up + clamp(l.rise, 0, 5);
+    r.events.push({ type: 'leap' });
   }
   l.glide = GLIDE.time;
   r.events.push({ type: 'wings' });
-  return true;
 }
 
 /** The lizard springs if it stands, and rolls right round under you, like a skateboard. Once a
@@ -557,7 +700,11 @@ function follow(r: Ride, land: Land, dt: number) {
   const going = l.speed > 0.5;
   if (d > FOLLOW.far || (going && d > FOLLOW.near + 2)) {
     const off = wrap(Math.atan2(dx, dz) - l.yaw);
-    const y = Math.abs(off) > 1.2 ? 0.12 : clamp((d - FOLLOW.near) / 40, 0.15, 0.7);
+    // After you on a snail it runs flat out, and takes to its wings when it is left behind.
+    const top = r.on !== null ? 1 : 0.7;
+    const y = Math.abs(off) > 1.2 ? 0.12 : clamp((d - FOLLOW.near) / 40, 0.15, top);
+    if (d > BEHIND && Math.abs(off) < 0.4 && !l.air && l.rest === 0 && !r.over) spreadWings(r);
+    if (l.glide && d < 25) l.glide = 0;
     run(r, land, clamp(-off * 2, -1, 1), y, dt);
   } else run(r, land, 0, 0, dt);
 }
@@ -647,14 +794,14 @@ const burst = (c: Foe) => {
   c.since = 0;
 };
 
-function aimGun(r: Ride, land: Land, target: Foe | null, dt: number) {
+function aimGun(r: Ride, target: Foe | null, dt: number) {
   let yaw = 0;
   let tilt = 0;
   if (target) {
     const you = youAt(r);
     const m = middle(target);
     yaw = wrap(Math.atan2(m[0] - you.pos[0], m[2] - you.pos[1]) - you.yaw);
-    const from = muzzleOf(r, land);
+    const from = muzzleOf(r);
     tilt = Math.atan2(from[1] - m[1], Math.max(1, Math.hypot(m[0] - from[0], m[2] - from[2])));
   }
   // Quick onto a crab; once it is gone the arm comes back at its own pace.
@@ -665,7 +812,7 @@ function aimGun(r: Ride, land: Land, target: Foe | null, dt: number) {
 
 function shoot(r: Ride, land: Land, target: Foe | null) {
   const g = GUNS[r.gun];
-  const from = muzzleOf(r, land);
+  const from = muzzleOf(r);
   const a = youAt(r).yaw + r.aim.yaw;
   let dir: Vec3 = [Math.sin(a), 0, Math.cos(a)];
   if (target) {
@@ -856,7 +1003,9 @@ function bite(r: Ride, land: Land, c: Foe) {
   const you = youAt(r).pos;
   const d = Math.hypot(you[0] - c.pos[0], you[1] - c.pos[1]) || 1;
   const { shove } = FOES[kind];
+  const s = mountOf(r)?.snail;
   if (r.riding) r.lizard.speed *= 0.35;
+  else if (s) s.speed *= 0.35;
   else
     r.you.pos = land.hold(
       [
@@ -937,7 +1086,15 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
   const d = Math.hypot(dx, dz) || 1;
   const to: Vec2 = [dx / d, dz / d];
   const reach = spec.reach + girthOf(r);
-  const low = !r.riding || r.lizard.y - floor < 1.6;
+  const low = r.riding ? r.lizard.y - floor < 1.6 : r.jump === null;
+  const s = mountOf(r)?.snail;
+  if (s && s.tuck > 0.8 && s.speed > TRAMPLE && likeCrab(c.kind) === 'scuttler') {
+    // Rolling, the shell flattens the small ones.
+    if (d < SNAIL.r + spec.r) {
+      burst(c);
+      return;
+    }
+  }
   if (
     r.riding &&
     likeCrab(c.kind) === 'scuttler' &&
@@ -1040,7 +1197,9 @@ function roundNests(r: Ride) {
     return at;
   };
   r.lizard.pos = out(r.lizard.pos, 2);
-  if (!r.riding) r.you.pos = out(r.you.pos, 0.6);
+  const s = mountOf(r)?.snail;
+  if (s) s.pos = out(s.pos, SNAIL.r);
+  else if (!r.riding && !r.jump) r.you.pos = out(r.you.pos, 0.6);
 }
 
 /** One step of the ride. Leaps and getting on or off are their own calls, between steps. */
@@ -1048,7 +1207,11 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   // With no life left the lizard only lies there.
   const pad = r.over ? STILL : given;
   if (r.riding) run(r, land, pad.x, pad.y, dt);
-  else {
+  else if (r.jump || r.on !== null) {
+    if (r.jump) flyOver(r, dt);
+    else rideSnail(r, land, pad, dt);
+    if (!r.riding) follow(r, land, dt);
+  } else {
     const you = r.you;
     you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
     you.speed = toward(you.speed, pad.y * (pad.y < 0 ? WALK * 0.5 : WALK), 30 * dt);
@@ -1059,8 +1222,15 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
       ],
       0.6,
     );
+    you.y = land.floor(...you.pos);
     follow(r, land, dt);
   }
+  for (const id of stepHerd(r.wild, youAt(r), r.on, land, r.rand, dt))
+    r.events.push({ type: 'wild', id });
+  for (const { snail } of r.wild)
+    for (const { type: what } of takeSnailEvents(snail))
+      r.events.push({ type: 'snail', what, pos: [snail.pos[0], snail.y, snail.pos[1]] });
+  r.settle = Math.max(0, r.settle - dt);
   roundNests(r);
   if (r.over) r.queue = [];
   else if (r.wait >= 0) {
@@ -1081,7 +1251,7 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   r.spare = Math.max(0, r.spare - dt);
   const target = findTarget(r);
   r.target = target?.id ?? null;
-  aimGun(r, land, target, dt);
+  aimGun(r, target, dt);
   r.cool = Math.max(0, r.cool - dt);
   if (pad.fire && r.cool === 0) {
     shoot(r, land, target);

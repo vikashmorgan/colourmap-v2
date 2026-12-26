@@ -36,6 +36,7 @@ const { made, FakeScene } = vi.hoisted(() => {
     letGoShip = vi.fn();
     showBack = vi.fn();
     startRally = vi.fn();
+    depart = vi.fn((_out?: () => void) => {});
     endRally = vi.fn();
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
@@ -61,6 +62,7 @@ const { made, FakeScene } = vi.hoisted(() => {
 
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene }));
 
+import { beginRush, rushing } from '@/components/space/LaunchRush';
 import { PLAYER_HP } from '@/lib/art/space';
 import { SHIELD_MAX, WRECK_LINES } from '@/lib/art/space-arms';
 import { SPACE_DESIGN_KEY } from '@/lib/art/space-design';
@@ -587,9 +589,30 @@ describe('the launch menu, parts and the supernova', () => {
 
   it('skips the menu when you launch from the mothership pod', () => {
     window.history.pushState({}, '', '/geometry-field/space?from=hangar');
+    beginRush();
     render(<SpaceFlight />);
     expect(screen.queryByTestId('launch-menu')).toBeNull();
     window.history.pushState({}, '', '/');
+    // The light of the tunnel stays over everything until space is drawn, then thins.
+    const light = screen.getByTestId('launch-rush');
+    expect(light.dataset.on).toBe('true');
+    expect(screen.getByTestId('hud').style.display).toBe('none');
+    const s = made.at(-1);
+    expect(s?.depart).toHaveBeenCalledTimes(1);
+    act(() => s?.depart.mock.calls[0][0]?.());
+    expect(light.dataset.on).toBe('false');
+    expect(rushing()).toBe(false);
+  });
+
+  it('flies out of the gate from the menu too, but goes straight to a race', () => {
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'MARS RALLY' }));
+    expect(made.at(-1)?.startRally).toHaveBeenCalled();
+    expect(made.at(-1)?.depart).not.toHaveBeenCalled();
+    cleanup();
+    render(<SpaceFlight />);
+    fireEvent.click(screen.getByRole('button', { name: 'LAUNCH' }));
+    expect(made.at(-1)?.depart).toHaveBeenCalledTimes(1);
   });
 
   it('opens straight into the battle as Space Combat, with the way back to the fights', () => {
