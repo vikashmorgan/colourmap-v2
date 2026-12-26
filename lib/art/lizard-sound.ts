@@ -1,10 +1,11 @@
 /** What the lizard ride sounds like (docs/specs/drive-lizard.md): the crabs' cues and its own. */
 
 import { crabCue } from './crab-sound';
+import type { EggEvent } from './dali-eggs';
 import type { RideEvent } from './lizard-ride';
 import type { Cue, Ear } from './space-sound';
 
-export function rideCue(e: RideEvent, ear: Ear): Cue | null {
+export function rideCue(e: RideEvent | EggEvent, ear: Ear): Cue | null {
   const own = (kind: Cue['kind'], gain: number, pitch: number): Cue => ({
     kind,
     gain,
@@ -43,6 +44,12 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
       if (e.what === 'out') return null;
       if (e.what === 'roll') return crabCue({ type: 'land', pos: e.pos, kind: 'brute' }, ear);
       return crabCue({ type: 'land', pos: e.pos, kind: 'scuttler' }, ear);
+    case 'thud':
+      return crabCue({ type: 'land', pos: [e.pos[0], ear.pos[1], e.pos[1]], kind: 'brute' }, ear);
+    case 'crack':
+      return own('bump', 0.45, 2.2);
+    case 'solved':
+      return own('sonic', 0.5, 1.4);
     case 'mount':
     case 'dismount':
       return own('bump', 0.3, 1.3);

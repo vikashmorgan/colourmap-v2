@@ -39,6 +39,26 @@ describe('Dalí', () => {
     expect(box(dali.group).max.z).toBeGreaterThan(end.z - 0.03);
   });
 
+  it('goes up into a saddle: feet out to the sides, sword in hand, coat over the back', () => {
+    dali.update(0, { phase: 0, walk: 0 });
+    const stood = box(dali.group);
+    dali.update(0, {
+      phase: 0,
+      walk: 1,
+      up: 1,
+      sword: { hand: [-0.3, 1.3, 0.3], tip: [-0.3, 1.8, 1.3] },
+    });
+    // Only what shows: his resting hands are put away.
+    const rides = new THREE.Box3();
+    dali.group.updateMatrixWorld(true);
+    dali.group.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.visible) rides.union(box(o));
+    });
+    expect(rides.min.y).toBeGreaterThan(stood.min.y + 0.2);
+    expect(rides.max.x - rides.min.x).toBeGreaterThan(1.2);
+    expect(Math.abs(rides.max.y - stood.max.y)).toBeLessThan(0.1);
+  });
+
   it('sits: his coat and cane put away, his feet where they are put', () => {
     const shown = () => {
       let n = 0;
