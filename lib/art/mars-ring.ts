@@ -13,6 +13,12 @@ export const FALLEN_RING = { x: -1110, z: 3420, r: 560, thick: 46, y: 300, yaw: 
 /** The gap where it broke, as angles round the ring (0 east, a quarter turn up). */
 export const RING_GAP: [number, number] = [0.62, 1.02];
 
+/**
+ * The orange moon behind it: its middle in the world and its radius (m). From the dunes south-east of
+ * the ring, where you ride and fight, it hangs whole inside the band, clear of both its arms.
+ */
+export const MARS_MOON = { at: [-3400, 920, 7400] as [number, number, number], r: 1080 };
+
 /** A place on the ring at angle `a`, `out` from its middle line, in the world (floor at 0). */
 export function onRing(a: number, out = 0): [number, number, number] {
   const f = FALLEN_RING;

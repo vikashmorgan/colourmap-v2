@@ -169,6 +169,28 @@ its Sound switch turns these off too).
   **Scuttlers** are low and wide on eight legs, in three crab colours; **brutes** are upright like
   Krabir and stand well over you. They drop from the roof ahead of you, land with sparks, scuttle at
   you sideways, rear and snap.
+- **Their eyes** (asked 2026-12-25: "give some of them even bigger eyes, a little bit higher as well,
+  so it's to have space … longer antennas"): of every three scuttlers, one keeps its small eyes in
+  one bubble, one has eyes twice as big on long antennas, and one has eyes three times as big, higher
+  still. Each big eye has a glass bubble of its own, the two lean apart, and they sway as the crab
+  runs. The same crabs come in the lizard ride and the light blade fights. Brutes keep theirs.
+- **Golden crabs** (asked 2026-12-26: "golden crabs that really look like crabs, because the ones we
+  have are a bit robot crabs … rare real crabs that are not robot crabs. And that walk like real
+  crabs"): one takes a small crab's place in every
+  fourth wave, from the second. A real animal: toothed fan-shaped shell, eyes on
+  short stalks, feelers, mouth plates, eight jointed legs; no bubble, jets or lights. It runs
+  **side-on**, four feet down while four swing, and a foot that is down stays put on the ground. It
+  darts, stops dead, and darts again. While it stands it waves its big claw, feeds itself, wipes its
+  eyes, pushes up on its toes or clacks its claws. To strike it turns to face you, rears with both
+  claws spread, then lunges and shuts them. Tougher and quicker than a scuttler. In the hangar and
+  on the lizard ride; not in the light blade fights yet. Code: `components/mothership/golden-crab.ts`,
+  `lib/art/crab-gait.ts`, `lib/art/crab-moves.ts`.
+- **The brute's moves** (asked 2026-12-26: "the big ones still look a bit rigid. Also how they
+  attack"): it breathes, shifts its weight, and rolls over the leg it stands on with its arms
+  swinging late. It lands heavily, rocks back when hit, and beats its claws together as it gives
+  ground. It has three blows and never throws the same one twice running: a **hook** that swings the
+  crusher right round, a **slam** with both claws from over its head, and a **jab** of the thin claw
+  from a crouch. When a blow lands and what it does are as before.
 - **A snap only shoves you back.** There is no life to lose here.
 - **Ray gun**: one strong beam that goes through every crab in line; light rings at the muzzle close
   into one clean laser. One shot bursts a scuttler. **Ray machine gun**: six spinning barrels, about

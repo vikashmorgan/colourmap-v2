@@ -61,8 +61,6 @@ export function rideWorld(): RideWorld {
   const walkers = dustWalkers();
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
-  const moon = marsMoon();
-  moon.position.set(-2600, 1300, 7600);
   const city = marsCity(MARS_GROUND);
   const crystals = marsCrystals(MARS_GROUND);
   const stones = formations(MARS_GROUND);
@@ -80,7 +78,7 @@ export function rideWorld(): RideWorld {
     marsEggs(),
     spindrift(),
     ring,
-    moon,
+    marsMoon(),
     city.group,
     stones,
     crystals.group,

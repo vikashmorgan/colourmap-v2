@@ -5,6 +5,7 @@
  * their numbers are the mothership's (space-crabs.ts); here they dig themselves out of the sand.
  */
 
+import { crabYaw, goldGo } from './crab-gait';
 import { PLAN, REST, spineAt, strideAt } from './lizard';
 import { boostSnail, SNAIL, snailSeat, stepSnail, takeSnailEvents } from './snail';
 import {
@@ -145,6 +146,7 @@ export const LIFE = 100;
 export const BITE: Record<FoeKind, number> = {
   scuttler: 6,
   brute: 14,
+  golden: 10,
   mason: 6,
   warden: 14,
   nest: 0,
@@ -1105,7 +1107,9 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
     burst(c);
     return;
   }
-  c.yaw += wrap(Math.atan2(dx, dz) - c.yaw) * Math.min(1, dt * 6);
+  const gold = c.kind === 'golden';
+  const face = Math.atan2(dx, dz);
+  c.yaw += wrap((gold ? crabYaw(face, c.side, c.state) : face) - c.yaw) * Math.min(1, dt * 6);
   if (c.state === 'leap') {
     spring(r, land, c, floor, low);
     return;
@@ -1136,7 +1140,7 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
     c.since = 0;
   } else {
     c.turnAt -= dt;
-    if (c.turnAt <= 0) {
+    if (c.turnAt <= 0 && !gold) {
       c.side = -c.side;
       c.turnAt = 0.7 + r.rand() * 1.1;
       if (c.kind === 'mason' && d > SPRING.near && d < SPRING.far) {
@@ -1155,6 +1159,7 @@ function stepCrab(r: Ride, land: Land, c: Foe, dt: number) {
     }
     side = c.side * Math.min(0.8, d / 40);
     go = Math.sqrt(1 - side * side);
+    if (gold) [go, side] = goldGo(c, d);
   }
   let ax = 0;
   let az = 0;
