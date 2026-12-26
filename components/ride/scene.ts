@@ -20,6 +20,7 @@ import {
   act,
   actionOf,
   boost,
+  breathe,
   CLAW,
   crabsLeft,
   FOES,
@@ -44,6 +45,7 @@ import {
 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import type { Weapon } from '@/lib/art/ride-saber';
 import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
 import {
   budgetFrame,
@@ -56,6 +58,7 @@ import {
 import type { Ear } from '@/lib/art/space-sound';
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
+import { RideSaber, saberAim } from './saber';
 import { buildSnail, type SnailView, snailTrail, type TrailView } from './snail';
 import { SNAIL_LOOKS } from './snail-eyes';
 import { buildNest, buildTermite, type FoeView } from './termite';
@@ -68,7 +71,9 @@ export interface RideStatus {
   action: Action | null;
   /** You sit on a snail. */
   snail: boolean;
-  gun: GunId;
+  gun: Weapon;
+  /** It can spit a fireball now. */
+  fire: boolean;
   /** On its back legs. */
   up: boolean;
   /** In a superboost, and ready for one. */
@@ -131,6 +136,7 @@ export class RideScene {
   readonly lizard: LizardView;
   private you: RebelView;
   private guns: Record<GunId, GunView>;
+  readonly saber: RideSaber;
   private fx: RayFx;
   private dust: Dust;
   private fire: FireBreath;
@@ -140,6 +146,7 @@ export class RideScene {
   private boots: Trail;
   private furrows = new Map<number, Trail>();
   /** How far its wings are open, and seconds since they began to. */
+  private spread = 0;
   private wings = 0;
   private beat = 9;
   /** Seconds since it last spat, and where its head points as it aims. */
@@ -228,6 +235,8 @@ export class RideScene {
     this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
     const hand = new THREE.Group();
     for (const id of GUN_IDS) hand.add(this.guns[id].group);
+    this.saber = new RideSaber(this.env);
+    hand.add(this.saber.hilt);
     this.you.hold(hand);
     warm(this.you.group);
     this.fx = new RayFx(this.world.land.floor);
@@ -236,6 +245,7 @@ export class RideScene {
     this.tracks = new Tracks(this.phone ? 500 : 1200, this.world.ground.sand);
     this.tail = new Trail(this.tracks, 'tail', 1);
     this.boots = new Trail(this.tracks, 'boot', 0.85, 0.17);
+    this.scene.add(this.saber.group);
     this.scene.add(this.fx.group, this.dust.points, this.fire.group, this.tracks.mesh);
     // The first wave's crabs are made now, while the desert loads.
     for (let i = 0; i < 3; i++) this.shelve(buildFoe('scuttler', this.env, i));
@@ -308,7 +318,14 @@ export class RideScene {
     return done;
   }
 
-  swapGun(): GunId {
+  /** Fireball: the lizard spits one. */
+  breathe(): boolean {
+    const done = breathe(this.ride);
+    this.sendStatus(true);
+    return done;
+  }
+
+  swapGun(): Weapon {
     const gun = swapGun(this.ride);
     this.sendStatus(true);
     return gun;
@@ -407,6 +424,7 @@ export class RideScene {
     this.drawTracks(dt);
     if (events.some((e) => e.type === 'mount')) this.sit();
     this.drawYou(dt, events);
+    this.cutDown(events);
     this.drawCrabs(dt);
     this.drawEvents(dt, events);
     // The shadow's square follows you, in whole steps, so its edge never crawls.
@@ -462,7 +480,8 @@ export class RideScene {
     this.air += ((l.air ? 1 : 0) - this.air) * (1 - Math.exp(-9 * dt));
     // The wings open as it springs, beat down once hard, and shut again as it lands.
     const spread = l.glide !== null ? 1 : 0;
-    this.wings += Math.max(-dt * 2.2, Math.min(dt * 3.2, spread - this.wings));
+    this.spread += Math.max(-dt * 1.7, Math.min(dt * 2.8, spread - this.spread));
+    this.wings = ease(this.spread);
     if (events.some((e) => e.type === 'wings')) this.beat = 0;
     this.beat += dt;
     const slow = Math.abs(l.speed) < 5 && !l.air;
@@ -536,7 +555,9 @@ export class RideScene {
   /** Its head turns to what it will spit at, and kicks up as it does. */
   private aimFire(dt: number) {
     const r = this.ride;
-    const c = this.pad.fire && r.riding ? r.crabs.find((x) => x.id === r.target) : undefined;
+    const spits = r.lizard.asked || this.spat < 0.5;
+    const c =
+      (this.pad.fire || spits) && r.riding ? r.crabs.find((x) => x.id === r.target) : undefined;
     let [yaw, down] = [0, 0];
     if (c) {
       const [x, y, z] = mouthOf(r);
@@ -610,9 +631,17 @@ export class RideScene {
     const r = this.ride;
     this.sinceShot += dt;
     if (events.some((e) => e.type === 'shot')) this.sinceShot = 0;
-    const up = this.pad.fire || r.target !== null || this.sinceShot < 1;
+    const saber = r.gun === 'saber';
+    // A gun is up while there is something to shoot, the blade while it cuts.
+    const up = saber ? r.cut !== null : this.pad.fire || r.target !== null || this.sinceShot < 1;
     this.aimUp += ((up ? 1 : 0) - this.aimUp) * Math.min(1, dt * 12);
-    const kick = kickOf(r.gun, this.sinceShot);
+    const kick = r.gun === 'saber' ? 0 : kickOf(r.gun, this.sinceShot);
+    const you = youAt(r);
+    const low = Math.max(0.1, Math.min(r.riding || r.on !== null ? 0.8 : 0.3, r.aim.tilt));
+    const cut = saber ? saberAim(r.cut, this.aimUp, r.aim.yaw, low, you.yaw) : null;
+    const arm = cut
+      ? { yaw: cut.yaw, tilt: cut.tilt, up: 1 }
+      : { yaw: r.aim.yaw, tilt: r.aim.tilt, up: this.aimUp };
     const g = this.you.group;
     if (r.riding) {
       g.rotation.set(0, 0, 0);
@@ -623,9 +652,8 @@ export class RideScene {
       g.position.y = 0.17 - HIPS + 0.05 * pace * (1 + beat) + this.air * 0.12;
       this.you.ride({
         grip: this.lizard.grip.clone().sub(g.position),
-        yaw: r.aim.yaw,
-        tilt: r.aim.tilt - this.lizardPitch(),
-        up: this.aimUp,
+        ...arm,
+        tilt: arm.tilt - this.lizardPitch(),
         kick,
         // Forward up a climb, back on the way down.
         lean: 0.08 + 0.24 * pace + 0.03 * beat * pace - 0.45 * this.lizardPitch(),
@@ -642,9 +670,7 @@ export class RideScene {
       g.position.set(0, 0.17 - HIPS, 0);
       this.you.ride({
         grip: v.grip.clone().sub(g.position),
-        yaw: r.aim.yaw,
-        tilt: r.aim.tilt,
-        up: this.aimUp,
+        ...arm,
         kick,
         lean: 0.06 + 0.3 * pace * snail.tuck,
         bank: -snail.turn * 0.2 * pace,
@@ -652,9 +678,9 @@ export class RideScene {
     } else {
       const { pos, y, yaw, speed } = r.you;
       g.position.set(pos[0], y, pos[1]);
-      g.rotation.set(0, yaw + r.aim.yaw * this.aimUp, 0);
+      g.rotation.set(0, yaw + (cut ? cut.yaw * this.aimUp : r.aim.yaw * this.aimUp), 0);
       this.you.update(this.t, r.jump ? 1 : Math.min(1, Math.abs(speed) / WALK));
-      this.you.aim(this.aimUp, r.aim.tilt, kick);
+      this.you.aim(this.aimUp, arm.tilt, kick);
       if (r.jump) {
         // One somersault about your hips on the way across.
         const u = ease(r.jump.t) * Math.PI * 2;
@@ -663,6 +689,12 @@ export class RideScene {
         g.position.sub(hips).y += HIPS;
       } else g.rotation.order = 'XYZ';
     }
+    if (cut) this.saber.point(cut.way);
+    this.saber.update(dt, saber, r.cut, {
+      at: g.getWorldPosition(new THREE.Vector3()),
+      yaw: you.yaw,
+      saddle: r.riding || r.on !== null,
+    });
     this.spin += dt * (this.sinceShot < 0.25 ? 26 : 1.5);
     for (const id of GUN_IDS) {
       this.guns[id].group.visible = id === r.gun;
@@ -715,6 +747,22 @@ export class RideScene {
     }
   }
 
+  /** What your blade went through: sparks, and halves of what it cut down. */
+  private cutDown(events: RideEvent[]) {
+    for (const e of events) {
+      if (e.type !== 'cut') continue;
+      const at = new THREE.Vector3(...e.pos);
+      const { pos } = youAt(this.ride);
+      const yaw = Math.atan2(at.x - pos[0], at.z - pos[1]);
+      const floor = this.world.land.floor(at.x, at.z);
+      this.saber.hit(at, floor, e.side, yaw, this.phone ? 14 : 30);
+      this.shake = Math.max(this.shake, e.down ? 0.25 : 0.15);
+      const v = this.crabs.get(e.id);
+      if (!e.down || !v || v.kind === 'nest') continue;
+      this.saber.slice(v.group, at, floor, e.side, yaw);
+    }
+  }
+
   private drawCrabs(dt: number) {
     const { crabs } = this.ride;
     for (const [id, v] of this.crabs) {
@@ -734,7 +782,9 @@ export class RideScene {
 
   private drawEvents(dt: number, events: RideEvent[]) {
     this.scene.updateMatrixWorld(true);
-    const tip = this.guns[this.ride.gun].tip.getWorldPosition(new THREE.Vector3());
+    const { gun } = this.ride;
+    const held = gun === 'saber' ? this.saber.hilt : this.guns[gun].tip;
+    const tip = held.getWorldPosition(new THREE.Vector3());
     this.fx.pin(tip);
     for (const e of events) {
       if (e.type === 'touch') {
@@ -761,6 +811,9 @@ export class RideScene {
         e.type !== 'wings' &&
         e.type !== 'jump' &&
         e.type !== 'wild' &&
+        e.type !== 'draw' &&
+        e.type !== 'slash' &&
+        e.type !== 'cut' &&
         e.type !== 'caught' &&
         e.type !== 'snail' &&
         e.type !== 'over'
@@ -865,6 +918,7 @@ export class RideScene {
       snail: r.on !== null,
       action: actionOf(r),
       gun: r.gun,
+      fire: r.lizard.spit === 0,
       life: r.life,
       wave: r.wave,
       beaten: r.popped,
@@ -893,6 +947,7 @@ export class RideScene {
     for (const v of [...this.snails.values(), ...this.slime.values()]) v.dispose();
     this.fx.dispose();
     this.fire.dispose();
+    this.saber.dispose();
     this.tracks.dispose();
     this.world.ground.dispose();
     this.scene.traverse((o) => {
