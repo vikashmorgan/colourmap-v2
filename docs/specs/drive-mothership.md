@@ -50,9 +50,12 @@ each door.
    the ceiling. Commander Warden (the Garage robot) stands here and briefs you.
 4. **Sacred room** (round, 22 m): dark, columns, neon-rimmed windows, and a great **seal** in the
    floor with the Rebel emblem. **Open the seal**: it slides apart and stairs of light lead down,
-   their edges lighting one by one.
+   their edges lighting one by one, between two walls. The camera stays above the steps all the way
+   down, and the stair comes out through an opening in the temple's wall.
 5. **The temple** (20 m below): arches filled with an orange glow round a pedestal with a golden
    figure under a shaft of holy light. **Kneel before the figure** and the light pours down.
+   In the arch to the right of the figure hangs **Dalí's golden door**: step through and you are in his
+   throne room; the ship stands still until you come back (`drive-dali.md`).
 
 ### The pirate mothership: the ball room
 

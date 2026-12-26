@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   ALIGN,
   act,
+  archAt,
   beltAt,
   COMMAND,
   DAIS_STEPS,
+  DALI_ARCH,
   groundAt,
   HANGAR,
   IDLE,
@@ -21,6 +23,7 @@ import {
   roomOf,
   type Ship,
   STAIR,
+  stairAt,
   stepShip,
   TEMPLE,
   TUBE,
@@ -109,6 +112,30 @@ describe('the Rebel mothership', () => {
     expect(s.holy).toBe(1);
     walk(s, 1, IDLE);
     expect(s.stairs).toBeGreaterThan(0);
+  });
+
+  it("lets you through Dalí's golden door in the temple, and only there", () => {
+    const s = rebelShip();
+    const { pos } = archAt(DALI_ARCH);
+    // You can stand in front of it, and it hangs clear of the stair and the figure.
+    const front = archAt(DALI_ARCH, 6).pos;
+    s.sealOpen = true;
+    expect(groundAt(s, front, TEMPLE.y)?.room).toBe('temple');
+    expect(Math.hypot(pos[0], pos[1] - STAIR.z1)).toBeGreaterThan(20);
+    s.you.pos = front;
+    expect(nearThing(s)).toBeNull();
+    s.you.y = TEMPLE.y;
+    s.you.speed = 5;
+    expect(nearThing(s)?.id).toBe('door');
+    expect(act(s)).toBe(true);
+    expect(s.events).toContainEqual({ type: 'door' });
+    expect(s.you.speed).toBe(0);
+  });
+
+  it('knows how high the stair is, level before its top and past its foot', () => {
+    expect(stairAt(STAIR.z0 + 10)).toBeCloseTo(0);
+    expect(stairAt((STAIR.z0 + STAIR.z1) / 2)).toBeCloseTo(TEMPLE.y / 2);
+    expect(stairAt(STAIR.z1 - 10)).toBe(TEMPLE.y);
   });
 
   it('boards your ship from the pod and launches it out through the triangle gate', () => {
