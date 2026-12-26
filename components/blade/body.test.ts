@@ -4,29 +4,37 @@ import { type Fighter, newDuel, press, REST, stepDuel } from '@/lib/art/blade-du
 import {
   BACKWARD,
   EASY,
+  FLIPS,
   guardPose,
   LAND,
   LAUNCH,
   MOVES,
   type MoveId,
   OPEN,
+  POWER,
   RISE,
   RUN,
   SPREAD,
-  TUCKED,
 } from '@/lib/art/blade-moves';
-import { bend, DuelBody, movement, SIZE } from './body';
+import { DuelBody, movement, SIZE } from './body';
 
 const DT = 1 / 60;
 const pad = { ...REST, view: Math.PI };
 
 describe('the fighters’ bodies', () => {
-  it('bends a limb so it reaches, both halves keeping their length', () => {
-    const a = new THREE.Vector3(0, 1, 0);
-    const c = new THREE.Vector3(0.3, 0.4, 0.2);
-    const out = bend(a, c, 0.45, 0.45, new THREE.Vector3(0, 0, 1));
-    const mid = out instanceof THREE.Vector3 ? out : (out as { mid: THREE.Vector3 }).mid;
-    expect(mid.distanceTo(a)).toBeCloseTo(0.45, 2);
+  it('puts Lantern in the suit he wears everywhere, and nobody else', () => {
+    const parts = (b: DuelBody) => {
+      const found: string[] = [];
+      b.group.traverse((o) => {
+        if (o.userData.part) found.push(o.userData.part);
+      });
+      return found;
+    };
+    const lantern = parts(new DuelBody('you'));
+    for (const part of ['greave', 'gauntlet'])
+      expect(lantern.filter((p) => p === part)).toHaveLength(2);
+    for (const other of [new DuelBody('you', null, 'shades'), new DuelBody('guard')])
+      expect(parts(other)).not.toContain('greave');
   });
 
   it('is in the movement each act asks for', () => {
@@ -39,6 +47,10 @@ describe('the fighters’ bodies', () => {
       ahead: 0,
       knee: false,
       running: false,
+      power: null,
+      next: 0,
+      idle: 0,
+      done: false,
     };
     const now = (o: Partial<Fighter>, near = true, m = still) =>
       movement({ ...you, ...o }, near, m);
@@ -54,7 +66,10 @@ describe('the fighters’ bodies', () => {
     expect(pose({ act: 'open' })).toBe(OPEN);
     expect(pose({ act: 'air', t: 0.05 })).toBe(LAUNCH);
     expect(pose({ act: 'air', t: 0.3 })).toBe(RISE);
-    expect(pose({ act: 'air', turns: 1, spinTo: 6 })).toBe(TUCKED);
+    // One flip, two, three: each its own way.
+    for (const turns of [1, 2, 3])
+      expect(pose({ act: 'air', turns, spinTo: 6 * turns })).toBe(FLIPS[turns - 1]);
+    expect(new Set(FLIPS).size).toBe(3);
     expect(pose({ act: 'air', turns: 1, spinTo: -6 })).toBe(BACKWARD);
     // It opens out before the turn is quite over, and may come down on one knee.
     expect(pose({ act: 'air', turns: 1, spin: 5.8, spinTo: 6 })).toBe(SPREAD);
@@ -64,6 +79,40 @@ describe('the fighters’ bodies', () => {
     expect(pose({ act: 'lock', press: 0.8 }).lean).toBeGreaterThan(
       pose({ act: 'lock', press: -0.8 }).lean,
     );
+  });
+
+  it('takes up one held pose after another while there is room, and none close to a foe', () => {
+    for (const [skin, kind] of [
+      ['you', 'you'],
+      ['rival', 'rival'],
+    ] as const) {
+      const b = new DuelBody(skin);
+      const f = { ...newDuel().you, kind };
+      const seen = new Set<string>();
+      const m = (b as unknown as { middle: Parameters<typeof movement>[2] }).middle;
+      for (let i = 0; i < 60 * 24; i++) {
+        f.t += DT;
+        b.update(f, DT, 6);
+        if (m.power) seen.add(movement(f, true, m)[0]);
+      }
+      expect(seen.size).toBe(POWER[kind].length);
+      b.update(f, DT, 2.5);
+      expect(m.power).toBeNull();
+      b.dispose();
+    }
+  });
+
+  it('bends back when blades meet in the air, folds going over, and lands low', () => {
+    const { you } = newDuel();
+    const at = (o: Partial<Fighter>) =>
+      movement({ ...you, act: 'blown', hold: 1, spin1: -6.28, ...o }, true, {
+        tail: null,
+      } as never)[1](0);
+    expect(at({ t: -0.05 }).lean).toBeGreaterThan(0.2);
+    expect(at({ t: 0.1 }).lean).toBeLessThan(-0.5);
+    expect(at({ t: 0.5 }).tuck).toBeGreaterThan(0.8);
+    expect(at({ t: 0.5, spin1: 0 }).tuck).toBeLessThan(0.5);
+    expect(at({ act: 'free', skid: 0.4 }).drop).toBeGreaterThan(0.5);
   });
 
   it.each(['you', 'guard', 'rival'] as const)('keeps both fists of %s on the hilt', (skin) => {

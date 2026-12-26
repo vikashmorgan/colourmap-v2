@@ -8,7 +8,15 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { type Boarding, newBoarding, onHull, stepBoarding } from '@/lib/art/boarders';
-import { DIVE_SWAP, DIVE_TIME, fallAt } from '@/lib/art/deep-dive';
+import { DIVE_SWAP, DIVE_TIME, driftAt, fallAt } from '@/lib/art/deep-dive';
+import {
+  DEPART_TIME,
+  departAt,
+  EXIT_AT,
+  EXIT_FLY,
+  EXIT_GATE,
+  EXIT_SHELL,
+} from '@/lib/art/departure';
 import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
@@ -34,6 +42,7 @@ import {
   holdOff,
   IDLE_PAD,
   inWave,
+  launchPoint,
   MARS_GROUND,
   MINE_SENSE,
   type ModId,
@@ -62,6 +71,7 @@ import {
   type Vec3,
   type WeaponId,
   WORLD,
+  wingSlot,
 } from '@/lib/art/space';
 import { SHIELD_MAX, WAVE_KILLS } from '@/lib/art/space-arms';
 import {
@@ -134,6 +144,7 @@ import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighte
 import { Glow } from './glow';
 import { GroundLight } from './ground-light';
 import type { JungleView } from './jungle';
+import { type GateView, launchGate } from './launch-gate';
 import { AIR } from './mars-air';
 import { marsArchGate } from './mars-gates';
 import {
@@ -225,6 +236,8 @@ export interface SpaceStatus {
   race: RallyStatus | null;
   /** Whether you are falling down the shaft behind a gate. */
   falling: boolean;
+  /** Whether you are on your way out of your mothership. */
+  leaving: boolean;
 }
 
 /** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
@@ -302,6 +315,9 @@ const SCREEN_RIGHT = new THREE.Vector3().crossVectors(JUPITER_DIR, UP).normalize
 const TURN = new THREE.Quaternion();
 const BACK_YAW = Math.atan2(JUPITER_DIR.x, JUPITER_DIR.z) + 0.45;
 
+/** How far you lean as you slide clear of the gate, and how wide your squadron flies until then. */
+const LEAVE_LEAN = 0.4;
+const LEAVE_APART = 3;
 /** The camera behind and over your ship (metres), and how wide it sees in portrait or landscape. */
 export const CHASE = { back: 11, up: 3.6, ahead: 40 };
 /** The old, farther chase camera (the Far view), and where the cockpit eye sits on your ship. */
@@ -348,6 +364,15 @@ const ARRIVALS: Record<Place, string> = {
 };
 const DOOR_SHUT = 'The door will not open without a signal. Try it again in a moment.';
 export const RALLY_REST = 8;
+
+/** Turns the world a ship mirrors, for a camera that is turned against it. */
+function turnMirror(ship: THREE.Object3D, by: THREE.Quaternion) {
+  ship.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of [o.material].flat())
+      if (m instanceof THREE.MeshStandardMaterial) m.envMapRotation.setFromQuaternion(by);
+  });
+}
 
 export class SpaceScene {
   battle!: Battle;
@@ -423,11 +448,25 @@ export class SpaceScene {
   rally: Rally | null = null;
   private rallyNext = false;
   private rallyRest = 0;
+  /** Leaving your mothership: seconds since the launch tunnel showed (-1 when not), pictures still to
+   * draw before it starts, who waits for that, and the gate on your carrier's prow. */
+  leavingAt = -1;
+  private settle = 0;
+  private onOut: (() => void) | null = null;
+  private exit: GateView = launchGate(EXIT_GATE, { shell: EXIT_SHELL });
   private spaceOnly: THREE.Object3D[] = [];
   /** The deep dive behind every gate: seconds into the ride (-1 when not riding), where it leads, the
    * metres fallen while the far side's code was on its way, and frames the world must still be drawn. */
   private dive!: DiveView;
   tunnelAt = -1;
+  /** The view as you went in, held on to until the shaft has closed round you: where the camera was,
+   * how it looked, and your ship's place before it. */
+  private entry = {
+    at: new THREE.Vector3(),
+    turn: new THREE.Quaternion(),
+    ship: new THREE.Vector3(),
+    lean: new THREE.Quaternion(),
+  };
   private fallen = 0;
   private wake = 0;
   /** The aliens that land on your ship, and their picture. */
@@ -589,6 +628,8 @@ export class SpaceScene {
     this.scene.add(this.repairGlow);
 
     this.dive = deepDive(this.phone);
+    this.scene.add(this.exit.group);
+    this.placeExit();
     this.scene.add(this.swarmPic.group, this.outposts.group, this.meteors.group);
     this.buildFighters();
     this.snapCamera();
@@ -858,8 +899,79 @@ export class SpaceScene {
     return this.sideLoading;
   }
 
+  /** Out of your mothership: down the last of the launch tunnel and through the triangle gate, to where
+   * the fight begins. It waits until the first pictures are drawn, then calls `out`. */
+  depart(out?: () => void) {
+    if (this.place !== 'space' || this.rally) return out?.();
+    this.leavingAt = 0;
+    this.settle = out ? 4 : 1;
+    this.onOut = out ?? null;
+    this.leave(0);
+    this.snapCamera();
+    this.sendStatus(true);
+  }
+
+  /** One step out of the mothership: you, and your squadron closing in round you. */
+  private leave(dt: number) {
+    if (this.settle > 0) {
+      this.settle--;
+      if (this.settle === 0) {
+        this.onOut?.();
+        this.onOut = null;
+      }
+    } else this.leavingAt += dt;
+    const b = this.battle;
+    const you = playerOf(b);
+    const start = launchPoint(b.motherships[0], 0);
+    const on = departAt(this.leavingAt);
+    const f = forwardOf(you.yaw, 0);
+    const [gate] = this.exitLine();
+    // From the gate's own line to your place beside it.
+    you.pos = start.map((v, i) => v + (gate[i] - v) * on.line - f[i] * on.left) as Vec3;
+    you.speed = on.speed;
+    you.roll = -LEAVE_LEAN * on.lean;
+    for (const c of b.crafts) {
+      if (c.wing < 0) continue;
+      // Beside the tunnel until you are out, never ahead in its opening.
+      const slot = wingSlot(b, c.wing);
+      const wide = 1 + LEAVE_APART * on.apart;
+      const ahead = f[0] * (slot[0] - you.pos[0]) + f[2] * (slot[2] - you.pos[2]);
+      c.pos = slot.map((v, i) => {
+        const on0 = you.pos[i] + f[i] * ahead;
+        return on0 + (v - on0) * wide;
+      }) as Vec3;
+    }
+    if (this.leavingAt < DEPART_TIME) return;
+    this.leavingAt = -1;
+    you.pos = start;
+    you.speed = CRUISE;
+    you.roll = 0;
+    this.sendStatus(true);
+  }
+
+  /** The line you leave by, at the height you fly: where it passes your starting point, and its way. */
+  private exitLine(): [Vec3, number] {
+    const m = this.battle.motherships[0];
+    const [x, y, z] = launchPoint(m, 0);
+    const [fx, , fz] = forwardOf(m.yaw, 0);
+    const along = (x - m.pos[0]) * fx + (z - m.pos[2]) * fz;
+    return [[m.pos[0] + fx * along, y, m.pos[2] + fz * along], m.yaw];
+  }
+
+  /** Stands the gate on the carrier's prow, its tunnel running back into the hull. */
+  private placeExit() {
+    const [[x, y, z], yaw] = this.exitLine();
+    const back = EXIT_AT + EXIT_GATE.long;
+    const g = this.exit.group;
+    g.position.set(x - Math.sin(yaw) * back, y - EXIT_FLY, z - Math.cos(yaw) * back);
+    g.rotation.y = yaw;
+  }
+
   /** Down the shaft to a place (null: out of a portal's other end), through the ground of both sides. */
   private rideTo(to: Place | null) {
+    this.entry.at.copy(this.camera.position);
+    this.entry.turn.copy(this.camera.quaternion);
+    this.seeShip();
     const ground = (p: Place) => (p === 'jungle' ? 'jungle' : 'earth');
     const out = to ?? this.place;
     this.dive.begin(ground(this.place), ground(out), out);
@@ -1091,6 +1203,9 @@ export class SpaceScene {
 
   /** A fresh battle in a place, with its mission, supernova, swarm, voices and war. */
   private newRound(place: Place, seed?: number) {
+    this.leavingAt = -1;
+    this.onOut?.();
+    this.onOut = null;
     this.rally = null;
     this.rallyRest = 0;
     this.battle = newBattle(seed, {
@@ -1243,7 +1358,8 @@ export class SpaceScene {
     }
     this.rallyRest = Math.max(0, this.rallyRest - dt);
     const riding = this.tunnelAt >= 0;
-    if (riding || this.showing) this.battle.events = [];
+    if (this.leavingAt >= 0 && !this.showing) this.leave(dt);
+    if (riding || this.showing || this.leavingAt >= 0) this.battle.events = [];
     else if (this.rally) this.race(this.rally, dt);
     else {
       const before = playerOf(this.battle).pos;
@@ -1332,12 +1448,10 @@ export class SpaceScene {
       if (e.type === 'bump' && !this.rally) this.boom(e.pos, 8, 0.4);
       if (e.type === 'mine') this.boom(e.pos, 20, 0.9);
       if (e.type === 'warp') {
-        this.boom(e.from, 40, 0.6);
-        this.boom(e.to, 50, 0.8);
-        this.warpKick = 1;
-        this.snapCamera();
-        // Every portal takes the deep dive, not only the gate to Mars (asked 2026-12-21).
+        // Every portal takes the deep dive, not only the gate to Mars (asked 2026-12-21). It opens in
+        // the view you had; the camera waits at the other end.
         this.rideTo(null);
+        this.snapCamera();
       }
       if (
         e.type === 'warp' ||
@@ -1361,6 +1475,7 @@ export class SpaceScene {
         this.onEvent(e);
     }
     this.draw(dt);
+    this.driftWorld();
     for (const { o, at } of this.sky) o.position.copy(at).add(this.camera.position);
     this.planet.position
       .copy(JUPITER_DIR)
@@ -1394,11 +1509,39 @@ export class SpaceScene {
     this.tunnelAt = at;
   }
 
+  /** Keeps your ship's place before the camera, and how it is turned there. */
+  private seeShip() {
+    const ship = this.views.get(playerOf(this.battle).id)?.group;
+    if (!ship) return;
+    this.camera.updateMatrixWorld();
+    this.camera.worldToLocal(this.entry.ship.copy(ship.position));
+    this.entry.lean.copy(this.camera.quaternion).invert().multiply(ship.quaternion);
+  }
+
+  /** While the world still shows round the shaft it goes on moving: toward the opening in the view you
+   * went in with, and at the end up to where you come out. */
+  private driftWorld() {
+    if (this.tunnelAt < 0) return;
+    if (this.tunnelAt < DIVE_SWAP) {
+      this.camera.position.copy(this.entry.at);
+      this.camera.quaternion.copy(this.entry.turn);
+    } else this.seeShip();
+    const drift = driftAt(this.tunnelAt);
+    this.camera.translateZ(-drift);
+    // Your squadron flies on with you.
+    const on = this.camera.getWorldDirection(this.way).multiplyScalar(drift);
+    for (const c of this.battle.crafts)
+      if (c.wing >= 0) this.views.get(c.id)?.group.position.add(on);
+  }
+
   /** The picture: the world, and over it the shaft you fall down, your ship always before you in it. */
   private drawDive() {
     const ship = this.views.get(playerOf(this.battle).id)?.group;
     if (this.tunnelAt < 0) {
-      if (ship && ship.parent !== this.scene) this.scene.add(ship);
+      if (ship && ship.parent !== this.scene) {
+        this.scene.add(ship);
+        turnMirror(ship, new THREE.Quaternion());
+      }
       this.renderer.render(this.scene, this.camera);
       return;
     }
@@ -1406,17 +1549,18 @@ export class SpaceScene {
     dive.update(this.t, this.tunnelAt, this.fallen, this.camera);
     if (ship) {
       // From where the chase camera holds it to its place in the shaft, and back at the end.
-      this.camera.updateMatrixWorld();
-      const turn = this.camera.quaternion.clone().invert();
-      const pos = this.camera.worldToLocal(ship.position.clone());
-      turn.multiply(ship.quaternion);
       ship.position
-        .copy(pos.lerp(dive.ship.pos, dive.ship.share))
+        .copy(this.entry.ship)
+        .lerp(dive.ship.pos, dive.ship.share)
         .applyMatrix4(dive.camera.matrixWorld);
       ship.quaternion
         .copy(dive.camera.quaternion)
-        .multiply(turn.slerp(dive.ship.turn, dive.ship.share));
+        .multiply(this.entry.lean.clone().slerp(dive.ship.turn, dive.ship.share));
       dive.scene.add(ship);
+      // Its chrome goes on mirroring what lies round you in the world: the shaft's camera looks
+      // straight down, and a mirror turned with it would go black in one frame.
+      const out = this.tunnelAt < DIVE_SWAP ? this.entry.turn : this.camera.quaternion;
+      turnMirror(ship, dive.camera.quaternion.clone().multiply(out.clone().invert()));
     }
     const world = dive.worldShows || this.wake > 0;
     this.wake = Math.max(0, this.wake - 1);
@@ -1505,6 +1649,13 @@ export class SpaceScene {
       this.hurt[i](Math.max(1 - m.hp / m.maxHp, lost * 0.7));
     });
     for (const c of this.capitals) c.update(this.t);
+    // The gate is lit while your carrier stands. From inside its tunnel you see no hull before you.
+    const leaving = this.leavingAt >= 0;
+    const inside = leaving && departAt(this.leavingAt).inside;
+    this.exit.group.visible = this.place === 'space' && !this.rally && b.motherships[0].hp > 0;
+    this.exit.update(this.t, leaving ? 1 : 0);
+    this.exit.open(leaving);
+    if (inside) this.motherships[0].visible = false;
     const mission = this.mission;
     mission.cruisers.forEach((c, i) => {
       const v = this.cruisers[i];
@@ -1874,6 +2025,7 @@ export class SpaceScene {
       speed: Math.max(0, Math.min(1, (playerOf(b).speed - CRUISE * 0.5) / (BOOST - CRUISE * 0.5))),
       race: this.rally && rallyStatus(this.rally),
       falling: this.tunnelAt >= 0,
+      leaving: this.leavingAt >= 0,
     };
   }
 
@@ -1894,7 +2046,7 @@ export class SpaceScene {
       const cue = cueFor(e, ear);
       if (cue) this.sound.play(cue);
     }
-    const falling = this.tunnelAt >= 0;
+    const falling = this.tunnelAt >= 0 || this.leavingAt >= 0;
     this.sound.engine(
       engineTone(
         falling ? BOOST : this.showing ? 0 : you.speed,

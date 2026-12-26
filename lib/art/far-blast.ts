@@ -64,13 +64,17 @@ export interface BlastSpot {
   air?: number;
 }
 
-/** Where it stands from each arena. The dome floats in space: there it hangs beside the planet. */
-export const ARENA_BLASTS: Record<ArenaId, BlastSpot> = {
+/** Where it stands from each arena, or null where walls close the sky off. The dome floats in space:
+ * there it hangs beside the planet. */
+export const ARENA_BLASTS: Record<ArenaId, BlastSpot | null> = {
   temple: { aside: 0.3, far: 3600, tall: 1500, lift: 0, mist: 0.6 },
   mesa: { aside: 0.3, far: 3600, tall: 1500, lift: 0 },
   dome: { aside: 0.42, far: 3600, tall: 1500, lift: -200 },
   // Down in the pit you see no horizon: it rises out of the lake, between its two best views.
   mine: { aside: 0.88, far: 330, tall: 190, lift: POOL.y, air: 0.1 },
+  // Beside the fallen ring, never over the moon in it.
+  ring: { aside: 0.45, far: 3600, tall: 1500, lift: 0 },
+  throne: null,
 };
 
 /** The first one as soon as you look its way, or by `most`; the next once the sky has cleared (s). */

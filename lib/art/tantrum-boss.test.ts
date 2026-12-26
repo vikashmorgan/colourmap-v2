@@ -18,6 +18,7 @@ import {
   takeEvents,
   youAt,
 } from './lizard-ride';
+import { SABER } from './ride-saber';
 import {
   type Boss,
   type BossAct,
@@ -284,6 +285,38 @@ describe('lizard against lobster', () => {
     act(b, 'spent');
     run(r, 1, { fire: true });
     expect(b.lobster.hp).toBeLessThan(hp);
+  });
+
+  it('stops your lightsaber too, but not from behind, out of a leap, or when it is spent', () => {
+    const swing = (o: { yaw?: number; y?: number; spent?: boolean }) => {
+      const [r, b] = fight(6);
+      r.gun = 'saber';
+      if (o.spent) act(b, 'spent');
+      b.lobster.yaw = o.yaw ?? Math.PI;
+      Object.assign(r.lizard, { y: o.y ?? 0, air: !!o.y });
+      const { hp } = b.lobster;
+      const e = run(r, SABER.time, { fire: true });
+      return { e, lost: hp - b.lobster.hp };
+    };
+    const front = swing({});
+    expect(front.lost).toBe(0);
+    expect(told(front.e)).toContain('block');
+    expect(front.e.some((x) => x.type === 'cut')).toBe(false);
+    for (const o of [{ yaw: 0 }, { y: 5 }, { spent: true }]) {
+      const { e, lost } = swing(o);
+      expect(lost).toBe(SABER.damage);
+      expect(e.some((x) => x.type === 'cut' && !x.down)).toBe(true);
+    }
+  });
+
+  it('is thrown off by the last cut, and does not fall in two', () => {
+    const [r, b] = fight(6);
+    r.gun = 'saber';
+    b.lobster.hp = 1;
+    act(b, 'spent');
+    expect(told(run(r, 1, { fire: true }))).toContain('thrown');
+    expect(b.lobster).toMatchObject({ state: 'run' });
+    expect(b.lobster.cut).toBeFalsy();
   });
 
   it('charges the way it looked, bites once, and is out of breath after it', () => {

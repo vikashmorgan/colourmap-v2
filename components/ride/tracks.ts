@@ -45,16 +45,16 @@ const FRAGMENT = `
   float toe(vec2 p, float a, float l) {
     vec2 d = vec2(sin(a), cos(a));
     float k = clamp(dot(p, d), 0.0, l);
-    return 1.0 - smoothstep(0.05, 0.17, length(p - d * k) + 0.05 * k);
+    return 1.0 - smoothstep(0.08, 0.21, length(p - d * k) + 0.04 * k);
   }
   // How deep the sand is pressed, 0 to 1. x to the right, y ahead.
   float deep(vec2 p) {
     if (vKind < 0.5) {
       vec2 q = p - vec2(0.0, -0.25);
       float d = pad(q, vec2(0.0), vec2(0.34, 0.36));
-      d = max(d, toe(q, -0.95, 0.68)); d = max(d, toe(q, -0.45, 0.88));
-      d = max(d, toe(q, 0.0, 1.0)); d = max(d, toe(q, 0.45, 0.95));
-      return max(d, toe(q, 1.05, 0.72));
+      d = max(d, toe(q, -0.9, 0.58)); d = max(d, toe(q, -0.44, 0.73));
+      d = max(d, toe(q, 0.0, 0.82)); d = max(d, toe(q, 0.44, 0.84));
+      return max(d, toe(q, 1.0, 0.6));
     }
     if (vKind < 1.5) {
       float d = max(pad(p, vec2(0.0, 0.3), vec2(0.66, 0.6)), pad(p, vec2(0.0, -0.6), vec2(0.54, 0.34)));

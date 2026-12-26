@@ -24,12 +24,13 @@ import { ARENA_BLASTS } from '@/lib/art/far-blast';
 import { arenaPlace, arenaPower } from './arena-place';
 
 describe('an arena as a place to fight', () => {
-  it.each(ARENA_IDS)('has the far explosion go off when the %s camera looks its way', (id) => {
+  const open = ARENA_IDS.filter((id) => ARENA_BLASTS[id]);
+  it.each(open)('has the far explosion go off when the %s camera looks its way', (id) => {
     const p = arenaPlace(id, {} as THREE.WebGLRenderer, true);
     const camera = new THREE.PerspectiveCamera();
     p.stage?.add(camera);
     const cloud = p.group.getObjectByName('glow')?.parent as THREE.Object3D;
-    const best = VISTAS[id][0] + ARENA_BLASTS[id].aside;
+    const best = VISTAS[id][0] + (ARENA_BLASTS[id]?.aside ?? 0);
     const look = (way: number, secs: number) => {
       camera.position.set(0, 3, 0);
       camera.rotation.set(0, way + Math.PI, 0);
@@ -43,6 +44,14 @@ describe('an arena as a place to fight', () => {
     expect(cloud.visible).toBe(false);
     look(best, 0.3);
     expect(cloud.visible).toBe(true);
+    p.dispose?.();
+  });
+
+  it('has none in the throne room, which has no sky', () => {
+    const p = arenaPlace('throne', {} as THREE.WebGLRenderer, true);
+    p.step(1, 0.1, [], new THREE.PerspectiveCamera());
+    p.follow?.({ lock: null } as Duel, 99);
+    expect(p.group.getObjectByName('glow')).toBeUndefined();
     p.dispose?.();
   });
 
@@ -67,6 +76,8 @@ describe('an arena as a place to fight', () => {
       'wall',
       'strike',
       'strike',
+      'strike',
+      'hold',
     ]);
     expect(ARENA_IDS.filter((id) => arenaPower(id).fromCaller)).toEqual(['dome']);
     const jet = arenaPower('mine');

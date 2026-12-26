@@ -16,6 +16,7 @@ import { buildRebel, type RebelKind, type RebelView, YOU } from '@/components/mo
 import {
   ballroom,
   commandRoom,
+  type HangarView,
   hangar,
   kit,
   liftPad,
@@ -31,11 +32,15 @@ import { spaceEnv } from '@/components/space/props';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
   act,
+  FLY_AT,
   IDLE,
+  LAUNCH_TUNNEL,
   launchPose,
   nearThing,
   PARKED,
+  PARKED_PAD,
   type Pad,
+  padAt,
   pirateShip,
   type RoomId,
   rebelShip,
@@ -45,6 +50,7 @@ import {
   type Side,
   stepShip,
   TRIANGLE_GATE,
+  YOUR_PAD,
   YOUR_SHIP,
 } from '@/lib/art/mothership';
 import { robotById } from '@/lib/art/robots';
@@ -82,9 +88,9 @@ export interface MothershipStatus {
 
 /** Where the walkers pace up and down the hangar (x, z from, z to). */
 const PACES: [RebelKind, number, number, number][] = [
-  ['hunter', -12, 20, 150],
-  ['lanternVisor', 12, 140, 30],
-  ['lanternRim', -14, 110, 40],
+  ['hunter', -4, 20, 150],
+  ['lanternVisor', 9.4, 140, 30],
+  ['lanternRim', 4, 110, 40],
 ];
 
 /** Robots at work round your ship on the pod. */
@@ -95,8 +101,12 @@ const BG = '#0b0907';
 /** Ships are big next to a walker: parked ones and yours on the pod. */
 const PARKED_SCALE = 2.1;
 const POD_SCALE = 2.4;
-const POD_R = 13;
 const POD_Y = 5;
+/** Where the crew works round your ship, on the pad with it. */
+const CREW_R = 9.6;
+/** The launch camera: how far behind and above your ship it flies, and how wide it opens at full
+ * boost. */
+const LAUNCH_CAM = { back: 25, up: 4.4, close: 19, wide: 22 };
 
 export class MothershipScene {
   readonly renderer: THREE.WebGLRenderer;
@@ -129,6 +139,7 @@ export class MothershipScene {
   private env: THREE.Texture | null;
   private you: RebelView;
   private rooms: RoomView[] = [];
+  private hall: HangarView | null = null;
   private doors: ReturnType<typeof pillDoor>[] = [];
   private sacred: ReturnType<typeof sacredRoom> | null = null;
   private shrine: ReturnType<typeof temple> | null = null;
@@ -187,8 +198,9 @@ export class MothershipScene {
     const c = commandRoom();
     this.sacred = sacredRoom();
     this.shrine = temple();
-    this.rooms.push(h, c, this.sacred, this.shrine);
-    for (const v of this.rooms) this.scene.add(v.group);
+    this.hall = h;
+    this.rooms.push(c, this.sacred, this.shrine);
+    for (const v of [h, ...this.rooms]) this.scene.add(v.group);
     this.scene.add(corridor(8, 0, -20), corridor(7, -76, -102));
     // Doors with their lance guards, one Nomad on each side, facing down the corridor.
     const k = kit();
@@ -211,17 +223,14 @@ export class MothershipScene {
       f.group.scale.setScalar(PARKED_SCALE);
       this.scene.add(f.group);
       this.parked.push(f);
-      const stand = liftPad();
-      stand.scale.set(0.95, 1, 0.95);
+      const stand = liftPad(PARKED_PAD);
       stand.position.set(x, 0, z);
       this.scene.add(stand);
     });
     // Your pod: a bigger lit disc; the ship you pick sits on it.
-    const podBase = liftPad();
-    podBase.scale.set(POD_R / 9, 1.6, POD_R / 9);
     this.pod.position.set(YOUR_SHIP[0], 0, YOUR_SHIP[1]);
-    this.pod.add(podBase);
-    this.padGlow.position.set(0, 0.6, 0);
+    this.pod.add(liftPad(YOUR_PAD));
+    this.padGlow.position.set(0, 1.8, 0);
     this.pod.add(this.padGlow);
     this.scene.add(this.pod);
     this.setShip(this.kind);
@@ -250,6 +259,7 @@ export class MothershipScene {
     this.scene.add(this.fx.group);
     // The first wave's crabs are made now, while the hall loads.
     for (let i = 0; i < 3; i++) this.shelve(buildSpaceCrab('scuttler', this.env, i));
+    this.shelve(buildSpaceCrab('golden', this.env));
   }
 
   private buildPirates() {
@@ -333,9 +343,13 @@ export class MothershipScene {
   resize(w: number, h: number) {
     this.renderer.setSize(Math.max(1, w), Math.max(1, h), false);
     this.camera.aspect = Math.max(1, w) / Math.max(1, h);
-    // Portrait phones see more of the hall.
-    this.camera.fov = this.camera.aspect < 1 ? 74 : 62;
+    this.camera.fov = this.fov();
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Portrait phones see more of the hall. */
+  private fov() {
+    return this.camera.aspect < 1 ? 74 : 62;
   }
 
   start() {
@@ -368,6 +382,7 @@ export class MothershipScene {
     const t = this.t;
     const s = this.ship;
     for (const v of this.rooms) v.update(t);
+    this.hall?.update(t, s.launch < 0 ? 0 : launchPose(s.launch).boost);
     s.gates.forEach((g, i) => this.doors[i]?.setOpen(g.open));
     this.sacred?.setOpen(s.sealOpen ? Math.min(1, s.stairs * 2) : 0, s.stairs);
     this.shrine?.setHoly(s.holy);
@@ -386,7 +401,7 @@ export class MothershipScene {
         const u = (t * 2.2) % (len * 2);
         const fwd = u < len;
         const z = z0 + Math.sign(z1 - z0) * (fwd ? u : len * 2 - u);
-        r.v.group.position.set(x, 0, z);
+        r.v.group.position.set(x, padAt([x, z]), z);
         r.v.group.rotation.y = Math.sign(z1 - z0) > 0 === fwd ? 0 : Math.PI;
         r.v.update(t, 0.6);
       } else r.v.update(t, 0);
@@ -397,11 +412,8 @@ export class MothershipScene {
         continue;
       }
       const a = r.a + t * 0.25;
-      r.v.group.position.set(
-        YOUR_SHIP[0] + Math.sin(a) * (POD_R + 3),
-        0,
-        YOUR_SHIP[1] + Math.cos(a) * (POD_R + 3),
-      );
+      const [x, z] = [YOUR_SHIP[0] + Math.sin(a) * CREW_R, YOUR_SHIP[1] + Math.cos(a) * CREW_R];
+      r.v.group.position.set(x, padAt([x, z]), z);
       r.v.group.rotation.y = a + Math.PI / 2;
       r.v.update(t, 0.5);
     }
@@ -415,10 +427,16 @@ export class MothershipScene {
         // From the pod in the side row it slides out over the free middle as it lines up.
         g.position.set(
           (TRIANGLE_GATE[0] - YOUR_SHIP[0]) * p.align,
-          POD_Y + p.lift * 9,
-          p.boost * (TRIANGLE_GATE[1] - YOUR_SHIP[1] + 60),
+          POD_Y + p.lift * (FLY_AT - POD_Y),
+          p.boost * (TRIANGLE_GATE[1] - YOUR_SHIP[1] + LAUNCH_TUNNEL.long * 0.96),
         );
-        g.rotation.set(0, (1 - p.align) * (Math.PI / 2), 0);
+        // It leans into the slide and comes level as it lines up.
+        g.rotation.set(
+          0,
+          (1 - p.align) * (Math.PI / 2),
+          -0.32 * Math.sin(Math.PI * p.align),
+          'YXZ',
+        );
         this.yours.update(t, dt, p.boost > 0 ? 1 : 0.2);
       } else {
         g.position.set(0, POD_Y + Math.sin(t * 1.4) * 0.15, 0);
@@ -472,7 +490,7 @@ export class MothershipScene {
         v = this.takeCrab(c.kind, c.id);
         this.crabs.set(c.id, v);
       }
-      v.group.position.set(c.pos[0], c.y, c.pos[1]);
+      v.group.position.set(c.pos[0], padAt(c.pos) + c.y, c.pos[1]);
       v.group.rotation.y = c.yaw;
       v.update(this.t, c);
     }
@@ -483,10 +501,15 @@ export class MothershipScene {
   private camWant(): { at: THREE.Vector3; look: THREE.Vector3 } {
     const s = this.ship;
     if (s.launch >= 0 && this.yours) {
+      // Behind your ship down the hall's free middle, then after it through the gate and down the
+      // tunnel, closing up as the walls come in.
       const p = this.yours.group.getWorldPosition(new THREE.Vector3());
+      const { align, boost } = launchPose(s.launch);
+      const back = LAUNCH_CAM.back + (LAUNCH_CAM.close - LAUNCH_CAM.back) * Math.sqrt(boost);
+      const side = (p.x - TRIANGLE_GATE[0]) * 0.22;
       return {
-        at: new THREE.Vector3(p.x - 6, p.y + 6, Math.min(p.z - 30, TRIANGLE_GATE[1] - 36)),
-        look: p,
+        at: new THREE.Vector3(TRIANGLE_GATE[0] + side, p.y + LAUNCH_CAM.up, p.z - back),
+        look: new THREE.Vector3(p.x * (1 - 0.3 * align), p.y + 1.4, p.z + 30 * align),
       };
     }
     const yaw = s.you.yaw;
@@ -509,9 +532,22 @@ export class MothershipScene {
 
   private moveCamera(dt: number) {
     const w = this.camWant();
-    const k = Math.min(1, dt * 5);
-    this.camAt.lerp(w.at, k);
-    this.look.lerp(w.look, Math.min(1, dt * 8));
+    const s = this.ship;
+    // At full boost the camera is tied to your ship: a loose one would be left behind.
+    const pose = s.launch >= 0 ? launchPose(s.launch) : null;
+    // Boarding at the gate, your ship is far behind you: cut to it, never a flight through the hall.
+    if (pose && s.launch < 0.1 && w.at.distanceTo(this.camAt) > 45) {
+      this.camAt.copy(w.at);
+      this.look.copy(w.look);
+    }
+    const tie = pose ? 5 + 60 * pose.boost : 5;
+    this.camAt.lerp(w.at, pose ? 1 - Math.exp(-tie * dt) : Math.min(1, dt * tie));
+    this.look.lerp(w.look, pose ? 1 - Math.exp(-(tie + 3) * dt) : Math.min(1, dt * 8));
+    if (pose) {
+      this.camera.fov = this.fov() + LAUNCH_CAM.wide * pose.boost;
+      this.camera.updateProjectionMatrix();
+      this.shake = Math.max(this.shake, 0.25 * pose.boost);
+    }
     this.camera.position.copy(this.camAt);
     this.shake *= Math.exp(-7 * dt);
     if (this.shake > 0.01) {

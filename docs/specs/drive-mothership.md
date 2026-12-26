@@ -34,10 +34,8 @@ each door.
 1. **Takeoff hall** (68 m wide, 170 m long, 34 m high): ribs overhead, round orange windows down
    both walls, two lines of runway lights, ten ships parked on pads aligned left and right (every
    Ember kind), and at the far end, in perspective, the **triangle gate** (second pass from his runway pictures,
-   2026-12-20): four nested neon triangles stepping back into the hull, red at the rim, then
-   orange, pale gold and white-hot, round a soft white core of light, stars beyond; they breathe
-   gently in turn. Its glow lies as a long warm streak on the glossy floor, and rows of cream
-   lights run along both floor edges. A Hunter and two Lanterns pace the hall;
+   2026-12-20), rebuilt 2026-12-25 with a real tunnel behind it: see "The triangle gate" below. Rows of
+   cream lights run along both floor edges. A Hunter and two Lanterns pace the hall;
    three Garage robots (Spindle, Rusk, Orbit) work round your ship.
 2. **The launch pod**: a big round lit pad in the left row of parked ships, so the hall's middle
    stays a free walkway to the gate (asked 2026-12-21: "make sure that the main corridor is free").
@@ -45,8 +43,8 @@ each door.
    it and a picker shows the ship's name, its power (the same traits as in Space: see
    docs/specs/drive-space.md) and arrows to change it; the ship on the pod swaps.
    Under them are the same metals, finishes, reactors, neon and hull as in the SPACE menu, painted on at once. **Board your
-   ship**: it lifts, turns to line up with the gate and boosts out through the triangle, then the
-   Space battle starts with that ship (no menu).
+   ship**: it lifts, slides out, lines up with the gate and boosts through the triangle and down the
+   tunnel behind it, and you come out in the Space battle with that ship (no menu).
 3. **Command room** (round, 30 m): a ring of round orange windows, consoles round a holo-table
    showing the battle, a dais with lit stair edges, and the great **red-pink halo** of light under
    the ceiling. Commander Warden (the Garage robot) stands here and briefs you.
@@ -88,12 +86,20 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   eight, "This one great"). It replaces the glowing ball: a round chrome helmet with a black glass
   face inside a thin line of warm light, small dark discs at the ears and a chrome neck ring. From
   behind it is plain chrome with one thin line of light at the nape. No halo round the head. The
-  body, the two tanks and the warm light on them stay as they were.
+  two tanks and the warm light on them stay as they were.
+- **Your body** (asked 2026-12-26: "the design of our robot guy's body is not the same as in the arena …
+  it feels very simple still … wider lower legs and bigger forearms"). One body everywhere: the
+  hangar, the light blade fights and the lizard, all from `components/mothership/lantern-suit.ts`.
+  Dark padded suit under chrome: one breastplate with the lamp in it, a ribbed belly, capped shoulders,
+  big forearms that narrow at the wrist, wide lower legs over round boots, and one thin line of
+  warm light at each wrist and shin. He has knees, elbows and closing hands: his knees fold as he
+  walks and one foot is always on the floor. No boxes anywhere on him. The rim helmet and the two
+  bottles are as they were.
 
 - **Shades, an extra** (asked 2026-12-25, with a photo: "Add this guy as main character too", then,
   the same day, "don't make that new character be the main character"). A drawn-up character in the game's own look, not a copy of the photo: round dark
   glasses, swept light-brown hair that is longer at the nape, and a black shirt open at the collar.
-  He is as tall as your Lantern, plays exactly the same, holds the same guns and carries the same
+  He is as tall as your Lantern, plays exactly the same, holds the same guns in his own hand and carries the same
   two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
   `components/mothership/shades-shirt.ts`.
 - **Swapping**: you are always Lantern when you come to the game. One small button, "Play as Shades",
@@ -112,8 +118,32 @@ One orange for the Rebels: matte amber, yellower toward the edges, no white shin
 - **The hangar (the shooting station)**: big round windows (15 m across) on both walls, every 24 m,
   looking out to space (stars through amber haze). Ceiling lamps run in a line, one after another,
   toward the triangle gate.
-- **Triangles**: the hangar gate's nested triangles run from yellow-amber outside to deep amber
-  inside, and the carrier's triangle mouth seen from space is the amber too.
+- **Triangles**: the hangar gate's ledges burn from gold at their inner edge to deep amber at their
+  outer, and the carrier's triangle mouth seen from space is the amber too.
+
+### The triangle gate (rebuilt 2026-12-25)
+
+Asked: "from inside the mothership to outside through the triangle gate, and on the stairs that walk to
+the spaceships … make that mothership gate more beautiful, feeling of depth when you go out of it".
+Before, the gate was a flat picture of nested triangles, the launch camera flew through a parked ship,
+the pod flashed back for a moment after the launch, and Space began with a cut.
+
+- **A mouth of three deep ledges** of amber, stepping back into a triangle that goes on: a real launch
+  tunnel, 210 m long, that shifts as you walk. Dark frames with a thin line of light stand all the way
+  down it. Fine ribs of light run away from you toward space, and it warms from red to pale gold at its
+  far end, where you see stars and a banded planet.
+- **Its light is in the room**: a glow and faint grooves on the wall round it, and the whole gate
+  mirrored in the dark floor. Never white, never blue.
+- **You can walk in**, 34 m down the tunnel, and board your ship from there too.
+- **Every ship has its own three steps**, 0.32 m each (yours 0.4 m), lit along their edges and clear of
+  each other. You walk up them, and so do the crew and the crabs; nobody wades through them. The
+  command room's dais is the same.
+- **The launch is one shot**: the camera drops in behind your ship down the hall's free middle and goes
+  after it through the gate, opening wider as you speed up. The panel is put away.
+- **No cut into Space**: deep in the tunnel its light fills the screen, triangles streaming past, and
+  goes on while Space is being built, however long that takes. Then it thins and you are in the last of
+  the tunnel, flying out (docs/specs/drive-space.md, "Out of the triangle gate").
+- With reduced motion set, the light is still.
 
 ### Air in the rooms (asked 2026-12-21)
 
@@ -139,6 +169,28 @@ its Sound switch turns these off too).
   **Scuttlers** are low and wide on eight legs, in three crab colours; **brutes** are upright like
   Krabir and stand well over you. They drop from the roof ahead of you, land with sparks, scuttle at
   you sideways, rear and snap.
+- **Their eyes** (asked 2026-12-25: "give some of them even bigger eyes, a little bit higher as well,
+  so it's to have space … longer antennas"): of every three scuttlers, one keeps its small eyes in
+  one bubble, one has eyes twice as big on long antennas, and one has eyes three times as big, higher
+  still. Each big eye has a glass bubble of its own, the two lean apart, and they sway as the crab
+  runs. The same crabs come in the lizard ride and the light blade fights. Brutes keep theirs.
+- **Golden crabs** (asked 2026-12-26: "golden crabs that really look like crabs, because the ones we
+  have are a bit robot crabs … rare real crabs that are not robot crabs. And that walk like real
+  crabs"): one takes a small crab's place in every
+  fourth wave, from the second. A real animal: toothed fan-shaped shell, eyes on
+  short stalks, feelers, mouth plates, eight jointed legs; no bubble, jets or lights. It runs
+  **side-on**, four feet down while four swing, and a foot that is down stays put on the ground. It
+  darts, stops dead, and darts again. While it stands it waves its big claw, feeds itself, wipes its
+  eyes, pushes up on its toes or clacks its claws. To strike it turns to face you, rears with both
+  claws spread, then lunges and shuts them. Tougher and quicker than a scuttler. In the hangar and
+  on the lizard ride; not in the light blade fights yet. Code: `components/mothership/golden-crab.ts`,
+  `lib/art/crab-gait.ts`, `lib/art/crab-moves.ts`.
+- **The brute's moves** (asked 2026-12-26: "the big ones still look a bit rigid. Also how they
+  attack"): it breathes, shifts its weight, and rolls over the leg it stands on with its arms
+  swinging late. It lands heavily, rocks back when hit, and beats its claws together as it gives
+  ground. It has three blows and never throws the same one twice running: a **hook** that swings the
+  crusher right round, a **slam** with both claws from over its head, and a **jab** of the thin claw
+  from a crouch. When a blow lands and what it does are as before.
 - **A snap only shoves you back.** There is no life to lose here.
 - **Ray gun**: one strong beam that goes through every crab in line; light rings at the muzzle close
   into one clean laser. One shot bursts a scuttler. **Ray machine gun**: six spinning barrels, about
@@ -168,11 +220,13 @@ its Sound switch turns these off too).
 ## Rules
 
 - You stand only on floors: the hall, corridors, round rooms, and the stair once the seal is open
-  (over the open stair, only the stair holds you). A step up or down of more than 1.2 m is a wall;
+  (over the open stair, only the stair holds you). A step up or down of more than 1.3 m is a wall;
   you slide along walls. A shut door blocks you.
-- Things in reach (6 m; your ship 12 m): your ship, the Commander, the seal (until opened), the
+- Things in reach (6 m; your ship 15 m; the gate 18 m): your ship, the triangle gate, the Commander, the seal (until opened), the
   figure, the ball room switch (until thrown). Nothing is in reach during the launch.
-- The launch takes 4.6 s: lift (2.2 s), line up (1.2 s), boost out.
+- The launch takes 6.4 s: lift (1.8 s), slide out and line up (1.8 s), boost. Each part runs into the
+  next. The light starts to fill the screen 0.6 s before the end.
+- No crabs come while you stand at your ship or at the gate.
 
 ## Not yet
 

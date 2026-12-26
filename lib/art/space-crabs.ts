@@ -11,10 +11,21 @@
  * shoves you back: there is no life to lose, the fun is in the shooting.
  */
 
-import { groundAt, HANGAR, nearThing, roomOf, type Ship, type Vec2 } from './mothership';
+import { crabYaw, goldGo } from './crab-gait';
+import {
+  groundAt,
+  HANGAR,
+  LAUNCH_TUNNEL,
+  nearThing,
+  padAt,
+  roomOf,
+  type Ship,
+  type Vec2,
+} from './mothership';
 
 export type Vec3 = [number, number, number];
-export type CrabKind = 'scuttler' | 'brute';
+/** The golden crab is rare, and a real animal: quick, tough, and side-on until it strikes. */
+export type CrabKind = 'scuttler' | 'brute' | 'golden';
 export type GunId = 'ray' | 'machine';
 
 export interface CrabSpec {
@@ -34,6 +45,7 @@ export interface CrabSpec {
 export const CRABS: Record<CrabKind, CrabSpec> = {
   scuttler: { hp: 4, speed: 6.5, r: 1.3, mid: 1.1, reach: 3, shove: 2.5 },
   brute: { hp: 18, speed: 3.6, r: 1.7, mid: 2.2, reach: 4.2, shove: 5 },
+  golden: { hp: 10, speed: 8.5, r: 1.5, mid: 1.1, reach: 3.6, shove: 3.5 },
 };
 
 export interface GunSpec {
@@ -159,11 +171,19 @@ export function newInvasion(rand: () => number = Math.random): Invasion {
   };
 }
 
+/** Every this many waves one small crab is a golden one instead, first in the second wave. */
+export const GOLD_EVERY = 4;
+
 /** Who comes in a wave: three small ones first, a brute from the third, never a crowd. */
 export function waveOf(n: number): CrabKind[] {
   const small = Math.min(6, 3 + Math.floor(n / 2));
   const big = Math.min(2, Math.floor(n / 3));
-  return [...Array<CrabKind>(small).fill('scuttler'), ...Array<CrabKind>(big).fill('brute')];
+  const gold = n % GOLD_EVERY === 2 ? 1 : 0;
+  return [
+    ...Array<CrabKind>(small - gold).fill('scuttler'),
+    ...Array<CrabKind>(gold).fill('golden'),
+    ...Array<CrabKind>(big).fill('brute'),
+  ];
 }
 
 /** Crabs of this wave not yet burst. */
@@ -174,7 +194,7 @@ export const crabsLeft = (inv: Invasion) =>
 export const armed = (ship: Ship) =>
   ship.side === 'rebels' && ship.launch < 0 && roomOf(ship) === 'hangar';
 
-const middle = (c: Crab): Vec3 => [c.pos[0], c.y + CRABS[c.kind].mid, c.pos[1]];
+const middle = (c: Crab): Vec3 => [c.pos[0], padAt(c.pos) + c.y + CRABS[c.kind].mid, c.pos[1]];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** An angle brought into -π..π. */
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -214,7 +234,9 @@ export function findTarget(inv: Invasion, ship: Ship): Crab | null {
 /** How far a line runs before it meets the hangar's floor, roof or walls. */
 export function wallAt(from: Vec3, dir: Vec3): number {
   const lo = [-HANGAR.x, 0, HANGAR.z0];
-  const hi = [HANGAR.x, HANGAR.height, HANGAR.z1];
+  // In the launch tunnel there is only space ahead of you.
+  const end = from[2] > HANGAR.z1 - 3 ? HANGAR.z1 + LAUNCH_TUNNEL.long : HANGAR.z1;
+  const hi = [HANGAR.x, HANGAR.height, end];
   let t = RANGE;
   for (let i = 0; i < 3; i++) {
     if (Math.abs(dir[i]) < 1e-6) continue;
@@ -354,7 +376,7 @@ function stepCrab(inv: Invasion, ship: Ship, c: Crab, dt: number) {
     if (c.y === 0) {
       c.state = 'run';
       c.since = 0;
-      inv.events.push({ type: 'land', pos: [c.pos[0], 0, c.pos[1]], kind: c.kind });
+      inv.events.push({ type: 'land', pos: [c.pos[0], padAt(c.pos), c.pos[1]], kind: c.kind });
     }
     return;
   }
@@ -363,7 +385,9 @@ function stepCrab(inv: Invasion, ship: Ship, c: Crab, dt: number) {
   const dz = ship.you.pos[1] - c.pos[1];
   const d = Math.hypot(dx, dz) || 1;
   const to: Vec2 = [dx / d, dz / d];
-  c.yaw += wrap(Math.atan2(dx, dz) - c.yaw) * Math.min(1, dt * 6);
+  const gold = c.kind === 'golden';
+  const face = Math.atan2(dx, dz);
+  c.yaw += wrap((gold ? crabYaw(face, c.side, c.state) : face) - c.yaw) * Math.min(1, dt * 6);
   let ahead = 0;
   let side = 0;
   if (c.state === 'snap') {
@@ -388,13 +412,14 @@ function stepCrab(inv: Invasion, ship: Ship, c: Crab, dt: number) {
     c.since = 0;
   } else {
     c.turnAt -= dt;
-    if (c.turnAt <= 0) {
+    if (c.turnAt <= 0 && !gold) {
       c.side = -c.side;
       c.turnAt = 0.7 + inv.rand() * 1.1;
     }
     // Sideways as crabs go, straighter as they close in; pacing about while you are away.
     side = c.side * (here ? Math.min(0.85, d / 18) : 0.6);
     ahead = here ? Math.sqrt(1 - side * side) : 0;
+    if (gold) [ahead, side] = goldGo(c, d, here);
   }
   // Crabs keep out of each other's shells.
   let ax = 0;
@@ -435,8 +460,9 @@ export function stepInvasion(
   }
   const out = armed(ship);
   if (inv.wait >= 0) {
-    // The clock only runs in the hangar, and holds while you choose a ship.
-    if (out && nearThing(ship)?.id !== 'ship') inv.wait -= dt;
+    // The clock only runs in the hangar, and holds while you choose a ship or stand at the gate.
+    const at = nearThing(ship)?.id;
+    if (out && at !== 'ship' && at !== 'gate') inv.wait -= dt;
     if (inv.wait < 0) {
       inv.wave++;
       inv.queue = waveOf(inv.wave);

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { HANGAR, pirateShip, rebelShip, type Ship, YOUR_SHIP } from './mothership';
+import {
+  HANGAR,
+  LAUNCH_TUNNEL,
+  padAt,
+  pirateShip,
+  rebelShip,
+  type Ship,
+  YOUR_SHIP,
+} from './mothership';
 import {
   armed,
   BACK_TIME,
@@ -74,6 +82,41 @@ describe('waves', () => {
     expect(waveOf(50)).toHaveLength(8);
   });
 
+  it('has one rare golden crab in the second wave, and every fourth after', () => {
+    const gold = (n: number) => waveOf(n).filter((k) => k === 'golden').length;
+    expect([1, 2, 3, 4, 5, 6, 7].map(gold)).toEqual([0, 1, 0, 0, 0, 1, 0]);
+  });
+
+  it('brings the golden crab at you side-on, in darts, and turns it to face you to snap', () => {
+    const inv = newInvasion(seeded());
+    const ship = rebelShip();
+    play(inv, ship, FIRST_WAIT + 0.2);
+    inv.queue = ['golden'];
+    inv.crabs = [];
+    let moved = 0;
+    let stood = 0;
+    let snapped = false;
+    for (let i = 0; i < 900 && !snapped; i++) {
+      const c = inv.crabs[0];
+      const was = c && ([...c.pos] as const);
+      play(inv, ship, 1 / 60);
+      if (!c || c.state === 'drop' || !was) continue;
+      const face = Math.atan2(ship.you.pos[0] - c.pos[0], ship.you.pos[1] - c.pos[1]);
+      const off = Math.abs(Math.atan2(Math.sin(c.yaw - face), Math.cos(c.yaw - face)));
+      if (c.state === 'snap') {
+        snapped = c.since > 0.4;
+        if (snapped) expect(off).toBeLessThan(0.3);
+      } else if (c.since > 0.8) {
+        expect(off).toBeGreaterThan(0.8);
+        if (Math.hypot(c.pos[0] - was[0], c.pos[1] - was[1]) > 0.05) moved++;
+        else stood++;
+      }
+    }
+    expect(snapped).toBe(true);
+    expect(moved).toBeGreaterThan(10);
+    expect(stood).toBeGreaterThan(5);
+  });
+
   it('comes after a quiet start, and never crowds the hall', () => {
     const inv = newInvasion(seeded());
     const ship = rebelShip();
@@ -94,7 +137,9 @@ describe('waves', () => {
     atPod.you.pos = [YOUR_SHIP[0] + 8, YOUR_SHIP[1]];
     const away = rebelShip();
     away.you.pos = [0, -48];
-    for (const ship of [atPod, away, pirateShip()]) {
+    const atGate = rebelShip();
+    atGate.you.pos = [0, HANGAR.z1 + 8];
+    for (const ship of [atPod, atGate, away, pirateShip()]) {
       const inv = newInvasion(seeded());
       play(inv, ship, FIRST_WAIT + 2);
       expect(inv.wave).toBe(0);
@@ -154,6 +199,18 @@ describe('the guns', () => {
     expect(wall?.type === 'wall' && wall.pos[0]).toBeCloseTo(HANGAR.x);
     inv.gun = 'machine';
     expect(play(inv, ship, 2, { fire: true, steer: 0 }).some((e) => e.type === 'wall')).toBe(true);
+  });
+
+  it('meets no wall down the launch tunnel, and hits a crab up on the steps', () => {
+    expect(wallAt([0, 6, HANGAR.z1 - 30], [0, 0, 1])).toBeCloseTo(30);
+    expect(wallAt([0, 6, HANGAR.z1], [0, 0, 1])).toBeGreaterThan(
+      Math.min(RANGE, LAUNCH_TUNNEL.long) - 1,
+    );
+    const at = crab(YOUR_SHIP[0], YOUR_SHIP[1]);
+    const lift = padAt(at.pos);
+    expect(lift).toBeGreaterThan(1);
+    const y = lift + CRABS.scuttler.mid;
+    expect(lineHits([0, y, at.pos[1]], [-1, 0, 0], 40, at)).not.toBeNull();
   });
 
   it('does not fire outside the hall', () => {

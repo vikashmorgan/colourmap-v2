@@ -1,5 +1,5 @@
 /**
- * The four duel arenas as places for a blade fight (docs/specs/drive-blade.md): each stands at its
+ * The duel arenas as places for a blade fight (docs/specs/drive-blade.md): each stands at its
  * real spot in the game, with what lies round it, and its Force is what a full push calls. Loaded
  * only when one is chosen: the jungle and the mine come with it.
  */
@@ -11,7 +11,7 @@ import { aroundArena, BUILD_ARENA } from '@/components/space/duel-arenas';
 import { FarBlast } from '@/components/space/far-blast';
 import type { Power } from '@/lib/art/blade-duel';
 import { ARENAS, type ArenaId, FORCE, forceTouches, VISTAS } from '@/lib/art/duel-arenas';
-import { ARENA_BLASTS, ARENA_SEEN, blastDue } from '@/lib/art/far-blast';
+import { ARENA_BLASTS, ARENA_SEEN, type BlastSpot, blastDue } from '@/lib/art/far-blast';
 import { MARS_GROUND } from '@/lib/art/space';
 
 const DOES: Record<ArenaId, Power['does']> = {
@@ -19,6 +19,8 @@ const DOES: Record<ArenaId, Power['does']> = {
   mesa: 'wall',
   dome: 'strike',
   mine: 'strike',
+  ring: 'strike',
+  throne: 'hold',
 };
 
 export function arenaPower(id: ArenaId): Power {
@@ -36,8 +38,11 @@ export function arenaPower(id: ArenaId): Power {
 }
 
 /** Where the far explosion stands: beside the arena's best view. */
-function blastSpot(id: ArenaId, stage: THREE.Object3D): THREE.Vector3 {
-  const { aside, far, lift } = ARENA_BLASTS[id];
+function blastSpot(
+  id: ArenaId,
+  { aside, far, lift }: BlastSpot,
+  stage: THREE.Object3D,
+): THREE.Vector3 {
   const way = VISTAS[id][0] + aside;
   stage.updateWorldMatrix(true, false);
   const at = stage.localToWorld(new THREE.Vector3(Math.sin(way) * far, 0, Math.cos(way) * far));
@@ -46,13 +51,14 @@ function blastSpot(id: ArenaId, stage: THREE.Object3D): THREE.Vector3 {
 
 /** `light`: the lighter copy of what lies round it, for a phone. */
 export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: boolean): Place {
-  const view = BUILD_ARENA[id]();
+  const view = BUILD_ARENA[id](light);
   const around = aroundArena(id, renderer, light);
   const group = new THREE.Group();
-  const blast = new FarBlast(ARENAS[id].world !== 'space');
-  group.add(around.group, view.group, blast.group);
-  const spot = blastSpot(id, view.stage);
-  const { tall, mist, air } = ARENA_BLASTS[id];
+  group.add(around.group, view.group);
+  const plan = ARENA_BLASTS[id];
+  const blast = plan && new FarBlast(ARENAS[id].world !== 'space');
+  const spot = plan ? blastSpot(id, plan, view.stage) : new THREE.Vector3();
+  if (blast) group.add(blast.group);
   const eye = new THREE.Vector3();
   /** The way the camera looks and the way to the explosion, both level. */
   const look = new THREE.Vector3();
@@ -72,15 +78,17 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
       view.step(t, hits);
       if (!camera) return;
       around.update(t, camera);
-      blast.update(dt, camera.getWorldPosition(eye));
+      blast?.update(dt, camera.getWorldPosition(eye));
       camera.getWorldDirection(look).setY(0);
       toBlast.copy(spot).sub(eye).setY(0);
     },
     // The far explosion: once you look its way, and again behind locked blades.
     follow(d, dt) {
+      if (!blast || !plan) return;
       since += dt;
       const seen = toBlast.angleTo(look) < ARENA_SEEN;
-      if (blastDue(since, blast.age, { seen, locked: !!d.lock })) blast.go(spot, tall, mist, air);
+      if (blastDue(since, blast.age, { seen, locked: !!d.lock }))
+        blast.go(spot, plan.tall, plan.mist, plan.air);
     },
     force: (at, age, from) => view.force(at, age, from),
     near(away) {
@@ -88,7 +96,7 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
     },
     dispose() {
       view.dispose();
-      blast.dispose();
+      blast?.dispose();
     },
   };
 }

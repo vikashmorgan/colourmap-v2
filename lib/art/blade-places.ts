@@ -16,6 +16,8 @@ const DOES: Record<ArenaId, string> = {
   mesa: 'hides you from them',
   dome: 'sends a wave over the floor',
   mine: 'shoots up from the lake',
+  ring: 'falls through the great ring',
+  throne: 'melts time round your rival',
 };
 
 export const PLACES: PlaceChoice[] = [

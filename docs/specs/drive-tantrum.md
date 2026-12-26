@@ -40,7 +40,7 @@ It comes after the second wave, and after every third one from then on. No wave 
    explosion standing over them. Fire cuts it short.
    Dalí's door (`drive-dali.md`) is not offered while the camera is on him.
 3. **Lizard against lobster.** He has 120 life, more on later waves.
-   - From in front its claws **block** every shot, fireball and swipe, with sparks. Hit it from
+   - From in front its claws **block** every shot, fireball, swipe and cut of your lightsaber, with sparks. Hit it from
      behind, or from above in a leap. It turns slower than you run.
    - **Charge:** the claws go up for 0.8 s, then it rushes 48 m straight ahead. Get out of its line.
      After it, for 2.6 s, it is out of breath, claws in the sand: every side is open.
@@ -73,10 +73,11 @@ dark smoke, stands for 50 s and has drifted away after 66 s.
 
 - **Behind Tantrum** it goes off as the standoff begins, 2.6 km behind him, with a deep boom, and
   again every 80 s while the fight lasts.
-- **In the four duel arenas** (`drive-blade.md`) it stands beside the best view. It goes off once you
+- **In the duel arenas under the sky** (`drive-blade.md`) it stands beside the best view. It goes off once you
   look its way, after 20 s at the latest; later ones wait until the last has gone, and prefer the
   moment two blades lock. In the Golden Dome, out in space, it is a ball of fire with a wide ring. In
-  the Red Lake it rises out of the lake. The pirates' ball room is closed, so it has none.
+  the Red Lake it rises out of the lake. The pirates' ball room and Dalí's throne room are closed, so
+  they have none.
 
 ## On screen
 

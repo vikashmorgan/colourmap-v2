@@ -13,7 +13,19 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
-import { rimHelmet } from '@/components/mothership/rim-helmet';
+import {
+  ARM,
+  bend,
+  HIP_JOINT,
+  LEG,
+  lanternTorso,
+  SOLE,
+  shoulderCap,
+  suitLimb,
+  suitMats,
+  torso,
+  WAIST,
+} from '@/components/mothership/lantern-suit';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import type { Fighter } from '@/lib/art/blade-duel';
@@ -21,7 +33,10 @@ import { Flow } from '@/lib/art/blade-flow';
 import { Gait, type Going, type Ride } from '@/lib/art/blade-gait';
 import {
   BACKWARD,
+  blownPose,
   EASY,
+  FLIPS,
+  FLOW_TIME,
   type Foot,
   flowPose,
   guardPose,
@@ -33,19 +48,24 @@ import {
   metPose,
   movePose,
   OPEN,
+  POWER,
+  POWER_HOLD,
   type Pose,
+  powerPose,
   pushPose,
   REEL,
   RISE,
   RUN,
   readyPose,
   reboundPose,
+  SKID,
   SPREAD,
   settled,
   TUCKED,
   type V3,
 } from '@/lib/art/blade-moves';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { type Ball, Clear } from './clear';
 import {
   bringTo,
   buildHand,
@@ -73,42 +93,17 @@ const DASHING = { speed: 3.4, room: 4.6 };
 const KNEEL = 0.46;
 
 const HIP = 0.95;
-/** Where the spine bends, over the hips; and from the ankle to the ball of the foot. */
-const WAIST = 0.14;
+/** From the ankle to the ball of the foot. */
 const BALL = 0.12;
-const ARM = [0.33, 0.32];
-const LEG = [0.46, 0.46];
-const SOLE = 0.07;
+/** The middle of a head over its neck, and how near a blade may come to it (m). */
+const CROWN = 0.24;
+const HEAD: Record<Skin, number> = { you: 0.26, guard: 0.23, rival: 0.25 };
 const PIVOT = 1.02;
 const WARM = '#ff8a3a';
 const RED = '#ff2a1a';
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = v(0, 1, 0);
-
-/**
- * Where a joint bends: from `a` to `b` with bones `l0` and `l1`, bowed toward `pole`. When `b` is out
- * of reach it is pulled in to where the limb ends.
- */
-export function bend(
-  a: THREE.Vector3,
-  b: THREE.Vector3,
-  l0: number,
-  l1: number,
-  pole: THREE.Vector3,
-): THREE.Vector3 {
-  const d = b.clone().sub(a);
-  const far = d.length() || 1e-4;
-  const len = Math.min(far, (l0 + l1) * 0.999);
-  d.divideScalar(far);
-  if (far > len) b.copy(a).addScaledVector(d, len);
-  const along = (l0 * l0 - l1 * l1 + len * len) / (2 * len);
-  const out = Math.sqrt(Math.max(0, l0 * l0 - along * along));
-  const side = pole.clone().addScaledVector(d, -pole.dot(d));
-  if (side.lengthSq() < 1e-6) side.set(0, 0, 1);
-  side.normalize();
-  return a.clone().addScaledVector(d, along).addScaledVector(side, out);
-}
 
 /** Lays a part built along +y from its middle between two points. */
 function lay(part: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3) {
@@ -124,14 +119,7 @@ function skinMats(skin: Skin, env: THREE.Texture | null) {
       color: new THREE.Color(c).multiplyScalar(k),
       toneMapped: false,
     });
-  if (skin === 'you')
-    return {
-      suit: metal(0x34302c, 0.2, 0.72),
-      plate: metal(0xa39d96, 0.95, 0.22),
-      dark: metal(0x24211f, 0.6, 0.5),
-      glass: metal(0x0e0d0d, 0.3, 0.12),
-      glow: glow(WARM, 1.8),
-    };
+  if (skin === 'you') return suitMats(env);
   if (skin === 'guard')
     return {
       suit: metal(0x2b2522, 0.5, 0.55),
@@ -160,41 +148,6 @@ function shadesMats(env: THREE.Texture | null): Mats {
   return m;
 }
 
-/** A part of a torso turned on a lathe, flattened front to back. */
-function turned(m: Mats, at: [number, number][]): THREE.Mesh {
-  const line = new THREE.SplineCurve(at.map(([x, y]) => new THREE.Vector2(x, y)));
-  const mesh = new THREE.Mesh(new THREE.LatheGeometry(line.getPoints(30), 32), m.suit);
-  mesh.scale.z = 0.74;
-  return mesh;
-}
-
-/** Two parts that turn on each other at the waist: the hips, and the chest over them. */
-function torso(m: Mats, chest: THREE.Group, hips: THREE.Group, waist: number, broad: number) {
-  chest.add(
-    turned(m, [
-      [0.02, WAIST - waist * 0.9],
-      [waist * 0.7, WAIST - waist * 0.62],
-      [waist * 0.98, WAIST],
-      [waist * 1.12, 0.24],
-      [broad, 0.38],
-      [broad * 1.02, 0.46],
-      [broad * 0.8, 0.54],
-      [0.09, 0.59],
-      [0.07, 0.62],
-    ]),
-  );
-  hips.add(
-    turned(m, [
-      [0.02, -0.12],
-      [waist * 0.82, -0.09],
-      [waist * 1.1, 0],
-      [waist * 1.02, WAIST * 0.72],
-      [waist * 0.8, WAIST],
-      [0.02, WAIST + 0.02],
-    ]),
-  );
-}
-
 interface Dress {
   head: THREE.Group;
   /** What the arms, the legs and the hands are made of, where it is not the body's own. */
@@ -206,35 +159,9 @@ interface Dress {
   sides: number;
 }
 
+/** Lantern, in the same suit as everywhere else (lantern-suit.ts). */
 function dressYou(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
-  torso(m, chest, hips, 0.17, 0.25);
-  for (const s of [-1, 1]) {
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.32, 8, 24), m.plate);
-    tank.position.set(s * 0.12, 0.34, -0.25);
-    tank.userData.tank = true;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.05, 16), m.dark);
-    cap.position.set(s * 0.12, 0.62, -0.25);
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.012, 8, 28), m.dark);
-    strap.rotation.x = Math.PI / 2;
-    strap.position.set(s * 0.12, 0.4, -0.25);
-    chest.add(tank, cap, strap);
-  }
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.05, 32), m.plate);
-  plate.rotation.x = Math.PI / 2;
-  plate.position.set(0, 0.38, 0.18);
-  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.04, 24), m.glow);
-  lamp.position.set(0, 0.38, 0.208);
-  const waist = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.045, 10, 36), m.plate);
-  waist.rotation.x = Math.PI / 2;
-  waist.scale.y = 0.78;
-  waist.position.y = 0.03;
-  hips.add(waist);
-  chest.add(plate, lamp);
-  const head = new THREE.Group();
-  const helmet = rimHelmet({ chrome: m.plate, dark: m.dark, glass: m.glass, glow: m.glow });
-  helmet.scale.setScalar(0.94);
-  helmet.position.y = 0.24;
-  head.add(helmet);
+  const head = lanternTorso(m, chest, hips);
   const light = new THREE.PointLight(WARM, 3.2, 6, 2);
   light.position.set(0, 0.3, -0.1);
   head.add(light);
@@ -243,7 +170,7 @@ function dressYou(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
 
 /** Shades: bare-headed in an open black shirt, the two bottles on his back. */
 function dressShades(m: Mats, chest: THREE.Group, hips: THREE.Group, env: THREE.Texture | null) {
-  torso(m, chest, hips, 0.165, 0.25);
+  torso(m.suit, chest, hips, 0.165, 0.25);
   // The shirt takes the place of the plain chest.
   chest.remove(chest.children[0]);
   const top = shirt(m.suit, m.plate, [
@@ -288,7 +215,7 @@ function dressShades(m: Mats, chest: THREE.Group, hips: THREE.Group, env: THREE.
 }
 
 function dressGuard(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
-  torso(m, chest, hips, 0.12, 0.24);
+  torso(m.suit, chest, hips, 0.12, 0.24);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 32), m.plate);
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 0.55;
@@ -315,7 +242,7 @@ function dressGuard(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
 
 /** Eclipse: black on black, thin and tall, a dark disc for a head with a ring of red light round it. */
 function dressRival(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
-  torso(m, chest, hips, 0.115, 0.225);
+  torso(m.suit, chest, hips, 0.115, 0.225);
   for (const s of [-1, 1]) {
     const blade = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 4), m.plate);
     blade.position.set(s * 0.29, 0.54, -0.02);
@@ -341,8 +268,13 @@ function dressRival(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
   return { head, k: 0.78, sides: 8 };
 }
 
+/** The upper half, the joint, the lower half and the end. */
+interface Limb {
+  parts: readonly THREE.Object3D[];
+}
+
 /** One arm or leg: two bones, a joint, and what is on the end of it. In a `sleeve` it is plain cloth. */
-function limb(m: Mats, leg: boolean, k: number, sides: number, sleeve = false) {
+function limb(m: Mats, leg: boolean, k: number, sides: number, sleeve = false): Limb {
   const [l0, l1] = leg ? LEG : ARM;
   const r = (leg ? 0.092 : 0.066) * k;
   const tube = (r0: number, r1: number, len: number, mat: THREE.Material) => {
@@ -378,7 +310,7 @@ function limb(m: Mats, leg: boolean, k: number, sides: number, sleeve = false) {
     cuff.rotation.x = Math.PI / 2;
     end.add(new THREE.Mesh(new THREE.SphereGeometry(0.042 * k ** 0.5, 16, 12), m.dark), cuff);
   }
-  return { parts: [upper, joint, lower, end] as const };
+  return { parts: [upper, joint, lower, end] };
 }
 
 /* ── The cape ──────────────────────────────────────────────── */
@@ -494,6 +426,12 @@ interface Middle {
   knee: boolean;
   /** Running with the blade trailing. */
   running: boolean;
+  /** Standing in a held pose: which, and since when; and which comes next. */
+  power: { n: number; t: number } | null;
+  next: number;
+  /** Standing free for this long (s); and the pose for the last one down has been held. */
+  idle: number;
+  done: boolean;
 }
 
 /** The movement a fighter is in, by name, and where its body is `ahead` seconds from now. */
@@ -520,15 +458,27 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
       return ['open', () => OPEN];
     case 'lock':
       return ['lock', (a) => lockPose(f.press, f.t + a)];
+    case 'blown': {
+      const over = f.spin1 !== 0;
+      // The blades stay on each other for as long as the world holds its breath.
+      const p = blownPose(f.t < 0.02 ? -1 : f.t / f.hold, over);
+      return [`blown ${p.lean}`, () => p];
+    }
     case 'air':
       if (f.turns === 0) return f.t < 0.16 ? ['launch', () => LAUNCH] : ['rise', () => RISE];
       if (Math.abs(f.spinTo - f.spin) < 1.1) return ['spread', () => SPREAD];
-      return f.spinTo < 0 ? ['backward', () => BACKWARD] : ['tucked', () => TUCKED];
+      if (f.spinTo < 0) return ['backward', () => BACKWARD];
+      return [`flip ${f.turns}`, () => FLIPS[f.turns - 1] ?? TUCKED];
     default: {
-      const { tail, since, swing, clock } = m;
+      const { tail, since, swing, clock, power } = m;
+      if (f.skid > 0) return ['skid', () => SKID];
       if (tail) return [`${tail} ${f.from}`, (a) => movePose(tail, since + a)];
       if (m.knee) return ['land', () => LAND];
       if (m.running) return ['run', () => RUN];
+      if (power) {
+        const who = f.kind === 'rival' ? 'rival' : 'you';
+        return [`power ${power.n}`, (a) => powerPose(who, power.n, power.t + a)];
+      }
       if (!near) return ['easy', () => EASY];
       if (swing !== null) return ['swing', (a) => flowPose(swing + a)];
       return ['ready', (a) => readyPose(clock + a)];
@@ -542,7 +492,9 @@ function haste(f: Fighter, m: Middle): number {
   if (f.act === 'strike') return f.stopped ? 30 : 24;
   if (f.act === 'push') return 30;
   if (f.act === 'guard') return 26;
-  if (f.act === 'reel' || f.act === 'air') return 17;
+  if (f.act === 'blown') return f.t < 0 ? 42 : 26;
+  if (f.act === 'reel' || f.act === 'air' || f.skid > 0) return 17;
+  if (m.power) return 11;
   return 9;
 }
 
@@ -566,12 +518,14 @@ export class DuelBody {
   private head: THREE.Group;
   private hilt: THREE.Group;
   private hands: Hand[];
-  private arms: ReturnType<typeof limb>[];
-  private legs: ReturnType<typeof limb>[];
+  private arms: Limb[];
+  private legs: Limb[];
+  private hipWide: number;
   private cape: Cape | null = null;
   private mats: Mats;
   private marks: Marks;
   private flow = new Flow(EASY);
+  private clear = [new Clear(), new Clear()];
   private middle: Middle = {
     tail: null,
     since: 0,
@@ -580,6 +534,10 @@ export class DuelBody {
     ahead: 0,
     knee: false,
     running: false,
+    power: null,
+    next: 0,
+    idle: 0,
+    done: true,
   };
   /** How far the lower hand has let go of the hilt (0..1), and where to. */
   private loosed = 0;
@@ -623,14 +581,23 @@ export class DuelBody {
     this.chest.add(this.head);
     // Blows mark the chest, the hips and the head.
     this.marks = new Marks(this.chest, [this.chest, this.hips]);
-    this.arms = [0, 1].map(() => limb(dress.arms ?? m, false, dress.k, dress.sides, bare));
-    this.legs = [0, 1].map(() => limb(dress.legs ?? m, true, dress.k, dress.sides, bare));
+    const lantern = skin === 'you' && !bare;
+    const made = (leg: boolean) =>
+      lantern
+        ? suitLimb(m, leg)
+        : limb((leg ? dress.legs : dress.arms) ?? m, leg, dress.k, dress.sides, bare);
+    this.arms = [0, 1].map(() => made(false));
+    this.legs = [0, 1].map(() => made(true));
+    this.hipWide = lantern ? HIP_JOINT[0] : 0.1;
     for (const s of [-1, 1]) {
-      const pad = new THREE.Mesh(
-        new THREE.SphereGeometry((bare ? 0.088 : 0.115) * dress.k, 24, 16),
-        skin === 'you' && !bare ? m.plate : m.suit,
-      );
-      pad.scale.set(1.1, 0.95, 1.1);
+      const pad = lantern
+        ? shoulderCap(m)
+        : new THREE.Mesh(
+            new THREE.SphereGeometry((bare ? 0.088 : 0.115) * dress.k, 24, 16),
+            m.suit,
+          );
+      if (lantern) pad.rotation.z = -s * 0.35;
+      else pad.scale.set(1.1, 0.95, 1.1);
       pad.position.set(s * 0.27, 0.49, 0);
       this.chest.add(pad);
     }
@@ -662,6 +629,12 @@ export class DuelBody {
   /** The hand that pushes, in the arena's metres. */
   palm(): THREE.Vector3 {
     return this.here(this.hands[0].group);
+  }
+
+  /** Its head, in the arena's metres, and the room a blade must leave it. */
+  skull(): Ball {
+    const at = v(0, CROWN, 0).applyMatrix4(this.head.matrixWorld).applyMatrix4(this.home());
+    return { at, r: HEAD[this.skin] * this.size };
   }
 
   /** The blade knocked by another one (the way it goes: right, up, ahead of this fighter). */
@@ -710,20 +683,61 @@ export class DuelBody {
     } else if (m.tail) {
       m.since += dt;
       if (m.since >= settled(m.tail)) m.tail = null;
-    } else if (m.swing !== null) m.swing = gap < ROOM.wait || gap > 90 ? null : m.swing + dt;
+    }
+    this.stand(f, dt, gap);
+    if (f.act !== 'free' || m.tail) return;
+    if (m.power) m.swing = null;
+    else if (m.swing !== null) m.swing = gap < ROOM.wait || gap > 90 ? null : m.swing + dt;
     else if (gap > ROOM.swing && gap < 90 && f.t > 0.25) m.swing = 0;
   }
 
-  /** Moves the body to where the rules have it. `gap`: how far the nearest one to fight is (m). */
-  update(f: Fighter, dt: number, gap: number) {
+  /**
+   * With room and nothing asked of it, it takes up a pose and holds it, then the blade goes once round
+   * before the next. The last one down, it does so once more.
+   */
+  private stand(f: Fighter, dt: number, gap: number) {
+    const m = this.middle;
+    const still = Math.hypot(f.vel[0], f.vel[1]) < 0.9;
+    const alone = gap > 90;
+    const free = f.act === 'free' && !m.tail && !m.knee && f.skid <= 0 && still;
+    if (!free || (gap < ROOM.wait && f.pause <= 0)) {
+      m.power = null;
+      m.idle = 0;
+      return;
+    }
+    m.idle += dt;
+    if (m.power) {
+      m.power.t += dt;
+      if (m.power.t < POWER_HOLD || f.pause > 0) return;
+      m.power = null;
+      m.idle = -FLOW_TIME;
+      m.next = (m.next + 1) % POWER.you.length;
+    } else if (m.idle > 0.12 && (f.pause > 0 || gap > ROOM.swing) && !(alone && m.done)) {
+      m.power = { n: m.next, t: 0 };
+      m.done = alone;
+    }
+    if (!alone) m.done = false;
+  }
+
+  /**
+   * Moves the body to where the rules have it. `gap`: how far the nearest one to fight is (m);
+   * `heads`: the others' (arena's metres), for the blade to stay out of.
+   */
+  update(f: Fighter, dt: number, gap: number, heads: Ball[] = []) {
     this.t += dt;
     this.go(f, dt, gap);
     const [key, at] = movement(f, gap < 90, this.middle);
-    const dead = f.act === 'strike' && f.stopped;
+    // Stopped short, or swung in to meet a blade in the air: nothing carries it past.
+    const dead = (f.act === 'strike' && f.stopped) || (f.act === 'blown' && f.t < 0);
     const p = this.flow.step(at, key, dt, haste(f, this.middle), dead);
     this.loosed += ((p.palm ? 1 : 0) - this.loosed) * (1 - Math.exp(-(p.palm ? 22 : 15) * dt));
     if (p.palm) this.spare = p.palm;
-    this.flat = f.act === 'push' || f.act === 'open' || this.middle.knee;
+    this.flat =
+      f.act === 'push' ||
+      f.act === 'open' ||
+      this.middle.knee ||
+      this.middle.power !== null ||
+      f.skid > 0;
     this.nudge.lerp(this.nudgeTo, 1 - Math.exp(-34 * dt));
     const breath = Math.sin(this.t * 2.1) * 0.008;
     this.group.position.set(f.pos[0], f.y, f.pos[1]);
@@ -768,7 +782,7 @@ export class DuelBody {
     this.head.rotation.set(-bow * 0.78 + curl * 0.9, twist * 0.9, tip * 0.7);
     this.chest.updateMatrix();
     this.hips.updateMatrix();
-    this.placeArms(p, hips, breath, ride);
+    this.placeArms(p, hips, breath, ride, this.near(heads), dt);
     this.placeLegs(p, hips);
     this.group.updateMatrixWorld(true);
     this.lit = this.lit.map((l, i) => l + (this.want[i] - l) * (1 - Math.exp(-11 * dt)));
@@ -794,7 +808,26 @@ export class DuelBody {
     this.marks.clear();
   }
 
-  private placeArms(p: Pose, hips: THREE.Vector3, breath: number, ride: Ride) {
+  /** Every head a blade could reach, its own first, in the body's own metres. */
+  private near(heads: Ball[]): Ball[] {
+    this.head.updateMatrix();
+    const own = v(0, CROWN, 0).applyMatrix4(this.head.matrix).applyMatrix4(this.chest.matrix);
+    this.group.updateMatrixWorld(true);
+    const m = this.home().clone().multiply(this.inner.matrixWorld).invert();
+    return [
+      { at: own, r: HEAD[this.skin] },
+      ...heads.map((h) => ({ at: h.at.clone().applyMatrix4(m), r: h.r / this.size })),
+    ];
+  }
+
+  private placeArms(
+    p: Pose,
+    hips: THREE.Vector3,
+    breath: number,
+    ride: Ride,
+    heads: Ball[],
+    dt: number,
+  ) {
     // What the walk does to the shoulders, the hands go along with.
     const sway = new THREE.Euler(ride.lean, -ride.chest * 0.5, -ride.tip, 'YXZ');
     const dir = v(-p.blade[0], p.blade[1], p.blade[2]).normalize().applyEuler(sway);
@@ -806,7 +839,12 @@ export class DuelBody {
     const shoulders = [1, -1].map((s) => v(s * 0.255, 0.48, 0).applyMatrix4(this.chest.matrix));
     // Where both arms cannot reach, the hilt comes to the hands: neither ever lets go by itself.
     const holds = 1 - Math.min(1, this.loosed * 1.6);
-    bringTo(at, dir, shoulders[1], shoulders[0], (ARM[0] + ARM[1]) * 0.992, holds);
+    const reach = (ARM[0] + ARM[1]) * 0.992;
+    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds);
+    const long = BLADE[this.skin];
+    this.clear[0].step(at, dir, 0, MOUTH + long, heads, dt);
+    if (this.lit[1] > 0.1) this.clear[1].step(at, dir, -POMMEL - long, 0, heads, dt);
+    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds);
     const lower = at.clone().addScaledVector(dir, -GRIP);
     const e = this.loosed * this.loosed * (3 - 2 * this.loosed);
     if (e > 0.002) {
@@ -918,7 +956,10 @@ export class DuelBody {
     let most = hips.y;
     this.stands.forEach(({ at, down }, i) => {
       if (!down) return;
-      const flat = Math.hypot(at.x - hips.x - (i === 0 ? 0.1 : -0.1), at.z - hips.z);
+      const flat = Math.hypot(
+        at.x - hips.x - (i === 0 ? this.hipWide : -this.hipWide),
+        at.z - hips.z,
+      );
       const long = (LEG[0] + LEG[1]) * 0.985;
       most = Math.min(most, at.y + 0.04 + Math.sqrt(Math.max(0.3, long * long - flat * flat)));
     });
@@ -932,7 +973,7 @@ export class DuelBody {
   private placeLegs(p: Pose, hips: THREE.Vector3) {
     this.legs.forEach(({ parts }, i) => {
       const s = i === 0 ? 1 : -1;
-      const hip = v(s * 0.1, -0.04, 0).applyMatrix4(this.hips.matrix);
+      const hip = v(s * this.hipWide, HIP_JOINT[1], 0).applyMatrix4(this.hips.matrix);
       const st = this.stands[i];
       // Off the floor: long at first, then one knee higher than the other, folding as it turns over.
       const long = i === 0 ? v(0.1, -0.95, 0.08) : v(-0.1, -0.93, -0.18);
@@ -952,6 +993,7 @@ export class DuelBody {
       lay(parts[0], hip, knee);
       parts[1].position.copy(knee);
       lay(parts[2], foot, knee);
+      parts[1].quaternion.copy(parts[2].quaternion);
       parts[3].position.copy(foot);
       parts[3].rotation.set(st.pitch * (1 - this.aloft) + this.aloft * 0.95, yaw, 0, 'YXZ');
     });

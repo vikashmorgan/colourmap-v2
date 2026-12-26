@@ -11,6 +11,7 @@ import { fallenRing } from '@/components/space/fallen-ring';
 import { formations } from '@/components/space/formations';
 import { marsSkyDome, stepAir } from '@/components/space/mars-air';
 import { marsCity } from '@/components/space/mars-city';
+import { marsEggs } from '@/components/space/mars-eggs';
 import { boulders, marsMoon, mesas } from '@/components/space/mars-land';
 import { dustDevils } from '@/components/space/mars-life';
 import { marsRock } from '@/components/space/mars-rock';
@@ -60,8 +61,6 @@ export function rideWorld(): RideWorld {
   const walkers = dustWalkers();
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
-  const moon = marsMoon();
-  moon.position.set(-2600, 1300, 7600);
   const city = marsCity(MARS_GROUND);
   const crystals = marsCrystals(MARS_GROUND);
   const stones = formations(MARS_GROUND);
@@ -76,9 +75,10 @@ export function rideWorld(): RideWorld {
     devils,
     wall,
     walkers,
+    marsEggs(),
     spindrift(),
     ring,
-    moon,
+    marsMoon(),
     city.group,
     stones,
     crystals.group,

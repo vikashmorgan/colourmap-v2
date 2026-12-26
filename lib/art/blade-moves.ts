@@ -320,8 +320,8 @@ export const LAUNCH = pose({
 });
 /** Out of a flip: opened long, the blade back over the head, looking for the floor. */
 export const SPREAD = pose({
-  hilt: [0.12, 0.72, 0.1],
-  blade: [0.12, 0.7, -0.7],
+  hilt: [0.36, 0.66, 0.12],
+  blade: [0.34, 0.7, -0.62],
   twist: 0.1,
   lean: -0.16,
   tuck: 0.12,
@@ -339,18 +339,37 @@ export const LAND = pose({
 });
 /** In the air, arms up and ready to cut. */
 export const RISE = pose({
-  hilt: [0.16, 0.62, 0.2],
-  blade: [0.12, 0.9, -0.45],
+  hilt: [0.34, 0.6, 0.18],
+  blade: [0.3, 0.9, -0.32],
   lean: 0.12,
   tuck: 0.55,
 });
-/** Turning over: folded tight, the blade out to one side so it draws the circle. */
+/**
+ * Turning over, and each flip its own way. Once: long and open, an arc over the top, the blade far out.
+ * Twice: folded tight, the blade out to one side so it draws the circle. Three times: a ball, the blade
+ * held flat against the turn in front of the shins, a wheel of light round him.
+ */
+export const LAYOUT = pose({
+  hilt: [0.42, 0.56, 0.16],
+  blade: [0.62, 0.74, -0.2],
+  twist: 0.12,
+  lean: -0.2,
+  tuck: 0.2,
+  palm: [-0.5, 0.52, 0.06],
+});
 export const TUCKED = pose({
-  hilt: [0.2, 0.1, 0.42],
-  blade: [0.3, 0.5, 0.85],
+  hilt: [0.36, 0.14, 0.4],
+  blade: [0.5, 0.3, 0.82],
   lean: 0.7,
   tuck: 1,
 });
+export const BALL = pose({
+  hilt: [0.12, 0.08, 0.52],
+  blade: [0.16, -0.72, 0.68],
+  lean: 1.05,
+  tuck: 1,
+});
+export const FLIPS = [LAYOUT, TUCKED, BALL];
 export const BACKWARD = pose({
   hilt: [0.2, 0.1, 0.36],
   blade: [0.45, 0.25, 0.85],
@@ -368,6 +387,64 @@ export const REEL = pose({
   left: [-0.14, 0.34],
   right: [0.18, -0.36],
 });
+/** Swinging in on each other up there: both blades out in front, to meet between the two. */
+export const MEET = pose({
+  hilt: [0.1, 0.44, 0.54],
+  blade: [0.34, 0.8, 0.5],
+  twist: -0.12,
+  lean: 0.34,
+  tuck: 0.42,
+});
+/** Two blades met in the air: the arms flung up and back, the chest after them, the legs left behind. */
+export const FLUNG = pose({
+  hilt: [0.44, 0.5, 0.0],
+  blade: [0.66, 0.5, -0.56],
+  twist: 0.45,
+  lean: -0.72,
+  side: 0.16,
+  tuck: 0.28,
+  palm: [-0.5, 0.6, 0.1],
+});
+/** Going over backwards out of it. */
+export const TUMBLE = pose({
+  hilt: [0.4, 0.2, 0.3],
+  blade: [0.66, 0.3, 0.68],
+  twist: 0.2,
+  lean: 0.3,
+  tuck: 0.92,
+  palm: [-0.34, 0.1, 0.36],
+});
+/** Feet out for the floor. */
+export const BRACE = pose({
+  hilt: [0.44, 0.3, 0.0],
+  blade: [0.74, 0.3, -0.58],
+  twist: 0.4,
+  lean: 0.34,
+  tuck: 0.3,
+  palm: [-0.4, 0.3, 0.3],
+});
+/** Sliding back to a stop: low and wide, a hand down on the floor, the blade out behind. */
+export const SKID = pose({
+  hilt: [0.46, 0.2, -0.08],
+  blade: [0.8, 0.34, -0.48],
+  twist: 0.5,
+  lean: 0.7,
+  drop: 0.72,
+  left: [-0.3, 0.42],
+  right: [0.34, -0.4],
+  palm: [-0.2, -0.2, 0.46],
+});
+
+/**
+ * Meeting in the air (`u` under 0), then thrown back through it, `u` of the way (0..1); `over`: it
+ * turns right over on the way.
+ */
+export function blownPose(u: number, over: boolean): Pose {
+  if (u < 0) return MEET;
+  if (u < (over ? 0.3 : 0.6)) return FLUNG;
+  return over && u < 0.68 ? TUMBLE : BRACE;
+}
+
 /** Guard broken: on one knee, the blade hanging. */
 export const OPEN = pose({
   hilt: [0.36, -0.12, 0.26],
@@ -380,6 +457,121 @@ export const OPEN = pose({
   right: [0.16, -0.38],
   palm: [-0.22, -0.18, 0.4],
 });
+/**
+ * Held poses, for the moments in between and from far off (asked 2026-12-26: "more like power pauses in
+ * between the fights … when they're in the distance"). Yours are ready to begin; Eclipse's have all
+ * the time in the world.
+ */
+export const POWER: Record<'you' | 'rival', Pose[]> = {
+  you: [
+    // The blade level over the head, its point on them; the other hand out after it.
+    pose({
+      hilt: [0.42, 0.72, -0.02],
+      blade: [-0.12, 0.1, 1],
+      twist: 0.75,
+      lean: -0.04,
+      side: 0.06,
+      drop: 0.34,
+      left: [-0.16, 0.56],
+      right: [0.26, -0.46],
+      palm: [-0.1, 0.46, 0.62],
+    }),
+    // Down on a bent knee, the blade swept low behind, the hand open in front of the face.
+    pose({
+      hilt: [0.46, 0.04, -0.18],
+      blade: [0.62, -0.06, -0.78],
+      twist: 0.7,
+      lean: 0.4,
+      drop: 0.62,
+      left: [-0.2, 0.52],
+      right: [0.36, -0.52],
+      palm: [-0.2, 0.42, 0.5],
+    }),
+    // Upright, the blade held straight up at the shoulder in both hands.
+    pose({
+      hilt: [0.36, 0.42, 0.12],
+      blade: [0.1, 0.99, -0.1],
+      twist: 0.5,
+      lean: -0.02,
+      drop: 0.26,
+      left: [-0.24, 0.4],
+      right: [0.3, -0.38],
+    }),
+    // Side on, the arm and the blade one long line at them.
+    pose({
+      hilt: [0.22, 0.5, 0.6],
+      blade: [-0.08, 0.06, 1],
+      twist: -0.85,
+      lean: 0.12,
+      drop: 0.4,
+      left: [-0.22, -0.52],
+      right: [0.14, 0.5],
+      palm: [-0.62, 0.52, -0.1],
+    }),
+  ],
+  rival: [
+    // Arms wide, the blade low at its side: come, then.
+    pose({
+      hilt: [0.6, 0.16, 0.06],
+      blade: [0.62, -0.62, 0.48],
+      twist: 0.02,
+      lean: -0.14,
+      drop: 0.04,
+      left: [-0.24, 0.06],
+      right: [0.24, -0.06],
+      palm: [-0.62, 0.2, 0.1],
+    }),
+    // The blade level behind the shoulders, the hand held out to take you.
+    pose({
+      hilt: [0.46, 0.48, -0.12],
+      blade: [0.9, 0.22, -0.36],
+      twist: 0.62,
+      lean: 0.1,
+      drop: 0.3,
+      left: [-0.18, 0.54],
+      right: [0.28, -0.44],
+      palm: [-0.16, 0.44, 0.64],
+    }),
+    // Crouched long and low like something about to spring.
+    pose({
+      hilt: [0.5, 0.3, -0.16],
+      blade: [0.5, 0.62, -0.6],
+      twist: 0.8,
+      lean: 0.62,
+      drop: 0.8,
+      left: [-0.26, 0.6],
+      right: [0.4, -0.6],
+      palm: [-0.24, -0.02, 0.52],
+    }),
+    // Drawn up tall, the blade raised over the shoulder, pointing at the sky.
+    pose({
+      hilt: [0.44, 0.7, 0.04],
+      blade: [0.36, 0.92, -0.14],
+      twist: 0.36,
+      lean: -0.1,
+      drop: 0.06,
+      left: [-0.14, 0.2],
+      right: [0.18, -0.2],
+      palm: [-0.4, -0.06, 0.16],
+    }),
+  ],
+};
+/** How long a pose is held before the blade goes round again (s). */
+export const POWER_HOLD = 2.3;
+
+/** Pose `n`, `t` seconds in: he sinks a little into it and breathes. */
+export function powerPose(who: 'you' | 'rival', n: number, t: number): Pose {
+  const p = POWER[who][n % POWER[who].length];
+  const settle = 0.05 * (1 - Math.exp(-2.2 * t));
+  const breath = Math.sin(t * 2.4) * 0.012;
+  return {
+    ...p,
+    hilt: [p.hilt[0], p.hilt[1] + breath, p.hilt[2]],
+    lean: p.lean + breath,
+    drop: p.drop + settle,
+  };
+}
+
 /** Two blades locked, everything behind it. */
 export const LOCKED = pose({
   hilt: [0.1, 0.42, 0.44],
@@ -616,8 +808,8 @@ export const KEYS: Record<MoveId, Key[]> = {
     },
     {
       at: -0.29,
-      hilt: [0.0, 0.6, 0.24],
-      blade: [-0.1, 0.92, -0.38],
+      hilt: [0.02, 0.62, 0.42],
+      blade: [-0.12, 0.98, 0.14],
       twist: -0.3,
       turn: -Math.PI * 0.42,
       drop: 0.1,
@@ -710,9 +902,9 @@ export const KEYS: Record<MoveId, Key[]> = {
   ],
   // Straight down out of a jump.
   fall: [
-    { at: -0.32, hilt: [0.14, 0.62, 0.2], blade: [0.12, 0.9, -0.45], lean: 0, tuck: 0.6 },
-    { at: -0.18, hilt: [0.06, 0.8, 0.02], blade: [0.05, 0.4, -0.92], lean: -0.24, tuck: 0.7 },
-    { at: -0.05, hilt: [0.04, 0.72, 0.34], blade: [0, 0.95, 0.3], lean: 0.15, tuck: 0.35 },
+    { at: -0.32, hilt: [0.34, 0.6, 0.18], blade: [0.3, 0.9, -0.32], lean: 0, tuck: 0.6 },
+    { at: -0.18, hilt: [0.36, 0.76, 0.02], blade: [0.3, 0.42, -0.86], lean: -0.24, tuck: 0.7 },
+    { at: -0.05, hilt: [0.2, 0.74, 0.36], blade: [0.2, 0.93, 0.3], lean: 0.15, tuck: 0.35 },
     {
       at: 0,
       hilt: [0, 0.32, 0.56],
@@ -728,9 +920,9 @@ export const KEYS: Record<MoveId, Key[]> = {
   ],
   // The blade locked out over the head: the body's own turn swings it.
   wheel: [
-    { at: -0.46, hilt: [0.14, 0.4, 0.34], blade: [0.2, 0.8, 0.4], lean: 0.4, tuck: 1 },
-    { at: -0.34, hilt: [0.08, 0.7, 0.2], blade: [0.12, 0.9, -0.3], lean: 0.1, tuck: 0.95 },
-    { at: -0.1, hilt: [0.04, 0.76, 0.24], blade: [0.05, 0.98, 0.05], lean: 0.05, tuck: 0.8 },
+    { at: -0.46, hilt: [0.36, 0.36, 0.34], blade: [0.46, 0.7, 0.5], lean: 0.4, tuck: 1 },
+    { at: -0.34, hilt: [0.36, 0.64, 0.2], blade: [0.3, 0.9, -0.2], lean: 0.1, tuck: 0.95 },
+    { at: -0.1, hilt: [0.22, 0.74, 0.32], blade: [0.18, 0.97, 0.12], lean: 0.05, tuck: 0.8 },
     {
       at: 0,
       hilt: [0, 0.34, 0.56],
@@ -745,9 +937,9 @@ export const KEYS: Record<MoveId, Key[]> = {
     ...homeLow(0.33),
   ],
   comet: [
-    { at: -0.62, hilt: [0.16, 0.24, 0.4], blade: [0.3, 0.5, 0.8], lean: 0.55, tuck: 1 },
-    { at: -0.5, hilt: [0.1, 0.42, 0.34], blade: [0.2, 0.8, 0.5], lean: 0.5, tuck: 1 },
-    { at: -0.14, hilt: [0.05, 0.76, 0.22], blade: [0.05, 0.98, -0.05], lean: 0.05, tuck: 0.9 },
+    { at: -0.62, hilt: [0.36, 0.2, 0.4], blade: [0.5, 0.36, 0.8], lean: 0.55, tuck: 1 },
+    { at: -0.5, hilt: [0.36, 0.36, 0.36], blade: [0.48, 0.66, 0.56], lean: 0.5, tuck: 1 },
+    { at: -0.14, hilt: [0.24, 0.74, 0.3], blade: [0.2, 0.97, 0.08], lean: 0.05, tuck: 0.9 },
     {
       at: 0,
       hilt: [0, 0.32, 0.55],
@@ -790,10 +982,10 @@ export const KEYS: Record<MoveId, Key[]> = {
     ...homeRight(0.37),
   ],
   finish: [
-    { at: -0.7, hilt: [0.16, 0.24, 0.4], blade: [0.3, 0.5, 0.8], lean: 0.5, tuck: 1 },
-    { at: -0.52, hilt: [0.1, 0.42, 0.34], blade: [0.2, 0.8, 0.5], lean: 0.5, tuck: 1 },
-    { at: -0.15, hilt: [0.26, 0.72, 0.12], blade: [0.4, 0.8, -0.4], twist: 0.6, tuck: 0.8 },
-    { at: -0.04, hilt: [0.2, 0.62, 0.34], blade: [0.3, 0.9, 0.32], twist: 0.35, tuck: 0.3 },
+    { at: -0.7, hilt: [0.36, 0.2, 0.4], blade: [0.5, 0.36, 0.8], lean: 0.5, tuck: 1 },
+    { at: -0.52, hilt: [0.36, 0.36, 0.36], blade: [0.48, 0.66, 0.56], lean: 0.5, tuck: 1 },
+    { at: -0.15, hilt: [0.38, 0.7, 0.12], blade: [0.44, 0.8, -0.36], twist: 0.6, tuck: 0.8 },
+    { at: -0.04, hilt: [0.26, 0.62, 0.38], blade: [0.3, 0.9, 0.34], twist: 0.35, tuck: 0.3 },
     {
       at: 0,
       hilt: [0.02, 0.36, 0.56],
