@@ -16,6 +16,7 @@ import {
   carve,
   egg,
   letGo,
+  melt,
   type P3,
   rod,
   type Solid,
@@ -25,15 +26,16 @@ import {
 } from '@/components/dali/solids';
 import { bend } from '@/components/mothership/lantern-suit';
 import type { PirateId } from '@/lib/art/pirates';
+import type { BeltKind, PlateKind } from './armour';
 import { drayHead } from './dray-head';
 import { frame, hand, rest } from './frame';
-import { type Arm, jacket, over, type Scute, scutes } from './jacket';
+import { buildHead, type HeadKind, IRON } from './heads';
+import { type Arm, jacket, over, roomFor, type Scute, scutes } from './jacket';
 import { hide } from './leather';
 import { buildLizardPirate } from './lizards';
 import { guides, type Mane, strands } from './mane';
 import { C, join, mesh, type Paint, paints } from './paint';
 import { rayRifle } from './rifle';
-import { haskHead, tamberHead } from './robot-heads';
 
 export interface PirateView {
   group: THREE.Group;
@@ -80,12 +82,20 @@ const strand = (p: Paint, geo: THREE.BufferGeometry, to: THREE.Group, rough?: nu
 /** How many hairs his coat has on a computer. */
 export const COAT_HAIRS = 46000;
 
+/** What he wears that can be changed for another. */
+export const HASK: { head: HeadKind; chest: PlateKind; belt: BeltKind } = {
+  head: 'mask',
+  chest: 'cuirass',
+  belt: 'links',
+};
+
 /** Captain Hask: iron, under one great dark fur with pale ends, a red light blade held low. */
 function hask(p: Paint): Made {
   const {
     legs,
     top: g,
     m,
+    lines,
   } = frame(p, {
     plate: '#7d746c',
     under: '#3b3532',
@@ -97,6 +107,8 @@ function hask(p: Paint): Made {
     turn: [-0.3, 0.4],
     cloth: p.metal('#1a1614', 0.3, 0.55),
     boot: '#2a2422',
+    trim: IRON.trim,
+    ...HASK,
   });
   const sh = [V(-0.255, 1.5, -0.01), V(0.255, 1.5, -0.01)];
   const wr = [V(-0.47, 0.99, 0.14), V(0.5, 0.98, 0.05)];
@@ -153,12 +165,31 @@ function hask(p: Paint): Made {
     const u = smooth(1.35, 0.38, y);
     return Math.max((Math.hypot(x, (z + 0.02) * 1.28) - (0.19 + 0.15 * u)) * 0.78, y - 1.1);
   };
+  // His legs push it out where they stand forward, and stay out of it.
+  const legRoom = (r: number): Solid => {
+    const [l0, l1] = lines.map(([hip, knee, ankle]) => {
+      const [up, low] = [rod(a(hip), a(knee), 0.105, 0.09), rod(a(knee), a(ankle), 0.095, 0.08)];
+      return (x: number, y: number, z: number) => Math.min(up(x, y, z), low(x, y, z)) - r;
+    });
+    return (x, y, z) => Math.min(l0(x, y, z), l1(x, y, z));
+  };
+  const [round, room] = [legRoom(0.065), legRoom(0.02)];
   const neck = rod([0, 1.58, 0.03], [0, 2.1, 0.03], 0.105, 0.15);
   const coat: Solid = (x, y, z) =>
     carve(
-      carve(carve(whole(x, y, z), -open(x, y, z), 0.05), -inside(x, y, z), 0.03),
-      -neck(x, y, z),
-      0.04,
+      carve(
+        carve(
+          y > 0.95
+            ? whole(x, y, z)
+            : melt(whole(x, y, z), Math.max(round(x, y, z), 0.37 - y, y - 0.85), 0.09),
+          -open(x, y, z),
+          0.05,
+        ),
+        -inside(x, y, z),
+        0.03,
+      ),
+      -Math.min(neck(x, y, z), y > 0.95 ? 1 : room(x, y, z)),
+      0.03,
     );
   // On a phone the skin is already the colour of the fur over it.
   const skin = skinOf(coat, [-0.75, 0.28, -0.5], [0.75, 1.95, 0.5], p.cell(0.02, 1.5), () =>
@@ -229,8 +260,8 @@ function hask(p: Paint): Made {
   g.add(lamp);
   rest(g, p, m.dark, -1, wr[1], el[1], V(-1, 0, 0.3));
   const head = headAt(HEAD.clone().add(V(0, 0.022, 0.012)));
-  const f = haskHead(p);
-  f.scale.setScalar(1.17);
+  const f = buildHead(HASK.head, p, IRON);
+  f.scale.setScalar(1.12);
   f.rotation.x = 0.06;
   head.add(f);
   return { legs, top: g, head, turn: 0.45, hair: [fur], size: 1.1 };
@@ -265,6 +296,8 @@ function dray(p: Paint): Made {
     turn: [-0.15, 0.5],
     cloth: leather,
     boot: '#241812',
+    trim: '#b9aca0',
+    belt: 'crossed',
     human: true,
   });
   const arms = armsTo(
@@ -402,6 +435,9 @@ function tamber(p: Paint): Made {
     turn: [-0.4, 0.25],
     cloth: p.metal('#1d1712', 0.2, 0.6),
     boot: '#33241a',
+    trim: '#b98a52',
+    chest: 'bands',
+    belt: 'pouches',
   });
   const W = [V(-0.24, 1.36, 0.235), V(0.4, 0.97, 0.07)];
   const arms = armsTo(
@@ -438,6 +474,7 @@ function tamber(p: Paint): Made {
       trim: p.metal('#2a1a0e', 0.1, 0.5),
     },
     arms,
+    roomFor([legs]),
   );
   // The rifle lies back over the shoulder.
   const at = V(-0.235, 1.43, 0.275);
@@ -449,7 +486,7 @@ function tamber(p: Paint): Made {
   g.add(gun);
   rest(g, p, m.dark, -1, W[1], arms[1][1], V(-1, 0, 0.3));
   const head = headAt(HEAD.clone().add(V(0, 0.012, 0.004)));
-  const f = tamberHead(p);
+  const f = buildHead('visor', p);
   f.scale.setScalar(1.08);
   f.rotation.set(0.02, 0, -0.05);
   head.add(f);

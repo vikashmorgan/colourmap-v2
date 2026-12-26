@@ -18,6 +18,7 @@ import {
   V,
 } from '@/components/dali/solids';
 import { bend } from '@/components/mothership/lantern-suit';
+import { type BeltKind, belt, breastplate, type PlateKind } from './armour';
 import { box, C, cut, mesh, type Paint } from './paint';
 
 /** A leg from hip to ankle: cloth or plate, and a heavy boot on the floor. */
@@ -182,6 +183,7 @@ export function leg(
       k.rotation.y = Math.PI / 2;
     }
   }
+  return [hip, knee, ankle];
 }
 /** A hand hanging at ease: wrist at the top, palm toward +z, thumb on `side`. */
 function restHand(p: Paint, mat: THREE.Material, side: 1 | -1) {
@@ -220,6 +222,11 @@ export interface Look {
   turn: [number, number];
   cloth: THREE.Material;
   boot: string;
+  belt: BeltKind;
+  /** The metal of the rivets and buckles. */
+  trim: string;
+  /** What is over the chest; nothing on a man in a shirt. */
+  chest?: PlateKind;
   human?: boolean;
 }
 /** Legs, hips and a chest: armour, or a man in a black shirt. */
@@ -231,9 +238,9 @@ export function frame(p: Paint, l: Look) {
     dark: p.metal('#1c1816', 0.6, 0.5),
     glow: p.glow(l.glow, 2.2),
   };
-  l.feet.forEach((f, i) => {
+  const lines = l.feet.map((f, i) => {
     const s = i ? 1 : -1;
-    leg(legs, p, s, V(s * 0.1, HIP - 0.04, 0), V(...f), l.turn[i], {
+    return leg(legs, p, s, V(s * 0.1, HIP - 0.04, 0), V(...f), l.turn[i], {
       cloth: l.cloth,
       plate: l.human ? undefined : [l.plate, l.under],
       boot: l.boot,
@@ -264,20 +271,13 @@ export function frame(p: Paint, l: Look) {
     return (x, y, z) => {
       const ax = Math.abs(x);
       let d = w(x, y, z);
-      if (y > 1.27 && y < 1.6 && z > 0)
-        d -=
-          0.012 *
-          smooth(1.3 + ax * 0.3, 1.305 + ax * 0.3, y) *
-          smooth(1.57, 1.56, y) *
-          smooth(0.0, 0.03, z);
-      if (z > 0 && y > 1.29) d = cut(d, ax - 0.011, 0.02);
       if (y < 1.3)
         for (const q of [1.245, 1.185, 1.125])
           d = cut(d, Math.abs(y - q - ax * 0.3) - 0.004, 0.009);
       return d;
     };
   })();
-  const [plate, dark, skin] = [C(l.plate).multiplyScalar(0.7), C('#1b1715'), C('#7e523a')];
+  const [dark, skin] = [C('#1b1715'), C('#7e523a')];
   mesh(
     skinOf(chest, [-0.3, 0.86, -0.18], [0.3, 1.76, 0.18], p.cell(0.008), (x, y, z) =>
       l.human
@@ -289,9 +289,7 @@ export function frame(p: Paint, l: Look) {
                 ? smooth(-0.004, 0.004, y - 1.5 - Math.min(1, Math.abs(x) / 0.09) ** 2 * 0.09)
                 : 0,
           )
-        : z > 0 && y > 1.3 + Math.abs(x) * 0.3 && y < 1.565 && Math.abs(x) > 0.012
-          ? plate
-          : dark,
+        : dark,
     ),
     new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -315,33 +313,16 @@ export function frame(p: Paint, l: Look) {
       g,
     );
   }
-  if (!l.human) {
-    const slit = mesh(new THREE.CapsuleGeometry(0.0055, 0.2, 6, 12), m.glow, g);
-    slit.position.set(0, 1.44, 0.117);
-    slit.rotation.x = -0.05;
-  }
-  const belt = mesh(new THREE.TorusGeometry(0.168, 0.024, 12, 60), p.metal('#241a14', 0.2, 0.5), g);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.set(1, 0.73, 1.5);
-  belt.position.y = 1.0;
-  // The pirates' mark: a ring of light not quite closed, like their crescent ship.
-  const buckle = mesh(
-    new THREE.CylinderGeometry(0.034, 0.037, 0.016, 36),
-    p.metal(l.plate, 1, 0.25),
-    g,
-  );
-  buckle.rotation.x = Math.PI / 2;
-  buckle.position.set(0, 1.0, 0.146);
-  const dot = mesh(new THREE.TorusGeometry(0.02, 0.0034, 8, 40, 4.4), m.glow, g);
-  dot.position.set(0, 1.0, 0.156);
-  dot.rotation.z = 2.51;
+  if (l.chest) breastplate(g, p, l.chest, chest, l.plate, l.trim);
+  belt(g, p, l.belt, l.plate, l.trim);
   if (!l.human)
     for (const s of [-1, 1]) {
       const r = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 12), m.plate, g);
       r.position.set(s * 0.047, 1.655, 0.03);
       r.rotation.z = -s * 0.12;
     }
-  return { legs, top: g, m };
+  /** `lines`: the hip, the knee and the ankle of each leg. */
+  return { legs, top: g, m, lines };
 }
 export function rest(
   g: THREE.Group,

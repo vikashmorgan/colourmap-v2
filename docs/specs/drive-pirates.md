@@ -14,27 +14,45 @@ The people of the pirate side of the space game: `components/pirates/`, `lib/art
   jackets." "They can also have no jackets as we have now."
 - "When I mean cool jackets, generally I imagine them having open jackets. Without the buttons being
   buttoned."
+- After the first pictures, on Hask: "I don't like his face and his mask … one more like MF Doom, one
+  more like just black glass"; "an armor breastplate without the orange line in the middle"; "we'll
+  use different heads of it for more characters." The fur stays.
+- On Tamber's head: "really, really good. So more heads like that", without "the yellow eye inside":
+  "one big yellow eye in the middle, like a Cyclops version, or more antennas versions", "or just the
+  eye". "The textile doesn't fit with the leg. It crosses, overlaps." "I don't like that belt."
 
 ## Rules
 
 - Every jacket and coat hangs **open**. None has buttons.
 - Robots have no hair. Fur is something they wear.
-- No hats, hooks, eyepatches or skulls. Their mark is a ring of light not quite closed, on the belt.
+- No hats, hooks, eyepatches or skulls. Nothing glows on a chest or a belt.
+- A coat falls round the legs, never through them.
 - They talk little, and calmly.
 
 ## Who
 
 | Who | What | Wears |
 | --- | --- | --- |
-| **Captain Hask** | iron robot, two red slits for eyes, black blades swept off the crown, a red light blade held low | a great dark fur coat with pale ends |
+| **Captain Hask** | iron robot behind a beaten iron mask, a plain breastplate, a belt of iron plates, a red light blade held low | a great dark fur coat with pale ends |
 | **Dray** | the one human: long brown hair, short beard, hands in his pockets | a red crocodile jacket, horn plates on the shoulders and down the back |
-| **Tamber** | brass robot of the shipyard, one round eye behind a welder's window, a ray rifle over the shoulder | a long coat of small lizard scales |
+| **Tamber** | brass robot of the shipyard, a window of black glass and two breathing cans, banded armour, a ray rifle over the shoulder | a long coat of small lizard scales |
 | **Skarn** | broad robot lizard | a black crocodile jacket with a fur collar |
 | **Vesk** | thin, crested robot lizard, leaning on a ray rifle | a long coat of old burgundy hide, slit for the tail |
 | **Grit** | thin robot lizard, low in the knees, an unlit hilt in hand | nothing: bare copper |
 
 The lizards have the same two bodies as in the light blade fights (`drive-blade.md`, "The lizard
 men"), without the drifter's hat. The names and who wears what are proposals.
+
+## Heads, breastplates, belts
+
+Each is its own piece, so any goes on any robot (`heads.ts`, `armour.ts`). What Hask wears is `HASK` in
+`crew.ts`: a proposal until it is chosen.
+
+- Heads: `visor` (black glass in a bell), `cyclops` (one great round eye), `eye` (one small eye),
+  `aerials`, `crown` (seven aerials), `glass` (all of the face black glass), `mask` (a hull plate beaten
+  into a face, our own design), `warlord` (that mask with a crest and aerials). In brass or in iron.
+- Breastplates: `cuirass`, `bands`, `twin` (two plates and three buckles), `hull` (cut from a ship).
+- Belts: `buckle`, `crossed`, `links` (iron plates), `pouches`.
 
 ## How they are made
 
