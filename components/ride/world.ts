@@ -6,10 +6,12 @@
 import * as THREE from 'three';
 import { marsCrystals } from '@/components/space/crystal-land';
 import { desertTown } from '@/components/space/desert-town';
+import { dustWalkers } from '@/components/space/dust-walkers';
 import { fallenRing } from '@/components/space/fallen-ring';
 import { formations } from '@/components/space/formations';
 import { marsSkyDome, stepAir } from '@/components/space/mars-air';
 import { marsCity } from '@/components/space/mars-city';
+import { marsEggs } from '@/components/space/mars-eggs';
 import { boulders, marsMoon, mesas } from '@/components/space/mars-land';
 import { dustDevils } from '@/components/space/mars-life';
 import { marsRock } from '@/components/space/mars-rock';
@@ -56,6 +58,7 @@ export function rideWorld(): RideWorld {
   liftRocks(rocks, ground);
   const devils = dustDevils();
   const wall = stormWall();
+  const walkers = dustWalkers();
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
   const moon = marsMoon();
@@ -73,6 +76,8 @@ export function rideWorld(): RideWorld {
     rocks,
     devils,
     wall,
+    walkers,
+    marsEggs(),
     spindrift(),
     ring,
     moon,
@@ -100,6 +105,7 @@ export function rideWorld(): RideWorld {
       stepAir(t);
       tick(devils, t);
       tick(wall, t);
+      tick(walkers, t);
       city.update(t);
       crystals.update(t, camera);
     },

@@ -54,7 +54,7 @@ export const REBEL_NAMES: Record<RebelKind, string> = {
   lanternRim: 'Lantern (neon rim)',
   lanternBall: 'Lantern (you)',
   robotGlass: 'Robot (glass helmet)',
-  shades: 'Shades (you)',
+  shades: 'Shades (extra)',
 };
 
 export interface RebelView {
@@ -454,7 +454,7 @@ const bootGeometry = (k: number) =>
   new THREE.CapsuleGeometry(0.095 * k, 0.17 * k, 6, 20).rotateX(Math.PI / 2).scale(1, 0.8, 1);
 
 /**
- * Shades, the other one you can be (asked 2026-12-25, with a photo: "Add this guy as main character
+ * Shades, an extra you can swap to (asked 2026-12-25, with a photo: "Add this guy as main character
  * too"): bare-headed in round dark glasses and an open black shirt, as tall as your Lantern, with
  * the same two chrome bottles on his back.
  */
