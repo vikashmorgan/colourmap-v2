@@ -13,6 +13,7 @@ import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
+import { Walker } from '@/components/space/walker';
 import {
   type EggEvent,
   type Eggs,
@@ -62,7 +63,6 @@ import {
   stepRide,
   swapGun,
   takeEvents,
-  WALK,
   youAt,
 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
@@ -202,10 +202,11 @@ export class RideScene {
   private fx: RayFx;
   private dust: Dust;
   private fire: FireBreath;
-  /** Marks in the sand, and what draws them out: its tail, your boots, each snail's sole. */
+  /** Marks in the sand, and what draws them out: its tail, each snail's sole. */
   readonly tracks: Tracks;
   private tail: Trail;
-  private boots: Trail;
+  /** Your own two feet, once you are off its back. */
+  private feet: Walker;
   private furrows = new Map<number, Trail>();
   /** How far its wings are open, and seconds since they began to. */
   private spread = 0;
@@ -320,7 +321,11 @@ export class RideScene {
     this.fire = new FireBreath(this.phone ? 260 : 520);
     this.tracks = new Tracks(this.phone ? 500 : 1200, this.world.ground.sand);
     this.tail = new Trail(this.tracks, 'tail', 1);
-    this.boots = new Trail(this.tracks, 'boot', 0.85, 0.17);
+    const { floor, sand } = this.world.ground;
+    this.feet = new Walker(
+      { leg: 1.2, wide: 0.16 },
+      { floor, sand, tracks: this.tracks, dust: this.dust },
+    );
     this.scene.add(this.saber.group);
     this.scene.add(this.fx.group, this.dust.points, this.fire.group, this.tracks.mesh);
     // The first wave's crabs are made now, while the desert loads.
@@ -751,7 +756,6 @@ export class RideScene {
     const back = PLAN.tail - 2.5;
     const [s, c] = [Math.sin(l.yaw), Math.cos(l.yaw)];
     this.tail.go(l.pos[0] - s * back, l.pos[1] - c * back, !l.air && this.air < 0.2);
-    this.boots.go(...r.you.pos, !r.riding && !r.jump && r.on === null);
     for (const { id, snail } of r.wild) {
       const v = this.furrows.get(id) ?? new Trail(this.tracks, 'furrow', 1.5);
       this.furrows.set(id, v);
@@ -810,10 +814,14 @@ export class RideScene {
         bank: -snail.turn * 0.2 * pace,
       });
     } else {
-      const { pos, y, yaw, speed } = r.you;
+      const { pos, y, yaw } = r.you;
       g.position.set(pos[0], y, pos[1]);
       g.rotation.set(0, yaw + (cut ? cut.yaw * this.aimUp : r.aim.yaw * this.aimUp), 0);
-      this.you.update(this.t, r.jump ? 1 : Math.min(1, Math.abs(speed) / WALK));
+      if (r.jump) this.you.update(this.t, 1);
+      else {
+        this.feet.go(g, dt);
+        this.you.update(this.t, 0, this.feet);
+      }
       this.you.aim(this.aimUp, arm.tilt, kick);
       if (r.jump) {
         // One somersault about your hips on the way across.

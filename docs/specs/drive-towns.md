@@ -93,5 +93,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
   of the gate and at each way into the market, two barrels on the street, one camp fire out on the sand.
   Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
-- Six clear spots in the Pirate town (`PIRATE_SPOTS`) wait for the pirates who have names.
+- **The pirates who have names** stand in the Pirate town (`PIRATE_SPOTS`): Hask before the tavern, Dray
+  inside the gate, Tamber in the shipyard, two robot lizards on guard at the gate and one by the pit. They
+  turn their heads to you when you come near, and are drawn only from 55 m on.
 - Next, once the look is settled: a light outline of each town on Mars with a way in.

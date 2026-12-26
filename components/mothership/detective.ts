@@ -97,8 +97,11 @@ export interface DetectiveRig {
     fist: THREE.Object3D;
     size: { leg: [number, number]; arm: [number, number]; fist: number };
   };
-  /** Walks at `walk` (1 = TOP_SPEED), or stands at 0. */
-  stride(t: number, walk: number): void;
+  /**
+   * Walks at `walk` (1 = TOP_SPEED), or stands at 0. `at` is how far through his two steps he is
+   * (0..1, his right foot landing at 0), when somebody else keeps the time.
+   */
+  stride(t: number, walk: number, at?: number): void;
   /** Lays the coat over a saddle, once the legs are astride. */
   drape(): void;
   /** Closes his right hand round what he holds. */
@@ -310,12 +313,13 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
     close() {
       holding = true;
     },
-    stride(t, walk) {
+    stride(t, walk, at) {
       const speed = (Math.max(0, walk) * TOP_SPEED) / size;
       const pace = paceAt(speed);
       const w = Math.min(1, speed / 0.5);
       const still = 1 - w;
       phase = (phase + (Math.min(0.1, Math.max(0, t - (last ?? t))) * speed) / pace.stride) % 1;
+      if (at !== undefined) phase = at - Math.floor(at);
       last = t;
       const P = phase * Math.PI * 2;
       const hips = bones[HIPS];

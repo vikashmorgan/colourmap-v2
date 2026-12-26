@@ -112,8 +112,50 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   thin orange spark climbs between them and leaps off the short one. To strike, he brings the lance
   down at someone in front of him and the electricity jumps there and crawls over them. Nobody in the
   mothership is struck yet: he only stands guard. `components/mothership/shock-fork.ts`.
-- Both stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
+- **The bare robots** (2026-12-26, with a picture of the Hunter: "Show me more robot heads like that
+  without the cowboy hat … without clothes under the jacket, so it's all like robotic breastplate, and
+  without the scarf"). Five heads from the Hunter's, always a dark visor, plates on the jaw and round
+  ear pieces: 1 plain, 2 two swept antennas, 3 a crest, 4 glass up over the forehead, 5 a heavy brow
+  and one long antenna. "keep the antennas straight." The warm line of light on the visor can be left
+  off ("without the yellow line to see how it would look"). Number 6 is gone ("the one I like the
+  least"), and so are the open ribs, the belt button and the yellow light on the chest; two of them
+  have a small disc of black glass there instead.
+  - Crests of number 3: a **Roman brush** ("much more like a Roman helmet with the red brosse on top"),
+    stiff red bristles in a bronze holder along the crown, as high in front as on top
+    ("has to be higher on the front part") and shorter down the back. The holder starts well above the
+    brow and the front bristles reach forward from there, so the forehead is bare ("a bit more
+    forehead … the top part stays up as it is"). Red, or the brown of the fur jackets. It fits any head
+    whose middle line it is given (`roman-brush.ts`); or a **fish's
+    fin** ("needs to look more like fish fins"), bronze spines with a skin of metal between them and a
+    notched edge, in three shapes: sail, spines, tail.
+  - Jackets, always open, "more straight, more loose", in one fall from the shoulder: a **captain's
+    coat** on 2, 4 and 5 ("a bit like a blazer but more pirate, like captain style of jacket"), whose
+    lapels run down the whole open front into long tails, with folded cuffs and dull bronze buttons; a
+    **pilot's jacket** on 1 and 3 ("Second World War Air Force sort of jackets … with the fur on the
+    sides"), short and gathered at the waist, with sheepskin on its collar, edges, cuffs and hem, and
+    no badges.
+  - Robot legs, plated, with two-toed feet; number 5 has a pirate's striped trousers with quilted knee
+    patches, and bucket boots.
+  - On a phone the sheepskin and the brush have fewer, wider hairs. None of them is in the mothership
+    yet. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
+- They all stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
   folds and armour come from `components/mothership/tailor.ts`.
+- **Feet on the ground** (2026-12-26: "I love the way the robots move together … Work on the ways the
+  boots, the feet, and how it connects to the sand a little bit"). A foot that is down stays on its one
+  place in the world until it leaves, whatever the speed; it lands on its heel, lies flat on the slope,
+  and pushes off over its ball. In sand it sinks in about four centimetres, leaves its own print (a
+  boot's tread, or a robot's two toes) with a lip of pushed-up sand, and a small puff of dust. On rock
+  and in the hangar there is none of that. For anybody with hips and knees:
+  `lib/art/footfall.ts` (where the feet are), `components/space/walker.ts` (the legs, the prints, the
+  dust).
+  - The body over them ("the body looks very rigid. It can have a bit more contrapposto style, you
+    know, not too much, but a little bit more. More natural feeling of movement"): the hips go over
+    the leg that stands and rise on its side, the shoulders tilt and turn the other way, a little
+    late, the arms swing after them, and the head stays calm. Coming to a halt, the weight rests on
+    one leg; the other foot is loose, a little in front, toes out. Each has their own amount of it
+    and their own timing, so nobody marches in step (`lib/art/carriage.ts`). Whoever aims goes steady.
+  - In the game: the Rebels who pace the hangar, and you on foot in the lizard ride. The detective keeps
+    his own walk and his coat's swing, in time with these feet.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,

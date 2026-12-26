@@ -46,6 +46,15 @@ describe('marks in the sand', () => {
     expect(MARK_SIZE.dot[0]).toBeLessThan(MARK_SIZE.boot[0]);
   });
 
+  it('lays a single print low, so the foot standing in it is not covered', () => {
+    const t = new Tracks(4, flat);
+    for (const mark of ['sole', 'toes'] as const) expect(t.press(mark, 0, 0, 0)).toBe(true);
+    for (const [, y] of [...corners(t, 0), ...corners(t, 1)]) {
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(0.03);
+    }
+  });
+
   it('gives the place of the oldest mark to a new one', () => {
     const t = new Tracks(2, flat);
     for (const x of [1, 2, 3]) t.press('boot', x, 0, 0);
