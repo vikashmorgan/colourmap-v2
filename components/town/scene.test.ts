@@ -23,6 +23,9 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+// Every test builds a whole town: 8 to 15 seconds on a busy CI machine.
+vi.setConfig({ testTimeout: 60_000 });
+
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
 import { MARKET, PIERS, type TownSide } from '@/lib/art/faction-towns';

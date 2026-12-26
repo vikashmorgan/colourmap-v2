@@ -12,16 +12,51 @@ const head = (kind: HeadKind) => {
   return { g, part, box: new THREE.Box3().setFromObject(g) };
 };
 
+/** What is met first at each height, from the front, on the line `x`: only triangles across it count. */
+function front(g: THREE.Object3D, x: number, heights: number[]) {
+  const first = heights.map(() => ({
+    z: Number.NEGATIVE_INFINITY,
+    on: null as THREE.Object3D | null,
+  }));
+  const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  g.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const at = o.geometry.attributes.position;
+    const index = o.geometry.index;
+    const n = index ? index.count : at.count;
+    for (let i = 0; i < n; i += 3) {
+      [a, b, c].forEach((v, k) => {
+        v.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+      });
+      if (Math.min(a.x, b.x, c.x) > x || Math.max(a.x, b.x, c.x) < x) continue;
+      // Where the triangle's edges cross the line, from low to high.
+      const cut = [
+        [a, b],
+        [b, c],
+        [c, a],
+      ]
+        .filter(([p, q]) => p.x > x !== q.x > x)
+        .map(([p, q]) => p.clone().lerp(q, (x - p.x) / (q.x - p.x)))
+        .sort((p, q) => p.y - q.y);
+      if (cut.length < 2) continue;
+      const [lo, hi] = cut;
+      heights.forEach((y, k) => {
+        if (y < lo.y || y > hi.y || hi.y === lo.y) return;
+        const z = lo.z + ((hi.z - lo.z) * (y - lo.y)) / (hi.y - lo.y);
+        if (z > first[k].z) first[k] = { z, on: o };
+      });
+    }
+  });
+  return first.map((f) => f.on);
+}
+
 describe('the robot heads', () => {
   it('all show a line of light across a dark visor to someone in front of them', () => {
+    const heights = Array.from({ length: 130 }, (_, i) => -0.03 + i * 0.001);
     for (const kind of HEAD_KINDS) {
       const { g, part } = head(kind);
       for (const x of [-0.05, 0.05]) {
-        const met = new Set<THREE.Object3D>();
-        for (let y = -0.03; y < 0.1; y += 0.001) {
-          const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 2), new THREE.Vector3(0, 0, -1));
-          met.add(ray.intersectObject(g, true)[0].object);
-        }
+        const met = front(g, x, heights);
         expect(met, kind).toContain(part('glow'));
         expect(met, kind).toContain(part('glass'));
       }
