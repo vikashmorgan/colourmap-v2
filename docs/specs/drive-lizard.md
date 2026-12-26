@@ -14,7 +14,10 @@ gesture no black claws … Show head options mechanic feel". Then "Lizard is per
 fire and ability to walk on 2 back legs and keep with 2 front legs attacking while he spits
 fireballs", "also ability to do a kick flip with the lizard", and "a second boost that goes faster to
 travel anda button for the kickflip", then "superboost he gets wings and starts [gliding] ahead, he then lands
-after a jump, runs a bit and you can start again".
+after a jump, runs a bit and you can start again". On 2026-12-26: "take the boost where you fly from the
+leap, or from normal … more smooth", "a bigger button for changing from machine gun to normal gun to
+lightsaber when he attacks like close combat", "we don't need some spikes on the knees … his feet are
+too spiky", "fewer fireballs. So the fireball's like another button".
 
 ## What it is
 
@@ -25,7 +28,8 @@ shadows (`drive-space.md`, "Round 43").
 - **You** are the same Lantern as in the light blade fights: his own knees out over the lizard's flanks,
   his left fist on the grip.
 - **The lizard** is worn sand and copper: overlapping shells with a seam of warm light between them,
-  a row of fins, pale copper claws (never black). Its head is an open metal frame with a jaw on
+  a row of fins, smooth round knees, five thick toes to a foot with short blunt claws in pale copper (never
+  black). Its head is an open metal frame with a jaw on
   pistons. It has two camera eyes on each side, the smaller one in front: warm glass with nothing
   inside, that slides in and out to focus. Its body bends as it runs, its shoulders and hips roll over the foot that bears the weight, and it leans into its
   turns. Its feet stand still on the ground while they carry it; its toes open to land and close as
@@ -37,7 +41,14 @@ shadows (`drive-space.md`, "Round 43").
   push-ups, flicks its tail, and dances on the hot sand, two paws at a time. It
   rears up at a new wave, and when a wave is gone.
 - **One hand holds, one shoots.** The left hand never leaves the grip on the saddle; the right hand
-  holds the ray gun or the machine gun of the mothership (`drive-mothership.md`, "Space crabs").
+  holds the ray gun or the machine gun of the mothership (`drive-mothership.md`, "Space crabs"), or the
+  lightsaber.
+- **The lightsaber** is the one of the light blade fights (`drive-blade.md`), for what comes close.
+  Held, Fire (which then says Swing) cuts from side to side without a stop, a cut every 0.46 s. Each cut
+  throws its arc of light out as far as it reaches: 8.5 m from the saddle, 4.2 m on foot, over a wide
+  half circle toward the crab it is after. It goes through everything in there at once. A small crab or
+  termite falls in two with glowing edges; a big one takes two or more cuts and is shoved off. Out
+  of a cut it hangs low behind your right side.
 - **The gun aims itself** at the nearest crab within 90 m, as far round as the arm reaches from
   either side of straight ahead. You steer with the left thumb and hold Fire with the right.
 - **Leap** jumps the lizard clear over crabs. Pressed, it squats; let go, it springs. Held for up to
@@ -47,17 +58,20 @@ shadows (`drive-space.md`, "Round 43").
   walks at up to 10 m/s and turns quicker there, and the saddle swivels so that you still sit. Its
   front claws swipe left and right by turns, at any crab within about 6 m and all the while Fire is
   held. A leap brings it down on four again.
-- **It spits fire** while Fire is held, along with your gun: a fireball every 1.6 s on four feet,
-  every 0.7 s stood up. Its head turns to the crab the gun is on, as far as its neck goes (75
-  degrees). A ball bursts on the first thing it meets and burns every crab within about 4 m.
+- **It spits fire** on a button of its own, never along with your gun: one fireball a press, ready again
+  after 2.4 s on four feet, 1.4 s stood up. Its head turns to the crab the gun is on, as far as its neck
+  goes (75 degrees). A ball bursts on the first thing it meets and burns every crab within about 5.5 m,
+  the small ones to nothing.
 - **Kickflip**, on a button of its own, springs the lizard up and rolls it once right round under you
   like a skateboard, while you hang over the saddle. It works in the middle of a leap too, once a
   leap, and always comes round before it lands. It is for show: nothing is won by it.
 - **Superboost**, to travel: it springs, its wings open and beat down once, and it glides ahead about
-  9 m over the dunes at 60 m/s, where a run is 26. After 4.5 s it comes down, runs on by itself for
-  2 s, and can go again. You steer all the way, and it banks into the turn; round a tall rock ahead it
+  9 m over the dunes at 60 m/s, where a run is 26. It works from a run, from standing on two legs, and
+  from a leap, going up or coming down, where Leap pressed again does the same. After 4.5 s it comes
+  down, flares, sets its feet down softly, runs on by itself for 1 s, and can go again. Pressed too early,
+  it is remembered and goes as soon as it can; a leap in that second opens the wings at once. You steer all the way, and it banks into the turn; round a tall rock ahead it
   swerves by itself; pulling back brings it
-  down early. In a leap the wings open where it is. Gun and fire work in the air, and nothing on the
+  down early. Gun, blade and fire work in the air, and nothing on the
   sand can bite you there.
 - **Its wings** are a bat's in worn copper: an arm of two bones, a clawed wrist, four long fingers and
   a thin skin of beaten copper the sun shines through, 21 m from tip to tip. Shut, they are inside
@@ -107,8 +121,8 @@ the sand and appear and attack you as enemies". They are in the ride and in the 
 - **It feels you** from 45 m, or after 7 s. Then it tunnels at you at 20 m/s, its sting cutting the sand
   like a fin and a furrow behind it. The first time, the screen says "Something moves under the sand!"
 - **It bursts out** about 11 m from you, further off when you go fast: a column of sand, claws up, and it
-  drops onto its eight legs. Under the sand nothing can hit it; from the moment it comes up, everything
-  can.
+  drops onto its eight legs. Under the sand nothing can hit it, the lightsaber neither; from the moment it comes up,
+  everything can. The blade that finishes it leaves it in two, legs, tail and claws with it.
 - **It hunts you**, and works its way round to your nose, a little to one side, so that you see it.
   It never strikes from behind your back: after 1.2 s there it goes under and comes up ahead of you. Its claws snip close by (8 of 100 life), and it circles for 0.9 s
   before the next snip. Its tail draws
@@ -168,13 +182,16 @@ Asked 2026-12-25: "when we walk on the sand, it leaves a trace in the sand behin
 | | Phone | Keys |
 | --- | --- | --- |
 | Steer, speed | left thumb stick | WASD or arrows |
-| Fire: gun, fireballs, claws | hold Fire | hold space |
+| Fire: gun or lightsaber, claws | hold Fire (Swing) | hold space |
+| Fireball | Fireball | Q |
 | Leap | hold and let go Leap | J, the same |
 | Kickflip | Kickflip | K |
-| Superboost | Superboost | Shift |
+| Superboost | Superboost, or Leap again in the air | Shift, or J in the air |
 | Up on two legs, down on fours | Stand up, All fours | R |
-| Change gun | the gun's name | G |
+| Change weapon: ray gun, lightsaber, machine gun | the big button with its name and shape | G |
 | Get off, climb on, jump across | the button when it shows | E or Enter |
+
+Every button counts as the finger comes down, so it works while the other thumb steers.
 
 On a computer these keys are written at the bottom left; on a touch screen the thumb stick shows there.
 

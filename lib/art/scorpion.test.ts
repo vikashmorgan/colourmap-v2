@@ -14,6 +14,7 @@ import {
   stepRide,
   takeEvents,
 } from './lizard-ride';
+import { SABER } from './ride-saber';
 import {
   denFor,
   densOf,
@@ -213,6 +214,18 @@ describe('beating it', () => {
     expect(events.some((x) => x.type === 'pop')).toBe(true);
     expect(r.crabs).toHaveLength(0);
     expect(r.popped).toBe(1);
+  });
+
+  it("is out of your lightsaber's reach under the sand, and cut by it once it is up", () => {
+    const swing = (act: ScorpionAct) => {
+      const r = start();
+      r.gun = 'saber';
+      const { c } = put(r, 6, act);
+      const e = run(r, SABER.time, { fire: true });
+      return { hp: c.hp, cut: e.some((x) => x.type === 'cut') };
+    };
+    expect(swing('tunnel')).toEqual({ hp: 30, cut: false });
+    expect(swing('hunt')).toEqual({ hp: 30 - SABER.damage, cut: true });
   });
 
   it('does not hold up a wave, and goes under when you are done for', () => {

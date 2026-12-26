@@ -140,16 +140,16 @@ function palmGeometry(): THREE.BufferGeometry {
 /** The toes of a left paw: which way each points, and how long it is. The long one is the outer one
  * but one, as a running lizard's is; a right paw's are the other way round. */
 export const TOES: [number, number][] = [
-  [-0.95, 0.68],
-  [-0.45, 0.9],
-  [0, 1.04],
-  [0.45, 1.14],
-  [1.1, 0.72],
-  [Math.PI * 0.94, 0.46],
+  [-0.9, 0.62],
+  [-0.44, 0.78],
+  [0, 0.88],
+  [0.44, 0.94],
+  [1.02, 0.64],
 ];
 
 /** The half of a toe next to the palm, or its end with the claw: along +z from its own hinge, for a
- * toe one long. The claw is pale worn copper, never black (asked 2026-12-25). */
+ * toe one long. The claw is pale worn copper, never black (asked 2026-12-25), short and blunt: "they
+ * can be a bit pointy, but they're too spiky for now" (asked 2026-12-26). */
 function toeGeometry(end: boolean): THREE.BufferGeometry {
   const knuckle = (z: number, r: number): Piece => ({
     geo: moved(new THREE.CylinderGeometry(r, r, r * 2.1, 18), [0, 0, z], [0, 0, Math.PI / 2]),
@@ -158,7 +158,7 @@ function toeGeometry(end: boolean): THREE.BufferGeometry {
   if (!end)
     return forge(
       [
-        knuckle(0, 0.12),
+        knuckle(0, 0.145),
         {
           geo: horn(
             [
@@ -166,8 +166,8 @@ function toeGeometry(end: boolean): THREE.BufferGeometry {
               [0, 0.05, 0.2],
               [0, 0.03, TOE],
             ],
-            0.14,
-            0.118,
+            0.17,
+            0.145,
             1.12,
           ),
           colour: COPPER.sand,
@@ -177,7 +177,7 @@ function toeGeometry(end: boolean): THREE.BufferGeometry {
     );
   return forge(
     [
-      knuckle(0, 0.118),
+      knuckle(0, 0.14),
       {
         geo: horn(
           [
@@ -185,28 +185,29 @@ function toeGeometry(end: boolean): THREE.BufferGeometry {
             [0, 0.02, 0.16],
             [0, -0.03, 0.34],
           ],
-          0.115,
-          0.085,
+          0.14,
+          0.105,
           1.12,
         ),
         colour: COPPER.copper,
       },
       {
-        geo: moved(new THREE.TorusGeometry(0.083, 0.02, 8, 24), [0, -0.025, 0.32], [0.15, 0, 0]),
+        geo: moved(new THREE.TorusGeometry(0.1, 0.02, 8, 24), [0, -0.025, 0.32], [0.15, 0, 0]),
         colour: RIM,
       },
       {
         geo: horn(
           [
             [0, -0.025, 0.3],
-            [0, 0.0, 0.46],
-            [0, -0.13, 0.62],
+            [0, -0.02, 0.4],
+            [0, -0.08, 0.5],
           ],
-          0.07,
-          0.01,
+          0.09,
+          0.045,
         ),
         colour: CLAW,
       },
+      { geo: moved(new THREE.SphereGeometry(0.047, 14, 10), [0, -0.08, 0.5]), colour: CLAW },
     ],
     5,
   );
@@ -301,16 +302,9 @@ function kneeGeometry(): THREE.BufferGeometry {
     [
       { geo: new THREE.SphereGeometry(0.25, 22, 16), colour: COPPER.burnt },
       { geo: new THREE.TorusGeometry(0.25, 0.045, 10, 30), colour: RIM },
+      // A smooth cap over the bend, never a spike (asked 2026-12-26).
       {
-        geo: horn(
-          [
-            [0, 0.1, -0.1],
-            [0, 0.36, -0.2],
-            [0, 0.56, -0.42],
-          ],
-          0.13,
-          0.015,
-        ),
+        geo: moved(new THREE.SphereGeometry(0.2, 22, 14).scale(1, 1.15, 0.6), [0, 0.02, -0.16]),
         colour: COPPER.sand,
       },
     ],
@@ -665,7 +659,7 @@ export function buildLizard(env: THREE.Texture | null = null): LizardView {
       thighs.setMatrixAt(i, m.compose(hip, q, size.set(1, 1, 1)));
       between(kneeV, ankle, V(0, 0, 1));
       shins.setMatrixAt(i, m.compose(kneeV, q, size));
-      // The knee's spike points out over the bend.
+      // The knee's cap lies on the outside of the bend.
       const bend = kneeV.clone().sub(hip.clone().add(ankle).multiplyScalar(0.5)).normalize();
       between(V(0, 0, 0), bend, V(0, 0, 1));
       knees.setMatrixAt(i, m.compose(kneeV, q, size));
