@@ -1,0 +1,265 @@
+'use client';
+
+/**
+ * Walking through the Rebel town or the Pirate town (docs/specs/drive-towns.md). The thumb stick on
+ * the left walks, the rest of the picture turns your head; on a keyboard, the arrows or WASD.
+ */
+
+import Link from 'next/link';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
+import { STICK_REACH } from '@/components/SpaceFlight';
+import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
+import type { TownScene, TownStatus } from '@/components/town/scene';
+import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
+import type { MainCharacter } from '@/lib/art/main-character';
+
+const ink = 'rgba(245,236,220,';
+const serif = 'var(--font-serif), Georgia, serif';
+const pill = {
+  border: `1px solid ${ink}0.35)`,
+  background: 'rgba(28,20,14,0.6)',
+  color: `${ink}0.92)`,
+  fontFamily: serif,
+  borderRadius: 999,
+  padding: '8px 12px',
+  fontSize: 14,
+  cursor: 'pointer',
+  textDecoration: 'none',
+} as const;
+const STILL = { x: 0, y: 0, run: false };
+
+interface Hold {
+  id: number;
+  x: number;
+  y: number;
+}
+
+export default function TownWalk({ side }: { side: TownSide }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<TownScene | null>(null);
+  const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
+  const [who, setWho] = useState<MainCharacter>('lantern');
+  const [failed, setFailed] = useState(false);
+  const other: TownSide = side === 'rebel' ? 'pirate' : 'rebel';
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    setStatus({ ready: false, part: '' });
+    setWho(loadMainCharacter());
+    let gone = false;
+    const keys = new Set<string>();
+    const walk = () => {
+      if (sceneRef.current) sceneRef.current.pad = padOf(keys);
+    };
+    const down = (e: KeyboardEvent) => {
+      keys.add(e.key.toLowerCase());
+      walk();
+    };
+    const up = (e: KeyboardEvent) => {
+      keys.delete(e.key.toLowerCase());
+      walk();
+    };
+    // Leaving the window lets go of everything held.
+    const still = () => {
+      keys.clear();
+      walk();
+    };
+    const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
+    // three.js is loaded only here, in the browser.
+    import('@/components/town/scene')
+      .then(({ TownScene }) => {
+        if (gone) return;
+        const scene = new TownScene(canvas, { side, who: loadMainCharacter() });
+        scene.onStatus = setStatus;
+        sceneRef.current = scene;
+        window.addEventListener('resize', fit);
+        window.addEventListener('keydown', down);
+        window.addEventListener('keyup', up);
+        window.addEventListener('blur', still);
+      })
+      .catch(() => setFailed(true));
+    return () => {
+      gone = true;
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', still);
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
+    };
+  }, [side]);
+
+  // The thumb stick: put a thumb down anywhere low on the left and roll it.
+  const stickRef = useRef<Hold | null>(null);
+  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const stickDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current) return;
+    stickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setStick({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+  };
+  const stickMove = (e: PointerEvent<HTMLDivElement>) => {
+    const st = stickRef.current;
+    if (st?.id !== e.pointerId) return;
+    const p = walkOf(e.clientX - st.x, e.clientY - st.y);
+    if (sceneRef.current) sceneRef.current.pad = p;
+    setStick({ x: st.x, y: st.y, dx: p.x * STICK_REACH, dy: -p.y * STICK_REACH });
+  };
+  const stickUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current?.id !== e.pointerId) return;
+    stickRef.current = null;
+    setStick(null);
+    if (sceneRef.current) sceneRef.current.pad = STILL;
+  };
+
+  // Any other finger, or the mouse, turns your head.
+  const lookRef = useRef<Hold | null>(null);
+  const lookDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (lookRef.current) return;
+    lookRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const lookMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    const l = lookRef.current;
+    if (l?.id !== e.pointerId) return;
+    sceneRef.current?.turnHead(e.clientX - l.x, e.clientY - l.y);
+    lookRef.current = { id: l.id, x: e.clientX, y: e.clientY };
+  };
+  const lookUp = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (lookRef.current?.id === e.pointerId) lookRef.current = null;
+  };
+
+  const knob = stick ?? { dx: 0, dy: 0 };
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        // Over the site's bars and round button: the game takes the whole screen.
+        zIndex: 1300,
+        background: '#1c120c',
+        fontFamily: serif,
+        color: `${ink}0.92)`,
+        touchAction: 'none',
+        ...NO_SELECT,
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <canvas
+        ref={canvasRef}
+        data-testid="town-canvas"
+        onPointerDown={lookDown}
+        onPointerMove={lookMove}
+        onPointerUp={lookUp}
+        onPointerCancel={lookUp}
+        style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
+      />
+      {(failed || !status.ready) && (
+        <p
+          role={failed ? 'alert' : 'status'}
+          style={{
+            position: 'absolute',
+            top: '44%',
+            width: '100%',
+            margin: 0,
+            padding: '0 24px',
+            textAlign: 'center',
+            fontSize: 16,
+            pointerEvents: 'none',
+          }}
+        >
+          {failed
+            ? 'The town could not open. It needs WebGL, which this browser may have turned off.'
+            : `Walking to the ${TOWNS[side].name}…`}
+        </p>
+      )}
+      <header
+        style={{
+          position: 'absolute',
+          top: 'calc(12px + env(safe-area-inset-top))',
+          left: 16,
+          right: 16,
+          display: 'grid',
+          gap: 8,
+          pointerEvents: 'none',
+          textShadow: '0 1px 8px rgba(28,18,12,0.9)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 400, lineHeight: 1.2 }}>
+              {TOWNS[side].name}
+            </h1>
+            <span data-testid="part" style={{ fontSize: 14, color: `${ink}0.75)` }}>
+              {status.part}
+            </span>
+          </div>
+          <nav
+            aria-label="Places"
+            style={{ display: 'flex', gap: 8, flexShrink: 0, pointerEvents: 'auto' }}
+          >
+            <Link href={TOWNS[other].href} style={pill}>
+              {TOWNS[other].name}
+            </Link>
+            <Link href="/geometry-field/space" style={pill}>
+              Space
+            </Link>
+          </nav>
+        </div>
+        <div style={{ pointerEvents: 'auto', justifySelf: 'start' }}>
+          <CharacterPick
+            who={who}
+            pill={pill}
+            onChange={(next) => {
+              setWho(next);
+              sceneRef.current?.setWho(next);
+            }}
+          />
+        </div>
+      </header>
+      <div
+        data-testid="walk-stick"
+        onPointerDown={stickDown}
+        onPointerMove={stickMove}
+        onPointerUp={stickUp}
+        onPointerCancel={stickUp}
+        style={{ position: 'absolute', left: 0, top: '50%', bottom: 0, width: '50%' }}
+      />
+      <div
+        aria-hidden
+        style={{
+          position: 'absolute',
+          ...(stick
+            ? { left: stick.x - STICK_REACH, top: stick.y - STICK_REACH }
+            : { left: 32, bottom: 'calc(48px + env(safe-area-inset-bottom))' }),
+          width: STICK_REACH * 2,
+          height: STICK_REACH * 2,
+          borderRadius: '50%',
+          border: `1px solid ${ink}${stick ? 0.3 : 0.18})`,
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            left: STICK_REACH - 20 + knob.dx,
+            top: STICK_REACH - 20 + knob.dy,
+            width: 40,
+            height: 40,
+            borderRadius: '50%',
+            background: `${ink}${stick ? 0.25 : 0.14})`,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
