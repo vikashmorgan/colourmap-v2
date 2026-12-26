@@ -1,11 +1,12 @@
 /**
- * The camp of the lizard men (docs/specs/drive-story.md, "The camp"): one big fire, tents of old
- * cloth over the ribs of fallen ships, a ship's lamp in a broken ring on its mast, and your own wing
+ * The camp of the lizard men (docs/specs/drive-story.md, "The camp"): one big fire, domes of copper
+ * crystal grown over frames from fallen ships and lit from inside, a ship's lamp in a broken ring on its mast, and your own wing
  * stood up against the wind.
  */
 
 import * as THREE from 'three';
 import { halos } from '@/components/space/copper';
+import { type CrystalField, crystalField } from '@/components/space/crystal-land';
 import { AIR, inAir } from '@/components/space/mars-air';
 import { fires } from '@/components/space/mars-fire';
 import {
@@ -23,88 +24,161 @@ import {
 import type { Post } from '@/lib/art/lizard-land';
 import type { Vec2 } from '@/lib/art/lizard-ride';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { CRYSTAL_FOOT, type CrystalSpot } from '@/lib/art/space-crystals';
 import { CAMP } from '@/lib/art/story';
+import { crystalDomes, DOOR, type Dome, domeParts, hangingShards } from './crystal-dome';
 
 type Floor = (x: number, z: number) => number;
 type Cloth = 'burgundy' | 'wine' | 'madder' | 'faded' | 'linen';
 
-const LAMP = '#ffab52';
+const LAMP = '#ff9a45';
 const RIB = '#6f5a4a';
-/** Round the fire, by the angle from it (0 toward the pirates' rocks, + to the east), all open to it.
- * The way in from the hollow, the way out to the rocks and the view to the mountain stay free. */
-export const TENTS: { a: number; off: number; dyes: [Cloth, Cloth] }[] = [
-  { a: -0.78, off: 14, dyes: ['burgundy', 'faded'] },
-  { a: -1.66, off: 13, dyes: ['madder', 'wine'] },
-  { a: -2.52, off: 14.5, dyes: ['linen', 'burgundy'] },
-  { a: 0.72, off: 15.5, dyes: ['wine', 'madder'] },
+const FRAME = '#8a4a26';
+
+interface Home {
+  /** Round the fire, by the angle from it (0 toward the pirates' rocks, + to the east), its door
+   * open to it. */
+  a: number;
+  off: number;
+  r: number;
+  tall: number;
+  fine: number;
+  dyes: [Cloth, Cloth];
+}
+/** The chief's is the first, up against the rock. The way in from the hollow, the way out to the
+ * rocks and the view to the mountain stay free. */
+export const HOMES: Home[] = [
+  { a: -0.8, off: 26, r: 10, tall: 1.12, fine: 3, dyes: ['burgundy', 'faded'] },
+  { a: -1.62, off: 23, r: 5.6, tall: 1, fine: 2, dyes: ['madder', 'wine'] },
+  { a: -2.24, off: 18.5, r: 4, tall: 1.05, fine: 1, dyes: ['linen', 'burgundy'] },
+  { a: 0.62, off: 21, r: 4.8, tall: 1.02, fine: 2, dyes: ['wine', 'madder'] },
 ];
-/** Your wing, by the way in. */
-const WING = { a: 1.98, off: 11.5 };
-const MAST = { a: -0.34, off: 10 };
+/** Crystal that grows wild round them: the angle, how far, how big, and how it leans outward. */
+const WILD: [number, number, number, number][] = [
+  [-1.2, 33, 9, 0.35],
+  [-0.42, 33, 7, 0.3],
+  [-1.24, 21.5, 3.2, 0.4],
+  [-1.98, 26, 5.5, 0.35],
+  [0.94, 27, 5, 0.45],
+  [0.33, 26, 3, 0.4],
+  [-2.78, 17, 2.4, 0.5],
+  [2.2, 20, 3.4, 0.4],
+];
+/** Your wing, against the wind, beside the last door. */
+const WING = { a: 1.05, off: 17 };
+const MAST = { a: 2.38, off: 14 };
 const FIRE_WIDE = 2.3;
 
 const round = (a: number, off: number): Vec2 => [Math.sin(a) * off, Math.cos(a) * off];
 /** The turn that makes a thing built along +x look at the fire. */
 const inward = (a: number) => Math.atan2(Math.cos(a), -Math.sin(a));
 
+/** You can walk into the chief's: its wall stands all round but for the door. */
+function chiefsWall(): Vec2[] {
+  const { a, off, r } = HOMES[0];
+  const [x, z] = round(a, off);
+  const n = 40;
+  return Array.from({ length: n }, (_, i): [number, Vec2] => {
+    // From the door, which looks back at the fire.
+    const turn = (i / n) * TAU;
+    return [
+      Math.min(turn, TAU - turn),
+      [x - Math.sin(a + turn) * r * 0.97, z - Math.cos(a + turn) * r * 0.97],
+    ];
+  })
+    .filter(([turn]) => Math.sin(turn) * r > r * DOOR.wide + 0.4 || turn > 2)
+    .map(([, at]) => at);
+}
+
 /** What you cannot walk through. */
 export function campPosts(): Post[] {
   const post = ([x, z]: Vec2, r: number) => ({ x: CAMP[0] + x, z: CAMP[1] + z, r });
   return [
     post([0, 0], FIRE_WIDE + 0.3),
-    ...TENTS.map((t) => post(round(t.a, t.off + 1), 3.4)),
+    ...HOMES.slice(1).map((t) => post(round(t.a, t.off), t.r + 0.5)),
+    ...chiefsWall().map((at) => post(at, 0.9)),
+    // His lamp and his seat.
+    post(round(HOMES[0].a, HOMES[0].off), 1.4),
+    post(round(HOMES[0].a, HOMES[0].off + 4.4), 2.6),
+    ...WILD.map(([a, off, size]) => post(round(a, off), size * 0.45)),
     post(round(WING.a, WING.off), 2.6),
     post(round(MAST.a, MAST.off), 0.4),
   ];
 }
 
-/** Three ribs of a ship, one behind the other, and cloth over them. */
-function tent(f: TownForge, [over, front]: [Cloth, Cloth], seed: number) {
-  const ribs = [
-    { x: 2.6, w: 3.1, h: 4.1 },
-    { x: 0, w: 2.9, h: 3.7 },
-    { x: -2.7, w: 2.1, h: 2.5 },
-  ];
-  f.dyed(RIB, () => {
-    for (const { x, w, h } of ribs)
-      f.pipe(
-        [
-          [x, -0.4, -w],
-          [x, h * 0.66, -w * 0.86],
-          [x, h, 0],
-          [x, h * 0.66, w * 0.86],
-          [x, -0.4, w],
-        ],
-        0.13,
-        'burnt',
-        7,
-      );
-    f.bar(V(3.5, 4.12, 0), V(-3.4, 2.35, 0), 0.1, 'burnt', 6);
+const domeOf = (h: Home, i: number, floor: Floor): Dome => {
+  const [x, z] = round(h.a, h.off);
+  return { ...h, at: V(x, floor(x, z), z), turn: inward(h.a), seed: i + 2 };
+};
+
+/** What holds the crystal up, and how they live in it. */
+function home(f: TownForge, h: Home, d: Dome) {
+  const { r } = h;
+  const thick = 0.05 + r * 0.008;
+  f.dyed(FRAME, () => {
+    for (const [a, b] of domeParts(d).edges) f.bar(a, b, thick, 'copper', 5);
   });
-  // Two sails a side, tied to the top rib and pegged out in the sand.
+  // The door: the rim of a ship's engine, with light in its groove.
+  const [w, high] = [r * DOOR.wide, r * DOOR.high * 1.12];
+  const arch = (k: number, x: number): [number, number, number][] =>
+    Array.from({ length: 9 }, (_, i) => {
+      const u = (i / 8) * Math.PI;
+      return [x, Math.sin(u) * high * k - 0.2, Math.cos(u) * w * 1.25 * k];
+    });
+  f.dyed(RIB, () => f.pipe(arch(1, r * 0.96), thick * 3.4, 'burnt', 8));
+  f.pipe(arch(0.93, r * 1.0), thick * 0.9, 'neon', 6);
+  // The floor, flush with the sand, and the lamp in the middle the crystal is lit by.
+  f.shaft([r * 0.9, r * 0.86, 0.34], [0, -0.3, 0], 'burnt', { seg: 28, plate: 1.6 });
+  f.hoop(r * 0.87, 0.05, 0.05, 'neon', 0, TAU, 40);
+  f.lamp(0, r * 0.45, 0, r * 1.5, 1.5, 0);
+  f.lamp(r * 1.15, r * 0.3, 0, r * 0.9, 1.1, 0);
+  crate(f, -r * 0.3, r * 0.5, 0.9, r);
+  barrel(f, -r * 0.2, -r * 0.55);
+  // An awning out from the door, on two poles.
+  const [x0, x1] = [r * 0.98, r * 0.98 + 2.2 + r * 0.16];
   for (const s of [-1, 1])
-    for (const i of [0, 1]) {
-      const [a, b] = [ribs[i], ribs[i + 1]];
-      f.sail(
-        [
-          V(a.x + 0.35, a.h + 0.12, 0),
-          V(b.x - 0.2, b.h + 0.12, 0),
-          V(b.x - 0.2, 0.35, s * b.w * 1.28),
-          V(a.x + 0.35, 0.35, s * a.w * 1.28),
-        ],
-        -0.42,
-        i ? front : over,
-        { torn: 0.35, woven: i === 0 },
-      );
-    }
-  f.cloth(V(2.95, 4, -1.9), V(2.95, 4, 1.9), 0.95, front, seed, 0.8);
-  // A lamp from a ship inside, and what they keep.
-  f.bar(V(0.6, 3.75, 0), V(0.6, 2.75, 0), 0.03, 'iron');
-  f.add(new THREE.SphereGeometry(0.17, 10, 8).translate(0.6, 2.6, 0), 'neon');
-  f.lamp(0.6, 2.6, 0, 7, 1.3, 2.4);
-  crate(f, -0.9, seed % 2 ? 1.2 : -1.2, 0.9, seed * 0.7);
-  crate(f, -1.5, seed % 2 ? 0.1 : -0.1, 0.6, seed);
-  if (seed % 2) barrel(f, 0.8, -2, -0.5);
+    f.bar(V(x1, -0.4, s * w * 1.4), V(x1, high * 0.92, s * w * 1.4), 0.08, 'iron', 6);
+  f.sail(
+    [
+      V(x0, high * 1.12, -w * 1.1),
+      V(x0, high * 1.12, w * 1.1),
+      V(x1, high * 0.9, w * 1.4),
+      V(x1, high * 0.9, -w * 1.4),
+    ],
+    0.35,
+    h.dyes[0],
+    { torn: 0.3, woven: true },
+  );
+}
+
+/** The chief's seat: half a ship's ring behind a slab of crystal, up three steps. */
+function seat(f: TownForge) {
+  for (const i of [0, 1, 2])
+    f.shaft([4.4 - i, 4.2 - i, 0.34], [-3.6, i * 0.34, 0], 'burnt', { seg: 22, plate: 1.2 });
+  f.at(-5, 3.4, 0, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), Math.PI / 2), () => {
+    f.dyed(RIB, () => f.hoop(2.7, 0.22, 0, 'burnt', 0, TAU, 30));
+    f.hoop(2.35, 0.06, -0.12, 'neon', 0, TAU, 30);
+  });
+  f.box([1.5, 0.9, 2.2], [-4, 1.2, 0], 'iron');
+  f.cloth(V(-3.2, 2.15, -0.8), V(-3.2, 2.15, 0.8), 1.1, 'burgundy', 4, 0.5, { woven: true });
+  for (const s of [-1, 1])
+    f.cloth(V(-4.4, 6.4, s * 3.4), V(-3, 6.4, s * 4), 4.2, 'wine', 6, 0.5, { woven: true });
+}
+
+/** A vein of light in the sand from the fire to a door. */
+function vein(f: TownForge, to: Vec2, floor: Floor) {
+  const long = Math.hypot(...to);
+  const [ux, uz] = [to[0] / long, to[1] / long];
+  const n = Math.ceil(long / 1.6);
+  const at = (i: number, side: number, up: number) => {
+    const d = FIRE_WIDE + ((long - FIRE_WIDE) * i) / n;
+    const bend = Math.sin((i / n) * Math.PI * 2) * 0.35 + side;
+    const [x, z] = [ux * d - uz * bend, uz * d + ux * bend];
+    return V(x, floor(x, z) + up, z);
+  };
+  for (let i = 0; i < n; i++) {
+    f.bar(at(i, 0, 0.04), at(i + 1, 0, 0.04), 0.055, 'neon', 5);
+  }
 }
 
 /** The wing you lost in the crash, on its edge in the sand, with washing on it. */
@@ -168,31 +242,36 @@ export function campOf(floor: Floor): THREE.Group {
   const local: Floor = (x, z) => floor(CAMP[0] + x, CAMP[1] + z) - base;
   const f = new TownForge(
     { sand: '#cfc6b8', copper: '#8f5636', burnt: '#5d3a28', iron: '#2c1d15' },
-    { neon: [LAMP, 1.7], window: ['#f09a3e', 1.05], deep: ['#8a4517', 0.9] },
+    { neon: [LAMP, 1.5], window: ['#f09a3e', 1.05], deep: ['#8a4517', 0.9] },
   );
   const put = (a: number, off: number, build: () => void) => {
     const [x, z] = round(a, off);
     f.at(x, local(x, z), z, inward(a), build);
   };
-  // The fire burns in the ring of a ship's engine.
+  // The fire burns in the ring of a ship's engine, a low one, with light in its rim.
   f.turned(
     [
       [1.75, -0.2],
-      [2, 0.75],
-      [2, 0.75],
-      [2.3, 0.75],
-      [2.3, 0.75],
-      [2.35, -0.3],
+      [1.95, 0.5],
+      [1.95, 0.5],
+      [2.3, 0.42],
+      [2.3, 0.42],
+      [2.6, -0.3],
     ],
     [0, 0, 0],
     'burnt',
-    { seg: 30, plate: 1.4 },
+    { seg: 36, plate: 1.4 },
   );
-  f.round(12, () => f.box([0.3, 0.9, 0.36], [2.35, -0.2, 0], 'iron'));
-  f.shaft([1.75, 1.75, 0.1], [0, 0.25, 0], 'neon', { seg: 24 });
-  f.burn(0, 0.35, 0, 1.6, 6.2, 0);
-  TENTS.forEach((t, i) => {
-    put(t.a, t.off, () => tent(f, t.dyes, i + 1));
+  f.hoop(2.14, 0.05, 0.47, 'neon', 0, TAU, 36);
+  f.shaft([1.75, 1.75, 0.1], [0, 0.1, 0], 'deep', { seg: 24 });
+  f.burn(0, 0.2, 0, 1.25, 5.4, 0);
+  const domes = HOMES.map((h, i) => domeOf(h, i, local));
+  HOMES.forEach((h, i) => {
+    put(h.a, h.off, () => {
+      home(f, h, domes[i]);
+      if (!i) seat(f);
+    });
+    vein(f, round(h.a, h.off - h.r * 0.9), local);
   });
   put(WING.a, WING.off, () => wing(f));
   put(MAST.a, MAST.off, () => mast(f));
@@ -214,17 +293,18 @@ export function campOf(floor: Floor): THREE.Group {
     x: s.at.x,
     z: s.at.z,
     // The first is the fire's.
-    r: i ? s.reach * 0.8 : 19,
-    power: i ? 0.2 : 0.36,
+    r: i ? s.reach * 1.1 : 15,
+    power: i ? 0.26 : 0.24,
   }));
   const g = new THREE.Group();
   g.add(
     works,
     clothOf(f),
-    pools(lights, local, '#ff8a34'),
+    pools(lights, local, '#ff7a2c'),
     halos(f.spills, AIR.uAirT, LAMP),
-    smokes([{ at: V(0, 5, 0), wide: 1.1, high: 34 }], '#4a342e', '#8a5a3c', 0.3),
+    smokes([{ at: V(0, 5, 0), wide: 0.9, high: 34 }], '#4a342e', '#8a5a3c', 0.3),
     fires(f.burning),
+    crystalDomes(domes),
   );
   g.position.set(CAMP[0], base, CAMP[1]);
   beating(g, () => 1);
@@ -236,20 +316,63 @@ export class Camp {
   readonly group = new THREE.Group();
   private light = new THREE.PointLight('#ff8238', 0, 46, 1.5);
   private place: THREE.Group;
+  private wild: CrystalField;
+  private ring: THREE.Mesh;
 
   constructor(floor: Floor) {
     this.place = campOf(floor);
     this.light.position.set(CAMP[0], floor(...CAMP) + 3.4, CAMP[1]);
-    this.group.add(this.place, this.light);
+    // Copper crystal, the only kind that grows on Mars: round the domes, and one in each as its lamp.
+    const grow = (a: number, off: number, size: number, lean: number, i: number): CrystalSpot => {
+      const [x, z] = round(a, off);
+      const y = floor(CAMP[0] + x, CAMP[1] + z) + size * (CRYSTAL_FOOT.spray ?? 0) * 0.8;
+      return {
+        shape: 'spray',
+        look: 'copper-stone',
+        at: [CAMP[0] + x, y, CAMP[1] + z],
+        size,
+        up: [Math.sin(a) * lean, 1, Math.cos(a) * lean],
+        spin: i * 2.4,
+      };
+    };
+    this.wild = crystalField(
+      [
+        ...WILD.map(([a, off, size, lean], i) => grow(a, off, size, lean, i)),
+        ...HOMES.map((h, i) => grow(h.a, h.off, h.r * (i ? 0.42 : 0.24), 0, i + 9)),
+        // And from every crown.
+        ...HOMES.map((h, i) => {
+          const s = grow(h.a, h.off, h.r * 0.92, 0, i + 20);
+          s.at[1] += h.r * h.tall * 0.92;
+          return s;
+        }),
+      ],
+      { air: true },
+    );
+    // Shards hang over the chief's, in a ring that is never still.
+    const chief = HOMES[0];
+    const [cx, cz] = round(chief.a, chief.off);
+    this.ring = hangingShards(16, chief.r * 0.62, 2.6);
+    this.ring.position.set(
+      CAMP[0] + cx,
+      floor(CAMP[0] + cx, CAMP[1] + cz) + chief.r * chief.tall + 3.4,
+      CAMP[1] + cz,
+    );
+    this.group.add(this.place, this.wild.group, this.ring, this.light);
   }
 
-  update(t: number, near: boolean) {
-    this.place.visible = near;
-    if (near) (this.place.userData.tick as (t: number) => void)(t);
-    this.light.intensity = near ? 70 + 12 * Math.sin(t * 9) + 8 * Math.sin(t * 23) : 0;
+  update(t: number, near: boolean, eye: THREE.Camera) {
+    for (const o of [this.place, this.wild.group, this.ring]) o.visible = near;
+    if (near) {
+      (this.place.userData.tick as (t: number) => void)(t);
+      this.wild.update(t, eye);
+      this.ring.rotation.set(0.14, t * 0.07, 0.1);
+    }
+    this.light.intensity = near ? 44 + 7 * Math.sin(t * 9) + 5 * Math.sin(t * 23) : 0;
   }
 
   dispose() {
+    this.wild.dispose();
+    this.group.remove(this.wild.group);
     this.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.geometry.dispose();

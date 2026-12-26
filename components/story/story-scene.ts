@@ -77,7 +77,7 @@ const ROUND_FIRE: [number, number][] = [
   [0.05, 7.6],
 ];
 /** No moss grows this near their fire (m). */
-const TRODDEN = 25;
+const TRODDEN = 46;
 const CHIEF_AT = { a: 0.9, off: 5.4 };
 const SHADE = { walk: 17, wide: 46 };
 const ease = (k: number) => {
@@ -401,9 +401,10 @@ export class StoryScene extends RideScene {
     const d = this.tale;
     this.late += (DUSK[d.step] - this.late) * (1 - Math.exp(-dt / 6));
     AIR.uLate.value = this.late;
-    this.sun.intensity = MARS_SUNLIGHT.power * (1 - 0.72 * this.late);
-    this.fill.intensity = MARS_SUNLIGHT.fill * (1 - 0.42 * this.late);
-    this.scene.environmentIntensity = 1 - 0.5 * this.late;
+    const night = this.late ** 2;
+    this.sun.intensity = MARS_SUNLIGHT.power * (1 - 0.86 * night);
+    this.fill.intensity = MARS_SUNLIGHT.fill * (1 - 0.78 * night);
+    this.scene.environmentIntensity = 1 - 0.82 * night;
     const crash = d.film?.id === 'crash' ? d.film.t : null;
     const { floor } = this.world.land;
     const pose = shipAt(crash ?? CRASH.still, floor);
@@ -431,7 +432,7 @@ export class StoryScene extends RideScene {
     this.thread.update(this.t, 0.35 + 0.65 * this.late);
     this.beacon.visible = Math.hypot(cx, cz) < 700;
     const eye = this.camera.position;
-    this.camp.update(this.t, Math.hypot(eye.x - CAMP[0], eye.z - CAMP[1]) < 420);
+    this.camp.update(this.t, Math.hypot(eye.x - CAMP[0], eye.z - CAMP[1]) < 420, this.camera);
   }
 
   /** What the page shows now. */

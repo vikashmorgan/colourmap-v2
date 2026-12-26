@@ -227,8 +227,8 @@ function staged(film: Exclude<Film, 'crash'>, t: number, see: Seen): Shot {
       // From behind you as you come out of the dark: the fire, the cloth, the rock over them.
       const k = ease(t / 9);
       const toFire = Math.atan2(CAMP[0] - me[0], CAMP[1] - me[1]);
-      const eye = over(from(me, toFire, mix(-9.5, -6.4, k), mix(3.6, 2.1, k)), mix(3.6, 2.3, k));
-      return { at: eye, look: over(CAMP, mix(5, 3.6, k)), fov: mix(50, 42, k) };
+      const eye = over(from(me, toFire, mix(-9.5, -7.4, k), mix(3.6, 2.6, k)), mix(3.6, 1.5, k));
+      return { at: eye, look: over(CAMP, mix(5, 6.5, k)), fov: mix(50, 33, k) };
     }
     case 'lights': {
       if (t < 5) {
