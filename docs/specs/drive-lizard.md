@@ -210,6 +210,7 @@ Asked 2026-12-25: "when we walk on the sand, it leaves a trace in the sand behin
 | Up on two legs, down on fours | Stand up, All fours | R |
 | Change weapon: ray gun, lightsaber, machine gun | the big button with its name and shape | G |
 | Get off, climb on, jump across | the button when it shows | E or Enter |
+| The map of Mars ([drive-mars-map](drive-mars-map.md)) | Map | N |
 
 Every button counts as the finger comes down, so it works while the other thumb steers.
 

@@ -67,6 +67,7 @@ import {
 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import type { MarsSpot } from '@/lib/art/mars-places';
 import type { Weapon } from '@/lib/art/ride-saber';
 import type { ScorpionWhat } from '@/lib/art/scorpion';
 import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
@@ -451,17 +452,23 @@ export class RideScene {
     this.raf = requestAnimationFrame(loop);
   }
 
-  /** Mars stands still while you are in the throne room. */
+  /** Where you are on Mars, for its map. */
+  where(): MarsSpot {
+    const { pos, yaw } = youAt(this.ride);
+    return { x: pos[0], z: pos[1], yaw };
+  }
+
+  /** Mars stands still while you are in the throne room or read the map. */
   pause() {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
   }
 
-  /** You are back: Dalí lets his door go, and everything moves on. */
-  resume() {
+  /** Everything moves on. Back from the throne room, Dalí lets his door go. */
+  resume(fromRoom = false) {
     if (this.raf) return;
     this.last = 0;
-    closeDoor(this.stroll);
+    if (fromRoom) closeDoor(this.stroll);
     this.start();
   }
 

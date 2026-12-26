@@ -20,11 +20,14 @@ import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { tap } from '@/lib/hooks/tap';
+import { useMarsMap } from '@/lib/hooks/use-mars-map';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
 // Dalí's throne room loads only when you step into it.
 const ThroneRoom = dynamic(() => import('@/components/ThroneRoom'), { ssr: false });
+// The map of Mars loads only when you open it.
+const MarsMap = dynamic(() => import('@/components/space/MarsMap'), { ssr: false });
 const START: RideStatus = {
   riding: true,
   action: null,
@@ -122,7 +125,12 @@ export default function LizardRide({
   const [inRoom, setInRoom] = useState(false);
   const inRoomRef = useRef(false);
 
+  const { map, look, show: showMap, hide: hideMap } = useMarsMap();
+  const mapRef = useRef(map);
+  mapRef.current = map;
+
   const enterRef = useRef(() => {});
+  const openMapRef = useRef(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -139,16 +147,21 @@ export default function LizardRide({
     const steer = () => {
       const s = sceneRef.current;
       if (!s) return;
-      if (inRoomRef.current) return;
+      if (inRoomRef.current || mapRef.current) return;
       const { x, y } = padOf(keys);
       s.pad = { x, y, fire: keys.has(' ') };
     };
     const down = (e: KeyboardEvent) => {
       const s = sceneRef.current;
       const k = e.key.toLowerCase();
-      if (!s || inRoomRef.current) return;
+      if (!s || inRoomRef.current || mapRef.current) return;
       if (!e.repeat) {
         if (k === 'f') enterRef.current();
+        if (k === 'n') {
+          keys.clear();
+          openMapRef.current();
+          return;
+        }
         if (k === 'g') s.swapGun();
         if (k === 'q') s.breathe();
         if (k === 'e' || k === 'enter') s.act();
@@ -181,7 +194,9 @@ export default function LizardRide({
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
+          const fresh = look(scene.where());
           if (s.say) setSay(s.say);
+          else if (fresh.length) setSay(`On your map: ${fresh.map((p) => p.name).join(', ')}`);
         };
         scene.onEvents = (events, ear) => {
           for (const e of events) {
@@ -215,7 +230,7 @@ export default function LizardRide({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [game, boss]);
+  }, [game, boss, look]);
 
   /** Through Dalí's painted door: Mars stands still while you are away. */
   const enter = () => {
@@ -231,6 +246,22 @@ export default function LizardRide({
   const leave = () => {
     inRoomRef.current = false;
     setInRoom(false);
+    sceneRef.current?.resume(true);
+  };
+
+  /** The map of Mars, over the game, which stands still behind it. */
+  const openMap = () => {
+    const s = sceneRef.current;
+    if (!s || status.scene || status.over) return;
+    stickRef.current = null;
+    setStick(null);
+    s.pad = { x: 0, y: 0, fire: false };
+    s.pause();
+    showMap(s.where());
+  };
+  openMapRef.current = openMap;
+  const closeMap = () => {
+    hideMap();
     sceneRef.current?.resume();
   };
 
@@ -392,12 +423,19 @@ export default function LizardRide({
             </p>
           )}
         </div>
-        <Link
-          href={game ? FIGHTS_HREF : '/geometry-field/space'}
-          style={{ ...pill, textDecoration: 'none' }}
-        >
-          {game ? 'Leave' : 'Space'}
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {!status.scene && !status.over && (
+            <button type="button" {...tap(openMap)} style={pill}>
+              Map
+            </button>
+          )}
+          <Link
+            href={game ? FIGHTS_HREF : '/geometry-field/space'}
+            style={{ ...pill, textDecoration: 'none' }}
+          >
+            {game ? 'Leave' : 'Space'}
+          </Link>
+        </div>
       </header>
       {say && (
         <p
@@ -479,7 +517,7 @@ export default function LizardRide({
           }}
         >
           WASD or arrows ride · Space fire · Shift superboost · J leap (hold: higher) · K kickflip ·
-          R stand up · Q fireball · G weapon · E jump on, get off · F step through a door
+          R stand up · Q fireball · G weapon · E jump on, get off · F step through a door · N map
         </p>
       )}
       <nav
@@ -655,6 +693,7 @@ export default function LizardRide({
           </button>
         </div>
       </nav>
+      {map && <MarsMap you={map.you} found={map.found} onClose={closeMap} />}
       {inRoom && <ThroneRoom onLeave={leave} />}
       {status.over && (
         <div

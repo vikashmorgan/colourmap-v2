@@ -21,6 +21,7 @@ import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import type { MarsSpot } from '@/lib/art/mars-places';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
 import {
@@ -241,6 +242,8 @@ export interface SpaceStatus {
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
   leaving: boolean;
+  /** Which part of the world you are in. */
+  place: Place;
 }
 
 /** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
@@ -1381,6 +1384,10 @@ export class SpaceScene {
   start() {
     // The shaft's shaders are made ready now, not as you first fall in.
     this.renderer.compile(this.dive.scene, this.dive.camera);
+    this.run();
+  }
+
+  private run() {
     const loop = (now: number) => {
       const took = this.last ? (now - this.last) / 1000 : 1 / 60;
       this.last = now;
@@ -2110,7 +2117,28 @@ export class SpaceScene {
       race: this.rally && rallyStatus(this.rally),
       falling: this.tunnelAt >= 0,
       leaving: this.leavingAt >= 0,
+      place: this.battle.place,
     };
+  }
+
+  /** Where you are on Mars, for its map; null while you are anywhere else, or on the way. */
+  where(): MarsSpot | null {
+    if (this.battle.place !== 'mars' || this.tunnelAt >= 0 || this.showing) return null;
+    const you = playerOf(this.battle);
+    return { x: you.pos[0], z: you.pos[2], yaw: you.yaw };
+  }
+
+  /** Everything stands still while the map is open, and the engine falls quiet. */
+  pause() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.sound.engine(engineTone(0, false, false));
+  }
+
+  resume() {
+    if (this.raf) return;
+    this.last = 0;
+    this.run();
   }
 
   private sendStatus(now: boolean) {

@@ -391,6 +391,12 @@ describe('the lizard ride, drawn', () => {
     expect(statuses.some((x) => x.say === 'Dalí has painted you a door. Come closer.')).toBe(true);
   });
 
+  it('knows where you are for the map', () => {
+    const at = s.where();
+    expect(Math.hypot(at.x - s.ride.lizard.pos[0], at.z - s.ride.lizard.pos[1])).toBeLessThan(10);
+    expect(at.yaw).toBe(s.ride.lizard.yaw);
+  });
+
   it('meets Dalí: he paints a door, you may step through, and it goes when you are back', () => {
     s.again();
     const { lizard } = s.ride;
@@ -407,8 +413,13 @@ describe('the lizard ride, drawn', () => {
     s.pause();
     s.resume();
     expect(raf).toHaveBeenCalledTimes(1);
-    s.resume();
-    expect(raf).toHaveBeenCalledTimes(1);
+    // Reading the map leaves his door open; coming back from his room closes it.
+    expect(s.stroll.mode).toBe('open');
+    s.pause();
+    s.resume(true);
+    expect(raf).toHaveBeenCalledTimes(2);
+    s.resume(true);
+    expect(raf).toHaveBeenCalledTimes(2);
     expect(s.status().door).toBe(false);
     s.pause();
     raf.mockRestore();
