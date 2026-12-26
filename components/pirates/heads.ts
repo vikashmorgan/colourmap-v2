@@ -147,7 +147,7 @@ function windowed(p: Paint, g: THREE.Group, t: Tone, win: Flat, lines = true) {
   };
   const [plate, dark, soot] = [C(t.plate), C(t.dark), C('#0d0a08')];
   mesh(
-    skinOf(f, [-0.11, -0.145, -0.125], [0.11, 0.17, 0.14], p.cell(0.0026, 1.5), (x, y, z) => {
+    skinOf(f, [-0.11, -0.145, -0.125], [0.11, 0.17, 0.14], p.cell(0.0026, 2.6), (x, y, z) => {
       const w = z > 0 ? win(x, y) : 1;
       if (w < 0.0005) return soot;
       if (w < 0.011) return dark;

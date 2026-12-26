@@ -17,6 +17,11 @@ The people of the pirate side of the space game: `components/pirates/`, `lib/art
 - After the first pictures, on Hask: "I don't like his face and his mask … one more like MF Doom, one
   more like just black glass"; "an armor breastplate without the orange line in the middle"; "we'll
   use different heads of it for more characters." The fur stays.
+- On Hask again: "The pants can be improved, like the pants that I liked. And the jacket and movement
+  as well. A bit more relaxed. And the breastplate looks too medieval … I'd like it to be more
+  robotic." Of three robot chests the smooth one was chosen.
+- On the crest: "We'll use all the crest ones." "A bit more forehead … the top part stays up as it is."
+  "Brown crests that fit with the fur jacket for some of them."
 - On Tamber's head: "really, really good. So more heads like that", without "the yellow eye inside":
   "one big yellow eye in the middle, like a Cyclops version, or more antennas versions", "or just the
   eye". "The textile doesn't fit with the leg. It crosses, overlaps." "I don't like that belt."
@@ -37,7 +42,7 @@ The people of the pirate side of the space game: `components/pirates/`, `lib/art
 
 | Who | What | Wears |
 | --- | --- | --- |
-| **Captain Hask** | iron robot behind a beaten iron mask, a plain breastplate, a belt of iron plates, a red light blade held low | a great dark fur coat with pale ends |
+| **Captain Hask** | robot with a copper head and one great eye of black glass, its lid half down, under a brown crest; two smooth shells on the chest, trousers with knee patches, boots, a red light blade held low | a great loose fur coat with pale ends |
 | **Dray** | the one human: long brown hair, short beard, hands in his pockets | a red crocodile jacket, horn plates on the shoulders and down the back |
 | **Tamber** | brass robot of the shipyard, a window of black glass and two breathing cans, banded armour, a ray rifle over the shoulder | a long coat of small lizard scales |
 | **Skarn** | broad robot lizard | a black crocodile jacket with a fur collar |
@@ -49,8 +54,8 @@ men"), without the drifter's hat. The names and who wears what are proposals.
 
 ## Heads, breastplates, belts
 
-Each is its own piece, so any goes on any robot (`heads.ts`, `armour.ts`). What Hask wears is `HASK` in
-`crew.ts`: a proposal until it is chosen.
+Each is its own piece, so any goes on any robot (`heads.ts`, `armour.ts`). Hask is
+made in `captain.ts`: `head`, `chest` and `brush` say what he wears.
 
 - Heads: `visor` (black glass in a bell), `cyclops` (one great round of black glass,
   with no light in it), `eye` (one big lit eye),
@@ -60,16 +65,22 @@ Each is its own piece, so any goes on any robot (`heads.ts`, `armour.ts`). What 
   slide over the crown, hoses) and `regent` (a ring of bolts, rays over the face, a comb of fins).
   Without their crest another one, such as the Roman brush, can stand on them. In brass or in iron.
 - Breastplates: `cuirass`, `bands`, `twin` (two plates and three buckles), `hull` (cut from a ship).
+- Robot chests, for Hask (`captain-chest.ts`): `shell` (two smooth shells with gills, his), `window`,
+  `blocks`. No straps, buckles or belly plates.
 - Belts: `buckle`, `crossed`, `links` (iron plates), `pouches`.
 
 ## How they are made
 
-- `buildPirate(kind, env, fine)` gives a group in metres, feet at y 0, facing +z, about 1.9 m tall.
+- `buildPirate(kind, env, fine)` gives a group in metres, feet at y 0, facing +z, about 1.9 m tall (Hask 2.5 m
+  with his crest).
   `update(t, look)` breathes and turns the head toward `look` (radians), as far as that neck goes.
   A lizard's tail sways. `thin(share)` draws fewer hairs. `dispose()` gives everything back.
 - Leathers are drawn by the shader, never a picture, in metres of cloth.
 - Long hair falls by its own weight from the scalp, off the shoulders, once, when he is built.
-- Pieces that share a paint are joined, so each pirate is at most 25 pieces to draw.
+- Pieces that share a paint are joined, so each pirate is at most 25 pieces to draw. Hask bends at
+  every joint and is 52.
+- Hask can walk (`gait.ts`): slowly, his weight over the foot that is down, which does not slide. In
+  the ball room he stands on one leg with the other thrown out.
 - On a phone (`fine` false) each is under 125,000 triangles and 5 MB: fewer, wider hairs, and bigger
   cells in every skin.
 
