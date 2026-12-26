@@ -53,6 +53,12 @@ export function rideCue(e: RideEvent | EggEvent, ear: Ear): Cue | null {
       return crabCue({ type: 'land', pos: [e.pos[0], ear.pos[1], e.pos[1]], kind: 'brute' }, ear);
     case 'crack':
       return own('bump', 0.45, 2.2);
+    case 'bubble': {
+      // Soft and small, and higher for a smaller one.
+      const at: [number, number, number] = [e.pos[0], ear.pos[1], e.pos[1]];
+      const near = crabCue({ type: 'land', pos: at, kind: 'scuttler' }, ear);
+      return near && { ...near, pitch: 2.4 - 0.12 * e.half };
+    }
     case 'solved':
       return own('sonic', 0.5, 1.4);
     case 'mount':

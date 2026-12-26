@@ -142,7 +142,7 @@ export interface SandEgg {
   /** What came out of it. */
   find: Find | null;
 }
-/** Up there for good. What `rises` came out of the sand under it. */
+/** Up there until there are too many. What `rises` came out of the sand under it. */
 export interface SkyEgg {
   id: number;
   kind: 'egg' | 'moon';
@@ -151,12 +151,14 @@ export interface SkyEgg {
   high: number;
   half: number;
   since: number;
+  /** Its place among the slots, if he painted it there. */
+  slot?: number;
+  /** Seconds since its gold began to run off; under 0 while it waits its turn. */
+  pop?: number;
 }
 export interface Eggs {
   sand: SandEgg[];
   sky: SkyEgg[];
-  /** Which places in the sky are taken. */
-  taken: number[];
   /** Finds not come yet, and the riddle you are at, with the seconds you have been at it. */
   left: Find[];
   riddle: { id: RiddleId; since: number } | null;
@@ -165,6 +167,8 @@ export interface Eggs {
 }
 export type EggEvent =
   | { type: 'thud'; pos: Vec2; half: number }
+  /** One in the sky bursts; `first` of a row of them. */
+  | { type: 'bubble'; pos: Vec2; high: number; half: number; first: boolean }
   | { type: 'crack'; find: Find; pos: Vec2; gold: boolean }
   | { type: 'solved'; id: RiddleId };
 
@@ -174,6 +178,13 @@ export const EGG_TIME = { fall: 1.5, open: 1.3, rise: 2.2, gone: 8, sink: 16, su
 /** How near its shell you come before it opens (m): while it is still ahead of you, over the lizard's
  * head. */
 export const TOUCH = 10;
+
+/** With this many in the sky it is too many: the oldest burst, one after another, until this few are
+ * left. A riddle's great egg and the moon stay. */
+export const CROWD = { many: 8, few: 4 };
+/** A bubble's last seconds: its gold runs off, only the film is left and trembles, it bursts, and the
+ * last gold drops are gone; and how long after one the next begins. */
+export const BUBBLE = { drain: 1.5, burst: 2.3, gone: 4.3, next: 0.6 };
 
 export function newEggs(): Eggs {
   return {
@@ -187,7 +198,6 @@ export function newEggs(): Eggs {
       find: null,
     })),
     sky: [],
-    taken: [],
     left: [...FINDS],
     riddle: null,
     solved: [],
@@ -203,7 +213,7 @@ export function freeSand(e: Eggs, round: number): number {
 }
 /** The free place in the sky ahead of `round` as he rides, near enough for his sword, or -1. */
 export function freeSky(e: Eggs, round: number): number {
-  return pick(SKY_SLOTS, (i) => e.taken.includes(i), round + 0.7, 0.9);
+  return pick(SKY_SLOTS, (i) => e.sky.some((s) => s.slot === i), round + 0.7, 0.9);
 }
 function pick(slots: Slot[], taken: (i: number) => boolean, round: number, reach: number): number {
   let best = -1;
@@ -225,8 +235,12 @@ export function dropEgg(e: Eggs, slot: number, from: { pos: Vec2; high: number }
 /** He has painted one that stays up. */
 export function hangEgg(e: Eggs, slot: number) {
   const { pos, high, half } = SKY_SLOTS[slot];
-  e.taken.push(slot);
-  e.sky.push({ id: e.count++, kind: 'egg', pos, high, half, since: 0 });
+  e.sky.push({ id: e.count++, kind: 'egg', pos, high, half, since: 0, slot });
+  const his = e.sky.filter((s) => s.kind === 'egg' && s.half < PRIZE.half && s.pop === undefined);
+  if (his.length < CROWD.many) return;
+  his.slice(0, his.length - CROWD.few).forEach((s, i) => {
+    s.pop = -0.8 - i * BUBBLE.next;
+  });
 }
 
 /** Whether the next one that falls is of gold: every third is plain shell. */
@@ -299,7 +313,17 @@ export function stepEggs(e: Eggs, you: Vec2, dt: number): EggEvent[] {
     s.state = state;
     s.since = 0;
   };
-  for (const s of e.sky) s.since += dt;
+  let first = true;
+  for (const s of e.sky) {
+    s.since += dt;
+    if (s.pop === undefined) continue;
+    const was = s.pop;
+    s.pop += dt;
+    if (was < BUBBLE.burst && s.pop >= BUBBLE.burst)
+      out.push({ type: 'bubble', pos: s.pos, high: s.high, half: s.half, first });
+    else if (was >= BUBBLE.burst) first = false;
+  }
+  e.sky = e.sky.filter((s) => s.pop === undefined || s.pop < BUBBLE.gone);
   for (const s of e.sand) {
     s.since += dt;
     const { pos, half } = SAND_SLOTS[s.slot];

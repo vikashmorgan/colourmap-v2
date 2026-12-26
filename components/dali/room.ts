@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { bakeStill } from '@/components/space/bake';
-import { neon } from './neon';
+import { glowAt, neon } from './neon';
 import { Hose, letGo, type P3, V } from './solids';
 
 const NOISE = `
@@ -81,8 +81,6 @@ const FLOOR = `${NOISE}
     c = mix(c, vec3(0.36, 0.045, 0.03), 0.75 * smoothstep(18.0, 95.0, away));
     gl_FragColor = vec4(c, 1.0);${FINISH}
   }`;
-
-const NEON = ['#ff2f8e', '#ff8a2a'];
 
 export interface RoomView {
   group: THREE.Group;
@@ -160,8 +158,7 @@ export function buildRoom(env: THREE.Texture | null, fine = true): RoomView {
       (0.4 + 0.25 * Math.abs(Math.cos(u * Math.PI))) * (1 + 0.12 * Math.cos(a * 4));
     const bone = new Hose(some(80), some(14), thick).lay(arch(w, 12.5, z), V(0, 0, 1));
     add(bone.geo, dark, [0, 0, 0], rib);
-    const tube = { colour: NEON[i % 2], r: 0.035, bright: 1.9 };
-    rib.add(neon(arch(w - 0.62, 11.95, z + 0.32), tube, fine));
+    rib.add(neon(arch(w - 0.62, 11.95, z + 0.32), { r: 0.035, bright: 1.9 }, fine));
   }
 
   // Stairs that go up to nothing.
@@ -201,6 +198,7 @@ export function buildRoom(env: THREE.Texture | null, fine = true): RoomView {
     floor,
     update(t) {
       uTime.value = t;
+      glowAt(t);
       eggs.forEach(({ o, y }, i) => {
         o.position.y = y + 0.08 * Math.sin(t * 0.6 + i * 1.7);
         o.rotation.y = t * 0.1 + i;

@@ -25,32 +25,34 @@ import {
 } from './solids';
 
 const EYE: P3 = [0.265, 0.1, 0.63];
-const LIPS = {
-  up: rod([0, -0.488, 0.8], [0.2, -0.44, 0.7], 0.036, 0.016),
-  down: rod([0, -0.545, 0.785], [0.15, -0.51, 0.72], 0.044, 0.02),
-};
+/** Where his lips meet: a small easy smile, its corners up in his cheeks. */
+const SMILE = (x: number) => -0.575 + 1.35 * x * x;
+const SMILE_WIDE = 0.33;
 
-/** One half of the face; the other is its mirror. */
-const face: Solid = (() => {
+/** One half of the face but for its lips; the other is its mirror. */
+const bare: Solid = (() => {
   const mass = body([
     [egg([0, 0.3, -0.1], [0.69, 0.76, 0.84]), 0],
     [egg([0, -0.3, 0.14], [0.52, 0.66, 0.6]), 0.3],
     [ball([0.45, -0.06, 0.46], 0.17), 0.2],
     [egg([0, -0.88, 0.5], [0.2, 0.15, 0.2]), 0.22],
     [rod([0.36, -0.62, 0.2], [0.1, -0.84, 0.5], 0.16, 0.14), 0.2],
-    [rod([0.12, 0.33, 0.77], [0.46, 0.36, 0.53], 0.07, 0.06), 0.12],
+    [rod([0.1, 0.36, 0.74], [0.46, 0.37, 0.53], 0.065, 0.06), 0.14],
+    // Nothing between his brows: he has no cares.
+    [ball([0, 0.3, 0.7], 0.1), 0.14],
     // The nose: its bridge, its tip and its wings.
     [rod([0, 0.17, 0.78], [0, -0.17, 1], 0.062, 0.085), 0.09],
     [ball([0, -0.185, 1], 0.1), 0.05],
     [ball([0.085, -0.195, 0.88], 0.07), 0.045],
-    [egg([0, -0.46, 0.62], [0.24, 0.2, 0.18]), 0.14],
+    [egg([0, -0.47, 0.58], [0.27, 0.2, 0.18]), 0.16],
+    // His cheeks, up with the smile.
+    [ball([0.4, -0.22, 0.55], 0.15), 0.14],
   ]);
-  const socket = ball([EYE[0], EYE[1], EYE[2] + 0.15], 0.19);
-  const cheek = ball([0.62, -0.42, 0.6], 0.24);
-  const fold = rod([0.15, -0.24, 0.88], [0.27, -0.48, 0.7], 0.02);
+  const socket = ball([EYE[0], EYE[1], EYE[2] + 0.17], 0.172);
+  const cheek = ball([0.66, -0.5, 0.58], 0.22);
+  const fold = rod([0.17, -0.24, 0.88], [0.36, -0.42, 0.66], 0.012);
   const shell = egg([0.72, 0, -0.06], [0.07, 0.22, 0.14]);
   const hollow = egg([0.79, 0.01, -0.03], [0.05, 0.14, 0.08]);
-  const mouth = rod([0, -0.512, 0.86], [0.22, -0.455, 0.74], 0.007);
   return (x0, y, z) => {
     const x = Math.abs(x0);
     let d = mass(x, y, z);
@@ -58,18 +60,36 @@ const face: Solid = (() => {
     d = carve(d, -cheek(x, y, z), 0.2);
     d = carve(d, -fold(x, y, z), 0.08);
     d = melt(d, carve(shell(x, y, z), -hollow(x, y, z), 0.04), 0.04);
-    d = melt(d, LIPS.up(x, y, z), 0.04);
-    d = melt(d, LIPS.down(x, y, z), 0.04);
-    return carve(d, -mouth(x, y, z), 0.02);
+    return d;
   };
 })();
+
+/** How far forward his face comes at a place on it. */
+function onFace(x: number, y: number): number {
+  let z = 1.3;
+  for (let d = 1; d > 0.0005; z -= 0.6 * d) d = bare(x, y, z);
+  return z;
+}
+const lip = (x: number, up: number, out: number): P3 => {
+  const y = SMILE(x) + up;
+  return [x, y, onFace(x, y) + out];
+};
+/** Thin and at ease, not pushed out. */
+const LIPS = {
+  up: rod(lip(0, 0.017, 0), lip(0.24, 0.006, -0.004), 0.02, 0.008),
+  down: rod(lip(0, -0.026, 0), lip(0.2, -0.012, -0.004), 0.029, 0.01),
+};
+const face: Solid = (x0, y, z) => {
+  const x = Math.abs(x0);
+  return melt(melt(bare(x0, y, z), LIPS.up(x, y, z), 0.03), LIPS.down(x, y, z), 0.03);
+};
 
 const TONE = {
   base: new THREE.Color('#d2946a'),
   rose: new THREE.Color('#c05f45'),
   pale: new THREE.Color('#e6b48c'),
   shade: new THREE.Color('#8f5638'),
-  lip: new THREE.Color('#a34c40'),
+  lip: new THREE.Color('#b0604a'),
 };
 
 function complexion(x0: number, y: number, z: number): THREE.Color {
@@ -78,11 +98,11 @@ function complexion(x0: number, y: number, z: number): THREE.Color {
   c.lerp(TONE.rose, 0.4 * smooth(0.3, 0.05, Math.hypot(x - 0.42, y + 0.12, z - 0.6)));
   if (z > 0.85) c.lerp(TONE.rose, 0.4 * smooth(0.2, 0.04, Math.hypot(x, y + 0.19)));
   const eye = Math.hypot((x - EYE[0]) / 1.15, y - EYE[1], (z - 0.68) * 0.7);
-  c.lerp(TONE.shade, 0.42 * smooth(0.27, 0.1, eye));
+  c.lerp(TONE.shade, 0.24 * smooth(0.27, 0.1, eye));
   c.lerp(TONE.pale, 0.4 * smooth(0.42, 0.8, y));
   c.lerp(TONE.shade, 0.22 * smooth(-0.52, -0.8, y));
   const lips = Math.min(LIPS.up(x, y, z), LIPS.down(x, y, z));
-  return c.lerp(TONE.lip, smooth(0.024, 0.004, lips));
+  return c.lerp(TONE.lip, 0.75 * smooth(0.02, 0.002, lips));
 }
 
 /** The hair's own mass, from the high forehead to the nape. */
@@ -147,13 +167,22 @@ export function daliHead(m: Cloth, env: THREE.Texture | null, fine = true): Dali
   neck.position.set(0, -1.05, -0.12);
   neck.rotation.x = 0.12;
 
+  // Where his lips meet, a fine line that ends in his cheeks.
+  const smile = Array.from({ length: 13 }, (_, i) => {
+    const x = SMILE_WIDE * (i / 6 - 1);
+    return V(...lip(x, 0, 0.024 - 0.13 * x * x));
+  });
+  const thin = (u: number) => 0.004 + 0.01 * Math.sin(Math.PI * u) ** 0.6;
+  const line = new THREE.MeshStandardMaterial({ color: '#6a2c20', roughness: 0.6, envMap: env });
+  add(new Hose(fine ? 48 : 20, fine ? 8 : 5, thin).lay(smile, V(0, 0, 1)).geo, line).name = 'smile';
+
   const [n, r] = fine ? [32, 20] : [18, 12];
   const glossy = (color: string) =>
     new THREE.MeshPhysicalMaterial({ color, roughness: 0.14, clearcoat: 1, envMap: env });
   const [white, rim, iris, pupil] = ['#eadbc2', '#1a0e08', '#4a2a14', '#070505'].map(glossy);
   const spark = new THREE.MeshBasicMaterial({ color: '#fff6e4' });
   const lidSkin = new THREE.MeshStandardMaterial({
-    color: '#b97b55',
+    color: '#c58860',
     roughness: 0.6,
     envMap: env,
     side: THREE.DoubleSide,
@@ -184,20 +213,21 @@ export function daliHead(m: Cloth, env: THREE.Texture | null, fine = true): Dali
       o.rotation.set(tilt, 0, aside, 'ZXY');
       return o;
     };
-    const upper = lid(0, Math.PI * 0.35, OPEN, -s * 0.16);
+    const upper = lid(0, Math.PI * 0.35, OPEN, -s * 0.03);
     upper.userData.moving = true;
     lids.push(upper);
-    lid(Math.PI * 0.635, Math.PI * 0.365, -0.03, -s * 0.05);
+    // The lower one is pushed up a little, as when one smiles.
+    lid(Math.PI * 0.615, Math.PI * 0.385, -0.03, -s * 0.05);
 
     // The brows are arched, one a little more than the other.
     const up = s > 0 ? 0.03 : 0;
     for (let i = 0; i < (fine ? 4 : 3); i++) {
       const o = i * 0.017;
       const line: P3[] = [
-        [s * (0.09 + o), 0.36 + o * 0.7, 0.86 - o * 0.3],
-        [s * (0.23 + o), 0.45 + up * 0.8 + o, 0.79 - o],
-        [s * (0.4 + o), 0.46 + up + o * 0.6, 0.65 - o],
-        [s * (0.55 + o), 0.34 + up + o, 0.47],
+        [s * (0.115 + o), 0.41 + o * 0.7, 0.85 - o * 0.3],
+        [s * (0.23 + o), 0.465 + up * 0.8 + o, 0.79 - o],
+        [s * (0.4 + o), 0.445 + up + o * 0.6, 0.655 - o],
+        [s * (0.55 + o), 0.365 + up + o, 0.475],
       ];
       add(lock(line, 0.022, 0.022, middle, { tip: 0.08, fine }), m.hair);
     }
@@ -239,4 +269,4 @@ export function daliHead(m: Cloth, env: THREE.Texture | null, fine = true): Dali
 }
 
 /** How the upper lids are tipped when he is awake: over the top of the iris. */
-const OPEN = 0.06;
+const OPEN = 0.1;
