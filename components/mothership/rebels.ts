@@ -37,6 +37,7 @@ import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
+import type { Walker } from '@/components/space/walker';
 import type { MainCharacter } from '@/lib/art/main-character';
 
 export type RebelKind =
@@ -82,8 +83,11 @@ export const REBEL_NAMES: Record<Exclude<RebelKind, RobotKind>, string> = {
 export interface RebelView {
   group: THREE.Group;
   kind: RebelKind;
-  /** walk 0 stands (a slow breath), 1 walks; the Nomad keeps his lance upright. */
-  update(t: number, walk: number): void;
+  /**
+   * walk 0 stands (a slow breath), 1 walks; the Nomad keeps his lance upright. With `feet`, which
+   * have just gone along with the group (walker.ts), the legs reach for the ground they stand on.
+   */
+  update(t: number, walk: number, feet?: Walker): void;
   /** Raises both arms to point a gun: how far up (0..1), its tilt (radians, down is +), its kick. */
   aim(up: number, tilt?: number, kick?: number): void;
   /**
@@ -613,9 +617,10 @@ export function buildRebel(
   return {
     group,
     kind,
-    update(t, walk) {
-      const s = Math.sin(t * 6.5);
-      const w = Math.max(0, Math.min(1, walk));
+    update(t, walk, feet) {
+      const beat = feet ? feet.steps.beat : t * 6.5;
+      const s = Math.sin(beat);
+      const w = feet ? feet.steps.pace : Math.max(0, Math.min(1, walk));
       r.legL.rotation.x = s * 0.6 * w;
       r.legR.rotation.x = -s * 0.6 * w;
       r.armL.rotation.x = -s * 0.45 * w;
@@ -623,7 +628,7 @@ export function buildRebel(
       r.hips.position.y = hipsY + Math.abs(s) * 0.04 * w;
       if (j) {
         // The knee folds while its foot comes forward, and the elbows bend with the pace.
-        const c = Math.cos(t * 6.5);
+        const c = Math.cos(beat);
         let long = 0;
         j.legs.forEach((leg, i) => {
           const swing = Math.max(0, i === 0 ? -c : c);
@@ -638,6 +643,7 @@ export function buildRebel(
         });
         // The hips ride as high as the longer leg lets them, so that foot is on the floor.
         r.hips.position.y = SOLE + long - HIP_JOINT[1];
+        feet?.plant({ hips: r.hips, legs: j.legs, bones: LEG, sole: SOLE });
         for (const arm of j.arms) arm.low.rotation.set(EASE.elbow - 0.55 * w, 0, 0);
         r.armL.rotation.z = 0.1;
         r.armR.rotation.z = -0.1;

@@ -31,6 +31,7 @@ import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/spac
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
+import { Walker } from '@/components/space/walker';
 import { DOOR } from '@/lib/art/dali-stroll';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
@@ -157,7 +158,12 @@ export class MothershipScene {
   private shrine: ReturnType<typeof temple> | null = null;
   private door: DoorView | null = null;
   private ball: ReturnType<typeof ballroom> | null = null;
-  private rebels: { v: RebelView; pace?: [number, number, number]; guard?: boolean }[] = [];
+  private rebels: {
+    v: RebelView;
+    pace?: [number, number, number];
+    guard?: boolean;
+    feet?: Walker;
+  }[] = [];
   private robots: { v: RobotView; a: number }[] = [];
   private parked: FighterView[] = [];
   private yours: FighterView | null = null;
@@ -259,7 +265,8 @@ export class MothershipScene {
       const v = buildRebel(kind, this.env);
       v.group.position.set(x, 0, z0);
       this.scene.add(v.group);
-      this.rebels.push({ v, pace: [x, z0, z1] });
+      const feet = new Walker({ leg: 1.1, wide: 0.15 }, { floor: (fx, fz) => padAt([fx, fz]) });
+      this.rebels.push({ v, pace: [x, z0, z1], feet });
     }
     CREW.forEach((id, i) => {
       const v = buildRobot(robotById(id), this.env);
@@ -436,7 +443,8 @@ export class MothershipScene {
         const z = z0 + Math.sign(z1 - z0) * (fwd ? u : len * 2 - u);
         r.v.group.position.set(x, padAt([x, z]), z);
         r.v.group.rotation.y = Math.sign(z1 - z0) > 0 === fwd ? 0 : Math.PI;
-        r.v.update(t, 0.6);
+        r.feet?.go(r.v.group, dt);
+        r.v.update(t, 0.6, r.feet);
       } else r.v.update(t, 0);
     }
     for (const r of this.robots) {

@@ -131,6 +131,14 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     yet. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
 - They all stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
   folds and armour come from `components/mothership/tailor.ts`.
+- **Feet on the ground** (2026-12-26: "I love the way the robots move together … Work on the ways the
+  boots, the feet, and how it connects to the sand a little bit"). A foot that is down stays on its one
+  place in the world until it leaves, whatever the speed; it lands on its heel, lies flat on the slope,
+  and pushes off over its ball. In sand it sinks in about four centimetres, leaves its own print (a
+  boot's tread, or a robot's two toes) with a lip of pushed-up sand, and a small puff of dust. On rock
+  and in the hangar there is none of that. For anybody with hips and knees:
+  `lib/art/footfall.ts` (where the feet are), `components/space/walker.ts` (the legs, the prints, the
+  dust). In the game: the Rebels who pace the hangar, and you on foot in the lizard ride.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,
