@@ -23,7 +23,8 @@ too spiky", "fewer fireballs. So the fireball's like another button".
 
 You are Lantern, the main character of the Space game (or Shades, when you swapped to him: `drive-mothership.md`), sitting on a long robot lizard in the northern dunes of the
 same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind. Now and then three long-legged elephants cross far off, mostly as
-shadows (`drive-space.md`, "Round 43").
+shadows (`drive-space.md`, "Round 43"). Big golden eagles circle over the dunes, and a few cactuses stand on them; you go round
+those (`drive-space.md`, "Round 47").
 
 - **You** are the same Lantern as in the light blade fights: his own knees out over the lizard's flanks,
   his left fist on the grip.
@@ -117,7 +118,8 @@ the sand and appear and attack you as enemies". They are in the ride and in the 
 - **One hides ahead of you**, 58 to 92 m off, never under rock. Only the end of its tail stands out of
   the sand, with the venom shining in it. It belongs to no wave: the first hides after 11 s, the next
   26 s after there is room for one, 15 s in the game. One is about at a time; in the game two from wave
-  3 and three from wave 6. One you leave 130 m behind is gone.
+  3 and three from wave 6. One you leave 130 m behind is gone. None comes while you hunt or fight Emperor
+  Tantrum: one that is up digs in for good.
 - **It feels you** from 45 m, or after 7 s. Then it tunnels at you at 20 m/s, its sting cutting the sand
   like a fin and a furrow behind it. The first time, the screen says "Something moves under the sand!"
 - **It bursts out** about 11 m from you, further off when you go fast: a column of sand, claws up, and it
@@ -153,6 +155,9 @@ there. The same lizard, moves and dunes as the ride, with these on top:
 - Every wave has more of them, quicker and tougher. When the life is gone the lizard lies down, and
   you see your wave and how many you beat, with Ride again. Nothing is saved.
 
+- After the second wave, and every third one from then on, you hunt and fight **Emperor Tantrum** on his
+  space lobster (`drive-tantrum.md`).
+
 The quiet ride at `/geometry-field/ride` keeps its crabs and scorpions only, with no life to lose.
 
 ## The ground
@@ -164,6 +169,21 @@ The quiet ride at `/geometry-field/ride` keeps its crabs and scorpions only, wit
   stones and steep rock faces stop you softly, unless you are above them.
 - Sand lies in the clefts between rocks that are too narrow to walk in, so a gully can be crossed.
 - Rock seen from closer than 90 m shows fine beds, grit and thin cracks. Moss seen from closer than 90 m shows knots and crumbs with sand between them.
+
+### Never stuck
+
+Asked 2026-12-26: "I got stuck above [a small rocky mound beside the big one] … moving up and down …
+if I'm stuck, it just goes down to the ground."
+
+- Rocks, mounds and the edge are asked together (`lib/art/foothold.ts`). Before, a mound pushed you onto
+  the rock beside it and the rock pushed you back, many times a second. This holds for the lizard, a
+  snail and you on foot.
+- Where there is no room between two things you stand still; turn, and you walk out.
+- Caught on top of something you may not stand on, you slide down (14 m/s at most) to the nearest free
+  ground, rather down than up, and never turn back half way.
+- A small mound narrows to its top (9 m): leap or glide over it, or come down on it and slide off its
+  side.
+- In the air you are never shoved up onto a rock you fall past.
 
 ## Tracks in the sand
 

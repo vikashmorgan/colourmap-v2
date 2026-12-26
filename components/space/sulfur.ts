@@ -13,6 +13,7 @@ import { bakeLight, rockShape } from './copper';
 import { inAir } from './mars-air';
 import { chance } from './mars-land';
 import { marsRock } from './mars-rock';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -158,12 +159,15 @@ export function sulfurLakes(): THREE.Group {
     return marsRock(c);
   });
   for (const f of SULFUR) {
-    const lake = new THREE.Mesh(sulfurGround(f), ground);
-    lake.userData.sulfur = f.id;
-    // Over the sand, under everything else that is see-through.
-    lake.renderOrder = -1;
-    group.add(lake);
-    group.add(new THREE.Mesh(stones(f, true), beige), new THREE.Mesh(stones(f, false), orange));
+    later(() => {
+      const lake = new THREE.Mesh(sulfurGround(f), ground);
+      lake.userData.sulfur = f.id;
+      // Over the sand, under everything else that is see-through.
+      lake.renderOrder = -1;
+      group.add(lake);
+    });
+    later(() => group.add(new THREE.Mesh(stones(f, true), beige)));
+    later(() => group.add(new THREE.Mesh(stones(f, false), orange)));
   }
   return group;
 }

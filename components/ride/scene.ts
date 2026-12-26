@@ -8,13 +8,31 @@ import { buildStroll, type StrollView } from '@/components/dali/stroll';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
+import { letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
-import { closeDoor, mayStep, newStroll, type Stroll, stepStroll } from '@/lib/art/dali-stroll';
+import {
+  type EggEvent,
+  type Eggs,
+  eggPosts,
+  newEggs,
+  RIDDLES,
+  riddleNow,
+  sayOf,
+  stepEggs,
+} from '@/lib/art/dali-eggs';
+import {
+  closeDoor,
+  mayStep,
+  newStroll,
+  petPosts,
+  type Stroll,
+  stepStroll,
+} from '@/lib/art/dali-stroll';
 import { type Gait, idleAt, PLAN } from '@/lib/art/lizard';
-import { START } from '@/lib/art/lizard-land';
+import { holdIn, START } from '@/lib/art/lizard-land';
 import {
   type Action,
   act,
@@ -27,7 +45,10 @@ import {
   type Foe,
   type FoeKind,
   gather,
+  hunt,
   kickflip,
+  type Land,
+  LIFE,
   leap,
   mountOf,
   mouthOf,
@@ -58,12 +79,14 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import type { Ear } from '@/lib/art/space-sound';
+import { type BossWhat, bossFoe, type Sighting, watching, whereIs } from '@/lib/art/tantrum-boss';
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
 import { RideSaber, saberAim } from './saber';
 import { buildScorpion } from './scorpion';
 import { buildSnail, type SnailView, snailTrail, type TrailView } from './snail';
 import { SNAIL_LOOKS } from './snail-eyes';
+import { TantrumView } from './tantrum-boss';
 import { buildNest, buildTermite, type FoeView } from './termite';
 import { Tracks, Trail } from './tracks';
 import { type RideWorld, rideWorld } from './world';
@@ -89,8 +112,14 @@ export interface RideStatus {
   over: boolean;
   /** Dalí has painted a door, and you stand near enough to step through. */
   door: boolean;
+  /** The riddle from one of his eggs that you are at, or null. */
+  riddle: string | null;
   /** Crabs still to shoot in this wave. */
   crabs: number;
+  /** Emperor Tantrum: his life or his lobster's, 0 to 1, the way to him, and whether you still hunt. */
+  boss: { life: number; lobster: boolean; at: Sighting; hunt: boolean } | null;
+  /** The camera is on him, not on you. */
+  scene: boolean;
   /** A line to say, or null. */
   say: string | null;
 }
@@ -105,12 +134,29 @@ const SAY: Partial<Record<RideEvent['type'], string>> = {
   wild: 'A wild snail! Chase it, and jump on.',
   caught: 'You caught it! Hold on.',
 };
-/** What Dalí's door says for itself (docs/specs/drive-dali.md). */
-const DOOR_SAY = {
+const BOSS_SAY: Partial<Record<BossWhat, string>> = {
+  hunt: 'Emperor Tantrum is out there. Follow his tracks.',
+  fight: 'His claws block the front. Get behind him, or leap.',
+  call: 'He calls more crabs!',
+  slam: 'Leap over the wave!',
+  thrown: 'It threw him off!',
+  dance: 'There he is. He is dancing.',
+  rage: 'He is having a tantrum. Now!',
+  beaten: 'Emperor Tantrum is beaten!',
+};
+/** What is said of what Dalí does (docs/specs/drive-dali.md). */
+const DALI_SAY = {
+  egg: 'Dalí is painting an egg.',
+  tap: 'He taps his anteater.',
+  ride: 'Up he goes, with style.',
   paint: 'Dalí is painting something for you.',
   open: 'A door. Step through.',
   far: 'Dalí has painted you a door. Come closer.',
 };
+/** The life a treasure gives back to the lizard. */
+const TREASURE_LIFE = 30;
+/** Seconds that what is said of a find stays, whatever else there is to say. */
+const FOUND_STAYS = 4;
 /** Half the width of the square of sand that takes shadows. */
 const SHADE = 17;
 /** The middle of its body over its feet (m): what it rolls about in a kickflip. */
@@ -131,11 +177,24 @@ export class RideScene {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.2, 26000);
   readonly world: RideWorld;
+  /** The dunes with what moves on them too: Dalí's great pet, and his eggs. */
+  private land: Land = {
+    floor: (x, z) => this.world.land.floor(x, z),
+    hold: (p, r, y) => {
+      const { floor, hold } = this.world.land;
+      return holdIn(
+        [...petPosts(this.stroll, floor), ...eggPosts(this.eggs, floor)],
+        hold(p, r, y),
+        r,
+        y,
+      );
+    },
+  };
   readonly ride: Ride;
   readonly phone: boolean;
   pad: RidePad = { ...STILL };
   onStatus: (s: RideStatus) => void = () => {};
-  onEvents: (events: RideEvent[], ear: Ear) => void = () => {};
+  onEvents: (events: (RideEvent | EggEvent)[], ear: Ear) => void = () => {};
   readonly lizard: LizardView;
   private you: RebelView;
   private guns: Record<GunId, GunView>;
@@ -163,8 +222,14 @@ export class RideScene {
   private toldWild = false;
   private toldStir = false;
   private spare: FoeView[] = [];
+  /** Emperor Tantrum and his lobster; only the game has them. */
+  readonly tantrum: TantrumView | null = null;
+  private staged = false;
   /** Dalí and his anteater, out for a walk. */
   readonly stroll: Stroll = newStroll();
+  readonly eggs: Eggs = newEggs();
+  private foundAt = -FOUND_STAYS;
+  private later: string | undefined;
   private dali: StrollView;
   private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
   private env: THREE.Texture;
@@ -197,7 +262,14 @@ export class RideScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { autoplay?: boolean; rand?: () => number; game?: boolean; who?: MainCharacter } = {},
+    opts: {
+      autoplay?: boolean;
+      rand?: () => number;
+      game?: boolean;
+      /** Starts at the hunt for Emperor Tantrum. */
+      boss?: boolean;
+      who?: MainCharacter;
+    } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
@@ -258,6 +330,9 @@ export class RideScene {
     if (opts.game) {
       for (let i = 0; i < 3; i++) this.shelve(buildFoe('mason', this.env, i));
       this.shelve(buildFoe('nest', this.env, 0));
+      this.tantrum = new TantrumView(this.env, this.world.ground.sand, this.phone);
+      this.scene.add(this.tantrum.group, this.tantrum.blast.group);
+      if (opts.boss) hunt(this.ride, this.world.land);
     }
     this.ride.wild.forEach(({ id }, i) => {
       const v = buildSnail(this.env, SNAIL_LOOKS[i % SNAIL_LOOKS.length]);
@@ -280,6 +355,9 @@ export class RideScene {
     const { rand, game } = this.ride;
     Object.assign(this.ride, newRide(this.world.land, START.at, START.yaw, rand, game));
     Object.assign(this.stroll, newStroll());
+    Object.assign(this.eggs, newEggs());
+    this.foundAt = -FOUND_STAYS;
+    this.later = undefined;
     this.world.ground.around(...START.at, true);
     this.rearing = 9;
     this.sit();
@@ -395,22 +473,28 @@ export class RideScene {
   /** Everything of a frame but the drawing of it. */
   step(dt: number) {
     this.t += dt;
-    stepRide(this.ride, this.world.land, this.pad, dt);
+    stepRide(this.ride, this.land, this.pad, dt);
     const events = takeEvents(this.ride);
     const { pos } = youAt(this.ride);
     this.world.ground.around(...pos);
-    const door = stepStroll(this.stroll, this.world.land, pos, dt);
+    const did = stepStroll(this.stroll, this.eggs, this.world.land, pos, dt);
+    const hatched = stepEggs(this.eggs, pos, dt);
     this.draw(dt, events);
     this.moveCamera(dt);
     this.world.update(this.t, this.camera);
+    this.tantrum?.blast.update(dt, this.camera.position);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
-    if (events.length > 0) {
+    if (events.length + hatched.length > 0) {
       const { yaw } = youAt(this.ride);
-      this.onEvents(events, { pos: [pos[0], this.world.land.floor(...pos), pos[1]], yaw });
+      this.onEvents([...events, ...hatched], {
+        pos: [pos[0], this.world.land.floor(...pos), pos[1]],
+        yaw,
+      });
     }
     const heard = events
       .map((e) => {
         if (e.type === 'wave' && this.ride.game) return `Wave ${e.wave}`;
+        if (e.type === 'boss') return BOSS_SAY[e.what];
         // The first one is worth a word; after that you know them.
         if (e.type === 'wild' && this.toldWild) return undefined;
         if (e.type === 'wild') this.toldWild = true;
@@ -421,20 +505,61 @@ export class RideScene {
         return SAY[e.type];
       })
       .find(Boolean);
-    const far = door === 'open' && !mayStep(this.stroll, pos);
-    const said = heard ?? (door ? DOOR_SAY[far ? 'far' : door] : undefined);
+    const found = this.hatch(hatched);
+    const far = did === 'open' && !mayStep(this.stroll, pos);
+    if (found) this.foundAt = this.t;
+    const busy = this.t - this.foundAt < FOUND_STAYS;
+    // The last thing there was to say in the meantime is said after it.
+    const dali = did && !watching(this.ride.boss) ? DALI_SAY[far ? 'far' : did] : undefined;
+    this.later = heard ?? dali ?? this.later;
+    const said = found ?? (busy ? undefined : this.later);
+    if (!busy) this.later = undefined;
     this.sendStatus(!!said, said);
+  }
+
+  /** What Dalí's eggs do to you and to the sand, and what there is to say of it. */
+  private hatch(events: EggEvent[]): string | undefined {
+    let said: string | undefined;
+    for (const e of events) {
+      if (e.type === 'solved') {
+        said = RIDDLES[e.id].solved;
+        this.reward();
+        continue;
+      }
+      const at: [number, number, number] = [e.pos[0], this.world.land.floor(...e.pos), e.pos[1]];
+      if (e.type === 'bubble') {
+        if (e.first) said = 'That was enough eggs. Pop.';
+        continue;
+      }
+      if (e.type === 'thud') this.burst(at, 14, 3, 5);
+      else {
+        this.burst(at, 6, 1.6, 3);
+        said = sayOf(e.find);
+        if (e.find.kind === 'treasure') this.reward();
+      }
+    }
+    return said;
+  }
+
+  /** A treasure, or a riddle solved: the lizard feels better, and its superboost is ready. */
+  private reward() {
+    const r = this.ride;
+    // Too late for a lizard that is down.
+    if (r.over) return;
+    r.life = Math.min(LIFE, r.life + TREASURE_LIFE);
+    r.lizard.rest = 0;
   }
 
   private draw(dt: number, events: RideEvent[]) {
     this.drawLizard(dt, events);
     this.drawSnails(dt);
-    this.dali.update(this.t, this.stroll, this.world.land, youAt(this.ride).pos);
+    this.dali.update(this.t, this.stroll, this.eggs, this.world.land, youAt(this.ride).pos);
     this.drawTracks(dt);
     if (events.some((e) => e.type === 'mount')) this.sit();
     this.drawYou(dt, events);
     this.cutDown(events);
     this.drawCrabs(dt);
+    this.tantrum?.update(this.ride.boss, youAt(this.ride).pos, this.t, dt, this.world.land.floor);
     this.drawEvents(dt, events);
     // The shadow's square follows you, in whole steps, so its edge never crawls.
     const { pos, y } = this.ride.riding ? this.ride.lizard : this.ride.you;
@@ -725,7 +850,7 @@ export class RideScene {
     this.spare.push(v);
   }
 
-  private takeCrab(kind: FoeKind, look: number): FoeView {
+  private takeCrab(kind: Parameters<typeof buildFoe>[0], look: number): FoeView {
     const i = this.spare.findIndex((v) => v.kind === kind);
     const v = i >= 0 ? this.spare.splice(i, 1)[0] : buildFoe(kind, this.env, look);
     if (!v.group.parent) this.scene.add(v.group);
@@ -773,7 +898,7 @@ export class RideScene {
   }
 
   private drawCrabs(dt: number) {
-    const { crabs } = this.ride;
+    const crabs = this.ride.crabs.filter((c) => c.kind !== 'lobster' && c.kind !== 'emperor');
     for (const [id, v] of this.crabs) {
       if (crabs.some((c) => c.id === id)) continue;
       this.crabs.delete(id);
@@ -783,7 +908,7 @@ export class RideScene {
     for (const c of crabs) {
       let v = this.crabs.get(c.id);
       if (!v) {
-        v = this.takeCrab(c.kind, c.id);
+        v = this.takeCrab(c.kind as Parameters<typeof buildFoe>[0], c.id);
         this.crabs.set(c.id, v);
       }
       v.update(this.t, c, this.world.land.floor, dt);
@@ -816,6 +941,7 @@ export class RideScene {
         this.burst(e.pos, this.phone ? 10 : 18, 3 * e.hard, 5);
         this.shake = Math.max(this.shake, 0.4 * e.hard);
       } else if (e.type === 'scorpion') this.drawScorpion(e.what, e.pos);
+      else if (e.type === 'boss') this.drawBoss(e.what, e.pos, tip);
       else if (e.type === 'dig') this.burst(e.pos, this.phone ? 8 : 14, 2.6, 6);
       else if (e.type === 'leap') {
         const { pos, y } = this.ride.lizard;
@@ -872,6 +998,24 @@ export class RideScene {
         );
     const near = Math.hypot(pos[0] - this.camAt.x, pos[2] - this.camAt.z);
     this.shake = Math.max(this.shake, 0.8 * hard * Math.max(0, 1 - near / 70));
+  }
+
+  /** Sparks off his claws, and the sand he throws up. */
+  private drawBoss(what: BossWhat, pos: [number, number, number], tip: THREE.Vector3) {
+    const { gun } = this.ride;
+    if (what === 'block')
+      this.fx.on({ type: 'hit', pos, gun: gun === 'saber' ? 'machine' : gun, id: -1 }, tip);
+    if (what === 'blast' && this.ride.boss)
+      this.tantrum?.blow(
+        this.ride.boss,
+        youAt(this.ride).pos,
+        this.world.land.floor,
+        this.camera.aspect < 1,
+      );
+    const hard = { slam: 0.9, thrown: 0.5, thud: 0.6, beaten: 0.5, charge: 0.3 }[what as 'slam'];
+    if (!hard) return;
+    this.burst(pos, this.phone ? 12 : 26, 5 * hard, 8);
+    this.shake = Math.max(this.shake, hard);
   }
 
   /** A ring of sand thrown up from a place. */
@@ -932,6 +1076,25 @@ export class RideScene {
   }
 
   private moveCamera(dt: number) {
+    const r = this.ride;
+    const y = r.riding ? r.lizard.y : (mountOf(r)?.snail.y ?? r.you.y);
+    const shot = this.tantrum?.shot(
+      r.boss,
+      { pos: youAt(r).pos, y },
+      this.world.land.floor,
+      this.camera.aspect < 1,
+    );
+    if (shot) {
+      this.staged = true;
+      this.camera.position.copy(shot.at);
+      this.camera.fov = shot.fov;
+      this.camera.updateProjectionMatrix();
+      this.camera.lookAt(shot.look);
+      return;
+    }
+    // Cut back behind you.
+    if (this.staged) this.snapCamera();
+    this.staged = false;
     const w = this.camWant();
     this.camAt.lerp(w.at, 1 - Math.exp(-6 * dt));
     this.look.lerp(w.look, 1 - Math.exp(-10 * dt));
@@ -956,7 +1119,17 @@ export class RideScene {
   status(say: string | null = null): RideStatus {
     const r = this.ride;
     const on = mountOf(r)?.snail;
+    const b = r.boss;
+    const foe = b && bossFoe(b);
     return {
+      boss: b &&
+        foe && {
+          life: Math.max(0, foe.hp / (foe.full ?? foe.hp)),
+          lobster: foe.kind === 'lobster',
+          at: whereIs(b, youAt(r)),
+          hunt: b.phase === 'hunt',
+        },
+      scene: watching(b),
       riding: r.riding,
       snail: r.on !== null,
       action: actionOf(r),
@@ -969,7 +1142,8 @@ export class RideScene {
       up: r.lizard.up,
       glide: on ? on.boosting : r.lizard.glide !== null,
       ready: on ? !on.boosting && on.rest === 0 : r.lizard.glide === null && r.lizard.rest === 0,
-      door: !r.over && mayStep(this.stroll, youAt(r).pos),
+      door: !r.over && !watching(b) && mayStep(this.stroll, youAt(r).pos),
+      riddle: riddleNow(this.eggs),
       crabs: r.wait >= 0 ? 0 : crabsLeft(r),
       say,
     };
@@ -988,6 +1162,7 @@ export class RideScene {
     this.you.dispose();
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
     for (const v of [...this.snails.values(), ...this.slime.values()]) v.dispose();
+    this.tantrum?.dispose();
     this.fx.dispose();
     this.fire.dispose();
     this.saber.dispose();
@@ -1001,12 +1176,16 @@ export class RideScene {
       }
     });
     this.env.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }
 
 /** One of what comes at you: a crab, a termite, a mound, or a scorpion. */
-function buildFoe(kind: FoeKind, env: THREE.Texture | null, look: number): FoeView {
+function buildFoe(
+  kind: Exclude<FoeKind, 'lobster' | 'emperor'>,
+  env: THREE.Texture | null,
+  look: number,
+): FoeView {
   if (kind === 'nest') return buildNest();
   if (kind === 'scorpion') return buildScorpion(env, look);
   if (kind === 'mason' || kind === 'warden') return buildTermite(kind, env, look);

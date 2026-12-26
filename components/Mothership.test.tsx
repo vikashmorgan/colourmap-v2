@@ -18,6 +18,7 @@ class FakeScene {
   armed = false;
   acts = 0;
   disposed = false;
+  still = false;
   paint: unknown;
   who: string;
   constructor(
@@ -50,12 +51,25 @@ class FakeScene {
   swapGun() {
     this.swaps++;
   }
+  pause() {
+    this.still = true;
+  }
+  resume() {
+    this.still = false;
+  }
   resize() {}
   dispose() {
     this.disposed = true;
   }
 }
 vi.mock('@/components/mothership/scene', () => ({ MothershipScene: FakeScene }));
+vi.mock('@/components/ThroneRoom', () => ({
+  default: ({ onLeave, back }: { onLeave: () => void; back: string }) => (
+    <button type="button" onClick={onLeave}>
+      {back}
+    </button>
+  ),
+}));
 
 import { endRush, rushing } from '@/components/space/LaunchRush';
 import Mothership, { padOf, sayTime, shipName, walkOf } from './Mothership';
@@ -112,6 +126,23 @@ describe('Mothership', () => {
     expect(again.who).toBe('shades');
     fireEvent.click(screen.getByRole('button', { name: 'Back to Lantern' }));
     expect(again.who).toBe('lantern');
+  });
+
+  it("steps through Dalí's golden door and back, the ship standing still meanwhile", async () => {
+    const s = await mount();
+    fireEvent.keyDown(window, { key: 'w' });
+    act(() => s.onStatus(status({ room: 'temple', events: [{ type: 'door' }] })));
+    const back = await screen.findByRole('button', { name: 'Back to the temple' });
+    expect(s.still).toBe(true);
+    expect(s.pad.y).toBe(0);
+    fireEvent.keyUp(window, { key: 'w' });
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(s.acts).toBe(0);
+    fireEvent.click(back);
+    expect(s.still).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Back to the temple' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'd' });
+    expect(s.pad).toEqual({ x: 1, y: 0, run: false });
   });
 
   it('shows the action button only when something is in reach', async () => {

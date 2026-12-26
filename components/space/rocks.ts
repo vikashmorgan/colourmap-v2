@@ -48,11 +48,19 @@ export interface RockField {
   dispose(): void;
 }
 
+let known: THREE.BufferGeometry[] | null = null;
+/** The four shapes, plain and fine: worked out once, as every trip back to space needs them again. */
+function shapesOnce(): THREE.BufferGeometry[] {
+  known ??= [...rockShapes(), ...rockShapes(16)];
+  return known;
+}
+
 /** The asteroid field: one instanced mesh per shape, twice over (the big rocks are finer). */
 export function rockField(rocks: Rock[]): RockField {
   const group = new THREE.Group();
   const mat = rockSkin();
-  const shapes = [...rockShapes(), ...rockShapes(16)];
+  // Only space has rocks: nowhere else are their shapes worth working out.
+  const shapes = rocks.length ? shapesOnce() : [];
   const kind = (r: Rock) => r.shape + (r.r >= BIG_ROCK ? 4 : 0);
   const meshes = shapes.map((geo, k) => {
     const count = rocks.filter((r) => kind(r) === k).length;

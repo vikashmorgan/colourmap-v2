@@ -7,6 +7,7 @@
  * it lifts, lines up and boosts out through the triangle gate into the Space battle.
  */
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
@@ -23,9 +24,14 @@ import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
+import { tap } from '@/lib/hooks/tap';
+import { useHold } from '@/lib/hooks/use-hold';
 
 /** Where the triangle gate leads. */
 const OUT_TO_SPACE = '/geometry-field/space?from=hangar';
+
+// Dalí's throne room loads only when you step into it.
+const ThroneRoom = dynamic(() => import('@/components/ThroneRoom'), { ssr: false });
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -88,6 +94,8 @@ export default function Mothership() {
   const [failed, setFailed] = useState(false);
   /** The light of the tunnel's end is filling the screen: next is space. */
   const [away, setAway] = useState(false);
+  const [inRoom, setInRoom] = useState(false);
+  const inRoomRef = useRef(false);
   const kindRef = useRef(kind);
   kindRef.current = kind;
 
@@ -112,6 +120,7 @@ export default function Mothership() {
     // Browsers only let sound start on a tap or a key.
     const wake = () => sound.start();
     const onKey = (e: KeyboardEvent, down: boolean) => {
+      if (inRoomRef.current && down) return;
       const k = e.key.toLowerCase();
       // Space fires while the gun is out; E or Enter act.
       if (k === ' ' && sceneRef.current && (!down || sceneRef.current.status().armed)) {
@@ -164,6 +173,7 @@ export default function Mothership() {
           for (const e of s.events) {
             if (e.type === 'say') setSay(e.text);
             if (e.type === 'room') setSay('');
+            if (e.type === 'door') enterRef.current();
             if (e.type === 'launch') routerRef.current.prefetch(OUT_TO_SPACE);
             if (e.type === 'away') {
               beginRush();
@@ -204,6 +214,24 @@ export default function Mothership() {
       sceneRef.current = null;
     };
   }, [side]);
+
+  /** Through Dalí's golden door: the ship stands still while you are away. */
+  const enter = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    s.pad = { x: 0, y: 0, run: false };
+    s.fire = false;
+    s.pause();
+    inRoomRef.current = true;
+    setInRoom(true);
+  };
+  const enterRef = useRef(enter);
+  enterRef.current = enter;
+  const leave = () => {
+    inRoomRef.current = false;
+    setInRoom(false);
+    sceneRef.current?.resume();
+  };
 
   // What is said fades once there was time to read it.
   useEffect(() => {
@@ -250,9 +278,9 @@ export default function Mothership() {
     if (sceneRef.current) sceneRef.current.pad = { x: 0, y: 0, run: false };
   };
 
-  const hold = (on: boolean) => {
+  const fire = useHold((on) => {
     if (sceneRef.current) sceneRef.current.fire = on;
-  };
+  });
 
   // By your ship you choose it or, with crabs about, you fight: never both sets of buttons.
   const choosing = status.atPod && !status.launching && status.crabs === 0;
@@ -317,8 +345,15 @@ export default function Mothership() {
             gap: 8,
           }}
         >
-          <div style={{ display: 'grid', gap: 4 }}>
-            <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.6)` }}>
+          {/* The names give way on a small phone, never the buttons beside them. */}
+          <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
+            <span
+              style={{
+                fontSize: 12,
+                letterSpacing: 'clamp(0.1em, 2vw - 0.4em, 0.3em)',
+                color: `${ink}0.6)`,
+              }}
+            >
               {side === 'rebels' ? 'REBEL MOTHERSHIP' : 'PIRATE MOTHERSHIP'}
             </span>
             <span data-testid="room" style={{ fontSize: 20 }}>
@@ -330,7 +365,7 @@ export default function Mothership() {
               </span>
             )}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 'clamp(4px, 2vw - 4px, 8px)', flexShrink: 0 }}>
             {(['rebels', 'pirates'] as Side[]).map((s) => (
               <button
                 key={s}
@@ -401,7 +436,7 @@ export default function Mothership() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, pointerEvents: 'auto' }}>
-            <button type="button" aria-label="Previous ship" onClick={() => step(-1)} style={pill}>
+            <button type="button" aria-label="Previous ship" {...tap(() => step(-1))} style={pill}>
               ←
             </button>
             <span
@@ -410,7 +445,7 @@ export default function Mothership() {
             >
               {shipName(kind)}
             </span>
-            <button type="button" aria-label="Next ship" onClick={() => step(1)} style={pill}>
+            <button type="button" aria-label="Next ship" {...tap(() => step(1))} style={pill}>
               →
             </button>
           </div>
@@ -510,7 +545,7 @@ export default function Mothership() {
           <button
             type="button"
             data-testid="action"
-            onClick={() => sceneRef.current?.act()}
+            {...tap(() => sceneRef.current?.act())}
             style={{
               ...pill,
               border: '1px solid rgba(255,140,60,0.8)',
@@ -530,7 +565,7 @@ export default function Mothership() {
               type="button"
               data-testid="gun"
               aria-label={`Change gun, now ${GUNS[status.gun].name}`}
-              onClick={() => sceneRef.current?.swapGun()}
+              {...tap(() => sceneRef.current?.swapGun())}
               style={{ ...pill, pointerEvents: 'auto' }}
             >
               {GUNS[status.gun].name}
@@ -538,13 +573,7 @@ export default function Mothership() {
             <button
               type="button"
               data-testid="fire"
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture?.(e.pointerId);
-                hold(true);
-              }}
-              onPointerUp={() => hold(false)}
-              onPointerCancel={() => hold(false)}
-              onLostPointerCapture={() => hold(false)}
+              {...fire}
               style={{
                 width: 96,
                 height: 96,
@@ -565,6 +594,7 @@ export default function Mothership() {
           </>
         )}
       </nav>
+      {inRoom && <ThroneRoom onLeave={leave} back="Back to the temple" />}
     </div>
   );
 }

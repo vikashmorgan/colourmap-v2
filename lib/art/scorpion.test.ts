@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   crabsLeft,
   findTarget,
+  hunt,
   type Land,
   LIFE,
   leap,
@@ -226,6 +227,18 @@ describe('beating it', () => {
     };
     expect(swing('tunnel')).toEqual({ hp: 30, cut: false });
     expect(swing('hunt')).toEqual({ hp: 30 - SABER.damage, cut: true });
+  });
+
+  it('leaves you to the boss: the one that is up digs in for good, and no other comes', () => {
+    const r = start(true);
+    const { c } = put(r, 14);
+    hunt(r, FLAT);
+    run(r, 4);
+    expect(r.crabs).not.toContain(c);
+    r.den = 0;
+    run(r, 2);
+    expect(r.boss).not.toBeNull();
+    expect(r.crabs.filter((x) => x.kind === 'scorpion')).toHaveLength(0);
   });
 
   it('does not hold up a wave, and goes under when you are done for', () => {

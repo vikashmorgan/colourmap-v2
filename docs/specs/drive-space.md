@@ -131,7 +131,8 @@ close." So there is **no shield** any more.
 - **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
   passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
   carrier is clear.
-- **The team radio**: one small line at a time in the bottom-left corner, so it never covers your
+- **The team radio**: one small line at a time in the bottom-left corner (on a phone held upright,
+  under the top panel, where it covers neither the buttons nor your ship), so it never covers your
   view (asked 2026-12-19: "you don't block my view with his texts. They have to be in small in
   the corner"), 4.5 s each, up to three waiting, in the speaker's colour with a small round badge
   of their robot's initial: **Commander Warden** (gold, leads the attack: the briefing, each step,
@@ -1792,3 +1793,69 @@ golden eggs floating around on the surface of Mars."
 - **Solid:** a ship that hits one bumps off it. None is in the way of the race, the railway, a gate or
   the elephants. Their shade lies on the sand.
 - Code: `lib/art/mars-eggs.ts` (where, how big, what is solid), `components/space/mars-eggs.ts` (the gold).
+
+## Round 45: bugs cleaned (built 2026-12-25)
+
+Asked 2026-12-25: "Clean all bugs". What must hold from now on:
+
+- **A held button lets go** when the finger lifts anywhere, when the window is left, and when the button
+  goes away under the finger. Crossing the line on the flame used to leave it burning in the next race.
+  Held keys let go too when the window is left. Code: `lib/hooks/use-hold.ts`, also for the hangar's Fire.
+- **Buttons answer while the other thumb steers** (2026-12-26): Roll, Shockwave, the weapon rings, View
+  and Lock in flight, and every button on the mothership. A phone makes a click only of a finger that is
+  alone on the glass, so they act as the finger comes down. Code: `lib/hooks/tap.ts`.
+- **The stick answers again** after the design space was opened with a thumb on it.
+- **A whole hull is a full bar** for every ship, also the light Dart.
+- **Straight to the race**: no radio line on how to find a race you are already in.
+- **Start menu on a wide screen**: title and ship's name on the left, its parts and Launch on the right,
+  the ship between them. Before, the menu lay over the ship.
+- **Small phones** (360 px): the race's speed and the hangar's buttons stay on the screen, the cockpit's
+  dials stand over each other clear of Roll, and its frame lies under the panel and the buttons.
+- **No target ring** over the ship or the station you look at in the design space.
+- **Sparks keep their size on sharp screens** (magma, rails, the jungle's mine, the arenas): measured
+  against the picture's height, not in pixels. Code: `components/space/true-size.ts`.
+
+## Round 46: no more freezes (built 2026-12-25)
+
+Asked 2026-12-25: "Think about coherence and flow of the game, so it works with less bugs, because now
+it's starting to bug a lot more." The game had grown heavier with every new place. What must hold from
+now on, however much is added:
+
+- **The way to Mars never stands still.** Mars is built and made ready to draw in small pieces: in the
+  start menu and the design space while you look at your ship, the rest while you fall through the
+  tunnel. The first ride may take longer than its 6 s while the far side is made ready; you keep
+  falling. In the fight nothing is built. The jungle comes the same way, in its tunnel.
+- **New things on Mars or in the jungle** hand their slow parts to `later`, so they too come in pieces.
+  A test fails when one piece grows too long. Code: `components/space/slices.ts`, `arrival.ts`.
+- **A ship asks only about the walls near it**, by the square of ground it is over. Before, each of
+  thirty ships checked all 3,000 walls of Mars eight times a frame. Code: `lib/art/solid-map.ts`.
+- **A trip back is quick**: the ships and props that are built again take over the old ones' shaders.
+- **Sharpness settles.** When the game stutters it draws less sharp, and climbs back once. If it cannot
+  hold that, it stays where it runs well, rather than changing up and down for ever.
+- **Leaving a part of the game lets go of it.** Every part gives its place on the graphics card back, as
+  a phone has only a few. Code: `components/space/let-go.ts`, used by every scene of the game.
+
+## Round 47: eagles and cactuses (built 2026-12-26)
+
+Asked 2026-12-26: "maybe a few flying eagles in the sky doing circles, big eagles in the sky. That could be
+nice. Or falcons, whatever you think is better. Just for aesthetics, it looks cool. It gives a desert vibe.
+Maybe a few cactuses as well. Just normal cactuses. Later we're gonna do that. Some of those cactuses can
+fight."
+
+- **Golden eagles**, not falcons: broad wings with the long feathers spread like fingers at the ends, a fanned
+  tail and a golden nape. The low sun shines through their feathers.
+- **They circle** two or three together, one above the other, leaning into the turn on still wings. Now and
+  then one gives a few slow beats. None ever flies through a building, a rock or another eagle.
+- **Where:** four groups over the lizard's dunes, the first of them before the moon as you start, 27 to 34 m
+  from tip to tip. Five more where ships fly, 47 to 62 m: between the gate home and the city, ahead of the race's
+  grid, over the oasis, east before the sun and west past the crystals.
+- **For looks only.** They do not attack, cannot be hit, and a ship passes them.
+- **Normal cactuses**: ribbed saguaros 5 to 14 m tall with their arms up, dusty green with real spines, and
+  small families of barrel cactuses with gold fruit on top. Twenty-three on the lizard's dunes, most of
+  them alone, and seven taller ones (up to 34 m) beside the start of the race.
+- **Long shadows** lie from each over every rise of the sand, away from the low sun.
+- **Solid on the dunes:** the lizard goes round a trunk, or leaps it if it is low enough. Those by the race
+  stand more than 100 m from the middle of the track and are not solid to ships.
+- Cactuses that fight come later.
+- Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
+  `components/space/mars-cacti.ts` (how they look).

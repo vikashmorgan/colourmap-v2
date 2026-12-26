@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { letGo as letGoOf } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import {
   budgetFrame,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/art/space-quality';
 import { daliCloth } from './cloth';
 import { buildEmperor, type EmperorView } from './emperor';
+import { GLOW } from './neon';
 import { buildRoom, type RoomView } from './room';
 import { letGo, smooth, V } from './solids';
 import { daliSword } from './sword';
@@ -127,10 +129,15 @@ export class ThroneScene {
     put(face, -2.2, 5.6, 7, this.scene);
     this.scene.add(new THREE.HemisphereLight('#7a5a78', '#2a1420', 0.45));
     // The neon's own light on him and his gold.
-    put(new THREE.PointLight('#ff2f8e', 3, 6, 2), -1.7, 1.6, 1.7, this.seat);
-    put(new THREE.PointLight('#ff8a2a', 2.6, 6, 2), 1.5, -0.3, 1.2, this.seat);
-    put(new THREE.PointLight('#ff9a3a', 9, 9, 2), 0, 3.2, -1.6, this.seat);
-    put(new THREE.PointLight('#ff2f8e', 6, 9, 2), 0, -1.3, 0, this.seat);
+    const glow = (strong: number, far: number) => {
+      const l = new THREE.PointLight('#ffffff', strong, far, 2);
+      l.color = GLOW.value;
+      return l;
+    };
+    put(glow(3, 6), -1.7, 1.6, 1.7, this.seat);
+    put(glow(2.6, 6), 1.5, -0.3, 1.2, this.seat);
+    put(glow(9, 9), 0, 3.2, -1.6, this.seat);
+    put(glow(6, 9), 0, -1.3, 0, this.seat);
   }
 
   /** The water draws the room a second time: there his fur needs only a few of its hairs. */
@@ -216,6 +223,6 @@ export class ThroneScene {
     this.emperor.dispose();
     letGo(this.scene);
     this.env.dispose();
-    this.renderer.dispose();
+    letGoOf(this.renderer);
   }
 }

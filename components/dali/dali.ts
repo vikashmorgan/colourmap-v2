@@ -39,7 +39,12 @@ export interface DaliPose {
   sit?: { hip: P3; feet: [P3, P3]; hands: [[P3, P3], [P3, P3]] };
   /** How far his feet stand apart when he is still, 0 to about 1.5. */
   apart?: number;
+  /** How far he is up in the saddle, 0 to 1: astride, his coat laid over the back he sits on. */
+  up?: number;
 }
+
+/** Astride: where his feet hang, and how round the back under him is (half its width). */
+const ASTRIDE = { foot: [0.62, 0.4, 0.2] as P3, back: 0.5, seat: 0.9 };
 
 export interface DaliView {
   group: THREE.Group;
@@ -142,6 +147,20 @@ function shoe(fine: boolean) {
     fine ? 0.0075 : 0.012,
     (_x, y, z) => (y > 0.062 + z * 0.12 && z < 0.1 ? spat : black),
   );
+}
+
+/** His coat, `u` of the way down it, as it lies over the back he rides: out from his waist, then round
+ * that back and down its side, and longest behind him. */
+function draped(dx: number, dz: number, waist: number, u: number): P3 {
+  const { back, seat } = ASTRIDE;
+  const along = waist + 0.62 * u * (1 + 0.45 * Math.max(0, -dz));
+  const side = Math.abs(dx) * along;
+  const a = Math.min(side / back, 1.35);
+  const past = Math.max(0, side - 1.35 * back);
+  const fall = back * (1 - Math.cos(a)) + past;
+  const lies = seat + 0.055 - fall;
+  const y = lies + (WAIST - lies) * (1 - smooth(0, 0.3, u));
+  return [Math.sign(dx) * (back * Math.sin(a) + 0.05 * u), y, dz * along];
 }
 
 export function buildDali(env: THREE.Texture | null, fine = true): DaliView {
@@ -273,7 +292,8 @@ export function buildDali(env: THREE.Texture | null, fine = true): DaliView {
     group,
     hand: held,
     update(t, o) {
-      const w = o.sit ? 0 : o.walk;
+      const ride = o.up ?? 0;
+      const w = (o.sit ? 0 : o.walk) * (1 - ride);
       const cycle = o.phase * Math.PI * 2;
       const bob = o.sit
         ? 0
@@ -291,13 +311,15 @@ export function buildDali(env: THREE.Texture | null, fine = true): DaliView {
         const f = footAt(o.phase + (i ? 0 : 0.5));
         const still = V(s * (0.1 + 0.05 * apart), 0, s * (0.04 + 0.13 * apart));
         const at = o.sit ? V(...o.sit.feet[i]) : V(s * 0.085, f.y, f.z).lerp(still, 1 - w);
+        const [fx, fy, fz] = ASTRIDE.foot;
+        at.lerp(V(s * fx, fy, fz), ride);
         const heel = w * f.heel;
         shoe.position.copy(at);
         shoe.position.y += heel * 0.085;
         shoe.rotation.set(f.tilt * w, s * 0.16, 0);
         const top = V(hip.x + s * 0.085, hip.y - 0.02, hip.z);
         const ankle = at.clone().add(V(0, 0.1 + heel * 0.1, -0.02 + 0.03 * heel));
-        const knee = joint(top, ankle, 0.46, 0.46, V(s * 0.1, 0, 1));
+        const knee = joint(top, ankle, 0.46, 0.46, V(s * (0.1 + 0.9 * ride), 0.3 * ride, 1));
         leg.lay(
           [
             top,
@@ -330,7 +352,7 @@ export function buildDali(env: THREE.Texture | null, fine = true): DaliView {
       for (let j = 0; j <= rows; j++) {
         const u = j / rows;
         const y = WAIST - 0.57 * u;
-        const open = first + 0.32 * u + 0.1 * w * u;
+        const open = first + (0.32 + 0.9 * ride) * u + 0.1 * w * u;
         for (let i = 0; i <= round; i++) {
           const a = open + ((Math.PI * 2 - 2 * open) * i) / round;
           const [dx, dz] = [Math.sin(a), Math.cos(a)];
@@ -344,12 +366,16 @@ export function buildDali(env: THREE.Texture | null, fine = true): DaliView {
           const back = Math.max(0, -dz);
           const flap = 0.03 * Math.sin(t * 5 + a * 2 + u * 3) * back * (w + 0.4);
           const blown = u * u * ((0.07 + 0.09 * w) * (1.2 * back + 0.25) + flap);
-          hem.setXYZ(
-            j * (round + 1) + i,
+          let at: P3 = [
             dx * r + hip.x,
             y + bob + blown * 0.32,
             dz * r - blown + WAIST * lean * (1 - u * 0.6),
-          );
+          ];
+          if (ride > 0) {
+            const over = draped(dx, dz, waist, u);
+            at = [0, 1, 2].map((k) => at[k] + (over[k] - at[k]) * ride) as P3;
+          }
+          hem.setXYZ(j * (round + 1) + i, ...at);
         }
       }
       hem.needsUpdate = true;
@@ -365,6 +391,7 @@ export function buildDali(env: THREE.Texture | null, fine = true): DaliView {
         grip.y = tip.y + Math.sqrt(SWORD ** 2 - (grip.x - tip.x) ** 2 - (grip.z - tip.z) ** 2);
       sword.position.copy(grip);
       held.set(0.42, 1.16 + 0.015 * Math.sin(cycle * 2) * w, 0.34);
+      held.lerp(V(0.2, 1.2, 0.42), ride);
 
       for (const { s, arm, hand, cuff, band } of arms) {
         const at = s < 0 ? grip : held;

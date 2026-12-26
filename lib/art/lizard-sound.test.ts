@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { EggEvent } from './dali-eggs';
 import type { RideEvent } from './lizard-ride';
 import { rideCue, saberCue } from './lizard-sound';
+import type { BossWhat } from './tantrum-boss';
 
 const ear = { pos: [0, 0, 0] as [number, number, number], yaw: 0 };
-const cue = (e: RideEvent) => rideCue(e, ear);
+const cue = (e: RideEvent | EggEvent) => rideCue(e, ear);
 
 describe('what the ride sounds like', () => {
   it('thuds harder on a harder landing', () => {
@@ -37,6 +39,18 @@ describe('what the ride sounds like', () => {
     expect(of('stab')?.pitch).toBeGreaterThan(of('burst')?.pitch ?? 9);
   });
 
+  it("hears one of Dalí's eggs fall, crack, and a riddle solved", () => {
+    const near = cue({ type: 'thud', pos: [0, 10], half: 2 });
+    const far = cue({ type: 'thud', pos: [0, 80], half: 2 });
+    expect(near?.gain).toBeGreaterThan(far?.gain ?? 9);
+    const find = { kind: 'treasure', id: 'ant' } as const;
+    expect(cue({ type: 'crack', find, pos: [0, 0], gold: true })?.kind).toBe('bump');
+    expect(cue({ type: 'solved', id: 'ring' })?.kind).toBe('sonic');
+    const bubble: EggEvent = { type: 'bubble', pos: [0, 20], high: 20, half: 4, first: true };
+    expect(cue(bubble)?.gain).toBeLessThan(cue({ ...bubble, pos: [0, 2] })?.gain ?? 0);
+    expect(cue(bubble)?.pitch).toBeLessThan(cue({ ...bubble, half: 1 })?.pitch ?? 0);
+  });
+
   it('takes the lightsaber from its own recordings, and never plays it twice', () => {
     const slash: RideEvent = { type: 'slash', side: 1 };
     const cut = (down: boolean): RideEvent => ({
@@ -60,5 +74,21 @@ describe('what the ride sounds like', () => {
     const far = cue({ type: 'dig', pos: [0, 0, 90], kind: 'scuttler' });
     expect(near?.gain).toBeGreaterThan(far?.gain ?? 9);
     expect(cue({ type: 'clear', wave: 1 })?.kind).toBe('chime');
+  });
+
+  it('hears Emperor Tantrum from where he is, and every turn of the fight', () => {
+    const boss = (what: BossWhat, z = 0) => cue({ type: 'boss', what, pos: [0, 0, z] });
+    expect(boss('slam', 5)?.gain).toBeGreaterThan(boss('slam', 90)?.gain ?? 9);
+    for (const what of [
+      'hunt',
+      'fight',
+      'wind',
+      'charge',
+      'block',
+      'beaten',
+      'blast',
+      'gone',
+    ] as const)
+      expect(boss(what)).not.toBeNull();
   });
 });

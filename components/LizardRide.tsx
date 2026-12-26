@@ -8,7 +8,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { BladeAudio } from '@/components/blade/sound';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
@@ -18,6 +18,7 @@ import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
+import { tap } from '@/lib/hooks/tap';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -37,22 +38,63 @@ const START: RideStatus = {
   beaten: 0,
   over: false,
   door: false,
+  riddle: null,
   crabs: 0,
+  boss: null,
+  scene: false,
   say: null,
 };
 
-/**
- * A press of a button in the game. It counts as the finger comes down: while the other thumb holds
- * the stick, a browser never makes a click of it. A key on a focused button does come as a click.
- */
-const press = (go: () => unknown) => ({
-  onPointerDown: () => {
-    go();
-  },
-  onClick: (e: MouseEvent) => {
-    if (e.detail === 0) go();
-  },
-});
+/** Emperor Tantrum's life, or the way to him while you hunt. */
+function BossLine({ boss }: { boss: NonNullable<RideStatus['boss']> }) {
+  const { at, hunt, life, lobster } = boss;
+  const way = {
+    ahead: 'ahead',
+    left: 'to your left',
+    right: 'to your right',
+    behind: 'behind you',
+  };
+  if (hunt)
+    return (
+      <span data-testid="hunt" style={{ fontSize: 16, color: '#F5ECDC' }}>
+        {`Emperor Tantrum: ${way[at.way]}, ${at.far} m`}
+      </span>
+    );
+  return (
+    <div data-testid="boss" style={{ display: 'grid', gap: 4, marginTop: 4 }}>
+      <span style={{ fontSize: 16, color: '#F5ECDC' }}>
+        {lobster ? 'Tantrum’s lobster' : 'Emperor Tantrum'}
+        {at.way !== 'ahead' && `, ${way[at.way]}`}
+      </span>
+      <div
+        style={{
+          width: 'min(44vw, 240px)',
+          height: 12,
+          padding: 2,
+          borderRadius: 999,
+          border: `1px solid ${ink}0.45)`,
+          background: 'rgba(28,20,14,0.6)',
+        }}
+      >
+        <div
+          style={{
+            width: `${life * 100}%`,
+            height: '100%',
+            borderRadius: 999,
+            background: '#d8321e',
+            transition: 'width 240ms ease-out',
+          }}
+        />
+        <meter
+          className="sr-only"
+          aria-label={lobster ? 'The lobster’s life' : 'Emperor Tantrum’s life'}
+          max={1}
+          value={life}
+        />
+      </div>
+    </div>
+  );
+}
 
 /** What each weapon looks like, on its button. */
 const WEAPON_SHAPE: Record<Weapon, string> = {
@@ -62,7 +104,14 @@ const WEAPON_SHAPE: Record<Weapon, string> = {
 };
 
 /** `game`: Lizard Rider (docs/specs/drive-lizard.md), against crabs and termites, with a life bar. */
-export default function LizardRide({ game = false }: { game?: boolean }) {
+export default function LizardRide({
+  game = false,
+  boss = false,
+}: {
+  game?: boolean;
+  /** Starts at the hunt for Emperor Tantrum (docs/specs/drive-tantrum.md). */
+  boss?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<RideScene | null>(null);
   const [status, setStatus] = useState<RideStatus>(START);
@@ -127,7 +176,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
     import('@/components/ride/scene')
       .then(({ RideScene }) => {
         if (gone) return;
-        const scene = new RideScene(canvas, { game, who: loadMainCharacter() });
+        const scene = new RideScene(canvas, { game, boss, who: loadMainCharacter() });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -165,7 +214,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [game]);
+  }, [game, boss]);
 
   /** Through Dalí's painted door: Mars stands still while you are away. */
   const enter = () => {
@@ -323,6 +372,23 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
                   : `${status.crabs} crabs left`}
             </span>
           )}
+          {status.boss && !status.scene && <BossLine boss={status.boss} />}
+          {status.riddle && !status.scene && (
+            <p
+              data-testid="riddle"
+              style={{
+                margin: '8px 0 0',
+                maxWidth: 'min(56vw, 300px)',
+                fontSize: 14,
+                lineHeight: 1.5,
+                fontStyle: 'italic',
+                color: '#F5ECDC',
+                textShadow: '0 1px 8px rgba(11,9,7,0.9)',
+              }}
+            >
+              {status.riddle}
+            </p>
+          )}
         </div>
         <Link
           href={game ? FIGHTS_HREF : '/geometry-field/space'}
@@ -336,7 +402,13 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           data-testid="say"
           style={{
             position: 'absolute',
-            top: 'calc(72px + env(safe-area-inset-top))',
+            // Under his bar and under the riddle, while they are there, which a narrow phone has no
+            // room beside. In a film shot it stands low, off his face.
+            ...(status.scene
+              ? { bottom: 'calc(48px + env(safe-area-inset-bottom))' }
+              : {
+                  top: `calc(${72 + (status.boss ? 48 : 0) + (status.riddle ? 136 : 0)}px + env(safe-area-inset-top))`,
+                }),
             left: 16,
             right: 16,
             margin: 0,
@@ -359,7 +431,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
         onPointerCancel={stickUp}
         style={{ position: 'absolute', left: 0, top: '40%', bottom: 0, width: '50%' }}
       />
-      {(touch || stick) && (
+      {(touch || stick) && !status.scene && (
         <div
           aria-hidden
           data-testid={stick ? 'stick' : 'stick-hint'}
@@ -388,7 +460,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           />
         </div>
       )}
-      {!touch && (
+      {!touch && !status.scene && (
         <p
           data-testid="keys"
           style={{
@@ -423,13 +495,15 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           alignItems: 'flex-end',
           gap: 16,
           pointerEvents: 'none',
+          // Out of the way of the film shots, where Fire still cuts a standoff short.
+          opacity: status.scene ? 0 : 1,
         }}
       >
         {status.door && (
           <button
             type="button"
             data-testid="door"
-            {...press(enter)}
+            {...tap(enter)}
             style={{
               ...pill,
               padding: '12px 24px',
@@ -445,7 +519,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           <button
             type="button"
             data-testid="action"
-            {...press(() => sceneRef.current?.act())}
+            {...tap(() => sceneRef.current?.act())}
             style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
           >
             {status.action.do === 'jump'
@@ -460,7 +534,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             <button
               type="button"
               data-testid="stand"
-              {...press(() => sceneRef.current?.standUp())}
+              {...tap(() => sceneRef.current?.standUp())}
               style={pill}
             >
               {status.up ? 'All fours' : 'Stand up'}
@@ -470,7 +544,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             type="button"
             data-testid="gun"
             aria-label={`Change weapon, now ${weaponName(status.gun)}, next ${weaponName(nextWeapon(status.gun))}`}
-            {...press(() => sceneRef.current?.swapGun())}
+            {...tap(() => sceneRef.current?.swapGun())}
             style={{
               ...pill,
               display: 'flex',
@@ -503,7 +577,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             <button
               type="button"
               data-testid="boost"
-              {...press(() => sceneRef.current?.boost())}
+              {...tap(() => sceneRef.current?.boost())}
               style={{
                 ...pill,
                 padding: '12px 20px',
@@ -519,7 +593,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
               <button
                 type="button"
                 data-testid="flip"
-                {...press(() => sceneRef.current?.kickflip())}
+                {...tap(() => sceneRef.current?.kickflip())}
                 style={{ ...pill, padding: '12px 20px', fontSize: 16 }}
               >
                 Kickflip
@@ -547,7 +621,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             <button
               type="button"
               data-testid="fireball"
-              {...press(() => sceneRef.current?.breathe())}
+              {...tap(() => sceneRef.current?.breathe())}
               style={{
                 ...round(72),
                 fontSize: 16,

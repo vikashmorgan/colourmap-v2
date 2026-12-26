@@ -25,7 +25,7 @@ class FakeScene {
   status = () => status(this.now);
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { who?: string; game?: boolean },
+    readonly opts: { who?: string; game?: boolean; boss?: boolean },
   ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -56,7 +56,10 @@ const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   beaten: 0,
   over: false,
   door: false,
+  riddle: null,
   crabs: 0,
+  boss: null,
+  scene: false,
   say: null,
   ...o,
 });
@@ -229,6 +232,36 @@ describe('LizardRide', () => {
     expect(s.again).toHaveBeenCalledTimes(1);
   });
 
+  it('points the way to Emperor Tantrum, then shows his life', async () => {
+    render(<LizardRide game boss />);
+    await waitFor(() => expect(FakeScene.made.length).toBe(1));
+    const s = FakeScene.made[0];
+    expect(s.opts.boss).toBe(true);
+    const boss = { life: 1, lobster: true, hunt: true, at: { way: 'left' as const, far: 240 } };
+    act(() => s.onStatus(status({ boss })));
+    expect(screen.getByTestId('hunt').textContent).toBe('Emperor Tantrum: to your left, 240 m');
+    act(() =>
+      s.onStatus(
+        status({
+          boss: { ...boss, hunt: false },
+          scene: true,
+          say: 'He is dancing.',
+          riddle: 'A thousand rooms and not one door.',
+        }),
+      ),
+    );
+    expect(screen.queryByTestId('riddle')).toBeNull();
+    // Low in a film shot, off his face.
+    expect(screen.getByTestId('say').style.top).toBe('');
+    expect(screen.queryByTestId('boss')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Controls' }).style.opacity).toBe('0');
+    act(() => s.onStatus(status({ boss: { ...boss, life: 0.4, hunt: false } })));
+    expect(screen.getByTestId('boss').textContent).toBe('Tantrum’s lobster, to your left');
+    expect(screen.getByLabelText('The lobster’s life').getAttribute('value')).toBe('0.4');
+    act(() => s.onStatus(status({ boss: { ...boss, life: 0.7, lobster: false, hunt: false } })));
+    expect(screen.getByLabelText('Emperor Tantrum’s life').getAttribute('value')).toBe('0.7');
+  });
+
   it('counts the crabs and says what happens', async () => {
     const s = await mount();
     act(() => s.onStatus(status({ crabs: 3, say: 'Space crabs!' })));
@@ -283,6 +316,21 @@ describe('LizardRide', () => {
     FakeScene.broken = true;
     render(<LizardRide />);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/WebGL/));
+  });
+
+  it('keeps the riddle you are at on the screen until it is solved', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('riddle')).toBeNull();
+    act(() =>
+      s.onStatus(status({ riddle: 'A thousand rooms and not one door.', say: 'All clear.' })),
+    );
+    expect(screen.getByTestId('riddle').textContent).toBe('A thousand rooms and not one door.');
+    // What else is said goes under it.
+    const top = () => Number.parseInt(screen.getByTestId('say').style.top.slice(5), 10);
+    const under = top();
+    act(() => s.onStatus(status()));
+    expect(screen.queryByTestId('riddle')).toBeNull();
+    expect(top()).toBeLessThan(under);
   });
 
   it("steps through Dalí's door by button or key, holds Mars still, and comes back", async () => {

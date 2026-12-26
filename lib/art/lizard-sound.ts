@@ -2,10 +2,54 @@
 
 import type { BladeCue } from './blade-sound';
 import { crabCue } from './crab-sound';
+import type { EggEvent } from './dali-eggs';
 import type { RideEvent } from './lizard-ride';
-import type { Cue, Ear } from './space-sound';
+import type { Vec3 } from './space-crabs';
+import { type Cue, type Ear, panOf } from './space-sound';
+import type { BossWhat } from './tantrum-boss';
 
-export function rideCue(e: RideEvent, ear: Ear): Cue | null {
+/** Emperor Tantrum and his lobster (docs/specs/drive-tantrum.md). */
+function bossCue(what: BossWhat, pos: Vec3, ear: Ear): Cue | null {
+  const at = (kind: Cue['kind'], gain: number, pitch: number): Cue => {
+    const d = Math.hypot(pos[0] - ear.pos[0], pos[2] - ear.pos[2]);
+    return { kind, gain: gain / (1 + (d / 60) ** 2), pan: panOf(ear, pos), pitch };
+  };
+  const own = (kind: Cue['kind'], gain: number, pitch: number): Cue => ({
+    kind,
+    gain,
+    pan: 0,
+    pitch,
+  });
+  switch (what) {
+    case 'hunt':
+    case 'stare':
+      return own('jam', 0.4, 0.6);
+    case 'fight':
+    case 'call':
+    case 'dance':
+    case 'rage':
+      return own('jam', 0.4, 0.85);
+    case 'wind':
+      return at('sonic', 0.5, 0.6);
+    case 'charge':
+    case 'swing':
+      return at('sonic', 0.6, 1);
+    case 'block':
+      return at('hit', 0.3, 2);
+    case 'slam':
+    case 'thud':
+    case 'thrown':
+      return at('boom', 0.8, 0.6);
+    case 'beaten':
+      return own('chime', 0.6, 0.8);
+    case 'blast':
+      return own('boom', 0.9, 0.3);
+    case 'gone':
+      return own('chime', 0.4, 1);
+  }
+}
+
+export function rideCue(e: RideEvent | EggEvent, ear: Ear): Cue | null {
   const own = (kind: Cue['kind'], gain: number, pitch: number): Cue => ({
     kind,
     gain,
@@ -57,6 +101,20 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
       ];
       return { ...thud, gain: thud.gain * gain, pitch };
     }
+    case 'boss':
+      return bossCue(e.what, e.pos, ear);
+    case 'thud':
+      return crabCue({ type: 'land', pos: [e.pos[0], ear.pos[1], e.pos[1]], kind: 'brute' }, ear);
+    case 'crack':
+      return own('bump', 0.45, 2.2);
+    case 'bubble': {
+      // Soft and small, and higher for a smaller one.
+      const at: [number, number, number] = [e.pos[0], ear.pos[1], e.pos[1]];
+      const near = crabCue({ type: 'land', pos: at, kind: 'scuttler' }, ear);
+      return near && { ...near, pitch: 2.4 - 0.12 * e.half };
+    }
+    case 'solved':
+      return own('sonic', 0.5, 1.4);
     case 'mount':
     case 'dismount':
       return own('bump', 0.3, 1.3);
@@ -66,7 +124,7 @@ export function rideCue(e: RideEvent, ear: Ear): Cue | null {
 }
 
 /** What your blade sounds like, from the light blade fights' recordings. */
-export function saberCue(e: RideEvent): BladeCue | null {
+export function saberCue(e: RideEvent | EggEvent): BladeCue | null {
   const own = (kind: BladeCue['kind'], gain: number, pitch: number): BladeCue => ({
     kind,
     gain,

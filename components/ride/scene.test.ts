@@ -7,8 +7,10 @@ vi.mock('three', async (importOriginal) => {
   class FakeRenderer {
     toneMapping = 0;
     toneMappingExposure = 1;
+    domElement = document.createElement('canvas');
     setPixelRatio() {}
     setSize() {}
+    forceContextLoss() {}
     render() {}
     dispose() {}
   }
@@ -21,7 +23,10 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
+import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/lib/art/dali-eggs';
+import { ACTS, GREAT, mayStep, TIME } from '@/lib/art/dali-stroll';
+import { hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
+import { DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -30,7 +35,7 @@ vi.setConfig({ testTimeout: 60000 });
 
 let s: RideScene;
 const statuses: RideStatus[] = [];
-const events: RideEvent[] = [];
+const events: (RideEvent | EggEvent)[] = [];
 /** Every line it ever said. */
 const said: string[] = [];
 // The whole north of Mars takes a while to build: once is enough.
@@ -38,7 +43,8 @@ beforeAll(() => {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
   canvas.height = 400;
-  s = new RideScene(canvas, { autoplay: false, rand: () => 0.5 });
+  s = new RideScene(canvas, { autoplay: false, rand: () => 0.5, game: true });
+  s.ride.game = false;
   s.onStatus = (x) => {
     statuses.push(x);
     if (x.say) said.push(x.say);
@@ -87,6 +93,16 @@ describe('the lizard ride, drawn', () => {
     expect(statuses.at(-1)?.action).toBeNull();
   });
 
+  it('has cactuses to go round, and to pass over', () => {
+    const { floor, hold } = s.world.land;
+    for (const { x, z, high } of DUNE_CACTI) {
+      const y = floor(x, z);
+      const [px, pz] = hold([x + 0.1, z], 2, y);
+      expect(Math.hypot(px - x, pz - z)).toBeGreaterThan(2);
+      expect(hold([x + 0.1, z], 2, y + high + 1)).toEqual([x + 0.1, z]);
+    }
+  });
+
   it('leaps, tells it, and lands', () => {
     events.length = 0;
     expect(s.gather()).toBe(true);
@@ -109,6 +125,8 @@ describe('the lizard ride, drawn', () => {
     l.pos = [-60, 2420];
     l.y = s.world.land.floor(...l.pos);
     l.yaw = 0.55;
+    // Already at a run, whatever it met on the way here.
+    l.speed = RUN;
     run(2.6, { y: 1 });
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(s.lizard.group.quaternion);
     expect(l.y).toBeGreaterThan(MARS_GROUND + 15);
@@ -257,6 +275,54 @@ describe('the lizard ride, drawn', () => {
     run(0.2);
   });
 
+  it('hunts Emperor Tantrum, stares him down, fights and beats him', () => {
+    s.again();
+    s.ride.game = true;
+    hunt(s.ride, s.world.land);
+    run(0.2);
+    expect(statuses.at(-1)?.boss?.at.far).toBeGreaterThan(150);
+    expect(statuses.some((x) => x.say?.includes('Follow his tracks'))).toBe(true);
+    expect(s.tantrum?.group.visible).toBe(true);
+    const b = s.ride.boss;
+    if (!b) throw new Error('no boss');
+    const { pos, yaw } = s.ride.lizard;
+    b.lobster.pos = s.world.land.hold(
+      [pos[0] + Math.sin(yaw) * 45, pos[1] + Math.cos(yaw) * 45],
+      3.2,
+    );
+    run(0.5);
+    // The camera has gone in low for the standoff.
+    expect(statuses.at(-1)?.scene).toBe(true);
+    expect(s.camera.fov).toBeLessThan(40);
+    // Dalí's door waits until the shot is over.
+    const walk = { ...s.stroll };
+    const at: [number, number] = [...s.ride.lizard.pos];
+    Object.assign(s.stroll, { mode: 'open', door: { pos: at, yaw: 0 } });
+    expect(mayStep(s.stroll, at)).toBe(true);
+    expect(s.status().door).toBe(false);
+    // And nothing is said of what he does meanwhile.
+    statuses.length = 0;
+    Object.assign(s.stroll, { mode: 'paint', since: 99 });
+    run(0.1);
+    expect(s.stroll.mode).toBe('open');
+    expect(statuses.some((x) => x.say?.includes('door'))).toBe(false);
+    Object.assign(s.stroll, walk);
+    run(1);
+    // The desert goes up far off behind him.
+    expect(s.tantrum?.blast.age).not.toBeNull();
+    run(6.5);
+    expect(statuses.at(-1)).toMatchObject({ scene: false, boss: { lobster: true, hunt: false } });
+    b.lobster.hp = 0;
+    run(5);
+    expect(statuses.at(-1)?.boss).toMatchObject({ lobster: false });
+    if (b.man) b.man.hp = 0;
+    run(7);
+    expect(statuses.at(-1)?.boss).toBeNull();
+    expect(statuses.some((x) => x.say === 'Emperor Tantrum is beaten!')).toBe(true);
+    s.ride.game = false;
+    s.again();
+  });
+
   it('cuts a crab in two with the lightsaber, in the saddle and on foot', () => {
     for (const foot of [false, true]) {
       s.again();
@@ -316,6 +382,7 @@ describe('the lizard ride, drawn', () => {
 
   it('calls you closer to a door you are too far from', () => {
     s.again();
+    s.stroll.act = ACTS.indexOf('door');
     s.ride.lizard.pos = [s.stroll.pos[0], s.stroll.pos[1] - 35];
     statuses.length = 0;
     run(8);
@@ -328,6 +395,7 @@ describe('the lizard ride, drawn', () => {
     s.again();
     const { lizard } = s.ride;
     expect(s.stroll.mode).toBe('walk');
+    s.stroll.act = ACTS.indexOf('door');
     const { pos } = s.stroll;
     lizard.pos = [pos[0], pos[1] - 10];
     statuses.length = 0;
@@ -346,5 +414,88 @@ describe('the lizard ride, drawn', () => {
     raf.mockRestore();
     run(2);
     expect(s.stroll.mode).toBe('walk');
+  });
+
+  it("says so when Dalí's eggs begin to burst, once for a row of them", () => {
+    run(6);
+    statuses.length = 0;
+    const [was, taps] = [s.eggs.sky, s.eggs.sand];
+    s.eggs.sand = [];
+    s.eggs.sky = [1, 2].map((id) => ({
+      id,
+      kind: 'egg',
+      pos: [0, 0],
+      high: 20,
+      half: 4,
+      since: 9,
+      pop: 1.9 - id * 0.6,
+    }));
+    run(5);
+    expect(s.eggs.sky).toHaveLength(0);
+    expect(events.filter((e) => e.type === 'bubble')).toHaveLength(2);
+    expect(statuses.filter((x) => x.say?.includes('Pop'))).toHaveLength(1);
+    s.eggs.sky = was;
+    s.eggs.sand = taps;
+  });
+
+  it("opens one of Dalí's eggs when you come up to it: a treasure, then a riddle to ride for", () => {
+    s.again();
+    s.ride.wait = 600;
+    s.ride.life = 50;
+    s.ride.lizard.rest = 9;
+    statuses.length = 0;
+    events.length = 0;
+    const { pos, half } = SAND_SLOTS[2];
+    s.ride.lizard.pos = [pos[0] + half + 3, pos[1]];
+    run(0.2);
+    expect(statuses.some((x) => x.say === TREASURE_SAY.watch)).toBe(true);
+    // Nothing talks over it for a while.
+    statuses.length = 0;
+    s.stroll.rest = 0;
+    run(3);
+    expect(statuses.every((x) => x.say === null)).toBe(true);
+    expect(s.ride.life).toBe(80);
+    expect(s.status().ready).toBe(true);
+    expect(s.status().riddle).toBeNull();
+
+    const next = SAND_SLOTS[4];
+    s.ride.lizard.pos = [next.pos[0] + next.half + 3, next.pos[1]];
+    run(0.2);
+    expect(s.status().riddle).toBe(RIDDLES.comb.text);
+    run(EGG_TIME.open);
+    const sky = s.eggs.sky.length;
+    s.ride.lizard.pos = [RIDDLES.comb.at[0], RIDDLES.comb.at[1] + RIDDLES.comb.near - 2];
+    run(0.3);
+    expect(statuses.some((x) => x.say === RIDDLES.comb.solved)).toBe(true);
+    expect(s.status().riddle).toBeNull();
+    expect(s.eggs.sky.length).toBe(sky + 1);
+    expect(events.filter((e) => e.type === 'crack')).toHaveLength(2);
+    // No treasure wakes a lizard that is down.
+    const last = SAND_SLOTS[7];
+    Object.assign(s.ride, { over: true, life: 0 });
+    s.eggs.left = [{ kind: 'treasure', id: 'ant' }];
+    s.ride.lizard.pos = [last.pos[0] + last.half + 3, last.pos[1]];
+    run(0.2);
+    expect(events.filter((e) => e.type === 'crack')).toHaveLength(3);
+    expect(s.ride.life).toBe(0);
+    s.ride.over = false;
+    s.ride.life = 100;
+  });
+
+  it('will not let you ride through his great pet', () => {
+    s.again();
+    s.ride.wait = 600;
+    s.stroll.act = ACTS.indexOf('ride');
+    s.ride.lizard.pos = [s.stroll.pos[0], s.stroll.pos[1] - 40];
+    run(TIME.tap + TIME.grow + 1);
+    expect(s.stroll.mode).toBe('ride');
+    expect(s.stroll.size).toBe(GREAT.size);
+    s.ride.lizard.pos = [...s.stroll.pos];
+    run(0.3);
+    const { pos } = s.ride.lizard;
+    expect(Math.hypot(pos[0] - s.stroll.pos[0], pos[1] - s.stroll.pos[1])).toBeGreaterThan(1.5);
+    s.again();
+    expect(s.stroll).toMatchObject({ mode: 'walk', size: 1 });
+    expect(s.eggs.sky).toHaveLength(0);
   });
 });
