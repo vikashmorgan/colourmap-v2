@@ -32,6 +32,8 @@ import {
   suitMats,
 } from '@/components/mothership/lantern-suit';
 import { nomad } from '@/components/mothership/nomad';
+import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
+import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
@@ -44,7 +46,12 @@ export type RebelKind =
   | 'lanternRim'
   | 'lanternBall'
   | 'robotGlass'
-  | 'shades';
+  | 'shades'
+  | RobotKind;
+
+/** The bare robots (rebel-robot.ts), named by their heads. */
+export type RobotKind = `robot-${HeadKind}`;
+export const ROBOT_KINDS = HEAD_KINDS.map((k): RobotKind => `robot-${k}`);
 
 /** Each main character among the Rebels. */
 export const YOU: Record<MainCharacter, RebelKind> = {
@@ -52,7 +59,7 @@ export const YOU: Record<MainCharacter, RebelKind> = {
   shades: 'shades',
 };
 
-export const REBEL_KINDS: RebelKind[] = [
+export const REBEL_KINDS: Exclude<RebelKind, RobotKind>[] = [
   'nomad',
   'hunter',
   'lanternVisor',
@@ -62,7 +69,7 @@ export const REBEL_KINDS: RebelKind[] = [
   'shades',
 ];
 
-export const REBEL_NAMES: Record<RebelKind, string> = {
+export const REBEL_NAMES: Record<Exclude<RebelKind, RobotKind>, string> = {
   nomad: 'Nomad',
   hunter: 'Hunter',
   lanternVisor: 'Lantern (orange visor)',
@@ -583,6 +590,7 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
   let r: Rig;
   if (kind === 'nomad') r = tall(nomad(env));
   else if (kind === 'hunter') r = tall(cowboy(env));
+  else if (kind.startsWith('robot-')) r = tall(rebelRobot(kind.slice(6) as HeadKind, env));
   else if (kind === 'robotGlass') r = robotGlass(m);
   else if (kind === 'shades') r = shades(m, env);
   else if (kind === 'lanternBall') r = you(env);

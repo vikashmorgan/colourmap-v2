@@ -15,20 +15,17 @@ import * as THREE from 'three';
 import { buildHand } from '@/components/blade/hands';
 import {
   BELT,
-  BRONZE,
   bones,
   CLOTH,
-  DARK,
   type Dressed,
   DYE,
   follow,
   gloves,
   legWear,
-  type Mats,
-  STEEL,
   skirts,
 } from '@/components/mothership/cowboy';
 import { ARM, reach } from '@/components/mothership/lantern-suit';
+import { BRONZE, DARK, type Mats, STEEL } from '@/components/mothership/metals';
 import { shockFork } from '@/components/mothership/shock-fork';
 import {
   clamp,

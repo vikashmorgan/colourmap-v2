@@ -107,7 +107,16 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   thin orange spark climbs between them and leaps off the short one. To strike, he brings the lance
   down at someone in front of him and the electricity jumps there and crawls over them. Nobody in the
   mothership is struck yet: he only stands guard. `components/mothership/shock-fork.ts`.
-- Both stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
+- **The bare robots** (2026-12-26, with a picture of the Hunter: "Show me more robot heads like that
+  without the cowboy hat … also with antennas on the side, a bit going back … without clothes under
+  the jacket, so it's all like robotic breastplate, and without the scarf, just to see variations").
+  Six heads from the Hunter's: always a dark visor with one warm orange line, plates on the jaw and
+  round ear pieces. 1 plain, 2 two swept antennas, 3 a low crest, 4 glass up over the forehead,
+  5 a heavy brow and one long antenna, 6 swept blades. Three chests (plates, one shell with a ridge,
+  open ribs), each with a small round light over the heart; any head goes on any chest. An open leather
+  jacket, long or short. To choose from: none of them is in the mothership yet.
+  `components/mothership/rebel-heads.ts`, `components/mothership/rebel-robot.ts`.
+- They all stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
   folds and armour come from `components/mothership/tailor.ts`.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
