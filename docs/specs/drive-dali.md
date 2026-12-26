@@ -16,6 +16,10 @@ the big fur jacket. It's this super surrealistic room."
 - **Dalí walks a wide circle** on the dunes ahead of where you start: a drawn, friendly figure in a plum
   velvet coat lined with gold, a waistcoat of golden suns, and the moustache. He and his pet are 1.6 times
   life size, so you know him from the lizard's back. He leans on his fencing sword like a cane.
+- **His face**: hair combed straight back, dark eyes under heavy lids that come down to the iris, so he looks
+  at you calmly and never stares, and Dalí's own moustache: thin and waxed, along the lip to the corners of
+  the mouth, then swept up over the cheeks to two fine points as high as his eyes. (Asked 2026-12-26: "the
+  mustache is not exactly Dali's mustache, and his eyes look a bit crazy. But the fur is impressive.")
 - **His anteater** goes ahead of him on a red lead, with two small chrome air bottles on its saddle.
 - **They leave marks in the sand**: his shoes, the point of the sword, and the pet's knuckles.
 - **He paints a door.** Within 65 m of you, far enough that a lizard at a run can still stop for it, he stops, turns side on, and draws a door in the air with the

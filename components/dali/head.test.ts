@@ -8,10 +8,29 @@ const size = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o).getSize(ne
 describe("Dalí's head", () => {
   const head = daliHead(daliCloth(null), null, false);
 
-  it('has a moustache wider than his face, that turns up', () => {
+  it('has a moustache that stays over his cheeks, no wider than his ears', () => {
     const s = size(head.group);
-    expect(s.x).toBeGreaterThan(1.6);
-    expect(s.y).toBeGreaterThan(s.x * 0.7);
+    expect(s.x).toBeLessThan(1.7);
+    expect(s.y).toBeGreaterThan(s.x);
+  });
+
+  it('does not stare: his lids come down to the iris, and cover the eye when he blinks', () => {
+    // From the front, straight at the eye: what is hit first just over and on its middle.
+    const seen = (up: number) => {
+      head.group.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(0.265, 0.1 + up, 3),
+        new THREE.Vector3(0, 0, -1),
+      );
+      const [hit] = ray.intersectObject(head.group, true);
+      return (hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    };
+    head.look(0, 0, 0);
+    const lid = seen(0.1);
+    expect(seen(0)).not.toBe(lid);
+    head.look(0, 0, 1);
+    expect(seen(0)).toBe(lid);
+    head.look(0, 0, 0);
   });
 
   it('looks about, and shuts his eyes', () => {

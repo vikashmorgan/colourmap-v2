@@ -1,7 +1,7 @@
 /**
  * Dalí's head (docs/specs/drive-dali.md): a drawn-up character, not a copy of a photo. Black hair
- * combed straight back, eyes wide open, brows that fly up, and a waxed moustache far too long with
- * a drop of gold on each tip. Built round its own middle, half its height long, facing +z.
+ * combed straight back, dark eyes under heavy lids, arched brows, and a thin waxed moustache that
+ * sweeps up to two fine points. Built round its own middle, half its height long, facing +z.
  */
 
 import * as THREE from 'three';
@@ -150,7 +150,7 @@ export function daliHead(m: Cloth, env: THREE.Texture | null, fine = true): Dali
   const [n, r] = fine ? [32, 20] : [18, 12];
   const glossy = (color: string) =>
     new THREE.MeshPhysicalMaterial({ color, roughness: 0.14, clearcoat: 1, envMap: env });
-  const [white, rim, iris, pupil] = ['#fbf0de', '#23130b', '#7a4a1c', '#070505'].map(glossy);
+  const [white, rim, iris, pupil] = ['#eadbc2', '#1a0e08', '#4a2a14', '#070505'].map(glossy);
   const spark = new THREE.MeshBasicMaterial({ color: '#fff6e4' });
   const lidSkin = new THREE.MeshStandardMaterial({
     color: '#b97b55',
@@ -174,52 +174,51 @@ export function daliHead(m: Cloth, env: THREE.Texture | null, fine = true): Dali
       const d = add(new THREE.SphereGeometry(size, n, 6, 0, Math.PI * 2, 0, open), mat, eye);
       d.rotation.x = Math.PI / 2;
     };
-    disc(0.47, rim, 0.1635);
-    disc(0.41, iris, 0.1645);
-    disc(0.2, pupil, 0.166);
-    add(new THREE.SphereGeometry(0.02, 8, 6), spark, eye).position.set(0.05, 0.062, 0.146);
+    disc(0.58, rim, 0.1635);
+    disc(0.51, iris, 0.1645);
+    disc(0.25, pupil, 0.166);
+    add(new THREE.SphereGeometry(0.02, 8, 6), spark, eye).position.set(0.041, 0.033, 0.141);
     const lid = (from: number, tall: number, tilt: number, aside: number) => {
       const g = new THREE.SphereGeometry(0.178, n, 12, 0, Math.PI * 2, from, tall);
       const o = add(g, lidSkin, socket);
       o.rotation.set(tilt, 0, aside, 'ZXY');
       return o;
     };
-    const upper = lid(0, Math.PI * 0.35, OPEN, -s * 0.12);
+    const upper = lid(0, Math.PI * 0.35, OPEN, -s * 0.16);
     upper.userData.moving = true;
     lids.push(upper);
-    lid(Math.PI * 0.7, Math.PI * 0.3, -0.05, s * 0.05);
+    lid(Math.PI * 0.635, Math.PI * 0.365, -0.03, -s * 0.05);
 
-    // The brows fly up, one more than the other.
-    const up = s > 0 ? 0.1 : 0.03;
+    // The brows are arched, one a little more than the other.
+    const up = s > 0 ? 0.03 : 0;
     for (let i = 0; i < (fine ? 4 : 3); i++) {
       const o = i * 0.017;
       const line: P3[] = [
-        [s * (0.09 + o), 0.41 + o * 0.7, 0.86 - o * 0.3],
-        [s * (0.23 + o), 0.5 + up * 0.8 + o, 0.79 - o],
-        [s * (0.4 + o), 0.5 + up + o * 0.6, 0.65 - o],
-        [s * (0.55 + o), 0.36 + up + o, 0.47],
+        [s * (0.09 + o), 0.36 + o * 0.7, 0.86 - o * 0.3],
+        [s * (0.23 + o), 0.45 + up * 0.8 + o, 0.79 - o],
+        [s * (0.4 + o), 0.46 + up + o * 0.6, 0.65 - o],
+        [s * (0.55 + o), 0.34 + up + o, 0.47],
       ];
-      add(lock(line, 0.028, 0.026, middle, { tip: 0.08, fine }), m.hair);
+      add(lock(line, 0.022, 0.022, middle, { tip: 0.08, fine }), m.hair);
     }
-    // The moustache: out along the lip, then straight up past the eyes.
+    // The moustache: thin and waxed. It lies along the lip to the corner of the mouth, then sweeps
+    // up his cheek in one fine point as high as his eye.
     const hairs = fine ? 5 : 3;
     for (let i = 0; i < hairs; i++) {
       const k = i - (hairs - 1) / 2;
-      const o = k * (fine ? 0.013 : 0.02);
+      const o = k * (fine ? 0.012 : 0.02);
       const short = Math.abs(k) * 0.05;
       const line = [
-        V(s * 0.02, -0.335 + o, 1),
-        V(s * 0.17, -0.375 + o * 1.3, 0.985 - Math.abs(o)),
-        V(s * 0.4, -0.36 + o * 1.1, 0.95),
-        V(s * 0.68, -0.2 + o * 0.7, 0.95),
-        V(s * 0.84, 0.1 - short, 0.96),
-        V(s * 0.86, 0.46 - short * 2, 0.98),
+        V(s * 0.03, -0.325 + o, 0.925),
+        V(s * 0.15, -0.375 + o * 1.3, 0.9),
+        V(s * 0.3, -0.38 + o, 0.89),
+        V(s * 0.42, -0.29 + o * 0.6, 0.9),
+        V(s * 0.485, -0.1 - short, 0.94),
+        V(s * 0.49, 0.2 - short * 2, 1),
       ];
-      const thick = (u: number) =>
-        0.036 * Math.sin(Math.PI * Math.min(1, 0.2 + u * 0.8)) ** 0.8 * (1 - 0.45 * u) + 0.004;
+      const thick = (u: number) => 0.021 * Math.min(1, 0.35 + u * 5) * (1 - u) ** 0.75 + 0.004;
       add(new Hose(fine ? 48 : 18, fine ? 8 : 5, thick).lay(line, V(0.1, 0.2, 1)).geo, m.hair);
     }
-    add(new THREE.SphereGeometry(0.03, 14, 10), m.gold).position.set(s * 0.86, 0.48, 0.98);
   }
 
   add(skinOf(scalp, [-0.95, -1.1, -1.2], [0.95, 1.25, 0.95], fine ? 0.036 : 0.06), m.hair);
@@ -234,10 +233,10 @@ export function daliHead(m: Cloth, env: THREE.Texture | null, fine = true): Dali
     group,
     look(aside, down, shut) {
       for (const e of eyes) e.rotation.set(down, aside, 0);
-      for (const l of lids) l.rotation.x = OPEN + shut;
+      for (const l of lids) l.rotation.x = OPEN + 1.2 * shut;
     },
   };
 }
 
-/** How far back the upper lids are, wide awake. */
-const OPEN = -0.42;
+/** How the upper lids are tipped when he is awake: over the top of the iris. */
+const OPEN = 0.06;
