@@ -326,8 +326,8 @@ export function bend(
 
 /** A limb hung from one point, bent by turning `low` (the knee or the elbow). Its end is `tip`. */
 export interface HungLimb {
-  group: THREE.Group;
-  low: THREE.Group;
+  group: THREE.Object3D;
+  low: THREE.Object3D;
   tip: THREE.Object3D;
 }
 

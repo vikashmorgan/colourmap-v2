@@ -1,7 +1,7 @@
 /**
  * The fighters' bodies (docs/specs/drive-blade.md): you, the pirate guards and the rival, Eclipse.
  *
- * You are Lantern, the main robot he already knows, or Shades (asked 2026-12-25), who moves just the
+ * You are Lantern (also when you play the detective elsewhere: he cannot fence yet), or Shades (asked 2026-12-25), who moves just the
  * same in a black shirt. Of Lantern: the neon rim helmet, the two chrome oxygen bottles and
  * the dark suit stay (2026-12-24: from behind they "looked super cool … so simple"). New here are
  * the joints: elbows, knees, hands that hold a hilt and feet that step, so a cut comes up from the

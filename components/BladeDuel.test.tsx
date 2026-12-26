@@ -228,14 +228,14 @@ describe('the blade fight on screen', () => {
     expect(arenaPlace).toHaveBeenCalledWith('temple', paper, false);
   });
 
-  it('fights as Lantern, or as Shades for this visit when you swap', async () => {
+  it('fights as Lantern when you are the detective, or as Shades for this visit when you swap', async () => {
     expect((await mount()).opts.who).toBe('lantern');
     cleanup();
     FakeScene.made = [];
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
     fireEvent.click(await screen.findByRole('button', { name: 'Play as Shades' }));
-    expect(screen.getByRole('button', { name: 'Back to Lantern' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Play as Lantern' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
     expect(FakeScene.made[0].opts.who).toBe('shades');

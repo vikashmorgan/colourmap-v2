@@ -69,7 +69,8 @@ export class Footfall {
   ];
   private cycle = 0;
   private last: [number, number] | null = null;
-  private speed = 0;
+  /** How fast they really go (m/s). */
+  speed = 0;
   private facing = 0;
   private way: [number, number] = [0, 1];
   private walking = false;

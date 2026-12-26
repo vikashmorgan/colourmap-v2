@@ -23,7 +23,8 @@ The mood is a wasteland at evening. Every name, building and figure is our own.
 ## What it is
 
 Two places you walk through on foot, each **its own place**: only one is ever in memory, and none of
-Mars is loaded with it. You are Lantern (or Shades) in third person, walking as in the mothership
+Mars is loaded with it. You are the robot detective in
+third person (one button swaps to Lantern or Shades), walking as in the mothership
 (`drive-mothership.md`). A header names the town and the part of it you stand in, and leads to the
 other town or to Space. The towns have no fights and no missions yet.
 

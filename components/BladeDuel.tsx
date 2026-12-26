@@ -23,7 +23,7 @@ import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
-import type { MainCharacter } from '@/lib/art/main-character';
+import { FENCERS, fencer, type MainCharacter } from '@/lib/art/main-character';
 import { HUNT } from '@/lib/art/mound-hunt';
 
 const ink = 'rgba(245,236,220,';
@@ -189,7 +189,7 @@ export default function BladeDuel({
           : 0;
         scene = new DuelScene(canvas, {
           stage,
-          who: loadMainCharacter(),
+          who: fencer(loadMainCharacter()),
           place: mound
             ? () => mound.moundPlace(phone)
             : arenas && place !== 'ball' && place !== 'mound'
@@ -621,7 +621,7 @@ export default function BladeDuel({
             </button>
           ))}
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
-            <CharacterPick who={who} onChange={setWho} pill={pill} />
+            <CharacterPick who={fencer(who)} onChange={setWho} pill={pill} from={FENCERS} />
           </div>
         </section>
       )}
