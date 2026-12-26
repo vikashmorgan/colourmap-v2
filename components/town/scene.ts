@@ -1,0 +1,595 @@
+/**
+ * A town as a place of its own (docs/specs/drive-towns.md): its sky, a little desert, its buildings
+ * and its people, and you walking through. Only one town is ever built, and all of it is let go of
+ * when you leave. The walking is lib/art/town-walk.ts, everything in the town's own plan.
+ */
+
+import * as THREE from 'three';
+import { buildRobot } from '@/components/drive/robots';
+import { groundBlob } from '@/components/drive/vehicles';
+import { buildRebel, type RebelKind, type RebelView, YOU } from '@/components/mothership/rebels';
+import { letGo, onlyOnCard } from '@/components/space/let-go';
+import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
+import { desertSkin, mesas } from '@/components/space/mars-land';
+import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
+import { pirateTown } from '@/components/space/pirate-town';
+import { spaceEnv } from '@/components/space/props';
+import { rebelTown } from '@/components/space/rebel-town';
+import { later, Slices } from '@/components/space/slices';
+import { sulfurGround, sulfurSkin } from '@/components/space/sulfur';
+import {
+  inTown,
+  onPier,
+  PIER,
+  PIRATE_LAKE,
+  PIRATE_SHORE,
+  partOf,
+  TOWNS,
+  type TownSide,
+} from '@/lib/art/faction-towns';
+import type { MainCharacter } from '@/lib/art/main-character';
+import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
+import { robotById } from '@/lib/art/robots';
+import { MARS_GROUND } from '@/lib/art/space';
+import {
+  budgetFrame,
+  type FrameBudget,
+  isPhone,
+  newBudget,
+  RATIO_STEPS,
+  startStep,
+} from '@/lib/art/space-quality';
+import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
+import { type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
+import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { Crowd } from './people';
+
+export interface TownStatus {
+  /** Whether the town is built and you can walk. */
+  ready: boolean;
+  /** The part of it you stand in. */
+  part: string;
+}
+
+/** How long one piece of building may hold a frame (ms). */
+const PIECE = 14;
+/** How many triangles are read for walls at a time. */
+const PATCH = 24000;
+/** You are as tall as the doors ask for: everybody here is about 3 m. */
+const YOUR_SCALE = 1.3;
+const THEIR_SCALE = 1.6;
+/** Built in full: more than this and a phone feels it. */
+const FULL: Record<TownSide, readonly string[]> = {
+  rebel: ['hunter', 'nomad', 'robotGlass', 'lanternVisor', 'hunter', 'nomad'],
+  pirate: ['rusk', 'brute', 'rusk', 'wick', 'brute', 'rusk'],
+};
+/** Nearer than this somebody built in full is drawn so; farther off, as one of the crowd (m). */
+const NEAR = 32;
+/** And never more of them at once than this: each is as much to draw as a small house. */
+const MOST: Record<TownSide, number> = { rebel: 3, pirate: 2 };
+/** Where you come in: on the sand before the gate, with all of the town in the picture. */
+const START: Record<TownSide, Walker> = {
+  rebel: { pos: [-201, 9], yaw: Math.PI / 2 + 0.05, speed: 0 },
+  pirate: { pos: [-190, 10], yaw: Math.PI / 2 + 0.04, speed: 0 },
+};
+/** `side`: you walk a third into the picture, never in front of what you walk toward (m). */
+const CAMERA = { back: 7.6, up: 1.5, head: 3.1, side: 1.7 };
+/** The first look at a town (asked 2026-12-26: "everything has to be good photography, good
+ * composition"): from low and far behind you through a long lens, then in to your shoulder. */
+const OPENING = { back: 27, low: 1.9, lens: 0.62, hold: 2.6, glide: 3.4 };
+
+interface Figure {
+  group: THREE.Group;
+  update(t: number, walk: number): void;
+  dispose(): void;
+}
+
+export class TownScene {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(58, 1, 0.2, 9000);
+  readonly side: TownSide;
+  pad: Pad = { x: 0, y: 0, run: false };
+  walker: Walker;
+  map: TownMap | null = null;
+  onStatus: (s: TownStatus) => void = () => {};
+  private building: Slices<void> | null;
+  private budget: FrameBudget;
+  private env: THREE.Texture | null;
+  /** Everything that stands in the town's plan. */
+  private plan = new THREE.Group();
+  private you: RebelView;
+  private lamp: THREE.PointLight;
+  private souls: Soul[] = [];
+  private full: Figure[] = [];
+  private crowd: Crowd | null = null;
+  private blobs: THREE.InstancedMesh | null = null;
+  private tick: (t: number) => void = () => {};
+  /** How far you look aside and up from straight ahead. */
+  private aside = 0;
+  private lift = 0;
+  private camAt = new THREE.Vector3();
+  private look = new THREE.Vector3();
+  private boom = CAMERA.back;
+  /** Seconds of the first look gone by; from its end on, the camera is yours. */
+  private opened = 0;
+  private t = 20;
+  private last = 0;
+  private raf = 0;
+  private told = '';
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: { side: TownSide; who?: MainCharacter; autoplay?: boolean },
+  ) {
+    this.side = opts.side;
+    const phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
+    const r = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !phone,
+      powerPreference: 'high-performance',
+    });
+    this.renderer = r;
+    this.budget = newBudget(startStep(window.devicePixelRatio || 1, phone));
+    r.setPixelRatio(RATIO_STEPS[this.budget.step]);
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = this.side === 'rebel' ? 1.12 : 1.3;
+    if (r.shadowMap) {
+      r.shadowMap.enabled = true;
+      r.shadowMap.type = THREE.PCFShadowMap;
+      // Nothing that throws a shadow ever moves: it is worked out once.
+      r.shadowMap.autoUpdate = false;
+    }
+    this.env = spaceEnv(r);
+    this.scene.environment = this.env;
+    this.scene.background = new THREE.Color(MARS_SKY);
+    this.scene.fog = new THREE.FogExp2(MARS_SKY, MARS_FOG);
+    setMood(this.side);
+    this.light(phone);
+    this.walker = { ...START[this.side], pos: [...START[this.side].pos] };
+    const { x, z, yaw } = TOWNS[this.side].at;
+    this.plan.position.set(x, this.floor(x, z), z);
+    this.plan.rotation.y = yaw;
+    this.scene.add(marsSkyDome(), this.plan);
+    this.you = this.dressed(buildRebel(YOU[opts.who ?? 'lantern'], this.env), YOUR_SCALE);
+    this.plan.add(this.you.group);
+    this.lamp = new THREE.PointLight(this.side === 'rebel' ? '#ff9a48' : '#ff5a3a', 26, 15, 1.5);
+    this.plan.add(this.lamp);
+    this.building = new Slices(() => this.build());
+    this.snapCamera();
+    this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
+    if (opts.autoplay !== false) this.start();
+  }
+
+  /* ── Building ─────────────────────────────────────────────── */
+
+  private light(phone: boolean) {
+    const L = MARS_SUNLIGHT;
+    const rebel = this.side === 'rebel';
+    // Evening over the Rebels, smoke over the Pirates.
+    const hemi = new THREE.HemisphereLight(L.sky, L.sand, L.fill * (rebel ? 0.65 : 0.55));
+    const sun = new THREE.DirectionalLight(L.sun, L.power * (rebel ? 0.7 : 0.14));
+    this.scene.environmentIntensity = rebel ? 0.7 : 0.6;
+    const { x, z } = TOWNS[this.side].at;
+    const mid = new THREE.Vector3(x, MARS_GROUND + 24, z);
+    sun.target.position.copy(mid);
+    sun.position.copy(mid).addScaledVector(new THREE.Vector3(...MARS_LIGHT), 420);
+    sun.castShadow = true;
+    const cam = sun.shadow.camera;
+    [cam.left, cam.right, cam.top, cam.bottom] = [-170, 170, 130, -130];
+    [cam.near, cam.far] = [1, 900];
+    const size = phone ? 2048 : 4096;
+    sun.shadow.mapSize.set(size, size);
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.12;
+    this.scene.add(hemi, sun, sun.target);
+  }
+
+  private get lake() {
+    return this.side === 'pirate' ? SULFUR.find((f) => f.id === PIRATE_LAKE) : undefined;
+  }
+
+  /** The sand's height in the world. */
+  private floor = (x: number, z: number): number => {
+    const f = this.lake;
+    const near = f && Math.hypot(x - f.x, z - f.z) < f.r;
+    const sand = duneAt(this.side, x, z, f);
+    return (
+      MARS_GROUND +
+      (near ? Math.max(sand, shoreAt(this.side, x, z, sulfurAt(f, x - f.x, z - f.z).y)) : sand)
+    );
+  };
+
+  private water = (x: number, z: number): boolean => {
+    const f = this.lake;
+    if (!f || onPier(x, z)) return false;
+    const [a, b] = inTown(TOWNS[this.side].at, x, z);
+    return Math.hypot(a - f.x, b - f.z) < f.r && sulfurAt(f, a - f.x, b - f.z).shore < 0.01;
+  };
+
+  /** What you stand on at a place in the plan, over the town's own middle. */
+  private ground = (x: number, z: number): number => {
+    const sand = this.floor(...inTown(TOWNS[this.side].at, x, z)) - this.plan.position.y;
+    if (this.side !== 'pirate' || !onPier(x, z)) return sand;
+    const up = Math.min(1, (x - PIRATE_SHORE + 6) / 5);
+    return sand + (PIER.top - sand) * up;
+  };
+
+  private build() {
+    const at = TOWNS[this.side].at;
+    const f = this.lake;
+    later(() => this.scene.add(sandRound(this.side, f)));
+    later(() => this.scene.add(mesas()));
+    if (f)
+      later(() => {
+        const lake = new THREE.Mesh(trodden(sulfurGround(f), this.side), lakeSkin());
+        lake.position.y = MARS_GROUND;
+        lake.renderOrder = -2;
+        this.scene.add(lake);
+      });
+    let town: THREE.Group;
+    later(() => {
+      town = (this.side === 'rebel' ? rebelTown : pirateTown)(this.floor);
+      this.scene.add(town);
+      this.tick = (t) => (town.userData.tick as ((t: number) => void) | undefined)?.(t);
+    });
+    const map = new TownMap(at.r + 80, this.ground, this.water);
+    later(() => this.readWalls(town, map));
+    later(() => {
+      this.souls = townsfolk(this.side, map);
+      this.crowd = new Crowd(
+        this.side,
+        this.souls.map((s) => s.cloth),
+      );
+      const blob = groundBlob('#000000', 2.6, 2.6, false, 0.6);
+      this.blobs = new THREE.InstancedMesh(
+        (blob.geometry as THREE.BufferGeometry).rotateX(-Math.PI / 2),
+        blob.material as THREE.Material,
+        this.souls.length + 1,
+      );
+      this.blobs.frustumCulled = false;
+      this.blobs.renderOrder = 5;
+      this.plan.add(this.crowd.mesh, this.blobs);
+    });
+    for (const [i, kind] of FULL[this.side].entries())
+      later(() => {
+        const v =
+          this.side === 'rebel'
+            ? buildRebel(kind as RebelKind, this.env)
+            : buildRobot(robotById(kind), this.env);
+        this.full[i] = this.dressed(v, THEIR_SCALE);
+        this.plan.add(v.group);
+      });
+    later(() => {
+      this.map = map;
+      this.walker.pos = map.nearest(...this.walker.pos) ?? this.walker.pos;
+      for (const o of this.scene.children) if (o !== this.plan) onlyOnCard(o);
+      if (this.renderer.shadowMap) this.renderer.shadowMap.needsUpdate = true;
+      this.snapCamera();
+    });
+  }
+
+  /** What is solid, off the metal the town is made of: cloth, light and smoke stop nobody. */
+  private readWalls(town: THREE.Group, map: TownMap) {
+    town.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.castShadow || o.userData.cloth) return;
+      const { index, attributes } = o.geometry as THREE.BufferGeometry;
+      if (!index) return;
+      const all = index.count / 3;
+      for (let from = 0; from < all; from += PATCH)
+        later(() =>
+          map.read(attributes.position.array, index.array, from, Math.min(all, from + PATCH)),
+        );
+    });
+  }
+
+  /** Somebody in the town's air, at the size of its doors. */
+  private dressed<T extends Figure>(v: T, scale: number): T {
+    v.group.scale.setScalar(scale);
+    const black = this.side === 'pirate' && scale === THEIR_SCALE;
+    v.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = o.material as THREE.Material;
+      if (!(m instanceof THREE.MeshStandardMaterial) || m.userData.air) return;
+      if (black) m.color.multiplyScalar(0.6);
+      inAir(m, { ownSand: true });
+    });
+    return v;
+  }
+
+  setWho(who: MainCharacter) {
+    if (this.you.kind === YOU[who]) return;
+    this.you.group.removeFromParent();
+    this.you.dispose();
+    this.you = this.dressed(buildRebel(YOU[who], this.env), YOUR_SCALE);
+    this.plan.add(this.you.group);
+  }
+
+  /* ── Running ──────────────────────────────────────────────── */
+
+  resize(w: number, h: number) {
+    this.renderer.setSize(Math.max(1, w), Math.max(1, h), false);
+    this.camera.aspect = Math.max(1, w) / Math.max(1, h);
+    this.camera.updateProjectionMatrix();
+    this.zoom();
+  }
+
+  start() {
+    const loop = (now: number) => {
+      const dt = this.last ? (now - this.last) / 1000 : 1 / 60;
+      this.last = now;
+      this.frame(dt);
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  /** Turns your head: dragging a finger or the mouse over the picture. */
+  turnHead(dx: number, dy: number) {
+    this.aside = THREE.MathUtils.clamp(this.aside - dx * 0.006, -2.6, 2.6);
+    this.lift = THREE.MathUtils.clamp(this.lift - dy * 0.005, -0.35, 0.95);
+  }
+
+  /** Everything still to build, at once. */
+  finish() {
+    this.building?.finish();
+    this.building = null;
+  }
+
+  frame(real: number) {
+    const dt = Math.min(0.05, real);
+    if (this.building) {
+      const from = performance.now();
+      while (this.building && performance.now() - from < PIECE) {
+        this.building.next();
+        if (this.building.done) this.building = null;
+      }
+    } else {
+      const ratio = budgetFrame(this.budget, real);
+      if (ratio !== null) this.renderer.setPixelRatio(ratio);
+    }
+    this.t += dt;
+    if (this.map) stepWalker(this.walker, this.pad, this.map, dt);
+    stepAir(this.t);
+    // The great storms stay out in the desert.
+    AIR.uStorm.value = 0;
+    this.tick(this.t);
+    this.drawPeople();
+    this.moveCamera(dt);
+    this.tell();
+    // Until it is built there is nothing to see but a floor.
+    if (!this.building) this.renderer.render(this.scene, this.camera);
+  }
+
+  private drawPeople() {
+    const { t } = this;
+    const { pos, yaw, speed } = this.walker;
+    const y = this.ground(...pos);
+    this.you.group.position.set(pos[0], y, pos[1]);
+    this.you.group.rotation.y = yaw;
+    this.you.group.visible = this.boom > 2.4;
+    this.you.update(t, Math.min(1, Math.abs(speed) / 6));
+    this.lamp.position.set(
+      pos[0] - Math.sin(yaw + 0.9) * 4,
+      y + 5,
+      pos[1] - Math.cos(yaw + 0.9) * 4,
+    );
+    const { crowd, blobs } = this;
+    if (!crowd || !blobs) return;
+    const flat = new THREE.Matrix4().setPosition(pos[0], y + 0.07, pos[1]);
+    blobs.setMatrixAt(this.souls.length, flat);
+    const where = this.souls.map((s) => soulAt(s, t));
+    const off = where.map(({ at }) => Math.hypot(at[0] - pos[0], at[1] - pos[1]));
+    const nearest = this.full
+      .map((_, i) => i)
+      .filter((i) => off[i] < NEAR)
+      .sort((a, b) => off[a] - off[b])
+      .slice(0, MOST[this.side]);
+    this.souls.forEach((s, i) => {
+      const { at, yaw: faces } = where[i];
+      const h = this.ground(...at);
+      const v = this.full[i];
+      const near = nearest.includes(i);
+      if (v) {
+        v.group.visible = near;
+        if (near) {
+          v.group.position.set(at[0], h, at[1]);
+          v.group.rotation.y = faces;
+          v.update(t + s.lag * 9, s.pace ? 0.7 : 0);
+        }
+      }
+      const stride = (t + s.lag * 9) * s.pace * 2.1;
+      // Nobody stands between you and the camera.
+      const close = Math.hypot(at[0] - this.camAt.x, at[1] - this.camAt.z) < 3.4;
+      if (v && close) v.group.visible = false;
+      crowd.put(i, [at[0], h, at[1]], faces, near || close ? 0 : s.tall, stride, s.pace ? 1 : 0);
+      blobs.setMatrixAt(i, flat.setPosition(at[0], h + 0.07, at[1]));
+    });
+    crowd.done();
+    blobs.instanceMatrix.needsUpdate = true;
+  }
+
+  /* ── The camera ───────────────────────────────────────────── */
+
+  private camWant(): { at: THREE.Vector3; look: THREE.Vector3 } {
+    const { pos, yaw } = this.walker;
+    const way = yaw + this.aside;
+    const [fx, fz] = [Math.sin(way), Math.cos(way)];
+    const head = new THREE.Vector3(pos[0], this.ground(...pos) + CAMERA.head, pos[1]);
+    const far = this.map?.clear(pos[0], pos[1], -fx, -fz, CAMERA.back) ?? CAMERA.back;
+    // It comes in at once when a wall is behind you, and goes back out slowly.
+    this.boom = far < this.boom ? far : this.boom + (far - this.boom) * 0.05;
+    // Close behind you it is at your shoulder, under the roof you stand under.
+    const near = this.boom / CAMERA.back;
+    const low = Math.max(0.3, CAMERA.up - this.lift * 2.4) * near;
+    // Over your shoulder, unless a wall stands there.
+    const beside = CAMERA.side * near * Math.min(1, this.camera.aspect * 1.2);
+    const aside =
+      (this.map?.clear(pos[0], pos[1], -fz, fx, beside + 1) ?? beside) > beside ? beside : 0;
+    const o = this.opening;
+    const back = this.boom + (OPENING.back - this.boom) * o;
+    const at = new THREE.Vector3(
+      head.x - fx * back - fz * aside * (1 + 2.6 * o),
+      head.y + low - (low + CAMERA.head - OPENING.low) * o,
+      head.z - fz * back + fx * aside * (1 + 2.6 * o),
+    );
+    // Never under a dune.
+    at.y = Math.max(at.y, this.ground(at.x, at.z) + 0.7);
+    return {
+      at,
+      look: new THREE.Vector3(
+        head.x + fx * 30 - fz * aside,
+        head.y + 0.4 + this.lift * 45 + 6 * o,
+        head.z + fz * 30 + fx * aside,
+      ),
+    };
+  }
+
+  /** How much of the first look is left: 1 at its start, 0 once the camera is at your shoulder. */
+  private get opening(): number {
+    const k = Math.min(1, Math.max(0, (this.opened - OPENING.hold) / OPENING.glide));
+    return 1 - k * k * (3 - 2 * k);
+  }
+
+  private zoom() {
+    const wide = this.camera.aspect < 1 ? 70 : 56;
+    const fov = wide * (1 - (1 - OPENING.lens) * this.opening);
+    if (Math.abs(fov - this.camera.fov) < 0.01) return;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private aim() {
+    this.camera.position.copy(this.camAt);
+    this.plan.updateMatrixWorld();
+    this.plan.localToWorld(this.camera.position);
+    this.camera.lookAt(this.plan.localToWorld(this.look.clone()));
+  }
+
+  private snapCamera() {
+    this.boom = CAMERA.back;
+    const w = this.camWant();
+    this.camAt.copy(w.at);
+    this.look.copy(w.look);
+    this.aim();
+  }
+
+  private moveCamera(dt: number) {
+    // Walking on, you look where you go again.
+    if (Math.abs(this.pad.y) > 0.2 || Math.abs(this.pad.x) > 0.2) {
+      const k = Math.exp(-1.6 * dt);
+      this.aside *= k;
+      this.lift *= k;
+    }
+    if (this.map) {
+      // Once you walk or look round you have seen enough of it.
+      const moved = this.pad.x !== 0 || this.pad.y !== 0 || this.aside !== 0 || this.lift !== 0;
+      this.opened = moved ? Math.max(this.opened, OPENING.hold) + dt : this.opened + dt;
+    }
+    this.zoom();
+    const w = this.camWant();
+    this.camAt.lerp(w.at, Math.min(1, dt * 7));
+    this.look.lerp(w.look, Math.min(1, dt * 9));
+    this.aim();
+  }
+
+  status(): TownStatus {
+    return { ready: this.map !== null, part: partOf(this.side, ...this.walker.pos) };
+  }
+
+  private tell() {
+    const s = this.status();
+    const key = `${s.ready}${s.part}`;
+    if (key === this.told) return;
+    this.told = key;
+    this.onStatus(s);
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    setMood(null);
+    this.building = null;
+    this.you.dispose();
+    for (const v of this.full) v?.dispose();
+    this.crowd?.mesh.dispose();
+    this.blobs?.dispose();
+    this.scene.traverse((o) => {
+      if (o instanceof THREE.DirectionalLight) o.shadow.dispose();
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Sprite)) return;
+      o.geometry.dispose();
+      for (const m of [o.material].flat() as THREE.Material[]) {
+        for (const v of Object.values((m as THREE.ShaderMaterial).uniforms ?? {}))
+          if (v?.value instanceof THREE.Texture) v.value.dispose();
+        m.dispose();
+      }
+    });
+    this.env?.dispose();
+    letGo(this.renderer);
+  }
+}
+
+/** The lake's ground, level where the town stands on its shore. */
+function trodden(g: THREE.BufferGeometry, side: TownSide): THREE.BufferGeometry {
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, shoreAt(side, p.getX(i), p.getZ(i), p.getY(i)));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The lake, laid on the sand like a glaze: right after it, and before whatever stands in the water. */
+function lakeSkin(): THREE.Material {
+  const m = sulfurSkin();
+  // Blended, yet drawn among the solid things, which come first.
+  m.transparent = false;
+  m.blending = THREE.CustomBlending;
+  m.blendSrc = THREE.SrcAlphaFactor;
+  m.blendDst = THREE.OneMinusSrcAlphaFactor;
+  m.depthWrite = false;
+  // The sand is a coarser sheet: this lifts the water clear of it, near and far.
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = -4;
+  m.polygonOffsetUnits = -1600;
+  return m;
+}
+
+/** The desert as far as you can see from a town: level where it stands, high dunes all round it. */
+function sandRound(side: TownSide, lake?: SulfurField): THREE.Mesh {
+  const { x, z, r } = TOWNS[side].at;
+  // Fine where the dunes stand, wide in the level town and out where they are only painted.
+  const far: number[] = [];
+  for (
+    let d = 30;
+    d < 9000;
+    d += d < r - 25 ? 30 : d < 620 ? 7 : d < DUNES_END ? 7 + (d - 620) * 0.05 : d * 0.3
+  )
+    far.push(d);
+  const rings = far.length;
+  const round = 190;
+  const pos: number[] = [0, 0, 0];
+  const grown: number[] = [0, 1, 0];
+  for (const d of far)
+    for (let j = 0; j < round; j++) {
+      const a = (j / round) * Math.PI * 2;
+      const [dx, dz] = [Math.cos(a) * d, Math.sin(a) * d];
+      pos.push(dx, duneAt(side, x + dx, z + dz, lake), dz);
+      grown.push(0, levelAt(side, x + dx, z + dz, lake), 0);
+    }
+  const idx: number[] = [];
+  const at = (i: number, j: number) => 1 + (i - 1) * round + (j % round);
+  for (let j = 0; j < round; j++) idx.push(0, at(1, j + 1), at(1, j));
+  for (let i = 1; i < rings; i++)
+    for (let j = 0; j < round; j++)
+      idx.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(grown, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, desertSkin());
+  m.position.set(x, MARS_GROUND, z);
+  m.receiveShadow = true;
+  // After the buildings, so the sand behind them costs nothing; but always before a lake.
+  m.renderOrder = lake ? -3 : 2;
+  return m;
+}

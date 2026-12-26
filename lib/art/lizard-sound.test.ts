@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EggEvent } from './dali-eggs';
 import type { RideEvent } from './lizard-ride';
 import { rideCue, saberCue } from './lizard-sound';
+import type { BossWhat } from './tantrum-boss';
 
 const ear = { pos: [0, 0, 0] as [number, number, number], yaw: 0 };
 const cue = (e: RideEvent | EggEvent) => rideCue(e, ear);
@@ -30,6 +31,12 @@ describe('what the ride sounds like', () => {
       { type: 'stand', up: true },
     ] as RideEvent[])
       expect(cue(e)).not.toBeNull();
+  });
+
+  it('hears a scorpion burst out louder than it stirs, and its tail higher than both', () => {
+    const of = (what: 'stir' | 'burst' | 'stab') => cue({ type: 'scorpion', what, pos: [0, 0, 9] });
+    expect(of('burst')?.gain).toBeGreaterThan(of('stir')?.gain ?? 9);
+    expect(of('stab')?.pitch).toBeGreaterThan(of('burst')?.pitch ?? 9);
   });
 
   it("hears one of Dalí's eggs fall, crack, and a riddle solved", () => {
@@ -67,5 +74,21 @@ describe('what the ride sounds like', () => {
     const far = cue({ type: 'dig', pos: [0, 0, 90], kind: 'scuttler' });
     expect(near?.gain).toBeGreaterThan(far?.gain ?? 9);
     expect(cue({ type: 'clear', wave: 1 })?.kind).toBe('chime');
+  });
+
+  it('hears Emperor Tantrum from where he is, and every turn of the fight', () => {
+    const boss = (what: BossWhat, z = 0) => cue({ type: 'boss', what, pos: [0, 0, z] });
+    expect(boss('slam', 5)?.gain).toBeGreaterThan(boss('slam', 90)?.gain ?? 9);
+    for (const what of [
+      'hunt',
+      'fight',
+      'wind',
+      'charge',
+      'block',
+      'beaten',
+      'blast',
+      'gone',
+    ] as const)
+      expect(boss(what)).not.toBeNull();
   });
 });

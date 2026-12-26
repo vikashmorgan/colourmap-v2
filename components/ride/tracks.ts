@@ -29,9 +29,9 @@ const LIFT = 0.05;
 const VERTEX = `
   attribute vec2 aAt; attribute vec2 aWay; attribute float aKind; attribute float aBorn;
   varying vec2 vAt; varying vec2 vSun; varying float vKind; varying float vOld; varying float vFar;
-  uniform float uTime; uniform vec2 uSun;
+  uniform float uTime; uniform float uLife; uniform vec2 uSun;
   void main() {
-    vAt = aAt; vKind = aKind; vOld = (uTime - aBorn) / ${MARK_LIFE.toFixed(1)};
+    vAt = aAt; vKind = aKind; vOld = (uTime - aBorn) / uLife;
     // The sun in the mark's own frame: across it, and along it.
     vSun = vec2(uSun.x * aWay.y - uSun.y * aWay.x, dot(uSun, aWay));
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -95,6 +95,8 @@ export class Tracks {
   constructor(
     readonly size: number,
     private sand: (x: number, z: number) => number | null,
+    /** Seconds a mark lasts. */
+    life = MARK_LIFE,
   ) {
     const geo = new THREE.BufferGeometry();
     const make = (name: string, n: number) => {
@@ -119,7 +121,11 @@ export class Tracks {
     const mat = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector2(x / l, z / l) } },
+      uniforms: {
+        uTime: { value: 0 },
+        uLife: { value: life },
+        uSun: { value: new THREE.Vector2(x / l, z / l) },
+      },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,

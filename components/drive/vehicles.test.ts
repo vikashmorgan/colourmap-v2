@@ -47,7 +47,8 @@ describe('the spaceship creator', () => {
             expect(() => ship.update(v, 1, 0.016, 1, 0.5, 0.5)).not.toThrow();
             ship.dispose();
           }
-  });
+    // Hundreds of ships: about 7 s with coverage on, and twice that on a slow machine.
+  }, 45_000);
 
   it('lights its core in the fire’s colour, and follows a change of fire', () => {
     const ship = buildShip(hullById('gold'), fire, null, {

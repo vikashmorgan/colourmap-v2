@@ -19,6 +19,32 @@ describe('cut in two', () => {
     for (const half of h.group.children) expect(half.children).toHaveLength(1);
   });
 
+  it('takes sets of like parts along, held as they stood', () => {
+    const g = box();
+    const legs = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshStandardMaterial(),
+      2,
+    );
+    legs.setMatrixAt(1, new THREE.Matrix4().makeTranslation(3, 0, 0));
+    g.add(legs);
+    const h = new Halves(
+      g,
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(),
+    );
+    legs.setMatrixAt(1, new THREE.Matrix4());
+    for (const half of h.group.children) {
+      const set = half.children[1] as THREE.InstancedMesh;
+      const at = new THREE.Matrix4();
+      set.getMatrixAt(1, at);
+      expect(set.count).toBe(2);
+      expect(new THREE.Vector3().setFromMatrixPosition(at).x).toBe(3);
+    }
+    h.dispose();
+  });
+
   it('parts them, to either side of the cut', () => {
     const h = cut();
     for (let i = 0; i < 20; i++) h.update(1 / 60);

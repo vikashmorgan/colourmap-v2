@@ -10,6 +10,7 @@ import {
   nearCourse,
   onCourse,
   rallyFloor,
+  WAY_HALF,
 } from './space-rally-land';
 import {
   beside,
@@ -48,12 +49,34 @@ describe('the pipeline', () => {
       if (leg.kind === 'along') {
         for (const [x, , z] of leg.pts) expect(nearCourse(x, z).off).toBeGreaterThan(80);
       } else {
-        const [x, y, z] = leg.pts[2];
-        expect(nearCourse(x, z).off).toBeLessThan(5);
-        expect(y - rallyFloor(x, z)).toBeCloseTo(PIPE.over);
+        const [x, y, z] = leg.pts[(leg.pts.length - 1) / 2];
+        expect(nearCourse(x, z).off).toBeLessThan(6);
+        expect(Math.abs(y - rallyFloor(x, z) - PIPE.over)).toBeLessThan(2);
+        // High enough to jump under, over the whole width of the track.
+        for (const [px, py, pz] of leg.pts)
+          if (nearCourse(px, pz).off < WAY_HALF)
+            expect(py - rallyFloor(px, pz)).toBeGreaterThan(40);
       }
     }
     expect(LINES.flat().filter((l) => l.kind === 'over')).toHaveLength(3);
+  });
+
+  it('is never level over the track: it bows from foot to foot, at a slant', () => {
+    for (const leg of LINES.flat()) {
+      if (leg.kind !== 'over') continue;
+      const ys = leg.pts.map((p) => p[1]);
+      const top = ys.indexOf(Math.max(...ys));
+      for (let i = 1; i < ys.length; i++)
+        if (i <= top) expect(ys[i]).toBeGreaterThan(ys[i - 1]);
+        else expect(ys[i]).toBeLessThan(ys[i - 1]);
+      const [a, b] = leg.feet.map(([x, , z]) => onCourse(x, z));
+      expect(Math.sign(a.off)).toBe(-Math.sign(b.off));
+      expect(Math.abs(a.s - b.s)).toBeGreaterThan(60);
+      // Both ends stand on the sand.
+      leg.feet.forEach(([x, y, z]) => {
+        expect(y).toBeCloseTo(rallyFloor(x, z));
+      });
+    }
   });
 
   it('hands over 14 m up at the edge of the plain', () => {
@@ -119,6 +142,8 @@ describe('what stands beside it', () => {
     for (const s of solids) {
       const [x, z] =
         s.kind === 'column' ? [s.x, s.z] : s.kind === 'ball' ? [s.pos[0], s.pos[2]] : [0, 0];
+      // The arches are over your head by the time they come in over the track.
+      if (s.kind === 'ball' && s.pos[1] - rallyFloor(x, z) > 20) continue;
       expect(nearCourse(x, z).off).toBeGreaterThan(75);
     }
   });
