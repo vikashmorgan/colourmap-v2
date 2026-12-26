@@ -1736,6 +1736,26 @@ then "there's 3 elephants, one behind the other. So they create this atmosphere"
   They come out of the dust, cross in about three minutes, go back into it, and later return the other way.
 - **Always far off.** Come nearer than 1300 m and they begin to go; at 650 m there is nothing there. So
   they are never in the way of a ship, a shot or a race. A storm hides them.
-- **Long shadows on the sand**, away from the low sun.
+- **Long shadows on the sand**, away from the low sun: the whole animal, body, trunk and all, lies
+  there, softer at the edges the higher it falls from (changed 2026-12-26).
+- **Round, not flat** (2026-12-26, "Shadows look too flat for these elephants"): as shadows in the dust
+  too they have a lit back, a dark belly, dark hollows behind the ears and between the legs, a warm
+  edge on the sun's side, and far legs paler than near ones.
 - The same walkers cross the desert of the lizard ride (`drive-lizard.md`).
 - Code: `lib/art/dust-walkers.ts` (where, which foot, how clear), `components/space/dust-walkers.ts`.
+
+## Round 44: golden eggs over the sand (built 2026-12-26)
+
+Asked 2026-12-26, of the eggs in Dalí's throne room: "the golden eggs are really cool, so we can put more
+golden eggs floating around on the surface of Mars."
+
+- **Fifty-three polished gold eggs** float low over the open desert, in small families: a great one, up to
+  86 m long, with its little ones round it. They rise, sink and nod very slowly.
+- **Their gold mirrors Mars**: its sky, the low sun and the sand below. It never shines brighter than
+  the domes, and a storm darkens it.
+- **Where:** by the gate home, over the middle of the plain, beside the race (one family ahead of the grid), round the oasis, west past
+  the crystals, and east where the elephants cross behind them. A family of small ones hangs
+  ahead of the start of the lizard ride.
+- **Solid:** a ship that hits one bumps off it. None is in the way of the race, the railway, a gate or
+  the elephants. Their shade lies on the sand.
+- Code: `lib/art/mars-eggs.ts` (where, how big, what is solid), `components/space/mars-eggs.ts` (the gold).

@@ -24,6 +24,7 @@ import { landedShip } from './landed-ship';
 import { magma } from './magma';
 import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCity } from './mars-city';
+import { marsEggs } from './mars-eggs';
 import { boulders, desert, marsMoon, mesas } from './mars-land';
 import { dustDevils, type Lamp, lampField } from './mars-life';
 import { marsRail } from './mars-rail';
@@ -192,7 +193,7 @@ export function marsWorld(): MarsWorldView {
   group.add(marsSkyDome(), desert(), mesas(), boulders(), farTown(), devils);
   const wall = stormWall();
   const walkers = dustWalkers();
-  group.add(wall, spindrift(), walkers);
+  group.add(wall, spindrift(), walkers, marsEggs());
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
   group.add(ring);

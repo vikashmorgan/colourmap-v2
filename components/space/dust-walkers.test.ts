@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HERDS, WALKER, WALKERS } from '@/lib/art/dust-walkers';
 import { MARS_GROUND } from '@/lib/art/space';
-import { dustWalkers, legThick, walkerBody } from './dust-walkers';
+import { dustWalkers, legThick, openness, SHADE_LONG, walkerBody } from './dust-walkers';
 import { mesas } from './mars-land';
 
 describe('the dust walkers in the desert', () => {
@@ -27,6 +27,28 @@ describe('the dust walkers in the desert', () => {
     const box = g.boundingBox as THREE.Box3;
     expect(box.max.y - WALKER.hip).toBeLessThan(WALKER.hip / 2);
     for (let s = 0.05; s < 0.7; s += 0.05) expect(legThick(s)).toBeLessThan(WALKER.hip / 50);
+  });
+
+  it('are round, not cut out of card: the back lies open to the sky, the skin behind an ear is dark', () => {
+    expect(openness([0, 9.75, 0], [0, 1, 0])).toBeGreaterThan(0.7);
+    const g = walkerBody();
+    const [p, n, leg, bone] = ['position', 'normal', 'aLeg', 'aBone'].map((k) => g.getAttribute(k));
+    let [shut, bare] = [0, 0];
+    for (let i = 0; i < p.count; i++) {
+      if (bone.getX(i) > 0.5) continue;
+      expect(leg.getW(i)).toBeGreaterThanOrEqual(0);
+      expect(leg.getW(i)).toBeLessThanOrEqual(1);
+      if (leg.getW(i) < 0.4) shut++;
+      if (leg.getW(i) > 0.7 && n.getY(i) > 0.5) bare++;
+    }
+    expect(shut).toBeGreaterThan(50);
+    expect(bare).toBeGreaterThan(50);
+  });
+
+  it('throw a shadow longer than they are tall, near enough to be seen whole', () => {
+    expect(SHADE_LONG).toBeGreaterThan(1);
+    for (const h of HERDS)
+      for (const w of h.walkers) expect(w.size * 14 * SHADE_LONG).toBeLessThan(800);
   });
 
   it('walk: where they stand and the step they are in both move on', () => {
