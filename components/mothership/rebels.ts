@@ -15,8 +15,22 @@
  */
 
 import * as THREE from 'three';
+import { buildHand } from '@/components/blade/hands';
 import { glowSprite } from '@/components/drive/vehicles';
-import { rimHelmet } from '@/components/mothership/rim-helmet';
+import {
+  ARM,
+  HIP_JOINT,
+  type HungLimb,
+  hungLimb,
+  LEG,
+  lanternTorso,
+  NECK,
+  reach,
+  SHOULDER,
+  SOLE,
+  shoulderCap,
+  suitMats,
+} from '@/components/mothership/lantern-suit';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
@@ -91,6 +105,14 @@ export interface RidePose {
 const ORANGE = '#ff8a3a';
 /** How much bigger than the others the one you are is. */
 const YOURS = 1.2;
+/** Lantern is 1.8 m tall before scaling, and this big here. */
+const LANTERN = 1.3;
+/** From his wrist to the middle of his fist (m, before scaling). */
+const FIST = 0.062;
+/** How far his knees and elbows give when he just stands. */
+const EASE = { knee: 0.1, elbow: -0.22 };
+/** How high over the feet everybody's hips are once they sit on a mount (m). */
+const SADDLE = 0.95 * YOURS;
 
 function mats(env: THREE.Texture | null) {
   return {
@@ -133,6 +155,8 @@ interface Rig {
   legR: THREE.Group;
   armL: THREE.Group;
   armR: THREE.Group;
+  /** Lantern bends at the knees and the elbows, and holds things in the middle of his right fist. */
+  joints?: { legs: [HungLimb, HungLimb]; arms: [HungLimb, HungLimb]; fist: THREE.Object3D };
 }
 
 /** A plain rig: legs from the hips, a chest, arms from the shoulders, a head. `k` scales it. */
@@ -301,90 +325,119 @@ function hunter(m: Mats): Rig {
 }
 
 function lantern(m: Mats, kind: RebelKind): Rig {
-  const big = kind === 'lanternBall';
-  const k = big ? YOURS : 1;
-  const r = rig(m, k, m.suit, m.suit);
+  const r = rig(m, 1, m.suit, m.suit);
   // Bulky worn suit: shoulder pads, a chest pack, a back pack.
   for (const sx of [-1, 1]) {
-    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.16 * k, 10, 8), m.gear);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), m.gear);
     pad.scale.set(1.2, 0.8, 1);
-    pad.position.set(sx * 0.32 * k, 0.74 * k, 0);
+    pad.position.set(sx * 0.32, 0.74, 0);
     r.chest.add(pad);
   }
   // Rounded, not boxy (his Lantern pictures): twin air tanks on the back, a round chest plate,
   // and a padded waist ring.
   for (const sx of [-1, 1]) {
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.1 * k, 0.32 * k, 4, 12), m.gear);
-    tank.position.set(sx * 0.11 * k, 0.5 * k, -0.24 * k);
+    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.32, 4, 12), m.gear);
+    tank.position.set(sx * 0.11, 0.5, -0.24);
     tank.userData.tank = true;
     r.chest.add(tank);
   }
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * k, 0.1 * k, 0.05 * k, 20), m.rust);
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 20), m.rust);
   plate.rotation.x = Math.PI / 2;
-  plate.position.set(0, 0.48 * k, 0.19 * k);
+  plate.position.set(0, 0.48, 0.19);
   r.chest.add(plate);
-  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.04 * k, 16), m.glow);
-  lamp.position.set(0, 0.48 * k, 0.22 * k);
+  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.04, 16), m.glow);
+  lamp.position.set(0, 0.48, 0.22);
   r.chest.add(lamp);
-  const waist = new THREE.Mesh(new THREE.TorusGeometry(0.22 * k, 0.06 * k, 8, 24), m.gear);
+  const waist = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 8, 24), m.gear);
   waist.rotation.x = Math.PI / 2;
   waist.scale.y = 0.8;
-  waist.position.y = 0.12 * k;
+  waist.position.y = 0.12;
   r.chest.add(waist);
-  if (big) r.chest.scale.set(1.15, 1, 1.1);
-  const helmetR = 0.26 * k;
-  if (kind === 'lanternBall') {
-    const helmet = rimHelmet({
-      chrome: new THREE.MeshStandardMaterial({
-        color: 0xa39d96,
-        metalness: 0.95,
-        roughness: 0.2,
-        envMap: m.gear.envMap,
-      }),
-      dark: new THREE.MeshStandardMaterial({
-        color: 0x24211f,
-        metalness: 0.6,
-        roughness: 0.5,
-        envMap: m.gear.envMap,
-      }),
-      glass: m.helmet,
-      glow: m.glow,
-    });
-    // The chest is stretched wide; the helmet stays round.
-    helmet.scale.set(1.15, 1.15, 1.15).divide(r.chest.scale);
-    helmet.position.y = 0.03;
-    r.head.add(helmet);
-    // The warm light the ball gave off stays: it is what makes the shoulders and tanks shine.
-    const light = new THREE.PointLight(ORANGE, 6, 8, 2);
-    r.head.add(light);
+  const helmetR = 0.26;
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(helmetR, 20, 14), m.gear);
+  r.head.add(shell);
+  const visorGeo = new THREE.SphereGeometry(
+    helmetR * 1.02,
+    20,
+    12,
+    Math.PI / 2 - Math.PI * 0.32,
+    Math.PI * 0.64,
+    Math.PI * 0.3,
+    Math.PI * 0.36,
+  );
+  if (kind === 'lanternVisor') {
+    r.head.add(new THREE.Mesh(visorGeo, amberGlass(1.3)));
+    const g = glowSprite(ORANGE, 1.2, 0.7);
+    g.position.z = helmetR;
+    r.head.add(g);
   } else {
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(helmetR, 20, 14), m.gear);
-    r.head.add(shell);
-    const visorGeo = new THREE.SphereGeometry(
-      helmetR * 1.02,
-      20,
-      12,
-      Math.PI / 2 - Math.PI * 0.32,
-      Math.PI * 0.64,
-      Math.PI * 0.3,
-      Math.PI * 0.36,
-    );
-    if (kind === 'lanternVisor') {
-      r.head.add(new THREE.Mesh(visorGeo, amberGlass(1.3)));
-      const g = glowSprite(ORANGE, 1.2, 0.7);
-      g.position.z = helmetR;
-      r.head.add(g);
-    } else {
-      r.head.add(new THREE.Mesh(visorGeo, m.helmet));
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(helmetR * 0.62, 0.018, 6, 32), m.glow);
-      rim.position.z = helmetR * 0.8;
-      r.head.add(rim);
-      const g = glowSprite(ORANGE, 1, 0.5);
-      g.position.z = helmetR;
-      r.head.add(g);
-    }
+    r.head.add(new THREE.Mesh(visorGeo, m.helmet));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(helmetR * 0.62, 0.018, 6, 32), m.glow);
+    rim.position.z = helmetR * 0.8;
+    r.head.add(rim);
+    const g = glowSprite(ORANGE, 1, 0.5);
+    g.position.z = helmetR;
+    r.head.add(g);
   }
   return r;
+}
+
+/** You: the jointed Lantern of the light blade fights, in the very same suit (lantern-suit.ts). */
+function you(env: THREE.Texture | null): Rig {
+  const m = suitMats(env);
+  const root = new THREE.Group();
+  root.scale.setScalar(LANTERN);
+  const hips = new THREE.Group();
+  hips.position.y = SOLE + LEG[0] + LEG[1] - HIP_JOINT[1];
+  root.add(hips);
+  const chest = new THREE.Group();
+  hips.add(chest);
+  const head = lanternTorso(m, chest, hips);
+  head.position.y = NECK;
+  chest.add(head);
+  // The warm light the ball gave off stays: it is what makes the shoulders and tanks shine.
+  const light = new THREE.PointLight(ORANGE, 6, 8, 2);
+  light.position.set(0, 0.24, 0);
+  head.add(light);
+  const legs = [1, -1].map((s) => {
+    const leg = hungLimb(m, true);
+    leg.group.position.set(s * HIP_JOINT[0], HIP_JOINT[1], 0);
+    hips.add(leg.group);
+    return leg;
+  }) as [HungLimb, HungLimb];
+  const fists: THREE.Object3D[] = [];
+  const arms = ([1, -1] as const).map((s) => {
+    const arm = hungLimb(m, false);
+    arm.group.position.set(s * SHOULDER[0], SHOULDER[1], 0);
+    const cap = shoulderCap(m);
+    cap.position.copy(arm.group.position);
+    cap.rotation.z = -s * 0.35;
+    chest.add(arm.group, cap);
+    // Knuckles away from the arm, thumb to the front.
+    const hand = buildHand(m, s, 1.06);
+    hand.group.rotation.x = Math.PI / 2;
+    hand.group.position.y = -FIST;
+    arm.tip.add(hand.group);
+    const fist = new THREE.Group();
+    fist.position.y = -FIST;
+    // What he holds keeps its own size.
+    fist.scale.setScalar(1 / LANTERN);
+    fist.name = s === 1 ? 'left fist' : 'right fist';
+    arm.tip.add(fist);
+    fists.push(fist);
+    return arm;
+  }) as [HungLimb, HungLimb];
+  return {
+    root,
+    hips,
+    chest,
+    head,
+    legL: legs[0].group,
+    legR: legs[1].group,
+    armL: arms[0].group,
+    armR: arms[1].group,
+    joints: { legs, arms, fist: fists[1] },
+  };
 }
 
 /**
@@ -594,6 +647,30 @@ function astride(r: Rig, m: Mats, k: number, bare: boolean) {
   };
 }
 
+const OUT = new THREE.Vector3(0.8, -1, -0.2);
+const FRONT = new THREE.Vector3(0, 0, 1);
+
+/** Lantern astride: his own knees out over the flanks, his left fist on the grip. */
+function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
+  j.legs.forEach((leg, i) => {
+    const s = i === 0 ? 1 : -1;
+    const foot = new THREE.Vector3(s * 0.6, -0.42, 0.12);
+    const front = new THREE.Vector3(s * 0.5, 0.2, 1);
+    reach(leg, LEG, foot, new THREE.Vector3(s * 0.5, 0.6, 1), front);
+    leg.tip.rotation.set(0.12, 0, 0);
+  });
+  const shoulder = j.arms[0].group.position;
+  // The fist goes on along the forearm, so the wrist settles behind it in a few steps.
+  const back = shoulder.clone().sub(grip).normalize();
+  for (let i = 0; i < 4; i++) {
+    reach(j.arms[0], ARM, grip.clone().addScaledVector(back, FIST), OUT, FRONT);
+    const { group, low } = j.arms[0];
+    back.set(0, 1, 0).applyQuaternion(low.quaternion).applyQuaternion(group.quaternion);
+  }
+  // The right arm is straight when it points, and hangs easy when it rests.
+  j.arms[1].low.rotation.set(-0.5 * (1 - up), 0, 0);
+}
+
 /** Builds one Rebel. A guard (`guard`) holds its lance (or stands) still and proud. */
 export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): RebelView {
   const m = mats(env);
@@ -606,12 +683,14 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
   } else if (kind === 'hunter') r = hunter(m);
   else if (kind === 'robotGlass') r = robotGlass(m);
   else if (kind === 'shades') r = shades(m, env);
+  else if (kind === 'lanternBall') r = you(env);
   else r = lantern(m, kind);
   const group = new THREE.Group();
   group.add(r.root);
   group.userData.kind = kind;
   const hipsY = r.hips.position.y;
-  const size = kind === 'lanternBall' || kind === 'shades' ? YOURS : 1;
+  const size = kind === 'shades' ? YOURS : 1;
+  const j = r.joints;
   let rider: ReturnType<typeof astride> | null = null;
   const spark = pole?.children.find((c) => c.userData.spark) as THREE.Sprite | undefined;
   return {
@@ -626,6 +705,27 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
       // The lance arm holds the lance straight up, always.
       r.armR.rotation.x = pole ? 0 : s * 0.45 * w;
       r.hips.position.y = hipsY + Math.abs(s) * 0.04 * w;
+      if (j) {
+        // The knee folds while its foot comes forward, and the elbows bend with the pace.
+        const c = Math.cos(t * 6.5);
+        let long = 0;
+        j.legs.forEach((leg, i) => {
+          const swing = Math.max(0, i === 0 ? -c : c);
+          leg.group.rotation.x = leg.group.rotation.x * 0.75 - EASE.knee * 0.5 - 0.22 * w * swing;
+          leg.low.rotation.set(EASE.knee + 0.95 * swing * w, 0, 0);
+          // The foot stays level.
+          const thigh = leg.group.rotation.x;
+          const shin = thigh + leg.low.rotation.x;
+          leg.tip.rotation.x = -shin * 0.7;
+          leg.group.rotation.z = (i === 0 ? 1 : -1) * 0.04;
+          long = Math.max(long, LEG[0] * Math.cos(thigh) + LEG[1] * Math.cos(shin));
+        });
+        // The hips ride as high as the longer leg lets them, so that foot is on the floor.
+        r.hips.position.y = SOLE + long - HIP_JOINT[1];
+        for (const arm of j.arms) arm.low.rotation.set(EASE.elbow - 0.55 * w, 0, 0);
+        r.armL.rotation.z = 0.1;
+        r.armR.rotation.z = -0.1;
+      }
       r.chest.rotation.x = 0.04 * w + 0.015 * Math.sin(t * 1.6);
       r.head.rotation.y = 0.15 * Math.sin(t * 0.4) * (1 - w);
       if (spark) {
@@ -638,24 +738,34 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
       r.armR.rotation.x += (to - r.armR.rotation.x) * up;
       // The left hand reaches across to the barrel.
       r.armL.rotation.x += (to + 0.12 - r.armL.rotation.x) * up;
-      r.armL.rotation.z = -0.5 * up;
+      r.armL.rotation.z += (-0.5 - r.armL.rotation.z) * up;
+      if (j) {
+        r.armR.rotation.z *= 1 - up;
+        for (const arm of j.arms) arm.low.rotation.x *= 1 - up;
+      }
       r.chest.rotation.x -= kick * 0.08;
     },
     hold(gun) {
       gun.rotation.x = Math.PI / 2;
-      gun.position.y = -0.8 * size;
-      r.armR.add(gun);
+      gun.position.y = j ? 0 : -0.8 * size;
+      (j?.fist ?? r.armR).add(gun);
     },
     ride(pose) {
       if (!pose) {
         rider?.show(false);
         r.chest.rotation.set(0, 0, 0);
-        r.armR.rotation.set(0, 0, 0, 'XYZ');
+        for (const limb of [r.legL, r.legR, r.armL, r.armR]) limb.rotation.set(0, 0, 0, 'XYZ');
+        for (const limb of j ? [...j.legs, ...j.arms] : []) {
+          limb.low.rotation.set(0, 0, 0);
+          limb.tip.rotation.set(0, 0, 0);
+        }
         return;
       }
-      rider ??= astride(r, m, size, kind === 'shades');
-      rider.show(true);
-      r.hips.position.y = hipsY;
+      if (!j) {
+        rider ??= astride(r, m, size, kind === 'shades');
+        rider.show(true);
+      }
+      r.hips.position.y = SADDLE / r.root.scale.y;
       // The body turns part of the way with the gun, and the arm goes the rest.
       const twist = pose.yaw * 0.5 * pose.up;
       r.chest.rotation.set(pose.lean - pose.kick * 0.07, twist, pose.bank, 'YXZ');
@@ -669,7 +779,9 @@ export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): R
         'YXZ',
       );
       r.root.updateMatrixWorld(true);
-      rider.reach(r.chest.worldToLocal(group.localToWorld(pose.grip.clone())));
+      const grip = r.chest.worldToLocal(group.localToWorld(pose.grip.clone()));
+      rider?.reach(grip);
+      if (j) sit(j, grip, pose.up);
     },
     dispose() {
       group.traverse((o) => {
