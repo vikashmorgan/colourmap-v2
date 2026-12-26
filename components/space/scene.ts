@@ -1772,7 +1772,7 @@ export class SpaceScene {
     if (halo) (halo.material as THREE.SpriteMaterial).opacity = open ? 0.8 : 0.2;
     this.rocks.update(this.t, this.camera);
     this.outposts.update(this.t, this.camera);
-    this.meteors.update(this.t, this.camera);
+    this.meteors.update(this.t, this.camera, b.time);
     for (const s of this.sats) {
       s.rotation.y += dt * 0.05;
       for (const c of s.children) {
