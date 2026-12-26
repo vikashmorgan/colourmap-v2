@@ -127,8 +127,8 @@ function helmet(m: Mats, r: number, eyes: boolean): THREE.Group {
   return g;
 }
 
-/** One big eye on its antenna, rooted at the shell: it leans out, so the two have space. Its rings
- * are its own skin, not chrome: one draw fewer an eye. */
+/** One big eye on its antenna, rooted at the shell: it leans out, so the two have space. Its root
+ * is its own skin, not chrome: one draw fewer an eye. Nothing sits under the eye (asked 2026-12-26). */
 function antenna(m: Mats, side: number, r: number, long: number): THREE.Group {
   const g = new THREE.Group();
   const solid = new THREE.Group();
@@ -139,7 +139,7 @@ function antenna(m: Mats, side: number, r: number, long: number): THREE.Group {
       [
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(out * 0.25, long * 0.45, -0.05),
-        new THREE.Vector3(out, long - r * 0.8, 0.02),
+        new THREE.Vector3(out, long - r * 0.8, 0.04),
       ],
       0.06,
       0.045,
@@ -150,15 +150,12 @@ function antenna(m: Mats, side: number, r: number, long: number): THREE.Group {
   const root = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.035, 8, 18), m.joint);
   root.rotation.x = Math.PI / 2;
   root.position.y = 0.03;
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.6, r * 0.13, 8, 22), m.joint);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.set(at.x, at.y - r * 1.05, at.z);
   const eye = sphere(r, m.seam, 20);
   eye.position.copy(at);
   // It looks ahead and a touch inward, at you.
   const pupil = sphere(r * 0.62, m.tip, 16);
   pupil.position.set(at.x - side * r * 0.12, at.y, at.z + r * 0.5);
-  solid.add(root, collar, eye, pupil);
+  solid.add(root, eye, pupil);
   const bubble = sphere(r * 1.28, m.glass, 20);
   bubble.position.copy(at);
   bubble.renderOrder = 2;
