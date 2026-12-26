@@ -21,6 +21,8 @@ class FakeScene {
   dispose = vi.fn();
   pause = vi.fn();
   resume = vi.fn();
+  spot = { x: -640, z: 2590, yaw: 0 };
+  where = () => this.spot;
   now: Partial<RideStatus> = {};
   status = () => status(this.now);
   constructor(
@@ -32,6 +34,13 @@ class FakeScene {
   }
 }
 vi.mock('@/components/ride/scene', () => ({ RideScene: FakeScene }));
+vi.mock('@/components/space/MarsMap', () => ({
+  default: ({ found, onClose }: { found: string[]; onClose: () => void }) => (
+    <button type="button" data-testid="map" onClick={onClose}>
+      {found.join(' ')}
+    </button>
+  ),
+}));
 vi.mock('@/components/ThroneRoom', () => ({
   default: ({ onLeave }: { onLeave: () => void }) => (
     <button type="button" onClick={onLeave}>
@@ -78,9 +87,48 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe('LizardRide', () => {
+  it('opens the map over a Mars that stands still, and goes on from there', async () => {
+    const s = await mount();
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(s.pad.y).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+    expect(s.pause).toHaveBeenCalledTimes(1);
+    expect(s.pad).toEqual({ x: 0, y: 0, fire: false });
+    const map = await screen.findByTestId('map');
+    expect(map.textContent).toBe('dunes');
+    fireEvent.keyDown(window, { key: 'g' });
+    expect(s.swapGun).not.toHaveBeenCalled();
+    fireEvent.click(map);
+    expect(s.resume).toHaveBeenCalledWith();
+    expect(screen.queryByTestId('map')).toBeNull();
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(await screen.findByTestId('map')).toBeTruthy();
+    expect(s.pause).toHaveBeenCalledTimes(2);
+  });
+
+  it('says when a new place is on your map, once', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status()));
+    expect(screen.getByTestId('say').textContent).toBe('On your map: The Dunes');
+    s.spot = { x: -1110, z: 3420, yaw: 0 };
+    act(() => s.onStatus(status({ say: 'All clear.' })));
+    expect(screen.getByTestId('say').textContent).toBe('All clear.');
+    act(() => s.onStatus(status()));
+    expect(screen.getByTestId('say').textContent).toBe('All clear.');
+  });
+
+  it('keeps the map away from the film shots and the end', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ over: true })));
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(s.pause).not.toHaveBeenCalled();
+  });
+
   it('says it is getting ready, then hands over the reins', async () => {
     render(<LizardRide />);
     expect(screen.getByRole('status').textContent).toBe('Saddling the lizard');

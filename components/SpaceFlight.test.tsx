@@ -38,6 +38,10 @@ const { made, FakeScene } = vi.hoisted(() => {
     startRally = vi.fn();
     depart = vi.fn((_out?: () => void) => {});
     endRally = vi.fn();
+    pause = vi.fn();
+    resume = vi.fn();
+    spot: { x: number; z: number; yaw: number } | null = null;
+    where = () => this.spot;
     setLockOn = vi.fn((on: boolean) => {
       this.battle.lockOn = on;
     });
@@ -61,6 +65,13 @@ const { made, FakeScene } = vi.hoisted(() => {
 });
 
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene }));
+vi.mock('@/components/space/MarsMap', () => ({
+  default: ({ found, onClose }: { found: string[]; onClose: () => void }) => (
+    <button type="button" data-testid="map" onClick={onClose}>
+      {found.join(' ')}
+    </button>
+  ),
+}));
 
 import { beginRush, rushing } from '@/components/space/LaunchRush';
 import { PLAYER_HP } from '@/lib/art/space';
@@ -134,6 +145,52 @@ describe('stick and verdict', () => {
     expect(verdict(status({ phase: 'down', hp: 0 }) as never)).toBe(WRECK_LINES[0]);
     expect(verdict(status({ phase: 'down', hp: 0 }) as never, 1)).toBe(WRECK_LINES[1]);
     expect(verdict(status({ phase: 'down', hp: 40 }) as never)).toMatch(/carrier/);
+  });
+});
+
+describe('the map of Mars', () => {
+  const OASIS = { x: 2400, z: 2400, yaw: 0 };
+
+  it('is there only on Mars, and not while you fall', () => {
+    fly();
+    const s = made[0];
+    const button = () => screen.queryByRole('button', { name: 'Map' });
+    act(() => s.onStatus(status({ place: 'space' })));
+    expect(button()).toBeNull();
+    fireEvent.keyDown(window, { code: 'KeyN' });
+    expect(s.pause).not.toHaveBeenCalled();
+    act(() => s.onStatus(status({ place: 'mars' })));
+    expect(button()).toBeTruthy();
+    act(() => s.onStatus(status({ place: 'mars', falling: true })));
+    expect(button()).toBeNull();
+  });
+
+  it('holds the fight still while it is open, and lets go of the stick', async () => {
+    fly();
+    const s = made[0];
+    s.spot = OASIS;
+    act(() => s.onStatus(status({ place: 'mars' })));
+    fireEvent.keyDown(window, { code: 'KeyW' });
+    expect(s.pad.climb).toBe(1);
+    fireEvent.keyDown(window, { code: 'KeyN' });
+    expect(s.pause).toHaveBeenCalledTimes(1);
+    expect(s.pad).toEqual({ turn: 0, climb: 0, fire: false, boost: false });
+    const map = await screen.findByTestId('map');
+    expect(map.textContent).toBe('oasis');
+    fireEvent.keyDown(window, { code: 'KeyQ' });
+    expect(s.nextWeapon).not.toHaveBeenCalled();
+    fireEvent.click(map);
+    expect(s.resume).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('map')).toBeNull();
+  });
+
+  it('says when a new place is on your map, and keeps it', () => {
+    fly();
+    const s = made[0];
+    s.spot = OASIS;
+    act(() => s.onStatus(status({ place: 'mars' })));
+    expect(screen.getByText('On your map: Golden Oasis')).toBeTruthy();
+    expect(window.localStorage.getItem('drive.space.mars.found')).toBe('["oasis"]');
   });
 });
 
@@ -803,6 +860,15 @@ describe('the Mars Rally screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
     expect(made[0].startRally).toHaveBeenCalledTimes(2);
+  });
+
+  it('finds places on the map without a word, and keeps the map away', () => {
+    fly();
+    made[0].spot = { x: -420, z: -2830, yaw: 0 };
+    act(() => made[0].onStatus(status({ place: 'mars', race: race() })));
+    expect(button('Map')).toBeNull();
+    expect(screen.queryByText(/On your map/)).toBeNull();
+    expect(window.localStorage.getItem('drive.space.mars.found')).toBe('["race"]');
   });
 
   it('lets go of the flame when you cross the line with a thumb still on it', () => {

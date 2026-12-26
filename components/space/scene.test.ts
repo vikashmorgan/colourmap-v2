@@ -194,6 +194,25 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
+  it('knows where you are on Mars for the map, and stands still while you read it', () => {
+    const scene = new SpaceScene(document.createElement('canvas'));
+    expect(scene.where()).toBeNull();
+    scene.goTo('mars');
+    const you = playerOf(scene.battle);
+    expect(scene.where()).toEqual({ x: you.pos[0], z: you.pos[2], yaw: you.yaw });
+    expect(scene.status().place).toBe('mars');
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
+    const engine = vi.spyOn(scene.sound, 'engine');
+    scene.pause();
+    expect(engine).toHaveBeenLastCalledWith(expect.objectContaining({ gain: 0, rumble: 0 }));
+    expect(raf).not.toHaveBeenCalled();
+    scene.resume();
+    scene.resume();
+    expect(raf).toHaveBeenCalledTimes(1);
+    raf.mockRestore();
+    scene.dispose();
+  });
+
   it('stands the copper mines in space, shows the one you choose, and none over Mars', () => {
     const { scene } = make();
     const mines = () =>

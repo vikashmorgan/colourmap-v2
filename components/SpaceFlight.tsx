@@ -9,6 +9,7 @@
  * design space (right and left: the categories; up and down: their variations).
  */
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   type CSSProperties,
@@ -56,6 +57,10 @@ import type { RallyStatus } from '@/lib/art/space-rally';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
+import { useMarsMap } from '@/lib/hooks/use-mars-map';
+
+// The map of Mars loads only when you open it.
+const MarsMap = dynamic(() => import('@/components/space/MarsMap'), { ssr: false });
 
 export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
@@ -111,6 +116,7 @@ const START: SpaceStatus = {
   race: null,
   falling: false,
   leaving: false,
+  place: 'space',
   charge: 0,
   inWave: 0,
   boarders: 0,
@@ -301,6 +307,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       window.removeEventListener('keydown', wake);
     };
   }, []);
+  const { map, look, show: showMap, hide: hideMap } = useMarsMap();
   const [cat, setCat] = useState(0);
   const [design, setDesign] = useState<SpaceDesign>(() => parseSpaceDesign(null));
   const designRef = useRef({ designing, cat, design });
@@ -328,7 +335,6 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       return;
     }
     sceneRef.current = scene;
-    scene.onStatus = setStatus;
     // Launched from the mothership's pod: the ship is chosen, straight out of its gate.
     const out = rushing() || new URLSearchParams(window.location.search).get('from') === 'hangar';
     if (out) {
@@ -342,6 +348,18 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     }
     if (launchingRef.current) scene.show('ship', true);
     let notes = 0;
+    scene.onStatus = (s) => {
+      setStatus(s);
+      const at = scene.where();
+      const fresh = at ? look(at) : [];
+      // In the race the line is for the count and the laps.
+      if (fresh.length && !s.race)
+        setNote({
+          text: `On your map: ${fresh.map((p) => p.name).join(', ')}`,
+          n: ++notes,
+          tone: 'plain',
+        });
+    };
     scene.onEvent = (e) => {
       if (e.type === 'wreck' && e.player) setDowns((n) => n + 1);
       const text = eventNote(e);
@@ -408,7 +426,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       scene.dispose();
       sceneRef.current = null;
     };
-  }, []);
+  }, [look]);
 
   useEffect(() => {
     const apply = () => {
@@ -431,7 +449,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         return;
       }
       const s = sceneRef.current;
-      if (!s) return;
+      // While the map is open its own keys answer.
+      if (!s || mapRef.current) return;
       if (racingRef.current) {
         // In the race only the wheel, the flame, the brake, the view and the sound answer.
         if (e.code === 'Escape') {
@@ -490,6 +509,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       }
       if (e.code === 'KeyV') {
         s.nextView();
+        return;
+      }
+      if (e.code === 'KeyN') {
+        openMapRef.current();
         return;
       }
       if (e.code === 'KeyC') {
@@ -608,6 +631,25 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     }
   };
 
+  const mapRef = useRef(map);
+  mapRef.current = map;
+  /** The map of Mars, over the game, which stands still behind it. */
+  const openMap = () => {
+    const s = sceneRef.current;
+    if (!s || !mapShows) return;
+    stickRef.current = null;
+    setStick(null);
+    held.current.clear();
+    Object.assign(s.pad, { turn: 0, climb: 0, fire: false, boost: false });
+    setMenu(false);
+    s.pause();
+    showMap(s.where());
+  };
+  const closeMap = () => {
+    hideMap();
+    sceneRef.current?.resume();
+  };
+
   const rollRef = useRef(() => {});
   const lastRoll = useRef(-1);
   const designMoveRef = useRef(designMove);
@@ -667,6 +709,15 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     0,
     status.hp / (PLAYER_HP * traitsOf(design.ship === 'garage' ? 'manta' : design.ship).hull),
   );
+  const mapShows =
+    status.place === 'mars' &&
+    !rally &&
+    !designing &&
+    !downed &&
+    !status.falling &&
+    !status.leaving;
+  const openMapRef = useRef(openMap);
+  openMapRef.current = openMap;
   const pill = {
     border: `1px solid ${ink}0.35)`,
     background: 'rgba(28,20,14,0.55)',
@@ -849,14 +900,25 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
               Fly
             </button>
           ) : (
-            <button
-              type="button"
-              aria-expanded={menu}
-              onClick={() => setMenu((m) => !m)}
-              style={{ ...pill, padding: '10px 16px', fontSize: 14 }}
-            >
-              Menu
-            </button>
+            <div style={{ display: 'grid', gap: 8 }}>
+              <button
+                type="button"
+                aria-expanded={menu}
+                onClick={() => setMenu((m) => !m)}
+                style={{ ...pill, padding: '10px 16px', fontSize: 14 }}
+              >
+                Menu
+              </button>
+              {mapShows && (
+                <button
+                  type="button"
+                  {...tap(openMap)}
+                  style={{ ...pill, padding: '10px 16px', fontSize: 14 }}
+                >
+                  Map
+                </button>
+              )}
+            </div>
           )}
           {rally ? (
             <RallyBar race={rally} />
@@ -1065,7 +1127,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           >
             {rally
               ? 'Left and right steer · Shift flame · Space or down brake · V view · Esc leave'
-              : `Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive) · L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X its attack · F Shockwave · C squadron · V view · E design`}
+              : `Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive) · L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X its attack · F Shockwave · C squadron · V view · E design${mapShows ? ' · N map' : ''}`}
           </p>
         )}
 
@@ -1243,6 +1305,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       {designing && (
         <DesignBar cat={cat} design={design} onMove={designMove} onDone={() => openDesign(false)} />
       )}
+      {map && <MarsMap you={map.you} found={map.found} onClose={closeMap} />}
     </main>
   );
 }
