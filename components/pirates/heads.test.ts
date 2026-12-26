@@ -41,6 +41,14 @@ describe('the heads', () => {
       expect(tall(k)).toBeGreaterThan(tall('visor') + 0.05);
   });
 
+  it('leave the middle of the crown bare for a brush, when asked', () => {
+    for (const k of ['marshal', 'regent'] as const) {
+      const bare = box(buildHead(k, p, BRASS, false)).max.y;
+      expect(bare).toBeLessThan(box(head(k)).max.y - 0.008);
+      expect(bare).toBeLessThan(0.148);
+    }
+  });
+
   it('are painted in brass or in iron', () => {
     const tone = (g: THREE.Group) => {
       const c = all(g, (m) => 'color' in m.geometry.attributes)[0].geometry.attributes.color;

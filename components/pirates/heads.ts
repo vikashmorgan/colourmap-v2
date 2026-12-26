@@ -21,6 +21,8 @@ export const HEADS = [
   'glass',
   'mask',
   'warlord',
+  'marshal',
+  'regent',
 ] as const;
 export type HeadKind = (typeof HEADS)[number];
 
@@ -95,6 +97,41 @@ function seam(
   mesh(new THREE.TubeGeometry(curve, turns, r, p.fine ? 10 : 6, closed), m, g);
 }
 
+/** Where the skin of a head is, straight out from inside it. */
+function outward(f: Solid, way: THREE.Vector3, off = 0) {
+  const d = way.clone().normalize();
+  let [a, b] = [0.04, 0.18];
+  for (let i = 0; i < 16; i++) {
+    const m = (a + b) / 2;
+    if (f(d.x * m, 0.015 + d.y * m, d.z * m) > 0) b = m;
+    else a = m;
+  }
+  return d.multiplyScalar(b + off).add(V(0, 0.015, 0));
+}
+/** On the crown: `up` from straight ahead (0) over the top (1.57) to the nape, `side` toward an ear. */
+const onCrown = (f: Solid, up: number, side: number, off: number) =>
+  outward(f, V(Math.sin(side), Math.cos(side) * Math.sin(up), Math.cos(side) * Math.cos(up)), off);
+
+const tube = (
+  p: Paint,
+  g: THREE.Group,
+  line: THREE.Vector3[],
+  r: number,
+  m: THREE.Material,
+  closed = false,
+) =>
+  mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(line, closed),
+      p.fine ? line.length * 3 : line.length,
+      r,
+      p.fine ? 12 : 7,
+      closed,
+    ),
+    m,
+    g,
+  );
+
 /** The bell with a window in it: a raised frame round it, and black glass inside. */
 function windowed(p: Paint, g: THREE.Group, t: Tone, win: Flat, lines = true) {
   const whole = bell();
@@ -118,6 +155,18 @@ function windowed(p: Paint, g: THREE.Group, t: Tone, win: Flat, lines = true) {
     }),
     p.plates(),
     g,
+  );
+  // A smooth band over the joint between the face and the back of the head.
+  tube(
+    p,
+    g,
+    Array.from({ length: 40 }, (_, i) => {
+      const a = (i / 40) * Math.PI * 2;
+      return outward(whole, V(Math.sin(a), Math.cos(a), -0.045));
+    }),
+    0.0026,
+    p.metal(t.dark, 0.8, 0.4),
+    true,
   );
   // Two seams from the window over the crown.
   if (lines)
@@ -201,7 +250,14 @@ function bolts(p: Paint, g: THREE.Group, t: Tone, r = 0.02) {
 }
 
 /** A round lens in a deep ring: only black glass, or `lit` like a lamp seen from far off. */
-function eyeball(p: Paint, g: THREE.Group, t: Tone, at: THREE.Vector3, r: number, lit: boolean) {
+function eyeball(
+  p: Paint,
+  g: THREE.Group,
+  t: Tone,
+  at: THREE.Vector3,
+  r: number,
+  lit: boolean,
+): THREE.Group {
   const o = new THREE.Group();
   o.position.copy(at);
   g.add(o);
@@ -228,7 +284,7 @@ function eyeball(p: Paint, g: THREE.Group, t: Tone, at: THREE.Vector3, r: number
   );
   lens.rotation.x = Math.PI / 2;
   lens.position.z = -r * 0.98;
-  if (!lit) return;
+  if (!lit) return o;
   // Rings of light on the glass, brightest in the middle.
   const on = (a: number) => Math.sqrt(Math.max(0, 1.25 ** 2 - a * a)) * r - r * 0.965;
   for (const [a, w, c, k] of [
@@ -240,6 +296,7 @@ function eyeball(p: Paint, g: THREE.Group, t: Tone, at: THREE.Vector3, r: number
   }
   const dot = mesh(new THREE.SphereGeometry(0.17 * r, 20, 14), p.glow('#ffd9a0', 2.6), o);
   dot.position.z = on(0);
+  return o;
 }
 
 /** One aerial: a rod with a coil at its foot and a knob on top, leaning back. */
@@ -496,7 +553,258 @@ function warlord(p: Paint, g: THREE.Group, t: Tone) {
     }
 }
 
-const MAKE: Record<HeadKind, (p: Paint, g: THREE.Group, t: Tone) => void> = {
+/** Ribbed hoses from the breathing cans round the jaw to the back of the head. */
+function hoses(p: Paint, g: THREE.Group, t: Tone) {
+  for (const s of [-1, 1]) {
+    const line = [
+      V(s * 0.068, -0.094, 0.052),
+      V(s * 0.09, -0.108, 0.024),
+      V(s * 0.094, -0.098, -0.022),
+      V(s * 0.082, -0.07, -0.056),
+      V(s * 0.066, -0.036, -0.074),
+      V(s * 0.044, -0.012, -0.072),
+    ];
+    tube(p, g, line, 0.0085, p.metal(t.dark, 0.7, 0.5));
+    const c = new THREE.CatmullRomCurve3(line);
+    const n = p.fine ? 17 : 11;
+    for (let i = 1; i < n; i++) {
+      const o = mesh(new THREE.TorusGeometry(0.0098, 0.0022, 7, 18), p.metal(t.trim, 1, 0.3), g);
+      o.position.copy(c.getPointAt(i / n));
+      o.quaternion.setFromUnitVectors(V(0, 0, 1), c.getTangentAt(i / n));
+    }
+  }
+}
+
+/**
+ * The one-eyed head for somebody who gives orders ("the head of the general needs to be more
+ * interesting … 2 more variations of that one-eyed copper one"). A heavy lid and a hood make its eye
+ * stern; plates slide over each other from the brow to the nape under one low ridge.
+ */
+function marshal(p: Paint, g: THREE.Group, t: Tone, crest: boolean) {
+  const at = V(0, 0.012, 0);
+  const whole = windowed(p, g, t, pane(0.035, 0.035, at.y, 0.035), false);
+  const r = 0.037;
+  const e = eyeball(p, g, t, at.setZ(front(whole, 0, at.y) + 0.004), r, false);
+  const trim = p.metal(t.trim, 1, 0.25);
+  const plate = new THREE.MeshStandardMaterial({
+    color: t.plate,
+    metalness: 0.92,
+    roughness: 0.32,
+    envMap: p.env,
+    side: THREE.DoubleSide,
+  });
+  // The hood: a broad brow of metal that stands out over the ring.
+  const [N, half] = [p.fine ? 48 : 24, 1.5];
+  const hood = (u: number, [a, z]: [number, number]) => {
+    const w = (u * 2 - 1) * half;
+    const tip = 1 - Math.abs(w / half) ** 3;
+    return V(Math.sin(w) * a * r, Math.cos(w) * a * r, z * r * (0.35 + 0.65 * tip));
+  };
+  const edge: [number, number][] = [
+    [1.78, -0.5],
+    [1.62, 0.3],
+    [1.5, 0.95],
+    [1.44, 1.0],
+    [1.4, 0.92],
+    [1.42, 0.2],
+  ];
+  mesh(sheet(edge.map((q) => Array.from({ length: N + 1 }, (_, i) => hood(i / N, q)))), plate, e);
+  tube(
+    p,
+    e,
+    Array.from({ length: 21 }, (_, i) => hood(i / 20, [1.45, 1.0])),
+    0.0022,
+    trim,
+  );
+  // The lid, down over the top of the glass.
+  const ball = 1.29 * r;
+  const lidAt = (u: number, v: number) => {
+    const y0 = r * (0.3 + 0.1 * (u * 2 - 1) ** 2);
+    const y = y0 + (r * 1.0 - y0) * v;
+    const x = (u * 2 - 1) * Math.sqrt(Math.max(0, (1.03 * r) ** 2 - y * y));
+    return V(x, y, Math.sqrt(Math.max(0, ball * ball - x * x - y * y)) - r * 0.98);
+  };
+  mesh(
+    sheet(
+      Array.from({ length: 11 }, (_, j) =>
+        Array.from({ length: 25 }, (_, i) => lidAt(i / 24, j / 10)),
+      ),
+    ),
+    plate,
+    e,
+  );
+  tube(
+    p,
+    e,
+    Array.from({ length: 17 }, (_, i) => lidAt(i / 16, 0)),
+    0.0019,
+    trim,
+  );
+  // Five plates over the crown, each lifted where the next one slides under it.
+  const M = p.fine ? 40 : 22;
+  const from = 0.7;
+  const wide = 0.47;
+  for (let k = 0; k < 5; k++) {
+    const line = (v: number, off: number) =>
+      Array.from({ length: M + 1 }, (_, i) => {
+        const s = (i / M) * 2 - 1;
+        // They run back toward the ears.
+        return onCrown(whole, from + (k + v) * wide + 0.3 * s * s, s * 1.12, off);
+      });
+    mesh(
+      sheet([
+        line(1.12, 0.001),
+        line(0.7, 0.0045),
+        line(0.25, 0.008),
+        line(0.02, 0.0098),
+        line(0, 0.002),
+      ]),
+      plate,
+      g,
+    );
+    tube(
+      p,
+      g,
+      line(0.02, 0.0095).filter((_, i) => i % 2 === 0),
+      0.0017,
+      trim,
+    );
+    for (const s of [-1, 1]) {
+      const b = mesh(new THREE.SphereGeometry(0.0034, 12, 8), trim, g);
+      b.position.copy(onCrown(whole, from + (k + 0.45) * wide + 0.3 * 0.72, s * 0.95, 0.0065));
+    }
+  }
+  // One low ridge over all of them, dark along its top.
+  const ridge = (v: number, off: number) => onCrown(whole, 0.66 + v * 2.4, 0, off);
+  const rows = (
+    [
+      [-0.0085, 0.004],
+      [-0.0075, 0.017],
+      [-0.004, 0.0205],
+      [0.004, 0.0205],
+      [0.0075, 0.017],
+      [0.0085, 0.004],
+    ] as const
+  ).map(([x, h]) =>
+    Array.from({ length: M + 1 }, (_, i) => {
+      const end = Math.sin(Math.PI * Math.min(1, Math.min(i, M - i) / 5) * 0.5);
+      return ridge(i / M, 0.003 + h * end).setX(x * (0.45 + 0.55 * end));
+    }),
+  );
+  if (crest) mesh(sheet(rows), plate, g);
+  if (crest)
+    tube(
+      p,
+      g,
+      Array.from({ length: 24 }, (_, i) => ridge(0.13 + (i / 23) * 0.74, 0.0232)),
+      0.0024,
+      p.metal(t.dark, 0.8, 0.4),
+    );
+  filters(p, g, t, 1.1);
+  hoses(p, g, t);
+  bolts(p, g, t, 0.026);
+}
+
+/**
+ * The other one: a bigger eye in a ring of bolts, lines that run out from it over the whole face like
+ * rays, and a comb of metal fins from the brow to the nape.
+ */
+function regent(p: Paint, g: THREE.Group, t: Tone, crest: boolean) {
+  const y0 = 0.016;
+  const r = 0.041;
+  const whole = windowed(p, g, t, pane(0.039, 0.039, y0, 0.039), false);
+  const at = V(0, y0, front(whole, 0, y0) + 0.004);
+  const e = eyeball(p, g, t, at, r, false);
+  const [trim, dark] = [p.metal(t.trim, 1, 0.22), p.metal(t.dark, 0.8, 0.4)];
+  // A flange round the ring, with its bolts.
+  const flange = mesh(
+    new THREE.LatheGeometry(
+      [
+        [1.4, -0.75],
+        [1.74, -0.7],
+        [1.78, -0.5],
+        [1.7, -0.36],
+        [1.4, -0.24],
+      ].map(([a, z]) => new THREE.Vector2(a * r, z * r)),
+      p.fine ? 64 : 32,
+    ),
+    p.metal(t.plate, 0.95, 0.3),
+    e,
+  );
+  flange.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) / 12) * Math.PI * 2;
+    const b = mesh(new THREE.CylinderGeometry(0.0034, 0.0038, 0.005, 6), trim, e);
+    b.rotation.x = Math.PI / 2;
+    b.position.set(Math.sin(a) * r * 1.59, Math.cos(a) * r * 1.59, -0.27 * r);
+  }
+  // Rays: raised lines from the eye over the face.
+  for (let i = 0; i < 18; i++) {
+    const a = ((i + 0.5) / 18) * Math.PI * 2;
+    // None where the breathing cans sit.
+    if (Math.cos(a) < -0.35 && Math.abs(Math.sin(a)) > 0.3) continue;
+    const line: THREE.Vector3[] = [];
+    for (let q = 1.72 * r; q < 0.15; q += 0.007) {
+      const [x, y] = [Math.sin(a) * q, y0 + Math.cos(a) * q];
+      if (whole(x, y, 0.012) > -0.004 || y < -0.1) break;
+      line.push(V(x, y, front(whole, x, y) + 0.0004));
+    }
+    if (line.length > 2) tube(p, g, line, i % 2 ? 0.0019 : 0.0013, i % 2 ? trim : dark);
+  }
+  // The comb: five thin fins side by side, the middle one the highest.
+  for (let k = -2; k <= 2 && crest; k++) {
+    const x = k * 0.0135;
+    const high = 0.04 - 0.008 * Math.abs(k);
+    const [a0, a1] = [0.92 + 0.05 * Math.abs(k), 2.95 - 0.08 * Math.abs(k)];
+    const M = p.fine ? 44 : 22;
+    const rim = (off: number, wave: boolean) =>
+      Array.from({ length: M + 1 }, (_, i) => {
+        const v = i / M;
+        const h = wave ? off * Math.sin(Math.PI * Math.min(1, v * 1.02)) ** 0.55 : off;
+        const q = onCrown(whole, a0 + (a1 - a0) * v, Math.asin(x / 0.115), h);
+        return new THREE.Vector2(q.z, q.y);
+      });
+    const shape = new THREE.Shape([...rim(-0.012, false), ...rim(high, true).reverse()]);
+    const fin = mesh(
+      new THREE.ExtrudeGeometry(shape, {
+        depth: 0.0036,
+        bevelThickness: 0.0009,
+        bevelSize: 0.0009,
+        bevelSegments: 2,
+      }),
+      k % 2 ? dark : p.metal(t.plate, 0.95, 0.28),
+      g,
+    );
+    fin.rotation.y = -Math.PI / 2;
+    fin.position.x = x + 0.0018;
+  }
+  // A bar through them, front and back.
+  for (const up of crest ? [1.25, 1.9, 2.55] : []) {
+    const q = onCrown(whole, up, 0, 0.0105);
+    const bar = mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.064, 14), trim, g);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.copy(q);
+  }
+  filters(p, g, t, 1.2);
+  // A copper pipe from each can up to the ear.
+  for (const s of [-1, 1])
+    tube(
+      p,
+      g,
+      [
+        V(s * 0.072, -0.082, 0.062),
+        V(s * 0.093, -0.074, 0.044),
+        V(s * 0.099, -0.045, 0.022),
+        V(s * 0.099, -0.01, 0.002),
+        V(s * 0.095, 0.016, -0.005),
+      ],
+      0.0062,
+      trim,
+    );
+  bolts(p, g, t, 0.027);
+}
+
+const MAKE: Record<HeadKind, (p: Paint, g: THREE.Group, t: Tone, crest: boolean) => void> = {
   visor,
   cyclops,
   eye,
@@ -505,11 +813,14 @@ const MAKE: Record<HeadKind, (p: Paint, g: THREE.Group, t: Tone) => void> = {
   glass,
   mask,
   warlord,
+  marshal,
+  regent,
 };
 
-export function buildHead(kind: HeadKind, p: Paint, tone: Tone = BRASS): THREE.Group {
+/** `crest` off leaves the middle of the crown bare, for something else to stand on it. */
+export function buildHead(kind: HeadKind, p: Paint, tone: Tone = BRASS, crest = true): THREE.Group {
   const g = new THREE.Group();
   g.userData.head = kind;
-  MAKE[kind](p, g, tone);
+  MAKE[kind](p, g, tone, crest);
   return g;
 }

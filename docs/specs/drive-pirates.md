@@ -27,6 +27,8 @@ The people of the pirate side of the space game: `components/pirates/`, `lib/art
 - Robots have no hair. Fur is something they wear.
 - On the eight heads: "Number 3, the eye is too small. And number 2, it doesn't need to have the yellow
   inside, just the black glass is good enough."
+- Then: "the head of the general needs to be more interesting. I think the one-eyed is great. 2 more
+  variations of that one-eyed copper one … That should be the one we use for the general."
 - No hats, hooks, eyepatches or skulls. Nothing glows on a chest or a belt.
 - A coat falls round the legs, never through them.
 - They talk little, and calmly.
@@ -53,7 +55,10 @@ Each is its own piece, so any goes on any robot (`heads.ts`, `armour.ts`). What 
 - Heads: `visor` (black glass in a bell), `cyclops` (one great round of black glass,
   with no light in it), `eye` (one big lit eye),
   `aerials`, `crown` (seven aerials), `glass` (all of the face black glass), `mask` (a hull plate beaten
-  into a face, our own design), `warlord` (that mask with a crest and aerials). In brass or in iron.
+  into a face, our own design), `warlord` (that mask with a crest and aerials).
+  Two more one-eyed ones for a general: `marshal` (a hood and a heavy lid over the eye, plates that
+  slide over the crown, hoses) and `regent` (a ring of bolts, rays over the face, a comb of fins).
+  Without their crest another one, such as the Roman brush, can stand on them. In brass or in iron.
 - Breastplates: `cuirass`, `bands`, `twin` (two plates and three buckles), `hull` (cut from a ship).
 - Belts: `buckle`, `crossed`, `links` (iron plates), `pouches`.
 
