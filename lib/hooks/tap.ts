@@ -5,7 +5,7 @@ import type { MouseEvent, PointerEvent } from 'react';
  * of a finger that is alone on the glass. A click still counts when it comes from the keyboard
  * (`detail` 0), so nothing happens twice.
  */
-export const tap = (act: () => void) => ({
+export const tap = (act: () => unknown) => ({
   onPointerDown: (e: PointerEvent<HTMLElement>) => {
     if (e.button === 0) act();
   },
