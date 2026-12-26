@@ -24,6 +24,10 @@ describe('what a blade fight sounds like', () => {
     };
     expect(bladeCue({ ...at, parry: true }, ear)?.kind).toBe('parry');
     expect(bladeCue({ ...at, parry: false }, ear)?.kind).toBe('clash');
+    // Up in the air it rings deeper than any other.
+    const up = bladeCue({ ...at, parry: false, air: true }, ear);
+    expect(up?.kind).toBe('parry');
+    expect(up?.pitch).toBeLessThan(0.8);
   });
 
   it('voices the mounds: a way falling open, something hatching, the roof coming down', () => {
@@ -50,6 +54,7 @@ describe('what a blade fight sounds like', () => {
       { type: 'land', id: 0 },
       { type: 'burst', id: 0, pos: p, r: 5.5 },
       { type: 'lock', a: 0, b: 1 },
+      { type: 'grind' },
       { type: 'unlock', won: true },
       { type: 'break', id: 1 },
       { type: 'stage', stage: 0, name: 'x' },
@@ -65,6 +70,7 @@ describe('what a blade fight sounds like', () => {
       'land',
       'slam',
       'clash',
+      'clash',
       'slam',
       'parry',
       'ignite',
@@ -77,7 +83,14 @@ describe('what a blade fight sounds like', () => {
   it('gives each arena’s power a voice of its own', () => {
     const kind = (name: string) =>
       bladeCue({ type: 'power', name, at: [0, 0], mine: true }, ear)?.kind;
-    expect(ARENA_IDS.map((id) => kind(FORCE[id].name))).toEqual(['ring', 'sand', 'bell', 'jet']);
+    expect(ARENA_IDS.map((id) => kind(FORCE[id].name))).toEqual([
+      'ring',
+      'sand',
+      'bell',
+      'jet',
+      'beam',
+      'clock',
+    ]);
   });
 
   it('comes from the side it happens on', () => {

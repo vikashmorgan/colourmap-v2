@@ -1,22 +1,22 @@
 'use client';
 
 /**
- * Who you play as (docs/specs/drive-mothership.md, "You"): one button per main character. The
- * choice is a setting of this device, shared by the hangar and the light blade fights.
+ * Who you play as (docs/specs/drive-mothership.md, "You"): Lantern is the main
+ * character, and Shades an extra. One button swaps to Shades and back. It holds in the hangar, the
+ * light blade fights and the lizard ride for this visit only: the next one starts as Lantern.
  */
 
 import type { CSSProperties } from 'react';
 import {
   MAIN_CHARACTER_KEY,
-  MAIN_CHARACTERS,
   type MainCharacter,
   parseMainCharacter,
 } from '@/lib/art/main-character';
 
-/** Who you were last on this device. */
+/** Who you are in this visit. */
 export function loadMainCharacter(): MainCharacter {
   try {
-    return parseMainCharacter(window.localStorage.getItem(MAIN_CHARACTER_KEY));
+    return parseMainCharacter(window.sessionStorage.getItem(MAIN_CHARACTER_KEY));
   } catch {
     // Storage blocked: you start as Lantern.
     return parseMainCharacter(null);
@@ -25,9 +25,9 @@ export function loadMainCharacter(): MainCharacter {
 
 export function saveMainCharacter(who: MainCharacter) {
   try {
-    window.localStorage.setItem(MAIN_CHARACTER_KEY, who);
+    window.sessionStorage.setItem(MAIN_CHARACTER_KEY, who);
   } catch {
-    // Storage blocked: the choice lasts this visit.
+    // Storage blocked: the choice lasts on this screen.
   }
 }
 
@@ -41,25 +41,17 @@ export function CharacterPick({
   /** The screen's own button style. */
   pill: CSSProperties;
 }) {
+  const other: MainCharacter = who === 'lantern' ? 'shades' : 'lantern';
   return (
-    <fieldset
-      aria-label="Play as"
-      style={{ display: 'flex', gap: 8, margin: 0, padding: 0, border: 0, minWidth: 0 }}
+    <button
+      type="button"
+      onClick={() => {
+        saveMainCharacter(other);
+        onChange(other);
+      }}
+      style={{ ...pill, justifySelf: 'start' }}
     >
-      {MAIN_CHARACTERS.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          aria-pressed={who === c.id}
-          onClick={() => {
-            saveMainCharacter(c.id);
-            onChange(c.id);
-          }}
-          style={who === c.id ? { ...pill, border: '1px solid rgba(255,140,60,0.8)' } : pill}
-        >
-          {c.name}
-        </button>
-      ))}
-    </fieldset>
+      {other === 'shades' ? 'Play as Shades' : 'Back to Lantern'}
+    </button>
   );
 }

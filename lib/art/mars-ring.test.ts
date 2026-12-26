@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { START } from './lizard-land';
 import { insideSolid, marsCitySolids } from './mars-city';
-import { FALLEN_RING, inGap, onRing, RING_GAP, ringSolids } from './mars-ring';
-import { ARENA } from './space';
+import { FALLEN_RING, inGap, MARS_MOON, onRing, RING_GAP, ringSolids } from './mars-ring';
+import { ARENA, MARS_GROUND } from './space';
 
 describe('the fallen ring', () => {
   it('stands half sunk in the sand, inside the field', () => {
@@ -27,6 +28,23 @@ describe('the fallen ring', () => {
       if (s.kind !== 'ball' || s.pos[1] < 0) continue;
       expect(others.some((o) => insideSolid(o, s.pos, s.r))).toBe(false);
     }
+  });
+
+  it.each([
+    ['where the lizard ride starts', START.at],
+    ['the dunes farther back', [-150, 2400]],
+    ['the dunes beside the great holed rock', [-150, 2150]],
+  ] as const)('holds the whole moon, seen from %s', (_, [px, pz]) => {
+    const eye = MARS_GROUND + 5;
+    const f = FALLEN_RING;
+    // The spot in the ring's own plane where a line from you to the moon goes through it.
+    const [nx, nz] = [Math.sin(f.yaw), Math.cos(f.yaw)];
+    const [mx, my, mz] = MARS_MOON.at;
+    const k = ((f.x - px) * nx + (f.z - pz) * nz) / ((mx - px) * nx + (mz - pz) * nz);
+    const aside =
+      (px + k * (mx - px) - f.x) * Math.cos(f.yaw) - (pz + k * (mz - pz) - f.z) * Math.sin(f.yaw);
+    const up = eye + k * (my - eye) - (MARS_GROUND + f.y);
+    expect(Math.hypot(aside, up) + k * MARS_MOON.r).toBeLessThan(f.r - f.thick);
   });
 
   it('faces the middle of the fight, so the moon hangs in it from there', () => {

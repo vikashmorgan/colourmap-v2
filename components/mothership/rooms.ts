@@ -15,11 +15,20 @@ import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { AMBER, amberField, ringLight, spaceWindow } from '@/components/space/amber';
 import { neonEmblem, rebelEmblem } from '@/components/space/capital-ships';
+import { launchGate, lipOf, mouthOf } from '@/components/space/launch-gate';
 import { marsGate } from '@/components/space/mars-props';
 import {
+  ARCHES,
+  archAt,
   BALLROOM,
   COMMAND,
+  COMMAND_PAD,
+  DAIS_STEPS,
+  DALI_ARCH,
   HANGAR,
+  LAUNCH_TUNNEL,
+  type Pad3,
+  padAt,
   SACRED,
   STAIR,
   TEMPLE,
@@ -35,6 +44,11 @@ const ORANGE_HOT = new THREE.Color(ORANGE).multiplyScalar(1.8);
 export interface RoomView {
   group: THREE.Group;
   update(t: number): void;
+}
+
+export interface HangarView extends RoomView {
+  /** `rush` 0 to 1: your ship is on its way out, and the gate's light runs ahead of it. */
+  update(t: number, rush?: number): void;
 }
 
 export function kit() {
@@ -117,7 +131,8 @@ export function steps(k: Kit, n: number, width: number, rise: number, run: numbe
     s.position.set(0, -i * rise - rise / 2, -i * run - run / 2);
     g.add(s);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05, 0.05), k.neon);
-    edge.position.set(0, -i * rise, -i * run);
+    // On the lip, where you see it as you look down.
+    edge.position.set(0, -i * rise, -(i + 1) * run);
     edge.userData.edge = i;
     g.add(edge);
   }
@@ -224,6 +239,7 @@ function roundWall(
   gaps: number[],
   windows: number,
   filled: boolean,
+  hole?: THREE.Path,
 ): THREE.Group {
   const g = new THREE.Group();
   const segs = 40;
@@ -248,7 +264,9 @@ function roundWall(
     w.rotation.y = a + Math.PI;
     g.add(w);
   }
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(r, 48), k.floor);
+  const ground = new THREE.Shape().absarc(0, 0, r, 0, Math.PI * 2, false);
+  if (hole) ground.holes.push(hole);
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(ground, 48), k.floor);
   floor.rotation.x = -Math.PI / 2;
   g.add(floor);
   const ceiling = new THREE.Mesh(new THREE.CircleGeometry(r, 48), k.wall);
@@ -270,7 +288,7 @@ function roundWall(
  * of lights to the triangle energy gate at the prow end, stars beyond it. The scene parks the ships
  * and your ship.
  */
-export function hangar(): RoomView {
+export function hangar(): HangarView {
   const k = kit();
   const g = new THREE.Group();
   const { x: hx, z0, z1, height } = HANGAR;
@@ -319,119 +337,35 @@ export function hangar(): RoomView {
   // The runway: two lines of lamps down the middle toward the gate.
   for (let z = z0 + 30; z < z1 - 6; z += 5) {
     for (const sx of [-1, 1]) {
+      // None under your ship's pad, which reaches over their line.
+      if (padAt([sx * 7, z]) > 0) continue;
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 1.4), k.neon);
       lamp.position.set(sx * 7, 0.05, z);
       lamp.userData.lamp = z;
       g.add(lamp);
     }
   }
-  // The prow wall with the triangle energy gate, stars beyond it.
+  // The prow wall, cut round the triangle gate; behind it the launch tunnel runs out to space.
   const gz = TRIANGLE_GATE[1];
-  const triH = height * 0.8;
+  const gate = launchGate(LAUNCH_TUNNEL, { inside: { floor: hx } });
+  gate.group.position.z = gz;
+  g.add(gate.group);
+  const mouth = mouthOf(LAUNCH_TUNNEL);
   const prow = new THREE.Shape();
   prow.moveTo(-hx - 1, 0);
+  prow.lineTo(-mouth.half, 0);
+  prow.lineTo(0, mouth.height);
+  prow.lineTo(mouth.half, 0);
   prow.lineTo(hx + 1, 0);
   prow.lineTo(hx + 1, height);
   prow.lineTo(-hx - 1, height);
   prow.lineTo(-hx - 1, 0);
-  const tri = new THREE.Path();
-  tri.moveTo(-triH * 0.62, 0.5);
-  tri.lineTo(triH * 0.62, 0.5);
-  tri.lineTo(0, triH);
-  tri.lineTo(-triH * 0.62, 0.5);
-  prow.holes.push(tri);
   const prowWall = new THREE.Mesh(
     new THREE.ExtrudeGeometry(prow, { depth: 1, bevelEnabled: false }),
     k.wall,
   );
-  prowWall.position.z = gz;
+  prowWall.position.z = gz + lipOf(LAUNCH_TUNNEL);
   g.add(prowWall);
-  // The gate, from his runway pictures: nested neon triangles stepping inward, red at the rim,
-  // orange, then white-hot, with a hot core of light inside and its glow on the glossy floor.
-  const triangle = (s: number, y0: number) => [
-    new THREE.Vector3(-triH * 0.62 * s, y0, 0),
-    new THREE.Vector3(triH * 0.62 * s, y0, 0),
-    new THREE.Vector3(0, y0 + (triH - 0.5) * s, 0),
-  ];
-  // In his amber (asked 2026-12-21): yellow at the outer edge, deepening inward.
-  const rings: [number, string, number, number][] = [
-    [1, AMBER.edge, 0.45, 0],
-    [0.8, '#e8902c', 0.32, 6],
-    [0.6, AMBER.body, 0.26, 12],
-    [0.42, AMBER.deep, 0.2, 18],
-  ];
-  const gateRings: THREE.Group[] = [];
-  for (const [s, col, thick, depth] of rings) {
-    const ring = new THREE.Group();
-    ring.userData.gateRing = s;
-    const pts = triangle(s, 0.5 + (1 - s) * triH * 0.18);
-    const mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(col).multiplyScalar(1.6),
-      toneMapped: false,
-    });
-    for (let i = 0; i < 3; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % 3];
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(thick, a.distanceTo(b), thick), mat);
-      bar.position.copy(a).add(b).multiplyScalar(0.5);
-      bar.rotation.z = Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2;
-      ring.add(bar);
-    }
-    ring.position.z = gz - 0.2 + depth;
-    g.add(ring);
-    gateRings.push(ring);
-  }
-  // The core: a soft white-hot light sheet in the smallest triangle.
-  const core = triangle(0.42, 0.5 + 0.58 * triH * 0.18);
-  const fieldShape = new THREE.Shape();
-  fieldShape.moveTo(core[0].x, core[0].y);
-  fieldShape.lineTo(core[1].x, core[1].y);
-  fieldShape.lineTo(core[2].x, core[2].y);
-  fieldShape.lineTo(core[0].x, core[0].y);
-  const fieldMat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uTop: { value: core[2].y }, uBase: { value: core[0].y } },
-    vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `uniform float uTime; uniform float uTop; uniform float uBase; varying vec3 vP;
-      void main(){
-        float h = clamp((vP.y - uBase) / (uTop - uBase), 0.0, 1.0);
-        float pulse = 0.85 + 0.15 * sin(uTime * 2.0);
-        vec3 col = mix(vec3(0.85, 0.45, 0.12), vec3(0.95, 0.67, 0.23), h);
-        gl_FragColor = vec4(col * pulse, (0.55 - 0.3 * h) * pulse);
-      }`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-  const field = new THREE.Mesh(new THREE.ShapeGeometry(fieldShape), fieldMat);
-  field.position.z = gz + 18.5;
-  g.add(field);
-  const gateGlow = glowSprite(AMBER.body, triH * 1.8, 0.45);
-  gateGlow.position.set(0, triH * 0.4, gz - 2);
-  g.add(gateGlow);
-  const coreGlow = glowSprite(AMBER.edge, triH * 0.9, 0.4);
-  coreGlow.position.set(0, triH * 0.25, gz + 16);
-  g.add(coreGlow);
-  // The gate's glow on the glossy floor: a long warm streak toward you.
-  const shine = new THREE.Mesh(
-    new THREE.PlaneGeometry(triH * 1.1, 90),
-    new THREE.ShaderMaterial({
-      vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `varying vec2 vU;
-        void main(){
-          float across = 1.0 - abs(vU.x - 0.5) * 2.0;
-          float a = pow(across, 2.0) * pow(vU.y, 2.2) * 0.4;
-          gl_FragColor = vec4(vec3(1.0, 0.55, 0.25) * a, a);
-        }`,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  shine.userData.floorShine = true;
-  shine.rotation.x = -Math.PI / 2;
-  shine.position.set(0, 0.06, gz - 45);
-  g.add(shine);
   // White lights along the floor edges, as in his runway pictures.
   const edgeMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#f5ecdc').multiplyScalar(1.4),
@@ -445,23 +379,8 @@ export function hangar(): RoomView {
       g.add(lamp);
     }
   }
-  // Stars beyond.
-  const starGeo = new THREE.BufferGeometry();
-  const pos: number[] = [];
-  for (let i = 0; i < 400; i++) {
-    const a = (i * 2.399) % (Math.PI * 2);
-    const rr = 40 + ((i * 37) % 160);
-    pos.push(Math.cos(a) * rr, Math.sin(a) * rr * 0.6 + 20, gz + 200 + ((i * 13) % 100));
-  }
-  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.add(
-    new THREE.Points(
-      starGeo,
-      new THREE.PointsMaterial({ color: 0xf0e4d0, size: 1.2, sizeAttenuation: true }),
-    ),
-  );
   const light = new THREE.PointLight(ORANGE, 400, 120, 1.6);
-  light.position.set(0, triH * 0.5, gz - 20);
+  light.position.set(0, LAUNCH_TUNNEL.height * 0.5, gz - 20);
   g.add(light);
   for (const z of [30, 90, 140]) {
     const l = new THREE.PointLight('#ffb070', 140, 70, 1.6);
@@ -512,7 +431,7 @@ export function hangar(): RoomView {
   g.add(dust.points);
   return {
     group: g,
-    update(t) {
+    update(t, rush = 0) {
       dust.update(t);
       for (const r of ringLights) r.update(t);
       for (const w of windows) (w.userData.glass as THREE.ShaderMaterial).uniforms.uTime.value = t;
@@ -525,38 +444,53 @@ export function hangar(): RoomView {
           .set(AMBER.edge)
           .multiplyScalar(0.9 + 1.4 * k);
       }
-      fieldMat.uniforms.uTime.value = t;
-      // The rings breathe one after another, a slow pull into the gate.
-      gateRings.forEach((r, i) => {
-        r.scale.setScalar(1 + 0.015 * Math.sin(t * 2 - i * 0.8));
-      });
+      gate.update(t, rush);
     },
   };
 }
 
-/** Steps up to a lift pad, each with a neon edge (asked 2026-12-21: "3 stairs w neons"). */
-export const PAD_STEPS = 3;
-
 /**
- * A lift pad under a ship: a dais of three round steps in the dark floor tone, each rimmed in
- * orange neon, the ship standing on the top one.
+ * A lift pad under a ship: a dais of three round steps you walk up, in the dark floor tone, each
+ * rimmed in orange neon (asked 2026-12-21: "3 stairs w neons"). Its sizes are the rules'
+ * (`PARKED_PAD`, `YOUR_PAD`), so your feet stand on what you see.
  */
-export function liftPad(): THREE.Group {
+export function liftPad(size: Pick<Pad3, 'top' | 'tread' | 'rise'>): THREE.Group {
   const k = kit();
   const g = new THREE.Group();
-  const rise = 0.35;
-  for (let i = 0; i < PAD_STEPS; i++) {
-    const r = 9.6 + (PAD_STEPS - 1 - i) * 1.6;
-    const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r, rise, 48), k.floor);
-    step.position.y = rise * (i + 0.5);
+  for (let i = 0; i < DAIS_STEPS; i++) {
+    const r = size.top + (DAIS_STEPS - 1 - i) * size.tread;
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r, size.rise, 72), k.floor);
+    step.position.y = size.rise * (i + 0.5);
     step.userData.padStep = i;
     g.add(step);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 4, 64), k.neon);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.05, 4, 96), k.neon);
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = rise * (i + 1);
+    ring.position.y = size.rise * (i + 1);
     g.add(ring);
+    // Its light lies on the step below, so each edge reads from above and from afar.
+    const spill = new THREE.Mesh(
+      new THREE.RingGeometry(r, r + size.tread * 0.8, 96, 1),
+      stepGlow(r, size.tread * 0.8),
+    );
+    spill.rotation.x = -Math.PI / 2;
+    spill.position.y = size.rise * i + 0.02;
+    g.add(spill);
   }
   return g;
+}
+
+/** Warm light on a step, brightest at the foot of the one above it. */
+function stepGlow(r: number, wide: number) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uR: { value: r }, uW: { value: wide } },
+    vertexShader:
+      'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uR; uniform float uW; varying vec2 vP;
+      void main(){ float u = 1.0 - clamp((length(vP) - uR) / uW, 0.0, 1.0); gl_FragColor = vec4(vec3(1.0, 0.50, 0.17) * 0.34 * u * u, 1.0); }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
 }
 
 /**
@@ -595,16 +529,7 @@ export function commandRoom(): RoomView {
   haloLight.position.y = H - 4;
   g.add(haloLight);
   // The dais: three round steps with lit edges, the holo-table on top.
-  for (let i = 0; i < 3; i++) {
-    const r = 10 - i * 2.2;
-    const step = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4, 48), k.floor);
-    step.position.y = 0.2 + i * 0.4;
-    g.add(step);
-    const edge = new THREE.Mesh(new THREE.TorusGeometry(r, 0.04, 4, 96), k.neon);
-    edge.rotation.x = Math.PI / 2;
-    edge.position.y = 0.4 + i * 0.4;
-    g.add(edge);
-  }
+  g.add(liftPad(COMMAND_PAD));
   const table = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.6, 1.1, 32), k.rib);
   table.position.y = 1.2 + 0.55;
   g.add(table);
@@ -662,7 +587,15 @@ export function sacredRoom(): RoomView & { setOpen(u: number, stairs: number): v
   const k = kit();
   const g = new THREE.Group();
   const H = 16;
-  g.add(roundWall(k, SACRED.r, H, [0], 10, false));
+  // The floor is open over the stair; the seal lies on the hole until you open it.
+  const [top, end] = [SACRED.c[1] - STAIR.z0 + 0.5, SACRED.r - 0.6];
+  const hole = new THREE.Path([
+    new THREE.Vector2(-STAIR.x, top),
+    new THREE.Vector2(-STAIR.x, end),
+    new THREE.Vector2(STAIR.x, end),
+    new THREE.Vector2(STAIR.x, top),
+  ]);
+  g.add(roundWall(k, SACRED.r, H, [0], 10, false, hole));
   // Columns.
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
@@ -700,6 +633,17 @@ export function sacredRoom(): RoomView & { setOpen(u: number, stairs: number): v
   stairs.position.set(0, 0, STAIR.z0 - SACRED.c[1]);
   stairs.visible = false;
   g.add(stairs);
+  // Walls down both sides of it, and a roof between the two rooms.
+  const down = STAIR.z0 - (TEMPLE.c[1] + TEMPLE.r);
+  for (const sx of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, -TEMPLE.y, down), k.wall);
+    wall.position.set(sx * (STAIR.x + 0.2), TEMPLE.y / 2, -down / 2);
+    stairs.add(wall);
+  }
+  const between = SACRED.c[1] - SACRED.r - (TEMPLE.c[1] + TEMPLE.r);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(STAIR.x * 2 + 0.8, 0.4, between + 1), k.wall);
+  roof.position.set(0, 0.2, -down + between / 2);
+  stairs.add(roof);
   const edges = stairs.children.filter((c) => c.userData.edge !== undefined);
   const light = new THREE.PointLight(ORANGE, 0, 30, 1.5);
   light.position.set(0, -4, sealZ);
@@ -744,11 +688,22 @@ export function temple(): RoomView & { setHoly(u: number): void } {
   const k = kit();
   const g = new THREE.Group();
   const H = 30;
-  g.add(roundWall(k, TEMPLE.r, H, [Math.PI], 0, true));
-  // A ring of tall arches, each glowing orange from within.
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < 0.3) continue;
+  g.add(roundWall(k, TEMPLE.r, H, [0], 0, true));
+  // The wall round the foot of the stair: closed above it and beside it.
+  const mouth = { half: STAIR.x + 0.4, tall: 11, wide: 8.8 };
+  const side = mouth.wide - mouth.half;
+  for (const [w, h, x, y] of [
+    [mouth.wide * 2, H - mouth.tall, 0, (H + mouth.tall) / 2],
+    [side, H, mouth.half + side / 2, H / 2],
+    [side, H, -mouth.half - side / 2, H / 2],
+  ]) {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.8), k.wall);
+    panel.position.set(x, y, TEMPLE.r - 0.4);
+    g.add(panel);
+  }
+  // A ring of tall arches, each glowing orange from within: but for the stair's, and Dalí's door.
+  for (let i = 1; i < ARCHES; i++) {
+    if (i === DALI_ARCH) continue;
     const arch = new THREE.Group();
     const w = 6;
     const shape = new THREE.Shape();
@@ -762,8 +717,9 @@ export function temple(): RoomView & { setHoly(u: number): void } {
     const frame = new THREE.Mesh(new THREE.TorusGeometry(w / 2 + 0.3, 0.25, 6, 24, Math.PI), k.rib);
     frame.position.y = H * 0.55;
     arch.add(frame);
-    arch.position.set(Math.sin(a) * (TEMPLE.r - 0.9), 0, Math.cos(a) * (TEMPLE.r - 0.9));
-    arch.rotation.y = a + Math.PI;
+    const { pos, yaw } = archAt(i);
+    arch.position.set(pos[0] - TEMPLE.c[0], 0, pos[1] - TEMPLE.c[1]);
+    arch.rotation.y = yaw;
     g.add(arch);
   }
   // The pedestal and the golden figure: robed, arms open, a halo disc behind its head.

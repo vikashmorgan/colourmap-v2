@@ -6,10 +6,14 @@
 import * as THREE from 'three';
 import { marsCrystals } from '@/components/space/crystal-land';
 import { desertTown } from '@/components/space/desert-town';
+import { dustWalkers } from '@/components/space/dust-walkers';
 import { fallenRing } from '@/components/space/fallen-ring';
 import { formations } from '@/components/space/formations';
 import { marsSkyDome, stepAir } from '@/components/space/mars-air';
+import { marsCacti } from '@/components/space/mars-cacti';
 import { marsCity } from '@/components/space/mars-city';
+import { marsEagles } from '@/components/space/mars-eagles';
+import { marsEggs } from '@/components/space/mars-eggs';
 import { boulders, marsMoon, mesas } from '@/components/space/mars-land';
 import { dustDevils } from '@/components/space/mars-life';
 import { marsRock } from '@/components/space/mars-rock';
@@ -17,6 +21,8 @@ import { spindrift, stormWall } from '@/components/space/mars-weather';
 import { marsOasis } from '@/components/space/oasis';
 import { holdIn, type Post, posts } from '@/lib/art/lizard-land';
 import type { Land } from '@/lib/art/lizard-ride';
+import { cactusPosts, DUNE_CACTI } from '@/lib/art/mars-cacti';
+import { DUNE_KETTLES } from '@/lib/art/mars-eagles';
 import { MARS_GROUND } from '@/lib/art/space';
 import { Ground, gullySand } from './ground';
 
@@ -56,10 +62,10 @@ export function rideWorld(): RideWorld {
   liftRocks(rocks, ground);
   const devils = dustDevils();
   const wall = stormWall();
+  const walkers = dustWalkers();
+  const eagles = marsEagles(DUNE_KETTLES);
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
-  const moon = marsMoon();
-  moon.position.set(-2600, 1300, 7600);
   const city = marsCity(MARS_GROUND);
   const crystals = marsCrystals(MARS_GROUND);
   const stones = formations(MARS_GROUND);
@@ -73,9 +79,13 @@ export function rideWorld(): RideWorld {
     rocks,
     devils,
     wall,
+    walkers,
+    marsEggs(),
+    eagles.mesh,
+    marsCacti(DUNE_CACTI, ground),
     spindrift(),
     ring,
-    moon,
+    marsMoon(),
     city.group,
     stones,
     crystals.group,
@@ -90,6 +100,7 @@ export function rideWorld(): RideWorld {
     ...posts(),
     ...loose.map((p) => ({ ...p, top: ground.floor(p.x, p.z) + p.r })),
     ...ground.rocks.walls.map((p) => ({ ...p, top: MARS_GROUND + (p.top ?? 0) })),
+    ...cactusPosts(ground.floor),
   ];
   const tick = (o: THREE.Object3D, t: number) => (o.userData.tick as (t: number) => void)(t);
   return {
@@ -100,6 +111,8 @@ export function rideWorld(): RideWorld {
       stepAir(t);
       tick(devils, t);
       tick(wall, t);
+      tick(walkers, t);
+      eagles.update(t);
       city.update(t);
       crystals.update(t, camera);
     },

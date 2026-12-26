@@ -21,15 +21,17 @@ import {
   wallYaw,
   waveAt,
 } from './duel-arenas';
+import { FALLEN_RING, MARS_MOON } from './mars-ring';
+import { MARS_GROUND } from './space';
 
 const YOU: [number, number] = [0, 5];
 const FOE: [number, number] = [0, -3];
 
-describe('the four arenas', () => {
-  it('are a temple, a stone, a dome and a mine, each with its own place, name and Force', () => {
-    expect(ARENA_IDS).toEqual(['temple', 'mesa', 'dome', 'mine']);
-    expect(new Set(ARENA_IDS.map((id) => ARENAS[id].name)).size).toBe(4);
-    expect(new Set(ARENA_IDS.map((id) => FORCE[id].name)).size).toBe(4);
+describe('the arenas', () => {
+  it('are a temple, a stone, a dome, a mine, a piece of the ring and a throne room, each with its own place, name and Force', () => {
+    expect(ARENA_IDS).toEqual(['temple', 'mesa', 'dome', 'mine', 'ring', 'throne']);
+    expect(new Set(ARENA_IDS.map((id) => ARENAS[id].name)).size).toBe(ARENA_IDS.length);
+    expect(new Set(ARENA_IDS.map((id) => FORCE[id].name)).size).toBe(ARENA_IDS.length);
     for (const id of ARENA_IDS) expect(ARENAS[id].at.every(Number.isFinite)).toBe(true);
   });
 
@@ -50,6 +52,30 @@ describe('the four arenas', () => {
   });
 });
 
+describe('the piece that broke off the ring', () => {
+  const { at, yaw } = ARENAS.ring;
+  // Where something stands in the view from the floor: how far aside, how far up, how wide (radians).
+  const seen = ([x, y, z]: readonly number[], r: number) => {
+    const [dx, dy, dz] = [x - at[0], y - at[1], z - at[2]];
+    const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+    const aside = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    return { x: Math.atan2(aside, ahead), y: Math.atan2(dy, ahead), r: Math.atan2(r, ahead) };
+  };
+  const { x, y, z, r, thick } = FALLEN_RING;
+  const ring = seen([x, MARS_GROUND + y, z], r - thick);
+  const moon = seen(MARS_MOON.at, MARS_MOON.r);
+
+  it('looks straight at the ring, the whole moon inside it', () => {
+    expect(Math.abs(ring.x)).toBeLessThan(0.08);
+    expect(Math.hypot(moon.x - ring.x, moon.y - ring.y) + moon.r).toBeLessThan(ring.r);
+  });
+
+  it('sees the moon stand clear of the sand, filling a good half of the ring', () => {
+    expect(moon.y - moon.r).toBeGreaterThan(0);
+    expect(moon.r / ring.r).toBeGreaterThan(0.45);
+  });
+});
+
 describe('the Force', () => {
   it.each(ARENA_IDS)('in the %s warns for half a second or more, lands, then goes back', (id) => {
     const f = FORCE[id];
@@ -64,7 +90,12 @@ describe('the Force', () => {
     expect(forceTouches(id, [0, 0], -1, [0, 0])).toBe(false);
   });
 
-  it.each(['temple', 'mine'] as const)('of the %s catches who stands on the spot', (id) => {
+  it.each([
+    'temple',
+    'mine',
+    'ring',
+    'throne',
+  ] as const)('of the %s catches who stands on the spot', (id) => {
     const age = FORCE[id].wind + 0.1;
     expect(forceTouches(id, FOE, age, FOE)).toBe(true);
     expect(forceTouches(id, FOE, age, [FOE[0] + FORCE[id].r + 0.1, FOE[1]])).toBe(false);

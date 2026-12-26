@@ -1,5 +1,5 @@
 /**
- * The four duel arenas as places for a blade fight (docs/specs/drive-blade.md): each stands at its
+ * The duel arenas as places for a blade fight (docs/specs/drive-blade.md): each stands at its
  * real spot in the game, with what lies round it, and its Force is what a full push calls. Loaded
  * only when one is chosen: the jungle and the mine come with it.
  */
@@ -16,6 +16,8 @@ const DOES: Record<ArenaId, Power['does']> = {
   mesa: 'wall',
   dome: 'strike',
   mine: 'strike',
+  ring: 'strike',
+  throne: 'hold',
 };
 
 export function arenaPower(id: ArenaId): Power {
@@ -34,7 +36,7 @@ export function arenaPower(id: ArenaId): Power {
 
 /** `light`: the lighter copy of what lies round it, for a phone. */
 export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: boolean): Place {
-  const view = BUILD_ARENA[id]();
+  const view = BUILD_ARENA[id](light);
   const around = aroundArena(id, renderer, light);
   const group = new THREE.Group();
   group.add(around.group, view.group);

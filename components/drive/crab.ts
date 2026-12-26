@@ -75,9 +75,14 @@ export function claw(size: number, slim: number, shell: THREE.Material, tip: THR
 
 /**
  * Krabir himself, or (with another shell colour) one of the crabs who come with him: the scene
- * draws those smaller or bigger.
+ * draws those smaller or bigger. `bigEyes` gives him far bigger eyes on longer stalks (asked
+ * 2026-12-25: "give some of them even bigger eyes, a little bit higher as well").
  */
-export function buildCrab(env: THREE.Texture | null = null, colour = '#a8341e'): DeltaView {
+export function buildCrab(
+  env: THREE.Texture | null = null,
+  colour = '#a8341e',
+  bigEyes = false,
+): DeltaView & { claws: { crusher: THREE.Group; pincer: THREE.Group } } {
   const map = shellTexture(colour);
   const shell = new THREE.MeshStandardMaterial({
     color: map ? '#ffffff' : colour,
@@ -176,20 +181,22 @@ export function buildCrab(env: THREE.Texture | null = null, colour = '#a8341e'):
   // Eyes on stalks, and a small mouth of mandibles.
   j.head.position.y = H * 0.3;
   const stalks: THREE.Group[] = [];
+  const long = H * (bigEyes ? 0.38 : 0.26);
+  const eyeR = H * (bigEyes ? 0.085 : 0.036);
   for (const side of [1, -1]) {
     const s = new THREE.Group();
     s.position.set(side * H * 0.06, 0, H * 0.05);
-    s.rotation.z = -side * 0.2;
+    s.rotation.z = -side * (bigEyes ? 0.28 : 0.2);
     // Long stalks hold the eyes high above his head, for a funny look (asked 2026-12-18:
     // "longer, like antennas below his eyes, so his eyes are a bit higher up").
-    const stalk = segment(H * 0.016, H * 0.012, H * 0.26, joint, 8);
+    const stalk = segment(H * 0.016, H * 0.012, long, joint, 8);
     stalk.rotation.x = Math.PI;
     s.add(stalk);
-    const eye = sphere(H * 0.036, eyeWhite, 14);
-    eye.position.y = H * 0.28;
+    const eye = sphere(eyeR, eyeWhite, bigEyes ? 22 : 14);
+    eye.position.y = long + eyeR * 0.55;
     s.add(eye);
-    const pupil = sphere(H * 0.018, eyeMat, 10);
-    pupil.position.set(-side * H * 0.004, H * 0.285, H * 0.028);
+    const pupil = sphere(eyeR * 0.5, eyeMat, bigEyes ? 16 : 10);
+    pupil.position.set(-side * eyeR * 0.11, long + eyeR * 0.7, eyeR * 0.78);
     s.add(pupil);
     j.head.add(s);
     stalks.push(s);
@@ -220,6 +227,7 @@ export function buildCrab(env: THREE.Texture | null = null, colour = '#a8341e'):
   return {
     group,
     joints: j,
+    claws: { crusher: crusher.dactyl, pincer: pincer.dactyl },
     update(t, walk, strike, pose) {
       animate(rig, t, walk, strike, pose, 4.2);
       // Claws open on the wind-up and snap shut on the blow; always a little restless.

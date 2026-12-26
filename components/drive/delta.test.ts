@@ -58,6 +58,17 @@ describe('the crabs', () => {
     red.dispose();
     dark.dispose();
   });
+
+  it('can have far bigger eyes, higher up', () => {
+    const top = (big: boolean) => {
+      const c = buildCrab(null, '#c8502a', big);
+      c.update(0, 0, 0, REST_POSE);
+      const y = new THREE.Box3().setFromObject(c.group).max.y;
+      c.dispose();
+      return y;
+    };
+    expect(top(true)).toBeGreaterThan(top(false) + 0.3);
+  });
 });
 
 describe('their looks (asked 2026-12-18)', () => {

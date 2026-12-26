@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
+import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
 import { FlameTank, RallyBar, RallyCard, SHADE } from '@/components/space/RallyHud';
 import { ShipPaint, type ShipPart } from '@/components/space/ShipPaint';
 import { type LockMark, SpaceScene, type SpaceStatus } from '@/components/space/scene';
@@ -53,6 +54,8 @@ import { CREW } from '@/lib/art/space-mission';
 import { type ShipLook, shipLook } from '@/lib/art/space-paint';
 import type { RallyStatus } from '@/lib/art/space-rally';
 import { WEATHERS } from '@/lib/art/weather';
+import { tap } from '@/lib/hooks/tap';
+import { useHold } from '@/lib/hooks/use-hold';
 
 export const DRIVE_HREF = '/geometry-field/drive';
 const ink = 'rgba(245,236,220,';
@@ -107,6 +110,7 @@ const START: SpaceStatus = {
   speed: 0,
   race: null,
   falling: false,
+  leaving: false,
   charge: 0,
   inWave: 0,
   boarders: 0,
@@ -257,6 +261,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   /** The launch menu, open before you fly (asked 2026-12-19: "choose your ship in the little
    * menu"). */
   const [launching, setLaunching] = useState(!fights);
+  /** Coming out of the mothership: the tunnel's light is still over everything. */
+  const [rush, setRush] = useState(rushing);
   const launchingRef = useRef(launching);
   launchingRef.current = launching;
   /** The design space: open or not, the category shown, and the design. */
@@ -322,13 +328,19 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       return;
     }
     sceneRef.current = scene;
-    // Launched from the mothership's pod: the ship is chosen, straight into the fight.
-    if (new URLSearchParams(window.location.search).get('from') === 'hangar') {
+    scene.onStatus = setStatus;
+    // Launched from the mothership's pod: the ship is chosen, straight out of its gate.
+    const out = rushing() || new URLSearchParams(window.location.search).get('from') === 'hangar';
+    if (out) {
       launchingRef.current = false;
       setLaunching(false);
+      // Once the tunnel is on the screen, the light over it thins.
+      scene.depart(() => {
+        endRush();
+        setRush(false);
+      });
     }
-    if (launchingRef.current) scene.show('ship');
-    scene.onStatus = setStatus;
+    if (launchingRef.current) scene.show('ship', true);
     let notes = 0;
     scene.onEvent = (e) => {
       if (e.type === 'wreck' && e.player) setDowns((n) => n + 1);
@@ -513,11 +525,18 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       held.current.delete(k);
       apply();
     };
+    // Leaving the window lets go of every key: their keyup goes to the other window.
+    const still = () => {
+      held.current.clear();
+      apply();
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', still);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', still);
     };
   }, []);
 
@@ -528,7 +547,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     setDesign(next);
     saveSpaceDesign(next);
     sceneRef.current?.setDesign(next);
-    sceneRef.current?.show('ship');
+    sceneRef.current?.show('ship', true);
   };
   /** Your ship's paint in the launch menu: shown at once, kept on this device. */
   const paintShip = (look: ShipLook) => {
@@ -536,16 +555,21 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     setDesign(next);
     saveSpaceDesign(next);
     sceneRef.current?.setDesign(next);
-    sceneRef.current?.show('ship');
+    sceneRef.current?.show('ship', true);
   };
-  const launch = () => {
+  const closeMenu = () => {
     setLaunching(false);
     sceneRef.current?.show(null);
+  };
+  /** Out through the triangle gate, and into the fight. */
+  const launch = () => {
+    closeMenu();
+    sceneRef.current?.depart();
   };
   /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
   const race = () => {
     setMenu(false);
-    if (launchingRef.current) launch();
+    if (launchingRef.current) closeMenu();
     sceneRef.current?.startRally();
   };
   const leaveRace = () => {
@@ -559,6 +583,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   launchRef.current = launch;
 
   const openDesign = (on: boolean) => {
+    // The stick's zone goes away while you design: a thumb still on it must not be waited for.
+    stickRef.current = null;
+    setStick(null);
+    if (sceneRef.current) Object.assign(sceneRef.current.pad, { turn: 0, climb: 0 });
     setDesigning(on);
     sceneRef.current?.show(on ? SPACE_CATEGORIES[designRef.current.cat].id : null);
   };
@@ -613,9 +641,12 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       sceneRef.current.pad.climb = 0;
     }
   };
-  const hold = (key: 'fire' | 'boost', on: boolean) => {
-    if (sceneRef.current) sceneRef.current.pad[key] = on;
-  };
+  const fire = useHold((on) => {
+    if (sceneRef.current) sceneRef.current.pad.fire = on;
+  });
+  const boost = useHold((on) => {
+    if (sceneRef.current) sceneRef.current.pad.boost = on;
+  });
   /** The Roll button and R: the way you are steering, else the other way from last time. */
   const roll = () => {
     const s = sceneRef.current;
@@ -625,23 +656,17 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
   };
   rollRef.current = roll;
 
-  const holdProps = (key: 'fire' | 'boost') => ({
-    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-      hold(key, true);
-    },
-    onPointerUp: () => hold(key, false),
-    onPointerCancel: () => hold(key, false),
-    onPointerLeave: () => hold(key, false),
-  });
-
   const rally = status.race;
   const racingRef = useRef<RallyStatus['phase'] | null>(null);
   racingRef.current = rally?.phase ?? null;
   const message = verdict(status, Math.max(0, downs - 1));
   // You are going down (or down): the screen is the fall, no buttons.
   const downed = status.hp <= 0 || status.phase === 'down';
-  const hpN = Math.max(0, status.hp / PLAYER_HP);
+  // Each ship has a hull of its own: full is full, for the light ones too.
+  const hpN = Math.max(
+    0,
+    status.hp / (PLAYER_HP * traitsOf(design.ship === 'garage' ? 'manta' : design.ship).hull),
+  );
   const pill = {
     border: `1px solid ${ink}0.35)`,
     background: 'rgba(28,20,14,0.55)',
@@ -672,6 +697,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       onContextMenu={(e) => e.preventDefault()}
     >
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+      <LaunchRush on={rush} arriving />
       {failed && (
         <p style={{ position: 'absolute', top: '45%', width: '100%', textAlign: 'center' }}>
           Space needs WebGL, which this browser does not have.
@@ -681,7 +707,14 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       {/* Everything you steer and read by, hidden while you go down so the fall is a clean shot
           (asked 2026-12-21: "when it explodes … you don't need the buttons"), and while you choose
           your ship so nothing shows through the menu. */}
-      <div data-testid="hud" style={{ display: downed || launching ? 'none' : 'contents' }}>
+      <div
+        data-testid="hud"
+        style={{ display: downed || launching || rush || status.leaving ? 'none' : 'contents' }}
+      >
+        {/* First, so the panel, the buttons and the menu all lie over its frame. */}
+        {status.view === 'cockpit' && !designing && !message && (
+          <Cockpit speed={status.speed} hull={hpN} jammed={status.jammed} />
+        )}
         {/* The thumb stick: the left of the screen. */}
         {!designing && (
           <div
@@ -922,7 +955,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             </button>
             <button
               type="button"
-              onClick={() => sceneRef.current?.nextView()}
+              {...tap(() => sceneRef.current?.nextView())}
               aria-label={`View: ${status.view}`}
               style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
             >
@@ -932,7 +965,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
               <button
                 type="button"
                 aria-pressed={status.lockOn}
-                onClick={() => sceneRef.current?.setLockOn(!status.lockOn)}
+                {...tap(() => sceneRef.current?.setLockOn(!status.lockOn))}
                 style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
               >
                 {status.lockOn ? 'Lock on' : 'Lock off'}
@@ -968,20 +1001,6 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
               />
             </div>
           </div>
-        )}
-
-        {status.view === 'cockpit' && !designing && !message && (
-          <Cockpit
-            speed={status.speed}
-            hull={
-              status.hp /
-              Math.max(
-                1,
-                PLAYER_HP * traitsOf(design.ship === 'garage' ? 'manta' : design.ship).hull,
-              )
-            }
-            jammed={status.jammed}
-          />
         )}
 
         {radio && !designing && <Radio key={radio.n} line={radio} onDone={nextRadio} />}
@@ -1065,14 +1084,14 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
               <button
                 type="button"
-                {...holdProps('fire')}
+                {...fire}
                 style={{ ...pill, width: 78, height: 78, fontSize: 15 }}
               >
                 Brake
               </button>
               <button
                 type="button"
-                {...holdProps('boost')}
+                {...boost}
                 style={{
                   ...pill,
                   width: 104,
@@ -1120,7 +1139,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                 <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
                   <button
                     type="button"
-                    onClick={roll}
+                    {...tap(roll)}
                     style={{
                       ...pill,
                       width: 68,
@@ -1133,7 +1152,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                   </button>
                   <button
                     type="button"
-                    {...holdProps('boost')}
+                    {...boost}
                     style={{
                       ...pill,
                       width: 78,
@@ -1153,7 +1172,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                   />
                   <button
                     type="button"
-                    {...holdProps('fire')}
+                    {...fire}
                     style={{
                       ...pill,
                       width: 104,
@@ -1249,7 +1268,7 @@ function WaveButton({
       type="button"
       data-testid="wave"
       disabled={!go}
-      onClick={onPress}
+      {...tap(() => go && onPress())}
       style={{
         width: 112,
         height: 52,
@@ -1466,15 +1485,14 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
   return (
     <div
       data-testid="radio"
+      className="space-radio"
       data-who={line.who}
       role="log"
       style={{
         // Small, in the bottom-left corner, out of your view (asked 2026-12-19: "when he
         // speaks, you don't block my view with his texts … small in the corner").
         position: 'absolute',
-        bottom: 'calc(64px + env(safe-area-inset-bottom))',
         left: 12,
-        maxWidth: 'min(220px, 40vw)',
         display: 'flex',
         gap: 8,
         alignItems: 'flex-start',
@@ -1483,10 +1501,17 @@ function Radio({ line, onDone }: { line: RadioLine; onDone: () => void }) {
         background: 'rgba(20, 14, 10, 0.55)',
         border: `1px solid ${crew.colour}`,
         pointerEvents: 'none',
-        zIndex: 2,
+        zIndex: 1,
         fontFamily: serif,
       }}
     >
+      {/* On a phone held upright the buttons and your ship fill the bottom: it goes under the panel. */}
+      <style>{`
+        .space-radio { bottom: calc(64px + env(safe-area-inset-bottom)); max-width: min(220px, 40vw) }
+        @media (orientation: portrait) and (max-width: 600px) {
+          .space-radio { top: calc(148px + env(safe-area-inset-top)); bottom: auto; max-width: min(340px, 100vw - 24px) }
+        }
+      `}</style>
       <div
         aria-hidden
         style={{
@@ -1669,8 +1694,10 @@ function LaunchMenu({
   onLaunch: () => void;
   onRace: () => void;
 }) {
-  // A phone held sideways: wide and too short to stack the menu.
-  const wide = useMedia('(orientation: landscape) and (max-height: 600px)');
+  // Wider than tall: stacked, the menu would lie over the ship, so it stands in two halves beside it.
+  const wide = useMedia(
+    '(orientation: landscape) and (max-height: 600px), (orientation: landscape) and (min-width: 740px)',
+  );
   // A small phone upright: the title gives its room to the ship.
   const low = useMedia('(orientation: portrait) and (max-height: 760px)');
   const finger = useRef<{ id: number; x: number; y: number; at: number } | null>(null);
@@ -1757,7 +1784,15 @@ function LaunchMenu({
     </div>
   );
   const go = (
-    <div style={{ position: 'relative', display: 'grid', justifyItems: 'center', gap: 12 }}>
+    <div
+      style={{
+        position: 'relative',
+        display: 'grid',
+        justifyItems: 'center',
+        gap: 12,
+        maxWidth: wide ? 360 : undefined,
+      }}
+    >
       <ShipPaint look={look} onChange={onPaint} onPart={onPart} />
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
         <button
@@ -1836,8 +1871,7 @@ function LaunchMenu({
         justifyContent: 'space-between',
         gap: 16,
         overflowY: 'auto',
-        padding:
-          'calc(16px + env(safe-area-inset-top)) 16px calc(8px + env(safe-area-inset-bottom))',
+        padding: `calc(16px + env(safe-area-inset-top)) ${wide ? 'max(16px, 8vw - 52px)' : '16px'} calc(8px + env(safe-area-inset-bottom))`,
         background:
           'radial-gradient(ellipse at 50% 55%, rgba(11,9,7,0) 0%, rgba(11,9,7,0.35) 55%, rgba(11,9,7,0.85) 100%)',
         fontFamily: serif,

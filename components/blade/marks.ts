@@ -79,7 +79,10 @@ export class Marks {
 
   private marked(src: THREE.MeshStandardMaterial) {
     const m = src.clone();
-    m.onBeforeCompile = (s) => {
+    // Metal that already draws itself its own way keeps that, under the marks.
+    const own = Object.hasOwn(src, 'onBeforeCompile') ? src.onBeforeCompile : null;
+    m.onBeforeCompile = (s, renderer) => {
+      own?.(s, renderer);
       s.uniforms.uMarkFrame = this.frame;
       s.uniforms.uMarkAt = { value: this.at };
       s.uniforms.uMarkUp = { value: this.up };
@@ -95,7 +98,7 @@ export class Marks {
         .replace('#include <common>', `#include <common>${FRAG}`)
         .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${DRAW}`);
     };
-    m.customProgramCacheKey = () => 'blade-mark';
+    m.customProgramCacheKey = () => `blade-mark${own ? src.customProgramCacheKey() : ''}`;
     return m;
   }
 

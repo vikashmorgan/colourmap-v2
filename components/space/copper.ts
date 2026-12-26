@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AMBER, amberGlass, GATE_NEON } from './amber';
 import { NOISE } from './hull-skin';
+import { later } from './slices';
 
 /** The copper family, light to dark: one tone, worn four ways. */
 export const COPPER = {
@@ -284,6 +285,20 @@ export function bakeLight(
   spills: Spill[],
   ore?: (i: number) => number,
 ) {
+  for (const band of bakeBands(geo, sun, shades, spills, ore)) band();
+}
+
+/** How many corners are lit at a time when a build is sliced. */
+const BAND = 12000;
+
+/** The same light as one job for each band of corners, to be done in any number of turns. */
+function bakeBands(
+  geo: THREE.BufferGeometry,
+  sun: THREE.Vector3,
+  shades: Shade[],
+  spills: Spill[],
+  ore?: (i: number) => number,
+): (() => void)[] {
   const p = geo.attributes.position;
   const n = geo.attributes.normal;
   const out = new Float32Array(p.count * 4);
@@ -302,7 +317,7 @@ export function bakeLight(
         if (here) here.push(lamp);
         else lamps.set(k, [lamp]);
       }
-  for (let i = 0; i < p.count; i++) {
+  const light = (i: number) => {
     const x = p.getX(i);
     const y = p.getY(i);
     const z = p.getZ(i);
@@ -321,8 +336,11 @@ export function bakeLight(
       near *= 1 - 0.85 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d) * (r / d) ** 2;
       const along = dx * sun.x + dy * sun.y + dz * sun.z;
       if (along <= 0) continue;
-      const off = Math.sqrt(Math.max(0, d * d - along * along));
       const soft = 2 + along * 0.04;
+      const past = d * d - along * along;
+      // Well clear of its shadow, as nearly all of them are.
+      if (past >= (r + soft) ** 2) continue;
+      const off = Math.sqrt(Math.max(0, past));
       const k = Math.min(1, Math.max(0, (off - r + soft) / (2 * soft)));
       lit *= k * k * (3 - 2 * k);
     }
@@ -339,8 +357,11 @@ export function bakeLight(
       warm += (s.power * face * (1 - d / s.reach) ** 2) / (1 + (4 * d) / s.reach);
     }
     out.set([near, lit, Math.min(warm, 4), ore?.(i) ?? 0], i * 4);
-  }
+  };
   geo.setAttribute('aBake', new THREE.BufferAttribute(out, 4));
+  return Array.from({ length: Math.ceil(p.count / BAND) }, (_, k) => () => {
+    for (let i = k * BAND; i < Math.min(p.count, (k + 1) * BAND); i++) light(i);
+  });
 }
 
 /** Soft warm halos on every lamp, one drawing. */
@@ -759,12 +780,12 @@ export class Forge {
     const { metal: solid, gold, light, amber, pulse } = this.lots;
     if (solid.length) {
       const one = mergeGeometries(solid) as THREE.BufferGeometry;
-      bakeLight(one, sun, shades, spills);
+      for (const band of bakeBands(one, sun, shades, spills)) later(band);
       g.add(new THREE.Mesh(one, metal));
     }
     if (gold.length) {
       const one = mergeGeometries(gold) as THREE.BufferGeometry;
-      bakeLight(one, sun, shades, spills);
+      for (const band of bakeBands(one, sun, shades, spills)) later(band);
       const skin = copperSkin('gilt');
       skin.envMapIntensity = GOLD_SHINE;
       const m = new THREE.Mesh(one, skin);
@@ -812,15 +833,19 @@ export function nearAndFar(
   const works = new THREE.LOD();
   works.position.copy(middle);
   const [fine, coarse] = [new Forge(false, tones), new Forge(true, tones)];
-  for (const f of [fine, coarse]) {
-    build(f);
+  const level = (f: Forge) => {
     const g = f.finish(sun, shades, fine.spills, metal);
     g.traverse((o) => {
       if (o instanceof THREE.Mesh) dress(o.material as THREE.Material);
     });
     g.position.copy(middle).negate();
     works.addLevel(g, f.coarse ? reach + FINE : 0, 0.05);
-  }
+  };
+  // The lamps are wanted at once by whoever asked; the rest can wait its turn.
+  build(fine);
+  later(() => level(fine));
+  later(() => build(coarse));
+  later(() => level(coarse));
   return { works, spills: fine.spills };
 }
 

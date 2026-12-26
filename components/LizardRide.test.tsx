@@ -15,9 +15,14 @@ class FakeScene {
   standUp = vi.fn();
   kickflip = vi.fn();
   boost = vi.fn();
+  breathe = vi.fn();
   again = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
+  pause = vi.fn();
+  resume = vi.fn();
+  now: Partial<RideStatus> = {};
+  status = () => status(this.now);
   constructor(
     _c: HTMLCanvasElement,
     readonly opts: { who?: string; game?: boolean },
@@ -27,13 +32,22 @@ class FakeScene {
   }
 }
 vi.mock('@/components/ride/scene', () => ({ RideScene: FakeScene }));
+vi.mock('@/components/ThroneRoom', () => ({
+  default: ({ onLeave }: { onLeave: () => void }) => (
+    <button type="button" onClick={onLeave}>
+      Back to Mars
+    </button>
+  ),
+}));
 
 import LizardRide from './LizardRide';
 
 const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   riding: true,
   action: null,
+  snail: false,
   gun: 'ray',
+  fire: true,
   up: false,
   glide: false,
   ready: true,
@@ -41,6 +55,8 @@ const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   wave: 0,
   beaten: 0,
   over: false,
+  door: false,
+  riddle: null,
   crabs: 0,
   say: null,
   ...o,
@@ -59,7 +75,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('LizardRide', () => {
@@ -72,8 +88,11 @@ describe('LizardRide', () => {
     );
   });
 
-  it('puts the character you chose in the saddle', async () => {
-    localStorage.setItem('drive.space.character', 'shades');
+  it('puts Lantern in the saddle, or Shades when you swapped', async () => {
+    expect((await mount()).opts.who).toBe('lantern');
+    cleanup();
+    FakeScene.made = [];
+    sessionStorage.setItem('drive.space.character', 'shades');
     expect((await mount()).opts.who).toBe('shades');
   });
 
@@ -101,14 +120,27 @@ describe('LizardRide', () => {
     fireEvent.pointerUp(leap);
     expect(s.leap).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('gun'));
-    expect(s.swapGun).toHaveBeenCalled();
+    expect(s.swapGun).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('action')).toBeNull();
-    act(() => s.onStatus(status({ action: 'off' })));
+    act(() => s.onStatus(status({ action: { do: 'off', to: 'lizard' } })));
     fireEvent.click(screen.getByRole('button', { name: 'Get off' }));
     expect(s.act).toHaveBeenCalled();
-    act(() => s.onStatus(status({ riding: false, action: 'on' })));
+    act(() => s.onStatus(status({ riding: false, action: { do: 'on', to: 'lizard' } })));
     expect(screen.getByRole('button', { name: 'Climb on' })).toBeDefined();
     expect(screen.queryByTestId('leap')).toBeNull();
+  });
+
+  it('offers the jump across, and only a snail’s own buttons while you sit on one', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ action: { do: 'jump', to: 'snail' } })));
+    fireEvent.click(screen.getByRole('button', { name: 'Jump on the snail' }));
+    expect(s.act).toHaveBeenCalledTimes(1);
+    act(() =>
+      s.onStatus(status({ riding: false, snail: true, action: { do: 'jump', to: 'lizard' } })),
+    );
+    expect(screen.getByRole('button', { name: 'Jump on the lizard' })).toBeDefined();
+    expect(screen.getByTestId('boost')).toBeDefined();
+    for (const id of ['stand', 'leap', 'flip']) expect(screen.queryByTestId(id)).toBeNull();
   });
 
   it('stands the lizard up, boosts and kickflips, by button and by key', async () => {
@@ -121,14 +153,66 @@ describe('LizardRide', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Superboost' }));
     fireEvent.keyDown(window, { key: 'Shift' });
     expect(s.boost).toHaveBeenCalledTimes(2);
+    // While it is not ready a press is remembered, so the button never goes dead.
     act(() => s.onStatus(status({ glide: true, ready: false })));
-    expect(screen.getByTestId('boost')).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByTestId('boost'));
+    expect(s.boost).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: 'Kickflip' }));
     fireEvent.keyDown(window, { key: 'k' });
     expect(s.kickflip).toHaveBeenCalledTimes(2);
     expect(s.gather).not.toHaveBeenCalled();
     act(() => s.onStatus(status({ riding: false })));
     for (const id of ['stand', 'boost', 'flip']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('takes every button as the finger comes down, once, while the other thumb steers', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ action: { do: 'jump', to: 'snail' } })));
+    fireEvent.pointerDown(screen.getByTestId('ride-stick'), {
+      pointerId: 1,
+      clientX: 80,
+      clientY: 300,
+    });
+    const calls = {
+      boost: s.boost,
+      gun: s.swapGun,
+      fireball: s.breathe,
+      stand: s.standUp,
+      flip: s.kickflip,
+      action: s.act,
+    };
+    for (const [id, call] of Object.entries(calls)) {
+      const button = screen.getByTestId(id);
+      fireEvent.pointerDown(button, { pointerId: 2 });
+      expect(call, id).toHaveBeenCalledTimes(1);
+      fireEvent.pointerUp(button, { pointerId: 2 });
+      // The click a browser sends after a lone finger counts for nothing more.
+      fireEvent.click(button, { detail: 1 });
+      expect(call, id).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('names the weapon in your hand and the next one, and swings the lightsaber', async () => {
+    const s = await mount();
+    expect(screen.getByTestId('gun').textContent).toBe('Ray gun');
+    expect(screen.getByTestId('fire').textContent).toBe('Fire');
+    act(() => s.onStatus(status({ gun: 'saber' })));
+    const button = screen.getByRole('button', {
+      name: 'Change weapon, now Lightsaber, next Ray machine gun',
+    });
+    expect(button.textContent).toBe('Lightsaber');
+    expect(screen.getByTestId('fire').textContent).toBe('Swing');
+  });
+
+  it('spits a fireball from its own button or Q, on the lizard only', async () => {
+    const s = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Fireball' }));
+    fireEvent.keyDown(window, { key: 'q' });
+    expect(s.breathe).toHaveBeenCalledTimes(2);
+    expect(s.pad.fire).toBe(false);
+    act(() => s.onStatus(status({ riding: false, snail: true })));
+    expect(screen.queryByTestId('fireball')).toBeNull();
+    expect(screen.getByTestId('gun')).toBeDefined();
   });
 
   it('as a game shows the life left, and lets you ride again when it is gone', async () => {
@@ -200,5 +284,47 @@ describe('LizardRide', () => {
     FakeScene.broken = true;
     render(<LizardRide />);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/WebGL/));
+  });
+
+  it('keeps the riddle you are at on the screen until it is solved', async () => {
+    const s = await mount();
+    expect(screen.queryByTestId('riddle')).toBeNull();
+    act(() =>
+      s.onStatus(status({ riddle: 'A thousand rooms and not one door.', say: 'All clear.' })),
+    );
+    expect(screen.getByTestId('riddle').textContent).toBe('A thousand rooms and not one door.');
+    // What else is said goes under it.
+    const top = () => Number.parseInt(screen.getByTestId('say').style.top.slice(5), 10);
+    const under = top();
+    act(() => s.onStatus(status()));
+    expect(screen.queryByTestId('riddle')).toBeNull();
+    expect(top()).toBeLessThan(under);
+  });
+
+  it("steps through Dalí's door by button or key, holds Mars still, and comes back", async () => {
+    const s = await mount();
+    const door = () => screen.queryByRole('button', { name: 'Step through the door' });
+    expect(door()).toBeNull();
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(s.pause).not.toHaveBeenCalled();
+
+    s.now = { door: true };
+    act(() => s.onStatus(status(s.now)));
+    fireEvent.keyDown(window, { key: 'w' });
+    fireEvent.click(door() as HTMLElement);
+    expect(s.pause).toHaveBeenCalledTimes(1);
+    expect(s.pad).toEqual({ x: 0, y: 0, fire: false });
+    const back = await screen.findByRole('button', { name: 'Back to Mars' });
+    // The reins are down while you are away.
+    fireEvent.keyDown(window, { key: 'k' });
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(s.kickflip).not.toHaveBeenCalled();
+    expect(s.pad.fire).toBe(false);
+
+    fireEvent.click(back);
+    expect(s.resume).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Back to Mars' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(s.pause).toHaveBeenCalledTimes(2);
   });
 });

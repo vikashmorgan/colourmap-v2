@@ -27,6 +27,7 @@ import {
 } from '@/lib/art/mars-rail';
 import { AIR, AIR_GLSL } from './mars-air';
 import { chance } from './mars-land';
+import { TALL, trueSize } from './true-size';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const f1 = (v: number) => v.toFixed(1);
@@ -422,11 +423,11 @@ function sparks() {
   const points = new THREE.Points(
     g,
     new THREE.ShaderMaterial({
-      vertexShader: `attribute float aAge; varying float vA;
+      vertexShader: `attribute float aAge; ${TALL} varying float vA;
         void main(){ vA = aAge;
           vec4 v = modelViewMatrix * vec4(position, 1.0);
           gl_Position = aAge >= 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * v;
-          gl_PointSize = clamp(950.0 / max(-v.z, 1.0), 1.5, 9.0) * (1.0 - 0.55 * aAge); }`,
+          gl_PointSize = clamp(1.32 / max(-v.z, 1.0), 0.0021, 0.0125) * uTall * (1.0 - 0.55 * aAge); }`,
       fragmentShader: `varying float vA;
         void main(){
           float r = length(gl_PointCoord - 0.5) * 2.0;
@@ -438,6 +439,7 @@ function sparks() {
   );
   points.frustumCulled = false;
   points.userData.sparks = n;
+  trueSize(points);
   const r = chance(515);
   const seeds = Array.from({ length: n }, () => [r(), r(), r(), r()]);
   return {

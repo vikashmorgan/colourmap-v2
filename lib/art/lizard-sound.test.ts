@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { EggEvent } from './dali-eggs';
 import type { RideEvent } from './lizard-ride';
-import { rideCue } from './lizard-sound';
+import { rideCue, saberCue } from './lizard-sound';
 
 const ear = { pos: [0, 0, 0] as [number, number, number], yaw: 0 };
-const cue = (e: RideEvent) => rideCue(e, ear);
+const cue = (e: RideEvent | EggEvent) => rideCue(e, ear);
 
 describe('what the ride sounds like', () => {
   it('thuds harder on a harder landing', () => {
@@ -29,6 +30,36 @@ describe('what the ride sounds like', () => {
       { type: 'stand', up: true },
     ] as RideEvent[])
       expect(cue(e)).not.toBeNull();
+  });
+
+  it("hears one of Dalí's eggs fall, crack, and a riddle solved", () => {
+    const near = cue({ type: 'thud', pos: [0, 10], half: 2 });
+    const far = cue({ type: 'thud', pos: [0, 80], half: 2 });
+    expect(near?.gain).toBeGreaterThan(far?.gain ?? 9);
+    const find = { kind: 'treasure', id: 'ant' } as const;
+    expect(cue({ type: 'crack', find, pos: [0, 0], gold: true })?.kind).toBe('bump');
+    expect(cue({ type: 'solved', id: 'ring' })?.kind).toBe('sonic');
+    const bubble: EggEvent = { type: 'bubble', pos: [0, 20], high: 20, half: 4, first: true };
+    expect(cue(bubble)?.gain).toBeLessThan(cue({ ...bubble, pos: [0, 2] })?.gain ?? 0);
+    expect(cue(bubble)?.pitch).toBeLessThan(cue({ ...bubble, half: 1 })?.pitch ?? 0);
+  });
+
+  it('takes the lightsaber from its own recordings, and never plays it twice', () => {
+    const slash: RideEvent = { type: 'slash', side: 1 };
+    const cut = (down: boolean): RideEvent => ({
+      type: 'cut',
+      id: 1,
+      pos: [0, 0, 0],
+      side: 1,
+      down,
+    });
+    expect(saberCue({ type: 'draw', weapon: 'saber' })?.kind).toBe('ignite');
+    expect(saberCue({ type: 'draw', weapon: 'ray' })).toBeNull();
+    expect(saberCue(slash)?.kind).toBe('swing');
+    expect(saberCue(cut(true))?.kind).toBe('slice');
+    expect(saberCue(cut(false))?.kind).toBe('hit');
+    expect(saberCue({ type: 'leap' })).toBeNull();
+    for (const e of [slash, cut(true), cut(false)]) expect(cue(e)).toBeNull();
   });
 
   it('hears a crab dig near by louder than far off, and leaves the rest to the crabs', () => {
