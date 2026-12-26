@@ -77,6 +77,8 @@ export interface Dressed {
   fist: THREE.Object3D;
   /** After the pose: what hangs loose follows the legs, `w` how much he walks. */
   sway(t: number, w: number): void;
+  /** Lowers his weapon at a place in the world (power 0..1) and shocks it at full power. */
+  strike?(at: THREE.Vector3 | null, power: number): void;
 }
 
 /** Bones like Lantern's, with nothing on them yet. */

@@ -1,18 +1,18 @@
 /**
  * The Nomad, the Rebels' lance guard (docs/specs/drive-mothership.md, "The Rebels"), brought up to
  * the Hunter (cowboy.ts) on 2026-12-26. From his picture of 2026-12-19: a hooded desert wanderer, a
- * dark glass globe deep in the hood, a long cloak pinned at one shoulder, a worn jacket under crossed
+ * face of black glass that fills the hood (2026-12-26: "it's all black glass, and goes to the top
+ * where it meets with the tissue", no goggles), a long cloak pinned at one shoulder, a worn jacket under crossed
  * belts, steel on the forearms. His cloth is striped, mended and fringed, in faded burgundy, ochre and
  * cream: the Rebels are "a bit like desert people. But we have to make it like differentiated from
- * Dune" (2026-12-26), so no plain sand robes, no black suit and no tubes at the nose; and his lance, "a red light on top, like a red spade …
- * holding it straight and up, which makes them look cool and proud".
+ * Dune" (2026-12-26), so no plain sand robes, no black suit and no tubes at the nose; and his lance, held "straight and up, which
+ * makes them look cool and proud", with a two-bar electric fork on top (shock-fork.ts).
  *
  * On Lantern's bones, 1.8 m tall in metres before `rebels.ts` scales it. +z is the way he faces.
  */
 
 import * as THREE from 'three';
 import { buildHand } from '@/components/blade/hands';
-import { glowSprite } from '@/components/drive/vehicles';
 import {
   BELT,
   BRONZE,
@@ -29,6 +29,7 @@ import {
   skirts,
 } from '@/components/mothership/cowboy';
 import { ARM, reach } from '@/components/mothership/lantern-suit';
+import { shockFork } from '@/components/mothership/shock-fork';
 import {
   clamp,
   cord,
@@ -48,11 +49,8 @@ import {
   through,
   type Wear,
 } from '@/components/mothership/tailor';
-import { amberGlass } from '@/components/space/amber';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-
-const CHROME = '#a39c92';
 
 const CLOAK: Wear = {
   base: DYE.burgundy,
@@ -86,6 +84,8 @@ const RED = '#ff2a1a';
 
 /** Where he holds the lance, from the hips: a little ahead of his right side. */
 const GRIP = V(-0.4, 0.27, 0.3);
+/** How far that hand goes forward when he strikes. */
+const JAB = V(0, 0.02, 0.12);
 /** From the wrist to the middle of the fist. */
 const WRIST = 0.064;
 
@@ -344,6 +344,20 @@ function sleeves(arms: Dressed['arms'], mats: Mats) {
         (a, y) => 0.0045 * Math.sin(y * 210 + a) * ease(y, 0.02, -0.03) + fold(a, y) * 0.5,
       ),
     );
+    // The wrist, in the glove's leather: it runs on into the fist, so no gap shows from the side.
+    low.add(
+      'soft',
+      sleeve(
+        [
+          [0.03, -0.36],
+          [0.034, -0.33],
+          [0.037, -0.26],
+          [0.04, -0.2],
+        ],
+        [16, 8],
+        { base: '#33231a', worn: '#5b4a3c', deep: '#1a110c' },
+      ),
+    );
     const arm = (x: number, y: number, off: number) => {
       const r = mix(0.05, 0.068, ease(y, -0.27, -0.06)) + off;
       return V(side * Math.cos(x / 0.07) * r, y, Math.sin(x / 0.07) * r);
@@ -399,70 +413,14 @@ function sleeves(arms: Dressed['arms'], mats: Mats) {
   });
 }
 
-/** The dark globe, his amber lens across it, and the deep hood. */
+/** The deep hood, and his face: one piece of black glass that fills it, up to the cloth. */
 function hooded(head: THREE.Group, mats: Mats) {
-  const R = 0.142;
-  const p = new Piece();
-  p.add(
-    'glass',
-    put(new THREE.SphereGeometry(R, 40, 28), [0, 0, 0.012], [0, 0, 0], [0.96, 1.06, 1]),
-    '#0d0a09',
-  );
-  // The steel rim it is set in.
-  p.add(
-    'metal',
-    put(
-      new THREE.TorusGeometry(R * 0.95, 0.011, 8, 44),
-      [0, -0.012, 0.045],
-      [0.12, 0, 0],
-      [1, 1.06, 1],
-    ),
-    DARK,
-  );
-  // His goggles: one wide lens with rounded ends, a little dip over the nose, in a dark frame.
-  const face = (x: number, y: number, off: number) => {
-    const r = Math.sqrt(Math.max(0.0001, (R + off) ** 2 - y * y));
-    return V(Math.sin(x / R) * r * 0.96, y * 1.06 + 0.014, 0.012 + Math.cos(x / R) * r);
-  };
-  const shape = Array.from({ length: 44 }, (_, i): Point => {
-    const a = (i / 44) * Math.PI * 2;
-    const [c, sn] = [Math.cos(a), Math.sin(a)];
-    const x = Math.sign(c) * Math.abs(c) ** 0.55 * 0.142;
-    const y = Math.sign(sn) * Math.abs(sn) ** 0.7 * 0.037;
-    return [x, y + (y < 0 ? 0.016 * Math.exp(-((x / 0.03) ** 2)) : 0)];
-  });
-  p.add(
-    'metal',
-    cord(
-      shape.map(([x, y]) => face(x, y, 0.004)),
-      0.008,
-      true,
-      8,
-      2,
-    ),
-    CHROME,
-  );
-  p.into(head, mats, 'globe');
-
-  const lens = new THREE.Mesh(
-    plate(shape, face, { off: 0.002, thick: 0.004, bevel: 0.002, fine: 0.02 }),
-    amberGlass(0.95),
-  );
-  lens.userData.lens = true;
-  const goggles = new THREE.Group();
-  goggles.userData.goggles = true;
-  goggles.add(lens);
-  head.add(goggles);
-
-  const cloth = new Piece();
-  // Round the opening (u, over the top from one side of the chin to the other), then back (v).
-  const hood = (u: number, v: number) => {
-    // Open under the chin, closed behind.
-    const f = (u * 2 - 1) * mix(2.72, Math.PI, ease(v, 0.22, 0.5));
+  // `f` goes round the head from the top, `v` back from the rim; `soft` leaves out the creases.
+  const shell = (f: number, v: number, soft = false) => {
     const o = mix(1.02, 3.13, v);
     const top = Math.max(0, Math.cos(f));
-    // Its folds die out where they all meet, at the back of the head.
-    const flat = ease(v, 1, 0.7);
+    // Its folds die out where they all meet, at the back of the head, and at the rim, on the glass.
+    const flat = soft ? 0 : ease(v, 1, 0.7) * ease(v, 0.02, 0.3);
     const [s, c] = [Math.sin(o), Math.cos(o)];
     const r =
       0.196 +
@@ -481,20 +439,32 @@ function hooded(head: THREE.Group, mats: Mats) {
       c * r * (c > 0 ? 1.12 : 1.05) - 0.03 * low,
     );
   };
+
+  // The glass starts at the rim itself, all the way round, and swells out to the front.
+  const middle = V(0, 0.012, 0);
+  const glass = sheet(
+    (u, v) => {
+      const edge = shell((u * 2 - 1) * Math.PI, 0, true).add(V(0, 0, -0.012));
+      const q = (v * Math.PI) / 2;
+      const p = middle.clone().lerp(edge, Math.cos(q));
+      p.z = mix(edge.z, 0.166, Math.sin(q));
+      return p;
+    },
+    [72, 26],
+    { base: '#0d0a09' },
+    true,
+  );
+  const p = new Piece();
+  p.add('glass', glass, '#0d0a09');
+  p.into(head, mats, 'face');
+
+  const cloth = new Piece();
+  // Round the opening (u, over the top from one side of the chin to the other), then back (v).
+  // Open under the chin, closed behind.
+  const hood = (u: number, v: number) =>
+    shell((u * 2 - 1) * mix(2.72, Math.PI, ease(v, 0.22, 0.5)), v);
   cloth.add('weave', sheet(hood, [56, 36], HOOD));
   patch(cloth, hood, [0.24, 0.34], [0.36, 0.52], COWL);
-  // Its lining turns in at the rim, so the hood is thick and dark inside.
-  cloth.add(
-    'soft',
-    sheet(
-      (u, v) =>
-        hood(u, 0)
-          .lerp(V(0, 0, -0.02), v * 0.16)
-          .add(V(0, 0, -0.07 * v)),
-      [64, 4],
-      { base: '#2a170c', worn: '#4a2c18', deep: '#120a05' },
-    ),
-  );
   cloth.add(
     'soft',
     cord(
@@ -509,8 +479,8 @@ function hooded(head: THREE.Group, mats: Mats) {
   cloth.into(head, mats, 'hood');
 }
 
-/** The lance: a dark segmented shaft bound in leather, a red spade of light in a steel frame. */
-function lance(mats: Mats, floor: number): THREE.Group {
+/** The lance: a dark segmented shaft bound in leather, with the shock fork on top. */
+function lance(mats: Mats, floor: number, fork: THREE.Group): THREE.Group {
   const g = new THREE.Group();
   const p = new Piece();
   const long = 2.02;
@@ -572,51 +542,11 @@ function lance(mats: Mats, floor: number): THREE.Group {
     ),
     STEEL,
   );
-  // The spade, half of it drawn, and the frame round its edge.
-  const half: Point[] = [
-    [0.012, 0.03],
-    [0.05, 0.05],
-    [0.088, 0.09],
-    [0.094, 0.135],
-    [0.075, 0.19],
-    [0.04, 0.26],
-    [0, 0.35],
-  ];
-  const spade = [
-    ...half,
-    ...half
-      .slice(0, -1)
-      .map(([x, y]): Point => [-x, y])
-      .reverse(),
-  ];
-  const flat = (x: number, y: number, off: number) => V(x, y + neck, off);
-  p.add(
-    'glow',
-    plate(
-      spade.map(([x, y]): Point => [x * 0.72, 0.045 + (y - 0.03) * 0.78]),
-      flat,
-      { off: -0.005, thick: 0.01, bevel: 0.004, fine: 1 },
-    ),
-    RED,
-    2,
-  );
-  for (const s of [1, -1])
-    p.add(
-      'metal',
-      cord(
-        half.map(([x, y]) => V(s * x, y + neck, 0)),
-        0.0075,
-        false,
-        6,
-        5,
-      ),
-      STEEL,
-    );
   p.into(g, mats, 'lance');
-  const spark = glowSprite('#ff3a20', 0.75, 0.8);
-  spark.position.y = neck + 0.16;
-  spark.userData.spark = true;
-  g.add(spark);
+  // The fork sits askew on the shaft, so both bars show from the front and from the side.
+  fork.position.y = neck + 0.035;
+  fork.rotation.y = -0.45;
+  g.add(fork);
   return g;
 }
 
@@ -635,8 +565,9 @@ export function nomad(env: THREE.Texture | null): Dressed {
   b.head.position.set(0, 0.79, 0.01);
   hooded(b.head, mats);
 
-  const pole = lance(mats, -b.hips.position.y - GRIP.y);
-  pole.position.copy(GRIP);
+  const fork = shockFork(mats);
+  const pole = lance(mats, -b.hips.position.y - GRIP.y, fork.group);
+  pole.userData.lance = true;
   const hand = buildHand({ plate: mats.metal, dark: mats.soft, glow: mats.glow }, -1, 1.06);
   // One hand is painted here: leather under steel knuckles.
   const [leather, steel] = [new THREE.Color('#33231a'), new THREE.Color(BRONZE)];
@@ -647,23 +578,43 @@ export function nomad(env: THREE.Texture | null): Dressed {
     const all = Float32Array.from({ length: n * 3 }, (_, i) => c[i % 3]);
     o.geometry.setAttribute('color', new THREE.BufferAttribute(all, 3));
   });
-  hand.group.position.copy(GRIP);
-  b.hips.add(pole, hand.group);
-  const spark = pole.children.find((c) => c.userData.spark) as THREE.Sprite;
-  const wrist = GRIP.clone().add(V(0, 0, -WRIST));
-  const [out, ahead] = [V(-0.75, -0.6, -0.5), V(0, 0, 1)];
+  // Fist and lance turn as one, round the grip.
+  const held = new THREE.Group();
+  held.add(pole, hand.group);
+  b.hips.add(held);
+  const [wrist, ahead, to] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];
+  const [out, up] = [V(-0.75, -0.6, -0.5), V(0, 1, 0)];
+  const aimed = new THREE.Quaternion();
+  let foe: THREE.Vector3 | null = null;
+  let lowered = 0;
   return {
     ...b,
     fist: hand.group,
+    strike(at, power) {
+      foe = at;
+      lowered = at ? clamp(power, 0, 1) : 0;
+    },
     sway(t, w) {
       // Little, so the jacket stays under the cloak.
       follow(tails, b.legs, t, w, 0.3);
-      // The lance arm holds the lance straight up, always; the other stays under the cloak.
+      // The lance stands straight up; to strike, the fork comes down at whoever is in front of him.
+      held.position.copy(GRIP).addScaledVector(JAB, lowered);
+      held.quaternion.identity();
+      if (foe) {
+        b.hips.updateWorldMatrix(true, false);
+        b.hips.worldToLocal(to.copy(foe)).sub(held.position).normalize();
+        held.quaternion.slerp(aimed.setFromUnitVectors(up, to), lowered);
+      }
+      wrist.set(0, 0, -WRIST).applyQuaternion(held.quaternion).add(held.position);
+      ahead.set(0, 0, 1).applyQuaternion(held.quaternion);
+      // One arm holds it; the other stays under the cloak.
       reach(b.arms[1], ARM, wrist, out, ahead);
       b.arms[0].group.rotation.set(b.arms[0].group.rotation.x * 0.12, 0, -0.05);
       b.arms[0].low.rotation.x = -0.12;
-      const k = 0.75 * (0.75 + 0.25 * Math.sin(t * 31) * Math.sin(t * 17));
-      spark.scale.set(clamp(k, 0.3, 1), clamp(k, 0.3, 1), 1);
+      if (foe && lowered > 0.9) {
+        fork.group.updateWorldMatrix(true, false);
+        fork.update(t, fork.group.worldToLocal(to.copy(foe)));
+      } else fork.update(t, null);
     },
   };
 }
