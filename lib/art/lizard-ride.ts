@@ -8,6 +8,7 @@
 import { crabYaw, goldGo } from './crab-gait';
 import { settle, withCones } from './foothold';
 import { PLAN, REST, spineAt, strideAt } from './lizard';
+import { type Cut, nextWeapon, SABER, type Weapon } from './ride-saber';
 import { boostSnail, SNAIL, snailSeat, stepSnail, takeSnailEvents } from './snail';
 import {
   BACK_TIME,
@@ -20,7 +21,6 @@ import {
   GUNS,
   type GunBolt,
   type GunId,
-  otherGun,
   POP_TIME,
   SNAP_AT,
   SNAP_TIME,
@@ -45,9 +45,18 @@ export const RUN = 26;
 /**
  * The superboost, to travel: it springs, opens its wings and glides ahead `high` metres over the
  * sand at `speed`, for `time` seconds. Then it comes down, runs on by itself for `rest` seconds, and
- * can go again.
+ * can go again. Opened as it falls out of a leap, the first beat carries it up at `catch`.
  */
-export const GLIDE = { speed: 60, pull: 34, up: 16, high: 9, time: 4.5, sink: 7, rest: 2 };
+export const GLIDE = {
+  speed: 60,
+  pull: 34,
+  up: 16,
+  high: 9,
+  time: 4.5,
+  sink: 7,
+  rest: 1,
+  catch: 7,
+};
 export const BACK_UP = 3.5;
 const PICK_UP = 13;
 const BRAKE = 20;
@@ -98,14 +107,14 @@ export const TRAMPLE = 10;
 export const UPRIGHT = { run: 10, turn: 2.4, time: 0.55 };
 /** Its front claws, when it stands up: one swipe after the other, each landing `at` of the way in. */
 export const CLAW = { time: 0.4, at: 0.45, reach: 6.2, wide: 1.25, damage: 3, kick: 13 };
-/** What it spits while Fire is held: seconds between, on four feet and on two, and what a ball does
- * to every crab within `blast` metres of where it bursts. */
+/** What it spits when you tell it to, on a button of its own: seconds between, on four feet and on two,
+ * and what a ball does to every crab within `blast` metres of where it bursts. */
 export const SPIT = {
-  every: { four: 1.6, two: 0.7 },
+  every: { four: 2.4, two: 1.4 },
   speed: 46,
   range: 80,
-  blast: 4.2,
-  damage: 5,
+  blast: 5.5,
+  damage: 9,
   kick: 11,
 };
 /** A kickflip: the lizard rolls once right round under you, in this long. */
@@ -126,6 +135,8 @@ export const FOES: Record<FoeKind, CrabSpec> = {
 export interface Foe extends Omit<Crab, 'kind' | 'state'> {
   kind: FoeKind;
   state: CrabState | 'leap';
+  /** Cut down by your blade: it falls in two, and does not burst. */
+  cut?: boolean;
   /** A leap: from where to where. */
   from?: Vec2;
   to?: Vec2;
@@ -198,6 +209,10 @@ export type RideEvent =
   | { type: 'jump' }
   /** A wild one sees you; you ride one for the first time; a snail tucks in, or bumps. */
   | { type: 'wild'; id: number }
+  /** Your blade starts a cut to one side; it goes through a foe, or cuts it down. */
+  | { type: 'draw'; weapon: Weapon }
+  | { type: 'slash'; side: 1 | -1 }
+  | { type: 'cut'; id: number; pos: Vec3; side: 1 | -1; down: boolean }
   | { type: 'caught'; id: number }
   | { type: 'snail'; what: 'tuck' | 'roll' | 'touch' | 'out'; pos: Vec3 }
   | { type: 'dismount' };
@@ -242,13 +257,16 @@ export interface Ride {
     glide: number | null;
     /** Seconds it runs on after one before it can start another. */
     rest: number;
+    /** Superboost was asked for meanwhile: its wings open as soon as they can. */
+    again: boolean;
     /** Told to go on its back legs, and how far up it is, 0 to 1. */
     up: boolean;
     stand: number;
     /** Its claws: which paw swipes (+1 its left), and seconds into the swipe; null when they rest. */
     claw: { side: 1 | -1; t: number } | null;
-    /** Seconds until it can spit again. */
+    /** Seconds until it can spit again, and whether you told it to. */
     spit: number;
+    asked: boolean;
     /** How far through a kickflip it is, 0 to 1; null when it is not in one. */
     flip: number | null;
     /** It has done its flip in this leap. */
@@ -262,7 +280,9 @@ export interface Ride {
   jump: { from: Vec3; to: Mount; t: number } | null;
   /** Seconds until you sit firmly after a jump, so that a second tap does not send you back. */
   settle: number;
-  gun: GunId;
+  gun: Weapon;
+  /** The cut your blade is in. */
+  cut: Cut | null;
   cool: number;
   /** Where the gun points: from the way you face (+ to the left), and down. */
   aim: { yaw: number; tilt: number };
@@ -313,10 +333,12 @@ export function newRide(
       phase: 0,
       glide: null,
       rest: 0,
+      again: false,
       up: false,
       stand: 0,
       claw: null,
       spit: 0,
+      asked: false,
       flip: null,
       flipped: false,
     },
@@ -326,6 +348,7 @@ export function newRide(
     jump: null,
     settle: 0,
     gun: 'ray',
+    cut: null,
     cool: 0,
     aim: { yaw: 0, tilt: 0 },
     target: null,
@@ -510,9 +533,11 @@ function rideSnail(r: Ride, land: Land, pad: RidePad, dt: number) {
   r.you = { pos: [x, z], y: y - 1, yaw: w.snail.yaw, speed: w.snail.speed };
 }
 
-/** Leap is pressed: it squats and gathers itself for as long as you hold. */
+/** Leap is pressed: it squats and gathers itself for as long as you hold. Pressed again in the air,
+ * its wings open. */
 export function gather(r: Ride): boolean {
-  if (r.over || !r.riding || r.lizard.air) return false;
+  if (r.over || !r.riding) return false;
+  if (r.lizard.air) return r.lizard.glide === null && boost(r);
   r.lizard.load = 0;
   return true;
 }
@@ -530,38 +555,50 @@ export function leap(r: Ride): boolean {
   return true;
 }
 
+/** Fireball: the lizard spits one, now or as soon as it is out of its kickflip. */
+export function breathe(r: Ride): boolean {
+  if (r.over || !r.riding || r.lizard.spit > 0) return false;
+  r.lizard.asked = true;
+  return true;
+}
+
 /** Up on its back legs, or down on all four again. */
 export function standUp(r: Ride): boolean {
   const l = r.lizard;
   if (r.over || !r.riding || l.air) return false;
   l.up = !l.up;
   l.rest = 0;
+  l.again = false;
   l.load = null;
   r.events.push({ type: 'stand', up: l.up });
   return true;
 }
 
-/** Superboost: up it springs, and its wings open. In a leap they open where it is. */
+/** Superboost, from a run, a stand or a leap: up it springs, and its wings open. In the air they open
+ * where it is. While it comes down or runs on after one, it is remembered. */
 export function boost(r: Ride): boolean {
   const l = r.lizard;
   if (r.over) return false;
   const s = mountOf(r)?.snail;
   if (s) return boostSnail(s);
-  if (!r.riding || l.glide !== null || l.rest > 0) return false;
-  spreadWings(r);
+  if (!r.riding || (l.glide ?? 0) > 0 || l.again) return false;
+  if (l.glide !== null || (l.rest > 0 && !l.air)) l.again = true;
+  else spreadWings(r);
   return true;
 }
 
 function spreadWings(r: Ride) {
   const l = r.lizard;
+  l.again = false;
+  l.rest = 0;
   if (!l.air) {
     l.air = true;
-    l.up = false;
-    l.load = null;
     l.flipped = false;
     l.vy = GLIDE.up + clamp(l.rise, 0, 5);
     r.events.push({ type: 'leap' });
-  }
+  } else l.vy = Math.max(l.vy, GLIDE.catch);
+  l.up = false;
+  l.load = null;
   l.glide = GLIDE.time;
   r.events.push({ type: 'wings' });
 }
@@ -581,8 +618,11 @@ export function kickflip(r: Ride): boolean {
   return true;
 }
 
-export function swapGun(r: Ride): GunId {
-  r.gun = otherGun(r.gun);
+export function swapGun(r: Ride): Weapon {
+  r.gun = nextWeapon(r.gun);
+  r.cut = null;
+  r.cool = Math.max(r.cool, 0.15);
+  r.events.push({ type: 'draw', weapon: r.gun });
   return r.gun;
 }
 
@@ -617,9 +657,11 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
   // Pulling back is the brake: it brings a glide down too.
   if (y < -0.3 || r.over) {
     l.rest = 0;
+    l.again = false;
     if (l.glide !== null) l.glide = 0;
   }
   if (!l.air) l.rest = Math.max(0, l.rest - dt);
+  if (l.again && !l.air && l.rest === 0) spreadWings(r);
   const top = l.up ? UPRIGHT.run : RUN;
   const want = l.rest > 0 ? RUN : y >= 0 ? y * top : y * BACK_UP;
   // Off the ground it keeps the speed it leapt with.
@@ -661,7 +703,9 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
       // Its wings carry it: over the dunes ahead while the glide lasts, then gently down.
       const on = land.floor(l.pos[0] + Math.sin(l.yaw) * 24, l.pos[1] + Math.cos(l.yaw) * 24);
       const over = Math.max(floor, on) + GLIDE.high - l.y;
-      l.vy = ease(l.vy, l.glide > 0 ? clamp(over * 1.4, -GLIDE.sink, 9) : -GLIDE.sink, 4, dt);
+      // Near the sand it flares, and sets down softly.
+      const down = clamp((l.y - floor) * 1.1, 2.5, GLIDE.sink);
+      l.vy = ease(l.vy, l.glide > 0 ? clamp(over * 1.4, -GLIDE.sink, 9) : -down, 5, dt);
     } else l.vy -= FALL * dt;
     if (l.glide !== null) l.glide = Math.max(0, l.glide - dt);
     l.y += l.vy * dt;
@@ -783,13 +827,14 @@ function hurt(
   c: Foe,
   dir: Vec3,
   at: Vec3,
-  g: { damage: number; kick: number } = GUNS[r.gun],
+  gun: GunId,
+  g: { damage: number; kick: number } = GUNS[gun],
 ) {
   c.hp -= g.damage;
   c.hurt = 1;
   const heavy = c.kind === 'nest' ? 0 : likeCrab(c.kind) === 'brute' ? 0.25 : 1;
   c.push = [c.push[0] + dir[0] * g.kick * heavy, c.push[1] + dir[2] * g.kick * heavy];
-  r.events.push({ type: 'hit', pos: at, gun: r.gun, id: c.id });
+  r.events.push({ type: 'hit', pos: at, gun, id: c.id });
   if (c.hp <= 0) burst(c);
 }
 
@@ -814,8 +859,8 @@ function aimGun(r: Ride, target: Foe | null, dt: number) {
   r.aim.tilt = ease(r.aim.tilt, clamp(tilt, -0.7, 1), k, dt);
 }
 
-function shoot(r: Ride, land: Land, target: Foe | null) {
-  const g = GUNS[r.gun];
+function shoot(r: Ride, land: Land, gun: GunId, target: Foe | null) {
+  const g = GUNS[gun];
   const from = muzzleOf(r);
   const a = youAt(r).yaw + r.aim.yaw;
   let dir: Vec3 = [Math.sin(a), 0, Math.cos(a)];
@@ -831,7 +876,7 @@ function shoot(r: Ride, land: Land, target: Foe | null) {
     dir = [dir[0] / l, dir[1] / l, dir[2] / l];
   }
   const len = sandAt(land, from, dir);
-  r.events.push({ type: 'shot', gun: r.gun, from, to: along(from, dir, len) });
+  r.events.push({ type: 'shot', gun, from, to: along(from, dir, len) });
   if (g.speed > 0) {
     r.bolts.push({ id: r.nextId++, pos: from, dir, left: len });
     return;
@@ -839,9 +884,9 @@ function shoot(r: Ride, land: Land, target: Foe | null) {
   for (const c of r.crabs) {
     if (c.state === 'pop') continue;
     const t = hits(from, dir, len, c);
-    if (t !== null) hurt(r, c, dir, along(from, dir, t));
+    if (t !== null) hurt(r, c, dir, along(from, dir, t), gun);
   }
-  if (len < RANGE) r.events.push({ type: 'wall', pos: along(from, dir, len), gun: r.gun });
+  if (len < RANGE) r.events.push({ type: 'wall', pos: along(from, dir, len), gun });
 }
 
 function flyBolts(r: Ride, dt: number) {
@@ -854,7 +899,7 @@ function flyBolts(r: Ride, dt: number) {
       if (t !== null && (!first || t < first.t)) first = { c, t };
     }
     if (first) {
-      hurt(r, first.c, b.dir, along(b.pos, b.dir, first.t));
+      hurt(r, first.c, b.dir, along(b.pos, b.dir, first.t), 'machine');
       return false;
     }
     b.pos = along(b.pos, b.dir, step);
@@ -863,6 +908,59 @@ function flyBolts(r: Ride, dt: number) {
     r.events.push({ type: 'wall', pos: b.pos, gun: 'machine' });
     return false;
   });
+}
+
+/* ── Your blade ────────────────────────────────────────────── */
+
+/** Held Fire swings it from side to side without a stop; let go, the cut it is in still ends. */
+function slash(r: Ride, target: Foe | null, fire: boolean, dt: number) {
+  if (r.gun !== 'saber' || r.jump) {
+    r.cut = null;
+    return;
+  }
+  if (!r.cut) {
+    if (!fire || r.cool > 0) return;
+    r.cut = { side: 1, t: 0 };
+    r.events.push({ type: 'slash', side: 1 });
+  }
+  const { side, t } = r.cut;
+  r.cut.t += dt;
+  const at = SABER.time * SABER.at;
+  if (t < at && r.cut.t >= at) cutThrough(r, target, side);
+  if (r.cut.t < SABER.time) return;
+  r.cut = fire ? { side: side > 0 ? -1 : 1, t: r.cut.t - SABER.time } : null;
+  if (r.cut) r.events.push({ type: 'slash', side: r.cut.side });
+}
+
+/** How near something must be to be cut. */
+const saberReach = (r: Ride, c: Foe) =>
+  (r.riding || r.on !== null ? SABER.reach.saddle : SABER.reach.foot) + FOES[c.kind].r;
+
+function cutThrough(r: Ride, target: Foe | null, side: 1 | -1) {
+  const [x, , z] = hipsOf(r);
+  const way = youAt(r).yaw + r.aim.yaw;
+  for (const c of r.crabs) {
+    if (c.state === 'pop') continue;
+    const [dx, dz] = [c.pos[0] - x, c.pos[1] - z];
+    const d = Math.hypot(dx, dz);
+    if (d > saberReach(r, c)) continue;
+    if (c !== target && Math.abs(wrap(Math.atan2(dx, dz) - way)) > SABER.wide) continue;
+    // Away from you, and along with the cut.
+    const a = Math.atan2(dx, dz) + side * 0.6;
+    c.hp -= SABER.damage;
+    c.hurt = 1;
+    const heavy = c.kind === 'nest' ? 0 : likeCrab(c.kind) === 'brute' ? 0.4 : 1;
+    c.push = [
+      c.push[0] + Math.sin(a) * SABER.kick * heavy,
+      c.push[1] + Math.cos(a) * SABER.kick * heavy,
+    ];
+    const down = c.hp <= 0;
+    r.events.push({ type: 'cut', id: c.id, pos: middle(c), side, down });
+    if (!down) continue;
+    burst(c);
+    // A mound breaks as it always does; what walks falls in two.
+    c.cut = c.kind !== 'nest';
+  }
 }
 
 /* ── Its claws and its fire ────────────────────────────────── */
@@ -907,17 +1005,19 @@ function swipe(r: Ride, fire: boolean, dt: number) {
     // Forward, and across to the other side.
     const a = l.yaw - side * 0.5;
     const dir: Vec3 = [Math.sin(a), 0, Math.cos(a)];
-    for (const c of near) hurt(r, c, dir, middle(c), CLAW);
+    for (const c of near) hurt(r, c, dir, middle(c), 'machine', CLAW);
     r.events.push({ type: 'swipe', side, hit: near.length > 0 });
   }
   if (l.claw.t >= CLAW.time)
     l.claw = fire || inReach(r).length > 0 ? { side: side > 0 ? -1 : 1, t: 0 } : null;
 }
 
-function spit(r: Ride, land: Land, target: Foe | null, fire: boolean, dt: number) {
+function spit(r: Ride, land: Land, target: Foe | null, dt: number) {
   const l = r.lizard;
   l.spit = Math.max(0, l.spit - dt);
-  if (!r.riding || !fire || l.spit > 0 || l.flip !== null) return;
+  if (!r.riding) l.asked = false;
+  if (!l.asked || l.spit > 0 || l.flip !== null) return;
+  l.asked = false;
   const from = mouthOf(r);
   let to: Vec3 = [Math.sin(l.yaw), 0, Math.cos(l.yaw)];
   if (target) {
@@ -959,7 +1059,7 @@ function flyBalls(r: Ride, dt: number) {
       const far = Math.hypot(...d);
       if (far > SPIT.blast + FOES[c.kind].r) continue;
       const out: Vec3 = far > 0.3 ? [d[0] / far, 0, d[2] / far] : b.dir;
-      hurt(r, c, out, m, SPIT);
+      hurt(r, c, out, m, 'machine', SPIT);
     }
     r.events.push({ type: 'burn', pos: b.pos });
     return false;
@@ -1250,18 +1350,23 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   r.target = target?.id ?? null;
   aimGun(r, target, dt);
   r.cool = Math.max(0, r.cool - dt);
-  if (pad.fire && r.cool === 0) {
-    shoot(r, land, target);
+  if (r.gun !== 'saber' && pad.fire && r.cool === 0) {
+    shoot(r, land, r.gun, target);
     r.cool = GUNS[r.gun].every;
   }
+  slash(r, target, pad.fire, dt);
   flyBolts(r, dt);
   swipe(r, pad.fire, dt);
-  spit(r, land, target, pad.fire, dt);
+  spit(r, land, target, dt);
   flyBalls(r, dt);
   for (const c of r.crabs) stepCrab(r, land, c, dt);
   const you = youAt(r).pos;
   r.crabs = r.crabs.filter((c) => {
     if (c.state === 'pop') {
+      if (c.cut) {
+        r.popped++;
+        return false;
+      }
       if (c.since < POP_TIME) return true;
       r.popped++;
       r.events.push({ type: 'pop', pos: middle(c), kind: likeCrab(c.kind), id: c.id });

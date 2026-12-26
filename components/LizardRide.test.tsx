@@ -15,6 +15,7 @@ class FakeScene {
   standUp = vi.fn();
   kickflip = vi.fn();
   boost = vi.fn();
+  breathe = vi.fn();
   again = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
@@ -46,6 +47,7 @@ const status = (o: Partial<RideStatus> = {}): RideStatus => ({
   action: null,
   snail: false,
   gun: 'ray',
+  fire: true,
   up: false,
   glide: false,
   ready: true,
@@ -117,7 +119,7 @@ describe('LizardRide', () => {
     fireEvent.pointerUp(leap);
     expect(s.leap).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('gun'));
-    expect(s.swapGun).toHaveBeenCalled();
+    expect(s.swapGun).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('action')).toBeNull();
     act(() => s.onStatus(status({ action: { do: 'off', to: 'lizard' } })));
     fireEvent.click(screen.getByRole('button', { name: 'Get off' }));
@@ -150,14 +152,66 @@ describe('LizardRide', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Superboost' }));
     fireEvent.keyDown(window, { key: 'Shift' });
     expect(s.boost).toHaveBeenCalledTimes(2);
+    // While it is not ready a press is remembered, so the button never goes dead.
     act(() => s.onStatus(status({ glide: true, ready: false })));
-    expect(screen.getByTestId('boost')).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByTestId('boost'));
+    expect(s.boost).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: 'Kickflip' }));
     fireEvent.keyDown(window, { key: 'k' });
     expect(s.kickflip).toHaveBeenCalledTimes(2);
     expect(s.gather).not.toHaveBeenCalled();
     act(() => s.onStatus(status({ riding: false })));
     for (const id of ['stand', 'boost', 'flip']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('takes every button as the finger comes down, once, while the other thumb steers', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ action: { do: 'jump', to: 'snail' } })));
+    fireEvent.pointerDown(screen.getByTestId('ride-stick'), {
+      pointerId: 1,
+      clientX: 80,
+      clientY: 300,
+    });
+    const calls = {
+      boost: s.boost,
+      gun: s.swapGun,
+      fireball: s.breathe,
+      stand: s.standUp,
+      flip: s.kickflip,
+      action: s.act,
+    };
+    for (const [id, call] of Object.entries(calls)) {
+      const button = screen.getByTestId(id);
+      fireEvent.pointerDown(button, { pointerId: 2 });
+      expect(call, id).toHaveBeenCalledTimes(1);
+      fireEvent.pointerUp(button, { pointerId: 2 });
+      // The click a browser sends after a lone finger counts for nothing more.
+      fireEvent.click(button, { detail: 1 });
+      expect(call, id).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('names the weapon in your hand and the next one, and swings the lightsaber', async () => {
+    const s = await mount();
+    expect(screen.getByTestId('gun').textContent).toBe('Ray gun');
+    expect(screen.getByTestId('fire').textContent).toBe('Fire');
+    act(() => s.onStatus(status({ gun: 'saber' })));
+    const button = screen.getByRole('button', {
+      name: 'Change weapon, now Lightsaber, next Ray machine gun',
+    });
+    expect(button.textContent).toBe('Lightsaber');
+    expect(screen.getByTestId('fire').textContent).toBe('Swing');
+  });
+
+  it('spits a fireball from its own button or Q, on the lizard only', async () => {
+    const s = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Fireball' }));
+    fireEvent.keyDown(window, { key: 'q' });
+    expect(s.breathe).toHaveBeenCalledTimes(2);
+    expect(s.pad.fire).toBe(false);
+    act(() => s.onStatus(status({ riding: false, snail: true })));
+    expect(screen.queryByTestId('fireball')).toBeNull();
+    expect(screen.getByTestId('gun')).toBeDefined();
   });
 
   it('as a game shows the life left, and lets you ride again when it is gone', async () => {
