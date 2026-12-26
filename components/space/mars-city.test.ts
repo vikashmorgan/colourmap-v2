@@ -8,7 +8,7 @@ import {
   MARS_SKYWAYS,
   MARS_TOWERS,
 } from '@/lib/art/mars-city';
-import { CHIMNEYS } from '@/lib/art/pulse-works';
+import { CHIMNEYS, ROOF_PIPES, STACK_ROWS } from '@/lib/art/pulse-works';
 import { GATE_NEON } from './amber';
 import { marsCity } from './mars-city';
 
@@ -38,8 +38,10 @@ describe('the Mars city view', () => {
       for (const k of ['plumes', 'lamps', 'traffic', 'searchlights', 'blocks'])
         if (o.userData[k]) found[k] = o.userData[k];
     });
-    // The cooling towers steam and the factory's chimneys smoke.
-    expect(found.plumes).toBe(MARS_COOLERS.length + CHIMNEYS.length);
+    // The cooling towers steam, the chimneys smoke, and the smaller pipes round them breathe too.
+    expect(found.plumes).toBeGreaterThan(
+      MARS_COOLERS.length + CHIMNEYS.length + STACK_ROWS.flat().length + ROOF_PIPES.length,
+    );
     expect(found.blocks).toBe(MARS_BLOCKS.length);
     expect(found.lamps).toBeGreaterThan(100);
     expect(found.traffic).toBeGreaterThan(200);

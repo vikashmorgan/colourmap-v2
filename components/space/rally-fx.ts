@@ -27,10 +27,7 @@ export class Dust {
   private mat: THREE.ShaderMaterial;
   private t = 0;
 
-  constructor(
-    readonly size: number,
-    name: 'dust' | 'smoke' = 'dust',
-  ) {
+  constructor(readonly size: number) {
     const attr = (key: string, n: number) => {
       const a = new THREE.BufferAttribute(new Float32Array(size * n), n);
       a.setUsage(THREE.DynamicDrawUsage);
@@ -82,7 +79,7 @@ export class Dust {
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 6;
-    this.points.userData[name] = size;
+    this.points.userData.dust = size;
   }
 
   puff(p: THREE.Vector3, go: THREE.Vector3, size: number, life: number, kind: PuffKind = 'dust') {

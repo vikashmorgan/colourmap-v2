@@ -28,10 +28,11 @@ import { bakeStill } from './bake';
 import { goldenCity } from './golden-city';
 import { inAir } from './mars-air';
 import { chance } from './mars-land';
-import { type Lamp, lampField, plumes, searchlights, traffic } from './mars-life';
+import { type Lamp, lampField, searchlights, traffic } from './mars-life';
 import { skin } from './mars-skin';
 import { pulseWorks } from './pulse-works';
 import { rockHouse } from './rock-house';
+import { plumes } from './smoke';
 
 export interface MarsCityView {
   group: THREE.Group;

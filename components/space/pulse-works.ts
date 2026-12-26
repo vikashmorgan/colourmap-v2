@@ -31,9 +31,12 @@ import {
   REACTOR,
   RIFTS,
   type Rift,
+  ROOF_PIPES,
+  STACK_ROWS,
   TANKS,
   type Tank,
   trestles,
+  type Vent,
   VIADUCT_HEAD,
 } from '@/lib/art/pulse-works';
 import type { Vec3 } from '@/lib/art/space';
@@ -50,8 +53,8 @@ import {
 import { antennaMast, bandDome, porthole, portholeDome, whips } from './flat-domes';
 import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
-import type { Stack } from './mars-life';
 import { later } from './slices';
+import type { Stack } from './smoke';
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -204,6 +207,9 @@ function hoopOver(
   f.add(g, paint);
 }
 
+/** How many bays of plate a vault `l` metres long has. */
+const vaultBays = (l: number) => Math.max(4, Math.round(l / 34));
+
 /**
  * A copper vault along x: bays of plate with deep light glowing in the gaps between them, a great
  * round window in each end, small ones down its sides, and the pulse running along its ridge.
@@ -215,7 +221,7 @@ function vault(f: Forge, l: number, d: number, h: number) {
   f.box([l + 4, base * 0.2, d + 4], [0, 0, 0], 'iron');
   f.box([l, base, d], [0, 0, 0], 'burnt', { plate: 9 });
   half(f, -l / 2 + 1, l / 2 - 1, r * 0.95, k, base, true);
-  const bays = Math.max(4, Math.round(l / 34));
+  const bays = vaultBays(l);
   const gap = Math.min(4, l / bays / 8);
   for (let i = 0; i < bays; i++) {
     const [a, b] = [-l / 2 + (i * l) / bays + gap / 2, -l / 2 + ((i + 1) * l) / bays - gap / 2];
@@ -255,6 +261,17 @@ function vault(f: Forge, l: number, d: number, h: number) {
     2.4,
     22,
   );
+}
+
+/** The vents on a vault's back let off steam. */
+function vaultBreath({ min, max }: MarsHall): Stack[] {
+  const [l, r, h] = [max[0] - min[0], (max[2] - min[2]) / 2, max[1]];
+  const bays = vaultBays(l);
+  return Array.from({ length: Math.ceil(bays / 2) }, (_, i) => ({
+    at: V(min[0] + ((i * 2 + 0.5) * l) / bays, h * 1.095, min[2] + r * 1.2),
+    r: r * 0.05,
+    breath: 'puff',
+  }));
 }
 
 /** The pump house: a plinth, three fat cylinders with windows, pipes in at the foot. The pistons
@@ -336,6 +353,57 @@ function chimney(f: Forge, t: Tank) {
   f.shaft([t.r * 0.8, t.r * 0.86, 6], [0, t.h - 6, 0], 'sand', { seg: 18 });
   f.shaft([t.r * 0.66, t.r * 0.66, 0.6], [0, t.h, 0], 'deep', { seg: 18 });
   f.lamp(0, t.h - 14, 0, 14, 0.5, 14, 2.4);
+}
+
+/** A small stack on the sand: some plain, some with a slim twin strapped to them, some banded all the
+ * way up like a cooled barrel. */
+function smallStack(f: Forge, { r, h }: Vent, i: number) {
+  f.shaft([r * 1.9, r * 1.6, 7], [0, 0, 0], 'iron', { seg: 12 });
+  f.shaft([r * 1.15, r * 0.8, h - 3], [0, 0, 0], i % 3 === 1 ? 'sand' : 'copper', {
+    seg: 14,
+    plate: 7,
+  });
+  f.shaft([r * 0.95, r * 1.15, 4], [0, h - 4, 0], 'burnt', { seg: 14 });
+  f.shaft([r * 0.86, r * 0.86, 0.5], [0, h, 0], 'deep', { seg: 14 });
+  const every = i % 3 === 2 ? 9 : 34;
+  for (let y = 22; y < h - 12; y += every) f.hoop(r * 1.12, r * 0.13, y, 'burnt', 0, TAU, 14);
+  if (i % 3 === 0) {
+    const [x, top] = [r * 1.9, h * 0.72];
+    f.pipe(
+      [
+        [x, 4, 0],
+        [x, top * 0.5, 0],
+        [x, top, 0],
+        [r * 0.8, top + r * 2.4, 0],
+      ],
+      r * 0.38,
+      'sand',
+      8,
+    );
+    for (const k of [0.3, 0.6, 0.9]) f.bar(V(0, top * k, 0), V(x, top * k, 0), r * 0.3, 'iron');
+  }
+  f.hoop(r * 1.18, 0.3, h - 1, 'neon', 0, TAU, 16);
+}
+
+/** A row of them: a main along its foot, and stays from each to the next, so none stands alone. */
+function stackRow(f: Forge, row: Vent[], turn: number) {
+  for (const [i, v] of row.entries()) {
+    f.at(v.x, v.y, v.z, turn, () => smallStack(f, v, i));
+    const to = row[i + 1];
+    if (!to || Math.hypot(to.x - v.x, to.z - v.z) > 40) continue;
+    const low = Math.min(v.h, to.h);
+    for (const k of [0.45, 0.85]) f.bar(V(v.x, low * k, v.z), V(to.x, low * k, to.z), 1.1, 'iron');
+    tube(f, [V(v.x, 11, v.z), V(to.x, 11, to.z)], 2.4, 'copper', 9);
+  }
+}
+
+/** How far a roof pipe's neck bends over, in its own widths. */
+const NECK = 5;
+
+/** A thin pipe off a roof, its neck bent over downwind. */
+function roofPipe(f: Forge, v: Vent) {
+  const top = v.y + v.h;
+  tube(f, [V(v.x, v.y, v.z), V(v.x, top, v.z), V(v.x - v.r * NECK, top, v.z)], v.r, 'copper', 11);
 }
 
 /** How wide a cooling tower stands at `u` of its height (0 foot, 1 lip). */
@@ -576,6 +644,10 @@ function works(f: Forge) {
   for (const t of TANKS) f.at(t.x, 0, t.z, 0, () => tank(f, t));
   f.at(VIADUCT_HEAD.x, 0, VIADUCT_HEAD.z, 0, () => viaductHead(f, VIADUCT_HEAD));
   for (const t of CHIMNEYS) f.at(t.x, 0, t.z, 0, () => chimney(f, t));
+  STACK_ROWS.forEach((row, i) => {
+    stackRow(f, row, i ? HALF : 0);
+  });
+  for (const v of ROOF_PIPES) roofPipe(f, v);
   overhead(f);
   // Tubes from tank to tank and up to the gate; the pumps' own main to the vault and the gate.
   const [t0, t1, t2, t3] = TANKS;
@@ -845,8 +917,21 @@ export function pulseWorks(): PulseWorksView {
   later(() => group.add(halos(spills, AIR.uAirT)));
   group.userData.pulseWorks = true;
   const stacks: Stack[] = [
-    ...MARS_COOLERS.map((c) => ({ at: V(c.x, c.h, c.z), steam: true })),
-    ...CHIMNEYS.map((c) => ({ at: V(c.x, c.h, c.z), steam: false })),
+    ...MARS_COOLERS.map(
+      (c): Stack => ({ at: V(c.x, c.h, c.z), r: waist(c.r, 1), breath: 'steam' }),
+    ),
+    ...CHIMNEYS.map((c): Stack => ({ at: V(c.x, c.h, c.z), r: c.r * 0.66, breath: 'smoke' })),
+    ...STACK_ROWS.flat().map(
+      (v): Stack => ({ at: V(v.x, v.y + v.h, v.z), r: v.r * 0.86, breath: v.breath }),
+    ),
+    ...ROOF_PIPES.map(
+      (v): Stack => ({
+        at: V(v.x - v.r * NECK, v.y + v.h, v.z),
+        r: v.r,
+        breath: v.breath,
+      }),
+    ),
+    ...MARS_HALLS.filter((h) => h.kind === 'vault').flatMap(vaultBreath),
   ];
   return { group, stacks, update };
 }
