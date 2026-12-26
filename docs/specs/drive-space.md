@@ -1885,3 +1885,45 @@ fight."
 - Cactuses that fight come later.
 - Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
   `components/space/mars-cacti.ts` (how they look).
+
+## Round 50: fire in the rally, and nothing flat over the track (built 2026-12-26)
+
+Asked 2026-12-26, by voice: "fire is always cool and always useful … in the space Mars rally", "Especially
+when you go fast and you get the fire that blasts as you pass. Or that blasts in front of you forward". And:
+"some of the structures above you were too flat … if it's a bridge, if it's too flat, horizontal, it looks a
+bit bad. If it has a bit of curve or diagonals, it gives it that … feeling. Being part of something that's
+dynamic". This replaces what round 28 says of the lattice legs and round 25 of the beam over the start.
+
+- **Fire mouths**: copper bowls in pairs on both edges of the track, six pairs in a run, 40 m apart. Six
+  runs, each leading up to a gate: the start and every other arch. The long stretches between stay without
+  fire, so it stays strong. A small flame always burns in each bowl; a low pipe along the edge feeds them.
+- **They blast in a run ahead of you**, one pair after another, each 1.3 seconds before you reach it. The
+  faster you go, the higher: a cough when you crawl, over 50 m at top speed, leaning the way you race. Rivals
+  set off smaller ones.
+- **A wall of fire**: above 138 m/s (you need the flame for that) your next arch bursts into fire. It runs up
+  both legs, meets at the top and fills the gate, then tears open where you come through.
+- **Fire as you move**: near top speed tongues of fire peel back off the front of the wings, and sparks fly
+  past you.
+- **It never hurts, slows or helps.** The rules of the race are the same.
+- **Heard**: a low thump with each pair, a boom with the wall.
+- **Nothing over the track is level.** The three pipe bridges are arches now: both pipes sweep up from one
+  side and down on the other, 80 m further along, on a crescent of lattice whose braces lean. Each end stands
+  in a round copper foot. The start has a copper crescent between its golden towers in place of the beam.
+- **Light for a phone**: the fires are four drawings, with fewer cards on a phone.
+- Code: `lib/art/space-rally-fire.ts` (where and when), `components/space/rally-fire.ts` (how it looks),
+  `lib/art/space-rally-works.ts` and `components/space/rally-land.ts` (the arches).
+
+## Round 51: room for more (built 2026-12-26)
+
+Asked 2026-12-26: "what's like the limits in terms of capacity of memory", with two towns full of people and a
+story still to come. Mars took about 800 MB, half of it a second copy of every shape. What must hold:
+
+- **Nothing looks different.**
+- **One copy of a shape.** Once the graphics card has a big shape of Mars or the jungle, the page lets its
+  own copy go. Such a shape can be drawn but no longer read or changed while you play. One that changes says
+  so (`DynamicDrawUsage`), and one kept from one visit to the next is marked with `keepCopy`.
+- **The jungle goes when you leave it** and is made again in its tunnel. Mars stays, as making it again would
+  hold you in the tunnel far longer.
+- **If the phone takes the graphics card away** (a call, another app) and gives it back, the place you are in
+  is made again.
+- Code: `components/space/spare.ts`, `arrival.ts`, `forget` in `scene.ts`.

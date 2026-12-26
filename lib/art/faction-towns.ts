@@ -1,0 +1,94 @@
+/**
+ * The Rebel town and the Pirate town on Mars (asked 2026-12-26: "a cool like rebel town and a cool
+ * pirate town. And they all both need their atmosphere"). Pure: where each stands, how far its
+ * sky reaches, and what stands along its street.
+ *
+ * Both are built at the size of whoever walks in them, and each is a place of its own
+ * (docs/specs/drive-towns.md): these are the spots on Mars they belong to. In each plan x runs along the street, from the gate toward its landmark, and z across it.
+ */
+
+import { MARS_SUN } from './mars-light';
+
+export interface Town {
+  x: number;
+  z: number;
+  /** How far out it stands (m). */
+  r: number;
+  /** The turn about up that lays its street the right way (three.js, +x turned). */
+  yaw: number;
+}
+
+/** Its street runs straight into the low sun. */
+export const REBEL_TOWN: Town = {
+  x: 560,
+  z: 3540,
+  r: 170,
+  yaw: Math.atan2(-MARS_SUN[2], MARS_SUN[0]),
+};
+/** The green lake with the old pumps in it: rough, and far from the gold (asked 2026-12-26: "too
+ * golden for pirates"). The town stands on its south shore, its street running down to the water. */
+export const PIRATE_LAKE = 'house';
+export const PIRATE_TOWN: Town = { x: 745, z: -676, r: 150, yaw: Math.PI / 2 };
+/** Where the water begins at its shipyard, along the street. */
+export const PIRATE_SHORE = 74;
+
+/** A place in a town's plan, in the world's x and z. */
+export function inTown(t: Town, x: number, z: number): [number, number] {
+  const [c, s] = [Math.cos(t.yaw), Math.sin(t.yaw)];
+  return [t.x + x * c + z * s, t.z - x * s + z * c];
+}
+
+/** The square under the Rebels' ship. A duel needs 13 m of floor, and room for the camera to 22
+ * (duel-arenas.ts). */
+export const MARKET = { x: 97, z: 6, floor: 13, clear: 22 };
+/** The Pirates' fighting pit: a ring of plates 15 m out. */
+export const PIT = { x: -29, z: 0, r: 15 };
+/** Their piers: how far across the street each lies, and how long it is. All start 6 m inland. */
+export const PIERS = [
+  { z: 34, long: 52 },
+  { z: 60, long: 38 },
+  { z: -26, long: 44 },
+] as const;
+export const PIER = { wide: 4.4, top: 2.4 } as const;
+
+export type TownSide = 'rebel' | 'pirate';
+export const TOWNS: Record<TownSide, { name: string; href: string; at: Town }> = {
+  rebel: { name: 'Rebel town', href: '/rebel-town', at: REBEL_TOWN },
+  pirate: { name: 'Pirate town', href: '/pirate-town', at: PIRATE_TOWN },
+};
+
+/** Where the pirates who have a name stand: three people, and three lizards at the gate and the pit.
+ * Kept clear for them (x, z, and which way they face). */
+export const PIRATE_SPOTS = {
+  hask: { x: -54, z: 8.4, yaw: Math.PI },
+  dray: { x: -88, z: -2.5, yaw: -Math.PI / 2 },
+  tamber: { x: 25, z: 9, yaw: Math.PI },
+  skarn: { x: -101, z: 5.6, yaw: -Math.PI / 2 },
+  vesk: { x: -101, z: -5.6, yaw: -Math.PI / 2 },
+  grit: { x: -9, z: 5, yaw: -Math.PI / 2 },
+} as const;
+
+/** What the part of town at a place in its plan is called. */
+export function partOf(side: TownSide, x: number, z: number): string {
+  const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
+  if (side === 'rebel') {
+    if (near(MARKET.x, MARKET.z, 32)) return 'The market';
+    if (near(96, -58, 40)) return 'The crashed ship';
+    if (x < -96) return 'The gate';
+    if (Math.abs(z) < 12) return 'The street';
+    return Math.hypot(x, z) > REBEL_TOWN.r ? 'The open sand' : 'Behind the street';
+  }
+  if (onPier(x, z)) return 'The piers';
+  if (near(PIT.x, PIT.z, PIT.r)) return 'The pit';
+  if (x < -96) return 'The gate';
+  if (x > -62 && x < -46 && z > 10 && z < 30) return 'The tavern';
+  if (x > 12) return 'The shipyard';
+  return Math.abs(z) < 11 ? 'The street' : 'Behind the towers';
+}
+
+/** Whether a place in the Pirates' plan is on one of their piers. */
+export const onPier = (x: number, z: number): boolean =>
+  PIERS.some(
+    (p) =>
+      Math.abs(z - p.z) < PIER.wide / 2 && x > PIRATE_SHORE - 6 && x < PIRATE_SHORE - 6 + p.long,
+  );

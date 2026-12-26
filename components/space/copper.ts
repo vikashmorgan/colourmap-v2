@@ -96,7 +96,7 @@ export type Shade = [number, number, number, number];
 export const PULSE = { value: 0 };
 
 /** The worked-out light, laid over three's own: sun shadow, closeness, warm spill. */
-function withBake(
+export function withBake(
   mat: THREE.MeshStandardMaterial,
   key: string,
   surface: string,
@@ -365,7 +365,11 @@ function bakeBands(
 }
 
 /** Soft warm halos on every lamp, one drawing. */
-export function halos(spills: Spill[], time: { value: number }): THREE.Mesh {
+export function halos(
+  spills: Spill[],
+  time: { value: number },
+  colour: string = GATE_NEON,
+): THREE.Mesh {
   const shown = spills.filter((s) => s.halo > 0);
   const g = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
@@ -377,7 +381,7 @@ export function halos(spills: Spill[], time: { value: number }): THREE.Mesh {
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
   const look = new Float32Array(shown.flatMap((s, i) => [s.blink, (i * 0.618) % 1]));
   g.setAttribute('aLook', new THREE.InstancedBufferAttribute(look, 2));
-  const c = new THREE.Color(GATE_NEON).convertLinearToSRGB();
+  const c = new THREE.Color(colour).convertLinearToSRGB();
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
@@ -434,7 +438,7 @@ export class Forge {
     amber: [],
     pulse: [],
   };
-  private here = new THREE.Matrix4();
+  protected here = new THREE.Matrix4();
   private gilding = false;
 
   /** Everything `build` adds stands at this spot, turned by `turn` about up (or by `q`). */

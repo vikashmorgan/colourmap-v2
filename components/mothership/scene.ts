@@ -28,6 +28,7 @@ import {
   temple,
 } from '@/components/mothership/rooms';
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
+import { buildPirate, type PirateView } from '@/components/pirates/crew';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
@@ -62,6 +63,7 @@ import {
   YOUR_PAD,
   YOUR_SHIP,
 } from '@/lib/art/mothership';
+import { PIRATES, type PirateId } from '@/lib/art/pirates';
 import { robotById } from '@/lib/art/robots';
 import { EMBER_KINDS, type EmberKind } from '@/lib/art/space';
 import {
@@ -78,6 +80,7 @@ import {
   stepInvasion,
 } from '@/lib/art/space-crabs';
 import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
+import { isPhone } from '@/lib/art/space-quality';
 
 export interface MothershipStatus {
   room: RoomId;
@@ -101,6 +104,11 @@ const PACES: [RebelKind, number, number, number][] = [
   ['lanternVisor', 9.4, 140, 30],
   ['lanternRim', 4, 110, 40],
 ];
+
+/** How much bigger than life the pirates stand, next to you. */
+const PIRATE_SCALE = 1.6;
+/** They turn their heads to you from this far (m). */
+const NOTICED = 14;
 
 /** Robots at work round your ship on the pod. */
 const CREW = ['spindle', 'rusk', 'orbit'];
@@ -164,6 +172,11 @@ export class MothershipScene {
     guard?: boolean;
     feet?: Walker;
   }[] = [];
+  private phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  private pirates: PirateView[] = [];
+  /** Pirates still to come in, one a frame, so the ship opens at once. */
+  private coming: PirateId[] = [];
+  private key = new THREE.SpotLight('#ffc48a', 0, 60, 0.5, 0.9, 1.2);
   private robots: { v: RobotView; a: number }[] = [];
   private parked: FighterView[] = [];
   private yours: FighterView | null = null;
@@ -301,6 +314,41 @@ export class MothershipScene {
     const tube = pirateTube();
     this.rooms.push(this.ball, tube);
     this.scene.add(this.ball.group, tube.group);
+    // One low warm lamp from the side, so they stand out of the dark.
+    this.key.position.set(16, 8, -40);
+    this.key.target.position.set(-2, 2, -23);
+    this.scene.add(this.key, this.key.target);
+    const [first, ...rest] = PIRATES.map((p) => p.id);
+    this.bringIn(first);
+    this.coming = rest;
+  }
+
+  private bringIn(id: PirateId) {
+    const who = PIRATES.find((p) => p.id === id);
+    if (!who) return;
+    // On a phone they wear far fewer hairs.
+    const v = buildPirate(id, this.env, !this.phone);
+    v.group.scale.multiplyScalar(PIRATE_SCALE);
+    v.group.position.set(who.at[0], 0, who.at[1]);
+    v.group.rotation.y = who.yaw;
+    const under = footShadow(2.1);
+    under.position.set(who.at[0], 0.03, who.at[1]);
+    this.scene.add(v.group, under);
+    this.pirates.push(v);
+  }
+
+  /** The pirates breathe, and turn their heads to you when you come near. */
+  private drawPirates(t: number) {
+    const next = this.coming.shift();
+    if (next) this.bringIn(next);
+    this.key.intensity = 130 + 420 * this.ship.lights;
+    const [x, z] = this.ship.you.pos;
+    for (const v of this.pirates) {
+      const { x: px, z: pz } = v.group.position;
+      const turn = Math.atan2(x - px, z - pz) - v.group.rotation.y;
+      const near = Math.hypot(x - px, z - pz) < NOTICED;
+      v.update(t, near ? Math.atan2(Math.sin(turn), Math.cos(turn)) : 0);
+    }
   }
 
   /** Puts a ship on the pod (the one you will fly). */
@@ -432,6 +480,7 @@ export class MothershipScene {
     this.sacred?.setOpen(s.sealOpen ? Math.min(1, s.stairs * 2) : 0, s.stairs);
     this.shrine?.setHoly(s.holy);
     this.ball?.setLights(s.lights);
+    if (this.ball) this.drawPirates(t);
     // You.
     const y = this.you.group;
     y.position.set(s.you.pos[0], s.you.y, s.you.pos[1]);
@@ -637,6 +686,7 @@ export class MothershipScene {
   dispose() {
     cancelAnimationFrame(this.raf);
     for (const r of this.rebels) r.v.dispose();
+    for (const v of this.pirates) v.dispose();
     for (const r of this.robots) r.v.dispose();
     for (const f of this.parked) f.dispose();
     this.yours?.dispose();
@@ -653,6 +703,20 @@ export class MothershipScene {
     this.env?.dispose();
     letGo(this.renderer);
   }
+}
+
+/** The dark under somebody's feet, gone at its rim, `r` across (m). */
+export function footShadow(r: number): THREE.Mesh {
+  const geo = new THREE.CircleGeometry(r, 32);
+  const shade = new Float32Array(geo.attributes.position.count * 4);
+  shade[3] = 0.62;
+  geo.setAttribute('color', new THREE.BufferAttribute(shade, 4));
+  const m = new THREE.Mesh(
+    geo,
+    new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+  );
+  m.rotation.x = -Math.PI / 2;
+  return m;
 }
 
 /** A straight corridor along z: floor, walls, a low roof and two lines of orange light. */

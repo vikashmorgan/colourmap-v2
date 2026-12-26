@@ -1,0 +1,130 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TownStatus } from '@/components/town/scene';
+
+class FakeScene {
+  static made: FakeScene[] = [];
+  static broken = false;
+  side: string;
+  who: string;
+  pad = { x: 0, y: 0, run: false };
+  onStatus: (s: TownStatus) => void = () => {};
+  turned: [number, number][] = [];
+  disposed = false;
+  resize = vi.fn();
+  constructor(_c: HTMLCanvasElement, opts: { side: string; who: string }) {
+    if (FakeScene.broken) throw new Error('no WebGL');
+    this.side = opts.side;
+    this.who = opts.who;
+    FakeScene.made.push(this);
+  }
+  setWho(who: string) {
+    this.who = who;
+  }
+  turnHead(dx: number, dy: number) {
+    this.turned.push([dx, dy]);
+  }
+  dispose() {
+    this.disposed = true;
+  }
+}
+vi.mock('@/components/town/scene', () => ({ TownScene: FakeScene }));
+
+import TownWalk from './TownWalk';
+
+async function mount(side: 'rebel' | 'pirate' = 'rebel') {
+  const view = render(<TownWalk side={side} />);
+  await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+  return { ...view, scene: FakeScene.made[0] };
+}
+
+beforeEach(() => {
+  FakeScene.made = [];
+  FakeScene.broken = false;
+  sessionStorage.clear();
+});
+afterEach(cleanup);
+
+describe('walking through a town', () => {
+  it('says where you are going until it is built, then where you stand', async () => {
+    const { scene } = await mount();
+    expect(screen.getByRole('status').textContent).toContain('Rebel town');
+    act(() => scene.onStatus({ ready: true, part: 'The market' }));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByTestId('part').textContent).toBe('The market');
+  });
+
+  it('leads to the other town and to Space', async () => {
+    await mount('pirate');
+    expect(screen.getByRole('heading').textContent).toBe('Pirate town');
+    expect(screen.getByRole('link', { name: 'Rebel town' }).getAttribute('href')).toBe(
+      '/rebel-town',
+    );
+    expect(screen.getByRole('link', { name: 'Space' }).getAttribute('href')).toBe(
+      '/geometry-field/space',
+    );
+  });
+
+  it('walks with the thumb stick and stands still when you let go', async () => {
+    const { scene } = await mount();
+    const stick = screen.getByTestId('walk-stick');
+    fireEvent.pointerDown(stick, { pointerId: 1, clientX: 80, clientY: 500 });
+    fireEvent.pointerMove(stick, { pointerId: 2, clientX: 80, clientY: 300 });
+    expect(scene.pad.y).toBe(0);
+    fireEvent.pointerMove(stick, { pointerId: 1, clientX: 80, clientY: 380 });
+    expect(scene.pad.y).toBeGreaterThan(0.9);
+    expect(scene.pad.run).toBe(true);
+    fireEvent.pointerUp(stick, { pointerId: 1 });
+    expect(scene.pad).toEqual({ x: 0, y: 0, run: false });
+  });
+
+  it('turns your head with the other finger while you walk', async () => {
+    const { scene } = await mount();
+    fireEvent.pointerDown(screen.getByTestId('walk-stick'), {
+      pointerId: 1,
+      clientX: 80,
+      clientY: 500,
+    });
+    const picture = screen.getByTestId('town-canvas');
+    fireEvent.pointerDown(picture, { pointerId: 2, clientX: 300, clientY: 200 });
+    fireEvent.pointerMove(picture, { pointerId: 2, clientX: 320, clientY: 190 });
+    fireEvent.pointerMove(picture, { pointerId: 2, clientX: 330, clientY: 190 });
+    fireEvent.pointerUp(picture, { pointerId: 2 });
+    fireEvent.pointerMove(picture, { pointerId: 2, clientX: 400, clientY: 190 });
+    expect(scene.turned).toEqual([
+      [20, -10],
+      [10, 0],
+    ]);
+  });
+
+  it('walks with the keys, and lets go of them when the window is left', async () => {
+    const { scene } = await mount();
+    fireEvent.keyDown(window, { key: 'w' });
+    fireEvent.keyDown(window, { key: 'Shift' });
+    expect(scene.pad).toEqual({ x: 0, y: 1, run: true });
+    fireEvent.keyUp(window, { key: 'Shift' });
+    expect(scene.pad.run).toBe(false);
+    fireEvent.blur(window);
+    expect(scene.pad.y).toBe(0);
+  });
+
+  it('swaps who you are', async () => {
+    const { scene } = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
+    expect(scene.who).toBe('shades');
+  });
+
+  it('lets go of a town when you leave it for the other', async () => {
+    const { scene, rerender } = await mount();
+    rerender(<TownWalk side="pirate" />);
+    await waitFor(() => expect(FakeScene.made).toHaveLength(2));
+    expect(scene.disposed).toBe(true);
+    expect(FakeScene.made[1].side).toBe('pirate');
+  });
+
+  it('says so when it cannot open', async () => {
+    FakeScene.broken = true;
+    render(<TownWalk side="rebel" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('WebGL');
+  });
+});

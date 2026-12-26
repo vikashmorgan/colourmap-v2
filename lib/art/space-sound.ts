@@ -88,7 +88,7 @@ function at(ear: Ear, pos: Vec3, kind: CueKind, gain: number, reach = 1, pitch =
 /** A sound in your own cockpit: full, centred. */
 const own = (kind: CueKind, gain: number, pitch = 1): Cue => ({ kind, gain, pan: 0, pitch });
 
-/** The Mars Rally's sounds: the count, the flag, a gate, a lap, a landing, the lake. */
+/** The Mars Rally's sounds: the count, the flag, a gate, a lap, a landing, the lake, the fires. */
 function rallyCue(what: RallyNews): Cue | null {
   if (what === 'count') return own('radio', 0.45, 0.8);
   if (what === 'go') return own('sonic', 0.6);
@@ -96,6 +96,8 @@ function rallyCue(what: RallyNews): Cue | null {
   if (what === 'lap' || what === 'finish') return own('chime', 0.5);
   if (what === 'lost') return own('jam', 0.3);
   if (what === 'hot') return own('chime', 0.25, 0.8);
+  if (what === 'blast') return own('boom', 0.2, 1.4);
+  if (what === 'wall') return own('sonic', 0.5, 0.75);
   return own('bump', what === 'land' ? 0.45 : 0.25, what === 'land' ? 0.8 : 1.3);
 }
 
