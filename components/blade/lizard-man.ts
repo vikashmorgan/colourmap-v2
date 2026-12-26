@@ -435,6 +435,8 @@ export function dressLizard(
   chest: THREE.Group,
   hips: THREE.Group,
   env: THREE.Texture | null,
+  /** The drifter's hat and neckerchief. */
+  hatted = true,
 ) {
   dressTrunk(m, kind, chest, hips);
   const head = new THREE.Group();
@@ -442,13 +444,13 @@ export function dressLizard(
   skull.group.scale.setScalar(SNOUT);
   skull.group.position.set(0, 0.2, 0.02);
   head.add(skull.group);
-  if (kind === 'drifter') {
+  if (kind === 'drifter' && hatted) {
     const h = hat();
     h.position.set(0, 0.305, 0.035);
     h.rotation.x = -0.14;
     head.add(h);
     chest.add(neckerchief());
-  } else {
+  } else if (kind === 'sneak') {
     head.add(
       mesh(
         [0.13, 0.06, -0.01, -0.07].map((z, i) =>
