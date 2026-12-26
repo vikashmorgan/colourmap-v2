@@ -34,6 +34,8 @@ function make(side: TownSide, built = true) {
   const canvas = document.createElement('canvas');
   canvas.width = 900;
   canvas.height = 600;
+  // As on a phone: the pirates come with few hairs, which is far quicker to make.
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
   scene = new TownScene(canvas, { side, autoplay: false });
   made.length = 0;
   scene.onStatus = (s) => made.push(s);
@@ -48,7 +50,10 @@ const seen = () => {
   return p;
 };
 
-afterEach(() => scene.dispose());
+afterEach(() => {
+  scene.dispose();
+  vi.unstubAllGlobals();
+});
 
 describe('a town as a place of its own', () => {
   it('is built a little at a time, and drawn once it stands', () => {
