@@ -137,7 +137,13 @@ describe('the lizard ride, drawn', () => {
     expect(mouth().distanceTo(new THREE.Vector3(mx, my, mz))).toBeLessThan(1.6);
     events.length = 0;
     run(1.5, { fire: true });
-    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['spit', 'swipe']));
+    expect(events.map((e) => e.type)).toContain('swipe');
+    expect(events.map((e) => e.type)).not.toContain('spit');
+    expect(statuses.at(-1)?.fire).toBe(true);
+    expect(s.breathe()).toBe(true);
+    run(0.1);
+    expect(events.map((e) => e.type)).toContain('spit');
+    expect(s.status().fire).toBe(false);
     run(3);
     expect(events.some((e) => e.type === 'burn')).toBe(true);
 
@@ -213,7 +219,45 @@ describe('the lizard ride, drawn', () => {
     run(0.2);
   });
 
+  it('cuts a crab in two with the lightsaber, in the saddle and on foot', () => {
+    for (const foot of [false, true]) {
+      s.again();
+      s.ride.wait = 60;
+      run(0.2);
+      if (foot) expect(s.act()).toBe(true);
+      s.ride.gun = 'saber';
+      const { pos, yaw } = foot ? s.ride.you : s.ride.lizard;
+      const far = foot ? 3 : 6;
+      s.ride.crabs.push({
+        id: 9000 + Number(foot),
+        kind: 'scuttler',
+        pos: [pos[0] + Math.sin(yaw) * far, pos[1] + Math.cos(yaw) * far],
+        y: 0,
+        hp: 1,
+        yaw: 0,
+        state: 'back',
+        since: -99,
+        side: 1,
+        turnAt: 99,
+        push: [0, 0],
+        hurt: 0,
+      });
+      events.length = 0;
+      run(0.6, { fire: true });
+      expect(events.some((e) => e.type === 'cut' && e.down)).toBe(true);
+      expect(s.saber.hilt.visible).toBe(true);
+      expect(s.saber.falling).toBe(1);
+      run(8);
+      expect(s.saber.falling).toBe(0);
+    }
+    s.ride.gun = 'ray';
+    s.again();
+    run(0.1);
+    expect(s.saber.hilt.visible).toBe(false);
+  });
+
   it('changes gun, and lets you off, off to walk, and on again', () => {
+    expect(s.swapGun()).toBe('saber');
     expect(s.swapGun()).toBe('machine');
     expect(statuses.at(-1)?.gun).toBe('machine');
     run(2);

@@ -5,6 +5,7 @@ import {
   BACK_UP,
   BITE,
   boost,
+  breathe,
   broodOf,
   CLAW,
   crabsLeft,
@@ -46,6 +47,7 @@ import {
   WALK,
   youAt,
 } from './lizard-ride';
+import { SABER } from './ride-saber';
 import { CRABS, type Crab, type CrabKind, waveOf } from './space-crabs';
 
 const FLAT: Land = { floor: () => 0, hold: (p) => p };
@@ -132,14 +134,13 @@ describe('riding', () => {
     expect(r.lizard.air).toBe(false);
   });
 
-  it('jumps higher the longer Leap is held, and gathers nothing in the air', () => {
+  it('jumps higher the longer Leap is held', () => {
     const top = (hold: number) => {
       const r = quiet();
       expect(gather(r)).toBe(true);
       run(r, hold);
       expect(r.lizard.air).toBe(false);
       expect(leap(r)).toBe(true);
-      expect(gather(r)).toBe(false);
       let high = 0;
       for (let i = 0; i < 90; i++) {
         run(r, 1 / 30);
@@ -235,13 +236,13 @@ describe('one hand for the gun', () => {
     expect(r.popped).toBe(1);
   });
 
-  it('kills with the machine gun’s bolts as well, and changes gun both ways', () => {
+  it('kills with the machine gun’s bolts as well, and goes round all three weapons', () => {
     const r = quiet();
-    expect(swapGun(r)).toBe('machine');
+    r.gun = 'machine';
     put(r, [0, 40]);
     const e = run(r, 4, go({ fire: true }));
     expect(types(e)).toContain('pop');
-    expect(swapGun(r)).toBe('ray');
+    expect([swapGun(r), swapGun(r), swapGun(r)]).toEqual(['ray', 'saber', 'machine']);
   });
 
   it('fires from over the lizard, lower on foot, and a shot ends in the dune it meets', () => {
@@ -256,8 +257,71 @@ describe('one hand for the gun', () => {
     stepRide(r, dune, go({ fire: true }), 1 / 60);
     expect(types(takeEvents(r))).toContain('wall');
     // And the machine gun's bolts end there too.
-    swapGun(r);
+    r.gun = 'machine';
     expect(types(run(r, 1.5, go({ fire: true }), dune))).toContain('wall');
+  });
+});
+
+describe('your lightsaber', () => {
+  const armed = () => {
+    const r = quiet();
+    r.gun = 'saber';
+    return r;
+  };
+
+  it('swings from side to side while Fire is held, ends the cut you let go in, and shoots nothing', () => {
+    const r = armed();
+    const e = run(r, SABER.time * 2.5, go({ fire: true }));
+    expect(e.map((x) => x.type === 'slash' && x.side)).toEqual([1, -1, 1]);
+    run(r, 0.05);
+    expect(r.cut).not.toBeNull();
+    expect(run(r, SABER.time)).toEqual([]);
+    expect(r.cut).toBeNull();
+  });
+
+  it('cuts a small crab down at once, which is gone and counted, and leaves the far one alone', () => {
+    const r = armed();
+    const near = put(r, [2, 5]);
+    const far = put(r, [0, 30]);
+    const e = run(r, SABER.time, go({ fire: true }));
+    expect(e.find((x) => x.type === 'cut')).toMatchObject({ id: near.id, side: 1, down: true });
+    expect(types(e)).not.toContain('pop');
+    expect(r.crabs).toEqual([far]);
+    expect(far.hp).toBe(CRABS.scuttler.hp);
+    expect(r.popped).toBe(1);
+  });
+
+  it('takes more than one cut for a big one, and shoves it off', () => {
+    const r = armed();
+    const c = put(r, [0, 6], 'brute');
+    const e = run(r, SABER.time, go({ fire: true }));
+    expect(e.find((x) => x.type === 'cut')).toMatchObject({ down: false });
+    expect(c.hp).toBe(CRABS.brute.hp - SABER.damage);
+    expect(c.push[1]).toBeGreaterThan(0);
+  });
+
+  it('does not reach behind you, and reaches less far on foot', () => {
+    const cuts = (pos: [number, number], foot: boolean) => {
+      const r = armed();
+      if (foot) act(r, FLAT);
+      const [x, z] = foot ? r.you.pos : [0, 0];
+      const c = put(r, [x + pos[0], z + pos[1]], 'brute');
+      c.state = 'back';
+      c.since = -99;
+      return types(run(r, SABER.time, go({ fire: true }))).includes('cut');
+    };
+    expect(cuts([0, 7], false)).toBe(true);
+    expect(cuts([0, -5], false)).toBe(false);
+    expect(cuts([0, 7], true)).toBe(false);
+    expect(cuts([0, 4], true)).toBe(true);
+  });
+
+  it('is dropped out of its cut when you change weapon', () => {
+    const r = armed();
+    run(r, 0.1, go({ fire: true }));
+    swapGun(r);
+    expect(r.cut).toBeNull();
+    expect(takeEvents(r)).toEqual([{ type: 'draw', weapon: 'machine' }]);
   });
 });
 
@@ -386,30 +450,41 @@ describe('up on its back legs, with claws and fire', () => {
     expect(run(r, 1).some((e) => e.type === 'swipe')).toBe(false);
   });
 
-  it('spits while Fire is held, faster stood up', () => {
-    const spits = (up: boolean) => {
-      const r = start();
-      if (up) standUp(r);
-      run(r, 1);
-      return run(r, 4, go({ fire: true })).filter((e) => e.type === 'spit').length;
-    };
-    expect(spits(false)).toBe(Math.ceil(4 / SPIT.every.four));
-    expect(spits(true)).toBeGreaterThanOrEqual(Math.floor(4 / SPIT.every.two));
-    const r = start();
+  it('spits one fireball when told to, never with the gun, and sooner again stood up', () => {
+    const spits = (e: RideEvent[]) => e.filter((x) => x.type === 'spit').length;
+    const r = quiet();
+    expect(spits(run(r, 3, go({ fire: true })))).toBe(0);
+    expect(breathe(r)).toBe(true);
+    expect(spits(run(r, 0.1))).toBe(1);
+    expect(breathe(r)).toBe(false);
+    expect(spits(run(r, SPIT.every.four))).toBe(0);
+    standUp(r);
+    run(r, 1);
+    expect(breathe(r)).toBe(true);
+    run(r, SPIT.every.two + 0.05);
+    expect(breathe(r)).toBe(true);
+    // In a kickflip it waits until it is the right way up.
+    run(r, SPIT.every.two + 0.05);
+    kickflip(r);
+    expect(breathe(r)).toBe(true);
+    expect(spits(run(r, FLIP.time / 2))).toBe(0);
+    expect(spits(run(r, FLIP.time))).toBe(1);
+    run(r, 3);
     act(r, FLAT);
-    expect(run(r, 2, go({ fire: true })).some((e) => e.type === 'spit')).toBe(false);
+    expect(breathe(r)).toBe(false);
   });
 
   it('a fireball bursts on what it meets and burns every crab close by', () => {
     const r = start();
     r.wait = 60;
     r.crabs = [crab(1, 'brute', [0, 30]), crab(2, 'brute', [3, 31]), crab(3, 'brute', [40, 30])];
-    r.cool = 99;
-    run(r, 1 / 60, go({ fire: true }));
+    breathe(r);
     const burns = run(r, 1.2).filter((e) => e.type === 'burn');
     expect(burns).toHaveLength(1);
     const left = CRABS.brute.hp - SPIT.damage;
-    expect(r.crabs.map((c) => c.hp)).toEqual([left, left, CRABS.brute.hp]);
+    expect(r.crabs.map((c) => c.hp).filter((hp) => hp > 0)).toEqual(
+      [left, left, CRABS.brute.hp].filter((hp) => hp > 0),
+    );
     expect(r.balls).toEqual([]);
   });
 
@@ -453,11 +528,50 @@ describe('up on its back legs, with claws and fire', () => {
     for (let t = 0; t < 3 && r.lizard.air; t += 0.05) run(r, 0.05);
     expect(r.lizard.air).toBe(false);
     expect(r.lizard.glide).toBeNull();
-    // It runs on by itself, and is not ready yet.
-    expect(boost(r)).toBe(false);
-    run(r, GLIDE.rest);
-    expect(r.lizard.speed).toBeGreaterThan(RUN - 1);
+    // It runs on by itself first: asked for now, the next one comes after that.
     expect(boost(r)).toBe(true);
+    expect(boost(r)).toBe(false);
+    run(r, GLIDE.rest / 2);
+    expect(r.lizard.air).toBe(false);
+    expect(r.lizard.speed).toBeGreaterThan(RUN - 1);
+    expect(types(run(r, GLIDE.rest))).toContain('wings');
+  });
+
+  it('opens its wings from a run, a stand, and going up or down in a leap', () => {
+    for (const how of ['run', 'stand', 'up', 'down']) {
+      const r = quiet();
+      if (how === 'stand') standUp(r);
+      run(r, 2, go({ y: 1 }));
+      if (how === 'up' || how === 'down') leap(r);
+      run(r, how === 'down' ? 1 : 0.2, go({ y: 1 }));
+      expect(boost(r), how).toBe(true);
+      const from = r.lizard.y;
+      expect(types(run(r, 0.1, go({ y: 1 }))), how).toContain('wings');
+      run(r, 1.5, go({ y: 1 }));
+      expect(r.lizard.y, how).toBeGreaterThan(from + 2);
+      expect(r.lizard.speed, how).toBeGreaterThan(RUN);
+    }
+  });
+
+  it('opens them again in a leap straight after a glide, on Leap itself pressed twice', () => {
+    const r = quiet();
+    boost(r);
+    for (let t = 0; t < 9 && r.lizard.glide !== null; t += 0.05) run(r, 0.05);
+    expect(r.lizard.rest).toBeGreaterThan(0);
+    expect(leap(r)).toBe(true);
+    run(r, 0.3);
+    expect(gather(r)).toBe(true);
+    expect(r.lizard.glide).toBeCloseTo(GLIDE.time);
+    expect(gather(r)).toBe(false);
+  });
+
+  it('forgets the next superboost when you pull back', () => {
+    const r = quiet();
+    boost(r);
+    for (let t = 0; t < 9 && r.lizard.glide !== null; t += 0.05) run(r, 0.05);
+    boost(r);
+    run(r, 0.1, go({ y: -1 }));
+    expect(types(run(r, 3))).not.toContain('wings');
   });
 
   it('steers in a glide, comes down early when pulled back, and opens its wings in a leap', () => {
