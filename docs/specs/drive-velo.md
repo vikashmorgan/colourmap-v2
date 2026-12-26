@@ -33,7 +33,7 @@ Lantern, stays as he is and rides the lizard.
 - **The bell** is all there is against the space crabs; there is no gun. Its rings of light run out
   20 m, and every crab they reach is thrown through the air, head over heels, and bursts where it
   lands. It rings again after 0.9 s.
-- **Crabs** dig out of the sand in the lizard ride's waves. One that gets a pinch in makes the bicycle
+- **Crabs** dig out of the sand in the lizard ride's waves, the rare golden one among them. One that gets a pinch in makes the bicycle
   wobble and lose most of its speed. Nothing else is lost: there is no life and no end.
 - **Left alone** for 4 s with no crab about, the camera walks round to the rider's face, and the rider
   waves. Any touch of the controls brings it back.

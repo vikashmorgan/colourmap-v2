@@ -29,6 +29,7 @@ import { antennaMast, bandDome, porthole, portholeDome } from './flat-domes';
 import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { NEAR_TRAINS, railLight } from './rail-light';
+import { later } from './slices';
 
 const TAU = Math.PI * 2;
 const HALF = Math.PI / 2;
@@ -550,7 +551,7 @@ export function marsRail(): MarsRailView {
     if (!m.userData.air) inAir(m, { key: `cliff-${m.type}` });
   };
   const spills: Spill[] = [];
-  for (let i = 0; i < RAIL_PIERS.length; i += PIECE) {
+  const line = (i: number) => {
     const some = RAIL_PIERS.slice(i, i + PIECE);
     const [first, last] = [some[0], some[some.length - 1]];
     const mid = V((first.x + last.x) / 2, 120, (first.z + last.z) / 2);
@@ -569,8 +570,9 @@ export function marsRail(): MarsRailView {
       dress,
     );
     group.add(made.works);
-  }
-  for (const stop of RAIL_STOPS) {
+  };
+  for (let i = 0; i < RAIL_PIERS.length; i += PIECE) later(() => line(i));
+  const station = (stop: (typeof RAIL_STOPS)[number]) => {
     const made = nearAndFar(
       (f) => stopHall(f, stop),
       sun,
@@ -583,11 +585,12 @@ export function marsRail(): MarsRailView {
     made.works.userData.stop = stop.id;
     group.add(made.works);
     spills.push(...made.spills);
-  }
+  };
+  for (const stop of RAIL_STOPS) later(() => station(stop));
   const trains = cars(plain, dress);
   const rides = lifts(plain, dress);
   const light = railLight();
-  group.add(trains.group, ...rides.meshes, halos(spills, AIR.uAirT), light.group);
+  later(() => group.add(trains.group, ...rides.meshes, halos(spills, AIR.uAirT), light.group));
   group.userData.rail = RAIL_PIERS.length;
   const eye = V(0, 0, 0);
   const update = (t: number, camera?: THREE.Camera) => {

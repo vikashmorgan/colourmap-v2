@@ -24,6 +24,7 @@ import { Dust, LongShadow, Tracks } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
 import { type WayView, wayView } from './rally-way';
 import { type WorksView, worksView } from './rally-works';
+import { later } from './slices';
 
 /** How many puffs hang in the air at most: fewer on a phone. */
 export const DUST = { desk: 620, phone: 280 };
@@ -105,13 +106,14 @@ export class RallyView {
   constructor(phone = false) {
     this.way = wayView(phone);
     this.group.userData.rally = true;
-    this.group.add(
-      plain(),
-      buttes(phone ? AROUND.phone : AROUND.desk),
-      stones(phone ? 380 : 620),
-      lake(),
-      camps(this.time),
-    );
+    for (const make of [
+      plain,
+      () => buttes(phone ? AROUND.phone : AROUND.desk),
+      () => stones(phone ? 380 : 620),
+      lake,
+      () => camps(this.time),
+    ])
+      later(() => this.group.add(make()));
     this.group.add(this.way.group, this.works.group, this.smoke.points);
     this.group.add(...this.crystals.map((c) => c.group));
     this.dust = new Dust(phone ? DUST.phone : DUST.desk);

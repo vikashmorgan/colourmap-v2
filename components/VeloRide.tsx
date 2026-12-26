@@ -13,6 +13,7 @@ import type { VeloScene, VeloStatus } from '@/components/ride/velo-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { SpaceSound } from '@/components/space/sound';
 import { veloCue } from '@/lib/art/velo-sound';
+import { tap } from '@/lib/hooks/tap';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -328,7 +329,7 @@ export default function VeloRide() {
           type="button"
           data-testid="rockets"
           disabled={!status.ready}
-          onClick={() => sceneRef.current?.rockets()}
+          {...tap(() => sceneRef.current?.rockets())}
           style={{
             ...pill,
             padding: '12px 20px',
@@ -344,7 +345,7 @@ export default function VeloRide() {
           <button
             type="button"
             data-testid="hop"
-            onPointerDown={() => sceneRef.current?.hop()}
+            {...tap(() => sceneRef.current?.hop())}
             style={{ ...round(72), fontSize: 16 }}
           >
             Hop
@@ -352,7 +353,7 @@ export default function VeloRide() {
           <button
             type="button"
             data-testid="bell"
-            onPointerDown={() => sceneRef.current?.bell()}
+            {...tap(() => sceneRef.current?.bell())}
             style={{
               ...round(96),
               border: '1px solid rgba(242,172,58,0.9)',

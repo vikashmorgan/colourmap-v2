@@ -20,6 +20,7 @@ import {
   ledgeAt,
   ledgeDepth,
   middleAt,
+  openAt,
   SHAFT_DEEP,
   wallAt,
 } from '@/lib/art/deep-dive';
@@ -499,6 +500,27 @@ export function deepDive(phone: boolean): DiveView {
   dawn.rotation.x = -Math.PI / 2;
   dawn.scale.setScalar(105);
 
+  // The lip of the opening: a soft ring of light that widens with the ground.
+  const lip = add(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: { uOpen: u.uOpen },
+        vertexShader:
+          'varying vec2 vU; void main(){ vU = position.xy * 95.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uOpen; varying vec2 vU;
+          void main(){ float r = length(vU); float d = r - 33.0 * uOpen; float ring = exp(-d * d / 26.0) * 0.55 + exp(-abs(d) / 13.0) * 0.45;
+            float edge = smoothstep(95.0, 60.0, r); gl_FragColor = vec4(mix(vec3(0.85, 0.32, 0.07), vec3(1.0, 0.80, 0.46), ring) * ring * edge * smoothstep(0.0, 0.12, uOpen), 1.0); }`,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        ...light,
+      }),
+    ),
+    'lip',
+  );
+  lip.rotation.x = -Math.PI / 2;
+  lip.scale.setScalar(95);
+
   const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1200);
   const [look, up, off] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const lean = new THREE.Euler();
@@ -524,7 +546,9 @@ export function deepDive(phone: boolean): DiveView {
       u.uAt.value = depth;
       u.uBottom.value = bottom;
       // The ground opens ahead of you.
-      u.uOpen.value = extra > 0 ? 1 : 1 - (1 - Math.min(1, secs / 0.42)) ** 3;
+      u.uOpen.value = extra > 0 ? 1 : openAt(secs);
+      // Its lip glows as it opens, and is gone once you are past it.
+      lip.visible = depth < 20 && extra === 0;
       // The ground turns well below you, out of sight until you are on your way.
       u.uTurn.value = SHAFT_DEEP * 0.5 + extra;
       view.worldShows = depth < 0 || bottom - depth < DAWN;

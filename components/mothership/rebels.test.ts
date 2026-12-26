@@ -42,13 +42,17 @@ describe('the Rebels', () => {
     expect(tanks).toBe(2);
     expect(parts).toEqual(expect.arrayContaining(['face', 'hair', 'lens', 'shirt', 'collar']));
     expect(parts).not.toContain('visor');
-    // The gun sits in his hand where the Lantern has it.
-    const [a, b] = [lantern, shades].map((r) => {
+    // Each has the gun in his own right hand, by his side, at the gun's own size.
+    for (const r of [lantern, shades]) {
       const gun = new THREE.Object3D();
       r.hold(gun);
-      return gun.position.y;
-    });
-    expect(b).toBe(a);
+      r.group.updateMatrixWorld(true);
+      const at = gun.getWorldPosition(new THREE.Vector3());
+      expect(at.x).toBeLessThan(-0.3);
+      expect(at.y).toBeGreaterThan(0.8);
+      expect(at.y).toBeLessThan(1.3);
+      expect(gun.getWorldScale(new THREE.Vector3()).x).toBeCloseTo(1, 5);
+    }
   });
 
   it('gives the Nomad an upright lance taller than he is', () => {
@@ -83,7 +87,7 @@ describe('the Rebels', () => {
     expect(size.z / size.y).toBeCloseTo(0.285 / 0.28, 1);
   });
 
-  it('gives the Lantern a rounded suit: air tanks on the back and no boxes above the boots', () => {
+  it('gives the Lantern a rounded suit: air tanks on the back and no boxes anywhere', () => {
     const ball = buildRebel('lanternBall');
     let tanks = 0;
     let boxes = 0;
@@ -92,7 +96,26 @@ describe('the Rebels', () => {
       if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BoxGeometry) boxes++;
     });
     expect(tanks).toBe(2);
-    expect(boxes).toBe(2);
+    expect(boxes).toBe(0);
+  });
+
+  it('bends your knees as you walk, with one foot always on the floor', () => {
+    const you = buildRebel('lanternBall');
+    const soles: THREE.Object3D[] = [];
+    you.group.traverse((o) => {
+      if (o.userData.part === 'greave') soles.push(o.parent?.parent as THREE.Object3D);
+    });
+    expect(soles).toHaveLength(2);
+    let bent = 0;
+    for (let t = 0; t < 1; t += 0.05) {
+      you.update(t, 1);
+      you.group.updateMatrixWorld(true);
+      const low = new THREE.Box3().setFromObject(you.group, true).min.y;
+      expect(Math.abs(low)).toBeLessThan(0.09);
+      bent = Math.max(bent, ...soles.map((knee) => knee.rotation.x));
+    }
+    expect(bent).toBeGreaterThan(0.8);
+    you.dispose();
   });
 
   it('puts amber ski goggles on the Nomad and the Hunter, facing forward, lens in his amber', () => {
@@ -168,6 +191,11 @@ describe('the Rebels', () => {
     expect(ahead.z).toBeGreaterThan(1.2);
     expect(left.x).toBeGreaterThan(ahead.x + 0.5);
     expect(right.x).toBeLessThan(ahead.x - 0.5);
+    if (kind === 'lanternBall') {
+      // His own left fist is on the grip.
+      const left = v.group.getObjectByName('left fist') as THREE.Object3D;
+      expect(left.getWorldPosition(new THREE.Vector3()).distanceTo(pose.grip)).toBeLessThan(0.02);
+    }
     // Bent legs: the feet are drawn up.
     expect(low()).toBeGreaterThan(standing + 0.2);
     v.ride(null);

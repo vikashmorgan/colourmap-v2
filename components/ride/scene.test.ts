@@ -7,8 +7,10 @@ vi.mock('three', async (importOriginal) => {
   class FakeRenderer {
     toneMapping = 0;
     toneMappingExposure = 1;
+    domElement = document.createElement('canvas');
     setPixelRatio() {}
     setSize() {}
+    forceContextLoss() {}
     render() {}
     dispose() {}
   }
@@ -21,13 +23,19 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import { mouthOf, type RideEvent, STILL } from '@/lib/art/lizard-ride';
+import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/lib/art/dali-eggs';
+import { ACTS, GREAT, TIME } from '@/lib/art/dali-stroll';
+import { mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
+import { DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
+// Half a minute of riding, frame by frame: counting coverage makes each frame three times slower.
+vi.setConfig({ testTimeout: 60000 });
+
 let s: RideScene;
 const statuses: RideStatus[] = [];
-const events: RideEvent[] = [];
+const events: (RideEvent | EggEvent)[] = [];
 // The whole north of Mars takes a while to build: once is enough.
 beforeAll(() => {
   const canvas = document.createElement('canvas');
@@ -62,7 +70,12 @@ describe('the lizard ride, drawn', () => {
 
   it('sits you on the lizard and follows it from behind', () => {
     run(0.3);
-    expect(statuses.at(-1)).toMatchObject({ riding: true, action: 'off', gun: 'ray', crabs: 0 });
+    expect(statuses.at(-1)).toMatchObject({
+      riding: true,
+      action: { do: 'off', to: 'lizard' },
+      gun: 'ray',
+      crabs: 0,
+    });
     run(2, { y: 1 });
     const { pos, y, yaw } = s.ride.lizard;
     expect(s.lizard.group.position.toArray()).toEqual([pos[0], y, pos[1]]);
@@ -72,6 +85,16 @@ describe('the lizard ride, drawn', () => {
     expect(back).toBeLessThan(-6);
     expect(s.camera.position.y).toBeGreaterThan(y + 2);
     expect(statuses.at(-1)?.action).toBeNull();
+  });
+
+  it('has cactuses to go round, and to pass over', () => {
+    const { floor, hold } = s.world.land;
+    for (const { x, z, high } of DUNE_CACTI) {
+      const y = floor(x, z);
+      const [px, pz] = hold([x + 0.1, z], 2, y);
+      expect(Math.hypot(px - x, pz - z)).toBeGreaterThan(2);
+      expect(hold([x + 0.1, z], 2, y + high + 1)).toEqual([x + 0.1, z]);
+    }
   });
 
   it('leaps, tells it, and lands', () => {
@@ -96,6 +119,8 @@ describe('the lizard ride, drawn', () => {
     l.pos = [-60, 2420];
     l.y = s.world.land.floor(...l.pos);
     l.yaw = 0.55;
+    // Already at a run, whatever it met on the way here.
+    l.speed = RUN;
     run(2.6, { y: 1 });
     const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(s.lizard.group.quaternion);
     expect(l.y).toBeGreaterThan(MARS_GROUND + 15);
@@ -104,6 +129,19 @@ describe('the lizard ride, drawn', () => {
     expect(c.y).toBeGreaterThan(s.world.land.floor(c.x, c.z) + 1);
     Object.assign(l, { pos: at, y, yaw, speed: 0, air: false });
     run(1);
+  });
+
+  it('has a golden crab ready, and every crab throws a shadow', () => {
+    const { spare } = s as unknown as { spare: { kind: string; group: THREE.Group }[] };
+    expect(spare.map((v) => v.kind)).toContain('golden');
+    const crabs = spare.filter((v) => ['scuttler', 'brute', 'golden'].includes(v.kind));
+    for (const v of crabs) {
+      let shadows = 0;
+      v.group.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.castShadow) shadows++;
+      });
+      expect(shadows).toBeGreaterThan(10);
+    }
   });
 
   it('counts the crabs once they dig up, and one is gone when it is shot', () => {
@@ -129,7 +167,13 @@ describe('the lizard ride, drawn', () => {
     expect(mouth().distanceTo(new THREE.Vector3(mx, my, mz))).toBeLessThan(1.6);
     events.length = 0;
     run(1.5, { fire: true });
-    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['spit', 'swipe']));
+    expect(events.map((e) => e.type)).toContain('swipe');
+    expect(events.map((e) => e.type)).not.toContain('spit');
+    expect(statuses.at(-1)?.fire).toBe(true);
+    expect(s.breathe()).toBe(true);
+    run(0.1);
+    expect(events.map((e) => e.type)).toContain('spit');
+    expect(s.status().fire).toBe(false);
     run(3);
     expect(events.some((e) => e.type === 'burn')).toBe(true);
 
@@ -167,7 +211,83 @@ describe('the lizard ride, drawn', () => {
     expect(s.camera.fov).toBeCloseTo(fov, 0);
   });
 
+  it('jumps across to a wild snail, sits you on its shell, and back on the lizard', () => {
+    s.again();
+    s.ride.wait = 60;
+    const [w] = s.ride.wild;
+    w.snail.pos = [s.ride.lizard.pos[0] + 6, s.ride.lizard.pos[1]];
+    expect(s.act()).toBe(true);
+    run(0.4);
+    expect(statuses.at(-1)).toMatchObject({ riding: false, snail: false, action: null });
+    run(1);
+    expect(statuses.at(-1)).toMatchObject({ riding: false, snail: true });
+    // The camera is behind the snail now.
+    const { pos, yaw } = w.snail;
+    const back =
+      (s.camera.position.x - pos[0]) * Math.sin(yaw) +
+      (s.camera.position.z - pos[1]) * Math.cos(yaw);
+    expect(back).toBeLessThan(-4);
+    s.again();
+    expect(statuses.at(-1)).toMatchObject({ riding: true, snail: false });
+  });
+
+  it('leaves tracks in the sand as it runs, and yours on foot', () => {
+    s.again();
+    s.ride.wait = 60;
+    run(1);
+    const still = s.tracks.left;
+    run(2, { y: 1 });
+    const ran = s.tracks.left;
+    expect(ran).toBeGreaterThan(still + 20);
+    run(2);
+    expect(s.act()).toBe(true);
+    run(1);
+    const stood = s.tracks.left;
+    run(2, { y: 1 });
+    expect(s.tracks.left).toBeGreaterThan(stood + 3);
+    s.again();
+    run(0.2);
+  });
+
+  it('cuts a crab in two with the lightsaber, in the saddle and on foot', () => {
+    for (const foot of [false, true]) {
+      s.again();
+      s.ride.wait = 60;
+      run(0.2);
+      if (foot) expect(s.act()).toBe(true);
+      s.ride.gun = 'saber';
+      const { pos, yaw } = foot ? s.ride.you : s.ride.lizard;
+      const far = foot ? 3 : 6;
+      s.ride.crabs.push({
+        id: 9000 + Number(foot),
+        kind: 'scuttler',
+        pos: [pos[0] + Math.sin(yaw) * far, pos[1] + Math.cos(yaw) * far],
+        y: 0,
+        hp: 1,
+        yaw: 0,
+        state: 'back',
+        since: -99,
+        side: 1,
+        turnAt: 99,
+        push: [0, 0],
+        hurt: 0,
+      });
+      events.length = 0;
+      run(0.6, { fire: true });
+      expect(events.some((e) => e.type === 'cut' && e.down)).toBe(true);
+      expect(s.saber.hilt.visible).toBe(true);
+      expect(s.saber.falling).toBe(1);
+      run(8);
+      expect(s.saber.falling).toBe(0);
+    }
+    s.ride.gun = 'ray';
+    s.again();
+    run(0.1);
+    expect(s.saber.hilt.visible).toBe(false);
+  });
+
   it('changes gun, and lets you off, off to walk, and on again', () => {
+    expect(s.swapGun()).toBe('saber');
     expect(s.swapGun()).toBe('machine');
     expect(statuses.at(-1)?.gun).toBe('machine');
     run(2);
@@ -184,5 +304,124 @@ describe('the lizard ride, drawn', () => {
     const wide = s.camera.fov;
     s.resize(400, 800);
     expect(s.camera.fov).toBeGreaterThan(wide);
+  });
+
+  it('calls you closer to a door you are too far from', () => {
+    s.again();
+    s.stroll.act = ACTS.indexOf('door');
+    s.ride.lizard.pos = [s.stroll.pos[0], s.stroll.pos[1] - 35];
+    statuses.length = 0;
+    run(8);
+    expect(s.stroll.mode).toBe('open');
+    expect(s.status().door).toBe(false);
+    expect(statuses.some((x) => x.say === 'Dalí has painted you a door. Come closer.')).toBe(true);
+  });
+
+  it('meets Dalí: he paints a door, you may step through, and it goes when you are back', () => {
+    s.again();
+    const { lizard } = s.ride;
+    expect(s.stroll.mode).toBe('walk');
+    s.stroll.act = ACTS.indexOf('door');
+    const { pos } = s.stroll;
+    lizard.pos = [pos[0], pos[1] - 10];
+    statuses.length = 0;
+    run(8);
+    expect(statuses.some((x) => x.say === 'Dalí is painting something for you.')).toBe(true);
+    expect(statuses.some((x) => x.say === 'A door. Step through.')).toBe(true);
+    expect(s.stroll.mode).toBe('open');
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+    s.pause();
+    s.resume();
+    expect(raf).toHaveBeenCalledTimes(1);
+    s.resume();
+    expect(raf).toHaveBeenCalledTimes(1);
+    expect(s.status().door).toBe(false);
+    s.pause();
+    raf.mockRestore();
+    run(2);
+    expect(s.stroll.mode).toBe('walk');
+  });
+
+  it("says so when Dalí's eggs begin to burst, once for a row of them", () => {
+    run(6);
+    statuses.length = 0;
+    const [was, taps] = [s.eggs.sky, s.eggs.sand];
+    s.eggs.sand = [];
+    s.eggs.sky = [1, 2].map((id) => ({
+      id,
+      kind: 'egg',
+      pos: [0, 0],
+      high: 20,
+      half: 4,
+      since: 9,
+      pop: 1.9 - id * 0.6,
+    }));
+    run(5);
+    expect(s.eggs.sky).toHaveLength(0);
+    expect(events.filter((e) => e.type === 'bubble')).toHaveLength(2);
+    expect(statuses.filter((x) => x.say?.includes('Pop'))).toHaveLength(1);
+    s.eggs.sky = was;
+    s.eggs.sand = taps;
+  });
+
+  it("opens one of Dalí's eggs when you come up to it: a treasure, then a riddle to ride for", () => {
+    s.again();
+    s.ride.wait = 600;
+    s.ride.life = 50;
+    s.ride.lizard.rest = 9;
+    statuses.length = 0;
+    events.length = 0;
+    const { pos, half } = SAND_SLOTS[2];
+    s.ride.lizard.pos = [pos[0] + half + 3, pos[1]];
+    run(0.2);
+    expect(statuses.some((x) => x.say === TREASURE_SAY.watch)).toBe(true);
+    // Nothing talks over it for a while.
+    statuses.length = 0;
+    s.stroll.rest = 0;
+    run(3);
+    expect(statuses.every((x) => x.say === null)).toBe(true);
+    expect(s.ride.life).toBe(80);
+    expect(s.status().ready).toBe(true);
+    expect(s.status().riddle).toBeNull();
+
+    const next = SAND_SLOTS[4];
+    s.ride.lizard.pos = [next.pos[0] + next.half + 3, next.pos[1]];
+    run(0.2);
+    expect(s.status().riddle).toBe(RIDDLES.comb.text);
+    run(EGG_TIME.open);
+    const sky = s.eggs.sky.length;
+    s.ride.lizard.pos = [RIDDLES.comb.at[0], RIDDLES.comb.at[1] + RIDDLES.comb.near - 2];
+    run(0.3);
+    expect(statuses.some((x) => x.say === RIDDLES.comb.solved)).toBe(true);
+    expect(s.status().riddle).toBeNull();
+    expect(s.eggs.sky.length).toBe(sky + 1);
+    expect(events.filter((e) => e.type === 'crack')).toHaveLength(2);
+    // No treasure wakes a lizard that is down.
+    const last = SAND_SLOTS[7];
+    Object.assign(s.ride, { over: true, life: 0 });
+    s.eggs.left = [{ kind: 'treasure', id: 'ant' }];
+    s.ride.lizard.pos = [last.pos[0] + last.half + 3, last.pos[1]];
+    run(0.2);
+    expect(events.filter((e) => e.type === 'crack')).toHaveLength(3);
+    expect(s.ride.life).toBe(0);
+    s.ride.over = false;
+    s.ride.life = 100;
+  });
+
+  it('will not let you ride through his great pet', () => {
+    s.again();
+    s.ride.wait = 600;
+    s.stroll.act = ACTS.indexOf('ride');
+    s.ride.lizard.pos = [s.stroll.pos[0], s.stroll.pos[1] - 40];
+    run(TIME.tap + TIME.grow + 1);
+    expect(s.stroll.mode).toBe('ride');
+    expect(s.stroll.size).toBe(GREAT.size);
+    s.ride.lizard.pos = [...s.stroll.pos];
+    run(0.3);
+    const { pos } = s.ride.lizard;
+    expect(Math.hypot(pos[0] - s.stroll.pos[0], pos[1] - s.stroll.pos[1])).toBeGreaterThan(1.5);
+    s.again();
+    expect(s.stroll).toMatchObject({ mode: 'walk', size: 1 });
+    expect(s.eggs.sky).toHaveLength(0);
   });
 });

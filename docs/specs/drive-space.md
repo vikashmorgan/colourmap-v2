@@ -34,8 +34,8 @@ vision (travel in your spaceship) as a first playable battle.
   with pistons and small lamps, a slow warm swirl inside, three small satellites circling it. One
   sits off to the side of the field, the other far out past the Raider dreadnought. They are
   linked (asked 2026-12-19, "Develop space game", with flying through the portal): fly through
-  one and you come out of the other, 40 m past it, facing away from it, with a quick wide-angle
-  rush and a flash at both ends. A portal will not take you back for 3 seconds. Only you warp;
+  one and you come out of the other, 40 m past it, facing away from it, through the deep dive (see
+  its own part). A portal will not take you back for 3 seconds. Only you warp;
   rocks are kept clear of both.
 - **A chain of six hoops** high above the battle (about 380 m up), curving from your carrier's
   side toward the pirates: thin metal rings with four small lamps. Fly through one and it lights
@@ -131,7 +131,8 @@ close." So there is **no shield** any more.
 - **Raids**: 45 seconds in, then every 75 seconds, up to four gunships leave the fight to make
   passes at your carrier for 40 seconds. The base calls you back; when they are down it says the
   carrier is clear.
-- **The team radio**: one small line at a time in the bottom-left corner, so it never covers your
+- **The team radio**: one small line at a time in the bottom-left corner (on a phone held upright,
+  under the top panel, where it covers neither the buttons nor your ship), so it never covers your
   view (asked 2026-12-19: "you don't block my view with his texts. They have to be in small in
   the corner"), 4.5 s each, up to three waiting, in the speaker's colour with a small round badge
   of their robot's initial: **Commander Warden** (gold, leads the attack: the briefing, each step,
@@ -451,6 +452,21 @@ He asked for "the distance is bigger … so you feel you travel".
   - The core-stage line tells you to drop into the trench.
   - The destroyer's bridge, its tower and its guns over the trench sit on the trench's lips, clear of the channel.
 
+## Out of the triangle gate (built 2026-12-25)
+
+Asked: "from inside the mothership to outside through the triangle gate … so that it flows well". The
+plan is `lib/art/departure.ts`, the gate `components/space/launch-gate.ts`, the same one as inside.
+
+- **You fly out of your carrier.** Boarding in the hangar and LAUNCH in the menu both start in the last of
+  the launch tunnel. You burst out of the gate, slide to your own place beside its line and ease down to
+  flying speed exactly where the fight begins: 3.4 s, then the controls are yours. A race goes straight
+  to Mars as before.
+- **The gate stands on your carrier's prow** all through the fight, filled with light, as long as the
+  carrier flies.
+- **Your squadron** flies wide of the tunnel and closes in round you as you come out.
+- The fight holds and the panel is hidden until you are out.
+- Coming from the hangar, the light over the screen thins only once the tunnel is drawn behind it.
+
 ## The deep dive (built 2026-12-25)
 
 First an amber tunnel and a hyperspeed passage: flat pictures held before the camera, painted over
@@ -474,7 +490,10 @@ don't see the spaceship in them." The plan is `lib/art/deep-dive.ts`, the view
 - **Light.** Day at the mouth, then only your ship's lamp, what glows by itself, and a slow light that
   runs down the shaft ahead of you. At the bottom a glow, which opens onto the place you come to.
 - **In and out without a cut.** The ground opens before you with the world still round it; at the end you
-  see the far place through the open bottom and fall out into it.
+  see the far place through the open bottom and fall out into it. (Smoother since 2026-12-25, asked: "the
+  transitions in the tunnels … so that it flows well": the opening takes 0.6 s with a glowing lip, the
+  world and your squadron go on moving round it at both ends, your ship keeps the shine it had, and the
+  warp portals no longer start with a flash and a jolt of the view.)
 - **Timing**: 6 s. The fight holds, and target markers and the attack buttons are put
   away, so nothing covers your ship. The far place is swapped in at
   0.95 s, out of sight. If its code is still on the way, you go on falling until it is there.
@@ -1298,8 +1317,10 @@ that looks visually amazing", then "All of them" to a list of eight ideas. Where
 - **One story.** The city's windows, the glow in the domes and the light they spill on the sand
   breathe in one slow wave that goes out from the works, on the same beat as the ore (6.25 s).
 - **Empty desert, one giant landmark.** The north is left to the dunes and **the fallen ring**: the
-  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. Seen from the middle of the
-  fight, the moon hangs inside it. It broke near the top. Some windows are still warm and the pulse
+  wreck of a copper ring ship, 1.1 km across, half sunk in the sand. The orange
+  moon hangs whole inside it, clear of both its arms, from the northern dunes where you ride and fight
+  (asked 2026-12-26: "the composition is not perfect … So that it fits and it has a cool mood"); from
+  other sides the two part. It broke near the top. Some windows are still warm and the pulse
   runs round it to the break. The band is solid; fly through the middle or the gap. The moon is
   paler and calmer, in the sand's own colours.
 - **Moments that move.**
@@ -1607,7 +1628,7 @@ light, reflections. The sky seems to be pretty good." So the sky stays as it was
   None over the deep mine; in the race your racer keeps its own shadow. (`components/space/ground-light.ts`)
 - **On a slow device** the glow is the first thing to go, and it stays off until you start again.
 
-## The duel arenas (built 2026-12-24)
+## The duel arenas (built 2026-12-24, two more 2026-12-26)
 
 Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
 fighting arena in the sand … above one of the stones … on a station in the sky in a copper golden dome.
@@ -1616,7 +1637,11 @@ to be simple and useful, and think about how it can be aesthetically beautiful".
 the fight itself has its own part of this spec. The plan is data in `lib/art/duel-arenas.ts`; each place
 is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts` puts it in its world.
 
-- **One floor, four places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
+Asked 2026-12-26, of the fallen ring and its moon: "That could also be an arena there. So we have this
+view in the background. That's a really good view for a fighting arena", and "Salvador Dali's room is
+also an arena for fighting. It looks great."
+
+- **One floor, six places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
   above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
   everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
 - **The Ring Temple** is the roof of a stepped temple in the jungle city. Four gold horns carry seven
@@ -1632,10 +1657,19 @@ is one file, `components/space/arena-*.ts`, and `components/space/duel-arenas.ts
   floor with a star laid in it, and a golden bell under the round light at the top.
 - **The Red Lake** hangs over the liquid at the bottom of the Deep Mine, on six legs with a toothed ring
   turning round them. The lake glows up through the gaps in the floor. A bridge joins it to the rock.
+- **The Broken Ring** is the piece that broke off the fallen ring. It lies in the dunes like the back of
+  a whale, with tall bent ribs at both ends of a round deck, and faces the ring it came from: the whole
+  moon inside it, the elephants crossing before it now and then, the low sun behind you. The deck has the
+  same picture laid in it: a ring, open where the great one broke, round a worn moon.
+- **Dalí's Throne Room** is his own room, unchanged (`drive-dali.md`). You fight on the still water
+  before the arches, over the chequered floor, and he watches from his throne. The water shows both
+  blades a second time. Great golden eggs hang far out over it on the other sides.
 - **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
   the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
   of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
-  clears. Mine: a jet of red liquid shoots up through the floor.
+  clears. Mine: a jet of red liquid shoots up through the floor. Broken Ring: light runs
+  round the whole great ring to its break, and moonlight falls through it on the rival. Throne room: a
+  soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them.
 - **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so
   either fighter can call it and either can get away.
 - **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.
@@ -1717,3 +1751,111 @@ rock, magma, copper and a little gold, pale shores. This replaces what round 25 
 - **Solid**: the feet of the arches and the wells. The lamps are not.
 - Code: where it lies `lib/art/space-rally-land.ts`, how it looks `components/space/rally-way.ts` and the
   sand in `components/space/rally-land.ts`.
+
+## Round 43: the dust walkers (built 2026-12-25)
+
+Asked 2026-12-25: "And Salvador Dali's elephants walk through the desert in the distance. But sometimes
+you can see them, but generally more like shadows. You know, the elephants with the tall, long legs",
+then "there's 3 elephants, one behind the other. So they create this atmosphere".
+
+- **Three in a line**, one behind the other, about 500 m tall on legs as thin as reeds. Our own animals:
+  small worn bodies, domed heads, long trunks, and knots in their legs. The first of each three carries
+  a little copper dome with a lamp burning in it.
+- **Four such lines**, one on each side of the map, so there is one to find wherever you look: north
+  before the moon, east before the low sun, south behind the race, west past the crystals.
+- **Shadows, mostly.** They are the colour of the sky behind them gone dark, with dust drifting across
+  them and their feet lost in it. Once in each crossing the dust opens for about half a minute and you
+  see their hide, their tusks and the gold light on them. Only the lamp always shows.
+- **Slow.** A step takes about 14 seconds. A foot that is down never slides. Trunk and ears swing.
+  They come out of the dust, cross in about three minutes, go back into it, and later return the other way.
+- **Always far off.** Come nearer than 1300 m and they begin to go; at 650 m there is nothing there. So
+  they are never in the way of a ship, a shot or a race. A storm hides them.
+- **Long shadows on the sand**, away from the low sun: the whole animal, body, trunk and all, lies
+  there, softer at the edges the higher it falls from (changed 2026-12-26).
+- **Round, not flat** (2026-12-26, "Shadows look too flat for these elephants"): as shadows in the dust
+  too they have a lit back, a dark belly, dark hollows behind the ears and between the legs, a warm
+  edge on the sun's side, and far legs paler than near ones.
+- The same walkers cross the desert of the lizard ride (`drive-lizard.md`).
+- Code: `lib/art/dust-walkers.ts` (where, which foot, how clear), `components/space/dust-walkers.ts`.
+
+## Round 44: golden eggs over the sand (built 2026-12-26)
+
+Asked 2026-12-26, of the eggs in Dalí's throne room: "the golden eggs are really cool, so we can put more
+golden eggs floating around on the surface of Mars."
+
+- **Fifty-three polished gold eggs** float low over the open desert, in small families: a great one, up to
+  86 m long, with its little ones round it. They rise, sink and nod very slowly.
+- **Their gold mirrors Mars**: its sky, the low sun and the sand below. It never shines brighter than
+  the domes, and a storm darkens it.
+- **Where:** by the gate home, over the middle of the plain, beside the race (one family ahead of the grid), round the oasis, west past
+  the crystals, and east where the elephants cross behind them. A family of small ones hangs
+  ahead of the start of the lizard ride.
+- **Solid:** a ship that hits one bumps off it. None is in the way of the race, the railway, a gate or
+  the elephants. Their shade lies on the sand.
+- Code: `lib/art/mars-eggs.ts` (where, how big, what is solid), `components/space/mars-eggs.ts` (the gold).
+
+## Round 45: bugs cleaned (built 2026-12-25)
+
+Asked 2026-12-25: "Clean all bugs". What must hold from now on:
+
+- **A held button lets go** when the finger lifts anywhere, when the window is left, and when the button
+  goes away under the finger. Crossing the line on the flame used to leave it burning in the next race.
+  Held keys let go too when the window is left. Code: `lib/hooks/use-hold.ts`, also for the hangar's Fire.
+- **Buttons answer while the other thumb steers** (2026-12-26): Roll, Shockwave, the weapon rings, View
+  and Lock in flight, and every button on the mothership. A phone makes a click only of a finger that is
+  alone on the glass, so they act as the finger comes down. Code: `lib/hooks/tap.ts`.
+- **The stick answers again** after the design space was opened with a thumb on it.
+- **A whole hull is a full bar** for every ship, also the light Dart.
+- **Straight to the race**: no radio line on how to find a race you are already in.
+- **Start menu on a wide screen**: title and ship's name on the left, its parts and Launch on the right,
+  the ship between them. Before, the menu lay over the ship.
+- **Small phones** (360 px): the race's speed and the hangar's buttons stay on the screen, the cockpit's
+  dials stand over each other clear of Roll, and its frame lies under the panel and the buttons.
+- **No target ring** over the ship or the station you look at in the design space.
+- **Sparks keep their size on sharp screens** (magma, rails, the jungle's mine, the arenas): measured
+  against the picture's height, not in pixels. Code: `components/space/true-size.ts`.
+
+## Round 46: no more freezes (built 2026-12-25)
+
+Asked 2026-12-25: "Think about coherence and flow of the game, so it works with less bugs, because now
+it's starting to bug a lot more." The game had grown heavier with every new place. What must hold from
+now on, however much is added:
+
+- **The way to Mars never stands still.** Mars is built and made ready to draw in small pieces: in the
+  start menu and the design space while you look at your ship, the rest while you fall through the
+  tunnel. The first ride may take longer than its 6 s while the far side is made ready; you keep
+  falling. In the fight nothing is built. The jungle comes the same way, in its tunnel.
+- **New things on Mars or in the jungle** hand their slow parts to `later`, so they too come in pieces.
+  A test fails when one piece grows too long. Code: `components/space/slices.ts`, `arrival.ts`.
+- **A ship asks only about the walls near it**, by the square of ground it is over. Before, each of
+  thirty ships checked all 3,000 walls of Mars eight times a frame. Code: `lib/art/solid-map.ts`.
+- **A trip back is quick**: the ships and props that are built again take over the old ones' shaders.
+- **Sharpness settles.** When the game stutters it draws less sharp, and climbs back once. If it cannot
+  hold that, it stays where it runs well, rather than changing up and down for ever.
+- **Leaving a part of the game lets go of it.** Every part gives its place on the graphics card back, as
+  a phone has only a few. Code: `components/space/let-go.ts`, used by every scene of the game.
+
+## Round 47: eagles and cactuses (built 2026-12-26)
+
+Asked 2026-12-26: "maybe a few flying eagles in the sky doing circles, big eagles in the sky. That could be
+nice. Or falcons, whatever you think is better. Just for aesthetics, it looks cool. It gives a desert vibe.
+Maybe a few cactuses as well. Just normal cactuses. Later we're gonna do that. Some of those cactuses can
+fight."
+
+- **Golden eagles**, not falcons: broad wings with the long feathers spread like fingers at the ends, a fanned
+  tail and a golden nape. The low sun shines through their feathers.
+- **They circle** two or three together, one above the other, leaning into the turn on still wings. Now and
+  then one gives a few slow beats. None ever flies through a building, a rock or another eagle.
+- **Where:** four groups over the lizard's dunes, the first of them before the moon as you start, 27 to 34 m
+  from tip to tip. Five more where ships fly, 47 to 62 m: between the gate home and the city, ahead of the race's
+  grid, over the oasis, east before the sun and west past the crystals.
+- **For looks only.** They do not attack, cannot be hit, and a ship passes them.
+- **Normal cactuses**: ribbed saguaros 5 to 14 m tall with their arms up, dusty green with real spines, and
+  small families of barrel cactuses with gold fruit on top. Twenty-three on the lizard's dunes, most of
+  them alone, and seven taller ones (up to 34 m) beside the start of the race.
+- **Long shadows** lie from each over every rise of the sand, away from the low sun.
+- **Solid on the dunes:** the lizard goes round a trunk, or leaps it if it is low enough. Those by the race
+  stand more than 100 m from the middle of the track and are not solid to ships.
+- Cactuses that fight come later.
+- Code: `lib/art/mars-eagles.ts`, `lib/art/mars-cacti.ts` (where, what shape), `components/space/mars-eagles.ts`,
+  `components/space/mars-cacti.ts` (how they look).

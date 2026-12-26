@@ -1447,8 +1447,10 @@ export class ArenaScene {
     if (entry.model.kind === 'delta') {
       view = buildDelta(entry.model.id as DeltaId, this.env);
     } else if (entry.model.kind === 'crab') {
-      // Krabir's crabs: the same crab-man build, drawn smaller (see entry.size).
-      view = buildCrab(this.env, entry.model.id === 'big' ? '#8e2a18' : '#c8502a');
+      // Krabir's crabs: the same crab-man build, drawn smaller (see entry.size). Every second one
+      // out has the bigger eyes.
+      const out = this.bodies.filter((b) => b.entry.model.kind === 'crab').length;
+      view = buildCrab(this.env, entry.model.id === 'big' ? '#8e2a18' : '#c8502a', out % 2 === 1);
     } else if (entry.model.kind === 'cactus') {
       view = buildCactus(cactusById(entry.model.id), this.env);
     } else if (entry.model.kind === 'robot') {

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MothershipStatus } from '@/components/mothership/scene';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const prefetch = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, prefetch }) }));
 
 class FakeScene {
   static made: FakeScene[] = [];
@@ -17,6 +18,7 @@ class FakeScene {
   armed = false;
   acts = 0;
   disposed = false;
+  still = false;
   paint: unknown;
   who: string;
   constructor(
@@ -49,13 +51,27 @@ class FakeScene {
   swapGun() {
     this.swaps++;
   }
+  pause() {
+    this.still = true;
+  }
+  resume() {
+    this.still = false;
+  }
   resize() {}
   dispose() {
     this.disposed = true;
   }
 }
 vi.mock('@/components/mothership/scene', () => ({ MothershipScene: FakeScene }));
+vi.mock('@/components/ThroneRoom', () => ({
+  default: ({ onLeave, back }: { onLeave: () => void; back: string }) => (
+    <button type="button" onClick={onLeave}>
+      {back}
+    </button>
+  ),
+}));
 
+import { endRush, rushing } from '@/components/space/LaunchRush';
 import Mothership, { padOf, sayTime, shipName, walkOf } from './Mothership';
 
 const status = (o: Partial<MothershipStatus> = {}): MothershipStatus => ({
@@ -79,11 +95,14 @@ async function mount() {
 beforeEach(() => {
   FakeScene.made = [];
   push.mockReset();
+  prefetch.mockReset();
+  endRush();
   localStorage.clear();
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('Mothership', () => {
@@ -94,17 +113,36 @@ describe('Mothership', () => {
     expect(screen.getByTestId('room').textContent).toBe('Temple');
   });
 
-  it('makes you Lantern or Shades on the spot, and remembers it', async () => {
+  it('makes you Lantern, with Shades one tap away and one tap back', async () => {
+    // A choice kept by the first version of this button no longer counts.
+    localStorage.setItem('drive.space.character', 'shades');
     const s = await mount();
     expect(s.who).toBe('lantern');
-    fireEvent.click(screen.getByRole('button', { name: 'Shades' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(s.who).toBe('shades');
     expect(FakeScene.made).toHaveLength(1);
     cleanup();
-    expect((await mount()).who).toBe('shades');
-    expect(screen.getByRole('button', { name: 'Shades' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    const again = await mount();
+    expect(again.who).toBe('shades');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Lantern' }));
+    expect(again.who).toBe('lantern');
+  });
+
+  it("steps through Dalí's golden door and back, the ship standing still meanwhile", async () => {
+    const s = await mount();
+    fireEvent.keyDown(window, { key: 'w' });
+    act(() => s.onStatus(status({ room: 'temple', events: [{ type: 'door' }] })));
+    const back = await screen.findByRole('button', { name: 'Back to the temple' });
+    expect(s.still).toBe(true);
+    expect(s.pad.y).toBe(0);
+    fireEvent.keyUp(window, { key: 'w' });
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(s.acts).toBe(0);
+    fireEvent.click(back);
+    expect(s.still).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Back to the temple' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'd' });
+    expect(s.pad).toEqual({ x: 1, y: 0, run: false });
   });
 
   it('shows the action button only when something is in reach', async () => {
@@ -132,6 +170,24 @@ describe('Mothership', () => {
     act(() => s.onStatus(status({ launching: true, events: [{ type: 'launched' }] })));
     expect(push).toHaveBeenCalledWith('/geometry-field/space?from=hangar');
     expect(JSON.parse(localStorage.getItem('drive.space.design') ?? '{}').ship).toBe('dart');
+  });
+
+  it('fills the screen with the light of the tunnel before you go, and clears the panel', async () => {
+    const s = await mount();
+    const light = screen.getByTestId('launch-rush');
+    expect(light.dataset.on).toBe('false');
+    act(() => s.onStatus(status({ launching: true, events: [{ type: 'launch' }] })));
+    expect(prefetch).toHaveBeenCalledWith('/geometry-field/space?from=hangar');
+    expect(screen.getByTestId('room').closest('header')?.style.visibility).toBe('hidden');
+    expect(rushing()).toBe(false);
+    act(() => s.onStatus(status({ launching: true, events: [{ type: 'away' }] })));
+    expect(light.dataset.on).toBe('true');
+    expect(rushing()).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+    // Back in the hangar later: no launch is under way.
+    cleanup();
+    await mount();
+    expect(rushing()).toBe(false);
   });
 
   it('paints the ship on the pod, and flies it in that paint', async () => {

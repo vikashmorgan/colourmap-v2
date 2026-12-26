@@ -4,6 +4,7 @@
  * is all he has against the space crabs, and it is enough: they go flying.
  */
 
+import { crabYaw, goldGo } from './crab-gait';
 import type { Land, Vec2 } from './lizard-ride';
 import {
   BACK_TIME,
@@ -343,7 +344,10 @@ function stepCrab(v: Velo, land: Land, c: VeloCrab, dt: number) {
     c.state = 'drop';
     return;
   }
-  c.yaw += wrap(Math.atan2(dx, dz) - c.yaw) * Math.min(1, dt * 6);
+  // The golden one goes side-on, as real crabs do.
+  const gold = c.kind === 'golden';
+  const face = Math.atan2(dx, dz);
+  c.yaw += wrap((gold ? crabYaw(face, c.side, c.state) : face) - c.yaw) * Math.min(1, dt * 6);
   let on = 0;
   let side = 0;
   if (c.state === 'snap') {
@@ -370,12 +374,13 @@ function stepCrab(v: Velo, land: Land, c: VeloCrab, dt: number) {
     c.since = 0;
   } else {
     c.turnAt -= dt;
-    if (c.turnAt <= 0) {
+    if (c.turnAt <= 0 && !gold) {
       c.side = -c.side;
       c.turnAt = 0.7 + v.rand() * 1.1;
     }
     side = c.side * Math.min(0.8, d / 24);
     on = Math.sqrt(1 - side * side);
+    if (gold) [on, side] = goldGo(c, d);
   }
   let [ax, az] = [0, 0];
   for (const o of v.crabs) {

@@ -5,21 +5,22 @@ import { CharacterPick, loadMainCharacter } from './CharacterPick';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('choosing who you play as', () => {
-  it('shows who you are, and keeps the one you tap on this device', () => {
+  it('swaps to Shades and back, for this visit only', () => {
     const onChange = vi.fn();
-    render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
-    expect(screen.getByRole('button', { name: 'Lantern' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    const shades = screen.getByRole('button', { name: 'Shades' });
-    expect(shades.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(shades);
-    expect(onChange).toHaveBeenCalledWith('shades');
+    const { rerender } = render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
+    expect(onChange).toHaveBeenLastCalledWith('shades');
     expect(loadMainCharacter()).toBe('shades');
+    expect(localStorage).toHaveLength(0);
+    rerender(<CharacterPick who="shades" onChange={onChange} pill={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Lantern' }));
+    expect(onChange).toHaveBeenLastCalledWith('lantern');
+    expect(loadMainCharacter()).toBe('lantern');
   });
 
   it('still changes you when the device keeps nothing', () => {
@@ -31,7 +32,7 @@ describe('choosing who you play as', () => {
     });
     const onChange = vi.fn();
     render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Shades' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(onChange).toHaveBeenCalledWith('shades');
     expect(loadMainCharacter()).toBe('lantern');
   });

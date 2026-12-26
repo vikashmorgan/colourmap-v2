@@ -4,11 +4,13 @@ import {
   COIL,
   DIVE_SWAP,
   DIVE_TIME,
+  driftAt,
   fallAt,
   LAP,
   ledgeAt,
   ledgeDepth,
   middleAt,
+  openAt,
   SHAFT_DEEP,
   wallAt,
 } from './deep-dive';
@@ -63,5 +65,29 @@ describe('the deep dive', () => {
     expect(bendAt(SHAFT_DEEP / 2, SHAFT_DEEP)).toBe(1);
     const far = Array.from({ length: 60 }, (_, i) => Math.hypot(...middleAt(300 + i * 15, 1800)));
     expect(Math.max(...far)).toBeGreaterThan(12);
+  });
+
+  it('opens the ground smoothly, whole before you are through it', () => {
+    expect(openAt(0)).toBe(0);
+    let last = 0;
+    for (let u = 0; u < 1; u += 1 / 30) {
+      expect(openAt(u)).toBeGreaterThanOrEqual(last);
+      expect(openAt(u) - last).toBeLessThan(0.1);
+      last = openAt(u);
+    }
+    let through = 0;
+    while (fallAt(through) < 0) through += 0.01;
+    expect(openAt(through)).toBe(1);
+  });
+
+  it('keeps the world moving at both ends, and leaves you exactly where you come out', () => {
+    expect(driftAt(0)).toBe(0);
+    expect(driftAt(DIVE_TIME)).toBeCloseTo(0);
+    for (let u = 0; u < DIVE_SWAP - 0.1; u += 0.1)
+      expect(driftAt(u + 0.1)).toBeGreaterThan(driftAt(u));
+    for (let u = DIVE_TIME - 1; u < DIVE_TIME - 0.1; u += 0.1) {
+      expect(driftAt(u)).toBeLessThan(0);
+      expect(driftAt(u + 0.1)).toBeGreaterThan(driftAt(u));
+    }
   });
 });

@@ -47,6 +47,8 @@ export interface Place {
   floor: boolean;
   /** Something low stands round the floor from this far out, this high: the camera looks over it. */
   rim?: { r: number; top: number };
+  /** The ways the camera looks at its best here (radians): locked blades wheel round to one. */
+  vistas?: number[];
   background: THREE.ColorRepresentation;
   fog: THREE.Fog | THREE.FogExp2 | null;
   step(t: number, dt: number, hits: Hit[], camera?: THREE.Camera): void;
@@ -111,6 +113,8 @@ export function ballPlace(): Place {
     power: WEIGHTLESS,
     floor: false,
     rim: { r: 14.4, top: 1 },
+    // The broken ring, open behind them.
+    vistas: [0],
     background: '#070505',
     fog: new THREE.Fog('#070505', 26, 95),
     step(t, dt) {

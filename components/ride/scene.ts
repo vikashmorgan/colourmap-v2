@@ -4,26 +4,51 @@
  */
 
 import * as THREE from 'three';
+import { buildStroll, type StrollView } from '@/components/dali/stroll';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
+import { letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
-import { type Gait, idleAt } from '@/lib/art/lizard';
-import { START } from '@/lib/art/lizard-land';
 import {
+  type EggEvent,
+  type Eggs,
+  eggPosts,
+  newEggs,
+  RIDDLES,
+  riddleNow,
+  sayOf,
+  stepEggs,
+} from '@/lib/art/dali-eggs';
+import {
+  closeDoor,
+  mayStep,
+  newStroll,
+  petPosts,
+  type Stroll,
+  stepStroll,
+} from '@/lib/art/dali-stroll';
+import { type Gait, idleAt, PLAN } from '@/lib/art/lizard';
+import { holdIn, START } from '@/lib/art/lizard-land';
+import {
+  type Action,
   act,
   actionOf,
   boost,
+  breathe,
   CLAW,
   crabsLeft,
   FOES,
   type FoeKind,
   gather,
   kickflip,
+  type Land,
+  LIFE,
   leap,
+  mountOf,
   mouthOf,
   newRide,
   type Ride,
@@ -40,6 +65,7 @@ import {
 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import type { Weapon } from '@/lib/art/ride-saber';
 import { CRABS, GUN_IDS, type GunId } from '@/lib/art/space-crabs';
 import {
   budgetFrame,
@@ -52,14 +78,22 @@ import {
 import type { Ear } from '@/lib/art/space-sound';
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
+import { RideSaber, saberAim } from './saber';
+import { buildSnail, type SnailView, snailTrail, type TrailView } from './snail';
+import { SNAIL_LOOKS } from './snail-eyes';
 import { buildNest, buildTermite, type FoeView } from './termite';
+import { Tracks, Trail } from './tracks';
 import { type RideWorld, rideWorld } from './world';
 
 export interface RideStatus {
   riding: boolean;
   /** What the action button would do now. */
-  action: 'on' | 'off' | null;
-  gun: GunId;
+  action: Action | null;
+  /** You sit on a snail. */
+  snail: boolean;
+  gun: Weapon;
+  /** It can spit a fireball now. */
+  fire: boolean;
   /** On its back legs. */
   up: boolean;
   /** In a superboost, and ready for one. */
@@ -70,6 +104,10 @@ export interface RideStatus {
   wave: number;
   beaten: number;
   over: boolean;
+  /** Dalí has painted a door, and you stand near enough to step through. */
+  door: boolean;
+  /** The riddle from one of his eggs that you are at, or null. */
+  riddle: string | null;
   /** Crabs still to shoot in this wave. */
   crabs: number;
   /** A line to say, or null. */
@@ -82,8 +120,23 @@ const SAY: Partial<Record<RideEvent['type'], string>> = {
   wave: 'Space crabs! Digging out of the sand.',
   clear: 'All clear.',
   flip: 'Kickflip!',
-  dismount: 'It follows you when you walk off.',
+  dismount: 'It waits for you here.',
+  wild: 'A wild snail! Chase it, and jump on.',
+  caught: 'You caught it! Hold on.',
 };
+/** What is said of what Dalí does (docs/specs/drive-dali.md). */
+const DALI_SAY = {
+  egg: 'Dalí is painting an egg.',
+  tap: 'He taps his anteater.',
+  ride: 'Up he goes, with style.',
+  paint: 'Dalí is painting something for you.',
+  open: 'A door. Step through.',
+  far: 'Dalí has painted you a door. Come closer.',
+};
+/** The life a treasure gives back to the lizard. */
+const TREASURE_LIFE = 30;
+/** Seconds that what is said of a find stays, whatever else there is to say. */
+const FOUND_STAYS = 4;
 /** Half the width of the square of sand that takes shadows. */
 const SHADE = 17;
 /** The middle of its body over its feet (m): what it rolls about in a kickflip. */
@@ -104,25 +157,56 @@ export class RideScene {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.2, 26000);
   readonly world: RideWorld;
+  /** The dunes with what moves on them too: Dalí's great pet, and his eggs. */
+  private land: Land = {
+    floor: (x, z) => this.world.land.floor(x, z),
+    hold: (p, r, y) => {
+      const { floor, hold } = this.world.land;
+      return holdIn(
+        [...petPosts(this.stroll, floor), ...eggPosts(this.eggs, floor)],
+        hold(p, r, y),
+        r,
+        y,
+      );
+    },
+  };
   readonly ride: Ride;
   readonly phone: boolean;
   pad: RidePad = { ...STILL };
   onStatus: (s: RideStatus) => void = () => {};
-  onEvents: (events: RideEvent[], ear: Ear) => void = () => {};
+  onEvents: (events: (RideEvent | EggEvent)[], ear: Ear) => void = () => {};
   readonly lizard: LizardView;
   private you: RebelView;
   private guns: Record<GunId, GunView>;
+  readonly saber: RideSaber;
   private fx: RayFx;
   private dust: Dust;
   private fire: FireBreath;
+  /** Marks in the sand, and what draws them out: its tail, your boots, each snail's sole. */
+  readonly tracks: Tracks;
+  private tail: Trail;
+  private boots: Trail;
+  private furrows = new Map<number, Trail>();
   /** How far its wings are open, and seconds since they began to. */
+  private spread = 0;
   private wings = 0;
   private beat = 9;
   /** Seconds since it last spat, and where its head points as it aims. */
   private spat = 9;
   private gaze: [number, number] = [0, 0];
   private crabs = new Map<number, FoeView>();
+  private snails = new Map<number, SnailView>();
+  /** The amber each one leaves on the sand. */
+  private slime = new Map<number, TrailView>();
+  /** It has told you once that there are wild snails. */
+  private toldWild = false;
   private spare: FoeView[] = [];
+  /** Dalí and his anteater, out for a walk. */
+  readonly stroll: Stroll = newStroll();
+  readonly eggs: Eggs = newEggs();
+  private foundAt = -FOUND_STAYS;
+  private later: string | undefined;
+  private dali: StrollView;
   private sun = new THREE.DirectionalLight(MARS_SUNLIGHT.sun, MARS_SUNLIGHT.power);
   private env: THREE.Texture;
   private budget: FrameBudget;
@@ -196,18 +280,34 @@ export class RideScene {
     this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
     const hand = new THREE.Group();
     for (const id of GUN_IDS) hand.add(this.guns[id].group);
+    this.saber = new RideSaber(this.env);
+    hand.add(this.saber.hilt);
     this.you.hold(hand);
     warm(this.you.group);
     this.fx = new RayFx(this.world.land.floor);
     this.dust = new Dust(this.phone ? 160 : 320);
     this.fire = new FireBreath(this.phone ? 260 : 520);
-    this.scene.add(this.fx.group, this.dust.points, this.fire.group);
+    this.tracks = new Tracks(this.phone ? 500 : 1200, this.world.ground.sand);
+    this.tail = new Trail(this.tracks, 'tail', 1);
+    this.boots = new Trail(this.tracks, 'boot', 0.85, 0.17);
+    this.scene.add(this.saber.group);
+    this.scene.add(this.fx.group, this.dust.points, this.fire.group, this.tracks.mesh);
     // The first wave's crabs are made now, while the desert loads.
     for (let i = 0; i < 3; i++) this.shelve(buildFoe('scuttler', this.env, i));
+    this.shelve(buildFoe('golden', this.env, 0));
     if (opts.game) {
       for (let i = 0; i < 3; i++) this.shelve(buildFoe('mason', this.env, i));
       this.shelve(buildFoe('nest', this.env, 0));
     }
+    this.ride.wild.forEach(({ id }, i) => {
+      const v = buildSnail(this.env, SNAIL_LOOKS[i % SNAIL_LOOKS.length]);
+      const slime = snailTrail();
+      this.snails.set(id, v);
+      this.slime.set(id, slime);
+      this.scene.add(v.group, slime.mesh);
+    });
+    this.dali = buildStroll(this.env, this.tracks, !this.phone);
+    this.scene.add(this.dali.group);
     this.sit();
     this.draw(0, []);
     this.snapCamera();
@@ -219,6 +319,10 @@ export class RideScene {
   again() {
     const { rand, game } = this.ride;
     Object.assign(this.ride, newRide(this.world.land, START.at, START.yaw, rand, game));
+    Object.assign(this.stroll, newStroll());
+    Object.assign(this.eggs, newEggs());
+    this.foundAt = -FOUND_STAYS;
+    this.later = undefined;
     this.world.ground.around(...START.at, true);
     this.rearing = 9;
     this.sit();
@@ -262,7 +366,14 @@ export class RideScene {
     return done;
   }
 
-  swapGun(): GunId {
+  /** Fireball: the lizard spits one. */
+  breathe(): boolean {
+    const done = breathe(this.ride);
+    this.sendStatus(true);
+    return done;
+  }
+
+  swapGun(): Weapon {
     const gun = swapGun(this.ride);
     this.sendStatus(true);
     return gun;
@@ -271,8 +382,9 @@ export class RideScene {
   /** Puts you in the saddle, or on your feet. */
   private sit() {
     const g = this.you.group;
-    if (this.ride.riding) {
-      this.lizard.seat.add(g);
+    const under = this.ride.riding ? this.lizard : this.mount();
+    if (under) {
+      under.seat.add(g);
       g.position.set(0, 0.17 - HIPS, 0);
       g.rotation.set(0, 0, 0);
     } else {
@@ -304,6 +416,20 @@ export class RideScene {
     this.raf = requestAnimationFrame(loop);
   }
 
+  /** Mars stands still while you are in the throne room. */
+  pause() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  /** You are back: Dalí lets his door go, and everything moves on. */
+  resume() {
+    if (this.raf) return;
+    this.last = 0;
+    closeDoor(this.stroll);
+    this.start();
+  }
+
   frame(dt: number) {
     this.step(dt);
     this.renderer.render(this.scene, this.camera);
@@ -312,31 +438,88 @@ export class RideScene {
   /** Everything of a frame but the drawing of it. */
   step(dt: number) {
     this.t += dt;
-    stepRide(this.ride, this.world.land, this.pad, dt);
+    stepRide(this.ride, this.land, this.pad, dt);
     const events = takeEvents(this.ride);
     const { pos } = youAt(this.ride);
     this.world.ground.around(...pos);
+    const did = stepStroll(this.stroll, this.eggs, this.world.land, pos, dt);
+    const hatched = stepEggs(this.eggs, pos, dt);
     this.draw(dt, events);
     this.moveCamera(dt);
     this.world.update(this.t, this.camera);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
-    if (events.length > 0) {
+    if (events.length + hatched.length > 0) {
       const { yaw } = youAt(this.ride);
-      this.onEvents(events, { pos: [pos[0], this.world.land.floor(...pos), pos[1]], yaw });
+      this.onEvents([...events, ...hatched], {
+        pos: [pos[0], this.world.land.floor(...pos), pos[1]],
+        yaw,
+      });
     }
-    const said = events
-      .map((e) => (e.type === 'wave' && this.ride.game ? `Wave ${e.wave}` : SAY[e.type]))
+    const heard = events
+      .map((e) => {
+        if (e.type === 'wave' && this.ride.game) return `Wave ${e.wave}`;
+        // The first one is worth a word; after that you know them.
+        if (e.type === 'wild' && this.toldWild) return undefined;
+        if (e.type === 'wild') this.toldWild = true;
+        return SAY[e.type];
+      })
       .find(Boolean);
+    const found = this.hatch(hatched);
+    const far = did === 'open' && !mayStep(this.stroll, pos);
+    if (found) this.foundAt = this.t;
+    const busy = this.t - this.foundAt < FOUND_STAYS;
+    // The last thing there was to say in the meantime is said after it.
+    this.later = heard ?? (did ? DALI_SAY[far ? 'far' : did] : this.later);
+    const said = found ?? (busy ? undefined : this.later);
+    if (!busy) this.later = undefined;
     this.sendStatus(!!said, said);
+  }
+
+  /** What Dalí's eggs do to you and to the sand, and what there is to say of it. */
+  private hatch(events: EggEvent[]): string | undefined {
+    let said: string | undefined;
+    for (const e of events) {
+      if (e.type === 'solved') {
+        said = RIDDLES[e.id].solved;
+        this.reward();
+        continue;
+      }
+      const at: [number, number, number] = [e.pos[0], this.world.land.floor(...e.pos), e.pos[1]];
+      if (e.type === 'bubble') {
+        if (e.first) said = 'That was enough eggs. Pop.';
+        continue;
+      }
+      if (e.type === 'thud') this.burst(at, 14, 3, 5);
+      else {
+        this.burst(at, 6, 1.6, 3);
+        said = sayOf(e.find);
+        if (e.find.kind === 'treasure') this.reward();
+      }
+    }
+    return said;
+  }
+
+  /** A treasure, or a riddle solved: the lizard feels better, and its superboost is ready. */
+  private reward() {
+    const r = this.ride;
+    // Too late for a lizard that is down.
+    if (r.over) return;
+    r.life = Math.min(LIFE, r.life + TREASURE_LIFE);
+    r.lizard.rest = 0;
   }
 
   private draw(dt: number, events: RideEvent[]) {
     this.drawLizard(dt, events);
+    this.drawSnails(dt);
+    this.dali.update(this.t, this.stroll, this.eggs, this.world.land, youAt(this.ride).pos);
+    this.drawTracks(dt);
+    if (events.some((e) => e.type === 'mount')) this.sit();
     this.drawYou(dt, events);
+    this.cutDown(events);
     this.drawCrabs(dt);
     this.drawEvents(dt, events);
-    // The shadow's square follows the lizard, in whole steps, so its edge never crawls.
-    const { pos, y } = this.ride.lizard;
+    // The shadow's square follows you, in whole steps, so its edge never crawls.
+    const { pos, y } = this.ride.riding ? this.ride.lizard : this.ride.you;
     const at = this.sun.target.position.set(Math.round(pos[0]), y, Math.round(pos[1]));
     this.sun.position.copy(at).addScaledVector(SUN, 60);
   }
@@ -388,7 +571,8 @@ export class RideScene {
     this.air += ((l.air ? 1 : 0) - this.air) * (1 - Math.exp(-9 * dt));
     // The wings open as it springs, beat down once hard, and shut again as it lands.
     const spread = l.glide !== null ? 1 : 0;
-    this.wings += Math.max(-dt * 2.2, Math.min(dt * 3.2, spread - this.wings));
+    this.spread += Math.max(-dt * 1.7, Math.min(dt * 2.8, spread - this.spread));
+    this.wings = ease(this.spread);
     if (events.some((e) => e.type === 'wings')) this.beat = 0;
     this.beat += dt;
     const slow = Math.abs(l.speed) < 5 && !l.air;
@@ -448,8 +632,11 @@ export class RideScene {
       idle,
     );
     this.lizard.feet.forEach((f, i) => {
-      if (f.down && !this.wasDown[i] && l.speed > 5) {
+      if (f.down && !this.wasDown[i]) {
         g.localToWorld(w.set(...f.at));
+        this.tracks.press('paw', w.x, w.z, l.yaw, f.at[0] > 0);
+      }
+      if (f.down && !this.wasDown[i] && l.speed > 5) {
         this.kick(w, 1 + Math.round(l.speed / 12), l.speed / RUN, l.yaw);
       }
       this.wasDown[i] = f.down;
@@ -459,7 +646,9 @@ export class RideScene {
   /** Its head turns to what it will spit at, and kicks up as it does. */
   private aimFire(dt: number) {
     const r = this.ride;
-    const c = this.pad.fire && r.riding ? r.crabs.find((x) => x.id === r.target) : undefined;
+    const spits = r.lizard.asked || this.spat < 0.5;
+    const c =
+      (this.pad.fire || spits) && r.riding ? r.crabs.find((x) => x.id === r.target) : undefined;
     let [yaw, down] = [0, 0];
     if (c) {
       const [x, y, z] = mouthOf(r);
@@ -512,13 +701,38 @@ export class RideScene {
     }
   }
 
+  /** The lines left in the sand; paws press their own marks as they come down. */
+  private drawTracks(dt: number) {
+    const r = this.ride;
+    const l = r.lizard;
+    const back = PLAN.tail - 2.5;
+    const [s, c] = [Math.sin(l.yaw), Math.cos(l.yaw)];
+    this.tail.go(l.pos[0] - s * back, l.pos[1] - c * back, !l.air && this.air < 0.2);
+    this.boots.go(...r.you.pos, !r.riding && !r.jump && r.on === null);
+    for (const { id, snail } of r.wild) {
+      const v = this.furrows.get(id) ?? new Trail(this.tracks, 'furrow', 1.5);
+      this.furrows.set(id, v);
+      const near = Math.hypot(snail.pos[0] - l.pos[0], snail.pos[1] - l.pos[1]) < 160;
+      v.go(...snail.pos, !snail.air && near);
+    }
+    this.tracks.update(dt);
+  }
+
   private drawYou(dt: number, events: RideEvent[]) {
     const r = this.ride;
     this.sinceShot += dt;
     if (events.some((e) => e.type === 'shot')) this.sinceShot = 0;
-    const up = this.pad.fire || r.target !== null || this.sinceShot < 1;
+    const saber = r.gun === 'saber';
+    // A gun is up while there is something to shoot, the blade while it cuts.
+    const up = saber ? r.cut !== null : this.pad.fire || r.target !== null || this.sinceShot < 1;
     this.aimUp += ((up ? 1 : 0) - this.aimUp) * Math.min(1, dt * 12);
-    const kick = kickOf(r.gun, this.sinceShot);
+    const kick = r.gun === 'saber' ? 0 : kickOf(r.gun, this.sinceShot);
+    const you = youAt(r);
+    const low = Math.max(0.1, Math.min(r.riding || r.on !== null ? 0.8 : 0.3, r.aim.tilt));
+    const cut = saber ? saberAim(r.cut, this.aimUp, r.aim.yaw, low, you.yaw) : null;
+    const arm = cut
+      ? { yaw: cut.yaw, tilt: cut.tilt, up: 1 }
+      : { yaw: r.aim.yaw, tilt: r.aim.tilt, up: this.aimUp };
     const g = this.you.group;
     if (r.riding) {
       g.rotation.set(0, 0, 0);
@@ -529,9 +743,8 @@ export class RideScene {
       g.position.y = 0.17 - HIPS + 0.05 * pace * (1 + beat) + this.air * 0.12;
       this.you.ride({
         grip: this.lizard.grip.clone().sub(g.position),
-        yaw: r.aim.yaw,
-        tilt: r.aim.tilt - this.lizardPitch(),
-        up: this.aimUp,
+        ...arm,
+        tilt: arm.tilt - this.lizardPitch(),
         kick,
         // Forward up a climb, back on the way down.
         lean: 0.08 + 0.24 * pace + 0.03 * beat * pace - 0.45 * this.lizardPitch(),
@@ -539,13 +752,40 @@ export class RideScene {
       });
       g.updateMatrix();
       this.roll();
+    } else if (r.on !== null) {
+      const snail = mountOf(r)?.snail;
+      const v = this.mount();
+      if (!snail || !v) return;
+      const pace = Math.min(1, Math.abs(snail.speed) / RUN);
+      g.rotation.set(0, 0, 0);
+      g.position.set(0, 0.17 - HIPS, 0);
+      this.you.ride({
+        grip: v.grip.clone().sub(g.position),
+        ...arm,
+        kick,
+        lean: 0.06 + 0.3 * pace * snail.tuck,
+        bank: -snail.turn * 0.2 * pace,
+      });
     } else {
-      const { pos, yaw, speed } = r.you;
-      g.position.set(pos[0], this.world.land.floor(...pos), pos[1]);
-      g.rotation.set(0, yaw + r.aim.yaw * this.aimUp, 0);
-      this.you.update(this.t, Math.min(1, Math.abs(speed) / WALK));
-      this.you.aim(this.aimUp, r.aim.tilt, kick);
+      const { pos, y, yaw, speed } = r.you;
+      g.position.set(pos[0], y, pos[1]);
+      g.rotation.set(0, yaw + (cut ? cut.yaw * this.aimUp : r.aim.yaw * this.aimUp), 0);
+      this.you.update(this.t, r.jump ? 1 : Math.min(1, Math.abs(speed) / WALK));
+      this.you.aim(this.aimUp, arm.tilt, kick);
+      if (r.jump) {
+        // One somersault about your hips on the way across.
+        const u = ease(r.jump.t) * Math.PI * 2;
+        g.rotation.set(u, yaw, 0, 'YXZ');
+        const hips = new THREE.Vector3(0, HIPS, 0).applyQuaternion(g.quaternion);
+        g.position.sub(hips).y += HIPS;
+      } else g.rotation.order = 'XYZ';
     }
+    if (cut) this.saber.point(cut.way);
+    this.saber.update(dt, saber, r.cut, {
+      at: g.getWorldPosition(new THREE.Vector3()),
+      yaw: you.yaw,
+      saddle: r.riding || r.on !== null,
+    });
     this.spin += dt * (this.sinceShot < 0.25 ? 26 : 1.5);
     for (const id of GUN_IDS) {
       this.guns[id].group.visible = id === r.gun;
@@ -575,6 +815,45 @@ export class RideScene {
     return v;
   }
 
+  /** The snail you sit on, drawn. */
+  private mount(): SnailView | undefined {
+    return this.snails.get(this.ride.on ?? -1);
+  }
+
+  private drawSnails(dt: number) {
+    for (const { id, snail } of this.ride.wild) {
+      const v = this.snails.get(id);
+      if (!v) continue;
+      const { floor } = this.world.land;
+      const d = Math.hypot(
+        snail.pos[0] - this.camera.position.x,
+        snail.pos[1] - this.camera.position.z,
+      );
+      v.update(snail, this.t, floor, d > (this.phone ? 45 : 90));
+      this.slime.get(id)?.update(snail, this.t, floor);
+      // Its shell throws sand as it rolls.
+      if (snail.tuck < 0.8 || snail.speed < 15 || dt === 0) continue;
+      const [x, z] = snail.pos;
+      this.kick(new THREE.Vector3(x, snail.y, z), 1, snail.speed / RUN, snail.yaw);
+    }
+  }
+
+  /** What your blade went through: sparks, and halves of what it cut down. */
+  private cutDown(events: RideEvent[]) {
+    for (const e of events) {
+      if (e.type !== 'cut') continue;
+      const at = new THREE.Vector3(...e.pos);
+      const { pos } = youAt(this.ride);
+      const yaw = Math.atan2(at.x - pos[0], at.z - pos[1]);
+      const floor = this.world.land.floor(at.x, at.z);
+      this.saber.hit(at, floor, e.side, yaw, this.phone ? 14 : 30);
+      this.shake = Math.max(this.shake, e.down ? 0.25 : 0.15);
+      const v = this.crabs.get(e.id);
+      if (!e.down || !v || v.kind === 'nest') continue;
+      this.saber.slice(v.group, at, floor, e.side, yaw);
+    }
+  }
+
   private drawCrabs(dt: number) {
     const { crabs } = this.ride;
     for (const [id, v] of this.crabs) {
@@ -594,7 +873,9 @@ export class RideScene {
 
   private drawEvents(dt: number, events: RideEvent[]) {
     this.scene.updateMatrixWorld(true);
-    const tip = this.guns[this.ride.gun].tip.getWorldPosition(new THREE.Vector3());
+    const { gun } = this.ride;
+    const held = gun === 'saber' ? this.saber.hilt : this.guns[gun].tip;
+    const tip = held.getWorldPosition(new THREE.Vector3());
     this.fx.pin(tip);
     for (const e of events) {
       if (e.type === 'touch') {
@@ -619,6 +900,13 @@ export class RideScene {
         e.type !== 'stand' &&
         e.type !== 'flip' &&
         e.type !== 'wings' &&
+        e.type !== 'jump' &&
+        e.type !== 'wild' &&
+        e.type !== 'draw' &&
+        e.type !== 'slash' &&
+        e.type !== 'cut' &&
+        e.type !== 'caught' &&
+        e.type !== 'snail' &&
         e.type !== 'over'
       ) {
         this.fx.on(e, tip);
@@ -651,7 +939,8 @@ export class RideScene {
     const { pos, yaw } = youAt(r);
     const { floor } = this.world.land;
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    const foot = r.riding ? r.lizard.y : floor(...pos);
+    const snail = mountOf(r)?.snail;
+    const foot = r.riding ? r.lizard.y : (snail?.y ?? r.you.y);
     // At a boost it falls further back, and sees wider.
     const pace = r.riding ? Math.max(0, r.lizard.speed) / RUN : 0;
     const tall = r.riding ? ease(r.lizard.stand) : 0;
@@ -664,7 +953,11 @@ export class RideScene {
           1.5 + 1.8 * tall,
           3.4 + 0.6 * tall,
         ]
-      : [7.5, 4.2, 0.6, 2.4];
+      : snail
+        ? [9.5 + (2 * snail.speed) / RUN, 7, 1.8, 4.4]
+        : r.jump
+          ? [12, 5, 1, 2]
+          : [7.5, 4.2, 0.6, 2.4];
     const at = new THREE.Vector3();
     // With a rock close behind it comes nearer first, then looks over it.
     for (const k of [1, 0.85, 0.7]) {
@@ -691,7 +984,10 @@ export class RideScene {
     this.camAt.lerp(w.at, 1 - Math.exp(-6 * dt));
     this.look.lerp(w.look, 1 - Math.exp(-10 * dt));
     this.camera.position.copy(this.camAt);
-    const fast = this.ride.riding ? Math.max(0, this.ride.lizard.speed / RUN - 1) : 0;
+    const speed = this.ride.riding
+      ? this.ride.lizard.speed
+      : (mountOf(this.ride)?.snail.speed ?? 0);
+    const fast = Math.max(0, speed / RUN - 1);
     const fov = this.wide + 12 * Math.min(1, fast);
     if (Math.abs(fov - this.camera.fov) > 0.05) {
       this.camera.fov = fov;
@@ -707,17 +1003,22 @@ export class RideScene {
 
   status(say: string | null = null): RideStatus {
     const r = this.ride;
+    const on = mountOf(r)?.snail;
     return {
       riding: r.riding,
+      snail: r.on !== null,
       action: actionOf(r),
       gun: r.gun,
+      fire: r.lizard.spit === 0,
       life: r.life,
       wave: r.wave,
       beaten: r.popped,
       over: r.over,
       up: r.lizard.up,
-      glide: r.lizard.glide !== null,
-      ready: r.lizard.glide === null && r.lizard.rest === 0,
+      glide: on ? on.boosting : r.lizard.glide !== null,
+      ready: on ? !on.boosting && on.rest === 0 : r.lizard.glide === null && r.lizard.rest === 0,
+      door: !r.over && mayStep(this.stroll, youAt(r).pos),
+      riddle: riddleNow(this.eggs),
       crabs: r.wait >= 0 ? 0 : crabsLeft(r),
       say,
     };
@@ -732,10 +1033,14 @@ export class RideScene {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.lizard.dispose();
+    this.dali.dispose();
     this.you.dispose();
     for (const v of [...this.crabs.values(), ...this.spare]) v.dispose();
+    for (const v of [...this.snails.values(), ...this.slime.values()]) v.dispose();
     this.fx.dispose();
     this.fire.dispose();
+    this.saber.dispose();
+    this.tracks.dispose();
     this.world.ground.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Points) {
@@ -745,7 +1050,7 @@ export class RideScene {
       }
     });
     this.env.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }
 
@@ -754,6 +1059,10 @@ function buildFoe(kind: FoeKind, env: THREE.Texture | null, look: number): FoeVi
   if (kind === 'nest') return buildNest();
   if (kind === 'mason' || kind === 'warden') return buildTermite(kind, env, look);
   const v = buildSpaceCrab(kind, env, look);
+  // It throws a shadow on the sand, all but its glass and its glow.
+  v.group.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.castShadow = !(o.material as THREE.Material).transparent;
+  });
   return {
     group: v.group,
     kind,

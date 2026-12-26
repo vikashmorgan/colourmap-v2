@@ -66,9 +66,15 @@ describe('getting from one movement into the next', () => {
     for (let i = 0; i < 3; i++) f.step(() => READY, 'ready', DT, 20);
     f.jolt([1, 0, -0.4], 1);
     let most = 0;
-    for (let i = 0; i < 120; i++)
-      most = Math.max(most, apart(f.step(() => READY, 'ready', DT, 20).blade, READY.blade));
+    let chest = 0;
+    for (let i = 0; i < 120; i++) {
+      const p = f.step(() => READY, 'ready', DT, 20);
+      most = Math.max(most, apart(p.blade, READY.blade));
+      chest = Math.max(chest, READY.lean - p.lean);
+    }
     const gave = most;
+    // The chest goes after it.
+    expect(chest).toBeGreaterThan(0.02);
     expect(gave).toBeGreaterThan(0.1);
     expect(apart(f.pose.hilt, READY.hilt)).toBeLessThan(0.01);
   });

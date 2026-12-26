@@ -1,23 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALIGN,
   act,
+  archAt,
   beltAt,
   COMMAND,
+  DAIS_STEPS,
+  DALI_ARCH,
   groundAt,
+  HANGAR,
   IDLE,
   LAUNCH_TIME,
+  LAUNCH_TUNNEL,
+  LIFT,
   launchPose,
   nearThing,
+  PADS,
+  padAt,
   pirateShip,
   REACH,
   rebelShip,
   roomOf,
   type Ship,
   STAIR,
+  stairAt,
   stepShip,
   TEMPLE,
   TUBE,
   WALKWAY,
+  YOUR_PAD,
   YOUR_SHIP,
 } from './mothership';
 
@@ -103,26 +114,101 @@ describe('the Rebel mothership', () => {
     expect(s.stairs).toBeGreaterThan(0);
   });
 
+  it("lets you through Dalí's golden door in the temple, and only there", () => {
+    const s = rebelShip();
+    const { pos } = archAt(DALI_ARCH);
+    // You can stand in front of it, and it hangs clear of the stair and the figure.
+    const front = archAt(DALI_ARCH, 6).pos;
+    s.sealOpen = true;
+    expect(groundAt(s, front, TEMPLE.y)?.room).toBe('temple');
+    expect(Math.hypot(pos[0], pos[1] - STAIR.z1)).toBeGreaterThan(20);
+    s.you.pos = front;
+    expect(nearThing(s)).toBeNull();
+    s.you.y = TEMPLE.y;
+    s.you.speed = 5;
+    expect(nearThing(s)?.id).toBe('door');
+    expect(act(s)).toBe(true);
+    expect(s.events).toContainEqual({ type: 'door' });
+    expect(s.you.speed).toBe(0);
+  });
+
+  it('knows how high the stair is, level before its top and past its foot', () => {
+    expect(stairAt(STAIR.z0 + 10)).toBeCloseTo(0);
+    expect(stairAt((STAIR.z0 + STAIR.z1) / 2)).toBeCloseTo(TEMPLE.y / 2);
+    expect(stairAt(STAIR.z1 - 10)).toBe(TEMPLE.y);
+  });
+
   it('boards your ship from the pod and launches it out through the triangle gate', () => {
     const s = rebelShip();
-    s.you.pos = [YOUR_SHIP[0] - REACH * 1.5, YOUR_SHIP[1]];
+    s.you.pos = [YOUR_SHIP[0] - REACH * 1.2, YOUR_SHIP[1]];
     expect(nearThing(s)?.id).toBe('ship');
     act(s);
     expect(s.launch).toBe(0);
     expect(nearThing(s)).toBeNull();
-    let launched = false;
+    const seen: string[] = [];
     for (let t = 0; t < LAUNCH_TIME + 0.2; t += 1 / 30) {
       stepShip(s, IDLE, 1 / 30);
-      if (s.events.some((e) => e.type === 'launched')) launched = true;
+      seen.push(...s.events.map((e) => e.type));
     }
-    expect(launched).toBe(true);
+    // The light fills your eyes before you are gone, each once, and you are never back on the pod.
+    expect(seen).toEqual(['away', 'launched']);
+    walk(s, 1, IDLE);
+    expect(s.launch).toBe(LAUNCH_TIME);
+    expect(s.events).toEqual([]);
+  });
+
+  it('lets you walk in through the triangle gate, and board from there', () => {
+    const s = rebelShip();
+    s.you.pos = [0, HANGAR.z1 - 10];
+    s.you.yaw = 0;
+    walk(s, 2);
+    expect(s.you.pos[1]).toBeGreaterThan(HANGAR.z1);
+    expect(roomOf(s)).toBe('hangar');
+    expect(nearThing(s)?.id).toBe('gate');
+    walk(s, 12);
+    expect(s.you.pos[1]).toBeLessThanOrEqual(HANGAR.z1 + LAUNCH_TUNNEL.walk);
+    s.you.pos = [0, HANGAR.z1 + 6];
+    expect(act(s)).toBe(true);
+    expect(s.launch).toBe(0);
+  });
+
+  it('walks you up the steps to your ship, a little at a time, and down again', () => {
+    const s = rebelShip();
+    s.you.pos = [YOUR_SHIP[0] + 22, YOUR_SHIP[1]];
+    s.you.yaw = -Math.PI / 2;
+    let y = s.you.y;
+    let top = 0;
+    for (let t = 0; t < 8; t += 1 / 60) {
+      stepShip(s, { x: 0, y: 1, run: false }, 1 / 60);
+      expect(Math.abs(s.you.y - y)).toBeLessThan(0.15);
+      y = s.you.y;
+      top = Math.max(top, y);
+    }
+    expect(top).toBeCloseTo(YOUR_PAD.rise * DAIS_STEPS);
+    expect(padAt([0, 92])).toBe(0);
+  });
+
+  it('gives every ship its own steps, clear of the next ones and of the walkway', () => {
+    const wide = (p: (typeof PADS)[number]) => p.top + p.tread * (DAIS_STEPS - 1);
+    const hall = PADS.filter((p) => p.at[1] > HANGAR.z0);
+    for (const a of hall) {
+      expect(Math.abs(a.at[0]) - wide(a)).toBeGreaterThan(5);
+      for (const b of hall)
+        if (a !== b)
+          expect(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1])).toBeGreaterThan(
+            wide(a) + wide(b),
+          );
+    }
   });
 
   it('poses the launch: lift first, then line up, then the boost', () => {
     expect(launchPose(0)).toEqual({ lift: 0, align: 0, boost: 0 });
-    const mid = launchPose(2);
-    expect(mid.lift).toBeGreaterThan(0.8);
+    const mid = launchPose(LIFT);
+    expect(mid.lift).toBe(1);
+    expect(mid.align).toBeGreaterThan(0.2);
     expect(mid.boost).toBe(0);
+    // The boost is under way before the turn is done: it never stops on the way.
+    expect(launchPose(LIFT * 0.5 + ALIGN).boost).toBeGreaterThan(0);
     expect(launchPose(LAUNCH_TIME).boost).toBe(1);
     expect(launchPose(LAUNCH_TIME).align).toBe(1);
   });

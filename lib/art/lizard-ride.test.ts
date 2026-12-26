@@ -5,6 +5,7 @@ import {
   BACK_UP,
   BITE,
   boost,
+  breathe,
   broodOf,
   CLAW,
   crabsLeft,
@@ -17,6 +18,7 @@ import {
   GLIDE,
   gameWave,
   gather,
+  JUMP,
   kickflip,
   type Land,
   LIFE,
@@ -32,6 +34,7 @@ import {
   type RideEvent,
   type RidePad,
   RUN,
+  SEAT,
   SPIT,
   STILL,
   sandAt,
@@ -44,6 +47,7 @@ import {
   WALK,
   youAt,
 } from './lizard-ride';
+import { SABER } from './ride-saber';
 import { CRABS, type Crab, type CrabKind, waveOf } from './space-crabs';
 
 const FLAT: Land = { floor: () => 0, hold: (p) => p };
@@ -130,14 +134,13 @@ describe('riding', () => {
     expect(r.lizard.air).toBe(false);
   });
 
-  it('jumps higher the longer Leap is held, and gathers nothing in the air', () => {
+  it('jumps higher the longer Leap is held', () => {
     const top = (hold: number) => {
       const r = quiet();
       expect(gather(r)).toBe(true);
       run(r, hold);
       expect(r.lizard.air).toBe(false);
       expect(leap(r)).toBe(true);
-      expect(gather(r)).toBe(false);
       let high = 0;
       for (let i = 0; i < 90; i++) {
         run(r, 1 / 30);
@@ -181,7 +184,7 @@ describe('getting off and on', () => {
     expect(actionOf(r)).toBeNull();
     expect(act(r, FLAT)).toBe(false);
     r.lizard.speed = 0;
-    expect(actionOf(r)).toBe('off');
+    expect(actionOf(r)).toEqual({ do: 'off', to: 'lizard' });
     expect(act(r, FLAT)).toBe(true);
     expect(r.riding).toBe(false);
     // Facing +z, its left is +x.
@@ -193,7 +196,7 @@ describe('getting off and on', () => {
   it('walks, is followed, and climbs on again beside it', () => {
     const r = quiet();
     act(r, FLAT);
-    expect(actionOf(r)).toBe('on');
+    expect(actionOf(r)).toEqual({ do: 'on', to: 'lizard' });
     run(r, 2, go({ y: 1 }));
     expect(r.you.speed).toBeCloseTo(WALK);
     expect(actionOf(r)).toBeNull();
@@ -233,20 +236,20 @@ describe('one hand for the gun', () => {
     expect(r.popped).toBe(1);
   });
 
-  it('kills with the machine gun’s bolts as well, and changes gun both ways', () => {
+  it('kills with the machine gun’s bolts as well, and goes round all three weapons', () => {
     const r = quiet();
-    expect(swapGun(r)).toBe('machine');
+    r.gun = 'machine';
     put(r, [0, 40]);
     const e = run(r, 4, go({ fire: true }));
     expect(types(e)).toContain('pop');
-    expect(swapGun(r)).toBe('ray');
+    expect([swapGun(r), swapGun(r), swapGun(r)]).toEqual(['ray', 'saber', 'machine']);
   });
 
   it('fires from over the lizard, lower on foot, and a shot ends in the dune it meets', () => {
     const r = quiet();
-    const high = muzzleOf(r, FLAT)[1];
+    const high = muzzleOf(r)[1];
     act(r, FLAT);
-    expect(muzzleOf(r, FLAT)[1]).toBeLessThan(high);
+    expect(muzzleOf(r)[1]).toBeLessThan(high);
     const dune: Land = { ...FLAT, floor: (_x, z) => (z > 30 ? 50 : 0) };
     expect(sandAt(dune, [0, 2, 0], [0, 0, 1])).toBeCloseTo(30, 0);
     expect(sandAt(FLAT, [0, 2, 0], [0, 0, 1])).toBe(RANGE);
@@ -254,8 +257,71 @@ describe('one hand for the gun', () => {
     stepRide(r, dune, go({ fire: true }), 1 / 60);
     expect(types(takeEvents(r))).toContain('wall');
     // And the machine gun's bolts end there too.
-    swapGun(r);
+    r.gun = 'machine';
     expect(types(run(r, 1.5, go({ fire: true }), dune))).toContain('wall');
+  });
+});
+
+describe('your lightsaber', () => {
+  const armed = () => {
+    const r = quiet();
+    r.gun = 'saber';
+    return r;
+  };
+
+  it('swings from side to side while Fire is held, ends the cut you let go in, and shoots nothing', () => {
+    const r = armed();
+    const e = run(r, SABER.time * 2.5, go({ fire: true }));
+    expect(e.map((x) => x.type === 'slash' && x.side)).toEqual([1, -1, 1]);
+    run(r, 0.05);
+    expect(r.cut).not.toBeNull();
+    expect(run(r, SABER.time)).toEqual([]);
+    expect(r.cut).toBeNull();
+  });
+
+  it('cuts a small crab down at once, which is gone and counted, and leaves the far one alone', () => {
+    const r = armed();
+    const near = put(r, [2, 5]);
+    const far = put(r, [0, 30]);
+    const e = run(r, SABER.time, go({ fire: true }));
+    expect(e.find((x) => x.type === 'cut')).toMatchObject({ id: near.id, side: 1, down: true });
+    expect(types(e)).not.toContain('pop');
+    expect(r.crabs).toEqual([far]);
+    expect(far.hp).toBe(CRABS.scuttler.hp);
+    expect(r.popped).toBe(1);
+  });
+
+  it('takes more than one cut for a big one, and shoves it off', () => {
+    const r = armed();
+    const c = put(r, [0, 6], 'brute');
+    const e = run(r, SABER.time, go({ fire: true }));
+    expect(e.find((x) => x.type === 'cut')).toMatchObject({ down: false });
+    expect(c.hp).toBe(CRABS.brute.hp - SABER.damage);
+    expect(c.push[1]).toBeGreaterThan(0);
+  });
+
+  it('does not reach behind you, and reaches less far on foot', () => {
+    const cuts = (pos: [number, number], foot: boolean) => {
+      const r = armed();
+      if (foot) act(r, FLAT);
+      const [x, z] = foot ? r.you.pos : [0, 0];
+      const c = put(r, [x + pos[0], z + pos[1]], 'brute');
+      c.state = 'back';
+      c.since = -99;
+      return types(run(r, SABER.time, go({ fire: true }))).includes('cut');
+    };
+    expect(cuts([0, 7], false)).toBe(true);
+    expect(cuts([0, -5], false)).toBe(false);
+    expect(cuts([0, 7], true)).toBe(false);
+    expect(cuts([0, 4], true)).toBe(true);
+  });
+
+  it('is dropped out of its cut when you change weapon', () => {
+    const r = armed();
+    run(r, 0.1, go({ fire: true }));
+    swapGun(r);
+    expect(r.cut).toBeNull();
+    expect(takeEvents(r)).toEqual([{ type: 'draw', weapon: 'machine' }]);
   });
 });
 
@@ -282,6 +348,27 @@ describe('the crabs in the sand', () => {
     r.lizard.speed = RUN;
     put(r, [0, 12]);
     expect(types(run(r, 1, go({ y: 1 })))).toContain('pop');
+  });
+
+  it('bring a golden one that runs side-on in darts, then turns on you to snap', () => {
+    const r = quiet();
+    put(r, [0, 45], 'golden');
+    const c = r.crabs[0];
+    const speeds: number[] = [];
+    const seen: string[] = [];
+    let off = 0;
+    for (let i = 0; i < 1200 && !seen.includes('nip'); i++) {
+      const was = [...c.pos];
+      stepRide(r, FLAT, STILL, 1 / 60);
+      seen.push(...types(takeEvents(r)));
+      speeds.push(Math.hypot(c.pos[0] - was[0], c.pos[1] - was[1]) * 60);
+      const face = Math.atan2(r.lizard.pos[0] - c.pos[0], r.lizard.pos[1] - c.pos[1]);
+      if (i === 60) off = Math.abs(Math.atan2(Math.sin(c.yaw - face), Math.cos(c.yaw - face)));
+    }
+    expect(off).toBeGreaterThan(0.8);
+    expect(Math.max(...speeds)).toBeGreaterThan(8);
+    expect(Math.min(...speeds)).toBeLessThan(0.1);
+    expect(seen).toContain('nip');
   });
 
   it('slow you with a snap on the lizard, and shove you back on foot', () => {
@@ -384,30 +471,41 @@ describe('up on its back legs, with claws and fire', () => {
     expect(run(r, 1).some((e) => e.type === 'swipe')).toBe(false);
   });
 
-  it('spits while Fire is held, faster stood up', () => {
-    const spits = (up: boolean) => {
-      const r = start();
-      if (up) standUp(r);
-      run(r, 1);
-      return run(r, 4, go({ fire: true })).filter((e) => e.type === 'spit').length;
-    };
-    expect(spits(false)).toBe(Math.ceil(4 / SPIT.every.four));
-    expect(spits(true)).toBeGreaterThanOrEqual(Math.floor(4 / SPIT.every.two));
-    const r = start();
+  it('spits one fireball when told to, never with the gun, and sooner again stood up', () => {
+    const spits = (e: RideEvent[]) => e.filter((x) => x.type === 'spit').length;
+    const r = quiet();
+    expect(spits(run(r, 3, go({ fire: true })))).toBe(0);
+    expect(breathe(r)).toBe(true);
+    expect(spits(run(r, 0.1))).toBe(1);
+    expect(breathe(r)).toBe(false);
+    expect(spits(run(r, SPIT.every.four))).toBe(0);
+    standUp(r);
+    run(r, 1);
+    expect(breathe(r)).toBe(true);
+    run(r, SPIT.every.two + 0.05);
+    expect(breathe(r)).toBe(true);
+    // In a kickflip it waits until it is the right way up.
+    run(r, SPIT.every.two + 0.05);
+    kickflip(r);
+    expect(breathe(r)).toBe(true);
+    expect(spits(run(r, FLIP.time / 2))).toBe(0);
+    expect(spits(run(r, FLIP.time))).toBe(1);
+    run(r, 3);
     act(r, FLAT);
-    expect(run(r, 2, go({ fire: true })).some((e) => e.type === 'spit')).toBe(false);
+    expect(breathe(r)).toBe(false);
   });
 
   it('a fireball bursts on what it meets and burns every crab close by', () => {
     const r = start();
     r.wait = 60;
     r.crabs = [crab(1, 'brute', [0, 30]), crab(2, 'brute', [3, 31]), crab(3, 'brute', [40, 30])];
-    r.cool = 99;
-    run(r, 1 / 60, go({ fire: true }));
+    breathe(r);
     const burns = run(r, 1.2).filter((e) => e.type === 'burn');
     expect(burns).toHaveLength(1);
     const left = CRABS.brute.hp - SPIT.damage;
-    expect(r.crabs.map((c) => c.hp)).toEqual([left, left, CRABS.brute.hp]);
+    expect(r.crabs.map((c) => c.hp).filter((hp) => hp > 0)).toEqual(
+      [left, left, CRABS.brute.hp].filter((hp) => hp > 0),
+    );
     expect(r.balls).toEqual([]);
   });
 
@@ -451,11 +549,50 @@ describe('up on its back legs, with claws and fire', () => {
     for (let t = 0; t < 3 && r.lizard.air; t += 0.05) run(r, 0.05);
     expect(r.lizard.air).toBe(false);
     expect(r.lizard.glide).toBeNull();
-    // It runs on by itself, and is not ready yet.
-    expect(boost(r)).toBe(false);
-    run(r, GLIDE.rest);
-    expect(r.lizard.speed).toBeGreaterThan(RUN - 1);
+    // It runs on by itself first: asked for now, the next one comes after that.
     expect(boost(r)).toBe(true);
+    expect(boost(r)).toBe(false);
+    run(r, GLIDE.rest / 2);
+    expect(r.lizard.air).toBe(false);
+    expect(r.lizard.speed).toBeGreaterThan(RUN - 1);
+    expect(types(run(r, GLIDE.rest))).toContain('wings');
+  });
+
+  it('opens its wings from a run, a stand, and going up or down in a leap', () => {
+    for (const how of ['run', 'stand', 'up', 'down']) {
+      const r = quiet();
+      if (how === 'stand') standUp(r);
+      run(r, 2, go({ y: 1 }));
+      if (how === 'up' || how === 'down') leap(r);
+      run(r, how === 'down' ? 1 : 0.2, go({ y: 1 }));
+      expect(boost(r), how).toBe(true);
+      const from = r.lizard.y;
+      expect(types(run(r, 0.1, go({ y: 1 }))), how).toContain('wings');
+      run(r, 1.5, go({ y: 1 }));
+      expect(r.lizard.y, how).toBeGreaterThan(from + 2);
+      expect(r.lizard.speed, how).toBeGreaterThan(RUN);
+    }
+  });
+
+  it('opens them again in a leap straight after a glide, on Leap itself pressed twice', () => {
+    const r = quiet();
+    boost(r);
+    for (let t = 0; t < 9 && r.lizard.glide !== null; t += 0.05) run(r, 0.05);
+    expect(r.lizard.rest).toBeGreaterThan(0);
+    expect(leap(r)).toBe(true);
+    run(r, 0.3);
+    expect(gather(r)).toBe(true);
+    expect(r.lizard.glide).toBeCloseTo(GLIDE.time);
+    expect(gather(r)).toBe(false);
+  });
+
+  it('forgets the next superboost when you pull back', () => {
+    const r = quiet();
+    boost(r);
+    for (let t = 0; t < 9 && r.lizard.glide !== null; t += 0.05) run(r, 0.05);
+    boost(r);
+    run(r, 0.1, go({ y: -1 }));
+    expect(types(run(r, 3))).not.toContain('wings');
   });
 
   it('steers in a glide, comes down early when pulled back, and opens its wings in a leap', () => {
@@ -512,6 +649,94 @@ describe('up on its back legs, with claws and fire', () => {
   });
 });
 
+describe('jumping onto a wild snail', () => {
+  /** Riding, with one snail `x` metres to the left. */
+  const beside = (x = 7) => {
+    const r = quiet();
+    r.wild.length = 1;
+    const [w] = r.wild;
+    w.snail.pos = [x, -SEAT.back];
+    return { r, w };
+  };
+
+  it('is offered only when one is near enough, at any speed', () => {
+    const { r, w } = beside();
+    r.lizard.speed = RUN;
+    expect(actionOf(r)).toEqual({ do: 'jump', to: 'snail' });
+    w.snail.pos = [JUMP.reach + 1, 0];
+    expect(actionOf(r)).toBeNull();
+    expect(act(r, FLAT)).toBe(false);
+  });
+
+  it('flies you over in an arc and sits you down, and the snail bolts with you', () => {
+    const { r, w } = beside();
+    expect(act(r, FLAT)).toBe(true);
+    expect(r.riding).toBe(false);
+    run(r, JUMP.time / 2);
+    expect(r.you.y).toBeGreaterThan(4);
+    expect(actionOf(r)).toBeNull();
+    const e = types(run(r, JUMP.time));
+    expect(e).toContain('caught');
+    expect(r.on).toBe(w.id);
+    expect(w.tame).toBe(true);
+    expect(w.snail.boosting).toBe(true);
+    // A second tap does not send you straight back.
+    expect(act(r, FLAT)).toBe(false);
+  });
+
+  it('goes where you steer it, superboosts, and the lizard comes after you', () => {
+    const { r, w } = beside();
+    act(r, FLAT);
+    run(r, 8);
+    const { yaw } = w.snail;
+    run(r, 1, go({ x: 1, y: 1 }));
+    expect(w.snail.yaw).toBeLessThan(yaw - 0.3);
+    expect(youAt(r).pos[0]).toBeCloseTo(w.snail.pos[0], 0);
+    expect(boost(r)).toBe(true);
+    expect(w.snail.boosting).toBe(true);
+    run(r, 18, go({ y: 1 }));
+    const [x, z] = r.lizard.pos;
+    expect(Math.hypot(x - r.you.pos[0], z - r.you.pos[1])).toBeLessThan(80);
+  });
+
+  it('jumps back onto the lizard, or lets you down when it is slow', () => {
+    const { r, w } = beside();
+    act(r, FLAT);
+    run(r, 8);
+    r.lizard.pos = [w.snail.pos[0] + 6, w.snail.pos[1]];
+    expect(actionOf(r)).toEqual({ do: 'jump', to: 'lizard' });
+    act(r, FLAT);
+    run(r, JUMP.time + 0.1);
+    expect(r.riding).toBe(true);
+    expect(r.on).toBeNull();
+
+    const b = beside();
+    act(b.r, FLAT);
+    run(b.r, 10);
+    b.r.lizard.pos = [500, 500];
+    expect(actionOf(b.r)).toEqual({ do: 'off', to: 'snail' });
+    act(b.r, FLAT);
+    expect(b.r.on).toBeNull();
+    expect(b.r.you.y).toBe(0);
+  });
+
+  it('is not out of the crabs’ reach there, but rolls the small ones flat', () => {
+    const { r, w } = beside();
+    act(r, FLAT);
+    run(r, 8);
+    w.snail.speed = 0;
+    put(r, [w.snail.pos[0] + 1, w.snail.pos[1] + 3], 'scuttler');
+    expect(types(run(r, 2))).toContain('nip');
+    r.crabs.length = 0;
+    boost(r);
+    run(r, 1.2);
+    const { pos, yaw } = w.snail;
+    const c = put(r, [pos[0] + Math.sin(yaw) * 20, pos[1] + Math.cos(yaw) * 20], 'scuttler');
+    run(r, 0.6);
+    expect(c.state).toBe('pop');
+  });
+});
+
 describe('the Lizard Rider game', () => {
   const game = () => newRide(FLAT, [0, 0], 0, () => 0.5, true);
   /** Into the first wave, with only its mound, up out of the sand. */
@@ -553,6 +778,34 @@ describe('the Lizard Rider game', () => {
     // Those still inside go with it.
     expect(r.crabs).toEqual([]);
     expect(crabsLeft(r)).toBe(0);
+  });
+
+  it('a rock beside a mound does not shake you up and down', () => {
+    const { r, nest } = atNest();
+    nest.brood = [];
+    const [x, z] = nest.pos;
+    // A steep rock right beside it, whose top is ground too.
+    const by: Land = {
+      floor: (px, pz) => Math.max(0, 7 - Math.hypot(px - x - 9, pz - z)),
+      hold: (p, wide) => {
+        const [dx, dz] = [p[0] - x - 9, p[1] - z];
+        const d = Math.hypot(dx, dz) || 1;
+        return d < 5 + wide ? [x + 9 + (dx / d) * (5 + wide), z + (dz / d) * (5 + wide)] : p;
+      },
+    };
+    // It comes down on the rock's side, over the mound's edge.
+    r.lizard.pos = [x + 5, z - 0.5];
+    r.lizard.y = by.floor(...r.lizard.pos);
+    r.lizard.air = false;
+    r.lizard.yaw = 0;
+    const high: number[] = [];
+    for (let i = 0; i < 180; i++) {
+      stepRide(r, by, { x: 0, y: 1, fire: false }, 1 / 60);
+      if (!r.lizard.air) high.push(r.lizard.y);
+    }
+    const ups = high.filter((y, i) => i > 0 && y > high[i - 1] + 0.05).length;
+    expect(ups).toBe(0);
+    expect(r.lizard.y).toBeLessThan(0.1);
   });
 
   it('you go round a mound, and one left behind comes up again ahead', () => {

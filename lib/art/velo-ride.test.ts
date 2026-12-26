@@ -197,6 +197,19 @@ describe('the crabs and the bell', () => {
     expect(v.wave).toBe(2);
   });
 
+  it('walk side-on when they are golden, still get to him, and fly like the rest', () => {
+    const { v } = meet();
+    v.crabs.length = 1;
+    const [c] = v.crabs;
+    c.kind = 'golden';
+    run(v, 0.8);
+    const to = Math.atan2(v.pos[0] - c.pos[0], v.pos[1] - c.pos[1]);
+    expect(Math.abs(Math.sin(c.yaw - to))).toBeGreaterThan(0.6);
+    expect(types(run(v, 8))).toContain('nip');
+    ringBell(v);
+    expect(types(run(v, 1))).toContain('fling');
+  });
+
   it('are safe out of its reach', () => {
     const { v } = meet();
     for (const c of v.crabs) c.pos = [0, BELL.reach + 30];

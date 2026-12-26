@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readDesert } from '@/components/space/mars-land';
 import { START } from '@/lib/art/lizard-land';
 import { NONE } from '@/lib/art/lizard-rocks';
 import { MARS_GROUND } from '@/lib/art/space';
-import { FAR, Ground, gullySand, readDesert, TILE } from './ground';
+import { FAR, Ground, gullySand, TILE } from './ground';
 
 let g: Ground;
 beforeAll(() => {
@@ -43,6 +44,20 @@ describe('the ground under the lizard', () => {
       }
     }
     expect(found).toBeGreaterThan(0);
+  });
+
+  it('gives the sand as drawn between its points, and none on rock', () => {
+    const [x, z] = START.at;
+    const step = TILE / 30;
+    const [i, j] = [Math.floor(x / step) * step, Math.floor(z / step) * step];
+    const mid = g.sand(i + step / 4, j + step / 4) as number;
+    const [a, b, c] = [g.floor(i, j), g.floor(i + step, j), g.floor(i, j + step)];
+    expect(mid).toBeCloseTo(a / 2 + b / 4 + c / 4, 3);
+    // Somewhere within the ride a rock stands over its sand.
+    let rock = 0;
+    for (let k = -1000; k < 1000; k += 20)
+      for (let l = -1000; l < 1000; l += 20) if (g.sand(-300 + k, 3300 + l) === null) rock++;
+    expect(rock).toBeGreaterThan(0);
   });
 
   it('lays a few tiles a frame as you run, and takes up those left behind', () => {

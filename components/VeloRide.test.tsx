@@ -79,6 +79,10 @@ describe('VeloRide', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rockets' }));
     fireEvent.keyDown(window, { key: 'Shift' });
     expect(s.rockets).toHaveBeenCalledTimes(2);
+    // A finger's own tap counts once, on the way down.
+    fireEvent.pointerDown(screen.getByTestId('rockets'), { button: 0 });
+    fireEvent.click(screen.getByTestId('rockets'), { detail: 1 });
+    expect(s.rockets).toHaveBeenCalledTimes(3);
     act(() => s.onStatus(status({ burning: true, ready: false })));
     expect(screen.getByTestId('rockets')).toHaveProperty('disabled', true);
   });

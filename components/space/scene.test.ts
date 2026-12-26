@@ -14,6 +14,11 @@ vi.mock('three', async (importOriginal) => {
     autoClear = true;
     ratio = 1;
     copies = 0;
+    /** The pieces drawn a point wide, out of sight. */
+    unseen = 0;
+    wide = 400;
+    info = { programs: [] };
+    domElement = document.createElement('canvas');
     setPixelRatio(r: number) {
       this.ratio = r;
     }
@@ -31,8 +36,17 @@ vi.mock('three', async (importOriginal) => {
       return null;
     }
     setRenderTarget() {}
-    render() {}
+    render() {
+      if (this.wide === 1) this.unseen++;
+    }
     compile() {}
+    getViewport(out: import('three').Vector4) {
+      return out.set(0, 0, this.wide, 800);
+    }
+    setViewport(x: number | import('three').Vector4, _y?: number, w?: number) {
+      this.wide = typeof x === 'number' ? (w ?? 0) : x.z;
+    }
+    forceContextLoss() {}
     dispose() {}
   }
   class FakePmrem {
@@ -45,6 +59,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import { DIVE_SWAP, DIVE_TIME } from '@/lib/art/deep-dive';
+import { DEPART_TIME } from '@/lib/art/departure';
 import {
   type BattleEvent,
   DOOR_MARS,
@@ -96,8 +111,14 @@ function make() {
 /** The scene's three.js graph, to see what shows. */
 const graph = (s: SpaceScene) => (s as unknown as { scene: import('three').Scene }).scene;
 
+/** Runs the game on. The tunnel may stand still while the far side is made ready: that is not counted. */
 const run = (s: SpaceScene, secs: number) => {
-  for (let t = 0; t < secs; t += 1 / 30) s.frame(1 / 30);
+  let waits = 0;
+  for (let t = 0; t < secs; ) {
+    const at = s.tunnelAt;
+    s.frame(1 / 30);
+    if (at < 0 || s.tunnelAt !== at || ++waits > 3000) t += 1 / 30;
+  }
 };
 
 // Some of these build space and Mars whole in one test: slow where coverage is counted.
@@ -214,7 +235,7 @@ describe('the space scene', () => {
     scene.dispose();
   });
 
-  it('warps you through the portal, widening the view for a moment, and says so', () => {
+  it('warps you through the portal without a jolt of the view, and says so', () => {
     const { scene } = make();
     const events: BattleEvent[] = [];
     scene.onEvent = (e) => events.push(e);
@@ -228,11 +249,8 @@ describe('the space scene', () => {
     scene.frame(1 / 30);
     expect(events.map((e) => e.type)).toContain('warp');
     const cam = (scene as unknown as { camera: { fov: number } }).camera;
-    const wide = cam.fov;
-    expect(wide).toBeGreaterThan(fovFor(400, 800) + 10);
+    expect(cam.fov).toBeCloseTo(fovFor(400, 800), 0);
     expect(Math.hypot(...you.pos.map((v, i) => v - PORTAL_B.pos[i]))).toBeLessThan(60);
-    run(scene, 2);
-    expect(cam.fov).toBeLessThan(wide);
     scene.dispose();
   });
 
@@ -403,6 +421,13 @@ describe('the space scene', () => {
     expect(statuses.at(-1)?.left).toBe(9);
     expect(goals.at(-1)?.visible).toBe(true);
     expect(goals.at(-1)?.name).toMatch(/^Escort (gun|tower)$/);
+    // Looking at a design, there is no target to point at.
+    scene.show('station');
+    run(scene, 0.1);
+    expect(goals.at(-1)?.visible).toBe(false);
+    scene.show(null);
+    run(scene, 0.1);
+    expect(goals.at(-1)?.visible).toBe(true);
     expect(events.some((e) => e.type === 'radio' && e.who === 'commander')).toBe(true);
     // Every escort down: the goal moves to the destroyer's guns and towers.
     for (const c of scene.mission.cruisers) {
@@ -830,6 +855,7 @@ describe('the deep dive', () => {
   const enter = () => {
     const made = make();
     const { scene } = made;
+    scene.frame(1 / 30);
     const you = playerOf(scene.battle);
     const f = faceOf(PORTAL_A.yaw);
     you.pos = [PORTAL_A.pos[0] - f[0], PORTAL_A.pos[1], PORTAL_A.pos[2] - f[2]];
@@ -883,6 +909,42 @@ describe('the deep dive', () => {
     scene.dispose();
   });
 
+  it('keeps the view you went in with, moving on toward the opening', () => {
+    const { scene } = enter();
+    const cam = (scene as unknown as { camera: import('three').PerspectiveCamera }).camera;
+    const [at, turn] = [cam.position.clone(), cam.quaternion.clone()];
+    run(scene, 0.4);
+    expect(cam.quaternion.angleTo(turn)).toBeLessThan(1e-3);
+    const moved = cam.position.distanceTo(at);
+    expect(moved).toBeGreaterThan(10);
+    run(scene, 0.4);
+    expect(cam.position.distanceTo(at)).toBeGreaterThan(moved);
+    scene.dispose();
+  });
+
+  it('has your ship mirror the world round you in the shaft, and as ever once you are out', () => {
+    const { scene } = enter();
+    const cam = (scene as unknown as { camera: import('three').PerspectiveCamera }).camera;
+    const mirror = () => {
+      const out: import('three').MeshStandardMaterial[] = [];
+      ship(scene).traverse((o) => {
+        const m = (o as import('three').Mesh).material as import('three').MeshStandardMaterial;
+        if (m?.isMeshStandardMaterial) out.push(m);
+      });
+      return out;
+    };
+    const last = drawn(scene).at(-1) as Drawn;
+    expect(mirror().length).toBeGreaterThan(0);
+    for (const m of mirror()) {
+      // Turned back by it, the shaft's camera looks where the world's camera looks.
+      const q = cam.quaternion.clone().setFromEuler(m.envMapRotation).invert();
+      expect(q.multiply(last.camera.quaternion).angleTo(cam.quaternion)).toBeLessThan(0.01);
+    }
+    run(scene, DIVE_TIME);
+    for (const m of mirror()) expect(m.envMapRotation.x).toBeCloseTo(0);
+    scene.dispose();
+  });
+
   it('puts the markers away while you fall', () => {
     const { scene, marks } = enter();
     const goals: GoalMark[] = [];
@@ -892,6 +954,56 @@ describe('the deep dive', () => {
     expect(marks.at(-1)?.visible).toBe(false);
     run(scene, DIVE_TIME);
     expect(goals.at(-1)?.visible).toBe(true);
+    scene.dispose();
+  });
+});
+
+describe('out of the triangle gate', () => {
+  const gate = (s: SpaceScene) =>
+    (s as unknown as { exit: { group: import('three').Group } }).exit.group;
+  const carrier = (s: SpaceScene) =>
+    (s as unknown as { motherships: import('three').Object3D[] }).motherships[0];
+
+  it('waits for the first pictures, then flies you to where the fight begins', () => {
+    const { scene, statuses } = make();
+    const b = scene.battle;
+    const you = playerOf(b);
+    const start = [...you.pos];
+    const f = faceOf(you.yaw);
+    const left = () => start.reduce((sum, v, i) => sum + (v - you.pos[i]) * f[i], 0);
+    const out = vi.fn();
+    const events: BattleEvent[] = [];
+    scene.onEvent = (e) => events.push(e);
+    scene.depart(out);
+    expect(statuses.at(-1)?.leaving).toBe(true);
+    const far = left();
+    expect(far).toBeGreaterThan(200);
+    expect(out).not.toHaveBeenCalled();
+    scene.frame(1 / 30);
+    expect(left()).toBeCloseTo(far);
+    // In the tunnel you see no hull before you, but the gate itself.
+    expect(carrier(scene).visible).toBe(false);
+    expect(gate(scene).visible).toBe(true);
+    run(scene, 0.2);
+    expect(out).toHaveBeenCalledTimes(1);
+    run(scene, DEPART_TIME - 0.5);
+    expect(carrier(scene).visible).toBe(true);
+    expect(events).toEqual([]);
+    while (scene.leavingAt >= 0) scene.frame(1 / 30);
+    // At most a step past it: the fight has begun.
+    expect(Math.abs(left())).toBeLessThan(5);
+    expect(statuses.at(-1)?.leaving).toBe(false);
+    expect(out).toHaveBeenCalledTimes(1);
+    scene.dispose();
+  });
+
+  it('never leaves the light over you when a new round starts first', () => {
+    const { scene } = make();
+    const out = vi.fn();
+    scene.depart(out);
+    scene.reset();
+    expect(out).toHaveBeenCalledTimes(1);
+    expect(scene.leavingAt).toBe(-1);
     scene.dispose();
   });
 });
@@ -946,6 +1058,64 @@ describe('round 14: phone speed', () => {
   });
 });
 
+describe('getting to a far place without a stop', () => {
+  const inside = (s: SpaceScene) =>
+    s as unknown as {
+      marsReady: boolean;
+      readying: boolean;
+      renderer: { unseen: number };
+    };
+
+  it('makes Mars ready a piece at a time in the start menu, unseen, and rides straight in', () => {
+    const { scene } = make();
+    const view = inside(scene);
+    // In the fight nothing is built: it would make the flying stutter.
+    run(scene, 1);
+    expect(view.readying).toBe(false);
+    scene.show('ship', true);
+    let turns = 0;
+    for (; !view.marsReady && turns < 20000; turns++) scene.frame(1 / 30);
+    expect(view.marsReady).toBe(true);
+    // Many small turns, not one long one.
+    expect(turns).toBeGreaterThan(200);
+    expect(view.renderer.unseen).toBeGreaterThan(200);
+    expect(scene.place).toBe('space');
+    let desert = false;
+    graph(scene).traverseVisible((o) => {
+      if (o.userData.desert) desert = true;
+    });
+    expect(desert).toBe(false);
+    scene.show(null);
+    scene.startRally();
+    // Nothing left to wait for: the ride takes its own time and no more.
+    let ride = 0;
+    for (; scene.tunnelAt >= 0 && ride < 1000; ride++) scene.frame(1 / 30);
+    expect(ride / 30).toBeLessThan(DIVE_TIME + 0.2);
+    expect(scene.place).toBe('mars');
+  });
+
+  it('lets go of the old ships and props only once the new ones have their shaders', () => {
+    const { scene } = make();
+    const order: string[] = [];
+    const r = (scene as unknown as { renderer: { compile(): void } }).renderer;
+    r.compile = () => order.push('compile');
+    const mesh = [...graph(scene).children]
+      .flatMap((o) => {
+        const all: THREE.Mesh[] = [];
+        o.traverse((x) => {
+          if (x instanceof THREE.Mesh && x.name === '') all.push(x);
+        });
+        return all;
+      })
+      .filter((m) => !Array.isArray(m.material));
+    for (const m of new Set(mesh.map((x) => x.material as THREE.Material)))
+      m.addEventListener('dispose', () => order.push('gone'));
+    scene.reset();
+    expect(order).toContain('gone');
+    expect(order[0]).toBe('compile');
+  });
+});
+
 describe('the Mars Rally in the scene', () => {
   // Building Mars takes a while: these tests share one, each with a fresh fight.
   let shared: SpaceScene | null = null;
@@ -958,10 +1128,14 @@ describe('the Mars Rally in the scene', () => {
   it('rides the tunnel down from space and puts you on the grid, the fight out of sight', () => {
     const { scene } = make();
     const goals: GoalMark[] = [];
+    const said: BattleEvent[] = [];
     scene.onGoal = (g) => goals.push(g);
+    scene.onEvent = (e) => said.push(e);
     scene.startRally();
     expect(scene.rally).toBeNull();
     run(scene, DIVE_TIME + 0.2);
+    // Nobody tells you how to find a race you are already in.
+    expect(said.filter((e) => e.type === 'radio')).toHaveLength(0);
     expect(scene.place).toBe('mars');
     expect(scene.rally?.phase).toBe('grid');
     const hp = playerOf(scene.battle).hp;

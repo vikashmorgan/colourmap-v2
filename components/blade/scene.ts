@@ -11,6 +11,7 @@ import { type BeastView, ballPlace, type Hit, type Place } from '@/components/bl
 import { Halves } from '@/components/blade/slice';
 import { glowSprite, groundBlob } from '@/components/drive/vehicles';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
+import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import {
   BODIES,
@@ -20,6 +21,7 @@ import {
   type Fighter,
   type FoeKind,
   foeOf,
+  gapOf,
   newDuel,
   type Pad,
   type Prompt,
@@ -35,6 +37,7 @@ import {
 import { DRIVE, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
 import type { MainCharacter } from '@/lib/art/main-character';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
+import type { Ball } from './clear';
 import { Marks } from './marks';
 
 export interface DuelStatus {
@@ -69,9 +72,27 @@ const near = (a: number, k: number, dt: number) => a * Math.exp(-k * dt);
 /** Three blades can throw light on the room at once. */
 const LAMPS = 3;
 const CRAB_SIZE = 0.74;
-
+/**
+ * Locked blades, seen from low behind you: how far round to the side (radians), how far back and how
+ * high (m), and a longer lens, so the land behind stands large over the two of them.
+ */
+export const LOCK_VIEW = {
+  side: 0.58,
+  drift: 0.1,
+  back: 6.7,
+  in: 0.9,
+  eye: 1.3,
+  look: 2.05,
+  fov: 46,
+};
+/** Then from beside them, lower and wider: two figures in profile under a big sky. */
+export const FLANK_VIEW = { side: Math.PI / 2, back: 8.6, in: 1.1, eye: 1.05, look: 2.75, fov: 50 };
 /** A space crab, as the blade fight has it. */
-function crabView(kind: CrabKind, env: THREE.Texture | null, look = 0): BeastView {
+function crabView(
+  kind: Exclude<CrabKind, 'golden'>,
+  env: THREE.Texture | null,
+  look = 0,
+): BeastView {
   const v = buildSpaceCrab(kind, env, look);
   return {
     group: v.group,
@@ -193,6 +214,14 @@ export class DuelScene {
   private shake = 0;
   private kick = 0;
   private burstAt = 0;
+  /** How far the camera has gone over to the lock's own view (0..1), and the lock it last saw. */
+  private grip = 0;
+  /** And how far from there to the side of the two of them, and for how long. */
+  private flank = 0;
+  private aside = 0;
+  private locked: { mid: THREE.Vector3; yaw: number; t: number } | null = null;
+  private shower = 0;
+  private daylight = 1;
   private camAt = new THREE.Vector3();
   private look = new THREE.Vector3();
 
@@ -216,10 +245,12 @@ export class DuelScene {
     this.scene.environmentIntensity = 0.55;
     this.place = opts.place?.(r) ?? ballPlace();
     // In daylight a wide sheet of light would wash the picture out: it is held down, the blades not.
-    r.toneMappingExposure = this.place.sunlit ? 1 : 1.2;
+    this.daylight = this.place.sunlit ? 1 : 1.2;
+    r.toneMappingExposure = this.daylight;
     this.wide = this.place.sunlit ? 0.5 : 1;
     this.rings.strength = this.wide;
     this.duel = newDuel(opts.stage ?? 0, opts.rand, this.place.power, this.place.quest ?? null);
+    this.duel.vistas = (this.place.vistas ?? []).map((v) => wrap(v - LOCK_VIEW.side));
     this.view = this.duel.you.yaw;
     this.scene.background = new THREE.Color(this.place.background);
     this.scene.fog = this.place.fog;
@@ -244,7 +275,7 @@ export class DuelScene {
       for (const [kind, n] of beasts.cast)
         for (let i = 0; i < n; i++) this.shelve(beasts.build(kind, this.env, i));
     } else {
-      for (const skin of ['guard', 'guard', 'guard', 'rival'] as Skin[])
+      for (const skin of ['drifter', 'sneak', 'guard', 'guard', 'guard', 'rival'] as Skin[])
         this.seat(new DuelBody(skin, this.env));
       for (let i = 0; i < 3; i++) this.shelve(crabView('scuttler', this.env, i));
       this.shelve(crabView('brute', this.env));
@@ -444,7 +475,7 @@ export class DuelScene {
       }
       let fist = this.fists.get(f.id);
       if (!fist) {
-        const skin: Skin = f.kind === 'rival' ? 'rival' : 'guard';
+        const skin = f.kind as Skin;
         const i = this.bench.findIndex((b) => b.skin === skin);
         const body = i >= 0 ? this.bench.splice(i, 1)[0] : new DuelBody(skin, this.env);
         fist = this.enlist(f, body);
@@ -452,7 +483,7 @@ export class DuelScene {
       const { body } = fist;
       if (f.act === 'down') body.want = [0, 0];
       else body.want = [1, f.kind === 'rival' && f.phase >= 2 ? 1 : 0];
-      body.update(f, w, this.gap(f));
+      body.update(f, w, this.gap(f), this.heads(f));
       body.flash(f.hurt ** 3);
       shade(f, 1);
       body.edges.forEach((e, i) => {
@@ -468,8 +499,19 @@ export class DuelScene {
       }
     }
     this.meet();
+    // Pressed together they growl, whatever their speed.
+    const { lock } = this.duel;
     const other = [...this.speeds].filter(([id]) => id !== 0).map(([, s]) => s.v);
-    this.onHum(this.speeds.get(0)?.v ?? 0, other.length ? Math.max(...other) : null);
+    if (lock) this.onHum(22 + 10 * lock.push, 22 - 10 * lock.push);
+    else this.onHum(this.speeds.get(0)?.v ?? 0, other.length ? Math.max(...other) : null);
+  }
+
+  /** The heads within reach of a fighter's blade: those of whoever it fights. */
+  private heads(f: Fighter): Ball[] {
+    const { you, foes } = this.duel;
+    return (f.id === 0 ? foes : [you])
+      .filter((o) => gapOf(o, f) < 4.5)
+      .flatMap((o) => this.fists.get(o.id)?.body.skull() ?? []);
   }
 
   /** How far the nearest one to fight is (m). */
@@ -489,7 +531,8 @@ export class DuelScene {
       const late = Math.abs(a.t - MOVES[a.move].hit);
       const blow =
         a.act === 'strike' && b.act === 'guard' && late < 0.07 && (a.stopped || !a.struck);
-      if (!blow && !(a.act === 'lock' && b.act === 'lock')) return;
+      const aloft = a.act === 'blown' && b.act === 'blown' && a.t < 0.03;
+      if (!blow && !aloft && !(a.act === 'lock' && b.act === 'lock')) return;
       const [on, to] = touching(p.body.edges[0], q.body.edges[0]);
       const apart = on.sub(to);
       p.body.lean(apart.clone().multiplyScalar(-0.35));
@@ -498,7 +541,7 @@ export class DuelScene {
     };
     for (const f of foes) {
       pair(you, f);
-      if (f.act !== 'lock') pair(f, you);
+      if (f.act !== 'lock' && f.act !== 'blown') pair(f, you);
     }
     for (const [id, f] of this.fists) if (!leaning.has(id)) f.body.lean(null);
   }
@@ -521,7 +564,10 @@ export class DuelScene {
   }
 
   private make(kind: FoeKind, n: number): BeastView {
-    return this.place.beasts?.build(kind, this.env, n) ?? crabView(kind as CrabKind, this.env, n);
+    return (
+      this.place.beasts?.build(kind, this.env, n) ??
+      crabView(kind as 'scuttler' | 'brute', this.env, n)
+    );
   }
 
   /** Where a fighter is hit. */
@@ -569,6 +615,17 @@ export class DuelScene {
         // Never drawn off away from the two of them, however the blades lay as they met.
         const mid = vec(e.pos, e.y);
         if (at.distanceTo(mid) > 1) at.lerp(mid, 0.7);
+        if (e.air) {
+          // Up there the two of them are thrown apart in one great flash.
+          this.sparks.burst(at, 150, 16, null, new THREE.Color(1, 0.8, 0.5));
+          this.pop(at, 6, 1);
+          this.rings.open(at, LIGHT.mine, 0.3, 5, 0.55, ahead(this.view).negate(), 1.1);
+          this.rings.open(vec(e.pos, 0.03), LIGHT.guard, 0.6, 7, 0.8, null, 0.8, 0.05);
+          this.shake = Math.max(this.shake, 0.7);
+          this.kick = 1;
+          this.hits.push({ at: e.pos, power: 0.8 });
+          break;
+        }
         this.sparks.burst(
           at,
           e.parry ? 90 : 46,
@@ -580,6 +637,55 @@ export class DuelScene {
         this.pop(at, e.parry ? 5 : 3, 1);
         this.shake = Math.max(this.shake, e.parry ? 0.4 : 0.2);
         if (e.parry) this.rings.open(at, LIGHT.mine, 0.2, 2.6, 0.4, ahead(this.view).negate(), 0.8);
+        break;
+      }
+      case 'lock': {
+        const [a, b] = [this.fists.get(e.a), this.fists.get(e.b)];
+        if (!a || !b) break;
+        const at = crossing(a.body.edges[0], b.body.edges[0]);
+        const back = ahead(this.view).negate();
+        this.sparks.burst(at, 130, 14, null, new THREE.Color(1, 0.8, 0.5));
+        this.pop(at, 4.6, 1);
+        this.rings.open(at, LIGHT.mine, 0.2, 3.4, 0.5, back, 0.9);
+        this.rings.open(vec(d.you.pos, 0.03), LIGHT.guard, 0.5, 7.5, 0.8, null, 0.9);
+        this.shake = Math.max(this.shake, 0.7);
+        this.hits.push({ at: d.you.pos, power: 0.8 });
+        break;
+      }
+      case 'grind': {
+        const l = this.locked;
+        if (!l) break;
+        const at = l.mid.clone().setY(1.75);
+        this.sparks.burst(at, 150, 15, null, new THREE.Color(1, 0.8, 0.5));
+        this.pop(at, 4.2, 1);
+        this.rings.open(l.mid.clone().setY(0.03), LIGHT.guard, 0.5, 9, 0.9, null, 1);
+        this.shake = Math.max(this.shake, 0.6);
+        this.hits.push({ at: [l.mid.x, l.mid.z], power: 0.8 });
+        break;
+      }
+      case 'unlock': {
+        const l = this.locked;
+        if (!l) break;
+        const at = l.mid.clone().setY(1.9);
+        const c = e.won ? LIGHT.mine : LIGHT.theirs;
+        const way = ahead(l.yaw).multiplyScalar(e.won ? 1 : -1);
+        this.sparks.burst(at, 170, 16, way);
+        this.pop(at, 5.5, 1);
+        for (let i = 0; i < 3; i++)
+          this.rings.open(
+            at,
+            c,
+            0.3,
+            2.8 - i * 0.6,
+            0.55,
+            way.clone().multiplyScalar(9 - i * 2),
+            0.9,
+            i * 0.05,
+          );
+        this.rings.open(l.mid.clone().setY(0.03), c, 0.5, 9, 0.7, null, 1.2);
+        this.shake = Math.max(this.shake, 0.9);
+        this.kick = 1;
+        this.hits.push({ at: [l.mid.x, l.mid.z], power: 1 });
         break;
       }
       case 'slice':
@@ -654,6 +760,12 @@ export class DuelScene {
           this.sparks.burst(vec(f.pos, 0.1), 30, 7, null);
           this.rings.open(vec(f.pos, 0.03), LIGHT.guard, 0.4, 3, 0.45, null, 0.7);
           this.shake = Math.max(this.shake, 0.25);
+        } else if (f && (e.turns ?? 0) > 1) {
+          // Down from two turns, and harder from three.
+          const n = e.turns ?? 0;
+          this.rings.open(vec(f.pos, 0.03), LIGHT.guard, 0.3, 1 + n, 0.45, null, 0.5);
+          this.sparks.burst(vec(f.pos, 0.08), n * 14, 6, null);
+          this.shake = Math.max(this.shake, n * 0.1);
         }
         break;
       }
@@ -813,9 +925,7 @@ export class DuelScene {
       const b = this.fists.get(d.lock.foe);
       if (a && b) {
         const at = crossing(a.body.edges[0], b.body.edges[0]);
-        this.sparks.burst(at, 3, 7, null);
-        this.pop(at, 1.9 + Math.sin(this.t * 60) * 0.3, 0.85);
-        this.shake = Math.max(this.shake, 0.07);
+        this.grind(at, d.lock.push, w);
       }
     }
     this.hung(w);
@@ -828,6 +938,27 @@ export class DuelScene {
       return false;
     });
     for (const s of [this.glow, this.below, this.sparkle]) s.flush();
+  }
+
+  /** Two blades held against each other: a white point, and sparks thrown toward whoever gives way. */
+  private grind(at: THREE.Vector3, push: number, w: number) {
+    const [a, b] = [this.duel.you, this.who(this.duel.lock?.foe ?? 0) ?? this.duel.you];
+    const dir = vec(b.pos).sub(vec(a.pos)).normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    this.shower += w * (150 + 190 * Math.abs(push));
+    const n = Math.floor(this.shower);
+    this.shower -= n;
+    for (const s of [-1, 1]) {
+      const way = side
+        .clone()
+        .multiplyScalar(s * 0.8)
+        .addScaledVector(dir, push * 0.8)
+        .add(new THREE.Vector3(0, 0.35, 0));
+      this.sparks.burst(at, s < 0 ? n >> 1 : n - (n >> 1), 7 + 5 * Math.abs(push), way);
+    }
+    const beat = 0.5 + 0.5 * Math.sin(this.t * 61) * Math.sin(this.t * 23);
+    this.pop(at, 0.95 + 0.4 * beat + 0.4 * Math.abs(push), 0.75);
+    this.shake = Math.max(this.shake, 0.05 + 0.06 * Math.abs(push));
   }
 
   private hung(w: number) {
@@ -852,7 +983,8 @@ export class DuelScene {
           this.sparkle.add(floor.clone().addScaledVector(back, 1.6), floor, 0.7, c, 0.4);
         }
       } else l.fade -= w * 5;
-      u.uK.value *= 0.4 + 0.6 * this.wide;
+      // Blade on blade, what hangs steps back from the view.
+      u.uK.value *= (0.4 + 0.6 * this.wide) * (1 - 0.9 * this.grip);
       if (l.fade < 1) u.uK.value *= Math.max(0, l.fade);
       if (l.fade <= 0) this.drop(id);
     }
@@ -880,7 +1012,29 @@ export class DuelScene {
       .addScaledVector(b, back)
       .addScaledVector(right, tall ? 0.7 : 1.3);
     pos.y = 2.5 + d.you.y * 0.4 + (tall ? 0.6 : 0);
-    // Never through the wall of the place.
+    this.within(pos);
+    const l = this.locked;
+    if (l && this.grip > 0.001) {
+      const u = 1 - Math.exp(-l.t * 0.7);
+      // The second part: round to their side, both in profile, and the land wide open behind.
+      const f = this.flank * this.flank * (3 - 2 * this.flank);
+      const go = (a: number, b: number) => a + (b - a) * f;
+      const near = go(LOCK_VIEW.in * u, FLANK_VIEW.in * (1 - Math.exp(-this.aside * 0.5)));
+      const side = go(LOCK_VIEW.side, FLANK_VIEW.side);
+      const look = ahead(l.yaw + side + (u - 0.5) * LOCK_VIEW.drift);
+      const away = (go(LOCK_VIEW.back, FLANK_VIEW.back) - near) * (tall ? 1 : 0.8);
+      const eye = go(LOCK_VIEW.eye, FLANK_VIEW.eye);
+      const low = l.mid.clone().addScaledVector(look, -away).setY(eye);
+      this.within(low);
+      const k = this.grip * this.grip * (3 - 2 * this.grip);
+      pos.lerp(low, k);
+      focus.lerp(l.mid.clone().setY(tall ? go(LOCK_VIEW.look, FLANK_VIEW.look) : 1.7), k);
+    }
+    return { pos, focus };
+  }
+
+  /** Never through the wall of the place, nor behind what stands round its floor. */
+  private within(pos: THREE.Vector3) {
     const r = Math.hypot(pos.x, pos.z);
     if (this.place.eye) this.place.eye(pos);
     else if (r > 21.5) {
@@ -892,7 +1046,30 @@ export class DuelScene {
       const over = Math.max(0, Math.min(1, (Math.hypot(pos.x, pos.z) - rim.r + 2) / 2));
       pos.y += Math.max(0, rim.top + 1.9 - pos.y) * over;
     }
-    return { pos, focus };
+  }
+
+  /** Follows the two of them round while their blades are locked. */
+  private hold(dt: number) {
+    const d = this.duel;
+    const foe = d.lock && foeOf(d, d.lock.foe);
+    if (d.lock && foe) {
+      const [a, b] = [vec(d.you.pos), vec(foe.pos)];
+      const t = (this.grip < 0.02 ? 0 : (this.locked?.t ?? 0)) + dt;
+      // Always from behind you, a little ahead of the turn, so the land comes into sight as they go.
+      const now = Math.atan2(b.x - a.x, b.z - a.z);
+      const lead = d.lock.face === null ? 0 : wrap(d.lock.face - now);
+      const want = now + Math.max(-0.35, Math.min(0.35, lead));
+      const was = t > dt ? (this.locked?.yaw ?? want) : now;
+      const yaw = was + wrap(want - was) * (1 - Math.exp(-9 * dt));
+      this.locked = { mid: a.add(b).multiplyScalar(0.5), yaw, t };
+    }
+    // It goes over at once, and stays a moment after to see who flew.
+    this.grip += ((d.lock ? 1 : 0) - this.grip) * (1 - Math.exp(-(d.lock ? 6 : 1.9) * dt));
+    const aside = d.lock ? d.lock.side : this.flank > 0.5 && this.grip > 0.05;
+    this.flank += ((aside ? 1 : 0) - this.flank) * (1 - Math.exp(-(aside ? 2.6 : 9) * dt));
+    this.aside = aside ? this.aside + dt : 0;
+    const { grip } = this;
+    this.renderer.toneMappingExposure = this.daylight * (1 - 0.2 * grip);
   }
 
   /** Looks at a spot in the arena's metres. */
@@ -916,7 +1093,7 @@ export class DuelScene {
       const want = Math.atan2(at.pos[0] - d.you.pos[0], at.pos[1] - d.you.pos[1]);
       const g = Math.hypot(at.pos[0] - d.you.pos[0], at.pos[1] - d.you.pos[1]);
       // Close by, the line between you swings about: the camera follows it more calmly.
-      const rate = d.you.act === 'air' ? 1.6 : 1.4 + Math.min(2.6, g * 0.5);
+      const rate = d.lock ? 6 : d.you.act === 'air' ? 1.6 : 1.4 + Math.min(2.6, g * 0.5);
       this.view = wrap(this.view + wrap(want - this.view) * (1 - Math.exp(-rate * dt)));
     }
     // Nobody left here: it looks the way on, so walking is only pushing forward.
@@ -927,9 +1104,10 @@ export class DuelScene {
     // Round to the side for the moments worth seeing whole.
     const ending = d.you.act === 'strike' && d.you.move === 'finish';
     const last = d.over === 'won' || (d.slow > 0 && d.foes.length === 0 && !d.quest);
-    const show = d.lock || ending || last;
+    this.hold(dt);
+    const show = ending || last;
     this.orbit += ((show ? 0.95 : 0) - this.orbit) * (1 - Math.exp(-(show ? 4.2 : 2.6) * dt));
-    const zoom = d.lock ? 0.72 : ending ? 0.86 : last ? 0.8 : 1;
+    const zoom = ending ? 0.86 : last ? 0.8 : 1;
     this.zoom += (zoom - this.zoom) * (1 - Math.exp(-3.5 * dt));
     const { pos, focus } = this.camWant();
     this.camAt.lerp(pos, 1 - Math.exp(-7 * dt));
@@ -937,7 +1115,8 @@ export class DuelScene {
     this.kick = near(this.kick, 4.5, dt);
     this.shake = near(this.shake, 8, dt);
     const base = this.camera.aspect < 1 ? 62 : 50;
-    this.camera.fov = base + this.kick * 9;
+    const lens = LOCK_VIEW.fov + (FLANK_VIEW.fov - LOCK_VIEW.fov) * this.flank;
+    this.camera.fov = base + (lens - base) * this.grip + this.kick * 9;
     this.camera.updateProjectionMatrix();
     this.camera.position.copy(this.camAt);
     const s = this.shake * 0.22;
@@ -995,6 +1174,6 @@ export class DuelScene {
     });
     this.place.dispose?.();
     this.env?.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }
