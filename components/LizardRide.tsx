@@ -340,8 +340,11 @@ export default function LizardRide({
           data-testid="say"
           style={{
             position: 'absolute',
-            // Under his bar while he has one, which a narrow phone has no room beside.
-            top: `calc(${status.boss ? 120 : 72}px + env(safe-area-inset-top))`,
+            // Under his bar while he has one, which a narrow phone has no room beside. In a film
+            // shot it stands low, off his face.
+            ...(status.scene
+              ? { bottom: 'calc(48px + env(safe-area-inset-bottom))' }
+              : { top: `calc(${status.boss ? 120 : 72}px + env(safe-area-inset-top))` }),
             left: 16,
             right: 16,
             margin: 0,

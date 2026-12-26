@@ -59,6 +59,32 @@ describe('Emperor Tantrum in the dunes', () => {
     expect(head().y).toBeLessThan(4);
   });
 
+  it('films his dance from far off, on your side of him, then gives you the reins back', () => {
+    b.lobster.pos = [0, 110];
+    be('hunt', 'dance', { show: 3 });
+    draw();
+    const s = view.shot(b, YOU, FLAT.floor, false);
+    expect(s?.at.z).toBeLessThan(80);
+    expect(s?.at.z).toBeGreaterThan(40);
+    expect(s?.fov).toBeLessThan(20);
+    // Up on his feet on the saddle.
+    expect(head().y).toBeGreaterThan(5);
+    b.show = 0;
+    expect(view.shot(b, YOU, FLAT.floor, false)).toBeNull();
+  });
+
+  it('has the far explosion go off behind him, and leaves it standing when he is gone', () => {
+    b.lobster.pos = [30, 0];
+    view.blow(b, YOU.pos, FLAT.floor, false);
+    view.blast.update(6, new THREE.Vector3());
+    const cloud = view.blast.group.getObjectByName('head')?.parent as THREE.Object3D;
+    expect(cloud.position.x).toBeGreaterThan(2000);
+    expect(Math.abs(cloud.position.z)).toBeLessThan(400);
+    view.update(null, YOU.pos, 0, 0.1, FLAT.floor);
+    expect(view.group.visible).toBe(false);
+    expect(cloud.visible).toBe(true);
+  });
+
   it('draws the wave of sand where it is, and only while it rolls', () => {
     const swell = view.group.getObjectByName('swell') as THREE.Mesh;
     be('ride', 'spent', { ring: { at: [5, 5], r: 12, hit: false } });
@@ -88,25 +114,27 @@ describe('Emperor Tantrum in the dunes', () => {
     expect(view.shot(b, YOU, FLAT.floor, true)).toBeNull();
   });
 
-  it('films the standoff in three shots that see him or you, over the sand', () => {
+  it('films the standoff in four shots that see him or you, over the sand', () => {
     b.lobster.pos = [0, STARE.to];
     b.lobster.yaw = Math.PI;
     be('ride', 'stalk');
     expect(view.shot(b, YOU, FLAT.floor, false)).toBeNull();
     be('stare', 'stalk');
     draw();
-    const at = [0.1, 0.5, 0.9].map((k) => {
-      b.since = k * STARE.time;
+    const at = [0.5, 2.5, 4.5, STARE.time - 0.1].map((secs) => {
+      b.since = secs;
       const s = view.shot(b, YOU, FLAT.floor, false);
       if (!s) throw new Error('no shot');
       expect(s.at.y).toBeGreaterThan(0.6);
       return s;
     });
-    // Behind you, close to his face, behind him.
+    // Behind you, close to his face, behind him, and low before him with all the sky behind.
     expect(at[0].at.z).toBeLessThan(-10);
     expect(at[1].look.distanceTo(head())).toBeLessThan(0.1);
     expect(at[1].at.distanceTo(head())).toBeLessThan(8);
     expect(at[2].at.z).toBeGreaterThan(STARE.to + 10);
+    expect(at[3].at.z).toBeLessThan(STARE.to - 8);
+    expect(at[3].at.y).toBeLessThan(at[3].look.y - 2);
     expect(view.shot(b, YOU, FLAT.floor, true)?.fov).toBeGreaterThan(at[2].fov);
   });
 });

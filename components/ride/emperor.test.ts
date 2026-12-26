@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DOWN, EMPEROR, THROWN } from '@/lib/art/tantrum-boss';
-import { bendAt, buildEmperor, type EmperorPose, moodOn, standOf } from './emperor';
+import { BEAT, bendAt, buildEmperor, type EmperorPose, moodOn, standOf } from './emperor';
 
 const pose = (o: Partial<EmperorPose>): EmperorPose => ({
   mood: 'chase',
@@ -32,6 +32,34 @@ describe('how he holds himself', () => {
     expect(standOf(pose({ mood: 'dazed', since: 0.5 }), 0).hips).toBeLessThan(0.3);
     expect(standOf(pose({ mood: 'dazed', since: THROWN.dazed }), 0).hips).toBeGreaterThan(0.9);
     expect(standOf(pose({ mood: 'beaten', since: THROWN.dazed }), 0).hips).toBeLessThan(0.3);
+  });
+
+  it('dances with a fist up by turns, his feet hardly leaving the ground, and talks with his hands', () => {
+    const at = (t: number, since = 1) => standOf(pose({ mood: 'dance', since }), t);
+    const high = [0.25, 0.75].map((k) => at(BEAT * k).hands);
+    expect(high[0][0][1]).toBeGreaterThan(high[0][1][1] + 0.2);
+    expect(high[1][1][1]).toBeGreaterThan(high[1][0][1] + 0.2);
+    for (let t = 0; t < 12; t += 0.1) {
+      const { feet, hips, sway = 0 } = at(t, t);
+      expect(hips).toBeGreaterThan(0.8);
+      for (const f of feet) expect(f[1]).toBeLessThan(-0.8);
+      // His feet stay put while his hips swing.
+      expect(feet[0][0] + sway).toBeCloseTo(0.2);
+    }
+    // His hands apart and together, then one up beside his face.
+    const gap = [0.25, 0.75].map((k) => at(BEAT * k, 7.5).hands[0][0]);
+    expect(gap[0] - gap[1]).toBeGreaterThan(0.2);
+    expect(at(0, 10).hands[1][1]).toBeGreaterThan(0.1);
+    expect(moodOn('dance', 0)).toBe('dance');
+  });
+
+  it('takes one hand off the reins now and then', () => {
+    const hand = Array.from(
+      { length: 50 },
+      (_, i) => standOf(pose({ mood: 'ride' }), i / 8).hands[0][1],
+    );
+    expect(Math.max(...hand)).toBeGreaterThan(0);
+    expect(Math.min(...hand)).toBeLessThan(-0.3);
   });
 
   it('is up in the saddle for an attack, and thumps the reins when the lobster is spent', () => {

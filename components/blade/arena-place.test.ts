@@ -18,10 +18,34 @@ vi.mock('@/components/space/duel-arenas', async (importOriginal) => {
 });
 
 import { NEAR } from '@/components/space/arena-kit';
+import type { Duel } from '@/lib/art/blade-duel';
 import { ARENA_IDS, ARENAS, FORCE, VISTAS } from '@/lib/art/duel-arenas';
+import { ARENA_BLASTS } from '@/lib/art/far-blast';
 import { arenaPlace, arenaPower } from './arena-place';
 
 describe('an arena as a place to fight', () => {
+  it.each(ARENA_IDS)('has the far explosion go off when the %s camera looks its way', (id) => {
+    const p = arenaPlace(id, {} as THREE.WebGLRenderer, true);
+    const camera = new THREE.PerspectiveCamera();
+    p.stage?.add(camera);
+    const cloud = p.group.getObjectByName('glow')?.parent as THREE.Object3D;
+    const best = VISTAS[id][0] + ARENA_BLASTS[id].aside;
+    const look = (way: number, secs: number) => {
+      camera.position.set(0, 3, 0);
+      camera.rotation.set(0, way + Math.PI, 0);
+      p.group.updateMatrixWorld(true);
+      for (let t = 0; t < secs; t += 0.1) {
+        p.step(t, 0.1, [], camera);
+        p.follow?.({ lock: null } as Duel, 0.1);
+      }
+    };
+    look(best + Math.PI, 3);
+    expect(cloud.visible).toBe(false);
+    look(best, 0.3);
+    expect(cloud.visible).toBe(true);
+    p.dispose?.();
+  });
+
   it.each(ARENA_IDS)('puts the %s and its Force under the fight', (id) => {
     const p = arenaPlace(id, {} as THREE.WebGLRenderer, true);
     expect(p.stage?.position.toArray()).toEqual([...ARENAS[id].at]);

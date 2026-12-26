@@ -173,7 +173,11 @@ describe('LizardRide', () => {
     const boss = { life: 1, lobster: true, hunt: true, at: { way: 'left' as const, far: 240 } };
     act(() => s.onStatus(status({ boss })));
     expect(screen.getByTestId('hunt').textContent).toBe('Emperor Tantrum: to your left, 240 m');
-    act(() => s.onStatus(status({ boss: { ...boss, hunt: false }, scene: true })));
+    act(() =>
+      s.onStatus(status({ boss: { ...boss, hunt: false }, scene: true, say: 'He is dancing.' })),
+    );
+    // Low in a film shot, off his face.
+    expect(screen.getByTestId('say').style.top).toBe('');
     expect(screen.queryByTestId('boss')).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Controls' }).style.opacity).toBe('0');
     act(() => s.onStatus(status({ boss: { ...boss, life: 0.4, hunt: false } })));

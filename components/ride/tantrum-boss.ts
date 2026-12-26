@@ -6,10 +6,11 @@
 
 import * as THREE from 'three';
 import { disposeAll } from '@/components/drive/delta-rig';
+import { FarBlast } from '@/components/space/far-blast';
 import { inAir } from '@/components/space/mars-air';
 import type { Vec2 } from '@/lib/art/lizard-ride';
-import { type Boss, RING, STARE, THROWN, watching, writing } from '@/lib/art/tantrum-boss';
-import { buildEmperor, moodOn } from './emperor';
+import { type Boss, bossFoe, DANCE, RING, THROWN, watching, writing } from '@/lib/art/tantrum-boss';
+import { BEAT, buildEmperor, moodOn } from './emperor';
 import { buildLobster } from './lobster';
 import { Tracks, Trail } from './tracks';
 
@@ -19,6 +20,8 @@ export const EMPEROR_SIZE = 1.75;
 /** His tracks and his word are drawn once you are this near (m), and stay for this long (s). */
 const SHOWS = 125;
 const STAY = 900;
+/** The far explosion: how far behind him, how tall, and how deep its foot stands in the dunes (m). */
+const FAR = { off: 2600, tall: 1200, deep: 12 };
 /** Metres of a stride of the lobster, and of his own. */
 const STRIDE = 3.4;
 const STOMP = 1.7;
@@ -135,6 +138,8 @@ export class TantrumView {
   readonly lobster: ReturnType<typeof buildLobster>;
   readonly emperor: ReturnType<typeof buildEmperor>;
   readonly tracks: Tracks;
+  /** Not in his group: it still stands when he is gone. */
+  readonly blast = new FarBlast();
   private swell = new Swell();
   /** The dark under his feet. */
   private under = shade(1.3, 1.3);
@@ -236,7 +241,10 @@ export class TantrumView {
     this.slump = near(this.slump, b.act === 'spent' ? 1 : 0, 9, dt);
     if (L.group.visible) {
       const hop = buck ? 1.6 * Math.abs(Math.sin((b.since / THROWN.buck) * Math.PI * 2)) : 0;
-      stand(L.group, c.pos, c.y + hop, c.yaw, floor, 2.5);
+      // It dances under him: up and down, and from side to side.
+      const beat = b.act === 'dance' ? Math.sin((t / BEAT) * Math.PI * 2) : 0;
+      stand(L.group, c.pos, c.y + hop + 0.12 * Math.abs(beat), c.yaw, floor, 2.5);
+      L.group.rotateZ(0.035 * beat);
       if (buck) L.group.rotateX(0.5 * Math.sin((b.since / THROWN.buck) * Math.PI * 4));
       L.update(t, { step: this.step, pace: this.pace, rear: this.rear, slump: this.slump });
     }
@@ -255,7 +263,7 @@ export class TantrumView {
       this.yaw = man.yaw;
       E.group.position.set(man.pos[0], man.y, man.pos[1]);
       E.group.rotation.set(0, this.yaw, 0, 'YXZ');
-      const mood = b.act === 'flee' ? 'fly' : (b.act as 'fly' | 'dazed' | 'chase');
+      const mood = b.act === 'flee' ? 'fly' : (b.act as 'fly' | 'dazed' | 'chase' | 'dance');
       E.update(t, { mood, since: b.t, step: this.stomp, pace: Math.min(1, b.pace / 9) });
     } else {
       const mood = moodOn(b.act, b.t);
@@ -265,6 +273,14 @@ export class TantrumView {
     }
   }
 
+  /** Far off, right behind him as the standoff's first shot sees him. */
+  blow(b: Boss, you: Vec2, floor: Floor, tall: boolean) {
+    const [x, z] = bossFoe(b).pos;
+    const way = Math.atan2(x - you[0], z - you[1]) - (tall ? 0.06 : 0.115);
+    const at = new THREE.Vector3(x + Math.sin(way) * FAR.off, 0, z + Math.cos(way) * FAR.off);
+    this.blast.go(at.setY(floor(x, z) - FAR.deep), FAR.tall);
+  }
+
   /** The camera on him, in the standoff and as he falls, or null when the ride's own follows you. */
   shot(b: Boss | null, you: { pos: Vec2; y: number }, floor: Floor, tall: boolean): Shot | null {
     if (!b || !watching(b)) return null;
@@ -272,6 +288,14 @@ export class TantrumView {
       p.y = Math.max(p.y, floor(p.x, p.z) + up);
       return p;
     };
+    if (b.phase === 'hunt') {
+      // Through a long lens, from your side: far off, all by himself, he dances.
+      const { pos, y } = b.lobster;
+      const way = new THREE.Vector3(you.pos[0] - pos[0], 0, you.pos[1] - pos[1]).normalize();
+      const look = new THREE.Vector3(pos[0], y + 3.7, pos[1]);
+      const at = look.clone().addScaledVector(way, 46 - (DANCE.show - (b.show ?? 0)) * 2);
+      return { at: over(at.setY(y + 1.8), 1), look, fov: tall ? 18 : 12.5 };
+    }
     if (b.phase !== 'stare') {
       const foe = b.man ?? b.lobster;
       const look = new THREE.Vector3(foe.pos[0], foe.y + 2, foe.pos[1]);
@@ -292,7 +316,8 @@ export class TantrumView {
     const u = H.clone().sub(Y).setY(0).normalize();
     const n = new THREE.Vector3(u.z, 0, -u.x);
     const wide = tall ? 1.55 : 1;
-    const k = b.since / STARE.time;
+    // Its first three shots take 5 s, the last one what is left.
+    const k = b.since / 5;
     const from = (o: THREE.Vector3, along: number, side: number, up: number) => {
       const p = o.clone().addScaledVector(u, along).addScaledVector(n, side);
       p.y = Math.max(o.y + up, floor(p.x, p.z) + 0.7);
@@ -318,6 +343,11 @@ export class TantrumView {
       at.y = head.y - 0.7;
       return { at, look: head, fov: 19 * wide };
     }
+    if (k >= 1) {
+      // Low before him, his crabs in a row, and the whole sky burning behind them.
+      const at = from(H, tall ? -21 : -17 + (k - 1) * 2, tall ? 1.5 : 3, 0.9);
+      return { at, look: from(H, 0, tall ? 0 : -1, 5.4), fov: 44 * wide };
+    }
     // From behind his crabs, down the line of claws to you.
     const at = from(H, 21 - (k - 0.62) * 5, tall ? 3.5 : 7, 2.6);
     return { at, look: from(Y, 8, 0, 2.2), fov: 32 * wide };
@@ -327,6 +357,7 @@ export class TantrumView {
     this.lobster.dispose();
     this.emperor.dispose();
     this.tracks.dispose();
+    this.blast.dispose();
     disposeAll(this.under);
     this.swell.mesh.geometry.dispose();
     this.swell.mesh.material.dispose();

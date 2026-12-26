@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { bareLeg, sleeve, tantrumHead, tantrumMats, tantrumSuit } from './tantrum-look';
+import { sleeve, tantrumHead, tantrumMats, tantrumSuit, trouserLeg } from './tantrum-look';
 
 const box = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
 
@@ -19,7 +19,7 @@ describe('how Emperor Tantrum looks', () => {
     expect(hair.visible).toBe(true);
   });
 
-  it('wears a tie down past the jacket that swings', () => {
+  it('wears a tie that ends at his belt and swings', () => {
     const { group, lay } = tantrumSuit(m);
     const tie = group.children.at(-1) as THREE.Mesh;
     const low = () => {
@@ -27,14 +27,17 @@ describe('how Emperor Tantrum looks', () => {
       return (tie.geometry.boundingBox as THREE.Box3).clone();
     };
     const jacket = box(group.children[0]);
-    expect(low().min.y).toBeLessThan(jacket.min.y - 0.1);
+    expect(low().min.y).toBeGreaterThan(jacket.min.y);
+    expect(low().min.y).toBeLessThan(0);
+    // A belly well out in front of his chest.
+    expect(jacket.max.z).toBeGreaterThan(0.36);
     const was = low().max.x;
-    lay(0.8, 0);
+    lay(1.2, 0);
     expect(low().max.x).toBeGreaterThan(was + 0.1);
   });
 
   it('makes each limb of an upper part, a joint, a lower part and an end', () => {
-    for (const { parts } of [sleeve(m, 0.33, 0.32), bareLeg(m, 0.46, 0.46)]) {
+    for (const { parts } of [sleeve(m, 0.33, 0.32), trouserLeg(m, 0.46, 0.46)]) {
       expect(parts).toHaveLength(4);
       for (const p of parts) expect(box(p).isEmpty()).toBe(false);
     }

@@ -42,7 +42,16 @@ describe('what the ride sounds like', () => {
   it('hears Emperor Tantrum from where he is, and every turn of the fight', () => {
     const boss = (what: BossWhat, z = 0) => cue({ type: 'boss', what, pos: [0, 0, z] });
     expect(boss('slam', 5)?.gain).toBeGreaterThan(boss('slam', 90)?.gain ?? 9);
-    for (const what of ['hunt', 'fight', 'wind', 'charge', 'block', 'beaten', 'gone'] as const)
+    for (const what of [
+      'hunt',
+      'fight',
+      'wind',
+      'charge',
+      'block',
+      'beaten',
+      'blast',
+      'gone',
+    ] as const)
       expect(boss(what)).not.toBeNull();
   });
 });

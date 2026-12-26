@@ -230,7 +230,10 @@ describe('the lizard ride, drawn', () => {
     // The camera has gone in low for the standoff.
     expect(statuses.at(-1)?.scene).toBe(true);
     expect(s.camera.fov).toBeLessThan(40);
-    run(5);
+    run(1);
+    // The desert goes up far off behind him.
+    expect(s.tantrum?.blast.age).not.toBeNull();
+    run(6.5);
     expect(statuses.at(-1)).toMatchObject({ scene: false, boss: { lobster: true, hunt: false } });
     b.lobster.hp = 0;
     run(5);

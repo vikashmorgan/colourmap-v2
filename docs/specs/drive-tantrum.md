@@ -15,7 +15,9 @@ standoff, when they're looking at each other and him like being the villain with
 ## Who he is
 
 Emperor Tantrum is an obvious cartoon: a huge sculpted wave of golden hair, an orange scowl, a jacket
-too big, a red tie too long, little shorts on thin legs. Never a realistic likeness. He is beaten as in
+too big over a good big belly, a red tie down to his belt, long wide trousers, and a duck face with
+the mouth a little open (asked 2026-12-26: "the duck face with the mouth a little bit open", "a bit
+more fat and have a shorter cravat", "keep him with long pants"). Never a realistic likeness. He is beaten as in
 an old cartoon: his hair flies off, his eyes spin, gold stars go round his head. No blood.
 
 ## The fight, only in Lizard Rider
@@ -25,10 +27,17 @@ It comes after the second wave, and after every third one from then on. No wave 
 1. **Find him.** The lobster's tracks start a little ahead of you and wind 260 m over the dunes. Half
    way along them he has written MINE in the sand, in letters 34 m long, drawn out as on a road so that you can read them from
    the saddle. The line under the wave says
-   which way he is and how far. He walks in circles at the end of his tracks, scowling.
+   which way he is and how far. At the end of his tracks he **dances** (asked 2026-12-26: "when he's in the
+   distance, like the Trump dance, the classic Trump dance, like Trump gestures"): up on the saddle,
+   chin up, fists pumping by turns, hips from side to side, the lobster bobbing under him; in between
+   his hands go apart and together, then one jabs beside his face. He dances 11 s from 160 m on, and
+   walks in a circle for 4 s in between. The first time you come within 120 m with nothing in the way,
+   the camera looks at him through a long lens for 5 s; Fire cuts it short. In the saddle he talks with
+   one hand now and then, and he dances when you are down.
 2. **The standoff.** Within 62 m, with no rock between you, he turns and comes up to 30 m, and five crabs dig themselves up in a
-   row behind him. You both stand still for 5 s, seen in three shots: low over your shoulder, his
-   face close, and back from behind his crabs. Fire cuts it short.
+   row behind him. You both stand still for 7 s, seen in four shots: low over your shoulder, his
+   face close, back from behind his crabs, and low before him with his crabs in a row and the far
+   explosion standing over them. Fire cuts it short.
 3. **Lizard against lobster.** He has 120 life, more on later waves.
    - From in front its claws **block** every shot, fireball and swipe, with sparks. Hit it from
      behind, or from above in a leap. It turns slower than you run.
@@ -48,6 +57,25 @@ It comes after the second wave, and after every third one from then on. No wave 
 
 Left more than 180 m behind, he goes off and you follow his tracks again; what life he lost stays
 lost. On foot he drops out of the sky ahead of you instead.
+
+## The far explosion
+
+Asked 2026-12-26: "when you have Trump with his armies of crabs … we want to have like nuclear
+explosions in the back, or just one big nuclear explosion in the back in the distance. When we're
+fighting in the arena, we also have those … to give it an evil energy". Rules: `lib/art/far-blast.ts`.
+View: `components/space/far-blast.ts`.
+
+One big one at a time, only a sight: it hurts nobody. A single soft flash, never a flicker; a ball of
+fire that climbs into a cloud on a stem, its head rolling out over itself; dust running out over the
+ground; a pale ring round its neck. Its light falls warm on everything near you. It cools from fire to
+dark smoke, stands for 50 s and has drifted away after 66 s.
+
+- **Behind Tantrum** it goes off as the standoff begins, 2.6 km behind him, with a deep boom, and
+  again every 80 s while the fight lasts.
+- **In the four duel arenas** (`drive-blade.md`) it stands beside the best view. It goes off once you
+  look its way, after 20 s at the latest; later ones wait until the last has gone, and prefer the
+  moment two blades lock. In the Golden Dome, out in space, it is a ball of fire with a wide ring. In
+  the Red Lake it rises out of the lake. The pirates' ball room is closed, so it has none.
 
 ## On screen
 

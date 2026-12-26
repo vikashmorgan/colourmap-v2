@@ -24,6 +24,7 @@ function bossCue(what: BossWhat, pos: Vec3, ear: Ear): Cue | null {
       return own('jam', 0.4, 0.6);
     case 'fight':
     case 'call':
+    case 'dance':
     case 'rage':
       return own('jam', 0.4, 0.85);
     case 'wind':
@@ -39,6 +40,8 @@ function bossCue(what: BossWhat, pos: Vec3, ear: Ear): Cue | null {
       return at('boom', 0.8, 0.6);
     case 'beaten':
       return own('chime', 0.6, 0.8);
+    case 'blast':
+      return own('boom', 0.9, 0.3);
     case 'gone':
       return own('chime', 0.4, 1);
   }

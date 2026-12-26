@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BLAST } from './far-blast';
 import {
   BITE,
   FOES,
@@ -22,6 +23,7 @@ import {
   type BossAct,
   type BossPhase,
   bossFoe,
+  DANCE,
   DOWN,
   EMPEROR,
   guarded,
@@ -29,6 +31,7 @@ import {
   isBossWave,
   LETTER,
   LOBSTER,
+  NEXT_BLAST,
   open,
   RING,
   STARE,
@@ -58,7 +61,7 @@ function fight(d = 20): [Ride, Boss] {
   const r = start();
   hunt(r, FLAT);
   const b = bossOf(r);
-  Object.assign(b, { phase: 'ride', act: 'stalk', since: 0, t: 0 });
+  Object.assign(b, { phase: 'ride', act: 'stalk', since: 0, t: 0, blast: 0 });
   Object.assign(b.lobster, { pos: [0, d], y: 0, yaw: Math.PI, calm: false });
   takeEvents(r);
   return [r, b];
@@ -142,6 +145,7 @@ describe('finding him', () => {
     expect(whereIs(b, { pos: [0, 0], yaw: Math.PI })).toEqual({ way: 'right', far: 100 });
     expect(whereIs(b, { pos: [0, 0], yaw: Math.PI / 2 }).way).toBe('ahead');
     expect(whereIs(b, { pos: [0, 0], yaw: -Math.PI / 2 }).way).toBe('behind');
+    b.lobster.pos = [DANCE.from + 40, 0];
     const { pos } = b.lobster;
     run(r, 2);
     expect(b.lobster.pos).not.toEqual(pos);
@@ -161,10 +165,48 @@ describe('the standoff', () => {
     return [r, b] as const;
   };
 
+  it('dances in the distance, shown to you once, until you come near', () => {
+    const [r, b] = meet();
+    b.lobster.pos = [0, DANCE.seen + 20];
+    b.home = b.lobster.pos;
+    expect(told(run(r, DANCE.rest + 0.2))).toEqual([]);
+    expect(b).toMatchObject({ phase: 'hunt', act: 'dance', pace: 0, show: null });
+    b.lobster.pos = [0, DANCE.seen - 10];
+    expect(told(run(r, 0.1))).toEqual(['dance']);
+    // You hold still and watch.
+    const { pos } = youAt(r);
+    run(r, DANCE.show - 0.5, { y: 1 });
+    expect(Math.hypot(youAt(r).pos[0] - pos[0], youAt(r).pos[1] - pos[1])).toBeLessThan(1);
+    run(r, 0.6);
+    expect(b.show).toBe(0);
+    // Then he walks a little, and dances again.
+    run(r, DANCE.time - DANCE.show + 0.5);
+    expect(b.act).toBe('roam');
+    expect(told(run(r, DANCE.rest + 0.2))).toEqual([]);
+    expect(b.act).toBe('dance');
+  });
+
+  it('lets Fire cut the look at his dance short', () => {
+    const [r, b] = meet();
+    b.lobster.pos = [0, DANCE.seen - 10];
+    run(r, STARE.skip + 0.2, { fire: true });
+    expect(b.show).toBe(0);
+    expect(b.act).toBe('dance');
+  });
+
+  it('dances when you are down', () => {
+    for (const [r, b] of [fight(), foot()]) {
+      r.over = true;
+      run(r, 0.5);
+      expect(b.act).toBe('dance');
+    }
+  });
+
   it('stands you both face to face with his crabs in a row behind him', () => {
     const [r, b] = meet();
     expect(told(run(r, 0.05))).toEqual(['stare']);
-    run(r, STARE.time - 0.3, { y: 1, fire: false });
+    // Far off behind him the desert goes up.
+    expect(told(run(r, STARE.time - 0.3, { y: 1, fire: false }))).toEqual(['blast']);
     expect(b.phase).toBe('stare');
     const { pos, yaw } = youAt(r);
     const l = b.lobster;
@@ -199,6 +241,18 @@ describe('the standoff', () => {
     const { pos } = youAt(r);
     const d = Math.hypot(b.lobster.pos[0] - pos[0], b.lobster.pos[1] - pos[1]);
     expect(Math.abs(d - STARE.to)).toBeLessThan(4);
+  });
+
+  it('sets off the far explosion again only once the sky has long been clear', () => {
+    const [r, b] = meet();
+    b.blast = BLAST.over - 6;
+    expect(told(run(r, 4))).toEqual(['stare']);
+    const [r2, b2] = fight();
+    b2.blast = NEXT_BLAST - 0.05;
+    expect(told(run(r2, 0.2))).toContain('blast');
+    expect(b2.blast).toBeLessThan(0.2);
+    b2.blast = NEXT_BLAST - 5;
+    expect(told(run(r2, 0.2))).not.toContain('blast');
   });
 
   it('is cut short by Fire, but not by a thumb that was already down', () => {
@@ -368,7 +422,7 @@ describe('off the lobster', () => {
     expect(r.over).toBe(true);
     const [, m] = foot(10);
     run(r, 6);
-    expect(b.act).toBe('stalk');
+    expect(b.act).toBe('dance');
     expect(m.phase).toBe('foot');
   });
 });

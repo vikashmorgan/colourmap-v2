@@ -106,6 +106,7 @@ const BOSS_SAY: Partial<Record<BossWhat, string>> = {
   call: 'He calls more crabs!',
   slam: 'Leap over the wave!',
   thrown: 'It threw him off!',
+  dance: 'There he is. He is dancing.',
   rage: 'He is having a tantrum. Now!',
   beaten: 'Emperor Tantrum is beaten!',
 };
@@ -256,7 +257,7 @@ export class RideScene {
       for (let i = 0; i < 3; i++) this.shelve(buildFoe('mason', this.env, i));
       this.shelve(buildFoe('nest', this.env, 0));
       this.tantrum = new TantrumView(this.env, this.world.ground.sand, this.phone);
-      this.scene.add(this.tantrum.group);
+      this.scene.add(this.tantrum.group, this.tantrum.blast.group);
       if (opts.boss) hunt(this.ride, this.world.land);
     }
     this.ride.wild.forEach(({ id }, i) => {
@@ -378,6 +379,7 @@ export class RideScene {
     this.draw(dt, events);
     this.moveCamera(dt);
     this.world.update(this.t, this.camera);
+    this.tantrum?.blast.update(dt, this.camera.position);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
     if (events.length > 0) {
       const { yaw } = youAt(this.ride);
@@ -778,6 +780,13 @@ export class RideScene {
   /** Sparks off his claws, and the sand he throws up. */
   private drawBoss(what: BossWhat, pos: [number, number, number], tip: THREE.Vector3) {
     if (what === 'block') this.fx.on({ type: 'hit', pos, gun: this.ride.gun, id: -1 }, tip);
+    if (what === 'blast' && this.ride.boss)
+      this.tantrum?.blow(
+        this.ride.boss,
+        youAt(this.ride).pos,
+        this.world.land.floor,
+        this.camera.aspect < 1,
+      );
     const hard = { slam: 0.9, thrown: 0.5, thud: 0.6, beaten: 0.5, charge: 0.3 }[what as 'slam'];
     if (!hard) return;
     this.burst(pos, this.phone ? 12 : 26, 5 * hard, 8);

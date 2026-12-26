@@ -176,9 +176,9 @@ function faceSdf(): Sdf {
   const parts: [Sdf, number][] = [
     [egg([0, 0.28, -0.1], [0.76, 0.82, 0.82]), 0],
     [egg([0, -0.3, 0.08], [0.72, 0.66, 0.68]), 0.3],
-    [ball([0.44, -0.55, 0.27], 0.33), 0.22],
+    [ball([0.45, -0.57, 0.27], 0.37), 0.22],
     [ball([0, -0.76, 0.52], 0.2), 0.2],
-    [egg([0, -0.93, 0.18], [0.54, 0.26, 0.46]), 0.12],
+    [egg([0, -0.92, 0.2], [0.58, 0.25, 0.5]), 0.12],
     [ball([0.4, -0.15, 0.5], 0.24), 0.16],
     [rod([0.13, 0.215, 0.76], [0.52, 0.34, 0.5], 0.1, 0.09), 0.12],
     [rod([0, 0.18, 0.74], [0, -0.12, 0.94], 0.085, 0.11), 0.1],
@@ -192,7 +192,9 @@ function faceSdf(): Sdf {
   const frown = rod([0.05, 0.2, 0.9], [0.065, 0.38, 0.85], 0.034);
   const bag = rod([0.14, -0.1, 0.84], [0.42, -0.07, 0.72], 0.016);
   const crease = rod([0, -0.655, 0.78], [0.2, -0.64, 0.74], 0.03);
-  const gap = rod([0, -0.463, 0.955], [0.16, -0.492, 0.86], 0.012);
+  // The duck face: the whole mouth pushed out, the cheeks sucked in, the lips a little apart.
+  const push = rod([0, -0.455, 0.7], [0, -0.455, 0.98], 0.17, 0.13);
+  const suck = ball([0.52, -0.42, 0.78], 0.2);
   return (x0, y, z) => {
     const x = Math.abs(x0);
     let d = parts[0][0](x, y, z);
@@ -202,13 +204,16 @@ function faceSdf(): Sdf {
     // Lines across the forehead.
     if (y > 0.4 && z > 0)
       d += 0.006 * Math.cos((y - 0.46 - 0.08 * x * x) * 62) * Math.min(1, (y - 0.4) * 8);
+    d = smin(d, push(x, y, z), 0.16);
+    d = smax(d, -suck(x, y, z), 0.2);
     d = smin(d, lipUp(x, y, z), 0.05);
     d = smin(d, lipDown(x, y, z), 0.05);
-    return smax(d, -gap(x, y, z), 0.03);
+    return smax(d, -MOUTH(x, y, z), 0.025);
   };
 }
-const lipUp = rod([0, -0.405, 0.885], [0.17, -0.45, 0.8], 0.052, 0.03);
-const lipDown = rod([0, -0.53, 0.87], [0.15, -0.51, 0.8], 0.062, 0.035);
+const lipUp = egg([0, -0.385, 1.1], [0.25, 0.07, 0.2]);
+const lipDown = egg([0, -0.548, 1.07], [0.225, 0.078, 0.19]);
+const MOUTH = egg([0, -0.462, 1.24], [0.16, 0.056, 0.28]);
 
 const C = (s: string) => new THREE.Color(s);
 
@@ -261,18 +266,13 @@ export function tantrumHead(m: TantrumMats, env: THREE.Texture | null) {
       c.lerp(hot, 0.35 * (1 - THREE.MathUtils.smoothstep(Math.hypot(x, y + 0.15), 0.03, 0.16)));
     const l = Math.min(lipUp(x, y, z), lipDown(x, y, z));
     c.lerp(lip, 1 - THREE.MathUtils.smoothstep(l, 0.004, 0.022));
-    c.lerp(
-      C('#4a120c'),
-      0.9 *
-        (1 - THREE.MathUtils.smoothstep(Math.abs(y + 0.463 + x * 0.18), 0.004, 0.02)) *
-        (1 - THREE.MathUtils.smoothstep(x, 0.14, 0.2)) *
-        (z > 0.7 ? 1 : 0),
-    );
+    // Dark between them.
+    c.lerp(C('#2a0806'), 1 - THREE.MathUtils.smoothstep(MOUTH(x, y, z), 0.004, 0.02));
     c.lerp(pale, 0.35 * THREE.MathUtils.smoothstep(y, 0.5, 0.75));
     return c;
   };
   const face = new THREE.Mesh(
-    skinOf(faceSdf(), [-1, -1.25, -1], [1, 1.2, 1.15], 0.036, tint),
+    skinOf(faceSdf(), [-1, -1.25, -1], [1, 1.2, 1.38], 0.03, tint),
     new THREE.MeshPhysicalMaterial({
       vertexColors: true,
       roughness: 0.58,
@@ -285,6 +285,12 @@ export function tantrumHead(m: TantrumMats, env: THREE.Texture | null) {
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.5, 32), m.skin);
   neck.position.set(0, -1.1, -0.02);
   head.add(neck);
+  const teeth = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.02, 0.13, 4, 10).rotateZ(Math.PI / 2),
+    m.shirt,
+  );
+  teeth.position.set(0, -0.424, 1.1);
+  head.add(teeth);
   // The eyes: small, squinting, a red light in them.
   const evil: THREE.Object3D[] = [];
   const dizzy: THREE.Object3D[] = [];
@@ -559,10 +565,11 @@ export function tantrumHead(m: TantrumMats, env: THREE.Texture | null) {
 export function tantrumSuit(m: TantrumMats) {
   const g = new THREE.Group();
   const bulk: [Sdf, number][] = [
-    [egg([0, 0.17, 0.05], [0.262, 0.25, 0.235]), 0],
-    [egg([0, 0.4, 0], [0.265, 0.18, 0.18]), 0.12],
+    // A good big belly, leaning over his belt.
+    [egg([0, 0.14, 0.085], [0.335, 0.27, 0.3]), 0],
+    [egg([0, 0.4, 0.01], [0.285, 0.19, 0.2]), 0.12],
     [rod([0, 0.505, -0.015], [0.275, 0.485, -0.01], 0.085, 0.1), 0.08],
-    [egg([0, -0.08, 0.015], [0.262, 0.24, 0.225]), 0.12],
+    [egg([0, -0.08, 0.015], [0.31, 0.24, 0.262]), 0.12],
   ];
   const body: Sdf = (x0, y, z) => {
     const x = Math.abs(x0);
@@ -591,10 +598,10 @@ export function tantrumSuit(m: TantrumMats) {
     const notch = y > 0.42 && y < 0.445 ? 0.05 : 0;
     const wide = 0.03 + Math.max(0, Math.min(0.4, y - 0.1)) * 0.27 - notch;
     const band = Math.max(w + 0.002 - a, a - w - wide, 0.115 - y, -z);
-    return smax(Math.abs(body(x, y, z) - 0.004) - 0.009, band, 0.008);
+    return smax(Math.abs(body(x, y, z) - 0.008) - 0.009, band, 0.008);
   };
-  const cut: P3 = [-0.42, -0.24, -0.28];
-  const far: P3 = [0.42, 0.66, 0.34];
+  const cut: P3 = [-0.42, -0.24, -0.3];
+  const far: P3 = [0.42, 0.66, 0.44];
   const mesh = (f: Sdf, mat: THREE.Material, h: number) => {
     const o = new THREE.Mesh(skinOf(f, cut, far, h), mat);
     g.add(o);
@@ -626,7 +633,7 @@ export function tantrumSuit(m: TantrumMats) {
   collar(-1);
   const button = new THREE.Mesh(new THREE.SphereGeometry(0.015, 16, 12), m.gold);
   const front = (y: number) => {
-    let z = 0.4;
+    let z = 0.5;
     for (let i = 0; i < 40; i++) z -= Math.max(0.0005, body(0, y, z)) * 0.8;
     return z;
   };
@@ -641,13 +648,12 @@ export function tantrumSuit(m: TantrumMats) {
   knot.position.set(0, 0.566, 0.158);
   g.add(knot);
 
-  // The tie: all the way down past his knees, nearly.
+  // The tie: down over his belly to his belt.
   const [L, W] = [36, 4];
   const TOP = 0.55;
-  const LONG = 1.02;
+  const LONG = 0.62;
   const tie = new THREE.PlaneGeometry(1, 1, W, L);
   const rest: { y: number; z: number; w: number }[] = [];
-  let hang = 0;
   for (let i = 0; i <= L; i++) {
     const s = i / L;
     const y = TOP - s * LONG;
@@ -656,8 +662,7 @@ export function tantrumSuit(m: TantrumMats) {
       y > 0.16
         ? Math.max(front(y) + 0.013, 0.15 - (0.55 - y) * 0.1)
         : Math.max(front(0.16) + 0.013 - (0.16 - y) * 0.12, 0);
-    hang = z;
-    rest.push({ y, z: hang, w });
+    rest.push({ y, z, w });
   }
   const strip = new THREE.Mesh(tie, m.tie);
   strip.frustumCulled = false;
@@ -733,88 +738,37 @@ export function sleeve(m: TantrumMats, l0: number, l1: number) {
   return { parts: [upper, joint, lower, end] as const };
 }
 
-/** A bare leg out of little shorts: a thin shin, a big knee, a sock held up by a garter. */
-export function bareLeg(m: TantrumMats, l0: number, l1: number) {
-  const pale = new THREE.MeshStandardMaterial({ color: '#edb996', roughness: 0.6 });
-  const line = (len: number, at: [number, number][], mat: THREE.Material) =>
-    new THREE.Mesh(
-      new THREE.LatheGeometry(
-        new THREE.SplineCurve(at.map(([r, y]) => new THREE.Vector2(r, (y - 0.5) * len))).getPoints(
-          16,
-        ),
-        14,
-      ),
-      mat,
-    );
-  const upper = new THREE.Group();
-  upper.add(
-    line(
-      l0,
-      [
-        [0.06, 0.2],
-        [0.056, 0.6],
-        [0.05, 1],
-      ],
-      pale,
-    ),
-    line(
-      l0,
-      [
-        [0.12, -0.12],
-        [0.138, 0.1],
-        [0.152, 0.42],
-        [0.146, 0.435],
-        [0.05, 0.42],
-      ],
-      m.suit,
-    ),
-  );
-  const joint = new THREE.Mesh(new THREE.SphereGeometry(0.073, 24, 16), pale);
-  const lower = new THREE.Group();
-  lower.add(
-    line(
-      l1,
-      [
-        [0.036, 0],
-        [0.04, 0.2],
-        [0.062, 0.6],
-        [0.05, 0.85],
-        [0.05, 1],
-      ],
-      pale,
-    ),
-    line(
-      l1,
-      [
-        [0.047, 0],
-        [0.05, 0.2],
-        [0.062, 0.4],
-        [0.068, 0.52],
-        [0.072, 0.53],
-        [0.07, 0.56],
-        [0.058, 0.56],
-      ],
-      m.shirt,
-    ),
-  );
-  const garter = new THREE.Mesh(new THREE.TorusGeometry(0.0675, 0.009, 8, 28), m.tie);
-  garter.rotation.x = Math.PI / 2;
-  garter.position.y = (0.5 - 0.5) * l1;
-  lower.add(garter);
-  // A few lonely hairs.
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2.4;
-    const h = new THREE.Mesh(new THREE.ConeGeometry(0.0022, 0.035, 5), m.shoe);
-    h.position.set(Math.cos(a) * 0.066, (0.14 + (i % 3) * 0.07) * l1, Math.sin(a) * 0.066);
-    h.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2);
-    lower.add(h);
-  }
+/** A leg in long wide suit trousers, breaking over a shiny shoe. `upper` runs from the hip to the
+ * knee, `lower` from the ankle up to it. */
+export function trouserLeg(m: TantrumMats, l0: number, l1: number) {
+  const line = (len: number, at: [number, number][]) => {
+    const c = new THREE.SplineCurve(at.map(([r, y]) => new THREE.Vector2(r, (y - 0.5) * len)));
+    return new THREE.Mesh(new THREE.LatheGeometry(c.getPoints(18), 18), m.suit);
+  };
+  const upper = line(l0, [
+    [0.15, -0.12],
+    [0.163, 0.12],
+    [0.146, 0.6],
+    [0.12, 0.96],
+    [0.108, 1.05],
+  ]);
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(0.114, 18, 12), m.suit);
+  const lower = line(l1, [
+    [0.07, 0.02],
+    [0.106, 0],
+    [0.112, 0.05],
+    [0.1, 0.1],
+    [0.108, 0.17],
+    [0.102, 0.26],
+    [0.112, 0.7],
+    [0.12, 0.96],
+    [0.108, 1.05],
+  ]);
   const end = new THREE.Group();
   const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.2, 8, 20), m.shoe);
   shoe.rotation.x = Math.PI / 2;
   shoe.scale.set(1.12, 1, 0.82);
   shoe.position.set(0, -0.014, 0.085);
   end.add(shoe);
-  for (const g of [upper, lower]) fuse(g);
   return { parts: [upper, joint, lower, end] as const };
 }

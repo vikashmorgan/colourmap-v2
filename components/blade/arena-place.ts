@@ -8,8 +8,11 @@ import * as THREE from 'three';
 import type { Place } from '@/components/blade/place';
 import { NEAR } from '@/components/space/arena-kit';
 import { aroundArena, BUILD_ARENA } from '@/components/space/duel-arenas';
+import { FarBlast } from '@/components/space/far-blast';
 import type { Power } from '@/lib/art/blade-duel';
 import { ARENAS, type ArenaId, FORCE, forceTouches, VISTAS } from '@/lib/art/duel-arenas';
+import { ARENA_BLASTS, ARENA_SEEN, blastDue } from '@/lib/art/far-blast';
+import { MARS_GROUND } from '@/lib/art/space';
 
 const DOES: Record<ArenaId, Power['does']> = {
   temple: 'hold',
@@ -32,12 +35,29 @@ export function arenaPower(id: ArenaId): Power {
   };
 }
 
+/** Where the far explosion stands: beside the arena's best view. */
+function blastSpot(id: ArenaId, stage: THREE.Object3D): THREE.Vector3 {
+  const { aside, far, lift } = ARENA_BLASTS[id];
+  const way = VISTAS[id][0] + aside;
+  stage.updateWorldMatrix(true, false);
+  const at = stage.localToWorld(new THREE.Vector3(Math.sin(way) * far, 0, Math.cos(way) * far));
+  return at.setY((ARENAS[id].world === 'space' ? ARENAS[id].at[1] : MARS_GROUND) + lift);
+}
+
 /** `light`: the lighter copy of what lies round it, for a phone. */
 export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: boolean): Place {
   const view = BUILD_ARENA[id]();
   const around = aroundArena(id, renderer, light);
   const group = new THREE.Group();
-  group.add(around.group, view.group);
+  const blast = new FarBlast(ARENAS[id].world !== 'space');
+  group.add(around.group, view.group, blast.group);
+  const spot = blastSpot(id, view.stage);
+  const { tall, mist, air } = ARENA_BLASTS[id];
+  const eye = new THREE.Vector3();
+  /** The way the camera looks and the way to the explosion, both level. */
+  const look = new THREE.Vector3();
+  const toBlast = new THREE.Vector3(0, 0, 1);
+  let since = 0;
   return {
     group,
     stage: view.stage,
@@ -48,14 +68,27 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
     vistas: VISTAS[id],
     background: around.background,
     fog: around.fog,
-    step(t, _dt, hits, camera) {
+    step(t, dt, hits, camera) {
       view.step(t, hits);
-      if (camera) around.update(t, camera);
+      if (!camera) return;
+      around.update(t, camera);
+      blast.update(dt, camera.getWorldPosition(eye));
+      camera.getWorldDirection(look).setY(0);
+      toBlast.copy(spot).sub(eye).setY(0);
+    },
+    // The far explosion: once you look its way, and again behind locked blades.
+    follow(d, dt) {
+      since += dt;
+      const seen = toBlast.angleTo(look) < ARENA_SEEN;
+      if (blastDue(since, blast.age, { seen, locked: !!d.lock })) blast.go(spot, tall, mist, air);
     },
     force: (at, age, from) => view.force(at, age, from),
     near(away) {
       NEAR.value = away;
     },
-    dispose: () => view.dispose(),
+    dispose() {
+      view.dispose();
+      blast.dispose();
+    },
   };
 }

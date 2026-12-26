@@ -4,6 +4,7 @@
  * so guns, fire and claws find them; here is what the two of them do. Pure: no three.js.
  */
 
+import { BLAST } from './far-blast';
 import type { Foe, FoeKind, Land, Ride, Vec2 } from './lizard-ride';
 import type { Vec3 } from './space-crabs';
 
@@ -17,6 +18,8 @@ export type BossAct =
   | 'raise'
   | 'spent'
   | 'flee'
+  /** Either way: pleased with himself. */
+  | 'dance'
   /** His own, off it. */
   | 'fly'
   | 'dazed'
@@ -49,6 +52,10 @@ export interface Boss {
   lined: boolean;
   /** How fast what he rides, or he, goes (m/s). */
   pace: number;
+  /** Seconds since the far explosion behind him (far-blast.ts). */
+  blast: number;
+  /** Seconds the camera still stays on his dance; null until you have come near enough to see it. */
+  show: number | null;
 }
 
 export type BossWhat =
@@ -65,10 +72,15 @@ export type BossWhat =
   | 'rage'
   | 'swing'
   | 'beaten'
+  | 'blast'
+  | 'dance'
   | 'gone';
 
 export const isBossWave = (n: number) => n % 3 === 2;
 
+/** He dances in the distance: from how far he starts, how long, how long he walks in between; and
+ * from how far, and how long, the camera goes to him for it once. */
+export const DANCE = { from: 160, time: 11, rest: 4, seen: 120, show: 5 };
 export const HUNT = { near: 20, far: 260, step: 5, circle: 16, pace: 5, back: 180 };
 /** `near`: from here he sees you whatever stands between you. */
 export const STARE = {
@@ -76,11 +88,15 @@ export const STARE = {
   near: 26,
   to: 30,
   pace: 14,
-  time: 5,
+  time: 7.2,
   skip: 1,
   crabs: 5,
   line: 2.9,
+  /** The far explosion goes off behind him, this long after he stops you. */
+  blast: 0.4,
 };
+/** Another one while the fight goes on (s): the sky has been clear for a while by then. */
+export const NEXT_BLAST = BLAST.over + 14;
 export const LOBSTER = {
   /** How far off it circles you, how long, and how fast it turns. */
   room: 22,
@@ -251,6 +267,9 @@ export function startHunt(r: Ride, land: Land, h: Hands): Boss {
     ring: null,
     lined: false,
     pace: HUNT.pace,
+    blast: r.boss?.blast ?? NEXT_BLAST,
+    // Once is enough: found again, he is not shown again.
+    show: r.boss ? 0 : null,
   };
   r.boss = boss;
   tell(r, 'hunt', lobster);
@@ -273,7 +292,8 @@ export function guarded(b: Boss | null, c: Foe, dir: Vec3): boolean {
 /** The camera is on him: you hold still, and nothing bites. */
 export const watching = (b: Boss | null): boolean =>
   !!b &&
-  (b.phase === 'stare' ||
+  ((b.phase === 'hunt' && !!b.show) ||
+    b.phase === 'stare' ||
     (b.phase === 'thrown' && b.since < WATCH.thrown) ||
     (b.phase === 'beaten' && b.since < WATCH.beaten));
 
@@ -334,14 +354,40 @@ function move(land: Land, c: Foe, wide: number, ahead: number, left: number, dt:
 
 function hunt(r: Ride, land: Land, b: Boss, h: Hands, dt: number) {
   const c = b.lobster;
+  const d = gap(c.pos, h.you.pos);
+  if (b.show) b.show = h.fire && b.t > STARE.skip ? 0 : Math.max(0, b.show - dt);
+  const sees = open(land, c.pos, h.you.pos);
+  // Right before him already, you go straight to the standoff.
+  if (b.show === null && d < DANCE.seen && d > STARE.from && sees && h.high < 1) {
+    b.show = DANCE.show;
+    to(b, 'dance');
+    tell(r, 'dance', c);
+  } else if (b.act === 'roam' && d < DANCE.from && b.t > DANCE.rest) to(b, 'dance');
+  else if (b.act === 'dance' && b.t > DANCE.time) to(b, 'roam');
+  if (b.act === 'dance') {
+    // It stands still under him, turned to you.
+    face(c, h.you.pos, 1.6, dt);
+    b.pace = 0;
+  } else circle(land, b, dt);
+  if (!b.show && (d < STARE.near || (d < STARE.from && sees)) && h.high < 1)
+    next(r, b, 'stare', 'stalk', 'stare');
+}
+
+/** Round and round at the end of his tracks, scowling. */
+function circle(land: Land, b: Boss, dt: number) {
+  const c = b.lobster;
   const a = Math.atan2(c.pos[0] - b.home[0], c.pos[1] - b.home[1]) + 0.5;
   const on: Vec2 = [b.home[0] + Math.sin(a) * HUNT.circle, b.home[1] + Math.cos(a) * HUNT.circle];
   face(c, on, 0.9, dt);
   move(land, c, 3.2, HUNT.pace, 0, dt);
   b.pace = HUNT.pace;
-  const d = gap(c.pos, h.you.pos);
-  const seen = d < STARE.near || (d < STARE.from && open(land, c.pos, h.you.pos));
-  if (seen && h.high < 1) next(r, b, 'stare', 'stalk', 'stare');
+}
+
+/** Far off behind him, the desert goes up; only once the last one has drifted away. */
+function blast(r: Ride, b: Boss, rest: number) {
+  if (b.blast < rest) return;
+  b.blast = 0;
+  tell(r, 'blast', bossFoe(b));
 }
 
 function stare(r: Ride, land: Land, b: Boss, h: Hands, dt: number) {
@@ -351,6 +397,7 @@ function stare(r: Ride, land: Land, b: Boss, h: Hands, dt: number) {
   const off = gap(c.pos, h.you.pos) - STARE.to;
   b.pace = off > 0 ? STARE.pace : off < -3 ? -STARE.pace : 0;
   move(land, c, 3.2, b.pace, 0, dt);
+  if (b.since >= STARE.blast) blast(r, b, BLAST.over);
   // They come up behind him once he stands.
   if (!b.lined && (b.pace === 0 || b.since > STARE.line)) {
     b.lined = true;
@@ -385,6 +432,12 @@ function call(r: Ride, land: Land, b: Boss, h: Hands) {
   tell(r, 'call', c);
 }
 
+/** You are down: he dances. */
+function gloat(b: Boss, c: Foe, h: Hands, dt: number) {
+  if (b.act !== 'dance') to(b, 'dance');
+  face(c, h.you.pos, 1.6, dt);
+}
+
 function onLobster(r: Ride, land: Land, b: Boss, h: Hands, dt: number) {
   const c = b.lobster;
   const full = c.full ?? c.hp;
@@ -407,12 +460,16 @@ function onLobster(r: Ride, land: Land, b: Boss, h: Hands, dt: number) {
   // The less life it has, the less time it leaves you.
   const quick = 1 + 0.4 * (1 - c.hp / full);
   b.pace = 0;
+  if (r.over) {
+    gloat(b, c, h, dt);
+    return;
+  }
   if (b.act === 'stalk') {
     face(c, h.you.pos, LOBSTER.turn * quick, dt);
     const near = clamp((d - LOBSTER.room) / 6, -0.7, 1);
     b.pace = 9;
     move(land, c, 3.2, near * 11, (b.turns % 2 ? 1 : -1) * 6, dt);
-    if (b.t < LOBSTER.stalk / quick || r.over) return;
+    if (b.t < LOBSTER.stalk / quick) return;
     // A slam when you are near enough, every other time.
     const slam = b.turns % 2 === 1 && d < RING.far * 0.8;
     b.turns++;
@@ -508,6 +565,10 @@ function onFoot(r: Ride, land: Land, b: Boss, h: Hands, dt: number) {
     return;
   }
   b.pace = 0;
+  if (r.over && m.y <= land.floor(...m.pos) + 0.05) {
+    gloat(b, m, h, dt);
+    return;
+  }
   const d = gap(m.pos, h.you.pos);
   if (d > EMPEROR.lost) {
     // He drops out of the sky ahead of you.
@@ -525,9 +586,8 @@ function onFoot(r: Ride, land: Land, b: Boss, h: Hands, dt: number) {
   if (b.act === 'chase') {
     face(m, h.you.pos, EMPEROR.turn, dt);
     b.pace = 9;
-    if (d > 2.8 && !r.over) move(land, m, 1.3, b.pace, 0, dt);
-    if (r.over) b.pace = 0;
-    else if (b.turns >= 2 || b.t > EMPEROR.chase) {
+    if (d > 2.8) move(land, m, 1.3, b.pace, 0, dt);
+    if (b.turns >= 2 || b.t > EMPEROR.chase) {
       b.turns = 0;
       to(b, 'rage');
       tell(r, 'rage', m);
@@ -549,6 +609,8 @@ export function stepBoss(r: Ride, land: Land, h: Hands, dt: number) {
   if (!b) return;
   b.since += dt;
   b.t += dt;
+  b.blast += dt;
+  if (b.phase === 'ride' || b.phase === 'foot') blast(r, b, NEXT_BLAST);
   for (const c of [b.lobster, b.man]) if (c) c.hurt = Math.max(0, c.hurt - dt * 6);
   roll(b, h, dt);
   if (b.phase === 'hunt') hunt(r, land, b, h, dt);

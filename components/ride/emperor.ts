@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { disposeAll } from '@/components/drive/delta-rig';
 import { DOWN, EMPEROR, LOBSTER, THROWN } from '@/lib/art/tantrum-boss';
 import { fuse } from './lobster';
-import { bareLeg, sleeve, tantrumHead, tantrumMats, tantrumSuit } from './tantrum-look';
+import { sleeve, tantrumHead, tantrumMats, tantrumSuit, trouserLeg } from './tantrum-look';
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type P3 = [number, number, number];
@@ -26,6 +26,7 @@ export type Mood =
   | 'chase'
   | 'swing'
   | 'rage'
+  | 'dance'
   | 'beaten';
 
 export interface EmperorPose {
@@ -52,6 +53,8 @@ interface Stand {
   /** Which way the blade points. */
   blade: P3;
   tie: [number, number];
+  /** How far his hips are off to his left. */
+  sway?: number;
 }
 
 const mix = (a: P3, b: P3, k: number): P3 => [
@@ -64,14 +67,62 @@ const ease = (k: number) => {
   return u * u * (3 - 2 * u);
 };
 
+/** The dance's beat: each fist once in this long (s). */
+export const BEAT = 1.03;
+/** Fists, then his hands apart and together, then one finger up, and again (s). */
+const TURNS = [6.2, 8.7, 11];
+
+/** The dance: he hardly moves his feet. Fists pump by turns, hips go from side to side, chin up; and
+ * in between he makes a speech with his hands. */
+function dance(since: number, t: number): Stand {
+  const q = (t / BEAT) * Math.PI * 2;
+  const s = Math.sin(q);
+  // One of the three, fading into the next.
+  const at = since % TURNS[2];
+  const on = (from: number, to: number) =>
+    ease((at - from) / 0.35 + (from ? 0 : 1)) * (1 - ease((at - to) / 0.35));
+  const [wide, point] = [on(TURNS[0], TURNS[1]), on(TURNS[1], TURNS[2] - 0.35)];
+  const fist = (o: number, x: number): P3 => {
+    const k = Math.sin(q + o);
+    return [x * 0.02, -0.2 + 0.15 * k, 0.34 + 0.09 * k];
+  };
+  const apart = 0.13 + 0.13 * Math.sin(q);
+  const hands = (x: number, o: number): P3 => {
+    const speech: P3 = [x * (apart - 0.12), -0.14, 0.42];
+    // His left on his belt, his right up beside his face, jabbing.
+    const jab: P3 = x > 0 ? [0.06, -0.42, 0.24] : [-0.1, 0.2 + 0.09 * Math.sin(q * 2), 0.34];
+    return mix(mix(fist(o, x), speech, wide), jab, point);
+  };
+  const sway = 0.075 * s;
+  return {
+    hips: HIPS - 0.05 + 0.028 * Math.cos(q * 2),
+    lean: -0.1,
+    twist: 0.14 * s,
+    roll: -0.1 * s,
+    sway,
+    head: [-0.14 + 0.06 * Math.cos(q * 2), -0.1 * s + 0.2 * Math.sin(t * 0.7), 0.08 * s],
+    hands: [hands(1, 0), hands(-1, Math.PI)],
+    feet: [
+      [0.2 - sway, -HIPS + 0.05 + 0.04 * Math.max(0, -s), 0],
+      [-0.2 - sway, -HIPS + 0.05 + 0.04 * Math.max(0, s), 0],
+    ],
+    blade: [-0.45, 0.15, -0.9],
+    tie: [0.14 * s, 0.05],
+  };
+}
+
 /** How he holds himself. Pure, so that it can be tested. */
 export function standOf({ mood, since, step, pace }: EmperorPose, t: number): Stand {
   const s = Math.sin(step);
+  if (mood === 'dance') return dance(since, t);
   if (mood === 'ride' || mood === 'up' || mood === 'spent') {
     // Never pleased: hunched over the reins, shaking his head, blade up when it is time.
     const up = mood === 'up' ? ease(since / 0.3) : 0;
     const hop = 0.03 * Math.abs(s) * pace;
     const bang = mood === 'spent' ? 0.12 * Math.sin(t * 16) : 0;
+    // One hand off the reins now and then, to tell the desert how it is.
+    const tell = mood === 'ride' ? ease(Math.sin(t * 1.25) * 3 - 0.6) : 0;
+    const say: P3 = [0.02, 0.02 + 0.1 * Math.sin(t * 8), 0.42];
     return {
       hips: hop,
       lean: 0.2 - 0.35 * up,
@@ -79,7 +130,7 @@ export function standOf({ mood, since, step, pace }: EmperorPose, t: number): St
       roll: 0.05 * s * pace,
       head: [0.2 - 0.25 * up, 0.22 * Math.sin(t * 2.7) * (1 - up), 0.06 * Math.sin(t * 1.9)],
       hands: [
-        mix([-0.05, -0.32 + bang, 0.42], [0.18, 0.2, 0.35], up),
+        mix(mix([-0.05, -0.32 + bang, 0.42], say, tell), [0.18, 0.2, 0.35], up),
         mix([-0.12, -0.38, 0.3], [-0.12, 0.52, 0.1], up),
       ],
       feet: [
@@ -258,8 +309,8 @@ export function buildEmperor(env: THREE.Texture | null) {
   const neck = new THREE.Group();
   group.add(hips);
   hips.add(chest);
-  const seat = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12), m.suit);
-  seat.scale.set(1.05, 0.72, 0.98);
+  const seat = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 12), m.suit);
+  seat.scale.set(1.08, 0.72, 1.02);
   seat.position.y = -0.03;
   hips.add(seat);
   const suit = tantrumSuit(m);
@@ -275,7 +326,7 @@ export function buildEmperor(env: THREE.Texture | null) {
   stars.visible = false;
   neck.add(stars);
   const arms = [0, 1].map(() => sleeve(m, ...ARM).parts);
-  const legs = [0, 1].map(() => bareLeg(m, ...LEG).parts);
+  const legs = [0, 1].map(() => trouserLeg(m, ...LEG).parts);
   for (const l of [...arms, ...legs]) hips.add(...l);
 
   const blade = new THREE.Group();
@@ -316,7 +367,9 @@ export function buildEmperor(env: THREE.Texture | null) {
     /** `sits`: his hips are where the group is, in a saddle. */
     update(t: number, pose: EmperorPose) {
       const p = standOf(pose, t);
-      hips.position.y = p.hips;
+      hips.position.set(p.sway ?? 0, p.hips, 0);
+      // Nothing in his fists but the beat.
+      blade.visible = pose.mood !== 'dance';
       hips.rotation.set(0, 0, 0);
       group.rotation.x = pose.mood === 'fly' ? -pose.since * 7 : 0;
       chest.rotation.set(p.lean, p.twist, p.roll);
@@ -388,8 +441,10 @@ export type EmperorView = ReturnType<typeof buildEmperor>;
 
 /** What the lobster does, as his mood in the saddle. */
 export const moodOn = (act: string, t: number): Mood =>
-  act === 'wind' || act === 'raise' || act === 'charge'
-    ? 'up'
-    : act === 'spent' && t > LOBSTER.tired * 0.2
-      ? 'spent'
-      : 'ride';
+  act === 'dance'
+    ? 'dance'
+    : act === 'wind' || act === 'raise' || act === 'charge'
+      ? 'up'
+      : act === 'spent' && t > LOBSTER.tired * 0.2
+        ? 'spent'
+        : 'ride';
