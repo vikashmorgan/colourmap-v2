@@ -11,6 +11,7 @@ import {
   KERB,
 } from '@/lib/art/duel-arenas';
 import type { ArenaView } from './arena-kit';
+import { clockTurn } from './arena-throne';
 import { aroundArena, BUILD_ARENA } from './duel-arenas';
 
 /** Every corner of what is solid and shown, in the stage's own metres. */
@@ -89,9 +90,26 @@ describe.each(ARENA_IDS)('the %s arena', (id: ArenaId) => {
   });
 });
 
+describe('Dalí’s soft clock', () => {
+  it('races while it warns, then slows and stops while time holds your rival', () => {
+    const { wind, land, over } = FORCE.throne;
+    const speed = (t: number) => (clockTurn(t + 0.01) - clockTurn(t)) / 0.01;
+    expect(clockTurn(-1)).toBe(0);
+    expect(speed(wind / 2)).toBeGreaterThan(10);
+    expect(speed(land)).toBeLessThan(speed(wind / 2) / 5);
+    expect(speed(over - 0.1)).toBeLessThan(0.01);
+  });
+});
+
 describe('what lies round an arena', () => {
   // The dome's sky needs a real renderer to paint its planet, so only the ground is asked here.
-  it.each(['temple', 'mesa', 'mine'] as const)('leaves the %s its room to fight and look', (id) => {
+  it.each([
+    'temple',
+    'mesa',
+    'mine',
+    'ring',
+    'throne',
+  ] as const)('leaves the %s its room to fight and look', (id) => {
     const around = aroundArena(id, null as unknown as THREE.WebGLRenderer, true);
     const camera = new THREE.PerspectiveCamera();
     around.update(3, camera);
