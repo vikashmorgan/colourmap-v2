@@ -1,0 +1,640 @@
+'use client';
+
+/**
+ * Shooting your way up to the radio tower (docs/specs/drive-radio-tower.md): the screen over it. The
+ * left thumb walks and slips along what you hide behind, the right one aims; Fire brings you out
+ * while you hold it, and Freeze stops time to choose where the shots go.
+ */
+
+import Link from 'next/link';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import LongSecond from '@/components/cover/LongSecond';
+import type { CoverScene, CoverStatus } from '@/components/cover/scene';
+import { CoverAudio } from '@/components/cover/sound';
+import { NO_SELECT, padOf } from '@/components/Mothership';
+import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
+import { TowerMusic } from '@/components/tower/music';
+import { COVER_STAGES, GUN, LONG_SECOND, type Part } from '@/lib/art/cover-fight';
+import { coverCue } from '@/lib/art/cover-sound';
+import { FIGHTS_HREF } from '@/lib/art/fights';
+
+const CREAM = '#F5ECDC';
+const type = 'var(--font-cowboy), "Courier New", monospace';
+const serif = 'var(--font-serif), Georgia, serif';
+
+const START: CoverStatus = {
+  life: 1,
+  shots: 1,
+  filling: false,
+  charge: 1,
+  canFreeze: false,
+  hidden: false,
+  behind: false,
+  next: false,
+  second: null,
+  over: 'none',
+  tower: 'theirs',
+};
+
+/** How far the world turns for a finger's or a mouse's move (radians a pixel). */
+export const TURN = { finger: 0.0042, mouse: 0.0021 };
+
+/** Whether the screen would look any different. */
+export function sameLook(a: CoverStatus, b: CoverStatus): boolean {
+  const r = (s: CoverStatus) =>
+    JSON.stringify(s, (_, v) => (typeof v === 'number' ? Math.round(v * 500) / 500 : v));
+  return r(a) === r(b);
+}
+
+/** What the few words at the foot of the screen say, the first time each thing matters. */
+export function hintOf(s: CoverStatus, on: boolean): string {
+  if (s.over !== 'none' || s.second || s.tower === 'wakes') return '';
+  if (s.tower === 'yours') return 'Go round the tower to its stair';
+  if (s.tower === 'top') return 'Walk out to the end';
+  if (!on && s.behind) return s.next ? 'Push ahead to run to the next cover' : '';
+  if (!on) return 'Walk up to a rock or a wall to hide behind it';
+  if (!s.behind) return 'Take cover';
+  if (!s.hidden) return '';
+  return s.charge >= 1
+    ? 'Hold Fire to shoot, or freeze time when one shows itself'
+    : 'Hold Fire to come out and shoot';
+}
+
+/**
+ * `onDone`: when the way up is free, for a story that goes on from there.
+ */
+export default function CoverFight({ onDone }: { onDone?: () => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<CoverScene | null>(null);
+  const [status, setStatus] = useState<CoverStatus>(START);
+  const [size, setSize] = useState({ w: 1, h: 1 });
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [title, setTitle] = useState('');
+  const [awake, setAwake] = useState(false);
+  const [struck, setStruck] = useState(0);
+  const keys = useRef(new Set<string>());
+  const walkPad = useRef({ x: 0, y: 0 });
+
+  const fire = useCallback((on: boolean) => {
+    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, fire: on };
+  }, []);
+  const steer = useCallback((x: number, y: number) => {
+    walkPad.current = { x, y };
+    if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, x, y };
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let gone = false;
+    let scene: CoverScene | null = null;
+    let shown = START;
+    const held = keys.current;
+    const audio = new CoverAudio();
+    const music = new TowerMusic();
+    const wake = () => {
+      audio.start();
+      music.start();
+    };
+    const phone = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const measure = () => {
+      setSize({ w: canvas.clientWidth, h: canvas.clientHeight });
+      scene?.resize(canvas.clientWidth, canvas.clientHeight);
+    };
+    measure();
+    const onKey = (e: KeyboardEvent, down: boolean) => {
+      const k = e.key.toLowerCase();
+      const s = sceneRef.current;
+      if (!s) return;
+      if (s.status().second) {
+        if (!down || e.repeat) return;
+        if (k === 'escape' || k === 'backspace') s.back();
+        else if (k === 'enter' || k === ' ') s.go();
+        else if (k === 'arrowright' || k === 'd') s.other(1);
+        else if (k === 'arrowleft' || k === 'a') s.other(-1);
+        else if ('1234'.includes(k)) s.choose((['head', 'heart', 'arm', 'legs'] as Part[])[+k - 1]);
+        else return;
+        e.preventDefault();
+        return;
+      }
+      if (k === ' ' || k === 'f') {
+        fire(down);
+        e.preventDefault();
+      } else if ((k === 'q' || k === 'v') && down && !e.repeat) s.freeze();
+      else {
+        if (down) held.add(k);
+        else held.delete(k);
+        const { x, y } = padOf(held);
+        steer(x, y);
+      }
+    };
+    const down = (e: KeyboardEvent) => onKey(e, true);
+    const up = (e: KeyboardEvent) => onKey(e, false);
+    const still = () => {
+      held.clear();
+      steer(0, 0);
+      fire(false);
+    };
+    // three.js is loaded only here, in the browser.
+    import('@/components/cover/scene')
+      .then(({ CoverScene }) => {
+        if (gone) return;
+        const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
+        const stage = Number.isInteger(from)
+          ? Math.max(0, Math.min(COVER_STAGES.length - 1, from))
+          : 0;
+        scene = new CoverScene(canvas, { stage, light: phone });
+        sceneRef.current = scene;
+        scene.onStatus = (s) => {
+          audio.still(s.second?.mode === 'choose');
+          music.follow({
+            fighting: scene?.fight.on ?? false,
+            won: s.tower !== 'theirs',
+            out: s.over === 'won',
+          });
+          if (sameLook(s, shown)) return;
+          // Time stands still: nothing is held any more.
+          if (s.second && !shown.second && scene) scene.pad = { x: 0, y: 0, fire: false };
+          shown = s;
+          setStatus(s);
+        };
+        scene.onEvents = (events) => {
+          for (const e of events) {
+            const cue = scene && coverCue(e, scene.fight);
+            if (cue) audio.play(cue);
+            if (e.type === 'stage') {
+              setTitle(e.name);
+              setAwake(true);
+            }
+            if (e.type === 'clear') {
+              setTitle(scene && scene.fight.yours >= 0 ? 'The tower is yours' : 'The way is open');
+              setAwake(false);
+            }
+            if (e.type === 'hurt') setStruck((n) => n + 1);
+          }
+        };
+        setReady(true);
+      })
+      .catch((err) => {
+        console.error('The way up to the tower could not start', err);
+        setFailed(true);
+      });
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    window.addEventListener('resize', measure);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', still);
+    return () => {
+      gone = true;
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+      audio.dispose();
+      music.dispose();
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', still);
+      scene?.dispose();
+      sceneRef.current = null;
+    };
+  }, [fire, steer]);
+
+  useEffect(() => {
+    if (!title) return;
+    const id = setTimeout(() => setTitle(''), 2600);
+    return () => clearTimeout(id);
+  }, [title]);
+
+  /* ── Thumbs ─────────────────────────────────────────────── */
+
+  const stickRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const stickHand = {
+    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+      if (stickRef.current) return;
+      stickRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setStick({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 });
+    },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      const st = stickRef.current;
+      if (st?.id !== e.pointerId) return;
+      const p = stickOf(e.clientX - st.x, e.clientY - st.y);
+      steer(p.turn, p.climb);
+      setStick({ x: st.x, y: st.y, dx: p.turn * STICK_REACH, dy: -p.climb * STICK_REACH });
+    },
+    onPointerUp: (e: PointerEvent<HTMLDivElement>) => stickUp(e),
+    onPointerCancel: (e: PointerEvent<HTMLDivElement>) => stickUp(e),
+  };
+  const stickUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (stickRef.current?.id !== e.pointerId) return;
+    stickRef.current = null;
+    setStick(null);
+    steer(0, 0);
+  };
+
+  /** Aiming: a finger or the mouse, on the right side or on the Fire button itself. */
+  const aimRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const aimHand = (shoots: boolean) => ({
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      aimRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      if (shoots) fire(true);
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const at = aimRef.current;
+      const scene = sceneRef.current;
+      if (at?.id !== e.pointerId || !scene) return;
+      const k = e.pointerType === 'mouse' ? TURN.mouse : TURN.finger;
+      scene.turn(-(e.clientX - at.x) * k, -(e.clientY - at.y) * k * 0.8);
+      aimRef.current = { id: at.id, x: e.clientX, y: e.clientY };
+    },
+    onPointerUp: (e: PointerEvent<HTMLElement>) => aimUp(e, shoots),
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => aimUp(e, shoots),
+  });
+  const aimUp = (e: PointerEvent<HTMLElement>, shoots: boolean) => {
+    if (aimRef.current?.id === e.pointerId) aimRef.current = null;
+    if (shoots) fire(false);
+  };
+
+  const { second } = status;
+  const playing = ready && !second && status.over === 'none';
+  const armed = playing && status.tower === 'theirs';
+  const view = status.over === 'won';
+  const full = Math.floor(status.charge * LONG_SECOND.shots + 1e-6);
+  const round = (wide: number, lit: boolean): CSSProperties => ({
+    position: 'absolute',
+    width: wide,
+    height: wide,
+    borderRadius: '50%',
+    border: `1px solid ${lit ? 'rgba(255,214,140,1)' : 'rgba(224,179,92,0.6)'}`,
+    background: lit ? 'rgba(150,78,24,0.78)' : 'rgba(34,18,10,0.66)',
+    color: CREAM,
+    fontFamily: type,
+    fontSize: 16,
+    fontWeight: 700,
+    touchAction: 'none',
+    cursor: 'pointer',
+  });
+  const hint = hintOf(status, awake);
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1300,
+        background: '#1c100a',
+        color: CREAM,
+        fontFamily: serif,
+        overflow: 'hidden',
+        touchAction: 'none',
+        ...NO_SELECT,
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <canvas
+        ref={canvasRef}
+        data-testid="cover-canvas"
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      />
+      {failed && (
+        <p
+          role="alert"
+          style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
+        >
+          This needs WebGL, which this browser has turned off.
+        </p>
+      )}
+      {!ready && !failed && (
+        <p
+          style={{
+            position: 'absolute',
+            top: '44%',
+            width: '100%',
+            textAlign: 'center',
+            fontSize: 20,
+          }}
+        >
+          Up the mountain
+        </p>
+      )}
+      {struck > 0 && (
+        // Struck: the edges go red for a moment.
+        <div
+          key={struck}
+          aria-hidden
+          className="cover-struck"
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+        />
+      )}
+      <style>{`@keyframes cover-struck { from { opacity: 1 } to { opacity: 0 } }
+        .cover-struck { background: radial-gradient(ellipse at center, rgba(150,30,10,0) 45%, rgba(170,34,12,0.65)); animation: cover-struck 700ms ease-out forwards; }
+        @keyframes cover-view { from { opacity: 0; visibility: hidden } to { opacity: 1; visibility: visible } }
+        .cover-view { position: absolute; left: 0; right: 0; bottom: calc(32px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 16px; text-shadow: 0 1px 8px rgba(28,14,8,0.9); animation: cover-view 1500ms ease-out 8s both; }`}</style>
+      {(playing || view) && (
+        <>
+          <div
+            {...stickHand}
+            style={{ position: 'absolute', inset: '0 55% 0 0', touchAction: 'none' }}
+          />
+          <div
+            {...aimHand(false)}
+            data-testid="aim"
+            style={{ position: 'absolute', inset: '0 0 0 45%', touchAction: 'none' }}
+          />
+          {stick && (
+            <div
+              aria-hidden
+              style={{
+                position: 'absolute',
+                left: stick.x - STICK_REACH,
+                top: stick.y - STICK_REACH,
+                width: STICK_REACH * 2,
+                height: STICK_REACH * 2,
+                borderRadius: '50%',
+                border: '1px solid rgba(245,236,220,0.35)',
+                pointerEvents: 'none',
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  left: STICK_REACH - 24 + stick.dx,
+                  top: STICK_REACH - 24 + stick.dy,
+                  width: 48,
+                  height: 48,
+                  borderRadius: '50%',
+                  background: 'rgba(224,179,92,0.5)',
+                }}
+              />
+            </div>
+          )}
+        </>
+      )}
+      {armed && (
+        <>
+          {/* Where the shot goes: four short strokes that close as he comes out. */}
+          <svg
+            aria-hidden
+            width="64"
+            height="64"
+            viewBox="-32 -32 64 64"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '50%',
+              transform: 'translate(-50%, -50%)',
+              pointerEvents: 'none',
+              opacity: status.hidden ? 0.55 : 1,
+            }}
+          >
+            {[0, 90, 180, 270].map((a) => (
+              <g key={a} transform={`rotate(${a})`}>
+                <line
+                  y1={status.hidden ? -20 : -12}
+                  y2={status.hidden ? -13 : -6}
+                  stroke="#2a160c"
+                  strokeWidth="4"
+                />
+                <line
+                  y1={status.hidden ? -20 : -12}
+                  y2={status.hidden ? -13 : -6}
+                  stroke={CREAM}
+                  strokeWidth="1.75"
+                />
+              </g>
+            ))}
+            <circle r="1.6" fill={CREAM} />
+          </svg>
+          <button
+            type="button"
+            {...aimHand(true)}
+            style={{
+              ...round(104, false),
+              right: 24,
+              bottom: 'calc(48px + env(safe-area-inset-bottom))',
+              fontSize: 20,
+            }}
+          >
+            {status.filling ? 'Loading' : 'Fire'}
+          </button>
+          <button
+            type="button"
+            disabled={!status.canFreeze}
+            onClick={() => sceneRef.current?.freeze()}
+            style={{
+              ...round(80, status.canFreeze),
+              right: 128,
+              bottom: 'calc(136px + env(safe-area-inset-bottom))',
+              opacity: status.canFreeze ? 1 : 0.7,
+            }}
+          >
+            Freeze
+            <span
+              aria-hidden
+              style={{ display: 'flex', gap: 4, justifyContent: 'center', marginTop: 4 }}
+            >
+              {Array.from({ length: LONG_SECOND.shots }, (_, i) => (
+                <span
+                  key={`ready-${i + 1}`}
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    border: '1px solid #E0B35C',
+                    background: i < full ? '#E0B35C' : 'transparent',
+                  }}
+                />
+              ))}
+            </span>
+          </button>
+        </>
+      )}
+      <header
+        style={{
+          position: 'absolute',
+          top: 'calc(16px + env(safe-area-inset-top))',
+          left: 16,
+          right: 16,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          pointerEvents: 'none',
+          zIndex: 4,
+        }}
+      >
+        <div style={{ visibility: armed ? 'visible' : 'hidden', width: 'min(40vw, 208px)' }}>
+          <div style={{ height: 6, borderRadius: 4, background: 'rgba(28,14,8,0.7)' }}>
+            <meter
+              aria-label="Your life"
+              min={0}
+              max={1}
+              value={status.life}
+              style={{ position: 'absolute', opacity: 0, width: 1 }}
+            />
+            <div
+              style={{
+                width: `${status.life * 100}%`,
+                height: 6,
+                borderRadius: 4,
+                background: status.life < 0.35 ? '#D8583A' : '#E0B35C',
+              }}
+            />
+          </div>
+          {/* Seven shots, as many as the rings of the old clocks. */}
+          <div
+            role="img"
+            aria-label={`${Math.round(status.shots * GUN.holds)} shots`}
+            style={{ display: 'flex', gap: 8, marginTop: 12 }}
+          >
+            {Array.from({ length: GUN.holds }, (_, i) => (
+              <span
+                key={`round-${i + 1}`}
+                style={{
+                  width: 6,
+                  height: 16,
+                  borderRadius: 3,
+                  border: '1px solid rgba(245,236,220,0.7)',
+                  background:
+                    i < Math.round(status.shots * GUN.holds) ? CREAM : 'rgba(28,14,8,0.6)',
+                }}
+              />
+            ))}
+          </div>
+        </div>
+        {!second && (
+          <Link
+            href={FIGHTS_HREF}
+            style={{
+              pointerEvents: 'auto',
+              border: '1px solid rgba(245,236,220,0.35)',
+              background: 'rgba(34,18,10,0.66)',
+              color: CREAM,
+              borderRadius: 999,
+              padding: '8px 16px',
+              fontFamily: type,
+              fontSize: 16,
+              textDecoration: 'none',
+            }}
+          >
+            Leave
+          </Link>
+        )}
+      </header>
+      {view && (
+        // The view is the prize: one word and one button, low down, once it has had its time.
+        <div className="cover-view">
+          <p style={{ margin: 0, fontFamily: 'var(--font-handwritten), cursive', fontSize: 40 }}>
+            All of Mars
+          </p>
+          <button
+            type="button"
+            style={{
+              minHeight: 48,
+              padding: '8px 24px',
+              borderRadius: 999,
+              border: '1px solid rgba(245,236,220,0.5)',
+              background: 'rgba(34,18,10,0.66)',
+              color: CREAM,
+              fontFamily: type,
+              fontSize: 16,
+              cursor: 'pointer',
+            }}
+            onClick={() => (onDone ? onDone() : sceneRef.current?.again())}
+          >
+            {onDone ? 'Go on' : 'Fight for it again'}
+          </button>
+        </div>
+      )}
+      {title && !second && (
+        <p
+          data-testid="stage"
+          style={{
+            position: 'absolute',
+            top: '18%',
+            width: '100%',
+            margin: 0,
+            textAlign: 'center',
+            fontFamily: 'var(--font-handwritten), cursive',
+            fontSize: 40,
+            pointerEvents: 'none',
+            textShadow: '0 1px 8px rgba(28,14,8,0.9)',
+          }}
+        >
+          {title}
+        </p>
+      )}
+      {playing && hint && !title && (
+        <p
+          style={{
+            position: 'absolute',
+            left: 16,
+            right: 16,
+            top: '22%',
+            margin: 0,
+            textAlign: 'center',
+            fontFamily: type,
+            fontSize: 16,
+            pointerEvents: 'none',
+            textShadow: '0 1px 6px rgba(28,14,8,0.95)',
+          }}
+        >
+          {hint}
+        </p>
+      )}
+      {second && (
+        <LongSecond
+          second={second}
+          size={size}
+          onPick={(p) => sceneRef.current?.choose(p)}
+          onOther={(way) => sceneRef.current?.other(way)}
+          onBack={() => sceneRef.current?.back()}
+          onGo={() => sceneRef.current?.go()}
+        />
+      )}
+      {status.over === 'lost' && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeContent: 'center',
+            justifyItems: 'center',
+            gap: 24,
+            background: 'rgba(28,14,8,0.45)',
+          }}
+        >
+          <p style={{ margin: 0, fontSize: 32 }}>They switched you off.</p>
+          <button
+            type="button"
+            style={{
+              minHeight: 48,
+              padding: '8px 24px',
+              borderRadius: 999,
+              border: 0,
+              background: '#E0B35C',
+              color: '#3A1C0E',
+              fontFamily: type,
+              fontWeight: 700,
+              fontSize: 16,
+              cursor: 'pointer',
+            }}
+            onClick={() => sceneRef.current?.again()}
+          >
+            Again from here
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -31,7 +31,7 @@ export const FIGHTS: Fight[] = [
   {
     href: '/radio-tower',
     name: 'Radio Tower',
-    line: 'Up the mountain, to take the old dish back from the robots',
+    line: 'Up the mountain, to take the old dish back from the Robot Mafia',
     picture: '/fights/radio-tower.webp',
   },
   {

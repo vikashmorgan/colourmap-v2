@@ -8,8 +8,10 @@ an epic music that happens when you're on top there".
 
 ## What it is
 
-- A mission of its own at `/radio-tower`, on the fights page as **Radio Tower**, and a component a story
-  can mount: `<BladeDuel tower onDone={…} />`. `onDone` is called when you climb down from the view.
+- In the first mission he has no light blade yet: `/radio-tower` opens the climb of
+  `drive-tower-cover.md`, on the same mountain. What follows is the blade's version, for later in the
+  story.
+- A component a story can mount: `<BladeDuel tower onDone={…} />`. `onDone` is called when you climb down from the view.
 - It uses the light blade's fight and buttons (`drive-blade.md`): walk, Strike, Jump, Guard, Force.
 
 ## The place
