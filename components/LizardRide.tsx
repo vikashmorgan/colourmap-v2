@@ -8,15 +8,16 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { BladeAudio } from '@/components/blade/sound';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
-import { rideCue } from '@/lib/art/lizard-sound';
-import { GUNS } from '@/lib/art/space-crabs';
+import { rideCue, saberCue } from '@/lib/art/lizard-sound';
+import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -27,6 +28,7 @@ const START: RideStatus = {
   action: null,
   snail: false,
   gun: 'ray',
+  fire: true,
   up: false,
   glide: false,
   ready: true,
@@ -38,6 +40,26 @@ const START: RideStatus = {
   riddle: null,
   crabs: 0,
   say: null,
+};
+
+/**
+ * A press of a button in the game. It counts as the finger comes down: while the other thumb holds
+ * the stick, a browser never makes a click of it. A key on a focused button does come as a click.
+ */
+const press = (go: () => unknown) => ({
+  onPointerDown: () => {
+    go();
+  },
+  onClick: (e: MouseEvent) => {
+    if (e.detail === 0) go();
+  },
+});
+
+/** What each weapon looks like, on its button. */
+const WEAPON_SHAPE: Record<Weapon, string> = {
+  machine: 'M3 10h20v3h7M3 15h20v-2M6 15l-2 6h5l2-6M15 15v5',
+  ray: 'M4 9h15l3 3-3 3H12l-2 6H5l2-6H4zM25 12h4',
+  saber: 'M4 20l7-6M11 14L29 3M9 12l4 4',
 };
 
 /** `game`: Lizard Rider (docs/specs/drive-lizard.md), against crabs and termites, with a life bar. */
@@ -59,8 +81,12 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
     let gone = false;
     const keys = new Set<string>();
     const sound = new SpaceSound();
+    const blade = new BladeAudio();
     // Browsers only let sound start on a tap or a key.
-    const wake = () => sound.start();
+    const wake = () => {
+      sound.start();
+      blade.start();
+    };
     const steer = () => {
       const s = sceneRef.current;
       if (!s) return;
@@ -75,6 +101,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
       if (!e.repeat) {
         if (k === 'f') enterRef.current();
         if (k === 'g') s.swapGun();
+        if (k === 'q') s.breathe();
         if (k === 'e' || k === 'enter') s.act();
         if (k === 'r') s.standUp();
         if (k === 'j') s.gather();
@@ -111,6 +138,8 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           for (const e of events) {
             const cue = rideCue(e, ear);
             if (cue) sound.play(cue);
+            const swing = saberCue(e);
+            if (swing) blade.play(swing);
           }
         };
         setReady(true);
@@ -133,6 +162,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
       window.removeEventListener('pointerdown', wake);
       window.removeEventListener('keydown', wake);
       sound.dispose();
+      blade.dispose();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
@@ -393,7 +423,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           }}
         >
           WASD or arrows ride · Space fire · Shift superboost · J leap (hold: higher) · K kickflip ·
-          R stand up · G gun · E jump on, get off · F step through a door
+          R stand up · Q fireball · G weapon · E jump on, get off · F step through a door
         </p>
       )}
       <nav
@@ -417,7 +447,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
           <button
             type="button"
             data-testid="door"
-            onClick={enter}
+            {...press(enter)}
             style={{
               ...pill,
               padding: '12px 24px',
@@ -429,55 +459,76 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
             Step through the door
           </button>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {status.action && (
-            <button
-              type="button"
-              data-testid="action"
-              onClick={() => sceneRef.current?.act()}
-              style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
-            >
-              {status.action.do === 'jump'
-                ? `Jump on the ${status.action.to}`
-                : status.action.do === 'on'
-                  ? 'Climb on'
-                  : 'Get off'}
-            </button>
-          )}
+        {status.action && (
           <button
             type="button"
-            data-testid="gun"
-            aria-label={`Change gun, now ${GUNS[status.gun].name}`}
-            onClick={() => sceneRef.current?.swapGun()}
-            style={pill}
+            data-testid="action"
+            {...press(() => sceneRef.current?.act())}
+            style={{ ...pill, padding: '12px 24px', fontSize: 16 }}
           >
-            {GUNS[status.gun].name}
+            {status.action.do === 'jump'
+              ? `Jump on the ${status.action.to}`
+              : status.action.do === 'on'
+                ? 'Climb on'
+                : 'Get off'}
           </button>
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {status.riding && (
             <button
               type="button"
               data-testid="stand"
-              onClick={() => sceneRef.current?.standUp()}
+              {...press(() => sceneRef.current?.standUp())}
               style={pill}
             >
               {status.up ? 'All fours' : 'Stand up'}
             </button>
           )}
+          <button
+            type="button"
+            data-testid="gun"
+            aria-label={`Change weapon, now ${weaponName(status.gun)}, next ${weaponName(nextWeapon(status.gun))}`}
+            {...press(() => sceneRef.current?.swapGun())}
+            style={{
+              ...pill,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 12,
+              minWidth: 184,
+              height: 56,
+              padding: '0 20px',
+              fontSize: 16,
+              color: '#F5ECDC',
+              border: '1px solid rgba(242,172,58,0.9)',
+            }}
+          >
+            <svg aria-hidden width={32} height={24} viewBox="0 0 32 24">
+              <path
+                d={WEAPON_SHAPE[status.gun]}
+                fill="none"
+                stroke="#f2ac3a"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {weaponName(status.gun)}
+          </button>
         </div>
         {(status.riding || status.snail) && (
           <div style={{ display: 'flex', gap: 12 }}>
             <button
               type="button"
               data-testid="boost"
-              disabled={!status.ready}
-              onClick={() => sceneRef.current?.boost()}
+              {...press(() => sceneRef.current?.boost())}
               style={{
                 ...pill,
                 padding: '12px 20px',
                 fontSize: 16,
                 ...(status.glide
                   ? { background: '#f2ac3a', color: '#5C3018' }
-                  : !status.ready && { opacity: 0.5 }),
+                  : !status.ready && { opacity: 0.7 }),
               }}
             >
               Superboost
@@ -486,7 +537,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
               <button
                 type="button"
                 data-testid="flip"
-                onClick={() => sceneRef.current?.kickflip()}
+                {...press(() => sceneRef.current?.kickflip())}
                 style={{ ...pill, padding: '12px 20px', fontSize: 16 }}
               >
                 Kickflip
@@ -510,6 +561,21 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
               Leap
             </button>
           )}
+          {status.riding && (
+            <button
+              type="button"
+              data-testid="fireball"
+              {...press(() => sceneRef.current?.breathe())}
+              style={{
+                ...round(72),
+                fontSize: 16,
+                opacity: status.fire ? 1 : 0.7,
+                border: '1px solid rgba(226,86,42,0.9)',
+              }}
+            >
+              Fireball
+            </button>
+          )}
           <button
             type="button"
             data-testid="fire"
@@ -527,7 +593,7 @@ export default function LizardRide({ game = false }: { game?: boolean }) {
               fontSize: 20,
             }}
           >
-            Fire
+            {status.gun === 'saber' ? 'Swing' : 'Fire'}
           </button>
         </div>
       </nav>

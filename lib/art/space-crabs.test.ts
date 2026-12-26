@@ -82,6 +82,41 @@ describe('waves', () => {
     expect(waveOf(50)).toHaveLength(8);
   });
 
+  it('has one rare golden crab in the second wave, and every fourth after', () => {
+    const gold = (n: number) => waveOf(n).filter((k) => k === 'golden').length;
+    expect([1, 2, 3, 4, 5, 6, 7].map(gold)).toEqual([0, 1, 0, 0, 0, 1, 0]);
+  });
+
+  it('brings the golden crab at you side-on, in darts, and turns it to face you to snap', () => {
+    const inv = newInvasion(seeded());
+    const ship = rebelShip();
+    play(inv, ship, FIRST_WAIT + 0.2);
+    inv.queue = ['golden'];
+    inv.crabs = [];
+    let moved = 0;
+    let stood = 0;
+    let snapped = false;
+    for (let i = 0; i < 900 && !snapped; i++) {
+      const c = inv.crabs[0];
+      const was = c && ([...c.pos] as const);
+      play(inv, ship, 1 / 60);
+      if (!c || c.state === 'drop' || !was) continue;
+      const face = Math.atan2(ship.you.pos[0] - c.pos[0], ship.you.pos[1] - c.pos[1]);
+      const off = Math.abs(Math.atan2(Math.sin(c.yaw - face), Math.cos(c.yaw - face)));
+      if (c.state === 'snap') {
+        snapped = c.since > 0.4;
+        if (snapped) expect(off).toBeLessThan(0.3);
+      } else if (c.since > 0.8) {
+        expect(off).toBeGreaterThan(0.8);
+        if (Math.hypot(c.pos[0] - was[0], c.pos[1] - was[1]) > 0.05) moved++;
+        else stood++;
+      }
+    }
+    expect(snapped).toBe(true);
+    expect(moved).toBeGreaterThan(10);
+    expect(stood).toBeGreaterThan(5);
+  });
+
   it('comes after a quiet start, and never crowds the hall', () => {
     const inv = newInvasion(seeded());
     const ship = rebelShip();

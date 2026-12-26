@@ -72,6 +72,8 @@ and riddles."
   amber neon go away behind him. The floor is chequered under still water that mirrors it all.
 - **Kept out for now**: blue neon, columns, and doors or screens hanging in the air. (Asked 2026-12-26: "No
   blue neons and no pillars or screens for now".)
+- **You can fight here too**, on the water before the arches, while he watches (`drive-space.md`, "The duel
+  arenas").
 - You glide in from the door in 7 seconds. Drag to look from another side. One button, "Back to Mars", or
   Escape, takes you out.
 
@@ -81,6 +83,10 @@ A phone draws about a seventh of the hairs, each wider, over a skin already the 
 solids; a smaller mirror and shadow. On a computer the pet's fur thins with distance, and the mirror draws
 only an eighth of the hairs. The room is loaded only when you step into it, and given back when you leave.
 
-## Later
+## In the mothership
 
-A golden door in the mothership's temple that leads to the same room.
+The emperor's own way in (asked 2026-12-25: "in the mothership, Salvador Dali is the emperor of the
+universe"). In the Rebel temple, the arch to the right of the golden figure holds the same painted door,
+5 times life size and always open, in view as you come down the stairs. **Step through the golden door**
+within 9 m. The ship stands still while you are away, and "Back to the temple" or Escape puts you back in
+front of the door.

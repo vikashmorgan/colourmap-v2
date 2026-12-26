@@ -2,8 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { PLACES, placeOf } from './blade-places';
 
 describe('where you can fight', () => {
-  it('offers the ball room and the four arenas, each with what its Force does', () => {
-    expect(PLACES.map((p) => p.id)).toEqual(['ball', 'temple', 'mesa', 'dome', 'mine']);
+  it('offers the ball room and the arenas, each with what its Force does', () => {
+    expect(PLACES.map((p) => p.id)).toEqual([
+      'ball',
+      'temple',
+      'mesa',
+      'dome',
+      'mine',
+      'ring',
+      'throne',
+    ]);
     for (const p of PLACES) expect(p.power).toMatch(/^[A-Z].+: .+/);
   });
 

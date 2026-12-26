@@ -50,9 +50,12 @@ each door.
    the ceiling. Commander Warden (the Garage robot) stands here and briefs you.
 4. **Sacred room** (round, 22 m): dark, columns, neon-rimmed windows, and a great **seal** in the
    floor with the Rebel emblem. **Open the seal**: it slides apart and stairs of light lead down,
-   their edges lighting one by one.
+   their edges lighting one by one, between two walls. The camera stays above the steps all the way
+   down, and the stair comes out through an opening in the temple's wall.
 5. **The temple** (20 m below): arches filled with an orange glow round a pedestal with a golden
    figure under a shaft of holy light. **Kneel before the figure** and the light pours down.
+   In the arch to the right of the figure hangs **Dalí's golden door**: step through and you are in his
+   throne room; the ship stands still until you come back (`drive-dali.md`).
 
 ### The pirate mothership: the ball room
 
@@ -86,12 +89,20 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   eight, "This one great"). It replaces the glowing ball: a round chrome helmet with a black glass
   face inside a thin line of warm light, small dark discs at the ears and a chrome neck ring. From
   behind it is plain chrome with one thin line of light at the nape. No halo round the head. The
-  body, the two tanks and the warm light on them stay as they were.
+  two tanks and the warm light on them stay as they were.
+- **Your body** (asked 2026-12-26: "the design of our robot guy's body is not the same as in the arena …
+  it feels very simple still … wider lower legs and bigger forearms"). One body everywhere: the
+  hangar, the light blade fights and the lizard, all from `components/mothership/lantern-suit.ts`.
+  Dark padded suit under chrome: one breastplate with the lamp in it, a ribbed belly, capped shoulders,
+  big forearms that narrow at the wrist, wide lower legs over round boots, and one thin line of
+  warm light at each wrist and shin. He has knees, elbows and closing hands: his knees fold as he
+  walks and one foot is always on the floor. No boxes anywhere on him. The rim helmet and the two
+  bottles are as they were.
 
 - **Shades, an extra** (asked 2026-12-25, with a photo: "Add this guy as main character too", then,
   the same day, "don't make that new character be the main character"). A drawn-up character in the game's own look, not a copy of the photo: round dark
   glasses, swept light-brown hair that is longer at the nape, and a black shirt open at the collar.
-  He is as tall as your Lantern, plays exactly the same, holds the same guns and carries the same
+  He is as tall as your Lantern, plays exactly the same, holds the same guns in his own hand and carries the same
   two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
   `components/mothership/shades-shirt.ts`.
 - **Swapping**: you are always Lantern when you come to the game. One small button, "Play as Shades",
@@ -161,6 +172,28 @@ its Sound switch turns these off too).
   **Scuttlers** are low and wide on eight legs, in three crab colours; **brutes** are upright like
   Krabir and stand well over you. They drop from the roof ahead of you, land with sparks, scuttle at
   you sideways, rear and snap.
+- **Their eyes** (asked 2026-12-25: "give some of them even bigger eyes, a little bit higher as well,
+  so it's to have space … longer antennas"): of every three scuttlers, one keeps its small eyes in
+  one bubble, one has eyes twice as big on long antennas, and one has eyes three times as big, higher
+  still. Each big eye has a glass bubble of its own, the two lean apart, and they sway as the crab
+  runs. The same crabs come in the lizard ride and the light blade fights. Brutes keep theirs.
+- **Golden crabs** (asked 2026-12-26: "golden crabs that really look like crabs, because the ones we
+  have are a bit robot crabs … rare real crabs that are not robot crabs. And that walk like real
+  crabs"): one takes a small crab's place in every
+  fourth wave, from the second. A real animal: toothed fan-shaped shell, eyes on
+  short stalks, feelers, mouth plates, eight jointed legs; no bubble, jets or lights. It runs
+  **side-on**, four feet down while four swing, and a foot that is down stays put on the ground. It
+  darts, stops dead, and darts again. While it stands it waves its big claw, feeds itself, wipes its
+  eyes, pushes up on its toes or clacks its claws. To strike it turns to face you, rears with both
+  claws spread, then lunges and shuts them. Tougher and quicker than a scuttler. In the hangar and
+  on the lizard ride; not in the light blade fights yet. Code: `components/mothership/golden-crab.ts`,
+  `lib/art/crab-gait.ts`, `lib/art/crab-moves.ts`.
+- **The brute's moves** (asked 2026-12-26: "the big ones still look a bit rigid. Also how they
+  attack"): it breathes, shifts its weight, and rolls over the leg it stands on with its arms
+  swinging late. It lands heavily, rocks back when hit, and beats its claws together as it gives
+  ground. It has three blows and never throws the same one twice running: a **hook** that swings the
+  crusher right round, a **slam** with both claws from over its head, and a **jab** of the thin claw
+  from a crouch. When a blow lands and what it does are as before.
 - **A snap only shoves you back.** There is no life to lose here.
 - **Ray gun**: one strong beam that goes through every crab in line; light rings at the muzzle close
   into one clean laser. One shot bursts a scuttler. **Ray machine gun**: six spinning barrels, about

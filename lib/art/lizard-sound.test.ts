@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EggEvent } from './dali-eggs';
 import type { RideEvent } from './lizard-ride';
-import { rideCue } from './lizard-sound';
+import { rideCue, saberCue } from './lizard-sound';
 
 const ear = { pos: [0, 0, 0] as [number, number, number], yaw: 0 };
 const cue = (e: RideEvent | EggEvent) => rideCue(e, ear);
@@ -39,6 +39,24 @@ describe('what the ride sounds like', () => {
     const find = { kind: 'treasure', id: 'ant' } as const;
     expect(cue({ type: 'crack', find, pos: [0, 0], gold: true })?.kind).toBe('bump');
     expect(cue({ type: 'solved', id: 'ring' })?.kind).toBe('sonic');
+  });
+
+  it('takes the lightsaber from its own recordings, and never plays it twice', () => {
+    const slash: RideEvent = { type: 'slash', side: 1 };
+    const cut = (down: boolean): RideEvent => ({
+      type: 'cut',
+      id: 1,
+      pos: [0, 0, 0],
+      side: 1,
+      down,
+    });
+    expect(saberCue({ type: 'draw', weapon: 'saber' })?.kind).toBe('ignite');
+    expect(saberCue({ type: 'draw', weapon: 'ray' })).toBeNull();
+    expect(saberCue(slash)?.kind).toBe('swing');
+    expect(saberCue(cut(true))?.kind).toBe('slice');
+    expect(saberCue(cut(false))?.kind).toBe('hit');
+    expect(saberCue({ type: 'leap' })).toBeNull();
+    for (const e of [slash, cut(true), cut(false)]) expect(cue(e)).toBeNull();
   });
 
   it('hears a crab dig near by louder than far off, and leaves the rest to the crabs', () => {

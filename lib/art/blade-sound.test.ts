@@ -83,7 +83,14 @@ describe('what a blade fight sounds like', () => {
   it('gives each arena’s power a voice of its own', () => {
     const kind = (name: string) =>
       bladeCue({ type: 'power', name, at: [0, 0], mine: true }, ear)?.kind;
-    expect(ARENA_IDS.map((id) => kind(FORCE[id].name))).toEqual(['ring', 'sand', 'bell', 'jet']);
+    expect(ARENA_IDS.map((id) => kind(FORCE[id].name))).toEqual([
+      'ring',
+      'sand',
+      'bell',
+      'jet',
+      'beam',
+      'clock',
+    ]);
   });
 
   it('comes from the side it happens on', () => {
