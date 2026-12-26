@@ -306,7 +306,11 @@ export function legWear(
   );
   low.into(leg.low, mats, 'shin');
 
-  // The foot: long and pointed, on a sole with a heel.
+  bootFoot(leg, mats, boot, spur);
+}
+
+/** The foot of a boot: long and pointed, on a sole with a heel. */
+export function bootFoot(leg: HungLimb, mats: Mats, boot: Wear, spur: boolean) {
   const foot = new Piece();
   const top = through([
     [-0.095, 0.03],
@@ -483,7 +487,7 @@ const body = through([
 ]);
 
 /** The shoulders of a plain jacket: a doubled piece of leather from the neck over each sleeve. */
-function yoke(p: Piece, leather: Wear) {
+export function yoke(p: Piece, leather: Wear) {
   const slope = through([
     [0.1, 0.606],
     [0.19, 0.594],
@@ -614,36 +618,66 @@ function bandolier(p: Piece) {
   }
 }
 
-/**
- * The coat over the chest, its cape, collar and scarf. Worn `bare`, in some other leather, it is a
- * plain open jacket: no shirt, cape, scarf or bandolier, so what is under it shows (rebel-robot.ts).
- */
-export function coatTop(chest: THREE.Group, mats: Mats, bare?: Wear) {
-  const leather = bare ?? COAT;
-  const p = new Piece();
-  if (!bare) {
-    // The shirt, seen where the coat stands open.
-    p.add(
-      'weave',
-      sleeve(
-        [
-          [0.172, 0],
-          [0.17, 0.1],
-          [0.19, 0.22],
-          [0.225, 0.36],
-          [0.235, 0.46],
-          [0.17, 0.55],
-          [0.06, 0.6],
-        ],
-        [36, 18],
-        CLOTH,
-        (a, y) => 0.008 * crease(Math.sin(a) * 1.4, y * 9, Math.cos(a) * 1.4),
-        DEEP,
-      ),
+/** The big turned-up collar, standing on the coat at height `foot`. */
+export function collar(p: Piece, leather: Wear, foot: number) {
+  // High behind the head, folding out into two long points.
+  const at = (u: number, v: number, off = 0) => {
+    const s = u * 2 - 1;
+    const a = Math.PI + s * (Math.PI - 0.5);
+    const [sx, cz] = [Math.sin(a), Math.cos(a)];
+    const front = ease(Math.abs(s), 0.5, 1);
+    const tip = ease(Math.abs(s), 0.8, 0.97);
+    const from = V(sx * 0.15, foot - 0.035 * front, cz * 0.135 + 0.012 * front);
+    const stand = V(sx * (0.02 + 0.05 * v), 0.175, cz * (0.02 + 0.05 * v)).multiplyScalar(v);
+    const long = mix(0.12, 0.215, tip);
+    const fall = V(
+      Math.sign(sx || 1) * long * v * 0.92,
+      0.085 * Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.8) - 0.115 * v * v,
+      0.13 * v * (1 - 0.3 * v),
     );
-  }
-  const open = (v: number) =>
-    bare ? mix(0.62, 1.0, ease(v, 0, 0.9)) : mix(0.16, 0.6, ease(v, 0.1, 0.95));
+    from.addScaledVector(stand, 1 - front).addScaledVector(fall, front);
+    from.y += 0.007 * noise(a * 3, v * 5, 4) * v + off;
+    from.x += 0.01 * noise(a * 2.5, v * 3, 8) * v;
+    return from;
+  };
+  p.add(
+    'soft',
+    sheet((u, v) => at(u, v), [64, 14], {
+      ...leather,
+      edges: [0.02, 0, 0.16],
+    }),
+  );
+  const rim = [
+    ...[0.15, 0.5].map((v) => at(0, v)),
+    ...Array.from({ length: 49 }, (_, i) => at(i / 48, 1)),
+    ...[0.5, 0.15].map((v) => at(1, v)),
+  ];
+  p.add('soft', cord(rim, 0.005, false, 5, 1), '#b98650');
+}
+
+/** The coat over the chest, its cape, collar and scarf, and what he carries on his back. */
+function coatTop(chest: THREE.Group, mats: Mats) {
+  const p = new Piece();
+  // The shirt, seen where the coat stands open.
+  p.add(
+    'weave',
+    sleeve(
+      [
+        [0.172, 0],
+        [0.17, 0.1],
+        [0.19, 0.22],
+        [0.225, 0.36],
+        [0.235, 0.46],
+        [0.17, 0.55],
+        [0.06, 0.6],
+      ],
+      [36, 18],
+      CLOTH,
+      (a, y) => 0.008 * crease(Math.sin(a) * 1.4, y * 9, Math.cos(a) * 1.4),
+      DEEP,
+    ),
+  );
+  const open = (v: number) => mix(0.16, 0.6, ease(v, 0.1, 0.95));
   p.add(
     'soft',
     sheet(
@@ -662,47 +696,13 @@ export function coatTop(chest: THREE.Group, mats: Mats, bare?: Wear) {
         return V(s * w, y, c * w * DEEP);
       },
       [60, 20],
-      { ...leather, edges: [0.03, 0, 0] },
+      { ...COAT, edges: [0.03, 0, 0] },
     ),
   );
-  if (bare) yoke(p, bare);
-  else capeAndScarf(p);
+  capeAndScarf(p);
 
-  // The big turned-up collar: high behind the head, folding out into two long points.
-  const collar = (u: number, v: number, off = 0) => {
-    const s = u * 2 - 1;
-    const a = Math.PI + s * (Math.PI - 0.5);
-    const [sx, cz] = [Math.sin(a), Math.cos(a)];
-    const front = ease(Math.abs(s), 0.5, 1);
-    const tip = ease(Math.abs(s), 0.8, 0.97);
-    const from = V(sx * 0.15, (bare ? 0.57 : 0.6) - 0.035 * front, cz * 0.135 + 0.012 * front);
-    const stand = V(sx * (0.02 + 0.05 * v), 0.175, cz * (0.02 + 0.05 * v)).multiplyScalar(v);
-    const long = mix(0.12, 0.215, tip);
-    const fall = V(
-      Math.sign(sx || 1) * long * v * 0.92,
-      0.085 * Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.8) - 0.115 * v * v,
-      0.13 * v * (1 - 0.3 * v),
-    );
-    from.addScaledVector(stand, 1 - front).addScaledVector(fall, front);
-    from.y += 0.007 * noise(a * 3, v * 5, 4) * v + off;
-    from.x += 0.01 * noise(a * 2.5, v * 3, 8) * v;
-    return from;
-  };
-  p.add(
-    'soft',
-    sheet((u, v) => collar(u, v), [64, 14], {
-      ...(bare ?? { ...COAT, base: '#80502f' }),
-      edges: [0.02, 0, 0.16],
-    }),
-  );
-  const rim = [
-    ...[0.15, 0.5].map((v) => collar(0, v)),
-    ...Array.from({ length: 49 }, (_, i) => collar(i / 48, 1)),
-    ...[0.5, 0.15].map((v) => collar(1, v)),
-  ];
-  p.add('soft', cord(rim, 0.005, false, 5, 1), '#b98650');
-
-  if (!bare) bandolier(p);
+  collar(p, { ...COAT, base: '#80502f' }, 0.6);
+  bandolier(p);
   p.into(chest, mats, 'coat');
 }
 
@@ -872,7 +872,7 @@ function holster(p: Piece) {
 }
 
 /** The belts: one at the waist over the coat, one hanging low to the pistol. */
-export function belts(hips: THREE.Group, mats: Mats) {
+function belts(hips: THREE.Group, mats: Mats) {
   const p = new Piece();
   const ring = (t: number, r: number, y: number, slope: number) => {
     const a = t * Math.PI * 2;

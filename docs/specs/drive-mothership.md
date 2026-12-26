@@ -108,14 +108,27 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   down at someone in front of him and the electricity jumps there and crawls over them. Nobody in the
   mothership is struck yet: he only stands guard. `components/mothership/shock-fork.ts`.
 - **The bare robots** (2026-12-26, with a picture of the Hunter: "Show me more robot heads like that
-  without the cowboy hat … also with antennas on the side, a bit going back … without clothes under
-  the jacket, so it's all like robotic breastplate, and without the scarf, just to see variations").
-  Six heads from the Hunter's: always a dark visor with one warm orange line, plates on the jaw and
-  round ear pieces. 1 plain, 2 two swept antennas, 3 a low crest, 4 glass up over the forehead,
-  5 a heavy brow and one long antenna, 6 swept blades. Three chests (plates, one shell with a ridge,
-  open ribs), each with a small round light over the heart; any head goes on any chest. An open leather
-  jacket, long or short. To choose from: none of them is in the mothership yet.
-  `components/mothership/rebel-heads.ts`, `components/mothership/rebel-robot.ts`.
+  without the cowboy hat … without clothes under the jacket, so it's all like robotic breastplate, and
+  without the scarf"). Five heads from the Hunter's, always a dark visor, plates on the jaw and round
+  ear pieces: 1 plain, 2 two swept antennas, 3 a crest, 4 glass up over the forehead, 5 a heavy brow
+  and one long antenna. "keep the antennas straight." The warm line of light on the visor can be left
+  off ("without the yellow line to see how it would look"). Number 6 is gone ("the one I like the
+  least"), and so are the open ribs, the belt button and the yellow light on the chest; two of them
+  have a small disc of black glass there instead.
+  - Crests of number 3: a **Roman brush** ("much more like a Roman helmet with the red brosse on top"),
+    stiff red bristles cut to one length in a bronze holder from the brow to the nape; or a **fish's
+    fin** ("needs to look more like fish fins"), bronze spines with a skin of metal between them and a
+    notched edge, in three shapes: sail, spines, tail.
+  - Jackets, always open, "more straight, more loose", in one fall from the shoulder: a **captain's
+    coat** on 2, 4 and 5 ("a bit like a blazer but more pirate, like captain style of jacket"), whose
+    lapels run down the whole open front into long tails, with folded cuffs and dull bronze buttons; a
+    **pilot's jacket** on 1 and 3 ("Second World War Air Force sort of jackets … with the fur on the
+    sides"), short and gathered at the waist, with sheepskin on its collar, edges, cuffs and hem, and
+    no badges.
+  - Robot legs, plated, with two-toed feet; number 5 has a pirate's striped trousers with quilted knee
+    patches, and bucket boots.
+  - On a phone the sheepskin and the brush have fewer, wider hairs. None of them is in the mothership
+    yet. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
 - They all stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
   folds and armour come from `components/mothership/tailor.ts`.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark

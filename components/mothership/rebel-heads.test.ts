@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HEAD_KINDS, type HeadKind, rebelHead } from './rebel-heads';
+import { CREST_KINDS, HEAD_KINDS, type HeadKind, rebelHead } from './rebel-heads';
 import { stuffs } from './tailor';
 
 const mats = stuffs(null);
@@ -43,10 +43,34 @@ describe('the robot heads', () => {
     }
   });
 
-  it('carry antennas or blades that go up and back from the ears, except the plain one', () => {
+  it('carry antennas that go up and back from the ears, except the plain one', () => {
     const back = (kind: HeadKind) => head(kind).box.min.z;
-    for (const kind of ['swept', 'fin', 'tall', 'lone', 'blade'] as const)
+    for (const kind of ['swept', 'fin', 'tall', 'lone'] as const)
       expect(back(kind), kind).toBeLessThan(back('plain') - 0.04);
     expect(head('lone').box.max.y).toBeGreaterThan(head('swept').box.max.y);
+  });
+
+  it('go dark without their line of light, and are the same otherwise', () => {
+    for (const kind of HEAD_KINDS) {
+      const lit = (line: boolean) => {
+        const g = rebelHead(kind, mats, { line });
+        const glow = g.children.find((o) => o.userData.part === 'head glow');
+        const at = new THREE.Vector3(0, 0, 0);
+        const box = glow && new THREE.Box3().setFromObject(glow);
+        return { front: box ? box.max.z : at.z, size: new THREE.Box3().setFromObject(g) };
+      };
+      const [on, off] = [lit(true), lit(false)];
+      expect(on.front, kind).toBeGreaterThan(0.1);
+      expect(off.front, kind).toBeLessThan(0.05);
+      expect(off.size.max.y, kind).toBeCloseTo(on.size.max.y, 4);
+    }
+  });
+
+  it('wears a crest that stands well above its helmet', () => {
+    const bare = new THREE.Box3().setFromObject(rebelHead('plain', mats)).max.y;
+    for (const crest of CREST_KINDS) {
+      const top = new THREE.Box3().setFromObject(rebelHead('fin', mats, { crest })).max.y;
+      expect(top - bare, crest).toBeGreaterThan(0.1);
+    }
   });
 });

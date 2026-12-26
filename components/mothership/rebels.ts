@@ -32,7 +32,7 @@ import {
   suitMats,
 } from '@/components/mothership/lantern-suit';
 import { nomad } from '@/components/mothership/nomad';
-import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
+import { HEAD_KINDS, type HeadChoice, type HeadKind } from '@/components/mothership/rebel-heads';
 import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
@@ -585,12 +585,20 @@ function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
 }
 
 /** Builds one Rebel. A guard (`guard`) holds its lance (or stands) still and proud. */
-export function buildRebel(kind: RebelKind, env: THREE.Texture | null = null): RebelView {
+/** `choice` is for the bare robots: their line of light and their crest. */
+export function buildRebel(
+  kind: RebelKind,
+  env: THREE.Texture | null = null,
+  choice?: HeadChoice,
+  /** Off on a phone: the sheepskin has fewer, wider hairs. */
+  fine = true,
+): RebelView {
   const m = mats(env);
   let r: Rig;
   if (kind === 'nomad') r = tall(nomad(env));
   else if (kind === 'hunter') r = tall(cowboy(env));
-  else if (kind.startsWith('robot-')) r = tall(rebelRobot(kind.slice(6) as HeadKind, env));
+  else if (kind.startsWith('robot-'))
+    r = tall(rebelRobot(kind.slice(6) as HeadKind, env, choice, fine));
   else if (kind === 'robotGlass') r = robotGlass(m);
   else if (kind === 'shades') r = shades(m, env);
   else if (kind === 'lanternBall') r = you(env);

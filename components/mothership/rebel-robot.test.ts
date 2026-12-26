@@ -47,6 +47,6 @@ describe('the bare robots', () => {
     const mats = stuffs(null);
     const tops = HEAD_KINDS.map((k) => new THREE.Box3().setFromObject(rebelPlate(k, mats)).max.y);
     for (const y of tops) expect(y).toBeCloseTo(tops[0], 3);
-    expect(new Set(HEAD_KINDS.map((k) => LOOKS[k].plate)).size).toBe(3);
+    expect(new Set(HEAD_KINDS.map((k) => LOOKS[k].plate)).size).toBe(2);
   });
 });
