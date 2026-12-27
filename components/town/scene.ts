@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { buildRobot } from '@/components/drive/robots';
 import { groundBlob } from '@/components/drive/vehicles';
 import { REBEL_CAST } from '@/components/mothership/rebel-cast';
-import { buildRebel, type RebelKind, type RebelView, YOU } from '@/components/mothership/rebels';
+import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
 import { buildPirate } from '@/components/pirates/crew';
 import { letGo, onlyOnCard } from '@/components/space/let-go';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
@@ -22,6 +22,7 @@ import { later, Slices } from '@/components/space/slices';
 import { sulfurGround, sulfurSkin } from '@/components/space/sulfur';
 import { Walker as Feet } from '@/components/space/walker';
 import {
+  fromTown,
   hallFloor,
   inTown,
   onPier,
@@ -53,6 +54,7 @@ import {
 import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
 import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
 import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { FolkOut } from './folk-out';
 import { Crowd } from './people';
 
 export interface TownStatus {
@@ -74,15 +76,16 @@ const THEIR_SCALE = 1.6;
 const FILL: Record<TownSide, number> = { rebel: 0.65, pirate: 0.55, outpost: 0.3 };
 const SUN: Record<TownSide, number> = { rebel: 0.7, pirate: 0.14, outpost: 0.5 };
 const BUILD = { rebel: rebelTown, pirate: pirateTown, outpost: pirateOutpost };
+/** Who is built in full; the Rebels have people of their own (folk-out.ts). */
 const FULL: Record<TownSide, readonly string[]> = {
-  rebel: ['hunter', 'nomad', 'robotGlass', 'lanternVisor', 'hunter', 'nomad'],
+  rebel: [],
   pirate: ['rusk', 'brute', 'rusk', 'wick', 'brute', 'rusk'],
   outpost: ['wick', 'brute', 'rusk'],
 };
 /** Nearer than this somebody built in full is drawn so; farther off, as one of the crowd (m). */
 const NEAR = 32;
 /** And never more of them at once than this: each is as much to draw as a small house. */
-const MOST: Record<TownSide, number> = { rebel: 3, pirate: 2, outpost: 2 };
+const MOST = 2;
 /** Those who have a name are drawn from nearer than this, and see you from here (m). */
 const NAMED = { drawn: 55, sees: 14 };
 /** And no more of the Rebels' robots at once than this, the nearest first: on a phone, and not. */
@@ -147,6 +150,8 @@ export class TownScene {
   /** Lamplight on the nearest of the Rebels' robots: the low sun is behind them all. */
   private onThem = new THREE.PointLight('#ff9450', 0, 13, 1.4);
   private crowd: Crowd | null = null;
+  /** The Rebels' own people, in place of a crowd. */
+  private folk: FolkOut | null = null;
   private blobs: THREE.InstancedMesh | null = null;
   private tick: (t: number) => void = () => {};
   /** How far you look aside and up from straight ahead. */
@@ -265,6 +270,10 @@ export class TownScene {
     return sand + (PIER.top - sand) * up;
   };
 
+  /** The same, for whoever knows only the world: the sand, or what lies on it. */
+  private stand = (wx: number, wz: number): number =>
+    this.plan.position.y + this.ground(...fromTown(TOWNS[this.side].at, wx, wz));
+
   private build() {
     const at = TOWNS[this.side].at;
     const f = this.lake;
@@ -287,10 +296,14 @@ export class TownScene {
     later(() => this.readWalls(town, map));
     later(() => {
       this.souls = townsfolk(this.side, map);
-      this.crowd = new Crowd(
-        this.side,
-        this.souls.map((s) => s.cloth),
-      );
+      if (this.side === 'rebel') this.bringFolk(this.souls);
+      else {
+        this.crowd = new Crowd(
+          this.side,
+          this.souls.map((s) => s.cloth),
+        );
+        this.plan.add(this.crowd.mesh);
+      }
       const blob = groundBlob('#000000', 2.6, 2.6, false, 0.6);
       this.blobs = new THREE.InstancedMesh(
         (blob.geometry as THREE.BufferGeometry).rotateX(-Math.PI / 2),
@@ -299,16 +312,12 @@ export class TownScene {
       );
       this.blobs.frustumCulled = false;
       this.blobs.renderOrder = 5;
-      this.plan.add(this.crowd.mesh, this.blobs);
+      this.plan.add(this.blobs);
     });
     for (const [i, kind] of FULL[this.side].entries())
       later(() => {
-        const v =
-          this.side === 'rebel'
-            ? buildRebel(kind as RebelKind, this.env)
-            : buildRobot(robotById(kind), this.env);
-        this.full[i] = this.dressed(v, THEIR_SCALE);
-        this.plan.add(v.group);
+        this.full[i] = this.dressed(buildRobot(robotById(kind), this.env), THEIR_SCALE);
+        this.plan.add(this.full[i].group);
       });
     if (this.side === 'rebel')
       for (const who of Object.keys(REBEL_SPOTS) as RebelName[]) later(() => this.bringRobot(who));
@@ -322,6 +331,29 @@ export class TownScene {
       if (this.renderer.shadowMap) this.renderer.shadowMap.needsUpdate = true;
       this.snapCamera();
     });
+  }
+
+  private bringFolk(souls: Soul[]) {
+    const town = TOWNS[this.side].at;
+    const folk = new FolkOut(
+      souls,
+      {
+        world: (x, z) => inTown(town, x, z),
+        yaw: town.yaw,
+        floor: this.stand,
+        plan: this.ground,
+        size: THEIR_SCALE,
+      },
+      this.phone,
+    );
+    this.folk = folk;
+    for (let k = 0; k < folk.kinds; k++)
+      later(() =>
+        folk.build(k, this.env, (v, size) => this.dressed(v, size), {
+          world: this.scene,
+          plan: this.plan,
+        }),
+      );
   }
 
   private bringPirate(who: keyof typeof PIRATE_SPOTS) {
@@ -353,13 +385,13 @@ export class TownScene {
     // Feet know the world, not the plan.
     const feet = new Feet(
       { leg: 1.1 * THEIR_SCALE, wide: 0.15 * THEIR_SCALE },
-      { floor: this.floor },
+      { floor: this.stand },
       manner,
     );
     const town = TOWNS[this.side].at;
     const go = ([x, z]: readonly [number, number], yaw: number, dt: number) => {
       const [wx, wz] = inTown(town, x, z);
-      v.group.position.set(wx, this.floor(wx, wz), wz);
+      v.group.position.set(wx, this.stand(wx, wz), wz);
       v.group.rotation.y = yaw + town.yaw;
       feet.go(v.group, dt);
     };
@@ -490,17 +522,17 @@ export class TownScene {
       y + 5,
       pos[1] - Math.cos(yaw + 0.9) * 4,
     );
-    const { crowd, blobs } = this;
-    if (!crowd || !blobs) return;
+    const { crowd, blobs, folk } = this;
+    if (!blobs || !(crowd || folk)) return;
     const flat = new THREE.Matrix4().setPosition(pos[0], y + 0.07, pos[1]);
     blobs.setMatrixAt(this.souls.length, flat);
-    const where = this.souls.map((s) => soulAt(s, t));
+    const where = folk?.draw(t, dt, pos, this.camAt) ?? this.souls.map((s) => soulAt(s, t));
     const off = where.map(({ at }) => Math.hypot(at[0] - pos[0], at[1] - pos[1]));
     const nearest = this.full
       .map((_, i) => i)
       .filter((i) => off[i] < NEAR)
       .sort((a, b) => off[a] - off[b])
-      .slice(0, MOST[this.side]);
+      .slice(0, MOST);
     this.souls.forEach((s, i) => {
       const { at, yaw: faces } = where[i];
       const h = this.ground(...at);
@@ -518,7 +550,7 @@ export class TownScene {
       // Nobody stands between you and the camera.
       const close = Math.hypot(at[0] - this.camAt.x, at[1] - this.camAt.z) < 3.4;
       if (v && close) v.group.visible = false;
-      crowd.put(i, [at[0], h, at[1]], faces, near || close ? 0 : s.tall, stride, s.pace ? 1 : 0);
+      crowd?.put(i, [at[0], h, at[1]], faces, near || close ? 0 : s.tall, stride, s.pace ? 1 : 0);
       blobs.setMatrixAt(i, flat.setPosition(at[0], h + 0.07, at[1]));
     });
     const there = this.named.map((v) => postAt(v.post, t));
@@ -552,7 +584,7 @@ export class TownScene {
       // It comes up as you come near, so it never jumps from one to another.
       this.onThem.intensity = 30 * THREE.MathUtils.smoothstep(26 - away[first], 0, 12);
     }
-    crowd.done();
+    crowd?.done();
     blobs.instanceMatrix.needsUpdate = true;
   }
 
@@ -672,6 +704,7 @@ export class TownScene {
     for (const v of this.full) v?.dispose();
     for (const v of this.named) v.dispose();
     this.crowd?.mesh.dispose();
+    this.folk?.dispose();
     this.blobs?.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.DirectionalLight) o.shadow.dispose();

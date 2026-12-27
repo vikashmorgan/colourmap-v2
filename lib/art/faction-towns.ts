@@ -38,6 +38,13 @@ export function inTown(t: Town, x: number, z: number): [number, number] {
   return [t.x + x * c + z * s, t.z - x * s + z * c];
 }
 
+/** The other way: a place in the world's x and z, in a town's plan. */
+export function fromTown(t: Town, wx: number, wz: number): [number, number] {
+  const [c, s] = [Math.cos(t.yaw), Math.sin(t.yaw)];
+  const [dx, dz] = [wx - t.x, wz - t.z];
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
 /** The square under the Rebels' ship. A duel needs 13 m of floor, and room for the camera to 22
  * (duel-arenas.ts). */
 export const MARKET = { x: 97, z: 6, floor: 13, clear: 22 };
@@ -57,34 +64,26 @@ export const DRUMS = [
 /** The masts down both sides of the Rebels' street, and how far out they stand. */
 export const MASTS = { from: -90, step: 15, n: 10, out: 9.6 };
 
-/** Something somebody in the Rebel town is busy with: where their feet are, the way they face, and
- * what they do there. */
-export interface Deed {
-  x: number;
-  z: number;
-  yaw: number;
-  does: 'smoke' | 'drink' | 'warm' | 'stir' | 'mend';
-}
+/** What somebody is doing where they stand. */
+export type Deed = 'smoke' | 'drink' | 'warm' | 'stir' | 'mend';
+/** Somebody in the Rebel town who is busy: where their feet are, the way they face, and what with.
+ * The things they use are the town's. */
+export type Busy = Post & { does: Deed };
 /** Standing `away` metres from a thing, `turn` round it, and looking at it. */
-const by = (
-  at: { x: number; z: number },
-  turn: number,
-  away: number,
-  does: Deed['does'],
-): Deed => ({
+const by = (at: { x: number; z: number }, turn: number, away: number, does: Deed): Busy => ({
   x: at.x - Math.sin(turn) * away,
   z: at.z - Math.cos(turn) * away,
   yaw: turn,
   does,
 });
 /** Leaning with the back against a mast, facing the street. */
-const lean = (i: number, side: number): Deed => ({
+const lean = (i: number, side: number): Busy => ({
   x: MASTS.from + i * MASTS.step,
   z: side * (MASTS.out - 0.55),
   yaw: side > 0 ? Math.PI : 0,
   does: 'smoke',
 });
-export const REBEL_DEEDS: readonly Deed[] = [
+export const REBEL_DEEDS: readonly Busy[] = [
   // The first fire inside the gate: two warm their hands, and one looks on with a smoke.
   by(DRUMS[0], 0.5, 1.6, 'warm'),
   by(DRUMS[0], 2.7, 1.6, 'warm'),

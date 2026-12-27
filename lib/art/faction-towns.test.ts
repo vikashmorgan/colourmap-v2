@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fromTown,
   inTown,
   MARKET,
   onPier,
@@ -39,6 +40,12 @@ describe('where the towns stand', () => {
     expect(shore(-104, 0)).toBeGreaterThan(0);
     // Every pier ends over water.
     for (const p of PIERS) expect(shore(PIRATE_SHORE - 6 + p.long, p.z)).toBeLessThan(0.02);
+  });
+
+  it('finds its way from the plan to Mars and back', () => {
+    const [x, z] = fromTown(REBEL_TOWN, ...inTown(REBEL_TOWN, 140, -8));
+    expect(x).toBeCloseTo(140);
+    expect(z).toBeCloseTo(-8);
   });
 
   it('gives each town an address and a name', () => {

@@ -32,6 +32,7 @@ import {
   suitMats,
 } from '@/components/mothership/lantern-suit';
 import { nomad } from '@/components/mothership/nomad';
+import { type Doing, doing } from '@/components/mothership/rebel-deeds';
 import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
@@ -39,6 +40,7 @@ import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
 import type { Walker } from '@/components/space/walker';
 import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
+import type { Deed } from '@/lib/art/faction-towns';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { detective } from './detective';
 
@@ -114,6 +116,8 @@ export interface RebelView {
    * it after update(); null gets back on its feet.
    */
   ride(pose: RidePose | null): void;
+  /** Something to do with the hands, over whatever the legs do: call it after update(). null stops. */
+  act(deed: Deed | null, t: number, late?: number): void;
   dispose(): void;
 }
 
@@ -642,6 +646,7 @@ export function buildRebel(
   const j = r.joints;
   let rider: ReturnType<typeof astride> | null = null;
   let looks = 0;
+  let busy: Doing | null = null;
   return {
     group,
     kind,
@@ -699,6 +704,14 @@ export function buildRebel(
     look(turn) {
       looks += (THREE.MathUtils.clamp(turn, -NECK_TURN, NECK_TURN) - looks) * 0.06;
       r.head.rotation.y += looks;
+    },
+    act(deed, t, late = 0) {
+      if (busy && busy.deed !== deed) {
+        busy.dispose();
+        busy = null;
+      }
+      if (deed && !busy && j && 'chest' in j) busy = doing(j as Dressed, deed);
+      busy?.update(t, late);
     },
     aim(up, tilt = 0, kick = 0) {
       const to = -Math.PI / 2 + tilt - kick * 0.25;
@@ -759,6 +772,7 @@ export function buildRebel(
       r.drape?.();
     },
     dispose() {
+      busy?.dispose();
       group.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.geometry.dispose();

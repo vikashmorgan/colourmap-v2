@@ -28,7 +28,16 @@ vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
-import { MARKET, PIERS, PIRATE_SPOTS, REBEL_SPOTS, type TownSide } from '@/lib/art/faction-towns';
+import {
+  inTown,
+  MARKET,
+  PIERS,
+  PIRATE_SPOTS,
+  REBEL_DEEDS,
+  REBEL_SPOTS,
+  REBEL_TOWN,
+  type TownSide,
+} from '@/lib/art/faction-towns';
 import { HEARTH } from '@/lib/art/outpost';
 import { TownScene, type TownStatus } from './scene';
 
@@ -131,6 +140,12 @@ describe('the Rebel town as a place of its own', () => {
       (scene as unknown as { ground(x: number, z: number): number }).ground(x, 2);
     expect(high(140) - high(120)).toBeCloseTo(0.14);
     expect(high(156) - high(120)).toBeCloseTo(0.5);
+    // Everybody else too: they are placed in the world, not in the plan.
+    const stand = (x: number) =>
+      (scene as unknown as { stand(x: number, z: number): number }).stand(
+        ...inTown(REBEL_TOWN, x, 2),
+      );
+    expect(stand(156) - stand(120)).toBeCloseTo(0.5);
   });
 
   it('looks where you turn your head, and ahead again once you walk on', () => {
@@ -192,6 +207,25 @@ describe('the Rebel town as a place of its own', () => {
       if (o instanceof THREE.Mesh) box.union(new THREE.Box3().setFromObject(o));
     });
     expect(Math.abs(box.min.y - leader.position.y)).toBeLessThan(0.25);
+  });
+
+  it('is full of painted robots of its own, busy where the town has something for them', () => {
+    const folk = () => {
+      const all: THREE.Object3D[] = [];
+      scene.scene.traverse((o) => o.userData.folk && all.push(o));
+      return all.filter((o) => o.visible);
+    };
+    run(0.2);
+    // From out on the sand they are all small shapes.
+    expect(folk()).toEqual([]);
+    const [fire] = REBEL_DEEDS;
+    scene.walker.pos = [fire.x - 2, 0];
+    run(0.3);
+    expect(folk().length).toBeGreaterThan(0);
+    expect(folk().length).toBeLessThanOrEqual(2);
+    // Whoever leans on a mast stands closer to it than you can walk.
+    for (const { x, z } of REBEL_DEEDS)
+      expect(scene.map?.nearest(x, z, 0.6), `${x} ${z}`).not.toBeNull();
   });
 
   it('fits a tall phone with a wider lens', () => {

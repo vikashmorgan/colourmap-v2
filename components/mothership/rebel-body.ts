@@ -481,6 +481,8 @@ export function robotArm(
   { metal, second }: Tones,
   /** Under a sleeve there is no cap on the shoulder. */
   covered = false,
+  /** Only down to the elbow: another forearm goes on. */
+  half = false,
 ) {
   const up = new Piece();
   const low = new Piece();
@@ -566,6 +568,7 @@ export function robotArm(
   );
   groove(up, slim ? 0.0555 : 0.0605, slim ? -0.165 : -0.205);
   up.into(arm.group, mats, 'arm');
+  if (half) return;
 
   drum(low, 0.036, 0.082, second);
   low.add(

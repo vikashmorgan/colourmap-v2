@@ -448,6 +448,15 @@ export class Piece {
     return this;
   }
 
+  /** Everything of one stuff as a single shape, for leather or cloth that bends (bend.ts). */
+  whole(stuff: Stuff): THREE.BufferGeometry {
+    const list = this.parts[stuff];
+    const one = mergeGeometries(list) as THREE.BufferGeometry;
+    for (const g of list) g.dispose();
+    this.parts[stuff] = [];
+    return one;
+  }
+
   /** Hangs it all on `on`, one mesh for each stuff, and names them. */
   into(on: THREE.Object3D, mats: Record<Stuff, THREE.Material>, name: string) {
     for (const stuff of Object.keys(this.parts) as Stuff[]) {
