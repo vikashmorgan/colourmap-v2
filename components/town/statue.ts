@@ -9,12 +9,18 @@ import * as THREE from 'three';
 /** Where two sides of a hem become one, it faces out from the body: this much of the say. */
 const OUT = 0.5;
 
+/** Light keeps its shape in cells this much finer, a little thicker than it is up close, so that a bar
+ * of light is still one across the street. */
+const LIT = { finer: 8, swell: 0.18 };
+/** `aShine` of what gives light of its own. */
+export const GLOWS = 2;
+
 /** What a point goes with when they walk: the left leg, the right one, or neither. */
 const LEG = /trousers|shin|foot|knee/;
 
 /**
  * One shape for all of `body`, in its own space, in cells this wide (m). `aLeg` is 1 for its left leg,
- * −1 for its right and 0 elsewhere; `aShine` is how much of a mirror a point is.
+ * −1 for its right and 0 elsewhere; `aShine` is how much of a mirror a point is, or GLOWS.
  */
 export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry {
   body.updateMatrixWorld(true);
@@ -30,6 +36,10 @@ export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry
     if (!(o instanceof THREE.Mesh)) return;
     const g = o.geometry as THREE.BufferGeometry;
     const mat = o.material as THREE.MeshStandardMaterial;
+    // The glow in the air round a lamp is for up close.
+    if (mat.blending === THREE.AdditiveBlending) return;
+    const lit = mat instanceof THREE.MeshBasicMaterial;
+    const size = lit ? cell / LIT.finer : cell;
     const leg = LEG.test(o.userData.part ?? '');
     const { position, color, normal: face, aOn } = g.attributes;
     // Where the cloth is cut open there is nothing to draw.
@@ -39,10 +49,12 @@ export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry
     const to: number[] = [];
     for (let i = 0; i < position.count; i++) {
       o.getVertexPosition(i, p).applyMatrix4(m);
+      if (face) e.fromBufferAttribute(face, i).applyMatrix3(turn).normalize();
+      if (face && lit) p.addScaledVector(e, cell * LIT.swell);
       // Paint, metal and cloth stay apart, so a bright chest never shows through a coat; and so do
       // the two legs, which go their own ways.
       const side = leg ? Math.sign(p.x) : 0;
-      const key = [p.x, p.y, p.z].map((x) => Math.round(x / cell)).join() + mat.uuid + side;
+      const key = [p.x, p.y, p.z].map((x) => Math.round(x / size)).join() + mat.uuid + side;
       let k = cells.get(key);
       if (k === undefined) {
         k = sum.length;
@@ -53,9 +65,9 @@ export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry
       if (color && mat.vertexColors) c.fromBufferAttribute(color, i).multiply(mat.color);
       else c.copy(mat.color);
       const s = sum[k];
-      const all = [p.x, p.y, p.z, c.r, c.g, c.b, side, mat.metalness ?? 0, 1];
+      const all = [p.x, p.y, p.z, c.r, c.g, c.b, side, lit ? GLOWS : (mat.metalness ?? 0), 1];
       for (let j = 0; j < 9; j++) s[j] += all[j];
-      if (face) normal[k].add(e.fromBufferAttribute(face, i).applyMatrix3(turn).normalize());
+      if (face) normal[k].add(e);
       to.push(k);
     }
     const n = g.index ? g.index.count : position.count;

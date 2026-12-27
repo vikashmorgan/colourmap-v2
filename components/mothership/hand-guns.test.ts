@@ -42,7 +42,7 @@ describe('his small ray gun', () => {
 
   it('is only for the yellow robot', () => {
     expect(gunsOf('yellow', null, false).ray.group.name).toBe('pocket-ray');
-    for (const who of ['detective', 'lantern', 'shades'] as const)
+    for (const who of ['detective', 'lantern'] as const)
       expect(gunsOf(who, null).ray.group.name).toBe('gun-ray');
   });
 

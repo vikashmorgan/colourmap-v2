@@ -35,8 +35,7 @@ describe('the fighters’ bodies', () => {
     const lantern = parts(new DuelBody('you'));
     for (const part of ['greave', 'gauntlet'])
       expect(lantern.filter((p) => p === part)).toHaveLength(2);
-    for (const other of [new DuelBody('you', null, 'shades'), new DuelBody('guard')])
-      expect(parts(other)).not.toContain('greave');
+    expect(parts(new DuelBody('guard'))).not.toContain('greave');
   });
 
   it('is in the movement each act asks for', () => {
@@ -215,31 +214,6 @@ describe('the fighters’ bodies', () => {
     b.fresh();
     expect(b.marked).toHaveLength(0);
     b.dispose();
-  });
-
-  it('fights as Shades just as it does as Lantern, holding the hilt in his own hands', () => {
-    const lantern = new DuelBody('you');
-    const shades = new DuelBody('you', null, 'shades');
-    const has = (b: DuelBody, part: string) => {
-      let n = 0;
-      b.group.traverse((o) => {
-        if (o.userData.part === part) n++;
-      });
-      return n;
-    };
-    expect([has(lantern, 'visor'), has(lantern, 'hair')]).toEqual([1, 0]);
-    expect([has(shades, 'visor'), has(shades, 'hair')]).toEqual([0, 1]);
-    const d = newDuel(0, () => 0.99);
-    d.foes.length = 0;
-    for (let i = 0; i < 60; i++) {
-      if (i === 20) press(d, 'strike');
-      const dt = stepDuel(d, pad, DT);
-      for (const b of [lantern, shades]) b.update(d.you, dt, 99);
-      expect(shades.edges[0].tip.distanceTo(lantern.edges[0].tip)).toBeLessThan(1e-6);
-    }
-    expect(Math.max(...shades.slip())).toBeLessThan(0.02);
-    lantern.dispose();
-    shades.dispose();
   });
 
   it('starts the light right above the fist', () => {

@@ -217,8 +217,8 @@ describe('the blade fight on screen', () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
     const choice = await screen.findByRole('region', { name: 'Where to fight' });
-    // Seven places, and the swap to the extra character.
-    expect(choice.querySelectorAll('button')).toHaveLength(8);
+    // Seven places.
+    expect(choice.querySelectorAll('button')).toHaveLength(7);
     expect(FakeScene.made).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
@@ -228,17 +228,11 @@ describe('the blade fight on screen', () => {
     expect(arenaPlace).toHaveBeenCalledWith('temple', paper, false);
   });
 
-  it('fights as Lantern when you are the detective, or as Shades for this visit when you swap', async () => {
-    expect((await mount()).opts.who).toBe('lantern');
-    cleanup();
-    FakeScene.made = [];
+  it('offers nobody to swap to: Lantern is the one who fences', async () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Play as Shades' }));
-    expect(screen.getByRole('button', { name: 'Play as Lantern' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
-    await waitFor(() => expect(FakeScene.made).toHaveLength(1));
-    expect(FakeScene.made[0].opts.who).toBe('shades');
+    await screen.findByRole('region', { name: 'Where to fight' });
+    expect(screen.queryByRole('button', { name: /Play as/ })).toBeNull();
   });
 
   it('lets you go and fight somewhere else when it is over', async () => {

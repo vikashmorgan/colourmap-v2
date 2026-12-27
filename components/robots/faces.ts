@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { type Solid, sheet, V } from '@/components/dali/solids';
 import { mesh } from '@/components/pirates/paint';
 import {
@@ -590,6 +591,50 @@ const neonDouble = neonEyes(2, 0.0285);
 const neonPair = neonEyes(1, 0.0265, 0.0375);
 const neonDoublePair = neonEyes(2, 0.0205, 0.038);
 
+/**
+ * One straight bar of light bolted across the face, a little wider than it (asked 2026-12-27: "those
+ * middle light neon bar as eyes"). It shows from the side too.
+ */
+const neonBar: Face = {
+  more: (s, { on, y, k }) => {
+    const { p, t } = s;
+    const [w, z] = [0.074 * k, ahead(on, 0, y)];
+    const o = hang(s.g, V(0, y, z));
+    // Its housing: a dark rail let into the face, and a clamp at each end.
+    const rail = mesh(new RoundedBoxGeometry(w * 2, 0.031 * k, 0.034, 3, 0.005), p.worn(t.dark), o);
+    rail.position.z = -0.009;
+    for (const q of [-1, 1]) {
+      const clamp = mesh(
+        new RoundedBoxGeometry(0.013, 0.036 * k, 0.046, 3, 0.004),
+        p.worn(t.trim),
+        o,
+      );
+      clamp.position.set(q * w, 0, -0.006);
+    }
+    const tube = mesh(
+      new THREE.CapsuleGeometry(0.0074 * k, w * 2 - 0.02, 4, p.n(18)),
+      t.light ? lamp(s, 2.6) : p.black(),
+      o,
+    );
+    tube.rotation.z = Math.PI / 2;
+    tube.position.z = 0.0095;
+    if (!t.light) return;
+    // The light in the air round it.
+    const [W, H] = [w + 0.035, 0.045 * k];
+    const geo = new THREE.PlaneGeometry(W * 2, H * 2, 16, 10);
+    const c = new THREE.Color(t.light);
+    const at = geo.attributes.position;
+    const colors = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) {
+      const off = Math.hypot(Math.max(0, Math.abs(at.getX(i)) - w + 0.01) / 0.045, at.getY(i) / H);
+      c.toArray(colors, i * 3);
+      for (let j = 0; j < 3; j++) colors[i * 3 + j] *= 0.34 * Math.max(0, 1 - off) ** 2;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    mesh(geo, p.haze(), o).position.z = 0.02;
+  },
+};
+
 export const FACES = {
   lone,
   glass,
@@ -615,6 +660,7 @@ export const FACES = {
   neonDouble,
   neonPair,
   neonDoublePair,
+  neonBar,
 };
 export type FaceKind = keyof typeof FACES;
 export const FACE_KINDS = Object.keys(FACES) as FaceKind[];

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACE_KINDS, FACES } from './faces';
-import { shop } from './kit';
+import { shop, type Tone } from './kit';
 import { SKULL_KINDS, SKULLS } from './skulls';
 import { TONES } from './tones';
 
@@ -16,7 +16,7 @@ const lit = (g: THREE.Group) => {
 const put = (
   kind: (typeof FACE_KINDS)[number],
   skull: (typeof SKULL_KINDS)[number],
-  t = TONES.mafia,
+  t: Tone = TONES.mafia,
 ) => {
   const g = new THREE.Group();
   const k = SKULLS[skull];
@@ -52,6 +52,17 @@ describe('the faces', () => {
     }
     expect(put('three', 'block').children).toHaveLength(3);
     expect(put('lozenge', 'boiler').children).toHaveLength(1);
+  });
+
+  it('lays one bar of light across the whole front, dark for those who have no light', () => {
+    for (const skull of ['helm', 'rails', 'beamed'] as const) {
+      const g = put('neonBar', skull);
+      const size = new THREE.Box3().setFromObject(g, true).getSize(new THREE.Vector3());
+      expect(size.x).toBeGreaterThan(size.y * 1.5);
+      // The tube and the glow round it.
+      expect(lit(g)).toBe(2);
+      expect(lit(put('neonBar', skull, { ...TONES.mafia, light: null }))).toBe(0);
+    }
   });
 
   it('has two eyes that look straight ahead, and none of the slanted slits', () => {

@@ -3,7 +3,7 @@
  * face can cut its window into it, and any other part can find its skin and stand on it.
  */
 
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { body, egg, melt, rod, type Solid, skinOf, smooth, V } from '@/components/dali/solids';
 import { box, C, cut } from '@/components/pirates/paint';
 import {
@@ -476,6 +476,71 @@ const tin: Skull = {
   below: (s) => breath(s, tin.whole, -0.054, 0.052),
 };
 
+/* Asked 2026-12-27, of the crowd in the long coats: "clean robots as we have now, but with their own
+   heads, like as it is now, but well made … they look kind of badass with that kind of head shape." */
+
+/** Six flat sides leaning in to a flat top, one side to the front, all edges broken. */
+const sixSides: Solid = (x, y, z) => {
+  const r = THREE.MathUtils.lerp(0.101, 0.071, THREE.MathUtils.clamp((y + 0.125) / 0.23, 0, 1));
+  const a = Math.abs(x) * 0.866 + Math.abs(z) * 0.5;
+  const b = Math.abs(z);
+  // The corners between the sides are rounded a little.
+  const k = 0.012;
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  const side = (Math.max(a, b) + h * h * k * 0.25 - r) * 0.98;
+  const end = Math.abs(y + 0.01) - 0.115;
+  const e = 0.01;
+  return (
+    Math.hypot(Math.max(side + e, 0), Math.max(end + e, 0)) +
+    Math.min(0, Math.max(side, end) + e) -
+    e
+  );
+};
+/** That helmet with blocks let into its top, in the second paint. */
+const helmet = (
+  ...blocks: [at: [number, number, number], half: [number, number, number]][]
+): Skull => {
+  const tops = blocks.map(([at, half]) => box(at, half, 0.007));
+  const block = (x: number, y: number, z: number) => Math.min(...tops.map((f) => f(x, y, z)));
+  return {
+    whole: (x, y, z) => Math.min(sixSides(x, y, z), block(x, y, z)),
+    carved: (d, x, y, z) => {
+      if (block(x, y, z) < 0.004) return d;
+      // One seam round the chin, one behind the face.
+      const q = line(d, y + 0.078);
+      return y > -0.078 ? line(q, z + 0.03) : q;
+    },
+    second: (x, y, z) => (block(x, y, z) < 0.0015 ? 1 : 0),
+    eye: 0.004,
+    size: 1,
+    low: -0.045,
+    mouth: -0.084,
+    ear: [0.004, -0.006],
+    reach: [0.13, 0.18, 0.15],
+  };
+};
+/** One long block over the crown, from the brow to the back. */
+const helm = helmet([
+  [0, 0.112, -0.004],
+  [0.023, 0.05, 0.118],
+]);
+/** Two rails side by side. */
+const rails = helmet(
+  [
+    [0.036, 0.108, -0.006],
+    [0.0125, 0.036, 0.1],
+  ],
+  [
+    [-0.036, 0.108, -0.006],
+    [0.0125, 0.036, 0.1],
+  ],
+);
+/** One block across, wider than the head. */
+const beamed = helmet([
+  [0, 0.108, 0.004],
+  [0.098, 0.034, 0.024],
+]);
+
 export const SKULLS = {
   bell,
   crate,
@@ -493,6 +558,9 @@ export const SKULLS = {
   snout,
   plough,
   tin,
+  helm,
+  rails,
+  beamed,
 };
 /** The skulls whose own shape is the mouth. */
 export const MOUTHED = ['bulldog', 'dropjaw', 'snout', 'plough', 'tin'] as const;

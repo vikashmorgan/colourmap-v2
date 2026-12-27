@@ -62,6 +62,29 @@ describe("the robots' jackets", () => {
     }
   });
 
+  it('stands an officer’s collar up to the jaw, open in front', () => {
+    const top = (kind: 'captain' | 'officer') => {
+      const b = bones();
+      const green = { base: '#00ff00', worn: '#00ff00', deep: '#00ff00' };
+      captainCoat(b.chest, b.arms, stuffs(null), LEATHER, green, 0.84, false, kind);
+      b.root.updateMatrixWorld(true);
+      const hits = (from: THREE.Vector3, to: THREE.Vector3) =>
+        new THREE.Raycaster(from, to).intersectObject(b.root, true).length;
+      const y = b.hips.position.y + 0.77;
+      return {
+        behind: hits(new THREE.Vector3(0, y, -3), new THREE.Vector3(0, 0, 1)),
+        beside: hits(new THREE.Vector3(3, y, 0), new THREE.Vector3(-1, 0, 0)),
+        // From the middle of the neck out to the front.
+        front: hits(new THREE.Vector3(0, y, 0), new THREE.Vector3(0, 0, 1)),
+      };
+    };
+    const officer = top('officer');
+    expect(officer.behind).toBeGreaterThan(0);
+    expect(officer.beside).toBeGreaterThan(0);
+    expect(officer.front).toBe(0);
+    expect(top('captain').behind).toBe(0);
+  });
+
   it('ends a pilot’s jacket at the belt, with less sheepskin on a phone', () => {
     const count = (fine: boolean) => {
       const b = bones();

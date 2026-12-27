@@ -36,8 +36,6 @@ import { wearCape } from '@/components/mothership/rebel-cape';
 import { type Doing, doing } from '@/components/mothership/rebel-deeds';
 import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
-import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
-import { shirt } from '@/components/mothership/shades-shirt';
 import type { Weather } from '@/components/robots/cape';
 import { TONES } from '@/components/robots/tones';
 import { amberGlass } from '@/components/space/amber';
@@ -56,7 +54,6 @@ export type RebelKind =
   | 'lanternRim'
   | 'lanternBall'
   | 'robotGlass'
-  | 'shades'
   | 'detective'
   | RobotKind;
 
@@ -69,7 +66,6 @@ export const YOU: Record<MainCharacter, { kind: RebelKind; choice?: RobotChoice 
   yellow: YELLOW_ROBOTS.hero,
   detective: { kind: 'detective' },
   lantern: { kind: 'lanternBall' },
-  shades: { kind: 'shades' },
 };
 
 /** You, whoever you are now; `fine` is off on a phone. */
@@ -95,7 +91,6 @@ export const REBEL_KINDS: Exclude<RebelKind, RobotKind | 'detective'>[] = [
   'lanternRim',
   'lanternBall',
   'robotGlass',
-  'shades',
 ];
 
 export const REBEL_NAMES: Record<Exclude<RebelKind, RobotKind>, string> = {
@@ -105,7 +100,6 @@ export const REBEL_NAMES: Record<Exclude<RebelKind, RobotKind>, string> = {
   lanternRim: 'Lantern (neon rim)',
   lanternBall: 'Lantern (you)',
   robotGlass: 'Robot (glass helmet)',
-  shades: 'Shades (extra)',
   detective: 'The robot detective (you)',
 };
 
@@ -474,83 +468,6 @@ function robotGlass(m: Mats): Rig {
   return r;
 }
 
-/** A round-toed boot. */
-const bootGeometry = (k: number) =>
-  new THREE.CapsuleGeometry(0.095 * k, 0.17 * k, 6, 20).rotateX(Math.PI / 2).scale(1, 0.8, 1);
-
-/**
- * Shades, an extra you can swap to (asked 2026-12-25, with a photo: "Add this guy as main character
- * too"): bare-headed in round dark glasses and an open black shirt, as tall as your Lantern, with
- * the same two chrome bottles on his back.
- */
-function shades(m: Mats, env: THREE.Texture | null): Rig {
-  const k = YOURS;
-  const cloth = new THREE.MeshStandardMaterial({ color: 0x17151a, roughness: 0.82 });
-  const boots = new THREE.MeshStandardMaterial({ color: 0x1b1613, roughness: 0.5 });
-  const r = rig({ ...m, leather: boots }, k, m.suit, cloth);
-  // The plain body and gloves of the rig make way for the shirt and his own hands.
-  r.chest.remove(r.chest.children[0]);
-  const skin = skinMaterial();
-  for (const arm of [r.armL, r.armR]) {
-    const hand = arm.children[1] as THREE.Mesh;
-    hand.material = skin;
-    hand.scale.set(0.8, 1.15, 0.95);
-    const cuff = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.088 * k, 0.092 * k, 0.09 * k, 20),
-      cloth,
-    );
-    cuff.position.y = -0.68 * k;
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.088 * k, 20, 14), cloth);
-    shoulder.scale.y = 1.5;
-    shoulder.position.y = -0.1 * k;
-    arm.add(cuff, shoulder);
-    arm.position.x *= 0.88;
-  }
-  // Round-toed boots in place of the plain ones.
-  for (const leg of [r.legL, r.legR]) {
-    const boot = leg.children[1] as THREE.Mesh;
-    boot.geometry.dispose();
-    boot.geometry = bootGeometry(k);
-  }
-  const top = shirt(cloth, m.gear, [
-    [0.2, -0.04],
-    [0.205, 0.1],
-    [0.225, 0.3],
-    [0.275, 0.52],
-    [0.295, 0.66],
-    [0.265, 0.75],
-    [0.15, 0.82],
-    [0.085, 0.86],
-  ]);
-  top.scale.setScalar(k);
-  r.chest.add(top);
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2 * k, 0.03 * k, 8, 32), m.helmet);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.y = 0.72;
-  belt.position.y = -0.03 * k;
-  const buckle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.04 * k, 0.04 * k, 0.03 * k, 24),
-    m.gear,
-  );
-  buckle.rotation.x = Math.PI / 2;
-  buckle.position.set(0, -0.03 * k, 0.165 * k);
-  r.chest.add(belt, buckle);
-  for (const sx of [-1, 1]) {
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.1 * k, 0.32 * k, 6, 20), m.gear);
-    tank.position.set(sx * 0.11 * k, 0.46 * k, -0.27 * k);
-    tank.userData.tank = true;
-    r.chest.add(tank);
-  }
-  const head = shadesHead(env);
-  head.position.y = 0.09;
-  r.head.add(head);
-  // The same warm light as the Lantern's, from behind: it is what makes the bottles shine.
-  const light = new THREE.PointLight(ORANGE, 1.6, 6, 2);
-  light.position.set(0, 0.1 * k, -0.95);
-  r.chest.add(light);
-  return r;
-}
-
 /** An arm or a leg with a joint in it: put() sets both ends and the joint, in its parent's space. */
 function jointed(r: number, mat: THREE.Material, end: THREE.Object3D, joint: THREE.Material) {
   const g = new THREE.Group();
@@ -581,27 +498,24 @@ function jointed(r: number, mat: THREE.Material, end: THREE.Object3D, joint: THR
 
 /**
  * The bent legs and the holding arm a rider wears in place of the straight ones, dressed as the ones
- * they stand in for: `bare` is plain cloth with no metal at the joints.
+ * they stand in for.
  */
-function astride(r: Rig, m: Mats, k: number, bare: boolean) {
+function astride(r: Rig, m: Mats) {
   const worn = (limb: THREE.Object3D, i: number) => (limb.children[i] as THREE.Mesh).material;
   const [cloth, foot] = [worn(r.legL, 0), worn(r.legL, 1)] as THREE.Material[];
   const [sleeve, hand] = [worn(r.armL, 0), worn(r.armL, 1)] as THREE.Material[];
-  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(k);
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const legs = [1, -1].map((x) => {
-    const boot = new THREE.Mesh(
-      bare ? bootGeometry(k) : new THREE.BoxGeometry(0.2 * k, 0.15 * k, 0.36 * k),
-      foot,
-    );
-    const leg = jointed(0.12 * k, cloth, boot, bare ? cloth : m.gear);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.36), foot);
+    const leg = jointed(0.12, cloth, boot, m.gear);
     leg.put(v(x * 0.13, 0, 0), v(x * 0.56, -0.02, 0.4), v(x * 0.72, -0.48, 0.14));
-    boot.position.z += 0.06 * k;
+    boot.position.z += 0.06;
     boot.rotation.set(0.12, x * 0.3, 0);
     r.hips.add(leg.g);
     return leg.g;
   });
-  const glove = new THREE.Mesh(new THREE.SphereGeometry((bare ? 0.085 : 0.105) * k, 12, 10), hand);
-  const arm = jointed(0.085 * k, sleeve, glove, bare ? sleeve : m.gear);
+  const glove = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), hand);
+  const arm = jointed(0.085, sleeve, glove, m.gear);
   r.chest.add(arm.g);
   const shoulder = r.armL.position.clone();
   const parts = [...legs, arm.g];
@@ -613,7 +527,7 @@ function astride(r: Rig, m: Mats, k: number, bare: boolean) {
     /** Reaches for a grip given in the chest's own space, elbow out and down. */
     reach(grip: THREE.Vector3) {
       const mid = shoulder.clone().lerp(grip, 0.5);
-      const bend = Math.max(0.08, 0.42 * k - shoulder.distanceTo(grip) * 0.35);
+      const bend = Math.max(0.08, 0.42 - shoulder.distanceTo(grip) * 0.35);
       arm.put(shoulder, mid.add(new THREE.Vector3(bend * 0.8, -bend, 0)), grip);
     },
   };
@@ -669,7 +583,6 @@ export function buildRebel(
   else if (kind.startsWith('robot-'))
     r = tall(rebelRobot(kind.slice(6) as HeadKind, env, choice, fine));
   else if (kind === 'robotGlass') r = robotGlass(m);
-  else if (kind === 'shades') r = shades(m, env);
   else if (kind === 'lanternBall') r = you(env);
   else if (kind === 'detective') r = detective(env, LANTERN);
   else r = lantern(m, kind);
@@ -677,7 +590,6 @@ export function buildRebel(
   group.add(r.root);
   group.userData.kind = kind;
   const hipsY = r.hips.position.y;
-  const size = kind === 'shades' ? YOURS : 1;
   const j = r.joints;
   let rider: ReturnType<typeof astride> | null = null;
   let looks = 0;
@@ -770,7 +682,7 @@ export function buildRebel(
     },
     hold(gun) {
       gun.rotation.x = Math.PI / 2;
-      gun.position.y = j ? 0 : -0.8 * size;
+      gun.position.y = j ? 0 : -0.8;
       (j?.fist ?? r.armR).add(gun);
       r.close?.();
     },
@@ -786,7 +698,7 @@ export function buildRebel(
         return;
       }
       if (!j) {
-        rider ??= astride(r, m, size, kind === 'shades');
+        rider ??= astride(r, m);
         rider.show(true);
       }
       r.hips.position.y = SADDLE / r.root.scale.y;

@@ -57,9 +57,10 @@ import {
 import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
 import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
 import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
+import { FOLK } from './folk';
 import { FolkOut } from './folk-out';
 import { candlelight, MonksOut } from './monks-out';
-import { Crowd } from './people';
+import { NEON_FOLK } from './neon-folk';
 
 export interface TownStatus {
   /** Whether the town is built and you can walk. */
@@ -80,13 +81,13 @@ const THEIR_SCALE = 1.6;
 const FILL: Record<TownSide, number> = { rebel: 0.65, pirate: 0.55, outpost: 0.3 };
 const SUN: Record<TownSide, number> = { rebel: 0.7, pirate: 0.14, outpost: 0.5 };
 const BUILD = { rebel: rebelTown, pirate: pirateTown, outpost: pirateOutpost };
-/** Who is built in full; the Rebels have people of their own (folk-out.ts). */
+/** Robots of the arena who are out in the towns too; everybody else is in folk-out.ts. */
 const FULL: Record<TownSide, readonly string[]> = {
   rebel: [],
   pirate: ['rusk', 'brute', 'rusk', 'wick', 'brute', 'rusk'],
   outpost: ['wick', 'brute', 'rusk'],
 };
-/** Nearer than this somebody built in full is drawn so; farther off, as one of the crowd (m). */
+/** Nearer than this one of them is drawn; farther off, one of the others is there (m). */
 const NEAR = 32;
 /** And never more of them at once than this: each is as much to draw as a small house. */
 const MOST = 2;
@@ -157,8 +158,7 @@ export class TownScene {
   private named: Named[] = [];
   /** Lamplight on the nearest of the Rebels' robots: the low sun is behind them all. */
   private onThem = new THREE.PointLight('#ff9450', 0, 13, 1.4);
-  private crowd: Crowd | null = null;
-  /** The Rebels' own people, in place of a crowd. */
+  /** Everybody who is out. */
   private folk: FolkOut | null = null;
   private monks: MonksOut | null = null;
   private blobs: THREE.InstancedMesh | null = null;
@@ -312,14 +312,7 @@ export class TownScene {
     if (this.side === 'rebel') later(() => this.bringMonks(map));
     later(() => {
       this.souls = townsfolk(this.side, map);
-      if (this.side === 'rebel') this.bringFolk(this.souls);
-      else {
-        this.crowd = new Crowd(
-          this.side,
-          this.souls.map((s) => s.cloth),
-        );
-        this.plan.add(this.crowd.mesh);
-      }
+      this.bringFolk(this.souls);
       const blob = groundBlob('#000000', 2.6, 2.6, false, 0.6);
       this.blobs = new THREE.InstancedMesh(
         (blob.geometry as THREE.BufferGeometry).rotateX(-Math.PI / 2),
@@ -361,11 +354,12 @@ export class TownScene {
         size: THEIR_SCALE,
       },
       this.phone,
+      this.side === 'rebel' ? FOLK : NEON_FOLK[this.side],
     );
     this.folk = folk;
     for (let k = 0; k < folk.kinds; k++)
       later(() =>
-        folk.build(k, this.env, (v, size) => this.dressed(v, size), {
+        folk.build(k, this.env, (v, size) => this.dressed(v, size, false), {
           world: this.scene,
           plan: this.plan,
         }),
@@ -454,9 +448,9 @@ export class TownScene {
   }
 
   /** Somebody in the town's air, at the size of its doors. */
-  private dressed<T extends Figure>(v: T, scale: number): T {
+  private dressed<T extends Figure>(v: T, scale: number, soot = true): T {
     v.group.scale.setScalar(scale);
-    const black = this.side === 'pirate' && scale === THEIR_SCALE;
+    const black = soot && this.side === 'pirate' && scale === THEIR_SCALE;
     v.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const m = o.material as THREE.Material;
@@ -560,17 +554,18 @@ export class TownScene {
       y + 5,
       pos[1] - Math.cos(yaw + 0.9) * 4,
     );
-    const { crowd, blobs, folk } = this;
-    if (!blobs || !(crowd || folk)) return;
+    const { blobs, folk } = this;
+    if (!blobs || !folk) return;
     const flat = new THREE.Matrix4().setPosition(pos[0], y + 0.07, pos[1]);
     blobs.setMatrixAt(this.souls.length, flat);
-    const where = folk?.draw(t, dt, pos, this.camAt) ?? this.souls.map((s) => soulAt(s, t));
+    const where = this.souls.map((s) => soulAt(s, t));
     const off = where.map(({ at }) => Math.hypot(at[0] - pos[0], at[1] - pos[1]));
     const nearest = this.full
       .map((_, i) => i)
       .filter((i) => off[i] < NEAR)
       .sort((a, b) => off[a] - off[b])
       .slice(0, MOST);
+    folk.draw(t, dt, pos, this.camAt, new Set(nearest));
     this.souls.forEach((s, i) => {
       const { at, yaw: faces } = where[i];
       const h = this.ground(...at);
@@ -584,11 +579,9 @@ export class TownScene {
           v.update(t + s.lag * 9, s.pace ? 0.7 : 0);
         }
       }
-      const stride = (t + s.lag * 9) * s.pace * 2.1;
       // Nobody stands between you and the camera.
       const close = Math.hypot(at[0] - this.camAt.x, at[1] - this.camAt.z) < 3.4;
       if (v && close) v.group.visible = false;
-      crowd?.put(i, [at[0], h, at[1]], faces, near || close ? 0 : s.tall, stride, s.pace ? 1 : 0);
       blobs.setMatrixAt(i, flat.setPosition(at[0], h + 0.07, at[1]));
     });
     const there = this.named.map((v) => postAt(v.post, t));
@@ -629,7 +622,6 @@ export class TownScene {
       }
     }
     this.monks?.draw(t, pos, this.camAt);
-    crowd?.done();
     blobs.instanceMatrix.needsUpdate = true;
   }
 
@@ -750,7 +742,6 @@ export class TownScene {
     this.you.dispose();
     for (const v of this.full) v?.dispose();
     for (const v of this.named) v.dispose();
-    this.crowd?.mesh.dispose();
     this.folk?.dispose();
     this.monks?.dispose();
     this.blobs?.dispose();

@@ -139,6 +139,10 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     **pilot's jacket** on 1 and 3 ("Second World War Air Force sort of jackets … with the fur on the
     sides"), short and gathered at the waist, with sheepskin on its collar, edges, cuffs and hem, and
     no badges.
+  - An **officer's coat** (asked 2026-12-27: "the jackets have to be opened with un col haut. A bit 1800
+    Napoleon armies … le col relevé"), `coat` in a `RobotChoice`: the same coat with a stiff collar standing up
+    to the jaw, wide facings with six buttons a side, cut away from the waist, and whole sleeves with wide
+    cuffs. The robots of the Pirate town and the outpost wear it (`drive-towns.md`, "People").
   - **Thin robots** (2026-12-27, for the yellow hero: "thinner, like lower bodies, like from the
     inspirations … oval pads on the knees, not too low … maybe 1 or 2 cables from his shoulders").
     Parts anybody on these bones can wear (`thin-robot.ts`), off unless asked for: metal legs with a
@@ -241,19 +245,15 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   bottles are as they were.
 
 - **Lantern** is one tap away: the big one, in the neon rim helmet.
-- **Shades, an extra** (asked 2026-12-25, with a photo: "Add this guy as main character too", then,
-  the same day, "don't make that new character be the main character"). A drawn-up character in the game's own look, not a copy of the photo: round dark
-  glasses, swept light-brown hair that is longer at the nape, and a black shirt open at the collar.
-  He is as tall as your Lantern, plays exactly the same, holds the same guns in his own hand and carries the same
-  two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
-  `components/mothership/shades-shirt.ts`.
+- **Gone**: Shades, the man with round glasses and a black shirt (asked 2026-12-27: "Forget the
+  first guy from the game").
 - **Swapping**: you are always the yellow robot when you come to the game. One small button under the
-  room's name goes round the four: "Play as the detective", "Play as Lantern", "Play as Shades", "Play as the
+  room's name goes round the three: "Play as the detective", "Play as Lantern", "Play as the
   yellow robot". In
   the hangar you change on the spot. The swap also holds on the robot lizard (`drive-lizard.md`) and
-  the golden shark, and only for this visit: nothing is kept on the device. The same button below the
-  list of places in the light blade fight offers Lantern and Shades: the yellow robot and the
-  detective cannot fence yet, and Lantern takes the blade for them.
+  the golden shark, and only for this visit: nothing is kept on the device. In the light blade
+  fight there is no such button: the yellow robot and the detective cannot fence yet, and Lantern
+  takes the blade for them.
 
 ### The robot detective
 

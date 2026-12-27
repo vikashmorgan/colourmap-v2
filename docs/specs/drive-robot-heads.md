@@ -35,6 +35,9 @@ Parts that make a head for any robot of the space game: `components/robots/`.
   frog inside the glass dome, and another head which … it's like a lamp on top of his head, or the whole head
   is just a lamp, and it doesn't have eyes on it or extra elements because it's more simple … a classic genius
   lamp … the symbol of ideas, or … the one you use for music amps … more like long pills."
+- 2026-12-27, 11:12, of the simple figures in the Pirate town and the outpost: "Make them as clean robots as we
+  have now, but with their own heads, like as it is now, but well made … those middle light neon bar as eyes.
+  And they look kind of badass with that kind of head shape."
 
 ## Rules
 
@@ -42,7 +45,8 @@ Parts that make a head for any robot of the space game: `components/robots/`.
   for somebody special, one at a time.
 - No human faces and no yellow eyes. Antennas are straight.
 - The groups are told apart by colour and light: rebels in sand and burgundy with a warm orange light;
-  pirates in copper, iron and green, black glass, no light at all; the Robot Mafia in cream paint with
+  pirates in copper, iron and green, black glass, no light at all, but for the people of their town and of
+  the outpost, who have one bar of warm white light; the Robot Mafia in cream paint with
   red light. Gold is for a boss.
 - The rebels' old paints are ochre, yellow, white and green, two on one head. Heads 23 to 34 wear them, with
   round ears and straight antennas. No cracked face on anybody.
@@ -54,8 +58,8 @@ Parts that make a head for any robot of the space game: `components/robots/`.
 | Kind | Which |
 | --- | --- |
 | Ears | cups, turbine, speaker, dish, gears, reel, insulator, horn, sink, drum, wings, orbit, exhaust, iris; round with antennas: dome, shell, pebble, cushion |
-| Skulls | bell, crate, hound, boiler, hammer, lantern, cage, parted, mask, block, anvil; with a mouth of their own: bulldog, dropjaw, snout, plough, tin |
-| Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, straight, lines, three, lozenge, neon, neonDouble, neonPair, neonDoublePair |
+| Skulls | bell, crate, hound, boiler, hammer, lantern, cage, parted, mask, block, anvil; six-sided helmets with blocks on top: helm (one long block), rails (two), beamed (one across); with a mouth of their own: bulldog, dropjaw, snout, plough, tin |
+| Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, straight, lines, three, lozenge, neon, neonDouble, neonPair, neonDoublePair, neonBar (one bar of light across the face) |
 | Jaws | cans, pistons, muzzle, hose, scoop, organ, mic, patch, voice, teeth, vents, shutter, radio, bumper |
 | Tops | antennas, mast, brush (sand, brown, red), comb, cogs, jar, radar, stacks, halo, handle, lid, spark |
 | Necks | bellows, rams, spine, cables, stalk, collar |
