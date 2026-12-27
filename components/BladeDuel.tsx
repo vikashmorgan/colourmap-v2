@@ -16,6 +16,7 @@ import {
 } from 'react';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
@@ -352,6 +353,7 @@ export default function BladeDuel({
         if (locked && !(e.target as Element).closest('button, a')) press('strike');
       }}
     >
+      <KeyMap game="blade" />
       <canvas
         key={place ?? 'none'}
         ref={canvasRef}
@@ -409,9 +411,12 @@ export default function BladeDuel({
             </div>
           )}
         </div>
-        <Link href={fights || hunt ? FIGHTS_HREF : '/geometry-field/mothership'} style={pill}>
-          Leave
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <KeysButton style={pill} />
+          <Link href={fights || hunt ? FIGHTS_HREF : '/geometry-field/mothership'} style={pill}>
+            Leave
+          </Link>
+        </div>
       </header>
       {title && status.over === 'none' && (
         <p
@@ -470,6 +475,7 @@ export default function BladeDuel({
           }}
         />
       </div>
+      {ready && status.over === 'none' && <KeyLine game="blade" />}
       {ready && status.over === 'none' && (
         <nav
           aria-label="Fight"

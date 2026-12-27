@@ -257,8 +257,9 @@ it decides in the end: the numbers are `MOVES` in `lib/art/blade-moves.ts`.
 
 ## Controls
 
-Phone: left thumb walks, right thumb has Strike, Jump, Guard and Force. Keys: WASD or arrows, J or
-Enter strike, space jump, K or Shift guard, L or F Force. Ways in: LIGHT BLADE FIGHT in the space menu,
+Phone: left thumb walks, right thumb has Strike, Jump, Guard and Force. Keys
+(2026-12-27, changeable: `docs/specs/drive-keys.md`): WASD or arrows, E, J or Enter strike, Space jump, Shift or K guard,
+F or L Force. Ways in: LIGHT BLADE FIGHT in the space menu,
 and "Draw your light blade" in the pirates' ball room.
 
 ## Rules

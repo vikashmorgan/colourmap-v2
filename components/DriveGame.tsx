@@ -38,6 +38,8 @@ import {
   RegionCard,
   Tally,
 } from '@/components/drive/MarsWorldHud';
+import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { useHintLine, useKeyName } from '@/components/keys/use-keys';
 import type { AttackId } from '@/lib/art/mars-attacks';
 import { MIRROR } from '@/lib/art/mirror';
 
@@ -135,6 +137,8 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
   /** Opened from a link to a world (?world=…): straight in, past the title. */
   const linkedRef = useRef(false);
   const [paused, setPaused] = useState(false);
+  const keyLine = useHintLine('drive');
+  const nameOf = useKeyName('drive');
   const [results, setResults] = useState<RaceResult | null>(null);
   const sheetRef = useRef(false);
   // The race intro (flyover, grid, click to start, countdown), while it runs.
@@ -597,6 +601,7 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
       onPointerUp={onPointer}
       onPointerCancel={onPointer}
     >
+      <KeyMap game="drive" />
       <canvas
         ref={canvasRef}
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
@@ -873,8 +878,8 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
           {touch
             ? 'Hold anywhere to drive · hold the left or right side to steer · Boost to go faster'
             : world === 'sky'
-              ? 'W S climb and dive · A D turn · E faster · Q slower · F handbrake · space boost · R mirror · ⌫ restart'
-              : '↑ drive · ← → steer · Q E side push, twice to roll · F handbrake · space boost · shift double · X fire · R mirror · ⌫ restart'}
+              ? `${nameOf('up')} ${nameOf('down')} climb and dive · ${nameOf('left')} ${nameOf('right')} turn · ${nameOf('pushRight')} faster · ${nameOf('pushLeft')} slower · ${nameOf('handbrake')} handbrake · ${nameOf('boost')} boost · ${nameOf('mirror')} mirror · ${nameOf('restart')} restart`
+              : keyLine}
         </div>
       )}
 
@@ -1092,7 +1097,7 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
       {!touch && !ring && !intro && !title && !paused && !results && !designing && (
         <button
           type="button"
-          aria-label="Rear-view mirror (R)"
+          aria-label={`Rear-view mirror (${nameOf('mirror')})`}
           aria-pressed={mirror}
           data-testid="drive-mirror-button"
           onPointerDown={(e) => {
@@ -1116,6 +1121,27 @@ export default function DriveGame({ standalone = false }: { standalone?: boolean
         >
           Mirror
         </button>
+      )}
+
+      {!touch && !ring && !intro && !title && !paused && !results && !designing && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', left: 'calc(50% + 148px)', bottom: 64 }}
+        >
+          <KeysButton
+            onClick={() => setPaused(true)}
+            style={{
+              padding: '10px 14px',
+              borderRadius: 999,
+              border: `1px solid ${quiet}0.22)`,
+              background: 'rgba(14,10,14,0.25)',
+              cursor: 'pointer',
+              fontFamily: font,
+              fontSize: 12,
+              color: `${quiet}0.6)`,
+            }}
+          />
+        </div>
       )}
 
       {mirror && !ring && !title && !paused && !results && (

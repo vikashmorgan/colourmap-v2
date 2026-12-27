@@ -54,6 +54,7 @@ import {
   RATIO_STEPS,
   startStep,
 } from '@/lib/art/space-quality';
+import { standing } from '@/lib/art/stand-still';
 import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
 import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
 import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
@@ -497,7 +498,7 @@ export class TownScene {
     const loop = (now: number) => {
       const dt = this.last ? (now - this.last) / 1000 : 1 / 60;
       this.last = now;
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

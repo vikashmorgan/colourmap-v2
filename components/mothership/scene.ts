@@ -90,6 +90,7 @@ import {
 } from '@/lib/art/space-crabs';
 import { DEFAULT_SHIP_LOOK, type ShipLook } from '@/lib/art/space-paint';
 import { isPhone } from '@/lib/art/space-quality';
+import { standing } from '@/lib/art/stand-still';
 
 export interface MothershipStatus {
   room: RoomId;
@@ -476,7 +477,7 @@ export class MothershipScene {
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
       this.last = now;
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

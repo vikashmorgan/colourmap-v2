@@ -7,6 +7,7 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
@@ -158,6 +159,7 @@ export default function TownWalk({ side }: { side: TownSide }) {
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="town" />
       <canvas
         ref={canvasRef}
         data-testid="town-canvas"
@@ -258,8 +260,10 @@ export default function TownWalk({ side }: { side: TownSide }) {
               }}
             />
           )}
+          <KeysButton style={pill} />
         </div>
       </header>
+      <KeyLine game="town" />
       <div
         data-testid="walk-stick"
         onPointerDown={stickDown}

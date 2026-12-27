@@ -204,15 +204,15 @@ Asked 2026-12-25: "when we walk on the sand, it leaves a trace in the sand behin
 | Steer, speed | left thumb stick | WASD or arrows |
 | Fire: gun or lightsaber, claws | hold Fire (Swing) | hold space |
 | Fireball | Fireball | Q |
-| Leap | hold and let go Leap | J, the same |
-| Kickflip | Kickflip | K |
-| Superboost | Superboost, or Leap again in the air | Shift, or J in the air |
+| Leap | hold and let go Leap | C or J, the same |
+| Kickflip | Kickflip | X or K |
+| Superboost | Superboost, or Leap again in the air | Shift, or C in the air |
 | Up on two legs, down on fours | Stand up, All fours | R |
 | Change weapon: ray gun, lightsaber, machine gun | the big button with its name and shape | G |
 | Get off, climb on, jump across | the button when it shows | E or Enter |
 
 Every button counts as the finger comes down, so it works while the other thumb steers.
 
-On a computer these keys are written at the bottom left; on a touch screen the thumb stick shows there.
+On a computer these keys are written at the bottom left, and the player can change them (`docs/specs/drive-keys.md`); on a touch screen the thumb stick shows there.
 
 Ways in: RIDE THE LIZARD in the space menu, and Lizard Ride in the Grid under Play. "Space" leaves.

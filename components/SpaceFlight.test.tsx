@@ -62,6 +62,7 @@ const { made, FakeScene } = vi.hoisted(() => {
 
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene }));
 
+import { saveBinds } from '@/components/keys/use-keys';
 import { beginRush, rushing } from '@/components/space/LaunchRush';
 import { PLAYER_HP } from '@/lib/art/space';
 import { SHIELD_MAX, WRECK_LINES } from '@/lib/art/space-arms';
@@ -281,6 +282,23 @@ describe('Space', () => {
     fireEvent.pointerDown(zone(), { pointerId: 2, clientX: 100, clientY: 400 });
     fireEvent.pointerMove(zone(), { pointerId: 2, clientX: 100 + STICK_REACH, clientY: 400 });
     expect(made[0].pad.turn).toBe(1);
+  });
+
+  it('flies with the keys the player chose, and stands still while they are changed', () => {
+    fly();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keys' }));
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    expect(made[0].pad.fire).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Fire: Space. Change' }));
+    fireEvent.keyDown(window, { code: 'KeyP', key: 'p' });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText(/P fire/)).toBeDefined();
+    fireEvent.keyDown(window, { code: 'KeyP', key: 'p' });
+    expect(made[0].pad.fire).toBe(true);
+    fireEvent.keyUp(window, { code: 'KeyP', key: 'p' });
+    expect(made[0].pad.fire).toBe(false);
+    act(() => saveBinds('space', {}));
   });
 
   it('shows a light ship with a whole hull as full', () => {

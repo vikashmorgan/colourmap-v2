@@ -82,6 +82,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import type { Ear } from '@/lib/art/space-sound';
+import { standing } from '@/lib/art/stand-still';
 import { type BossWhat, bossFoe, type Sighting, watching, whereIs } from '@/lib/art/tantrum-boss';
 import { FireBreath } from './fire';
 import { buildLizard, type LizardView } from './lizard';
@@ -454,7 +455,7 @@ export class RideScene {
       this.last = now;
       const ratio = budgetFrame(this.budget, dt);
       if (ratio) this.renderer.setPixelRatio(ratio);
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

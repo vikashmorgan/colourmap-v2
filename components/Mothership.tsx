@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
@@ -319,6 +320,7 @@ export default function Mothership() {
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="ship" />
       <canvas
         ref={canvasRef}
         data-testid="mothership-canvas"
@@ -416,6 +418,7 @@ export default function Mothership() {
               }}
             />
           )}
+          <KeysButton style={pill} />
         </div>
         {say && (
           <p
@@ -532,6 +535,7 @@ export default function Mothership() {
           <div style={{ width: 40, height: 40, borderRadius: '50%', background: `${ink}0.14)` }} />
         </div>
       )}
+      {!status.launching && <KeyLine game="ship" />}
       <nav
         aria-label="Controls"
         style={{
