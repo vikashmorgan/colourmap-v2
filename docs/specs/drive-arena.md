@@ -416,8 +416,8 @@ upgrades last the whole run and are shown under your health; Fight again starts 
 
 ## Controls
 
-- Keyboard: WASD or arrows move, J slash, K heavy, L or Shift block, Q roll left, E roll right,
-  C hop back, Space dodge the way you move.
+- Keyboard: WASD or arrows move, F or J slash, R or K heavy, Shift or L block, Q roll left,
+  E roll right, C hop back, Space dodge the way you move. The player can change them (`docs/specs/drive-keys.md`).
 - Phone (asked 2026-12-17: "make game easy for phone users"): on a touch screen the keys hint
   goes and thumb controls appear low on the screen. Left thumb: a joystick that centres where the
   thumb lands on the lower left and follows the drag (a small dead zone in the middle). Right

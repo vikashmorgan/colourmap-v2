@@ -121,6 +121,7 @@ import { hiddenBy, sunsetAt, sunToward } from '@/lib/art/space-sunset';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
 import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
+import { standing } from '@/lib/art/stand-still';
 import { worldTime } from '@/lib/art/super-clock';
 import { Arrival } from './arrival';
 import { type BoardersView, boardersView } from './boarders';
@@ -1441,7 +1442,7 @@ export class SpaceScene {
       // A far place being made ready costs time of its own: that says nothing about the drawing.
       const ratio = this.readying ? null : budgetFrame(this.budget, took);
       if (ratio !== null) this.sharpen(ratio);
-      this.frame(Math.min(0.05, took));
+      if (!standing()) this.frame(Math.min(0.05, took));
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
