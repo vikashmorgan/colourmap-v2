@@ -90,6 +90,16 @@ const FRONT: Point[] = [
   [0.258, 0.08],
   [0.27, -0.2],
 ];
+/** The neck is cut to a V in front (asked 2026-12-27: "a bit of a v-neck, like ponchos usually have"):
+ * how far down it goes (of the cloth's length), and how far round it is open. */
+const VEE = { deep: 0.36, wide: 0.17 };
+/** How wide the band round it is (m). */
+const BAND = 0.026;
+/** Where the cloth begins, `u` round it from the front. */
+export const neck = (u: number) => {
+  const off = Math.abs(u - Math.round(u)) / VEE.wide;
+  return off < 1 ? VEE.deep * (1 - off) ** 1.3 : 0;
+};
 /** How long the threads at the hem hang (of its length). */
 const FRAY = 0.05;
 
@@ -148,8 +158,8 @@ function torn(m: THREE.Material, { holes }: PonchoCloth) {
         float jag = mix(torn(floor(thread)), torn(floor(vOn.x * 46.) + 7.), .55);
         if (vOn.y > 1. - ${FRAY} * jag) discard;
         float slit = abs(.5 - abs(vOn.x - .5) - ${SLIT.at}) / ${SLIT.wide};
-        if (slit < smoothstep(${SLIT.from}, ${SLIT.from + 0.25}, vOn.y) + .12 * torn(floor(vOn.y * 90.))
-          && vOn.y > ${SLIT.from}) discard;
+        float ajar = smoothstep(${SLIT.from}, ${SLIT.from + 0.25}, vOn.y);
+        if (slit < ajar * (1. + .12 * torn(floor(vOn.y * 90.)))) discard;
         float gap = 9.;
         ${all.join('\n')}
         if (gap < 1.) discard;
@@ -174,6 +184,9 @@ export function poncho(
   fine = true,
 ) {
   const at = drape(seed);
+  /** The same in the cloth as it is cut: 0 at the neck, 1 at the hem. It evens out on the way down,
+   * so a band lies level. */
+  const cut = (u: number, v: number) => v + neck(u) * (1 - v) ** 2.5;
   const [nu, nv] = fine ? [120, 46] : [72, 28];
   const [base, dirt, band] = [cloth.base, '#4b3423', cloth.band].map(
     (c) => new THREE.Color(c ?? cloth.base),
@@ -182,7 +195,8 @@ export function poncho(
   const wear: Wear = {
     ...cloth,
     folds: 0.8,
-    dye: (u, v) => {
+    dye: (u, down) => {
+      const v = cut(u, down);
       c.copy(base);
       if (cloth.band && ((v > 0.7 && v < 0.76) || (v > 0.8 && v < 0.82))) c.copy(band);
       // Dirty from the hem up, in stains.
@@ -191,10 +205,10 @@ export function poncho(
       return `#${c.lerp(dirt, 0.75 * ease(v + 0.16 * stain, 0.68, 1.04)).getHexString()}`;
     },
   };
-  const g = sheet(at, [nu, nv], wear, true);
+  const g = sheet((u, v) => at(u, cut(u, v)), [nu, nv], wear, true);
   const on = new Float32Array((nu + 1) * (nv + 1) * 2);
   for (let j = 0; j <= nv; j++)
-    for (let i = 0; i <= nu; i++) on.set([i / nu, j / nv], (j * (nu + 1) + i) * 2);
+    for (let i = 0; i <= nu; i++) on.set([i / nu, cut(i / nu, j / nv)], (j * (nu + 1) + i) * 2);
   g.setAttribute('aOn', new THREE.BufferAttribute(on, 2));
   const m = bent(
     chest,
@@ -237,24 +251,20 @@ export function poncho(
   );
   core.into(chest, mats, 'chest');
 
-  // The same cloth, rolled round the neck.
+  // The neck is bound with a folded band of the same cloth, crossed over at the point of the V.
   const p = new Piece();
-  p.add(
-    'weave',
-    sleeve(
-      [
-        [0.1, 0.578],
-        [0.142, 0.592],
-        [0.148, 0.622],
-        [0.122, 0.646],
-        [0.092, 0.632],
-      ],
-      [44, 14],
-      { base: cloth.base, worn: cloth.worn, deep: cloth.deep },
-      (a, y) =>
-        0.012 * Math.sin(a * 3 + y * 60 + seed) +
-        0.012 * crease(Math.sin(a) * 2, y * 24, Math.cos(a) * 2),
-    ),
-  );
+  const edge = fine ? 96 : 56;
+  const flat = (from: number, to: number) => (u: number, v: number) => {
+    const w = mix(from, to, u);
+    const lay = at(w, neck(w));
+    const down = at(w, neck(w) + 0.05)
+      .sub(lay)
+      .setLength(BAND * v);
+    const out = V(lay.x, 0, lay.z).normalize();
+    // Folded over: thick in its middle, its inner edge turned in.
+    return lay.add(down).addScaledVector(out, 0.003 + 0.007 * Math.sin(Math.PI * v) - 0.004 * v);
+  };
+  const binding: Wear = { base: cloth.worn, worn: cloth.worn, deep: cloth.deep, folds: 0.4 };
+  p.add('weave', sheet(flat(0, 1), [edge, 6], binding, true));
   p.into(chest, mats, 'neck cloth');
 }

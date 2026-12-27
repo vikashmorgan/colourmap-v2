@@ -120,8 +120,8 @@ function thing(deed: Deed): THREE.Object3D | null {
 
 const PUFFS = 7;
 
-/** Gives somebody something to do. */
-export function doing(b: Dressed, deed: Deed): Doing {
+/** Gives somebody something to do. Under a poncho the free arm hangs: an elbow would come through. */
+export function doing(b: Dressed, deed: Deed, cloaked = false): Doing {
   const held = thing(deed);
   if (held) b.chest.add(held);
   const smoke: THREE.Sprite[] = [];
@@ -156,8 +156,10 @@ export function doing(b: Dressed, deed: Deed): Doing {
     held?.quaternion.setFromUnitVectors(way.set(0, 1, 0), up.normalize());
     if (turn) held?.rotateY(turn);
   };
-  const rest = (i: 0 | 1) =>
-    hand(i, V(i ? -HIP.x : HIP.x, HIP.y, HIP.z), V(0, 0.4, 1), V(i ? -1 : 1, 0.1, -0.6));
+  const rest = (i: 0 | 1) => {
+    if (!cloaked)
+      hand(i, V(i ? -HIP.x : HIP.x, HIP.y, HIP.z), V(0, 0.4, 1), V(i ? -1 : 1, 0.1, -0.6));
+  };
 
   return {
     deed,
