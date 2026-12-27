@@ -22,6 +22,7 @@ import { later, Slices } from '@/components/space/slices';
 import { sulfurGround, sulfurSkin } from '@/components/space/sulfur';
 import { Walker as Feet } from '@/components/space/walker';
 import {
+  hallFloor,
   inTown,
   onPier,
   PIER,
@@ -258,6 +259,7 @@ export class TownScene {
   /** What you stand on at a place in the plan, over the town's own middle. */
   private ground = (x: number, z: number): number => {
     const sand = this.floor(...inTown(TOWNS[this.side].at, x, z)) - this.plan.position.y;
+    if (this.side === 'rebel') return Math.max(sand, hallFloor(x, z));
     if (this.side !== 'pirate' || !onPier(x, z)) return sand;
     const up = Math.min(1, (x - PIRATE_SHORE + 6) / 5);
     return sand + (PIER.top - sand) * up;

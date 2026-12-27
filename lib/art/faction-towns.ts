@@ -164,6 +164,15 @@ export const POSTS: Record<TownSide, readonly Post[]> = {
   outpost: [],
 };
 
+/** How high the plates of the hall in the Rebels' ship lie over the sand, and the step up to its
+ * control room (components/space/rebel-ship.ts). 0 outside it. */
+export function hallFloor(x: number, z: number): number {
+  const out = Math.abs(z - SHIP_HALL.z);
+  if (x < 127 || x > 164 || out > 17) return 0;
+  const step = Math.min(1, Math.max(0, x - 152.2));
+  return out < 10.5 ? 0.14 + 0.36 * step : 0.14;
+}
+
 /** What the part of town at a place in its plan is called. */
 export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;

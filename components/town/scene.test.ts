@@ -126,6 +126,13 @@ describe('the Rebel town as a place of its own', () => {
     expect(made.at(-1)?.part).toBe('The street');
   });
 
+  it('stands you on the plates of the ship, not in them', () => {
+    const high = (x: number) =>
+      (scene as unknown as { ground(x: number, z: number): number }).ground(x, 2);
+    expect(high(140) - high(120)).toBeCloseTo(0.14);
+    expect(high(156) - high(120)).toBeCloseTo(0.5);
+  });
+
   it('looks where you turn your head, and ahead again once you walk on', () => {
     scene.walker.pos = [MARKET.x, MARKET.z];
     run(7);
