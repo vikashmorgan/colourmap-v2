@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { REBEL_TOWN } from '@/lib/art/faction-towns';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { carpet, type Design } from './carpets';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { inTvLight, oldTv, plain, Screens, TV_BLUE, tvWall } from './old-tvs';
 import { body, engine, LINING, PAINTED, pane, STEEL, skin, steel } from './plane-parts';
@@ -112,6 +113,8 @@ export function electronicsShop(f: TownForge, smoke: Smoke[]) {
       woven: true,
       loose: 0.5,
     });
+
+  carpets(f);
 
   // What is on the shelves is only there when you are near enough to see it.
   const near = new THREE.LOD();
@@ -245,6 +248,27 @@ function drifts(f: TownForge) {
     g.computeVertexNormals();
     f.dyed('#8a4a26', () => f.add(plain(g), 'copper'));
   }
+}
+
+/**
+ * The carpets (asked 2026-12-27: "the shops, ils ont des tapis. Un peu en mode marocain"): a runner on the
+ * way in, others laid askew over its end and before the counter, one on the porch, and one hung up.
+ */
+function carpets(f: TownForge) {
+  const floor = 0.075;
+  for (const [i, [x, z, turn, wide, long, design]] of (
+    [
+      [-2.6, 0.1, HALF + 0.04, 2.1, 4.4, 'boujad'],
+      [-5.7, -0.5, 0.22, 2.2, 3.6, 'beni'],
+      [-3.4, -4.3, -0.12, 2, 3.4, 'kilim'],
+      [1.5, -0.2, 0.08, 1.9, 3.1, 'garden'],
+    ] as [number, number, number, number, number, Design][]
+  ).entries())
+    f.at(x, floor + i * 0.012, z, turn, () => carpet(f, wide, long, { seed: i + 3, design }));
+  f.at(back(4.5) + 0.7, 4.5, 3.5, 0, () => {
+    f.bar(V(0, 0.03, -1.35), V(0, 0.03, 1.35), 0.045, 'iron');
+    carpet(f, 2.2, 3.4, { seed: 11, design: 'garden', hung: true });
+  });
 }
 
 /** The frame of the opening, and a saloon's two swinging doors. */

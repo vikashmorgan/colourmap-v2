@@ -103,6 +103,8 @@ plum evening sky.
   - Heads and arms of the robots of `drive-robot-heads.md`, on the counter and hung over it.
   - Dim, with one lamp (the plane's landing light), its light standing in the dust; the blue of the screens
     on the floor; sand blown into the corners. No strings of bulbs.
+  - Moroccan carpets (`components/space/carpets.ts`; asked 2026-12-27: "the shops, ils ont des tapis. Un peu
+    en mode marocain"): four on the floor, laid askew, and one hung by the great fan.
   - You can walk in as far as the great fan. What is on its shelves is drawn only within 70 m.
 - **The market** between the square and the bow. Its floor is the ship's cargo hatch, lying where it fell;
   round it a broken ring of shelters roofed in tôle and beige and brown cloth. The square is kept clear for a duel:

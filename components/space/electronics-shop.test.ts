@@ -97,6 +97,20 @@ describe('Dead Air, the electronics shop', () => {
     expect(shown(120)).toBe(false);
   });
 
+  it('lays carpets on its floor and hangs one, all inside its own plot', () => {
+    // The kit draws all carpets of a place as one, beside the shop.
+    const [, ...rest] = made.f.alive;
+    const box = new THREE.Box3();
+    for (const o of rest) box.union(new THREE.Box3().setFromObject(o));
+    expect(rest.length).toBeGreaterThan(0);
+    expect(box.min.y).toBeGreaterThan(0.05);
+    expect(box.max.y).toBeGreaterThan(4);
+    expect(box.max.y).toBeLessThan(5);
+    expect(Math.max(-box.min.z, box.max.z)).toBeLessThan(SHOP.wide / 2);
+    expect(box.min.x).toBeGreaterThan(-SHOP.deep);
+    expect(box.max.x).toBeLessThan(SHOP.porch);
+  });
+
   it('stays light enough for a phone', () => {
     const count = (m: THREE.Mesh) =>
       ((m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3) *
