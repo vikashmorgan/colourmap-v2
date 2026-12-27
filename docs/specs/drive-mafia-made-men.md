@@ -1,6 +1,6 @@
 # Drive: the old-school Boss and his gunman
 
-Two robots of the Robot Mafia, dressed the old way. The Boss is meant to replace the Boss in `components/tower/gang.ts`; the gunman is new and stands beside him and Crocodile Jack.
+Two robots of the Robot Mafia, dressed the old way. The Boss replaces the one from `components/tower/gang.ts` in the fight at the radio tower; the gunman is new and stands beside him there.
 
 ## Asked
 
@@ -25,6 +25,12 @@ Vikash, 2026-12-27, after seeing Crocodile Jack next to today's Boss:
 - `madeMan(who, env, fine)`: `fine` 1 is for a portrait, 0.4 for a phone (under 100,000 triangles each, one drawing).
 - Stances: `easy`, `ready`, `aim`. `take(robot, who, stance)` puts the left hand exactly on the front grip when the gun takes two hands.
 
+## In the fight at the radio tower
+
+- Last stretch: both wait on their feet behind the cable reels, guns across the chest, and hide only when it begins (`docs/specs/drive-tower-cover.md`).
+- They shoot from the ribs, both hands on the gun. When they are hit the left hand lets go. Hiding, they bend lower than the others so their hats stay down.
+- Hits, lost limbs and falls are the same as for the rest of the gang.
+
 ## Not yet
 
-No place in the game opens them. Today's Boss stays in the fight at the radio tower until Vikash has chosen.
+The lairs still have the older Boss: there is no way of sitting for this one.

@@ -1091,9 +1091,13 @@ export const STANCES: Record<MadeMan, Record<StanceName, Stance>> = {
 };
 
 /** Stands him so; a second hand on the gun goes exactly to its front grip. */
-export function take(r: TowerRobot, who: MadeMan, { pose, two }: Stance) {
+export const take = (r: TowerRobot, who: MadeMan, { pose, two }: Stance) =>
+  hold(r, who, pose, two ? 1 : 0);
+
+/** The same with the left hand only part of the way to the gun: `near` 0 its own place, 1 the grip. */
+export function hold(r: TowerRobot, who: MadeMan, pose: TowerPose, near: number) {
   r.pose(pose);
-  if (!two) return;
+  if (near < 0.001) return;
   const [k, g] = HOLDS[who];
   const right = r.bones[LIMBS + 5];
   const at = gunAt(k, g)
@@ -1101,7 +1105,9 @@ export function take(r: TowerRobot, who: MadeMan, { pose, two }: Stance) {
     .add(V(0, 0, -REACH * k))
     .applyQuaternion(right.quaternion)
     .add(right.position);
-  r.pose({ ...pose, hands: [{ ...pose.hands[0], at, grip: pose.hands[1].grip }, pose.hands[1]] });
+  const [left, gun] = pose.hands;
+  const grip = gun.grip && (left.grip ?? gun.grip).clone().lerp(gun.grip, near).normalize();
+  r.pose({ ...pose, hands: [{ ...left, at: at.lerp(left.at, 1 - near), grip }, gun] });
 }
 
 /** One of them, ready to stand in a scene: feet on y 0, facing +z, metres. */

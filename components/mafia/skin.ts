@@ -85,7 +85,7 @@ export function mafiaSkin(
             if (k < 3.5) {
               float gap = 0.04; float d = abs(fract(vLook.y / gap) - 0.5) * gap; float w = fwidth(vLook.y);
               float line = 1.0 - smoothstep(0.0006, 0.0014 + w, d); line *= 0.72 + 0.4 * fine;
-              cloth = mix(cloth, vec3(0.36, 0.31, 0.26), clamp(line, 0.0, 1.0) * 0.15 * (1.0 - smoothstep(0.006, 0.016, w)));
+              cloth = mix(cloth, vec3(0.36, 0.31, 0.26), clamp(line, 0.0, 1.0) * 0.08 * (1.0 - smoothstep(0.006, 0.016, w)));
             }
             diffuseColor.rgb = cloth; mRough = 0.95;
             mHigh = cFbm(vec3(vRest.x * 8.0, vRest.y * 12.0 + vRest.x * 7.0, vRest.z * 8.0)) * 0.016 + weave * 0.0003 * px;

@@ -33,7 +33,10 @@ The gangsters of the desert took the tower. Each is known by its outline and has
 | The Hat | thin, long coat, antenna hat | one hard shot, a long red line before it |
 | The Floater | round glass face, no legs | flies from cover to cover, then at you |
 | The Boxer | his head is his chest | slow, hard to stop, one great blow |
-| The Boss | broad and iron, one gold chain, a red cloak, a black glass face in a brown iron head | long strings from a gold drum gun; calls two Masks with half his life gone |
+| The Boss | big black iron robot, black suit and overcoat, plain hat pulled down, round gold sunglasses | long strings from a Tommy gun; calls two Masks with half his life gone |
+| The Gunman | leaner, black waistcoat, white sleeves rolled up, square black sunglasses | stands beside the Boss; shorter strings from a Tommy gun, steadier than a Mask |
+
+The Boss and his gunman are described in `docs/specs/drive-mafia-made-men.md`.
 
 The Glass One is built too, and belongs to the lairs. A red light means they live. Gold is
 for those who earned it. They hide behind natural boulders, behind walls they built of scrap with their
@@ -64,7 +67,7 @@ can't shoot as well".
 2. **The long bend**: two Masks, a Hat on the roof, a Floater.
 3. **The Boxer's ledge**: the Boxer, two Masks, a Hat, a Floater, right under the tower.
 4. **The Boss**: through the gate, in the yard under the tower. The cover here is reels of the tower's own
-   cable. He waits on his feet, not hiding, with a Hat and a Mask.
+   cable. He waits on his feet, not hiding, his gunman beside him, and a Hat further back.
 
 The next stretch wakes when you walk on. Between them nothing hunts you.
 

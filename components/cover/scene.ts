@@ -260,7 +260,7 @@ export class CoverScene {
     this.shards = new Shards(env);
     this.struck.renderOrder = 7;
     this.field.add(this.you.group, this.shards.mesh, this.struck);
-    for (const kind of ['mask', 'mask', 'mask', 'hat', 'bell', 'boxer', 'boss'] as const) {
+    for (const kind of ['mask', 'mask', 'mask', 'hat', 'bell', 'boxer', 'boss', 'tommy'] as const) {
       const v = new RobotView(kind, env, opts.light ? 0.4 : 0.5);
       v.group.visible = false;
       this.views.push(v);
