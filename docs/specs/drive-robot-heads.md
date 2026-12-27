@@ -22,10 +22,17 @@ Parts that make a head for any robot of the space game: `components/robots/`.
   like ochre paint, different paints. White can be part of it … A bit more robot-y … the glass eyes are
   always the best, and we can develop the different kinds. The one called Tape had really cool eyes."
   Who wears what is decided later; for now the style is developed for the rebels.
+- 2026-12-27, 09:06: "what we haven't done is elements for the mouth. Maybe it can be the head itself that
+  has this element of the mouth, like a chin or something like that."
+- 2026-12-27, 09:06, on the robot of head 27 (white, with a red jaw) in the town: "really cool", but on its two
+  slanted slits: "his eyes I don't like, so we can take them off the game. These kind of eyes."
+- 2026-12-27, about the yellow hero: no eyes "going sideways".
+- 2026-12-27, 09:13, on the mouths: "Perfect. And also ability to go to have the heads without that lower
+  compartment, so they look a bit more smaller heads, but they're cool."
 
 ## Rules
 
-- **Simple.** One skull, one face, one pair of big ears, and at most a brush. The other parts are there
+- **Simple.** One skull, one face, one pair of big ears, and at most a brush. One mouth at most: a part, or a head whose own shape is the mouth (`MOUTHED`). The other parts are there
   for somebody special, one at a time.
 - No human faces and no yellow eyes. Antennas are straight.
 - The groups are told apart by colour and light: rebels in sand and burgundy with a warm orange light;
@@ -33,6 +40,7 @@ Parts that make a head for any robot of the space game: `components/robots/`.
   red light. Gold is for a boss.
 - The rebels' old paints are ochre, yellow, white and green, two on one head. Heads 23 to 34 wear them, with
   round ears and straight antennas. No cracked face on anybody.
+- No slanted slits for eyes: that face is gone, heads 27 and 30 have two glass eyes that look straight ahead.
 - A red brush is for a leader only.
 
 ## Parts
@@ -40,14 +48,19 @@ Parts that make a head for any robot of the space game: `components/robots/`.
 | Kind | Which |
 | --- | --- |
 | Ears | cups, turbine, speaker, dish, gears, reel, insulator, horn, sink, drum, wings, orbit, exhaust, iris; round with antennas: dome, shell, pebble, cushion |
-| Skulls | bell, crate, hound, boiler, hammer, lantern, cage, parted, mask, block, anvil |
-| Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, slits, lines, three, lozenge |
-| Jaws | cans, pistons, muzzle, hose, scoop, organ, mic, patch |
+| Skulls | bell, crate, hound, boiler, hammer, lantern, cage, parted, mask, block, anvil; with a mouth of their own: bulldog, dropjaw, snout, plough, tin |
+| Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, straight, lines, three, lozenge |
+| Jaws | cans, pistons, muzzle, hose, scoop, organ, mic, patch, voice, teeth, vents, shutter, radio, bumper |
 | Tops | antennas, mast, brush (sand, brown, red), comb, cogs, jar, radar, stacks, halo, handle, lid, spark |
 | Necks | bellows, rams, spine, cables, stalk, collar |
 
 Every part fits every skull: a skull is a solid, and a part finds its skin before it stands on it. The
 two ears may differ, or one side may be bare. Gears, reels, turbines, drums and rings turn.
+
+## Small heads
+
+`short: true` in a recipe takes away the part under the eyes, on every skull. The head stands lower on the
+same neck and has no mouth: a `jaw` in the same recipe is left out.
 
 ## How they are used
 
