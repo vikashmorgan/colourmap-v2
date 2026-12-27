@@ -35,6 +35,8 @@ import {
   type RideEvent,
   type RidePad,
   RUN,
+  rollingOnFoot,
+  rollOnFoot,
   SEAT,
   SPIT,
   SPRINT_ON_FOOT,
@@ -897,6 +899,37 @@ describe('the lizard men of the story', () => {
     return r;
   };
   const near = (r: Ride): [number, number] => [r.you.pos[0], r.you.pos[1] + 9];
+
+  it('cannot get hold of you in a roll, nor can you fire in one', () => {
+    const r = alone();
+    expect(rollOnFoot(r, go({ x: 1 }))).toBe(true);
+    const seen = run(r, 0.3, go({ x: 1, fire: true }));
+    expect(rollingOnFoot(r)).toBe(true);
+    expect(types(seen)).not.toContain('shot');
+    // To the right, still facing the same way.
+    expect(r.you.pos[0]).toBeLessThan(-1.5);
+    expect(r.you.pos[1]).toBeCloseTo(0);
+    expect(r.you.yaw).toBe(0);
+    ambush(r, FLAT, 'lizardman', near(r));
+    r.crabs[0].state = 'run';
+    const life = r.life;
+    const at = r.you.pos;
+    for (let i = 0; i < 600; i++) {
+      r.you.pos = at;
+      r.you.roll = { way: 'ahead', t: 0.1 };
+      stepRide(r, FLAT, STILL, 1 / 60);
+    }
+    expect(types(takeEvents(r))).not.toContain('nip');
+    expect(r.life).toBe(life);
+    run(r, 6);
+    expect(r.life).toBeLessThan(life);
+  });
+
+  it('leave you no roll in the saddle', () => {
+    const r = quiet();
+    expect(rollOnFoot(r, go({ x: 1 }))).toBe(false);
+    expect(r.you.roll).toBeUndefined();
+  });
 
   it('leave the lizard out of it: it neither follows nor carries you', () => {
     const r = alone();

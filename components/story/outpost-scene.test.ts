@@ -140,6 +140,11 @@ describe('the hidden outpost in the story', () => {
     expect(told.at(-1)?.line?.who).toBe('The keeper of the radio');
   });
 
+  it('has no rolling in a talk', () => {
+    expect(s.roll()).toBe(false);
+    expect(s.walker.roll).toBeFalsy();
+  });
+
   it('goes on from him to the detective, with the same lights all the time', () => {
     const n = lights();
     s.goOn();

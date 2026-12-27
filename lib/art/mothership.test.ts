@@ -33,6 +33,7 @@ import {
   YOUR_SHIP,
 } from './mothership';
 import { PIRATES } from './pirates';
+import { ROLL, startRoll } from './roll';
 
 const walk = (s: Ship, secs: number, pad = { x: 0, y: 1, run: true }) => {
   for (let t = 0; t < secs; t += 1 / 30) stepShip(s, pad, 1 / 30);
@@ -294,5 +295,24 @@ describe('the walkway in the neon tube', () => {
     expect(beltAt(s, [0, TUBE.z0 + 8])).toBe(0);
     expect(beltAt(s, [-2, 0])).toBe(0);
     expect(beltAt(rebelShip(), [-2, 40])).toBe(0);
+  });
+});
+
+describe('a roll in the hangar', () => {
+  it('goes the way you point, stops at a wall, and leaves you facing the same way', () => {
+    const s = rebelShip();
+    s.you.yaw = 0;
+    const [x, z] = s.you.pos;
+    expect(startRoll(s.you, { x: 0, y: -1 })).toBe(true);
+    walk(s, 0.8, IDLE);
+    expect(s.you.pos[0]).toBeCloseTo(x);
+    expect(z - s.you.pos[1]).toBeCloseTo(ROLL.far, 1);
+    expect(s.you.yaw).toBe(0);
+    for (let i = 0; i < 20; i++) {
+      walk(s, 0.3, IDLE);
+      startRoll(s.you, { x: 1, y: 0 });
+      walk(s, 0.8, IDLE);
+    }
+    expect(roomOf(s)).toBe('hangar');
   });
 });

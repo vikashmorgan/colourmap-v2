@@ -142,7 +142,11 @@ export default function Mothership() {
         sceneRef.current?.act();
         return;
       }
-      if (down && (k === 'q' || k === 'r')) {
+      if (down && k === 'r') {
+        if (!e.repeat) sceneRef.current?.roll();
+        return;
+      }
+      if (down && (k === 'q' || k === 'f')) {
         if (sceneRef.current?.status().atPod) stepRef.current(k === 'q' ? -1 : 1);
         return;
       }
@@ -582,38 +586,58 @@ export default function Mothership() {
           </button>
         )}
         {status.armed && !choosing && (
-          <>
+          <button
+            type="button"
+            data-testid="gun"
+            aria-label={`Change gun, now ${GUNS[status.gun].name}`}
+            {...tap(() => sceneRef.current?.swapGun())}
+            style={{ ...pill, pointerEvents: 'auto' }}
+          >
+            {GUNS[status.gun].name}
+          </button>
+        )}
+        {!choosing && !status.launching && (
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
             <button
               type="button"
-              data-testid="gun"
-              aria-label={`Change gun, now ${GUNS[status.gun].name}`}
-              {...tap(() => sceneRef.current?.swapGun())}
-              style={{ ...pill, pointerEvents: 'auto' }}
-            >
-              {GUNS[status.gun].name}
-            </button>
-            <button
-              type="button"
-              data-testid="fire"
-              {...fire}
+              data-testid="roll"
+              {...tap(() => sceneRef.current?.roll())}
               style={{
-                width: 96,
-                height: 96,
+                ...pill,
+                width: 72,
+                height: 72,
                 borderRadius: '50%',
-                border: '1px solid rgba(242,172,58,0.9)',
-                background: 'rgba(120,48,20,0.55)',
-                boxShadow: '0 0 24px rgba(255,140,50,0.4)',
-                color: '#F5ECDC',
-                fontFamily: serif,
-                fontSize: 20,
-                cursor: 'pointer',
-                touchAction: 'none',
+                padding: 0,
+                fontSize: 16,
                 pointerEvents: 'auto',
               }}
             >
-              Fire
+              Roll
             </button>
-          </>
+            {status.armed && (
+              <button
+                type="button"
+                data-testid="fire"
+                {...fire}
+                style={{
+                  width: 96,
+                  height: 96,
+                  borderRadius: '50%',
+                  border: '1px solid rgba(242,172,58,0.9)',
+                  background: 'rgba(120,48,20,0.55)',
+                  boxShadow: '0 0 24px rgba(255,140,50,0.4)',
+                  color: '#F5ECDC',
+                  fontFamily: serif,
+                  fontSize: 20,
+                  cursor: 'pointer',
+                  touchAction: 'none',
+                  pointerEvents: 'auto',
+                }}
+              >
+                Fire
+              </button>
+            )}
+          </div>
         )}
       </nav>
       {inRoom && <ThroneRoom onLeave={leave} back="Back to the temple" />}

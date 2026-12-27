@@ -36,6 +36,7 @@ import {
   temple,
 } from '@/components/mothership/rooms';
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
+import { onFoot } from '@/components/mothership/tumble';
 import { buildPirate, type PirateView } from '@/components/pirates/crew';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { letGo } from '@/components/space/let-go';
@@ -77,6 +78,7 @@ import {
 } from '@/lib/art/mothership';
 import { PIRATES, type PirateId } from '@/lib/art/pirates';
 import { robotById } from '@/lib/art/robots';
+import { startRoll } from '@/lib/art/roll';
 import { EMBER_KINDS, type EmberKind } from '@/lib/art/space';
 import {
   armed,
@@ -452,6 +454,11 @@ export class MothershipScene {
     return done;
   }
 
+  /** Rolls the way the stick points. */
+  roll(): boolean {
+    return this.ship.launch < 0 && startRoll(this.ship.you, this.pad);
+  }
+
   /** Changes gun. */
   swapGun(): GunId {
     this.invasion.gun = otherGun(this.invasion.gun);
@@ -538,12 +545,11 @@ export class MothershipScene {
     // You.
     const y = this.you.group;
     y.position.set(s.you.pos[0], s.you.y, s.you.pos[1]);
-    y.rotation.y = s.you.yaw;
+    y.rotation.set(0, s.you.yaw, 0);
     y.visible = s.launch < 0;
     // The walkway takes your feet along with you.
     if (s.launch < 0) this.feet.steps.carried(0, beltAt(s, s.you.pos) * WALKWAY.speed * dt);
-    this.feet.go(y, dt);
-    this.you.update(t, 0, this.feet);
+    onFoot(this.you, this.feet, s.you.roll, t, dt);
     this.drawFight(dt);
     this.you.flow(dt);
     for (const r of this.rebels) {
@@ -608,7 +614,8 @@ export class MothershipScene {
     this.sinceShot += dt;
     if (inv.events.some((e) => e.type === 'shot')) this.sinceShot = 0;
     // The gun comes up while there is something to shoot, or while you fire.
-    const up = out && (this.fire || inv.target !== null || this.sinceShot < 1);
+    const up =
+      out && !this.ship.you.roll && (this.fire || inv.target !== null || this.sinceShot < 1);
     this.aimUp += ((up ? 1 : 0) - this.aimUp) * Math.min(1, dt * 14);
     const target = inv.crabs.find((c) => c.id === inv.target);
     const view = target && this.crabs.get(target.id);

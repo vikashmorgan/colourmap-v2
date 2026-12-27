@@ -30,6 +30,7 @@ import {
   type TaleEvent,
   viewOf,
 } from '@/lib/art/outpost-tale';
+import { dropRoll } from '@/lib/art/roll';
 import type { Answer } from '@/lib/art/story';
 import { Canyon } from './canyon';
 import { deadRadio } from './dead-radio';
@@ -144,13 +145,21 @@ export class OutpostScene extends TownScene {
     this.follow(stepTale(this.tale, this.walker.pos, dt, this.heard));
     const { stage } = this.tale;
     if (stage === 'in' || stage === 'lamp') super.walk(dt);
-    else this.walker.speed = 0;
+    else {
+      this.walker.speed = 0;
+      dropRoll(this.walker);
+    }
     this.shine(dt);
     this.marker.show(goalOf(this.tale, this.walker.pos)?.at ?? null, this.ground);
     this.marker.update(this.camera);
     if (this.canyon)
       this.canyon.update(this.camera, this.walker.pos[0] < WATCHED && stage === 'in');
     this.say();
+  }
+
+  override roll(): boolean {
+    const { stage } = this.tale;
+    return (stage === 'in' || stage === 'lamp') && super.roll();
   }
 
   private follow(events: TaleEvent[]) {
