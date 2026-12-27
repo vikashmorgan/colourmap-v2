@@ -8,6 +8,7 @@ class FakeScene {
   pad = { x: 0, y: 0, fire: false };
   onStatus: (s: RideStatus) => void = () => {};
   onEvents = () => {};
+  onTrail: (e: 'near' | 'sting' | 'enter') => void = () => {};
   act = vi.fn();
   gather = vi.fn();
   leap = vi.fn();
@@ -25,12 +26,29 @@ class FakeScene {
   status = () => status(this.now);
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { who?: string; game?: boolean; boss?: boolean },
+    readonly opts: { who?: string; game?: boolean; boss?: boolean; trail?: boolean },
   ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
   }
 }
+const router = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+const sting = vi.hoisted(() => ({
+  start: vi.fn(),
+  fetch: vi.fn(),
+  play: vi.fn(),
+  dispose: vi.fn(),
+}));
+vi.mock('@/components/ride/sting', () => ({
+  Sting: class {
+    start = sting.start;
+    fetch = sting.fetch;
+    play = sting.play;
+    dispose = sting.dispose;
+  },
+}));
+vi.mock('@/components/town/scene', () => ({}));
 vi.mock('@/components/ride/scene', () => ({ RideScene: FakeScene }));
 vi.mock('@/components/ThroneRoom', () => ({
   default: ({ onLeave }: { onLeave: () => void }) => (
@@ -366,5 +384,33 @@ describe('LizardRide', () => {
     expect(screen.queryByRole('button', { name: 'Back to Mars' })).toBeNull();
     fireEvent.keyDown(window, { key: 'f' });
     expect(s.pause).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the trail to the Rebel town', () => {
+  it('has a way to its beginning on the dunes, and none in the game', async () => {
+    await mount();
+    const link = screen.getByRole('link', { name: 'Trail to the Rebel town' });
+    expect(link.getAttribute('href')).toBe('/geometry-field/ride?trail=1');
+    cleanup();
+    render(<LizardRide game />);
+    expect(screen.queryByRole('link', { name: 'Trail to the Rebel town' })).toBeNull();
+  });
+
+  it('fetches the town on the way, plays the guitar, and goes in under the sand', async () => {
+    render(<LizardRide trail />);
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    const [s] = FakeScene.made;
+    expect(s.opts.trail).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Trail to the Rebel town' })).toBeNull();
+    s.onTrail('near');
+    expect(router.prefetch).toHaveBeenCalledWith('/rebel-town?from=trail');
+    expect(sting.fetch).toHaveBeenCalled();
+    s.onTrail('sting');
+    expect(sting.play).toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+    s.onTrail('enter');
+    expect(s.pause).toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith('/rebel-town?from=trail');
   });
 });
