@@ -225,24 +225,23 @@ feels things so humanly", then "our new robot's main character. Also seen from b
 characters also seen from back, so then you can play them". An original character in the mood of a
 noir detective, not a copy of anyone else's.
 
-- **Seen from behind**, as you mostly see him: a long dark leather coat, seven bronze vertebrae down
-  its back with light between them, three plates on his left shoulder, a high collar, and the left
-  of his skull open on turning clockwork. He has no hair: "hair is not for robots".
-- **From the front**: a cast bronze face with **round black glass eyes in metal rims**, like round
-  sunglasses, the coat worn open over metal ribs and a tie of metal links, a belt buckle of seven rings.
-- **A detective's hat** (asked 2026-12-26: "needs a detective hat and a bit more of a robo feel"; it
-  replaces the earlier "without the hat", and the tilted one was chosen out of three): worn brown
-  felt with a dark red band and a small brass gear pinned to it, pushed over to his right, so the
-  gears turn in the open under the raised brim.
-- **More machine**: gaps and slotted screws between the plates of his face, the left cheek open on
-  two small pistons, cables down the neck, and overlapping metal ribs under the tie instead of a
-  shirt.
-- **Gears instead of a brain** (asked 2026-12-26: "it needs gear heads inside … gear head instead of a
-  brain, so there's still gears working around them", "his eyes should be like round, like
-  sunglasses … round and black glass with metal around it"): eight toothed wheels in brass, copper and
-  steel and one balance wheel sit in the open skull, facing front and back, with a warm light behind
-  them. Wheels that touch turn against each other by their teeth; the balance wheel swings to and
-  fro. They never stop, also when he stands.
+- **A new look** (asked 2026-12-26 and 27: "I really don't like Nick Valentine's head. I think it needs
+  to be much more robot-y", "his shoulder plate doesn't work", "it needs to have a proper … col, a bit
+  like a blazer … a bit like a captain coat", "I love the hands for Nick Valentine. Just his back has to
+  be … just cloth"). It replaces the human face, the gears in the skull and the open spine.
+- **Seen from behind**, as you mostly see him: whole brown cloth from the collar to the hem, split
+  behind over his legs. No spine, no plates, no lights. He has no hair: "hair is not for robots".
+- **His head**: a dark steel barrel with three round black lenses in bronze rings and big round ears
+  like headphones. Nothing human in it.
+- **His hat**: the tilted detective's hat, low and plain, dark brown felt with a black band and a wide
+  brim (asked 2026-12-27: "brown jacket and wider hat"), no gear on it.
+- **His coat**: a long captain's coat, always open: brown leather, a blazer collar all the way round,
+  wide pointed lapels in glossy darker brown with a thin bronze edge, four flat buttons, shorter in
+  front than behind.
+- **Under it** (chosen 2026-12-27 out of three: "Old paint and black glass"): one square chest plate in
+  old, chipped green paint with a round black glass in a bronze ring, over a dark ribbed waist. No tie.
+- **More machine**: big bronze hands, open forearms with rods and red cables, and knees and shins of
+  bare metal in old, chipped green paint.
 - **He walks his own way**: heel first, rolling off the toes, arms heavy; from about half speed he
   leans in and runs. The coat follows his legs: the leg in front pushes it open, the calf behind
   lifts it, speed streams it back. Standing, he puts his weight on one leg, looks about, and his
