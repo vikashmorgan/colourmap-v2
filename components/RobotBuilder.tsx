@@ -33,9 +33,11 @@ import {
   FOREARMS,
   HEADS,
   isCape,
+  isHat,
   isLamp,
   LIGHTS,
   MOUTHS,
+  onTop,
   PACK_CHOICES,
   PADS,
   PAINTS,
@@ -44,11 +46,11 @@ import {
   SIZES,
   STARTS,
   shuffled,
-  TOPS,
   TRIMS,
   TROUSER_CLOTHS,
   TROUSER_CUTS,
   takesMouth,
+  wornOver,
 } from '@/lib/art/robot-build';
 import { keepRobot, loadRobot, meetRobot } from '@/lib/my-robot';
 
@@ -313,7 +315,10 @@ export default function RobotBuilder() {
           type="button"
           className="rb-box"
           aria-pressed={build[key] === o.id}
-          onClick={() => change({ [key]: o.id })}
+          // The suit comes in the colour of the picture it was made from.
+          onClick={() =>
+            change({ [key]: o.id, ...(o.id === 'rider' && key === 'coat' && { dye: 'ochre' }) })
+          }
         >
           {o.hex && <span aria-hidden className="rb-dot" style={{ background: o.hex }} />}
           {o.name}
@@ -375,8 +380,11 @@ export default function RobotBuilder() {
           },
         ];
       case 'head':
+        // Under the rider's helmet nothing of the head shows.
+        if (build.bubble === 'rider') return [{ name: 'Hats', choices: boxes('bubble', BUBBLES) }];
         return [
           { name: 'Shape', choices: boxes('head', HEADS) },
+          { name: 'Hats', choices: boxes('bubble', wornOver(build.head)) },
           // A lamp is all there is to a head.
           ...(isLamp(build.head) ? [] : [{ name: 'Eyes', choices: boxes('eyes', EYES) }]),
           ...(takesMouth(build) ? [{ name: 'Mouth', choices: boxes('mouth', MOUTHS) }] : []),
@@ -384,12 +392,15 @@ export default function RobotBuilder() {
             ? []
             : [
                 { name: 'Ears', choices: boxes('ears', EARS) },
-                { name: 'On top', choices: boxes('top', TOPS) },
+                ...(isHat(build.bubble)
+                  ? []
+                  : [{ name: 'On top', choices: boxes('top', onTop(build.bubble)) }]),
                 { name: 'Size', choices: boxes('size', SIZES) },
               ]),
-          { name: 'Helmet', choices: boxes('bubble', BUBBLES) },
         ];
       case 'body':
+        // The rider's suit covers the rest.
+        if (build.coat === 'rider') return [{ name: 'Build', choices: boxes('build', BUILDS) }];
         return [
           { name: 'Chest', focus: 'chest', choices: boxes('chest', CHESTS) },
           { name: 'Arms', focus: 'chest', choices: boxes('arms', ARMS) },
@@ -402,18 +413,23 @@ export default function RobotBuilder() {
           { name: 'Capes', choices: boxes('back', CAPE_CHOICES) },
           ...(isCape(build.back) ? [{ name: 'Cape colour', choices: boxes('capeDye', DYES) }] : []),
         ];
-      case 'clothes':
-        return [
-          { name: 'Jacket', choices: boxes('coat', COATS) },
-          ...(build.coat === 'none'
-            ? []
-            : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }]),
+      case 'clothes': {
+        const legs = [
           { name: 'Legs', choices: boxes('cut', TROUSER_CUTS) },
           ...(build.cut === 'thin'
             ? []
             : [{ name: 'Cloth', choices: boxes('cloth', TROUSER_CLOTHS) }]),
           { name: 'Knees', choices: boxes('pads', PADS) },
         ];
+        return [
+          { name: 'Jacket', choices: boxes('coat', COATS) },
+          ...(build.coat === 'none'
+            ? []
+            : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }]),
+          // The rider's suit has its own legs.
+          ...(build.coat === 'rider' ? [] : legs),
+        ];
+      }
       case 'paint':
         return [
           { name: 'Main', choices: pots('Main paint', 'main') },

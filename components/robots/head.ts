@@ -9,14 +9,17 @@
 
 import * as THREE from 'three';
 import { letGo, V } from '@/components/dali/solids';
+import { stuffs } from '@/components/mothership/tailor';
 import { join, mesh } from '@/components/pirates/paint';
 import { type DomeKind, putDome } from './domes';
 import { EARS, type EarKind } from './ears';
 import { FACES, type FaceKind } from './faces';
+import { type HatKind, putHat } from './hats';
 import { JAW_WINS, JAWS, type JawKind } from './jaws';
 import { beside, hang, type Shop, type Site, shop, type Tone } from './kit';
 import { type LampKind, putLamp } from './lamps';
 import { NECKS, type NeckKind } from './necks';
+import { riderHelmet } from './rider-helmet';
 import { cropped, SKULLS, type SkullKind, shorten, skullSkin, under, type Window } from './skulls';
 import { TONES, type ToneKind } from './tones';
 import { TOPS, type TopKind } from './tops';
@@ -35,6 +38,10 @@ export interface Recipe {
   glass?: DomeKind;
   neck?: NeckKind;
   tops?: TopKind[];
+  /** A hat on it, in place of its dome and whatever stands on top. */
+  hat?: HatKind;
+  /** Inside something, like the glass bubble: no aerial anywhere on it. */
+  covered?: boolean;
   tone: ToneKind | Tone;
 }
 
@@ -44,6 +51,15 @@ export interface LampRecipe {
   neck?: NeckKind;
   tone: ToneKind | Tone;
 }
+
+/** A rider's helmet over the whole head: none of it shows. */
+export interface HelmetRecipe {
+  helmet: 'rider';
+  neck?: NeckKind;
+  tone: ToneKind | Tone;
+}
+/** Any head there is. */
+export type AnyHead = Recipe | LampRecipe | HelmetRecipe;
 
 export interface RobotHead {
   group: THREE.Group;
@@ -63,8 +79,15 @@ export function putEar(s: Site, kind: EarKind, side: number, at: THREE.Vector3, 
   return o;
 }
 
+/** An ear under a hat, `room` metres below its brim: one that stands up is laid back, a big one is smaller. */
+function underBrim(ear: THREE.Group, kind: EarKind, side: number, room: number) {
+  if (kind === 'wings' || kind === 'exhaust') ear.rotateZ(-side * 1.55);
+  const high = new THREE.Box3().setFromObject(ear, true).max.y - ear.getWorldPosition(V(0, 0, 0)).y;
+  ear.scale.multiplyScalar(THREE.MathUtils.clamp(room / high, 0.6, 1));
+}
+
 export function robotHead(
-  r: Recipe | LampRecipe,
+  r: AnyHead,
   env: THREE.Texture | null,
   fine = true,
   p: Shop = shop(env, fine),
@@ -76,11 +99,16 @@ export function robotHead(
     putLamp({ p, g, t }, r.lamp, V(0, -0.108, -0.012), 1.18);
     return finish(g);
   }
-  const full = r.glass ? cropped(SKULLS[r.skull]) : SKULLS[r.skull];
+  if ('helmet' in r) {
+    if (r.neck) NECKS[r.neck]({ p, g, t }, g);
+    riderHelmet({ p, g, t });
+    return finish(g);
+  }
+  const full = r.glass || r.hat ? cropped(SKULLS[r.skull]) : SKULLS[r.skull];
   const k = r.short ? shorten(full) : full;
   // A short head sits lower, so that it stands on the same neck.
   const top = hang(g, V(0, r.short ? Math.min(under(full), -0.1) - under(k) : 0, 0));
-  const s: Site = { p, g: top, t };
+  const s: Site = { p, g: top, t, covered: r.covered || !!r.hat };
   const jaw = r.short ? undefined : r.jaw;
   const look = { on: k.whole, y: k.eye, k: k.size };
   const face = FACES[r.face];
@@ -92,17 +120,21 @@ export function robotHead(
   face.more(s, look);
   if (jaw) JAWS[jaw](s, k.whole, k.mouth);
   if (r.neck) NECKS[r.neck]({ ...s, g }, g);
-  for (const top of r.glass ? [] : (r.tops ?? [])) TOPS[top](s, k);
-  if (r.glass) putDome(s, k, r.glass);
+  for (const top of r.glass || r.hat ? [] : (r.tops ?? [])) TOPS[top](s, k);
+  if (r.glass && !r.hat) putDome(s, k, r.glass);
   const [y, z] = k.ear;
   [r.ears].flat().length &&
     [-1, 1].forEach((side, i) => {
       const kind = Array.isArray(r.ears) ? r.ears[i] : r.ears;
       if (!kind) return;
       const x = beside(k.whole, side, y, z) - 0.001;
-      putEar(s, kind, side, V(side * x, y, z), r.earSize ?? 1);
+      const ear = putEar(s, kind, side, V(side * x, y, z), r.earSize ?? 1);
+      if (r.hat) underBrim(ear, kind, side, (k.high ?? 0) - y);
     });
-  return finish(g);
+  const head = finish(g);
+  // After the rest is joined: a hat's leather is laid by its own metres.
+  if (r.hat) putHat(g, k, r.hat, stuffs(env)).position.add(top.position);
+  return head;
 }
 
 /** Joins what stands still, and each thing that turns, and keeps hold of what turns. */

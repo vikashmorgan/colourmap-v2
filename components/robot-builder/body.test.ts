@@ -70,6 +70,25 @@ describe('a robot from the choices', () => {
     r.dispose();
   });
 
+  it('wears a hat on its head, a helmet in place of it, and no antennas in the bubble', () => {
+    const on = (b: Partial<RobotBuild>) => choiceOf({ ...DEFAULT_BUILD, ...b });
+    expect(on({}).head).toMatchObject({ hat: undefined, covered: false });
+    expect(on({ bubble: 'teeth' }).head).toMatchObject({ skull: 'block', hat: 'teeth' });
+    expect(on({ bubble: 'glass' }).head).toMatchObject({ hat: undefined, covered: true });
+    const rider = on({ bubble: 'rider' });
+    expect(rider.head).toBeUndefined();
+    expect(rider.lamp).toMatchObject({ helmet: 'rider', tone: { plate: DEFAULT_BUILD.main } });
+  });
+
+  it("wears the rider's suit in its colour, with no jacket and no thin legs under it", () => {
+    const suit = { coat: 'rider', dye: 'ochre' } as const;
+    expect(choiceOf({ ...DEFAULT_BUILD, ...suit }).suit?.base).toBe('#b27d22');
+    expect(choiceOf(DEFAULT_BUILD).suit).toBeUndefined();
+    const r = built(suit);
+    expect(r.rise).toBe(0);
+    r.dispose();
+  });
+
   it('breathes', () => {
     const r = built();
     const posed = () => {

@@ -229,6 +229,8 @@ export interface Site {
   p: Shop;
   g: THREE.Group;
   t: Tone;
+  /** Something is worn over the head, so no aerial stands on it. */
+  covered?: boolean;
 }
 
 /* ── Where the skin of a skull is ─────────────────────────── */
@@ -471,7 +473,7 @@ export function blown(s: Pick<Site, 'p'>, g: THREE.Object3D, line: [number, numb
   turned(s, g, line, s.p.shine(), 56).renderOrder = 3;
 }
 
-/** A straight aerial: a foot with a coil, a thin rod, a bead on top. */
+/** A straight aerial: a foot with a coil, a thin rod, a bead on top. None under a hat or in a bubble. */
 export function aerial(
   s: Site,
   g: THREE.Object3D,
@@ -480,6 +482,7 @@ export function aerial(
   k = 1,
   lit = false,
 ) {
+  if (s.covered) return;
   const { p, t } = s;
   const way = to.clone().sub(from);
   const L = way.length();

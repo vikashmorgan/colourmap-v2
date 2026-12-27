@@ -183,12 +183,43 @@ describe('the robot builder', () => {
     expect(parts()).not.toContain('Mouth');
   });
 
-  it('offers nothing but a helmet for a head that is a lamp', async () => {
+  it('offers a head that is a lamp only what goes round all of it, and no hat', async () => {
     await open();
     tab('Head', 'Shape');
     tap('Light bulb');
-    expect(parts()).toEqual(['Shape', 'Helmet']);
+    expect(parts()).toEqual(['Shape', 'Hats']);
     expect(saved().head).toBe('bulb');
+    tab('Head', 'Hats');
+    expect(screen.queryByRole('button', { name: 'Cowboy hat' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Glass bubble' })).toBeTruthy();
+  });
+
+  it('puts one hat on at a time, with nothing on top, and a helmet over the whole head', async () => {
+    await open();
+    tab('Head', 'Hats');
+    tap('Crocodile hat');
+    expect(saved().bubble).toBe('teeth');
+    expect(parts()).not.toContain('On top');
+    tap('Glass bubble');
+    expect(saved().bubble).toBe('glass');
+    tab('Head', 'On top');
+    expect(screen.queryByRole('button', { name: 'Antennas' })).toBeNull();
+    tab('Head', 'Hats');
+    tap('Rider helmet');
+    expect(parts()).toEqual(['Hats']);
+    tap('Nothing');
+    expect(parts()).toContain('Eyes');
+    expect(parts()).toContain('On top');
+  });
+
+  it("gives the rider's suit in ochre, in place of chest, arms and legs", async () => {
+    await open();
+    tab('Clothes');
+    tap('Rider suit');
+    expect(saved()).toMatchObject({ coat: 'rider', dye: 'ochre' });
+    expect(parts()).toEqual(['Jacket', 'Jacket colour']);
+    tab('Body');
+    expect(parts()).toEqual(['Build']);
   });
 
   it('walks, and stands again', async () => {

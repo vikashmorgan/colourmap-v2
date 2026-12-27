@@ -21,6 +21,12 @@ Build your own robot on Mars: `/robot-builder`.
 - "ability to have the heads without that lower compartment, so they look a bit more smaller heads."
 - From his phone: "chrome two bottles should be in paint like main paint"; "Make more bottle options
   lighter"; "Forget rings in the background"; "Ability to go up and down as well not just left right".
+- With a picture of a rider on a jet bike (evening of 2026-12-27): "you can make your suit a clothing style
+  that has this style. And we can also make a head that has a helmet and 3 different cowboy hats. One with
+  … round sunglasses on it … not too much looking down … Another normal cowboy hat with a little bit of a
+  different shape … And the third one with crocodile teeth all around … And also an army hat, you know,
+  those American Vietnam army hats … And when you have a hat, you don't have the antennas like going
+  through them. … Same with the glass bubble."
 
 ## The way in
 
@@ -58,9 +64,20 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   cables, and no discs on its shoulder plates. "Red Coat" is his second choice, `.coat`. "Red Cap" is the poncho robot with two glass eyes in
   place of the slanted ones.
 - **Head**: the head, its size (whole, or small without the lower part), eyes, mouth and chin, ears,
-  what is on top, and the glass bubble. The bubble makes itself big enough for the head and ears; long antennas stick out of it. A small head, and a head whose
+  what is on top, and what is worn over it. A small head, and a head whose
   own shape is a mouth, take no other mouth. On top can be a glass dome too, empty or with a brain or a
-  frog in it. Two heads are only a lamp: with them there is nothing else to choose but the bubble.
+  frog in it. Two heads are only a lamp: with them there is nothing else to choose but the
+  bubble or the rider's helmet.
+- **Hats**, in Head: one thing at a time. Three cowboy hats (sand-brown with round copper goggles pushed up
+  on it and a nearly level brim; dark and flat on top; black-brown with crocodile teeth in its band), a
+  soft jungle hat and a steel helmet under a camouflage cover, a rider's helmet, or the glass bubble.
+  - A hat takes the size of the head it is on, and works on every head but the two lamps. It takes the
+    place of what is on top. Ears that stand up lie back under the brim.
+  - The rider's helmet goes over the whole head: a round shell in the robot's main paint with one black
+    glass from temple to temple. While it is on, the rest of the head has nothing to choose; "Nothing"
+    gives your head back.
+  - The bubble makes itself big enough for all of the head.
+  - No antenna is ever drawn under a hat, a helmet or the bubble, neither those of the ears nor those on top.
 - **Body**: the chest, one of seven or one of the eight simple torsos of `components/robots/torsos.ts`
   ("not too complex and nice from behind"); the arms; painted or bare forearms; slim, classic or big. Cables from the head to
   the shoulders are "not necessary", so there is no choice of them.
@@ -71,7 +88,9 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   capes that work well with the movement"). Each pack sits on whatever covers the back, coat or metal.
   The cape is worked out as real cloth: it blows in the wind while the robot stands, streams when it
   walks, and swings out when you spin it. It takes the place of a pack.
-- **Clothes**: jacket and its colour; loose trousers, trousers in boots, or thin metal legs; the cloth;
+- **Clothes**: the rider's suit, one piece from the neck to the boots in the colour you choose (it starts in
+  ochre), with a black vest of hard pads, black gloves, knee pads and boots; with it the chest, arms and legs
+  have nothing to choose. Or a jacket and its colour; loose trousers, trousers in boots, or thin metal legs; the cloth;
   oval pads on the knees. The poncho is one whole piece: the arms come out under it, not through slits
   ("Poncho can be improved cause it cuts robot").
 - **Paint**: a main and a second paint, from twelve pots or any colour mixed by hand; old chipped paint
@@ -107,6 +126,9 @@ starts from.
 ## Parts for the rest of the game
 
 - `components/robots/packs.ts`: the back packs. `PACKS.jets(site)`, hung at `behind(chest)`.
+- `components/robots/hats.ts` (`hat` in a head's recipe), `components/robots/rider-helmet.ts` (a recipe
+  `{ helmet: 'rider', … }`), `components/mothership/rider-suit.ts` (`riderSuit(bones, mats, dye)`, or `suit`
+  in the choice of `rebelRobot`).
 - `components/robots/bubble.ts`: `glassBubble(site)`, in the head's own space.
 - `components/robots/cape.ts`: `buildCape(kind, …)` for any of `CAPES`, then
   `cape.go(dt, { wind, spin, floor })` after every pose; `floor` is the ground, or the back of what its
