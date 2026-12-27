@@ -151,7 +151,7 @@ import { GoldShot } from './gold-shot';
 import { GroundLight } from './ground-light';
 import type { JungleView } from './jungle';
 import { type GateView, launchGate } from './launch-gate';
-import { letGo } from './let-go';
+import { dropPictures, letGo } from './let-go';
 import { AIR, setHour } from './mars-air';
 import { MARS_BELOW, marsBelow } from './mars-below';
 import { marsArchGate } from './mars-gates';
@@ -422,9 +422,9 @@ export class SpaceScene {
   onStatus: (s: SpaceStatus) => void = () => {};
   onMark: (m: LockMark) => void = () => {};
 
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.5, 12000);
   /** What shiny things mirror in each place, and the one for here. */
   private mirrors: Mirrors;
   private env: THREE.Texture | null = null;
@@ -2297,6 +2297,7 @@ export class SpaceScene {
   }
 
   dispose() {
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.refill);
     this.sound.dispose();

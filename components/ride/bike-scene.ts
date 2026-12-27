@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { groundBlob } from '@/components/drive/vehicles';
 import { yourBody, yourCape } from '@/components/mothership/your-robot';
-import { letGo } from '@/components/space/let-go';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { lightMars } from '@/components/space/mars-night';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
@@ -129,7 +129,10 @@ export class BikeScene {
   private camAt = new THREE.Vector3();
   private look = new THREE.Vector3();
 
-  constructor(canvas: HTMLCanvasElement, opts: { autoplay?: boolean; bike?: BikeId } = {}) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: { autoplay?: boolean; bike?: BikeId; world?: RideWorld } = {},
+  ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
       canvas,
@@ -159,7 +162,7 @@ export class BikeScene {
     this.sun.shadow.bias = -0.001;
     this.sun.shadow.normalBias = 0.02;
 
-    this.world = rideWorld();
+    this.world = opts.world ?? rideWorld();
     this.bike = newBike(this.world.land, START.at, START.yaw);
     this.world.ground.around(...START.at, true);
     this.mount(opts.bike ?? 'racer');
@@ -448,6 +451,7 @@ export class BikeScene {
   }
 
   dispose() {
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     this.view.dispose();
     this.world.ground.dispose();

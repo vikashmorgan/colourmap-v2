@@ -13,6 +13,7 @@ import { Blasts } from '@/components/space/effects';
 import { Dust } from '@/components/space/feel';
 import { buildFighter, type FighterView } from '@/components/space/fighters';
 import { Glow } from '@/components/space/glow';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { PLANET_SUN, paintPlanet, planet, turnPlanet } from '@/components/space/planet';
 import { farSun, SKY, SUN_DIR, spaceEnv, starfield } from '@/components/space/props';
 import { rockShapes } from '@/components/space/rocks';
@@ -420,6 +421,7 @@ export class SharkScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    dropPictures(this.renderer, this.scene);
     this.shark.dispose();
     this.you.dispose();
     for (const v of [...this.pirates.values(), ...this.spare]) v.dispose();
@@ -433,6 +435,6 @@ export class SharkScene {
       }
     });
     this.env.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }

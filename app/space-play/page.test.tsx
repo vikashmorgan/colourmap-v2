@@ -11,9 +11,9 @@ vi.mock('@/components/space/SpaceOffline', () => ({
 import SpacePlayPage, { metadata } from './page';
 
 describe('Space play page', () => {
-  it('is the space game on its own, kept for offline play', () => {
+  it('is the space game on its own, kept for offline play', async () => {
     render(<SpacePlayPage />);
-    expect(screen.getByTestId('space-flight')).toBeDefined();
+    expect(await screen.findByTestId('space-flight')).toBeDefined();
     expect(screen.getByTestId('space-offline')).toBeDefined();
   });
 

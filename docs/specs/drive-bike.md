@@ -111,6 +111,11 @@ The bike you chose and the paint, lights and parts of each bike are kept on this
 are looks, like the sound setting, so they are device-local on purpose. If bikes get parts you earn, they
 belong in the account.
 
+## Waiting
+
+The garage opens behind the red atom ("Rolling out your bike"), and so do the dunes when you first ride out
+("Warming up the jets"): `drive-waiting.md`.
+
 ## In the Mars Rally
 
 The race begins with a choice: your spaceship, or a hover bike, which opens the garage. The race's own rules

@@ -6,6 +6,7 @@ import { DEFAULT_BUILD, type RobotBuild, STARTS, toBuild } from '@/lib/art/robot
 
 class FakeScene {
   static made: FakeScene[] = [];
+  start = vi.fn();
   static fail = false;
   pad = { x: 0, y: 0, guard: false, view: 0 };
   pressed: string[] = [];
@@ -30,6 +31,7 @@ class FakeScene {
   }
 }
 vi.mock('@/components/blade/scene', () => ({ DuelScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 const arenaPlace = vi.hoisted(() => vi.fn((id: string) => ({ id })));
 vi.mock('@/components/blade/arena-place', () => ({ arenaPlace }));
 
@@ -324,6 +326,14 @@ describe('the blade fight on screen', () => {
   it('goes back to the fights when opened from there', () => {
     render(<BladeDuel fights />);
     expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
+  });
+
+  it('keeps the way out over the atom while the place is made', () => {
+    render(<BladeDuel hunt />);
+    const leave = screen.getByRole('link', { name: 'Leave' });
+    const atom = screen.getByTestId('atom');
+    // What comes later in the page lies on top.
+    expect(atom.compareDocumentPosition(leave) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('goes straight to the mounds on a hunt, with a queen at the end of it', async () => {

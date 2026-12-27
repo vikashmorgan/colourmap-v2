@@ -4,6 +4,7 @@ import type { SharkStatus } from '@/components/ride/shark-scene';
 
 class FakeScene {
   static made: FakeScene[] = [];
+  start = vi.fn();
   static broken = false;
   pad = { x: 0, y: 0, fire: false };
   onStatus: (s: SharkStatus) => void = () => {};
@@ -17,6 +18,7 @@ class FakeScene {
   }
 }
 vi.mock('@/components/ride/shark-scene', () => ({ SharkScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
 import MegalodonRide from './MegalodonRide';
 

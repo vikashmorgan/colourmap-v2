@@ -14,11 +14,12 @@ import { marsCacti } from '@/components/space/mars-cacti';
 import { marsCity } from '@/components/space/mars-city';
 import { marsEagles } from '@/components/space/mars-eagles';
 import { marsEggs } from '@/components/space/mars-eggs';
-import { boulders, marsMoon, mesas } from '@/components/space/mars-land';
+import { boulders, desert, marsMoon, mesas } from '@/components/space/mars-land';
 import { dustDevils } from '@/components/space/mars-life';
 import { marsRock } from '@/components/space/mars-rock';
 import { spindrift, stormWall } from '@/components/space/mars-weather';
 import { marsOasis } from '@/components/space/oasis';
+import { later } from '@/components/space/slices';
 import { holdIn, type Post, posts } from '@/lib/art/lizard-land';
 import type { Land } from '@/lib/art/lizard-ride';
 import { cactusPosts, DUNE_CACTI } from '@/lib/art/mars-cacti';
@@ -55,11 +56,52 @@ export function looseRocks(group: THREE.Group): Post[] {
   return out;
 }
 
-/** `hours`: whether day and night pass here. The story tells its own evening, so there they do not. */
+/**
+ * Each big piece waits its turn (slices.ts): inside a Slices the world is only whole at the end.
+ * `hours`: whether day and night pass here. The story tells its own evening, so there they do not.
+ */
 export function rideWorld({ hours = true } = {}): RideWorld {
   const group = new THREE.Group();
-  const ground = new Ground();
-  const rocks = boulders();
+  const world = { group } as RideWorld;
+  const made = {} as Pieces;
+  const make = <K extends keyof Pieces>(name: K, how: () => Pieces[K]) =>
+    later(() => {
+      made[name] = how();
+    });
+  // The desert shapes itself a piece at a time, and the ground reads its heights.
+  make('desert', desert);
+  make('ground', () => new Ground(made.desert));
+  make('rocks', boulders);
+  make('ring', fallenRing);
+  make('city', () => marsCity(MARS_GROUND));
+  make('crystals', () => marsCrystals(MARS_GROUND));
+  make('stones', () => formations(MARS_GROUND));
+  make('cacti', () => marsCacti(DUNE_CACTI, made.ground));
+  make('mesas', mesas);
+  make('oasis', () => marsOasis(MARS_GROUND));
+  make('town', () => desertTown(MARS_GROUND));
+  later(() => Object.assign(world, joined(group, made, hours)));
+  return world;
+}
+
+/** The pieces of the world that take long to make. */
+interface Pieces {
+  desert: ReturnType<typeof desert>;
+  ground: Ground;
+  rocks: THREE.Group;
+  ring: THREE.Object3D;
+  city: ReturnType<typeof marsCity>;
+  crystals: ReturnType<typeof marsCrystals>;
+  stones: THREE.Group;
+  cacti: THREE.Object3D;
+  mesas: THREE.Object3D;
+  oasis: THREE.Object3D;
+  town: THREE.Object3D;
+}
+
+/** Puts them together, with everything that is quick. */
+function joined(group: THREE.Group, made: Pieces, hours: boolean): Omit<RideWorld, 'group'> {
+  const { ground, rocks, ring, city, crystals, stones } = made;
   const loose = looseRocks(rocks);
   // They lie in the desert's dips: here each stands on the dunes instead.
   liftRocks(rocks, ground);
@@ -67,35 +109,31 @@ export function rideWorld({ hours = true } = {}): RideWorld {
   const wall = stormWall();
   const walkers = dustWalkers();
   const eagles = marsEagles(DUNE_KETTLES);
-  const ring = fallenRing();
   ring.position.y += MARS_GROUND;
-  const city = marsCity(MARS_GROUND);
   const eggs = marsEggs();
   eggs.name = 'eggs';
-  const crystals = marsCrystals(MARS_GROUND);
-  const stones = formations(MARS_GROUND);
   const sand = new THREE.Mesh(gullySand(ground.rocks.gullies), marsRock());
   sand.position.y = MARS_GROUND;
   stones.add(sand);
   group.add(
     marsSkyDome(),
     ground.group,
-    mesas(),
+    made.mesas,
     rocks,
     devils,
     wall,
     walkers,
     eggs,
     eagles.mesh,
-    marsCacti(DUNE_CACTI, ground),
+    made.cacti,
     spindrift(),
     ring,
     marsMoon(),
     city.group,
     stones,
     crystals.group,
-    marsOasis(MARS_GROUND),
-    desertTown(MARS_GROUND),
+    made.oasis,
+    made.town,
   );
   // The lizard's shadow climbs with it.
   stones.traverse((o) => {
@@ -109,7 +147,6 @@ export function rideWorld({ hours = true } = {}): RideWorld {
   ];
   const tick = (o: THREE.Object3D, t: number) => (o.userData.tick as (t: number) => void)(t);
   return {
-    group,
     ground,
     land: {
       floor: ground.floor,

@@ -15,12 +15,15 @@ import {
   useRef,
   useState,
 } from 'react';
+import AtomWait from '@/components/AtomWait';
 import LongSecond from '@/components/cover/LongSecond';
 import type { CoverOpts, CoverScene, CoverStatus } from '@/components/cover/scene';
 import { CoverAudio } from '@/components/cover/sound';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
+import { painted } from '@/components/space/first-picture';
+import { inTurns } from '@/components/space/slices';
 import { TowerMusic } from '@/components/tower/music';
 import { COVER_STAGES, GUN, LONG_SECOND, type Part } from '@/lib/art/cover-fight';
 import { coverCue } from '@/lib/art/cover-sound';
@@ -172,14 +175,16 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
       import('@/components/cover/scene'),
       first.current.who === 'yellow' ? meetRobot() : null,
     ])
-      .then(([{ CoverScene }]) => {
-        if (gone) return;
+      .then(async ([{ CoverScene, coverLand }]) => {
+        await painted();
+        const land = await inTurns(coverLand, () => gone);
+        if (!land) return;
         const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
         const { begin } = first.current;
         const stage =
           begin ??
           (Number.isInteger(from) ? Math.max(0, Math.min(COVER_STAGES.length - 1, from)) : 0);
-        scene = new CoverScene(canvas, { stage, light: phone, who: first.current.who });
+        scene = new CoverScene(canvas, { stage, light: phone, who: first.current.who, land });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           audio.still(s.second?.mode === 'choose');
@@ -359,19 +364,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
           This needs WebGL, which this browser has turned off.
         </p>
       )}
-      {!ready && !failed && (
-        <p
-          style={{
-            position: 'absolute',
-            top: '44%',
-            width: '100%',
-            textAlign: 'center',
-            fontSize: 20,
-          }}
-        >
-          Up the mountain
-        </p>
-      )}
+      {!failed && <AtomWait line="Up the mountain" done={ready} />}
       {struck > 0 && (
         // Struck: the edges go red for a moment.
         <div

@@ -52,3 +52,25 @@ export class Slices<T> {
     return (this.made as { it: T }).it;
   }
 }
+
+/** How long a build works at a stretch before the page gets a turn (ms). */
+const STRETCH = 40;
+
+/**
+ * A whole build in turns, while something else is on the screen: between two of them the page can
+ * draw, and answer a tap. Null when `gone` says that nobody waits for it any more.
+ */
+export async function inTurns<T>(
+  build: () => T,
+  gone: () => boolean = () => false,
+): Promise<T | null> {
+  const slices = new Slices(build);
+  while (!slices.done) {
+    await new Promise((turn) => setTimeout(turn, 0));
+    if (gone()) return null;
+    const until = performance.now() + STRETCH;
+    do slices.next();
+    while (!slices.done && performance.now() < until);
+  }
+  return slices.finish();
+}

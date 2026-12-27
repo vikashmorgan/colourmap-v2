@@ -10,6 +10,8 @@ vi.mock('three', async (importOriginal) => {
     setSize() {}
     render() {}
     dispose() {}
+    domElement = document.createElement('canvas');
+    forceContextLoss() {}
   }
   class FakePmrem {
     fromScene() {

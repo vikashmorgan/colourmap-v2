@@ -291,6 +291,14 @@ export function bakeLight(
 /** How many corners are lit at a time when a build is sliced. */
 const BAND = 12000;
 
+interface Lamp {
+  x: number;
+  y: number;
+  z: number;
+  reach: number;
+  power: number;
+}
+
 /** The same light as one job for each band of corners, to be done in any number of turns. */
 function bakeBands(
   geo: THREE.BufferGeometry,
@@ -303,10 +311,7 @@ function bakeBands(
   const n = geo.attributes.normal;
   const out = new Float32Array(p.count * 4);
   // Lamps by the squares of ground they reach, so each point looks only at the few near it.
-  const lamps = new Map<
-    number,
-    { x: number; y: number; z: number; reach: number; power: number }[]
-  >();
+  const lamps = new Map<number, Lamp[]>();
   const square = (x: number, z: number) => Math.floor(x / 64) * 100003 + Math.floor(z / 64);
   for (const { at, reach, power } of spills)
     for (let i = Math.floor((at.x - reach) / 64); i <= Math.floor((at.x + reach) / 64); i++)
@@ -317,6 +322,10 @@ function bakeBands(
         if (here) here.push(lamp);
         else lamps.set(k, [lamp]);
       }
+  // Asked hundreds of thousands of times for a place: plain numbers, and nothing made on the way.
+  const balls = Float64Array.from(shades.flat());
+  const { x: sunX, y: sunY, z: sunZ } = sun;
+  const none: Lamp[] = [];
   const light = (i: number) => {
     const x = p.getX(i);
     const y = p.getY(i);
@@ -326,26 +335,29 @@ function bakeBands(
     const nz = n.getZ(i);
     let near = 1;
     let lit = 1;
-    for (const [sx, sy, sz, r] of shades) {
-      const dx = sx - x;
-      const dy = sy - y;
-      const dz = sz - z;
-      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    for (let b = 0; b < balls.length; b += 4) {
+      const r = balls[b + 3];
+      const dx = balls[b] - x;
+      const dy = balls[b + 1] - y;
+      const dz = balls[b + 2] - z;
+      const dd = dx * dx + dy * dy + dz * dz;
+      const d = Math.sqrt(dd);
       // What stands inside or on the ball is the thing itself.
       if (d < r * 1.12) continue;
-      near *= 1 - 0.85 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d) * (r / d) ** 2;
-      const along = dx * sun.x + dy * sun.y + dz * sun.z;
+      const facing = dx * nx + dy * ny + dz * nz;
+      if (facing > 0) near *= 1 - (0.85 * facing * r * r) / (d * dd);
+      const along = dx * sunX + dy * sunY + dz * sunZ;
       if (along <= 0) continue;
       const soft = 2 + along * 0.04;
-      const past = d * d - along * along;
+      const past = dd - along * along;
       // Well clear of its shadow, as nearly all of them are.
-      if (past >= (r + soft) ** 2) continue;
+      if (past >= (r + soft) * (r + soft)) continue;
       const off = Math.sqrt(Math.max(0, past));
       const k = Math.min(1, Math.max(0, (off - r + soft) / (2 * soft)));
       lit *= k * k * (3 - 2 * k);
     }
     let warm = 0;
-    for (const s of lamps.get(square(x, z)) ?? []) {
+    for (const s of lamps.get(square(x, z)) ?? none) {
       const dx = s.x - x;
       const dz = s.z - z;
       const flat = dx * dx + dz * dz;
@@ -356,7 +368,10 @@ function bakeBands(
       const face = Math.max(0, 0.3 + (0.7 * (dx * nx + dy * ny + dz * nz)) / d);
       warm += (s.power * face * (1 - d / s.reach) ** 2) / (1 + (4 * d) / s.reach);
     }
-    out.set([near, lit, Math.min(warm, 4), ore?.(i) ?? 0], i * 4);
+    out[i * 4] = near;
+    out[i * 4 + 1] = lit;
+    out[i * 4 + 2] = Math.min(warm, 4);
+    out[i * 4 + 3] = ore?.(i) ?? 0;
   };
   geo.setAttribute('aBake', new THREE.BufferAttribute(out, 4));
   return Array.from({ length: Math.ceil(p.count / BAND) }, (_, k) => () => {

@@ -5,9 +5,9 @@
  * choices, the story and free roam. Free roam opens the places, one picture each.
  */
 
-import Link from 'next/link';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { labelFace, lit } from '@/components/drive/lettering';
+import WaitLink from '@/components/WaitLink';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import {
   doorFrom,
@@ -114,16 +114,16 @@ export default function SpaceRobots() {
         </h1>
       </div>
       <nav aria-label={GAME} className="sr-choices">
-        <Link href={STORY_HREF} data-door className="sr-choice sr-main">
+        <WaitLink href={STORY_HREF} line="The story" data-door className="sr-choice sr-main">
           {save ? 'Continue the story ' : 'Story mode'}
           {save && <small>{STEP_NAMES[save.step]}</small>}
-        </Link>
-        <Link href={ROAM_HREF} data-door className="sr-choice">
+        </WaitLink>
+        <WaitLink href={ROAM_HREF} line="Free roam" data-door className="sr-choice">
           Free roam
-        </Link>
-        <Link href="/story" data-door className="sr-quiet">
+        </WaitLink>
+        <WaitLink href="/story" line="The story" data-door className="sr-quiet">
           {save ? 'Start over or sign in' : 'Sign in'}
-        </Link>
+        </WaitLink>
       </nav>
     </main>
   );
@@ -146,15 +146,15 @@ export function Roam() {
       <div className="sr-roam">
         <header className="sr-top">
           <h1 style={lit(32)}>Free roam</h1>
-          <Link href="/robot-builder" prefetch={false} className="sr-pill">
+          <WaitLink href="/robot-builder" line="Your robot" className="sr-pill">
             Your robot
-          </Link>
-          <Link href={FIGHTS_HREF} prefetch={false} className="sr-pill">
+          </WaitLink>
+          <WaitLink href={FIGHTS_HREF} line="Fights" className="sr-pill">
             Fights
-          </Link>
-          <Link href={MENU_HREF} className="sr-pill">
+          </WaitLink>
+          <WaitLink href={MENU_HREF} line="Main menu" className="sr-pill">
             Main menu
-          </Link>
+          </WaitLink>
         </header>
         <ul className="sr-places">
           {PLACES.map((p) => (
@@ -170,10 +170,10 @@ export function Roam() {
 
 function Door({ place }: { place: Place }) {
   return (
-    // Each place is a whole 3D game: it loads when you choose it, not while you look.
-    <Link
+    // Each place is a whole 3D game: it loads when you go for its door, not while you look.
+    <WaitLink
       href={place.href}
-      prefetch={false}
+      line={place.name}
       data-door
       className="sr-place"
       aria-label={`${place.name}: ${place.line}`}
@@ -181,6 +181,6 @@ function Door({ place }: { place: Place }) {
       <img src={place.picture} alt="" />
       <span style={lit('clamp(20px, 1.8vw, 32px)', true)}>{place.name}</span>
       <span style={{ fontSize: 14 }}>{place.line}</span>
-    </Link>
+    </WaitLink>
   );
 }

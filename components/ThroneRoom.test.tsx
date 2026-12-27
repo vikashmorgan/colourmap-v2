@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 class FakeScene {
   static made: FakeScene[] = [];
+  start = vi.fn();
   static broken = false;
   look = vi.fn();
   resize = vi.fn();
@@ -13,6 +14,7 @@ class FakeScene {
   }
 }
 vi.mock('@/components/dali/throne-scene', () => ({ ThroneScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
 import ThroneRoom from './ThroneRoom';
 

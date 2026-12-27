@@ -8,16 +8,21 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { BladeAudio } from '@/components/blade/sound';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import RidePick from '@/components/ride/RidePick';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
+import { Sting } from '@/components/ride/sting';
+import type { RideWorld } from '@/components/ride/world';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
+import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
@@ -25,6 +30,10 @@ import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
+
+/** The road to the Rebel town from its beginning, and the town, coming in from it. */
+export const TRAIL_HREF = '/geometry-field/ride?trail=1';
+export const TOWN_HREF = '/rebel-town?from=trail';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -113,11 +122,17 @@ const WEAPON_SHAPE: Record<Weapon, string> = {
 export default function LizardRide({
   game = false,
   boss = false,
+  trail = false,
 }: {
   game?: boolean;
   /** Starts at the hunt for Emperor Tantrum (docs/specs/drive-tantrum.md). */
   boss?: boolean;
+  /** Starts on the road to the Rebel town (docs/specs/drive-trails.md). */
+  trail?: boolean;
 }) {
+  const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<RideScene | null>(null);
   const [status, setStatus] = useState<RideStatus>(START);
@@ -132,14 +147,17 @@ export default function LizardRide({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    setReady(false);
     let gone = false;
     const keys = new Set<string>();
     const sound = new SpaceSound();
     const blade = new BladeAudio();
+    const sting = new Sting();
     // Browsers only let sound start on a tap or a key.
     const wake = () => {
       sound.start();
       blade.start();
+      sting.start();
     };
     const steer = () => {
       const s = sceneRef.current;
@@ -180,15 +198,20 @@ export default function LizardRide({
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
     // Your robot comes with it, from your account if it is newer there.
-    Promise.all([import('@/components/ride/scene'), meetRobot()])
-      .then(([{ RideScene }]) => {
-        if (gone) return;
-        const scene = new RideScene(canvas, {
-          game,
-          boss,
-          who: loadMainCharacter(),
-          cape: loadMainCape(),
-        });
+    Promise.all([import('@/components/ride/scene'), import('@/components/ride/world'), meetRobot()])
+      .then(async ([{ RideScene }, { rideWorld }]) => {
+        const make = (world: RideWorld) =>
+          new RideScene(canvas, {
+            game,
+            boss,
+            trail,
+            who: loadMainCharacter(),
+            cape: loadMainCape(),
+            world,
+            autoplay: false,
+          });
+        const scene = await openPlace(rideWorld, make, () => gone);
+        if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -202,6 +225,19 @@ export default function LizardRide({
             if (swing) blade.play(swing);
           }
         };
+        scene.onTrail = (e) => {
+          if (e === 'near') {
+            // The town's code comes while you ride, so the sand need not hide for long.
+            sting.fetch();
+            routerRef.current.prefetch(TOWN_HREF);
+            import('@/components/town/scene').catch(() => {});
+          } else if (e === 'sting') sting.play();
+          else {
+            scene.pause();
+            routerRef.current.push(TOWN_HREF);
+          }
+        };
+        scene.start();
         setReady(true);
       })
       .catch(() => {
@@ -223,10 +259,11 @@ export default function LizardRide({
       window.removeEventListener('keydown', wake);
       sound.dispose();
       blade.dispose();
+      sting.dispose();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [game, boss]);
+  }, [game, boss, trail]);
 
   /** Through Dalí's painted door: Mars stands still while you are away. */
   const enter = () => {
@@ -309,6 +346,8 @@ export default function LizardRide({
       color: '#F5ECDC',
     }) as const;
 
+  /** The way to the trail stands under the rides, and what is said goes below it. */
+  const pillOut = !game && !trail && !status.scene;
   return (
     <div
       style={{
@@ -330,13 +369,15 @@ export default function LizardRide({
         data-testid="ride-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
-      {(failed || !ready) && (
+      {failed ? (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
         >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Saddling the lizard'}
+          This needs WebGL, which this browser has turned off.
         </p>
+      ) : (
+        <AtomWait line="Saddling the lizard" done={ready} />
       )}
       <header
         style={{
@@ -355,6 +396,14 @@ export default function LizardRide({
             {game ? 'LIZARD RIDER' : 'MARS DUNES'}
           </span>
           {!game && <RidePick on="lizard" />}
+          {pillOut && (
+            <Link
+              href={TRAIL_HREF}
+              style={{ ...pill, justifySelf: 'start', textDecoration: 'none' }}
+            >
+              Trail to the Rebel town
+            </Link>
+          )}
           {game && (
             <div
               style={{
@@ -422,7 +471,7 @@ export default function LizardRide({
             ...(status.scene
               ? { bottom: 'calc(48px + env(safe-area-inset-bottom))' }
               : {
-                  top: `calc(${72 + (status.boss ? 48 : 0) + (status.riddle ? 136 : 0)}px + env(safe-area-inset-top))`,
+                  top: `calc(${72 + (status.boss ? 48 : 0) + (status.riddle ? 136 : 0) + (pillOut ? 56 : 0)}px + env(safe-area-inset-top))`,
                 }),
             left: 16,
             right: 16,

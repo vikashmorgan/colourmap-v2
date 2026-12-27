@@ -85,7 +85,11 @@ export const HUNT: Quest['stages'] = [
   { name: 'The queen', foes: ['mason', 'queen', 'mason'] },
 ];
 
-const dist = (a: Vec2, b: Vec2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const dist = (a: Vec2, b: Vec2) => {
+  const x = a[0] - b[0];
+  const y = a[1] - b[1];
+  return Math.sqrt(x * x + y * y);
+};
 
 /** The nearest spot on a tunnel's middle line, and how far along it that is (m). */
 export function onPath(path: Vec2[], p: Vec2): { at: Vec2; along: number; off: number } {

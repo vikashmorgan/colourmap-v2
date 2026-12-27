@@ -8,6 +8,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push, prefetch }) }));
 
 class FakeScene {
   static made: FakeScene[] = [];
+  start = vi.fn();
   kind: string;
   side: string;
   pad = { x: 0, y: 0, run: false };
@@ -63,6 +64,7 @@ class FakeScene {
   }
 }
 vi.mock('@/components/mothership/scene', () => ({ MothershipScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 vi.mock('@/components/ThroneRoom', () => ({
   default: ({ onLeave, back }: { onLeave: () => void; back: string }) => (
     <button type="button" onClick={onLeave}>

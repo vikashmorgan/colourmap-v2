@@ -1,11 +1,11 @@
-import Link from 'next/link';
+import WaitLink from '@/components/WaitLink';
 
 /** What you can travel with, each with its own page (docs/specs/drive-bike.md, "Choose your ride"). */
 export const RIDES = [
-  { id: 'lizard', name: 'Lizard', href: '/geometry-field/ride' },
-  { id: 'bike', name: 'Hover bikes', href: '/hover-bike' },
-  { id: 'ship', name: 'Spaceship', href: '/space-play' },
-  { id: 'velo', name: 'Bicycle', href: '/petit-velo' },
+  { id: 'lizard', name: 'Lizard', href: '/geometry-field/ride', line: 'Saddling the lizard' },
+  { id: 'bike', name: 'Hover bikes', href: '/hover-bike', line: 'Rolling out your bike' },
+  { id: 'ship', name: 'Spaceship', href: '/space-play', line: 'Out to space' },
+  { id: 'velo', name: 'Bicycle', href: '/petit-velo', line: 'Pumping up the tyres' },
 ] as const;
 export type RideId = (typeof RIDES)[number]['id'];
 
@@ -39,14 +39,15 @@ export default function RidePick({
             {change.label}
           </button>
         ) : (
-          <Link
+          <WaitLink
             key={r.id}
             href={r.href}
+            line={r.line}
             aria-current={r.id === on ? 'page' : undefined}
             style={pill(r.id === on)}
           >
             {r.name}
-          </Link>
+          </WaitLink>
         ),
       )}
     </nav>
