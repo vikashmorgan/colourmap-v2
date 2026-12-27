@@ -104,6 +104,8 @@ export class StoryScene extends RideScene {
   private home = false;
   private crowd: { view: LizardManView; foe: Foe }[] = [];
   private rags = new THREE.Group();
+  /** You walk toward the sun: a little light from behind, so that your robot shows its paint. */
+  private paint = new THREE.PointLight('#ffd9a6', 6, 6, 1.2);
   private thread = new Plume(THREAD);
   private beacon: THREE.Mesh;
   private late: number;
@@ -162,7 +164,14 @@ export class StoryScene extends RideScene {
       lag,
     });
     this.beacon = fires([torch(-30, 2, 1.8, 8, 0), torch(-74, 10, 3, 13, 1.4)]);
-    this.scene.add(this.camp.group, this.wreck.group, this.rags, this.thread.mesh, this.beacon);
+    this.scene.add(
+      this.camp.group,
+      this.wreck.group,
+      this.rags,
+      this.thread.mesh,
+      this.beacon,
+      this.paint,
+    );
     // One of them is made while the desert loads, so the ambush does not stop to build them.
     const up = this.phone ? UP.phone : UP.computer;
     for (let i = 0; i < up; i++) this.shelve(buildLizardMan('lizardman', this.env, i, !this.phone));
@@ -519,6 +528,14 @@ export class StoryScene extends RideScene {
   }
 
   protected moveCamera(dt: number) {
+    this.follow(dt);
+    // Behind his shoulder, wherever the picture is taken from.
+    const { pos, y, yaw } = this.ride.you;
+    const [x, z] = from(pos, yaw, -2.4, -0.8);
+    this.paint.position.set(x, y + 2.4, z);
+  }
+
+  private follow(dt: number) {
     const shot = this.shot();
     this.lie();
     if (!shot || !this.tale.film) {

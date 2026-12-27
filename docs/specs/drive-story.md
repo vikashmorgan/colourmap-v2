@@ -75,7 +75,8 @@ One line of story runs through these steps. Every step but the crash can be play
   picture. Nothing is said over the wide view. No names from other games.
 - **Your ship.** In the story it is sand, chrome and copper, whatever you chose elsewhere (asked 2026-12-27:
   "spaceship is sand chrome copper colour"): sand paint, a chrome nose with a copper collar, copper wing
-  tips behind a chrome line. Its shape, reactors and neon stay yours.
+  tips behind a chrome line. Its shape, reactors and neon stay yours. A little light from behind falls on the
+  ship, and on your robot in the desert, so that neither is a black outline against the sun.
 - **Who you are.** The robot you built in the robot builder, and the yellow robot until you build one, whoever
   is chosen in the rest of the game (asked 2026-12-27: "Okay, make ability to play the robot we made. That's
   the one we use for the story mode."). It is the same in the fight at the tower, coat, cape and all. Signed

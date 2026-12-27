@@ -408,6 +408,8 @@ export class SpaceScene {
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
+  /** In the story the sun is ahead of you: a little light from behind, so that your ship shows its colours. */
+  private paint = new THREE.PointLight('#ffe2bd', 0, 34, 1);
   private sunDisc: THREE.Group;
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
@@ -592,7 +594,7 @@ export class SpaceScene {
     this.scene.fog = new THREE.FogExp2(SKY, SPACE_FOG);
     this.scene.environment = this.env;
 
-    this.scene.add(this.sun, this.fill, this.groundLight.group);
+    this.scene.add(this.sun, this.fill, this.groundLight.group, this.paint);
     const stars = starfield();
     const sunDisc = farSun();
     this.sunDisc = sunDisc;
@@ -1728,6 +1730,11 @@ export class SpaceScene {
     if (this.story) {
       this.sun.position.copy(SUN_DIR).multiplyScalar(100);
       this.sun.intensity = SPACE_SUN;
+      this.paint.intensity = 14;
+      this.paint.position
+        .set(0, 3, 0)
+        .applyQuaternion(this.camera.quaternion)
+        .add(this.camera.position);
       return;
     }
     const k = this.design.planet === 'none' ? 0 : sunsetAt(this.t);
