@@ -16,6 +16,8 @@ const look: Look = {
   turn: [-0.3, 0.4],
   cloth: p.metal('#1a1614', 0.3, 0.55),
   boot: '#2a2422',
+  belt: 'buckle',
+  trim: '#8d8278',
 };
 const box = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
 
@@ -27,13 +29,20 @@ describe('what a pirate stands on', () => {
     expect(box(top).max.y).toBeGreaterThan(1.6);
   });
 
-  it('gives a man no light on his chest, and a robot one', () => {
-    const lights = (human: boolean) => {
-      const { top, m } = frame(p, { ...look, human });
-      return top.children.filter((o) => (o as THREE.Mesh).material === m.glow).length;
+  it('puts a breastplate on, and no light on the chest', () => {
+    const front = (chest?: Look['chest']) => {
+      const { top, m } = frame(p, { ...look, chest });
+      expect(top.children.some((o) => (o as THREE.Mesh).material === m.glow)).toBe(false);
+      return top.children.length;
     };
-    expect(lights(true)).toBe(1);
-    expect(lights(false)).toBe(2);
+    expect(front('cuirass')).toBeGreaterThan(front());
+  });
+
+  it('says where the hips, knees and ankles are', () => {
+    for (const [hip, knee, ankle] of frame(p, look).lines) {
+      expect(hip.y).toBeGreaterThan(knee.y);
+      expect(knee.y).toBeGreaterThan(ankle.y);
+    }
   });
 
   it('hangs an open hand under the wrist, and closes a fist where it is told', () => {
