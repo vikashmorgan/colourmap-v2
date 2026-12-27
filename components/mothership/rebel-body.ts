@@ -483,6 +483,8 @@ export function robotArm(
   covered = false,
   /** Only down to the elbow: another forearm goes on. */
   half = false,
+  /** A round lid on the outside of the big shoulder plate. */
+  discs = true,
 ) {
   const up = new Piece();
   const low = new Piece();
@@ -509,7 +511,7 @@ export function robotArm(
         true,
       ),
     );
-  if (kind === 'shield' && !covered) {
+  if (kind === 'shield' && !covered && discs) {
     // A round lid on the outside, with a slot across it.
     up.add(
       'metal',
