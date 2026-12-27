@@ -11,8 +11,8 @@ link inside it, so neither could be opened on its own.
 
 ## What it is
 
-- **`/fights`** is five pictures and nothing else: Space Combat, Arena Sword Fights, Mound Hunt, Radio Tower and
-  Lizard Rider.
+- **`/fights`** is five pictures, and one small way back to the main menu (`drive-main-menu.md`): Space Combat, Arena
+  Sword Fights, Mound Hunt, Radio Tower and Lizard Rider.
   Stacked on an upright phone, side by side on a wide screen. One tap opens the fight. Names wear the game's lit
   lettering (`drive-design-language.md`).
 - **`/space-combat`** goes straight into the ship battle (`drive-space.md`) in the ship you chose

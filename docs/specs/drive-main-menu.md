@@ -1,0 +1,42 @@
+# Drive: the main menu
+
+Routes: `/space-robots`, `/space-robots/roam`. Code: `lib/art/space-robots.ts` (the name, the places),
+`components/SpaceRobots.tsx`. Pictures: `public/space-robots/`.
+
+## Why
+
+Asked 2026-12-27: "Check … that I can start the story mode, that the menus are good, well designed,
+efficient. Like there was this halo above, this red halo, like the symbol for the planet. We need that as
+a big image for the menu, the main menu. And efficient with the different places where I can enter, and
+the aim now is to work on the story mode. Or free rides, and then I can just freely roam, you know. Those
+are the two options."
+
+Until then the game had no front door: the story, the rides, the towns and the ship each had an address
+of their own, and most of them led back only to the Space game.
+
+## The first screen
+
+- **One picture.** The great red halo of the mothership's command room, standing round a dark planet over
+  the dunes of Mars. The yellow robot stands under it, looking up, with his long shadow toward you. It is
+  made from the game's own desert, moon and robot. One cut for a wide screen, one for an upright phone.
+  The ring breathes slowly (8 s); it stands still when the device asks for less motion.
+- **The name**, Space Robots, in the lit lettering (`drive-design-language.md`), inside the planet.
+- **Two choices.** **Story mode**, the main one, starts the story at once. Once begun it says **Continue
+  the story** with the step you are at, and goes on from there. **Free roam** opens the places.
+- One quiet link under them, "Sign in" ("Start over or sign in" once begun), opens the story's own first
+  page (`drive-story.md`), where both live.
+
+## Free roam
+
+- Eight pictures, one tap each: the lizard, Petit Vélo, the megalodon, Space, Rebel town, Pirate town, the
+  hidden outpost, the mothership. Four to a row on a wide screen, two on an upright phone.
+- Above them: Your robot (the builder), Fights, Main menu.
+- A place loads when it is chosen, not before: each is a whole 3D game.
+- **Every place leads back here** with "All places", where it had "Space" before. The Space game has it in
+  its launch menu and in its Menu. Fights and the story's first page lead back to the main menu.
+
+## Rules
+
+- No login. Full screen, no zoom from quick taps. Also in the Grid, under Play.
+- On a computer the arrow keys go from choice to choice and Enter opens it.
+- A new place to roam is one entry in `PLACES` and one picture, 800 by 560.

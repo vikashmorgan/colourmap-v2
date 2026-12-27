@@ -27,6 +27,7 @@ import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
 import { meetRobot } from '@/lib/my-robot';
@@ -391,11 +392,8 @@ export default function Mothership() {
                 {s === 'rebels' ? 'Rebels' : 'Pirates'}
               </button>
             ))}
-            <Link
-              href="/geometry-field/space"
-              style={{ ...pill, padding: '8px 12px', textDecoration: 'none' }}
-            >
-              Space
+            <Link href={ROAM_HREF} style={{ ...pill, padding: '8px 12px', textDecoration: 'none' }}>
+              All places
             </Link>
           </div>
         </div>

@@ -5,7 +5,9 @@
  * end of the opening. One scene at a time; the step you reach is kept as you go.
  */
 
+import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { MENU_HREF } from '@/lib/art/space-robots';
 import {
   type Answer,
   CLIMB,
@@ -285,6 +287,12 @@ export default function StoryMode({
               </span>
             </form>
           )}
+          <Link
+            href={MENU_HREF}
+            style={{ justifySelf: 'center', padding: '12px 16px', fontSize: 16, color: CREAM }}
+          >
+            Main menu
+          </Link>
         </div>
       </section>
     </Stage>

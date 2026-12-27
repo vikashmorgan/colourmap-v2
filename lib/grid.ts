@@ -157,6 +157,11 @@ export const HUBS: Hub[] = [
     line: 'Stories to get lost in',
     accent: '#e08a3c',
     nodes: [
+      {
+        href: '/space-robots',
+        label: 'Space Robots',
+        line: 'The main menu of the game: the story, and every place to roam',
+      },
       { href: '/entertainment', label: 'Billy', line: "Billy's infinite comic" },
       {
         href: '/geometry-field/drive',

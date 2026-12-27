@@ -85,8 +85,8 @@ describe('LizardRide', () => {
     render(<LizardRide />);
     expect(screen.getByRole('status').textContent).toBe('Saddling the lizard');
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
-    expect(screen.getByRole('link', { name: 'Space' }).getAttribute('href')).toBe(
-      '/geometry-field/space',
+    expect(screen.getByRole('link', { name: 'All places' }).getAttribute('href')).toBe(
+      '/space-robots/roam',
     );
   });
 
