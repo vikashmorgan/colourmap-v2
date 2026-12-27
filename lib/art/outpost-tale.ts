@@ -46,8 +46,9 @@ export const BEFORE: Record<Guest, Spot> = {
 };
 /** Where the crack opens into the camp (x). */
 const MOUTH = -26;
-/** The stops on the way in while the walls turn (x), and how near you are when the next one shows. */
-const STOPS = [-100, -80, -60, -42, MOUTH + 4];
+/** The stops on the way in while the walls turn (x), the last one past the well and its crates; and how
+ * near you are when the next one shows. */
+const STOPS = [-100, -80, -60, -42, MOUTH + 4, -11];
 const PASSED = 5;
 /** How long the last film runs (s). */
 export const LIGHT_TIME = 15;
@@ -231,8 +232,7 @@ export function goalOf(tale: Tale, you: Spot): { name: string; at: Spot; far: nu
   const name = tale.stage === 'in' ? 'Their fire' : 'The one with the hat';
   const far = Math.round(Math.hypot(you[0] - x, you[1] - z));
   const bend = STOPS.find((s) => you[0] < s - PASSED);
-  if (bend === undefined || you[0] > MOUTH)
-    return { name, at: BEFORE[tale.stage === 'in' ? 'keeper' : 'hat'], far };
+  if (bend === undefined) return { name, at: BEFORE[tale.stage === 'in' ? 'keeper' : 'hat'], far };
   return { name, at: [bend, laneAt(bend).mid], far };
 }
 

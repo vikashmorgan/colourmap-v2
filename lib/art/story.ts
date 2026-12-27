@@ -81,7 +81,7 @@ const THERE = { fire: 6.5, gap: 16 };
  * that has one, and at the latest; in the quiet before the ambush. Whoever only stands there is found
  * after `wait` seconds, and whoever comes this near to the lizard men's camp, at once.
  */
-export const ROAM = { view: 115, most: 190, quiet: 80, wait: 40, home: 85 };
+export const ROAM = { view: 170, most: 260, quiet: 120, wait: 40, home: 85 };
 
 export type Danger = 'scorpion' | 'scuttler' | 'lizardman' | 'chief';
 /** What comes in each rush, and the quiet before it (s). */

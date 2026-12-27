@@ -29,7 +29,8 @@ vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
 import { laneAt } from '@/lib/art/outpost';
-import { BEFORE, COMES_IN, GUESTS, OUTSIDE } from '@/lib/art/outpost-tale';
+import { BEFORE, COMES_IN, GUESTS, goalOf, newTale, OUTSIDE } from '@/lib/art/outpost-tale';
+import type { TownMap } from '@/lib/art/town-walk';
 import { OutpostScene, type OutpostStatus } from './outpost-scene';
 
 let s: OutpostScene;
@@ -96,6 +97,24 @@ describe('the hidden outpost in the story', () => {
     expect(mark.position.x).toBeGreaterThan(s.walker.pos[0] + 5);
     expect(mark.position.z).toBeCloseTo(laneAt(mark.position.x).mid);
     expect(s.scene.getObjectByName('watcher')?.visible).toBe(true);
+  });
+
+  it('has nothing standing in the straight way from each mark to the next', () => {
+    const map = (s as unknown as { map: TownMap }).map;
+    const you: [number, number] = [...COMES_IN.at];
+    const tale = newTale();
+    let steps = 0;
+    for (; steps < 1000; steps++) {
+      const goal = goalOf(tale, you);
+      if (!goal) throw new Error('no goal');
+      const [dx, dz] = [goal.at[0] - you[0], goal.at[1] - you[1]];
+      const far = Math.hypot(dx, dz);
+      if (far < 0.5) break;
+      you[0] += (dx / far) * 0.25;
+      you[1] += (dz / far) * 0.25;
+      expect(map.free(...you), `at ${you.map((v) => v.toFixed(1))}`).toBe(true);
+    }
+    expect(Math.hypot(you[0] - BEFORE.keeper[0], you[1] - BEFORE.keeper[1])).toBeLessThan(1);
   });
 
   it('can be walked from the sand to the fire by following the arrow', () => {

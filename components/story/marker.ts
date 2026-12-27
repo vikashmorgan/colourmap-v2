@@ -10,6 +10,8 @@ import { AIR } from '@/components/space/mars-air';
 /** Its rim, from inside to outside (m), and in how many parts it is laid over the ground. */
 const RIM = [2.3, 2.8] as const;
 const PARTS = 72;
+/** Over the ground, whose drawing is coarser than its heights (m). */
+const LIFT = 0.22;
 /** How high the veil stands, and at least how large it seems from far off (as a share of the way). */
 const VEIL = { r: 2.55, high: 9, seems: 0.16 };
 const LIGHT = 'vec3(1.0, 0.72, 0.30)';
@@ -76,7 +78,7 @@ export class Marker {
     const { position } = this.ring.geometry.attributes;
     for (let i = 0; i < position.count; i++) {
       const [x, z] = [at[0] + position.getX(i), at[1] + position.getZ(i)];
-      position.setY(i, floor(x, z) - base + 0.09);
+      position.setY(i, floor(x, z) - base + LIFT);
     }
     position.needsUpdate = true;
     this.ring.geometry.computeBoundingSphere();

@@ -43,12 +43,13 @@ One line of story runs through these steps. Every step but the crash can be play
    cinematic feeling is important when I move out of the ship … you walk, the music is great, and you get
    this really deep cinematic like perspectives. That's the most important of it all." So for a good while
    there is only you, the music and the desert, and nothing attacks. Go any way you like: "I can go any
-   direction and they attack me from there". The top right says only "Walk, any way you like". After about
-   115 m, on the first place where the view lies open, and after 190 m at the latest, the camera lets go of
+   direction and they attack me from there". The top right says only "Walk, any way you like". You
+   break into a sprint by yourself, and there is time for that. After about
+   170 m, on the first place where the view lies open, and after 260 m at the latest, the camera lets go of
    you for the wide view: the broken ring with the moon in it.
 5. **What lives in the sand.** Wherever you are then: some quiet, one scorpion bursts out, and later a
    scorpion with space crabs.
-6. **The ambush.** It finds you, whichever way you went: after 80 m more of quiet walking, or after 40
+6. **The ambush.** It finds you, whichever way you went: after 120 m more of quiet walking, or after 40
    seconds if you only stand there. Whoever comes near the lizard men's camp before that is met at once, so
    the camp is never found empty. Nothing gives them away. Lizard men of the desert rise all round you, some bare copper, some in burgundy cloaks and long scarves. They come in two rushes.
    Then their chief. **You cannot win against the chief**: guns only spark on him, and he puts you down.

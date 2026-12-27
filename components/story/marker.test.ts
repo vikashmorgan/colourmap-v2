@@ -29,7 +29,7 @@ it('lies on the ground as the ground lies there, also at the next place', () => 
       const [x, z] = [at[0] + position.getX(i), at[1] + position.getZ(i)];
       const over = m.group.position.y + position.getY(i) - slope(x, z);
       expect(over).toBeGreaterThan(0);
-      expect(over).toBeLessThan(0.2);
+      expect(over).toBeLessThan(0.3);
     }
   }
 });
