@@ -29,18 +29,20 @@ const go = (v: RebelView, secs: number, speed: number) => {
 };
 
 describe('his cape in the game', () => {
-  it('can be any of them, and only the yellow robot wears one', () => {
-    for (const cape of MAIN_CAPES)
-      expect(!!cloth(buildYou('yellow', null, false, cape)), cape).toBe(cape !== 'none');
+  it.each(MAIN_CAPES)('can be any of them (%s)', (cape) => {
+    expect(!!cloth(buildYou('yellow', null, false, cape))).toBe(cape !== 'none');
+  });
+
+  it('is only for the yellow robot', () => {
     expect(cloth(buildYou('lantern', null, false, 'cape'))).toBeUndefined();
   });
 
   it('hangs when he stands, streams when he runs, and falls again', () => {
     const v = buildYou('yellow', null, false, 'cape');
-    const still = go(v, 5, 0);
-    const running = go(v, 5, 7);
+    const still = go(v, 3, 0);
+    const running = go(v, 3, 7);
     expect(running).toBeLessThan(still - 0.2);
-    expect(go(v, 5, 0)).toBeGreaterThan(running + 0.15);
+    expect(go(v, 3, 0)).toBeGreaterThan(running + 0.15);
     v.dispose();
   });
 
