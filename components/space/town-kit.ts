@@ -29,6 +29,8 @@ export class TownForge extends Forge {
   readonly burning: MarsFire[] = [];
   /** The great lamps with dust standing in their light (town-lights.ts). */
   readonly beams: { at: THREE.Vector3; rad: number }[] = [];
+  /** What brings its own drawing, and moves by itself, standing in the town's plan. */
+  readonly alive: THREE.Object3D[] = [];
   constructor(
     tones: Record<Tone, string>,
     private lights: Record<Glow, [string, number]>,
