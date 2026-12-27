@@ -70,7 +70,7 @@ export type CoatName = keyof typeof COATS;
 
 export class Smith {
   /** `fine` 1 is for a portrait; 0.5 keeps every shape with about a quarter of the triangles. */
-  constructor(private fine = 1) {}
+  constructor(readonly fine = 1) {}
   private n(count: number, least: number) {
     return Math.max(Math.min(least, count), Math.round(count * this.fine));
   }
@@ -103,7 +103,14 @@ export class Smith {
     build(-1);
   }
 
-  add(geo: THREE.BufferGeometry, coat: CoatName, rim?: Float32Array, glow = 1) {
+  /** `tint` is a colour of its own for every point, for skins that are not one colour. */
+  add(
+    geo: THREE.BufferGeometry,
+    coat: CoatName | Coat,
+    rim?: Float32Array,
+    glow = 1,
+    tint?: Float32Array,
+  ) {
     const g = geo.index ? geo : withIndex(geo);
     g.applyMatrix4(this.here);
     if (this.here.determinant() < 0) {
@@ -117,16 +124,16 @@ export class Smith {
     const n = g.attributes.position.count;
     for (const k of Object.keys(g.attributes))
       if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-    const { colour, paint } = COATS[coat];
+    const { colour, paint } = typeof coat === 'string' ? COATS[coat] : coat;
     const c = new THREE.Color(colour).multiplyScalar(glow);
     const look = new Float32Array(n * 3);
-    const col = new Float32Array(n * 3);
+    const col = tint ?? new Float32Array(n * 3);
     const si = new Uint16Array(n * 4);
     const sw = new Float32Array(n * 4);
     this.seed = (this.seed + 0.618) % 1;
     const own = this.seed;
     for (let i = 0; i < n; i++) {
-      col.set([c.r, c.g, c.b], i * 3);
+      if (!tint) col.set([c.r, c.g, c.b], i * 3);
       look.set([paint, rim ? rim[i] : 0.35, own], i * 3);
       si[i * 4] = this.bone;
       sw[i * 4] = 1;
@@ -144,7 +151,7 @@ export class Smith {
     az: [number, number] | ((w: number) => [number, number]),
     el: [number, number] | ((u: number) => [number, number]),
     thick: number,
-    coat: CoatName,
+    coat: CoatName | Coat,
     {
       nu = 30,
       nv = 18,
@@ -221,7 +228,7 @@ export class Smith {
   tube(
     pts: THREE.Vector3[],
     r: number,
-    coat: CoatName,
+    coat: CoatName | Coat,
     { seg = 0, sides = 9, closed = false, glow = 1 } = {},
   ) {
     const c = new THREE.CatmullRomCurve3(pts, closed);
@@ -234,7 +241,14 @@ export class Smith {
   }
 
   /** A round bar from a to b, tapering, with its rims broken. */
-  bar(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, coat: CoatName, sides = 14) {
+  bar(
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    r0: number,
+    r1: number,
+    coat: CoatName | Coat,
+    sides = 14,
+  ) {
     const l = a.distanceTo(b);
     const e = Math.min(r0, r1, l / 3) * 0.3;
     const g = new THREE.LatheGeometry(
@@ -257,7 +271,7 @@ export class Smith {
   }
 
   /** Turned on a lathe round +y, from [radius, height] points. */
-  turned(pts: [number, number][], coat: CoatName, sides = 32, rim?: number) {
+  turned(pts: [number, number][], coat: CoatName | Coat, sides = 32, rim?: number) {
     const g = new THREE.LatheGeometry(
       pts.map(([r, y]) => new THREE.Vector2(r, y)),
       this.n(sides, 12),
@@ -266,7 +280,7 @@ export class Smith {
     this.add(g, coat, rim === undefined ? undefined : new Float32Array(n).fill(rim));
   }
 
-  ball(r: number, coat: CoatName, at = V(), s = V(1, 1, 1), glow = 1) {
+  ball(r: number, coat: CoatName | Coat, at = V(), s = V(1, 1, 1), glow = 1) {
     this.add(
       new THREE.SphereGeometry(r, this.n(r < 0.02 ? 12 : 24, 6), this.n(r < 0.02 ? 8 : 16, 4))
         .scale(s.x, s.y, s.z)
@@ -277,7 +291,7 @@ export class Smith {
     );
   }
 
-  ring(r: number, t: number, coat: CoatName, arc = TAU, glow = 1) {
+  ring(r: number, t: number, coat: CoatName | Coat, arc = TAU, glow = 1) {
     this.add(
       new THREE.TorusGeometry(
         r,
@@ -293,7 +307,7 @@ export class Smith {
   }
 
   /** A box with broken edges. */
-  block([w, h, d]: [number, number, number], at: THREE.Vector3, coat: CoatName, cut = 0.12) {
+  block([w, h, d]: [number, number, number], at: THREE.Vector3, coat: CoatName | Coat, cut = 0.12) {
     const e = Math.min(w, h, d) * cut;
     const s = new THREE.Shape();
     s.moveTo(-w / 2 + e, -h / 2 + e);
@@ -312,7 +326,7 @@ export class Smith {
   }
 
   /** A flat piece cut to an outline in x, y, bevelled, its middle on z 0. */
-  cut(pts: [number, number][], thick: number, coat: CoatName, glow = 1) {
+  cut(pts: [number, number][], thick: number, coat: CoatName | Coat, glow = 1) {
     const g = new THREE.ExtrudeGeometry(
       new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))),
       {
@@ -328,7 +342,7 @@ export class Smith {
   }
 
   /** A flat faceted plate over a form: its corners as [az, el], its face raised and bevelled. */
-  facet(f: Form, corners: [number, number][], thick: number, coat: CoatName, inset = 0.14) {
+  facet(f: Form, corners: [number, number][], thick: number, coat: CoatName | Coat, inset = 0.14) {
     const low = corners.map(([a, e]) => f(a, e));
     const mid = low.reduce((s, p) => s.add(p), V()).multiplyScalar(1 / low.length);
     const n = V();
@@ -428,7 +442,7 @@ export class Smith {
   }
 
   /** A thick hose with ribs, along points. */
-  hose(pts: THREE.Vector3[], r: number, coat: CoatName, ribs = 22) {
+  hose(pts: THREE.Vector3[], r: number, coat: CoatName | Coat, ribs = 22) {
     const c = new THREE.CatmullRomCurve3(pts);
     const seg = ribs * this.n(6, 4);
     const sides = this.n(16, 8);
@@ -454,7 +468,7 @@ export class Smith {
   }
 
   /** A chain of links along a curve, every second one turned on its edge. */
-  chain(pts: THREE.Vector3[], link: number, coat: CoatName, closed = false) {
+  chain(pts: THREE.Vector3[], link: number, coat: CoatName | Coat, closed = false) {
     const c = new THREE.CatmullRomCurve3(pts, closed);
     const n = Math.round(c.getLength() / (link * 1.55));
     const m = new THREE.Matrix4();

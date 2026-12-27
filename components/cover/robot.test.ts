@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { STANCES } from '@/components/mafia/made-men';
 import { BELL_MOVES, BOXER_MOVES } from '@/components/tower/gang';
-import { newCoverFight, type Robot } from '@/lib/art/cover-fight';
+import { COVER_STAGES, newCoverFight, partAt, type Robot, TALL } from '@/lib/art/cover-fight';
 import { floorAt } from '@/lib/art/cover-ground';
 import { comesOff, fallen, mirrored, poseOf, RobotView } from './robot';
 
 const one = (kind: Robot['kind'], how: Partial<Robot> = {}): Robot => {
-  const r = newCoverFight(2).robots.find((o) => o.kind === kind);
+  const last = kind === 'boss' || kind === 'tommy';
+  const r = newCoverFight(last ? COVER_STAGES.length - 1 : 2).robots.find((o) => o.kind === kind);
   if (!r) throw new Error(`no ${kind}`);
   return { ...r, ...how };
 };
@@ -81,6 +83,54 @@ describe('one of the gang in the fight', () => {
     for (let i = 0; i < 60; i++) v.update(0, r, 1 / 30);
     expect(chest().angleTo(calm)).toBeLessThan(0.02);
     v.dispose();
+  });
+
+  it('lets the Boss and his gunman hold their Tommy guns in both hands until they are hit', () => {
+    for (const [kind, who] of [
+      ['boss', 'boss'],
+      ['tommy', 'gunman'],
+    ] as const) {
+      const r = one(kind);
+      expect(poseOf(r)).toBe(STANCES[who].ready.pose);
+      const v = new RobotView(kind, null, 0.4);
+      const [left, right] = [v.body.bones[5], v.body.bones[8]];
+      const settle = (how: Partial<Robot>) => {
+        Object.assign(r, how);
+        for (let i = 0; i < 40; i++) v.update(0, r, 1 / 30);
+        // How far the left hand is from the line of the gun.
+        const line = left.position
+          .clone()
+          .sub(right.position)
+          .applyQuaternion(right.quaternion.clone().invert());
+        return Math.hypot(line.x, line.y);
+      };
+      const held = settle({ act: 'aim', out: 1 });
+      expect(held, kind).toBeLessThan(0.12);
+      expect(settle({ act: 'hide', out: 0 }), kind).toBeCloseTo(held, 2);
+      expect(settle({ act: 'reel', out: 1 }), kind).toBeGreaterThan(held + 0.1);
+      v.dispose();
+    }
+  });
+
+  it('has the Boss and his gunman where a shot looks for them', () => {
+    for (const kind of ['boss', 'tommy'] as const) {
+      const v = new RobotView(kind, null, 0.4);
+      for (const [act, out] of [
+        ['aim', 1],
+        ['hide', 0],
+      ] as const) {
+        const r = one(kind, { act, out });
+        for (let i = 0; i < 40; i++) v.update(0, r, 1 / 30);
+        v.group.updateMatrixWorld(true);
+        // The middle of the face is a hand over the neck.
+        const face = v.body.bones[2].localToWorld(v.group.position.clone().set(0, 0.12, 0));
+        const p = partAt(r, 'head');
+        expect(face.distanceTo(face.clone().set(...p.at)), `${kind} ${act}`).toBeLessThan(
+          p.r + 0.12 * TALL[kind],
+        );
+      }
+      v.dispose();
+    }
   });
 
   it('goes to its knees first when it is big, and headlong when it falls from a roof', () => {

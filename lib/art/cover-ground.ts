@@ -22,6 +22,7 @@ export const TRIBE = {
   bell: 'The Floater',
   boxer: 'The Boxer',
   boss: 'The Boss',
+  tommy: 'The Gunman',
 };
 
 /* ── Along the path ────────────────────────────────────────── */
