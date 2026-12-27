@@ -147,7 +147,8 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     or ribbed leather), cables that follow the arm (`cables`: two into the arm, one ribbed hose, or one
     down each side of the neck), and forearms in the robot's own paint (`hands: 'paint'`, or `'two paints'`).
     Thin legs have a shin a quarter longer than the thigh, so the knees sit high ("make the lower legs a
-    bit longer to give it a bit more of a robo feel"). The round lids on the shoulder plates of the shield
+    bit longer to give it a bit more of a robo feel"). Their thighs are widest at the hip, on the upper and
+    outer side, where the shell runs up over the wheel ("the hanches need to be a bit thicker"). The round lids on the shoulder plates of the shield
     chest can be left off (`discs: false`).
   - **The yellow robots** (`YELLOW_ROBOTS` in `rebel-cast.ts`; 2026-12-27, picked from four). `hero`, the
     default: a block head with one glass eye, the shield chest, no coat, no lids on the shoulder plates
