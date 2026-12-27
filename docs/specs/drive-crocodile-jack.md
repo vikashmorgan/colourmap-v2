@@ -1,0 +1,32 @@
+# Drive: Crocodile Jack
+
+The second great mafia boss of Mars, beside the Boss of the Robot Mafia.
+
+## Asked
+
+Vikash, 2026-12-27:
+
+- "I need a bad boy that's a crocodile, a fat crocodile gangster with golden chain. He's the other big mafia boss next to the robot mafia boss."
+- "That's exactly the guy I want for the boss … big and strong, large body type." The guy is Crocodile Jack from Billy the Pineapple's comic (`lib/billy-comic.ts`).
+- On the page "Jack Before The Day Begins" (`panel-61.webp`): "the first image is perfect. Then we can just do him standing up."
+
+## Who he is
+
+- Fat, big and strong. The belly goes out over his belt.
+- Green scales, lighter under the jaw and on the palms; a crest of plates down the neck and along the tail.
+- A long grin with teeth outside the lips. Black sunglasses, always.
+- A long black fur coat, worn open. Black shirt with pink flowers, collar open. Dark trousers, black crocodile boots.
+- Gold: a plain chain, a heavier one with his letter J, buckle, rings, a watch on the left wrist, a bracelet on the right.
+- A lit cigar in the right hand, a glass of golden juice in the left.
+- He is an animal, not a robot. He is as tall as the Don.
+
+## How he is built
+
+- `components/croc/`: `head.ts`, `jack.ts` (body, clothes, poses), `skin.ts` (one skin draws all of it).
+- He stands on the gang's bones (`components/tower/robots.ts`), so whatever moves them can move him.
+- `crocodileJack(env, fine)`: `fine` 1 is for a portrait, 0.4 for a phone (under 100,000 triangles, one drawing and the glass).
+- Poses: `toast` and `pleased`; `idle(pose, t)` makes him breathe.
+
+## Not yet
+
+No place in the game opens him yet. His den by the lake (round desk, gold bars, crystals, packs of money, pipes of golden juice, piranhas in green water) exists only as pictures.
