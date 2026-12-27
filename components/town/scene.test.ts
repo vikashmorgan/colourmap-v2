@@ -29,11 +29,13 @@ vi.setConfig({ testTimeout: 60_000 });
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
 import {
+  inTown,
   MARKET,
   PIERS,
   PIRATE_SPOTS,
   REBEL_DEEDS,
   REBEL_SPOTS,
+  REBEL_TOWN,
   type TownSide,
 } from '@/lib/art/faction-towns';
 import { HEARTH } from '@/lib/art/outpost';
@@ -102,6 +104,19 @@ describe('the Rebel town as a place of its own', () => {
     expect(you).toEqual(scene.walker.pos);
   });
 
+  it('opens over the dunes, with all of the ship behind the town', () => {
+    scene.frame(1 / 30);
+    run(1);
+    const high = seen().y;
+    run(8);
+    expect(high - seen().y).toBeGreaterThan(20);
+    (scene as unknown as { opened: number }).opened = 0;
+    scene.resize(390, 844);
+    scene.frame(1 / 30);
+    // A tall screen needs a wider look for the same ship.
+    expect(scene.camera.fov).toBeGreaterThan(60);
+  });
+
   it('gives you the camera at once when you walk', () => {
     run(0.2);
     scene.pad = { x: 0, y: 1, run: false };
@@ -118,6 +133,19 @@ describe('the Rebel town as a place of its own', () => {
     scene.pad = { x: 0, y: 0, run: false };
     run(0.1);
     expect(made.at(-1)?.part).toBe('The street');
+  });
+
+  it('stands you on the plates of the ship, not in them', () => {
+    const high = (x: number) =>
+      (scene as unknown as { ground(x: number, z: number): number }).ground(x, 2);
+    expect(high(140) - high(120)).toBeCloseTo(0.14);
+    expect(high(156) - high(120)).toBeCloseTo(0.5);
+    // Everybody else too: they are placed in the world, not in the plan.
+    const stand = (x: number) =>
+      (scene as unknown as { stand(x: number, z: number): number }).stand(
+        ...inTown(REBEL_TOWN, x, 2),
+      );
+    expect(stand(156) - stand(120)).toBeCloseTo(0.5);
   });
 
   it('looks where you turn your head, and ahead again once you walk on', () => {
@@ -195,7 +223,9 @@ describe('the Rebel town as a place of its own', () => {
     run(0.3);
     expect(folk().length).toBeGreaterThan(0);
     expect(folk().length).toBeLessThanOrEqual(2);
-    for (const { x, z } of REBEL_DEEDS) expect(scene.map?.free(x, z), `${x} ${z}`).toBe(true);
+    // Whoever leans on a mast stands closer to it than you can walk.
+    for (const { x, z } of REBEL_DEEDS)
+      expect(scene.map?.nearest(x, z, 0.6), `${x} ${z}`).not.toBeNull();
   });
 
   it('fits a tall phone with a wider lens', () => {

@@ -22,6 +22,8 @@ import { later, Slices } from '@/components/space/slices';
 import { sulfurGround, sulfurSkin } from '@/components/space/sulfur';
 import { Walker as Feet } from '@/components/space/walker';
 import {
+  fromTown,
+  hallFloor,
   inTown,
   onPier,
   PIER,
@@ -99,6 +101,15 @@ const CAMERA = { back: 7.6, up: 1.5, head: 3.1, side: 1.7 };
 /** The first look at a town (asked 2026-12-26: "everything has to be good photography, good
  * composition"): from low and far behind you through a long lens, then in to your shoulder. */
 const OPENING = { back: 27, low: 1.9, lens: 0.62, hold: 2.6, glide: 3.4 };
+
+/** The Rebels' ship is too wide for a look from the sand: the first one there is from above the dunes,
+ * `fov` on a wide screen and on a tall one. */
+const ABOVE: Partial<
+  Record<
+    TownSide,
+    { at: [number, number, number]; look: [number, number, number]; fov: [number, number] }
+  >
+> = { rebel: { at: [-225, 55, 40], look: [70, 6, 8], fov: [39, 72] } };
 
 /** Somebody with a place of their own. */
 interface Named {
@@ -253,10 +264,15 @@ export class TownScene {
   /** What you stand on at a place in the plan, over the town's own middle. */
   private ground = (x: number, z: number): number => {
     const sand = this.floor(...inTown(TOWNS[this.side].at, x, z)) - this.plan.position.y;
+    if (this.side === 'rebel') return Math.max(sand, hallFloor(x, z));
     if (this.side !== 'pirate' || !onPier(x, z)) return sand;
     const up = Math.min(1, (x - PIRATE_SHORE + 6) / 5);
     return sand + (PIER.top - sand) * up;
   };
+
+  /** The same, for whoever knows only the world: the sand, or what lies on it. */
+  private stand = (wx: number, wz: number): number =>
+    this.plan.position.y + this.ground(...fromTown(TOWNS[this.side].at, wx, wz));
 
   private build() {
     const at = TOWNS[this.side].at;
@@ -324,7 +340,7 @@ export class TownScene {
       {
         world: (x, z) => inTown(town, x, z),
         yaw: town.yaw,
-        floor: this.floor,
+        floor: this.stand,
         plan: this.ground,
         size: THEIR_SCALE,
       },
@@ -369,13 +385,13 @@ export class TownScene {
     // Feet know the world, not the plan.
     const feet = new Feet(
       { leg: 1.1 * THEIR_SCALE, wide: 0.15 * THEIR_SCALE },
-      { floor: this.floor },
+      { floor: this.stand },
       manner,
     );
     const town = TOWNS[this.side].at;
     const go = ([x, z]: readonly [number, number], yaw: number, dt: number) => {
       const [wx, wz] = inTown(town, x, z);
-      v.group.position.set(wx, this.floor(wx, wz), wz);
+      v.group.position.set(wx, this.stand(wx, wz), wz);
       v.group.rotation.y = yaw + town.yaw;
       feet.go(v.group, dt);
     };
@@ -575,6 +591,16 @@ export class TownScene {
   /* ── The camera ───────────────────────────────────────────── */
 
   private camWant(): { at: THREE.Vector3; look: THREE.Vector3 } {
+    const w = this.shoulder();
+    const from = ABOVE[this.side];
+    if (!from) return w;
+    w.at.lerp(new THREE.Vector3(...from.at), this.opening);
+    w.look.lerp(new THREE.Vector3(...from.look), this.opening);
+    w.at.y = Math.max(w.at.y, this.ground(w.at.x, w.at.z) + 0.7);
+    return w;
+  }
+
+  private shoulder(): { at: THREE.Vector3; look: THREE.Vector3 } {
     const { pos, yaw } = this.walker;
     const way = yaw + this.aside;
     const [fx, fz] = [Math.sin(way), Math.cos(way)];
@@ -616,7 +642,9 @@ export class TownScene {
 
   private zoom() {
     const wide = this.camera.aspect < 1 ? 70 : 56;
-    const fov = wide * (1 - (1 - OPENING.lens) * this.opening);
+    const above = ABOVE[this.side];
+    const first = above ? above.fov[this.camera.aspect < 1 ? 1 : 0] : wide * OPENING.lens;
+    const fov = wide + (first - wide) * this.opening;
     if (Math.abs(fov - this.camera.fov) < 0.01) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
