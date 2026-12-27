@@ -42,6 +42,8 @@ export interface Skull {
   below?: (s: Site) => void;
   /** Where it ends when it is short; usual: just under a big glass eye. */
   low?: number;
+  /** Where it is cut flat for a glass dome. */
+  high?: number;
 }
 
 const line = (d: number, g: number) => cut(d, Math.abs(g) - 0.0015, 0.0038);
@@ -510,6 +512,16 @@ export function shorten(k: Skull): Skull {
     ear: [Math.max(k.ear[0], low + 0.046), k.ear[1]],
     below: undefined,
     low,
+  };
+}
+/** The same skull cut flat over its eyes, for a glass dome to stand on. */
+export function cropped(k: Skull): Skull {
+  const high = k.eye + 0.054 * k.size;
+  return {
+    ...k,
+    whole: (x, y, z) => edge(k.whole(x, y, z), y - high, 0.006),
+    more: undefined,
+    high,
   };
 }
 /** The height of a skull's underside, over the neck. */
