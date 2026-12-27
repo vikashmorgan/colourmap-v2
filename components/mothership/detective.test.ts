@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Walker } from '@/components/space/walker';
 import { detective, readModel, WHEELS } from './detective';
 import { buildRebel } from './rebels';
 
@@ -172,5 +173,48 @@ describe('the detective in the game', () => {
     const feet = Math.min(...bonesOf(you).map((b) => place(b).y));
     expect(feet).toBeCloseTo(0.13, 1);
     you.dispose();
+  });
+});
+
+describe('the detective on his own two feet on Mars', () => {
+  it('sets each foot down and leaves it there while he goes over it, and swings his arms in time', () => {
+    const view = buildRebel('detective');
+    const feet = new Walker({ leg: 1.2, wide: 0.16 }, { floor: () => 0 });
+    const legs = ['legL', 'legR'] as const;
+    const tips = legs.map((_, i) => {
+      const all: THREE.Object3D[] = [];
+      view.group.traverse((o) => {
+        if (o instanceof THREE.Bone) all.push(o);
+      });
+      return all.filter((b) => b.position.y < -0.4 && b.children.length === 0)[i];
+    });
+    let held = 0;
+    let slid = 0;
+    let bent = 0;
+    const was: (THREE.Vector3 | null)[] = [null, null];
+    for (let i = 0; i < 240; i++) {
+      view.group.position.z = i * 0.03;
+      feet.go(view.group, 1 / 60);
+      view.update(i / 60, 0, feet);
+      view.group.updateMatrixWorld(true);
+      if (i < 60) continue;
+      legs.forEach((_, k) => {
+        const side = Math.sign(place(tips[k]).x) > 0 ? 0 : 1;
+        const foot = feet.steps.feet[side];
+        const at = place(tips[k]);
+        const flat = foot.down && Math.abs(foot.pitch) < 0.01;
+        const before = was[k];
+        if (flat && before) {
+          held++;
+          slid = Math.max(slid, Math.hypot(at.x - before.x, at.z - before.z));
+        }
+        was[k] = flat ? at : null;
+        expect(at.y).toBeGreaterThan(0.08);
+        bent = Math.max(bent, at.y);
+      });
+    }
+    expect(held).toBeGreaterThan(40);
+    expect(slid).toBeLessThan(0.012);
+    expect(bent).toBeGreaterThan(0.2);
   });
 });

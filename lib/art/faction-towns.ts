@@ -51,10 +51,15 @@ export const PIERS = [
 ] as const;
 export const PIER = { wide: 4.4, top: 2.4 } as const;
 
-export type TownSide = 'rebel' | 'pirate';
+/** The pirates' outpost, in a gap between two ridges in the northern dunes: the first place you reach
+ * on foot from the crash, coming in from the east (lib/art/outpost.ts). */
+export const OUTPOST: Town = { x: -800, z: 2888, r: 120, yaw: Math.atan2(-16, -145) };
+
+export type TownSide = 'rebel' | 'pirate' | 'outpost';
 export const TOWNS: Record<TownSide, { name: string; href: string; at: Town }> = {
   rebel: { name: 'Rebel town', href: '/rebel-town', at: REBEL_TOWN },
   pirate: { name: 'Pirate town', href: '/pirate-town', at: PIRATE_TOWN },
+  outpost: { name: 'The hidden outpost', href: '/pirate-outpost', at: OUTPOST },
 };
 
 /** Where the pirates who have a name stand: three people, and three lizards at the gate and the pit.
@@ -77,6 +82,10 @@ export function partOf(side: TownSide, x: number, z: number): string {
     if (x < -96) return 'The gate';
     if (Math.abs(z) < 12) return 'The street';
     return Math.hypot(x, z) > REBEL_TOWN.r ? 'The open sand' : 'Behind the street';
+  }
+  if (side === 'outpost') {
+    if (x < -84) return 'The dunes';
+    return x < -26 ? 'The crack' : 'The camp';
   }
   if (onPier(x, z)) return 'The piers';
   if (near(PIT.x, PIT.z, PIT.r)) return 'The pit';

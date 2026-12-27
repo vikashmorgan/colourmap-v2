@@ -58,6 +58,20 @@ bones. Black iron, red lamps, smoke, pumps that never stop. No skulls, no eyepat
 - **The shipyard**: a ship on the slip, half skinned, under a gantry, with cranes, wrecks and three
   piers you can walk out on. The water stops you.
 
+### The hidden outpost
+
+Asked 2026-12-26: "it's like a pirate outpost … very desert vibey. And it's a small outpost in the rocks
+hidden". It is the first place you reach on foot after the crash in story mode, and also opens on its own at
+`/pirate-outpost`.
+
+- **Hidden**: a crack between two unlike ridges in the northern dunes. It turns behind its mouth, so from the
+  sand you see rock, a rag of cloth and a thread of smoke, and never the camp.
+- **What it was**: a supply pod missed its landing and jammed between the walls over the back of the crack.
+  Its parachute is the roof, its round hatches are the doors of the homes dug into the rock, its last tank
+  is the well. People climb a ladder to live in the pod.
+- **The fire** is the light of the place: it falls on the cloth overhead, the rock and everybody round it.
+- Small: about a dozen people, one trader. No red neon, no towers.
+
 ### Photography
 
 Asked 2026-12-26: "everything has to be good photography, good composition when you see it. It's very
@@ -93,5 +107,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
   of the gate and at each way into the market, two barrels on the street, one camp fire out on the sand.
   Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
-- Six clear spots in the Pirate town (`PIRATE_SPOTS`) wait for the pirates who have names.
+- **The pirates who have names** stand in the Pirate town (`PIRATE_SPOTS`): Hask before the tavern, Dray
+  inside the gate, Tamber in the shipyard, two robot lizards on guard at the gate and one by the pit. They
+  turn their heads to you when you come near, and are drawn only from 55 m on.
 - Next, once the look is settled: a light outline of each town on Mars with a way in.

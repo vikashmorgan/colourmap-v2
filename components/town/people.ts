@@ -23,6 +23,11 @@ const CLOTH: Record<TownSide, readonly (readonly [string, string])[]> = {
     ['#2a2320', '#171210'],
     ['#3a1517', '#1c1714'],
   ],
+  outpost: [
+    ['#4a2a22', '#6a2420'],
+    ['#5a4030', '#3a2a22'],
+    ['#5c1f20', '#4a382c'],
+  ],
 };
 
 /** What a point is made of, for the shader: its own colour, cloth, or light. */

@@ -228,6 +228,11 @@ export const HUBS: Hub[] = [
         label: 'Pirate Town',
         line: 'Walk through the iron gate, down to the shipyard',
       },
+      {
+        href: '/pirate-outpost',
+        label: 'Hidden Outpost',
+        line: 'Find the gap in the rocks, and the camp inside',
+      },
     ],
   },
   {

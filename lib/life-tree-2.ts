@@ -71,6 +71,7 @@ export const AREAS_2: Record<Branch, Area2[]> = {
         '/story',
         '/rebel-town',
         '/pirate-town',
+        '/pirate-outpost',
       ],
     },
   ],
