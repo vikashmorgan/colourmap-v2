@@ -23,12 +23,14 @@ import CoverFight from './CoverFight';
 import { AMBER, CREAM, ink, pill, Stage } from './story/hud';
 import StoryDesert from './story/StoryDesert';
 import StoryFight from './story/StoryFight';
+import StoryOutpost from './story/StoryOutpost';
 import { Score } from './story/score';
 
-type Phase = 'wait' | 'title' | 'fight' | 'desert' | 'road' | 'tower' | 'end';
+type Phase = 'wait' | 'title' | 'fight' | 'desert' | 'outpost' | 'road' | 'tower' | 'end';
 /** Where a step is played. */
 const phaseOf = (step: Step): Phase => {
   if (step === 'fight') return 'fight';
+  if (step === 'outpost') return 'outpost';
   if (step === 'tower') return 'road';
   if (step === 'done') return 'end';
   return stretchOf(step) > 0 ? 'tower' : 'desert';
@@ -67,12 +69,15 @@ export const PATIENCE = 2500;
 export default function StoryMode({
   error = false,
   play = false,
+  only,
 }: {
   error?: boolean;
   /** Go straight on from the save, or begin: the main menu was the first screen. */
   play?: boolean;
+  /** Show the story from this step on, and keep nothing of it. */
+  only?: Step;
 }) {
-  const [phase, setPhase] = useState<Phase>(play ? 'wait' : 'title');
+  const [phase, setPhase] = useState<Phase>(play || only ? 'wait' : 'title');
   const [save, setSave] = useState<StorySave | null>(null);
   const [account, setAccount] = useState(false);
   const [from, setFrom] = useState<Step>('crash');
@@ -81,13 +86,16 @@ export default function StoryMode({
   /** Start over was pressed once: the next press means it. */
   const [sure, setSure] = useState(false);
   const at = useRef<StorySave | null>(null);
+  /** Only looking: your own story stays where it is. */
+  const looking = useRef(only !== undefined);
   const score = useRef<Score | null>(null);
   score.current ??= new Score();
 
   const straight = useRef<(saved: StorySave | null) => void>(() => {});
   useEffect(() => {
     let gone = false;
-    let waiting = play;
+    if (only) straight.current({ step: only, run: 0 });
+    let waiting = play && !only;
     const go = (saved: StorySave | null) => {
       if (gone || !waiting) return;
       waiting = false;
@@ -108,9 +116,10 @@ export default function StoryMode({
       score.current?.dispose();
       score.current = null;
     };
-  }, [play]);
+  }, [play, only]);
 
   const keep = (next: StorySave) => {
+    if (looking.current) return;
     const now = further(at.current, next) ?? next;
     const same = now.step === at.current?.step && now.who === at.current?.who;
     at.current = now;
@@ -127,10 +136,16 @@ export default function StoryMode({
     hush();
     setLight(false);
     setSure(false);
+    if (looking.current) {
+      looking.current = false;
+      at.current = null;
+      setSave(loadStory());
+    }
     setPhase('title');
   };
   const begin = () => {
     hush();
+    looking.current = false;
     // A tap: the only moment a browser lets sound begin.
     score.current?.start();
     at.current = null;
@@ -141,7 +156,7 @@ export default function StoryMode({
     at.current = saved;
     setFrom(saved.step);
     const next = phaseOf(saved.step);
-    if (next === 'fight' || next === 'desert') {
+    if (next === 'fight' || next === 'desert' || next === 'outpost') {
       hush();
       score.current?.start();
     }
@@ -158,7 +173,7 @@ export default function StoryMode({
     if (!at.current) return;
     at.current = { ...at.current, who };
     setSave(at.current);
-    void saveStory(at.current);
+    if (!looking.current) void saveStory(at.current);
   };
 
   if (phase === 'wait')
@@ -188,8 +203,8 @@ export default function StoryMode({
           onStep={reached}
           onAnswer={answered}
           onEnd={() => {
-            setFrom('tower');
-            setPhase('road');
+            setFrom('outpost');
+            setPhase('outpost');
           }}
           onLeave={leave}
         />
@@ -197,6 +212,19 @@ export default function StoryMode({
       </>
     );
 
+  if (phase === 'outpost')
+    return (
+      <StoryOutpost
+        score={score.current}
+        told={at.current?.who}
+        onEnd={() => {
+          reached('tower');
+          setFrom('tower');
+          setPhase('road');
+        }}
+        onLeave={leave}
+      />
+    );
   if (phase === 'tower')
     return (
       <CoverFight

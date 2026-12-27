@@ -54,9 +54,24 @@ One line of story runs through these steps. Every step but the crash can be play
    ring of shards hanging over it, and you can walk in. Beside the last door stands your own lost wing
    with washing on it. The lizard men stand round the fire. It is almost night, so that the domes glow. Beside it the chief shows you the mountain under the low sun, where machines
    took the radio tower, and then the smoke in the rocks, where there are people. Nothing attacks here.
-8. **The first village.** A small pirate outpost, hidden in a gap in the rocks: one thread of smoke and
-   a little fire light. You step in, and one page of words takes you on: a dead radio, and the red light
-   on the mountain. Walking about in the outpost is not in the story yet.
+   The mountain is really there, far off, with the leaning tower and its one red light.
+8. **The first village.** The hidden pirate outpost (`drive-towns.md`), on foot and with nothing to shoot.
+   Rules: `lib/art/outpost-tale.ts`. View: `components/story/StoryOutpost.tsx`, `outpost-scene.ts`.
+   - **In.** You come from the sand before the rocks. The arrow leads round the bend of the crack, a
+     stretch at a time, and then to the fire. He says little: one line on the sand, one in the crack, one
+     when the camp opens.
+   - **The keeper.** One of the outpost's robots sits by the fire mending a radio that stays dead. He asks
+     what you came for: the one with the hat, or the fire. Either way he sends you to the lamp at the back.
+   - **The detective.** The robot in the hat and the brown coat stands under the lamp. Asked 2026-12-26 for
+     "all that atmosphere and mood of … the robot detective". He is his own character. He finds people. He
+     has heard what you told the chief you are, and says so. He asks what you lost: a name, a kitchen in the
+     rain with a hand in yours, or nothing you know of. He never doubts what you remember. For forty years
+     the tower wrote down every ship and every name that was called. If anybody ever said yours, it is up
+     there, and a gang of machines holds it. So the first mission is about your name.
+   - **The red light.** A film: the two of you outside, seen from behind, the mountain between you with the
+     red light on it. He stays; you go.
+   - Whoever goes straight to the lamp skips the keeper. A talk goes on by itself, slowly enough to
+     read; **Go on** is quicker. Nobody attacks, and there is no life bar and no gun.
 9. **The first mission: the radio tower.** Asked 2026-12-27 for "game link and first mission and story
    mode. Make sure it plays with character I made. Save checkpoints." The way up the mountain from cover
    (`drive-tower-cover.md`), as your robot: four stretches of the Robot Mafia, then up the tower and
@@ -92,7 +107,7 @@ One line of story runs through these steps. Every step but the crash can be play
   in, he comes along from your other devices. Chosen by Vikash 2026-12-27: "He doesn't know who he is". He wakes with a man's memories and no name. The memories and what
   he feels are his own and he never doubts them; what he looks for is the name. The chief's question is the
   first time anyone asks. The robot detective in the hat is somebody else: he finds people, and the chief
-  sends you to him. He is not met yet.
+  sends you to him: you meet him at the outpost.
 
 ## Music
 
@@ -121,11 +136,14 @@ them at the foot of the screen (`docs/specs/drive-keys.md`).
   saves wins; starting over wins over both.
 - The sign-in is Colour Brain's own and lasts: the session renews itself whenever you come back, so you
   are not asked again on that device unless you sign out or clear the browser.
+- The outpost is a step of its own. A story that was already on the mountain stays there.
+- `/story?from=outpost` (or any step) shows that part to somebody who wants to see it. It keeps nothing:
+  your own story stays where it was.
 - A sign-in that fails brings you back to the story with one line that says so.
 - Nothing about the story needs a new table.
 
 ## Cost
 
-One scene at a time: the battle is let go before the desert is built. The desert is the lizard ride's,
+One scene at a time: the battle is let go before the desert is built, and the desert before the outpost. The desert is the lizard ride's,
 without Dalí, the snails and the lizard. At most three lizard men are up at once on a phone, four on a
 computer.

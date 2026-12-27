@@ -15,6 +15,13 @@ const parts = vi.hoisted(() => ({
   },
   down: () => {},
   climb: null as null | CoverMount,
+  outpost: null as null | { told?: Answer; onEnd: () => void; onLeave: () => void },
+}));
+vi.mock('./story/StoryOutpost', () => ({
+  default: (p: NonNullable<typeof parts.outpost>) => {
+    parts.outpost = p;
+    return <p>outpost</p>;
+  },
 }));
 vi.mock('./CoverFight', () => ({
   default: (p: CoverMount) => {
@@ -80,8 +87,13 @@ describe('story mode', () => {
     act(() => parts.desert?.onStep('walk'));
     expect(loadStory()?.step).toBe('chief');
     act(() => parts.desert?.onAnswer('neither'));
-    act(() => parts.desert?.onStep('tower'));
+    act(() => parts.desert?.onStep('outpost'));
     act(() => parts.desert?.onEnd());
+    // The hidden outpost, where they have heard what you said.
+    expect(screen.getByText('outpost')).toBeTruthy();
+    expect(loadStory()?.step).toBe('outpost');
+    expect(parts.outpost?.told).toBe('neither');
+    act(() => parts.outpost?.onEnd());
     expect(loadStory()).toMatchObject({ step: 'tower', who: 'neither' });
     // The first mission, as the yellow robot, a save for every stretch.
     fireEvent.click(screen.getByRole('button', { name: 'Go up the mountain' }));
@@ -147,6 +159,35 @@ describe('story mode', () => {
     act(() => parts.climb?.onLeave?.());
     fireEvent.click(screen.getByRole('button', { name: /^Continue ?The Boss/ }));
     expect(screen.getByText('climb 3')).toBeTruthy();
+  });
+
+  it('leaves the outpost for the first screen, and goes on there', async () => {
+    saved({ step: 'outpost', run: 1 });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The hidden outpost/ }));
+    act(() => parts.outpost?.onLeave());
+    expect(screen.getByRole('button', { name: /^Continue ?The hidden outpost/ })).toBeTruthy();
+  });
+
+  it('shows one step to whoever only wants to see it, and leaves your own story alone', async () => {
+    saved({ step: 'ambush', run: 7 });
+    render(<StoryMode only="outpost" />);
+    await settle();
+    expect(screen.getByText('outpost')).toBeTruthy();
+    act(() => parts.outpost?.onEnd());
+    expect(screen.getByRole('button', { name: 'Go up the mountain' })).toBeTruthy();
+    expect(loadStory()).toMatchObject({ step: 'ambush', run: 7 });
+    cleanup();
+    render(<StoryMode only="chief" />);
+    await settle();
+    act(() => parts.desert?.onAnswer('man'));
+    act(() => parts.desert?.onLeave());
+    // Back on the first screen it is your own story again.
+    expect(loadStory()).toEqual({ step: 'ambush', run: 7 });
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The lizard men/ }));
+    act(() => parts.desert?.onStep('chief'));
+    expect(loadStory()).toMatchObject({ step: 'chief', run: 7 });
   });
 
   it('plays at once from the main menu: on from the save, or from the beginning', async () => {

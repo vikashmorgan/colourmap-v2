@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Bar, Said, Stage, ThumbStick } from './hud';
+import { Answers, Bar, Goal, Said, Stage, ThumbStick } from './hud';
 
 afterEach(cleanup);
 
@@ -18,6 +18,27 @@ describe('what lies over the picture', () => {
     expect(screen.getByTestId('line').textContent).toBe('Quiet.');
   });
 
+  it('points where to go, and says how far', () => {
+    render(<Goal name="Their fire" far={42} side={0.5} />);
+    expect(screen.getByTestId('goal').textContent).toBe('Their fire42 m');
+    expect(screen.getByTestId('goal').querySelector('svg')?.style.transform).toBe('rotate(0.5rad)');
+  });
+
+  it('hands back the answer you give', () => {
+    const pick = vi.fn();
+    render(
+      <Answers
+        choices={[
+          { id: 'a', text: 'My name.' },
+          { id: 'b', text: 'Nothing.' },
+        ]}
+        onPick={pick}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nothing.' }));
+    expect(pick).toHaveBeenCalledWith('b');
+  });
+
   it('keeps a long press from opening a menu', () => {
     render(<Stage>x</Stage>);
     expect(fireEvent.contextMenu(screen.getByRole('main'))).toBe(false);
@@ -32,11 +53,12 @@ describe('what lies over the picture', () => {
     fireEvent.pointerMove(zone, { pointerId: 2, clientX: 0, clientY: 0 });
     expect(push).not.toHaveBeenCalled();
     fireEvent.pointerMove(zone, { pointerId: 1, clientX: 100, clientY: 220 });
-    const [x, y] = push.mock.calls[0];
+    const [x, y, run] = push.mock.calls[0];
+    expect(run).toBe(true);
     expect(Math.abs(x)).toBeLessThan(0.01);
     expect(y).toBeGreaterThan(0.9);
     fireEvent.pointerUp(zone, { pointerId: 2 });
     fireEvent.pointerUp(zone, { pointerId: 1 });
-    expect(push).toHaveBeenLastCalledWith(0, 0);
+    expect(push).toHaveBeenLastCalledWith(0, 0, false);
   });
 });

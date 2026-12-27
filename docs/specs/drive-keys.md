@@ -24,6 +24,7 @@ the text, and you can also program your own buttons on the menu to change some b
 | Towns | | run | |
 | Story: the fight | fire | boost | R roll |
 | Story: the desert | fire | | G weapon, Enter skips a film |
+| Story: the outpost | goes on in a talk or a film | run | Enter goes on too |
 | Way up to the radio tower | fire | | Q freeze (F fires, V freezes too); 1 to 4 pick a part |
 | Delta Clash | dodge | block | F slash, R heavy, Q and E roll, C hop back |
 | Space Race | boost | double boost | F handbrake, Q and E push, X weapon, C camera, R mirror |
