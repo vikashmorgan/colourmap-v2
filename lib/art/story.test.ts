@@ -19,6 +19,7 @@ import {
   lineAt,
   newDesert,
   RUSHES,
+  STEP_LINES,
   STEPS,
   startOf,
   stepDesert,
@@ -167,5 +168,12 @@ describe('what is said', () => {
       expect(TALK.replies[a.id].length).toBeGreaterThan(0);
     }
     expect(isAnswer('pirate')).toBe(false);
+  });
+
+  it('is told by a man who has lost his name, and not by the detective', () => {
+    const said = [...Object.values(FILM_LINES), ...Object.values(STEP_LINES)].flat();
+    expect(said.some((l) => !l.who && l.text.includes('except my name'))).toBe(true);
+    expect(TALK.answers.map((a) => a.text)).toContain('A man.');
+    expect(said.concat(TALK.answers as never[]).some((l) => /detective/i.test(l.text))).toBe(false);
   });
 });

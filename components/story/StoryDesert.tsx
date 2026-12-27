@@ -5,7 +5,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { padOf } from '@/components/Mothership';
 import { loadSpaceDesign } from '@/components/SpaceFlight';
-import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { rideCue } from '@/lib/art/lizard-sound';
@@ -96,7 +95,7 @@ export default function StoryDesert({
         if (gone) return;
         const scene = new StoryScene(canvas, {
           step: first.current,
-          who: loadMainCharacter(),
+          who: 'yellow',
           ship: loadSpaceDesign(),
           parts: shipParts(
             loadDesign(

@@ -33,7 +33,9 @@ class FakeScene {
   resize = vi.fn();
   dispose = vi.fn();
   now = () => base;
-  constructor(_c: HTMLCanvasElement, opts: { step: Step }) {
+  who: string;
+  constructor(_c: HTMLCanvasElement, opts: { step: Step; who: string }) {
+    this.who = opts.who;
     if (FakeScene.broken) throw new Error('no WebGL');
     this.tale = { step: opts.step, film: opts.step === 'crash' ? { id: 'crash' } : null };
     FakeScene.made.push(this);
@@ -124,6 +126,12 @@ describe('the desert', () => {
     expect(s.say).toHaveBeenCalledWith('unknown');
     s.onAnswer('unknown');
     expect(calls.onAnswer).toHaveBeenCalledWith('unknown');
+  });
+
+  it('plays as the yellow robot, whoever is chosen elsewhere', async () => {
+    window.sessionStorage.setItem('drive.space.character', 'lantern');
+    const s = await mount();
+    expect(s.who).toBe('yellow');
   });
 
   it('starts the step again when you go down', async () => {

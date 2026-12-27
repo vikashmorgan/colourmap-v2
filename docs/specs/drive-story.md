@@ -36,7 +36,7 @@ One line of story runs through seven steps. Every step but the crash can be play
 6. **The ambush.** Strips of cloth stand in the sand. Come near and lizard men of the desert rise all
    round you, some bare copper, some in burgundy cloaks and long scarves. They come in two rushes.
    Then their chief. **You cannot win against the chief**: guns only spark on him, and he puts you down.
-   He takes you for a pirate or a rebel, and asks who you are. You choose what to say ("A detective.",
+   He takes you for a pirate or a rebel, and asks who you are. You choose what to say ("A man.",
    "Neither.", "I don't know."); the story keeps your answer. Then he takes you home.
 7. **The camp.** A clearing trodden into the moss by the great rock: one big fire in the ring of a ship's
    engine, and round it four domes of copper crystal, grown over frames from fallen ships and lit from
@@ -63,9 +63,13 @@ One line of story runs through seven steps. Every step but the crash can be play
 - **Dusk.** The light goes from gold to deep red while you walk, so that the outpost's fire shows.
 - **Films.** Every film can be skipped with one button. The camera never goes under the sand. On an
   upright phone it sees wider, so that what matters stays in the picture.
-- **Words.** The detective tells it himself, first person, few words, dry and warm, at the bottom of the
+- **Words.** He tells it himself, first person, few words, dry and warm, at the bottom of the
   picture. Nothing is said over the wide view. No names from other games.
-- **Who you are.** The robot detective (`detective`), whoever is chosen in the rest of the game.
+- **Who you are.** The yellow robot (`yellow`), whoever is chosen in the rest of the game. Chosen by Vikash
+  2026-12-27: "He doesn't know who he is". He wakes with a man's memories and no name. The memories and what
+  he feels are his own and he never doubts them; what he looks for is the name. The chief's question is the
+  first time anyone asks. The robot detective in the hat is somebody else: he finds people, and the chief
+  sends you to him. He is not met yet.
 
 ## Music
 

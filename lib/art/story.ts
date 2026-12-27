@@ -324,7 +324,7 @@ export const FILM_LINES: Record<Film, Line[]> = {
     { at: 6, text: 'I got up. Nobody clapped.' },
   ],
   // The wide view is the music's.
-  vista: [{ at: 9.6, text: 'I put out my sleeve.' }],
+  vista: [{ at: 9.6, text: 'My shoulder was still burning. I put it out.' }],
   rise: [{ at: 0.4, text: 'Cloth, in the sand. Nobody hangs washing out here.' }],
   chief: [{ at: 0.8, text: 'The rest of them stepped back. That is never a good sign.' }],
   talk: [],
@@ -347,18 +347,28 @@ export const FILM_LINES: Record<Film, Line[]> = {
       text: 'And there, where the smoke is: people. Pirates, but they have a fire. Start small.',
       who: CHIEF_NAME,
     },
-    { at: 6.8, text: 'One thread of smoke. You would never have found it.' },
+    {
+      at: 6.8,
+      text: 'One of them wears a hat and finds people. Let him find you.',
+      who: CHIEF_NAME,
+    },
   ],
-  arrive: [{ at: 1, text: 'You get up. You go and see. That is the whole job.' }],
+  arrive: [{ at: 1, text: 'You get up. You go and see. Name or no name.' }],
 };
 export const STEP_LINES: Partial<Record<Step, Line[]>> = {
+  // His memories are his own, and he never doubts them. Only the name is gone.
+  walk: [
+    { at: 1.5, text: 'I remembered a kitchen, and rain, and a hand in mine. Warm.' },
+    { at: 8, text: 'I looked at the hand I had now.' },
+    { at: 12.5, text: 'Everything was there except my name.' },
+  ],
   sand: [{ at: 0.8, text: 'Then the sand moved.' }],
   chief: [{ at: 2, text: 'My shots slid off him like rain.' }],
 };
 
-export type Answer = 'detective' | 'neither' | 'unknown';
+export type Answer = 'man' | 'neither' | 'unknown';
 export const isAnswer = (v: unknown): v is Answer =>
-  v === 'detective' || v === 'neither' || v === 'unknown';
+  v === 'man' || v === 'neither' || v === 'unknown';
 /** What the chief says when you are down, what you can say, and what he says to that. */
 export const TALK = {
   asks: [
@@ -366,12 +376,12 @@ export const TALK = {
     'I have buried plenty of both. Who are you?',
   ],
   answers: [
-    { id: 'detective', text: 'A detective.' },
+    { id: 'man', text: 'A man.' },
     { id: 'neither', text: 'Not a pirate. Not a rebel.' },
     { id: 'unknown', text: 'I don’t know.' },
   ] satisfies { id: Answer; text: string }[],
   replies: {
-    detective: 'Then find out who shot you down. It was not us. We only find what falls.',
+    man: 'Under all that paint? Then go and find out which one.',
     neither: 'Good. Stay that way as long as they let you.',
     unknown: 'That is the first true thing anyone from the sky has told me.',
   } satisfies Record<Answer, string>,

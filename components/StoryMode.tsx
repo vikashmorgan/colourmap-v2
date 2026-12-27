@@ -140,7 +140,7 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
           <p style={{ margin: '0 0 16px', fontSize: 20, lineHeight: 1.5 }}>
             {end
               ? 'There is a fire between the rocks, and people round it. The outpost comes next.'
-              : 'A detective comes down on Mars. He does not know who shot.'}
+              : 'He comes down on Mars with a man’s memories and no name.'}
           </p>
           {error && (
             <p role="alert" style={{ margin: 0, fontSize: 16 }}>

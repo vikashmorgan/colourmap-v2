@@ -5,7 +5,7 @@ import StoryMode from '@/components/StoryMode';
 /** Story mode (docs/specs/drive-story.md). */
 export const metadata: Metadata = {
   title: 'Story',
-  description: 'A detective is shot down over Mars, and has to walk.',
+  description: 'A robot is shot down over Mars, with a man’s memories and no name.',
 };
 
 export default async function StoryPage({
