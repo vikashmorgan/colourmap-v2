@@ -25,11 +25,15 @@ vi.mock('three', async (importOriginal) => {
 import * as THREE from 'three';
 import { type DuelEvent, hurt, STAGES } from '@/lib/art/blade-duel';
 import { MOUND_HUNT } from '@/lib/art/mound-hunt';
+import { DEFAULT_BUILD } from '@/lib/art/robot-build';
 import { type AlienKind, buildAlien } from '../mound/alien';
 import { DuelBody } from './body';
 import { LIGHT } from './light';
 import { ballPlace } from './place';
 import { crossing, cutNormal, DuelScene, type DuelStatus, touching } from './scene';
+
+// Every body of the fight is built for real: slow where the coverage is counted.
+vi.setConfig({ testTimeout: 60_000 });
 
 const DT = 1 / 60;
 /** Its round is the last. */
@@ -299,6 +303,7 @@ describe('the blade fight, drawn', () => {
       stage: STAGES.findIndex((s) => s.foes[0] === 'regent'),
       autoplay: false,
       rand,
+      fine: false,
       place: () => {
         const group = new THREE.Group();
         group.add(stage);
@@ -359,7 +364,7 @@ describe('the blade fight, drawn', () => {
         stage: stages.indexOf(kind),
         autoplay: false,
         rand,
-        you: 'scout',
+        you: DEFAULT_BUILD,
         fine: false,
       });
       const told: DuelStatus[] = [];

@@ -1,38 +1,52 @@
 // @vitest-environment jsdom
-import { existsSync, statSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FIGHTER_KEY, FIGHTERS, fighterOf, keepFighter, loadFighter } from './blade-fighters';
+import { BUILD_KEY, DEFAULT_BUILD, type RobotBuild, STARTS, toBuild } from '@/lib/art/robot-build';
+import { FIGHTER_KEY, keepFighter, lastFighter, loadFighter } from './blade-fighters';
+
+const other: RobotBuild = toBuild({ ...DEFAULT_BUILD, ...STARTS[1].build });
+const build = (b: RobotBuild) => localStorage.setItem(BUILD_KEY, JSON.stringify(b));
 
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
 });
 
-describe('who you can fight as', () => {
-  it('has a small picture of each, your own robot first', () => {
-    expect(FIGHTERS[0].id).toBe('mine');
-    expect(new Set(FIGHTERS.map((f) => f.id)).size).toBe(FIGHTERS.length);
-    for (const { id } of FIGHTERS) {
-      const file = `public/blade/fighters/${id}.webp`;
-      expect(existsSync(file), id).toBe(true);
-      expect(statSync(file).size, id).toBeLessThan(80_000);
-    }
+describe('who you fight as', () => {
+  it('is your own robot until you choose another, and then the one you chose', () => {
+    expect(loadFighter()).toEqual(DEFAULT_BUILD);
+    build(other);
+    expect(loadFighter()).toEqual(other);
+    expect(keepFighter(DEFAULT_BUILD)).toBe(true);
+    expect(loadFighter()).toEqual(DEFAULT_BUILD);
   });
 
-  it('keeps the one you chose; your own until then, and for a name nobody has', () => {
-    expect(loadFighter()).toBe('mine');
-    expect(keepFighter('scout')).toBe(true);
-    expect(loadFighter()).toBe('scout');
-    localStorage.setItem(FIGHTER_KEY, 'nobody');
-    expect(loadFighter()).toBe('mine');
-    expect(fighterOf(null)).toBe('mine');
+  it('never touches the robot you built', () => {
+    build(other);
+    const before = localStorage.getItem(BUILD_KEY);
+    keepFighter(DEFAULT_BUILD);
+    expect(localStorage.getItem(BUILD_KEY)).toBe(before);
+  });
+
+  it('goes on following your own robot when that is the one you chose', () => {
+    keepFighter(other);
+    expect(lastFighter()).toEqual(other);
+    // The same robot, its parts written down in another order.
+    keepFighter(Object.fromEntries(Object.entries(DEFAULT_BUILD).reverse()) as RobotBuild);
+    expect(lastFighter()).toBeUndefined();
+    build(other);
+    expect(loadFighter()).toEqual(other);
+  });
+
+  it.each(['nobody', '[]', '3', 'null'])('is yourself when %s was kept', (kept) => {
+    localStorage.setItem(FIGHTER_KEY, kept);
+    expect(loadFighter()).toEqual(DEFAULT_BUILD);
   });
 
   it('goes on without a place to keep it', () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new Error('closed');
     });
-    expect(loadFighter()).toBe('mine');
-    expect(keepFighter('iron')).toBe(false);
+    expect(loadFighter()).toEqual(DEFAULT_BUILD);
+    expect(keepFighter(other)).toBe(false);
   });
 });

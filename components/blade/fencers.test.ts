@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { NEON_FOLK } from '@/components/town/neon-folk';
 import { type Fighter, newDuel } from '@/lib/art/blade-duel';
-import { FIGHTERS } from '@/lib/art/blade-fighters';
 import { MOVES, type MoveId } from '@/lib/art/blade-moves';
+import { DEFAULT_BUILD, STARTS, toBuild } from '@/lib/art/robot-build';
 import { DuelBody, type Skin } from './body';
 import { hask, neonPirate, regent, yourFencer } from './fencers';
 import type { Fencer } from './rig';
@@ -35,11 +35,11 @@ function fence(skin: Skin, who: Fencer, moves: MoveId[]) {
 }
 
 describe('robots of the game that fence', () => {
-  it('has a body for each you can choose, and Lantern is the fight’s own', () => {
-    for (const { id } of FIGHTERS) {
-      const f = yourFencer(id, null, false);
-      expect(f === null, id).toBe(id === 'lantern');
-      if (f) expect(f.body.legs, id).toHaveLength(2);
+  it('fences as any robot of the builder', () => {
+    for (const { name, build } of STARTS) {
+      const f = yourFencer(toBuild({ ...DEFAULT_BUILD, ...build }), null, false);
+      expect(f.body.legs, name).toHaveLength(2);
+      expect(f.paint.plate, name).toBe(build.main);
     }
   });
 
@@ -47,7 +47,7 @@ describe('robots of the game that fence', () => {
     ['guard', () => neonPirate(1, null, false)],
     ['hask', () => hask(null, false)],
     ['regent', () => regent(null, false)],
-    ['you', () => yourFencer('coat', null, false) as Fencer],
+    ['you', () => yourFencer(DEFAULT_BUILD, null, false)],
   ] as const)('%s keeps hold of the blade and stays on the floor', (skin, make) => {
     const { b, off, low } = fence(skin, make(), ['cut1', 'cut2', 'lunge', 'reap']);
     expect(off).toBeLessThan(0.2);

@@ -990,11 +990,6 @@ export class DuelBody {
     this.marks.add(v(0, 0.36 + high * 0.13, 0), up, out, heavy ? 0.42 : 0.33, colour);
   }
 
-  /** Which held pose it takes up next. */
-  takeUp(n: number) {
-    this.middle.next = n;
-  }
-
   /** The manner it walks in now, if any. */
   get manner(): Manner | null {
     return this.middle.manner;

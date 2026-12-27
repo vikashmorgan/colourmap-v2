@@ -14,20 +14,21 @@ import {
   useRef,
   useState,
 } from 'react';
-import { FighterMenu } from '@/components/blade/FighterMenu';
 import { PlaceMenu } from '@/components/blade/PlaceMenu';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
+import RobotBuilder from '@/components/RobotBuilder';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import type { TowerMusic } from '@/components/tower/music';
 import { type Command, type FoeKind, type Prompt, STAGES } from '@/lib/art/blade-duel';
-import { type FighterId, keepFighter, loadFighter } from '@/lib/art/blade-fighters';
+import { keepFighter, lastFighter, loadFighter } from '@/lib/art/blade-fighters';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { HUNT } from '@/lib/art/mound-hunt';
+import type { RobotBuild } from '@/lib/art/robot-build';
 import { LAST_FIGHT, moodOf, TOWER_STAGES } from '@/lib/art/tower-fight';
 
 const ink = 'rgba(245,236,220,';
@@ -130,7 +131,7 @@ export default function BladeDuel({
   /** Where you fight: null while you choose, undefined until the address has been read. */
   const [place, setPlace] = useState<PlaceId | 'mound' | 'tower' | null | undefined>(undefined);
   /** Who you are: null while you choose. */
-  const [who, setWho] = useState<FighterId | null>(null);
+  const [who, setWho] = useState<RobotBuild | null>(null);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
@@ -376,6 +377,7 @@ export default function BladeDuel({
     sceneRef.current?.again();
   };
 
+  const home = fights || hunt || tower ? FIGHTS_HREF : '/geometry-field/mothership';
   const last = tower ? OPERATOR : hunt ? QUEEN : ECLIPSE;
   const boss = (status.boss && NAMES[status.boss]) ?? last.name;
   const viewing = tower && status.over === 'won';
@@ -432,6 +434,22 @@ export default function BladeDuel({
     textDecoration: 'none',
   };
 
+  // The robot builder is the choice itself: it has the page to itself until you go on.
+  if (place === null && !who)
+    return (
+      <RobotBuilder
+        fight={{
+          label: 'Choose your arena',
+          build: lastFighter(),
+          leave: home,
+          onDone: (build) => {
+            keepFighter(build);
+            setWho(build);
+          },
+        }}
+      />
+    );
+
   return (
     <div
       style={{
@@ -453,7 +471,7 @@ export default function BladeDuel({
     >
       <KeyMap game="blade" />
       <canvas
-        key={`${place ?? 'none'} ${who}`}
+        key={place ?? 'none'}
         ref={canvasRef}
         data-testid="blade-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
@@ -509,10 +527,7 @@ export default function BladeDuel({
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link
-            href={fights || hunt || tower ? FIGHTS_HREF : '/geometry-field/mothership'}
-            style={pill}
-          >
+          <Link href={home} style={pill}>
             Leave
           </Link>
         </div>
@@ -677,16 +692,7 @@ export default function BladeDuel({
           {PROMPTS[prompt.kind]}
         </button>
       )}
-      {place === null && !who && (
-        <FighterMenu
-          last={loadFighter()}
-          onPick={(id) => {
-            keepFighter(id);
-            setWho(id);
-          }}
-        />
-      )}
-      {place === null && who && <PlaceMenu onPick={setPlace} />}
+      {place === null && <PlaceMenu onPick={setPlace} />}
       {place && !ready && !failed && (
         <p
           role="status"

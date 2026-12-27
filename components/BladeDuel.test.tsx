@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelStatus } from '@/components/blade/scene';
 import { STAGES } from '@/lib/art/blade-duel';
+import { DEFAULT_BUILD, type RobotBuild, STARTS, toBuild } from '@/lib/art/robot-build';
 
 class FakeScene {
   static made: FakeScene[] = [];
@@ -19,7 +20,7 @@ class FakeScene {
   onPrompt: (at: { x: number; y: number } | null) => void = () => {};
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { stage: number; you?: string; place?: (r: unknown) => unknown },
+    readonly opts: { stage: number; you?: RobotBuild; place?: (r: unknown) => unknown },
   ) {
     if (FakeScene.fail) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -37,6 +38,22 @@ vi.mock('@/components/mound/place', () => ({ moundPlace }));
 
 const towerPlace = vi.hoisted(() => vi.fn((_r: unknown, light: boolean) => ({ tower: light })));
 vi.mock('@/components/tower/place', () => ({ towerPlace }));
+/** The builder has tests of its own: here it only hands over a robot. */
+const chosen: RobotBuild = toBuild({ ...DEFAULT_BUILD, ...STARTS[1].build });
+vi.mock('@/components/RobotBuilder', () => ({
+  default: ({
+    fight,
+  }: {
+    fight: { label: string; build?: RobotBuild; leave: string; onDone: (b: RobotBuild) => void };
+  }) => (
+    <section aria-label="Choose your robot" data-start={fight.build?.main ?? 'own'}>
+      <a href={fight.leave}>Leave</a>
+      <button type="button" onClick={() => fight.onDone(chosen)}>
+        {fight.label}
+      </button>
+    </section>
+  ),
+}));
 const music = vi.hoisted(() => ({ start: vi.fn(), follow: vi.fn(), dispose: vi.fn() }));
 vi.mock('@/components/tower/music', () => ({
   TowerMusic: class {
@@ -231,7 +248,7 @@ describe('the blade fight on screen', () => {
   it('asks where to fight, and builds the arena you choose', async () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
-    fireEvent.click(await screen.findByRole('button', { name: /Lantern/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose your arena' }));
     const choice = await screen.findByRole('region', { name: 'Where to fight' });
     // Nine places.
     expect(choice.querySelectorAll('button')).toHaveLength(9);
@@ -247,17 +264,19 @@ describe('the blade fight on screen', () => {
   it('asks who you fight as first, fights as that one, and remembers it', async () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
-    await screen.findByRole('region', { name: 'Who fights' });
+    const first = await screen.findByRole('region', { name: 'Choose your robot' });
+    expect(first.dataset.start).toBe('own');
+    expect(screen.getAllByRole('link', { name: 'Leave' })).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Where to fight' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /The pilot/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose your arena' }));
     fireEvent.click(await screen.findByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
-    expect(FakeScene.made[0].opts.you).toBe('pilot');
+    expect(FakeScene.made[0].opts.you).toEqual(chosen);
     cleanup();
     FakeScene.made = [];
     // A link that names a place goes straight in with the one you chose last.
     window.history.replaceState(null, '', '/?place=ball');
-    expect((await mount()).opts.you).toBe('pilot');
+    expect((await mount()).opts.you).toEqual(chosen);
   });
 
   it('lets you be somebody else when it is over', async () => {
@@ -267,10 +286,10 @@ describe('the blade fight on screen', () => {
       await screen.findByRole('button', { name: 'Another robot' }, { timeout: 3000 }),
     );
     expect(s.dispose).toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: /The scout/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose your arena' }));
     fireEvent.click(await screen.findByRole('button', { name: /Red Halo/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(2));
-    expect(FakeScene.made[1].opts.you).toBe('scout');
+    expect(FakeScene.made[1].opts.you).toEqual(chosen);
   });
 
   it('puts the name of the boss over its life', async () => {

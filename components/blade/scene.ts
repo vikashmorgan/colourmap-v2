@@ -40,8 +40,8 @@ import {
   type Vec2,
   wrap,
 } from '@/lib/art/blade-duel';
-import type { FighterId } from '@/lib/art/blade-fighters';
 import { DRIVE, isFinish, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
+import type { RobotBuild } from '@/lib/art/robot-build';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
 import { standing } from '@/lib/art/stand-still';
 import type { Ball } from './clear';
@@ -67,8 +67,6 @@ export interface DuelStatus {
 const vec = (p: Vec2, y = 0) => new THREE.Vector3(p[0], y, p[1]);
 const ahead = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 const isBeast = (k: Fighter['kind']) => !BODIES[k].armed;
-/** The held pose with the blade straight up beside the head: it never crosses a face. */
-const UPRIGHT = 2;
 /** How high the middle of each beast is, where blows land and the blade cuts through (m). */
 const MIDDLE: Partial<Record<Fighter['kind'], number>> = {
   scuttler: 0.8,
@@ -256,7 +254,7 @@ export class DuelScene {
       place?: (r: THREE.WebGLRenderer) => Place;
       rand?: () => number;
       /** Who you are (Lantern without one), and whether there is room for fine detail. */
-      you?: FighterId;
+      you?: RobotBuild;
       fine?: boolean;
     } = {},
   ) {
@@ -293,7 +291,7 @@ export class DuelScene {
     this.flash.renderOrder = 7;
     this.field.add(this.rings.group, this.flash);
     this.fine = opts.fine ?? true;
-    const you = yourFencer(opts.you ?? 'lantern', this.env, this.fine);
+    const you = opts.you ? yourFencer(opts.you, this.env, this.fine) : null;
     this.enlist(this.duel.you, new DuelBody('you', this.env, you));
     // Everyone who will come is made now, so nobody's entrance stutters.
     const { beasts } = this.place;
@@ -497,30 +495,6 @@ export class DuelScene {
     this.place.step(this.t, w, this.hits, this.camera);
     this.tell(d.events.length > 0);
     this.renderer.render(this.scene, this.camera);
-  }
-
-  /** You alone in a held pose, seen from the front: for the card you are chosen from. */
-  portrait(): string {
-    const { you } = this.duel;
-    const fist = this.fists.get(0);
-    if (!fist) return '';
-    you.pos = [0, 0];
-    you.pause = 9;
-    fist.body.takeUp(UPRIGHT);
-    for (let n = 0; n < 24; n++) {
-      fist.body.update(you, 1 / 24, 5);
-      const [e] = fist.body.edges;
-      for (const t of fist.trails) t.push(e.base, e.tip, 1 / 24, false);
-    }
-    this.lights(0, 0);
-    this.place.step(1, 1 / 60, [], this.camera);
-    const [front, right] = [ahead(you.yaw), ahead(you.yaw - Math.PI / 2)];
-    this.camera.fov = 31;
-    this.camera.updateProjectionMatrix();
-    this.camera.position.copy(front.multiplyScalar(5.1).addScaledVector(right, 1.9)).setY(1.75);
-    this.aim(new THREE.Vector3(0, 1.6, 0));
-    this.renderer.render(this.scene, this.camera);
-    return this.renderer.domElement.toDataURL('image/webp', 0.86);
   }
 
   private bodies(w: number) {

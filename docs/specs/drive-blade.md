@@ -4,7 +4,7 @@ Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
 `components/blade/{scene,body,rig,fencers,portrait,hands,clear,marks,lizard-man,light,slice,place,arena-place}.ts`. Movement between moves:
 `lib/art/blade-flow.ts`. Walking: `lib/art/blade-gait.ts`. Places: `lib/art/blade-places.ts`.
-Panel: `components/BladeDuel.tsx`, `components/blade/{FighterMenu,PlaceMenu}.tsx`.
+Panel: `components/BladeDuel.tsx`, `components/blade/PlaceMenu.tsx`.
 
 ## Why
 
@@ -54,13 +54,14 @@ with the sword fights."
 
 ## Who you fight as
 
-The page opens on "Choose your robot": eight pictures in the look of the menu of places, which comes next. Yours is
-first: the robot you built in the robot builder, drawn as you built it, or the yellow robot until you have built
-one. Then Lantern, the Long coat, the Leader, the Sand captain, the Pilot, the Scout and the Iron pirate
-(`lib/art/blade-fighters.ts`). They differ in looks only: everybody fences and stands the same. The last one
-you chose is kept on the device and marked. "Build another robot" leads to the builder. A link that names a place
-goes straight in with the robot you chose last. After a fight, "Another robot" brings the choice back. Lantern wears
-the same body as in the hangar and on the lizard (`drive-mothership.md`, "Your body").
+Asked 2026-12-27: "the choose your robot menu should be like the same menu as when you design your robot … You can
+also randomize it. You can take some pre-made characters." So the page opens on the robot builder itself
+(`drive-robot-builder.md`), titled "Choose your robot": the ready-made robots first, your own at their head,
+"Surprise me" for a random one, and every part free to change. "Choose your arena" goes on to the menu of places.
+What you choose here is for the fights only and never replaces the robot you built, unless you press "Make it
+mine". It is kept on the device (`lib/art/blade-fighters.ts`); if it is your own robot, the fight goes on following
+it when you change it. All fence and stand the same. A link that names a place goes straight in with the robot you
+chose last. After a fight, "Another robot" brings the choice back.
 
 ## The fight
 
@@ -97,7 +98,7 @@ the same round.
 
 Then comes a menu of nine pictures, one for each place, with its name and what a full Force does
 there (asked 2026-12-27: "a better menu where you can see the different arenas would be great"). It has the
-look of the main menu's free roam page: four across on a computer, two on an upright phone. The arrow keys
+look of the main menu's free roam page: three across on a computer, two on an upright phone. The arrow keys
 go from picture to picture and Enter opens one. The pictures are taken in the places themselves, with two
 fighters before the best view (`public/blade-places/`, 800 by 560). `?place=ball`,
 `temple`, `mesa`, `dome`, `mine`, `ring`, `throne`, `halo` or `fire` goes straight in, as "Draw your light blade" does for the ball

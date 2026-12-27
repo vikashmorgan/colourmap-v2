@@ -6,16 +6,15 @@
 
 import * as THREE from 'three';
 import type { Dressed } from '@/components/mothership/cowboy';
-import { REBEL_CAST, YELLOW_ROBOTS } from '@/components/mothership/rebel-cast';
 import type { HeadKind } from '@/components/mothership/rebel-heads';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import type { RobotKind } from '@/components/mothership/rebels';
-import { yourBody, yourBuild, yourCape } from '@/components/mothership/your-robot';
+import { yourBody, yourCape } from '@/components/mothership/your-robot';
 import { captainBody } from '@/components/pirates/captain';
 import { BRASS, buildHead } from '@/components/pirates/heads';
 import { join, paints } from '@/components/pirates/paint';
 import { NEON_FOLK } from '@/components/town/neon-folk';
-import type { FighterId } from '@/lib/art/blade-fighters';
+import type { RobotBuild } from '@/lib/art/robot-build';
 import type { Fencer, Loose } from './rig';
 
 const headOf = (kind: RobotKind) => kind.replace('robot-', '') as HeadKind;
@@ -114,25 +113,12 @@ export function regent(env: THREE.Texture | null, fine = true): Fencer {
   return f;
 }
 
-/** The robot you chose; null for Lantern, whom the fight has always had. */
-export function yourFencer(id: FighterId, env: THREE.Texture | null, fine = true): Fencer | null {
-  switch (id) {
-    case 'lantern':
-      return null;
-    case 'mine': {
-      const made = yourBuild();
-      const body: Dressed = yourBody(env, fine, made);
-      return {
-        body,
-        paint: { plate: made.main, dark: '#33271f', glow: WARM },
-        cape: () => yourCape(body, env, fine, made),
-      };
-    }
-    case 'iron':
-      return neonPirate(0, env, fine, WARM);
-    default: {
-      const { kind, choice } = id === 'coat' ? YELLOW_ROBOTS.coat : REBEL_CAST[id];
-      return robot(headOf(kind), choice, env, fine);
-    }
-  }
+/** Any robot of the builder, whole, with the cape it wears. */
+export function yourFencer(build: RobotBuild, env: THREE.Texture | null, fine = true): Fencer {
+  const body: Dressed = yourBody(env, fine, build);
+  return {
+    body,
+    paint: { plate: build.main, dark: '#33271f', glow: WARM },
+    cape: () => yourCape(body, env, fine, build),
+  };
 }
