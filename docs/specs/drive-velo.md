@@ -45,4 +45,4 @@ Space bell, J hop, Shift rockets.
 
 ## Not in it
 
-Lantern or Shades on the bicycle, a score kept between visits, a place among the fights.
+Lantern on the bicycle, a score kept between visits, a place among the fights.

@@ -104,6 +104,98 @@ function foldedCuff(arm: HungLimb, side: 1 | -1, mats: Mats, lining: Wear) {
   p.into(arm.low, mats, 'cuff');
 }
 
+/** How a long coat is cut. */
+export interface CoatCut {
+  /** How far the front is cut away toward the sides at the hem (radians), and from which height. */
+  away: [much: number, from: number];
+  /** How wide the front edge is turned back at a height, for tails this long (m). */
+  breadth: (y: number, long: number) => number;
+  /** The heights of its buttons, and how far they stand from the edge of what is turned back. */
+  buttons: { at: readonly number[]; off: number; r: number };
+  /** How much shorter it is in front, as a part of the tails. */
+  rise: number;
+  pocket: boolean;
+  /** Its collar, and what lies on its shoulders. */
+  neck: (p: Piece, leather: Wear, lining: Wear) => void;
+}
+
+export const COATS = {
+  captain: {
+    away: [0.52, 0.05],
+    breadth: (y, long) => {
+      // Narrow enough at the chest that its whole edge is clear of the arm.
+      const chest = 0.05 * ease(y, 0.1, 0.4) * ease(y, 0.57, 0.5);
+      return chest + 0.066 + 0.03 * ease(y, 0, -long * 0.8);
+    },
+    buttons: { at: [0.3, 0.215, 0.13], off: 0.075, r: 0.013 },
+    rise: 0.24,
+    pocket: true,
+    neck: (p, leather) => {
+      yoke(p, leather);
+      collar(p, leather, 0.57);
+    },
+  },
+  /**
+   * An officer's of about 1800 (asked 2026-12-27: "opened with un col haut. A bit 1800 Napoleon
+   * armies … le col relevé"): a stiff collar up to the jaw, wide facings with a row of buttons, cut
+   * away from the waist, the corners of the tails turned back.
+   */
+  officer: {
+    away: [0.7, 0.12],
+    breadth: (y, long) =>
+      0.04 + 0.1 * ease(y, 0.08, 0.42) + 0.1 * ease(y, -long * 0.35, -long * 0.95),
+    buttons: { at: [0.47, 0.4, 0.33, 0.26, 0.19, 0.12], off: -0.024, r: 0.0125 },
+    rise: 0.06,
+    pocket: false,
+    neck: (p, leather, lining) => {
+      yoke(p, leather);
+      highCollar(p, leather, lining);
+    },
+  },
+} satisfies Record<string, CoatCut>;
+export type CoatKind = keyof typeof COATS;
+
+/** A stiff collar standing up round the head to the jaw, open in front, its lining showing inside. */
+function highCollar(p: Piece, leather: Wear, lining: Wear) {
+  const GAP = 0.66;
+  const at = (u: number, v: number, off = 0) => {
+    const s = u * 2 - 1;
+    const a = Math.PI + s * (Math.PI - GAP);
+    const front = ease(Math.abs(s), 0.62, 1);
+    // It leans out as it rises, and its two front corners open outward.
+    const r = 0.128 + 0.05 * v ** 1.3 + 0.028 * front * v * v + off;
+    const tall = mix(0.215, 0.2, front);
+    const [x, z] = [Math.sin(a), Math.cos(a)];
+    return V(
+      x * r + Math.sign(x) * 0.012 * front * v,
+      0.578 - 0.012 * front + tall * v + 0.003 * noise(a * 3, v * 3, 2),
+      z * r * 0.98 + 0.01 * front - 0.004,
+    );
+  };
+  p.add(
+    'soft',
+    sheet((u, v) => at(u, v, 0.004), [64, 14], { ...leather, edges: [0.02, 0, 0.05] }),
+  );
+  p.add(
+    'soft',
+    sheet((u, v) => at(u, v, -0.004), [64, 14], { ...lining, edges: [0, 0, 0.05] }),
+  );
+  const up = (u: number) => Array.from({ length: 6 }, (_, i) => at(u, i / 6));
+  const rim = [
+    ...up(0),
+    ...Array.from({ length: 49 }, (_, i) => at(i / 48, 1)),
+    ...up(1).reverse(),
+  ];
+  p.add('soft', cord(rim, 0.0062, false, 6, 1), EDGE);
+  // A band of the lining's colour round its foot, and one button on each side.
+  const band = Array.from({ length: 49 }, (_, i) => at(i / 48, 0.16, 0.007));
+  p.add('soft', cord(band, 0.0075, false, 6, 1), lining.base);
+  for (const u of [0.075, 0.925]) {
+    const c = at(u, 0.5, 0.006);
+    button(p, c, V(c.x, 0, c.z), 0.0125);
+  }
+}
+
 /**
  * The captain's coat: one straight, loose fall from the neck to the hem on each side; long lapels
  * that turn back and run all the way down the open front; cut away in front, long tails behind. Gives
@@ -117,7 +209,9 @@ export function captainCoat(
   lining: Wear,
   long: number,
   rolled = false,
+  kind: CoatKind = 'captain',
 ): THREE.Group[] {
+  const cut: CoatCut = COATS[kind];
   const fall = through([
     [0.1, 0.606],
     [0.2, 0.588],
@@ -131,8 +225,7 @@ export function captainCoat(
     [0.312, -long],
   ]);
   const over = new Piece();
-  yoke(over, leather);
-  collar(over, leather, 0.57);
+  cut.neck(over, leather, lining);
   over.into(top, mats, 'coat');
   const ROWS = 64;
   let row = 0;
@@ -145,8 +238,9 @@ export function captainCoat(
       const { x: r, y } = fall(v);
       const low = ease(y, 0.35, -0.5);
       // The front edge hangs straight to the waist, then is cut away toward the side.
-      const away = ease(y, 0.05, -long);
-      const front = Math.asin(clamp(mix(0.13, 0.16, ease(y, 0.6, 0.1)) / r)) + 0.52 * away ** 1.3;
+      const away = ease(y, cut.away[1], -long);
+      const front =
+        Math.asin(clamp(mix(0.13, 0.16, ease(y, 0.6, 0.1)) / r)) + cut.away[0] * away ** 1.3;
       // Behind, the two sides part below the hips.
       const a = mix(front, Math.PI - 0.1 * ease(y, -0.1, -0.6), u);
       const [s, c] = [Math.sin(a), Math.cos(a)];
@@ -157,7 +251,7 @@ export function captainCoat(
         0.01 * crease(a * 1.6, y * 4.5, side + 2) * ease(v, 0.12, 0.3) +
         0.012 * low * noise(a * 2.2, y * 2.5, side + 5);
       // Shorter in front than behind.
-      const hem = ease(v, 0.55, 1) * 0.24 * long * ease(u, 0.75, 0);
+      const hem = ease(v, 0.55, 1) * cut.rise * long * ease(u, 0.75, 0);
       const rag = ease(v, 0.97, 1) * 0.008 * noise(a * 8, side * 4);
       return V(side * s * w, y + hem + rag, c * w * mix(0.8, 0.94, low));
     };
@@ -176,9 +270,9 @@ export function captainCoat(
     ) => {
       const whole = sheet((u, v) => on(u, mix(from, to, v) / ROWS), [nu, to - from], wear);
       const index = Array.from((whole.index as THREE.BufferAttribute).array);
-      const cut = clamp(row - from, 0, to - from) * nu * 6;
-      if (cut > 0) high.add('soft', whole.clone().setIndex(index.slice(0, cut)));
-      if (cut < index.length) below.add('soft', whole.clone().setIndex(index.slice(cut)));
+      const waist = clamp(row - from, 0, to - from) * nu * 6;
+      if (waist > 0) high.add('soft', whole.clone().setIndex(index.slice(0, waist)));
+      if (waist < index.length) below.add('soft', whole.clone().setIndex(index.slice(waist)));
       whole.dispose();
     };
     const trim = (on: (v: number) => THREE.Vector3, from: number, to: number) => {
@@ -213,12 +307,7 @@ export function captainCoat(
     // The lapel: turned back from the front edge, a little wider at the chest, and on
     // down the open front to the hem.
     const FROM = 12;
-    const breadth = (v: number) => {
-      const y = fall(v).y;
-      // Narrow enough at the chest that its whole edge is clear of the arm.
-      const chest = 0.05 * ease(y, 0.1, 0.4) * ease(y, 0.57, 0.5);
-      return chest + 0.066 + 0.03 * ease(y, 0, -long * 0.8);
-    };
+    const breadth = (v: number) => cut.breadth(fall(v).y, long);
     const lapel = (u: number, v: number) => {
       const roll = Math.sin(Math.min(1, u * 3.2) * Math.PI * 0.5);
       return at(u * breadth(v), v, 0.004 + 0.013 * roll - 0.007 * ease(u, 0.6, 1));
@@ -227,46 +316,47 @@ export function captainCoat(
     trim((v) => lapel(1, v), FROM, ROWS);
     trim((v) => lapel(0, v), FROM, ROWS);
 
-    // Buttons down the chest, beside the lapel.
-    for (const y of [0.3, 0.215, 0.13]) {
+    // Buttons down the chest, beside the lapel or on it.
+    for (const y of cut.buttons.at) {
       let v = 0;
       while (fall(v).y > y) v += 0.002;
-      const u = breadth(v) + 0.075;
-      const c = at(u, v, 0.004);
-      button(high, c, V(c.x, 0, c.z), 0.013);
+      const c = at(breadth(v) + cut.buttons.off, v, cut.buttons.off < 0 ? 0.016 : 0.004);
+      button(high, c, V(c.x, 0, c.z), cut.buttons.r);
     }
     // A pocket on the hip under a wide flap.
-    const rowAt = (y: number) => {
-      let i = row;
-      while (fall(i / ROWS).y > y) i++;
-      return i;
-    };
-    const rows: [number, number] = [rowAt(-0.1), rowAt(-0.2)];
-    const flap = (u: number, v: number) => {
-      const t = (v * ROWS - rows[0]) / (rows[1] - rows[0]);
-      const drop = 0.03 * Math.sin(u * Math.PI) * t;
-      const p = at(mix(0.33, 0.56, u), v, 0.012);
-      p.y -= drop;
-      return p;
-    };
-    sew(flap, 10, { ...leather, edges: [0.07, 0.06, 0.1] }, rows);
-    below.add(
-      'soft',
-      cord(
-        [
-          flap(0, rows[0] / ROWS),
-          ...Array.from({ length: 11 }, (_, i) => flap(i / 10, rows[1] / ROWS)),
-          flap(1, rows[0] / ROWS),
-        ],
-        0.0035,
-        false,
-        5,
-        2,
-      ),
-      EDGE,
-    );
-    const mid = flap(0.5, (rows[1] - 0.8) / ROWS);
-    button(below, mid, V(mid.x, 0, mid.z), 0.012);
+    if (cut.pocket) {
+      const rowAt = (y: number) => {
+        let i = row;
+        while (fall(i / ROWS).y > y) i++;
+        return i;
+      };
+      const rows: [number, number] = [rowAt(-0.1), rowAt(-0.2)];
+      const flap = (u: number, v: number) => {
+        const t = (v * ROWS - rows[0]) / (rows[1] - rows[0]);
+        const drop = 0.03 * Math.sin(u * Math.PI) * t;
+        const p = at(mix(0.33, 0.56, u), v, 0.012);
+        p.y -= drop;
+        return p;
+      };
+      sew(flap, 10, { ...leather, edges: [0.07, 0.06, 0.1] }, rows);
+      below.add(
+        'soft',
+        cord(
+          [
+            flap(0, rows[0] / ROWS),
+            ...Array.from({ length: 11 }, (_, i) => flap(i / 10, rows[1] / ROWS)),
+            flap(1, rows[0] / ROWS),
+          ],
+          0.0035,
+          false,
+          5,
+          2,
+        ),
+        EDGE,
+      );
+      const mid = flap(0.5, (rows[1] - 0.8) / ROWS);
+      button(below, mid, V(mid.x, 0, mid.z), 0.012);
+    }
 
     high.into(top, mats, 'coat');
     const hung = new THREE.Group();

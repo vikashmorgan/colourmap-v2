@@ -1,16 +1,15 @@
 'use client';
 
 /**
- * Who you play as (docs/specs/drive-mothership.md, "You"): your robot is the main
- * character; the detective, Lantern and Shades are the others. One button goes round them. It holds in the hangar, the
- * light blade fights and the lizard ride for this visit only: the next one starts as your robot.
+ * Who you play as (docs/specs/drive-mothership.md, "You"): your robot is the main character;
+ * the detective and Lantern are the others. One button goes round them. It holds in the
+ * hangar, the towns and the lizard ride for this visit only: the next one starts as your robot.
  */
 
 import type { CSSProperties } from 'react';
 import {
   CHARACTER_NAMES,
   MAIN_CHARACTER_KEY,
-  MAIN_CHARACTERS,
   type MainCharacter,
   nextCharacter,
   parseMainCharacter,
@@ -38,16 +37,13 @@ export function CharacterPick({
   who,
   onChange,
   pill,
-  from = MAIN_CHARACTERS,
 }: {
   who: MainCharacter;
   onChange: (who: MainCharacter) => void;
   /** The screen's own button style. */
   pill: CSSProperties;
-  /** Who there is to choose from here. */
-  from?: MainCharacter[];
 }) {
-  const other = nextCharacter(who, from);
+  const other = nextCharacter(who);
   return (
     <button
       type="button"
