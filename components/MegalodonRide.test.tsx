@@ -34,12 +34,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('MegalodonRide', () => {
-  it('says it is getting ready, and has a way back to Space', async () => {
+  it('says it is getting ready, and has a way back to the places', async () => {
     render(<MegalodonRide />);
     expect(screen.getByRole('status').textContent).toBe('Waking the megalodon');
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
-    expect(screen.getByRole('link', { name: 'Space' }).getAttribute('href')).toBe(
-      '/geometry-field/space',
+    expect(screen.getByRole('link', { name: 'All places' }).getAttribute('href')).toBe(
+      '/space-robots/roam',
     );
   });
 

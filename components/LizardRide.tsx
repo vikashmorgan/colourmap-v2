@@ -22,6 +22,7 @@ import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
@@ -406,11 +407,8 @@ export default function LizardRide({
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link
-            href={game ? FIGHTS_HREF : '/geometry-field/space'}
-            style={{ ...pill, textDecoration: 'none' }}
-          >
-            {game ? 'Leave' : 'Space'}
+          <Link href={game ? FIGHTS_HREF : ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            {game ? 'Leave' : 'All places'}
           </Link>
         </div>
       </header>

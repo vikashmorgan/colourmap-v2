@@ -55,6 +55,7 @@ import {
 import { CREW } from '@/lib/art/space-mission';
 import { type ShipLook, shipLook } from '@/lib/art/space-paint';
 import type { RallyStatus } from '@/lib/art/space-rally';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
@@ -922,6 +923,14 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             >
               {fights ? 'All fights' : 'Space Race'}
             </Link>
+            {!fights && (
+              <Link
+                href={ROAM_HREF}
+                style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
+              >
+                All places
+              </Link>
+            )}
             <button
               type="button"
               onClick={rally ? leaveRace : race}
@@ -1843,6 +1852,7 @@ function LaunchMenu({
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
         {(
           [
+            [ROAM_HREF, 'ALL PLACES'],
             ['/geometry-field/mothership', 'WALK THE MOTHERSHIP'],
             ['/geometry-field/blade', 'LIGHT BLADE FIGHT'],
             ['/geometry-field/ride', 'RIDE THE LIZARD'],

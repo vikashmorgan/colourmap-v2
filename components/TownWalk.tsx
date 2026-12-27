@@ -16,6 +16,7 @@ import type { TownScene, TownStatus } from '@/components/town/scene';
 import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
@@ -223,8 +224,8 @@ export default function TownWalk({ side }: { side: TownSide }) {
             <Link href={TOWNS[other].href} style={pill}>
               {TOWNS[other].name}
             </Link>
-            <Link href="/geometry-field/space" style={pill}>
-              Space
+            <Link href={ROAM_HREF} style={pill}>
+              All places
             </Link>
           </nav>
         </div>
