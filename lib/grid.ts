@@ -204,6 +204,11 @@ export const HUBS: Hub[] = [
         line: 'Take the old dish back from the robots, and see all of Mars',
       },
       {
+        href: '/jacks-lake',
+        label: 'Jack\u2019s Lake',
+        line: 'Over the jetty to Crocodile Jack, his piranhas and his party',
+      },
+      {
         href: '/lizard-rider',
         label: 'Lizard Rider',
         line: 'Ride a fire-spitting lizard against crabs and termites',
