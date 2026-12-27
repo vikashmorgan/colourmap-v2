@@ -259,7 +259,7 @@ export class TownScene {
   }
 
   /** The sand's height in the world. */
-  private floor = (x: number, z: number): number => {
+  protected floor = (x: number, z: number): number => {
     const f = this.lake;
     const near = f && Math.hypot(x - f.x, z - f.z) < f.r;
     const sand = duneAt(this.side, x, z, f);

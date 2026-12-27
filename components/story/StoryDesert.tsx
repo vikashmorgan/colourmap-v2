@@ -16,7 +16,19 @@ import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
 import { meetRobot } from '@/lib/my-robot';
-import { AMBER, Answers, Bar, Bars, fireLook, Goal, pill, Said, Stage, ThumbStick } from './hud';
+import {
+  AMBER,
+  Answers,
+  Bar,
+  Bars,
+  fireLook,
+  Goal,
+  pill,
+  Said,
+  Stage,
+  Task,
+  ThumbStick,
+} from './hud';
 import type { Score } from './score';
 import type { StoryScene, StoryStatus } from './story-scene';
 
@@ -208,6 +220,7 @@ export default function StoryDesert({
             </div>
           </div>
           {status.goal && <Goal {...status.goal} />}
+          {status.task && <Task text={status.task} />}
         </header>
       )}
       {play && <ThumbStick hint={touch} onPush={push} />}

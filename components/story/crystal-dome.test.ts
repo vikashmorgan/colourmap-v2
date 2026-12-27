@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { crystalDomes, DOOR, type Dome, domeParts, hangingShards } from './crystal-dome';
+import { crystalDomes, DOOR, type Dome, domeParts } from './crystal-dome';
 
 const dome: Dome = {
   at: new THREE.Vector3(30, 2, -8),
@@ -54,11 +54,4 @@ it('cuts all the domes as one drawing, standing where they are put, every face w
   const n = m.geometry.attributes.normal;
   for (let i = 0; i < n.count; i++)
     expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 3);
-});
-
-it('hangs its shards in a ring round nothing', () => {
-  const p = hangingShards(16, 6, 2.6).geometry.attributes.position;
-  let near = Infinity;
-  for (let i = 0; i < p.count; i++) near = Math.min(near, Math.hypot(p.getX(i), p.getZ(i)));
-  expect(near).toBeGreaterThan(4);
 });

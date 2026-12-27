@@ -31,9 +31,11 @@ import {
   viewOf,
 } from '@/lib/art/outpost-tale';
 import type { Answer } from '@/lib/art/story';
+import { Canyon } from './canyon';
 import { deadRadio } from './dead-radio';
 import { farTower } from './far-tower';
 import type { Aim } from './hud';
+import { Marker } from './marker';
 
 export interface OutpostStatus {
   stage: Stage;
@@ -45,6 +47,9 @@ export interface OutpostStatus {
 
 /** They are as tall as you are. */
 const SIZE: Record<Guest, number> = { keeper: 1.5, hat: 1.36 };
+
+/** He looks down at you until you are this far in (x in the plan). */
+const WATCHED = -84;
 
 export class OutpostScene extends TownScene {
   onStory: (s: OutpostStatus) => void = () => {};
@@ -59,6 +64,9 @@ export class OutpostScene extends TownScene {
   private asked = false;
   private gone = false;
   protected override drawn = false;
+  private marker = new Marker();
+  /** The rocks at its mouth, and who stands on them until you are in the crack. */
+  private canyon: Canyon | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -78,6 +86,11 @@ export class OutpostScene extends TownScene {
 
   protected override more() {
     later(() => this.scene.add(farTower()));
+    later(() => {
+      this.canyon = new Canyon(this.floor, false);
+      this.scene.add(this.canyon.group);
+    });
+    this.inPlan(this.marker.group);
     later(() => {
       const radio = this.inPlan(deadRadio());
       radio.position.set(RADIO[0], this.ground(...RADIO), RADIO[1]);
@@ -133,6 +146,10 @@ export class OutpostScene extends TownScene {
     if (stage === 'in' || stage === 'lamp') super.walk(dt);
     else this.walker.speed = 0;
     this.shine(dt);
+    this.marker.show(goalOf(this.tale, this.walker.pos)?.at ?? null, this.ground);
+    this.marker.update(this.camera);
+    if (this.canyon)
+      this.canyon.update(this.camera, this.walker.pos[0] < WATCHED && stage === 'in');
     this.say();
   }
 
@@ -248,6 +265,8 @@ export class OutpostScene extends TownScene {
 
   override dispose() {
     this.gone = true;
+    this.marker.dispose();
+    this.canyon?.dispose();
     super.dispose();
   }
 }

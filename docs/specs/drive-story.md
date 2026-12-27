@@ -39,22 +39,38 @@ One line of story runs through these steps. Every step but the crash can be play
    your wing off, and the ship spins. (Pirates shoot red and green. Who shoots gold is the first clue.)
 3. **The crash.** A film, not played: over the dunes toward the fallen ring and the moon, burning; from
    behind the ship as the sand comes up; from the ground as it hits; along its side as it slides; still.
-4. **The walk.** You stand by the steaming wreck, in a hollow of the dunes. Climb out. On the crest the
-   camera lets go of you for the wide view: the broken ring with the moon in it.
-5. **What lives in the sand.** One scorpion bursts out, then a scorpion with space crabs.
-6. **The ambush.** Strips of cloth stand in the sand. Come near and lizard men of the desert rise all
-   round you, some bare copper, some in burgundy cloaks and long scarves. They come in two rushes.
+4. **The walk.** You stand by the steaming wreck, in a hollow of the dunes. Asked 2026-12-27: "that
+   cinematic feeling is important when I move out of the ship … you walk, the music is great, and you get
+   this really deep cinematic like perspectives. That's the most important of it all." So for a good while
+   there is only you, the music and the desert, and nothing attacks. Go any way you like: "I can go any
+   direction and they attack me from there". The top right says only "Walk, any way you like". After about
+   115 m, on the first place where the view lies open, and after 190 m at the latest, the camera lets go of
+   you for the wide view: the broken ring with the moon in it.
+5. **What lives in the sand.** Wherever you are then: some quiet, one scorpion bursts out, and later a
+   scorpion with space crabs.
+6. **The ambush.** It finds you, whichever way you went: after 80 m more of quiet walking, or after 40
+   seconds if you only stand there. Whoever comes near the lizard men's camp before that is met at once, so
+   the camp is never found empty. Nothing gives them away. Lizard men of the desert rise all round you, some bare copper, some in burgundy cloaks and long scarves. They come in two rushes.
    Then their chief. **You cannot win against the chief**: guns only spark on him, and he puts you down.
    He takes you for a pirate or a rebel, and asks who you are. You choose what to say ("A man.",
    "Neither.", "I don't know."); the story keeps your answer. Then he takes you home.
 7. **The camp.** A clearing trodden into the moss by the great rock: one big fire in a rusty
    bowl, and round it four domes of copper crystal, grown over frames from fallen ships and lit from
-   inside like lanterns, with crystals growing from their crowns and wild in the sand. A thin vein of
-   light runs from the fire to every door. The chief's is the biggest, against the rock, with a slow
-   ring of shards hanging over it, and you can walk in. Beside the last door stands your own lost wing
-   with washing on it. The lizard men stand round the fire. It is almost night, so that the domes glow. Beside it the chief shows you the mountain under the low sun, where machines
+   inside like lanterns. Their roofs are bare (asked 2026-12-27: "we can take the crystals off the roofs");
+   crystals grow only low in the sand between them. A thin vein of
+   light runs from the fire to every door. The chief's is the biggest, against the rock, and you can walk
+   in. Beside the last door stands your own lost wing with washing on it. People live here (asked
+   2026-12-27: "there's no lizards in there, in their outpost"): two lizard men keep watch at the way in,
+   some stand round the fire, some at their doors, and two walk about. It is almost night, so that the domes glow. Beside it the chief shows you the mountain under the low sun, where machines
    took the radio tower, and then the smoke in the rocks, where there are people. Nothing attacks here.
    The mountain is really there, far off, with the leaning tower and its one red light.
+   - **The canyon.** The way on. Asked 2026-12-27: "the canyon that's after the outpost needs to be more like
+     rocks on both sides, not just sand, but like proper rocky mountains on both sides … and the shape is
+     okay. And I need like a silhouette on top of that." Broken crags stand on both sides of the way, up to
+     70 m high, steep and in beds, lit by three fires at the mouth. On the highest needle, dark before
+     the moon, stands somebody in a hat and a long coat that the wind pulls at. You see him from the camp.
+     At the mouth the camera looks up at him once: he does not wave. He is the detective, and he is gone
+     from the rock once you are in the crack.
 8. **The first village.** The hidden pirate outpost (`drive-towns.md`), on foot and with nothing to shoot.
    Rules: `lib/art/outpost-tale.ts`. View: `components/story/StoryOutpost.tsx`, `outpost-scene.ts`.
    - **In.** You come from the sand before the rocks. The arrow leads round the bend of the crack, a
@@ -87,11 +103,16 @@ One line of story runs through these steps. Every step but the crash can be play
   kilts and the chief's cloak hang as real cloth: they have weight, stream back when he runs, swing on when
   he stops or turns, are pushed out by his legs and arms, stir in the evening wind when he stands, and
   settle on the sand when he falls. A thin scarf flies further than a heavy cloak. The shadow moves with it.
+- **Where to go.** Asked 2026-12-27: "there's no spots to go to, so I need a circle marker to tell me to go
+  there". Whenever there is one place to go, a ring of light lies on the ground there, with a soft veil of
+  light standing in it that is seen from far off and thins out as you come near. The name, the way in metres
+  and the arrow stay at the top right. Between the walls of the outpost it is always the next bend. There is
+  no ring while you may walk any way you like, in a fight, or in a film.
 - **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
   The other button changes weapon: ray gun or machine gun. He has no lightsaber yet: he finds it later
   in the story. No lizard to ride yet.
 - **Life.** Bites and blades cost life. A step won gives it all back. With none left the picture goes
-  dark and that step starts again; nothing else is lost.
+  dark and that step starts again, in the sand where you fell; nothing else is lost.
 - **Dusk.** The light goes from gold to deep red while you walk, so that the outpost's fire shows.
 - **Films.** Every film can be skipped with one button. The camera never goes under the sand. On an
   upright phone it sees wider, so that what matters stays in the picture.

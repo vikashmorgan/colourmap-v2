@@ -28,6 +28,7 @@ vi.mock('three', async (importOriginal) => {
 vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
+import { laneAt } from '@/lib/art/outpost';
 import { BEFORE, COMES_IN, GUESTS, OUTSIDE } from '@/lib/art/outpost-tale';
 import { OutpostScene, type OutpostStatus } from './outpost-scene';
 
@@ -89,6 +90,14 @@ describe('the hidden outpost in the story', () => {
     expect(told.at(-1)).toMatchObject({ stage: 'in', goal: { name: 'Their fire' } });
   });
 
+  it('marks the next bend on the ground, under the eyes of the one on the rock', () => {
+    const mark = s.scene.getObjectByName('marker')?.parent as THREE.Object3D;
+    expect(mark.visible).toBe(true);
+    expect(mark.position.x).toBeGreaterThan(s.walker.pos[0] + 5);
+    expect(mark.position.z).toBeCloseTo(laneAt(mark.position.x).mid);
+    expect(s.scene.getObjectByName('watcher')?.visible).toBe(true);
+  });
+
   it('can be walked from the sand to the fire by following the arrow', () => {
     for (let t = 0; t < 60 && !stages.length; t += 1 / 30) {
       const side = s.now().goal?.side ?? 0;
@@ -97,6 +106,9 @@ describe('the hidden outpost in the story', () => {
     }
     expect(stages).toEqual(['keeper']);
     expect(s.walker.pos).toEqual(BEFORE.keeper);
+    // He is not up there any more: he is down here, under the lamp.
+    expect(s.scene.getObjectByName('watcher')?.visible).toBe(false);
+    expect(s.scene.getObjectByName('marker')?.parent?.visible).toBe(false);
   });
 
   it('turns the two of you to each other, and lets nobody walk off', () => {

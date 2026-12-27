@@ -57,7 +57,8 @@ export const FIGHT = { kills: 3, near: 260 };
 
 /** Where the ship comes to rest, and the way it slid. */
 export const WRECK: { at: Vec2; yaw: number } = { at: [-675, 2500], yaw: -0.6 };
-/** The crest with the wide view, the hollow where the lizard men wait, and the way into the rocks. */
+/** Where a story taken up again begins: the crest with a wide view, and the hollow of the lizard men.
+ * And the way into the rocks. */
 export const CREST: Vec2 = [-742, 2632];
 export const HOLLOW: Vec2 = [-615, 2700];
 export const GAP: Vec2 = [-655, 2872];
@@ -70,14 +71,23 @@ const beside = (off: number): Vec2 => [
   CAMP[0] + Math.sin(COMES_IN) * off,
   CAMP[1] + Math.cos(COMES_IN) * off,
 ];
+/** Where you stand at their fire. */
+const FIRESIDE = beside(5.4);
 /** How near a place counts as there (m). */
-const THERE = { crest: 12, hollow: 22, fire: 6.5, gap: 12 };
+const THERE = { fire: 6.5, gap: 16 };
+/**
+ * From the wreck you walk any way you like (asked 2026-12-27: "I can go any direction and they attack me
+ * from there"), and what is to come finds you. Metres walked: until the wide view, on the first dune
+ * that has one, and at the latest; in the quiet before the ambush. Whoever only stands there is found
+ * after `wait` seconds, and whoever comes this near to the lizard men's camp, at once.
+ */
+export const ROAM = { view: 115, most: 190, quiet: 80, wait: 40, home: 85 };
 
 export type Danger = 'scorpion' | 'scuttler' | 'lizardman' | 'chief';
 /** What comes in each rush, and the quiet before it (s). */
 export const RUSHES: Partial<Record<Step, { wait: number; foes: Danger[] }[]>> = {
   sand: [
-    { wait: 3, foes: ['scorpion'] },
+    { wait: 8, foes: ['scorpion'] },
     { wait: 5, foes: ['scorpion', 'scuttler', 'scuttler', 'scuttler'] },
   ],
   ambush: [
@@ -113,7 +123,7 @@ export const FILM_TIME: Record<Film, number> = {
   camp: 9,
   lights: 14,
   gap: 10.8,
-  arrive: 7,
+  arrive: 9.5,
 };
 
 export interface Desert {
@@ -127,6 +137,9 @@ export interface Desert {
   t: number;
   /** You are down: the step begins again. */
   lost: boolean;
+  /** Metres you walked in this step, and where you were last. */
+  walked: number;
+  was: Vec2 | null;
 }
 export type DesertEvent =
   | { type: 'step'; step: Step }
@@ -154,6 +167,8 @@ export function newDesert(step: Step): Desert {
     out: false,
     t: 0,
     lost: false,
+    walked: 0,
+    was: null,
   };
 }
 
@@ -176,7 +191,7 @@ export function startOf(step: Step): { at: Vec2; yaw: number } {
     }
     case 'gap':
     case 'outpost': {
-      const at = beside(5.4);
+      const at = FIRESIDE;
       return { at, yaw: toward(at, GAP) };
     }
     default: {
@@ -191,11 +206,16 @@ export function startOf(step: Step): { at: Vec2; yaw: number } {
 /** Where to go now, or null while there is something else to do. */
 export function goalOf(d: Desert): { name: string; at: Vec2 } | null {
   if (d.film || d.lost) return null;
-  if (d.step === 'walk') return { name: 'Climb the dune', at: CREST };
-  if (d.step === 'ambush' && !d.out && d.rush === 0)
-    return { name: 'Something in the sand', at: HOLLOW };
-  if (d.step === 'camp') return { name: 'Their fire', at: CAMP };
-  if (d.step === 'gap') return { name: 'The gap in the rocks', at: GAP };
+  if (d.step === 'camp') return { name: 'Their fire', at: FIRESIDE };
+  if (d.step === 'gap') return { name: 'The canyon', at: GAP };
+  return null;
+}
+
+/** What to do while there is nowhere you have to go. */
+export function taskOf(d: Desert): string | null {
+  if (d.film || d.lost || d.out) return null;
+  if (d.step === 'walk') return 'Walk, any way you like';
+  if (d.step === 'sand' || (d.step === 'ambush' && d.rush === 0)) return 'Keep walking';
   return null;
 }
 
@@ -259,7 +279,7 @@ export function endFilm(d: Desert): DesertEvent[] {
 /** One step. `foes`: how many are still up. `down`: you have no life left. */
 export function stepDesert(
   d: Desert,
-  see: { you: Vec2; foes: number; down: boolean },
+  see: { you: Vec2; foes: number; down: boolean /** The wide view lies open. */; open?: boolean },
   dt: number,
 ): DesertEvent[] {
   const out: DesertEvent[] = [];
@@ -280,7 +300,21 @@ export function stepDesert(
     return out;
   }
   const far = (to: Vec2) => Math.hypot(to[0] - see.you[0], to[1] - see.you[1]);
-  if (d.step === 'walk' && far(CREST) < THERE.crest) play(d, 'vista', out);
+  if (d.was) d.walked += far(d.was);
+  d.was = [...see.you];
+  const quiet = (d.step === 'walk' || d.step === 'sand' || d.step === 'ambush') && !d.out;
+  if (quiet && d.rush === 0) {
+    const home = far(CAMP) < ROAM.home;
+    const found = d.step === 'ambush' && (d.walked >= ROAM.quiet || d.t >= ROAM.wait);
+    if (home || found) {
+      if (d.step !== 'ambush') enter(d, 'ambush', out);
+      // They come up while the film of it runs.
+      send(d, out);
+      play(d, 'rise', out);
+      return out;
+    }
+  }
+  if (d.step === 'walk' && d.walked >= (see.open ? ROAM.view : ROAM.most)) play(d, 'vista', out);
   if (d.step === 'camp' && far(CAMP) < THERE.fire) play(d, 'lights', out);
   if (d.step === 'gap' && far(GAP) < THERE.gap) play(d, 'arrive', out);
   const rushes = RUSHES[d.step];
@@ -292,13 +326,7 @@ export function stepDesert(
     d.wait = rushes[d.rush]?.wait ?? BREATH;
     return out;
   }
-  if (d.step === 'ambush' && d.rush === 0) {
-    if (far(HOLLOW) >= THERE.hollow) return out;
-    // They come up while the film of it runs.
-    send(d, out);
-    play(d, 'rise', out);
-    return out;
-  }
+  if (d.step === 'ambush' && d.rush === 0) return out;
   d.wait -= dt;
   if (d.wait > 0) return out;
   if (d.rush < rushes.length) send(d, out);
@@ -377,7 +405,7 @@ export const FILM_LINES: Record<Film, Line[]> = {
       who: CHIEF_NAME,
     },
   ],
-  arrive: [{ at: 1, text: 'You get up. You go and see. Name or no name.' }],
+  arrive: [{ at: 4.2, text: 'Somebody was up there. He had a hat on. He didn’t wave.' }],
 };
 export const STEP_LINES: Partial<Record<Step, Line[]>> = {
   // His memories are his own, and he never doubts them. Only the name is gone.

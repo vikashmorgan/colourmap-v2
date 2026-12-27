@@ -60,15 +60,43 @@ function weather(g: THREE.BufferGeometry, rows: number) {
   }
 }
 
-/** Both ridges, lit by everything that burns between them. */
-function ridges(sun: THREE.Vector3, spills: Spill[]): THREE.Mesh {
+/** Broken blocks: each stone of each bed sits a little deeper in the wall than its neighbour, so that it
+ * is a cliff and no bank of sand (asked 2026-12-27: "not just sand, but like proper rocky"). The walls
+ * only ever give way, never lean in; where people live, over their doors. */
+function broken(g: THREE.BufferGeometry, rows: number) {
+  const { position: p, normal: n } = g.attributes;
+  const rough = (a: number, b: number, c: number) => {
+    const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    if (y < 0.3) continue;
+    const side = i < p.count / 2 ? 0 : 1;
+    const camp = Math.min(1, Math.max(0, (x + 34) / 6));
+    const from = Math.min(1, Math.max(0, (y - 0.3 - camp * 7) / 2));
+    const bed = Math.floor(y / 3.4 + 0.4 * Math.sin(x * 0.07));
+    const stone = Math.floor(x / 5.2 + rough(bed, side, 1) * 3 + z * 0.02);
+    // The crest is thin: pushed as deep as the wall, it would fold over itself and tear.
+    const top = Math.min(1, Math.max(0.15, (36 - (i % rows)) / 8));
+    const deep = -from * top * (1.9 * rough(stone, bed, side) ** 1.5 + 0.15 * rough(i, bed, 2));
+    p.setXYZ(i, x + n.getX(i) * deep, y + n.getY(i) * deep * 0.4, z + n.getZ(i) * deep);
+  }
+}
+
+/** Both ridges, lit by everything that burns between them; `to`: how far in (x). */
+export function ridges(
+  sun: THREE.Vector3,
+  spills: Spill[],
+  to: number = ROCKS.to,
+): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   const r = chance(77);
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
   const cols: number[] = [];
   // Finer where you walk close by.
-  for (let x = ROCKS.from; x < ROCKS.to; x += x < 80 ? 1.5 : 4) cols.push(x);
+  for (let x = ROCKS.from; x < to; x += x < 80 ? 1.5 : 4) cols.push(x);
   const rows: number[] = [];
   for (let u = 0; u <= WALL.length - 1; u += 0.5 * (u < 19 ? 1 : 0.5)) rows.push(u);
   for (const side of [-1, 1]) {
@@ -100,8 +128,12 @@ function ridges(sun: THREE.Vector3, spills: Spill[]): THREE.Mesh {
   g.computeVertexNormals();
   weather(g, rows.length);
   g.computeVertexNormals();
+  broken(g, rows.length);
+  g.computeVertexNormals();
   bakeLight(g, sun, [], spills);
-  const m = new THREE.Mesh(g, marsRock());
+  const stone = marsRock();
+  stone.flatShading = true;
+  const m = new THREE.Mesh(g, stone);
   m.userData.rock = true;
   return m;
 }

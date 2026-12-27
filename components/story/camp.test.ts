@@ -22,6 +22,15 @@ it('stands on the sand round its fire, in few drawings', () => {
   expect(HOMES).toHaveLength(4);
 });
 
+it('has bare roofs: the crystals grow low in the sand', () => {
+  const crystals: THREE.Object3D[] = [];
+  camp.group.traverse((o) => {
+    if (o.name === 'crystals') crystals.push(o);
+  });
+  expect(crystals.length).toBeGreaterThan(0);
+  for (const c of crystals) expect(new THREE.Box3().setFromObject(c).max.y).toBeLessThan(-320 + 5);
+});
+
 it('burns when you are near, and costs nothing from far off', () => {
   const light = camp.group.children.find((o) => o instanceof THREE.PointLight);
   camp.update(1, true, eye);
