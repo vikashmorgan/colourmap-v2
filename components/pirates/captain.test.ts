@@ -69,6 +69,22 @@ describe('the captain on his feet', () => {
     expect(tall(fresh.group) - tall(bare.group)).toBeGreaterThan(0.1);
   });
 
+  it('has a chest of golden chrome under a copper head, and of iron under an iron one', () => {
+    const shells = (g: THREE.Object3D) => {
+      const m = named(g, (o) => o.userData.part === 'shells metal')[0] as THREE.Mesh;
+      const c = m.geometry.attributes.color;
+      return {
+        warm: c.getX(0) / c.getZ(0),
+        rough: (m.material as THREE.MeshStandardMaterial).roughness,
+      };
+    };
+    const gold = shells(made.group);
+    const iron = shells(buildCaptain(null, false, { head: 'warlord' }).group);
+    expect(gold.warm).toBeGreaterThan(3);
+    expect(iron.warm).toBeLessThan(1.6);
+    expect(gold.rough).toBeLessThan(iron.rough);
+  });
+
   it.each(CHESTS)('has a chest of %s with nothing on it that glows', (chest) => {
     const v = chest === 'shell' ? made : buildCaptain(null, false, { chest });
     const g = named(v.group, (o) => o.userData.chest === chest)[0];

@@ -49,7 +49,7 @@ describe.each(PIRATES.map((p) => p.id))('%s', (id) => {
     expect(box.max.y).toBeGreaterThan(1.6);
     // Hask's crest stands over that.
     expect(box.max.y).toBeLessThan(id === 'hask' ? 2.55 : 2.4);
-    expect(meshes(v).length).toBeLessThanOrEqual(id === 'hask' ? 52 : 25);
+    expect(meshes(v).length).toBeLessThanOrEqual(id === 'hask' ? 53 : 25);
     expect(triangles(v)).toBeLessThan(125_000);
     expect(v.kind).toBe(id);
   });

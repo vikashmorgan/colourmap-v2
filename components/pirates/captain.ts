@@ -11,7 +11,7 @@ import { BELT, bones, type Dressed, gloves } from '@/components/mothership/cowbo
 import { pirateLeg } from '@/components/mothership/rebel-robot';
 import { type BrushDye, romanBrush } from '@/components/mothership/roman-brush';
 import { cord, mix, Piece, sheet, strap, stuffs } from '@/components/mothership/tailor';
-import { type ChestKind, captainChest } from './captain-chest';
+import { type ChestKind, captainChest, GOLD_CHEST, IRON_CHEST } from './captain-chest';
 import { captainFur } from './captain-coat';
 import { gait, PACE, STRIDE } from './gait';
 import { BRASS, buildHead, type HeadKind, IRON } from './heads';
@@ -49,9 +49,11 @@ export function buildCaptain(
   const mats = stuffs(env);
   const p = paints(env, fine);
   const b = bones();
-  b.chest.add(
-    captainChest(wears.chest ?? 'shell', { plate: '#7d746c', second: '#4a423c' }, mats, fine),
-  );
+  const kind = wears.head ?? 'marshal';
+  const copper = ONE_EYED.has(kind);
+  // "A golden chrome breastplate … because that's the color of his head" (2026-12-27).
+  const tone = copper ? GOLD_CHEST : IRON_CHEST;
+  b.chest.add(captainChest(wears.chest ?? 'shell', tone, mats, fine));
   // The hips: a dark bowl in the seat of his trousers, and a plain belt.
   const seat = new Piece();
   const round = (a: number, y: number, off: number) => {
@@ -111,8 +113,6 @@ export function buildCaptain(
   });
   const { skirts, hair } = captainFur(b.chest, b.arms, env, fine);
   b.head.position.set(0, 0.812, 0.02);
-  const kind = wears.head ?? 'marshal';
-  const copper = ONE_EYED.has(kind);
   const { brush = 'fur' } = wears;
   const head = buildHead(kind, p, copper ? BRASS : IRON, !brush);
   if (brush && copper) head.add(romanBrush(mats, crown, fine, brush));

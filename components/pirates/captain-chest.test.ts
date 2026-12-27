@@ -27,3 +27,17 @@ describe.each(CHESTS)('the %s chest', (kind) => {
     expect(count(g)).toBeLessThan(count(captainChest(kind, TONE, mats)));
   });
 });
+
+it('has polished shells over a dull machine, or shells as worn as the rest', () => {
+  const mats = stuffs(null);
+  const metals = (g: THREE.Group) =>
+    g.children
+      .map((o) => (o as THREE.Mesh).material as THREE.MeshStandardMaterial)
+      .filter((m) => m !== mats.glass);
+  expect(new Set(metals(captainChest('shell', TONE, mats, false))).size).toBe(1);
+  const rough = metals(captainChest('shell', { ...TONE, polish: 0.1 }, mats, false)).map(
+    (m) => m.roughness,
+  );
+  expect(Math.min(...rough)).toBe(0.1);
+  expect(Math.max(...rough)).toBe((mats.metal as THREE.MeshStandardMaterial).roughness);
+});

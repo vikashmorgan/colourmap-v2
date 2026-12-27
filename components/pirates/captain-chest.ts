@@ -19,6 +19,10 @@ import {
   through,
 } from '@/components/mothership/tailor';
 
+/** The chest of a captain with an iron head, and golden chrome for a copper one. */
+export const IRON_CHEST = { plate: '#7d746c', second: '#4a423c' };
+export const GOLD_CHEST = { plate: '#b67c40', second: '#6b4a2a', polish: 0.18 };
+
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export const CHESTS = ['shell', 'window', 'blocks'] as const;
@@ -26,6 +30,8 @@ export type ChestKind = (typeof CHESTS)[number];
 export interface ChestTone {
   plate: string;
   second: string;
+  /** How rough the shells are, 0 a mirror; left out they are the same worn metal as the rest. */
+  polish?: number;
 }
 
 const side = through([
@@ -88,6 +94,8 @@ interface Lay {
 }
 /** How small the triangles of a shell are (m): on a computer, and on a phone. */
 class Shells extends Piece {
+  /** The shells themselves, apart from the dark machine under them, so they can be polished. */
+  readonly skins = new Piece();
   constructor(readonly fine: boolean) {
     super();
   }
@@ -104,8 +112,9 @@ function lay(p: Shells, o: Point[], colour: string, l: Lay = {}) {
     cuts: 9,
   };
   const line = rounded(o, r);
-  p.add(what, plate(line, skin, cut), colour);
-  if (twice) p.add(what, plate(mirror(line), skin, cut), colour);
+  const on = what === 'metal' ? p.skins : p;
+  on.add(what, plate(line, skin, cut), colour);
+  if (twice) on.add(what, plate(mirror(line), skin, cut), colour);
 }
 /** Slots to breathe, one under the other. */
 function slots(p: Shells, x: number, y: number, n: number, wide: number, off: number) {
@@ -361,5 +370,18 @@ export function captainChest(
       STEEL,
     );
   p.into(g, mats, 'chest');
+  const metal =
+    tone.polish === undefined
+      ? mats.metal
+      : new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          metalness: 1,
+          roughness: tone.polish,
+          clearcoat: 0.4,
+          clearcoatRoughness: 0.12,
+          envMap: (mats.metal as THREE.MeshStandardMaterial).envMap,
+          side: THREE.DoubleSide,
+        });
+  p.skins.into(g, { ...mats, metal }, 'shells');
   return g;
 }
