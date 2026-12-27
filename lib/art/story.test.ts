@@ -114,11 +114,11 @@ describe('the steps', () => {
     expect(films(out)).toEqual(['gap']);
   });
 
-  it('end at the gap in the rocks', () => {
+  it('end at the gap in the rocks, where the outpost begins', () => {
     const d = newDesert('gap');
     expect(goalOf(d)?.at).toEqual(GAP);
     expect(films(run(d, 0.1, { you: GAP }))).toEqual(['arrive']);
-    expect(steps(run(d, FILM_TIME.arrive + 0.2))).toEqual(['tower']);
+    expect(steps(run(d, FILM_TIME.arrive + 0.2))).toEqual(['outpost']);
     expect(run(d, 5, { down: true })).toEqual([]);
   });
 

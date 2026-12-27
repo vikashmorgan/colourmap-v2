@@ -42,6 +42,13 @@ describe('who is out this evening', () => {
         expect(Math.hypot(s.a[0] - k.x, s.a[1] - k.z)).toBeGreaterThanOrEqual(2.5);
   });
 
+  it('keeps the places a story asks for free', () => {
+    const [first] = townsfolk('outpost', open()).filter((o) => !o.pace);
+    const post = { x: first.a[0], z: first.a[1], yaw: 0 };
+    for (const s of townsfolk('outpost', open(), [post]).filter((o) => !o.pace))
+      expect(Math.hypot(s.a[0] - post.x, s.a[1] - post.z)).toBeGreaterThanOrEqual(2.5);
+  });
+
   it('gives each thing there is to do to one of the Rebels, where it is to be done', () => {
     const all = townsfolk('rebel', open());
     const busy = all.filter((s) => s.does);

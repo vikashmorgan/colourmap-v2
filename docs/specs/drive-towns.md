@@ -189,6 +189,7 @@ hidden". It is the first place you reach on foot after the crash in story mode, 
   Its parachute is the roof, its round hatches are the doors of the homes dug into the rock, its last tank
   is the well. People climb a ladder to live in the pod.
 - **The fire**, in a great rusty bowl, is the light of the place: it falls on the cloth overhead, the rock and everybody round it.
+- In the story (`drive-story.md`) two more are there: the keeper of the dead radio, and the detective.
 - Small: about a dozen people, one trader. No red neon, no towers.
 
 ### Photography

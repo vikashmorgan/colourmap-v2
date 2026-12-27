@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 vi.mock('@/components/StoryMode', () => ({
-  default: ({ error, play }: { error?: boolean; play?: boolean }) => (
-    <div data-testid="story" data-error={String(error)} data-play={String(play)} />
+  default: ({ error, play, only }: { error?: boolean; play?: boolean; only?: string }) => (
+    <div data-testid="story" data-error={String(error)} data-play={String(play)} data-only={only} />
   ),
 }));
 
@@ -17,4 +17,12 @@ it.each([
   render(await StoryPage({ searchParams: Promise.resolve(query) }));
   expect(screen.getAllByTestId('story').at(-1)?.dataset).toMatchObject({ error, play });
   expect(metadata.title).toBe('Story');
+});
+
+it.each([
+  ['outpost', 'outpost'],
+  ['nowhere', undefined],
+])('shows the story from a step it knows: %s', async (from, only) => {
+  render(await StoryPage({ searchParams: Promise.resolve({ from }) }));
+  expect(screen.getAllByTestId('story').at(-1)?.dataset.only).toBe(only);
 });

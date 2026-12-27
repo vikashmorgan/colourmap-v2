@@ -133,11 +133,15 @@ function stretch(map: TownMap, from: Spot, to: Spot): [Spot, Spot] | null {
 }
 
 /** The spots kept for those who have a name. */
-const kept = (side: TownSide, [x, z]: Spot) =>
-  POSTS[side].some((k) => Math.hypot(x - k.x, z - k.z) < 2.5);
+const kept = (posts: readonly Post[], [x, z]: Spot) =>
+  posts.some((k) => Math.hypot(x - k.x, z - k.z) < 2.5);
 
 /** Everybody out this evening. The first few are the ones built in full. */
-export function townsfolk(side: TownSide, map: TownMap): Soul[] {
+export function townsfolk(
+  side: TownSide,
+  map: TownMap,
+  posts: readonly Post[] = POSTS[side],
+): Soul[] {
   const r = chance({ rebel: 411, pirate: 877, outpost: 233 }[side]);
   let next = 0;
   const look = () => ({ lag: r(), who: next++ });
@@ -152,7 +156,7 @@ export function townsfolk(side: TownSide, map: TownMap): Soul[] {
       const d = far * (0.9 + 0.2 * r());
       const spot = map.nearest(at[0] + Math.cos(a) * d, at[1] + Math.sin(a) * d, 4);
       const taken = busy.some(({ a: [x, z] }) => spot && Math.hypot(spot[0] - x, spot[1] - z) < 2);
-      if (!spot || taken || kept(side, spot)) return null;
+      if (!spot || taken || kept(posts, spot)) return null;
       const yaw = Math.atan2(at[0] - spot[0], at[1] - spot[1]) + 0.7 * (r() - 0.5);
       return { a: spot, b: spot, yaw, pace: 0, ...look() };
     }).filter((s) => s !== null),
