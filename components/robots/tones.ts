@@ -17,6 +17,13 @@ export const TONES = {
   rebel,
   rebelIron: { ...rebel, plate: '#7d7268', second: '#3b322c', trim: '#a9743f', painted: false },
   rebelBurgundy: { ...rebel, plate: '#5c3a33', second: '#9a7a54' },
+  /** The rebels' old paints (2026-12-27: "yellow paint or like ochre paint … White can be part of it"). */
+  ochre: { ...rebel, plate: '#ab7426', second: '#4a3a2c' },
+  yellow: { ...rebel, plate: '#c79a2e', second: '#cdbf9f' },
+  white: { ...rebel, plate: '#cfc4ac', second: '#ab7426' },
+  whiteRed: { ...rebel, plate: '#cfc4ac', second: '#5e332a' },
+  green: { ...rebel, plate: '#5d7a68', second: '#8a5a34' },
+  greenYellow: { ...rebel, plate: '#5d7a68', second: '#c79a2e' },
   /** Copper and brass, black glass with no light in it. */
   pirate: {
     plate: '#a9693a',

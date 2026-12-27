@@ -465,6 +465,73 @@ const uneven = eyes({ turn: 0.42, r: 0.038 }, { turn: -0.72, up: 0.006, r: 0.02 
 /** The pair, half asleep. */
 const sleepy = eyes({ turn: -0.62, r: 0.031, lid: true }, { turn: 0.62, r: 0.031, lid: true });
 
+/** A line of light on glass far back in a slot, from x0 to x1. */
+function beam(s: Site, on: Solid, y: number, x0: number, x1: number, bow = 0) {
+  if (!s.t.light) return;
+  const pts = Array.from({ length: 13 }, (_, i) => {
+    const x = x0 + (i / 12) * (x1 - x0);
+    const q = y - bow * x * x;
+    return V(x, q, ahead(on, x, q) - 0.006);
+  });
+  pipe(s, s.g, pts, 0.0021, lamp(s));
+}
+
+/** Tape's slot ("really cool eyes"), cut in two: a short one for each eye, tilted down to the middle. */
+const slits: Face = {
+  win: ({ y, k }) => {
+    const one = pane(0.0225 * k, 0.0105, 0, 0.007);
+    return (x, q) => one(Math.abs(x) - 0.036 * k, q - y - 0.22 * (Math.abs(x) - 0.036 * k));
+  },
+  more: (s, { on, y, k }) => {
+    for (const q of [-1, 1]) {
+      glaze(s, on, q * 0.036 * k, y, 0.025 * k, 0.018, 0.007, s.p.pad('#0c0907'));
+      const at = (x: number) => {
+        const h = y + 0.22 * (x - 0.036 * k);
+        return V(q * x, h, ahead(on, q * x, h) - 0.0035);
+      };
+      if (s.t.light) pipe(s, s.g, [at(0.021 * k), at(0.036 * k), at(0.051 * k)], 0.0021, lamp(s));
+    }
+  },
+};
+
+/** Tape's slot, taller, with two lines of light in it. */
+const lines: Face = {
+  win: ({ y, k }) => pane(0.06 * k, 0.02, y, 0.01, 1),
+  more: (s, { on, y, k }) => {
+    glaze(s, on, 0, y - 0.0015, 0.062 * k, 0.025, 0.0095);
+    for (const q of [-0.0065, 0.0065]) beam(s, on, y + q, -0.046 * k, 0.046 * k, 1);
+  },
+};
+
+/** Three of the glass eyes in a row, the middle one the biggest. */
+const three: Face = {
+  more: (site, { on, y, k }) => {
+    const s = { ...site, t: { ...site.t, trim: '#b98a52' } };
+    for (const [x, r] of [
+      [-0.046, 0.0145],
+      [0, 0.024],
+      [0.046, 0.0145],
+    ])
+      lens(
+        s,
+        s.g,
+        V(x * k, y, Math.max(ahead(on, x * k, y), ahead(on, 0, y) - 0.02) + 0.006),
+        r * k,
+        false,
+        2,
+      );
+  },
+};
+
+/** One long glass eye lying across, bulging out of a brass ring. */
+const lozenge: Face = {
+  more: (site, { on, y, k }) => {
+    const s = { ...site, t: { ...site.t, trim: '#b98a52' } };
+    const o = lens(s, s.g, V(0, y, ahead(on, 0, y) + 0.006), 0.03 * k, false, 1.6);
+    o.scale.x = 1.62;
+  },
+};
+
 export const FACES = {
   lone,
   glass,
@@ -482,6 +549,10 @@ export const FACES = {
   wide,
   uneven,
   sleepy,
+  slits,
+  lines,
+  three,
+  lozenge,
 };
 export type FaceKind = keyof typeof FACES;
 export const FACE_KINDS = Object.keys(FACES) as FaceKind[];

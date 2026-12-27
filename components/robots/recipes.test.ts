@@ -16,6 +16,17 @@ describe('the heads he was shown', () => {
     }
   });
 
+  it('gives the rebels the round ears and the old paints, and nobody a cracked face', () => {
+    const later = HEADS.filter((h) => h.id >= 23);
+    expect(later).toHaveLength(12);
+    for (const h of later) {
+      expect(h.group).toBe('rebels');
+      expect(['dome', 'shell', 'pebble', 'cushion']).toContain(h.ears);
+      expect(['ochre', 'yellow', 'white', 'whiteRed', 'green', 'greenYellow']).toContain(h.tone);
+    }
+    expect(HEADS.map((h) => h.face)).not.toContain('crack');
+  });
+
   it.each(HEADS)('$id $name is light enough for a phone', (h) => {
     const made = robotHead(h, null, false);
     let [pieces, triangles] = [0, 0];

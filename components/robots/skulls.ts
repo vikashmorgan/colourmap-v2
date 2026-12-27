@@ -310,7 +310,62 @@ const mask: Skull = {
   reach: [0.12, 0.15, 0.13],
 };
 
-export const SKULLS = { bell, crate, hound, boiler, hammer, lantern, cage, parted, mask };
+/** The greater of two, the edge between them broken by `k`. */
+const edge = (a: number, b: number, k = 0.012) => -melt(-a, -b, k);
+
+/* Asked 2026-12-27: "a bit more angular shapes with paint on them, like the hammerhead." */
+
+/** A block with every corner cut off, narrower at the chin. */
+const block: Skull = {
+  whole: (x, y, z) => {
+    const [a, c] = [Math.abs(x) + 0.26 * Math.max(0, -y - 0.01), Math.abs(z + 0.006)];
+    let d = edge(a - 0.084, c - 0.088);
+    d = edge(d, (a + c) * Math.SQRT1_2 - 0.1);
+    d = edge(d, Math.abs(y - 0.004) - 0.112);
+    d = edge(d, (a + y) * Math.SQRT1_2 - 0.119);
+    return edge(d, (c + y) * Math.SQRT1_2 - 0.121) * 0.9;
+  },
+  carved: (d, _x, y, z) => line(line(d, z + 0.03), y + 0.048),
+  second: (_x, y) => smooth(-0.046, -0.05, y),
+  eye: 0.026,
+  size: 0.92,
+  mouth: -0.076,
+  ear: [0.018, -0.008],
+};
+
+/** An anvil: broad and heavy over the eyes, down to a small chin, with a ledge for a brow. */
+const anvil: Skull = {
+  whole: (x, y, z) => {
+    const a = Math.abs(x);
+    const w = 0.1 - 0.4 * Math.max(0, 0.03 - y);
+    let d = edge((a - w) * 0.93, Math.abs(z + 0.008) - 0.08);
+    d = edge(d, (a + Math.abs(z + 0.008)) * Math.SQRT1_2 - 0.112 + 0.22 * Math.max(0, 0.03 - y));
+    d = edge(d, Math.abs(y - 0.002) - 0.104);
+    d = edge(d, (a + y) * Math.SQRT1_2 - 0.129);
+    return melt(d, box([0, 0.074, 0.004], [0.086, 0.012, 0.092], 0.006)(x, y, z), 0.008) * 0.9;
+  },
+  carved: (d, _x, y, z) => (y < 0.055 ? line(d, z + 0.03) : d),
+  second: (_x, y) => smooth(0.057, 0.061, y),
+  eye: 0.018,
+  size: 0.88,
+  mouth: -0.066,
+  ear: [0.014, -0.008],
+  reach: [0.125, 0.15, 0.13],
+};
+
+export const SKULLS = {
+  bell,
+  crate,
+  hound,
+  boiler,
+  hammer,
+  lantern,
+  cage,
+  parted,
+  mask,
+  block,
+  anvil,
+};
 export type SkullKind = keyof typeof SKULLS;
 export const SKULL_KINDS = Object.keys(SKULLS) as SkullKind[];
 

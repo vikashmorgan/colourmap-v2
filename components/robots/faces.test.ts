@@ -46,6 +46,15 @@ describe('the faces', () => {
     }
   });
 
+  it("has Tape's light once for one slot, twice for two slits or two lines", () => {
+    for (const skull of SKULL_KINDS) {
+      expect(lit(put('slits', skull))).toBe(2);
+      expect(lit(put('lines', skull))).toBe(2);
+    }
+    expect(put('three', 'block').children).toHaveLength(3);
+    expect(put('lozenge', 'boiler').children).toHaveLength(1);
+  });
+
   it('has no light in it for a robot without one', () => {
     for (const kind of FACE_KINDS) expect(lit(put(kind, 'bell', TONES.pirate as never))).toBe(0);
     expect(lit(put('slot', 'bell'))).toBe(1);

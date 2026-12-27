@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { V } from '@/components/dali/solids';
 import { mesh } from '@/components/pirates/paint';
 import {
+  aerial,
   bar,
   bead,
   bolts,
@@ -624,6 +625,77 @@ const iris: Ear = (s, g) => {
   lens(s, g, V(0, 0, 0.026), 0.0165, true, 0.5);
 };
 
+/* Asked 2026-12-27: "something more like with antennas and more like rounded on the outside." */
+
+/** A straight antenna up from an ear's upper edge, laid back by `lean` (radians). */
+function whip(s: Site, g: THREE.Object3D, b: number, long: number, lean: number, k = 1, x = 0) {
+  const from = V(b * x, 0.046, 0.016);
+  const to = from.clone().add(V(b * Math.sin(lean) * long, Math.cos(lean) * long, 0.012));
+  aerial(s, g, from, to, k * 1.35, true);
+}
+/** The line of a cap that bulges out: from its edge `r` to its middle, `deep` out from `z`. */
+const bulge = (r: number, deep: number, z: number): [number, number][] =>
+  Array.from({ length: 13 }, (_, i) => {
+    const a = (i / 12) * (Math.PI / 2);
+    return [r * Math.cos(a) ** 0.8, z + deep * Math.sin(a)];
+  });
+/** What a rounded ear sits on: a rubber ring, and a thin metal one. */
+function seat(s: Site, g: THREE.Object3D, r: number) {
+  bar(s, g, r * 0.86, -0.02, 0.004, s.p.pad(s.t.pad));
+  ring(s, g, r * 0.97, 0.0042, 0.004, s.p.worn(s.t.trim));
+}
+
+/** One smooth painted cap, one antenna. */
+const dome: Ear = (s, g, b) => {
+  seat(s, g, 0.058);
+  turned(s, g, bulge(0.058, 0.036, 0.004), s.p.worn(s.t.second, s.t.painted));
+  whip(s, g, b, 0.17, 0.42);
+};
+
+/** A cap in steps like a beehive, a brass button in the middle, a long antenna and a short one. */
+const shell: Ear = (s, g, b) => {
+  const { p, t } = s;
+  seat(s, g, 0.06);
+  [0.06, 0.048, 0.034].forEach((r, i) => {
+    const o = hang(g, V(0, 0, i * 0.0125));
+    turned(
+      s,
+      o,
+      [[r, 0], ...bulge(r, 0.017, 0.004)],
+      p.worn(i % 2 ? t.plate : t.second, t.painted),
+    );
+  });
+  turned(s, g, bulge(0.0135, 0.01, 0.041), p.worn(t.trim, false, 0.22), 28);
+  whip(s, g, b, 0.19, 0.5);
+  whip(s, g, b, 0.095, 0.5, 0.8, 0.02);
+};
+
+/** A tall pebble with a small black glass set in it. */
+const pebble: Ear = (s, g, b) => {
+  const { p, t } = s;
+  const o = hang(g, V(0, 0, 0));
+  o.scale.set(0.86, 1.2, 1);
+  seat(s, o, 0.054);
+  turned(s, o, bulge(0.054, 0.033, 0.004), p.worn(t.second, t.painted));
+  lens(s, g, V(0, 0, 0.034), 0.0145, false, 0.8);
+  const w = hang(g, V(0, 0.012, 0));
+  whip(s, w, b, 0.16, 0.36);
+};
+
+/** A fat round cushion of metal with a dished middle: headphones, with two antennas side by side. */
+const cushion: Ear = (s, g, b) => {
+  const { p, t } = s;
+  seat(s, g, 0.056);
+  const line: [number, number][] = Array.from({ length: 15 }, (_, i) => {
+    const a = -0.5 + (i / 14) * 3.3;
+    return [0.041 + 0.02 * Math.cos(a), 0.019 + 0.019 * Math.sin(a)];
+  });
+  turned(s, g, [...line, [0, 0.013]], p.worn(t.second, t.painted));
+  turned(s, g, bulge(0.0185, 0.012, 0.014), p.worn(t.trim, false, 0.22), 32);
+  whip(s, g, b, 0.17, 0.3, 0.9, -0.012);
+  whip(s, g, b, 0.17, 0.3, 0.9, 0.012);
+};
+
 export const EARS = {
   cups,
   turbine,
@@ -639,6 +711,10 @@ export const EARS = {
   orbit,
   exhaust,
   iris,
+  dome,
+  shell,
+  pebble,
+  cushion,
 };
 export type EarKind = keyof typeof EARS;
 export const EAR_KINDS = Object.keys(EARS) as EarKind[];

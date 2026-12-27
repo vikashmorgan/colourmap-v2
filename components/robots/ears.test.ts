@@ -28,6 +28,16 @@ describe('the ears', () => {
     expect(l.min.z).toBeCloseTo(r.min.z, 1);
   });
 
+  it("rounds the rebels' ears on the outside, with an antenna that stands well above them", () => {
+    for (const kind of ['dome', 'shell', 'pebble', 'cushion'] as const)
+      for (const side of [-1, 1]) {
+        const box = boxOf(kind, side);
+        expect(box.max.y).toBeGreaterThan(0.12);
+        expect(box.max.y).toBeGreaterThan(-box.min.y * 1.8);
+        expect(-box.min.z).toBeGreaterThan(box.max.z);
+      }
+  });
+
   it('sweeps horns, feathers and pipes to the back', () => {
     for (const kind of ['horn', 'wings', 'exhaust'] as const)
       for (const side of [-1, 1]) {
