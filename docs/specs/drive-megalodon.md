@@ -38,7 +38,9 @@ of the back fin of a golden mechanical shark about 23 m long, among rocks with S
 | --- | --- | --- |
 | Turn, climb, dive | left thumb stick | WASD or arrows (up climbs) |
 | Laser eyes | hold Fire | hold space |
-| Lunge | Lunge | J or Shift |
+| Lunge | Lunge | Shift or J |
+
+The player can change the keys (`docs/specs/drive-keys.md`).
 
 Ways in: RIDE THE MEGALODON in the space menu, and Megalodon Ride in the Grid under Play. "Space"
 leaves.

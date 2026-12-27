@@ -41,6 +41,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import type { Ear } from '@/lib/art/space-sound';
+import { standing } from '@/lib/art/stand-still';
 import { buildMegalodon, type MegalodonView } from './megalodon';
 
 export interface SharkStatus {
@@ -233,7 +234,7 @@ export class SharkScene {
         // A device that has to draw fewer pixels does without the glow too.
         if (ratio < 1) this.glow.on = false;
       }
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

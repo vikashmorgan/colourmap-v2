@@ -199,10 +199,10 @@ describe('Arena', () => {
 
   it('keeps the thumb controls off a keyboard screen, and shows the keys once you fight', () => {
     render(<Arena />);
-    expect(screen.queryByText(/J slash/)).toBeNull();
+    expect(screen.queryByText(/F slash/)).toBeNull();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fight' }));
     expect(screen.queryByRole('button', { name: 'Slash' })).toBeNull();
-    expect(screen.getByText(/J slash/)).toBeDefined();
+    expect(screen.getByText(/F slash/)).toBeDefined();
   });
 
   it('brings in the thumb controls as soon as the screen is touched', () => {
@@ -212,7 +212,7 @@ describe('Arena', () => {
     });
     expect(screen.getByRole('button', { name: 'Slash' })).toBeDefined();
     expect(screen.getByTestId('thumb-stick')).toBeDefined();
-    expect(screen.queryByText(/J slash/)).toBeNull();
+    expect(screen.queryByText(/F slash/)).toBeNull();
   });
 
   it('moves you with the thumb stick and stops when the thumb lifts', () => {

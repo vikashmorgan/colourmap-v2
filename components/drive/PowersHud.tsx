@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useKeyName } from '@/components/keys/use-keys';
 
 import {
   canRaise,
@@ -22,7 +23,6 @@ import {
   pointsLeft,
   SCHOOL,
   SCHOOLS,
-  SLOT_KEYS,
   type Slot,
 } from '@/lib/art/ship-powers';
 
@@ -294,6 +294,7 @@ function Pips({ rank, colour }: { rank: number; colour: string }) {
 }
 
 export function PowersHud(props: PowersHudProps) {
+  const nameOf = useKeyName('drive');
   if (props.touch) return <ThumbPowers {...props} />;
   const { loadout, energy, ready, active, onFire, onSwitch, onTree } = props;
   const sc = SCHOOL[loadout.school];
@@ -332,7 +333,7 @@ export function PowersHud(props: PowersHudProps) {
             boxShadow: `0 0 12px ${sc.glow}55`,
           }}
         >
-          {sc.name} <span style={{ opacity: 0.6, fontWeight: 400 }}>· T</span>
+          {sc.name} <span style={{ opacity: 0.6, fontWeight: 400 }}>· {nameOf('school')}</span>
         </button>
         <button
           type="button"
@@ -350,7 +351,7 @@ export function PowersHud(props: PowersHudProps) {
             cursor: 'pointer',
           }}
         >
-          Tree <span style={{ opacity: 0.6 }}>· P</span>
+          Tree <span style={{ opacity: 0.6 }}>· {nameOf('tree')}</span>
         </button>
       </div>
       <div
@@ -388,7 +389,7 @@ export function PowersHud(props: PowersHudProps) {
               key={p}
               type="button"
               data-testid={`drive-power-${p}`}
-              title={`${POWER[p].name} (${SLOT_KEYS[slot].toUpperCase()}) · ${POWER[p].cost} energy`}
+              title={`${POWER[p].name} (${nameOf(`power${slot + 1}`)}) · ${POWER[p].cost} energy`}
               onClick={() => onFire?.(slot as Slot)}
               style={{
                 position: 'relative',
@@ -421,7 +422,7 @@ export function PowersHud(props: PowersHudProps) {
                   color: cream,
                 }}
               >
-                {SLOT_KEYS[slot].toUpperCase()}
+                {nameOf(`power${slot + 1}`)}
               </span>
             </button>
           );
@@ -441,6 +442,7 @@ export interface PowerTreeProps {
 
 /** The skill tree: every school's powers and ranks, its level and points. */
 export function PowerTree({ loadout, onRaise, onClose, touch }: PowerTreeProps) {
+  const nameOf = useKeyName('drive');
   return (
     <div
       data-testid="drive-power-tree"
@@ -487,7 +489,7 @@ export function PowerTree({ loadout, onRaise, onClose, touch }: PowerTreeProps) 
               cursor: 'pointer',
             }}
           >
-            {touch ? 'Close' : 'Close · P'}
+            {touch ? 'Close' : `Close · ${nameOf('tree')}`}
           </button>
         </div>
         <div
@@ -551,7 +553,7 @@ export function PowerTree({ loadout, onRaise, onClose, touch }: PowerTreeProps) 
                             {POWER[p].name}{' '}
                             {!touch && (
                               <span style={{ opacity: 0.6, fontWeight: 400 }}>
-                                {SLOT_KEYS[slot].toUpperCase()}
+                                {nameOf(`power${slot + 1}`)}
                               </span>
                             )}
                           </div>

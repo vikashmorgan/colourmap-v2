@@ -37,6 +37,7 @@ import {
 import { DRIVE, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
 import type { MainCharacter } from '@/lib/art/main-character';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
+import { standing } from '@/lib/art/stand-still';
 import type { Ball } from './clear';
 import { Marks } from './marks';
 
@@ -427,7 +428,7 @@ export class DuelScene {
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
       this.last = now;
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

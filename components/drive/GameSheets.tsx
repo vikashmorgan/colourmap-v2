@@ -10,6 +10,8 @@ import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 
 import { GAME_NAME, GameName, labelFace, lit } from '@/components/drive/lettering';
+import { KeysButton } from '@/components/keys/GameKeys';
+
 import type { WorldId } from '@/lib/art/drive-design';
 import { ordinal, type RaceResult } from '@/lib/art/race-result';
 import { trackInfo } from '@/lib/art/track-registry';
@@ -246,6 +248,7 @@ export function PauseMenu({
       <button type="button" onClick={onTracks} style={link}>
         Tracks
       </button>
+      <KeysButton style={link} />
       <a href="/geometry-field/garage" style={link}>
         Garage
       </a>

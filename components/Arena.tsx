@@ -15,6 +15,8 @@ import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { ArenaScene, type ArenaStatus } from '@/components/arena/scene';
 import { Showcase } from '@/components/arena/showcase';
+import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { useHintLine } from '@/components/keys/use-keys';
 import {
   cleanOpponents,
   DEFAULT_OPPONENTS,
@@ -80,17 +82,6 @@ const GROUP_NAMES: Record<EnemyGroup, string> = {
   lizards: 'Lizardmen',
   robots: 'Robots',
 };
-
-const CONTROLS = [
-  ['WASD', 'move'],
-  ['J', 'slash'],
-  ['K', 'heavy'],
-  ['L / Shift', 'block'],
-  ['Q / E', 'roll'],
-  ['C', 'hop back'],
-  ['Space', 'dodge'],
-  ['1 2 3', 'pick upgrade'],
-] as const;
 
 const pill = (on = false) => ({
   padding: '8px 16px',
@@ -198,6 +189,7 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
   const [watch, setWatch] = useState(false);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(false);
+  const keyLine = useHintLine('arena');
   const [stick, setStick] = useState<{ cx: number; cy: number; dx: number; dy: number } | null>(
     null,
   );
@@ -310,6 +302,7 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
         zIndex: 1300,
       }}
     >
+      <KeyMap game="arena" />
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
       {failed && (
         <p style={{ position: 'absolute', top: '45%', width: '100%', textAlign: 'center' }}>
@@ -444,19 +437,22 @@ export default function Arena({ site = false }: { site?: boolean } = {}) {
       {/* The keys, low on the left, on a keyboard screen only (the fight screen keeps no buttons
       up top: asked 2026-12-18, "Fight, Watch, Opponents etc... not needed"). */}
       {!watch && !touch && started && !sheet && (
-        <p
+        <div
           style={{
             position: 'absolute',
             left: 16,
             bottom: 16,
-            margin: 0,
+            display: 'grid',
+            justifyItems: 'start',
+            gap: 8,
+            maxWidth: 360,
             fontSize: 13,
             color: `${ink}0.6)`,
-            maxWidth: 360,
           }}
         >
-          {CONTROLS.map(([k, what]) => `${k} ${what}`).join(' · ')}
-        </p>
+          <span>{keyLine} · 1 2 3 pick upgrade</span>
+          <KeysButton style={pill()} />
+        </div>
       )}
 
       {!watch && touch && !message?.over && (

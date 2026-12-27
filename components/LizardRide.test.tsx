@@ -299,7 +299,7 @@ describe('LizardRide', () => {
 
   it('shows the keys on a computer, the thumb stick on a touch screen', async () => {
     await mount();
-    expect(screen.getByTestId('keys').textContent).toMatch(/Shift superboost.*K kickflip/);
+    expect(screen.getByTestId('keys').textContent).toMatch(/Shift superboost.*X kickflip/);
     expect(screen.queryByTestId('stick-hint')).toBeNull();
     cleanup();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
