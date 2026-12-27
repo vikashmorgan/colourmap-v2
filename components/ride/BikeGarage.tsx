@@ -69,15 +69,25 @@ const CSS = `
   @media (prefers-reduced-motion: reduce) { .garage dd i { transition: none } }
 `;
 
-/** A box for each, the one you have lit. */
+/** Its picture on the shelf, cut out: `cruiser`, `rocket-missile`, `lamp-ring` … */
+const shelf = (name: string) => `/space-robots/bikes/shelf/${name}.webp`;
+
+/** A box for each, the one you have lit. `kind`: what its pictures are called, when it has them. */
 const list = <Id extends string>(
   all: readonly { id: Id; name: string; hex?: string }[],
   now: Id,
   pick: (id: Id) => void,
+  kind?: string,
 ) => (
   <Choices>
     {all.map(({ id, name, hex }) => (
-      <Box key={id} hex={hex} on={id === now} onPick={() => pick(id)}>
+      <Box
+        key={id}
+        hex={hex}
+        pic={kind && shelf(`${kind}-${id}`)}
+        on={id === now}
+        onPick={() => pick(id)}
+      >
         {name}
       </Box>
     ))}
@@ -172,7 +182,7 @@ export default function BikeGarage({
             {BIKES.map((b) => (
               <Box
                 key={b.id}
-                pic={b.picture}
+                pic={shelf(b.id)}
                 on={b.id === bike}
                 onPick={() => show({ bike: b.id, coat: loadCoat(b.id) })}
               >
@@ -196,12 +206,17 @@ export default function BikeGarage({
         ? [
             {
               name: 'Front rocket',
-              choices: list(BIKE_NOSES, coat.nose, (nose) => paint({ nose })),
+              choices: list(BIKE_NOSES, coat.nose, (nose) => paint({ nose }), 'rocket'),
             },
           ]
         : []),
       ...(can.tank
-        ? [{ name: 'Tank', choices: list(BIKE_TANKS, coat.tank, (tank) => paint({ tank })) }]
+        ? [
+            {
+              name: 'Tank',
+              choices: list(BIKE_TANKS, coat.tank, (tank) => paint({ tank }), 'tank'),
+            },
+          ]
         : []),
       ...(can.nose
         ? []
@@ -216,7 +231,7 @@ export default function BikeGarage({
     ],
     lights: [
       { name: 'Colour', choices: list(BIKE_LIGHTS, coat.light, (light) => paint({ light })) },
-      { name: 'Shape', choices: list(BIKE_LAMPS, coat.lamp, (lamp) => paint({ lamp })) },
+      { name: 'Shape', choices: list(BIKE_LAMPS, coat.lamp, (lamp) => paint({ lamp }), 'lamp') },
     ],
     place: [
       {

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +21,15 @@ vi.mock('@/lib/my-robot', async (importOriginal) => ({
   meetRobot: async () => null,
 }));
 
-import { BIKES, loadBike, loadCoat, OWN_COAT } from '@/lib/art/bikes';
+import {
+  BIKE_LAMPS,
+  BIKE_NOSES,
+  BIKE_TANKS,
+  BIKES,
+  loadBike,
+  loadCoat,
+  OWN_COAT,
+} from '@/lib/art/bikes';
 import BikeGarage from './BikeGarage';
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -86,6 +95,17 @@ describe('the bike garage', () => {
     tab('Main');
     press('As it came');
     expect(loadCoat('cruiser').main).toBeNull();
+  });
+
+  it('has a picture on the shelf for each bike, rocket, tank and lamp', () => {
+    const names = [
+      ...BIKES.map((b) => b.id),
+      ...BIKE_NOSES.map((n) => `rocket-${n.id}`),
+      ...BIKE_TANKS.map((t) => `tank-${t.id}`),
+      ...BIKE_LAMPS.map((l) => `lamp-${l.id}`),
+    ];
+    for (const n of names)
+      expect(existsSync(`public/space-robots/bikes/shelf/${n}.webp`), n).toBe(true);
   });
 
   it('swaps the front rocket and the tank of a road bike, and says when there are none', async () => {

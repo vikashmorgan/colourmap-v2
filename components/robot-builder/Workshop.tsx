@@ -65,6 +65,12 @@ const PLAIN_TONE: Omit<Tone, 'plate'> = {
 export const MACHINE = { head: 104, foot: 34 };
 export const INSET = { screen: { side: 30, top: 138 }, head: { side: 22, top: 50, high: 76 } };
 
+/** What words are written in on a plate of this paint: dark ink, or cream when the paint is dark too. */
+export function onPaint(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.13 ? 'var(--cream)' : 'var(--ink)';
+}
+
 /** A plate for words of any length: its corners (in %) stay as they are, `at` so big. */
 const words = (piece: string, cut = '23% 12%', at = '10px 14px') =>
   `border: 0 solid transparent; border-width: ${at}; background: none; border-image: var(--${piece}) ${cut} fill stretch;`;
@@ -93,10 +99,10 @@ const CSS = `
   .rb-pill { cursor: pointer; }
   .rb-pill:active { transform: translateY(2px); }
   .rb-pill[aria-pressed='true'] { color: var(--ink); background: var(--cream); }
-  .rb-main { color: var(--ink); background: var(--paint); font-size: 16px; min-height: 52px; }
+  .rb-main { color: var(--on-paint); background: var(--paint); font-size: 16px; min-height: 52px; }
   .rb-made .rb-head h1, .rb-made .rb-pill[aria-pressed='true'] { ${words('title')} }
   .rb-made .rb-pill { ${words('button')} }
-  .rb-made .rb-main { ${words('main')} }
+  .rb-made .rb-main { color: var(--ink); ${words('main')} }
   .rb-walk { position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
   .rb-next { position: absolute; right: 440px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .rb-panel { position: absolute; right: 16px; top: calc(8px + env(safe-area-inset-top)); bottom: 8px; width: 412px;
@@ -115,8 +121,8 @@ const CSS = `
   .rb-strip::-webkit-scrollbar, .rb-folders::-webkit-scrollbar { display: none; }
   .rb-area { flex: none; width: 92px; height: 72px; margin-right: -2px; padding: 4px 0 0; display: grid; justify-items: center;
     align-content: center; gap: 2px; border: 0; background: var(--paint) center / 100% 100% no-repeat; border-radius: 12px;
-    color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
-  .rb-area[aria-selected='true'] { background-color: var(--cream); }
+    color: var(--on-paint); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+  .rb-area[aria-selected='true'] { color: var(--ink); background-color: var(--cream); }
   .rb-made .rb-area { background-color: transparent; background-image: var(--area0); }
   .rb-made .rb-area:nth-child(3n+2) { background-image: var(--area1); }
   .rb-made .rb-area:nth-child(3n) { background-image: var(--area2); }
@@ -413,7 +419,7 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
   return (
     <div
       className={pieces ? 'rb rb-made' : 'rb'}
-      style={{ '--paint': w.paint, ...pieces } as CSSProperties}
+      style={{ '--paint': w.paint, '--on-paint': onPaint(w.paint), ...pieces } as CSSProperties}
     >
       <style>{CSS}</style>
       {w.behind}

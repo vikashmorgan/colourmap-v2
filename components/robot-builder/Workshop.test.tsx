@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { layoutOf } from '@/components/robots/machine';
-import { Box, Choices, INSET, MACHINE, Pot, Workshop } from './Workshop';
+import { Box, Choices, INSET, MACHINE, onPaint, Pot, Workshop } from './Workshop';
 
 // The menu is drawn with WebGL.
 vi.mock('@/components/robots/menu-parts', () => ({ drawMenu: () => ({ title: 'data:,' }) }));
@@ -69,6 +69,13 @@ describe('a menu made like the robot builder', () => {
     expect(onOpen).toHaveBeenLastCalledWith('bikes', 'Fast');
     unmount();
     expect(scene.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the names of the areas in cream on a dark paint, in ink on a light one', () => {
+    for (const dark of ['#1d1a18', '#7a1f1c', '#2f4258'])
+      expect(onPaint(dark)).toBe('var(--cream)');
+    for (const light of ['#ab7426', '#d8cdb4', '#d9682b'])
+      expect(onPaint(light)).toBe('var(--ink)');
   });
 
   it('has its screen and its row where the machine has them', () => {

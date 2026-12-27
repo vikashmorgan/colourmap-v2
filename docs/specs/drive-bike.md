@@ -96,7 +96,7 @@ the rally the bike leans as the race says, and your robot goes before it in the 
 It is the robot builder's own menu and stage (`drive-robot-builder.md`), with a bike over the plate and your
 robot on it.
 
-- **Bikes**: a picture of each. A new one comes down from above onto its cushion, its jets burning. Beside it
+- **Bikes**: a cut-out picture of each on the shelf, as for every rocket, tank and lamp. A new one comes down from above onto its cushion, its jets burning. Beside it
   stand its name, its line, and five bars to compare it by: speed, pull, boost, turning, leap. A phone shows
   the name and the line only.
 - **Paint**: a main and a second paint, each as it came, from the robot's twelve pots, or mixed by hand;
