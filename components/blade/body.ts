@@ -1,8 +1,8 @@
 /**
  * The fighters' bodies (docs/specs/drive-blade.md): you, the pirate guards and the rival, Eclipse.
  *
- * You are Lantern (also when you play the detective elsewhere: he cannot fence yet), or Shades (asked 2026-12-25), who moves just the
- * same in a black shirt. Of Lantern: the neon rim helmet, the two chrome oxygen bottles and
+ * You are Lantern, also when you play somebody else elsewhere: they cannot fence yet. Of him: the
+ * neon rim helmet, the two chrome oxygen bottles and
  * the dark suit stay (2026-12-24: from behind they "looked super cool … so simple"). New here are
  * the joints: elbows, knees, hands that hold a hilt and feet that step, so a cut comes up from the
  * floor instead of swinging a stiff arm. The hands are in `hands.ts`, the walk in `blade-gait.ts`.
@@ -26,8 +26,6 @@ import {
   torso,
   WAIST,
 } from '@/components/mothership/lantern-suit';
-import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
-import { shirt } from '@/components/mothership/shades-shirt';
 import type { Head } from '@/components/ride/lizard-head';
 import type { Fighter } from '@/lib/art/blade-duel';
 import { Flow } from '@/lib/art/blade-flow';
@@ -66,7 +64,6 @@ import {
   TUCKED,
   type V3,
 } from '@/lib/art/blade-moves';
-import type { MainCharacter } from '@/lib/art/main-character';
 import { type Ball, Clear } from './clear';
 import {
   bringTo,
@@ -181,21 +178,8 @@ function skinMats(skin: Skin, env: THREE.Texture | null) {
 
 type Mats = ReturnType<typeof skinMats>;
 
-/** Shades: black cloth, chrome only on the bottles and the hilt. */
-function shadesMats(env: THREE.Texture | null): Mats {
-  const m = skinMats('you', env);
-  m.suit.color.set(0x17151a);
-  m.suit.metalness = 0;
-  m.suit.roughness = 0.82;
-  return m;
-}
-
 interface Dress {
   head: THREE.Group;
-  /** What the arms, the legs and the hands are made of, where it is not the body's own. */
-  arms?: Mats;
-  legs?: Mats;
-  hands?: Mats;
   /** Limb thickness. */
   k: number;
   sides: number;
@@ -208,52 +192,6 @@ function dressYou(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
   light.position.set(0, 0.3, -0.1);
   head.add(light);
   return { head, k: 1, sides: 20 };
-}
-
-/** Shades: bare-headed in an open black shirt, the two bottles on his back. */
-function dressShades(m: Mats, chest: THREE.Group, hips: THREE.Group, env: THREE.Texture | null) {
-  torso(m.suit, chest, hips, 0.165, 0.25);
-  // The shirt takes the place of the plain chest.
-  chest.remove(chest.children[0]);
-  const top = shirt(m.suit, m.plate, [
-    [0.13, WAIST - 0.12],
-    [0.168, WAIST - 0.03],
-    [0.19, 0.22],
-    [0.235, 0.36],
-    [0.25, 0.45],
-    [0.215, 0.52],
-    [0.12, 0.575],
-    [0.075, 0.605],
-  ]);
-  chest.add(top);
-  for (const s of [-1, 1]) {
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.3, 8, 24), m.plate);
-    tank.position.set(s * 0.108, 0.32, -0.27);
-    tank.userData.tank = true;
-    chest.add(tank);
-  }
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.022, 10, 36), m.dark);
-  belt.rotation.x = Math.PI / 2;
-  belt.scale.y = 0.78;
-  belt.position.y = 0.03;
-  hips.add(belt);
-  const head = new THREE.Group();
-  const face = shadesHead(env, 0.165);
-  face.position.y = 0.23;
-  head.add(face);
-  const light = new THREE.PointLight(WARM, 1.2, 5, 2);
-  light.position.set(0, 0.05, -0.9);
-  chest.add(light);
-  const skin = skinMaterial();
-  const cloth = { ...m, plate: m.suit };
-  return {
-    head,
-    k: 0.92,
-    sides: 20,
-    arms: { ...cloth, dark: skin },
-    legs: cloth,
-    hands: { ...m, plate: skin, dark: skin },
-  };
 }
 
 function dressGuard(m: Mats, chest: THREE.Group, hips: THREE.Group): Dress {
@@ -315,8 +253,8 @@ interface Limb {
   parts: readonly THREE.Object3D[];
 }
 
-/** One arm or leg: two bones, a joint, and what is on the end of it. In a `sleeve` it is plain cloth. */
-function limb(m: Mats, leg: boolean, k: number, sides: number, sleeve = false): Limb {
+/** One arm or leg: two bones, a joint, and what is on the end of it. */
+function limb(m: Mats, leg: boolean, k: number, sides: number): Limb {
   const [l0, l1] = leg ? LEG : ARM;
   const r = (leg ? 0.092 : 0.066) * k;
   const tube = (r0: number, r1: number, len: number, mat: THREE.Material) => {
@@ -326,18 +264,13 @@ function limb(m: Mats, leg: boolean, k: number, sides: number, sleeve = false): 
   };
   const upper = new THREE.Group();
   upper.add(tube(r * 1.12, r * 0.86, l0, m.suit));
-  const joint = new THREE.Mesh(
-    new THREE.SphereGeometry(r * (sleeve ? 0.86 : 1.06), sides, 12),
-    m.plate,
-  );
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(r * 1.06, sides, 12), m.plate);
   const lower = new THREE.Group();
   const shin = tube(r * 0.84, r * 0.66, l1, m.suit);
   lower.add(shin);
-  if (!sleeve) {
-    const guard = tube(r * 1.06, r * 0.84, l1 * 0.62, m.plate);
-    guard.position.y = -l1 * 0.02;
-    lower.add(guard);
-  }
+  const guard = tube(r * 1.06, r * 0.84, l1 * 0.62, m.plate);
+  guard.position.y = -l1 * 0.02;
+  lower.add(guard);
   const end = new THREE.Group();
   if (leg) {
     const boot = new THREE.Mesh(new THREE.CapsuleGeometry(0.066 * k ** 0.5, 0.14, 6, 16), m.dark);
@@ -613,10 +546,8 @@ export class DuelBody {
   constructor(
     readonly skin: Skin,
     env: THREE.Texture | null = null,
-    who: MainCharacter = 'lantern',
   ) {
-    const bare = skin === 'you' && who === 'shades';
-    const m = bare ? shadesMats(env) : skinMats(skin, env);
+    const m = skinMats(skin, env);
     this.mats = m;
     this.size = SIZE[skin];
     this.style = WALKS[skin];
@@ -635,21 +566,19 @@ export class DuelBody {
     const put = skin === 'you' ? dressYou : skin === 'rival' ? dressRival : dressGuard;
     const dress: Dress = lizard
       ? { head: lizard.head, k: 1, sides: 16 }
-      : bare
-        ? dressShades(m, this.chest, this.hips, env)
-        : put(m, this.chest, this.hips);
+      : put(m, this.chest, this.hips);
     this.head = dress.head;
     this.head.position.y = 0.58;
     this.chest.add(this.head);
     // Blows mark the chest, the hips and the head.
     this.marks = new Marks(this.chest, [this.chest, this.hips]);
-    const lantern = skin === 'you' && !bare;
+    const lantern = skin === 'you';
     const made = (leg: boolean) =>
       beast
         ? lizardLimb(m, beast, leg)
         : lantern
           ? suitLimb(m, leg)
-          : limb((leg ? dress.legs : dress.arms) ?? m, leg, dress.k, dress.sides, bare);
+          : limb(m, leg, dress.k, dress.sides);
     this.arms = [0, 1].map(() => made(false));
     this.legs = [0, 1].map(() => made(true));
     this.hipWide = lantern ? HIP_JOINT[0] : 0.1;
@@ -658,10 +587,7 @@ export class DuelBody {
         ? lizardPad(m, beast)
         : lantern
           ? shoulderCap(m)
-          : new THREE.Mesh(
-              new THREE.SphereGeometry((bare ? 0.088 : 0.115) * dress.k, 24, 16),
-              m.suit,
-            );
+          : new THREE.Mesh(new THREE.SphereGeometry(0.115 * dress.k, 24, 16), m.suit);
       if (lantern || beast) pad.rotation.z = -s * 0.35;
       else pad.scale.set(1.1, 0.95, 1.1);
       pad.position.set(s * 0.27, 0.49, 0);
@@ -669,9 +595,7 @@ export class DuelBody {
     }
     for (const l of [...this.arms, ...this.legs]) this.inner.add(...l.parts);
     this.hilt = buildHilt(m, skin === 'rival');
-    this.hands = ([1, -1] as const).map((s) =>
-      buildHand(dress.hands ?? m, s, skin === 'you' ? 1.06 : 0.96),
-    );
+    this.hands = ([1, -1] as const).map((s) => buildHand(m, s, skin === 'you' ? 1.06 : 0.96));
     this.hands[1].group.name = 'upper hand';
     this.inner.add(this.hilt, ...this.hands.map((h) => h.group));
     if (skin === 'rival') {

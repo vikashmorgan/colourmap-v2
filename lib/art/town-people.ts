@@ -23,10 +23,6 @@ export interface Soul {
   /** Where in their walk they start, and how fast they go (m/s; 0 stands). */
   lag: number;
   pace: number;
-  /** How tall, about 1. */
-  tall: number;
-  /** Which cloth they wear, from 0 to 1. */
-  cloth: number;
   /** Which of the townspeople they are; nobody stands beside their double. */
   who: number;
   /** They stand a while at each end, and turn about before they set off again. */
@@ -144,7 +140,7 @@ const kept = (side: TownSide, [x, z]: Spot) =>
 export function townsfolk(side: TownSide, map: TownMap): Soul[] {
   const r = chance({ rebel: 411, pirate: 877, outpost: 233 }[side]);
   let next = 0;
-  const look = () => ({ lag: r(), tall: 0.93 + 0.14 * r(), cloth: r(), who: next++ });
+  const look = () => ({ lag: r(), who: next++ });
   const busy = (side === 'rebel' ? REBEL_DEEDS : []).flatMap(({ x, z, yaw, does }): Soul[] => {
     const spot = map.nearest(x, z, 2);
     return spot ? [{ a: spot, b: spot, yaw, pace: 0, does, ...look() }] : [];

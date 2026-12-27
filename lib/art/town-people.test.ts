@@ -71,8 +71,6 @@ describe('where they are', () => {
     yaw: 1,
     lag: 0,
     pace: 2,
-    tall: 1,
-    cloth: 0,
     who: 0,
   } as const;
   const s = { ...soul, a: [0, 0] as [number, number], b: [10, 0] as [number, number] };
