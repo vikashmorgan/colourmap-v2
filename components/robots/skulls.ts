@@ -6,7 +6,20 @@
 import type * as THREE from 'three';
 import { body, egg, melt, rod, type Solid, skinOf, smooth, V } from '@/components/dali/solids';
 import { box, C, cut } from '@/components/pirates/paint';
-import { bar, bolts, cog, hang, lamp, meet, pipe, ring, type Site, turned, turning } from './kit';
+import {
+  ahead,
+  bar,
+  bolts,
+  cog,
+  hang,
+  lamp,
+  meet,
+  pipe,
+  ring,
+  type Site,
+  turned,
+  turning,
+} from './kit';
 
 export interface Skull {
   /** Before anything is cut in it: what the other parts stand on. */
@@ -25,6 +38,10 @@ export interface Skull {
   reach?: [number, number, number];
   /** What is inside it, or on it. */
   more?: (s: Site) => void;
+  /** What belongs to its lower part: gone when it is short. */
+  below?: (s: Site) => void;
+  /** Where it ends when it is short; usual: just under a big glass eye. */
+  low?: number;
 }
 
 const line = (d: number, g: number) => cut(d, Math.abs(g) - 0.0015, 0.0038);
@@ -114,6 +131,7 @@ const boiler: Skull = {
     Math.max(smooth(0.064, 0.068, Math.abs(x)) * (y > -0.05 ? 1 : 0), smooth(-0.056, -0.064, y)),
   eye: 0.022,
   size: 0.96,
+  low: -0.06,
   mouth: -0.074,
   ear: [0.022, -0.004],
   more: (s) => {
@@ -134,6 +152,7 @@ const hammer: Skull = {
   second: (x, y) => Math.max(smooth(0.086, 0.09, Math.abs(x)), smooth(-0.012, -0.02, y)),
   eye: 0.044,
   size: 0.9,
+  low: -0.004,
   mouth: -0.066,
   ear: [0.046, -0.006],
   reach: [0.14, 0.15, 0.1],
@@ -353,6 +372,108 @@ const anvil: Skull = {
   reach: [0.125, 0.15, 0.13],
 };
 
+/* Asked 2026-12-27: "elements for the mouth. Maybe it can be the head itself that has this element of the
+   mouth, like a chin". On these five the shape is the mouth, so they need no mouth part. */
+
+/** An opening from the front back to z = `to`. Inside it a skull is dark. */
+const gape = (d: number, half: number, z: number, to = -0.03, deep = 0.02) =>
+  cut(d, Math.max(half, to - z), deep);
+/** The robot's light in its mouth, a line from side to side under the skin. */
+const breath = (s: Site, on: Solid, y: number, w: number) => {
+  if (!s.t.light) return;
+  const pts = [-1, -0.5, 0, 0.5, 1].map((x) => V(x * w, y, ahead(on, x * w, y) - 0.012));
+  pipe(s, s.g, pts, 0.0024, lamp(s));
+};
+
+/** An underbite: the lower jaw is wider than the head and stands out in front of it. */
+const bulldog: Skull = {
+  whole: body([
+    [box([0, 0.036, -0.012], [0.082, 0.078, 0.082], 0.026), 0],
+    [box([0, -0.074, 0.008], [0.092, 0.036, 0.094], 0.018), 0.003],
+  ]),
+  carved: (d, _x, y, z) => gape(line(d, z + 0.05), Math.abs(y + 0.0375) - 0.0032, z),
+  second: (_x, y) => smooth(-0.036, -0.038, y),
+  eye: 0.034,
+  size: 0.94,
+  low: -0.036,
+  mouth: -0.074,
+  ear: [0.026, -0.012],
+};
+
+/** A jaw that hangs open on two hinges, a light behind it. */
+const dropjaw: Skull = {
+  whole: body([
+    [box([0, 0.03, -0.006], [0.084, 0.084, 0.084], 0.02), 0],
+    [box([0, -0.074, 0.002], [0.074, 0.044, 0.08], 0.014), 0.003],
+  ]),
+  carved: (d, _x, y, z) => gape(d, Math.abs(y + 0.063) - 0.0075, z, -0.045, 0.024),
+  second: (_x, y) => smooth(-0.062, -0.064, y),
+  eye: 0.026,
+  size: 0.94,
+  low: -0.05,
+  mouth: -0.092,
+  ear: [0.026, -0.006],
+  below: (s) => {
+    for (const q of [-1, 1]) {
+      const o = hang(s.g, V(q * 0.07, -0.062, -0.046), V(q, 0, 0));
+      bar(s, o, 0.021, 0, 0.018, s.p.worn(s.t.trim), 28);
+      bar(s, o, 0.0085, 0.016, 0.022, s.p.worn(s.t.dark), 16);
+    }
+    breath(s, dropjaw.whole, -0.063, 0.05);
+  },
+};
+
+/** A short square snout with a mouth cut across it. */
+const snout: Skull = {
+  whole: body([
+    [box([0, 0.012, -0.022], [0.082, 0.104, 0.078], 0.024), 0],
+    [box([0, -0.052, 0.054], [0.054, 0.04, 0.058], 0.014), 0.012],
+  ]),
+  carved: (d, _x, y, z) => gape(line(d, z + 0.04), Math.abs(y + 0.062) - 0.0034, z, 0.02),
+  second: (x, y, z) =>
+    smooth(0.054, 0.058, z) * smooth(-0.006, -0.012, y) * smooth(0.064, 0.06, Math.abs(x)),
+  eye: 0.034,
+  size: 0.88,
+  mouth: -0.04,
+  ear: [0.024, -0.02],
+};
+
+/** A snow plough of a chin: two flat sides that meet in a ridge in front. */
+const plough: Skull = {
+  whole: (x, y, z) => {
+    const a = Math.abs(x);
+    let d = edge(a * 0.62 + z * 0.785 - 0.083 - 0.12 * Math.min(0, y + 0.05), a - 0.09, 0.006);
+    d = edge(d, -z - 0.072);
+    d = edge(d, Math.abs(y + 0.074) - 0.042, 0.008);
+    return melt(box([0, 0.036, -0.012], [0.08, 0.078, 0.082], 0.022)(x, y, z), d, 0.003) * 0.9;
+  },
+  carved: (d, _x, y, z) => gape(line(d, z + 0.045), Math.abs(y + 0.035) - 0.0028, z),
+  second: (_x, y) => smooth(-0.034, -0.036, y),
+  eye: 0.034,
+  size: 0.94,
+  low: -0.034,
+  mouth: -0.07,
+  ear: [0.026, -0.012],
+};
+
+/** A round tin that opens along one line, wider to the front, a light inside. */
+const tin: Skull = {
+  whole: (x, y, z) => {
+    const [a, b] = [Math.hypot(x, z + 0.004) - 0.09, Math.abs(y - 0.002) - 0.112];
+    const r = 0.022;
+    return Math.hypot(Math.max(a + r, 0), Math.max(b + r, 0)) + Math.min(0, Math.max(a, b) + r) - r;
+  },
+  carved: (d, _x, y, z) =>
+    gape(d, Math.abs(y + 0.054) - 0.0014 - 0.085 * Math.max(0, z + 0.03), z, -0.2, 0.026),
+  second: (_x, y) => smooth(-0.053, -0.055, y),
+  eye: 0.026,
+  size: 0.94,
+  low: -0.048,
+  mouth: -0.086,
+  ear: [0.022, -0.004],
+  below: (s) => breath(s, tin.whole, -0.054, 0.052),
+};
+
 export const SKULLS = {
   bell,
   crate,
@@ -365,9 +486,34 @@ export const SKULLS = {
   mask,
   block,
   anvil,
+  bulldog,
+  dropjaw,
+  snout,
+  plough,
+  tin,
 };
+/** The skulls whose own shape is the mouth. */
+export const MOUTHED = ['bulldog', 'dropjaw', 'snout', 'plough', 'tin'] as const;
 export type SkullKind = keyof typeof SKULLS;
 export const SKULL_KINDS = Object.keys(SKULLS) as SkullKind[];
+
+/**
+ * The same skull without its lower part, a smaller head that stops under the eyes (asked 2026-12-27: "have
+ * the heads without that lower compartment, so they look a bit more smaller heads").
+ */
+export function shorten(k: Skull): Skull {
+  const low = k.low ?? k.eye - 0.056 * k.size;
+  return {
+    ...k,
+    whole: (x, y, z) => edge(k.whole(x, y, z), low - y, 0.01),
+    mouth: low,
+    ear: [Math.max(k.ear[0], low + 0.046), k.ear[1]],
+    below: undefined,
+    low,
+  };
+}
+/** The height of a skull's underside, over the neck. */
+export const under = (k: Skull) => meet(k.whole, V(0, -0.2, -0.012), V(0, 1, 0), 0.3)?.y ?? k.mouth;
 
 /** A window a face wants: under 0 inside it. */
 export type Window = (x: number, y: number) => number;

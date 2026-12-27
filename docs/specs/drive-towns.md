@@ -90,6 +90,25 @@ plum evening sky.
   your hands at, a stew pot over a fire at the end of the street, and two steaming pumps, each with a valve
   and a rod that goes up and down: one by the workshop, one in the ship's hall. `REBEL_DEEDS` says who
   stands where, which way they face and what they do there.
+- **Dead Air**, the electronics shop (asked 2026-12-27: "a shop with old TVs, like vintage old TVs, you know,
+  lots of them. Like fans from broken airplanes. Cameras, camera heads, robot heads, robot arms … different
+  shops with a specific soul … a bit of a saloon vibe with a pancarte outside"). The first shop with a soul
+  of its own: everything in it was thrown away once, and still looks at you.
+  - The middle of a big plane, its side cut open to the street; the piece cut out is its porch roof. Two red
+    swinging doors stand open, and its name hangs over the street on a red board, over everybody's head.
+  - A wall of old televisions, all of them a warm orange sepia (asked 2026-12-27: "all TVs being a warm
+    orange, sepia color. And some of them show spaceships. Or Saturn"), each with a programme of its own. Every 24 s all of them show one eye
+    together, which opens, looks about, blinks and closes.
+  - At the end of the way in, the reactor of a spaceship (asked 2026-12-27: "more like a reactor from one of
+    the spaceships with the orange rings. 1, 2, or 3 orange rings inside of it. Of neon rings, I mean"): a
+    deep bell of dark steel with three rings of orange neon, which breathe one after the other.
+  - Fans of jet engines that still turn, on the end wall. Film cameras that turn slowly after you once you are within 26 m.
+  - Heads and arms of the robots of `drive-robot-heads.md`, on the counter and hung over it.
+  - Dim, with one lamp (the plane's landing light), its light standing in the dust; the glow of the
+    screens on the floor; sand blown into the corners. No strings of bulbs.
+  - Moroccan carpets (`components/space/carpets.ts`; asked 2026-12-27: "the shops, ils ont des tapis. Un peu
+    en mode marocain"): four on the floor, laid askew, and one hung by the reactor.
+  - You can walk in as far as the reactor. What is on its shelves is drawn only within 70 m.
 - **The market** between the square and the bow. Its floor is the ship's cargo hatch, lying where it fell;
   round it a broken ring of shelters roofed in tôle and beige and brown cloth. The square is kept clear for a duel:
   13 m of floor and 22 m round it with nothing taller than 0.8 m (`drive-blade.md`).
