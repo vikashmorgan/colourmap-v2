@@ -183,7 +183,7 @@ Asked 2026-12-26: "it's like a pirate outpost … very desert vibey. And it's a 
 hidden". It is the first place you reach on foot after the crash in story mode, and also opens on its own at
 `/pirate-outpost`.
 
-- **Hidden**: a crack between two unlike ridges in the northern dunes. It turns behind its mouth, so from the
+- **Hidden**: a crack between two unlike ridges in the northern dunes, broken rock in beds and blocks, not sand. It turns behind its mouth, so from the
   sand you see rock, a rag of cloth and a thread of smoke, and never the camp.
 - **What it was**: a supply pod missed its landing and jammed between the walls over the back of the crack.
   Its parachute is the roof, its round hatches are the doors of the homes dug into the rock, its last tank

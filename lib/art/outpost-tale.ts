@@ -46,8 +46,10 @@ export const BEFORE: Record<Guest, Spot> = {
 };
 /** Where the crack opens into the camp (x). */
 const MOUTH = -26;
-/** How far ahead the arrow points while the walls turn. */
-const AHEAD = 24;
+/** The stops on the way in while the walls turn (x), the last one past the well and its crates; and how
+ * near you are when the next one shows. */
+const STOPS = [-100, -80, -60, -42, MOUTH + 4, -11];
+const PASSED = 5;
 /** How long the last film runs (s). */
 export const LIGHT_TIME = 15;
 
@@ -223,14 +225,14 @@ export function stepTale(tale: Tale, you: Spot, dt: number, told?: Answer): Tale
   return [];
 }
 
-/** Where to go now. Between the walls it is only ever the next bend. */
+/** Where to go now, marked on the ground. Between the walls it is only ever the next bend. */
 export function goalOf(tale: Tale, you: Spot): { name: string; at: Spot; far: number } | null {
   if (tale.stage !== 'in' && tale.stage !== 'lamp') return null;
   const { x, z } = GUESTS[tale.stage === 'in' ? 'keeper' : 'hat'];
   const name = tale.stage === 'in' ? 'Their fire' : 'The one with the hat';
   const far = Math.round(Math.hypot(you[0] - x, you[1] - z));
-  if (you[0] > MOUTH) return { name, at: [x, z], far };
-  const bend = Math.min(you[0] + AHEAD, MOUTH + 4);
+  const bend = STOPS.find((s) => you[0] < s - PASSED);
+  if (bend === undefined) return { name, at: BEFORE[tale.stage === 'in' ? 'keeper' : 'hat'], far };
   return { name, at: [bend, laneAt(bend).mid], far };
 }
 

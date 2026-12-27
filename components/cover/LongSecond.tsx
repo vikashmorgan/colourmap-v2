@@ -21,7 +21,8 @@ export const PART_NAMES: Record<CoverSecond['kind'], Record<Part, string>> = {
   hat: { head: 'Eye', heart: 'Heart', arm: 'Rifle', legs: 'Legs' },
   bell: { head: 'Glass', heart: 'Heart', arm: 'Arm', legs: 'Tail' },
   boxer: { head: 'Eyes', heart: 'Boiler', arm: 'Fist', legs: 'Legs' },
-  boss: { head: 'Head', heart: 'Heart', arm: 'Gold gun', legs: 'Legs' },
+  boss: { head: 'Head', heart: 'Heart', arm: 'Tommy gun', legs: 'Legs' },
+  tommy: { head: 'Head', heart: 'Heart', arm: 'Tommy gun', legs: 'Legs' },
 };
 /** What a shot there does, in the detective's own hand. */
 export const partNote = (kind: CoverSecond['kind'], part: Part): string =>

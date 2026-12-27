@@ -5,15 +5,17 @@
  */
 
 import * as THREE from 'three';
-import { buildLizardMan, cloak, type LizardManView } from '@/components/ride/lizard-men';
+import { buildLizardMan, type LizardManView } from '@/components/ride/lizard-men';
 import { RideScene } from '@/components/ride/scene';
 import { AIR } from '@/components/space/mars-air';
 import { fires } from '@/components/space/mars-fire';
 import { MARS_SUNLIGHT } from '@/components/space/mars-props';
+import { canyonPosts, TORCHES } from '@/lib/art/canyon';
 import type { ShipParts } from '@/lib/art/drive-design';
-import { holdIn } from '@/lib/art/lizard-land';
+import { holdIn, type Post } from '@/lib/art/lizard-land';
 import { ambush, type Foe, LIFE, STILL, type Vec2 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { FALLEN_RING } from '@/lib/art/mars-ring';
 import type { SpaceDesign } from '@/lib/art/space-design';
 import {
   type Answer,
@@ -29,7 +31,6 @@ import {
   type Film,
   GAP,
   goalOf,
-  HOLLOW,
   lineAt,
   newDesert,
   PEAK,
@@ -38,10 +39,13 @@ import {
   startOf,
   stepDesert,
   TALK,
+  taskOf,
 } from '@/lib/art/story';
 import { CRASH, from, type Shot, shipAt, shotOf } from '@/lib/art/story-film';
 import { Camp, campPosts } from './camp';
+import { Canyon } from './canyon';
 import { farTower } from './far-tower';
+import { Marker } from './marker';
 import { Plume, THREAD } from './plume';
 import { withSkirts } from './skirts';
 import { noseOf, Wreck } from './wreck';
@@ -54,13 +58,15 @@ export interface StoryStatus {
   /** The chief waits for your answer. */
   asks: boolean;
   goal: { name: string; far: number /** + to your right (radians). */; side: number } | null;
+  /** What to do while there is nowhere you have to go. */
+  task: string | null;
   life: number;
   gun: string;
   lost: boolean;
 }
 
 /** The land from the wreck to the gap. */
-const WALKED = { x: -860, z: 2420, wide: 340, long: 500, cell: 2.5 };
+const WALKED = { x: -960, z: 2240, wide: 570, long: 700, cell: 2.5 };
 /** At most this many lizard men come at you at once. */
 const UP = { phone: 3, computer: 4 };
 /** Seconds: the chief's two questions, his answer to yours, and that you may come. */
@@ -69,14 +75,25 @@ const SPEAKS = { ask: 4.2, reply: 5, comes: 4.6 };
 const TALL = 2.3;
 /** How far you lie from the chief. */
 const FELLED = 3.6;
-/** Where they stand round their fire, by the angle from it and how far (m); and the chief. */
-const ROUND_FIRE: [number, number][] = [
-  [-0.55, 5.4],
-  [-1.65, 6.8],
-  [1.7, 6.4],
-  [-2.05, 7],
-  [0.05, 7.6],
+/** Who is at home in their camp, by the angle from the fire and how far (m): some look at the fire, two
+ * stand at the way in and look at whoever comes, and some walk to and fro. On a phone the first few. */
+const AT_HOME: { at: [number, number]; to?: [number, number]; out?: boolean }[] = [
+  { at: [-0.55, 5.4] },
+  { at: [2.44, 21], out: true },
+  { at: [-1.65, 6.8] },
+  { at: [-2.3, 11.5], to: [-1.15, 13.5] },
+  { at: [2.86, 21], out: true },
+  { at: [1.7, 6.4] },
+  { at: [-2.05, 7] },
+  { at: [0.42, 14.2] },
+  { at: [1.35, 12], to: [0.75, 14] },
 ];
+const HOME_PHONE = 5;
+/** The chief's look; the men's are 0 and up. And how often one is made ahead (s). */
+const CHIEF_LOOK = 9;
+const MAKE_EVERY = 0.6;
+/** How fast they stroll (m/s), and how long they stand at each end (s). */
+const STROLL = { pace: 1.5, rest: 4 };
 /** No moss grows this near their fire (m). */
 const TRODDEN = 46;
 const CHIEF_AT = { a: 0.9, off: 5.4 };
@@ -103,8 +120,13 @@ export class StoryScene extends RideScene {
   private due: Danger[] = [];
   /** The chief's men, who stand by; and the chief himself once he has spoken. */
   private home = false;
-  private crowd: { view: LizardManView; foe: Foe }[] = [];
-  private rags = new THREE.Group();
+  private crowd: { view: LizardManView; foe: Foe; stroll?: [Vec2, Vec2] }[] = [];
+  /** Made ahead for the camp, by their look, while you talk: all at once the picture would stop. */
+  private waiting = new Map<number, LizardManView>();
+  /** Those who stand still at home: you go round them. */
+  private men: Post[] = [];
+  private marker = new Marker();
+  readonly canyon: Canyon;
   /** You walk toward the sun: a little light from behind, so that your robot shows its paint. */
   private paint = new THREE.PointLight('#ffd9a6', 6, 6, 1.2);
   private thread = new Plume(THREAD);
@@ -144,34 +166,26 @@ export class StoryScene extends RideScene {
     if (eggs) eggs.visible = false;
     this.camp = new Camp(floor);
     this.world.ground.tread(...CAMP, TRODDEN);
-    const stands = [Wreck.post(floor), ...campPosts()];
+    this.canyon = new Canyon(floor);
+    const stands = [Wreck.post(floor), ...campPosts(), ...canyonPosts()];
     const base = this.land;
     this.land = {
       floor: base.floor,
-      hold: (p, r, y) => holdIn(stands, base.hold(p, r, y), r, y),
+      hold: (p, r, y) => holdIn(this.men, holdIn(stands, base.hold(p, r, y), r, y), r, y),
     };
-    // Rags of them stick out of the sand in the hollow, before you know what they are.
-    for (let i = 0; i < 6; i++) {
-      const a = i * 2.4;
-      const [x, z] = [HOLLOW[0] + Math.sin(a) * (7 + i), HOLLOW[1] + Math.cos(a) * (7 + i)];
-      const rag = cloak(i);
-      rag.position.set(x, floor(x, z) + 0.32, z);
-      rag.rotation.set(0.5 + (i % 3) * 0.25, a * 3, 0.4);
-      this.rags.add(rag);
-    }
     const inside: Vec2 = [GAP[0] - 74, GAP[1] + 10];
     this.thread.mesh.position.set(inside[0], floor(...inside) + 4, inside[1]);
-    const torch = (dx: number, dz: number, r: number, high: number, lag: number) => ({
-      at: [GAP[0] + dx, floor(GAP[0] + dx, GAP[1] + dz), GAP[1] + dz] as [number, number, number],
-      r,
-      high,
-      lag,
-    });
-    this.beacon = fires([torch(-30, 2, 1.8, 8, 0), torch(-74, 10, 3, 13, 1.4)]);
+    this.beacon = fires(
+      TORCHES.map(({ off: [dx, dz], r, high, lag }) => {
+        const [x, z] = [GAP[0] + dx, GAP[1] + dz];
+        return { at: [x, floor(x, z), z] as [number, number, number], r, high, lag };
+      }),
+    );
     this.scene.add(
       this.camp.group,
       this.wreck.group,
-      this.rags,
+      this.canyon.group,
+      this.marker.group,
       this.thread.mesh,
       this.beacon,
       this.paint,
@@ -194,9 +208,10 @@ export class StoryScene extends RideScene {
     if (!this.gone) this.start();
   }
 
-  /** The step again, from its beginning. */
+  /** The step again, from its beginning, where you fell. */
   retry() {
-    this.enter(this.tale.step);
+    const { pos, yaw } = this.ride.you;
+    this.enter(this.tale.step, { at: pos, yaw });
   }
 
   skip() {
@@ -211,8 +226,7 @@ export class StoryScene extends RideScene {
     this.onAnswer(id);
   }
 
-  private enter(step: Step) {
-    const { at, yaw } = startOf(step);
+  private enter(step: Step, { at, yaw } = startOf(step)) {
     const r = this.ride;
     r.crabs = [];
     r.bolts = [];
@@ -247,7 +261,6 @@ export class StoryScene extends RideScene {
     const r = this.ride;
     r.life = LIFE;
     r.over = false;
-    this.rags.visible = step === 'walk' || step === 'sand' || step === 'ambush';
     if (step === 'walk' || step === 'crash' || step === 'camp') {
       this.place(startOf(step).at, startOf(step).yaw);
       r.crabs = [];
@@ -315,11 +328,12 @@ export class StoryScene extends RideScene {
       ambush(r, this.land, kind, from(r.you.pos, a, 9.5 + (up % 3) * 1.4));
       up++;
     }
-    this.rags.visible = false;
   }
 
   private add(kind: 'lizardman' | 'chief', pos: Vec2, look: number, eyes: Vec2) {
-    const view = buildLizardMan(kind, this.env, look, !this.phone);
+    const view = this.waiting.get(look) ?? buildLizardMan(kind, this.env, look, !this.phone);
+    this.waiting.delete(look);
+    view.group.name = kind;
     this.scene.add(view.group);
     const foe: Foe = {
       id: -1 - look,
@@ -349,16 +363,33 @@ export class StoryScene extends RideScene {
     }
   }
 
+  private atHome() {
+    return this.phone ? AT_HOME.slice(0, HOME_PHONE) : AT_HOME;
+  }
+
+  /** The next of them is made, one every so often, once you lie before the chief. */
+  private makeReady() {
+    const { film } = this.tale;
+    if (film?.id !== 'talk' || film.t < (this.waiting.size + 1) * MAKE_EVERY) return;
+    const looks = [CHIEF_LOOK, ...this.atHome().keys()];
+    const look = looks.find((l) => !this.waiting.has(l));
+    if (look === undefined) return;
+    const kind = look === CHIEF_LOOK ? 'chief' : 'lizardman';
+    this.waiting.set(look, buildLizardMan(kind, this.env, look, !this.phone));
+  }
+
   /** They are home, round the fire; `shows`: the chief shows you the way to the rocks. */
   private camped(shows: boolean) {
     if (!this.home) {
       this.scatter();
       this.home = true;
-      const men = this.phone ? ROUND_FIRE.slice(0, 3) : ROUND_FIRE;
-      men.forEach(([a, off], i) => {
-        this.add('lizardman', from(CAMP, a, off), i, CAMP);
+      this.atHome().forEach(({ at, to, out }, i) => {
+        const pos = from(CAMP, ...at);
+        this.add('lizardman', pos, i, out ? startOf('camp').at : CAMP);
+        if (to) this.crowd[i].stroll = [pos, from(CAMP, ...to)];
+        else this.men.push({ x: pos[0], z: pos[1], r: 0.7 });
       });
-      this.add('chief', from(CAMP, CHIEF_AT.a, CHIEF_AT.off), 9, CAMP);
+      this.add('chief', from(CAMP, CHIEF_AT.a, CHIEF_AT.off), CHIEF_LOOK, CAMP);
     }
     if (shows) this.show(GAP);
   }
@@ -377,6 +408,7 @@ export class StoryScene extends RideScene {
       view.dispose();
     }
     this.crowd = [];
+    this.men = [];
     this.home = false;
   }
 
@@ -403,8 +435,14 @@ export class StoryScene extends RideScene {
       if (this.answer.t > SPEAKS.reply + SPEAKS.comes) this.tell(endFilm(d));
     }
     const foes = r.crabs.filter((c) => c.state !== 'pop').length + this.due.length;
-    this.tell(stepDesert(d, { you: r.you.pos, foes, down: r.life <= 0 }, dt));
+    const open = d.step === 'walk' && this.viewIsOpen();
+    this.tell(stepDesert(d, { you: r.you.pos, foes, down: r.life <= 0, open }, dt));
     this.fall(dt);
+    this.homeLife();
+    this.makeReady();
+    this.marker.show(goalOf(d)?.at ?? null, this.world.land.floor);
+    this.marker.update(this.camera);
+    this.canyon.update(this.camera);
     const near = this.crowd.filter(
       ({ foe }) => Math.hypot(foe.pos[0] - r.you.pos[0], foe.pos[1] - r.you.pos[1]) < 90,
     );
@@ -416,6 +454,32 @@ export class StoryScene extends RideScene {
       this.told = this.t;
       this.onStory(this.now());
     }
+  }
+
+  /** No dune stands between you and the ring with the moon in it. */
+  private viewIsOpen(): boolean {
+    const { pos, y } = this.ride.you;
+    const way = Math.atan2(FALLEN_RING.x - pos[0], FALLEN_RING.z - pos[1]);
+    for (let far = 12; far <= 156; far += 12)
+      if (this.world.land.floor(...from(pos, way, far)) > y + 1.5) return false;
+    return true;
+  }
+
+  /** Those who walk to and fro in the camp. */
+  private homeLife() {
+    this.crowd.forEach(({ foe, stroll }, i) => {
+      if (!stroll) return;
+      const [a, b] = stroll;
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]) / STROLL.pace;
+      const turn = long + STROLL.rest;
+      const t = (this.t + i * 3) % (turn * 2);
+      const back = t >= turn;
+      const u = Math.min(1, (back ? t - turn : t) / long);
+      const [p, q] = back ? [b, a] : [a, b];
+      foe.pos = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+      foe.y = this.land.floor(...foe.pos);
+      foe.yaw = Math.atan2(q[0] - p[0], q[1] - p[1]);
+    });
   }
 
   /** The day goes, step by step; and what burns. */
@@ -470,6 +534,7 @@ export class StoryScene extends RideScene {
       life: this.ride.life,
       gun: this.ride.gun,
       lost: d.lost,
+      task: taskOf(d),
       goal: goal && {
         name: goal.name,
         far: Math.round(Math.hypot(goal.at[0] - you.pos[0], goal.at[1] - you.pos[1])),
@@ -621,7 +686,11 @@ export class StoryScene extends RideScene {
     this.gone = true;
     AIR.uLate.value = 0;
     this.scatter();
+    for (const v of this.waiting.values()) v.dispose();
+    this.waiting.clear();
     this.camp.dispose();
+    this.canyon.dispose();
+    this.marker.dispose();
     this.wreck.dispose();
     this.thread.dispose();
     super.dispose();

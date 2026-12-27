@@ -153,6 +153,7 @@ export class TownScene {
   private who: MainCharacter;
   private cape: MainCape;
   private you: RebelView;
+  private feet: Feet;
   private lamp: THREE.PointLight;
   private souls: Soul[] = [];
   private full: Figure[] = [];
@@ -216,7 +217,8 @@ export class TownScene {
     this.who = opts.who ?? 'yellow';
     this.cape = opts.cape ?? 'none';
     this.you = this.dressed(buildYou(this.who, this.env, !this.phone, this.cape), YOUR_SCALE);
-    this.plan.add(this.you.group);
+    this.feet = this.onFeet();
+    this.scene.add(this.you.group);
     this.lamp = new THREE.PointLight(
       this.side === 'pirate' ? '#ff5a3a' : '#ff9a48',
       this.side === 'outpost' ? 9 : 26,
@@ -259,7 +261,7 @@ export class TownScene {
   }
 
   /** The sand's height in the world. */
-  private floor = (x: number, z: number): number => {
+  protected floor = (x: number, z: number): number => {
     const f = this.lake;
     const near = f && Math.hypot(x - f.x, z - f.z) < f.r;
     const sand = duneAt(this.side, x, z, f);
@@ -459,6 +461,12 @@ export class TownScene {
     });
   }
 
+  /** Your own feet. They know the world, not the plan. */
+  private onFeet(): Feet {
+    const { leg, wide } = this.you.build;
+    return new Feet({ leg: leg * YOUR_SCALE, wide: wide * YOUR_SCALE }, { floor: this.stand });
+  }
+
   /** Somebody in the town's air, at the size of its doors. */
   protected dressed<T extends Figure>(v: T, scale: number, soot = true): T {
     v.group.scale.setScalar(scale);
@@ -493,7 +501,8 @@ export class TownScene {
     this.you.group.removeFromParent();
     this.you.dispose();
     this.you = this.dressed(buildYou(this.who, this.env, !this.phone, this.cape), YOUR_SCALE);
-    this.plan.add(this.you.group);
+    this.feet = this.onFeet();
+    this.scene.add(this.you.group);
   }
 
   /* ── Running ──────────────────────────────────────────────── */
@@ -558,12 +567,15 @@ export class TownScene {
 
   private drawPeople(dt: number) {
     const { t } = this;
-    const { pos, yaw, speed } = this.walker;
+    const { pos, yaw } = this.walker;
     const y = this.ground(...pos);
-    this.you.group.position.set(pos[0], y, pos[1]);
-    this.you.group.rotation.y = yaw;
+    const town = TOWNS[this.side].at;
+    const [wx, wz] = inTown(town, ...pos);
+    this.you.group.position.set(wx, this.stand(wx, wz), wz);
+    this.you.group.rotation.y = yaw + town.yaw;
     this.you.group.visible = this.boom > 2.4;
-    this.you.update(t, Math.min(1, Math.abs(speed) / 6));
+    this.feet.go(this.you.group, dt);
+    this.you.update(t, 0, this.feet);
     this.you.flow(dt);
     this.lamp.position.set(
       pos[0] - Math.sin(yaw + 0.9) * 4,

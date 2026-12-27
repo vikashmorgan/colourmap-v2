@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Answers, Bar, Goal, Said, Stage, ThumbStick } from './hud';
+import { Answers, Bar, Goal, Said, Stage, Task, ThumbStick } from './hud';
 
 afterEach(cleanup);
 
@@ -22,6 +22,11 @@ describe('what lies over the picture', () => {
     render(<Goal name="Their fire" far={42} side={0.5} />);
     expect(screen.getByTestId('goal').textContent).toBe('Their fire42 m');
     expect(screen.getByTestId('goal').querySelector('svg')?.style.transform).toBe('rotate(0.5rad)');
+  });
+
+  it('says what to do when there is nowhere you have to go', () => {
+    render(<Task text="Walk, any way you like" />);
+    expect(screen.getByText('Walk, any way you like')).toBeTruthy();
   });
 
   it('hands back the answer you give', () => {

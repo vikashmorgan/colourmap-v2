@@ -6,7 +6,6 @@ import {
   CAMP,
   CHIEF_TIME,
   CLIMB,
-  CREST,
   type Desert,
   type DesertEvent,
   endFilm,
@@ -15,11 +14,11 @@ import {
   type Film,
   GAP,
   goalOf,
-  HOLLOW,
   isAnswer,
   isStep,
   lineAt,
   newDesert,
+  ROAM,
   RUSHES,
   STEP_LINES,
   STEPS,
@@ -27,16 +26,33 @@ import {
   stepDesert,
   stretchOf,
   TALK,
+  taskOf,
 } from './story';
 
 const AWAY: [number, number] = [0, 0];
-const quiet = { you: AWAY, foes: 0, down: false };
+const quiet = { you: AWAY, foes: 0, down: false, open: false };
 /** Runs it on, and what happened. */
 function run(d: Desert, secs: number, see: Partial<typeof quiet> = {}): DesertEvent[] {
   const out: DesertEvent[] = [];
   for (let t = 0; t < secs; t += 0.1) out.push(...stepDesert(d, { ...quiet, ...see }, 0.1));
   return out;
 }
+/** Walks it on, this many metres any way you like, and what happened. */
+function walk(d: Desert, metres: number, way: [number, number], open = false): DesertEvent[] {
+  const out: DesertEvent[] = [];
+  const from = d.was ?? AWAY;
+  for (let m = 0; m <= metres && !d.film; m += 0.5) {
+    const you: [number, number] = [from[0] + way[0] * m, from[1] + way[1] * m];
+    out.push(...stepDesert(d, { ...quiet, you, open }, 0.1));
+  }
+  return out;
+}
+const WAYS: [number, number][] = [
+  [0, 1],
+  [1, 0],
+  [0, -1],
+  [-1, 0],
+];
 const films = (out: DesertEvent[]) => out.flatMap((e) => (e.type === 'film' ? [e.film] : []));
 const steps = (out: DesertEvent[]) => out.flatMap((e) => (e.type === 'step' ? [e.step] : []));
 
@@ -48,7 +64,7 @@ describe('the steps', () => {
     expect(beyond('walk', 'walk')).toBe(false);
   });
 
-  it('come down from the fight into the crash, wake, and see the wide view from the crest', () => {
+  it('come down from the fight into the crash, wake, and let you walk any way you like', () => {
     const d = newDesert('fight');
     expect(d.film?.id).toBe('crash');
     const out = run(d, FILM_TIME.crash + 0.2);
@@ -56,26 +72,69 @@ describe('the steps', () => {
     expect(films(out)).toEqual(['wake']);
     expect(goalOf(d)).toBeNull();
     run(d, FILM_TIME.wake + 0.2);
-    expect(goalOf(d)?.at).toEqual(CREST);
-    expect(films(run(d, 0.2, { you: CREST }))).toEqual(['vista']);
-    expect(steps(run(d, FILM_TIME.vista + 0.2))).toEqual(['sand']);
+    // Nowhere you have to go: words, and no mark on the ground.
+    expect(goalOf(d)).toBeNull();
+    expect(taskOf(d)).toBe('Walk, any way you like');
+    // Whoever only stands there is left alone with the music.
+    expect(run(d, 300)).toEqual([]);
+  });
+
+  it('open the wide view where it lies open, whichever way you went, and at the latest anywhere', () => {
+    for (const way of WAYS) {
+      const d = newDesert('walk');
+      d.film = null;
+      expect(walk(d, ROAM.view - 5, way, true)).toEqual([]);
+      expect(films(walk(d, 10, way, true))).toEqual(['vista']);
+      expect(taskOf(d)).toBeNull();
+      expect(steps(run(d, FILM_TIME.vista + 0.2))).toEqual(['sand']);
+      const shut = newDesert('walk');
+      shut.film = null;
+      expect(walk(shut, ROAM.most - 5, way)).toEqual([]);
+      expect(films(walk(shut, 10, way))).toEqual(['vista']);
+    }
   });
 
   it('send both rushes of the sand, each only once the one before is beaten', () => {
     const d = newDesert('sand');
+    expect(run(d, 5)).toEqual([]);
+    expect(taskOf(d)).toBe('Keep walking');
     const first = run(d, 3);
     expect(first).toEqual([{ type: 'rush', foes: RUSHES.sand?.[0].foes, n: 0 }]);
     expect(run(d, 20, { foes: 1 })).toEqual([]);
     expect(run(d, 6)).toEqual([{ type: 'rush', foes: RUSHES.sand?.[1].foes, n: 1 }]);
     expect(steps(run(d, 4))).toEqual(['ambush']);
-    expect(goalOf(d)?.at).toEqual(HOLLOW);
+    expect(goalOf(d)).toBeNull();
+    expect(taskOf(d)).toBe('Keep walking');
   });
 
-  it('spring the ambush only when you come near, and hold the men back while it is filmed', () => {
+  it('spring the ambush wherever you go, after some quiet, and on whoever only stands there', () => {
+    for (const way of WAYS) {
+      const d = newDesert('ambush');
+      expect(walk(d, ROAM.quiet - 5, way)).toEqual([]);
+      expect(walk(d, 10, way).map((e) => e.type)).toEqual(['rush', 'film']);
+    }
+    const still = newDesert('ambush');
+    expect(run(still, ROAM.wait - 1)).toEqual([]);
+    expect(films(run(still, 2))).toEqual(['rise']);
+  });
+
+  it('meet you at once when you come near their camp, so that nobody finds it empty', () => {
+    const near: [number, number] = [CAMP[0] - ROAM.home + 5, CAMP[1]];
+    for (const step of ['walk', 'sand', 'ambush'] as const) {
+      const d = newDesert(step);
+      d.film = null;
+      const out = run(d, 0.1, { you: near });
+      expect(d.step).toBe('ambush');
+      expect(films(out)).toEqual(['rise']);
+      expect(out.some((e) => e.type === 'rush')).toBe(true);
+    }
+  });
+
+  it('hold the men back while they are filmed, and end with the chief', () => {
     const d = newDesert('ambush');
-    expect(run(d, 30)).toEqual([]);
-    const out = run(d, 0.1, { you: HOLLOW });
-    expect(out.map((e) => e.type)).toEqual(['rush', 'film']);
+    walk(d, ROAM.quiet + 5, [1, 0]);
+    expect(d.film?.id).toBe('rise');
+    expect(taskOf(d)).toBeNull();
     expect(goalOf(d)).toBeNull();
     run(d, FILM_TIME.rise + 0.2, { foes: 3 });
     expect(d.film).toBeNull();
@@ -107,14 +166,20 @@ describe('the steps', () => {
   it('take you home to their fire, where the chief shows you the mountain and then the rocks', () => {
     const d = newDesert('camp');
     run(d, FILM_TIME.camp + 0.2);
-    expect(goalOf(d)?.at).toEqual(CAMP);
-    expect(films(run(d, 0.1, { you: CAMP }))).toEqual(['lights']);
+    // You are sent to a place beside the fire, not into it.
+    const goal = goalOf(d);
+    if (!goal) throw new Error('no goal');
+    expect(goal.name).toBe('Their fire');
+    const off = Math.hypot(goal.at[0] - CAMP[0], goal.at[1] - CAMP[1]);
+    expect(off).toBeGreaterThan(4);
+    expect(off).toBeLessThan(6.5);
+    expect(films(run(d, 0.1, { you: goal.at }))).toEqual(['lights']);
     const out = run(d, FILM_TIME.lights + 0.2);
     expect(steps(out)).toEqual(['gap']);
     expect(films(out)).toEqual(['gap']);
   });
 
-  it('end at the gap in the rocks, where the outpost begins', () => {
+  it('end at the canyon, where the outpost begins', () => {
     const d = newDesert('gap');
     expect(goalOf(d)?.at).toEqual(GAP);
     expect(films(run(d, 0.1, { you: GAP }))).toEqual(['arrive']);

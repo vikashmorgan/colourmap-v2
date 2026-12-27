@@ -163,7 +163,7 @@ describe('the Rebel mothership', () => {
     const s = rebelShip();
     s.you.pos = [0, HANGAR.z1 - 10];
     s.you.yaw = 0;
-    walk(s, 2);
+    walk(s, 2.6);
     expect(s.you.pos[1]).toBeGreaterThan(HANGAR.z1);
     expect(roomOf(s)).toBe('hangar');
     expect(nearThing(s)?.id).toBe('gate');

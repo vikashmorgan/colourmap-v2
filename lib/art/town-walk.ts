@@ -4,6 +4,8 @@
  * in the town's own plan: x along the street, z across it. You are 3 m tall here, as everybody is.
  */
 
+import { brokeStride, paceOf } from './on-foot';
+
 export type Spot = [number, number];
 
 /** A square of the map (m). */
@@ -167,9 +169,11 @@ export interface Walker {
   /** Which way you face: 0 is +z, a quarter turn is +x. */
   yaw: number;
   speed: number;
+  /** Seconds you have kept going (on-foot.ts). */
+  going?: number;
 }
 
-export const WALK = 6;
+export const WALK = 4.4;
 export const RUN = 14;
 const TURN = 2.3;
 /** Ways round what you walk into: the turns tried, nearest first. */
@@ -180,7 +184,8 @@ const STEP = 0.3;
 export function stepWalker(w: Walker, pad: Pad, map: TownMap, dt: number) {
   // Walking backwards you steer the way a person does, not a car.
   w.yaw -= pad.x * TURN * dt;
-  const want = pad.y > 0 ? pad.y * (pad.run ? RUN : WALK) : pad.y * WALK * 0.6;
+  const ahead = paceOf(w, pad, { walk: WALK, run: RUN }, dt);
+  const want = pad.y > 0 ? ahead : pad.y * WALK * 0.8;
   w.speed += (want - w.speed) * Math.min(1, dt * 9);
   let left = Math.abs(w.speed) * dt;
   if (left < 1e-4) return;
@@ -199,5 +204,6 @@ export function stepWalker(w: Walker, pad: Pad, map: TownMap, dt: number) {
     }
   }
   // Against a wall you stand still, and look it.
+  if (gone / dt < Math.abs(w.speed) * 0.5) brokeStride(w);
   w.speed = Math.sign(w.speed) * Math.min(Math.abs(w.speed), gone / dt + 0.5);
 }

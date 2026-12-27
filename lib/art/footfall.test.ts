@@ -111,4 +111,95 @@ describe('footfall', () => {
     f.stand(0, 0, 0, (x) => 0.5 * x);
     expect(f.feet[0].up[0]).toBeLessThan(-0.3);
   });
+
+  it('walks at a walk, runs when it is fast and sprints when it is faster, but not backwards', () => {
+    const at = (speed: number) => walk(speed, 4).f;
+    expect([at(2).run, at(2).sprint]).toEqual([0, 0]);
+    expect(at(6.5).run).toBeGreaterThan(0.9);
+    expect(at(6.5).sprint).toBeLessThan(0.1);
+    expect(at(11).sprint).toBeGreaterThan(0.95);
+    const back = new Footfall(1.1, 0.15);
+    for (let t = 0; t < 3; t += DT) back.go(0, -6.5 * t, 0, DT, hill);
+    expect(back.run).toBe(0);
+  });
+
+  it('leaves the ground between two steps of a run, highest there and lowest over a foot', () => {
+    for (const speed of [6.5, 11]) {
+      const [air, down]: number[][] = [[], []];
+      let t = 0;
+      walk(speed, 6, (f) => {
+        t += DT;
+        if (t > 3) (f.feet.some((foot) => foot.down) ? down : air).push(f.rise);
+      });
+      expect(air.length).toBeGreaterThan(down.length * 0.4);
+      expect(Math.max(...air)).toBeGreaterThan(0.03);
+      expect(Math.min(...down)).toBeLessThan(-0.03);
+      expect(Math.max(...air)).toBeGreaterThan(Math.max(...down));
+    }
+  });
+
+  it('jumps far in a sprint, and lifts its heels behind it', () => {
+    const { steps } = walk(11, 6);
+    const land = steps.filter((s) => s.kind === 'land').slice(-4);
+    expect(land[1].at[2] - land[0].at[2]).toBeGreaterThan(3);
+    const high = (speed: number) => {
+      let most = 0;
+      walk(
+        speed,
+        4,
+        (f) => {
+          for (const foot of f.feet) most = Math.max(most, foot.at[1]);
+        },
+        () => 0,
+      );
+      return most;
+    };
+    expect(high(2)).toBeLessThan(0.15);
+    expect(high(6.5)).toBeGreaterThan(0.25);
+    expect(high(11)).toBeGreaterThan(0.45);
+  });
+
+  it('keeps a running foot near the body, where a leg can reach', () => {
+    for (const speed of [4, 6.5, 11, 14]) {
+      let t = 0;
+      walk(
+        speed,
+        5,
+        (f, z) => {
+          t += DT;
+          if (t < 2) return;
+          // The legs are 1.1 m long; in a sprint the back one is stretched out all the way.
+          for (const foot of f.feet)
+            expect(Math.abs(foot.at[2] - z), `${speed}`).toBeLessThan(1.15);
+        },
+        () => 0,
+      );
+    }
+  });
+
+  it('pushes off further behind him than it lands in front, the more the faster he goes', () => {
+    const reach = (speed: number) => {
+      const steps = walk(speed, 6, undefined, () => 0).steps.slice(-8);
+      const mean = (kind: 'land' | 'lift') => {
+        const of = steps.filter((s) => s.kind === kind).map((s) => s.at[2] - s.body);
+        return of.reduce((a, b) => a + b, 0) / of.length;
+      };
+      return { front: mean('land'), back: -mean('lift') };
+    };
+    const [stroll, quick, sprint] = [reach(1.2), reach(4), reach(11)];
+    expect(quick.back - quick.front).toBeGreaterThan(stroll.back - stroll.front + 0.15);
+    expect(sprint.back).toBeGreaterThan(sprint.front * 2);
+    expect(sprint.back).toBeGreaterThan(quick.back);
+  });
+
+  it('is taken along by a floor that moves, without a step', () => {
+    const f = new Footfall(1.1, 0.15);
+    f.go(0, 0, 0, DT, () => 0);
+    for (let z = 0.1; z < 3; z += 0.1) {
+      f.carried(0, 0.1);
+      expect(f.go(0, z, 0, DT, () => 0)).toEqual([]);
+      for (const foot of f.feet) expect(foot.at[2]).toBeCloseTo(z);
+    }
+    expect(f.pace).toBe(0);
+  });
 });

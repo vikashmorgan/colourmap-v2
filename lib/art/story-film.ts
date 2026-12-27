@@ -3,6 +3,7 @@
  * stands in every shot. Pure: no three.js.
  */
 
+import { SEEN_FROM, WATCHER } from './canyon';
 import type { Vec2 } from './lizard-ride';
 import { DUNE_CACTI } from './mars-cacti';
 import { FALLEN_RING } from './mars-ring';
@@ -255,6 +256,13 @@ function staged(film: Exclude<Film, 'crash'>, t: number, see: Seen): Shot {
       };
     }
     case 'arrive': {
+      if (t >= 3.4) {
+        // Up at the one on the rock, small before the moon.
+        const k = ease((t - 3.4) / 6);
+        const [x, y, z] = WATCHER;
+        const [lx, lz] = from([x, z], 1, 1.5 - 1.5 * k);
+        return { at: over(SEEN_FROM, 1.4), look: [lx, y + 1.2, lz], fov: mix(24, 17, k) };
+      }
       const toGap = Math.atan2(GAP[0] - 60 - me[0], GAP[1] + 6 - me[1]);
       const eye = over(from(me, toGap, mix(-9, -13, ease(t / 7)), 2), 1.6);
       const [lx, lz] = from(me, toGap, 40);

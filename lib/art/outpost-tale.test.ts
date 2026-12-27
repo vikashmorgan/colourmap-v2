@@ -46,7 +46,18 @@ describe('the way in', () => {
       expect(goal.at[0]).toBeGreaterThan(x);
       expect(goal.at[1]).toBeCloseTo(laneAt(goal.at[0]).mid);
     }
-    expect(goalOf(tale, [-10, -10])?.at).toEqual(KEEPER);
+    // In front of him, where you will stand, and not on him.
+    expect(goalOf(tale, [-10, -10])?.at).toEqual(BEFORE.keeper);
+  });
+
+  it('keeps each mark where it is until you are there', () => {
+    const tale = newTale();
+    const marks = new Set<string>();
+    for (let x = COMES_IN.at[0]; x < -20; x += 0.5) {
+      const goal = goalOf(tale, [x, laneAt(x).mid]);
+      if (goal) marks.add(goal.at.join());
+    }
+    expect(marks.size).toBeLessThan(8);
   });
 
   it('says one thing in each part of it, once', () => {
@@ -82,7 +93,7 @@ describe('the talks', () => {
     answer(tale, choices[1].id);
     expect(saidOf(tale).line?.text).toBe(choices[1].reply);
     expect(wait(tale, KEEPER, 30)).toEqual(['lamp']);
-    expect(goalOf(tale, [0, -10])).toMatchObject({ name: 'The one with the hat', at: HAT });
+    expect(goalOf(tale, [0, -10])).toMatchObject({ name: 'The one with the hat', at: BEFORE.hat });
     // The keeper has said what he had to say.
     expect(wait(tale, KEEPER, 5)).toEqual([]);
   });

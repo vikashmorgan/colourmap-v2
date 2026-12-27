@@ -4,13 +4,8 @@
  */
 
 import * as THREE from 'three';
-import {
-  BELL_MOVES,
-  BOXER_MOVES,
-  GANG_POSES,
-  type GangKind,
-  gangster,
-} from '@/components/tower/gang';
+import { hold, type MadeMan, madeMan, STANCES } from '@/components/mafia/made-men';
+import { BELL_MOVES, BOXER_MOVES, type GangKind, gangster } from '@/components/tower/gang';
 import { between, KEYS, strideOf, walking } from '@/components/tower/moves';
 import { HEAD, LIMBS, type TowerPose, type TowerRobot } from '@/components/tower/robots';
 import {
@@ -33,17 +28,31 @@ import {
 import { ahead, floorAt } from '@/lib/art/cover-ground';
 import { Limb } from './wreck';
 
-/** Which body each of them wears. */
-const WEARS: Record<RobotKind, GangKind> = {
+/** The two of the old school, with their Tommy guns. */
+const MADE = { boss: 'boss', tommy: 'gunman' } as const satisfies Partial<
+  Record<RobotKind, MadeMan>
+>;
+const isMade = (kind: RobotKind): kind is keyof typeof MADE => kind in MADE;
+const made = (kind: RobotKind): MadeMan | null => (isMade(kind) ? MADE[kind] : null);
+/** Which body each of the others wears. */
+const WEARS: Record<Exclude<RobotKind, keyof typeof MADE>, GangKind> = {
   mask: 'hose',
   hat: 'hat',
   bell: 'bell',
   boxer: 'boxer',
-  boss: 'boss',
 };
 const { lookout: L } = KEYS;
 /** Where a gun turns about when it is raised or lowered: the shoulders. */
 const SHOULDER = 1.34;
+
+/** They hide bent lower than the others, or their hats would show over the stone. */
+const BENT: TowerPose = {
+  ...L.duck,
+  hips: new THREE.Vector3(0, 0.27, -0.2),
+  turn: [0.62, 0.2, 0],
+  chest: [0.5, 0.05, 0.04],
+  head: [-0.42, -0.2, 0.05],
+};
 
 /** What it is doing, before its walk is put under it. */
 export function poseOf(r: Robot): TowerPose {
@@ -55,11 +64,11 @@ export function poseOf(r: Robot): TowerPose {
     if (r.act === 'reel' || r.act === 'down') return M.hurt;
     return r.act === 'run' ? M.ready : M.duck;
   }
-  if (r.act === 'wait' && r.kind === 'boss')
-    return between(GANG_POSES.boss[0], GANG_POSES.boss[0], 1);
   if (r.act === 'reel' || r.act === 'down') return L.hurt;
-  if (r.act === 'run' || r.act === 'leap') return L.ready;
-  const p = between(L.duck, L.aim, stands(r));
+  const who = made(r.kind);
+  const [ready, aim] = who ? [STANCES[who].ready.pose, STANCES[who].aim.pose] : [L.ready, L.aim];
+  if (r.act === 'run' || r.act === 'leap' || (who && r.act === 'wait')) return ready;
+  const p = between(who ? BENT : L.duck, aim, stands(r));
   // The barrel follows you up and down.
   const [s, c] = [Math.sin(r.pitch * r.out), Math.cos(r.pitch * r.out)];
   for (const h of p.hands) {
@@ -225,6 +234,8 @@ export class RobotView {
   private go = 0;
   private low = 0;
   private gait: 'lookout' | 'furnace';
+  /** How near the left hand of a made man is to the front grip of his gun. */
+  private near = 1;
   private limbs = new Map<Part, Limb>();
   /** How a hit throws it about: back, round, and to the side; it swings and comes to rest. */
   private swing = V(0, 0, 0);
@@ -236,7 +247,7 @@ export class RobotView {
     env: THREE.Texture | null,
     fine = 0.5,
   ) {
-    this.body = gangster(WEARS[kind], env, fine);
+    this.body = isMade(kind) ? madeMan(MADE[kind], env, fine) : gangster(WEARS[kind], env, fine);
     this.gait = kind === 'boxer' || kind === 'boss' ? 'furnace' : 'lookout';
     this.group = this.body.group;
     this.group.scale.setScalar(TALL[kind]);
@@ -246,6 +257,7 @@ export class RobotView {
   again() {
     this.pose = null;
     this.go = this.low = 0;
+    this.near = 1;
     this.limbs.clear();
     this.swing.set(0, 0, 0);
     this.rush.set(0, 0, 0);
@@ -277,6 +289,9 @@ export class RobotView {
       this.swing.addScaledVector(this.rush, h);
     }
     const dead = alive(r) ? null : fallen(r);
+    // Hit, or without that arm, he lets go of it.
+    const holds = !dead && r.act !== 'reel' && !gone(r, 'arm') ? 1 : 0;
+    this.near += (holds - this.near) * (1 - Math.exp(-14 * dt));
     const goal = dead?.pose ?? poseOf(r);
     const quick = dead ? 16 : r.act === 'reel' || r.act === 'leap' ? 20 : 12;
     this.pose = this.pose ? between(this.pose, goal, 1 - Math.exp(-quick * dt)) : goal;
@@ -328,7 +343,9 @@ export class RobotView {
       for (const h of p.hands) h.at.y += hop - this.low;
       if (!floats) p.turn = [(p.turn?.[0] ?? 0) + 0.12, p.turn?.[1] ?? 0, -0.14];
     }
-    body.pose(p);
+    const who = made(kind);
+    if (who) hold(body, who, p, this.near);
+    else body.pose(p);
     group.position.set(r.pos[0], floorAt(r.pos) + r.up, r.pos[1]);
     group.rotation.set(0, r.yaw, 0, 'YXZ');
   }

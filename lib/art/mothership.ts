@@ -15,6 +15,7 @@
  * space.
  */
 
+import { brokeStride, paceOf } from './on-foot';
 import { PIRATES, type PirateId } from './pirates';
 
 export type Vec2 = [number, number];
@@ -66,6 +67,8 @@ export interface Walker {
   /** Facing (0 looks along +z) and walking speed now. */
   yaw: number;
   speed: number;
+  /** Seconds you have kept going (on-foot.ts). */
+  going?: number;
 }
 
 export interface Ship {
@@ -114,7 +117,7 @@ export const IDLE: Pad = { x: 0, y: 0, run: false };
 
 /* ── Numbers ───────────────────────────────────────────────── */
 
-export const WALK = 6;
+export const WALK = 4;
 export const RUN = 11;
 export const TURN = 3.2;
 /** How close you must be to a thing to act on it, and to a gate for it to open. */
@@ -422,7 +425,8 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
     return;
   }
   you.yaw -= pad.x * TURN * dt;
-  const want = pad.y * (pad.run ? RUN : WALK);
+  const ahead = paceOf(you, pad, { walk: WALK, run: RUN }, dt);
+  const want = pad.y > 0 ? ahead : pad.y * WALK;
   you.speed += (want - you.speed) * Math.min(1, dt * 8);
   const step = you.speed * dt;
   const fwd: Vec2 = [Math.sin(you.yaw), Math.cos(you.yaw)];
@@ -436,7 +440,16 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
   };
   const to: Vec2 = [you.pos[0] + fwd[0] * step, you.pos[1] + fwd[1] * step];
   // Slide along walls: whole step, else each axis alone.
-  if (!tryMove(to) && !tryMove([to[0], you.pos[1]])) tryMove([you.pos[0], to[1]]);
+  if (!tryMove(to)) {
+    const from = you.pos;
+    if (!tryMove([to[0], you.pos[1]])) tryMove([you.pos[0], to[1]]);
+    const gone = Math.hypot(you.pos[0] - from[0], you.pos[1] - from[1]);
+    if (gone < Math.abs(step) * 0.5) {
+      brokeStride(you);
+      // Against a wall you walk, never sprint, on the spot.
+      you.speed = Math.sign(you.speed) * Math.min(Math.abs(you.speed), WALK);
+    }
+  }
   // The walkway carries you along on its own, whether you walk or stand.
   const belt = beltAt(ship, you.pos);
   if (belt !== 0) tryMove([you.pos[0], you.pos[1] + belt * WALKWAY.speed * dt]);

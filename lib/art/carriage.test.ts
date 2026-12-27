@@ -63,4 +63,31 @@ describe('carriage', () => {
     const look = (late: number) => carriage(0, 0, 2, 1, { late }).head[1];
     expect(Math.abs(look(0) - look(5))).toBeGreaterThan(0.02);
   });
+
+  it('drives bent arms back and forth when it runs, further in a sprint', () => {
+    const reach = (run: number, sprint: number) => {
+      const swings = BEATS.map((b) => carriage(b, 1, 0, 0, {}, { run, sprint }).arms[0].swing);
+      return Math.max(...swings) - Math.min(...swings);
+    };
+    expect(reach(1, 0)).toBeGreaterThan(reach(0, 0) * 1.3);
+    expect(reach(1, 1)).toBeGreaterThan(reach(1, 0) * 1.4);
+    for (const beat of BEATS)
+      for (const { elbow } of carriage(beat, 1, 0, 0, {}, { run: 1, sprint: 1 }).arms) {
+        expect(elbow).toBeLessThan(-1);
+        expect(elbow).toBeGreaterThan(-1.9);
+      }
+  });
+
+  it('leans into a sprint, the head ahead of it and still a little down', () => {
+    const lean = (sprint: number) => {
+      const c = carriage(0.2, 1, 0, 0, {}, { brisk: 1, run: 1, sprint });
+      const body = c.hips[0] + c.chest[0];
+      return { body, face: body + c.head[0] };
+    };
+    expect(lean(1).body).toBeGreaterThan(lean(0).body + 0.1);
+    expect(lean(1).body).toBeGreaterThan(0.4);
+    expect(lean(1).body).toBeLessThan(0.7);
+    expect(lean(1).face).toBeGreaterThan(lean(0).face);
+    expect(lean(1).face).toBeLessThan(0.25);
+  });
 });

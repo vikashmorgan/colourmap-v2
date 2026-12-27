@@ -226,8 +226,28 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     late, the arms swing after them, and the head stays calm. Coming to a halt, the weight rests on
     one leg; the other foot is loose, a little in front, toes out. Each has their own amount of it
     and their own timing, so nobody marches in step (`lib/art/carriage.ts`). Whoever aims goes steady.
-  - In the game: the Rebels who pace the hangar, and you on foot in the lizard ride. The detective keeps
-    his own walk and his coat's swing, in time with these feet.
+  - In the game: the Rebels who pace the hangar, and you wherever you go on foot: the hangar, the towns
+    and the outpost, the desert. The detective keeps his own walk and his coat's swing, in time with
+    these feet. The walkway in the pirate tube carries your feet along; standing on it you stand.
+- **Your walk and your sprint** (2026-12-27: "better, like, walking fast movement. Now it looks like his
+  whole legs are tense and moving the whole leg forward … if you run for a long time, it runs faster and
+  he goes like sprinting and he does long jumps with his arms moving properly, like back and forth. And
+  his head a bit forwards … after a few seconds of moving, he accelerates"). For whichever robot you
+  built, Lantern and the detective.
+  - **How fast**: you set off at a quick walk (4 m/s in the hangar, 4.4 in the towns, 6.5 in the desert,
+    where it is a light run). Keep going for 2.4 s and you work up, over 1.8 s, to a sprint (11, 14 and
+    11 m/s). With Shift held, or the stick pushed all the way, it starts after 0.8 s. Letting go, backing
+    away or running into something starts it again. In the desert you do not sprint while you fire, or
+    with anybody to fight within 45 m. `lib/art/on-foot.ts`.
+  - **How it looks**: the faster, the more it is a run. The heel comes up behind, the knee comes through
+    high and bent, the foot rolls off its toes. In a run both feet leave the ground between two steps;
+    in a sprint these are long jumps, one leg reaching out and the other stretched behind. The elbows
+    close, the arms drive back and forth against the legs, the body leans into it and the head goes
+    ahead of it. The body is ahead of the legs, never left behind them (2026-12-27: "his body's very
+    back and his legs are very front … his legs almost finish when they're vertical … when he runs, he
+    can be even more like bending forward"): from a quick walk on, each foot lands nearly under him and
+    pushes off well behind, and in a sprint he bends about thirty degrees forward. A foot that is down still never slides. The speed at which a walk turns into a run goes
+    by the length of the leg, so the townspeople, who stroll, are as they were.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,

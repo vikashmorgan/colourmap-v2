@@ -10,9 +10,10 @@ const base: StoryStatus = {
   film: null,
   line: null,
   asks: false,
-  goal: { name: 'Climb the dune', far: 120, side: 0.4 },
+  goal: { name: 'Their fire', far: 120, side: 0.4 },
   life: 60,
   gun: 'ray',
+  task: null,
   lost: false,
 };
 class FakeScene {
@@ -78,7 +79,7 @@ afterEach(cleanup);
 describe('the desert', () => {
   it('shows your life, where to go and your weapon, and walks and fires', async () => {
     const s = await mount();
-    expect(screen.getByTestId('goal').textContent).toBe('Climb the dune120 m');
+    expect(screen.getByTestId('goal').textContent).toBe('Their fire120 m');
     expect(screen.getByRole('meter').getAttribute('value')).toBe('0.6');
     fireEvent.pointerDown(screen.getByTestId('fire'), { pointerId: 3 });
     expect(s.pad.fire).toBe(true);
@@ -92,6 +93,13 @@ describe('the desert', () => {
     expect(
       screen.getByRole('button', { name: `Change weapon, now ${weaponName('machine')}` }),
     ).toBeTruthy();
+  });
+
+  it('says to walk any way you like while there is nowhere you have to go', async () => {
+    const s = await mount();
+    show(s, { goal: null, task: 'Walk, any way you like' });
+    expect(screen.getByText('Walk, any way you like')).toBeTruthy();
+    expect(screen.queryByTestId('goal')).toBeNull();
   });
 
   it('takes keys, and lets go of them when the window goes', async () => {

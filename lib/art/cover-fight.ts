@@ -61,8 +61,9 @@ export const PARTS: Part[] = ['head', 'heart', 'arm', 'legs'];
 /** What each part is worth to a shot. */
 const WORTH: Record<Part, number> = { head: 2.3, heart: 1.25, arm: 0.55, legs: 0.6 };
 
-/** Who of the Robot Mafia waits on this mountain (components/tower/gang.ts). */
-export type RobotKind = 'mask' | 'hat' | 'bell' | 'boxer' | 'boss';
+/** Who of the Robot Mafia waits on this mountain (components/tower/gang.ts; the Boss and `tommy`, his
+ * gunman, in components/mafia/made-men.ts). */
+export type RobotKind = 'mask' | 'hat' | 'bell' | 'boxer' | 'boss' | 'tommy';
 interface Trait {
   life: number;
   runs: number;
@@ -88,14 +89,23 @@ export const TRAITS: Record<RobotKind, Trait> = {
   },
   bell: { life: 46, runs: 5.6, rush: { wind: 0.45, high: 1.1, damage: 18 } },
   boxer: { life: 150, runs: 3, rush: { wind: 0.7, high: 0.35, damage: 30 } },
-  // A drum gun all of gold, and a great many shots in it.
+  // A Tommy gun, and a great many shots in its drum.
   boss: {
     life: 260,
     runs: 3,
     gun: { aim: 1.1, shots: [6, 9], again: 0.14, damage: 8, wild: 0.042 },
     calls: ['mask', 'mask'],
   },
+  // The Boss's own gunman: the same gun, held steadier than the Masks hold theirs.
+  tommy: {
+    life: 84,
+    runs: 3.4,
+    gun: { aim: 1, shots: [4, 7], again: 0.14, damage: 7, wild: 0.032 },
+  },
 };
+
+/** The Boss and his gunman wait on their feet, side by side, and hide only when it begins. */
+const proud = (kind: RobotKind) => kind === 'boss' || kind === 'tommy';
 
 /** What is left to one whose gun you shot away: it comes with its bare hands. */
 const BARE = { wind: 0.6, high: 0.3, damage: 14 };
@@ -310,7 +320,7 @@ export const COVER_STAGES: CoverStage[] = [
     who: [
       ['boss', PATH_LONG + 33.5, 'low'],
       ['hat', PATH_LONG + 43, 'low'],
-      ['mask', PATH_LONG + 36, 'low'],
+      ['tommy', PATH_LONG + 36, 'low'],
     ],
   },
 ];
@@ -332,8 +342,8 @@ function robot(d: CoverFight, kind: RobotKind, spot: Spot, i: number): Robot {
     pitch: 0,
     spot: spot.id,
     face: 1,
-    side: kind === 'boss' ? 0 : spot.sides[0],
-    out: kind === 'boss' ? 1 : 0,
+    side: proud(kind) ? 0 : spot.sides[0],
+    out: proud(kind) ? 1 : 0,
     act: 'wait',
     t: 0,
     hold: 0.7 + i * 1.1,
@@ -419,6 +429,7 @@ export const TALL: Record<RobotKind, number> = {
   bell: 1.3,
   boxer: 1.45,
   boss: 1.55,
+  tommy: 1.4,
 };
 /** Its parts in its own space (x to its left, y up, z ahead) hidden and out, and how big they are. */
 type Parts = Record<Part, { hid: V3; out: V3; r: number }>;
@@ -431,7 +442,19 @@ const GUNNER: Parts = {
 const BODY: Record<RobotKind, Parts> = {
   mask: GUNNER,
   hat: GUNNER,
-  boss: GUNNER,
+  // They shoot from the ribs, not from the shoulder.
+  boss: {
+    head: { hid: [0.1, 0.72, 0.5], out: [-0.05, 1.7, 0.1], r: 0.2 },
+    heart: { hid: [0.02, 0.56, 0.1], out: [0, 1.26, 0], r: 0.28 },
+    arm: { hid: [0, 0.52, 0.4], out: [-0.25, 1.15, 0.4], r: 0.17 },
+    legs: { hid: [0, 0.2, 0], out: [0, 0.52, 0.04], r: 0.27 },
+  },
+  tommy: {
+    head: { hid: [0.09, 0.7, 0.45], out: [-0.05, 1.74, 0.1], r: 0.18 },
+    heart: { hid: [0.02, 0.56, 0.08], out: [0, 1.32, 0], r: 0.23 },
+    arm: { hid: [0, 0.52, 0.4], out: [-0.18, 1.2, 0.4], r: 0.17 },
+    legs: { hid: [0, 0.2, 0], out: [0, 0.55, 0.04], r: 0.25 },
+  },
   // His legs are the clay and cable he floats on.
   bell: {
     head: { hid: [0, 0.72, 0.42], out: [0, 1.66, 0.14], r: 0.27 },
@@ -459,6 +482,7 @@ export const LOW: Record<RobotKind, number> = {
   bell: 0.4,
   boxer: 0.2,
   boss: 0.38,
+  tommy: 0.42,
 };
 /** Behind a sill or on top of a stone it pulls itself up by its arms. */
 export const lowOf = (r: Robot) =>
@@ -471,6 +495,7 @@ export const MID: Record<RobotKind, number> = {
   bell: 1.05,
   boxer: 0.66,
   boss: 0.85,
+  tommy: 0.94,
 };
 const LIES: Record<RobotKind, number> = {
   mask: 0.17,
@@ -478,6 +503,7 @@ const LIES: Record<RobotKind, number> = {
   bell: 0.24,
   boxer: 0.34,
   boss: 0.3,
+  tommy: 0.19,
 };
 /** On its knees. */
 export const KNEELS = 0.5;
@@ -1027,7 +1053,7 @@ function stepRobot(d: CoverFight, r: Robot, dt: number) {
   const was = r.pos;
   let out = 0;
   // The Boss does not hide from somebody who only comes through the gate.
-  if (r.act === 'wait' && r.kind === 'boss') out = 1;
+  if (r.act === 'wait' && proud(r.kind)) out = 1;
   if (r.act === 'wait' && d.on && r.t > 0) {
     r.hold -= dt;
     if (r.hold <= 0) duck(d, r);

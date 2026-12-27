@@ -1,7 +1,7 @@
 /**
  * The camp of the lizard men (docs/specs/drive-story.md, "The camp"): one big fire, domes of copper
- * crystal grown over frames from fallen ships and lit from inside, a ship's lamp in a broken ring on its mast, and your own wing
- * stood up against the wind.
+ * crystal grown over frames from fallen ships and lit from inside, a ship's lamp in a broken ring on
+ * its mast, and your own wing stood up against the wind.
  */
 
 import * as THREE from 'three';
@@ -27,7 +27,7 @@ import type { Vec2 } from '@/lib/art/lizard-ride';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { CRYSTAL_FOOT, type CrystalSpot } from '@/lib/art/space-crystals';
 import { CAMP } from '@/lib/art/story';
-import { crystalDomes, DOOR, type Dome, domeParts, hangingShards } from './crystal-dome';
+import { crystalDomes, DOOR, type Dome, domeParts } from './crystal-dome';
 
 type Floor = (x: number, z: number) => number;
 type Cloth = 'burgundy' | 'wine' | 'madder' | 'faded' | 'linen';
@@ -54,13 +54,15 @@ export const HOMES: Home[] = [
   { a: -2.24, off: 18.5, r: 4, tall: 1.05, fine: 1, dyes: ['linen', 'burgundy'] },
   { a: 0.62, off: 21, r: 4.8, tall: 1.02, fine: 2, dyes: ['wine', 'madder'] },
 ];
-/** Crystal that grows wild round them: the angle, how far, how big, and how it leans outward. */
+/** Crystal that grows wild in the sand round them: the angle, how far, how big, and how it leans
+ * outward. None is on a roof, and none so high that it seems to be (asked 2026-12-27: "I don't like the
+ * crystals on the roof"). */
 const WILD: [number, number, number, number][] = [
-  [-1.2, 33, 9, 0.35],
-  [-0.42, 33, 7, 0.3],
-  [-1.24, 21.5, 3.2, 0.4],
-  [-1.98, 26, 5.5, 0.35],
-  [0.94, 27, 5, 0.45],
+  [-1.2, 33, 3.6, 0.35],
+  [-0.42, 33, 3.4, 0.3],
+  [-1.24, 21.5, 2.4, 0.4],
+  [-1.98, 26, 2.6, 0.35],
+  [0.94, 27, 2.6, 0.45],
   [0.33, 26, 3, 0.4],
   [-2.78, 17, 2.4, 0.5],
   [2.2, 20, 3.4, 0.4],
@@ -299,10 +301,9 @@ export function campOf(floor: Floor): THREE.Group {
 /** The camp in the scene, with the light of its fire. */
 export class Camp {
   readonly group = new THREE.Group();
-  private light = new THREE.PointLight('#ff8238', 0, 46, 1.5);
+  private light = new THREE.PointLight('#ff8238', 0, 60, 1.3);
   private place: THREE.Group;
   private wild: CrystalField;
-  private ring: THREE.Mesh;
 
   constructor(floor: Floor) {
     this.place = campOf(floor);
@@ -324,33 +325,18 @@ export class Camp {
       [
         ...WILD.map(([a, off, size, lean], i) => grow(a, off, size, lean, i)),
         ...HOMES.map((h, i) => grow(h.a, h.off, h.r * (i ? 0.42 : 0.24), 0, i + 9)),
-        // And from every crown.
-        ...HOMES.map((h, i) => {
-          const s = grow(h.a, h.off, h.r * 0.92, 0, i + 20);
-          s.at[1] += h.r * h.tall * 0.92;
-          return s;
-        }),
       ],
       { air: true },
     );
-    // Shards hang over the chief's, in a ring that is never still.
-    const chief = HOMES[0];
-    const [cx, cz] = round(chief.a, chief.off);
-    this.ring = hangingShards(16, chief.r * 0.62, 2.6);
-    this.ring.position.set(
-      CAMP[0] + cx,
-      floor(CAMP[0] + cx, CAMP[1] + cz) + chief.r * chief.tall + 3.4,
-      CAMP[1] + cz,
-    );
-    this.group.add(this.place, this.wild.group, this.ring, this.light);
+    this.wild.group.name = 'crystals';
+    this.group.add(this.place, this.wild.group, this.light);
   }
 
   update(t: number, near: boolean, eye: THREE.Camera) {
-    for (const o of [this.place, this.wild.group, this.ring]) o.visible = near;
+    for (const o of [this.place, this.wild.group]) o.visible = near;
     if (near) {
       (this.place.userData.tick as (t: number) => void)(t);
       this.wild.update(t, eye);
-      this.ring.rotation.set(0.14, t * 0.07, 0.1);
     }
     this.light.intensity = near ? 44 + 7 * Math.sin(t * 9) + 5 * Math.sin(t * 23) : 0;
   }
