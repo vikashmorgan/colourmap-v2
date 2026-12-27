@@ -14,6 +14,7 @@ import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import RidePick from '@/components/ride/RidePick';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
@@ -177,7 +178,12 @@ export default function LizardRide({
     import('@/components/ride/scene')
       .then(({ RideScene }) => {
         if (gone) return;
-        const scene = new RideScene(canvas, { game, boss, who: loadMainCharacter() });
+        const scene = new RideScene(canvas, {
+          game,
+          boss,
+          who: loadMainCharacter(),
+          cape: loadMainCape(),
+        });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);

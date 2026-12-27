@@ -72,6 +72,8 @@ export interface Dressed {
   legs: [HungLimb, HungLimb];
   arms: [HungLimb, HungLimb];
   fist: THREE.Object3D;
+  /** Shuts the right hand round what it was given. */
+  close?(): void;
   /** Hip to knee and knee to ankle, when they are not Lantern's. */
   long?: [number, number];
   /** After the pose: what hangs loose follows the legs, `w` how much he walks. */

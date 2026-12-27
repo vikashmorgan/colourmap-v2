@@ -178,7 +178,6 @@ function skinMats(skin: Skin, env: THREE.Texture | null) {
 
 type Mats = ReturnType<typeof skinMats>;
 
-/** Shades: black cloth, chrome only on the bottles and the hilt. */
 interface Dress {
   head: THREE.Group;
   /** Limb thickness. */

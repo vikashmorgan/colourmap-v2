@@ -9,9 +9,11 @@ import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import type { TownScene, TownStatus } from '@/components/town/scene';
 import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
+import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 
 const ink = 'rgba(245,236,220,';
@@ -40,6 +42,7 @@ export default function TownWalk({ side }: { side: TownSide }) {
   const sceneRef = useRef<TownScene | null>(null);
   const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
   const [who, setWho] = useState<MainCharacter>('yellow');
+  const [cape, setCape] = useState<MainCape>('none');
   const [failed, setFailed] = useState(false);
   const other: TownSide = side === 'rebel' ? 'pirate' : 'rebel';
 
@@ -48,6 +51,7 @@ export default function TownWalk({ side }: { side: TownSide }) {
     if (!canvas) return;
     setStatus({ ready: false, part: '' });
     setWho(loadMainCharacter());
+    setCape(loadMainCape());
     let gone = false;
     const keys = new Set<string>();
     const walk = () => {
@@ -71,7 +75,11 @@ export default function TownWalk({ side }: { side: TownSide }) {
     import('@/components/town/scene')
       .then(({ TownScene }) => {
         if (gone) return;
-        const scene = new TownScene(canvas, { side, who: loadMainCharacter() });
+        const scene = new TownScene(canvas, {
+          side,
+          who: loadMainCharacter(),
+          cape: loadMainCape(),
+        });
         scene.onStatus = setStatus;
         sceneRef.current = scene;
         window.addEventListener('resize', fit);
@@ -236,6 +244,16 @@ export default function TownWalk({ side }: { side: TownSide }) {
             <Link href="/robot-builder" style={pill}>
               Build a robot
             </Link>
+          )}
+          {wearsCapes(who) && (
+            <CapePick
+              cape={cape}
+              pill={pill}
+              onChange={(next) => {
+                setCape(next);
+                sceneRef.current?.setCape(next);
+              }}
+            />
           )}
         </div>
       </header>
