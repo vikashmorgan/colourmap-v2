@@ -210,13 +210,14 @@ export function captainCoat(
       EDGE,
     );
 
-    // The lapel: turned back from the front edge, widest at the chest, narrow at the waist, and on
+    // The lapel: turned back from the front edge, a little wider at the chest, and on
     // down the open front to the hem.
     const FROM = 12;
     const breadth = (v: number) => {
       const y = fall(v).y;
-      const chest = 0.225 * ease(y, 0.05, 0.4) * ease(y, 0.56, 0.47);
-      return chest + 0.075 + 0.075 * ease(y, 0, -long * 0.8);
+      // Narrow enough at the chest that its whole edge is clear of the arm.
+      const chest = 0.05 * ease(y, 0.1, 0.4) * ease(y, 0.57, 0.5);
+      return chest + 0.066 + 0.03 * ease(y, 0, -long * 0.8);
     };
     const lapel = (u: number, v: number) => {
       const roll = Math.sin(Math.min(1, u * 3.2) * Math.PI * 0.5);

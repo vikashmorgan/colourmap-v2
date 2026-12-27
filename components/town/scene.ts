@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { buildRobot } from '@/components/drive/robots';
 import { groundBlob } from '@/components/drive/vehicles';
 import { REBEL_CAST } from '@/components/mothership/rebel-cast';
-import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
+import { buildRebel, buildYou, type RebelView, YOU } from '@/components/mothership/rebels';
 import { buildPirate } from '@/components/pirates/crew';
 import { letGo, onlyOnCard } from '@/components/space/let-go';
 import { inLounge, loungeFor } from '@/components/space/lounge-light';
@@ -205,7 +205,7 @@ export class TownScene {
     this.plan.position.set(x, this.floor(x, z), z);
     this.plan.rotation.y = yaw;
     this.scene.add(marsSkyDome(), this.plan);
-    this.you = this.dressed(buildRebel(YOU[opts.who ?? 'detective'], this.env), YOUR_SCALE);
+    this.you = this.dressed(buildYou(opts.who ?? 'yellow', this.env, !this.phone), YOUR_SCALE);
     this.plan.add(this.you.group);
     this.lamp = new THREE.PointLight(
       this.side === 'pirate' ? '#ff5a3a' : '#ff9a48',
@@ -455,10 +455,10 @@ export class TownScene {
   }
 
   setWho(who: MainCharacter) {
-    if (this.you.kind === YOU[who]) return;
+    if (this.you.kind === YOU[who].kind) return;
     this.you.group.removeFromParent();
     this.you.dispose();
-    this.you = this.dressed(buildRebel(YOU[who], this.env), YOUR_SCALE);
+    this.you = this.dressed(buildYou(who, this.env, !this.phone), YOUR_SCALE);
     this.plan.add(this.you.group);
   }
 
