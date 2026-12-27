@@ -14,13 +14,16 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** The brush runs from over the forehead to the nape, this tall over the top of the helmet (m). */
 const BRUSH = { from: 0.27, to: 1.04, foot: 0.028, high: 0.15, wide: 0.021 };
-export type BrushDye = 'red' | 'brown' | 'fur';
+export type BrushDye = 'sand' | 'brown' | 'fur' | 'red';
 const dye = (roots: string, tips: string[]) => ({
   roots: new THREE.Color(roots),
   tips: tips.map((c) => new THREE.Color(c)),
 });
-/** The brown is the leather of the pilot's jacket; the fur is Captain Hask's darker, greyer coat. */
+/**
+ * Sand is what most wear; red is for a leader ("we don't need as many ones with the red one"). The brown is the leather of the pilot's jacket; the fur is Captain Hask's darker, greyer coat.
+ */
 const DYES: Record<BrushDye, ReturnType<typeof dye>> = {
+  sand: dye('#3a2614', ['#a88254', '#b8935f', '#9a7347', '#c4a26e', '#8c683f']),
   red: dye('#330a08', ['#6d1512', '#7d1c16', '#8f2a1e']),
   brown: dye('#24130a', ['#492915', '#59341b', '#653f20', '#52301a', '#75502f']),
   fur: dye('#0d0907', ['#3a281d', '#45311f', '#4d3a2b', '#33231a', '#6f5a47']),
@@ -34,7 +37,7 @@ export function romanBrush(
   mats: Mats,
   crown: (t: number) => THREE.Vector3,
   fine = true,
-  colour: BrushDye = 'red',
+  colour: BrushDye = 'sand',
 ) {
   const { roots, tips } = DYES[colour];
   const g = new THREE.Group();

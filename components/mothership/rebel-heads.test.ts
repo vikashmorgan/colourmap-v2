@@ -108,4 +108,19 @@ describe('the robot heads', () => {
       expect(top - bare, crest).toBeGreaterThan(0.1);
     }
   });
+
+  it('puts a brush on any of them when asked, and unasked only on the crested one', () => {
+    const brushed = (kind: HeadKind, asked: boolean) => {
+      let yes = false;
+      const g = rebelHead(kind, mats, asked ? { crest: 'brush' } : {}, false);
+      g.traverse((o) => {
+        yes ||= o.userData.part === 'bristles';
+      });
+      return yes;
+    };
+    for (const kind of HEAD_KINDS) {
+      expect(brushed(kind, true), kind).toBe(true);
+      expect(brushed(kind, false), kind).toBe(kind === 'fin');
+    }
+  });
 });
