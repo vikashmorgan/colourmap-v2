@@ -8,6 +8,7 @@
  */
 
 import { MARS_SUN } from './mars-light';
+import { ARENA, RING, ringOf } from './rebel-plan';
 
 export interface Town {
   x: number;
@@ -49,11 +50,11 @@ export function fromTown(t: Town, wx: number, wz: number): [number, number] {
  * (duel-arenas.ts). */
 export const MARKET = { x: 97, z: 6, floor: 13, clear: 22 };
 /** The hall in the back of the Rebels' ship: its middle, and how far round it the sand lies level. */
-export const SHIP_HALL = { x: 152, z: 2, r: 34 };
+export const SHIP_HALL = { x: 160, z: 2, r: 44, from: 127, end: 189, half: 23 };
 /** The stew pot at the end of the street, and the two old pumps: by the workshop, and in the hall. */
 export const STEW = { x: 56, z: 5.4 };
 export const PUMPS = [
-  { x: -11.5, z: -8.4 },
+  { x: -15, z: -21 },
   { x: 140, z: -8.6 },
 ] as const;
 /** Drums with a fire in them, to stand round. */
@@ -62,7 +63,7 @@ export const DRUMS = [
   { x: 36, z: -5 },
 ] as const;
 /** The masts down both sides of the Rebels' street, and how far out they stand. */
-export const MASTS = { from: -90, step: 15, n: 10, out: 9.6 };
+export const MASTS = { from: -90, step: 15, n: 4, out: 9.6 };
 
 /** What somebody is doing where they stand. */
 export type Deed = 'smoke' | 'drink' | 'warm' | 'stir' | 'mend';
@@ -93,7 +94,7 @@ export const REBEL_DEEDS: readonly Busy[] = [
   { x: -48.2, z: 7.4, yaw: -Math.PI / 2, does: 'drink' },
   // The pump by the workshop.
   by({ x: PUMPS[0].x, z: PUMPS[0].z + 0.3 }, Math.PI, 1.05, 'mend'),
-  lean(6, 1),
+  lean(4, 1),
   by(DRUMS[1], Math.PI, 1.6, 'warm'),
   by(DRUMS[1], -1.1, 1.6, 'warm'),
   // The stew, and two who wait for it.
@@ -152,7 +153,7 @@ export const REBEL_SPOTS: Record<RebelName, Post> = {
   leader: { x: 118.6, z: 13.6, yaw: -Math.PI / 2 - 0.3 },
   tallCaptain: { x: -44, z: 7.4, yaw: Math.PI + 0.5 },
   sandCaptain: { x: 32.6, z: -7.4, yaw: -0.8 },
-  pilot: { x: -15, z: -5.8, yaw: 2.2 },
+  pilot: { x: -9, z: -19, yaw: 2.2 },
   scout: { x: -101, z: -7.4, yaw: Math.PI / 2, to: [-76, -7.4] },
 };
 
@@ -167,8 +168,8 @@ export const POSTS: Record<TownSide, readonly Post[]> = {
  * control room (components/space/rebel-ship.ts). 0 outside it. */
 export function hallFloor(x: number, z: number): number {
   const out = Math.abs(z - SHIP_HALL.z);
-  if (x < 127 || x > 164 || out > 17) return 0;
-  const step = Math.min(1, Math.max(0, x - 152.2));
+  if (x < SHIP_HALL.from || x > SHIP_HALL.end || out > SHIP_HALL.half) return 0;
+  const step = Math.min(1, Math.max(0, x - SHIP_HALL.end + 11.8));
   return out < 10.5 ? 0.14 + 0.36 * step : 0.14;
 }
 
@@ -176,11 +177,17 @@ export function hallFloor(x: number, z: number): number {
 export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
   if (side === 'rebel') {
-    if (near(SHIP_HALL.x, SHIP_HALL.z, 24)) return 'The ship';
+    if (near(SHIP_HALL.x, SHIP_HALL.z, 32)) return 'The ship';
     if (near(MARKET.x, MARKET.z, 32)) return 'The market';
-    if (x < -96) return 'The gate';
+    const { r, deg } = ringOf(x, z);
+    const off = ((deg - ARENA) * Math.PI) / 180;
+    if (r * Math.cos(off) > 50 && r * Math.cos(off) < 132 && Math.abs(r * Math.sin(off)) < 34)
+      return 'The arena';
+    if (x < -96 && r < RING.wall + 100 && Math.abs(z) < 24) return 'The gate';
+    if (r > RING.wall + 3) return 'The open sand';
+    if (r < RING.square + 2) return 'The square';
     if (Math.abs(z) < 12) return 'The street';
-    return Math.hypot(x, z) > REBEL_TOWN.r ? 'The open sand' : 'Behind the street';
+    return 'Behind the street';
   }
   if (side === 'outpost') {
     if (x < -84) return 'The dunes';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inTown, SHIP_HALL, TOWNS, type TownSide } from './faction-towns';
+import { DOMES, RING, ringAt } from './rebel-plan';
 import { DUNES_END, duneAt, levelAt, shoreAt } from './town-dunes';
 
 const around = (side: TownSide, d: number) => {
@@ -11,9 +12,19 @@ const around = (side: TownSide, d: number) => {
 };
 
 describe('the dunes round a town', () => {
-  it.each(['rebel', 'pirate'] as const)('leaves the %s town level', (side) => {
-    for (const d of [0, 40, 90, 125]) expect(Math.max(...around(side, d))).toBe(0);
+  it.each([
+    ['rebel', [0, 40]],
+    ['pirate', [0, 40, 90, 125]],
+  ] as const)('leaves the %s town level', (side, far) => {
+    for (const d of far) expect(Math.max(...around(side, d))).toBe(0);
     expect(levelAt(side, TOWNS[side].at.x, TOWNS[side].at.z)).toBe(1);
+  });
+
+  it('blows sand up against the Rebels’ wall, and in a hill under their fallen dome', () => {
+    const at = (r: number, deg: number) =>
+      duneAt('rebel', ...inTown(TOWNS.rebel.at, ...ringAt(r, deg)));
+    expect(at(RING.wall + 5, 270)).toBeGreaterThan(1.5);
+    expect(duneAt('rebel', ...inTown(TOWNS.rebel.at, ...DOMES[0].at))).toBeCloseTo(DOMES[0].hill);
   });
 
   it.each([

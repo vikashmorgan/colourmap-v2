@@ -2,9 +2,11 @@
 
 Routes: `/rebel-town`, `/pirate-town`. Rules: `lib/art/faction-towns.ts` (where, what),
 `lib/art/town-walk.ts` (walking), `lib/art/town-dunes.ts`,
-`lib/art/town-people.ts`. Buildings: `components/space/town-kit.ts`,
+`lib/art/town-people.ts`, `lib/art/rebel-plan.ts` (the Rebels' rings), `lib/art/rebel-decks.ts` (what you
+walk on there that is not sand). Buildings: `components/space/town-kit.ts`,
 `components/space/plane-parts.ts`, `components/space/plane-houses.ts`,
-`components/space/rebel-town.ts`, `components/space/pirate-town.ts`. Scene: `components/town/scene.ts`,
+`components/space/rebel-town.ts`, `rebel-ship.ts`, `town-walls.ts`, `town-lights.ts`, `town-liquid.ts`,
+`town-wires.ts`, `pirate-town.ts` beside it. Scene: `components/town/scene.ts`,
 `components/town/people.ts`, `components/town/folk-out.ts`. Panel: `components/TownWalk.tsx`.
 
 ## Why
@@ -34,35 +36,62 @@ other town or to Space. The towns have no fights and no missions yet.
 What is left of an old ship, and the people who stayed. Rust red, chrome and warm orange lamps under a
 plum evening sky.
 
-- **The gate**, two old tail fins and a string of bulbs. The **street** runs from it straight into the
-  low sun, between houses made of planes, a bar you can walk into and a workshop under a wing.
+- **Round** (asked 2026-12-27: "the coherence of the town from above … the whole town … a bit concentric so
+  that it creates a space around the center divided in two"): everything stands in rings round one middle
+  (`rebel-plan.ts`). A tall **wing on end** is the monument in the middle and parts a round **square** in
+  two half moons of hull plates; lines of small flags run from it to the edge. Two rings of houses look at
+  it, with a lane between them. The two halves of the ship close the ring in the east and the south.
+- **The wall** (asked: "a bit of like a fortress feeling … protected on the sides by like walls and
+  fortresses and defenses"): the last ring, hull plates 10 m high with teeth on top, and towers made of
+  engines, a gun or a searchlight on each. **The gate** is two great engines under a wing with the Rebels'
+  sign, a tail fin before each. The **street** runs from it to the square, past a bar you can walk into.
+- **Buried** (asked: "a little bit buried in sand"): sand lies up against the outside of the wall, and in
+  hills under two **domes** that fell off a station. They lie tilted, half sunk and a level higher than the
+  town, one on the wall and one by the bow. You can walk up the sand to them.
 - **Made of planes** (asked 2026-12-27: "make the town even more like plane pieces, hangar … wings on the
   roofs or like fins … the réacteurs d'avion … So less square shacks … maybe one or two, but more of that
   unique design"): round hangars with a tail fin or a whole wing on the roof, jet engines lying in the sand
   with somebody living behind the fan, engines stood on end as round towers, low round houses with a wing
-  for a roof and an engine still hanging under it, and one small plane parked for good along the street. The
-  fence is lengths of wing on end. One square shack is left in the street, and one behind it.
-- **The ship** (asked 2026-12-27: "a big triangular ship, like a big V-shaped ship, half in the sand, and
-  that has this big space inside … cut in half … with a control room"): a flying V in worn chrome with red
-  leading edges, its nose deep in the sand past the end of the street. Its arms open toward the town, so
-  the street and the market run into the V. One arm is whole; the other snapped half way, and the piece
-  that broke off stands in the sand beside the town. Where the arms meet the ship is open, and that is the
-  **hall** you walk into from the market, with galleries down both sides and the **control room** at the
-  end, whose old screen still shows the pulse. Floodlights in the sand keep both arms in the light.
+  for a roof and an engine still hanging under it, and one small plane parked for good along the street. One
+  square shack is left on the square, and one behind the street.
+- **The ship** (asked 2026-12-27: "like a mothership … with domes above it … the whole cockpit in front,
+  like an Antonov cockpit … des gros hublots ronds d'avion … the back of the ship can be on the other side
+  of town … one big wing vertical, as some kind of a monument"), broken in three.
+  - **The bow** ends the street: a round nose with a wide lit cockpit, great round windows and domes on its
+    back. A round hold runs in through the nose; that is the **hall**, with galleries down both sides and
+    the **control room** at its end, whose old screen still shows the pulse.
+  - **The stern** is the **arena** (asked: "an arena avec des gradins sur les deux côtés, and the view of the
+    distance after it"): open to the square, eleven rows of seats up both sides, a round floor to fight on,
+    and torn open again under the tail, where you see the desert and can walk out into it. Its bare ribs are
+    broken off at the top ("so we understand they're just broken structures"). One wing snapped past its
+    engine; the other lies in the sand, and stairs lead up it, in through a door and down over the seats.
+  - **The third piece** is the wing in the square.
+- **Tubes, dishes, satellites, cables, stairs** (asked: "elements that add cyberpunk vibe … staircases, maybe
+  1 or 2 to go behind"): two fat pipes bent round the lane with a ring of light at every joint, two stairs
+  over them, dishes on the roofs, one satellite on a mast and one caught in the cables over the market, and
+  long lines from the tall wing like a ship's rigging.
+- **The red liquid** (asked: "glass tubes that carried the liquid … pumps that pump the liquid, that give it a
+  bit of movement. With the wind metallic tower wheel"): a ring of glass over the lane with the red of the
+  jungle's tubes going by in it. Two wind wheels turn; each drives a rod that works a pump between two
+  glass tanks.
+- **Lamps** (asked: "I just don't like the yellow dots … a proper lamp … like a chandelier"; "a proper
+  atmosphere of dust and lights, atmosphere of mystery"): no strings of bulbs. A **chandelier** made of an
+  engine's rings hangs where you look: in the hold, in the arena, under the gate and once over the street,
+  with dust standing in its light.
+- **Tents** (asked: "those tissue … generally maybe beige, maybe brown"): cloth stretched over the ways
+  between the houses, over the lane and over part of the square, in beige and brown.
 - **Calm** (asked 2026-12-27: "less noise … more red or more chrome"): worn steel and one red, and hardly
   a sheet is out of place. The round hangars stay as they are ("I love the
   hangar").
 - **Flags** in one red only ("the flags above need to be only one color"), small, close together on one
-  line that zigzags down the street from mast to mast, as on a mountain pass; the lamps zigzag the other
-  way and hang in deep curves ("a bit more curve on the lights above going down"). Every cloth in town is
-  that same red.
+  line that zigzags down the street from mast to mast, as on a mountain pass, and out over the square.
 - **Things to do** (asked 2026-12-27: "warming their hands by a fire, or brewing a stew, or … working on a
   pipe that has like smoke on it with something going up and down"): two barrels of fire low enough to warm
   your hands at, a stew pot over a fire at the end of the street, and two steaming pumps, each with a valve
   and a rod that goes up and down: one by the workshop, one in the ship's hall. `REBEL_DEEDS` says who
   stands where, which way they face and what they do there.
-- **The market** between its arms. Its square is the ship's cargo hatch, lying where it fell; round it two
-  broken rings of shelters roofed in tôle and burgundy cloth. The square is kept clear for a duel:
+- **The market** between the square and the bow. Its floor is the ship's cargo hatch, lying where it fell;
+  round it a broken ring of shelters roofed in tôle and beige and brown cloth. The square is kept clear for a duel:
   13 m of floor and 22 m round it with nothing taller than 0.8 m (`drive-blade.md`).
 
 The Rebels are desert people (asked 2026-12-26: "a bit like desert people. But we have to make it like
@@ -103,10 +132,10 @@ important". So a town is composed as you walk in it, not only in its pictures.
 
 - **The first look**: you come in on the sand before the gate, seen from low and far behind through a long
   lens; after 2.6 s the camera glides to your shoulder. The Rebels' town is seen from high over the dunes
-  first, so that the whole V lies behind it under the sun, and the camera comes down to you. The Pirates' iron mask stands
+  first, so that its rings and both halves of the ship lie under you, and the camera comes down to you. The Pirates' iron mask stands
   black against the glow of furnaces. Walking or looking round cuts it short.
 - **You stand a third into the picture**, never in front of what you walk toward.
-- **One subject at the end of every line**: the ship round the end of the Rebels' street, the glowing hull on the slip
+- **One subject at the end of every line**: the tall wing and the bow at the end of the Rebels' street, the glowing hull on the slip
   at the end of the Pirates'.
 
 ### Rules
@@ -142,7 +171,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
 - **Cloth** is the one kit of all the villages (`components/space/cloth.ts`) and moves in Mars's wind.
 - **Fire** (asked 2026-12-26: "where needed, fire is always cool and always useful … from chimneys …
   the pulsing, the pumping, the pipelines"), only where somebody would light one. Rebels: bowls either side
-  of the gate and at each way into the market, two barrels on the street, the fire under the stew, one camp fire out on the sand.
+  of the gate and at each way into the market, two barrels on the street, the fire under the stew, four bowls round the tall wing, one camp fire out on the sand.
   Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
 - **The pirates who have names** stand in the Pirate town (`PIRATE_SPOTS`): Hask before the tavern, Dray

@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import type { Glow } from './copper';
 import { HALF, TAU, type TownForge, V } from './town-kit';
 
 export const STEEL = ['#cbc3b7', '#c4bbae', '#d1c9bc'] as const;
@@ -32,6 +33,8 @@ export interface Skin {
   to?: number;
   /** Seen from inside too, in this colour. */
   lining?: string;
+  /** Lit glass, not steel. */
+  glow?: Glow;
 }
 
 /** A skin of plates, smooth across every seam. */
@@ -85,7 +88,8 @@ export function skin(f: TownForge, s: Skin) {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
-    f.add(g, 'sand', new Float32Array(col));
+    if (s.glow) f.add(g, s.glow);
+    else f.add(g, 'sand', new Float32Array(col));
   }
 }
 
@@ -120,8 +124,15 @@ export interface Edge {
   thick: number;
 }
 
-/** A wing, or a fin: rounded in front, sharp behind, red along its leading edge and at its tip. */
-export function wing(f: TownForge, root: Edge, tip: Edge, plates: readonly [number, number]) {
+/** A wing, or a fin: rounded in front, sharp behind, red along its leading edge and at its tip.
+ * `snapped`: it broke there, and ends in torn plates and bare spars. */
+export function wing(
+  f: TownForge,
+  root: Edge,
+  tip: Edge,
+  plates: readonly [number, number],
+  snapped = false,
+) {
   const up = tip.at.clone().sub(root.at).cross(root.back).normalize();
   const on = (u: number, c: number) =>
     root.at.clone().lerp(tip.at, u).add(root.back.clone().lerp(tip.back, u).multiplyScalar(c));
@@ -135,8 +146,19 @@ export function wing(f: TownForge, root: Edge, tip: Edge, plates: readonly [numb
     at,
     mid: (u) => on(u, 0.45),
     plates,
-    dye: (i, j) => (j === 0 || j === nv - 1 || i === nu - 1 ? PAINTED : steel(i, j)),
+    dye: (i, j) => {
+      if (snapped && i === nu - 1 && (j * 5) % 7 < 3) return null;
+      return j === 0 || j === nv - 1 || (i === nu - 1 && !snapped) ? PAINTED : steel(i, j);
+    },
+    lining: snapped ? LINING : undefined,
   });
+  if (snapped) {
+    for (let k = 1; k < 8; k++) {
+      const [a, b] = [on(1 - 1.4 / nu, k / 8), on(1 + (0.12 + 0.1 * ((k * 3) % 4)) / nu, k / 8)];
+      f.bar(a, b, thick(1) * 0.16, k % 2 ? 'iron' : 'burnt');
+    }
+    return;
+  }
   // Its tip is closed.
   const cap = new THREE.BufferGeometry();
   const ring = Array.from({ length: 16 }, (_, k) => at(1, k / 16));

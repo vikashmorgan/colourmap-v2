@@ -36,6 +36,7 @@ import {
   REBEL_DEEDS,
   REBEL_SPOTS,
   REBEL_TOWN,
+  SHIP_HALL,
   type TownSide,
 } from '@/lib/art/faction-towns';
 import { HEARTH } from '@/lib/art/outpost';
@@ -139,13 +140,13 @@ describe('the Rebel town as a place of its own', () => {
     const high = (x: number) =>
       (scene as unknown as { ground(x: number, z: number): number }).ground(x, 2);
     expect(high(140) - high(120)).toBeCloseTo(0.14);
-    expect(high(156) - high(120)).toBeCloseTo(0.5);
+    expect(high(SHIP_HALL.end - 5) - high(120)).toBeCloseTo(0.5);
     // Everybody else too: they are placed in the world, not in the plan.
     const stand = (x: number) =>
       (scene as unknown as { stand(x: number, z: number): number }).stand(
         ...inTown(REBEL_TOWN, x, 2),
       );
-    expect(stand(156) - stand(120)).toBeCloseTo(0.5);
+    expect(stand(SHIP_HALL.end - 5) - stand(120)).toBeCloseTo(0.5);
   });
 
   it('looks where you turn your head, and ahead again once you walk on', () => {

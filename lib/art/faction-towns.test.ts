@@ -21,6 +21,7 @@ import {
 } from './faction-towns';
 import { MARS_SUN } from './mars-light';
 import { SULFUR, sulfurAt } from './mars-sulfur';
+import { ARENA, ringAt } from './rebel-plan';
 
 describe('where the towns stand', () => {
   it('lays the Rebels’ street straight into the low sun', () => {
@@ -67,7 +68,9 @@ describe('the parts of a town', () => {
     expect(part(MARKET.x, MARKET.z)).toBe('The market');
     expect(part(SHIP_HALL.x, SHIP_HALL.z)).toBe('The ship');
     expect(part(-40, 40)).toBe('Behind the street');
-    expect(part(0, 190)).toBe('The open sand');
+    expect(part(...ringAt(30, 270))).toBe('The square');
+    expect(part(...ringAt(95, ARENA))).toBe('The arena');
+    expect(part(-60, 190)).toBe('The open sand');
   });
 
   it('names where you stand among the Pirates', () => {
