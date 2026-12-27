@@ -3,7 +3,8 @@
  * with no internet. Registered by /space-play with scope /space-play, so it only ever serves
  * that page and the files it loads; the rest of the site never goes through it.
  *
- * - Install: keeps the page, every script and style it names, and the game's sounds.
+ * - Install: keeps the page, every script and style it names, the game's
+ *   sounds and the figure you play.
  * - The page: from the network when there is one (so updates arrive), else the kept copy.
  * - Built files (/_next/static, named by their content): the kept copy first, else fetched
  *   and kept.
@@ -58,6 +59,9 @@ const SOUNDS = [
   'warp-1',
 ].map((name) => `/sounds/space/${name}.mp3`);
 
+/** The robot detective, the one you play (components/mothership/detective.ts). */
+const DETECTIVE = '/models/detective.bin';
+
 /** The built files a page's HTML names. */
 function assetsIn(html) {
   const found = new Set();
@@ -72,7 +76,7 @@ async function keepPage() {
   await cache.put(PAGE, res.clone());
   const html = await res.text();
   await Promise.all(
-    [...assetsIn(html), ...SOUNDS].map((url) =>
+    [...assetsIn(html), DETECTIVE, ...SOUNDS].map((url) =>
       fetch(url)
         .then((r) => (r.ok ? cache.put(url, r) : undefined))
         // A file that fails now is fetched and kept the first time the game asks for it.

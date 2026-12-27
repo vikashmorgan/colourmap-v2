@@ -1,15 +1,17 @@
 'use client';
 
 /**
- * Who you play as (docs/specs/drive-mothership.md, "You"): Lantern is the main
- * character, and Shades an extra. One button swaps to Shades and back. It holds in the hangar, the
- * light blade fights and the lizard ride for this visit only: the next one starts as Lantern.
+ * Who you play as (docs/specs/drive-mothership.md, "You"): your robot is the main character;
+ * the detective and Lantern are the others. One button goes round them. It holds in the
+ * hangar, the towns and the lizard ride for this visit only: the next one starts as your robot.
  */
 
 import type { CSSProperties } from 'react';
 import {
+  CHARACTER_NAMES,
   MAIN_CHARACTER_KEY,
   type MainCharacter,
+  nextCharacter,
   parseMainCharacter,
 } from '@/lib/art/main-character';
 
@@ -18,7 +20,7 @@ export function loadMainCharacter(): MainCharacter {
   try {
     return parseMainCharacter(window.sessionStorage.getItem(MAIN_CHARACTER_KEY));
   } catch {
-    // Storage blocked: you start as Lantern.
+    // Storage blocked: you start as your robot.
     return parseMainCharacter(null);
   }
 }
@@ -41,7 +43,7 @@ export function CharacterPick({
   /** The screen's own button style. */
   pill: CSSProperties;
 }) {
-  const other: MainCharacter = who === 'lantern' ? 'shades' : 'lantern';
+  const other = nextCharacter(who);
   return (
     <button
       type="button"
@@ -51,7 +53,7 @@ export function CharacterPick({
       }}
       style={{ ...pill, justifySelf: 'start' }}
     >
-      {other === 'shades' ? 'Play as Shades' : 'Back to Lantern'}
+      Play as {CHARACTER_NAMES[other]}
     </button>
   );
 }

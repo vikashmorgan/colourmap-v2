@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_BUILD,
+  EARS,
+  EYES,
+  HEADS,
+  hexOf,
+  isCape,
+  isHat,
+  isLamp,
+  LIGHTS,
+  MOUTHED,
+  onTop,
+  PAINTS,
+  STARTS,
+  shuffled,
+  TRIMS,
+  takesMouth,
+  toBuild,
+  wornOver,
+} from './robot-build';
+
+/** The same row of chances every time. */
+const dice = (seed: number) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+
+describe('the robot you build', () => {
+  it('offers none of the parts that Vikash took out', () => {
+    const eyes = EYES.map((o) => o.id as string);
+    for (const id of ['slits', 'crack', 'pair', 'wide']) expect(eyes).not.toContain(id);
+    expect(EARS.map((o) => o.id as string)).not.toContain('horn');
+  });
+
+  it('knows which heads take a mouth, and which packs are cloth', () => {
+    const b = DEFAULT_BUILD;
+    expect(takesMouth(b)).toBe(true);
+    expect(takesMouth({ ...b, size: 'short' })).toBe(false);
+    for (const id of MOUTHED) {
+      const head = HEADS.find((h) => h.id === id)?.id;
+      expect(head && takesMouth({ ...b, head })).toBe(false);
+    }
+    expect([isCape('cape'), isCape('halfcape'), isCape('jets')]).toEqual([true, true, false]);
+  });
+
+  it('puts no hat on a lamp, nothing on top under a hat, and no aerial in the glass bubble', () => {
+    const over = (head: string) => wornOver(head).map((o) => o.id);
+    expect(over('bulb')).toEqual(['none', 'rider', 'space', 'glass']);
+    expect(over('block').filter(isHat)).toEqual(['goggles', 'flat', 'teeth', 'jungle', 'steel']);
+    expect(onTop('teeth').map((o) => o.id)).toEqual(['none']);
+    const inGlass = onTop('glass').map((o) => o.id);
+    for (const id of ['antennas', 'mast', 'spark'] as const) {
+      expect(inGlass).not.toContain(id);
+      expect(onTop('none').map((o) => o.id)).toContain(id);
+    }
+    expect(inGlass).toContain('brush');
+  });
+
+  it('starts from robots made only of parts on offer', () => {
+    for (const key of ['id', 'name'] as const)
+      expect(new Set(STARTS.map((s) => s[key])).size).toBe(STARTS.length);
+    for (const s of STARTS)
+      expect(toBuild({ ...s.build, place: 'day' })).toEqual({ ...s.build, place: 'day' });
+  });
+
+  it('makes whatever was kept whole', () => {
+    expect(toBuild(null)).toEqual(DEFAULT_BUILD);
+    expect(toBuild('robot')).toEqual(DEFAULT_BUILD);
+    expect(
+      toBuild({ head: 'bell', eyes: 'slits', main: '#ABCDEF', second: 'red', more: 1 }),
+    ).toEqual({ ...DEFAULT_BUILD, head: 'bell', main: '#abcdef' });
+  });
+
+  it('makes others by chance: whole, in the same place, in two paints, never with a red crest', () => {
+    const now = { ...DEFAULT_BUILD, place: 'orbit' } as const;
+    const seen = new Set<string>();
+    for (let i = 1; i <= 200; i++) {
+      const b = shuffled(now, dice(i * 7919));
+      expect(toBuild(b)).toEqual(b);
+      expect(b.place).toBe('orbit');
+      expect(b.main).not.toBe(b.second);
+      expect(b.top).not.toBe('redBrush');
+      // One strong idea to a head.
+      expect(b.mouth === 'none' || b.top === 'none').toBe(true);
+      expect(isLamp(b.head) && isHat(b.bubble)).toBe(false);
+      seen.add(JSON.stringify(b));
+    }
+    expect(seen.size).toBeGreaterThan(190);
+    expect(toBuild(shuffled(now, () => 0.9999999))).toBeTruthy();
+  });
+
+  it('knows the colour of a choice', () => {
+    expect(hexOf(TRIMS, 'steel')).toBe('#8a847c');
+    expect(hexOf(LIGHTS, 'off')).toBeNull();
+    expect(hexOf(TRIMS, 'nothing')).toBe(TRIMS[0].hex);
+    for (const p of PAINTS) expect(p.hex).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});

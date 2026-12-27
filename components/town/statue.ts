@@ -1,0 +1,117 @@
+/**
+ * Somebody seen from afar (docs/specs/drive-towns.md, "People"): the same person as up close, in the
+ * same pose, with only as many corners as they need across the street. Points that lie together are
+ * drawn as one, in their middling colour.
+ */
+
+import * as THREE from 'three';
+
+/** Where two sides of a hem become one, it faces out from the body: this much of the say. */
+const OUT = 0.5;
+
+/** Light keeps its shape in cells this much finer, a little thicker than it is up close, so that a bar
+ * of light is still one across the street. */
+const LIT = { finer: 8, swell: 0.18 };
+/** `aShine` of what gives light of its own. */
+export const GLOWS = 2;
+
+/** What a point goes with when they walk: the left leg, the right one, or neither. */
+const LEG = /trousers|shin|foot|knee/;
+
+/**
+ * One shape for all of `body`, in its own space, in cells this wide (m). `aLeg` is 1 for its left leg,
+ * −1 for its right and 0 elsewhere; `aShine` is how much of a mirror a point is, or GLOWS.
+ */
+export function statue(body: THREE.Object3D, cell: number): THREE.BufferGeometry {
+  body.updateMatrixWorld(true);
+  const home = body.matrixWorld.clone().invert();
+  const cells = new Map<string, number>();
+  const sum: number[][] = [];
+  const index: number[] = [];
+  const seen = new Set<string>();
+  const [p, c, m] = [new THREE.Vector3(), new THREE.Color(), new THREE.Matrix4()];
+  const [e, f, turn] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Matrix3()];
+  const normal: THREE.Vector3[] = [];
+  body.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g = o.geometry as THREE.BufferGeometry;
+    const mat = o.material as THREE.MeshStandardMaterial;
+    // The glow in the air round a lamp is for up close.
+    if (mat.blending === THREE.AdditiveBlending) return;
+    const lit = mat instanceof THREE.MeshBasicMaterial;
+    const size = lit ? cell / LIT.finer : cell;
+    const leg = LEG.test(o.userData.part ?? '');
+    const { position, color, normal: face, aOn } = g.attributes;
+    // Where the cloth is cut open there is nothing to draw.
+    const open = o.userData.open as ((u: number, v: number) => boolean) | undefined;
+    m.multiplyMatrices(home, o.matrixWorld);
+    turn.getNormalMatrix(m);
+    const to: number[] = [];
+    for (let i = 0; i < position.count; i++) {
+      o.getVertexPosition(i, p).applyMatrix4(m);
+      if (face) e.fromBufferAttribute(face, i).applyMatrix3(turn).normalize();
+      if (face && lit) p.addScaledVector(e, cell * LIT.swell);
+      // Paint, metal and cloth stay apart, so a bright chest never shows through a coat; and so do
+      // the two legs, which go their own ways.
+      const side = leg ? Math.sign(p.x) : 0;
+      const key = [p.x, p.y, p.z].map((x) => Math.round(x / size)).join() + mat.uuid + side;
+      let k = cells.get(key);
+      if (k === undefined) {
+        k = sum.length;
+        cells.set(key, k);
+        sum.push([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        normal.push(new THREE.Vector3());
+      }
+      if (color && mat.vertexColors) c.fromBufferAttribute(color, i).multiply(mat.color);
+      else c.copy(mat.color);
+      const s = sum[k];
+      const all = [p.x, p.y, p.z, c.r, c.g, c.b, side, lit ? GLOWS : (mat.metalness ?? 0), 1];
+      for (let j = 0; j < 9; j++) s[j] += all[j];
+      if (face) normal[k].add(e);
+      to.push(k);
+    }
+    const n = g.index ? g.index.count : position.count;
+    for (let i = 0; i < n; i += 3) {
+      const three = [0, 1, 2].map((j) => (g.index ? g.index.getX(i + j) : i + j));
+      if (open && three.every((j) => open(aOn.getX(j), aOn.getY(j)))) continue;
+      const [x, y, z] = three.map((j) => to[j]);
+      if (x === y || y === z || z === x) continue;
+      // Two sides of thin cloth fall on the same corners: once is enough.
+      const key = [x, y, z].sort((a, b) => a - b).join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      index.push(x, y, z);
+    }
+  });
+  const at = (k: number, v: THREE.Vector3) => v.fromArray(sum[k]).divideScalar(sum[k][8]);
+  normal.forEach((n, k) => {
+    n.divideScalar(sum[k][8]).add(at(k, e).setY(0).normalize().multiplyScalar(OUT)).normalize();
+  });
+  // Each corner of three is put the way round that it faces.
+  for (let i = 0; i < index.length; i += 3) {
+    const [x, y, z] = index.slice(i, i + 3);
+    at(x, p);
+    at(y, e).sub(p);
+    e.cross(at(z, f).sub(p));
+    if (e.dot(f.copy(normal[x]).add(normal[y]).add(normal[z])) < 0) index.splice(i + 1, 2, z, y);
+  }
+  const out = new THREE.BufferGeometry();
+  const part = (from: number, size: number, f = (x: number) => x) =>
+    new THREE.Float32BufferAttribute(
+      sum.flatMap((s) => s.slice(from, from + size).map((x) => f(x / s[8]))),
+      size,
+    );
+  out.setAttribute('position', part(0, 3));
+  out.setAttribute('color', part(3, 3));
+  out.setAttribute('aLeg', part(6, 1, Math.round));
+  out.setAttribute('aShine', part(7, 1));
+  out.setIndex(index);
+  out.setAttribute(
+    'normal',
+    new THREE.Float32BufferAttribute(
+      normal.flatMap((n) => n.toArray()),
+      3,
+    ),
+  );
+  return out;
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   act,
   actionOf,
+  ambush,
   BACK_UP,
   BITE,
   boost,
@@ -36,6 +37,7 @@ import {
   RUN,
   SEAT,
   SPIT,
+  SPRINT_ON_FOOT,
   STILL,
   sandAt,
   seatOf,
@@ -199,6 +201,12 @@ describe('getting off and on', () => {
     act(r, FLAT);
     expect(actionOf(r)).toEqual({ do: 'on', to: 'lizard' });
     run(r, 2, go({ y: 1 }));
+    expect(r.you.speed).toBeCloseTo(WALK);
+    // Nobody about: after a while you sprint.
+    run(r, 3, go({ y: 1 }));
+    expect(r.you.speed).toBeCloseTo(SPRINT_ON_FOOT);
+    // With your gun at work you go steady again.
+    run(r, 0.5, go({ y: 1, fire: true }));
     expect(r.you.speed).toBeCloseTo(WALK);
     expect(actionOf(r)).toBeNull();
     expect(act(r, FLAT)).toBe(false);
@@ -874,5 +882,53 @@ describe('the Lizard Rider game', () => {
     const more = run(r, 5, go({ y: 1, fire: true }));
     expect(r.lizard.pos).toEqual(at);
     expect(more.some((e) => e.type === 'nip' || e.type === 'shot')).toBe(false);
+  });
+});
+
+describe('the lizard men of the story', () => {
+  /** On foot, alone, as the story starts you. */
+  const alone = () => {
+    const r = newRide(FLAT, [0, 0], 0, () => 0.5, true);
+    r.riding = false;
+    r.lizard.away = true;
+    r.wild = [];
+    r.wait = Number.POSITIVE_INFINITY;
+    r.den = Number.POSITIVE_INFINITY;
+    return r;
+  };
+  const near = (r: Ride): [number, number] => [r.you.pos[0], r.you.pos[1] + 9];
+
+  it('leave the lizard out of it: it neither follows nor carries you', () => {
+    const r = alone();
+    const at = [...r.lizard.pos];
+    run(r, 3, go({ y: 1 }));
+    expect(r.lizard.pos).toEqual(at);
+    r.you.pos = [at[0], at[1]];
+    expect(act(r, FLAT)).toBe(false);
+  });
+
+  it('come up where the story sends them, and fall for good when shot', () => {
+    const r = alone();
+    const foe = ambush(r, FLAT, 'lizardman', near(r));
+    expect(foe.state).toBe('drop');
+    for (let i = 0; i < 40 && r.crabs.length > 0; i++) run(r, 0.5, go({ fire: true }));
+    expect(r.crabs).toHaveLength(0);
+    expect(r.life).toBeGreaterThan(0);
+  });
+
+  it('cannot hurt their chief, who puts you down', () => {
+    const r = alone();
+    const chief = ambush(r, FLAT, 'chief', near(r));
+    const { hp } = chief;
+    const out: RideEvent[] = [];
+    for (let i = 0; i < 80 && r.life > 0; i++) out.push(...run(r, 0.5, go({ fire: true })));
+    expect(chief.hp).toBe(hp);
+    expect(out.some((e) => e.type === 'boss' && e.what === 'block')).toBe(true);
+    expect(r.life).toBe(0);
+  });
+
+  it('send a scorpion up as a scorpion', () => {
+    const r = alone();
+    expect(ambush(r, FLAT, 'scorpion', near(r)).scorpion).toBeDefined();
   });
 });

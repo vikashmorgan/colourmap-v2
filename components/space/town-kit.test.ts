@@ -8,7 +8,6 @@ import {
   clothOf,
   crate,
   fireBowl,
-  fireDrum,
   pools,
   sheetSkin,
   smokes,
@@ -135,15 +134,53 @@ describe('light and smoke', () => {
   it('burns where it was put, whichever way its corner is turned, and lights what is round it', () => {
     const f = forge();
     f.at(10, 0, 0, Math.PI / 2, () => {
-      fireDrum(f, 3, 0, 1);
+      fireBowl(f, 3, 0, 0, 1, { r: 1, rim: 1.25 });
       fireBowl(f, -3, 0);
     });
-    const [drum, bowl] = f.burning;
-    expect(drum.at[0]).toBeCloseTo(10);
-    expect(drum.at[2]).toBeCloseTo(-3);
-    expect(drum.lag).toBe(1);
+    const [low, bowl] = f.burning;
+    expect(low.at[0]).toBeCloseTo(10);
+    expect(low.at[2]).toBeCloseTo(-3);
+    expect(low.lag).toBe(1);
     expect(bowl.at[2]).toBeCloseTo(3);
     expect(f.spills).toHaveLength(2);
+  });
+
+  it('beats every bowl out differently, with its fire down inside the lip', () => {
+    const solid = (n: number) => {
+      const f = forge();
+      for (let i = 0; i <= n; i++) fireBowl(f, 0, 0, 0, 0, { r: 1, rim: 1.5 });
+      const g = f.finish(V(0, 1, 0), [], [], sheetSkin('test', '1.0, 0.5, 0.2'));
+      return { f, b: box(g) };
+    };
+    const { f, b } = solid(0);
+    expect(b.max.y).toBeGreaterThan(1.45);
+    expect(b.max.y).toBeLessThan(1.65);
+    expect(b.min.y).toBeLessThan(0);
+    expect(b.max.x).toBeLessThan(1.2);
+    const [fire] = f.burning;
+    expect(fire.at[1]).toBeLessThan(1.5);
+    expect(fire.bed).toBeLessThan(1);
+    expect(solid(1).b.max.x).not.toBeCloseTo(b.max.x, 4);
+  });
+
+  it('stands without legs on whatever is under it', () => {
+    const f = forge();
+    fireBowl(f, 0, 0, 6, 0, { r: 1, rim: 0.7, legs: false });
+    expect(
+      box(f.finish(V(0, 1, 0), [], [], sheetSkin('test', '1.0, 0.5, 0.2'))).min.y,
+    ).toBeGreaterThan(5.9);
+  });
+
+  it('knows where it stands, for what brings its own drawing', () => {
+    const f = forge();
+    expect(f.alive).toEqual([]);
+    let place = new THREE.Matrix4();
+    f.at(4, 1, 0, 0, () => {
+      place = f.place;
+    });
+    expect(new THREE.Vector3().setFromMatrixPosition(place).toArray()).toEqual([4, 1, 0]);
+    // Yours to keep: the forge has moved on.
+    expect(new THREE.Vector3().setFromMatrixPosition(f.place).x).toBe(0);
   });
 
   it('keeps every lamp of a town on one beat', () => {

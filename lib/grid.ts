@@ -157,6 +157,11 @@ export const HUBS: Hub[] = [
     line: 'Stories to get lost in',
     accent: '#e08a3c',
     nodes: [
+      {
+        href: '/space-robots',
+        label: 'Space Robots',
+        line: 'The main menu of the game: the story, and every place to roam',
+      },
       { href: '/entertainment', label: 'Billy', line: "Billy's infinite comic" },
       {
         href: '/geometry-field/drive',
@@ -189,6 +194,16 @@ export const HUBS: Hub[] = [
         line: 'Go into the aliens\u2019 mounds and find their queen',
       },
       {
+        href: '/story',
+        label: 'Story',
+        line: 'Shot down over Mars: the crash, the desert, the lizard men',
+      },
+      {
+        href: '/radio-tower',
+        label: 'Radio Tower',
+        line: 'Take the old dish back from the robots, and see all of Mars',
+      },
+      {
         href: '/lizard-rider',
         label: 'Lizard Rider',
         line: 'Ride a fire-spitting lizard against crabs and termites',
@@ -219,9 +234,19 @@ export const HUBS: Hub[] = [
         line: 'Walk to the market under the crashed ship',
       },
       {
+        href: '/robot-builder',
+        label: 'Robot Builder',
+        line: 'Build your own robot on Mars: head, body, clothes and paint',
+      },
+      {
         href: '/pirate-town',
         label: 'Pirate Town',
         line: 'Walk through the iron gate, down to the shipyard',
+      },
+      {
+        href: '/pirate-outpost',
+        label: 'Hidden Outpost',
+        line: 'Find the gap in the rocks, and the camp inside',
       },
     ],
   },

@@ -8,6 +8,7 @@
  */
 
 import { MARS_SUN } from './mars-light';
+import { ARENA, RING, ringOf } from './rebel-plan';
 
 export interface Town {
   x: number;
@@ -38,9 +39,71 @@ export function inTown(t: Town, x: number, z: number): [number, number] {
   return [t.x + x * c + z * s, t.z - x * s + z * c];
 }
 
+/** The other way: a place in the world's x and z, in a town's plan. */
+export function fromTown(t: Town, wx: number, wz: number): [number, number] {
+  const [c, s] = [Math.cos(t.yaw), Math.sin(t.yaw)];
+  const [dx, dz] = [wx - t.x, wz - t.z];
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+
 /** The square under the Rebels' ship. A duel needs 13 m of floor, and room for the camera to 22
  * (duel-arenas.ts). */
 export const MARKET = { x: 97, z: 6, floor: 13, clear: 22 };
+/** The hall in the back of the Rebels' ship: its middle, and how far round it the sand lies level. */
+export const SHIP_HALL = { x: 160, z: 2, r: 44, from: 127, end: 189, half: 23 };
+/** The stew pot at the end of the street, and the two old pumps: by the workshop, and in the hall. */
+export const STEW = { x: 56, z: 5.4 };
+export const PUMPS = [
+  { x: -15, z: -21 },
+  { x: 140, z: -8.6 },
+] as const;
+/** Drums with a fire in them, to stand round. */
+export const DRUMS = [
+  { x: -66, z: 5.4 },
+  { x: 36, z: -5 },
+] as const;
+/** The masts down both sides of the Rebels' street, and how far out they stand. */
+export const MASTS = { from: -90, step: 15, n: 4, out: 9.6 };
+
+/** What somebody is doing where they stand. */
+export type Deed = 'smoke' | 'drink' | 'warm' | 'stir' | 'mend';
+/** Somebody in the Rebel town who is busy: where their feet are, the way they face, and what with.
+ * The things they use are the town's. */
+export type Busy = Post & { does: Deed };
+/** Standing `away` metres from a thing, `turn` round it, and looking at it. */
+const by = (at: { x: number; z: number }, turn: number, away: number, does: Deed): Busy => ({
+  x: at.x - Math.sin(turn) * away,
+  z: at.z - Math.cos(turn) * away,
+  yaw: turn,
+  does,
+});
+/** Leaning with the back against a mast, facing the street. */
+const lean = (i: number, side: number): Busy => ({
+  x: MASTS.from + i * MASTS.step,
+  z: side * (MASTS.out - 0.55),
+  yaw: side > 0 ? Math.PI : 0,
+  does: 'smoke',
+});
+export const REBEL_DEEDS: readonly Busy[] = [
+  // The first fire inside the gate: two warm their hands, and one looks on with a smoke.
+  by(DRUMS[0], 0.5, 1.6, 'warm'),
+  by(DRUMS[0], 2.7, 1.6, 'warm'),
+  lean(2, 1),
+  // Outside the bar.
+  { x: -50.6, z: 7.4, yaw: Math.PI / 2, does: 'drink' },
+  { x: -48.2, z: 7.4, yaw: -Math.PI / 2, does: 'drink' },
+  // The pump by the workshop.
+  by({ x: PUMPS[0].x, z: PUMPS[0].z + 0.3 }, Math.PI, 1.05, 'mend'),
+  lean(4, 1),
+  by(DRUMS[1], Math.PI, 1.6, 'warm'),
+  by(DRUMS[1], -1.1, 1.6, 'warm'),
+  // The stew, and two who wait for it.
+  by(STEW, 0.4, 1.15, 'stir'),
+  by(STEW, 2.5, 1.9, 'drink'),
+  by(STEW, -1.7, 1.9, 'drink'),
+  // The pump in the ship's hall.
+  by({ x: PUMPS[1].x, z: PUMPS[1].z + 0.3 }, Math.PI, 1.05, 'mend'),
+];
 /** The Pirates' fighting pit: a ring of plates 15 m out. */
 export const PIT = { x: -29, z: 0, r: 15 };
 /** Their piers: how far across the street each lies, and how long it is. All start 6 m inland. */
@@ -51,10 +114,15 @@ export const PIERS = [
 ] as const;
 export const PIER = { wide: 4.4, top: 2.4 } as const;
 
-export type TownSide = 'rebel' | 'pirate';
+/** The pirates' outpost, in a gap between two ridges in the northern dunes: the first place you reach
+ * on foot from the crash, coming in from the east (lib/art/outpost.ts). */
+export const OUTPOST: Town = { x: -800, z: 2888, r: 120, yaw: Math.atan2(-16, -145) };
+
+export type TownSide = 'rebel' | 'pirate' | 'outpost';
 export const TOWNS: Record<TownSide, { name: string; href: string; at: Town }> = {
   rebel: { name: 'Rebel town', href: '/rebel-town', at: REBEL_TOWN },
   pirate: { name: 'Pirate town', href: '/pirate-town', at: PIRATE_TOWN },
+  outpost: { name: 'The hidden outpost', href: '/pirate-outpost', at: OUTPOST },
 };
 
 /** Where the pirates who have a name stand: three people, and three lizards at the gate and the pit.
@@ -68,15 +136,62 @@ export const PIRATE_SPOTS = {
   grit: { x: -9, z: 5, yaw: -Math.PI / 2 },
 } as const;
 
+/** A place in a town's plan where somebody with a name stands, and which way they face; with `to`,
+ * they walk there and back. */
+export interface Post {
+  x: number;
+  z: number;
+  yaw: number;
+  to?: readonly [number, number];
+}
+
+/** Where the Rebels' robots are: their leader between the fires where the
+ * market opens on the desert; a captain
+ * before the bar and one at the fire, a pilot by the workshop, and a scout walking the gate. */
+export type RebelName = 'leader' | 'tallCaptain' | 'sandCaptain' | 'pilot' | 'scout';
+export const REBEL_SPOTS: Record<RebelName, Post> = {
+  leader: { x: 118.6, z: 13.6, yaw: -Math.PI / 2 - 0.3 },
+  tallCaptain: { x: -44, z: 7.4, yaw: Math.PI + 0.5 },
+  sandCaptain: { x: 32.6, z: -7.4, yaw: -0.8 },
+  pilot: { x: -9, z: -19, yaw: 2.2 },
+  scout: { x: -101, z: -7.4, yaw: Math.PI / 2, to: [-76, -7.4] },
+};
+
+/** Everybody with a place of their own, on each side. */
+export const POSTS: Record<TownSide, readonly Post[]> = {
+  rebel: Object.values(REBEL_SPOTS),
+  pirate: Object.values(PIRATE_SPOTS),
+  outpost: [],
+};
+
+/** How high the plates of the hall in the Rebels' ship lie over the sand, and the step up to its
+ * control room (components/space/rebel-ship.ts). 0 outside it. */
+export function hallFloor(x: number, z: number): number {
+  const out = Math.abs(z - SHIP_HALL.z);
+  if (x < SHIP_HALL.from || x > SHIP_HALL.end || out > SHIP_HALL.half) return 0;
+  const step = Math.min(1, Math.max(0, x - SHIP_HALL.end + 11.8));
+  return out < 10.5 ? 0.14 + 0.36 * step : 0.14;
+}
+
 /** What the part of town at a place in its plan is called. */
 export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
   if (side === 'rebel') {
+    if (near(SHIP_HALL.x, SHIP_HALL.z, 32)) return 'The ship';
     if (near(MARKET.x, MARKET.z, 32)) return 'The market';
-    if (near(96, -58, 40)) return 'The crashed ship';
-    if (x < -96) return 'The gate';
+    const { r, deg } = ringOf(x, z);
+    const off = ((deg - ARENA) * Math.PI) / 180;
+    if (r * Math.cos(off) > 50 && r * Math.cos(off) < 132 && Math.abs(r * Math.sin(off)) < 34)
+      return 'The arena';
+    if (x < -96 && r < RING.wall + 100 && Math.abs(z) < 24) return 'The gate';
+    if (r > RING.wall + 3) return 'The open sand';
+    if (r < RING.square + 2) return 'The square';
     if (Math.abs(z) < 12) return 'The street';
-    return Math.hypot(x, z) > REBEL_TOWN.r ? 'The open sand' : 'Behind the street';
+    return 'Behind the street';
+  }
+  if (side === 'outpost') {
+    if (x < -84) return 'The dunes';
+    return x < -26 ? 'The crack' : 'The camp';
   }
   if (onPier(x, z)) return 'The piers';
   if (near(PIT.x, PIT.z, PIT.r)) return 'The pit';

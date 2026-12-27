@@ -118,7 +118,7 @@ export class RideTrail {
       const [wx, wz] = inTown(T, x, swing(x) + off);
       return new THREE.Vector3(wx, ground.floor(wx, wz) + y, wz);
     };
-    this.wide = { at: spot(TRAIL.wide - 2, 12, -7), look: spot(-110, 13, 0) };
+    this.wide = { at: spot(TRAIL.wide - 2, 12, -7), look: spot(-110, 13, 16) };
   }
 
   /** You are at `pos`; `busy` while something is after you. */
@@ -180,7 +180,7 @@ export class RideTrail {
     const look = you.look.clone().lerp(this.wide.look, k);
     look.y -= 16 * dip;
     // A narrow phone sees as wide a piece of the skyline as it can.
-    const lens = Math.min(62, Math.max(37, (Math.atan(Math.tan(0.3) / aspect) * 360) / Math.PI));
+    const lens = Math.min(72, Math.max(40, (Math.atan(Math.tan(0.36) / aspect) * 360) / Math.PI));
     return { at, look, fov: mix(you.fov, lens, k) + 10 * dip };
   }
 

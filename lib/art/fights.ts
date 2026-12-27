@@ -29,6 +29,12 @@ export const FIGHTS: Fight[] = [
     picture: '/fights/mound-hunt.webp',
   },
   {
+    href: '/radio-tower',
+    name: 'Radio Tower',
+    line: 'Up the mountain, to take the old dish back from the Robot Mafia',
+    picture: '/fights/radio-tower.webp',
+  },
+  {
     href: '/lizard-rider',
     name: 'Lizard Rider',
     line: 'On a fire-spitting lizard, against crabs and termites',

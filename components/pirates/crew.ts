@@ -9,31 +9,20 @@
  */
 
 import * as THREE from 'three';
-import { buildHilt } from '@/components/blade/hands';
-import { furMaterial, furOn } from '@/components/dali/fur';
-import {
-  body,
-  carve,
-  egg,
-  letGo,
-  type P3,
-  rod,
-  type Solid,
-  skinOf,
-  smooth,
-  V,
-} from '@/components/dali/solids';
+import { furMaterial } from '@/components/dali/fur';
+import { egg, letGo, rod, smooth, V } from '@/components/dali/solids';
 import { bend } from '@/components/mothership/lantern-suit';
 import type { PirateId } from '@/lib/art/pirates';
+import { buildCaptain } from './captain';
 import { drayHead } from './dray-head';
 import { frame, hand, rest } from './frame';
-import { type Arm, jacket, over, type Scute, scutes } from './jacket';
+import { buildHead } from './heads';
+import { type Arm, jacket, over, roomFor, type Scute, scutes } from './jacket';
 import { hide } from './leather';
 import { buildLizardPirate } from './lizards';
 import { guides, type Mane, strands } from './mane';
 import { C, join, mesh, type Paint, paints } from './paint';
 import { rayRifle } from './rifle';
-import { haskHead, tamberHead } from './robot-heads';
 
 export interface PirateView {
   group: THREE.Group;
@@ -77,165 +66,6 @@ const strand = (p: Paint, geo: THREE.BufferGeometry, to: THREE.Group, rough?: nu
   return m;
 };
 
-/** How many hairs his coat has on a computer. */
-export const COAT_HAIRS = 46000;
-
-/** Captain Hask: iron, under one great dark fur with pale ends, a red light blade held low. */
-function hask(p: Paint): Made {
-  const {
-    legs,
-    top: g,
-    m,
-  } = frame(p, {
-    plate: '#7d746c',
-    under: '#3b3532',
-    glow: '#ff3a14',
-    feet: [
-      [-0.21, 0.09, 0.12],
-      [0.2, 0.09, -0.04],
-    ],
-    turn: [-0.3, 0.4],
-    cloth: p.metal('#1a1614', 0.3, 0.55),
-    boot: '#2a2422',
-  });
-  const sh = [V(-0.255, 1.5, -0.01), V(0.255, 1.5, -0.01)];
-  const wr = [V(-0.47, 0.99, 0.14), V(0.5, 0.98, 0.05)];
-  const el = [
-    bend(sh[0], wr[0].clone(), 0.31, 0.29, V(-0.7, 0, -0.7)),
-    bend(sh[1], wr[1].clone(), 0.31, 0.31, V(0.7, 0, -0.7)),
-  ];
-  const a = (v: THREE.Vector3): P3 => [v.x, v.y, v.z];
-  const parts: [Solid, number][] = [
-    [egg([0, 1.36, -0.03], [0.29, 0.32, 0.21]), 0],
-    [rod([-0.24, 1.545, -0.03], [0.24, 1.545, -0.03], 0.125), 0.1],
-    // The long skirts, in deep folds.
-    [
-      (x, y, z) => {
-        const u = smooth(1.35, 0.38, y);
-        const an = Math.atan2(x, z);
-        const r = 0.25 + 0.15 * u + 0.018 * u * Math.cos(an * 7 + 0.6);
-        return Math.max(
-          (Math.hypot(x, (z + 0.03) * 1.28) - r) * 0.78,
-          0.36 + 0.03 * Math.cos(an * 3) - y,
-          y - 1.4,
-        );
-      },
-      0.08,
-    ],
-  ];
-  for (let i = 0; i < 2; i++)
-    parts.push(
-      [rod(a(sh[i]), a(el[i]), 0.115, 0.108), 0.05],
-      [rod(a(el[i]), a(wr[i].clone().lerp(el[i], 0.12)), 0.108, 0.1), 0.04],
-    );
-  // The collar, high behind his head and low at his throat.
-  parts.push([
-    (x, y, z) => {
-      const an = Math.abs(Math.atan2(x, z + 0.02));
-      const high = 1.665 + 0.07 * smooth(0.7, 2.6, an) - 0.2 * smooth(0.95, 0.25, an);
-      return (
-        Math.hypot(
-          Math.hypot(x, (z + 0.02) * 1.08) - 0.185 - 0.03 * smooth(0.4, 1.6, an),
-          y - high,
-        ) - 0.082
-      );
-    },
-    0.05,
-  ]);
-  const whole = body(parts);
-  // It hangs wide open: the front, the room for his legs, his neck.
-  const open: Solid = (x, y, z) =>
-    Math.max(
-      Math.abs(x) - 0.125 - 0.075 * smooth(1.25, 1.6, y) - 0.12 * smooth(1.05, 0.4, y),
-      0.03 - z,
-    );
-  const inside: Solid = (x, y, z) => {
-    const u = smooth(1.35, 0.38, y);
-    return Math.max((Math.hypot(x, (z + 0.02) * 1.28) - (0.19 + 0.15 * u)) * 0.78, y - 1.1);
-  };
-  const neck = rod([0, 1.58, 0.03], [0, 2.1, 0.03], 0.105, 0.15);
-  const coat: Solid = (x, y, z) =>
-    carve(
-      carve(carve(whole(x, y, z), -open(x, y, z), 0.05), -inside(x, y, z), 0.03),
-      -neck(x, y, z),
-      0.04,
-    );
-  // On a phone the skin is already the colour of the fur over it.
-  const skin = skinOf(coat, [-0.75, 0.28, -0.5], [0.75, 1.95, 0.5], p.cell(0.02, 1.5), () =>
-    C(p.fine ? '#1a1210' : '#3a2a20'),
-  );
-  const [root, mid, tip, warm] = ['#0d0908', '#30231c', '#d8c8b2', '#5d3a22'].map(C);
-  const collar = (q: THREE.Vector3) => q.y > 1.5 && Math.hypot(q.x, q.z + 0.02) < 0.33;
-  const hair = furOn(
-    skin,
-    {
-      count: COAT_HAIRS,
-      long: (q, r) =>
-        (collar(q) ? 0.125 : 0.07 + 0.045 * smooth(1.2, 0.4, q.y)) *
-        (0.5 + 0.75 * r) *
-        (Math.abs(q.x) < 0.24 && q.z < 0.12 && q.z > -0.1 && q.y < 1.05 ? 0.3 : 1),
-      // Dark at the root, then brown, with pale frosted ends; darker down the spine.
-      tint: (q, u, r) => {
-        const spine = smooth(0.13, 0.03, Math.abs(q.x)) * (q.z < 0 ? 1 : 0) * (collar(q) ? 0 : 1);
-        const patch =
-          0.5 + 0.5 * Math.sin(q.x * 13 + Math.sin(q.y * 9) * 2) * Math.sin(q.y * 11 + q.z * 8);
-        const c = root.clone().lerp(mid.clone().lerp(warm, 0.55 * patch), smooth(0.04, 0.5, u));
-        return c.lerp(
-          tip,
-          smooth(0.5, 0.95, u) *
-            (r > 0.3 ? 0.85 : 0.2) *
-            (1 - 0.8 * spine) *
-            (0.45 + 0.55 * (collar(q) ? 1 : patch)),
-        );
-      },
-      lay: (_q, n) => V(n.x * 0.45, -1, n.z * 0.35),
-      wide: 0.004,
-      lift: 0.72,
-      seed: 5,
-    },
-    p.fine,
-  );
-  mesh(skin, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), g);
-  const fur = strand(p, hair, g);
-  const down = V(-0.25, -0.86, 0.45).normalize();
-  const at = V(-0.5, 0.93, 0.2);
-  hand(g, m, -1, at, down, wr[0]);
-  const hilt = buildHilt(m, false);
-  hilt.position.copy(at);
-  hilt.quaternion.setFromUnitVectors(V(0, 1, 0), down);
-  hilt.scale.setScalar(1.1);
-  g.add(hilt);
-  const long = 0.98;
-  const mid0 = at.clone().addScaledVector(down, 0.14 + long / 2);
-  for (const [r, c, k, o] of [
-    [0.013, '#ffe2cf', 1.6, 1],
-    [0.024, '#ff3a14', 1.4, 0.5],
-    [0.045, '#ff2a08', 1, 0.16],
-  ] as const) {
-    const light = new THREE.MeshBasicMaterial({
-      color: C(c).multiplyScalar(k),
-      toneMapped: false,
-      transparent: o < 1,
-      opacity: o,
-      blending: o < 1 ? THREE.AdditiveBlending : THREE.NormalBlending,
-      depthWrite: o === 1,
-    });
-    const b = mesh(new THREE.CapsuleGeometry(r, long, 6, 16), light, g);
-    b.position.copy(mid0);
-    b.quaternion.copy(hilt.quaternion);
-  }
-  const lamp = new THREE.PointLight('#ff4a20', 1.6, 2.2);
-  lamp.position.copy(mid0);
-  g.add(lamp);
-  rest(g, p, m.dark, -1, wr[1], el[1], V(-1, 0, 0.3));
-  const head = headAt(HEAD.clone().add(V(0, 0.022, 0.012)));
-  const f = haskHead(p);
-  f.scale.setScalar(1.17);
-  f.rotation.x = 0.06;
-  head.add(f);
-  return { legs, top: g, head, turn: 0.45, hair: [fur], size: 1.1 };
-}
-
 const armsTo = (
   S: THREE.Vector3[],
   W: THREE.Vector3[],
@@ -265,6 +95,8 @@ function dray(p: Paint): Made {
     turn: [-0.15, 0.5],
     cloth: leather,
     boot: '#241812',
+    trim: '#b9aca0',
+    belt: 'crossed',
     human: true,
   });
   const arms = armsTo(
@@ -402,6 +234,9 @@ function tamber(p: Paint): Made {
     turn: [-0.4, 0.25],
     cloth: p.metal('#1d1712', 0.2, 0.6),
     boot: '#33241a',
+    trim: '#b98a52',
+    chest: 'bands',
+    belt: 'pouches',
   });
   const W = [V(-0.24, 1.36, 0.235), V(0.4, 0.97, 0.07)];
   const arms = armsTo(
@@ -438,6 +273,7 @@ function tamber(p: Paint): Made {
       trim: p.metal('#2a1a0e', 0.1, 0.5),
     },
     arms,
+    roomFor([legs]),
   );
   // The rifle lies back over the shoulder.
   const at = V(-0.235, 1.43, 0.275);
@@ -449,15 +285,14 @@ function tamber(p: Paint): Made {
   g.add(gun);
   rest(g, p, m.dark, -1, W[1], arms[1][1], V(-1, 0, 0.3));
   const head = headAt(HEAD.clone().add(V(0, 0.012, 0.004)));
-  const f = tamberHead(p);
+  const f = buildHead('visor', p);
   f.scale.setScalar(1.08);
   f.rotation.set(0.02, 0, -0.05);
   head.add(f);
   return { legs, top: g, head, turn: 0.6, hair: [], size: 1.03 };
 }
 
-const MAKE: Record<PirateId, (p: Paint) => Made> = {
-  hask,
+const MAKE: Record<Exclude<PirateId, 'hask'>, (p: Paint) => Made> = {
   dray,
   tamber,
   skarn: (p) => buildLizardPirate(p, 'skarn'),
@@ -466,6 +301,11 @@ const MAKE: Record<PirateId, (p: Paint) => Made> = {
 };
 
 export function buildPirate(kind: PirateId, env: THREE.Texture | null, fine = true): PirateView {
+  if (kind === 'hask') {
+    // He walks, so he is made by himself.
+    const { group, update, thin, dispose } = buildCaptain(env, fine);
+    return { group, kind, update: (t, look = 0) => update(t, 0, look), thin, dispose };
+  }
   const { legs, top, head, turn, hair, size, live } = MAKE[kind](paints(env, fine));
   const group = new THREE.Group();
   group.userData.pirate = kind;

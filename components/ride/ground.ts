@@ -42,6 +42,8 @@ function nearSand(far: THREE.Material, you: { value: THREE.Vector2 }): THREE.Mat
 export class Ground {
   readonly group = new THREE.Group();
   private read: ReturnType<typeof readDesert>;
+  /** Where people live, and the moss is trodden away: x, z and how wide. */
+  private trodden: [number, number, number] | null = null;
   private tiles = new Map<string, THREE.Mesh>();
   private spare: THREE.Mesh[] = [];
   private you = { value: new THREE.Vector2() };
@@ -98,6 +100,25 @@ export class Ground {
     return this.tiles.size;
   }
 
+  /** No moss grows `r` round this place, and little beside it. */
+  tread(x: number, z: number, r: number) {
+    this.trodden = [x, z, r];
+    for (const mesh of this.tiles.values()) {
+      mesh.visible = false;
+      this.spare.push(mesh);
+    }
+    this.tiles.clear();
+  }
+
+  private wild(x: number, z: number): number {
+    if (!this.trodden) return 1;
+    const [cx, cz, r] = this.trodden;
+    // Its rim is ragged, as feet make it.
+    const a = Math.atan2(x - cx, z - cz);
+    const rim = r * (1 + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7));
+    return Math.max(0, Math.min(1, (Math.hypot(x - cx, z - cz) - rim) / 5));
+  }
+
   private lay(i: number, j: number): THREE.Mesh {
     const mesh = this.spare.pop() ?? this.blank();
     const { position, color, aLow } = mesh.geometry.attributes as Record<
@@ -111,7 +132,7 @@ export class Ground {
         const z = (j + b / CELLS) * TILE;
         const { y, moss, level } = this.read(x, z);
         position.setXYZ(k, x, y + duneLift(x, z, level), z);
-        color.setXYZ(k, moss, level, 0);
+        color.setXYZ(k, moss * this.wild(x, z), level, 0);
         aLow.setX(k, y);
         k++;
       }

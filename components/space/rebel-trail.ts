@@ -16,7 +16,7 @@ import { townBeat } from '@/lib/art/town-beat';
 import { halos } from './copper';
 import { AIR, inAir } from './mars-air';
 import { SINK } from './mars-cacti';
-import { fires, type MarsFire } from './mars-fire';
+import { fires } from './mars-fire';
 import { chance } from './mars-land';
 import {
   barrel,
@@ -24,6 +24,7 @@ import {
   bulbs,
   clothOf,
   crate,
+  fireBowl,
   HALF,
   pools,
   type Smoke,
@@ -142,12 +143,7 @@ function lamp(f: TownForge, y: number) {
 }
 
 /** One way-mark, its foot at y 0, leaning toward the town. Returns where the wire is tied. */
-function mark(
-  f: TownForge,
-  kind: 'fin' | 'leg' | 'mast',
-  seed: number,
-  burn: MarsFire[],
-): THREE.Vector3 {
+function mark(f: TownForge, kind: 'fin' | 'leg' | 'mast', seed: number): THREE.Vector3 {
   const r = chance(seed * 97 + 5);
   const lean = new THREE.Quaternion().setFromEuler(
     new THREE.Euler((r() - 0.5) * 0.09, (r() - 0.5) * 0.3, -0.1 - 0.12 * r()),
@@ -217,7 +213,7 @@ function mark(
         );
       });
       const bowl = f.where(0.35, h + 0.62, 0);
-      burn.push({ at: [bowl.x, bowl.y, bowl.z], r: 1.15, high: 4.6, lag: seed * 0.7 });
+      f.burning.push({ at: [bowl.x, bowl.y, bowl.z], r: 1.15, high: 4.6, lag: seed * 0.7 });
       f.lamp(0.3, h + 2, 0, 24, 2.4, 0);
       tie = f.where(0, h * 0.86, 0);
       f.cloth(V(-0.3, h * 0.62, 0.45), V(-0.3, h * 0.6, -0.4), 2.6, 'faded', seed, 0.6);
@@ -346,12 +342,7 @@ function tank(f: TownForge) {
 }
 
 /** The bell: an engine on its side, half drowned in sand. Somebody lives in its mouth. */
-function bell(
-  f: TownForge,
-  smoke: Smoke[],
-  burn: MarsFire[],
-  floor: (x: number, z: number) => number,
-) {
+function bell(f: TownForge, smoke: Smoke[], floor: (x: number, z: number) => number) {
   const lie = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -HALF + 0.13);
   const side: [number, number][] = Array.from({ length: 15 }, (_, i) => {
     const u = i / 14;
@@ -434,16 +425,12 @@ function bell(
   f.add(new THREE.SphereGeometry(0.34, 10, 8).translate(1.4, 6.6, 0), 'neon');
   f.bar(V(1.4, 6.8, 0), V(1.4, 12.4, 0), 0.05, 'iron');
   f.lamp(1.4, 6.3, 0, 19, 2.3, 7);
-  // The fire before the door, stones and a pot round it, and a seat for whoever comes by.
+  // The fire before the door in its rusty bowl, and a seat for whoever comes by.
   const hearth = f.where(14.5, 0, 0.6);
   const up = floor(hearth.x, hearth.z) - hearth.y;
-  hearth.y += up + 0.25;
-  burn.push({ at: [hearth.x, hearth.y, hearth.z], r: 1.5, high: 5.4, lag: 2 });
+  fireBowl(f, 14.5, 0.6, up, 2, { r: 1.5, rim: 1.5, high: 5.4 });
   f.at(14.5, up, 0.6, 0, () => {
-    f.lamp(0, 1.6, 0, 30, 3, 0);
-    f.round(9, (i) =>
-      f.box([0.7, 0.55, 0.8], [1.75, -0.1, 0], i % 3 ? 'burnt' : 'iron', { taper: 0.7 }),
-    );
+    f.lamp(0, 2.4, 0, 30, 3, 0);
     f.at(2.2, 0, 4.2, 1.1, () => f.box([4.4, 0.75, 1.1], [0, 0, 0], 'burnt', { plate: 1.3 }));
   });
   for (const [x, z] of [
@@ -655,7 +642,6 @@ export function rebelTrail(ground: TrailGround, cast = true): TrailView {
   );
   const smoke: Smoke[] = [];
   const feet: Foot[] = [];
-  const burn: MarsFire[] = [];
   const place = (x: number, off: number) => {
     const a = bendAt(x);
     return [x - Math.sin(a) * off, swing(x) + Math.cos(a) * off] as const;
@@ -666,7 +652,7 @@ export function rebelTrail(ground: TrailGround, cast = true): TrailView {
     feet.push({ x: px, z: pz, r: 9 });
     let tie = V(0, 0, 0);
     f.at(px, floor(px, pz), pz, -bendAt(x), () => {
-      tie = mark(f, kind, i + 1, burn);
+      tie = mark(f, kind, i + 1);
     });
     if (last && tie.x - last.x < 60)
       f.cable([last.x, last.y, last.z], [tie.x, tie.y, tie.z], 2.4, 0.045);
@@ -679,7 +665,7 @@ export function rebelTrail(ground: TrailGround, cast = true): TrailView {
   const [bx, bz] = place(bl.x, bl.off);
   feet.push({ x: bx, z: bz, r: 40 });
   // Its mouth looks back down the road, so whoever comes sees the light in it.
-  f.at(bx, floor(bx, bz) - 0.3, bz, Math.PI - 0.75, () => bell(f, smoke, burn, floor));
+  f.at(bx, floor(bx, bz) - 0.3, bz, Math.PI - 0.75, () => bell(f, smoke, floor));
   ribs(f, floor, feet);
   litter(f, floor, feet);
 
@@ -723,7 +709,7 @@ export function rebelTrail(ground: TrailGround, cast = true): TrailView {
     pools(lights, floor, '#ff8a34'),
     halos(f.spills, AIR.uAirT, LAMP),
     smokes(smoke, '#5a4038', '#8a5a3c', 0.3),
-    fires(burn),
+    fires(f.burning),
   );
   sinking(group, feet, sinks);
   group.position.set(T.x, 0, T.z);

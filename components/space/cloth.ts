@@ -26,6 +26,8 @@ export const DYES = {
   madder: '#7c2420',
   faded: '#6e342c',
   linen: '#80664a',
+  beige: '#b8986c',
+  umber: '#5a3d28',
 } as const;
 export type Dye = keyof typeof DYES;
 

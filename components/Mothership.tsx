@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Walking inside the motherships (docs/specs/drive-mothership.md). You are Lantern (or Shades); walk the
+ * Walking inside the motherships (docs/specs/drive-mothership.md). You are the yellow robot (or the detective, or Lantern); walk the
  * Rebel mothership's hangar, command room, sacred room and temple, or the pirates' ball room.
  * Stand by your ship on the round pod to choose it (each flies a little differently), then board:
  * it lifts, lines up and boosts out through the triangle gate into the Space battle.
@@ -11,21 +11,26 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
+import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import LaunchRush, { beginRush, endRush } from '@/components/space/LaunchRush';
 import { ShipPaint } from '@/components/space/ShipPaint';
 import { SpaceSound } from '@/components/space/sound';
 import { crabCue } from '@/lib/art/crab-sound';
+import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
 import { GUNS } from '@/lib/art/space-crabs';
 import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
+import { meetRobot } from '@/lib/my-robot';
 
 /** Where the triangle gate leads. */
 const OUT_TO_SPACE = '/geometry-field/space?from=hangar';
@@ -91,6 +96,7 @@ export default function Mothership() {
   const [kind, setKind] = useState<EmberKind>('manta');
   const [look, setLook] = useState<ShipLook>(DEFAULT_SHIP_LOOK);
   const [who, setWho] = useState<MainCharacter>('lantern');
+  const [cape, setCape] = useState<MainCape>('none');
   const [failed, setFailed] = useState(false);
   /** The light of the tunnel's end is filling the screen: next is space. */
   const [away, setAway] = useState(false);
@@ -109,6 +115,7 @@ export default function Mothership() {
     setKind(start);
     setLook(paint);
     setWho(loadMainCharacter());
+    setCape(loadMainCape());
     // Back in the hangar, by any way: no launch is under way.
     endRush();
     setAway(false);
@@ -153,15 +160,18 @@ export default function Mothership() {
       sceneRef.current.pad = padOf(keys);
     };
     // three.js is loaded only here, in the browser.
-    import('@/components/mothership/scene')
-      .then(({ MothershipScene }) => {
+    // Your robot comes with it, from your account if it is newer there.
+    Promise.all([import('@/components/mothership/scene'), meetRobot()])
+      .then(([{ MothershipScene }]) => {
         if (gone) return;
+        setCape(loadMainCape());
         try {
           scene = new MothershipScene(canvas, {
             side,
             ship: start,
             look: paint,
             who: loadMainCharacter(),
+            cape: loadMainCape(),
           });
         } catch {
           setFailed(true);
@@ -311,6 +321,7 @@ export default function Mothership() {
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="ship" />
       <canvas
         ref={canvasRef}
         data-testid="mothership-canvas"
@@ -381,22 +392,32 @@ export default function Mothership() {
                 {s === 'rebels' ? 'Rebels' : 'Pirates'}
               </button>
             ))}
-            <Link
-              href="/geometry-field/space"
-              style={{ ...pill, padding: '8px 12px', textDecoration: 'none' }}
-            >
-              Space
+            <Link href={ROAM_HREF} style={{ ...pill, padding: '8px 12px', textDecoration: 'none' }}>
+              All places
             </Link>
           </div>
         </div>
-        <CharacterPick
-          who={who}
-          pill={pill}
-          onChange={(next) => {
-            setWho(next);
-            sceneRef.current?.setWho(next);
-          }}
-        />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifySelf: 'start' }}>
+          <CharacterPick
+            who={who}
+            pill={pill}
+            onChange={(next) => {
+              setWho(next);
+              sceneRef.current?.setWho(next);
+            }}
+          />
+          {wearsCapes(who) && (
+            <CapePick
+              cape={cape}
+              pill={pill}
+              onChange={(next) => {
+                setCape(next);
+                sceneRef.current?.setCape(next);
+              }}
+            />
+          )}
+          <KeysButton style={pill} />
+        </div>
         {say && (
           <p
             data-testid="say"
@@ -512,6 +533,7 @@ export default function Mothership() {
           <div style={{ width: 40, height: 40, borderRadius: '50%', background: `${ink}0.14)` }} />
         </div>
       )}
+      {!status.launching && <KeyLine game="ship" />}
       <nav
         aria-label="Controls"
         style={{

@@ -7,11 +7,14 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import RidePick from '@/components/ride/RidePick';
 import type { VeloScene, VeloStatus } from '@/components/ride/velo-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { SpaceSound } from '@/components/space/sound';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { veloCue } from '@/lib/art/velo-sound';
 import { tap } from '@/lib/hooks/tap';
 
@@ -119,6 +122,7 @@ export default function VeloRide() {
   }, [say]);
 
   const [touch, setTouch] = useState(true);
+  const keyLine = useHintLine('velo');
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
   }, []);
@@ -186,6 +190,7 @@ export default function VeloRide() {
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="velo" />
       <canvas
         ref={canvasRef}
         data-testid="velo-canvas"
@@ -228,9 +233,12 @@ export default function VeloRide() {
             )
           )}
         </div>
-        <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
-          Space
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <KeysButton style={pill} />
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            All places
+          </Link>
+        </div>
       </header>
       {say && (
         <p
@@ -305,7 +313,7 @@ export default function VeloRide() {
             pointerEvents: 'none',
           }}
         >
-          WASD or arrows ride · Space bell · J hop · Shift rockets
+          {keyLine}
         </p>
       )}
       <nav

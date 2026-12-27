@@ -7,7 +7,7 @@
  * comes from far down -x, straight out of the open dunes and into the low sun.
  */
 
-import { inTown, REBEL_TOWN } from './faction-towns';
+import { fromTown, inTown, REBEL_TOWN } from './faction-towns';
 import type { Post } from './lizard-land';
 import type { Vec2 } from './lizard-ride';
 
@@ -35,11 +35,7 @@ export function onTrail(x: number, off = 0): Vec2 {
 }
 
 /** A place in the world, in the town's plan. */
-export function toPlan([wx, wz]: Vec2): Vec2 {
-  const [c, s] = [Math.cos(REBEL_TOWN.yaw), Math.sin(REBEL_TOWN.yaw)];
-  const [dx, dz] = [wx - REBEL_TOWN.x, wz - REBEL_TOWN.z];
-  return [dx * c - dz * s, dx * s + dz * c];
-}
+export const toPlan = ([x, z]: Vec2): Vec2 => fromTown(REBEL_TOWN, x, z);
 
 /** What stands beside the road, each a piece of a ship that time made something else of. */
 export const STOPS = {

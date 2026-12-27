@@ -83,6 +83,21 @@ describe('POST /login/google', () => {
     expect(response.status).toBe(303);
   });
 
+  it('goes back to the story when a sign-in from there cannot begin', async () => {
+    signInWithOAuth.mockResolvedValue({ data: { url: null }, error: new Error('no') });
+    const response = await POST(
+      new Request('http://localhost/login/google', {
+        method: 'POST',
+        body: new URLSearchParams({ next: '/story' }),
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      }),
+    );
+    expect(response.headers.get('location')).toBe(
+      'http://localhost/story?error=oauth_start_failed',
+    );
+    expect(response.status).toBe(303);
+  });
+
   it('sanitizes unsafe redirect targets before storing them in the callback URL', async () => {
     signInWithOAuth.mockResolvedValue({
       data: {

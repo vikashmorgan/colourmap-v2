@@ -18,6 +18,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { useHintLine, useKeyName } from '@/components/keys/use-keys';
 import { Cockpit } from '@/components/space/Cockpit';
 import { IntelReticle } from '@/components/space/IntelReticle';
 import LaunchRush, { endRush, rushing } from '@/components/space/LaunchRush';
@@ -53,6 +55,7 @@ import {
 import { CREW } from '@/lib/art/space-mission';
 import { type ShipLook, shipLook } from '@/lib/art/space-paint';
 import type { RallyStatus } from '@/lib/art/space-rally';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
@@ -146,7 +149,7 @@ export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
 }
 
 /** A button that would help you right now: aliens are on your hull (lib/art/boarders.ts). */
-const CALLED: CSSProperties = {
+export const CALLED: CSSProperties = {
   border: '1px solid #ffd58a',
   background: 'rgba(190,100,30,0.7)',
   boxShadow: '0 0 28px rgba(255,170,70,0.75)',
@@ -248,6 +251,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     stun: null,
   });
   const [touch, setTouch] = useState(false);
+  const keyLine = useHintLine('space');
+  const nameOf = useKeyName('space');
   /** Times you have been wrecked (each picks the next wreck line). */
   const [downs, setDowns] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -696,6 +701,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
       // A long press never opens the phone's Copy / Select all menu over the controls.
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="space" />
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
       <LaunchRush on={rush} arriving />
       {failed && (
@@ -917,6 +923,14 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             >
               {fights ? 'All fights' : 'Space Race'}
             </Link>
+            {!fights && (
+              <Link
+                href={ROAM_HREF}
+                style={{ ...pill, padding: '6px 12px', textDecoration: 'none', fontSize: 13 }}
+              >
+                All places
+              </Link>
+            )}
             <button
               type="button"
               onClick={rally ? leaveRace : race}
@@ -924,6 +938,10 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             >
               {rally ? 'Leave the race' : 'Mars Rally'}
             </button>
+            <KeysButton
+              onClick={() => setMenu(false)}
+              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+            />
             {!rally && (
               <button
                 type="button"
@@ -1064,8 +1082,8 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             }}
           >
             {rally
-              ? 'Left and right steer · Shift flame · Space or down brake · V view · Esc leave'
-              : `Arrows or WASD steer · Space fire · Shift boost (hold with no pirate near: travel drive) · L lock on or off · Tab next target · R roll (or tap a turn twice) · Q switch gun · X its attack · F Shockwave · C squadron · V view · E design`}
+              ? `${nameOf('left')} and ${nameOf('right')} steer · ${nameOf('boost')} flame · ${nameOf('fire')} or ${nameOf('down')} brake · ${nameOf('view')} view · Esc leave`
+              : keyLine}
           </p>
         )}
 
@@ -1834,6 +1852,7 @@ function LaunchMenu({
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
         {(
           [
+            [ROAM_HREF, 'ALL PLACES'],
             ['/geometry-field/mothership', 'WALK THE MOTHERSHIP'],
             ['/geometry-field/blade', 'LIGHT BLADE FIGHT'],
             ['/geometry-field/ride', 'RIDE THE LIZARD'],
@@ -1853,6 +1872,17 @@ function LaunchMenu({
             {text}
           </Link>
         ))}
+        <KeysButton
+          style={{
+            fontSize: 12,
+            letterSpacing: '0.04em',
+            color: `${ink}0.7)`,
+            padding: '12px 8px',
+            border: 'none',
+            background: 'none',
+            cursor: 'pointer',
+          }}
+        />
       </div>
     </div>
   );

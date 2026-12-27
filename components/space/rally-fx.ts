@@ -57,8 +57,8 @@ export class Dust {
           gl_Position = projectionMatrix * v;
           float grow = mix(0.35 + 1.5 * sqrt(max(u, 0.0)), 0.6 + 0.9 * u, vKind);
           gl_PointSize = (u < 0.0 || u > 1.0) ? 0.0 : min(uTall * 0.75, aLook.z * grow * projectionMatrix[1][1] * uTall * 0.5 / max(-v.z, 0.5));
-          // Too close to the eye it would fill the screen: it thins out instead.
-          vU = u + (1.0 - smoothstep(4.0, 16.0, -v.z)) * 2.0;
+          // Too close to the eye it would fill the screen: it thins out instead. A small one may come closer.
+          vU = u + (1.0 - smoothstep(4.0, 16.0, -v.z / min(1.0, aLook.z / 2.0))) * 2.0;
         }`,
       fragmentShader: `varying float vU; varying float vKind; varying float vSeed; varying vec3 vP; ${AIR_GLSL}
         void main(){

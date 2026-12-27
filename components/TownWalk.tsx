@@ -7,12 +7,17 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import type { TownScene, TownStatus } from '@/components/town/scene';
 import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
+import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { ROAM_HREF } from '@/lib/art/space-robots';
+import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -46,7 +51,8 @@ export default function TownWalk({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<TownScene | null>(null);
   const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
-  const [who, setWho] = useState<MainCharacter>('lantern');
+  const [who, setWho] = useState<MainCharacter>('yellow');
+  const [cape, setCape] = useState<MainCape>('none');
   const [failed, setFailed] = useState(false);
   const other: TownSide = side === 'rebel' ? 'pirate' : 'rebel';
 
@@ -55,6 +61,7 @@ export default function TownWalk({
     if (!canvas) return;
     setStatus({ ready: false, part: '' });
     setWho(loadMainCharacter());
+    setCape(loadMainCape());
     let gone = false;
     const keys = new Set<string>();
     const walk = () => {
@@ -75,12 +82,15 @@ export default function TownWalk({
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('@/components/town/scene')
-      .then(({ TownScene }) => {
+    // Your robot comes with it, from your account if it is newer there.
+    Promise.all([import('@/components/town/scene'), meetRobot()])
+      .then(([{ TownScene }]) => {
         if (gone) return;
+        setCape(loadMainCape());
         const scene = new TownScene(canvas, {
           side,
           who: loadMainCharacter(),
+          cape: loadMainCape(),
           fromTrail,
         });
         scene.onStatus = setStatus;
@@ -159,6 +169,7 @@ export default function TownWalk({
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="town" />
       <canvas
         ref={canvasRef}
         data-testid="town-canvas"
@@ -223,12 +234,20 @@ export default function TownWalk({
             <Link href={TOWNS[other].href} style={pill}>
               {TOWNS[other].name}
             </Link>
-            <Link href="/geometry-field/space" style={pill}>
-              Space
+            <Link href={ROAM_HREF} style={pill}>
+              All places
             </Link>
           </nav>
         </div>
-        <div style={{ pointerEvents: 'auto', justifySelf: 'start' }}>
+        <div
+          style={{
+            pointerEvents: 'auto',
+            justifySelf: 'start',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
           <CharacterPick
             who={who}
             pill={pill}
@@ -237,8 +256,25 @@ export default function TownWalk({
               sceneRef.current?.setWho(next);
             }}
           />
+          {side === 'rebel' && (
+            <Link href="/robot-builder" style={pill}>
+              Build a robot
+            </Link>
+          )}
+          {wearsCapes(who) && (
+            <CapePick
+              cape={cape}
+              pill={pill}
+              onChange={(next) => {
+                setCape(next);
+                sceneRef.current?.setCape(next);
+              }}
+            />
+          )}
+          <KeysButton style={pill} />
         </div>
       </header>
+      <KeyLine game="town" />
       <div
         data-testid="walk-stick"
         onPointerDown={stickDown}

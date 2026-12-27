@@ -1,13 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelStatus } from '@/components/blade/scene';
+import { STAGES } from '@/lib/art/blade-duel';
+import { DEFAULT_BUILD, type RobotBuild, STARTS, toBuild } from '@/lib/art/robot-build';
 
 class FakeScene {
   static made: FakeScene[] = [];
   static fail = false;
   pad = { x: 0, y: 0, guard: false, view: 0 };
   pressed: string[] = [];
-  duel: { lock: object | null } = { lock: null };
+  duel: Record<string, unknown> = { lock: null };
+  gaze = [0, 0];
   again = vi.fn();
   dispose = vi.fn();
   resize = vi.fn();
@@ -17,7 +20,7 @@ class FakeScene {
   onPrompt: (at: { x: number; y: number } | null) => void = () => {};
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { stage: number; who?: string; place?: (r: unknown) => unknown },
+    readonly opts: { stage: number; you?: RobotBuild; place?: (r: unknown) => unknown },
   ) {
     if (FakeScene.fail) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -33,7 +36,34 @@ vi.mock('@/components/blade/arena-place', () => ({ arenaPlace }));
 const moundPlace = vi.hoisted(() => vi.fn((light: boolean) => ({ mound: light })));
 vi.mock('@/components/mound/place', () => ({ moundPlace }));
 
-import BladeDuel, { keyOf } from './BladeDuel';
+const towerPlace = vi.hoisted(() => vi.fn((_r: unknown, light: boolean) => ({ tower: light })));
+vi.mock('@/components/tower/place', () => ({ towerPlace }));
+/** The builder has tests of its own: here it only hands over a robot. */
+const chosen: RobotBuild = toBuild({ ...DEFAULT_BUILD, ...STARTS[1].build });
+vi.mock('@/components/RobotBuilder', () => ({
+  default: ({
+    fight,
+  }: {
+    fight: { label: string; build?: RobotBuild; leave: string; onDone: (b: RobotBuild) => void };
+  }) => (
+    <section aria-label="Choose your robot" data-start={fight.build?.main ?? 'own'}>
+      <a href={fight.leave}>Leave</a>
+      <button type="button" onClick={() => fight.onDone(chosen)}>
+        {fight.label}
+      </button>
+    </section>
+  ),
+}));
+const music = vi.hoisted(() => ({ start: vi.fn(), follow: vi.fn(), dispose: vi.fn() }));
+vi.mock('@/components/tower/music', () => ({
+  TowerMusic: class {
+    start = music.start;
+    follow = music.follow;
+    dispose = music.dispose;
+  },
+}));
+
+import BladeDuel, { ALONE, keyOf } from './BladeDuel';
 
 const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
   life: 1,
@@ -41,6 +71,7 @@ const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
   power: 'Weightless',
   stage: 0,
   rival: null,
+  boss: null,
   prompt: null,
   lock: 0,
   hung: 0,
@@ -62,6 +93,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe('the blade fight on screen', () => {
@@ -210,15 +242,16 @@ describe('the blade fight on screen', () => {
 
   it('starts at the stage the address names, within reason', async () => {
     window.history.replaceState(null, '', '/?place=ball&stage=99');
-    expect((await mount()).opts.stage).toBe(5);
+    expect((await mount()).opts.stage).toBe(STAGES.length - 1);
   });
 
   it('asks where to fight, and builds the arena you choose', async () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose your arena' }));
     const choice = await screen.findByRole('region', { name: 'Where to fight' });
-    // Seven places, and the swap to the extra character.
-    expect(choice.querySelectorAll('button')).toHaveLength(8);
+    // Nine places.
+    expect(choice.querySelectorAll('button')).toHaveLength(9);
     expect(FakeScene.made).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
@@ -228,17 +261,43 @@ describe('the blade fight on screen', () => {
     expect(arenaPlace).toHaveBeenCalledWith('temple', paper, false);
   });
 
-  it('fights as Lantern, or as Shades for this visit when you swap', async () => {
-    expect((await mount()).opts.who).toBe('lantern');
-    cleanup();
-    FakeScene.made = [];
+  it('asks who you fight as first, fights as that one, and remembers it', async () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Play as Shades' }));
-    expect(screen.getByRole('button', { name: 'Back to Lantern' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
+    const first = await screen.findByRole('region', { name: 'Choose your robot' });
+    expect(first.dataset.start).toBe('own');
+    expect(screen.getAllByRole('link', { name: 'Leave' })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Where to fight' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose your arena' }));
+    fireEvent.click(await screen.findByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));
-    expect(FakeScene.made[0].opts.who).toBe('shades');
+    expect(FakeScene.made[0].opts.you).toEqual(chosen);
+    cleanup();
+    FakeScene.made = [];
+    // A link that names a place goes straight in with the one you chose last.
+    window.history.replaceState(null, '', '/?place=ball');
+    expect((await mount()).opts.you).toEqual(chosen);
+  });
+
+  it('lets you be somebody else when it is over', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ over: 'down' })));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Another robot' }, { timeout: 3000 }),
+    );
+    expect(s.dispose).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose your arena' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Red Halo/ }));
+    await waitFor(() => expect(FakeScene.made).toHaveLength(2));
+    expect(FakeScene.made[1].opts.you).toEqual(chosen);
+  });
+
+  it('puts the name of the boss over its life', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ rival: 1, boss: 'hask' })));
+    expect(screen.getByRole('meter', { name: 'Captain Hask' })).toBeDefined();
+    act(() => s.onStatus(status({ rival: 1, boss: 'regent' })));
+    expect(screen.getByRole('meter', { name: 'The Regent' })).toBeDefined();
   });
 
   it('lets you go and fight somewhere else when it is over', async () => {
@@ -294,5 +353,65 @@ describe('the blade fight on screen', () => {
     );
     cleanup();
     expect(s.dispose).toHaveBeenCalled();
+  });
+});
+
+describe('the radio tower', () => {
+  const at = (stage: number, wait: number, pos: [number, number], foes: object[] = []) => ({
+    lock: null,
+    stage,
+    wait,
+    foes,
+    you: { pos },
+  });
+  async function climb(onDone?: () => void) {
+    render(<BladeDuel tower onDone={onDone} />);
+    await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+    return FakeScene.made[0];
+  }
+
+  it('opens on its own mountain, whatever the address says, with its own music', async () => {
+    const s = await climb();
+    expect(s.opts.place?.('renderer')).toEqual({ tower: false });
+    expect(towerPlace).toHaveBeenCalledWith('renderer', false);
+    s.duel = at(0, -1, [0, 0], [{}]);
+    act(() => s.onStatus(status({ rival: 0.5 })));
+    expect(music.follow).toHaveBeenLastCalledWith({ fighting: true, won: false, out: false });
+    expect(screen.getByLabelText('The operator')).toBeTruthy();
+    fireEvent.pointerDown(window);
+    expect(music.start).toHaveBeenCalled();
+  });
+
+  it('puts the fight away once the last robot is down', async () => {
+    const s = await climb();
+    s.duel = at(3, 1, [0, 0]);
+    act(() => {
+      s.onStatus(status());
+      s.onEvents([{ type: 'open', stage: 4 }], {});
+    });
+    expect(screen.queryByRole('button', { name: 'Strike' })).toBeNull();
+    expect(screen.getByTestId('stage').textContent).toBe('The tower is yours');
+    act(() => s.onEvents([{ type: 'rise' }], {}));
+    expect(screen.getByTestId('dark').style.opacity).toBe('1');
+    await waitFor(() => expect(screen.getByTestId('dark').style.opacity).toBe('0'));
+  });
+
+  it('leaves you alone with the view, lets you look round, then offers the way down', async () => {
+    const done = vi.fn();
+    const s = await climb(done);
+    vi.useFakeTimers();
+    s.pad.y = 1;
+    s.duel = at(5, -1, [250, -9]);
+    act(() => s.onStatus(status({ over: 'won' })));
+    expect(s.pad.y).toBe(0);
+    expect(screen.queryByTestId('over')).toBeNull();
+    const view = screen.getByTestId('view');
+    fireEvent.pointerDown(view, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(view, { pointerId: 1, clientX: 0, clientY: 100 });
+    fireEvent.pointerUp(view, { pointerId: 1 });
+    expect(s.gaze[0]).toBeCloseTo(0.4);
+    act(() => vi.advanceTimersByTime(ALONE));
+    fireEvent.click(screen.getByRole('button', { name: 'Climb down' }));
+    expect(done).toHaveBeenCalledOnce();
   });
 });

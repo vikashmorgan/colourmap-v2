@@ -60,9 +60,19 @@ describe('walking through a town', () => {
     expect(screen.getByRole('link', { name: 'Rebel town' }).getAttribute('href')).toBe(
       '/rebel-town',
     );
-    expect(screen.getByRole('link', { name: 'Space' }).getAttribute('href')).toBe(
-      '/geometry-field/space',
+    expect(screen.getByRole('link', { name: 'All places' }).getAttribute('href')).toBe(
+      '/space-robots/roam',
     );
+  });
+
+  it('leads from the Rebel town, and only from there, to the robot builder', async () => {
+    await mount();
+    expect(screen.getByRole('link', { name: 'Build a robot' }).getAttribute('href')).toBe(
+      '/robot-builder',
+    );
+    cleanup();
+    await mount('pirate');
+    expect(screen.queryByRole('link', { name: 'Build a robot' })).toBeNull();
   });
 
   it('walks with the thumb stick and stands still when you let go', async () => {
@@ -110,8 +120,13 @@ describe('walking through a town', () => {
 
   it('swaps who you are', async () => {
     const { scene } = await mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
-    expect(scene.who).toBe('shades');
+    expect(scene.who).toBe('yellow');
+    fireEvent.click(screen.getByRole('button', { name: 'Play as the detective' }));
+    expect(scene.who).toBe('detective');
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
+    expect(scene.who).toBe('lantern');
+    fireEvent.click(screen.getByRole('button', { name: 'Play as your robot' }));
+    expect(scene.who).toBe('yellow');
   });
 
   it('lets go of a town when you leave it for the other', async () => {

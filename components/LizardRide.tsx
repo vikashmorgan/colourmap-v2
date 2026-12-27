@@ -11,17 +11,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { BladeAudio } from '@/components/blade/sound';
+import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import RidePick from '@/components/ride/RidePick';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { Sting } from '@/components/ride/sting';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
+import { meetRobot } from '@/lib/my-robot';
 
 /** The road to the Rebel town from its beginning, and the town, coming in from it. */
 export const TRAIL_HREF = '/geometry-field/ride?trail=1';
@@ -188,10 +193,17 @@ export default function LizardRide({
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('@/components/ride/scene')
-      .then(({ RideScene }) => {
+    // Your robot comes with it, from your account if it is newer there.
+    Promise.all([import('@/components/ride/scene'), meetRobot()])
+      .then(([{ RideScene }]) => {
         if (gone) return;
-        const scene = new RideScene(canvas, { game, boss, trail, who: loadMainCharacter() });
+        const scene = new RideScene(canvas, {
+          game,
+          boss,
+          trail,
+          who: loadMainCharacter(),
+          cape: loadMainCape(),
+        });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -269,6 +281,7 @@ export default function LizardRide({
   }, [say]);
 
   const [touch, setTouch] = useState(true);
+  const keyLine = useHintLine('ride');
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
   }, []);
@@ -324,6 +337,8 @@ export default function LizardRide({
       color: '#F5ECDC',
     }) as const;
 
+  /** The way to the trail stands under the rides, and what is said goes below it. */
+  const pillOut = !game && !trail && !status.scene;
   return (
     <div
       style={{
@@ -339,6 +354,7 @@ export default function LizardRide({
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="ride" />
       <canvas
         ref={canvasRef}
         data-testid="ride-canvas"
@@ -369,7 +385,7 @@ export default function LizardRide({
             {game ? 'LIZARD RIDER' : 'MARS DUNES'}
           </span>
           {!game && <RidePick on="lizard" />}
-          {!game && !trail && !status.scene && (
+          {pillOut && (
             <Link
               href={TRAIL_HREF}
               style={{ ...pill, justifySelf: 'start', textDecoration: 'none' }}
@@ -427,12 +443,12 @@ export default function LizardRide({
             </p>
           )}
         </div>
-        <Link
-          href={game ? FIGHTS_HREF : '/geometry-field/space'}
-          style={{ ...pill, textDecoration: 'none' }}
-        >
-          {game ? 'Leave' : 'Space'}
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <KeysButton style={pill} />
+          <Link href={game ? FIGHTS_HREF : ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            {game ? 'Leave' : 'All places'}
+          </Link>
+        </div>
       </header>
       {say && (
         <p
@@ -444,7 +460,7 @@ export default function LizardRide({
             ...(status.scene
               ? { bottom: 'calc(48px + env(safe-area-inset-bottom))' }
               : {
-                  top: `calc(${72 + (status.boss ? 48 : 0) + (status.riddle ? 136 : 0)}px + env(safe-area-inset-top))`,
+                  top: `calc(${72 + (status.boss ? 48 : 0) + (status.riddle ? 136 : 0) + (pillOut ? 56 : 0)}px + env(safe-area-inset-top))`,
                 }),
             left: 16,
             right: 16,
@@ -513,8 +529,7 @@ export default function LizardRide({
             pointerEvents: 'none',
           }}
         >
-          WASD or arrows ride · Space fire · Shift superboost · J leap (hold: higher) · K kickflip ·
-          R stand up · Q fireball · G weapon · E jump on, get off · F step through a door
+          {keyLine}
         </p>
       )}
       <nav

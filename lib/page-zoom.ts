@@ -14,6 +14,8 @@ import { FIGHTS } from './art/fights';
 const PLAY_PATHS = [
   '/geometry-field',
   '/space-play',
+  '/story',
+  '/space-robots',
   ...[...FIGHTS, ...Object.values(TOWNS)].map((p) => p.href),
 ];
 

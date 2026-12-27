@@ -105,7 +105,7 @@ function make() {
   const marks: LockMark[] = [];
   scene.onStatus = (s) => statuses.push(s);
   scene.onMark = (m) => marks.push(m);
-  return { scene, statuses, marks };
+  return { scene, statuses, marks, canvas };
 }
 
 /** The scene's three.js graph, to see what shows. */
@@ -604,7 +604,7 @@ describe('the space scene', () => {
   });
 
   it('dives through the desert door to the jungle, and home again', async () => {
-    const { scene } = make();
+    const { scene, canvas } = make();
     const events: BattleEvent[] = [];
     scene.onEvent = (e) => events.push(e);
     const shows = (key: string) => {
@@ -651,6 +651,22 @@ describe('the space scene', () => {
     // Out of the desert door, which stands there now.
     expect(dist(playerOf(scene.battle).pos, DOOR_MARS.pos)).toBeLessThan(400);
     expect(shows('mouth')).toBe(true);
+    const has = (key: string) => {
+      const found: unknown[] = [];
+      graph(scene).traverse((o) => {
+        if (o.userData[key]) found.push(o);
+      });
+      return found;
+    };
+    // The jungle is not kept beside all of Mars.
+    expect(has('redLake')).toHaveLength(0);
+    // The phone took the graphics card and gave it back empty: the desert is made again.
+    const [sand] = has('desert');
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(shows('desert')).toBe(true);
+    expect(has('desert')).toHaveLength(1);
+    expect(has('desert')[0]).not.toBe(sand);
+    run(scene, 0.1);
     // It builds space, all of Mars and all of the jungle: three times as slow where coverage is counted.
   });
 
@@ -1214,6 +1230,42 @@ describe('aliens on your ship', () => {
     expect(seen.some((e) => e.type === 'boarders' && e.what === 'on')).toBe(true);
     scene.reset();
     expect(scene.boarding.list).toHaveLength(0);
+    scene.dispose();
+  });
+});
+
+describe('the fight the story opens with', () => {
+  it('hangs over Mars, points at one place, and ends with a gold shot', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 400;
+    canvas.height = 800;
+    const scene = new SpaceScene(canvas, { autoplay: false, story: true });
+    const goals: GoalMark[] = [];
+    scene.onGoal = (m) => goals.push(m);
+    scene.frame(1 / 30);
+    expect(graph(scene).getObjectByName('mars')).toBeDefined();
+    // The ring is round a pirate until the story has a place to fly to.
+    expect(goals.at(-1)).toMatchObject({ visible: true, name: 'Pirate' });
+    const you = playerOf(scene.battle);
+    scene.aim = { name: 'There', pos: [you.pos[0], you.pos[1], you.pos[2] + 900] };
+    scene.frame(1 / 30);
+    expect(goals.at(-1)).toMatchObject({ visible: true, name: 'There' });
+    // Whatever sits on your ship, its wings hold: a roll always throws it off.
+    scene.battle.parts.wings = 0;
+    scene.boarding.next = 0;
+    for (let i = 0; i < 130; i++) scene.frame(1 / 60);
+    expect(scene.status()).toMatchObject({ boarders: 2, parts: { wings: true } });
+    expect(scene.roll(1)).toBe(true);
+    for (let i = 0; i < 60; i++) scene.frame(1 / 60);
+    expect(scene.status().boarders).toBe(0);
+    // The ball of light and its drones stay out of it.
+    expect(scene.swarm.moodTime).toBe(0);
+    scene.battle.shield = 100;
+    scene.strike();
+    expect(you.alive).toBe(false);
+    scene.strike();
+    scene.frame(1 / 30);
+    expect(scene.status().hp).toBe(0);
     scene.dispose();
   });
 });

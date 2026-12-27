@@ -5,8 +5,9 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
-import { buildGun } from '@/components/mothership/ray-guns';
-import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
+import { gunsOf } from '@/components/mothership/hand-guns';
+import { saddle } from '@/components/mothership/rebel-cape';
+import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { rockSkin } from '@/components/space/copper';
 import { Blasts } from '@/components/space/effects';
 import { Dust } from '@/components/space/feel';
@@ -15,6 +16,7 @@ import { Glow } from '@/components/space/glow';
 import { PLANET_SUN, paintPlanet, planet, turnPlanet } from '@/components/space/planet';
 import { farSun, SKY, SUN_DIR, spaceEnv, starfield } from '@/components/space/props';
 import { rockShapes } from '@/components/space/rocks';
+import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
   aheadOf,
@@ -39,6 +41,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import type { Ear } from '@/lib/art/space-sound';
+import { standing } from '@/lib/art/stand-still';
 import { buildMegalodon, type MegalodonView } from './megalodon';
 
 export interface SharkStatus {
@@ -102,7 +105,7 @@ export class SharkScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { autoplay?: boolean; rand?: () => number; who?: MainCharacter } = {},
+    opts: { autoplay?: boolean; rand?: () => number; who?: MainCharacter; cape?: MainCape } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
@@ -149,8 +152,8 @@ export class SharkScene {
     this.scene.add(...this.rocks);
 
     this.shark = buildMegalodon(this.env, this.phone);
-    this.you = buildRebel(YOU[opts.who ?? 'lantern'], this.env);
-    const gun = buildGun('ray', this.env);
+    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone, opts.cape);
+    const gun = gunsOf(opts.who ?? 'lantern', this.env, !this.phone).ray;
     this.you.hold(gun.group);
     this.you.group.position.set(0, 0.17 - HIPS, 0);
     this.shark.seat.add(this.you.group);
@@ -231,7 +234,7 @@ export class SharkScene {
         // A device that has to draw fewer pixels does without the glow too.
         if (ratio < 1) this.glow.on = false;
       }
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -330,6 +333,7 @@ export class SharkScene {
       lean: 0.16 + 0.35 * Math.max(0, fast),
       bank: -s.turn * 0.2,
     });
+    this.you.flow(dt, saddle);
   }
 
   private shelve(v: FighterView) {

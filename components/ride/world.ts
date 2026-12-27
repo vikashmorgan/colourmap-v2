@@ -67,6 +67,8 @@ export function rideWorld(): RideWorld {
   const ring = fallenRing();
   ring.position.y += MARS_GROUND;
   const city = marsCity(MARS_GROUND);
+  const eggs = marsEggs();
+  eggs.name = 'eggs';
   const crystals = marsCrystals(MARS_GROUND);
   const stones = formations(MARS_GROUND);
   const sand = new THREE.Mesh(gullySand(ground.rocks.gullies), marsRock());
@@ -80,7 +82,7 @@ export function rideWorld(): RideWorld {
     devils,
     wall,
     walkers,
-    marsEggs(),
+    eggs,
     eagles.mesh,
     marsCacti(DUNE_CACTI, ground),
     spindrift(),

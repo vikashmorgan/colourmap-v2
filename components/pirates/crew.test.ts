@@ -26,6 +26,17 @@ const triangles = (v: PirateView) =>
     return n + Math.min(index?.count ?? 0, drawRange.count) / 3;
   }, 0);
 
+/** What turns: the captain's is on his bones, the others' is by itself on the body. */
+const headOf = (v: PirateView) => {
+  if (v.kind !== 'hask')
+    return v.group.children[1].children.find((o) => o.userData.moving && !('geometry' in o));
+  let head: THREE.Object3D | null = null;
+  v.group.traverse((o) => {
+    if (o.userData.head) head = o;
+  });
+  return (head as THREE.Object3D | null)?.parent;
+};
+
 describe.each(PIRATES.map((p) => p.id))('%s', (id) => {
   it('stands on the floor, a head taller or less than a man, light enough for a phone', () => {
     const v = pirate(id);
@@ -36,8 +47,9 @@ describe.each(PIRATES.map((p) => p.id))('%s', (id) => {
     expect(box.min.y).toBeGreaterThan(-0.2);
     expect(box.min.y).toBeLessThan(0.05);
     expect(box.max.y).toBeGreaterThan(1.6);
-    expect(box.max.y).toBeLessThan(2.4);
-    expect(meshes(v).length).toBeLessThanOrEqual(25);
+    // Hask's crest stands over that.
+    expect(box.max.y).toBeLessThan(id === 'hask' ? 2.55 : 2.4);
+    expect(meshes(v).length).toBeLessThanOrEqual(id === 'hask' ? 53 : 25);
     expect(triangles(v)).toBeLessThan(125_000);
     expect(v.kind).toBe(id);
   });
@@ -51,7 +63,7 @@ describe.each(PIRATES.map((p) => p.id))('%s', (id) => {
 
   it('turns its head to you, but never right round', () => {
     const v = pirate(id);
-    const head = v.group.children[1].children.find((o) => o.userData.moving && !('geometry' in o));
+    const head = headOf(v);
     for (let t = 1; t < 5; t += 0.05) v.update(t, 3);
     expect(head?.rotation.y).toBeGreaterThan(0.05);
     expect(head?.rotation.y).toBeLessThan(0.8);

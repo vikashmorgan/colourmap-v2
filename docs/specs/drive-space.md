@@ -254,7 +254,7 @@ device (`drive.space.design`).
 | Category | Variations (first is the default) | Shown |
 | --- | --- | --- |
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
-| Ship colour | Five metals and fifteen shades (Rounds 24, 40) | your ship on the turntable |
+| Ship colour | Five metals, fifteen shades (Rounds 24, 40), and sand, chrome and copper in one, the story's ship | your ship on the turntable |
 | Ship finish | Clean, Worn, Damaged | your ship on the turntable |
 | Ship hull | Black, Same metal, No hull | your ship on the turntable |
 | Ship reactors | Turbines, Open rings, Flat slits, Clusters, Four, One big | your ship on the turntable |
@@ -1649,7 +1649,14 @@ gradients [gradins] around … those old school like dusty arena for fighting", 
 important people … with like fabric over their heads to protect them from the sun", "dusty … good
 lighting that creates a real atmosphere", and "everything has to be good photography, good composition".
 
-- **One floor, six places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
+Asked 2026-12-27, of the picture made for the main menu (the great red ring round a dark planet, low over
+the dunes at night): "New menu is also an arena. Great for lightsaber fights".
+
+Asked the same day, with a picture of a car burning at night and two dark figures before it: "this is the
+kind of vibes I want for when I see fire … proper fires. Could also be one ring surrounded by fire. As an
+arena that's surrounded by fire".
+
+- **One floor, eight places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
   above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
   everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
 - **The Ring Temple** is the roof of a stepped temple in the jungle city. Four gold horns carry seven
@@ -1688,12 +1695,34 @@ lighting that creates a real atmosphere", and "everything has to be good photogr
 - **Dalí's Throne Room** is his own room, unchanged (`drive-dali.md`). You fight on the still water
   before the arches, over the chequered floor, and he watches from his throne. The water shows both
   blades a second time. Great golden eggs hang far out over it on the other sides.
+- **The Red Halo** is the place in the main menu's picture: the night dunes, and one ring of red light
+  standing on the horizon round a dark planet. The plan of the ring is data (`HALO` in
+  `lib/art/duel-arenas.ts`).
+  - **Ember, not neon.** The red leans to orange and is held back, so the blades are the most vivid thing
+    there (asked 2026-12-27: "a bit more desaturated, a little bit more orange, and a bit less vivid. But it
+    looks cool").
+  - **One light.** The ring is the only lamp. It lays a red path over the combed sand to your feet, gives
+    everyone a lit edge, and throws their shadows long over the ground toward you; the shadows follow
+    every step and jump. It stands whole in a phone's upright picture as you start.
+  - **Around it** seven worn stones and far tables of rock stand as outlines, never before the ring. Behind
+    you they are lit from the front, under a few stars.
+  - **The edge of the floor** is the halo once more: one thin line of its light, lying in a groove.
+- **The Ring of Fire** is a dry field at night that burns all round you, 24 m out, with a low line of flames
+  where the fight ends. The fire is the only light: everyone is a dark figure with a burning edge.
+  - **One strong thing**: behind your rival, a little to the side, an old ship lies on its side and burns
+    the highest, dark against its own fire. Its smoke leans over the field, lit from below. A line of old
+    poles stands behind it; dry grass stands black before the flames and lit behind them.
+  - **It feels the fight**: at a heavy blow all of it flares, and its light with it.
 - **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
   the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
   of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
   clears. Mine: a jet of red liquid breaks up through the ring. Broken Ring: light runs
   round the whole great ring to its break, and moonlight falls through it on the rival. Throne room: a
-  soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them.
+  soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them. Red Halo: the
+  ring goes out from its top down to the sand, the stars come out, only the blades are left to see by, and
+  for three seconds nobody knows where you are; then it wakes again from the sand up. It hurts nobody.
+  Ring of Fire: a small flame runs over the ground from the caller to the rival, then the whole line stands
+  up; step off the line and it misses you.
 - **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so
   either fighter can call it and either can get away.
 - **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.
@@ -1912,3 +1941,18 @@ dynamic". This replaces what round 28 says of the lattice legs and round 25 of t
 - **Light for a phone**: the fires are four drawings, with fewer cards on a phone.
 - Code: `lib/art/space-rally-fire.ts` (where and when), `components/space/rally-fire.ts` (how it looks),
   `lib/art/space-rally-works.ts` and `components/space/rally-land.ts` (the arches).
+
+## Round 51: room for more (built 2026-12-26)
+
+Asked 2026-12-26: "what's like the limits in terms of capacity of memory", with two towns full of people and a
+story still to come. Mars took about 800 MB, half of it a second copy of every shape. What must hold:
+
+- **Nothing looks different.**
+- **One copy of a shape.** Once the graphics card has a big shape of Mars or the jungle, the page lets its
+  own copy go. Such a shape can be drawn but no longer read or changed while you play. One that changes says
+  so (`DynamicDrawUsage`), and one kept from one visit to the next is marked with `keepCopy`.
+- **The jungle goes when you leave it** and is made again in its tunnel. Mars stays, as making it again would
+  hold you in the tunnel far longer.
+- **If the phone takes the graphics card away** (a call, another app) and gives it back, the place you are in
+  is made again.
+- Code: `components/space/spare.ts`, `arrival.ts`, `forget` in `scene.ts`.

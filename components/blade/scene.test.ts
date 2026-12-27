@@ -23,15 +23,21 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import * as THREE from 'three';
-import type { DuelEvent } from '@/lib/art/blade-duel';
+import { type DuelEvent, hurt, STAGES } from '@/lib/art/blade-duel';
 import { MOUND_HUNT } from '@/lib/art/mound-hunt';
+import { DEFAULT_BUILD } from '@/lib/art/robot-build';
 import { type AlienKind, buildAlien } from '../mound/alien';
 import { DuelBody } from './body';
 import { LIGHT } from './light';
 import { ballPlace } from './place';
 import { crossing, cutNormal, DuelScene, type DuelStatus, touching } from './scene';
 
+// Every body of the fight is built for real: slow where the coverage is counted.
+vi.setConfig({ testTimeout: 60_000 });
+
 const DT = 1 / 60;
+/** Its round is the last. */
+const ECLIPSE = STAGES.length - 1;
 let seed = 9;
 const rand = () => {
   seed = (seed * 16807) % 2147483647;
@@ -41,7 +47,7 @@ function make(stage = 0) {
   const canvas = document.createElement('canvas');
   canvas.width = 400;
   canvas.height = 800;
-  const scene = new DuelScene(canvas, { stage, autoplay: false, rand });
+  const scene = new DuelScene(canvas, { stage, autoplay: false, rand, fine: false });
   const told: DuelStatus[] = [];
   const events: DuelEvent[] = [];
   scene.onStatus = (s) => told.push(s);
@@ -77,11 +83,11 @@ describe('the blade fight, drawn', () => {
   });
 
   it('tells the panel who has come, and hums', () => {
-    const { scene, told, events, run } = make(5);
+    const { scene, told, events, run } = make(ECLIPSE);
     const hum = vi.fn();
     scene.onHum = hum;
     run(1.5);
-    expect(told.at(-1)).toMatchObject({ stage: 5, life: 1, rival: 1, power: 'Weightless' });
+    expect(told.at(-1)).toMatchObject({ stage: ECLIPSE, life: 1, rival: 1, power: 'Weightless' });
     expect(events[0]).toMatchObject({ type: 'stage', name: 'Eclipse' });
     expect(hum.mock.lastCall?.[1]).not.toBeNull();
     scene.dispose();
@@ -107,7 +113,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('never puts a blade through a head, your own or theirs', () => {
-    const { scene } = make(5);
+    const { scene } = make(ECLIPSE);
     const inner = scene as unknown as { fists: Map<number, { body: DuelBody }> };
     const d = scene.duel;
     let frames = 0;
@@ -143,7 +149,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('throws them apart in a flash when blades meet in the air', () => {
-    const { scene, events, run } = make(5);
+    const { scene, events, run } = make(ECLIPSE);
     run(1.2);
     const d = scene.duel;
     const f = d.foes[0];
@@ -186,7 +192,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('goes behind you and low when blades lock, the view ahead, and comes back', () => {
-    const { scene, run, events } = make(5);
+    const { scene, run, events } = make(ECLIPSE);
     run(2);
     const d = scene.duel;
     const f = d.foes[0];
@@ -294,9 +300,10 @@ describe('the blade fight, drawn', () => {
     const dispose = vi.fn();
     const near = vi.fn();
     const scene = new DuelScene(document.createElement('canvas'), {
-      stage: 5,
+      stage: STAGES.findIndex((s) => s.foes[0] === 'regent'),
       autoplay: false,
       rand,
+      fine: false,
       place: () => {
         const group = new THREE.Group();
         group.add(stage);
@@ -315,6 +322,28 @@ describe('the blade fight, drawn', () => {
     expect(dispose).toHaveBeenCalled();
   });
 
+  it('lets the foot of a cut lance fall, and looks at one from the side', () => {
+    const { scene, run, events } = make(STAGES.findIndex((x) => x.name === 'Lances'));
+    run(1.6);
+    const foe = scene.duel.foes[0];
+    expect(foe.kind).toBe('hunter');
+    const falling = () => (scene as unknown as { shards: unknown[] }).shards.length;
+    const orbit = () => (scene as unknown as { orbit: number }).orbit;
+    expect(orbit()).toBeGreaterThan(0.2);
+    foe.life = 51;
+    foe.wait = 99;
+    hurt(scene.duel, foe, 0, 'cut1', 9, [0, 1], 2);
+    // The scene draws what the next step tells it.
+    const cut = scene.duel.events.find((e) => e.type === 'snapped') as DuelEvent;
+    (scene as unknown as { on(e: DuelEvent): void }).on(cut);
+    expect(cut).toMatchObject({ id: foe.id });
+    expect(falling()).toBe(1);
+    run(4);
+    expect(falling()).toBe(0);
+    expect(events.length).toBeGreaterThan(0);
+    scene.dispose();
+  });
+
   it('keeps the camera above what stands round the floor', () => {
     const { scene, run } = make(3);
     run(1.3);
@@ -327,8 +356,34 @@ describe('the blade fight, drawn', () => {
     scene.dispose();
   });
 
+  it('brings the bosses and the pirates in their own bodies, and you as who you chose', () => {
+    const stages = STAGES.map((s) => s.foes[0]);
+    for (const kind of ['hask', 'regent', 'guard'] as const) {
+      const canvas = document.createElement('canvas');
+      const scene = new DuelScene(canvas, {
+        stage: stages.indexOf(kind),
+        autoplay: false,
+        rand,
+        you: DEFAULT_BUILD,
+        fine: false,
+      });
+      const told: DuelStatus[] = [];
+      scene.onStatus = (s) => told.push(s);
+      for (let i = 0; i < 90; i++) scene.frame(DT);
+      const { fists } = scene as unknown as { fists: Map<number, { body: DuelBody }> };
+      expect(fists.size).toBe(1 + scene.duel.foes.length);
+      for (const [id, { body }] of fists) {
+        expect(body.skin).toBe(id === 0 ? 'you' : kind);
+        // On the bones the game's robots share, not the fight's own plain bodies.
+        expect((body as unknown as { rig: unknown }).rig, `${kind} ${id}`).not.toBeNull();
+      }
+      expect(told.at(-1)?.boss).toBe(kind === 'guard' ? null : kind);
+      scene.dispose();
+    }
+  });
+
   it('plays the whole of Eclipse through and starts again', () => {
-    const { scene, told, events, run } = make(5);
+    const { scene, told, events, run } = make(ECLIPSE);
     run(1.3);
     const f = scene.duel.foes[0];
     f.phase = 3;

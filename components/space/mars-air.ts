@@ -18,6 +18,8 @@ export const AIR = {
   uStorm: { value: 0 },
   uFront: { value: 0 },
   uAirT: { value: 0 },
+  /** 0 in the long gold afternoon everywhere, up to 1 at dusk: only the story lets it fall. */
+  uLate: { value: 0 },
   /** The evening over the Rebel town and the red smoke over the Pirate one, 0 to 1 (setMood). */
   uDusk: { value: 0 },
   uGloom: { value: 0 },
@@ -30,8 +32,8 @@ export function stepAir(t: number) {
 }
 
 /** Each town has a sky of its own (docs/specs/drive-towns.md); null is the open desert's. */
-export function setMood(side: 'rebel' | 'pirate' | null) {
-  AIR.uDusk.value = side === 'rebel' ? 1 : 0;
+export function setMood(side: 'rebel' | 'pirate' | 'outpost' | null) {
+  AIR.uDusk.value = side === 'rebel' || side === 'outpost' ? 1 : 0;
   AIR.uGloom.value = side === 'pirate' ? 1 : 0;
 }
 
@@ -64,7 +66,7 @@ export function skyToward(d: THREE.Vector3, at: THREE.Vector3, out: THREE.Color)
 
 /** Colours here are the screen's own (after tone mapping), so sky and haze always meet. */
 export const AIR_GLSL = `
-  uniform vec3 uSun; uniform float uStorm; uniform float uAirT; uniform float uFront; uniform float uDusk; uniform float uGloom;
+  uniform vec3 uSun; uniform float uStorm; uniform float uAirT; uniform float uFront; uniform float uDusk; uniform float uGloom; uniform float uLate;
   float stormHere(){ return uStorm * smoothstep(-500.0, 900.0, -dot(cameraPosition.xz, vec2(${MARS_WIND[0]}, ${MARS_WIND[1]})) - uFront); }
   float airHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float airNoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -89,6 +91,9 @@ export const AIR_GLSL = `
     c = mix(c, vec3(1.0, 0.86, 0.60), 0.75 * pow(s, 90.0));
     vec3 storm = mix(${glsl(STORM.away)}, ${glsl(STORM.sun)}, az);
     c = mix(c, storm, stormHere() * 0.75 * exp(-h * 1.6));
+    // At dusk the gold goes to embers near the sun, and to wine and violet away from it.
+    vec3 late = c * mix(vec3(0.42, 0.27, 0.40), vec3(0.80, 0.42, 0.34), az) + vec3(0.012, 0.004, 0.030);
+    c = mix(c, late, uLate);
     // The towns' own skies cost nothing out in the open desert.
     if (uDusk + uGloom <= 0.0) return c;
     // Evening over the Rebels: embers along the horizon, and plum dark coming down from above.

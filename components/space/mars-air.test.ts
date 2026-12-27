@@ -59,3 +59,8 @@ describe('the one Mars air', () => {
     expect(compiled(inAir(rock))).not.toContain('settled = clamp');
   });
 });
+
+it('lets the sky go dark only at dusk, which only the story asks for', () => {
+  expect(AIR.uLate.value).toBe(0);
+  expect(compiled(inAir(new THREE.MeshLambertMaterial()))).toContain('mix(c, late, uLate)');
+});

@@ -2,7 +2,7 @@
  * His orange (asked 2026-12-21, with a picture of amber ski goggles): "this kind of tone from orange
  * with like a bit more yellower on the edges … without the white reflection on it". One matte
  * amber, deeper in the middle and warming to yellow at the edges, never a white highlight. Used for
- * the Rebels' ski goggles, the orange windows, every triangle gate and the warp tunnel.
+ * the Rebels' visors, the orange windows, every triangle gate and the warp tunnel.
  */
 
 import * as THREE from 'three';

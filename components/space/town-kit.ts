@@ -27,6 +27,11 @@ export class TownForge extends Forge {
   userGlass: { at: THREE.Vector3; r: number }[] = [];
   /** All its fires, drawn as one (mars-fire.ts). */
   readonly burning: MarsFire[] = [];
+  /** The great lamps with dust standing in their light (town-lights.ts). */
+  readonly beams: { at: THREE.Vector3; rad: number }[] = [];
+  /** Things that bring their own drawing, in the town's own plan. */
+  readonly alive: THREE.Object3D[] = [];
+
   constructor(
     tones: Record<Tone, string>,
     private lights: Record<Glow, [string, number]>,
@@ -65,9 +70,9 @@ export class TownForge extends Forge {
   }
 
   /** An open fire with its foot here, and its light on what is round it. It breathes `lag` seconds
-   * behind the planet. */
-  burn(x: number, y: number, z: number, r: number, high: number, lag = 0) {
-    this.burning.push({ at: this.where(x, y, z).toArray(), r, high, lag });
+   * behind the planet, over a bed of coals `bed` wide. */
+  burn(x: number, y: number, z: number, r: number, high: number, lag = 0, bed = 0) {
+    this.burning.push({ at: this.where(x, y, z).toArray(), r, high, lag, bed });
     this.lamp(x, y + high * 0.3, z, 7 + high * 2.6, 1.9, 0);
   }
 
@@ -140,6 +145,11 @@ export class TownForge extends Forge {
     );
   }
 
+  /** The whole of the space being built in, as the town counts it. */
+  get place(): THREE.Matrix4 {
+    return this.here.clone();
+  }
+
   /** A place in the space being built in, as the whole town counts it. */
   where(x: number, y: number, z: number): THREE.Vector3 {
     return V(x, y, z).applyMatrix4(this.here);
@@ -153,6 +163,9 @@ function withIndex(g: THREE.BufferGeometry): THREE.BufferGeometry {
   g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
   return g;
 }
+
+/** Down the plates' own count, the mark of metal that stands in fire: rust and scale, no sand on it. */
+const FIRED = -9;
 
 /**
  * Sheet metal at arm's length. What a piece is made of is read off its colour: pale and grey is
@@ -185,6 +198,16 @@ export function sheetSkin(key: string, glow: string): THREE.MeshStandardMaterial
     vec3 shiny = mix(own * (0.92 + 0.16 * tone), vec3(0.26, 0.10, 0.045) * (0.7 + 0.6 * fine), creep);
     shiny *= 1.0 - 0.28 * smoothstep(0.5, 0.9, run);
     vec3 oiled = own * (0.75 + 0.6 * tone) + vec3(0.05, 0.02, 0.012) * smoothstep(0.62, 0.8, run) + vec3(0.035, 0.03, 0.028) * smoothstep(0.05, 0.0, edge) * fine;
+    // A bowl that fire has stood in for years: scale over rust over what is left of the metal.
+    float fired = step(vPlate.y, ${FIRED + 1}.0);
+    if (fired > 0.5) {
+      float pit = cNoise(vOwn * 17.0) * 0.6 + cNoise(vOwn * 41.0) * 0.4; float blot = cFbm(vOwn * 2.6 + 5.0); float flake = cFbm(vOwn * 7.5);
+      float scale = smoothstep(0.44, 0.56, blot * 0.62 + flake * 0.38); float fresh = smoothstep(0.50, 0.72, cNoise(vec3(vOwn.x * 9.0, vOwn.y * 1.6, vOwn.z * 9.0)) * 0.7 + 0.3 * flake);
+      base = own * (0.55 + 0.9 * flake) * mix(1.0, 0.55 + 0.9 * pit, px);
+      base = mix(base, own * vec3(1.55, 1.12, 0.75), fresh * 0.7 * (1.0 - scale));
+      base = mix(base, own * vec3(0.27, 0.24, 0.26) + vec3(0.012, 0.007, 0.006) * pit, scale * 0.88);
+      eaten = scale * 0.35 + pit * 0.3; chrome = 0.0; black = 0.0; seam = 0.0; run = 0.0;
+    }
     diffuseColor.rgb = mix(mix(base, shiny, chrome), oiled, black) * (1.0 - 0.55 * seam);
     cRough = mix(mix(0.82 - 0.12 * fine, mix(0.16 + 0.16 * mid, 0.85, creep), chrome), 0.36 + 0.22 * mid, black);
     cMetal = mix(mix(0.25, mix(0.92, 0.2, creep), chrome), 0.55, black);
@@ -200,7 +223,7 @@ export function sheetSkin(key: string, glow: string): THREE.MeshStandardMaterial
       // Sand blown against its foot, and a little lying on what is flat.
       vec3 upN = normalize(cross(dFdx(vAirP), dFdy(vAirP)));
       float n = airNoise(vAirP.xz * 0.5) * 0.6 + airNoise(vAirP.xz * 1.7) * 0.4;
-      settled = clamp(max(smoothstep(0.4 + 2.2 * n, 0.0, vOwn.y) * 0.9, smoothstep(0.7, 0.97, upN.y) * (0.1 + 0.75 * n)), 0.0, 1.0);
+      settled = clamp(max(smoothstep(0.4 + 2.2 * n, 0.0, vOwn.y) * 0.9, smoothstep(0.7, 0.97, upN.y) * (0.1 + 0.75 * n)), 0.0, 1.0) * step(${FIRED + 1}.0, vPlate.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.19, 0.09) * (0.8 + 0.35 * n), settled);
     }`,
   });
@@ -370,22 +393,129 @@ export function barrel(f: TownForge, x: number, z: number, y = 0) {
     f.at(x, y, z, 0, () => f.hoop(0.64, 0.045, h, 'burnt', 0, TAU, 14));
 }
 
-/** A barrel with a fire in it. */
-export function fireDrum(f: TownForge, x: number, z: number, lag = 0) {
-  barrel(f, x, z);
-  f.shaft([0.56, 0.5, 0.1], [x, 1.8, z], 'neon', { seg: 14 });
-  f.burn(x, 1.75, z, 0.55, 3.1, lag);
+/** What a bowl of fire is like: how wide, how high its rim, and how high it burns (m). */
+export interface Bowl {
+  r?: number;
+  rim?: number;
+  high?: number;
+  /** Without legs it hangs on, or lies in, whatever you put under it. */
+  legs?: boolean;
 }
 
-/** Half a tank on three legs, cut open and full of embers. */
-export function fireBowl(f: TownForge, x: number, z: number, y = 0, lag = 0) {
-  f.at(x, y, z, 0, () => {
-    f.round(3, () => f.bar(V(0.95, 0, 0), V(0.5, 1.1, 0), 0.09, 'iron'));
-    f.shaft([0.5, 1.15, 0.75], [0, 0.95, 0], 'burnt', { seg: 16 });
-    f.hoop(1.15, 0.08, 1.7, 'iron', 0, TAU, 20);
-    f.shaft([1.02, 1.02, 0.08], [0, 1.6, 0], 'neon', { seg: 16 });
-    f.burn(0, 1.55, 0, 0.85, 4, lag);
+/** A bowl's wall from its foot, over the lip and down inside: across, and up from the rim (widths). */
+const BOWL: [number, number][] = [
+  [0.02, -0.6],
+  [0.3, -0.6],
+  [0.48, -0.56],
+  [0.64, -0.48],
+  [0.78, -0.37],
+  [0.88, -0.25],
+  [0.95, -0.12],
+  [0.99, 0],
+  [1.05, 0.025],
+  [1.065, 0.04],
+  [1.05, 0.055],
+  [0.975, 0.03],
+  [0.93, -0.1],
+  [0.86, -0.22],
+  [0.75, -0.34],
+  [0.5, -0.45],
+  [0.02, -0.48],
+];
+/** Its rust outside, where hands and weather have rubbed the lip, and the soot inside. */
+const RUST = { out: '#a5512a', lip: '#b8734a', in: '#2b1710' };
+
+/**
+ * An old bowl of rusty metal on three legs, beaten out by hand and burnt through at its lip, with
+ * coals in it and fire over them (asked 2026-12-27: "fires should be in more like rusty bowls").
+ */
+export function fireBowl(
+  f: TownForge,
+  x: number,
+  z: number,
+  y = 0,
+  lag = 0,
+  { r = 1.2, rim = 1.6, high = 4.2 * r, legs = true }: Bowl = {},
+) {
+  const seed = f.burning.length;
+  const g = beatenBowl(r, seed);
+  f.at(x, y + rim, z, seed * 1.9, () => {
+    f.add(g, 'burnt', rusted(g));
+    // A band riveted round it, and two rings to carry it by.
+    f.hoop(0.965 * r, 0.035 * r, -0.13 * r, 'iron', 0, TAU, 30);
+    f.round(12, () =>
+      f.add(new THREE.SphereGeometry(0.035 * r, 6, 4).translate(r, -0.13 * r, 0), 'burnt'),
+    );
+    f.round(2, () =>
+      f.add(
+        new THREE.TorusGeometry(0.1 * r, 0.02 * r, 5, 14).translate(0, -0.23 * r, 1.0 * r),
+        'iron',
+      ),
+    );
+    if (legs)
+      f.dyed('#4a2a1c', () => {
+        const t = 0.042 * r + 0.018;
+        f.round(3, () => {
+          f.bar(V(0.99 * r, -0.1 * r, 0), V(0.74 * r, -rim * 0.62, 0), t, 'burnt', 6);
+          f.bar(V(0.74 * r, -rim * 0.62, 0), V(0.98 * r, -rim - 0.1, 0), t, 'burnt', 6);
+        });
+        if (rim > 0.8 * r) f.hoop(0.74 * r, t * 0.7, -rim * 0.62, 'burnt', 0, TAU, 24);
+      });
+    f.burn(0, -0.2 * r, 0, 0.78 * r, high, lag, 0.82 * r);
   });
+}
+
+function beatenBowl(r: number, seed: number): THREE.BufferGeometry {
+  const seg = 64;
+  const g = new THREE.LatheGeometry(
+    BOWL.map(([a, b]) => new THREE.Vector2(a, b)),
+    seg,
+  );
+  const p = g.attributes.position;
+  const n = BOWL.length;
+  for (let i = 0; i < p.count; i++) {
+    const turn = (Math.floor(i / n) / seg) * TAU;
+    const [wide, up] = BOWL[i % n];
+    const lip = Math.max(0, 1 + Math.min(0, up - 0.02) * 4) * (wide > 0.7 ? 1 : 0);
+    // Out of round and hammered all over; its lip bent, and eaten through in two places.
+    const dent =
+      0.016 * Math.sin(turn * 2 + seed) +
+      0.012 * Math.sin(turn * 7 + up * 11 + seed * 3) +
+      0.009 * Math.sin(turn * 17 - up * 23 + seed * 5);
+    const eaten = (at: number, w: number) => {
+      const off = Math.abs(Math.atan2(Math.sin(turn - at), Math.cos(turn - at))) / w;
+      return off < 1 ? (1 - off ** 3) * (0.8 + 0.2 * Math.sin(turn * 41)) : 0;
+    };
+    const bite = 0.17 * eaten(seed * 2.1, 0.24) + 0.1 * eaten(seed + 2.6, 0.13);
+    const k = 1 + dent;
+    p.setXYZ(
+      i,
+      p.getX(i) * k * r,
+      (up + lip * (0.014 * Math.sin(turn * 3 + seed * 2) + 0.007 * Math.sin(turn * 19) - bite)) * r,
+      p.getZ(i) * k * r,
+    );
+    g.attributes.uv.setXY(i, 0.5, FIRED);
+  }
+  g.computeVertexNormals();
+  // The two edges where it closes are one.
+  const q = g.attributes.normal;
+  for (let j = 0; j < n; j++) {
+    const m = V(
+      q.getX(j) + q.getX(j + seg * n),
+      q.getY(j) + q.getY(j + seg * n),
+      q.getZ(j) + q.getZ(j + seg * n),
+    ).normalize();
+    for (const i of [j, j + seg * n]) q.setXYZ(i, m.x, m.y, m.z);
+  }
+  return g;
+}
+
+function rusted(g: THREE.BufferGeometry): Float32Array {
+  const n = BOWL.length;
+  const own = BOWL.map((_, i) => new THREE.Color(i < 7 ? RUST.out : i < 12 ? RUST.lip : RUST.in));
+  const out = new Float32Array(g.attributes.position.count * 3);
+  for (let i = 0; i < out.length / 3; i++) own[i % n].toArray(out, i * 3);
+  return out;
 }
 
 export function crate(f: TownForge, x: number, z: number, s: number, turn: number, y = 0) {

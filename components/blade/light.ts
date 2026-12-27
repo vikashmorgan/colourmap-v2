@@ -400,6 +400,8 @@ const HOT = new THREE.Color(1, 0.66, 0.26);
 const EMBER = new THREE.Color(1, 0.2, 0.04);
 
 export class Sparks {
+  /** How thick they are drawn: less where the eye comes close. */
+  thick = 1;
   private all: Spark[] = [];
   private scars: { a: THREE.Vector3; b: THREE.Vector3; left: number }[] = [];
   private tint = new THREE.Color();
@@ -449,7 +451,7 @@ export class Sparks {
       const u = s.left / s.life;
       const tail = s.p.clone().addScaledVector(s.v, -0.045);
       this.tint.copy(EMBER).lerp(s.c, u);
-      into.add(tail, s.p, s.w * (0.6 + u), this.tint, 0.4 + 1.1 * u, 0.3 * u);
+      into.add(tail, s.p, s.w * this.thick * (0.6 + u), this.tint, 0.4 + 1.1 * u, 0.3 * u);
       return true;
     });
     this.scars = this.scars.filter((s) => {

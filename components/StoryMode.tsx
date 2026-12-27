@@ -1,0 +1,353 @@
+'use client';
+
+/**
+ * Story mode (docs/specs/drive-story.md): the first screen, the fight above Mars, the desert, and the
+ * end of the opening. One scene at a time; the step you reach is kept as you go.
+ */
+
+import Link from 'next/link';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { MENU_HREF } from '@/lib/art/space-robots';
+import {
+  type Answer,
+  CLIMB,
+  ROAD,
+  STEP_NAMES,
+  type Step,
+  stretchOf,
+  TOWER_WON,
+} from '@/lib/art/story';
+import { tap } from '@/lib/hooks/tap';
+import { further, loadStory, meetStory, type StorySave, saveStory } from '@/lib/story-save';
+import CoverFight from './CoverFight';
+import { AMBER, CREAM, ink, pill, Stage } from './story/hud';
+import StoryDesert from './story/StoryDesert';
+import StoryFight from './story/StoryFight';
+import StoryOutpost from './story/StoryOutpost';
+import { Score } from './story/score';
+
+type Phase = 'wait' | 'title' | 'fight' | 'desert' | 'outpost' | 'road' | 'tower' | 'end';
+/** Where a step is played. */
+const phaseOf = (step: Step): Phase => {
+  if (step === 'fight') return 'fight';
+  if (step === 'outpost') return 'outpost';
+  if (step === 'tower') return 'road';
+  if (step === 'done') return 'end';
+  return stretchOf(step) > 0 ? 'tower' : 'desert';
+};
+/** One picture of the wide view, behind the first and the last screen. */
+export const PICTURE = '/story/wide-view.webp';
+
+const wide: CSSProperties = { ...pill, width: '100%', padding: '16px 24px', fontSize: 20 };
+const main: CSSProperties = {
+  ...wide,
+  background: AMBER,
+  color: '#5C3018',
+  border: `1px solid ${AMBER}`,
+};
+
+/** The picture behind a page of words, and the page over it. */
+const behind: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  background: `linear-gradient(rgba(28,14,8,0.1), rgba(28,14,8,0.75) 75%), url(${PICTURE}) center / cover`,
+};
+const page: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  overflowY: 'auto',
+  touchAction: 'pan-y',
+  display: 'grid',
+  alignContent: 'end',
+  justifyItems: 'center',
+  padding: '24px 24px calc(48px + env(safe-area-inset-bottom))',
+};
+
+/** How long the account may take to say where you are, before the story goes on without it (ms). */
+export const PATIENCE = 2500;
+
+export default function StoryMode({
+  error = false,
+  play = false,
+  only,
+}: {
+  error?: boolean;
+  /** Go straight on from the save, or begin: the main menu was the first screen. */
+  play?: boolean;
+  /** Show the story from this step on, and keep nothing of it. */
+  only?: Step;
+}) {
+  const [phase, setPhase] = useState<Phase>(play || only ? 'wait' : 'title');
+  const [save, setSave] = useState<StorySave | null>(null);
+  const [account, setAccount] = useState(false);
+  const [from, setFrom] = useState<Step>('crash');
+  /** The light the ship goes down in, thinning over the desert. */
+  const [light, setLight] = useState(false);
+  /** Start over was pressed once: the next press means it. */
+  const [sure, setSure] = useState(false);
+  const at = useRef<StorySave | null>(null);
+  /** Only looking: your own story stays where it is. */
+  const looking = useRef(only !== undefined);
+  const score = useRef<Score | null>(null);
+  score.current ??= new Score();
+
+  const straight = useRef<(saved: StorySave | null) => void>(() => {});
+  useEffect(() => {
+    let gone = false;
+    if (only) straight.current({ step: only, run: 0 });
+    let waiting = play && !only;
+    const go = (saved: StorySave | null) => {
+      if (gone || !waiting) return;
+      waiting = false;
+      straight.current(saved);
+    };
+    const late = setTimeout(() => go(loadStory()), PATIENCE);
+    setSave(loadStory());
+    void meetStory().then((met) => {
+      if (gone) return;
+      setAccount(met.account);
+      // Already playing: what you play now is the story.
+      if (!at.current) setSave(met.save);
+      go(met.save);
+    });
+    return () => {
+      gone = true;
+      clearTimeout(late);
+      score.current?.dispose();
+      score.current = null;
+    };
+  }, [play, only]);
+
+  const keep = (next: StorySave) => {
+    if (looking.current) return;
+    const now = further(at.current, next) ?? next;
+    const same = now.step === at.current?.step && now.who === at.current?.who;
+    at.current = now;
+    setSave(now);
+    if (!same) void saveStory(now);
+  };
+  /** The mountain has music of its own; what comes after it begins afresh. */
+  const hush = () => {
+    score.current?.dispose();
+    score.current = new Score();
+  };
+  /** Back to the first screen; what was reached is saved already. */
+  const leave = () => {
+    hush();
+    setLight(false);
+    setSure(false);
+    if (looking.current) {
+      looking.current = false;
+      at.current = null;
+      setSave(loadStory());
+    }
+    setPhase('title');
+  };
+  const begin = () => {
+    hush();
+    looking.current = false;
+    // A tap: the only moment a browser lets sound begin.
+    score.current?.start();
+    at.current = null;
+    keep({ step: 'fight', run: Date.now() });
+    setPhase('fight');
+  };
+  const goOn = (saved: StorySave) => {
+    at.current = saved;
+    setFrom(saved.step);
+    const next = phaseOf(saved.step);
+    if (next === 'fight' || next === 'desert' || next === 'outpost') {
+      hush();
+      score.current?.start();
+    }
+    setPhase(next);
+  };
+  straight.current = (saved) => {
+    if (saved && saved.step !== 'fight') goOn(saved);
+    else begin();
+  };
+  const reached = (step: Step) => {
+    if (at.current) keep({ ...at.current, step });
+  };
+  const answered = (who: Answer) => {
+    if (!at.current) return;
+    at.current = { ...at.current, who };
+    setSave(at.current);
+    if (!looking.current) void saveStory(at.current);
+  };
+
+  if (phase === 'wait')
+    return (
+      <Stage>
+        <div aria-hidden style={behind} />
+      </Stage>
+    );
+  if (phase === 'fight')
+    return (
+      <StoryFight
+        onDown={() => {
+          reached('crash');
+          setFrom('crash');
+          setLight(true);
+          setPhase('desert');
+        }}
+        onLeave={leave}
+      />
+    );
+  if (phase === 'desert')
+    return (
+      <>
+        <StoryDesert
+          step={from}
+          score={score.current}
+          onStep={reached}
+          onAnswer={answered}
+          onEnd={() => {
+            setFrom('outpost');
+            setPhase('outpost');
+          }}
+          onLeave={leave}
+        />
+        {light && <Light onGone={() => setLight(false)} />}
+      </>
+    );
+
+  if (phase === 'outpost')
+    return (
+      <StoryOutpost
+        score={score.current}
+        told={at.current?.who}
+        onEnd={() => {
+          reached('tower');
+          setFrom('tower');
+          setPhase('road');
+        }}
+        onLeave={leave}
+      />
+    );
+  if (phase === 'tower')
+    return (
+      <CoverFight
+        who="yellow"
+        stage={Math.max(0, stretchOf(from))}
+        onStage={(n) => reached(CLIMB[n])}
+        onLeave={leave}
+        onDone={() => {
+          reached('done');
+          setPhase('end');
+        }}
+      />
+    );
+
+  if (phase === 'road')
+    return (
+      <Stage>
+        <div aria-hidden style={behind} />
+        <section style={page}>
+          <div style={{ width: '100%', maxWidth: 360, display: 'grid', gap: 16 }}>
+            {ROAD.map((text) => (
+              <p key={text} style={{ margin: 0, fontSize: 20, lineHeight: 1.5 }}>
+                {text}
+              </p>
+            ))}
+            <button
+              type="button"
+              {...tap(() => {
+                score.current?.dispose();
+                setPhase('tower');
+              })}
+              style={{ ...main, marginTop: 16 }}
+            >
+              Go up the mountain
+            </button>
+          </div>
+        </section>
+      </Stage>
+    );
+
+  const end = phase === 'end';
+  const underway = save !== null && save.step !== 'fight';
+  return (
+    <Stage>
+      <div aria-hidden style={behind} />
+      <section style={page}>
+        <div style={{ width: '100%', maxWidth: 360, display: 'grid', gap: 16 }}>
+          <h1 style={{ margin: 0, fontSize: 48, lineHeight: 1.2, fontWeight: 400 }}>
+            {end ? 'To be continued' : 'Story'}
+          </h1>
+          <p style={{ margin: '0 0 16px', fontSize: 20, lineHeight: 1.5 }}>
+            {end ? TOWER_WON : 'He comes down on Mars with a man’s memories and no name.'}
+          </p>
+          {error && (
+            <p role="alert" style={{ margin: 0, fontSize: 16 }}>
+              The sign-in did not work. Your story is still here.
+            </p>
+          )}
+          {!end && underway && (
+            <button type="button" {...tap(() => goOn(save))} style={main}>
+              Continue
+              <span style={{ display: 'block', fontSize: 14 }}>{STEP_NAMES[save.step]}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            {...tap(() => (!end && underway && !sure ? setSure(true) : begin()))}
+            style={end || underway ? wide : main}
+          >
+            {!end && underway && sure
+              ? 'Yes, from the very beginning'
+              : end || underway
+                ? 'Start over'
+                : 'Begin'}
+          </button>
+          {account ? (
+            <p style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>
+              Signed in. Your story is kept in your account.
+            </p>
+          ) : (
+            <form action="/login/google" method="post" style={{ display: 'grid', gap: 8 }}>
+              <input type="hidden" name="next" value="/story" />
+              <button type="submit" style={{ ...wide, fontSize: 16, touchAction: 'manipulation' }}>
+                Continue with Google
+              </button>
+              <span style={{ fontSize: 14, textAlign: 'center', color: `${ink}0.9)` }}>
+                Once, and your story is there on every device.
+              </span>
+            </form>
+          )}
+          <Link
+            href={MENU_HREF}
+            style={{ justifySelf: 'center', padding: '12px 16px', fontSize: 16, color: CREAM }}
+          >
+            Main menu
+          </Link>
+        </div>
+      </section>
+    </Stage>
+  );
+}
+
+/** What is left of the light, over the first shot of the desert. */
+function Light({ onGone }: { onGone: () => void }) {
+  const [thin, setThin] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setThin(true), 60);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <div
+      aria-hidden
+      data-testid="light"
+      onTransitionEnd={onGone}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1301,
+        background: CREAM,
+        opacity: thin ? 0 : 1,
+        transition: 'opacity 1.6s ease-out',
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}

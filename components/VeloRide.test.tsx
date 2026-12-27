@@ -52,7 +52,7 @@ describe('VeloRide', () => {
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
     const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
     expect(href('Lizard')).toBe('/geometry-field/ride');
-    expect(href('Space')).toBe('/geometry-field/space');
+    expect(href('All places')).toBe('/space-robots/roam');
   });
 
   it('steers and pedals with the left thumb', async () => {

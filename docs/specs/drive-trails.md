@@ -28,7 +28,7 @@ No Wild West props: everything beside the road is a piece of a ship that became 
   a dead aerial, and landing legs turned over, whose feet are bowls of **fire**.
 - **The well**: a fuel tank on its landing legs, cloths that catch the dew, a trough, and the one who
   minds it.
-- **The bell**: an engine's bell on its side that somebody lives in, with a camp fire before the door.
+- **The bell**: an engine's bell on its side that somebody lives in, with a camp fire in a rusty bowl before the door.
 - **The ribs**: a hull's frames over the road, burgundy sails and bulbs between them. You ride through.
 - **The evening** of the Rebel town comes down on you as you come nearer.
 - You ride round what stands there, and through the ribs; the road itself is always clear.

@@ -9,7 +9,7 @@ import type { Place } from '@/components/blade/place';
 import { NEAR } from '@/components/space/arena-kit';
 import { aroundArena, BUILD_ARENA } from '@/components/space/duel-arenas';
 import { FarBlast } from '@/components/space/far-blast';
-import type { Power } from '@/lib/art/blade-duel';
+import { BODIES, type Fighter, type Power } from '@/lib/art/blade-duel';
 import { ARENAS, type ArenaId, FORCE, forceTouches, VISTAS } from '@/lib/art/duel-arenas';
 import { ARENA_BLASTS, ARENA_SEEN, type BlastSpot, blastDue } from '@/lib/art/far-blast';
 import type { Mover } from '@/lib/art/fire-bowls';
@@ -22,6 +22,8 @@ const DOES: Record<ArenaId, Power['does']> = {
   mine: 'strike',
   ring: 'strike',
   throne: 'hold',
+  halo: 'wall',
+  fire: 'strike',
 };
 
 export function arenaPower(id: ArenaId): Power {
@@ -37,6 +39,10 @@ export function arenaPower(id: ArenaId): Power {
     touches: (at, age, p, o) => forceTouches(id, at, age, p, o),
   };
 }
+
+/** How tall a shadow somebody throws (m): only who stands up on two legs. */
+const TALL = 1.9;
+const tallness = (f: Fighter) => (f.act === 'down' || !BODIES[f.kind].armed ? 0 : TALL);
 
 /** Where the far explosion stands: beside the arena's best view. */
 function blastSpot(
@@ -88,9 +94,11 @@ export function arenaPlace(id: ArenaId, renderer: THREE.WebGLRenderer, light: bo
     // The far explosion: once you look its way, and again behind locked blades.
     follow(d, dt) {
       if (view.feel)
-        movers = [d.you, ...d.foes].map(({ pos, vel, shove }) => ({
-          at: pos,
-          vel: [vel[0] + shove[0], vel[1] + shove[1]],
+        movers = [d.you, ...d.foes].map((f) => ({
+          at: f.pos,
+          vel: [f.vel[0] + f.shove[0], f.vel[1] + f.shove[1]],
+          up: f.y,
+          tall: tallness(f),
         }));
       if (!blast || !plan) return;
       since += dt;

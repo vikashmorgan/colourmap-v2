@@ -16,7 +16,7 @@ backpack."
 
 A second ride over the dunes of Mars, chosen with two small buttons, Lizard and Bicycle, at the top
 of `/geometry-field/ride` and `/petit-velo`. It comes with a rider of its own: your main character,
-Lantern, stays as he is and rides the lizard.
+the yellow robot, stays as he is and rides the lizard.
 
 - **The rider** is a person: a round head of ginger curls, a big nose and a gap-toothed grin; pink
   children's sunglasses with orange glass; a green shirt of big flowers over a small belly; yellow
@@ -41,8 +41,8 @@ Lantern, stays as he is and rides the lizard.
 ## Controls
 
 Touch: left thumb rides; Bell (the biggest), Hop and Rockets on the right. Keys: WASD or arrows,
-Space bell, J hop, Shift rockets.
+Space bell, E or J hop, Shift rockets; the player can change them (`docs/specs/drive-keys.md`).
 
 ## Not in it
 
-Lantern or Shades on the bicycle, a score kept between visits, a place among the fights.
+Lantern on the bicycle, a score kept between visits, a place among the fights.

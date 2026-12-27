@@ -14,6 +14,7 @@
  */
 
 import type { Manner } from './blade-gait';
+import { LANCE_KEYS, LANCE_MOVES, type LanceMoveId } from './lance-keys';
 
 /** Right, up, ahead of the hips (a body 1.8 m tall; the view scales it). */
 export type V3 = [number, number, number];
@@ -50,7 +51,19 @@ export type MoveId =
   | 'wheel'
   | 'comet'
   | 'back'
-  | 'finish';
+  | 'finish'
+  /* Asked 2026-12-27: "more finishing moves, more kind of attacks, stylish attacks". */
+  | 'spin'
+  | 'lunge'
+  | 'reap'
+  | 'part'
+  | 'round'
+  | 'throw'
+  | 'hammer'
+  | 'pass'
+  | 'lift'
+  | 'vault'
+  | LanceMoveId;
 
 export interface Move {
   name: string;
@@ -75,6 +88,15 @@ export interface Move {
   spin: number;
   /** Lands with a ring that shoves everyone this near (m; 0 none). */
   burst: number;
+  /** Nearer than this the point is already past them (m). */
+  inside?: number;
+  /** A thrust: it is turned aside, never held. */
+  point?: boolean;
+  /**
+   * Another way than straight at them: `away` from them, `round` to their side, `through` to behind
+   * them, `over` their head, or not at all: `fling`, the blade goes alone and comes back.
+   */
+  path?: 'away' | 'round' | 'through' | 'over' | 'fling';
 }
 
 const GROUND = { gap: 1.9, reach: 3.1, arc: 1.15, breaks: false, spin: 0, burst: 0 };
@@ -228,18 +250,193 @@ export const MOVES: Record<MoveId, Move> = {
     stop: 0.2,
     spin: TAU * 1.6,
   },
+  spin: {
+    ...GROUND,
+    name: 'Turnabout',
+    time: 1.02,
+    hit: 0.46,
+    chain: 0.7,
+    carry: 2.6,
+    arc: Math.PI,
+    damage: 25,
+    poise: 36,
+    knock: 8,
+    stop: 0.12,
+  },
+  lunge: {
+    ...GROUND,
+    name: 'Lunge',
+    time: 0.74,
+    hit: 0.24,
+    chain: 0.44,
+    carry: 3.4,
+    gap: 2.2,
+    reach: 3.5,
+    arc: 0.6,
+    damage: 19,
+    poise: 24,
+    knock: 5,
+    stop: 0.09,
+  },
+  reap: {
+    ...GROUND,
+    name: 'Reaping cut',
+    time: 1.06,
+    hit: 0.46,
+    chain: 0.72,
+    carry: 2.4,
+    arc: Math.PI,
+    damage: 23,
+    poise: 30,
+    knock: 6,
+    stop: 0.12,
+  },
+  part: {
+    ...GROUND,
+    name: 'Parting cut',
+    time: 0.8,
+    hit: 0.24,
+    chain: 0.5,
+    carry: 2.6,
+    reach: 3.8,
+    damage: 13,
+    poise: 16,
+    knock: 5,
+    stop: 0.07,
+    path: 'away',
+  },
+  round: {
+    ...GROUND,
+    name: 'Side step',
+    time: 0.78,
+    hit: 0.32,
+    chain: 0.48,
+    carry: 4,
+    arc: 1.4,
+    damage: 17,
+    poise: 24,
+    knock: 4,
+    stop: 0.08,
+    path: 'round',
+  },
+  throw: {
+    ...GROUND,
+    name: 'Thrown blade',
+    time: 1.02,
+    hit: 0.42,
+    chain: 0.86,
+    carry: 0,
+    reach: 9.5,
+    arc: 0.24,
+    damage: 24,
+    poise: 34,
+    knock: 6,
+    stop: 0.08,
+    path: 'fling',
+  },
+  hammer: {
+    ...GROUND,
+    name: 'Hammer',
+    time: 1.3,
+    hit: 0.52,
+    chain: 0.95,
+    carry: 3.4,
+    damage: 30,
+    poise: 60,
+    breaks: true,
+    knock: 10,
+    stop: 0.16,
+    burst: 4,
+  },
+  pass: {
+    ...GROUND,
+    name: 'Walk through',
+    time: 1.7,
+    hit: 0.78,
+    chain: 1.5,
+    carry: 9,
+    gap: 2.3,
+    reach: 3.4,
+    arc: Math.PI,
+    damage: 80,
+    poise: 0,
+    breaks: true,
+    knock: 3,
+    stop: 0.2,
+    path: 'through',
+  },
+  lift: {
+    ...GROUND,
+    name: 'Raised',
+    time: 1.75,
+    hit: 1.05,
+    chain: 1.6,
+    carry: 9,
+    damage: 80,
+    poise: 0,
+    breaks: true,
+    knock: 11,
+    stop: 0.2,
+  },
+  vault: {
+    ...GROUND,
+    name: 'Over the top',
+    time: 1.45,
+    hit: 0.82,
+    chain: 1.3,
+    carry: 9,
+    gap: 2,
+    arc: Math.PI,
+    damage: 80,
+    poise: 0,
+    breaks: true,
+    knock: 9,
+    stop: 0.2,
+    spin: TAU * 0.9,
+    path: 'over',
+  },
+  ...LANCE_MOVES,
 };
+
+/** The ways to end somebody whose guard is broken; they take turns. */
+export const FINISHERS: MoveId[] = ['finish', 'pass', 'lift', 'vault'];
+export const isFinish = (id: MoveId) => FINISHERS.includes(id);
+/** When you go through them, and the cut is made: they only fall once you stand behind them (s). */
+export const PASSING = { from: 0.3, to: 0.48 };
+/** The hand raises them, holds them there, and only then you go (s before the cut). */
+export const RAISE = { up: 0.12, go: 0.62 };
+/** The blade leaves the hand, and is back in it (s of the throw). */
+export const FLIGHT = { out: 0.16, home: 0.8 };
+/** Where a thrown blade is: 0 in the hand, 1 as far as it goes. */
+export function flown(t: number): number {
+  const { hit } = MOVES.throw;
+  if (t <= FLIGHT.out || t >= FLIGHT.home) return 0;
+  if (t < hit) return Math.sin((((t - FLIGHT.out) / (hit - FLIGHT.out)) * Math.PI) / 2);
+  const u = (t - hit) / (FLIGHT.home - hit);
+  return 1 - u * u * (3 - 2 * u);
+}
 
 /** The ground chain: press on and each cut follows from the last. */
 export const CHAIN: MoveId[] = ['cut1', 'cut2', 'cut3', 'whirl'];
 /** Every other time it goes another way: down, back up the same line, down again, and round. */
 export const CHAIN_UP: MoveId[] = ['cut1', 'rise', 'cut1', 'whirl'];
-/** The chain a fighter is in: the two take turns. */
-export const chainOf = (time: number) => (time % 2 ? CHAIN_UP : CHAIN);
+/** The third ends the other way round, the back to them and the blade out of nowhere. */
+export const CHAIN_TURN: MoveId[] = ['cut1', 'cut2', 'cut3', 'spin'];
+/** The fourth goes in point first, then takes the legs. */
+export const CHAIN_LOW: MoveId[] = ['cut1', 'cut2', 'lunge', 'reap'];
+export const CHAINS = [CHAIN, CHAIN_UP, CHAIN_TURN, CHAIN_LOW];
+/** The chain a fighter is in: they take turns. */
+export const chainOf = (time: number) => CHAINS[time % CHAINS.length];
 
 /** A move that comes down out of the air. */
 export const fromAir = (id: MoveId) =>
-  id === 'fall' || id === 'wheel' || id === 'comet' || id === 'back' || id === 'finish';
+  id === 'fall' ||
+  id === 'wheel' ||
+  id === 'comet' ||
+  id === 'back' ||
+  id === 'finish' ||
+  id === 'vault' ||
+  id === 'pounce';
 
 /* ── Poses ─────────────────────────────────────────────────── */
 
@@ -1030,6 +1227,471 @@ export const KEYS: Record<MoveId, Key[]> = {
     { at: 0.45, hilt: [-0.35, 0.05, 0.15], blade: [-0.8, -0.3, -0.5], twist: -1, lean: 0.3 },
     ...homeLeft(0.62),
   ],
+  // The whirl the other way: the back to them for a moment, and the blade comes round from the left.
+  spin: [
+    {
+      at: -0.46,
+      hilt: [-0.34, 0.28, 0.12],
+      blade: [-0.62, 0.08, -0.78],
+      twist: -1.05,
+      lean: 0.1,
+      drop: 0.16,
+      turn: 0,
+      ...R_AHEAD,
+    },
+    {
+      at: -0.3,
+      hilt: [-0.16, 0.5, 0.38],
+      blade: [-0.42, 0.86, 0.1],
+      twist: -0.5,
+      turn: Math.PI * 0.45,
+      drop: 0.12,
+      left: [-0.16, 0.12],
+      right: [0.18, -0.12],
+    },
+    {
+      at: -0.15,
+      hilt: [-0.3, 0.4, 0.2],
+      blade: [-0.88, 0.32, -0.3],
+      twist: -0.8,
+      turn: Math.PI * 1.2,
+      drop: 0.22,
+      left: [-0.18, 0.12],
+      right: [0.2, -0.1],
+    },
+    {
+      at: -0.045,
+      hilt: [-0.28, 0.36, 0.36],
+      blade: [-0.9, 0.12, 0.38],
+      twist: -0.55,
+      turn: Math.PI * 1.82,
+      lean: 0.2,
+      drop: 0.26,
+      ...R_AHEAD,
+    },
+    {
+      at: 0,
+      hilt: [0, 0.34, 0.56],
+      blade: [-0.05, 0.04, 1],
+      twist: 0,
+      turn: TAU * 0.985,
+      lean: 0.26,
+      drop: 0.28,
+      ...L_AHEAD,
+    },
+    {
+      at: 0.055,
+      hilt: [0.25, 0.4, 0.42],
+      blade: [0.84, 0.28, 0.4],
+      twist: 0.7,
+      turn: TAU,
+      lean: 0.2,
+      drop: 0.24,
+    },
+    { at: 0.12, hilt: [0.36, 0.4, 0.24], blade: [0.9, 0.3, -0.25], twist: 0.95, lean: 0.12 },
+    { at: 0.24, hilt: [0.36, 0.34, 0.14], blade: [0.66, 0.2, -0.72], twist: 1, lean: 0.08 },
+    ...homeRight(0.38),
+  ],
+  // Point first, one arm and the blade one line, the other hand thrown out behind.
+  lunge: [
+    {
+      at: -0.24,
+      hilt: [0.37, 0.14, 0.13],
+      blade: [0.74, -0.08, -0.68],
+      twist: 0.95,
+      lean: 0.12,
+      drop: 0.2,
+      ...L_AHEAD,
+    },
+    { at: -0.15, hilt: [0.4, 0.28, 0.0], blade: [0.72, 0.1, 0.4], twist: 1.05, lean: 0.06 },
+    { at: -0.07, hilt: [0.32, 0.34, 0.14], blade: [0.12, 0.05, 1], twist: 0.8, lean: 0.2 },
+    {
+      at: 0,
+      hilt: [0.1, 0.44, 0.62],
+      blade: [0, 0.03, 1],
+      twist: -0.5,
+      lean: 0.44,
+      drop: 0.42,
+      left: [-0.24, -0.62],
+      right: [0.14, 0.6],
+      palm: [-0.52, 0.34, -0.3],
+    },
+    { at: 0.08, hilt: [0.1, 0.44, 0.64], blade: [0.01, 0.05, 1], twist: -0.55, lean: 0.46 },
+    {
+      at: 0.17,
+      hilt: [0.3, 0.32, 0.4],
+      blade: [0.84, 0.2, 0.5],
+      twist: 0.3,
+      lean: 0.26,
+      drop: 0.28,
+      palm: null,
+    },
+    {
+      at: 0.24,
+      hilt: [0.38, 0.24, 0.16],
+      blade: [0.8, 0, -0.6],
+      twist: 0.95,
+      lean: 0.16,
+      drop: 0.22,
+      ...L_AHEAD,
+    },
+    ...homeRight(0.36),
+  ],
+  // Down to the floor and once round on the bent leg, the blade out long and low.
+  reap: [
+    {
+      at: -0.46,
+      hilt: [0.37, 0.14, 0.13],
+      blade: [0.74, -0.08, -0.68],
+      twist: 0.95,
+      lean: 0.16,
+      drop: 0.2,
+      turn: 0,
+      ...L_AHEAD,
+    },
+    {
+      at: -0.3,
+      hilt: [0.36, 0.1, 0.2],
+      blade: [0.88, -0.1, -0.4],
+      twist: 0.7,
+      turn: -Math.PI * 0.35,
+      lean: 0.44,
+      drop: 0.62,
+      left: [-0.2, 0.16],
+      right: [0.24, -0.14],
+      palm: [-0.42, 0.14, 0.2],
+    },
+    {
+      at: -0.15,
+      hilt: [0.4, 0.05, 0.24],
+      blade: [0.96, -0.16, -0.1],
+      twist: 0.6,
+      turn: -Math.PI * 1.15,
+      lean: 0.56,
+      drop: 0.84,
+      left: [-0.22, 0.3],
+      right: [0.4, -0.3],
+      palm: [-0.4, -0.04, 0.3],
+    },
+    {
+      at: -0.045,
+      hilt: [0.36, 0.06, 0.38],
+      blade: [0.86, -0.14, 0.46],
+      twist: 0.4,
+      turn: -Math.PI * 1.8,
+      lean: 0.58,
+      drop: 0.86,
+    },
+    {
+      at: 0,
+      hilt: [0.12, 0.08, 0.56],
+      blade: [0.12, -0.16, 1],
+      twist: 0,
+      turn: -TAU * 0.98,
+      lean: 0.56,
+      drop: 0.84,
+      left: [-0.24, 0.44],
+      right: [0.42, -0.4],
+    },
+    {
+      at: 0.06,
+      hilt: [-0.18, 0.1, 0.46],
+      blade: [-0.82, -0.1, 0.5],
+      twist: -0.6,
+      turn: -TAU,
+      lean: 0.5,
+      drop: 0.76,
+      palm: null,
+    },
+    { at: 0.14, hilt: [-0.34, 0.16, 0.24], blade: [-0.95, 0.1, -0.2], twist: -0.95, drop: 0.55 },
+    {
+      at: 0.26,
+      hilt: [-0.34, 0.24, 0.13],
+      blade: [-0.66, 0.2, -0.72],
+      twist: -1,
+      lean: 0.16,
+      drop: 0.28,
+    },
+    ...homeLeft(0.4),
+  ],
+  // Going: a last cut thrown across them on the way out, and the blade carried on round.
+  part: [
+    {
+      at: -0.24,
+      hilt: [0.34, 0.34, 0.12],
+      blade: [0.6, 0.4, -0.7],
+      twist: 0.9,
+      lean: 0.06,
+      drop: 0.2,
+      ...R_AHEAD,
+    },
+    { at: -0.12, hilt: [0.36, 0.5, 0.14], blade: [0.7, 0.62, -0.36], twist: 0.95, lean: 0 },
+    { at: -0.04, hilt: [0.28, 0.44, 0.4], blade: [0.76, 0.3, 0.55], twist: 0.5, lean: 0.12 },
+    {
+      at: 0,
+      hilt: [0.1, 0.36, 0.6],
+      blade: [0.16, 0, 1],
+      twist: 0,
+      lean: 0.3,
+      drop: 0.3,
+      left: [-0.2, 0.52],
+      right: [0.2, -0.42],
+      palm: [-0.5, 0.3, -0.1],
+    },
+    { at: 0.05, hilt: [-0.16, 0.24, 0.52], blade: [-0.8, -0.2, 0.56], twist: -0.45, lean: 0.2 },
+    { at: 0.12, hilt: [-0.3, 0.2, 0.3], blade: [-0.92, -0.24, -0.26], twist: -0.85, lean: 0.06 },
+    {
+      at: 0.24,
+      hilt: [-0.26, 0.26, 0.16],
+      blade: [-0.6, 0.1, -0.78],
+      twist: -0.9,
+      lean: -0.06,
+      drop: 0.18,
+      palm: null,
+    },
+    ...homeLeft(0.38),
+  ],
+  // Round to their side in one long step, the blade held back and then through them from there.
+  round: [
+    {
+      at: -0.32,
+      hilt: [0.3, 0.2, 0.2],
+      blade: [0.5, 0.4, -0.5],
+      twist: 0.6,
+      lean: 0.16,
+      drop: 0.24,
+      ...R_AHEAD,
+    },
+    {
+      at: -0.18,
+      hilt: [0.4, 0.2, -0.02],
+      blade: [0.62, 0, -0.78],
+      twist: 1.1,
+      lean: 0.3,
+      side: 0.24,
+      drop: 0.42,
+      left: [-0.36, 0.1],
+      right: [0.3, 0.1],
+    },
+    { at: -0.05, hilt: [0.34, 0.26, 0.32], blade: [0.9, 0.06, 0.3], twist: 0.6, side: 0.12 },
+    {
+      at: 0,
+      hilt: [0.06, 0.32, 0.57],
+      blade: [0.08, 0.03, 1],
+      twist: 0,
+      lean: 0.3,
+      side: 0,
+      drop: 0.28,
+      ...L_AHEAD,
+    },
+    { at: 0.045, hilt: [-0.2, 0.36, 0.44], blade: [-0.78, 0.2, 0.52], twist: -0.6, lean: 0.24 },
+    { at: 0.11, hilt: [-0.34, 0.38, 0.22], blade: [-0.9, 0.26, -0.3], twist: -0.95, lean: 0.16 },
+    { at: 0.2, hilt: [-0.33, 0.34, 0.13], blade: [-0.62, 0.2, -0.76], twist: -1, drop: 0.18 },
+    ...homeLeft(0.33),
+  ],
+  // Side-arm and let go. The hand stays out for it, and it comes home into the palm.
+  throw: [
+    { at: -0.42, hilt: [0.38, 0.0, -0.05], blade: [0.5, -0.4, -0.76], twist: 0.5, drop: 0.2 },
+    {
+      at: -0.33,
+      hilt: [0.46, 0.34, -0.12],
+      blade: [0.8, 0.2, -0.5],
+      twist: 1.05,
+      lean: 0.02,
+      drop: 0.26,
+      palm: [-0.2, 0.42, 0.5],
+      ...L_AHEAD,
+    },
+    {
+      at: -0.26,
+      hilt: [0.36, 0.4, 0.4],
+      blade: [0.6, 0.08, 0.8],
+      twist: 0.2,
+      lean: 0.24,
+      drop: 0.3,
+      palm: [-0.44, 0.3, 0.1],
+      ...R_AHEAD,
+    },
+    { at: -0.18, hilt: [0.2, 0.44, 0.58], blade: [0.3, 0.1, 0.95], twist: -0.35, lean: 0.34 },
+    { at: 0.2, hilt: [0.24, 0.46, 0.54], blade: [0.5, 0.2, 0.84], twist: -0.3, lean: 0.24 },
+    { at: 0.38, hilt: [0.34, 0.46, 0.4], blade: [0.7, 0.4, 0.5], twist: 0.2, lean: 0.04 },
+    {
+      at: 0.46,
+      hilt: [0.4, 0.34, 0.16],
+      blade: [0.7, 0.5, -0.5],
+      twist: 0.8,
+      drop: 0.16,
+      palm: null,
+    },
+    ...homeRight(0.58),
+  ],
+  // Both hands, all the way up and back, and down into the floor.
+  hammer: [
+    { at: -0.52, hilt: [0.2, 0.3, 0.3], blade: [0.2, 0.9, 0.2], twist: 0.3, drop: 0.1 },
+    {
+      at: -0.34,
+      hilt: [0.26, 0.74, 0.02],
+      blade: [0.24, 0.5, -0.84],
+      twist: 0.4,
+      lean: -0.26,
+      drop: 0.04,
+      left: [-0.16, 0.5],
+      right: [0.2, -0.3],
+    },
+    { at: -0.14, hilt: [0.26, 0.78, 0.0], blade: [0.24, 0.36, -0.9], twist: 0.35, lean: -0.32 },
+    { at: -0.045, hilt: [0.18, 0.72, 0.36], blade: [0.16, 0.94, 0.3], twist: 0.15, lean: 0.14 },
+    {
+      at: 0,
+      hilt: [0, 0.32, 0.56],
+      blade: [0, 0, 1],
+      twist: 0,
+      lean: 0.5,
+      drop: 0.4,
+      left: [-0.24, 0.56],
+      right: [0.24, -0.46],
+    },
+    { at: 0.05, hilt: [-0.02, 0.0, 0.44], blade: [0, -0.6, 0.8], lean: 0.66, drop: 0.5 },
+    { at: 0.36, hilt: [0.02, -0.02, 0.42], blade: [0.05, -0.58, 0.8], lean: 0.58, drop: 0.46 },
+    ...homeLow(0.5),
+  ],
+  // One stride through them, too fast to see. Then he stands with his back to them, and they fall.
+  pass: [
+    { at: -0.78, hilt: [0.2, 0.2, 0.3], blade: [0.2, 0.7, 0.5], twist: 0.3, drop: 0.2 },
+    {
+      at: -0.6,
+      hilt: [0.36, 0.06, -0.06],
+      blade: [0.4, -0.14, -0.9],
+      twist: 1.05,
+      lean: 0.5,
+      drop: 0.5,
+      ...L_AHEAD,
+    },
+    { at: -0.48, hilt: [0.36, 0.1, 0.0], blade: [0.56, -0.08, -0.82], twist: 1.1, lean: 0.56 },
+    {
+      at: -0.4,
+      hilt: [0.16, 0.26, 0.54],
+      blade: [0.5, 0.02, 0.86],
+      twist: 0.2,
+      lean: 0.44,
+      drop: 0.4,
+      ...R_AHEAD,
+    },
+    {
+      at: -0.33,
+      hilt: [-0.2, 0.3, 0.44],
+      blade: [-0.86, 0.1, 0.42],
+      twist: -0.7,
+      lean: 0.32,
+      drop: 0.44,
+    },
+    {
+      at: -0.24,
+      hilt: [0.1, 0.42, 0.56],
+      blade: [-0.3, 0.6, 0.72],
+      twist: -0.4,
+      lean: 0.2,
+      drop: 0.5,
+      left: [-0.24, -0.5],
+      right: [0.18, 0.56],
+    },
+    // Down and out to the side in one hand, and quite still.
+    {
+      at: -0.1,
+      hilt: [0.48, 0.14, 0.22],
+      blade: [0.74, -0.5, 0.42],
+      twist: 0.12,
+      lean: 0.16,
+      drop: 0.5,
+      palm: [-0.4, 0.06, 0.12],
+    },
+    { at: 0.5, hilt: [0.5, 0.14, 0.18], blade: [0.76, -0.54, 0.34], twist: 0.1, lean: 0.1 },
+    {
+      at: 0.72,
+      hilt: [0.42, 0.2, 0.2],
+      blade: [0.6, 0.1, 0.7],
+      twist: 0.4,
+      drop: 0.2,
+      palm: null,
+      ...L_AHEAD,
+    },
+    { at: 0.92, ...SETTLED },
+  ],
+  // The open hand raises them off the floor. He lets them hang there, then goes and ends it.
+  lift: [
+    { at: -1.05, hilt: [0.3, 0.1, 0.16], blade: [0.5, -0.2, 0.6], twist: 0.3, drop: 0.2 },
+    {
+      at: -0.88,
+      hilt: [0.46, 0.0, -0.06],
+      blade: [0.6, -0.5, -0.5],
+      twist: 0.7,
+      lean: 0.1,
+      drop: 0.36,
+      palm: [-0.1, 0.0, 0.56],
+      ...L_AHEAD,
+    },
+    {
+      at: -0.62,
+      hilt: [0.48, 0.06, -0.12],
+      blade: [0.7, -0.3, -0.62],
+      twist: 0.8,
+      lean: -0.06,
+      drop: 0.14,
+      palm: [-0.1, 0.66, 0.52],
+    },
+    { at: -0.4, hilt: [0.46, 0.2, -0.1], blade: [0.76, 0.1, -0.6], twist: 0.85, lean: 0.04 },
+    {
+      at: -0.2,
+      hilt: [0.38, 0.5, 0.0],
+      blade: [0.5, 0.5, -0.7],
+      twist: 1,
+      lean: 0.1,
+      drop: 0.26,
+      palm: null,
+    },
+    { at: -0.05, hilt: [0.32, 0.5, 0.32], blade: [0.84, 0.4, 0.3], twist: 0.6, lean: 0.12 },
+    {
+      at: 0,
+      hilt: [0.04, 0.48, 0.56],
+      blade: [0.08, 0.3, 1],
+      twist: 0,
+      lean: 0.16,
+      drop: 0.2,
+      ...R_AHEAD,
+    },
+    { at: 0.05, hilt: [-0.22, 0.4, 0.44], blade: [-0.8, 0.12, 0.54], twist: -0.65, lean: 0.2 },
+    { at: 0.12, hilt: [-0.35, 0.3, 0.22], blade: [-0.94, -0.1, -0.28], twist: -1, drop: 0.3 },
+    { at: 0.42, hilt: [-0.35, 0.24, 0.16], blade: [-0.8, -0.2, -0.5], twist: -1, lean: 0.14 },
+    ...homeLeft(0.6),
+  ],
+  // Over their head, turning as he goes, and the blade is through them before they have looked round.
+  vault: [
+    { at: -0.82, hilt: [0.2, 0.3, 0.36], blade: [0.3, 0.8, 0.4], lean: 0.3, tuck: 0.4 },
+    { at: -0.6, hilt: [0.3, 0.5, 0.3], blade: [0.6, 0.7, 0.2], lean: 0.1, tuck: 0.7 },
+    { at: -0.34, hilt: [0.36, 0.3, 0.3], blade: [0.8, 0.3, 0.4], twist: 0.4, tuck: 0.95 },
+    { at: -0.16, hilt: [0.4, 0.34, 0.04], blade: [0.72, 0.16, -0.6], twist: 1, tuck: 0.4 },
+    {
+      at: -0.045,
+      hilt: [0.33, 0.28, 0.34],
+      blade: [0.9, 0.05, 0.34],
+      twist: 0.6,
+      lean: 0.3,
+      tuck: 0.1,
+    },
+    {
+      at: 0,
+      hilt: [0.04, 0.3, 0.56],
+      blade: [0.08, 0, 1],
+      twist: 0,
+      lean: 0.4,
+      drop: 0.5,
+      ...R_AHEAD,
+    },
+    { at: 0.05, hilt: [-0.24, 0.26, 0.43], blade: [-0.84, 0.05, 0.44], twist: -0.7, drop: 0.6 },
+    { at: 0.12, hilt: [-0.35, 0.26, 0.22], blade: [-0.94, 0.1, -0.3], twist: -1, lean: 0.36 },
+    { at: 0.4, hilt: [-0.35, 0.26, 0.16], blade: [-0.84, 0.12, -0.5], twist: -1, drop: 0.5 },
+    ...homeLeft(0.56),
+  ],
+  ...LANCE_KEYS,
 };
 
 /**
@@ -1105,6 +1767,136 @@ interface Placed {
   pose: Pose;
 }
 
+/**
+ * Gestures, for stepping back between the blows (asked 2026-12-27: "gestures in between the attacks when
+ * you move back into cool gestures"). They go on while you go back, and give way to anything you do.
+ */
+const PROPELLER = (at: number, last: Partial<Pose> = {}): Key[] =>
+  // Once round beside him in the right hand: forward over the top, down in front, back up behind.
+  [
+    { at, hilt: [0.42, 0.24, 0.24], blade: [0.22, 0.95, 0.2] as V3, twist: 0.2, ...last },
+    { at: at + 0.1, hilt: [0.44, 0.2, 0.3], blade: [0.24, 0.1, 0.96] },
+    { at: at + 0.2, hilt: [0.45, 0.17, 0.24], blade: [0.26, -0.94, 0.1] },
+    { at: at + 0.3, hilt: [0.44, 0.21, 0.18], blade: [0.26, -0.05, -0.96] },
+  ];
+const GESTURE_KEYS: Record<'you' | 'boss', Key[][]> = {
+  you: [
+    // The blade twice round at the wrist, then low behind him, the other hand up between them.
+    [
+      ...PROPELLER(0, { drop: 0.12, lean: 0.04, palm: [-0.4, 0.16, 0.2] }),
+      ...PROPELLER(0.4),
+      { at: 0.8, hilt: [0.42, 0.26, 0.2], blade: [0.3, 0.9, -0.2], twist: 0.5 },
+      {
+        at: 1.05,
+        hilt: [0.48, 0.1, -0.14],
+        blade: [0.6, -0.3, -0.74],
+        twist: 0.7,
+        lean: 0.12,
+        drop: 0.3,
+        palm: [-0.14, 0.42, 0.58],
+      },
+      { at: 1.9, hilt: [0.48, 0.1, -0.15], blade: [0.6, -0.32, -0.74], twist: 0.72 },
+    ],
+    // Up onto the shoulder, and the free hand says: come on, twice.
+    [
+      {
+        at: 0,
+        hilt: [0.36, 0.3, 0.34],
+        blade: [0.5, 0.8, 0.3],
+        twist: 0.2,
+        palm: [-0.3, 0.1, 0.3],
+      },
+      { at: 0.2, hilt: [0.4, 0.24, 0.3], blade: [0.5, 0.7, -0.5], drop: 0.06, lean: -0.08 },
+      {
+        at: 0.42,
+        hilt: [0.38, 0.22, 0.26],
+        blade: [0.42, 0.52, -0.74],
+        twist: 0.1,
+        palm: [-0.2, 0.3, 0.6],
+      },
+      { at: 0.62, hilt: [0.38, 0.22, 0.26], blade: [0.42, 0.52, -0.74], palm: [-0.24, 0.46, 0.4] },
+      { at: 0.82, hilt: [0.38, 0.22, 0.26], blade: [0.42, 0.52, -0.74], palm: [-0.2, 0.3, 0.6] },
+      { at: 1.02, hilt: [0.38, 0.22, 0.26], blade: [0.42, 0.52, -0.74], palm: [-0.24, 0.46, 0.4] },
+      { at: 1.8, hilt: [0.38, 0.22, 0.26], blade: [0.42, 0.5, -0.75], palm: [-0.34, 0.1, 0.36] },
+    ],
+    // A salute: straight up before the face, held, then cut down and away.
+    [
+      { at: 0, hilt: [0.2, 0.3, 0.4], blade: [0.3, 0.9, 0.3], twist: 0.2 },
+      {
+        at: 0.26,
+        hilt: [0.13, 0.4, 0.42],
+        blade: [0.02, 1, 0.04],
+        twist: 0.05,
+        lean: -0.04,
+        drop: 0.05,
+      },
+      { at: 0.75, hilt: [0.13, 0.41, 0.42], blade: [0.02, 1, 0.03], twist: 0.05 },
+      {
+        at: 0.92,
+        hilt: [0.36, 0.3, 0.42],
+        blade: [0.8, 0.2, 0.55],
+        twist: 0.35,
+        palm: [-0.2, 0.2, 0.3],
+      },
+      {
+        at: 1.1,
+        hilt: [0.5, 0.06, 0.14],
+        blade: [0.66, -0.66, 0.2],
+        twist: 0.3,
+        palm: [-0.46, -0.04, 0.02],
+      },
+      { at: 1.9, hilt: [0.5, 0.05, 0.12], blade: [0.66, -0.68, 0.16], twist: 0.28 },
+    ],
+    // Round the back: the blade laid along behind his shoulders, a hand out for balance.
+    [
+      ...PROPELLER(0, { drop: 0.2, palm: [-0.3, 0.2, 0.36] }),
+      { at: 0.42, hilt: [0.48, 0.34, 0.06], blade: [0.5, 0.72, -0.4], twist: 0.5, drop: 0.3 },
+      {
+        at: 0.68,
+        hilt: [0.5, 0.42, -0.14],
+        blade: [-0.8, 0.2, -0.5],
+        twist: 0.75,
+        lean: 0.2,
+        drop: 0.42,
+        palm: [-0.46, 0.36, 0.44],
+      },
+      { at: 1.8, hilt: [0.5, 0.42, -0.15], blade: [-0.8, 0.18, -0.52], twist: 0.78, drop: 0.46 },
+    ],
+  ],
+  boss: [
+    // The point of the blade at you, held there, then let down.
+    [
+      { at: 0, hilt: [0.36, 0.2, 0.3], blade: [0.6, 0.5, 0.4], twist: 0.3, palm: [-0.4, 0, 0.06] },
+      {
+        at: 0.35,
+        hilt: [0.3, 0.46, 0.52],
+        blade: [-0.06, 0.04, 1],
+        twist: -0.35,
+        lean: -0.06,
+        drop: 0.05,
+        palm: [-0.44, -0.02, -0.06],
+      },
+      { at: 1.15, hilt: [0.3, 0.47, 0.52], blade: [-0.06, 0.05, 1], twist: -0.38 },
+      { at: 1.5, hilt: [0.52, 0.06, 0.12], blade: [0.5, -0.8, 0.3], twist: 0.1 },
+      { at: 2.1, hilt: [0.52, 0.05, 0.1], blade: [0.5, -0.82, 0.26], twist: 0.1 },
+    ],
+    // One slow turn of the wrist, and both arms open: well?
+    [
+      ...PROPELLER(0, { drop: 0.04, lean: -0.06, palm: [-0.42, 0.02, 0.06] }),
+      { at: 0.44, hilt: [0.5, 0.26, 0.16], blade: [0.5, 0.8, 0.1], twist: 0.1 },
+      {
+        at: 0.75,
+        hilt: [0.6, 0.18, 0.06],
+        blade: [0.7, -0.56, 0.44],
+        twist: 0,
+        lean: -0.16,
+        palm: [-0.62, 0.22, 0.12],
+      },
+      { at: 2, hilt: [0.6, 0.19, 0.06], blade: [0.7, -0.56, 0.44], twist: 0 },
+    ],
+  ],
+};
+
 /** The keys of a move as whole poses: what a key leaves out carries over from the one before. */
 function whole(keys: Key[]): Placed[] {
   let last = READY;
@@ -1118,6 +1910,11 @@ function whole(keys: Key[]): Placed[] {
 const FULL = Object.fromEntries(
   Object.entries(KEYS).map(([id, keys]) => [id, whole(keys)]),
 ) as Record<MoveId, Placed[]>;
+const GESTURES = {
+  you: GESTURE_KEYS.you.map(whole),
+  boss: GESTURE_KEYS.boss.map(whole),
+};
+export const GESTURE_COUNT = { you: GESTURES.you.length, boss: GESTURES.boss.length };
 const EIGHT = whole(FLOW);
 /** Once through the figure of eight (s). */
 export const FLOW_TIME = EIGHT[EIGHT.length - 1].at;
@@ -1175,7 +1972,8 @@ function along(keys: Placed[], t: number, round = false): Pose {
     // Feet are set down, not swung: they go where the next key has them.
     left: r.left,
     right: r.right,
-    palm: null,
+    // On its way back to the hilt it is not held out any more.
+    palm: r.palm && lerpV(q.palm ?? r.palm, r.palm, smooth(u)),
   };
 }
 
@@ -1184,6 +1982,17 @@ export const movePose = (id: MoveId, t: number): Pose => along(FULL[id], t);
 
 /** How long after landing the blade is still swinging round to ready (s). */
 export const settled = (id: MoveId) => FULL[id][FULL[id].length - 1].at;
+
+/** Gesture `n` of this kind of fighter, `t` seconds in: its end is held. */
+export function gesturePose(who: 'you' | 'boss', n: number, t: number): Pose {
+  const all = GESTURES[who];
+  return along(all[n % all.length], t);
+}
+/** How long it is before it has nothing more to say (s). */
+export const gestureTime = (who: 'you' | 'boss', n: number) => {
+  const all = GESTURES[who][n % GESTURES[who].length];
+  return all[all.length - 1].at;
+};
 
 /** The easy figure of eight, `t` seconds in; it never ends. */
 export const flowPose = (t: number): Pose => along(EIGHT, t % FLOW_TIME, true);
@@ -1238,7 +2047,8 @@ export function readyPose(t: number): Pose {
  * A blade held in the way stops a cut this long before it would have landed (s): it meets it in the
  * air between the two of them, never through the body behind.
  */
-const short = (id: MoveId) => (id === 'cut3' || id === 'whirl' || id === 'dash' ? 0.018 : 0.032);
+const LEVEL: MoveId[] = ['cut3', 'whirl', 'dash', 'spin', 'reap', 'part', 'round', 'lunge'];
+const short = (id: MoveId) => (LEVEL.includes(id) ? 0.018 : 0.032);
 /** A cut on its way into a raised guard: it slows into the meeting. */
 export function metPose(id: MoveId, t: number): Pose {
   const from = -0.1;
@@ -1263,10 +2073,25 @@ export function guardPose(against: MoveId | null): Pose {
     case 'cut3':
     case 'whirl':
     case 'dash':
+    case 'spin':
+    case 'reap':
+    case 'part':
+    case 'round':
+    case 'lunge':
+    case 'throw':
+    case 'pass':
+    case 'lift':
+    case 'vault':
+    case 'jab':
+    case 'scythe':
+    case 'butt':
       return GUARD_LEVEL;
     case 'fall':
     case 'wheel':
     case 'comet':
+    case 'hammer':
+    case 'stoop':
+    case 'pounce':
       return GUARD_HIGH;
     default:
       return GUARD;
@@ -1317,6 +2142,21 @@ export const DRIVE: Record<MoveId, V3> = {
   comet: [0, -1, -0.4],
   back: [0.2, 0.2, -1],
   finish: [0.7, -0.7, -0.4],
+  spin: [-1, 0.1, -0.4],
+  lunge: [0.2, 0.2, -1],
+  reap: [0.9, 0.2, -0.4],
+  part: [0.8, 0, -0.3],
+  round: [0.9, 0.1, -0.4],
+  throw: [0.6, 0.1, -0.8],
+  hammer: [0, -1, -0.5],
+  pass: [1, 0, -0.2],
+  lift: [0.9, 0.2, -0.4],
+  vault: [0.9, 0, -0.4],
+  jab: [0.7, 0.1, -1],
+  stoop: [0.5, -0.6, -0.9],
+  scythe: [-0.9, -0.2, -0.3],
+  butt: [0, 0.3, -1],
+  pounce: [0, -0.9, -0.5],
 };
 
 /** How a cut's plane is tipped: 0 flat, + from high on the right, a quarter turn straight down. */
@@ -1332,4 +2172,19 @@ export const TILT: Record<MoveId, number> = {
   comet: 1.5,
   back: 0.2,
   finish: 0.65,
+  spin: -0.2,
+  lunge: 0.1,
+  reap: 0.05,
+  part: 0.2,
+  round: -0.15,
+  throw: 0.06,
+  hammer: 1.5,
+  pass: 0.04,
+  lift: 0.25,
+  vault: -0.08,
+  jab: 1.2,
+  stoop: 1.4,
+  scythe: 0.05,
+  butt: 0.3,
+  pounce: 1.5,
 };

@@ -380,12 +380,13 @@ export function strap(
 
 /**
  * A plate of armour: its outline is drawn flat (across, up), cut with a bevelled edge, then bent
- * onto a surface. `on(x, y, off)` is that surface, `off` metres above it.
+ * onto a surface. `on(x, y, off)` is that surface, `off` metres above it. Its triangles are halved up
+ * to `cuts` times until they are `fine` metres: a long plate on a tight bend needs more, or it chips.
  */
 export function plate(
   outline: Point[],
   on: (x: number, y: number, off: number) => THREE.Vector3,
-  { off = 0.004, thick = 0.008, bevel = 0.003, fine = 0.03 } = {},
+  { off = 0.004, thick = 0.008, bevel = 0.003, fine = 0.03, cuts = 5 } = {},
 ): THREE.BufferGeometry {
   const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
   const cut = new THREE.ExtrudeGeometry(shape, {
@@ -396,7 +397,7 @@ export function plate(
     bevelSegments: 1,
     curveSegments: 6,
   });
-  const g = new TessellateModifier(fine, 5).modify(cut);
+  const g = new TessellateModifier(fine, cuts).modify(cut);
   const at = g.attributes.position;
   for (let i = 0; i < at.count; i++) {
     const p = on(at.getX(i), at.getY(i), off + at.getZ(i));
@@ -445,6 +446,15 @@ export class Piece {
     if (!geo.index) geo.setIndex(Array.from({ length: n }, (_, i) => i));
     this.parts[stuff].push(geo);
     return this;
+  }
+
+  /** Everything of one stuff as a single shape, for leather or cloth that bends (bend.ts). */
+  whole(stuff: Stuff): THREE.BufferGeometry {
+    const list = this.parts[stuff];
+    const one = mergeGeometries(list) as THREE.BufferGeometry;
+    for (const g of list) g.dispose();
+    this.parts[stuff] = [];
+    return one;
   }
 
   /** Hangs it all on `on`, one mesh for each stuff, and names them. */

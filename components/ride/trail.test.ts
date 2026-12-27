@@ -45,7 +45,7 @@ describe('the road in the ride', () => {
     expect(gone(first?.at)).toBeLessThan(gone(wide?.at) * 0.2);
     const [x, z] = onTrail(TRAIL.wide - 2, -7);
     expect(Math.hypot((wide?.at.x ?? 0) - x, (wide?.at.z ?? 0) - z)).toBeLessThan(1);
-    expect(wide?.fov).toBeCloseTo(37, 0);
+    expect(wide?.fov).toBeCloseTo(40, 0);
     // A phone held upright needs a wider lens for the same skyline.
     expect(narrow?.fov).toBeGreaterThan(50);
   });

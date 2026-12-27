@@ -260,7 +260,7 @@ describe('the mothership scene', () => {
     run(scene, 0.2);
     const people = () => scene.scene.children.map((c) => c.userData.kind).filter(Boolean);
     const guns = () => {
-      const you = scene.scene.children.find((c) => c.userData.kind === 'shades');
+      const you = scene.scene.children.find((c) => c.userData.kind === 'detective');
       let n = 0;
       you?.traverse((o) => {
         if (o.name === 'your guns') n += o.children.length;
@@ -268,13 +268,52 @@ describe('the mothership scene', () => {
       return n;
     };
     expect(people()).toContain('lanternBall');
-    scene.setWho('shades');
-    expect(people()).toContain('shades');
+    scene.setWho('detective');
+    expect(people()).toContain('detective');
     expect(people()).not.toContain('lanternBall');
     expect(guns()).toBe(2);
-    scene.setWho('shades');
-    expect(people().filter((k) => k === 'shades')).toHaveLength(1);
+    scene.setWho('detective');
+    expect(people().filter((k) => k === 'detective')).toHaveLength(1);
     run(scene, 0.2);
+    scene.dispose();
+  });
+
+  it('gives the yellow robot his small ones, and the others the ray guns', () => {
+    const { scene } = make();
+    run(scene, 0.2);
+    const held = () => {
+      const all: string[] = [];
+      scene.scene.traverse((o) => {
+        if (o.name === 'your guns') all.push(...o.children.map((c) => c.name));
+      });
+      return all;
+    };
+    expect(held()).toEqual(['gun-ray', 'gun-machine']);
+    scene.setWho('yellow');
+    expect(held()).toEqual(['pocket-ray', 'pocket-ray-quick']);
+    run(scene, 0.2);
+    scene.setWho('lantern');
+    expect(held()).toEqual(['gun-ray', 'gun-machine']);
+    scene.dispose();
+  });
+
+  it('puts a cape on him on the spot, and it stays when nothing changes', () => {
+    // The lighter robot of a phone: he is built anew for every cape.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const { scene } = make();
+    vi.unstubAllGlobals();
+    run(scene, 0.1);
+    scene.setWho('yellow');
+    const cape = () => scene.scene.getObjectByName('cape');
+    expect(cape()).toBeUndefined();
+    scene.setCape('torncape');
+    run(scene, 0.2);
+    const worn = cape();
+    expect(worn).toBeDefined();
+    scene.setCape('torncape');
+    expect(cape()).toBe(worn);
+    scene.setCape('none');
+    expect(cape()).toBeUndefined();
     scene.dispose();
   });
 

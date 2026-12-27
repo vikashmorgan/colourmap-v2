@@ -1106,7 +1106,12 @@ export function buildFighter(
   return {
     group,
     half: halfSpan(group),
-    damage: weather(group, { finish: look.wear, neon: litColour(look), lines: look.lines }),
+    damage: weather(group, {
+      finish: look.wear,
+      neon: litColour(look),
+      lines: look.lines,
+      colour: look.colour,
+    }),
     update(t, dt, speedN, pose = CRUISE_POSE) {
       ship.update(FLYING, t, dt, 0.8 + speedN, speedN, speedN > 0.8 ? speedN - 0.6 : 0);
       for (const l of lights) l.visible = (t * 1.2 + l.position.x * 0.01) % 1 < 0.18;

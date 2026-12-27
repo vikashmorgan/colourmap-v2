@@ -9,18 +9,18 @@ afterEach(() => {
 });
 
 describe('choosing who you play as', () => {
-  it('swaps to Shades and back, for this visit only', () => {
+  it('goes round the characters and back, for this visit only', () => {
     const onChange = vi.fn();
-    const { rerender } = render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
+    const { rerender } = render(<CharacterPick who="detective" onChange={onChange} pill={{}} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
-    expect(onChange).toHaveBeenLastCalledWith('shades');
-    expect(loadMainCharacter()).toBe('shades');
-    expect(localStorage).toHaveLength(0);
-    rerender(<CharacterPick who="shades" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Lantern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
     expect(onChange).toHaveBeenLastCalledWith('lantern');
     expect(loadMainCharacter()).toBe('lantern');
+    expect(localStorage).toHaveLength(0);
+    rerender(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play as your robot' }));
+    expect(onChange).toHaveBeenLastCalledWith('yellow');
+    expect(loadMainCharacter()).toBe('yellow');
   });
 
   it('still changes you when the device keeps nothing', () => {
@@ -31,9 +31,9 @@ describe('choosing who you play as', () => {
       throw new Error('blocked');
     });
     const onChange = vi.fn();
-    render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
-    expect(onChange).toHaveBeenCalledWith('shades');
-    expect(loadMainCharacter()).toBe('lantern');
+    render(<CharacterPick who="detective" onChange={onChange} pill={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
+    expect(onChange).toHaveBeenCalledWith('lantern');
+    expect(loadMainCharacter()).toBe('yellow');
   });
 });

@@ -7,12 +7,16 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { SharkScene, SharkStatus } from '@/components/ride/shark-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { sharkCue } from '@/lib/art/megalodon-ride';
+import { ROAM_HREF } from '@/lib/art/space-robots';
+import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -59,10 +63,11 @@ export default function MegalodonRide() {
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('@/components/ride/shark-scene')
-      .then(({ SharkScene }) => {
+    // Your robot comes with it, from your account if it is newer there.
+    Promise.all([import('@/components/ride/shark-scene'), meetRobot()])
+      .then(([{ SharkScene }]) => {
         if (gone) return;
-        const scene = new SharkScene(canvas, { who: loadMainCharacter() });
+        const scene = new SharkScene(canvas, { who: loadMainCharacter(), cape: loadMainCape() });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -172,6 +177,7 @@ export default function MegalodonRide() {
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="shark" />
       <canvas
         ref={canvasRef}
         data-testid="ride-canvas"
@@ -207,9 +213,12 @@ export default function MegalodonRide() {
             </span>
           )}
         </div>
-        <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
-          Space
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <KeysButton style={pill} />
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            All places
+          </Link>
+        </div>
       </header>
       {say && (
         <p
@@ -266,6 +275,7 @@ export default function MegalodonRide() {
           }}
         />
       </div>
+      <KeyLine game="shark" />
       <nav
         aria-label="Controls"
         style={{

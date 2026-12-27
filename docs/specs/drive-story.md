@@ -1,0 +1,171 @@
+# Drive: the story
+
+Route: `/story`. Rules: `lib/art/story.ts` (the steps, the words), `lib/art/story-film.ts` (the camera),
+`lib/story-save.ts` (saving). View: `components/StoryMode.tsx`, `components/story/`.
+It reuses the space battle (`drive-space.md`) and the dunes of the lizard ride (`drive-lizard.md`).
+
+## Why
+
+Asked 2026-12-26, by voice: "build a story mode and it starts with the ship crashing in a cinematic,
+dramatic scene. As it crashes on Mars after a fight. So it starts with a space fight above Mars, then
+you have to go to a certain point, and then you crash, and … then you're like on the steaming ship, in
+the desert, and you have to like survive." And: "the aim is that I don't have to log in every [time]".
+
+"Make it with epic views and photography, and that really a feeling and a cinematic music for like when
+you walk in the desert, after the crash. And then you have to fight like scorpions, different like
+badass, situations in the start still in desert mode. Until you get to the first like settlement."
+
+"I think you have to be ambushed by lizards." "Lizard men from the desert. Some of them have this cool
+like desert warrior clothes around them." "After killing a bunch of them … you spoke to their chief …
+they think you're like a pirate or a rebel, so you have to say like, who are you? And then you can say,
+I'm this, I don't know … and then after that he points you to like a village, and it's like a pirate
+outpost." "But very desert vibey. And it's a small outpost in the rocks hidden."
+
+## The opening
+
+One line of story runs through these steps. Every step but the crash can be played again on its own.
+
+1. **The fight.** Space, with Mars filling the sky ahead. Shoot down three pirates. Asked 2026-12-27:
+   "It seems unclear what I have to do for the first scene … And also the bees come and I can't take
+   them out with the roll because I don't have the roll [button]." So:
+   - The task stands at the top right in words, with the count. A ring is always round one pirate, or
+     at the edge of the screen on their side.
+   - Until the first one is down, one line says how: steer at the ring, hold Fire.
+   - The machines that leap onto your ship (`drive-mounds.md`, "On your ship") come here too. One line
+     says so, the **Roll** button (R) lights up, and a roll throws them off.
+   - Your hull suffers, but no part of the ship breaks here, so that Roll always works. The alien
+     swarm of the space battle stays away.
+2. **The point.** The ring now stands near Mars: "Fly into the ring". On the way in a gold shot, from nobody you know, takes
+   your wing off, and the ship spins. (Pirates shoot red and green. Who shoots gold is the first clue.)
+3. **The crash.** A film, not played: over the dunes toward the fallen ring and the moon, burning; from
+   behind the ship as the sand comes up; from the ground as it hits; along its side as it slides; still.
+4. **The walk.** You stand by the steaming wreck, in a hollow of the dunes. Asked 2026-12-27: "that
+   cinematic feeling is important when I move out of the ship … you walk, the music is great, and you get
+   this really deep cinematic like perspectives. That's the most important of it all." So for a good while
+   there is only you, the music and the desert, and nothing attacks. Go any way you like: "I can go any
+   direction and they attack me from there". The top right says only "Walk, any way you like". You
+   break into a sprint by yourself, and there is time for that. After about
+   170 m, on the first place where the view lies open, and after 260 m at the latest, the camera lets go of
+   you for the wide view: the broken ring with the moon in it.
+5. **What lives in the sand.** Wherever you are then: some quiet, one scorpion bursts out, and later a
+   scorpion with space crabs.
+6. **The ambush.** It finds you, whichever way you went: after 120 m more of quiet walking, or after 40
+   seconds if you only stand there. Whoever comes near the lizard men's camp before that is met at once, so
+   the camp is never found empty. Nothing gives them away. Lizard men of the desert rise all round you, some bare copper, some in burgundy cloaks and long scarves. They come in two rushes.
+   Then their chief. **You cannot win against the chief**: guns only spark on him, and he puts you down.
+   He takes you for a pirate or a rebel, and asks who you are. You choose what to say ("A man.",
+   "Neither.", "I don't know."); the story keeps your answer. Then he takes you home.
+7. **The camp.** A clearing trodden into the moss by the great rock: one big fire in a rusty
+   bowl, and round it four domes of copper crystal, grown over frames from fallen ships and lit from
+   inside like lanterns. Their roofs are bare (asked 2026-12-27: "we can take the crystals off the roofs");
+   crystals grow only low in the sand between them. A thin vein of
+   light runs from the fire to every door. The chief's is the biggest, against the rock, and you can walk
+   in. Beside the last door stands your own lost wing with washing on it. People live here (asked
+   2026-12-27: "there's no lizards in there, in their outpost"): two lizard men keep watch at the way in,
+   some stand round the fire, some at their doors, and two walk about. It is almost night, so that the domes glow. Beside it the chief shows you the mountain under the low sun, where machines
+   took the radio tower, and then the smoke in the rocks, where there are people. Nothing attacks here.
+   The mountain is really there, far off, with the leaning tower and its one red light.
+   - **The canyon.** The way on. Asked 2026-12-27: "the canyon that's after the outpost needs to be more like
+     rocks on both sides, not just sand, but like proper rocky mountains on both sides … and the shape is
+     okay. And I need like a silhouette on top of that." Broken crags stand on both sides of the way, up to
+     70 m high, steep and in beds, lit by three fires at the mouth. On the highest needle, dark before
+     the moon, stands somebody in a hat and a long coat that the wind pulls at. You see him from the camp.
+     At the mouth the camera looks up at him once: he does not wave. He is the detective, and he is gone
+     from the rock once you are in the crack.
+8. **The first village.** The hidden pirate outpost (`drive-towns.md`), on foot and with nothing to shoot.
+   Rules: `lib/art/outpost-tale.ts`. View: `components/story/StoryOutpost.tsx`, `outpost-scene.ts`.
+   - **In.** You come from the sand before the rocks. The arrow leads round the bend of the crack, a
+     stretch at a time, and then to the fire. He says little: one line on the sand, one in the crack, one
+     when the camp opens.
+   - **The keeper.** One of the outpost's robots sits by the fire mending a radio that stays dead. He asks
+     what you came for: the one with the hat, or the fire. Either way he sends you to the lamp at the back.
+   - **The detective.** The robot in the hat and the brown coat stands under the lamp. Asked 2026-12-26 for
+     "all that atmosphere and mood of … the robot detective". He is his own character. He finds people. He
+     has heard what you told the chief you are, and says so. He asks what you lost: a name, a kitchen in the
+     rain with a hand in yours, or nothing you know of. He never doubts what you remember. For forty years
+     the tower wrote down every ship and every name that was called. If anybody ever said yours, it is up
+     there, and a gang of machines holds it. So the first mission is about your name.
+   - **The red light.** A film: the two of you outside, seen from behind, the mountain between you with the
+     red light on it. He stays; you go.
+   - Whoever goes straight to the lamp skips the keeper. A talk goes on by itself, slowly enough to
+     read; **Go on** is quicker. Nobody attacks, and there is no life bar and no gun.
+9. **The first mission: the radio tower.** Asked 2026-12-27 for "game link and first mission and story
+   mode. Make sure it plays with character I made. Save checkpoints." The way up the mountain from cover
+   (`drive-tower-cover.md`), as your robot: four stretches of the Robot Mafia, then up the tower and
+   out to the view. **Go on** there ends what is made so far.
+
+- **How they hold themselves.** Each lizard man has a stance of his own. The bare one is folded low over
+  his front leg, blade back. The one with the scarf has his weight on one hip and his cleaver over his
+  shoulder. The one with the cape hangs on his spear. The one with the shawl stands wide, his head
+  between his shoulders. Their chief is straight as his staff and looks down at you. They turn their
+  heads as lizards do, at once, and hold still. They run low, with the tail out behind and the blade
+  trailing, and no foot slides on the sand.
+- **Their cloth.** Asked 2026-12-27: "improve how the ponchos move with the lizards". Ponchos, capes, scarves,
+  kilts and the chief's cloak hang as real cloth: they have weight, stream back when he runs, swing on when
+  he stops or turns, are pushed out by his legs and arms, stir in the evening wind when he stands, and
+  settle on the sand when he falls. A thin scarf flies further than a heavy cloak. The shadow moves with it.
+- **Where to go.** Asked 2026-12-27: "there's no spots to go to, so I need a circle marker to tell me to go
+  there". Whenever there is one place to go, a ring of light lies on the ground there, with a soft veil of
+  light standing in it that is seen from far off and thins out as you come near. The name, the way in metres
+  and the arrow stay at the top right. Between the walls of the outpost it is always the next bend. There is
+  no ring while you may walk any way you like, in a fight, or in a film.
+- **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
+  The other button changes weapon: ray gun or machine gun. He has no lightsaber yet: he finds it later
+  in the story. No lizard to ride yet.
+- **Life.** Bites and blades cost life. A step won gives it all back. With none left the picture goes
+  dark and that step starts again, in the sand where you fell; nothing else is lost.
+- **Dusk.** The light goes from gold to deep red while you walk, so that the outpost's fire shows.
+- **Films.** Every film can be skipped with one button. The camera never goes under the sand. On an
+  upright phone it sees wider, so that what matters stays in the picture.
+- **Words.** He tells it himself, first person, few words, dry and warm, at the bottom of the
+  picture. Nothing is said over the wide view. No names from other games.
+- **Your ship.** In the story it is sand, chrome and copper, whatever you chose elsewhere (asked 2026-12-27:
+  "spaceship is sand chrome copper colour"): sand paint, a chrome nose with a copper collar, copper wing
+  tips behind a chrome line. Its shape, reactors and neon stay yours. A little light from behind falls on the
+  ship, and on your robot in the desert, so that neither is a black outline against the sun.
+- **Who you are.** The robot you built in the robot builder, and the yellow robot until you build one, whoever
+  is chosen in the rest of the game (asked 2026-12-27: "Okay, make ability to play the robot we made. That's
+  the one we use for the story mode."). It is the same in the fight at the tower, coat, cape and all. Signed
+  in, he comes along from your other devices. Chosen by Vikash 2026-12-27: "He doesn't know who he is". He wakes with a man's memories and no name. The memories and what
+  he feels are his own and he never doubts them; what he looks for is the name. The chief's question is the
+  first time anyone asks. The robot detective in the hat is somebody else: he finds people, and the chief
+  sends you to him: you meet him at the outpost.
+
+## Music
+
+Five parts made for it, all on Mars's breath (one bar is 6.25 s): the waking once; the walk, a loop; the wide
+view once; the danger, a loop laid over the walk that fades in when something attacks and out after;
+the first lights once. A new part always begins on a bar line, and the old one fades under it. The
+space battle keeps its own music and effects.
+
+## Keys
+
+On a computer the story has the keys of the other games, a **Keys** button to change them and a line of
+them at the foot of the screen (`docs/specs/drive-keys.md`).
+
+## Saving
+
+- The step you have reached is kept on the device after every step (`drive.story`). On the mountain every
+  stretch you win is a step of its own, and so is the tower once it is yours. **Leave**, there from
+  the first fight on, goes back to the first screen and loses nothing but the stretch you are in.
+  Coming back, the first screen says **Continue**, with the step's name, and offers to start over;
+  that asks once more, so one tap cannot lose a story.
+- `/story?play=1`, for the game's main menu, has no first screen: it goes on from the save, or begins
+  where there is none. **Leave** still goes to the story's first screen.
+- **Sign in once.** The first screen and the last one have "Continue with Google". It never blocks
+  playing. Signed in, the same save is also kept in your account (table `user_prefs`, key
+  `drive.story`, readable only by you), and Continue works on another device. The further of the two
+  saves wins; starting over wins over both.
+- The sign-in is Colour Brain's own and lasts: the session renews itself whenever you come back, so you
+  are not asked again on that device unless you sign out or clear the browser.
+- The outpost is a step of its own. A story that was already on the mountain stays there.
+- `/story?from=outpost` (or any step) shows that part to somebody who wants to see it. It keeps nothing:
+  your own story stays where it was.
+- A sign-in that fails brings you back to the story with one line that says so.
+- Nothing about the story needs a new table.
+
+## Cost
+
+One scene at a time: the battle is let go before the desert is built, and the desert before the outpost. The desert is the lizard ride's,
+without Dalí, the snails and the lizard. At most three lizard men are up at once on a phone, four on a
+computer.
