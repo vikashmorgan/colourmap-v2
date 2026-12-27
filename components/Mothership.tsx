@@ -13,11 +13,13 @@ import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
+import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import LaunchRush, { beginRush, endRush } from '@/components/space/LaunchRush';
 import { ShipPaint } from '@/components/space/ShipPaint';
 import { SpaceSound } from '@/components/space/sound';
 import { crabCue } from '@/lib/art/crab-sound';
+import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { ROOM_NAMES, type Side } from '@/lib/art/mothership';
 import { EMBER_KINDS, type EmberKind, SHIP_TRAITS } from '@/lib/art/space';
@@ -91,6 +93,7 @@ export default function Mothership() {
   const [kind, setKind] = useState<EmberKind>('manta');
   const [look, setLook] = useState<ShipLook>(DEFAULT_SHIP_LOOK);
   const [who, setWho] = useState<MainCharacter>('lantern');
+  const [cape, setCape] = useState<MainCape>('none');
   const [failed, setFailed] = useState(false);
   /** The light of the tunnel's end is filling the screen: next is space. */
   const [away, setAway] = useState(false);
@@ -109,6 +112,7 @@ export default function Mothership() {
     setKind(start);
     setLook(paint);
     setWho(loadMainCharacter());
+    setCape(loadMainCape());
     // Back in the hangar, by any way: no launch is under way.
     endRush();
     setAway(false);
@@ -162,6 +166,7 @@ export default function Mothership() {
             ship: start,
             look: paint,
             who: loadMainCharacter(),
+            cape: loadMainCape(),
           });
         } catch {
           setFailed(true);
@@ -389,14 +394,26 @@ export default function Mothership() {
             </Link>
           </div>
         </div>
-        <CharacterPick
-          who={who}
-          pill={pill}
-          onChange={(next) => {
-            setWho(next);
-            sceneRef.current?.setWho(next);
-          }}
-        />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifySelf: 'start' }}>
+          <CharacterPick
+            who={who}
+            pill={pill}
+            onChange={(next) => {
+              setWho(next);
+              sceneRef.current?.setWho(next);
+            }}
+          />
+          {wearsCapes(who) && (
+            <CapePick
+              cape={cape}
+              pill={pill}
+              onChange={(next) => {
+                setCape(next);
+                sceneRef.current?.setCape(next);
+              }}
+            />
+          )}
+        </div>
         {say && (
           <p
             data-testid="say"

@@ -90,7 +90,7 @@ export class Gunman {
     env: THREE.Texture | null = null,
     readonly puppet: Puppet = new DetectivePuppet(env),
   ) {
-    this.gun = detectiveGun(env);
+    this.gun = puppet.gun ?? detectiveGun(env);
     this.group.name = 'detective-gunman';
     this.group.add(this.puppet.rig.root, this.gun.group);
   }

@@ -34,6 +34,14 @@ const DEEP = 0.05;
 const GRAVITY = 7.5;
 /** The part of the back that is felt: half its width and its height (m), and in how many places. */
 const [HALF, TALL, COLS, ROWS] = [0.28, 0.6, 6, 9];
+/** Where round each place it is felt: in columns, and up and down (m). */
+const NEAR = [
+  [0, 0],
+  [-0.5, 0],
+  [0.5, 0],
+  [0, -0.02],
+  [0, 0.02],
+];
 /** Closer together toward the shoulders, where the back is roundest. */
 const heightOf = (j: number) => TALL * (1 - (1 - j / (ROWS - 1)) ** 1.8);
 const rowOf = (y: number) => (ROWS - 1) * (1 - Math.max(0, 1 - y / TALL) ** (1 / 1.8));
@@ -234,7 +242,7 @@ export class Cape {
         .map((h) => chest.worldToLocal(h.point.clone()).y);
       // Never on the head or a tall collar.
       const y = hit.find((h) => h < 0.64) ?? 0.54;
-      return V(x, THREE.MathUtils.clamp(y, 0.5, 0.62) + 0.02, z);
+      return V(x, THREE.MathUtils.clamp(y, 0.5, 0.62) + 0.028, z);
     });
   }
 
@@ -244,9 +252,15 @@ export class Cape {
     const way = V(0, 0, 1).transformDirection(chest.matrixWorld);
     for (let j = 0; j < ROWS; j++)
       for (let i = 0; i < COLS; i++) {
-        ray.set(chest.localToWorld(V((i / (COLS - 1)) * HALF, heightOf(j), -1)), way);
-        const hit = ray.intersectObject(chest, true)[0];
-        this.hump[j * COLS + i] = hit ? chest.worldToLocal(hit.point).z : 0;
+        // The furthest back of what is near it, so that no edge between two places comes through.
+        let z = 0;
+        for (const [du, dv] of NEAR) {
+          const [x, y] = [((i + du) / (COLS - 1)) * HALF, heightOf(j) + dv];
+          ray.set(chest.localToWorld(V(x, y, -1)), way);
+          const hit = ray.intersectObject(chest, true)[0];
+          if (hit) z = Math.min(z, chest.worldToLocal(hit.point).z);
+        }
+        this.hump[j * COLS + i] = z;
       }
   }
 
@@ -432,7 +446,10 @@ export class Cape {
     for (let i = row; i < at.length; i += 3) {
       const high = at[i + 1] - waist;
       if (high > -0.1 && high < TALL && Math.abs(at[i]) < HALF)
-        at[i + 2] = Math.min(at[i + 2], this.backAt(at[i], high) - 0.03 + into.elements[14]);
+        at[i + 2] = Math.min(
+          at[i + 2],
+          this.backAt(at[i], high) - (high > 0.38 ? 0.045 : 0.03) + into.elements[14],
+        );
       for (let k = 0; k < 8; k++) {
         const j = k * 6;
         const r = ROOM[k < 4 ? k % 2 : 2 + (k % 2)];

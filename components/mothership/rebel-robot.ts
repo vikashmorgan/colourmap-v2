@@ -65,6 +65,7 @@ import {
   thinLegs,
   thinWaist,
 } from '@/components/mothership/thin-robot';
+import type { CapeKind } from '@/components/robots/cape';
 import { type LampRecipe, type Recipe, robotHead } from '@/components/robots/head';
 import { shop } from '@/components/robots/kit';
 import { TONES } from '@/components/robots/tones';
@@ -596,6 +597,8 @@ export interface RobotChoice extends HeadChoice {
   pads?: PadKind;
   /** Cables at the shoulders. */
   cables?: CableKind;
+  /** Over the shoulders, moving as cloth (rebel-cape.ts). */
+  cape?: CapeKind;
   /** The round lids on the shoulder plates of the shield body; there unless told. */
   discs?: boolean;
   /** Something of their own in how cloth falls on them. */
@@ -660,6 +663,7 @@ export function rebelRobot(
   else trousers(b.hips, b.legs, mats, look.cut, TROUSERS[look.cloth]);
   if (slim) takeIn(b);
   let fist: THREE.Object3D = b.root;
+  let close: Dressed['close'];
   ([1, -1] as const).forEach((side, i) => {
     if (boots)
       pirateLeg(b.legs[i], side, mats, TROUSERS[look.cloth], slim ? 0.74 : 1, !choice.pads);
@@ -684,6 +688,9 @@ export function rebelRobot(
     const own = { ...look, second: hands === 'paint' ? look.metal : look.second };
     const [skinned, arms] = typeof hands === 'string' ? [painted, own] : [mats, bronze];
     if (hands) shellForearm(b.arms[i], skinned, arms.metal, arms.second);
+    if (hands)
+      close = () =>
+        void frameHand(b.arms[i], side, skinned, arms.metal, 0, true).removeFromParent();
     fist = hands
       ? frameHand(b.arms[i], side, skinned, arms.metal)
       : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);
@@ -696,6 +703,7 @@ export function rebelRobot(
     ...b,
     long: thin ? THIN_LEG : LEG,
     fist,
+    close,
     sway: (t, w) => {
       made?.update(t);
       // The arms hang clear of the loose jacket.

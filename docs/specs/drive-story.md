@@ -38,8 +38,8 @@ One line of story runs through these steps. Every step but the crash can be play
    Then their chief. **You cannot win against the chief**: guns only spark on him, and he puts you down.
    He takes you for a pirate or a rebel, and asks who you are. You choose what to say ("A man.",
    "Neither.", "I don't know."); the story keeps your answer. Then he takes you home.
-7. **The camp.** A clearing trodden into the moss by the great rock: one big fire in the ring of a ship's
-   engine, and round it four domes of copper crystal, grown over frames from fallen ships and lit from
+7. **The camp.** A clearing trodden into the moss by the great rock: one big fire in a rusty
+   bowl, and round it four domes of copper crystal, grown over frames from fallen ships and lit from
    inside like lanterns, with crystals growing from their crowns and wild in the sand. A thin vein of
    light runs from the fire to every door. The chief's is the biggest, against the rock, with a slow
    ring of shards hanging over it, and you can walk in. Beside the last door stands your own lost wing

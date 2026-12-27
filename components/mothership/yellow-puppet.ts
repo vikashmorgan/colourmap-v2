@@ -5,8 +5,10 @@
  */
 
 import * as THREE from 'three';
+import type { DetectiveGun } from './detective-gun';
 import { type Build, layBones, type Puppet, type Stance } from './detective-puppet';
 import { ARM, HIP_JOINT, SHOULDER, SOLE } from './lantern-suit';
+import { pocketRay } from './pocket-rays';
 import { YELLOW_ROBOTS } from './rebel-cast';
 import { rebelRobot } from './rebel-robot';
 import { THIN_LEG } from './thin-robot';
@@ -17,12 +19,16 @@ export const FIT = 0.86;
 export class YellowPuppet implements Puppet {
   readonly rig: Puppet['rig'];
   readonly build: Build;
+  readonly gun: DetectiveGun;
   private body: ReturnType<typeof rebelRobot>;
   private grips = [new THREE.Quaternion(), new THREE.Quaternion()];
 
   constructor(env: THREE.Texture | null, fine = true) {
     this.body = rebelRobot('plain', env, YELLOW_ROBOTS.hero.choice, fine);
+    this.body.close?.();
     this.body.root.scale.setScalar(FIT);
+    const ray = pocketRay(env, fine);
+    this.gun = { ...ray, update: (kick) => ray.update(kick, 0) };
     this.body.root.traverse((o) => {
       o.castShadow = true;
     });

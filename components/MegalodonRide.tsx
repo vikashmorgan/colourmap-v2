@@ -10,6 +10,7 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { SharkScene, SharkStatus } from '@/components/ride/shark-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { sharkCue } from '@/lib/art/megalodon-ride';
@@ -62,7 +63,7 @@ export default function MegalodonRide() {
     import('@/components/ride/shark-scene')
       .then(({ SharkScene }) => {
         if (gone) return;
-        const scene = new SharkScene(canvas, { who: loadMainCharacter() });
+        const scene = new SharkScene(canvas, { who: loadMainCharacter(), cape: loadMainCape() });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);

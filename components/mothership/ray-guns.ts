@@ -30,6 +30,8 @@ export interface GunView {
   group: THREE.Group;
   /** Where the light leaves the gun. */
   tip: THREE.Object3D;
+  /** How big the light at its mouth is, next to that of the big ray gun. */
+  mouth: number;
   /** heat 0..1 lights the coils; spin turns the machine gun's barrels. */
   update(heat: number, spin: number): void;
 }
@@ -117,6 +119,7 @@ export function buildGun(id: GunId, env: THREE.Texture | null = null): GunView {
   return {
     group,
     tip,
+    mouth: 1,
     update(heat, spin) {
       coil.color.copy(cold).lerp(hot, heat);
       glow.material.opacity = 0.2 + heat * 0.6;
@@ -216,6 +219,8 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class RayFx {
   readonly group = new THREE.Group();
+  /** How big the light at the gun is (GunView.mouth). */
+  mouth = 1;
   private beams: Beam[] = [];
   private nextBeam = 0;
   private bolts: THREE.InstancedMesh;
@@ -349,7 +354,7 @@ export class RayFx {
   private shot(gun: GunId, from: THREE.Vector3, to: THREE.Vector3) {
     this.muzzle.position.copy(from);
     this.muzzle.material.opacity = 1;
-    this.muzzle.scale.setScalar(gun === 'ray' ? 2.2 : 1.2);
+    this.muzzle.scale.setScalar((gun === 'ray' ? 2.2 : 1.2) * this.mouth);
     this.muzzleLight.position.copy(from);
     this.muzzleLight.intensity = gun === 'ray' ? 60 : 24;
     if (gun !== 'ray') return;
@@ -371,7 +376,7 @@ export class RayFx {
     b.from.copy(from);
     const dir = b.to.clone().sub(from).normalize();
     b.rings.forEach((r, i) => {
-      r.position.copy(from).addScaledVector(dir, 0.35 + i * 0.75);
+      r.position.copy(from).addScaledVector(dir, (0.35 + i * 0.75) * this.mouth);
       r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     });
   }
@@ -443,7 +448,7 @@ export class RayFx {
       b.rings.forEach((r, i) => {
         const v = Math.min(1, Math.max(0, (b.age - i * 0.018) / BEAM_LIFE));
         r.visible = on && v > 0;
-        r.scale.setScalar((0.62 - i * 0.13) * (0.5 + 0.7 * Math.sqrt(v)));
+        r.scale.setScalar((0.62 - i * 0.13) * (0.5 + 0.7 * Math.sqrt(v)) * this.mouth);
         r.material.opacity = (1 - v) ** 1.5;
       });
     }

@@ -63,9 +63,15 @@ describe('a cape', () => {
     const [whole, split] = [cloth('cape'), cloth('splitcape')];
     const faces = (c: ReturnType<typeof worn>) => c.cape.mesh.geometry.index?.count ?? 0;
     expect(faces(split)).toBeLessThan(faces(whole));
+    // The halves swing: the widest they part in two seconds of a light wind.
     const gap = (c: ReturnType<typeof worn>) => {
-      const hem = c.all().slice(-31);
-      return hem[15].distanceTo(hem[16]);
+      let most = 0;
+      for (let i = 0; i < 120; i++) {
+        c.blow(1 / 60, 1);
+        const hem = c.all().slice(-31);
+        most = Math.max(most, hem[15].distanceTo(hem[16]));
+      }
+      return most;
     };
     expect(gap(split)).toBeGreaterThan(gap(whole) * 2);
     const top = cloth('sidecape').all().slice(0, 31);

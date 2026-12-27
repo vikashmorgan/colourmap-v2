@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { TAILS } from '@/lib/art/detective-walk';
 import { type DetectiveRig, detective } from './detective';
+import type { DetectiveGun } from './detective-gun';
 
 /** Where a hilt lies in his hand: in from the wrist, down along the palm, ahead. */
 const HOLD = [0.043, 0.128, 0.011];
@@ -78,6 +79,8 @@ export interface Bones {
 
 /** Whoever holds a gun and hides behind stones: his body, moved by where his joints should be. */
 export interface Puppet {
+  /** His own gun, when it is not the detective's. */
+  readonly gun?: DetectiveGun;
   readonly rig: { root: THREE.Object3D; joints: Pick<Bones, 'arms' | 'legs'> };
   readonly build: Build;
   /** Turns hand `i` just so, with `palm` the middle of what it holds. Gives where the wrist is. */
