@@ -91,7 +91,7 @@ export const FOLK: readonly Folk[] = [
     name: 'dusty poncho',
     kind: 'robot-tall',
     choice: {
-      head: head(27),
+      head: { ...head(27), face: 'lone' },
       poncho: 'dust',
       hands: true,
       seed: 7.9,

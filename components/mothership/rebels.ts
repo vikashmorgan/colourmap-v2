@@ -721,7 +721,7 @@ export function buildRebel(
         busy.dispose();
         busy = null;
       }
-      if (deed && !busy && j && 'chest' in j) busy = doing(j as Dressed, deed);
+      if (deed && !busy && j && 'chest' in j) busy = doing(j as Dressed, deed, !!choice?.poncho);
       busy?.update(t, late);
     },
     aim(up, tilt = 0, kick = 0) {

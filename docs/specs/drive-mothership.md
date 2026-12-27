@@ -163,8 +163,8 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   - Knee patches sit on the knee itself and bend with it (2026-12-27: "I need the knee pads to be a bit
     higher towards the knees in general").
   - **Ponchos** (2026-12-27: "Sometimes more simple, just beige. Maybe with a bit more dirty below or a
-    few holes"): one plain cloth, longest in front and behind, frayed and dirty at the hem, with a hole
-    or two and a slit each side for the arms, which carry it when they lift. One in four has two burgundy
+    few holes"): one plain cloth, longest in front and behind, frayed and dirty at the hem, with a V at
+    the neck ("a bit of a v-neck, like ponchos usually have"), a hole or two and a slit each side for the arms, which carry it when they lift. The free arm hangs under it, never hand on hip: the elbow came through. One in four has two burgundy
     bands. `components/mothership/rebel-poncho.ts`.
   - **Bare hands and forearms** like the detective's (2026-12-27: "amazing … we can use that for some
     robots"): two shells over a dark core, a ball for a wrist, a hand you can see through, under
