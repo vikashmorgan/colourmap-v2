@@ -39,7 +39,7 @@ import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robo
 import type { Weather } from '@/components/robots/cape';
 import { TONES } from '@/components/robots/tones';
 import { amberGlass } from '@/components/space/amber';
-import type { Walker } from '@/components/space/walker';
+import type { Build, Walker } from '@/components/space/walker';
 import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
 import type { Deed } from '@/lib/art/faction-towns';
 import type { MainCape } from '@/lib/art/main-cape';
@@ -113,6 +113,8 @@ export const REBEL_NAMES: Record<Exclude<RebelKind, RobotKind>, string> = {
 export interface RebelView {
   group: THREE.Group;
   kind: RebelKind;
+  /** What its feet (walker.ts) need to know of its legs, at the size it is built. */
+  build: Build;
   /**
    * walk 0 stands (a slow breath), 1 walks; the Nomad keeps his lance upright. With `feet`, which
    * have just gone along with the group (walker.ts), the legs reach for the ground they stand on.
@@ -618,6 +620,7 @@ function viewOf(
   group.userData.kind = kind;
   const hipsY = r.hips.position.y;
   const j = r.joints;
+  const [hip, shin] = j?.long ?? j?.size?.leg ?? LEG;
   let rider: ReturnType<typeof astride> | null = null;
   let looks = 0;
   let busy: Doing | null = null;
@@ -625,6 +628,10 @@ function viewOf(
   const view: RebelView = {
     group,
     kind,
+    build: {
+      leg: (hip + shin) * r.root.scale.y,
+      wide: Math.abs(r.legL.position.x) * r.root.scale.x,
+    },
     update(t, walk, feet) {
       if (r.stride) {
         if (!feet || !j?.size) return r.stride(t, walk);

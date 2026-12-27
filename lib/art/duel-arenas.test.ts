@@ -3,9 +3,13 @@ import {
   ARENA_IDS,
   ARENAS,
   BELL_WAVE,
+  CAMERA_ROOM,
+  FIRE_RING,
   FLOOR_R,
   FORCE,
+  fireHigh,
   forceTouches,
+  HALO,
   holdOnFloor,
   INNER_TURN,
   intoWall,
@@ -20,6 +24,7 @@ import {
   wallSpot,
   wallYaw,
   waveAt,
+  wildfire,
 } from './duel-arenas';
 import { FALLEN_RING, MARS_MOON } from './mars-ring';
 import { MARS_GROUND } from './space';
@@ -28,8 +33,8 @@ const YOU: [number, number] = [0, 5];
 const FOE: [number, number] = [0, -3];
 
 describe('the arenas', () => {
-  it('are a temple, a stone, a dome, a mine, a piece of the ring and a throne room, each with its own place, name and Force', () => {
-    expect(ARENA_IDS).toEqual(['temple', 'mesa', 'dome', 'mine', 'ring', 'throne']);
+  it('are a temple, a stone, a dome, a mine, a piece of the ring, a throne room, the red halo and the ring of fire, each with its own place, name and Force', () => {
+    expect(ARENA_IDS).toEqual(['temple', 'mesa', 'dome', 'mine', 'ring', 'throne', 'halo', 'fire']);
     expect(new Set(ARENA_IDS.map((id) => ARENAS[id].name)).size).toBe(ARENA_IDS.length);
     expect(new Set(ARENA_IDS.map((id) => FORCE[id].name)).size).toBe(ARENA_IDS.length);
     for (const id of ARENA_IDS) expect(ARENAS[id].at.every(Number.isFinite)).toBe(true);
@@ -111,6 +116,11 @@ describe('the Force', () => {
     expect(forceTouches('dome', YOU, age, YOU)).toBe(false);
   });
 
+  it('makes it dark over the whole floor once the halo is out, wherever it was called', () => {
+    for (const p of [YOU, FOE, [12, 0]] as [number, number][])
+      expect(forceTouches('halo', FOE, FORCE.halo.wind + 0.1, p)).toBe(true);
+  });
+
   it('raises the sand between the two, close to the rival, its ends toward the caller', () => {
     const spot = wallSpot(FOE, YOU);
     expect(spot[0]).toBeCloseTo(0);
@@ -126,6 +136,43 @@ describe('the Force', () => {
     expect(wallSpot([0, 0], [0, 2])).toEqual([0, 1]);
     expect(wallSpot([1, 2], [1, 2])).toEqual([1, 2]);
     expect(wallYaw([1, 2], [1, 2])).toBe(0);
+  });
+});
+
+describe('the ring of fire', () => {
+  it('burns outside the camera’s room, never evenly, the highest behind your rival', () => {
+    expect(FIRE_RING.r).toBeGreaterThan(CAMERA_ROOM.r);
+    const all = Array.from({ length: 72 }, (_, i) => fireHigh((i / 72) * Math.PI * 2));
+    expect(Math.min(...all)).toBeGreaterThan(1);
+    expect(Math.max(...all)).toBeCloseTo(fireHigh(Math.PI), 0);
+    expect(fireHigh(-0.4)).toBeCloseTo(fireHigh(Math.PI * 2 - 0.4));
+  });
+
+  it('sends its wildfire low along the ground, then stands all of it up, and it burns down', () => {
+    const { wind, land, over } = FORCE.fire;
+    expect(wildfire(-1)).toEqual({ got: 0, up: 0 });
+    expect(wildfire(wind / 2).got).toBeCloseTo(0.5);
+    expect(wildfire(wind / 2).up).toBeLessThan(0.3);
+    expect(wildfire(land)).toEqual({ got: 1, up: 1 });
+    expect(wildfire((land + over) / 2).up).toBeLessThan(0.5);
+    expect(wildfire(over)).toEqual({ got: 0, up: 0 });
+  });
+
+  it('catches whoever stands on its line, and nobody beside it or behind you', () => {
+    const at = (p: [number, number]) =>
+      forceTouches('fire', FOE, FORCE.fire.wind + 0.1, p, { from: YOU });
+    expect([at(FOE), at([0, 1])]).toEqual([true, true]);
+    expect([at([1.5, 1]), at([0, YOU[1] + 1.5])]).toEqual([false, false]);
+  });
+});
+
+describe('the red halo', () => {
+  it('stands on the horizon, cut a little by the sand, whole in the width of a phone', () => {
+    expect(HALO.up).toBeGreaterThan(0);
+    expect(HALO.up - HALO.r).toBeLessThan(0);
+    // An upright phone sees about 31 degrees across.
+    expect(2 * HALO.r).toBeLessThan((31 * Math.PI) / 180);
+    expect(HALO.planet).toBeLessThan(1);
   });
 });
 

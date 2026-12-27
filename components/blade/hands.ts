@@ -175,7 +175,7 @@ export function turnHand(
 
 /**
  * Moves a hilt (`at`: the upper fist) until both arms reach it. `reach` is an arm's whole length;
- * `both` is how much the lower hand counts: 0 when it has let go.
+ * `both` is how much the lower hand counts: 0 when it has let go; `apart` is where that one is along it.
  */
 export function bringTo(
   at: THREE.Vector3,
@@ -184,6 +184,7 @@ export function bringTo(
   lower: THREE.Vector3,
   reach: number,
   both: number,
+  apart = -GRIP,
 ) {
   const pull = (shoulder: THREE.Vector3, along: number, k: number) => {
     const wrist = wristOf(at.clone().addScaledVector(dir, along), dir, shoulder);
@@ -192,7 +193,7 @@ export function bringTo(
     if (over > 0) at.addScaledVector(short.normalize(), over * k);
   };
   for (let i = 0; i < 14; i++) {
-    if (both > 0) pull(lower, -GRIP, both);
+    if (both > 0) pull(lower, apart, both);
     pull(upper, 0, 1);
   }
   return at;

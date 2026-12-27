@@ -78,7 +78,7 @@ const LINE: Record<TrouserCut, Point[]> = {
 
 /** Round one half: this much of it is outside, the rest lies against the other half. */
 const OUTER = 0.7;
-const DETAIL: [number, number] = [50, 72];
+const DETAIL: [number, number] = [48, 69];
 /**
  * Where the two halves part (m under the waist): low, in a short level piece like jeans, not a sharp V
  * (asked 2026-12-27: "a bit of a horizontal line … a little horizontal gap that's a bit lower").

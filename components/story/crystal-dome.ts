@@ -1,7 +1,7 @@
 /**
  * The crystal domes of the lizard men (docs/specs/drive-story.md, "The camp"): copper crystal grown
  * over a frame, every pane cut like a stone, lit from inside. One drawing for all of them, whatever
- * their number, and one for the shards that hang over the chief's.
+ * their number.
  */
 
 import * as THREE from 'three';
@@ -214,41 +214,5 @@ export function crystalDomes(domes: Dome[]): THREE.Mesh {
   const mesh = new THREE.Mesh(cut.done(), skin());
   mesh.renderOrder = 5;
   mesh.userData.domes = domes.length;
-  return mesh;
-}
-
-/** Long shards that hang in the air in a slow, tilted ring, its middle at its own zero. */
-export function hangingShards(n: number, r: number, size: number): THREE.Mesh {
-  const cut = new Cutter();
-  const zero = new THREE.Vector3(0, -r * 0.35, 0);
-  for (let i = 0; i < n; i++) {
-    const u = chance(i, 1, 2, 5);
-    const a = ((i + 0.5 * u) / n) * Math.PI * 2;
-    const at = new THREE.Vector3(Math.cos(a) * r, (u - 0.5) * r * 0.16, Math.sin(a) * r);
-    const long = size * (0.55 + 0.9 * chance(i, 4, 1, 5));
-    const wide = long * 0.17;
-    const lean = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler((u - 0.5) * 0.5, a, (chance(i, 7, 3, 5) - 0.5) * 0.5),
-    );
-    const put = (x: number, y: number, z: number) =>
-      new THREE.Vector3(x, y, z).applyQuaternion(lean).add(at);
-    const ring = (y: number, k: number) =>
-      Array.from({ length: 6 }, (_, j) => {
-        const b = (j / 6) * Math.PI * 2;
-        return put(Math.cos(b) * k * (j % 2 ? 1 : 0.8), y, Math.sin(b) * k);
-      });
-    const [low, high] = [ring(-long * 0.12, wide), ring(long * 0.28, wide * 0.86)];
-    const [foot, tip] = [put(0, -long * 0.6, 0), put(wide * 0.2, long * 0.55, 0)];
-    for (let j = 0; j < 6; j++) {
-      const k = (j + 1) % 6;
-      const out = low[j].clone().add(low[k]).multiplyScalar(0.5).sub(at);
-      const own = (u + j * 0.17) % 1;
-      cut.face([low[j], low[k], high[k], high[j]], out, zero, r * 2.2, own);
-      cut.face([foot, low[k], low[j]], out, zero, r * 2.2, own);
-      cut.face([tip, high[j], high[k]], out, zero, r * 2.2, own);
-    }
-  }
-  const mesh = new THREE.Mesh(cut.done(), skin());
-  mesh.renderOrder = 6;
   return mesh;
 }

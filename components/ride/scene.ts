@@ -315,7 +315,7 @@ export class RideScene {
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.bias = -0.002;
 
-    this.world = rideWorld();
+    this.world = rideWorld({ hours: !opts.alone });
     this.scene.add(this.world.group);
     const { at, yaw } = opts.alone ?? START;
     this.ride = newRide(this.world.land, at, yaw, opts.rand, opts.game ?? !!opts.alone);
@@ -339,10 +339,7 @@ export class RideScene {
     this.tracks = new Tracks(this.phone ? 500 : 1200, this.world.ground.sand);
     this.tail = new Trail(this.tracks, 'tail', 1);
     const { floor, sand } = this.world.ground;
-    this.feet = new Walker(
-      { leg: 1.2, wide: 0.16 },
-      { floor, sand, tracks: this.tracks, dust: this.dust },
-    );
+    this.feet = new Walker(this.you.build, { floor, sand, tracks: this.tracks, dust: this.dust });
     this.scene.add(this.saber.group);
     this.scene.add(this.fx.group, this.dust.points, this.fire.group, this.tracks.mesh);
     // The first wave's crabs are made now, while the desert loads.

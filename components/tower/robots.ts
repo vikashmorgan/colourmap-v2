@@ -1748,6 +1748,8 @@ function aim(o: THREE.Object3D, down: THREE.Vector3, front: THREE.Vector3) {
 export interface Body {
   frame: Frame;
   build: (m: Smith, F: Frame) => void;
+  /** What it is covered in, when that is not the robots' old paint. */
+  skin?: (env: THREE.Texture | null, heart: { value: number }) => THREE.Material;
 }
 
 /** A robot and its bones. Feet on y 0, facing +z; poses are in a man's size and scaled with it. */
@@ -1766,7 +1768,7 @@ export class TowerRobot {
     env: THREE.Texture | null = null,
     fine = 1,
   ) {
-    const { frame, build } =
+    const { frame, build, skin }: Body =
       typeof kind === 'string' ? { frame: FRAMES[kind], build: BUILD[kind] } : kind;
     this.frame = frame;
     const n = LIMBS + this.frame.arms.length * 3 + 8;
@@ -1781,7 +1783,7 @@ export class TowerRobot {
     }
     for (const g of smith.glass) this.bones[g.bone].add(g.mesh);
     const geo = smith.finish();
-    this.mesh = new THREE.SkinnedMesh(geo, robotSkin(env, this.heart));
+    this.mesh = new THREE.SkinnedMesh(geo, (skin ?? robotSkin)(env, this.heart));
     this.mesh.add(...this.bones);
     this.mesh.bind(
       new THREE.Skeleton(

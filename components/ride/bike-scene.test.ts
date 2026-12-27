@@ -23,8 +23,10 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+import { AIR } from '@/components/space/mars-air';
 import { type BikeEvent, STILL, STOPS } from '@/lib/art/bike-ride';
 import { bikeOf } from '@/lib/art/bikes';
+import { MARS_DAY } from '@/lib/art/mars-night';
 import { BikeScene, type BikeStatus } from './bike-scene';
 
 let s: BikeScene;
@@ -104,6 +106,26 @@ describe('the hover bike, drawn', () => {
     s.bike.speed = 0;
     run(0.5);
     expect(statuses.at(-1)?.door?.href).toBe(town.href);
+  });
+
+  it('rides through the night with its lamp on', () => {
+    const lamp = () => {
+      let power = 0;
+      s.view.group.traverse((o) => {
+        if (o instanceof THREE.SpotLight) power = o.intensity;
+      });
+      return power;
+    };
+    const { day, sunset } = MARS_DAY;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue((day / 2) * 1000);
+    run(0.1);
+    expect(AIR.uNight.value).toBe(0);
+    const noon = lamp();
+    clock.mockReturnValue((day + sunset + 60) * 1000);
+    run(0.1);
+    expect(AIR.uNight.value).toBeGreaterThan(0.9);
+    expect(lamp()).toBeGreaterThan(noon * 10);
+    clock.mockRestore();
   });
 
   it('fits a phone held upright', () => {

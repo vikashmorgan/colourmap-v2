@@ -302,6 +302,8 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
       const speed = (Math.max(0, walk) * TOP_SPEED) / size;
       const pace = paceAt(speed);
       const w = Math.min(1, speed / 0.5);
+      // Faster than his own run, he bends into a sprint.
+      const rush = Math.min(1, Math.max(0, walk - 1.1) / 0.7);
       const still = 1 - w;
       phase = (phase + (Math.min(0.1, Math.max(0, t - (last ?? t))) * speed) / pace.stride) % 1;
       if (at !== undefined) phase = at - Math.floor(at);
@@ -317,12 +319,22 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
       // Standing, his weight is on the right leg.
       const tilt = -0.03 * w * Math.sin(P) - 0.035 * still;
       const twist = 0.075 * w * Math.cos(P);
-      turn(hips, 0.03 * w + 0.1 * pace.run, twist, tilt);
+      turn(hips, 0.03 * w + 0.1 * pace.run + 0.08 * rush, twist, tilt);
       const breath = 0.01 + 0.006 * Math.sin(t * 1.5);
-      turn(bones[CHEST], 0.045 * w + 0.12 * pace.run + breath * still, -twist * 1.9, -tilt * 1.35);
+      turn(
+        bones[CHEST],
+        0.045 * w + 0.12 * pace.run + 0.14 * rush + breath * still,
+        -twist * 1.9,
+        -tilt * 1.35,
+      );
       // He looks about when he stands, a little longer than he needs to.
       const look = 0.42 * still * Math.sin(Math.sin(t * 0.31) * 1.7);
-      turn(bones[HEAD], 0.05 - 0.03 * w - 0.2 * pace.run, look + twist * 1.05, -0.05 * still);
+      turn(
+        bones[HEAD],
+        0.05 - 0.03 * w - 0.2 * pace.run - 0.15 * rush,
+        look + twist * 1.05,
+        -0.05 * still,
+      );
 
       const bend = [0, 1].map((left) => {
         const side = left ? 1 : -1;

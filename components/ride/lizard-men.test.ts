@@ -1,7 +1,6 @@
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { FALL_TIME, type Foe } from '@/lib/art/lizard-ride';
-import { buildLizardMan, cloak, lookOf } from './lizard-men';
+import { buildLizardMan, lookOf } from './lizard-men';
 
 const foe = (o: Partial<Foe> = {}): Foe => ({
   id: 1,
@@ -56,11 +55,4 @@ describe('a lizard man of the desert', () => {
     expect(way).not.toEqual(rest);
     v.dispose();
   });
-});
-
-it('leaves a torn cloak in the sand', () => {
-  const c = cloak(1);
-  expect(c.castShadow).toBe(true);
-  const box = new THREE.Box3().setFromObject(c);
-  expect(box.max.y - box.min.y).toBeGreaterThan(0.7);
 });

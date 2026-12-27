@@ -102,7 +102,7 @@ export function Said({ text, who, film }: { text: string; who?: string; film: bo
         right: 16,
         ...(film
           ? { bottom: 'calc(96px + env(safe-area-inset-bottom))' }
-          : { top: 'calc(96px + env(safe-area-inset-top))' }),
+          : { top: 'calc(128px + env(safe-area-inset-top))' }),
         margin: '0 auto',
         maxWidth: 640,
         textAlign: 'center',
@@ -140,6 +140,13 @@ export interface Aim {
   far: number;
   /** + to your right (radians). */
   side: number;
+}
+
+/** What to do, where there is no one place to go to. */
+export function Task({ text }: { text: string }) {
+  return (
+    <p style={{ margin: 0, fontSize: 16, textShadow: '0 1px 8px rgba(20,12,8,0.9)' }}>{text}</p>
+  );
 }
 
 /** Where to go: its name, how far, and an arrow that turns with you. */

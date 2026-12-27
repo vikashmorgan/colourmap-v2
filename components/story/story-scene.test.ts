@@ -24,9 +24,13 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+vi.mock('@/components/ride/lizard-men', { spy: true });
+
 import * as THREE from 'three';
+import { buildLizardMan } from '@/components/ride/lizard-men';
 import { AIR } from '@/components/space/mars-air';
-import { CAMP, CREST, type DesertEvent, FILM_TIME, GAP, HOLLOW, TALK } from '@/lib/art/story';
+import { MARS_DAY } from '@/lib/art/mars-night';
+import { CAMP, type DesertEvent, FILM_TIME, GAP, ROAM, TALK } from '@/lib/art/story';
 import { StoryScene, type StoryStatus } from './story-scene';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -91,20 +95,22 @@ describe('the opening, drawn', () => {
     expect(s.world.group.getObjectByName('eggs')?.visible).toBe(false);
     s.skip();
     run(0.2);
-    expect(seen.at(-1)?.goal).toMatchObject({ name: 'Climb the dune' });
-    expect(seen.at(-1)?.goal?.far).toBeGreaterThan(50);
+    expect(seen.at(-1)).toMatchObject({ goal: null, task: 'Walk, any way you like' });
+    expect(s.scene.getObjectByName('marker')?.parent?.visible).toBe(false);
     const from = [...s.ride.you.pos];
     run(2, { y: 1 });
     expect(Math.hypot(s.ride.you.pos[0] - from[0], s.ride.you.pos[1] - from[1])).toBeGreaterThan(3);
   });
 
-  it('shows the wide view from the crest, then sends what lives in the sand', () => {
-    put(CREST);
-    run(0.2);
+  it('shows the wide view after a long quiet walk, then sends what lives in the sand', () => {
+    for (let i = 0; i < 90 && !s.tale.film; i++) run(1, { y: 1 });
     expect(s.tale.film?.id).toBe('vista');
+    expect(s.tale.walked).toBeGreaterThanOrEqual(ROAM.view);
+    expect(s.ride.crabs).toHaveLength(0);
     s.skip();
-    run(4);
+    run(9);
     expect(s.ride.crabs.map((c) => c.kind)).toEqual(['scorpion']);
+    const fell = [...s.ride.you.pos];
     s.ride.life = 0;
     run(0.3);
     expect(seen.at(-1)?.lost).toBe(true);
@@ -112,12 +118,19 @@ describe('the opening, drawn', () => {
     run(0.2);
     expect(seen.at(-1)).toMatchObject({ lost: false, step: 'sand', life: 100 });
     expect(s.ride.crabs).toHaveLength(0);
+    // Again from where you fell, not from somewhere else.
+    const { pos } = s.ride.you;
+    expect(Math.hypot(pos[0] - fell[0], pos[1] - fell[1])).toBeLessThan(2);
   });
 
   it('springs the ambush, never with more of them up than may be', () => {
     s.ride.crabs = [];
     (s as unknown as { enter: (x: string) => void }).enter('ambush');
-    put([HOLLOW[0], HOLLOW[1] - 8]);
+    // Far from their camp, and not on the way to it.
+    put([-900, 2560]);
+    run(0.2);
+    expect(s.tale.film).toBeNull();
+    s.tale.walked = ROAM.quiet;
     run(0.2);
     expect(s.tale.film?.id).toBe('rise');
     run(FILM_TIME.rise);
@@ -139,6 +152,7 @@ describe('the opening, drawn', () => {
     s.ride.life = 0;
     run(0.2);
     expect(s.tale.film?.id).toBe('talk');
+    vi.mocked(buildLizardMan).mockClear();
     s.skip();
     expect(s.tale.film?.id).toBe('talk');
     expect(seen.at(-1)?.line).toMatchObject({ who: 'The chief', text: TALK.asks[0] });
@@ -153,6 +167,10 @@ describe('the opening, drawn', () => {
     expect(seen.at(-1)?.line?.text).toBe(TALK.comes);
     run(6);
     expect(s.tale.film?.id).toBe('camp');
+    // Everybody at the camp was made during the talk, one at a time, so that the cut does not stop.
+    expect(vi.mocked(buildLizardMan)).toHaveBeenCalledTimes(
+      s.scene.children.filter((o) => /^(lizardman|chief)$/.test(o.name)).length,
+    );
   });
 
   it('has them all at their fire, and the chief shows you where to go', () => {
@@ -160,6 +178,18 @@ describe('the opening, drawn', () => {
     run(0.2);
     expect(seen.at(-1)?.goal?.name).toBe('Their fire');
     expect(s.ride.crabs).toEqual([]);
+    // People live here: some stand, and somebody walks about.
+    const men = () => s.scene.children.filter((o) => o.name === 'lizardman').map((o) => o.position);
+    const was = men().map((p) => p.clone());
+    expect(was.length).toBeGreaterThanOrEqual(6);
+    run(3);
+    const moved = men().filter((p, i) => p.distanceTo(was[i]) > 0.5);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.length).toBeLessThan(was.length);
+    // The mark lies beside the fire.
+    const mark = s.scene.getObjectByName('marker')?.parent as THREE.Object3D;
+    expect(mark.visible).toBe(true);
+    expect(Math.hypot(mark.position.x - CAMP[0], mark.position.z - CAMP[1])).toBeLessThan(6.5);
     put(CAMP);
     run(0.2);
     expect(s.tale.film?.id).toBe('lights');
@@ -173,16 +203,28 @@ describe('the opening, drawn', () => {
     expect(Math.cos(s.ride.you.yaw - to)).toBeGreaterThan(0.99);
   });
 
-  it('gets dark on the way to the gap, and ends there', () => {
+  it('gets dark on the way to the canyon, and ends there', () => {
     s.skip();
     run(12);
     expect(AIR.uLate.value).toBeGreaterThan(0.6);
-    expect(seen.at(-1)?.goal?.name).toBe('The gap in the rocks');
+    expect(seen.at(-1)?.goal?.name).toBe('The canyon');
     put(GAP);
     run(0.2);
     expect(s.tale.film?.id).toBe('arrive');
     run(FILM_TIME.arrive + 0.2);
     expect(told.at(-1)).toEqual({ type: 'step', step: 'outpost' });
+  });
+
+  it('tells its own evening, whatever the hour on Mars', () => {
+    const { day, sunset } = MARS_DAY;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue((day + sunset + 60) * 1000);
+    s.frame(1 / 30);
+    expect(AIR.uNight.value).toBe(0);
+    clock.mockRestore();
+  });
+
+  it('has somebody standing on the rocks over it', () => {
+    expect(s.scene.getObjectByName('watcher')?.visible).toBe(true);
   });
 
   it('has the mountain with the red light standing where the chief points', () => {

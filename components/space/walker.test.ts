@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
-import { buildRebel } from '@/components/mothership/rebels';
+import { describe, expect, it, vi } from 'vitest';
+import { buildRebel, buildYou } from '@/components/mothership/rebels';
 import { Tracks } from '@/components/ride/tracks';
 import { Dust } from '@/components/space/rally-fx';
 import { SINK, Walker } from './walker';
@@ -101,5 +101,41 @@ describe('feet on the ground', () => {
     expect(hips.position.x * on).toBeGreaterThan(0.03);
     expect(hips.rotation.z * on).toBeGreaterThan(0.05);
     r.dispose();
+  });
+
+  it.each([
+    'yellow',
+    'detective',
+    'lantern',
+  ] as const)('runs with soft knees and never stretches a leg out of its joint: %s', (who) => {
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 404 }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = buildYou(who, null, false);
+    const feet = new Walker(r.build, { floor: () => 0 });
+    const plant = vi.spyOn(feet, 'plant');
+    const hips = new THREE.Vector3();
+    const bent: number[] = [];
+    const high: number[] = [];
+    const step = 1 / 60;
+    for (let t = 0; t < 5; t += step) {
+      r.group.position.z = t * 11;
+      feet.go(r.group, step);
+      r.update(t, 1, feet);
+      if (t < 2) continue;
+      r.group.updateMatrixWorld(true);
+      const { legs, hips: h } = plant.mock.lastCall?.[0] as Parameters<Walker['plant']>[0];
+      high.push(h.getWorldPosition(hips).y);
+      bent.push(...legs.map((leg) => leg.low.rotation.x));
+      for (const leg of legs)
+        for (const v of [...leg.group.quaternion, ...leg.low.quaternion])
+          expect(Number.isFinite(v)).toBe(true);
+    }
+    // Up and down in long jumps, the knee folding well under him and opening again.
+    expect(Math.max(...high) - Math.min(...high)).toBeGreaterThan(0.12);
+    expect(Math.max(...bent)).toBeGreaterThan(1.5);
+    expect(Math.min(...bent)).toBeLessThan(0.6);
+    r.dispose();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });

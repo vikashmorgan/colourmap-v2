@@ -33,7 +33,7 @@ function widen(o: THREE.Object3D, k: number, joints: THREE.Object3D[]) {
  * fine for a walk; folded up behind a stone a stretched thigh would change its length. Here each part
  * is stretched alone. Gives back how wide the hips and the shoulders became.
  */
-function apart({ hips, chest, head, legs, arms }: Dressed): [number, number] {
+export function apart({ hips, chest, head, legs, arms }: Dressed): [number, number] {
   const low = hips.scale.x;
   const high = low * chest.scale.x;
   for (const o of [hips, chest, head]) o.scale.setScalar(1);

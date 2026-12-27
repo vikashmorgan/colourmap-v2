@@ -1,0 +1,76 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { GANG, gangster } from '@/components/tower/gang';
+import { LIMBS, type TowerRobot } from '@/components/tower/robots';
+import { MADE_MEN, type MadeMan, madeMan, STANCES, type StanceName, take } from './made-men';
+import { M } from './skin';
+import { FOREGRIP, GRIP } from './tommy';
+
+const WHO = ['boss', 'gunman'] as const satisfies MadeMan[];
+const men: Record<MadeMan, TowerRobot> = {
+  boss: madeMan('boss', null, 0.4),
+  gunman: madeMan('gunman', null, 0.4),
+};
+const skin = (who: MadeMan) => men[who].group.children[0] as THREE.SkinnedMesh;
+
+describe('the Boss and his gunman', () => {
+  it('are light enough for a phone, and whole', () => {
+    for (const who of WHO) {
+      expect(men[who].triangles, who).toBeGreaterThan(20000);
+      expect(men[who].triangles, who).toBeLessThan(100000);
+      for (const name of ['position', 'normal', 'color', 'aLook']) {
+        const p = skin(who).geometry.getAttribute(name);
+        for (let i = 0; i < p.count; i += 53)
+          expect(Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i)), `${who} ${name}`).toBe(true);
+      }
+    }
+  });
+
+  it('stand on the same bones as the gang, the Boss as big as the old one', () => {
+    const old = gangster('boss', null, 0.4);
+    for (const who of WHO) expect(men[who].bones).toHaveLength(old.bones.length);
+    expect(MADE_MEN.boss.frame.scale).toBe(GANG.boss.frame.scale);
+    expect(MADE_MEN.gunman.frame.scale).toBeLessThan(MADE_MEN.boss.frame.scale);
+    old.dispose();
+  });
+
+  it('are black iron in cloth, with a walnut gun; only the Boss wears much gold', () => {
+    const count = (who: MadeMan, paint: number, colour: string) => {
+      const look = skin(who).geometry.getAttribute('aLook');
+      const tint = skin(who).geometry.getAttribute('color');
+      const c = new THREE.Color(colour);
+      let n = 0;
+      for (let i = 0; i < look.count; i++)
+        if (look.getX(i) === paint && Math.abs(tint.getX(i) - c.r) < 1e-5) n++;
+      return n;
+    };
+    for (const who of WHO)
+      for (const k of ['iron', 'walnut', 'blued', 'glass', 'shirt'] as const)
+        expect(count(who, M[k].paint, M[k].colour), `${who} ${k}`).toBeGreaterThan(0);
+    const gold = (who: MadeMan) => count(who, M.gold.paint, M.gold.colour);
+    expect(gold('boss')).toBeGreaterThan(gold('gunman') * 2);
+  });
+
+  it('keep both feet on the floor in every stance', () => {
+    for (const who of WHO)
+      for (const [name, { pose }] of Object.entries(STANCES[who])) {
+        expect(pose.hands, `${who} ${name}`).toHaveLength(2);
+        for (const f of pose.feet) expect(f.at.y, `${who} ${name}`).toBeCloseTo(0.05);
+      }
+  });
+
+  it('put the left hand on the front grip when the gun takes two', () => {
+    for (const who of WHO)
+      for (const name of Object.keys(STANCES[who]) as StanceName[]) {
+        const s = STANCES[who][name];
+        if (!s.two) continue;
+        take(men[who], who, s);
+        const [left, right] = [men[who].bones[LIMBS + 2], men[who].bones[LIMBS + 5]];
+        // From hand to hand is the way from grip to grip, as big as the gun is.
+        const apart = left.position.clone().sub(right.position);
+        const along = apart.dot(new THREE.Vector3(0, 0, 1).applyQuaternion(right.quaternion));
+        expect(along / FOREGRIP.clone().sub(GRIP).z, `${who} ${name}`).toBeGreaterThan(1.1);
+        expect(along / FOREGRIP.clone().sub(GRIP).z, `${who} ${name}`).toBeLessThan(1.25);
+      }
+  });
+});

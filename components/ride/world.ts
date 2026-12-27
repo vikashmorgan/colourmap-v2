@@ -55,7 +55,8 @@ export function looseRocks(group: THREE.Group): Post[] {
   return out;
 }
 
-export function rideWorld(): RideWorld {
+/** `hours`: whether day and night pass here. The story tells its own evening, so there they do not. */
+export function rideWorld({ hours = true } = {}): RideWorld {
   const group = new THREE.Group();
   const ground = new Ground();
   const rocks = boulders();
@@ -117,7 +118,7 @@ export function rideWorld(): RideWorld {
     },
     update(t, camera) {
       const now = worldTime();
-      stepAir(t, nightAt(now), greenAt(now));
+      stepAir(t, hours ? nightAt(now) : 0, hours ? greenAt(now) : 0);
       tick(devils, t);
       tick(wall, t);
       tick(walkers, t);

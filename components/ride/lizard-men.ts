@@ -18,60 +18,6 @@ const LOOKS: DesertLizard[] = ['cape', 'scarf', 'shawl', 'bare'];
 export const lookOf = (kind: LizardManKind, look: number): DesertLizard =>
   kind === 'chief' ? 'chief' : LOOKS[look % LOOKS.length];
 
-/** Burgundy the sun has bleached, with bands of ochre and old cream. */
-const CLOTH = ['#6b2a28', '#7a3430', '#5a2224', '#a8793e', '#6b2a28', '#c9b08a'];
-const HEM = 11;
-
-function cloth(geo: THREE.BufferGeometry, colours: THREE.Color[]): THREE.Mesh {
-  const c = new Float32Array(colours.length * 3);
-  colours.forEach((k, i) => {
-    k.toArray(c, i * 3);
-  });
-  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(
-    geo,
-    inAir(
-      new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.95,
-        side: THREE.DoubleSide,
-      }),
-      { ownSand: true },
-    ),
-  );
-  m.castShadow = true;
-  return m;
-}
-
-/** A cloak from the neck to the thighs, open in front, its hem torn. Its origin is the neck. */
-export function cloak(look: number): THREE.Mesh {
-  const [round, down] = [30, HEM];
-  const pos: number[] = [];
-  const colours: THREE.Color[] = [];
-  const index: number[] = [];
-  for (let j = 0; j <= down; j++)
-    for (let i = 0; i <= round; i++) {
-      const v = j / down;
-      // From one side of the chest round the back to the other.
-      const a = 0.62 + (i / round) * (Math.PI * 2 - 1.24);
-      const fold = Math.sin(a * 9 + look) * 0.035 * v + Math.sin(a * 4 + look * 2) * 0.03 * v;
-      const r = 0.12 + 0.24 * Math.sqrt(Math.min(1, v * 3.2)) + 0.1 * v + fold;
-      const torn = j === down ? Math.abs(Math.sin(i * 2.3 + look)) * 0.16 : 0;
-      pos.push(Math.sin(a) * r, 0.03 - v * 0.98 + torn, Math.cos(a) * r * 0.8);
-      const band = CLOTH[j === 8 ? 3 : j === 9 && i % 4 < 2 ? 5 : (i + look) % 3];
-      colours.push(new THREE.Color(band).multiplyScalar(0.85 + 0.15 * Math.sin(a * 9 + look)));
-      if (j < down && i < round) {
-        const k = j * (round + 1) + i;
-        index.push(k, k + round + 1, k + 1, k + 1, k + round + 1, k + round + 2);
-      }
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(index);
-  return cloth(g, colours);
-}
-
 export interface LizardManView extends FoeView {
   readonly who: DesertLizard;
   /** He shows the way to a place with his free arm, or lets it down. */

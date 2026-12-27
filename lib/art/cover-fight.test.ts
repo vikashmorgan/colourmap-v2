@@ -329,6 +329,20 @@ describe('the Robot Mafia', () => {
     expect(leapt).toBe(true);
   });
 
+  it('has the Boss and his gunman wait on their feet, side by side', () => {
+    const d = newCoverFight(COVER_STAGES.length - 1);
+    const [boss, tommy] = (['boss', 'tommy'] as const).map((k) =>
+      d.robots.find((r) => r.kind === k),
+    );
+    expect(boss?.out).toBe(1);
+    expect(tommy?.out).toBe(1);
+    expect(
+      Math.hypot(...[0, 1].map((i) => (boss?.pos[i] ?? 99) - (tommy?.pos[i] ?? 0))),
+    ).toBeLessThan(6);
+    expect(TRAITS.tommy.life).toBeGreaterThan(TRAITS.mask.life);
+    expect(TRAITS.tommy.life).toBeLessThan(TRAITS.boss.life / 2);
+  });
+
   it('has the Boss wait on his feet, and call for more with half his life gone', () => {
     const d = hidden(COVER_STAGES.length - 1);
     const boss = d.robots.find((r) => r.kind === 'boss');
