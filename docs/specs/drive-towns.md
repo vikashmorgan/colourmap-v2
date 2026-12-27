@@ -3,11 +3,11 @@
 Routes: `/rebel-town`, `/pirate-town`. Rules: `lib/art/faction-towns.ts` (where, what),
 `lib/art/town-walk.ts` (walking), `lib/art/town-dunes.ts`,
 `lib/art/town-people.ts`, `lib/art/rebel-plan.ts` (the Rebels' rings), `lib/art/rebel-decks.ts` (what you
-walk on there that is not sand). Buildings: `components/space/town-kit.ts`,
+walk on there that is not sand), `lib/art/monks.ts` (where the monks sit). Buildings: `components/space/town-kit.ts`,
 `components/space/plane-parts.ts`, `components/space/plane-houses.ts`,
 `components/space/rebel-town.ts`, `rebel-ship.ts`, `town-walls.ts`, `town-lights.ts`, `town-liquid.ts`,
 `town-wires.ts`, `pirate-town.ts` beside it. Scene: `components/town/scene.ts`,
-`components/town/folk.ts`, `neon-folk.ts`, `folk-out.ts`. Panel: `components/TownWalk.tsx`.
+`components/town/folk.ts`, `neon-folk.ts`, `folk-out.ts`, `monks-out.ts`. Panel: `components/TownWalk.tsx`.
 
 ## Why
 
@@ -142,6 +142,28 @@ level higher. And half buried in sand".
   all in one drawing.
 - The camera stays under the tent, the arches and the passage's roof, and never goes through them.
 - Beyond 48 m nothing inside is drawn.
+
+### The monks
+
+Asked 2026-12-27, with a picture of a chrome robot in a monk's robe: "a robot like this somewhere with an
+orange robe, meditating and praying. It doesn't need to have too much of a perfect face features";
+"inside the cities or the rebel settlements"; "with like candles and lights around them, or orange neon
+circles around them".
+
+- **Four robots sit in the Rebel town**, two praying with their hands together, two at rest with their hands open in
+  the lap: three together in the south, looking at the square, and one alone in the north, whom you find
+  on your way round. Where, and in what: `lib/art/monks.ts`.
+- **The robot** (`components/mothership/monk.ts`): worn dark chrome, a plain calm head with closed eyes, a small
+  nose and a line for a mouth, one shoulder and arm bare, the frame hands of the Rebels. An orange robe
+  (saffron, rust or amber) hangs from the other shoulder and lies over the crossed legs. No sign or
+  letter on any of it.
+- **Round them** (`components/space/prayer-lights.ts`): each sits on an iron plate in a ring of orange neon.
+  Behind each place the mouth of an old engine stands on end in the sand with two more rings of neon in
+  it. Wax candles stand about in loose heaps, each with its own flame. No strings of small lights.
+- They breathe, and those who pray bow slowly every 16 s. They never look at you. You walk round them,
+  and can stand right before them.
+- Within 34 m the nearest three are drawn in full (two within 16 m on a phone), the others as small shapes.
+- It is no temple: those are still put aside (Rules).
 
 ### The Pirate town
 

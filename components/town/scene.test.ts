@@ -39,6 +39,7 @@ import {
   SHIP_HALL,
   type TownSide,
 } from '@/lib/art/faction-towns';
+import { inPlace, MONKS, PRAYER_PLACES } from '@/lib/art/monks';
 import { HEARTH } from '@/lib/art/outpost';
 import { TownScene, type TownStatus } from './scene';
 
@@ -239,6 +240,27 @@ describe('the Rebel town as a place of its own', () => {
     // Whoever leans on a mast stands closer to it than you can walk.
     for (const { x, z } of REBEL_DEEDS)
       expect(scene.map?.nearest(x, z, 0.6), `${x} ${z}`).not.toBeNull();
+  });
+
+  it('has monks at prayer by their candles, whom you can walk up to but not through', () => {
+    const monks = () => {
+      const all: THREE.Object3D[] = [];
+      scene.scene.traverse((o) => o.userData.monk && all.push(o));
+      return all;
+    };
+    expect(monks()).toHaveLength(MONKS.length);
+    run(0.1);
+    expect(monks().filter((o) => o.visible)).toEqual([]);
+    for (const p of PRAYER_PLACES) {
+      expect(scene.map?.free(p.x, p.z)).toBe(false);
+      const before = inPlace(p, [0, 4]);
+      expect(scene.map?.free(...before), `${before}`).toBe(true);
+      scene.walker.pos = before;
+      run(0.2);
+      const near = monks().filter((o) => o.visible);
+      expect(near.length).toBeGreaterThan(0);
+      expect(near.length).toBeLessThanOrEqual(2);
+    }
   });
 
   it('fits a tall phone with a wider lens', () => {
