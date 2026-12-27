@@ -35,7 +35,6 @@ import {
   isCape,
   isLamp,
   LIGHTS,
-  loadBuild,
   MOUTHS,
   PACK_CHOICES,
   PADS,
@@ -44,7 +43,6 @@ import {
   type RobotBuild,
   SIZES,
   STARTS,
-  saveBuild,
   shuffled,
   TOPS,
   TRIMS,
@@ -52,6 +50,7 @@ import {
   TROUSER_CUTS,
   takesMouth,
 } from '@/lib/art/robot-build';
+import { keepRobot, loadRobot, meetRobot } from '@/lib/my-robot';
 
 /** The areas of the strip, each with a lamp of its own colour; Paint's wears the robot's paint. */
 const TABS = [
@@ -183,15 +182,6 @@ const CSS = `
   @media (max-width: 380px) { .rb-head h1, .rb-head .rb-pill { font-size: 13px; } }
 `;
 
-function storage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    // Storage is closed in this browser: the robot lasts as long as the page.
-    return null;
-  }
-}
-
 function Choices({ pots, children }: { pots?: boolean; children: ReactNode }) {
   return <div className={pots ? 'rb-choices rb-pots' : 'rb-choices'}>{children}</div>;
 }
@@ -212,10 +202,18 @@ export default function RobotBuilder() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const first = loadBuild(storage());
+    const first = loadRobot();
     buildRef.current = first;
     setBuild(first);
     let gone = false;
+    // A newer one may be in your account, from another device.
+    void meetRobot().then((newest) => {
+      if (gone || buildRef.current !== first) return;
+      if (JSON.stringify(newest) === JSON.stringify(first)) return;
+      buildRef.current = newest;
+      setBuild(newest);
+      sceneRef.current?.setRobot(newest);
+    });
     const frameIt = () => {
       const panel = panelRef.current?.getBoundingClientRect();
       const [w, h] = [canvas.clientWidth, canvas.clientHeight];
@@ -271,7 +269,7 @@ export default function RobotBuilder() {
       const b = { ...buildRef.current, ...next };
       buildRef.current = b;
       setBuild(b);
-      setKept(saveBuild(storage(), b));
+      setKept(keepRobot(b));
       sceneRef.current?.setRobot(b);
       look();
     },

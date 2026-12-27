@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BUILD_KEY,
   DEFAULT_BUILD,
   EARS,
   EYES,
@@ -8,35 +7,15 @@ import {
   hexOf,
   isCape,
   LIGHTS,
-  loadBuild,
   MOUTHED,
   PAINTS,
   STARTS,
-  saveBuild,
   shuffled,
   TRIMS,
   takesMouth,
   toBuild,
 } from './robot-build';
 
-const memory = (kept: string | null = null) => {
-  const box: Record<string, string> = kept === null ? {} : { [BUILD_KEY]: kept };
-  return {
-    box,
-    getItem: (k: string) => box[k] ?? null,
-    setItem: (k: string, v: string) => {
-      box[k] = v;
-    },
-  };
-};
-const closed = {
-  getItem: () => {
-    throw new Error('closed');
-  },
-  setItem: () => {
-    throw new Error('closed');
-  },
-};
 /** The same row of chances every time. */
 const dice = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -73,21 +52,6 @@ describe('the robot you build', () => {
     expect(
       toBuild({ head: 'bell', eyes: 'slits', main: '#ABCDEF', second: 'red', more: 1 }),
     ).toEqual({ ...DEFAULT_BUILD, head: 'bell', main: '#abcdef' });
-  });
-
-  it('comes back as it was left', () => {
-    const store = memory();
-    const mine = { ...DEFAULT_BUILD, head: HEADS[3].id, back: 'rocket' } as const;
-    expect(saveBuild(store, mine)).toBe(true);
-    expect(loadBuild(store)).toEqual(mine);
-  });
-
-  it('opens with the first robot when nothing can be read, and says when nothing is kept', () => {
-    expect(loadBuild(null)).toEqual(DEFAULT_BUILD);
-    expect(loadBuild(memory('{broken'))).toEqual(DEFAULT_BUILD);
-    expect(loadBuild(closed)).toEqual(DEFAULT_BUILD);
-    expect(saveBuild(null, DEFAULT_BUILD)).toBe(false);
-    expect(saveBuild(closed, DEFAULT_BUILD)).toBe(false);
   });
 
   it('makes others by chance: whole, in the same place, in two paints, never with a red crest', () => {

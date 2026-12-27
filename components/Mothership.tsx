@@ -28,6 +28,7 @@ import { SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { DEFAULT_SHIP_LOOK, type ShipLook, shipLook } from '@/lib/art/space-paint';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
+import { meetRobot } from '@/lib/my-robot';
 
 /** Where the triangle gate leads. */
 const OUT_TO_SPACE = '/geometry-field/space?from=hangar';
@@ -157,9 +158,11 @@ export default function Mothership() {
       sceneRef.current.pad = padOf(keys);
     };
     // three.js is loaded only here, in the browser.
-    import('@/components/mothership/scene')
-      .then(({ MothershipScene }) => {
+    // Your robot comes with it, from your account if it is newer there.
+    Promise.all([import('@/components/mothership/scene'), meetRobot()])
+      .then(([{ MothershipScene }]) => {
         if (gone) return;
+        setCape(loadMainCape());
         try {
           scene = new MothershipScene(canvas, {
             side,

@@ -218,8 +218,9 @@ export function poncho(
     g,
     mats.weave,
     [chest, arms[0].group, arms[1].group],
-    ({ x, y }) => {
-      const k = lift(x, y);
+    ({ x, y, z }) => {
+      // A whole one has no slits to give way: its back hangs on when an arm goes forward.
+      const k = lift(x, y) * (cloth.whole ? 1 - 0.8 * ease(-z, -0.02, 0.1) : 1);
       return [
         [0, 1 - k],
         [x > 0 ? 1 : 2, k],

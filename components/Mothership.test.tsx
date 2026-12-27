@@ -113,7 +113,7 @@ describe('Mothership', () => {
     expect(screen.getByTestId('room').textContent).toBe('Temple');
   });
 
-  it('makes you the yellow robot, the others a tap away each, and back', async () => {
+  it('makes you your robot, the others a tap away each, and back', async () => {
     // A choice kept by the first version of this button no longer counts.
     localStorage.setItem('drive.space.character', 'shades');
     const s = await mount();
@@ -128,7 +128,7 @@ describe('Mothership', () => {
     cleanup();
     const again = await mount();
     expect(again.who).toBe('shades');
-    fireEvent.click(screen.getByRole('button', { name: 'Play as the yellow robot' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as your robot' }));
     expect(again.who).toBe('yellow');
   });
 

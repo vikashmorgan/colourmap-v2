@@ -50,7 +50,7 @@ One line of story runs through these steps. Every step but the crash can be play
    on the mountain. Walking about in the outpost is not in the story yet.
 9. **The first mission: the radio tower.** Asked 2026-12-27 for "game link and first mission and story
    mode. Make sure it plays with character I made. Save checkpoints." The way up the mountain from cover
-   (`drive-tower-cover.md`), as the yellow robot: four stretches of the Robot Mafia, then up the tower and
+   (`drive-tower-cover.md`), as your robot: four stretches of the Robot Mafia, then up the tower and
    out to the view. **Go on** there ends what is made so far.
 
 - **How they hold themselves.** Each lizard man has a stance of his own. The bare one is folded low over
@@ -76,8 +76,10 @@ One line of story runs through these steps. Every step but the crash can be play
 - **Your ship.** In the story it is sand, chrome and copper, whatever you chose elsewhere (asked 2026-12-27:
   "spaceship is sand chrome copper colour"): sand paint, a chrome nose with a copper collar, copper wing
   tips behind a chrome line. Its shape, reactors and neon stay yours.
-- **Who you are.** The yellow robot (`yellow`), whoever is chosen in the rest of the game. Chosen by Vikash
-  2026-12-27: "He doesn't know who he is". He wakes with a man's memories and no name. The memories and what
+- **Who you are.** The robot you built in the robot builder, and the yellow robot until you build one, whoever
+  is chosen in the rest of the game (asked 2026-12-27: "Okay, make ability to play the robot we made. That's
+  the one we use for the story mode."). It is the same in the fight at the tower, coat, cape and all. Signed
+  in, he comes along from your other devices. Chosen by Vikash 2026-12-27: "He doesn't know who he is". He wakes with a man's memories and no name. The memories and what
   he feels are his own and he never doubts them; what he looks for is the name. The chief's question is the
   first time anyone asks. The robot detective in the hat is somebody else: he finds people, and the chief
   sends you to him. He is not met yet.

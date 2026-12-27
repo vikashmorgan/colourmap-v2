@@ -24,6 +24,7 @@ import { TowerMusic } from '@/components/tower/music';
 import { COVER_STAGES, GUN, LONG_SECOND, type Part } from '@/lib/art/cover-fight';
 import { coverCue } from '@/lib/art/cover-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import { meetRobot } from '@/lib/my-robot';
 
 const CREAM = '#F5ECDC';
 const type = 'var(--font-cowboy), "Courier New", monospace';
@@ -165,8 +166,12 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
       fire(false);
     };
     // three.js is loaded only here, in the browser.
-    import('@/components/cover/scene')
-      .then(({ CoverScene }) => {
+    // The robot you built may be newer in your account than on this device.
+    Promise.all([
+      import('@/components/cover/scene'),
+      first.current.who === 'yellow' ? meetRobot() : null,
+    ])
+      .then(([{ CoverScene }]) => {
         if (gone) return;
         const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
         const { begin } = first.current;

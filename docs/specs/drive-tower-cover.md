@@ -13,14 +13,14 @@ the first mission, before there is a light blade.
 
 ## You
 
-- The detective with his sidearm, or in the story the yellow robot with his three-ring ray gun, in the same
-  poses: seven shots, then he fills it himself, sooner behind cover.
+- The detective with his sidearm, or in the story the robot you built (the yellow one until you build another)
+  with a three-ring ray gun, in the same poses: seven shots, then he fills it himself, sooner behind cover.
 - Left thumb walks. Right thumb aims. Hold **Fire** to come out and shoot, let go to hide.
 - Walk up to a rock or a scrap wall and he hides behind it: back against a high one, crouched behind a low one. At its
   end he leans round the edge; in the middle of a low one he rises over the top.
 - Push ahead and he runs to the next rock, also from the open while they shoot at him. A line of light lies along its foot.
 - You look over his shoulder. A shack or a rock behind him brings you closer, you are never inside it. A little
-  light falls on the yellow robot from behind, so that his paint shows in the dusk.
+  light falls on your robot from behind, so that his paint shows in the dusk.
 - Out of trouble for a few seconds, he mends. When he falls he begins the same stretch again.
 
 ## The Robot Mafia

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BACK, type CoverSide, type CoverStance } from '@/lib/art/cover-poses';
+import { DEFAULT_BUILD, type RobotBuild, STARTS } from '@/lib/art/robot-build';
 import { Gunman, type GunmanState } from './detective-gunman';
 import { YellowPuppet } from './yellow-puppet';
 
 const DT = 1 / 60;
-const enter = (stance: CoverStance, side: CoverSide = 0, out = 0) => {
-  const him = new Gunman(null, new YellowPuppet(null, false));
+const enter = (stance: CoverStance, side: CoverSide = 0, out = 0, build?: RobotBuild) => {
+  const him = new Gunman(null, new YellowPuppet(null, false, build));
   const yaw = stance === 'low' || stance === 'wall' ? Math.PI : 0;
   const s: GunmanState = { stance, side, out, aim: { yaw, pitch: 0 }, move: [0, 0] };
   for (let t = 0; t < 1; t += DT) him.update(DT, s);
@@ -47,5 +48,27 @@ describe('the yellow robot in the detective’s poses', () => {
   it('leans round either edge until the gun clears it', () => {
     for (const side of [1, -1] as const)
       expect(enter('wall', side, 1).muzzle().at.x * side).toBeGreaterThan(0.36);
+  });
+});
+
+describe('the robot you built in the detective’s poses', () => {
+  const built: [string, RobotBuild][] = [
+    ...STARTS.map((s): [string, RobotBuild] => [s.name, { ...DEFAULT_BUILD, ...s.build }]),
+    ['slim', { ...DEFAULT_BUILD, build: 'slim', cut: 'boots' }],
+    ['big in a cape', { ...DEFAULT_BUILD, build: 'big', cut: 'boots', back: 'cape' }],
+    ['in a long coat', { ...DEFAULT_BUILD, coat: 'captain' }],
+  ];
+
+  it.each(built)('%s: gun in his fist, feet on the floor, head behind the stone', (_, build) => {
+    for (const stance of ['stand', 'crouch', 'low'] as const) {
+      const him = enter(stance, 0, 0, build);
+      const { arms, legs } = him.puppet.rig.joints;
+      expect(at(arms[1].tip).distanceTo(at(him.gun.group))).toBeLessThan(0.17);
+      for (const l of legs) {
+        expect(at(l.tip).y).toBeGreaterThan(0.02);
+        expect(at(l.tip).y).toBeLessThan(0.24);
+      }
+      if (stance === 'low') expect(him.eye().y).toBeLessThan(1);
+    }
   });
 });

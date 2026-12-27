@@ -14,6 +14,7 @@ import { type Answer, type DesertEvent, type Step, TALK } from '@/lib/art/story'
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
+import { meetRobot } from '@/lib/my-robot';
 import { AMBER, Bar, fireLook, pill, Said, Stage, ThumbStick } from './hud';
 import type { Score } from './score';
 import type { StoryScene, StoryStatus } from './story-scene';
@@ -91,8 +92,9 @@ export default function StoryDesert({
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('./story-scene')
-      .then(({ StoryScene }) => {
+    // The robot you built may be newer in your account than on this device.
+    Promise.all([import('./story-scene'), meetRobot()])
+      .then(([{ StoryScene }]) => {
         if (gone) return;
         const scene = new StoryScene(canvas, {
           step: first.current,

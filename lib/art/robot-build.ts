@@ -475,26 +475,6 @@ export function shuffled(now: RobotBuild, chance: () => number = Math.random): R
 }
 
 export const BUILD_KEY = 'robot-builder:robot';
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
-
-export function loadBuild(store: Store | null): RobotBuild {
-  try {
-    return toBuild(JSON.parse(store?.getItem(BUILD_KEY) ?? 'null'));
-  } catch {
-    // Storage is closed, or what is in it is not ours: start with the first robot.
-    return DEFAULT_BUILD;
-  }
-}
-
-/** False when this browser keeps nothing. */
-export function saveBuild(store: Store | null, build: RobotBuild): boolean {
-  try {
-    store?.setItem(BUILD_KEY, JSON.stringify(build));
-    return !!store;
-  } catch {
-    return false;
-  }
-}
 
 /** The hex of a choice that is a colour. */
 export const hexOf = <H extends string | null>(
