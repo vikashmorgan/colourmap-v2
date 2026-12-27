@@ -12,8 +12,9 @@ import { REBEL_TOWN } from '@/lib/art/faction-towns';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { carpet, type Design } from './carpets';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
-import { inTvLight, oldTv, plain, Screens, TV_BLUE, tvWall } from './old-tvs';
+import { inTvLight, oldTv, plain, Screens, TV_GLOW, tvWall } from './old-tvs';
 import { body, engine, LINING, PAINTED, pane, STEEL, skin, steel } from './plane-parts';
+import { RING_GLSL, reactorLight, reactorShell } from './shop-reactor';
 import {
   type CameraSpot,
   cameras,
@@ -41,8 +42,8 @@ const FAR = 70;
 const DOOR = 1.75;
 /** How far back the shelf behind the counter stands. */
 const SHELF = -8.05;
-/** How fast the great fan turns: slowly, in what is left of the wind. */
-const FAN_SPEED = 0.45;
+/** Where the reactor hangs: the middle of its mouth, straight before you as you come in. */
+const HEART = { x: -7.9, y: 3.1 } as const;
 const TIN = { sand: '#cfc6b8', copper: '#9c5a34', burnt: '#5d3a28', iron: '#2c1d15' } as const;
 const LIGHT = {
   neon: ['#ff9440', 1.7],
@@ -78,6 +79,8 @@ export function electronicsShop(f: TownForge, smoke: Smoke[]) {
     porch(shell);
     sign(shell);
     roof(shell, smoke);
+    shell.at(HEART.x, HEART.y, 0, 0, () => reactorShell(shell));
+    shell.lamp(HEART.x + 1, HEART.y, 0, 5, 0.8, 0);
   });
   const spots = { fans: [] as FanSpot[], cameras: [] as CameraSpot[] };
   here(goods, () => {
@@ -91,8 +94,8 @@ export function electronicsShop(f: TownForge, smoke: Smoke[]) {
   f.spills.push(...lamps.filter((l) => l.halo > 0 && l.at.y > 5.5));
 
   const tin = inTvLight(sheetSkin('shop', '1.0, 0.45, 0.13'), [
-    { at: place(o, x, -0.1, 2.5, 4.3), way: turned(x, 1, 0), power: 3 },
-    { at: place(o, x, -3.2, 2.4, 1.9), way: turned(x, 0, -1), power: 2.2 },
+    { at: place(o, x, -0.1, 2.5, 4.3), way: turned(x, 1, 0), power: 2 },
+    { at: place(o, x, -3.2, 2.4, 1.9), way: turned(x, 0, -1), power: 1 },
   ]);
   const finish = (g: TownForge) => {
     const made = g.finish(sun, [], lamps, tin);
@@ -103,7 +106,7 @@ export function electronicsShop(f: TownForge, smoke: Smoke[]) {
     });
     return made;
   };
-  all.add(finish(shell), screens.finish(), blue(f), dust(f));
+  all.add(finish(shell), screens.finish(), glow(f), dust(f));
   // Two lengths of linen, drawn back from the counter.
   for (const [a, b] of [
     [-1.95, -2.85],
@@ -114,6 +117,7 @@ export function electronicsShop(f: TownForge, smoke: Smoke[]) {
       loose: 0.5,
     });
 
+  f.at(HEART.x, HEART.y, 0, 0, () => all.add(reactorLight(f)));
   carpets(f);
 
   // What is on the shelves is only there when you are near enough to see it.
@@ -252,14 +256,14 @@ function drifts(f: TownForge) {
 
 /**
  * The carpets (asked 2026-12-27: "the shops, ils ont des tapis. Un peu en mode marocain"): a runner on the
- * way in, others laid askew over its end and before the counter, one on the porch, and one hung up.
+ * way in, others laid askew behind it and before the counter, one on the porch, and one hung up.
  */
 function carpets(f: TownForge) {
   const floor = 0.075;
   for (const [i, [x, z, turn, wide, long, design]] of (
     [
-      [-2.6, 0.1, HALF + 0.04, 2.1, 4.4, 'boujad'],
-      [-5.7, -0.5, 0.22, 2.2, 3.6, 'beni'],
+      [-2.3, 0.1, HALF + 0.04, 2.1, 3.9, 'boujad'],
+      [-5.85, -0.35, 0.1, 2.2, 3.6, 'beni'],
       [-3.4, -4.3, -0.12, 2, 3.4, 'kilim'],
       [1.5, -0.2, 0.08, 1.9, 3.1, 'garden'],
     ] as [number, number, number, number, number, Design][]
@@ -439,13 +443,13 @@ function televisions(f: TownForge, screens: Screens) {
   f.at(0.95, 0, -DOOR - 1.15, 0.35, () => {
     f.box([0.8, 0.62, 1.1], [-0.4, 0, 0], 'burnt', { plate: 0.8 });
     f.at(0, 0.62, 0, 0, () =>
-      oldTv(f, screens, { w: 1.15, h: 0.95, on: 'plane', seed: 0.31, ears: true }),
+      oldTv(f, screens, { w: 1.15, h: 0.95, on: 'saturn', seed: 0.31, ears: true }),
     );
   });
   // And two high on the back wall.
   for (const [z, s, on] of [
     [-5.6, 0.42, 'wave'],
-    [-4.3, 0.9, 'dunes'],
+    [-4.3, 0.9, 'ship'],
   ] as const)
     f.at(back(4.1) + 1.25, 4.1, z, 0, () => oldTv(f, screens, { w: 1.2, h: 1, on, seed: s }));
   f.box([1.1, 0.07, 2.9], [back(4.1) + 0.75, 4.02, -4.95], 'iron');
@@ -513,7 +517,7 @@ function robots(here: (build: () => void) => void, f: TownForge) {
   arm(1, 0.45, '#c79a2e', '#5d3a28', [-4.6]);
 }
 
-/** The great fan at the end of the way in, three on the end wall, and what leans about. */
+/** Three fans on the end wall, and what leans about. */
 function fanShelves(f: TownForge, out: FanSpot[]) {
   const way = (a: number, b: number) => {
     const o = f.where(0, 0, 0);
@@ -545,12 +549,9 @@ function fanShelves(f: TownForge, out: FanSpot[]) {
           { seg: 32, plate: 1.2 },
         ),
       );
-      f.shaft([r * 1.02, r * 1.02, 0.04], [0, -0.3, 0], r > 1.5 ? 'window' : 'burnt', { seg: 28 });
+      f.shaft([r * 1.02, r * 1.02, 0.04], [0, -0.3, 0], 'burnt', { seg: 28 });
     });
   };
-  // Through the door you look straight at it, with the evening behind its blades.
-  hang(back(3.1) + 1, 3.1, 0, 2, FAN_SPEED, 1, 0);
-  f.lamp(back(3.1) + 2.1, 3.1, 0, 5, 0.7, 0);
   const end = -HULL.half + 0.42;
   hang(-3, 4.2, end, 1, 1.3, 0, 1);
   hang(-5.6, 4.6, end, 0.8, -0.8, 0, 1);
@@ -586,7 +587,7 @@ function lookers(f: TownForge, out: CameraSpot[]) {
 }
 
 /** The light of the screens on the sand before the shop. */
-function blue(f: TownForge): THREE.Mesh {
+function glow(f: TownForge): THREE.Mesh {
   const spots = [
     [1.8, 3.8, 4.6, 0.42],
     [4.6, 4.2, 6.5, 0.4],
@@ -594,17 +595,17 @@ function blue(f: TownForge): THREE.Mesh {
     const p = f.where(x, 0, z);
     return { x: p.x, z: p.z, r, power };
   });
-  return pools(spots, () => f.where(0, 0, 0).y, TV_BLUE);
+  return pools(spots, () => f.where(0, 0, 0).y, TV_GLOW);
 }
 
 /**
- * Light you can see, because of the dust in it: the cone under the lamp, and the evening that
- * comes in between the blades of the great fan.
+ * Light you can see, because of the dust in it: the cone under the lamp, and what comes
+ * out of the reactor.
  */
 function dust(f: TownForge): THREE.Mesh {
   const [pos, nor, at, idx]: number[][] = [[], [], [], []];
   const seg = 36;
-  // A hollow cone from a to b. `kind`: 0 the lamp, 1 the fan.
+  // A hollow cone from a to b. `kind`: 0 the lamp, 1 the reactor.
   const cone = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, kind: number) => {
     const first = pos.length / 3;
     const q = new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), b.clone().sub(a).normalize());
@@ -632,7 +633,7 @@ function dust(f: TownForge): THREE.Mesh {
   };
   const { x, y, z, r } = LAMP;
   cone(V(x, y + 0.1, z), V(x, 0.1, z), r * 0.8, 2.3, 0);
-  cone(V(back(3.1) + 1.3, 3.1, 0), V(-1.6, 1.2, 0), 1.9, 2.1, 1);
+  cone(V(HEART.x + 0.2, HEART.y, 0), V(-2.2, 1.6, 0), 1.7, 2.3, 1);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -649,6 +650,7 @@ function dust(f: TownForge): THREE.Mesh {
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: `varying vec3 vAt; varying vec3 vN; varying vec3 vW; ${AIR_GLSL}
+        ${RING_GLSL}
         void main(){
           vec3 eye = normalize(cameraPosition - vW);
           // Thickest through its middle, nothing at its edge.
@@ -659,10 +661,9 @@ function dust(f: TownForge): THREE.Mesh {
           vec3 c = vec3(1.0, 0.56, 0.23);
           float k = 0.34 * pow(1.0 - vAt.x, 0.8);
           if (vAt.z > 0.5) {
-            // The blades cut it, and the cuts go round with them.
-            float cut = 0.5 + 0.5 * cos((vAt.y * 6.2832 * 16.0) + uAirT * ${(FAN_SPEED * 16).toFixed(2)});
-            k = 0.3 * (0.35 + 0.65 * cut) * (1.0 - vAt.x);
-            c = vec3(1.0, 0.44, 0.16);
+            // It breathes with the rings.
+            k = 0.17 * ringGlow(1.0, uAirT) * (1.0 - vAt.x);
+            c = vec3(1.0, 0.36, 0.09);
           }
           // Not in your face when you stand in it.
           k *= smoothstep(0.4, 2.4, distance(cameraPosition, vW));

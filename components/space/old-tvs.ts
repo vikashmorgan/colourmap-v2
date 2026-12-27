@@ -11,21 +11,31 @@ import { AIR, AIR_GLSL } from './mars-air';
 import { PAINTED } from './plane-parts';
 import { type TownForge, V } from './town-kit';
 
-/** What is on: snow, a test card, the dunes at sunset, a wave, a small plane crossing, or nothing. */
-export const PROGRAMMES = ['snow', 'card', 'dunes', 'wave', 'plane', 'off'] as const;
+/** What is on: snow, a test card, the dunes at sunset, a wave, a small plane crossing, a spaceship (or a
+ * saucer) among the stars, Saturn, or nothing. */
+export const PROGRAMMES = [
+  'snow',
+  'card',
+  'dunes',
+  'wave',
+  'plane',
+  'ship',
+  'saturn',
+  'off',
+] as const;
 export type Programme = (typeof PROGRAMMES)[number];
 /** Which come up how often: most sets are quiet. */
 const LISTING: readonly Programme[] = [
   'dunes',
-  'snow',
+  'ship',
   'wave',
+  'saturn',
+  'snow',
+  'ship',
+  'card',
+  'saturn',
   'off',
-  'card',
-  'plane',
-  'snow',
-  'dunes',
-  'card',
-  'wave',
+  'ship',
   'plane',
 ];
 /** Every so many seconds the eye comes, and it stays this long (s). */
@@ -141,6 +151,53 @@ function screenSkin(): THREE.ShaderMaterial {
         float cloud = airNoise(vec2(p.x * 1.6 + t * 0.12, p.y * 4.0)) * 0.3;
         return mix(0.42 + cloud, 0.04, max(hull, max(wing, tail)));
       }
+      // Stars going by.
+      float stars(vec2 p, float t){
+        vec2 g = vec2(p.x * 9.0 + t, p.y * 7.0);
+        vec2 at = fract(g) - 0.5 - 0.6 * (vec2(airHash(floor(g)), airHash(floor(g) + 7.0)) - 0.5);
+        return smoothstep(0.13, 0.02, length(at)) * step(0.62, airHash(floor(g) + 3.0));
+      }
+      // Saturn, leaning, its ring behind it and then before it.
+      float saturn(vec2 p, float t){
+        float a = 0.36 + 0.05 * sin(t * 0.2);
+        vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
+        float r = length(q);
+        float ball = smoothstep(0.40, 0.37, r);
+        float bands = 0.62 + 0.10 * sin(q.y * 24.0) + 0.06 * sin(q.y * 47.0 + 1.0);
+        float lit = bands * (0.25 + 0.85 * smoothstep(-0.42, 0.25, q.x + 0.4 * q.y + 0.1));
+        float o = length(q * vec2(1.0, 3.6));
+        float ring = smoothstep(0.50, 0.53, o) * smoothstep(0.92, 0.89, o) * (1.0 - 0.75 * line(o - 0.74, 0.035));
+        float v = 0.27 - 0.1 * length(p) + 0.6 * stars(p, t * 0.05) * (1.0 - ball);
+        float hoop = 0.78 - 0.2 * sin(o * 40.0);
+        if (q.y > 0.0) { v = mix(v, hoop, ring); v = mix(v, lit, ball); }
+        else { v = mix(v, lit, ball); v = mix(v, hoop, ring); }
+        return v;
+      }
+      // A spaceship under way: a long one with its engines lit, or a saucer.
+      float ship(vec2 p, float t, float one){
+        float v = 0.27 - 0.1 * length(p) + 0.7 * stars(p, t * 0.5);
+        vec2 q = p - vec2(0.1 * sin(t * 0.31), 0.08 * sin(t * 0.7));
+        if (one > 0.6) {
+          float dish = smoothstep(0.03, -0.01, length(q * vec2(1.0, 4.2)) - 0.66);
+          float dome = smoothstep(0.03, -0.01, length((q - vec2(0.0, 0.1)) * vec2(1.0, 0.95)) - 0.27) * step(0.06, q.y);
+          float lamps = smoothstep(0.3, 0.1, abs(fract(q.x * 5.0 + t * 0.6) - 0.5)) * line(q.y + 0.02, 0.05) * step(abs(q.x), 0.52);
+          float beam = step(q.y, -0.1) * smoothstep(0.03, 0.0, abs(q.x) - 0.14 + 0.35 * (q.y + 0.1)) * 0.3;
+          v = max(v, beam);
+          v = mix(v, 0.62, dome);
+          v = mix(v, 0.55 + 0.8 * q.y, dish);
+          return max(v, lamps * dish);
+        }
+        float nose = clamp((0.78 - q.x) / 1.3, 0.0, 1.0);
+        float hull = smoothstep(0.02, -0.01, abs(q.y) - 0.15 * sqrt(nose)) * step(-0.52, q.x);
+        float back = smoothstep(0.02, -0.01, abs(q.y) - 0.34 * clamp((0.02 - q.x) / 0.5, 0.0, 1.0)) * step(-0.6, q.x) * step(q.x, 0.02);
+        float tower = step(abs(q.x + 0.12), 0.1) * step(abs(q.y - 0.17), 0.09);
+        float fire = smoothstep(0.12, 0.0, abs(abs(q.y) - 0.12)) * smoothstep(-1.0 - 0.1 * sin(t * 17.0), -0.55, q.x) * step(q.x, -0.55);
+        v = max(v, fire);
+        v = mix(v, 0.4, back);
+        v = mix(v, 0.62 + 1.4 * q.y, max(hull, tower));
+        float panes = step(abs(q.y - 0.01), 0.022) * step(0.45, fract(q.x * 9.0)) * step(-0.4, q.x) * step(q.x, 0.45);
+        return mix(v, 1.0, panes);
+      }
       void main(){
         float t = uAirT + vShow.y * 41.0;
         vec2 p = vU;
@@ -149,8 +206,8 @@ function screenSkin(): THREE.ShaderMaterial {
         float glass = smoothstep(1.0, 0.86, length(c));
         float snow = airHash(floor(p * vec2(46.0, 34.0)) + floor(t * 11.0) * 7.3);
         float v = 0.0;
-        // Some tubes are cold, some have gone amber.
-        vec3 tint = vShow.y > 0.74 ? vec3(1.0, 0.62, 0.27) : mix(vec3(0.52, 0.93, 0.90), vec3(0.72, 0.88, 0.98), vShow.y);
+        // All of them warm: from a deep orange to an old photograph.
+        vec3 tint = mix(vec3(1.0, 0.40, 0.09), vec3(1.0, 0.56, 0.23), fract(vShow.y * 5.3));
         float k = vShow.x;
         if (k < 0.5) v = 0.2 + 0.42 * snow;
         else if (k < 1.5) {
@@ -162,9 +219,11 @@ function screenSkin(): THREE.ShaderMaterial {
         else if (k < 2.5) v = dunes(p, t);
         else if (k < 3.5) {
           float y = 0.42 * sin(p.x * 5.0 + t * 1.7) * (0.45 + 0.55 * sin(t * 0.6 + p.x));
-          v = 0.07 + line(p.y - y, 0.11) * 1.1 + 0.08 * line(fract(p.x * 3.0) - 0.5, 0.05);
+          v = 0.14 + line(p.y - y, 0.11) * 1.1 + 0.08 * line(fract(p.x * 3.0) - 0.5, 0.05);
         }
         else if (k < 4.5) v = plane(p, t);
+        else if (k < 5.5) v = ship(p, t, fract(vShow.y * 7.7));
+        else if (k < 6.5) v = saturn(p, t);
         // The picture slips now and then, and is never quite clean.
         float slip = fract(p.y * 0.5 - t * 0.11);
         v = v * (0.88 + 0.12 * snow) + 0.10 * smoothstep(0.94, 1.0, slip);
@@ -187,14 +246,14 @@ function screenSkin(): THREE.ShaderMaterial {
           iris = mix(iris, 1.2, smoothstep(0.09, 0.05, length(i - vec2(-0.15, 0.17))));
           float in1 = smoothstep(0.03, -0.03, abs(e.y) - lid);
           v = mix(0.05 + 0.5 * line(abs(e.y) - lid, 0.07), iris, in1) * (0.93 + 0.07 * snow);
-          tint = vec3(0.62, 0.95, 0.92);
+          tint = vec3(1.0, 0.54, 0.2);
         }
-        if (k > 4.5 && all < 0.5) v = 0.03;
+        if (k > 6.5 && all < 0.5) v = 0.03;
         // The lines of the tube, only while they are wider than a point on your screen.
         float fine = 1.0 - smoothstep(0.2, 0.7, fwidth(p.y * 26.0));
         v *= 1.0 - 0.22 * fine * (0.5 + 0.5 * cos(p.y * 26.0 * 6.2832));
         v *= 1.0 - 0.34 * dot(p, p) * 0.5;
-        vec3 col = tint * (v * 1.12 + 0.05) + vec3(0.9, 0.97, 1.0) * pow(max(v - 0.6, 0.0), 1.4) * 0.8;
+        vec3 col = tint * (v * 1.5 + 0.07) + vec3(1.0, 0.74, 0.42) * pow(max(v - 0.6, 0.0), 1.4) * 0.8;
         // Evening on the dark glass.
         col += vec3(0.20, 0.10, 0.07) * smoothstep(0.1, 0.9, p.y - p.x * 0.4) * 0.5;
         gl_FragColor = vec4(marsAir(mix(vec3(0.03, 0.022, 0.02), col, glass), vW), 1.0);
@@ -356,7 +415,7 @@ export function inTvLight<M extends THREE.MeshStandardMaterial>(mat: M, glows: r
           vec3 d = uTvAt[i] - vTvP; float l = length(d) + 0.01; d /= l;
           float k = max(0.0, 0.15 + 0.85 * dot(normalize(vTvN), d)) * smoothstep(-0.1, 0.5, -dot(d, uTvWay[i].xyz));
           float beat = 0.84 + 0.16 * airNoise(vec2(uAirT * 3.1, float(i) * 9.0));
-          totalEmissiveRadiance += (diffuseColor.rgb * 0.85 + 0.03) * vec3(0.42, 0.95, 1.0) * k * uTvWay[i].w * beat / (1.0 + 0.09 * l * l);
+          totalEmissiveRadiance += (diffuseColor.rgb * 0.85 + 0.03) * vec3(1.0, 0.52, 0.2) * k * uTvWay[i].w * beat / (1.0 + 0.09 * l * l);
         }`,
       );
   };
@@ -364,4 +423,4 @@ export function inTvLight<M extends THREE.MeshStandardMaterial>(mat: M, glows: r
 }
 
 /** The colour that light has where it lies on the sand. */
-export const TV_BLUE = '#3f9aa6';
+export const TV_GLOW = '#c27a34';

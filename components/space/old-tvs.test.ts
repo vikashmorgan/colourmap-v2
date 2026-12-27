@@ -44,6 +44,17 @@ describe('the old televisions', () => {
     expect(aWall.getX(0)).toBeGreaterThan(5);
   });
 
+  it('show spaceships and Saturn on some sets of every wall, and nothing on few', () => {
+    const s = new Screens();
+    tvWall(forge(), s, 5, [1.28, 1.16, 1.06, 0.98, 0.88], 5);
+    const { aShow } = s.finish().geometry.attributes;
+    const on = Array.from({ length: s.count }, (_, i) => PROGRAMMES[aShow.getX(i * 36)]);
+    const times = (p: string) => on.filter((o) => o === p).length;
+    expect(times('ship')).toBeGreaterThanOrEqual(3);
+    expect(times('saturn')).toBeGreaterThanOrEqual(2);
+    expect(times('off')).toBeLessThan(s.count / 5);
+  });
+
   it('open their eye once in a while, blink, and close it again', () => {
     expect(eyeOpen(0)).toBe(0);
     expect(eyeOpen(EYE.from)).toBe(0);

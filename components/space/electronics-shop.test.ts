@@ -64,7 +64,7 @@ describe('Dead Air, the electronics shop', () => {
     expect(low).toBeGreaterThan(3.6);
   });
 
-  it('lets you walk in from the street, through its doors, to the great fan', () => {
+  it('lets you walk in from the street, through its doors, to the reactor', () => {
     // A quarter turn back faces -x.
     const w: Walker = { pos: [8, 0], yaw: -Math.PI / 2, speed: 0 };
     for (let i = 0; i < 200; i++) stepWalker(w, { x: 0, y: 1, run: false }, map, 0.03);

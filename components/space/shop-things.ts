@@ -88,9 +88,9 @@ export function cameraShape(): THREE.BufferGeometry {
     [round(0.13, 0.13, 0.12, 0.31), '#8f7a55'],
     [round(0.1, 0.12, 0.2, 0.45), '#2c2723'],
     [round(0.135, 0.17, 0.14, 0.6), '#1c1714'],
-    // The glass is set back in its hood, and takes the blue of the screens.
+    // The glass is set back in its hood, and takes the glow of the screens.
     [round(0.12, 0.12, 0.02, 0.665), '#0b1518'],
-    [round(0.055, 0.055, 0.025, 0.668), '#6fd0d6'],
+    [round(0.055, 0.055, 0.025, 0.668), '#f0b060'],
     [round(0.03, 0.03, 0.36, -0.02, 0.13).translate(0.2, 0, 0), '#8f7a55'],
   ]);
 }
