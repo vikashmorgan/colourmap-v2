@@ -7,11 +7,13 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
+import { painted } from '@/components/space/first-picture';
 import type { TownScene, TownStatus } from '@/components/town/scene';
 import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
@@ -77,7 +79,8 @@ export default function TownWalk({ side }: { side: TownSide }) {
     // three.js is loaded only here, in the browser.
     // Your robot comes with it, from your account if it is newer there.
     Promise.all([import('@/components/town/scene'), meetRobot()])
-      .then(([{ TownScene }]) => {
+      .then(async ([{ TownScene }]) => {
+        await painted();
         if (gone) return;
         setCape(loadMainCape());
         const scene = new TownScene(canvas, {
@@ -170,9 +173,9 @@ export default function TownWalk({ side }: { side: TownSide }) {
         onPointerCancel={lookUp}
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
-      {(failed || !status.ready) && (
+      {failed ? (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{
             position: 'absolute',
             top: '44%',
@@ -184,10 +187,10 @@ export default function TownWalk({ side }: { side: TownSide }) {
             pointerEvents: 'none',
           }}
         >
-          {failed
-            ? 'The town could not open. It needs WebGL, which this browser may have turned off.'
-            : `Walking to the ${TOWNS[side].name}…`}
+          The town could not open. It needs WebGL, which this browser may have turned off.
         </p>
+      ) : (
+        <AtomWait line={`Walking to the ${TOWNS[side].name}…`} done={status.ready} />
       )}
       <header
         style={{

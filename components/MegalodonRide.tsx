@@ -7,12 +7,14 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { SharkScene, SharkStatus } from '@/components/ride/shark-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
+import { NO_LAND, openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { sharkCue } from '@/lib/art/megalodon-ride';
 import { ROAM_HREF } from '@/lib/art/space-robots';
@@ -65,9 +67,11 @@ export default function MegalodonRide() {
     // three.js is loaded only here, in the browser.
     // Your robot comes with it, from your account if it is newer there.
     Promise.all([import('@/components/ride/shark-scene'), meetRobot()])
-      .then(([{ SharkScene }]) => {
-        if (gone) return;
-        const scene = new SharkScene(canvas, { who: loadMainCharacter(), cape: loadMainCape() });
+      .then(async ([{ SharkScene }]) => {
+        const [who, cape] = [loadMainCharacter(), loadMainCape()];
+        const make = () => new SharkScene(canvas, { who, cape, autoplay: false });
+        const scene = await openPlace(NO_LAND, make, () => gone);
+        if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -79,6 +83,7 @@ export default function MegalodonRide() {
             if (cue) sound.play(cue);
           }
         };
+        scene.start();
         setReady(true);
       })
       .catch(() => {
@@ -183,13 +188,15 @@ export default function MegalodonRide() {
         data-testid="ride-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
-      {(failed || !ready) && (
+      {failed ? (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
         >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Waking the megalodon'}
+          This needs WebGL, which this browser has turned off.
         </p>
+      ) : (
+        <AtomWait line="Waking the megalodon" done={ready} />
       )}
       <header
         style={{

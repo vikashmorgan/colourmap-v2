@@ -7,12 +7,15 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import RidePick from '@/components/ride/RidePick';
 import type { VeloScene, VeloStatus } from '@/components/ride/velo-scene';
+import type { RideWorld } from '@/components/ride/world';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { veloCue } from '@/lib/art/velo-sound';
@@ -74,10 +77,11 @@ export default function VeloRide() {
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('@/components/ride/velo-scene')
-      .then(({ VeloScene }) => {
-        if (gone) return;
-        const scene = new VeloScene(canvas);
+    Promise.all([import('@/components/ride/velo-scene'), import('@/components/ride/world')])
+      .then(async ([{ VeloScene }, { rideWorld }]) => {
+        const make = (world: RideWorld) => new VeloScene(canvas, { world, autoplay: false });
+        const scene = await openPlace(rideWorld, make, () => gone);
+        if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -89,6 +93,7 @@ export default function VeloRide() {
             if (cue) sound.play(cue);
           }
         };
+        scene.start();
         setReady(true);
       })
       .catch(() => {
@@ -196,13 +201,15 @@ export default function VeloRide() {
         data-testid="velo-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
-      {(failed || !ready) && (
+      {failed ? (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
         >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Pumping up the tyres'}
+          This needs WebGL, which this browser has turned off.
         </p>
+      ) : (
+        <AtomWait line="Pumping up the tyres" done={ready} />
       )}
       <header
         style={{

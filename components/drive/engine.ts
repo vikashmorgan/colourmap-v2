@@ -21,6 +21,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { BlastFlash, blastParticles } from '@/components/drive/blast';
 import { ObstaclesView } from '@/components/drive/obstacles-view';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { type Arm, DAMAGE, LIFE } from '@/lib/art/arsenal';
 import { autopilotControls } from '@/lib/art/autopilot';
 import { FULL_TANK, stepTank, type Tank } from '@/lib/art/boost-tank';
@@ -2576,6 +2577,7 @@ export class DriveEngine {
 
   dispose() {
     this.stop();
+    dropPictures(this.renderer, this.scene);
     if (this.view) this.view.dispose();
     this.gates?.dispose();
     this.vehicleView?.dispose();
@@ -2595,7 +2597,7 @@ export class DriveEngine {
     this.composer.dispose();
     this.tripPass.dispose();
     this.stage.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 
   /* ── One frame ── */

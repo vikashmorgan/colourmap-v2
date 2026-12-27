@@ -9,7 +9,6 @@
  */
 
 import * as THREE from 'three';
-
 import { dressForLevel, gladiatorHelm } from '@/components/arena/armour';
 import {
   ARC,
@@ -29,6 +28,7 @@ import { buildCreature, type CreatureView } from '@/components/drive/creatures';
 import { buildDelta } from '@/components/drive/delta';
 import type { DeltaView } from '@/components/drive/delta-rig';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import {
   type ArenaEntry,
   DEFAULT_OPPONENTS,
@@ -2507,6 +2507,7 @@ export class ArenaScene {
   dispose() {
     this.disposed = true;
     this.stop();
+    dropPictures(this.renderer, this.scene);
     for (const b of this.bodies) b.view.dispose();
     this.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -2520,6 +2521,6 @@ export class ArenaScene {
       }
     });
     this.env.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }

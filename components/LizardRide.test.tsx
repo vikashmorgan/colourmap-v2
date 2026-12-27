@@ -4,6 +4,7 @@ import type { RideStatus } from '@/components/ride/scene';
 
 class FakeScene {
   static made: FakeScene[] = [];
+  start = vi.fn();
   static broken = false;
   pad = { x: 0, y: 0, fire: false };
   onStatus: (s: RideStatus) => void = () => {};
@@ -32,6 +33,8 @@ class FakeScene {
   }
 }
 vi.mock('@/components/ride/scene', () => ({ RideScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
+vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
 vi.mock('@/components/ThroneRoom', () => ({
   default: ({ onLeave }: { onLeave: () => void }) => (
     <button type="button" onClick={onLeave}>

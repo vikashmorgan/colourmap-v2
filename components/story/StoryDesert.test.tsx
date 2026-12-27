@@ -46,6 +46,8 @@ class FakeScene {
   }
 }
 vi.mock('./story-scene', () => ({ StoryScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
+vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
 
 import StoryDesert, { follow } from './StoryDesert';
 

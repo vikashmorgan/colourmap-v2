@@ -7,9 +7,9 @@ vi.mock('@/components/SpaceFlight', () => ({ default: () => <div data-testid="sp
 import SpacePage, { metadata } from './page';
 
 describe('Space page', () => {
-  it('shows the fleet battle under its own title', () => {
+  it('shows the fleet battle under its own title', async () => {
     render(<SpacePage />);
-    expect(screen.getByTestId('space')).toBeDefined();
+    expect(await screen.findByTestId('space')).toBeDefined();
     expect(metadata.title).toBe('Space');
     expect(String(metadata.description)).toMatch(/Sputnik/);
   });

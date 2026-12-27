@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import SpaceFlight from '@/components/SpaceFlight';
+import WaitFor from '@/components/WaitFor';
 
 export const metadata: Metadata = {
   title: 'Space',
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function SpacePage() {
-  return <SpaceFlight />;
+  return (
+    <WaitFor line="Out to space">
+      <SpaceFlight />
+    </WaitFor>
+  );
 }

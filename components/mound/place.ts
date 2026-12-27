@@ -14,6 +14,7 @@ import { inAir, marsSkyDome, skyToward, stepAir } from '@/components/space/mars-
 import { SAND, SAND_GLSL } from '@/components/space/mars-dunes';
 import { desert, mesas } from '@/components/space/mars-land';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
+import { later } from '@/components/space/slices';
 import type { Vec2 } from '@/lib/art/blade-duel';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import {
@@ -274,7 +275,15 @@ export function moundPlace(light: boolean): Place {
   // Outside: the mound itself, others behind it, the desert.
   const outer = new THREE.Group();
   stage.add(outer);
-  outer.add(new THREE.Mesh(outerMound(sun, light ? 1.4 : 1.1), outerEarth()));
+  // The slow shapes each wait their turn (slices.ts).
+  const shaped = (into: THREE.Group, skin: THREE.Material, shape: () => THREE.BufferGeometry) => {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), skin);
+    into.add(mesh);
+    later(() => {
+      mesh.geometry = shape();
+    });
+  };
+  shaped(outer, outerEarth(), () => outerMound(sun, light ? 1.4 : 1.1));
   const state = floorState();
   const ground = new THREE.Mesh(
     groundShape(),
@@ -287,11 +296,12 @@ export function moundPlace(light: boolean): Place {
   );
   ground.receiveShadow = true;
   outer.add(ground);
-  open.add(marsSkyDome(), desert(), mesas(), moundField(false));
+  open.add(marsSkyDome());
+  for (const far of [desert, mesas, () => moundField(false)]) later(() => open.add(far()));
 
   // Inside.
   const earth = innerEarth();
-  hollow.add(new THREE.Mesh(innerMound(lampsInside(), light ? 0.78 : 0.6), earth));
+  shaped(hollow, earth, () => innerMound(lampsInside(), light ? 0.78 : 0.6));
   const life = growth();
   hollow.add(life.group);
   for (const s of SHAFTS)

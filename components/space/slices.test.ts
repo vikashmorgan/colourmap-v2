@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { later, Slices } from './slices';
+import { inTurns, later, Slices } from './slices';
 
 /** A build with parts inside parts, telling the order they ran in. */
 const build = (said: string[]) => () => {
@@ -50,5 +50,32 @@ describe('a build in slices', () => {
     const said: string[] = [];
     later(() => said.push('now'));
     expect(said).toEqual(['now']);
+  });
+});
+
+describe('a build while something else is on the screen', () => {
+  it('gives the page a turn between two long parts, and hands over the whole thing', async () => {
+    const said: string[] = [];
+    const long = (name: string) => {
+      const until = performance.now() + 50;
+      while (performance.now() < until);
+      said.push(name);
+    };
+    const making = inTurns(() => {
+      later(() => long('hills'));
+      later(() => long('stones'));
+      return said;
+    });
+    const page = setInterval(() => said.push('page'), 0);
+    expect(await making).toBe(said);
+    clearInterval(page);
+    expect(said.filter((s) => s !== 'page')).toEqual(['hills', 'stones']);
+    expect(said.slice(said.indexOf('hills'), said.indexOf('stones'))).toContain('page');
+  });
+
+  it('stops when nobody waits for it any more', async () => {
+    const said: string[] = [];
+    expect(await inTurns(build(said), () => true)).toBeNull();
+    expect(said).toEqual([]);
   });
 });

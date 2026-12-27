@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import Garage from '@/components/Garage';
+import WaitFor from '@/components/WaitFor';
 
 export const metadata: Metadata = {
   title: 'Garage',
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function GaragePage() {
-  return <Garage />;
+  return (
+    <WaitFor line="Rolling into the garage">
+      <Garage />
+    </WaitFor>
+  );
 }

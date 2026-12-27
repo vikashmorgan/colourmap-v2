@@ -10,7 +10,7 @@ import { groundBlob } from '@/components/drive/vehicles';
 import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import { buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildPirate } from '@/components/pirates/crew';
-import { letGo, onlyOnCard } from '@/components/space/let-go';
+import { dropPictures, letGo, onlyOnCard } from '@/components/space/let-go';
 import { inLounge, loungeFor } from '@/components/space/lounge-light';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
 import { desertSkin, mesas } from '@/components/space/mars-land';
@@ -771,6 +771,7 @@ export class TownScene {
   }
 
   dispose() {
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     setMood(null);
     this.building = null;

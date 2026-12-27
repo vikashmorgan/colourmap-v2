@@ -3,9 +3,12 @@
 /** The desert of the story's opening (docs/specs/drive-story.md): the crash, the walk, the lizard men. */
 
 import { useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
 import { loadSpaceDesign } from '@/components/SpaceFlight';
+import { painted } from '@/components/space/first-picture';
+import { inTurns } from '@/components/space/slices';
 import { SpaceSound } from '@/components/space/sound';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { rideCue } from '@/lib/art/lizard-sound';
@@ -108,11 +111,14 @@ export default function StoryDesert({
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
     // The robot you built may be newer in your account than on this device.
-    Promise.all([import('./story-scene'), meetRobot()])
-      .then(([{ StoryScene }]) => {
-        if (gone) return;
+    Promise.all([import('./story-scene'), import('@/components/ride/world'), meetRobot()])
+      .then(async ([{ StoryScene }, { rideWorld }]) => {
+        await painted();
+        const world = await inTurns(rideWorld, () => gone);
+        if (!world) return;
         const scene = new StoryScene(canvas, {
           step: first.current,
+          world,
           who: 'yellow',
           ship: { ...loadSpaceDesign(), colour: STORY_SHIP_COLOUR },
           parts: shipParts(
@@ -187,14 +193,15 @@ export default function StoryDesert({
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
       <KeyMap game="story" />
-      {!status && (
+      {failed && !status && (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
         >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Falling'}
+          This needs WebGL, which this browser has turned off.
         </p>
       )}
+      {!failed && <AtomWait line="Falling" done={status !== null} />}
       {film && <Bars />}
       {status?.line && <Said {...status.line} film={film !== null} />}
       {play && (

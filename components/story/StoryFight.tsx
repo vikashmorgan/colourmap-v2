@@ -3,9 +3,11 @@
 /** The fight the story opens with, right above Mars (docs/specs/drive-story.md, steps 1 and 2). */
 
 import { useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useKeyName } from '@/components/keys/use-keys';
 import { CALLED, loadMods, loadSpaceDesign, MARK_EDGE } from '@/components/SpaceFlight';
+import { NO_LAND, openPlace } from '@/components/space/first-picture';
 import type { SpaceScene, SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import type { BattleEvent } from '@/lib/art/space';
@@ -61,6 +63,7 @@ export default function StoryFight({
   const lastRoll = useRef(-1);
   const rollRef = useRef(() => {});
   const nameOf = useKeyName('storyFight');
+  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(true);
   const down = useRef(onDown);
@@ -120,19 +123,22 @@ export default function StoryFight({
 
     // three.js is loaded only here, in the browser.
     Promise.all([import('@/components/space/scene'), import('@/components/space/mars-below')])
-      .then(([{ SpaceScene }, { MARS_BELOW }]) => {
-        if (gone) return;
-        const scene = new SpaceScene(canvas, {
-          story: true,
-          parts: shipParts(
-            loadDesign(
-              window.localStorage,
-              WEATHERS.map((w) => w.id),
+      .then(async ([{ SpaceScene }, { MARS_BELOW }]) => {
+        const make = () =>
+          new SpaceScene(canvas, {
+            story: true,
+            autoplay: false,
+            parts: shipParts(
+              loadDesign(
+                window.localStorage,
+                WEATHERS.map((w) => w.id),
+              ),
             ),
-          ),
-          design: { ...loadSpaceDesign(), colour: STORY_SHIP_COLOUR },
-          mods: loadMods(),
-        });
+            design: { ...loadSpaceDesign(), colour: STORY_SHIP_COLOUR },
+            mods: loadMods(),
+          });
+        const scene = await openPlace(NO_LAND, make, () => gone);
+        if (!scene) return;
         sceneRef.current = scene;
         size();
         wake();
@@ -189,6 +195,10 @@ export default function StoryFight({
           }
           if (m.range < FIGHT.near) struck(scene);
         };
+        // The first words come with the first picture.
+        since = performance.now();
+        scene.start();
+        setReady(true);
       })
       .catch(() => {
         if (!gone) setFailed(true);
@@ -255,6 +265,7 @@ export default function StoryFight({
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
       <KeyMap game="storyFight" />
+      {!failed && <AtomWait line="Into the fight" done={ready} />}
       {failed && (
         <p
           role="alert"

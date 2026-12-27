@@ -10,7 +10,7 @@ import { type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { saddle } from '@/components/mothership/rebel-cape';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
-import { letGo } from '@/components/space/let-go';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
@@ -282,6 +282,8 @@ export class RideScene {
        * no Dalí, no wild snails, and only what the story sends comes at you. */
       alone?: { at: Vec2; yaw: number };
       cape?: MainCape;
+      /** The dunes, when they were made before (first-picture.ts). */
+      world?: RideWorld;
     } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -314,7 +316,7 @@ export class RideScene {
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.bias = -0.002;
 
-    this.world = rideWorld();
+    this.world = opts.world ?? rideWorld();
     this.scene.add(this.world.group);
     const { at, yaw } = opts.alone ?? START;
     this.ride = newRide(this.world.land, at, yaw, opts.rand, opts.game ?? !!opts.alone);
@@ -1206,6 +1208,7 @@ export class RideScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    dropPictures(this.renderer, this.scene);
     this.lizard.dispose();
     this.dali.dispose();
     this.you.dispose();

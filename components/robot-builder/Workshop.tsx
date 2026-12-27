@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import AtomWait from '@/components/AtomWait';
 
 /** What stands on the stage. */
 export interface StageScene {
@@ -342,12 +343,12 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
         <div>{w.actions}</div>
       </header>
       {w.children}
-      {(failed || !ready) && (
-        <p className="rb-say" role={failed ? 'alert' : 'status'}>
-          {failed
-            ? 'This page could not open. It needs WebGL, which this browser may have turned off.'
-            : w.loading}
+      {failed ? (
+        <p className="rb-say" role="alert">
+          This page could not open. It needs WebGL, which this browser may have turned off.
         </p>
+      ) : (
+        <AtomWait line={w.loading} done={ready} />
       )}
       <aside ref={panelRef} className="rb-panel" aria-label="Choose the parts">
         <div className="rb-well">

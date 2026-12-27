@@ -29,6 +29,7 @@ class FakeScene {
   }
 }
 vi.mock('@/components/town/scene', () => ({ TownScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 
 import TownWalk from './TownWalk';
 

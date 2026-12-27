@@ -13,7 +13,7 @@ import { type BeastView, ballPlace, type Hit, type Place } from '@/components/bl
 import { Halves } from '@/components/blade/slice';
 import { glowSprite, groundBlob } from '@/components/drive/vehicles';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
-import { letGo } from '@/components/space/let-go';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import {
   BODIES,
@@ -1245,6 +1245,7 @@ export class DuelScene {
   }
 
   dispose() {
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     for (const h of this.halves) h.dispose();
     for (const f of this.fists.values()) f.body.dispose();
