@@ -11,6 +11,7 @@ import { FLOOR_R, FORCE, HALO } from '@/lib/art/duel-arenas';
 import type { Mover } from '@/lib/art/fire-bowls';
 import {
   type ArenaView,
+  atNight,
   blows,
   floorSkin,
   floorState,
@@ -279,21 +280,6 @@ function rockSkin(uniforms: Record<string, THREE.IUniform>) {
       );
   };
   mat.customProgramCacheKey = () => 'halo-rock';
-  return mat;
-}
-
-/** The room light the fighters' metal shows is not out here: the land has the halo and the blades. */
-function atNight(mat: THREE.MeshStandardMaterial) {
-  const [paint, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
-  mat.onBeforeCompile = (s, r) => {
-    paint.call(mat, s, r);
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <lights_fragment_maps>',
-      `#include <lights_fragment_maps>
-      irradiance *= 0.28; iblIrradiance *= 0.0; radiance *= 0.0;`,
-    );
-  };
-  mat.customProgramCacheKey = () => `${key}-night`;
   return mat;
 }
 

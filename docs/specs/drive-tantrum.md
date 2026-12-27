@@ -78,7 +78,7 @@ dark smoke, stands for 50 s and has drifted away after 66 s.
   look its way, after 20 s at the latest; later ones wait until the last has gone, and prefer the
   moment two blades lock. In the Golden Dome, out in space, it is a ball of fire with a wide ring. The
   miners' shaft, the pirates' ball room and Dalí's throne room are closed, so they have none; before the Red
-  Halo nothing else may light the sky.
+  Halo and in the Ring of Fire nothing else may light the sky.
 
 ## On screen
 

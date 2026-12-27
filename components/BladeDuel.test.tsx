@@ -233,8 +233,8 @@ describe('the blade fight on screen', () => {
     render(<BladeDuel />);
     fireEvent.click(await screen.findByRole('button', { name: /Lantern/ }));
     const choice = await screen.findByRole('region', { name: 'Where to fight' });
-    // Eight places.
-    expect(choice.querySelectorAll('button')).toHaveLength(8);
+    // Nine places.
+    expect(choice.querySelectorAll('button')).toHaveLength(9);
     expect(FakeScene.made).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: /The Ring Temple/ }));
     await waitFor(() => expect(FakeScene.made).toHaveLength(1));

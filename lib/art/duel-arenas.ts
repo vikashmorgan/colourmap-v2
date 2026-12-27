@@ -1,5 +1,5 @@
 /**
- * The seven places where the lightsaber fights happen (docs/specs/drive-space.md, "The duel arenas").
+ * The eight places where the lightsaber fights happen (docs/specs/drive-space.md, "The duel arenas").
  * Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
  * fighting arena in the sand … above one of the stones … on a station in the sky in a copper golden
  * dome. And it could be in a mine as well", and "some elements of the arena will be used by the
@@ -7,14 +7,24 @@
  * set of rules everywhere. Two more since 2026-12-26: "we have this view in the background", the
  * fallen ring with the moon in it, and "Salvador Dali's room is also an arena". The mine's was made
  * again the same day: "more sober", a market with gradins round the ring. And since 2026-12-27 the place in the main menu's picture:
- * "New menu is also an arena. Great for lightsaber fights". Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
+ * "New menu is also an arena. Great for lightsaber fights"; and
+ * "one ring surrounded by fire. As an arena that's surrounded by fire". Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
  * view toward -z. Pure: no three.js.
  */
 
 import { FALLEN_RING, MARS_MOON } from './mars-ring';
 import { MARS_GROUND } from './space';
 
-export const ARENA_IDS = ['temple', 'mesa', 'dome', 'mine', 'ring', 'throne', 'halo'] as const;
+export const ARENA_IDS = [
+  'temple',
+  'mesa',
+  'dome',
+  'mine',
+  'ring',
+  'throne',
+  'halo',
+  'fire',
+] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 type V2 = [number, number];
 type V3 = [number, number, number];
@@ -32,7 +42,7 @@ export const STARTS: { you: V2; rival: V2 } = { you: [0, 7], rival: [0, -7] };
 export interface ArenaPlan {
   name: string;
   /** Which part of the game it stands in. */
-  world: 'jungle' | 'mars' | 'space' | 'throne' | 'shaft' | 'halo';
+  world: 'jungle' | 'mars' | 'space' | 'throne' | 'shaft' | 'halo' | 'field';
   /** Where its middle is in that world, and how far it is turned about up. */
   at: V3;
   yaw: number;
@@ -85,6 +95,8 @@ export const ARENAS: Record<ArenaId, ArenaPlan> = {
   throne: { name: 'Dalí’s Throne Room', world: 'throne', at: [0, 0, 25], yaw: 0 },
   // On the night dunes before the great ring of red light (its own metres).
   halo: { name: 'The Red Halo', world: 'halo', at: [0, 0, 0], yaw: 0 },
+  // In a dry field at night that burns all round (its own metres).
+  fire: { name: 'The Ring of Fire', world: 'field', at: [0, 0, 0], yaw: 0 },
 };
 
 /** The ways worth looking from each floor (radians, 0 along +z), the best of them first. */
@@ -103,6 +115,8 @@ export const VISTAS: Record<ArenaId, number[]> = {
   throne: [Math.PI],
   // The dark planet in its ring of light.
   halo: [Math.PI],
+  // The old ship burning.
+  fire: [Math.PI],
 };
 
 /** Keeps a fighter of radius r on the floor. */
@@ -134,6 +148,7 @@ export const FORCE: Record<ArenaId, ForcePlan> = {
   ring: { name: 'Moonbeam', wind: 0.85, land: 1.9, over: 3, r: 1.6 },
   throne: { name: 'Soft clock', wind: 0.8, land: 1.4, over: 3.6, r: 2.4 },
   halo: { name: 'Nightfall', wind: 0.8, land: 3.6, over: 5, r: FLOOR_R },
+  fire: { name: 'Wildfire', wind: 0.85, land: 1.5, over: 2.9, r: 1.2 },
 };
 /** The bell's wave: how fast it runs (m/s), and how high you must be to be clear of it. */
 export const BELL_WAVE = { speed: 14, high: 1.1 };
@@ -159,6 +174,7 @@ export function forceTouches(
   if (age < f.wind || age > f.land) return false;
   // With the halo out it is dark everywhere.
   if (id === 'halo') return true;
+  if (id === 'fire') return offLine(from, at, p) < f.r;
   const d = Math.hypot(p[0] - at[0], p[1] - at[1]);
   if (id === 'dome') return y < BELL_WAVE.high && Math.abs(d - waveAt(age)) < f.r;
   if (id === 'mesa') {
@@ -202,6 +218,39 @@ export function intoWall(at: V2, from: V2, p: V2): { x: number; z: number } {
  * shadow runs for each metre of height. Small enough to stand whole in a phone's upright picture.
  */
 export const HALO = { up: 0.08, r: 0.177, tube: 0.0038, planet: 0.77, shadow: 3 };
+
+/* ── The ring of fire ──────────────────────────────────────── */
+
+/** The wall of fire outside the camera's room, how high it burns, and behind the rival at its highest;
+ * and the low line of flames where the fight ends (m). */
+export const FIRE_RING = { r: 24, high: 2.6, peak: 8, edge: FLOOR_R + 0.6 };
+/** How high the wall burns in direction `a` (radians, 0 along +z): never the same twice. */
+export function fireHigh(a: number): number {
+  const { high, peak } = FIRE_RING;
+  const t = Math.PI * 2;
+  const u = ((a % t) + t) % t;
+  const uneven = 0.9 + 0.25 * Math.sin(u * 3 + 0.8) + 0.18 * Math.sin(u * 7 + 2.1);
+  return high * uneven + (peak - high) * Math.exp(-(((u - Math.PI) / 0.34) ** 2));
+}
+/** Wildfire at an age: how much of its line has caught (0..1), and how high it stands (0..1). */
+export function wildfire(age: number): { got: number; up: number } {
+  const { wind, land, over } = FORCE.fire;
+  if (age < 0 || age >= over) return { got: 0, up: 0 };
+  const got = Math.min(1, age / wind);
+  // Low while it runs; all of it stands up at once; then it burns down.
+  const low = 0.2 * Math.min(1, age / 0.12);
+  if (age < wind) return { got, up: low };
+  const rise = Math.min(1, (age - wind) / 0.16);
+  const sink = Math.max(0, (age - land) / (over - land));
+  return { got, up: (low + 0.8 * rise) * (1 - sink) ** 1.6 };
+}
+/** How far a spot is from the line between two others (m). */
+function offLine(a: V2, b: V2, p: V2): number {
+  const [x, z] = [b[0] - a[0], b[1] - a[1]];
+  const l = x * x + z * z;
+  const u = l < 1e-6 ? 1 : Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * z) / l));
+  return Math.hypot(p[0] - a[0] - x * u, p[1] - a[1] - z * u);
+}
 
 /* ── The rings over the temple ─────────────────────────────── */
 

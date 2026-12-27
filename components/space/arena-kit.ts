@@ -198,6 +198,22 @@ export function floorSkin(
   return mat;
 }
 
+/** The room light the fighters' metal shows is not out here: the land has the place's own
+ * light and the blades. */
+export function atNight(mat: THREE.MeshStandardMaterial) {
+  const [paint, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
+  mat.onBeforeCompile = (s, r) => {
+    paint.call(mat, s, r);
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <lights_fragment_maps>',
+      `#include <lights_fragment_maps>
+      irradiance *= 0.28; iblIrradiance *= 0.0; radiance *= 0.0;`,
+    );
+  };
+  mat.customProgramCacheKey = () => `${key}-night`;
+  return mat;
+}
+
 export function floorMesh(mat: THREE.Material, r = FLOOR_R + 0.6): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96).rotateX(-HALF), mat);
   m.receiveShadow = true;

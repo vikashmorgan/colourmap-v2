@@ -23,6 +23,7 @@ const DOES: Record<ArenaId, Power['does']> = {
   ring: 'strike',
   throne: 'hold',
   halo: 'wall',
+  fire: 'strike',
 };
 
 export function arenaPower(id: ArenaId): Power {

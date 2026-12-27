@@ -1652,7 +1652,11 @@ lighting that creates a real atmosphere", and "everything has to be good photogr
 Asked 2026-12-27, of the picture made for the main menu (the great red ring round a dark planet, low over
 the dunes at night): "New menu is also an arena. Great for lightsaber fights".
 
-- **One floor, seven places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
+Asked the same day, with a picture of a car burning at night and two dark figures before it: "this is the
+kind of vibes I want for when I see fire … proper fires. Could also be one ring surrounded by fire. As an
+arena that's surrounded by fire".
+
+- **One floor, eight places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
   above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
   everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
 - **The Ring Temple** is the roof of a stepped temple in the jungle city. Four gold horns carry seven
@@ -1703,6 +1707,12 @@ the dunes at night): "New menu is also an arena. Great for lightsaber fights".
   - **Around it** seven worn stones and far tables of rock stand as outlines, never before the ring. Behind
     you they are lit from the front, under a few stars.
   - **The edge of the floor** is the halo once more: one thin line of its light, lying in a groove.
+- **The Ring of Fire** is a dry field at night that burns all round you, 24 m out, with a low line of flames
+  where the fight ends. The fire is the only light: everyone is a dark figure with a burning edge.
+  - **One strong thing**: behind your rival, a little to the side, an old ship lies on its side and burns
+    the highest, dark against its own fire. Its smoke leans over the field, lit from below. A line of old
+    poles stands behind it; dry grass stands black before the flames and lit behind them.
+  - **It feels the fight**: at a heavy blow all of it flares, and its light with it.
 - **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
   the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
   of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
@@ -1711,6 +1721,8 @@ the dunes at night): "New menu is also an arena. Great for lightsaber fights".
   soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them. Red Halo: the
   ring goes out from its top down to the sand, the stars come out, only the blades are left to see by, and
   for three seconds nobody knows where you are; then it wakes again from the sand up. It hurts nobody.
+  Ring of Fire: a small flame runs over the ground from the caller to the rival, then the whole line stands
+  up; step off the line and it misses you.
 - **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so
   either fighter can call it and either can get away.
 - **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.

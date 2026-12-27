@@ -94,6 +94,7 @@ describe('an arena as a place to fight', () => {
       'strike',
       'hold',
       'wall',
+      'strike',
     ]);
     expect(ARENA_IDS.filter((id) => arenaPower(id).fromCaller)).toEqual(['dome']);
     const jet = arenaPower('mine');
