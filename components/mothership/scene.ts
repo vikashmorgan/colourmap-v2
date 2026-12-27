@@ -15,7 +15,13 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import type { RobotChoice } from '@/components/mothership/rebel-robot';
-import { buildRebel, type RebelKind, type RebelView, YOU } from '@/components/mothership/rebels';
+import {
+  buildRebel,
+  buildYou,
+  type RebelKind,
+  type RebelView,
+  YOU,
+} from '@/components/mothership/rebels';
 import {
   ballroom,
   commandRoom,
@@ -215,7 +221,7 @@ export class MothershipScene {
     this.ship = this.side === 'rebels' ? rebelShip() : pirateShip();
     this.scene.add(new THREE.HemisphereLight('#5a4a3a', '#0a0806', 0.6));
     this.padGlow = glowSprite('#ff8a3a', 34, 0.25);
-    this.you = buildRebel(YOU[opts.who ?? 'lantern'], this.env);
+    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone);
     this.scene.add(this.you.group);
     if (this.side === 'rebels') this.buildRebels();
     else this.buildPirates();
@@ -375,12 +381,12 @@ export class MothershipScene {
 
   /** Changes who you are, on the spot, whatever you hold still in your hand. */
   setWho(who: MainCharacter) {
-    if (this.you.kind === YOU[who]) return;
+    if (this.you.kind === YOU[who].kind) return;
     const old = this.you;
     this.hand.removeFromParent();
     this.scene.remove(old.group);
     old.dispose();
-    this.you = buildRebel(YOU[who], this.env);
+    this.you = buildYou(who, this.env, !this.phone);
     if (this.guns) this.you.hold(this.hand);
     this.scene.add(this.you.group);
   }

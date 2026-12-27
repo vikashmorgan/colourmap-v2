@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
 import { buildGun } from '@/components/mothership/ray-guns';
-import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
+import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { rockSkin } from '@/components/space/copper';
 import { Blasts } from '@/components/space/effects';
 import { Dust } from '@/components/space/feel';
@@ -149,7 +149,7 @@ export class SharkScene {
     this.scene.add(...this.rocks);
 
     this.shark = buildMegalodon(this.env, this.phone);
-    this.you = buildRebel(YOU[opts.who ?? 'lantern'], this.env);
+    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone);
     const gun = buildGun('ray', this.env);
     this.you.hold(gun.group);
     this.you.group.position.set(0, 0.17 - HIPS, 0);

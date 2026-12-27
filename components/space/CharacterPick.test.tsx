@@ -21,9 +21,9 @@ describe('choosing who you play as', () => {
     expect(loadMainCharacter()).toBe('shades');
     expect(localStorage).toHaveLength(0);
     rerender(<CharacterPick who="shades" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Play as the detective' }));
-    expect(onChange).toHaveBeenLastCalledWith('detective');
-    expect(loadMainCharacter()).toBe('detective');
+    fireEvent.click(screen.getByRole('button', { name: 'Play as the yellow robot' }));
+    expect(onChange).toHaveBeenLastCalledWith('yellow');
+    expect(loadMainCharacter()).toBe('yellow');
   });
 
   it('still changes you when the device keeps nothing', () => {
@@ -37,6 +37,6 @@ describe('choosing who you play as', () => {
     render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(onChange).toHaveBeenCalledWith('shades');
-    expect(loadMainCharacter()).toBe('detective');
+    expect(loadMainCharacter()).toBe('yellow');
   });
 });

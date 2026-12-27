@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { buildStroll, type StrollView } from '@/components/dali/stroll';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
-import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
+import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
@@ -319,7 +319,7 @@ export class RideScene {
 
     this.lizard = buildLizard(this.env);
     this.scene.add(this.lizard.group);
-    this.you = buildRebel(YOU[opts.who ?? 'lantern'], this.env);
+    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone);
     this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
     const hand = new THREE.Group();
     for (const id of GUN_IDS) hand.add(this.guns[id].group);
