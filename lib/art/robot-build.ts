@@ -1,0 +1,411 @@
+/**
+ * The robot you build (docs/specs/drive-robot-builder.md): what can be chosen, and the choice kept on
+ * this device. Pure: the parts themselves are in components/robots and components/mothership, and
+ * components/robot-builder/body.ts puts them together. A new part is a line here, under its own id.
+ */
+
+interface Option {
+  id: string;
+  name: string;
+}
+const options = <const T extends readonly Option[]>(list: T) => list;
+
+export const HEADS = options([
+  { id: 'hammer', name: 'Hammer' },
+  { id: 'crate', name: 'Crate' },
+  { id: 'block', name: 'Block' },
+  { id: 'anvil', name: 'Anvil' },
+  { id: 'bell', name: 'Bell' },
+  { id: 'boiler', name: 'Boiler' },
+  { id: 'hound', name: 'Hound' },
+  { id: 'lantern', name: 'Pan lid' },
+  { id: 'cage', name: 'Birdcage' },
+  { id: 'parted', name: 'Parted' },
+  { id: 'mask', name: 'Mask' },
+]);
+/** Left out, because Vikash does not want them: the two slanted slots, the cracked face, and the pairs of
+ * eyes that look out sideways. */
+export const EYES = options([
+  { id: 'lone', name: 'One glass eye' },
+  { id: 'specs', name: 'Two glass eyes' },
+  { id: 'three', name: 'Three in a row' },
+  { id: 'lozenge', name: 'Long eye' },
+  { id: 'glass', name: 'Black glass' },
+  { id: 'bubble', name: 'Bubble' },
+  { id: 'turret', name: 'Three lenses' },
+  { id: 'scope', name: 'Scope' },
+  { id: 'slot', name: 'Slot' },
+  { id: 'lines', name: 'Two lines' },
+  { id: 'shutters', name: 'Shutters' },
+  { id: 'gauge', name: 'Gauge' },
+  { id: 'bulbs', name: 'Bulbs' },
+  { id: 'grille', name: 'Grille' },
+]);
+export const EARS = options([
+  { id: 'shell', name: 'Shell' },
+  { id: 'dome', name: 'Dome' },
+  { id: 'pebble', name: 'Pebble' },
+  { id: 'cushion', name: 'Cushion' },
+  { id: 'cups', name: 'Headphones' },
+  { id: 'speaker', name: 'Speakers' },
+  { id: 'turbine', name: 'Turbines' },
+  { id: 'gears', name: 'Gears' },
+  { id: 'reel', name: 'Tape reels' },
+  { id: 'dish', name: 'Dishes' },
+  { id: 'drum', name: 'Drums' },
+  { id: 'wings', name: 'Wings' },
+  { id: 'exhaust', name: 'Exhausts' },
+  { id: 'none', name: 'None' },
+]);
+export const MOUTHS = options([
+  { id: 'none', name: 'None' },
+  { id: 'cans', name: 'Breathing cans' },
+  { id: 'pistons', name: 'Piston chin' },
+  { id: 'muzzle', name: 'Bulldog' },
+  { id: 'scoop', name: 'Digger jaw' },
+  { id: 'organ', name: 'Organ pipes' },
+  { id: 'mic', name: 'Microphone' },
+  { id: 'hose', name: 'Hose' },
+  { id: 'patch', name: 'Riveted plate' },
+]);
+export const TOPS = options([
+  { id: 'none', name: 'None' },
+  { id: 'antennas', name: 'Antennas' },
+  { id: 'brush', name: 'Sand crest' },
+  { id: 'brownBrush', name: 'Brown crest' },
+  { id: 'redBrush', name: 'Red crest' },
+  { id: 'mast', name: 'Mast' },
+  { id: 'comb', name: 'Fins' },
+  { id: 'cogs', name: 'Cogs' },
+  { id: 'radar', name: 'Radar' },
+  { id: 'stacks', name: 'Chimneys' },
+  { id: 'jar', name: 'Glass jar' },
+  { id: 'spark', name: 'Spark' },
+]);
+export const CHESTS = options([
+  { id: 'crate', name: 'Square' },
+  { id: 'shield', name: 'Shield' },
+  { id: 'grille', name: 'Grille' },
+  { id: 'bands', name: 'Bands' },
+  { id: 'pistons', name: 'Pistons' },
+  { id: 'plates', name: 'Plates' },
+  { id: 'keel', name: 'Keel' },
+]);
+export const BUILDS = options([
+  { id: 'slim', name: 'Slim' },
+  { id: 'classic', name: 'Classic' },
+  { id: 'big', name: 'Big' },
+]);
+export const ARMS = options([
+  { id: 'pistons', name: 'Pistons' },
+  { id: 'shield', name: 'Round shoulders' },
+  { id: 'grille', name: 'Grille' },
+  { id: 'bands', name: 'Bands' },
+]);
+export const FOREARMS = options([
+  { id: 'paint', name: 'Painted' },
+  { id: 'metal', name: 'Bare metal' },
+]);
+export const COATS = options([
+  { id: 'none', name: 'No jacket' },
+  { id: 'captain', name: 'Long coat' },
+  { id: 'pilot', name: 'Pilot jacket' },
+  { id: 'poncho', name: 'Poncho' },
+]);
+export const DYES = options([
+  { id: 'burgundy', name: 'Burgundy', hex: '#5a2a26' },
+  { id: 'tan', name: 'Tan', hex: '#8a5a30' },
+  { id: 'sand', name: 'Sand', hex: '#a98d68' },
+  { id: 'brown', name: 'Dark brown', hex: '#4a3a2c' },
+  { id: 'moss', name: 'Moss', hex: '#55583c' },
+]);
+export const TROUSER_CUTS = options([
+  { id: 'straight', name: 'Loose' },
+  { id: 'boots', name: 'In boots, knee pads' },
+]);
+export const TROUSER_CLOTHS = options([
+  { id: 'sand', name: 'Sand' },
+  { id: 'ochre', name: 'Checked' },
+  { id: 'dark', name: 'Dark brown' },
+  { id: 'striped', name: 'Red stripes' },
+  { id: 'leader', name: 'Burgundy' },
+]);
+/** What he carries on his back: the bottles are the first chrome robot's (lantern-suit.ts). */
+export const BACKS = options([
+  { id: 'none', name: 'Nothing' },
+  { id: 'bottles', name: 'Oxygen bottles' },
+  { id: 'trio', name: 'Three tanks' },
+  { id: 'jets', name: 'Twin jetpack' },
+  { id: 'rocket', name: 'Rocket' },
+  { id: 'wings', name: 'Wing pack' },
+]);
+export const BUBBLES = options([
+  { id: 'none', name: 'No helmet' },
+  { id: 'glass', name: 'Glass bubble' },
+]);
+export const FINISHES = options([
+  { id: 'old', name: 'Old paint' },
+  { id: 'bare', name: 'Bare metal' },
+]);
+export const TRIMS = options([
+  { id: 'copper', name: 'Copper', hex: '#a9743f' },
+  { id: 'brass', name: 'Brass', hex: '#c08f3c' },
+  { id: 'steel', name: 'Steel', hex: '#8a847c' },
+  { id: 'iron', name: 'Black iron', hex: '#3b332d' },
+]);
+export const LIGHTS = options([
+  { id: 'orange', name: 'Orange', hex: '#ff5a12' },
+  { id: 'red', name: 'Red', hex: '#ff1c0a' },
+  { id: 'gold', name: 'Gold', hex: '#ffb040' },
+  { id: 'blue', name: 'Blue', hex: '#3aa0ff' },
+  { id: 'off', name: 'Off', hex: null },
+]);
+export const PLACES = options([
+  { id: 'day', name: 'Day on Mars' },
+  { id: 'evening', name: 'Evening on Mars' },
+  { id: 'orbit', name: 'In orbit' },
+]);
+
+/** The paints in the pots. Any other colour can be mixed too. */
+export const PAINTS = [
+  { name: 'Ochre', hex: '#ab7426' },
+  { name: 'Yellow', hex: '#c79a2e' },
+  { name: 'Cream', hex: '#cfc4ac' },
+  { name: 'Green', hex: '#5d7a68' },
+  { name: 'Oxide red', hex: '#8a3a26' },
+  { name: 'Burgundy', hex: '#5e332a' },
+  { name: 'Burnt orange', hex: '#b5541f' },
+  { name: 'Petrol', hex: '#2f5a63' },
+  { name: 'Sky', hex: '#7f9fa6' },
+  { name: 'Sand', hex: '#a98a62' },
+  { name: 'Brown', hex: '#4a3a2c' },
+  { name: 'Soot', hex: '#2b2522' },
+] as const;
+
+/** Every choice that is one of a list. */
+const LISTS = {
+  head: HEADS,
+  eyes: EYES,
+  ears: EARS,
+  mouth: MOUTHS,
+  top: TOPS,
+  chest: CHESTS,
+  build: BUILDS,
+  arms: ARMS,
+  forearms: FOREARMS,
+  coat: COATS,
+  dye: DYES,
+  cut: TROUSER_CUTS,
+  cloth: TROUSER_CLOTHS,
+  back: BACKS,
+  bubble: BUBBLES,
+  finish: FINISHES,
+  trim: TRIMS,
+  light: LIGHTS,
+  place: PLACES,
+} as const;
+type Lists = typeof LISTS;
+export type RobotBuild = { [K in keyof Lists]: Lists[K][number]['id'] } & {
+  /** The paint on most of it, and on the rest of it (#rrggbb). */
+  main: string;
+  second: string;
+};
+
+/** The first one you see: Vikash's main robot, faded ochre with one glass eye and a round chest. */
+export const DEFAULT_BUILD: RobotBuild = {
+  head: 'block',
+  eyes: 'lone',
+  ears: 'pebble',
+  mouth: 'none',
+  top: 'none',
+  chest: 'shield',
+  build: 'slim',
+  arms: 'pistons',
+  forearms: 'paint',
+  coat: 'none',
+  dye: 'burgundy',
+  cut: 'straight',
+  cloth: 'dark',
+  back: 'none',
+  bubble: 'none',
+  finish: 'old',
+  trim: 'copper',
+  light: 'orange',
+  place: 'day',
+  main: '#ab7426',
+  second: '#4a3a2c',
+};
+
+/** Ready-made robots to start from. They keep the place you are in. */
+export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
+  { name: 'Ochre', build: DEFAULT_BUILD },
+  // His second choice: the yellow one in the long red coat.
+  {
+    name: 'Red Coat',
+    build: {
+      ...DEFAULT_BUILD,
+      head: 'crate',
+      eyes: 'lines',
+      ears: 'cushion',
+      chest: 'crate',
+      coat: 'captain',
+      second: '#cfc4ac',
+    },
+  },
+  {
+    name: 'Hammerhead',
+    build: {
+      ...DEFAULT_BUILD,
+      head: 'hammer',
+      ears: 'shell',
+      chest: 'crate',
+      cut: 'boots',
+      second: '#cfc4ac',
+    },
+  },
+  {
+    name: 'Red Cap',
+    build: {
+      ...DEFAULT_BUILD,
+      eyes: 'specs',
+      chest: 'crate',
+      build: 'classic',
+      forearms: 'metal',
+      coat: 'poncho',
+      dye: 'sand',
+      cut: 'boots',
+      cloth: 'striped',
+      main: '#cfc4ac',
+      second: '#5e332a',
+    },
+  },
+  {
+    name: 'Captain',
+    build: {
+      ...DEFAULT_BUILD,
+      head: 'crate',
+      eyes: 'lozenge',
+      ears: 'dome',
+      chest: 'crate',
+      build: 'classic',
+      forearms: 'metal',
+      coat: 'captain',
+      cut: 'boots',
+      cloth: 'ochre',
+      main: '#5d7a68',
+      second: '#c79a2e',
+    },
+  },
+  {
+    name: 'Pilot',
+    build: {
+      ...DEFAULT_BUILD,
+      head: 'bell',
+      eyes: 'glass',
+      ears: 'cups',
+      top: 'brush',
+      chest: 'bands',
+      arms: 'bands',
+      coat: 'pilot',
+      dye: 'tan',
+      cloth: 'sand',
+      main: '#a98a62',
+      second: '#5e332a',
+    },
+  },
+  {
+    name: 'Cosmonaut',
+    build: {
+      ...DEFAULT_BUILD,
+      head: 'bell',
+      eyes: 'glass',
+      build: 'classic',
+      arms: 'shield',
+      cut: 'boots',
+      cloth: 'sand',
+      back: 'bottles',
+      bubble: 'glass',
+      trim: 'steel',
+      main: '#cfc4ac',
+      second: '#b5541f',
+    },
+  },
+  {
+    name: 'Bulldog',
+    build: {
+      ...DEFAULT_BUILD,
+      head: 'anvil',
+      ears: 'speaker',
+      mouth: 'muzzle',
+      build: 'big',
+      arms: 'shield',
+      forearms: 'metal',
+      cloth: 'leader',
+      back: 'jets',
+      trim: 'steel',
+      main: '#8a3a26',
+      second: '#2b2522',
+    },
+  },
+];
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Whatever was kept, made whole: an unknown or missing choice is the first robot's. */
+export function toBuild(kept: unknown): RobotBuild {
+  const from = (kept && typeof kept === 'object' ? kept : {}) as Record<string, unknown>;
+  const out: Record<string, string> = { ...DEFAULT_BUILD };
+  for (const [key, list] of Object.entries(LISTS))
+    if (list.some((o) => o.id === from[key])) out[key] = from[key] as string;
+  for (const key of ['main', 'second'])
+    if (typeof from[key] === 'string' && HEX.test(from[key])) out[key] = from[key].toLowerCase();
+  return out as RobotBuild;
+}
+
+/** Another robot by chance, in the same place. A red crest is for a leader, so it never comes by chance. */
+export function shuffled(now: RobotBuild, chance: () => number = Math.random): RobotBuild {
+  const one = <T>(list: readonly T[]): T =>
+    list[Math.min(list.length - 1, Math.floor(chance() * list.length))];
+  const out: Record<string, string> = { ...now };
+  for (const [key, list] of Object.entries(LISTS))
+    if (key !== 'place') out[key] = one<Option>(list.filter((o) => o.id !== 'redBrush')).id;
+  // One strong idea to a head: a mouth or something on top, not both, and often neither.
+  const extra = chance();
+  if (extra > 0.35) out.mouth = 'none';
+  if (extra < 0.65) out.top = 'none';
+  out.main = one(PAINTS).hex;
+  out.second = one(PAINTS.filter((p) => p.hex !== out.main)).hex;
+  // The glass is for now and then.
+  out.bubble = chance() < 0.2 ? 'glass' : 'none';
+  // Mostly painted: that is the look he loves.
+  out.finish = chance() < 0.8 ? 'old' : 'bare';
+  return out as RobotBuild;
+}
+
+export const BUILD_KEY = 'robot-builder:robot';
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+export function loadBuild(store: Store | null): RobotBuild {
+  try {
+    return toBuild(JSON.parse(store?.getItem(BUILD_KEY) ?? 'null'));
+  } catch {
+    // Storage is closed, or what is in it is not ours: start with the first robot.
+    return DEFAULT_BUILD;
+  }
+}
+
+/** False when this browser keeps nothing. */
+export function saveBuild(store: Store | null, build: RobotBuild): boolean {
+  try {
+    store?.setItem(BUILD_KEY, JSON.stringify(build));
+    return !!store;
+  } catch {
+    return false;
+  }
+}
+
+/** The hex of a choice that is a colour. */
+export const hexOf = <H extends string | null>(
+  list: readonly { id: string; hex: H }[],
+  id: string,
+): H => (list.find((o) => o.id === id) ?? list[0]).hex;
