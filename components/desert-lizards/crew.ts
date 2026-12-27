@@ -9,10 +9,12 @@ import { smooth } from '@/components/dali/solids';
 import { forge, horn, moved, type Piece, RIM } from '@/components/ride/forge';
 import { COPPER } from '@/components/space/copper';
 import { BONE_TONES, DESERT_LIZARDS, type DesertLizard } from '@/lib/art/desert-lizards';
+import { carry, type Net } from '@/lib/art/hanging-cloth';
 import { ATTITUDES } from '@/lib/art/lizard-manner';
 import { LizardBones, type Pull, type Stance, skinned } from './body';
-import { clothMaterial, type Dye } from './cloth';
+import { clothMaterial, clothShade, type Dye } from './cloth';
 import { frill, kilt, RIBS, rib, scarf, thrown, wound } from './garments';
+import { Hung } from './hung';
 import { PAINT, pauldron, STEEL, type Weapon, weapon } from './scrap';
 
 export interface DesertLizardView {
@@ -58,7 +60,12 @@ function dress(who: DesertLizard, b: LizardBones, fine: boolean): Sewn[] {
     geos: THREE.BufferGeometry[],
     pull: Pull = () => [[bone, 1]],
   ) => {
-    for (const geo of geos) out.push({ geo: geo.applyMatrix4(b.at[bone].matrixWorld), pull });
+    const to = b.at[bone].matrixWorld;
+    for (const geo of geos) {
+      const net = geo.userData.net as Net | undefined;
+      if (net) net.at = Array.from(carry(Float32Array.from(net.at), to.elements));
+      out.push({ geo: geo.applyMatrix4(to), pull });
+    }
   };
   /** A cape lies on the chest, and over an arm it goes along with it. */
   const cape: Pull = (p) => {
@@ -225,6 +232,7 @@ function dress(who: DesertLizard, b: LizardBones, fine: boolean): Sewn[] {
               folds: 8,
               behind: 0.3,
               loose: 0.6,
+              inward: 0.5,
             },
             cells(74, 74),
             {
@@ -344,8 +352,11 @@ export function buildDesertLizard(
   arm(who, bones);
   const wind = { value: 0 };
   const cloth = dress(who, bones, fine);
-  const mat = cloth.length ? clothMaterial(env, wind) : null;
+  const hung = cloth.length ? new Hung(bones, cloth, fine) : null;
+  const mat = hung && clothMaterial(env, wind, hung.net);
+  const shade = hung && clothShade(hung.net);
   const { meshes, skeleton } = skinned(bones, cloth, mat);
+  for (const m of meshes) if (shade && m.material === mat) m.customDepthMaterial = shade;
   const group = new THREE.Group();
   group.userData.lizard = who;
   bones.root.add(...meshes);
@@ -354,6 +365,7 @@ export function buildDesertLizard(
   // Nobody moves in step with the next one.
   const own = DESERT_LIZARDS.indexOf(who) * 1.7;
   bones.loose(own * 3);
+  hung?.settle();
   let was: number | null = null;
   return {
     group,
@@ -363,6 +375,7 @@ export function buildDesertLizard(
       was = t;
       wind.value = t + own;
       bones.pose(dt, walk, strike, down, point);
+      hung?.step(dt);
     },
     dispose() {
       group.removeFromParent();
@@ -371,6 +384,8 @@ export function buildDesertLizard(
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
       mat?.dispose();
+      shade?.dispose();
+      hung?.dispose();
       bones.dispose();
     },
   };

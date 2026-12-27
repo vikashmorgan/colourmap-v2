@@ -91,6 +91,8 @@ export class LizardBones {
   readonly at = {} as Record<BoneName, THREE.Group>;
   readonly all: THREE.Group[] = [];
   readonly mats: ReturnType<typeof lizardMats>;
+  /** His tail, from the hips out. */
+  readonly links: THREE.Object3D[];
   private tail: ReturnType<typeof dressLizard>['tail'];
   private skull: ReturnType<typeof dressLizard>['skull'];
   private t = 0;
@@ -122,6 +124,7 @@ export class LizardBones {
     this.tail = tail;
     this.skull = skull;
     skull.pose(0, 0.2, 1);
+    this.links = tail.links;
     this.all.push(...tail.links);
     const neck = bone('neck', new THREE.Group(), chest);
     neck.position.set(0, 0.58, 0);

@@ -55,6 +55,10 @@ One line of story runs through seven steps. Every step but the crash can be play
   between his shoulders. Their chief is straight as his staff and looks down at you. They turn their
   heads as lizards do, at once, and hold still. They run low, with the tail out behind and the blade
   trailing, and no foot slides on the sand.
+- **Their cloth.** Asked 2026-12-27: "improve how the ponchos move with the lizards". Ponchos, capes, scarves,
+  kilts and the chief's cloak hang as real cloth: they have weight, stream back when he runs, swing on when
+  he stops or turns, are pushed out by his legs and arms, stir in the evening wind when he stands, and
+  settle on the sand when he falls. A thin scarf flies further than a heavy cloak. The shadow moves with it.
 - **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
   The other button changes weapon: ray gun or machine gun. He has no lightsaber yet: he finds it later
   in the story. No lizard to ride yet.

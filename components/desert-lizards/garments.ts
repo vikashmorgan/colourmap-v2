@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { smooth, V } from '@/components/dali/solids';
-import { banded, type Dye, drift, weave } from './cloth';
+import { banded, type Dye, drift, type Hanging, weave } from './cloth';
 
 const TAU = Math.PI * 2;
 /** A line through [r, y] points, by v from 0 to 1. */
@@ -17,6 +17,13 @@ const along = (pts: [number, number][]) => {
   const c = new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y)));
   return (v: number) => c.getPoint(Math.min(1, v));
 };
+
+/** A loose end, held at its top only. */
+const end = (rows: number): Hanging => ({
+  cells: [2, rows],
+  give: (_, v) => Math.min(1, v * rows * 0.7),
+  light: 2.6,
+});
 
 export interface Throw {
   /** From its neck to its hem: how far out, and how high. */
@@ -32,6 +39,8 @@ export interface Throw {
   /** How far out behind it is pushed at its hem (m). */
   behind?: number;
   loose?: number;
+  /** How far it may sink in toward him at its hem (m). */
+  inward?: number;
   /** Slit up the back for his tail: how far its far edge draws back at the hem (radians). */
   vent?: number;
 }
@@ -39,6 +48,12 @@ export interface Throw {
 /** A cloth thrown over the shoulders: a half cape, a poncho or a cloak. */
 export function thrown(t: Throw, cells: [number, number], dye: Dye) {
   const line = along(t.line);
+  // It lies on the shoulders and hangs free below them.
+  const net: Hanging = {
+    cells: [Math.max(8, Math.round(Math.abs(t.to - t.from) * 3.2)), 9],
+    give: (_, v) => smooth(0.2, 0.62, v),
+    inward: t.inward ?? 0.12,
+  };
   const { deep = 0.74, folds = 9, behind = 0, loose = 0.45, seed = 1 } = { ...t, seed: dye.seed };
   return weave(
     (u, v) => {
@@ -69,7 +84,7 @@ export function thrown(t: Throw, cells: [number, number], dye: Dye) {
       };
     },
     cells,
-    dye,
+    { ...dye, net },
   );
 }
 
@@ -122,7 +137,7 @@ export function scarf(cells: [number, number], dye: Dye, long = 1.15): THREE.Buf
         };
       },
       [cells[0], cells[1] * 2],
-      { ...dye, seed: (dye.seed ?? 1) + s, bands: banded, torn: 0.12, fringe: true },
+      { ...dye, seed: (dye.seed ?? 1) + s, bands: banded, torn: 0.12, fringe: true, net: end(11) },
     ),
   );
   return [...coil, ...ends];
@@ -161,7 +176,11 @@ export function kilt(
         };
       },
       [Math.round(cells[0] * (i ? 1.5 : 1)), cells[1]],
-      { ...dye, seed: seed + i * 3 },
+      {
+        ...dye,
+        seed: seed + i * 3,
+        net: { cells: [i ? 8 : 5, 5], give: (_, v) => smooth(0.05, 0.7, v), inward: 0.08 },
+      },
     ),
   );
   out.push(
@@ -196,7 +215,7 @@ export function kilt(
           free: 0.7 * v,
         }),
         [5, cells[1]],
-        { ...sash, torn: 0.08, fringe: true, seed: seed + 9 + i },
+        { ...sash, torn: 0.08, fringe: true, seed: seed + 9 + i, net: end(6) },
       ),
     ),
   );
@@ -241,7 +260,7 @@ export function wound(
           free: v,
         }),
         [3, 10],
-        { ...dye, torn: 0.1, fringe: true, seed: seed + 4 },
+        { ...dye, torn: 0.1, fringe: true, seed: seed + 4, net: end(4) },
       ),
     );
   return out;
