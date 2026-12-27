@@ -23,7 +23,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import * as THREE from 'three';
-import type { DuelEvent } from '@/lib/art/blade-duel';
+import { type DuelEvent, STAGES } from '@/lib/art/blade-duel';
 import { MOUND_HUNT } from '@/lib/art/mound-hunt';
 import { type AlienKind, buildAlien } from '../mound/alien';
 import { DuelBody } from './body';
@@ -32,6 +32,8 @@ import { ballPlace } from './place';
 import { crossing, cutNormal, DuelScene, type DuelStatus, touching } from './scene';
 
 const DT = 1 / 60;
+/** Its round is the last. */
+const ECLIPSE = STAGES.length - 1;
 let seed = 9;
 const rand = () => {
   seed = (seed * 16807) % 2147483647;
@@ -41,7 +43,7 @@ function make(stage = 0) {
   const canvas = document.createElement('canvas');
   canvas.width = 400;
   canvas.height = 800;
-  const scene = new DuelScene(canvas, { stage, autoplay: false, rand });
+  const scene = new DuelScene(canvas, { stage, autoplay: false, rand, fine: false });
   const told: DuelStatus[] = [];
   const events: DuelEvent[] = [];
   scene.onStatus = (s) => told.push(s);
@@ -77,11 +79,11 @@ describe('the blade fight, drawn', () => {
   });
 
   it('tells the panel who has come, and hums', () => {
-    const { scene, told, events, run } = make(5);
+    const { scene, told, events, run } = make(ECLIPSE);
     const hum = vi.fn();
     scene.onHum = hum;
     run(1.5);
-    expect(told.at(-1)).toMatchObject({ stage: 5, life: 1, rival: 1, power: 'Weightless' });
+    expect(told.at(-1)).toMatchObject({ stage: ECLIPSE, life: 1, rival: 1, power: 'Weightless' });
     expect(events[0]).toMatchObject({ type: 'stage', name: 'Eclipse' });
     expect(hum.mock.lastCall?.[1]).not.toBeNull();
     scene.dispose();
@@ -107,7 +109,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('never puts a blade through a head, your own or theirs', () => {
-    const { scene } = make(5);
+    const { scene } = make(ECLIPSE);
     const inner = scene as unknown as { fists: Map<number, { body: DuelBody }> };
     const d = scene.duel;
     let frames = 0;
@@ -143,7 +145,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('throws them apart in a flash when blades meet in the air', () => {
-    const { scene, events, run } = make(5);
+    const { scene, events, run } = make(ECLIPSE);
     run(1.2);
     const d = scene.duel;
     const f = d.foes[0];
@@ -186,7 +188,7 @@ describe('the blade fight, drawn', () => {
   });
 
   it('goes behind you and low when blades lock, the view ahead, and comes back', () => {
-    const { scene, run, events } = make(5);
+    const { scene, run, events } = make(ECLIPSE);
     run(2);
     const d = scene.duel;
     const f = d.foes[0];
@@ -327,8 +329,34 @@ describe('the blade fight, drawn', () => {
     scene.dispose();
   });
 
+  it('brings the bosses and the pirates in their own bodies, and you as who you chose', () => {
+    const stages = STAGES.map((s) => s.foes[0]);
+    for (const kind of ['hask', 'regent', 'guard'] as const) {
+      const canvas = document.createElement('canvas');
+      const scene = new DuelScene(canvas, {
+        stage: stages.indexOf(kind),
+        autoplay: false,
+        rand,
+        you: 'scout',
+        fine: false,
+      });
+      const told: DuelStatus[] = [];
+      scene.onStatus = (s) => told.push(s);
+      for (let i = 0; i < 90; i++) scene.frame(DT);
+      const { fists } = scene as unknown as { fists: Map<number, { body: DuelBody }> };
+      expect(fists.size).toBe(1 + scene.duel.foes.length);
+      for (const [id, { body }] of fists) {
+        expect(body.skin).toBe(id === 0 ? 'you' : kind);
+        // On the bones the game's robots share, not the fight's own plain bodies.
+        expect((body as unknown as { rig: unknown }).rig, `${kind} ${id}`).not.toBeNull();
+      }
+      expect(told.at(-1)?.boss).toBe(kind === 'guard' ? null : kind);
+      scene.dispose();
+    }
+  });
+
   it('plays the whole of Eclipse through and starts again', () => {
-    const { scene, told, events, run } = make(5);
+    const { scene, told, events, run } = make(ECLIPSE);
     run(1.3);
     const f = scene.duel.foes[0];
     f.phase = 3;

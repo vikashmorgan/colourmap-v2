@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { DuelBody, type Edge, type Skin } from '@/components/blade/body';
+import { hask, neonPirate, regent, yourFencer } from '@/components/blade/fencers';
 import { LIGHT, Rings, Sparks, Streaks, Sweep, Trail } from '@/components/blade/light';
 import { type BeastView, ballPlace, type Hit, type Place } from '@/components/blade/place';
 import { Halves } from '@/components/blade/slice';
@@ -30,12 +31,15 @@ import {
   promptOf,
   REST,
   retry,
+  STAGES,
+  STYLES,
   stagesOf,
   stepDuel,
   type Vec2,
   wrap,
 } from '@/lib/art/blade-duel';
-import { DRIVE, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
+import type { FighterId } from '@/lib/art/blade-fighters';
+import { DRIVE, isFinish, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
 import { standing } from '@/lib/art/stand-still';
 import type { Ball } from './clear';
@@ -48,8 +52,9 @@ export interface DuelStatus {
   /** The place's power, by name. */
   power: string;
   stage: number;
-  /** The rival's life, 0..1, or null while it is not there. */
+  /** The boss's life, 0..1, or null while there is none; and which one. */
   rival: number | null;
+  boss: FoeKind | null;
   prompt: Prompt;
   /** How a lock is going, -1..1. */
   lock: number;
@@ -60,6 +65,8 @@ export interface DuelStatus {
 const vec = (p: Vec2, y = 0) => new THREE.Vector3(p[0], y, p[1]);
 const ahead = (yaw: number) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 const isBeast = (k: Fighter['kind']) => !BODIES[k].armed;
+/** The held pose with the blade straight up beside the head: it never crosses a face. */
+const UPRIGHT = 2;
 /** How high the middle of each beast is, where blows land and the blade cuts through (m). */
 const MIDDLE: Partial<Record<Fighter['kind'], number>> = {
   scuttler: 0.8,
@@ -241,6 +248,9 @@ export class DuelScene {
       autoplay?: boolean;
       place?: (r: THREE.WebGLRenderer) => Place;
       rand?: () => number;
+      /** Who you are (Lantern without one), and whether there is room for fine detail. */
+      you?: FighterId;
+      fine?: boolean;
     } = {},
   ) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -275,17 +285,24 @@ export class DuelScene {
     }
     this.flash.renderOrder = 7;
     this.field.add(this.rings.group, this.flash);
-    this.enlist(this.duel.you, new DuelBody('you', this.env));
+    this.fine = opts.fine ?? true;
+    const you = yourFencer(opts.you ?? 'lantern', this.env, this.fine);
+    this.enlist(this.duel.you, new DuelBody('you', this.env, you));
     // Everyone who will come is made now, so nobody's entrance stutters.
     const { beasts } = this.place;
     if (beasts) {
       for (const [kind, n] of beasts.cast)
         for (let i = 0; i < n; i++) this.shelve(beasts.build(kind, this.env, i));
     } else {
-      for (const skin of ['drifter', 'sneak', 'guard', 'guard', 'guard', 'rival'] as Skin[])
-        this.seat(new DuelBody(skin, this.env));
-      for (let i = 0; i < 3; i++) this.shelve(crabView('scuttler', this.env, i));
-      this.shelve(crabView('brute', this.env));
+      // As many of each as one stage ever needs, from where you begin.
+      const most = new Map<FoeKind, number>();
+      for (const { foes } of STAGES.slice(opts.stage ?? 0))
+        for (const k of foes)
+          most.set(k, Math.max(most.get(k) ?? 0, foes.filter((o) => o === k).length));
+      for (const [k, n] of most)
+        for (let i = 0; i < n; i++)
+          if (isBeast(k)) this.shelve(this.make(k, i));
+          else this.seat(this.dressed(k as Skin, i));
     }
     this.snapCamera();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -293,6 +310,21 @@ export class DuelScene {
   }
 
   readonly place: Place;
+  private fine = true;
+
+  /** A new body for one who comes; the pirates are never two the same side by side. */
+  private dressed(skin: Skin, n: number): DuelBody {
+    const { env, fine } = this;
+    const who =
+      skin === 'guard'
+        ? neonPirate(n, env, fine)
+        : skin === 'hask'
+          ? hask(env, fine)
+          : skin === 'regent'
+            ? regent(env, fine)
+            : null;
+    return new DuelBody(skin, env, who);
+  }
 
   /* ── Building ─────────────────────────────────────────────── */
 
@@ -379,7 +411,7 @@ export class DuelScene {
     body.group.visible = true;
     body.loose.visible = true;
     if (!body.group.parent) this.field.add(body.group, body.loose);
-    const colour = f.id === 0 ? LIGHT.mine : f.kind === 'rival' ? LIGHT.theirs : LIGHT.guard;
+    const colour = f.id === 0 ? LIGHT.mine : STYLES[f.kind] ? LIGHT.theirs : LIGHT.guard;
     const trails = Array.from({ length: f.kind === 'rival' ? 2 : 1 }, () => {
       const t = new Trail(colour);
       t.mesh.renderOrder = 5;
@@ -460,6 +492,30 @@ export class DuelScene {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** You alone in a held pose, seen from the front: for the card you are chosen from. */
+  portrait(): string {
+    const { you } = this.duel;
+    const fist = this.fists.get(0);
+    if (!fist) return '';
+    you.pos = [0, 0];
+    you.pause = 9;
+    fist.body.takeUp(UPRIGHT);
+    for (let n = 0; n < 24; n++) {
+      fist.body.update(you, 1 / 24, 5);
+      const [e] = fist.body.edges;
+      for (const t of fist.trails) t.push(e.base, e.tip, 1 / 24, false);
+    }
+    this.lights(0, 0);
+    this.place.step(1, 1 / 60, [], this.camera);
+    const [front, right] = [ahead(you.yaw), ahead(you.yaw - Math.PI / 2)];
+    this.camera.fov = 31;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(front.multiplyScalar(5.1).addScaledVector(right, 1.9)).setY(1.75);
+    this.aim(new THREE.Vector3(0, 1.6, 0));
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL('image/webp', 0.86);
+  }
+
   private bodies(w: number) {
     const d = this.duel;
     let blob = 0;
@@ -484,7 +540,7 @@ export class DuelScene {
       if (!fist) {
         const skin = f.kind as Skin;
         const i = this.bench.findIndex((b) => b.skin === skin);
-        const body = i >= 0 ? this.bench.splice(i, 1)[0] : new DuelBody(skin, this.env);
+        const body = i >= 0 ? this.bench.splice(i, 1)[0] : this.dressed(skin, f.id);
         fist = this.enlist(f, body);
       }
       const { body } = fist;
@@ -598,7 +654,7 @@ export class DuelScene {
     switch (e.type) {
       case 'swing': {
         this.fists.get(e.id)?.sweep.start();
-        if (e.id === 0 && (e.move === 'dash' || e.move === 'comet' || e.move === 'finish'))
+        if (e.id === 0 && (e.move === 'dash' || e.move === 'comet' || isFinish(e.move)))
           this.kick = 1;
         break;
       }
@@ -1115,7 +1171,7 @@ export class DuelScene {
       this.view = wrap(this.view + wrap(want - this.view) * (1 - Math.exp(-2.6 * dt)));
     }
     // Round to the side for the moments worth seeing whole.
-    const ending = d.you.act === 'strike' && d.you.move === 'finish';
+    const ending = d.you.act === 'strike' && isFinish(d.you.move);
     const last = d.over === 'won' || (d.slow > 0 && d.foes.length === 0 && !d.quest);
     this.hold(dt);
     // A place with a view of its own for the end shows that instead.
@@ -1158,6 +1214,7 @@ export class DuelScene {
       power: d.power.name,
       stage: Math.max(0, Math.min(stagesOf(d).length - 1, d.stage)),
       rival: rival ? rival.life / BODIES[rival.kind].life : null,
+      boss: rival ? (rival.kind as FoeKind) : null,
       prompt: promptOf(d),
       lock: d.lock?.push ?? 0,
       hung: d.hung.filter((h) => h.mine && !h.dir).length,

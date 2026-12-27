@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { FighterMenu } from '@/components/blade/FighterMenu';
 import { PlaceMenu } from '@/components/blade/PlaceMenu';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
@@ -21,7 +22,8 @@ import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import type { TowerMusic } from '@/components/tower/music';
-import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
+import { type Command, type FoeKind, type Prompt, STAGES } from '@/lib/art/blade-duel';
+import { type FighterId, keepFighter, loadFighter } from '@/lib/art/blade-fighters';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
@@ -37,6 +39,7 @@ const START: DuelStatus = {
   power: '',
   stage: 0,
   rival: null,
+  boss: null,
   prompt: null,
   lock: 0,
   hung: 0,
@@ -98,6 +101,8 @@ function Line({ u, colour, label }: { u: number; colour: string; label: string }
 /** What is said of the last one standing in your way. */
 const ECLIPSE = { name: 'Eclipse', beaten: 'Eclipse is broken.' };
 const QUEEN = { name: 'The queen', beaten: 'The queen is gone.' };
+/** The ones before Eclipse: only their names are needed, over their life. */
+const NAMES: Partial<Record<FoeKind, string>> = { hask: 'Captain Hask', regent: 'The Regent' };
 const OPERATOR = { name: 'The operator', beaten: 'The tower is yours.' };
 /** How long the view is left alone before a way down is offered (ms). */
 export const ALONE = 9000;
@@ -124,6 +129,8 @@ export default function BladeDuel({
   const promptRef = useRef<HTMLButtonElement>(null);
   /** Where you fight: null while you choose, undefined until the address has been read. */
   const [place, setPlace] = useState<PlaceId | 'mound' | 'tower' | null | undefined>(undefined);
+  /** Who you are: null while you choose. */
+  const [who, setWho] = useState<FighterId | null>(null);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
@@ -149,7 +156,10 @@ export default function BladeDuel({
 
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get('place');
-    setPlace(tower ? 'tower' : hunt ? 'mound' : placeOf(asked));
+    const at = tower ? 'tower' : hunt ? 'mound' : placeOf(asked);
+    setPlace(at);
+    // Sent straight to a place, you go as the one you were last.
+    if (at) setWho(loadFighter());
   }, [hunt, tower]);
 
   useEffect(() => {
@@ -157,7 +167,7 @@ export default function BladeDuel({
     setReady(false);
     setStatus(START);
     setCalm(false);
-    if (!canvas || !place) return;
+    if (!canvas || !place || !who) return;
     let scene: DuelScene | null = null;
     let gone = false;
     const sound = new BladeAudio();
@@ -215,6 +225,8 @@ export default function BladeDuel({
           : 0;
         scene = new DuelScene(canvas, {
           stage,
+          you: who,
+          fine: !phone,
           place: radio
             ? (r) => radio[0].towerPlace(r, phone)
             : mound
@@ -288,7 +300,7 @@ export default function BladeDuel({
       scene?.dispose();
       sceneRef.current = null;
     };
-  }, [guard, place]);
+  }, [guard, place, who]);
 
   useEffect(() => {
     if (!title) return;
@@ -365,6 +377,7 @@ export default function BladeDuel({
   };
 
   const last = tower ? OPERATOR : hunt ? QUEEN : ECLIPSE;
+  const boss = (status.boss && NAMES[status.boss]) ?? last.name;
   const viewing = tower && status.over === 'won';
   const prompt = status.prompt;
   const calls = prompt?.kind;
@@ -440,7 +453,7 @@ export default function BladeDuel({
     >
       <KeyMap game="blade" />
       <canvas
-        key={place ?? 'none'}
+        key={`${place ?? 'none'} ${who}`}
         ref={canvasRef}
         data-testid="blade-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
@@ -489,10 +502,8 @@ export default function BladeDuel({
           <Line u={status.life} colour="#f2ac3a" label="Your life" />
           {status.rival !== null && (
             <div style={{ display: 'grid', gap: 4 }}>
-              <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>
-                {last.name.toUpperCase()}
-              </span>
-              <Line u={status.rival} colour="#ff3a24" label={last.name} />
+              <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>{boss.toUpperCase()}</span>
+              <Line u={status.rival} colour="#ff3a24" label={boss} />
             </div>
           )}
         </div>
@@ -666,7 +677,16 @@ export default function BladeDuel({
           {PROMPTS[prompt.kind]}
         </button>
       )}
-      {place === null && <PlaceMenu onPick={setPlace} />}
+      {place === null && !who && (
+        <FighterMenu
+          last={loadFighter()}
+          onPick={(id) => {
+            keepFighter(id);
+            setWho(id);
+          }}
+        />
+      )}
+      {place === null && who && <PlaceMenu onPick={setPlace} />}
       {place && !ready && !failed && (
         <p
           role="status"
@@ -760,9 +780,21 @@ export default function BladeDuel({
             {status.over === 'won' ? 'Fight again' : 'Get up'}
           </button>
           {!hunt && !tower && (
-            <button type="button" onClick={() => setPlace(null)} style={pill}>
-              Another place
-            </button>
+            <div style={{ display: 'flex', gap: 16 }}>
+              <button type="button" onClick={() => setPlace(null)} style={pill}>
+                Another place
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlace(null);
+                  setWho(null);
+                }}
+                style={pill}
+              >
+                Another robot
+              </button>
+            </div>
           )}
         </section>
       )}

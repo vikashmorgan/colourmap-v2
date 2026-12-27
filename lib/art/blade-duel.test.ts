@@ -10,6 +10,7 @@ import {
   FLIP_TOP,
   type FoeKind,
   HANG,
+  hurt,
   LOCK,
   newDuel,
   PAUSE,
@@ -22,12 +23,14 @@ import {
   RING,
   retry,
   STAGES,
+  STYLES,
   stepDuel,
   stickDir,
+  strike,
   WEIGHTLESS,
   wrap,
 } from './blade-duel';
-import { CHAIN, CHAIN_UP, MOVES, type MoveId } from './blade-moves';
+import { CHAINS, FINISHERS, MOVES, type MoveId } from './blade-moves';
 
 const DT = 1 / 60;
 const pad = (o: Partial<Pad> = {}): Pad => ({ ...REST, view: Math.PI, ...o });
@@ -72,6 +75,12 @@ describe('who comes', () => {
     expect(STAGES[0].foes.every((k) => k === 'scuttler')).toBe(true);
     expect(STAGES[2].foes).toEqual(['drifter', 'sneak']);
     expect(STAGES[3].foes.every((k) => k === 'guard')).toBe(true);
+    // A boss after each lot of guards, and Eclipse last of all.
+    expect(STAGES.flatMap((s) => s.foes).filter((k) => STYLES[k])).toEqual([
+      'regent',
+      'hask',
+      'rival',
+    ]);
     expect(STAGES.at(-1)?.foes).toEqual(['rival']);
     const d = newDuel();
     const seen = run(d, 1.2);
@@ -231,7 +240,7 @@ describe('cutting', () => {
   it('goes the other way about it the next time round', () => {
     const { d, f } = facing('guard');
     const moves: MoveId[] = [];
-    for (let i = 0; i < 260 && moves.length < 8; i++) {
+    for (let i = 0; i < 700 && moves.length < 16; i++) {
       Object.assign(f, {
         life: 999,
         act: 'free',
@@ -242,7 +251,7 @@ describe('cutting', () => {
       stepDuel(d, pad(), DT);
       for (const e of d.events) if (e.type === 'swing' && e.id === 0) moves.push(e.move);
     }
-    expect(moves).toEqual([...CHAIN, ...CHAIN_UP]);
+    expect(moves).toEqual(CHAINS.flat());
   });
 
   it('keeps a press made a moment too early', () => {
@@ -276,6 +285,111 @@ describe('cutting', () => {
     let slowest = 1;
     for (let i = 0; i < 30; i++) slowest = Math.min(slowest, stepDuel(d, pad(), DT));
     expect(slowest).toBeLessThan(DT * 0.1);
+  });
+});
+
+describe('cuts out of something else', () => {
+  const swung = (seen: DuelEvent[]) =>
+    seen.flatMap((e) => (e.type === 'swing' && e.id === 0 ? [e.move] : []));
+
+  it('lunges out of a guard', () => {
+    const { d } = facing('guard', 3.6);
+    run(d, 0.3, pad({ guard: true }));
+    expect(chooseMove(d, pad({ guard: true })).move).toBe('lunge');
+    const seen = tap(d, 'strike', 0.5);
+    expect(has(seen, 'hit')).toBe(true);
+  });
+
+  it('throws the blade after somebody you pushed away', () => {
+    const { d, f } = facing('guard', 6);
+    d.you.act = 'push';
+    expect(chooseMove(d, pad())).toEqual({ move: 'throw', at: f });
+    f.pos = [0, 7 - 2.4];
+    expect(chooseMove(d, pad()).move).not.toBe('throw');
+  });
+
+  it.each([2, 3, 6, 8.5])('reaches them with it from %s m, standing where you are', (gap) => {
+    const { d, f } = facing('guard', gap);
+    strike(d, d.you, 'throw', f);
+    const seen = run(d, 1.2);
+    expect(seen.some((e) => e.type === 'hit' && e.id === f.id)).toBe(true);
+    expect(Math.hypot(d.you.pos[0], d.you.pos[1] - 7)).toBeLessThan(0.3);
+  });
+
+  it('cuts on the way out with the stick away from them', () => {
+    const { d, f } = facing('guard');
+    const seen = tap(d, 'strike', 0.7, pad({ y: -1 }));
+    expect(swung(seen)[0]).toBe('part');
+    expect(has(seen, 'hit')).toBe(true);
+    expect(Math.hypot(d.you.pos[0] - f.pos[0], d.you.pos[1] - f.pos[1])).toBeGreaterThan(3.5);
+  });
+
+  it.each([1, -1])('steps round to their side, the way the stick goes: %s', (x) => {
+    const { d } = facing('guard');
+    const seen = tap(d, 'strike', 0.45, pad({ x }));
+    expect(swung(seen)[0]).toBe('round');
+    expect(has(seen, 'hit')).toBe(true);
+    const [right] = stickDir(pad({ x: 1 }));
+    expect(d.you.pos[0] * right * x).toBeGreaterThan(0.8);
+  });
+});
+
+describe('last cuts', () => {
+  it('take turns, and each of them ends it', () => {
+    const { d, f } = facing('guard');
+    const kept = { ...f };
+    for (const id of FINISHERS) {
+      const foe = {
+        ...kept,
+        id: d.nextId++,
+        act: 'open' as const,
+        hold: 9,
+        pos: [0, 0] as [number, number],
+      };
+      Object.assign(d.you, { act: 'free', pos: [0, 2.4], y: 0, yaw: Math.PI });
+      d.foes = [foe, { ...kept, id: d.nextId++, pos: [0, -11] }];
+      d.target = foe.id;
+      const seen = tap(d, 'strike', 1.9);
+      expect(seen).toContainEqual({ type: 'swing', id: 0, move: id });
+      expect(
+        seen.some((e) => e.type === 'slice' && e.id === foe.id),
+        id,
+      ).toBe(true);
+    }
+  });
+
+  it('go through them or over them to behind them, but never off the floor', () => {
+    for (const [ended, id] of FINISHERS.entries()) {
+      const { d, f } = facing('guard');
+      f.act = 'open';
+      d.ended = ended;
+      f.pos = [0, 0];
+      d.you.pos = [0, 2.4];
+      expect(chooseMove(d, pad()).move).toBe(id);
+      strike(d, d.you, id, f);
+      expect(d.you.to[1] < 0).toBe(id === 'pass' || id === 'vault');
+      // Their back to the edge there is nowhere to come down.
+      f.pos = [0, -RING];
+      d.you.pos = [0, 2.4 - RING];
+      expect(['finish', 'lift']).toContain(chooseMove(d, pad()).move);
+    }
+  });
+
+  it('are the plain one for a creature', () => {
+    const { d, f } = facing('scuttler');
+    f.act = 'open';
+    d.ended = 1;
+    expect(chooseMove(d, pad()).move).toBe('finish');
+  });
+
+  it('hold somebody off the floor before the one cut', () => {
+    const { d, f } = facing('guard');
+    f.act = 'open';
+    f.hold = 9;
+    strike(d, d.you, 'lift', f);
+    run(d, 0.7);
+    expect(f.y).toBeGreaterThan(0.4);
+    expect(has(run(d, 0.6), 'slice')).toBe(true);
   });
 });
 
@@ -603,7 +717,7 @@ describe('blades that meet in the air', () => {
 
 describe('the moments in between', () => {
   it('Eclipse lets you look at it before it begins, and stands off now and then', () => {
-    const d = newDuel(5, () => 0.99);
+    const d = newDuel(STAGES.length - 1, () => 0.99);
     run(d, 1.1);
     const f = d.foes[0];
     expect(f.pause).toBeGreaterThan(1);
@@ -787,6 +901,61 @@ describe('Eclipse', () => {
     expect(d.over).toBe('won');
     retry(d);
     expect(d).toMatchObject({ over: 'none', stage: -1 });
+  });
+});
+
+describe('the bosses before it', () => {
+  /** Everything one of them does in a while against somebody who only stands there. */
+  const seenOf = (kind: 'hask' | 'regent') => {
+    let seed = 11;
+    const { d, f } = facing(kind, 5);
+    d.rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    f.wait = 0;
+    d.turn = 0;
+    f.phase = 2;
+    const seen = new Set<string>();
+    let top = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      d.you.life = 100;
+      stepDuel(d, pad(), DT);
+      if (f.act === 'air') top = Math.max(top, f.y);
+      for (const e of d.events) if (e.type === 'swing' && e.id === f.id) seen.add(e.move);
+    }
+    return { seen, top };
+  };
+
+  it('Hask brings the hammer down and never leaves the floor', () => {
+    const { seen, top } = seenOf('hask');
+    expect(seen).toContain('hammer');
+    expect(seen).not.toContain('throw');
+    expect(top).toBe(0);
+  });
+
+  it('the Regent goes point first, steps round you, and leaves behind a cut', () => {
+    const { seen } = seenOf('regent');
+    for (const id of ['lunge', 'round', 'part']) expect(seen).toContain(id);
+    expect(seen).not.toContain('hammer');
+  });
+
+  it('Hask walks through a light cut, and a heavy one stops him', () => {
+    const { d, f } = facing('hask');
+    expect(has(tap(d, 'strike', 0.3), 'hit')).toBe(true);
+    expect(f.act).not.toBe('reel');
+    hurt(d, f, 0, 'whirl', MOVES.whirl.damage, [0, -1], 0);
+    expect(f.act).toBe('reel');
+  });
+
+  it.each(['hask', 'regent'] as const)('%s only falls to a last cut', (kind) => {
+    const { d, f } = facing(kind);
+    f.phase = 3;
+    f.life = 2;
+    tap(d, 'strike', 0.4);
+    expect(f.act).toBe('open');
+    expect(has(tap(d, 'strike', 2), 'slice')).toBe(true);
+    expect(d.over).toBe('none');
   });
 });
 

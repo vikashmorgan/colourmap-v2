@@ -4,6 +4,7 @@
  */
 
 import type { DuelEvent, Vec2 } from './blade-duel';
+import { isFinish, type MoveId } from './blade-moves';
 
 export type BladeSound =
   | 'swing'
@@ -55,6 +56,9 @@ export function sideOf(ear: { pos: Vec2; view: number }, at: Vec2): number {
   return Math.max(-1, Math.min(1, right / 6));
 }
 
+/** The great swings sound deeper. */
+const LONG = new Set<MoveId>(['whirl', 'comet', 'spin', 'reap', 'throw', 'hammer']);
+
 export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeCue | null {
   const own = (kind: BladeSound, gain: number, pitch = 1): BladeCue => ({
     kind,
@@ -64,7 +68,7 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
   });
   switch (e.type) {
     case 'swing': {
-      const long = e.move === 'whirl' || e.move === 'comet' || e.move === 'finish';
+      const long = LONG.has(e.move) || isFinish(e.move);
       const mine = e.id === 0;
       return own('swing', mine ? 0.7 : 0.5, (long ? 0.75 : 1) * (mine ? 1 : 0.82));
     }

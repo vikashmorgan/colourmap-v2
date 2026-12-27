@@ -10,7 +10,8 @@ import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { labelFace, lit } from '@/components/drive/lettering';
 import { PLACES, type PlaceId } from '@/lib/art/blade-places';
 
-const CSS = `
+/** The look of both menus before a fight: this one, and who you fight as (FighterMenu.tsx). */
+export const MENU_CSS = `
   .pm { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; overflow-y: auto; touch-action: pan-y; background: #0b0504; color: #F5ECDC; font-family: ${labelFace};
     padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)) }
   .pm h1 { margin: 0; min-height: 48px; padding-right: 80px; display: flex; align-items: center }
@@ -33,7 +34,7 @@ const CSS = `
 `;
 
 /** Arrow keys go from picture to picture, along a row and from row to row. */
-function arrows(e: KeyboardEvent<HTMLElement>) {
+export function arrows(e: KeyboardEvent<HTMLElement>) {
   const all = [...e.currentTarget.querySelectorAll('button')];
   const top = all[0].getBoundingClientRect().top;
   const columns = all.filter((b) => b.getBoundingClientRect().top === top).length;
@@ -57,7 +58,7 @@ export function PlaceMenu({ onPick }: { onPick: (id: PlaceId) => void }) {
       onKeyDown={arrows}
       style={{ outline: 'none' }}
     >
-      <style>{CSS}</style>
+      <style>{MENU_CSS}</style>
       <h1 style={lit('clamp(22px, 6vw, 32px)')}>Choose your arena</h1>
       <ul>
         {PLACES.map((p) => (

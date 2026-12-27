@@ -4,11 +4,19 @@ import {
   blownPose,
   CHAIN,
   CHAIN_UP,
+  CHAINS,
   chainOf,
+  FINISHERS,
+  FLIGHT,
   FLOW_TIME,
+  flown,
   flowPose,
   fromAir,
+  GESTURE_COUNT,
+  gesturePose,
+  gestureTime,
   guardPose,
+  isFinish,
   KEYS,
   LOCKED,
   MOVES,
@@ -69,14 +77,19 @@ describe('light blade moves', () => {
     expect(MOVES.wheel.damage).toBeGreaterThan(MOVES.fall.damage);
     expect(MOVES.comet.damage).toBeGreaterThan(MOVES.wheel.damage);
     expect(MOVES.comet.burst).toBeGreaterThan(0);
-    expect(ids.filter(fromAir)).toEqual(['fall', 'wheel', 'comet', 'back', 'finish']);
+    expect(ids.filter(fromAir)).toEqual(['fall', 'wheel', 'comet', 'back', 'finish', 'vault']);
   });
 
-  it('take turns between two chains that begin and end alike', () => {
+  it('take turns between four chains that begin alike and end on a heavy one', () => {
     expect(chainOf(0)).toBe(CHAIN);
     expect(chainOf(1)).toBe(CHAIN_UP);
-    expect(chainOf(2)).toBe(CHAIN);
-    expect(CHAIN_UP).toHaveLength(CHAIN.length);
+    expect(chainOf(CHAINS.length)).toBe(CHAIN);
+    expect(new Set(CHAINS.map((c) => c.join())).size).toBe(4);
+    for (const c of CHAINS) {
+      expect(c).toHaveLength(CHAIN.length);
+      expect(c[0]).toBe('cut1');
+      expect(MOVES[c[3]].damage).toBeGreaterThan(MOVES.cut3.damage);
+    }
     // The rising cut comes from under the hands and ends over them.
     const [low, high] = [-0.08, 0.08].map((t) => movePose('rise', t).blade[1]);
     expect(low).toBeLessThan(-0.4);
@@ -179,6 +192,53 @@ describe('light blade moves', () => {
 
   it('has a tilt to cut by for every move', () => {
     for (const id of ids) expect(Number.isFinite(TILT[id])).toBe(true);
+  });
+});
+
+describe('last cuts', () => {
+  it('are four, all of them the end of somebody, and go through any guard', () => {
+    expect(new Set(FINISHERS).size).toBe(4);
+    for (const id of FINISHERS) {
+      expect(MOVES[id].damage).toBe(MOVES.finish.damage);
+      expect(MOVES[id].breaks).toBe(true);
+    }
+    expect(ids.filter(isFinish).sort()).toEqual([...FINISHERS].sort());
+  });
+});
+
+describe('a thrown blade', () => {
+  it('is farthest as it hits, and back in the hand before the next move', () => {
+    expect(flown(0)).toBe(0);
+    expect(flown(MOVES.throw.hit)).toBeCloseTo(1);
+    expect(flown(FLIGHT.home)).toBe(0);
+    expect(FLIGHT.home).toBeLessThan(MOVES.throw.chain);
+    for (let t = 0; t < 1; t += 1 / 60) {
+      expect(flown(t)).toBeGreaterThanOrEqual(0);
+      expect(flown(t)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('the gestures between the blows', () => {
+  it('are each their own, move without a jump, and hold their end', () => {
+    for (const who of ['you', 'boss'] as const) {
+      const n = GESTURE_COUNT[who];
+      expect(n).toBeGreaterThan(1);
+      for (let i = 0; i < n; i++) {
+        const time = gestureTime(who, i);
+        expect(time).toBeGreaterThan(0.8);
+        expect(time).toBeLessThan(3);
+        for (let t = 1 / 60; t < time; t += 1 / 60) {
+          const step = apart(tip(gesturePose(who, i, t)), tip(gesturePose(who, i, t - 1 / 60)));
+          expect(step * 60, `${who} ${i}`).toBeLessThan(60);
+        }
+        expect(gesturePose(who, i, time + 1).hilt).toEqual(gesturePose(who, i, time).hilt);
+        expect(gesturePose(who, i + n, 0.4)).toEqual(gesturePose(who, i, 0.4));
+      }
+      expect(apart(tip(gesturePose(who, 0, 0.7)), tip(gesturePose(who, 1, 0.7)))).toBeGreaterThan(
+        0.4,
+      );
+    }
   });
 });
 

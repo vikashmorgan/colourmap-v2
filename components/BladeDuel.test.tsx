@@ -18,7 +18,7 @@ class FakeScene {
   onPrompt: (at: { x: number; y: number } | null) => void = () => {};
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { stage: number; who?: string; place?: (r: unknown) => unknown },
+    readonly opts: { stage: number; you?: string; place?: (r: unknown) => unknown },
   ) {
     if (FakeScene.fail) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -53,6 +53,7 @@ const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
   power: 'Weightless',
   stage: 0,
   rival: null,
+  boss: null,
   prompt: null,
   lock: 0,
   hung: 0,
@@ -74,6 +75,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe('the blade fight on screen', () => {
@@ -222,12 +224,13 @@ describe('the blade fight on screen', () => {
 
   it('starts at the stage the address names, within reason', async () => {
     window.history.replaceState(null, '', '/?place=ball&stage=99');
-    expect((await mount()).opts.stage).toBe(5);
+    expect((await mount()).opts.stage).toBe(7);
   });
 
   it('asks where to fight, and builds the arena you choose', async () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
+    fireEvent.click(await screen.findByRole('button', { name: /Lantern/ }));
     const choice = await screen.findByRole('region', { name: 'Where to fight' });
     // Eight places.
     expect(choice.querySelectorAll('button')).toHaveLength(8);
@@ -240,11 +243,41 @@ describe('the blade fight on screen', () => {
     expect(arenaPlace).toHaveBeenCalledWith('temple', paper, false);
   });
 
-  it('offers nobody to swap to: Lantern is the one who fences', async () => {
+  it('asks who you fight as first, fights as that one, and remembers it', async () => {
     window.history.replaceState(null, '', '/');
     render(<BladeDuel />);
-    await screen.findByRole('region', { name: 'Where to fight' });
-    expect(screen.queryByRole('button', { name: /Play as/ })).toBeNull();
+    await screen.findByRole('region', { name: 'Who fights' });
+    expect(screen.queryByRole('region', { name: 'Where to fight' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /The pilot/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /The Ring Temple/ }));
+    await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+    expect(FakeScene.made[0].opts.you).toBe('pilot');
+    cleanup();
+    FakeScene.made = [];
+    // A link that names a place goes straight in with the one you chose last.
+    window.history.replaceState(null, '', '/?place=ball');
+    expect((await mount()).opts.you).toBe('pilot');
+  });
+
+  it('lets you be somebody else when it is over', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ over: 'down' })));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Another robot' }, { timeout: 3000 }),
+    );
+    expect(s.dispose).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: /The scout/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Red Halo/ }));
+    await waitFor(() => expect(FakeScene.made).toHaveLength(2));
+    expect(FakeScene.made[1].opts.you).toBe('scout');
+  });
+
+  it('puts the name of the boss over its life', async () => {
+    const s = await mount();
+    act(() => s.onStatus(status({ rival: 1, boss: 'hask' })));
+    expect(screen.getByRole('meter', { name: 'Captain Hask' })).toBeDefined();
+    act(() => s.onStatus(status({ rival: 1, boss: 'regent' })));
+    expect(screen.getByRole('meter', { name: 'The Regent' })).toBeDefined();
   });
 
   it('lets you go and fight somewhere else when it is over', async () => {

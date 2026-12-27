@@ -55,6 +55,9 @@ describe('the fighters’ bodies', () => {
       manner: null,
       rounds: 0,
       rate: 0,
+      gesture: null,
+      flourish: 0,
+      rest: 0,
     };
     const now = (o: Partial<Fighter>, near = true, m = still) =>
       movement({ ...you, ...o }, near, m);
@@ -106,6 +109,35 @@ describe('the fighters’ bodies', () => {
       expect(m.power).toBeNull();
       b.dispose();
     }
+  });
+
+  it('makes a gesture as it steps back, another the next time, and drops it at once to cut', () => {
+    const b = new DuelBody('you');
+    const f = { ...newDuel().you, yaw: 0, vel: [0, -3] as [number, number] };
+    const m = (b as unknown as { middle: Parameters<typeof movement>[2] }).middle;
+    const back = (secs: number) => {
+      const seen = new Set<string>();
+      for (let t = 0; t < secs; t += DT) {
+        f.t += DT;
+        f.pos = [0, f.pos[1] - 3 * DT];
+        b.update(f, DT, 4);
+        if (m.gesture) seen.add(movement(f, true, m)[0]);
+      }
+      return seen;
+    };
+    expect(back(9).size).toBeGreaterThan(1);
+    // Until one is on again.
+    for (let i = 0; i < 300 && !m.gesture; i++) back(DT);
+    expect(m.gesture).not.toBeNull();
+    f.act = 'strike';
+    f.t = 0;
+    b.update(f, DT, 4);
+    expect(m.gesture).toBeNull();
+    // Too close there is no time for it.
+    f.act = 'free';
+    for (let i = 0; i < 240; i++) b.update(f, DT, 1.6);
+    expect(m.gesture).toBeNull();
+    b.dispose();
   });
 
   it('bends back when blades meet in the air, folds going over, and lands low', () => {
