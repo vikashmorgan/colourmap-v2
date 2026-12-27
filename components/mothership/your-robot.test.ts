@@ -49,18 +49,25 @@ describe('the robot you play', () => {
     v.dispose();
   });
 
-  it('carries what you put on its back, and a cape in the colour you chose', () => {
-    const wide = (b: Partial<RobotBuild>) => {
+  it('carries what you put on its back', () => {
+    const back = (b: Partial<RobotBuild>) => {
       keep(b);
       return box(buildYou('yellow', null, false)).min.z;
     };
-    expect(wide({ back: 'jets' })).toBeLessThan(wide({}) - 0.05);
-    const tint = (capeDye: RobotBuild['capeDye']) => {
-      keep({ back: 'cape', capeDye });
-      const c = cloth(buildYou('yellow', null, false).group)?.geometry.attributes.color;
-      return [c?.getX(400), c?.getY(400), c?.getZ(400)].join();
-    };
-    expect(tint('moss')).not.toBe(tint('burgundy'));
+    expect(back({ back: 'jets' })).toBeLessThan(back({}) - 0.05);
+  });
+
+  // One cape to a test: cloth is slow to hang on the machine that counts coverage.
+  it.each([
+    ['moss', false],
+    ['burgundy', true],
+  ] as const)('wears a cape in the colour you chose: %s', (capeDye, red) => {
+    keep({ back: 'halfcape', capeDye });
+    const c = cloth(buildYou('yellow', null, false).group)?.geometry.attributes.color;
+    if (!c) throw new Error('no cape');
+    let more = 0;
+    for (let i = 0; i < c.count; i++) more += c.getX(i) - c.getY(i) * 1.6;
+    expect(more > 0).toBe(red);
   });
 
   it('wears another cape when asked, and keeps its pack when asked for none', () => {
@@ -103,7 +110,9 @@ describe('the robot you play', () => {
     const flow = yourCape(body, null, false);
     flow?.(0.02);
     expect(cloth(body.root)).toBeDefined();
-    keep({});
+  });
+
+  it('has no cape to move until it wears one', () => {
     expect(yourCape(yourBody(null, false), null, false)).toBeNull();
   });
 });

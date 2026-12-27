@@ -246,32 +246,69 @@ export class Cape {
     });
   }
 
+  /**
+   * How far back everything on the chest reaches: each of its triangles is laid over the places where
+   * the back is felt. Much quicker than looking along a ray at every place.
+   */
   private feelBack() {
     const { chest } = this.body;
-    const ray = new THREE.Raycaster();
-    const way = V(0, 0, 1).transformDirection(chest.matrixWorld);
+    const into = chest.matrixWorld.clone().invert();
+    const spots: [number, number, number][] = [];
     for (let j = 0; j < ROWS; j++)
-      for (let i = 0; i < COLS; i++) {
+      for (let i = 0; i < COLS; i++)
         // The furthest back of what is near it, so that no edge between two places comes through.
-        let z = 0;
-        for (const [du, dv] of NEAR) {
-          const [x, y] = [((i + du) / (COLS - 1)) * HALF, heightOf(j) + dv];
-          ray.set(chest.localToWorld(V(x, y, -1)), way);
-          const hit = ray.intersectObject(chest, true)[0];
-          if (hit) z = Math.min(z, chest.worldToLocal(hit.point).z);
+        for (const [du, dv] of NEAR)
+          spots.push([((i + du) / (COLS - 1)) * HALF, heightOf(j) + dv, j * COLS + i]);
+    const region = new THREE.Box3(V(-HALF, -0.1, -9), V(HALF * 1.2, TALL + 0.1, 9));
+    const box = new THREE.Box3();
+    const m = new THREE.Matrix4();
+    const [a, b, c] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];
+    chest.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const { position } = o.geometry.attributes;
+      const index = o.geometry.index;
+      m.multiplyMatrices(into, o.matrixWorld);
+      // Not a hand, the head or anything else away from the back.
+      o.geometry.computeBoundingBox();
+      if (!region.intersectsBox(box.copy(o.geometry.boundingBox as THREE.Box3).applyMatrix4(m)))
+        return;
+      const corner = (p: THREE.Vector3, k: number) =>
+        p.fromBufferAttribute(position, index ? index.getX(k) : k).applyMatrix4(m);
+      for (let k = 0; k < (index ?? position).count; k += 3) {
+        corner(a, k);
+        corner(b, k + 1);
+        corner(c, k + 2);
+        const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        const x0 = Math.min(a.x, b.x, c.x);
+        const x1 = Math.max(a.x, b.x, c.x);
+        const y0 = Math.min(a.y, b.y, c.y);
+        const y1 = Math.max(a.y, b.y, c.y);
+        if (!area) continue;
+        for (const [x, y, at] of spots) {
+          if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+          const u = ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / area;
+          const v = ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / area;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          this.hump[at] = Math.min(this.hump[at], a.z + u * (b.z - a.z) + v * (c.z - a.z));
         }
-        this.hump[j * COLS + i] = z;
       }
+    });
   }
 
   /** The back at a place, smooth between where it was felt. */
   private backAt(x: number, y: number): number {
     const a = Math.min(COLS - 1.001, (Math.abs(x) / HALF) * (COLS - 1));
     const b = Math.min(ROWS - 1.001, Math.max(0, rowOf(y)));
-    const [i, j] = [Math.floor(a), Math.floor(b)];
-    const [u, v] = [a - i, b - j];
-    const at = (di: number, dj: number) => this.hump[(j + dj) * COLS + i + di];
-    return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+    const i = Math.floor(a);
+    const u = a - i;
+    const v = b - Math.floor(b);
+    const { hump } = this;
+    const low = Math.floor(b) * COLS + i;
+    const high = low + COLS;
+    return (
+      (hump[low] * (1 - u) + hump[low + 1] * u) * (1 - v) +
+      (hump[high] * (1 - u) + hump[high + 1] * u) * v
+    );
   }
 
   /** Clasps and what goes from one to the other: a cord, or a strap `across` to the other hip. */
@@ -402,21 +439,32 @@ export class Cape {
     const nor = this.mesh?.geometry.attributes.normal.array;
     const row = (NU + 1) * 3;
     const gust = 1 + 0.3 * Math.sin(t * 0.9) + 0.2 * Math.sin(t * 2.1 + 1);
+    // No arrays are made in these loops: they run for every thread of the cloth, many times a second.
+    const drag = STEP * 0.992;
+    const push = STEP * STEP;
+    const drift = 0.12 * wind * Math.sin(t * 0.7 + 1);
     for (let i = row; i < at.length; i += 3) {
-      const v = [0, 1, 2].map((k) => (at[i + k] - was[i + k]) / STEP);
+      const x = at[i];
+      const y = at[i + 1];
+      const z = at[i + 2];
+      const vx = (x - was[i]) / STEP;
+      const vy = (y - was[i + 1]) / STEP;
+      const vz = (z - was[i + 2]) / STEP;
       // Ripples run down it and across.
-      const blow =
-        wind *
-        gust *
-        (1 + 0.45 * Math.sin(t * 6.3 + at[i + 1] * 7) * Math.sin(t * 2.9 + at[i] * 6));
-      const air = [0.12 * wind * Math.sin(t * 0.7 + 1) - v[0], 0.05 * blow - v[1], -blow - v[2]];
-      const flat = nor ? nor[i] * air[0] + nor[i + 1] * air[1] + nor[i + 2] * air[2] : 0;
-      for (let k = 0; k < 3; k++) {
-        const push = (nor ? nor[i + k] : 0) * flat * 1.5 + air[k] * 0.35 - (k === 1 ? GRAVITY : 0);
-        const now = at[i + k];
-        at[i + k] = now + v[k] * STEP * 0.992 + push * STEP * STEP;
-        was[i + k] = now;
-      }
+      const blow = wind * gust * (1 + 0.45 * Math.sin(t * 6.3 + y * 7) * Math.sin(t * 2.9 + x * 6));
+      const ax = drift - vx;
+      const ay = 0.05 * blow - vy;
+      const az = -blow - vz;
+      const nx = nor ? nor[i] : 0;
+      const ny = nor ? nor[i + 1] : 0;
+      const nz = nor ? nor[i + 2] : 0;
+      const flat = (nx * ax + ny * ay + nz * az) * 1.5;
+      at[i] = x + vx * drag + (nx * flat + ax * 0.35) * push;
+      at[i + 1] = y + vy * drag + (ny * flat + ay * 0.35 - GRAVITY) * push;
+      at[i + 2] = z + vz * drag + (nz * flat + az * 0.35) * push;
+      was[i] = x;
+      was[i + 1] = y;
+      was[i + 2] = z;
     }
     const pin = new THREE.Vector3();
     this.pins.forEach((p, i) => {
@@ -427,12 +475,16 @@ export class Cape {
     });
     for (let round = 0; round < 7; round++)
       for (let k = 0; k < far.length; k++) {
-        const [a, b] = [pairs[k * 2] * 3, pairs[k * 2 + 1] * 3];
-        const [x, y, z] = [at[b] - at[a], at[b + 1] - at[a + 1], at[b + 2] - at[a + 2]];
-        const d = Math.sqrt(x * x + y * y + z * z) || 1e-6;
+        const a = pairs[k * 2] * 3;
+        const b = pairs[k * 2 + 1] * 3;
         // The top edge is held fast: what hangs from it does all the moving.
-        const [ma, mb] = [a < row ? 0 : 1, b < row ? 0 : 1];
+        const ma = a < row ? 0 : 1;
+        const mb = b < row ? 0 : 1;
         if (!(ma + mb)) continue;
+        const x = at[b] - at[a];
+        const y = at[b + 1] - at[a + 1];
+        const z = at[b + 2] - at[a + 2];
+        const d = Math.sqrt(x * x + y * y + z * z) || 1e-6;
         const m = (d - far[k]) / d / (ma + mb);
         at[a] += x * m * ma;
         at[a + 1] += y * m * ma;
@@ -453,14 +505,24 @@ export class Cape {
       for (let k = 0; k < 8; k++) {
         const j = k * 6;
         const r = ROOM[k < 4 ? k % 2 : 2 + (k % 2)];
-        const [ax, ay, az] = [limbs[j], limbs[j + 1], limbs[j + 2]];
-        const [bx, by, bz] = [limbs[j + 3] - ax, limbs[j + 4] - ay, limbs[j + 5] - az];
-        const [px, py, pz] = [at[i] - ax, at[i + 1] - ay, at[i + 2] - az];
+        const ax = limbs[j];
+        const ay = limbs[j + 1];
+        const az = limbs[j + 2];
+        const bx = limbs[j + 3] - ax;
+        const by = limbs[j + 4] - ay;
+        const bz = limbs[j + 5] - az;
+        const px = at[i] - ax;
+        // Quite beside it: nothing to keep off.
+        if (px < Math.min(0, bx) - r || px > Math.max(0, bx) + r) continue;
+        const py = at[i + 1] - ay;
+        const pz = at[i + 2] - az;
         const s = Math.min(
           1,
           Math.max(0, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)),
         );
-        const [x, y, z] = [px - bx * s, py - by * s, pz - bz * s];
+        const x = px - bx * s;
+        const y = py - by * s;
+        const z = pz - bz * s;
         const d = Math.sqrt(x * x + y * y + z * z);
         if (d >= r) continue;
         // Always out at the back, never through to the front.

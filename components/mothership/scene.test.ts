@@ -298,7 +298,10 @@ describe('the mothership scene', () => {
   });
 
   it('puts a cape on him on the spot, and it stays when nothing changes', () => {
+    // The lighter robot of a phone: he is built anew for every cape.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const { scene } = make();
+    vi.unstubAllGlobals();
     run(scene, 0.1);
     scene.setWho('yellow');
     const cape = () => scene.scene.getObjectByName('cape');
