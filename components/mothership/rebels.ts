@@ -192,6 +192,8 @@ interface Rig {
     legs: [HungLimb, HungLimb];
     arms: [HungLimb, HungLimb];
     fist: THREE.Object3D;
+    /** Hip to knee and knee to ankle of a walker with other legs, on Lantern's stride. */
+    long?: [number, number];
     /** The bones' own lengths, where they are not Lantern's. */
     size?: { leg: [number, number]; arm: [number, number]; fist: number };
   };
@@ -597,7 +599,15 @@ const FRONT = new THREE.Vector3(0, 0, 1);
 
 /** Lantern astride: his own knees out over the flanks, his left fist on the grip. */
 function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
-  const { leg: LEGS, arm: ARMS, fist: grasp } = j.size ?? { leg: LEG, arm: ARM, fist: FIST };
+  const {
+    leg: LEGS,
+    arm: ARMS,
+    fist: grasp,
+  } = j.size ?? {
+    leg: j.long ?? LEG,
+    arm: ARM,
+    fist: FIST,
+  };
   const shorter = (LEGS[0] + LEGS[1]) / (LEG[0] + LEG[1]);
   j.legs.forEach((leg, i) => {
     const s = i === 0 ? 1 : -1;
@@ -672,6 +682,7 @@ export function buildRebel(
       if (j) {
         // The knee folds while its foot comes forward, and the elbows bend with the pace.
         const c = Math.cos(beat);
+        const bone = j.long ?? LEG;
         let long = 0;
         j.legs.forEach((leg, i) => {
           const swing = Math.max(0, i === 0 ? -c : c);
@@ -682,7 +693,7 @@ export function buildRebel(
           const shin = thigh + leg.low.rotation.x;
           leg.tip.rotation.x = -shin * 0.7;
           leg.group.rotation.z = (i === 0 ? 1 : -1) * 0.04;
-          long = Math.max(long, LEG[0] * Math.cos(thigh) + LEG[1] * Math.cos(shin));
+          long = Math.max(long, bone[0] * Math.cos(thigh) + bone[1] * Math.cos(shin));
         });
         // The hips ride as high as the longer leg lets them, so that foot is on the floor.
         r.hips.position.y = SOLE + long - HIP_JOINT[1];
@@ -696,7 +707,7 @@ export function buildRebel(
             j.arms[i].group.rotation.set(swing, 0, out);
             j.arms[i].low.rotation.x = elbow;
           });
-          feet.plant({ hips: r.hips, legs: j.legs, bones: LEG, sole: SOLE });
+          feet.plant({ hips: r.hips, legs: j.legs, bones: bone, sole: SOLE });
         }
       }
       r.sway?.(t, w);

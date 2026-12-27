@@ -12,6 +12,8 @@ const parts = (g: THREE.Object3D) => {
   });
   return names;
 };
+const within = (group: THREE.Object3D, o: THREE.Object3D | null): boolean =>
+  !!o && (o === group || within(group, o.parent));
 
 describe("the robots' jackets", () => {
   it('hang a captain’s coat in one piece, with no gap at the waist where it swings', () => {
@@ -30,6 +32,34 @@ describe("the robots' jackets", () => {
     // Its tails come down to about the knee.
     const low = new THREE.Box3().setFromObject(tails[0], true).min.y;
     expect(waist - low).toBeGreaterThan(0.6);
+  });
+
+  it('keeps the whole edge of a captain’s lapel clear of the arms', () => {
+    const b = bones();
+    const green = { base: '#00ff00', worn: '#00ff00', deep: '#00ff00' };
+    captainCoat(b.chest, b.arms, stuffs(null), LEATHER, green, 0.84, true);
+    b.root.updateMatrixWorld(true);
+    // Straight in from the front, from the middle outwards, at the chest and the ribs.
+    for (const y of [0.2, 0.3, 0.38]) {
+      const seen = Array.from({ length: 80 }, (_, i) => {
+        const from = new THREE.Vector3(i * 0.005, b.hips.position.y + y, 3);
+        const [hit] = new THREE.Raycaster(from, new THREE.Vector3(0, 0, -1)).intersectObject(
+          b.root,
+          true,
+        );
+        if (!hit?.face) return 'air';
+        const c = new THREE.Color().fromBufferAttribute(
+          (hit.object as THREE.Mesh).geometry.attributes.color as THREE.BufferAttribute,
+          hit.face.a,
+        );
+        if (within(b.arms[0].group, hit.object)) return 'arm';
+        return c.g > c.r * 2 ? 'lapel' : 'coat';
+      });
+      const edge = seen.lastIndexOf('lapel');
+      expect(edge, `${y}`).toBeGreaterThan(0);
+      // Then the leather of the coat itself, before anything of the arm.
+      expect(new Set(seen.slice(edge + 1, edge + 6)), `${y}`).toEqual(new Set(['coat']));
+    }
   });
 
   it('ends a pilot’s jacket at the belt, with less sheepskin on a phone', () => {

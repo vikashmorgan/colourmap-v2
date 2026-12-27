@@ -139,6 +139,22 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     **pilot's jacket** on 1 and 3 ("Second World War Air Force sort of jackets … with the fur on the
     sides"), short and gathered at the waist, with sheepskin on its collar, edges, cuffs and hem, and
     no badges.
+  - **Thin robots** (2026-12-27, for the yellow hero: "thinner, like lower bodies, like from the
+    inspirations … oval pads on the knees, not too low … maybe 1 or 2 cables from his shoulders").
+    Parts anybody on these bones can wear (`thin-robot.ts`), off unless asked for: metal legs with a
+    wheel at the hip and two slim shells (`legs: 'thin'`, the one case without trousers), trousers and
+    waist taken in (`slim`), an oval pad whose middle is on the knee joint (`pads`, in the robot's paint
+    or ribbed leather), cables that follow the arm (`cables`: two into the arm, one ribbed hose, or one
+    down each side of the neck), and forearms in the robot's own paint (`hands: 'paint'`, or `'two paints'`).
+    Thin legs have a shin a quarter longer than the thigh, so the knees sit high ("make the lower legs a
+    bit longer to give it a bit more of a robo feel"). The round lids on the shoulder plates of the shield
+    chest can be left off (`discs: false`).
+  - **The yellow robots** (`YELLOW_ROBOTS` in `rebel-cast.ts`; 2026-12-27, picked from four). `hero`, the
+    default: a block head with one glass eye, the shield chest, no coat, no lids on the shoulder plates
+    ("I just delete the 2 pads on the side"). `coat`, the second choice: a crate head with lines of light,
+    in the long burgundy coat. Nobody in the game wears them yet.
+  - The lapel of the captain's coat is narrow enough that its whole edge shows beside the arms
+    (2026-12-27: "the blazer part … in leather, is disappearing into the arms … make that a bit thinner").
   - All of them wear trousers (2026-12-27: "Give robots pants rather than letting them look like they're
     wearing a Speedo"): one piece of desert cloth from a plain belt to the hem, with no gap or edge where
     the legs meet the body. Straight and loose, turned up over metal two-toed feet, on 1 (sand), 3 (the
