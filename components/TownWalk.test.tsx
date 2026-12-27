@@ -143,4 +143,13 @@ describe('walking through a town', () => {
     render(<TownWalk side="rebel" />);
     expect((await screen.findByRole('alert')).textContent).toContain('WebGL');
   });
+
+  it('waits behind the atom, but behind its own sand when you rode here', () => {
+    const { unmount } = render(<TownWalk side="rebel" />);
+    expect(screen.getByTestId('atom')).toBeDefined();
+    unmount();
+    render(<TownWalk side="rebel" fromTrail />);
+    expect(screen.queryByTestId('atom')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Walking to the Rebel town…');
+  });
 });

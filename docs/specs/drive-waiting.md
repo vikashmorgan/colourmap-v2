@@ -32,7 +32,8 @@ What was found, on a computer:
   page is busy.
 - The way back stays on the screen while you wait. The buttons of the game come with the game.
 - When the device asks for less motion it stands still.
-- Flying out of the mothership has its own light (`drive-mothership.md`), so there the atom stays away.
+- Flying out of the mothership has its own light (`drive-mothership.md`), and the trail to the Rebel town its
+  own sand (`drive-trails.md`), so there the atom stays away.
 
 ## Opening a place
 

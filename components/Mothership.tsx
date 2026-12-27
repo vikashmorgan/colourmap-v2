@@ -115,6 +115,7 @@ export default function Mothership() {
     const saved = design.ship;
     const paint = shipLook(design);
     const start: EmberKind = saved === 'garage' ? 'manta' : saved;
+    setReady(false);
     setKind(start);
     setLook(paint);
     setWho(loadMainCharacter());

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HARVEST, MINE } from '@/lib/art/deep-mine';
+import { inTown, REBEL_TOWN } from '@/lib/art/faction-towns';
 import { mossAt } from '@/lib/art/mars-formations';
 import { cityFeet, levelAt, MARS_LIGHT, MARS_MAP, marsGroundMap } from '@/lib/art/mars-light';
 import { OASIS } from '@/lib/art/mars-oasis';
@@ -237,6 +238,9 @@ export function mesas(): THREE.Mesh {
     // Nor on the mine.
     if (Math.hypot(Math.cos(a) * d - MINE.x, Math.sin(a) * d - MINE.z) < MINE.out + w * 2.2)
       continue;
+    // Nor on the road to the Rebel town.
+    const [rx, rz] = inTown(REBEL_TOWN, -560, 60);
+    if (Math.hypot(Math.cos(a) * d - rx, Math.sin(a) * d - rz) < w * 2 + 160) continue;
     // Nothing but the moon stands behind the fallen ring.
     if (Math.abs(a - ring) < 0.24) continue;
     const g = butte(w, high, i * 1.7);
