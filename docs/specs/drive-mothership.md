@@ -139,8 +139,11 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     **pilot's jacket** on 1 and 3 ("Second World War Air Force sort of jackets … with the fur on the
     sides"), short and gathered at the waist, with sheepskin on its collar, edges, cuffs and hem, and
     no badges.
-  - Robot legs, plated, with two-toed feet; number 5 has a pirate's striped trousers with quilted knee
-    patches, and bucket boots.
+  - All of them wear trousers (2026-12-27: "Give robots pants rather than letting them look like they're
+    wearing a Speedo"): one piece of desert cloth from a plain belt to the hem, with no gap or edge where
+    the legs meet the body. Straight and loose, turned up over metal two-toed feet, on 1 (sand), 3 (the
+    leader's burgundy with a stripe down the side) and 4 (dark brown); blousing into bucket boots, with
+    quilted knee patches, on 2 (ochre) and 5 (faded stripes). `components/mothership/rebel-trousers.ts`.
   - Other chests, each with its own bare arms (his set of robot drawings and long coats: "Inspirations.
     Arms and breasts are cool. Don't copy them exactly"), for any of the heads: **grille**, two shells
     that meet on a slant with a round grille over one breast; **shield**, one smooth plate with a lip and
@@ -148,8 +151,7 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     belt, the forearms wound in burgundy cloth; **pistons**, short plates round an open breastbone, slim
     two-boned arms. All but the bands have a narrow waist of rings. With a jacket, its sleeves are rolled
     up so the arms show. `components/mothership/rebel-body.ts`.
-  - On a phone the sheepskin and the brush have fewer, wider hairs. None of them is in the mothership
-    yet. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
+  - On a phone the sheepskin and the brush have fewer, wider hairs. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
 - They all stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
   folds and armour come from `components/mothership/tailor.ts`.
 - **Feet on the ground** (2026-12-26: "I love the way the robots move together … Work on the ways the

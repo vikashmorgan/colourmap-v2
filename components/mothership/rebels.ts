@@ -763,6 +763,7 @@ export function buildRebel(
         if (o instanceof THREE.Mesh) {
           o.geometry.dispose();
           (o.material as THREE.Material).dispose();
+          if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
         }
       });
     },
