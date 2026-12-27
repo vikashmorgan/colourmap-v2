@@ -5,7 +5,8 @@
 
 import * as THREE from 'three';
 import { glowSprite } from '@/components/drive/vehicles';
-import { buildGun } from '@/components/mothership/ray-guns';
+import { gunsOf } from '@/components/mothership/hand-guns';
+import { saddle } from '@/components/mothership/rebel-cape';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { rockSkin } from '@/components/space/copper';
 import { Blasts } from '@/components/space/effects';
@@ -15,6 +16,7 @@ import { Glow } from '@/components/space/glow';
 import { PLANET_SUN, paintPlanet, planet, turnPlanet } from '@/components/space/planet';
 import { farSun, SKY, SUN_DIR, spaceEnv, starfield } from '@/components/space/props';
 import { rockShapes } from '@/components/space/rocks';
+import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
   aheadOf,
@@ -102,7 +104,7 @@ export class SharkScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { autoplay?: boolean; rand?: () => number; who?: MainCharacter } = {},
+    opts: { autoplay?: boolean; rand?: () => number; who?: MainCharacter; cape?: MainCape } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
@@ -149,8 +151,8 @@ export class SharkScene {
     this.scene.add(...this.rocks);
 
     this.shark = buildMegalodon(this.env, this.phone);
-    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone);
-    const gun = buildGun('ray', this.env);
+    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone, opts.cape);
+    const gun = gunsOf(opts.who ?? 'lantern', this.env, !this.phone).ray;
     this.you.hold(gun.group);
     this.you.group.position.set(0, 0.17 - HIPS, 0);
     this.shark.seat.add(this.you.group);
@@ -330,6 +332,7 @@ export class SharkScene {
       lean: 0.16 + 0.35 * Math.max(0, fast),
       bank: -s.turn * 0.2,
     });
+    this.you.flow(dt, saddle);
   }
 
   private shelve(v: FighterView) {

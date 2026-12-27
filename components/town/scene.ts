@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { buildRobot } from '@/components/drive/robots';
 import { groundBlob } from '@/components/drive/vehicles';
 import { REBEL_CAST } from '@/components/mothership/rebel-cast';
-import { buildRebel, buildYou, type RebelView, YOU } from '@/components/mothership/rebels';
+import { buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildPirate } from '@/components/pirates/crew';
 import { letGo, onlyOnCard } from '@/components/space/let-go';
 import { inLounge, loungeFor } from '@/components/space/lounge-light';
@@ -39,6 +39,7 @@ import {
   TOWNS,
   type TownSide,
 } from '@/lib/art/faction-towns';
+import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
@@ -146,6 +147,8 @@ export class TownScene {
   private phone: boolean;
   /** Everything that stands in the town's plan. */
   private plan = new THREE.Group();
+  private who: MainCharacter;
+  private cape: MainCape;
   private you: RebelView;
   private lamp: THREE.PointLight;
   private souls: Soul[] = [];
@@ -173,7 +176,7 @@ export class TownScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { side: TownSide; who?: MainCharacter; autoplay?: boolean },
+    opts: { side: TownSide; who?: MainCharacter; cape?: MainCape; autoplay?: boolean },
   ) {
     this.side = opts.side;
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -205,7 +208,9 @@ export class TownScene {
     this.plan.position.set(x, this.floor(x, z), z);
     this.plan.rotation.y = yaw;
     this.scene.add(marsSkyDome(), this.plan);
-    this.you = this.dressed(buildYou(opts.who ?? 'yellow', this.env, !this.phone), YOUR_SCALE);
+    this.who = opts.who ?? 'yellow';
+    this.cape = opts.cape ?? 'none';
+    this.you = this.dressed(buildYou(this.who, this.env, !this.phone, this.cape), YOUR_SCALE);
     this.plan.add(this.you.group);
     this.lamp = new THREE.PointLight(
       this.side === 'pirate' ? '#ff5a3a' : '#ff9a48',
@@ -455,10 +460,22 @@ export class TownScene {
   }
 
   setWho(who: MainCharacter) {
-    if (this.you.kind === YOU[who].kind) return;
+    if (this.who === who) return;
+    this.who = who;
+    this.dress();
+  }
+
+  /** Changes your cape, on the spot. */
+  setCape(cape: MainCape) {
+    if (this.cape === cape) return;
+    this.cape = cape;
+    this.dress();
+  }
+
+  private dress() {
     this.you.group.removeFromParent();
     this.you.dispose();
-    this.you = this.dressed(buildYou(who, this.env, !this.phone), YOUR_SCALE);
+    this.you = this.dressed(buildYou(this.who, this.env, !this.phone, this.cape), YOUR_SCALE);
     this.plan.add(this.you.group);
   }
 
@@ -526,6 +543,7 @@ export class TownScene {
     this.you.group.rotation.y = yaw;
     this.you.group.visible = this.boom > 2.4;
     this.you.update(t, Math.min(1, Math.abs(speed) / 6));
+    this.you.flow(dt);
     this.lamp.position.set(
       pos[0] - Math.sin(yaw + 0.9) * 4,
       y + 5,

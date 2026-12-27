@@ -156,6 +156,19 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     in the long burgundy coat. Neither has cables ("not necessary … not so good right now"). `hero` is the main character you play
     (`YOU` in `rebels.ts`): "our main guy to be an ochre yellow paint robot instead". On a phone he is
     built with less detail.
+  - **His ray gun** (`pocket-rays.ts`, `hand-guns.ts`; 2026-12-27, about the big ray gun: "make it just a
+    pistol. The space gun that he carries is too big. It doesn't look cool", then "they need to look more
+    like ray guns and laser guns"; picked from four: "This one a little bit bigger"). The old space gun,
+    for one hand, about 38 cm: a drop in his own chipped paint with one fin, three rings on a glass tube
+    of light, a brass ball where the ray leaves. It stands in for the ray gun in his hand; for the machine
+    gun he has the same one, longer, with five rings. They shoot exactly as those do, with a smaller light
+    at the mouth. His fingers are shut round the grip, the first one along the trigger guard. The other
+    characters keep the big ray guns.
+  - **His cape** (`rebel-cape.ts`, `CapePick`; 2026-12-27: "add the ability to wear different capes that
+    work well with the movement"). None at first; one button in the hangar and the towns goes round the
+    eight of `components/robots/cape.ts`, and the choice stays on the device and holds on the lizard and
+    the shark too. It is real cloth: it hangs when he stands, streams with his own speed, stays behind
+    when he turns, and lies on the back of what he rides. Only the yellow robot has capes.
   - **Torsos** (`components/robots/torsos.ts`; 2026-12-27: "More torso options that are not too complex
     and nice from behind"): drum (a hatch with a wheel behind), pebble (all one paint, a yoke seam), wedge
     (a V), coin (a round lid on both faces; "no need for eyes on the back", no fan, no great glass), motor (engine vents), beetle (wing cases), twin (two tins) and
@@ -175,7 +188,7 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     the neck ("a bit of a v-neck, like ponchos usually have"), a hole or two and a slit each side for the arms, which carry it when they lift. The free arm hangs under it, never hand on hip: the elbow came through. One in four has two burgundy
     bands. `components/mothership/rebel-poncho.ts`.
   - **Bare hands and forearms** like the detective's (2026-12-27: "amazing … we can use that for some
-    robots"): two shells over a dark core, a ball for a wrist, a hand you can see through, under
+    robots"): two shells over a dark core, a ball for a wrist, a filled hand ("not this empty square frame": one painted shell over a dark palm), under
     rolled-up sleeves. `components/mothership/rebel-hands.ts`.
   - **Painted heads and square chests** (2026-12-27: "Maybe the rebel robots can be the ones with the
     paint heads, a bit more angular shapes with paint on them"): any head of `drive-robot-heads.md`, with

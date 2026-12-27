@@ -12,7 +12,8 @@ import * as THREE from 'three';
 import { buildDoor, type DoorView } from '@/components/dali/door';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
 import { glowSprite } from '@/components/drive/vehicles';
-import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
+import { gunsOf } from '@/components/mothership/hand-guns';
+import { type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import type { RobotChoice } from '@/components/mothership/rebel-robot';
 import {
@@ -20,7 +21,6 @@ import {
   buildYou,
   type RebelKind,
   type RebelView,
-  YOU,
 } from '@/components/mothership/rebels';
 import {
   ballroom,
@@ -42,6 +42,7 @@ import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import { Walker } from '@/components/space/walker';
 import { DOOR } from '@/lib/art/dali-stroll';
+import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import {
   act,
@@ -166,6 +167,8 @@ export class MothershipScene {
   private spin = 0;
   private shake = 0;
   private env: THREE.Texture | null;
+  private who: MainCharacter;
+  private cape: MainCape;
   private you: RebelView;
   private rooms: RoomView[] = [];
   private hall: HangarView | null = null;
@@ -204,6 +207,7 @@ export class MothershipScene {
       ship?: EmberKind;
       look?: ShipLook;
       who?: MainCharacter;
+      cape?: MainCape;
       autoplay?: boolean;
     } = {},
   ) {
@@ -221,7 +225,9 @@ export class MothershipScene {
     this.ship = this.side === 'rebels' ? rebelShip() : pirateShip();
     this.scene.add(new THREE.HemisphereLight('#5a4a3a', '#0a0806', 0.6));
     this.padGlow = glowSprite('#ff8a3a', 34, 0.25);
-    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone);
+    this.who = opts.who ?? 'lantern';
+    this.cape = opts.cape ?? 'none';
+    this.you = buildYou(this.who, this.env, !this.phone, this.cape);
     this.scene.add(this.you.group);
     if (this.side === 'rebels') this.buildRebels();
     else this.buildPirates();
@@ -305,10 +311,8 @@ export class MothershipScene {
     warden.group.rotation.y = -Math.PI / 2;
     this.scene.add(warden.group);
     this.robots.push({ v: warden, a: -1 });
-    this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
     this.hand.name = 'your guns';
-    for (const id of GUN_IDS) this.hand.add(this.guns[id].group);
-    this.you.hold(this.hand);
+    this.arm();
     this.fx = new RayFx();
     this.scene.add(this.fx.group);
     // The first wave's crabs are made now, while the hall loads.
@@ -381,14 +385,41 @@ export class MothershipScene {
 
   /** Changes who you are, on the spot, whatever you hold still in your hand. */
   setWho(who: MainCharacter) {
-    if (this.you.kind === YOU[who].kind) return;
+    if (this.who === who) return;
+    this.who = who;
+    this.dress();
+  }
+
+  /** Changes your cape, on the spot. */
+  setCape(cape: MainCape) {
+    if (this.cape === cape) return;
+    this.cape = cape;
+    this.dress();
+  }
+
+  private dress() {
     const old = this.you;
     this.hand.removeFromParent();
     this.scene.remove(old.group);
     old.dispose();
-    this.you = buildYou(who, this.env, !this.phone);
-    if (this.guns) this.you.hold(this.hand);
+    this.you = buildYou(this.who, this.env, !this.phone, this.cape);
+    if (this.guns) this.arm();
     this.scene.add(this.you.group);
+  }
+
+  /** Puts both of your guns in your hand, one of them showing. */
+  private arm() {
+    for (const o of [...this.hand.children]) {
+      o.removeFromParent();
+      o.traverse((m) => {
+        if (!(m instanceof THREE.Mesh)) return;
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+      });
+    }
+    this.guns = gunsOf(this.who, this.env, !this.phone);
+    for (const id of GUN_IDS) this.hand.add(this.guns[id].group);
+    this.you.hold(this.hand);
   }
 
   /** The next or previous ship on the pod. */
@@ -496,6 +527,7 @@ export class MothershipScene {
     y.visible = s.launch < 0;
     this.you.update(t, Math.min(1, Math.abs(s.you.speed) / 6));
     this.drawFight(dt);
+    this.you.flow(dt);
     for (const r of this.rebels) {
       if (r.pace) {
         const [x, z0, z1] = r.pace;
@@ -577,6 +609,7 @@ export class MothershipScene {
     }
     this.you.group.updateMatrixWorld(true);
     const tip = guns[inv.gun].tip.getWorldPosition(new THREE.Vector3());
+    fx.mouth = guns[inv.gun].mouth;
     for (const e of inv.events) {
       fx.on(e, tip);
       if (e.type === 'nip') this.shake = e.kind === 'brute' ? 0.7 : 0.4;
