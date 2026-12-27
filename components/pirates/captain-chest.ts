@@ -306,7 +306,7 @@ export function captainChest(
     'metal',
     sheet(
       (u, v) => skin(u * Math.PI * 0.4, side(v).y, 0),
-      [56, 24],
+      fine ? [56, 24] : [28, 12],
       { base: '#1d1612', worn: '#43352a', deep: '#0b0806' },
       true,
     ),
@@ -314,10 +314,11 @@ export function captainChest(
   // Rings round the waist, a piston and two cables on each side.
   for (let i = 0; i < 7; i++) {
     const y = 0.012 + i * 0.028;
-    const ring = Array.from({ length: 44 }, (_, k) =>
-      skin((k / 44) * Math.PI * 0.4, y, i % 2 ? 0.002 : 0.005),
+    const n = fine ? 44 : 26;
+    const ring = Array.from({ length: n }, (_, k) =>
+      skin((k / n) * Math.PI * 0.4, y, i % 2 ? 0.002 : 0.005),
     );
-    p.add('metal', cord(ring, 0.0118, true, 8, 1), i % 2 ? '#120d0a' : DARK);
+    p.add('metal', cord(ring, 0.0118, true, fine ? 8 : 6, 1), i % 2 ? '#120d0a' : DARK);
   }
   for (const s of [1, -1]) {
     const [low, high] = [skin(s * 0.125, 0.0, 0.022), skin(s * 0.135, 0.235, 0.014)];
@@ -351,7 +352,7 @@ export function captainChest(
     p.add(
       'metal',
       put(
-        new THREE.TorusGeometry(0.057 - 0.0015 * i, 0.0108, 8, 28),
+        new THREE.TorusGeometry(0.057 - 0.0015 * i, 0.0108, fine ? 8 : 6, fine ? 28 : 18),
         [0, 0.585 + i * 0.0175, 0.004],
         [Math.PI / 2, 0, 0],
       ),

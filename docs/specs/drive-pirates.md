@@ -81,7 +81,8 @@ made in `captain.ts`: `head`, `chest` and `brush` say what he wears.
 - Leathers are drawn by the shader, never a picture, in metres of cloth.
 - Long hair falls by its own weight from the scalp, off the shoulders, once, when he is built.
 - Pieces that share a paint are joined, so each pirate is at most 25 pieces to draw. Hask bends at
-  every joint and his chest has its own polished metal: he is 53.
+  every joint and his chest has its own polished metal: he is at most 53.
+  His trousers are the Rebels' (`rebel-trousers.ts`): one cloth that bends, from the belt to the boots.
 - Hask can walk (`gait.ts`): slowly, his weight over the foot that is down, which does not slide. In
   the ball room he stands on one leg with the other thrown out.
 - On a phone (`fine` false) each is under 125,000 triangles and 5 MB: fewer, wider hairs, and bigger

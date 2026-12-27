@@ -7,10 +7,11 @@
 import * as THREE from 'three';
 import { buildHilt } from '@/components/blade/hands';
 import { letGo } from '@/components/dali/solids';
-import { BELT, bones, type Dressed, gloves } from '@/components/mothership/cowboy';
+import { bones, type Dressed, gloves } from '@/components/mothership/cowboy';
 import { pirateLeg } from '@/components/mothership/rebel-robot';
+import { TROUSERS, trousers } from '@/components/mothership/rebel-trousers';
 import { type BrushDye, romanBrush } from '@/components/mothership/roman-brush';
-import { cord, mix, Piece, sheet, strap, stuffs } from '@/components/mothership/tailor';
+import { cord, mix, Piece, sheet, stuffs } from '@/components/mothership/tailor';
 import { type ChestKind, captainChest, GOLD_CHEST, IRON_CHEST } from './captain-chest';
 import { captainFur } from './captain-coat';
 import { gait, PACE, STRIDE } from './gait';
@@ -54,40 +55,17 @@ export function buildCaptain(
   // "A golden chrome breastplate … because that's the color of his head" (2026-12-27).
   const tone = copper ? GOLD_CHEST : IRON_CHEST;
   b.chest.add(captainChest(wears.chest ?? 'shell', tone, mats, fine));
-  // The hips: a dark bowl in the seat of his trousers, and a plain belt.
-  const seat = new Piece();
-  const round = (a: number, y: number, off: number) => {
-    const r = mix(0.105, 0.174, Math.min(1, (y + 0.13) / 0.12)) + off;
-    return V(Math.sin(a) * r, y, Math.cos(a) * r * 0.8);
-  };
-  seat.add(
-    'weave',
-    sheet(
-      (u, v) => round(u * Math.PI * 2, mix(-0.13, 0.035, v), 0),
-      [40, 10],
-      { base: '#4a3a30', worn: '#8d7152', deep: '#1f1712' },
-      true,
-    ),
-  );
-  seat.add(
-    'soft',
-    strap(
-      (t) => round(t * Math.PI * 2, 0.022, 0.006),
-      (t) => V(Math.sin(t * Math.PI * 2), 0, Math.cos(t * Math.PI * 2) / 0.8),
-      0.05,
-      0.011,
-      48,
-      BELT,
-    ),
-  );
-  seat.into(b.hips, mats, 'pelvis');
+  // The Rebels' trousers, one cloth from the belt to the boots.
+  trousers(b.hips, b.legs, mats, 'boots', TROUSERS.striped);
   // A flap of worn leather from the belt; a knee lifts it.
   const flap = new THREE.Group();
   const hung = new Piece();
   const leaf = (u: number, v: number) => {
     const a = mix(-0.5, 0.5, u) * mix(1, 0.8, v);
-    const q = round(a, 0, 0.018 + 0.012 * v + 0.006 * Math.sin(u * 9) * v);
-    return q.setY(-0.235 * v - 0.03 * v * Math.sin(u * Math.PI));
+    const r = 0.192 + 0.012 * v + 0.006 * Math.sin(u * 9) * v;
+    return V(Math.sin(a) * r, 0, Math.cos(a) * r * 0.8).setY(
+      -0.235 * v - 0.03 * v * Math.sin(u * Math.PI),
+    );
   };
   hung.add(
     'soft',
@@ -108,7 +86,7 @@ export function buildCaptain(
   b.hips.add(flap);
   let fist: THREE.Object3D = b.root;
   ([1, -1] as const).forEach((side, i) => {
-    pirateLeg(b.legs[i], side, mats);
+    pirateLeg(b.legs[i], side, mats, TROUSERS.striped);
     fist = gloves(b.arms[i], side, mats, '#1d1612', '#7d746c');
   });
   const { skirts, hair } = captainFur(b.chest, b.arms, env, fine);

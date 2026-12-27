@@ -69,6 +69,14 @@ describe('the captain on his feet', () => {
     expect(tall(fresh.group) - tall(bare.group)).toBeGreaterThan(0.1);
   });
 
+  it('has cloth over his thighs, from the belt down into the boots', () => {
+    const cloth = named(made.group, (o) => /trousers/.test(`${o.userData.part}`))[0] as THREE.Mesh;
+    cloth.geometry.computeBoundingBox();
+    const box = cloth.geometry.boundingBox as THREE.Box3;
+    expect(box.max.y).toBeGreaterThan(0);
+    expect(box.min.y).toBeLessThan(-0.5);
+  });
+
   it('has a chest of golden chrome under a copper head, and of iron under an iron one', () => {
     const shells = (g: THREE.Object3D) => {
       const m = named(g, (o) => o.userData.part === 'shells metal')[0] as THREE.Mesh;
