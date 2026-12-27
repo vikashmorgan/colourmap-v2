@@ -113,10 +113,12 @@ describe('Mothership', () => {
     expect(screen.getByTestId('room').textContent).toBe('Temple');
   });
 
-  it('makes you the detective, the others a tap away each, and back', async () => {
+  it('makes you the yellow robot, the others a tap away each, and back', async () => {
     // A choice kept by the first version of this button no longer counts.
     localStorage.setItem('drive.space.character', 'shades');
     const s = await mount();
+    expect(s.who).toBe('yellow');
+    fireEvent.click(screen.getByRole('button', { name: 'Play as the detective' }));
     expect(s.who).toBe('detective');
     fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
     expect(s.who).toBe('lantern');
@@ -126,8 +128,8 @@ describe('Mothership', () => {
     cleanup();
     const again = await mount();
     expect(again.who).toBe('shades');
-    fireEvent.click(screen.getByRole('button', { name: 'Play as the detective' }));
-    expect(again.who).toBe('detective');
+    fireEvent.click(screen.getByRole('button', { name: 'Play as the yellow robot' }));
+    expect(again.who).toBe('yellow');
   });
 
   it("steps through Dalí's golden door and back, the ship standing still meanwhile", async () => {

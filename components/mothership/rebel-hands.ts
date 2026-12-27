@@ -2,7 +2,7 @@
  * Bare robot hands and forearms (docs/specs/drive-mothership.md, "The bare robots"). Asked 2026-12-27
  * about the detective's: "the hands and forearms of Nick Valentine were amazing, and we can use that
  * for some robots. Avec des manches retroussées". Two shells over a dark core with a rod beside them,
- * a ball for a wrist, and a hand you can see through: an open frame, its tendons, jointed fingers.
+ * a ball for a wrist, and a filled hand with jointed fingers ("the hands, not this empty square frame").
  */
 
 import * as THREE from 'three';
@@ -27,45 +27,69 @@ function bar(a: THREE.Vector3, b: THREE.Vector3, w: number, h: number, end = 0.8
   return g;
 }
 
-/** The hand on an arm, its fingers closed this far (0 open, 1 a fist); gives back what it holds. */
+/** The filled middle of a hand: round at the wrist, broad and square at the knuckles. */
+function palm(x: number, thick: number, [y0, y1]: Point, size: number) {
+  const [rows, turns] = [10, 32];
+  const at: number[] = [];
+  const index: number[] = [];
+  const pow = (v: number) => Math.sign(v) * Math.abs(v) ** 0.55;
+  for (let j = 0; j <= rows; j++) {
+    const v = j / rows;
+    // Its two ends are drawn in, so that no edge is sharp.
+    const round = Math.min(1, 0.72 + 2.8 * Math.min(v, 1 - v));
+    const [w, h] = [mix(0.03, 0.047, Math.min(1, v * 1.7)) * size, thick * mix(1.12, 0.92, v)];
+    for (let i = 0; i <= turns; i++) {
+      const a = (i / turns) * Math.PI * 2;
+      at.push(x + pow(Math.cos(a)) * h * round, mix(y0, y1, v), pow(Math.sin(a)) * w * round);
+      if (j < rows && i < turns) {
+        const n = j * (turns + 1) + i;
+        index.push(n, n + 1, n + turns + 1, n + 1, n + turns + 2, n + turns + 1);
+      }
+    }
+  }
+  // The lids.
+  for (const [j, v] of [
+    [0, y0],
+    [rows, y1],
+  ]) {
+    const mid = at.length / 3;
+    at.push(x, v, 0);
+    for (let i = 0; i < turns; i++) {
+      const n = j * (turns + 1) + i;
+      index.push(...(j ? [mid, n, n + 1] : [mid, n + 1, n]));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * The hand on an arm, its fingers closed this far (0 open, 1 a fist); gives back what it holds. With
+ * `grip` they are shut round the grip of a pistol, the first one along its trigger guard.
+ */
 export function frameHand(
   arm: HungLimb,
   side: 1 | -1,
   mats: Mats,
   metal: string,
   closed = 0.35,
+  grip = false,
 ): THREE.Object3D {
   const p = new Piece();
   p.add('metal', new THREE.SphereGeometry(0.032, 22, 16), metal);
-  // The palm: a frame, thin through x, with the tendons to be seen in it.
+  // The palm: a dark core with one painted shell over the back of it and round its edges.
   const [top, foot, wide] = [-0.036, -0.112, 0.042];
-  for (const z of [-wide, wide])
-    p.add('metal', bar(V(0, top, z), V(0, foot, z * 0.98), 0.02, 0.013, 1), metal);
-  p.add('metal', bar(V(0, top, -wide - 0.006), V(0, top, wide + 0.006), 0.022, 0.018, 1), metal);
-  p.add('metal', bar(V(0, foot, -wide - 0.006), V(0, foot, wide + 0.006), 0.022, 0.014, 1), metal);
-  for (let i = 0; i < 4; i++) {
-    const z = 0.031 - i * 0.0205;
-    p.add(
-      'metal',
-      cord([V(0, -0.02, z * 0.4), V(0, -0.07, z * 0.8), V(0, foot, z)], 0.0038, false, 6, 4),
-      i % 2 ? STEEL : DARK,
-    );
-  }
+  p.add('metal', palm(-side * 0.004, 0.0165, [top + 0.006, foot - 0.006], 0.95), DARK);
+  p.add('metal', palm(side * 0.005, 0.0165, [top - 0.004, foot + 0.003], 1.04), metal);
   // Fingers: three bones each with a ball between, bending in toward the palm.
-  const finger = (
-    from: THREE.Vector3,
-    way: THREE.Vector3,
-    long: number[],
-    thick: number,
-    curl: number,
-  ) => {
-    const at = from.clone();
-    const d = way.clone();
-    const hinge = V(-side, 0, 0).cross(way).normalize().negate();
-    long.forEach((l, k) => {
+  const bones = (line: THREE.Vector3[], thick: number) => {
+    for (let k = 0; k < line.length - 1; k++) {
+      const [at, to] = [line[k], line[k + 1]];
+      const d = to.clone().sub(at).normalize();
       p.add('metal', put(new THREE.SphereGeometry(thick * 0.56, 12, 8), [at.x, at.y, at.z]), DARK);
-      d.applyAxisAngle(hinge, curl * (k ? 1.25 : 0.7));
-      const to = at.clone().addScaledVector(d, l);
       p.add(
         'metal',
         bar(
@@ -77,8 +101,23 @@ export function frameHand(
         ),
         metal,
       );
-      at.copy(to);
+    }
+  };
+  const finger = (
+    from: THREE.Vector3,
+    way: THREE.Vector3,
+    long: number[],
+    thick: number,
+    curl: number,
+  ) => {
+    const line = [from];
+    const d = way.clone();
+    const hinge = V(-side, 0, 0).cross(way).normalize().negate();
+    long.forEach((l, k) => {
+      d.applyAxisAngle(hinge, curl * (k ? 1.25 : 0.7));
+      line.push(line[k].clone().addScaledVector(d, l));
     });
+    bones(line, thick);
   };
   for (let i = 0; i < 4; i++) {
     const z = 0.0335 - i * 0.0222;
@@ -88,16 +127,33 @@ export function frameHand(
       V(0, -1, z * 1.4).normalize(),
       [0.037 * k, 0.027 * k, 0.022 * k],
       0.0185,
-      closed * (1 + i * 0.05),
+      grip ? (i ? 0.92 : 0.2) : closed * (1 + i * 0.05),
     );
   }
-  finger(
-    V(-side * 0.004, top - 0.012, wide + 0.01),
-    V(-side * 0.25, -0.75, 0.62).normalize(),
-    [0.034, 0.028, 0.022],
-    0.02,
-    closed * 0.55,
-  );
+  // The thumb goes over the back of a grip and lies along its other side.
+  if (grip)
+    bones(
+      [
+        [0.004, -0.05, 0.046],
+        [0.03, -0.068, 0.046],
+        [0.051, -0.09, 0.042],
+        [0.054, -0.113, 0.04],
+      ].map(([x, y, z]) => V(-side * x, y, z)),
+      0.02,
+    );
+  else
+    finger(
+      V(-side * 0.004, top - 0.012, wide + 0.01),
+      V(-side * 0.25, -0.75, 0.62).normalize(),
+      [0.034, 0.028, 0.022],
+      0.02,
+      closed * 0.55,
+    );
+  // It takes the place of the hand that was there.
+  for (const o of arm.tip.children.filter((c) => c.userData.part === 'hand metal')) {
+    arm.tip.remove(o);
+    if (o instanceof THREE.Mesh) o.geometry.dispose();
+  }
   p.into(arm.tip, mats, 'hand');
   const fist = new THREE.Group();
   fist.position.set(-side * 0.03, foot - 0.03, 0);

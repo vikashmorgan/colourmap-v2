@@ -21,7 +21,7 @@ too spiky", "fewer fireballs. So the fireball's like another button".
 
 ## What it is
 
-You are the robot detective, the main character of the Space game (or Lantern or Shades, when you swapped: `drive-mothership.md`), sitting on a long robot lizard in the northern dunes of the
+You are the yellow robot, the main character of the Space game (or the detective, Lantern or Shades, when you swapped: `drive-mothership.md`), sitting on a long robot lizard in the northern dunes of the
 same Mars: the fallen copper ring and the orange moon ahead, the dome city and the sun behind. Now and then three long-legged elephants cross far off, mostly as
 shadows (`drive-space.md`, "Round 43"). Big golden eagles circle over the dunes, and a few cactuses stand on them; you go round
 those (`drive-space.md`, "Round 47").
