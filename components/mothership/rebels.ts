@@ -38,7 +38,9 @@ import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
 import type { Walker } from '@/components/space/walker';
+import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { detective } from './detective';
 
 export type RebelKind =
   | 'nomad'
@@ -48,6 +50,7 @@ export type RebelKind =
   | 'lanternBall'
   | 'robotGlass'
   | 'shades'
+  | 'detective'
   | RobotKind;
 
 /** The bare robots (rebel-robot.ts), named by their heads. */
@@ -56,11 +59,16 @@ export const ROBOT_KINDS = HEAD_KINDS.map((k): RobotKind => `robot-${k}`);
 
 /** Each main character among the Rebels. */
 export const YOU: Record<MainCharacter, RebelKind> = {
+  detective: 'detective',
   lantern: 'lanternBall',
   shades: 'shades',
 };
 
-export const REBEL_KINDS: Exclude<RebelKind, RobotKind>[] = [
+/**
+ * Everyone made here in code, but for the bare robots (ROBOT_KINDS). The detective is not: his figure
+ * comes in a file (detective.ts).
+ */
+export const REBEL_KINDS: Exclude<RebelKind, RobotKind | 'detective'>[] = [
   'nomad',
   'hunter',
   'lanternVisor',
@@ -78,6 +86,7 @@ export const REBEL_NAMES: Record<Exclude<RebelKind, RobotKind>, string> = {
   lanternBall: 'Lantern (you)',
   robotGlass: 'Robot (glass helmet)',
   shades: 'Shades (extra)',
+  detective: 'The robot detective (you)',
 };
 
 export interface RebelView {
@@ -162,15 +171,25 @@ type Mats = ReturnType<typeof mats>;
 
 interface Rig {
   root: THREE.Group;
-  hips: THREE.Group;
-  chest: THREE.Group;
-  head: THREE.Group;
-  legL: THREE.Group;
-  legR: THREE.Group;
-  armL: THREE.Group;
-  armR: THREE.Group;
+  hips: THREE.Object3D;
+  chest: THREE.Object3D;
+  head: THREE.Object3D;
+  legL: THREE.Object3D;
+  legR: THREE.Object3D;
+  armL: THREE.Object3D;
+  armR: THREE.Object3D;
   /** Lantern bends at the knees and the elbows, and holds things in the middle of his right fist. */
-  joints?: { legs: [HungLimb, HungLimb]; arms: [HungLimb, HungLimb]; fist: THREE.Object3D };
+  joints?: {
+    legs: [HungLimb, HungLimb];
+    arms: [HungLimb, HungLimb];
+    fist: THREE.Object3D;
+    /** The bones' own lengths, where they are not Lantern's. */
+    size?: { leg: [number, number]; arm: [number, number]; fist: number };
+  };
+  /** The detective walks his own way, lays his coat over a saddle and closes his hand. */
+  stride?(t: number, walk: number, at?: number): void;
+  drape?(): void;
+  close?(): void;
   /** Moves what hangs loose on him, once he is posed. */
   sway?: (t: number, walk: number) => void;
   strike?: Dressed['strike'];
@@ -529,7 +548,7 @@ function jointed(r: number, mat: THREE.Material, end: THREE.Object3D, joint: THR
  * they stand in for: `bare` is plain cloth with no metal at the joints.
  */
 function astride(r: Rig, m: Mats, k: number, bare: boolean) {
-  const worn = (limb: THREE.Group, i: number) => (limb.children[i] as THREE.Mesh).material;
+  const worn = (limb: THREE.Object3D, i: number) => (limb.children[i] as THREE.Mesh).material;
   const [cloth, foot] = [worn(r.legL, 0), worn(r.legL, 1)] as THREE.Material[];
   const [sleeve, hand] = [worn(r.armL, 0), worn(r.armL, 1)] as THREE.Material[];
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(k);
@@ -569,18 +588,20 @@ const FRONT = new THREE.Vector3(0, 0, 1);
 
 /** Lantern astride: his own knees out over the flanks, his left fist on the grip. */
 function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
+  const { leg: LEGS, arm: ARMS, fist: grasp } = j.size ?? { leg: LEG, arm: ARM, fist: FIST };
+  const shorter = (LEGS[0] + LEGS[1]) / (LEG[0] + LEG[1]);
   j.legs.forEach((leg, i) => {
     const s = i === 0 ? 1 : -1;
-    const foot = new THREE.Vector3(s * 0.6, -0.42, 0.12);
+    const foot = new THREE.Vector3(s * 0.6, -0.42, 0.12).multiplyScalar(shorter);
     const front = new THREE.Vector3(s * 0.5, 0.2, 1);
-    reach(leg, LEG, foot, new THREE.Vector3(s * 0.5, 0.6, 1), front);
+    reach(leg, LEGS, foot, new THREE.Vector3(s * 0.5, 0.6, 1), front);
     leg.tip.rotation.set(0.12, 0, 0);
   });
   const shoulder = j.arms[0].group.position;
   // The fist goes on along the forearm, so the wrist settles behind it in a few steps.
   const back = shoulder.clone().sub(grip).normalize();
   for (let i = 0; i < 4; i++) {
-    reach(j.arms[0], ARM, grip.clone().addScaledVector(back, FIST), OUT, FRONT);
+    reach(j.arms[0], ARMS, grip.clone().addScaledVector(back, grasp), OUT, FRONT);
     const { group, low } = j.arms[0];
     back.set(0, 1, 0).applyQuaternion(low.quaternion).applyQuaternion(group.quaternion);
   }
@@ -606,6 +627,7 @@ export function buildRebel(
   else if (kind === 'robotGlass') r = robotGlass(m);
   else if (kind === 'shades') r = shades(m, env);
   else if (kind === 'lanternBall') r = you(env);
+  else if (kind === 'detective') r = detective(env, LANTERN);
   else r = lantern(m, kind);
   const group = new THREE.Group();
   group.add(r.root);
@@ -618,6 +640,13 @@ export function buildRebel(
     group,
     kind,
     update(t, walk, feet) {
+      if (r.stride) {
+        if (!feet || !j?.size) return r.stride(t, walk);
+        // His own way of walking, in time with the feet, which then stand where they stand.
+        const { speed, beat } = feet.steps;
+        r.stride(t, speed / TOP_SPEED, beat / (Math.PI * 2) - 0.25);
+        return feet.plant({ hips: r.hips, legs: j.legs, bones: j.size.leg, sole: ANKLE });
+      }
       const beat = feet ? feet.steps.beat : t * 6.5;
       const s = Math.sin(beat);
       const w = feet ? feet.steps.pace : Math.max(0, Math.min(1, walk));
@@ -683,6 +712,7 @@ export function buildRebel(
       gun.rotation.x = Math.PI / 2;
       gun.position.y = j ? 0 : -0.8 * size;
       (j?.fist ?? r.armR).add(gun);
+      r.close?.();
     },
     ride(pose) {
       if (!pose) {
@@ -716,6 +746,7 @@ export function buildRebel(
       const grip = r.chest.worldToLocal(group.localToWorld(pose.grip.clone()));
       rider?.reach(grip);
       if (j) sit(j, grip, pose.up);
+      r.drape?.();
     },
     dispose() {
       group.traverse((o) => {

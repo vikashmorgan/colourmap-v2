@@ -16,7 +16,7 @@ backpack."
 
 A second ride over the dunes of Mars, chosen with two small buttons, Lizard and Bicycle, at the top
 of `/geometry-field/ride` and `/petit-velo`. It comes with a rider of its own: your main character,
-Lantern, stays as he is and rides the lizard.
+the robot detective, stays as he is and rides the lizard.
 
 - **The rider** is a person: a round head of ginger curls, a big nose and a gap-toothed grin; pink
   children's sunglasses with orange glass; a green shirt of big flowers over a small belly; yellow

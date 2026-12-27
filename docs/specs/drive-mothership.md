@@ -21,7 +21,7 @@ orange neon with symmetric banners carrying the Rebel emblem on both sides.
 
 ## What it is
 
-You walk as **Lantern**, the main character (the big one, in the neon rim helmet), in third person; the camera follows
+You walk as **the robot detective**, the main character (see below), in third person; the camera follows
 behind and above you. A header names the mothership and the room; buttons switch between
 the **Rebels** and the **Pirates** mothership and go to **Space**.
 
@@ -154,7 +154,8 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     late, the arms swing after them, and the head stays calm. Coming to a halt, the weight rests on
     one leg; the other foot is loose, a little in front, toes out. Each has their own amount of it
     and their own timing, so nobody marches in step (`lib/art/carriage.ts`). Whoever aims goes steady.
-  - In the game: the Rebels who pace the hangar, and you on foot in the lizard ride.
+  - In the game: the Rebels who pace the hangar, and you on foot in the lizard ride. The detective keeps
+    his own walk and his coat's swing, in time with these feet.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,
@@ -175,16 +176,56 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   walks and one foot is always on the floor. No boxes anywhere on him. The rim helmet and the two
   bottles are as they were.
 
+- **Lantern** is one tap away: the big one, in the neon rim helmet.
 - **Shades, an extra** (asked 2026-12-25, with a photo: "Add this guy as main character too", then,
   the same day, "don't make that new character be the main character"). A drawn-up character in the game's own look, not a copy of the photo: round dark
   glasses, swept light-brown hair that is longer at the nape, and a black shirt open at the collar.
   He is as tall as your Lantern, plays exactly the same, holds the same guns in his own hand and carries the same
   two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
   `components/mothership/shades-shirt.ts`.
-- **Swapping**: you are always Lantern when you come to the game. One small button, "Play as Shades",
-  sits under the room's name here and below the list of places in the light blade fight; it then
-  reads "Back to Lantern". In the hangar you change on the spot. The swap also holds on the robot
-  lizard (`drive-lizard.md`), and only for this visit: nothing is kept on the device.
+- **Swapping**: you are always the detective when you come to the game. One small button under the
+  room's name goes round the three: "Play as Lantern", "Play as Shades", "Play as the detective". In
+  the hangar you change on the spot. The swap also holds on the robot lizard (`drive-lizard.md`) and
+  the golden shark, and only for this visit: nothing is kept on the device. The same button below the
+  list of places in the light blade fight offers Lantern and Shades: the detective cannot fence yet,
+  and Lantern takes the blade for him.
+
+### The robot detective
+
+Asked 2026-12-26, by voice: "design him in 3D, without the hat, with that cool detective coat but
+badass futuristic … and he's a robot with half of the brain a bit open", "he's this robot, but he
+feels things so humanly", then "our new robot's main character. Also seen from back, the different
+characters also seen from back, so then you can play them". An original character in the mood of a
+noir detective, not a copy of anyone else's.
+
+- **Seen from behind**, as you mostly see him: a long dark leather coat, seven bronze vertebrae down
+  its back with light between them, three plates on his left shoulder, a high collar, and the left
+  of his skull open on turning clockwork. He has no hair: "hair is not for robots".
+- **From the front**: a cast bronze face with **round black glass eyes in metal rims**, like round
+  sunglasses, the coat worn open over metal ribs and a tie of metal links, a belt buckle of seven rings.
+- **A detective's hat** (asked 2026-12-26: "needs a detective hat and a bit more of a robo feel"; it
+  replaces the earlier "without the hat", and the tilted one was chosen out of three): worn brown
+  felt with a dark red band and a small brass gear pinned to it, pushed over to his right, so the
+  gears turn in the open under the raised brim.
+- **More machine**: gaps and slotted screws between the plates of his face, the left cheek open on
+  two small pistons, cables down the neck, and overlapping metal ribs under the tie instead of a
+  shirt.
+- **Gears instead of a brain** (asked 2026-12-26: "it needs gear heads inside … gear head instead of a
+  brain, so there's still gears working around them", "his eyes should be like round, like
+  sunglasses … round and black glass with metal around it"): eight toothed wheels in brass, copper and
+  steel and one balance wheel sit in the open skull, facing front and back, with a warm light behind
+  them. Wheels that touch turn against each other by their teeth; the balance wheel swings to and
+  fro. They never stop, also when he stands.
+- **He walks his own way**: heel first, rolling off the toes, arms heavy; from about half speed he
+  leans in and runs. The coat follows his legs: the leg in front pushes it open, the calf behind
+  lifts it, speed streams it back. Standing, he puts his weight on one leg, looks about, and his
+  left hand trembles now and then.
+- He is as tall as Lantern, holds the same guns in a closed right hand, and rides the lizard and
+  the shark with the coat laid over the saddle.
+- He is one mesh of under 40,000 triangles on a skeleton, in a file of under 1 MB
+  (`public/models/detective.bin`) that is also kept for playing offline. Until it has come, the rest
+  of the scene is there and he is not. Code: `components/mothership/detective.ts`; the walk:
+  `lib/art/detective-walk.ts`.
 
 ### His amber (asked 2026-12-21, from his ski-goggles picture)
 

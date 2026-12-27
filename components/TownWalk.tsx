@@ -39,7 +39,7 @@ export default function TownWalk({ side }: { side: TownSide }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<TownScene | null>(null);
   const [status, setStatus] = useState<TownStatus>({ ready: false, part: '' });
-  const [who, setWho] = useState<MainCharacter>('lantern');
+  const [who, setWho] = useState<MainCharacter>('detective');
   const [failed, setFailed] = useState(false);
   const other: TownSide = side === 'rebel' ? 'pirate' : 'rebel';
 

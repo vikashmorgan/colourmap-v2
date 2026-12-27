@@ -110,6 +110,8 @@ describe('walking through a town', () => {
 
   it('swaps who you are', async () => {
     const { scene } = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
+    expect(scene.who).toBe('lantern');
     fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
     expect(scene.who).toBe('shades');
   });

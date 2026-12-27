@@ -23,7 +23,8 @@ The mood is a wasteland at evening. Every name, building and figure is our own.
 ## What it is
 
 Two places you walk through on foot, each **its own place**: only one is ever in memory, and none of
-Mars is loaded with it. You are Lantern (or Shades) in third person, walking as in the mothership
+Mars is loaded with it. You are the robot detective in
+third person (one button swaps to Lantern or Shades), walking as in the mothership
 (`drive-mothership.md`). A header names the town and the part of it you stand in, and leads to the
 other town or to Space. The towns have no fights and no missions yet.
 
@@ -56,6 +57,20 @@ bones. Black iron, red lamps, smoke, pumps that never stop. No skulls, no eyepat
 - **The pit**, a ring of torn plates under one great red ring.
 - **The shipyard**: a ship on the slip, half skinned, under a gantry, with cranes, wrecks and three
   piers you can walk out on. The water stops you.
+
+### The hidden outpost
+
+Asked 2026-12-26: "it's like a pirate outpost … very desert vibey. And it's a small outpost in the rocks
+hidden". It is the first place you reach on foot after the crash in story mode, and also opens on its own at
+`/pirate-outpost`.
+
+- **Hidden**: a crack between two unlike ridges in the northern dunes. It turns behind its mouth, so from the
+  sand you see rock, a rag of cloth and a thread of smoke, and never the camp.
+- **What it was**: a supply pod missed its landing and jammed between the walls over the back of the crack.
+  Its parachute is the roof, its round hatches are the doors of the homes dug into the rock, its last tank
+  is the well. People climb a ladder to live in the pod.
+- **The fire** is the light of the place: it falls on the cloth overhead, the rock and everybody round it.
+- Small: about a dozen people, one trader. No red neon, no towers.
 
 ### Photography
 
