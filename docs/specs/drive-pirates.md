@@ -88,6 +88,17 @@ made in `captain.ts`: `head`, `chest` and `brush` say what he wears.
 - On a phone (`fine` false) each is under 125,000 triangles and 5 MB: fewer, wider hairs, and bigger
   cells in every skin.
 
+## Three more robots
+
+Asked 2026-12-26 with sixteen pictures: "U can make more robots for the pirates"; "Arms and breasts are
+cool. Don't copy them exactly." Vikash has not chosen between them yet; the names are proposals.
+
+- `buildRecruit(id, env, fine, armed)` in `recruits.ts`: **bragg** (a boiler of a chest, thin upper arms,
+  huge forearms, two flues), **fathom** (a padded leather suit, valves, two tanks), **splint** (bare rods,
+  an open waist, one hard shoulder). They stand and walk like Hask; `armed` puts the shipyard's ray rifle
+  low in the right hand.
+- On a phone every part but the head goes into bigger cells (`coarse.ts`): each is under 125,000 triangles.
+
 ## Where
 
 In the pirate mothership's ball room (`drive-mothership.md`). Their real home is the pirate town, once
