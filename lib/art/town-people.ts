@@ -4,6 +4,7 @@
  */
 
 import { MARKET, PIT, POSTS, type Post, type TownSide } from './faction-towns';
+import { HEARTH, laneAt } from './outpost';
 import type { Spot, TownMap } from './town-walk';
 
 export interface Soul {
@@ -32,6 +33,10 @@ const ROUND: Record<TownSide, { at: Spot; r: number; n: number }[]> = {
     { at: [PIT.x, PIT.z], r: 11.5, n: 8 },
     { at: [-54, 8], r: 4, n: 3 },
     { at: [24, 0], r: 6, n: 4 },
+  ],
+  outpost: [
+    { at: [HEARTH.x, HEARTH.z], r: 4.8, n: 5 },
+    { at: [31, -14], r: 3, n: 2 },
   ],
 };
 /** Ways people walk: along the street, out to the edge of town, across the square. */
@@ -76,6 +81,16 @@ const WAYS: Record<TownSide, [Spot, Spot][]> = {
       [30, -17],
     ],
   ],
+  outpost: [
+    [
+      [-24, laneAt(-24).mid],
+      [4, laneAt(4).mid + 8],
+    ],
+    [
+      [2, laneAt(2).mid - 9],
+      [30, laneAt(30).mid - 3],
+    ],
+  ],
 };
 
 const chance = (seed: number) => {
@@ -112,7 +127,7 @@ const kept = (side: TownSide, [x, z]: Spot) =>
 
 /** Everybody out this evening. The first few are the ones built in full. */
 export function townsfolk(side: TownSide, map: TownMap): Soul[] {
-  const r = chance(side === 'rebel' ? 411 : 877);
+  const r = chance({ rebel: 411, pirate: 877, outpost: 233 }[side]);
   const look = () => ({ lag: r(), tall: 0.93 + 0.14 * r(), cloth: r() });
   const out: Soul[] = [];
   const stands = ROUND[side].flatMap(({ at, r: far, n }) =>

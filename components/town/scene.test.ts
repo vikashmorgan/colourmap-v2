@@ -29,6 +29,7 @@ vi.setConfig({ testTimeout: 60_000 });
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
 import { MARKET, PIERS, PIRATE_SPOTS, REBEL_SPOTS, type TownSide } from '@/lib/art/faction-towns';
+import { HEARTH } from '@/lib/art/outpost';
 import { TownScene, type TownStatus } from './scene';
 
 let scene: TownScene;
@@ -221,5 +222,19 @@ describe('the Pirate town as a place of its own', () => {
     scene.dispose();
     expect(AIR.uGloom.value).toBe(0);
     expect(scene.renderer.dispose).toHaveBeenCalled();
+  });
+});
+
+describe('the hidden outpost as a place of its own', () => {
+  live('outpost');
+
+  it('takes you from the dunes through the crack to the camp', () => {
+    expect(scene.status().part).toBe('The dunes');
+    scene.walker.pos = [HEARTH.x - 8, HEARTH.z];
+    expect(scene.status().part).toBe('The camp');
+    scene.walker.pos = [-50, 0];
+    expect(scene.status().part).toBe('The crack');
+    run(0.2);
+    expect(AIR.uDusk.value).toBe(1);
   });
 });

@@ -14,6 +14,7 @@ import { letGo, onlyOnCard } from '@/components/space/let-go';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
 import { desertSkin, mesas } from '@/components/space/mars-land';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
+import { pirateOutpost } from '@/components/space/pirate-outpost';
 import { pirateTown } from '@/components/space/pirate-town';
 import { spaceEnv } from '@/components/space/props';
 import { rebelTown } from '@/components/space/rebel-town';
@@ -68,14 +69,19 @@ const PATCH = 24000;
 const YOUR_SCALE = 1.3;
 const THEIR_SCALE = 1.6;
 /** Built in full: more than this and a phone feels it. */
+/** How much of the day is left in each: evening, smoke, and the last light on the rocks. */
+const FILL: Record<TownSide, number> = { rebel: 0.65, pirate: 0.55, outpost: 0.3 };
+const SUN: Record<TownSide, number> = { rebel: 0.7, pirate: 0.14, outpost: 0.5 };
+const BUILD = { rebel: rebelTown, pirate: pirateTown, outpost: pirateOutpost };
 const FULL: Record<TownSide, readonly string[]> = {
   rebel: ['hunter', 'nomad', 'robotGlass', 'lanternVisor', 'hunter', 'nomad'],
   pirate: ['rusk', 'brute', 'rusk', 'wick', 'brute', 'rusk'],
+  outpost: ['wick', 'brute', 'rusk'],
 };
 /** Nearer than this somebody built in full is drawn so; farther off, as one of the crowd (m). */
 const NEAR = 32;
 /** And never more of them at once than this: each is as much to draw as a small house. */
-const MOST: Record<TownSide, number> = { rebel: 3, pirate: 2 };
+const MOST: Record<TownSide, number> = { rebel: 3, pirate: 2, outpost: 2 };
 /** Those who have a name are drawn from nearer than this, and see you from here (m). */
 const NAMED = { drawn: 55, sees: 14 };
 /** And no more of the Rebels' robots at once than this, the nearest first: on a phone, and not. */
@@ -84,6 +90,7 @@ const ROBOTS = { phone: 2, most: 3 };
 const START: Record<TownSide, Walker> = {
   rebel: { pos: [-201, 9], yaw: Math.PI / 2 + 0.05, speed: 0 },
   pirate: { pos: [-190, 10], yaw: Math.PI / 2 + 0.04, speed: 0 },
+  outpost: { pos: [-158, 8], yaw: Math.PI / 2 - 0.08, speed: 0 },
 };
 /** `side`: you walk a third into the picture, never in front of what you walk toward (m). */
 const CAMERA = { back: 7.6, up: 1.5, head: 3.1, side: 1.7 };
@@ -160,7 +167,7 @@ export class TownScene {
     this.budget = newBudget(startStep(window.devicePixelRatio || 1, this.phone));
     r.setPixelRatio(RATIO_STEPS[this.budget.step]);
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = this.side === 'rebel' ? 1.12 : 1.3;
+    r.toneMappingExposure = this.side === 'pirate' ? 1.3 : 1.12;
     if (r.shadowMap) {
       r.shadowMap.enabled = true;
       r.shadowMap.type = THREE.PCFShadowMap;
@@ -180,7 +187,12 @@ export class TownScene {
     this.scene.add(marsSkyDome(), this.plan);
     this.you = this.dressed(buildRebel(YOU[opts.who ?? 'detective'], this.env), YOUR_SCALE);
     this.plan.add(this.you.group);
-    this.lamp = new THREE.PointLight(this.side === 'rebel' ? '#ff9a48' : '#ff5a3a', 26, 15, 1.5);
+    this.lamp = new THREE.PointLight(
+      this.side === 'pirate' ? '#ff5a3a' : '#ff9a48',
+      this.side === 'outpost' ? 9 : 26,
+      15,
+      1.5,
+    );
     this.plan.add(this.lamp);
     if (this.side === 'rebel') this.plan.add(this.onThem);
     this.building = new Slices(() => this.build());
@@ -193,11 +205,10 @@ export class TownScene {
 
   private light(phone: boolean) {
     const L = MARS_SUNLIGHT;
-    const rebel = this.side === 'rebel';
     // Evening over the Rebels, smoke over the Pirates.
-    const hemi = new THREE.HemisphereLight(L.sky, L.sand, L.fill * (rebel ? 0.65 : 0.55));
-    const sun = new THREE.DirectionalLight(L.sun, L.power * (rebel ? 0.7 : 0.14));
-    this.scene.environmentIntensity = rebel ? 0.7 : 0.6;
+    const hemi = new THREE.HemisphereLight(L.sky, L.sand, L.fill * FILL[this.side]);
+    const sun = new THREE.DirectionalLight(L.sun, L.power * SUN[this.side]);
+    this.scene.environmentIntensity = { rebel: 0.7, pirate: 0.6, outpost: 0.45 }[this.side];
     const { x, z } = TOWNS[this.side].at;
     const mid = new THREE.Vector3(x, MARS_GROUND + 24, z);
     sun.target.position.copy(mid);
@@ -257,7 +268,7 @@ export class TownScene {
       });
     let town: THREE.Group;
     later(() => {
-      town = (this.side === 'rebel' ? rebelTown : pirateTown)(this.floor);
+      town = BUILD[this.side](this.floor);
       this.scene.add(town);
       this.tick = (t) => (town.userData.tick as ((t: number) => void) | undefined)?.(t);
     });

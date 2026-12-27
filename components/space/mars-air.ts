@@ -30,8 +30,8 @@ export function stepAir(t: number) {
 }
 
 /** Each town has a sky of its own (docs/specs/drive-towns.md); null is the open desert's. */
-export function setMood(side: 'rebel' | 'pirate' | null) {
-  AIR.uDusk.value = side === 'rebel' ? 1 : 0;
+export function setMood(side: 'rebel' | 'pirate' | 'outpost' | null) {
+  AIR.uDusk.value = side === 'rebel' || side === 'outpost' ? 1 : 0;
   AIR.uGloom.value = side === 'pirate' ? 1 : 0;
 }
 
