@@ -224,6 +224,11 @@ export const HUBS: Hub[] = [
         line: 'Walk to the market under the crashed ship',
       },
       {
+        href: '/robot-builder',
+        label: 'Robot Builder',
+        line: 'Build your own robot on Mars: head, body, clothes and paint',
+      },
+      {
         href: '/pirate-town',
         label: 'Pirate Town',
         line: 'Walk through the iron gate, down to the shipyard',
