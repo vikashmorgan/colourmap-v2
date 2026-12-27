@@ -15,8 +15,9 @@ import {
   canyonProfile,
   caveHalf,
   HALL,
+  hallAt,
   onCanyon,
-  SPLITS,
+  SKYLIGHTS,
   STREAM,
   streamAt,
   WATER,
@@ -35,6 +36,8 @@ export function rays(under = false): THREE.Mesh {
   const nor: number[] = [];
   const uv: number[] = [];
   const mid: number[] = [];
+  // Softer in the yellow hall, which has light of its own.
+  const inHall: number[] = [];
   const index: number[] = [];
   const around = 28;
   const a = new THREE.Vector3(1, 0, 0).cross(CAVE_SUN).normalize();
@@ -57,6 +60,7 @@ export function rays(under = false): THREE.Mesh {
         nor.push(n.x, n.y, n.z);
         uv.push(i / around + k * 7, v);
         mid.push(h.x, MARS_GROUND + h.y, h.z);
+        inHall.push(hallAt(SKYLIGHTS[k].s));
       }
     for (let i = 0; i < around; i++) {
       const q = from + i;
@@ -67,15 +71,16 @@ export function rays(under = false): THREE.Mesh {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aHall', new THREE.Float32BufferAttribute(inHall, 1));
   g.setAttribute('aMid', new THREE.Float32BufferAttribute(mid, 3));
   g.setIndex(index);
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
       uniforms: { ...AIR },
-      vertexShader: `attribute vec3 aMid; varying vec3 vMid; varying vec2 vU; varying vec3 vP; varying vec3 vN;
-        void main(){ vU = uv; vN = normal; vMid = aMid; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; ${under ? MIRRORED : ''} }`,
-      fragmentShader: `varying vec2 vU; varying vec3 vP; varying vec3 vN; varying vec3 vMid; ${AIR_GLSL}
+      vertexShader: `attribute vec3 aMid; attribute float aHall; varying float vHall; varying vec3 vMid; varying vec2 vU; varying vec3 vP; varying vec3 vN;
+        void main(){ vU = uv; vN = normal; vMid = aMid; vHall = aHall; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; ${under ? MIRRORED : ''} }`,
+      fragmentShader: `varying float vHall; varying vec2 vU; varying vec3 vP; varying vec3 vN; varying vec3 vMid; ${AIR_GLSL}
         void main(){
           vec3 v = vP - cameraPosition; float d = length(v); v /= d;
           // Thick through the middle, nothing at the edge.
@@ -88,7 +93,7 @@ export function rays(under = false): THREE.Mesh {
           float side = dot(vP - vMid, normalize(cross(axis, v)));
           float strand = 0.45 + 1.1 * airNoise(vec2(side * 0.38, floor(vU.x / 7.0) * 9.0)) * mix(0.5, airNoise(vec2(side * 1.3, 3.0)), smoothstep(110.0, 30.0, d));
           float smoke = 0.55 + 0.9 * airNoise(vec2(side * 0.09 + uAirT * 0.12, vP.y * 0.06 - uAirT * 0.2));
-          float a = 0.46 * smoothstep(0.0, 0.22, vU.y) * body * strand * smoke * smoothstep(3.0, 26.0, d) * smoothstep(520.0, 200.0, d) * mix(1.0, 0.45, vU.y) * smoothstep(1.0, 0.82, vU.y);
+          float a = mix(0.46, 0.30, vHall) * smoothstep(0.0, 0.22, vU.y) * body * strand * smoke * smoothstep(3.0, 26.0, d) * smoothstep(520.0, 200.0, d) * mix(1.0, 0.45, vU.y) * smoothstep(1.0, 0.82, vU.y);
           gl_FragColor = vec4(marsLit(vec3(1.0, 0.80, 0.50)) * a, 1.0);
         }`,
       transparent: true,
@@ -170,7 +175,7 @@ export interface CaveCrystal {
   long: number;
   wide: number;
   spin: number;
-  /** 0: dark metal that is still half rock. 1: clear and yellow. 2: clear right down to its foot. */
+  /** 0: dark metal that is still half rock. 1: clear and yellow. */
   clear: number;
   /** The light on it: sun, sky, warm. */
   lit: [number, number, number];
@@ -195,7 +200,7 @@ export function caveCrystals(share = 1): CaveCrystal[] {
     const at = new THREE.Vector3(...root);
     if (foot) {
       // Low ones grow out of the bank, clear of the way.
-      const off = Math.sign(u) * (canyonEdge(s) + 5 + r() * 4);
+      const off = Math.sign(u) * (canyonEdge(s) + 2.5 + r() * 4);
       const [x, z] = besideCanyon(s, off);
       at.set(x, canyonProfile(s, off) - 1, z);
     }
@@ -210,8 +215,7 @@ export function caveCrystals(share = 1): CaveCrystal[] {
     const lit = canyonLight([at.x, at.y, at.z], s, k * caveHalf(s) * 0.96, 0);
     for (let i = 0; i < many; i++) {
       const lean = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(
-        // On the bank they stand up, out of the riders' way.
-        i ? (foot ? 0.7 : 1.25) : 0.2,
+        i ? 1.25 : 0.2,
       );
       const long = big * (i ? 0.28 + 0.55 * r() : 1);
       out.push({
@@ -228,67 +232,6 @@ export function caveCrystals(share = 1): CaveCrystal[] {
       });
     }
   };
-  const own = (at: THREE.Vector3, up: THREE.Vector3, long: number, wide: number, clear: number) => {
-    const { s, off } = onCanyon(at.x, at.z);
-    const lit = canyonLight([at.x, at.y, at.z], s, off, 0);
-    out.push({ at, up: up.normalize(), long, wide, spin: r() * 6.28, clear, lit });
-  };
-  // Seams of it, climbing the bare walls: small ones shoulder to shoulder, the rock split open.
-  for (const [from, to, every] of [
-    [3560, HALL.from, 34],
-    [HALL.to + 14, CAVE.to - 45, 30],
-  ])
-    for (let s = from; s < to; s += every) {
-      const side = r() < 0.5 ? -1 : 1;
-      const run = 14 + 22 * r();
-      const n = Math.round((46 + 30 * r()) * share);
-      for (let i = 0; i < n; i++) {
-        const k = i / n;
-        const u = side * lerp(0.9, 0.28, k);
-        const at = new THREE.Vector3(
-          ...vaultAt(s + run * k + 5 * (r() - 0.5) * Math.sin(k * 3.1), u),
-        );
-        const [ix, iz] = besideCanyon(s + run * k, 0);
-        const up = new THREE.Vector3(ix - at.x, -14 * k, iz - at.z).normalize();
-        up.add(new THREE.Vector3(r() - 0.5, r() - 0.2, r() - 0.5).multiplyScalar(0.9));
-        const long = (1.8 + 8.5 * r() ** 3) * (0.5 + 0.9 * Math.sin(k * 3.1));
-        own(
-          at.addScaledVector(up, -0.3 * long),
-          up,
-          long,
-          long * (0.1 + 0.07 * r()),
-          clearAt(s) * r(),
-        );
-      }
-    }
-  // The great ones you weave through, up out of the still water.
-  for (const p of SPLITS)
-    if (p.crystal) {
-      const s = (p.from + p.to) / 2;
-      const [x, z] = besideCanyon(s, p.off);
-      const foot = new THREE.Vector3(x, WATER - 0.4, z);
-      for (let i = 0; i < 9; i++) {
-        const a = i * 2.4;
-        const out2 = i ? p.half * 0.5 : 0;
-        const at = foot.clone().add(new THREE.Vector3(Math.cos(a) * out2, 0, Math.sin(a) * out2));
-        const lean = i ? 0.16 + 0.16 * r() : 0.12;
-        const up = new THREE.Vector3(Math.cos(a) * lean, 1, Math.sin(a) * lean);
-        const long = p.high * (i ? 0.16 + 0.42 * r() ** 1.4 : 1);
-        own(at, up, long, i ? 1 + long * 0.045 : p.half * 0.62, 2);
-      }
-    }
-  // And beams of it that have grown right across the hall, over your head.
-  for (let i = 0; i < 9; i++) {
-    const s = HALL.from + 26 + i * 31;
-    const side = i % 2 ? 1 : -1;
-    // Higher on the left, over the high road.
-    const a = new THREE.Vector3(...vaultAt(s, side * ((side > 0 ? 0.56 : 0.68) + 0.08 * r())));
-    const b = new THREE.Vector3(...vaultAt(s + 34 * (r() - 0.35), -side * (0.12 + 0.3 * r())));
-    const up = b.clone().sub(a);
-    const long = up.length() + 16;
-    up.normalize();
-    own(a.addScaledVector(up, -11), up, long + 4, 1.9 + 1.7 * r(), 0.85 + 0.15 * r());
-  }
   for (let s = 3570; s < HALL.from; s += 15 / share) {
     const thick = smoothstep(s, 3560, HALL.from);
     if (r() > 0.4 + 0.5 * thick) continue;
@@ -304,6 +247,40 @@ export function caveCrystals(share = 1): CaveCrystal[] {
     }
   for (let s = HALL.to + 12; s < CAVE.to - 40; s += 24 / share)
     bunch(s, (r() < 0.5 ? -1 : 1) * (0.66 + 0.34 * r()), 4 + 6 * r(), 5);
+  // Seams of it, climbing the bare walls: small ones shoulder to shoulder, the rock split open.
+  // (Their own chance, so the yellow hall stays just as Vikash liked it.)
+  const q = chance(88);
+  for (const [from, to, every] of [
+    [3560, HALL.from - 70, 34],
+    [HALL.to + 40, CAVE.to - 45, 30],
+  ])
+    for (let s = from; s < to; s += every) {
+      const side = q() < 0.5 ? -1 : 1;
+      const run = 14 + 22 * q();
+      const n = Math.round((46 + 30 * q()) * share);
+      for (let i = 0; i < n; i++) {
+        const k = i / n;
+        const u = side * lerp(0.9, 0.28, k);
+        const at = new THREE.Vector3(
+          ...vaultAt(s + run * k + 5 * (q() - 0.5) * Math.sin(k * 3.1), u),
+        );
+        const [ix, iz] = besideCanyon(s + run * k, 0);
+        const up = new THREE.Vector3(ix - at.x, -14 * k, iz - at.z).normalize();
+        up.add(new THREE.Vector3(q() - 0.5, q() - 0.2, q() - 0.5).multiplyScalar(0.9));
+        const long = (1.8 + 8.5 * q() ** 3) * (0.5 + 0.9 * Math.sin(k * 3.1));
+        const at0 = at.addScaledVector(up.normalize(), -0.3 * long);
+        const place = onCanyon(at0.x, at0.z);
+        out.push({
+          at: at0,
+          up,
+          long,
+          wide: long * (0.1 + 0.07 * q()),
+          spin: q() * 6.28,
+          clear: clearAt(s) * q(),
+          lit: canyonLight([at0.x, at0.y, at0.z], place.s, place.off, 0),
+        });
+      }
+    }
   return out;
 }
 
@@ -356,7 +333,7 @@ export function crystals(list: CaveCrystal[], under = false): THREE.InstancedMes
         vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
         mat3 m = mat3(modelMatrix * instanceMatrix);
         vN = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]))));
-        vUp = min(1.0, position.y * max(1.0, length(m[1]) / 13.0)); vLook = aLook; vOwn = position * vec3(1.0, 5.0, 1.0);
+        vUp = position.y; vLook = aLook; vOwn = position * vec3(1.0, 5.0, 1.0);
         ${under ? 'w.xz += 0.22 * vec2(sin(w.y * 0.9 + uAirT * 1.1), cos(w.y * 0.7 + uAirT * 0.9));' : ''}
         // Nothing of it goes through the water's skin, or the two would be drawn over each other.
         w.y = ${under ? 'min' : 'max'}(w.y, ${(MARS_GROUND + WATER).toFixed(1)} ${under ? '- 0.03' : '- 0.01'});
@@ -365,17 +342,19 @@ export function crystals(list: CaveCrystal[], under = false): THREE.InstancedMes
       void main(){
         vec3 v = normalize(vP - cameraPosition);
         vec3 n = normalize(vN); if (dot(n, v) > 0.0) n = -n;
-        float clear = min(vLook.x, 1.0) * max(step(1.5, vLook.x), smoothstep(0.16, 0.52, vUp + 0.12 * (vLook.x - 0.5)));
+        float clear = vLook.x * smoothstep(0.16, 0.52, vUp + 0.12 * (vLook.x - 0.5));
         float far = distance(vP, cameraPosition);
         float grain = airNoise(vOwn.xy * 2.6 + vOwn.zz) * 0.6 + airNoise(vP.xz * 1.9 + vP.y) * 0.4;
         float face = airHash(floor(n.xz * 9.0) + vLook.yy * 31.0);
         // The rock it comes out of runs up its foot; then dark coppery metal, facet by facet.
-        vec3 rock = vec3(0.46, 0.21, 0.105) * (0.5 + 0.9 * grain);
+        // In the dark mine it takes the colour of the walls; in the yellow hall it is darker.
+        float hall = smoothstep(0.35, 0.6, vLook.x);
+        vec3 rock = mix(vec3(0.46, 0.21, 0.105), vec3(0.30, 0.15, 0.085), hall) * (0.5 + 0.9 * grain);
         vec3 r = reflect(v, n);
         float sheen = pow(max(0.0, 0.5 + 0.5 * dot(r, normalize(vec3(0.4, 0.9, -0.2)))), 5.0) * (0.35 + 0.9 * face);
         vec3 metal = vec3(0.24, 0.095, 0.045) * (0.5 + face) + vec3(1.0, 0.55, 0.25) * sheen * (0.75 + 0.8 * grain);
         vec3 body = mix(rock, metal, smoothstep(0.02, 0.42, vUp + 0.3 * (grain - 0.5)));
-        float lit = 0.26 + 1.8 * vLook.z + 2.2 * vLook.w;
+        float lit = mix(0.26, 0.5, hall) + 1.8 * vLook.z + mix(2.2, 1.9, hall) * vLook.w;
         body *= lit * marsLit(vec3(1.0));
         // Clear ones carry light inside: deep honey at the foot, pale yellow to the point.
         vec3 in1 = refract(v, n, 0.66);

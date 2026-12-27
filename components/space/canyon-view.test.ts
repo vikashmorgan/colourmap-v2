@@ -40,7 +40,14 @@ describe('the canyon in the scene', () => {
     expect([AIR.uCanyon.value, v.dark, AIR.uMine.value]).toEqual([1, 0, 0]);
     look(at(HALL.from, 5));
     expect(AIR.uCanyon.value).toBeCloseTo(0.5);
-    expect([v.dark, AIR.uMine.value]).toEqual([1, 1]);
+    expect(v.dark).toBe(1);
+  });
+
+  it('has black air in the mine and golden air in the yellow hall', () => {
+    look(at(3700, 5));
+    expect(AIR.uMine.value).toBe(1);
+    look(at((HALL.from + HALL.to) / 2, 5));
+    expect(AIR.uMine.value).toBe(0);
   });
 
   it('draws the mirrored cave only where its water can be seen', () => {

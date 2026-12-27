@@ -801,9 +801,9 @@ function mine(f: Forge) {
   // climbs over the roof. The lit ones run on past the mine's end into the bare cave.
   for (const side of [-1, 1] as const)
     [
-      { up: 7, inn: 5.5, r: 1.5, to: MINE.to + 26 },
-      { up: 11.5, inn: 5, r: 1.05, to: MINE.to },
-      { up: 26, inn: 5, r: 1.8, to: MINE.to + 60 },
+      { up: 7, inn: 5.5, r: 1, to: MINE.to + 26 },
+      { up: 11.5, inn: 5, r: 0.7, to: MINE.to },
+      { up: 26, inn: 5, r: 1.2, to: MINE.to + 60 },
     ].forEach((t, k) => {
       const pts: [number, number, number][] = [];
       for (let s = MINE.from - 4; s <= t.to; s += 14) {
@@ -993,7 +993,7 @@ export function mineView(): MineView {
       spills.push(...settle(group, f, name));
     });
   lot('start', (f) => {
-    beside(f, SHACK.s, SHACK.side * (canyonHalf(SHACK.s) + 30), 1, -0.1, () => shack(f), true);
+    beside(f, SHACK.s, SHACK.side * (canyonHalf(SHACK.s) + 21), 1, -0.1, () => shack(f), true);
     startGate(f);
     crate(f);
   });

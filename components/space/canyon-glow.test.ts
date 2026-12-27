@@ -1,15 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import {
-  CAVE,
-  canyonEdge,
-  canyonProfile,
-  HALL,
-  onCanyon,
-  SPLITS,
-  STREAM,
-  WATER,
-} from '@/lib/art/space-canyon-land';
+import { CAVE, HALL, onCanyon, STREAM, WATER } from '@/lib/art/space-canyon-land';
 import { caveCrystals, caveGlow, clearAt, stillWater } from './canyon-glow';
 
 describe('the crystals of the old mine', () => {
@@ -33,16 +24,8 @@ describe('the crystals of the old mine', () => {
     expect(sides.elsewhere).toBeLessThan(sides.left + sides.right);
   });
 
-  it('stand in the way only where the rules hold you off, and else pass over your head', () => {
-    const great = SPLITS.filter((p) => p.crystal);
-    for (const c of list)
-      for (let k = 0; k <= 1; k += 0.1) {
-        const p = c.at.clone().addScaledVector(c.up, c.long * k);
-        const { s, off } = onCanyon(p.x, p.z);
-        if (p.y > canyonProfile(s, off) + 5 || Math.abs(off) > canyonEdge(s) - 14) continue;
-        const near = great.some((g) => Math.hypot(s - g.from, off - g.off) < g.half + 5);
-        expect(near, `${s.toFixed()} ${off.toFixed()}`).toBe(true);
-      }
+  it('never lie across the hall: it stays open overhead and before you', () => {
+    for (const c of list) expect(c.long).toBeLessThan(26);
   });
 
   it('are fewer on a phone', () => {

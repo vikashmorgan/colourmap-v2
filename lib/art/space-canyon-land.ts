@@ -267,8 +267,6 @@ export interface Split {
   off: number;
   half: number;
   high: number;
-  /** A great crystal standing in the still water, not a pillar of rock. */
-  crystal?: boolean;
 }
 export const SPLITS: Split[] = [
   { from: 850, to: 1000, off: 3, half: 9, high: 46 },
@@ -283,11 +281,6 @@ export const SPLITS: Split[] = [
   { from: 3618, to: 3621, off: 19, half: 6, high: 90 },
   { from: 3712, to: 3722, off: -14, half: 7, high: 90 },
   { from: 3860, to: 3866, off: 12, half: 6, high: 90 },
-  // To weave through, where the hall is yellow.
-  { from: 4018, to: 4020, off: -17, half: 5, high: 40, crystal: true },
-  { from: 4072, to: 4074, off: 3, half: 5.5, high: 52, crystal: true },
-  { from: 4128, to: 4130, off: -20, half: 5, high: 38, crystal: true },
-  { from: 4184, to: 4186, off: -2, half: 5.5, high: 46, crystal: true },
   { from: 4318, to: 4326, off: 4, half: 7, high: 90 },
   { from: 5432, to: 5435, off: -14, half: 6, high: 66 },
   { from: 5478, to: 5482, off: 14, half: 7.5, high: 55 },
@@ -298,8 +291,6 @@ export const SPLITS: Split[] = [
 export const SHELVES: { from: number; to: number; side: Side; high: number }[] = [
   { from: 1420, to: 1660, side: -1, high: 13 },
   { from: 2050, to: 2200, side: 1, high: 9 },
-  // Over the still water of the yellow hall.
-  { from: 3962, to: 4232, side: 1, high: 12 },
   { from: 5060, to: 5330, side: 1, high: 14 },
 ];
 
@@ -307,6 +298,9 @@ export const SHELVES: { from: number; to: number; side: Side; high: number }[] =
 export const HALL = { from: 3935, to: 4245 };
 /** How high its floor lies, so its still water can lie on it. */
 export const WATER = 12;
+/** How far a place is in the yellow hall (1) rather than in the dark mine round it (0). */
+export const hallAt = (s: number) =>
+  smooth(HALL.from - 70, HALL.from + 40, s) * smooth(HALL.to + 70, HALL.to - 40, s);
 /** Still water: where along the cave, how far beside the middle, and how wide to each side. */
 const POOLS = [
   { from: 3500, to: 3580, off: -30, half: 17 },
@@ -465,9 +459,8 @@ export interface Jump {
 export const CANYON_JUMPS: Jump[] = [
   { s: 1120, h: 7, up: 95, down: 26 },
   { s: 2788, h: 7, up: 95, down: 26 },
-  // The mine's own: down the dry tunnel, out over the hall's water, and up into the daylight.
+  // The mine's own: down the dry tunnel, and up into the daylight.
   { s: 3428, h: 5, up: 62, down: 20, side: 1 },
-  { s: 3930, h: 6.5, up: 58, down: 22 },
   { s: 4392, h: 5.5, up: 58, down: 22 },
   { s: 4690, h: 7, up: 95, down: 26 },
 ];

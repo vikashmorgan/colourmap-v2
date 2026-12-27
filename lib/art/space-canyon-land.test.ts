@@ -27,6 +27,7 @@ import {
   faceAt,
   GRAVES,
   HALL,
+  hallAt,
   inCave,
   MOUTH,
   onCanyon,
@@ -110,9 +111,10 @@ describe('the way through it', () => {
     expect(CANYON_JUMPS.filter((j) => inCave(j.s) < 0)).toHaveLength(3);
   });
 
-  it('throws you up in the mine too, on one side of the wall and over the water', () => {
+  it('throws you up in the mine too, but not in the yellow hall', () => {
     const inside = CANYON_JUMPS.filter((j) => inCave(j.s) > 0);
-    expect(inside).toHaveLength(3);
+    expect(inside).toHaveLength(2);
+    expect(inside.every((j) => hallAt(j.s) === 0)).toBe(true);
     for (const j of inside) {
       const off = 26 * (j.side ?? 0);
       const rise = canyonProfile(j.s - 1, off) - canyonProfile(j.s + j.down + 2, off);
@@ -150,15 +152,11 @@ describe('the way through it', () => {
     }
   });
 
-  it('has great crystals to weave through and a dry road over the water of the hall', () => {
-    const great = SPLITS.filter((p) => p.crystal);
-    expect(great.length).toBeGreaterThan(3);
-    for (const p of great) {
-      expect(p.from > HALL.from && p.to < HALL.to).toBe(true);
-      expect(canyonWater(...besideCanyon(p.from, p.off))).toBeGreaterThan(0);
-    }
-    for (const s of [4060, 4120, 4180])
-      expect(canyonProfile(s, canyonHalf(s) * 0.6)).toBeGreaterThan(WATER + 8);
+  it('leaves the yellow hall free to flow through, water from bank to bank', () => {
+    expect(SPLITS.some((p) => p.to > HALL.from && p.from < HALL.to)).toBe(false);
+    for (const s of [4030, 4090, 4150])
+      for (const off of [-20, 0, 20])
+        expect(canyonWater(...besideCanyon(s, off))).toBeGreaterThan(0);
   });
 
   it('holds you out of the pillars and the walls, and nowhere else', () => {

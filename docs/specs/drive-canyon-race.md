@@ -46,9 +46,28 @@ rays and black water between; the dust shows less the deeper you are (`uMine`).
 - **The working mine** (`canyon-deep.ts`). Side tunnels framed in timber with a lamp in each, a train
   that still runs on trestles along the left wall, ore buckets riding a cable overhead, a great wheel.
   Seams of dark crystal split the walls.
-- **The yellow hall.** A ramp throws you out over its water. Four great crystals stand in it to weave
-  through, beams of crystal cross overhead, and along the left wall a high road stays dry.
+- **The yellow hall** stays open and golden: crystals on both walls, still water from bank to bank,
+  nothing standing in it and nothing across it. Giant crystals, a high road and darker light were
+  tried and taken out again. (Asked 2026-12-27: "Crystal room cave was better before.")
 - **The way out.** The last ribs of the mine, and a ramp up into the daylight.
+
+## Closer to his pictures
+
+Asked 2026-12-27, 22:28 UTC, with five pictures: "Use this as refs and develop". They give mood, shapes
+and light; the designs and names are our own.
+
+- **The canyon** is dark brown rock in tall blocks with joints between, not pale stripes. Rubble lies
+  thick at the foot of the walls and thins out toward the way. Dry bushes stand in clumps along it.
+- **By the start** the shack stands closer to the way, a ribbed dome and two low ones by it, and across
+  from it a huge rusty orange machine on tracks climbs down the slope (`canyon-hulks.ts`).
+- **The graveyard** has a torn hull on its side, a field of small ships half under the sand, one great
+  ship stood on end and a round one like a wheel with a hole through it. Behind the low walls dark
+  factory towers stand in the haze. The domes and towers are the Mars Rally's own (`rally-mines.ts`).
+- **The cave** has white capsules along its walls with gold light inside, six-wheeled rovers, small
+  lamps on wires along the ceiling (`canyon-capsules.ts`), thinner tubes, and a stream of silver and
+  gold. The yellow hall gets none of this: it stays as it was.
+- None of it stands where they race, and stones and bushes are cut into stretches so that only those
+  in view are drawn.
 
 ## The three you race
 
@@ -85,7 +104,7 @@ the bikes light the way.
 - A racer can always get through: rock fins leave room on both sides.
 - The desert's far mountains stay out of the canyon.
 - The mirrored cave under the water is only drawn from places that see the water.
-- No crystal hangs low over the way, except the great ones, which hold you off like a pillar.
+- Nothing stands in the yellow hall or crosses it.
 - A phone gets fewer stones, bushes, crystals, motes and puffs of dust.
 
 ## Later, not now

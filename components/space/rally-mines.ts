@@ -425,7 +425,7 @@ function village(f: Forge) {
 }
 
 /** One tower of the hulk: blocks standing on blocks, each set a little off, thinly lit. */
-function hulkTower(f: Forge, x: number, z: number, w: number, h: number, seed: number) {
+export function hulkTower(f: Forge, x: number, z: number, w: number, h: number, seed: number) {
   const r = chance(seed);
   let y = -3;
   let wide = w;

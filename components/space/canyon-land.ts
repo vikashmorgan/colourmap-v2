@@ -28,8 +28,10 @@ import {
   deckAt,
   drift,
   HALL,
+  hallAt,
   inCave,
   PORTALS,
+  roundCanyon,
   SCREE,
   SHACK,
   type Side,
@@ -191,10 +193,7 @@ function warmAt(s: number, off: number, up: number): number {
     smoothstep(s, CAVE.from - 10, CAVE.from + 40) *
     (1 - smoothstep(s, 3560, 3640)) *
     (0.01 + (0.04 + 0.34 * pool ** 2) * Math.exp(-edge / 13));
-  const hall =
-    smoothstep(s, HALL.from - 70, HALL.from + 40) *
-    (1 - smoothstep(s, HALL.to - 40, HALL.to + 70)) *
-    (0.035 + 0.42 * Math.exp(-edge / 12));
+  const hall = hallAt(s) * (0.09 + 0.36 * Math.exp(-edge / 13));
   let tunnels = 0;
   for (const p of PORTALS) {
     const along = Math.abs(s - p.s);
@@ -215,7 +214,7 @@ export function canyonLight(
   const deep = inCave(s);
   if (deep <= 0 || open >= 1) return [sunAt(p[0], p[1] + 1, p[2]), 1, warmAt(s, off, p[1])];
   const up = p[1] - canyonProfile(s, 0);
-  const shut = Math.exp(-deep / 42) * 0.8 + 0.022;
+  const shut = Math.exp(-deep / 42) * 0.8 + 0.022 + 0.023 * hallAt(s);
   // Its far mouth looks into bright dust, which shines in a little way.
   const out = 0.5 * Math.exp(-(CAVE.to - s) / 55);
   const [sun, near] = raysAt(...p);
@@ -285,7 +284,22 @@ export function canyonSkin(lies: 'land' | 'over' | 'under' = 'over'): THREE.Mesh
       },
     },
     pars: `varying vec3 vLit; varying vec2 vKind; float vOpen = 0.0; uniform vec3 uCanyonSun; uniform vec4 uHoles[${HOLES.length}]; ${SAND_GLSL}
-      float ridged(vec2 p){ return 1.0 - abs(2.0 * airNoise(p) - 1.0); }`,
+      float ridged(vec2 p){ return 1.0 - abs(2.0 * airNoise(p) - 1.0); }
+      vec2 loose(vec2 c){ return fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 437.585); }
+      // Broken stones lying side by side: how far from a stone's middle (0) to its edge (1), which
+      // stone, and which way from its middle.
+      vec4 stones(vec2 p){
+        vec2 c = floor(p - 0.5); vec4 best = vec4(9.0, 0.0, 0.0, 0.0);
+        for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+          vec2 g = c + vec2(float(i), float(j)); vec2 o = loose(g);
+          vec2 d = p - g - 0.25 - 0.5 * o; float a = o.x * 6.3; vec2 e = mat2(cos(a), sin(a), -sin(a), cos(a)) * d;
+          e.x *= 1.0 + 0.8 * o.y;
+          // Flat sides and corners, no two alike.
+          float l = max(max(abs(e.x) + 0.2 * e.y, abs(e.y) - 0.25 * e.x), 0.74 * abs(e.x - e.y * (0.6 + 0.6 * o.y))) / (0.2 + 0.34 * o.x);
+          if (l < best.x) best = vec4(l, o.y, d);
+        }
+        return best;
+      }`,
     colour: `
       float overWater = vAirP.y - (${(MARS_GROUND + WATER).toFixed(1)});
       // Under still water there is no floor to see, only what the water mirrors.
@@ -311,27 +325,45 @@ export function canyonSkin(lies: 'land' | 'over' | 'under' = 'over'): THREE.Mesh
       // On a ceiling a bed is one broad patch, not a line.
       float lines = 0.35 + 0.65 * smoothstep(0.35, 0.8, steep);
       float patches = airNoise(vAirP.xz * 0.045 + vAirP.y * 0.02);
-      float layer = mix(0.25 + 0.5 * patches, mix(0.46, bed, 0.72), lines);
-      vec3 rock = mix(vec3(0.27, 0.128, 0.07), vec3(0.50, 0.285, 0.158), smoothstep(0.24, 0.58, layer));
-      rock = mix(rock, vec3(0.66, 0.445, 0.275), smoothstep(0.52, 0.76, layer));
+      float layer = mix(0.25 + 0.5 * patches, mix(0.46, bed, 0.58), lines);
+      vec3 rock = mix(vec3(0.135, 0.068, 0.040), vec3(0.265, 0.152, 0.092), smoothstep(0.22, 0.60, layer));
+      rock = mix(rock, vec3(0.375, 0.245, 0.158), smoothstep(0.54, 0.80, layer));
+      // The face stands in tall blocks, each its own brown.
+      float col = run.x * 0.055 + 1.3 * airNoise(vec2(run.x * 0.02, run.y * 0.011));
+      float block = fract(sin(floor(col) * 12.99 + floor(run.y * 0.021 + 3.0 * fract(floor(col) * 0.618)) * 78.2) * 437.6);
+      rock *= mix(1.0, 0.66 + 0.62 * block, steep);
       // Tall joints down the walls, and dark varnish washed down from the rim.
       float joint = ridged(vec2(run.x * 0.075 + 0.6 * airNoise(run * 0.03), run.y * 0.006));
       float thin = ridged(vec2(run.x * 0.31 + airNoise(run * 0.08), run.y * 0.022 + 7.0));
       float crack = smoothstep(0.86, 1.0, joint) * smoothstep(0.3, 0.7, airNoise(run * vec2(0.05, 0.03) + 3.0)) + 0.5 * smoothstep(0.88, 1.0, thin) * near * smoothstep(0.35, 0.7, airNoise(run * 0.06));
       float wash = smoothstep(0.50, 0.80, airNoise(vec2(run.x * 0.16, run.y * 0.012 + 5.0)) * 0.65 + airNoise(vec2(run.x * 0.6, run.y * 0.03)) * 0.35);
-      rock *= 1.0 - steep * (0.40 * wash + 0.42 * min(1.0, crack));
+      float seam = smoothstep(0.10, 0.0, min(fract(col), 1.0 - fract(col))) * smoothstep(0.25, 0.6, airNoise(run * 0.04 + 11.0));
+      rock *= 1.0 - steep * min(0.86, 0.42 * wash + 0.55 * min(1.0, crack) + 0.45 * seam);
       float grit = airNoise(run * 0.9) * 0.5 + airNoise(run * 2.7 + 9.0) * 0.5;
       rock *= mix(1.0, 0.70 + 0.6 * grit, smoothstep(170.0, 25.0, far));
       // The dirt: the desert's sand, beaten pale where they race, stony along the walls.
-      vec3 sand = marsSand(vAirP.xz, far) * 0.95;
+      vec3 sand = mix(marsSand(vAirP.xz, far), vec3(0.30, 0.182, 0.112), 0.35) * 0.72;
       float way = smoothstep(40.0, 16.0, abs(vKind.x) + 9.0 * (airNoise(vAirP.xz * 0.05) - 0.5));
-      sand = mix(sand, vec3(0.37, 0.205, 0.118), 0.5);
-      sand = mix(sand, vec3(0.345, 0.205, 0.125) * (0.62 + 0.5 * airNoise(vAirP.xz * 0.35) * airNoise(vAirP.xz * 0.06 + 4.0) * 2.0), 0.78 * way);
+      sand = mix(sand, vec3(0.235, 0.140, 0.087), 0.55);
+      sand = mix(sand, vec3(0.285, 0.182, 0.118) * (0.62 + 0.5 * airNoise(vAirP.xz * 0.35) * airNoise(vAirP.xz * 0.06 + 4.0) * 2.0), 0.78 * way);
       // Ruts, long along the way.
       float rut = ridged(vec2(vKind.x * 0.16 + 0.8 * airNoise(vAirP.xz * 0.02), 2.0));
       sand *= 1.0 - 0.34 * way * smoothstep(0.80, 1.0, rut) * near;
       float gravel = airNoise(vAirP.xz * 1.7) * 0.6 + airNoise(vAirP.xz * 4.1) * 0.4;
       sand *= mix(1.0, 0.72 + 0.56 * gravel, (1.0 - 0.6 * way) * smoothstep(130.0, 15.0, far));
+      // Rubble: thick at the foot of the walls, thinning out toward the way.
+      float foot = smoothstep(-0.02, 0.34, vKind.y + 0.55 * (airNoise(vAirP.xz * 0.055 + 8.0) - 0.42)) * step(vKind.y, 0.98);
+      float px0 = length(fwidth(vAirP.xz));
+      vec4 st1 = stones(vAirP.xz * 0.36); vec4 st2 = stones(vAirP.xz * 0.95 + 5.0);
+      float lies1 = step(1.0 - 0.8 * foot, st1.y) * (1.0 - smoothstep(0.9, 1.0, st1.x)) * smoothstep(1.5, 0.4, px0);
+      float lies2 = step(1.0 - 0.04 - 0.72 * foot, st2.y) * (1.0 - smoothstep(0.86, 1.0, st2.x)) * smoothstep(0.55, 0.15, px0);
+      vec4 st = lies1 > 0.0 ? st1 : st2;
+      float tilt = dot(normalize(st.zw + 1e-4), normalize(uCanyonSun.xz));
+      sand *= 1.0 - 0.5 * foot * smoothstep(0.75, 0.3, airNoise(vAirP.xz * 0.5)) * near;
+      // Each throws a little shade away from the sun.
+      sand *= 1.0 - 0.45 * foot * near * smoothstep(1.7, 1.0, st1.x) * step(1.0 - 0.8 * foot, st1.y) * max(0.0, -tilt);
+      vec3 slab = mix(vec3(0.13, 0.078, 0.05), vec3(0.33, 0.225, 0.152), fract(st.y * 17.3)) * (1.0 + 0.45 * tilt * smoothstep(0.35, 0.95, st.x));
+      sand = mix(sand, slab, max(lies1, lies2 * 0.8));
       float ragged = airNoise(vAirP.xz * 0.12) * 0.6 + airNoise(vAirP.xz * 0.5) * 0.4;
       float bare = smoothstep(0.35, 0.65, vKind.y + 0.5 * (ragged - 0.5)) * (1.0 - 0.75 * smoothstep(0.80, 0.97, geo.y));
       diffuseColor.rgb = mix(sand, rock, bare);
@@ -340,7 +372,7 @@ export function canyonSkin(lies: 'land' | 'over' | 'under' = 'over'): THREE.Mesh
       float px1 = length(fwidth(vAirP));
       float fine1 = smoothstep(0.34, 0.08, px1);
       float mid1 = smoothstep(1.4, 0.3, px1);
-      float high = bare * (1.3 * (bed - 0.5) * lines * mid1 + 0.9 * airNoise(run * 0.35) * mid1 + 0.34 * (grit - 0.5) * fine1)
+      float high = bare * (1.3 * (bed - 0.5) * lines * mid1 + 0.9 * airNoise(run * 0.35) * mid1 - 1.5 * seam * steep * mid1 + 1.1 * block * steep * mid1 + 0.34 * (grit - 0.5) * fine1)
         + (1.0 - bare) * (0.10 * gravel * fine1 - 0.22 * way * rut * mid1);
       // Where the face it reads across changes, the slope between two pixels means nothing.
       float across = step(abs(geo.z), abs(geo.x));
@@ -847,9 +879,13 @@ export function stream(): THREE.Mesh {
           float n = airNoise(q) * 0.55 + airNoise(q * vec2(2.3, 2.9) + 4.0) * 0.3 + airNoise(q * vec2(5.0, 7.0)) * 0.15;
           float bank = x + 0.5 * (airNoise(vP.xz * 0.5) - 0.5) + 0.25 * (airNoise(vP.xz * 1.6) - 0.5);
           if (bank > 0.97) discard;
-          vec3 c = mix(vec3(0.95, 0.42, 0.10), vec3(1.0, 0.78, 0.42), smoothstep(0.25, 0.6, n));
-          c = mix(c, vec3(1.0, 0.96, 0.80), smoothstep(0.55, 0.78, n) * smoothstep(0.9, 0.3, x));
-          c = mix(c, vec3(0.80, 0.30, 0.07), smoothstep(0.70, 0.97, bank));
+          // Silver and gold: dark gold in the hollows, pale on the crests, glints that come and go.
+          vec3 c = mix(vec3(0.62, 0.33, 0.13), vec3(1.0, 0.76, 0.42), smoothstep(0.22, 0.52, n));
+          c = mix(c, vec3(1.0, 0.95, 0.82), smoothstep(0.44, 0.66, n) * smoothstep(0.95, 0.2, x));
+          float glint = airNoise(q * vec2(17.0, 21.0)) * airNoise(vP.xz * 2.6 + uAirT * 0.7);
+          c += vec3(1.3, 1.1, 0.8) * smoothstep(0.44, 0.60, glint);
+          // Dark wet stones along its banks.
+          c = mix(c, vec3(0.26, 0.125, 0.06), smoothstep(0.60, 0.92, bank));
           gl_FragColor = vec4(marsAir(c, vP), 1.0);
         }`,
       side: THREE.DoubleSide,
@@ -863,9 +899,41 @@ export function stream(): THREE.Mesh {
 
 /* ── What lies and grows at the foot of the walls ──────────── */
 
-/** Fallen stones: thick on the scree, thin on the way, none big where you race. */
-export function fallen(n = 900): THREE.InstancedMesh {
-  const geo = new THREE.IcosahedronGeometry(1, 1);
+const STRETCHES = 12;
+/** Cuts what is strewn along the whole loop into stretches, so only those in view are drawn. */
+function stretches(
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  all: { s: number; at: THREE.Matrix4; lit: readonly number[] }[],
+  name: string,
+): THREE.Group {
+  const group = new THREE.Group();
+  for (let k = 0; k < STRETCHES; k++) {
+    const some = all.filter((o) => Math.floor((o.s / CANYON_LENGTH) * STRETCHES) === k);
+    if (!some.length) continue;
+    const own = new THREE.BufferGeometry();
+    for (const [key, a] of Object.entries(geo.attributes)) own.setAttribute(key, a);
+    own.setIndex(geo.index);
+    own.setAttribute(
+      'aLit',
+      new THREE.InstancedBufferAttribute(new Float32Array(some.flatMap((o) => [...o.lit])), 3),
+    );
+    const m = new THREE.InstancedMesh(own, mat, some.length);
+    some.forEach((o, i) => {
+      m.setMatrixAt(i, o.at);
+    });
+    m.computeBoundingSphere();
+    m.userData[name] = some.length;
+    group.add(m);
+  }
+  group.userData[name] = all.length;
+  return group;
+}
+
+/** Fallen stones: thick on the scree, thin on the way, none big where you race. `small`: the many
+ * little ones, cut simply. */
+export function fallen(n = 900, small = false): THREE.Group {
+  const geo = new THREE.IcosahedronGeometry(1, small ? 0 : 1);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
@@ -881,70 +949,86 @@ export function fallen(n = 900): THREE.InstancedMesh {
       2,
     ),
   );
-  const m = new THREE.InstancedMesh(geo, canyonSkin(), n);
-  const lit = new Float32Array(n * 3);
-  const r = chance(91);
+  const all: Parameters<typeof stretches>[2] = [];
+  const r = chance(small ? 92 : 91);
   const o = new THREE.Object3D();
   for (let i = 0; i < n; i++) {
     const s = r() * CANYON_LENGTH;
     const side = r() < 0.5 ? -1 : 1;
     const w = canyonHalf(s);
-    const on = r() < 0.2;
-    const off = side * (on ? w * (0.3 + 0.7 * r()) : w - 3 + (SCREE + 4) * r() ** 0.8);
-    // Only small ones lie where the shack is looked at.
-    const open = side === SHACK.side && Math.abs(s - SHACK.s) < 75;
-    const size = on || open ? 0.2 + 0.7 * r() ** 3 : 0.5 + 5.4 * r() ** 3.4;
+    const on = r() < (small ? 0.4 : 0.12);
+    // Only small ones lie where the shack is looked at, and none big in the yellow hall.
+    const open = (side === SHACK.side && Math.abs(s - SHACK.s) < 75) || hallAt(s) > 0;
+    const size = small
+      ? 0.3 + 1.5 * r() ** 2.6
+      : on || open
+        ? 0.3 + 0.8 * r() ** 3
+        : 0.8 + 6.2 * r() ** 3;
+    // On the way they gather toward its edges; the big ones keep off it, and out of the camera's way.
+    const off =
+      side *
+      (on
+        ? w * (0.25 + 0.75 * r() ** 0.5)
+        : Math.max(size > 1.8 ? w + 4 + size * 1.5 : 0, w - 6 + (SCREE + 4) * r() ** 0.9));
     const [x, z] = besideCanyon(s, off);
     const y = canyonProfile(s, off);
     o.position.set(x, y + size * 0.22, z);
     o.rotation.set(r() * 6, r() * 6, r() * 6);
-    o.scale.set(size, size * (0.6 + 0.4 * r()), size * (0.8 + 0.5 * r()));
+    // Broken off the beds, so most are slabs.
+    o.rotation.x *= 0.12;
+    o.rotation.z *= 0.12;
+    o.scale.set(size, size * (0.38 + 0.42 * r()), size * (0.8 + 0.6 * r()));
     o.updateMatrix();
-    m.setMatrixAt(i, o.matrix);
-    lit.set(lightAt([x, y + 1, z], s, off, 0), i * 3);
+    all.push({ s, at: o.matrix.clone(), lit: lightAt([x, y + 1, z], s, off, 0) });
   }
-  geo.setAttribute('aLit', new THREE.InstancedBufferAttribute(lit, 3));
-  m.computeBoundingSphere();
-  m.userData.stones = n;
-  return m;
+  return stretches(geo, canyonSkin(), all, 'stones');
 }
 
 /** Dry bushes, as in his picture: thin straw-coloured twigs, in clumps along the scree. */
-export function bushes(n = 420): THREE.InstancedMesh {
-  const twigs = 34;
+export function bushes(n = 420): THREE.Group {
+  const twigs = 40;
   const r = chance(37);
   const pos: number[] = [];
   const nor: number[] = [];
   const tip: number[] = [];
   const v = new THREE.Vector3();
   const side = new THREE.Vector3();
+  const blade = (from: THREE.Vector3, to: THREE.Vector3, wide: number, t0: number, t1: number) => {
+    side
+      .subVectors(to, from)
+      .cross(v.set(r() - 0.5, 0.4, r() - 0.5))
+      .normalize()
+      .multiplyScalar(wide);
+    for (const [q, k, up] of [
+      [from, -1, t0],
+      [from, 1, t0],
+      [to, 0, t1],
+    ] as const) {
+      pos.push(q.x + side.x * k, q.y + side.y * k, q.z + side.z * k);
+      nor.push(to.x * 0.5, 0.8, to.z * 0.5);
+      tip.push(up);
+    }
+  };
   for (let i = 0; i < twigs; i++) {
     const a = r() * Math.PI * 2;
-    const lean = 0.15 + 1.05 * Math.sqrt(r());
-    const long = 0.6 + 0.6 * r();
-    v.set(Math.cos(a) * Math.sin(lean), Math.cos(lean), Math.sin(a) * Math.sin(lean));
-    side.set(-Math.sin(a), 0.3 * (r() - 0.5), Math.cos(a)).multiplyScalar(0.035);
-    const mid = v.clone().multiplyScalar(long * 0.55);
-    mid.y += 0.08;
-    const end = v.clone().multiplyScalar(long);
-    const quad = [
-      [side.clone().multiplyScalar(-1), 0],
-      [side, 0],
-      [mid.clone().sub(side.clone().multiplyScalar(0.7)), 0.5],
-      [mid.clone().add(side.clone().multiplyScalar(0.7)), 0.5],
-      [end, 1],
-    ] as [THREE.Vector3, number][];
-    for (const [k0, k1, k2] of [
-      [0, 1, 2],
-      [1, 3, 2],
-      [2, 3, 4],
-    ])
-      for (const k of [k0, k1, k2]) {
-        const [q, t] = quad[k];
-        pos.push(q.x, q.y, q.z);
-        nor.push(v.x * 0.5, 0.8, v.z * 0.5);
-        tip.push(t);
-      }
+    const lean = 0.1 + 1.25 * Math.sqrt(r());
+    const long = 0.55 + 0.35 * r();
+    const go = new THREE.Vector3(
+      Math.cos(a) * Math.sin(lean),
+      Math.cos(lean) * 0.85,
+      Math.sin(a) * Math.sin(lean),
+    );
+    const root = new THREE.Vector3((r() - 0.5) * 0.3, 0, (r() - 0.5) * 0.3);
+    const end = root.clone().addScaledVector(go, long);
+    blade(root, end, 0.02, 0, 0.7);
+    // Each forks again and again toward its end, as dry brush does.
+    for (let k = 0; k < 3; k++) {
+      const from = root.clone().lerp(end, 0.4 + 0.15 * k);
+      const out = go
+        .clone()
+        .add(new THREE.Vector3(r() - 0.5, 0.5 * r(), r() - 0.5).multiplyScalar(1.3));
+      blade(from, from.clone().addScaledVector(out, 0.2 + 0.2 * r()), 0.013, 0.45, 1);
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -955,23 +1039,22 @@ export function bushes(n = 420): THREE.InstancedMesh {
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float aTip; attribute vec3 aLit; varying float vTip; varying vec3 vLit; uniform float uAirT;',
+        '#include <common>\nattribute float aTip; attribute vec3 aLit; varying float vTip; varying float vDry; varying vec3 vLit; uniform float uAirT;',
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vTip = aTip; vLit = aLit;
+        vTip = aTip; vLit = aLit; vDry = fract(sin(instanceMatrix[3].x * 3.7) * 43.7);
         transformed.x += 0.07 * aTip * sin(uAirT * 2.3 + instanceMatrix[3].x);`,
       );
   };
   mat.customProgramCacheKey = () => 'canyon-bush';
   inAir(mat, {
     key: 'canyon-bush',
-    pars: 'varying float vTip; varying vec3 vLit;',
-    colour: `diffuseColor.rgb = mix(vec3(0.17, 0.065, 0.025), vec3(0.95, 0.52, 0.19), vTip) * (marsLit(vec3(0.34 * vLit.y + 0.95 * vLit.x)) + 0.8 * vLit.z);`,
+    pars: 'varying float vTip; varying float vDry; varying vec3 vLit;',
+    colour: `diffuseColor.rgb = mix(vec3(0.10, 0.052, 0.024), mix(vec3(0.24, 0.155, 0.055), vec3(0.50, 0.275, 0.095), vDry), vTip) * (marsLit(vec3(0.34 * vLit.y + 0.95 * vLit.x)) + 0.8 * vLit.z);`,
   });
-  const m = new THREE.InstancedMesh(geo, mat, n);
-  const lit = new Float32Array(n * 3);
+  const all: Parameters<typeof stretches>[2] = [];
   const o = new THREE.Object3D();
   let i = 0;
   while (i < n) {
@@ -979,26 +1062,26 @@ export function bushes(n = 420): THREE.InstancedMesh {
     const s = r() * CANYON_LENGTH;
     const which = r() < 0.5 ? -1 : 1;
     if (inCave(s) > -20) continue;
-    const base = canyonHalf(s) + 1 + 13 * r();
-    const many = 2 + Math.floor(r() * 5);
+    const base = canyonHalf(s) - 5 + 17 * r() ** 1.4;
+    const many = 3 + Math.floor(r() * 7);
     for (let k = 0; k < many && i < n; k++, i++) {
-      const at = s + (r() - 0.5) * 11;
-      const off = which * Math.max(canyonHalf(at) - 1, base + (r() - 0.5) * 9);
+      const at = s + (r() - 0.5) * 15;
+      const off = which * Math.max(canyonHalf(at) - 9, base + (r() - 0.5) * 12);
       const [x, z] = besideCanyon(at, off);
       const y = canyonProfile(at, off);
-      const size = 1.1 + 2.1 * r();
+      const size = 1.9 + 3.6 * r() ** 1.4;
       o.position.set(x, y - 0.1, z);
       o.rotation.set(0, r() * 6.28, 0);
       o.scale.set(size, size * (0.8 + 0.4 * r()), size);
       o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-      lit.set(lightAt([x, y + 1, z], at, off, 0), i * 3);
+      all.push({
+        s: roundCanyon(at),
+        at: o.matrix.clone(),
+        lit: lightAt([x, y + 1, z], at, off, 0),
+      });
     }
   }
-  geo.setAttribute('aLit', new THREE.InstancedBufferAttribute(lit, 3));
-  m.computeBoundingSphere();
-  m.userData.bushes = n;
-  return m;
+  return stretches(geo, mat, all, 'bushes');
 }
 
 /** All the rock and sand, standing on the desert floor. */
@@ -1007,12 +1090,13 @@ export function canyonRock(phone = false): THREE.Group {
   group.position.y = MARS_GROUND;
   const step = phone ? 10 : 6;
   group.add(walls(step), cave(step));
-  later(() => group.add(...SPLITS.filter((p) => !p.crystal).map(split)));
+  later(() => group.add(...SPLITS.map(split)));
   group.add(mirrored(step));
   later(() => group.add(arches()));
   later(() => {
     for (const b of CANYON_BRIDGES) if (b.kind === 'stone') group.add(stoneBridge(b));
   });
-  later(() => group.add(stream(), fallen(phone ? 480 : 1100), bushes(phone ? 220 : 520)));
+  later(() => group.add(bushes(phone ? 400 : 1300)));
+  later(() => group.add(stream(), fallen(phone ? 520 : 1300), fallen(phone ? 1600 : 6500, true)));
   return group;
 }

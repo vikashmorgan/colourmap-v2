@@ -6,7 +6,9 @@ import {
   besideCanyon,
   CANYON_BRIDGES,
   CAVE,
+  canyonHalf,
   canyonProfile,
+  onCanyon,
   SPLITS,
   WATER,
 } from '@/lib/art/space-canyon-land';
@@ -31,7 +33,7 @@ describe('the canyon rock', () => {
     expect(rock.position.y).toBe(MARS_GROUND);
     const stone = CANYON_BRIDGES.filter((b) => b.kind === 'stone');
     expect(marked(rock, 'arch')).toHaveLength(ARCHES.length + stone.length);
-    expect(marked(rock, 'split')).toHaveLength(SPLITS.filter((p) => !p.crystal).length);
+    expect(marked(rock, 'split')).toHaveLength(SPLITS.length);
     expect(marked(rock, 'cave').length).toBeGreaterThan(0);
   });
 
@@ -52,6 +54,29 @@ describe('the canyon rock', () => {
       expect(marked(phone, what)[0].userData[what]).toBeLessThan(
         marked(rock, what)[0].userData[what],
       );
+  });
+
+  it('cuts what is strewn into stretches, so only the near ones are drawn', () => {
+    for (const what of ['stones', 'bushes']) {
+      const [all, ...cut] = marked(rock, what);
+      expect(cut.length).toBeGreaterThan(8);
+      expect(all.userData[what]).toBeGreaterThan(cut[0].userData[what] * 5);
+    }
+  });
+
+  it('keeps big stones off the way, where they would hide you', () => {
+    const m = new THREE.Matrix4();
+    const [at, size] = [new THREE.Vector3(), new THREE.Vector3()];
+    for (const cut of marked(rock, 'stones')) {
+      if (!(cut instanceof THREE.InstancedMesh)) continue;
+      for (let i = 0; i < cut.count; i++) {
+        cut.getMatrixAt(i, m);
+        m.decompose(at, new THREE.Quaternion(), size);
+        if (size.x < 2) continue;
+        const { s, off } = onCanyon(at.x, at.z);
+        expect(Math.abs(off) - size.x).toBeGreaterThan(canyonHalf(s) - 1);
+      }
+    }
   });
 
   it('mirrors the cave under its water, where there is water to see', () => {

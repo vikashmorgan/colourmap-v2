@@ -7,12 +7,14 @@
 import * as THREE from 'three';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { canyonHalf, inCave, onCanyon, SCREE, wallHigh } from '@/lib/art/space-canyon-land';
+import { canyonHalf, hallAt, inCave, onCanyon, SCREE, wallHigh } from '@/lib/art/space-canyon-land';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
+import { capsulesView } from './canyon-capsules';
 import { CanyonCast } from './canyon-cast';
 import { crowd } from './canyon-crowd';
 import { type DeepView, deepView } from './canyon-deep';
 import { caveGlow } from './canyon-glow';
+import { hulksView } from './canyon-hulks';
 import { canyonRock, MIRROR } from './canyon-land';
 import { type MineView, mineView } from './canyon-mine';
 import { onBike } from './canyon-riders';
@@ -64,6 +66,8 @@ export class CanyonView {
       return this.deep.group;
     });
     lot(wreckView);
+    lot(hulksView);
+    lot(capsulesView);
     lot(crowd);
     lot(() => {
       this.cast = new CanyonCast(env, phone);
@@ -87,10 +91,10 @@ export class CanyonView {
   update(rally: Rally | null, t: number, dt: number, tall: number, camera: THREE.Camera) {
     const { canyon, cave } = downIn(camera.position);
     AIR.uCanyon.value = canyon * (1 - 0.5 * smooth(0, 160, cave));
-    this.dark = canyon * smooth(-20, 90, cave);
-    AIR.uMine.value = canyon * smooth(0, 110, cave);
-    // The still water's other side: only where there is water before you.
     const { s } = onCanyon(camera.position.x, camera.position.z);
+    this.dark = canyon * smooth(-20, 90, cave);
+    AIR.uMine.value = canyon * smooth(0, 110, cave) * (1 - hallAt(s));
+    // The still water's other side: only where there is water before you.
     for (const m of this.mirrors)
       m.visible = canyon > 0.3 && s > MIRROR.from - 170 && s < MIRROR.to - 45;
     this.mine?.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
