@@ -237,4 +237,8 @@ describe('the hidden outpost as a place of its own', () => {
     run(0.2);
     expect(AIR.uDusk.value).toBe(1);
   });
+
+  it('keeps the pirates with a name in their own town', () => {
+    scene.scene.traverse((o) => expect(o.userData.pirate).toBeUndefined());
+  });
 });

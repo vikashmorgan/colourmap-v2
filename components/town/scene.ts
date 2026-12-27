@@ -301,7 +301,7 @@ export class TownScene {
       });
     if (this.side === 'rebel')
       for (const who of Object.keys(REBEL_SPOTS) as RebelName[]) later(() => this.bringRobot(who));
-    else
+    if (this.side === 'pirate')
       for (const who of Object.keys(PIRATE_SPOTS) as (keyof typeof PIRATE_SPOTS)[])
         later(() => this.bringPirate(who));
     later(() => {
