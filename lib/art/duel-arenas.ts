@@ -1,19 +1,20 @@
 /**
- * The six places where the lightsaber fights happen (docs/specs/drive-space.md, "The duel arenas").
+ * The seven places where the lightsaber fights happen (docs/specs/drive-space.md, "The duel arenas").
  * Asked 2026-12-24: "one fights above one of the pyramid temples with the rings above you … another
  * fighting arena in the sand … above one of the stones … on a station in the sky in a copper golden
  * dome. And it could be in a mine as well", and "some elements of the arena will be used by the
  * force". Every arena is a real place in the game, with the same floor, so the fight plays by one
  * set of rules everywhere. Two more since 2026-12-26: "we have this view in the background", the
  * fallen ring with the moon in it, and "Salvador Dali's room is also an arena". The mine's was made
- * again the same day: "more sober", a market with gradins round the ring. Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
+ * again the same day: "more sober", a market with gradins round the ring. And since 2026-12-27 the place in the main menu's picture:
+ * "New menu is also an arena. Great for lightsaber fights". Inside an arena: metres, the floor at y 0, its middle at 0,0, the best
  * view toward -z. Pure: no three.js.
  */
 
 import { FALLEN_RING, MARS_MOON } from './mars-ring';
 import { MARS_GROUND } from './space';
 
-export const ARENA_IDS = ['temple', 'mesa', 'dome', 'mine', 'ring', 'throne'] as const;
+export const ARENA_IDS = ['temple', 'mesa', 'dome', 'mine', 'ring', 'throne', 'halo'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 type V2 = [number, number];
 type V3 = [number, number, number];
@@ -31,7 +32,7 @@ export const STARTS: { you: V2; rival: V2 } = { you: [0, 7], rival: [0, -7] };
 export interface ArenaPlan {
   name: string;
   /** Which part of the game it stands in. */
-  world: 'jungle' | 'mars' | 'space' | 'throne' | 'shaft';
+  world: 'jungle' | 'mars' | 'space' | 'throne' | 'shaft' | 'halo';
   /** Where its middle is in that world, and how far it is turned about up. */
   at: V3;
   yaw: number;
@@ -82,6 +83,8 @@ export const ARENAS: Record<ArenaId, ArenaPlan> = {
   },
   // In Dalí's throne room, on the still water before the emperor (its own metres).
   throne: { name: 'Dalí’s Throne Room', world: 'throne', at: [0, 0, 25], yaw: 0 },
+  // On the night dunes before the great ring of red light (its own metres).
+  halo: { name: 'The Red Halo', world: 'halo', at: [0, 0, 0], yaw: 0 },
 };
 
 /** The ways worth looking from each floor (radians, 0 along +z), the best of them first. */
@@ -98,6 +101,8 @@ export const VISTAS: Record<ArenaId, number[]> = {
   ring: [Math.PI],
   // The emperor on his throne.
   throne: [Math.PI],
+  // The dark planet in its ring of light.
+  halo: [Math.PI],
 };
 
 /** Keeps a fighter of radius r on the floor. */
@@ -128,6 +133,7 @@ export const FORCE: Record<ArenaId, ForcePlan> = {
   mine: { name: 'Red jet', wind: 0.75, land: 2, over: 3, r: 1.5 },
   ring: { name: 'Moonbeam', wind: 0.85, land: 1.9, over: 3, r: 1.6 },
   throne: { name: 'Soft clock', wind: 0.8, land: 1.4, over: 3.6, r: 2.4 },
+  halo: { name: 'Nightfall', wind: 0.8, land: 3.6, over: 5, r: FLOOR_R },
 };
 /** The bell's wave: how fast it runs (m/s), and how high you must be to be clear of it. */
 export const BELL_WAVE = { speed: 14, high: 1.1 };
@@ -151,6 +157,8 @@ export function forceTouches(
 ): boolean {
   const f = FORCE[id];
   if (age < f.wind || age > f.land) return false;
+  // With the halo out it is dark everywhere.
+  if (id === 'halo') return true;
   const d = Math.hypot(p[0] - at[0], p[1] - at[1]);
   if (id === 'dome') return y < BELL_WAVE.high && Math.abs(d - waveAt(age)) < f.r;
   if (id === 'mesa') {
@@ -185,6 +193,15 @@ export function intoWall(at: V2, from: V2, p: V2): { x: number; z: number } {
   const out = Math.hypot(x, b - z);
   return { x: Math.atan2(x, b - z) * b, z: b - out };
 }
+
+/* ── The halo ──────────────────────────────────────────────── */
+
+/**
+ * How the great ring stands in the sky, seen from the floor (radians): how far up its middle is, its
+ * half width, its line's half thickness; the planet inside, as a part of the ring; and how far a
+ * shadow runs for each metre of height. Small enough to stand whole in a phone's upright picture.
+ */
+export const HALO = { up: 0.08, r: 0.177, tube: 0.0038, planet: 0.77, shadow: 3 };
 
 /* ── The rings over the temple ─────────────────────────────── */
 

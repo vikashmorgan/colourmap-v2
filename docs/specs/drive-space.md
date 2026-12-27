@@ -1649,7 +1649,10 @@ gradients [gradins] around … those old school like dusty arena for fighting", 
 important people … with like fabric over their heads to protect them from the sun", "dusty … good
 lighting that creates a real atmosphere", and "everything has to be good photography, good composition".
 
-- **One floor, six places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
+Asked 2026-12-27, of the picture made for the main menu (the great red ring round a dark planet, low over
+the dunes at night): "New menu is also an arena. Great for lightsaber fights".
+
+- **One floor, seven places.** Every arena has the same flat round floor, 26 m across, clear for 12 m
   above it, with room for the camera to 22 m from the middle. The fight plays by one set of rules
   everywhere. Each arena stands at a real spot in the game and is built at a fighter's size.
 - **The Ring Temple** is the roof of a stepped temple in the jungle city. Four gold horns carry seven
@@ -1688,12 +1691,23 @@ lighting that creates a real atmosphere", and "everything has to be good photogr
 - **Dalí's Throne Room** is his own room, unchanged (`drive-dali.md`). You fight on the still water
   before the arches, over the chequered floor, and he watches from his throne. The water shows both
   blades a second time. Great golden eggs hang far out over it on the other sides.
+- **The Red Halo** is the place in the main menu's picture: the night dunes, and one ring of red light
+  standing on the horizon round a dark planet. The plan of the ring is data (`HALO` in
+  `lib/art/duel-arenas.ts`).
+  - **One light.** The ring is the only lamp. It lays a red path over the combed sand to your feet, gives
+    everyone a lit edge, and throws their shadows long over the ground toward you; the shadows follow
+    every step and jump. It stands whole in a phone's upright picture as you start.
+  - **Around it** seven worn stones and far tables of rock stand as outlines, never before the ring. Behind
+    you they are lit from the front, under a few stars.
+  - **The edge of the floor** is the halo once more: one thin line of its light, lying in a groove.
 - **One Force button, and the place decides what it does.** Temple: a gold ring falls and closes round
   the rival. Stone: a wall of sand rises just in front of the rival, on your side, and they lose sight
   of you; it hurts nobody. Dome: the bell rings and a golden wave runs over the floor, which a jump
   clears. Mine: a jet of red liquid breaks up through the ring. Broken Ring: light runs
   round the whole great ring to its break, and moonlight falls through it on the rival. Throne room: a
-  soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them.
+  soft golden clock comes up out of the water under the rival, its hands slow to a stop, and it holds them. Red Halo: the
+  ring goes out from its top down to the sand, the stars come out, only the blades are left to see by, and
+  for three seconds nobody knows where you are; then it wakes again from the sand up. It hurts nobody.
 - **You always see it coming.** The floor draws where it will land for 0.5 to 0.9 seconds first, so
   either fighter can call it and either can get away.
 - **The floor answers blows**: a ring of light runs out from each through its seams, lines or cracks.

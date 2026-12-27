@@ -9,6 +9,7 @@ export interface PlaceChoice {
   name: string;
   /** What a full Force does there, in a few words. */
   power: string;
+  picture: string;
 }
 
 const DOES: Record<ArenaId, string> = {
@@ -18,14 +19,23 @@ const DOES: Record<ArenaId, string> = {
   mine: 'shoots up through the ring',
   ring: 'falls through the great ring',
   throne: 'melts time round your rival',
+  halo: 'dark, and they lose you',
 };
 
+const picture = (id: PlaceId) => `/blade-places/${id}.webp`;
+
 export const PLACES: PlaceChoice[] = [
-  { id: 'ball', name: 'The Ball Room', power: 'Weightless: everyone near floats' },
+  {
+    id: 'ball',
+    name: 'The Ball Room',
+    power: 'Weightless: everyone near floats',
+    picture: picture('ball'),
+  },
   ...ARENA_IDS.map((id) => ({
     id,
     name: ARENAS[id].name,
     power: `${FORCE[id].name}: ${DOES[id]}`,
+    picture: picture(id),
   })),
 ];
 

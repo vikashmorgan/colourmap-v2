@@ -6,6 +6,7 @@ import {
   FLOOR_R,
   FORCE,
   forceTouches,
+  HALO,
   holdOnFloor,
   INNER_TURN,
   intoWall,
@@ -28,8 +29,8 @@ const YOU: [number, number] = [0, 5];
 const FOE: [number, number] = [0, -3];
 
 describe('the arenas', () => {
-  it('are a temple, a stone, a dome, a mine, a piece of the ring and a throne room, each with its own place, name and Force', () => {
-    expect(ARENA_IDS).toEqual(['temple', 'mesa', 'dome', 'mine', 'ring', 'throne']);
+  it('are a temple, a stone, a dome, a mine, a piece of the ring, a throne room and the red halo, each with its own place, name and Force', () => {
+    expect(ARENA_IDS).toEqual(['temple', 'mesa', 'dome', 'mine', 'ring', 'throne', 'halo']);
     expect(new Set(ARENA_IDS.map((id) => ARENAS[id].name)).size).toBe(ARENA_IDS.length);
     expect(new Set(ARENA_IDS.map((id) => FORCE[id].name)).size).toBe(ARENA_IDS.length);
     for (const id of ARENA_IDS) expect(ARENAS[id].at.every(Number.isFinite)).toBe(true);
@@ -111,6 +112,11 @@ describe('the Force', () => {
     expect(forceTouches('dome', YOU, age, YOU)).toBe(false);
   });
 
+  it('makes it dark over the whole floor once the halo is out, wherever it was called', () => {
+    for (const p of [YOU, FOE, [12, 0]] as [number, number][])
+      expect(forceTouches('halo', FOE, FORCE.halo.wind + 0.1, p)).toBe(true);
+  });
+
   it('raises the sand between the two, close to the rival, its ends toward the caller', () => {
     const spot = wallSpot(FOE, YOU);
     expect(spot[0]).toBeCloseTo(0);
@@ -126,6 +132,16 @@ describe('the Force', () => {
     expect(wallSpot([0, 0], [0, 2])).toEqual([0, 1]);
     expect(wallSpot([1, 2], [1, 2])).toEqual([1, 2]);
     expect(wallYaw([1, 2], [1, 2])).toBe(0);
+  });
+});
+
+describe('the red halo', () => {
+  it('stands on the horizon, cut a little by the sand, whole in the width of a phone', () => {
+    expect(HALO.up).toBeGreaterThan(0);
+    expect(HALO.up - HALO.r).toBeLessThan(0);
+    // An upright phone sees about 31 degrees across.
+    expect(2 * HALO.r).toBeLessThan((31 * Math.PI) / 180);
+    expect(HALO.planet).toBeLessThan(1);
   });
 });
 

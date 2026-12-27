@@ -24,6 +24,7 @@ export type BladeSound =
   | 'jet'
   | 'beam'
   | 'clock'
+  | 'dark'
   | 'storm';
 
 /** What each place's power sounds like; the recording runs from the call, its warning included. */
@@ -34,6 +35,7 @@ export const CALLS: Record<string, BladeSound> = {
   'Red jet': 'jet',
   Moonbeam: 'beam',
   'Soft clock': 'clock',
+  Nightfall: 'dark',
   'Cave-in': 'sand',
   'Storm call': 'storm',
 };

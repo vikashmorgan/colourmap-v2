@@ -11,6 +11,7 @@ describe('where you can fight', () => {
       'mine',
       'ring',
       'throne',
+      'halo',
     ]);
     for (const p of PLACES) expect(p.power).toMatch(/^[A-Z].+: .+/);
   });

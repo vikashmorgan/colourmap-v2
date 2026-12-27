@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { PlaceMenu } from '@/components/blade/PlaceMenu';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
@@ -665,52 +666,7 @@ export default function BladeDuel({
           {PROMPTS[prompt.kind]}
         </button>
       )}
-      {place === null && (
-        <section
-          aria-label="Where to fight"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 1,
-            display: 'grid',
-            placeContent: 'safe center',
-            overflowY: 'auto',
-            gap: 12,
-            padding: '64px 24px 24px',
-            background: 'radial-gradient(circle at 50% 40%, #2a130a, #070505 70%)',
-          }}
-        >
-          <h1
-            style={{
-              margin: '0 0 16px',
-              textAlign: 'center',
-              fontSize: 24,
-              fontWeight: 400,
-              letterSpacing: '0.2em',
-            }}
-          >
-            Light blade
-          </h1>
-          {PLACES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPlace(p.id)}
-              style={{
-                ...pill,
-                display: 'grid',
-                gap: 4,
-                width: 'min(80vw, 320px)',
-                padding: '12px 24px',
-                textAlign: 'center',
-              }}
-            >
-              <span style={{ fontSize: 20 }}>{p.name}</span>
-              <span style={{ fontSize: 14, color: `${ink}0.72)` }}>{p.power}</span>
-            </button>
-          ))}
-        </section>
-      )}
+      {place === null && <PlaceMenu onPick={setPlace} />}
       {place && !ready && !failed && (
         <p
           role="status"
