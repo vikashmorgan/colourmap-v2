@@ -64,8 +64,8 @@ the same body as in the hangar and on the lizard (`drive-mothership.md`, "Your b
 
 ## The fight
 
-You choose who you are and where. Eight rounds: three space
-crabs; the brute with two crabs; two lizard men; two pirate guards; **the Regent**; three guards; **Captain Hask**; then **Eclipse**, the rival: black
+You choose who you are and where. Nine rounds: three space
+crabs; the brute with two crabs; two robot lizard men; two living lizard men with lances; two pirate guards; **the Regent**; three guards; **Captain Hask**; then **Eclipse**, the rival: black
 and red, taller than you, a cape, and a hilt that lights a second blade at two thirds of its life and
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
 the same round.
@@ -132,9 +132,9 @@ life, and only falls to a last cut. Its name stands over its life.
 
 | Boss | Looks | How it fights |
 | --- | --- | --- |
-| The Regent (round 5) | A copper head with one great eye, rays and fins; quick and thin | Point first. Throws its blade from afar, steps round you, and is gone again behind a parting cut |
-| Captain Hask (round 7) | The golden head, the brown brush crest, the golden chest and the great fur coat (`drive-pirates.md`) | Slow and heavy. Light cuts do not stop him. He stays on the floor and brings the hammer down from over his head: it goes through a guard, and its ring throws you |
-| Eclipse (round 8) | As before | Everything: it leaps to meet you, throws its blade, sweeps low |
+| The Regent (round 6) | A copper head with one great eye, rays and fins; quick and thin | Point first. Throws its blade from afar, steps round you, and is gone again behind a parting cut |
+| Captain Hask (round 8) | The golden head, the brown brush crest, the golden chest and the great fur coat (`drive-pirates.md`) | Slow and heavy. Light cuts do not stop him. He stays on the floor and brings the hammer down from over his head: it goes through a guard, and its ring throws you |
+| Eclipse (round 9) | As before | Everything: it leaps to meet you, throws its blade, sweeps low |
 
 The guards are the square-faced robots of the Pirate town (`drive-towns.md`), each round a different one, with one
 line of orange-red neon for eyes.
@@ -175,10 +175,10 @@ Five, all kept in `WALK_STYLES` (`lib/art/blade-gait.ts`); who has which is one 
 | Style | What it is | Who |
 | --- | --- | --- |
 | first | The plain walk | you, the bosses, the guards |
-| cowboy | Bow-legged and wide, toes out, in no hurry, the blade low like a holster | the drifter |
+| cowboy | Bow-legged and wide, toes out, in no hurry, the blade low like a holster | the drifter, the hunter |
 | loose | Everything hangs and swings, the head most of all | nobody yet |
 | strut | Bouncy, blade over the shoulder, turned once round like a cane | nobody yet |
-| prowl | Slow and slinky, one foot across the other, the blade held away behind | the sneak |
+| prowl | Slow and slinky, one foot across the other, the blade held away behind | the sneak, the stalker |
 
 The funny walks belong to enemies on two legs, never to you or Eclipse. A style shows only with 3.6 m of
 room; nearer than that, everyone walks to fight. A foot that is down stays put in all of them.
@@ -194,6 +194,49 @@ turn and curls up at its end. The jaw drops when they strike or are struck.
 
 They are in no hurry: farther off than 4.4 m they come at a walk, about half their speed. They fight as the guards
 do. Which looks and which round are Claude's choice.
+
+## The living lizard men
+
+Asked 2026-12-27: "I also need some real lizard men. And they have lances. And they kind of fight and move like the
+robot lizard men." Two of them, in round four ("Lances"), right after the robot ones and in the same group. They are
+animals, not machines: one skin over muscles (`lib/art/flesh.ts`, `components/blade/scale-man.ts`), scales that
+get bigger on the back and smooth on the belly, a tongue, eyes that blink, claws of pale horn. Desert cloth and copper;
+no hoods, no masks.
+
+- **The hunter** is broad, olive and sand, with a crown of horns, a rust scarf and a strap of teeth. He walks like the
+  cowboy, the lance over his shoulder.
+- **The stalker** is thin, red-brown with bands, with a sail of skin on its head and beads at its neck. It prowls, the
+  lance long and low beside it.
+
+Cut down, they fall in two along your cut like everyone else, and the cut glows. No blood. Names, looks and round are
+Claude's choice.
+
+## Lances
+
+A wooden shaft bound in leather, three copper prongs and a point of light between them (`components/blade/lance.ts`).
+The numbers of the moves are in `lib/art/lance-keys.ts`, how it is held in `lib/art/lance-moves.ts`, the rules in
+`lib/art/blade-duel.ts`.
+
+**What they do.** The point is always on you, and they stand off at 5.3 m, where your blade cannot reach.
+
+| Move | What it is | Your answer |
+| --- | --- | --- |
+| Thrust, high thrust | Lands from 4.5 m, in a narrow line | Step aside or inside it, guard, or cut at it |
+| Low sweep | Wide, at the legs | Jump, or guard |
+| Pounce | From afar: down into the knees, up, and down behind the point. Goes through a guard | Get out from under it |
+| The other end | Quick and weak, and throws you back | It comes when you are close: guard it |
+
+**The sword against the lance.**
+
+- Inside 1.95 m a thrust misses you: the point is behind you.
+- A cut of yours that meets a thrust on its way beats the lance aside, the same as a guard raised in time.
+- Light cuts do not stop a thrust that has begun; heavy ones do.
+- A thrust never locks blades. The sweep can: your blade then leans on the shaft.
+- **Your blade cuts the lance in two.** When its guard is broken, or at half its life, the shaft goes first. The foot
+  falls and lies on the floor; it is thrown back, takes the front half in both hands and goes on fighting with
+  it as with a short sword, by the same rules as the robot lizard men. Only then can it be opened for a last cut.
+
+While you face one, the camera stands a little to the side, so the length of the lance can be seen.
 
 ## Blades that meet in the air
 

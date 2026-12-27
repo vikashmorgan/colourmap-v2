@@ -57,7 +57,7 @@ export function sideOf(ear: { pos: Vec2; view: number }, at: Vec2): number {
 }
 
 /** The great swings sound deeper. */
-const LONG = new Set<MoveId>(['whirl', 'comet', 'spin', 'reap', 'throw', 'hammer']);
+const LONG = new Set<MoveId>(['whirl', 'comet', 'spin', 'reap', 'throw', 'hammer', 'scythe']);
 
 export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeCue | null {
   const own = (kind: BladeSound, gain: number, pitch = 1): BladeCue => ({
@@ -100,6 +100,9 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
       return own('clash', 0.9, 0.65);
     case 'unlock':
       return own('slam', 0.9, e.won ? 1.1 : 0.85);
+    // The shaft goes with a crack, higher than a body does.
+    case 'snapped':
+      return own('slice', 0.9, 1.4);
     case 'break':
       return own('parry', 0.6, 0.7);
     case 'stage':

@@ -45,8 +45,8 @@ function cutMaterial(
   skinned = false,
 ) {
   const m = src.clone();
-  // Metal that draws itself its own way (a skinned robot's) stays as it was, up to the cut.
-  const own = skinned ? src.onBeforeCompile : null;
+  // Metal that draws itself its own way (a skinned robot's, living skin) stays as it was, up to the cut.
+  const own = skinned || src.userData.living ? src.onBeforeCompile : null;
   // Hair, a crest and a coat's tails are seen from both sides anyway: they have no inside to melt.
   const shell = src.side !== THREE.DoubleSide;
   m.side = THREE.DoubleSide;

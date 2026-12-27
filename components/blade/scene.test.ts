@@ -23,7 +23,7 @@ vi.mock('three', async (importOriginal) => {
 });
 
 import * as THREE from 'three';
-import { type DuelEvent, STAGES } from '@/lib/art/blade-duel';
+import { type DuelEvent, hurt, STAGES } from '@/lib/art/blade-duel';
 import { MOUND_HUNT } from '@/lib/art/mound-hunt';
 import { type AlienKind, buildAlien } from '../mound/alien';
 import { DuelBody } from './body';
@@ -296,7 +296,7 @@ describe('the blade fight, drawn', () => {
     const dispose = vi.fn();
     const near = vi.fn();
     const scene = new DuelScene(document.createElement('canvas'), {
-      stage: 5,
+      stage: STAGES.findIndex((s) => s.foes[0] === 'regent'),
       autoplay: false,
       rand,
       place: () => {
@@ -315,6 +315,28 @@ describe('the blade fight, drawn', () => {
     expect(near.mock.lastCall?.[0]).toBeLessThan(12);
     scene.dispose();
     expect(dispose).toHaveBeenCalled();
+  });
+
+  it('lets the foot of a cut lance fall, and looks at one from the side', () => {
+    const { scene, run, events } = make(STAGES.findIndex((x) => x.name === 'Lances'));
+    run(1.6);
+    const foe = scene.duel.foes[0];
+    expect(foe.kind).toBe('hunter');
+    const falling = () => (scene as unknown as { shards: unknown[] }).shards.length;
+    const orbit = () => (scene as unknown as { orbit: number }).orbit;
+    expect(orbit()).toBeGreaterThan(0.2);
+    foe.life = 51;
+    foe.wait = 99;
+    hurt(scene.duel, foe, 0, 'cut1', 9, [0, 1], 2);
+    // The scene draws what the next step tells it.
+    const cut = scene.duel.events.find((e) => e.type === 'snapped') as DuelEvent;
+    (scene as unknown as { on(e: DuelEvent): void }).on(cut);
+    expect(cut).toMatchObject({ id: foe.id });
+    expect(falling()).toBe(1);
+    run(4);
+    expect(falling()).toBe(0);
+    expect(events.length).toBeGreaterThan(0);
+    scene.dispose();
   });
 
   it('keeps the camera above what stands round the floor', () => {

@@ -28,7 +28,7 @@ import {
   WAIST,
 } from '@/components/mothership/lantern-suit';
 import type { Head } from '@/components/ride/lizard-head';
-import { type Fighter, STYLES } from '@/lib/art/blade-duel';
+import { type Fighter, lanced, STYLES } from '@/lib/art/blade-duel';
 import { Flow } from '@/lib/art/blade-flow';
 import { Gait, type Going, type Manner, type Ride, type WalkStyle } from '@/lib/art/blade-gait';
 import {
@@ -69,6 +69,20 @@ import {
   TUCKED,
   type V3,
 } from '@/lib/art/blade-moves';
+import type { LanceMoveId } from '@/lib/art/lance-keys';
+import {
+  LANCE_POSES,
+  LANCE_ROUND,
+  lanceFlourish,
+  lanceFlung,
+  lanceGuard,
+  lanceLock,
+  lancePower,
+  lanceReady,
+  lanceRebound,
+  lanceReel,
+  lanceWalk,
+} from '@/lib/art/lance-moves';
 import { type Ball, Clear } from './clear';
 import {
   bringTo,
@@ -81,18 +95,20 @@ import {
   turnHand,
   wristOf,
 } from './hands';
+import { handOn, LANCE, Lance, mouthOf, type Shard } from './lance';
 import {
   dressLizard,
   type LizardKind,
-  type LizardTail,
   lizardLimb,
   lizardMats,
   lizardPad,
+  type Tail,
 } from './lizard-man';
 import { Marks } from './marks';
 import { type Fencer, Rig } from './rig';
+import { HIPS_WIDE, livingMats, type ScaleKind, ScaleMan } from './scale-man';
 
-export type Skin = 'you' | 'guard' | 'rival' | 'hask' | 'regent' | LizardKind;
+export type Skin = 'you' | 'guard' | 'rival' | 'hask' | 'regent' | LizardKind | ScaleKind;
 
 /** How big each stands, and how long its blade is before scaling. */
 export const SIZE: Record<Skin, number> = {
@@ -103,6 +119,8 @@ export const SIZE: Record<Skin, number> = {
   regent: 1.36,
   drifter: 1.3,
   sneak: 1.24,
+  hunter: 1.34,
+  stalker: 1.28,
 };
 export const BLADE: Record<Skin, number> = {
   you: 1.12,
@@ -112,6 +130,8 @@ export const BLADE: Record<Skin, number> = {
   regent: 1.1,
   drifter: 1,
   sneak: 1,
+  hunter: LANCE.light,
+  stalker: LANCE.light,
 };
 /** Farther than this from everybody, a fighter lets the blade swing round; nearer, it waits (m). */
 const ROOM = { swing: 3.9, wait: 3.2 };
@@ -125,6 +145,8 @@ export const WALKS: Record<Skin, WalkStyle> = {
   regent: 'first',
   drifter: 'cowboy',
   sneak: 'prowl',
+  hunter: 'cowboy',
+  stalker: 'prowl',
 };
 /** How near somebody may be, and how slow it may go, before it walks in its own manner (m, m/s). */
 const SHOW = { room: 3.6, speed: 0.7 };
@@ -151,10 +173,18 @@ const HEAD: Record<Skin, number> = {
   regent: 0.25,
   drifter: 0.27,
   sneak: 0.26,
+  hunter: 0.26,
+  stalker: 0.25,
 };
 /** How far that middle is ahead of the neck: a snout is long (m). */
-const AHEAD: Partial<Record<Skin, number>> = { drifter: 0.12, sneak: 0.12 };
+const AHEAD: Partial<Record<Skin, number>> = {
+  drifter: 0.12,
+  sneak: 0.12,
+  hunter: 0.12,
+  stalker: 0.12,
+};
 const isLizard = (s: Skin): s is LizardKind => s === 'drifter' || s === 'sneak';
+const isLiving = (s: Skin): s is ScaleKind => s === 'hunter' || s === 'stalker';
 const PIVOT = 1.02;
 /** How fast a thrown blade turns (rad/s). */
 const WHIRL = 27;
@@ -180,6 +210,7 @@ function skinMats(skin: Skin, env: THREE.Texture | null) {
     });
   if (skin === 'you') return suitMats(env);
   if (isLizard(skin)) return lizardMats(env);
+  if (isLiving(skin)) return livingMats(skin, env);
   if (skin === 'guard')
     return {
       suit: metal(0x2b2522, 0.5, 0.55),
@@ -500,6 +531,35 @@ export function movement(f: Fighter, near: boolean, m: Middle): [string, (ahead:
   }
 }
 
+/** The same with a lance in its hands. */
+function lancing(f: Fighter, near: boolean, m: Middle): [string, (ahead: number) => Pose] {
+  switch (f.act) {
+    case 'strike': {
+      if (!f.stopped) return movement(f, near, m);
+      const t = f.t - MOVES[f.move].hit;
+      return [`${f.move} stopped`, (a) => lanceRebound(f.move as LanceMoveId, t + a)];
+    }
+    case 'guard':
+      return [`guard ${f.against}`, () => lanceGuard(f.against)];
+    case 'reel':
+      return ['reel', lanceReel];
+    case 'lock':
+      return ['lock', (a) => lanceLock(f.press, f.t + a)];
+    case 'blown':
+      return [`blown ${f.t < 0.02}`, f.t < 0.02 ? () => lanceGuard('fall') : lanceFlung];
+    case 'free': {
+      const { tail, since, swing, clock, power } = m;
+      if (tail) return [`${tail} ${f.from}`, (a) => movePose(tail, since + a)];
+      if (m.manner || !near) return [`walk ${m.manner}`, () => lanceWalk(m.manner)];
+      if (power) return [`power ${power.n}`, (a) => lancePower(power.n, power.t + a)];
+      if (swing !== null) return ['swing', (a) => lanceFlourish(swing + a)];
+      return ['ready', (a) => lanceReady(clock + a)];
+    }
+    default:
+      return movement(f, near, m);
+  }
+}
+
 /** How fast the last movement dies away inside the next: at once in a cut, softly at rest. */
 function haste(f: Fighter, m: Middle): number {
   if (m.knee) return 22;
@@ -534,6 +594,9 @@ export class DuelBody {
   private hips = new THREE.Group();
   private head: THREE.Group;
   private hilt: THREE.Group;
+  /** What a lizard man with a lance holds, and how far up it the front hand is. */
+  private lance: Lance | null = null;
+  private span = -GRIP;
   private hands: Hand[];
   private arms: Limb[];
   private legs: Limb[];
@@ -591,6 +654,7 @@ export class DuelBody {
     env: THREE.Texture | null = null,
     /** The robot in this skin; without one Lantern, a plain guard, Eclipse or a lizard. */
     who: Fencer | null = null,
+    fine = true,
   ) {
     const m = skinMats(skin, env);
     this.mats = m;
@@ -622,6 +686,16 @@ export class DuelBody {
       this.inner.add(this.hilt, ...this.hands.map((h) => h.group));
       return;
     }
+    if (isLiving(skin)) this.lance = new Lance(env);
+    const living = isLiving(skin)
+      ? new ScaleMan(skin, m as ReturnType<typeof livingMats>, this.chest, this.hips, env, fine)
+      : null;
+    this.living = living;
+    if (living) {
+      this.tail = living.tail;
+      this.jaw = living.jaw;
+      this.inner.add(living.root);
+    }
     const beast = isLizard(skin) ? skin : null;
     const lizard = beast && dressLizard(m, beast, this.chest, this.hips, env);
     if (lizard) {
@@ -629,14 +703,13 @@ export class DuelBody {
       this.jaw = lizard.skull;
     }
     const put = skin === 'you' ? dressYou : skin === 'rival' ? dressRival : dressGuard;
-    const dress: Dress = lizard
-      ? { head: lizard.head, k: 1, sides: 16 }
-      : put(m, this.chest, this.hips);
+    const own = lizard?.head ?? living?.head;
+    const dress: Dress = own ? { head: own, k: 1, sides: 16 } : put(m, this.chest, this.hips);
     this.head = dress.head;
     this.head.position.y = NECK;
     this.chest.add(this.head);
     // Blows mark the chest, the hips and the head.
-    this.marks = new Marks(this.chest, [this.chest, this.hips]);
+    this.marks = new Marks(this.chest, living ? [this.inner] : [this.chest, this.hips]);
     const lantern = skin === 'you';
     const made = (leg: boolean) =>
       beast
@@ -644,10 +717,10 @@ export class DuelBody {
         : lantern
           ? suitLimb(m, leg)
           : limb(m, leg, dress.k, dress.sides);
-    this.arms = [0, 1].map(() => made(false));
-    this.legs = [0, 1].map(() => made(true));
-    this.hipWide = lantern ? HIP_JOINT[0] : 0.1;
-    for (const s of [-1, 1]) {
+    this.arms = living ? [] : [0, 1].map(() => made(false));
+    this.legs = living ? [] : [0, 1].map(() => made(true));
+    this.hipWide = living ? HIPS_WIDE : lantern ? HIP_JOINT[0] : 0.1;
+    for (const s of living ? [] : [-1, 1]) {
       const pad = beast
         ? lizardPad(m, beast)
         : lantern
@@ -659,7 +732,7 @@ export class DuelBody {
       this.chest.add(pad);
     }
     for (const l of [...this.arms, ...this.legs]) this.inner.add(...l.parts);
-    this.hilt = buildHilt(m, skin === 'rival');
+    this.hilt = this.lance?.group ?? buildHilt(m, skin === 'rival');
     this.hands = ([1, -1] as const).map((s) => buildHand(m, s, skin === 'you' ? 1.06 : 0.96));
     this.hands[1].group.name = 'upper hand';
     this.inner.add(this.hilt, ...this.hands.map((h) => h.group));
@@ -680,7 +753,9 @@ export class DuelBody {
     return at ? this.back.copy(at.matrixWorld).invert() : this.back.identity();
   }
   private back = new THREE.Matrix4();
-  private tail: LizardTail | null = null;
+  /** The living lizard man whose flesh follows, if it is one. */
+  private living: ScaleMan | null = null;
+  private tail: Tail | null = null;
   private jaw: Head | null = null;
   private faced = 0;
   private gape = 0;
@@ -773,7 +848,7 @@ export class DuelBody {
       m.rest = GESTURE.rest;
       return;
     }
-    if (!free || isLizard(this.skin) || gap > GESTURE.far || m.rest > 0) return;
+    if (!free || this.style !== 'first' || gap > GESTURE.far || m.rest > 0) return;
     if (m.ahead > -GESTURE.back || (m.tail && m.since < GESTURE.late)) return;
     m.tail = null;
     m.power = null;
@@ -800,8 +875,8 @@ export class DuelBody {
       m.power.t += dt;
       if (m.power.t < POWER_HOLD || f.pause > 0) return;
       m.power = null;
-      m.idle = -FLOW_TIME;
-      m.next = (m.next + 1) % POWER.you.length;
+      m.idle = this.lance?.whole ? -LANCE_ROUND : -FLOW_TIME;
+      m.next = (m.next + 1) % (this.lance?.whole ? LANCE_POSES : POWER.you.length);
     } else if (m.idle > 0.12 && (f.pause > 0 || gap > ROOM.swing) && !(alone && m.done)) {
       m.power = { n: m.next, t: 0 };
       m.done = alone;
@@ -816,7 +891,8 @@ export class DuelBody {
   update(f: Fighter, dt: number, gap: number, heads: Ball[] = []) {
     this.t += dt;
     this.go(f, dt, gap);
-    const [key, at] = movement(f, gap < 90, this.middle);
+    if (this.lance && this.lance.whole === f.broken) this.lance.snap(f.broken);
+    const [key, at] = (lanced(f) ? lancing : movement)(f, gap < 90, this.middle);
     // Stopped short, or swung in to meet a blade in the air: nothing carries it past.
     const dead = (f.act === 'strike' && f.stopped) || (f.act === 'blown' && f.t < 0);
     const p = this.flow.step(at, key, dt, haste(f, this.middle), dead);
@@ -895,6 +971,8 @@ export class DuelBody {
     this.away = out > 0 ? out : this.away * Math.exp(-24 * dt);
     this.placeArms(p, hips, breath, ride, this.near(heads), dt);
     this.placeLegs(p, hips);
+    this.living?.trunk();
+    this.living?.after(dt);
     this.group.updateMatrixWorld(true);
     this.rig?.after(dt, () => 0.02);
     this.lit = this.lit.map((l, i) => l + (this.want[i] - l) * (1 - Math.exp(-11 * dt)));
@@ -902,6 +980,7 @@ export class DuelBody {
     // Your own go out again as you mend.
     this.marks.step(dt, this.skin === 'you' ? 0 : undefined);
     this.wag(f, dt);
+    this.lance?.sway(dt);
     this.drape(dt);
     this.placed = true;
   }
@@ -967,12 +1046,19 @@ export class DuelBody {
     // Where both arms cannot reach, the hilt comes to the hands: neither ever lets go by itself.
     const holds = 1 - Math.min(1, this.loosed * 1.6);
     const reach = (ARM[0] + ARM[1]) * 0.992;
-    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds);
+    const whole = !!this.lance?.whole;
+    const apart = whole ? handOn(at, dir, shoulders[0]) : -GRIP;
+    // It slides along the shaft; from one kind of grip to the other it lets go and takes hold again.
+    if (Math.abs(apart - this.span) > 0.7) this.span = apart;
+    this.span += (apart - this.span) * (1 - Math.exp(-30 * dt));
+    const { span } = this;
+    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds, span);
     const long = BLADE[this.skin];
-    this.clear[0].step(at, dir, 0, MOUTH + long, heads, dt);
+    const from = whole ? LANCE.foot : 0;
+    this.clear[0].step(at, dir, from, this.mouth() + long, heads, dt);
     if (this.lit[1] > 0.1) this.clear[1].step(at, dir, -POMMEL - long, 0, heads, dt);
-    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds);
-    const lower = at.clone().addScaledVector(dir, -GRIP);
+    bringTo(at, dir, shoulders[1], shoulders[0], reach, holds, span);
+    const lower = at.clone().addScaledVector(dir, span);
     const e = this.loosed * this.loosed * (3 - 2 * this.loosed);
     if (e > 0.002) {
       const s = this.spare;
@@ -1006,6 +1092,8 @@ export class DuelBody {
       const reached = wrist.clone();
       const elbow = bend(shoulder, reached, ARM[0], ARM[1], pole);
       if (this.rig) this.rig.arm(i, reached, pole, this.chest);
+      else if (this.living)
+        this.living.limb(false, i, { top: shoulder, mid: elbow, end: reached.clone(), pole });
       else {
         const { parts } = this.arms[i];
         lay(parts[0], shoulder, elbow);
@@ -1039,7 +1127,7 @@ export class DuelBody {
         ? 0
         : this.hilt.position
             .clone()
-            .addScaledVector(up, i === 0 ? -GRIP : 0)
+            .addScaledVector(up, i === 0 ? this.span : 0)
             .distanceTo(h.group.position),
     );
   }
@@ -1136,8 +1224,12 @@ export class DuelBody {
         this.rig.leg(i, foot, pole, new THREE.Quaternion().setFromEuler(flat), this.hips);
         return;
       }
-      const { parts } = this.legs[i];
       const knee = bend(hip, foot, LEG[0], LEG[1], pole);
+      if (this.living) {
+        this.living.limb(true, i, { top: hip, mid: knee, end: foot, pole }, flat);
+        return;
+      }
+      const { parts } = this.legs[i];
       lay(parts[0], hip, knee);
       parts[1].position.copy(knee);
       lay(parts[2], foot, knee);
@@ -1145,6 +1237,26 @@ export class DuelBody {
       parts[3].position.copy(foot);
       parts[3].rotation.copy(flat);
     });
+  }
+
+  /** Where the light starts, from the first fist. */
+  private mouth() {
+    return this.lance ? mouthOf(!this.lance.whole) : MOUTH;
+  }
+
+  /** What another blade can meet: the light, or the whole of a lance. */
+  bar(): Edge {
+    const [e] = this.edges;
+    if (!this.lance?.whole) return e;
+    const up = v(0, 1, 0).applyQuaternion(this.hilt.quaternion);
+    up.transformDirection(this.inner.matrixWorld).transformDirection(this.home());
+    const base = this.here(this.hilt).addScaledVector(up, LANCE.foot * this.size);
+    return { base, tip: e.tip };
+  }
+
+  /** The foot of its lance, cut off, to fall by itself. */
+  shard(push: THREE.Vector3): Shard | null {
+    return this.lance?.shard(this.home().clone(), push) ?? null;
   }
 
   private placeEdges() {
@@ -1155,7 +1267,7 @@ export class DuelBody {
     this.edges.forEach((e, i) => {
       const s = i === 0 ? 1 : -1;
       // The light starts in the mouth of the hilt, right above the fist.
-      e.base.copy(mid).addScaledVector(dir, s * (i === 0 ? MOUTH : POMMEL) * this.size);
+      e.base.copy(mid).addScaledVector(dir, s * (i === 0 ? this.mouth() : POMMEL) * this.size);
       e.tip.copy(e.base).addScaledVector(dir, s * len * this.lit[i]);
     });
   }

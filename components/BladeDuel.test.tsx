@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelStatus } from '@/components/blade/scene';
+import { STAGES } from '@/lib/art/blade-duel';
 
 class FakeScene {
   static made: FakeScene[] = [];
@@ -224,7 +225,7 @@ describe('the blade fight on screen', () => {
 
   it('starts at the stage the address names, within reason', async () => {
     window.history.replaceState(null, '', '/?place=ball&stage=99');
-    expect((await mount()).opts.stage).toBe(7);
+    expect((await mount()).opts.stage).toBe(STAGES.length - 1);
   });
 
   it('asks where to fight, and builds the arena you choose', async () => {

@@ -156,6 +156,8 @@ describe('the fighters’ bodies', () => {
   it.each([
     ['drifter', 'cowboy'],
     ['sneak', 'prowl'],
+    ['hunter', 'cowboy'],
+    ['stalker', 'prowl'],
     ['you', null],
     ['rival', null],
     ['guard', null],
@@ -181,6 +183,8 @@ describe('the fighters’ bodies', () => {
     'rival',
     'drifter',
     'sneak',
+    'hunter',
+    'stalker',
   ] as const)('keeps both fists of %s on the hilt', (skin) => {
     const d = newDuel();
     const b = new DuelBody(skin);
@@ -292,5 +296,51 @@ describe('the fighters’ bodies', () => {
     expect(SIZE.rival).toBeGreaterThan(SIZE.you);
     b.flash(1);
     b.dispose();
+  });
+});
+
+describe('a body with a lance', () => {
+  const made = () => {
+    const b = new DuelBody('hunter', null, undefined, false);
+    const f = { ...newDuel().you, kind: 'hunter' as const };
+    const go = (secs: number, gap = 3) => {
+      for (let t = 0; t < secs; t += DT) {
+        f.t += DT;
+        b.update(f, DT, gap);
+      }
+    };
+    go(0.6);
+    return { b, f, go };
+  };
+  const long = (b: DuelBody) => {
+    const { base, tip } = b.bar();
+    return base.distanceTo(tip);
+  };
+
+  it('can be met along the whole of it, until it is cut', () => {
+    const { b, f, go } = made();
+    expect(long(b)).toBeGreaterThan(3);
+    f.broken = true;
+    go(0.6);
+    expect(long(b)).toBeLessThan(1.6);
+    f.broken = false;
+    go(0.6);
+    expect(long(b)).toBeGreaterThan(3);
+  });
+
+  it('puts the point well out before it in a thrust', () => {
+    const { b, f, go } = made();
+    const out = () => b.bar().tip.z - f.pos[1];
+    const ready = out() * Math.cos(f.yaw);
+    Object.assign(f, { act: 'strike', move: 'jab', t: 0, yaw: 0 });
+    f.yaw = 0;
+    go(MOVES.jab.hit + 0.02);
+    expect(out()).toBeGreaterThan(Math.max(ready, 0) + 0.3);
+  });
+
+  it('lets go of the foot of it, and only a lance does', () => {
+    const { b } = made();
+    expect(b.shard(new THREE.Vector3(0, 3, 0))?.group.children.length).toBeGreaterThan(2);
+    expect(new DuelBody('guard').shard(new THREE.Vector3())).toBeNull();
   });
 });

@@ -89,7 +89,7 @@ export class LizardBones {
   /** Everything hangs in here, at size 1; the lizard's own group scales it. */
   readonly root = new THREE.Group();
   readonly at = {} as Record<BoneName, THREE.Group>;
-  readonly all: THREE.Group[] = [];
+  readonly all: THREE.Object3D[] = [];
   readonly mats: ReturnType<typeof lizardMats>;
   /** His tail, from the hips out. */
   readonly links: THREE.Object3D[];

@@ -19,6 +19,23 @@ describe('cut in two', () => {
     for (const half of h.group.children) expect(half.children).toHaveLength(1);
   });
 
+  it('leaves living skin its own way of drawing itself, up to the cut', () => {
+    const drawn = vi.fn();
+    const mat = new THREE.MeshStandardMaterial();
+    mat.userData.living = true;
+    mat.onBeforeCompile = drawn;
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(), mat));
+    const o = new THREE.Vector3();
+    const h = new Halves(g, new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), o);
+    const half = h.group.children[0].children[0] as THREE.Mesh;
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+    const shader = { uniforms: {}, vertexShader, fragmentShader };
+    (half.material as THREE.Material).onBeforeCompile(shader as never, null as never);
+    expect(drawn).toHaveBeenCalled();
+    h.dispose();
+  });
+
   it('takes sets of like parts along, held as they stood', () => {
     const g = box();
     const legs = new THREE.InstancedMesh(

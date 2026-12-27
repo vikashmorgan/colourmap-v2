@@ -37,6 +37,7 @@ import {
   settled,
   TILT,
 } from './blade-moves';
+import { LANCE_MOVES, LANCE_READY } from './lance-keys';
 
 const ids = Object.keys(MOVES) as MoveId[];
 const BLADE = 1.9;
@@ -77,7 +78,15 @@ describe('light blade moves', () => {
     expect(MOVES.wheel.damage).toBeGreaterThan(MOVES.fall.damage);
     expect(MOVES.comet.damage).toBeGreaterThan(MOVES.wheel.damage);
     expect(MOVES.comet.burst).toBeGreaterThan(0);
-    expect(ids.filter(fromAir)).toEqual(['fall', 'wheel', 'comet', 'back', 'finish', 'vault']);
+    expect(ids.filter(fromAir)).toEqual([
+      'fall',
+      'wheel',
+      'comet',
+      'back',
+      'finish',
+      'vault',
+      'pounce',
+    ]);
   });
 
   it('take turns between four chains that begin alike and end on a heavy one', () => {
@@ -135,7 +144,9 @@ describe('light blade moves', () => {
     for (const id of ids) {
       expect(settled(id), id).toBeGreaterThan(MOVES[id].chain - MOVES[id].hit);
       const end = movePose(id, settled(id));
-      expect(apart(end.hilt, READY.hilt), id).toBeLessThan(0.02);
+      expect(apart(end.hilt, (id in LANCE_MOVES ? LANCE_READY : READY).hilt), id).toBeLessThan(
+        0.02,
+      );
     }
   });
 
@@ -149,8 +160,8 @@ describe('light blade moves', () => {
   });
 
   it('put the guard across the way each blow comes', () => {
-    for (const id of ids.filter((m) => m !== 'back')) {
-      // Seen by the one who guards, left and right change places.
+    for (const id of ids.filter((m) => m !== 'back' && !MOVES[m].point)) {
+      // A thrust has no line: it comes straight at you. Seen by the one who guards, left and right change places.
       const line = [-Math.cos(TILT[id]), Math.sin(TILT[id])];
       const g = guardPose(id).blade;
       const n = Math.hypot(g[0], g[1]);

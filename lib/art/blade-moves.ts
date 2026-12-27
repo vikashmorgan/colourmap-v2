@@ -14,6 +14,7 @@
  */
 
 import type { Manner } from './blade-gait';
+import { LANCE_KEYS, LANCE_MOVES, type LanceMoveId } from './lance-keys';
 
 /** Right, up, ahead of the hips (a body 1.8 m tall; the view scales it). */
 export type V3 = [number, number, number];
@@ -61,7 +62,8 @@ export type MoveId =
   | 'hammer'
   | 'pass'
   | 'lift'
-  | 'vault';
+  | 'vault'
+  | LanceMoveId;
 
 export interface Move {
   name: string;
@@ -86,6 +88,10 @@ export interface Move {
   spin: number;
   /** Lands with a ring that shoves everyone this near (m; 0 none). */
   burst: number;
+  /** Nearer than this the point is already past them (m). */
+  inside?: number;
+  /** A thrust: it is turned aside, never held. */
+  point?: boolean;
   /**
    * Another way than straight at them: `away` from them, `round` to their side, `through` to behind
    * them, `over` their head, or not at all: `fling`, the blade goes alone and comes back.
@@ -389,6 +395,7 @@ export const MOVES: Record<MoveId, Move> = {
     spin: TAU * 0.9,
     path: 'over',
   },
+  ...LANCE_MOVES,
 };
 
 /** The ways to end somebody whose guard is broken; they take turns. */
@@ -428,7 +435,8 @@ export const fromAir = (id: MoveId) =>
   id === 'comet' ||
   id === 'back' ||
   id === 'finish' ||
-  id === 'vault';
+  id === 'vault' ||
+  id === 'pounce';
 
 /* ── Poses ─────────────────────────────────────────────────── */
 
@@ -1683,6 +1691,7 @@ export const KEYS: Record<MoveId, Key[]> = {
     { at: 0.4, hilt: [-0.35, 0.26, 0.16], blade: [-0.84, 0.12, -0.5], twist: -1, drop: 0.5 },
     ...homeLeft(0.56),
   ],
+  ...LANCE_KEYS,
 };
 
 /**
@@ -2073,11 +2082,16 @@ export function guardPose(against: MoveId | null): Pose {
     case 'pass':
     case 'lift':
     case 'vault':
+    case 'jab':
+    case 'scythe':
+    case 'butt':
       return GUARD_LEVEL;
     case 'fall':
     case 'wheel':
     case 'comet':
     case 'hammer':
+    case 'stoop':
+    case 'pounce':
       return GUARD_HIGH;
     default:
       return GUARD;
@@ -2138,6 +2152,11 @@ export const DRIVE: Record<MoveId, V3> = {
   pass: [1, 0, -0.2],
   lift: [0.9, 0.2, -0.4],
   vault: [0.9, 0, -0.4],
+  jab: [0.7, 0.1, -1],
+  stoop: [0.5, -0.6, -0.9],
+  scythe: [-0.9, -0.2, -0.3],
+  butt: [0, 0.3, -1],
+  pounce: [0, -0.9, -0.5],
 };
 
 /** How a cut's plane is tipped: 0 flat, + from high on the right, a quarter turn straight down. */
@@ -2163,4 +2182,9 @@ export const TILT: Record<MoveId, number> = {
   pass: 0.04,
   lift: 0.25,
   vault: -0.08,
+  jab: 1.2,
+  stoop: 1.4,
+  scythe: 0.05,
+  butt: 0.3,
+  pounce: 1.5,
 };
