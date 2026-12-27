@@ -29,6 +29,7 @@ class FakeScene {
   onHit = () => {};
   onAnswer: (a: string) => void = () => {};
   swapGun = vi.fn();
+  roll = vi.fn();
   skip = vi.fn();
   say = vi.fn();
   retry = vi.fn();
@@ -102,6 +103,13 @@ describe('the desert', () => {
     expect(screen.queryByTestId('goal')).toBeNull();
   });
 
+  it('rolls, by button and by key', async () => {
+    const s = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(s.roll).toHaveBeenCalledTimes(2);
+  });
+
   it('takes keys, and lets go of them when the window goes', async () => {
     const s = await mount();
     fireEvent.keyDown(window, { key: 'w' });
@@ -123,7 +131,9 @@ describe('the desert', () => {
   it('takes the player’s own keys, lists them, and lets you leave', async () => {
     localStorage.setItem('games.keys', '{"story":{"fire":"KeyP"}}');
     const s = await mount();
-    expect(screen.getByTestId('keys').textContent).toBe('WASD or arrows walk · P fire · G weapon');
+    expect(screen.getByTestId('keys').textContent).toBe(
+      'WASD or arrows walk · P fire · R roll · G weapon',
+    );
     fireEvent.keyDown(window, { code: 'KeyP', key: 'p' });
     expect(s.pad.fire).toBe(true);
     fireEvent.keyUp(window, { code: 'KeyP', key: 'p' });

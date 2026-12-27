@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROLL, startRoll } from './roll';
 import { GIRTH, NEAREST, RUN, stepWalker, TownMap, WALK, type Walker } from './town-walk';
 
 const flat = () => 0;
@@ -135,5 +136,23 @@ describe('walking', () => {
     // However long you push, you never sprint on the spot.
     walk(w, map, 6);
     expect(Math.abs(w.speed)).toBeLessThan(WALK);
+  });
+
+  it('rolls to a side without turning, and no further than the wall', () => {
+    const map = mapWith(wall(12, -30, 30, 0, 4));
+    const w = you({ yaw: 0 });
+    const pad = { x: 0, y: 0, run: false };
+    expect(startRoll(w, { x: -1, y: 0 })).toBe(true);
+    walk(w, map, 0.8, pad);
+    expect(w.yaw).toBe(0);
+    expect(w.pos[0]).toBeCloseTo(ROLL.far, 1);
+    expect(w.pos[1]).toBeCloseTo(0);
+    for (let i = 0; i < 4; i++) {
+      walk(w, map, 0.3, pad);
+      startRoll(w, { x: -1, y: 0 });
+      walk(w, map, 0.8, pad);
+    }
+    expect(w.pos[0]).toBeGreaterThan(10);
+    expect(w.pos[0]).toBeLessThan(12);
   });
 });

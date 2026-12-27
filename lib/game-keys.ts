@@ -34,6 +34,13 @@ const moves = (up: string, down: string, left: string, right: string): KeyAction
   { id: 'right', label: right, key: 'KeyD', also: ['ArrowRight'] },
 ];
 const walking = moves('Walk forward', 'Walk back', 'Turn left', 'Turn right');
+/** On foot: with a moving key it goes that way. */
+const ROLL_KEY: KeyAction = {
+  id: 'roll',
+  label: 'Roll the way you hold',
+  hint: 'roll',
+  key: 'KeyR',
+};
 const riding = moves('Faster', 'Slower', 'Turn left', 'Turn right');
 
 export const GAME_KEYS = {
@@ -96,7 +103,7 @@ export const GAME_KEYS = {
         emit: 'KeyK',
         also: ['KeyK'],
       },
-      { id: 'stand', label: 'Stand up', hint: 'stand up', key: 'KeyR' },
+      { id: 'stand', label: 'Stand up; on foot, roll', hint: 'stand up, roll', key: 'KeyR' },
       { id: 'fireball', label: 'Fireball', hint: 'fireball', key: 'KeyQ' },
       { id: 'gun', label: 'Next weapon', hint: 'weapon', key: 'KeyG' },
       {
@@ -133,16 +140,17 @@ export const GAME_KEYS = {
       ...walking,
       { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
       { id: 'act', label: 'Talk, open, step in', hint: 'talk, open', key: 'KeyE', also: ['Enter'] },
+      ROLL_KEY,
       { id: 'fire', label: 'Fire, with a gun in hand', hint: 'fire', key: 'Space' },
       { id: 'gun', label: 'Next gun', hint: 'next gun', key: 'KeyG' },
       { id: 'before', label: 'Ship before, in the hangar', key: 'KeyQ' },
-      { id: 'after', label: 'Next ship, in the hangar', key: 'KeyR' },
+      { id: 'after', label: 'Next ship, in the hangar', key: 'KeyF' },
     ],
     note: 'With no gun in hand, the fire key talks and opens too.',
   },
   town: {
     move: 'walk',
-    actions: [...walking, { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' }],
+    actions: [...walking, { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' }, ROLL_KEY],
     note: 'Drag the picture with the mouse to look around.',
   },
   storyFight: {
@@ -159,6 +167,7 @@ export const GAME_KEYS = {
     actions: [
       ...walking,
       { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
+      ROLL_KEY,
       { id: 'gun', label: 'Next weapon', hint: 'weapon', key: 'KeyG' },
       { id: 'skip', label: 'Skip a film', key: 'Enter' },
     ],
@@ -168,6 +177,7 @@ export const GAME_KEYS = {
     actions: [
       ...walking,
       { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
+      ROLL_KEY,
       {
         id: 'skip',
         label: 'Go on, in a talk or a film',

@@ -9,6 +9,7 @@ import { buildRobot } from '@/components/drive/robots';
 import { groundBlob } from '@/components/drive/vehicles';
 import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import { buildRebel, buildYou, type RebelView } from '@/components/mothership/rebels';
+import { onFoot } from '@/components/mothership/tumble';
 import { buildPirate } from '@/components/pirates/crew';
 import { letGo, onlyOnCard } from '@/components/space/let-go';
 import { inLounge, loungeFor } from '@/components/space/lounge-light';
@@ -45,6 +46,7 @@ import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
 import { deckAt } from '@/lib/art/rebel-decks';
 import { robotById } from '@/lib/art/robots';
+import { startRoll } from '@/lib/art/roll';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
   budgetFrame,
@@ -530,6 +532,11 @@ export class TownScene {
     this.lift = THREE.MathUtils.clamp(this.lift - dy * 0.005, -0.35, 0.95);
   }
 
+  /** Rolls the way the stick points. */
+  roll(): boolean {
+    return this.map !== null && startRoll(this.walker, this.pad);
+  }
+
   /** Everything still to build, at once. */
   finish() {
     this.building?.finish();
@@ -572,10 +579,9 @@ export class TownScene {
     const town = TOWNS[this.side].at;
     const [wx, wz] = inTown(town, ...pos);
     this.you.group.position.set(wx, this.stand(wx, wz), wz);
-    this.you.group.rotation.y = yaw + town.yaw;
+    this.you.group.rotation.set(0, yaw + town.yaw, 0);
     this.you.group.visible = this.boom > 2.4;
-    this.feet.go(this.you.group, dt);
-    this.you.update(t, 0, this.feet);
+    onFoot(this.you, this.feet, this.walker.roll, t, dt);
     this.you.flow(dt);
     this.lamp.position.set(
       pos[0] - Math.sin(yaw + 0.9) * 4,
@@ -753,7 +759,8 @@ export class TownScene {
     }
     this.zoom();
     const w = this.camWant();
-    this.camAt.lerp(w.at, Math.min(1, dt * 7));
+    // A roll toward the camera must not end under it.
+    this.camAt.lerp(w.at, Math.min(1, dt * (this.walker.roll ? 14 : 7)));
     this.look.lerp(w.look, Math.min(1, dt * 9));
     this.aim();
   }

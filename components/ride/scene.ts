@@ -10,6 +10,7 @@ import { type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
 import { saddle } from '@/components/mothership/rebel-cape';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
+import { onFoot } from '@/components/mothership/tumble';
 import { letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
@@ -60,6 +61,8 @@ import {
   type RideEvent,
   type RidePad,
   RUN,
+  rollingOnFoot,
+  rollOnFoot,
   STILL,
   standUp,
   stepRide,
@@ -442,6 +445,11 @@ export class RideScene {
     return gun;
   }
 
+  /** Rolls the way the stick points, once you are on foot. */
+  roll(): boolean {
+    return rollOnFoot(this.ride, this.pad);
+  }
+
   /** Puts you in the saddle, or on your feet. */
   protected sit() {
     const g = this.you.group;
@@ -751,7 +759,7 @@ export class RideScene {
   }
 
   /** In a kickflip the lizard rolls about its own middle, and you hang in the air over it. */
-  private roll() {
+  private flipOver() {
     const { flip } = this.ride.lizard;
     const g = this.lizard.group;
     const you = this.you.group;
@@ -810,7 +818,11 @@ export class RideScene {
     if (events.some((e) => e.type === 'shot')) this.sinceShot = 0;
     const saber = r.gun === 'saber';
     // A gun is up while there is something to shoot, the blade while it cuts.
-    const up = saber ? r.cut !== null : this.pad.fire || r.target !== null || this.sinceShot < 1;
+    const up = rollingOnFoot(r)
+      ? false
+      : saber
+        ? r.cut !== null
+        : this.pad.fire || r.target !== null || this.sinceShot < 1;
     this.aimUp += ((up ? 1 : 0) - this.aimUp) * Math.min(1, dt * 12);
     const kick = r.gun === 'saber' ? 0 : kickOf(r.gun, this.sinceShot);
     const you = youAt(r);
@@ -837,7 +849,7 @@ export class RideScene {
         bank: -r.lizard.turn * 0.14 * pace,
       });
       g.updateMatrix();
-      this.roll();
+      this.flipOver();
     } else if (r.on !== null) {
       const snail = mountOf(r)?.snail;
       const v = this.mount();
@@ -858,8 +870,19 @@ export class RideScene {
       g.rotation.set(0, yaw + (cut ? cut.yaw * this.aimUp : r.aim.yaw * this.aimUp), 0);
       if (r.jump) this.you.update(this.t, 1);
       else {
-        this.feet.go(g, dt);
-        this.you.update(this.t, 0, this.feet);
+        onFoot(this.you, this.feet, r.you.roll, this.t, dt);
+        const { roll } = r.you;
+        // Sand flies up round him while he is on the ground.
+        if (roll && roll.t > 0.2 && roll.t < 0.75) {
+          const [a, out] = [Math.random() * Math.PI * 2, 0.5 + Math.random()];
+          const to = [Math.sin(a) * out, Math.cos(a) * out];
+          this.dust.puff(
+            new THREE.Vector3(pos[0] + to[0] * 0.5, y + 0.1, pos[1] + to[1] * 0.5),
+            new THREE.Vector3(to[0], 0.5, to[1]),
+            0.7 + 0.5 * Math.random(),
+            0.8,
+          );
+        }
       }
       this.you.aim(this.aimUp, arm.tilt, kick);
       if (r.jump) {
@@ -1145,7 +1168,9 @@ export class RideScene {
     if (this.staged) this.snapCamera();
     this.staged = false;
     const w = this.camWant();
-    this.camAt.lerp(w.at, 1 - Math.exp(-6 * dt));
+    // A roll toward the camera must not end under it.
+    const quick = rollingOnFoot(this.ride) ? 2 : 1;
+    this.camAt.lerp(w.at, 1 - Math.exp(-6 * quick * dt));
     this.look.lerp(w.look, 1 - Math.exp(-10 * dt));
     this.camera.position.copy(this.camAt);
     const speed = this.ride.riding

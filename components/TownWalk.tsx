@@ -17,6 +17,7 @@ import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { ROAM_HREF } from '@/lib/art/space-robots';
+import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
@@ -61,6 +62,7 @@ export default function TownWalk({ side }: { side: TownSide }) {
       if (sceneRef.current) sceneRef.current.pad = padOf(keys);
     };
     const down = (e: KeyboardEvent) => {
+      if (!e.repeat && e.key.toLowerCase() === 'r') sceneRef.current?.roll();
       keys.add(e.key.toLowerCase());
       walk();
     };
@@ -264,6 +266,24 @@ export default function TownWalk({ side }: { side: TownSide }) {
           <KeysButton style={pill} />
         </div>
       </header>
+      {status.ready && (
+        <button
+          type="button"
+          {...tap(() => sceneRef.current?.roll())}
+          style={{
+            ...pill,
+            position: 'absolute',
+            right: 24,
+            bottom: 'calc(48px + env(safe-area-inset-bottom))',
+            width: 72,
+            height: 72,
+            padding: 0,
+            borderRadius: '50%',
+          }}
+        >
+          Roll
+        </button>
+      )}
       <KeyLine game="town" />
       <div
         data-testid="walk-stick"

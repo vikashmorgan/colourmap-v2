@@ -157,7 +157,7 @@ export default function LizardRide({
         if (k === 'g') s.swapGun();
         if (k === 'q') s.breathe();
         if (k === 'e' || k === 'enter') s.act();
-        if (k === 'r') s.standUp();
+        if (k === 'r') s[s.status().riding ? 'standUp' : 'roll']();
         if (k === 'j') s.gather();
         if (k === 'k') s.kickflip();
         if (k === 'shift') s.boost();
@@ -644,6 +644,16 @@ export default function LizardRide({
               }}
             >
               Fireball
+            </button>
+          )}
+          {!status.riding && !status.snail && (
+            <button
+              type="button"
+              data-testid="roll"
+              {...tap(() => sceneRef.current?.roll())}
+              style={{ ...round(72), fontSize: 16 }}
+            >
+              Roll
             </button>
           )}
           <button

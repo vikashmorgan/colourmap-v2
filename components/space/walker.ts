@@ -97,6 +97,13 @@ export class Walker {
     return steps;
   }
 
+  /** Off its feet, in a roll: they are simply under it, wherever it is. */
+  rest(group: THREE.Object3D) {
+    const { x, z } = group.position;
+    this.steps.stand(x, z, group.rotation.y, this.top);
+    this.hipsAt = null;
+  }
+
   private leave({ kind, foot, at, yaw }: Footstep) {
     const [x, y, z] = at;
     const soft = !!this.ground.sand && this.ground.sand(x, z) !== null;

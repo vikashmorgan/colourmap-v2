@@ -12,6 +12,7 @@ class FakeScene {
   turned: [number, number][] = [];
   disposed = false;
   resize = vi.fn();
+  roll = vi.fn();
   constructor(_c: HTMLCanvasElement, opts: { side: string; who: string }) {
     if (FakeScene.broken) throw new Error('no WebGL');
     this.side = opts.side;
@@ -52,6 +53,15 @@ describe('walking through a town', () => {
     act(() => scene.onStatus({ ready: true, part: 'The market' }));
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByTestId('part').textContent).toBe('The market');
+  });
+
+  it('rolls, by button and by key, once a press', async () => {
+    const { scene } = await mount();
+    act(() => scene.onStatus({ ready: true, part: 'The market' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    fireEvent.keyDown(window, { key: 'r', repeat: true });
+    expect(scene.roll).toHaveBeenCalledTimes(2);
   });
 
   it('leads to the other town and to Space', async () => {

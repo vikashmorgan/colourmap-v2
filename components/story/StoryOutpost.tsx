@@ -9,7 +9,7 @@ import { loadMainCape } from '@/components/space/CapePick';
 import type { Answer } from '@/lib/art/story';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
-import { Answers, Bars, Goal, pill, Said, Stage, ThumbStick } from './hud';
+import { Answers, Bars, Goal, pill, round, Said, Stage, ThumbStick } from './hud';
 import type { OutpostScene, OutpostStatus } from './outpost-scene';
 import type { Score } from './score';
 
@@ -47,6 +47,7 @@ export default function StoryOutpost({
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (!e.repeat && k === 'enter') sceneRef.current?.goOn();
+      if (!e.repeat && k === 'r') sceneRef.current?.roll();
       keys.add(k);
       walk();
     };
@@ -180,6 +181,18 @@ export default function StoryOutpost({
               if (sceneRef.current) sceneRef.current.pad = { x, y, run };
             }}
           />
+          <button
+            type="button"
+            {...tap(() => sceneRef.current?.roll())}
+            style={{
+              ...round(72),
+              position: 'absolute',
+              right: 24,
+              bottom: 'calc(48px + env(safe-area-inset-bottom))',
+            }}
+          >
+            Roll
+          </button>
           <KeyLine game="storyTown" />
         </>
       )}

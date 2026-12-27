@@ -36,6 +36,7 @@ import { wearCape } from '@/components/mothership/rebel-cape';
 import { type Doing, doing } from '@/components/mothership/rebel-deeds';
 import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
+import { Tumbler } from '@/components/mothership/tumble';
 import type { Weather } from '@/components/robots/cape';
 import { TONES } from '@/components/robots/tones';
 import { amberGlass } from '@/components/space/amber';
@@ -123,6 +124,8 @@ export interface RebelView {
   /** Turns the head toward somebody this far round (radians, + to the left), a little at a time.
    * Call it after update(); 0 looks ahead again. */
   look(turn: number): void;
+  /** Rolls over the ground, laid over update(): onFoot() in tumble.ts does both. */
+  readonly tumble: Pick<Tumbler, 'begin' | 'go'>;
   /** Raises both arms to point a gun: how far up (0..1), its tilt (radians, down is +), its kick. */
   aim(up: number, tilt?: number, kick?: number): void;
   /**
@@ -628,6 +631,7 @@ function viewOf(
   const view: RebelView = {
     group,
     kind,
+    tumble: new Tumbler(group, r),
     build: {
       leg: (hip + shin) * r.root.scale.y,
       wide: Math.abs(r.legL.position.x) * r.root.scale.x,
