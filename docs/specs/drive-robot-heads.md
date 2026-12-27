@@ -29,6 +29,12 @@ Parts that make a head for any robot of the space game: `components/robots/`.
 - 2026-12-27, about the yellow hero: no eyes "going sideways".
 - 2026-12-27, 09:13, on the mouths: "Perfect. And also ability to go to have the heads without that lower
   compartment, so they look a bit more smaller heads, but they're cool."
+- 2026-12-27, 09:51: "some neon eyes with one neon circle and black glass inside or two outer neon circles
+  around the lens like some of the reactors we had. With black lens inside."
+- 2026-12-27, 09:56: "with a glass dome on top. Some of those with like a brain inside the glass dome, or a
+  frog inside the glass dome, and another head which … it's like a lamp on top of his head, or the whole head
+  is just a lamp, and it doesn't have eyes on it or extra elements because it's more simple … a classic genius
+  lamp … the symbol of ideas, or … the one you use for music amps … more like long pills."
 
 ## Rules
 
@@ -49,7 +55,7 @@ Parts that make a head for any robot of the space game: `components/robots/`.
 | --- | --- |
 | Ears | cups, turbine, speaker, dish, gears, reel, insulator, horn, sink, drum, wings, orbit, exhaust, iris; round with antennas: dome, shell, pebble, cushion |
 | Skulls | bell, crate, hound, boiler, hammer, lantern, cage, parted, mask, block, anvil; with a mouth of their own: bulldog, dropjaw, snout, plough, tin |
-| Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, straight, lines, three, lozenge |
+| Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, straight, lines, three, lozenge, neon, neonDouble, neonPair, neonDoublePair |
 | Jaws | cans, pistons, muzzle, hose, scoop, organ, mic, patch, voice, teeth, vents, shutter, radio, bumper |
 | Tops | antennas, mast, brush (sand, brown, red), comb, cogs, jar, radar, stacks, halo, handle, lid, spark |
 | Necks | bellows, rams, spine, cables, stalk, collar |
@@ -61,6 +67,15 @@ two ears may differ, or one side may be bare. Gears, reels, turbines, drums and 
 
 `short: true` in a recipe takes away the part under the eyes, on every skull. The head stands lower on the
 same neck and has no mouth: a `jaw` in the same recipe is left out.
+
+## Glass domes and lamps
+
+`glass: 'empty' | 'brain' | 'frog'` in a recipe cuts any skull flat over its eyes and puts a glass dome on it,
+as wide as the skull lets it be; `tops` are left out then. It goes with `short` too.
+
+`tops: ['bulb']` or `['valve']` stands a small lamp on a head: a light bulb, or the long tube of a music
+amplifier. `{ lamp: 'bulb' | 'valve', neck, tone }` is a whole head that is only a lamp, with no eyes, ears or
+mouth (`LAMP_HEADS`). They glow in the robot's own light.
 
 ## How they are used
 

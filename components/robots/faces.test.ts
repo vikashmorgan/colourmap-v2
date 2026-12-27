@@ -63,6 +63,14 @@ describe('the faces', () => {
     expect(FACE_KINDS).not.toContain('slits');
   });
 
+  it('rings a black lens with one neon circle or two, all in the light of the robot', () => {
+    // Each circle is a tube and the light in the air round it.
+    const tubes = { neon: 1, neonDouble: 2, neonPair: 2, neonDoublePair: 4 } as const;
+    for (const [kind, n] of Object.entries(tubes))
+      for (const skull of SKULL_KINDS)
+        expect(lit(put(kind as keyof typeof tubes, skull))).toBe(n * 2);
+  });
+
   it('has no light in it for a robot without one', () => {
     for (const kind of FACE_KINDS) expect(lit(put(kind, 'bell', TONES.pirate as never))).toBe(0);
     expect(lit(put('slot', 'bell'))).toBe(1);

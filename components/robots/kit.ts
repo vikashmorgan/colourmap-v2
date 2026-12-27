@@ -35,6 +35,14 @@ export interface Shop extends Paint {
   black(): THREE.MeshPhysicalMaterial;
   clear(): THREE.MeshPhysicalMaterial;
   pad(color: string): THREE.MeshStandardMaterial;
+  /** Only what a sheet of glass throws back; goes over `clear`. */
+  shine(): THREE.MeshPhysicalMaterial;
+  /** A ball of light in the air, brightest in its middle. */
+  aura(color: string, k: number): THREE.ShaderMaterial;
+  /** Wet, living skin in its own colours. */
+  flesh(): THREE.MeshPhysicalMaterial;
+  /** Light in the air: only adds, in the colours of the skin itself. */
+  haze(): THREE.MeshBasicMaterial;
   /** Segments round something: fewer on a phone. */
   n(fine: number): number;
 }
@@ -138,6 +146,72 @@ export function shop(env: THREE.Texture | null, fine: boolean): Shop {
             envMap: env,
             envMapIntensity: 2.2,
             depthWrite: false,
+          }),
+      ),
+    shine: () =>
+      once(
+        'shine',
+        () =>
+          new THREE.MeshPhysicalMaterial({
+            color: '#000000',
+            metalness: 0,
+            roughness: 0.06,
+            clearcoat: 0.5,
+            clearcoatRoughness: 0.04,
+            envMap: env,
+            envMapIntensity: 0.8,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          }),
+      ),
+    aura: (color, k) =>
+      once(
+        `aura ${color} ${k}`,
+        () =>
+          new THREE.ShaderMaterial({
+            uniforms: { tint: { value: new THREE.Color(color).multiplyScalar(k) } },
+            vertexShader: `varying vec3 vN; varying vec3 vP;
+              void main() {
+                vec4 q = modelViewMatrix * vec4(position, 1.);
+                vN = normalMatrix * normal; vP = q.xyz;
+                gl_Position = projectionMatrix * q;
+              }`,
+            fragmentShader: `uniform vec3 tint; varying vec3 vN; varying vec3 vP;
+              void main() {
+                float d = max(0., dot(normalize(vN), normalize(-vP)));
+                gl_FragColor = vec4(tint * pow(d, 3.), 1.);
+                #include <colorspace_fragment>
+              }`,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          }),
+      ),
+    flesh: () =>
+      once(
+        'flesh',
+        () =>
+          new THREE.MeshPhysicalMaterial({
+            vertexColors: true,
+            metalness: 0,
+            roughness: 0.42,
+            clearcoat: 0.7,
+            clearcoatRoughness: 0.25,
+            envMap: env,
+            envMapIntensity: 0.8,
+          }),
+      ),
+    haze: () =>
+      once(
+        'haze',
+        () =>
+          new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            toneMapped: false,
           }),
       ),
     pad: (color) =>
@@ -390,6 +464,12 @@ export function turning<T extends THREE.Object3D>(o: T, speed: number): T {
 /** The robot's own light, or dark glass when it has none. */
 export const lamp = ({ p, t }: Site, k = 2.2): THREE.Material =>
   t.light ? p.glow(t.light, k) : p.metal('#1a120d', 0.4, 0.3);
+
+/** Blown glass, turned on a lathe, drawn after what is in it. */
+export function blown(s: Pick<Site, 'p'>, g: THREE.Object3D, line: [number, number][]) {
+  turned(s, g, line, s.p.clear(), 56).renderOrder = 2;
+  turned(s, g, line, s.p.shine(), 56).renderOrder = 3;
+}
 
 /** A straight aerial: a foot with a coil, a thin rod, a bead on top. */
 export function aerial(

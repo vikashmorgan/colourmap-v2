@@ -20,6 +20,7 @@ import {
   turned,
   turning,
 } from './kit';
+import { type LampKind, putLamp } from './lamps';
 import { crownOf, type Skull } from './skulls';
 
 type Top = (s: Site, k: Skull) => void;
@@ -365,6 +366,13 @@ const spark: Top = (s, { whole }) => {
   });
 };
 
+/** A lamp that stands on top of the head. */
+const light =
+  (kind: LampKind, size: number): Top =>
+  (s, { whole }) => {
+    putLamp(s, kind, at(whole, 0, -0.012, -0.006), size);
+  };
+
 export const TOPS = {
   antennas,
   mast,
@@ -380,6 +388,8 @@ export const TOPS = {
   handle,
   lid,
   spark,
+  bulb: light('bulb', 0.62),
+  valve: light('valve', 0.6),
 };
 export type TopKind = keyof typeof TOPS;
 export const TOP_KINDS = Object.keys(TOPS) as TopKind[];
