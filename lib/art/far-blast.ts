@@ -72,6 +72,8 @@ export const ARENA_BLASTS: Record<ArenaId, BlastSpot | null> = {
   // Beside the fallen ring, never over the moon in it.
   ring: { aside: 0.45, far: 3600, tall: 1500, lift: 0 },
   throne: null,
+  // Nothing beside the one great light.
+  halo: null,
 };
 
 /** The first one as soon as you look its way, or by `most`; the next once the sky has cleared (s). */

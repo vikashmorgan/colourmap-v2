@@ -6,6 +6,7 @@ import { JUNGLE_LIGHT } from '@/lib/art/jungle-land';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
 import { domeArena } from './arena-dome';
+import { haloArena } from './arena-halo';
 import type { ArenaView } from './arena-kit';
 import { mesaArena } from './arena-mesa';
 import { mineArena } from './arena-mine';
@@ -37,6 +38,7 @@ export const BUILD_ARENA: Record<ArenaId, (light?: boolean) => ArenaView> = {
   mine: mineArena,
   ring: ringArena,
   throne: throneArena,
+  halo: haloArena,
 };
 
 /** What lies round an arena: only what can be seen from its floor, so a phone loads little. */
@@ -123,7 +125,7 @@ function jungleAround(light: boolean): AroundView {
   };
 }
 
-/** Dalí's room and the miners' shaft bring their own walls and light: round them is only a sky. */
+/** Dalí's room, the miners' shaft and the red halo's night bring their own walls and light: round them is only a sky. */
 function indoors(sky: string): AroundView {
   return {
     group: new THREE.Group(),
@@ -139,6 +141,7 @@ export function aroundArena(id: ArenaId, renderer: THREE.WebGLRenderer, light = 
   const { world } = ARENAS[id];
   if (world === 'throne') return indoors('#2a0c1c');
   if (world === 'shaft') return indoors('#d9a078');
+  if (world === 'halo') return indoors('#080203');
   if (world === 'space') return spaceAround(renderer);
   return world === 'jungle' ? jungleAround(light) : marsAround(id as 'mesa' | 'ring');
 }

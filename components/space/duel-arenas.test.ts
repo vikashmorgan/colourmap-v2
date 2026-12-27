@@ -109,6 +109,7 @@ describe('what lies round an arena', () => {
     'mine',
     'ring',
     'throne',
+    'halo',
   ] as const)('leaves the %s its room to fight and look', (id) => {
     const around = aroundArena(id, null as unknown as THREE.WebGLRenderer, true);
     const camera = new THREE.PerspectiveCamera();
