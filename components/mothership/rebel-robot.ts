@@ -74,7 +74,7 @@ import {
   type Recipe,
   robotHead,
 } from '@/components/robots/head';
-import { shop } from '@/components/robots/kit';
+import { shop, type Tone } from '@/components/robots/kit';
 import { TONES } from '@/components/robots/tones';
 import { robotTorso, type TorsoKind } from '@/components/robots/torsos';
 
@@ -581,7 +581,7 @@ export interface RobotChoice extends HeadChoice {
   bare?: boolean;
   /** Another head altogether, from the parts in components/robots; its paint goes on the body too. */
   head?: Recipe;
-  /** A lamp in place of a head, or a rider's helmet over it. */
+  /** A lamp in place of a head, or a helmet over it. */
   lamp?: LampRecipe | HelmetRecipe;
   /** A rider's suit, from the neck to the boots, in place of chest, jacket and trousers. */
   suit?: Wear;
@@ -633,7 +633,8 @@ export function rebelRobot(
 ): Dressed {
   const { crate, hands } = choice;
   const recipe = choice.lamp ?? choice.head;
-  const tone = recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone);
+  const tone: Tone | undefined =
+    recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone);
   const own = LOOKS[kind];
   const look: Look = {
     ...own,
@@ -647,8 +648,8 @@ export function rebelRobot(
   const bronze = tone ? { metal: tone.trim, second: '#5d4636' } : look;
   const mats = stuffs(env);
   // A painted robot is painted all over, and its metal shows where that is chipped.
-  const p = shop(env, fine);
-  const paint = tone?.painted ? p.skin(true) : mats.metal;
+  const p = shop(env, fine, tone?.chrome);
+  const paint = tone?.painted || tone?.chrome ? p.skin(tone.painted) : mats.metal;
   const painted = { ...mats, metal: paint };
   const { suit } = choice;
   const thin = !suit && choice.legs === 'thin';

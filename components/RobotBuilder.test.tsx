@@ -254,6 +254,68 @@ describe('the robot builder', () => {
     expect(saved().place).toBe('orbit');
   });
 
+  describe('before a fight', () => {
+    const chrome = { ...DEFAULT_BUILD, ...STARTS.find((s) => s.id === 'chrome')?.build };
+    const mine = { ...DEFAULT_BUILD, head: 'bell' } as const;
+    const choose = async (build?: typeof DEFAULT_BUILD) => {
+      window.localStorage.setItem(BUILD_KEY, JSON.stringify(mine));
+      const onDone = vi.fn();
+      render(
+        <RobotBuilder fight={{ label: 'Choose your arena', onDone, build, leave: '/fights' }} />,
+      );
+      await waitFor(() => expect(screen.queryByText('Landing on Mars…')).toBeNull());
+      return onDone;
+    };
+
+    it('opens on the ready-made characters with your own robot first, and a way back', async () => {
+      await choose();
+      expect(screen.getByRole('heading').textContent).toBe('Choose your robot');
+      expect(opened).toHaveBeenCalledWith(mine);
+      const names = within(screen.getByRole('tabpanel')).getAllByRole('button');
+      expect(names.slice(0, 3).map((b) => b.textContent)).toEqual([
+        'Your robot',
+        'Ochre',
+        'Chrome',
+      ]);
+      expect(names[0].getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
+      expect(screen.queryByRole('link', { name: 'Rebel town' })).toBeNull();
+    });
+
+    it('hands over the robot you see, and leaves your own as it was', async () => {
+      const onDone = await choose();
+      tap('Chrome');
+      tap('Choose your arena');
+      expect(onDone).toHaveBeenLastCalledWith(chrome);
+      tap('Surprise me');
+      // Whoever it is, it can be painted.
+      tab('Paint', 'Finish');
+      tap('Bare metal');
+      expect(saved()).toEqual(mine);
+      tab('Start');
+      tap('Your robot');
+      tap('Choose your arena');
+      expect(onDone).toHaveBeenLastCalledWith(mine);
+    });
+
+    it('makes another robot yours only when you say so', async () => {
+      await choose();
+      expect(screen.queryByRole('button', { name: 'Make it mine' })).toBeNull();
+      tap('Chrome');
+      tap('Make it mine');
+      expect(saved()).toEqual(chrome);
+      expect(screen.queryByRole('button', { name: 'Make it mine' })).toBeNull();
+    });
+
+    it('opens with who you were the last time, also when your account answers', async () => {
+      account.meet = async () => ({ ...mine, head: 'anvil' });
+      await choose(chrome);
+      expect(opened).toHaveBeenCalledWith(chrome);
+      tap('Your robot');
+      expect(scene.setRobot).toHaveBeenLastCalledWith({ ...mine, head: 'anvil' });
+    });
+  });
+
   it('spins by a drag and by the arrow keys, and comes closer by a pinch or the wheel', async () => {
     await open();
     const canvas = screen.getByRole('img');

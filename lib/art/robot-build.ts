@@ -130,6 +130,7 @@ export const CHESTS = options([
   { id: 'beetle', name: 'Beetle' },
   { id: 'twin', name: 'Twin' },
   { id: 'tortoise', name: 'Tortoise' },
+  { id: 'lit', name: 'Chest lamp' },
 ]);
 export const BUILDS = options([
   { id: 'slim', name: 'Slim' },
@@ -218,11 +219,13 @@ export const BUBBLES = options([
   { id: 'none', name: 'Nothing' },
   ...HATS,
   { id: 'rider', name: 'Rider helmet' },
+  { id: 'space', name: 'Space helmet' },
   { id: 'glass', name: 'Glass bubble' },
 ]);
 export const FINISHES = options([
   { id: 'old', name: 'Old paint' },
   { id: 'bare', name: 'Bare metal' },
+  { id: 'chrome', name: 'Chrome' },
 ]);
 export const TRIMS = options([
   { id: 'copper', name: 'Copper', hex: '#a9743f' },
@@ -328,11 +331,28 @@ const PLAIN: RobotBuild = {
   pads: 'none',
 };
 
-/** Ready-made robots to start from. They keep the place you are in. */
-export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
-  { name: 'Ochre', build: DEFAULT_BUILD },
+/** Ready-made robots to start from. They keep the place you are in; an `id` never changes. */
+export const STARTS: { id: string; name: string; build: Omit<RobotBuild, 'place'> }[] = [
+  { id: 'ochre', name: 'Ochre', build: DEFAULT_BUILD },
+  // The first main character, all chrome, on the body of today (asked 2026-12-27).
+  {
+    id: 'chrome',
+    name: 'Chrome',
+    build: {
+      ...DEFAULT_BUILD,
+      chest: 'lit',
+      bubble: 'space',
+      back: 'bottles',
+      finish: 'chrome',
+      trim: 'steel',
+      light: 'gold',
+      main: '#b9b5ae',
+      second: '#2b2522',
+    },
+  },
   // His second choice: the yellow one in the long red coat.
   {
+    id: 'red-coat',
     name: 'Red Coat',
     build: {
       ...DEFAULT_BUILD,
@@ -346,6 +366,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     },
   },
   {
+    id: 'hammerhead',
     name: 'Hammerhead',
     build: {
       ...PLAIN,
@@ -357,6 +378,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     },
   },
   {
+    id: 'red-cap',
     name: 'Red Cap',
     build: {
       ...PLAIN,
@@ -373,6 +395,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     },
   },
   {
+    id: 'captain',
     name: 'Captain',
     build: {
       ...PLAIN,
@@ -390,6 +413,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     },
   },
   {
+    id: 'pilot',
     name: 'Pilot',
     build: {
       ...PLAIN,
@@ -407,6 +431,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     },
   },
   {
+    id: 'rider',
     name: 'Rider',
     build: {
       ...PLAIN,
@@ -420,6 +445,42 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     },
   },
   {
+    id: 'gunslinger',
+    name: 'Gunslinger',
+    build: {
+      ...PLAIN,
+      ears: 'cushion',
+      chest: 'crate',
+      forearms: 'metal',
+      coat: 'poncho',
+      dye: 'brown',
+      cut: 'boots',
+      cloth: 'striped',
+      bubble: 'goggles',
+      main: '#a98a62',
+      second: '#5e332a',
+    },
+  },
+  {
+    id: 'soldier',
+    name: 'Soldier',
+    build: {
+      ...PLAIN,
+      head: 'crate',
+      eyes: 'straight',
+      ears: 'pebble',
+      chest: 'plates',
+      build: 'big',
+      arms: 'shield',
+      cut: 'boots',
+      cloth: 'dark',
+      bubble: 'steel',
+      main: '#6b6a45',
+      second: '#33291c',
+    },
+  },
+  {
+    id: 'cosmonaut',
     name: 'Cosmonaut',
     build: {
       ...PLAIN,
@@ -437,6 +498,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     },
   },
   {
+    id: 'bulldog',
     name: 'Bulldog',
     build: {
       ...PLAIN,
@@ -461,6 +523,9 @@ export const isDome = (top: RobotBuild['top']): top is 'empty' | 'brain' | 'frog
 /** A hat, which sits on the head; the helmet and the bubble go round all of it. */
 export const isHat = (bubble: RobotBuild['bubble']): bubble is (typeof HATS)[number]['id'] =>
   HATS.some((h) => h.id === bubble);
+/** A helmet, under which nothing of the head shows. */
+export const isHelmet = (bubble: RobotBuild['bubble']): bubble is 'rider' | 'space' =>
+  bubble === 'rider' || bubble === 'space';
 /** What can be worn over this head: a lamp takes no hat. */
 export const wornOver = (head: string) => BUBBLES.filter((o) => !isLamp(head) || !isHat(o.id));
 /** These are aerials, which never go through something worn over the head (`aerial` in kit.ts). */
@@ -508,7 +573,7 @@ export function shuffled(now: RobotBuild, chance: () => number = Math.random): R
     out.bubble = 'none';
   out.size = chance() < 0.25 ? 'short' : 'whole';
   // Mostly painted: that is the look he loves.
-  out.finish = chance() < 0.8 ? 'old' : 'bare';
+  out.finish = chance() < 0.8 ? 'old' : chance() < 0.5 ? 'bare' : 'chrome';
   return out as RobotBuild;
 }
 

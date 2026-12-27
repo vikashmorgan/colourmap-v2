@@ -15,11 +15,11 @@ import { type DomeKind, putDome } from './domes';
 import { EARS, type EarKind } from './ears';
 import { FACES, type FaceKind } from './faces';
 import { type HatKind, putHat } from './hats';
+import { HELMETS, type HelmetKind } from './helmets';
 import { JAW_WINS, JAWS, type JawKind } from './jaws';
 import { beside, hang, type Shop, type Site, shop, type Tone } from './kit';
 import { type LampKind, putLamp } from './lamps';
 import { NECKS, type NeckKind } from './necks';
-import { riderHelmet } from './rider-helmet';
 import { cropped, SKULLS, type SkullKind, shorten, skullSkin, under, type Window } from './skulls';
 import { TONES, type ToneKind } from './tones';
 import { TOPS, type TopKind } from './tops';
@@ -52,9 +52,9 @@ export interface LampRecipe {
   tone: ToneKind | Tone;
 }
 
-/** A rider's helmet over the whole head: none of it shows. */
+/** A helmet over the whole head: none of it shows. */
 export interface HelmetRecipe {
-  helmet: 'rider';
+  helmet: HelmetKind;
   neck?: NeckKind;
   tone: ToneKind | Tone;
 }
@@ -67,6 +67,8 @@ export interface RobotHead {
   update(t: number): void;
   dispose(): void;
 }
+
+const colours = (tone: ToneKind | Tone): Tone => (typeof tone === 'string' ? TONES[tone] : tone);
 
 /** An ear on a skull, looking out from it. */
 export function putEar(s: Site, kind: EarKind, side: number, at: THREE.Vector3, size = 1) {
@@ -90,10 +92,10 @@ export function robotHead(
   r: AnyHead,
   env: THREE.Texture | null,
   fine = true,
-  p: Shop = shop(env, fine),
+  p: Shop = shop(env, fine, colours(r.tone).chrome),
 ): RobotHead {
   const g = new THREE.Group();
-  const t = typeof r.tone === 'string' ? TONES[r.tone] : r.tone;
+  const t = colours(r.tone);
   if ('lamp' in r) {
     if (r.neck) NECKS[r.neck]({ p, g, t }, g);
     putLamp({ p, g, t }, r.lamp, V(0, -0.108, -0.012), 1.18);
@@ -101,7 +103,7 @@ export function robotHead(
   }
   if ('helmet' in r) {
     if (r.neck) NECKS[r.neck]({ p, g, t }, g);
-    riderHelmet({ p, g, t });
+    HELMETS[r.helmet]({ p, g, t });
     return finish(g);
   }
   const full = r.glass || r.hat ? cropped(SKULLS[r.skull]) : SKULLS[r.skull];

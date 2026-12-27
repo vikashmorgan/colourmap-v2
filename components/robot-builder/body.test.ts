@@ -80,6 +80,24 @@ describe('a robot from the choices', () => {
     expect(rider.lamp).toMatchObject({ helmet: 'rider', tone: { plate: DEFAULT_BUILD.main } });
   });
 
+  it('is polished all over when it is chrome, under a space helmet too', () => {
+    const c = choiceOf({ ...DEFAULT_BUILD, finish: 'chrome', bubble: 'space' });
+    expect(c.lamp).toMatchObject({ helmet: 'space', tone: { chrome: true, painted: false } });
+    expect(toneOf({ ...DEFAULT_BUILD, finish: 'bare' })).toMatchObject({ chrome: false });
+    const smooth = (finish: RobotBuild['finish']) => {
+      const r = built({ finish, chest: 'lit', bubble: 'space' });
+      let least = 1;
+      r.group.traverse((o) => {
+        const m = o instanceof THREE.Mesh && (o.material as THREE.MeshStandardMaterial);
+        if (m && m.vertexColors === true && m.metalness > 0.9) least = Math.min(least, m.roughness);
+      });
+      r.dispose();
+      return least;
+    };
+    expect(smooth('chrome')).toBeLessThan(0.2);
+    expect(smooth('bare')).toBeGreaterThan(0.3);
+  });
+
   it("wears the rider's suit in its colour, with no jacket and no thin legs under it", () => {
     const suit = { coat: 'rider', dye: 'ochre' } as const;
     expect(choiceOf({ ...DEFAULT_BUILD, ...suit }).suit?.base).toBe('#b27d22');

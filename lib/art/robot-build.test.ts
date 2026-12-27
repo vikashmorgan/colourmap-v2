@@ -46,7 +46,7 @@ describe('the robot you build', () => {
 
   it('puts no hat on a lamp, nothing on top under a hat, and no aerial in the glass bubble', () => {
     const over = (head: string) => wornOver(head).map((o) => o.id);
-    expect(over('bulb')).toEqual(['none', 'rider', 'glass']);
+    expect(over('bulb')).toEqual(['none', 'rider', 'space', 'glass']);
     expect(over('block').filter(isHat)).toEqual(['goggles', 'flat', 'teeth', 'jungle', 'steel']);
     expect(onTop('teeth').map((o) => o.id)).toEqual(['none']);
     const inGlass = onTop('glass').map((o) => o.id);
@@ -58,7 +58,8 @@ describe('the robot you build', () => {
   });
 
   it('starts from robots made only of parts on offer', () => {
-    expect(new Set(STARTS.map((s) => s.name)).size).toBe(STARTS.length);
+    for (const key of ['id', 'name'] as const)
+      expect(new Set(STARTS.map((s) => s[key])).size).toBe(STARTS.length);
     for (const s of STARTS)
       expect(toBuild({ ...s.build, place: 'day' })).toEqual({ ...s.build, place: 'day' });
   });

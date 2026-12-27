@@ -23,6 +23,8 @@ export interface Tone {
   light: string | null;
   /** Painted, with the metal showing where it is chipped, or bare metal. */
   painted: boolean;
+  /** Bare metal that is polished: chrome. */
+  chrome?: boolean;
   /** A band over the middle of the crown. */
   stripe?: string;
 }
@@ -56,7 +58,7 @@ float wN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 `;
 
 /** Wear drawn by the shader, in metres, so it stays sharp on a skin of few triangles. */
-function wear(m: THREE.MeshStandardMaterial, painted: boolean) {
+function wear(m: THREE.MeshStandardMaterial, painted: boolean, polished = false) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = `varying vec3 vAt;\n${s.vertexShader}`.replace(
       '#include <begin_vertex>',
@@ -69,13 +71,13 @@ function wear(m: THREE.MeshStandardMaterial, painted: boolean) {
         float wA = wN(vAt * 42.) * .62 + wN(vAt * 96.) * .38;
         float wB = wN(vAt * vec3(380., 260., 380.));
         float chip = ${painted ? 'smoothstep(.725, .74, wA * .84 + wB * .2)' : '0.'};
-        diffuseColor.rgb *= mix(.76, 1.1, wA) * mix(.97, 1.03, wB);
+        diffuseColor.rgb *= mix(${polished ? '.93, 1.04' : '.76, 1.1'}, wA) * mix(.97, 1.03, wB);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .05, .036), chip);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + (.5 - wA) * .34 + (wB - .5) * .1, .08, 1.);`,
+        roughnessFactor = clamp(roughnessFactor + ((.5 - wA) * .34 + (wB - .5) * .1) * ${polished ? '.3' : '1.'}, .08, 1.);`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
@@ -83,11 +85,12 @@ function wear(m: THREE.MeshStandardMaterial, painted: boolean) {
         metalnessFactor = mix(metalnessFactor, .85, chip);`,
       );
   };
-  m.customProgramCacheKey = () => `robot-wear-${painted}`;
+  m.customProgramCacheKey = () => `robot-wear-${painted}-${polished}`;
   return m;
 }
 
-export function shop(env: THREE.Texture | null, fine: boolean): Shop {
+/** `chrome`: its bare metal is polished. */
+export function shop(env: THREE.Texture | null, fine: boolean, chrome = false): Shop {
   const kept = new Map<string, THREE.Material>();
   const once = <T extends THREE.Material>(key: string, make: () => T): T => {
     const m = (kept.get(key) as T | undefined) ?? make();
@@ -96,7 +99,7 @@ export function shop(env: THREE.Texture | null, fine: boolean): Shop {
   };
   const look = (painted: boolean, rough?: number) => ({
     metalness: painted ? 0.25 : 0.95,
-    roughness: rough ?? (painted ? 0.5 : 0.34),
+    roughness: rough ?? (painted ? 0.5 : chrome ? 0.16 : 0.34),
     envMap: env,
   });
   return {
@@ -111,11 +114,16 @@ export function shop(env: THREE.Texture | null, fine: boolean): Shop {
             side: THREE.DoubleSide,
           }),
           painted,
+          chrome && !painted,
         ),
       ),
     skin: (painted) =>
       once(`skin ${painted}`, () =>
-        wear(new THREE.MeshStandardMaterial({ vertexColors: true, ...look(painted) }), painted),
+        wear(
+          new THREE.MeshStandardMaterial({ vertexColors: true, ...look(painted) }),
+          painted,
+          chrome && !painted,
+        ),
       ),
     black: () =>
       once(

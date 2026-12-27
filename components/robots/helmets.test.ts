@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { robotHead } from './head';
 
-describe("the rider's helmet", () => {
-  const { group } = robotHead({ helmet: 'rider', neck: 'bellows', tone: 'ochre' }, null, false);
+describe.each(['rider', 'space'] as const)('the %s helmet', (helmet) => {
+  const { group } = robotHead({ helmet, neck: 'bellows', tone: 'ochre' }, null, false);
   const ray = (from: THREE.Vector3, to: THREE.Vector3) => {
     group.updateMatrixWorld(true);
     const hits = new THREE.Raycaster(from, to.clone().sub(from).normalize()).intersectObject(group);
@@ -16,14 +16,14 @@ describe("the rider's helmet", () => {
     const box = new THREE.Box3().setFromObject(group, true);
     const [w, h] = [box.max.x - box.min.x, box.max.y - box.min.y];
     expect(w).toBeGreaterThan(0.22);
-    expect(w).toBeLessThan(0.31);
+    expect(w).toBeLessThan(0.35);
     expect(h).toBeGreaterThan(0.3);
-    expect(box.max.y).toBeLessThan(0.18);
+    expect(box.max.y).toBeLessThan(0.19);
   });
 
-  it('has one black glass from temple to temple, and paint everywhere else', () => {
+  it('has one black glass in front, and paint everywhere else', () => {
     const middle = new THREE.Vector3(0, 0.03, 0);
-    for (const a of [-1.1, -0.5, 0, 0.5, 1.1]) {
+    for (const a of [-0.9, -0.5, 0, 0.5, 0.9]) {
       const m = ray(new THREE.Vector3(Math.sin(a), 0.03, Math.cos(a)), middle);
       expect(m?.clearcoat).toBe(1);
     }
