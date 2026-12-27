@@ -31,6 +31,10 @@ Parts that make a head for any robot of the space game: `components/robots/`.
   compartment, so they look a bit more smaller heads, but they're cool."
 - 2026-12-27, 09:51: "some neon eyes with one neon circle and black glass inside or two outer neon circles
   around the lens like some of the reactors we had. With black lens inside."
+- 2026-12-27, 09:56: "with a glass dome on top. Some of those with like a brain inside the glass dome, or a
+  frog inside the glass dome, and another head which … it's like a lamp on top of his head, or the whole head
+  is just a lamp, and it doesn't have eyes on it or extra elements because it's more simple … a classic genius
+  lamp … the symbol of ideas, or … the one you use for music amps … more like long pills."
 
 ## Rules
 
@@ -63,6 +67,15 @@ two ears may differ, or one side may be bare. Gears, reels, turbines, drums and 
 
 `short: true` in a recipe takes away the part under the eyes, on every skull. The head stands lower on the
 same neck and has no mouth: a `jaw` in the same recipe is left out.
+
+## Glass domes and lamps
+
+`glass: 'empty' | 'brain' | 'frog'` in a recipe cuts any skull flat over its eyes and puts a glass dome on it,
+as wide as the skull lets it be; `tops` are left out then. It goes with `short` too.
+
+`tops: ['bulb']` or `['valve']` stands a small lamp on a head: a light bulb, or the long tube of a music
+amplifier. `{ lamp: 'bulb' | 'valve', neck, tone }` is a whole head that is only a lamp, with no eyes, ears or
+mouth (`LAMP_HEADS`). They glow in the robot's own light.
 
 ## How they are used
 

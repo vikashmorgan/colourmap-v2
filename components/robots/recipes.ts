@@ -10,7 +10,7 @@
  * Robot Mafia cream paint and red light.
  */
 
-import type { Recipe } from './head';
+import type { LampRecipe, Recipe } from './head';
 
 export interface Made extends Recipe {
   id: number;
@@ -560,4 +560,89 @@ export const HEADS: Made[] = [
     tone: 'white',
     short: true,
   },
+  {
+    id: 53,
+    name: 'Brain',
+    group: 'rebels',
+    skull: 'block',
+    face: 'neon',
+    ears: 'dome',
+    neck: 'bellows',
+    tone: 'yellow',
+    glass: 'brain',
+  },
+  {
+    id: 54,
+    name: 'Frog',
+    group: 'rebels',
+    skull: 'hammer',
+    face: 'lone',
+    ears: 'dome',
+    neck: 'bellows',
+    tone: 'white',
+    glass: 'frog',
+  },
+  {
+    id: 55,
+    name: 'Brain crate',
+    group: 'rebels',
+    skull: 'crate',
+    face: 'straight',
+    ears: 'dome',
+    neck: 'bellows',
+    tone: 'greenYellow',
+    glass: 'brain',
+  },
+  {
+    id: 56,
+    name: 'Frog tin',
+    group: 'rebels',
+    skull: 'tin',
+    face: 'lines',
+    ears: 'dome',
+    neck: 'bellows',
+    tone: 'ochre',
+    glass: 'frog',
+  },
+  {
+    id: 57,
+    name: 'Empty dome',
+    group: 'rebels',
+    skull: 'bulldog',
+    face: 'lone',
+    ears: 'pebble',
+    neck: 'bellows',
+    tone: 'whiteRed',
+    glass: 'empty',
+  },
+  {
+    id: 58,
+    name: 'Bright idea',
+    group: 'rebels',
+    skull: 'block',
+    face: 'lone',
+    ears: 'dome',
+    neck: 'bellows',
+    tone: 'ochre',
+    short: true,
+    tops: ['bulb'],
+  },
+  {
+    id: 59,
+    name: 'Amplifier',
+    group: 'rebels',
+    skull: 'crate',
+    face: 'straight',
+    ears: 'cushion',
+    neck: 'bellows',
+    tone: 'yellow',
+    short: true,
+    tops: ['valve'],
+  },
+];
+
+/** Heads that are only a lamp, numbered on from the others. */
+export const LAMP_HEADS: (LampRecipe & { id: number; name: string })[] = [
+  { id: 60, name: 'Light bulb', lamp: 'bulb', neck: 'bellows', tone: 'yellow' },
+  { id: 61, name: 'Amplifier tube', lamp: 'valve', neck: 'bellows', tone: 'ochre' },
 ];
