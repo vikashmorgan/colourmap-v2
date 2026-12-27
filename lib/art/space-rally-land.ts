@@ -231,7 +231,7 @@ export const COURSE_CLEAR = 100;
 const EDGE = { x0: -2170, x1: 1020, z0: -3860, z1: -1330 };
 
 /** Red buttes in ridges: walls along the outside of the loop, a few islands inside it. */
-export const BUTTES: Butte[] = (() => {
+const ROCKS: Butte[] = (() => {
   const r = chance(97);
   const out: Butte[] = [];
   const add = (x: number, z: number, rad: number, h: number) => {
@@ -262,19 +262,6 @@ export const BUTTES: Butte[] = (() => {
   return out;
 })();
 
-/** How high a butte's rock is solid: a ship over its top flies free. */
-export function rallySolids(ground: number): MarsSolid[] {
-  return BUTTES.map((b) => ({
-    kind: 'column',
-    x: b.x,
-    z: b.z,
-    r: b.r,
-    y0: ground,
-    y1: ground + b.h,
-    tag: 'rally-butte',
-  }));
-}
-
 /* ── Water and jumps ───────────────────────────────────────── */
 
 /** The shallow lake the loop splashes through, and its surface over the desert floor. */
@@ -293,9 +280,10 @@ export interface Jump {
   h: number;
 }
 
-/** Dunes across the way with a long face and a short back: take them fast and you fly. */
-export const JUMPS: Jump[] = [0.14, 0.36, 0.52, 0.93].map((u, i) => {
-  const c = courseAt(u * COURSE_LENGTH);
+/** Dunes across the way with a long face and a short back: take them fast and you fly. Each lies in
+ * a dip, so you come down on the hill beyond it and not over its far side. */
+export const JUMPS: Jump[] = [780, 2400, 5330, 6660].map((s, i) => {
+  const c = courseAt(s);
   return { ...c, h: 9 + (i % 2) * 2.5 };
 });
 const JUMP = { up: 125, down: 42, half: 105 };
@@ -314,6 +302,169 @@ function jumpHeight(x: number, z: number): number {
   return h;
 }
 
+/* ── Domes by the way ──────────────────────────────────────── */
+
+export interface Camp {
+  x: number;
+  z: number;
+  /** Turned so its front (+x) faces the loop. */
+  turn: number;
+  size: number;
+}
+
+/** Copper dome camps beside the loop, in the gaps between the rock. */
+export const CAMPS: Camp[] = (() => {
+  const out: Camp[] = [];
+  for (const [u, side] of [
+    [0.09, -1],
+    [0.27, 1],
+    [0.45, -1],
+    [0.66, 1],
+    [0.84, -1],
+  ] as const) {
+    // Slide along the way until there is open sand for it.
+    for (let k = 0; k < 40; k++) {
+      const c = courseAt(u * COURSE_LENGTH + k * 40);
+      const off = 150;
+      const x = c.x + side * Math.cos(c.yaw) * off;
+      const z = c.z - side * Math.sin(c.yaw) * off;
+      const free =
+        lakeAt(x, z) === 0 &&
+        nearCourse(x, z).off > 130 &&
+        ROCKS.every((b) => Math.hypot(b.x - x, b.z - z) > b.r + 55);
+      if (!free) continue;
+      out.push({ x, z, turn: Math.atan2(-(c.z - z), c.x - x), size: 24 + 6 * (out.length % 3) });
+      break;
+    }
+  }
+  return out;
+})();
+
+/* ── The lie of the land ───────────────────────────────────── */
+
+/** Ground made level for something to be built on: `r` metres round it, easing out over as much. */
+export interface Yard {
+  x: number;
+  z: number;
+  r: number;
+  /** How far it is raised over the lie of the land (m). */
+  lift?: number;
+}
+
+/** Beside the loop at `s`, `off` metres to its side (+ or -). */
+export function beside(s: number, off: number): { x: number; z: number; yaw: number } {
+  const c = courseAt(s);
+  return { x: c.x + Math.cos(c.yaw) * off, z: c.z - Math.sin(c.yaw) * off, yaw: c.yaw };
+}
+
+/** The factories' yards: how far along the loop, and on which side. Nothing else stands in one. */
+export const FACTORY_YARDS = [
+  { s: 3920, side: -1 },
+  { s: 3010, side: 1 },
+  { s: 900, side: 1 },
+] as const;
+export const FACTORY_OFF = 172;
+
+/** The dark mines (components/space/rally-mines.ts): what each is, and the yard it stands in. */
+export type MineKind = 'dome' | 'digger' | 'hulk' | 'headframe' | 'rigs' | 'village';
+export interface Mine extends Yard {
+  kind: MineKind;
+  /** Turned so its front (+x) faces the loop. */
+  turn: number;
+  /** How much bigger it is built than it is drawn. */
+  size: number;
+}
+
+function mine(kind: MineKind, s: number, off: number, r: number, size: number, lift = 0): Mine {
+  const p = beside(s, off);
+  const c = courseAt(s);
+  return { kind, x: p.x, z: p.z, r, size, lift, turn: Math.atan2(-(c.z - p.z), c.x - p.x) };
+}
+
+/** Each stands where the way turns your eyes: at the end of a straight, or past a bend's edge, up
+ * level with the bank there. The hulk stands on the line from the first straight to the low sun. */
+export const MINES: Mine[] = [
+  mine('digger', 1650, -204, 96, 1.25, 8),
+  { kind: 'hulk', x: 420, z: -3470, r: 104, size: 1.3, lift: 24, turn: Math.PI - 0.1 },
+  mine('dome', 2700, 246, 112, 1.35, 44),
+  mine('headframe', 4120, -278, 104, 1.3, 10),
+  mine('rigs', 6700, 178, 62, 1.25, 6),
+  mine('village', 7260, 214, 104, 1.4, 36),
+];
+
+/** The rock that stands clear of the mines. */
+export const BUTTES: Butte[] = ROCKS.filter((b) =>
+  MINES.every((m) => Math.hypot(b.x - m.x, b.z - m.z) > b.r + m.r * 0.94),
+);
+
+const YARDS: Yard[] = [
+  ...MINES,
+  ...FACTORY_YARDS.map((f) => ({ ...beside(f.s, f.side * FACTORY_OFF), r: 88 })),
+  ...CAMPS.map((c) => ({ x: c.x, z: c.z, r: 42 })),
+];
+
+/** How steeply the way leans into its hardest bends (rise over run), and where the bank is highest
+ * past the edge of the way before it falls away again. */
+export const BANK = { most: 0.34, crest: WAY_HALF + 20, foot: WAY_HALF + 135 };
+
+/** How the way leans at every point of the loop: + is higher on the + side. Evened out along the
+ * way, so you roll into a bend and out of it. */
+const LEAN: number[] = (() => {
+  const n = COURSE.length;
+  const yaw = (i: number) => courseAt((((i % n) + n) % n) * COURSE_STEP).yaw;
+  const bend = COURSE.map((_, i) => {
+    let d = yaw(i + 4) - yaw(i - 4);
+    d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2;
+    return d / (8 * COURSE_STEP);
+  });
+  return bend.map((_, i) => {
+    let sum = 0;
+    let all = 0;
+    for (let k = -12; k <= 12; k++) {
+      const w = 13 - Math.abs(k);
+      sum += w * bend[(i + k + n) % n];
+      all += w;
+    }
+    // Turning toward + (yaw growing) throws you to -, so that is the side that rises.
+    return Math.max(-BANK.most, Math.min(BANK.most, (-sum / all) * 105));
+  });
+})();
+
+/** The lean of the way at `s` metres along the loop. */
+export function leanAt(s: number): number {
+  const n = LEAN.length;
+  const u = (((s / COURSE_STEP) % n) + n) % n;
+  const i = Math.floor(u);
+  return LEAN[i] + (LEAN[(i + 1) % n] - LEAN[i]) * (u - i);
+}
+
+/** The sand banked up along the outside of a bend: a slope across the way, a crest past its edge
+ * and a long fall behind it. */
+function bankHeight(s: number, off: number): number {
+  const lean = leanAt(s);
+  const out = off * Math.sign(lean);
+  const up = Math.abs(lean) * (Math.min(out, BANK.crest) + WAY_HALF);
+  // It rises softly from the inside edge.
+  const rise = up > 0 ? up * smooth(-WAY_HALF, -WAY_HALF + 34, out) : 0;
+  return rise * smooth(BANK.foot, BANK.crest, out);
+}
+
+/** Long hills the loop climbs and drops over, crossed at a slant so they tip you sideways too. */
+function hillAt(x: number, z: number): number {
+  const long = Math.sin(x * 0.0071 + z * 0.0046 + 0.9 * Math.sin(z * 0.0031 + 1));
+  const cross = Math.sin(z * 0.0105 - x * 0.0062 + 2 + 0.7 * Math.sin(x * 0.0043));
+  return 31 + 24 * long + 7 * cross;
+}
+
+/** Dunes over the open sand: a long back to the wind and a short steep lee under a sharp crest. */
+function duneAt(x: number, z: number): number {
+  const u = (x * 0.92 + z * 0.39) / 230 + 0.34 * Math.sin(z * 0.0083) + 0.16 * Math.sin(x * 0.013);
+  const f = u - Math.floor(u);
+  const ridge = f < 0.7 ? smooth(0, 0.7, f) ** 1.2 : 1 - smooth(0.7, 1, f);
+  const stands = 0.5 + 0.5 * Math.sin(z * 0.0121 + 2 * Math.sin(x * 0.0037));
+  return 19 * ridge * (0.25 + 0.75 * stands);
+}
+
 /* ── The sand ──────────────────────────────────────────────── */
 
 /** The square of plain the sand is worked out over, once, and the size of its cells. */
@@ -325,12 +476,37 @@ export const PLAIN_H = Math.round((PLAIN.z1 - PLAIN.z0) / PLAIN.cell) + 1;
 const SINKS = { from: 480, to: 660 };
 const SUNK = -70;
 
+/** The hills and dunes with nothing built on them: they lie down toward the lake and the plain's
+ * edges, where the old desert takes over. */
+function openLand(x: number, z: number, off: number): number {
+  const shore = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
+  const wild =
+    smooth(1.15, 2.3, shore) * smooth(960, 760, x) * smooth(SINKS.from + 60, SINKS.from - 150, off);
+  const wave = 0.5 + 0.25 * Math.sin(x * 0.0071 + 1.3 * Math.sin(z * 0.0043));
+  return (
+    10 + 5 * wave + wild * (hillAt(x, z) + duneAt(x, z) * smooth(WAY_HALF + 8, WAY_HALF + 110, off))
+  );
+}
+
 /** The sand's height, sinking out of sight under the old desert at the plain's edge. */
 function sandAt(x: number, z: number, off: number): number {
   if (off > SINKS.to) return SUNK;
-  const swell =
-    0.5 + 0.25 * Math.sin(x * 0.0071 + 1.3 * Math.sin(z * 0.0043)) + 0.25 * Math.sin(z * 0.0093);
-  let h = 8 + 9 * swell;
+  let h = openLand(x, z, off);
+  const wet = lakeAt(x, z);
+  const pan = 1 - Math.hypot((x - LAKE.x) / (LAKE.rx * 1.35), (z - LAKE.z) / (LAKE.rz * 1.35));
+  if (off < BANK.foot + 20) {
+    const c = onCourse(x, z);
+    h += bankHeight(c.s, c.off);
+    // The magma has cut itself a trough.
+    if (off < 130) h -= 1.6 * smooth(4, -8, hotAt(c.s, c.off));
+  }
+  // Level ground under whatever is built.
+  for (const y of YARDS) {
+    const d = Math.hypot(x - y.x, z - y.z);
+    if (d > y.r * 1.9) continue;
+    const level = openLand(y.x, y.z, WAY_HALF) + (y.lift ?? 0);
+    h += (level - h) * smooth(y.r * 1.9, y.r, d) * smooth(WAY_HALF, WAY_HALF + 40, off);
+  }
   // Sand banked at the foot of the rock.
   for (const b of BUTTES) {
     if (Math.abs(x - b.x) > b.r + 70 || Math.abs(z - b.z) > b.r + 70) continue;
@@ -338,15 +514,8 @@ function sandAt(x: number, z: number, off: number): number {
     if (d < 70) h += 11 * smooth(70, -8, d);
   }
   h += jumpHeight(x, z);
-  // The magma has cut itself a trough.
-  if (off < 130) {
-    const c = onCourse(x, z);
-    h -= 1.6 * smooth(4, -8, hotAt(c.s, c.off));
-  }
   // The lake lies in a level pan.
-  const wet = lakeAt(x, z);
-  const d = 1 - Math.hypot((x - LAKE.x) / (LAKE.rx * 1.35), (z - LAKE.z) / (LAKE.rz * 1.35));
-  if (d > 0) h += (LAKE.level + 0.2 - 1.4 * wet ** 0.6 - h) * smooth(0, 0.22, d);
+  if (pan > 0) h += (LAKE.level + 0.2 - 1.4 * wet ** 0.6 - h) * smooth(0, 0.22, pan);
   const inside =
     smooth(SINKS.to, SINKS.from, off) *
     smooth(PLAIN.x0 + 30, PLAIN.x0 + 240, x) *
@@ -394,43 +563,68 @@ export function rallyFloor(x: number, z: number): number {
   return Math.max(0, y);
 }
 
-/* ── Domes by the way ──────────────────────────────────────── */
+/** What a butte stands on: sunk into the hill, so its lower side is not left hanging. */
+export const butteFoot = (b: Butte): number => rallyFloor(b.x, b.z) - 6 - b.r * 0.2;
 
-export interface Camp {
-  x: number;
-  z: number;
-  /** Turned so its front (+x) faces the loop. */
-  turn: number;
-  size: number;
+/** How high a butte's rock is solid: a ship over its top flies free. */
+export function rallySolids(ground: number): MarsSolid[] {
+  return BUTTES.map((b) => ({
+    kind: 'column',
+    x: b.x,
+    z: b.z,
+    r: b.r,
+    y0: ground,
+    y1: ground + butteFoot(b) + b.h,
+    tag: 'rally-butte',
+  }));
 }
 
-/** Copper dome camps beside the loop, in the gaps between the rock. */
-export const CAMPS: Camp[] = (() => {
-  const out: Camp[] = [];
-  for (const [u, side] of [
-    [0.09, -1],
-    [0.27, 1],
-    [0.45, -1],
-    [0.66, 1],
-    [0.84, -1],
-  ] as const) {
-    // Slide along the way until there is open sand for it.
-    for (let k = 0; k < 40; k++) {
-      const c = courseAt(u * COURSE_LENGTH + k * 40);
-      const off = 150;
-      const x = c.x + side * Math.cos(c.yaw) * off;
-      const z = c.z - side * Math.sin(c.yaw) * off;
-      const free =
-        lakeAt(x, z) === 0 &&
-        nearCourse(x, z).off > 130 &&
-        BUTTES.every((b) => Math.hypot(b.x - x, b.z - z) > b.r + 55);
-      if (!free) continue;
-      out.push({ x, z, turn: Math.atan2(-(c.z - z), c.x - x), size: 24 + 6 * (out.length % 3) });
-      break;
-    }
-  }
-  return out;
-})();
+/** What of the mines you can hit: how far from its middle, how wide and how high each part is, in
+ * the frame it is drawn in. */
+const MINE_PARTS: Record<MineKind, [number, number, number, number][]> = {
+  dome: [
+    [0, 0, 70, 66],
+    [76, 0, 20, 30],
+  ],
+  digger: [
+    [-6, 0, 24, 40],
+    [40, 34, 24, 44],
+  ],
+  hulk: [[0, 0, 76, 120]],
+  headframe: [
+    [-6, 0, 24, 108],
+    [-8, -52, 28, 48],
+    [-62, 0, 22, 18],
+  ],
+  rigs: [
+    [6, -24, 14, 90],
+    [-14, 26, 14, 68],
+    [-36, -8, 19, 16],
+  ],
+  village: [
+    [0, 0, 40, 32],
+    [14, 0, 66, 18],
+    [-46, -10, 24, 60],
+  ],
+};
+
+export function mineSolids(ground: number): MarsSolid[] {
+  return MINES.flatMap((m) => {
+    const [c, s] = [Math.cos(m.turn), Math.sin(m.turn)];
+    const floor = ground + rallyFloor(m.x, m.z);
+    return MINE_PARTS[m.kind].map(
+      ([a, b, r, h]): MarsSolid => ({
+        kind: 'column',
+        x: m.x + (c * a + s * b) * m.size,
+        z: m.z + (c * b - s * a) * m.size,
+        r: r * m.size,
+        y0: ground,
+        y1: floor + h * m.size,
+        tag: 'rally-mine',
+      }),
+    );
+  });
+}
 
 /** A gate's two feet stand this far outside its opening, on a round base this wide. */
 export const GATE_FOOT = { out: 9, r: 8 };
@@ -452,6 +646,7 @@ export type Spot3 = [number, number, number];
 export function campSolids(ground: number): MarsSolid[] {
   const g = GATES[0];
   return [
+    ...mineSolids(ground),
     ...GATES.slice(1).flatMap((k) =>
       gateFeet(k).map(
         ([x, y, z]): MarsSolid => ({
@@ -487,7 +682,8 @@ export function campSolids(ground: number): MarsSolid[] {
     ...[-1, 1].map((side): MarsSolid => {
       const x = g.x + Math.cos(g.yaw) * side * (START_HALF + 14);
       const z = g.z - Math.sin(g.yaw) * side * (START_HALF + 14);
-      return { kind: 'column', x, z, r: 17, y0: ground, y1: ground + 75, tag: 'rally-start' };
+      const y1 = ground + rallyFloor(x, z) + 62;
+      return { kind: 'column', x, z, r: 17, y0: ground, y1, tag: 'rally-start' };
     }),
   ];
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUTTE_SHAPES,
   BUTTES,
+  beside,
   CAMPS,
   COURSE,
   COURSE_CLEAR,
@@ -18,6 +19,9 @@ import {
   JUMPS,
   LAKE,
   lakeAt,
+  leanAt,
+  MINES,
+  mineSolids,
   nearCourse,
   onCourse,
   PLAIN,
@@ -29,6 +33,9 @@ import {
   rallySolids,
   WAY_HALF,
 } from './space-rally-land';
+
+/** How far before a jump's crest its face begins (m). */
+const JUMP_UP = 125;
 
 describe('the loop', () => {
   it('is closed, with evenly spaced points', () => {
@@ -96,6 +103,34 @@ describe('what stands on the plain', () => {
         for (const b of BUTTES) expect(Math.hypot(x - b.x, z - b.z)).toBeGreaterThan(b.r + 6);
         for (const c of CAMPS) expect(Math.hypot(x - c.x, z - c.z)).toBeGreaterThan(c.size + 8);
       }
+  });
+});
+
+describe('the mines', () => {
+  it('stand on level ground, clear of the way, the rock, the lake and each other', () => {
+    expect(new Set(MINES.map((m) => m.kind)).size).toBe(6);
+    for (const m of MINES) {
+      expect(nearCourse(m.x, m.z).off - m.r).toBeGreaterThan(WAY_HALF + 20);
+      expect(lakeAt(m.x, m.z)).toBe(0);
+      for (const b of BUTTES) expect(Math.hypot(b.x - m.x, b.z - m.z)).toBeGreaterThan(b.r);
+      for (const o of [...MINES, ...CAMPS])
+        if (o !== m) expect(Math.hypot(o.x - m.x, o.z - m.z)).toBeGreaterThan(m.r + 30);
+      const y = rallyFloor(m.x, m.z);
+      for (let a = 0; a < 6; a++) {
+        const [x, z] = [m.x + Math.cos(a) * m.r * 0.6, m.z + Math.sin(a) * m.r * 0.6];
+        expect(Math.abs(rallyFloor(x, z) - y)).toBeLessThan(6);
+      }
+    }
+  });
+
+  it('are solid, and nothing of them reaches the way', () => {
+    const solids = mineSolids(-320);
+    expect(solids.length).toBeGreaterThan(MINES.length);
+    for (const s of solids) {
+      if (s.kind !== 'column') throw new Error('a column');
+      expect(nearCourse(s.x, s.z).off - s.r).toBeGreaterThan(WAY_HALF + 10);
+      expect(s.y1).toBeGreaterThan(-320 + rallyFloor(s.x, s.z));
+    }
   });
 });
 
@@ -167,9 +202,41 @@ describe('the sand', () => {
   it('rises to a dune and drops off behind it', () => {
     for (const j of JUMPS) {
       const at = (d: number) => rallyFloor(j.x + Math.sin(j.yaw) * d, j.z + Math.cos(j.yaw) * d);
-      expect(at(0)).toBeGreaterThan(at(-120) + 3);
-      expect(at(0)).toBeGreaterThan(at(60) + 3);
+      // Over the lie of the hill it stands on, face and back.
+      expect(at(0)).toBeGreaterThan((at(-JUMP_UP) * 45 + at(45) * JUMP_UP) / (JUMP_UP + 45) + 4);
+      expect(at(0)).toBeGreaterThan(at(45) + 3);
     }
+  });
+
+  it('climbs and drops along the way, by tens of metres', () => {
+    const ys = Array.from({ length: COURSE_LENGTH / 10 }, (_, i) => {
+      const c = courseAt(i * 10);
+      return rallyFloor(c.x, c.z);
+    });
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(50);
+    // Steep enough to feel, never a wall.
+    const steep = ys.map((y, i) => Math.abs(ys[(i + 1) % ys.length] - y) / 10);
+    expect(steep.filter((v) => v > 0.08).length).toBeGreaterThan(ys.length / 4);
+    expect(Math.max(...steep)).toBeLessThan(0.55);
+  });
+
+  it('banks its bends: the outside is the high side', () => {
+    let banked = 0;
+    for (let s = 0; s < COURSE_LENGTH; s += 20) {
+      if (Math.abs(leanAt(s)) < 0.2 || lakeAt(courseAt(s).x, courseAt(s).z) > 0) continue;
+      const [a, b] = [courseAt(s - 60).yaw, courseAt(s + 60).yaw];
+      const turn = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+      expect(Math.sign(leanAt(s))).toBe(-Math.sign(turn));
+      banked++;
+    }
+    expect(banked).toBeGreaterThan(30);
+    expect(leanAt(COURSE_LENGTH + 40)).toBeCloseTo(leanAt(40), 6);
+    // At the bend after the straight you ride well tilted.
+    const [low, high] = [-30, 30].map((off) => {
+      const p = beside(2620, off);
+      return rallyFloor(p.x, p.z);
+    });
+    expect(high - low).toBeGreaterThan(12);
   });
 
   it('holds a lake shallow enough to drive through', () => {

@@ -36,6 +36,13 @@ export const CLAY: Record<Tone, string> = {
   burnt: '#8f4a2c',
   iron: '#38241a',
 };
+/** The same four tones in soot and umber, for the mines by the rally's track (rally-mines.ts). */
+export const UMBER: Record<Tone, string> = {
+  sand: '#9a6a44',
+  copper: '#55331f',
+  burnt: '#3f2517',
+  iron: '#25170f',
+};
 /** One gold for a whole golden dome: shell, ribs, rims and what shows through its gaps. */
 export const ONE_GOLD = '#f2b440';
 /** Gold takes more of the sky than worn copper does. */
@@ -51,6 +58,14 @@ const WEAR = {
     stain: '0.34',
     patchy: '1.0',
     glow: '1.0, 0.37, 0.1',
+  },
+  umber: {
+    dust: '0.30, 0.165, 0.085',
+    bare: '0.62, 0.33, 0.16',
+    settled: '0.4',
+    stain: '0.42',
+    patchy: '0.8',
+    glow: '2.6, 1.0, 0.27',
   },
   gold: {
     dust: '0.95, 0.62, 0.22',

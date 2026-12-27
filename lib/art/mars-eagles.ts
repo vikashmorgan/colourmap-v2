@@ -82,7 +82,7 @@ export const SKY_KETTLES: Kettle[] = [
   {
     x: -860,
     z: -3350,
-    high: 140,
+    high: 200,
     eagles: [
       { r: 110, up: 0, span: 57, at: 1.2 },
       { r: 80, up: 30, span: 47, at: 4.3 },

@@ -59,6 +59,11 @@ export interface RaceTrack {
   on(x: number, z: number): { s: number; off: number };
   /** Heights from the desert floor. */
   floor(x: number, z: number): number;
+  /** How hard a racer holds the ground when it falls away (m/s²): past that it flies. As light as
+   * it falls, unless told. */
+  hug?: number;
+  /** How hard it falls once it flies, where hills would keep it up too long (m/s²). */
+  pull?: number;
   /** How deep in water a place is (0 dry), and its surface. */
   water(x: number, z: number): number;
   level: number;
@@ -85,6 +90,8 @@ export const RALLY_TRACK: RaceTrack = {
   at: courseAt,
   on: onCourse,
   floor: rallyFloor,
+  hug: 62,
+  pull: 33,
   water: lakeAt,
   level: LAKE.level,
   hotAt,

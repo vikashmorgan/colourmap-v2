@@ -23,7 +23,7 @@ import {
   PUMPS,
   PYLONS,
 } from '@/lib/art/space-rally-works';
-import { copperSkin, Forge, halos } from './copper';
+import { copperSkin, Forge, halos, UMBER } from './copper';
 import { bandDome, cup } from './flat-domes';
 import { AIR, AIR_GLSL } from './mars-air';
 
@@ -306,10 +306,11 @@ export function worksView(): WorksView {
   const metal = copperSkin();
   const time = { value: 0 };
   const spills: Forge['spills'] = [];
-  const settle = (build: (f: Forge) => void) => {
-    const f = new Forge();
+  const dark = copperSkin('umber');
+  const settle = (build: (f: Forge) => void, mine = false) => {
+    const f = mine ? new Forge(false, UMBER) : new Forge();
     build(f);
-    group.add(f.finish(sun, [], f.spills, metal));
+    group.add(f.finish(sun, [], f.spills, mine ? dark : metal));
     spills.push(...f.spills);
   };
 
@@ -330,7 +331,7 @@ export function worksView(): WorksView {
       f.at(w.x, y, w.z, w.turn, () => factory(f));
       const [c, s] = [Math.cos(w.turn), Math.sin(w.turn)];
       feed(f, [w.x + c * 7, y + 3, w.z - s * 7], w.feed);
-    });
+    }, true);
     for (const [a, b, d] of STACKS)
       stacks.push(
         new THREE.Vector3(a, MARS_GROUND + y + b, d)

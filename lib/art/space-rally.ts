@@ -348,8 +348,11 @@ function drive(
     c.yaw = wrapAngle(c.yaw - c.swing * dt);
     if (c.air) c.heading = wrapAngle(c.heading - c.swing * AIR_STEER * dt);
   }
-  // A car has no grip in the air: the nose turns a little, the way it goes does not.
-  else c.yaw = wrapAngle(c.yaw - turn * t.turn * (c.air ? 0.35 : brake ? 1.35 : 1) * dt);
+  // A rival has less hold on the air than you: its nose turns a little, and the way it goes less.
+  else {
+    c.yaw = wrapAngle(c.yaw - turn * t.turn * (c.air ? 0.35 : brake ? 1.35 : 1) * dt);
+    if (c.air) c.heading = wrapAngle(c.heading - turn * t.turn * 0.25 * dt);
+  }
   const slide = wrapAngle(c.yaw - c.heading);
   if (!c.air) c.heading = wrapAngle(c.heading + slide * Math.min(1, dt * (brake ? 1.9 : 3.4)));
   // The flame pushes harder than the engine pulls; a slide scrubs speed off.
@@ -392,7 +395,7 @@ function drive(
   const floor = restAt(track, c.id, x, z);
   let y = c.pos[1];
   if (c.air) {
-    c.vy -= RALLY_G * dt;
+    c.vy -= (track.pull ?? RALLY_G) * dt;
     y += c.vy * dt;
     if (y <= floor) {
       y = floor;
@@ -401,7 +404,8 @@ function drive(
       c.vy = 0;
     }
   } else {
-    const fall = c.vy - RALLY_G * dt;
+    // Over a long hill it holds the sand; only a crest that drops away quicker lets it fly.
+    const fall = c.vy - (track.hug ?? RALLY_G) * dt;
     if (y + fall * dt > floor + 0.05 && c.vy > 3) {
       c.air = true;
       c.vy = fall;

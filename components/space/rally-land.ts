@@ -12,6 +12,7 @@ import { MARS_GROUND } from '@/lib/art/space';
 import {
   BUTTE_SHAPES,
   BUTTES,
+  butteFoot,
   CAMPS,
   COURSE_LENGTH,
   courseAt,
@@ -27,7 +28,7 @@ import {
   START_HALF,
   WAY_HALF,
 } from '@/lib/art/space-rally-land';
-import { copperSkin, Forge, halos, PULSE } from './copper';
+import { copperSkin, Forge, halos, PULSE, UMBER } from './copper';
 import { antennaMast, bandDome, domeCluster, domeTower, eyeDome, whips } from './flat-domes';
 import { inAir } from './mars-air';
 import { SAND, SAND_GLSL } from './mars-dunes';
@@ -433,7 +434,7 @@ export function buttes(around = AROUND.desk): THREE.Group {
       if (mine.length === 0) continue;
       const mesh = new THREE.InstancedMesh(shape, mat, mine.length);
       mine.forEach((b, i) => {
-        o.position.set(b.x, MARS_GROUND, b.z);
+        o.position.set(b.x, MARS_GROUND + butteFoot(b), b.z);
         o.scale.set(b.r, b.h, b.r);
         o.rotation.y = b.turn;
         o.updateMatrix();
@@ -511,7 +512,9 @@ export function lake(): THREE.Mesh {
       key: 'rally-lake',
       uniforms: {
         uRock: {
-          value: near.map((b) => new THREE.Vector4(b.x, b.z, b.r * 0.94, MARS_GROUND + b.h * 0.93)),
+          value: near.map(
+            (b) => new THREE.Vector4(b.x, b.z, b.r * 0.94, MARS_GROUND + butteFoot(b) + b.h * 0.93),
+          ),
         },
       },
       pars: `uniform vec4 uRock[${MIRRORED}];`,
@@ -614,16 +617,18 @@ export function camps(time: { value: number }): THREE.Group {
   const group = new THREE.Group();
   const sun = new THREE.Vector3(...MARS_LIGHT);
   const metal = copperSkin();
+  const dark = copperSkin('umber');
   const spills: Forge['spills'] = [];
-  const settle = (f: Forge) => {
-    group.add(f.finish(sun, [], f.spills, metal));
+  const settle = (f: Forge, skin = metal) => {
+    group.add(f.finish(sun, [], f.spills, skin));
     spills.push(...f.spills);
   };
   CAMPS.forEach((c, i) => {
-    const f = new Forge();
+    // Dark as the mines they belong to.
+    const f = new Forge(false, UMBER);
     f.at(c.x, rallyFloor(c.x, c.z) - 1.5, c.z, c.turn, () => {
       if (i % 3 === 0) domeCluster(f, c.size);
-      // One golden dome by the way, the rest copper.
+      // One golden dome by the way, the rest dark.
       else if (i === 1) f.gilded(() => eyeDome(f, c.size));
       else if (i % 3 === 1) eyeDome(f, c.size);
       else bandDome(f, c.size);
@@ -631,7 +636,7 @@ export function camps(time: { value: number }): THREE.Group {
       f.at(-c.size * 1.6, 0, -c.size * 0.4, 0.9, () => antennaMast(f, c.size * 1.5, c.size * 0.4));
       f.at(-c.size * 0.4, 0, -c.size * 1.7, 0, () => whips(f, c.size * 1.1));
     });
-    settle(f);
+    settle(f, dark);
   });
   // The start: two dome towers and a crescent of copper lattice between them, high over the line.
   const g = GATES[0];

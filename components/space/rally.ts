@@ -15,6 +15,7 @@ import { CARS } from './rally-cars';
 import { type FireView, fireView, mouthsCopper } from './rally-fire';
 import { Dust } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
+import { type MinesView, minesView } from './rally-mines';
 import { type WayView, wayView } from './rally-way';
 import { type WorksView, worksView } from './rally-works';
 import { later } from './slices';
@@ -28,6 +29,7 @@ export class RallyView {
   /** The four of you, and what you throw up. */
   private pack: RacePack;
   private works: WorksView = worksView();
+  private mines: MinesView;
   /** The gates, the lamps along the track and what the magma throws up. */
   private way: WayView;
   /** The fires that go off as you race past. */
@@ -62,7 +64,9 @@ export class RallyView {
       mouthsCopper,
     ])
       later(() => this.group.add(make()));
+    this.mines = minesView(this.time);
     this.group.add(this.way.group, this.fire.group, this.works.group, this.smoke.points);
+    this.group.add(this.mines.group);
     this.group.add(...this.crystals.map((c) => c.group));
     this.group.add(this.pack.group);
   }
@@ -71,6 +75,7 @@ export class RallyView {
   update(rally: Rally | null, t: number, dt: number, tall: number, camera?: THREE.Camera) {
     this.time.value = t;
     this.works.update(t);
+    this.mines.update(t);
     this.way.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     this.heard = this.fire.update(rally, t, dt);
     if (camera) for (const c of this.crystals) c.update(t, camera);

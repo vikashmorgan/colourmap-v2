@@ -150,6 +150,18 @@ describe('the race', () => {
     expect(said(seen, 'lap')).toHaveLength(LAPS - 1);
   });
 
+  it('stays mostly on the sand over the hills, and nobody is thrown off the way', () => {
+    const r = started();
+    let [flown, steps] = [0, 0];
+    for (let t = 0; t < 60; t += 0.5) {
+      drive(r, 0.5, true);
+      steps++;
+      if (yourRacer(r).air) flown++;
+      for (const c of r.racers) expect(nearCourse(c.pos[0], c.pos[2]).off).toBeLessThan(80);
+    }
+    expect(flown / steps).toBeLessThan(0.3);
+  });
+
   it('is lost without it', () => {
     const r = newRally();
     drive(r, 200, false);
