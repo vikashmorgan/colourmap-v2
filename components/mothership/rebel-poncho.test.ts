@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { lift, open, PONCHOS } from './rebel-poncho';
+import { lift, neck, open, PONCHOS } from './rebel-poncho';
 import { buildRebel } from './rebels';
 
 const cloth = (r: ReturnType<typeof buildRebel>) => {
@@ -25,6 +25,14 @@ describe('the Rebels’ poncho', () => {
       expect(open(u, 0.3)).toBe(false);
     }
     for (const u of [0, 0.25, 0.5, 0.75]) expect(open(u, 0.9)).toBe(false);
+  });
+
+  it('has a V at the neck in front, the same on both sides, and none behind', () => {
+    expect(neck(0)).toBeGreaterThan(0.25);
+    expect(neck(1)).toBe(neck(0));
+    expect(neck(0.08)).toBeLessThan(neck(0.04));
+    expect(neck(0.92)).toBeCloseTo(neck(0.08));
+    for (const u of [0.25, 0.5, 0.75]) expect(neck(u)).toBe(0);
   });
 
   it('goes with the arm at its sides and with the chest in the middle', () => {
