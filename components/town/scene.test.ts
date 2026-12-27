@@ -95,6 +95,19 @@ describe('the Rebel town as a place of its own', () => {
     expect(you).toEqual(scene.walker.pos);
   });
 
+  it('opens over the dunes, with all of the ship behind the town', () => {
+    scene.frame(1 / 30);
+    run(1);
+    const high = seen().y;
+    run(8);
+    expect(high - seen().y).toBeGreaterThan(20);
+    (scene as unknown as { opened: number }).opened = 0;
+    scene.resize(390, 844);
+    scene.frame(1 / 30);
+    // A tall screen needs a wider look for the same ship.
+    expect(scene.camera.fov).toBeGreaterThan(60);
+  });
+
   it('gives you the camera at once when you walk', () => {
     run(0.2);
     scene.pad = { x: 0, y: 1, run: false };

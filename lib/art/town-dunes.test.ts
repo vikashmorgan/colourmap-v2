@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOWNS, type TownSide } from './faction-towns';
+import { inTown, SHIP_HALL, TOWNS, type TownSide } from './faction-towns';
 import { DUNES_END, duneAt, levelAt, shoreAt } from './town-dunes';
 
 const around = (side: TownSide, d: number) => {
@@ -24,6 +24,12 @@ describe('the dunes round a town', () => {
     const all = [r + 70, r + 110, r + 160].flatMap((d) => around(side, d));
     expect(Math.max(...all)).toBeGreaterThan(9);
     expect(Math.min(...all)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('keeps the sand level under the hall of the Rebels’ ship, out past the town', () => {
+    const [x, z] = inTown(TOWNS.rebel.at, SHIP_HALL.x + SHIP_HALL.r, SHIP_HALL.z);
+    expect(levelAt('rebel', x, z)).toBe(1);
+    expect(duneAt('rebel', x, z)).toBe(0);
   });
 
   it('dies away far out, where the sand is only painted', () => {

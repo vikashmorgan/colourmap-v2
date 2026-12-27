@@ -98,6 +98,15 @@ const CAMERA = { back: 7.6, up: 1.5, head: 3.1, side: 1.7 };
  * composition"): from low and far behind you through a long lens, then in to your shoulder. */
 const OPENING = { back: 27, low: 1.9, lens: 0.62, hold: 2.6, glide: 3.4 };
 
+/** The Rebels' ship is too wide for a look from the sand: the first one there is from above the dunes,
+ * `fov` on a wide screen and on a tall one. */
+const ABOVE: Partial<
+  Record<
+    TownSide,
+    { at: [number, number, number]; look: [number, number, number]; fov: [number, number] }
+  >
+> = { rebel: { at: [-225, 55, 40], look: [70, 6, 8], fov: [39, 72] } };
+
 /** Somebody with a place of their own. */
 interface Named {
   group: THREE.Group;
@@ -548,6 +557,16 @@ export class TownScene {
   /* ── The camera ───────────────────────────────────────────── */
 
   private camWant(): { at: THREE.Vector3; look: THREE.Vector3 } {
+    const w = this.shoulder();
+    const from = ABOVE[this.side];
+    if (!from) return w;
+    w.at.lerp(new THREE.Vector3(...from.at), this.opening);
+    w.look.lerp(new THREE.Vector3(...from.look), this.opening);
+    w.at.y = Math.max(w.at.y, this.ground(w.at.x, w.at.z) + 0.7);
+    return w;
+  }
+
+  private shoulder(): { at: THREE.Vector3; look: THREE.Vector3 } {
     const { pos, yaw } = this.walker;
     const way = yaw + this.aside;
     const [fx, fz] = [Math.sin(way), Math.cos(way)];
@@ -589,7 +608,9 @@ export class TownScene {
 
   private zoom() {
     const wide = this.camera.aspect < 1 ? 70 : 56;
-    const fov = wide * (1 - (1 - OPENING.lens) * this.opening);
+    const above = ABOVE[this.side];
+    const first = above ? above.fov[this.camera.aspect < 1 ? 1 : 0] : wide * OPENING.lens;
+    const fov = wide + (first - wide) * this.opening;
     if (Math.abs(fov - this.camera.fov) < 0.01) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();

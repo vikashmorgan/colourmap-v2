@@ -41,6 +41,69 @@ export function inTown(t: Town, x: number, z: number): [number, number] {
 /** The square under the Rebels' ship. A duel needs 13 m of floor, and room for the camera to 22
  * (duel-arenas.ts). */
 export const MARKET = { x: 97, z: 6, floor: 13, clear: 22 };
+/** The hall in the back of the Rebels' ship: its middle, and how far round it the sand lies level. */
+export const SHIP_HALL = { x: 152, z: 2, r: 34 };
+/** The stew pot at the end of the street, and the two old pumps: by the workshop, and in the hall. */
+export const STEW = { x: 56, z: 5.4 };
+export const PUMPS = [
+  { x: -11.5, z: -8.4 },
+  { x: 140, z: -8.6 },
+] as const;
+/** Drums with a fire in them, to stand round. */
+export const DRUMS = [
+  { x: -66, z: 5.4 },
+  { x: 36, z: -5 },
+] as const;
+/** The masts down both sides of the Rebels' street, and how far out they stand. */
+export const MASTS = { from: -90, step: 15, n: 10, out: 9.6 };
+
+/** Something somebody in the Rebel town is busy with: where their feet are, the way they face, and
+ * what they do there. */
+export interface Deed {
+  x: number;
+  z: number;
+  yaw: number;
+  does: 'smoke' | 'drink' | 'warm' | 'stir' | 'mend';
+}
+/** Standing `away` metres from a thing, `turn` round it, and looking at it. */
+const by = (
+  at: { x: number; z: number },
+  turn: number,
+  away: number,
+  does: Deed['does'],
+): Deed => ({
+  x: at.x - Math.sin(turn) * away,
+  z: at.z - Math.cos(turn) * away,
+  yaw: turn,
+  does,
+});
+/** Leaning with the back against a mast, facing the street. */
+const lean = (i: number, side: number): Deed => ({
+  x: MASTS.from + i * MASTS.step,
+  z: side * (MASTS.out - 0.55),
+  yaw: side > 0 ? Math.PI : 0,
+  does: 'smoke',
+});
+export const REBEL_DEEDS: readonly Deed[] = [
+  // The first fire inside the gate: two warm their hands, and one looks on with a smoke.
+  by(DRUMS[0], 0.5, 1.6, 'warm'),
+  by(DRUMS[0], 2.7, 1.6, 'warm'),
+  lean(2, 1),
+  // Outside the bar.
+  { x: -50.6, z: 7.4, yaw: Math.PI / 2, does: 'drink' },
+  { x: -48.2, z: 7.4, yaw: -Math.PI / 2, does: 'drink' },
+  // The pump by the workshop.
+  by({ x: PUMPS[0].x, z: PUMPS[0].z + 0.3 }, Math.PI, 1.05, 'mend'),
+  lean(6, 1),
+  by(DRUMS[1], Math.PI, 1.6, 'warm'),
+  by(DRUMS[1], -1.1, 1.6, 'warm'),
+  // The stew, and two who wait for it.
+  by(STEW, 0.4, 1.15, 'stir'),
+  by(STEW, 2.5, 1.9, 'drink'),
+  by(STEW, -1.7, 1.9, 'drink'),
+  // The pump in the ship's hall.
+  by({ x: PUMPS[1].x, z: PUMPS[1].z + 0.3 }, Math.PI, 1.05, 'mend'),
+];
 /** The Pirates' fighting pit: a ring of plates 15 m out. */
 export const PIT = { x: -29, z: 0, r: 15 };
 /** Their piers: how far across the street each lies, and how long it is. All start 6 m inland. */
@@ -88,9 +151,9 @@ export interface Post {
 export type RebelName = 'leader' | 'tallCaptain' | 'sandCaptain' | 'pilot' | 'scout';
 export const REBEL_SPOTS: Record<RebelName, Post> = {
   leader: { x: 118.6, z: 13.6, yaw: -Math.PI / 2 - 0.3 },
-  tallCaptain: { x: -50, z: 8, yaw: Math.PI + 0.5 },
+  tallCaptain: { x: -44, z: 7.4, yaw: Math.PI + 0.5 },
   sandCaptain: { x: 32.6, z: -7.4, yaw: -0.8 },
-  pilot: { x: -12, z: -7.6, yaw: -0.6 },
+  pilot: { x: -15, z: -5.8, yaw: 2.2 },
   scout: { x: -101, z: -7.4, yaw: Math.PI / 2, to: [-76, -7.4] },
 };
 
@@ -105,8 +168,8 @@ export const POSTS: Record<TownSide, readonly Post[]> = {
 export function partOf(side: TownSide, x: number, z: number): string {
   const near = (a: number, b: number, r: number) => Math.hypot(x - a, z - b) < r;
   if (side === 'rebel') {
+    if (near(SHIP_HALL.x, SHIP_HALL.z, 24)) return 'The ship';
     if (near(MARKET.x, MARKET.z, 32)) return 'The market';
-    if (near(96, -58, 40)) return 'The crashed ship';
     if (x < -96) return 'The gate';
     if (Math.abs(z) < 12) return 'The street';
     return Math.hypot(x, z) > REBEL_TOWN.r ? 'The open sand' : 'Behind the street';

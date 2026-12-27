@@ -30,21 +30,38 @@ other town or to Space. The towns have no fights and no missions yet.
 
 ### The Rebel town
 
-What is left of an old ship, and the people who stayed. Rust, chrome and warm orange lamps under a
+What is left of an old ship, and the people who stayed. Rust red, chrome and warm orange lamps under a
 plum evening sky.
 
 - **The gate**, two old tail fins and a string of bulbs. The **street** runs from it straight into the
   low sun, between patched huts, a bar you can walk into, a workshop and houses made of hull.
-- **The crashed ship** stands nose down at the end of the street and leans across the sky. People live
-  in it all the way up, and the town's lamps hang from it.
-- **The market** under it. Its square is the ship's cargo hatch, lying where it fell; round it two
+- **The ship** (asked 2026-12-27: "a big triangular ship, like a big V-shaped ship, half in the sand, and
+  that has this big space inside … cut in half … with a control room"): a flying V in worn chrome with red
+  leading edges, its nose deep in the sand past the end of the street. Its arms open toward the town, so
+  the street and the market run into the V. One arm is whole; the other snapped half way, and the piece
+  that broke off stands in the sand beside the town. Where the arms meet the ship is open, and that is the
+  **hall** you walk into from the market, with galleries down both sides and the **control room** at the
+  end, whose old screen still shows the pulse. Floodlights in the sand keep both arms in the light.
+- **Calm** (asked 2026-12-27: "less noise … more red or more chrome"): each house is one rust red, one in
+  four is chrome, and hardly a sheet is out of place. The round hangars stay as they are ("I love the
+  hangar").
+- **Flags** in one red only ("the flags above need to be only one color"), small, close together on one
+  line that zigzags down the street from mast to mast, as on a mountain pass; the lamps zigzag the other
+  way and hang in deep curves ("a bit more curve on the lights above going down"). Every cloth in town is
+  that same red.
+- **Things to do** (asked 2026-12-27: "warming their hands by a fire, or brewing a stew, or … working on a
+  pipe that has like smoke on it with something going up and down"): two barrels of fire low enough to warm
+  your hands at, a stew pot over a fire at the end of the street, and two steaming pumps, each with a valve
+  and a rod that goes up and down: one by the workshop, one in the ship's hall. `REBEL_DEEDS` says who
+  stands where, which way they face and what they do there.
+- **The market** between its arms. Its square is the ship's cargo hatch, lying where it fell; round it two
   broken rings of shelters roofed in tôle and burgundy cloth. The square is kept clear for a duel:
   13 m of floor and 22 m round it with nothing taller than 0.8 m (`drive-blade.md`).
 
 The Rebels are desert people (asked 2026-12-26: "a bit like desert people. But we have to make it like
 differentiated from Dune … still wearing desert clothes … textiles"): layered, patched and striped cloth
 in faded burgundy, ochre and old cream, wide hats, chrome goggles. Never black suits, nose tubes or plain
-beige robes. The same striped blankets and rugs hang on their houses.
+beige robes.
 
 ### The Pirate town
 
@@ -78,11 +95,11 @@ Asked 2026-12-26: "everything has to be good photography, good composition when 
 important". So a town is composed as you walk in it, not only in its pictures.
 
 - **The first look**: you come in on the sand before the gate, seen from low and far behind through a long
-  lens; after 2.6 s the camera glides to your shoulder. The Rebels' ship rises over the shoulder of a dune
-  with the sun behind it, and the town is revealed as the camera comes in. The Pirates' iron mask stands
+  lens; after 2.6 s the camera glides to your shoulder. The Rebels' town is seen from high over the dunes
+  first, so that the whole V lies behind it under the sun, and the camera comes down to you. The Pirates' iron mask stands
   black against the glow of furnaces. Walking or looking round cuts it short.
 - **You stand a third into the picture**, never in front of what you walk toward.
-- **One subject at the end of every line**: the ship over the Rebels' street, the glowing hull on the slip
+- **One subject at the end of every line**: the ship round the end of the Rebels' street, the glowing hull on the slip
   at the end of the Pirates'.
 
 ### Rules
@@ -104,7 +121,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
 - **Cloth** is the one kit of all the villages (`components/space/cloth.ts`) and moves in Mars's wind.
 - **Fire** (asked 2026-12-26: "where needed, fire is always cool and always useful … from chimneys …
   the pulsing, the pumping, the pipelines"), only where somebody would light one. Rebels: bowls either side
-  of the gate and at each way into the market, two barrels on the street, one camp fire out on the sand.
+  of the gate and at each way into the market, two barrels on the street, the fire under the stew, one camp fire out on the sand.
   Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
 - **The pirates who have names** stand in the Pirate town (`PIRATE_SPOTS`): Hask before the tavern, Dray

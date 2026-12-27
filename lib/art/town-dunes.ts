@@ -4,7 +4,7 @@
  * lies in a hollow among them and you see all of it from the first crest. Pure.
  */
 
-import { TOWNS, type TownSide } from './faction-towns';
+import { inTown, SHIP_HALL, TOWNS, type TownSide } from './faction-towns';
 import { duneLift } from './lizard-land';
 
 /** How much higher than on the open plain they stand. */
@@ -30,7 +30,10 @@ export function levelAt(
   const t = TOWNS[side].at;
   const town = 1 - ease(t.r - 20, t.r + 60, Math.hypot(x - t.x, z - t.z));
   const shore = lake ? 1 - ease(lake.r - 20, lake.r + 70, Math.hypot(x - lake.x, z - lake.z)) : 0;
-  return Math.max(town, shore);
+  if (side !== 'rebel') return Math.max(town, shore);
+  // The floor of the hall in their ship, which runs out past the edge of the town.
+  const [a, b] = inTown(t, SHIP_HALL.x, SHIP_HALL.z);
+  return Math.max(town, 1 - ease(SHIP_HALL.r, SHIP_HALL.r + 45, Math.hypot(x - a, z - b)));
 }
 
 /** How high the sand stands there over the desert's floor (m). */

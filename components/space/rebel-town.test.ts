@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { MARKET, REBEL_TOWN } from '@/lib/art/faction-towns';
+import { MARKET, REBEL_DEEDS, REBEL_TOWN, SHIP_HALL } from '@/lib/art/faction-towns';
 import { TownMap } from '@/lib/art/town-walk';
 import { rebelTown } from './rebel-town';
 
@@ -23,8 +23,44 @@ describe('the Rebel town', () => {
     expect(town.userData.tick).toBeTypeOf('function');
   });
 
-  it('leans its crashed ship high over the roofs', () => {
-    expect(high).toBeGreaterThan(70);
+  it('raises the arms of its ship over the roofs, and nothing leans across the sky', () => {
+    expect(high).toBeGreaterThan(35);
+    expect(high).toBeLessThan(60);
+  });
+
+  it('lets you walk from the market into the hall of the ship', () => {
+    for (let x = MARKET.x; x <= SHIP_HALL.x; x += 1)
+      expect(map.nearest(x, SHIP_HALL.z, 2), `at ${x}`).not.toBeNull();
+  });
+
+  it('keeps every spot where somebody is busy clear to stand on', () => {
+    for (const d of REBEL_DEEDS)
+      expect(map.nearest(d.x, d.z, 0.6), `${d.does} at ${d.x}`).not.toBeNull();
+  });
+
+  it('pumps: two rods go up and down', () => {
+    const rods: THREE.Object3D[] = [];
+    town.traverse((o) => {
+      if (o.name === 'rod') rods.push(o);
+    });
+    expect(rods).toHaveLength(2);
+    const heights = Array.from({ length: 24 }, (_, i) => {
+      town.userData.tick(i * 0.1);
+      return rods[0].position.y;
+    });
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(1);
+  });
+
+  it('hangs all of its cloth in one red', () => {
+    const hues = new Set<string>();
+    town.traverse((o) => {
+      const c = (o as THREE.Mesh).geometry?.attributes.color;
+      if (!o.userData.cloth || !c) return;
+      for (let i = 0; i < c.count; i++)
+        hues.add([c.getY(i), c.getZ(i)].map((v) => (v / c.getX(i)).toFixed(2)).join());
+      // One red, some of it more faded by the sun than the rest.
+    });
+    expect(hues.size).toBe(1);
   });
 
   it('is open from the gate all the way down the street to the market', () => {
@@ -51,6 +87,6 @@ describe('the Rebel town', () => {
     town.traverse((o) => {
       if (o.userData.fires) burning.push(o.userData.fires as number);
     });
-    expect(burning).toEqual([11]);
+    expect(burning).toEqual([12]);
   });
 });

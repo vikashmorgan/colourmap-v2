@@ -370,11 +370,11 @@ export function barrel(f: TownForge, x: number, z: number, y = 0) {
     f.at(x, y, z, 0, () => f.hoop(0.64, 0.045, h, 'burnt', 0, TAU, 14));
 }
 
-/** A barrel with a fire in it. */
-export function fireDrum(f: TownForge, x: number, z: number, lag = 0) {
-  barrel(f, x, z);
-  f.shaft([0.56, 0.5, 0.1], [x, 1.8, z], 'neon', { seg: 14 });
-  f.burn(x, 1.75, z, 0.55, 3.1, lag);
+/** A barrel with a fire in it, cut down to `high`. */
+export function fireDrum(f: TownForge, x: number, z: number, lag = 0, high = 1.9) {
+  barrel(f, x, z, high - 1.9);
+  f.shaft([0.56, 0.5, 0.1], [x, high - 0.1, z], 'neon', { seg: 14 });
+  f.burn(x, high - 0.15, z, 0.55, 3.1, lag);
 }
 
 /** Half a tank on three legs, cut open and full of embers. */
