@@ -124,12 +124,18 @@ describe('the robot builder', () => {
   it('shows a cape whole from behind, in a colour of its own', async () => {
     await open();
     tab('Back');
-    expect(parts()).toEqual(['Gear']);
-    tap('Long cape');
+    expect(parts()).toEqual(['Gear', 'Capes']);
+    expect(screen.queryByRole('button', { name: 'Torn cape' })).toBeNull();
+    tab('Back', 'Capes');
+    tap('Torn cape');
     expect(scene.setFocus).toHaveBeenLastCalledWith('behind');
     tab('Back', 'Cape colour');
     tap('Moss');
-    expect(saved()).toMatchObject({ back: 'cape', capeDye: 'moss', dye: 'burgundy' });
+    expect(saved()).toMatchObject({ back: 'torncape', capeDye: 'moss', dye: 'burgundy' });
+    tab('Back', 'Capes');
+    tap('No cape');
+    expect(saved().back).toBe('none');
+    expect(parts()).toEqual(['Gear', 'Capes']);
   });
 
   it('puts no mouth on a small head, or on a head that is a mouth itself', async () => {

@@ -176,8 +176,19 @@ export const TROUSER_CLOTHS = options([
   { id: 'striped', name: 'Red stripes' },
   { id: 'leader', name: 'Burgundy' },
 ]);
-/** What he carries on his back: the bottles are the first chrome robot's (lantern-suit.ts). */
-export const BACKS = options([
+/** The cut of each: CAPES in components/robots/cape.ts. */
+export const CAPE_KINDS = options([
+  { id: 'cape', name: 'Long cape' },
+  { id: 'halfcape', name: 'Short cape' },
+  { id: 'sidecape', name: 'One shoulder' },
+  { id: 'splitcape', name: 'Two tails' },
+  { id: 'torncape', name: 'Torn cape' },
+  { id: 'greatcape', name: 'Great cape' },
+  { id: 'hoodcape', name: 'Cape with a hood' },
+  { id: 'stripedcape', name: 'Striped cape' },
+]);
+/** What he carries on his back, capes left out: the bottles are the first chrome robot's (lantern-suit.ts). */
+const GEAR = options([
   { id: 'none', name: 'Nothing' },
   { id: 'bottles', name: 'Oxygen bottles' },
   { id: 'slim', name: 'Two slim bottles' },
@@ -188,9 +199,11 @@ export const BACKS = options([
   { id: 'jets', name: 'Twin jetpack' },
   { id: 'rocket', name: 'Rocket' },
   { id: 'wings', name: 'Wing pack' },
-  { id: 'cape', name: 'Long cape' },
-  { id: 'halfcape', name: 'Short cape' },
 ]);
+export const BACKS = options([...GEAR, ...CAPE_KINDS]);
+/** The two places to choose from; a cape and a pack never go together. */
+export const PACK_CHOICES = GEAR;
+export const CAPE_CHOICES = options([{ id: 'none', name: 'No cape' }, ...CAPE_KINDS]);
 export const BUBBLES = options([
   { id: 'none', name: 'No helmet' },
   { id: 'glass', name: 'Glass bubble' },
@@ -424,8 +437,8 @@ export const isDome = (top: RobotBuild['top']): top is 'empty' | 'brain' | 'frog
 export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
   b.size === 'whole' && !MOUTHED.includes(b.head) && !isLamp(b.head);
 /** The packs that are cloth. */
-export const isCape = (back: RobotBuild['back']): back is 'cape' | 'halfcape' =>
-  back === 'cape' || back === 'halfcape';
+export const isCape = (back: RobotBuild['back']): back is (typeof CAPE_KINDS)[number]['id'] =>
+  CAPE_KINDS.some((c) => c.id === back);
 
 const HEX = /^#[0-9a-f]{6}$/i;
 

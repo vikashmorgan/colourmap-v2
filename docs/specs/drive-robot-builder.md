@@ -66,7 +66,9 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   the shoulders are "not necessary", so there is no choice of them.
 - **Back**: nothing, the first robot's two oxygen bottles, four lighter ones (two slim, one slim,
   two small, one slung across), three tanks, all in the robot's own paint; a twin jetpack, a
-  rocket, a wing pack, or a cape, long or short, in one of the jacket colours. Each pack sits on whatever covers the back, coat or metal.
+  rocket or a wing pack; or one of eight capes in any of the jacket colours: long, short, over one
+  shoulder, two tails, torn, the great cape, with a hood, striped ("the ability to wear different
+  capes that work well with the movement"). Each pack sits on whatever covers the back, coat or metal.
   The cape is worked out as real cloth: it blows in the wind while the robot stands, streams when it
   walks, and swings out when you spin it. It takes the place of a pack.
 - **Clothes**: jacket and its colour; loose trousers, trousers in boots, or thin metal legs; the cloth;
@@ -89,8 +91,9 @@ later play as your robot, it has to move to Supabase.
 
 - `components/robots/packs.ts`: the back packs. `PACKS.jets(site)`, hung at `behind(chest)`.
 - `components/robots/bubble.ts`: `glassBubble(site)`, in the head's own space.
-- `components/robots/cape.ts`: `new Cape(...)`, then `cape.go(dt, { wind, spin })` after every pose. For
-  anybody on the bones of `components/mothership/cowboy.ts`.
+- `components/robots/cape.ts`: `buildCape(kind, …)` for any of `CAPES`, then
+  `cape.go(dt, { wind, spin, floor })` after every pose; `floor` is the ground, or the back of what its
+  owner rides. For anybody on the bones of `components/mothership/cowboy.ts`.
 - `components/robot-builder/body.ts`: `buildRobot(build, env, fine)` gives a whole robot from choices.
 
 ## States

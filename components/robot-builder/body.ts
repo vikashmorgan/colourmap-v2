@@ -13,7 +13,7 @@ import type { Wear } from '@/components/mothership/tailor';
 import { stuffs } from '@/components/mothership/tailor';
 import { join } from '@/components/pirates/paint';
 import { glassBubble } from '@/components/robots/bubble';
-import { Cape } from '@/components/robots/cape';
+import { buildCape, type Cape } from '@/components/robots/cape';
 import type { Recipe } from '@/components/robots/head';
 import { shop, type Tone } from '@/components/robots/kit';
 import { behind, PACKS } from '@/components/robots/packs';
@@ -192,8 +192,7 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
   });
   stand(d, 0);
   if (isCape(b.back)) {
-    const down = b.back === 'cape' ? 1.14 : 0.62;
-    cape = new Cape(site, d, wearOf(hexOf(DYES, b.capeDye)), stuffs(env).weave, down);
+    cape = buildCape(b.back, site, d, wearOf(hexOf(DYES, b.capeDye)), stuffs(env).weave);
     cape.mesh.castShadow = true;
     cape.mesh.receiveShadow = true;
   }

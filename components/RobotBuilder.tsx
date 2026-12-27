@@ -20,9 +20,9 @@ import {
 import type { BuilderScene, Focus } from '@/components/robot-builder/scene';
 import {
   ARMS,
-  BACKS,
   BUBBLES,
   BUILDS,
+  CAPE_CHOICES,
   CHESTS,
   COATS,
   DEFAULT_BUILD,
@@ -37,6 +37,7 @@ import {
   LIGHTS,
   loadBuild,
   MOUTHS,
+  PACK_CHOICES,
   PADS,
   PAINTS,
   PLACES,
@@ -399,7 +400,8 @@ export default function RobotBuilder() {
         ];
       case 'back':
         return [
-          { name: 'Gear', choices: boxes('back', BACKS) },
+          { name: 'Gear', choices: boxes('back', PACK_CHOICES) },
+          { name: 'Capes', choices: boxes('back', CAPE_CHOICES) },
           ...(isCape(build.back) ? [{ name: 'Cape colour', choices: boxes('capeDye', DYES) }] : []),
         ];
       case 'clothes':
