@@ -152,7 +152,13 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   - **The yellow robots** (`YELLOW_ROBOTS` in `rebel-cast.ts`; 2026-12-27, picked from four). `hero`, the
     default: a block head with one glass eye, the shield chest, no coat, no lids on the shoulder plates
     ("I just delete the 2 pads on the side"). `coat`, the second choice: a crate head with lines of light,
-    in the long burgundy coat. Nobody in the game wears them yet.
+    in the long burgundy coat. Neither has cables ("not necessary … not so good right now"). Nobody
+    in the game wears them yet.
+  - **Torsos** (`components/robots/torsos.ts`; 2026-12-27: "More torso options that are not too complex
+    and nice from behind"): drum (a hatch with a wheel behind), pebble (all one paint, a yoke seam), wedge
+    (a V), coin (a round lid on both faces; "no need for eyes on the back", no fan, no great glass), motor (engine vents), beetle (wing cases), twin (two tins) and
+    tortoise (six-sided plates). A plain front, one thing behind, flat enough for a coat or a pack.
+    `torso` on a robot's choice; `body` still says which arms. For the robot builder.
   - The lapel of the captain's coat is narrow enough that its whole edge shows beside the arms
     (2026-12-27: "the blazer part … in leather, is disappearing into the arms … make that a bit thinner").
   - All of them wear trousers (2026-12-27: "Give robots pants rather than letting them look like they're

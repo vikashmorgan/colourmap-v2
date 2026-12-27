@@ -31,7 +31,7 @@ function solid(
   colour: (y: number, x: number, z: number) => string,
 ) {
   mesh(
-    skinOf(f, lo.toArray(), hi.toArray(), s.p.cell(0.0042, 1.8), (x, y, z) => C(colour(y, x, z))),
+    skinOf(f, lo.toArray(), hi.toArray(), s.p.cell(0.0042, 2.5), (x, y, z) => C(colour(y, x, z))),
     s.p.skin(true),
     on,
   );

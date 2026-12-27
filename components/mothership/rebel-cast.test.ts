@@ -21,6 +21,8 @@ describe('the yellow robots', () => {
     const { hero, coat } = YELLOW_ROBOTS;
     expect(hero.choice).toMatchObject({ body: 'shield', discs: false, bare: true, legs: 'thin' });
     expect(coat.choice.bare).toBeFalsy();
+    // "those cables … are not necessary"
+    for (const { choice } of [hero, coat]) expect(choice.cables).toBeUndefined();
     expect(coat.choice.legs).toBe('thin');
   });
 });

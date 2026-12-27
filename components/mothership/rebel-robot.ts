@@ -63,6 +63,7 @@ import {
 import { type Recipe, robotHead } from '@/components/robots/head';
 import { shop } from '@/components/robots/kit';
 import { TONES } from '@/components/robots/tones';
+import { robotTorso, type TorsoKind } from '@/components/robots/torsos';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -570,6 +571,8 @@ export interface RobotChoice extends HeadChoice {
   head?: Recipe;
   /** The square painted chest that goes with those heads. */
   crate?: boolean;
+  /** A torso from components/robots/torsos.ts in place of either; `body` still says which arms. */
+  torso?: TorsoKind;
   /** Plain desert cloth over everything, in place of the jacket. */
   poncho?: PonchoKind;
   cut?: TrouserCut;
@@ -620,21 +623,22 @@ export function rebelRobot(
   const b = bones(thin ? THIN_LEG : LEG);
   const { body, bare = false } = choice;
   const cloak = choice.poncho;
-  if (crate) b.chest.add(crateChest(mats, paint, look));
+  const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
+  if (choice.torso) b.chest.add(robotTorso(choice.torso, { p, t: paints }));
+  else if (crate) b.chest.add(crateChest(mats, paint, look));
   else if (!cloak) b.chest.add(body ? robotChest(body, painted, look) : rebelPlate(kind, mats));
   const { jacket, lining, long = 0 } = look;
   let tails: THREE.Group[] = [];
   // Sleeves are rolled up wherever there is an arm to show.
-  const rolled = !!body || !!crate || !!hands;
+  const rolled = !!body || !!crate || !!choice.torso || !!hands;
   if (cloak) poncho(b.chest, b.arms, mats, PONCHOS[cloak], choice.seed ?? 0, fine);
   else if (!bare && lining)
     tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, rolled);
   else if (!bare) pilotJacket(b.chest, b.arms, mats, jacket, env, fine, rolled);
   const slim = !thin && !!choice.slim;
   const boots = !thin && look.cut === 'boots';
-  const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
   const site = { p, g: b.chest, t: paints };
-  if (crate && (thin || slim)) thinWaist(b.chest);
+  if (crate && !choice.torso && (thin || slim)) thinWaist(b.chest);
   if (thin) thinLegs(site, b);
   else trousers(b.hips, b.legs, mats, look.cut, TROUSERS[look.cloth]);
   if (slim) takeIn(b);
