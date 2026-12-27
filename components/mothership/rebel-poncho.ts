@@ -32,6 +32,8 @@ export interface PonchoCloth {
   band?: string;
   /** Where it has worn through: [round it 0..1 from the front, down it 0..1, how wide (m)]. */
   holes: [number, number, number][];
+  /** Without slits: shorter over the arms, which come out under it. */
+  whole?: boolean;
 }
 
 export const PONCHOS = {
@@ -104,7 +106,7 @@ export const neck = (u: number) => {
 const FRAY = 0.05;
 
 /** A point on the cloth, `u` round it from the front and `v` down it. */
-function drape(seed: number) {
+function drape(seed: number, whole = false) {
   const [side, front] = [through(SIDE), through(FRONT)];
   return (u: number, v: number) => {
     const a = u * TURN;
@@ -119,7 +121,8 @@ function drape(seed: number) {
       low * (0.02 * Math.sin(a * 8 + seed) + 0.012 * Math.sin(a * 13 + seed * 2.3)) +
       0.012 * ease(v, 0.1, 0.3) * crease(s * 2 + seed, v * 3, c * 2) +
       0.008 * noise(s * 3 + seed, v * 5, c * 3);
-    const long = Math.cos(a) ** 2;
+    // A whole one keeps its length to the middle of the front and back.
+    const long = whole ? ease(Math.abs(Math.cos(a)), 0.45, 1) : Math.cos(a) ** 2;
     return V(
       s * (p.x + fold),
       mix(p.y, q.y, long) + 0.014 * low * Math.sin(a * 5 + seed),
@@ -135,7 +138,7 @@ export const open = (u: number, v: number) =>
   Math.abs(0.5 - Math.abs(u - 0.5) - SLIT.at) / SLIT.wide < ease(v, SLIT.from, SLIT.from + 0.25);
 
 /** Cuts the holes, the slits and the hem out of the cloth, in its own u and v, so they stay sharp. */
-function torn(m: THREE.Material, { holes }: PonchoCloth) {
+function torn(m: THREE.Material, { holes, whole }: PonchoCloth) {
   const all = holes.map(
     ([u, v, r]) => `gap = min(gap, hole(vec2(${u.toFixed(3)}, ${v.toFixed(3)}), ${r.toFixed(3)}));`,
   );
@@ -159,14 +162,14 @@ function torn(m: THREE.Material, { holes }: PonchoCloth) {
         if (vOn.y > 1. - ${FRAY} * jag) discard;
         float slit = abs(.5 - abs(vOn.x - .5) - ${SLIT.at}) / ${SLIT.wide};
         float ajar = smoothstep(${SLIT.from}, ${SLIT.from + 0.25}, vOn.y);
-        if (slit < ajar * (1. + .12 * torn(floor(vOn.y * 90.)))) discard;
+        if (${whole ? 'false && ' : ''}slit < ajar * (1. + .12 * torn(floor(vOn.y * 90.)))) discard;
         float gap = 9.;
         ${all.join('\n')}
         if (gap < 1.) discard;
         diffuseColor.rgb *= mix(.5, 1., smoothstep(1., 1.35, gap));`,
     );
   };
-  m.customProgramCacheKey = () => `poncho-${all.join()}`;
+  m.customProgramCacheKey = () => `poncho-${whole}-${all.join()}`;
 }
 
 /** How much of a point goes with the arm it lies on. */
@@ -183,7 +186,7 @@ export function poncho(
   seed: number,
   fine = true,
 ) {
-  const at = drape(seed);
+  const at = drape(seed, cloth.whole);
   /** The same in the cloth as it is cut: 0 at the neck, 1 at the hem. It evens out on the way down,
    * so a band lies level. */
   const cut = (u: number, v: number) => v + neck(u) * (1 - v) ** 2.5;
@@ -230,7 +233,7 @@ export function poncho(
   skin.color.setScalar(0.8);
   torn(skin, cloth);
   // For whoever draws a plainer one of it, from afar.
-  m.userData.open = open;
+  m.userData.open = cloth.whole ? () => false : open;
 
   // Under it only the dark of a body, to be seen through a hole.
   const core = new Piece();

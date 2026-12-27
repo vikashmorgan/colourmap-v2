@@ -65,6 +65,16 @@ describe('walking through a town', () => {
     );
   });
 
+  it('leads from the Rebel town, and only from there, to the robot builder', async () => {
+    await mount();
+    expect(screen.getByRole('link', { name: 'Build a robot' }).getAttribute('href')).toBe(
+      '/robot-builder',
+    );
+    cleanup();
+    await mount('pirate');
+    expect(screen.queryByRole('link', { name: 'Build a robot' })).toBeNull();
+  });
+
   it('walks with the thumb stick and stands still when you let go', async () => {
     const { scene } = await mount();
     const stick = screen.getByTestId('walk-stick');
