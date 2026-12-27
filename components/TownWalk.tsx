@@ -215,7 +215,15 @@ export default function TownWalk({ side }: { side: TownSide }) {
             </Link>
           </nav>
         </div>
-        <div style={{ pointerEvents: 'auto', justifySelf: 'start' }}>
+        <div
+          style={{
+            pointerEvents: 'auto',
+            justifySelf: 'start',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
           <CharacterPick
             who={who}
             pill={pill}
@@ -224,6 +232,11 @@ export default function TownWalk({ side }: { side: TownSide }) {
               sceneRef.current?.setWho(next);
             }}
           />
+          {side === 'rebel' && (
+            <Link href="/robot-builder" style={pill}>
+              Build a robot
+            </Link>
+          )}
         </div>
       </header>
       <div

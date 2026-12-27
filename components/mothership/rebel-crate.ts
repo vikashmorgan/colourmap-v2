@@ -70,6 +70,8 @@ export function crateChest(
   mats: Mats,
   paint: THREE.Material,
   { metal, second }: Tones,
+  /** The flat pack behind, with its two pipes. */
+  pack = true,
 ): THREE.Group {
   const g = new THREE.Group();
   // The paint: its metal shows where it is chipped.
@@ -126,14 +128,15 @@ export function crateChest(
     );
   }
   // Behind: a flat pack with two pipes up out of it.
-  skin.add(
-    'metal',
-    put(
-      box(0.25, 0.48, [0.11, 0.035], [0.12, 0.035], 0.02, () => second),
-      [0, 0, -0.148],
-    ),
-  );
-  for (const s of [1, -1])
+  if (pack)
+    skin.add(
+      'metal',
+      put(
+        box(0.25, 0.48, [0.11, 0.035], [0.12, 0.035], 0.02, () => second),
+        [0, 0, -0.148],
+      ),
+    );
+  for (const s of pack ? [1, -1] : [])
     p.add(
       'metal',
       cord(

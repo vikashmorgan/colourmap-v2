@@ -24,7 +24,12 @@ import { crateChest } from '@/components/mothership/rebel-crate';
 import { frameHand, shellForearm } from '@/components/mothership/rebel-hands';
 import { type HeadChoice, type HeadKind, rebelHead } from '@/components/mothership/rebel-heads';
 import { captainCoat, pilotJacket } from '@/components/mothership/rebel-jackets';
-import { PONCHOS, type PonchoKind, poncho } from '@/components/mothership/rebel-poncho';
+import {
+  PONCHOS,
+  type PonchoCloth,
+  type PonchoKind,
+  poncho,
+} from '@/components/mothership/rebel-poncho';
 import {
   TROUSERS,
   type TrouserCloth,
@@ -50,15 +55,26 @@ import {
   type Wear,
 } from '@/components/mothership/tailor';
 
-import { type Recipe, robotHead } from '@/components/robots/head';
+import {
+  type CableKind,
+  kneePad,
+  type PadKind,
+  shoulderCables,
+  THIN_LEG,
+  takeIn,
+  thinLegs,
+  thinWaist,
+} from '@/components/mothership/thin-robot';
+import { type LampRecipe, type Recipe, robotHead } from '@/components/robots/head';
 import { shop } from '@/components/robots/kit';
 import { TONES } from '@/components/robots/tones';
+import { robotTorso, type TorsoKind } from '@/components/robots/torsos';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export type PlateKind = 'plates' | 'keel';
 
-interface Look {
+export interface Look {
   plate: PlateKind;
   jacket: Wear;
   /** The captain's coat has a lining, turned out on its lapels, and tails this long (m). */
@@ -303,9 +319,8 @@ const BUILD: Record<PlateKind, (p: Piece, look: Look) => void> = {
  * The plated chest and neck. Its origin is the waist; the neck hole is at 0.6, the shoulders at 0.5,
  * so any jacket made for these bones goes over it.
  */
-export function rebelPlate(kind: HeadKind, mats: Mats): THREE.Group {
+export function rebelPlate(kind: HeadKind, mats: Mats, look: Look = LOOKS[kind]): THREE.Group {
   const g = new THREE.Group();
-  const look = LOOKS[kind];
   const p = new Piece();
   p.add(
     'metal',
@@ -350,7 +365,7 @@ export function rebelPlate(kind: HeadKind, mats: Mats): THREE.Group {
 }
 
 /** What shows of a robot's leg under its trousers: the end of the shin, and the foot. */
-function robotLeg(leg: HungLimb, mats: Mats, { metal, second }: Look) {
+function robotLeg(leg: HungLimb, mats: Mats, { metal, second }: Look, l1 = LEG[1]) {
   const core: Wear = { base: '#221a15', worn: '#4a3a2e', deep: '#0d0a08' };
   const tube = (line: Point[]) => sleeve(line, [18, 12], core);
   const rod = (p: Piece, from: THREE.Vector3, to: THREE.Vector3, r: number) => {
@@ -363,14 +378,14 @@ function robotLeg(leg: HungLimb, mats: Mats, { metal, second }: Look) {
   low.add(
     'metal',
     tube([
-      [0.03, -LEG[1] + 0.01],
+      [0.03, -l1 + 0.01],
       [0.034, -0.36],
       [0.046, -0.2],
       [0.044, -0.08],
       [0.034, -0.02],
     ]),
   );
-  rod(low, V(0, -0.24, -0.052), V(0, -LEG[1] - 0.012, -0.056), 0.007);
+  rod(low, V(0, -0.24, -0.052), V(0, -l1 - 0.012, -0.056), 0.007);
   low.into(leg.low, mats, 'shin');
 
   // The foot: a heel, an arch and two toes, all plate.
@@ -414,7 +429,15 @@ const BUCKET: Wear = { base: '#3b2416', worn: '#93643c', deep: '#170d07' };
  * From the knee down: trousers gathered into bucket boots, with a padded knee ("pirate pants and
  * pirate boots kind of vibes … I like how the pants have knee patches, but you can make that better").
  */
-export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats, cloth: Wear) {
+export function pirateLeg(
+  leg: HungLimb,
+  side: 1 | -1,
+  mats: Mats,
+  cloth: Wear,
+  /** How wide the boot is; 1 is a pirate's. */
+  wide = 1,
+  patch = true,
+) {
   const folds = (k: number) => (a: number, y: number) =>
     0.008 * noise(Math.sin(a) * 1.6 + side * 9, y * 9, Math.cos(a) * 1.6) +
     k * crease(Math.sin(a) * 1.3 + side * 3, y * 11, Math.cos(a) * 1.3);
@@ -471,20 +494,21 @@ export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats, cloth: Wear) 
       ];
       pad.add('soft', cord([a, a.clone().lerp(b, 0.5), b], 0.0016, false, 5, 1), '#e2cfa4');
     }
-  bent(
-    leg.group,
-    pad.whole('soft').translate(0, -LEG[0], 0),
-    mats.soft,
-    [leg.group, leg.low],
-    ({ y }) => {
-      const shin = ease(y + LEG[0], 0.12, -0.05);
-      return [
-        [0, 1 - shin],
-        [1, shin],
-      ];
-    },
-    'knee pad',
-  );
+  if (patch)
+    bent(
+      leg.group,
+      pad.whole('soft').translate(0, -LEG[0], 0),
+      mats.soft,
+      [leg.group, leg.low],
+      ({ y }) => {
+        const shin = ease(y + LEG[0], 0.12, -0.05);
+        return [
+          [0, 1 - shin],
+          [1, shin],
+        ];
+      },
+      'knee pad',
+    );
   // The boot: soft at the ankle, its wide top folded down.
   low.add(
     'soft',
@@ -535,7 +559,10 @@ export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats, cloth: Wear) 
     ),
     BRONZE,
   );
-  low.into(leg.low, mats, 'shin');
+  const boot = new THREE.Group();
+  boot.scale.set(wide, 1, wide);
+  leg.low.add(boot);
+  low.into(boot, mats, 'shin');
   bootFoot(leg, mats, BUCKET, false);
 }
 
@@ -546,16 +573,41 @@ export interface RobotChoice extends HeadChoice {
   bare?: boolean;
   /** Another head altogether, from the parts in components/robots; its paint goes on the body too. */
   head?: Recipe;
+  /** A lamp in place of a head. */
+  lamp?: LampRecipe;
   /** The square painted chest that goes with those heads. */
   crate?: boolean;
+  /** A torso from components/robots/torsos.ts in place of either; `body` still says which arms. */
+  torso?: TorsoKind;
   /** Plain desert cloth over everything, in place of the jacket. */
   poncho?: PonchoKind;
   cut?: TrouserCut;
   cloth?: TrouserCloth;
-  /** Open jointed hands and shelled forearms, bare to the elbow. */
-  hands?: boolean;
+  /** How far the tails of a long coat hang (m). */
+  long?: number;
+  /** Open jointed hands and shelled forearms, bare to the elbow: bronze, in the robot's own
+   * paint, or in both its paints. */
+  hands?: boolean | 'paint' | 'two paints';
+  /** Thin metal legs of their own in place of trousers. */
+  legs?: 'thin';
+  /** Trousers and waist taken in. */
+  slim?: boolean;
+  /** An oval pad on each knee: in the robot's paint, or ribbed leather. */
+  pads?: PadKind;
+  /** Cables at the shoulders. */
+  cables?: CableKind;
+  /** The round lids on the shoulder plates of the shield body; there unless told. */
+  discs?: boolean;
   /** Something of their own in how cloth falls on them. */
   seed?: number;
+  /** Anything of its look changed, for the robot builder (docs/specs/drive-robot-builder.md). */
+  look?: Partial<Look>;
+  /** A poncho cut from another cloth. */
+  cloak?: PonchoCloth;
+  /** Leaves the flat pack off the square chest, for something else on its back. */
+  noPack?: boolean;
+  /** Other arms than the ones that go with its chest. */
+  arms?: BodyKind;
 }
 
 /** One of them, whole. */
@@ -565,50 +617,84 @@ export function rebelRobot(
   choice: RobotChoice = {},
   fine = true,
 ): Dressed {
-  const { head: recipe, crate, hands } = choice;
+  const { crate, hands } = choice;
+  const recipe = choice.lamp ?? choice.head;
   const tone = recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone);
   const own = LOOKS[kind];
   const look: Look = {
     ...own,
     cut: choice.cut ?? own.cut,
     cloth: choice.cloth ?? own.cloth,
+    long: choice.long ?? own.long,
     ...(tone && { metal: tone.plate, second: tone.second }),
+    ...choice.look,
   };
   const bronze = tone ? { metal: tone.trim, second: '#5d4636' } : look;
   const mats = stuffs(env);
   // A painted robot is painted all over, and its metal shows where that is chipped.
-  const paint = tone?.painted ? shop(env, fine).skin(true) : mats.metal;
+  const p = shop(env, fine);
+  const paint = tone?.painted ? p.skin(true) : mats.metal;
   const painted = { ...mats, metal: paint };
-  const b = bones();
+  const thin = choice.legs === 'thin';
+  const b = bones(thin ? THIN_LEG : LEG);
   const { body, bare = false } = choice;
-  const cloak = choice.poncho;
-  if (crate) b.chest.add(crateChest(mats, paint, look));
-  else if (!cloak) b.chest.add(body ? robotChest(body, painted, look) : rebelPlate(kind, mats));
+  const cloak = choice.cloak ?? (choice.poncho && PONCHOS[choice.poncho]);
+  const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
+  if (choice.torso) b.chest.add(robotTorso(choice.torso, { p, t: paints }));
+  else if (crate) b.chest.add(crateChest(mats, paint, look, !choice.noPack));
+  else if (!cloak)
+    b.chest.add(body ? robotChest(body, painted, look) : rebelPlate(kind, painted, look));
   const { jacket, lining, long = 0 } = look;
   let tails: THREE.Group[] = [];
   // Sleeves are rolled up wherever there is an arm to show.
-  const rolled = !!body || !!crate || !!hands;
-  if (cloak) poncho(b.chest, b.arms, mats, PONCHOS[cloak], choice.seed ?? 0, fine);
+  const rolled = !!body || !!crate || !!choice.torso || !!hands;
+  if (cloak) poncho(b.chest, b.arms, mats, cloak, choice.seed ?? 0, fine);
   else if (!bare && lining)
     tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, rolled);
   else if (!bare) pilotJacket(b.chest, b.arms, mats, jacket, env, fine, rolled);
-  trousers(b.hips, b.legs, mats, look.cut, TROUSERS[look.cloth]);
+  const slim = !thin && !!choice.slim;
+  const boots = !thin && look.cut === 'boots';
+  const site = { p, g: b.chest, t: paints };
+  if (crate && !choice.torso && (thin || slim)) thinWaist(b.chest);
+  if (thin) thinLegs(site, b);
+  else trousers(b.hips, b.legs, mats, look.cut, TROUSERS[look.cloth]);
+  if (slim) takeIn(b);
   let fist: THREE.Object3D = b.root;
   ([1, -1] as const).forEach((side, i) => {
-    if (look.cut === 'boots') pirateLeg(b.legs[i], side, mats, TROUSERS[look.cloth]);
-    else robotLeg(b.legs[i], painted, look);
+    if (boots)
+      pirateLeg(b.legs[i], side, mats, TROUSERS[look.cloth], slim ? 0.74 : 1, !choice.pads);
+    else robotLeg(b.legs[i], painted, look, thin ? THIN_LEG[1] : LEG[1]);
     if (rolled || cloak)
-      robotArm(b.arms[i], side, painted, body ?? 'pistons', look, !bare, !!hands);
-    if (hands) shellForearm(b.arms[i], mats, bronze.metal, bronze.second);
+      robotArm(
+        b.arms[i],
+        side,
+        painted,
+        choice.arms ?? body ?? 'pistons',
+        look,
+        !bare,
+        !!hands,
+        choice.discs,
+      );
+    if (choice.pads) {
+      // As far out as what it lies on: the bare knee, the cloth, the cloth over a boot.
+      const cloth = slim ? [0.062, 0.084] : [0.106, 0.12];
+      const out = thin ? 0.04 : cloth[boots ? 1 : 0];
+      kneePad(site, b.legs[i], mats, choice.pads, out);
+    }
+    const own = { ...look, second: hands === 'paint' ? look.metal : look.second };
+    const [skinned, arms] = typeof hands === 'string' ? [painted, own] : [mats, bronze];
+    if (hands) shellForearm(b.arms[i], skinned, arms.metal, arms.second);
     fist = hands
-      ? frameHand(b.arms[i], side, mats, bronze.metal)
+      ? frameHand(b.arms[i], side, skinned, arms.metal)
       : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);
   });
   b.head.position.set(0, 0.8, 0.018);
   const made = recipe && robotHead(recipe, env, fine);
   b.head.add(made ? made.group : rebelHead(kind, mats, choice, fine));
+  const relay = choice.cables && shoulderCables(site, b, choice.cables, !bare && !cloak);
   return {
     ...b,
+    long: thin ? THIN_LEG : LEG,
     fist,
     sway: (t, w) => {
       made?.update(t);
@@ -616,6 +702,7 @@ export function rebelRobot(
       b.arms.forEach((arm, i) => {
         arm.group.rotation.z += i ? -0.07 : 0.07;
       });
+      if (choice.cables === 'arm') relay?.();
       follow(tails, b.legs, t, w, ease(long, 0.2, 0.8));
     },
   };

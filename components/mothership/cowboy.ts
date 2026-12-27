@@ -72,6 +72,8 @@ export interface Dressed {
   legs: [HungLimb, HungLimb];
   arms: [HungLimb, HungLimb];
   fist: THREE.Object3D;
+  /** Hip to knee and knee to ankle, when they are not Lantern's. */
+  long?: [number, number];
   /** After the pose: what hangs loose follows the legs, `w` how much he walks. */
   sway(t: number, w: number): void;
   /** Lowers his weapon at a place in the world (power 0..1) and shocks it at full power. */
@@ -79,10 +81,10 @@ export interface Dressed {
 }
 
 /** Bones like Lantern's, with nothing on them yet. */
-export function bones(): Omit<Dressed, 'sway' | 'fist'> {
+export function bones(leg = LEG): Omit<Dressed, 'sway' | 'fist'> {
   const root = new THREE.Group();
   const hips = new THREE.Group();
-  hips.position.y = SOLE + LEG[0] + LEG[1] - HIP_JOINT[1];
+  hips.position.y = SOLE + leg[0] + leg[1] - HIP_JOINT[1];
   root.add(hips);
   const chest = new THREE.Group();
   hips.add(chest);
@@ -99,10 +101,10 @@ export function bones(): Omit<Dressed, 'sway' | 'fist'> {
     return { group, low, tip };
   };
   const legs = [1, -1].map((s) => {
-    const leg = limb(LEG);
-    leg.group.position.set(s * HIP_JOINT[0], HIP_JOINT[1], 0);
-    hips.add(leg.group);
-    return leg;
+    const hung = limb(leg);
+    hung.group.position.set(s * HIP_JOINT[0], HIP_JOINT[1], 0);
+    hips.add(hung.group);
+    return hung;
   }) as [HungLimb, HungLimb];
   const arms = [1, -1].map((s) => {
     const arm = limb(ARM);

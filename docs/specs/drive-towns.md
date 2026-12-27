@@ -29,7 +29,8 @@ Two places you walk through on foot, each **its own place**: only one is ever in
 Mars is loaded with it. You are the robot detective in
 third person (one button swaps to Lantern or Shades), walking as in the mothership
 (`drive-mothership.md`). A header names the town and the part of it you stand in, and leads to the
-other town or to Space. The towns have no fights and no missions yet.
+other town or to Space. In the Rebel town "Build a robot" leads to the robot builder
+(`drive-robot-builder.md`). The towns have no fights and no missions yet.
 
 ### The Rebel town
 
