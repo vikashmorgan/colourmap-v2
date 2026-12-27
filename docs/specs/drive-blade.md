@@ -2,9 +2,9 @@
 
 Route: `/geometry-field/blade`. Rules: `lib/art/blade-duel.ts`. Moves: `lib/art/blade-moves.ts`.
 Sounds: `lib/art/blade-sound.ts`, `components/blade/sound.ts`, `public/sounds/blade`. Drawing:
-`components/blade/{scene,body,hands,clear,marks,lizard-man,light,slice,place,arena-place}.ts`. Movement between moves:
+`components/blade/{scene,body,rig,fencers,portrait,hands,clear,marks,lizard-man,light,slice,place,arena-place}.ts`. Movement between moves:
 `lib/art/blade-flow.ts`. Walking: `lib/art/blade-gait.ts`. Places: `lib/art/blade-places.ts`.
-Panel: `components/BladeDuel.tsx`.
+Panel: `components/BladeDuel.tsx`, `components/blade/PlaceMenu.tsx`.
 
 ## Why
 
@@ -46,18 +46,41 @@ like the triple front flip, but also a double front flip, so it depends how many
 like power pauses … the sword goes through their head, right? It blocks with their head, which is not
 realistic."
 
+Asked 2026-12-27: "make it that we can choose a robot for the lightsaber fights, and that the bosses have like
+better bosses, like the one with the golden head, la tête en brosse, and the fur"; "more finishing moves, more
+kind of attacks, stylish attacks, gestures in between the attacks when you move back into cool gestures"; and of
+the square-faced pirates: "they need to have a more orange-red line, neon line for eyes. And we can put them … also
+with the sword fights."
+
+## Who you fight as
+
+Asked 2026-12-27: "the choose your robot menu should be like the same menu as when you design your robot … You can
+also randomize it. You can take some pre-made characters." So the page opens on the robot builder itself
+(`drive-robot-builder.md`), titled "Choose your robot": the ready-made robots first, your own at their head,
+"Surprise me" for a random one, and every part free to change. "Choose your arena" goes on to the menu of places.
+What you choose here is for the fights only and never replaces the robot you built, unless you press "Make it
+mine". It is kept on the device (`lib/art/blade-fighters.ts`); if it is your own robot, the fight goes on following
+it when you change it. All fence and stand the same. A link that names a place goes straight in with the robot you
+chose last. After a fight, "Another robot" brings the choice back.
+
 ## The fight
 
-You are always Lantern: the yellow robot and the detective cannot fence yet. He wears the same body as in the hangar and on the lizard
-(`drive-mothership.md`, "Your body"): the rim helmet, the two oxygen bottles, the chrome. You
-choose where (see "Where you fight"). Six rounds: three space
-crabs; the brute with two crabs; two lizard men; two pirate guards; three of them; then **Eclipse**, the rival: black
+You choose who you are and where. Nine rounds: three space
+crabs; the brute with two crabs; two robot lizard men; two living lizard men with lances; two pirate guards; **the Regent**; three guards; **Captain Hask**; then **Eclipse**, the rival: black
 and red, taller than you, a cape, and a hilt that lights a second blade at two thirds of its life and
 throws its own hung light at one third. Between rounds you mend a little. If you fall you get up in
 the same round.
 
-- **Strike.** Toward whoever you face, or with nobody there, the way you push the stick. Four cuts in a chain, the fourth a full turn. Two chains take turns: down, down, level,
-  round; and down, back up the same line, down, round. With the stick forward and a gap, a dash.
+- **Strike.** Toward whoever you face, or with nobody there, the way you push the stick. Four cuts in a chain, the fourth a full turn. Four chains take turns: down, down, level,
+  round; down, back up the same line, down, round; down, down, level, and a turnabout (the back to them, the blade
+  out of nowhere); down, down, a lunge, and a low sweep at the legs. With the stick forward and a gap, a dash.
+- **Strike, out of something else.** No new buttons. Out of a guard: a lunge, point first. Just after a push, with
+  3 m or more between you: the blade is thrown, turns its way to them and comes back to the hand. With the stick
+  away from them: a parting cut, struck as you leap back. With the stick to the side as a chain begins: a step
+  round to their flank, cutting.
+- **Last cuts.** Four ways to end somebody whose guard is broken, and they take turns: the leap with a full turn;
+  walking through them, the back turned as they fall; lifting them with an open hand, held there, then one cut;
+  and a flip over their head, cutting on the way. With no floor behind them, the leap.
 - **Jump.** Once: high. Again in the air: a front flip (4.6 m up). A third time: a double (7.6 m), a fourth:
   a triple (10.2 m), however quickly you pressed. The turn takes the whole flight and opens out before the floor. Pulling back, the first
   press is a back flip. A cut out of each is its own move: drop cut, wheel cut (goes through a guard),
@@ -73,9 +96,13 @@ the same round.
 
 ## Where you fight
 
-The page opens on seven names, each with a line on what a full Force does there. `?place=ball`,
-`temple`, `mesa`, `dome`, `mine`, `ring` or `throne` goes straight in, as "Draw your light blade" does for the ball
-room. When a fight ends, "Another place" brings the names back. The arenas are the six in
+Then comes a menu of nine pictures, one for each place, with its name and what a full Force does
+there (asked 2026-12-27: "a better menu where you can see the different arenas would be great"). It has the
+look of the main menu's free roam page: three across on a computer, two on an upright phone. The arrow keys
+go from picture to picture and Enter opens one. The pictures are taken in the places themselves, with two
+fighters before the best view (`public/blade-places/`, 800 by 560). `?place=ball`,
+`temple`, `mesa`, `dome`, `mine`, `ring`, `throne`, `halo` or `fire` goes straight in, as "Draw your light blade" does for the ball
+room. When a fight ends, "Another place" brings the pictures back. The arenas are the eight in
 `drive-space.md` ("The duel arenas"), at their real spots with their own surroundings, and are only
 loaded once chosen.
 
@@ -88,15 +115,31 @@ loaded once chosen.
 | The Miners’ Market | Red jet | The old mine's red shoots up under your rival and throws it |
 | The Broken Ring | Moonbeam | The great ring lights up and the moon's light falls on your rival and throws it |
 | Dalí's Throne Room | Soft clock | A melting clock comes up under your rival and holds it for two seconds |
+| The Red Halo | Nightfall | The great ring of light goes out for three seconds: nobody can see you, so they neither guard nor attack |
+| The Ring of Fire | Wildfire | A flame runs over the ground from you to your rival, then all of it stands up and throws whoever is on the line |
 
-From its second phase Eclipse calls the ring, the bell and the jet on you, at half the harm and at
+From its second phase Eclipse calls the ring, the bell, the jet and the wildfire on you, at half the harm and at
 most every nine seconds. The floor shows where before it lands: walk out of the ring or the jet, jump
-the bell's wave (the Jump button comes up). The sand and the floating are only ever yours.
+the bell's wave (the Jump button comes up). The sand, the nightfall and the floating are only ever yours.
 
 In daylight the wide sheets of light are held to half, so the blades stay the brightest thing there.
 
 A place can also bring its own rounds, its own beasts and its own rooms: the mound hunt
 (`drive-mounds.md`) is this same fight led through a termite mound.
+
+## The bosses
+
+Each fences in its own manner (`STYLES` in `lib/art/blade-duel.ts`), changes at two thirds and one third of its
+life, and only falls to a last cut. Its name stands over its life.
+
+| Boss | Looks | How it fights |
+| --- | --- | --- |
+| The Regent (round 6) | A copper head with one great eye, rays and fins; quick and thin | Point first. Throws its blade from afar, steps round you, and is gone again behind a parting cut |
+| Captain Hask (round 8) | The golden head, the brown brush crest, the golden chest and the great fur coat (`drive-pirates.md`) | Slow and heavy. Light cuts do not stop him. He stays on the floor and brings the hammer down from over his head: it goes through a guard, and its ring throws you |
+| Eclipse (round 9) | As before | Everything: it leaps to meet you, throws its blade, sweeps low |
+
+The guards are the square-faced robots of the Pirate town (`drive-towns.md`), each round a different one, with one
+line of orange-red neon for eyes.
 
 ## Buttons that come up
 
@@ -133,11 +176,11 @@ Five, all kept in `WALK_STYLES` (`lib/art/blade-gait.ts`); who has which is one 
 
 | Style | What it is | Who |
 | --- | --- | --- |
-| first | The plain walk | you, Eclipse, the guards |
-| cowboy | Bow-legged and wide, toes out, in no hurry, the blade low like a holster | the drifter |
+| first | The plain walk | you, the bosses, the guards |
+| cowboy | Bow-legged and wide, toes out, in no hurry, the blade low like a holster | the drifter, the hunter |
 | loose | Everything hangs and swings, the head most of all | nobody yet |
 | strut | Bouncy, blade over the shoulder, turned once round like a cane | nobody yet |
-| prowl | Slow and slinky, one foot across the other, the blade held away behind | the sneak |
+| prowl | Slow and slinky, one foot across the other, the blade held away behind | the sneak, the stalker |
 
 The funny walks belong to enemies on two legs, never to you or Eclipse. A style shows only with 3.6 m of
 room; nearer than that, everyone walks to fight. A foot that is down stays put in all of them.
@@ -153,6 +196,49 @@ turn and curls up at its end. The jaw drops when they strike or are struck.
 
 They are in no hurry: farther off than 4.4 m they come at a walk, about half their speed. They fight as the guards
 do. Which looks and which round are Claude's choice.
+
+## The living lizard men
+
+Asked 2026-12-27: "I also need some real lizard men. And they have lances. And they kind of fight and move like the
+robot lizard men." Two of them, in round four ("Lances"), right after the robot ones and in the same group. They are
+animals, not machines: one skin over muscles (`lib/art/flesh.ts`, `components/blade/scale-man.ts`), scales that
+get bigger on the back and smooth on the belly, a tongue, eyes that blink, claws of pale horn. Desert cloth and copper;
+no hoods, no masks.
+
+- **The hunter** is broad, olive and sand, with a crown of horns, a rust scarf and a strap of teeth. He walks like the
+  cowboy, the lance over his shoulder.
+- **The stalker** is thin, red-brown with bands, with a sail of skin on its head and beads at its neck. It prowls, the
+  lance long and low beside it.
+
+Cut down, they fall in two along your cut like everyone else, and the cut glows. No blood. Names, looks and round are
+Claude's choice.
+
+## Lances
+
+A wooden shaft bound in leather, three copper prongs and a point of light between them (`components/blade/lance.ts`).
+The numbers of the moves are in `lib/art/lance-keys.ts`, how it is held in `lib/art/lance-moves.ts`, the rules in
+`lib/art/blade-duel.ts`.
+
+**What they do.** The point is always on you, and they stand off at 5.3 m, where your blade cannot reach.
+
+| Move | What it is | Your answer |
+| --- | --- | --- |
+| Thrust, high thrust | Lands from 4.5 m, in a narrow line | Step aside or inside it, guard, or cut at it |
+| Low sweep | Wide, at the legs | Jump, or guard |
+| Pounce | From afar: down into the knees, up, and down behind the point. Goes through a guard | Get out from under it |
+| The other end | Quick and weak, and throws you back | It comes when you are close: guard it |
+
+**The sword against the lance.**
+
+- Inside 1.95 m a thrust misses you: the point is behind you.
+- A cut of yours that meets a thrust on its way beats the lance aside, the same as a guard raised in time.
+- Light cuts do not stop a thrust that has begun; heavy ones do.
+- A thrust never locks blades. The sweep can: your blade then leans on the shaft.
+- **Your blade cuts the lance in two.** When its guard is broken, or at half its life, the shaft goes first. The foot
+  falls and lies on the floor; it is thrown back, takes the front half in both hands and goes on fighting with
+  it as with a short sword, by the same rules as the robot lizard men. Only then can it be opened for a last cut.
+
+While you face one, the camera stands a little to the side, so the length of the lance can be seen.
 
 ## Blades that meet in the air
 
@@ -175,6 +261,10 @@ do. Which looks and which round are Claude's choice.
   every 7 s when there is room: it steps off to about 5.6 m and stands there for two seconds. Come within
   3.2 m, or cut at it, and it is over.
 - When the last one of a round falls you hold one more.
+- **Gestures.** Step back from a foe after a cut, or stand with a little room, and the hands do something with the
+  blade before it goes back to ready: a wheel at the side, a wheel over the head, a flick of the wrist that turns it
+  round, a beckoning hand. Four of yours, which take turns; the bosses have two. Any press ends one at once: it
+  never makes you wait.
 
 ## Never through a head
 
@@ -264,7 +354,7 @@ and "Draw your light blade" in the pirates' ball room.
 
 ## Rules
 
-- Nothing is saved. `?stage=0` to `5` starts at that round, with or without `?place=`.
+- Only which robot you fight as is saved, on the device. `?stage=0` to `7` starts at that round, with or without `?place=`.
 - Sound is Web Audio only, under your own music, and follows the space game's Sound switch.
 - Nothing stands between the camera and the fight: what stands round the floor is low enough to
   look over, and a wall of sand or a jet between the camera and you thins to a veil, and

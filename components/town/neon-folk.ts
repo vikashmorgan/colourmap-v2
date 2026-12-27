@@ -12,8 +12,8 @@ import type { SkullKind } from '@/components/robots/skulls';
 import type { TorsoKind } from '@/components/robots/torsos';
 import type { Folk } from './folk';
 
-/** Nearly white in the middle of the bar, warm in the air round it. */
-const LIGHT = '#ffa777';
+/** Asked 2026-12-27: "they need to have a more orange-red line, neon line for eyes". */
+const LIGHT = '#ff4218';
 
 const paint = (plate: string, second: string, trim = '#a9743f'): Tone => ({
   plate,

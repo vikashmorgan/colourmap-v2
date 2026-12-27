@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { V } from '@/components/dali/solids';
-import { type Arm, type Cut, jacket, over, scutes } from './jacket';
+import { type Arm, type Cut, jacket, over, roomFor, scutes } from './jacket';
 import { hide } from './leather';
 import { paints } from './paint';
 
@@ -23,12 +23,12 @@ const pattern: Cut = {
   sleeve: 0.01,
   collar: 0.1,
 };
-const sew = (cut: Cut, fine = false) => {
+const sew = (cut: Cut, fine = false, legs: THREE.Object3D[] = []) => {
   const p = paints(null, fine);
   const g = new THREE.Group();
   const skin = hide('croc', p, '#331111', '#882222', '#110505');
   const plain = new THREE.MeshStandardMaterial();
-  const on = jacket(g, p, cut, { skin, lining: plain, trim: plain }, arms);
+  const on = jacket(g, p, cut, { skin, lining: plain, trim: plain }, arms, roomFor(legs));
   const [left, right] = g.children.filter(
     (o) => (o as THREE.Mesh).material === skin,
   ) as THREE.Mesh[];
@@ -61,6 +61,35 @@ describe('a jacket', () => {
     const { on } = sew(pattern);
     expect(on(Math.PI, 0.5).z).toBeLessThan(on(Math.PI, 1.1).z);
     expect(on(0, 1.1, 0.02).z).toBeGreaterThan(on(0, 1.1).z);
+  });
+
+  it('hangs round a leg that stands forward, never through it', () => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 24, 20));
+    leg.position.set(0.24, 0.6, 0.12);
+    leg.rotation.x = -0.25;
+    leg.updateMatrixWorld(true);
+    const [with_, without] = [sew(pattern, false, [leg]).on, sew(pattern).on];
+    const at = leg.geometry.attributes.position;
+    const v = new THREE.Vector3();
+    const through = (on: typeof with_) => {
+      let n = 0;
+      for (let i = 0; i < at.count; i++) {
+        v.fromBufferAttribute(at, i).applyMatrix4(leg.matrixWorld);
+        const a = Math.atan2(v.x, v.z + 0.005);
+        if (v.y < pattern.hem || v.y > 0.88 || Math.abs(a) < 0.6) continue;
+        // The lining is the inside of the cloth.
+        let c = on(a, v.y, -0.012);
+        const off = (q: THREE.Vector3) => Math.abs(Math.atan2(q.x, q.z + 0.005) - a);
+        for (let k = -60; k <= 60; k++) {
+          const q = on(a + k * 0.01, v.y, -0.012);
+          if (off(q) < off(c)) c = q;
+        }
+        if (Math.hypot(v.x, v.z + 0.005) > Math.hypot(c.x, c.z + 0.005)) n++;
+      }
+      return n;
+    };
+    expect(through(without)).toBeGreaterThan(20);
+    expect(through(with_)).toBe(0);
   });
 
   it('is finer on a computer', () => {

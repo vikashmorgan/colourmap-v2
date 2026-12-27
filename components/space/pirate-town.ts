@@ -838,7 +838,7 @@ function town(f: TownForge, out: Out) {
       f.burn(x, y + 1, z, 0.5, 3.4, i * 0.7);
     }
   // Bowls of fire outside the gate and by the tavern, and four on high poles round the pit.
-  for (const s of [-1, 1]) fireBowl(f, -109, s * 8.6, 0, s * 0.4, { r: 1.75, rim: 2.1, high: 6 });
+  for (const s of [-1, 1]) fireBowl(f, -109, s * 8.6, 0, s * 0.4, { r: 1.75, rim: 2.1, high: 8 });
   fireBowl(f, -63, 7.6, 0, 1, { r: 1 });
   for (const a of [0.6, 2.54, -0.6, -2.54])
     f.at(PIT.x + Math.cos(a) * 16.6, 0, Math.sin(a) * 16.6, 0, () => {

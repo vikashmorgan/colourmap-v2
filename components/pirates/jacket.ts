@@ -29,6 +29,81 @@ export interface Cloth {
 }
 /** An arm: its shoulder, its elbow, and where the sleeve ends. */
 export type Arm = [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+/** What stands in the way under a coat at a height: points x, z round the legs. */
+export type Room = (y: number) => [number, number][];
+
+const STEP = 0.02;
+/** The room the pieces of two legs take, as they are; `more` is how far the cloth keeps off them. */
+export function roomFor(legs: THREE.Object3D[], more = 0.016): Room {
+  const at = new Map<number, [number, number][]>();
+  const v = V(0, 0, 0);
+  for (const leg of legs) {
+    leg.updateWorldMatrix(true, true);
+    leg.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+        const k = Math.round(v.y / STEP);
+        const row = at.get(k) ?? [];
+        if (!row.length) at.set(k, row);
+        row.push([v.x, v.z]);
+      }
+    });
+  }
+  // Only the outermost of each height are kept, pushed out all round.
+  const rows = new Map<number, [number, number][]>();
+  for (const [k, row] of at)
+    rows.set(
+      k,
+      Array.from({ length: 32 }, (_, i) => {
+        const [c, s] = [Math.cos((i / 32) * 2 * Math.PI), Math.sin((i / 32) * 2 * Math.PI)];
+        let best = row[0];
+        for (const q of row) if (q[0] * s + q[1] * c > best[0] * s + best[1] * c) best = q;
+        return [best[0] + s * more, best[1] + c * more];
+      }),
+    );
+  // Cloth is stiff: it feels a knee a little above and below it.
+  return (y) => {
+    const k = Math.round(y / STEP);
+    return [-2, -1, 0, 1, 2].flatMap((d) => rows.get(k + d) ?? []);
+  };
+}
+
+/** How far out the tightest cloth round some points is, `a` round from the front of `z0`. */
+function drape(points: [number, number][], z0: number) {
+  const p = points
+    .map(([x, z]): [number, number] => [x, z - z0])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (all: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const q of all) {
+      while (h.length > 1) {
+        const [a, b] = [h[h.length - 2], h[h.length - 1]];
+        if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) > 0) break;
+        h.pop();
+      }
+      h.push(q);
+    }
+    return h.slice(0, -1);
+  };
+  const hull = [...half(p), ...half([...p].reverse())];
+  return (a: number) => {
+    const [dx, dz] = [Math.sin(a), Math.cos(a)];
+    let far = 0;
+    hull.forEach((q, i) => {
+      const n = hull[(i + 1) % hull.length];
+      const [ex, ez] = [n[0] - q[0], n[1] - q[1]];
+      const det = ex * dz - ez * dx;
+      if (Math.abs(det) < 1e-9) return;
+      const u = (q[1] * dx - q[0] * dz) / det;
+      const t = (ex * q[1] - ez * q[0]) / det;
+      if (u >= -1e-6 && u <= 1 + 1e-6 && t > far) far = t;
+    });
+    return far;
+  };
+}
+
 /** Sews it onto `g`; gives back where on it a point at an angle and a height is. */
 export function jacket(
   g: THREE.Group,
@@ -36,6 +111,7 @@ export function jacket(
   cut: Cut,
   { skin, lining, trim }: Cloth,
   arms: Arm[],
+  room?: Room,
 ) {
   const curve = new THREE.SplineCurve(cut.wide.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(
     120,
@@ -47,6 +123,7 @@ export function jacket(
     const [a, b] = [curve[i - 1], curve[i]];
     return a.x + ((b.x - a.x) * (y - a.y)) / Math.max(1e-6, b.y - a.y);
   };
+  const hangs = new Map<number, (a: number) => number>();
   const on = (a: number, y: number, off = 0) => {
     const long = smooth(1.0, 0.5, y) * cut.flare;
     const fold =
@@ -55,11 +132,30 @@ export function jacket(
       0.008 * Math.sin(y * 60 + Math.sin(a * 3) * 2) * smooth(1.35, 1.1, y);
     const r = wide(y) * fold + off;
     const sq = 1 + 0.26 * smooth(1.3, 1.5, y) * (1 - smooth(1.55, 1.64, y));
-    return V(
+    const at = V(
       Math.sin(a) * r * sq,
       y,
       Math.cos(a) * r * ((cut.deep ?? 0.72) + 0.1 * long) - 0.005 - 0.01 * smooth(1.2, 1.5, y),
     );
+    // Below the belt it hangs over the legs, never through them.
+    if (!room || y > 0.98) return at;
+    let far = hangs.get(y);
+    if (!far) {
+      const bare = Array.from({ length: 48 }, (_, i): [number, number] => {
+        const b = (i / 48) * Math.PI * 2;
+        return [
+          Math.sin(b) * wide(y),
+          Math.cos(b) * wide(y) * ((cut.deep ?? 0.72) + 0.1 * long) - 0.005,
+        ];
+      });
+      far = drape([...bare, ...room(y)], -0.005);
+      hangs.set(y, far);
+    }
+    const flat = Math.hypot(at.x, at.z + 0.005);
+    const out =
+      far(Math.atan2(at.x, at.z + 0.005)) + off + 0.005 * long * (1 + Math.sin(a * 9 + 1));
+    const k = 1 + (Math.max(0, out - flat) * smooth(0.98, 0.9, y)) / flat;
+    return at.set(at.x * k, y, (at.z + 0.005) * k - 0.005);
   };
   const metres = (geo: THREE.BufferGeometry, f: (u: number, v: number) => [number, number]) => {
     const uv = geo.attributes.uv;

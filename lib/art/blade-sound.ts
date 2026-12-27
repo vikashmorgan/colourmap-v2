@@ -4,6 +4,7 @@
  */
 
 import type { DuelEvent, Vec2 } from './blade-duel';
+import { isFinish, type MoveId } from './blade-moves';
 
 export type BladeSound =
   | 'swing'
@@ -24,6 +25,8 @@ export type BladeSound =
   | 'jet'
   | 'beam'
   | 'clock'
+  | 'dark'
+  | 'blaze'
   | 'storm';
 
 /** What each place's power sounds like; the recording runs from the call, its warning included. */
@@ -34,6 +37,8 @@ export const CALLS: Record<string, BladeSound> = {
   'Red jet': 'jet',
   Moonbeam: 'beam',
   'Soft clock': 'clock',
+  Nightfall: 'dark',
+  Wildfire: 'blaze',
   'Cave-in': 'sand',
   'Storm call': 'storm',
 };
@@ -53,6 +58,9 @@ export function sideOf(ear: { pos: Vec2; view: number }, at: Vec2): number {
   return Math.max(-1, Math.min(1, right / 6));
 }
 
+/** The great swings sound deeper. */
+const LONG = new Set<MoveId>(['whirl', 'comet', 'spin', 'reap', 'throw', 'hammer', 'scythe']);
+
 export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeCue | null {
   const own = (kind: BladeSound, gain: number, pitch = 1): BladeCue => ({
     kind,
@@ -62,7 +70,7 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
   });
   switch (e.type) {
     case 'swing': {
-      const long = e.move === 'whirl' || e.move === 'comet' || e.move === 'finish';
+      const long = LONG.has(e.move) || isFinish(e.move);
       const mine = e.id === 0;
       return own('swing', mine ? 0.7 : 0.5, (long ? 0.75 : 1) * (mine ? 1 : 0.82));
     }
@@ -94,6 +102,9 @@ export function bladeCue(e: DuelEvent, ear: { pos: Vec2; view: number }): BladeC
       return own('clash', 0.9, 0.65);
     case 'unlock':
       return own('slam', 0.9, e.won ? 1.1 : 0.85);
+    // The shaft goes with a crack, higher than a body does.
+    case 'snapped':
+      return own('slice', 0.9, 1.4);
     case 'break':
       return own('parry', 0.6, 0.7);
     case 'stage':

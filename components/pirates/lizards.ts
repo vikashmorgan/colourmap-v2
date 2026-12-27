@@ -20,7 +20,7 @@ import { skinOf, smooth, V } from '@/components/dali/solids';
 import { ARM, bend, HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import type { PirateId } from '@/lib/art/pirates';
 import type { Made } from './crew';
-import { type Arm, type Cut, jacket } from './jacket';
+import { type Arm, type Cut, jacket, roomFor } from './jacket';
 import { hide, type Leather } from './leather';
 import { C, mesh, type Paint } from './paint';
 import { RIFLE, rayRifle } from './rifle';
@@ -203,6 +203,7 @@ export function buildLizardPirate(p: Paint, kind: LizardPirate): Made {
   for (const l of tail.links) l.userData.moving = true;
   chest.updateMatrix();
 
+  const shanks: THREE.Object3D[] = [];
   d.feet.forEach(([x, z, yaw], i) => {
     const s = i ? -1 : 1;
     const from = V(s * HIP_JOINT[0], hip + HIP_JOINT[1], 0);
@@ -215,6 +216,7 @@ export function buildLizardPirate(p: Paint, kind: LizardPirate): Made {
     parts[3].position.copy(ankle);
     parts[3].rotation.y = yaw;
     legs.add(...parts);
+    shanks.push(...parts);
   });
 
   const arms = d.hands.map(({ at, along }, i): Arm => {
@@ -264,6 +266,7 @@ export function buildLizardPirate(p: Paint, kind: LizardPirate): Made {
         trim: p.metal('#1d120e', 0.1, 0.5),
       },
       arms,
+      roomFor(shanks),
     );
     if (fur) hair.push(ruff(p, sewn));
     top.add(sewn);

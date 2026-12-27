@@ -27,10 +27,22 @@ export const BLADE_TAKES: Record<BladeSound, string[]> = {
   jet: ['jet'],
   beam: ['beam'],
   clock: ['clock'],
+  dark: ['dark'],
+  blaze: ['blaze'],
   storm: ['storm'],
 };
 /** These run beside something seen: never stretched. */
-const TIMED = new Set<BladeSound>(['ring', 'sand', 'bell', 'jet', 'beam', 'clock', 'storm']);
+const TIMED = new Set<BladeSound>([
+  'ring',
+  'sand',
+  'bell',
+  'jet',
+  'beam',
+  'clock',
+  'dark',
+  'blaze',
+  'storm',
+]);
 const HUM = 'hum';
 const HUM_FROM = 0.5;
 const HUM_LENGTH = 3;

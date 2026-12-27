@@ -14,17 +14,21 @@ import {
   useRef,
   useState,
 } from 'react';
+import { PlaceMenu } from '@/components/blade/PlaceMenu';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
+import RobotBuilder from '@/components/RobotBuilder';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import type { TowerMusic } from '@/components/tower/music';
-import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
+import { type Command, type FoeKind, type Prompt, STAGES } from '@/lib/art/blade-duel';
+import { keepFighter, lastFighter, loadFighter } from '@/lib/art/blade-fighters';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { HUNT } from '@/lib/art/mound-hunt';
+import type { RobotBuild } from '@/lib/art/robot-build';
 import { LAST_FIGHT, moodOf, TOWER_STAGES } from '@/lib/art/tower-fight';
 
 const ink = 'rgba(245,236,220,';
@@ -36,6 +40,7 @@ const START: DuelStatus = {
   power: '',
   stage: 0,
   rival: null,
+  boss: null,
   prompt: null,
   lock: 0,
   hung: 0,
@@ -97,6 +102,8 @@ function Line({ u, colour, label }: { u: number; colour: string; label: string }
 /** What is said of the last one standing in your way. */
 const ECLIPSE = { name: 'Eclipse', beaten: 'Eclipse is broken.' };
 const QUEEN = { name: 'The queen', beaten: 'The queen is gone.' };
+/** The ones before Eclipse: only their names are needed, over their life. */
+const NAMES: Partial<Record<FoeKind, string>> = { hask: 'Captain Hask', regent: 'The Regent' };
 const OPERATOR = { name: 'The operator', beaten: 'The tower is yours.' };
 /** How long the view is left alone before a way down is offered (ms). */
 export const ALONE = 9000;
@@ -123,6 +130,8 @@ export default function BladeDuel({
   const promptRef = useRef<HTMLButtonElement>(null);
   /** Where you fight: null while you choose, undefined until the address has been read. */
   const [place, setPlace] = useState<PlaceId | 'mound' | 'tower' | null | undefined>(undefined);
+  /** Who you are: null while you choose. */
+  const [who, setWho] = useState<RobotBuild | null>(null);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
@@ -148,7 +157,10 @@ export default function BladeDuel({
 
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get('place');
-    setPlace(tower ? 'tower' : hunt ? 'mound' : placeOf(asked));
+    const at = tower ? 'tower' : hunt ? 'mound' : placeOf(asked);
+    setPlace(at);
+    // Sent straight to a place, you go as the one you were last.
+    if (at) setWho(loadFighter());
   }, [hunt, tower]);
 
   useEffect(() => {
@@ -156,7 +168,7 @@ export default function BladeDuel({
     setReady(false);
     setStatus(START);
     setCalm(false);
-    if (!canvas || !place) return;
+    if (!canvas || !place || !who) return;
     let scene: DuelScene | null = null;
     let gone = false;
     const sound = new BladeAudio();
@@ -214,6 +226,8 @@ export default function BladeDuel({
           : 0;
         scene = new DuelScene(canvas, {
           stage,
+          you: who,
+          fine: !phone,
           place: radio
             ? (r) => radio[0].towerPlace(r, phone)
             : mound
@@ -287,7 +301,7 @@ export default function BladeDuel({
       scene?.dispose();
       sceneRef.current = null;
     };
-  }, [guard, place]);
+  }, [guard, place, who]);
 
   useEffect(() => {
     if (!title) return;
@@ -363,7 +377,9 @@ export default function BladeDuel({
     sceneRef.current?.again();
   };
 
+  const home = fights || hunt || tower ? FIGHTS_HREF : '/geometry-field/mothership';
   const last = tower ? OPERATOR : hunt ? QUEEN : ECLIPSE;
+  const boss = (status.boss && NAMES[status.boss]) ?? last.name;
   const viewing = tower && status.over === 'won';
   const prompt = status.prompt;
   const calls = prompt?.kind;
@@ -417,6 +433,22 @@ export default function BladeDuel({
     cursor: 'pointer',
     textDecoration: 'none',
   };
+
+  // The robot builder is the choice itself: it has the page to itself until you go on.
+  if (place === null && !who)
+    return (
+      <RobotBuilder
+        fight={{
+          label: 'Choose your arena',
+          build: lastFighter(),
+          leave: home,
+          onDone: (build) => {
+            keepFighter(build);
+            setWho(build);
+          },
+        }}
+      />
+    );
 
   return (
     <div
@@ -488,19 +520,14 @@ export default function BladeDuel({
           <Line u={status.life} colour="#f2ac3a" label="Your life" />
           {status.rival !== null && (
             <div style={{ display: 'grid', gap: 4 }}>
-              <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>
-                {last.name.toUpperCase()}
-              </span>
-              <Line u={status.rival} colour="#ff3a24" label={last.name} />
+              <span style={{ fontSize: 14, letterSpacing: '0.24em' }}>{boss.toUpperCase()}</span>
+              <Line u={status.rival} colour="#ff3a24" label={boss} />
             </div>
           )}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link
-            href={fights || hunt || tower ? FIGHTS_HREF : '/geometry-field/mothership'}
-            style={pill}
-          >
+          <Link href={home} style={pill}>
             Leave
           </Link>
         </div>
@@ -665,52 +692,7 @@ export default function BladeDuel({
           {PROMPTS[prompt.kind]}
         </button>
       )}
-      {place === null && (
-        <section
-          aria-label="Where to fight"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 1,
-            display: 'grid',
-            placeContent: 'safe center',
-            overflowY: 'auto',
-            gap: 12,
-            padding: '64px 24px 24px',
-            background: 'radial-gradient(circle at 50% 40%, #2a130a, #070505 70%)',
-          }}
-        >
-          <h1
-            style={{
-              margin: '0 0 16px',
-              textAlign: 'center',
-              fontSize: 24,
-              fontWeight: 400,
-              letterSpacing: '0.2em',
-            }}
-          >
-            Light blade
-          </h1>
-          {PLACES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPlace(p.id)}
-              style={{
-                ...pill,
-                display: 'grid',
-                gap: 4,
-                width: 'min(80vw, 320px)',
-                padding: '12px 24px',
-                textAlign: 'center',
-              }}
-            >
-              <span style={{ fontSize: 20 }}>{p.name}</span>
-              <span style={{ fontSize: 14, color: `${ink}0.72)` }}>{p.power}</span>
-            </button>
-          ))}
-        </section>
-      )}
+      {place === null && <PlaceMenu onPick={setPlace} />}
       {place && !ready && !failed && (
         <p
           role="status"
@@ -804,9 +786,21 @@ export default function BladeDuel({
             {status.over === 'won' ? 'Fight again' : 'Get up'}
           </button>
           {!hunt && !tower && (
-            <button type="button" onClick={() => setPlace(null)} style={pill}>
-              Another place
-            </button>
+            <div style={{ display: 'flex', gap: 16 }}>
+              <button type="button" onClick={() => setPlace(null)} style={pill}>
+                Another place
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlace(null);
+                  setWho(null);
+                }}
+                style={pill}
+              >
+                Another robot
+              </button>
+            </div>
           )}
         </section>
       )}

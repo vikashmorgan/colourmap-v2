@@ -799,12 +799,12 @@ function town(f: TownForge, smoke: Smoke[]) {
     ] as const
   ).entries())
     f.at(x, 0, s * 6.6, s * HALF, () => stall(f, TENTS[i], GOODS, i * 7 + 2));
-  for (const { x, z } of DRUMS) fireBowl(f, x, z, 0, x * 0.02, { r: 0.85, rim: 1.25 });
+  for (const { x, z } of DRUMS) fireBowl(f, x, z, 0, x * 0.02, { r: 0.85, rim: 1.25, high: 2.9 });
   stew(f, STEW.x, STEW.z, smoke);
   for (const p of PUMPS) pump(f, p.x, p.z, smoke);
   // Bowls of fire either side of the gate, and a wide one out on the sand, for whoever comes late.
-  for (const s of [-1, 1]) fireBowl(f, -119, s * 8.6, 0, s * 0.4, { r: 1.75, rim: 2.1, high: 6 });
-  fireBowl(f, -138, -15, 0, 0, { r: 1.5, rim: 0.95, high: 4.6 });
+  for (const s of [-1, 1]) fireBowl(f, -119, s * 8.6, 0, s * 0.4, { r: 1.75, rim: 2.1, high: 8 });
+  fireBowl(f, -138, -15, 0, 0, { r: 1.5, rim: 0.95, high: 6.4 });
   // Two long banners in the Rebels' colours.
   for (const [x, z] of [
     [-99, 12.2],
