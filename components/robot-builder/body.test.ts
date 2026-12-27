@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { YELLOW_ROBOTS } from '@/components/mothership/rebel-cast';
 import {
   BACKS,
@@ -41,10 +41,16 @@ describe('a robot from the choices', () => {
       expect(size({ chest, finish }).max.y).toBeGreaterThan(1.7);
   });
 
-  it.each(COATS.map((c) => c.id))('hangs each pack behind it, over the coat "%s"', (coat) => {
-    const without = size({ coat }).min.z;
-    for (const back of BACKS.map((b) => b.id).filter((id) => id !== 'none' && !isCape(id)))
+  // One robot at a time: building one is slow on the test machine.
+  const packs = BACKS.map((b) => b.id).filter((id) => id !== 'none' && !isCape(id));
+  describe.each(COATS.map((c) => c.id))('over the coat "%s"', (coat) => {
+    let without = 0;
+    beforeAll(() => {
+      without = size({ coat }).min.z;
+    });
+    it.each(packs)('hangs the pack "%s" behind it', (back) => {
       expect(size({ coat, back }).min.z).toBeLessThan(without - 0.03);
+    });
   });
 
   it('is wider when it is big and narrower when it is slim, not taller or shorter by much', () => {
