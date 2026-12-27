@@ -21,7 +21,7 @@ orange neon with symmetric banners carrying the Rebel emblem on both sides.
 
 ## What it is
 
-You walk as **the yellow robot**, the main character (see below), in third person; the camera follows
+You walk as **your robot**, the one you built, or the yellow robot until you build one (see below), in third person; the camera follows
 behind and above you. A header names the mothership and the room; buttons switch between
 the **Rebels** and the **Pirates** mothership and go to **Space**.
 
@@ -157,9 +157,12 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   - **The yellow robots** (`YELLOW_ROBOTS` in `rebel-cast.ts`; 2026-12-27, picked from four). `hero`, the
     default: a block head with one glass eye, the shield chest, no coat, no lids on the shoulder plates
     ("I just delete the 2 pads on the side"). `coat`, the second choice: a crate head with lines of light,
-    in the long burgundy coat. Neither has cables ("not necessary … not so good right now"). `hero` is the main character you play
-    (`YOU` in `rebels.ts`): "our main guy to be an ochre yellow paint robot instead". On a phone he is
-    built with less detail.
+    in the long burgundy coat. Neither has cables ("not necessary … not so good right now"). `hero` is the main character
+    you play until you build your own: "our main guy to be an ochre yellow paint robot instead". On a
+    phone he is built with less detail.
+  - **Your robot** (`your-robot.ts`; 2026-12-27: "make ability to play the robot we made"). The robot of
+    the robot builder (`drive-robot-builder.md`, "You play it") takes the yellow robot's place, with all
+    it wears and carries.
   - **His ray gun** (`pocket-rays.ts`, `hand-guns.ts`; 2026-12-27, about the big ray gun: "make it just a
     pistol. The space gun that he carries is too big. It doesn't look cool", then "they need to look more
     like ray guns and laser guns"; picked from four: "This one a little bit bigger"). The old space gun,
@@ -169,10 +172,11 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     at the mouth. His fingers are shut round the grip, the first one along the trigger guard. The other
     characters keep the big ray guns.
   - **His cape** (`rebel-cape.ts`, `CapePick`; 2026-12-27: "add the ability to wear different capes that
-    work well with the movement"). None at first; one button in the hangar and the towns goes round the
-    eight of `components/robots/cape.ts`, and the choice stays on the device and holds on the lizard and
-    the shark too. It is real cloth: it hangs when he stands, streams with his own speed, stays behind
-    when he turns, and lies on the back of what he rides. Only the yellow robot has capes.
+    work well with the movement"). It is the cape your robot was built with; one button in the
+    hangar and the towns goes round the eight of `components/robots/cape.ts`, and changes your robot, so
+    the choice holds everywhere. A cape takes the place of a back pack, which comes back after the last
+    one. It is real cloth: it hangs when he stands, streams with his own speed, stays behind
+    when he turns, and lies on the back of what he rides. Only your own robot has capes.
   - **Torsos** (`components/robots/torsos.ts`; 2026-12-27: "More torso options that are not too complex
     and nice from behind"): drum (a hatch with a wheel behind), pebble (all one paint, a yoke seam), wedge
     (a V), coin (a round lid on both faces; "no need for eyes on the back", no fan, no great glass), motor (engine vents), beetle (wing cases), twin (two tins) and
@@ -247,12 +251,12 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
 - **Lantern** is one tap away: the big one, in the neon rim helmet.
 - **Gone**: Shades, the man with round glasses and a black shirt (asked 2026-12-27: "Forget the
   first guy from the game").
-- **Swapping**: you are always the yellow robot when you come to the game. One small button under the
-  room's name goes round the three: "Play as the detective", "Play as Lantern", "Play as the
-  yellow robot". In
+- **Swapping**: you are always your own robot when you come to the game. One small button under the
+  room's name goes round the three: "Play as the detective", "Play as Lantern", "Play as your
+  robot". In
   the hangar you change on the spot. The swap also holds on the robot lizard (`drive-lizard.md`) and
   the golden shark, and only for this visit: nothing is kept on the device. In the light blade
-  fight there is no such button: the yellow robot and the detective cannot fence yet, and Lantern
+  fight there is no such button: your robot and the detective cannot fence yet, and Lantern
   takes the blade for them.
 
 ### The robot detective

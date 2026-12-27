@@ -15,6 +15,7 @@ import type { TownScene, TownStatus } from '@/components/town/scene';
 import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -72,9 +73,11 @@ export default function TownWalk({ side }: { side: TownSide }) {
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('@/components/town/scene')
-      .then(({ TownScene }) => {
+    // Your robot comes with it, from your account if it is newer there.
+    Promise.all([import('@/components/town/scene'), meetRobot()])
+      .then(([{ TownScene }]) => {
         if (gone) return;
+        setCape(loadMainCape());
         const scene = new TownScene(canvas, {
           side,
           who: loadMainCharacter(),

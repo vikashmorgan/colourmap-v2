@@ -125,7 +125,7 @@ describe('walking through a town', () => {
     expect(scene.who).toBe('detective');
     fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
     expect(scene.who).toBe('lantern');
-    fireEvent.click(screen.getByRole('button', { name: 'Play as the yellow robot' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as your robot' }));
     expect(scene.who).toBe('yellow');
   });
 

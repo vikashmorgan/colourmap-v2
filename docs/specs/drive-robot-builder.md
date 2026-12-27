@@ -82,10 +82,27 @@ crest is for a leader, so "Surprise me" never gives one.
 
 ## Where it is kept
 
-The robot is a device-local choice, as in the Garage: it stays in this browser
-(`robot-builder:robot`), not in Supabase. Whatever is kept there is checked when it is read, and an
-unknown part becomes the first robot's. If the browser keeps nothing, the panel says so. If you will
-later play as your robot, it has to move to Supabase.
+`lib/my-robot.ts` keeps it in two places: at once in this browser (`robot-builder:robot`), and a
+moment after your last tap in your account, when you are signed in (`user_prefs` in Supabase, key
+`drive.robot`, one row per person behind `auth.uid()`). Each copy says when it was built, and the
+newest one wins, so your robot is there on every device you sign in on. The game asks your account
+for at most a second and a half, then goes on with the robot of this device. A newer robot that
+arrives while you are already building does not take your work away. Whatever is read is checked, and
+an unknown part becomes the first robot's. If the browser keeps nothing, the panel says so.
+
+## You play it
+
+"Make ability to play the robot we made. That's the one we use for the story mode" (2026-12-27). The
+robot you built is the main character of the game: in the mothership, in both towns, on the lizard,
+on the shark, and in story mode (`drive-mothership.md`, "Your robot"). Head, paint, coat, back pack,
+glass bubble, size and cape all come with it, and it walks, runs, aims, shoots and rides as the
+yellow robot does. Until you build one, you play the yellow robot, which is also what the builder
+starts from.
+
+- Riding, a long coat falls out over both sides of the saddle, behind the thighs.
+- A poncho opens in front for the arm that aims; its back stays hanging.
+- `components/mothership/your-robot.ts`: `yourBody(env, fine)` for whoever poses it, and
+  `yourCape(body, env, fine)` once it stands; `buildYou('yellow', …)` does both.
 
 ## Parts for the rest of the game
 

@@ -16,6 +16,7 @@ import {
   type Dressed,
   follow,
   gloves,
+  layBack,
 } from '@/components/mothership/cowboy';
 import { type HungLimb, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import { BRONZE, DARK, type Mats, STEEL } from '@/components/mothership/metals';
@@ -716,5 +717,6 @@ export function rebelRobot(
       if (choice.cables === 'arm') relay?.();
       follow(tails, b.legs, t, w, ease(long, 0.2, 0.8));
     },
+    drape: () => layBack(tails),
   };
 }

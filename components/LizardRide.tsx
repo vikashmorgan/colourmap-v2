@@ -21,6 +21,7 @@ import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { tap } from '@/lib/hooks/tap';
+import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -175,8 +176,9 @@ export default function LizardRide({
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    import('@/components/ride/scene')
-      .then(({ RideScene }) => {
+    // Your robot comes with it, from your account if it is newer there.
+    Promise.all([import('@/components/ride/scene'), meetRobot()])
+      .then(([{ RideScene }]) => {
         if (gone) return;
         const scene = new RideScene(canvas, {
           game,

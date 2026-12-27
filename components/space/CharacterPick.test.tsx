@@ -18,7 +18,7 @@ describe('choosing who you play as', () => {
     expect(loadMainCharacter()).toBe('lantern');
     expect(localStorage).toHaveLength(0);
     rerender(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Play as the yellow robot' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play as your robot' }));
     expect(onChange).toHaveBeenLastCalledWith('yellow');
     expect(loadMainCharacter()).toBe('yellow');
   });

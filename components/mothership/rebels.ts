@@ -42,10 +42,10 @@ import { amberGlass } from '@/components/space/amber';
 import type { Walker } from '@/components/space/walker';
 import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
 import type { Deed } from '@/lib/art/faction-towns';
-import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
+import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { detective } from './detective';
-import { YELLOW_ROBOTS } from './rebel-cast';
+import { yourBody, yourBuild, yourCape } from './your-robot';
 
 export type RebelKind =
   | 'nomad'
@@ -61,23 +61,30 @@ export type RebelKind =
 export type RobotKind = `robot-${HeadKind}`;
 export const ROBOT_KINDS = HEAD_KINDS.map((k): RobotKind => `robot-${k}`);
 
-/** Each main character among the Rebels, and what he is made of where that can be chosen. */
-export const YOU: Record<MainCharacter, { kind: RebelKind; choice?: RobotChoice }> = {
-  yellow: YELLOW_ROBOTS.hero,
-  detective: { kind: 'detective' },
-  lantern: { kind: 'lanternBall' },
+/** Each main character among the Rebels. The robot you built stands on the bones of a bare one. */
+export const YOU: Record<MainCharacter, RebelKind> = {
+  yellow: 'robot-plain',
+  detective: 'detective',
+  lantern: 'lanternBall',
 };
 
-/** You, whoever you are now; `fine` is off on a phone. */
+/**
+ * You, whoever you are now; `fine` is off on a phone. Your robot is the one you built, in the cape you
+ * gave it there unless `cape` names another.
+ */
 export const buildYou = (
   who: MainCharacter,
   env: THREE.Texture | null,
   fine = true,
-  cape: MainCape = 'none',
-) => {
-  const { kind, choice } = YOU[who];
-  const over = cape !== 'none' && wearsCapes(who) ? { ...choice, cape } : choice;
-  return buildRebel(kind, env, over, fine);
+  cape?: MainCape,
+): RebelView => {
+  if (who !== 'yellow') return buildRebel(YOU[who], env, undefined, fine);
+  const b = yourBuild(cape);
+  const body = yourBody(env, fine, b);
+  return viewOf(YOU[who], tall(body), mats(env), {
+    poncho: b.coat === 'poncho',
+    cape: () => yourCape(body, env, fine, b),
+  });
 };
 
 /**
@@ -271,7 +278,8 @@ function rig(m: Mats, k: number, legMat: THREE.Material, bodyMat: THREE.Material
 
 /** The Hunter (cowboy.ts) and the Nomad (nomad.ts) on their bones. */
 function tall(d: Dressed): Rig {
-  d.root.scale.setScalar(TALL);
+  // Some are built bigger than others.
+  d.root.scale.multiplyScalar(TALL);
   // What he holds keeps its own size.
   d.fist.scale.setScalar(1 / TALL);
   return {
@@ -285,6 +293,7 @@ function tall(d: Dressed): Rig {
     armR: d.arms[1].group,
     joints: d,
     sway: d.sway,
+    drape: d.drape,
     close: d.close,
     strike: d.strike,
   };
@@ -586,6 +595,24 @@ export function buildRebel(
   else if (kind === 'lanternBall') r = you(env);
   else if (kind === 'detective') r = detective(env, LANTERN);
   else r = lantern(m, kind);
+  const cape = choice?.cape;
+  const j = r.joints;
+  const tone = choice?.head?.tone;
+  const paints = tone && typeof tone !== 'string' ? tone : TONES[tone ?? 'rebel'];
+  return viewOf(kind, r, m, {
+    poncho: !!choice?.poncho,
+    cape:
+      cape && j && 'chest' in j ? () => wearCape(j as Dressed, cape, env, paints, fine) : undefined,
+  });
+}
+
+/** Everything a figure can do, on its bones. `cape` is put on once it stands. */
+function viewOf(
+  kind: RebelKind,
+  r: Rig,
+  m: Mats,
+  worn: { poncho: boolean; cape?: () => ReturnType<typeof wearCape> | null },
+): RebelView {
   const group = new THREE.Group();
   group.add(r.root);
   group.userData.kind = kind;
@@ -659,7 +686,7 @@ export function buildRebel(
         busy.dispose();
         busy = null;
       }
-      if (deed && !busy && j && 'chest' in j) busy = doing(j as Dressed, deed, !!choice?.poncho);
+      if (deed && !busy && j && 'chest' in j) busy = doing(j as Dressed, deed, worn.poncho);
       busy?.update(t, late);
     },
     aim(up, tilt = 0, kick = 0) {
@@ -734,16 +761,9 @@ export function buildRebel(
       });
     },
   };
-  if (choice?.cape && j && 'chest' in j) {
-    const tone = choice.head?.tone;
+  if (worn.cape) {
     view.update(0, 0);
-    cape = wearCape(
-      j as Dressed,
-      choice.cape,
-      env,
-      tone && typeof tone !== 'string' ? tone : TONES[tone ?? 'rebel'],
-      fine,
-    );
+    cape = worn.cape();
   }
   return view;
 }

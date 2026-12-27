@@ -45,6 +45,31 @@ describe('the Rebels’ poncho', () => {
     expect(hem(whole)).toBeGreaterThan(hem(slit) + 0.03);
   });
 
+  it('hangs on behind when an arm goes forward in a whole one, and opens in front', () => {
+    const r = buildRebel(
+      'robot-lone',
+      null,
+      { cloak: { ...PONCHOS.sand, whole: true }, bare: false },
+      false,
+    );
+    const m = cloth(r);
+    const rest = m.geometry.attributes.position;
+    const at = () => {
+      r.group.updateMatrixWorld(true);
+      return Array.from({ length: rest.count }, (_, i) =>
+        m.getVertexPosition(i, new THREE.Vector3()),
+      );
+    };
+    r.update(0, 0);
+    const still = at();
+    r.aim(1);
+    const moved = at().map((p, i) => p.distanceTo(still[i]));
+    const most = (side: number) =>
+      Math.max(...moved.filter((_, i) => rest.getZ(i) * side > 0.12 && rest.getY(i) > 0.1));
+    expect(most(1)).toBeGreaterThan(0.2);
+    expect(most(-1)).toBeLessThan(most(1) * 0.6);
+  });
+
   it('has a V at the neck in front, the same on both sides, and none behind', () => {
     expect(neck(0)).toBeGreaterThan(0.25);
     expect(neck(1)).toBe(neck(0));

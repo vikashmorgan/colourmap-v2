@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Who you play as (docs/specs/drive-mothership.md, "You"): the yellow robot is the main
- * character; the detective and Lantern are the others. One button goes round them. It holds in the
- * hangar, the towns and the lizard ride for this visit only: the next one starts as the yellow robot.
+ * Who you play as (docs/specs/drive-mothership.md, "You"): your robot is the main character;
+ * the detective and Lantern are the others. One button goes round them. It holds in the
+ * hangar, the towns and the lizard ride for this visit only: the next one starts as your robot.
  */
 
 import type { CSSProperties } from 'react';
@@ -20,7 +20,7 @@ export function loadMainCharacter(): MainCharacter {
   try {
     return parseMainCharacter(window.sessionStorage.getItem(MAIN_CHARACTER_KEY));
   } catch {
-    // Storage blocked: you start as the yellow robot.
+    // Storage blocked: you start as your robot.
     return parseMainCharacter(null);
   }
 }

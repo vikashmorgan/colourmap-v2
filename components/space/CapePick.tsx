@@ -1,26 +1,24 @@
 'use client';
 
 /**
- * Which cape the yellow robot wears (docs/specs/drive-mothership.md, "His cape"): one button goes round
- * them, next to who you play as. The choice stays on this device.
+ * Which cape your robot wears (docs/specs/drive-mothership.md, "Its cape"): one button goes round them,
+ * next to who you play as. It changes the robot you built, so the builder shows the same one.
  */
 
 import type { CSSProperties } from 'react';
-import {
-  CAPE_NAMES,
-  MAIN_CAPE_KEY,
-  type MainCape,
-  nextCape,
-  parseMainCape,
-} from '@/lib/art/main-cape';
+import { CAPE_NAMES, type MainCape, nextCape, parseMainCape } from '@/lib/art/main-cape';
+import type { RobotBuild } from '@/lib/art/robot-build';
+import { keepRobot, loadRobot } from '@/lib/my-robot';
 
-export function loadMainCape(): MainCape {
-  try {
-    return parseMainCape(window.localStorage.getItem(MAIN_CAPE_KEY));
-  } catch {
-    // Storage blocked: he starts without one.
-    return 'none';
-  }
+export const loadMainCape = (): MainCape => parseMainCape(loadRobot().back);
+
+/** The bottles or the pack it had before its first cape: they come back with "none". */
+let pack: RobotBuild['back'] = 'none';
+
+function wear(cape: MainCape) {
+  const robot = loadRobot();
+  if (parseMainCape(robot.back) === 'none') pack = robot.back;
+  keepRobot({ ...robot, back: cape === 'none' ? pack : cape });
 }
 
 export function CapePick({
@@ -38,11 +36,7 @@ export function CapePick({
       type="button"
       onClick={() => {
         const next = nextCape(cape);
-        try {
-          window.localStorage.setItem(MAIN_CAPE_KEY, next);
-        } catch {
-          // Storage blocked: the choice lasts on this screen.
-        }
+        wear(next);
         onChange(next);
       }}
       style={{ ...pill, justifySelf: 'start' }}

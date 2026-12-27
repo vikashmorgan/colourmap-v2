@@ -79,8 +79,9 @@ describe('his small ray gun', () => {
       if (o.userData.part === 'hand metal') all.push(o);
     });
     expect(all).toHaveLength(2);
+    // Beside the seam in the middle, where a ray can slip between two faces.
     for (const hand of all)
-      for (const z of [-0.02, 0, 0.02]) {
+      for (const z of [-0.02, 0.002, 0.02]) {
         const from = hand.localToWorld(new THREE.Vector3(1, -0.075, z));
         const to = hand.localToWorld(new THREE.Vector3(0, -0.075, z));
         const ray = new THREE.Raycaster(from, to.sub(from).normalize());
