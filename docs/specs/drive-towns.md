@@ -87,7 +87,7 @@ plum evening sky.
 - **Flags** in one red only ("the flags above need to be only one color"), small, close together on one
   line that zigzags down the street from mast to mast, as on a mountain pass, and out over the square.
 - **Things to do** (asked 2026-12-27: "warming their hands by a fire, or brewing a stew, or … working on a
-  pipe that has like smoke on it with something going up and down"): two barrels of fire low enough to warm
+  pipe that has like smoke on it with something going up and down"): two bowls of fire low enough to warm
   your hands at, a stew pot over a fire at the end of the street, and two steaming pumps, each with a valve
   and a rod that goes up and down: one by the workshop, one in the ship's hall. `REBEL_DEEDS` says who
   stands where, which way they face and what they do there.
@@ -166,7 +166,7 @@ hidden". It is the first place you reach on foot after the crash in story mode, 
 - **What it was**: a supply pod missed its landing and jammed between the walls over the back of the crack.
   Its parachute is the roof, its round hatches are the doors of the homes dug into the rock, its last tank
   is the well. People climb a ladder to live in the pod.
-- **The fire** is the light of the place: it falls on the cloth overhead, the rock and everybody round it.
+- **The fire**, in a great rusty bowl, is the light of the place: it falls on the cloth overhead, the rock and everybody round it.
 - Small: about a dozen people, one trader. No red neon, no towers.
 
 ### Photography
@@ -222,9 +222,16 @@ important". So a town is composed as you walk in it, not only in its pictures.
 - **Cloth** is the one kit of all the villages (`components/space/cloth.ts`) and moves in Mars's wind.
 - **Fire** (asked 2026-12-26: "where needed, fire is always cool and always useful … from chimneys …
   the pulsing, the pumping, the pipelines"), only where somebody would light one. Rebels: bowls either side
-  of the gate and at each way into the market, two barrels on the street, the fire under the stew, four bowls round the tall wing, one camp fire out on the sand.
-  Pirates: the chimneys, high baskets round the pit, barrels at the gate and the tavern, and valves on the
+  of the gate and at each way into the market, two on the street, one under the stew, four round the tall wing, a wide one out on the sand.
+  Pirates: the chimneys, bowls high on poles round the pit, more at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
+- **What fire looks like** (asked 2026-12-27: "really improve the fires … fires should be in more like rusty
+  bowls"): it has a body you can walk round, thin and red at its edge, yellow where there is much of it, and
+  it tears into tongues as it climbs. Small bright embers fly off it. Every fire that is not a chimney or a
+  valve burns in an old bowl of rusty metal: out of round, its lip bent and eaten through, a riveted band,
+  two rings to carry it by, three legs, black with soot inside, with coals and a few charred lengths in it.
+  No stone rings and no barrels. One kit for every place on Mars: `fireBowl` (`components/space/town-kit.ts`)
+  over `fires` (`components/space/mars-fire.ts`).
 - **The pirates who have names** stand in the Pirate town (`PIRATE_SPOTS`): Hask before the tavern, Dray
   inside the gate, Tamber in the shipyard, two robot lizards on guard at the gate and one by the pit. They
   turn their heads to you when you come near, and are drawn only from 55 m on.
