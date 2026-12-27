@@ -47,8 +47,10 @@ import type { MainCharacter } from '@/lib/art/main-character';
 import {
   act,
   archAt,
+  beltAt,
   DALI_ARCH,
   FLY_AT,
+  groundAt,
   IDLE,
   LAUNCH_TUNNEL,
   launchPose,
@@ -69,6 +71,7 @@ import {
   stepShip,
   TEMPLE,
   TRIANGLE_GATE,
+  WALKWAY,
   YOUR_PAD,
   YOUR_SHIP,
 } from '@/lib/art/mothership';
@@ -171,6 +174,7 @@ export class MothershipScene {
   private who: MainCharacter;
   private cape: MainCape;
   private you: RebelView;
+  private feet: Walker;
   private rooms: RoomView[] = [];
   private hall: HangarView | null = null;
   private doors: ReturnType<typeof pillDoor>[] = [];
@@ -229,6 +233,7 @@ export class MothershipScene {
     this.who = opts.who ?? 'lantern';
     this.cape = opts.cape ?? 'none';
     this.you = buildYou(this.who, this.env, !this.phone, this.cape);
+    this.feet = this.onFeet();
     this.scene.add(this.you.group);
     if (this.side === 'rebels') this.buildRebels();
     else this.buildPirates();
@@ -404,8 +409,17 @@ export class MothershipScene {
     this.scene.remove(old.group);
     old.dispose();
     this.you = buildYou(this.who, this.env, !this.phone, this.cape);
+    this.feet = this.onFeet();
     if (this.guns) this.arm();
     this.scene.add(this.you.group);
+  }
+
+  /** Your own feet, on whatever floor is at your height. */
+  private onFeet(): Walker {
+    const { ship } = this;
+    return new Walker(this.you.build, {
+      floor: (x, z) => groundAt(ship, [x, z], ship.you.y)?.y ?? ship.you.y,
+    });
   }
 
   /** Puts both of your guns in your hand, one of them showing. */
@@ -526,7 +540,10 @@ export class MothershipScene {
     y.position.set(s.you.pos[0], s.you.y, s.you.pos[1]);
     y.rotation.y = s.you.yaw;
     y.visible = s.launch < 0;
-    this.you.update(t, Math.min(1, Math.abs(s.you.speed) / 6));
+    // The walkway takes your feet along with you.
+    if (s.launch < 0) this.feet.steps.carried(0, beltAt(s, s.you.pos) * WALKWAY.speed * dt);
+    this.feet.go(y, dt);
+    this.you.update(t, 0, this.feet);
     this.drawFight(dt);
     this.you.flow(dt);
     for (const r of this.rebels) {

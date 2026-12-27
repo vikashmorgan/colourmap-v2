@@ -8,6 +8,7 @@
 import { crabYaw, goldGo } from './crab-gait';
 import { settle, withCones } from './foothold';
 import { PLAN, REST, spineAt, strideAt } from './lizard';
+import { brokeStride, paceOf } from './on-foot';
 import { type Cut, nextWeapon, SABER, type Weapon } from './ride-saber';
 import {
   denFor,
@@ -94,6 +95,10 @@ export const GATHER = { more: 0.75, time: 0.8 };
 const BRINK = 1.3;
 export const FALL = 21;
 export const WALK = 6.5;
+/** On foot with nobody near to fight, you work up to a sprint. */
+export const SPRINT_ON_FOOT = 11;
+/** Nearer than this, somebody to fight keeps you at a walk (m). */
+const WARY = 45;
 const WALK_TURN = 2.6;
 /** From the shoulders back to where you sit, and up from the sand to your gun. */
 export const SEAT = { back: 1.55, gun: 4 };
@@ -332,7 +337,8 @@ export interface Ride {
     away: boolean;
   };
   /** You, off the lizard: on foot, in a jump or on a snail. `y` is where your feet are. */
-  you: { pos: Vec2; y: number; yaw: number; speed: number };
+  /** `going`: seconds you have kept walking (on-foot.ts). */
+  you: { pos: Vec2; y: number; yaw: number; speed: number; going?: number };
   /** The wild snails, which of them you sit on, and the jump you are in. */
   wild: Wild[];
   on: number | null;
@@ -1504,12 +1510,27 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   } else {
     const you = r.you;
     you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
-    you.speed = toward(you.speed, pad.y * (pad.y < 0 ? WALK * 0.5 : WALK), 30 * dt);
+    const { pos: at } = you;
+    const wary =
+      pad.fire ||
+      r.boss !== null ||
+      r.crabs.some(
+        (c) =>
+          c.state !== 'pop' &&
+          // One that still hides gives nothing away.
+          c.scorpion?.act !== 'lurk' &&
+          Math.hypot(c.pos[0] - at[0], c.pos[1] - at[1]) < WARY,
+      );
+    if (wary) brokeStride(you);
+    const ahead = paceOf(you, pad, { walk: WALK, run: SPRINT_ON_FOOT }, dt);
+    you.speed = toward(you.speed, pad.y < 0 ? pad.y * WALK * 0.5 : ahead, 30 * dt);
     const to: Vec2 = [
       you.pos[0] + Math.sin(you.yaw) * you.speed * dt,
       you.pos[1] + Math.cos(you.yaw) * you.speed * dt,
     ];
     you.pos = settle(ground, you.pos, to, 0.6, dt, 'walks');
+    if (Math.hypot(you.pos[0] - at[0], you.pos[1] - at[1]) < Math.abs(you.speed) * dt * 0.5)
+      brokeStride(you);
     you.y = land.floor(...you.pos);
     follow(r, ground, dt);
   }

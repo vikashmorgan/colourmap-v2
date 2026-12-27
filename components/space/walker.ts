@@ -64,6 +64,8 @@ export interface Body {
 export const SINK = 0.042;
 /** A leg is never quite straight. */
 const REACH = 0.985;
+/** How much lower the hips go in a run, and more in a sprint (of the leg's length). */
+const SOFT = { run: 0.075, sprint: 0.015 };
 const UP = new THREE.Vector3(0, 1, 0);
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
@@ -154,10 +156,10 @@ export class Walker {
 
   /** Sways the body over the feet, before plant(); gives back how the arms hang. */
   carry(b: { hips: THREE.Object3D; chest: THREE.Object3D; head: THREE.Object3D }, t: number) {
-    const { beat, pace, loose } = this.steps;
+    const { beat, pace, loose, run, sprint } = this.steps;
     const on = loose === null ? 0 : loose === 1 ? 1 : -1;
     this.on += (on - this.on) * (1 - Math.exp(-this.dt * 3.5));
-    const c: Carriage = carriage(beat, pace, t, this.on, this.manner);
+    const c: Carriage = carriage(beat, pace, t, this.on, this.manner, run, sprint);
     const root = b.hips.parent as THREE.Object3D;
     root.updateWorldMatrix(true, false);
     b.hips.position.x = (c.shift * this.build.leg) / root.getWorldScale(new THREE.Vector3()).x;
@@ -189,8 +191,13 @@ export class Walker {
       const y = at.y + Math.sqrt(Math.max(0.2 * long * long, long * long - dx * dx - dz * dz));
       high = Math.min(high, y - joint.y);
     });
+    // Running, the knees stay soft and the body goes by its own bounce, off the ground and down again.
+    const { run, sprint, rise } = this.steps;
+    const soft = long * (0.985 - SOFT.run * run - SOFT.sprint * sprint);
+    const flown = sole + soft - legs[0].group.position.y + rise / scale;
+    high += (flown - high) * run;
     if (this.hipsAt === null) this.hipsAt = high;
-    this.hipsAt += (high - this.hipsAt) * (1 - Math.exp(-this.dt * 13));
+    this.hipsAt += (high - this.hipsAt) * (1 - Math.exp(-this.dt * (13 + 50 * run)));
     hips.position.y = this.hipsAt;
 
     hips.updateMatrix();

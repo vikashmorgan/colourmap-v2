@@ -37,6 +37,7 @@ import {
   RUN,
   SEAT,
   SPIT,
+  SPRINT_ON_FOOT,
   STILL,
   sandAt,
   seatOf,
@@ -200,6 +201,12 @@ describe('getting off and on', () => {
     act(r, FLAT);
     expect(actionOf(r)).toEqual({ do: 'on', to: 'lizard' });
     run(r, 2, go({ y: 1 }));
+    expect(r.you.speed).toBeCloseTo(WALK);
+    // Nobody about: after a while you sprint.
+    run(r, 3, go({ y: 1 }));
+    expect(r.you.speed).toBeCloseTo(SPRINT_ON_FOOT);
+    // With your gun at work you go steady again.
+    run(r, 0.5, go({ y: 1, fire: true }));
     expect(r.you.speed).toBeCloseTo(WALK);
     expect(actionOf(r)).toBeNull();
     expect(act(r, FLAT)).toBe(false);

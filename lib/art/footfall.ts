@@ -5,6 +5,11 @@
  * A foot that is down stays where it landed, in the world, while the body goes on over it; the other
  * one swings past it to the place where it will be needed. The pace comes from the way really gone,
  * so nothing slides at any speed. Numbers only: components/space/walker.ts bends the legs to it.
+ *
+ * Faster than a leg can walk it runs (`run`), and faster still it sprints (`sprint`): between two
+ * steps both feet are off the ground, the heel comes up behind, the knee comes through high, and the
+ * body flies a little (`rise`). Asked 2026-12-27: "his whole legs are tense and moving the whole leg
+ * forward … he goes like sprinting and he does long jumps".
  */
 
 import { mix } from './lizard';
@@ -44,6 +49,18 @@ interface Swing {
 
 /** Under this it stands (m/s). */
 const STILL = 0.15;
+/** Where walking turns into running, and running into a sprint: from, to. The speed a leg swings at on
+ * its own, √(g × leg), is 1, so that somebody big starts to run later. */
+const RUNS = [1.05, 1.7] as const;
+const SPRINTS = [1.9, 3] as const;
+/** How far the body goes up and down as it runs, and how much more in a sprint (for a leg of 1 m). */
+const BOUNCE = { run: 0.035, sprint: 0.07 };
+/** How high the heel comes up behind (for a leg of 1 m). */
+const KICK = { run: 0.27, sprint: 0.2 };
+/** In the air a leg trails further behind, and then reaches further out in front (for a leg of 1 m). */
+const OPEN = { run: 0.05, sprint: 0.14 };
+/** Running, the feet work this much further back under the body (for a leg of 1 m). */
+const BEHIND = 0.1;
 /** Further than this in one go is a jump to another place, not a step (m); so is facing about. */
 const LEAP = 2.5;
 /** Where the loose foot rests: forward and out (for a leg of 1 m), and its toes turned out. */
@@ -52,6 +69,23 @@ const REST = { ahead: 0.13, out: 0.05, toes: 0.32 };
 const TIDY = 0.34;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
+const between = (x: number, [a, b]: readonly [number, number]) => smooth(clamp((x - a) / (b - a)));
+/** How a running foot is turned through its swing: off the toes, the sole up behind, then level. */
+const ROLL = [
+  [0, 0.95],
+  [0.3, 1.45],
+  [0.62, 0.55],
+  [0.86, -0.12],
+  [1, -0.05],
+] as const;
+function rollAt(k: number) {
+  const i = Math.max(
+    1,
+    ROLL.findIndex(([at]) => at >= k),
+  );
+  const [[a, from], [b, to]] = [ROLL[i - 1], ROLL[i]];
+  return mix(from, to, smooth(clamp((k - a) / (b - a))));
+}
 
 export class Footfall {
   readonly feet: [Foot, Foot];
@@ -59,6 +93,11 @@ export class Footfall {
   beat = 0;
   /** 0 stands, 1 walks. */
   pace = 0;
+  /** 0 walks, 1 runs: and on from there, 1 is a full sprint. Backwards it does neither. */
+  run = 0;
+  sprint = 0;
+  /** How far the body is over or under the middle of its bounce now (m). */
+  rise = 0;
   /** Standing after a walk, the foot that rests a little out in front; the other has the weight. */
   loose: 0 | 1 | null = null;
   private swings: [Swing | null, Swing | null] = [null, null];
@@ -94,7 +133,16 @@ export class Footfall {
 
   /** Metres for one left and one right step: longer when it goes faster. */
   private stride() {
-    return this.leg * (0.75 + 0.5 * Math.min(this.speed, 7));
+    return this.leg * (0.75 + 0.5 * Math.min(this.speed, 7) + 0.36 * Math.max(0, this.speed - 7));
+  }
+
+  /** The floor it stands on has moved, and taken it along: that is no step. */
+  carried(dx: number, dz: number) {
+    if (this.last) this.last = [this.last[0] + dx, this.last[1] + dz];
+    for (const { at } of [...this.feet, ...this.swings.filter((s) => s !== null)]) {
+      at[0] += dx;
+      at[2] += dz;
+    }
   }
 
   /** The body is now at x, z, facing yaw. Gives back the feet that landed or left. */
@@ -124,9 +172,15 @@ export class Footfall {
     this.pace +=
       ((moving ? clamp(this.speed / (this.leg * 0.9)) : 0) - this.pace) * Math.min(1, dt * 7);
 
+    const forward = this.way[0] * Math.sin(yaw) + this.way[1] * Math.cos(yaw) > 0;
+    const swift = forward && moving ? this.speed / Math.sqrt(9.8 * this.leg) : 0;
+    const settle = Math.min(1, dt * 9);
+    this.run += (between(swift, RUNS) - this.run) * settle;
+    this.sprint += (between(swift, SPRINTS) - this.sprint) * settle;
+
     const long = this.stride();
     // The part of a stride a foot is down for: never further than the leg can reach.
-    const duty = Math.min(0.6, (0.92 * this.leg) / long);
+    const duty = Math.min(0.6, (mix(0.92, 1.14, this.sprint) * this.leg) / long);
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     const side = (i: number) => (i === 0 ? 1 : -1);
     const eased = (i: number) => (!moving && this.loose === i ? 1 : 0);
@@ -146,6 +200,9 @@ export class Footfall {
       this.loose = null;
       this.cycle = (this.cycle + gone / long) % 1;
       this.beat = this.cycle * Math.PI * 2 - Math.PI / 2;
+      // Lowest in the middle of each step, highest half way between two.
+      const bounce = BOUNCE.run * this.run + BOUNCE.sprint * this.sprint;
+      this.rise = -this.leg * bounce * Math.cos((this.cycle - duty / 2) * Math.PI * 4);
     } else if (this.walking) {
       // Coming to a halt, the foot in the air, or the one in front, will be the loose one.
       const ahead = (i: number) => this.feet[i].at[0] * s + this.feet[i].at[2] * c;
@@ -156,6 +213,7 @@ export class Footfall {
         if (q) this.swing(i, 0, floor);
       });
     }
+    if (!moving) this.rise *= Math.exp(-dt * 12);
     this.walking = moving;
 
     for (const i of [0, 1] as const) {
@@ -168,7 +226,11 @@ export class Footfall {
         const air = u >= duty;
         s1 = air ? (u - duty) / (1 - duty) : 1;
         // Where the body will be when it lands, and half of what it then goes over it.
-        const ahead = (air ? 1 - u : 0) * long + (duty * long) / 2 - (air ? 0 : u * long);
+        const ahead =
+          (air ? 1 - u : 0) * long +
+          (duty * long) / 2 -
+          (air ? 0 : u * long) -
+          BEHIND * this.leg * this.run;
         to = [to[0] + this.way[0] * ahead, to[1] + this.way[1] * ahead];
         if (air && !this.swings[i]) this.lift(i, s1, steps, floor);
       } else {
@@ -191,28 +253,41 @@ export class Footfall {
         } else {
           swing.s = Math.max(swing.s, s1);
           const k = clamp((swing.s - swing.from) / (1 - swing.from));
-          const e = smooth(k);
-          const fx = mix(swing.at[0], to[0], e);
-          const fz = mix(swing.at[2], to[1], e);
+          // Running, it stays with the body: it trails, then reaches, never further than the leg does.
+          const e = mix(smooth(k), mix(k, smooth(k), duty), this.run);
+          const open =
+            -this.leg *
+            (OPEN.run * this.run + OPEN.sprint * this.sprint) *
+            Math.sin(Math.PI * 2 * k);
+          const fx = mix(swing.at[0], to[0], e) + this.way[0] * open;
+          const fz = mix(swing.at[2], to[1], e) + this.way[1] * open;
           const high = this.leg * (0.05 + 0.04 * this.pace);
+          const kick = this.leg * (KICK.run * this.run + KICK.sprint * this.sprint);
           // Up quickly, forward, and gently down; over whatever ground it passes.
           foot.at = [
             fx,
-            floor(fx, fz) + swing.high * (1 - e) + high * Math.sin(Math.PI * k ** 0.7),
+            floor(fx, fz) +
+              swing.high * (1 - e) +
+              high * Math.sin(Math.PI * k ** 0.7) +
+              kick * Math.sin(Math.PI * k ** 0.8) ** 1.3,
             fz,
           ];
           const turn = Math.atan2(Math.sin(aim - swing.yaw), Math.cos(aim - swing.yaw));
           foot.yaw = swing.yaw + turn * e;
           const [up, toes] = moving ? [0.6, -0.26] : [0.18, 0];
-          foot.pitch =
+          const walked =
             k < 0.5
               ? mix(swing.pitch || up * this.pace, 0, smooth(k * 2))
               : mix(0, toes * this.pace, smooth(k * 2 - 1));
+          foot.pitch = mix(walked, rollAt(k), this.run);
           foot.press *= Math.exp(-dt * 20);
         }
       } else {
         // The toes come down after the heel, and the heel lifts first.
-        const heel = moving ? this.pace * 0.6 * smooth(clamp((u - duty + 0.17) / 0.17)) : 0;
+        const push = Math.min(0.17, duty * mix(1, 0.6, this.run));
+        const heel = moving
+          ? this.pace * mix(0.6, 0.95, this.run) * smooth(clamp((u - duty + push) / push))
+          : 0;
         foot.pitch = heel || foot.pitch * Math.exp(-dt * 16);
         foot.press += (1 - foot.press) * Math.min(1, dt * 16);
         const [a, b] = [foot.up, this.slope[i]];
@@ -227,7 +302,7 @@ export class Footfall {
   stand(x: number, z: number, yaw: number, floor: (x: number, z: number) => number) {
     this.last = [x, z];
     this.facing = yaw;
-    this.speed = this.pace = 0;
+    this.speed = this.pace = this.run = this.sprint = this.rise = 0;
     this.walking = false;
     this.loose = null;
     this.swings = [null, null];
