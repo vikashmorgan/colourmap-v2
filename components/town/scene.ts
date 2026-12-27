@@ -142,21 +142,21 @@ export class TownScene {
   walker: Walker;
   map: TownMap | null = null;
   onStatus: (s: TownStatus) => void = () => {};
-  private building: Slices<void> | null;
+  protected building: Slices<void> | null;
   /** How high the camera may be where something low hangs over you, in the plan. */
   private roofs: ((x: number, z: number) => number)[] = [];
   private budget: FrameBudget;
-  private env: THREE.Texture | null;
-  private phone: boolean;
+  protected env: THREE.Texture | null;
+  protected phone: boolean;
   /** Everything that stands in the town's plan. */
-  private plan = new THREE.Group();
+  protected plan = new THREE.Group();
   private who: MainCharacter;
   private cape: MainCape;
   private you: RebelView;
   private lamp: THREE.PointLight;
   private souls: Soul[] = [];
   private full: Figure[] = [];
-  private named: Named[] = [];
+  protected named: Named[] = [];
   /** Lamplight on the nearest of the Rebels' robots: the low sun is behind them all. */
   private onThem = new THREE.PointLight('#ff9450', 0, 13, 1.4);
   /** Everybody who is out. */
@@ -171,10 +171,12 @@ export class TownScene {
   private look = new THREE.Vector3();
   private boom = CAMERA.back;
   /** Seconds of the first look gone by; from its end on, the camera is yours. */
-  private opened = 0;
+  protected opened = 0;
   private t = 20;
   private last = 0;
   private raf = 0;
+  /** Off while the first picture is not wanted yet, though the town stands. */
+  protected drawn = true;
   private told = '';
 
   constructor(
@@ -275,7 +277,7 @@ export class TownScene {
   };
 
   /** What you stand on at a place in the plan, over the town's own middle. */
-  private ground = (x: number, z: number): number => {
+  protected ground = (x: number, z: number): number => {
     const sand = this.floor(...inTown(TOWNS[this.side].at, x, z)) - this.plan.position.y;
     if (this.side === 'rebel') return Math.max(sand, hallFloor(x, z), deckAt(x, z));
     if (this.side !== 'pirate' || !onPier(x, z)) return sand;
@@ -312,13 +314,13 @@ export class TownScene {
     later(() => this.readWalls(town, map));
     if (this.side === 'rebel') later(() => this.bringMonks(map));
     later(() => {
-      this.souls = townsfolk(this.side, map);
+      this.souls = townsfolk(this.side, map, this.posts());
       this.bringFolk(this.souls);
       const blob = groundBlob('#000000', 2.6, 2.6, false, 0.6);
       this.blobs = new THREE.InstancedMesh(
         (blob.geometry as THREE.BufferGeometry).rotateX(-Math.PI / 2),
         blob.material as THREE.Material,
-        this.souls.length + 1 + POSTS[this.side].length,
+        this.souls.length + 1 + this.posts().length,
       );
       this.blobs.frustumCulled = false;
       this.blobs.renderOrder = 5;
@@ -334,6 +336,7 @@ export class TownScene {
     if (this.side === 'pirate')
       for (const who of Object.keys(PIRATE_SPOTS) as (keyof typeof PIRATE_SPOTS)[])
         later(() => this.bringPirate(who));
+    this.more();
     later(() => {
       this.map = map;
       this.walker.pos = map.nearest(...this.walker.pos) ?? this.walker.pos;
@@ -342,6 +345,14 @@ export class TownScene {
       this.snapCamera();
     });
   }
+
+  /** The places kept for those who have a name. */
+  protected posts(): readonly Post[] {
+    return POSTS[this.side];
+  }
+
+  /** What a story adds to the town, before you can walk in it. */
+  protected more() {}
 
   private bringFolk(souls: Soul[]) {
     const town = TOWNS[this.side].at;
@@ -449,7 +460,7 @@ export class TownScene {
   }
 
   /** Somebody in the town's air, at the size of its doors. */
-  private dressed<T extends Figure>(v: T, scale: number, soot = true): T {
+  protected dressed<T extends Figure>(v: T, scale: number, soot = true): T {
     v.group.scale.setScalar(scale);
     const black = soot && this.side === 'pirate' && scale === THEIR_SCALE;
     v.group.traverse((o) => {
@@ -529,7 +540,7 @@ export class TownScene {
       if (ratio !== null) this.renderer.setPixelRatio(ratio);
     }
     this.t += dt;
-    if (this.map) stepWalker(this.walker, this.pad, this.map, dt);
+    this.walk(dt);
     stepAir(this.t);
     // The great storms stay out in the desert.
     AIR.uStorm.value = 0;
@@ -538,7 +549,11 @@ export class TownScene {
     this.moveCamera(dt);
     this.tell();
     // Until it is built there is nothing to see but a floor.
-    if (!this.building) this.renderer.render(this.scene, this.camera);
+    if (!this.building && this.drawn) this.renderer.render(this.scene, this.camera);
+  }
+
+  protected walk(dt: number) {
+    if (this.map) stepWalker(this.walker, this.pad, this.map, dt);
   }
 
   private drawPeople(dt: number) {
@@ -628,7 +643,14 @@ export class TownScene {
 
   /* ── The camera ───────────────────────────────────────────── */
 
+  /** Where a film is seen from, in the plan; null while the camera is yours. */
+  protected film(): { at: THREE.Vector3; look: THREE.Vector3; fov: number } | null {
+    return null;
+  }
+
   private camWant(): { at: THREE.Vector3; look: THREE.Vector3 } {
+    const film = this.film();
+    if (film) return film;
     const w = this.shoulder();
     const from = ABOVE[this.side];
     if (!from) return w;
@@ -684,7 +706,7 @@ export class TownScene {
     const wide = this.camera.aspect < 1 ? 70 : 56;
     const above = ABOVE[this.side];
     const first = above ? above.fov[this.camera.aspect < 1 ? 1 : 0] : wide * OPENING.lens;
-    const fov = wide + (first - wide) * this.opening;
+    const fov = this.film()?.fov ?? wide + (first - wide) * this.opening;
     if (Math.abs(fov - this.camera.fov) < 0.01) return;
     this.camera.fov = fov;
     this.camera.updateProjectionMatrix();
@@ -697,7 +719,7 @@ export class TownScene {
     this.camera.lookAt(this.plan.localToWorld(this.look.clone()));
   }
 
-  private snapCamera() {
+  protected snapCamera() {
     this.boom = CAMERA.back;
     const w = this.camWant();
     this.camAt.copy(w.at);

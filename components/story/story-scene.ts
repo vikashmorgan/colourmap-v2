@@ -41,6 +41,7 @@ import {
 } from '@/lib/art/story';
 import { CRASH, from, type Shot, shipAt, shotOf } from '@/lib/art/story-film';
 import { Camp, campPosts } from './camp';
+import { farTower } from './far-tower';
 import { Plume, THREAD } from './plume';
 import { withSkirts } from './skirts';
 import { noseOf, Wreck } from './wreck';
@@ -174,6 +175,7 @@ export class StoryScene extends RideScene {
       this.thread.mesh,
       this.beacon,
       this.paint,
+      farTower(),
     );
     // One of them is made while the desert loads, so the ambush does not stop to build them.
     const up = this.phone ? UP.phone : UP.computer;
@@ -218,7 +220,7 @@ export class StoryScene extends RideScene {
     this.place(at, yaw);
     this.world.ground.around(...at, true);
     this.tell(begin(this.tale, step));
-    if (step === 'gap' || step === 'tower') this.camped(true);
+    if (step === 'gap' || step === 'outpost') this.camped(true);
     this.snapCamera();
   }
 
@@ -252,7 +254,7 @@ export class StoryScene extends RideScene {
     }
     if (step === 'chief') this.stand();
     else if (step === 'camp') this.camped(false);
-    else if (step !== 'gap' && step !== 'tower') this.scatter();
+    else if (step !== 'gap' && step !== 'outpost') this.scatter();
   }
 
   private filmed(film: Film) {

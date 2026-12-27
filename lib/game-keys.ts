@@ -163,6 +163,22 @@ export const GAME_KEYS = {
       { id: 'skip', label: 'Skip a film', key: 'Enter' },
     ],
   },
+  storyTown: {
+    move: 'walk',
+    actions: [
+      ...walking,
+      { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' },
+      {
+        id: 'skip',
+        label: 'Go on, in a talk or a film',
+        hint: 'go on',
+        key: 'Space',
+        emit: 'Enter',
+        also: ['Enter'],
+      },
+    ],
+    note: 'Drag the picture with the mouse to look around.',
+  },
   cover: {
     move: 'walk',
     actions: [

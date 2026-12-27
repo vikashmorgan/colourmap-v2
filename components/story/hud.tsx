@@ -5,6 +5,7 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, useRef, useState } from 'react';
 import { NO_SELECT, walkOf } from '@/components/Mothership';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { tap } from '@/lib/hooks/tap';
 
 export const ink = 'rgba(245,236,220,';
 export const serif = 'var(--font-serif), Georgia, serif';
@@ -122,6 +123,94 @@ export function Said({ text, who, film }: { text: string; who?: string; film: bo
   );
 }
 
+/** The two dark bands of a film. */
+export function Bars() {
+  const band = { position: 'absolute', left: 0, right: 0, height: '7vh', background: '#140c08' };
+  return (
+    <>
+      <div aria-hidden style={{ ...band, position: 'absolute', top: 0 }} />
+      <div aria-hidden style={{ ...band, position: 'absolute', bottom: 0 }} />
+    </>
+  );
+}
+
+export interface Aim {
+  name: string;
+  /** Metres. */
+  far: number;
+  /** + to your right (radians). */
+  side: number;
+}
+
+/** Where to go: its name, how far, and an arrow that turns with you. */
+export function Goal({ name, far, side }: Aim) {
+  return (
+    <div
+      data-testid="goal"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        fontSize: 16,
+        textAlign: 'right',
+        textShadow: '0 1px 8px rgba(20,12,8,0.9)',
+      }}
+    >
+      <span>
+        {name}
+        <span style={{ display: 'block', fontSize: 14 }}>{far} m</span>
+      </span>
+      <svg
+        aria-hidden
+        width={32}
+        height={32}
+        viewBox="-16 -16 32 32"
+        style={{ transform: `rotate(${side}rad)`, flexShrink: 0 }}
+      >
+        <path d="M0 -13 L9 10 L0 5 L-9 10 Z" fill={AMBER} />
+      </svg>
+    </div>
+  );
+}
+
+/** What you can say, one under the other. */
+export function Answers<T extends string>({
+  choices,
+  onPick,
+}: {
+  choices: readonly { id: T; text: string }[];
+  onPick: (id: T) => void;
+}) {
+  return (
+    <fieldset
+      style={{
+        position: 'absolute',
+        left: 16,
+        right: 16,
+        bottom: 'calc(24px + env(safe-area-inset-bottom))',
+        margin: '0 auto',
+        maxWidth: 400,
+        display: 'grid',
+        gap: 12,
+        border: 'none',
+        padding: 0,
+      }}
+    >
+      <legend className="sr-only">Your answer</legend>
+      {choices.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          {...tap(() => onPick(a.id))}
+          style={{ ...pill, border: '1px solid rgba(242,172,58,0.7)' }}
+        >
+          {a.text}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 /** The thumb stick: put a thumb down anywhere low on the left and roll it. */
 export function ThumbStick({
   hint,
@@ -129,7 +218,8 @@ export function ThumbStick({
 }: {
   /** Draws where it can be put down, for a finger. */
   hint: boolean;
-  onPush: (x: number, y: number) => void;
+  /** `run`: pushed all the way. */
+  onPush: (x: number, y: number, run: boolean) => void;
 }) {
   const from = useRef<{ id: number; x: number; y: number } | null>(null);
   const [at, setAt] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
@@ -143,14 +233,14 @@ export function ThumbStick({
     const f = from.current;
     if (!f || f.id !== e.pointerId) return;
     const p = walkOf(e.clientX - f.x, e.clientY - f.y);
-    onPush(p.x, p.y);
+    onPush(p.x, p.y, p.run);
     setAt({ x: f.x, y: f.y, dx: p.x * STICK_REACH, dy: -p.y * STICK_REACH });
   };
   const up = (e: PointerEvent<HTMLDivElement>) => {
     if (from.current?.id !== e.pointerId) return;
     from.current = null;
     setAt(null);
-    onPush(0, 0);
+    onPush(0, 0, false);
   };
   return (
     <>

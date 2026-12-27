@@ -15,6 +15,7 @@ export const STEPS = [
   'chief',
   'camp',
   'gap',
+  'outpost',
   'tower',
   'bend',
   'ledge',
@@ -32,6 +33,7 @@ export const STEP_NAMES: Record<Step, string> = {
   chief: 'The chief',
   camp: 'The lizard men’s camp',
   gap: 'The gap in the rocks',
+  outpost: 'The hidden outpost',
   tower: 'The radio tower',
   bend: 'The long bend',
   ledge: 'The Boxer’s ledge',
@@ -173,7 +175,7 @@ export function startOf(step: Step): { at: Vec2; yaw: number } {
       return { at, yaw: toward(at, CAMP) };
     }
     case 'gap':
-    case 'tower': {
+    case 'outpost': {
       const at = beside(5.4);
       return { at, yaw: toward(at, GAP) };
     }
@@ -207,7 +209,7 @@ export const DUSK: Partial<Record<Step, number>> = {
   chief: 0.6,
   camp: 0.92,
   gap: 0.96,
-  tower: 1,
+  outpost: 1,
 };
 
 /** A step begins, the first one or the next. */
@@ -237,7 +239,7 @@ function filmOver(d: Desert, film: Film, out: DesertEvent[]) {
     enter(d, 'gap', out);
     play(d, 'gap', out);
   }
-  if (film === 'arrive') enter(d, 'tower', out);
+  if (film === 'arrive') enter(d, 'outpost', out);
 }
 
 function send(d: Desert, out: DesertEvent[]) {
@@ -261,7 +263,7 @@ export function stepDesert(
   dt: number,
 ): DesertEvent[] {
   const out: DesertEvent[] = [];
-  if (d.lost || d.step === 'tower') return out;
+  if (d.lost || d.step === 'outpost') return out;
   if (d.film) {
     d.film.t += dt;
     if (d.film.t >= FILM_TIME[d.film.id]) filmOver(d, d.film.id, out);
@@ -316,8 +318,8 @@ export interface Line {
 
 /** Between the pirates' fire and the mountain, and once the tower is yours. */
 export const ROAD = [
-  'The pirates had a fire and a dead radio. They pointed at the red light on the mountain. Nobody offered to come.',
-  'So I went up.',
+  'He went back in to his lamp. Somebody has to be home when people turn up.',
+  'I had no name, a small gun and a red light to walk at. Men have started with less.',
 ];
 export const TOWER_WON =
   'The machines are quiet. Under the quiet there is one tone, and it does not come from Mars.';
@@ -410,9 +412,12 @@ export const TALK = {
   comes: 'Nobody should rust alone. There is a fire. Come.',
 };
 
+/** How long a line takes to read (s). */
+export const readFor = (text: string) => Math.max(2.6, text.length * 0.075);
+
 /** The line for a moment, or null between lines. Each stays long enough to be read. */
 export function lineAt(lines: Line[] | undefined, t: number): Line | null {
   let now: Line | null = null;
   for (const l of lines ?? []) if (t >= l.at) now = l;
-  return now && t < now.at + Math.max(2.6, now.text.length * 0.075) ? now : null;
+  return now && t < now.at + readFor(now.text) ? now : null;
 }
