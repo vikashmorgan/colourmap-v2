@@ -15,6 +15,7 @@ import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { SpaceSound } from '@/components/space/sound';
 import { sharkCue } from '@/lib/art/megalodon-ride';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
@@ -214,8 +215,8 @@ export default function MegalodonRide() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
-            Space
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            All places
           </Link>
         </div>
       </header>

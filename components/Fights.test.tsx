@@ -8,7 +8,8 @@ afterEach(cleanup);
 describe('the fights page', () => {
   it('opens each fight from its own door', () => {
     render(<Fights />);
-    const doors = screen.getAllByRole('link');
+    const [menu, ...doors] = screen.getAllByRole('link');
+    expect(menu.getAttribute('href')).toBe('/space-robots');
     expect(doors.map((d) => d.getAttribute('href'))).toEqual([
       '/space-combat',
       '/sword-fights',

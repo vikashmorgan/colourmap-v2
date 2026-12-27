@@ -14,6 +14,7 @@ import RidePick from '@/components/ride/RidePick';
 import type { VeloScene, VeloStatus } from '@/components/ride/velo-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { SpaceSound } from '@/components/space/sound';
+import { ROAM_HREF } from '@/lib/art/space-robots';
 import { veloCue } from '@/lib/art/velo-sound';
 import { tap } from '@/lib/hooks/tap';
 
@@ -234,8 +235,8 @@ export default function VeloRide() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
-          <Link href="/geometry-field/space" style={{ ...pill, textDecoration: 'none' }}>
-            Space
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            All places
           </Link>
         </div>
       </header>

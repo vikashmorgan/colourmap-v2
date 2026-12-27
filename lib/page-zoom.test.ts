@@ -8,6 +8,7 @@ describe('isPlayPath', () => {
   it('covers the games and everything under them', () => {
     expect(isPlayPath('/space-play')).toBe(true);
     expect(isPlayPath('/story')).toBe(true);
+    expect(isPlayPath('/space-robots/roam')).toBe(true);
     expect(isPlayPath('/geometry-field')).toBe(true);
     expect(isPlayPath('/geometry-field/blade')).toBe(true);
     for (const f of FIGHTS) expect(isPlayPath(f.href)).toBe(true);
