@@ -29,6 +29,9 @@ export class TownForge extends Forge {
   readonly burning: MarsFire[] = [];
   /** The great lamps with dust standing in their light (town-lights.ts). */
   readonly beams: { at: THREE.Vector3; rad: number }[] = [];
+  /** Things that bring their own drawing, in the town's own plan. */
+  readonly alive: THREE.Object3D[] = [];
+
   constructor(
     tones: Record<Tone, string>,
     private lights: Record<Glow, [string, number]>,
@@ -140,6 +143,11 @@ export class TownForge extends Forge {
     this.lot.under(this.here, () =>
       this.lot.sail([...corners], { fine: 0.7, ...look, dye, sag, seed: this.lot.count + 1 }),
     );
+  }
+
+  /** The whole of the space being built in, as the town counts it. */
+  get place(): THREE.Matrix4 {
+    return this.here.clone();
   }
 
   /** A place in the space being built in, as the whole town counts it. */

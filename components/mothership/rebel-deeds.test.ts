@@ -45,6 +45,20 @@ describe('what they do with their hands', () => {
     expect(y(8)).toBeCloseTo(y(0), 1);
   });
 
+  it('rests the free hand on the hip, but lets it hang under a poncho', () => {
+    const low = (poncho?: 'beige') => {
+      const one = buildRebel('robot-lone', null, { poncho, hands: true }, false);
+      one.update(1, 0);
+      one.act('drink', 1);
+      one.group.updateMatrixWorld(true);
+      const hands: THREE.Vector3[] = [];
+      one.group.traverse((o) => o.userData.part === 'hand metal' && hands.push(where(o)));
+      one.dispose();
+      return Math.min(...hands.map((h) => h.y));
+    };
+    expect(low('beige')).toBeLessThan(low() - 0.1);
+  });
+
   it('puts the thing away when they stop', () => {
     at('stir', 1);
     r.act(null, 2);

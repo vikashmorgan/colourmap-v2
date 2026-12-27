@@ -9,6 +9,10 @@ describe('who lives in the Rebel town', () => {
     expect(new Set(FOLK.map((f) => f.manner.late)).size).toBe(FOLK.length);
   });
 
+  it('looks at you with glass eyes or one slot: no slanted ones', () => {
+    for (const { choice, name } of FOLK) expect(choice.head?.face, name).not.toBe('slits');
+  });
+
   it('wears mostly plain ponchos and painted chests', () => {
     const ponchos = FOLK.flatMap(({ choice: { poncho } }) => (poncho ? [PONCHOS[poncho]] : []));
     expect(ponchos.length).toBeGreaterThan(2);

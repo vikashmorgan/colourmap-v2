@@ -11,6 +11,7 @@ import { REBEL_CAST } from '@/components/mothership/rebel-cast';
 import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
 import { buildPirate } from '@/components/pirates/crew';
 import { letGo, onlyOnCard } from '@/components/space/let-go';
+import { inLounge, loungeFor } from '@/components/space/lounge-light';
 import { AIR, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
 import { desertSkin, mesas } from '@/components/space/mars-land';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
@@ -138,6 +139,8 @@ export class TownScene {
   map: TownMap | null = null;
   onStatus: (s: TownStatus) => void = () => {};
   private building: Slices<void> | null;
+  /** How high the camera may be where something low hangs over you, in the plan. */
+  private roofs: ((x: number, z: number) => number)[] = [];
   private budget: FrameBudget;
   private env: THREE.Texture | null;
   private phone: boolean;
@@ -195,6 +198,7 @@ export class TownScene {
     this.scene.background = new THREE.Color(MARS_SKY);
     this.scene.fog = new THREE.FogExp2(MARS_SKY, MARS_FOG);
     setMood(this.side);
+    loungeFor(this.phone);
     this.light(this.phone);
     this.walker = { ...START[this.side], pos: [...START[this.side].pos] };
     const { x, z, yaw } = TOWNS[this.side].at;
@@ -291,6 +295,9 @@ export class TownScene {
     later(() => {
       town = BUILD[this.side](this.floor);
       this.scene.add(town);
+      town.traverse((o) => {
+        if (o.userData.roof) this.roofs.push(o.userData.roof);
+      });
       this.tick = (t) => (town.userData.tick as ((t: number) => void) | undefined)?.(t);
     });
     const map = new TownMap(at.r + 80, this.ground, this.water);
@@ -442,6 +449,7 @@ export class TownScene {
       // Every bristle of a crest would take the low sun's rim, and its colour be lost.
       const crest = o.userData.part === 'bristles';
       inAir(m, crest ? { ownSand: true, flat: true, key: 'crest' } : { ownSand: true });
+      if (this.side === 'rebel') inLounge(m);
     });
     return v;
   }
@@ -623,8 +631,10 @@ export class TownScene {
       head.y + low - (low + CAMERA.head - OPENING.low) * o,
       head.z - fz * back + fx * aside * (1 + 2.6 * o),
     );
-    // Never under a dune.
-    at.y = Math.max(at.y, this.ground(at.x, at.z) + 0.7);
+    // Never through a tent, and never under a dune.
+    const under = this.ground(at.x, at.z);
+    for (const roof of this.roofs) at.y = Math.min(at.y, under + roof(at.x, at.z));
+    at.y = Math.max(at.y, under + 0.7);
     return {
       at,
       look: new THREE.Vector3(

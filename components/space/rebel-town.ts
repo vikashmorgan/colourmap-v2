@@ -8,15 +8,17 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DRUMS, inTown, MARKET, MASTS, PUMPS, REBEL_TOWN, STEW } from '@/lib/art/faction-towns';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { inward, MIDDLE, RING, ringAt } from '@/lib/art/rebel-plan';
+import { inward, LOUNGE, MIDDLE, RING, ringAt } from '@/lib/art/rebel-plan';
 import { townBeat } from '@/lib/art/town-beat';
 import { halos, type Shade } from './copper';
+import { electronicsShop } from './electronics-shop';
 import { AIR, inAir } from './mars-air';
 import { fires } from './mars-fire';
 import { chance } from './mars-land';
 import { hangar, jetHouse, jetTower, planeHouse, wingHouse } from './plane-houses';
 import { fin, wing } from './plane-parts';
 import { rebelShip } from './rebel-ship';
+import { robotLounge } from './robot-lounge';
 import {
   barrel,
   beating,
@@ -744,7 +746,8 @@ function town(f: TownForge, smoke: Smoke[]) {
   // The first ring, round the square. Two gaps in the north have stairs in them; the one in the south
   // is the tented way to the lounge.
   ring(RING.first, [
-    [114, 14, h(10, 2)],
+    // On a step, clear of the sand.
+    [114, 14, () => f.at(0, 0.12, 0, 0, () => electronicsShop(f, smoke))],
     [152, 11, tower],
     [204, 14, under(10)],
     [232, 17, () => workshop(f, r)],
@@ -760,7 +763,6 @@ function town(f: TownForge, smoke: Smoke[]) {
     [277, 14, under(10)],
     [291, 13, shed(14, 'fin')],
     [303, 12, jet],
-    [134, 15, shed(16, 'wing')],
     [162, 12, under(9)],
     [196, 12, h(9, 1)],
   ]);
@@ -772,6 +774,7 @@ function town(f: TownForge, smoke: Smoke[]) {
   by(168, 100, () => greenhouse(f, 7));
   by(161, 102, () => greenhouse(f, 5.4));
   by(200, 100, () => dish(f, 6, 13));
+  by(LOUNGE.deg, LOUNGE.rad, () => robotLounge(f, smoke));
   liquidWorks(f, smoke);
   wires(f);
   square(f);
@@ -843,7 +846,7 @@ function square(f: TownForge) {
         );
       }
     }
-  for (const deg of [32, 62, 92, 122, 150, 210, 238, 266, 294, 322]) {
+  for (const deg of [32, 62, 92, 129, 150, 210, 238, 266, 294, 322]) {
     const [x, z] = ringAt(RING.square, deg);
     f.bar(V(x, 0, z), V(x, 9.4, z), 0.15, 'iron');
     const side = deg < 180 ? 1 : -1;
@@ -877,9 +880,9 @@ function tents(f: TownForge) {
   over(41, 49, 214.6, 220, 8.4, 1);
   over(41, 49, 296.8, 302.4, 8.4, 0);
   over(41, 50, 162, 172, 8.8, 2);
-  // Shade over the south half of the square, where people sit.
-  over(27, 36.4, 98, 118, 6.6, 0);
-  over(26, 35.4, 121, 142, 7.4, 1);
+  // Shade over the south half of the square, where people sit, and none before the electronics shop.
+  over(27, 36.4, 83, 101, 6.6, 0);
+  over(26, 35.4, 127, 146, 7.4, 1);
   // Over the lane, between the first ring and the second.
   over(54, 72, 244, 254, 9.4, 2);
   over(55, 73, 284, 293, 9, 1);
@@ -940,6 +943,7 @@ export function rebelTown(floor: (x: number, z: number) => number) {
     glass(f.userGlass),
     fires(f.burning),
     dustBeams(f.beams),
+    ...f.alive,
   );
   const red = liquid();
   g.add(red);
