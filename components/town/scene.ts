@@ -41,6 +41,7 @@ import {
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { SULFUR, type SulfurField, sulfurAt } from '@/lib/art/mars-sulfur';
+import { deckAt } from '@/lib/art/rebel-decks';
 import { robotById } from '@/lib/art/robots';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
@@ -109,7 +110,7 @@ const ABOVE: Partial<
     TownSide,
     { at: [number, number, number]; look: [number, number, number]; fov: [number, number] }
   >
-> = { rebel: { at: [-225, 55, 40], look: [70, 6, 8], fov: [39, 72] } };
+> = { rebel: { at: [-236, 119, -200], look: [40, 14, 18], fov: [39.5, 72] } };
 
 /** Somebody with a place of their own. */
 interface Named {
@@ -264,7 +265,7 @@ export class TownScene {
   /** What you stand on at a place in the plan, over the town's own middle. */
   private ground = (x: number, z: number): number => {
     const sand = this.floor(...inTown(TOWNS[this.side].at, x, z)) - this.plan.position.y;
-    if (this.side === 'rebel') return Math.max(sand, hallFloor(x, z));
+    if (this.side === 'rebel') return Math.max(sand, hallFloor(x, z), deckAt(x, z));
     if (this.side !== 'pirate' || !onPier(x, z)) return sand;
     const up = Math.min(1, (x - PIRATE_SHORE + 6) / 5);
     return sand + (PIER.top - sand) * up;
@@ -753,7 +754,16 @@ function sandRound(side: TownSide, lake?: SulfurField): THREE.Mesh {
   for (
     let d = 30;
     d < 9000;
-    d += d < r - 25 ? 30 : d < 620 ? 7 : d < DUNES_END ? 7 + (d - 620) * 0.05 : d * 0.3
+    d +=
+      d < r - 25
+        ? side === 'rebel' && d > 50
+          ? 5
+          : 30
+        : d < 620
+          ? 7
+          : d < DUNES_END
+            ? 7 + (d - 620) * 0.05
+            : d * 0.3
   )
     far.push(d);
   const rings = far.length;

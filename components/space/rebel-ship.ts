@@ -1,228 +1,419 @@
 /**
- * The Rebels' ship (docs/specs/drive-towns.md, "The ship"; asked 2026-12-27: "a big triangular ship,
- * like a big V-shaped ship, half in the sand, and that has this big space inside … cut in half … with
- * a control room"). A flying V that went in nose first past the end of the street. Its arms open
- * toward the town and rise over it, so you walk down the street into the V. Where they meet its back
- * has broken open, and that is the hall. One arm is whole; the other snapped half way.
+ * The Rebels' mothership (docs/specs/drive-towns.md, "The ship"; asked 2026-12-27, of the freighter with
+ * its nose open: "even bigger, like a mothership … with domes above it … the whole cockpit in front,
+ * like an Antonov cockpit … avec des gros hublots ronds d'avion … the back of the ship can be on the
+ * other side of town … and one big wing vertical, as some kind of a monument"). It broke in three when
+ * it came down, and the town grew between the pieces.
  *
- * On its own axes the nose is at 0, x runs forward, y up and z along its span.
+ * All of it is in the town's plan: x along the street, y up, z across. The bow lies past the end of the
+ * street and looks back down it; a round hold runs in through its nose, and that is the hall.
  */
 
 import * as THREE from 'three';
+import { SEATS, STERN, STERN_DOOR, STERN_FLOOR } from '@/lib/art/rebel-decks';
+import { DOMES, MIDDLE } from '@/lib/art/rebel-plan';
+import { antennaMast, bandDome, portholeDome, stackDome, whips } from './flat-domes';
 import { chance } from './mars-land';
-import { bulbs, TAU, type TownForge, V } from './town-kit';
+import { body, engine, LINING, PAINTED, pane, STEEL, skin, steel, wing } from './plane-parts';
+import { fireBowl, HALF, TAU, type TownForge, V } from './town-kit';
+import { chandelier } from './town-lights';
 
-const LONG = 168;
-/** Half its span. */
-const WIDE = 100;
-/** From the nose to the open back of its middle. */
-const BACK = 102;
 export const SHIP = {
-  /** Where its nose lies, deep in the sand, in the town's plan. */
-  nose: V(223, -31, 4),
-  pitch: 0.4,
-  roll: 0.07,
-  /** How far out the broken arm goes (0 the middle, 1 the tip). */
-  snapped: 0.62,
-  /** The hall's floor in the plan: from its mouth to the wall of the control room, and its middle. */
-  hall: { mouth: 130, end: 161, z: 2, half: 17 },
+  /** The bow: where its nose begins and where it is torn off, how high its middle lies, how thick. */
+  bow: { nose: 114, end: 268, y: 28, z: 2, r: 46, round: 54 },
+  /** The hold through it: how high its middle lies, how wide it is. */
+  hold: { y: 12, r: 30 },
+  /** The hall's floor: from its mouth to the wall of the control room, its middle, half its width. */
+  hall: { mouth: 130, end: 186, z: 2, half: 23 },
+  /** The wing that stands on end. */
+  wing: { x: MIDDLE.x, z: MIDDLE.z, high: 104 },
 } as const;
-const turn = new THREE.Quaternion()
-  .setFromAxisAngle(V(0, 0, 1), -SHIP.pitch)
-  .multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), SHIP.roll));
+const { bow, hold } = SHIP;
+const CHROME = STEEL;
+const RED = PAINTED;
 
-const CHROME = ['#cbc3b7', '#c4bbae', '#d1c9bc'];
-const RED = '#86281c';
-const DARK = '#94694c';
-
-const ease = (a: number, b: number, v: number) => {
-  const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return k * k * (3 - 2 * k);
+/** How far behind the tip of its nose the bow is `rad` thick. */
+const behind = (rad: number) =>
+  bow.round * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, rad / bow.r) ** 2)));
+/** On the skin of its nose: `rad` out from its middle, `a` round it from the top. */
+const face = (rad: number, a: number, out = 0) =>
+  V(
+    bow.nose + behind(rad) - out,
+    bow.y + Math.cos(a) * (rad + out),
+    bow.z + Math.sin(a) * (rad + out),
+  );
+/** How far out from the middle of the bow the hold cuts its nose, `a` round it. */
+const cutAt = (a: number) => {
+  const d = bow.y - hold.y;
+  return -d * Math.cos(a) + Math.sqrt(hold.r ** 2 - (d * Math.sin(a)) ** 2);
 };
-
-/** Its skin: `s` out along an arm, `q` from the leading edge back, `up` 1 the back or -1 the belly. */
-function skin(side: number, s: number, q: number, up: number, full = 1): THREE.Vector3 {
-  const lead = LONG * 0.87 * s ** 1.04;
-  const trail = BACK + (LONG - BACK) * s ** 0.92;
-  const far = Math.abs(s) * WIDE;
-  // Thick where the arms meet, thin as a blade at the tips.
-  const deep = 1.6 + 5.6 * (1 - s) ** 1.3 + 9.4 * Math.exp(-((far / 21) ** 4));
-  const nose = Math.sqrt(1 - (1 - Math.min(1, q / 0.42)) ** 2);
-  const open = 1 - ease(0.18, 0.3, s);
-  const tail = 1 - (0.9 - 0.8 * open) * ease(0.45, 1, q);
-  const y = deep * nose * tail * (up > 0 ? 1 : 0.62) * up * full;
-  return V(-(lead + (trail - lead) * q), y, side * far * (full < 1 ? 0.97 : 1));
+/** The edge of its mouth, `v` round the hold. */
+function lip(v: number, wide = 1): THREE.Vector3 {
+  const [y, z] = [Math.cos(v * TAU) * hold.r, Math.sin(v * TAU) * hold.r];
+  const x = bow.nose + behind(Math.hypot(hold.y + y - bow.y, z));
+  return V(x, hold.y + y * wide, bow.z + z * wide);
 }
 
-/** A run of plates over part of its skin, smooth across every seam. */
-function shell(
-  f: TownForge,
-  side: number,
-  [s0, s1, ns]: readonly number[],
-  [q0, q1, nq]: readonly number[],
-  up: number,
-  colour: (i: number, j: number) => string | null,
-  inside = false,
-) {
-  const [pos, nor, uv, col, idx]: number[][] = [[], [], [], [], []];
-  const full = inside ? 0.93 : 1;
-  const at = (s: number, q: number) => skin(side, Math.max(0, s), q, up, full);
-  const c = new THREE.Color();
-  for (let i = 0; i < ns; i++)
-    for (let j = 0; j < nq; j++) {
-      const dye = colour(i, j);
-      if (!dye) continue;
-      c.set(dye);
-      const k = pos.length / 3;
-      for (const b of [0, 0.5, 1])
-        for (const a of [0, 1]) {
-          const s = s0 + ((s1 - s0) * (i + a)) / ns;
-          const q = q0 + ((q1 - q0) * (j + b)) / nq;
-          const p = at(s, q);
-          const e = 0.004;
-          const n = at(s + e, q)
-            .sub(at(Math.max(0, s - e), q))
-            .cross(at(s, Math.min(1, q + e)).sub(at(s, Math.max(0.002, q - e))))
-            .normalize();
-          // Out from the skin, or in toward the hall.
-          if (n.y * up < 0 !== inside) n.negate();
-          pos.push(p.x, p.y, p.z);
-          nor.push(n.x, n.y, n.z);
-          uv.push(i + a, j + b);
-          col.push(c.r, c.g, c.b);
-        }
-      const flip = side * up > 0 === inside;
-      for (const m of [0, 2])
-        idx.push(
-          ...(flip
-            ? [k + m, k + m + 1, k + m + 2, k + m + 1, k + m + 3, k + m + 2]
-            : [k + m, k + m + 2, k + m + 1, k + m + 1, k + m + 2, k + m + 3]),
-        );
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  f.add(g, 'sand', new Float32Array(col));
-}
-
-/** A rib across one arm at `s`, following the skin from inside, from `q0` back. */
-function rib(f: TownForge, side: number, s: number, up: number, q0: number, w: number) {
-  let last: THREE.Vector3 | null = null;
-  for (let i = 0; i <= 8; i++) {
-    const p = skin(side, s, q0 + ((1 - q0) * i) / 8, up, 0.9);
-    if (last) f.bar(last, p, w, 'burnt');
-    last = p;
-  }
-}
-
-/** The whole ship, where it lies in the town. */
+/** The whole ship, in its three pieces. */
 export function rebelShip(f: TownForge) {
   const r = chance(2712);
-  const { nose, snapped } = SHIP;
-  f.at(nose.x, nose.y, nose.z, turn, () => {
-    for (const side of [-1, 1]) {
-      const end = side > 0 ? snapped : 1;
-      const ns = Math.round(26 * end);
-      for (const up of [1, -1])
-        shell(f, side, [0, end, ns], [0.002, 1, 9], up, (i, j) => {
-          // The skin has gone in ragged steps at the break, and in one long wound over the hall.
-          if (side > 0 && i > ns - 4 && r() < (i - ns + 4) * 0.24) return null;
-          if (up > 0 && side > 0 && i > 0 && i < 5 && j > 6) return null;
-          // Red down its leading edges and once across each arm: nothing else is painted.
-          if (j < 2 || i === 13 || i === 14) return RED;
-          return CHROME[Math.floor(r() * 3)];
-        });
-      // Inside: the dark back of the same skin, over the hall.
-      for (const up of [1, -1])
-        shell(
-          f,
-          side,
-          [0, 0.24, 6],
-          [0.3, 1, 6],
-          up,
-          (i, j) => (up > 0 && side > 0 && i > 0 && i < 4 && j > 3 ? null : DARK),
-          true,
-        );
-      for (const s of [0.002, 0.045, 0.09, 0.135, 0.18]) rib(f, side, s, 1, 0.3, 0.42);
-      // The lip of the broken back: torn metal all round the mouth.
-      for (let i = 0; i < 22; i++) {
-        const s = (i / 22) * 0.25;
-        const [a, b] = [skin(side, s, 0.995, 1), skin(side, s + 0.012, 0.995, 1, 0.9)];
-        f.bar(a, b.setX(b.x - 1.5 * r()), 0.3, i % 3 ? 'burnt' : 'iron');
-      }
-    }
-    // Along the middle of its back: a low spine, and the bridge's long window.
-    f.dyed(CHROME[1], () => {
-      f.at(-64, 15.6, 0, 0, () =>
-        f.box([26, 4.4, 9], [0, 0, 0], 'sand', { taper: 0.72, plate: 4 }),
-      );
-    });
-    f.at(-64, 17.6, 0, 0, () => f.box([21.6, 0.8, 8], [0, 0, 0], 'window'));
-    broken(f, r);
-  });
-  // Floodlights in the sand under both arms: the low sun is behind them, and they would hang there black.
-  for (const side of [-1, 1])
-    for (const s of side > 0 ? [0.2, 0.34, 0.48] : [0.2, 0.36, 0.52, 0.68])
-      for (const q of [0.3, 0.75]) {
-        const p = skin(side, s, q, -1).applyQuaternion(turn).add(nose);
-        if (p.y > 7) f.lamp(p.x - 4, Math.max(1.4, p.y - 13), p.z, 34, 2.4, 0);
-      }
-  fallen(f);
+  theBow(f, r);
+  theStern(f);
+  monument(f);
+  domes(f);
   hall(f);
 }
 
-/** How high the middle of the ship's shell lies over a place in the town's plan. */
-export function shellAt(x: number): number {
-  const d = (SHIP.nose.x - x) / Math.cos(SHIP.pitch);
-  return SHIP.nose.y + d * Math.sin(SHIP.pitch);
+function theBow(f: TownForge, r: () => number) {
+  const line = (j: number, n: number) => {
+    const k = Math.abs(((j + 0.5) / n) * 2 - 1);
+    return k > 0.4 && k < 0.47;
+  };
+  // Its nose, from the edge of the mouth back to where it is as thick as it gets.
+  const N = 56;
+  skin(f, {
+    at: (u, v) => {
+      const a = v * TAU;
+      const from = Math.min(cutAt(a), bow.r - 0.01);
+      const s = Math.sqrt(1 - (from / bow.r) ** 2) * (1 - u);
+      return face(bow.r * Math.sqrt(1 - s * s), a);
+    },
+    mid: (u) => V(bow.nose + 20 + 34 * u, bow.y, bow.z),
+    plates: [11, N],
+    dye: (i, j) => (line(j, N) ? RED : steel(i, j)),
+  });
+  // Behind it a long round hull that goes down into the dunes, and stops where it tore.
+  const at = (u: number, v: number) => {
+    const x = bow.nose + bow.round + u * (bow.end - bow.nose - bow.round);
+    const down = 16 * Math.max(0, (u - 0.2) / 0.8) ** 1.6;
+    return V(x, bow.y - down + Math.cos(v * TAU) * bow.r, bow.z + Math.sin(v * TAU) * bow.r);
+  };
+  const hull = { at, mid: (u: number) => at(u, 0).lerp(at(u, 0.5), 0.5) };
+  skin(f, {
+    ...hull,
+    plates: [19, N],
+    dye: (i, j) =>
+      i > 15 && r() < (i - 15) * 0.2 ? null : line(j, N) || i === 4 ? RED : steel(i, j),
+    lining: LINING,
+  });
+  // The lip of its mouth, thick and red.
+  const edge: THREE.Vector3[] = [];
+  for (let i = 0; i <= 26; i++) edge.push(lip(0.36 - (i / 26) * 0.72));
+  f.dyed(RED, () =>
+    f.pipe(
+      edge.map((p): [number, number, number] => [p.x - 0.4, p.y, p.z]),
+      1.1,
+      'copper',
+      12,
+    ),
+  );
+  // A line of light just inside it.
+  f.pipe(
+    edge.map((p): [number, number, number] => [
+      p.x + 2.4,
+      hold.y + (p.y - hold.y) * 0.985,
+      bow.z + (p.z - bow.z) * 0.985,
+    ]),
+    0.16,
+    'neon',
+    6,
+  );
+  cockpit(f);
+  // Great round windows: a bow of them under the cockpit, and a row down each side.
+  const nose = {
+    at: (u: number, v: number) => face(u * bow.r, v * TAU),
+    mid: () => V(bow.nose + 46, bow.y, bow.z),
+  };
+  for (const s of [-1, 1]) {
+    for (const [u, v] of [
+      [0.72, 0.16],
+      [0.82, 0.2],
+      [0.92, 0.215],
+    ])
+      pane(f, nose, u, s * v, 2.5);
+    for (let i = 0; i < 9; i++) pane(f, hull, 0.04 + i * 0.085, s * 0.2, 2.7);
+    for (let i = 0; i < 12; i++) if (i % 5 !== 3) pane(f, hull, 0.03 + i * 0.063, s * 0.135, 1.5);
+  }
+  // The domes on its back, as on the ships that still fly.
+  const top = (x: number) =>
+    at(Math.max(0, (x - bow.nose - bow.round) / (bow.end - bow.nose - bow.round)), 0).y;
+  f.at(182, top(182) - 8.5, bow.z, 0.3, () => stackDome(f, 27));
+  f.at(221, top(221) - 5, bow.z, 0, () => portholeDome(f, 18, 14));
+  f.at(246, top(246) - 3.4, bow.z, 0, () => bandDome(f, 13));
+  f.at(203, top(203) - 2, bow.z + 14, 1, () => antennaMast(f, 26, 6));
+  f.at(158, top(158) - 3, bow.z - 12, 0, () => whips(f, 15));
+  // Floodlights in the sand: the low sun is behind it.
+  for (const s of [-1, 1])
+    for (const [x, y, z] of [
+      [120, 3, 48],
+      [138, 14, 58],
+      [160, 4, 60],
+      [190, 8, 62],
+      [112, 30, 34],
+      [108, 46, 20],
+    ])
+      f.lamp(x, y, bow.z + s * z, 42, 2.4, 0);
+  f.lamp(102, 40, bow.z, 40, 2.2, 0);
+  f.lamp(112, 72, bow.z, 40, 1.8, 0);
 }
 
-/** Where the arm snapped: floors, frames and a few rooms with a light on, open to the air. */
-function broken(f: TownForge, r: () => number) {
-  const s = SHIP.snapped - 0.05;
-  const line = (up: number, k: number) => skin(1, s, 0.06 + 0.9 * k, up, 0.95);
-  for (let i = 0; i < 12; i++) {
-    const [a, b] = [line(1, i / 12), line(-1, i / 12)];
-    const [c, d] = [line(1, (i + 1) / 12), line(-1, (i + 1) / 12)];
-    f.bar(a, b, 0.3, 'iron');
-    f.bar(a, c, 0.36, 'burnt');
-    f.bar(b, d, 0.36, 'burnt');
-    const mid = a.clone().lerp(b, 0.5);
-    const tall = a.y - b.y;
-    f.box([Math.abs(c.x - a.x), tall * 0.98, 0.3], [(a.x + c.x) / 2, b.y, a.z - 1.6], 'burnt');
-    if (i > 1 && i < 10 && r() < 0.6) {
-      f.box([3.4, tall * 0.34, 0.3], [(a.x + c.x) / 2, mid.y, a.z - 1.35], 'window');
-      f.lamp((a.x + c.x) / 2, mid.y, a.z + 1, 12, 1.1, 0);
-    }
-    f.bar(mid, mid.clone().add(V(0.8 * r(), -0.4, 2 + 5 * r())), 0.22, 'iron');
+/** The flight deck, high in its nose: one long band of glass, still lit, over the whole town. */
+function cockpit(f: TownForge) {
+  const patch = (r0: number, r1: number, a0: number, a1: number, out: number, lit: boolean) =>
+    skin(f, {
+      at: (u, v) => face(r0 + (r1 - r0) * u, a0 + (a1 - a0) * v, out),
+      mid: () => V(bow.nose + 46, bow.y, bow.z),
+      plates: [1, 3],
+      dye: () => '#2b1c15',
+      glow: lit ? 'window' : undefined,
+    });
+  for (const s of [-1, 1]) {
+    patch(19, 33.4, s * 0.01, s * 0.98, 0.18, false);
+    for (const [a, b, low, high] of [
+      [0.025, 0.25, 20.2, 32.2],
+      [0.285, 0.5, 20.2, 32],
+      [0.535, 0.73, 21.2, 31.6],
+      [0.765, 0.93, 22.8, 31],
+    ])
+      patch(low, high, s * a, s * b, 0.36, true);
   }
 }
 
-/** The piece that broke off, standing in the sand like a fin. */
-function fallen(f: TownForge) {
-  // Its broken end is deep in the sand and its tip in the air.
-  const out = V(0.42, 0.62, 0.66).normalize();
-  const fore = V(0.75, 0.1, -0.6).cross(out).cross(out).negate().normalize();
-  const q = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(fore, out.clone().cross(fore), out),
-  );
-  const c = chance(61);
-  f.at(74, -3, 74, q, () => {
-    const mid = skin(1, 0.62, 0.5, 1, 0).negate();
-    f.at(mid.x, mid.y, mid.z, 0, () => {
-      for (const up of [1, -1])
-        shell(f, 1, [0.6, 1, 10], [0.002, 1, 6], up, (i, j) =>
-          i < 2 && c() < 0.4 ? null : j < 2 ? RED : CHROME[Math.floor(c() * 3)],
-        );
+/** Its stern, thrown across the town, and now the arena: it points out from the middle, torn open to the
+ * square down to its ribs, and torn open again at the far end, under the tail, where you see the desert.
+ * One wing snapped just past its engine; the other lies in the sand, and is a way up. */
+function theStern(f: TownForge) {
+  const { x, z, yaw, y, up, long, r: R } = STERN;
+  const r = chance(415);
+  // From here on x runs from its tail at -long to the torn end at 0; the bow lies toward +z.
+  f.at(x, 0, z, yaw, () => {
+    const rad = (u: number) => R * (1 - 0.78 * Math.max(0, (u - 0.42) / 0.58) ** 1.6);
+    const mid = (u: number) => y + up * u;
+    const N = 44;
+    const hull = body(f, V(0, y, 0), V(-long, y + up, 0), rad, [28, N], {
+      dye: (i, j) => {
+        const k = Math.abs(((j + 0.5) / N) * 2 - 1);
+        if (i < 3 && (k < 0.42 - i * 0.12 || r() < 0.6 - i * 0.2)) return null;
+        // The door over the wing.
+        if (i === 5 && j === 12) return null;
+        // Its belly is gone from here to the tail: that is the view out.
+        if (i > 12 && i < 26 && k < 0.45 + 0.04 * ((i * 5 + j * 3) % 3)) return null;
+        return i === 7 || (k > 0.4 && k < 0.48) ? RED : steel(i, j);
+      },
+      lining: '#b59a80',
     });
+    // Its ribs. The bare ones broke: each stands up from the sand on both sides, and ends in the air.
+    const rib = (u: number, from: number, to: number) => {
+      const n = Math.max(2, Math.round((to - from) * 48));
+      let last: THREE.Vector3 | null = null;
+      for (let k = 0; k <= n; k++) {
+        const v = from + ((to - from) * k) / n;
+        const p = hull.at(u, v).lerp(hull.mid(u), 0.025);
+        if (last && Math.max(p.y, last.y) > -1) f.bar(last, p, 0.62, 'iron');
+        last = p;
+      }
+    };
+    const gaps = [
+      [0.29, 0.24],
+      [0.2, 0.27],
+      [0.22, 0.13],
+      [0.1, 0.16],
+      [0.07, 0.05],
+    ];
+    for (let i = -2; i < 10; i++) {
+      const [a, b] = gaps[i + 2] ?? [0, 0];
+      rib(i * 0.045, a, 0.5);
+      rib(i * 0.045, 0.5, 1 - b);
+    }
+    // And where the belly is torn off, over the far end: broken from below.
+    for (const [u, a, b] of [
+      [0.47, 0.5, 0.5],
+      [0.54, 0.36, 0.4],
+      [0.61, 0.3, 0.27],
+      [0.68, 0.24, 0.31],
+    ]) {
+      rib(u, 0, a);
+      rib(u, 1 - b, 1);
+    }
+    for (const v of [0.3, 0.7])
+      f.bar(hull.at(-0.09, v).lerp(hull.mid(0), 0.03), hull.at(0.1, v), 0.5, 'burnt');
+    for (const v of [0.2, 0.8]) for (let i = 0; i < 6; i++) pane(f, hull, 0.14 + i * 0.055, v, 2.5);
+    f.at(-77, mid(0.5) + rad(0.5) - 3.4, 0, 0, () => bandDome(f, 17));
+    f.at(-34, mid(0.22) + R - 2, 10, 0, () => antennaMast(f, 22, 5));
+    // The tail, as tall as anything in town.
+    const back = mid(0.7) + rad(0.7);
+    wing(
+      f,
+      { at: V(-long * 0.62, back - 4, 0), back: V(-46, 0, 0), thick: 2.8 },
+      { at: V(-long * 0.62 - 44, back + 62, 0), back: V(-19, 0, 0), thick: 1 },
+      [14, 8],
+    );
+    for (const s of [-1, 1])
+      wing(
+        f,
+        { at: V(-long + 26, mid(0.86), s * 8), back: V(-24, 0, 0), thick: 1.8 },
+        { at: V(-long + 6, mid(0.86) + 7, s * 52), back: V(-11, 0, 0), thick: 0.7 },
+        [9, 6],
+      );
+    // The long wing, snapped: its engine is the last thing on it, and a tower of the wall.
+    const stub = mid(0.3) - 2;
+    wing(
+      f,
+      { at: V(-26, stub, R - 5), back: V(-44, 0, 0), thick: 3.8 },
+      { at: V(-41, stub + 7, R + 34), back: V(-31, 0, 0), thick: 2.6 },
+      [8, 8],
+      true,
+    );
+    f.box([20, 7, 2], [-42, stub - 5, R + 19], 'burnt');
+    engine(f, V(-19, stub - 10, R + 19), V(1, 0.02, 0), 12, 34);
+    // The other wing, down on the sand.
+    wing(
+      f,
+      { at: V(-11, 6.2, -R + 7), back: V(-42, 0, 0), thick: 2.6 },
+      { at: V(-22, -0.6, -R - 32), back: V(-17, 0, 0), thick: 0.8 },
+      [12, 8],
+    );
+    engine(f, V(8, 5, -R - 17), V(0.9, 0.12, -0.42), 9.5, 26);
+    arena(f, mid);
+    // The door's frame, and a light over it.
+    const { x: at, y: sill, half } = STERN_DOOR;
+    for (const s of [-1, 1]) f.box([0.5, 5, 1.2], [at + s * (half + 0.3), sill, -34], 'iron');
+    f.box([half * 2 + 1.2, 0.5, 1.4], [at, sill + 4.7, -34], 'iron');
+    f.box([half * 2, 0.14, 0.2], [at, sill + 4.5, -34.8], 'neon');
+    f.lamp(at, sill + 3, -38, 14, 1.8, 0);
+    for (const [a, b, c] of [
+      [14, 5, 0],
+      [16, 30, 0],
+      [8, 4, 40],
+      [8, 4, -40],
+      [-20, 5, -60],
+      [-20, 6, 60],
+      [-66, 8, 48],
+      [-66, 8, -48],
+      [-104, 20, 44],
+      [-104, 20, -44],
+      [-112, back + 24, 26],
+      [-112, back + 24, -26],
+    ])
+      f.lamp(a, b, c, 42, 2.3, 0);
   });
 }
 
-/** The hall in its broken back, and the control room at the end of it, still switched on. */
+/** The arena in it: a round floor to fight on, rows of seats up both sides, and the great lamp. */
+function arena(f: TownForge, mid: (u: number) => number) {
+  const { from, to, half } = STERN_FLOOR;
+  f.box([from - to, 0.24, half * 2], [(from + to) / 2, -0.1, 0], 'burnt', { plate: 5 });
+  const at = (SEATS.from + SEATS.to) / 2;
+  f.at(at, 0, 0, 0, () => {
+    f.dyed('#4a372c', () =>
+      f.shaft([12.4, 12.4, 0.12], [0, 0.05, 0], 'burnt', { seg: 48, plate: 3 }),
+    );
+    for (const [rad, t, paint] of [
+      [12.4, 0.16, 'iron'],
+      [11.9, 0.07, 'neon'],
+      [4, 0.07, 'iron'],
+    ] as const)
+      f.hoop(rad, t, 0.24, paint, 0, TAU, 56);
+  });
+  const long = SEATS.from - SEATS.to;
+  const { rows, out, high } = SEATS;
+  const deep = (out - half) / rows;
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < rows; k++) {
+      const top = 0.4 + ((k + 0.5) * (high - 0.4)) / rows;
+      const z = s * (half + (k + 0.5) * deep);
+      f.dyed(k % 4 === 3 ? RED : '#8a7a68', () =>
+        f.box([long, 0.5, deep + 0.1], [at, top - 0.5, z], 'burnt', { plate: 3.4 }),
+      );
+      f.box([long - 0.4, top - 0.3, 0.2], [at, -0.1, z - s * deep * 0.4], 'iron', { plate: 2 });
+    }
+    // What holds them up, seen from both ends, and three ways up between the seats.
+    for (const x of [SEATS.from, at, SEATS.to])
+      f.bar(V(x, 0, s * half), V(x, high, s * out), 0.3, 'iron');
+    for (const x of [SEATS.from - 0.6, STERN_DOOR.x, SEATS.to + 0.6])
+      for (let k = 0; k < rows; k++) {
+        const top = 0.4 + ((k + 0.5) * (high - 0.4)) / rows;
+        f.box(
+          [0.12, 0.06, deep * 0.8],
+          [x - 2.4, top + 0.01, s * (half + (k + 0.5) * deep)],
+          'neon',
+        );
+      }
+    for (const x of [-14, -35, -56]) f.lamp(x, 7, s * 20, 20, 1.6, 0);
+  }
+  const roof = mid(-at / STERN.long) + STERN.r;
+  f.at(at, 23, 0, 0, () => chandelier(f, 7.2, roof - 23));
+}
+
+/** Two domes that came off some station, and fell where they lie: tilted, half sunk in a hill of sand
+ * that has blown up against them, one level over the town. */
+function domes(f: TownForge) {
+  for (const { at, r: rad, lean, turn, hill } of DOMES) {
+    const [x, z] = at;
+    f.at(x, hill - rad * 0.42, z, turn, () =>
+      f.at(0, 0, 0, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), lean), () =>
+        rad > 16 ? stackDome(f, rad) : portholeDome(f, rad, 14),
+      ),
+    );
+    f.round(5, () => f.lamp(x + rad * 1.4, hill + 3, z, 20, 1.6, 0));
+  }
+}
+
+/** The rest of the wing it lost, stood on end in the middle of the square by the people who live here.
+ * Edge on to the gate, it parts the square in two; you see it from every dune. */
+function monument(f: TownForge) {
+  const { x, z, high } = SHIP.wing;
+  f.at(x, 0, z, Math.PI, () => {
+    wing(
+      f,
+      { at: V(17, -4, 0), back: V(-34, 0, 0), thick: 2.9 },
+      { at: V(-8, high, 0), back: V(-11, 0, 0), thick: 0.8 },
+      [21, 8],
+    );
+    // A step all round its foot, with fires on it.
+    f.shaft([20, 19, 1.1], [0, -0.3, 0], 'burnt', { seg: 40, plate: 4 });
+    f.shaft([17.6, 17.2, 1], [0, 0.8, 0], 'burnt', { seg: 40, plate: 4 });
+    for (const s of [-1, 1]) {
+      for (const k of [-9, 9]) fireBowl(f, k, s * 12, 1.8, k);
+      // The Rebels' sign on both of its faces: the ring, the small sun, the tilted orbit.
+      f.at(-2.4, 44, s * 2.5, 0, () => {
+        const paint = (g: THREE.BufferGeometry) => f.dyed(RED, () => f.add(g, 'copper'));
+        paint(new THREE.TorusGeometry(8.4, 0.5, 6, 56).scale(1, 1, 0.5));
+        paint(new THREE.TorusGeometry(2.4, 0.5, 6, 32).scale(1, 1, 0.5));
+        paint(new THREE.TorusGeometry(11, 0.36, 6, 64).scale(1, 0.3, 0.5).rotateZ(0.45));
+      });
+      for (const [a, b] of [
+        [12, 8],
+        [-14, 8],
+        [0, 30],
+        [-6, 58],
+        [-12, 86],
+      ])
+        f.lamp(a, b, s * 17, 32, 2, 0);
+    }
+  });
+}
+
+/** The hall in its hold, and the control room at the end of it, still switched on. */
 function hall(f: TownForge) {
   const { mouth, end, z, half } = SHIP.hall;
+  // The round wall of the hold.
+  skin(f, {
+    at: (u, v) => {
+      const p = lip(v);
+      return V(p.x + (end + 6 - p.x) * u, p.y, p.z);
+    },
+    mid: (u) => V(mouth + (end + 6 - mouth) * u, hold.y, z),
+    plates: [12, 40],
+    dye: (i, j) => steel(i, j),
+    lining: '#b59a80',
+  });
+  const lying = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), HALF);
+  for (let x = mouth + 13; x < end; x += 7)
+    f.at(x, hold.y, z, lying, () => f.hoop(hold.r - 0.7, 0.62, 0, 'iron', 0, TAU, 56));
+  f.at(end + 4, hold.y, z, lying, () => {
+    f.shaft([hold.r - 0.6, hold.r - 0.6, 0.8], [0, 0, 0], 'burnt', { seg: 48, plate: 4 });
+  });
   f.at(0, 0, z, 0, () => {
     // One clean floor of plates, and a runway of light up the middle to the control room.
     f.box([end - mouth + 6, 0.24, half * 2], [(mouth + end) / 2, -0.1, 0], 'burnt', { plate: 5 });
@@ -231,34 +422,38 @@ function hall(f: TownForge) {
         f.box([2.2, 0.06, 0.22], [x, 0.14, s * 4.6], 'neon');
         f.lamp(x, 0.4, s * 4.6, 5, 0.35, 0);
       }
-    // Galleries down both sides, with rooms under them.
-    for (const s of [-1, 1]) {
-      const at = s * (half - 2.4);
-      f.box([25, 0.3, 4.6], [mouth + 14.5, 5.2, at], 'burnt', { plate: 2.4 });
-      for (const v of [6.2, 7])
-        f.bar(V(mouth + 2, v, at - s * 2.3), V(mouth + 27, v, at - s * 2.3), 0.07, 'iron');
-      for (let i = 0; i <= 5; i++) {
-        const x = mouth + 2 + i * 5;
-        f.box([0.3, 7, 0.3], [x, 0, at - s * 2.3], 'iron');
-        if (i === 5) continue;
-        f.box([4.6, 5, 0.2], [x + 2.5, 0, at + s * 2], 'burnt', { plate: 2.4 });
-        if (i % 2) continue;
-        f.box([2.4, 3, 0.2], [x + 2.5, 0.9, at + s * 1.85], 'window');
-        f.lamp(x + 2.5, 2.4, at, 9, 1, 0);
-      }
-    }
-    // Walls from the floor up into the shell, in tall quiet plates, with a pillar at every joint.
+    // Two galleries down both sides, with rooms behind them.
     for (const s of [-1, 1])
-      for (let x = mouth + 1; x < end + 2; x += 5.2) {
-        const h = Math.min(Math.max(7, shellAt(x + 2.6) + 1.5), shellAt(x + 5) + 9);
-        f.dyed(CHROME[2], () =>
-          f.box([5.2, h, 0.5], [x + 2.6, 0, s * (half + 0.4)], 'sand', { plate: 5.2 }),
-        );
-        f.box([0.7, h, 0.9], [x, 0, s * (half + 0.1)], 'iron');
-        f.lamp(x + 2.6, 8.5, s * (half - 5), 15, 1.5, 0);
+      for (const [y, w] of [
+        [0, 0],
+        [6, 4.6],
+        [12, 4.2],
+      ]) {
+        const back = Math.sqrt(hold.r ** 2 - (y + (y ? 0 : 3) - hold.y) ** 2) - 1.4;
+        const long = end - mouth - 18;
+        const mid = mouth + 14 + long / 2;
+        if (y) {
+          f.box([long, 0.3, w + 1.4], [mid, y, s * (back - w / 2)], 'burnt', { plate: 2.4 });
+          for (const v of [1, 1.8])
+            f.bar(
+              V(mid - long / 2, y + v, s * (back - w)),
+              V(mid + long / 2, y + v, s * (back - w)),
+              0.07,
+              'iron',
+            );
+        }
+        for (let i = 0; i < Math.floor(long / 5.4); i++) {
+          const x = mid - long / 2 + 2.7 + i * 5.4;
+          if (y) f.box([0.3, 6, 0.3], [x + 2.7, y - 6, s * (back - w)], 'iron');
+          f.box([5.4, 5.6, 0.2], [x, y, s * back], 'burnt', { plate: 2.7 });
+          if ((i * 3 + y) % 5 > 2) continue;
+          f.box([3, 3.2, 0.2], [x, y + 1, s * (back - 0.15)], 'window');
+          f.lamp(x, y + 2.4, s * (back - 3), 11, 1.1, 0);
+        }
       }
-    // Two strings of bulbs hung in one long curve each, from the mouth to the back.
-    for (const s of [-1, 1]) bulbs(f, [mouth, 17, s * 11], [end - 6, 8, s * 5], 4.5);
+    for (let x = mouth + 6; x < end; x += 9) f.lamp(x, 24, 0, 24, 1.3, 0);
+    // The great lamp, in the middle of it: what you see from the square.
+    f.at(mouth + 22, 24, 0, 0, () => chandelier(f, 7.6, hold.y + hold.r - 24));
     control(f, end);
   });
 }

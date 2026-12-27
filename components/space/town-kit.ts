@@ -27,6 +27,8 @@ export class TownForge extends Forge {
   userGlass: { at: THREE.Vector3; r: number }[] = [];
   /** All its fires, drawn as one (mars-fire.ts). */
   readonly burning: MarsFire[] = [];
+  /** The great lamps with dust standing in their light (town-lights.ts). */
+  readonly beams: { at: THREE.Vector3; rad: number }[] = [];
   constructor(
     tones: Record<Tone, string>,
     private lights: Record<Glow, [string, number]>,

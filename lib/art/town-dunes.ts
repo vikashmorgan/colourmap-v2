@@ -4,8 +4,9 @@
  * lies in a hollow among them and you see all of it from the first crest. Pure.
  */
 
-import { inTown, SHIP_HALL, TOWNS, type TownSide } from './faction-towns';
+import { fromTown, inTown, SHIP_HALL, TOWNS, type TownSide } from './faction-towns';
 import { duneLift } from './lizard-land';
+import { drift } from './rebel-plan';
 
 /** How much higher than on the open plain they stand. */
 export const TALLER = 3.4;
@@ -45,7 +46,8 @@ export function duneAt(
 ): number {
   const t = TOWNS[side].at;
   const far = 1 - ease(700, DUNES_END, Math.hypot(x - t.x, z - t.z));
-  return Math.max(0, duneLift(x, z, levelAt(side, x, z, lake)) - 0.12) * TALLER * far;
+  const dune = Math.max(0, duneLift(x, z, levelAt(side, x, z, lake)) - 0.12) * TALLER * far;
+  return side === 'rebel' ? Math.max(dune, drift(...fromTown(t, x, z))) : dune;
 }
 
 /** How high a lake lies beside a town. On Mars its banks stand 4 m over the water; where a town was
