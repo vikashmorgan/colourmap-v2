@@ -249,7 +249,7 @@ export function campOf(floor: Floor): THREE.Group {
     const [x, z] = round(a, off);
     f.at(x, local(x, z), z, inward(a), build);
   };
-  fireBowl(f, 0, 0, 0, 0, { r: 2.1, rim: 1.05, high: 6.4 });
+  fireBowl(f, 0, 0, 0, 0, { r: 2.1, rim: 1.05, high: 8 });
   const domes = HOMES.map((h, i) => domeOf(h, i, local));
   HOMES.forEach((h, i) => {
     put(h.a, h.off, () => {

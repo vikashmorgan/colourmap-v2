@@ -273,7 +273,7 @@ function camp(f: TownForge, smoke: Smoke[]) {
   // The fire in its great bowl, and what people sit on.
   const { x, z } = HEARTH;
   f.at(x, 0, z, 0, () => {
-    fireBowl(f, 0, 0, 0, 0, { r: 1.95, rim: 1.05, high: 5.8 });
+    fireBowl(f, 0, 0, 0, 0, { r: 1.95, rim: 1.05, high: 7.2 });
     for (const [i, a] of [0.8, 1.9, 3.6, 4.7, 5.6].entries())
       f.at(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4, -a, () => {
         f.sail(
