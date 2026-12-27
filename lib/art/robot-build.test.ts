@@ -6,14 +6,18 @@ import {
   HEADS,
   hexOf,
   isCape,
+  isHat,
+  isLamp,
   LIGHTS,
   MOUTHED,
+  onTop,
   PAINTS,
   STARTS,
   shuffled,
   TRIMS,
   takesMouth,
   toBuild,
+  wornOver,
 } from './robot-build';
 
 /** The same row of chances every time. */
@@ -40,8 +44,22 @@ describe('the robot you build', () => {
     expect([isCape('cape'), isCape('halfcape'), isCape('jets')]).toEqual([true, true, false]);
   });
 
+  it('puts no hat on a lamp, nothing on top under a hat, and no aerial in the glass bubble', () => {
+    const over = (head: string) => wornOver(head).map((o) => o.id);
+    expect(over('bulb')).toEqual(['none', 'rider', 'space', 'glass']);
+    expect(over('block').filter(isHat)).toEqual(['goggles', 'flat', 'teeth', 'jungle', 'steel']);
+    expect(onTop('teeth').map((o) => o.id)).toEqual(['none']);
+    const inGlass = onTop('glass').map((o) => o.id);
+    for (const id of ['antennas', 'mast', 'spark'] as const) {
+      expect(inGlass).not.toContain(id);
+      expect(onTop('none').map((o) => o.id)).toContain(id);
+    }
+    expect(inGlass).toContain('brush');
+  });
+
   it('starts from robots made only of parts on offer', () => {
-    expect(new Set(STARTS.map((s) => s.name)).size).toBe(STARTS.length);
+    for (const key of ['id', 'name'] as const)
+      expect(new Set(STARTS.map((s) => s[key])).size).toBe(STARTS.length);
     for (const s of STARTS)
       expect(toBuild({ ...s.build, place: 'day' })).toEqual({ ...s.build, place: 'day' });
   });
@@ -65,6 +83,7 @@ describe('the robot you build', () => {
       expect(b.top).not.toBe('redBrush');
       // One strong idea to a head.
       expect(b.mouth === 'none' || b.top === 'none').toBe(true);
+      expect(isLamp(b.head) && isHat(b.bubble)).toBe(false);
       seen.add(JSON.stringify(b));
     }
     expect(seen.size).toBeGreaterThan(190);

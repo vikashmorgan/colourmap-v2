@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HEADS, isLamp, type RobotBuild } from '@/lib/art/robot-build';
+import { HEADS, isDome, isLamp, onTop, type RobotBuild } from '@/lib/art/robot-build';
 import { BIGGEST, glassBubble, roomFor } from './bubble';
 import { robotHead } from './head';
 import { shop } from './kit';
@@ -23,6 +23,19 @@ describe('the glass bubble', () => {
     const r = roomFor(head);
     expect(r).toBeGreaterThanOrEqual(0.25);
     expect(r).toBeLessThan(BIGGEST);
+  });
+
+  it.each(
+    onTop('glass').flatMap(({ id }) => (id === 'none' || isDome(id) ? [] : [id])),
+  )('has "%s" on top of the head inside it', (top) => {
+    const g = robotHead(
+      { skull: 'block', face: 'lone', ears: 'shell', tops: [top], covered: true, tone: 'rebel' },
+      null,
+      false,
+    ).group;
+    const high = new THREE.Box3().setFromObject(g, true).max.y;
+    expect(glassBubble({ p: shop(null, false), g, t: TONES.rebel })).toBeLessThan(BIGGEST);
+    expect(new THREE.Box3().setFromObject(g, true).max.y).toBeGreaterThan(high);
   });
 
   it('is clear, throws no shadow, and stands on a collar', () => {

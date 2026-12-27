@@ -34,7 +34,7 @@ function solid(
 ) {
   mesh(
     skinOf(f, lo.toArray(), hi.toArray(), s.p.cell(0.0042, 2.5), (x, y, z) => C(colour(y, x, z))),
-    s.p.skin(true),
+    s.p.skin(s.t.painted),
     on,
   );
 }
@@ -74,7 +74,7 @@ export function kneePad(s: Site, leg: HungLimb, mats: Mats, kind: PadKind, at = 
       true,
     ),
   );
-  p.into(o, kind === 'leather' ? mats : { ...mats, metal: s.p.skin(true) }, 'knee pad');
+  p.into(o, kind === 'leather' ? mats : { ...mats, metal: s.p.skin(s.t.painted) }, 'knee pad');
   const q = new Piece();
   q.add(
     'metal',
@@ -153,7 +153,7 @@ export function thinLegs(s: Site, b: Bones) {
         [0.02, 0.048],
         [0, 0.048],
       ],
-      p.worn(t.plate, true),
+      p.worn(t.plate, t.painted),
       28,
     );
     const core = hang(leg.group, V(0, -THIN_LEG[0], 0), V(0, 1, 0));
