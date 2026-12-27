@@ -374,7 +374,7 @@ function monument(f: TownForge) {
     f.shaft([20, 19, 1.1], [0, -0.3, 0], 'burnt', { seg: 40, plate: 4 });
     f.shaft([17.6, 17.2, 1], [0, 0.8, 0], 'burnt', { seg: 40, plate: 4 });
     for (const s of [-1, 1]) {
-      for (const k of [-9, 9]) fireBowl(f, k, s * 12, 1.8, k);
+      for (const k of [-9, 9]) fireBowl(f, k, s * 12, 1.8, k, { r: 1.4 });
       // The Rebels' sign on both of its faces: the ring, the small sun, the tilted orbit.
       f.at(-2.4, 44, s * 2.5, 0, () => {
         const paint = (g: THREE.BufferGeometry) => f.dyed(RED, () => f.add(g, 'copper'));

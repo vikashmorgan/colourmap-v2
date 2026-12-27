@@ -19,7 +19,6 @@ import {
   clothOf,
   crate,
   fireBowl,
-  fireDrum,
   HALF,
   pools,
   type Smoke,
@@ -838,13 +837,13 @@ function town(f: TownForge, out: Out) {
       f.shaft([0.3, 0.42, 0.9], [x, y + 0.2, z], 'iron', { seg: 10 });
       f.burn(x, y + 1, z, 0.5, 3.4, i * 0.7);
     }
-  // Barrels outside the gate and by the tavern, and four high baskets round the pit.
-  for (const s of [-1, 1]) fireDrum(f, -109, s * 8.6, s * 0.4);
-  fireDrum(f, -63, 7.6, 1);
+  // Bowls of fire outside the gate and by the tavern, and four on high poles round the pit.
+  for (const s of [-1, 1]) fireBowl(f, -109, s * 8.6, 0, s * 0.4, { r: 1.75, rim: 2.1, high: 6 });
+  fireBowl(f, -63, 7.6, 0, 1, { r: 1 });
   for (const a of [0.6, 2.54, -0.6, -2.54])
     f.at(PIT.x + Math.cos(a) * 16.6, 0, Math.sin(a) * 16.6, 0, () => {
       f.bar(V(0, 0, 0), V(0, 6, 0), 0.2, 'iron');
-      fireBowl(f, 0, 0, 5.6, a);
+      fireBowl(f, 0, 0, 0, a, { rim: 6.7, legs: false });
     });
   // Chimneys that burn.
   for (const [x, z, h] of [

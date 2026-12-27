@@ -20,7 +20,7 @@ import {
   beating,
   clothOf,
   crate,
-  fireDrum,
+  fireBowl,
   HALF,
   pools,
   type Smoke,
@@ -270,12 +270,10 @@ function camp(f: TownForge, smoke: Smoke[]) {
   const r = chance(1964);
   pod(f, r);
   parachute(f);
-  // The fire, a ring of stones, and what people sit on.
+  // The fire in its great bowl, and what people sit on.
   const { x, z } = HEARTH;
   f.at(x, 0, z, 0, () => {
-    f.round(11, () => f.dyed('#4a3226', () => f.box([0.7, 0.6, 0.9], [2, -0.1, 0], 'burnt')));
-    f.round(5, () => f.bar(V(1.5, 0.1, 0), V(0, 1.5, 0), 0.17, 'burnt'), 0.3);
-    f.burn(0, 0.1, 0, 1.5, 5.6);
+    fireBowl(f, 0, 0, 0, 0, { r: 1.95, rim: 1.05, high: 5.8 });
     for (const [i, a] of [0.8, 1.9, 3.6, 4.7, 5.6].entries())
       f.at(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4, -a, () => {
         f.sail(
@@ -341,7 +339,7 @@ function camp(f: TownForge, smoke: Smoke[]) {
     f.add(new THREE.SphereGeometry(0.2, 10, 8).translate(at, 3.7, w), 'neon');
     f.lamp(at, 3.5, w, 15, 2.2, 3.6);
   }
-  fireDrum(f, -31, laneAt(-31).mid - 2.6, 1);
+  fireBowl(f, -31, laneAt(-31).mid - 2.6, 0, 1, { r: 1 });
   // Red rags on a wire down the last of the lane: their only flag.
   for (let k = 0; k < 9; k++) {
     const at = -30 + k * 1.5;
