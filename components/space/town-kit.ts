@@ -435,7 +435,7 @@ export function fireBowl(
   z: number,
   y = 0,
   lag = 0,
-  { r = 1.2, rim = 1.6, high = 3.3 * r, legs = true }: Bowl = {},
+  { r = 1.2, rim = 1.6, high = 4.2 * r, legs = true }: Bowl = {},
 ) {
   const seed = f.burning.length;
   const g = beatenBowl(r, seed);
@@ -461,7 +461,7 @@ export function fireBowl(
         });
         if (rim > 0.8 * r) f.hoop(0.74 * r, t * 0.7, -rim * 0.62, 'burnt', 0, TAU, 24);
       });
-    f.burn(0, -0.2 * r, 0, 0.7 * r, high, lag, 0.82 * r);
+    f.burn(0, -0.2 * r, 0, 0.78 * r, high, lag, 0.82 * r);
   });
 }
 

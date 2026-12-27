@@ -248,12 +248,19 @@ important". So a town is composed as you walk in it, not only in its pictures.
   Pirates: the chimneys, bowls high on poles round the pit, more at the gate and the tavern, and valves on the
   pipes that flare one after the other, from the pumps to the pit. All fires of a town are one drawing.
 - **What fire looks like** (asked 2026-12-27: "really improve the fires … fires should be in more like rusty
-  bowls"): it has a body you can walk round, thin and red at its edge, yellow where there is much of it, and
-  it tears into tongues as it climbs. Small bright embers fly off it. Every fire that is not a chimney or a
+  bowls"): it has a body you can walk round, and it tears into tongues as it climbs. Small bright embers
+  fly off it. Asked again the same day with a picture of a burning car at night ("this is the kind of vibes I
+  want for when I see fire, you know, like proper fires"): tall and wild, nearly white in its heart and orange
+  only at its edge, in round billows with sharp creases, scraps of flame torn off its top, and thin smoke over
+  it lit from below. It climbs at a steady pace however long you stay. Every fire that is not a chimney or a
   valve burns in an old bowl of rusty metal: out of round, its lip bent and eaten through, a riveted band,
   two rings to carry it by, three legs, black with soot inside, with coals and a few charred lengths in it.
   No stone rings and no barrels. One kit for every place on Mars: `fireBowl` (`components/space/town-kit.ts`)
   over `fires` (`components/space/mars-fire.ts`).
+- **A wall of fire** (asked 2026-12-27: "one ring surrounded by fire, as an arena that's surrounded by fire"):
+  `fireWall` (`components/space/fire-wall.ts`) burns the same gas along any line, open or closed into a ring,
+  as high as asked at each place and with gaps where that is nothing. It can swell, run and rise. It is white
+  only low down, so that blades stay the brightest thing before it, and it brings no lamp.
 - **The pirates who have names** stand in the Pirate town (`PIRATE_SPOTS`): Hask before the tavern, Dray
   inside the gate, Tamber in the shipyard, two robot lizards on guard at the gate and one by the pit. They
   turn their heads to you when you come near, and are drawn only from 55 m on.
