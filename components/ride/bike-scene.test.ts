@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// No WebGL in tests: a renderer that draws nothing, the real scene and rules underneath.
+vi.mock('three', async (importOriginal) => {
+  const three = await importOriginal<typeof import('three')>();
+  class FakeRenderer {
+    toneMapping = 0;
+    toneMappingExposure = 1;
+    setPixelRatio() {}
+    setSize() {}
+    render() {}
+    dispose() {}
+    forceContextLoss() {}
+    domElement = document.createElement('canvas');
+  }
+  class FakePmrem {
+    fromScene() {
+      return { texture: new three.Texture() };
+    }
+    dispose() {}
+  }
+  return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
+});
+
+import { type BikeEvent, STILL, STOPS } from '@/lib/art/bike-ride';
+import { bikeOf } from '@/lib/art/bikes';
+import { BikeScene, type BikeStatus } from './bike-scene';
+
+let s: BikeScene;
+const statuses: BikeStatus[] = [];
+const events: BikeEvent[] = [];
+// The whole north of Mars takes a while to build: once is enough.
+beforeAll(() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 400;
+  s = new BikeScene(canvas, { autoplay: false, bike: 'nomad' });
+  s.onStatus = (x) => statuses.push(x);
+  s.onEvents = (e) => events.push(...e);
+}, 60000);
+afterAll(() => s.dispose());
+
+const run = (secs: number, pad = {}) => {
+  s.pad = { ...STILL, ...pad };
+  for (let t = 0; t < secs; t += 1 / 30) s.frame(1 / 30);
+};
+const it3 = () => new THREE.Vector3(s.bike.pos[0], s.bike.y, s.bike.pos[1]);
+
+describe('the hover bike, drawn', () => {
+  it('rides the one you chose, the camera behind it', () => {
+    expect(s.bike.feel).toBe(bikeOf('nomad').feel);
+    run(2, { y: 1 });
+    expect(s.bike.speed).toBeGreaterThan(20);
+    const d = s.camera.position.clone().sub(it3());
+    expect(d.x * Math.sin(s.bike.yaw) + d.z * Math.cos(s.bike.yaw)).toBeLessThan(-3);
+    expect(d.length()).toBeLessThan(14);
+    expect(statuses.at(-1)?.speed).toBeGreaterThan(60);
+  });
+
+  it('leans right into a right turn', () => {
+    run(0.6, { y: 1, x: 1 });
+    expect(s.view.group.rotation.z).toBeGreaterThan(0.05);
+  });
+
+  it('has your robot lean before the bike does', () => {
+    run(2, { y: 1 });
+    const pose = vi.spyOn(s.view, 'update');
+    run(0.12, { y: 1, x: -1 });
+    const now = pose.mock.lastCall?.[0];
+    expect(now?.bank).toBeGreaterThan(0.15);
+    expect(now?.bank).toBeGreaterThan(now?.roll ?? 1);
+    run(1.5, { y: 1, x: -1 });
+    expect(pose.mock.lastCall?.[0].roll).toBeGreaterThan(0.4);
+    pose.mockRestore();
+    run(1, { y: 1 });
+  });
+
+  it('boosts and leaps, and tells the page', () => {
+    expect(s.fire()).toBe(true);
+    expect(statuses.at(-1)).toMatchObject({ burning: true, ready: false });
+    run(0.3);
+    expect(s.leap()).toBe(true);
+    run(3);
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['boost', 'leap', 'touch']));
+  });
+
+  it('puts you on another bike where you are', () => {
+    const [old, at] = [s.view, it3()];
+    s.mount('speeder');
+    run(1 / 30);
+    expect(s.bike.feel).toBe(bikeOf('speeder').feel);
+    expect(old.group.parent).toBeNull();
+    expect(s.view.group.parent).toBe(s.scene);
+    expect(it3().distanceTo(at)).toBeLessThan(3);
+  });
+
+  it('shows the way to a town, and its door when you are there', () => {
+    run(0.5);
+    expect(statuses.at(-1)?.way.name).not.toBe('');
+    expect(statuses.at(-1)?.door).toBeNull();
+    const [town] = STOPS;
+    s.bike.pos = [town.at[0] - 20, town.at[1]];
+    s.bike.speed = 0;
+    run(0.5);
+    expect(statuses.at(-1)?.door?.href).toBe(town.href);
+  });
+
+  it('fits a phone held upright', () => {
+    s.resize(390, 844);
+    expect(s.camera.aspect).toBeCloseTo(390 / 844);
+    expect(s.camera.fov).toBeGreaterThan(60);
+  });
+});

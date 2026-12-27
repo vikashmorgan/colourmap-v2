@@ -11,9 +11,11 @@ import { glowSprite } from '@/components/drive/vehicles';
 import { moundField } from '@/components/mound/field';
 import { MARS_CACTI } from '@/lib/art/mars-cacti';
 import { DUNE_KETTLES, SKY_KETTLES } from '@/lib/art/mars-eagles';
+import { greenAt, nightAt } from '@/lib/art/mars-night';
 import { MARS_SHIPS } from '@/lib/art/mars-ships';
 import { MARS_DISH, MARS_FIELDS, MARS_GROUND, marsDishSpots, type Place } from '@/lib/art/space';
 import { rallyFloor } from '@/lib/art/space-rally-land';
+import { worldTime } from '@/lib/art/super-clock';
 import { PULSE } from './copper';
 import { marsCrystals } from './crystal-land';
 import { deepMine } from './deep-mine';
@@ -309,7 +311,8 @@ export function marsWorld(): MarsWorldView {
   return {
     group,
     update(t, camera) {
-      stepAir(t);
+      const now = worldTime();
+      stepAir(t, nightAt(now), greenAt(now));
       if (camera) crystals?.update(t, camera);
       PULSE.value = t;
       (devils.userData.tick as (t: number) => void)(t);

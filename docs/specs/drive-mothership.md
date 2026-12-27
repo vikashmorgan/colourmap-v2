@@ -189,6 +189,10 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     the legs meet the body. Straight and loose, turned up over metal two-toed feet, on 1 (sand), 3 (the
     leader's burgundy with a stripe down the side) and 4 (dark brown); blousing into bucket boots, with
     quilted knee patches, on 2 (ochre) and 5 (faded stripes). `components/mothership/rebel-trousers.ts`.
+    Between the legs they are cut like jeans: the middle stays whole down to a short level piece,
+    low, never a high sharp V (2026-12-27: "a bit of a horizontal line … a little horizontal gap that's
+    a bit lower"), and not baggier for it. The middle goes half with each thigh, so it follows when
+    they sprint or sit astride. Every pair on a robot is cut so, whoever makes it.
   - Knee patches sit on the knee itself and bend with it (2026-12-27: "I need the knee pads to be a bit
     higher towards the knees in general").
   - **Ponchos** (2026-12-27: "Sometimes more simple, just beige. Maybe with a bit more dirty below or a

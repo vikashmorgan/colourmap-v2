@@ -59,6 +59,7 @@ describe('free roam', () => {
       '/fights',
       '/space-robots',
       '/geometry-field/ride',
+      '/hover-bike',
       '/petit-velo',
       '/geometry-field/megalodon',
       '/space-play',
@@ -73,6 +74,6 @@ describe('free roam', () => {
     render(<Roam />);
     fireEvent.keyDown(screen.getByRole('main'), { key: 'ArrowRight' });
     fireEvent.keyDown(screen.getByRole('main'), { key: 'ArrowRight' });
-    expect(document.activeElement?.getAttribute('href')).toBe('/petit-velo');
+    expect(document.activeElement?.getAttribute('href')).toBe('/hover-bike');
   });
 });

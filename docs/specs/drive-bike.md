@@ -1,0 +1,127 @@
+# Drive: the hover bikes
+
+Route: `/hover-bike`. How each one goes: `lib/art/bikes.ts`, `lib/art/bike-ride.ts`, `lib/art/bike-lean.ts`,
+`lib/art/bike-sound.ts`. How they look: `components/ride/bikes/` on `bike-kit.ts` and `plating.ts`. Page:
+`components/BikeRide.tsx`, `components/ride/bike-scene.ts`. Garage: `components/ride/BikeGarage.tsx`,
+`garage-scene.ts`. In the race: `components/space/rally-bike.ts`.
+
+## Asked (2026-12-27)
+
+- "do a bike like that for our guy. When we're in free ride mode, we can choose the lizard or the bike … to
+  travel the game, or even the spaceship."
+- "At the start of the Mars rally, you choose your ride."
+- "a Harley Davidson type of bike, but like it's a hover bike … with a reactor below, no wheels. And another
+  one's more like a vintage bike. Tell me what different types of bike you would imagine and build them."
+- On the first six: the cruiser "a thinner like main part in the neck, the main reactor in front … a bit
+  thinner", its colour "like old sandy chrome"; the racer's "two side reactors … a bit smaller"; the
+  wanderer "cooler lights and more aerodynamic, more badass"; "The front part, that's flat circle against the
+  ground, is not so cool. It looks too slow"; "Develop the Harley-Davidson kind of rides", for gangs of robots.
+- "a cool dynamic menu, just like a robot creator for the bike selector, where we can choose the color."
+- "make sure our robots tilt when they go left and right. They tilt their bodies as well before the curves.
+  And the bikes also tilt with them."
+- On the nine: "the front reactor can be a bit shorter, not as long in front"; the Vintage's "back reactor can
+  be a bit shorter", "the middle part is a bit shorter", its rider "more like standing on it … looking control …
+  left, right"; the Chopper "not so thin on the gas tank and the rocket in front".
+- "the rocket in front can be modulable to have different kinds of rockets to look like actual missiles or
+  rockets, or vintage rockets."
+- "show me different ways of the lights, because the lights right now seem very different from the usual neon
+  lights we have"; "In the night when you drive, it illuminates the roads".
+
+All of them are designs of our own: no maker's name or mark, and no copy of a bike from a film.
+
+## The bikes
+
+None has wheels, and none has anything flat lying over the ground in front: what is in front points the
+way you go. Each is best at something, and its line says so.
+
+| Bike | What it is | How it goes |
+| --- | --- | --- |
+| Racer | long nose, two slim side jets, one big one behind, in your robot's own paint | the fastest boost |
+| Cruiser | one slim engine in old sandy chrome, high bars, four pipes | slides widest |
+| Chopper | black; forks as long as the rest of it with a fat sharp jet at the end, a tall steel back | fast in a line, slowest to turn |
+| Bobber | short and stripped, two hard jets, bone and denim blue, both pipes on one side | quick off the line |
+| Bagger | dark red, a winged shield with three lamps, two tapering cases, two seats | heavy, holds its line, long boost |
+| Vintage | one short bare aeroplane engine; you stand on it and look round | pulls away hardest |
+| Nomad | scrap, blankets, a lantern, two unlike jets on sprung forks | turns tightest, leaps highest |
+| Wanderer | a nose that runs to a point, a blade of light under its brow, luggage | the longest boost |
+| Speeder | half bike, half ship, two big orange engines | steadiest at speed |
+
+### The road bikes
+
+Cruiser, Chopper, Bobber and Bagger are the ones the robot gangs ride. They share their parts
+(`custom-parts.ts`): the twin engine over a small reactor whose light shows on both sides, swept pipes that
+burn, tufted saddles, tanks, and slim jets.
+
+### Parts you can swap
+
+On the Cruiser, Chopper, Bobber and Bagger: the tank (as it came, slim, big and round, or an old oil drum). On
+those and the Nomad: the front rocket (as it came, a missile with two crosses of fins, a modern rocket with
+grid fins, or a riveted vintage one with a brass needle). They change the look only, not how it goes.
+
+### The lights
+
+Neon, like the towns: tubes before dark glass. Five shapes (ring, blade, three bars, triangle, plain bulb) and
+three colours (orange, red, warm white); every bike comes with the orange ring. The tail is always a red bar.
+At night, and less at sunset, the lamp lights the sand and rocks down the road and the jets light the sand
+under the bike, in that colour (`bike-beam.ts`); by day only a trace is seen. The night itself is
+`drive-space.md`, "Round 48".
+
+## Leaning
+
+"More aggressive, like speed … bent forward … not completely flat on the gas tank, but ready to move" (asked
+2026-12-27): on every bike your robot is down over the bars, hips tipped, elbows bent and out, knees in, its
+head up again in front of its chest. The faster, the lower. On the Vintage it does so standing.
+
+Your robot answers the stick at once: it slides over on the saddle, its chest goes out past its hips, the
+knee inside the curve comes out, and its eyes stay level. The bike comes over after it, as the curve
+begins, and stays up to 49 degrees over while it lasts. At the end of the curve the robot is up first. In
+the rally the bike leans as the race says, and your robot goes before it in the same way.
+
+## The ride
+
+- The dunes, rocks and towns of the lizard ride (`drive-lizard.md`), without its fights. It floats on a cushion
+  that gives, slides a little, flies off crests, leaps, and boosts.
+- A thin light stands over each town. The top of the page says how far the nearest one is and which way;
+  there, a button takes you in.
+- Touch: left thumb steers and gives gas; Boost and Leap on the right. Keys: `drive-keys.md`.
+- Left alone for five seconds, the camera goes slowly round it.
+
+## Choose your ride
+
+- `/hover-bike` opens in the garage. "Change bike" goes back there, and the ride waits where you left it.
+- Small buttons at the top go to the lizard, the bicycle and the spaceship, and those rides lead here.
+
+## The garage
+
+It is the robot builder's own menu and stage (`drive-robot-builder.md`), with a bike over the plate and your
+robot on it.
+
+- **Bikes**: a picture of each. A new one comes down from above onto its cushion, its jets burning. Beside it
+  stand its name, its line, and five bars to compare it by: speed, pull, boost, turning, leap. A phone shows
+  the name and the line only.
+- **Paint**: a main and a second paint, each as it came, from the robot's twelve pots, or mixed by hand;
+  and the finish: as it came, old and chipped, fresh paint, or old chrome.
+- **Parts**: the front rocket and the tank, on the bikes that have them.
+- **Lights**: their colour and shape.
+- **Place**: the four places of the robot builder.
+- Drag to turn it: they lean into the turn. "Surprise me" picks paints, a finish, lights and parts by chance.
+- One big button takes you off on it: "Ride", "Ride on" when you came from a ride, "Race" in the rally.
+
+The bike you chose and the paint, lights and parts of each bike are kept on this device (`ride.bike`, `ride.bike.paint`). They
+are looks, like the sound setting, so they are device-local on purpose. If bikes get parts you earn, they
+belong in the account.
+
+## In the Mars Rally
+
+The race begins with a choice: your spaceship, or a hover bike, which opens the garage. The race's own rules
+drive whichever you take, so no ride is faster than another there. The camera sits lower and closer behind a
+bike. "Race again" keeps your ride.
+
+## Later (his words, not built)
+
+More parts to swap, on every bike: "some modifications for each kind of bike to pimp it, and add them to the drive, to the races. We can do
+motorbike races as well."
+
+## Not checked
+
+A real phone, and its frame rate.

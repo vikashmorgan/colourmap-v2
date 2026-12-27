@@ -63,6 +63,7 @@ export const AREAS_2: Record<Branch, Area2[]> = {
         '/geometry-field/space',
         '/geometry-field/mothership',
         '/geometry-field/ride',
+        '/hover-bike',
         '/petit-velo',
         '/geometry-field/megalodon',
         '/space-combat',

@@ -316,7 +316,7 @@ export function legWear(
 }
 
 /** The foot of a boot: long and pointed, on a sole with a heel. */
-export function bootFoot(leg: HungLimb, mats: Mats, boot: Wear, spur: boolean) {
+export function bootFoot(leg: HungLimb, mats: Mats, boot: Wear, spur: boolean, sandy = 0.55) {
   const foot = new Piece();
   const top = through([
     [-0.095, 0.03],
@@ -353,7 +353,7 @@ export function bootFoot(leg: HungLimb, mats: Mats, boot: Wear, spur: boolean) {
         );
       },
       [22, 20],
-      { ...boot, folds: 0.6, dust: (p) => 0.55 * ease(p.y, 0.02, -0.05) },
+      { ...boot, folds: 0.6, dust: (p) => sandy * ease(p.y, 0.02, -0.05) },
       true,
     ),
   );

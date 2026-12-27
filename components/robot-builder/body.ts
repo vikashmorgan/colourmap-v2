@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import type { BikerKind } from '@/components/mothership/biker-jackets';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import type { PonchoCloth } from '@/components/mothership/rebel-poncho';
@@ -22,8 +23,11 @@ import { Walker } from '@/components/space/walker';
 import {
   DYES,
   hexOf,
+  isBiker,
   isCape,
   isDome,
+  isHat,
+  isHelmet,
   isLamp,
   LIGHTS,
   type RobotBuild,
@@ -39,7 +43,8 @@ const SIZE: Record<RobotBuild['build'], { chest: number; legs: number; all: numb
 };
 
 /** Thin legs are as thin as they should be. */
-const legsOf = (b: RobotBuild) => Math.max(b.cut === 'thin' ? 1 : 0, SIZE[b.build].legs);
+const legsOf = (b: RobotBuild) =>
+  Math.max(b.cut === 'thin' && b.coat !== 'rider' ? 1 : 0, SIZE[b.build].legs);
 
 const toward = (from: string, to: string, k: number) =>
   `#${new THREE.Color(from).lerp(new THREE.Color(to), k).getHexString()}`;
@@ -61,6 +66,7 @@ export function toneOf(b: RobotBuild): Tone {
     pad: '#5a3a26',
     light: hexOf(LIGHTS, b.light),
     painted: b.finish === 'old',
+    chrome: b.finish === 'chrome',
   };
 }
 
@@ -69,9 +75,10 @@ const PONCHO_HOLES: PonchoCloth['holes'] = [
   [0.9, 0.9, 0.03],
 ];
 
-/** A head with everything on it, or only a lamp. */
+/** A head with everything on it, only a lamp, or a helmet over all of it. */
 function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
   const neck = 'bellows';
+  if (isHelmet(b.bubble)) return { lamp: { helmet: b.bubble, neck, tone } };
   if (isLamp(b.head)) return { lamp: { lamp: b.head, neck, tone } };
   const head: Recipe = {
     skull: b.head,
@@ -81,6 +88,8 @@ function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
     jaw: b.mouth === 'none' || !takesMouth(b) ? undefined : b.mouth,
     glass: isDome(b.top) ? b.top : undefined,
     tops: b.top === 'none' || isDome(b.top) ? [] : [b.top],
+    hat: isHat(b.bubble) ? b.bubble : undefined,
+    covered: b.bubble === 'glass',
     neck,
     tone,
   };
@@ -118,6 +127,14 @@ export function choiceOf(b: RobotBuild): RobotChoice {
     arms: b.arms,
     hands: b.forearms === 'paint' ? 'two paints' : true,
     bare: b.coat === 'none',
+    suit: b.coat === 'rider' ? dye : undefined,
+    biker: isBiker(b.coat)
+      ? {
+          kind: b.coat.slice('biker-'.length) as BikerKind,
+          sign: b.sign === 'riders',
+          rolled: b.cuffs === 'rolled',
+        }
+      : undefined,
     cloak: b.coat === 'poncho' ? { ...dye, holes: PONCHO_HOLES, whole: true } : undefined,
     noPack: b.back !== 'none',
     ...(b.cut === 'thin' ? { legs: 'thin' as const } : { cut: b.cut }),
@@ -167,11 +184,11 @@ function stand(d: Dressed, t: number) {
 export function bodyOf(b: RobotBuild, env: THREE.Texture | null, fine = true): Dressed {
   const kind = b.coat === 'captain' ? 'lone' : 'plain';
   const d = rebelRobot(kind, env, choiceOf(b), fine);
-  const site = { p: shop(env, fine), t: toneOf(b) };
+  const site = { p: shop(env, fine, b.finish === 'chrome'), t: toneOf(b) };
   if (b.back !== 'none' && !isCape(b.back)) {
     const pack = new THREE.Group();
     pack.position.z = behind(d.chest);
-    PACKS[b.back]({ ...site, g: pack }, b.bubble === 'none');
+    PACKS[b.back]({ ...site, g: pack }, b.bubble !== 'glass');
     d.chest.add(join(pack));
   }
   if (b.bubble === 'glass') glassBubble({ ...site, g: d.head });
@@ -202,7 +219,7 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
   });
   stand(d, 0);
   if (isCape(b.back)) {
-    const site = { p: shop(env, fine), t: toneOf(b) };
+    const site = { p: shop(env, fine, b.finish === 'chrome'), t: toneOf(b) };
     cape = buildCape(b.back, site, d, wearOf(hexOf(DYES, b.capeDye)), stuffs(env).weave);
     cape.mesh.castShadow = true;
     cape.mesh.receiveShadow = true;

@@ -235,7 +235,7 @@ const FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vLook; varying 
     if (flight) lit += c * vec3(2.2, 1.15, 0.45) * behind * max(dot(-n, L), 0.0);
     float edge = pow(1.0 - abs(dot(n, d)), 3.0);
     lit += vec3(1.0, 0.56, 0.22) * edge * (0.28 + 0.5 * behind);
-    gl_FragColor = vec4(marsAir(lit, vW), 1.0);
+    gl_FragColor = vec4(marsAir(marsLit(lit), vW), 1.0);
   }`;
 
 export interface EaglesView {

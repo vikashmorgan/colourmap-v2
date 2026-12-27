@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COATS,
   DEFAULT_BUILD,
   EARS,
   EYES,
   HEADS,
+  hasSleeves,
   hexOf,
+  isBiker,
   isCape,
+  isHat,
+  isLamp,
   LIGHTS,
   MOUTHED,
+  onTop,
   PAINTS,
   STARTS,
   shuffled,
   TRIMS,
   takesMouth,
   toBuild,
+  wornOver,
 } from './robot-build';
 
 /** The same row of chances every time. */
@@ -40,8 +47,22 @@ describe('the robot you build', () => {
     expect([isCape('cape'), isCape('halfcape'), isCape('jets')]).toEqual([true, true, false]);
   });
 
+  it('puts no hat on a lamp, nothing on top under a hat, and no aerial in the glass bubble', () => {
+    const over = (head: string) => wornOver(head).map((o) => o.id);
+    expect(over('bulb')).toEqual(['none', 'rider', 'space', 'glass']);
+    expect(over('block').filter(isHat)).toEqual(['goggles', 'flat', 'teeth', 'jungle', 'steel']);
+    expect(onTop('teeth').map((o) => o.id)).toEqual(['none']);
+    const inGlass = onTop('glass').map((o) => o.id);
+    for (const id of ['antennas', 'mast', 'spark'] as const) {
+      expect(inGlass).not.toContain(id);
+      expect(onTop('none').map((o) => o.id)).toContain(id);
+    }
+    expect(inGlass).toContain('brush');
+  });
+
   it('starts from robots made only of parts on offer', () => {
-    expect(new Set(STARTS.map((s) => s.name)).size).toBe(STARTS.length);
+    for (const key of ['id', 'name'] as const)
+      expect(new Set(STARTS.map((s) => s[key])).size).toBe(STARTS.length);
     for (const s of STARTS)
       expect(toBuild({ ...s.build, place: 'day' })).toEqual({ ...s.build, place: 'day' });
   });
@@ -65,6 +86,7 @@ describe('the robot you build', () => {
       expect(b.top).not.toBe('redBrush');
       // One strong idea to a head.
       expect(b.mouth === 'none' || b.top === 'none').toBe(true);
+      expect(isLamp(b.head) && isHat(b.bubble)).toBe(false);
       seen.add(JSON.stringify(b));
     }
     expect(seen.size).toBeGreaterThan(190);
@@ -76,5 +98,22 @@ describe('the robot you build', () => {
     expect(hexOf(LIGHTS, 'off')).toBeNull();
     expect(hexOf(TRIMS, 'nothing')).toBe(TRIMS[0].hex);
     for (const p of PAINTS) expect(p.hex).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe('the biker jackets on offer', () => {
+  it('keep their own colour, and are told from the other coats', () => {
+    const bikers = COATS.map((c) => c.id).filter(isBiker);
+    expect(bikers).toHaveLength(6);
+    expect(isBiker('none')).toBe(false);
+    expect(isBiker('captain')).toBe(false);
+    expect(toBuild({ coat: 'biker-road', sign: 'riders', cuffs: 'rolled' })).toMatchObject({
+      coat: 'biker-road',
+      sign: 'riders',
+      cuffs: 'rolled',
+    });
+    // A robot kept from before there were signs has none, and its sleeves down.
+    expect(toBuild({ coat: 'biker-road' })).toMatchObject({ sign: 'none', cuffs: 'long' });
+    expect(bikers.filter(hasSleeves)).toEqual(['biker-road', 'biker-racer', 'biker-denim']);
   });
 });
