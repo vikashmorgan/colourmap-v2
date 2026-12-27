@@ -1,7 +1,8 @@
 /**
  * The place where you build your robot (docs/specs/drive-robot-builder.md): it stands on a small round
- * turntable, half sunk in the sand of Mars, with a ringed planet rising behind the dunes; or on a deck
- * in orbit. A drag turns the robot, not the world, so the picture behind stays as it was composed.
+ * turntable, half sunk in the sand of Mars, with a planet rising behind the dunes; or on a deck
+ * in orbit. A drag to the side turns the robot, not the world, so the picture behind stays as it was
+ * composed; a drag up or down moves the eye, to see it from above or from below.
  */
 
 import * as THREE from 'three';
@@ -28,7 +29,7 @@ import { type BuiltRobot, buildRobot } from './body';
 
 type Place = RobotBuild['place'];
 /** What the camera looks at: all of it, or the part you are choosing. */
-export type Focus = 'whole' | 'head' | 'chest' | 'back';
+export type Focus = 'whole' | 'head' | 'chest' | 'back' | 'behind';
 
 /** How high the middle of the picture is, and how much of the robot fits above and below it (m). */
 const VIEW: Record<Focus, { y: number; high: number; wide: number }> = {
@@ -36,6 +37,8 @@ const VIEW: Record<Focus, { y: number; high: number; wide: number }> = {
   head: { y: 1.66, high: 0.86, wide: 0.72 },
   chest: { y: 1.3, high: 1.3, wide: 1.0 },
   back: { y: 1.32, high: 1.4, wide: 1.1 },
+  // All of it, from behind: for a cape.
+  behind: { y: 1.0, high: 2.34, wide: 1.3 },
 };
 /** The way the camera looks: at the planet, with the sun over its left shoulder. */
 const AWAY = new THREE.Vector3(0.2, 0, 1).normalize();
@@ -45,6 +48,8 @@ const FOV = 26;
 /** The planet over the dunes, seen from the robot: how far round from AWAY, and how high. */
 const RISE = { round: -0.03, up: 0.165, size: 1.0 };
 
+/** How far the eye goes over it (radians), and how near the ground under it (m). */
+const LIFT = { drag: 0.006, top: 1.2, ground: 0.16 };
 const TURN = { drag: 0.011, slow: 2.6, idle: 0.16, rest: 5 };
 const TAU = Math.PI * 2;
 
@@ -111,9 +116,20 @@ function sand(): THREE.Mesh {
   return m;
 }
 
-/** A ringed planet seen through the dust of Mars: gone at its foot, clear at its crown. */
+/** The planet by itself: "Forget rings in the background" (2026-12-27). Its body draws the rings' shadow
+ * too, so that goes with them. */
+function withoutRings(g: THREE.Object3D) {
+  const rings = g.getObjectByName('rings') as THREE.Mesh | undefined;
+  rings?.removeFromParent();
+  rings?.geometry.dispose();
+  const body = g.getObjectByName('body') as THREE.Mesh | undefined;
+  if (body) delete (body.material as THREE.ShaderMaterial).defines.RINGED;
+}
+
+/** A planet seen through the dust of Mars: gone at its foot, clear at its crown. */
 function risingPlanet(renderer: THREE.WebGLRenderer): THREE.Group {
   const g = planet('saturn', RISE.size);
+  withoutRings(g);
   const way = Math.atan2(AWAY.x, AWAY.z) + RISE.round;
   const d = g.position.length();
   g.position.set(
@@ -139,17 +155,58 @@ function risingPlanet(renderer: THREE.WebGLRenderer): THREE.Group {
     );
     m.depthWrite = false;
     m.depthTest = false;
-    // Drawn with the solid things, so that the robot goes over the see-through rings.
-    if (m.transparent) {
-      m.transparent = false;
-      m.blending = THREE.CustomBlending;
-      m.blendSrc = THREE.SrcAlphaFactor;
-      m.blendDst = THREE.OneMinusSrcAlphaFactor;
-    }
     // Over the sky, under everything that stands on Mars.
-    o.renderOrder = o.name === 'rings' ? -8 : -9;
+    o.renderOrder = -9;
   });
   paintPlanet(g, renderer);
+  return g;
+}
+
+/** The colours of the plain place, as they are seen: sky, the haze where they meet, and sand. */
+const PLAIN = { sky: '#baa48b', haze: '#c4aa8b', sand: '#b8784c' };
+
+/** A plain sandy backdrop, as in a photographer's studio: one soft sky into one floor, nothing else. */
+function studio(): THREE.Group {
+  const g = new THREE.Group();
+  const seen = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
+  const wall = new THREE.Mesh(
+    new THREE.SphereGeometry(100, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uSky: { value: seen(PLAIN.sky) },
+        uHaze: { value: seen(PLAIN.haze) },
+        uSand: { value: seen(PLAIN.sand) },
+      },
+      vertexShader: `varying vec3 vWay;
+        void main() {
+          vWay = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      // Written as it is seen, past the camera's exposure. The grain keeps the soft steps from showing.
+      fragmentShader: `varying vec3 vWay;
+        uniform vec3 uSky, uHaze, uSand;
+        void main() {
+          float up = normalize(vWay).y;
+          vec3 c = mix(uSand, uHaze, smoothstep(-0.13, 0.03, up));
+          c = mix(c, uSky, smoothstep(0.03, 0.2, up));
+          float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+          gl_FragColor = vec4(c + (grain - 0.5) / 255.0, 1.0);
+        }`,
+    }),
+  );
+  wall.name = 'wall';
+  wall.renderOrder = -10;
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 24),
+    new THREE.ShadowMaterial({ color: '#6b2c12', opacity: 0.5 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  // The robot stands as high as on the turntable, which is not here.
+  floor.position.y = MARS_GROUND + PLATE;
+  floor.receiveShadow = true;
+  g.add(wall, floor);
   return g;
 }
 
@@ -230,6 +287,7 @@ interface World {
 const LIGHT: Record<Place, { sun: number; hue: string; fill: number; env: number; show: number }> =
   {
     day: { sun: 1, hue: MARS_SUNLIGHT.sun, fill: 1.5, env: 0.8, show: 1.08 },
+    plain: { sun: 0.95, hue: '#fff1dd', fill: 2.1, env: 0.85, show: 1.1 },
     evening: { sun: 0.62, hue: '#ff8f4a', fill: 0.85, env: 0.62, show: 1.12 },
     orbit: { sun: 0.9, hue: '#ffd9ad', fill: 0.6, env: 0.8, show: 1.05 },
   };
@@ -247,6 +305,7 @@ export class BuilderScene {
   place: Place | null = null;
   private worlds: Partial<Record<Place, World>> = {};
   private pivot = new THREE.Group();
+  private table = turntable();
   private env: THREE.Texture;
   private phone: boolean;
   private budget: FrameBudget;
@@ -254,6 +313,10 @@ export class BuilderScene {
   private sky: THREE.HemisphereLight;
   /** A soft light from where you stand, so the side you see is never black. */
   private yours = new THREE.DirectionalLight('#ffd9b0', 0.9);
+  /** How far you have moved the eye up, or down below 0, from where it stands by itself (radians). */
+  private lift = 0;
+  /** It goes back there when you look at another part. */
+  private level = false;
   private speed = 0;
   private held = false;
   /** Seconds since it was last touched: left alone, it turns slowly by itself. */
@@ -293,9 +356,6 @@ export class BuilderScene {
     // Mars at the height of its real ground: its dust is thickest there.
     this.pivot.position.y = MARS_GROUND + PLATE;
     this.sun.target.position.set(0, MARS_GROUND + 1, 0);
-    this.sun.position
-      .copy(this.sun.target.position)
-      .addScaledVector(new THREE.Vector3(...MARS_LIGHT), 12);
     this.sun.castShadow = true;
     const cam = this.sun.shadow.camera;
     [cam.left, cam.right, cam.top, cam.bottom] = [-2.4, 2.4, 2, -2];
@@ -304,9 +364,8 @@ export class BuilderScene {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.012;
     this.yours.target = this.sun.target;
-    const table = turntable();
-    table.position.y = MARS_GROUND;
-    this.scene.add(this.sky, this.sun, this.sun.target, this.yours, this.pivot, table);
+    this.table.position.y = MARS_GROUND;
+    this.scene.add(this.sky, this.sun, this.sun.target, this.yours, this.pivot, this.table);
     this.setRobot(first);
     this.build();
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
@@ -361,6 +420,11 @@ export class BuilderScene {
     this.scene.background = world.background;
     // Only its own two skies; this page is the only thing that draws them now.
     setMood(place === 'evening' ? 'rebel' : null);
+    this.table.visible = place !== 'plain';
+    // In the plain place it stands over your left shoulder, so that the shadow falls away behind.
+    const from =
+      place === 'plain' ? new THREE.Vector3(0.62, 0.62, -0.5) : new THREE.Vector3(...MARS_LIGHT);
+    this.sun.position.copy(this.sun.target.position).addScaledVector(from.normalize(), 12);
     const L = LIGHT[place];
     this.sun.color.set(L.hue);
     this.sun.intensity = MARS_SUNLIGHT.power * L.sun;
@@ -378,6 +442,7 @@ export class BuilderScene {
     let made: World;
     if (place === 'orbit') {
       const sky = domeSky(this.renderer);
+      withoutRings(sky.group);
       const floor = deck();
       floor.position.y = MARS_GROUND;
       group.add(sky.group, floor);
@@ -386,14 +451,22 @@ export class BuilderScene {
         background: new THREE.Color('#050304'),
         update: (t) => sky.update(t, this.camera),
       };
+    } else if (place === 'plain') {
+      const room = studio();
+      group.add(room);
+      made = {
+        group,
+        background: new THREE.Color(PLAIN.sky),
+        update: () => room.getObjectByName('wall')?.position.copy(this.camera.position),
+      };
     } else {
       const dome = marsSkyDome();
       dome.renderOrder = -10;
       const land = sand();
       land.position.y = MARS_GROUND;
       const rider = new THREE.Group();
-      const ringed = risingPlanet(this.renderer);
-      rider.add(ringed);
+      const rising = risingPlanet(this.renderer);
+      rider.add(rising);
       group.add(dome, rider, mesas(), land);
       made = {
         group,
@@ -404,7 +477,7 @@ export class BuilderScene {
           AIR.uStorm.value = 0;
           // The planet rides with the eye, as far things do.
           rider.position.copy(this.camera.position);
-          turnPlanet(ringed, t);
+          turnPlanet(rising, t);
         },
       };
       this.worlds.day = made;
@@ -436,9 +509,14 @@ export class BuilderScene {
     const back = h / scale / (2 * Math.tan((FOV * Math.PI) / 360));
     const look = new THREE.Vector3(0, MARS_GROUND + this.view.y, 0);
     const cam = this.camera;
-    cam.position.copy(look).addScaledVector(AWAY, -back);
     // From a little low, so it stands tall against the sky.
-    cam.position.y -= Math.min(0.09 * back, this.view.y - 0.3);
+    const low = -Math.atan2(Math.min(0.09 * back, this.view.y - 0.3), back);
+    // Never into the sand.
+    const lowest = -Math.asin(Math.min(1, (this.view.y - LIFT.ground) / back));
+    this.lift = THREE.MathUtils.clamp(this.lift, Math.min(0, lowest - low), LIFT.top - low);
+    const up = low + this.lift;
+    cam.position.copy(look).addScaledVector(AWAY, -back * Math.cos(up));
+    cam.position.y += back * Math.sin(up);
     cam.lookAt(look);
     cam.aspect = w / h;
     cam.setViewOffset(w, h, right / 2, (bottom - top) / 2, w, h);
@@ -449,11 +527,14 @@ export class BuilderScene {
   /** Looks closer at a part; the back is shown from behind. */
   setFocus(focus: Focus) {
     if (focus === this.focus) return;
-    const wasBack = this.focus === 'back';
+    const away = (f: Focus) => f === 'back' || f === 'behind';
+    const wasBack = away(this.focus);
     this.focus = focus;
     this.zoom = 1;
+    this.level = true;
     this.alone = 0;
-    if (focus === 'back') this.toward = FACING + Math.PI * 0.86;
+    if (away(focus) && wasBack) return;
+    if (away(focus)) this.toward = FACING + Math.PI * 0.86;
     else if (wasBack) this.toward = FACING;
     if (this.toward !== null)
       // The short way round.
@@ -465,11 +546,14 @@ export class BuilderScene {
   hold() {
     this.held = true;
     this.toward = null;
+    this.level = false;
     this.speed = 0;
     this.alone = 0;
   }
-  drag(dx: number, dt = 1 / 60) {
+  /** Pixels to the right and down: pull it down and you look at it from above. */
+  drag(dx: number, dy = 0, dt = 1 / 60) {
     this.turn += dx * TURN.drag;
+    this.lift += dy * LIFT.drag;
     this.alone = 0;
     // What it keeps when you let go.
     const now = (dx * TURN.drag) / Math.max(dt, 1 / 120);
@@ -478,10 +562,21 @@ export class BuilderScene {
   release() {
     this.held = false;
   }
-  /** Turns it by keys: a step at a time. */
-  nudge(by: number) {
+  /** Lets it walk on the spot, or stand. */
+  setWalk(on: boolean) {
+    this.walk = on;
+    this.alone = 0;
+  }
+  private walk = false;
+  /** Which way it faced a frame ago. */
+  private turned = FACING;
+
+  /** Turns it by keys, or moves the eye up: a step at a time. */
+  nudge(by: number, up = 0) {
     this.toward = null;
+    this.level = false;
     this.turn += by;
+    this.lift += up;
     this.alone = 0;
   }
   /** Closer above 1, farther below it. */
@@ -507,11 +602,14 @@ export class BuilderScene {
     const k = 1 - Math.exp(-5 * step);
     for (const key of ['y', 'high', 'wide'] as const)
       this.view[key] += (to[key] - this.view[key]) * k;
+    if (this.level) this.lift *= 1 - k;
     this.frameCamera();
     // Zero is toward the camera.
     this.pivot.rotation.y = Math.atan2(-AWAY.x, -AWAY.z) + this.turn;
     if (this.waiting && --this.wait <= 0) this.build();
-    this.robot?.update(this.still ? 0 : this.t);
+    const still = this.still && !this.walk;
+    this.robot?.update(still ? 0 : this.t, { walk: this.walk, spin: this.turn - this.turned });
+    this.turned = this.turn;
     if (this.place) this.worlds[this.place]?.update(this.still ? 0 : this.t);
     const ratio = budgetFrame(this.budget, dt);
     if (ratio) {

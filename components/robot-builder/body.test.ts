@@ -5,6 +5,7 @@ import {
   CHESTS,
   COATS,
   DEFAULT_BUILD,
+  isCape,
   type RobotBuild,
   STARTS,
 } from '@/lib/art/robot-build';
@@ -42,7 +43,7 @@ describe('a robot from the choices', () => {
   it('hangs a pack behind it, on the bare back and on every coat', () => {
     for (const coat of COATS.map((c) => c.id)) {
       const without = size({ coat }).min.z;
-      for (const back of BACKS.map((b) => b.id).filter((id) => id !== 'none'))
+      for (const back of BACKS.map((b) => b.id).filter((id) => id !== 'none' && !isCape(id)))
         expect(size({ coat, back }).min.z).toBeLessThan(without - 0.03);
     }
   });
@@ -76,6 +77,16 @@ describe('a robot from the choices', () => {
     r.update(1);
     expect(posed()).not.toEqual(first);
     r.dispose();
+  });
+
+  it('leaves the lower part off a small head, and gives no second mouth to a head that is one', () => {
+    const headOf = (b: Partial<RobotBuild>) => choiceOf({ ...DEFAULT_BUILD, ...b }).head;
+    expect(headOf({ mouth: 'teeth' })).toMatchObject({ jaw: 'teeth', short: false });
+    expect(headOf({ mouth: 'teeth', size: 'short' })).toMatchObject({
+      jaw: undefined,
+      short: true,
+    });
+    expect(headOf({ mouth: 'teeth', head: 'tin' })).toMatchObject({ jaw: undefined });
   });
 
   it('paints it in the colours that were chosen', () => {

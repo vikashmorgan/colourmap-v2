@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const scene = {
   setRobot: vi.fn(),
   setFocus: vi.fn(),
+  setWalk: vi.fn(),
   resize: vi.fn(),
   hold: vi.fn(),
   drag: vi.fn(),
@@ -88,10 +89,43 @@ describe('the robot builder', () => {
     tab('Paint');
     fireEvent.click(screen.getAllByRole('button', { name: 'Petrol' })[0]);
     expect(saved().main).toBe('#2f5a63');
+    // The menu wears the robot's paint.
+    const menu = screen.getByRole('complementary').parentElement;
+    expect(menu?.style.getPropertyValue('--paint')).toBe('#2f5a63');
     fireEvent.change(screen.getByLabelText('Second paint: mix your own'), {
       target: { value: '#ff3366' },
     });
     expect(saved()).toMatchObject({ main: '#2f5a63', second: '#ff3366' });
+  });
+
+  it('shows a cape whole from behind, in a colour of its own', async () => {
+    await open();
+    tab('Back');
+    expect(screen.queryByText('Cape colour')).toBeNull();
+    tap('Long cape');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('behind');
+    tap('Moss');
+    expect(saved()).toMatchObject({ back: 'cape', capeDye: 'moss', dye: 'burgundy' });
+  });
+
+  it('puts no mouth on a small head, or on a head that is a mouth itself', async () => {
+    await open();
+    tab('Head');
+    expect(screen.getByText('Mouth and chin')).toBeTruthy();
+    tap('Small, no lower part');
+    expect(saved().size).toBe('short');
+    expect(screen.queryByText('Mouth and chin')).toBeNull();
+    tap('Whole head');
+    tap('Opening tin');
+    expect(screen.queryByText('Mouth and chin')).toBeNull();
+  });
+
+  it('walks, and stands again', async () => {
+    await open();
+    tap('Walk');
+    expect(scene.setWalk).toHaveBeenLastCalledWith(true);
+    tap('Walk');
+    expect(scene.setWalk).toHaveBeenLastCalledWith(false);
   });
 
   it('asks for the jacket colour only when there is a jacket', async () => {
@@ -119,11 +153,11 @@ describe('the robot builder', () => {
     await open();
     const canvas = screen.getByRole('img');
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
-    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 130, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 130, clientY: 112 });
     expect(scene.hold).toHaveBeenCalled();
-    expect(scene.drag.mock.calls[0][0]).toBe(30);
-    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 130, clientY: 200 });
-    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 130, clientY: 300 });
+    expect(scene.drag.mock.calls[0].slice(0, 2)).toEqual([30, 12]);
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 130, clientY: 212 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 130, clientY: 312 });
     expect(scene.zoomBy).toHaveBeenLastCalledWith(2);
     expect(scene.drag).toHaveBeenCalledTimes(1);
     fireEvent.pointerUp(canvas, { pointerId: 1 });
@@ -136,9 +170,11 @@ describe('the robot builder', () => {
     fireEvent.wheel(canvas, { deltaY: -100 });
     expect(scene.zoomBy.mock.lastCall?.[0]).toBeGreaterThan(1);
     fireEvent.keyDown(canvas, { key: 'ArrowRight' });
-    expect(scene.nudge).toHaveBeenLastCalledWith(0.2);
+    expect(scene.nudge).toHaveBeenLastCalledWith(0.2, 0);
+    fireEvent.keyDown(canvas, { key: 'ArrowUp' });
+    expect(scene.nudge).toHaveBeenLastCalledWith(0, 0.12);
     fireEvent.keyDown(canvas, { key: 'a' });
-    expect(scene.nudge).toHaveBeenCalledTimes(1);
+    expect(scene.nudge).toHaveBeenCalledTimes(2);
   });
 
   it('says so when the browser keeps nothing', async () => {

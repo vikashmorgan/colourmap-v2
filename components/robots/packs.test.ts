@@ -16,15 +16,39 @@ const boxOf = (kind: (typeof PACK_KINDS)[number]) => {
 describe('what a robot carries on its back', () => {
   it.each(PACK_KINDS)('%s stands off the back, over the belt, as big as a pack', (kind) => {
     const box = boxOf(kind);
-    expect(box.min.z).toBeLessThan(-0.12);
+    expect(box.min.z).toBeLessThan(-0.1);
     expect(box.min.z).toBeGreaterThan(-0.45);
     expect(box.min.y).toBeGreaterThan(-0.12);
     expect(box.max.y).toBeLessThan(1);
-    expect(box.max.y - box.min.y).toBeGreaterThan(0.45);
+    // The two small bottles are the only short ones.
+    expect(box.max.y - box.min.y).toBeGreaterThan(kind === 'small' ? 0.3 : 0.45);
+  });
+
+  it('has lighter bottles than the first ones, all in the paint of the robot', () => {
+    const size = (kind: (typeof PACK_KINDS)[number]) => {
+      const g = new THREE.Group();
+      PACKS[kind]({ p, g, t: TONES.rebel }, false);
+      const box = new THREE.Box3().setFromObject(g, true);
+      const v = box.getSize(new THREE.Vector3());
+      const paints: string[] = [];
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh)
+          paints.push((o.material as THREE.MeshStandardMaterial).color.getHexString());
+      });
+      return { deep: v.z, paints };
+    };
+    const main = (p.worn(TONES.rebel.plate, TONES.rebel.painted) as THREE.MeshStandardMaterial)
+      .color;
+    const first = size('bottles');
+    expect(first.paints).toContain(main.getHexString());
+    for (const kind of ['slim', 'single', 'small', 'slung'] as const) {
+      expect(size(kind).deep).toBeLessThan(first.deep * 0.75);
+      expect(size(kind).paints).toContain(main.getHexString());
+    }
   });
 
   it('leaves its air hose off when there is a glass bubble in the way', () => {
-    for (const kind of ['bottles', 'trio'] as const) {
+    for (const kind of ['bottles', 'slim', 'single', 'small', 'trio'] as const) {
       const g = new THREE.Group();
       PACKS[kind]({ p, g, t: TONES.rebel }, false);
       const front = new THREE.Box3().setFromObject(g, true).max.z;

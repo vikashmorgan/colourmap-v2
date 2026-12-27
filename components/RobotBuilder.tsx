@@ -8,7 +8,15 @@
  */
 
 import Link from 'next/link';
-import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { BuilderScene, Focus } from '@/components/robot-builder/scene';
 import {
   ARMS,
@@ -24,12 +32,14 @@ import {
   FINISHES,
   FOREARMS,
   HEADS,
+  isCape,
   LIGHTS,
   loadBuild,
   MOUTHS,
   PAINTS,
   PLACES,
   type RobotBuild,
+  SIZES,
   STARTS,
   saveBuild,
   shuffled,
@@ -37,6 +47,7 @@ import {
   TRIMS,
   TROUSER_CLOTHS,
   TROUSER_CUTS,
+  takesMouth,
 } from '@/lib/art/robot-build';
 
 const TABS = [
@@ -50,57 +61,96 @@ const TABS = [
 ] as const satisfies readonly { id: string; name: string; focus: Focus }[];
 type Tab = (typeof TABS)[number]['id'];
 
+/** A screw head, as on the robot's plates. */
+const SCREW =
+  'radial-gradient(circle at 36% 30%, #f5dcb0 0 8%, #b98149 34%, #6b4122 62%, #24160d 72%, transparent 76%)';
+/** Four of them, in the corners of a plate. */
+const SCREWS = (at: number) =>
+  [`left ${at}px top ${at}px`, `right ${at}px top ${at}px`]
+    .concat([`left ${at}px bottom ${at}px`, `right ${at}px bottom ${at}px`])
+    .map((place) => `${SCREW} ${place} / 12px 12px no-repeat`)
+    .join(', ');
+
+/** The menu is made like the robot: its frame wears the robot's main paint, old and chipped, screwed
+ * on; the keys are dark iron, and the one you chose is a pressed one in chipped cream. */
 const CSS = `
-  .rb { position: fixed; inset: 0; z-index: 1300; background: #1c120c; overflow: hidden;
-    font-family: var(--font-serif), Georgia, serif; color: rgba(245,236,220,0.94);
+  .rb { --chips: url(/robot-builder/chips.webp); --cream: #d6cab0;
+    --calm: radial-gradient(farthest-side, var(--cream) 62%, transparent 100%); --ink: var(--light-pill-text, #5C3018);
+    position: fixed; inset: 0; z-index: 1300; background: #1c120c; overflow: hidden;
+    font-family: var(--font-cowboy), 'Courier New', serif; color: #F5ECDC;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .rb canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   .rb canvas:active { cursor: grabbing; }
   .rb canvas:focus-visible, .rb button:focus-visible, .rb a:focus-visible, .rb label:focus-within {
     outline: 2px solid #F5ECDC; outline-offset: 2px; }
   .rb canvas:focus-visible { outline-offset: -4px; }
-  .rb-head { position: absolute; left: 16px; right: 400px; top: calc(12px + env(safe-area-inset-top));
-    display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none;
-    text-shadow: 0 1px 8px rgba(28,18,12,0.9); }
-  .rb-head h1 { margin: 0; font-size: 20px; font-weight: 400; line-height: 1.2; }
+  .rb-head { position: absolute; left: 16px; right: 416px; top: calc(16px + env(safe-area-inset-top));
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
+  .rb-head h1 { margin: 0; white-space: nowrap; min-height: 40px; display: flex; align-items: center; padding: 0 24px;
+    border-radius: 8px; font-size: 16px; font-weight: 700; line-height: 1.2; color: var(--ink);
+    background: ${SCREW} left 6px center / 12px 12px no-repeat,
+      ${SCREW} right 6px center / 12px 12px no-repeat, var(--calm), var(--chips) 40px 90px / 256px, var(--cream);
+    box-shadow: inset 0 1px 0 rgba(255,246,228,0.7), inset 0 -2px 2px rgba(60,30,14,0.4),
+      0 2px 6px rgba(28,18,12,0.5); }
   .rb-head > div { display: flex; gap: 8px; pointer-events: auto; }
   .rb-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
-    min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(245,236,220,0.28);
-    background: rgba(28,20,14,0.6); color: rgba(245,236,220,0.92); font: inherit; font-size: 14px;
-    line-height: 1.2; cursor: pointer; text-decoration: none; text-shadow: none; }
-  .rb-pill[aria-pressed='true'] { background: #F5ECDC; border-color: #F5ECDC;
-    color: var(--light-pill-text, #5C3018); }
-  .rb-panel { position: absolute; right: 16px; top: calc(12px + env(safe-area-inset-top)); bottom: 16px;
-    width: 368px; display: flex; flex-direction: column; border-radius: 16px;
-    border: 1px solid rgba(245,236,220,0.16); background: rgba(28,20,14,0.8); }
-  .rb-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 12px 8px;
-    border-bottom: 1px solid rgba(245,236,220,0.12); }
-  .rb-tab { flex: none; min-height: 40px; padding: 8px 12px; border: 0; background: none;
-    border-bottom: 2px solid transparent; color: rgba(245,236,220,0.72); font: inherit; font-size: 16px;
-    cursor: pointer; }
-  .rb-tab[aria-selected='true'] { color: #F5ECDC; border-bottom-color: #C4A060; }
-  .rb-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: grid; gap: 24px;
+    min-height: 40px; padding: 8px 12px; border-radius: 8px; border: 1px solid #150e09;
+    background: linear-gradient(#54443a, #35291f); color: #F5ECDC; font: inherit; font-size: 15px;
+    line-height: 1.2; cursor: pointer; text-decoration: none; text-shadow: 0 -1px 0 rgba(21,14,9,0.8);
+    box-shadow: inset 0 1px 0 rgba(255,232,196,0.28), inset 0 -2px 3px rgba(21,14,9,0.5),
+      0 2px 0 #150e09, 0 4px 6px rgba(21,14,9,0.4); }
+  .rb-pill:active, .rb-pill[aria-pressed='true'], .rb-pill[aria-selected='true'] {
+    transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(60,30,14,0.6), 0 0 0 #150e09; }
+  .rb-pill[aria-pressed='true'], .rb-pill[aria-selected='true'] { color: var(--ink); font-weight: 700;
+    background: var(--calm), var(--chips) 90px 20px / 256px, var(--cream); text-shadow: 0 1px 0 rgba(255,246,228,0.5); }
+  .rb-walk { position: absolute; left: 16px; bottom: 16px; }
+  .rb-panel { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top)); bottom: 16px;
+    width: 384px; padding: 20px; display: flex; border-radius: 16px;
+    background: ${SCREWS(5)}, var(--chips), linear-gradient(105deg, rgba(255,236,204,0.2), transparent 40%,
+      rgba(28,18,12,0.3)), var(--paint);
+    box-shadow: inset 0 1px 1px rgba(255,240,214,0.6), inset 0 -3px 4px rgba(28,18,12,0.55),
+      0 8px 24px rgba(28,18,12,0.55); }
+  .rb-well { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 8px;
+    background: radial-gradient(120% 60% at 50% 0, #33271f, #1e1510);
+    box-shadow: inset 0 3px 8px rgba(12,7,4,0.9), 0 1px 0 rgba(255,240,214,0.4); }
+  .rb-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 2px solid #130c08;
+    box-shadow: 0 1px 0 rgba(255,232,196,0.14); }
+  .rb-tab { flex: 1 0 auto; }
+  .rb-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 12px; display: grid; gap: 24px;
     align-content: start; }
-  .rb-row { display: grid; gap: 8px; min-width: 0; }
-  .rb-row h2 { margin: 0; font-size: 14px; font-weight: 400; color: rgba(245,236,220,0.76); }
+  .rb-row { display: grid; gap: 12px; min-width: 0; }
+  .rb-row h2 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; color: #dcc7a0; }
   .rb-choices { display: flex; flex-wrap: wrap; gap: 8px; }
   .rb-pot { position: relative; width: 40px; height: 40px; flex: none; border-radius: 50%; padding: 0;
-    border: 1px solid rgba(245,236,220,0.4); cursor: pointer; }
-  .rb-pot[aria-pressed='true'], .rb-pot[data-on='true'] { box-shadow: 0 0 0 3px #1c140e, 0 0 0 5px #F5ECDC; }
+    border: 1px solid #150e09; cursor: pointer;
+    background: radial-gradient(circle at 34% 26%, rgba(255,246,228,0.55), transparent 26%), var(--pot);
+    box-shadow: inset 0 0 0 3px #a9743f, inset 0 0 0 4px #3a2314, inset 0 4px 7px 3px rgba(21,14,9,0.45),
+      0 2px 4px rgba(21,14,9,0.6); }
+  .rb-pot[aria-pressed='true'] { outline: 3px solid #F5ECDC; outline-offset: 2px; }
+  .rb-mix { position: relative; }
   .rb-mix input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-  .rb-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(92,48,24,0.4); }
+  .rb-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #150e09;
+    box-shadow: inset 0 1px 1px rgba(255,246,228,0.5); }
+  .rb-note { margin: 0; padding: 0 12px; font-size: 14px; line-height: 1.5; }
   .rb-say { position: absolute; left: 0; right: 0; top: 44%; margin: 0; padding: 0 24px;
     text-align: center; font-size: 16px; pointer-events: none; }
   @media (max-width: 760px) {
-    .rb-head { right: 16px; }
-    .rb-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 38%; min-height: 232px;
-      border-radius: 16px 16px 0 0; border-width: 1px 0 0; background: rgba(28,20,14,0.9); }
-    .rb-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 8px 0; }
+    .rb-head { left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); }
+    .rb-head, .rb-head > div { gap: 4px; }
+    .rb-head .rb-pill { padding: 8px; font-size: 14px; }
+    .rb-head h1 { padding: 0 8px; font-size: 14px; background: var(--calm), var(--chips) 40px 90px / 256px, var(--cream); }
+    .rb-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 40%; min-height: 248px;
+      padding: 20px 8px 0; border-radius: 16px 16px 0 0; }
+    .rb-well { border-radius: 8px 8px 0 0; }
+    .rb-walk { left: 12px; bottom: calc(max(40%, 248px) + 12px); }
+    .rb-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 8px 12px 12px; }
     .rb-tabs::-webkit-scrollbar, .rb-choices::-webkit-scrollbar { display: none; }
-    .rb-rows { gap: 16px; padding: 12px 0 calc(16px + env(safe-area-inset-bottom)); }
-    .rb-row h2 { padding: 0 16px; }
-    .rb-choices { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 16px; }
+    .rb-rows { gap: 12px; padding: 12px 0 calc(16px + env(safe-area-inset-bottom)); }
+    .rb-row { gap: 4px; }
+    .rb-row h2 { padding: 0 12px; }
+    .rb-choices { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 12px 8px; }
   }
+  @media (max-width: 380px) { .rb-head h1, .rb-head .rb-pill { font-size: 13px; } }
 `;
 
 function storage(): Storage | null {
@@ -132,6 +182,7 @@ export default function RobotBuilder() {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [kept, setKept] = useState(true);
+  const [walking, setWalking] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -178,20 +229,34 @@ export default function RobotBuilder() {
     };
   }, []);
 
-  const change = useCallback((next: Partial<RobotBuild>) => {
-    const b = { ...buildRef.current, ...next };
-    buildRef.current = b;
-    setBuild(b);
-    setKept(saveBuild(storage(), b));
-    sceneRef.current?.setRobot(b);
+  const tabRef = useRef<Tab>('start');
+  /** The camera goes to what this tab is about. */
+  const look = useCallback(() => {
+    const focus = TABS.find((t) => t.id === tabRef.current)?.focus ?? 'whole';
+    // A cape is seen whole.
+    const cape = focus === 'back' && isCape(buildRef.current.back);
+    sceneRef.current?.setFocus(cape ? 'behind' : focus);
   }, []);
+
+  const change = useCallback(
+    (next: Partial<RobotBuild>) => {
+      const b = { ...buildRef.current, ...next };
+      buildRef.current = b;
+      setBuild(b);
+      setKept(saveBuild(storage(), b));
+      sceneRef.current?.setRobot(b);
+      look();
+    },
+    [look],
+  );
 
   const open = (id: Tab) => {
     setTab(id);
-    sceneRef.current?.setFocus(TABS.find((t) => t.id === id)?.focus ?? 'whole');
+    tabRef.current = id;
+    look();
   };
 
-  // One finger turns the robot; two pinch to come closer.
+  // One finger turns the robot, and looks at it from above or below; two pinch to come closer.
   const fingers = useRef(new Map<number, { x: number; y: number; at: number }>());
   const apart = () => {
     const [a, b] = [...fingers.current.values()];
@@ -206,11 +271,11 @@ export default function RobotBuilder() {
     const f = fingers.current.get(e.pointerId);
     if (!f) return;
     const before = apart();
-    const [dx, dt] = [e.clientX - f.x, (e.timeStamp - f.at) / 1000];
+    const [dx, dy, dt] = [e.clientX - f.x, e.clientY - f.y, (e.timeStamp - f.at) / 1000];
     fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, at: e.timeStamp });
     if (fingers.current.size > 1) {
       if (before > 0) sceneRef.current?.zoomBy(apart() / before);
-    } else sceneRef.current?.drag(dx, dt);
+    } else sceneRef.current?.drag(dx, dy, dt);
   };
   const up = (e: PointerEvent<HTMLCanvasElement>) => {
     fingers.current.delete(e.pointerId);
@@ -250,14 +315,11 @@ export default function RobotBuilder() {
             aria-label={p.name}
             title={p.name}
             aria-pressed={build[key] === p.hex}
-            style={{ background: p.hex }}
+            style={{ '--pot': p.hex } as CSSProperties}
             onClick={() => change({ [key]: p.hex })}
           />
         ))}
-        <label
-          className="rb-pill rb-mix"
-          style={{ position: 'relative', ...(mixed && { borderColor: '#F5ECDC' }) }}
-        >
+        <label className="rb-pill rb-mix">
           {mixed && <span aria-hidden className="rb-dot" style={{ background: build[key] }} />}
           Mix your own
           <input
@@ -272,7 +334,7 @@ export default function RobotBuilder() {
   };
 
   return (
-    <div className="rb">
+    <div className="rb" style={{ '--paint': build.main } as CSSProperties}>
       <style>{CSS}</style>
       <canvas
         ref={canvasRef}
@@ -284,8 +346,15 @@ export default function RobotBuilder() {
         onPointerUp={up}
         onPointerCancel={up}
         onKeyDown={(e) => {
-          const way = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-          if (way) sceneRef.current?.nudge(way * 0.2);
+          const way = {
+            ArrowLeft: [-0.2, 0],
+            ArrowRight: [0.2, 0],
+            ArrowUp: [0, 0.12],
+            ArrowDown: [0, -0.12],
+          }[e.key];
+          if (!way) return;
+          e.preventDefault();
+          sceneRef.current?.nudge(way[0], way[1]);
         }}
       />
       <header ref={headRef} className="rb-head">
@@ -299,6 +368,17 @@ export default function RobotBuilder() {
           </Link>
         </div>
       </header>
+      <button
+        type="button"
+        className="rb-pill rb-walk"
+        aria-pressed={walking}
+        onClick={() => {
+          setWalking(!walking);
+          sceneRef.current?.setWalk(!walking);
+        }}
+      >
+        Walk
+      </button>
       {(failed || !ready) && (
         <p className="rb-say" role={failed ? 'alert' : 'status'}>
           {failed
@@ -307,88 +387,96 @@ export default function RobotBuilder() {
         </p>
       )}
       <aside ref={panelRef} className="rb-panel" aria-label="Choose the parts">
-        <div className="rb-tabs" role="tablist" aria-label="Parts">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              id={`rb-tab-${t.id}`}
-              aria-selected={tab === t.id}
-              aria-controls="rb-rows"
-              className="rb-tab"
-              onClick={() => open(t.id)}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
-        <div
-          key={tab}
-          id="rb-rows"
-          className="rb-rows"
-          role="tabpanel"
-          aria-labelledby={`rb-tab-${tab}`}
-        >
-          {tab === 'start' && (
-            <>
-              <Row name="Start from">
-                {STARTS.map((s) => (
-                  <button
-                    key={s.name}
-                    type="button"
-                    className="rb-pill"
-                    onClick={() => change({ ...s.build, place: build.place })}
-                  >
-                    {s.name}
-                  </button>
-                ))}
-              </Row>
-              {pills('Build', 'build', BUILDS)}
-              {!kept && (
-                <p role="status" style={{ margin: 0, padding: '0 16px', fontSize: 14 }}>
-                  This browser does not keep your robot. It is gone when you leave the page.
-                </p>
-              )}
-            </>
-          )}
-          {tab === 'head' && (
-            <>
-              {pills('Head', 'head', HEADS)}
-              {pills('Eyes', 'eyes', EYES)}
-              {pills('Mouth and chin', 'mouth', MOUTHS)}
-              {pills('Ears', 'ears', EARS)}
-              {pills('On top', 'top', TOPS)}
-              {pills('Helmet', 'bubble', BUBBLES)}
-            </>
-          )}
-          {tab === 'body' && (
-            <>
-              {pills('Build', 'build', BUILDS)}
-              {pills('Chest', 'chest', CHESTS)}
-              {pills('Arms', 'arms', ARMS)}
-              {pills('Forearms', 'forearms', FOREARMS)}
-            </>
-          )}
-          {tab === 'back' && pills('On his back', 'back', BACKS)}
-          {tab === 'clothes' && (
-            <>
-              {pills('Jacket', 'coat', COATS)}
-              {build.coat !== 'none' && pills('Jacket colour', 'dye', DYES)}
-              {pills('Trousers', 'cut', TROUSER_CUTS)}
-              {pills('Trouser cloth', 'cloth', TROUSER_CLOTHS)}
-            </>
-          )}
-          {tab === 'paint' && (
-            <>
-              {pots('Main paint', 'main')}
-              {pots('Second paint', 'second')}
-              {pills('Finish', 'finish', FINISHES)}
-              {pills('Metal parts', 'trim', TRIMS)}
-              {pills('Lights', 'light', LIGHTS)}
-            </>
-          )}
-          {tab === 'place' && pills('Behind him', 'place', PLACES)}
+        <div className="rb-well">
+          <div className="rb-tabs" role="tablist" aria-label="Parts">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`rb-tab-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls="rb-rows"
+                className="rb-pill rb-tab"
+                onClick={() => open(t.id)}
+              >
+                {t.name}
+              </button>
+            ))}
+          </div>
+          <div
+            key={tab}
+            id="rb-rows"
+            className="rb-rows"
+            role="tabpanel"
+            aria-labelledby={`rb-tab-${tab}`}
+          >
+            {tab === 'start' && (
+              <>
+                <Row name="Start from">
+                  {STARTS.map((s) => (
+                    <button
+                      key={s.name}
+                      type="button"
+                      className="rb-pill"
+                      onClick={() => change({ ...s.build, place: build.place })}
+                    >
+                      {s.name}
+                    </button>
+                  ))}
+                </Row>
+                {pills('Build', 'build', BUILDS)}
+                {!kept && (
+                  <p role="status" className="rb-note">
+                    This browser does not keep your robot. It is gone when you leave the page.
+                  </p>
+                )}
+              </>
+            )}
+            {tab === 'head' && (
+              <>
+                {pills('Head', 'head', HEADS)}
+                {pills('Eyes', 'eyes', EYES)}
+                {pills('Size', 'size', SIZES)}
+                {takesMouth(build) && pills('Mouth and chin', 'mouth', MOUTHS)}
+                {pills('Ears', 'ears', EARS)}
+                {pills('On top', 'top', TOPS)}
+                {pills('Helmet', 'bubble', BUBBLES)}
+              </>
+            )}
+            {tab === 'body' && (
+              <>
+                {pills('Build', 'build', BUILDS)}
+                {pills('Chest', 'chest', CHESTS)}
+                {pills('Arms', 'arms', ARMS)}
+                {pills('Forearms', 'forearms', FOREARMS)}
+              </>
+            )}
+            {tab === 'back' && (
+              <>
+                {pills('On his back', 'back', BACKS)}
+                {isCape(build.back) && pills('Cape colour', 'capeDye', DYES)}
+              </>
+            )}
+            {tab === 'clothes' && (
+              <>
+                {pills('Jacket', 'coat', COATS)}
+                {build.coat !== 'none' && pills('Jacket colour', 'dye', DYES)}
+                {pills('Trousers', 'cut', TROUSER_CUTS)}
+                {pills('Trouser cloth', 'cloth', TROUSER_CLOTHS)}
+              </>
+            )}
+            {tab === 'paint' && (
+              <>
+                {pots('Main paint', 'main')}
+                {pots('Second paint', 'second')}
+                {pills('Finish', 'finish', FINISHES)}
+                {pills('Metal parts', 'trim', TRIMS)}
+                {pills('Lights', 'light', LIGHTS)}
+              </>
+            )}
+            {tab === 'place' && pills('Behind him', 'place', PLACES)}
+          </div>
         </div>
       </aside>
     </div>

@@ -68,18 +68,69 @@ function frame(s: Site, wide: number, ys: number[]) {
     pipe(s, s.g, [V(-wide, y, -0.012), V(wide, y, -0.012)], 0.012, s.p.worn(s.t.dark));
 }
 
-/** The first robot's two chrome bottles, "so simple": with a dark cap, and one strap round each. */
+/** The first robot's two bottles, "so simple": with a dark cap, and one strap round each. They wear the
+ * robot's own paint: "two bottles should be in paint like main paint". */
 const bottles: Pack = (s, hosed = true) => {
-  const chrome = s.p.metal('#d8d2ca', 1, 0.14);
+  const paint = s.p.worn(s.t.plate, s.t.painted);
   const dark = s.p.worn(s.t.dark);
   frame(s, 0.17, [0.26, 0.42]);
   for (const x of [-0.112, 0.112]) {
     const g = upright(s.g, x, 0.07, -0.108);
-    turned(s, g, capsule(0.1, 0.52), chrome, 56);
+    turned(s, g, capsule(0.1, 0.52), paint, 56);
     bar(s, g, 0.036, 0.5, 0.56, dark, 24);
     ring(s, g, 0.101, 0.009, 0.33, dark);
   }
   if (hosed) hose(s, 1, V(0.112, 0.63, -0.108));
+};
+
+/** One bottle in the robot's paint, `r` thick: a dark cap with a small valve, and thin straps. */
+function bottle(s: Site, g: THREE.Object3D, r: number, high: number, paint: THREE.Material) {
+  const { p, t } = s;
+  const [dark, trim] = [p.worn(t.dark), p.worn(t.trim)];
+  turned(s, g, capsule(r, high), paint, 40);
+  for (const at of [0.24, 0.7]) ring(s, g, r + 0.0005, 0.005, high * at, dark);
+  bar(s, g, r * 0.42, high - 0.012, high + 0.022, dark, 20);
+  bar(s, g, r * 0.2, high + 0.02, high + 0.045, trim, 16);
+}
+
+/** Two thin bottles close to the spine: lighter than the first robot's. */
+const slim: Pack = (s, hosed = true) => {
+  frame(s, 0.09, [0.2, 0.4]);
+  for (const x of [-0.058, 0.058])
+    bottle(s, upright(s.g, x, 0.08, -0.06), 0.05, 0.46, s.p.worn(s.t.plate, s.t.painted));
+  if (hosed) hose(s, 1, V(0.058, 0.6, -0.06));
+};
+
+/** One thin bottle down the middle. */
+const single: Pack = (s, hosed = true) => {
+  frame(s, 0.075, [0.2, 0.42]);
+  bottle(s, upright(s.g, 0, 0.07, -0.07), 0.06, 0.5, s.p.worn(s.t.plate, s.t.painted));
+  if (hosed) hose(s, 1, V(0, 0.61, -0.07));
+};
+
+/** Two short bottles high between the shoulders. */
+const small: Pack = (s, hosed = true) => {
+  frame(s, 0.11, [0.3, 0.45]);
+  for (const x of [-0.072, 0.072])
+    bottle(s, upright(s.g, x, 0.23, -0.072), 0.062, 0.28, s.p.worn(s.t.plate, s.t.painted));
+  if (hosed) hose(s, 1, V(0.072, 0.55, -0.072));
+};
+
+/** One thin bottle slung across the back, from a hip up to the other shoulder. */
+const slung: Pack = (s) => {
+  const lean = V(0.52, 0.85, 0).normalize();
+  const g = hang(s.g, V(-0.14, 0.1, -0.066), lean);
+  for (const at of [0.13, 0.35]) {
+    const m = V(-0.14, 0.1, 0).addScaledVector(lean, at);
+    pipe(
+      s,
+      s.g,
+      [V(m.x - 0.075, m.y + 0.046, 0), V(m.x + 0.075, m.y - 0.046, 0)],
+      0.011,
+      s.p.worn(s.t.dark),
+    );
+  }
+  bottle(s, g, 0.054, 0.5, s.p.worn(s.t.plate, s.t.painted));
 };
 
 /** A diver's three painted tanks, their valves joined over the top. */
@@ -276,6 +327,6 @@ const wings: Pack = (s) => {
   mesh(new THREE.SphereGeometry(0.03, p.n(24), p.n(16)), trim, s.g).position.set(0, 0.42, -0.15);
 };
 
-export const PACKS = { bottles, trio, jets, rocket, wings };
+export const PACKS = { bottles, slim, single, small, slung, trio, jets, rocket, wings };
 export type PackKind = keyof typeof PACKS;
 export const PACK_KINDS = Object.keys(PACKS) as PackKind[];

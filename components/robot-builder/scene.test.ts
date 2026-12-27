@@ -156,6 +156,27 @@ describe('the builder', () => {
     expect(Math.abs(s.camera.position.z)).toBeLessThan(20);
   });
 
+  it('walks on the spot: its legs go, it stays where it is', () => {
+    const at = () => s.robot?.group.position.toArray();
+    const legs = () => {
+      const turns: number[] = [];
+      s.robot?.group.traverse((o) => turns.push(o.rotation.x));
+      return turns;
+    };
+    s.setWalk(true);
+    run(1.5);
+    const [first, home] = [legs(), at()];
+    run(0.25);
+    const far = legs().map((x, i) => Math.abs(x - first[i]));
+    expect(Math.max(...far)).toBeGreaterThan(0.15);
+    expect(at()).toEqual(home);
+    s.setWalk(false);
+    run(3);
+    const rest = legs();
+    run(0.25);
+    expect(Math.max(...legs().map((x, i) => Math.abs(x - rest[i])))).toBeLessThan(0.08);
+  });
+
   it('builds only the last of quick taps, and says when it is busy', () => {
     const busy: boolean[] = [];
     s.onBusy = (b) => busy.push(b);
@@ -187,10 +208,59 @@ describe('the builder', () => {
     expect(s.robot).toBe(now);
   });
 
-  it('draws the see-through rings of the planet before the robot, not over it', () => {
-    const rings = s.scene.getObjectByName('rings') as THREE.Mesh;
-    expect(rings.renderOrder).toBeLessThan(0);
-    // three.js draws what is transparent after everything solid, whatever its order.
-    expect((rings.material as THREE.Material).transparent).toBe(false);
+  it('has a plain place: no planet, no turntable, only a floor for the shadow', () => {
+    const shown = () => {
+      const seen: THREE.Object3D[] = [];
+      s.scene.traverseVisible((o) => {
+        if (o instanceof THREE.Mesh || o instanceof THREE.Points) seen.push(o);
+      });
+      return seen;
+    };
+    const parts = new Set<THREE.Object3D>();
+    s.robot?.group.traverse((o) => parts.add(o));
+    s.setRobot({ ...DEFAULT_BUILD, back: 'rocket', place: 'plain' });
+    run(0.2);
+    const rest = shown().filter((o) => !parts.has(o)) as THREE.Mesh[];
+    expect(rest).toHaveLength(2);
+    expect(rest.some((o) => o.material instanceof THREE.ShadowMaterial && o.receiveShadow)).toBe(
+      true,
+    );
+    s.setRobot({ ...DEFAULT_BUILD, back: 'rocket', place: 'day' });
+    run(0.2);
+    expect(shown().filter((o) => !parts.has(o)).length).toBeGreaterThan(rest.length + 5);
+  });
+
+  it.each(['day', 'evening', 'orbit', 'plain'] as const)('has no rings in the sky: %s', (place) => {
+    s.setRobot({ ...DEFAULT_BUILD, place });
+    run(0.1);
+    expect(s.scene.getObjectByName('rings')).toBeUndefined();
+    // Nor their shadow on the planet.
+    const body = s.scene.getObjectByName('body') as THREE.Mesh;
+    expect((body.material as THREE.ShaderMaterial).defines).not.toHaveProperty('RINGED');
+  });
+
+  it('looks from above when you pull down, from below when you push up, never from under the sand', () => {
+    const high = () => s.camera.position.y - MARS_GROUND;
+    const far = () => s.camera.position.distanceTo(new THREE.Vector3(0, MARS_GROUND + 1, 0));
+    const [level, away] = [high(), far()];
+    s.hold();
+    s.drag(0, 120);
+    run(0.02);
+    expect(high()).toBeGreaterThan(level + 1.5);
+    expect(far()).toBeCloseTo(away, 1);
+    s.drag(0, 5000);
+    run(0.02);
+    // Not quite over its head: from there the picture would turn upside down.
+    expect(Math.hypot(s.camera.position.x, s.camera.position.z)).toBeGreaterThan(0.5);
+    s.drag(0, -9000);
+    run(0.02);
+    expect(high()).toBeLessThan(level);
+    expect(high()).toBeGreaterThan(0.1);
+    // Another part is shown from where it is seen best.
+    s.release();
+    s.setFocus('head');
+    run(3);
+    expect(s.camera.position.y).toBeLessThan(MARS_GROUND + 1.66);
+    expect(s.camera.position.y).toBeGreaterThan(MARS_GROUND + 1.2);
   });
 });

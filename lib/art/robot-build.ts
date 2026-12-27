@@ -22,12 +22,24 @@ export const HEADS = options([
   { id: 'cage', name: 'Birdcage' },
   { id: 'parted', name: 'Parted' },
   { id: 'mask', name: 'Mask' },
+  { id: 'bulldog', name: 'Bulldog chin' },
+  { id: 'dropjaw', name: 'Hanging jaw' },
+  { id: 'snout', name: 'Snout' },
+  { id: 'plough', name: 'Plough' },
+  { id: 'tin', name: 'Opening tin' },
+]);
+/** These heads are a mouth by their own shape, so no mouth is put on them. */
+export const MOUTHED: readonly string[] = ['bulldog', 'dropjaw', 'snout', 'plough', 'tin'];
+export const SIZES = options([
+  { id: 'whole', name: 'Whole head' },
+  { id: 'short', name: 'Small, no lower part' },
 ]);
 /** Left out, because Vikash does not want them: the two slanted slots, the cracked face, and the pairs of
  * eyes that look out sideways. */
 export const EYES = options([
   { id: 'lone', name: 'One glass eye' },
-  { id: 'specs', name: 'Two glass eyes' },
+  { id: 'straight', name: 'Two glass eyes' },
+  { id: 'specs', name: 'Goggles' },
   { id: 'three', name: 'Three in a row' },
   { id: 'lozenge', name: 'Long eye' },
   { id: 'glass', name: 'Black glass' },
@@ -59,9 +71,15 @@ export const EARS = options([
 ]);
 export const MOUTHS = options([
   { id: 'none', name: 'None' },
+  { id: 'voice', name: 'Voice lights' },
+  { id: 'teeth', name: 'Square teeth' },
+  { id: 'vents', name: 'Lorry vents' },
+  { id: 'shutter', name: 'Rolled shutter' },
+  { id: 'radio', name: 'Round radio' },
+  { id: 'bumper', name: 'Bumper' },
   { id: 'cans', name: 'Breathing cans' },
   { id: 'pistons', name: 'Piston chin' },
-  { id: 'muzzle', name: 'Bulldog' },
+  { id: 'muzzle', name: 'Muzzle' },
   { id: 'scoop', name: 'Digger jaw' },
   { id: 'organ', name: 'Organ pipes' },
   { id: 'mic', name: 'Microphone' },
@@ -134,10 +152,16 @@ export const TROUSER_CLOTHS = options([
 export const BACKS = options([
   { id: 'none', name: 'Nothing' },
   { id: 'bottles', name: 'Oxygen bottles' },
+  { id: 'slim', name: 'Two slim bottles' },
+  { id: 'single', name: 'One slim bottle' },
+  { id: 'small', name: 'Two small bottles' },
+  { id: 'slung', name: 'Bottle across' },
   { id: 'trio', name: 'Three tanks' },
   { id: 'jets', name: 'Twin jetpack' },
   { id: 'rocket', name: 'Rocket' },
   { id: 'wings', name: 'Wing pack' },
+  { id: 'cape', name: 'Long cape' },
+  { id: 'halfcape', name: 'Short cape' },
 ]);
 export const BUBBLES = options([
   { id: 'none', name: 'No helmet' },
@@ -164,6 +188,7 @@ export const PLACES = options([
   { id: 'day', name: 'Day on Mars' },
   { id: 'evening', name: 'Evening on Mars' },
   { id: 'orbit', name: 'In orbit' },
+  { id: 'plain', name: 'Plain sand' },
 ]);
 
 /** The paints in the pots. Any other colour can be mixed too. */
@@ -185,6 +210,7 @@ export const PAINTS = [
 /** Every choice that is one of a list. */
 const LISTS = {
   head: HEADS,
+  size: SIZES,
   eyes: EYES,
   ears: EARS,
   mouth: MOUTHS,
@@ -198,6 +224,7 @@ const LISTS = {
   cut: TROUSER_CUTS,
   cloth: TROUSER_CLOTHS,
   back: BACKS,
+  capeDye: DYES,
   bubble: BUBBLES,
   finish: FINISHES,
   trim: TRIMS,
@@ -214,6 +241,7 @@ export type RobotBuild = { [K in keyof Lists]: Lists[K][number]['id'] } & {
 /** The first one you see: Vikash's main robot, faded ochre with one glass eye and a round chest. */
 export const DEFAULT_BUILD: RobotBuild = {
   head: 'block',
+  size: 'whole',
   eyes: 'lone',
   ears: 'pebble',
   mouth: 'none',
@@ -227,6 +255,7 @@ export const DEFAULT_BUILD: RobotBuild = {
   cut: 'straight',
   cloth: 'dark',
   back: 'none',
+  capeDye: 'burgundy',
   bubble: 'none',
   finish: 'old',
   trim: 'copper',
@@ -267,7 +296,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
     name: 'Red Cap',
     build: {
       ...DEFAULT_BUILD,
-      eyes: 'specs',
+      eyes: 'straight',
       chest: 'crate',
       build: 'classic',
       forearms: 'metal',
@@ -349,6 +378,13 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
   },
 ];
 
+/** Whether a mouth can go on this head: not on a small one, nor on one that is a mouth itself. */
+export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
+  b.size === 'whole' && !MOUTHED.includes(b.head);
+/** The packs that are cloth. */
+export const isCape = (back: RobotBuild['back']): back is 'cape' | 'halfcape' =>
+  back === 'cape' || back === 'halfcape';
+
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Whatever was kept, made whole: an unknown or missing choice is the first robot's. */
@@ -375,8 +411,9 @@ export function shuffled(now: RobotBuild, chance: () => number = Math.random): R
   if (extra < 0.65) out.top = 'none';
   out.main = one(PAINTS).hex;
   out.second = one(PAINTS.filter((p) => p.hex !== out.main)).hex;
-  // The glass is for now and then.
+  // The glass and the small head are for now and then.
   out.bubble = chance() < 0.2 ? 'glass' : 'none';
+  out.size = chance() < 0.25 ? 'short' : 'whole';
   // Mostly painted: that is the look he loves.
   out.finish = chance() < 0.8 ? 'old' : 'bare';
   return out as RobotBuild;

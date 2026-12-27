@@ -10,11 +10,22 @@ import { HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import type { PonchoCloth } from '@/components/mothership/rebel-poncho';
 import { type Look, type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import type { Wear } from '@/components/mothership/tailor';
+import { stuffs } from '@/components/mothership/tailor';
 import { join } from '@/components/pirates/paint';
 import { glassBubble } from '@/components/robots/bubble';
+import { Cape } from '@/components/robots/cape';
 import { shop, type Tone } from '@/components/robots/kit';
 import { behind, PACKS } from '@/components/robots/packs';
-import { DYES, hexOf, LIGHTS, type RobotBuild, TRIMS } from '@/lib/art/robot-build';
+import { Walker } from '@/components/space/walker';
+import {
+  DYES,
+  hexOf,
+  isCape,
+  LIGHTS,
+  type RobotBuild,
+  TRIMS,
+  takesMouth,
+} from '@/lib/art/robot-build';
 
 /** How wide the chest is, how wide the hips and legs are, and how big all of it. */
 const SIZE: Record<RobotBuild['build'], { chest: number; legs: number; all: number }> = {
@@ -66,7 +77,8 @@ export function choiceOf(b: RobotBuild): RobotChoice {
       skull: b.head,
       face: b.eyes,
       ears: b.ears === 'none' ? undefined : b.ears,
-      jaw: b.mouth === 'none' ? undefined : b.mouth,
+      short: b.size === 'short',
+      jaw: b.mouth === 'none' || !takesMouth(b) ? undefined : b.mouth,
       tops: b.top === 'none' ? [] : [b.top],
       neck: 'bellows',
       tone,
@@ -91,10 +103,13 @@ export function choiceOf(b: RobotBuild): RobotChoice {
 
 export interface BuiltRobot {
   group: THREE.Group;
-  /** Breathes at second `t`, and turns what turns. */
-  update(t: number): void;
+  /** Second `t`: stands at ease or walks on the spot. `spin` is how far it was turned since (radians). */
+  update(t: number, move?: { walk?: boolean; spin?: number }): void;
   dispose(): void;
 }
+
+/** How fast it walks (m/s). */
+const PACE = 1.25;
 
 /** Stands easy: soft knees, arms clear of the body, a slow breath. */
 function stand(d: Dressed, t: number) {
@@ -122,7 +137,8 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
   const kind = b.coat === 'captain' ? 'lone' : 'plain';
   const d = rebelRobot(kind, env, choiceOf(b), fine);
   const site = { p: shop(env, fine), t: toneOf(b) };
-  if (b.back !== 'none') {
+  let cape: Cape | null = null;
+  if (b.back !== 'none' && !isCape(b.back)) {
     const pack = new THREE.Group();
     pack.position.z = behind(d.chest);
     PACKS[b.back]({ ...site, g: pack }, b.bubble === 'none');
@@ -144,9 +160,42 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
     }
   });
   stand(d, 0);
+  if (isCape(b.back)) {
+    const long = b.back === 'cape' ? 1.14 : 0.62;
+    cape = new Cape(site, d, wearOf(hexOf(DYES, b.capeDye)), stuffs(env).weave, long);
+    cape.mesh.castShadow = true;
+    cape.mesh.receiveShadow = true;
+  }
+  const feet = new Walker(
+    { leg: (LEG[0] + LEG[1]) * all, wide: HIP_JOINT[0] * legs * all },
+    { floor: () => 0 },
+    { late: 1.3 },
+  );
+  let [last, speed, gone] = [0, 0, 0];
   return {
     group,
-    update: (t) => stand(d, t),
+    update(t, { walk = false, spin = 0 } = {}) {
+      const dt = THREE.MathUtils.clamp(t - last, 0, 0.1);
+      last = t;
+      speed += ((walk ? PACE : 0) - speed) * (1 - Math.exp(-dt * 4));
+      if (!walk && speed < 0.05) speed = 0;
+      gone += speed * dt;
+      // It really walks, on a level road of its own; only the pose of it is brought back here.
+      const home = group.parent;
+      group.parent = null;
+      group.position.z = gone;
+      feet.go(group, dt);
+      const { arms } = feet.carry(d, t);
+      arms.forEach(({ swing, out, elbow }, i) => {
+        d.arms[i].group.rotation.set(swing, 0, out);
+        d.arms[i].low.rotation.x = elbow;
+      });
+      feet.plant({ hips: d.hips, legs: d.legs, bones: LEG, sole: SOLE });
+      group.position.z = 0;
+      group.parent = home;
+      d.sway(t, feet.steps.pace);
+      cape?.go(dt, { wind: 2.6 + speed * 1.4, spin });
+    },
     dispose() {
       group.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;

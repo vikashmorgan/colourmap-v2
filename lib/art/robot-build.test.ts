@@ -6,13 +6,16 @@ import {
   EYES,
   HEADS,
   hexOf,
+  isCape,
   LIGHTS,
   loadBuild,
+  MOUTHED,
   PAINTS,
   STARTS,
   saveBuild,
   shuffled,
   TRIMS,
+  takesMouth,
   toBuild,
 } from './robot-build';
 
@@ -45,6 +48,17 @@ describe('the robot you build', () => {
     const eyes = EYES.map((o) => o.id as string);
     for (const id of ['slits', 'crack', 'pair', 'wide']) expect(eyes).not.toContain(id);
     expect(EARS.map((o) => o.id as string)).not.toContain('horn');
+  });
+
+  it('knows which heads take a mouth, and which packs are cloth', () => {
+    const b = DEFAULT_BUILD;
+    expect(takesMouth(b)).toBe(true);
+    expect(takesMouth({ ...b, size: 'short' })).toBe(false);
+    for (const id of MOUTHED) {
+      const head = HEADS.find((h) => h.id === id)?.id;
+      expect(head && takesMouth({ ...b, head })).toBe(false);
+    }
+    expect([isCape('cape'), isCape('halfcape'), isCape('jets')]).toEqual([true, true, false]);
   });
 
   it('starts from robots made only of parts on offer', () => {
