@@ -70,7 +70,13 @@ export type CoatName = keyof typeof COATS;
 
 export class Smith {
   /** `fine` 1 is for a portrait; 0.5 keeps every shape with about a quarter of the triangles. */
-  constructor(readonly fine = 1) {}
+  constructor(
+    readonly fine = 1,
+    /** How many bones the body has of its own. */
+    private readonly own = 0,
+  ) {}
+  /** The bones that only cloth needs, after the body's own. */
+  readonly kin: { bone: number; at: THREE.Vector3 }[] = [];
   private n(count: number, least: number) {
     return Math.max(Math.min(least, count), Math.round(count * this.fine));
   }
@@ -83,6 +89,36 @@ export class Smith {
   on(bone: number, build: () => void) {
     this.bone = bone;
     build();
+  }
+
+  /**
+   * Cloth over a joint: what `build` makes in the space of one bone goes partly with others. `pull` says
+   * how much each of `ways` (see `along`) takes of a point; the rest stays with `bone`.
+   */
+  soft(
+    bone: number,
+    ways: number[],
+    pull: (x: number, y: number, z: number) => number[],
+    build: () => void,
+  ) {
+    const from = this.lots.length;
+    this.on(bone, build);
+    for (const g of this.lots.slice(from)) {
+      const { position: p, skinIndex: si, skinWeight: sw } = g.attributes;
+      for (let i = 0; i < p.count; i++) {
+        const w = pull(p.getX(i), p.getY(i), p.getZ(i));
+        const rest = 1 - w.reduce((a, b) => a + b, 0);
+        [rest, ...w].forEach((v, k) => {
+          si.setComponent(i, k, k ? ways[k - 1] : bone);
+          sw.setComponent(i, k, v);
+        });
+      }
+    }
+  }
+  /** Another bone that moves with `bone`, but is measured from `at` before it. */
+  along(bone: number, at: THREE.Vector3): number {
+    this.kin.push({ bone, at });
+    return this.own + this.kin.length - 1;
   }
 
   at(p: THREE.Vector3, turn: [number, number, number], build: () => void, scale = V(1, 1, 1)) {
