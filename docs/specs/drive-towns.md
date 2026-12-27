@@ -3,6 +3,7 @@
 Routes: `/rebel-town`, `/pirate-town`. Rules: `lib/art/faction-towns.ts` (where, what),
 `lib/art/town-walk.ts` (walking), `lib/art/town-dunes.ts`,
 `lib/art/town-people.ts`. Buildings: `components/space/town-kit.ts`,
+`components/space/plane-parts.ts`, `components/space/plane-houses.ts`,
 `components/space/rebel-town.ts`, `components/space/pirate-town.ts`. Scene: `components/town/scene.ts`,
 `components/town/people.ts`, `components/town/folk-out.ts`. Panel: `components/TownWalk.tsx`.
 
@@ -34,7 +35,13 @@ What is left of an old ship, and the people who stayed. Rust red, chrome and war
 plum evening sky.
 
 - **The gate**, two old tail fins and a string of bulbs. The **street** runs from it straight into the
-  low sun, between patched huts, a bar you can walk into, a workshop and houses made of hull.
+  low sun, between houses made of planes, a bar you can walk into and a workshop under a wing.
+- **Made of planes** (asked 2026-12-27: "make the town even more like plane pieces, hangar … wings on the
+  roofs or like fins … the réacteurs d'avion … So less square shacks … maybe one or two, but more of that
+  unique design"): round hangars with a tail fin or a whole wing on the roof, jet engines lying in the sand
+  with somebody living behind the fan, engines stood on end as round towers, low round houses with a wing
+  for a roof and an engine still hanging under it, and one small plane parked for good along the street. The
+  fence is lengths of wing on end. One square shack is left in the street, and one behind it.
 - **The ship** (asked 2026-12-27: "a big triangular ship, like a big V-shaped ship, half in the sand, and
   that has this big space inside … cut in half … with a control room"): a flying V in worn chrome with red
   leading edges, its nose deep in the sand past the end of the street. Its arms open toward the town, so
@@ -42,8 +49,8 @@ plum evening sky.
   that broke off stands in the sand beside the town. Where the arms meet the ship is open, and that is the
   **hall** you walk into from the market, with galleries down both sides and the **control room** at the
   end, whose old screen still shows the pulse. Floodlights in the sand keep both arms in the light.
-- **Calm** (asked 2026-12-27: "less noise … more red or more chrome"): each house is one rust red, one in
-  four is chrome, and hardly a sheet is out of place. The round hangars stay as they are ("I love the
+- **Calm** (asked 2026-12-27: "less noise … more red or more chrome"): worn steel and one red, and hardly
+  a sheet is out of place. The round hangars stay as they are ("I love the
   hangar").
 - **Flags** in one red only ("the flags above need to be only one color"), small, close together on one
   line that zigzags down the street from mast to mast, as on a mountain pass; the lamps zigzag the other

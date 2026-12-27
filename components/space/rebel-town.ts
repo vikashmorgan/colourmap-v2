@@ -13,6 +13,8 @@ import { halos, type Shade } from './copper';
 import { AIR, inAir } from './mars-air';
 import { fires } from './mars-fire';
 import { chance } from './mars-land';
+import { hangar, jetHouse, jetTower, planeHouse, wingHouse } from './plane-houses';
+import { fin, wing } from './plane-parts';
 import { rebelShip } from './rebel-ship';
 import {
   barrel,
@@ -340,6 +342,15 @@ function bar(f: TownForge, w: number, d: number, r: R, smoke: Smoke[]) {
   f.shaft([0.1, 0.08, 0.4], [5.2, 1.4, w * 0.31], 'neon', { seg: 8 });
   f.lamp(5.2, 1.9, w * 0.31, 7, 0.9, 1.8);
   stovepipe(f, -d * 0.6, rad * 0.92, -rad * 0.4, smoke);
+  // A plane's tail still stands on its back.
+  fin(f, -d * 0.6, rad * 0.98, 0, 10);
+  for (const s of [-1, 1])
+    wing(
+      f,
+      { at: V(-d * 0.52, rad * 1.02, s * 0.3), back: V(-4.4, 0, 0), thick: 0.4 },
+      { at: V(-d * 0.72, rad * 1.3, s * 7.5), back: V(-2.4, 0, 0), thick: 0.16 },
+      [5, 6],
+    );
   // The sign: the ring, the small sun, the tilted orbit.
   f.at(0.7, rad * 0.92 + 3.7, 0, 0, () => {
     const up = (g: THREE.BufferGeometry) => f.add(g.rotateY(HALF), 'neon');
@@ -614,34 +625,31 @@ function market(f: TownForge, r: R) {
 function gate(f: TownForge) {
   for (const s of [-1, 1])
     f.at(-103, 0, s * (STREET + 2.5), 0, () => {
-      f.at(0, 0, 0, HALF, () =>
-        f.dyed(s > 0 ? CHROME[0] : CHROME[1], () => {
-          const p: [number, number][] = [
-            [-2.6, -1],
-            [2.6, -1],
-            [1.7, 9],
-            [-0.6, 14.5],
-            [-2.2, 14.5],
-          ];
-          f.cut(s > 0 ? p : p.map(([a, b]): [number, number] => [a, b * 0.9]), 0.5, -0.25, 'sand');
-        }),
-      );
+      fin(f, 0, 0.6, 0, s > 0 ? 15 : 13, s * 1.35);
       f.box([3, 1.4, 3.6], [0, 0, 0], 'burnt', { taper: 0.8, plate: 1.6 });
       f.at(-0.6, 0, -s * 1.2, Math.PI, () => wallLamp(f, 0, 6.5, 0, 15, 2.2));
     });
   bulbs(f, [-103, 12, -STREET - 2.4], [-103, 13, STREET + 2.4], 1.6);
   const r = chance(77);
-  // A fence of anything that would stand up.
+  // A fence of anything that would stand up: lengths of wing on end, and now and then a sheet of tin.
   for (const s of [-1, 1])
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * 1.35 + 0.17;
       const [x, z] = [-Math.cos(a) * 112 + 8, s * Math.sin(a) * 78];
       if (r() < 0.12) continue;
-      f.at(x, 0, z, -Math.atan2(z, x + 60) + Math.PI * 0, () =>
-        f.dyed(r() < 0.75 ? pick(r, RUST) : pick(r, CHROME), () =>
-          f.sheet(4.4, 3 + 2 * r(), [0, -0.5, 0], 'copper', 0.7),
-        ),
-      );
+      const high = 3.4 + 2.6 * r();
+      const lean = 0.5 * (r() - 0.5);
+      f.at(x, 0, z, -Math.atan2(z, x + 60), () => {
+        if (i % 4 === 3)
+          f.dyed(pick(r, RUST), () => f.sheet(4.2, high, [0, -0.5, 0], 'copper', 0.7));
+        else
+          wing(
+            f,
+            { at: V(0, -0.6, 1.9), back: V(0, 0, -3.8), thick: 0.26 },
+            { at: V(lean, high, 1.5 - lean), back: V(0, 0, -2.6), thick: 0.16 },
+            [2, 6],
+          );
+      });
     }
 }
 
@@ -652,7 +660,13 @@ function workshop(f: TownForge, r: R) {
     for (const k of [-0.48, 0, 0.48]) f.box([0.34, h, 0.34], [x, 0, k * w], 'iron');
   f.at(-d, 0, 0, 0, () => patched(f, 0, w, h, 0, r));
   f.at(-d / 2, 0, 0, HALF, () => patched(f, w / 2, d, h, 0, r));
-  tinRoof(f, w, d, h + 0.9, r, 1.6);
+  // Its roof is a wing, laid across from wall to wall.
+  wing(
+    f,
+    { at: V(3, h + 0.9, -w * 0.62), back: V(-d - 5, 0.7, 0), thick: 0.6 },
+    { at: V(1.6, h + 1.5, w * 0.68), back: V(-d - 1, 0.5, 0), thick: 0.34 },
+    [9, 8],
+  );
   f.at(-d * 0.5, 1.9, 0.4, 0.5, () => {
     const q = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -HALF);
     f.dyed(CHROME[2], () =>
@@ -791,56 +805,62 @@ function town(f: TownForge, smoke: Smoke[]) {
   rebelShip(f);
   market(f, chance(606));
   // South side fronts look north (+z), north side fronts south: each is built facing +x, then turned.
-  const row = (side: 1 | -1, plan: [number, (w: number) => void][]) => {
-    let x = -88;
-    for (const [w, build] of plan) {
-      const set = STREET + 0.4 + 1.3 * r();
-      f.at(x + w / 2, 0, side * set, side * HALF + (r() - 0.5) * 0.09, () => build(w));
-      x += w + 1.6 + 2.6 * r();
-    }
+  const lots = chance(77);
+  const row = (side: 1 | -1, plan: [number, number, (w: number) => void][]) => {
+    for (const [x, w, build] of plan)
+      f.at(x, 0, side * (STREET + 0.4 + 1.3 * lots()), side * HALF + (lots() - 0.5) * 0.09, () =>
+        build(w),
+      );
   };
+  // Pieces of planes and ships to live in, and one square shack on each side to remember them by.
   const h = (d: number, floors: number) => (w: number) => hut(f, w, d, floors, r, smoke);
+  const shed = (d: number, top: 'fin' | 'wing' | 'bare') => (w: number) =>
+    hangar(f, w, d, top, r, smoke);
+  const jet = (w: number) => jetHouse(f, w, r, smoke);
+  const tower = (w: number) => jetTower(f, w, r);
+  const under = (d: number) => (w: number) => wingHouse(f, w, d, r, smoke);
   row(1, [
-    [10, h(9, 1)],
-    [12, h(10, 2)],
-    [20, (w) => bar(f, w, 24, r, smoke)],
-    [11, h(9, 1)],
-    [13, h(11, 2)],
-    [16, (w) => hullHouse(f, 5.2, w, r)],
-    [12, h(10, 1)],
-    [11, h(10, 2)],
-    [12, h(9, 1)],
+    [-83, 11, jet],
+    [-68.9, 13, shed(13, 'fin')],
+    [-49.2, 20, (w) => bar(f, w, 24, r, smoke)],
+    [-31.1, 11, tower],
+    [-16.9, 14, under(10)],
+    [1.5, 16, (w) => hullHouse(f, 5.2, w, r)],
+    [17.6, 13, jet],
+    [31.7, 11, h(10, 2)],
+    [46, 14, shed(14, 'wing')],
   ]);
   row(-1, [
-    [12, h(10, 2)],
-    [19, (w) => hullHouse(f, 5.8, w, r)],
-    [11, h(9, 1)],
-    [13, h(11, 2)],
-    [17, () => workshop(f, r)],
-    [11, h(9, 2)],
-    [10, h(9, 1)],
-    [13, h(10, 2)],
-    [11, h(9, 1)],
+    [-82, 14, shed(13, 'wing')],
+    [-64.1, 19, (w) => hullHouse(f, 5.8, w, r)],
+    [-46, 12, jet],
+    [-31.3, 14, under(10)],
+    [-14.1, 17, () => workshop(f, r)],
+    [2.2, 11, tower],
+    [23.6, 24, (w) => planeHouse(f, w, smoke)],
+    [46.9, 13, shed(12, 'fin')],
   ]);
   // The rows behind, lower and looser.
+  const behind = [shed(12, 'bare'), jet, shed(14, 'fin'), under(9), tower, shed(12, 'wing')];
+  let next = 0;
   for (const side of [-1, 1])
-    for (let x = -74; x < 84; x += 17 + 6 * r()) {
-      if (r() < 0.22 || (side < 0 && x > 50)) continue;
-      f.at(
-        x,
-        0,
-        side * (38 + 9 * r()),
-        side * HALF * (r() < 0.6 ? 1 : -1) + (r() - 0.5) * 0.5,
-        () => hut(f, 9 + 3 * r(), 8 + 2 * r(), r() < 0.25 ? 2 : 1, r, smoke),
-      );
+    for (let x = -74; x < 84; x += 18 + 6 * lots()) {
+      if (lots() < 0.15 || (side < 0 && x > 50)) continue;
+      const build = next === 7 ? h(9, 1) : behind[next % behind.length];
+      next++;
+      // On the north side some look away, out at the desert.
+      const away = side < 0 && lots() < 0.45;
+      const z = side * (39 + 7 * lots() + (away ? 13 : 0));
+      const turn = side * HALF * (away ? -1 : 1) + (lots() - 0.5) * 0.5;
+      f.at(x, 0, z, turn, () => build(10 + 4 * lots()));
     }
   f.at(-34, 0, -30, 0, () => waterTower(f, 15));
   f.at(52, 0, 31, 0.4, () => waterTower(f, 11));
-  f.at(-62, 0, 33, 0, () => windmill(f, 21, 5));
-  f.at(20, 0, -36, 0.2, () => windmill(f, 25, 5.6));
+  f.at(-60, 0, 62, 0, () => windmill(f, 21, 5));
+  f.at(43, 0, -35, 0.2, () => windmill(f, 25, 5.6));
   f.at(-88, 0, -34, 0, () => dish(f, 6, 13));
-  f.at(-22, 0, 46, 0, () => greenhouse(f, 7));
-  f.at(4, 0, 52, 0, () => greenhouse(f, 5.4));
+  f.at(-22, 0, 68, 0, () => greenhouse(f, 7));
+  f.at(-4, 0, 71, 0, () => greenhouse(f, 5.4));
   // Down the street two lines cross over and back from mast to mast: one of small flags, one of lamps.
   const mast = (i: number, side: number) => V(MASTS.from + i * MASTS.step, 10.8, side * MASTS.out);
   for (let i = 0; i <= MASTS.n; i++) {
