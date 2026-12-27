@@ -7,7 +7,8 @@
  */
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Choices, Pot, Workshop } from '@/components/robot-builder/Workshop';
+import { picture } from '@/components/robot-builder/Drawing';
+import { Box, Choices, MixPot, Pot, Workshop } from '@/components/robot-builder/Workshop';
 import {
   BIKE_FINISHES,
   BIKE_LAMPS,
@@ -49,7 +50,7 @@ const share = (of: (f: BikeFeel) => number, f: BikeFeel) =>
   Math.round((of(f) / Math.max(...BIKES.map((b) => of(b.feel)))) * 100);
 
 const CSS = `
-  .garage { position: absolute; left: 16px; bottom: 16px; z-index: 1; display: grid; gap: 12px; width: min(360px, calc(100vw - 448px)); text-shadow: 0 1px 8px rgba(11,9,7,.9) }
+  .garage { position: absolute; left: 16px; bottom: 16px; z-index: 1; display: grid; gap: 12px; width: min(360px, calc(100vw - 472px)); text-shadow: 0 1px 8px rgba(11,9,7,.9) }
   .garage h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2 }
   .garage p { margin: 0; font-size: 14px; line-height: 1.5 }
   .garage dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; margin: 0; font-size: 14px; line-height: 1.2 }
@@ -59,10 +60,8 @@ const CSS = `
   .garage button:active { transform: translateY(2px); box-shadow: none }
   .garage button:focus-visible { outline: 2px solid #F5ECDC; outline-offset: 2px }
   .garage-note { margin: 0; font-size: 14px; line-height: 1.5 }
-  .garage-card { display: grid; gap: 8px; width: 100% }
-  .garage-card img { width: 100%; aspect-ratio: 10 / 7; object-fit: cover; border-radius: 8px }
   @media (max-width: 760px) {
-    .garage { left: 12px; right: 12px; bottom: calc(max(40%, 248px) + 12px); width: auto; grid-template-columns: 1fr auto; align-items: end }
+    .garage { left: 12px; right: 12px; bottom: calc(clamp(340px, 55%, 560px) + 4px); width: auto; grid-template-columns: 1fr auto; align-items: end }
     .garage dl { display: none }
     .garage h2 { font-size: 20px }
   }
@@ -103,7 +102,7 @@ export default function BikeGarage({
 }) {
   const [bike, setBike] = useState(first);
   const [coat, setCoat] = useState<BikeCoat>(() => loadCoat(first));
-  const [place, setPlace] = useState<RobotBuild['place']>('day');
+  const [place, setPlace] = useState<RobotBuild['place']>('mars');
   const [area, setArea] = useState<Area>('bike');
   const [part, setPart] = useState('Main');
   const scene = useRef<GarageScene | null>(null);
@@ -142,34 +141,26 @@ export default function BikeGarage({
   const { name, line, feel } = bikeOf(bike);
   const own = bike === 'racer' ? loadRobot().main : bikeOf(bike).own;
   const pots = (key: 'main' | 'second') => (
-    <>
-      <Choices>
-        <Box on={coat[key] === null} onPick={() => paint({ [key]: null })}>
-          As it came
-        </Box>
-      </Choices>
-      <div style={{ height: 12 }} />
-      <Choices pots>
-        {PAINTS.map((p) => (
-          <Pot
-            key={p.hex}
-            name={p.name}
-            hex={p.hex}
-            on={coat[key] === p.hex}
-            onPick={() => paint({ [key]: p.hex })}
-          />
-        ))}
-        <label className="rb-box">
-          Mix your own
-          <input
-            type="color"
-            aria-label={`${key === 'main' ? 'Main' : 'Second'} paint: mix your own`}
-            value={coat[key] ?? own}
-            onChange={(e) => paint({ [key]: e.target.value })}
-          />
-        </label>
-      </Choices>
-    </>
+    <Choices>
+      <Box hex={bikeOf(bike).own} on={coat[key] === null} onPick={() => paint({ [key]: null })}>
+        As it came
+      </Box>
+      {PAINTS.map((p) => (
+        <Pot
+          key={p.hex}
+          name={p.name}
+          hex={p.hex}
+          on={coat[key] === p.hex}
+          onPick={() => paint({ [key]: p.hex })}
+        />
+      ))}
+      <MixPot
+        name={key === 'main' ? 'Main paint' : 'Second paint'}
+        value={coat[key] ?? own}
+        mixed={coat[key] !== null && !PAINTS.some((p) => p.hex === coat[key])}
+        onMix={(hex) => paint({ [key]: hex })}
+      />
+    </Choices>
   );
   const can = swaps(bike);
   const parts = {
@@ -181,13 +172,11 @@ export default function BikeGarage({
             {BIKES.map((b) => (
               <Box
                 key={b.id}
+                pic={b.picture}
                 on={b.id === bike}
                 onPick={() => show({ bike: b.id, coat: loadCoat(b.id) })}
               >
-                <span className="garage-card">
-                  <img src={b.picture} alt="" />
-                  {b.name}
-                </span>
+                {b.name}
               </Box>
             ))}
           </Choices>
@@ -232,7 +221,21 @@ export default function BikeGarage({
     place: [
       {
         name: 'Behind it',
-        choices: list(PLACES, place, (to) => show({ place: to })),
+        // The drawing is of a robot.
+        choices: (
+          <Choices>
+            {PLACES.filter((p) => p.id !== 'drawing').map((p) => (
+              <Box
+                key={p.id}
+                pic={picture('place', p.id)}
+                on={p.id === place}
+                onPick={() => show({ place: p.id })}
+              >
+                {p.name}
+              </Box>
+            ))}
+          </Choices>
+        ),
       },
     ],
   }[area];

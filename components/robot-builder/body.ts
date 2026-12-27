@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { BikerKind } from '@/components/mothership/biker-jackets';
 import type { Dressed } from '@/components/mothership/cowboy';
-import { HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
+import { ARM, HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import type { PonchoCloth } from '@/components/mothership/rebel-poncho';
 import { type Look, type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import type { Wear } from '@/components/mothership/tailor';
@@ -17,6 +17,7 @@ import { glassBubble } from '@/components/robots/bubble';
 import { buildCape, type Cape } from '@/components/robots/cape';
 import type { Recipe } from '@/components/robots/head';
 import { shop, type Tone } from '@/components/robots/kit';
+import { buildMachine } from '@/components/robots/machine';
 import { behind, PACKS } from '@/components/robots/packs';
 import { TORSO_KINDS } from '@/components/robots/torsos';
 import { Walker } from '@/components/space/walker';
@@ -29,11 +30,11 @@ import {
   isHat,
   isHelmet,
   isLamp,
-  LIGHTS,
+  paintsOf,
   type RobotBuild,
-  TRIMS,
   takesMouth,
 } from '@/lib/art/robot-build';
+import { type Act, strike } from './moves';
 
 /** How wide the chest is, how wide the hips and legs are, and how big all of it. */
 const SIZE: Record<RobotBuild['build'], { chest: number; legs: number; all: number }> = {
@@ -56,19 +57,8 @@ export const wearOf = (base: string): Wear & Record<'worn' | 'deep', string> => 
   deep: toward(base, '#0c0705', 0.7),
 });
 
-/** The paints as every part asks for them. */
-export function toneOf(b: RobotBuild): Tone {
-  return {
-    plate: b.main,
-    second: b.second,
-    dark: '#33271f',
-    trim: hexOf(TRIMS, b.trim),
-    pad: '#5a3a26',
-    light: hexOf(LIGHTS, b.light),
-    painted: b.finish === 'old',
-    chrome: b.finish === 'chrome',
-  };
-}
+/** The paints as every part asks for them (components/robots/kit.ts). */
+export const toneOf = (b: RobotBuild): Tone => paintsOf(b);
 
 const PONCHO_HOLES: PonchoCloth['holes'] = [
   [0.4, 0.8, 0.026],
@@ -152,7 +142,9 @@ export interface BuiltRobot {
   /** How much taller it stands on its own legs than the others (m). */
   rise: number;
   /** Second `t`: stands at ease or walks on the spot. `spin` is how far it was turned since (radians). */
-  update(t: number, move?: { walk?: boolean; spin?: number }): void;
+  update(t: number, move?: { walk?: boolean; spin?: number; act?: Act | null }): void;
+  /** The machine he takes in his hand to look at (components/robots/machine.ts), or puts away. */
+  take(on: boolean): THREE.Object3D;
   dispose(): void;
 }
 
@@ -230,10 +222,11 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
     { late: 1.3 },
   );
   let [last, speed, gone] = [0, 0, 0];
+  let small: THREE.Object3D | null = null;
   return {
     group,
     rise: (long[0] + long[1] - LEG[0] - LEG[1]) * all,
-    update(t, { walk = false, spin = 0 } = {}) {
+    update(t, { walk = false, spin = 0, act = null } = {}) {
       const dt = THREE.MathUtils.clamp(t - last, 0, 0.1);
       last = t;
       speed += ((walk ? PACE : 0) - speed) * (1 - Math.exp(-dt * 4));
@@ -250,10 +243,32 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
         d.arms[i].low.rotation.x = elbow;
       });
       feet.plant({ hips: d.hips, legs: d.legs, bones: long, sole: SOLE });
+      strike(d, act);
       group.position.z = 0;
       group.parent = home;
       d.sway(t, feet.steps.pace);
       cape?.go(dt, { wind: 2.6 + speed * 1.4, spin });
+    },
+    take(on) {
+      if (!small) {
+        const tone = toneOf(b);
+        small = join(
+          buildMachine(
+            { w: 300, h: 340, head: 90, foot: 30 },
+            shop(env, false, tone.chrome),
+            tone,
+            true,
+          ),
+        );
+        small.scale.setScalar(0.7);
+        // In his right fist, its screen to his face.
+        small.position.set(0.05, -0.13, 0.07);
+        small.rotation.set(-1.25, Math.PI, 0);
+        d.arms[1].low.add(small);
+        small.position.y -= ARM[1];
+      }
+      small.visible = on;
+      return small;
     },
     dispose() {
       group.traverse((o) => {

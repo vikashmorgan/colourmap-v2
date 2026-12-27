@@ -30,6 +30,16 @@ Build your own robot on Mars: `/robot-builder`.
 - "the choose your robot menu should be like the same menu as when you design your robot … And you can also
   randomize it. You can take some pre-made characters. And one should be that Chrome space robots, as we
   had, but adapted to the modern robot shape."
+- On the menu: it "needs to look a bit like the robot designs itself, like a bit mechanical … it's the components
+  of the robots themselves that create the blocks and the sections." Of three examples: ochre plates on top for
+  the sections, "It slides and scrolls"; below them "when you're in heads and you see all the heads, that's good …
+  And then you can zoom into the head or zoom back into the body"; "a feeling of having … an object that you
+  show. And then there's an animation where you take the menu, like it looks at the hand and it picks it, and
+  then you can see the menu on the machine"; an upper part that is "not just flat", without the little spring.
+- "the robot does a few movements. Sometimes when you're looking at the body, it looks like a kung fu kick or like a
+  punch or two, and like he puts his arms up, or … one fist, like showing his muscles, arms up, like a gorilla."
+- With two pictures: "The orange one with the wheel around, and the beige one that's like a concept art. So we
+  need this for when we choose a robot and when we create our robot."
 
 ## The way in
 
@@ -37,9 +47,14 @@ Build your own robot on Mars: `/robot-builder`.
 
 ## What you see
 
-- The robot stands on a round turntable in the sand, with a planet rising behind the dunes. The
-  other places are the same in the evening, a deck in orbit, and plain sand: one soft sky into one
-  floor, with nothing else in it, not even the turntable.
+- It begins on a **drawing**. While you build, it is a sheet of squared paper: the robot in the middle, round it
+  pictures and names of what it has on its head, chest, arms or back, and legs, with a thin line to each. They
+  change with the robot. On a low phone only the upper two are there. While you choose a robot before a fight, it is
+  burnt orange with the thin wheel of an instrument turning slowly behind the robot. The drawing is on the page;
+  the 3D picture over it is clear, with only the robot's shadow.
+- Other places, in Place: a day on Mars, on a round turntable in the sand with a planet rising behind the dunes;
+  the same in the evening; a deck in orbit; and plain sand: one soft sky into one floor, with nothing else in it,
+  not even the turntable. A robot kept on Mars before the drawing was there begins at the drawing.
 - No place has rings in its sky (they were there at first).
 - Drag to the side to spin it; let go and it runs on a little. Drag down to see it from above and up to
   see it from below, never from under the sand. The arrow keys do both too. Pinch or use the wheel to
@@ -50,12 +65,22 @@ Build your own robot on Mars: `/robot-builder`.
   Chest and Arms to the chest; on Back the robot turns its back to you.
 - "Walk" lets the robot walk on the spot, on the same feet as everybody in the towns
   (`components/space/walker.ts`); pressed again it stands at ease.
-- The menu is made like the robot. Its frame wears the robot's main paint, old and chipped, held by four
-  screws, and changes with it. What is in it is dark iron, with typewritten labels.
-- You choose in it as in Sky Maps, Vikash's app ("use menu styles from Sky Maps for making the choices of
-  gear"): one strip with a lamp for each area, folder tabs for the parts of the open area, and boxes for
-  the choices of one part at a time, the chosen one lit from below. An area opens at the part you left.
-  Paint's lamp has the colour of the robot.
+- "Zoom in" goes to what you are choosing, or to the head; "Zoom out" shows the whole body, and stays there while you
+  pick, until you open another area.
+- **The menu is a machine in the robot's hands**, made in 3D of the same plates, screws, hoses and ears as the
+  robots, in the paint and finish of the robot you see (`components/robots/machine.ts`). Its upper part stands out
+  over the rest and has an aerial with a small light; the robot's thumbs hold it from below.
+  - On top is a row of bolted plates that slides: one for each area, each with a glass eye. The open one is
+    cream and its eye is lit.
+  - On its screen are the parts of the open area (where there is more than one), then shelves with the choices of
+    one part at a time. On the shelf stands the part itself, with its name under it; a paint or a dye is a can.
+    The chosen one has light behind it, and is in sight when you open the part. An area opens at the part you left.
+- **He picks it up**: when the page opens, the robot looks at his open hand, takes the small machine from his hip
+  and holds it before his face; there it grows out of his hand into yours. It takes under two seconds, and at
+  most four on a slow phone. Who asked for less motion has the menu at once.
+- **He moves**: when you look at the whole robot and leave it alone for five seconds, it shows its muscles, a kung fu
+  kick, one fist up, or two punches, in turn. Not while you hold it, while it walks, close by, or for somebody who
+  asked for less motion.
 - "Surprise me" makes another robot by chance, in the same place.
 
 ## Before a fight
@@ -145,9 +170,18 @@ starts from.
 
 ## Parts for the rest of the game
 
-- `components/robot-builder/Workshop.tsx`: the menu itself, for anything that is picked or built: the framed
-  panel, the strip of areas, folder tabs, boxes and pots of paint, and the stage you spin with a finger. It
-  takes any scene that is a `StageScene`.
+- `components/robot-builder/Workshop.tsx`: the menu itself, for anything that is picked or built: the machine, the
+  row of areas, shelves, cans of paint, and the stage you spin with a finger. It takes any scene that is a
+  `StageScene`; with `handed`, one that has `pickUp` hands the machine over; without it the menu is there from the start. `behind` is
+  drawn behind the canvas.
+- `components/robots/machine.ts`: the machine for any size: `layoutOf(size)` says where its screen, its row and its
+  foot are, `drawMachine(canvas, size, tone)` draws it. `components/robots/menu-parts.ts`: plates, tags, shelf
+  and can as pictures, `menuPieces(tone, ratio, kinds)`.
+- `components/robot-builder/moves.ts`: `strike(body, { kind, at })` for any body on the bones of
+  `components/mothership/cowboy.ts`; `robot.take(true)` puts the small machine in his hand.
+- **Pictures of the parts**: `public/robot-builder/parts/<list>-<id>.webp`, 256 by 216 pixels, made with
+  `components/robot-builder/portrait.ts`. A new choice needs its picture; a test says which one is missing. Colours need
+  none.
 - `components/robots/packs.ts`: the back packs. `PACKS.jets(site)`, hung at `behind(chest)`.
 - `components/robots/hats.ts` (`hat` in a head's recipe), `components/robots/helmets.ts` (a recipe
   `{ helmet: 'rider' | 'space', … }`), `components/mothership/rider-suit.ts` (`riderSuit(bones, mats, dye)`, or `suit`

@@ -260,7 +260,10 @@ export const LIGHTS = options([
   { id: 'off', name: 'Off', hex: null },
 ]);
 export const PLACES = options([
-  { id: 'day', name: 'Day on Mars' },
+  // Until 2026-12-27 a day on Mars was called 'day' and was where everybody began; whoever kept a robot
+  // there begins at the drawing now.
+  { id: 'drawing', name: 'Drawing' },
+  { id: 'mars', name: 'Day on Mars' },
   { id: 'evening', name: 'Evening on Mars' },
   { id: 'orbit', name: 'In orbit' },
   { id: 'plain', name: 'Plain sand' },
@@ -341,7 +344,7 @@ export const DEFAULT_BUILD: RobotBuild = {
   finish: 'old',
   trim: 'copper',
   light: 'orange',
-  place: 'day',
+  place: 'drawing',
   main: '#a5772c',
   second: '#4a3a2c',
 };
@@ -627,3 +630,15 @@ export const hexOf = <H extends string | null>(
   list: readonly { id: string; hex: H }[],
   id: string,
 ): H => (list.find((o) => o.id === id) ?? list[0]).hex;
+
+/** The paints of a robot, as every part and the menu ask for them. */
+export const paintsOf = (b: RobotBuild) => ({
+  plate: b.main,
+  second: b.second,
+  dark: '#33271f',
+  trim: hexOf(TRIMS, b.trim),
+  pad: '#5a3a26',
+  light: hexOf(LIGHTS, b.light),
+  painted: b.finish === 'old',
+  chrome: b.finish === 'chrome',
+});

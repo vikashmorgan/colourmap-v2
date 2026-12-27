@@ -20,6 +20,8 @@ import {
   useState,
 } from 'react';
 
+import type { Tone } from '@/components/robots/kit';
+
 /** What stands on the stage. */
 export interface StageScene {
   /** The canvas is `w` by `h`, of which the panel and the header cover these edges (pixels). */
@@ -31,13 +33,16 @@ export interface StageScene {
   /** The arrow keys (radians). */
   nudge(by: number, up: number): void;
   zoomBy(k: number): void;
+  /** Somebody on the stage picks the machine up; where on the canvas they hold it then (pixels). */
+  pickUp?(): Promise<{ x: number; y: number }>;
   dispose(): void;
 }
-/** An area of the strip, with a lamp of its own colour. */
+/** An area of the row on top. */
 export interface Area<Id extends string = string> {
   id: Id;
   name: string;
-  lamp: string;
+  /** No longer shown: every area has the same glass eye. */
+  lamp?: string;
 }
 /** One thing to choose in an area, with its own choices. */
 export interface Part {
@@ -45,175 +50,192 @@ export interface Part {
   choices: ReactNode;
 }
 
-/** A screw head, as on the robot's plates. */
-const SCREW =
-  'radial-gradient(circle at 36% 30%, #f5dcb0 0 8%, #b98149 34%, #6b4122 62%, #24160d 72%, transparent 76%)';
-/** Four of them, in the corners of a plate. */
-const SCREWS = (at: number) =>
-  [`left ${at}px top ${at}px`, `right ${at}px top ${at}px`]
-    .concat([`left ${at}px bottom ${at}px`, `right ${at}px bottom ${at}px`])
-    .map((place) => `${SCREW} ${place} / 12px 12px no-repeat`)
-    .join(', ');
+/** What is not painted on a machine of which only the paint is known. */
+const PLAIN_TONE: Omit<Tone, 'plate'> = {
+  second: '#4a3a2c',
+  dark: '#33271f',
+  trim: '#a9743f',
+  pad: '#5a3a26',
+  light: '#ff5a12',
+  painted: true,
+};
 
-/** Light from a lamp under it, `k` how strong (%). */
-const lit = (k: number) =>
-  `background: radial-gradient(90% 110% at 50% 118%, color-mix(in srgb, var(--lamp) ${k + 26}%, #1c130e), color-mix(in srgb, var(--lamp) ${k - 26}%, #1c130e) 70%);`;
-/** The menu is made like the robot: its frame wears the robot's main paint, old and chipped, screwed
- * on, and what is in it is dark iron. You choose in it as in Sky Maps: one strip with a lamp for each
- * area, folder tabs for its parts, and boxes for the choices, the chosen one lit from below. */
+/** How high the machine is over and under its screen, and how far that screen is from its edges
+ * (pixels): layoutOf in components/robots/machine.ts, which is loaded only when it is drawn. */
+export const MACHINE = { head: 104, foot: 34 };
+export const INSET = { screen: { side: 30, top: 138 }, head: { side: 22, top: 50, high: 76 } };
+
+/** A plate for words of any length: its corners (in %) stay as they are, `at` so big. */
+const words = (piece: string, cut = '23% 12%', at = '10px 14px') =>
+  `border: 0 solid transparent; border-width: ${at}; background: none; border-image: var(--${piece}) ${cut} fill stretch;`;
+const name = (piece: string) => words(piece, '32% 11%', '8px 10px');
+
+/** The menu is a machine that the robot holds: made of the same plates, screws and hoses, in the same old
+ * paint. On top a row of bolted plates that slides, on its screen the shelves with the parts themselves. */
 const CSS = `
-  .rb { --chips: url(/robot-builder/chips.webp); --cream: #d6cab0;
-    --calm: radial-gradient(farthest-side, var(--cream) 62%, transparent 100%); --ink: var(--light-pill-text, #5C3018);
+  .rb { --cream: #d6cab0; --ink: #2a160b; --dark: #35291f;
     position: fixed; inset: 0; z-index: 1300; background: #1c120c; overflow: hidden;
     font-family: var(--font-cowboy), 'Courier New', serif; color: #F5ECDC;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .rb canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-  .rb canvas:active { cursor: grabbing; }
+  .rb > canvas { position: relative; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  .rb > canvas:active { cursor: grabbing; }
   .rb canvas:focus-visible, .rb button:focus-visible, .rb a:focus-visible, .rb label:focus-within {
     outline: 2px solid #F5ECDC; outline-offset: 2px; }
-  .rb canvas:focus-visible { outline-offset: -4px; }
-  .rb-head { position: absolute; left: 16px; right: 416px; top: calc(16px + env(safe-area-inset-top));
+  .rb > canvas:focus-visible { outline-offset: -4px; }
+  .rb button, .rb a, .rb label { -webkit-tap-highlight-color: transparent; }
+  .rb-head { position: absolute; left: 16px; right: 440px; top: calc(16px + env(safe-area-inset-top));
     display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
-  .rb-head h1 { margin: 0; white-space: nowrap; min-height: 40px; display: flex; align-items: center; padding: 0 24px;
-    border-radius: 8px; font-size: 16px; font-weight: 700; line-height: 1.2; color: var(--ink);
-    background: ${SCREW} left 6px center / 12px 12px no-repeat,
-      ${SCREW} right 6px center / 12px 12px no-repeat, var(--calm), var(--chips) 40px 90px / 256px, var(--cream);
-    box-shadow: inset 0 1px 0 rgba(255,246,228,0.7), inset 0 -2px 2px rgba(60,30,14,0.4),
-      0 2px 6px rgba(28,18,12,0.5); }
-  .rb-head > div { display: flex; gap: 8px; pointer-events: auto; }
-  .rb-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
-    min-height: 40px; padding: 8px 12px; border-radius: 8px; border: 1px solid #150e09;
-    background: linear-gradient(#54443a, #35291f); color: #F5ECDC; font: inherit; font-size: 15px;
-    line-height: 1.2; cursor: pointer; text-decoration: none; text-shadow: 0 -1px 0 rgba(21,14,9,0.8);
-    box-shadow: inset 0 1px 0 rgba(255,232,196,0.28), inset 0 -2px 3px rgba(21,14,9,0.5),
-      0 2px 0 #150e09, 0 4px 6px rgba(21,14,9,0.4); }
-  .rb-pill:active, .rb-pill[aria-pressed='true'] {
-    transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(60,30,14,0.6), 0 0 0 #150e09; }
-  .rb-pill[aria-pressed='true'] { color: var(--ink); font-weight: 700;
-    background: var(--calm), var(--chips) 90px 20px / 256px, var(--cream); text-shadow: 0 1px 0 rgba(255,246,228,0.5); }
-  .rb-walk { position: absolute; left: 16px; bottom: 16px; }
-  .rb-next { position: absolute; right: 416px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  .rb-main { min-height: 48px; padding: 12px 16px; font-size: 16px; font-weight: 700; color: var(--ink);
-    background: var(--calm), var(--chips) 90px 20px / 256px, var(--cream); text-shadow: 0 1px 0 rgba(255,246,228,0.5); }
-  .rb-panel { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top)); bottom: 16px;
-    width: 384px; padding: 20px; display: flex; border-radius: 16px;
-    background: ${SCREWS(5)}, var(--chips), linear-gradient(105deg, rgba(255,236,204,0.2), transparent 40%,
-      rgba(28,18,12,0.3)), var(--paint);
-    box-shadow: inset 0 1px 1px rgba(255,240,214,0.6), inset 0 -3px 4px rgba(28,18,12,0.55),
-      0 8px 24px rgba(28,18,12,0.55); }
-  .rb-well { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 8px;
-    background: radial-gradient(120% 60% at 50% 0, #33271f, #1e1510);
-    box-shadow: inset 0 3px 8px rgba(12,7,4,0.9), 0 1px 0 rgba(255,240,214,0.4); }
-  .rb-strip { display: flex; margin: 12px 12px 16px; border-radius: 12px; overflow: hidden; border: 1px solid #150e09;
-    background: linear-gradient(#4a3b32, #2c211a); box-shadow: inset 0 1px 0 rgba(255,232,196,0.24), 0 2px 4px rgba(12,7,4,0.7); }
-  .rb-area { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 8px 4px; display: grid; justify-items: center; align-content: center;
-    gap: 8px; border: 0; border-left: 1px solid rgba(21,14,9,0.75); background: none; color: #dcc7a0; font: inherit;
-    font-size: 13px; line-height: 1.2; cursor: pointer; transition: background 0.3s; }
-  .rb-area:first-child { border-left: 0; }
-  .rb-area i { width: 12px; height: 12px; border-radius: 50%; opacity: 0.6; transition: opacity 0.3s, box-shadow 0.3s;
-    background: radial-gradient(circle at 36% 28%, rgba(255,246,228,0.85), transparent 45%), var(--lamp);
-    box-shadow: 0 0 0 2px #1a110c; }
-  .rb-area[aria-selected='true'] { color: #F5ECDC; font-weight: 700; ${lit(52)} }
-  .rb-area[aria-selected='true'] i { opacity: 1; box-shadow: 0 0 0 2px #1a110c, 0 0 12px 4px color-mix(in srgb, var(--lamp) 60%, transparent); }
-  .rb-folders { display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; flex: none; }
-  .rb-folders::-webkit-scrollbar { display: none; }
-  .rb-folder { flex: none; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0;
-    background: none; color: #c5ad86; font: inherit; font-size: 15px; line-height: 1.2; cursor: pointer; }
-  .rb-folder[aria-selected='true'] { color: #F5ECDC; font-weight: 700; background: #35291f;
-    border-color: color-mix(in srgb, var(--lamp) 60%, #150e09); }
-  .rb-tray { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a5f36 transparent; padding: 12px;
-    border-top: 1px solid color-mix(in srgb, var(--lamp) 60%, #150e09); background: linear-gradient(#35291f, transparent 96px); }
-  .rb-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
-  .rb-box { min-width: 0; min-height: 52px; padding: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;
-    border-radius: 12px; border: 1px solid color-mix(in srgb, var(--lamp) 40%, #150e09); background: #1c130e; color: #F5ECDC;
-    font: inherit; font-size: 14px; line-height: 1.2; text-align: center; cursor: pointer; position: relative; transition: border-color 0.3s; }
-  .rb-box[aria-pressed='true'] { font-weight: 700; border-color: var(--lamp); ${lit(46)}
-    box-shadow: 0 0 12px color-mix(in srgb, var(--lamp) 34%, transparent); }
-  .rb-pots { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); justify-items: center; align-items: center; }
-  .rb-pots .rb-box { grid-column: 1 / -1; justify-self: stretch; }
-  .rb-pot { position: relative; width: 40px; height: 40px; flex: none; border-radius: 50%; padding: 0;
-    border: 1px solid #150e09; cursor: pointer;
-    background: radial-gradient(circle at 34% 26%, rgba(255,246,228,0.55), transparent 26%), var(--pot);
-    box-shadow: inset 0 0 0 3px #a9743f, inset 0 0 0 4px #3a2314, inset 0 4px 7px 3px rgba(21,14,9,0.45),
-      0 2px 4px rgba(21,14,9,0.6); }
-  .rb-pot[aria-pressed='true'] { outline: 3px solid #F5ECDC; outline-offset: 2px; }
+  .rb-head > div { display: flex; gap: 4px; pointer-events: auto; }
+  .rb-head h1, .rb-pill { box-sizing: border-box; min-height: 44px; margin: 0; padding: 0 8px; display: inline-flex; flex: none;
+    align-items: center; justify-content: center; gap: 8px; white-space: nowrap; font: inherit; font-size: 15px; font-weight: 700;
+    line-height: 1.2; background: var(--dark); border-radius: 8px; color: #F5ECDC; text-decoration: none; }
+  .rb-head h1 { color: var(--ink); background: var(--cream); }
+  .rb-pill { cursor: pointer; }
+  .rb-pill:active { transform: translateY(2px); }
+  .rb-pill[aria-pressed='true'] { color: var(--ink); background: var(--cream); }
+  .rb-main { color: var(--ink); background: var(--paint); font-size: 16px; min-height: 52px; }
+  .rb-made .rb-head h1, .rb-made .rb-pill[aria-pressed='true'] { ${words('title')} }
+  .rb-made .rb-pill { ${words('button')} }
+  .rb-made .rb-main { ${words('main')} }
+  .rb-walk { position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .rb-next { position: absolute; right: 440px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .rb-panel { position: absolute; right: 16px; top: calc(8px + env(safe-area-inset-top)); bottom: 8px; width: 412px;
+    transform-origin: var(--from, 50% 0); }
+  .rb-panel[data-held='no'] { visibility: hidden; }
+  .rb-panel[data-held='now'] { animation: rb-pick 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.06); }
+  @keyframes rb-pick { from { transform: scale(0.14) rotate(-7deg); } }
+  .rb-machine { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+  .rb-well { position: absolute; left: ${INSET.screen.side}px; right: ${INSET.screen.side}px; top: ${INSET.screen.top}px;
+    bottom: ${MACHINE.foot}px; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: #1a120d; }
+  .rb-well::after { content: ''; position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
+    box-shadow: inset 0 6px 12px rgba(12,7,4,0.75), inset 0 0 6px rgba(12,7,4,0.8); }
+  .rb-strip { position: absolute; z-index: 2; left: ${INSET.head.side}px; right: ${INSET.head.side}px; top: ${INSET.head.top}px;
+    height: ${INSET.head.high}px; display: flex; align-items: center; overflow-x: auto; overscroll-behavior-x: contain;
+    scrollbar-width: none; border-radius: 10px; scroll-behavior: smooth; }
+  .rb-strip::-webkit-scrollbar, .rb-folders::-webkit-scrollbar { display: none; }
+  .rb-area { flex: none; width: 92px; height: 72px; margin-right: -2px; padding: 4px 0 0; display: grid; justify-items: center;
+    align-content: center; gap: 2px; border: 0; background: var(--paint) center / 100% 100% no-repeat; border-radius: 12px;
+    color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+  .rb-area[aria-selected='true'] { background-color: var(--cream); }
+  .rb-made .rb-area { background-color: transparent; background-image: var(--area0); }
+  .rb-made .rb-area:nth-child(3n+2) { background-image: var(--area1); }
+  .rb-made .rb-area:nth-child(3n) { background-image: var(--area2); }
+  .rb-made .rb-area[aria-selected='true'] { background-image: var(--areaOn); }
+  .rb-area i { width: 30px; height: 30px; border-radius: 50%; background: #17100c var(--eye) center / 100% 100% no-repeat; position: relative; }
+  .rb-made .rb-area i { background-color: transparent; }
+  .rb-area[aria-selected='true'] i::after { content: ''; position: absolute; inset: 7px; border-radius: 50%;
+    border: 2px solid #ffb14a; box-shadow: 0 0 6px #ff9a2e, inset 0 0 4px #ff9a2e; }
+  .rb-folders { display: flex; gap: 4px; padding: 8px 8px 4px; overflow-x: auto; scrollbar-width: none; flex: none; background: #1a120d; }
+  .rb-folders[hidden] { display: none; }
+  .rb-folder, .rb-box > span { box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center;
+    font: inherit; font-size: 14px; line-height: 1.1; color: #F5ECDC; background: var(--dark); border-radius: 4px; }
+  .rb-folder { flex: none; min-height: 40px; padding: 0 4px; border: 0; cursor: pointer; }
+  .rb-made .rb-folder, .rb-made .rb-box > span { ${name('tag')} }
+  .rb-folder[aria-selected='true'], .rb-box[aria-pressed='true'] > span { color: var(--ink); font-weight: 700; background: var(--cream); }
+  .rb-made .rb-folder[aria-selected='true'], .rb-made .rb-box[aria-pressed='true'] > span { ${name('tagOn')} }
+  .rb-tray { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .rb-tray::-webkit-scrollbar { display: none; }
+  .rb-choices { min-height: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 136px; align-content: start;
+    background: var(--shelf) 0 0 / 256px 136px; }
+  .rb-box { position: relative; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .rb-box > i { position: absolute; left: 0; right: 0; top: 0; bottom: 36px; background: center bottom / contain no-repeat; }
+  .rb-box[aria-pressed='true'] > i { background-color: transparent; filter: drop-shadow(0 0 10px rgba(255,170,80,0.55)); }
+  .rb-box[aria-pressed='true']::before { content: ''; position: absolute; inset: 0 0 36px;
+    background: radial-gradient(60% 70% at 50% 60%, rgba(255,176,86,0.42), transparent); }
+  .rb-box > .rb-can { background: none; }
+  .rb-can::before { content: ''; position: absolute; left: 50%; bottom: -4px; width: 78px; height: 84px; margin-left: -39px;
+    background: var(--can) center / 100% 100% no-repeat, var(--pot); background-color: var(--pot); background-blend-mode: multiply;
+    -webkit-mask: var(--can) center / 100% 100% no-repeat; mask: var(--can) center / 100% 100% no-repeat; }
+  .rb-box > span { position: absolute; left: 2px; right: 2px; bottom: 0; height: 32px; padding: 0; font-size: 13px; }
+  .rb-made .rb-box > span { border-width: 3px 8px; border-image-width: 10px 12px; }
   .rb-box input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-  .rb-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid #150e09;
-    box-shadow: inset 0 1px 1px rgba(255,246,228,0.5); }
-  .rb-note { margin: 0; padding: 12px 0 0; font-size: 14px; line-height: 1.5; }
-  .rb-say { position: absolute; left: 0; right: 0; top: 44%; margin: 0; padding: 0 24px;
+  .rb-note { margin: 0; padding: 12px 16px; font-size: 14px; line-height: 1.5; }
+  .rb-say { position: absolute; left: 0; right: 0; top: 30%; margin: 0; padding: 0 24px;
     text-align: center; font-size: 16px; pointer-events: none; }
   @media (max-width: 760px) {
-    .rb-head { left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); }
-    .rb-head, .rb-head > div { gap: 4px; }
-    .rb-head .rb-pill { padding: 8px; font-size: 14px; }
-    .rb-head h1 { padding: 0 8px; font-size: 14px; background: var(--calm), var(--chips) 40px 90px / 256px, var(--cream); }
-    .rb-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 40%; min-height: 248px;
-      padding: 20px 8px 0; border-radius: 16px 16px 0 0; }
-    .rb-well { border-radius: 8px 8px 0 0; }
-    .rb-walk { left: 12px; bottom: calc(max(40%, 248px) + 12px); }
-    .rb-next { right: 12px; bottom: calc(max(40%, 248px) + 12px); }
-    .rb-strip { margin: 8px 8px 12px; }
-    .rb-area { padding: 8px 0; }
-    .rb-folders { padding: 0 8px; }
-    .rb-tray { padding: 12px 8px calc(16px + env(safe-area-inset-bottom)); }
+    .rb-head { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); }
+    .rb-head, .rb-head > div { gap: 0; }
+    .rb-head h1, .rb-head .rb-pill { padding: 0; font-size: 14px; }
+    .rb-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 55%; min-height: 340px; max-height: 560px; }
+    .rb-walk { left: 8px; bottom: calc(clamp(340px, 55%, 560px) + 4px); }
+    .rb-next { right: 8px; bottom: calc(clamp(340px, 55%, 560px) - 20px); }
   }
   @media (max-width: 380px) { .rb-head h1, .rb-head .rb-pill { font-size: 13px; } }
+  @media (prefers-reduced-motion: reduce) { .rb-panel[data-held='now'] { animation: none; } .rb-strip { scroll-behavior: auto; } }
 `;
 
-export function Choices({ pots, children }: { pots?: boolean; children: ReactNode }) {
-  return <div className={pots ? 'rb-choices rb-pots' : 'rb-choices'}>{children}</div>;
+/** Shelves for the choices of a part. */
+export function Choices({ children }: { pots?: boolean; children: ReactNode }) {
+  return <div className="rb-choices">{children}</div>;
 }
 
-/** One choice; `hex` puts a dot of that colour before its words. `children` can be a picture. */
+/** What stands on the shelf over a name: the picture of it, or a can of paint of that colour. */
+function OnShelf({ pic, hex }: { pic?: string; hex?: string | null }) {
+  if (pic) return <i aria-hidden style={{ backgroundImage: `url(${pic})` }} />;
+  return hex ? (
+    <i aria-hidden className="rb-can" style={{ '--pot': hex } as CSSProperties} />
+  ) : null;
+}
+
+/** One choice, on its shelf: its picture `pic`, or a can of the colour `hex`, over its name. */
 export function Box({
   on,
+  pic,
   hex,
   onPick,
   children,
 }: {
   on?: boolean;
+  pic?: string;
   hex?: string | null;
   onPick(): void;
   children: ReactNode;
 }) {
   return (
     <button type="button" className="rb-box" aria-pressed={on} onClick={onPick}>
-      {hex && <span aria-hidden className="rb-dot" style={{ background: hex }} />}
-      {children}
+      <OnShelf pic={pic} hex={hex} />
+      <span>{children}</span>
     </button>
   );
 }
 
-/** A pot of paint. */
-export function Pot({
+/** A can of paint. */
+export function Pot({ name, ...can }: { name: string; hex: string; on: boolean; onPick(): void }) {
+  return <Box {...can}>{name}</Box>;
+}
+
+/** A can of the paint you mixed yourself, `hex` if it is one: touch it to mix another. */
+export function MixPot({
   name,
-  hex,
-  on,
-  onPick,
+  value,
+  mixed,
+  onMix,
 }: {
   name: string;
-  hex: string;
-  on: boolean;
-  onPick(): void;
+  value: string;
+  mixed: boolean;
+  onMix(hex: string): void;
 }) {
   return (
-    <button
-      type="button"
-      className="rb-pot"
-      aria-label={name}
-      title={name}
-      aria-pressed={on}
-      style={{ '--pot': hex } as CSSProperties}
-      onClick={onPick}
-    />
+    <label className="rb-box">
+      <OnShelf hex={mixed ? value : '#d8cdb8'} />
+      <span>Mix your own</span>
+      <input
+        type="color"
+        aria-label={`${name}: mix your own`}
+        value={value}
+        onChange={(e) => onMix(e.target.value)}
+      />
+    </label>
   );
 }
 
 export interface WorkshopProps<Id extends string> {
   title: string;
-  /** The paint its frame wears (#rrggbb). */
+  /** The paint the machine wears (#rrggbb). */
   paint: string;
+  /** All its colours, when it is not just painted. */
+  tone?: Tone;
   /** What the canvas is, for somebody who cannot see it. */
   label: string;
   /** While the stage is made. */
@@ -230,6 +252,10 @@ export interface WorkshopProps<Id extends string> {
   actions?: ReactNode;
   /** A line under the choices. */
   note?: ReactNode;
+  /** Somebody on the stage picks the machine up first (`pickUp`); else it is there from the start. */
+  handed?: boolean;
+  /** Drawn behind the canvas, seen where the scene leaves it clear. */
+  behind?: ReactNode;
   /** Laid over the stage. */
   children?: ReactNode;
 }
@@ -240,21 +266,27 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
   const headRef = useRef<HTMLElement>(null);
   const sceneRef = useRef<StageScene | null>(null);
   const openRef = useRef(w.open);
+  const handedRef = useRef(w.handed);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** The machine is still to be picked up, comes into your hands, or is there. */
+  const [held, setHeld] = useState<'no' | 'now' | 'yes'>(w.handed ? 'no' : 'yes');
+  const [pieces, setPieces] = useState<CSSProperties>();
+  const machineRef = useRef<HTMLCanvasElement>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let gone = false;
     const frameIt = () => {
-      const panel = panelRef.current?.getBoundingClientRect();
+      const panel = panelRef.current;
       const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
       // Narrower than the picture, the panel is the card at its side; else the sheet at its foot.
-      const card = !!panel && panel.left > 0;
+      const card = !!panel && panel.offsetLeft > 0;
       sceneRef.current?.resize(wide, high, {
-        right: card ? wide - panel.left : 0,
-        bottom: panel && !card ? high - panel.top : 0,
+        right: card ? wide - panel.offsetLeft : 0,
+        bottom: panel && !card ? high - panel.offsetTop : 0,
         top: headRef.current?.getBoundingClientRect().bottom ?? 0,
       });
     };
@@ -269,12 +301,31 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
         sceneRef.current = make(canvas);
         frameIt();
         setReady(true);
+        const from = handedRef.current && sceneRef.current.pickUp?.();
+        if (!from) setHeld('yes');
+        else {
+          const take = (at?: { x: number; y: number }) => {
+            clearTimeout(late);
+            const panel = panelRef.current;
+            if (gone || !panel) return;
+            if (at)
+              panel.style.setProperty(
+                '--from',
+                `${at.x - panel.offsetLeft}px ${at.y - panel.offsetTop}px`,
+              );
+            setHeld((h) => (h === 'no' ? 'now' : h));
+          };
+          // On a slow phone you do not wait for the end of it.
+          const late = setTimeout(take, 4000);
+          void from.then(take);
+        }
         window.addEventListener('resize', frameIt);
         canvas.addEventListener('wheel', wheel, { passive: false });
       })
       .catch((error) => {
         console.error('The stage could not open', error);
         setFailed(true);
+        setHeld('yes');
       });
     return () => {
       gone = true;
@@ -284,6 +335,42 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
       sceneRef.current = null;
     };
   }, []);
+
+  // The machine is drawn for this window and in this paint; a colour that is still being mixed waits.
+  const tone = JSON.stringify(w.tone ?? { ...PLAIN_TONE, plate: w.paint });
+  useEffect(() => {
+    const [canvas, panel] = [machineRef.current, panelRef.current];
+    if (!canvas || !panel) return;
+    let gone = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let drawn = '';
+    const draw = async () => {
+      const size = { w: panel.offsetWidth, h: panel.offsetHeight, ...MACHINE };
+      if (drawn === `${size.w} ${size.h}`) return;
+      const { drawMenu } = await import('@/components/robots/menu-parts');
+      if (gone) return;
+      drawn = `${size.w} ${size.h}`;
+      const made = drawMenu(canvas, size, JSON.parse(tone));
+      setPieces(
+        Object.fromEntries(Object.entries(made).map(([k, url]) => [`--${k}`, `url(${url})`])),
+      );
+    };
+    const soon = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => draw().catch((error) => console.error('The machine could not be drawn', error)),
+        ms,
+      );
+    };
+    const again = () => soon(200);
+    soon(canvas.width === 300 ? 0 : 160);
+    window.addEventListener('resize', again);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+      window.removeEventListener('resize', again);
+    };
+  }, [tone]);
 
   // One finger turns it, and looks at it from above or below; two pinch to come closer.
   const fingers = useRef(new Map<number, { x: number; y: number; at: number }>());
@@ -313,9 +400,23 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
 
   const area = w.areas.find((t) => t.id === w.area) ?? w.areas[0];
   const part = w.parts.find((p) => p.name === w.part) ?? w.parts[0];
+
+  // What is chosen comes into sight.
+  const shown = `${area.id} ${part.name}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when another part is opened, not when one is chosen.
+  useEffect(() => {
+    const tray = trayRef.current;
+    const on = tray?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (tray && on) tray.scrollTop = on.offsetTop - (tray.clientHeight - on.offsetHeight) / 2;
+  }, [shown]);
+
   return (
-    <div className="rb" style={{ '--paint': w.paint } as CSSProperties}>
+    <div
+      className={pieces ? 'rb rb-made' : 'rb'}
+      style={{ '--paint': w.paint, ...pieces } as CSSProperties}
+    >
       <style>{CSS}</style>
+      {w.behind}
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -349,31 +450,49 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
             : w.loading}
         </p>
       )}
-      <aside ref={panelRef} className="rb-panel" aria-label="Choose the parts">
+      <aside
+        ref={panelRef}
+        className="rb-panel"
+        aria-label="Choose the parts"
+        data-held={held}
+        onAnimationEnd={() => setHeld('yes')}
+      >
+        <div
+          className="rb-strip"
+          role="tablist"
+          aria-label="Areas"
+          onWheel={(e) => {
+            e.currentTarget.scrollLeft += e.deltaY;
+          }}
+        >
+          {w.areas.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={area.id === t.id}
+              aria-controls="rb-tray"
+              className="rb-area"
+              onClick={(e) => {
+                // Its neighbours come into sight, so you see that the row goes on.
+                const row = e.currentTarget.parentElement;
+                const { offsetLeft: x, offsetWidth: wide } = e.currentTarget;
+                if (row) row.scrollLeft = x - (row.clientWidth - wide) / 2;
+                w.onOpen(t.id);
+              }}
+            >
+              <i aria-hidden />
+              {t.name}
+            </button>
+          ))}
+        </div>
         <div className="rb-well">
-          <div className="rb-strip" role="tablist" aria-label="Areas">
-            {w.areas.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={area.id === t.id}
-                aria-controls="rb-tray"
-                className="rb-area"
-                style={{ '--lamp': t.lamp } as CSSProperties}
-                onClick={() => w.onOpen(t.id)}
-              >
-                <i aria-hidden />
-                {t.name}
-              </button>
-            ))}
-          </div>
           <div
             className="rb-folders"
             role="tablist"
             aria-label={`Parts of ${area.name}`}
             key={area.id}
-            style={{ '--lamp': area.lamp } as CSSProperties}
+            hidden={w.parts.length < 2}
           >
             {w.parts.map((p) => (
               <button
@@ -390,17 +509,18 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
             ))}
           </div>
           <div
-            key={`${area.id} ${part.name}`}
+            key={shown}
+            ref={trayRef}
             id="rb-tray"
             className="rb-tray"
             role="tabpanel"
             aria-label={part.name}
-            style={{ '--lamp': area.lamp } as CSSProperties}
           >
-            {part.choices}
             {w.note}
+            {part.choices}
           </div>
         </div>
+        <canvas ref={machineRef} className="rb-machine" aria-hidden />
       </aside>
     </div>
   );

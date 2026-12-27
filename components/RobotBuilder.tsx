@@ -9,8 +9,16 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { picture, Sheet, Wheel } from '@/components/robot-builder/Drawing';
 import type { BuilderScene, Focus } from '@/components/robot-builder/scene';
-import { Box, Choices, type Part, Pot, Workshop } from '@/components/robot-builder/Workshop';
+import {
+  Box,
+  Choices,
+  MixPot,
+  type Part,
+  Pot,
+  Workshop,
+} from '@/components/robot-builder/Workshop';
 import {
   ARMS,
   BUBBLES,
@@ -39,6 +47,7 @@ import {
   PADS,
   PAINTS,
   PLACES,
+  paintsOf,
   type RobotBuild,
   SIGNS,
   SIZES,
@@ -52,16 +61,16 @@ import {
 } from '@/lib/art/robot-build';
 import { keepRobot, loadRobot, meetRobot } from '@/lib/my-robot';
 
-/** The areas of the strip, each with a lamp of its own colour; Paint's wears the robot's paint. */
+/** The areas of the row on top, and what the camera goes to in each. */
 const TABS = [
-  { id: 'start', name: 'Start', focus: 'whole', lamp: '#e3b45a' },
-  { id: 'head', name: 'Head', focus: 'head', lamp: '#e8a06a' },
-  { id: 'body', name: 'Body', focus: 'whole', lamp: '#d9826a' },
-  { id: 'back', name: 'Back', focus: 'back', lamp: '#cf8296' },
-  { id: 'clothes', name: 'Clothes', focus: 'whole', lamp: '#a893c4' },
-  { id: 'paint', name: 'Paint', focus: 'whole', lamp: 'var(--paint)' },
-  { id: 'place', name: 'Place', focus: 'whole', lamp: '#8fb0b0' },
-] as const satisfies readonly { id: string; name: string; focus: Focus; lamp: string }[];
+  { id: 'start', name: 'Start', focus: 'whole' },
+  { id: 'head', name: 'Head', focus: 'head' },
+  { id: 'body', name: 'Body', focus: 'whole' },
+  { id: 'back', name: 'Back', focus: 'back' },
+  { id: 'clothes', name: 'Clothes', focus: 'whole' },
+  { id: 'paint', name: 'Paint', focus: 'whole' },
+  { id: 'place', name: 'Place', focus: 'whole' },
+] as const satisfies readonly { id: string; name: string; focus: Focus }[];
 type Tab = (typeof TABS)[number]['id'];
 /** `focus` where the area's own does not show it. */
 interface RobotPart extends Part {
@@ -131,10 +140,27 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
     };
   };
 
+  /** The head of your own robot, for its place on the shelf. */
+  const [face, setFace] = useState<string>();
+  useEffect(() => {
+    if (!fightRef.current) return;
+    let gone = false;
+    import('@/components/robot-builder/portrait')
+      .then(({ headOf, photograph }) => {
+        if (!gone) setFace(photograph([(env) => headOf(mine, env, false)])[0]);
+      })
+      .catch((error) => console.error('Your robot could not be photographed', error));
+    return () => {
+      gone = true;
+    };
+  }, [mine]);
+
   /** The part you had open in each area. */
   const [folders, setFolders] = useState<Partial<Record<Tab, string>>>({});
   /** What the camera goes to, unless it is a cape. */
   const focusRef = useRef<Focus>('whole');
+  /** Close by, or far enough to see all of it. */
+  const [near, setNear] = useState(false);
   /** The camera goes to what this tab is about. */
   const look = useCallback(() => {
     const focus = focusRef.current;
@@ -164,6 +190,8 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         <Box
           key={o.id}
           on={build[key] === o.id}
+          // A dye is a can of it; whatever else there is stands there itself.
+          pic={key === 'dye' || key === 'capeDye' ? undefined : picture(key, o.id)}
           hex={o.hex}
           // The suit comes in the colour of the picture it was made from.
           onPick={() =>
@@ -189,16 +217,12 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
             onPick={() => change({ [key]: p.hex })}
           />
         ))}
-        <label className="rb-box">
-          {mixed && <span aria-hidden className="rb-dot" style={{ background: build[key] }} />}
-          Mix your own
-          <input
-            type="color"
-            aria-label={`${name}: mix your own`}
-            value={build[key]}
-            onChange={(e) => change({ [key]: e.target.value })}
-          />
-        </label>
+        <MixPot
+          name={name}
+          value={build[key]}
+          mixed={mixed}
+          onMix={(hex) => change({ [key]: hex })}
+        />
       </Choices>
     );
   };
@@ -214,6 +238,7 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
                 {fight && (
                   <Box
                     on={same(build, mine)}
+                    pic={face}
                     onPick={() => change({ ...mine, place: build.place })}
                   >
                     Your robot
@@ -223,6 +248,7 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
                   <Box
                     key={s.id}
                     on={same(build, s.build)}
+                    pic={picture('start', s.id)}
                     onPick={() => change({ ...s.build, place: build.place })}
                   >
                     {s.name}
@@ -309,7 +335,17 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
     const on = all.find((p) => p.name === name) ?? all[0];
     setTab(id);
     setFolders({ ...folders, [id]: on.name });
-    focusRef.current = on.focus ?? TABS.find((t) => t.id === id)?.focus ?? 'whole';
+    focusRef.current = focusOf(id, on);
+    setNear(focusRef.current !== 'whole');
+    look();
+  };
+  const focusOf = (id: Tab, p: RobotPart): Focus =>
+    p.focus ?? TABS.find((t) => t.id === id)?.focus ?? 'whole';
+  /** In to what you are choosing, or to the head; and back out to the whole body. */
+  const zoom = () => {
+    const close = focusOf(tab, part);
+    focusRef.current = near ? 'whole' : close === 'whole' ? 'head' : close;
+    setNear(!near);
     look();
   };
 
@@ -317,8 +353,13 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
     <Workshop
       title={fight ? 'Choose your robot' : 'Robot Builder'}
       paint={build.main}
+      tone={paintsOf(build)}
       label="Your robot. Drag to spin it, or use the arrow keys."
       loading="Landing on Mars…"
+      handed
+      behind={
+        build.place === 'drawing' && (fight ? <Wheel /> : <Sheet build={build} near={near} />)
+      }
       areas={TABS}
       area={tab}
       parts={parts}
@@ -344,17 +385,22 @@ export default function RobotBuilder({ fight }: { fight?: BeforeFight }) {
         )
       }
     >
-      <button
-        type="button"
-        className="rb-pill rb-walk"
-        aria-pressed={walking}
-        onClick={() => {
-          setWalking(!walking);
-          sceneRef.current?.setWalk(!walking);
-        }}
-      >
-        Walk
-      </button>
+      <div className="rb-walk">
+        <button type="button" className="rb-pill" onClick={zoom}>
+          {near ? 'Zoom out' : 'Zoom in'}
+        </button>
+        <button
+          type="button"
+          className="rb-pill"
+          aria-pressed={walking}
+          onClick={() => {
+            setWalking(!walking);
+            sceneRef.current?.setWalk(!walking);
+          }}
+        >
+          Walk
+        </button>
+      </div>
       {fight && (
         <div className="rb-next">
           {!same(build, mine) && (

@@ -42,7 +42,7 @@ afterEach(cleanup);
 describe('the bike garage', () => {
   it('shows all nine, the one you had lit and on the plate', async () => {
     const s = await garage();
-    expect(s.first).toMatchObject({ bike: 'cruiser', place: 'day' });
+    expect(s.first).toMatchObject({ bike: 'cruiser', place: 'mars' });
     for (const b of BIKES) expect(screen.getByRole('button', { name: b.name })).toBeDefined();
     expect(screen.getByRole('button', { name: 'The Cruiser' }).getAttribute('aria-pressed')).toBe(
       'true',

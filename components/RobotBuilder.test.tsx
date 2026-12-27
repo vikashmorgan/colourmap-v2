@@ -25,6 +25,14 @@ vi.mock('@/components/robot-builder/scene', () => ({
   },
 }));
 
+// The menu is drawn with WebGL.
+vi.mock('@/components/robots/menu-parts', () => ({ drawMenu: () => ({ title: 'data:,' }) }));
+
+vi.mock('@/components/robot-builder/portrait', () => ({
+  headOf: vi.fn(),
+  photograph: () => ['data:image/webp;mine'],
+}));
+
 const account = vi.hoisted(() => ({ meet: null as null | (() => Promise<unknown>) }));
 vi.mock('@/lib/my-robot', async (original) => {
   const real = await original<typeof import('@/lib/my-robot')>();
@@ -48,8 +56,9 @@ const tab = (area: string, part?: string) => {
   if (part) inList(1, part);
 };
 const parts = () =>
-  within(screen.getAllByRole('tablist')[1])
-    .getAllByRole('tab')
+  // A part on its own needs no tabs, so they are hidden then.
+  within(screen.getAllByRole('tablist', { hidden: true })[1])
+    .getAllByRole('tab', { hidden: true })
     .map((t) => t.textContent);
 const open = async () => {
   render(<RobotBuilder />);
@@ -222,6 +231,34 @@ describe('the robot builder', () => {
     expect(parts()).toEqual(['Build']);
   });
 
+  it('zooms in on what you are choosing, or on the head, and back out to the whole body', async () => {
+    await open();
+    tap('Zoom in');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('head');
+    tap('Zoom out');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('whole');
+    tab('Body', 'Chest');
+    tap('Zoom out');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('whole');
+    // What you pick now is still seen on all of him.
+    tap('Drum');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('whole');
+    tap('Zoom in');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+  });
+
+  it('shows the parts themselves on the shelves, on a drawing until you pick a place', async () => {
+    await open();
+    tab('Head');
+    const shelf = screen.getByRole('button', { name: 'Bell' }).querySelector('i');
+    expect(shelf?.style.backgroundImage).toContain('/robot-builder/parts/head-bell.webp');
+    expect(screen.getByText('1.80 m')).toBeTruthy();
+    tab('Place');
+    tap('Day on Mars');
+    expect(screen.queryByText('1.80 m')).toBeNull();
+    expect(saved().place).toBe('mars');
+  });
+
   it('walks, and stands again', async () => {
     await open();
     tap('Walk');
@@ -278,6 +315,11 @@ describe('the robot builder', () => {
         'Chrome',
       ]);
       expect(names[0].getAttribute('aria-pressed')).toBe('true');
+      // The wheel is behind you, and your own head on the shelf.
+      expect(screen.getByTestId('wheel')).toBeTruthy();
+      await waitFor(() =>
+        expect(names[0].querySelector('i')?.style.backgroundImage).toContain('mine'),
+      );
       expect(screen.getByRole('link', { name: 'Leave' }).getAttribute('href')).toBe('/fights');
       expect(screen.queryByRole('link', { name: 'Rebel town' })).toBeNull();
     });

@@ -15,6 +15,7 @@ import {
   MOUTHED,
   onTop,
   PAINTS,
+  paintsOf,
   STARTS,
   shuffled,
   TRIMS,
@@ -64,7 +65,7 @@ describe('the robot you build', () => {
     for (const key of ['id', 'name'] as const)
       expect(new Set(STARTS.map((s) => s[key])).size).toBe(STARTS.length);
     for (const s of STARTS)
-      expect(toBuild({ ...s.build, place: 'day' })).toEqual({ ...s.build, place: 'day' });
+      expect(toBuild({ ...s.build, place: 'mars' })).toEqual({ ...s.build, place: 'mars' });
   });
 
   it('makes whatever was kept whole', () => {
@@ -98,6 +99,18 @@ describe('the robot you build', () => {
     expect(hexOf(LIGHTS, 'off')).toBeNull();
     expect(hexOf(TRIMS, 'nothing')).toBe(TRIMS[0].hex);
     for (const p of PAINTS) expect(p.hex).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('puts a robot from the old day on Mars at the drawing', () => {
+    expect(toBuild({ ...DEFAULT_BUILD, head: 'bell', place: 'day' })).toEqual({
+      ...DEFAULT_BUILD,
+      head: 'bell',
+    });
+  });
+
+  it('knows the paints of a robot', () => {
+    const b = { ...DEFAULT_BUILD, finish: 'chrome', light: 'off' } as const;
+    expect(paintsOf(b)).toMatchObject({ plate: b.main, light: null, chrome: true, painted: false });
   });
 });
 

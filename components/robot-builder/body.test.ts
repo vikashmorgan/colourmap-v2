@@ -218,4 +218,18 @@ describe('a robot from the choices', () => {
     expect(light(w.worn)).toBeGreaterThan(light(w.base));
     expect(light(w.deep)).toBeLessThan(light(w.base));
   });
+
+  it('takes a small machine in its hand, and puts it away', () => {
+    const r = built();
+    r.update(0, { act: { kind: 'take', at: 1.65 } });
+    const machine = r.take(true);
+    r.group.updateMatrixWorld(true);
+    const at = machine.getWorldPosition(new THREE.Vector3());
+    // Before its face.
+    expect(at.z).toBeGreaterThan(0.2);
+    expect(at.y).toBeGreaterThan(1.1);
+    expect(r.take(false)).toBe(machine);
+    expect(machine.visible).toBe(false);
+    r.dispose();
+  });
 });
