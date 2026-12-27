@@ -175,7 +175,8 @@ important". So a town is composed as you walk in it, not only in its pictures.
 - **People in the Rebel town** (asked 2026-12-27: "they have actions, like they're smoking a cigar, or
   grabbing a drink, or like warming their hands by a fire, or brewing a stew, or like working on a pipe
   … a lot of the same cowboys, so we can decorate them with cool rebel robots"): eight robots with
-  painted heads (numbers 23 to 34 of `drive-robot-heads.md`), each with a paint, clothes, stance and
+  painted heads (numbers 23 to 34 of `drive-robot-heads.md`; never the two slanted slots, which
+  Vikash took out of the game on 2026-12-27), each with a paint, clothes, stance and
   gait of their own (`components/town/folk.ts`).
   - The first of them do what there is to do (`REBEL_DEEDS`): a cigar, a drink, hands over the fire, a
     stew to stir, a spanner on a pipe, each with the thing in their hand
