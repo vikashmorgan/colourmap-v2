@@ -77,6 +77,7 @@ import {
   timing,
 } from '@/lib/art/melee';
 import { robotById } from '@/lib/art/robots';
+import { standing } from '@/lib/art/stand-still';
 import { applyUpgrade, offerUpgrades, type UpgradeId } from '@/lib/art/upgrades';
 
 export interface ArenaStatus {
@@ -1631,7 +1632,7 @@ export class ArenaScene {
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
     };
     this.raf = requestAnimationFrame(loop);
   }

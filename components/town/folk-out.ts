@@ -1,5 +1,5 @@
 /**
- * The people out in the Rebel town (docs/specs/drive-towns.md, "People"). Whoever is near you is built
+ * The people out in the towns (docs/specs/drive-towns.md, "People"). Whoever is near you is built
  * in full, on their own feet and busy with something; farther off, the same person is a small shape
  * of the same colours in the same pose (statue.ts), all those alike in one drawing.
  */
@@ -10,13 +10,14 @@ import { inAir } from '@/components/space/mars-air';
 import { Walker as Feet } from '@/components/space/walker';
 import type { Deed } from '@/lib/art/faction-towns';
 import { type Soul, soulAt } from '@/lib/art/town-people';
-import { FOLK } from './folk';
+import type { Folk } from './folk';
 import { statue } from './statue';
 
-/** How many are built in full, how many of them are drawn at once, and how fine the far ones are (m). */
+/** How many are built in full at most, how many of them are drawn at once, and how fine the far ones
+ * are (m). */
 const AS = {
   phone: { bodies: 5, most: 2, cell: 0.07 },
-  most: { bodies: FOLK.length, most: 5, cell: 0.05 },
+  most: { bodies: 8, most: 5, cell: 0.05 },
 };
 /** Nearer than this somebody is drawn in full (m). */
 const NEAR = 30;
@@ -27,6 +28,7 @@ const SEES = 9;
 const BUSY: readonly (Deed | undefined)[] = ['stir', 'mend', 'warm'];
 /** Nobody stands between you and the camera (m). */
 const CLOSE = 3.4;
+const NOBODY: ReadonlySet<number> = new Set();
 
 export interface Ground {
   /** Where a place in the town's plan is in the world, and which way the town is turned. */
@@ -65,8 +67,11 @@ export class FolkOut {
     readonly souls: readonly Soul[],
     private ground: Ground,
     phone: boolean,
+    /** Who they are: each soul is one of these. */
+    private cast: readonly Folk[],
   ) {
-    this.as = phone ? AS.phone : AS.most;
+    const as = phone ? AS.phone : AS.most;
+    this.as = { ...as, bodies: Math.min(as.bodies, cast.length) };
   }
 
   /** Which of the bodies somebody has. */
@@ -82,7 +87,7 @@ export class FolkOut {
     dressed: (v: RebelView, size: number) => RebelView,
     to: { world: THREE.Object3D; plan: THREE.Object3D },
   ) {
-    const { kind, choice, manner } = FOLK[k];
+    const { kind, choice, manner, name } = this.cast[k];
     const { size, floor } = this.ground;
     const v = dressed(buildRebel(kind, env, choice, false), size);
     // Each is made the light way, on every screen: there are many of them. And the shadows are worked
@@ -90,7 +95,7 @@ export class FolkOut {
     v.group.traverse((o) => {
       o.castShadow = false;
     });
-    v.group.userData.folk = FOLK[k].name;
+    v.group.userData.folk = name;
     v.group.visible = false;
     const feet = new Feet({ leg: 1.1 * size, wide: 0.15 * size }, { floor }, manner);
     const body = { v, feet, of: -1 };
@@ -146,8 +151,15 @@ export class FolkOut {
     if (s.does) v.act(s.does, t, s.lag * 30);
   }
 
-  /** Puts everybody where they are at `t`; tells where that is, for the shadows under them. */
-  draw(t: number, dt: number, you: readonly [number, number], camera: THREE.Vector3) {
+  /** Puts everybody where they are at `t`, but for those `others` draws; tells where that is, for the
+   * shadows under them. */
+  draw(
+    t: number,
+    dt: number,
+    you: readonly [number, number],
+    camera: THREE.Vector3,
+    others: ReadonlySet<number> = NOBODY,
+  ) {
     const where = this.souls.map((s) => soulAt(s, t));
     const off = where.map(({ at }) => Math.hypot(at[0] - you[0], at[1] - you[1]));
     // The nearest first, those with something to do before the rest, and each body only once.
@@ -155,7 +167,7 @@ export class FolkOut {
     const full = new Map<number, number>();
     for (const i of off.map((_, k) => k).sort((a, b) => turn[a] - turn[b])) {
       if (full.size >= this.as.most) break;
-      if (off[i] < NEAR && !full.has(this.kind(i))) full.set(this.kind(i), i);
+      if (off[i] < NEAR && !others.has(i) && !full.has(this.kind(i))) full.set(this.kind(i), i);
     }
     const hidden = where.map(({ at }) => Math.hypot(at[0] - camera.x, at[1] - camera.z) < CLOSE);
     this.bodies.forEach((b, k) => {
@@ -175,7 +187,7 @@ export class FolkOut {
       who.forEach((i, n) => {
         const s = this.souls[i];
         const { at, yaw, pace } = where[i];
-        const seen = full.get(this.kind(i)) !== i && !hidden[i];
+        const seen = full.get(this.kind(i)) !== i && !hidden[i] && !others.has(i);
         const stride = (t + s.lag * 9) * 5.2;
         this.q.setFromAxisAngle(this.s.set(0, 1, 0), yaw);
         this.p.set(
@@ -229,7 +241,11 @@ function farSkin(): THREE.MeshStandardMaterial {
       .replace('#include <common>', '#include <common>\nvarying float vShine;')
       .replace(
         '#include <metalnessmap_fragment>',
-        '#include <metalnessmap_fragment>\nmetalnessFactor = vShine * 0.8;',
+        '#include <metalnessmap_fragment>\nmetalnessFactor = min(vShine, 1.0) * 0.8;',
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\nif (vShine > 1.5) totalEmissiveRadiance += vColor.rgb * 1.6;',
       );
   };
   mat.customProgramCacheKey = () => 'town-folk';

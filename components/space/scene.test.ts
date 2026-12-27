@@ -1244,12 +1244,22 @@ describe('the fight the story opens with', () => {
     scene.onGoal = (m) => goals.push(m);
     scene.frame(1 / 30);
     expect(graph(scene).getObjectByName('mars')).toBeDefined();
-    // Nothing to fly to until the story says so.
-    expect(goals.at(-1)?.visible).toBe(false);
+    // The ring is round a pirate until the story has a place to fly to.
+    expect(goals.at(-1)).toMatchObject({ visible: true, name: 'Pirate' });
     const you = playerOf(scene.battle);
     scene.aim = { name: 'There', pos: [you.pos[0], you.pos[1], you.pos[2] + 900] };
     scene.frame(1 / 30);
     expect(goals.at(-1)).toMatchObject({ visible: true, name: 'There' });
+    // Whatever sits on your ship, its wings hold: a roll always throws it off.
+    scene.battle.parts.wings = 0;
+    scene.boarding.next = 0;
+    for (let i = 0; i < 130; i++) scene.frame(1 / 60);
+    expect(scene.status()).toMatchObject({ boarders: 2, parts: { wings: true } });
+    expect(scene.roll(1)).toBe(true);
+    for (let i = 0; i < 60; i++) scene.frame(1 / 60);
+    expect(scene.status().boarders).toBe(0);
+    // The ball of light and its drones stay out of it.
+    expect(scene.swarm.moodTime).toBe(0);
     scene.battle.shield = 100;
     scene.strike();
     expect(you.alive).toBe(false);

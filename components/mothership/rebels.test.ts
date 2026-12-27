@@ -29,32 +29,6 @@ describe('the Rebels', () => {
     r.dispose();
   });
 
-  it('makes Shades as tall as your Lantern, with the two bottles, glasses and no helmet', () => {
-    const lantern = buildRebel('lanternBall');
-    const shades = buildRebel('shades');
-    expect(Math.abs(height(shades.group) - height(lantern.group))).toBeLessThan(0.2);
-    const parts: string[] = [];
-    let tanks = 0;
-    shades.group.traverse((o) => {
-      if (o.userData.part) parts.push(o.userData.part);
-      if (o.userData.tank) tanks++;
-    });
-    expect(tanks).toBe(2);
-    expect(parts).toEqual(expect.arrayContaining(['face', 'hair', 'lens', 'shirt', 'collar']));
-    expect(parts).not.toContain('visor');
-    // Each has the gun in his own right hand, by his side, at the gun's own size.
-    for (const r of [lantern, shades]) {
-      const gun = new THREE.Object3D();
-      r.hold(gun);
-      r.group.updateMatrixWorld(true);
-      const at = gun.getWorldPosition(new THREE.Vector3());
-      expect(at.x).toBeLessThan(-0.3);
-      expect(at.y).toBeGreaterThan(0.8);
-      expect(at.y).toBeLessThan(1.3);
-      expect(gun.getWorldScale(new THREE.Vector3()).x).toBeCloseTo(1, 5);
-    }
-  });
-
   it('gives the Nomad an upright lance taller than he is', () => {
     const nomad = buildRebel('nomad');
     const hunter = buildRebel('hunter');
@@ -164,11 +138,8 @@ describe('the Rebels', () => {
     v.dispose();
   });
 
-  it.each([
-    'lanternBall',
-    'shades',
-  ] as const)('%s rides: one hand on the grip, the other swinging the gun, and stands up again after', (kind) => {
-    const v = buildRebel(kind);
+  it('Lantern rides: one hand on the grip, the other swinging the gun, and stands up again after', () => {
+    const v = buildRebel('lanternBall');
     const tip = new THREE.Object3D();
     tip.position.z = 1;
     v.hold(new THREE.Object3D().add(tip));
@@ -199,11 +170,9 @@ describe('the Rebels', () => {
     expect(ahead.z).toBeGreaterThan(1.2);
     expect(left.x).toBeGreaterThan(ahead.x + 0.5);
     expect(right.x).toBeLessThan(ahead.x - 0.5);
-    if (kind === 'lanternBall') {
-      // His own left fist is on the grip.
-      const left = v.group.getObjectByName('left fist') as THREE.Object3D;
-      expect(left.getWorldPosition(new THREE.Vector3()).distanceTo(pose.grip)).toBeLessThan(0.02);
-    }
+    // His own left fist is on the grip.
+    const fist = v.group.getObjectByName('left fist') as THREE.Object3D;
+    expect(fist.getWorldPosition(new THREE.Vector3()).distanceTo(pose.grip)).toBeLessThan(0.02);
     // Bent legs: the feet are drawn up.
     expect(low()).toBeGreaterThan(standing + 0.2);
     v.ride(null);

@@ -6,6 +6,7 @@ class FakeScene {
   static made: FakeScene[] = [];
   static fail = false;
   pad = { x: 0, y: 0, fire: false };
+  ready = Promise.resolve();
   fight = { stage: 1, yours: -1, on: true, robots: [], bolts: [], second: null };
   now = {} as CoverStatus;
   turn = vi.fn();
@@ -109,6 +110,25 @@ describe('the way up to the tower', () => {
     expect(s.pad.fire).toBe(true);
     fireEvent.pointerUp(fire, { pointerId: 1 });
     expect(s.pad.fire).toBe(false);
+  });
+
+  it('takes the player’s own keys, and shows them', async () => {
+    localStorage.setItem('games.keys', '{"cover":{"fire":"KeyE","freeze":"KeyR"}}');
+    const s = await mount();
+    expect(screen.getByTestId('keys').textContent).toBe('WASD or arrows walk · E fire · R freeze');
+    fireEvent.keyDown(window, { code: 'KeyE', key: 'e' });
+    expect(s.pad.fire).toBe(true);
+    fireEvent.keyUp(window, { code: 'KeyE', key: 'e' });
+    expect(s.pad.fire).toBe(false);
+    fireEvent.keyDown(window, { code: 'KeyR', key: 'r' });
+    expect(s.freeze).toHaveBeenCalledOnce();
+    localStorage.removeItem('games.keys');
+    // The numbers and Esc of the long second come through as they are.
+    await act(async () => s.tell(status({ second })));
+    fireEvent.keyDown(window, { code: 'Digit2', key: '2' });
+    expect(s.choose).toHaveBeenCalledWith('heart');
+    fireEvent.keyDown(window, { code: 'Escape', key: 'Escape' });
+    expect(s.back).toHaveBeenCalledOnce();
   });
 
   it('turns his head with the right thumb', async () => {

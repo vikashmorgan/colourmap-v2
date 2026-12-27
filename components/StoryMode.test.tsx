@@ -11,6 +11,7 @@ const parts = vi.hoisted(() => ({
     onStep: (s: Step) => void;
     onAnswer: (a: Answer) => void;
     onEnd: () => void;
+    onLeave: () => void;
   },
   down: () => {},
   climb: null as null | CoverMount,
@@ -44,12 +45,12 @@ vi.mock('@/lib/story-save', async (original) => {
   const real = await original<typeof import('@/lib/story-save')>();
   return {
     ...real,
-    meetStory: async () => ({ save: net.meet ?? real.loadStory(), account: net.account }),
+    meetStory: async () => ({ save: (await net.meet) ?? real.loadStory(), account: net.account }),
   };
 });
 
 import { loadStory, STORY_KEY } from '@/lib/story-save';
-import StoryMode from './StoryMode';
+import StoryMode, { PATIENCE } from './StoryMode';
 
 const settle = () => act(async () => {});
 const saved = (o: object) => localStorage.setItem(STORY_KEY, JSON.stringify(o));
@@ -109,6 +110,9 @@ describe('story mode', () => {
     render(<StoryMode />);
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    // One tap is not enough to lose a story.
+    expect(loadStory()?.step).toBe('gap');
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, from the very beginning' }));
     expect(screen.getByText('fight')).toBeTruthy();
     expect(loadStory()?.step).toBe('fight');
     expect(loadStory()?.run).toBeGreaterThan(1);
@@ -122,6 +126,17 @@ describe('story mode', () => {
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
   });
 
+  it('leaves the desert for the first screen, and goes on at the same step', async () => {
+    saved({ step: 'ambush', run: 1 });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The/ }));
+    act(() => parts.desert?.onStep('chief'));
+    act(() => parts.desert?.onLeave());
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The/ }));
+    expect(screen.getByText('desert chief')).toBeTruthy();
+  });
+
   it('leaves the mountain for the first screen, and goes on at the same stretch', async () => {
     saved({ step: 'ledge', run: 1 });
     render(<StoryMode />);
@@ -132,6 +147,40 @@ describe('story mode', () => {
     act(() => parts.climb?.onLeave?.());
     fireEvent.click(screen.getByRole('button', { name: /^Continue ?The Boss/ }));
     expect(screen.getByText('climb 3')).toBeTruthy();
+  });
+
+  it('plays at once from the main menu: on from the save, or from the beginning', async () => {
+    saved({ step: 'ambush', run: 1 });
+    render(<StoryMode play />);
+    await settle();
+    expect(screen.getByText('desert ambush')).toBeTruthy();
+    expect(parts.start).toHaveBeenCalled();
+    act(() => parts.desert?.onLeave());
+    expect(screen.getByRole('heading', { name: 'Story' })).toBeTruthy();
+    cleanup();
+    localStorage.clear();
+    render(<StoryMode play />);
+    await settle();
+    expect(screen.getByText('fight')).toBeTruthy();
+    cleanup();
+    // What the account knows counts, on a device that has no save yet.
+    localStorage.clear();
+    Object.assign(net, { meet: { step: 'chief', run: 9 }, account: true });
+    render(<StoryMode play />);
+    await settle();
+    expect(screen.getByText('desert chief')).toBeTruthy();
+  });
+
+  it('does not wait long for the account', async () => {
+    vi.useFakeTimers();
+    saved({ step: 'ambush', run: 1 });
+    net.meet = new Promise(() => {});
+    render(<StoryMode play />);
+    await settle();
+    expect(screen.queryByText('desert ambush')).toBeNull();
+    act(() => vi.advanceTimersByTime(PATIENCE));
+    expect(screen.getByText('desert ambush')).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it('asks for Google once, comes back here, and says when it failed', async () => {

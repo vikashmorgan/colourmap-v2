@@ -15,12 +15,9 @@ describe('choosing who you play as', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
     expect(onChange).toHaveBeenLastCalledWith('lantern');
-    rerender(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
-    expect(onChange).toHaveBeenLastCalledWith('shades');
-    expect(loadMainCharacter()).toBe('shades');
+    expect(loadMainCharacter()).toBe('lantern');
     expect(localStorage).toHaveLength(0);
-    rerender(<CharacterPick who="shades" onChange={onChange} pill={{}} />);
+    rerender(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Play as your robot' }));
     expect(onChange).toHaveBeenLastCalledWith('yellow');
     expect(loadMainCharacter()).toBe('yellow');
@@ -34,9 +31,9 @@ describe('choosing who you play as', () => {
       throw new Error('blocked');
     });
     const onChange = vi.fn();
-    render(<CharacterPick who="lantern" onChange={onChange} pill={{}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
-    expect(onChange).toHaveBeenCalledWith('shades');
+    render(<CharacterPick who="detective" onChange={onChange} pill={{}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
+    expect(onChange).toHaveBeenCalledWith('lantern');
     expect(loadMainCharacter()).toBe('yellow');
   });
 });

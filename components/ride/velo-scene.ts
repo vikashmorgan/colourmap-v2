@@ -21,6 +21,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import type { Ear } from '@/lib/art/space-sound';
+import { standing } from '@/lib/art/stand-still';
 import {
   BELL,
   crabsLeft,
@@ -186,7 +187,7 @@ export class VeloScene {
       this.last = now;
       const ratio = budgetFrame(this.budget, dt);
       if (ratio) this.renderer.setPixelRatio(ratio);
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

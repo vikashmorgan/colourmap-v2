@@ -36,8 +36,8 @@ import {
   wrap,
 } from '@/lib/art/blade-duel';
 import { DRIVE, MOVES, type MoveId, TILT } from '@/lib/art/blade-moves';
-import type { MainCharacter } from '@/lib/art/main-character';
 import type { Crab, CrabKind } from '@/lib/art/space-crabs';
+import { standing } from '@/lib/art/stand-still';
 import type { Ball } from './clear';
 import { Marks } from './marks';
 
@@ -241,8 +241,6 @@ export class DuelScene {
       autoplay?: boolean;
       place?: (r: THREE.WebGLRenderer) => Place;
       rand?: () => number;
-      /** Who you are. */
-      who?: MainCharacter;
     } = {},
   ) {
     const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -277,7 +275,7 @@ export class DuelScene {
     }
     this.flash.renderOrder = 7;
     this.field.add(this.rings.group, this.flash);
-    this.enlist(this.duel.you, new DuelBody('you', this.env, opts.who));
+    this.enlist(this.duel.you, new DuelBody('you', this.env));
     // Everyone who will come is made now, so nobody's entrance stutters.
     const { beasts } = this.place;
     if (beasts) {
@@ -436,7 +434,7 @@ export class DuelScene {
     const loop = (now: number) => {
       const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
       this.last = now;
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);

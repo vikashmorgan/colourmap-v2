@@ -25,8 +25,17 @@ outpost." "But very desert vibey. And it's a small outpost in the rocks hidden."
 
 One line of story runs through these steps. Every step but the crash can be played again on its own.
 
-1. **The fight.** Space, with Mars filling the sky ahead. Shoot down three pirates.
-2. **The point.** A marker, near Mars. Fly to it. On the way in a gold shot, from nobody you know, takes
+1. **The fight.** Space, with Mars filling the sky ahead. Shoot down three pirates. Asked 2026-12-27:
+   "It seems unclear what I have to do for the first scene … And also the bees come and I can't take
+   them out with the roll because I don't have the roll [button]." So:
+   - The task stands at the top right in words, with the count. A ring is always round one pirate, or
+     at the edge of the screen on their side.
+   - Until the first one is down, one line says how: steer at the ring, hold Fire.
+   - The machines that leap onto your ship (`drive-mounds.md`, "On your ship") come here too. One line
+     says so, the **Roll** button (R) lights up, and a roll throws them off.
+   - Your hull suffers, but no part of the ship breaks here, so that Roll always works. The alien
+     swarm of the space battle stays away.
+2. **The point.** The ring now stands near Mars: "Fly into the ring". On the way in a gold shot, from nobody you know, takes
    your wing off, and the ship spins. (Pirates shoot red and green. Who shoots gold is the first clue.)
 3. **The crash.** A film, not played: over the dunes toward the fallen ring and the moon, burning; from
    behind the ship as the sand comes up; from the ground as it hits; along its side as it slides; still.
@@ -92,12 +101,20 @@ view once; the danger, a loop laid over the walk that fades in when something at
 the first lights once. A new part always begins on a bar line, and the old one fades under it. The
 space battle keeps its own music and effects.
 
+## Keys
+
+On a computer the story has the keys of the other games, a **Keys** button to change them and a line of
+them at the foot of the screen (`docs/specs/drive-keys.md`).
+
 ## Saving
 
 - The step you have reached is kept on the device after every step (`drive.story`). On the mountain every
-  stretch you win is a step of its own, and so is the tower once it is yours. **Leave** goes back to the
-  first screen and loses nothing but the stretch you are in. Coming back, the
-  first screen says **Continue**, with the step's name, and offers to start over.
+  stretch you win is a step of its own, and so is the tower once it is yours. **Leave**, there from
+  the first fight on, goes back to the first screen and loses nothing but the stretch you are in.
+  Coming back, the first screen says **Continue**, with the step's name, and offers to start over;
+  that asks once more, so one tap cannot lose a story.
+- `/story?play=1`, for the game's main menu, has no first screen: it goes on from the save, or begins
+  where there is none. **Leave** still goes to the story's first screen.
 - **Sign in once.** The first screen and the last one have "Continue with Google". It never blocks
   playing. Signed in, the same save is also kept in your account (table `user_prefs`, key
   `drive.story`, readable only by you), and Continue works on another device. The further of the two

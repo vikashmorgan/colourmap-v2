@@ -16,15 +16,14 @@ import {
 } from 'react';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
-import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
 import type { TowerMusic } from '@/components/tower/music';
 import { type Command, type Prompt, STAGES } from '@/lib/art/blade-duel';
 import { PLACES, type PlaceId, placeOf } from '@/lib/art/blade-places';
 import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
-import { FENCERS, fencer, type MainCharacter } from '@/lib/art/main-character';
 import { HUNT } from '@/lib/art/mound-hunt';
 import { LAST_FIGHT, moodOf, TOWER_STAGES } from '@/lib/art/tower-fight';
 
@@ -124,7 +123,6 @@ export default function BladeDuel({
   const promptRef = useRef<HTMLButtonElement>(null);
   /** Where you fight: null while you choose, undefined until the address has been read. */
   const [place, setPlace] = useState<PlaceId | 'mound' | 'tower' | null | undefined>(undefined);
-  const [who, setWho] = useState<MainCharacter>('lantern');
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<DuelStatus>(START);
   const [title, setTitle] = useState('');
@@ -149,7 +147,6 @@ export default function BladeDuel({
   const press = (what: Command) => sceneRef.current?.press(what);
 
   useEffect(() => {
-    setWho(loadMainCharacter());
     const asked = new URLSearchParams(window.location.search).get('place');
     setPlace(tower ? 'tower' : hunt ? 'mound' : placeOf(asked));
   }, [hunt, tower]);
@@ -217,7 +214,6 @@ export default function BladeDuel({
           : 0;
         scene = new DuelScene(canvas, {
           stage,
-          who: fencer(loadMainCharacter()),
           place: radio
             ? (r) => radio[0].towerPlace(r, phone)
             : mound
@@ -441,6 +437,7 @@ export default function BladeDuel({
         if (locked && !(e.target as Element).closest('button, a')) press('strike');
       }}
     >
+      <KeyMap game="blade" />
       <canvas
         key={place ?? 'none'}
         ref={canvasRef}
@@ -498,12 +495,15 @@ export default function BladeDuel({
             </div>
           )}
         </div>
-        <Link
-          href={fights || hunt || tower ? FIGHTS_HREF : '/geometry-field/mothership'}
-          style={pill}
-        >
-          Leave
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <KeysButton style={pill} />
+          <Link
+            href={fights || hunt || tower ? FIGHTS_HREF : '/geometry-field/mothership'}
+            style={pill}
+          >
+            Leave
+          </Link>
+        </div>
       </header>
       {title && status.over === 'none' && (
         <p
@@ -563,6 +563,7 @@ export default function BladeDuel({
           }}
         />
       </div>
+      {ready && !calm && status.over === 'none' && <KeyLine game="blade" />}
       {ready && !calm && status.over === 'none' && (
         <nav
           aria-label="Fight"
@@ -708,9 +709,6 @@ export default function BladeDuel({
               <span style={{ fontSize: 14, color: `${ink}0.72)` }}>{p.power}</span>
             </button>
           ))}
-          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
-            <CharacterPick who={fencer(who)} onChange={setWho} pill={pill} from={FENCERS} />
-          </div>
         </section>
       )}
       {place && !ready && !failed && (

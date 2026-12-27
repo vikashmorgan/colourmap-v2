@@ -11,8 +11,9 @@ export const metadata: Metadata = {
 export default async function StoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; play?: string }>;
 }) {
-  // A sign-in that failed comes back here with ?error=…
-  return <StoryMode error={Boolean((await searchParams).error)} />;
+  // A sign-in that failed comes back here with ?error=…; the main menu opens it with ?play=1.
+  const { error, play } = await searchParams;
+  return <StoryMode error={Boolean(error)} play={play === '1'} />;
 }

@@ -41,8 +41,8 @@ the yellow robot, stays as he is and rides the lizard.
 ## Controls
 
 Touch: left thumb rides; Bell (the biggest), Hop and Rockets on the right. Keys: WASD or arrows,
-Space bell, J hop, Shift rockets.
+Space bell, E or J hop, Shift rockets; the player can change them (`docs/specs/drive-keys.md`).
 
 ## Not in it
 
-Lantern or Shades on the bicycle, a score kept between visits, a place among the fights.
+Lantern on the bicycle, a score kept between visits, a place among the fights.

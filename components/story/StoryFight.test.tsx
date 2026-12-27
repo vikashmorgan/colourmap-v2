@@ -14,6 +14,7 @@ const FakeScene = vi.hoisted(() => {
     onStatus: (s: SpaceStatus) => void = () => {};
     onEvent: (e: BattleEvent) => void = () => {};
     onGoal: (m: GoalMark) => void = () => {};
+    roll = vi.fn(() => true);
     strike = vi.fn();
     reset = vi.fn();
     resize = vi.fn();
@@ -31,11 +32,12 @@ type FakeScene = InstanceType<typeof FakeScene>;
 vi.mock('@/components/space/scene', () => ({ SpaceScene: FakeScene, VIEWS: [] }));
 vi.mock('@/components/space/mars-below', () => ({ MARS_BELOW: { dir: { x: 0, y: 0, z: 1 } } }));
 
-import StoryFight, { POINT_AWAY, TIMES } from './StoryFight';
+import StoryFight, { OFF_FOR, POINT_AWAY, TIMES } from './StoryFight';
 
 const down = vi.fn();
+const leave = vi.fn();
 async function mount() {
-  render(<StoryFight onDown={down} />);
+  render(<StoryFight onDown={down} onLeave={leave} />);
   await waitFor(() => expect(FakeScene.made).toHaveLength(1));
   return FakeScene.made[0];
 }
@@ -87,6 +89,45 @@ describe('the fight above Mars', () => {
     expect(down).toHaveBeenCalledOnce();
   });
 
+  it('says what to do, and how, until the first pirate is down', async () => {
+    const s = await mount();
+    expect(screen.getByTestId('task').textContent).toBe('Shoot down three pirates0 of 3');
+    expect(screen.getByTestId('how').textContent).toBe(
+      'Fly at the pirate in the ring and hold Space.',
+    );
+    tell(s, 100, 1);
+    expect(screen.queryByTestId('how')).toBeNull();
+    tell(s, 100, 3);
+    expect(screen.getByTestId('task').textContent).toBe('Fly into the ring');
+  });
+
+  it('tells a thumb where the buttons are', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse') }));
+    await mount();
+    expect(screen.getByTestId('how').textContent).toMatch(/left thumb steers.*hold Fire/);
+    vi.unstubAllGlobals();
+  });
+
+  it('has a roll for whatever jumps onto the ship, and says so', async () => {
+    const s = await mount();
+    tell(s, 100, 1);
+    vi.useFakeTimers();
+    act(() => s.onEvent({ type: 'boarders', what: 'leap', count: 2, roll: true }));
+    expect(screen.getByTestId('how').textContent).toMatch(/onto your ship. Press R to roll/);
+    const roll = screen.getByRole('button', { name: 'Roll' });
+    fireEvent.pointerDown(roll);
+    expect(s.roll).toHaveBeenLastCalledWith(1);
+    fireEvent.pointerDown(roll);
+    expect(s.roll).toHaveBeenLastCalledWith(-1);
+    fireEvent.keyDown(window, { code: 'ArrowRight' });
+    fireEvent.keyDown(window, { code: 'KeyR', key: 'r' });
+    expect(s.roll).toHaveBeenLastCalledWith(1);
+    act(() => s.onEvent({ type: 'boarders', what: 'off', count: 2, roll: true }));
+    expect(screen.getByTestId('how').textContent).toBe('They are off.');
+    act(() => vi.advanceTimersByTime(OFF_FOR * 1000));
+    expect(screen.queryByTestId('how')).toBeNull();
+  });
+
   it('takes a dive into the planet as having got there', async () => {
     const s = await mount();
     tell(s, 100, 3);
@@ -128,12 +169,25 @@ describe('the fight above Mars', () => {
     expect(s.sound.start).toHaveBeenCalled();
   });
 
+  it('takes the player’s own keys, and lets you leave', async () => {
+    localStorage.setItem('games.keys', '{"storyFight":{"boost":"KeyB"}}');
+    const s = await mount();
+    expect(screen.getByTestId('keys').textContent).toBe(
+      'WASD or arrows steer · Space fire · B boost · R roll',
+    );
+    fireEvent.keyDown(window, { code: 'KeyB', key: 'b' });
+    expect(s.pad.boost).toBe(true);
+    localStorage.removeItem('games.keys');
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Leave' }));
+    expect(leave).toHaveBeenCalledOnce();
+  });
+
   it('says so when it cannot be drawn, and leaves nothing running', async () => {
     const s = await mount();
     cleanup();
     expect(s.dispose).toHaveBeenCalled();
     FakeScene.broken = true;
-    render(<StoryFight onDown={down} />);
+    render(<StoryFight onDown={down} onLeave={leave} />);
     expect((await screen.findByRole('alert')).textContent).toContain('WebGL');
   });
 });

@@ -10,6 +10,8 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { BladeAudio } from '@/components/blade/sound';
+import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import RidePick from '@/components/ride/RidePick';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
@@ -251,6 +253,7 @@ export default function LizardRide({
   }, [say]);
 
   const [touch, setTouch] = useState(true);
+  const keyLine = useHintLine('ride');
   useEffect(() => {
     setTouch(window.matchMedia?.('(pointer: coarse)').matches ?? false);
   }, []);
@@ -321,6 +324,7 @@ export default function LizardRide({
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="ride" />
       <canvas
         ref={canvasRef}
         data-testid="ride-canvas"
@@ -401,9 +405,12 @@ export default function LizardRide({
             </p>
           )}
         </div>
-        <Link href={game ? FIGHTS_HREF : ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
-          {game ? 'Leave' : 'All places'}
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <KeysButton style={pill} />
+          <Link href={game ? FIGHTS_HREF : ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            {game ? 'Leave' : 'All places'}
+          </Link>
+        </div>
       </header>
       {say && (
         <p
@@ -484,8 +491,7 @@ export default function LizardRide({
             pointerEvents: 'none',
           }}
         >
-          WASD or arrows ride · Space fire · Shift superboost · J leap (hold: higher) · K kickflip ·
-          R stand up · Q fireball · G weapon · E jump on, get off · F step through a door
+          {keyLine}
         </p>
       )}
       <nav

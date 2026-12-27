@@ -115,19 +115,17 @@ describe('Mothership', () => {
 
   it('makes you your robot, the others a tap away each, and back', async () => {
     // A choice kept by the first version of this button no longer counts.
-    localStorage.setItem('drive.space.character', 'shades');
+    localStorage.setItem('drive.space.character', 'lantern');
     const s = await mount();
     expect(s.who).toBe('yellow');
     fireEvent.click(screen.getByRole('button', { name: 'Play as the detective' }));
     expect(s.who).toBe('detective');
     fireEvent.click(screen.getByRole('button', { name: 'Play as Lantern' }));
     expect(s.who).toBe('lantern');
-    fireEvent.click(screen.getByRole('button', { name: 'Play as Shades' }));
-    expect(s.who).toBe('shades');
     expect(FakeScene.made).toHaveLength(1);
     cleanup();
     const again = await mount();
-    expect(again.who).toBe('shades');
+    expect(again.who).toBe('lantern');
     fireEvent.click(screen.getByRole('button', { name: 'Play as your robot' }));
     expect(again.who).toBe('yellow');
   });

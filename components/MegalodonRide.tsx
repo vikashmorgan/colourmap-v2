@@ -7,6 +7,7 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import type { SharkScene, SharkStatus } from '@/components/ride/shark-scene';
 import { STICK_REACH } from '@/components/SpaceFlight';
@@ -176,6 +177,7 @@ export default function MegalodonRide() {
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      <KeyMap game="shark" />
       <canvas
         ref={canvasRef}
         data-testid="ride-canvas"
@@ -211,9 +213,12 @@ export default function MegalodonRide() {
             </span>
           )}
         </div>
-        <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
-          All places
-        </Link>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <KeysButton style={pill} />
+          <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
+            All places
+          </Link>
+        </div>
       </header>
       {say && (
         <p
@@ -270,6 +275,7 @@ export default function MegalodonRide() {
           }}
         />
       </div>
+      <KeyLine game="shark" />
       <nav
         aria-label="Controls"
         style={{

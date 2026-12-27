@@ -157,15 +157,9 @@ export class Wreck {
     const mesh = furrow(floor);
     this.track = { mesh, all: mesh.geometry.index?.count ?? 0 };
     this.bits = scraps(floor);
-    this.rest.add(
-      mesh,
-      this.bits,
-      this.flame,
-      this.smoke.mesh,
-      this.lamp,
-      ...this.steam.map((s) => s.mesh),
-    );
-    this.group.add(this.ship.group, this.rest, this.blasts.group);
+    this.rest.add(mesh, this.bits, this.flame, this.smoke.mesh, ...this.steam.map((s) => s.mesh));
+    // The lamp is always there, dark until it burns: a light more or less makes every shader again.
+    this.group.add(this.ship.group, this.rest, this.blasts.group, this.lamp);
   }
 
   /** Where it lies now, for whoever walks into it. */

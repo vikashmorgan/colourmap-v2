@@ -98,12 +98,12 @@ describe('LizardRide', () => {
     expect(screen.queryByRole('link', { name: 'Bicycle' })).toBeNull();
   });
 
-  it('puts the yellow robot in the saddle, or Shades when you swapped', async () => {
+  it('puts the yellow robot in the saddle, or Lantern when you swapped', async () => {
     expect((await mount()).opts.who).toBe('yellow');
     cleanup();
     FakeScene.made = [];
-    sessionStorage.setItem('drive.space.character', 'shades');
-    expect((await mount()).opts.who).toBe('shades');
+    sessionStorage.setItem('drive.space.character', 'lantern');
+    expect((await mount()).opts.who).toBe('lantern');
   });
 
   it('steers with one thumb while the other holds Fire', async () => {
@@ -299,7 +299,7 @@ describe('LizardRide', () => {
 
   it('shows the keys on a computer, the thumb stick on a touch screen', async () => {
     await mount();
-    expect(screen.getByTestId('keys').textContent).toMatch(/Shift superboost.*K kickflip/);
+    expect(screen.getByTestId('keys').textContent).toMatch(/Shift superboost.*X kickflip/);
     expect(screen.queryByTestId('stick-hint')).toBeNull();
     cleanup();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
