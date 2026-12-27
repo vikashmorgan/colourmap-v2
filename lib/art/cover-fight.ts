@@ -357,7 +357,10 @@ function enter(d: CoverFight, stage: number) {
   d.robots = COVER_STAGES[stage].who.map(([kind, s, at], i) => robot(d, kind, spotNear(s, at), i));
 }
 
-export function newCoverFight(stage = 0, rand: () => number = Math.random): CoverFight {
+/** Begins at a stretch; one past the last, with the tower already yours. */
+export function newCoverFight(at = 0, rand: () => number = Math.random): CoverFight {
+  const won = at >= COVER_STAGES.length;
+  const stage = won ? COVER_STAGES.length - 1 : at;
   const from = COVER_STAGES[stage].from;
   const yaw = wayAt(from);
   const d: CoverFight = {
@@ -396,6 +399,10 @@ export function newCoverFight(stage = 0, rand: () => number = Math.random): Cove
     beside: 1,
   };
   enter(d, stage);
+  if (won) {
+    d.robots = [];
+    d.yours = 0;
+  }
   return d;
 }
 

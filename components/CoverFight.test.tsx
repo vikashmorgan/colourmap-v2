@@ -6,7 +6,7 @@ class FakeScene {
   static made: FakeScene[] = [];
   static fail = false;
   pad = { x: 0, y: 0, fire: false };
-  fight = { on: true, robots: [], bolts: [], second: null };
+  fight = { stage: 1, yours: -1, on: true, robots: [], bolts: [], second: null };
   now = {} as CoverStatus;
   turn = vi.fn();
   freeze = vi.fn();
@@ -21,7 +21,7 @@ class FakeScene {
   onEvents: (e: unknown[]) => void = () => {};
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { stage: number },
+    readonly opts: { stage: number; who?: string },
   ) {
     if (FakeScene.fail) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -58,7 +58,7 @@ vi.mock('@/components/tower/music', () => ({
   },
 }));
 
-import CoverFight, { hintOf, sameLook } from './CoverFight';
+import CoverFight, { type CoverMount, hintOf, sameLook } from './CoverFight';
 
 const status = (o: Partial<CoverStatus> = {}): CoverStatus => ({
   life: 1,
@@ -86,8 +86,8 @@ const second: NonNullable<CoverStatus['second']> = {
   now: 0,
   word: null,
 };
-async function mount(onDone?: () => void) {
-  render(<CoverFight onDone={onDone} />);
+async function mount(onDone?: () => void, more: CoverMount = {}) {
+  render(<CoverFight onDone={onDone} {...more} />);
   await waitFor(() => expect(FakeScene.made).toHaveLength(1));
   const scene = FakeScene.made[0];
   await act(async () => scene.tell(status()));
@@ -191,6 +191,17 @@ describe('the way up to the tower', () => {
     expect(music.follow).toHaveBeenLastCalledWith(expect.objectContaining({ out: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Go on' }));
     expect(done).toHaveBeenCalled();
+  });
+
+  it('begins where a story says, as whom it says, and tells it of every stretch won', async () => {
+    const [onStage, onLeave] = [vi.fn(), vi.fn()];
+    const scene = await mount(undefined, { who: 'yellow', stage: 1, onStage, onLeave });
+    expect(scene.opts).toMatchObject({ stage: 1, who: 'yellow' });
+    act(() => scene.onEvents([{ type: 'clear' }]));
+    expect(onStage).toHaveBeenCalledWith(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(onLeave).toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'Leave' })).toBeNull();
   });
 
   it('says so without WebGL', async () => {

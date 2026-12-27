@@ -167,7 +167,7 @@ export class StoryScene extends RideScene {
     const up = this.phone ? UP.phone : UP.computer;
     for (let i = 0; i < up; i++) this.shelve(buildLizardMan('lizardman', this.env, i, !this.phone));
     this.shelve(buildLizardMan('chief', this.env, 0, !this.phone));
-    this.late = DUSK[step];
+    this.late = DUSK[step] ?? 1;
     this.enter(step);
     if (opts.autoplay !== false) this.start();
   }
@@ -198,7 +198,7 @@ export class StoryScene extends RideScene {
     this.place(at, yaw);
     this.world.ground.around(...at, true);
     this.tell(begin(this.tale, step));
-    if (step === 'gap' || step === 'end') this.camped(true);
+    if (step === 'gap' || step === 'tower') this.camped(true);
     this.snapCamera();
   }
 
@@ -232,7 +232,7 @@ export class StoryScene extends RideScene {
     }
     if (step === 'chief') this.stand();
     else if (step === 'camp') this.camped(false);
-    else if (step !== 'gap' && step !== 'end') this.scatter();
+    else if (step !== 'gap' && step !== 'tower') this.scatter();
   }
 
   private filmed(film: Film) {
@@ -399,7 +399,7 @@ export class StoryScene extends RideScene {
   /** The day goes, step by step; and what burns. */
   private fall(dt: number) {
     const d = this.tale;
-    this.late += (DUSK[d.step] - this.late) * (1 - Math.exp(-dt / 6));
+    this.late += ((DUSK[d.step] ?? 1) - this.late) * (1 - Math.exp(-dt / 6));
     AIR.uLate.value = this.late;
     const night = this.late ** 2;
     this.sun.intensity = MARS_SUNLIGHT.power * (1 - 0.86 * night);

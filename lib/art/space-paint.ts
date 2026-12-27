@@ -29,7 +29,8 @@ export type ShipColour =
   | 'oxblood'
   | 'plum'
   | 'olive'
-  | 'night';
+  | 'night'
+  | 'trio';
 
 /** Asked 2026-12-25: "Not full worn but textured metal we had. So clean worn and damaged is the last
  * one (current worn)". */
@@ -78,6 +79,7 @@ export const SHIP_COLOURS: { id: ShipColour; name: string; hex: string }[] = [
   { id: 'plum', name: 'Plum', hex: '#5c3048' },
   { id: 'olive', name: 'Olive', hex: '#4c5434' },
   { id: 'night', name: 'Night blue', hex: '#234a74' },
+  { id: 'trio', name: 'Sand, chrome and copper', hex: '#c6a26a' },
 ];
 
 export const SHIP_WEARS: { id: ShipWear; name: string }[] = [
@@ -128,6 +130,10 @@ export const DEFAULT_SHIP_LOOK: ShipLook = {
   neon: 'fire',
   lines: 'edges',
 };
+
+/** Your ship in the story, whatever the others are painted (asked 2026-12-27: "spaceship is sand chrome
+ * copper colour"). */
+export const STORY_SHIP_COLOUR: ShipColour = 'trio';
 
 /** Only the look out of anything that carries one (the space design does). */
 export const shipLook = ({ colour, wear, glass, engine, neon, lines }: ShipLook): ShipLook => ({

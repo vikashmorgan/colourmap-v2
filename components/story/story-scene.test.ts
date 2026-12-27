@@ -172,7 +172,7 @@ describe('the opening, drawn', () => {
     run(0.2);
     expect(s.tale.film?.id).toBe('arrive');
     run(FILM_TIME.arrive + 0.2);
-    expect(told.at(-1)).toEqual({ type: 'step', step: 'end' });
+    expect(told.at(-1)).toEqual({ type: 'step', step: 'tower' });
   });
 
   it('says nothing to an answer nobody asked for', () => {

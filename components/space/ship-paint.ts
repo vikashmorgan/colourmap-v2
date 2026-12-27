@@ -100,6 +100,7 @@ uniform vec3 uWearUnder;
 uniform vec2 uWearSpan;
 uniform vec2 uWear;
 uniform float uCast;
+uniform float uTrio;
 uniform vec3 uNeon;
 uniform float uLines;
 float castHeight;
@@ -212,7 +213,29 @@ if (uLines > 0.5) {
 }
 `;
 
+// Three metals on one ship, from where each point sits: a chrome nose, a copper collar behind it and
+// copper wing tips with a chrome line, and sand paint for the rest.
+const TRIO_COLOUR = `
+vec2 trioMetal = vec2(-1.0);
+if (uTrio > 0.0) {
+  float trioNose = (vWearAt.z - uWearSpan.x) / max(uWearSpan.y - uWearSpan.x, 0.001);
+  float trioOut = abs(vWearAt.x) / uTrio;
+  float trioSoftN = max(fwidth(trioNose), 0.0015);
+  float trioSoftO = max(fwidth(trioOut), 0.0015);
+  float trioChrome = smoothstep(0.7 - trioSoftN, 0.7 + trioSoftN, trioNose);
+  trioChrome = max(trioChrome, smoothstep(0.69 - trioSoftO, 0.69 + trioSoftO, trioOut));
+  float trioCopper = smoothstep(0.62 - trioSoftN, 0.62 + trioSoftN, trioNose)
+    * (1.0 - smoothstep(0.7 - trioSoftN, 0.7 + trioSoftN, trioNose));
+  trioCopper = max(trioCopper, smoothstep(0.73 - trioSoftO, 0.73 + trioSoftO, trioOut));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.79, 0.77), trioChrome);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.29, 0.13), trioCopper);
+  float trioBare = max(trioChrome, trioCopper);
+  trioMetal = mix(vec2(-1.0), vec2(1.0, mix(0.09, 0.24, trioCopper)), step(0.5, trioBare));
+}
+`;
+
 const WEAR_ROUGHNESS = `
+if (trioMetal.x > 0.0) roughnessFactor = trioMetal.y;
 roughnessFactor = mix(roughnessFactor, clamp(max(roughnessFactor, 0.2) + 0.32 * (0.75 - castTone), 0.12, 0.7), uCast);
 roughnessFactor = mix(roughnessFactor, clamp(max(roughnessFactor, uWearMetal.x) + wearRough, 0.08, 1.0), wearAll);
 roughnessFactor = mix(roughnessFactor, uWearMetal.y, wearBare);
@@ -227,6 +250,8 @@ interface Skin {
   cast: boolean;
   neon: THREE.Color;
   lines: ShipLines;
+  /** How far out its wings reach, when it wears sand, chrome and copper; 0 in one colour. */
+  trio: { value: number };
 }
 
 /** Lets one hull material weather. */
@@ -234,13 +259,14 @@ function wearMaterial(
   m: THREE.MeshStandardMaterial,
   wear: Wear,
   span: THREE.Vector2,
-  { cast, neon, lines }: Skin,
+  { cast, neon, lines, trio }: Skin,
 ) {
   // Bare chrome and other mirror metal has no paint to flake: it tarnishes brown.
   const mirror = m.metalness > 0.95;
   const uniforms = {
     uWear: wear,
     uCast: { value: cast ? 1 : 0 },
+    uTrio: trio,
     uNeon: { value: neon },
     uLines: { value: LINES[lines] },
     uWearSpan: { value: span },
@@ -251,7 +277,7 @@ function wearMaterial(
     },
   };
   m.userData.wear = wear;
-  m.userData.skin = { cast, neon, lines };
+  m.userData.skin = { cast, neon, lines, trio };
   // A hull with a skin of its own (hull-skin.ts) keeps it: the wear is laid over its plates.
   const own = m.userData.hull ? { skin: m.onBeforeCompile, key: m.customProgramCacheKey() } : null;
   m.onBeforeCompile = (s, renderer) => {
@@ -266,7 +292,7 @@ function wearMaterial(
       .replace('#include <common>', `#include <common>\n${NOISE}\nuniform vec3 uWearMetal;`)
       .replace(
         '#include <color_fragment>',
-        `#include <color_fragment>\n${CAST_COLOUR}\n${WEAR_COLOUR}`,
+        `#include <color_fragment>\n${TRIO_COLOUR}\n${CAST_COLOUR}\n${WEAR_COLOUR}`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -275,6 +301,7 @@ function wearMaterial(
       .replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
+if (trioMetal.x > 0.0) metalnessFactor = trioMetal.x;
 metalnessFactor = mix(metalnessFactor, uWearMetal.z, wearBare) * (1.0 - 0.6 * wearBurn);`,
       )
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${CAST_BUMP}`)
@@ -306,7 +333,14 @@ export function weather(
     scale = 1,
     neon = new THREE.Color(0),
     lines = 'edges',
-  }: { finish?: ShipWear; scale?: number; neon?: THREE.Color; lines?: ShipLines } = {},
+    colour,
+  }: {
+    finish?: ShipWear;
+    scale?: number;
+    neon?: THREE.Color;
+    lines?: ShipLines;
+    colour?: ShipColour;
+  } = {},
 ): (damage: number) => void {
   ship.updateMatrixWorld(true);
   const toShip = new THREE.Matrix4().makeScale(scale, scale, scale);
@@ -315,6 +349,7 @@ export function weather(
   const p = new THREE.Vector3();
   const span = new THREE.Vector2(Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY);
   const wear: Wear = { value: new THREE.Vector2(finish === 'damaged' ? 1 : 0, 0) };
+  const trio = { value: 0 };
   const done = new Set<THREE.Material>();
   ship.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial)) return;
@@ -328,11 +363,17 @@ export function weather(
         .toArray(out, i * 3);
       span.x = Math.min(span.x, p.z);
       span.y = Math.max(span.y, p.z);
+      if (colour === 'trio') trio.value = Math.max(trio.value, Math.abs(p.x));
     }
     o.geometry.setAttribute('wearAt', new THREE.BufferAttribute(out, 3));
     if (done.has(o.material)) return;
     done.add(o.material);
-    wearMaterial(o.material, wear, span, { cast: finish === 'worn', neon, lines });
+    wearMaterial(o.material, wear, span, {
+      cast: finish === 'worn',
+      neon,
+      lines,
+      trio,
+    });
   });
   return (damage) => {
     wear.value.y = Math.max(0, Math.min(1, damage));

@@ -7,6 +7,7 @@ import { loadMods, loadSpaceDesign, MARK_EDGE } from '@/components/SpaceFlight';
 import type { SpaceScene, SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import type { BattleEvent } from '@/lib/art/space';
+import { STORY_SHIP_COLOUR } from '@/lib/art/space-paint';
 import { FIGHT, FIGHT_LINES, lineAt } from '@/lib/art/story';
 import { WEATHERS } from '@/lib/art/weather';
 import { useHold } from '@/lib/hooks/use-hold';
@@ -107,7 +108,7 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
               WEATHERS.map((w) => w.id),
             ),
           ),
-          design: loadSpaceDesign(),
+          design: { ...loadSpaceDesign(), colour: STORY_SHIP_COLOUR },
           mods: loadMods(),
         });
         sceneRef.current = scene;

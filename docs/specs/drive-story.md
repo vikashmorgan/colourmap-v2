@@ -23,7 +23,7 @@ outpost." "But very desert vibey. And it's a small outpost in the rocks hidden."
 
 ## The opening
 
-One line of story runs through seven steps. Every step but the crash can be played again on its own.
+One line of story runs through these steps. Every step but the crash can be played again on its own.
 
 1. **The fight.** Space, with Mars filling the sky ahead. Shoot down three pirates.
 2. **The point.** A marker, near Mars. Fly to it. On the way in a gold shot, from nobody you know, takes
@@ -46,8 +46,12 @@ One line of story runs through seven steps. Every step but the crash can be play
    with washing on it. The lizard men stand round the fire. It is almost night, so that the domes glow. Beside it the chief shows you the mountain under the low sun, where machines
    took the radio tower, and then the smoke in the rocks, where there are people. Nothing attacks here.
 8. **The first village.** A small pirate outpost, hidden in a gap in the rocks: one thread of smoke and
-   a little fire light. As you step in, the opening ends. What comes next
-   is not in yet; the order planned is the outpost, then the radio tower.
+   a little fire light. You step in, and one page of words takes you on: a dead radio, and the red light
+   on the mountain. Walking about in the outpost is not in the story yet.
+9. **The first mission: the radio tower.** Asked 2026-12-27 for "game link and first mission and story
+   mode. Make sure it plays with character I made. Save checkpoints." The way up the mountain from cover
+   (`drive-tower-cover.md`), as the yellow robot: four stretches of the Robot Mafia, then up the tower and
+   out to the view. **Go on** there ends what is made so far.
 
 - **How they hold themselves.** Each lizard man has a stance of his own. The bare one is folded low over
   his front leg, blade back. The one with the scarf has his weight on one hip and his cleaver over his
@@ -69,6 +73,9 @@ One line of story runs through seven steps. Every step but the crash can be play
   upright phone it sees wider, so that what matters stays in the picture.
 - **Words.** He tells it himself, first person, few words, dry and warm, at the bottom of the
   picture. Nothing is said over the wide view. No names from other games.
+- **Your ship.** In the story it is sand, chrome and copper, whatever you chose elsewhere (asked 2026-12-27:
+  "spaceship is sand chrome copper colour"): sand paint, a chrome nose with a copper collar, copper wing
+  tips behind a chrome line. Its shape, reactors and neon stay yours.
 - **Who you are.** The yellow robot (`yellow`), whoever is chosen in the rest of the game. Chosen by Vikash
   2026-12-27: "He doesn't know who he is". He wakes with a man's memories and no name. The memories and what
   he feels are his own and he never doubts them; what he looks for is the name. The chief's question is the
@@ -84,7 +91,9 @@ space battle keeps its own music and effects.
 
 ## Saving
 
-- The step you have reached is kept on the device after every step (`drive.story`). Coming back, the
+- The step you have reached is kept on the device after every step (`drive.story`). On the mountain every
+  stretch you win is a step of its own, and so is the tower once it is yours. **Leave** goes back to the
+  first screen and loses nothing but the stretch you are in. Coming back, the
   first screen says **Continue**, with the step's name, and offers to start over.
 - **Sign in once.** The first screen and the last one have "Continue with Google". It never blocks
   playing. Signed in, the same save is also kept in your account (table `user_prefs`, key

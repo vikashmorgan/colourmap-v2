@@ -349,6 +349,15 @@ describe('the Robot Mafia', () => {
     expect(Math.hypot(d.you.pos[0] - VIEW[0], d.you.pos[1] - VIEW[1])).toBeLessThan(1.5);
   });
 
+  it('can begin with the tower already yours', () => {
+    const d = newCoverFight(COVER_STAGES.length);
+    expect(d.robots).toEqual([]);
+    expect(d.yours).toBe(0);
+    run(d, WAKES.till + 1);
+    expect(d.on).toBe(false);
+    expect(d.over).toBe('none');
+  });
+
   it('begins the same stretch again when you fall', () => {
     const d = againFrom({ ...hidden(1), over: 'lost' });
     expect(d.stage).toBe(1);

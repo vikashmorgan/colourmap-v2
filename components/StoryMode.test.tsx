@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, Step } from '@/lib/art/story';
+import type { CoverMount } from './CoverFight';
 
 const parts = vi.hoisted(() => ({
   start: vi.fn(),
@@ -12,6 +13,13 @@ const parts = vi.hoisted(() => ({
     onEnd: () => void;
   },
   down: () => {},
+  climb: null as null | CoverMount,
+}));
+vi.mock('./CoverFight', () => ({
+  default: (p: CoverMount) => {
+    parts.climb = p;
+    return <p>climb {p.stage}</p>;
+  },
 }));
 vi.mock('./story/score', () => ({
   Score: class {
@@ -71,10 +79,20 @@ describe('story mode', () => {
     act(() => parts.desert?.onStep('walk'));
     expect(loadStory()?.step).toBe('chief');
     act(() => parts.desert?.onAnswer('neither'));
-    act(() => parts.desert?.onStep('end'));
+    act(() => parts.desert?.onStep('tower'));
     act(() => parts.desert?.onEnd());
+    expect(loadStory()).toMatchObject({ step: 'tower', who: 'neither' });
+    // The first mission, as the yellow robot, a save for every stretch.
+    fireEvent.click(screen.getByRole('button', { name: 'Go up the mountain' }));
+    expect(screen.getByText('climb 0')).toBeTruthy();
+    expect(parts.climb?.who).toBe('yellow');
+    act(() => parts.climb?.onStage?.(1));
+    expect(loadStory()?.step).toBe('bend');
+    act(() => parts.climb?.onStage?.(4));
+    expect(loadStory()?.step).toBe('top');
+    act(() => parts.climb?.onDone?.());
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
-    expect(loadStory()).toMatchObject({ step: 'end', who: 'neither' });
+    expect(loadStory()).toMatchObject({ step: 'done', who: 'neither' });
   });
 
   it('goes on where you were, by name', async () => {
@@ -97,11 +115,23 @@ describe('story mode', () => {
   });
 
   it('shows the end again to whoever has been there', async () => {
-    saved({ step: 'end', run: 1 });
+    saved({ step: 'done', run: 1 });
     render(<StoryMode />);
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The outpost/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The radio tower is yours/ }));
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
+  });
+
+  it('leaves the mountain for the first screen, and goes on at the same stretch', async () => {
+    saved({ step: 'ledge', run: 1 });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The Boxer/ }));
+    expect(screen.getByText('climb 2')).toBeTruthy();
+    act(() => parts.climb?.onStage?.(3));
+    act(() => parts.climb?.onLeave?.());
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The Boss/ }));
+    expect(screen.getByText('climb 3')).toBeTruthy();
   });
 
   it('asks for Google once, comes back here, and says when it failed', async () => {

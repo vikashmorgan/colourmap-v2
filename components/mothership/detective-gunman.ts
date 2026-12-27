@@ -16,9 +16,9 @@ import {
   FALLEN,
   mixPose,
 } from '@/lib/art/cover-poses';
-import { footAt, paceAt } from '@/lib/art/detective-walk';
+import { ANKLE, footAt, paceAt } from '@/lib/art/detective-walk';
 import { CHAMBERS, type DetectiveGun, detectiveGun } from './detective-gun';
-import { type Bent, CLOSED, DetectivePuppet, turnTo } from './detective-puppet';
+import { type Bent, CLOSED, DetectivePuppet, type Puppet, turnTo } from './detective-puppet';
 import { bend } from './lantern-suit';
 
 export interface GunmanState {
@@ -38,9 +38,8 @@ export type PartId = (typeof PARTS)[number];
 
 /** How long the gun kicks, a hit shakes him, loading takes, and going down does (s). */
 export const TIMES = { kick: 0.28, hit: 0.55, reload: 1.7, fall: 1.1, rise: 1.3 } as const;
-/** Where his spine bends over the hips, and from the chest's foot to the eyes (m). */
+/** Where his spine bends over the hips (m). */
 const WAIST = 0.14;
-const EYES = 0.7;
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -56,7 +55,6 @@ const toward = (yaw: number, pitch: number) => angles(-pitch, yaw, 0);
 export class Gunman {
   readonly group = new THREE.Group();
   readonly gun: DetectiveGun;
-  readonly puppet: DetectivePuppet;
   /** Shots fired since he last loaded. */
   spent = 0;
   private pose: CoverPose | null = null;
@@ -87,8 +85,11 @@ export class Gunman {
     gun: v(),
   };
 
-  constructor(env: THREE.Texture | null = null) {
-    this.puppet = new DetectivePuppet(env);
+  /** `puppet`: whose body it is, when it is not the detective's. */
+  constructor(
+    env: THREE.Texture | null = null,
+    readonly puppet: Puppet = new DetectivePuppet(env),
+  ) {
     this.gun = detectiveGun(env);
     this.group.name = 'detective-gunman';
     this.group.add(this.puppet.rig.root, this.gun.group);
@@ -272,7 +273,7 @@ export class Gunman {
       .copy(angles(p.head[0], p.head[1], p.head[2]))
       .slerp(chest.quaternion.clone().invert().multiply(look), p.aim);
 
-    const eyes = v(0, EYES, 0.05).applyMatrix4(chest.matrix);
+    const eyes = v(0, build.eyes, 0.05).applyMatrix4(chest.matrix);
     const from = (at: readonly number[]) =>
       v(at[0], at[1], at[2]).applyQuaternion(body).add(hips.position);
 
@@ -355,6 +356,8 @@ export class Gunman {
       const s = i === 0 ? 1 : -1;
       const hip = v(s * build.hip[0], build.hip[1], 0).applyMatrix4(hips.matrix);
       const to = v(...f.at);
+      // The poses are made for the detective's ankles.
+      to.y += build.sole - ANKLE;
       // A foot out in front lifts the knee; one behind puts it to the ground.
       const ahead = to.clone().sub(hip).applyQuaternion(back).z;
       const way = (f.turn + p.face) / 2 + s * p.knees[i];

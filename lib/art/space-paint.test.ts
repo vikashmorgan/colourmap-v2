@@ -15,10 +15,10 @@ const light = (hex: string) =>
   [1, 3, 5].reduce((n, i) => n + Number.parseInt(hex.slice(i, i + 2), 16), 0);
 
 describe('ship paint', () => {
-  it('offers five metals, then seven light shades and the eight deep ones', () => {
-    expect(SHIP_COLOURS).toHaveLength(20);
-    expect(new Set(SHIP_COLOURS.map((c) => c.id)).size).toBe(20);
-    expect(new Set(SHIP_COLOURS.map((c) => c.hex)).size).toBe(20);
+  it('offers five metals, then seven light shades, the eight deep ones, and the story’s three in one', () => {
+    expect(SHIP_COLOURS).toHaveLength(21);
+    expect(new Set(SHIP_COLOURS.map((c) => c.id)).size).toBe(21);
+    expect(new Set(SHIP_COLOURS.map((c) => c.hex)).size).toBe(21);
     expect(SHIP_COLOURS.slice(0, 5).map((c) => c.id)).toEqual([
       'chrome',
       'oldChrome',

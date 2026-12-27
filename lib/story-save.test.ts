@@ -45,6 +45,8 @@ describe('a save', () => {
       who: 'neither',
     });
     expect(parseSave({ step: 'gap', run: 2, who: 'x' })).toEqual({ step: 'gap', run: 2 });
+    // From before the first mission: the opening's last step leads up the mountain now.
+    expect(parseSave({ step: 'end', run: 2 })).toEqual({ step: 'tower', run: 2 });
     for (const bad of [
       null,
       'gap',

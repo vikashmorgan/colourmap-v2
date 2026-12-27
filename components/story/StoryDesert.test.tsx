@@ -34,8 +34,10 @@ class FakeScene {
   dispose = vi.fn();
   now = () => base;
   who: string;
-  constructor(_c: HTMLCanvasElement, opts: { step: Step; who: string }) {
+  ship: string;
+  constructor(_c: HTMLCanvasElement, opts: { step: Step; who: string; ship: { colour: string } }) {
     this.who = opts.who;
+    this.ship = opts.ship.colour;
     if (FakeScene.broken) throw new Error('no WebGL');
     this.tale = { step: opts.step, film: opts.step === 'crash' ? { id: 'crash' } : null };
     FakeScene.made.push(this);
@@ -134,6 +136,10 @@ describe('the desert', () => {
     expect(s.who).toBe('yellow');
   });
 
+  it('comes down in the ship of sand, chrome and copper', async () => {
+    expect((await mount()).ship).toBe('trio');
+  });
+
   it('starts the step again when you go down', async () => {
     const s = await mount();
     show(s, { lost: true });
@@ -146,8 +152,8 @@ describe('the desert', () => {
     act(() => s.onTale({ type: 'step', step: 'ambush' }));
     expect(calls.onStep).toHaveBeenLastCalledWith('ambush');
     expect(calls.onEnd).not.toHaveBeenCalled();
-    act(() => s.onTale({ type: 'step', step: 'end' }));
-    expect(calls.onStep).toHaveBeenLastCalledWith('end');
+    act(() => s.onTale({ type: 'step', step: 'tower' }));
+    expect(calls.onStep).toHaveBeenLastCalledWith('tower');
     expect(calls.onEnd).toHaveBeenCalled();
     s.onRoar(0.5);
     s.onHit();

@@ -9,6 +9,7 @@ import { SpaceSound } from '@/components/space/sound';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { rideCue } from '@/lib/art/lizard-sound';
 import { type Weapon, weaponName } from '@/lib/art/ride-saber';
+import { STORY_SHIP_COLOUR } from '@/lib/art/space-paint';
 import { type Answer, type DesertEvent, type Step, TALK } from '@/lib/art/story';
 import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
@@ -96,7 +97,7 @@ export default function StoryDesert({
         const scene = new StoryScene(canvas, {
           step: first.current,
           who: 'yellow',
-          ship: loadSpaceDesign(),
+          ship: { ...loadSpaceDesign(), colour: STORY_SHIP_COLOUR },
           parts: shipParts(
             loadDesign(
               window.localStorage,
@@ -112,7 +113,7 @@ export default function StoryDesert({
         scene.onTale = (e) => {
           follow(score, e);
           if (e.type !== 'step') return;
-          if (e.step === 'end') calls.current.onEnd();
+          if (e.step === 'tower') calls.current.onEnd();
           calls.current.onStep(e.step);
         };
         follow(score, { type: 'step', step: scene.tale.step });

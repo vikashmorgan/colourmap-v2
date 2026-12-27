@@ -18,7 +18,9 @@ export interface StorySave {
 
 export function parseSave(raw: unknown): StorySave | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { step, run, who } = raw as Record<string, unknown>;
+  const { step: kept, run, who } = raw as Record<string, unknown>;
+  // The opening's old last step, from before there was a mission after it.
+  const step = kept === 'end' ? 'tower' : kept;
   if (!isStep(step) || typeof run !== 'number' || !Number.isFinite(run)) return null;
   return isAnswer(who) ? { step, run, who } : { step, run };
 }

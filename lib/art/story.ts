@@ -15,7 +15,12 @@ export const STEPS = [
   'chief',
   'camp',
   'gap',
-  'end',
+  'tower',
+  'bend',
+  'ledge',
+  'boss',
+  'top',
+  'done',
 ] as const;
 export type Step = (typeof STEPS)[number];
 export const STEP_NAMES: Record<Step, string> = {
@@ -27,8 +32,17 @@ export const STEP_NAMES: Record<Step, string> = {
   chief: 'The chief',
   camp: 'The lizard men’s camp',
   gap: 'The gap in the rocks',
-  end: 'The outpost',
+  tower: 'The radio tower',
+  bend: 'The long bend',
+  ledge: 'The Boxer’s ledge',
+  boss: 'The Boss',
+  top: 'Up the tower',
+  done: 'The radio tower is yours',
 };
+/** The first mission, by the stretches of the way up (lib/art/cover-fight.ts): a save for each. */
+export const CLIMB = ['tower', 'bend', 'ledge', 'boss', 'top'] as const satisfies Step[];
+/** Which stretch a step begins, or -1 for one that is not on the mountain. */
+export const stretchOf = (step: Step) => CLIMB.indexOf(step as (typeof CLIMB)[number]);
 export const isStep = (v: unknown): v is Step => STEPS.includes(v as Step);
 export const after = (a: Step, b: Step) => STEPS.indexOf(a) > STEPS.indexOf(b);
 
@@ -159,7 +173,7 @@ export function startOf(step: Step): { at: Vec2; yaw: number } {
       return { at, yaw: toward(at, CAMP) };
     }
     case 'gap':
-    case 'end': {
+    case 'tower': {
       const at = beside(5.4);
       return { at, yaw: toward(at, GAP) };
     }
@@ -184,7 +198,7 @@ export function goalOf(d: Desert): { name: string; at: Vec2 } | null {
 }
 
 /** 0 the gold of the crash, 1 dusk. */
-export const DUSK: Record<Step, number> = {
+export const DUSK: Partial<Record<Step, number>> = {
   fight: 0,
   crash: 0,
   walk: 0,
@@ -193,7 +207,7 @@ export const DUSK: Record<Step, number> = {
   chief: 0.6,
   camp: 0.92,
   gap: 0.96,
-  end: 1,
+  tower: 1,
 };
 
 /** A step begins, the first one or the next. */
@@ -223,7 +237,7 @@ function filmOver(d: Desert, film: Film, out: DesertEvent[]) {
     enter(d, 'gap', out);
     play(d, 'gap', out);
   }
-  if (film === 'arrive') enter(d, 'end', out);
+  if (film === 'arrive') enter(d, 'tower', out);
 }
 
 function send(d: Desert, out: DesertEvent[]) {
@@ -247,7 +261,7 @@ export function stepDesert(
   dt: number,
 ): DesertEvent[] {
   const out: DesertEvent[] = [];
-  if (d.lost || d.step === 'end') return out;
+  if (d.lost || d.step === 'tower') return out;
   if (d.film) {
     d.film.t += dt;
     if (d.film.t >= FILM_TIME[d.film.id]) filmOver(d, d.film.id, out);
@@ -299,6 +313,14 @@ export interface Line {
   /** Who speaks; left out, you do. */
   who?: string;
 }
+
+/** Between the pirates' fire and the mountain, and once the tower is yours. */
+export const ROAD = [
+  'The pirates had a fire and a dead radio. They pointed at the red light on the mountain. Nobody offered to come.',
+  'So I went up.',
+];
+export const TOWER_WON =
+  'The machines are quiet. Under the quiet there is one tone, and it does not come from Mars.';
 
 /** What the chief is called over his words. */
 export const CHIEF_NAME = 'The chief';

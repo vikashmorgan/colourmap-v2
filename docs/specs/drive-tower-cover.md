@@ -13,7 +13,7 @@ the first mission, before there is a light blade.
 
 ## You
 
-- The detective with his sidearm: seven shots, then he fills it himself, sooner behind cover.
+- The detective (in the story the yellow robot, in the same poses) with his sidearm: seven shots, then he fills it himself, sooner behind cover.
 - Left thumb walks. Right thumb aims. Hold **Fire** to come out and shoot, let go to hide.
 - Walk up to a rock or a scrap wall and he hides behind it: back against a high one, crouched behind a low one. At its
   end he leans round the edge; in the middle of a low one he rises over the top.
@@ -91,6 +91,8 @@ It follows the same Sound switch as the rest.
 
 ## Mounting it
 
-`<CoverFight onDone={…} />`; `onDone` is called when you go on from the view. `?stage=1` (to 3)
+`<CoverFight onDone={…} />`; `onDone` is called when you go on from the view. A story also gives `who`,
+the `stage` to begin with (one past the last: the tower is already yours), `onStage` for every stretch won,
+and `onLeave`. `?stage=1` (to 3)
 opens a later stretch, for looking at it. `/radio-tower` shows it; the blade version of the mission stays in
 `BladeDuel tower` for when he has a light blade.

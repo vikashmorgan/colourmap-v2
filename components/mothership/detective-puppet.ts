@@ -18,6 +18,8 @@ const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** His measures in the body's own metres, for whoever works out where his joints go. */
 export interface Build {
+  /** From the chest's foot to between the eyes. */
+  eyes: number;
   arm: [number, number];
   leg: [number, number];
   /** From the hips' middle to a hip joint, and from the chest's foot to a shoulder. */
@@ -64,7 +66,68 @@ export function turnTo(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: 
   );
 }
 
-export class DetectivePuppet {
+/** The bones of anybody who can be laid along a stance: left, then right. */
+export interface Bones {
+  root: THREE.Object3D;
+  hips: THREE.Object3D;
+  chest: THREE.Object3D;
+  head: THREE.Object3D;
+  arms: { group: THREE.Object3D; low: THREE.Object3D; tip: THREE.Object3D }[];
+  legs: { group: THREE.Object3D; low: THREE.Object3D; tip: THREE.Object3D }[];
+}
+
+/** Whoever holds a gun and hides behind stones: his body, moved by where his joints should be. */
+export interface Puppet {
+  readonly rig: { root: THREE.Object3D; joints: Pick<Bones, 'arms' | 'legs'> };
+  readonly build: Build;
+  /** Turns hand `i` just so, with `palm` the middle of what it holds. Gives where the wrist is. */
+  hand(i: number, palm: THREE.Vector3, turned: THREE.Quaternion): THREE.Vector3;
+  pose(p: Stance, t: number, dt: number): void;
+}
+
+/** Lays bones that stand `fit` times their own size along a stance, the hands turned as in `grips`. */
+export function layBones(b: Bones, p: Stance, fit: number, grips: readonly THREE.Quaternion[]) {
+  const { hips, chest, head } = b;
+  hips.position.copy(p.hips.position).divideScalar(fit);
+  hips.quaternion.copy(p.hips.quaternion);
+  // The chest turns on the waist, which is higher than the bone it turns.
+  const foot = v(0, chest.userData.rest ?? chest.position.y, 0);
+  chest.userData.rest ??= chest.position.y;
+  const back = hips.quaternion.clone().invert();
+  chest.position
+    .copy(foot)
+    .multiplyScalar(fit)
+    .applyQuaternion(p.chest.quaternion)
+    .add(p.chest.position)
+    .sub(p.hips.position)
+    .divideScalar(fit)
+    .applyQuaternion(back);
+  chest.quaternion.copy(back).multiply(p.chest.quaternion);
+  head.quaternion.copy(p.head.quaternion);
+  const lay = (
+    joint: Bones['arms'][number],
+    up: THREE.Quaternion,
+    to: Bent,
+    knee: boolean,
+    end: THREE.Quaternion,
+  ) => {
+    const across = v().crossVectors(to.to.clone().sub(to.from), to.pole);
+    if (knee) across.negate();
+    if (across.lengthSq() < 1e-8) across.set(1, 0, 0);
+    const x = v(1, 0, 0);
+    const high = turnTo(joint.low.position, x, to.mid.clone().sub(to.from), across);
+    const low = turnTo(joint.tip.position, x, to.to.clone().sub(to.mid), across);
+    joint.group.quaternion.copy(up).invert().multiply(high);
+    joint.low.quaternion.copy(high).invert().multiply(low);
+    joint.tip.quaternion.copy(low).invert().multiply(end);
+  };
+  for (const i of [0, 1]) {
+    lay(b.legs[i], p.hips.quaternion, p.legs[i], true, p.feet[i]);
+    lay(b.arms[i], p.chest.quaternion, p.arms[i], false, grips[i]);
+  }
+}
+
+export class DetectivePuppet implements Puppet {
   readonly rig: DetectiveRig;
   readonly build: Build;
   /** What all of him is made of. */
@@ -97,6 +160,7 @@ export class DetectivePuppet {
       shoulder: [shoulder.x * fit, shoulder.y * fit],
       sole: feet * fit,
       wrist: Math.hypot(...HOLD) * fit,
+      eyes: 0.7 * fit,
     };
   }
 
@@ -133,44 +197,9 @@ export class DetectivePuppet {
 
   pose(p: Stance, t: number, dt: number) {
     const { rig } = this;
-    const { hips, chest, head } = rig;
-    hips.position.copy(p.hips.position).divideScalar(this.fit);
-    hips.quaternion.copy(p.hips.quaternion);
-    // The chest turns on the waist, which is higher than the bone it turns.
-    const foot = v(0, chest.userData.rest ?? chest.position.y, 0);
-    chest.userData.rest ??= chest.position.y;
-    const back = hips.quaternion.clone().invert();
-    chest.position
-      .copy(foot)
-      .multiplyScalar(this.fit)
-      .applyQuaternion(p.chest.quaternion)
-      .add(p.chest.position)
-      .sub(p.hips.position)
-      .divideScalar(this.fit)
-      .applyQuaternion(back);
-    chest.quaternion.copy(back).multiply(p.chest.quaternion);
-    head.quaternion.copy(p.head.quaternion);
-
-    const lay = (
-      joint: { group: THREE.Object3D; low: THREE.Object3D; tip: THREE.Object3D },
-      up: THREE.Quaternion,
-      b: Bent,
-      knee: boolean,
-      end: THREE.Quaternion,
-    ) => {
-      const across = v().crossVectors(b.to.clone().sub(b.from), b.pole);
-      if (knee) across.negate();
-      if (across.lengthSq() < 1e-8) across.set(1, 0, 0);
-      const x = v(1, 0, 0);
-      const high = turnTo(joint.low.position, x, b.mid.clone().sub(b.from), across);
-      const low = turnTo(joint.tip.position, x, b.to.clone().sub(b.mid), across);
-      joint.group.quaternion.copy(up).invert().multiply(high);
-      joint.low.quaternion.copy(high).invert().multiply(low);
-      joint.tip.quaternion.copy(low).invert().multiply(end);
-    };
+    layBones({ ...rig, ...rig.joints }, p, this.fit, this.grips);
+    const back = p.hips.quaternion.clone().invert();
     const thighs = [0, 1].map((i) => {
-      lay(rig.joints.legs[i], p.hips.quaternion, p.legs[i], true, p.feet[i]);
-      lay(rig.joints.arms[i], p.chest.quaternion, p.arms[i], false, this.grips[i]);
       const l = p.legs[i];
       const high = l.mid.clone().sub(l.from).applyQuaternion(back);
       const low = l.to.clone().sub(l.mid).applyQuaternion(back);

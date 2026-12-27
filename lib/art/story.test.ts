@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { COVER_STAGES } from './cover-fight';
 import {
   begin,
   after as beyond,
   CAMP,
   CHIEF_TIME,
+  CLIMB,
   CREST,
   type Desert,
   type DesertEvent,
@@ -23,6 +25,7 @@ import {
   STEPS,
   startOf,
   stepDesert,
+  stretchOf,
   TALK,
 } from './story';
 
@@ -115,7 +118,7 @@ describe('the steps', () => {
     const d = newDesert('gap');
     expect(goalOf(d)?.at).toEqual(GAP);
     expect(films(run(d, 0.1, { you: GAP }))).toEqual(['arrive']);
-    expect(steps(run(d, FILM_TIME.arrive + 0.2))).toEqual(['end']);
+    expect(steps(run(d, FILM_TIME.arrive + 0.2))).toEqual(['tower']);
     expect(run(d, 5, { down: true })).toEqual([]);
   });
 
@@ -127,6 +130,15 @@ describe('the steps', () => {
     expect(run(d, 5)).toEqual([]);
     begin(d, 'sand');
     expect(d.lost).toBe(false);
+  });
+
+  it('go up the mountain by its stretches, each one a place to go on from', () => {
+    expect(CLIMB).toHaveLength(COVER_STAGES.length + 1);
+    expect(CLIMB.map(stretchOf)).toEqual([0, 1, 2, 3, 4]);
+    expect(stretchOf('gap')).toBe(-1);
+    expect(stretchOf('done')).toBe(-1);
+    for (const [i, s] of CLIMB.entries()) expect(beyond(s, CLIMB[i - 1] ?? 'gap')).toBe(true);
+    expect(beyond('done', 'top')).toBe(true);
   });
 
   it('do nothing for a skip when no film runs', () => {

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { Rings, Sparks, Streaks } from '@/components/blade/light';
 import { glowSprite } from '@/components/drive/vehicles';
 import { Gunman } from '@/components/mothership/detective-gunman';
+import { YellowPuppet } from '@/components/mothership/yellow-puppet';
 import { freeAll } from '@/components/space/arena-kit';
 import { AIR, skyToward } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT, marsWorld } from '@/components/space/mars-props';
@@ -135,6 +136,8 @@ export interface CoverOpts {
   stage?: number;
   light?: boolean;
   autoplay?: boolean;
+  /** Who you are: the detective, unless a story says so. */
+  who?: 'detective' | 'yellow';
   rand?: () => number;
 }
 
@@ -238,7 +241,8 @@ export class CoverScene {
     const sky = new THREE.HemisphereLight(L.sky, L.sand, L.fill * (1 - 0.35 * DUSK));
     this.scene.add(this.sun, this.sun.target, sky);
 
-    this.you = new Gunman(env);
+    this.you =
+      opts.who === 'yellow' ? new Gunman(env, new YellowPuppet(env, !opts.light)) : new Gunman(env);
     this.shards = new Shards(env);
     this.struck.renderOrder = 7;
     this.field.add(this.you.group, this.shards.mesh, this.struck);

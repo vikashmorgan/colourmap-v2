@@ -16,7 +16,7 @@ import {
   useState,
 } from 'react';
 import LongSecond from '@/components/cover/LongSecond';
-import type { CoverScene, CoverStatus } from '@/components/cover/scene';
+import type { CoverOpts, CoverScene, CoverStatus } from '@/components/cover/scene';
 import { CoverAudio } from '@/components/cover/sound';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
@@ -67,10 +67,21 @@ export function hintOf(s: CoverStatus, on: boolean): string {
     : 'Hold Fire to come out and shoot';
 }
 
-/**
- * `onDone`: when the way up is free, for a story that goes on from there.
- */
-export default function CoverFight({ onDone }: { onDone?: () => void }) {
+/** For a story that mounts it; alone it begins where the address says. */
+export interface CoverMount {
+  /** Who goes up. */
+  who?: CoverOpts['who'];
+  /** The stretch it begins with; one past the last is the way up the tower itself. */
+  stage?: number;
+  /** A stretch is won: the next one's number, to keep. */
+  onStage?: (stage: number) => void;
+  /** Leave, in place of the way back to the fights. */
+  onLeave?: () => void;
+  /** You go on from the view at the top. */
+  onDone?: () => void;
+}
+
+export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone }: CoverMount) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<CoverScene | null>(null);
   const [status, setStatus] = useState<CoverStatus>(START);
@@ -82,6 +93,10 @@ export default function CoverFight({ onDone }: { onDone?: () => void }) {
   const [struck, setStruck] = useState(0);
   const keys = useRef(new Set<string>());
   const walkPad = useRef({ x: 0, y: 0 });
+  /** As it was mounted: a step kept on the way does not begin it again. */
+  const first = useRef({ who, begin });
+  const won = useRef(onStage);
+  won.current = onStage;
 
   const fire = useCallback((on: boolean) => {
     if (sceneRef.current) sceneRef.current.pad = { ...sceneRef.current.pad, fire: on };
@@ -148,10 +163,11 @@ export default function CoverFight({ onDone }: { onDone?: () => void }) {
       .then(({ CoverScene }) => {
         if (gone) return;
         const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
-        const stage = Number.isInteger(from)
-          ? Math.max(0, Math.min(COVER_STAGES.length - 1, from))
-          : 0;
-        scene = new CoverScene(canvas, { stage, light: phone });
+        const { begin } = first.current;
+        const stage =
+          begin ??
+          (Number.isInteger(from) ? Math.max(0, Math.min(COVER_STAGES.length - 1, from)) : 0);
+        scene = new CoverScene(canvas, { stage, light: phone, who: first.current.who });
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           audio.still(s.second?.mode === 'choose');
@@ -177,6 +193,7 @@ export default function CoverFight({ onDone }: { onDone?: () => void }) {
             if (e.type === 'clear') {
               setTitle(scene && scene.fight.yours >= 0 ? 'The tower is yours' : 'The way is open');
               setAwake(false);
+              if (scene) won.current?.(scene.fight.stage + 1);
             }
             if (e.type === 'hurt') setStruck((n) => n + 1);
           }
@@ -286,6 +303,18 @@ export default function CoverFight({ onDone }: { onDone?: () => void }) {
     cursor: 'pointer',
   });
   const hint = hintOf(status, awake);
+  const leave: CSSProperties = {
+    pointerEvents: 'auto',
+    border: '1px solid rgba(245,236,220,0.35)',
+    background: 'rgba(34,18,10,0.66)',
+    color: CREAM,
+    borderRadius: 999,
+    padding: '8px 16px',
+    fontFamily: type,
+    fontSize: 16,
+    textDecoration: 'none',
+    cursor: 'pointer',
+  };
 
   return (
     <div
@@ -512,24 +541,16 @@ export default function CoverFight({ onDone }: { onDone?: () => void }) {
             ))}
           </div>
         </div>
-        {!second && (
-          <Link
-            href={FIGHTS_HREF}
-            style={{
-              pointerEvents: 'auto',
-              border: '1px solid rgba(245,236,220,0.35)',
-              background: 'rgba(34,18,10,0.66)',
-              color: CREAM,
-              borderRadius: 999,
-              padding: '8px 16px',
-              fontFamily: type,
-              fontSize: 16,
-              textDecoration: 'none',
-            }}
-          >
-            Leave
-          </Link>
-        )}
+        {!second &&
+          (onLeave ? (
+            <button type="button" onClick={onLeave} style={leave}>
+              Leave
+            </button>
+          ) : (
+            <Link href={FIGHTS_HREF} style={leave}>
+              Leave
+            </Link>
+          ))}
       </header>
       {view && (
         // The view is the prize: one word and one button, low down, once it has had its time.
