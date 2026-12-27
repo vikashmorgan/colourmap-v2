@@ -94,6 +94,20 @@ export const REBEL_SPOTS: Record<RebelName, Post> = {
   scout: { x: -101, z: -7.4, yaw: Math.PI / 2, to: [-76, -7.4] },
 };
 
+/** What somebody is doing where they stand. */
+export type Deed = 'smoke' | 'drink' | 'warm' | 'stir' | 'mend';
+/** Where the Rebels are busy with something, and what; the things they use are the town's. */
+export const REBEL_DEEDS: readonly (Post & { does: Deed })[] = [
+  // Round the two fire barrels, on the far side of them: the street sees their faces by the fire.
+  { x: 36.4, z: -6.9, yaw: -0.2, does: 'warm' },
+  { x: 38.4, z: -5.4, yaw: -1, does: 'smoke' },
+  { x: -65.7, z: 7.3, yaw: -3, does: 'warm' },
+  { x: -63.6, z: 6.4, yaw: -2.3, does: 'drink' },
+  // At the tables of the bar, turned to whoever comes in from the gate.
+  { x: -42.4, z: 5.4, yaw: -1.8, does: 'drink' },
+  { x: -48.8, z: 5, yaw: -2.2, does: 'smoke' },
+];
+
 /** Everybody with a place of their own, on each side. */
 export const POSTS: Record<TownSide, readonly Post[]> = {
   rebel: Object.values(REBEL_SPOTS),

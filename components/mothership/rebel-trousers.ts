@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bent } from '@/components/mothership/bend';
 import { BELT, DYE } from '@/components/mothership/cowboy';
 import { HIP_JOINT, type HungLimb, LEG } from '@/components/mothership/lantern-suit';
 import type { Mats } from '@/components/mothership/metals';
@@ -120,17 +121,6 @@ function cloth(cut: TrouserCut, side: 1 | -1, wear: Wear) {
     wear,
     true,
   );
-  const at = g.attributes.position;
-  const bone: number[] = [];
-  const weight: number[] = [];
-  const first = side > 0 ? 1 : 3;
-  for (let i = 0; i < at.count; i++) {
-    const [thigh, shin] = pull(at.getX(i), at.getY(i));
-    bone.push(0, first, first + 1, 0);
-    weight.push(1 - thigh - shin, thigh, shin, 0);
-  }
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(bone, 4));
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weight, 4));
   return g;
 }
 
@@ -143,21 +133,24 @@ export function trousers(
   wear: Wear,
 ) {
   const halves = ([1, -1] as const).map((s) => cloth(cut, s, wear));
-  // Its own copy: a material is made ready for cloth that bends, or for what does not.
-  const pair = new THREE.SkinnedMesh(mergeGeometries(halves), mats.weave.clone());
+  const cloths = mergeGeometries(halves);
   for (const g of halves) g.dispose();
-  pair.userData.part = 'trousers weave';
-  pair.castShadow = true;
-  // They are where the hips are: never looked for on their own.
-  pair.frustumCulled = false;
-  hips.add(pair);
-  hips.updateWorldMatrix(true, true);
-  const bones = [hips, ...legs.flatMap((l) => [l.group, l.low])] as unknown as THREE.Bone[];
-  pair.bind(new THREE.Skeleton(bones));
-  // Worked out now, with room for a stride: later the page may have given back its copy of the shape.
-  pair.computeBoundingSphere();
-  if (pair.boundingSphere) pair.boundingSphere.radius *= 1.5;
-  pair.computeBoundingBox();
+  bent(
+    hips,
+    cloths,
+    mats.weave,
+    [hips, ...legs.flatMap((l) => [l.group, l.low])],
+    ({ x, y }) => {
+      const [thigh, shin] = pull(x, y);
+      const leg = x > 0 ? 1 : 3;
+      return [
+        [0, 1 - thigh - shin],
+        [leg, thigh],
+        [leg + 1, shin],
+      ];
+    },
+    'trousers weave',
+  );
 
   // Sewn down the front, with a flap over it, and a plain belt through its loops.
   const p = new Piece();

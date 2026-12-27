@@ -1,0 +1,62 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { FACE_KINDS, FACES } from './faces';
+import { shop } from './kit';
+import { SKULL_KINDS, SKULLS } from './skulls';
+import { TONES } from './tones';
+
+const p = shop(null, false);
+const lit = (g: THREE.Group) => {
+  let n = 0;
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial) n++;
+  });
+  return n;
+};
+const put = (
+  kind: (typeof FACE_KINDS)[number],
+  skull: (typeof SKULL_KINDS)[number],
+  t = TONES.mafia,
+) => {
+  const g = new THREE.Group();
+  const k = SKULLS[skull];
+  FACES[kind].more({ p, g, t }, { on: k.whole, y: k.eye, k: k.size });
+  return g;
+};
+
+describe('the faces', () => {
+  it.each(FACE_KINDS)('%s lies on the front of every skull', (kind) => {
+    for (const skull of SKULL_KINDS) {
+      const box = new THREE.Box3().setFromObject(put(kind, skull), true);
+      expect(box.max.z).toBeGreaterThan(0.05);
+      expect(box.max.z).toBeLessThan(0.2);
+      expect(Math.abs(box.max.x + box.min.x)).toBeLessThan(0.05);
+    }
+  });
+
+  it('sets two glass eyes far apart, each turned to its own side, none buried in a flat front', () => {
+    for (const skull of SKULL_KINDS) {
+      const o = put('pair', skull).children;
+      expect(o).toHaveLength(2);
+      const [l, r] = o;
+      expect(r.position.x).toBeGreaterThan(0.03);
+      expect(l.position.x).toBeCloseTo(-r.position.x, 3);
+      expect(r.rotation.y).toBeCloseTo(-l.rotation.y);
+      expect(SKULLS[skull].whole(r.position.x, r.position.y, r.position.z)).toBeGreaterThan(0);
+    }
+  });
+
+  it("has Tape's light once for one slot, twice for two slits or two lines", () => {
+    for (const skull of SKULL_KINDS) {
+      expect(lit(put('slits', skull))).toBe(2);
+      expect(lit(put('lines', skull))).toBe(2);
+    }
+    expect(put('three', 'block').children).toHaveLength(3);
+    expect(put('lozenge', 'boiler').children).toHaveLength(1);
+  });
+
+  it('has no light in it for a robot without one', () => {
+    for (const kind of FACE_KINDS) expect(lit(put(kind, 'bell', TONES.pirate as never))).toBe(0);
+    expect(lit(put('slot', 'bell'))).toBe(1);
+  });
+});
