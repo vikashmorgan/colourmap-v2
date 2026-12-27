@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { hallFloor, MARKET, REBEL_DEEDS, REBEL_TOWN, SHIP_HALL } from '@/lib/art/faction-towns';
+import { inPlace, PRAYER_PLACES } from '@/lib/art/monks';
 import { deckAt, SEATS, STAIRS, STERN_DOOR, sternAt } from '@/lib/art/rebel-decks';
 import { drift, RING, ringAt } from '@/lib/art/rebel-plan';
 import { TownMap } from '@/lib/art/town-walk';
@@ -145,6 +146,10 @@ describe('the Rebel town', () => {
     });
     expect(cloths).toHaveLength(1);
     expect(cloths[0]).toBeGreaterThan(40);
+  });
+
+  it('lets you walk up to every place of prayer', () => {
+    for (const p of PRAYER_PLACES) expect(comes(inPlace(p, [0, 4])), `${p.x}`).toBe(true);
   });
 
   it('burns in its market, at its gate and out on the sand, all in one drawing', () => {

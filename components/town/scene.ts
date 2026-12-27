@@ -58,6 +58,7 @@ import { DUNES_END, duneAt, levelAt, shoreAt } from '@/lib/art/town-dunes';
 import { postAt, type Soul, soulAt, townsfolk } from '@/lib/art/town-people';
 import { type Pad, stepWalker, TownMap, type Walker } from '@/lib/art/town-walk';
 import { FolkOut } from './folk-out';
+import { candlelight, MonksOut } from './monks-out';
 import { Crowd } from './people';
 
 export interface TownStatus {
@@ -159,6 +160,7 @@ export class TownScene {
   private crowd: Crowd | null = null;
   /** The Rebels' own people, in place of a crowd. */
   private folk: FolkOut | null = null;
+  private monks: MonksOut | null = null;
   private blobs: THREE.InstancedMesh | null = null;
   private tick: (t: number) => void = () => {};
   /** How far you look aside and up from straight ahead. */
@@ -307,6 +309,7 @@ export class TownScene {
     });
     const map = new TownMap(at.r + 80, this.ground, this.water);
     later(() => this.readWalls(town, map));
+    if (this.side === 'rebel') later(() => this.bringMonks(map));
     later(() => {
       this.souls = townsfolk(this.side, map);
       if (this.side === 'rebel') this.bringFolk(this.souls);
@@ -367,6 +370,14 @@ export class TownScene {
           plan: this.plan,
         }),
       );
+  }
+
+  private bringMonks(map: TownMap) {
+    MonksOut.stand(map);
+    const monks = new MonksOut(this.ground, THEIR_SCALE, this.phone);
+    this.monks = monks;
+    for (let i = 0; i < MonksOut.count; i++)
+      later(() => monks.build(i, this.env, (v, size) => this.dressed(v, size), this.plan));
   }
 
   private bringPirate(who: keyof typeof PIRATE_SPOTS) {
@@ -610,7 +621,14 @@ export class TownScene {
       );
       // It comes up as you come near, so it never jumps from one to another.
       this.onThem.intensity = 30 * THREE.MathUtils.smoothstep(26 - away[first], 0, 12);
+      // The monks sit far from all of them, and it is their candles that light them.
+      const { far, at } = candlelight(pos);
+      if (far < away[first]) {
+        this.onThem.position.set(at[0], this.ground(at[0], at[2]) + at[1], at[2]);
+        this.onThem.intensity = 15 * THREE.MathUtils.smoothstep(34 - far, 0, 14);
+      }
     }
+    this.monks?.draw(t, pos, this.camAt);
     crowd?.done();
     blobs.instanceMatrix.needsUpdate = true;
   }
@@ -734,6 +752,7 @@ export class TownScene {
     for (const v of this.named) v.dispose();
     this.crowd?.mesh.dispose();
     this.folk?.dispose();
+    this.monks?.dispose();
     this.blobs?.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.DirectionalLight) o.shadow.dispose();
