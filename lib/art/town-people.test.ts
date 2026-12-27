@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PIRATE_SPOTS, type TownSide } from './faction-towns';
-import { soulAt, townsfolk } from './town-people';
+import { POSTS, REBEL_SPOTS, type TownSide } from './faction-towns';
+import { postAt, soulAt, townsfolk } from './town-people';
 import { TownMap } from './town-walk';
 
 const open = () => new TownMap(200, () => 0);
@@ -33,9 +33,12 @@ describe('who is out this evening', () => {
     expect(b.pace).toBe(0);
   });
 
-  it('lets nobody stand where a named pirate will', () => {
-    for (const s of townsfolk('pirate', open()).filter((o) => !o.pace))
-      for (const k of Object.values(PIRATE_SPOTS))
+  it.each([
+    'rebel',
+    'pirate',
+  ] as const)('lets nobody in the %s town stand where somebody with a name will', (side) => {
+    for (const s of townsfolk(side, open()).filter((o) => !o.pace))
+      for (const k of POSTS[side])
         expect(Math.hypot(s.a[0] - k.x, s.a[1] - k.z)).toBeGreaterThanOrEqual(2.5);
   });
 
@@ -62,5 +65,32 @@ describe('where they are', () => {
 
   it('stands where it stands', () => {
     expect(soulAt({ ...s, b: s.a, pace: 0 }, 99)).toEqual({ at: [0, 0], yaw: 1 });
+  });
+});
+
+describe('where those with a name are', () => {
+  it('leaves whoever has a post at it', () => {
+    const { x, z, yaw } = REBEL_SPOTS.leader;
+    expect(postAt(REBEL_SPOTS.leader, 77)).toEqual({ at: [x, z], yaw });
+  });
+
+  it('walks a round there and back without a jump, facing the way it goes', () => {
+    const post = REBEL_SPOTS.scout;
+    let was = postAt(post, 0);
+    let far = 0;
+    for (let t = 1 / 30; t < 80; t += 1 / 30) {
+      const now = postAt(post, t);
+      const [dx, dz] = [now.at[0] - was.at[0], now.at[1] - was.at[1]];
+      const step = Math.hypot(dx, dz);
+      expect(step).toBeLessThan(0.09);
+      if (step > 0.05) {
+        expect((dx * Math.sin(now.yaw) + dz * Math.cos(now.yaw)) / step).toBeGreaterThan(0.99);
+      }
+      const turned = now.yaw - was.yaw;
+      expect(Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned)))).toBeLessThan(0.15);
+      far = Math.max(far, Math.hypot(now.at[0] - post.x, now.at[1] - post.z));
+      was = now;
+    }
+    expect(far).toBeCloseTo(25, 1);
   });
 });

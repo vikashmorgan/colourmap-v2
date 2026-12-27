@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { romanBrush } from './roman-brush';
+import { type BrushDye, romanBrush } from './roman-brush';
 import { stuffs } from './tailor';
 
 /** A round head of 10 cm, from the brow over the top to the nape. */
@@ -37,7 +37,7 @@ describe('the Roman brush', () => {
   });
 
   it('comes in red and in the brown of the fur jackets', () => {
-    const red = (dye: 'red' | 'brown') => {
+    const red = (dye?: BrushDye) => {
       let c = 0;
       romanBrush(stuffs(null), round, true, dye).traverse((o) => {
         if (!(o instanceof THREE.Mesh) || o.userData.part !== 'bristles') return;
@@ -52,6 +52,9 @@ describe('the Roman brush', () => {
       return c;
     };
     expect(red('red')).toBeGreaterThan(2 * red('brown'));
+    // Sand unless somebody asks for another: red is for a leader.
+    expect(red()).toBeCloseTo(red('sand'), 5);
+    expect(red('red')).toBeGreaterThan(2 * red('sand'));
   });
 
   it('follows the line of whatever head it is given', () => {
