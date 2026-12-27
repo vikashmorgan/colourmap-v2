@@ -27,6 +27,24 @@ describe('the Rebels’ poncho', () => {
     for (const u of [0, 0.25, 0.5, 0.75]) expect(open(u, 0.9)).toBe(false);
   });
 
+  it('can be whole, without slits: then it is shorter over the arms, which come out under it', () => {
+    const worn = (whole: boolean) =>
+      cloth(
+        buildRebel('robot-lone', null, { cloak: { ...PONCHOS.sand, whole }, bare: false }, false),
+      );
+    const [slit, whole] = [worn(false), worn(true)];
+    expect(slit.userData.open(0.1, 0.9)).toBe(true);
+    expect(whole.userData.open(0.1, 0.9)).toBe(false);
+    /** How low its hem hangs at the side, over an arm. */
+    const hem = (m: THREE.SkinnedMesh) => {
+      const at = m.geometry.attributes.position;
+      let low = 1;
+      for (let i = 0; i < at.count; i++) if (at.getX(i) > 0.33) low = Math.min(low, at.getY(i));
+      return low;
+    };
+    expect(hem(whole)).toBeGreaterThan(hem(slit) + 0.03);
+  });
+
   it('has a V at the neck in front, the same on both sides, and none behind', () => {
     expect(neck(0)).toBeGreaterThan(0.25);
     expect(neck(1)).toBe(neck(0));

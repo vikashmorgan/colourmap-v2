@@ -1,0 +1,241 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The robot and Mars need WebGL; the panel only has to drive them.
+const scene = {
+  setRobot: vi.fn(),
+  setFocus: vi.fn(),
+  setWalk: vi.fn(),
+  resize: vi.fn(),
+  hold: vi.fn(),
+  drag: vi.fn(),
+  release: vi.fn(),
+  nudge: vi.fn(),
+  zoomBy: vi.fn(),
+  dispose: vi.fn(),
+};
+const opened = vi.fn();
+vi.mock('@/components/robot-builder/scene', () => ({
+  BuilderScene: class {
+    constructor(_: HTMLCanvasElement, first: unknown) {
+      opened(first);
+      // biome-ignore lint/correctness/noConstructorReturn: hands the shared mock to the panel.
+      return scene;
+    }
+  },
+}));
+
+import { BUILD_KEY, DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
+import RobotBuilder from './RobotBuilder';
+
+const saved = () => JSON.parse(window.localStorage.getItem(BUILD_KEY) ?? 'null');
+const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** Opens an area of the strip, and in it a part if one is given. */
+const tab = (area: string, part?: string) => {
+  const inList = (list: number, name: string) =>
+    fireEvent.click(within(screen.getAllByRole('tablist')[list]).getByRole('tab', { name }));
+  inList(0, area);
+  if (part) inList(1, part);
+};
+const parts = () =>
+  within(screen.getAllByRole('tablist')[1])
+    .getAllByRole('tab')
+    .map((t) => t.textContent);
+const open = async () => {
+  render(<RobotBuilder />);
+  await waitFor(() => expect(screen.queryByText('Landing on Mars…')).toBeNull());
+};
+
+describe('the robot builder', () => {
+  beforeEach(() => {
+    for (const f of [...Object.values(scene), opened]) f.mockReset();
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('opens with the first robot, then with the one you left', async () => {
+    await open();
+    expect(opened).toHaveBeenCalledWith(DEFAULT_BUILD);
+    tab('Head');
+    tap('Bell');
+    cleanup();
+    expect(scene.dispose).toHaveBeenCalled();
+    await open();
+    expect(opened).toHaveBeenLastCalledWith({ ...DEFAULT_BUILD, head: 'bell' });
+  });
+
+  it('puts a chosen part on the robot, marks it and keeps it', async () => {
+    await open();
+    tab('Back');
+    tap('Twin jetpack');
+    expect(scene.setRobot).toHaveBeenLastCalledWith({ ...DEFAULT_BUILD, back: 'jets' });
+    expect(saved().back).toBe('jets');
+    expect(screen.getByRole('button', { name: 'Twin jetpack' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Nothing' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+  });
+
+  it('looks at the part you are choosing', async () => {
+    await open();
+    for (const [name, focus] of [
+      ['Head', 'head'],
+      ['Back', 'back'],
+      ['Paint', 'whole'],
+    ]) {
+      tab(name);
+      expect(scene.setFocus).toHaveBeenLastCalledWith(focus);
+      expect(screen.getByRole('tab', { name }).getAttribute('aria-selected')).toBe('true');
+    }
+  });
+
+  it('opens an area at the part you left, and shows one part at a time', async () => {
+    await open();
+    tab('Body', 'Arms');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+    expect(screen.getByRole('button', { name: 'Pistons' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Square box' })).toBeNull();
+    tab('Head');
+    tab('Body');
+    expect(screen.getByRole('tabpanel', { name: 'Arms' })).toBeTruthy();
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+  });
+
+  it('paints from the pots, or in a colour mixed by hand', async () => {
+    await open();
+    tab('Paint');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Petrol' })[0]);
+    expect(saved().main).toBe('#2f5a63');
+    // The menu wears the robot's paint.
+    const menu = screen.getByRole('complementary').parentElement;
+    expect(menu?.style.getPropertyValue('--paint')).toBe('#2f5a63');
+    tab('Paint', 'Second');
+    fireEvent.change(screen.getByLabelText('Second paint: mix your own'), {
+      target: { value: '#ff3366' },
+    });
+    expect(saved()).toMatchObject({ main: '#2f5a63', second: '#ff3366' });
+  });
+
+  it('shows a cape whole from behind, in a colour of its own', async () => {
+    await open();
+    tab('Back');
+    expect(parts()).toEqual(['Gear', 'Capes']);
+    expect(screen.queryByRole('button', { name: 'Torn cape' })).toBeNull();
+    tab('Back', 'Capes');
+    tap('Torn cape');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('behind');
+    tab('Back', 'Cape colour');
+    tap('Moss');
+    expect(saved()).toMatchObject({ back: 'torncape', capeDye: 'moss', dye: 'burgundy' });
+    tab('Back', 'Capes');
+    tap('No cape');
+    expect(saved().back).toBe('none');
+    expect(parts()).toEqual(['Gear', 'Capes']);
+  });
+
+  it('puts no mouth on a small head, or on a head that is a mouth itself', async () => {
+    await open();
+    tab('Head');
+    expect(parts()).toContain('Mouth');
+    tab('Head', 'Size');
+    tap('Small, no lower part');
+    expect(saved().size).toBe('short');
+    expect(parts()).not.toContain('Mouth');
+    tap('Whole head');
+    tab('Head', 'Shape');
+    tap('Opening tin');
+    expect(parts()).not.toContain('Mouth');
+  });
+
+  it('offers nothing but a helmet for a head that is a lamp', async () => {
+    await open();
+    tab('Head', 'Shape');
+    tap('Light bulb');
+    expect(parts()).toEqual(['Shape', 'Helmet']);
+    expect(saved().head).toBe('bulb');
+  });
+
+  it('walks, and stands again', async () => {
+    await open();
+    tap('Walk');
+    expect(scene.setWalk).toHaveBeenLastCalledWith(true);
+    tap('Walk');
+    expect(scene.setWalk).toHaveBeenLastCalledWith(false);
+  });
+
+  it('asks for the jacket colour only when there is a jacket', async () => {
+    await open();
+    tab('Clothes');
+    expect(parts()).toEqual(['Jacket', 'Legs', 'Knees']);
+    tap('Poncho');
+    expect(parts()).toContain('Jacket colour');
+    tab('Clothes', 'Legs');
+    tap('Loose');
+    expect(parts()).toContain('Cloth');
+  });
+
+  it('starts from a ready-made robot or a surprise, and stays where you are', async () => {
+    await open();
+    tab('Place');
+    tap('In orbit');
+    tab('Start');
+    tap('Cosmonaut');
+    const cosmonaut = STARTS.find((s) => s.name === 'Cosmonaut')?.build;
+    expect(saved()).toEqual({ ...cosmonaut, place: 'orbit' });
+    tap('Surprise me');
+    expect(saved()).not.toEqual({ ...cosmonaut, place: 'orbit' });
+    expect(saved().place).toBe('orbit');
+  });
+
+  it('spins by a drag and by the arrow keys, and comes closer by a pinch or the wheel', async () => {
+    await open();
+    const canvas = screen.getByRole('img');
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 130, clientY: 112 });
+    expect(scene.hold).toHaveBeenCalled();
+    expect(scene.drag.mock.calls[0].slice(0, 2)).toEqual([30, 12]);
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 130, clientY: 212 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 130, clientY: 312 });
+    expect(scene.zoomBy).toHaveBeenLastCalledWith(2);
+    expect(scene.drag).toHaveBeenCalledTimes(1);
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    expect(scene.release).not.toHaveBeenCalled();
+    fireEvent.pointerUp(canvas, { pointerId: 2 });
+    expect(scene.release).toHaveBeenCalled();
+    // A finger that is not down does nothing.
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 0, clientY: 0 });
+    expect(scene.drag).toHaveBeenCalledTimes(1);
+    fireEvent.wheel(canvas, { deltaY: -100 });
+    expect(scene.zoomBy.mock.lastCall?.[0]).toBeGreaterThan(1);
+    fireEvent.keyDown(canvas, { key: 'ArrowRight' });
+    expect(scene.nudge).toHaveBeenLastCalledWith(0.2, 0);
+    fireEvent.keyDown(canvas, { key: 'ArrowUp' });
+    expect(scene.nudge).toHaveBeenLastCalledWith(0, 0.12);
+    fireEvent.keyDown(canvas, { key: 'a' });
+    expect(scene.nudge).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when the browser keeps nothing', async () => {
+    await open();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    tap('Bulldog');
+    expect(screen.getByText(/does not keep your robot/)).toBeTruthy();
+    expect(scene.setRobot).toHaveBeenCalled();
+  });
+
+  it('says so when the 3D cannot open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    opened.mockImplementation(() => {
+      throw new Error('no WebGL');
+    });
+    render(<RobotBuilder />);
+    expect((await screen.findByRole('alert')).textContent).toContain('WebGL');
+  });
+});
