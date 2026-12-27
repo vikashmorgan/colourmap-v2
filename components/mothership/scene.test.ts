@@ -278,6 +278,42 @@ describe('the mothership scene', () => {
     scene.dispose();
   });
 
+  it('gives the yellow robot his small ones, and the others the ray guns', () => {
+    const { scene } = make();
+    run(scene, 0.2);
+    const held = () => {
+      const all: string[] = [];
+      scene.scene.traverse((o) => {
+        if (o.name === 'your guns') all.push(...o.children.map((c) => c.name));
+      });
+      return all;
+    };
+    expect(held()).toEqual(['gun-ray', 'gun-machine']);
+    scene.setWho('yellow');
+    expect(held()).toEqual(['pocket-ray', 'pocket-ray-quick']);
+    run(scene, 0.2);
+    scene.setWho('lantern');
+    expect(held()).toEqual(['gun-ray', 'gun-machine']);
+    scene.dispose();
+  });
+
+  it('puts a cape on him on the spot, and it stays when nothing changes', () => {
+    const { scene } = make();
+    run(scene, 0.1);
+    scene.setWho('yellow');
+    const cape = () => scene.scene.getObjectByName('cape');
+    expect(cape()).toBeUndefined();
+    scene.setCape('torncape');
+    run(scene, 0.2);
+    const worn = cape();
+    expect(worn).toBeDefined();
+    scene.setCape('torncape');
+    expect(cape()).toBe(worn);
+    scene.setCape('none');
+    expect(cape()).toBeUndefined();
+    scene.dispose();
+  });
+
   it('builds a corridor between two points', () => {
     const g = corridor(8, 0, -20);
     expect(g.children.length).toBeGreaterThan(4);

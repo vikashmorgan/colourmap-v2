@@ -32,17 +32,22 @@ import {
   suitMats,
 } from '@/components/mothership/lantern-suit';
 import { nomad } from '@/components/mothership/nomad';
+import { wearCape } from '@/components/mothership/rebel-cape';
 import { type Doing, doing } from '@/components/mothership/rebel-deeds';
 import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
 import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
+import type { Weather } from '@/components/robots/cape';
+import { TONES } from '@/components/robots/tones';
 import { amberGlass } from '@/components/space/amber';
 import type { Walker } from '@/components/space/walker';
 import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
 import type { Deed } from '@/lib/art/faction-towns';
+import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { detective } from './detective';
+import { YELLOW_ROBOTS } from './rebel-cast';
 
 export type RebelKind =
   | 'nomad'
@@ -59,11 +64,24 @@ export type RebelKind =
 export type RobotKind = `robot-${HeadKind}`;
 export const ROBOT_KINDS = HEAD_KINDS.map((k): RobotKind => `robot-${k}`);
 
-/** Each main character among the Rebels. */
-export const YOU: Record<MainCharacter, RebelKind> = {
-  detective: 'detective',
-  lantern: 'lanternBall',
-  shades: 'shades',
+/** Each main character among the Rebels, and what he is made of where that can be chosen. */
+export const YOU: Record<MainCharacter, { kind: RebelKind; choice?: RobotChoice }> = {
+  yellow: YELLOW_ROBOTS.hero,
+  detective: { kind: 'detective' },
+  lantern: { kind: 'lanternBall' },
+  shades: { kind: 'shades' },
+};
+
+/** You, whoever you are now; `fine` is off on a phone. */
+export const buildYou = (
+  who: MainCharacter,
+  env: THREE.Texture | null,
+  fine = true,
+  cape: MainCape = 'none',
+) => {
+  const { kind, choice } = YOU[who];
+  const over = cape !== 'none' && wearsCapes(who) ? { ...choice, cape } : choice;
+  return buildRebel(kind, env, over, fine);
 };
 
 /**
@@ -118,6 +136,11 @@ export interface RebelView {
   ride(pose: RidePose | null): void;
   /** Something to do with the hands, over whatever the legs do: call it after update(). null stops. */
   act(deed: Deed | null, t: number, late?: number): void;
+  /**
+   * Moves the cape, if there is one, by `dt` seconds: the last call of a frame, once he is posed and
+   * where he goes. `floor`: what it falls on, in his own space, when that is not the ground.
+   */
+  flow(dt: number, floor?: Weather['floor']): void;
   dispose(): void;
 }
 
@@ -197,9 +220,10 @@ interface Rig {
     /** The bones' own lengths, where they are not Lantern's. */
     size?: { leg: [number, number]; arm: [number, number]; fist: number };
   };
-  /** The detective walks his own way, lays his coat over a saddle and closes his hand. */
+  /** The detective walks his own way and lays his coat over a saddle. */
   stride?(t: number, walk: number, at?: number): void;
   drape?(): void;
+  /** Shuts his hand round what it was given, once. */
   close?(): void;
   /** Moves what hangs loose on him, once he is posed. */
   sway?: (t: number, walk: number) => void;
@@ -267,6 +291,7 @@ function tall(d: Dressed): Rig {
     armR: d.arms[1].group,
     joints: d,
     sway: d.sway,
+    close: d.close,
     strike: d.strike,
   };
 }
@@ -657,7 +682,8 @@ export function buildRebel(
   let rider: ReturnType<typeof astride> | null = null;
   let looks = 0;
   let busy: Doing | null = null;
-  return {
+  let cape: ReturnType<typeof wearCape> | null = null;
+  const view: RebelView = {
     group,
     kind,
     update(t, walk, feet) {
@@ -782,6 +808,9 @@ export function buildRebel(
       if (j) sit(j, grip, pose.up);
       r.drape?.();
     },
+    flow(dt, floor) {
+      cape?.(dt, floor);
+    },
     dispose() {
       busy?.dispose();
       group.traverse((o) => {
@@ -793,4 +822,16 @@ export function buildRebel(
       });
     },
   };
+  if (choice?.cape && j && 'chest' in j) {
+    const tone = choice.head?.tone;
+    view.update(0, 0);
+    cape = wearCape(
+      j as Dressed,
+      choice.cape,
+      env,
+      tone && typeof tone !== 'string' ? tone : TONES[tone ?? 'rebel'],
+      fine,
+    );
+  }
+  return view;
 }

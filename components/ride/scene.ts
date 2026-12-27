@@ -5,8 +5,10 @@
 
 import * as THREE from 'three';
 import { buildStroll, type StrollView } from '@/components/dali/stroll';
-import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
-import { buildRebel, type RebelView, YOU } from '@/components/mothership/rebels';
+import { gunsOf } from '@/components/mothership/hand-guns';
+import { type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
+import { saddle } from '@/components/mothership/rebel-cape';
+import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
@@ -65,6 +67,7 @@ import {
   takeEvents,
   youAt,
 } from '@/lib/art/lizard-ride';
+import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import type { Weapon } from '@/lib/art/ride-saber';
@@ -270,6 +273,7 @@ export class RideScene {
       /** Starts at the hunt for Emperor Tantrum. */
       boss?: boolean;
       who?: MainCharacter;
+      cape?: MainCape;
     } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -308,8 +312,8 @@ export class RideScene {
 
     this.lizard = buildLizard(this.env);
     this.scene.add(this.lizard.group);
-    this.you = buildRebel(YOU[opts.who ?? 'lantern'], this.env);
-    this.guns = { ray: buildGun('ray', this.env), machine: buildGun('machine', this.env) };
+    this.you = buildYou(opts.who ?? 'lantern', this.env, !this.phone, opts.cape);
+    this.guns = gunsOf(opts.who ?? 'lantern', this.env, !this.phone);
     const hand = new THREE.Group();
     for (const id of GUN_IDS) hand.add(this.guns[id].group);
     this.saber = new RideSaber(this.env);
@@ -831,6 +835,7 @@ export class RideScene {
         g.position.sub(hips).y += HIPS;
       } else g.rotation.order = 'XYZ';
     }
+    this.you.flow(dt, r.riding || r.on !== null ? saddle : undefined);
     if (cut) this.saber.point(cut.way);
     this.saber.update(dt, saber, r.cut, {
       at: g.getWorldPosition(new THREE.Vector3()),
@@ -944,6 +949,7 @@ export class RideScene {
     const held = gun === 'saber' ? this.saber.hilt : this.guns[gun].tip;
     const tip = held.getWorldPosition(new THREE.Vector3());
     this.fx.pin(tip);
+    this.fx.mouth = gun === 'saber' ? 1 : this.guns[gun].mouth;
     for (const e of events) {
       if (e.type === 'touch') {
         this.burst(e.pos, this.phone ? 10 : 18, 3 * e.hard, 5);
