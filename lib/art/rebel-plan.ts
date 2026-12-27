@@ -53,6 +53,9 @@ const ease = (a: number, b: number, v: number) => {
   return k * k * (3 - 2 * k);
 };
 
+/** Where the robot lounge lies, in the second ring; it brings its own sand (robot-lounge.ts). */
+export const LOUNGE = { deg: 134, rad: 84, r: 18 } as const;
+
 /** Sand the wind has blown over the town (asked 2026-12-27: "a little bit buried in sand"): hills under
  * the two domes, a bank up against the wall outside, less of it within, and low drifts in the lane.
  * How high it lies at a place in the plan (m). */
@@ -78,5 +81,7 @@ export function drift(x: number, z: number): number {
     const off = Math.hypot(x - d.at[0], z - d.at[1]);
     high = Math.max(high, d.hill * (1 - ease(d.r * 0.55, d.r + 17, off)));
   }
+  const [lx, lz] = ringAt(LOUNGE.rad, LOUNGE.deg);
+  high *= ease(LOUNGE.r, LOUNGE.r + 9, Math.hypot(x - lx, z - lz));
   return high < 0.02 ? 0 : high;
 }

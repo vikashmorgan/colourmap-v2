@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DRUMS, inTown, MARKET, MASTS, PUMPS, REBEL_TOWN, STEW } from '@/lib/art/faction-towns';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
-import { inward, MIDDLE, RING, ringAt } from '@/lib/art/rebel-plan';
+import { inward, LOUNGE, MIDDLE, RING, ringAt } from '@/lib/art/rebel-plan';
 import { townBeat } from '@/lib/art/town-beat';
 import { halos, type Shade } from './copper';
 import { AIR, inAir } from './mars-air';
@@ -17,6 +17,7 @@ import { chance } from './mars-land';
 import { hangar, jetHouse, jetTower, planeHouse, wingHouse } from './plane-houses';
 import { fin, wing } from './plane-parts';
 import { rebelShip } from './rebel-ship';
+import { robotLounge } from './robot-lounge';
 import {
   barrel,
   beating,
@@ -760,7 +761,6 @@ function town(f: TownForge, smoke: Smoke[]) {
     [277, 14, under(10)],
     [291, 13, shed(14, 'fin')],
     [303, 12, jet],
-    [134, 15, shed(16, 'wing')],
     [162, 12, under(9)],
     [196, 12, h(9, 1)],
   ]);
@@ -772,6 +772,7 @@ function town(f: TownForge, smoke: Smoke[]) {
   by(168, 100, () => greenhouse(f, 7));
   by(161, 102, () => greenhouse(f, 5.4));
   by(200, 100, () => dish(f, 6, 13));
+  by(LOUNGE.deg, LOUNGE.rad, () => robotLounge(f, smoke));
   liquidWorks(f, smoke);
   wires(f);
   square(f);
@@ -940,6 +941,7 @@ export function rebelTown(floor: (x: number, z: number) => number) {
     glass(f.userGlass),
     fires(f.burning),
     dustBeams(f.beams),
+    ...f.alive,
   );
   const red = liquid();
   g.add(red);
