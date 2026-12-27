@@ -146,6 +146,18 @@ describe('light and smoke', () => {
     expect(f.spills).toHaveLength(2);
   });
 
+  it('knows where it stands, for what brings its own drawing', () => {
+    const f = forge();
+    expect(f.alive).toEqual([]);
+    let place = new THREE.Matrix4();
+    f.at(4, 1, 0, 0, () => {
+      place = f.place;
+    });
+    expect(new THREE.Vector3().setFromMatrixPosition(place).toArray()).toEqual([4, 1, 0]);
+    // Yours to keep: the forge has moved on.
+    expect(new THREE.Vector3().setFromMatrixPosition(f.place).x).toBe(0);
+  });
+
   it('keeps every lamp of a town on one beat', () => {
     const mat = new THREE.ShaderMaterial({ uniforms: { uBeat: { value: 1 } } });
     const g = new THREE.Group().add(new THREE.Mesh(new THREE.BufferGeometry(), mat));

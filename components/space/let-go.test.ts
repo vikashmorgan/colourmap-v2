@@ -51,4 +51,13 @@ describe('shapes only the graphics card keeps', () => {
     expect(box.geometry.boundingBox?.max.y).toBe(2);
     expect(box.geometry.boundingSphere?.radius).toBeCloseTo(Math.sqrt(14));
   });
+
+  it('keeps what is marked as changing: it is sent again', () => {
+    const box = new THREE.Mesh(new THREE.BoxGeometry());
+    const { position } = box.geometry.attributes as Record<string, THREE.BufferAttribute>;
+    position.setUsage(THREE.DynamicDrawUsage);
+    onlyOnCard(box);
+    position.onUploadCallback();
+    expect(position.array.length).toBe(72);
+  });
 });
