@@ -13,6 +13,7 @@ import { furMaterial, furOn } from '@/components/dali/fur';
 import { BELT, collar, sleeves, yoke } from '@/components/mothership/cowboy';
 import type { HungLimb } from '@/components/mothership/lantern-suit';
 import { BRONZE, type Mats, STEEL } from '@/components/mothership/metals';
+import { rolledSleeve } from '@/components/mothership/rebel-body';
 import {
   clamp,
   cord,
@@ -115,6 +116,7 @@ export function captainCoat(
   leather: Wear,
   lining: Wear,
   long: number,
+  rolled = false,
 ): THREE.Group[] {
   const fall = through([
     [0.1, 0.606],
@@ -272,8 +274,11 @@ export function captainCoat(
     tail.add(hung);
     top.add(tail);
     const arm = arms[side > 0 ? 0 : 1];
-    sleeves(arm, side, mats, leather);
-    foldedCuff(arm, side, mats, lining);
+    if (rolled) rolledSleeve(arm, side, mats, leather, lining);
+    else {
+      sleeves(arm, side, mats, leather);
+      foldedCuff(arm, side, mats, lining);
+    }
     return tail;
   });
 }
@@ -319,6 +324,7 @@ export function pilotJacket(
   leather: Wear,
   env: THREE.Texture | null,
   fine: boolean,
+  rolled = false,
 ) {
   const wool = furMaterial(env);
   const hide = new THREE.Color('#a98c62');
@@ -425,20 +431,30 @@ export function pilotJacket(
     line(top, edge, 1900, 11 + i);
 
     const arm = arms[i];
-    sleeves(arm, side, mats, leather);
+    if (rolled) rolledSleeve(arm, side, mats, leather, pale);
+    else sleeves(arm, side, mats, leather);
     const cuff = sleeve(
-      [
-        [0.07, -0.306],
-        [0.092, -0.3],
-        [0.104, -0.272],
-        [0.105, -0.236],
-        [0.094, -0.206],
-        [0.078, -0.2],
-      ],
+      rolled
+        ? [
+            [0.08, -0.256],
+            [0.104, -0.262],
+            [0.117, -0.245],
+            [0.118, -0.2],
+            [0.108, -0.17],
+            [0.09, -0.174],
+          ]
+        : [
+            [0.07, -0.306],
+            [0.092, -0.3],
+            [0.104, -0.272],
+            [0.105, -0.236],
+            [0.094, -0.206],
+            [0.078, -0.2],
+          ],
       [30, 12],
       pale,
     );
-    line(arm.low, cuff, 1900, 31 + i);
+    line(rolled ? arm.group : arm.low, cuff, 1900, 31 + i);
   });
 
   // The big collar: standing behind the neck, folded out and down over the shoulders in front.

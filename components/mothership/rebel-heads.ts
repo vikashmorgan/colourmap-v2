@@ -455,7 +455,7 @@ export const CREST_KINDS: CrestKind[] = ['brush', 'sail', 'spines', 'tail'];
 export interface HeadChoice {
   /** The line of light on the visor; without it the glass is dark. */
   line?: boolean;
-  /** The crest of `fin`. */
+  /** The crest of `fin`, which has a brush unless told; `brush` fits any of the heads. */
   crest?: CrestKind;
   /** The colour of its brush. */
   dye?: BrushDye;
@@ -666,7 +666,7 @@ const BUILD: Record<
 export function rebelHead(
   kind: HeadKind,
   mats: Mats,
-  { line = true, crest: top = 'brush', dye = 'red' }: HeadChoice = {},
+  { line = true, crest, dye = 'sand' }: HeadChoice = {},
   fine = true,
 ): THREE.Group {
   const g = new THREE.Group();
@@ -676,8 +676,9 @@ export function rebelHead(
   jaw(p, tone);
   ears(p, tone);
   bareCrown(p, tone, kind === 'tall' ? 0.42 : 0.18);
-  BUILD[kind](p, tone, { line, crest: top });
-  if (kind === 'fin' && top === 'brush') g.add(romanBrush(mats, (t) => over(0, t, 0), fine, dye));
+  const top = crest ?? (kind === 'fin' ? 'brush' : null);
+  BUILD[kind](p, tone, { line, crest: top ?? 'brush' });
+  if (top === 'brush') g.add(romanBrush(mats, (t) => over(0, t, 0), fine, dye));
   p.into(g, mats, 'head');
   return g;
 }

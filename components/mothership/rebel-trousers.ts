@@ -1,0 +1,234 @@
+/**
+ * Trousers for the robots (docs/specs/drive-mothership.md, "The bare robots"), asked 2026-12-27:
+ * "Give robots pants rather than letting them look like they're wearing a Speedo."
+ *
+ * Each pair is one piece of cloth from the belt to the hem, sewn down the middle and bent by the hips,
+ * the thighs and the shins, so there is no seam where a leg meets the body. In the hips' own space:
+ * +x their left, +z the way they face, the waist at 0.
+ */
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bent } from '@/components/mothership/bend';
+import { BELT, DYE } from '@/components/mothership/cowboy';
+import { HIP_JOINT, type HungLimb, LEG } from '@/components/mothership/lantern-suit';
+import type { Mats } from '@/components/mothership/metals';
+import {
+  cord,
+  crease,
+  ease,
+  mix,
+  noise,
+  Piece,
+  type Point,
+  sheet,
+  strap,
+  through,
+  type Wear,
+} from '@/components/mothership/tailor';
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+/** `straight` ones fall loose to the ankle and are turned up, over metal feet; `boots` blouse into the
+ * bucket boots of rebel-robot.ts. */
+export type TrouserCut = 'straight' | 'boots';
+
+/** How wide each cut is round the leg (m) at each height under the waist. */
+const LINE: Record<TrouserCut, Point[]> = {
+  straight: [
+    [0.114, 0.052],
+    [0.114, -0.05],
+    [0.116, -0.16],
+    [0.118, -0.29],
+    [0.109, -0.42],
+    [0.103, -0.55],
+    [0.102, -0.68],
+    [0.105, -0.8],
+    [0.108, -0.862],
+    [0.117, -0.858],
+    [0.116, -0.8],
+    [0.108, -0.794],
+  ],
+  boots: [
+    [0.114, 0.052],
+    [0.114, -0.05],
+    [0.117, -0.16],
+    [0.12, -0.29],
+    [0.116, -0.41],
+    [0.112, -0.48],
+    [0.1, -0.55],
+  ],
+};
+
+/** Round one half: this much of it is outside, the rest lies against the other half. */
+const OUTER = 0.7;
+const DETAIL: [number, number] = [50, 64];
+/** Where the two halves part (m under the waist). */
+const FORK = [-0.07, -0.19] as const;
+
+/** On one half, the left one: `u` round it from the front of the middle seam, at height y. */
+function half(u: number, y: number, r: number) {
+  const out = u < OUTER;
+  const q = out ? u / OUTER : (u - OUTER) / (1 - OUTER);
+  // Over the fork it is half of the body, flat against the other half.
+  const wide = mix(0.17, 0.232, ease(y, 0.05, -0.15));
+  const a = q * Math.PI;
+  const deep = mix(0.134, 0.142, ease(y, 0.05, -0.1));
+  // The seat is a little fuller than the front.
+  const seat = 1 + 0.12 * ease(y, 0.03, -0.09);
+  const body = out
+    ? V(Math.sin(a) * wide, y, Math.cos(a) * deep * mix(1, seat, ease(Math.cos(a), 0.2, -0.8)))
+    : V(0, y, mix(-deep * seat, deep, q));
+  // Under it, a leg.
+  const b = out ? mix(-0.85, Math.PI + 0.85, q) : mix(Math.PI + 0.85, Math.PI * 2 - 0.85, q);
+  const mid = HIP_JOINT[0] + Math.max(0, r - 0.117);
+  const leg = V(mid + Math.sin(b) * r, y, Math.cos(b) * r * 1.05);
+  return body.lerp(leg, ease(y, FORK[0], FORK[1]));
+}
+
+/** How much of a point goes with the thigh and with the shin; the rest stays with the hips. */
+export function pull(x: number, y: number): [number, number] {
+  const thigh =
+    ease(y, 0, -0.2) * mix(ease(Math.abs(x), 0, 0.09), 1, ease(y, FORK[1] + 0.04, FORK[1] - 0.05));
+  const shin = ease(y, HIP_JOINT[1] - LEG[0] + 0.07, HIP_JOINT[1] - LEG[0] - 0.08);
+  return [thigh * (1 - shin), thigh * shin];
+}
+
+/** One half of the cloth, as it hangs. */
+function cloth(cut: TrouserCut, side: 1 | -1, wear: Wear) {
+  const line = through(LINE[cut]);
+  const hem = LINE[cut][LINE[cut].length - 1][1];
+  const g = sheet(
+    (u, v) => {
+      const { x: r, y } = line(v);
+      const p = half(u, y, r);
+      const [s, c] = [p.x - HIP_JOINT[0], p.z].map((k) => k / 0.12);
+      // Creases gather behind the knee and in the bend of the hip, and it bunches over the foot.
+      const knee = Math.exp(-((y + 0.5) ** 2) / 0.006) * ease(c, 0.4, -0.7);
+      const hip = Math.exp(-((y + 0.15) ** 2) / 0.004) * ease(c, -0.2, 0.8);
+      const foot = cut === 'straight' ? ease(y, -0.62, -0.78) * ease(y, -0.8, -0.78) : 0;
+      const fold =
+        0.008 * noise(s * 1.5 + side * 9, y * 8, c * 1.5) +
+        0.011 * crease(s * 1.2 + side * 3, y * 10, c * 1.2) +
+        0.006 * Math.sin(y * 105 + s * 2.4 * side) * Math.max(knee, 0.6 * hip) +
+        0.006 * Math.sin(y * 82 + s * 1.6 + side) * foot;
+      const loose = ease(y, 0.02, -0.06) * ease(p.x, 0, 0.05) * ease(y, hem - 0.01, hem + 0.05);
+      const way = V(p.x - HIP_JOINT[0], 0, p.z).normalize();
+      p.addScaledVector(way, fold * (cut === 'straight' && y < -0.78 ? 0.3 : loose));
+      return V(side * p.x, p.y, p.z);
+    },
+    DETAIL,
+    wear,
+    true,
+  );
+  return g;
+}
+
+/** Puts a pair on somebody who stands straight, on the bones of cowboy.ts. */
+export function trousers(
+  hips: THREE.Group,
+  legs: [HungLimb, HungLimb],
+  mats: Mats,
+  cut: TrouserCut,
+  wear: Wear,
+) {
+  const halves = ([1, -1] as const).map((s) => cloth(cut, s, wear));
+  const cloths = mergeGeometries(halves);
+  for (const g of halves) g.dispose();
+  bent(
+    hips,
+    cloths,
+    mats.weave,
+    [hips, ...legs.flatMap((l) => [l.group, l.low])],
+    ({ x, y }) => {
+      const [thigh, shin] = pull(x, y);
+      const leg = x > 0 ? 1 : 3;
+      return [
+        [0, 1 - thigh - shin],
+        [leg, thigh],
+        [leg + 1, shin],
+      ];
+    },
+    'trousers weave',
+  );
+
+  // Sewn down the front, with a flap over it, and a plain belt through its loops.
+  const p = new Piece();
+  const front = (x: number, y: number, off: number) =>
+    V(x, y, mix(0.134, 0.142, ease(y, 0.05, -0.1)) + off - x * x * 2.5);
+  const flap: [number, number][] = [
+    [0, 0.02],
+    [0, -0.05],
+    [0.002, -0.1],
+    [0, -0.125],
+  ];
+  p.add(
+    'soft',
+    cord(
+      flap.map(([x, y]) => front(x, y, 0)),
+      0.0035,
+      false,
+      6,
+      4,
+    ),
+    wear.deep,
+  );
+  const round = (x: number, y: number, off: number) => {
+    const a = x / 0.17;
+    const r = 0.176 + off;
+    return V(Math.sin(a) * r, y, Math.cos(a) * r * 0.79);
+  };
+  const lap = Math.PI * 2 * 0.17;
+  p.add(
+    'soft',
+    strap(
+      (t) => round(t * lap, 0.034, 0.004),
+      (t) => V(Math.sin(t * Math.PI * 2), 0, Math.cos(t * Math.PI * 2) / 0.79),
+      0.046,
+      0.01,
+      44,
+      BELT,
+    ),
+  );
+  for (const t of [0.08, 0.25, 0.42, 0.58, 0.75, 0.92])
+    p.add(
+      'soft',
+      cord(
+        [-0.002, 0.014, 0.034, 0.054, 0.068].map((y, i) =>
+          round(t * lap, y, [0.004, 0.015, 0.018, 0.015, 0.002][i]),
+        ),
+        0.0055,
+        false,
+        6,
+        3,
+      ),
+      wear.base,
+    );
+  p.into(hips, mats, 'belt');
+}
+
+const plain = (base: string, worn: string, deep: string): Wear => ({
+  base,
+  worn,
+  deep,
+  folds: 0.9,
+});
+/** Desert cloth, faded: a leader's burgundy with a stripe down the side, sand, ochre and dark brown. */
+export const TROUSERS = {
+  leader: {
+    ...plain('#4f2622', '#96604a', '#220e0c'),
+    dye: (u: number) => (Math.abs(u - OUTER / 2) < 0.032 ? '#b08a50' : '#4f2622'),
+  },
+  sand: plain('#84694a', '#c2a076', '#3a2a1b'),
+  ochre: {
+    ...plain('#6f5433', '#b28a55', '#2f2112'),
+    dye: (u: number) => ((((u * 14) % 1) + 1) % 1 < 0.16 ? '#4a3524' : '#6f5433'),
+  },
+  dark: plain('#40332a', '#80664c', '#191210'),
+  /** Faded stripes, down the leg. */
+  striped: {
+    ...plain('#4a3a30', '#8d7152', '#1f1712'),
+    dye: (u: number) => (Math.abs(((u * 9) % 1) - 0.5) < 0.13 ? DYE.burgundy : '#4a3a30'),
+  },
+} satisfies Record<string, Wear>;
+export type TrouserCloth = keyof typeof TROUSERS;

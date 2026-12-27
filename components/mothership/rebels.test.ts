@@ -125,6 +125,27 @@ describe('the Rebels', () => {
     expect(height(hunter.group)).toBeLessThan(you);
   });
 
+  it('turns its head to somebody, a little at a time and never too far round', () => {
+    const v = buildRebel('robot-lone', null, { line: false });
+    let head: THREE.Object3D | null = null;
+    v.group.traverse((o) => {
+      if (`${o.userData.part}`.startsWith('head')) head = o;
+    });
+    const facing = () =>
+      (head as unknown as THREE.Object3D).getWorldDirection(new THREE.Vector3()).x;
+    v.update(0, 0);
+    v.look(3);
+    const first = facing();
+    for (let i = 0; i < 200; i++) {
+      v.update(0, 0);
+      v.look(3);
+    }
+    expect(first).toBeGreaterThan(0);
+    expect(facing()).toBeGreaterThan(first * 3);
+    expect(facing()).toBeLessThan(0.75);
+    v.dispose();
+  });
+
   it('raises its arms to aim, with a gun in the right hand', () => {
     const v = buildRebel('lanternBall');
     const gun = new THREE.Object3D();

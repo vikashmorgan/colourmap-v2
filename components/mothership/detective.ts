@@ -1,8 +1,8 @@
 /**
  * The robot detective, the one you play (docs/specs/drive-mothership.md, "The robot detective").
- * One mesh on a skeleton, in public/models/detective.bin: a cast bronze head with round black glass
- * eyes and the left of the skull open on turning clockwork, a felt hat pushed over to the right, a
- * long dark coat worn open over metal ribs, seven bronze vertebrae down its back. Metres before
+ * One mesh on a skeleton, in public/models/detective.bin: a dark steel head with three black lenses
+ * and big round ears, a wide felt hat, a brown captain's coat with a blazer collar worn open over a
+ * chest plate in old green paint, closed over his back, and big bronze machine hands. Metres before
  * scaling, feet at y 0, facing +z. The skeleton is there at once; the figure appears when its file
  * has come.
  */
@@ -50,29 +50,10 @@ const JOINTS: [number, number, number, number][] = [
   [23, 0.2125, 0.66, -0.0427],
   [0, 0.1434, 1.03, 0.0774],
   [25, 0.1802, 0.66, 0.0946],
-  [5, -0.2842, 0.8448, 0.0264], // 27 the right fingers: knuckles, middle
-  [27, -0.2823, 0.8051, 0.0312],
-  [8, 0.2842, 0.8448, 0.0264], // 29 the left fingers
-  [29, 0.2823, 0.8051, 0.0312],
-];
-/** The two ways the wheels in the open skull face: out to the front of him, and out to the back. */
-const FRONT = new THREE.Vector3(0.6603, 0.5602, 0.5002).normalize();
-const BACK = new THREE.Vector3(0.6017, 0.5014, -0.6217).normalize();
-/**
- * The works in the open skull, each a joint of its own under the head: where its axle is, which way
- * it faces, and how fast it turns (radians a second). Wheels that touch turn against each other, by
- * their number of teeth. The balance wheel has no speed: it swings to and fro.
- */
-export const WHEELS: [number, number, number, THREE.Vector3, number][] = [
-  [0.0343, 1.7512, 0.0296, FRONT, 1.2], // 18 teeth
-  [0.0169, 1.7883, 0.011, FRONT, -1.8], // 12, on the first
-  [0.0586, 1.7515, -0.0029, FRONT, -2.4], // 9, on the first
-  [0.0166, 1.7623, 0.0165, FRONT, -0.432], // 30, the big one behind
-  [0.0386, 1.7548, 0.0328, FRONT, 1.2], // 9, on the first one's axle
-  [0.0239, 1.7692, -0.0436, BACK, 1.35], // 16
-  [0.0529, 1.7415, -0.0378, BACK, -1.9636], // 11, on the one before
-  [0.0251, 1.7493, -0.0392, BACK, -0.5184], // 25, behind them
-  [0.0218, 1.7925, 0.0148, FRONT, 0], // the balance wheel
+  [5, -0.2827, 0.813, 0.0302], // 27 the right fingers: knuckles, middle
+  [27, -0.2797, 0.7541, 0.0373],
+  [8, 0.2827, 0.813, 0.0302], // 29 the left fingers
+  [29, 0.2797, 0.7541, 0.0373],
 ];
 const [HIPS, CHEST, HEAD, ARM_R, ARM_L, LEG_R, LEG_L, TAIL, FINGERS_R, FINGERS_L] = [
   0, 1, 2, 3, 6, 9, 12, 15, 27, 29,
@@ -83,7 +64,7 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 /** Shoulder to elbow, elbow to wrist. */
 const ARMS: [number, number] = [0.258, 0.256];
 /** From the wrist to the middle of the closed hand. */
-const FIST = 0.105;
+const FIST = 0.138;
 
 export interface DetectiveRig {
   root: THREE.Group;
@@ -260,17 +241,11 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
   JOINTS.forEach(([up], i) => {
     if (up >= 0) bones[up].add(bones[i]);
   });
-  const wheels = WHEELS.map(([x, y, z]) => {
-    const b = new THREE.Bone();
-    b.position.set(x - JOINTS[HEAD][1], y - JOINTS[HEAD][2], z - JOINTS[HEAD][3]);
-    bones[HEAD].add(b);
-    return b;
-  });
   const pulse = { value: 1 };
   const mesh = new THREE.SkinnedMesh(nothingYet(), skin(env, pulse));
   mesh.add(bones[HIPS]);
   mesh.updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton([...bones, ...wheels]));
+  mesh.bind(new THREE.Skeleton(bones));
   mesh.castShadow = true;
   // He moves out of the box he was built in, and is nearly always in view.
   mesh.frustumCulled = false;
@@ -281,11 +256,6 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
       mesh.geometry = readModel(buf);
     })
     .catch((e) => console.error('The detective did not load', e));
-
-  // The light behind the works, on the collar and the inside of the skull.
-  const lamp = new THREE.PointLight('#ff6a20', 0.05, 0.8, 2);
-  lamp.position.set(0.045, 0.25, 0.02);
-  bones[HEAD].add(lamp);
 
   const fist = new THREE.Group();
   fist.name = 'right fist';
@@ -306,16 +276,8 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
     bones[at + 1].quaternion.setFromAxisAngle(across, k * 1.5);
   };
 
-  /** The wheels in his head at `t` seconds. */
-  const works = (t: number) => {
-    WHEELS.forEach(([, , , axle, speed], i) => {
-      wheels[i].quaternion.setFromAxisAngle(axle, speed ? t * speed : 1.3 * Math.sin(t * 5));
-    });
-  };
-
   const glow = (t: number) => {
     pulse.value = 0.85 + 0.18 * Math.sin(t * 1.35) + 0.07 * Math.sin(t * 3.1);
-    lamp.intensity = 0.05 * pulse.value;
   };
 
   return {
@@ -421,7 +383,6 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
         turn(bones[TAIL + i * 2], -tail.high, 0, out);
         turn(bones[TAIL + i * 2 + 1], flap - tail.low, 0, out * 0.7);
       });
-      works(t);
       glow(t);
     },
     hang(t, legs, swung, fists, low = 1, room = 1) {
@@ -466,11 +427,9 @@ export function detective(env: THREE.Texture | null, size: number): DetectiveRig
       });
       curl(FINGERS_L, 1, fists[0]);
       curl(FINGERS_R, -1, fists[1]);
-      works(t);
       glow(t);
     },
     drape() {
-      works(performance.now() / 1000);
       TAILS.forEach((around, i) => {
         // The front falls to either side of the saddle, the back spreads behind it.
         const front = Math.max(0, -Math.cos(around));

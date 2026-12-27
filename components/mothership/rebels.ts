@@ -32,13 +32,15 @@ import {
   suitMats,
 } from '@/components/mothership/lantern-suit';
 import { nomad } from '@/components/mothership/nomad';
-import { HEAD_KINDS, type HeadChoice, type HeadKind } from '@/components/mothership/rebel-heads';
-import { rebelRobot } from '@/components/mothership/rebel-robot';
+import { type Doing, doing } from '@/components/mothership/rebel-deeds';
+import { HEAD_KINDS, type HeadKind } from '@/components/mothership/rebel-heads';
+import { type RobotChoice, rebelRobot } from '@/components/mothership/rebel-robot';
 import { shadesHead, skinMaterial } from '@/components/mothership/shades-head';
 import { shirt } from '@/components/mothership/shades-shirt';
 import { amberGlass } from '@/components/space/amber';
 import type { Walker } from '@/components/space/walker';
 import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
+import type { Deed } from '@/lib/art/faction-towns';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { detective } from './detective';
 
@@ -97,6 +99,9 @@ export interface RebelView {
    * have just gone along with the group (walker.ts), the legs reach for the ground they stand on.
    */
   update(t: number, walk: number, feet?: Walker): void;
+  /** Turns the head toward somebody this far round (radians, + to the left), a little at a time.
+   * Call it after update(); 0 looks ahead again. */
+  look(turn: number): void;
   /** Raises both arms to point a gun: how far up (0..1), its tilt (radians, down is +), its kick. */
   aim(up: number, tilt?: number, kick?: number): void;
   /**
@@ -111,6 +116,8 @@ export interface RebelView {
    * it after update(); null gets back on its feet.
    */
   ride(pose: RidePose | null): void;
+  /** Something to do with the hands, over whatever the legs do: call it after update(). null stops. */
+  act(deed: Deed | null, t: number, late?: number): void;
   dispose(): void;
 }
 
@@ -129,6 +136,8 @@ export interface RidePose {
 }
 
 const ORANGE = '#ff8a3a';
+/** How far round a head turns to look at you (radians). */
+const NECK_TURN = 0.8;
 /** How much bigger than the others the one you are is. */
 const YOURS = 1.2;
 /** Lantern is 1.8 m tall before scaling, and this big here. */
@@ -614,7 +623,7 @@ function sit(j: NonNullable<Rig['joints']>, grip: THREE.Vector3, up: number) {
 export function buildRebel(
   kind: RebelKind,
   env: THREE.Texture | null = null,
-  choice?: HeadChoice,
+  choice?: RobotChoice,
   /** Off on a phone: the sheepskin has fewer, wider hairs. */
   fine = true,
 ): RebelView {
@@ -636,6 +645,8 @@ export function buildRebel(
   const size = kind === 'shades' ? YOURS : 1;
   const j = r.joints;
   let rider: ReturnType<typeof astride> | null = null;
+  let looks = 0;
+  let busy: Doing | null = null;
   return {
     group,
     kind,
@@ -689,6 +700,18 @@ export function buildRebel(
         }
       }
       r.sway?.(t, w);
+    },
+    look(turn) {
+      looks += (THREE.MathUtils.clamp(turn, -NECK_TURN, NECK_TURN) - looks) * 0.06;
+      r.head.rotation.y += looks;
+    },
+    act(deed, t, late = 0) {
+      if (busy && busy.deed !== deed) {
+        busy.dispose();
+        busy = null;
+      }
+      if (deed && !busy && j && 'chest' in j) busy = doing(j as Dressed, deed, !!choice?.poncho);
+      busy?.update(t, late);
     },
     aim(up, tilt = 0, kick = 0) {
       const to = -Math.PI / 2 + tilt - kick * 0.25;
@@ -749,10 +772,12 @@ export function buildRebel(
       r.drape?.();
     },
     dispose() {
+      busy?.dispose();
       group.traverse((o) => {
         if (o instanceof THREE.Mesh) {
           o.geometry.dispose();
           (o.material as THREE.Material).dispose();
+          if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
         }
       });
     },

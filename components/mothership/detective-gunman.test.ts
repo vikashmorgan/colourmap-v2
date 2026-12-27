@@ -114,7 +114,7 @@ describe('the detective with his gun', () => {
         him.group.updateMatrixWorld(true);
         const { arms, legs } = him.puppet.rig.joints;
         const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
-        expect(at(arms[1].tip).distanceTo(at(him.gun.group))).toBeLessThan(0.12);
+        expect(at(arms[1].tip).distanceTo(at(him.gun.group))).toBeLessThan(0.14);
         for (const l of legs) {
           expect(at(l.tip).y).toBeGreaterThan(0.06);
           expect(at(l.tip).y).toBeLessThan(0.24);

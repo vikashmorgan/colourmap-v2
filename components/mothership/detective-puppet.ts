@@ -10,7 +10,7 @@ import { TAILS } from '@/lib/art/detective-walk';
 import { type DetectiveRig, detective } from './detective';
 
 /** Where a hilt lies in his hand: in from the wrist, down along the palm, ahead. */
-const HOLD = [0.034, 0.098, 0.008];
+const HOLD = [0.043, 0.128, 0.011];
 /** How far his fingers close round it. */
 export const CLOSED = 0.86;
 

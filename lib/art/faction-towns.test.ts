@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fromTown,
   inTown,
   MARKET,
   onPier,
@@ -10,12 +11,17 @@ import {
   PIRATE_SPOTS,
   PIRATE_TOWN,
   PIT,
+  POSTS,
   partOf,
+  REBEL_DEEDS,
   REBEL_TOWN,
+  SHIP_HALL,
+  STEW,
   TOWNS,
 } from './faction-towns';
 import { MARS_SUN } from './mars-light';
 import { SULFUR, sulfurAt } from './mars-sulfur';
+import { ARENA, ringAt } from './rebel-plan';
 
 describe('where the towns stand', () => {
   it('lays the Rebels’ street straight into the low sun', () => {
@@ -37,6 +43,12 @@ describe('where the towns stand', () => {
     for (const p of PIERS) expect(shore(PIRATE_SHORE - 6 + p.long, p.z)).toBeLessThan(0.02);
   });
 
+  it('finds its way from the plan to Mars and back', () => {
+    const [x, z] = fromTown(REBEL_TOWN, ...inTown(REBEL_TOWN, 140, -8));
+    expect(x).toBeCloseTo(140);
+    expect(z).toBeCloseTo(-8);
+  });
+
   it('gives each town an address and a name', () => {
     expect(TOWNS.rebel).toMatchObject({ name: 'Rebel town', href: '/rebel-town' });
     expect(TOWNS.pirate).toMatchObject({ name: 'Pirate town', href: '/pirate-town' });
@@ -54,9 +66,11 @@ describe('the parts of a town', () => {
     expect(part(-118, 0)).toBe('The gate');
     expect(part(-40, 2)).toBe('The street');
     expect(part(MARKET.x, MARKET.z)).toBe('The market');
-    expect(part(96, -60)).toBe('The crashed ship');
+    expect(part(SHIP_HALL.x, SHIP_HALL.z)).toBe('The ship');
     expect(part(-40, 40)).toBe('Behind the street');
-    expect(part(0, 190)).toBe('The open sand');
+    expect(part(...ringAt(30, 270))).toBe('The square');
+    expect(part(...ringAt(95, ARENA))).toBe('The arena');
+    expect(part(-60, 190)).toBe('The open sand');
   });
 
   it('names where you stand among the Pirates', () => {
@@ -75,6 +89,25 @@ describe('the parts of a town', () => {
     expect(onPier(PIRATE_SHORE + 20, p.z)).toBe(true);
     expect(onPier(PIRATE_SHORE + 20, p.z + PIER.wide)).toBe(false);
     expect(onPier(PIRATE_SHORE + p.long, p.z)).toBe(false);
+  });
+
+  it('gives the Rebels something to do, in the street, the market and the ship', () => {
+    expect(REBEL_DEEDS.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(REBEL_DEEDS.map((d) => d.does)).size).toBe(5);
+    expect(REBEL_DEEDS.some((d) => partOf('rebel', d.x, d.z) === 'The ship')).toBe(true);
+    // The cook looks into the pot, an arm's length off.
+    const cook = REBEL_DEEDS.find((d) => d.does === 'stir');
+    if (!cook) throw new Error('no cook');
+    expect(cook.x + Math.sin(cook.yaw) * 1.15).toBeCloseTo(STEW.x);
+    expect(cook.z + Math.cos(cook.yaw) * 1.15).toBeCloseTo(STEW.z);
+    // Nobody stands in anybody else.
+    const all = [...REBEL_DEEDS, ...POSTS.rebel];
+    for (const [i, a] of all.entries())
+      for (const b of all.slice(i + 1))
+        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.3);
+    // The market's floor is kept for a duel.
+    for (const d of REBEL_DEEDS)
+      expect(Math.hypot(d.x - MARKET.x, d.z - MARKET.z)).toBeGreaterThan(MARKET.floor);
   });
 
   it('keeps a spot in town for each pirate who has a name', () => {

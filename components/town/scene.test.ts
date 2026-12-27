@@ -28,7 +28,18 @@ vi.setConfig({ testTimeout: 60_000 });
 
 import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
-import { MARKET, PIERS, PIRATE_SPOTS, type TownSide } from '@/lib/art/faction-towns';
+import {
+  inTown,
+  MARKET,
+  PIERS,
+  PIRATE_SPOTS,
+  REBEL_DEEDS,
+  REBEL_SPOTS,
+  REBEL_TOWN,
+  SHIP_HALL,
+  type TownSide,
+} from '@/lib/art/faction-towns';
+import { HEARTH } from '@/lib/art/outpost';
 import { TownScene, type TownStatus } from './scene';
 
 let scene: TownScene;
@@ -94,11 +105,36 @@ describe('the Rebel town as a place of its own', () => {
     expect(you).toEqual(scene.walker.pos);
   });
 
+  it('opens over the dunes, with all of the ship behind the town', () => {
+    scene.frame(1 / 30);
+    run(1);
+    const high = seen().y;
+    run(8);
+    expect(high - seen().y).toBeGreaterThan(20);
+    (scene as unknown as { opened: number }).opened = 0;
+    scene.resize(390, 844);
+    scene.frame(1 / 30);
+    // A tall screen needs a wider look for the same ship.
+    expect(scene.camera.fov).toBeGreaterThan(60);
+  });
+
   it('gives you the camera at once when you walk', () => {
     run(0.2);
     scene.pad = { x: 0, y: 1, run: false };
     run(3.6);
     expect(scene.camera.fov).toBeCloseTo(56, 0);
+  });
+
+  it('keeps the camera under a low roof', () => {
+    run(8);
+    const free = seen().y;
+    const { roofs } = scene as unknown as { roofs: ((x: number, z: number) => number)[] };
+    const base = scene.camera.position.y - 1;
+    roofs.push(() => 2);
+    run(2);
+    expect(seen().y).toBeLessThan(free - 1);
+    expect(seen().y).toBeGreaterThan(base - 4);
+    roofs.pop();
   });
 
   it('walks you from the dune through the gate into the street', () => {
@@ -110,6 +146,19 @@ describe('the Rebel town as a place of its own', () => {
     scene.pad = { x: 0, y: 0, run: false };
     run(0.1);
     expect(made.at(-1)?.part).toBe('The street');
+  });
+
+  it('stands you on the plates of the ship, not in them', () => {
+    const high = (x: number) =>
+      (scene as unknown as { ground(x: number, z: number): number }).ground(x, 2);
+    expect(high(140) - high(120)).toBeCloseTo(0.14);
+    expect(high(SHIP_HALL.end - 5) - high(120)).toBeCloseTo(0.5);
+    // Everybody else too: they are placed in the world, not in the plan.
+    const stand = (x: number) =>
+      (scene as unknown as { stand(x: number, z: number): number }).stand(
+        ...inTown(REBEL_TOWN, x, 2),
+      );
+    expect(stand(SHIP_HALL.end - 5) - stand(120)).toBeCloseTo(0.5);
   });
 
   it('looks where you turn your head, and ahead again once you walk on', () => {
@@ -135,6 +184,61 @@ describe('the Rebel town as a place of its own', () => {
     run(0.1);
     expect(scene.scene.getObjectById(0)).toBe(same);
     expect(scene.walker.pos[0]).toBeLessThan(-150);
+  });
+
+  const robots = (): Record<string, THREE.Object3D> => {
+    const all: THREE.Object3D[] = [];
+    scene.scene.traverse((o) => o.userData.robot && all.push(o));
+    return Object.fromEntries(all.map((o) => [o.userData.robot, o]));
+  };
+
+  it('has the five robots at their places, on free ground, the leader clear of the duels', () => {
+    const { map } = scene;
+    if (!map) throw new Error('not built');
+    expect(Object.keys(robots())).toEqual(Object.keys(REBEL_SPOTS));
+    for (const [who, { x, z, to }] of Object.entries(REBEL_SPOTS)) {
+      const way = to ?? [x, z];
+      for (let k = 0; k <= 1; k += 0.05)
+        expect(map.free(x + (way[0] - x) * k, z + (way[1] - z) * k), who).toBe(true);
+      expect(Math.hypot(x - MARKET.x, z - MARKET.z), who).toBeGreaterThan(MARKET.clear);
+    }
+  });
+
+  it('draws only the robots near you, with their feet on the sand, and they look at you', () => {
+    scene.walker.pos = [-150, 0];
+    run(0.1);
+    expect(robots().leader.visible).toBe(false);
+    const { x, z } = REBEL_SPOTS.leader;
+    scene.walker.pos = [x - 9, z + 5];
+    run(2);
+    const { leader } = robots();
+    expect(leader.visible).toBe(true);
+    expect(Object.values(robots()).filter((o) => o.visible).length).toBeLessThanOrEqual(2);
+    // The ground is the town's own, in the world.
+    const box = new THREE.Box3();
+    leader.traverse((o) => {
+      if (o instanceof THREE.Mesh) box.union(new THREE.Box3().setFromObject(o));
+    });
+    expect(Math.abs(box.min.y - leader.position.y)).toBeLessThan(0.25);
+  });
+
+  it('is full of painted robots of its own, busy where the town has something for them', () => {
+    const folk = () => {
+      const all: THREE.Object3D[] = [];
+      scene.scene.traverse((o) => o.userData.folk && all.push(o));
+      return all.filter((o) => o.visible);
+    };
+    run(0.2);
+    // From out on the sand they are all small shapes.
+    expect(folk()).toEqual([]);
+    const [fire] = REBEL_DEEDS;
+    scene.walker.pos = [fire.x - 2, 0];
+    run(0.3);
+    expect(folk().length).toBeGreaterThan(0);
+    expect(folk().length).toBeLessThanOrEqual(2);
+    // Whoever leans on a mast stands closer to it than you can walk.
+    for (const { x, z } of REBEL_DEEDS)
+      expect(scene.map?.nearest(x, z, 0.6), `${x} ${z}`).not.toBeNull();
   });
 
   it('fits a tall phone with a wider lens', () => {
@@ -185,5 +289,23 @@ describe('the Pirate town as a place of its own', () => {
     scene.dispose();
     expect(AIR.uGloom.value).toBe(0);
     expect(scene.renderer.dispose).toHaveBeenCalled();
+  });
+});
+
+describe('the hidden outpost as a place of its own', () => {
+  live('outpost');
+
+  it('takes you from the dunes through the crack to the camp', () => {
+    expect(scene.status().part).toBe('The dunes');
+    scene.walker.pos = [HEARTH.x - 8, HEARTH.z];
+    expect(scene.status().part).toBe('The camp');
+    scene.walker.pos = [-50, 0];
+    expect(scene.status().part).toBe('The crack');
+    run(0.2);
+    expect(AIR.uDusk.value).toBe(1);
+  });
+
+  it('keeps the pirates with a name in their own town', () => {
+    scene.scene.traverse((o) => expect(o.userData.pirate).toBeUndefined());
   });
 });

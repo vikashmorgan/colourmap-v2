@@ -8,19 +8,29 @@
  */
 
 import * as THREE from 'three';
+import { bent } from '@/components/mothership/bend';
 import {
   BELT,
   bones,
   bootFoot,
   type Dressed,
-  DYE,
   follow,
   gloves,
 } from '@/components/mothership/cowboy';
 import { type HungLimb, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import { BRONZE, DARK, type Mats, STEEL } from '@/components/mothership/metals';
+import { type BodyKind, robotArm, robotChest } from '@/components/mothership/rebel-body';
+import { crateChest } from '@/components/mothership/rebel-crate';
+import { frameHand, shellForearm } from '@/components/mothership/rebel-hands';
 import { type HeadChoice, type HeadKind, rebelHead } from '@/components/mothership/rebel-heads';
 import { captainCoat, pilotJacket } from '@/components/mothership/rebel-jackets';
+import { PONCHOS, type PonchoKind, poncho } from '@/components/mothership/rebel-poncho';
+import {
+  TROUSERS,
+  type TrouserCloth,
+  type TrouserCut,
+  trousers,
+} from '@/components/mothership/rebel-trousers';
 import {
   clamp,
   cord,
@@ -40,6 +50,10 @@ import {
   type Wear,
 } from '@/components/mothership/tailor';
 
+import { type Recipe, robotHead } from '@/components/robots/head';
+import { shop } from '@/components/robots/kit';
+import { TONES } from '@/components/robots/tones';
+
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export type PlateKind = 'plates' | 'keel';
@@ -54,8 +68,9 @@ interface Look {
   second: string;
   /** A round of black glass over the heart. */
   glass?: boolean;
-  /** Trousers and pirate boots, in place of bare robot legs. */
-  dressed?: boolean;
+  /** The trousers, and what they are cut from; `boots` go into pirate boots. */
+  cut: TrouserCut;
+  cloth: TrouserCloth;
 }
 
 const dyed = (base: string, worn: string, deep: string): Wear => ({ base, worn, deep });
@@ -66,6 +81,8 @@ export const LOOKS: Record<HeadKind, Look> = {
     jacket: dyed('#6b4125', '#bd8a55', '#2e1a0f'),
     metal: BRONZE,
     second: '#5d4636',
+    cut: 'straight',
+    cloth: 'sand',
   },
   swept: {
     plate: 'keel',
@@ -75,12 +92,16 @@ export const LOOKS: Record<HeadKind, Look> = {
     metal: STEEL,
     second: '#4a4038',
     glass: true,
+    cut: 'boots',
+    cloth: 'ochre',
   },
   fin: {
     plate: 'keel',
     jacket: dyed('#7a5a36', '#c19a66', '#33220f'),
     metal: '#80583a',
     second: '#4e3626',
+    cut: 'straight',
+    cloth: 'leader',
   },
   tall: {
     plate: 'keel',
@@ -90,6 +111,8 @@ export const LOOKS: Record<HeadKind, Look> = {
     metal: '#4c4038',
     second: '#7a5a40',
     glass: true,
+    cut: 'straight',
+    cloth: 'dark',
   },
   lone: {
     plate: 'plates',
@@ -98,7 +121,8 @@ export const LOOKS: Record<HeadKind, Look> = {
     long: 0.62,
     metal: '#8a6a48',
     second: '#54402f',
-    dressed: true,
+    cut: 'boots',
+    cloth: 'striped',
   },
 };
 
@@ -325,204 +349,17 @@ export function rebelPlate(kind: HeadKind, mats: Mats): THREE.Group {
   return g;
 }
 
-/** The bare hips: a dark bowl, a plate in front and one on each side, over the ball of each joint. */
-function pelvis(hips: THREE.Group, mats: Mats, { metal, second, dressed }: Look) {
-  const p = new Piece();
-  const round = (x: number, y: number, off: number) => {
-    const a = x / 0.17;
-    const r = mix(0.115, 0.172, ease(y, -0.12, 0.03)) + off;
-    return V(Math.sin(a) * r, y, Math.cos(a) * r * 0.78);
-  };
-  p.add(
-    'metal',
-    sheet(
-      (u, v) => round(u * Math.PI * 2 * 0.17, mix(-0.13, 0.05, v), 0),
-      [36, 10],
-      { base: '#1d1612', worn: '#43352a', deep: '#0b0806' },
-      true,
-    ),
-  );
-  // A plain belt, with nothing on it that shines.
-  p.add(
-    'soft',
-    strap(
-      (t) => round(t * Math.PI * 2 * 0.17, 0.036, 0.008),
-      (t) => V(Math.sin(t * Math.PI * 2), 0, Math.cos(t * Math.PI * 2) / 0.78),
-      0.046,
-      0.01,
-      44,
-      BELT,
-    ),
-  );
-  if (!dressed) {
-    const cut = { off: 0.008, thick: 0.011, bevel: 0.0025, fine: 0.022, cuts: 9 };
-    p.add(
-      'metal',
-      plate(
-        [
-          [-0.066, 0.004],
-          [0.066, 0.004],
-          [0.05, -0.05],
-          [0.024, -0.118],
-          [-0.024, -0.118],
-          [-0.05, -0.05],
-        ],
-        round,
-        cut,
-      ),
-      metal,
-    );
-    const hip: Point[] = [
-      [0.09, 0.004],
-      [0.3, 0.004],
-      [0.29, -0.044],
-      [0.2, -0.07],
-      [0.1, -0.046],
-    ];
-    for (const o of [hip, mirror(hip)]) p.add('metal', plate(o, round, cut), second);
-  }
-  p.into(hips, mats, 'pelvis');
-}
-
-/** Bare robot legs: a dark core and pistons, plates on thigh and shin, a round joint at the knee. */
+/** What shows of a robot's leg under its trousers: the end of the shin, and the foot. */
 function robotLeg(leg: HungLimb, mats: Mats, { metal, second }: Look) {
   const core: Wear = { base: '#221a15', worn: '#4a3a2e', deep: '#0d0a08' };
   const tube = (line: Point[]) => sleeve(line, [18, 12], core);
-  const cut = { off: 0.004, thick: 0.01, bevel: 0.0025, fine: 0.024, cuts: 9 };
-  const shell =
-    (line: (y: number) => number, deep: number) => (x: number, y: number, off: number) => {
-      const r = line(y) + off;
-      return V(Math.sin(x / 0.08) * r, y, Math.cos(x / 0.08) * r * deep);
-    };
   const rod = (p: Piece, from: THREE.Vector3, to: THREE.Vector3, r: number) => {
     const half = from.clone().lerp(to, 0.55);
     p.add('metal', cord([from, from.clone().lerp(half, 0.5), half], r * 1.6, false, 10, 1), second);
     p.add('metal', cord([half, half.clone().lerp(to, 0.5), to], r, false, 8, 1), STEEL);
   };
 
-  const thigh = new Piece();
-  thigh.add('metal', put(new THREE.SphereGeometry(0.066, 20, 14), [0, 0, 0]), DARK);
-  thigh.add(
-    'metal',
-    tube([
-      [0.034, -LEG[0] + 0.02],
-      [0.042, -0.34],
-      [0.056, -0.2],
-      [0.06, -0.06],
-      [0.04, 0.02],
-    ]),
-  );
-  const upper = shell((y) => mix(0.058, 0.084, ease(y, -0.4, -0.12)), 1.02);
-  thigh.add(
-    'metal',
-    plate(
-      [
-        [-0.068, -0.035],
-        [0.068, -0.035],
-        [0.094, -0.12],
-        [0.08, -0.27],
-        [0.044, -0.365],
-        [-0.044, -0.365],
-        [-0.08, -0.27],
-        [-0.094, -0.12],
-      ],
-      upper,
-      cut,
-    ),
-    metal,
-  );
-  // A narrower plate behind, and a groove down the front one.
-  const behind = (x: number, y: number, off: number) => {
-    const q = upper(x, y, off);
-    return V(q.x, y, -q.z);
-  };
-  thigh.add(
-    'metal',
-    plate(
-      [
-        [-0.07, -0.07],
-        [0.07, -0.07],
-        [0.076, -0.2],
-        [0.04, -0.33],
-        [-0.04, -0.33],
-        [-0.076, -0.2],
-      ],
-      behind,
-      cut,
-    ),
-    second,
-  );
-  thigh.add(
-    'metal',
-    plate(
-      [
-        [-0.009, -0.075],
-        [0.009, -0.075],
-        [0.013, -0.2],
-        [0.007, -0.33],
-        [-0.007, -0.33],
-        [-0.013, -0.2],
-      ],
-      upper,
-      { ...cut, off: 0.016, thick: 0.004 },
-    ),
-    second,
-  );
-  for (const s of [1, -1])
-    rod(thigh, V(s * 0.06, -0.2, -0.01), V(s * 0.047, -LEG[0] + 0.03, -0.012), 0.0062);
-  thigh.into(leg.group, mats, 'thigh');
-
   const low = new Piece();
-  // The knee: a drum across, a dished cap on each end, and a plate that covers it in front.
-  low.add(
-    'metal',
-    put(new THREE.CylinderGeometry(0.044, 0.044, 0.1, 24), [0, 0, 0], [0, 0, Math.PI / 2]),
-    DARK,
-  );
-  for (const s of [1, -1])
-    low.add(
-      'metal',
-      put(
-        new THREE.LatheGeometry(
-          (
-            [
-              [0, 0.012],
-              [0.014, 0.012],
-              [0.018, 0.006],
-              [0.03, 0.006],
-              [0.036, 0.013],
-              [0.047, 0.01],
-              [0.049, 0],
-              [0.044, -0.006],
-            ] as Point[]
-          ).map(([r, y]) => new THREE.Vector2(r, y)),
-          26,
-        ),
-        [s * 0.054, 0, 0],
-        [0, 0, (-s * Math.PI) / 2],
-      ),
-      metal,
-    );
-  low.add(
-    'metal',
-    plate(
-      [
-        [-0.034, 0.052],
-        [0.034, 0.052],
-        [0.05, 0.012],
-        [0.036, -0.044],
-        [0, -0.062],
-        [-0.036, -0.044],
-        [-0.05, 0.012],
-      ],
-      (x, y, off) => {
-        const r = 0.06 + off - y * y * 5;
-        return V(Math.sin(x / 0.075) * r, y, Math.cos(x / 0.075) * r);
-      },
-      cut,
-    ),
-    metal,
-  );
   low.add(
     'metal',
     tube([
@@ -532,45 +369,6 @@ function robotLeg(leg: HungLimb, mats: Mats, { metal, second }: Look) {
       [0.044, -0.08],
       [0.034, -0.02],
     ]),
-  );
-  const shin = shell((y) => mix(0.044, 0.07, ease(y, -0.42, -0.14)), 1.12);
-  low.add(
-    'metal',
-    plate(
-      [
-        [-0.05, -0.078],
-        [0, -0.09],
-        [0.05, -0.078],
-        [0.086, -0.15],
-        [0.066, -0.29],
-        [0.036, -0.405],
-        [-0.036, -0.405],
-        [-0.066, -0.29],
-        [-0.086, -0.15],
-      ],
-      shin,
-      cut,
-    ),
-    metal,
-  );
-  low.add(
-    'metal',
-    plate(
-      [
-        [-0.056, -0.1],
-        [0.056, -0.1],
-        [0.07, -0.16],
-        [0.04, -0.27],
-        [-0.04, -0.27],
-        [-0.07, -0.16],
-      ],
-      (x, y, off) => {
-        const q = shin(x, y, off + 0.006);
-        return V(q.x, y, -q.z);
-      },
-      cut,
-    ),
-    second,
   );
   rod(low, V(0, -0.24, -0.052), V(0, -LEG[1] - 0.012, -0.056), 0.007);
   low.into(leg.low, mats, 'shin');
@@ -609,44 +407,19 @@ function robotLeg(leg: HungLimb, mats: Mats, { metal, second }: Look) {
   foot.into(leg.tip, mats, 'foot');
 }
 
-const TROUSERS: Wear = {
-  base: '#4a3a30',
-  worn: '#8d7152',
-  deep: '#1f1712',
-  // Faded stripes, down the leg.
-  dye: (u) => (Math.abs(((u * 9) % 1) - 0.5) < 0.13 ? DYE.burgundy : '#4a3a30'),
-};
 const PAD: Wear = { base: '#6a4126', worn: '#c08d5a', deep: '#2b180d', edges: [0.06, 0.06, 0.06] };
 const BUCKET: Wear = { base: '#3b2416', worn: '#93643c', deep: '#170d07' };
 
 /**
- * Loose trousers gathered into bucket boots, with a padded knee ("pirate pants and pirate boots kind
- * of vibes … I like how the pants have knee patches, but you can make that better").
+ * From the knee down: trousers gathered into bucket boots, with a padded knee ("pirate pants and
+ * pirate boots kind of vibes … I like how the pants have knee patches, but you can make that better").
  */
-export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
+export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats, cloth: Wear) {
   const folds = (k: number) => (a: number, y: number) =>
     0.008 * noise(Math.sin(a) * 1.6 + side * 9, y * 9, Math.cos(a) * 1.6) +
     k * crease(Math.sin(a) * 1.3 + side * 3, y * 11, Math.cos(a) * 1.3);
-  const upper = new Piece();
-  upper.add(
-    'weave',
-    sleeve(
-      [
-        [0.1, -LEG[0] - 0.05],
-        [0.112, -LEG[0] + 0.02],
-        [0.116, -0.3],
-        [0.114, -0.14],
-        [0.1, 0],
-        [0.06, 0.06],
-      ],
-      [54, 26],
-      TROUSERS,
-      folds(0.014),
-    ),
-  );
-  upper.into(leg.group, mats, 'thigh');
-
   const low = new Piece();
+  const pad = new Piece();
   // They blouse over the top of the boot.
   low.add(
     'weave',
@@ -660,20 +433,21 @@ export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
         [0.04, 0.085],
       ],
       [54, 18],
-      TROUSERS,
+      cloth,
       folds(0.014),
     ),
   );
-  // The knee pad: thick leather in five quilted bands, stitched all round, a rivet at each corner.
+  // The knee pad, right on the knee (asked 2026-12-27: "a bit higher towards the knees"): thick leather
+  // in five quilted bands, stitched all round, a rivet at each corner.
   const knee = (u: number, v: number, off = 0) => {
     const a = mix(-0.92, 0.92, u);
-    const y = mix(-0.1, 0.085, v);
+    const y = mix(-0.055, 0.135, v);
     const edge = Math.min(1, Math.min(u, 1 - u, v, 1 - v) * 9);
     const quilt = Math.abs(Math.sin(v * Math.PI * 5)) ** 0.6;
-    const r = 0.126 - (y + 0.02) ** 2 * 3.2 + (0.004 + 0.011 * quilt) * edge ** 0.5 + off;
+    const r = 0.126 - (y - 0.03) ** 2 * 0.9 + (0.004 + 0.011 * quilt) * edge ** 0.5 + off;
     return V(Math.sin(a) * r, y, Math.cos(a) * r);
   };
-  low.add(
+  pad.add(
     'soft',
     sheet((u, v) => knee(u, v), [26, 44], PAD),
   );
@@ -683,11 +457,11 @@ export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
     ...Array.from({ length: 14 }, (_, i) => knee(1 - i / 14, 1)),
     ...Array.from({ length: 14 }, (_, i) => knee(0, 1 - i / 14)),
   ];
-  low.add('soft', cord(rim, 0.0045, true, 6, 1), '#a87746');
+  pad.add('soft', cord(rim, 0.0045, true, 6, 1), '#a87746');
   for (const u of [0.1, 0.9])
     for (const v of [0.1, 0.9]) {
       const c = knee(u, v, 0.001);
-      low.add('metal', put(new THREE.SphereGeometry(0.0085, 12, 8), [c.x, c.y, c.z]), BRONZE);
+      pad.add('soft', put(new THREE.SphereGeometry(0.0085, 12, 8), [c.x, c.y, c.z]), BRONZE);
     }
   for (let i = 0; i < 9; i++)
     for (const v of [0.03, 0.97]) {
@@ -695,8 +469,22 @@ export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
         knee(0.18 + i * 0.08, v - 0.028, 0.003),
         knee(0.18 + i * 0.08, v + 0.028, 0.003),
       ];
-      low.add('soft', cord([a, a.clone().lerp(b, 0.5), b], 0.0016, false, 5, 1), '#e2cfa4');
+      pad.add('soft', cord([a, a.clone().lerp(b, 0.5), b], 0.0016, false, 5, 1), '#e2cfa4');
     }
+  bent(
+    leg.group,
+    pad.whole('soft').translate(0, -LEG[0], 0),
+    mats.soft,
+    [leg.group, leg.low],
+    ({ y }) => {
+      const shin = ease(y + LEG[0], 0.12, -0.05);
+      return [
+        [0, 1 - shin],
+        [1, shin],
+      ];
+    },
+    'knee pad',
+  );
   // The boot: soft at the ankle, its wide top folded down.
   low.add(
     'soft',
@@ -751,34 +539,79 @@ export function pirateLeg(leg: HungLimb, side: 1 | -1, mats: Mats) {
   bootFoot(leg, mats, BUCKET, false);
 }
 
+/** What can be chosen for one of them: its head's, another chest with its arms, and its jacket. */
+export interface RobotChoice extends HeadChoice {
+  /** One of rebel-body.ts, whose arms show: the jacket's sleeves are rolled up, or it is off. */
+  body?: BodyKind;
+  bare?: boolean;
+  /** Another head altogether, from the parts in components/robots; its paint goes on the body too. */
+  head?: Recipe;
+  /** The square painted chest that goes with those heads. */
+  crate?: boolean;
+  /** Plain desert cloth over everything, in place of the jacket. */
+  poncho?: PonchoKind;
+  cut?: TrouserCut;
+  cloth?: TrouserCloth;
+  /** Open jointed hands and shelled forearms, bare to the elbow. */
+  hands?: boolean;
+  /** Something of their own in how cloth falls on them. */
+  seed?: number;
+}
+
 /** One of them, whole. */
 export function rebelRobot(
   kind: HeadKind,
   env: THREE.Texture | null,
-  choice?: HeadChoice,
+  choice: RobotChoice = {},
   fine = true,
 ): Dressed {
-  const look = LOOKS[kind];
+  const { head: recipe, crate, hands } = choice;
+  const tone = recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone);
+  const own = LOOKS[kind];
+  const look: Look = {
+    ...own,
+    cut: choice.cut ?? own.cut,
+    cloth: choice.cloth ?? own.cloth,
+    ...(tone && { metal: tone.plate, second: tone.second }),
+  };
+  const bronze = tone ? { metal: tone.trim, second: '#5d4636' } : look;
   const mats = stuffs(env);
+  // A painted robot is painted all over, and its metal shows where that is chipped.
+  const paint = tone?.painted ? shop(env, fine).skin(true) : mats.metal;
+  const painted = { ...mats, metal: paint };
   const b = bones();
-  b.chest.add(rebelPlate(kind, mats));
+  const { body, bare = false } = choice;
+  const cloak = choice.poncho;
+  if (crate) b.chest.add(crateChest(mats, paint, look));
+  else if (!cloak) b.chest.add(body ? robotChest(body, painted, look) : rebelPlate(kind, mats));
   const { jacket, lining, long = 0 } = look;
   let tails: THREE.Group[] = [];
-  if (lining) tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long);
-  else pilotJacket(b.chest, b.arms, mats, jacket, env, fine);
-  pelvis(b.hips, mats, look);
+  // Sleeves are rolled up wherever there is an arm to show.
+  const rolled = !!body || !!crate || !!hands;
+  if (cloak) poncho(b.chest, b.arms, mats, PONCHOS[cloak], choice.seed ?? 0, fine);
+  else if (!bare && lining)
+    tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, rolled);
+  else if (!bare) pilotJacket(b.chest, b.arms, mats, jacket, env, fine, rolled);
+  trousers(b.hips, b.legs, mats, look.cut, TROUSERS[look.cloth]);
   let fist: THREE.Object3D = b.root;
   ([1, -1] as const).forEach((side, i) => {
-    if (look.dressed) pirateLeg(b.legs[i], side, mats);
-    else robotLeg(b.legs[i], mats, look);
-    fist = gloves(b.arms[i], side, mats, look.second, look.metal);
+    if (look.cut === 'boots') pirateLeg(b.legs[i], side, mats, TROUSERS[look.cloth]);
+    else robotLeg(b.legs[i], painted, look);
+    if (rolled || cloak)
+      robotArm(b.arms[i], side, painted, body ?? 'pistons', look, !bare, !!hands);
+    if (hands) shellForearm(b.arms[i], mats, bronze.metal, bronze.second);
+    fist = hands
+      ? frameHand(b.arms[i], side, mats, bronze.metal)
+      : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);
   });
   b.head.position.set(0, 0.8, 0.018);
-  b.head.add(rebelHead(kind, mats, choice, fine));
+  const made = recipe && robotHead(recipe, env, fine);
+  b.head.add(made ? made.group : rebelHead(kind, mats, choice, fine));
   return {
     ...b,
     fist,
     sway: (t, w) => {
+      made?.update(t);
       // The arms hang clear of the loose jacket.
       b.arms.forEach((arm, i) => {
         arm.group.rotation.z += i ? -0.07 : 0.07;
