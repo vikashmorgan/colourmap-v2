@@ -31,6 +31,13 @@ describe('fires', () => {
     expect(x.some((v) => v > 7)).toBe(true);
   });
 
+  it('climb at a steady pace, however the planet breathes and however long you stay', () => {
+    const { vertexShader } = fires([{ at: [0, 0, 0], r: 1, high: 3 }])
+      .material as THREE.ShaderMaterial;
+    // From the height it is built with, not the one it has now, and starting over before it gets coarse.
+    expect(vertexShader).toContain('vRise = mod(uPulse * 2.3 * sqrt(highR) / wideR, 640.0);');
+  });
+
   it('have no coals over a chimney', () => {
     expect(fires([{ at: [0, 40, 0], r: 2, high: 11 }]).children).toHaveLength(0);
   });

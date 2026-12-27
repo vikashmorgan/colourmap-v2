@@ -56,6 +56,7 @@ describe('what a blade fight sounds like', () => {
       { type: 'lock', a: 0, b: 1 },
       { type: 'grind' },
       { type: 'unlock', won: true },
+      { type: 'snapped', id: 1 },
       { type: 'break', id: 1 },
       { type: 'stage', stage: 0, name: 'x' },
       { type: 'phase', phase: 2 },
@@ -72,6 +73,7 @@ describe('what a blade fight sounds like', () => {
       'clash',
       'clash',
       'slam',
+      'slice',
       'parry',
       'ignite',
       'ignite',
@@ -90,6 +92,8 @@ describe('what a blade fight sounds like', () => {
       'jet',
       'beam',
       'clock',
+      'dark',
+      'blaze',
     ]);
   });
 

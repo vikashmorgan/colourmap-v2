@@ -1,8 +1,9 @@
 /**
  * A big clear glass bubble round a robot's head (docs/specs/drive-robot-builder.md). Asked 2026-12-27:
  * "a big glass, transparent glass bubble around his head, like a proper space guy. Cosmonaut,
- * astronaut vibes." It takes in the ears of the head it is given; only a long antenna goes out
- * through it. In the head's own space (head.ts): the neck ends at -0.216.
+ * astronaut vibes." It takes in all of the head it is given, which has no antennas in there
+ * (`covered` in head.ts; asked the same day: "you don't have the antennas like going through them. Same with
+ * the bubble"). In the head's own space (head.ts): the neck ends at -0.216.
  */
 
 import * as THREE from 'three';
@@ -32,8 +33,8 @@ export function roomFor(head: THREE.Object3D): number {
     m.multiplyMatrices(into, o.matrixWorld);
     for (let i = 0; i < at.count; i += 3) {
       v.fromBufferAttribute(at, i).applyMatrix4(m);
-      // What stands high over the crown is an antenna, and the neck is in the collar.
-      if (v.y > 0.2 || v.y < -0.1) continue;
+      // The neck is in the collar.
+      if (v.y < -0.1) continue;
       while (r < BIGGEST && Math.hypot(v.x, v.y - middle(r), v.z) > r - 0.012) r += 0.005;
     }
   });

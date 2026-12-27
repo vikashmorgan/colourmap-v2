@@ -357,21 +357,53 @@ export function lizardPad(m: Mats, kind: LizardKind): THREE.Object3D {
   );
 }
 
-const LINKS = 11;
-/** The tail: it hangs back from the hips, trails behind each turn, and curls up at its end. */
-export class LizardTail {
-  readonly links: THREE.Group[] = [];
+export const LINKS = 11;
+/** How long each link of a tail is (m). */
+export const linkLong = (i: number) => 0.135 - i * 0.004;
+/** How a tail goes: it hangs back from the hips, trails behind each turn, and curls up at its end. */
+export class Tail {
+  readonly links: THREE.Object3D[] = [];
   private late: number[] = Array(LINKS).fill(0);
   private t = 0;
 
+  /** Hangs one more link from the last, or the first from the hips. */
+  protected hang(g: THREE.Object3D, hips: THREE.Object3D) {
+    const i = this.links.length;
+    g.position.set(0, i === 0 ? -0.02 : 0, i === 0 ? -0.08 : -linkLong(i - 1));
+    (this.links[i - 1] ?? hips).add(g);
+    this.links.push(g);
+  }
+
+  /** `turn`: how fast the body turns (rad/s); `stir`: 0 standing to 1 walking; `beat`: its step. */
+  step(dt: number, turn: number, stir: number, beat: number, aloft: number) {
+    this.t += dt;
+    let ahead = THREE.MathUtils.clamp(-turn * 0.05, -0.3, 0.3);
+    this.links.forEach((g, i) => {
+      // Each link answers the one before it, a little later.
+      this.late[i] += (ahead - this.late[i]) * (1 - Math.exp(-(16 - i) * dt));
+      ahead = this.late[i];
+      const u = i / LINKS;
+      const sway =
+        Math.cos(beat - i * 0.5) * (0.06 + 0.09 * u) * stir +
+        Math.sin(this.t * 1.7 - i * 0.55) * (0.03 + 0.07 * u) * (1 - stir * 0.6);
+      g.rotation.y = this.late[i] + sway;
+      // Down from the hips, level over the floor, and up at the end; straight out behind in the air.
+      const hang = i === 0 ? -0.72 : i < 4 ? 0.05 : 0.2;
+      g.rotation.x = hang * (1 - aloft * 0.75);
+    });
+  }
+}
+
+/** The robot's, in lapping rings. */
+export class LizardTail extends Tail {
   constructor(m: Mats, kind: LizardKind, hips: THREE.Group) {
+    super();
     const { tones, k } = LOOK[kind];
-    let on: THREE.Object3D = hips;
     for (let i = 0; i < LINKS; i++) {
       const g = new THREE.Group();
       const r = (0.105 * (1 - i / LINKS) ** 0.85 + 0.012) * k;
       const next = (0.105 * (1 - (i + 1) / LINKS) ** 0.85 + 0.008) * k;
-      const l = 0.135 - i * 0.004;
+      const l = linkLong(i);
       const link: Piece[] = [
         {
           geo: moved(
@@ -401,30 +433,8 @@ export class LizardTail {
           ),
         );
       g.add(mesh(link, m.suit, i * 1.3));
-      g.position.set(0, i === 0 ? -0.02 : 0, i === 0 ? -0.08 : -(0.135 - (i - 1) * 0.004));
-      on.add(g);
-      on = g;
-      this.links.push(g);
+      this.hang(g, hips);
     }
-  }
-
-  /** `turn`: how fast the body turns (rad/s); `stir`: 0 standing to 1 walking; `beat`: its step. */
-  step(dt: number, turn: number, stir: number, beat: number, aloft: number) {
-    this.t += dt;
-    let ahead = THREE.MathUtils.clamp(-turn * 0.05, -0.3, 0.3);
-    this.links.forEach((g, i) => {
-      // Each link answers the one before it, a little later.
-      this.late[i] += (ahead - this.late[i]) * (1 - Math.exp(-(16 - i) * dt));
-      ahead = this.late[i];
-      const u = i / LINKS;
-      const sway =
-        Math.cos(beat - i * 0.5) * (0.06 + 0.09 * u) * stir +
-        Math.sin(this.t * 1.7 - i * 0.55) * (0.03 + 0.07 * u) * (1 - stir * 0.6);
-      g.rotation.y = this.late[i] + sway;
-      // Down from the hips, level over the floor, and up at the end; straight out behind in the air.
-      const hang = i === 0 ? -0.72 : i < 4 ? 0.05 : 0.2;
-      g.rotation.x = hang * (1 - aloft * 0.75);
-    });
   }
 }
 

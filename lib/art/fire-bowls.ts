@@ -18,6 +18,9 @@ export interface Mover {
   at: V2;
   /** Which way and how fast (m/s). */
   vel: V2;
+  /** How far off the ground, and how tall (m): 0 when it throws no shadow. */
+  up?: number;
+  tall?: number;
 }
 
 /** How far off a fighter's wind and a blow are still felt; the furthest a tip leans. */

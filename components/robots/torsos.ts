@@ -117,6 +117,25 @@ const pebble: Torso = {
   },
 };
 
+/** The first main character's chest: smooth, with a lamp on the breastbone in a dark cup. */
+const lit: Torso = {
+  whole: body([
+    [egg([0, 0.405, 0], [0.216, 0.165, 0.15]), 0],
+    [box([0, 0.33, 0], [0.142, 0.1, 0.11], 0.07), 0.06],
+  ]),
+  more: (s, on) => {
+    const { p, t } = s;
+    const o = laid(s, on, 0, 0.415, 1, 0);
+    bar(s, o, 0.052, -0.02, 0.012, p.worn(t.dark), 40);
+    ring(s, o, 0.05, 0.0085, 0.013, p.worn(t.trim, false, 0.16));
+    bar(s, o, 0.039, 0.004, 0.0165, lamp(s, 1.7), 36);
+    seam(s, on, 1, line([-0.15, 0.3], [0.15, 0.3]));
+    const yoke = line([-0.172, 0], [0.172, 0], 13).map(([x]): XY => [x, 0.44 + 1.4 * x * x]);
+    seam(s, on, -1, yoke);
+    seam(s, on, -1, line([-0.15, 0.3], [0.15, 0.3]));
+  },
+};
+
 /** A block cut to a V, wide shoulders on a small waist; the V is drawn again on its back. */
 const wedge: Torso = {
   whole: (x, y, z) => {
@@ -301,7 +320,7 @@ function ringed(s: Site, o: THREE.Object3D, w: number, h: number) {
   pipe(s, o, pts, 0.0036, s.p.worn(s.t.trim), true);
 }
 
-export const TORSOS = { drum, pebble, wedge, coin, motor, beetle, twin, tortoise };
+export const TORSOS = { drum, pebble, wedge, coin, motor, beetle, twin, tortoise, lit };
 export type TorsoKind = keyof typeof TORSOS;
 export const TORSO_KINDS = Object.keys(TORSOS) as TorsoKind[];
 

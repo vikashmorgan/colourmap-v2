@@ -18,6 +18,12 @@ describe('the robots of the Pirate town and the outpost', () => {
   it('gives each of them one bar of light for eyes and an officer’s open coat', () => {
     for (const { choice, name } of all) {
       expect(choice.head?.face, name).toBe('neonBar');
+      // Neon between red and orange, not nearly white.
+      const tone = choice.head?.tone;
+      const { r, g, b } = new THREE.Color((typeof tone === 'object' && tone.light) || '#fff');
+      expect(r, name).toBe(1);
+      expect(g, name).toBeLessThan(0.1);
+      expect(b, name).toBeLessThan(0.03);
       expect(choice.coat?.kind, name).toBe('officer');
       expect(choice.long, name).toBeGreaterThan(0.5);
     }

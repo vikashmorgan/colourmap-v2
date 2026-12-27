@@ -39,7 +39,7 @@ export function wearCape(
   /** Its cloth, in place of the one each kind has. */
   dye: Wear = DYE[kind],
 ) {
-  const site = { p: shop(env, fine), t: tone };
+  const site = { p: shop(env, fine, tone.chrome), t: tone };
   const cape = buildCape(kind, site, body, dye, stuffs(env).weave);
   cape.mesh.castShadow = cape.mesh.receiveShadow = true;
   const at = new THREE.Vector3();
