@@ -25,7 +25,6 @@ import {
   clothOf,
   crate,
   fireBowl,
-  fireDrum,
   HALF,
   pools,
   type Smoke,
@@ -629,7 +628,6 @@ function flags(f: TownForge, a: THREE.Vector3, b: THREE.Vector3, sag: number) {
 /** The stew: a black pot on three legs over a fire, its rim 1.25 m up. */
 function stew(f: TownForge, x: number, z: number, smoke: Smoke[]) {
   f.at(x, 0, z, 0, () => {
-    f.round(7, () => f.box([0.45, 0.35, 0.6], [0.95, -0.05, 0], 'sand'));
     f.turned(
       [
         [0.3, 0.45],
@@ -646,7 +644,7 @@ function stew(f: TownForge, x: number, z: number, smoke: Smoke[]) {
     f.dyed('#a8552a', () => f.shaft([0.66, 0.66, 0.04], [0, 1.08, 0], 'copper', { seg: 20 }));
     f.round(3, () => f.bar(V(1.15, 0, 0), V(0, 3.3, 0), 0.07, 'iron'), 0.5);
     f.bar(V(0, 3.2, 0), V(0, 1.3, 0), 0.03, 'iron');
-    f.burn(0, 0, 0, 0.55, 1.1);
+    fireBowl(f, 0, 0, 0, 0, { r: 0.8, rim: 0.34, high: 1.1, legs: false });
     smoke.push({ at: f.where(0, 1.4, 0), wide: 0.7, high: 7 });
   });
 }
@@ -791,7 +789,7 @@ function town(f: TownForge, smoke: Smoke[]) {
   const [a, b] = [V(-60, 10.8, -MASTS.out), V(-60, 10.8, MASTS.out)];
   f.cable([a.x, a.y, a.z], [b.x, b.y, b.z], 1.2, 0.05);
   f.at(-60, 7.4, 0, 0, () => chandelier(f, 1.5, 2.2));
-  // The market, down both sides of the street, and barrels with a fire in them to stand round.
+  // The market, down both sides of the street, and bowls of fire to stand round.
   for (const [i, [x, s]] of (
     [
       [-58, -1],
@@ -799,16 +797,12 @@ function town(f: TownForge, smoke: Smoke[]) {
     ] as const
   ).entries())
     f.at(x, 0, s * 6.6, s * HALF, () => stall(f, TENTS[i], GOODS, i * 7 + 2));
-  for (const { x, z } of DRUMS) fireDrum(f, x, z, x * 0.02, 1.25);
+  for (const { x, z } of DRUMS) fireBowl(f, x, z, 0, x * 0.02, { r: 0.85, rim: 1.25 });
   stew(f, STEW.x, STEW.z, smoke);
   for (const p of PUMPS) pump(f, p.x, p.z, smoke);
-  // Bowls of fire either side of the gate, and one camp fire out on the sand, for whoever comes late.
-  for (const s of [-1, 1]) fireBowl(f, -119, s * 8.6, 0, s * 0.4);
-  f.at(-138, 0, -15, 0, () => {
-    f.round(9, () => f.box([0.5, 0.4, 0.7], [1.5, -0.08, 0], 'sand'));
-    f.round(4, () => f.bar(V(1, 0.1, 0), V(0, 1, 0), 0.13, 'burnt'));
-    f.burn(0, 0.1, 0, 1, 4.4);
-  });
+  // Bowls of fire either side of the gate, and a wide one out on the sand, for whoever comes late.
+  for (const s of [-1, 1]) fireBowl(f, -119, s * 8.6, 0, s * 0.4, { r: 1.75, rim: 2.1, high: 6 });
+  fireBowl(f, -138, -15, 0, 0, { r: 1.5, rim: 0.95, high: 4.6 });
   // Two long banners in the Rebels' colours.
   for (const [x, z] of [
     [-99, 12.2],
