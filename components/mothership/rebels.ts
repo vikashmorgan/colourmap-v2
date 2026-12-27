@@ -43,6 +43,7 @@ import { ANKLE, TOP_SPEED } from '@/lib/art/detective-walk';
 import type { Deed } from '@/lib/art/faction-towns';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { detective } from './detective';
+import { YELLOW_ROBOTS } from './rebel-cast';
 
 export type RebelKind =
   | 'nomad'
@@ -59,12 +60,17 @@ export type RebelKind =
 export type RobotKind = `robot-${HeadKind}`;
 export const ROBOT_KINDS = HEAD_KINDS.map((k): RobotKind => `robot-${k}`);
 
-/** Each main character among the Rebels. */
-export const YOU: Record<MainCharacter, RebelKind> = {
-  detective: 'detective',
-  lantern: 'lanternBall',
-  shades: 'shades',
+/** Each main character among the Rebels, and what he is made of where that can be chosen. */
+export const YOU: Record<MainCharacter, { kind: RebelKind; choice?: RobotChoice }> = {
+  yellow: YELLOW_ROBOTS.hero,
+  detective: { kind: 'detective' },
+  lantern: { kind: 'lanternBall' },
+  shades: { kind: 'shades' },
 };
+
+/** You, whoever you are now; `fine` is off on a phone. */
+export const buildYou = (who: MainCharacter, env: THREE.Texture | null, fine = true) =>
+  buildRebel(YOU[who].kind, env, YOU[who].choice, fine);
 
 /**
  * Everyone made here in code, but for the bare robots (ROBOT_KINDS). The detective is not: his figure

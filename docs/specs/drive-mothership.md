@@ -21,7 +21,7 @@ orange neon with symmetric banners carrying the Rebel emblem on both sides.
 
 ## What it is
 
-You walk as **the robot detective**, the main character (see below), in third person; the camera follows
+You walk as **the yellow robot**, the main character (see below), in third person; the camera follows
 behind and above you. A header names the mothership and the room; buttons switch between
 the **Rebels** and the **Pirates** mothership and go to **Space**.
 
@@ -152,8 +152,9 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   - **The yellow robots** (`YELLOW_ROBOTS` in `rebel-cast.ts`; 2026-12-27, picked from four). `hero`, the
     default: a block head with one glass eye, the shield chest, no coat, no lids on the shoulder plates
     ("I just delete the 2 pads on the side"). `coat`, the second choice: a crate head with lines of light,
-    in the long burgundy coat. Neither has cables ("not necessary … not so good right now"). Nobody
-    in the game wears them yet.
+    in the long burgundy coat. Neither has cables ("not necessary … not so good right now"). `hero` is the main character you play
+    (`YOU` in `rebels.ts`): "our main guy to be an ochre yellow paint robot instead". On a phone he is
+    built with less detail.
   - **Torsos** (`components/robots/torsos.ts`; 2026-12-27: "More torso options that are not too complex
     and nice from behind"): drum (a hatch with a wheel behind), pebble (all one paint, a yoke seam), wedge
     (a V), coin (a round lid on both faces; "no need for eyes on the back", no fan, no great glass), motor (engine vents), beetle (wing cases), twin (two tins) and
@@ -232,12 +233,13 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   He is as tall as your Lantern, plays exactly the same, holds the same guns in his own hand and carries the same
   two chrome bottles on his back. Head: `components/mothership/shades-head.ts`; shirt:
   `components/mothership/shades-shirt.ts`.
-- **Swapping**: you are always the detective when you come to the game. One small button under the
-  room's name goes round the three: "Play as Lantern", "Play as Shades", "Play as the detective". In
+- **Swapping**: you are always the yellow robot when you come to the game. One small button under the
+  room's name goes round the four: "Play as the detective", "Play as Lantern", "Play as Shades", "Play as the
+  yellow robot". In
   the hangar you change on the spot. The swap also holds on the robot lizard (`drive-lizard.md`) and
   the golden shark, and only for this visit: nothing is kept on the device. The same button below the
-  list of places in the light blade fight offers Lantern and Shades: the detective cannot fence yet,
-  and Lantern takes the blade for him.
+  list of places in the light blade fight offers Lantern and Shades: the yellow robot and the
+  detective cannot fence yet, and Lantern takes the blade for them.
 
 ### The robot detective
 
