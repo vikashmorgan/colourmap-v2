@@ -144,6 +144,19 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     the legs meet the body. Straight and loose, turned up over metal two-toed feet, on 1 (sand), 3 (the
     leader's burgundy with a stripe down the side) and 4 (dark brown); blousing into bucket boots, with
     quilted knee patches, on 2 (ochre) and 5 (faded stripes). `components/mothership/rebel-trousers.ts`.
+  - Knee patches sit on the knee itself and bend with it (2026-12-27: "I need the knee pads to be a bit
+    higher towards the knees in general").
+  - **Ponchos** (2026-12-27: "Sometimes more simple, just beige. Maybe with a bit more dirty below or a
+    few holes"): one plain cloth, longest in front and behind, frayed and dirty at the hem, with a hole
+    or two and a slit each side for the arms, which carry it when they lift. One in four has two burgundy
+    bands. `components/mothership/rebel-poncho.ts`.
+  - **Bare hands and forearms** like the detective's (2026-12-27: "amazing … we can use that for some
+    robots"): two shells over a dark core, a ball for a wrist, a hand you can see through, under
+    rolled-up sleeves. `components/mothership/rebel-hands.ts`.
+  - **Painted heads and square chests** (2026-12-27: "Maybe the rebel robots can be the ones with the
+    paint heads, a bit more angular shapes with paint on them"): any head of `drive-robot-heads.md`, with
+    chest, shoulders and feet in its paint; the square chest has a hatch with one round glass.
+    `components/mothership/rebel-crate.ts`.
   - Other chests, each with its own bare arms (his set of robot drawings and long coats: "Inspirations.
     Arms and breasts are cool. Don't copy them exactly"), for any of the heads: **grille**, two shells
     that meet on a slant with a round grille over one breast; **shield**, one smooth plate with a lip and

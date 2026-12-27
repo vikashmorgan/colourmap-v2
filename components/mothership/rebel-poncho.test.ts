@@ -1,0 +1,56 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { lift, open, PONCHOS } from './rebel-poncho';
+import { buildRebel } from './rebels';
+
+const cloth = (r: ReturnType<typeof buildRebel>) => {
+  let m: THREE.SkinnedMesh | undefined;
+  r.group.traverse((o) => {
+    if (o.userData.part === 'poncho weave') m = o as THREE.SkinnedMesh;
+  });
+  if (!m) throw new Error('no poncho');
+  return m;
+};
+
+describe('the Rebels’ poncho', () => {
+  it('is mostly plain: only one of them has a band, and each has a hole', () => {
+    const all = Object.values(PONCHOS);
+    expect(all.filter((p) => 'band' in p)).toHaveLength(1);
+    for (const p of all) expect(p.holes.length).toBeGreaterThan(0);
+  });
+
+  it('is open where the arms come out in front, and nowhere behind or at the shoulders', () => {
+    for (const u of [0.1, 0.9]) {
+      expect(open(u, 0.9)).toBe(true);
+      expect(open(u, 0.3)).toBe(false);
+    }
+    for (const u of [0, 0.25, 0.5, 0.75]) expect(open(u, 0.9)).toBe(false);
+  });
+
+  it('goes with the arm at its sides and with the chest in the middle', () => {
+    expect(lift(0, 0.4)).toBe(0);
+    expect(lift(0.36, 0.4)).toBeGreaterThan(0.6);
+    expect(lift(0.36, 0.4)).toBe(lift(-0.36, 0.4));
+  });
+
+  it('is lifted by the arm that lifts, and is cheaper on a phone', () => {
+    const r = buildRebel('robot-lone', null, { poncho: 'sand' }, false);
+    const m = cloth(r);
+    const at = () => {
+      r.group.updateMatrixWorld(true);
+      return Array.from({ length: m.geometry.attributes.position.count }, (_, i) =>
+        m.getVertexPosition(i, new THREE.Vector3()),
+      );
+    };
+    r.update(0, 0);
+    const still = at();
+    r.act('warm', 0);
+    expect(Math.max(...at().map((p, i) => p.distanceTo(still[i])))).toBeGreaterThan(0.05);
+    const fine = buildRebel('robot-lone', null, { poncho: 'sand' }, true);
+    expect(m.geometry.attributes.position.count).toBeLessThan(
+      cloth(fine).geometry.attributes.position.count / 2,
+    );
+    r.dispose();
+    fine.dispose();
+  });
+});

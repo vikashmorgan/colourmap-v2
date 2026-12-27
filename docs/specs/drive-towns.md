@@ -4,7 +4,7 @@ Routes: `/rebel-town`, `/pirate-town`. Rules: `lib/art/faction-towns.ts` (where,
 `lib/art/town-walk.ts` (walking), `lib/art/town-dunes.ts`,
 `lib/art/town-people.ts`. Buildings: `components/space/town-kit.ts`,
 `components/space/rebel-town.ts`, `components/space/pirate-town.ts`. Scene: `components/town/scene.ts`,
-`components/town/people.ts`. Panel: `components/TownWalk.tsx`.
+`components/town/people.ts`, `components/town/folk-out.ts`. Panel: `components/TownWalk.tsx`.
 
 ## Why
 
@@ -43,7 +43,7 @@ plum evening sky.
 
 The Rebels are desert people (asked 2026-12-26: "a bit like desert people. But we have to make it like
 differentiated from Dune … still wearing desert clothes … textiles"): layered, patched and striped cloth
-in faded burgundy, ochre and old cream, wide hats, chrome goggles. Never black suits, nose tubes or plain
+in faded burgundy, ochre and old cream, and plain beige ponchos. Never black suits, nose tubes or long
 beige robes. The same striped blankets and rugs hang on their houses.
 
 ### The Pirate town
@@ -92,8 +92,22 @@ important". So a town is composed as you walk in it, not only in its pictures.
 - The camera comes closer where a wall is behind you.
 - Each town's lamps share one beat of its own (`lib/art/town-beat.ts`, shared with every other
   place of that side): the Rebels' slow and uneven, the Pirates' fast and hard.
-- **People**: six fully built figures per town, and only the nearest two or three of them drawn at once;
-  everybody else is one crowd in one drawing. Nobody stands between you and the camera.
+- **People** in the Pirate town and the outpost: at most six figures built in full, and only the nearest
+  two of them drawn at once; everybody else is one crowd in one drawing. Nobody stands between you and
+  the camera, in any town.
+- **People in the Rebel town** (asked 2026-12-27: "they have actions, like they're smoking a cigar, or
+  grabbing a drink, or like warming their hands by a fire, or brewing a stew, or like working on a pipe
+  … a lot of the same cowboys, so we can decorate them with cool rebel robots"): eight robots with
+  painted heads (numbers 23 to 34 of `drive-robot-heads.md`), each with a paint, clothes, stance and
+  gait of their own (`components/town/folk.ts`).
+  - The first of them do what there is to do (`REBEL_DEEDS`): a cigar, a drink, hands over the fire, a
+    stew to stir, a spanner on a pipe, each with the thing in their hand
+    (`components/mothership/rebel-deeds.ts`). They stand where the street sees their faces.
+  - The rest talk in twos and threes, or walk the street in pairs, stop a while at each end, and turn
+    about. Whoever is not at work looks at you when you come within 9 m.
+  - Within 30 m the nearest five are drawn in full (two on a phone), those at work first; farther off the
+    same person is a small shape of the same colours in the same pose
+    (`components/town/statue.ts`, `folk-out.ts`).
 - **Memory**: a town gives back the page's copy of its shapes once the graphics card has them, and
   everything when you leave. It steps its sharpness down when frames come slowly, like the other games.
 - A town is built a slice at a time under a line that says so, so the page never stands still.
