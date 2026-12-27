@@ -67,8 +67,8 @@ const HALO_GLSL = `
     float off = haloAt(d) - HALO_R;
     float low = exp(-max(d.y, 0.0) * 7.0);
     float air = 0.55 * exp(-off * off * 900.0) + 0.26 * exp(-(off < 0.0 ? -off * 30.0 : off * 12.0)) + (0.030 + 0.055 * low) * exp(-max(off, 0.0) * 1.5);
-    vec3 dim = mix(vec3(0.0035, 0.0012, 0.0022), vec3(0.017, 0.0035, 0.0045), low);
-    return dim * (1.0 - 0.6 * uDark) + vec3(1.0, 0.030, 0.040) * air * mix(burns(d), 1.0 - uDark, 0.35);
+    vec3 dim = mix(vec3(0.0035, 0.0012, 0.0022), vec3(0.0165, 0.0058, 0.0044), low);
+    return dim * (1.0 - 0.6 * uDark) + vec3(0.70, 0.105, 0.052) * air * mix(burns(d), 1.0 - uDark, 0.35);
   }`;
 
 function sky(uniforms: Record<string, THREE.IUniform>, light: boolean) {
@@ -94,16 +94,16 @@ function sky(uniforms: Record<string, THREE.IUniform>, light: boolean) {
         if (disc > 0.0) {
           vec3 n = normalize(vec3(d.x, dot(d, HALO_UP), 0.0) / (HALO_R * ${f(HALO.planet)}) + vec3(0.0, 0.0, sqrt(max(0.0, 1.0 - r * r))));
           float land = cFbm(n * 2.4 + 3.0); float fine = cFbm(n * 9.0);
-          vec3 night = vec3(0.036, 0.0046, 0.0050) * (0.15 + 2.2 * land * land + 0.8 * fine * land);
+          vec3 night = vec3(0.032, 0.0085, 0.0062) * (0.15 + 2.2 * land * land + 0.8 * fine * land);
           float rim = 0.45 * pow(clamp(r, 0.0, 1.0), 12.0) + 1.5 * pow(clamp(r, 0.0, 1.0), 60.0);
-          vec3 p = night * (1.0 - 0.75 * uDark) + vec3(0.75, 0.022, 0.026) * rim * (0.35 + 0.65 * fine) * mix(burns(d), 0.05, uDark * 0.5);
+          vec3 p = night * (1.0 - 0.75 * uDark) + vec3(0.58, 0.085, 0.042) * rim * (0.35 + 0.65 * fine) * mix(burns(d), 0.05, uDark * 0.5);
           // The dust of the land hangs before its foot.
           p = mix(p, redAir(vec3(d.x, 0.004, d.z)), smoothstep(0.075, -0.004, d.y));
           c = mix(c, p, disc);
         }
         // The ring itself.
         float tube = smoothstep(${f(HALO.tube)} + px, ${f(HALO.tube)} - px, abs(ang - HALO_R));
-        c += vec3(1.5, 0.52, 0.50) * tube * burns(d) * (0.95 + 0.05 * sin(uT * 0.7)) * (1.0 - 0.35 * cloud) + vec3(0.05, 0.003, 0.004) * tube * uDark;
+        c += vec3(1.4, 0.66, 0.46) * tube * burns(d) * (0.95 + 0.05 * sin(uT * 0.7)) * (1.0 - 0.35 * cloud) + vec3(0.042, 0.007, 0.004) * tube * uDark;
         c += (cHash(floor(gl_FragCoord.xyx)) - 0.5) * 0.0012;
         gl_FragColor = vec4(max(c, 0.0), 1.0);
         #include <tonemapping_fragment>
@@ -200,15 +200,15 @@ const SAND_LOOK = `
   float run = smoothstep(0.58, 0.88, cNoise(vec3(vF.x * 0.10 - uT * 0.55, vF.y * 0.55 + 2.0 * slow, uT * 0.05)));
   float shade = max(shadows(vF), stoneShadow(vF)) * day;
   float open = 1.0 - 0.86 * shade;
-  fGlow = vec3(0.30, 0.0190, 0.0110) * lit * day * open;
-  fGlow += vec3(0.055, 0.0030, 0.0034) * run * day * open * (0.3 + path);
+  fGlow = vec3(0.215, 0.044, 0.021) * lit * day * open;
+  fGlow += vec3(0.042, 0.0085, 0.0046) * run * day * open * (0.3 + path);
   diffuseColor.rgb *= (1.0 - 0.72 * shade) * mix(mix(0.5, 1.0, min(path, 1.0)), 1.0, uDark);
   // Where the fight ends: the halo once more, a thin line of its light lying in a groove.
   float groove = smoothstep(0.32, 0.0, abs(r - ${f(FLOOR_R)}));
   diffuseColor.rgb *= 1.0 - 0.55 * groove; fHigh -= 0.03 * groove;
   float beat = floorBreath(0.0); float s = struck(vF);
-  fGlow += vec3(0.62, 0.050, 0.055) * stroke(r - ${f(FLOOR_R)}, 0.040, px) * (0.70 + 0.25 * beat + 1.2 * s) * (0.10 + 0.90 * day) * open;
-  fGlow += vec3(0.30, 0.012, 0.014) * s * (0.35 + 0.65 * ripple);
+  fGlow += vec3(0.52, 0.110, 0.060) * stroke(r - ${f(FLOOR_R)}, 0.040, px) * (0.70 + 0.25 * beat + 1.2 * s) * (0.10 + 0.90 * day) * open;
+  fGlow += vec3(0.24, 0.045, 0.022) * s * (0.35 + 0.65 * ripple);
   // Far off the land goes over into the air.
   float haze = 1.0 - exp(-max(far - 40.0, 0.0) / 620.0);
   diffuseColor.rgb *= 1.0 - haze;
@@ -362,9 +362,9 @@ export function haloArena(light = false): ArenaView {
   night.visible = false;
 
   // The one lamp stands where the halo does; a little of it comes back off the sand.
-  const ring = new THREE.DirectionalLight('#ff2420', 1);
+  const ring = new THREE.DirectionalLight('#ff6a44', 1);
   ring.position.set(0, 0.24, -1).multiplyScalar(60);
-  const back = new THREE.HemisphereLight('#3c0f12', '#4a120c', 1);
+  const back = new THREE.HemisphereLight('#36150f', '#40190f', 1);
   stage.add(
     sky({ uDark, uT }, light),
     night,
@@ -376,14 +376,14 @@ export function haloArena(light = false): ArenaView {
     back,
   );
   stage.add(
-    specks(light ? 160 : 320, { r: 26, high: 9, colour: '#ff3a30', rise: 0.03, glow: 0.5 }),
+    specks(light ? 160 : 320, { r: 26, high: 9, colour: '#ff6e44', rise: 0.03, glow: 0.5 }),
   );
 
   const beaten = blows(state);
   const { wind, land, over } = FORCE.halo;
   const shine = (dark: number) => {
     uDark.value = dark;
-    ring.intensity = 6 * (1 - 0.97 * dark);
+    ring.intensity = 4.2 * (1 - 0.97 * dark);
     back.intensity = 1 - 0.6 * dark;
   };
   shine(0);

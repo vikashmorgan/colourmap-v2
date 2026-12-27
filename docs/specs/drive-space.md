@@ -1694,6 +1694,9 @@ the dunes at night): "New menu is also an arena. Great for lightsaber fights".
 - **The Red Halo** is the place in the main menu's picture: the night dunes, and one ring of red light
   standing on the horizon round a dark planet. The plan of the ring is data (`HALO` in
   `lib/art/duel-arenas.ts`).
+  - **Ember, not neon.** The red leans to orange and is held back, so the blades are the most vivid thing
+    there (asked 2026-12-27: "a bit more desaturated, a little bit more orange, and a bit less vivid. But it
+    looks cool").
   - **One light.** The ring is the only lamp. It lays a red path over the combed sand to your feet, gives
     everyone a lit edge, and throws their shadows long over the ground toward you; the shadows follow
     every step and jump. It stands whole in a phone's upright picture as you start.
