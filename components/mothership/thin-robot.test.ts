@@ -28,6 +28,30 @@ describe('a thin robot', () => {
     expect(width(thin.hips)).toBeGreaterThan(0.2);
   });
 
+  it('is wider at the top and outer side of its thighs than lower down, the same on both', () => {
+    const r = make({ legs: 'thin' });
+    const reach = r.legs.map((leg, i) => {
+      const side = i ? -1 : 1;
+      const far = { top: 0, low: 0, inner: 0 };
+      for (const o of leg.group.children) {
+        if (!(o instanceof THREE.Mesh)) continue;
+        const at = o.geometry.attributes.position;
+        for (let k = 0; k < at.count; k++) {
+          const [x, y] = [at.getX(k) * side, at.getY(k)];
+          if (y > -0.14) far.top = Math.max(far.top, x);
+          if (y < -0.3) far.low = Math.max(far.low, x);
+          far.inner = Math.min(far.inner, x);
+        }
+      }
+      return far;
+    });
+    for (const { top, low, inner } of reach) {
+      expect(top).toBeGreaterThan(low * 1.5);
+      expect(-inner).toBeLessThan(low * 1.5);
+    }
+    expect(reach[0].top).toBeCloseTo(reach[1].top, 2);
+  });
+
   it('wears its trousers taken in', () => {
     const leg = (slim: boolean) => {
       let wide = 0;

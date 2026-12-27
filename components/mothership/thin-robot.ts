@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three';
-import { Hose, type Solid, skinOf, smooth, V } from '@/components/dali/solids';
+import { Hose, melt, type Solid, skinOf, smooth, V } from '@/components/dali/solids';
 import type { Dressed } from '@/components/mothership/cowboy';
 import { HIP_JOINT, type HungLimb } from '@/components/mothership/lantern-suit';
 import { DARK, type Mats } from '@/components/mothership/metals';
@@ -18,6 +18,8 @@ type Bones = Pick<Dressed, 'hips' | 'chest' | 'legs' | 'arms'>;
 /** Hip to knee and knee to ankle: long shins, so the knees sit high ("make the lower legs a bit longer
  * to give it a bit more of a robo feel"). */
 export const THIN_LEG: [number, number] = [0.45, 0.57];
+/** How much wider the top of a thigh is on its outer side. */
+const HIP = 0.8;
 export type PadKind = 'paint' | 'leather';
 export type CableKind = 'arm' | 'hose' | 'neck';
 
@@ -166,22 +168,27 @@ export function thinLegs(s: Site, b: Bones) {
       dark,
       24,
     );
-    // Thigh: a long shell with flat sides, narrower to the knee.
+    // Thigh: a long shell with flat sides, narrower to the knee. At the top it swells outward and runs
+    // up over the wheel, so the hip has some weight ("a bit thicker on the upper and outer side").
     solid(
       s,
       leg.group,
       (x, y, z) => {
         const v = smooth(-0.08, -0.37, y);
         const k = 1 - 0.2 * v;
-        let d = box([0, -0.222, 0.004], [0.053, 0.138, 0.06], 0.02)(x / k, y, z / k) * 0.8;
+        const out = x * side;
+        const swell = out > 0 ? HIP * THREE.MathUtils.clamp((y + 0.37) / 0.3, 0, 1) : 0;
+        let d =
+          box([0, -0.222, 0.004], [0.053, 0.138, 0.06], 0.02)(x / (k + swell), y, z / k) * 0.72;
+        const cap = box([0.066, -0.05, 0.002], [0.027, 0.098, 0.06], 0.024)(out, y, z);
+        d = melt(d, cap, 0.022);
         d = cut(d, Math.abs(y + 0.135) - 0.0018, 0.004);
-        if (x * side > 0)
-          d = cut(d, Math.max(Math.abs(z) - 0.004, Math.abs(y + 0.24) - 0.05), 0.006);
+        if (out > 0) d = cut(d, Math.max(Math.abs(z) - 0.004, Math.abs(y + 0.24) - 0.05), 0.006);
         return d;
       },
-      V(-0.075, -0.38, -0.08),
-      V(0.075, -0.07, 0.085),
-      (y) => (y > -0.135 ? t.second : t.plate),
+      V(side > 0 ? -0.075 : -0.125, -0.38, -0.085),
+      V(side > 0 ? 0.125 : 0.075, 0.07, 0.09),
+      () => t.plate,
     );
     // The knee: an axle, its caps outside.
     const knee = hang(leg.low, V(0, 0, 0), V(side, 0, 0));
