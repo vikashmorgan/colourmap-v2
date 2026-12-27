@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { CANYON_TRACK, RALLY_TRACK, raceFloor, TRACKS } from './race-track';
+import { RACERS } from './space-rally';
+
+describe('the two race tracks', () => {
+  it.each(Object.values(TRACKS))('$name: gates lie on the loop, rivals are known', (t) => {
+    expect(TRACKS[t.id]).toBe(t);
+    expect(t.rivals).toHaveLength(3);
+    for (const id of t.rivals) expect(RACERS[id].pace).toBeGreaterThan(100);
+    for (const g of t.gates) {
+      const at = t.on(g.x, g.z);
+      expect(Math.abs(at.off)).toBeLessThan(1);
+      const p = t.at(g.s);
+      expect(Math.hypot(p.x - g.x, p.z - g.z)).toBeLessThan(1);
+    }
+  });
+
+  it('are far from each other, and one floor serves both', () => {
+    const [r, c] = [RALLY_TRACK.gates[0], CANYON_TRACK.gates[0]];
+    expect(raceFloor(r.x, r.z)).toBe(RALLY_TRACK.floor(r.x, r.z));
+    expect(raceFloor(c.x, c.z)).toBe(CANYON_TRACK.floor(c.x, c.z));
+    expect(CANYON_TRACK.floor(r.x, r.z)).toBe(0);
+  });
+
+  it('only the canyon has walls and pillars to go round', () => {
+    expect(RALLY_TRACK.hold).toBeUndefined();
+    expect(RALLY_TRACK.line).toBeUndefined();
+    expect(CANYON_TRACK.line?.(900, 0)).not.toBe(0);
+    expect(RALLY_TRACK.solids(0).length).toBeGreaterThan(0);
+    expect(CANYON_TRACK.solids(0)).toEqual([]);
+  });
+});

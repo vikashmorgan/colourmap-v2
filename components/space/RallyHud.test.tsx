@@ -4,6 +4,7 @@ import type { RallyStatus } from '@/lib/art/space-rally';
 import { FlameTank, placeName, RallyBar, RallyCard } from './RallyHud';
 
 const race = (over: Partial<RallyStatus> = {}): RallyStatus => ({
+  name: 'Mars Rally',
   phase: 'race',
   place: 2,
   of: 4,

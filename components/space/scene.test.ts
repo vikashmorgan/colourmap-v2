@@ -77,6 +77,7 @@ import {
   SQUAD,
 } from '@/lib/art/space';
 import { WAVE_KILLS } from '@/lib/art/space-arms';
+import { MOUTH, onCanyon, wallHigh } from '@/lib/art/space-canyon-land';
 import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
@@ -1228,6 +1229,42 @@ describe('the Mars Rally in the scene', () => {
     scene.startRally('ship');
     run(scene, 0.1);
     expect(bike()?.group.visible).toBe(false);
+  });
+
+  it('races in the canyon too, and leaves you over its rim', () => {
+    const scene = overMars();
+    const goals: GoalMark[] = [];
+    scene.onGoal = (g) => goals.push(g);
+    scene.endRally();
+    scene.startRally('ship', 'canyon');
+    run(scene, GRID_TIME + 0.5);
+    expect(scene.status().race?.name).toBe('Canyon Race');
+    expect(goals.at(-1)?.name).toMatch(/Gate|Start line/);
+    // Asked for again without saying which, it is the same race.
+    (scene.rally as NonNullable<typeof scene.rally>).phase = 'done';
+    scene.startRally();
+    expect(scene.status().race?.name).toBe('Canyon Race');
+    const you = () => playerOf(scene.battle).pos;
+    scene.endRally();
+    const { s, off } = onCanyon(you()[0], you()[2]);
+    expect(you()[1] + 320).toBeGreaterThan(wallHigh(s, off < 0 ? -1 : 1));
+  });
+
+  it('takes you into the canyon when you fly low through the passage in the wall', () => {
+    const scene = overMars();
+    scene.endRally();
+    run(scene, RALLY_REST);
+    const pilot = playerOf(scene.battle);
+    pilot.alive = true;
+    pilot.pos = [MOUTH.x + 1, -320 + 60, MOUTH.z];
+    pilot.yaw = -Math.PI / 2;
+    pilot.pitch = 0;
+    scene.frame(1 / 30);
+    expect(scene.status().race?.name).toBe('Canyon Race');
+    scene.endRally();
+    scene.startRally('ship', 'rally');
+    expect(scene.status().race?.name).toBe('Mars Rally');
+    scene.endRally();
   });
 
   it('starts another race only once this one is over', () => {

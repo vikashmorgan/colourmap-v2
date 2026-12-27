@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { CANYON_TRACK } from '@/lib/art/race-track';
+import { IDLE_PAD, MARS_GROUND } from '@/lib/art/space';
+import { besideCanyon, canyonProfile, HALL } from '@/lib/art/space-canyon-land';
+import { newRally, stepRally } from '@/lib/art/space-rally';
+import { CanyonView, downIn } from './canyon-view';
+import { AIR } from './mars-air';
+
+const at = (s: number, up: number) => {
+  const [x, z] = besideCanyon(s, 0);
+  return new THREE.Vector3(x, MARS_GROUND + canyonProfile(s, 0) + up, z);
+};
+
+describe('the canyon in the scene', () => {
+  const v = new CanyonView(null, true);
+  const camera = new THREE.PerspectiveCamera();
+  const look = (p: THREE.Vector3) => {
+    camera.position.copy(p);
+    v.update(null, 0, 0.03, 800, camera);
+  };
+  const mirrors = () => {
+    const out: boolean[] = [];
+    v.group.traverse((o) => {
+      if (o.userData.mirror) out.push(o.visible);
+    });
+    return out;
+  };
+
+  it('knows whether you are down in it', () => {
+    expect(downIn(at(600, 5)).canyon).toBe(1);
+    expect(downIn(at(600, 900)).canyon).toBe(0);
+    expect(downIn(new THREE.Vector3(0, 0, 0)).canyon).toBe(0);
+  });
+
+  it('brings its dusty air and the dark of the mine only where they are', () => {
+    look(new THREE.Vector3(0, 0, 0));
+    expect([AIR.uCanyon.value, v.dark]).toEqual([0, 0]);
+    look(at(600, 5));
+    expect([AIR.uCanyon.value, v.dark, AIR.uMine.value]).toEqual([1, 0, 0]);
+    look(at(HALL.from, 5));
+    expect(AIR.uCanyon.value).toBeCloseTo(0.5);
+    expect([v.dark, AIR.uMine.value]).toEqual([1, 1]);
+  });
+
+  it('draws the mirrored cave only where its water can be seen', () => {
+    look(at(HALL.from, 5));
+    expect(mirrors()).toEqual([true, true]);
+    look(at(600, 5));
+    expect(mirrors()).toEqual([false, false]);
+  });
+
+  it('has three riders on the grid who set off with you', () => {
+    const riders: THREE.Object3D[] = [];
+    v.group.traverse((o) => {
+      if (o.userData.rider) riders.push(o);
+    });
+    expect(riders.map((r) => r.userData.rider)).toEqual(['seven', 'marrow', 'latch']);
+    const r = newRally(CANYON_TRACK);
+    const was = riders.map((o) => o.position.clone());
+    for (let t = 0; t < 5; t += 0.03) {
+      stepRally(r, IDLE_PAD, 0.03);
+      v.update(r, t, 0.03, 800, camera);
+    }
+    riders.forEach((o, i) => {
+      expect(o.position.distanceTo(was[i])).toBeGreaterThan(60);
+    });
+  });
+});

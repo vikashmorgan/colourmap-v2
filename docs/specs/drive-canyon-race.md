@@ -1,0 +1,94 @@
+# Drive: the Canyon Race on Mars
+
+Route: `/space-play` (and every page with the space game), "Canyon Race" beside "Mars Rally" in the
+launch menu and in the Menu. Rules: `lib/art/space-rally.ts` on `CANYON_TRACK` (`lib/art/race-track.ts`).
+Layout: `lib/art/space-canyon-land.ts`. Looks: `components/space/canyon-*.ts`; racers of both races:
+`race-pack.ts`. The Mars Rally itself (`drive-space.md`, "Round 25") keeps its ground, cars and times.
+
+## Why
+
+Asked 2026-12-27: "a second racetrack that's a canyon race with like bridges above, like pirates with
+rifles … standing guard, they're looking at the race or cheering the race", "behind that wall city …
+when you go into that wall area, is you get the whole canyon race place that turns around, comes back
+to the center". "Like Abandoned Mines vibes."
+
+## Getting there
+
+- **The button.** Choose your ride (your ship or a hover bike), then through the tunnel to the grid.
+- **The passage.** In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
+- **Leaving** sets you down over the canyon's rim, with sky all round, back in the fight.
+
+## The lap (6 km, two laps, ten gates)
+
+1. **The friendly start.** The mine's shack with its lit orange sign, DRY LUCK MINE, stone arches
+   close by. Whoever watches here carries no rifle.
+2. **The canyon.** Tall banded sandstone, stone arches, bridges of rope, scrap and stone which are the
+   gates. "Different options you can take, and pillars in the middle that you have to avoid … and
+   jumps": rock fins split the way, shelves of sand make a high road along a wall, crests throw you.
+   It is 100 to 130 m wide, and the sand banks up in the turns, so you tilt.
+3. **The broken mothership and the graveyard.** A long drum of a spaceship lies over the canyon, broken
+   in two, a cable between the halves. Then great curved ribs you race through. ("Graveyard needs to
+   be before the cave entrance.")
+4. **The round gates.** Three great rings one after another, with houses of stacked discs round them.
+5. **The old mine.** Ribs, lamp strings, mine carts, tubes with bright liquid, and a bright stream that
+   fills your flame. Holes in the roof let the sun in as rays in the dust. The crystals are rocky and
+   metallic at first and clear further on. One hall is all yellow crystals on both sides, over still
+   water that mirrors them. See "The race in the mine".
+6. Out of the cave, and back to the shack.
+
+## The race in the mine
+
+Asked 2026-12-27: "improve again … the race in the mines". It is dark, with pools of lamplight, bright
+rays and black water between; the dust shows less the deeper you are (`uMine`).
+
+- **Two tunnels.** A wall splits the first part. On the right runs the bright stream, which fills your
+  flame; the left is dry and dark and ends in a ramp.
+- **The working mine** (`canyon-deep.ts`). Side tunnels framed in timber with a lamp in each, a train
+  that still runs on trestles along the left wall, ore buckets riding a cable overhead, a great wheel.
+  Seams of dark crystal split the walls.
+- **The yellow hall.** A ramp throws you out over its water. Four great crystals stand in it to weave
+  through, beams of crystal cross overhead, and along the left wall a high road stays dry.
+- **The way out.** The last ribs of the mine, and a ramp up into the daylight.
+
+## The three you race
+
+Number Seven, the racer with the long fin and one black eye, on a speeder (fast), Marrow on a bagger (heavy), Latch on a nomad made of scrap (turns best).
+They lean into their turns as you do and go round what stands in the way.
+
+## Everybody who watches
+
+Some 155 robot pirates in long open coats, black glass faces with one bar of light: on guard with their
+rifles, cheering, waving or at ease. Nobody buttoned up, nobody in cartoon colours.
+
+Among them, whole robots with a place of their own (`POSTS`, `canyon-cast.ts`), who turn their heads
+after you. They are of `drive-canyon-crew.md`; the three guards of `drive-pirates.md`, and which of
+those three stay is still open:
+
+- **Semaphore** on an ore crate just past the line, with the flags; **Halo** and **Ingot** in front of
+  the shack.
+- **Cinder** and the six miners along the walls of the old mine.
+- **Bragg**, **Fathom** and **Splint** with ray rifles, one in the middle of a bridge each.
+
+Each is 100,000 triangles or more, so only the three nearest are drawn, one on a phone, where only
+some of them come at all.
+
+## By night
+
+Mars has a night (`drive-space.md`, "Round 48"). The canyon goes dark with it: sun, sky and the rays in
+the cave turn to moonlight, while the lamps, the sign, the liquid and the clear crystals burn on, and
+the bikes light the way.
+
+## Rules that must hold
+
+- Nothing over the way hangs level: every bridge has one end higher and bows or sags.
+- Bridges leave at least 20 m of air. The way's arms never come within 300 m of each other.
+- A racer can always get through: rock fins leave room on both sides.
+- The desert's far mountains stay out of the canyon.
+- The mirrored cave under the water is only drawn from places that see the water.
+- No crystal hangs low over the way, except the great ones, which hold you off like a pillar.
+- A phone gets fewer stones, bushes, crystals, motes and puffs of dust.
+
+## Later, not now
+
+A story mission before the race (asked 2026-12-27: "for now, that's just the story time"): enemies
+hold the canyon; blow up their settlements and some rocks, and the place is lived in and raced again.

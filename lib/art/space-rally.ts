@@ -11,6 +11,8 @@
 
 import type { BikeId } from './bikes';
 import { pushOut } from './mars-city';
+import { CLIFF_GAP } from './mars-towns';
+import { RALLY_TRACK, type RaceTrack, type RivalId } from './race-track';
 import { AIR_STEER, leanTo, swingTo } from './ship-feel';
 import {
   type BattleEvent,
@@ -21,24 +23,10 @@ import {
   type Vec3,
   wrapAngle,
 } from './space';
-import { rallyCrystalSolids } from './space-rally-crystals';
-import {
-  COURSE_LENGTH,
-  campSolids,
-  courseAt,
-  GATES,
-  hotAt,
-  LAKE,
-  lakeAt,
-  nearCourse,
-  onCourse,
-  RALLY_GATES,
-  rallyFloor,
-  rallySolids,
-} from './space-rally-land';
-import { worksSolids } from './space-rally-works';
+import { MOUTH } from './space-canyon-land';
+import { RALLY_GATES } from './space-rally-land';
 
-export type RacerId = 'you' | 'rust' | 'ox' | 'needle';
+export type RacerId = 'you' | RivalId;
 
 export interface CarTraits {
   name: string;
@@ -97,8 +85,40 @@ export const RACERS: Record<RacerId, CarTraits> = {
     radius: 3.6,
     ride: 0,
   },
+  // The three of the Canyon Race ride hover bikes (docs/specs/drive-canyon-race.md): the fast one, the
+  // heavy one, and the one who turns best.
+  seven: {
+    name: 'Number Seven',
+    pace: 131,
+    flame: 158,
+    turn: 1.2,
+    wet: 0.9,
+    weight: 0.9,
+    radius: 2.4,
+    ride: 2.4,
+  },
+  marrow: {
+    name: 'Marrow',
+    pace: 127,
+    flame: 146,
+    turn: 1.1,
+    wet: 0.9,
+    weight: 2,
+    radius: 2.8,
+    ride: 2.4,
+  },
+  latch: {
+    name: 'Latch',
+    pace: 129,
+    flame: 150,
+    turn: 1.45,
+    wet: 0.9,
+    weight: 0.8,
+    radius: 2.2,
+    ride: 2.4,
+  },
 };
-export const RIVALS: Exclude<RacerId, 'you'>[] = ['rust', 'ox', 'needle'];
+export const RIVALS = RALLY_TRACK.rivals;
 
 export const LAPS = 2;
 /** The count before the flag drops, in seconds. */
@@ -120,6 +140,8 @@ export const MISSED = 160;
 export const RALLY_G = 24;
 /** Fly this low through the start in the middle of the fight and the race is on. */
 export const ENTER_LOW = 80;
+/** Under the smelter that hangs in the passage, you are on your way to the Canyon Race. */
+export const CANYON_LOW = 190;
 /** Metres off the loop before you are told to turn back. */
 export const LOST = 330;
 
@@ -157,6 +179,7 @@ export interface Racer {
 export type RallyPhase = 'grid' | 'race' | 'done';
 
 export interface Rally {
+  track: RaceTrack;
   phase: RallyPhase;
   /** Seconds left of the count. */
   count: number;
@@ -173,19 +196,22 @@ export interface Rally {
   held: { at: Vec3; for: number };
 }
 
-/** Everything solid on the plain, once. */
-const SOLIDS = [
-  ...rallySolids(MARS_GROUND),
-  ...campSolids(MARS_GROUND),
-  ...worksSolids(MARS_GROUND),
-  ...rallyCrystalSolids(MARS_GROUND),
-];
+/** Everything solid on each track, once. */
+const solidsOf = (() => {
+  const made = new Map<RaceTrack, ReturnType<RaceTrack['solids']>>();
+  return (track: RaceTrack) => {
+    const all = made.get(track) ?? track.solids(MARS_GROUND);
+    made.set(track, all);
+    return all;
+  };
+})();
 
-const floorAt = (x: number, z: number) => MARS_GROUND + rallyFloor(x, z);
+const floorAt = (track: RaceTrack, x: number, z: number) => MARS_GROUND + track.floor(x, z);
 /** Where a racer rests: the cars roll on the sand and wade the lake, your ship floats over both. */
-const restAt = (id: RacerId, x: number, z: number) => {
-  const water = id === 'you' && lakeAt(x, z) > 0 ? MARS_GROUND + LAKE.level : -Infinity;
-  return Math.max(floorAt(x, z), water) + RACERS[id].ride;
+const restAt = (track: RaceTrack, id: RacerId, x: number, z: number) => {
+  const water =
+    RACERS[id].ride > 0 && track.water(x, z) > 0 ? MARS_GROUND + track.level : -Infinity;
+  return Math.max(floorAt(track, x, z), water) + RACERS[id].ride;
 };
 const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
   type: 'rally',
@@ -194,18 +220,19 @@ const say = (what: RallyNews, text: string | null = null): BattleEvent => ({
 });
 
 /** The four lined up behind the start, you on the outside. */
-export function newRally(): Rally {
-  const start = GATES[0];
-  const ids: RacerId[] = ['needle', 'rust', 'ox', 'you'];
+export function newRally(track: RaceTrack = RALLY_TRACK): Rally {
+  const start = track.gates[0];
+  const [second, third, first] = track.rivals;
+  const ids: RacerId[] = [first, second, third, 'you'];
   const racers = ids.map((id, i): Racer => {
     const s = start.s - 26 - i * 13;
-    const c = courseAt(s);
-    const lane = [-24, 10, -8, 26][i];
+    const c = track.at(s);
+    const lane = track.lanes[i];
     const x = c.x - Math.cos(c.yaw) * lane;
     const z = c.z + Math.sin(c.yaw) * lane;
     return {
       id,
-      pos: [x, restAt(id, x, z), z],
+      pos: [x, restAt(track, id, x, z), z],
       yaw: c.yaw,
       heading: c.yaw,
       pitch: 0,
@@ -226,6 +253,7 @@ export function newRally(): Rally {
     };
   });
   return {
+    track,
     phase: 'grid',
     count: GRID_TIME,
     time: 0,
@@ -252,8 +280,14 @@ export function standings(r: Rally): RacerId[] {
 
 /** Whether the way from a to b crosses gate i going the right way: between its feet, unless told how
  * far from its middle still counts. */
-export function crosses(i: number, a: Vec3, b: Vec3, half = GATES[i].half): boolean {
-  const g = GATES[i];
+export function crosses(
+  i: number,
+  a: Vec3,
+  b: Vec3,
+  half?: number,
+  track: RaceTrack = RALLY_TRACK,
+): boolean {
+  const g = track.gates[i];
   const f: [number, number] = [Math.sin(g.yaw), Math.cos(g.yaw)];
   const side = (p: Vec3) => (p[0] - g.x) * f[0] + (p[2] - g.z) * f[1];
   const [u, v] = [side(a), side(b)];
@@ -261,19 +295,29 @@ export function crosses(i: number, a: Vec3, b: Vec3, half = GATES[i].half): bool
   const t = u / (u - v);
   const x = a[0] + (b[0] - a[0]) * t - g.x;
   const z = a[2] + (b[2] - a[2]) * t - g.z;
-  return Math.abs(x * f[1] - z * f[0]) <= half;
+  return Math.abs(x * f[1] - z * f[0]) <= (half ?? g.half);
 }
 
 /** Whether you just flew low through the start in the middle of the fight. */
 export function entersRally(before: Vec3, now: Vec3): boolean {
-  return now[1] < floorAt(now[0], now[2]) + ENTER_LOW && crosses(0, before, now);
+  return now[1] < floorAt(RALLY_TRACK, now[0], now[2]) + ENTER_LOW && crosses(0, before, now);
+}
+
+/** Whether you just flew in through the passage in the cliff city's wall, low enough to mean it. */
+export function entersCanyon(before: Vec3, now: Vec3): boolean {
+  return (
+    before[0] > MOUTH.x &&
+    now[0] <= MOUTH.x &&
+    Math.abs(now[2] - MOUTH.z) < CLIFF_GAP.half &&
+    now[1] < MARS_GROUND + CANYON_LOW
+  );
 }
 
 /** Metres of race behind a racer: the gates it has passed, and the way since the last. */
-function wayOf(c: Racer): number {
-  const gap = COURSE_LENGTH / RALLY_GATES;
-  const to = nearCourse(c.pos[0], c.pos[2]).s;
-  const ahead = (((GATES[c.next].s - to) % COURSE_LENGTH) + COURSE_LENGTH) % COURSE_LENGTH;
+function wayOf(t: RaceTrack, c: Racer): number {
+  const gap = t.length / RALLY_GATES;
+  const to = t.on(c.pos[0], c.pos[2]).s;
+  const ahead = (((t.gates[c.next].s - to) % t.length) + t.length) % t.length;
   // Past a gate it missed, it has gained nothing.
   const since = c.passed === 0 ? -Math.min(ahead, gap) : gap - Math.min(ahead, gap);
   return Math.max(0, c.passed - 1) * gap + since;
@@ -290,6 +334,8 @@ function drive(
   dt: number,
 ) {
   const t = RACERS[c.id];
+  const { track } = r;
+  const floorAt = (x: number, z: number) => MARS_GROUND + track.floor(x, z);
   c.flame = flame && !brake && c.tank > 0;
   c.tank = c.flame
     ? Math.max(0, c.tank - dt / FLAME_BURNS)
@@ -316,31 +362,34 @@ function drive(
   let z = c.pos[2] + Math.cos(c.heading) * c.speed * dt;
 
   // Rock and domes push you out; the faster you met them, the more it costs.
-  for (const s of SOLIDS) {
+  const meet = (tx: number, tz: number, nx: number, nz: number, costs: number) => {
+    x = tx;
+    z = tz;
+    // Turned along the rock's face, so you scrape past instead of sticking to it.
+    const into = -(Math.sin(c.heading) * nx + Math.cos(c.heading) * nz);
+    if (into <= 0) return;
+    const along = Math.atan2(
+      Math.sin(c.heading) + nx * into * 1.15,
+      Math.cos(c.heading) + nz * into * 1.15,
+    );
+    c.heading = along;
+    c.yaw = wrapAngle(c.yaw + wrapAngle(along - c.yaw) * 0.6);
+    if (you && into * c.speed > 12) r.events.push({ type: 'bump', pos: [x, c.pos[1], z] });
+    c.speed *= 1 - costs * Math.min(1, into);
+  };
+  for (const s of solidsOf(track)) {
     const out = pushOut(s, [x, c.pos[1] + 1, z], t.radius);
     if (!out) continue;
     const nx = out[0] - x;
     const nz = out[2] - z;
     const l = Math.hypot(nx, nz) || 1;
-    x = out[0];
-    z = out[2];
-    // Turned along the rock's face, so you scrape past instead of sticking to it.
-    const into = -(Math.sin(c.heading) * nx + Math.cos(c.heading) * nz) / l;
-    if (into > 0) {
-      const along = Math.atan2(
-        Math.sin(c.heading) + (nx / l) * into * 1.15,
-        Math.cos(c.heading) + (nz / l) * into * 1.15,
-      );
-      c.heading = along;
-      c.yaw = wrapAngle(c.yaw + wrapAngle(along - c.yaw) * 0.6);
-      if (c.id === 'you' && into * c.speed > 12)
-        r.events.push({ type: 'bump', pos: [x, c.pos[1], z] });
-      c.speed *= 1 - 0.6 * Math.min(1, into);
-    }
+    meet(out[0], out[2], nx / l, nz / l, 0.6);
   }
+  const wall = track.hold?.(x, z, t.radius);
+  if (wall) meet(wall.x, wall.z, wall.nx, wall.nz, 0.45);
 
   // Up and down: on the sand it follows it, off a crest it flies.
-  const floor = restAt(c.id, x, z);
+  const floor = restAt(track, c.id, x, z);
   let y = c.pos[1];
   if (c.air) {
     c.vy -= RALLY_G * dt;
@@ -366,7 +415,7 @@ function drive(
     }
   }
   const wasWet = c.wet;
-  c.wet = !c.air && lakeAt(x, z) > 0.04;
+  c.wet = !c.air && track.water(x, z) > 0.04;
   if (c.id === 'you' && c.wet && !wasWet) r.events.push(say('splash'));
   c.pos = [x, y, z];
 
@@ -380,19 +429,19 @@ function drive(
         ahead * 2,
       );
   c.pitch += (slope - c.pitch) * Math.min(1, dt * 7);
-  if (you) {
+  if (you || t.ride > 0) {
     // In a jump it still leans with the stick; on the sand with the turn and the land's own slope.
     const side = 4;
     const [rx, rz] = [-Math.cos(c.yaw) * side, Math.sin(c.yaw) * side];
     const tip = -Math.atan2(floorAt(x + rx, z + rz) - floorAt(x - rx, z - rz), side * 2);
-    c.roll = leanTo(c.roll, c.air ? turn : c.swing / t.turn, c.air, dt, tip);
+    c.roll = leanTo(c.roll, c.air || !you ? turn : c.swing / t.turn, c.air, dt, tip);
   } else c.roll += (turn * -0.09 - c.roll) * Math.min(1, dt * 6);
 
   // The finish has to be driven through; the others forgive a wide line.
-  const wide = c.next === 0 ? GATES[0].half : GATE_WIDE;
-  if (c.done === null && crosses(c.next, before, c.pos, wide))
-    pass(r, c, crosses(c.next, before, c.pos));
-  if (c.done === null) c.way = wayOf(c);
+  const wide = c.next === 0 ? track.gates[0].half : GATE_WIDE;
+  if (c.done === null && crosses(c.next, before, c.pos, wide, track))
+    pass(r, c, crosses(c.next, before, c.pos, undefined, track));
+  if (c.done === null) c.way = wayOf(track, c);
 }
 
 function pass(r: Rally, c: Racer, clean: boolean) {
@@ -403,7 +452,7 @@ function pass(r: Rally, c: Racer, clean: boolean) {
   const you = c.id === 'you';
   if (c.passed > LAPS * RALLY_GATES) {
     c.done = r.time;
-    c.way = LAPS * COURSE_LENGTH;
+    c.way = LAPS * r.track.length;
     if (you) {
       r.phase = 'done';
       r.events.push(say('finish'));
@@ -415,16 +464,18 @@ function pass(r: Rally, c: Racer, clean: boolean) {
 /** A rival drives its own line round the loop, and wanders a little across it. */
 function steer(r: Rally, c: Racer, dt: number) {
   const you = yourRacer(r);
-  const { s } = nearCourse(c.pos[0], c.pos[2]);
+  const { track } = r;
+  const { s } = track.on(c.pos[0], c.pos[2]);
   const look = 45 + c.speed * 0.55;
-  const to = courseAt(s + look);
-  const lane = c.lane + 16 * Math.sin(s * 0.004 + c.lane);
+  const to = track.at(s + look);
+  const free = c.lane + track.sway * Math.sin(s * 0.004 + c.lane);
+  const lane = track.line?.(s + look, free) ?? free;
   const x = to.x - Math.cos(to.yaw) * lane - c.pos[0];
   const z = to.z + Math.sin(to.yaw) * lane - c.pos[2];
   const off = wrapAngle(Math.atan2(x, z) - c.yaw);
   const turn = Math.max(-1, Math.min(1, -off * 3));
   // Flame down the straights, once the tank is well filled, until it is nearly out.
-  const straight = Math.abs(wrapAngle(courseAt(s + 260).yaw - c.yaw)) < 0.22;
+  const straight = Math.abs(wrapAngle(track.at(s + 260).yaw - c.yaw)) < 0.22;
   const flame = straight && c.done === null && (c.flame ? c.tank > 0.05 : c.tank > 0.75);
   // They ease off a little when far ahead of you and push when far behind, never by much.
   const gap = Math.max(-1, Math.min(1, (you.way - c.way) / 700));
@@ -460,18 +511,21 @@ const HELD = { near: 24, after: 2.5 };
 
 /** Lifts you back to the middle of the track, never past the gate you still have to take. */
 function backOnTrack(r: Rally, c: Racer, why = 'Back on the track') {
-  const gap = COURSE_LENGTH / RALLY_GATES;
-  const from = GATES[c.next].s - gap;
-  const near = nearCourse(c.pos[0], c.pos[2]).s;
-  const on = (((near - from) % COURSE_LENGTH) + COURSE_LENGTH) % COURSE_LENGTH;
-  const p = courseAt(from + (on < gap - 40 ? on : 10));
-  c.pos = [p.x, restAt(c.id, p.x, p.z), p.z];
+  const t = r.track;
+  const gap = t.length / RALLY_GATES;
+  const from = t.gates[c.next].s - gap;
+  const near = t.on(c.pos[0], c.pos[2]).s;
+  const on = (((near - from) % t.length) + t.length) % t.length;
+  const p = t.at(from + (on < gap - 40 ? on : 10));
+  const lane = t.line?.(t.on(p.x, p.z).s, 0) ?? 0;
+  const [x, z] = [p.x - Math.cos(p.yaw) * lane, p.z + Math.sin(p.yaw) * lane];
+  c.pos = [x, restAt(t, c.id, x, z), z];
   c.yaw = p.yaw;
   c.heading = p.yaw;
   c.swing = 0;
   c.vy = 0;
   c.air = false;
-  c.way = wayOf(c);
+  c.way = wayOf(t, c);
   r.held = { at: [...c.pos], for: 0 };
   r.events.push(say('lost', why));
 }
@@ -479,6 +533,7 @@ function backOnTrack(r: Rally, c: Racer, why = 'Back on the track') {
 /** One step of the race. The pad flies the ship as always: turn, Boost is the flame, Fire brakes. */
 export function stepRally(r: Rally, pad: Pad, dt: number, pace = 1) {
   r.events = [];
+  const t = r.track;
   if (r.phase === 'grid') {
     const was = Math.ceil(r.count);
     r.count -= dt;
@@ -501,26 +556,25 @@ export function stepRally(r: Rally, pad: Pad, dt: number, pace = 1) {
   if (you.done !== null || pad.fire || away > HELD.near) r.held = { at: [...you.pos], for: 0 };
   else r.held.for += dt;
   if (r.held.for > HELD.after) backOnTrack(r, you);
-  const at = onCourse(you.pos[0], you.pos[2]);
+  const at = t.on(you.pos[0], you.pos[2]);
   // Skimming the magma fills the tank.
   const wasHot = you.hot;
-  const low = you.pos[1] - floorAt(you.pos[0], you.pos[2]) < HOT_LOW;
-  you.hot = you.done === null && low && hotAt(at.s, at.off) < 0;
+  const low = you.pos[1] - floorAt(t, you.pos[0], you.pos[2]) < HOT_LOW;
+  you.hot = you.done === null && low && t.hotAt(at.s, at.off) < 0;
   if (you.hot) you.tank = Math.min(1, you.tank + dt / HOT_FILLS);
   if (you.hot && !wasHot) {
-    r.events.push(say('hot', r.skimmed ? null : 'Magma fills your flame'));
+    r.events.push(say('hot', r.skimmed ? null : t.hot));
     r.skimmed = true;
   }
   const off = Math.abs(at.off);
   // On along the track without the gate: back before it, not lost.
   const past =
-    ((((at.s - GATES[you.next].s) % COURSE_LENGTH) + COURSE_LENGTH * 1.5) % COURSE_LENGTH) -
-    COURSE_LENGTH / 2;
+    ((((at.s - t.gates[you.next].s) % t.length) + t.length * 1.5) % t.length) - t.length / 2;
   if (you.done === null && you.passed > 0 && past > MISSED && past < MISSED * 3 && off < LOST)
-    backOnTrack(r, you, 'You missed a gate');
+    backOnTrack(r, you, `You missed a ${t.gate.toLowerCase()}`);
   if (!r.lost && off > LOST) {
     r.lost = true;
-    r.events.push(say('lost', 'Turn back to the flags'));
+    r.events.push(say('lost', t.back));
   } else if (r.lost && off < LOST * 0.7) r.lost = false;
 }
 
@@ -552,6 +606,8 @@ export const RALLY_RIDES = [
 ];
 
 export interface RallyStatus {
+  /** Which race it is. */
+  name: string;
   phase: RallyPhase;
   /** Your place (1 is first), of how many. */
   place: number;
@@ -570,6 +626,7 @@ export function rallyStatus(r: Rally): RallyStatus {
   const you = yourRacer(r);
   const order = standings(r);
   return {
+    name: r.track.name,
     phase: r.phase,
     place: order.indexOf('you') + 1,
     of: order.length,

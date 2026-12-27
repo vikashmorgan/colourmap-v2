@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { IDLE_PAD } from '@/lib/art/space';
 import { newRally, stepRally } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
-import { DUST, RallyView } from './rally';
+import { DUST } from './race-pack';
+import { RallyView } from './rally';
 
 const find = (v: RallyView, key: string) => {
   const out: THREE.Object3D[] = [];
@@ -39,7 +40,7 @@ describe('the rally in the scene', () => {
     }
     expect(puffs(v)).toBeGreaterThan(40);
     const rust = r.racers.find((c) => c.id === 'rust');
-    const cars = find(v, 'car').map((c) => (c.parent === v.group ? c : (c.parent ?? c)));
+    const cars = find(v, 'car').map((c) => (c.position.lengthSq() > 0 ? c : (c.parent ?? c)));
     expect(cars.some((c) => Math.abs(c.position.x - (rust?.pos[0] ?? 0)) < 0.01)).toBe(true);
   });
 

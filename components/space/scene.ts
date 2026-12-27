@@ -21,6 +21,7 @@ import type { ShipParts } from '@/lib/art/drive-design';
 import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { RALLY_TRACK, type RaceTrack, TRACKS } from '@/lib/art/race-track';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
 import {
@@ -106,6 +107,7 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import {
+  entersCanyon,
   entersRally,
   newRally,
   RACERS,
@@ -117,7 +119,6 @@ import {
   stepRally,
   yourRacer,
 } from '@/lib/art/space-rally';
-import { GATES } from '@/lib/art/space-rally-land';
 import { cueFor, engineTone } from '@/lib/art/space-sound';
 import { hiddenBy, sunsetAt, sunToward } from '@/lib/art/space-sunset';
 import { NOVA_AT, NOVA_HEAT, type Nova, newNova, stepNova } from '@/lib/art/space-supernova';
@@ -127,6 +128,7 @@ import { standing } from '@/lib/art/stand-still';
 import { worldTime } from '@/lib/art/super-clock';
 import { Arrival } from './arrival';
 import { type BoardersView, boardersView } from './boarders';
+import { CanyonView } from './canyon-view';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
 import { crystalMeteors } from './crystal-land';
 import { type DiveView, deepDive } from './deep-dive';
@@ -399,6 +401,8 @@ const SPACE_SUNLIGHT = {
 const JUNGLE_FOG = 0.0002;
 const JUNGLE_DISC = new THREE.Vector3(...JUNGLE_SUN);
 /** What the commander says as you come out in a place, and when the door will not open. */
+/** How high over its floor you leave the canyon (m): over the tallest wall. */
+const OVER_CANYON = 230;
 const ARRIVALS: Record<Place, string> = {
   space: 'Back with the fleet. Good flying down there.',
   mars: 'Pirates over Mars. To race the desert, fly low through the start under our carrier.',
@@ -497,8 +501,11 @@ export class SpaceScene {
   /** The Mars Rally: its ground and cars, the race you are in (null in the fight), whether one waits
    * for you at the tunnel's end, and seconds before its start can take you in again. */
   private rallyView: RallyView | null = null;
+  private canyonView: CanyonView | null = null;
   rally: Rally | null = null;
   private rallyNext = false;
+  /** Which of the two races on Mars it is: the rally, or the one in the canyon. */
+  private track: RaceTrack = RALLY_TRACK;
   /** What you race on, and the hover bike once you chose one. */
   private rallyRide: RallyRide = 'ship';
   private rallyBike: RallyBike | null = null;
@@ -965,6 +972,11 @@ export class SpaceScene {
       groups.push(this.rallyView.group);
     });
     later(() => {
+      this.canyonView = new CanyonView(this.env, this.phone);
+      mars.group.add(this.canyonView.group);
+      groups.push(this.canyonView.group);
+    });
+    later(() => {
       const clock = marsClock(this.phone);
       clock.group.visible = false;
       this.clocks.mars = clock;
@@ -997,6 +1009,7 @@ export class SpaceScene {
     if (this.clocks.mars) drop(this.clocks.mars.group);
     this.mars = null;
     this.rallyView = null;
+    this.canyonView = null;
     delete this.clocks.mars;
     this.marsReady = false;
   }
@@ -1282,12 +1295,13 @@ export class SpaceScene {
   }
 
   /**
-   * Down to the sand for the Mars Rally: through the tunnel first when the fight is in space. `ride`
-   * is what you race on; left out, the one you had.
+   * Down to the sand for a race: through the tunnel first when the fight is in space. `ride` is what
+   * you race on and `which` the race; left out, the ones you had.
    */
-  startRally(ride: RallyRide = this.rallyRide) {
+  startRally(ride: RallyRide = this.rallyRide, which: RaceTrack['id'] = this.track.id) {
     if (this.tunnelAt >= 0 || (this.rally && this.rally.phase !== 'done')) return;
     this.rallyRide = ride;
+    this.track = TRACKS[which];
     this.showing = null;
     if (this.place !== 'mars') {
       this.rallyNext = true;
@@ -1306,7 +1320,7 @@ export class SpaceScene {
       this.rallyBike = new RallyBike(this.rallyRide, this.env, !this.phone);
       this.scene.add(this.rallyBike.group);
     }
-    this.rally = newRally();
+    this.rally = newRally(this.track);
     shipFollows(playerOf(b), yourRacer(this.rally));
     this.trails.clear();
     this.smoke.clear();
@@ -1321,10 +1335,13 @@ export class SpaceScene {
   /** Off the sand and back into the fight, climbing away with your squadron round you. */
   endRally() {
     if (!this.rally) return;
+    const deep = this.rally.track.id === 'canyon';
     this.rally = null;
     this.rallyRest = RALLY_REST;
     const you = playerOf(this.battle);
-    you.pos = [you.pos[0], you.pos[1] + 30, you.pos[2]];
+    // Out of the canyon you are set down over its rim, with sky all round.
+    const up = deep ? marsFloor(you.pos) + OVER_CANYON : you.pos[1] + 30;
+    you.pos = [you.pos[0], up, you.pos[2]];
     you.pitch = 0.45;
     you.roll = 0;
     you.speed = CRUISE;
@@ -1558,8 +1575,10 @@ export class SpaceScene {
       if (this.story) keepFlying(this.battle);
       stepVoice(this.battle, this.voice, dt);
       const you = playerOf(this.battle);
-      if (this.place === 'mars' && you.alive && this.rallyRest <= 0 && entersRally(before, you.pos))
-        this.startRally();
+      if (this.place === 'mars' && you.alive && this.rallyRest <= 0) {
+        if (entersRally(before, you.pos)) this.startRally(undefined, 'rally');
+        else if (entersCanyon(before, you.pos)) this.startRally(undefined, 'canyon');
+      }
     }
     this.hear();
     for (const e of this.battle.events) {
@@ -1764,6 +1783,10 @@ export class SpaceScene {
   private lightSky() {
     if (this.battle.place === 'mars') {
       lightMars(this.scene, this.sun, this.fill);
+      // Neither the sun nor the sky comes far into the old mine, but its lamps burn on at night.
+      const dark = this.canyonView?.dark ?? 0;
+      this.sun.intensity *= 1 - 0.55 * dark;
+      this.fill.intensity *= 1 + 0.5 * dark;
       this.shineShips(1 - 0.72 * AIR.uNight.value);
       this.mars?.haze(this.camera, (this.scene.fog as THREE.FogExp2).color);
       return;
@@ -1848,6 +1871,14 @@ export class SpaceScene {
   /** Whether a pirate's hit landed on you (for the camera's shake). */
   private hitsYou(p: Vec3): boolean {
     return dist(p, playerOf(this.battle).pos) < 8;
+  }
+
+  /** The two race grounds of Mars, each with the race when it is run there. */
+  private drawRaces(dt: number) {
+    const tall = this.height * RATIO_STEPS[this.budget.step];
+    const on = (id: RaceTrack['id']) => (this.rally?.track.id === id ? this.rally : null);
+    this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera);
+    this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera);
   }
 
   private draw(dt: number) {
@@ -1935,14 +1966,7 @@ export class SpaceScene {
     if (this.place === 'jungle') this.jungle?.update(this.t, this.camera);
     else this.mars?.update(this.t, this.camera);
     if (this.place === 'mars') this.desertDoor?.update(this.t);
-    if (this.place === 'mars')
-      this.rallyView?.update(
-        this.rally,
-        this.t,
-        dt,
-        this.height * RATIO_STEPS[this.budget.step],
-        this.camera,
-      );
+    if (this.place === 'mars') this.drawRaces(dt);
     if (this.place === 'mars')
       for (const what of this.rallyView?.heard ?? []) {
         this.onEvent({ type: 'rally', what, text: null });
@@ -2192,9 +2216,10 @@ export class SpaceScene {
     if (!this.rally) return b.phase === 'fight' ? objectives(b, this.mission) : [];
     if (this.rally.phase !== 'race') return [];
     const c = yourRacer(this.rally);
-    const g = GATES[c.next];
+    const { gates, gate } = this.rally.track;
+    const g = gates[c.next];
     const up = marsFloor([g.x, 0, g.z]) + 24;
-    return [{ name: c.next === 0 ? 'Start line' : `Gate ${c.next}`, pos: [g.x, up, g.z] }];
+    return [{ name: c.next === 0 ? 'Start line' : `${gate} ${c.next}`, pos: [g.x, up, g.z] }];
   }
 
   /** Points at the nearest target of the mission's current step, on screen or pinned to its edge. */
