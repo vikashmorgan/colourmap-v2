@@ -1,13 +1,26 @@
 # The people of the canyon
 
-Asked 2026-12-27 by Vikash, with six pictures: "vibes for the canyon race, and a few more characters", "Like Abandoned Mines vibes." Two of the pictures show characters: a hooded figure in a brass gas mask, and a desert traveller with a golden helmet and a back full of round tanks. They are inspiration; these four are our own.
+Asked 2026-12-27 by Vikash, with six pictures: "vibes for the canyon race, and a few more characters", "Like Abandoned Mines vibes." Two of the pictures show characters: a hooded figure in a brass gas mask, and a desert traveller with a golden helmet and a back full of round tanks. They are inspiration; these are our own.
 
 Each is a bare robot of the Rebels (`drive-mothership.md`) with a head and things of its own, so it stands, walks, rides, aims and acts like them. Who is who: `components/canyon/cast.ts`. Names are proposals.
 
 - **Cinder**, of the abandoned mine: a deep slate hood, a breathing mask in chipped brass paint with two round amber glasses and filters whose wheels turn, a ribbed hose into the cloth, and a miner's lamp held out in the left hand. The lamp hangs straight whatever the arm does.
-- **Halo**, who carries air: a round ochre helmet with one big blue-green glass, pale cloth wound over it, a torn skirt and a striped cloth, and five round tanks on the back, each with a gauge of the same glass.
+- **Halo**, who carries air: a round ochre helmet with one big eye, plain sand-coloured cloth round the head, neck and waist, sand trousers, and five round tanks on the back. No blue, no stripes, nothing on the tanks that looks like an eye. There are two of them (Vikash, 2026-12-27: "they're both really cool, so we can do 2 of them"): **Halo** sees with black glass, **Ingot** with polished copper.
 - **Semaphore**, who starts the race from a bridge: the whole head is a signal lamp whose shutters blink long and short; a red flag in the left hand and a chequered one in the right go round six poses while standing.
-- **Number Seven**, a racer: a head drawn out behind to a fin like an old record car, one band of dark glass, the number on both sides, a pale sheepskin jacket, and a long scarf that hangs when standing and flies when moving.
+- **Number Seven**, a racer: a head drawn out behind to a fin like an old record car, in sandy paint gone to rust, with one big round eye of black glass and the number on both sides; one plain chest plate, and a brown sheepskin jacket. No white, no line down the chest, no scarf behind (Vikash, 2026-12-27).
+
+## The miners
+
+Asked 2026-12-27: "We need miner helmets, miner head for the robots in the mines that have their own style … their whole aesthetic. They look very ragged", "And they carry like a pickaxe." They are one group: dented iron black with soot, rust from below, warm light, torn sacking and leather, a pickaxe each. Every head is one old thing of the mine (`components/canyon/mine-heads.ts`):
+
+- `hardhat`, a steel hat with a lamp on its brow, over two black glasses;
+- `bucket`, an ore bucket upside down, with a slot to look out of;
+- `lamp`, a gallery lamp in its cage, with no face;
+- `canary`, a birdcage with the canary that tells good air from bad;
+- `candle`, a leather cap with a candle stuck on it, over one black glass;
+- `box`, a square signal box with one big light in its door.
+
+All six are whole robots (`miners.ts`), kept as they are by Vikash ("all of it is excellent and very good"). The bucket and the box lean on the pickaxe, the hardhat and the candle have it on the shoulder, the canary and the lamp let it hang low. They wear a sack full of holes, a leather apron or a torn cloth. The three ways to carry it are `carryPick` in `pickaxe.ts`. Cinder lives there too.
 
 ## Rules
 

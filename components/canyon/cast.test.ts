@@ -27,6 +27,23 @@ const sound = (o: THREE.Object3D) => {
 };
 
 describe('the people of the canyon', () => {
+  it('has Halo twice, the same but for the eye', () => {
+    const colors = (['halo', 'ingot'] as const).map((n) => {
+      const v = build(n);
+      const all = new Set<string>();
+      v.group.traverse((m) => {
+        if (m instanceof THREE.Mesh)
+          all.add((m.material as THREE.MeshPhysicalMaterial).color?.getHexString());
+      });
+      const count = triangles(v.group);
+      v.dispose();
+      return { all, count };
+    });
+    expect(colors[0].count).toBe(colors[1].count);
+    expect(colors[0].all.has('f0925a')).toBe(false);
+    expect(colors[1].all.has('f0925a')).toBe(true);
+  });
+
   it.each(
     NAMES,
   )('%s stands and walks on the floor, whole, and light enough for a phone', (name) => {

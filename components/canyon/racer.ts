@@ -1,31 +1,31 @@
 /**
- * Number Seven, who races the canyon (docs/specs/drive-canyon-crew.md): a head drawn out behind like an
- * old record car, one band of dark glass round the front of it, a pale sheepskin jacket and a long
- * scarf in the wind.
+ * Number Seven, who races the canyon (docs/specs/drive-canyon-crew.md): a head drawn out behind to a
+ * fin like an old record car, in sandy paint gone to rust, over a plain chest and a flying jacket.
  */
 
 import * as THREE from 'three';
 import type { Fitted, RobotChoice } from '@/components/mothership/rebel-robot';
-import { ease, mix, noise, sheet } from '@/components/mothership/tailor';
+import { ease, mix, sheet } from '@/components/mothership/tailor';
 import { mesh } from '@/components/pirates/paint';
 import { finish, type RobotHead } from '@/components/robots/head';
 import { bar, hang, pipe, ring, type Site, shop, slab, type Tone } from '@/components/robots/kit';
 import { NECKS } from '@/components/robots/necks';
-import { blowing, wound } from './cloth';
+import { wound } from './cloth';
+import { port } from './glass';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const TURN = Math.PI * 2;
 
 export const SEVEN: Tone = {
-  plate: '#cfc4ac',
-  second: '#6a2620',
+  plate: '#9c7748',
+  second: '#63351f',
   dark: '#2a211b',
   trim: '#a9743f',
   pad: '#4a3527',
   light: null,
   painted: true,
 };
-const SCARF = { base: '#5c211d', worn: '#965040', deep: '#260a0a' };
+const SCARF = { base: '#4a3626', worn: '#8d6c4a', deep: '#20140c' };
 
 const [NOSE, TAIL] = [0.128, -0.225];
 /** On the head: `a` round from the top (+ to its left), `z` along it, `off` above the paint. */
@@ -62,14 +62,6 @@ const skin = (a: number, y: number, off = 0) => {
   return V(s * (lo + off), y, c * (lo + off));
 };
 
-/** The band of glass: `u` from its right ear to its left, `v` down it. */
-const band = (u: number, v: number, off: number) => {
-  const x = u * 2 - 1;
-  // Round at both ends.
-  const half = 0.032 * Math.sqrt(Math.max(0, 1 - Math.abs(x) ** 6));
-  return skin(x * 1.32, 0.04 + mix(half, -half, v) + 0.006 * x * x, off);
-};
-
 /** A seven, cut from plate. */
 const seven = () => {
   const n = new THREE.Shape();
@@ -93,7 +85,7 @@ function head(env: THREE.Texture | null, fine: boolean): RobotHead {
       [p.n(96), p.n(56)],
       {
         base: t.plate,
-        // Red from the jaw down.
+        // Rust from the jaw down.
         dye: (u) => (Math.abs(u - 0.5) < 0.17 ? t.second : t.plate),
       },
       true,
@@ -101,16 +93,8 @@ function head(env: THREE.Texture | null, fine: boolean): RobotHead {
     p.skin(true),
     g,
   );
-  mesh(
-    sheet((u, v) => band(u, v, 0.004), [p.n(64), p.n(14)], { base: '#ffffff' }),
-    p.black(),
-    g,
-  );
-  const rim = [
-    ...Array.from({ length: 40 }, (_, i) => band(0.004 + (i / 40) * 0.992, 0, 0.004)),
-    ...Array.from({ length: 40 }, (_, i) => band(0.996 - (i / 40) * 0.992, 1, 0.004)),
-  ];
-  pipe(s, g, rim, 0.0052, p.worn(t.trim), true);
+  // One big eye, like the lamp on the nose of an old car, in black glass.
+  port(s, hang(g, skin(0, 0.036, -0.015), V(0, 0.04, 1)), 0.05, p.black());
   // The fin, from the crown to past the tail.
   const fin = new THREE.Shape();
   fin.moveTo(0.03, 0.1);
@@ -128,7 +112,7 @@ function head(env: THREE.Texture | null, fine: boolean): RobotHead {
     const disc = hang(g, at, V(x, 0.05, -0.3));
     bar(s, disc, 0.042, -0.012, 0.004, p.worn('#33271f', true), 44);
     ring(s, disc, 0.042, 0.0028, 0.003, p.worn(t.trim));
-    const n = slab(s, disc, seven(), 0.0015, p.worn(t.plate, true), 0.0004);
+    const n = slab(s, disc, seven(), 0.0015, p.worn('#cbb387', true), 0.0004);
     n.position.z = 0.004;
   }
   for (const y of [-0.05, -0.062, -0.074])
@@ -155,46 +139,13 @@ function extra(b: Fitted) {
     SCARF,
     8,
   );
-  // Two ends of it behind him: they hang when he stands and fly when he rides.
-  const tails = [0, 1].map((i) =>
-    blowing(
-      b.chest,
-      b.mats,
-      'scarf',
-      (u, v, t, w) => {
-        const long = (i ? 0.86 : 1.05) * v;
-        const lift = mix(0.4, 1.25, w) + 0.12 * Math.sin(t * 0.8 + i);
-        const wave = ease(v, 0, 0.4) * Math.sin(t * (4.4 + w * 3) - v * 7 + i * 1.7);
-        const wide = mix(0.05, 0.085, v);
-        // Over the collar first, then down his back or out behind him.
-        const over = ease(v, 0, 0.2);
-        return V(
-          (i ? -0.05 : 0.03) + (u - 0.5) * wide * 2 + (i ? -1 : 1) * 0.12 * v + 0.05 * wave * v,
-          0.7 +
-            0.045 * Math.sin(over * Math.PI) -
-            Math.cos(lift) * Math.max(0, long - 0.12) +
-            0.05 * wave * Math.sin(lift) +
-            0.012 * noise(u * 9 + i, 4) * ease(v, 0.94, 1),
-          -0.07 -
-            0.19 * over -
-            Math.sin(lift) * Math.max(0, long - 0.12) +
-            0.05 * wave * Math.cos(lift) +
-            0.016 * Math.sin(u * 8 + v * 5),
-        );
-      },
-      [10, 40],
-      { ...SCARF, dye: (_, v) => (v > 0.86 && v < 0.93 ? '#cdbf9f' : SCARF.base) },
-    ),
-  );
-  return (t: number, w: number) => {
-    for (const f of tails) f(t, w);
-  };
+  return () => {};
 }
 
 export const racer: RobotChoice = {
   own: { tone: SEVEN, head },
   extra,
-  look: { plate: 'keel', jacket: { base: '#a58a63', worn: '#d6c19a', deep: '#54402a' } },
+  look: { plate: 'plain', jacket: { base: '#5d3f28', worn: '#a87c50', deep: '#28180e' } },
   cut: 'boots',
-  cloth: 'leader',
+  cloth: 'dark',
 };

@@ -1,18 +1,16 @@
 /**
  * Halo, who carries air from the mine to the canyon (docs/specs/drive-canyon-crew.md): a round painted
- * helmet with one big blue-green glass, pale cloth wound over it, and a back full of round tanks.
+ * helmet with one big eye, plain sand cloth, and a back full of round tanks. No blue, no stripes.
  */
 
 import * as THREE from 'three';
-import { follow, layBack, skirts } from '@/components/mothership/cowboy';
 import type { Fitted, RobotChoice } from '@/components/mothership/rebel-robot';
-import { ease, mix, noise, sheet } from '@/components/mothership/tailor';
+import { mix, sheet } from '@/components/mothership/tailor';
 import { mesh } from '@/components/pirates/paint';
 import { finish, type RobotHead } from '@/components/robots/head';
 import {
   aerial,
   bar,
-  bolts,
   hang,
   pipe,
   type Site,
@@ -22,37 +20,30 @@ import {
 } from '@/components/robots/kit';
 import { NECKS } from '@/components/robots/necks';
 import { behind } from '@/components/robots/packs';
-import { blowing, hood, wound } from './cloth';
+import { hood, wound } from './cloth';
+import { copper } from './glass';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const TURN = Math.PI * 2;
 
-const BLUE = '#3f7f86';
 export const HALO: Tone = {
   plate: '#a9762c',
-  second: '#4d7377',
+  second: '#8a6438',
   dark: '#2a211b',
   trim: '#a9743f',
   pad: '#4a3527',
   light: null,
   painted: true,
 };
-const CREAM = { base: '#b7a583', worn: '#ddcfae', deep: '#6a563b' };
+const SAND = { base: '#9a7a52', worn: '#cfae7f', deep: '#4a3520' };
 
-/** Blue-green glass, deep in the middle. */
-const sea = (env: THREE.Texture | null) =>
-  new THREE.MeshPhysicalMaterial({
-    color: '#0d5560',
-    emissive: '#06414a',
-    emissiveIntensity: 0.9,
-    metalness: 0.35,
-    roughness: 0.06,
-    clearcoat: 1,
-    clearcoatRoughness: 0.03,
-    envMap: env,
-    envMapIntensity: 1.6,
-    side: THREE.DoubleSide,
-  });
+export type HaloEye = 'black' | 'copper';
+
+/** The one big eye: black glass, or polished copper. */
+const EYES: Record<HaloEye, (s: Site) => THREE.Material> = {
+  black: (s) => s.p.black(),
+  copper: (s) => copper(s.p.env),
+};
 
 const SIZE = V(0.128, 0.142, 0.146);
 /** On the helmet: `f` round from the top, `o` back from straight ahead. */
@@ -65,7 +56,7 @@ const on = (f: number, o: number, off = 0) =>
 /** Where the glass ends: wider than high, and lower at the sides. */
 const edge = (f: number) => 1 / Math.hypot(Math.sin(f) / 1.02, Math.cos(f) / 0.66);
 
-function head(env: THREE.Texture | null, fine: boolean): RobotHead {
+function head(eye: HaloEye, env: THREE.Texture | null, fine: boolean): RobotHead {
   const g = new THREE.Group();
   const s: Site = { p: shop(env, fine), g, t: HALO };
   const { p, t } = s;
@@ -90,7 +81,7 @@ function head(env: THREE.Texture | null, fine: boolean): RobotHead {
       },
       true,
     ),
-    sea(env),
+    EYES[eye](s),
     egg,
   );
   const rim = (off: number, more: number) =>
@@ -114,7 +105,7 @@ function head(env: THREE.Texture | null, fine: boolean): RobotHead {
   return finish(g);
 }
 
-/** Where each tank is on the back, how big, and which way its gauge looks. */
+/** Where each tank is on the back, how big, and which way its seam runs. */
 const TANKS: [at: [number, number, number], r: number, way: [number, number, number]][] = [
   [[0.01, 0.31, -0.2], 0.158, [0.15, 0.1, -1]],
   [[-0.115, 0.545, -0.15], 0.108, [-0.45, 0.2, -1]],
@@ -123,18 +114,16 @@ const TANKS: [at: [number, number, number], r: number, way: [number, number, num
   [[-0.125, 0.085, -0.13], 0.082, [-0.7, -0.1, -0.8]],
 ];
 
-/** A round tank: two halves on a seam, a gauge of blue glass, a cap. */
-function tank(s: Site, back: THREE.Object3D, i: number, glass: THREE.Material) {
+/** A round tank: two halves on a seam, and a cap. Nothing on it that looks like an eye. */
+function tank(s: Site, back: THREE.Object3D, i: number) {
   const { p, t } = s;
   const [at, r, way] = TANKS[i];
   const g = hang(back, V(...at), V(...way));
   const paint = p.worn(i === 1 || i === 3 ? t.second : t.plate, true);
   mesh(new THREE.SphereGeometry(r, p.n(48), p.n(32)), paint, g);
-  // The seam goes over the top, square to the gauge.
-  const seam = hang(g, V(0, 0, 0), V(1, 0, 0.12));
   turned(
     s,
-    seam,
+    hang(g, V(0, 0, 0), V(1, 0.5, 0.12)),
     [
       [r * 0.99, -r * 0.07],
       [r * 1.045, -r * 0.055],
@@ -144,25 +133,6 @@ function tank(s: Site, back: THREE.Object3D, i: number, glass: THREE.Material) {
     p.worn(t.trim),
     56,
   );
-  const k = r * 0.44;
-  const z = Math.sqrt(r * r - k * k);
-  turned(
-    s,
-    g,
-    [
-      [k * 1.35, z - r * 0.09],
-      [k * 1.35, z + r * 0.03],
-      [k * 1.12, z + r * 0.12],
-      [k * 0.98, z + r * 0.1],
-      [k * 0.96, z + r * 0.03],
-    ],
-    p.worn(t.dark),
-    48,
-  );
-  bolts(s, g, 8, k * 1.22, z + r * 0.09, r * 0.036, p.worn(t.trim));
-  const eye = mesh(new THREE.SphereGeometry(k * 1.3, p.n(32), p.n(14), 0, TURN, 0, 0.86), glass, g);
-  eye.rotation.x = Math.PI / 2;
-  eye.position.z = z + r * 0.06 - k * 0.86;
   const cap = hang(back, V(at[0], at[1] + r - 0.004, at[2]), V(0, 1, 0));
   bar(s, cap, r * 0.2, -0.006, r * 0.14, p.worn(t.trim), 20);
   bar(s, cap, r * 0.1, r * 0.13, r * 0.26, p.worn(t.dark), 16);
@@ -179,18 +149,17 @@ function pack(b: Fitted) {
     pipe(site, back, [V(x, 0, -0.03), V(x, 0.3, -0.03), V(x, 0.52, -0.03)], 0.0105, iron);
   for (const y of [0.03, 0.27, 0.49])
     pipe(site, back, [V(-0.16, y, -0.026), V(0.16, y, -0.026)], 0.0095, iron);
-  const glass = sea(p.env);
   TANKS.forEach((_, i) => {
-    tank(site, back, i, glass);
+    tank(site, back, i);
   });
-  // Air goes from tank to tank, and some of the hoses hang low.
-  const hose = (line: [number, number, number][], r = 0.0075, c = '#2b211b') =>
+  // Air goes from tank to tank.
+  const hose = (line: [number, number, number][], r = 0.0075) =>
     pipe(
       site,
       back,
       line.map((q) => V(...q)),
       r,
-      p.pad(c),
+      p.pad('#2b211b'),
     );
   hose([
     [-0.115, 0.67, -0.15],
@@ -206,64 +175,19 @@ function pack(b: Fitted) {
     [0.19, 0.19, -0.15],
     [0.13, 0.2, -0.14],
   ]);
-  hose(
-    [
-      [-0.115, 0.67, -0.15],
-      [-0.23, 0.6, -0.17],
-      [-0.25, 0.32, -0.2],
-      [-0.21, 0.02, -0.2],
-      [-0.125, 0.18, -0.15],
-    ],
-    0.0065,
-    '#6b4a2c',
-  );
-  hose(
-    [
-      [0.13, -0.005, -0.15],
-      [0.16, -0.16, -0.17],
-      [0.05, -0.25, -0.19],
-      [-0.09, -0.17, -0.18],
-      [-0.125, 0.01, -0.14],
-    ],
-    0.0065,
-  );
-  hose(
-    [
-      [-0.19, 0.1, -0.13],
-      [-0.25, -0.02, -0.15],
-      [-0.24, -0.2, -0.16],
-      [-0.215, -0.33, -0.15],
-    ],
-    0.005,
-    '#6b4a2c',
-  );
-  bar(
-    site,
-    hang(back, V(-0.215, -0.32, -0.15), V(0.02, -1, 0)),
-    0.012,
-    0,
-    0.05,
-    p.worn(t.trim),
-    16,
-  );
   aerial(site, back, V(0.03, 0.62, -0.05), V(0.05, 1.2, -0.1), 1.7);
 }
-
-const STRIPES = (_: number, v: number) => {
-  const k = (v * 9) % 1;
-  return k < 0.34 ? BLUE : k > 0.6 && k < 0.7 ? '#8a5a34' : CREAM.base;
-};
 
 function extra(b: Fitted) {
   const { mats } = b;
   hood(b.head, mats, {
-    wear: { ...CREAM, folds: 1.2 },
+    wear: { ...SAND, folds: 1.2 },
     open: 1.3,
     size: [0.158, 0.178, 0.17],
     peak: 0.012,
     chin: 2.45,
     seed: 4.2,
-    rim: '#d9caa6',
+    rim: '#b8935f',
   });
   wound(
     b.chest,
@@ -272,17 +196,10 @@ function extra(b: Fitted) {
       [0.655, 0.118, 0.036, 0.025],
       [0.61, 0.15, 0.042, 0.06],
     ],
-    { ...CREAM, dye: (_, v) => (Math.abs(((v * 7) % 1) - 0.5) < 0.07 ? BLUE : CREAM.base) },
+    SAND,
     6,
   );
   pack(b);
-  const tails = skirts(
-    b.hips,
-    { ...mats, soft: mats.weave },
-    { ...CREAM, folds: 1.3 },
-    0.52,
-    false,
-  );
   wound(
     b.hips,
     mats,
@@ -290,44 +207,23 @@ function extra(b: Fitted) {
       [0.075, 0.186, 0.034, 0],
       [0.035, 0.204, 0.034, 0.012],
     ],
-    CREAM,
+    SAND,
     2,
   );
-  // A striped cloth down the front, off the middle.
-  const sash = blowing(
-    b.hips,
-    mats,
-    'sash',
-    (u, v, t, w) => {
-      const x = 0.05 + (u - 0.5) * mix(0.1, 0.15, v);
-      const knee = Math.max(0, -b.legs[0].group.rotation.x, -b.legs[1].group.rotation.x);
-      const low = ease(v, 0.05, 1);
-      return V(
-        x + 0.012 * low * Math.sin(t * 1.3 + v * 3),
-        0.085 - v * 0.64 + 0.012 * noise(u * 9, 3) * ease(v, 0.9, 1),
-        mix(0.215, 0.27, ease(v, 0, 0.5)) +
-          low * (0.42 * knee + 0.02 * Math.sin(t * 1.9 - v * 5) * (1 + 2 * w)) +
-          0.012 * Math.sin(u * 9 + v * 4) * low,
-      );
-    },
-    [10, 40],
-    { ...CREAM, dye: STRIPES },
-  );
-  b.drape = () => layBack(tails);
-  return (t: number, w: number) => {
-    follow(tails, b.legs, t, w, 0.6);
-    sash(t, w);
-  };
+  return () => {};
 }
 
-export const halo: RobotChoice = {
-  own: { tone: HALO, head },
+const haloWith = (eye: HaloEye): RobotChoice => ({
+  own: { tone: HALO, head: (env, fine) => head(eye, env, fine) },
   extra,
   body: 'shield',
   discs: false,
   bare: true,
   hands: 'two paints',
-  cut: 'boots',
-  cloth: 'dark',
-  pads: 'paint',
-};
+  cut: 'straight',
+  cloth: 'sand',
+});
+
+export const halo = haloWith('black');
+/** His twin, whose eye is polished copper. */
+export const ingot = haloWith('copper');

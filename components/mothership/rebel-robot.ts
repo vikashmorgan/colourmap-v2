@@ -89,7 +89,7 @@ import { robotTorso, type TorsoKind } from '@/components/robots/torsos';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-export type PlateKind = 'plates' | 'keel';
+export type PlateKind = 'plates' | 'keel' | 'plain';
 
 export interface Look {
   plate: PlateKind;
@@ -329,6 +329,24 @@ const BUILD: Record<PlateKind, (p: Piece, look: Look) => void> = {
       p.add('metal', cord(ring, 0.0125, true, 8, 1), i % 2 ? second : DARK);
     }
     if (glass) eyeglass(p, 0.105, 0.42, 0.034, 0.024);
+  },
+  // The same cuirass in one piece, with nothing on it.
+  plain(p, { metal }) {
+    const half: [number, number][] = [
+      [0.09, 0.54],
+      [0.19, 0.515],
+      [0.252, 0.43],
+      [0.236, 0.31],
+      [0.17, 0.215],
+      [0.06, 0.165],
+    ];
+    const other = half.map(([x, y]): [number, number] => [-x, y]).reverse();
+    lay(p, [[0, 0.52], ...half, [0, 0.15], ...other], metal, 0.01, 0.014, false);
+    for (let i = 0; i < 5; i++) {
+      const y = 0.026 + i * 0.03;
+      const ring = Array.from({ length: 40 }, (_, k) => skin((k / 40) * Math.PI * 0.4, y, 0.004));
+      p.add('metal', cord(ring, 0.0125, true, 8, 1), DARK);
+    }
   },
 };
 
