@@ -31,7 +31,7 @@ const CARDS = 2 + EMBERS;
 
 let noise: THREE.Data3DTexture | null = null;
 /** Noise in a block that repeats: one look at it costs a phone far less than working it out. */
-function noiseBlock(): THREE.Data3DTexture {
+export function noiseBlock(): THREE.Data3DTexture {
   if (noise) return noise;
   const n = 32;
   const r = chance(451);
@@ -44,8 +44,39 @@ function noiseBlock(): THREE.Data3DTexture {
   return noise;
 }
 
+/** Burning gas, for any shape of fire: needs `uNoise`. */
+export const GAS_GLSL = `
+  vec4 block(vec3 p){ vec3 i = floor(p); vec3 f = fract(p); return texture(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0); }
+  /** How much gas there is at p, measured from the foot in widths, y in heights; and how hot. A
+   * fire that runs along a line gives the way across it (x, z) and how far off it p is; a round one 0. */
+  vec2 gas(vec3 p, float y, float rise, float seed, vec3 line){
+    vec4 slow = block(vec3(p.x * 0.55 + seed, p.y * 0.35 - rise * 0.35, p.z * 0.55 - seed));
+    // The higher, the more the air throws it about.
+    vec2 blow = (slow.xy - 0.5) * (0.3 + 2.4 * y) * (line == vec3(0.0) ? 1.0 : 0.5); p.xz += blow;
+    float off = line.x == 0.0 && line.y == 0.0 ? length(p.xz) : abs(line.z + dot(blow, line.xy));
+    vec4 fast = block(vec3(p.x * 1.5 - seed, p.y * 0.95 - rise * 1.05, p.z * 1.5 + seed));
+    vec4 lick = block(vec3(p.x * 3.7, p.y * 2.4 - rise * 2.5, p.z * 3.7 + seed) + fast.yzw * 1.3);
+    float wide = (0.74 + 0.34 * smoothstep(0.0, 0.16, y)) * pow(max(1.0 - 0.94 * y, 0.0), 0.62);
+    float tear = smoothstep(0.04, 0.6, y);
+    // It billows: round heads outward, sharp creases between them.
+    float heads = abs(2.0 * fast.x - 1.0) * 0.6 + abs(2.0 * lick.x - 1.0) * 0.4;
+    float d = wide - off + (heads - 0.42) * mix(0.6, 1.5, tear) + (slow.z - 0.58) * 1.1 * tear;
+    float body = smoothstep(0.0, 0.13, d) * smoothstep(1.12, 0.85, y);
+    return vec2(body, (0.7 + 1.7 * smoothstep(0.05, 0.5, d)) * (0.45 + 1.1 * lick.y) * (1.3 - 0.75 * y));
+  }
+  /** What much or little of it looks like: orange where it is thin, nearly white where it is deep. */
+  vec3 flameLight(float burnt){ return 1.0 - exp(-burnt * vec3(4.6, 1.35, 0.42)); }
+`;
+
+/**
+ * How far gas has climbed, in widths. Big fires are slow, as real ones are. `high` must not change
+ * with time, or the flames would race up and down; it starts over where all the noise repeats.
+ */
+export const climb = (high: string, wide: string) =>
+  `mod(uPulse * 2.3 * sqrt(${high}) / ${wide}, 640.0)`;
+
 /** How many looks into a fire close by: a phone does with fewer. */
-const looks = () => (isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false) ? 17 : 28);
+const looks = () => (isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false) ? 20 : 36);
 
 /** `blown`, four numbers to a fire: how far its tip is pushed over (x, z, in m) and how much it
  * flares (0 to 1). The caller writes them, and says so with needsUpdate. */
@@ -87,7 +118,7 @@ export function fires(spots: MarsFire[], blown?: THREE.InstancedBufferAttribute)
           attribute vec4 aBlown;
         #endif
         varying vec2 vU; varying vec3 vW; varying float vLife;
-        flat varying vec3 vFoot; flat varying vec4 vSize; flat varying vec3 vLean; flat varying float vKind; flat varying int vSteps;
+        flat varying vec3 vFoot; flat varying vec4 vSize; flat varying vec3 vLean; flat varying float vKind; flat varying int vSteps; flat varying float vRise;
         ${BREATH_GLSL}
         vec3 flight(float u, float seed, float wide, float tall){
           vec2 way = sin(vec2(seed * 40.0, seed * 71.0) + u * vec2(7.0, 9.3)) + 0.5 * sin(vec2(seed * 97.0, seed * 53.0) + u * vec2(19.0, 15.0));
@@ -109,11 +140,12 @@ export function fires(spots: MarsFire[], blown?: THREE.InstancedBufferAttribute)
           float wideR = aLook.x * big; float highR = aLook.y * big;
           float tall = highR * mix(0.62, 1.0, full) * (1.0 + 0.45 * vLean.z);
           vSize = vec4(wideR, tall, seed * 37.0, mix(0.8, 1.05, full) * (0.92 + 0.16 * quick));
+          vRise = ${climb('highR', 'wideR')};
           float far = length(cameraPosition - foot);
           vec3 w; vec3 deep = foot;
           if (aLook.z < 0.5) {
             // The glow hangs round the whole fire, turned full to the eye.
-            w = foot + vec3(0.0, tall * 0.38, 0.0) + (side * position.x + up * position.y) * (wideR * 2.0 + tall) * 2.0;
+            w = foot + vec3(0.0, tall * 0.38, 0.0) + (side * position.x + up * position.y) * (wideR * 2.0 + tall) * 2.4;
           } else if (aLook.z < 1.5) {
             // A window just large enough to see all of it through, from the side or from above.
             float reach = wideR * 1.75 + length(vLean.xy);
@@ -140,29 +172,19 @@ export function fires(spots: MarsFire[], blown?: THREE.InstancedBufferAttribute)
       fragmentShader: `precision highp sampler3D;
         uniform sampler3D uNoise; uniform float uPulse;
         varying vec2 vU; varying vec3 vW; varying float vLife;
-        flat varying vec3 vFoot; flat varying vec4 vSize; flat varying vec3 vLean; flat varying float vKind; flat varying int vSteps;
+        flat varying vec3 vFoot; flat varying vec4 vSize; flat varying vec3 vLean; flat varying float vKind; flat varying int vSteps; flat varying float vRise;
         ${AIR_GLSL}
-        vec4 block(vec3 p){ vec3 i = floor(p); vec3 f = fract(p); return texture(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0); }
-        /** How much burning gas there is at p, measured from the foot in widths, y in heights; and how hot. */
-        vec2 gas(vec3 p, float y, float rise, float seed){
-          vec4 slow = block(vec3(p.x * 0.8 + seed, p.y * 0.40 - rise * 0.40, p.z * 0.8 - seed));
-          // The higher, the more the air throws it about.
-          p.xz += (slow.xy - 0.5) * (0.25 + 2.1 * y);
-          vec4 fast = block(vec3(p.x * 2.1 - seed, p.y * 0.85 - rise * 1.0, p.z * 2.1 + seed));
-          float lick = block(vec3(p.x * 4.6, p.y * 1.9 - rise * 2.1, p.z * 4.6 + seed)).x;
-          float wide = (0.74 + 0.32 * smoothstep(0.0, 0.14, y)) * pow(max(1.0 - y, 0.0), 0.7);
-          float tear = smoothstep(0.05, 0.7, y);
-          float d = wide - length(p.xz) + (fast.x - 0.55) * mix(0.5, 1.35, tear) + (lick - 0.5) * mix(0.25, 0.6, tear) + (slow.z - 0.6) * 0.8 * tear;
-          float body = smoothstep(0.0, 0.2, d) * smoothstep(1.08, 0.72, y);
-          // It burns in sheets, brightest where they fold.
-          float fold = 1.0 - abs(2.0 * fast.y - 1.0); fold *= fold;
-          return vec2(body, (0.14 + 1.5 * fold * (0.45 + lick)) * (1.45 - 1.15 * y));
-        }
+        ${GAS_GLSL}
         void main(){
           vec2 q = vU - 0.5;
           if (vKind < 0.5) {
-            float d = max(0.0, 1.0 - length(q) * 2.0); float a = d * d * d * 0.36 * vSize.w * (1.0 + vLean.z);
-            gl_FragColor = vec4(vec3(1.0, 0.36, 0.07) * a * (1.0 - 0.6 * marsHaze(vW)), 0.0);
+            float d = max(0.0, 1.0 - length(q) * 2.0); float a = d * d * d * 0.34 * vSize.w * (1.0 + vLean.z);
+            // Thin smoke goes up through it, lit from below.
+            vec3 m = (vW - vFoot) / (vSize.x + 0.25 * vSize.y); m.y -= uPulse * 0.55;
+            float smoke = block(m * 0.8 + vSize.z).x * 0.6 + block(m * vec3(2.1, 1.5, 2.1) - vSize.z).y * 0.4;
+            smoke = smoothstep(0.36, 0.72, smoke) * smoothstep(-0.05, 0.22, q.y) * smoothstep(0.42, 0.08, abs(q.x)) * d;
+            float clear = 1.0 - 0.6 * marsHaze(vW);
+            gl_FragColor = vec4((vec3(1.0, 0.36, 0.07) * a + vec3(0.62, 0.27, 0.09) * smoke * 0.5) * clear, smoke * 0.35 * clear);
             return;
           }
           if (vKind > 1.5) {
@@ -185,23 +207,22 @@ export function fires(spots: MarsFire[], blown?: THREE.InstancedBufferAttribute)
           if (s1 <= s0) discard;
           float ds = (s1 - s0) / float(vSteps);
           float s = s0 + ds * (0.2 + 0.6 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
-          // Big fires are slow, as real ones are.
-          float rise = uPulse * 2.3 * sqrt(tall) / r;
           float burnt = 0.0; float soot = 0.0;
           for (int i = 0; i < vSteps; i++) {
             vec3 p = from + way * s; float y = p.y / tall;
             p.xz -= vLean.xy * pow(max(y, 0.0), 1.5);
-            vec2 g = gas(p / r, y, rise, vSize.z);
+            vec2 g = gas(p / r, y, vRise, vSize.z, vec3(0.0));
             burnt += g.x * g.y * ds; soot += g.x * min(1.0, 0.25 + g.y) * (1.0 - 0.75 * clamp(y, 0.0, 1.0)) * ds;
+            // White already: what lies behind it does not show.
+            if (burnt > 5.0 * r) break;
             s += ds;
           }
           burnt *= vSize.w * (1.0 + 0.5 * vLean.z) / r; soot /= r;
-          // Much of it is white hot, little of it red: one gas, looked through.
-          vec3 c = 1.0 - exp(-burnt * vec3(3.3, 0.86, 0.13));
+          vec3 c = flameLight(burnt);
           float a = 1.0 - exp(-soot * 2.4);
           c = mix(c, marsSky(normalize(vec3(way.x, max(way.y, 0.015), way.z))) * a, marsHaze(vFoot) * 0.55);
           if (a < 0.004) discard;
-          gl_FragColor = vec4(c, a * 0.86);
+          gl_FragColor = vec4(c, a * 0.92);
         }`,
       transparent: true,
       // What it gives off is added; what stands behind it is partly hidden.

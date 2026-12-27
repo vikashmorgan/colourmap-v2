@@ -19,6 +19,7 @@ import {
   TAU,
 } from './arena-kit';
 import { PULSE } from './copper';
+import { fireWall, ringPath } from './fire-wall';
 import { NOISE } from './hull-skin';
 import { fires, type MarsFire } from './mars-fire';
 import { chance } from './mars-land';
@@ -28,6 +29,7 @@ const f = (n: number) => n.toFixed(4);
 /** Where the old ship lies: a little to the side, so the fight never stands before all of it. */
 const SHIP = { x: 4.5, z: -26.2, long: 11, r: 2.7 };
 
+/** Which way it lies from the middle (radians, 0 along +z). */
 const SHIP_WAY = Math.atan2(SHIP.x, SHIP.z);
 
 /** How bright the fire is seen from a spot on the ground, and how it flickers. */
@@ -263,8 +265,8 @@ function poles() {
   return g;
 }
 
-/** Flames a wildfire is made of, from its start to its end. */
-const RUN = 11;
+/** The longest a wildfire can run (m): right across the floor. */
+const RUN = 2 * FLOOR_R;
 
 export function fireArena(light = false): ArenaView {
   const group = new THREE.Group();
@@ -280,47 +282,43 @@ export function fireArena(light = false): ArenaView {
   );
   floor.name = 'floor';
 
-  const n = light ? 20 : 30;
   // None before the ship: it stands dark against its own fire.
-  const gap = 0.36;
-  const wall: MarsFire[] = Array.from({ length: n }, (_, i) => {
-    const a = SHIP_WAY + gap + ((i + 0.3 * Math.sin(i * 5)) / (n - 1)) * (TAU - 2 * gap);
-    const d = FIRE_RING.r + 0.5 * Math.sin(i * 3.7);
-    return {
-      at: [Math.sin(a) * d, 0, Math.cos(a) * d],
-      r: 2.3 + 0.5 * Math.sin(i * 2.3),
-      high: fireHigh(a) * 1.2,
-      lag: i * 0.8,
-    };
+  const wall = fireWall(ringPath(FIRE_RING.r), {
+    high: (u) => {
+      const a = u * TAU;
+      return fireHigh(a) * 1.7 * THREE.MathUtils.smoothstep(Math.abs(a - SHIP_WAY), 0.2, 0.36);
+    },
+    thick: 1.4,
+    closed: true,
+  });
+  const edge = fireWall(ringPath(FIRE_RING.edge), {
+    high: (u) => 0.34 + 0.3 * Math.sin(u * TAU * 5) * Math.sin(u * TAU * 3 + 1),
+    thick: 0.2,
+    closed: true,
   });
   // The ship burns by itself, the highest of all.
-  wall.push(
-    { at: [SHIP.x - 1.2, 0.8, SHIP.z - 2], r: 3, high: FIRE_RING.peak * 1.5, lag: 1 },
-    { at: [SHIP.x + 2.8, 0.4, SHIP.z - 1.6], r: 1.9, high: FIRE_RING.peak * 0.8, lag: 2.4 },
+  const pyres: MarsFire[] = [
+    { at: [SHIP.x - 1.2, 0.8, SHIP.z - 2], r: 4.2, high: FIRE_RING.peak * 1.9, lag: 1 },
+    { at: [SHIP.x + 2.8, 0.4, SHIP.z - 1.6], r: 2.3, high: FIRE_RING.peak * 1.1, lag: 2.4 },
+  ];
+  // Blown away from you (m), which also gives the tallest tongues the room they lean into.
+  const blown = new THREE.InstancedBufferAttribute(
+    new Float32Array(pyres.flatMap(() => [-2, -4, 0, 0])),
+    4,
   );
-  const m = light ? 30 : 46;
-  const edge: MarsFire[] = Array.from({ length: m }, (_, i) => {
-    const a = (i / m) * TAU + 0.05 * Math.sin(i * 9);
-    const d = FIRE_RING.edge + 0.12 * Math.sin(i * 4.1);
-    return {
-      at: [Math.sin(a) * d, 0, Math.cos(a) * d],
-      r: 0.42 + 0.14 * Math.sin(i * 2.9),
-      high: 0.42 + 0.2 * Math.sin(i * 1.7),
-      lag: i * 0.5,
-    };
-  });
-  const blown = new THREE.InstancedBufferAttribute(new Float32Array(wall.length * 4), 4);
-  const run = fires(
-    Array.from({ length: RUN }, (_, i) => ({
-      at: [0, 0, i / (RUN - 1)],
-      r: i === RUN - 1 ? 1.05 : 0.62,
-      high: i === RUN - 1 ? 3.6 : 1.7 + 0.4 * Math.sin(i * 2.1),
-      lag: i * 0.7,
-    })),
+  // The Force: a line as long as the floor is wide, which burns only as far as it has to.
+  const line = fireWall(
+    [
+      [0, 0, 0],
+      [0, 0, RUN],
+    ],
+    // Low at your feet, so that the camera behind you never sees its end as an edge.
+    { high: (u) => 0.3 + 2.3 * THREE.MathUtils.smoothstep(u, 0, 0.3), thick: 0.6 },
   );
+  const stand = fires([{ at: [0, 0, 0], r: 1.05, high: 3.8 }]);
+  const run = new THREE.Group();
+  run.add(line.mesh, stand);
   run.visible = false;
-  const all = run.geometry as THREE.InstancedBufferGeometry;
-  const cards = all.instanceCount / RUN;
 
   const lamps: [THREE.PointLight, number][] = [
     [new THREE.PointLight('#ff8a3c', 1, 70, 1.5), 1000],
@@ -340,8 +338,9 @@ export function fireArena(light = false): ArenaView {
     grass({ uHeat, uT }, light),
     wreck(),
     poles(),
-    fires(wall, blown),
-    fires(edge),
+    wall.mesh,
+    edge.mesh,
+    fires(pyres, blown),
     run,
     burst,
     ...lamps.map(([l]) => l),
@@ -372,6 +371,8 @@ export function fireArena(light = false): ArenaView {
       uHeat.value = 1 + 0.55 * heat;
       for (let i = 2; i < blown.array.length; i += 4) blown.array[i] = heat;
       blown.needsUpdate = true;
+      wall.burn(uHeat.value * 0.62);
+      edge.burn(uHeat.value * 0.5);
       lamps.forEach(([l, power], i) => {
         const quick = 0.9 + 0.06 * Math.sin(t * 7.3 + i * 3) + 0.04 * Math.sin(t * 12.7 + i * 7);
         l.intensity = power * quick * uHeat.value;
@@ -391,8 +392,11 @@ export function fireArena(light = false): ArenaView {
       const a = Math.atan2(at[0] - from[0], at[1] - from[1]);
       run.position.set(from[0] + Math.sin(a) * skip, 0.02, from[1] + Math.cos(a) * skip);
       run.rotation.y = a;
-      run.scale.set(up, 1, Math.max(0.01, long));
-      all.instanceCount = cards * Math.max(1, Math.ceil(got * RUN));
+      line.run((got * long) / RUN);
+      line.up(up);
+      stand.visible = got >= 1;
+      stand.position.z = long;
+      stand.scale.setScalar(Math.max(0.01, up));
       burst.position.set(at[0], 1.6, at[1]);
     },
     dispose() {
