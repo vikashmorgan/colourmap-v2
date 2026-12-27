@@ -25,7 +25,7 @@ describe('the detective’s model', () => {
     expect(statSync('public/models/detective.bin').size).toBeLessThan(1e6);
   });
 
-  it('wears a hat: a small brim, still wider than his head, tilted, higher on his left side', () => {
+  it('wears a hat: a brim much wider than his head, tilted, higher on his left side', () => {
     const p = readModel(model()).attributes.position;
     // the outermost points of the head on each side, from the eyes up
     let left = [0, 0];
@@ -35,21 +35,28 @@ describe('the detective’s model', () => {
       if (p.getX(i) > left[0]) left = [p.getX(i), p.getY(i)];
       if (p.getX(i) < right[0]) right = [p.getX(i), p.getY(i)];
     }
-    expect(left[0] - right[0]).toBeGreaterThan(0.22);
+    expect(left[0] - right[0]).toBeGreaterThan(0.28);
     expect(left[1] - right[1]).toBeGreaterThan(0.03);
   });
 
-  it('has cloth all over his back: nothing bright shows between his shoulders', () => {
-    const { position: p, normal, color } = readModel(model()).attributes;
-    let seen = 0;
+  it('has cloth all over his back: brown, with nothing shining between his shoulders', () => {
+    const { position: p, color } = readModel(model()).attributes;
+    // The furthest point behind him in every square of ten centimetres, over the belt and under the collar.
+    const outside = new Map<string, number>();
     for (let i = 0; i < p.count; i++) {
-      // the outside of the coat behind him, from over the belt to under the collar
-      if (Math.abs(p.getX(i)) > 0.1 || p.getY(i) < 1.12 || p.getY(i) > 1.42) continue;
-      if (p.getZ(i) > -0.08 || normal.getZ(i) > -0.5) continue;
-      seen++;
-      expect(Math.max(color.getX(i), color.getY(i), color.getZ(i))).toBeLessThan(0.1);
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      if (Math.abs(x) > 0.1 || y < 1.12 || y > 1.4 || z > 0) continue;
+      const at = `${Math.round(x / 0.1)} ${Math.round(y / 0.1)}`;
+      const had = outside.get(at);
+      if (had === undefined || z < p.getZ(had)) outside.set(at, i);
     }
-    expect(seen).toBeGreaterThan(50);
+    expect(outside.size).toBeGreaterThan(8);
+    for (const i of outside.values()) {
+      const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)];
+      expect(r).toBeLessThan(0.15);
+      expect(r).toBeGreaterThan(g * 1.3);
+      expect(g).toBeGreaterThan(b * 1.3);
+    }
   });
 
   it('wears one plate in old green paint under the open coat, with a round black glass in it', () => {
