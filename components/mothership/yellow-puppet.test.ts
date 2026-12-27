@@ -59,16 +59,21 @@ describe('the robot you built in the detective’s poses', () => {
     ['in a long coat', { ...DEFAULT_BUILD, coat: 'captain' }],
   ];
 
-  it.each(built)('%s: gun in his fist, feet on the floor, head behind the stone', (_, build) => {
-    for (const stance of ['stand', 'crouch', 'low'] as const) {
-      const him = enter(stance, 0, 0, build);
-      const { arms, legs } = him.puppet.rig.joints;
-      expect(at(arms[1].tip).distanceTo(at(him.gun.group))).toBeLessThan(0.17);
-      for (const l of legs) {
-        expect(at(l.tip).y).toBeGreaterThan(0.02);
-        expect(at(l.tip).y).toBeLessThan(0.24);
-      }
-      if (stance === 'low') expect(him.eye().y).toBeLessThan(1);
+  // One robot to a test: a caped one takes seconds in the coverage job.
+  const each = built.flatMap(([name, build]) =>
+    (['stand', 'crouch', 'low'] as const).map((stance) => ({ name, build, stance })),
+  );
+  it.each(each)('$name, $stance: gun in his fist, feet on the floor, head behind the stone', ({
+    build,
+    stance,
+  }) => {
+    const him = enter(stance, 0, 0, build);
+    const { arms, legs } = him.puppet.rig.joints;
+    expect(at(arms[1].tip).distanceTo(at(him.gun.group))).toBeLessThan(0.17);
+    for (const l of legs) {
+      expect(at(l.tip).y).toBeGreaterThan(0.02);
+      expect(at(l.tip).y).toBeLessThan(0.24);
     }
+    if (stance === 'low') expect(him.eye().y).toBeLessThan(1);
   });
 });

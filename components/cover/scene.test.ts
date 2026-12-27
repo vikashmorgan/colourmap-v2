@@ -38,7 +38,8 @@ const rand = () => {
 };
 
 describe('the way up, drawn', () => {
-  it('hides, shows who is there, stops time and plays a shot', { timeout: 60_000 }, () => {
+  // It builds all of Mars first, which takes over a minute in the coverage job.
+  it('hides, shows who is there, stops time and plays a shot', { timeout: 120_000 }, () => {
     const canvas = document.createElement('canvas');
     canvas.width = 800;
     canvas.height = 500;
