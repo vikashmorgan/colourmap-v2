@@ -86,14 +86,18 @@ describe('what is solid', () => {
 });
 
 describe('walking', () => {
-  it('walks, and runs with the stick pushed all the way', () => {
+  it('walks, and works up to a sprint, sooner with the stick pushed all the way', () => {
     const w = you();
     walk(w, mapWith(), 2);
     expect(w.speed).toBeCloseTo(WALK, 1);
-    expect(w.pos[0]).toBeGreaterThan(10);
+    expect(w.pos[0]).toBeGreaterThan(7);
     expect(w.pos[1]).toBeCloseTo(0);
-    walk(w, mapWith(), 1, { x: 0, y: 1, run: true });
+    const wide = new TownMap(120, flat);
+    walk(w, wide, 3);
     expect(w.speed).toBeCloseTo(RUN, 0);
+    const held = you();
+    walk(held, wide, 2.9, { x: 0, y: 1, run: true });
+    expect(held.speed).toBeCloseTo(RUN, 0);
   });
 
   it('turns, and backs away slowly', () => {
@@ -127,6 +131,9 @@ describe('walking', () => {
     map.stand(7, 0, 5);
     const w = you();
     walk(w, map, 3);
+    expect(Math.abs(w.speed)).toBeLessThan(WALK);
+    // However long you push, you never sprint on the spot.
+    walk(w, map, 6);
     expect(Math.abs(w.speed)).toBeLessThan(WALK);
   });
 });

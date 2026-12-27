@@ -141,12 +141,28 @@ describe('the Rebel town as a place of its own', () => {
   it('walks you from the dune through the gate into the street', () => {
     const from = scene.walker.pos[0];
     scene.pad = { x: 0, y: 1, run: true };
-    run(4);
+    run(4.5);
     expect(scene.walker.pos[0]).toBeGreaterThan(from + 40);
     scene.walker.pos = [-50, 0];
     scene.pad = { x: 0, y: 0, run: false };
     run(0.1);
     expect(made.at(-1)?.part).toBe('The street');
+  });
+
+  it('puts your own feet on the sand, wherever the town stands on Mars', () => {
+    scene.pad = { x: 0, y: 1, run: false };
+    run(4);
+    const you = scene.scene.children.find((o) => o.userData.kind === 'robot-plain' && o.visible);
+    const [x, z] = inTown(REBEL_TOWN, ...scene.walker.pos);
+    expect(you?.position.x).toBeCloseTo(x);
+    expect(you?.position.z).toBeCloseTo(z);
+    // All of him is there, his boots under him, and not left behind in the town's plan.
+    you?.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(you as THREE.Object3D);
+    expect(Math.abs(box.min.y - (you?.position.y ?? 0))).toBeLessThan(0.25);
+    const size = box.getSize(new THREE.Vector3());
+    expect(Math.max(size.x, size.z)).toBeLessThan(4);
+    scene.pad = { x: 0, y: 0, run: false };
   });
 
   it('stands you on the plates of the ship, not in them', () => {
