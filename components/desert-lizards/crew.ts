@@ -9,6 +9,7 @@ import { smooth } from '@/components/dali/solids';
 import { forge, horn, moved, type Piece, RIM } from '@/components/ride/forge';
 import { COPPER } from '@/components/space/copper';
 import { BONE_TONES, DESERT_LIZARDS, type DesertLizard } from '@/lib/art/desert-lizards';
+import { ATTITUDES } from '@/lib/art/lizard-manner';
 import { LizardBones, type Pull, type Stance, skinned } from './body';
 import { clothMaterial, type Dye } from './cloth';
 import { frill, kilt, RIBS, rib, scarf, thrown, wound } from './garments';
@@ -16,8 +17,11 @@ import { PAINT, pauldron, STEEL, type Weapon, weapon } from './scrap';
 
 export interface DesertLizardView {
   group: THREE.Group;
+  /** Next to a lizard of size 1: he runs that much faster for the same steps. */
+  size: number;
   /**
-   * `t` is the time in seconds; `walk` 0 standing to 1 running; `strike` 0 to 1 through one blow, or
+   * `t` is the time in seconds; `walk` 0 standing to 1 running (PACE
+   * times his size, m/s), and on; `strike` 0 to 1 through one blow, or
    * null; `down` 0 to 1 as it falls; `point` a way to show with the free arm (radians from straight
    * ahead, + to its left), or null.
    */
@@ -33,7 +37,7 @@ export interface DesertLizardView {
 
 const { burgundy, wine, ochre, sand, brown, linen } = BONE_TONES;
 
-const STANCE: Record<DesertLizard, Stance & { weapon: Weapon }> = {
+const STANCE: Record<DesertLizard, Omit<Stance, 'own'> & { weapon: Weapon }> = {
   bare: { kind: 'sneak', size: 1.2, low: 0.13, lean: 0.22, weapon: 'hook' },
   scarf: { kind: 'sneak', size: 1.22, low: 0.09, lean: 0.14, weapon: 'cleaver' },
   cape: { kind: 'sneak', size: 1.24, low: 0.08, lean: 0.1, weapon: 'spear', staff: true },
@@ -336,7 +340,7 @@ export function buildDesertLizard(
   fine = true,
 ): DesertLizardView {
   const stance = STANCE[who];
-  const bones = new LizardBones(stance, env);
+  const bones = new LizardBones({ ...stance, own: ATTITUDES[who] }, env);
   arm(who, bones);
   const wind = { value: 0 };
   const cloth = dress(who, bones, fine);
@@ -349,9 +353,11 @@ export function buildDesertLizard(
   group.add(bones.root);
   // Nobody moves in step with the next one.
   const own = DESERT_LIZARDS.indexOf(who) * 1.7;
+  bones.loose(own * 3);
   let was: number | null = null;
   return {
     group,
+    size: stance.size,
     update(t, walk = 0, strike = null, down = 0, point = null) {
       const dt = was === null ? 0 : Math.min(0.1, Math.max(0, t - was));
       was = t;

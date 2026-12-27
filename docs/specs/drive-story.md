@@ -49,6 +49,12 @@ One line of story runs through seven steps. Every step but the crash can be play
    a little fire light. As you step in, the opening ends. What comes next
    is not in yet; the order planned is the outpost, then the radio tower.
 
+- **How they hold themselves.** Each lizard man has a stance of his own. The bare one is folded low over
+  his front leg, blade back. The one with the scarf has his weight on one hip and his cleaver over his
+  shoulder. The one with the cape hangs on his spear. The one with the shawl stands wide, his head
+  between his shoulders. Their chief is straight as his staff and looks down at you. They turn their
+  heads as lizards do, at once, and hold still. They run low, with the tail out behind and the blade
+  trailing, and no foot slides on the sand.
 - **On foot.** You walk with the left thumb and fire with the right; the gun finds its target itself.
   The other button changes weapon: ray gun or machine gun. He has no lightsaber yet: he finds it later
   in the story. No lizard to ride yet.

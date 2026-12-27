@@ -49,7 +49,8 @@ describe.each(DESERT_LIZARDS)('%s', (who) => {
     v.update(0.05);
     const b = bounds(v);
     expect(b.min.y).toBeGreaterThan(-0.15);
-    expect(b.max.y).toBeGreaterThan(who === 'chief' ? 3 : 2);
+    // The bare one is folded low over his front leg.
+    expect(b.max.y).toBeGreaterThan({ chief: 3, bare: 1.7 }[who as string] ?? 2);
     for (const m of meshes(v))
       expect(m.geometry.attributes.position.array.every((n) => Number.isFinite(n))).toBe(true);
   });

@@ -17,22 +17,23 @@ import {
 import { smooth, V } from '@/components/dali/solids';
 import { ARM, bend, HIP_JOINT, LEG, SOLE } from '@/components/mothership/lantern-suit';
 import { forge } from '@/components/ride/forge';
+import { carriage } from '@/lib/art/carriage';
+import { type Attitude, footing, gaze, type Hold, onward, PACE } from '@/lib/art/lizard-manner';
 
 const UP = V(0, 1, 0);
+const DOWN = V(0, -1, 0);
 const HIP = 0.95;
-/** How far a step goes (m), before the lizard's size. */
-const STEP = 0.52;
-/** Steps in radians a second at a full run. */
-const BEAT = 8.4;
-/** How fast the ground should go by at a full run (m/s), for a lizard of size 1. */
-export const PACE = (STEP * 2 * BEAT) / Math.PI;
+/** From the ankle to the ball of the foot, which it rolls over (m). */
+const BALL = 0.13;
 
 export interface Stance {
   kind: LizardKind;
   size: number;
-  /** How low it stands in its knees (m), and how far it leans (radians). */
+  /** How low it stands in its knees (m), and how far it leans (radians), as its clothes are sewn on. */
   low: number;
   lean: number;
+  /** How it holds itself once it is dressed. */
+  own: Attitude;
   /** A staff stands by him, held upright; a blade is carried low. */
   staff?: boolean;
 }
@@ -66,6 +67,13 @@ const STAFF: [number, number[]][] = [
   [0.7, [0.06, 1.1, 0.52, 0.5, -0.05, 1]],
   [1, [-0.5, 1.2, 0.24, 0, 1, 0.03]],
 ];
+/** Both fists as he runs: the blade trails behind him, a staff is carried level. */
+const RUNS: { cut: Hold; staff: Hold; free: Hold } = {
+  cut: [-0.46, 1.02, -0.2, -0.35, -0.05, -1],
+  staff: [-0.4, 1.02, 0.08, 0.1, 0.16, 1],
+  free: [0.4, 1.04, 0.2, 0.2, 0.3, 1],
+};
+const blend = (a: Hold, b: Hold, k: number) => a.map((v, i) => v + (b[i] - v) * k) as Hold;
 /** Reads a line of poses at `t`, eased between them. */
 export function through(line: [number, number[]][], t: number): number[] {
   const i = Math.max(
@@ -86,10 +94,16 @@ export class LizardBones {
   private tail: ReturnType<typeof dressLizard>['tail'];
   private skull: ReturnType<typeof dressLizard>['skull'];
   private t = 0;
-  private beat = 0;
+  /** How far through his two steps he is, his left foot landing at 0. */
+  private at1 = 0;
+  /** The leg that has his weight, as it goes over from one to the other. */
+  private on: number;
   /** How far his free arm is up to point, 0 to 1, and which way. */
   private aim = 0;
   private aimed = 0;
+  private flips: Partial<Record<'L' | 'R', THREE.Quaternion>> = {};
+  /** False while he is being dressed: he stands as his clothes were cut. */
+  private free = false;
 
   constructor(
     readonly s: Stance,
@@ -130,63 +144,131 @@ export class LizardBones {
       pad.rotation.z = -side * 0.35;
       chest.add(pad);
     }
+    this.on = s.own.on;
     this.pose(0, 0, null);
   }
 
-  /** `walk` 0 to 1; `strike` 0 to 1 through one blow, or null; `down` 0 to 1 as it falls. */
+  /** Dressed: from here on he stands his own way. `late` keeps him out of step with the others. */
+  loose(late: number) {
+    this.free = true;
+    this.t = late;
+    this.at1 = (late * 0.37) % 1;
+    this.pose(0, 0, null);
+  }
+
+  /** `walk` 0 to 1, a full run (PACE), and on; `strike` 0 to 1 through one blow, or null; `down` 0
+   * to 1 as it falls; `point` a way to show with the free arm. */
   pose(dt: number, walk: number, strike: number | null, down = 0, point: number | null = null) {
     const { at, s } = this;
+    const own = this.free ? s.own : null;
     this.t += dt;
-    this.beat += dt * BEAT * (0.35 + 0.65 * walk) * (walk > 0.01 ? 1 : 0);
+    this.at1 = (this.at1 + onward(walk * PACE, dt)) % 1;
     this.aim += ((point === null ? 0 : 1) - this.aim) * (1 - Math.exp(-5 * dt));
     this.aimed = point ?? this.aimed;
     const up = ease(this.aim);
     const hit = strike ?? 0;
+    // How much he runs, and how much he goes at all.
+    const run = Math.min(1, walk);
+    const go = ease(Math.min(1, walk / 0.25));
     // Wound up, then thrown forward.
     const [wind, fall] = [
       smooth(0, 0.36, hit) * smooth(0.6, 0.45, hit),
       smooth(0.42, 0.58, hit) * smooth(1, 0.72, hit),
     ];
-    const breath = Math.sin(this.t * 1.9);
     const sink = ease(Math.min(1, down * 1.25));
-    const hip =
+    // What he does with himself only while nothing else is going on.
+    const still = (1 - go) * (1 - Math.min(1, hit * 8)) * (1 - sink);
+    const breath = Math.sin(this.t * 1.9);
+    // Now and then he shifts his weight, and comes back to the leg he likes.
+    const rests = own ? own.on * (Math.sin(this.t * 0.31) > -0.75 ? 1 : 0.15) : 0;
+    this.on += (rests - this.on) * (1 - Math.exp(-1.6 * dt));
+    const feet = [0, 0.5].map((late) => footing(this.at1 + late, run));
+    const share = 0.32 - 0.11 * run;
+    const c = carriage((this.at1 - share) * Math.PI * 2 + 0.2, go, this.t, own ? this.on : 0, {
+      sway: own ? own.sway * (0.75 + 0.25 * still) : 0,
+    });
+    const crouch = own ? own.low + (0.1 - own.low) * go * 0.7 : s.low;
+    at.hips.position.set(
+      c.shift * 0.9,
       HIP -
-      s.low -
-      0.07 * walk +
-      Math.abs(Math.sin(this.beat)) * 0.045 * walk -
-      0.1 * fall -
-      0.5 * sink;
-    at.hips.position.set(0, hip, 0.1 * fall);
-    at.hips.rotation.set(0.05 * walk, 0.16 * Math.sin(this.beat) * walk, 0);
-    at.chest.position.copy(at.hips.position);
+        crouch -
+        0.035 * run * Math.cos((this.at1 - share) * Math.PI * 4) -
+        0.1 * fall -
+        0.5 * sink,
+      0.1 * fall,
+    );
+    at.hips.rotation.set(
+      (own ? own.hips * (1 - go) : 0) + 0.3 * run,
+      c.hips[1] * (1 + 0.5 * run),
+      c.hips[2],
+    );
+    const lean = own ? own.lean * (1 - go) + (0.1 + 0.52 * run) * go : s.lean;
+    const deep = own ? own.breath : 0;
     at.chest.rotation.set(
-      s.lean + 0.2 * walk + 0.012 * breath - 0.2 * wind + 0.34 * fall + 0.75 * sink,
-      -0.2 * Math.sin(this.beat) * walk - 0.55 * wind + 0.5 * fall,
-      0.18 * sink,
+      lean +
+        c.hips[0] +
+        c.chest[0] +
+        0.02 * deep * breath * still -
+        0.2 * wind +
+        0.34 * fall +
+        0.75 * sink,
+      (own ? own.twist * still : 0) +
+        (c.hips[1] + c.chest[1]) * (1 + 0.6 * run) -
+        0.55 * wind +
+        0.5 * fall,
+      c.hips[2] + c.chest[2] + 0.18 * sink,
       'YXZ',
     );
-    // The head stays on you whatever the chest does.
+    // No higher than the legs that carry him let him be.
+    const spots = ([0, 1] as const).map((i) => {
+      const side = i ? -1 : 1;
+      const [x, z0, yaw, heel] = own
+        ? own.feet[i]
+        : [side * 0.2, side > 0 ? 0.16 : -0.2, side * 0.42, 0];
+      const step = feet[i];
+      const pitch = (heel + (step.pitch - heel) * go) * (1 - sink);
+      const z = z0 + (step.z - z0) * go + (side > 0 ? 0.3 * fall : -0.12 * fall);
+      // It rolls over the ball of the foot.
+      const ankle = V(
+        x + (side * 0.1 - x) * go,
+        SOLE * Math.cos(pitch) + BALL * Math.sin(Math.max(0, pitch)) + step.lift * go,
+        z + BALL * (1 - Math.cos(pitch)) + SOLE * Math.sin(pitch),
+      );
+      return { ankle, pitch, yaw: yaw * (1 - 0.8 * go), carries: step.down || go < 0.5 };
+    });
+    at.hips.updateMatrix();
+    const legs = (LEG[0] + LEG[1]) * 0.985;
+    let drop = 0;
+    spots.forEach(({ ankle, carries }, i) => {
+      if (!carries) return;
+      const j = V((i ? -1 : 1) * HIP_JOINT[0], HIP_JOINT[1], 0).applyMatrix4(at.hips.matrix);
+      const flat = Math.hypot(ankle.x - j.x, ankle.z - j.z);
+      drop = Math.max(drop, j.y - ankle.y - Math.sqrt(Math.max(0.05, legs * legs - flat * flat)));
+    });
+    at.hips.position.y -= drop;
+    const hip = at.hips.position.y;
+    at.chest.position.copy(at.hips.position);
+    // The head stays on you whatever the chest does, but for a look round.
+    const seen = own ? gaze(own.look, this.t) : { turn: 0, cock: 0 };
+    const chin = own ? own.chin * (1 - run) + 0.04 * run : s.lean;
+    at.neck.position.set(0, 0.58 - 0.02 * run, own ? own.neck * (1 - go) + 0.07 * go : 0);
     at.neck.rotation.set(
-      -(at.chest.rotation.x - s.lean) * 0.75 + 0.45 * sink,
-      -at.chest.rotation.y * 0.8,
-      0,
+      chin - at.chest.rotation.x * (own ? 1 : 1 - 0.25 * sink) + 0.45 * sink,
+      seen.turn * still - at.chest.rotation.y * 0.85,
+      ((own ? own.tilt : 0) + seen.cock) * still - at.chest.rotation.z * 0.8,
     );
     this.root.updateMatrixWorld(true);
     const inv = this.root.matrixWorld.clone().invert();
     const from = (g: THREE.Object3D, x: number, y: number) =>
       V(x, y, 0).applyMatrix4(g.matrixWorld).applyMatrix4(inv);
+    // Both fists go with the chest as he breathes and shifts his weight.
+    const sway = V(at.hips.position.x * 0.8, 0.012 * deep * breath * still, 0);
 
     for (const [n, side] of [
       ['L', 1],
       ['R', -1],
     ] as const) {
-      const ph = this.beat + (side > 0 ? 0 : Math.PI);
-      const still = { x: side * 0.2, z: side > 0 ? 0.16 : -0.2, yaw: side * 0.42 };
-      const z =
-        still.z * (1 - walk) + Math.cos(ph) * STEP * walk + (side > 0 ? 0.3 * fall : -0.12 * fall);
-      const lift = Math.max(0, -Math.sin(ph)) * 0.2 * walk;
-      const ankle = V(still.x * (1 - 0.3 * walk), SOLE + lift, z);
-      const yaw = still.yaw * (1 - 0.75 * walk);
+      const { ankle, pitch, yaw } = spots[side > 0 ? 0 : 1];
       const hipAt = from(at.hips, side * HIP_JOINT[0], HIP_JOINT[1]);
       const knee = bend(
         hipAt,
@@ -200,26 +282,42 @@ export class LizardBones {
       at[`knee${n}`].rotation.y = yaw;
       lay(at[`shin${n}`], ankle, knee);
       at[`foot${n}`].position.copy(ankle);
-      at[`foot${n}`].rotation.set(lift * 1.6, yaw, 0, 'YXZ');
+      at[`foot${n}`].rotation.set(pitch, yaw, 0, 'YXZ');
 
       const shoulder = from(at.chest, side * 0.255, 0.48);
-      const swing = Math.cos(ph) * walk;
+      // Each arm goes against its own leg.
+      const swing =
+        -side * Math.sin((this.at1 - share) * Math.PI * 2 - 0.35) * go * (0.12 + 0.12 * run);
+      const line = s.staff ? STAFF : CUT;
+      const sunk = (hip - HIP) * 0.8;
       let palm: THREE.Vector3;
       let way: THREE.Vector3;
       if (side < 0) {
-        const [x, y, z, a, b, c] = through(s.staff ? STAFF : CUT, hit);
-        // A staff that stands on the ground stays there, whatever he does.
-        const loose = s.staff ? Math.max(walk, Math.min(1, hit * 8), sink) : 1;
-        palm = V(x, y + ((hip - HIP) * 0.8 + 0.01 * breath) * loose, z - swing * 0.05 + 0.1 * fall);
-        way = V(a, b, c).normalize();
-      } else {
-        // The free hand is open for balance: low in front, out to the side in a blow.
-        palm = V(
-          0.42 + 0.14 * wind,
-          0.98 + 0.03 * swing + 0.36 * wind + (hip - HIP) * 0.8 + 0.012 * breath,
-          0.22 - swing * 0.26 + 0.2 * wind - 0.34 * fall,
+        const guard = line[0][1] as Hold;
+        const level = s.staff ? RUNS.staff : RUNS.cut;
+        const carried = own?.stroll ? blend(own.stroll, level, smooth(0.5, 0.9, run)) : level;
+        const held = own ? blend(own.hold, carried, go) : guard;
+        const [x, y, z, a, b, c0] = through(
+          line.map(([k, p], i) =>
+            i && i < line.length - 1 ? [k, [p[0], p[1] + sunk, ...p.slice(2)]] : [k, held],
+          ),
+          hit,
         );
-        way = V(0.25, 0.35, 1).normalize();
+        // A staff that stands on the ground stays there, whatever he does.
+        const loose = s.staff ? 1 - still : 1;
+        palm = V(x, y + 0.03 * swing, z + swing + 0.1 * fall).addScaledVector(sway, loose);
+        way = V(a, b, c0).normalize();
+      } else {
+        const [x, y, z, a, b, c0] = own
+          ? blend(own.rest, RUNS.free, Math.max(go, Math.min(1, hit * 6)))
+          : ([0.42, 0.98 + sunk, 0.22, 0.25, 0.35, 1] as Hold);
+        // Out to the side for balance in a blow.
+        palm = V(
+          x + 0.14 * wind,
+          y + 0.36 * wind + 0.1 * Math.max(0, swing),
+          z + swing * 1.5 + 0.2 * wind - 0.34 * fall,
+        ).add(sway);
+        way = V(a, b, c0).normalize();
         if (up > 0.001) {
           // The whole arm goes out, a little over the shoulder, and the fist lies along it.
           const to = V(Math.sin(this.aimed), 0.12, Math.cos(this.aimed)).normalize();
@@ -238,6 +336,14 @@ export class LizardBones {
       }
       const elbow = bend(shoulder, wrist, ARM[0], ARM[1], V(side * 0.8, -0.35, -0.6));
       lay(at[`arm${n}`], shoulder, elbow);
+      // It hangs almost straight down, where the shortest turn from upright could be any: it keeps the
+      // one it was dressed with, or the cloak on it would swing round.
+      const hang = elbow.clone().sub(shoulder).normalize();
+      this.flips[n] ??= new THREE.Quaternion().setFromAxisAngle(
+        UP.clone().cross(hang).normalize(),
+        Math.PI,
+      );
+      at[`arm${n}`].quaternion.setFromUnitVectors(DOWN, hang).multiply(this.flips[n]);
       at[`elbow${n}`].position.copy(elbow);
       lay(at[`fore${n}`], wrist, elbow);
       at[`elbow${n}`].quaternion.copy(at[`fore${n}`].quaternion);
@@ -245,7 +351,8 @@ export class LizardBones {
       at[`wrist${n}`].quaternion.copy(at[`fore${n}`].quaternion);
       turnHand(at[`hand${n}`], palm, way, wrist);
     }
-    this.tail.step(dt, 0, walk, this.beat, 0.35 * walk);
+    const high = own ? own.tail * (1 - go) + 0.9 * run * go : 0;
+    this.tail.step(dt, 0, run, this.at1 * Math.PI * 2, high);
   }
 
   dispose() {

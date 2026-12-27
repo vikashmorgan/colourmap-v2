@@ -4,10 +4,10 @@
  */
 
 import * as THREE from 'three';
-import { PACE } from '@/components/desert-lizards/body';
 import { buildDesertLizard } from '@/components/desert-lizards/crew';
 import { inAir } from '@/components/space/mars-air';
 import type { DesertLizard } from '@/lib/art/desert-lizards';
+import { PACE } from '@/lib/art/lizard-manner';
 import type { Foe, Vec2 } from '@/lib/art/lizard-ride';
 import { FALL_TIME } from '@/lib/art/lizard-ride';
 import { SNAP_TIME } from '@/lib/art/space-crabs';
@@ -114,7 +114,7 @@ export function buildLizardMan(
       }
       const speed = dt > 0 ? Math.hypot(c.pos[0] - last[0], c.pos[1] - last[1]) / dt : 0;
       last = c.pos;
-      walk += (Math.min(1, speed / PACE) - walk) * (1 - Math.exp(-10 * dt));
+      walk += (Math.min(1.6, speed / (PACE * man.size)) - walk) * (1 - Math.exp(-10 * dt));
       const down = c.state === 'pop' ? Math.min(1, c.since / (FALL_TIME * 0.45)) : 0;
       // Once it lies there the sand takes it back.
       const under = c.state === 'pop' ? Math.max(0, c.since / FALL_TIME - 0.6) * 2 : 0;
