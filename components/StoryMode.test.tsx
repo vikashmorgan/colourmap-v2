@@ -137,6 +137,9 @@ describe('story mode', () => {
   it('asks for Google once, comes back here, and says when it failed', async () => {
     render(<StoryMode error />);
     await settle();
+    expect(screen.getByRole('link', { name: 'Main menu' }).getAttribute('href')).toBe(
+      '/space-robots',
+    );
     const form = screen.getByRole('button', { name: 'Continue with Google' }).closest('form');
     expect(form?.getAttribute('action')).toBe('/login/google');
     expect(new FormData(form as HTMLFormElement).get('next')).toBe('/story');

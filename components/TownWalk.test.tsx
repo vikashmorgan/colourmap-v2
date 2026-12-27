@@ -60,8 +60,8 @@ describe('walking through a town', () => {
     expect(screen.getByRole('link', { name: 'Rebel town' }).getAttribute('href')).toBe(
       '/rebel-town',
     );
-    expect(screen.getByRole('link', { name: 'Space' }).getAttribute('href')).toBe(
-      '/geometry-field/space',
+    expect(screen.getByRole('link', { name: 'All places' }).getAttribute('href')).toBe(
+      '/space-robots/roam',
     );
   });
 
