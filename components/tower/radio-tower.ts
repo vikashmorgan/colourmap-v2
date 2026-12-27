@@ -15,7 +15,6 @@ import {
   clothOf,
   crate,
   fireBowl,
-  fireDrum,
   type Pool,
   pools,
   type Smoke,
@@ -573,7 +572,7 @@ function fort(f: TownForge, floor: (x: number, z: number) => number) {
     [-9.4, 36.4],
     [34.3, -15.4],
   ])
-    fireDrum(f, x, z, x * 0.03);
+    fireBowl(f, x, z, 0, x * 0.03, { r: 1 });
   for (const [x, z] of [
     [-36.2, -14.5],
     [-34.2, -16.2],
@@ -678,7 +677,7 @@ export function radioTower(): RadioTowerView {
     [2, 2.6],
   ] as const) {
     const p = skin(TOWER.decks[k], a, 2.6);
-    f.at(0, p.y, 0, 0, () => fireDrum(f, p.x, p.z, a));
+    f.at(0, p.y, 0, 0, () => fireBowl(f, p.x, p.z, 0, a, { r: 1 }));
   }
   for (const [k, a, h] of [
     [1, 3.05, 21],

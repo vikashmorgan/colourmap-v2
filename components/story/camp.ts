@@ -14,6 +14,7 @@ import {
   beating,
   clothOf,
   crate,
+  fireBowl,
   pools,
   sheetSkin,
   smokes,
@@ -248,23 +249,7 @@ export function campOf(floor: Floor): THREE.Group {
     const [x, z] = round(a, off);
     f.at(x, local(x, z), z, inward(a), build);
   };
-  // The fire burns in the ring of a ship's engine, a low one, with light in its rim.
-  f.turned(
-    [
-      [1.75, -0.2],
-      [1.95, 0.5],
-      [1.95, 0.5],
-      [2.3, 0.42],
-      [2.3, 0.42],
-      [2.6, -0.3],
-    ],
-    [0, 0, 0],
-    'burnt',
-    { seg: 36, plate: 1.4 },
-  );
-  f.hoop(2.14, 0.05, 0.47, 'neon', 0, TAU, 36);
-  f.shaft([1.75, 1.75, 0.1], [0, 0.1, 0], 'deep', { seg: 24 });
-  f.burn(0, 0.2, 0, 1.25, 5.4, 0);
+  fireBowl(f, 0, 0, 0, 0, { r: 2.1, rim: 1.05, high: 6.4 });
   const domes = HOMES.map((h, i) => domeOf(h, i, local));
   HOMES.forEach((h, i) => {
     put(h.a, h.off, () => {
