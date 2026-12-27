@@ -18,6 +18,7 @@ import {
 import LongSecond from '@/components/cover/LongSecond';
 import type { CoverOpts, CoverScene, CoverStatus } from '@/components/cover/scene';
 import { CoverAudio } from '@/components/cover/sound';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
 import { TowerMusic } from '@/components/tower/music';
@@ -209,7 +210,9 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
             if (e.type === 'hurt') setStruck((n) => n + 1);
           }
         };
-        setReady(true);
+        return scene.ready.then(() => {
+          if (!gone) setReady(true);
+        });
       })
       .catch((err) => {
         console.error('The way up to the tower could not start', err);
@@ -347,6 +350,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
         data-testid="cover-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
+      <KeyMap game="cover" />
       {failed && (
         <p
           role="alert"
@@ -552,16 +556,20 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
             ))}
           </div>
         </div>
-        {!second &&
-          (onLeave ? (
-            <button type="button" onClick={onLeave} style={leave}>
-              Leave
-            </button>
-          ) : (
-            <Link href={FIGHTS_HREF} style={leave}>
-              Leave
-            </Link>
-          ))}
+        {!second && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <KeysButton style={leave} />
+            {onLeave ? (
+              <button type="button" onClick={onLeave} style={leave}>
+                Leave
+              </button>
+            ) : (
+              <Link href={FIGHTS_HREF} style={leave}>
+                Leave
+              </Link>
+            )}
+          </div>
+        )}
       </header>
       {view && (
         // The view is the prize: one word and one button, low down, once it has had its time.
@@ -588,6 +596,7 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
           </button>
         </div>
       )}
+      {armed && <KeyLine game="cover" />}
       {title && !second && (
         <p
           data-testid="stage"

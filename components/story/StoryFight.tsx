@@ -3,15 +3,18 @@
 /** The fight the story opens with, right above Mars (docs/specs/drive-story.md, steps 1 and 2). */
 
 import { useEffect, useRef, useState } from 'react';
-import { loadMods, loadSpaceDesign, MARK_EDGE } from '@/components/SpaceFlight';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
+import { useKeyName } from '@/components/keys/use-keys';
+import { CALLED, loadMods, loadSpaceDesign, MARK_EDGE } from '@/components/SpaceFlight';
 import type { SpaceScene, SpaceStatus } from '@/components/space/scene';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import type { BattleEvent } from '@/lib/art/space';
 import { STORY_SHIP_COLOUR } from '@/lib/art/space-paint';
 import { FIGHT, FIGHT_LINES, lineAt } from '@/lib/art/story';
 import { WEATHERS } from '@/lib/art/weather';
+import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
-import { AMBER, Bar, CREAM, fireLook, round, Said, Stage, ThumbStick } from './hud';
+import { AMBER, Bar, CREAM, fireLook, pill, round, Said, Stage, ThumbStick } from './hud';
 
 type Phase = keyof typeof FIGHT_LINES;
 /** How far off the point lies when it shows (m). */
@@ -31,8 +34,21 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'fire' | 'boost'> 
   ShiftLeft: 'boost',
   ShiftRight: 'boost',
 };
+const TASKS: Record<Phase, string> = {
+  open: 'Shoot down three pirates',
+  free: 'Fly into the ring',
+  hit: '',
+};
+/** How long "They are off" stays (s). */
+export const OFF_FOR = 2;
 
-export default function StoryFight({ onDown }: { onDown: () => void }) {
+export default function StoryFight({
+  onDown,
+  onLeave,
+}: {
+  onDown: () => void;
+  onLeave: () => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const goalRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<SpaceScene | null>(null);
@@ -40,6 +56,11 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
   const [now, setNow] = useState({ hp: 1, kills: 0, t: 0 });
   const [goal, setGoal] = useState('');
   const [light, setLight] = useState(false);
+  /** The machines that leap onto the ship: coming or on it, or just thrown off. */
+  const [bugs, setBugs] = useState<'on' | 'off' | null>(null);
+  const lastRoll = useRef(-1);
+  const rollRef = useRef(() => {});
+  const nameOf = useKeyName('storyFight');
   const [failed, setFailed] = useState(false);
   const [touch, setTouch] = useState(true);
   const down = useRef(onDown);
@@ -81,6 +102,7 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
       s.pad.boost = held.has('boost');
     };
     const key = (on: boolean) => (e: KeyboardEvent) => {
+      if (on && !e.repeat && e.code === 'KeyR') rollRef.current();
       const k = KEYS[e.code];
       if (!k) return;
       e.preventDefault();
@@ -138,12 +160,16 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
               falling = false;
               scene.aim = null;
               scene.reset();
+              setBugs(null);
               go('open');
             });
           }
         };
         scene.onEvent = (e: BattleEvent) => {
           if (e.type === 'travel') struck(scene);
+          if (e.type !== 'boarders') return;
+          setBugs(e.what === 'off' ? 'off' : 'on');
+          if (e.what === 'off') later(OFF_FOR, () => setBugs((b) => (b === 'off' ? null : b)));
         };
         let said = '';
         scene.onGoal = (m) => {
@@ -193,11 +219,33 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
   const boost = useHold((on) => {
     if (sceneRef.current) sceneRef.current.pad.boost = on;
   });
+  /** The way you are steering, else the other way from last time. */
+  const roll = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    const { turn } = s.pad;
+    const dir = Math.abs(turn) > 0.1 ? Math.sign(turn) : -lastRoll.current;
+    if (s.roll(dir)) lastRoll.current = dir;
+  };
+  rollRef.current = roll;
   const push = (x: number, y: number) => {
     if (sceneRef.current) Object.assign(sceneRef.current.pad, { turn: x, climb: y });
   };
   const line = lineAt(FIGHT_LINES[phase], now.t);
   const flying = phase !== 'hit' && !failed;
+  const [fireKey, rollKey] = [nameOf('fire'), nameOf('roll')];
+  const how =
+    bugs === 'on'
+      ? touch
+        ? 'They are jumping onto your ship. Press Roll to throw them off.'
+        : `They are jumping onto your ship. Press ${rollKey} to roll them off.`
+      : bugs === 'off'
+        ? 'They are off.'
+        : phase === 'open' && now.kills === 0
+          ? touch
+            ? 'Your left thumb steers. Fly at the pirate in the ring and hold Fire.'
+            : `Fly at the pirate in the ring and hold ${fireKey}.`
+          : '';
 
   return (
     <Stage>
@@ -206,6 +254,7 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
         data-testid="fight-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
+      <KeyMap game="storyFight" />
       {failed && (
         <p
           role="alert"
@@ -227,22 +276,31 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
             pointerEvents: 'none',
           }}
         >
-          <Bar label="Hull" value={now.hp} />
-          {phase === 'open' && (
-            <p
-              style={{
-                margin: 0,
-                fontSize: 16,
-                textAlign: 'right',
-                textShadow: '0 1px 8px rgba(20,12,8,0.9)',
-              }}
-            >
-              Pirates down
+          <div style={{ display: 'grid', justifyItems: 'start', gap: 12 }}>
+            <Bar label="Hull" value={now.hp} />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" {...tap(onLeave)} style={{ ...pill, padding: '8px 16px' }}>
+                Leave
+              </button>
+              <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+            </div>
+          </div>
+          <p
+            data-testid="task"
+            style={{
+              margin: 0,
+              fontSize: 16,
+              textAlign: 'right',
+              textShadow: '0 1px 8px rgba(20,12,8,0.9)',
+            }}
+          >
+            {TASKS[phase]}
+            {phase === 'open' && (
               <span style={{ display: 'block', fontSize: 20 }}>
                 {Math.min(now.kills, FIGHT.kills)} of {FIGHT.kills}
               </span>
-            </p>
-          )}
+            )}
+          </p>
         </header>
       )}
       <div
@@ -284,11 +342,20 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
       {line && <Said {...line} film={false} />}
       {flying && now.hp <= 0 && <Said text="No. That is not how it went." film />}
       {flying && <ThumbStick hint={touch} onPush={push} />}
-      {flying && !touch && (
-        <p style={{ position: 'absolute', left: 16, bottom: 16, margin: 0, fontSize: 14 }}>
-          WASD or arrows steer · Space fire · Shift boost
+      {flying && how && now.hp > 0 && (
+        <p className="story-how" data-testid="how" aria-live="polite">
+          {how}
         </p>
       )}
+      <style>{`
+        .story-how { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; box-sizing: border-box;
+          width: max-content; max-width: min(44vw, 480px); bottom: calc(48px + env(safe-area-inset-bottom));
+          padding: 8px 16px; border-radius: 16px; background: rgba(28,20,14,0.72); text-align: center;
+          font-size: 16px; line-height: 1.5; pointer-events: none }
+        @media (max-height: 480px) { .story-how { bottom: calc(12px + env(safe-area-inset-bottom)) } }
+        @media (max-width: 600px) { .story-how { max-width: calc(100vw - 32px); bottom: calc(248px + env(safe-area-inset-bottom)) } }
+      `}</style>
+      {flying && <KeyLine game="storyFight" />}
       {flying && (
         <nav
           aria-label="Controls"
@@ -301,9 +368,18 @@ export default function StoryFight({ onDown }: { onDown: () => void }) {
             gap: 16,
           }}
         >
-          <button type="button" {...boost} style={round(72)}>
-            Boost
-          </button>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <button
+              type="button"
+              {...tap(roll)}
+              style={{ ...round(72), ...(bugs === 'on' ? CALLED : {}) }}
+            >
+              Roll
+            </button>
+            <button type="button" {...boost} style={round(72)}>
+              Boost
+            </button>
+          </div>
           <button type="button" {...fire} style={fireLook}>
             Fire
           </button>

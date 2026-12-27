@@ -3,6 +3,7 @@
 /** The desert of the story's opening (docs/specs/drive-story.md): the crash, the walk, the lizard men. */
 
 import { useEffect, useRef, useState } from 'react';
+import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
 import { loadSpaceDesign } from '@/components/SpaceFlight';
 import { SpaceSound } from '@/components/space/sound';
@@ -43,12 +44,14 @@ export default function StoryDesert({
   onStep,
   onAnswer,
   onEnd,
+  onLeave,
 }: {
   step: Step;
   score: Score;
   onStep: (step: Step) => void;
   onAnswer: (who: Answer) => void;
   onEnd: () => void;
+  onLeave: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<StoryScene | null>(null);
@@ -118,15 +121,18 @@ export default function StoryDesert({
           if (e.step === 'tower') calls.current.onEnd();
           calls.current.onStep(e.step);
         };
-        follow(score, { type: 'step', step: scene.tale.step });
-        if (scene.tale.film) follow(score, { type: 'film', film: scene.tale.film.id });
         scene.onEvents = (events, ear) => {
           for (const e of events) {
             const cue = rideCue(e, ear);
             if (cue) sound.play(cue);
           }
         };
-        setStatus(scene.now());
+        return scene.ready.then(() => {
+          if (gone) return;
+          follow(score, { type: 'step', step: scene.tale.step });
+          if (scene.tale.film) follow(score, { type: 'film', film: scene.tale.film.id });
+          setStatus(scene.now());
+        });
       })
       .catch(() => {
         if (!gone) setFailed(true);
@@ -168,6 +174,7 @@ export default function StoryDesert({
         data-testid="story-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
+      <KeyMap game="story" />
       {!status && (
         <p
           role={failed ? 'alert' : 'status'}
@@ -191,25 +198,20 @@ export default function StoryDesert({
             pointerEvents: 'none',
           }}
         >
-          <Bar label="Life" value={status.life / 100} />
+          <div style={{ display: 'grid', justifyItems: 'start', gap: 12 }}>
+            <Bar label="Life" value={status.life / 100} />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" {...tap(onLeave)} style={{ ...pill, padding: '8px 16px' }}>
+                Leave
+              </button>
+              <KeysButton style={{ ...pill, padding: '8px 16px' }} />
+            </div>
+          </div>
           {status.goal && <Goal {...status.goal} />}
         </header>
       )}
       {play && <ThumbStick hint={touch} onPush={push} />}
-      {play && !touch && (
-        <p
-          style={{
-            position: 'absolute',
-            left: 16,
-            bottom: 16,
-            margin: 0,
-            fontSize: 14,
-            textShadow: '0 1px 8px rgba(20,12,8,0.9)',
-          }}
-        >
-          WASD or arrows walk · Space fire · G weapon
-        </p>
-      )}
+      {play && <KeyLine game="story" />}
       {play && (
         <nav
           aria-label="Controls"

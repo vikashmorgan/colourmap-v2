@@ -10,6 +10,8 @@ vi.mock('three', async (importOriginal) => {
     setPixelRatio() {}
     setSize() {}
     forceContextLoss() {}
+    debug = { checkShaderErrors: true };
+    compileAsync = () => Promise.resolve();
     render() {}
     dispose() {}
   }
@@ -22,6 +24,7 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
+import * as THREE from 'three';
 import { AIR } from '@/components/space/mars-air';
 import { CAMP, CREST, type DesertEvent, FILM_TIME, GAP, HOLLOW, TALK } from '@/lib/art/story';
 import { StoryScene, type StoryStatus } from './story-scene';
@@ -38,7 +41,7 @@ beforeAll(() => {
   const canvas = document.createElement('canvas');
   canvas.width = 400;
   canvas.height = 800;
-  s = new StoryScene(canvas, { autoplay: false, rand: () => 0.5 });
+  s = new StoryScene(canvas, { autoplay: false, rand: () => 0.5, who: 'yellow' });
   s.onTale = (e) => told.push(e);
   s.onStory = (x) => seen.push(x);
   s.onRoar = (k) => roars.push(k);
@@ -47,10 +50,17 @@ beforeAll(() => {
 }, 120_000);
 afterAll(() => s.dispose());
 
+/** How many lights there have been at once: with another number every shader is made again. */
+const lights = new Set<number>();
 const run = (secs: number, pad = {}) => {
   for (let t = 0; t < secs; t += 0.1) {
     s.pad = { x: 0, y: 0, fire: false, ...pad };
     s.step(0.1);
+    let n = 0;
+    s.scene.traverseVisible((o) => {
+      if (o instanceof THREE.Light) n++;
+    });
+    lights.add(n);
   }
 };
 const put = (at: readonly [number, number]) => {
@@ -178,6 +188,20 @@ describe('the opening, drawn', () => {
   it('says nothing to an answer nobody asked for', () => {
     s.say('neither');
     expect(answered).toHaveBeenCalledOnce();
+  });
+
+  it('never stopped to make its shaders again: the lights stayed the same in number', () => {
+    expect([...lights]).toHaveLength(1);
+  });
+
+  it('starts once its shaders are made, unless you have left by then', async () => {
+    const start = vi.spyOn(s, 'start').mockImplementation(() => {});
+    await s.open();
+    expect(start).toHaveBeenCalledOnce();
+    const leaving = s.open();
+    s.gone = true;
+    await leaving;
+    expect(start).toHaveBeenCalledOnce();
   });
 });
 

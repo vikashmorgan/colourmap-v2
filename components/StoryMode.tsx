@@ -23,7 +23,7 @@ import StoryDesert from './story/StoryDesert';
 import StoryFight from './story/StoryFight';
 import { Score } from './story/score';
 
-type Phase = 'title' | 'fight' | 'desert' | 'road' | 'tower' | 'end';
+type Phase = 'wait' | 'title' | 'fight' | 'desert' | 'road' | 'tower' | 'end';
 /** Where a step is played. */
 const phaseOf = (step: Step): Phase => {
   if (step === 'fight') return 'fight';
@@ -59,32 +59,54 @@ const page: CSSProperties = {
   padding: '24px 24px calc(48px + env(safe-area-inset-bottom))',
 };
 
-export default function StoryMode({ error = false }: { error?: boolean }) {
-  const [phase, setPhase] = useState<Phase>('title');
+/** How long the account may take to say where you are, before the story goes on without it (ms). */
+export const PATIENCE = 2500;
+
+export default function StoryMode({
+  error = false,
+  play = false,
+}: {
+  error?: boolean;
+  /** Go straight on from the save, or begin: the main menu was the first screen. */
+  play?: boolean;
+}) {
+  const [phase, setPhase] = useState<Phase>(play ? 'wait' : 'title');
   const [save, setSave] = useState<StorySave | null>(null);
   const [account, setAccount] = useState(false);
   const [from, setFrom] = useState<Step>('crash');
   /** The light the ship goes down in, thinning over the desert. */
   const [light, setLight] = useState(false);
+  /** Start over was pressed once: the next press means it. */
+  const [sure, setSure] = useState(false);
   const at = useRef<StorySave | null>(null);
   const score = useRef<Score | null>(null);
   score.current ??= new Score();
 
+  const straight = useRef<(saved: StorySave | null) => void>(() => {});
   useEffect(() => {
     let gone = false;
+    let waiting = play;
+    const go = (saved: StorySave | null) => {
+      if (gone || !waiting) return;
+      waiting = false;
+      straight.current(saved);
+    };
+    const late = setTimeout(() => go(loadStory()), PATIENCE);
     setSave(loadStory());
     void meetStory().then((met) => {
       if (gone) return;
       setAccount(met.account);
       // Already playing: what you play now is the story.
       if (!at.current) setSave(met.save);
+      go(met.save);
     });
     return () => {
       gone = true;
+      clearTimeout(late);
       score.current?.dispose();
       score.current = null;
     };
-  }, []);
+  }, [play]);
 
   const keep = (next: StorySave) => {
     const now = further(at.current, next) ?? next;
@@ -98,6 +120,13 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
     score.current?.dispose();
     score.current = new Score();
   };
+  /** Back to the first screen; what was reached is saved already. */
+  const leave = () => {
+    hush();
+    setLight(false);
+    setSure(false);
+    setPhase('title');
+  };
   const begin = () => {
     hush();
     // A tap: the only moment a browser lets sound begin.
@@ -106,16 +135,19 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
     keep({ step: 'fight', run: Date.now() });
     setPhase('fight');
   };
-  const goOn = () => {
-    if (!save) return;
-    at.current = save;
-    setFrom(save.step);
-    const next = phaseOf(save.step);
+  const goOn = (saved: StorySave) => {
+    at.current = saved;
+    setFrom(saved.step);
+    const next = phaseOf(saved.step);
     if (next === 'fight' || next === 'desert') {
       hush();
       score.current?.start();
     }
     setPhase(next);
+  };
+  straight.current = (saved) => {
+    if (saved && saved.step !== 'fight') goOn(saved);
+    else begin();
   };
   const reached = (step: Step) => {
     if (at.current) keep({ ...at.current, step });
@@ -127,6 +159,12 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
     void saveStory(at.current);
   };
 
+  if (phase === 'wait')
+    return (
+      <Stage>
+        <div aria-hidden style={behind} />
+      </Stage>
+    );
   if (phase === 'fight')
     return (
       <StoryFight
@@ -136,6 +174,7 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
           setLight(true);
           setPhase('desert');
         }}
+        onLeave={leave}
       />
     );
   if (phase === 'desert')
@@ -150,6 +189,7 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
             setFrom('tower');
             setPhase('road');
           }}
+          onLeave={leave}
         />
         {light && <Light onGone={() => setLight(false)} />}
       </>
@@ -161,7 +201,7 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
         who="yellow"
         stage={Math.max(0, stretchOf(from))}
         onStage={(n) => reached(CLIMB[n])}
-        onLeave={() => setPhase('title')}
+        onLeave={leave}
         onDone={() => {
           reached('done');
           setPhase('end');
@@ -214,13 +254,21 @@ export default function StoryMode({ error = false }: { error?: boolean }) {
             </p>
           )}
           {!end && underway && (
-            <button type="button" {...tap(goOn)} style={main}>
+            <button type="button" {...tap(() => goOn(save))} style={main}>
               Continue
               <span style={{ display: 'block', fontSize: 14 }}>{STEP_NAMES[save.step]}</span>
             </button>
           )}
-          <button type="button" {...tap(begin)} style={end || underway ? wide : main}>
-            {end || underway ? 'Start over' : 'Begin'}
+          <button
+            type="button"
+            {...tap(() => (!end && underway && !sure ? setSure(true) : begin()))}
+            style={end || underway ? wide : main}
+          >
+            {!end && underway && sure
+              ? 'Yes, from the very beginning'
+              : end || underway
+                ? 'Start over'
+                : 'Begin'}
           </button>
           {account ? (
             <p style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>

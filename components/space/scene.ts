@@ -52,6 +52,7 @@ import {
   nextLock,
   nextMod,
   nextWeapon,
+  PARTS,
   type Pad,
   type PartId,
   type Phase,
@@ -246,6 +247,24 @@ export interface SpaceStatus {
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
   leaving: boolean;
+}
+
+/** In the story your ship takes harm, but no part of it breaks: nobody has told you yet how to have it
+ * mended, and without wings you could not roll them off your hull. */
+export function keepFlying(b: Pick<Battle, 'parts'>) {
+  for (const p of PARTS) b.parts[p] = Math.max(1, b.parts[p]);
+}
+
+/** The pirate the story's ring shows before there is a place to fly to: the locked one, else the
+ * nearest. */
+export function prey(b: Pick<Battle, 'crafts' | 'lock'>): { name: string; pos: Vec3 }[] {
+  const you = b.crafts.find((c) => c.player);
+  const up = b.crafts.filter((c) => c.side === 'raider' && c.alive);
+  if (!you || up.length === 0) return [];
+  const one =
+    up.find((c) => c.id === b.lock) ??
+    up.reduce((a, c) => (dist(c.pos, you.pos) < dist(a.pos, you.pos) ? c : a));
+  return [{ name: 'Pirate', pos: one.pos }];
 }
 
 /** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
@@ -1509,10 +1528,12 @@ export class SpaceScene {
       stepMission(this.battle, this.mission, dt);
       if (this.battle.place === 'space') {
         stepNova(this.battle, this.nova, dt);
-        stepSwarm(this.battle, this.swarm, dt);
+        // The ball of light and its drones would be one thing too many in the story's first minute.
+        if (!this.story) stepSwarm(this.battle, this.swarm, dt);
         stepWar(this.battle, this.war, dt);
       }
       stepBoarding(this.battle, this.boarding, this.pad, dt);
+      if (this.story) keepFlying(this.battle);
       stepVoice(this.battle, this.voice, dt);
       const you = playerOf(this.battle);
       if (this.place === 'mars' && you.alive && this.rallyRest <= 0 && entersRally(before, you.pos))
@@ -1882,7 +1903,7 @@ export class SpaceScene {
     const flyingHere = me.alive && !this.rally && !this.showing && this.tunnelAt < 0;
     const onSand = this.place === 'mars' && flyingHere;
     this.groundLight.update(onSand, me.pos, me.yaw, this.pad.boost);
-    this.swarmPic.group.visible = this.battle.place === 'space';
+    this.swarmPic.group.visible = this.battle.place === 'space' && !this.story;
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {
       for (const c of m.children) {
@@ -2111,7 +2132,7 @@ export class SpaceScene {
     const b = this.battle;
     // Falling down the shaft there is nothing to point at.
     if (this.tunnelAt >= 0) return [];
-    if (this.story) return this.aim ? [this.aim] : [];
+    if (this.story) return this.aim ? [this.aim] : prey(b);
     if (!this.rally) return b.phase === 'fight' ? objectives(b, this.mission) : [];
     if (this.rally.phase !== 'race') return [];
     const c = yourRacer(this.rally);

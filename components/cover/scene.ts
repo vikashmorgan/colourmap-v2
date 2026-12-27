@@ -68,6 +68,7 @@ import {
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { DISH, DISH_WON, LOOKOUT, PEAK } from '@/lib/art/radio-tower';
 import { MARS_GROUND } from '@/lib/art/space';
+import { standing } from '@/lib/art/stand-still';
 import { onTop, SIZE, towerShift } from '@/lib/art/tower-fight';
 import { barricades, rocks, shacks } from './ground';
 import { RobotView } from './robot';
@@ -175,6 +176,9 @@ export class CoverScene {
   private sun: THREE.DirectionalLight;
   private lamp = new THREE.PointLight('#ff8a3c', 0, 16, 1.5);
   /** A little of the evening thrown back on him from behind, or his own paint is lost in the dark. */
+  gone = false;
+  /** The first picture can be shown. */
+  readonly ready: Promise<void>;
   private paint = new THREE.PointLight('#ffd9a6', 0, 6, 1.2);
   private flash = new THREE.PointLight('#ffb060', 0, 14, 1.6);
   private burst = glowSprite('#ffb45c', 0.8, 1);
@@ -272,7 +276,15 @@ export class CoverScene {
     this.resize(canvas.clientWidth || canvas.width, canvas.clientHeight || canvas.height);
     this.tower.red(1);
     this.settle(0);
-    if (opts.autoplay !== false) this.start();
+    this.ready = opts.autoplay === false ? Promise.resolve() : this.open();
+  }
+
+  /** Every shader is made before the first picture, so that nothing stops the fight later. */
+  async open() {
+    // Asking each one for its errors makes the picture wait; that is for us, not for players.
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (!this.gone) this.start();
   }
 
   /* ── What your thumbs do ──────────────────────────────────── */
@@ -322,7 +334,7 @@ export class CoverScene {
       this.raf = requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016);
       this.last = now;
-      this.frame(dt);
+      if (!standing()) this.frame(dt);
     };
     this.raf = requestAnimationFrame(tick);
   }
@@ -856,6 +868,7 @@ export class CoverScene {
   }
 
   dispose() {
+    this.gone = true;
     cancelAnimationFrame(this.raf);
     AIR.uDusk.value = 0;
     for (const v of this.views) v.dispose();

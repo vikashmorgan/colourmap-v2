@@ -20,6 +20,7 @@ class FakeScene {
   static broken = false;
   tale: { step: Step; film: { id: string } | null };
   pad = { x: 0, y: 0, fire: false };
+  ready = Promise.resolve();
   onStory: (s: StoryStatus) => void = () => {};
   onTale: (e: DesertEvent) => void = () => {};
   onEvents: (e: unknown[], ear: unknown) => void = () => {};
@@ -56,7 +57,7 @@ const fakeScore = () => ({
   hit: vi.fn(),
 });
 let score: ReturnType<typeof fakeScore>;
-const calls = { onStep: vi.fn(), onAnswer: vi.fn(), onEnd: vi.fn() };
+const calls = { onStep: vi.fn(), onAnswer: vi.fn(), onEnd: vi.fn(), onLeave: vi.fn() };
 
 async function mount(step: Step = 'sand') {
   render(<StoryDesert step={step} score={score as unknown as Score} {...calls} />);
@@ -109,6 +110,19 @@ describe('the desert', () => {
     expect(score.start).toHaveBeenCalled();
     fireEvent(window, new Event('resize'));
     expect(s.resize).toHaveBeenCalled();
+  });
+
+  it('takes the player’s own keys, lists them, and lets you leave', async () => {
+    localStorage.setItem('games.keys', '{"story":{"fire":"KeyP"}}');
+    const s = await mount();
+    expect(screen.getByTestId('keys').textContent).toBe('WASD or arrows walk · P fire · G weapon');
+    fireEvent.keyDown(window, { code: 'KeyP', key: 'p' });
+    expect(s.pad.fire).toBe(true);
+    fireEvent.keyUp(window, { code: 'KeyP', key: 'p' });
+    expect(s.pad.fire).toBe(false);
+    localStorage.removeItem('games.keys');
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Leave' }));
+    expect(calls.onLeave).toHaveBeenCalledOnce();
   });
 
   it('puts the buttons away in a film, which can be skipped', async () => {

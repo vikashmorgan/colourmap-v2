@@ -112,6 +112,9 @@ export class StoryScene extends RideScene {
   private hit = false;
   private told = -1;
   private middleAt: Vec2 | null = null;
+  gone = false;
+  /** The first picture can be shown. */
+  readonly ready: Promise<void>;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -178,7 +181,15 @@ export class StoryScene extends RideScene {
     this.shelve(buildLizardMan('chief', this.env, 0, !this.phone));
     this.late = DUSK[step] ?? 1;
     this.enter(step);
-    if (opts.autoplay !== false) this.start();
+    this.ready = opts.autoplay === false ? Promise.resolve() : this.open();
+  }
+
+  /** Every shader is made before the first picture, so that the film does not stop to make one. */
+  async open() {
+    // Asking each one for its errors makes the picture wait; that is for us, not for players.
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
+    await this.renderer.compileAsync(this.scene, this.camera);
+    if (!this.gone) this.start();
   }
 
   /** The step again, from its beginning. */
@@ -605,6 +616,7 @@ export class StoryScene extends RideScene {
   }
 
   dispose() {
+    this.gone = true;
     AIR.uLate.value = 0;
     this.scatter();
     this.camp.dispose();

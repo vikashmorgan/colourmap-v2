@@ -79,6 +79,8 @@ The next stretch wakes when you walk on. Between them nothing hunts you.
 
 ## The long second
 
+- On a computer: Space or F fires, Q or V freezes, and the **Keys** button changes them
+  (`docs/specs/drive-keys.md`).
 - **Freeze** stops time when somebody shows themselves. The picture fades to old paper.
 - Lines lead from the robot's parts to watch dials: the chance to hit, and what a hit there does.
 - Tap a dial for each shot, up to three. **Next robot** looks at another one who can be hit, **Take one
