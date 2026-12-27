@@ -35,6 +35,8 @@ export interface Shop extends Paint {
   black(): THREE.MeshPhysicalMaterial;
   clear(): THREE.MeshPhysicalMaterial;
   pad(color: string): THREE.MeshStandardMaterial;
+  /** Light in the air: only adds, in the colours of the skin itself. */
+  haze(): THREE.MeshBasicMaterial;
   /** Segments round something: fewer on a phone. */
   n(fine: number): number;
 }
@@ -138,6 +140,18 @@ export function shop(env: THREE.Texture | null, fine: boolean): Shop {
             envMap: env,
             envMapIntensity: 2.2,
             depthWrite: false,
+          }),
+      ),
+    haze: () =>
+      once(
+        'haze',
+        () =>
+          new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            toneMapped: false,
           }),
       ),
     pad: (color) =>
