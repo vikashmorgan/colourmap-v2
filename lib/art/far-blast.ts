@@ -74,6 +74,7 @@ export const ARENA_BLASTS: Record<ArenaId, BlastSpot | null> = {
   throne: null,
   // Nothing beside the one great light.
   halo: null,
+  fire: null,
 };
 
 /** The first one as soon as you look its way, or by `most`; the next once the sky has cleared (s). */

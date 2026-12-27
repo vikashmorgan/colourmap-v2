@@ -73,13 +73,13 @@ the same round.
 
 ## Where you fight
 
-The page opens on a menu of eight pictures, one for each place, with its name and what a full Force does
+The page opens on a menu of nine pictures, one for each place, with its name and what a full Force does
 there (asked 2026-12-27: "a better menu where you can see the different arenas would be great"). It has the
 look of the main menu's free roam page: four across on a computer, two on an upright phone. The arrow keys
 go from picture to picture and Enter opens one. The pictures are taken in the places themselves, with two
 fighters before the best view (`public/blade-places/`, 800 by 560). `?place=ball`,
-`temple`, `mesa`, `dome`, `mine`, `ring`, `throne` or `halo` goes straight in, as "Draw your light blade" does for the ball
-room. When a fight ends, "Another place" brings the pictures back. The arenas are the seven in
+`temple`, `mesa`, `dome`, `mine`, `ring`, `throne`, `halo` or `fire` goes straight in, as "Draw your light blade" does for the ball
+room. When a fight ends, "Another place" brings the pictures back. The arenas are the eight in
 `drive-space.md` ("The duel arenas"), at their real spots with their own surroundings, and are only
 loaded once chosen.
 
@@ -93,8 +93,9 @@ loaded once chosen.
 | The Broken Ring | Moonbeam | The great ring lights up and the moon's light falls on your rival and throws it |
 | Dalí's Throne Room | Soft clock | A melting clock comes up under your rival and holds it for two seconds |
 | The Red Halo | Nightfall | The great ring of light goes out for three seconds: nobody can see you, so they neither guard nor attack |
+| The Ring of Fire | Wildfire | A flame runs over the ground from you to your rival, then all of it stands up and throws whoever is on the line |
 
-From its second phase Eclipse calls the ring, the bell and the jet on you, at half the harm and at
+From its second phase Eclipse calls the ring, the bell, the jet and the wildfire on you, at half the harm and at
 most every nine seconds. The floor shows where before it lands: walk out of the ring or the jet, jump
 the bell's wave (the Jump button comes up). The sand, the nightfall and the floating are only ever yours.
 

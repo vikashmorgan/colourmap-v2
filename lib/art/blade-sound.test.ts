@@ -91,6 +91,7 @@ describe('what a blade fight sounds like', () => {
       'beam',
       'clock',
       'dark',
+      'blaze',
     ]);
   });
 

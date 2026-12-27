@@ -20,6 +20,7 @@ const DOES: Record<ArenaId, string> = {
   ring: 'falls through the great ring',
   throne: 'melts time round your rival',
   halo: 'dark, and they lose you',
+  fire: 'runs along the ground to your rival',
 };
 
 const picture = (id: PlaceId) => `/blade-places/${id}.webp`;
