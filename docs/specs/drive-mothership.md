@@ -121,23 +121,50 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
   least"), and so are the open ribs, the belt button and the yellow light on the chest; two of them
   have a small disc of black glass there instead.
   - Crests of number 3: a **Roman brush** ("much more like a Roman helmet with the red brosse on top"),
-    stiff red bristles in a bronze holder along the crown, as high in front as on top
+    stiff bristles in a bronze holder along the crown, as high in front as on top
     ("has to be higher on the front part") and shorter down the back. The holder starts well above the
     brow and the front bristles reach forward from there, so the forehead is bare ("a bit more
-    forehead … the top part stays up as it is"). Red, or the brown of the fur jackets. It fits any head
+    forehead … the top part stays up as it is"). Most are sand-coloured or the brown of the fur
+    jackets; red is for a leader ("we don't need as many ones with the red one"). It fits any head
     whose middle line it is given (`roman-brush.ts`); or a **fish's
     fin** ("needs to look more like fish fins"), bronze spines with a skin of metal between them and a
     notched edge, in three shapes: sail, spines, tail.
+  - Where they are: five in the Rebel town (`drive-towns.md`), and a captain who walks the hangar in place
+    of one of the Lanterns. The leader has the shield chest and the only red crest, the captains the chest
+    of bands under their long coats; the grille and the pistons are kept for others.
+    `components/mothership/rebel-cast.ts`.
   - Jackets, always open, "more straight, more loose", in one fall from the shoulder: a **captain's
     coat** on 2, 4 and 5 ("a bit like a blazer but more pirate, like captain style of jacket"), whose
     lapels run down the whole open front into long tails, with folded cuffs and dull bronze buttons; a
     **pilot's jacket** on 1 and 3 ("Second World War Air Force sort of jackets … with the fur on the
     sides"), short and gathered at the waist, with sheepskin on its collar, edges, cuffs and hem, and
     no badges.
-  - Robot legs, plated, with two-toed feet; number 5 has a pirate's striped trousers with quilted knee
-    patches, and bucket boots.
-  - On a phone the sheepskin and the brush have fewer, wider hairs. None of them is in the mothership
-    yet. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
+  - All of them wear trousers (2026-12-27: "Give robots pants rather than letting them look like they're
+    wearing a Speedo"): one piece of desert cloth from a plain belt to the hem, with no gap or edge where
+    the legs meet the body. Straight and loose, turned up over metal two-toed feet, on 1 (sand), 3 (the
+    leader's burgundy with a stripe down the side) and 4 (dark brown); blousing into bucket boots, with
+    quilted knee patches, on 2 (ochre) and 5 (faded stripes). `components/mothership/rebel-trousers.ts`.
+  - Knee patches sit on the knee itself and bend with it (2026-12-27: "I need the knee pads to be a bit
+    higher towards the knees in general").
+  - **Ponchos** (2026-12-27: "Sometimes more simple, just beige. Maybe with a bit more dirty below or a
+    few holes"): one plain cloth, longest in front and behind, frayed and dirty at the hem, with a V at
+    the neck ("a bit of a v-neck, like ponchos usually have"), a hole or two and a slit each side for the arms, which carry it when they lift. The free arm hangs under it, never hand on hip: the elbow came through. One in four has two burgundy
+    bands. `components/mothership/rebel-poncho.ts`.
+  - **Bare hands and forearms** like the detective's (2026-12-27: "amazing … we can use that for some
+    robots"): two shells over a dark core, a ball for a wrist, a hand you can see through, under
+    rolled-up sleeves. `components/mothership/rebel-hands.ts`.
+  - **Painted heads and square chests** (2026-12-27: "Maybe the rebel robots can be the ones with the
+    paint heads, a bit more angular shapes with paint on them"): any head of `drive-robot-heads.md`, with
+    chest, shoulders and feet in its paint; the square chest has a hatch with one round glass.
+    `components/mothership/rebel-crate.ts`.
+  - Other chests, each with its own bare arms (his set of robot drawings and long coats: "Inspirations.
+    Arms and breasts are cool. Don't copy them exactly"), for any of the heads: **grille**, two shells
+    that meet on a slant with a round grille over one breast; **shield**, one smooth plate with a lip and
+    a single slot, and bells on the forearms; **bands**, plates that lap over each other under a slanting
+    belt, the forearms wound in burgundy cloth; **pistons**, short plates round an open breastbone, slim
+    two-boned arms. All but the bands have a narrow waist of rings. With a jacket, its sleeves are rolled
+    up so the arms show. `components/mothership/rebel-body.ts`.
+  - On a phone the sheepskin and the brush have fewer, wider hairs. `components/mothership/rebel-heads.ts`, `rebel-jackets.ts`, `rebel-robot.ts`.
 - They all stand on Lantern's bones, with knees and elbows, a little shorter than you. Their leather,
   folds and armour come from `components/mothership/tailor.ts`.
 - **Feet on the ground** (2026-12-26: "I love the way the robots move together … Work on the ways the

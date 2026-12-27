@@ -27,6 +27,11 @@ export class TownForge extends Forge {
   userGlass: { at: THREE.Vector3; r: number }[] = [];
   /** All its fires, drawn as one (mars-fire.ts). */
   readonly burning: MarsFire[] = [];
+  /** The great lamps with dust standing in their light (town-lights.ts). */
+  readonly beams: { at: THREE.Vector3; rad: number }[] = [];
+  /** Things that bring their own drawing, in the town's own plan. */
+  readonly alive: THREE.Object3D[] = [];
+
   constructor(
     tones: Record<Tone, string>,
     private lights: Record<Glow, [string, number]>,
@@ -138,6 +143,11 @@ export class TownForge extends Forge {
     this.lot.under(this.here, () =>
       this.lot.sail([...corners], { fine: 0.7, ...look, dye, sag, seed: this.lot.count + 1 }),
     );
+  }
+
+  /** The whole of the space being built in, as the town counts it. */
+  get place(): THREE.Matrix4 {
+    return this.here.clone();
   }
 
   /** A place in the space being built in, as the whole town counts it. */
@@ -370,11 +380,11 @@ export function barrel(f: TownForge, x: number, z: number, y = 0) {
     f.at(x, y, z, 0, () => f.hoop(0.64, 0.045, h, 'burnt', 0, TAU, 14));
 }
 
-/** A barrel with a fire in it. */
-export function fireDrum(f: TownForge, x: number, z: number, lag = 0) {
-  barrel(f, x, z);
-  f.shaft([0.56, 0.5, 0.1], [x, 1.8, z], 'neon', { seg: 14 });
-  f.burn(x, 1.75, z, 0.55, 3.1, lag);
+/** A barrel with a fire in it, cut down to `high`. */
+export function fireDrum(f: TownForge, x: number, z: number, lag = 0, high = 1.9) {
+  barrel(f, x, z, high - 1.9);
+  f.shaft([0.56, 0.5, 0.1], [x, high - 0.1, z], 'neon', { seg: 14 });
+  f.burn(x, high - 0.15, z, 0.55, 3.1, lag);
 }
 
 /** Half a tank on three legs, cut open and full of embers. */

@@ -13,6 +13,8 @@ import { buildDoor, type DoorView } from '@/components/dali/door';
 import { buildRobot, type RobotView } from '@/components/drive/robots';
 import { glowSprite } from '@/components/drive/vehicles';
 import { buildGun, type GunView, kickOf, RayFx } from '@/components/mothership/ray-guns';
+import { REBEL_CAST } from '@/components/mothership/rebel-cast';
+import type { RobotChoice } from '@/components/mothership/rebel-robot';
 import { buildRebel, type RebelKind, type RebelView, YOU } from '@/components/mothership/rebels';
 import {
   ballroom,
@@ -99,10 +101,10 @@ export interface MothershipStatus {
 }
 
 /** Where the walkers pace up and down the hangar (x, z from, z to). */
-const PACES: [RebelKind, number, number, number][] = [
+const PACES: [RebelKind, number, number, number, RobotChoice?][] = [
   ['hunter', -4, 20, 150],
   ['lanternVisor', 9.4, 140, 30],
-  ['lanternRim', 4, 110, 40],
+  [REBEL_CAST.tallCaptain.kind, 4, 110, 40, REBEL_CAST.tallCaptain.choice],
 ];
 
 /** How much bigger than life the pirates stand, next to you. */
@@ -274,8 +276,8 @@ export class MothershipScene {
     this.pod.add(this.padGlow);
     this.scene.add(this.pod);
     this.setShip(this.kind);
-    PACES.forEach(([kind, x, z0, z1], i) => {
-      const v = buildRebel(kind, this.env);
+    PACES.forEach(([kind, x, z0, z1, choice], i) => {
+      const v = buildRebel(kind, this.env, choice, !this.phone);
       v.group.position.set(x, 0, z0);
       this.scene.add(v.group);
       // Each has a swagger of their own, and none in step with another.
