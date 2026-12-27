@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HALF_LIFE, Halves } from './slice';
 
 const box = () => {
@@ -42,6 +42,35 @@ describe('cut in two', () => {
       expect(set.count).toBe(2);
       expect(new THREE.Vector3().setFromMatrixPosition(at).x).toBe(3);
     }
+    h.dispose();
+  });
+
+  it('stops a body on bones in the pose it was cut in, and keeps how its metal draws itself', () => {
+    const bone = new THREE.Bone();
+    const geo = new THREE.BoxGeometry();
+    const n = geo.attributes.position.count;
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4));
+    const w = new Float32Array(n * 4).map((_, i) => (i % 4 ? 0 : 1));
+    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(w, 4));
+    const mat = new THREE.MeshStandardMaterial();
+    const own = vi.fn();
+    mat.onBeforeCompile = own;
+    const body = new THREE.SkinnedMesh(geo, mat);
+    body.add(bone);
+    body.bind(new THREE.Skeleton([bone]));
+    bone.position.x = 2;
+    const g = new THREE.Group();
+    g.add(body);
+    const h = new Halves(g, new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3());
+    bone.position.x = 9;
+    g.updateMatrixWorld(true);
+    body.skeleton.update();
+    const half = h.group.children[0].children[0] as THREE.SkinnedMesh;
+    half.skeleton.update();
+    expect(half.skeleton.boneMatrices?.[12]).toBe(2);
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+    (half.material as THREE.Material).onBeforeCompile(shader as never, null as never);
+    expect(own).toHaveBeenCalled();
     h.dispose();
   });
 

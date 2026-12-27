@@ -145,6 +145,33 @@ export const GAME_KEYS = {
     actions: [...walking, { id: 'run', label: 'Run', hint: 'run', key: 'ShiftLeft' }],
     note: 'Drag the picture with the mouse to look around.',
   },
+  storyFight: {
+    move: 'steer',
+    actions: [
+      ...moves('Climb', 'Dive', 'Turn left', 'Turn right'),
+      { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
+      { id: 'boost', label: 'Boost', hint: 'boost', key: 'ShiftLeft' },
+      { id: 'roll', label: 'Roll', hint: 'roll', key: 'KeyR' },
+    ],
+  },
+  story: {
+    move: 'walk',
+    actions: [
+      ...walking,
+      { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space' },
+      { id: 'gun', label: 'Next weapon', hint: 'weapon', key: 'KeyG' },
+      { id: 'skip', label: 'Skip a film', key: 'Enter' },
+    ],
+  },
+  cover: {
+    move: 'walk',
+    actions: [
+      ...moves('Walk forward', 'Walk back', 'Left', 'Right'),
+      { id: 'fire', label: 'Fire', hint: 'fire', key: 'Space', also: ['KeyF'] },
+      { id: 'freeze', label: 'Freeze time', hint: 'freeze', key: 'KeyQ', also: ['KeyV'] },
+    ],
+    note: 'Aim with the mouse. While time stands still, 1 to 4 pick a part, left and right the robot, Enter shoots and Esc goes back.',
+  },
   arena: {
     move: 'move',
     actions: [

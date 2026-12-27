@@ -13,6 +13,7 @@ describe('the fights page', () => {
       '/space-combat',
       '/sword-fights',
       '/mound-hunt',
+      '/radio-tower',
       '/lizard-rider',
     ]);
     expect(screen.getByRole('link', { name: 'Space Combat' })).toBeDefined();

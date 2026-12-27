@@ -1,0 +1,418 @@
+/**
+ * The story's opening (docs/specs/drive-story.md): its steps, where they happen on Mars, and what is
+ * said. Pure rules: no three.js.
+ */
+
+import type { Vec2 } from './lizard-ride';
+
+/** The steps, in order. A save holds the furthest one reached. */
+export const STEPS = [
+  'fight',
+  'crash',
+  'walk',
+  'sand',
+  'ambush',
+  'chief',
+  'camp',
+  'gap',
+  'tower',
+  'bend',
+  'ledge',
+  'boss',
+  'top',
+  'done',
+] as const;
+export type Step = (typeof STEPS)[number];
+export const STEP_NAMES: Record<Step, string> = {
+  fight: 'The fight above Mars',
+  crash: 'The crash',
+  walk: 'The wreck',
+  sand: 'What lives in the sand',
+  ambush: 'The lizard men',
+  chief: 'The chief',
+  camp: 'The lizard men’s camp',
+  gap: 'The gap in the rocks',
+  tower: 'The radio tower',
+  bend: 'The long bend',
+  ledge: 'The Boxer’s ledge',
+  boss: 'The Boss',
+  top: 'Up the tower',
+  done: 'The radio tower is yours',
+};
+/** The first mission, by the stretches of the way up (lib/art/cover-fight.ts): a save for each. */
+export const CLIMB = ['tower', 'bend', 'ledge', 'boss', 'top'] as const satisfies Step[];
+/** Which stretch a step begins, or -1 for one that is not on the mountain. */
+export const stretchOf = (step: Step) => CLIMB.indexOf(step as (typeof CLIMB)[number]);
+export const isStep = (v: unknown): v is Step => STEPS.includes(v as Step);
+export const after = (a: Step, b: Step) => STEPS.indexOf(a) > STEPS.indexOf(b);
+
+/* ── Above Mars ────────────────────────────────────────────── */
+
+/** Pirates to shoot down before the way is free, and how near the point counts as there (m). */
+export const FIGHT = { kills: 3, near: 260 };
+
+/* ── In the desert ─────────────────────────────────────────── */
+
+/** Where the ship comes to rest, and the way it slid. */
+export const WRECK: { at: Vec2; yaw: number } = { at: [-675, 2500], yaw: -0.6 };
+/** The crest with the wide view, the hollow where the lizard men wait, and the way into the rocks. */
+export const CREST: Vec2 = [-742, 2632];
+export const HOLLOW: Vec2 = [-615, 2700];
+export const GAP: Vec2 = [-655, 2872];
+/** Their fire, by the great rock; and the mountain they show you from there, under the low sun. */
+export const CAMP: Vec2 = [-648, 2762];
+export const PEAK: Vec2 = [1450, 2650];
+/** The way into the camp, and where you stand at its fire: by the angle from the fire. */
+const COMES_IN = 2.65;
+const beside = (off: number): Vec2 => [
+  CAMP[0] + Math.sin(COMES_IN) * off,
+  CAMP[1] + Math.cos(COMES_IN) * off,
+];
+/** How near a place counts as there (m). */
+const THERE = { crest: 12, hollow: 22, fire: 6.5, gap: 12 };
+
+export type Danger = 'scorpion' | 'scuttler' | 'lizardman' | 'chief';
+/** What comes in each rush, and the quiet before it (s). */
+export const RUSHES: Partial<Record<Step, { wait: number; foes: Danger[] }[]>> = {
+  sand: [
+    { wait: 3, foes: ['scorpion'] },
+    { wait: 5, foes: ['scorpion', 'scuttler', 'scuttler', 'scuttler'] },
+  ],
+  ambush: [
+    { wait: 0, foes: ['lizardman', 'lizardman', 'lizardman'] },
+    { wait: 1.6, foes: ['lizardman', 'lizardman', 'lizardman', 'lizardman'] },
+  ],
+  chief: [{ wait: 0, foes: ['chief'] }],
+};
+/** The chief wins at the latest after this long (s). */
+export const CHIEF_TIME = 45;
+/** Quiet after a step's last foe is down (s). */
+const BREATH = 2.5;
+
+export type Film =
+  | 'crash'
+  | 'wake'
+  | 'vista'
+  | 'rise'
+  | 'chief'
+  | 'talk'
+  | 'camp'
+  | 'lights'
+  | 'gap'
+  | 'arrive';
+/** How long each runs (s); the talk lasts until you have answered. */
+export const FILM_TIME: Record<Film, number> = {
+  crash: 16.5,
+  wake: 11,
+  vista: 12,
+  rise: 4.2,
+  chief: 4.6,
+  talk: Number.POSITIVE_INFINITY,
+  camp: 9,
+  lights: 14,
+  gap: 10.8,
+  arrive: 7,
+};
+
+export interface Desert {
+  step: Step;
+  film: { id: Film; t: number } | null;
+  /** The rush that is on or due, seconds until it comes, whether it is out. */
+  rush: number;
+  wait: number;
+  out: boolean;
+  /** Seconds in this step that were played, not filmed. */
+  t: number;
+  /** You are down: the step begins again. */
+  lost: boolean;
+}
+export type DesertEvent =
+  | { type: 'step'; step: Step }
+  | { type: 'film'; film: Film }
+  | { type: 'rush'; foes: Danger[]; n: number }
+  | { type: 'lost' };
+
+/** The film each step opens with. */
+const OPENS: Partial<Record<Step, Film>> = {
+  crash: 'crash',
+  walk: 'wake',
+  chief: 'chief',
+  camp: 'camp',
+};
+
+export function newDesert(step: Step): Desert {
+  // The fight is not the desert's: whoever comes from there comes down.
+  const at = step === 'fight' ? 'crash' : step;
+  const film = OPENS[at];
+  return {
+    step: at,
+    film: film ? { id: film, t: 0 } : null,
+    rush: 0,
+    wait: RUSHES[at]?.[0]?.wait ?? 0,
+    out: false,
+    t: 0,
+    lost: false,
+  };
+}
+
+/** Where you stand when a step begins, and the way you face. */
+export function startOf(step: Step): { at: Vec2; yaw: number } {
+  const toward = (a: Vec2, b: Vec2) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+  switch (step) {
+    case 'sand':
+      return { at: CREST, yaw: toward(CREST, HOLLOW) };
+    case 'ambush': {
+      const yaw = toward(CREST, HOLLOW);
+      const at: Vec2 = [HOLLOW[0] - Math.sin(yaw) * 60, HOLLOW[1] - Math.cos(yaw) * 60];
+      return { at, yaw };
+    }
+    case 'chief':
+      return { at: HOLLOW, yaw: toward(HOLLOW, GAP) };
+    case 'camp': {
+      const at = beside(36);
+      return { at, yaw: toward(at, CAMP) };
+    }
+    case 'gap':
+    case 'tower': {
+      const at = beside(5.4);
+      return { at, yaw: toward(at, GAP) };
+    }
+    default: {
+      // By the wreck's nose, a little to its side.
+      const { at, yaw } = WRECK;
+      const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+      return { at: [at[0] + s * 13 + c * 5, at[1] + c * 13 - s * 5], yaw: toward(at, CREST) };
+    }
+  }
+}
+
+/** Where to go now, or null while there is something else to do. */
+export function goalOf(d: Desert): { name: string; at: Vec2 } | null {
+  if (d.film || d.lost) return null;
+  if (d.step === 'walk') return { name: 'Climb the dune', at: CREST };
+  if (d.step === 'ambush' && !d.out && d.rush === 0)
+    return { name: 'Something in the sand', at: HOLLOW };
+  if (d.step === 'camp') return { name: 'Their fire', at: CAMP };
+  if (d.step === 'gap') return { name: 'The gap in the rocks', at: GAP };
+  return null;
+}
+
+/** 0 the gold of the crash, 1 dusk. */
+export const DUSK: Partial<Record<Step, number>> = {
+  fight: 0,
+  crash: 0,
+  walk: 0,
+  sand: 0.15,
+  ambush: 0.4,
+  chief: 0.6,
+  camp: 0.92,
+  gap: 0.96,
+  tower: 1,
+};
+
+/** A step begins, the first one or the next. */
+export function begin(d: Desert, step: Step): DesertEvent[] {
+  Object.assign(d, newDesert(step));
+  const out: DesertEvent[] = [{ type: 'step', step: d.step }];
+  // The chief comes up out of the sand while his film runs.
+  if (d.step === 'chief') send(d, out);
+  if (d.film) out.push({ type: 'film', film: d.film.id });
+  return out;
+}
+
+const enter = (d: Desert, step: Step, out: DesertEvent[]) => out.push(...begin(d, step));
+
+function play(d: Desert, film: Film, out: DesertEvent[]) {
+  d.film = { id: film, t: 0 };
+  out.push({ type: 'film', film });
+}
+
+/** What follows a film once it is over. */
+function filmOver(d: Desert, film: Film, out: DesertEvent[]) {
+  d.film = null;
+  if (film === 'crash') enter(d, 'walk', out);
+  if (film === 'vista') enter(d, 'sand', out);
+  if (film === 'talk') enter(d, 'camp', out);
+  if (film === 'lights') {
+    enter(d, 'gap', out);
+    play(d, 'gap', out);
+  }
+  if (film === 'arrive') enter(d, 'tower', out);
+}
+
+function send(d: Desert, out: DesertEvent[]) {
+  const rush = RUSHES[d.step]?.[d.rush];
+  if (!rush) return;
+  d.out = true;
+  out.push({ type: 'rush', foes: rush.foes, n: d.rush });
+}
+
+/** Ends the film that runs: Skip, or your answer to the chief. */
+export function endFilm(d: Desert): DesertEvent[] {
+  const out: DesertEvent[] = [];
+  if (d.film) filmOver(d, d.film.id, out);
+  return out;
+}
+
+/** One step. `foes`: how many are still up. `down`: you have no life left. */
+export function stepDesert(
+  d: Desert,
+  see: { you: Vec2; foes: number; down: boolean },
+  dt: number,
+): DesertEvent[] {
+  const out: DesertEvent[] = [];
+  if (d.lost || d.step === 'tower') return out;
+  if (d.film) {
+    d.film.t += dt;
+    if (d.film.t >= FILM_TIME[d.film.id]) filmOver(d, d.film.id, out);
+    return out;
+  }
+  d.t += dt;
+  if (d.step === 'chief' && d.out && (see.down || d.t > CHIEF_TIME)) {
+    play(d, 'talk', out);
+    return out;
+  }
+  if (see.down) {
+    d.lost = true;
+    out.push({ type: 'lost' });
+    return out;
+  }
+  const far = (to: Vec2) => Math.hypot(to[0] - see.you[0], to[1] - see.you[1]);
+  if (d.step === 'walk' && far(CREST) < THERE.crest) play(d, 'vista', out);
+  if (d.step === 'camp' && far(CAMP) < THERE.fire) play(d, 'lights', out);
+  if (d.step === 'gap' && far(GAP) < THERE.gap) play(d, 'arrive', out);
+  const rushes = RUSHES[d.step];
+  if (!rushes) return out;
+  if (d.out) {
+    if (see.foes > 0) return out;
+    d.out = false;
+    d.rush++;
+    d.wait = rushes[d.rush]?.wait ?? BREATH;
+    return out;
+  }
+  if (d.step === 'ambush' && d.rush === 0) {
+    if (far(HOLLOW) >= THERE.hollow) return out;
+    // They come up while the film of it runs.
+    send(d, out);
+    play(d, 'rise', out);
+    return out;
+  }
+  d.wait -= dt;
+  if (d.wait > 0) return out;
+  if (d.rush < rushes.length) send(d, out);
+  else enter(d, STEPS[STEPS.indexOf(d.step) + 1], out);
+  return out;
+}
+
+/* ── What is said ──────────────────────────────────────────── */
+
+export interface Line {
+  /** Seconds into its part of the story. */
+  at: number;
+  text: string;
+  /** Who speaks; left out, you do. */
+  who?: string;
+}
+
+/** Between the pirates' fire and the mountain, and once the tower is yours. */
+export const ROAD = [
+  'The pirates had a fire and a dead radio. They pointed at the red light on the mountain. Nobody offered to come.',
+  'So I went up.',
+];
+export const TOWER_WON =
+  'The machines are quiet. Under the quiet there is one tone, and it does not come from Mars.';
+
+/** What the chief is called over his words. */
+export const CHIEF_NAME = 'The chief';
+
+/** While you fly. */
+export const FIGHT_LINES: Record<'open' | 'free' | 'hit', Line[]> = {
+  open: [
+    { at: 0.5, text: 'Mars. It was red, the way they all said it would be.' },
+    { at: 5, text: 'Then the pirates came round it.' },
+  ],
+  free: [{ at: 0.3, text: 'Three down. There was a way through, close to the planet. I took it.' }],
+  hit: [{ at: 0.2, text: 'Pirates shoot red. Pirates shoot green. This was gold.' }],
+};
+
+export const FILM_LINES: Record<Film, Line[]> = {
+  crash: [
+    { at: 0.6, text: 'She came down the way drunks come down stairs.' },
+    { at: 5, text: 'Every step.' },
+    { at: 14.4, text: 'And then the floor.' },
+  ],
+  wake: [
+    { at: 1.2, text: 'Then it was quiet, and there was smoke.' },
+    { at: 6, text: 'I got up. Nobody clapped.' },
+  ],
+  // The wide view is the music's.
+  vista: [{ at: 9.6, text: 'My shoulder was still burning. I put it out.' }],
+  rise: [{ at: 0.4, text: 'Cloth, in the sand. Nobody hangs washing out here.' }],
+  chief: [{ at: 0.8, text: 'The rest of them stepped back. That is never a good sign.' }],
+  talk: [],
+  camp: [
+    { at: 1.4, text: 'He could have finished it. He took me home instead.' },
+    { at: 5.6, text: 'They had my wing already. It had washing on it.' },
+  ],
+  lights: [
+    { at: 0.8, text: 'You came to look for something. Look there.', who: CHIEF_NAME },
+    {
+      at: 5.2,
+      text: 'The mountain, under the sun. Machines took the tower on it.',
+      who: CHIEF_NAME,
+    },
+    { at: 10, text: 'It talks all night and says nothing.', who: CHIEF_NAME },
+  ],
+  gap: [
+    {
+      at: 0.6,
+      text: 'And there, where the smoke is: people. Pirates, but they have a fire. Start small.',
+      who: CHIEF_NAME,
+    },
+    {
+      at: 6.8,
+      text: 'One of them wears a hat and finds people. Let him find you.',
+      who: CHIEF_NAME,
+    },
+  ],
+  arrive: [{ at: 1, text: 'You get up. You go and see. Name or no name.' }],
+};
+export const STEP_LINES: Partial<Record<Step, Line[]>> = {
+  // His memories are his own, and he never doubts them. Only the name is gone.
+  walk: [
+    { at: 1.5, text: 'I remembered a kitchen, and rain, and a hand in mine. Warm.' },
+    { at: 8, text: 'I looked at the hand I had now.' },
+    { at: 12.5, text: 'Everything was there except my name.' },
+  ],
+  sand: [{ at: 0.8, text: 'Then the sand moved.' }],
+  chief: [{ at: 2, text: 'My shots slid off him like rain.' }],
+};
+
+export type Answer = 'man' | 'neither' | 'unknown';
+export const isAnswer = (v: unknown): v is Answer =>
+  v === 'man' || v === 'neither' || v === 'unknown';
+/** What the chief says when you are down, what you can say, and what he says to that. */
+export const TALK = {
+  asks: [
+    'You fight like a pirate. You fell out of the sky like a rebel.',
+    'I have buried plenty of both. Who are you?',
+  ],
+  answers: [
+    { id: 'man', text: 'A man.' },
+    { id: 'neither', text: 'Not a pirate. Not a rebel.' },
+    { id: 'unknown', text: 'I don’t know.' },
+  ] satisfies { id: Answer; text: string }[],
+  replies: {
+    man: 'Under all that paint? Then go and find out which one.',
+    neither: 'Good. Stay that way as long as they let you.',
+    unknown: 'That is the first true thing anyone from the sky has told me.',
+  } satisfies Record<Answer, string>,
+  comes: 'Nobody should rust alone. There is a fire. Come.',
+};
+
+/** The line for a moment, or null between lines. Each stays long enough to be read. */
+export function lineAt(lines: Line[] | undefined, t: number): Line | null {
+  let now: Line | null = null;
+  for (const l of lines ?? []) if (t >= l.at) now = l;
+  return now && t < now.at + Math.max(2.6, now.text.length * 0.075) ? now : null;
+}

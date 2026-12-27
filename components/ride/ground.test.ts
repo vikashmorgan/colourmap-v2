@@ -60,6 +60,27 @@ describe('the ground under the lizard', () => {
     expect(rock).toBeGreaterThan(0);
   });
 
+  it('grows no moss where people have trodden it away', () => {
+    const g = new Ground();
+    const at: [number, number] = [-648, 2762];
+    const moss = () => {
+      g.around(...at, true);
+      let most = 0;
+      for (const o of g.group.children) {
+        const { position: p, color } = (o as THREE.Mesh).geometry.attributes;
+        if (!o.visible || !(o as THREE.Mesh).geometry.attributes.aLow) continue;
+        for (let i = 0; i < p.count; i++)
+          if (Math.hypot(p.getX(i) - at[0], p.getZ(i) - at[1]) < 18)
+            most = Math.max(most, color.getX(i));
+      }
+      return most;
+    };
+    expect(moss()).toBeGreaterThan(0.5);
+    g.tread(...at, 25);
+    expect(moss()).toBe(0);
+    g.dispose();
+  });
+
   it('lays a few tiles a frame as you run, and takes up those left behind', () => {
     g.around(...START.at, true);
     const all = g.laid;

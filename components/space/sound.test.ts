@@ -189,6 +189,15 @@ describe('the space sound player', () => {
     expect(s.playing).toBe(false);
   });
 
+  it('hums a deep chord of its own, except where another score plays', async () => {
+    const hums = (hum: boolean) => {
+      const ctx = fakeContext();
+      new SpaceSound(() => ctx as unknown as AudioContext, false, 'off', hum).start();
+      return ctx.nodes.filter((n) => n.kind === 'osc').length;
+    };
+    expect(hums(true)).toBeGreaterThan(hums(false));
+  });
+
   it('plays the same sound once per instant, and never more than a handful at once', async () => {
     const { s, ctx } = await ready();
     vi.useFakeTimers();

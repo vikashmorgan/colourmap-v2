@@ -1,0 +1,264 @@
+/**
+ * The films of the story (docs/specs/drive-story.md): how the ship comes down, and where the camera
+ * stands in every shot. Pure: no three.js.
+ */
+
+import type { Vec2 } from './lizard-ride';
+import { DUNE_CACTI } from './mars-cacti';
+import { FALLEN_RING } from './mars-ring';
+import type { Vec3 } from './space-crabs';
+import { CAMP, type Film, GAP, PEAK, WRECK } from './story';
+
+export interface Shot {
+  at: Vec3;
+  look: Vec3;
+  /** The picture's height as an angle (degrees), for a wide screen. */
+  fov: number;
+}
+export interface ShipPose {
+  pos: Vec3;
+  yaw: number;
+  /** + nose up. */
+  pitch: number;
+  roll: number;
+  /** It ploughs through the sand, this fast (m/s). */
+  slide: number;
+}
+type Floor = (x: number, z: number) => number;
+
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const ease = (k: number) => {
+  const u = clamp(k);
+  return u * u * (3 - 2 * u);
+};
+/** A place `ahead` and `left` of another, for something that faces `yaw`. */
+export const from = (at: Vec2, yaw: number, ahead: number, left = 0): Vec2 => [
+  at[0] + Math.sin(yaw) * ahead + Math.cos(yaw) * left,
+  at[1] + Math.cos(yaw) * ahead - Math.sin(yaw) * left,
+];
+
+/* ── The ship ──────────────────────────────────────────────── */
+
+/** When each shot of the crash begins, and when the ship meets the sand (s). */
+export const CRASH = { behind: 5, ground: 8.6, along: 11, still: 14.2, hit: 9.5 };
+/** How far back it first touches, and where the slide is when the camera runs along with it (m). */
+const TOUCH = 112;
+const SLIDE_FROM = 62;
+/** How high its middle lies over the sand once it rests, and how it lies. */
+const REST = { up: 0.95, pitch: -0.1, roll: 0.24 };
+
+/** The dune the first shot is filmed from: the moon stands inside the fallen ring from there. */
+const DUNE: Vec2 = [-513, 1934];
+/** It comes round the great rock behind the wreck, on its right (m). */
+const roundRock = (ahead: number) => -90 * (1 - ease((ahead + 260) / 150));
+
+/** The ship at a moment of the crash. Between shots it may jump: the cut hides it. */
+export function shipAt(t: number, floor: Floor): ShipPose {
+  const { at, yaw } = WRECK;
+  const place = (ahead: number, up: number, rest: Partial<ShipPose>): ShipPose => {
+    const [x, z] = from(at, yaw, ahead);
+    const base = { pitch: 0, roll: 0, slide: 0, ...rest };
+    return { pos: [x, floor(x, z) + up, z], yaw, ...base };
+  };
+  const wing = Math.sin(t * 7) * 0.12;
+  if (t < CRASH.behind) {
+    const u = t / CRASH.behind;
+    // Over the first camera's shoulder, and down beside the moon.
+    const [x, z] = from(DUNE, -0.34, mix(-170, 620, u), mix(-70, 0, u));
+    const y = floor(...DUNE) + mix(210, 60, u ** 1.2);
+    return { pos: [x, y, z], yaw: -0.4, pitch: -0.24, roll: 0.35 + t * 0.9, slide: 0 };
+  }
+  if (t < CRASH.ground) {
+    const u = (t - CRASH.behind) / (CRASH.ground - CRASH.behind);
+    const ahead = mix(-640, -190, u);
+    const [x, z] = from(at, yaw, ahead, roundRock(ahead));
+    const low = floor(...from(at, yaw, -TOUCH));
+    const y = Math.max(floor(x, z) + 9, low + mix(120, 15, ease(u)));
+    // It leans into the turn, all the more as the rock goes by.
+    const roll = 0.35 + wing * 2 + 0.7 * ease(u * 1.4 - 0.4);
+    return { pos: [x, y, z], yaw: yaw + 0.3 * u, pitch: mix(-0.22, -0.02, u), roll, slide: 0 };
+  }
+  if (t < CRASH.hit) {
+    const u = (t - CRASH.ground) / (CRASH.hit - CRASH.ground);
+    const ahead = mix(-190, -TOUCH, u);
+    const [x, z] = from(at, yaw, ahead, roundRock(ahead));
+    const p = place(ahead, 0, { pitch: 0.06, roll: 0.3 + wing });
+    return { ...p, pos: [x, floor(x, z) + mix(14, REST.up, u), z], yaw: yaw + 0.3 * (1 - u) };
+  }
+  if (t < CRASH.along) {
+    const s = t - CRASH.hit;
+    // It bounces once, and digs in.
+    const hop = Math.max(0, Math.sin((s / 0.7) * Math.PI)) * 2.2 * (s < 0.7 ? 1 : 0);
+    return place(-TOUCH + 42 * s, REST.up + hop, {
+      pitch: 0.1 - hop * 0.05,
+      roll: 0.2 + Math.sin(s * 19) * 0.1,
+      slide: 42,
+    });
+  }
+  const u = clamp((t - CRASH.along) / 2.9);
+  const go = 1 - (1 - u) ** 2;
+  const slide = u < 1 ? ((2 * (1 - u)) / 2.9) * SLIDE_FROM : 0;
+  return place(mix(-SLIDE_FROM, 0, go), REST.up, {
+    pitch: mix(0.05, REST.pitch, go),
+    roll: REST.roll + Math.sin(t * 23) * 0.09 * (1 - u),
+    slide,
+  });
+}
+
+/** Where it lies for good. */
+export const wreckAt = (floor: Floor): ShipPose => shipAt(CRASH.still, floor);
+
+/* ── The camera ────────────────────────────────────────────── */
+
+export interface Seen {
+  /** Your feet, and the way you face. */
+  you: Vec3;
+  yaw: number;
+  /** The chief's feet, once he is there. */
+  chief: Vec3 | null;
+  floor: Floor;
+}
+/** Nothing films from lower than this over the sand (m). */
+const LOWEST = 0.7;
+
+const RING: Vec3 = [FALLEN_RING.x, 0, FALLEN_RING.z];
+
+function crash(t: number, floor: Floor): Shot {
+  const { at, yaw } = WRECK;
+  const ship = shipAt(t, floor);
+  const on = (ahead: number, left: number, up: number): Vec3 => {
+    const [x, z] = from(at, yaw, ahead, left);
+    return [x, floor(x, z) + up, z];
+  };
+  const [x, y, z] = ship.pos;
+  if (t < CRASH.behind) {
+    // From a dune far back: it goes over your head, toward the ring and the moon.
+    const eye: Vec3 = [DUNE[0], floor(...DUNE) + 3, DUNE[1]];
+    const [lx, lz] = from(DUNE, -0.4, 400);
+    return { at: eye, look: [lx, eye[1] + mix(150, 104, ease(t / 4)), lz], fov: 52 };
+  }
+  if (t < CRASH.ground) {
+    const shake = Math.sin(t * 53) * 0.25;
+    const [ex, ez] = from([x, z], yaw, -25, -7);
+    const [lx, lz] = from([x, z], yaw, 60);
+    return { at: [ex + shake, y + 5.5, ez], look: [lx, y + 1 + shake, lz], fov: 62 };
+  }
+  if (t < CRASH.along) return { at: on(-78, 12, 1.5), look: [x, y + 1.5, z], fov: 58 };
+  if (t < CRASH.still) {
+    const u = (t - CRASH.along) / (CRASH.still - CRASH.along);
+    const eye = on(mix(-30, 9, u), 27, 6.5);
+    const [lx, lz] = from([x, z], yaw, 3);
+    return { at: eye, look: [lx, y + 2, lz], fov: 40 };
+  }
+  const u = (t - CRASH.still) / 2.3;
+  return { at: on(17 - 1.5 * u, -13, 1.6), look: [x, y + 2.5, z], fov: 44 };
+}
+
+/** The camera `t` seconds into a film. */
+export function shotOf(film: Film, t: number, see: Seen): Shot {
+  const shot = film === 'crash' ? crash(t, see.floor) : staged(film, t, see);
+  const [x, y, z] = shot.at;
+  return { ...shot, at: [x, Math.max(y, see.floor(x, z) + LOWEST), z] };
+}
+
+/** The ambush is seen from this far off (m), the camera going round this fast (radians a second). */
+const RISE = { back: 19, turn: 0.09 };
+/** How far to turn from `a` so that no cactus stands right before the camera on its way round. */
+export function clearOf(me: Vec2, a: number): number {
+  const free = (at: number) =>
+    [0, 1, 2, 3, 4].every((t) =>
+      [RISE.back, RISE.back - 4, RISE.back - 8].every((back) => {
+        const [x, z] = from(me, at + t * RISE.turn, back);
+        return DUNE_CACTI.every((c) => Math.hypot(c.x - x, c.z - z) > 3);
+      }),
+    );
+  return [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9].find((by) => free(a + by)) ?? 0;
+}
+
+function staged(film: Exclude<Film, 'crash'>, t: number, see: Seen): Shot {
+  const { you, yaw, floor } = see;
+  const me: Vec2 = [you[0], you[2]];
+  const over = (p: Vec2, up: number): Vec3 => [p[0], floor(...p) + up, p[1]];
+  const blend = (a: Vec3, b: Vec3, k: number) => a.map((v, i) => mix(v, b[i], k)) as Vec3;
+  const toRing = Math.atan2(RING[0] - you[0], RING[2] - you[2]);
+  const chief = see.chief ?? over(from(me, yaw, 5), 0);
+  const him: Vec2 = [chief[0], chief[2]];
+  const toHim = Math.atan2(him[0] - me[0], him[1] - me[1]);
+  switch (film) {
+    case 'wake': {
+      // From his shoulder back and up, until the wreck, the smoke and the sky are all in it.
+      const k = ease((t - 1.5) / 8.5);
+      const near = over(from(me, WRECK.yaw, -5.2, -2.6), 1.7);
+      const far = over(from(WRECK.at, WRECK.yaw, -19, -23), 6.5);
+      const face: Vec3 = [you[0], you[1] + 0.9, you[2]];
+      const [lx, lz] = from(WRECK.at, toRing + 0.16, 90);
+      return {
+        at: blend(near, far, k),
+        look: blend(face, [lx, you[1] + 11, lz], k),
+        fov: mix(42, 52, k),
+      };
+    }
+    case 'vista': {
+      const k = ease(t / 11);
+      const eye = over(from(me, toRing, mix(-6, -15, k), mix(1.8, 4.5, k)), mix(1.2, 2.6, k));
+      const [lx, lz] = from(me, toRing - 0.05, 300);
+      return { at: eye, look: [lx, you[1] + mix(34, 48, k), lz], fov: mix(46, 54, k) };
+    }
+    case 'rise': {
+      const a = yaw + 0.5 + clearOf(me, yaw + 0.5) + t * RISE.turn;
+      const eye = over(from(me, a, RISE.back), 1.3);
+      return { at: eye, look: [you[0], you[1] + 1.8, you[2]], fov: 50 };
+    }
+    case 'chief': {
+      // From low between the two of you, up at him against the sun.
+      const eye = over(from(him, toHim, mix(-5, -3.6, ease(t / 4.6)), 1), 0.8);
+      return { at: eye, look: [chief[0], chief[1] + 2, chief[2]], fov: 46 };
+    }
+    case 'talk': {
+      const eye = over(from(me, toHim, -5.4, -2.3), 1.15);
+      return {
+        at: eye,
+        look: [chief[0], chief[1] + mix(1.4, 1.9, ease(t / 6)), chief[2]],
+        fov: 40,
+      };
+    }
+    case 'camp': {
+      // From behind you as you come out of the dark: the fire, the cloth, the rock over them.
+      const k = ease(t / 9);
+      const toFire = Math.atan2(CAMP[0] - me[0], CAMP[1] - me[1]);
+      const eye = over(from(me, toFire, mix(-9.5, -7.4, k), mix(3.6, 2.6, k)), mix(3.6, 1.5, k));
+      return { at: eye, look: over(CAMP, mix(5, 6.5, k)), fov: mix(50, 33, k) };
+    }
+    case 'lights': {
+      if (t < 5) {
+        // Across the fire: him before the wing, you beside him.
+        const toFire = Math.atan2(CAMP[0] - him[0], CAMP[1] - him[1]);
+        const eye = over(from(CAMP, toFire, 7.4, -5.4 - t * 0.3), 1.7);
+        return { at: eye, look: over(him, 2.1), fov: 48 };
+      }
+      // Over his shoulder, and out to the mountain.
+      const k = ease((t - 5) / 8);
+      const way = Math.atan2(PEAK[0] - him[0], PEAK[1] - him[1]);
+      const eye = over(from(him, way, mix(-4.6, -3.6, k), 1.9), 2.7);
+      const [lx, lz] = from([eye[0], eye[2]], way, 100);
+      return { at: eye, look: [lx, eye[1] + 9, lz], fov: mix(46, 32, k) };
+    }
+    case 'gap': {
+      const toGap = Math.atan2(GAP[0] - him[0], GAP[1] - him[1]);
+      const k = ease((t - 2) / 6);
+      const eye = over(from(him, toGap, mix(-4.4, 6, k), mix(2, 4.5, k)), mix(2.9, 6, k));
+      return {
+        at: eye,
+        look: over([GAP[0] - 74 * k, GAP[1] + 10], mix(9, 24, k)),
+        fov: mix(50, 32, k),
+      };
+    }
+    case 'arrive': {
+      const toGap = Math.atan2(GAP[0] - 60 - me[0], GAP[1] + 6 - me[1]);
+      const eye = over(from(me, toGap, mix(-9, -13, ease(t / 7)), 2), 1.6);
+      const [lx, lz] = from(me, toGap, 40);
+      return { at: eye, look: [lx, you[1] + 8, lz], fov: 50 };
+    }
+  }
+}

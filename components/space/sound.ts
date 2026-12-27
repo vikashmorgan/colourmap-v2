@@ -254,6 +254,8 @@ export class SpaceSound {
     private make: () => Ctx | null = makeContext,
     muted = loadMuted(),
     music = loadMusic(),
+    /** The deep chord space hums with; left out where a score of its own plays. */
+    private hum = true,
   ) {
     this.muted = muted;
     this.musicChoice = music;
@@ -293,7 +295,7 @@ export class SpaceSound {
         seed = (seed * 16807) % 2147483647;
         data[i] = (seed / 2147483647) * 2 - 1;
       }
-      this.startSpace();
+      if (this.hum) this.startSpace();
       this.load(ctx);
     }
     // A refused resume only means no tap yet: the next tap tries again.

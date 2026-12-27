@@ -138,6 +138,13 @@ describe('your ship’s paint', () => {
       }
   });
 
+  it('wears sand, chrome and copper together, on every ship, and no other colour does', () => {
+    for (const kind of EMBER_KINDS)
+      for (const { mat } of panels({ ...DEFAULT_SHIP_LOOK, colour: 'trio' }, kind))
+        expect(mat.userData.skin.trio.value).toBeGreaterThan(0.3);
+    for (const { mat } of panels()) expect(mat.userData.skin.trio.value).toBe(0);
+  });
+
   it('finds every place it writes into in the real material shader', () => {
     const { mat } = panels()[0];
     const lib = THREE.ShaderLib.physical;
@@ -151,6 +158,9 @@ describe('your ship’s paint', () => {
     for (const part of [
       'float wearNoise(',
       'vec3 wearPaint',
+      'float trioNose',
+      'metalnessFactor = trioMetal.x',
+      'roughnessFactor = trioMetal.y',
       'roughnessFactor = mix(',
       'metalnessFactor = mix(',
       'material.clearcoat *=',

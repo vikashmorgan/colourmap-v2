@@ -148,7 +148,7 @@ export function stageLine(s: Pick<SpaceStatus, 'stage' | 'left'>): string {
 }
 
 /** A button that would help you right now: aliens are on your hull (lib/art/boarders.ts). */
-const CALLED: CSSProperties = {
+export const CALLED: CSSProperties = {
   border: '1px solid #ffd58a',
   background: 'rgba(190,100,30,0.7)',
   boxShadow: '0 0 28px rgba(255,170,70,0.75)',

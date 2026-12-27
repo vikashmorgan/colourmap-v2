@@ -67,7 +67,21 @@ export interface Place {
   follow?(d: Duel, dt: number): void;
   /** Moves a spot for the camera to where it can stand. */
   eye?(at: THREE.Vector3): THREE.Vector3;
+  /** Nobody is left to fight here: your blade goes out. */
+  calm?(): boolean;
+  /**
+   * A view composed for this moment, in the fight's metres, and how much of the picture it has (0..1);
+   * `gaze` is how far you have turned your head (radians: round, up).
+   */
+  shot?(d: Duel, dt: number, gaze: Vec2, tall: boolean): Shot | null;
   dispose?(): void;
+}
+
+export interface Shot {
+  pos: THREE.Vector3;
+  look: THREE.Vector3;
+  fov: number;
+  k: number;
 }
 
 /** Everything drifting up off the floor while the weight is gone. */

@@ -34,6 +34,7 @@ import {
   type Craft,
   callWing,
   craftName,
+  damage,
   dist,
   EMBER_AT,
   formWing,
@@ -51,6 +52,7 @@ import {
   nextLock,
   nextMod,
   nextWeapon,
+  PARTS,
   type Pad,
   type PartId,
   type Phase,
@@ -144,11 +146,13 @@ import {
 } from './feel';
 import { buildFighter, CRUISE_POSE, type FighterView, type Pose } from './fighters';
 import { Glow } from './glow';
+import { GoldShot } from './gold-shot';
 import { GroundLight } from './ground-light';
 import type { JungleView } from './jungle';
 import { type GateView, launchGate } from './launch-gate';
 import { letGo } from './let-go';
 import { AIR } from './mars-air';
+import { MARS_BELOW, marsBelow } from './mars-below';
 import { marsArchGate } from './mars-gates';
 import {
   MARS_FOG,
@@ -243,6 +247,24 @@ export interface SpaceStatus {
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
   leaving: boolean;
+}
+
+/** In the story your ship takes harm, but no part of it breaks: nobody has told you yet how to have it
+ * mended, and without wings you could not roll them off your hull. */
+export function keepFlying(b: Pick<Battle, 'parts'>) {
+  for (const p of PARTS) b.parts[p] = Math.max(1, b.parts[p]);
+}
+
+/** The pirate the story's ring shows before there is a place to fly to: the locked one, else the
+ * nearest. */
+export function prey(b: Pick<Battle, 'crafts' | 'lock'>): { name: string; pos: Vec3 }[] {
+  const you = b.crafts.find((c) => c.player);
+  const up = b.crafts.filter((c) => c.side === 'raider' && c.alive);
+  if (!you || up.length === 0) return [];
+  const one =
+    up.find((c) => c.id === b.lock) ??
+    up.reduce((a, c) => (dist(c.pos, you.pos) < dist(a.pos, you.pos) ? c : a));
+  return [{ name: 'Pirate', pos: one.pos }];
 }
 
 /** The camera: behind your ship (closer than before), the old far one, or in the cockpit. */
@@ -406,6 +428,8 @@ export class SpaceScene {
   /** The sun's light and what fills the shadows: each place sets its own (buildPlace). */
   private sun = new THREE.DirectionalLight();
   private fill = new THREE.HemisphereLight();
+  /** In the story the sun is ahead of you: a little light from behind, so that your ship shows its colours. */
+  private paint = new THREE.PointLight('#ffe2bd', 0, 34, 1);
   private sunDisc: THREE.Group;
   private views = new Map<number, FighterView>();
   private motherships: THREE.Group[] = [];
@@ -548,6 +572,10 @@ export class SpaceScene {
   private width = 1;
   private height = 1;
   private parts: Partial<ShipParts> | undefined;
+  private story = false;
+  /** In the story: the one place to fly to, in place of the mission's targets. */
+  aim: { name: string; pos: Vec3 } | null = null;
+  private shot = new GoldShot();
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -558,6 +586,8 @@ export class SpaceScene {
       design?: SpaceDesign;
       /** Your gun choices, kept on this device by the panel. */
       mods?: Partial<Record<WeaponId, ModId>>;
+      /** The fight the story opens with (docs/specs/drive-story.md): right above Mars. */
+      story?: boolean;
     } = {},
   ) {
     // Phones draw lighter (round 14): no antialiasing, no kept frame, and sharpness that steps
@@ -576,6 +606,7 @@ export class SpaceScene {
     this.renderer = r;
     canvas.addEventListener('webglcontextrestored', this.refill);
     this.parts = opts.parts;
+    this.story = opts.story ?? false;
     this.design = opts.design ?? DEFAULT_SPACE_DESIGN;
     this.mirrors = new Mirrors(r);
     this.env = this.mirrors.of('space');
@@ -583,7 +614,7 @@ export class SpaceScene {
     this.scene.fog = new THREE.FogExp2(SKY, SPACE_FOG);
     this.scene.environment = this.env;
 
-    this.scene.add(this.sun, this.fill, this.groundLight.group);
+    this.scene.add(this.sun, this.fill, this.groundLight.group, this.paint);
     const stars = starfield();
     const sunDisc = farSun();
     this.sunDisc = sunDisc;
@@ -643,7 +674,7 @@ export class SpaceScene {
     this.boardersPic = boardersView(this.env);
     this.scene.add(this.boardersPic.group);
     this.scene.add(this.trails.group, this.smoke.group, this.debris.mesh, this.streaks.mesh);
-    this.scene.add(this.beams.group);
+    this.scene.add(this.beams.group, this.shot.group);
     // The station's repair field: a slow warm glow you can find from afar.
     this.repairGlow = glowSprite('#ffb070', REPAIR_RADIUS * 2.2, 0.16);
     this.repairGlow.position.set(...REPAIR_AT);
@@ -782,7 +813,7 @@ export class SpaceScene {
       this.scene.add(g);
       return g;
     });
-    this.planet = planet(d.planet);
+    this.planet = this.story ? marsBelow() : planet(d.planet);
     paintPlanet(this.planet, this.renderer);
     this.scene.add(this.planet);
     this.capitals = [];
@@ -880,7 +911,7 @@ export class SpaceScene {
     this.outposts.group.visible = inSpace;
     this.meteors.group.visible = inSpace;
     // The jungle has a ring planet of its own over the temple, so neither of these goes there.
-    if (inSpace && !this.clocks.space) {
+    if (inSpace && !this.story && !this.clocks.space) {
       this.clocks.space = spaceClock(this.phone);
       this.scene.add(this.clocks.space.group);
     }
@@ -1335,6 +1366,19 @@ export class SpaceScene {
     this.sendStatus(true);
   }
 
+  /** The gold shot of the story: nothing you fly stands it. */
+  strike() {
+    const you = playerOf(this.battle);
+    if (!you.alive) return;
+    this.shot.fire(new THREE.Vector3(...you.pos));
+    this.battle.shield = 0;
+    damage(this.battle, you, 9999);
+    this.beams.bloom(you.pos, 20, 1.2);
+    this.boom(you.pos, 26, 0.9);
+    this.shake = 1;
+    this.warpKick = 0.6;
+  }
+
   setLockOn(on: boolean) {
     setLockOn(this.battle, on);
     this.sendStatus(true);
@@ -1484,10 +1528,12 @@ export class SpaceScene {
       stepMission(this.battle, this.mission, dt);
       if (this.battle.place === 'space') {
         stepNova(this.battle, this.nova, dt);
-        stepSwarm(this.battle, this.swarm, dt);
+        // The ball of light and its drones would be one thing too many in the story's first minute.
+        if (!this.story) stepSwarm(this.battle, this.swarm, dt);
         stepWar(this.battle, this.war, dt);
       }
       stepBoarding(this.battle, this.boarding, this.pad, dt);
+      if (this.story) keepFlying(this.battle);
       stepVoice(this.battle, this.voice, dt);
       const you = playerOf(this.battle);
       if (this.place === 'mars' && you.alive && this.rallyRest <= 0 && entersRally(before, you.pos))
@@ -1497,6 +1543,8 @@ export class SpaceScene {
     for (const e of this.battle.events) {
       if (e.type === 'travel') {
         this.onEvent(e);
+        // The story has its own way down to Mars.
+        if (this.story) continue;
         this.rideTo(e.to);
         break;
       }
@@ -1593,11 +1641,13 @@ export class SpaceScene {
     this.draw(dt);
     this.driftWorld();
     for (const { o, at } of this.sky) o.position.copy(at).add(this.camera.position);
+    this.shot.update(dt);
     this.planet.position
-      .copy(JUPITER_DIR)
-      .multiplyScalar(JUPITER_DISTANCE)
+      .copy(this.story ? MARS_BELOW.dir : JUPITER_DIR)
+      .multiplyScalar(this.story ? MARS_BELOW.far : JUPITER_DISTANCE)
       .add(this.camera.position);
-    turnPlanet(this.planet, this.t);
+    if (this.story) this.planet.userData.tick(this.t);
+    else turnPlanet(this.planet, this.t);
     // The world's own time, not the game's: everybody sees the rings meet on the hour.
     this.clocks[this.battle.place]?.follow(worldTime(), this.camera);
     this.lightSky();
@@ -1697,6 +1747,16 @@ export class SpaceScene {
     if (this.battle.place === 'jungle') {
       const way = this.camera.getWorldDirection(new THREE.Vector3());
       this.jungle?.haze(way, (this.scene.fog as THREE.FogExp2).color);
+      return;
+    }
+    if (this.story) {
+      this.sun.position.copy(SUN_DIR).multiplyScalar(100);
+      this.sun.intensity = SPACE_SUN;
+      this.paint.intensity = 14;
+      this.paint.position
+        .set(0, 3, 0)
+        .applyQuaternion(this.camera.quaternion)
+        .add(this.camera.position);
       return;
     }
     const k = this.design.planet === 'none' ? 0 : sunsetAt(this.t);
@@ -1843,7 +1903,7 @@ export class SpaceScene {
     const flyingHere = me.alive && !this.rally && !this.showing && this.tunnelAt < 0;
     const onSand = this.place === 'mars' && flyingHere;
     this.groundLight.update(onSand, me.pos, me.yaw, this.pad.boost);
-    this.swarmPic.group.visible = this.battle.place === 'space';
+    this.swarmPic.group.visible = this.battle.place === 'space' && !this.story;
     this.swarmPic.update(this.swarm, this.t);
     for (const m of this.motherships) {
       for (const c of m.children) {
@@ -2072,6 +2132,7 @@ export class SpaceScene {
     const b = this.battle;
     // Falling down the shaft there is nothing to point at.
     if (this.tunnelAt >= 0) return [];
+    if (this.story) return this.aim ? [this.aim] : prey(b);
     if (!this.rally) return b.phase === 'fight' ? objectives(b, this.mission) : [];
     if (this.rally.phase !== 'race') return [];
     const c = yourRacer(this.rally);

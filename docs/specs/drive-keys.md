@@ -22,6 +22,9 @@ the text, and you can also program your own buttons on the menu to change some b
 | Petit vélo | bell | rockets | E hop |
 | Mothership | fire | run | E talk and open, G gun, Q and R the ship |
 | Towns | | run | |
+| Story: the fight | fire | boost | R roll |
+| Story: the desert | fire | | G weapon, Enter skips a film |
+| Way up to the radio tower | fire | | Q freeze (F fires, V freezes too); 1 to 4 pick a part |
 | Delta Clash | dodge | block | F slash, R heavy, Q and E roll, C hop back |
 | Space Race | boost | double boost | F handbrake, Q and E push, X weapon, C camera, R mirror |
 

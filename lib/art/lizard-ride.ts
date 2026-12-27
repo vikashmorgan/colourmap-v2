@@ -151,7 +151,17 @@ const SNOUT = 1.5;
 
 /** The crabs, the scorpions (scorpion.ts), and in the Lizard Rider game the termites too, with the
  * mounds they pour out of, and Emperor Tantrum with his lobster (tantrum-boss.ts). */
-export type FoeKind = CrabKind | 'mason' | 'warden' | 'nest' | 'scorpion' | 'lobster' | 'emperor';
+export type FoeKind =
+  | CrabKind
+  | 'mason'
+  | 'warden'
+  | 'nest'
+  | 'scorpion'
+  | 'lobster'
+  | 'emperor'
+  // The lizard men of the desert, and their chief whom nothing hurts: only in the story.
+  | 'lizardman'
+  | 'chief';
 export const FOES: Record<FoeKind, CrabSpec> = {
   ...CRABS,
   mason: { hp: 4, speed: 5.6, r: 1.5, mid: 1.4, reach: 3.2, shove: 2.5 },
@@ -160,7 +170,11 @@ export const FOES: Record<FoeKind, CrabSpec> = {
   scorpion: { hp: 30, speed: 0, r: 2.2, mid: 1.6, reach: 0, shove: 6 },
   lobster: { hp: 120, speed: 0, r: 3, mid: 2.2, reach: 0, shove: 7 },
   emperor: { hp: 50, speed: 0, r: 1.5, mid: 1.7, reach: 0, shove: 4 },
+  lizardman: { hp: 16, speed: 4.6, r: 1.1, mid: 1.5, reach: 2.6, shove: 1.6 },
+  chief: { hp: 100, speed: 4.4, r: 1.3, mid: 2, reach: 3.2, shove: 5 },
 };
+/** Seconds a lizard man takes to go down and into the sand. */
+export const FALL_TIME = 1.8;
 const isBoss = (c: Foe) => c.kind === 'lobster' || c.kind === 'emperor';
 export interface Foe extends Omit<Crab, 'kind' | 'state'> {
   kind: FoeKind;
@@ -202,6 +216,8 @@ export const BITE: Record<FoeKind, number> = {
   scorpion: 0,
   lobster: 18,
   emperor: 10,
+  lizardman: 9,
+  chief: 26,
 };
 export const MEND = 25;
 /** After a bite, seconds before the next can cost life. */
@@ -312,6 +328,8 @@ export interface Ride {
     flip: number | null;
     /** It has done its flip in this leap. */
     flipped: boolean;
+    /** It is not here: you cannot climb on, and it does not follow. */
+    away: boolean;
   };
   /** You, off the lizard: on foot, in a jump or on a snail. `y` is where your feet are. */
   you: { pos: Vec2; y: number; yaw: number; speed: number };
@@ -387,6 +405,7 @@ export function newRide(
       asked: false,
       flip: null,
       flipped: false,
+      away: false,
     },
     you: { pos: at, y: land.floor(...at), yaw, speed: 0 },
     wild: newHerd(land, { pos: at, yaw }, rand),
@@ -474,7 +493,7 @@ function inReachOf(r: Ride): Mount | null {
     if (Math.abs(at[1] - y) > JUMP.drop) return Number.POSITIVE_INFINITY;
     return Math.hypot(at[0] - x, at[2] - z);
   };
-  if (!r.riding && far('lizard') < reach) return 'lizard';
+  if (!r.riding && !r.lizard.away && far('lizard') < reach) return 'lizard';
   let best: Mount | null = null;
   let least: number = reach;
   for (const { id } of r.wild) {
@@ -796,6 +815,7 @@ function run(r: Ride, land: Land, x: number, y: number, dt: number) {
 /** On its own it comes after you, and waits at your side. */
 function follow(r: Ride, land: Land, dt: number) {
   const l = r.lizard;
+  if (l.away) return;
   const dx = r.you.pos[0] - l.pos[0];
   const dz = r.you.pos[1] - l.pos[1];
   const d = Math.hypot(dx, dz);
@@ -879,7 +899,7 @@ export function sandAt(land: Land, from: Vec3, dir: Vec3): number {
 
 /** His claws, or his blade, stop what comes along `dir`: only sparks fly. */
 function blocked(r: Ride, c: Foe, dir: Vec3): boolean {
-  if (!guarded(r.boss, c, dir)) return false;
+  if (c.kind !== 'chief' && !guarded(r.boss, c, dir)) return false;
   const pos = along(middle(c), dir, -FOES[c.kind].r);
   r.events.push({ type: 'boss', what: 'block', pos });
   return true;
@@ -1173,6 +1193,15 @@ function dig(r: Ride, land: Land, kind: FoeKind, at = ahead(r, land)): Foe {
   const c = bury(r, land, kind, at, deep);
   if (kind === 'nest') Object.assign(c, { brood: broodOf(r.wave), hatch: NEST.hatch });
   r.events.push({ type: 'dig', pos: [at[0], land.floor(...at), at[1]], kind: likeCrab(kind) });
+  return c;
+}
+
+/** One of them comes up out of the sand right at a place, as the story tells it to. */
+export function ambush(r: Ride, land: Land, kind: FoeKind, at: Vec2): Foe {
+  if (kind !== 'scorpion') return dig(r, land, kind, land.hold(at, 1.4));
+  const c = bury(r, land, kind, land.hold(at, 3), UNDER);
+  c.calm = true;
+  c.scorpion = newScorpion(c.hp);
   return c;
 }
 
@@ -1530,7 +1559,7 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
         r.popped++;
         return false;
       }
-      if (c.since < POP_TIME) return true;
+      if (c.since < (c.kind === 'lizardman' ? FALL_TIME : POP_TIME)) return true;
       r.popped++;
       r.events.push({ type: 'pop', pos: middle(c), kind: likeCrab(c.kind), id: c.id });
       return false;

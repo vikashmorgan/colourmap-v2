@@ -7,11 +7,12 @@ import { FIGHTS } from './fights';
 const root = join(__dirname, '../..');
 
 describe('the fights', () => {
-  it('are space combat, sword fights, the mound hunt and the lizard rider', () => {
+  it('are space combat, sword fights, the mound hunt, the radio tower and the lizard rider', () => {
     expect(FIGHTS.map((f) => f.name)).toEqual([
       'Space Combat',
       'Arena Sword Fights',
       'Mound Hunt',
+      'Radio Tower',
       'Lizard Rider',
     ]);
   });

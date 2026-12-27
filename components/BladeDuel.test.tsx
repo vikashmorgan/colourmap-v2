@@ -7,7 +7,8 @@ class FakeScene {
   static fail = false;
   pad = { x: 0, y: 0, guard: false, view: 0 };
   pressed: string[] = [];
-  duel: { lock: object | null } = { lock: null };
+  duel: Record<string, unknown> = { lock: null };
+  gaze = [0, 0];
   again = vi.fn();
   dispose = vi.fn();
   resize = vi.fn();
@@ -33,7 +34,18 @@ vi.mock('@/components/blade/arena-place', () => ({ arenaPlace }));
 const moundPlace = vi.hoisted(() => vi.fn((light: boolean) => ({ mound: light })));
 vi.mock('@/components/mound/place', () => ({ moundPlace }));
 
-import BladeDuel, { keyOf } from './BladeDuel';
+const towerPlace = vi.hoisted(() => vi.fn((_r: unknown, light: boolean) => ({ tower: light })));
+vi.mock('@/components/tower/place', () => ({ towerPlace }));
+const music = vi.hoisted(() => ({ start: vi.fn(), follow: vi.fn(), dispose: vi.fn() }));
+vi.mock('@/components/tower/music', () => ({
+  TowerMusic: class {
+    start = music.start;
+    follow = music.follow;
+    dispose = music.dispose;
+  },
+}));
+
+import BladeDuel, { ALONE, keyOf } from './BladeDuel';
 
 const status = (o: Partial<DuelStatus> = {}): DuelStatus => ({
   life: 1,
@@ -288,5 +300,65 @@ describe('the blade fight on screen', () => {
     );
     cleanup();
     expect(s.dispose).toHaveBeenCalled();
+  });
+});
+
+describe('the radio tower', () => {
+  const at = (stage: number, wait: number, pos: [number, number], foes: object[] = []) => ({
+    lock: null,
+    stage,
+    wait,
+    foes,
+    you: { pos },
+  });
+  async function climb(onDone?: () => void) {
+    render(<BladeDuel tower onDone={onDone} />);
+    await waitFor(() => expect(FakeScene.made).toHaveLength(1));
+    return FakeScene.made[0];
+  }
+
+  it('opens on its own mountain, whatever the address says, with its own music', async () => {
+    const s = await climb();
+    expect(s.opts.place?.('renderer')).toEqual({ tower: false });
+    expect(towerPlace).toHaveBeenCalledWith('renderer', false);
+    s.duel = at(0, -1, [0, 0], [{}]);
+    act(() => s.onStatus(status({ rival: 0.5 })));
+    expect(music.follow).toHaveBeenLastCalledWith({ fighting: true, won: false, out: false });
+    expect(screen.getByLabelText('The operator')).toBeTruthy();
+    fireEvent.pointerDown(window);
+    expect(music.start).toHaveBeenCalled();
+  });
+
+  it('puts the fight away once the last robot is down', async () => {
+    const s = await climb();
+    s.duel = at(3, 1, [0, 0]);
+    act(() => {
+      s.onStatus(status());
+      s.onEvents([{ type: 'open', stage: 4 }], {});
+    });
+    expect(screen.queryByRole('button', { name: 'Strike' })).toBeNull();
+    expect(screen.getByTestId('stage').textContent).toBe('The tower is yours');
+    act(() => s.onEvents([{ type: 'rise' }], {}));
+    expect(screen.getByTestId('dark').style.opacity).toBe('1');
+    await waitFor(() => expect(screen.getByTestId('dark').style.opacity).toBe('0'));
+  });
+
+  it('leaves you alone with the view, lets you look round, then offers the way down', async () => {
+    const done = vi.fn();
+    const s = await climb(done);
+    vi.useFakeTimers();
+    s.pad.y = 1;
+    s.duel = at(5, -1, [250, -9]);
+    act(() => s.onStatus(status({ over: 'won' })));
+    expect(s.pad.y).toBe(0);
+    expect(screen.queryByTestId('over')).toBeNull();
+    const view = screen.getByTestId('view');
+    fireEvent.pointerDown(view, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(view, { pointerId: 1, clientX: 0, clientY: 100 });
+    fireEvent.pointerUp(view, { pointerId: 1 });
+    expect(s.gaze[0]).toBeCloseTo(0.4);
+    act(() => vi.advanceTimersByTime(ALONE));
+    fireEvent.click(screen.getByRole('button', { name: 'Climb down' }));
+    expect(done).toHaveBeenCalledOnce();
   });
 });

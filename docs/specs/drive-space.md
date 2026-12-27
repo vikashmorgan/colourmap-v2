@@ -254,7 +254,7 @@ device (`drive.space.design`).
 | Category | Variations (first is the default) | Shown |
 | --- | --- | --- |
 | Your ship | Your Garage ship, Manta, Dart, Talon, Bracket, Cross, Saucer | on a turntable above the field, Jupiter behind |
-| Ship colour | Five metals and fifteen shades (Rounds 24, 40) | your ship on the turntable |
+| Ship colour | Five metals, fifteen shades (Rounds 24, 40), and sand, chrome and copper in one, the story's ship | your ship on the turntable |
 | Ship finish | Clean, Worn, Damaged | your ship on the turntable |
 | Ship hull | Black, Same metal, No hull | your ship on the turntable |
 | Ship reactors | Turbines, Open rings, Flat slits, Clusters, Four, One big | your ship on the turntable |

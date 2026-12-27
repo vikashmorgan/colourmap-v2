@@ -19,6 +19,10 @@ export async function POST(request: Request) {
   });
 
   if (error || !data.url) {
+    // The story says so itself (docs/specs/drive-story.md).
+    if (next === '/story') {
+      return NextResponse.redirect(new URL('/story?error=oauth_start_failed', request.url), 303);
+    }
     const loginUrl = new URL('/login', request.url);
 
     if (next !== '/') {
