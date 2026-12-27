@@ -49,8 +49,9 @@ interface Swing {
 
 /** Under this it stands (m/s). */
 const STILL = 0.15;
-/** Where walking turns into running, and running into a sprint: from, to. The speed a leg swings at on
+/** Where a stroll turns into a quick walk, walking into running, and running into a sprint: from, to. The speed a leg swings at on
  * its own, √(g × leg), is 1, so that somebody big starts to run later. */
+const BRISK = [0.6, 1.05] as const;
 const RUNS = [1.05, 1.7] as const;
 const SPRINTS = [1.9, 3] as const;
 /** How far the body goes up and down as it runs, and how much more in a sprint (for a leg of 1 m). */
@@ -59,8 +60,9 @@ const BOUNCE = { run: 0.035, sprint: 0.07 };
 const KICK = { run: 0.27, sprint: 0.2 };
 /** In the air a leg trails further behind, and then reaches further out in front (for a leg of 1 m). */
 const OPEN = { run: 0.05, sprint: 0.14 };
-/** Running, the feet work this much further back under the body (for a leg of 1 m). */
-const BEHIND = 0.1;
+/** The faster he goes, the further back the feet work: they land nearly under him and push off well
+ * behind, so that the body is ahead of the legs (added up, for a leg of 1 m). */
+const BEHIND = { brisk: 0.12, run: 0.05, sprint: 0.055 };
 /** Further than this in one go is a jump to another place, not a step (m); so is facing about. */
 const LEAP = 2.5;
 /** Where the loose foot rests: forward and out (for a leg of 1 m), and its toes turned out. */
@@ -95,6 +97,8 @@ export class Footfall {
   pace = 0;
   /** 0 walks, 1 runs: and on from there, 1 is a full sprint. Backwards it does neither. */
   run = 0;
+  /** 0 strolls, 1 walks quickly or runs. */
+  brisk = 0;
   sprint = 0;
   /** How far the body is over or under the middle of its bounce now (m). */
   rise = 0;
@@ -175,12 +179,15 @@ export class Footfall {
     const forward = this.way[0] * Math.sin(yaw) + this.way[1] * Math.cos(yaw) > 0;
     const swift = forward && moving ? this.speed / Math.sqrt(9.8 * this.leg) : 0;
     const settle = Math.min(1, dt * 9);
+    this.brisk += (between(swift, BRISK) - this.brisk) * settle;
     this.run += (between(swift, RUNS) - this.run) * settle;
     this.sprint += (between(swift, SPRINTS) - this.sprint) * settle;
 
     const long = this.stride();
     // The part of a stride a foot is down for: never further than the leg can reach.
-    const duty = Math.min(0.6, (mix(0.92, 1.14, this.sprint) * this.leg) / long);
+    const duty = Math.min(0.6, (mix(0.92, 1.08, this.sprint) * this.leg) / long);
+    const behind =
+      this.leg * (BEHIND.brisk * this.brisk + BEHIND.run * this.run + BEHIND.sprint * this.sprint);
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     const side = (i: number) => (i === 0 ? 1 : -1);
     const eased = (i: number) => (!moving && this.loose === i ? 1 : 0);
@@ -226,11 +233,7 @@ export class Footfall {
         const air = u >= duty;
         s1 = air ? (u - duty) / (1 - duty) : 1;
         // Where the body will be when it lands, and half of what it then goes over it.
-        const ahead =
-          (air ? 1 - u : 0) * long +
-          (duty * long) / 2 -
-          (air ? 0 : u * long) -
-          BEHIND * this.leg * this.run;
+        const ahead = (air ? 1 - u : 0) * long + (duty * long) / 2 - (air ? 0 : u * long) - behind;
         to = [to[0] + this.way[0] * ahead, to[1] + this.way[1] * ahead];
         if (air && !this.swings[i]) this.lift(i, s1, steps, floor);
       } else {
@@ -258,7 +261,8 @@ export class Footfall {
           const open =
             -this.leg *
             (OPEN.run * this.run + OPEN.sprint * this.sprint) *
-            Math.sin(Math.PI * 2 * k);
+            Math.sin(Math.PI * 2 * k) *
+            (k > 0.5 ? 0.6 : 1);
           const fx = mix(swing.at[0], to[0], e) + this.way[0] * open;
           const fz = mix(swing.at[2], to[1], e) + this.way[1] * open;
           const high = this.leg * (0.05 + 0.04 * this.pace);
@@ -302,7 +306,7 @@ export class Footfall {
   stand(x: number, z: number, yaw: number, floor: (x: number, z: number) => number) {
     this.last = [x, z];
     this.facing = yaw;
-    this.speed = this.pace = this.run = this.sprint = this.rise = 0;
+    this.speed = this.pace = this.brisk = this.run = this.sprint = this.rise = 0;
     this.walking = false;
     this.loose = null;
     this.swings = [null, null];
