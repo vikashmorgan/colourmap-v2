@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // No WebGL in tests: a renderer that draws nothing, the real scene graph and rules underneath.
 vi.mock('three', async (importOriginal) => {
@@ -22,7 +22,6 @@ vi.mock('three', async (importOriginal) => {
   return { ...three, WebGLRenderer: FakeRenderer, PMREMGenerator: FakePmrem };
 });
 
-import type { MainCape } from '@/lib/art/main-cape';
 import {
   archAt,
   DALI_ARCH,
@@ -298,34 +297,24 @@ describe('the mothership scene', () => {
     scene.dispose();
   });
 
-  describe('in a cape', () => {
-    // As on a phone, with less thread: cloth is slow to hang on the machine that counts coverage.
-    beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })));
-    afterEach(() => vi.unstubAllGlobals());
-    const caped = (cape: MainCape) => {
-      const canvas = document.createElement('canvas');
-      const scene = new MothershipScene(canvas, { who: 'yellow', cape, autoplay: false });
-      return { scene, cape: () => scene.scene.getObjectByName('cape') };
-    };
-
-    it('puts one on him on the spot', () => {
-      const { scene, cape } = caped('none');
-      expect(cape()).toBeUndefined();
-      scene.setCape('halfcape');
-      expect(cape()).toBeDefined();
-      scene.dispose();
-    });
-
-    it('keeps it when nothing changes, and takes it off when asked', () => {
-      const { scene, cape } = caped('halfcape');
-      const worn = cape();
-      expect(worn).toBeDefined();
-      scene.setCape('halfcape');
-      expect(cape()).toBe(worn);
-      scene.setCape('none');
-      expect(cape()).toBeUndefined();
-      scene.dispose();
-    });
+  it('puts a cape on him on the spot, and it stays when nothing changes', () => {
+    // The lighter robot of a phone: he is built anew for every cape.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const { scene } = make();
+    vi.unstubAllGlobals();
+    run(scene, 0.1);
+    scene.setWho('yellow');
+    const cape = () => scene.scene.getObjectByName('cape');
+    expect(cape()).toBeUndefined();
+    scene.setCape('torncape');
+    run(scene, 0.2);
+    const worn = cape();
+    expect(worn).toBeDefined();
+    scene.setCape('torncape');
+    expect(cape()).toBe(worn);
+    scene.setCape('none');
+    expect(cape()).toBeUndefined();
+    scene.dispose();
   });
 
   it('builds a corridor between two points', () => {
