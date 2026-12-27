@@ -86,7 +86,16 @@ describe('the party', () => {
 
   it('has everybody doing something', () => {
     const deeds = new Set(GUESTS.map((g) => g.deed));
-    expect([...deeds].sort()).toEqual(['cheer', 'dance', 'drink', 'lean', 'talk']);
+    expect([...deeds].sort()).toEqual([
+      'cheer',
+      'dance',
+      'drink',
+      'hair',
+      'laugh',
+      'talk',
+      'toast',
+      'turn',
+    ]);
     expect(GUESTS.some((g) => g.who === 'robot')).toBe(true);
   });
 
@@ -175,6 +184,9 @@ describe('what is said', () => {
   it('knows what you told the chief', () => {
     const lines = (['man', 'neither', 'unknown'] as const).map((a) => jackTalk(a).says[0]);
     expect(new Set([...lines, jackTalk().says[0]]).size).toBe(4);
+    // Only in the story did you come for the page with your name.
+    expect(jackTalk('man').choices.map((c) => c.id)).toEqual(['page', 'juice', 'fish']);
+    expect(jackTalk().choices.map((c) => c.id)).toEqual(['juice', 'fish', 'nothing']);
   });
 
   it('is seen from before him, on a wide and on a tall screen', () => {

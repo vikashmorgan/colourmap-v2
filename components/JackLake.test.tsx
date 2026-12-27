@@ -16,6 +16,7 @@ class FakeScene {
   onStatus: (s: LakeStatus) => void = () => {};
   answer = vi.fn();
   goOn = vi.fn();
+  roll = vi.fn();
   turnHead = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
@@ -97,6 +98,16 @@ describe('Jack\u2019s lake', () => {
     expect(onDone).toHaveBeenCalledOnce();
     cleanup();
     expect(score.dispose).not.toHaveBeenCalled();
+  });
+
+  it('rolls, by button and by key', async () => {
+    const s = await mount();
+    show(s);
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    fireEvent.keyDown(window, { code: 'KeyR', key: 'r' });
+    expect(s.roll).toHaveBeenCalledTimes(2);
+    show(s, { stage: 'jack', goal: null });
+    expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
   });
 
   it('walks and runs, by thumb and by key, and turns your head', async () => {

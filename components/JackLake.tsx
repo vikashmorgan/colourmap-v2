@@ -12,7 +12,7 @@ import type { LakeScene, LakeStatus } from '@/components/lake/scene';
 import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
-import { Answers, Bars, Goal, pill, Said, Stage, ThumbStick } from '@/components/story/hud';
+import { Answers, Bars, Goal, pill, round, Said, Stage, ThumbStick } from '@/components/story/hud';
 import { Score } from '@/components/story/score';
 import type { MainCharacter } from '@/lib/art/main-character';
 import type { Answer } from '@/lib/art/story';
@@ -65,6 +65,7 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (!e.repeat && k === 'enter') sceneRef.current?.goOn();
+      if (!e.repeat && k === 'r') sceneRef.current?.roll();
       keys.add(k);
       walk();
     };
@@ -206,6 +207,18 @@ export default function JackLake({ who, told, score, onLeave, onDone }: LakeMoun
               if (sceneRef.current) sceneRef.current.pad = { x, y, run };
             }}
           />
+          <button
+            type="button"
+            {...tap(() => sceneRef.current?.roll())}
+            style={{
+              ...round(72),
+              position: 'absolute',
+              right: 24,
+              bottom: 'calc(96px + env(safe-area-inset-bottom))',
+            }}
+          >
+            Roll
+          </button>
           <KeyLine game="storyTown" />
           {status.stage === 'free' && onDone && (
             <button type="button" {...tap(onDone)} style={go}>

@@ -1,10 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { GUESTS } from '@/lib/art/jack-lake';
-import { skin } from './kit';
-import { PEOPLE, Person, personShape } from './people';
+import { PEOPLE, personShape, poised } from './people';
 
-const mat = skin(null, false);
 const tall = (g: THREE.BufferGeometry) => {
   g.computeBoundingBox();
   const b = g.boundingBox as THREE.Box3;
@@ -17,7 +14,6 @@ describe('the people at the party', () => {
     expect(PEOPLE.some((p) => p.man) && PEOPLE.some((p) => !p.man)).toBe(true);
     const worn = PEOPLE.map((p) => [p.top, p.topColour, p.below, p.belowColour, p.hair].join());
     expect(new Set(worn).size).toBe(10);
-    for (const g of GUESTS) if (g.who !== 'robot') expect(PEOPLE[g.who]).toBeDefined();
   });
 
   it('stand on the floor at a grown height, light enough for a phone', () => {
@@ -52,35 +48,11 @@ describe('the people at the party', () => {
     ]);
   });
 
-  it('dance on the beat, turn their heads to you, and sip', () => {
-    const bones = (p: Person) => {
-      const out: THREE.Bone[] = [];
-      p.group.traverse((o) => {
-        if (o instanceof THREE.Bone) out.push(o);
-      });
-      return out.map((b) => b.rotation.toArray().slice(0, 3) as number[]);
-    };
-    const dancer = new Person(0, 'dance', mat, false);
-    dancer.update(1, null, 0.1);
-    const a = bones(dancer);
-    dancer.update(1.4, null, 0.1);
-    expect(bones(dancer)).not.toEqual(a);
-
-    const turned = (mirror: boolean) => {
-      const p = new Person(6, 'drink', mat, false);
-      if (mirror) p.mirror();
-      for (let i = 0; i < 40; i++) p.update(3, 0.8, 0.1);
-      p.group.updateMatrixWorld(true);
-      const way = new THREE.Vector3(0, 0, 1);
-      let sum = 0;
-      p.group.traverse((o) => {
-        if (o instanceof THREE.Bone) sum += way.clone().transformDirection(o.matrixWorld).x;
-      });
-      p.dispose();
-      return sum;
-    };
-    // To the same side, the other way round or not.
-    expect(turned(false)).toBeGreaterThan(0.3);
-    expect(turned(true)).toBeGreaterThan(0.3);
+  it('puts the weight on one hip, with feet and shoulders where they were', () => {
+    const at = new THREE.BufferAttribute(new Float32Array([0, 0.05, 0, 0, 0.93, 0, 0, 1.6, 0]), 3);
+    poised(new THREE.BufferGeometry().setAttribute('position', at));
+    expect(at.getX(0)).toBeCloseTo(0, 3);
+    expect(at.getX(1)).toBeLessThan(-0.02);
+    expect(at.getX(2)).toBeCloseTo(0, 2);
   });
 });

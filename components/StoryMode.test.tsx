@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, Step } from '@/lib/art/story';
 import type { CoverMount } from './CoverFight';
+import type { LakeMount } from './JackLake';
 
 const parts = vi.hoisted(() => ({
   start: vi.fn(),
@@ -15,6 +16,7 @@ const parts = vi.hoisted(() => ({
   },
   down: () => {},
   climb: null as null | CoverMount,
+  lake: null as null | LakeMount,
   outpost: null as null | { told?: Answer; onEnd: () => void; onLeave: () => void },
 }));
 vi.mock('./story/StoryOutpost', () => ({
@@ -27,6 +29,12 @@ vi.mock('./CoverFight', () => ({
   default: (p: CoverMount) => {
     parts.climb = p;
     return <p>climb {p.stage}</p>;
+  },
+}));
+vi.mock('./JackLake', () => ({
+  default: (p: LakeMount) => {
+    parts.lake = p;
+    return <p>lake</p>;
   },
 }));
 vi.mock('./story/score', () => ({
@@ -104,8 +112,14 @@ describe('story mode', () => {
     act(() => parts.climb?.onStage?.(4));
     expect(loadStory()?.step).toBe('top');
     act(() => parts.climb?.onDone?.());
+    expect(loadStory()).toMatchObject({ step: 'lake', who: 'neither' });
+    // The second mission: Jack has heard what you said, too.
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the lake' }));
+    expect(screen.getByText('lake')).toBeTruthy();
+    expect(parts.lake).toMatchObject({ who: 'yellow', told: 'neither' });
+    act(() => parts.lake?.onDone?.());
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
-    expect(loadStory()).toMatchObject({ step: 'done', who: 'neither' });
+    expect(loadStory()).toMatchObject({ step: 'guest', who: 'neither' });
   });
 
   it('goes on where you were, by name', async () => {
@@ -131,10 +145,10 @@ describe('story mode', () => {
   });
 
   it('shows the end again to whoever has been there', async () => {
-    saved({ step: 'done', run: 1 });
+    saved({ step: 'guest', run: 1 });
     render(<StoryMode />);
     await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The radio tower is yours/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?Crocodile Jack/ }));
     expect(screen.getByRole('heading', { name: 'To be continued' })).toBeTruthy();
   });
 
@@ -159,6 +173,16 @@ describe('story mode', () => {
     act(() => parts.climb?.onLeave?.());
     fireEvent.click(screen.getByRole('button', { name: /^Continue ?The Boss/ }));
     expect(screen.getByText('climb 3')).toBeTruthy();
+  });
+
+  it('takes whoever had won the tower on to the lake, and back there after leaving', async () => {
+    saved({ step: 'done', run: 1 });
+    render(<StoryMode />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: /^Continue ?The house on the lake/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the lake' }));
+    act(() => parts.lake?.onLeave?.());
+    expect(screen.getByRole('button', { name: /^Continue ?The house on the lake/ })).toBeTruthy();
   });
 
   it('leaves the outpost for the first screen, and goes on there', async () => {

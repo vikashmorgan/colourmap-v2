@@ -110,6 +110,7 @@ describe('the scene at the lake', () => {
   });
 
   it('shows his face while he talks, and holds you there', () => {
+    expect(s.roll()).toBe(false);
     s.pad = { x: 0, y: 1, run: true };
     run(1.5);
     expect(s.walker.pos).toEqual(BEFORE_JACK);
@@ -131,6 +132,17 @@ describe('the scene at the lake', () => {
     s.pad = { x: 0, y: -1, run: false };
     run(1);
     expect(s.walker.pos).not.toEqual(BEFORE_JACK);
+  });
+
+  it('lets you roll, back the way you came', () => {
+    run(1);
+    const from = [...s.walker.pos];
+    s.pad = { x: 0, y: -1, run: false };
+    expect(s.roll()).toBe(true);
+    s.pad = { x: 0, y: 0, run: false };
+    run(1);
+    expect(s.walker.roll).toBeNull();
+    expect(Math.hypot(s.walker.pos[0] - from[0], s.walker.pos[1] - from[1])).toBeGreaterThan(2);
   });
 
   it('hides a guest who would stand between you and the camera', () => {

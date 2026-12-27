@@ -92,7 +92,12 @@ One line of story runs through these steps. Every step but the crash can be play
 9. **The first mission: the radio tower.** Asked 2026-12-27 for "game link and first mission and story
    mode. Make sure it plays with character I made. Save checkpoints." The way up the mountain from cover
    (`drive-tower-cover.md`), as your robot: four stretches of the Robot Mafia, then up the tower and
-   out to the view. **Go on** there ends what is made so far.
+   out to the view.
+10. **The second mission: the house on the lake.** Chosen by Vikash 2026-12-27: Crocodile Jack's lake comes
+   right after the radio tower, and you talk to Jack first. A page of words: the tower's book of names is
+   there, but your page was torn out and sold to him. Then his lake (`drive-jack-lake.md`), as your robot. He
+   has heard what you told the chief, you may ask for the page, and he wants something for it. After that you
+   look round as long as you like. **Go on** there ends what is made so far. No fight there yet.
 
 - **How they hold themselves.** Each lizard man has a stance of his own. The bare one is folded low over
   his front leg, blade back. The one with the scarf has his weight on one hip and his cleaver over his
@@ -146,7 +151,8 @@ them at the foot of the screen (`docs/specs/drive-keys.md`).
 ## Saving
 
 - The step you have reached is kept on the device after every step (`drive.story`). On the mountain every
-  stretch you win is a step of its own, and so is the tower once it is yours. **Leave**, there from
+  stretch you win is a step of its own, and so are the lake and what comes after it. A story that had
+  already won the tower goes on to the lake. **Leave**, there from
   the first fight on, goes back to the first screen and loses nothing but the stretch you are in.
   Coming back, the first screen says **Continue**, with the step's name, and offers to start over;
   that asks once more, so one tap cannot lose a story.

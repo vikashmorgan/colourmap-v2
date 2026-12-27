@@ -91,8 +91,18 @@ const pair = (a: number, r: number, gap: number): Post[] => {
   const [p, q] = [guest(a - gap, r, [0, 0]), guest(a + gap, r, [0, 0])];
   return [guest(a - gap, r, [q.x, q.z]), guest(a + gap, r, [p.x, p.z])];
 };
-export type Deed = 'dance' | 'cheer' | 'drink' | 'talk' | 'lean';
-/** One of the party: a person of people.ts by number, or a robot in an evening coat. */
+export type Deed =
+  | 'dance'
+  | 'cheer'
+  | 'drink'
+  | 'talk'
+  | 'lean'
+  /** A hand through the hair; a laugh; a slow look over the shoulder; the glass raised to you. */
+  | 'hair'
+  | 'laugh'
+  | 'turn'
+  | 'toast';
+/** One of the party: a person of people.ts by number, from 10 on a woman of cyborgs.ts, or a robot in an evening coat. */
 export interface PartyGuest extends Post {
   who: number | 'robot';
   deed: Deed;
@@ -120,14 +130,14 @@ export const GUESTS: PartyGuest[] = [
   as(inRing(-2.95), 1, 'cheer'),
   as(inRing(2.15), 2, 'dance', true),
   as(inRing(1.0), 9, 'cheer'),
-  as(talkA, 3, 'talk'),
-  as(talkB, 'robot', 'drink'),
-  as(sipA, 4, 'drink'),
+  as(talkA, 11, 'laugh'),
+  as(talkB, 13, 'toast'),
+  as(sipA, 12, 'turn'),
   as(sipB, 5, 'talk', true),
-  as(guest(0.95, 5.2, [DESK.x, DESK.z]), 'robot', 'drink'),
-  as(guest(-1.0, 5.3, [DESK.x, DESK.z]), 6, 'drink'),
-  as(guest(-1.9, 14.9, [-60, -30]), 'robot', 'drink'),
-  as(guest(-0.55, 14.9, [0, 24]), 7, 'lean'),
+  as(guest(0.95, 5.2, [DESK.x, DESK.z]), 15, 'drink'),
+  as(guest(-1.0, 5.3, [DESK.x, DESK.z]), 'robot', 'drink'),
+  as(guest(-1.9, 14.9, [-60, -30]), 14, 'dance'),
+  as(guest(-0.55, 14.9, [0, 24]), 10, 'hair'),
 ];
 
 /** A lamp boat going slowly round: its middle, how wide it goes, how fast, and where it began. */
@@ -142,9 +152,9 @@ export interface Boat {
   guests: (number | 'robot')[];
 }
 export const BOATS: Boat[] = [
-  { x: -34, z: 20, rx: 9, rz: 14, pace: 0.05, from: 0.4, guests: [8, 'robot'] },
-  { x: 38, z: 4, rx: 10, rz: 18, pace: -0.042, from: 2.6, guests: ['robot'] },
-  { x: -20, z: -62, rx: 34, rz: 9, pace: 0.03, from: 1.2, guests: [9, 'robot'] },
+  { x: -34, z: 20, rx: 9, rz: 14, pace: 0.05, from: 0.4, guests: [3, 'robot'] },
+  { x: 38, z: 4, rx: 10, rz: 18, pace: -0.042, from: 2.6, guests: [7] },
+  { x: -20, z: -62, rx: 34, rz: 9, pace: 0.03, from: 1.2, guests: [4] },
 ];
 export function boatAt(b: Boat, t: number): Post {
   const a = b.from + t * b.pace;
@@ -223,6 +233,15 @@ const HEARD: Record<Answer, string> = {
     'You don’t know what you are, I am told. Have a drink. It has helped others not to mind.',
 };
 
+/** In the story you came for something (`SOUTH` in story.ts). */
+const PAGE: Choice = {
+  id: 'page',
+  text: 'A page from the tower. With my name on it.',
+  reply:
+    'I buy pages, I don’t read them. Yours is here somewhere. Bring me something I don’t have, and I will look.',
+};
+
+/** What he says; `told` is only known in the story. */
 export function jackTalk(told?: Answer): Talk {
   return {
     who: JACK_NAME,
@@ -232,6 +251,7 @@ export function jackTalk(told?: Answer): Talk {
       'So. What do you want from me?',
     ],
     choices: [
+      ...(told ? [PAGE] : []),
       {
         id: 'juice',
         text: 'What is in the pipes?',
@@ -242,11 +262,15 @@ export function jackTalk(told?: Answer): Talk {
         text: 'Are those piranhas?',
         reply: 'Colleagues. I like them for their honest appetite.',
       },
-      {
-        id: 'nothing',
-        text: 'Nothing. I am only looking.',
-        reply: 'Then you are the most expensive guest I have.',
-      },
+      ...(told
+        ? []
+        : [
+            {
+              id: 'nothing',
+              text: 'Nothing. I am only looking.',
+              reply: 'Then you are the most expensive guest I have.',
+            },
+          ]),
     ],
     after: ['Look round. Touch nothing gold. I count it before I sleep, and I sleep badly.'],
   };

@@ -44,6 +44,9 @@ export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export class Kit {
   private parts: THREE.BufferGeometry[] = [];
 
+  /** `fine`: for a computer, not for a phone; whoever adds pieces may ask. */
+  constructor(readonly fine = true) {}
+
   /** `tinted`: the piece keeps the colours it brings. */
   add(geo: THREE.BufferGeometry, stuff: Stuff, at?: THREE.Matrix4, tinted = false): this {
     const g = geo.index ? geo.clone() : indexed(geo.clone());

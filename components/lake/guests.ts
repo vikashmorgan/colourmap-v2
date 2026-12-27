@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { body, egg, rod, type Solid, skinOf } from '@/components/dali/solids';
 import { type Boat, boatAt } from '@/lib/art/jack-lake';
 import { bend, hoop, Kit, place, STUFF, type Stuff, tube, V } from './kit';
-import { Person } from './people';
+import { Person } from './person';
 
 const COATS = ['#5a1512', '#1a2438', '#7a5a24', '#2a1a30', '#24382a', '#c8b48c'];
 const METALS: Stuff[] = [STUFF.silver, STUFF.brass, STUFF.black];

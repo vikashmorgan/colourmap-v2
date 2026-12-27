@@ -131,7 +131,7 @@ describe('the desert', () => {
   it('takes the player’s own keys, lists them, and lets you leave', async () => {
     localStorage.setItem('games.keys', '{"story":{"fire":"KeyP"}}');
     const s = await mount();
-    expect(screen.getByTestId('keys').textContent).toBe(
+    expect((await screen.findByTestId('keys')).textContent).toBe(
       'WASD or arrows walk · P fire · R roll · G weapon',
     );
     fireEvent.keyDown(window, { code: 'KeyP', key: 'p' });

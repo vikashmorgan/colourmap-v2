@@ -8,9 +8,11 @@ import * as THREE from 'three';
 import { crocodileJack, idle, JACK_POSES } from '@/components/croc/jack';
 import { groundBlob } from '@/components/drive/vehicles';
 import { buildYou, type RebelView } from '@/components/mothership/rebels';
+import { onFoot } from '@/components/mothership/tumble';
 import { letGo } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import { later, Slices } from '@/components/space/slices';
+import { Walker as Feet } from '@/components/space/walker';
 import type { Aim } from '@/components/story/hud';
 import type { TowerRobot } from '@/components/tower/robots';
 import {
@@ -39,6 +41,7 @@ import {
 import type { MainCape } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
 import type { Choice } from '@/lib/art/outpost-tale';
+import { dropRoll, startRoll } from '@/lib/art/roll';
 import {
   budgetFrame,
   type FrameBudget,
@@ -54,7 +57,7 @@ import { Shoal } from './fish';
 import { Boats, Guest, type Reveller } from './guests';
 import { type Clock, jackHouse } from './house';
 import { skin } from './kit';
-import { Person } from './people';
+import { Person } from './person';
 import { palms, villas } from './shore';
 import { lakeWater, MOON, nightSky, shoreSand } from './water';
 
@@ -97,6 +100,7 @@ export class LakeScene {
   private skin: THREE.Material;
   private clock: Clock = { value: 0 };
   private you: RebelView;
+  private feet: Feet;
   private jack: TowerRobot | null = null;
   private shoal: Shoal | null = null;
   private boats: Boats | null = null;
@@ -141,6 +145,8 @@ export class LakeScene {
     this.light();
     this.you = buildYou(opts.who ?? 'yellow', this.env, !this.phone, opts.cape ?? 'none');
     this.you.group.scale.setScalar(YOUR_SCALE);
+    const { leg, wide } = this.you.build;
+    this.feet = new Feet({ leg: leg * YOUR_SCALE, wide: wide * YOUR_SCALE }, { floor: groundAt });
     this.scene.add(nightSky(), this.you.group);
     const blob = groundBlob('#000000', 2.4, 2.4, false, 0.6);
     this.blobs = new THREE.InstancedMesh(
@@ -293,12 +299,19 @@ export class LakeScene {
     if (!stage) return;
     this.pad = { x: 0, y: 0, run: false };
     if (stage === 'jack') {
+      dropRoll(this.walker);
+      this.walker.speed = 0;
       this.walker.pos = [...BEFORE_JACK];
       this.walker.yaw = Math.atan2(JACK.x - BEFORE_JACK[0], JACK.z - BEFORE_JACK[1]);
     }
     this.aside = this.lift = 0;
     this.snapCamera();
     this.onStage(stage);
+  }
+
+  /** Rolls the way the stick points; not while Jack speaks. */
+  roll(): boolean {
+    return this.drawn && this.tale.stage !== 'jack' && startRoll(this.walker, this.pad);
   }
 
   goOn() {
@@ -313,13 +326,13 @@ export class LakeScene {
 
   private drawPeople(dt: number) {
     const t = this.clock.value;
-    const { pos, yaw, speed } = this.walker;
+    const { pos, yaw, roll } = this.walker;
     const y = groundAt(...pos);
     const at = new THREE.Matrix4();
     this.you.group.position.set(pos[0], y, pos[1]);
-    this.you.group.rotation.y = yaw;
+    this.you.group.rotation.set(0, yaw, 0);
     this.you.group.visible = this.boom > 2.4;
-    this.you.update(t, Math.min(1, Math.abs(speed) / 6));
+    onFoot(this.you, this.feet, roll, t, dt);
     this.you.flow(dt);
     this.lamp.position.set(
       pos[0] - Math.sin(yaw + 0.9) * 3.4,
@@ -422,7 +435,8 @@ export class LakeScene {
     }
     if (this.drawn) this.opened = (walks ? Math.max(this.opened, OPENING.hold) : this.opened) + dt;
     const w = this.want();
-    this.camAt.lerp(w.at, Math.min(1, dt * 7));
+    // A roll toward the camera must not end under it.
+    this.camAt.lerp(w.at, Math.min(1, dt * (this.walker.roll ? 14 : 7)));
     this.look.lerp(w.look, Math.min(1, dt * 9));
     this.aim(w.fov);
   }

@@ -21,7 +21,8 @@ export const STEPS = [
   'ledge',
   'boss',
   'top',
-  'done',
+  'lake',
+  'guest',
 ] as const;
 export type Step = (typeof STEPS)[number];
 export const STEP_NAMES: Record<Step, string> = {
@@ -39,7 +40,8 @@ export const STEP_NAMES: Record<Step, string> = {
   ledge: 'The Boxer’s ledge',
   boss: 'The Boss',
   top: 'Up the tower',
-  done: 'The radio tower is yours',
+  lake: 'The house on the lake',
+  guest: 'Crocodile Jack’s guest',
 };
 /** The first mission, by the stretches of the way up (lib/art/cover-fight.ts): a save for each. */
 export const CLIMB = ['tower', 'bend', 'ledge', 'boss', 'top'] as const satisfies Step[];
@@ -344,13 +346,17 @@ export interface Line {
   who?: string;
 }
 
-/** Between the pirates' fire and the mountain, and once the tower is yours. */
+/** Between the pirates' fire and the mountain; between the tower and the lake; and after Jack. */
 export const ROAD = [
   'He went back in to his lamp. Somebody has to be home when people turn up.',
   'I had no name, a small gun and a red light to walk at. Men have started with less.',
 ];
-export const TOWER_WON =
-  'The machines are quiet. Under the quiet there is one tone, and it does not come from Mars.';
+export const SOUTH = [
+  'The machines were quiet. The tower had kept its book of names for forty years, and my page was torn out.',
+  'Sold, it said there. To Crocodile Jack, at the house on the lake.',
+];
+export const JACK_MET =
+  'He had my page, and he had never read it. I stood there with his music behind me and looked at the water.';
 
 /** What the chief is called over his words. */
 export const CHIEF_NAME = 'The chief';

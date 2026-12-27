@@ -11,10 +11,10 @@ import type { Deed } from '@/lib/art/jack-lake';
 import { hoop, Kit, place, STUFF, type Stuff, tube } from './kit';
 
 /** They are drawn 1.75 high, and stand 3 m tall as everybody here. */
-const SIZE = 1.68;
-const [HIPS, CHEST, HEAD, LEFT, RIGHT] = [0, 1, 2, 3, 4];
-const WAIST = 1.06;
-const NECK = 1.47;
+export const SIZE = 1.68;
+export const [HIPS, CHEST, HEAD, LEFT, RIGHT] = [0, 1, 2, 3, 4];
+export const WAIST = 1.06;
+export const NECK = 1.47;
 
 type Top = 'crop' | 'suit' | 'band' | 'shirt' | 'open';
 type Below = 'trousers' | 'wrap' | 'high' | 'trunks';
@@ -129,28 +129,34 @@ export const PEOPLE: Look[] = [
   },
 ];
 
-const SOFT = -1;
+export const SOFT = -1;
 const SKIN = { metal: 0, rough: 0.5, wood: SOFT };
-const CLOTH = { metal: 0, rough: 0.74, wood: SOFT };
-const JUICE: Stuff = { colour: '#e27a12', metal: 0, rough: 0.12, glow: 0.45 };
+export const CLOTH = { metal: 0, rough: 0.74, wood: SOFT };
+export const JUICE: Stuff = { colour: '#e27a12', metal: 0, rough: 0.12, glow: 0.45 };
 const LIPS = new THREE.Color('#8f2b26');
-const box = (at: P3, r: number): [P3, P3] => [
+export const box = (at: P3, r: number): [P3, P3] => [
   [at[0] - r, at[1] - r, at[2] - r],
   [at[0] + r, at[1] + r, at[2] + r],
 ];
-const W: [P3, P3] = [
+export const W: [P3, P3] = [
   [-0.42, -0.01, -0.34],
   [0.42, 1.62, 0.36],
 ];
 
 /** Only what of a solid lies between two heights. */
-const between =
+export const between =
   (f: Solid, lo: number, hi: number, more = 0): Solid =>
   (x, y, z) =>
     Math.max(f(x, y, z) - more, lo - y, y - hi);
 
 /** A ring laid on a body: its height round the turn (0: in front), how far off, how thick. */
-function laid(f: Solid, high: (a: number) => number, off: number, thick: number) {
+export function laid(
+  f: Solid,
+  high: (a: number) => number,
+  off: number,
+  thick: number,
+  steps = 96,
+) {
   const pts = Array.from({ length: 48 }, (_, i) => {
     const a = (i / 48) * Math.PI * 2;
     const y = high(a);
@@ -158,7 +164,13 @@ function laid(f: Solid, high: (a: number) => number, off: number, thick: number)
     for (let n = 0; n < 40; n++) d -= (f(Math.sin(a) * d, y, Math.cos(a) * d) - off) * 0.8;
     return new THREE.Vector3(Math.sin(a) * d, y, Math.cos(a) * d);
   });
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, thick, 6, true);
+  return new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(pts, true),
+    steps,
+    thick,
+    steps < 96 ? 4 : 6,
+    true,
+  );
 }
 
 /** A chain round the neck: down to `low` in front, and up over the shoulders to the nape. */
@@ -175,7 +187,7 @@ function chain(f: Solid, low: number, thick: number) {
 }
 
 /** Cloth falling along a line: folds that deepen toward its end. */
-const falls = (a: P3, b: P3, r0: number, r1: number, folds: number, deep: number): Solid => {
+export const falls = (a: P3, b: P3, r0: number, r1: number, folds: number, deep: number): Solid => {
   const straight = rod(a, b, r0, r1);
   return (x, y, z) => {
     const t = Math.max(0, Math.min(1, (y - a[1]) / (b[1] - a[1])));
@@ -186,7 +198,7 @@ const falls = (a: P3, b: P3, r0: number, r1: number, folds: number, deep: number
   };
 };
 
-function torso(man: boolean): Solid {
+export function torso(man: boolean): Solid {
   return man
     ? body([
         [egg([0, 0.95, 0], [0.162, 0.13, 0.11]), 0],
@@ -198,23 +210,27 @@ function torso(man: boolean): Solid {
         [rod([0, 1.4, -0.02], [0, 1.56, -0.002], 0.06, 0.054), 0.06],
       ])
     : body([
-        [egg([0, 0.94, -0.006], [0.166, 0.13, 0.112]), 0],
-        [egg([0, 1.13, 0], [0.108, 0.15, 0.084]), 0.1],
-        [egg([0, 1.3, -0.004], [0.138, 0.145, 0.095]), 0.08],
-        [egg([0, 1.285, 0.05], [0.112, 0.062, 0.058]), 0.07],
-        [rod([-0.138, 1.415, -0.015], [0.138, 1.415, -0.015], 0.04), 0.065],
+        // An athletic figure: the pelvis with the seat behind, a waist, the ribs, the chest.
+        [egg([0, 0.95, 0], [0.158, 0.118, 0.098]), 0],
+        [egg([0.07, 0.907, -0.043], [0.079, 0.08, 0.068]), 0.05],
+        [egg([-0.07, 0.907, -0.043], [0.079, 0.08, 0.068]), 0.05],
+        [egg([0, 1.12, -0.004], [0.099, 0.15, 0.076]), 0.1],
+        [egg([0, 1.3, -0.008], [0.13, 0.14, 0.09]), 0.08],
+        [egg([0.062, 1.276, 0.052], [0.062, 0.062, 0.054]), 0.045],
+        [egg([-0.062, 1.276, 0.052], [0.062, 0.062, 0.054]), 0.045],
+        [rod([-0.142, 1.41, -0.018], [0.142, 1.41, -0.018], 0.038), 0.07],
         [rod([0, 1.4, -0.02], [0, 1.56, -0.004], 0.043, 0.039), 0.06],
       ]);
 }
 
 /** One leg: hip, knee, ankle, and which way the toes point (0: straight ahead). */
-interface Leg {
+export interface Leg {
   hip: P3;
   knee: P3;
   ankle: P3;
   toes: number;
 }
-const STAND: Record<'easy' | 'wide' | 'cross', [Leg, Leg]> = {
+export const STAND: Record<'easy' | 'wide' | 'cross', [Leg, Leg]> = {
   /** The weight on one leg, the other knee let go. */
   easy: [
     { hip: [0.085, 0.89, 0], knee: [0.118, 0.5, 0.08], ankle: [0.15, 0.125, 0.045], toes: 0.5 },
@@ -240,7 +256,7 @@ const STAND: Record<'easy' | 'wide' | 'cross', [Leg, Leg]> = {
   ],
 };
 
-const legOf = ({ hip, knee, ankle, toes }: Leg, man: boolean): Solid => {
+export const legOf = ({ hip, knee, ankle, toes }: Leg, man: boolean): Solid => {
   const k = man ? 1.12 : 1;
   const mid = (u: number): P3 =>
     [0, 1, 2].map((i) => knee[i] + (ankle[i] - knee[i]) * u) as unknown as P3;
@@ -258,7 +274,7 @@ const legOf = ({ hip, knee, ankle, toes }: Leg, man: boolean): Solid => {
 };
 
 /** A heeled sandal, or a loafer. */
-function shoe(k: Kit, { ankle, toes }: Leg, man: boolean, stuff: Stuff, h: number) {
+export function shoe(k: Kit, { ankle, toes }: Leg, man: boolean, stuff: Stuff, h: number) {
   const at = (far: number, y: number): P3 => [
     ankle[0] + Math.sin(toes) * far,
     y,
@@ -290,8 +306,8 @@ function shoe(k: Kit, { ankle, toes }: Leg, man: boolean, stuff: Stuff, h: numbe
 
 /** Where the hands are, from the left shoulder's side: elbow, then wrist. */
 type Arm = [P3, P3];
-type Hold = 'glass' | 'hip' | 'up' | 'rail' | 'tell' | 'low';
-const ARMS: Record<Hold, Arm> = {
+export type Hold = 'glass' | 'hip' | 'hair' | 'up' | 'rail' | 'tell' | 'low';
+export const ARMS: Record<Hold, Arm> = {
   glass: [
     [0.235, 1.16, 0.0],
     [0.17, 1.225, 0.205],
@@ -299,6 +315,10 @@ const ARMS: Record<Hold, Arm> = {
   hip: [
     [0.37, 1.19, -0.1],
     [0.185, 1.035, 0.0],
+  ],
+  hair: [
+    [0.345, 1.6, 0.03],
+    [0.15, 1.7, 0.035],
   ],
   up: [
     [0.33, 1.52, 0.06],
@@ -317,16 +337,27 @@ const ARMS: Record<Hold, Arm> = {
     [0.255, 0.915, 0.03],
   ],
 };
-const HANDS: Record<Deed, [Hold, Hold]> = {
+export const HANDS: Record<Deed, [Hold, Hold]> = {
   dance: ['up', 'glass'],
   cheer: ['up', 'up'],
   drink: ['hip', 'glass'],
   talk: ['tell', 'glass'],
   lean: ['rail', 'glass'],
+  hair: ['hair', 'glass'],
+  laugh: ['tell', 'glass'],
+  turn: ['hip', 'glass'],
+  toast: ['hip', 'glass'],
 };
 
+/** Which way a hand reaches: on as the forearm goes, or bent round the hip or into the hair. */
+export function reachOf(name: Hold, s: number, d: THREE.Vector3): THREE.Vector3 {
+  if (name === 'hip') return new THREE.Vector3(-s * 0.35, -0.42, 0.84).normalize();
+  if (name === 'hair') return new THREE.Vector3(-s * 0.3, 0.3, -0.9).normalize();
+  return d;
+}
+
 /** A hand at the wrist, reaching the way the forearm goes; `n` is where the palm looks. */
-function handOf(
+export function handOf(
   wrist: THREE.Vector3,
   d: THREE.Vector3,
   n: THREE.Vector3,
@@ -364,7 +395,7 @@ function handOf(
 }
 
 /** Fingers closed round a glass that stands at `at`; the hand comes from the direction `from`. */
-function grip(k: Kit, at: THREE.Vector3, from: number, s: number, skin: Stuff, w: number) {
+export function grip(k: Kit, at: THREE.Vector3, from: number, s: number, skin: Stuff, w: number) {
   for (let i = 0; i < 4; i++) {
     const long = [2.7, 2.9, 2.75, 2.3][i];
     const finger = new THREE.TorusGeometry(0.038, 0.0092 * w, 8, 14, long).rotateX(-Math.PI / 2);
@@ -572,13 +603,14 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
     }
     const palm: Record<Exclude<Hold, 'glass'>, P3> = {
       hip: [-s, 0.1, -0.2],
+      hair: [-s, -0.1, -0.3],
       up: [-s * 0.4, 0, 1],
       rail: [0, -0.4, 1],
       tell: [-s * 0.5, 1, 0.1],
       low: [-s, 0, 0],
     };
     // On the hip the fingers lie forward round the waist.
-    const reach = name === 'hip' ? new THREE.Vector3(-s * 0.35, -0.42, 0.84).normalize() : d;
+    const reach = reachOf(name, s, d);
     const n = new THREE.Vector3(...palm[name]);
     n.addScaledVector(reach, -n.dot(reach)).normalize();
     const f = handOf(at, reach, n, w, s > 0 ? 1 : -1);
@@ -589,12 +621,13 @@ export function personShape(look: Look, deed: Deed, fine: boolean): THREE.Buffer
   });
 
   headOf(kits[HEAD], look, skin, fine);
-  return joined(kits.map((k) => k.done()));
+  const g = joined(kits.map((k) => k.done()));
+  return man ? g : poised(g);
 }
 
 /** The head is drawn a little small, and put on a little larger, about the neck. */
 const LARGER = 1.09;
-const headAt = (m = new THREE.Matrix4()) =>
+export const headAt = (m = new THREE.Matrix4()) =>
   place(0, 1.5 * (1 - LARGER), -0.006, 0, LARGER).multiply(m);
 
 /** One lens and its rim: a cat's eye, or a pilot's drop. */
@@ -750,7 +783,20 @@ function headOf(k: Kit, look: Look, skin: Stuff, fine: boolean) {
 }
 
 /** The pieces of the five bones as one shape that knows them. */
-function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+/** The weight on her right leg: the pelvis goes out over it and stands higher there, and the ribs come
+ * back over the middle, as statues have stood since the Greeks. */
+export function poised(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const [x, y] = [p.getX(i), p.getY(i)];
+    const out = Math.exp(-(((y - 0.93) / 0.25) ** 2));
+    const tilt = Math.exp(-(((y - 0.95) / 0.17) ** 2)) * Math.max(-0.2, Math.min(0.2, x));
+    p.setXY(i, x - 0.034 * out, y - 0.13 * tilt);
+  }
+  return g;
+}
+
+export function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   parts.forEach((g, bone) => {
     const n = g.attributes.position.count;
     const index = new Uint16Array(n * 4);
@@ -765,96 +811,4 @@ function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const g = mergeGeometries(parts);
   for (const p of parts) p.dispose();
   return g;
-}
-
-export class Person {
-  readonly group = new THREE.Group();
-  private bones: THREE.Bone[];
-  private seen = 0;
-
-  constructor(
-    private nr: number,
-    private deed: Deed,
-    skin: THREE.Material,
-    fine: boolean,
-  ) {
-    const look = PEOPLE[nr % PEOPLE.length];
-    const side = look.man ? 0.205 : 0.158;
-    const at: P3[] = [
-      [0, 0, 0],
-      [0, WAIST, 0],
-      [0, NECK, -0.01],
-      [side, 1.405, -0.01],
-      [-side, 1.405, -0.01],
-    ];
-    const bones = at.map(() => new THREE.Bone());
-    const from = [HIPS, HIPS, CHEST, CHEST, CHEST];
-    bones.forEach((b, i) => {
-      if (!i) return;
-      const p = at[from[i]];
-      b.position.set(at[i][0] - p[0], at[i][1] - p[1], at[i][2] - p[2]);
-      bones[from[i]].add(b);
-    });
-    this.bones = bones;
-    const mesh = new THREE.SkinnedMesh(personShape(look, deed, fine), skin);
-    mesh.add(bones[0]);
-    mesh.updateMatrixWorld(true);
-    mesh.bind(new THREE.Skeleton(bones));
-    // Round every pose, dancing too: whoever is not in the picture is not drawn.
-    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.35);
-    this.group.add(mesh);
-    this.group.scale.setScalar(SIZE * (look.man ? 1.04 : 0.97 + 0.02 * (nr % 3)));
-  }
-
-  /** The other way round, as in a mirror. */
-  mirror() {
-    this.group.scale.x *= -1;
-  }
-
-  update(t: number, look: number | null, dt: number) {
-    const [hips, chest, head, left, right] = this.bones;
-    const s = t + this.nr * 1.7;
-    const turn =
-      look === null
-        ? 0.2 * Math.sin(s * 0.4)
-        : Math.max(-1, Math.min(1, look)) * Math.sign(this.group.scale.x);
-    this.seen += (turn - this.seen) * Math.min(1, dt * 2.5);
-    if (this.deed === 'dance' || this.deed === 'cheer') {
-      // On the beat, from foot to foot; the raised arm goes the other way.
-      const b = t * 5.4 + (this.nr % 2) * Math.PI;
-      const half = Math.sin(b / 2);
-      hips.position.set(half * 0.035, 0, 0);
-      hips.rotation.set(0, half * 0.24, -half * 0.05);
-      chest.rotation.set(0.03 * Math.sin(b), -half * 0.34, half * 0.09);
-      head.rotation.set(0.07 * Math.sin(b), this.seen * 0.5, -half * 0.06);
-      left.rotation.set(0.14 * Math.sin(b), 0, -half * 0.26);
-      if (this.deed === 'cheer') right.rotation.set(0.14 * Math.cos(b), 0, -half * 0.26 + 0.1);
-      else right.rotation.set(-0.1 * Math.sin(b), half * 0.12, 0);
-      return;
-    }
-    const breath = Math.sin(s * 1.5);
-    hips.rotation.z = 0.012 * Math.sin(s * 0.5);
-    chest.rotation.set(
-      (this.deed === 'lean' ? -0.1 : 0) + 0.01 * breath,
-      this.seen * 0.25,
-      -0.02 * Math.sin(s * 0.5),
-    );
-    // Whoever talks nods, and tells it with one hand.
-    const talks = this.deed === 'talk' ? Math.sin(s * 2.1) * Math.sin(s * 0.7) : 0;
-    head.rotation.set(
-      0.04 * Math.sin(s * 0.9) + 0.06 * talks,
-      this.seen * 0.7,
-      0.03 * Math.sin(s * 0.6),
-    );
-    left.rotation.set(0.22 * talks, 0, 0.12 * talks);
-    // Now and then a sip.
-    const sip = THREE.MathUtils.smoothstep(Math.sin(s * 0.42), 0.86, 0.98);
-    right.rotation.set(-0.95 * sip, 0.25 * sip, 0);
-  }
-
-  dispose() {
-    this.group.traverse((o) => {
-      if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
-    });
-  }
 }
