@@ -190,6 +190,7 @@ describe('placeOf: where a page sits on the map', () => {
     expect(placeOf('/story')?.node.label).toBe('Story');
     expect(placeOf('/space-robots')?.node.label).toBe('Space Robots');
     expect(placeOf('/radio-tower')?.node.label).toBe('Radio Tower');
+    expect(placeOf('/jacks-lake')?.node.label).toBe('Jack\u2019s Lake');
     expect(placeOf('/lizard-rider')?.node.label).toBe('Lizard Rider');
     expect(placeOf('/petit-velo')?.node.label).toBe('Petit Vélo');
     expect(placeOf('/rebel-town')?.node.label).toBe('Rebel Town');

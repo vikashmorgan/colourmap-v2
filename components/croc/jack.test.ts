@@ -44,6 +44,13 @@ describe('Crocodile Jack', () => {
     for (const kind of [0, 1, 2, 5, 7, 10, 11]) expect(worn.has(kind), `${kind}`).toBe(true);
   });
 
+  it('is made richer for a computer than for a phone, and still not too heavy', () => {
+    const cost = [light.triangles, crocodileJack(null, 0.7).triangles];
+    expect(cost[0]).toBeLessThan(100_000);
+    expect(cost[1]).toBeGreaterThan(cost[0] * 2);
+    expect(cost[1]).toBeLessThan(300_000);
+  }, 60_000);
+
   it('stands on the floor in every pose', () => {
     for (const [name, pose] of Object.entries(JACK_POSES)) {
       expect(pose.hands, name).toHaveLength(2);
