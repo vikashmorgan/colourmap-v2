@@ -17,6 +17,7 @@ import { fires } from './mars-fire';
 import { chance } from './mars-land';
 import { hangar, jetHouse, jetTower, planeHouse, wingHouse } from './plane-houses';
 import { fin, wing } from './plane-parts';
+import { prayerPlaces } from './prayer-lights';
 import { rebelShip } from './rebel-ship';
 import { robotLounge } from './robot-lounge';
 import {
@@ -774,6 +775,7 @@ function town(f: TownForge, smoke: Smoke[]) {
   by(200, 100, () => dish(f, 6, 13));
   by(LOUNGE.deg, LOUNGE.rad, () => robotLounge(f, smoke));
   liquidWorks(f, smoke);
+  prayerPlaces(f);
   wires(f);
   square(f);
   tents(f);
