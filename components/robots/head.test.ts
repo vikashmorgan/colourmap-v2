@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { lonePart, robotHead } from './head';
 import { bar } from './kit';
+import { SKULL_KINDS } from './skulls';
 
 const count = (g: THREE.Group) => {
   let [pieces, triangles] = [0, 0];
@@ -13,6 +14,27 @@ const count = (g: THREE.Group) => {
   return { pieces, triangles };
 };
 const width = (g: THREE.Group) => new THREE.Box3().setFromObject(g, true);
+
+describe('a short head', () => {
+  const size = (skull: (typeof SKULL_KINDS)[number], short: boolean) => {
+    const made = robotHead(
+      { skull, face: 'lone', jaw: 'teeth', tone: 'yellow', short },
+      null,
+      false,
+    );
+    const box = new THREE.Box3().setFromObject(made.group, true);
+    made.dispose();
+    return box;
+  };
+
+  it.each(SKULL_KINDS)('%s loses its lower part, and still reaches the neck', (skull) => {
+    const [full, small] = [size(skull, false), size(skull, true)];
+    const high = (b: THREE.Box3) => b.max.y - b.min.y;
+    expect(high(small)).toBeLessThan(high(full) * 0.9);
+    expect(small.min.y).toBeLessThan(-0.06);
+    expect(small.max.y).toBeLessThan(full.max.y);
+  });
+});
 
 describe('a robot head', () => {
   it('turns its gears, and nothing else', () => {

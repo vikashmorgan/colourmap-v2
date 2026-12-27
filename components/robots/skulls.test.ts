@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ahead, beside, shop } from './kit';
-import { crownOf, SKULL_KINDS, SKULLS, skullSkin } from './skulls';
+import { crownOf, MOUTHED, SKULL_KINDS, SKULLS, skullSkin } from './skulls';
 import { TONES } from './tones';
 
 const s = { p: shop(null, false), g: new THREE.Group(), t: TONES.rebel };
@@ -26,6 +26,16 @@ describe('the skulls', () => {
     expect(box.min.y).toBeGreaterThan(0.004 - y);
     expect(box.min.z).toBeGreaterThan(0.004 - z);
     expect((geo.index?.count ?? 0) / 3).toBeLessThan(16000);
+  });
+
+  it.each(MOUTHED)('%s has a mouth of its own, open under the eyes', (kind) => {
+    const { whole, carved, eye } = SKULLS[kind];
+    let open = 0;
+    for (let y = -0.11; y < eye - 0.03; y += 0.001) {
+      const z = ahead(whole, 0, y) - 0.008;
+      if ((carved?.(whole(0, y, z), 0, y, z) ?? -1) > 0) open++;
+    }
+    expect(open).toBeGreaterThan(3);
   });
 
   it('runs the crown from the brow over the top to the nape', () => {

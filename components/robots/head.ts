@@ -12,10 +12,10 @@ import { letGo, V } from '@/components/dali/solids';
 import { join, mesh } from '@/components/pirates/paint';
 import { EARS, type EarKind } from './ears';
 import { FACES, type FaceKind } from './faces';
-import { JAWS, type JawKind } from './jaws';
+import { JAW_WINS, JAWS, type JawKind } from './jaws';
 import { beside, hang, type Shop, type Site, shop, type Tone } from './kit';
 import { NECKS, type NeckKind } from './necks';
-import { SKULLS, type SkullKind, skullSkin } from './skulls';
+import { SKULLS, type SkullKind, shorten, skullSkin, under, type Window } from './skulls';
 import { TONES, type ToneKind } from './tones';
 import { TOPS, type TopKind } from './tops';
 
@@ -27,6 +27,8 @@ export interface Recipe {
   /** How big they are; 1 is about as high as the face. */
   earSize?: number;
   jaw?: JawKind;
+  /** Without the part under the eyes: a smaller head. Works on every skull; it has no mouth then. */
+  short?: boolean;
   neck?: NeckKind;
   tops?: TopKind[];
   tone: ToneKind | Tone;
@@ -58,15 +60,22 @@ export function robotHead(
 ): RobotHead {
   const g = new THREE.Group();
   const t = typeof r.tone === 'string' ? TONES[r.tone] : r.tone;
-  const s: Site = { p, g, t };
-  const k = SKULLS[r.skull];
+  const full = SKULLS[r.skull];
+  const k = r.short ? shorten(full) : full;
+  // A short head sits lower, so that it stands on the same neck.
+  const top = hang(g, V(0, r.short ? Math.min(under(full), -0.1) - under(k) : 0, 0));
+  const s: Site = { p, g: top, t };
+  const jaw = r.short ? undefined : r.jaw;
   const look = { on: k.whole, y: k.eye, k: k.size };
   const face = FACES[r.face];
-  mesh(skullSkin(s, k, face.win?.(look) ?? null), p.skin(t.painted), g);
+  const wins = [face.win?.(look), jaw && JAW_WINS[jaw]?.(k.mouth)].filter((w) => !!w) as Window[];
+  const win: Window | null = wins.length ? (x, y) => Math.min(...wins.map((w) => w(x, y))) : null;
+  mesh(skullSkin(s, k, win), p.skin(t.painted), top);
   k.more?.(s);
+  k.below?.(s);
   face.more(s, look);
-  if (r.jaw) JAWS[r.jaw](s, k.whole, k.mouth);
-  if (r.neck) NECKS[r.neck](s, g);
+  if (jaw) JAWS[jaw](s, k.whole, k.mouth);
+  if (r.neck) NECKS[r.neck]({ ...s, g }, g);
   for (const top of r.tops ?? []) TOPS[top](s, k);
   const [y, z] = k.ear;
   [r.ears].flat().length &&
