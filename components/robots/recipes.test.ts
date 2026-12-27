@@ -7,15 +7,17 @@ import { MOUTHED } from './skulls';
 describe('the heads he was shown', () => {
   it('are numbered from 1, and no two are the same', () => {
     expect(HEADS.map((h) => h.id)).toEqual(HEADS.map((_, i) => i + 1));
-    expect(new Set(HEADS.map((h) => `${h.skull} ${h.face} ${h.ears} ${h.jaw}`)).size).toBe(
-      HEADS.length,
-    );
+    expect(
+      new Set(HEADS.map((h) => `${h.skull} ${h.face} ${h.ears} ${h.jaw} ${h.glass} ${h.tops}`))
+        .size,
+    ).toBe(HEADS.length);
   });
 
   it('stay simple: at most one mouth and a brush on top, red for nobody', () => {
     for (const h of HEADS) {
       if ((MOUTHED as readonly string[]).includes(h.skull)) expect(h.jaw).toBeUndefined();
-      for (const top of h.tops ?? []) expect(['brush', 'brownBrush']).toContain(top);
+      for (const top of h.tops ?? [])
+        expect(['brush', 'brownBrush', 'bulb', 'valve']).toContain(top);
     }
   });
 

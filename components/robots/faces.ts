@@ -525,6 +525,71 @@ const lozenge: Face = {
   },
 };
 
+/* Asked 2026-12-27: "neon eyes with one neon circle and black glass inside or two outer neon circles
+   around the lens like some of the reactors we had. With black lens inside." */
+
+/** Light in the air round a neon circle: brightest at the tube, gone a little way off. */
+function halo(s: Site, o: THREE.Object3D, r: number, wide: number, z: number) {
+  if (!s.t.light) return;
+  const geo = new THREE.RingGeometry(r - wide, r + wide, s.p.n(48), 8);
+  const c = new THREE.Color(s.t.light);
+  const at = geo.attributes.position;
+  const colors = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i++) {
+    const off = Math.abs(Math.hypot(at.getX(i), at.getY(i)) - r) / wide;
+    c.toArray(colors, i * 3);
+    for (let j = 0; j < 3; j++) colors[i * 3 + j] *= 0.42 * Math.max(0, 1 - off) ** 2;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  mesh(geo, s.p.haze(), o).position.z = z;
+}
+
+/** A black lens with one neon circle round it, or two. */
+function neonEye(s: Site, on: Solid, x: number, y: number, r: number, circles: 1 | 2) {
+  const { p } = s;
+  const edge = circles === 2 ? 1.78 : 1.36;
+  const z = Math.max(ahead(on, x, y), ahead(on, 0, y) - 0.02) + 0.007;
+  const o = hang(s.g, V(x, y, z));
+  turned(
+    s,
+    o,
+    (
+      [
+        [edge, -1.7],
+        [edge, 0.02],
+        [edge - 0.06, 0.1],
+        [1.02, 0.16],
+        [1, 0.1],
+        [1, -0.3],
+      ] as const
+    ).map(([a, b]) => [a * r, b * r]),
+    p.pad('#0c0907'),
+  );
+  const glass = mesh(
+    new THREE.SphereGeometry(r * 1.25, p.n(36), p.n(16), 0, Math.PI * 2, 0, 0.93),
+    p.black(),
+    o,
+  );
+  glass.rotation.x = Math.PI / 2;
+  glass.position.z = -r * 0.9;
+  for (const [a, h] of [
+    [1.14, 0.17],
+    [1.55, 0.13],
+  ].slice(0, circles)) {
+    ring(s, o, a * r, r * 0.07, h * r, lamp(s, 1.25));
+    halo(s, o, a * r, r * 0.18, (h + 0.07) * r);
+  }
+}
+const neonEyes = (circles: 1 | 2, r: number, x = 0): Face => ({
+  more: (s, { on, y, k }) => {
+    for (const q of x ? [-1, 1] : [0]) neonEye(s, on, q * x * k, y, r * k, circles);
+  },
+});
+const neon = neonEyes(1, 0.036);
+const neonDouble = neonEyes(2, 0.0285);
+const neonPair = neonEyes(1, 0.0265, 0.0375);
+const neonDoublePair = neonEyes(2, 0.0205, 0.038);
+
 export const FACES = {
   lone,
   glass,
@@ -546,6 +611,10 @@ export const FACES = {
   lines,
   three,
   lozenge,
+  neon,
+  neonDouble,
+  neonPair,
+  neonDoublePair,
 };
 export type FaceKind = keyof typeof FACES;
 export const FACE_KINDS = Object.keys(FACES) as FaceKind[];

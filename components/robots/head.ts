@@ -10,12 +10,14 @@
 import * as THREE from 'three';
 import { letGo, V } from '@/components/dali/solids';
 import { join, mesh } from '@/components/pirates/paint';
+import { type DomeKind, putDome } from './domes';
 import { EARS, type EarKind } from './ears';
 import { FACES, type FaceKind } from './faces';
 import { JAW_WINS, JAWS, type JawKind } from './jaws';
 import { beside, hang, type Shop, type Site, shop, type Tone } from './kit';
+import { type LampKind, putLamp } from './lamps';
 import { NECKS, type NeckKind } from './necks';
-import { SKULLS, type SkullKind, shorten, skullSkin, under, type Window } from './skulls';
+import { cropped, SKULLS, type SkullKind, shorten, skullSkin, under, type Window } from './skulls';
 import { TONES, type ToneKind } from './tones';
 import { TOPS, type TopKind } from './tops';
 
@@ -29,8 +31,17 @@ export interface Recipe {
   jaw?: JawKind;
   /** Without the part under the eyes: a smaller head. Works on every skull; it has no mouth then. */
   short?: boolean;
+  /** A glass dome where its top was, empty or with somebody in it. Works on every skull; no tops then. */
+  glass?: DomeKind;
   neck?: NeckKind;
   tops?: TopKind[];
+  tone: ToneKind | Tone;
+}
+
+/** A head that is only a lamp: no eyes, no ears, nothing else on it. */
+export interface LampRecipe {
+  lamp: LampKind;
+  neck?: NeckKind;
   tone: ToneKind | Tone;
 }
 
@@ -53,14 +64,19 @@ export function putEar(s: Site, kind: EarKind, side: number, at: THREE.Vector3, 
 }
 
 export function robotHead(
-  r: Recipe,
+  r: Recipe | LampRecipe,
   env: THREE.Texture | null,
   fine = true,
   p: Shop = shop(env, fine),
 ): RobotHead {
   const g = new THREE.Group();
   const t = typeof r.tone === 'string' ? TONES[r.tone] : r.tone;
-  const full = SKULLS[r.skull];
+  if ('lamp' in r) {
+    if (r.neck) NECKS[r.neck]({ p, g, t }, g);
+    putLamp({ p, g, t }, r.lamp, V(0, -0.108, -0.012), 1.18);
+    return finish(g);
+  }
+  const full = r.glass ? cropped(SKULLS[r.skull]) : SKULLS[r.skull];
   const k = r.short ? shorten(full) : full;
   // A short head sits lower, so that it stands on the same neck.
   const top = hang(g, V(0, r.short ? Math.min(under(full), -0.1) - under(k) : 0, 0));
@@ -76,7 +92,8 @@ export function robotHead(
   face.more(s, look);
   if (jaw) JAWS[jaw](s, k.whole, k.mouth);
   if (r.neck) NECKS[r.neck]({ ...s, g }, g);
-  for (const top of r.tops ?? []) TOPS[top](s, k);
+  for (const top of r.glass ? [] : (r.tops ?? [])) TOPS[top](s, k);
+  if (r.glass) putDome(s, k, r.glass);
   const [y, z] = k.ear;
   [r.ears].flat().length &&
     [-1, 1].forEach((side, i) => {
