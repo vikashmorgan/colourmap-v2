@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { buildHilt } from '@/components/blade/hands';
 import { letGo } from '@/components/dali/solids';
-import { bones, type Dressed, gloves } from '@/components/mothership/cowboy';
+import { bones, gloves } from '@/components/mothership/cowboy';
 import { pirateLeg } from '@/components/mothership/rebel-robot';
 import { TROUSERS, trousers } from '@/components/mothership/rebel-trousers';
 import { type BrushDye, romanBrush } from '@/components/mothership/roman-brush';
@@ -42,11 +42,15 @@ export interface CaptainView {
   dispose(): void;
 }
 
-export function buildCaptain(
-  env: THREE.Texture | null,
-  fine = true,
-  wears: { head?: HeadKind; chest?: ChestKind; brush?: BrushDye | null } = {},
-): CaptainView {
+/** What of him can be another's. */
+export interface CaptainWears {
+  head?: HeadKind;
+  chest?: ChestKind;
+  brush?: BrushDye | null;
+}
+
+/** Him in his clothes, unarmed, on bones anybody can move: his walk below, or a fight. */
+export function captainBody(env: THREE.Texture | null, fine = true, wears: CaptainWears = {}) {
   const mats = stuffs(env);
   const p = paints(env, fine);
   const b = bones();
@@ -96,7 +100,16 @@ export function buildCaptain(
   if (brush && copper) head.add(romanBrush(mats, crown, fine, brush));
   head.scale.setScalar(1.08);
   b.head.add(join(head));
+  return { body: { ...b, fist }, skirts, flap, hair, p };
+}
 
+export function buildCaptain(
+  env: THREE.Texture | null,
+  fine = true,
+  wears: CaptainWears = {},
+): CaptainView {
+  const { body: b, skirts, flap, hair, p } = captainBody(env, fine, wears);
+  const { fist } = b;
   // The red light blade, let down beside him.
   const sword = new THREE.Group();
   const m = { plate: p.metal('#7d746c', 0.95, 0.34), dark: p.metal('#1c1816', 0.6, 0.5) };
@@ -128,7 +141,7 @@ export function buildCaptain(
   group.userData.pirate = 'hask';
   b.root.scale.setScalar(SIZE);
   group.add(b.root);
-  const move = gait({ ...b, fist } as Dressed, skirts, flap);
+  const move = gait({ ...b, sway: () => {} }, skirts, flap);
   const all = hair.map((h) => (h.geometry.index?.count ?? 0) / 3);
   let [was, rounds, w, faced, gone] = [0, 0, 0, 0, 0];
   return {

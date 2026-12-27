@@ -216,7 +216,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
   the jackets have to be opened with un col haut. A bit 1800 Napoleon armies … robots with those middle
   light neon bar as eyes. And they look kind of badass with that kind of head shape"): four robots for each
   place (`components/town/neon-folk.ts`), black iron and dark red in the town, desert cloth at the outpost.
-  Each has a six-sided helmet with blocks on top, one bar of light for eyes (`drive-robot-heads.md`) and an
+  Each has a six-sided helmet with blocks on top, one bar of orange-red neon for eyes (asked 2026-12-27: "a more orange-red line"; `drive-robot-heads.md`) and an
   officer's open coat with a high standing collar (`drive-mothership.md`). They stand and walk where the
   simple figures did. Among them, at most six robots of the arena (three at the outpost), the nearest two
   drawn. Nobody stands between you and the camera, in any town.

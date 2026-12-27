@@ -58,9 +58,16 @@ function on(u: number, y: number, off = 0) {
   return V(s * w, y + 0.02 * low * noise(a * 2.4, 7), c * w * mix(0.78, 0.9, low) - 0.012);
 }
 
-const [ROOT, MID, WARM, TIP] = ['#0d0908', '#30231c', '#5d3a22', '#d8c8b2'].map(C);
-/** Dark at the root, then brown, with pale frosted ends; darker down his spine. */
-function frost(pale: number, spine: boolean): Coat['tint'] {
+const [ROOT, MID, WARM, TIP] = ['#0d0908', '#30231c', '#5d3a22', '#7d5f45'].map(C);
+/** Desert dust, and where it lies: none on his chest, all of it at the hem (m from the waist). */
+const DUST = C('#80674e');
+const DUSTY = { from: 0.05, to: -0.68 };
+/**
+ * Dark at the root, then brown, the ends only a little lighter; darker down his spine. Asked 2026-12-27
+ * of the pale frosted tips it had: "less of those spikes of color above, and maybe just a bit of
+ * dégradé so that it looks dustier on the bottom part". `up` is how high the piece hangs over the waist.
+ */
+function frost(pale: number, spine: boolean, up: number): Coat['tint'] {
   const c = C('#000');
   return (q, u, r) => {
     const patch =
@@ -72,9 +79,14 @@ function frost(pale: number, spine: boolean): Coat['tint'] {
       .lerp(
         TIP,
         ease(u, 0.55, 0.98) *
-          (r > 0.5 ? 0.75 : 0.08) *
+          (0.35 + 0.3 * r) *
           (1 - 0.8 * dark) *
-          mix(0.25 + 0.5 * patch, 1, pale),
+          mix(0.4 + 0.3 * patch, 0.8, pale),
+      )
+      .lerp(
+        DUST,
+        // Whole locks take the dust, from half way out, so it fades instead of making points.
+        ease(q.y + up, DUSTY.from, DUSTY.to) ** 1.3 * ease(u, 0.12, 0.7) * (0.62 + 0.16 * patch),
       );
   };
 }
@@ -107,6 +119,7 @@ export function captainFur(
     long: Coat['long'],
     pale = 0,
     out = 0.35,
+    up = 9,
   ) => {
     const under = new THREE.Mesh(skin, hide);
     under.name = 'hide';
@@ -116,7 +129,7 @@ export function captainFur(
         {
           count,
           long,
-          tint: frost(pale, to === chest || to.parent === chest),
+          tint: frost(pale, to === chest || to.parent === chest, up),
           // Locks: hairs near each other lean the same way.
           lay: (p, n) =>
             V(
@@ -155,6 +168,9 @@ export function captainFur(
     11500,
     5,
     (_, r) => 0.075 * (0.6 + 0.7 * r),
+    0,
+    0.35,
+    0,
   );
   const skirts = ([1, -1] as const).map((side) => {
     const hung = new THREE.Group();
@@ -171,6 +187,8 @@ export function captainFur(
       11 + side,
       (p, r) => (0.08 + 0.04 * ease(p.y, -0.2, -0.65)) * (0.6 + 0.7 * r),
       0.15,
+      0.35,
+      PIVOT,
     );
     return hung;
   }) as [THREE.Group, THREE.Group];
@@ -215,8 +233,9 @@ export function captainFur(
     8200,
     3,
     (_, r) => 0.1 * (0.6 + 0.6 * r),
-    0.8,
+    0.5,
     0.75,
+    0,
   );
 
   // Sleeves, wide at the wrist and pushed into folds.

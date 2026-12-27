@@ -44,7 +44,7 @@ The people of the pirate side of the space game: `components/pirates/`, `lib/art
 
 | Who | What | Wears |
 | --- | --- | --- |
-| **Captain Hask** | robot with a copper head and one great eye of black glass, its lid half down, under a brown crest; two smooth shells of golden chrome on the chest, trousers with knee patches, boots, a red light blade held low | a great loose fur coat with pale ends |
+| **Captain Hask** | robot with a copper head and one great eye of black glass, its lid half down, under a brown crest; two smooth shells of golden chrome on the chest, trousers with knee patches, boots, a red light blade held low | a great loose brown fur coat, a little lighter toward the ends and dusty at the hem, with no pale tips (asked 2026-12-27: "less of those spikes of color … like dégradé so that it looks dustier on the bottom part") |
 | **Dray** | the one human: long brown hair, short beard, hands in his pockets | a red crocodile jacket, horn plates on the shoulders and down the back |
 | **Tamber** | brass robot of the shipyard, a window of black glass and two breathing cans, banded armour, a ray rifle over the shoulder | a long coat of small lizard scales |
 | **Skarn** | broad robot lizard | a black crocodile jacket with a fur collar |
