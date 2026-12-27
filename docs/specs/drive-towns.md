@@ -99,6 +99,30 @@ differentiated from Dune … still wearing desert clothes … textiles"): layere
 in faded burgundy, ochre and old cream, and plain beige ponchos. Never black suits, nose tubes or long
 beige robes.
 
+### The lounge
+
+Asked 2026-12-27: "very chill, like a Moroccan lounge where the robots are like laying down. And then the
+lights is the most important thing … a proper atmosphere of dust and lights, atmosphere of mystery";
+tissue stretched "between some parts or passages … maybe beige, maybe brown"; of the small lights: "I just
+don't like the yellow dots … a proper lamp … like a chandelier"; of the dome: "a bit in diagonal … one
+level higher. And half buried in sand".
+
+- **From outside** (`components/space/robot-lounge.ts`): a round dome that fell off a station, with a band of
+  windows and a second, smaller dome on top. It lies tilted, sand banked high against its low side. A short
+  passage under a tent sail leads in. 18 m round its middle is its own.
+- **Inside** a tent of beige and brown cloths hangs over a ring of eight horseshoe arches, with couches
+  along the wall behind them, mattresses, poufs, a tea table and a water pipe round the middle.
+- **The light is worked out, not placed** (`lib/art/lounge.ts`, `components/space/lounge-light.ts`). The low sun
+  falls through the tent's tears; one pierced lamp under a crown of turbine blades throws stars on
+  everything. Each beam ends where its light lies, and people and columns cut it. It falls on you too.
+  Nothing else is lit but the water pipe and two embers in the dark. No strings of small lights.
+- **Five robots lie down** (`lounge-robots.ts`), the painted ones of the town: on the back, on a side, asleep on
+  a couch, leaning back, and one drawing on the water pipe. All wear trousers. On a phone, three.
+- **Carpets** (`components/space/carpets.ts`) are one kit for every shop in town: five patterns, flat or hung,
+  all in one drawing.
+- The camera stays under the tent, the arches and the passage's roof, and never goes through them.
+- Beyond 48 m nothing inside is drawn.
+
 ### The Pirate town
 
 A breaker's yard on the shore of the green lake with the old pumps in it, far from the golden domes
@@ -151,7 +175,8 @@ important". So a town is composed as you walk in it, not only in its pictures.
 - **People in the Rebel town** (asked 2026-12-27: "they have actions, like they're smoking a cigar, or
   grabbing a drink, or like warming their hands by a fire, or brewing a stew, or like working on a pipe
   … a lot of the same cowboys, so we can decorate them with cool rebel robots"): eight robots with
-  painted heads (numbers 23 to 34 of `drive-robot-heads.md`), each with a paint, clothes, stance and
+  painted heads (numbers 23 to 34 of `drive-robot-heads.md`; never the two slanted slots, which
+  Vikash took out of the game on 2026-12-27), each with a paint, clothes, stance and
   gait of their own (`components/town/folk.ts`).
   - The first of them do what there is to do (`REBEL_DEEDS`): a cigar, a drink, hands over the fire, a
     stew to stir, a spanner on a pipe, each with the thing in their hand
