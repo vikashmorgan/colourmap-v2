@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Soul } from '@/lib/art/town-people';
+import { FOLK } from './folk';
 import { FolkOut } from './folk-out';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -11,8 +12,6 @@ const soul = (x: number, z: number, who: number, more: Partial<Soul> = {}): Soul
   yaw: 0,
   lag: 0,
   pace: 0,
-  tall: 1,
-  cloth: 0,
   who,
   ...more,
 });
@@ -27,6 +26,7 @@ describe('the people out in the Rebel town', () => {
     souls,
     { world: (x, z) => [x + 100, z], yaw: 0, floor: flat, plan: flat, size: 1.2 },
     true,
+    FOLK,
   );
   const drawn = (i: number) => {
     const m = new THREE.Matrix4();
@@ -60,6 +60,13 @@ describe('the people out in the Rebel town', () => {
     expect(drawn(0)).toBe(false);
     folk.draw(3, 1 / 30, [0, 0], new THREE.Vector3(8, 2, 1));
     expect(folk.bodies[0].v.group.visible).toBe(false);
+  });
+
+  it('leaves whoever somebody else draws to them', () => {
+    folk.draw(3, 1 / 30, [0, 0], far, new Set([1]));
+    // The body goes to the other one who looks like that.
+    expect(folk.bodies[0].v.group.position.x).toBe(104);
+    expect([0, 1, 2].map(drawn)).toEqual([false, false, true]);
   });
 
   it('tells where everybody is, for the shadows under them', () => {

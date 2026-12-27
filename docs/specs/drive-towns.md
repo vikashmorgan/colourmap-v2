@@ -7,7 +7,7 @@ walk on there that is not sand). Buildings: `components/space/town-kit.ts`,
 `components/space/plane-parts.ts`, `components/space/plane-houses.ts`,
 `components/space/rebel-town.ts`, `rebel-ship.ts`, `town-walls.ts`, `town-lights.ts`, `town-liquid.ts`,
 `town-wires.ts`, `pirate-town.ts` beside it. Scene: `components/town/scene.ts`,
-`components/town/people.ts`, `components/town/folk-out.ts`. Panel: `components/TownWalk.tsx`.
+`components/town/folk.ts`, `neon-folk.ts`, `folk-out.ts`. Panel: `components/TownWalk.tsx`.
 
 ## Why
 
@@ -27,7 +27,7 @@ The mood is a wasteland at evening. Every name, building and figure is our own.
 
 Two places you walk through on foot, each **its own place**: only one is ever in memory, and none of
 Mars is loaded with it. You are the yellow robot in
-third person (one button swaps to the detective, Lantern or Shades), walking as in the mothership
+third person (one button swaps to the detective or Lantern), walking as in the mothership
 (`drive-mothership.md`). A header names the town and the part of it you stand in, and leads to the
 other town or to Space. In the Rebel town "Build a robot" leads to the robot builder
 (`drive-robot-builder.md`). The towns have no fights and no missions yet.
@@ -189,9 +189,15 @@ important". So a town is composed as you walk in it, not only in its pictures.
 - The camera comes closer where a wall is behind you.
 - Each town's lamps share one beat of its own (`lib/art/town-beat.ts`, shared with every other
   place of that side): the Rebels' slow and uneven, the Pirates' fast and hard.
-- **People** in the Pirate town and the outpost: at most six figures built in full, and only the nearest
-  two of them drawn at once; everybody else is one crowd in one drawing. Nobody stands between you and
-  the camera, in any town.
+- **People** in the Pirate town and the outpost (asked 2026-12-27, of the simple figures that stood there:
+  "Make them as clean robots as we have now, but with their own heads, like as it is now, but well made …
+  the jackets have to be opened with un col haut. A bit 1800 Napoleon armies … robots with those middle
+  light neon bar as eyes. And they look kind of badass with that kind of head shape"): four robots for each
+  place (`components/town/neon-folk.ts`), black iron and dark red in the town, desert cloth at the outpost.
+  Each has a six-sided helmet with blocks on top, one bar of light for eyes (`drive-robot-heads.md`) and an
+  officer's open coat with a high standing collar (`drive-mothership.md`). They stand and walk where the
+  simple figures did. Among them, at most six robots of the arena (three at the outpost), the nearest two
+  drawn. Nobody stands between you and the camera, in any town.
 - **People in the Rebel town** (asked 2026-12-27: "they have actions, like they're smoking a cigar, or
   grabbing a drink, or like warming their hands by a fire, or brewing a stew, or like working on a pipe
   … a lot of the same cowboys, so we can decorate them with cool rebel robots"): eight robots with
@@ -203,7 +209,7 @@ important". So a town is composed as you walk in it, not only in its pictures.
     (`components/mothership/rebel-deeds.ts`). They stand where the street sees their faces.
   - The rest talk in twos and threes, or walk the street in pairs, stop a while at each end, and turn
     about. Whoever is not at work looks at you when you come within 9 m.
-  - Within 30 m the nearest five are drawn in full (two on a phone), those at work first; farther off the
+  - In all three places, within 30 m the nearest five are drawn in full (two on a phone), those at work first; farther off the
     same person is a small shape of the same colours in the same pose
     (`components/town/statue.ts`, `folk-out.ts`).
 - **Memory**: a town gives back the page's copy of its shapes once the graphics card has them, and

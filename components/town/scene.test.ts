@@ -179,8 +179,8 @@ describe('the Rebel town as a place of its own', () => {
 
   it('swaps who you are where you stand', () => {
     const same = scene.scene.getObjectById(0);
-    scene.setWho('shades');
-    scene.setWho('shades');
+    scene.setWho('lantern');
+    scene.setWho('lantern');
     run(0.1);
     expect(scene.scene.getObjectById(0)).toBe(same);
     expect(scene.walker.pos[0]).toBeLessThan(-150);

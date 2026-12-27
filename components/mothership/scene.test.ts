@@ -260,7 +260,7 @@ describe('the mothership scene', () => {
     run(scene, 0.2);
     const people = () => scene.scene.children.map((c) => c.userData.kind).filter(Boolean);
     const guns = () => {
-      const you = scene.scene.children.find((c) => c.userData.kind === 'shades');
+      const you = scene.scene.children.find((c) => c.userData.kind === 'detective');
       let n = 0;
       you?.traverse((o) => {
         if (o.name === 'your guns') n += o.children.length;
@@ -268,12 +268,12 @@ describe('the mothership scene', () => {
       return n;
     };
     expect(people()).toContain('lanternBall');
-    scene.setWho('shades');
-    expect(people()).toContain('shades');
+    scene.setWho('detective');
+    expect(people()).toContain('detective');
     expect(people()).not.toContain('lanternBall');
     expect(guns()).toBe(2);
-    scene.setWho('shades');
-    expect(people().filter((k) => k === 'shades')).toHaveLength(1);
+    scene.setWho('detective');
+    expect(people().filter((k) => k === 'detective')).toHaveLength(1);
     run(scene, 0.2);
     scene.dispose();
   });

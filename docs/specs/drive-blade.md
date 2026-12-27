@@ -48,8 +48,7 @@ realistic."
 
 ## The fight
 
-You are Lantern, or Shades when you swapped to him for this visit (`drive-mothership.md`, "The
-Rebels"); both move and fight the same. Lantern wears the same body as in the hangar and on the lizard
+You are always Lantern: the yellow robot and the detective cannot fence yet. He wears the same body as in the hangar and on the lizard
 (`drive-mothership.md`, "Your body"): the rim helmet, the two oxygen bottles, the chrome. You
 choose where (see "Where you fight"). Six rounds: three space
 crabs; the brute with two crabs; two lizard men; two pirate guards; three of them; then **Eclipse**, the rival: black

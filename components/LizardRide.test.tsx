@@ -98,12 +98,12 @@ describe('LizardRide', () => {
     expect(screen.queryByRole('link', { name: 'Bicycle' })).toBeNull();
   });
 
-  it('puts the yellow robot in the saddle, or Shades when you swapped', async () => {
+  it('puts the yellow robot in the saddle, or Lantern when you swapped', async () => {
     expect((await mount()).opts.who).toBe('yellow');
     cleanup();
     FakeScene.made = [];
-    sessionStorage.setItem('drive.space.character', 'shades');
-    expect((await mount()).opts.who).toBe('shades');
+    sessionStorage.setItem('drive.space.character', 'lantern');
+    expect((await mount()).opts.who).toBe('lantern');
   });
 
   it('steers with one thumb while the other holds Fire', async () => {

@@ -23,7 +23,7 @@ import { type BodyKind, robotArm, robotChest } from '@/components/mothership/reb
 import { crateChest } from '@/components/mothership/rebel-crate';
 import { frameHand, shellForearm } from '@/components/mothership/rebel-hands';
 import { type HeadChoice, type HeadKind, rebelHead } from '@/components/mothership/rebel-heads';
-import { captainCoat, pilotJacket } from '@/components/mothership/rebel-jackets';
+import { type CoatKind, captainCoat, pilotJacket } from '@/components/mothership/rebel-jackets';
 import {
   PONCHOS,
   type PonchoCloth,
@@ -583,6 +583,8 @@ export interface RobotChoice extends HeadChoice {
   poncho?: PonchoKind;
   cut?: TrouserCut;
   cloth?: TrouserCloth;
+  /** Another coat than its head's own, worn with whole sleeves and wide cuffs. */
+  coat?: { kind: CoatKind; leather: Wear; lining: Wear };
   /** How far the tails of a long coat hang (m). */
   long?: number;
   /** Open jointed hands and shelled forearms, bare to the elbow: bronze, in the robot's own
@@ -626,6 +628,7 @@ export function rebelRobot(
     cut: choice.cut ?? own.cut,
     cloth: choice.cloth ?? own.cloth,
     long: choice.long ?? own.long,
+    ...(choice.coat && { jacket: choice.coat.leather, lining: choice.coat.lining }),
     ...(tone && { metal: tone.plate, second: tone.second }),
     ...choice.look,
   };
@@ -646,11 +649,11 @@ export function rebelRobot(
     b.chest.add(body ? robotChest(body, painted, look) : rebelPlate(kind, painted, look));
   const { jacket, lining, long = 0 } = look;
   let tails: THREE.Group[] = [];
-  // Sleeves are rolled up wherever there is an arm to show.
-  const rolled = !!body || !!crate || !!choice.torso || !!hands;
+  // Sleeves are rolled up wherever there is an arm to show, but never an officer's.
+  const rolled = !choice.coat && (!!body || !!crate || !!choice.torso || !!hands);
   if (cloak) poncho(b.chest, b.arms, mats, cloak, choice.seed ?? 0, fine);
   else if (!bare && lining)
-    tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, rolled);
+    tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, rolled, choice.coat?.kind);
   else if (!bare) pilotJacket(b.chest, b.arms, mats, jacket, env, fine, rolled);
   const slim = !thin && !!choice.slim;
   const boots = !thin && look.cut === 'boots';
@@ -683,7 +686,7 @@ export function rebelRobot(
     }
     const own = { ...look, second: hands === 'paint' ? look.metal : look.second };
     const [skinned, arms] = typeof hands === 'string' ? [painted, own] : [mats, bronze];
-    if (hands) shellForearm(b.arms[i], skinned, arms.metal, arms.second);
+    if (hands && !choice.coat) shellForearm(b.arms[i], skinned, arms.metal, arms.second);
     fist = hands
       ? frameHand(b.arms[i], side, skinned, arms.metal)
       : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);
