@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Walker } from '@/components/space/walker';
-import { detective, readModel, WHEELS } from './detective';
+import { detective, readModel } from './detective';
 import { buildRebel } from './rebels';
 
 const raw = readFileSync('public/models/detective.bin');
@@ -25,7 +25,7 @@ describe('the detective’s model', () => {
     expect(statSync('public/models/detective.bin').size).toBeLessThan(1e6);
   });
 
-  it('wears a hat: a brim much wider than his face, tilted, higher on his open left side', () => {
+  it('wears a hat: a small brim, still wider than his head, tilted, higher on his left side', () => {
     const p = readModel(model()).attributes.position;
     // the outermost points of the head on each side, from the eyes up
     let left = [0, 0];
@@ -35,8 +35,33 @@ describe('the detective’s model', () => {
       if (p.getX(i) > left[0]) left = [p.getX(i), p.getY(i)];
       if (p.getX(i) < right[0]) right = [p.getX(i), p.getY(i)];
     }
-    expect(left[0] - right[0]).toBeGreaterThan(0.24);
+    expect(left[0] - right[0]).toBeGreaterThan(0.22);
     expect(left[1] - right[1]).toBeGreaterThan(0.03);
+  });
+
+  it('has cloth all over his back: nothing bright shows between his shoulders', () => {
+    const { position: p, normal, color } = readModel(model()).attributes;
+    let seen = 0;
+    for (let i = 0; i < p.count; i++) {
+      // the outside of the coat behind him, from over the belt to under the collar
+      if (Math.abs(p.getX(i)) > 0.1 || p.getY(i) < 1.12 || p.getY(i) > 1.42) continue;
+      if (p.getZ(i) > -0.08 || normal.getZ(i) > -0.5) continue;
+      seen++;
+      expect(Math.max(color.getX(i), color.getY(i), color.getZ(i))).toBeLessThan(0.1);
+    }
+    expect(seen).toBeGreaterThan(50);
+  });
+
+  it('closes his fingers without tearing: every fingertip hangs on the finger joints', () => {
+    const { position: p, skinIndex: bone } = readModel(model()).attributes;
+    let tips = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getX(i)) < 0.24 || p.getY(i) > 0.75 || p.getY(i) < 0.6) continue;
+      if (bone.getX(i) > 14 && bone.getX(i) < 27) continue; // the coat
+      tips++;
+      expect(bone.getX(i)).toBeGreaterThan(26);
+    }
+    expect(tips).toBeGreaterThan(100);
   });
 
   it('stands on the floor, a person tall, every point held by bones he has', () => {
@@ -72,43 +97,6 @@ describe('the detective’s model', () => {
   });
 });
 
-describe('the works in his open skull', () => {
-  const wheels = (rig: ReturnType<typeof detective>) =>
-    (rig.root.children[0] as THREE.SkinnedMesh).skeleton.bones.slice(-WHEELS.length);
-
-  it('turn while he stands, neighbours against each other, and the balance wheel swings', () => {
-    const rig = detective(null, 1);
-    const turned = (t: number, i: number) => {
-      rig.stride(t, 0);
-      const { x, y, z, w } = wheels(rig)[i].quaternion;
-      return 2 * Math.atan2(new THREE.Vector3(x, y, z).dot(WHEELS[i][3]), w);
-    };
-    expect(turned(0.5, 0)).toBeCloseTo(0.6, 3);
-    // 18 teeth drive 12: half as fast again, the other way.
-    expect(turned(0.5, 1)).toBeCloseTo(-0.9, 3);
-    const last = WHEELS.length - 1;
-    expect(turned(0.3, last)).toBeGreaterThan(1);
-    expect(turned(0.9, last)).toBeLessThan(-1);
-  });
-
-  it('are in the model, each held by its own joint and close round its axle', () => {
-    const geo = readModel(model());
-    const [at, bone] = [geo.getAttribute('position'), geo.getAttribute('skinIndex')];
-    const rig = detective(null, 1);
-    const first = (rig.root.children[0] as THREE.SkinnedMesh).skeleton.bones.length - WHEELS.length;
-    const points = WHEELS.map(() => 0);
-    for (let i = 0; i < at.count; i++) {
-      const w = bone.getComponent(i, 0) - first;
-      if (w < 0) continue;
-      points[w]++;
-      const [x, y, z] = WHEELS[w];
-      const p = new THREE.Vector3().fromBufferAttribute(at, i);
-      expect(p.distanceTo(new THREE.Vector3(x, y, z))).toBeLessThan(0.055);
-    }
-    expect(Math.min(...points)).toBeGreaterThan(300);
-  });
-});
-
 describe('the detective in the game', () => {
   const run = (view: ReturnType<typeof buildRebel>, walk: number, steps: number, from = 0) => {
     for (let i = 0; i <= steps; i++) view.update(from + i / 60, walk);
@@ -122,14 +110,9 @@ describe('the detective in the game', () => {
     return all;
   };
 
-  it('is as tall as Lantern was, and lit from the open skull', () => {
+  it('is as tall as Lantern was', () => {
     const you = buildRebel('detective');
     expect(you.kind).toBe('detective');
-    let lights = 0;
-    you.group.traverse((o) => {
-      if (o instanceof THREE.PointLight) lights++;
-    });
-    expect(lights).toBe(1);
     expect(you.group.children[0].scale.x).toBeCloseTo(1.3);
   });
 
