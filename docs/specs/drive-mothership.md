@@ -237,7 +237,9 @@ noir detective, not a copy of anyone else's.
   no gear on it.
 - **His coat**: a long captain's coat, always open: matte black, a blazer collar all the way round,
   wide pointed lapels in gloss black with a thin bronze edge, four flat buttons, shorter in front
-  than behind. Under it a dark waistcoat, a sand shirt and a narrow red tie.
+  than behind.
+- **Under it** (chosen 2026-12-27 out of three: "Old paint and black glass"): one square chest plate in
+  old, chipped green paint with a round black glass in a bronze ring, over a dark ribbed waist. No tie.
 - **More machine**: big bronze hands, open forearms with rods and red cables, and knees and shins of
   bare metal in old, chipped green paint.
 - **He walks his own way**: heel first, rolling off the toes, arms heavy; from about half speed he

@@ -52,6 +52,21 @@ describe('the detective’s model', () => {
     expect(seen).toBeGreaterThan(50);
   });
 
+  it('wears one plate in old green paint under the open coat, with a round black glass in it', () => {
+    const { position: p, color, normal } = readModel(model()).attributes;
+    let [green, glass] = [0, 0];
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getX(i)) > 0.06 || p.getY(i) < 1.24 || p.getY(i) > 1.45) continue;
+      if (p.getZ(i) < 0.08 || normal.getZ(i) < 0.3) continue;
+      const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)];
+      if (g > r * 1.3 && g > 0.08) green++;
+      const middle = Math.hypot(p.getX(i), p.getY(i) - 1.35);
+      if (middle < 0.025 && Math.max(r, g, b) < 0.02) glass++;
+    }
+    expect(green).toBeGreaterThan(20);
+    expect(glass).toBeGreaterThan(20);
+  });
+
   it('closes his fingers without tearing: every fingertip hangs on the finger joints', () => {
     const { position: p, skinIndex: bone } = readModel(model()).attributes;
     let tips = 0;

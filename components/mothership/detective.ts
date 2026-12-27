@@ -2,7 +2,7 @@
  * The robot detective, the one you play (docs/specs/drive-mothership.md, "The robot detective").
  * One mesh on a skeleton, in public/models/detective.bin: a dark steel head with three black lenses
  * and big round ears, a small felt hat, a black captain's coat with a blazer collar worn open over a
- * waistcoat and a red tie, closed over his back, and big bronze machine hands. Metres before
+ * chest plate in old green paint, closed over his back, and big bronze machine hands. Metres before
  * scaling, feet at y 0, facing +z. The skeleton is there at once; the figure appears when its file
  * has come.
  */
