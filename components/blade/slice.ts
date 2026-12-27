@@ -42,12 +42,16 @@ function cutMaterial(
   hot: { value: number },
   side: number,
   rest: THREE.Matrix4,
+  skinned = false,
 ) {
   const m = src.clone();
+  // Metal that draws itself its own way (a skinned robot's) stays as it was, up to the cut.
+  const own = skinned ? src.onBeforeCompile : null;
   m.side = THREE.DoubleSide;
   m.transparent = false;
   m.depthWrite = true;
-  m.onBeforeCompile = (s) => {
+  m.onBeforeCompile = (s, renderer) => {
+    own?.(s, renderer);
     s.uniforms.uPlane = { value: plane };
     s.uniforms.uKeep = { value: side };
     s.uniforms.uHot = hot;
@@ -70,7 +74,7 @@ ${WHERE}`,
       .replace('#include <clipping_planes_fragment>', 'if (vCut * uKeep < 0.0) discard;')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${MELT}`);
   };
-  m.customProgramCacheKey = () => 'blade-cut';
+  m.customProgramCacheKey = () => `blade-cut${own ? src.customProgramCacheKey() : ''}`;
   return m;
 }
 
@@ -87,6 +91,7 @@ export class Halves {
   private t = 0;
   private mats: THREE.Material[] = [];
   private sets: THREE.InstancedMesh[] = [];
+  private stills: THREE.Skeleton[] = [];
   /** The middle of what was cut. */
   readonly middle = new THREE.Vector3();
 
@@ -116,10 +121,14 @@ export class Halves {
         if (Array.isArray(o.material) || src instanceof THREE.ShaderMaterial || src.transparent)
           return;
         const rest = home.clone().multiply(o.matrixWorld);
-        const cut = cutMaterial(src, plane, this.hot, side, rest);
+        const cut = cutMaterial(src, plane, this.hot, side, rest, o instanceof THREE.SkinnedMesh);
         this.mats.push(cut);
         const mesh =
-          o instanceof THREE.InstancedMesh ? this.like(o, cut) : new THREE.Mesh(o.geometry, cut);
+          o instanceof THREE.InstancedMesh
+            ? this.like(o, cut)
+            : o instanceof THREE.SkinnedMesh
+              ? this.frozen(o, cut)
+              : new THREE.Mesh(o.geometry, cut);
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(rest);
         mesh.matrix.premultiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z));
@@ -147,6 +156,23 @@ export class Halves {
       set.instanceColor = new THREE.InstancedBufferAttribute(o.instanceColor.array.slice(), 3);
     this.sets.push(set);
     return set;
+  }
+
+  /** A body on bones, stopped in the pose it was cut in. */
+  private frozen(o: THREE.SkinnedMesh, mat: THREE.Material) {
+    o.skeleton.update();
+    const bones = new THREE.Skeleton(o.skeleton.bones, o.skeleton.boneInverses);
+    // Drawn once, the first one's list is longer than its bones need.
+    const now = bones.boneMatrices as Float32Array;
+    now.set((o.skeleton.boneMatrices as Float32Array).subarray(0, now.length));
+    bones.update = () => {};
+    const mesh = new THREE.SkinnedMesh(o.geometry, mat);
+    mesh.bindMode = THREE.DetachedBindMode;
+    mesh.skeleton = bones;
+    mesh.bindMatrix.copy(o.bindMatrix);
+    mesh.bindMatrixInverse.copy(o.matrixWorld).invert();
+    this.stills.push(bones);
+    return mesh;
   }
 
   /** Falls, cools, sinks away. Returns whether it is still there. */
@@ -179,5 +205,6 @@ export class Halves {
   dispose() {
     for (const m of this.mats) m.dispose();
     for (const s of this.sets) s.dispose();
+    for (const s of this.stills) s.dispose();
   }
 }

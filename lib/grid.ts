@@ -194,6 +194,11 @@ export const HUBS: Hub[] = [
         line: 'Shot down over Mars: the crash, the desert, the lizard men',
       },
       {
+        href: '/radio-tower',
+        label: 'Radio Tower',
+        line: 'Take the old dish back from the robots, and see all of Mars',
+      },
+      {
         href: '/lizard-rider',
         label: 'Lizard Rider',
         line: 'Ride a fire-spitting lizard against crabs and termites',
