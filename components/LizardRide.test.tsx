@@ -4,6 +4,7 @@ import type { RideStatus } from '@/components/ride/scene';
 
 class FakeScene {
   static made: FakeScene[] = [];
+  start = vi.fn();
   static broken = false;
   pad = { x: 0, y: 0, fire: false };
   onStatus: (s: RideStatus) => void = () => {};
@@ -50,6 +51,8 @@ vi.mock('@/components/ride/sting', () => ({
 }));
 vi.mock('@/components/town/scene', () => ({}));
 vi.mock('@/components/ride/scene', () => ({ RideScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
+vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
 vi.mock('@/components/ThroneRoom', () => ({
   default: ({ onLeave }: { onLeave: () => void }) => (
     <button type="button" onClick={onLeave}>
@@ -412,5 +415,13 @@ describe('the trail to the Rebel town', () => {
     s.onTrail('enter');
     expect(s.pause).toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith('/rebel-town?from=trail');
+  });
+
+  it('brings the atom back when the same page opens the trail', async () => {
+    const { rerender } = render(<LizardRide />);
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    rerender(<LizardRide trail />);
+    expect(screen.getByRole('status').textContent).toBe('Saddling the lizard');
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   });
 });

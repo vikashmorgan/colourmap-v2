@@ -6,7 +6,9 @@
  */
 
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import type { ThroneScene } from '@/components/dali/throne-scene';
+import { NO_LAND, openPlace } from '@/components/space/first-picture';
 
 const serif = 'var(--font-serif), Georgia, serif';
 
@@ -34,9 +36,12 @@ export default function ThroneRoom({
       if (e.key === 'Escape') leaveRef.current();
     };
     import('@/components/dali/throne-scene')
-      .then(({ ThroneScene }) => {
-        if (gone) return;
-        sceneRef.current = new ThroneScene(canvas);
+      .then(async ({ ThroneScene }) => {
+        const make = () => new ThroneScene(canvas, { autoplay: false });
+        const scene = await openPlace(NO_LAND, make, () => gone);
+        if (!scene) return;
+        sceneRef.current = scene;
+        scene.start();
         setReady(true);
       })
       .catch(() => {
@@ -92,9 +97,9 @@ export default function ThroneRoom({
           transition: 'opacity 800ms ease-out',
         }}
       />
-      {(failed || !ready) && (
+      {failed ? (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{
             position: 'absolute',
             top: '40%',
@@ -105,28 +110,32 @@ export default function ThroneRoom({
             color: '#F5ECDC',
           }}
         >
-          {failed ? 'The door would not open on this device.' : 'Stepping through the paint'}
+          The door would not open on this device.
         </p>
+      ) : (
+        <AtomWait line="Stepping through the paint" done={ready} />
       )}
-      <button
-        type="button"
-        onClick={onLeave}
-        style={{
-          position: 'absolute',
-          top: 'calc(12px + env(safe-area-inset-top))',
-          right: 16,
-          border: '1px solid rgba(245,236,220,0.35)',
-          background: 'rgba(28,20,14,0.6)',
-          color: '#F5ECDC',
-          fontFamily: serif,
-          fontSize: 16,
-          borderRadius: 999,
-          padding: '12px 20px',
-          cursor: 'pointer',
-        }}
-      >
-        {back}
-      </button>
+      <header>
+        <button
+          type="button"
+          onClick={onLeave}
+          style={{
+            position: 'absolute',
+            top: 'calc(12px + env(safe-area-inset-top))',
+            right: 16,
+            border: '1px solid rgba(245,236,220,0.35)',
+            background: 'rgba(28,20,14,0.6)',
+            color: '#F5ECDC',
+            fontFamily: serif,
+            fontSize: 16,
+            borderRadius: 999,
+            padding: '12px 20px',
+            cursor: 'pointer',
+          }}
+        >
+          {back}
+        </button>
+      </header>
     </section>
   );
 }

@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { BladeAudio } from '@/components/blade/sound';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
@@ -17,9 +18,11 @@ import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
 import RidePick from '@/components/ride/RidePick';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { Sting } from '@/components/ride/sting';
+import type { RideWorld } from '@/components/ride/world';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { loadMainCape } from '@/components/space/CapePick';
 import { loadMainCharacter } from '@/components/space/CharacterPick';
+import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
@@ -144,6 +147,7 @@ export default function LizardRide({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    setReady(false);
     let gone = false;
     const keys = new Set<string>();
     const sound = new SpaceSound();
@@ -194,16 +198,20 @@ export default function LizardRide({
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
     // Your robot comes with it, from your account if it is newer there.
-    Promise.all([import('@/components/ride/scene'), meetRobot()])
-      .then(([{ RideScene }]) => {
-        if (gone) return;
-        const scene = new RideScene(canvas, {
-          game,
-          boss,
-          trail,
-          who: loadMainCharacter(),
-          cape: loadMainCape(),
-        });
+    Promise.all([import('@/components/ride/scene'), import('@/components/ride/world'), meetRobot()])
+      .then(async ([{ RideScene }, { rideWorld }]) => {
+        const make = (world: RideWorld) =>
+          new RideScene(canvas, {
+            game,
+            boss,
+            trail,
+            who: loadMainCharacter(),
+            cape: loadMainCape(),
+            world,
+            autoplay: false,
+          });
+        const scene = await openPlace(rideWorld, make, () => gone);
+        if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -229,6 +237,7 @@ export default function LizardRide({
             routerRef.current.push(TOWN_HREF);
           }
         };
+        scene.start();
         setReady(true);
       })
       .catch(() => {
@@ -360,13 +369,15 @@ export default function LizardRide({
         data-testid="ride-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
-      {(failed || !ready) && (
+      {failed ? (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
         >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Saddling the lizard'}
+          This needs WebGL, which this browser has turned off.
         </p>
+      ) : (
+        <AtomWait line="Saddling the lizard" done={ready} />
       )}
       <header
         style={{

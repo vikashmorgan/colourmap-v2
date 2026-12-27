@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { domeSky } from '@/components/space/dome-sky';
-import { letGo } from '@/components/space/let-go';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { AIR, AIR_GLSL, inAir, marsSkyDome, setMood, stepAir } from '@/components/space/mars-air';
 import { SAND, SAND_GLSL } from '@/components/space/mars-dunes';
 import { mesas } from '@/components/space/mars-land';
@@ -625,6 +625,7 @@ export class BuilderScene {
   }
 
   dispose() {
+    dropPictures(this.renderer, this.scene);
     cancelAnimationFrame(this.raf);
     setMood(null);
     this.robot?.dispose();

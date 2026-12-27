@@ -4,6 +4,7 @@ import type { VeloStatus } from '@/components/ride/velo-scene';
 
 class FakeScene {
   static made: FakeScene[] = [];
+  start = vi.fn();
   static broken = false;
   pad = { x: 0, y: 0 };
   onStatus: (s: VeloStatus) => void = () => {};
@@ -19,6 +20,8 @@ class FakeScene {
   }
 }
 vi.mock('@/components/ride/velo-scene', () => ({ VeloScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
+vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
 
 import VeloRide from './VeloRide';
 

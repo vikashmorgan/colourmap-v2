@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import DriveGame from '@/components/DriveGame';
+import WaitFor from '@/components/WaitFor';
 
 export const metadata: Metadata = {
   title: 'Space Race',
@@ -9,5 +10,9 @@ export const metadata: Metadata = {
 };
 
 export default function DrivePage() {
-  return <DriveGame />;
+  return (
+    <WaitFor line="Space Race">
+      <DriveGame />
+    </WaitFor>
+  );
 }

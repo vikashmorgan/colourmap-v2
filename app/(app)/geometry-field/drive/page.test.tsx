@@ -7,9 +7,9 @@ vi.mock('@/components/DriveGame', () => ({ default: () => <div data-testid="driv
 import DrivePage, { metadata } from './page';
 
 describe('Drive page', () => {
-  it('shows the game under its own title', () => {
+  it('shows the game under its own title', async () => {
     render(<DrivePage />);
-    expect(screen.getByTestId('drive-game')).toBeDefined();
+    expect(await screen.findByTestId('drive-game')).toBeDefined();
     expect(metadata.title).toBe('Space Race');
     expect(String(metadata.description)).toMatch(/Salt Flat/);
   });

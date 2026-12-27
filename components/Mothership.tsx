@@ -11,11 +11,13 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import type { MothershipScene, MothershipStatus } from '@/components/mothership/scene';
 import { loadSpaceDesign, STICK_REACH, saveSpaceDesign, stickOf } from '@/components/SpaceFlight';
 import { CapePick, loadMainCape } from '@/components/space/CapePick';
 import { CharacterPick, loadMainCharacter } from '@/components/space/CharacterPick';
+import { NO_LAND, openPlace } from '@/components/space/first-picture';
 import LaunchRush, { beginRush, endRush } from '@/components/space/LaunchRush';
 import { ShipPaint } from '@/components/space/ShipPaint';
 import { SpaceSound } from '@/components/space/sound';
@@ -97,6 +99,7 @@ export default function Mothership() {
   const [look, setLook] = useState<ShipLook>(DEFAULT_SHIP_LOOK);
   const [who, setWho] = useState<MainCharacter>('lantern');
   const [cape, setCape] = useState<MainCape>('none');
+  const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   /** The light of the tunnel's end is filling the screen: next is space. */
   const [away, setAway] = useState(false);
@@ -112,6 +115,7 @@ export default function Mothership() {
     const saved = design.ship;
     const paint = shipLook(design);
     const start: EmberKind = saved === 'garage' ? 'manta' : saved;
+    setReady(false);
     setKind(start);
     setLook(paint);
     setWho(loadMainCharacter());
@@ -119,7 +123,6 @@ export default function Mothership() {
     // Back in the hangar, by any way: no launch is under way.
     endRush();
     setAway(false);
-    let scene: MothershipScene;
     let gone = false;
     let fit: (() => void) | null = null;
     const keys = new Set<string>();
@@ -162,21 +165,19 @@ export default function Mothership() {
     // three.js is loaded only here, in the browser.
     // Your robot comes with it, from your account if it is newer there.
     Promise.all([import('@/components/mothership/scene'), meetRobot()])
-      .then(([{ MothershipScene }]) => {
-        if (gone) return;
-        setCape(loadMainCape());
-        try {
-          scene = new MothershipScene(canvas, {
+      .then(async ([{ MothershipScene }]) => {
+        const make = () =>
+          new MothershipScene(canvas, {
             side,
             ship: start,
             look: paint,
             who: loadMainCharacter(),
             cape: loadMainCape(),
+            autoplay: false,
           });
-        } catch {
-          setFailed(true);
-          return;
-        }
+        const scene = await openPlace(NO_LAND, make, () => gone);
+        if (!scene) return;
+        setCape(loadMainCape());
         sceneRef.current = scene;
         scene.onStatus = (s) => {
           setStatus(s);
@@ -209,8 +210,12 @@ export default function Mothership() {
         window.addEventListener('blur', still);
         window.addEventListener('pointerdown', wake);
         window.addEventListener('keydown', wake);
+        scene.start();
+        setReady(true);
       })
-      .catch(() => setFailed(true));
+      .catch(() => {
+        if (!gone) setFailed(true);
+      });
     return () => {
       gone = true;
       if (fit) window.removeEventListener('resize', fit);
@@ -327,6 +332,7 @@ export default function Mothership() {
         data-testid="mothership-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
+      {!failed && <AtomWait line="Boarding the mothership" done={ready} />}
       {failed && (
         <p
           role="alert"

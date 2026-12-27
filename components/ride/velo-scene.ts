@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { buildSpaceCrab, type SpaceCrabView } from '@/components/mothership/space-crab';
+import { dropPictures, letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
@@ -102,7 +103,10 @@ export class VeloScene {
   private camAt = new THREE.Vector3();
   private look = new THREE.Vector3();
 
-  constructor(canvas: HTMLCanvasElement, opts: { autoplay?: boolean; rand?: () => number } = {}) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: { autoplay?: boolean; rand?: () => number; world?: RideWorld } = {},
+  ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
       canvas,
@@ -133,7 +137,7 @@ export class VeloScene {
     this.sun.shadow.bias = -0.001;
     this.sun.shadow.normalBias = 0.02;
 
-    this.world = rideWorld();
+    this.world = opts.world ?? rideWorld();
     this.velo = newVelo(this.world.land, START.at, START.yaw, opts.rand);
     this.world.ground.around(...START.at, true);
     this.bike = buildVelo(this.env);
@@ -413,6 +417,7 @@ export class VeloScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    dropPictures(this.renderer, this.scene);
     this.bike.dispose();
     for (const c of [...this.crabs.values(), ...this.spare]) c.view.dispose();
     this.line.dispose();
@@ -426,7 +431,7 @@ export class VeloScene {
       }
     });
     this.env.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }
 

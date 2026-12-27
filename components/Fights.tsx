@@ -3,8 +3,8 @@
  * mound hunt and the lizard rider, each a picture that fills its share of the screen. One tap and you are in it.
  */
 
-import Link from 'next/link';
 import { labelFace, lit } from '@/components/drive/lettering';
+import WaitLink from '@/components/WaitLink';
 import { FIGHTS } from '@/lib/art/fights';
 import { MENU_HREF } from '@/lib/art/space-robots';
 
@@ -26,17 +26,17 @@ export default function Fights() {
         @media (orientation: landscape) { .fights { grid-auto-rows: auto; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column } }
         @media (prefers-reduced-motion: reduce) { .fight img { transition: none } }
       `}</style>
-      <Link href={MENU_HREF} className="fights-menu">
+      <WaitLink href={MENU_HREF} line="Main menu" className="fights-menu">
         Main menu
-      </Link>
+      </WaitLink>
       {FIGHTS.map((f) => (
-        <Link key={f.href} href={f.href} className="fight" aria-label={f.name}>
+        <WaitLink key={f.href} href={f.href} line={f.name} className="fight" aria-label={f.name}>
           <img src={f.picture} alt="" />
           <span style={lit('clamp(24px, 2.8vw, 44px)', true)}>{f.name}</span>
           <span style={{ fontFamily: labelFace, fontSize: 16, color: 'rgba(255,248,240,0.88)' }}>
             {f.line}
           </span>
-        </Link>
+        </WaitLink>
       ))}
     </main>
   );

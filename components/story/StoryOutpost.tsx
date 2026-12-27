@@ -3,9 +3,11 @@
 /** The hidden outpost in the story (docs/specs/drive-story.md): you walk in, and meet the detective. */
 
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { padOf } from '@/components/Mothership';
 import { loadMainCape } from '@/components/space/CapePick';
+import { painted } from '@/components/space/first-picture';
 import type { Answer } from '@/lib/art/story';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -61,7 +63,8 @@ export default function StoryOutpost({
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser; the robot you built may be newer in your account.
     Promise.all([import('./outpost-scene'), meetRobot()])
-      .then(([{ OutpostScene }]) => {
+      .then(async ([{ OutpostScene }]) => {
+        await painted();
         if (gone) return;
         const scene = new OutpostScene(canvas, { cape: loadMainCape(), told: heard.current });
         sceneRef.current = scene;
@@ -123,14 +126,15 @@ export default function StoryOutpost({
         style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
       />
       <KeyMap game="storyTown" />
-      {!status && (
+      {failed && !status && (
         <p
-          role={failed ? 'alert' : 'status'}
+          role="alert"
           style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
         >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Into the rocks'}
+          This needs WebGL, which this browser has turned off.
         </p>
       )}
+      {!failed && <AtomWait line="Into the rocks" done={status !== null} />}
       {status && !walks && (
         <>
           <div
