@@ -41,7 +41,7 @@ describe('/sql class page', () => {
     expect(html).toContain('class="tc-finish">■ Finish session');
     // Marks and notes share the coding API, kept apart by their sql| keys.
     expect(html).toContain("const MARKS_URL = '/api/coding/marks';");
-    expect(html).toContain("const mine = k => k.startsWith('sql|');");
+    expect(html).toContain("const mine = k => k.startsWith('sql|') && !k.startsWith(HL_NOTE);");
     for (const n of [1, 2, 3, 4, 5]) expect(html).toContain(`{ n: ${n}, short:`);
     // Practice answers carry their real output from shopstream.db.
     expect(html).toContain('const PRACTICE = {');

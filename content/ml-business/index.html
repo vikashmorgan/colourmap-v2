@@ -1695,11 +1695,14 @@ let notes = readStore('mlb-notes', []);
 const saveLocal = () => { writeStore('mlb-marks', marks); writeStore('mlb-notes', notes); };
 const syncEl = document.getElementById('sync');
 const fromServer = n => ({ id: n.id, key: n.itemKey, kind: n.kind, body: n.body, answer: n.answer, readAt: n.readAt, createdAt: n.createdAt });
-const mine = k => k.startsWith('mlb|');
+// Highlights are notes too in the account, under mlb|hl|: they go to the highlighter, never to the notepad.
+const HL_NOTE = 'mlb|hl|';
+const mine = k => k.startsWith('mlb|') && !k.startsWith(HL_NOTE);
 
 async function load() {
   if (!ON_BRAIN) { syncEl.textContent = 'Saved in this browser.'; return; }
   try {
+    const before = new Set(highlights.map(h => h.id));
     const [mr, nr] = await Promise.all([fetch(MARKS_URL), fetch(NOTES_URL)]);
     if (!mr.ok || !nr.ok) throw new Error('load');
     const sm = Object.fromEntries(Object.entries((await mr.json()).marks || {}).filter(([k]) => mine(k)));
@@ -1707,7 +1710,8 @@ async function load() {
     const up = Object.fromEntries(Object.entries(marks).filter(([k]) => !(k in sm)));
     if (Object.keys(up).length) fetch(MARKS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marks: up }) }).catch(() => {});
     marks = { ...sm, ...up };
-    const server = (await nr.json()).notes.filter(n => mine(n.itemKey)).map(fromServer);
+    const all = (await nr.json()).notes;
+    const server = all.filter(n => mine(n.itemKey)).map(fromServer);
     const local = notes.filter(n => !n.id);
     if (local.length) {
       const r = await fetch(NOTES_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notes: local.map(n => ({ key: n.key, kind: n.kind, body: n.body })) }) });
@@ -1715,7 +1719,8 @@ async function load() {
     }
     notes = server;
     saveLocal();
-    syncEl.textContent = 'Synced with your account: the same on your phone and computer.';
+    hlMerge(all, before);
+    syncEl.textContent = 'Synced with your account, highlights included: the same on your phone and computers.';
   } catch (e) { syncEl.textContent = 'Offline: kept in this browser for now.'; }
   renderSession(); renderNotebook(); paintBars(); showFiles(false);
 }
@@ -3204,11 +3209,105 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && peekStack.
    Asked for 2026-10-19: highlight the lessons "with the nice colour options like in
    the Python part". Select text on a card, a practice question, the recap or a
    cheat-sheet line and a bar appears: four light colours, and on a card Question and
-   Comment. Highlights are kept on this device, found again by their text after every
+   Comment. Highlights are kept in the account and on this device, found again by their text after every
    redraw, and removed with a tap on them. */
 const HL_KEY = 'mlb-highlights';
 let highlights = readStore(HL_KEY, []);
 const saveHighlights = () => writeStore(HL_KEY, highlights);
+const hlOnBrain = () => ON_BRAIN;
+const hlSay = t => { syncEl.textContent = t; };
+/* Highlights in the account: the same block on every School page (app/school/highlights.test.ts keeps it so).
+   Asked for 2026-12-27: "the highlights I do on one computer, do they also go to the other computer?"
+   Each highlight is one entry in the account, { id here, nid there }. This browser keeps its own copy, so
+   they show at once and offline; what could not be sent, or removed, goes at the next visit. */
+const HL_GONE = `${HL_KEY}-gone`, HL_MAX = 2000;
+const hlSending = new Set();
+let hlGone = readStore(HL_GONE, []);
+const hlBody = h => JSON.stringify({ k: h.key, t: h.text, o: h.occ, c: h.color });
+const hlPassage = h => JSON.stringify([h.key, h.text, h.occ]);
+function hlFrom(n) {
+  try {
+    const { k, t, o, c } = JSON.parse(n.body);
+    return k && t ? { id: n.itemKey.slice(HL_NOTE.length), nid: n.id, key: k, text: t, occ: o || 0, color: c } : null;
+  } catch (e) { return null; }
+}
+async function hlForget(nid) {
+  if (!hlGone.includes(nid)) { hlGone.push(nid); writeStore(HL_GONE, hlGone); }
+  try {
+    const r = await fetch(`${NOTES_URL}/${nid}`, { method: 'DELETE' });
+    if (!r.ok) throw new Error('delete');
+    hlGone = hlGone.filter(x => x !== nid);
+    writeStore(HL_GONE, hlGone);
+  } catch (e) { hlSay('Offline: this highlight is removed here, and from your account at your next visit.'); }
+}
+async function hlSend(list) {
+  const todo = list.filter(h => !h.nid && !hlSending.has(h.id) && highlights.includes(h));
+  // The account refuses a longer entry, and with it the whole batch: that one stays in this browser.
+  const batch = todo.filter(h => hlBody(h).length <= HL_MAX).slice(0, 200);
+  if (!hlOnBrain() || !todo.length) return;
+  if (!batch.length) { hlSay('A highlight is too long for your account; it stays in this browser.'); return; }
+  for (const h of batch) hlSending.add(h.id);
+  let sent = false;
+  try {
+    const r = await fetch(NOTES_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ notes: batch.map(h => ({ key: HL_NOTE + h.id, kind: 'comment', body: hlBody(h) })) }) });
+    if (!r.ok) throw new Error('save');
+    for (const n of (await r.json()).notes) {
+      const h = highlights.find(x => HL_NOTE + x.id === n.itemKey);
+      if (h) h.nid = n.id; else hlForget(n.id); // removed while it was on its way
+    }
+    saveHighlights();
+    sent = true;
+  } catch (e) { hlSay('Could not save the highlight to your account; it is kept in this browser and goes up at your next visit.'); }
+  for (const h of batch) hlSending.delete(h.id);
+  if (sent && todo.length > batch.length) hlSend(list);
+}
+/** The account's highlights and this browser's, as one. `before`: the ones here when the account was asked. */
+function hlMerge(rows, before) {
+  const gone = new Set(hlGone), seen = new Map();
+  for (const nid of hlGone) hlForget(nid);
+  for (const n of rows.filter(x => x.itemKey.startsWith(HL_NOTE) && !gone.has(x.id))) {
+    const h = hlFrom(n);
+    if (h && seen.has(h.id)) hlForget(h.nid); else if (h) seen.set(h.id, h);
+  }
+  // One that was in the account and is not there now was removed on another device.
+  // A passage highlighted on both computers before they were joined is kept once, as the account has it.
+  const passages = new Set([...seen.values()].map(hlPassage));
+  const here = highlights.filter(h => !seen.has(h.id) && (h.nid ? !before.has(h.id) : !passages.has(hlPassage(h))));
+  // One removed here while the account was answering stays removed.
+  const kept = new Set(highlights.map(h => h.id));
+  highlights = [...[...seen.values()].filter(h => !before.has(h.id) || kept.has(h.id)), ...here];
+  saveHighlights();
+  hlSend(here);
+  const ids = new Set(highlights.map(h => h.id));
+  for (const m of document.querySelectorAll('mark.hl')) if (!ids.has(m.dataset.hid)) hlUnwrap(m.dataset.hid);
+  highlights.forEach(hlApply);
+}
+function hlUnwrap(id) {
+  for (const m of document.querySelectorAll(`mark.hl[data-hid="${CSS.escape(id)}"]`)) {
+    const parent = m.parentNode;
+    m.replaceWith(...m.childNodes);
+    parent.normalize();
+  }
+}
+function hlRemove(id) {
+  const nid = highlights.find(h => h.id === id)?.nid;
+  hlUnwrap(id);
+  highlights = highlights.filter(h => h.id !== id);
+  saveHighlights();
+  if (hlOnBrain() && nid) hlForget(nid);
+}
+// Back on this tab after working on another device: bring in what changed there.
+let hlAsked = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (!hlOnBrain() || document.hidden || Date.now() - hlAsked < 20e3) return;
+  hlAsked = Date.now();
+  try {
+    const before = new Set(highlights.map(h => h.id));
+    const r = await fetch(NOTES_URL);
+    if (r.ok) hlMerge((await r.json()).notes, before);
+  } catch (e) { /* offline: this browser's own copy stays */ }
+});
+/* End of highlights in the account. */
 // A summary idea is a host too, as on the Statistics page.
 const HL_HOST = '.card[data-key]:not(.overall), .ess-item[data-key], [data-hl]';
 const HL_SKIP = '.notes, .editor, .foot, .marks, .ref-go, .out-head, .more-rows, #sel-bar';
@@ -3226,7 +3325,7 @@ function hlOffset(nodes, container, offset) {
   let total = 0;
   for (const n of nodes) {
     if (n === container) return total + offset;
-    if (container.nodeType === 1 && container.contains(n)) {
+    if (container.nodeType === 1) {
       const r = document.createRange();
       r.setStart(container, offset);
       if (r.comparePoint(n, 0) >= 0) return total;
@@ -3263,15 +3362,6 @@ function hlApply(h) {
   }
 }
 function applyHighlights() { highlights.forEach(hlApply); }
-function hlRemove(id) {
-  for (const m of document.querySelectorAll(`mark.hl[data-hid="${CSS.escape(id)}"]`)) {
-    const parent = m.parentNode;
-    m.replaceWith(...m.childNodes);
-    parent.normalize();
-  }
-  highlights = highlights.filter(h => h.id !== id);
-  saveHighlights();
-}
 const selBar = document.createElement('div');
 selBar.id = 'sel-bar';
 selBar.hidden = true;
@@ -3301,7 +3391,7 @@ function readSelection() {
   const end = hlOffset(nodes, range.endContainer, range.endOffset);
   const full = nodes.map(n => n.nodeValue).join('');
   const text = full.slice(start, end);
-  if (!text.trim() || text.length > 1500) return null;
+  if (!text.trim() || text.length > 1200) return null;
   let occ = 0, at = full.indexOf(text);
   while (at >= 0 && at < start) { occ++; at = full.indexOf(text, at + 1); }
   return { host, key: hlKeyOf(host), start, end, text, occ, rect: range.getBoundingClientRect() };
@@ -3332,6 +3422,7 @@ selBar.addEventListener('click', e => {
     const h = { id: `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, key: selInfo.key, text: selInfo.text, occ: selInfo.occ, color: colour.dataset.colour };
     highlights.push(h);
     saveHighlights();
+    hlSend([h]);
     hlWrap(selInfo.host, selInfo.start, selInfo.end, { hid: h.id, c: h.color });
     hlApply(h); // the other copy of an answer, on its card or in the notepad
     getSelection().removeAllRanges();

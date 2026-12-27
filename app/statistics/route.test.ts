@@ -38,7 +38,7 @@ describe('/statistics class page', () => {
     expect(html).toContain('<title>Statistics · School</title>');
     // Marks and notes share the coding API, kept apart by their stats| keys.
     expect(html).toContain("const MARKS_URL = '/api/coding/marks';");
-    expect(html).toContain("const mine = k => k.startsWith('stats|');");
+    expect(html).toContain("const mine = k => k.startsWith('stats|') && !k.startsWith(HL_NOTE);");
     expect(html).toContain('data-key="stats|notebook"');
     expect(html).toContain("['orange', '#f08a3c']");
     // A line between boxes leaves from the box's left edge, not from the clicked word.

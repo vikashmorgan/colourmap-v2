@@ -35,7 +35,9 @@ A sixth tab, **Cheat sheet**, lists every rule and formula by topic, searchable,
 
 ## Highlights follow the account (2026-12-27)
 
-Asked: "the highlights I do on one computer, do they also go to the other computer?" On this page they do. A highlight is saved in the account at once (one entry under `laf|hl|`, never shown in the notepad), and kept in the browser too. What is made or removed offline goes up at the next visit; a highlight removed on one device disappears on the others; coming back to an open tab brings in what changed elsewhere. The other class pages still keep highlights in the browser only.
+Asked: "the highlights I do on one computer, do they also go to the other computer?" On this page they do. A highlight is saved in the account at once (one entry under `laf|hl|`, never shown in the notepad), and kept in the browser too. What is made or removed offline goes up at the next visit; a highlight removed on one device disappears on the others; coming back to an open tab brings in what changed elsewhere.
+
+Since the same day the other class pages do the same (Python, SQL, Statistics, Pandas, LLMs, ML for Business, LLM Fundamentals), each under its own `<class>|hl|` keys. What each computer already held goes up at its next visit and the two lists become one; a passage highlighted on both is kept once, as the account has it. A highlight too long for one account entry (2,000 characters) stays in its browser. The code is one block, the same on every page (`app/school/highlights.test.ts`).
 
 ## Writing and building
 
@@ -44,4 +46,3 @@ The lessons are written in `content/linear-algebra/chapters/*.md` and built into
 ## Later
 
 - Handouts 2 (calculus and optimisation) and 3 (applications to AI) as further lessons, when they come.
-- The same saved highlights on the other class pages.

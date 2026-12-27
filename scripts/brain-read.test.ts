@@ -284,6 +284,24 @@ describe('reading the coding page', () => {
     expect(text).toContain('## Comments (1)');
   });
 
+  it('leaves out the highlights of the School pages', () => {
+    const text = codingReport(
+      [],
+      [
+        {
+          id: 'h1',
+          itemKey: 'laf|hl|h1',
+          kind: 'comment',
+          body: '{"k":"laf|1|x","t":"a passage"}',
+          createdAt: at('2026-12-27T10:00:00Z'),
+          answer: null,
+        },
+      ],
+    );
+    expect(text).not.toContain('a passage');
+    expect(text).not.toContain('## Comments');
+  });
+
   it('says so when nothing has been marked', () => {
     expect(codingReport([])).toContain('nothing marked or written on the coding page yet');
   });
