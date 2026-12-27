@@ -125,6 +125,18 @@ describe('the Rebel town as a place of its own', () => {
     expect(scene.camera.fov).toBeCloseTo(56, 0);
   });
 
+  it('keeps the camera under a low roof', () => {
+    run(8);
+    const free = seen().y;
+    const { roofs } = scene as unknown as { roofs: ((x: number, z: number) => number)[] };
+    const base = scene.camera.position.y - 1;
+    roofs.push(() => 2);
+    run(2);
+    expect(seen().y).toBeLessThan(free - 1);
+    expect(seen().y).toBeGreaterThan(base - 4);
+    roofs.pop();
+  });
+
   it('walks you from the dune through the gate into the street', () => {
     const from = scene.walker.pos[0];
     scene.pad = { x: 0, y: 1, run: true };
