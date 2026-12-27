@@ -243,7 +243,10 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     high and bent, the foot rolls off its toes. In a run both feet leave the ground between two steps;
     in a sprint these are long jumps, one leg reaching out and the other stretched behind. The elbows
     close, the arms drive back and forth against the legs, the body leans into it and the head goes
-    ahead of it. A foot that is down still never slides. The speed at which a walk turns into a run goes
+    ahead of it. The body is ahead of the legs, never left behind them (2026-12-27: "his body's very
+    back and his legs are very front … his legs almost finish when they're vertical … when he runs, he
+    can be even more like bending forward"): from a quick walk on, each foot lands nearly under him and
+    pushes off well behind, and in a sprint he bends about thirty degrees forward. A foot that is down still never slides. The speed at which a walk turns into a run goes
     by the length of the leg, so the townspeople, who stroll, are as they were.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are

@@ -156,10 +156,10 @@ export class Walker {
 
   /** Sways the body over the feet, before plant(); gives back how the arms hang. */
   carry(b: { hips: THREE.Object3D; chest: THREE.Object3D; head: THREE.Object3D }, t: number) {
-    const { beat, pace, loose, run, sprint } = this.steps;
+    const { beat, pace, loose } = this.steps;
     const on = loose === null ? 0 : loose === 1 ? 1 : -1;
     this.on += (on - this.on) * (1 - Math.exp(-this.dt * 3.5));
-    const c: Carriage = carriage(beat, pace, t, this.on, this.manner, run, sprint);
+    const c: Carriage = carriage(beat, pace, t, this.on, this.manner, this.steps);
     const root = b.hips.parent as THREE.Object3D;
     root.updateWorldMatrix(true, false);
     b.hips.position.x = (c.shift * this.build.leg) / root.getWorldScale(new THREE.Vector3()).x;

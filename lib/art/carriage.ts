@@ -54,9 +54,8 @@ export function carriage(
   t: number,
   on: number,
   own: Partial<Manner> = {},
-  /** How much of it is a run, and how much of that a sprint (footfall.ts). */
-  run = 0,
-  sprint = 0,
+  /** How much of it is a quick walk, a run, a sprint (footfall.ts). */
+  { brisk = 0, run = 0, sprint = 0 }: { brisk?: number; run?: number; sprint?: number } = {},
 ): Carriage {
   const { sway, arms, lean, late } = { ...MANNER, ...own };
   const still = 1 - pace;
@@ -68,7 +67,7 @@ export function carriage(
   const turn = Math.sin(beat);
   const shift = sway * mix(0.065 * on, 0.03 * over * (1 - 0.5 * run), pace);
   const hips: Turn = [
-    0.02 * pace + 0.05 * run + 0.07 * sprint,
+    0.02 * pace + 0.04 * brisk + 0.04 * run + 0.12 * sprint,
     sway * mix(0.09 * on, (0.13 + 0.06 * run) * turn, pace),
     sway * mix(0.11 * on, 0.06 * over * (1 - 0.4 * run), pace),
   ];
@@ -77,7 +76,7 @@ export function carriage(
   const twist =
     sway * mix(-0.07 * on, -(0.15 + 0.07 * run + 0.06 * sprint) * Math.sin(beat - 0.3), pace);
   const bow =
-    lean * (0.05 * pace + 0.09 * run + 0.17 * sprint) +
+    lean * (0.05 * pace + 0.07 * brisk + 0.08 * run + 0.3 * sprint) +
     0.018 * sway * pace * Math.cos(2 * (beat - LEFT) - 0.6) +
     0.012 * breath;
   const chest: Turn = [bow - hips[0], twist - hips[1], tilt - hips[2]];
@@ -85,7 +84,7 @@ export function carriage(
   const look = still * (0.16 * Math.sin(s * 0.37) + 0.08 * Math.sin(s * 0.83 + 1));
   // It looks where he goes, but leads: in a sprint it no longer comes all the way back up.
   const head: Turn = [
-    -(0.6 - 0.12 * sprint) * bow,
+    -(0.6 + 0.04 * sprint) * bow,
     look - 0.85 * twist,
     -0.8 * tilt + still * 0.03 * on,
   ];

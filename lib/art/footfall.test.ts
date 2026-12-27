@@ -168,12 +168,28 @@ describe('footfall', () => {
         (f, z) => {
           t += DT;
           if (t < 2) return;
+          // The legs are 1.1 m long; in a sprint the back one is stretched out all the way.
           for (const foot of f.feet)
-            expect(Math.abs(foot.at[2] - z), `${speed}`).toBeLessThan(1.05);
+            expect(Math.abs(foot.at[2] - z), `${speed}`).toBeLessThan(1.15);
         },
         () => 0,
       );
     }
+  });
+
+  it('pushes off further behind him than it lands in front, the more the faster he goes', () => {
+    const reach = (speed: number) => {
+      const steps = walk(speed, 6, undefined, () => 0).steps.slice(-8);
+      const mean = (kind: 'land' | 'lift') => {
+        const of = steps.filter((s) => s.kind === kind).map((s) => s.at[2] - s.body);
+        return of.reduce((a, b) => a + b, 0) / of.length;
+      };
+      return { front: mean('land'), back: -mean('lift') };
+    };
+    const [stroll, quick, sprint] = [reach(1.2), reach(4), reach(11)];
+    expect(quick.back - quick.front).toBeGreaterThan(stroll.back - stroll.front + 0.15);
+    expect(sprint.back).toBeGreaterThan(sprint.front * 2);
+    expect(sprint.back).toBeGreaterThan(quick.back);
   });
 
   it('is taken along by a floor that moves, without a step', () => {
