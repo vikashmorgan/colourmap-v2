@@ -14,13 +14,17 @@ import { stuffs } from '@/components/mothership/tailor';
 import { join } from '@/components/pirates/paint';
 import { glassBubble } from '@/components/robots/bubble';
 import { Cape } from '@/components/robots/cape';
+import type { Recipe } from '@/components/robots/head';
 import { shop, type Tone } from '@/components/robots/kit';
 import { behind, PACKS } from '@/components/robots/packs';
+import { TORSO_KINDS } from '@/components/robots/torsos';
 import { Walker } from '@/components/space/walker';
 import {
   DYES,
   hexOf,
   isCape,
+  isDome,
+  isLamp,
   LIGHTS,
   type RobotBuild,
   TRIMS,
@@ -62,39 +66,61 @@ const PONCHO_HOLES: PonchoCloth['holes'] = [
   [0.9, 0.9, 0.03],
 ];
 
+/** A head with everything on it, or only a lamp. */
+function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
+  const neck = 'bellows';
+  if (isLamp(b.head)) return { lamp: { lamp: b.head, neck, tone } };
+  const head: Recipe = {
+    skull: b.head,
+    face: b.eyes,
+    ears: b.ears === 'none' ? undefined : b.ears,
+    short: b.size === 'short',
+    jaw: b.mouth === 'none' || !takesMouth(b) ? undefined : b.mouth,
+    glass: isDome(b.top) ? b.top : undefined,
+    tops: b.top === 'none' || isDome(b.top) ? [] : [b.top],
+    neck,
+    tone,
+  };
+  return { head };
+}
+
+/** The chest: a torso of its own, the square box, one of the bare bodies, or a plate over the dark one. */
+function chestOf(chest: RobotBuild['chest']): Pick<RobotChoice, 'torso' | 'crate' | 'body'> {
+  const torso = TORSO_KINDS.find((k) => k === chest);
+  if (torso) return { torso };
+  switch (chest) {
+    case 'shield':
+    case 'grille':
+    case 'bands':
+    case 'pistons':
+      return { body: chest };
+    default:
+      return { crate: chest === 'crate' };
+  }
+}
+
 export function choiceOf(b: RobotBuild): RobotChoice {
   const tone = toneOf(b);
   const dye = wearOf(hexOf(DYES, b.dye));
   const look: Partial<Look> = {
     jacket: dye,
     lining: b.coat === 'captain' ? wearOf(toward(dye.base, '#b98a50', 0.55)) : undefined,
-    long: 0.72,
+    long: b.cut === 'thin' ? 0.84 : 0.72,
     glass: b.chest === 'keel',
   };
   if (b.chest === 'plates' || b.chest === 'keel') look.plate = b.chest;
   return {
-    head: {
-      skull: b.head,
-      face: b.eyes,
-      ears: b.ears === 'none' ? undefined : b.ears,
-      short: b.size === 'short',
-      jaw: b.mouth === 'none' || !takesMouth(b) ? undefined : b.mouth,
-      tops: b.top === 'none' ? [] : [b.top],
-      neck: 'bellows',
-      tone,
-    },
-    crate: b.chest === 'crate',
-    body: b.chest === 'crate' || b.chest === 'plates' || b.chest === 'keel' ? undefined : b.chest,
+    ...headOf(b, tone),
+    ...chestOf(b.chest),
     arms: b.arms,
-    fore:
-      b.forearms === 'paint'
-        ? { metal: tone.plate, second: tone.second, painted: tone.painted }
-        : { metal: tone.trim, second: toward(tone.trim, '#2a1c14', 0.5), painted: false },
-    hands: true,
+    hands: b.forearms === 'paint' ? 'two paints' : true,
     bare: b.coat === 'none',
-    cloak: b.coat === 'poncho' ? { ...dye, holes: PONCHO_HOLES } : undefined,
+    cloak: b.coat === 'poncho' ? { ...dye, holes: PONCHO_HOLES, whole: true } : undefined,
     noPack: b.back !== 'none',
-    cut: b.cut,
+    ...(b.cut === 'thin' ? { legs: 'thin' as const } : { cut: b.cut }),
+    pads: b.pads === 'none' ? undefined : b.pads,
+    // "I just delete the 2 pads on the side of the shoulder plates" (2026-12-27).
+    discs: false,
     cloth: b.cloth,
     seed: 1.7,
     look,
@@ -103,6 +129,8 @@ export function choiceOf(b: RobotBuild): RobotChoice {
 
 export interface BuiltRobot {
   group: THREE.Group;
+  /** How much taller it stands on its own legs than the others (m). */
+  rise: number;
   /** Second `t`: stands at ease or walks on the spot. `spin` is how far it was turned since (radians). */
   update(t: number, move?: { walk?: boolean; spin?: number }): void;
   dispose(): void;
@@ -114,9 +142,9 @@ const PACE = 1.25;
 /** Stands easy: soft knees, arms clear of the body, a slow breath. */
 function stand(d: Dressed, t: number) {
   const knee = 0.1;
+  const { long = LEG } = d;
   const breath = Math.sin(t * 1.6);
-  d.hips.position.y =
-    SOLE + LEG[0] * Math.cos(knee / 2) + LEG[1] * Math.cos(knee / 2) - HIP_JOINT[1];
+  d.hips.position.y = SOLE + (long[0] + long[1]) * Math.cos(knee / 2) - HIP_JOINT[1];
   d.legs.forEach((leg, i) => {
     const s = i ? -1 : 1;
     leg.group.rotation.set(-knee / 2, 0, s * 0.045);
@@ -136,6 +164,7 @@ function stand(d: Dressed, t: number) {
 export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true): BuiltRobot {
   const kind = b.coat === 'captain' ? 'lone' : 'plain';
   const d = rebelRobot(kind, env, choiceOf(b), fine);
+  const { long = LEG } = d;
   const site = { p: shop(env, fine), t: toneOf(b) };
   let cape: Cape | null = null;
   if (b.back !== 'none' && !isCape(b.back)) {
@@ -145,7 +174,9 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
     d.chest.add(join(pack));
   }
   if (b.bubble === 'glass') glassBubble({ ...site, g: d.head });
-  const { chest, legs, all } = SIZE[b.build];
+  const { chest, all } = SIZE[b.build];
+  // Thin legs are as thin as they should be.
+  const legs = b.cut === 'thin' ? Math.max(1, SIZE[b.build].legs) : SIZE[b.build].legs;
   // Wider or thinner, never taller: each part undoes what the one it hangs on did to it.
   d.hips.scale.set(legs, 1, legs);
   d.chest.scale.set(chest / legs, 1, chest / legs);
@@ -161,19 +192,20 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
   });
   stand(d, 0);
   if (isCape(b.back)) {
-    const long = b.back === 'cape' ? 1.14 : 0.62;
-    cape = new Cape(site, d, wearOf(hexOf(DYES, b.capeDye)), stuffs(env).weave, long);
+    const down = b.back === 'cape' ? 1.14 : 0.62;
+    cape = new Cape(site, d, wearOf(hexOf(DYES, b.capeDye)), stuffs(env).weave, down);
     cape.mesh.castShadow = true;
     cape.mesh.receiveShadow = true;
   }
   const feet = new Walker(
-    { leg: (LEG[0] + LEG[1]) * all, wide: HIP_JOINT[0] * legs * all },
+    { leg: (long[0] + long[1]) * all, wide: HIP_JOINT[0] * legs * all },
     { floor: () => 0 },
     { late: 1.3 },
   );
   let [last, speed, gone] = [0, 0, 0];
   return {
     group,
+    rise: (long[0] + long[1] - LEG[0] - LEG[1]) * all,
     update(t, { walk = false, spin = 0 } = {}) {
       const dt = THREE.MathUtils.clamp(t - last, 0, 0.1);
       last = t;
@@ -190,7 +222,7 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
         d.arms[i].group.rotation.set(swing, 0, out);
         d.arms[i].low.rotation.x = elbow;
       });
-      feet.plant({ hips: d.hips, legs: d.legs, bones: LEG, sole: SOLE });
+      feet.plant({ hips: d.hips, legs: d.legs, bones: long, sole: SOLE });
       group.position.z = 0;
       group.parent = home;
       d.sway(t, feet.steps.pace);

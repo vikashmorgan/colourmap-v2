@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HEADS } from '@/lib/art/robot-build';
+import { HEADS, isLamp, type RobotBuild } from '@/lib/art/robot-build';
 import { BIGGEST, glassBubble, roomFor } from './bubble';
 import { robotHead } from './head';
 import { shop } from './kit';
 import { TONES } from './tones';
 
-const headed = (skull: (typeof HEADS)[number]['id']) =>
+const headed = (skull: Exclude<RobotBuild['head'], 'bulb' | 'valve'>) =>
   robotHead({ skull, face: 'lone', ears: 'pebble', tone: 'rebel' }, null, false).group;
 
 describe('the glass bubble', () => {
@@ -18,7 +18,7 @@ describe('the glass bubble', () => {
     expect(roomFor(wide)).toBe(BIGGEST);
   });
 
-  it.each(HEADS.map((h) => h.id))('takes in the head "%s"', (id) => {
+  it.each(HEADS.map((h) => h.id).filter((id) => !isLamp(id)))('takes in the head "%s"', (id) => {
     const head = headed(id);
     const r = roomFor(head);
     expect(r).toBeGreaterThanOrEqual(0.25);

@@ -65,7 +65,7 @@ import {
   thinLegs,
   thinWaist,
 } from '@/components/mothership/thin-robot';
-import { type Recipe, robotHead } from '@/components/robots/head';
+import { type LampRecipe, type Recipe, robotHead } from '@/components/robots/head';
 import { shop } from '@/components/robots/kit';
 import { TONES } from '@/components/robots/tones';
 import { robotTorso, type TorsoKind } from '@/components/robots/torsos';
@@ -573,6 +573,8 @@ export interface RobotChoice extends HeadChoice {
   bare?: boolean;
   /** Another head altogether, from the parts in components/robots; its paint goes on the body too. */
   head?: Recipe;
+  /** A lamp in place of a head. */
+  lamp?: LampRecipe;
   /** The square painted chest that goes with those heads. */
   crate?: boolean;
   /** A torso from components/robots/torsos.ts in place of either; `body` still says which arms. */
@@ -606,8 +608,6 @@ export interface RobotChoice extends HeadChoice {
   noPack?: boolean;
   /** Other arms than the ones that go with its chest. */
   arms?: BodyKind;
-  /** The colours of its bare forearms; `painted` ones chip like the rest of its paint. */
-  fore?: { metal: string; second: string; painted: boolean };
 }
 
 /** One of them, whole. */
@@ -617,7 +617,8 @@ export function rebelRobot(
   choice: RobotChoice = {},
   fine = true,
 ): Dressed {
-  const { head: recipe, crate, hands } = choice;
+  const { crate, hands } = choice;
+  const recipe = choice.lamp ?? choice.head;
   const tone = recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone);
   const own = LOOKS[kind];
   const look: Look = {
@@ -638,13 +639,15 @@ export function rebelRobot(
   const b = bones(thin ? THIN_LEG : LEG);
   const { body, bare = false } = choice;
   const cloak = choice.cloak ?? (choice.poncho && PONCHOS[choice.poncho]);
-  if (crate) b.chest.add(crateChest(mats, paint, look, !choice.noPack));
+  const paints = tone ?? { ...TONES.rebel, plate: look.metal, second: look.second, painted: false };
+  if (choice.torso) b.chest.add(robotTorso(choice.torso, { p, t: paints }));
+  else if (crate) b.chest.add(crateChest(mats, paint, look, !choice.noPack));
   else if (!cloak)
     b.chest.add(body ? robotChest(body, painted, look) : rebelPlate(kind, painted, look));
   const { jacket, lining, long = 0 } = look;
   let tails: THREE.Group[] = [];
   // Sleeves are rolled up wherever there is an arm to show.
-  const rolled = !!body || !!crate || !!hands;
+  const rolled = !!body || !!crate || !!choice.torso || !!hands;
   if (cloak) poncho(b.chest, b.arms, mats, cloak, choice.seed ?? 0, fine);
   else if (!bare && lining)
     tails = captainCoat(b.chest, b.arms, mats, jacket, lining, long, rolled);
@@ -662,9 +665,25 @@ export function rebelRobot(
       pirateLeg(b.legs[i], side, mats, TROUSERS[look.cloth], slim ? 0.74 : 1, !choice.pads);
     else robotLeg(b.legs[i], painted, look, thin ? THIN_LEG[1] : LEG[1]);
     if (rolled || cloak)
-      robotArm(b.arms[i], side, painted, choice.arms ?? body ?? 'pistons', look, !bare, !!hands);
-    const fore = choice.fore ?? { ...bronze, painted: false };
-    if (hands) shellForearm(b.arms[i], fore.painted ? painted : mats, fore.metal, fore.second);
+      robotArm(
+        b.arms[i],
+        side,
+        painted,
+        choice.arms ?? body ?? 'pistons',
+        look,
+        !bare,
+        !!hands,
+        choice.discs,
+      );
+    if (choice.pads) {
+      // As far out as what it lies on: the bare knee, the cloth, the cloth over a boot.
+      const cloth = slim ? [0.062, 0.084] : [0.106, 0.12];
+      const out = thin ? 0.04 : cloth[boots ? 1 : 0];
+      kneePad(site, b.legs[i], mats, choice.pads, out);
+    }
+    const own = { ...look, second: hands === 'paint' ? look.metal : look.second };
+    const [skinned, arms] = typeof hands === 'string' ? [painted, own] : [mats, bronze];
+    if (hands) shellForearm(b.arms[i], skinned, arms.metal, arms.second);
     fist = hands
       ? frameHand(b.arms[i], side, skinned, arms.metal)
       : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);

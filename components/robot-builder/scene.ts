@@ -598,7 +598,12 @@ export class BuilderScene {
       } else if (this.alone > TURN.rest && !this.still && this.focus === 'whole')
         this.turn += TURN.idle * step * Math.min(1, (this.alone - TURN.rest) / 2);
     } else if (this.alone > 0.08) this.speed = 0;
-    const to = VIEW[this.focus];
+    const to = { ...VIEW[this.focus] };
+    // Longer legs: the eye goes up with the head, or farther off to see all of it.
+    const rise = this.robot?.rise ?? 0;
+    const all = this.focus === 'whole' || this.focus === 'behind';
+    to.y += all ? rise / 2 : rise;
+    if (all) to.high += rise;
     const k = 1 - Math.exp(-5 * step);
     for (const key of ['y', 'high', 'wide'] as const)
       this.view[key] += (to[key] - this.view[key]) * k;

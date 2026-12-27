@@ -27,9 +27,14 @@ export const HEADS = options([
   { id: 'snout', name: 'Snout' },
   { id: 'plough', name: 'Plough' },
   { id: 'tin', name: 'Opening tin' },
+  { id: 'bulb', name: 'Light bulb' },
+  { id: 'valve', name: 'Amplifier tube' },
 ]);
 /** These heads are a mouth by their own shape, so no mouth is put on them. */
 export const MOUTHED: readonly string[] = ['bulldog', 'dropjaw', 'snout', 'plough', 'tin'];
+/** These heads are only a lamp, with nothing else on them. */
+export const isLamp = (head: string): head is 'bulb' | 'valve' =>
+  head === 'bulb' || head === 'valve';
 export const SIZES = options([
   { id: 'whole', name: 'Whole head' },
   { id: 'short', name: 'Small, no lower part' },
@@ -39,6 +44,10 @@ export const SIZES = options([
 export const EYES = options([
   { id: 'lone', name: 'One glass eye' },
   { id: 'straight', name: 'Two glass eyes' },
+  { id: 'neon', name: 'Neon eye' },
+  { id: 'neonDouble', name: 'Neon eye, two rings' },
+  { id: 'neonPair', name: 'Two neon eyes' },
+  { id: 'neonDoublePair', name: 'Two, with two rings' },
   { id: 'specs', name: 'Goggles' },
   { id: 'three', name: 'Three in a row' },
   { id: 'lozenge', name: 'Long eye' },
@@ -99,6 +108,11 @@ export const TOPS = options([
   { id: 'stacks', name: 'Chimneys' },
   { id: 'jar', name: 'Glass jar' },
   { id: 'spark', name: 'Spark' },
+  { id: 'bulb', name: 'Light bulb' },
+  { id: 'valve', name: 'Amplifier tube' },
+  { id: 'empty', name: 'Glass dome' },
+  { id: 'brain', name: 'Brain in glass' },
+  { id: 'frog', name: 'Frog in glass' },
 ]);
 export const CHESTS = options([
   { id: 'crate', name: 'Square' },
@@ -108,6 +122,14 @@ export const CHESTS = options([
   { id: 'pistons', name: 'Pistons' },
   { id: 'plates', name: 'Plates' },
   { id: 'keel', name: 'Keel' },
+  { id: 'drum', name: 'Drum' },
+  { id: 'pebble', name: 'Pebble' },
+  { id: 'wedge', name: 'Wedge' },
+  { id: 'coin', name: 'Coin' },
+  { id: 'motor', name: 'Motor' },
+  { id: 'beetle', name: 'Beetle' },
+  { id: 'twin', name: 'Twin' },
+  { id: 'tortoise', name: 'Tortoise' },
 ]);
 export const BUILDS = options([
   { id: 'slim', name: 'Slim' },
@@ -140,6 +162,12 @@ export const DYES = options([
 export const TROUSER_CUTS = options([
   { id: 'straight', name: 'Loose' },
   { id: 'boots', name: 'In boots, knee pads' },
+  { id: 'thin', name: 'Thin metal legs' },
+]);
+export const PADS = options([
+  { id: 'none', name: 'No pads' },
+  { id: 'paint', name: 'Painted ovals' },
+  { id: 'leather', name: 'Leather ovals' },
 ]);
 export const TROUSER_CLOTHS = options([
   { id: 'sand', name: 'Sand' },
@@ -223,6 +251,7 @@ const LISTS = {
   dye: DYES,
   cut: TROUSER_CUTS,
   cloth: TROUSER_CLOTHS,
+  pads: PADS,
   back: BACKS,
   capeDye: DYES,
   bubble: BUBBLES,
@@ -243,17 +272,18 @@ export const DEFAULT_BUILD: RobotBuild = {
   head: 'block',
   size: 'whole',
   eyes: 'lone',
-  ears: 'pebble',
+  ears: 'dome',
   mouth: 'none',
   top: 'none',
   chest: 'shield',
-  build: 'slim',
-  arms: 'pistons',
+  build: 'classic',
+  arms: 'shield',
   forearms: 'paint',
   coat: 'none',
   dye: 'burgundy',
-  cut: 'straight',
+  cut: 'thin',
   cloth: 'dark',
+  pads: 'paint',
   back: 'none',
   capeDye: 'burgundy',
   bubble: 'none',
@@ -261,8 +291,16 @@ export const DEFAULT_BUILD: RobotBuild = {
   trim: 'copper',
   light: 'orange',
   place: 'day',
-  main: '#ab7426',
+  main: '#a5772c',
   second: '#4a3a2c',
+};
+/** What the others share: trousers, and no pads. */
+const PLAIN: RobotBuild = {
+  ...DEFAULT_BUILD,
+  build: 'slim',
+  arms: 'pistons',
+  cut: 'straight',
+  pads: 'none',
 };
 
 /** Ready-made robots to start from. They keep the place you are in. */
@@ -278,13 +316,14 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
       ears: 'cushion',
       chest: 'crate',
       coat: 'captain',
-      second: '#cfc4ac',
+      arms: 'pistons',
+      second: '#b9aa88',
     },
   },
   {
     name: 'Hammerhead',
     build: {
-      ...DEFAULT_BUILD,
+      ...PLAIN,
       head: 'hammer',
       ears: 'shell',
       chest: 'crate',
@@ -295,7 +334,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
   {
     name: 'Red Cap',
     build: {
-      ...DEFAULT_BUILD,
+      ...PLAIN,
       eyes: 'straight',
       chest: 'crate',
       build: 'classic',
@@ -311,7 +350,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
   {
     name: 'Captain',
     build: {
-      ...DEFAULT_BUILD,
+      ...PLAIN,
       head: 'crate',
       eyes: 'lozenge',
       ears: 'dome',
@@ -328,7 +367,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
   {
     name: 'Pilot',
     build: {
-      ...DEFAULT_BUILD,
+      ...PLAIN,
       head: 'bell',
       eyes: 'glass',
       ears: 'cups',
@@ -345,7 +384,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
   {
     name: 'Cosmonaut',
     build: {
-      ...DEFAULT_BUILD,
+      ...PLAIN,
       head: 'bell',
       eyes: 'glass',
       build: 'classic',
@@ -362,7 +401,7 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
   {
     name: 'Bulldog',
     build: {
-      ...DEFAULT_BUILD,
+      ...PLAIN,
       head: 'anvil',
       ears: 'speaker',
       mouth: 'muzzle',
@@ -378,9 +417,12 @@ export const STARTS: { name: string; build: Omit<RobotBuild, 'place'> }[] = [
   },
 ];
 
-/** Whether a mouth can go on this head: not on a small one, nor on one that is a mouth itself. */
+/** What is on top is a glass dome, in place of the top of the head. */
+export const isDome = (top: RobotBuild['top']): top is 'empty' | 'brain' | 'frog' =>
+  top === 'empty' || top === 'brain' || top === 'frog';
+/** Whether a mouth can go on this head: not on a small one, nor on a lamp or one that is a mouth itself. */
 export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
-  b.size === 'whole' && !MOUTHED.includes(b.head);
+  b.size === 'whole' && !MOUTHED.includes(b.head) && !isLamp(b.head);
 /** The packs that are cloth. */
 export const isCape = (back: RobotBuild['back']): back is 'cape' | 'halfcape' =>
   back === 'cape' || back === 'halfcape';

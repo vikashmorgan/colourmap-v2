@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The robot and Mars need WebGL; the panel only has to drive them.
@@ -30,7 +30,17 @@ import RobotBuilder from './RobotBuilder';
 
 const saved = () => JSON.parse(window.localStorage.getItem(BUILD_KEY) ?? 'null');
 const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+/** Opens an area of the strip, and in it a part if one is given. */
+const tab = (area: string, part?: string) => {
+  const inList = (list: number, name: string) =>
+    fireEvent.click(within(screen.getAllByRole('tablist')[list]).getByRole('tab', { name }));
+  inList(0, area);
+  if (part) inList(1, part);
+};
+const parts = () =>
+  within(screen.getAllByRole('tablist')[1])
+    .getAllByRole('tab')
+    .map((t) => t.textContent);
 const open = async () => {
   render(<RobotBuilder />);
   await waitFor(() => expect(screen.queryByText('Landing on Mars…')).toBeNull());
@@ -84,6 +94,18 @@ describe('the robot builder', () => {
     }
   });
 
+  it('opens an area at the part you left, and shows one part at a time', async () => {
+    await open();
+    tab('Body', 'Arms');
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+    expect(screen.getByRole('button', { name: 'Pistons' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Square box' })).toBeNull();
+    tab('Head');
+    tab('Body');
+    expect(screen.getByRole('tabpanel', { name: 'Arms' })).toBeTruthy();
+    expect(scene.setFocus).toHaveBeenLastCalledWith('chest');
+  });
+
   it('paints from the pots, or in a colour mixed by hand', async () => {
     await open();
     tab('Paint');
@@ -92,6 +114,7 @@ describe('the robot builder', () => {
     // The menu wears the robot's paint.
     const menu = screen.getByRole('complementary').parentElement;
     expect(menu?.style.getPropertyValue('--paint')).toBe('#2f5a63');
+    tab('Paint', 'Second');
     fireEvent.change(screen.getByLabelText('Second paint: mix your own'), {
       target: { value: '#ff3366' },
     });
@@ -101,9 +124,10 @@ describe('the robot builder', () => {
   it('shows a cape whole from behind, in a colour of its own', async () => {
     await open();
     tab('Back');
-    expect(screen.queryByText('Cape colour')).toBeNull();
+    expect(parts()).toEqual(['Gear']);
     tap('Long cape');
     expect(scene.setFocus).toHaveBeenLastCalledWith('behind');
+    tab('Back', 'Cape colour');
     tap('Moss');
     expect(saved()).toMatchObject({ back: 'cape', capeDye: 'moss', dye: 'burgundy' });
   });
@@ -111,13 +135,23 @@ describe('the robot builder', () => {
   it('puts no mouth on a small head, or on a head that is a mouth itself', async () => {
     await open();
     tab('Head');
-    expect(screen.getByText('Mouth and chin')).toBeTruthy();
+    expect(parts()).toContain('Mouth');
+    tab('Head', 'Size');
     tap('Small, no lower part');
     expect(saved().size).toBe('short');
-    expect(screen.queryByText('Mouth and chin')).toBeNull();
+    expect(parts()).not.toContain('Mouth');
     tap('Whole head');
+    tab('Head', 'Shape');
     tap('Opening tin');
-    expect(screen.queryByText('Mouth and chin')).toBeNull();
+    expect(parts()).not.toContain('Mouth');
+  });
+
+  it('offers nothing but a helmet for a head that is a lamp', async () => {
+    await open();
+    tab('Head', 'Shape');
+    tap('Light bulb');
+    expect(parts()).toEqual(['Shape', 'Helmet']);
+    expect(saved().head).toBe('bulb');
   });
 
   it('walks, and stands again', async () => {
@@ -131,9 +165,12 @@ describe('the robot builder', () => {
   it('asks for the jacket colour only when there is a jacket', async () => {
     await open();
     tab('Clothes');
-    expect(screen.queryByText('Jacket colour')).toBeNull();
+    expect(parts()).toEqual(['Jacket', 'Legs', 'Knees']);
     tap('Poncho');
-    expect(screen.getByText('Jacket colour')).toBeTruthy();
+    expect(parts()).toContain('Jacket colour');
+    tab('Clothes', 'Legs');
+    tap('Loose');
+    expect(parts()).toContain('Cloth');
   });
 
   it('starts from a ready-made robot or a surprise, and stays where you are', async () => {

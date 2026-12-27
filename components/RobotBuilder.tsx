@@ -33,9 +33,11 @@ import {
   FOREARMS,
   HEADS,
   isCape,
+  isLamp,
   LIGHTS,
   loadBuild,
   MOUTHS,
+  PADS,
   PAINTS,
   PLACES,
   type RobotBuild,
@@ -50,16 +52,23 @@ import {
   takesMouth,
 } from '@/lib/art/robot-build';
 
+/** The areas of the strip, each with a lamp of its own colour; Paint's wears the robot's paint. */
 const TABS = [
-  { id: 'start', name: 'Start', focus: 'whole' },
-  { id: 'head', name: 'Head', focus: 'head' },
-  { id: 'body', name: 'Body', focus: 'whole' },
-  { id: 'back', name: 'Back', focus: 'back' },
-  { id: 'clothes', name: 'Clothes', focus: 'whole' },
-  { id: 'paint', name: 'Paint', focus: 'whole' },
-  { id: 'place', name: 'Place', focus: 'whole' },
-] as const satisfies readonly { id: string; name: string; focus: Focus }[];
+  { id: 'start', name: 'Start', focus: 'whole', lamp: '#e3b45a' },
+  { id: 'head', name: 'Head', focus: 'head', lamp: '#e8a06a' },
+  { id: 'body', name: 'Body', focus: 'whole', lamp: '#d9826a' },
+  { id: 'back', name: 'Back', focus: 'back', lamp: '#cf8296' },
+  { id: 'clothes', name: 'Clothes', focus: 'whole', lamp: '#a893c4' },
+  { id: 'paint', name: 'Paint', focus: 'whole', lamp: 'var(--paint)' },
+  { id: 'place', name: 'Place', focus: 'whole', lamp: '#8fb0b0' },
+] as const satisfies readonly { id: string; name: string; focus: Focus; lamp: string }[];
 type Tab = (typeof TABS)[number]['id'];
+/** One thing to choose in an area, with its own choices; `focus` where the area's does not show it. */
+interface Part {
+  name: string;
+  choices: ReactNode;
+  focus?: Focus;
+}
 
 /** A screw head, as on the robot's plates. */
 const SCREW =
@@ -71,8 +80,12 @@ const SCREWS = (at: number) =>
     .map((place) => `${SCREW} ${place} / 12px 12px no-repeat`)
     .join(', ');
 
+/** Light from a lamp under it, `k` how strong (%). */
+const lit = (k: number) =>
+  `background: radial-gradient(90% 110% at 50% 118%, color-mix(in srgb, var(--lamp) ${k + 26}%, #1c130e), color-mix(in srgb, var(--lamp) ${k - 26}%, #1c130e) 70%);`;
 /** The menu is made like the robot: its frame wears the robot's main paint, old and chipped, screwed
- * on; the keys are dark iron, and the one you chose is a pressed one in chipped cream. */
+ * on, and what is in it is dark iron. You choose in it as in Sky Maps: one strip with a lamp for each
+ * area, folder tabs for its parts, and boxes for the choices, the chosen one lit from below. */
 const CSS = `
   .rb { --chips: url(/robot-builder/chips.webp); --cream: #d6cab0;
     --calm: radial-gradient(farthest-side, var(--cream) 62%, transparent 100%); --ink: var(--light-pill-text, #5C3018);
@@ -99,9 +112,9 @@ const CSS = `
     line-height: 1.2; cursor: pointer; text-decoration: none; text-shadow: 0 -1px 0 rgba(21,14,9,0.8);
     box-shadow: inset 0 1px 0 rgba(255,232,196,0.28), inset 0 -2px 3px rgba(21,14,9,0.5),
       0 2px 0 #150e09, 0 4px 6px rgba(21,14,9,0.4); }
-  .rb-pill:active, .rb-pill[aria-pressed='true'], .rb-pill[aria-selected='true'] {
+  .rb-pill:active, .rb-pill[aria-pressed='true'] {
     transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(60,30,14,0.6), 0 0 0 #150e09; }
-  .rb-pill[aria-pressed='true'], .rb-pill[aria-selected='true'] { color: var(--ink); font-weight: 700;
+  .rb-pill[aria-pressed='true'] { color: var(--ink); font-weight: 700;
     background: var(--calm), var(--chips) 90px 20px / 256px, var(--cream); text-shadow: 0 1px 0 rgba(255,246,228,0.5); }
   .rb-walk { position: absolute; left: 16px; bottom: 16px; }
   .rb-panel { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top)); bottom: 16px;
@@ -113,25 +126,43 @@ const CSS = `
   .rb-well { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 8px;
     background: radial-gradient(120% 60% at 50% 0, #33271f, #1e1510);
     box-shadow: inset 0 3px 8px rgba(12,7,4,0.9), 0 1px 0 rgba(255,240,214,0.4); }
-  .rb-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 2px solid #130c08;
-    box-shadow: 0 1px 0 rgba(255,232,196,0.14); }
-  .rb-tab { flex: 1 0 auto; }
-  .rb-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 12px; display: grid; gap: 24px;
-    align-content: start; }
-  .rb-row { display: grid; gap: 12px; min-width: 0; }
-  .rb-row h2 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; color: #dcc7a0; }
-  .rb-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rb-strip { display: flex; margin: 12px 12px 16px; border-radius: 12px; overflow: hidden; border: 1px solid #150e09;
+    background: linear-gradient(#4a3b32, #2c211a); box-shadow: inset 0 1px 0 rgba(255,232,196,0.24), 0 2px 4px rgba(12,7,4,0.7); }
+  .rb-area { flex: 1 1 auto; min-width: 0; min-height: 56px; padding: 8px 4px; display: grid; justify-items: center; align-content: center;
+    gap: 8px; border: 0; border-left: 1px solid rgba(21,14,9,0.75); background: none; color: #dcc7a0; font: inherit;
+    font-size: 13px; line-height: 1.2; cursor: pointer; transition: background 0.3s; }
+  .rb-area:first-child { border-left: 0; }
+  .rb-area i { width: 12px; height: 12px; border-radius: 50%; opacity: 0.6; transition: opacity 0.3s, box-shadow 0.3s;
+    background: radial-gradient(circle at 36% 28%, rgba(255,246,228,0.85), transparent 45%), var(--lamp);
+    box-shadow: 0 0 0 2px #1a110c; }
+  .rb-area[aria-selected='true'] { color: #F5ECDC; font-weight: 700; ${lit(52)} }
+  .rb-area[aria-selected='true'] i { opacity: 1; box-shadow: 0 0 0 2px #1a110c, 0 0 12px 4px color-mix(in srgb, var(--lamp) 60%, transparent); }
+  .rb-folders { display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .rb-folders::-webkit-scrollbar { display: none; }
+  .rb-folder { flex: none; min-height: 40px; padding: 8px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0;
+    background: none; color: #c5ad86; font: inherit; font-size: 15px; line-height: 1.2; cursor: pointer; }
+  .rb-folder[aria-selected='true'] { color: #F5ECDC; font-weight: 700; background: #35291f;
+    border-color: color-mix(in srgb, var(--lamp) 60%, #150e09); }
+  .rb-tray { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a5f36 transparent; padding: 12px;
+    border-top: 1px solid color-mix(in srgb, var(--lamp) 60%, #150e09); background: linear-gradient(#35291f, transparent 96px); }
+  .rb-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+  .rb-box { min-width: 0; min-height: 52px; padding: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    border-radius: 12px; border: 1px solid color-mix(in srgb, var(--lamp) 40%, #150e09); background: #1c130e; color: #F5ECDC;
+    font: inherit; font-size: 14px; line-height: 1.2; text-align: center; cursor: pointer; position: relative; transition: border-color 0.3s; }
+  .rb-box[aria-pressed='true'] { font-weight: 700; border-color: var(--lamp); ${lit(46)}
+    box-shadow: 0 0 12px color-mix(in srgb, var(--lamp) 34%, transparent); }
+  .rb-pots { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); justify-items: center; align-items: center; }
+  .rb-pots .rb-box { grid-column: 1 / -1; justify-self: stretch; }
   .rb-pot { position: relative; width: 40px; height: 40px; flex: none; border-radius: 50%; padding: 0;
     border: 1px solid #150e09; cursor: pointer;
     background: radial-gradient(circle at 34% 26%, rgba(255,246,228,0.55), transparent 26%), var(--pot);
     box-shadow: inset 0 0 0 3px #a9743f, inset 0 0 0 4px #3a2314, inset 0 4px 7px 3px rgba(21,14,9,0.45),
       0 2px 4px rgba(21,14,9,0.6); }
   .rb-pot[aria-pressed='true'] { outline: 3px solid #F5ECDC; outline-offset: 2px; }
-  .rb-mix { position: relative; }
-  .rb-mix input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .rb-box input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .rb-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #150e09;
     box-shadow: inset 0 1px 1px rgba(255,246,228,0.5); }
-  .rb-note { margin: 0; padding: 0 12px; font-size: 14px; line-height: 1.5; }
+  .rb-note { margin: 0; padding: 12px 0 0; font-size: 14px; line-height: 1.5; }
   .rb-say { position: absolute; left: 0; right: 0; top: 44%; margin: 0; padding: 0 24px;
     text-align: center; font-size: 16px; pointer-events: none; }
   @media (max-width: 760px) {
@@ -143,12 +174,10 @@ const CSS = `
       padding: 20px 8px 0; border-radius: 16px 16px 0 0; }
     .rb-well { border-radius: 8px 8px 0 0; }
     .rb-walk { left: 12px; bottom: calc(max(40%, 248px) + 12px); }
-    .rb-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 8px 12px 12px; }
-    .rb-tabs::-webkit-scrollbar, .rb-choices::-webkit-scrollbar { display: none; }
-    .rb-rows { gap: 12px; padding: 12px 0 calc(16px + env(safe-area-inset-bottom)); }
-    .rb-row { gap: 4px; }
-    .rb-row h2 { padding: 0 12px; }
-    .rb-choices { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 12px 8px; }
+    .rb-strip { margin: 8px 8px 12px; }
+    .rb-area { padding: 8px 0; }
+    .rb-folders { padding: 0 8px; }
+    .rb-tray { padding: 12px 8px calc(16px + env(safe-area-inset-bottom)); }
   }
   @media (max-width: 380px) { .rb-head h1, .rb-head .rb-pill { font-size: 13px; } }
 `;
@@ -162,13 +191,8 @@ function storage(): Storage | null {
   }
 }
 
-function Row({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <section className="rb-row" aria-label={name}>
-      <h2>{name}</h2>
-      <div className="rb-choices">{children}</div>
-    </section>
-  );
+function Choices({ pots, children }: { pots?: boolean; children: ReactNode }) {
+  return <div className={pots ? 'rb-choices rb-pots' : 'rb-choices'}>{children}</div>;
 }
 
 export default function RobotBuilder() {
@@ -229,10 +253,13 @@ export default function RobotBuilder() {
     };
   }, []);
 
-  const tabRef = useRef<Tab>('start');
+  /** The part you had open in each area. */
+  const [folders, setFolders] = useState<Partial<Record<Tab, string>>>({});
+  /** What the camera goes to, unless it is a cape. */
+  const focusRef = useRef<Focus>('whole');
   /** The camera goes to what this tab is about. */
   const look = useCallback(() => {
-    const focus = TABS.find((t) => t.id === tabRef.current)?.focus ?? 'whole';
+    const focus = focusRef.current;
     // A cape is seen whole.
     const cape = focus === 'back' && isCape(buildRef.current.back);
     sceneRef.current?.setFocus(cape ? 'behind' : focus);
@@ -249,12 +276,6 @@ export default function RobotBuilder() {
     },
     [look],
   );
-
-  const open = (id: Tab) => {
-    setTab(id);
-    tabRef.current = id;
-    look();
-  };
 
   // One finger turns the robot, and looks at it from above or below; two pinch to come closer.
   const fingers = useRef(new Map<number, { x: number; y: number; at: number }>());
@@ -282,17 +303,16 @@ export default function RobotBuilder() {
     if (!fingers.current.size) sceneRef.current?.release();
   };
 
-  const pills = <K extends keyof RobotBuild>(
-    name: string,
+  const boxes = <K extends keyof RobotBuild>(
     key: K,
     list: readonly { id: RobotBuild[K]; name: string; hex?: string | null }[],
   ) => (
-    <Row name={name}>
+    <Choices>
       {list.map((o) => (
         <button
           key={o.id}
           type="button"
-          className="rb-pill"
+          className="rb-box"
           aria-pressed={build[key] === o.id}
           onClick={() => change({ [key]: o.id })}
         >
@@ -300,13 +320,13 @@ export default function RobotBuilder() {
           {o.name}
         </button>
       ))}
-    </Row>
+    </Choices>
   );
 
   const pots = (name: string, key: 'main' | 'second') => {
     const mixed = !PAINTS.some((p) => p.hex === build[key]);
     return (
-      <Row name={name}>
+      <Choices pots>
         {PAINTS.map((p) => (
           <button
             key={p.hex}
@@ -319,7 +339,7 @@ export default function RobotBuilder() {
             onClick={() => change({ [key]: p.hex })}
           />
         ))}
-        <label className="rb-pill rb-mix">
+        <label className="rb-box">
           {mixed && <span aria-hidden className="rb-dot" style={{ background: build[key] }} />}
           Mix your own
           <input
@@ -329,8 +349,95 @@ export default function RobotBuilder() {
             onChange={(e) => change({ [key]: e.target.value })}
           />
         </label>
-      </Row>
+      </Choices>
     );
+  };
+
+  const partsOf = (id: Tab): Part[] => {
+    switch (id) {
+      case 'start':
+        return [
+          {
+            name: 'Ready-made',
+            choices: (
+              <Choices>
+                {STARTS.map((s) => (
+                  <button
+                    key={s.name}
+                    type="button"
+                    className="rb-box"
+                    onClick={() => change({ ...s.build, place: build.place })}
+                  >
+                    {s.name}
+                  </button>
+                ))}
+              </Choices>
+            ),
+          },
+        ];
+      case 'head':
+        return [
+          { name: 'Shape', choices: boxes('head', HEADS) },
+          // A lamp is all there is to a head.
+          ...(isLamp(build.head) ? [] : [{ name: 'Eyes', choices: boxes('eyes', EYES) }]),
+          ...(takesMouth(build) ? [{ name: 'Mouth', choices: boxes('mouth', MOUTHS) }] : []),
+          ...(isLamp(build.head)
+            ? []
+            : [
+                { name: 'Ears', choices: boxes('ears', EARS) },
+                { name: 'On top', choices: boxes('top', TOPS) },
+                { name: 'Size', choices: boxes('size', SIZES) },
+              ]),
+          { name: 'Helmet', choices: boxes('bubble', BUBBLES) },
+        ];
+      case 'body':
+        return [
+          { name: 'Chest', focus: 'chest', choices: boxes('chest', CHESTS) },
+          { name: 'Arms', focus: 'chest', choices: boxes('arms', ARMS) },
+          { name: 'Forearms', choices: boxes('forearms', FOREARMS) },
+          { name: 'Build', choices: boxes('build', BUILDS) },
+        ];
+      case 'back':
+        return [
+          { name: 'Gear', choices: boxes('back', BACKS) },
+          ...(isCape(build.back) ? [{ name: 'Cape colour', choices: boxes('capeDye', DYES) }] : []),
+        ];
+      case 'clothes':
+        return [
+          { name: 'Jacket', choices: boxes('coat', COATS) },
+          ...(build.coat === 'none'
+            ? []
+            : [{ name: 'Jacket colour', choices: boxes('dye', DYES) }]),
+          { name: 'Legs', choices: boxes('cut', TROUSER_CUTS) },
+          ...(build.cut === 'thin'
+            ? []
+            : [{ name: 'Cloth', choices: boxes('cloth', TROUSER_CLOTHS) }]),
+          { name: 'Knees', choices: boxes('pads', PADS) },
+        ];
+      case 'paint':
+        return [
+          { name: 'Main', choices: pots('Main paint', 'main') },
+          { name: 'Second', choices: pots('Second paint', 'second') },
+          { name: 'Finish', choices: boxes('finish', FINISHES) },
+          { name: 'Metal', choices: boxes('trim', TRIMS) },
+          { name: 'Lights', choices: boxes('light', LIGHTS) },
+        ];
+      case 'place':
+        return [{ name: 'Behind him', choices: boxes('place', PLACES) }];
+    }
+  };
+  const area = TABS.find((t) => t.id === tab) ?? TABS[0];
+  const parts = partsOf(tab);
+  const part = parts.find((p) => p.name === folders[tab]) ?? parts[0];
+
+  /** Opens an area where you left it, or one of its parts. */
+  const open = (id: Tab, name = folders[id]) => {
+    const all = partsOf(id);
+    const on = all.find((p) => p.name === name) ?? all[0];
+    setTab(id);
+    setFolders({ ...folders, [id]: on.name });
+    focusRef.current = on.focus ?? TABS.find((t) => t.id === id)?.focus ?? 'whole';
+    look();
   };
 
   return (
@@ -340,7 +447,7 @@ export default function RobotBuilder() {
         ref={canvasRef}
         tabIndex={0}
         role="img"
-        aria-label="Your robot. Drag to spin it, or use the left and right arrow keys."
+        aria-label="Your robot. Drag to spin it, or use the arrow keys."
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -388,94 +495,58 @@ export default function RobotBuilder() {
       )}
       <aside ref={panelRef} className="rb-panel" aria-label="Choose the parts">
         <div className="rb-well">
-          <div className="rb-tabs" role="tablist" aria-label="Parts">
+          <div className="rb-strip" role="tablist" aria-label="Areas">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
-                id={`rb-tab-${t.id}`}
                 aria-selected={tab === t.id}
-                aria-controls="rb-rows"
-                className="rb-pill rb-tab"
+                aria-controls="rb-tray"
+                className="rb-area"
+                style={{ '--lamp': t.lamp } as CSSProperties}
                 onClick={() => open(t.id)}
               >
+                <i aria-hidden />
                 {t.name}
               </button>
             ))}
           </div>
           <div
+            className="rb-folders"
+            role="tablist"
+            aria-label={`Parts of ${area.name}`}
             key={tab}
-            id="rb-rows"
-            className="rb-rows"
-            role="tabpanel"
-            aria-labelledby={`rb-tab-${tab}`}
+            style={{ '--lamp': area.lamp } as CSSProperties}
           >
-            {tab === 'start' && (
-              <>
-                <Row name="Start from">
-                  {STARTS.map((s) => (
-                    <button
-                      key={s.name}
-                      type="button"
-                      className="rb-pill"
-                      onClick={() => change({ ...s.build, place: build.place })}
-                    >
-                      {s.name}
-                    </button>
-                  ))}
-                </Row>
-                {pills('Build', 'build', BUILDS)}
-                {!kept && (
-                  <p role="status" className="rb-note">
-                    This browser does not keep your robot. It is gone when you leave the page.
-                  </p>
-                )}
-              </>
+            {parts.map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                role="tab"
+                aria-selected={p === part}
+                aria-controls="rb-tray"
+                className="rb-folder"
+                onClick={() => open(tab, p.name)}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <div
+            key={`${tab} ${part.name}`}
+            id="rb-tray"
+            className="rb-tray"
+            role="tabpanel"
+            aria-label={part.name}
+            style={{ '--lamp': area.lamp } as CSSProperties}
+          >
+            {part.choices}
+            {tab === 'start' && !kept && (
+              <p role="status" className="rb-note">
+                This browser does not keep your robot. It is gone when you leave the page.
+              </p>
             )}
-            {tab === 'head' && (
-              <>
-                {pills('Head', 'head', HEADS)}
-                {pills('Eyes', 'eyes', EYES)}
-                {pills('Size', 'size', SIZES)}
-                {takesMouth(build) && pills('Mouth and chin', 'mouth', MOUTHS)}
-                {pills('Ears', 'ears', EARS)}
-                {pills('On top', 'top', TOPS)}
-                {pills('Helmet', 'bubble', BUBBLES)}
-              </>
-            )}
-            {tab === 'body' && (
-              <>
-                {pills('Build', 'build', BUILDS)}
-                {pills('Chest', 'chest', CHESTS)}
-                {pills('Arms', 'arms', ARMS)}
-                {pills('Forearms', 'forearms', FOREARMS)}
-              </>
-            )}
-            {tab === 'back' && (
-              <>
-                {pills('On his back', 'back', BACKS)}
-                {isCape(build.back) && pills('Cape colour', 'capeDye', DYES)}
-              </>
-            )}
-            {tab === 'clothes' && (
-              <>
-                {pills('Jacket', 'coat', COATS)}
-                {build.coat !== 'none' && pills('Jacket colour', 'dye', DYES)}
-                {pills('Trousers', 'cut', TROUSER_CUTS)}
-                {pills('Trouser cloth', 'cloth', TROUSER_CLOTHS)}
-              </>
-            )}
-            {tab === 'paint' && (
-              <>
-                {pots('Main paint', 'main')}
-                {pots('Second paint', 'second')}
-                {pills('Finish', 'finish', FINISHES)}
-                {pills('Metal parts', 'trim', TRIMS)}
-                {pills('Lights', 'light', LIGHTS)}
-              </>
-            )}
-            {tab === 'place' && pills('Behind him', 'place', PLACES)}
           </div>
         </div>
       </aside>

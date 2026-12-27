@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { YELLOW_ROBOTS } from '@/components/mothership/rebel-cast';
 import {
   BACKS,
   CHESTS,
@@ -40,12 +41,10 @@ describe('a robot from the choices', () => {
       expect(size({ chest, finish }).max.y).toBeGreaterThan(1.7);
   });
 
-  it('hangs a pack behind it, on the bare back and on every coat', () => {
-    for (const coat of COATS.map((c) => c.id)) {
-      const without = size({ coat }).min.z;
-      for (const back of BACKS.map((b) => b.id).filter((id) => id !== 'none' && !isCape(id)))
-        expect(size({ coat, back }).min.z).toBeLessThan(without - 0.03);
-    }
+  it.each(COATS.map((c) => c.id))('hangs each pack behind it, over the coat "%s"', (coat) => {
+    const without = size({ coat }).min.z;
+    for (const back of BACKS.map((b) => b.id).filter((id) => id !== 'none' && !isCape(id)))
+      expect(size({ coat, back }).min.z).toBeLessThan(without - 0.03);
   });
 
   it('is wider when it is big and narrower when it is slim, not taller or shorter by much', () => {
@@ -79,6 +78,43 @@ describe('a robot from the choices', () => {
     r.dispose();
   });
 
+  it('is the yellow robot of the Rebel cast by default, with his coat as the second', () => {
+    const { hero, coat } = YELLOW_ROBOTS;
+    const { head, ...rest } = hero.choice;
+    const mine = choiceOf(DEFAULT_BUILD);
+    expect(mine).toMatchObject(rest);
+    expect(mine.head).toMatchObject({ skull: head?.skull, face: head?.face, ears: head?.ears });
+    expect(mine.head?.tone).toMatchObject({ plate: '#a5772c', second: '#4a3a2c' });
+    const second = STARTS.find((s) => s.name === 'Red Coat')?.build;
+    const dressed = choiceOf({ ...DEFAULT_BUILD, ...second });
+    const { legs, pads, crate } = coat.choice;
+    expect(dressed).toMatchObject({ legs, pads, crate });
+    expect([mine.cables, dressed.cables]).toEqual([undefined, undefined]);
+    expect(dressed.look?.long).toBe(coat.choice.long);
+  });
+
+  it('stands taller on thin legs, on the same ground', () => {
+    const tall = (cut: RobotBuild['cut']) => {
+      const r = buildRobot({ ...DEFAULT_BUILD, cut }, null, false);
+      r.update(0);
+      const box = new THREE.Box3().setFromObject(r.group, true);
+      return { top: box.max.y, foot: box.min.y, rise: r.rise };
+    };
+    const [thin, loose] = [tall('thin'), tall('straight')];
+    expect(loose.rise).toBe(0);
+    expect(thin.rise).toBeGreaterThan(0.05);
+    expect(thin.top - loose.top).toBeCloseTo(thin.rise, 1);
+    expect(thin.foot).toBeCloseTo(loose.foot, 1);
+  });
+
+  it('puts one of the new torsos in place of the chest, and keeps the arms', () => {
+    const c = choiceOf({ ...DEFAULT_BUILD, chest: 'beetle' });
+    expect(c).toMatchObject({ torso: 'beetle', arms: 'shield' });
+    expect([c.crate, c.body]).toEqual([undefined, undefined]);
+    expect(choiceOf({ ...DEFAULT_BUILD, chest: 'crate' })).toMatchObject({ crate: true });
+    expect(choiceOf({ ...DEFAULT_BUILD, chest: 'keel' }).torso).toBeUndefined();
+  });
+
   it('leaves the lower part off a small head, and gives no second mouth to a head that is one', () => {
     const headOf = (b: Partial<RobotBuild>) => choiceOf({ ...DEFAULT_BUILD, ...b }).head;
     expect(headOf({ mouth: 'teeth' })).toMatchObject({ jaw: 'teeth', short: false });
@@ -89,6 +125,22 @@ describe('a robot from the choices', () => {
     expect(headOf({ mouth: 'teeth', head: 'tin' })).toMatchObject({ jaw: undefined });
   });
 
+  it('is only a lamp when its head is one, and wears a glass dome in place of its top', () => {
+    const lamp = choiceOf({ ...DEFAULT_BUILD, head: 'bulb', top: 'brain', mouth: 'teeth' });
+    expect(lamp.head).toBeUndefined();
+    expect(lamp.lamp).toMatchObject({ lamp: 'bulb', tone: { plate: DEFAULT_BUILD.main } });
+    expect(choiceOf({ ...DEFAULT_BUILD, top: 'frog' }).head).toMatchObject({
+      glass: 'frog',
+      tops: [],
+    });
+    expect(choiceOf({ ...DEFAULT_BUILD, top: 'valve' }).head).toMatchObject({
+      glass: undefined,
+      tops: ['valve'],
+    });
+    for (const head of ['bulb', 'valve'] as const)
+      expect(size({ head, bubble: 'glass' }).max.y).toBeGreaterThan(1.8);
+  });
+
   it('paints it in the colours that were chosen', () => {
     const b = { ...DEFAULT_BUILD, main: '#112233', second: '#445566', light: 'off' } as const;
     expect(toneOf(b)).toMatchObject({
@@ -97,16 +149,15 @@ describe('a robot from the choices', () => {
       light: null,
       painted: true,
     });
-    expect(choiceOf(b).fore).toEqual({ metal: '#112233', second: '#445566', painted: true });
-    expect(choiceOf({ ...b, forearms: 'metal' }).fore).toMatchObject({
-      metal: '#a9743f',
-      painted: false,
-    });
+    expect(choiceOf(b).hands).toBe('two paints');
+    expect(choiceOf({ ...b, forearms: 'metal' }).hands).toBe(true);
   });
 
-  it('leaves out what was not chosen, and always wears trousers', () => {
-    const c = choiceOf(DEFAULT_BUILD);
+  it('leaves out what was not chosen, and wears trousers or has thin legs of its own', () => {
+    const c = choiceOf({ ...DEFAULT_BUILD, cut: 'straight', pads: 'none' });
     expect(c).toMatchObject({ bare: true, noPack: false, cut: 'straight', cloth: 'dark' });
+    expect([c.legs, c.pads]).toEqual([undefined, undefined]);
+    expect(choiceOf(DEFAULT_BUILD)).toMatchObject({ legs: 'thin', discs: false });
     expect(c.cloak).toBeUndefined();
     const p = choiceOf({
       ...DEFAULT_BUILD,
@@ -115,7 +166,7 @@ describe('a robot from the choices', () => {
       ears: 'none',
       dye: 'moss',
     });
-    expect(p).toMatchObject({ bare: false, noPack: true, cloak: { base: '#55583c' } });
+    expect(p).toMatchObject({ bare: false, noPack: true, cloak: { base: '#55583c', whole: true } });
   });
 
   it('makes a dye paler where it is worn and darker in its folds', () => {
