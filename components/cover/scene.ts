@@ -174,6 +174,8 @@ export class CoverScene {
   private tracers: Tracer[] = [];
   private sun: THREE.DirectionalLight;
   private lamp = new THREE.PointLight('#ff8a3c', 0, 16, 1.5);
+  /** A little of the evening thrown back on him from behind, or his own paint is lost in the dark. */
+  private paint = new THREE.PointLight('#ffd9a6', 0, 6, 1.2);
   private flash = new THREE.PointLight('#ffb060', 0, 14, 1.6);
   private burst = glowSprite('#ffb45c', 0.8, 1);
   private puffs: THREE.InstancedMesh;
@@ -223,7 +225,14 @@ export class CoverScene {
         m.castShadow = false;
         m.receiveShadow = o === hill;
       });
-    this.field.add(this.light.mesh, this.rings.group, this.lamp, this.flash, this.burst);
+    this.field.add(
+      this.light.mesh,
+      this.rings.group,
+      this.lamp,
+      this.paint,
+      this.flash,
+      this.burst,
+    );
     this.burst.renderOrder = 7;
     this.sparks.thick = 0.4;
     this.light.mesh.renderOrder = 6;
@@ -243,6 +252,7 @@ export class CoverScene {
 
     this.you =
       opts.who === 'yellow' ? new Gunman(env, new YellowPuppet(env, !opts.light)) : new Gunman(env);
+    if (opts.who === 'yellow') this.paint.intensity = 9;
     this.shards = new Shards(env);
     this.struck.renderOrder = 7;
     this.field.add(this.you.group, this.shards.mesh, this.struck);
@@ -760,6 +770,10 @@ export class CoverScene {
       near.y + SHACK.high * 0.72,
       near.at[1] + l[1] * u - f[1] * 1.3,
     );
+    const by = this.eye.clone().sub(V(you.pos[0], this.eye.y, you.pos[1]));
+    this.paint.position
+      .set(you.pos[0], floorAt(you.pos) + 2.3, you.pos[1])
+      .addScaledVector(by.normalize(), 2.2);
     this.lamp.intensity = 16 * (0.88 + 0.08 * Math.sin(this.t * 9) + 0.04 * Math.sin(this.t * 23));
     this.world.update(this.t, this.camera);
     AIR.uDusk.value = DUSK;

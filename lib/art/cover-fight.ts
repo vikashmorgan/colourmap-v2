@@ -586,7 +586,15 @@ export function eyeOf(d: CoverFight): V3 {
   ];
   const drop = Math.sin(you.aim.pitch) * back * 0.8;
   const y = floorAt(you.pos) + up - drop;
-  return [at[0], Math.max(y, floorAt(at) + 0.5), at[1]];
+  const eye: V3 = [at[0], Math.max(y, floorAt(at) + 0.5), at[1]];
+  // A shack or a rock behind you: as far back as it lets you, never inside it.
+  const head: V3 = [you.pos[0], floorAt(you.pos) + 1.6, you.pos[1]];
+  const way: V3 = [eye[0] - head[0], eye[1] - head[1], eye[2] - head[2]];
+  const far = Math.hypot(...way);
+  const free = reachOf(head, [way[0] / far, way[1] / far, way[2] / far], far + 0.35);
+  if (free >= far + 0.35) return eye;
+  const k = Math.max(0.3, free - 0.35, free * 0.6) / far;
+  return [head[0] + way[0] * k, head[1] + way[1] * k, head[2] + way[2] * k];
 }
 
 export const dirOf = (yaw: number, pitch: number): V3 => [

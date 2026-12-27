@@ -36,7 +36,16 @@ import {
   WAKES,
   YOU,
 } from './cover-fight';
-import { alongAt, floorAt, hideAt, onPath, WAY_LONG, wayAt } from './cover-ground';
+import {
+  alongAt,
+  floorAt,
+  GROUND,
+  hideAt,
+  keepOnWay,
+  onPath,
+  WAY_LONG,
+  wayAt,
+} from './cover-ground';
 import { onTop, VIEW } from './tower-fight';
 
 const DT = 1 / 30;
@@ -457,5 +466,24 @@ describe('the long second', () => {
     const p = partAt(r, 'heart');
     const m = missOf({ ...c, hit: false }, p.at);
     expect(Math.hypot(...m.map((v, i) => v - p.at[i]))).toBeGreaterThan(p.r);
+  });
+});
+
+describe('what you look out from', () => {
+  it('is never inside a shack or a rock, wherever on the way you stand', () => {
+    const d = newCoverFight(1);
+    for (let s = 3; s < WAY_LONG - 1; s += 0.5)
+      for (const turned of [0, 0.7, -0.7]) {
+        d.you.pos = keepOnWay(onPath(s));
+        d.you.aim.yaw = wayAt(s) + turned;
+        const [x, y, z] = eyeOf(d);
+        const inside = GROUND.boxes.some((b) => {
+          const [dx, dz] = [x - b.at[0], z - b.at[1]];
+          const f = dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw);
+          const l = dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw);
+          return Math.abs(f) < b.deep && Math.abs(l) < b.half && y > b.y && y < b.top;
+        });
+        expect(inside, `at ${s}, turned ${turned}`).toBe(false);
+      }
   });
 });

@@ -130,6 +130,12 @@ export default function CoverFight({ who, stage: begin, onStage, onLeave, onDone
       const s = sceneRef.current;
       if (!s) return;
       if (s.status().second) {
+        if (!down) {
+          // Let go while time stands still, a key must not walk on by itself afterwards.
+          held.delete(k);
+          const { x, y } = padOf(held);
+          steer(x, y);
+        }
         if (!down || e.repeat) return;
         if (k === 'escape' || k === 'backspace') s.back();
         else if (k === 'enter' || k === ' ') s.go();

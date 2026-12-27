@@ -158,6 +158,17 @@ describe('the way up to the tower', () => {
     expect(s.back).toHaveBeenCalled();
   });
 
+  it('does not walk on by itself after a key was let go in the long second', async () => {
+    const s = await mount();
+    fireEvent.keyDown(window, { key: 'w' });
+    expect(s.pad.y).toBe(1);
+    await act(async () => s.tell(status({ second })));
+    fireEvent.keyUp(window, { key: 'w' });
+    await act(async () => s.tell(status()));
+    fireEvent.keyDown(window, { key: 'd' });
+    expect(s.pad.y).toBe(0);
+  });
+
   it('starts its sounds on the first touch and plays what happens', async () => {
     const s = await mount();
     expect(audio.start).not.toHaveBeenCalled();
