@@ -182,7 +182,11 @@ describe('the opening, drawn', () => {
     run(0.2);
     expect(s.tale.film?.id).toBe('arrive');
     run(FILM_TIME.arrive + 0.2);
-    expect(told.at(-1)).toEqual({ type: 'step', step: 'tower' });
+    expect(told.at(-1)).toEqual({ type: 'step', step: 'outpost' });
+  });
+
+  it('has the mountain with the red light standing where the chief points', () => {
+    expect(s.scene.getObjectByName('red light')).toBeTruthy();
   });
 
   it('says nothing to an answer nobody asked for', () => {

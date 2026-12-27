@@ -166,8 +166,8 @@ describe('the desert', () => {
     act(() => s.onTale({ type: 'step', step: 'ambush' }));
     expect(calls.onStep).toHaveBeenLastCalledWith('ambush');
     expect(calls.onEnd).not.toHaveBeenCalled();
-    act(() => s.onTale({ type: 'step', step: 'tower' }));
-    expect(calls.onStep).toHaveBeenLastCalledWith('tower');
+    act(() => s.onTale({ type: 'step', step: 'outpost' }));
+    expect(calls.onStep).toHaveBeenLastCalledWith('outpost');
     expect(calls.onEnd).toHaveBeenCalled();
     s.onRoar(0.5);
     s.onHit();

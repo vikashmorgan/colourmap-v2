@@ -16,7 +16,7 @@ import { WEATHERS } from '@/lib/art/weather';
 import { tap } from '@/lib/hooks/tap';
 import { useHold } from '@/lib/hooks/use-hold';
 import { meetRobot } from '@/lib/my-robot';
-import { AMBER, Bar, fireLook, pill, Said, Stage, ThumbStick } from './hud';
+import { AMBER, Answers, Bar, Bars, fireLook, Goal, pill, Said, Stage, ThumbStick } from './hud';
 import type { Score } from './score';
 import type { StoryScene, StoryStatus } from './story-scene';
 
@@ -118,7 +118,7 @@ export default function StoryDesert({
         scene.onTale = (e) => {
           follow(score, e);
           if (e.type !== 'step') return;
-          if (e.step === 'tower') calls.current.onEnd();
+          if (e.step === 'outpost') calls.current.onEnd();
           calls.current.onStep(e.step);
         };
         scene.onEvents = (events, ear) => {
@@ -256,32 +256,7 @@ export default function StoryDesert({
         </button>
       )}
       {status?.asks && (
-        <fieldset
-          style={{
-            position: 'absolute',
-            left: 16,
-            right: 16,
-            bottom: 'calc(24px + env(safe-area-inset-bottom))',
-            margin: '0 auto',
-            maxWidth: 400,
-            display: 'grid',
-            gap: 12,
-            border: 'none',
-            padding: 0,
-          }}
-        >
-          <legend className="sr-only">Your answer</legend>
-          {TALK.answers.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              {...tap(() => sceneRef.current?.say(a.id as Answer))}
-              style={{ ...pill, border: '1px solid rgba(242,172,58,0.7)' }}
-            >
-              {a.text}
-            </button>
-          ))}
-        </fieldset>
+        <Answers choices={TALK.answers} onPick={(id) => sceneRef.current?.say(id)} />
       )}
       {status?.lost && (
         <div
@@ -309,47 +284,5 @@ export default function StoryDesert({
         </div>
       )}
     </Stage>
-  );
-}
-
-/** The two dark bands of a film. */
-function Bars() {
-  const band = { position: 'absolute', left: 0, right: 0, height: '7vh', background: '#140c08' };
-  return (
-    <>
-      <div aria-hidden style={{ ...band, position: 'absolute', top: 0 }} />
-      <div aria-hidden style={{ ...band, position: 'absolute', bottom: 0 }} />
-    </>
-  );
-}
-
-/** Where to go: its name, how far, and an arrow that turns with you. */
-function Goal({ name, far, side }: NonNullable<StoryStatus['goal']>) {
-  return (
-    <div
-      data-testid="goal"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        fontSize: 16,
-        textAlign: 'right',
-        textShadow: '0 1px 8px rgba(20,12,8,0.9)',
-      }}
-    >
-      <span>
-        {name}
-        <span style={{ display: 'block', fontSize: 14 }}>{far} m</span>
-      </span>
-      <svg
-        aria-hidden
-        width={32}
-        height={32}
-        viewBox="-16 -16 32 32"
-        style={{ transform: `rotate(${side}rad)`, flexShrink: 0 }}
-      >
-        <path d="M0 -13 L9 10 L0 5 L-9 10 Z" fill={AMBER} />
-      </svg>
-    </div>
   );
 }
