@@ -78,6 +78,8 @@ export interface Dressed {
   long?: [number, number];
   /** After the pose: what hangs loose follows the legs, `w` how much he walks. */
   sway(t: number, w: number): void;
+  /** After sitting down astride: lays what hangs long over the animal's back. */
+  drape?(): void;
   /** Lowers his weapon at a place in the world (power 0..1) and shocks it at full power. */
   strike?(at: THREE.Vector3 | null, power: number): void;
 }
@@ -788,6 +790,17 @@ export function follow(tails: THREE.Group[], legs: HungLimb[], t: number, w: num
     const { x, y, z } = tail.position;
     tail.matrixAutoUpdate = false;
     tail.matrix.set(1, -Math.tan(out), 0, x, 0, 1, 0, y, 0, Math.tan(back), 1, z, 0, 0, 0, 1);
+    tail.matrixWorldNeedsUpdate = true;
+  });
+}
+
+/** Astride: each tail falls out over its side of the saddle, behind the thigh, clear of its high back. */
+export function layBack(tails: THREE.Group[]) {
+  tails.forEach((tail, i) => {
+    const { x, y, z } = tail.position;
+    const side = i ? -1 : 1;
+    tail.matrixAutoUpdate = false;
+    tail.matrix.set(0.7, -0.75 * side, 0, x, -0.15 * side, 0.4, 0, y, 0, 0.2, 0.65, z, 0, 0, 0, 1);
     tail.matrixWorldNeedsUpdate = true;
   });
 }

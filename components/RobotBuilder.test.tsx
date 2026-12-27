@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The robot and Mars need WebGL; the panel only has to drive them.
@@ -25,10 +25,20 @@ vi.mock('@/components/robot-builder/scene', () => ({
   },
 }));
 
+const account = vi.hoisted(() => ({ meet: null as null | (() => Promise<unknown>) }));
+vi.mock('@/lib/my-robot', async (original) => {
+  const real = await original<typeof import('@/lib/my-robot')>();
+  return { ...real, meetRobot: () => account.meet?.() ?? real.meetRobot() };
+});
+
 import { BUILD_KEY, DEFAULT_BUILD, STARTS } from '@/lib/art/robot-build';
 import RobotBuilder from './RobotBuilder';
 
-const saved = () => JSON.parse(window.localStorage.getItem(BUILD_KEY) ?? 'null');
+/** The robot kept here, without the time it was kept. */
+const saved = () => {
+  const { at: _, ...robot } = JSON.parse(window.localStorage.getItem(BUILD_KEY) ?? '{}');
+  return robot;
+};
 const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 /** Opens an area of the strip, and in it a part if one is given. */
 const tab = (area: string, part?: string) => {
@@ -50,6 +60,7 @@ describe('the robot builder', () => {
   beforeEach(() => {
     for (const f of [...Object.values(scene), opened]) f.mockReset();
     window.localStorage.clear();
+    account.meet = null;
   });
   afterEach(() => {
     cleanup();
@@ -65,6 +76,26 @@ describe('the robot builder', () => {
     expect(scene.dispose).toHaveBeenCalled();
     await open();
     expect(opened).toHaveBeenLastCalledWith({ ...DEFAULT_BUILD, head: 'bell' });
+  });
+
+  it('takes a newer robot from your account, unless you are already building', async () => {
+    const newest = { ...DEFAULT_BUILD, head: 'anvil' } as const;
+    let answer = (_: typeof newest) => {};
+    account.meet = () =>
+      new Promise((done) => {
+        answer = done;
+      });
+    await open();
+    await act(async () => answer(newest));
+    expect(scene.setRobot).toHaveBeenLastCalledWith(newest);
+    cleanup();
+    scene.setRobot.mockClear();
+    await open();
+    tab('Head');
+    tap('Bell');
+    await act(async () => answer(newest));
+    expect(scene.setRobot).toHaveBeenCalledTimes(1);
+    expect(saved().head).toBe('bell');
   });
 
   it('puts a chosen part on the robot, marks it and keeps it', async () => {

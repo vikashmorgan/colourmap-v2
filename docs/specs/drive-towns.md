@@ -26,7 +26,7 @@ The mood is a wasteland at evening. Every name, building and figure is our own.
 ## What it is
 
 Two places you walk through on foot, each **its own place**: only one is ever in memory, and none of
-Mars is loaded with it. You are the yellow robot in
+Mars is loaded with it. You are the robot you built (the yellow robot until then) in
 third person (one button swaps to the detective, Lantern or Shades), walking as in the mothership
 (`drive-mothership.md`). A header names the town and the part of it you stand in, and leads to the
 other town or to Space. In the Rebel town "Build a robot" leads to the robot builder

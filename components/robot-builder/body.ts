@@ -38,6 +38,9 @@ const SIZE: Record<RobotBuild['build'], { chest: number; legs: number; all: numb
   big: { chest: 1.14, legs: 1.04, all: 1.06 },
 };
 
+/** Thin legs are as thin as they should be. */
+const legsOf = (b: RobotBuild) => Math.max(b.cut === 'thin' ? 1 : 0, SIZE[b.build].legs);
+
 const toward = (from: string, to: string, k: number) =>
   `#${new THREE.Color(from).lerp(new THREE.Color(to), k).getHexString()}`;
 
@@ -160,13 +163,11 @@ function stand(d: Dressed, t: number) {
   d.sway(t, 0);
 }
 
-/** `fine` off on a phone: fewer triangles. */
-export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true): BuiltRobot {
+/** Its body with all it carries but a cape, which is put on once it stands. `fine` off on a phone. */
+export function bodyOf(b: RobotBuild, env: THREE.Texture | null, fine = true): Dressed {
   const kind = b.coat === 'captain' ? 'lone' : 'plain';
   const d = rebelRobot(kind, env, choiceOf(b), fine);
-  const { long = LEG } = d;
   const site = { p: shop(env, fine), t: toneOf(b) };
-  let cape: Cape | null = null;
   if (b.back !== 'none' && !isCape(b.back)) {
     const pack = new THREE.Group();
     pack.position.z = behind(d.chest);
@@ -175,14 +176,23 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
   }
   if (b.bubble === 'glass') glassBubble({ ...site, g: d.head });
   const { chest, all } = SIZE[b.build];
-  // Thin legs are as thin as they should be.
-  const legs = b.cut === 'thin' ? Math.max(1, SIZE[b.build].legs) : SIZE[b.build].legs;
+  const legs = legsOf(b);
   // Wider or thinner, never taller: each part undoes what the one it hangs on did to it.
   d.hips.scale.set(legs, 1, legs);
   d.chest.scale.set(chest / legs, 1, chest / legs);
   d.head.scale.set(1 / chest, 1, 1 / chest);
-  const group = new THREE.Group();
   d.root.scale.setScalar(all);
+  return d;
+}
+
+/** `fine` off on a phone: fewer triangles. */
+export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true): BuiltRobot {
+  const d = bodyOf(b, env, fine);
+  const { long = LEG } = d;
+  const { all } = SIZE[b.build];
+  const legs = legsOf(b);
+  let cape: Cape | null = null;
+  const group = new THREE.Group();
   group.add(d.root);
   group.traverse((o) => {
     if (o instanceof THREE.Mesh && !o.userData.clear) {
@@ -192,6 +202,7 @@ export function buildRobot(b: RobotBuild, env: THREE.Texture | null, fine = true
   });
   stand(d, 0);
   if (isCape(b.back)) {
+    const site = { p: shop(env, fine), t: toneOf(b) };
     cape = buildCape(b.back, site, d, wearOf(hexOf(DYES, b.capeDye)), stuffs(env).weave);
     cape.mesh.castShadow = true;
     cape.mesh.receiveShadow = true;
