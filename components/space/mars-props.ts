@@ -26,6 +26,7 @@ import { formations } from './formations';
 import { harvestTerraces } from './harvest-terraces';
 import { HULL, hullSkin } from './hull-skin';
 import { landedShip } from './landed-ship';
+import { loneBuildings } from './lone-buildings';
 import { magma } from './magma';
 import { inAir, marsSkyDome, skyToward, stepAir } from './mars-air';
 import { marsCacti } from './mars-cacti';
@@ -307,6 +308,12 @@ export function marsWorld(): MarsWorldView {
   });
   // The clay town by its shore (lib/art/desert-town.ts).
   add(() => desertTown(MARS_GROUND));
+  // Three buildings alone in the empty land (lib/art/lone-buildings.ts).
+  let lone: ReturnType<typeof loneBuildings> | null = null;
+  add(() => {
+    lone = loneBuildings(MARS_GROUND);
+    return lone.group;
+  });
   const look = new THREE.Vector3();
   return {
     group,
@@ -321,6 +328,7 @@ export function marsWorld(): MarsWorldView {
       eagles?.update(t);
       city?.update(t);
       rail?.update(t, camera);
+      lone?.update(t);
       for (const d of deep) d.update(t);
     },
     haze(camera, out) {
