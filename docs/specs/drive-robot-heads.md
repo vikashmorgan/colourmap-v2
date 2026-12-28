@@ -39,6 +39,11 @@ Parts that make a head for any robot of the space game: `components/robots/`.
   have now, but with their own heads, like as it is now, but well made … those middle light neon bar as eyes.
   And they look kind of badass with that kind of head shape."
 
+- 2026-12-28, of the people along the Canyon Race: "make those heads with the robot pack we've already
+  designed … And you add just their clothes and the new heads you made and so on, and the helmets, etc." = the
+  hood, the drover's hat, the racer's helmet and the traveller's bundle, new in the pack
+  (`drive-canyon-race.md`, "Its people").
+
 ## Rules
 
 - **Simple.** One skull, one face, one pair of big ears, and at most a brush. One mouth at most: a part, or a head whose own shape is the mouth (`MOUTHED`). The other parts are there
@@ -62,6 +67,7 @@ Parts that make a head for any robot of the space game: `components/robots/`.
 | Faces | lone, glass, slot, turret, shutters, specs, grille, scope, gauge, bulbs, bubble, crack, pair, wide, uneven, sleepy, straight, lines, three, lozenge, neon, neonDouble, neonPair, neonDoublePair, neonBar (one bar of light across the face) |
 | Jaws | cans, pistons, muzzle, hose, scoop, organ, mic, patch, voice, teeth, vents, shutter, radio, bumper |
 | Tops | antennas, mast, brush (sand, brown, red), comb, cogs, jar, radar, stacks, halo, handle, lid, spark |
+| Worn over it | hats: goggles, flat, drover (low crown, very wide brim), teeth, jungle, steel; helmets: rider, space, racer; a hood that fits any head (`hood.ts`) |
 | Necks | bellows, rams, spine, cables, stalk, collar |
 
 Every part fits every skull: a skull is a solid, and a part finds its skin before it stands on it. The

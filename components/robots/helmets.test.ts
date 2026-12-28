@@ -31,3 +31,26 @@ describe.each(['rider', 'space'] as const)('the %s helmet', (helmet) => {
     expect(ray(new THREE.Vector3(0, 1, 0), middle)?.clearcoat).toBeFalsy();
   });
 });
+
+describe("the old racers' helmet", () => {
+  const { group } = robotHead({ helmet: 'racer', neck: 'bellows', tone: 'ochre' }, null, false);
+
+  it('goes over a whole head, with a peak and a chin guard before it', () => {
+    const box = new THREE.Box3().setFromObject(group, true);
+    expect(box.max.x - box.min.x).toBeGreaterThan(0.24);
+    expect(box.max.x - box.min.x).toBeLessThan(0.36);
+    expect(box.max.z).toBeGreaterThan(-box.min.z - 0.03);
+    expect(box.max.y).toBeLessThan(0.21);
+  });
+
+  it('has one bar of light in it, the whole width of the glass', () => {
+    const wide: number[] = [];
+    group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshBasicMaterial)) return;
+      if (o.material.blending === THREE.AdditiveBlending) return;
+      const box = new THREE.Box3().setFromObject(o, true);
+      wide.push(box.max.x - box.min.x);
+    });
+    expect(Math.max(...wide)).toBeGreaterThan(0.12);
+  });
+});
