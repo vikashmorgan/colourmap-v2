@@ -215,8 +215,11 @@ export function codingBox(itemKey: string): string {
  *
  * Notes come from coding_notes. Before that table existed a box held one note
  * in coding_marks; those are used only when no coding_notes rows are given.
+ * The School pages' highlights live in the same table (keys <class>|hl|<id>) and are
+ * neither questions nor comments, so they stay out.
  */
-export function codingReport(rows: CodingRow[], notes: CodingNote[] = []): string {
+export function codingReport(rows: CodingRow[], saved: CodingNote[] = []): string {
+  const notes = saved.filter((n) => !n.itemKey.includes('|hl|'));
   const sorted = [...rows].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   const legacy: CodingNote[] = sorted
     .filter((r) => r.note && r.noteKind)

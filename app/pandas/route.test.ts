@@ -41,7 +41,7 @@ describe('/pandas class page', () => {
     expect(html).toContain("{ n: 3, pages: 42, short: 'Data quality'");
     // Marks and notes share the coding API, kept apart by their pandas| keys.
     expect(html).toContain("const MARKS_URL = '/api/coding/marks';");
-    expect(html).toContain("const mine = k => k.startsWith('pandas|');");
+    expect(html).toContain("const mine = k => k.startsWith('pandas|') && !k.startsWith(HL_NOTE);");
     expect(html).toContain('data-key="pandas|notebook"');
     expect(html).toContain("const FOCUS_KEY = 'pandas|focus';");
     expect(html).toContain("const HL_KEY = 'pandas-highlights';");
