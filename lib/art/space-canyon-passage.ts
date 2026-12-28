@@ -13,6 +13,7 @@ import {
   canyonAt,
   canyonProfile,
   PASSAGE,
+  PASSAGE_WALL,
   type Side,
   type Spot3,
 } from './space-canyon-land';
@@ -28,6 +29,11 @@ export const WINDOWS = Array.from(
   { length: Math.floor(LONG / WINDOW.every) },
   (_, i) => (i + 0.5) * WINDOW.every,
 );
+
+/** The way bends to the left all through it, so these windows of its right wall are closed with planks
+ * and scrap, for whoever rides high on the outside. Asked 2026-12-28: "a few windows … as if they had
+ * been closed … or just metal scraps". The sun comes in on the other side. */
+export const CLOSED = { side: PASSAGE_WALL.side, from: 2, to: 5 };
 
 /** From the tunnel's own measures to a place over the desert floor. */
 export function passageAt(way: number, left: number, up: number): Spot3 {

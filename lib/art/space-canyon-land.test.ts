@@ -36,6 +36,8 @@ import {
   MOUTH_S,
   onCanyon,
   outOfCanyon,
+  PASSAGE,
+  PASSAGE_FREE,
   POSTS,
   ROUNDS,
   roughAt,
@@ -178,6 +180,13 @@ describe('the way through it', () => {
     if (!out) throw new Error('went through a pillar');
     expect(Math.abs(onCanyon(out.x, out.z).off - p.off)).toBeGreaterThan(p.half + 2.5);
     expect(canyonHold(...besideCanyon(300, 0), 3)).toBeNull();
+    expect(out.soft).toBeFalsy();
+    // Up the round side of the sandy passage it only turns you.
+    const m = (PASSAGE.from + PASSAGE.to) / 2;
+    expect(canyonHold(...besideCanyon(m, PASSAGE_FREE - 2), 3)).toBeNull();
+    const side = canyonHold(...besideCanyon(m, PASSAGE_FREE + 5), 3);
+    expect(side?.soft).toBe(true);
+    expect(side && onCanyon(side.x, side.z).off).toBeCloseTo(PASSAGE_FREE, 0);
     const wall = canyonHold(...besideCanyon(300, canyonEdge(300) + 20), 3);
     expect(wall && onCanyon(wall.x, wall.z).off).toBeCloseTo(canyonEdge(300) - 3, 0);
   });

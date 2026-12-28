@@ -11,9 +11,11 @@ import {
   DECK_RAMP,
   type Deck,
   type DeckLand,
+  deckRise,
   deckTop,
   PIPE_R,
 } from '@/lib/art/race-decks';
+import { HULL } from '@/lib/art/space-canyon-ship';
 import { V } from './canyon-mine';
 import type { Forge } from './copper';
 import { chance } from './mars-land';
@@ -27,7 +29,7 @@ export function buildDeck(f: Forge, land: DeckLand, d: Deck, seed: number) {
   const at = (s: number, side = 0, up = 0) => {
     const [x, y, z] = deckTop(land, d, s);
     const { yaw } = land.at(s);
-    return V(x + Math.cos(yaw) * side, y + up, z - Math.sin(yaw) * side);
+    return V(x + Math.cos(yaw) * side, y + deckRise(d, s, side) + up, z - Math.sin(yaw) * side);
   };
   const half = DECK_HALF[d.kind];
   const long = d.to - d.from;
@@ -59,25 +61,35 @@ export function buildDeck(f: Forge, land: DeckLand, d: Deck, seed: number) {
       );
   } else {
     const step = 2.6;
-    for (let s = d.from; s < d.to - 1; s += step) {
+    // Of the way through the ship only its ramp is planks: the rest is the hull (canyon-ship.ts).
+    const end = d.kind === 'ship' ? d.from + HULL.ramp + 1 : d.to;
+    for (let s = d.from; s < end - 1; s += step) {
       const tone = (['burnt', 'copper', 'burnt', 'sand'] as const)[Math.floor(r() * 4)];
-      const [p, q] = [at(s, -half - r() * 0.8, -0.3), at(s, half + r() * 0.8, -0.3)];
-      const c = p.clone().lerp(q, 0.5);
-      const flat = new THREE.Quaternion().setFromEuler(
-        // Each lies along the climb, not level like a stair.
-        new THREE.Euler(
-          -Math.atan2(at(s + 2).y - at(s).y, 2),
-          land.at(s).yaw + (r() - 0.5) * 0.05,
-          0,
-          'YXZ',
-        ),
-      );
-      f.at(c.x, c.y - 0.1, c.z, flat, () =>
-        f.box([half * 2 + r() * 1.4, 0.4, step * 0.9], [0, 0, 0], tone, { plate: 2.4 }),
-      );
+      // Into the ship each row bends up at both sides, in short boards.
+      const n = d.kind === 'ship' && s > d.from + 18 ? 7 : 1;
+      const [from, wide] = [-half - r() * 0.8, half * 2 + r() * 1.4];
+      for (let i = 0; i < n; i++) {
+        const [p, q] = [
+          at(s, from + (wide * i) / n, -0.3),
+          at(s, from + (wide * (i + 1)) / n, -0.3),
+        ];
+        const c = p.clone().lerp(q, 0.5);
+        const flat = new THREE.Quaternion().setFromEuler(
+          // Each lies along the climb, not level like a stair.
+          new THREE.Euler(
+            -Math.atan2(at(s + 2).y - at(s).y, 2),
+            land.at(s).yaw + (r() - 0.5) * 0.05,
+            Math.atan2(q.y - p.y, wide / n),
+            'YXZ',
+          ),
+        );
+        f.at(c.x, c.y - 0.1, c.z, flat, () =>
+          f.box([p.distanceTo(q) * 1.02, 0.4, step * 0.9], [0, 0, 0], tone, { plate: 2.4 }),
+        );
+      }
     }
-    for (let s = d.from; s < d.to - 1; s += 12) {
-      const e = Math.min(s + 12, d.to);
+    for (let s = d.from; s < end - 1; s += 12) {
+      const e = Math.min(s + 12, end);
       for (const k of [-1, 1])
         f.bar(at(s, k * half * 0.7, -1.2), at(e, k * half * 0.7, -1.2), 0.9, 'iron');
       // A low kerb, broken here and there.
@@ -87,7 +99,7 @@ export function buildDeck(f: Forge, land: DeckLand, d: Deck, seed: number) {
   }
   // Arms out of the rock on the wall's side: over your head when you ride under it.
   const out = Math.sign(d.off[1]);
-  for (let s = d.from + DECK_RAMP * 0.8, i = 0; s < d.to - 6; s += ARM, i++) {
+  for (let s = d.from + DECK_RAMP * 0.8, i = 0; d.kind !== 'ship' && s < d.to - 6; s += ARM, i++) {
     const thick = d.kind === 'pipe' ? PIPE_R * 2 : 1.4;
     const [p, near] = [at(s, 0, -thick), at(s, out * half * 0.8, -thick)];
     // Down to where the scree comes up to meet it.
@@ -118,6 +130,7 @@ export function buildDeck(f: Forge, land: DeckLand, d: Deck, seed: number) {
     f.shaft([0.7, 0.5, 1.3], [top.x, top.y, top.z], 'neon', { seg: 8 });
     f.lamp(top.x, top.y + 0.6, top.z, 30, 1.4, 11);
   }
+  if (d.kind === 'ship') return;
   const end = at(d.to - 3, out * (half + 0.6));
   f.bar(end, end.clone().add(V(0, 5, 0)), 0.4, 'iron');
   f.shaft([0.6, 0.4, 1.1], [end.x, end.y + 5, end.z], 'neon', { seg: 8 });

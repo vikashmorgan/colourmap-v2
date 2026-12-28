@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { settle, V, words } from './canyon-mine';
 import type { Dye } from './cloth';
 import { type Forge, GLOW, type Glow, type Tone } from './copper';
+import { fires } from './mars-fire';
 import { chance } from './mars-land';
 import { clothOf, TownForge } from './town-kit';
 
@@ -40,30 +41,205 @@ export function settleCamp(group: THREE.Group, f: CampForge, name: string): Forg
     cloth.userData.canyon = name;
     group.add(cloth);
   }
+  if (f.burning.length) group.add(fires(f.burning));
   return settle(group, f, name);
 }
 
 /** What lies on a stall. */
 export const GOODS = ['#7a4a2c', '#a8763c', '#5a5f58', '#8a3a24', '#c79a5a'];
 
-/** A pointed tent, `r` wide and `h` high, its mouth toward -x with a lamp in it. */
-export function tent(f: CampForge, r: number, h: number, seed: number) {
-  const n = 7;
-  const c = chance(seed);
-  const dye: Dye = (['beige', 'linen', 'faded', 'umber'] as const)[seed % 4];
-  const foot = (i: number) => {
-    const a = Math.PI + ((i - 0.5) / n) * Math.PI * 2;
-    return V(Math.cos(a) * r, 0.1, Math.sin(a) * r);
+/** What a tent of the canyon is like: a star of cloth round one mast, a long one over two masts, or
+ * skins over a bundle of crossed poles. */
+export const TENTS = ['star', 'twin', 'horns'] as const;
+export type TentKind = (typeof TENTS)[number];
+
+/** A skin of three corners, pulled tight: its peak, and the two places its hem is tied to. */
+function skin(
+  f: CampForge,
+  peak: THREE.Vector3,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  dye: Dye,
+  { sag = 0.3, torn = 0, woven = false } = {},
+) {
+  const near = (q: THREE.Vector3) => peak.clone().lerp(q, 0.03);
+  f.sail([near(a), near(b), b, a], sag, dye, { fine: 0.4, torn, woven });
+}
+
+/** A rope from a corner down to its peg, further out from the middle. */
+function rope(f: CampForge, from: THREE.Vector3, middle: THREE.Vector3, long: number) {
+  const out = from.clone().sub(middle).setY(0).normalize();
+  const peg = from.clone().addScaledVector(out, long).setY(0);
+  f.bar(from, peg, 0.055, 'sand', 3);
+  f.bar(peg.clone().setY(-1.8), peg.clone().addScaledVector(out, 0.18).setY(0.45), 0.13, 'iron');
+}
+
+/** A thin three-cornered flag at the top of a pole. */
+function pennant(f: CampForge, top: THREE.Vector3, long: number, turn: number, dye: Dye) {
+  const tip = top.clone().add(V(Math.cos(turn) * long, -0.5, Math.sin(turn) * long));
+  f.sail([top, top.clone().setY(top.y - 0.9), tip], 0.05, dye, { fine: 0.3, loose: 1.4 });
+}
+
+/** A tent of stretched three-cornered skins, about `r` wide each way and `h` high, its mouth toward
+ * -x with a lamp in it. Its hem is tied by turns low and far out, high and close in, so its outline is
+ * all points. Asked 2026-12-28: "the fabric can be a bit less square, more like triangular". */
+export function tent(
+  f: CampForge,
+  r: number,
+  h: number,
+  seed: number,
+  kind: TentKind = TENTS[seed % 3],
+) {
+  const c = chance(seed * 13 + 5);
+  const [own, other] = (
+    [
+      ['beige', 'madder'],
+      ['linen', 'umber'],
+      ['faded', 'beige'],
+      ['beige', 'faded'],
+      ['umber', 'linen'],
+    ] as [Dye, Dye][]
+  )[seed % 5];
+  const torn = seed % 4 === 1 ? 0.45 : 0.1;
+  // Where the hem is tied, round from one side of the mouth to the other.
+  const ties = (n: number, long: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const a = Math.PI + 0.42 + (i / (n - 1)) * (Math.PI * 2 - 0.84);
+      const far = i % 2 === 0;
+      const k = far ? 1.16 + 0.16 * c() : 0.8 + 0.1 * c();
+      return V(Math.cos(a) * r * k, far ? 0.25 : 1 + 0.7 * c(), Math.sin(a) * r * k * long);
+    });
+  const middle = V(0, 0, 0);
+  const around = (peakOf: (q: THREE.Vector3) => THREE.Vector3, tied: THREE.Vector3[]) => {
+    tied.forEach((a, i) => {
+      if (i % 2) f.bar(a.clone().setY(-0.4), a.clone().setY(a.y + 0.25), 0.1, 'iron');
+      rope(f, a, middle, a.y < 0.5 ? 0.9 : 2);
+      const b = tied[i + 1];
+      if (!b) return;
+      const [pa, pb] = [peakOf(a), peakOf(b)];
+      const look = { sag: 0.25 + 0.2 * c(), torn, woven: i % 3 === 1 };
+      skin(f, pa, a, b, i % 3 === 1 ? other : own, look);
+      // Where the hem passes from one mast to the other, a skin hangs from the ridge between them.
+      if (pa !== pb) skin(f, b, pa, pb, own, { sag: 0.2 });
+    });
+    // The mouth: its two flaps drawn aside onto slanted poles.
+    for (const [q, side] of [
+      [tied[0], -1],
+      [tied[tied.length - 1], 1],
+    ] as const) {
+      const pole = V(-r * 1.45, h * 0.46, q.z * 1.25 - side * 0.2);
+      f.bar(V(pole.x + 0.5, -0.5, pole.z), pole.clone().setY(pole.y + 0.4), 0.11, 'iron');
+      skin(f, peakOf(q), q, pole, other, { sag: 0.35, torn });
+      rope(f, pole, middle, 1.5);
+    }
   };
-  const top = V(0, h, 0);
-  for (let i = 1; i < n; i++) {
-    const [a, b] = [foot(i), foot(i + 1)];
-    const near = (p: THREE.Vector3) => top.clone().lerp(p, 0.05);
-    f.sail([near(a), near(b), b, a], 0.25 + 0.2 * c(), dye, { fine: 0.35 });
+
+  if (kind === 'twin') {
+    const [one, two] = [V(0.2, h, -r * 0.62), V(-0.2, h * 0.84, r * 0.66)];
+    for (const m of [one, two]) f.bar(V(m.x, -1, m.z), V(m.x, m.y + 0.9, m.z), 0.15, 'iron');
+    around((q) => (q.z < 0 ? one : two), ties(11, 1.35));
+    // A second, smaller roof thrown over the ridge, its points hanging past it on both sides.
+    const over = V(0, h * 0.99, 0.1);
+    skin(f, one.clone().setY(h + 0.3), V(-r * 0.86, h * 0.55, -r * 0.5), over, other, { sag: 0.3 });
+    skin(f, two.clone().setY(h * 0.9), over, V(-r * 0.9, h * 0.5, r * 0.7), other, { sag: 0.3 });
+    pennant(f, one.clone().setY(h + 0.9), 1.9, 0.4 + c(), other);
+    pennant(f, two.clone().setY(h * 0.84 + 0.9), 1.5, 0.6 + c(), own);
+  } else if (kind === 'horns') {
+    // Poles crossed at the neck, their ends standing up past it like horns.
+    const neck = V(0.15, h * 0.84, 0);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.3;
+      const foot = V(Math.cos(a) * r * 0.86, -0.4, Math.sin(a) * r * 0.86);
+      const end = neck.clone().add(
+        neck
+          .clone()
+          .sub(foot)
+          .multiplyScalar(0.3 + 0.24 * c()),
+      );
+      f.bar(foot, end, 0.13, i % 2 ? 'sand' : 'iron');
+      // Rags of skin between some of the horns.
+      if (i % 3 === 0) pennant(f, end, 1.3, a + 2, other);
+    }
+    around(() => neck, ties(9, 1));
+    // An outer skirt from half way up, shorter, in the other colour.
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI + 0.9 + (i / 3) * (Math.PI * 2 - 1.8);
+      const at = (d: number, k: number, y: number) =>
+        V(Math.cos(a + d) * r * k, y, Math.sin(a + d) * r * k);
+      skin(
+        f,
+        neck.clone().setY(neck.y + 0.12),
+        at(-0.4, 0.82, h * 0.3),
+        at(0.4, 0.86, h * 0.26),
+        other,
+        {
+          sag: 0.1,
+          torn: 0.5,
+        },
+      );
+    }
+  } else {
+    const top = V(0.1, h, 0);
+    f.bar(V(0.1, -1, 0), V(0.1, h + 1.1, 0), 0.15, 'iron');
+    around(() => top, ties(11, 1));
+    // A cap of small points over its peak.
+    for (let i = 0; i < 6; i++) {
+      const at = (k: number) => {
+        const a = ((i + k) / 6) * Math.PI * 2;
+        return V(Math.cos(a) * r * 0.36 + 0.1, h * 0.68, Math.sin(a) * r * 0.36);
+      };
+      skin(f, top.clone().setY(h + 0.16), at(0.02), at(0.98), other, { sag: 0.08 });
+    }
+    pennant(f, V(0.1, h + 1.1, 0), 2, 0.5 + c(), other);
   }
-  f.bar(V(0, -1, 0), V(0, h + 1, 0), 0.14, 'iron');
-  f.shaft([0.2, 0.28, 0.45], [-r * 0.3, h * 0.45, 0], 'neon', { seg: 7 });
-  f.lamp(-r * 0.4, h * 0.4, 0, r * 3.2, 1.6, 2.6);
+  // Inside: a rug, a chest, and the lamp that makes the skins glow.
+  f.dyed('#7d3426', () => f.box([r * 1.1, 1, r * 0.8], [-0.4, -0.9, 0], 'copper'));
+  f.box([0.9, 0.8, 1.4], [r * 0.3, 0.1, r * 0.3], 'burnt', { plate: 1 });
+  f.shaft([0.2, 0.28, 0.45], [-r * 0.3, h * 0.42, 0], 'neon', { seg: 7 });
+  f.lamp(-r * 0.4, h * 0.38, 0, r * 3.4, 1.9, 2.8);
+}
+
+/** Shade between a wall and the open: three-cornered sails crossing at different heights from
+ * places `high` up on a wall at x = 0 to poles `out` before it, from z0 to z1. */
+export function shade(
+  f: CampForge,
+  [z0, z1]: readonly [number, number],
+  high: number,
+  out: number,
+  seed: number,
+) {
+  const c = chance(seed * 7 + 3);
+  const n = Math.max(2, Math.round((z1 - z0) / 11));
+  const step = (z1 - z0) / n;
+  const dyes: Dye[] = ['beige', 'linen', 'beige', 'faded', 'madder'];
+  // Poles before each bay's middle and, further back and higher, between the bays.
+  const pole = (x: number, y: number, z: number) => {
+    const top = V(x - 0.5, y, z);
+    f.bar(V(x, -3, z), top.clone().setY(y + 0.5), 0.22, 'iron');
+    f.bar(top, V(x - 3, -0.4, z + (c() - 0.5) * 3), 0.06, 'sand', 3);
+    return top;
+  };
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [z0 + i * step, z0 + (i + 1) * step];
+    const m = (a + b) / 2 + (c() - 0.5) * step * 0.3;
+    const low = pole(-out * (1 + 0.24 * c()), 3.4 + 0.9 * c(), m);
+    const side = pole(-out * (0.66 + 0.1 * c()), high * (0.62 + 0.14 * c()), a + step * 0.06);
+    // One wide sail from the wall to a point, and a narrower one crossing over it.
+    f.sail([V(0, high, a), V(0, high - 0.7, b - step * 0.1), low], 1.3, dyes[(i + seed) % 5], {
+      fine: 0.8,
+      torn: i % 3 === 1 ? 0.3 : 0,
+      woven: i % 2 === 1,
+    });
+    f.sail(
+      [side, V(0, high + 0.5, m), V(-out * 0.52, 4.6 + 0.8 * c(), b + step * 0.2)],
+      0.9,
+      dyes[(i + seed + 2) % 5],
+      { fine: 0.7 },
+    );
+    f.bar(V(-out * 0.52, -3, b + step * 0.2), V(-out * 0.52, 5.6, b + step * 0.2), 0.2, 'iron');
+    // Some hang a pennant from the low point.
+    if (i % 2) pennant(f, low.clone().setY(low.y + 0.5), 1.6, Math.PI + c(), 'madder');
+  }
 }
 
 /** A shed of scrap `w` wide, leaning, with a lit doorway toward -x. */

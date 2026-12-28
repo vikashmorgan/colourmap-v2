@@ -123,6 +123,10 @@ describe('space sound rules', () => {
     expect(cue('lost')?.kind).toBe('jam');
     expect(cue('land')?.gain ?? 0).toBeGreaterThan(cue('splash')?.gain ?? 1);
     expect(cue('blast')?.kind).toBe('boom');
+    // One of a tight row cracks, short and sharp.
+    expect(cue('beat')?.kind).toBe('cannon');
+    expect(cue('beat')?.pitch).toBeGreaterThan(1.5);
+    expect(cue('swing')?.kind).toBe('sonic');
     expect(cue('wall')?.gain ?? 0).toBeGreaterThan(cue('blast')?.gain ?? 1);
   });
 

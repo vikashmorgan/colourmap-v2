@@ -9,6 +9,7 @@ import { RALLY_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { RALLY_CRYSTALS } from '@/lib/art/space-rally-crystals';
+import type { FireSound } from '@/lib/art/space-rally-fire';
 import { type CrystalField, crystalField } from './crystal-land';
 import { DUST, inCar, RacePack } from './race-pack';
 import { CARS } from './rally-cars';
@@ -36,7 +37,7 @@ export class RallyView {
   /** The fires that go off as you race past. */
   private fire: FireView;
   /** What you hear of the fires this step. */
-  heard: ('blast' | 'wall')[] = [];
+  heard: FireSound[] = [];
   /** The copper crystals, a field for each colony, so far ones are drawn the light way. */
   private crystals: CrystalField[] = RALLY_CRYSTALS.map((c) => {
     const f = crystalField(c.spots, { air: true });

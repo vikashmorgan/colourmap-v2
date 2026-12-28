@@ -10,6 +10,7 @@ import { MARS_GROUND } from '@/lib/art/space';
 import { canyonProfile, PASSAGE, type Spot3 } from '@/lib/art/space-canyon-land';
 import {
   asSeen,
+  CLOSED,
   LONG,
   landsAt,
   passageAt,
@@ -18,13 +19,15 @@ import {
   WINDOW_OUT,
   WINDOWS,
 } from '@/lib/art/space-canyon-passage';
+import { boarded } from './boarded';
 import { CANYON_SUN } from './canyon-land';
 import { beside, settle, V } from './canyon-mine';
 import { BONE } from './canyon-wreck';
 import { Forge } from './copper';
-import { AIR, AIR_GLSL, inAir } from './mars-air';
+import { AIR_GLSL, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { later } from './slices';
+import { additive, shaftGrains, sunShafts } from './sun-shafts';
 
 const SUN = CANYON_SUN.toArray() as Spot3;
 const SIDE = sunSide(SUN);
@@ -96,7 +99,7 @@ function vault(): THREE.Mesh {
       float round1 = atan(vIn.y, abs(vIn.x)) * ${f1(PASSAGE.radius)};
       float k = floor(vIn.z / ${f1(WINDOW.every)});
       vec2 w = vec2(vIn.z - (k + 0.5) * ${f1(WINDOW.every)}, round1 - ${f1(TILT * PASSAGE.radius)});
-      if (k >= 0.0 && k <= ${f1(WINDOWS.length - 1)} && length(w) < ${f1(WINDOW.r)}) discard;
+      if (k >= 0.0 && k <= ${f1(WINDOWS.length - 1)} && length(w) < ${f1(WINDOW.r)} && !(vIn.x * ${f1(CLOSED.side)} > 0.0 && k >= ${f1(CLOSED.from)} && k <= ${f1(CLOSED.to)})) discard;
       vec2 q = vec2(vIn.z, round1 * sign(vIn.x));
       // Near its end a piece of the roof has come down.
       float gone = length((q - vec2(${f1(LONG * 0.72)}, 48.0 * sign(vIn.x))) / vec2(13.0, 11.0)) + 0.9 * (airNoise(q * 0.22) - 0.5) + 0.3 * (airNoise(q * 0.9) - 0.5);
@@ -130,19 +133,6 @@ function vault(): THREE.Mesh {
   return m;
 }
 
-const additive = (vertex: string, fragment: string) =>
-  new THREE.ShaderMaterial({
-    uniforms: { ...AIR },
-    vertexShader: vertex,
-    fragmentShader: fragment,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    fog: false,
-    toneMapped: false,
-  });
-
 /** The sun lying on the sandy floor. */
 function discs(): THREE.Mesh {
   const lift = (way: number, left: number) => {
@@ -174,71 +164,25 @@ function discs(): THREE.Mesh {
 }
 
 /** The slanting shafts in the dust, one from every window on the sun's side. */
-function shafts(): THREE.Mesh {
-  const [pos, nor, uv, mid, index]: number[][] = [[], [], [], [], []];
-  const around = 30;
+function shafts(): THREE.Object3D[] {
   const [c, n] = [Math.cos(TILT), Math.sin(TILT)];
-  WINDOWS.forEach((way, k) => {
-    const at = V(...passageAt(way, SIDE * WINDOW_OUT, WINDOW.up));
-    const floor = landsAt(way, SUN, -PASSAGE.lift - 1.5);
-    const from = pos.length / 3;
-    // The window's own plane: along the way, and up the leaning wall.
-    const ahead = V(...passageAt(way + 1, 0, 0))
-      .sub(V(...passageAt(way, 0, 0)))
-      .normalize();
+  const holes = WINDOWS.map((way) => {
+    const from = V(...passageAt(way, 0, 0));
     const left = V(...passageAt(way, 1, 0))
-      .sub(V(...passageAt(way, 0, 0)))
+      .sub(from)
       .normalize();
-    const up = left
-      .clone()
-      .multiplyScalar(-SIDE * n)
-      .add(V(0, c, 0));
-    for (const v of [0, 1])
-      for (let i = 0; i <= around; i++) {
-        const a = (i / around) * Math.PI * 2;
-        const out = ahead.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
-        const p = at
-          .clone()
-          .addScaledVector(out, WINDOW.r * (1 + 0.06 * v))
-          .addScaledVector(CANYON_SUN, -floor.far * v);
-        const flat = out.addScaledVector(CANYON_SUN, -out.dot(CANYON_SUN)).normalize();
-        pos.push(p.x, p.y, p.z);
-        nor.push(flat.x, flat.y, flat.z);
-        uv.push(k * 5.3, v);
-        mid.push(at.x, at.y + MARS_GROUND, at.z);
-        if (i === around || v) continue;
-        const q = from + i;
-        index.push(q, q + 1, q + around + 1, q + 1, q + around + 2, q + around + 1);
-      }
+    return {
+      at: V(...passageAt(way, SIDE * WINDOW_OUT, WINDOW.up)),
+      // The window's own plane: along the way, and up the leaning wall.
+      across: V(...passageAt(way + 1, 0, 0))
+        .sub(from)
+        .normalize(),
+      up: left.multiplyScalar(-SIDE * n).add(V(0, c, 0)),
+      r: WINDOW.r,
+      far: landsAt(way, SUN, -PASSAGE.lift - 1.5).far,
+    };
   });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('aMid', new THREE.Float32BufferAttribute(mid, 3));
-  g.setIndex(index);
-  const m = new THREE.Mesh(
-    g,
-    additive(
-      `attribute vec3 aMid; varying vec3 vMid; varying vec2 vU; varying vec3 vP; varying vec3 vN;
-       void main(){ vU = uv; vN = normal; vMid = aMid; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      `varying vec3 vMid; varying vec2 vU; varying vec3 vP; varying vec3 vN; ${AIR_GLSL}
-       void main(){
-         vec3 v = vP - cameraPosition; float d = length(v); v /= d;
-         vec3 axis = vec3(${CANYON_SUN.toArray().map(f1).join(', ')});
-         vec3 across = normalize(v - axis * dot(v, axis) + 1e-5);
-         float body = pow(abs(dot(normalize(vN), across)), 1.6);
-         float side = dot(vP - vMid, normalize(cross(axis, v) + 1e-5));
-         float strand = 0.55 + 0.9 * airNoise(vec2(side * 0.45, vU.x)) * mix(0.6, airNoise(vec2(side * 1.6, vU.x + 3.0)) + 0.4, smoothstep(90.0, 25.0, d));
-         float smoke = 0.55 + 0.9 * airNoise(vec2(side * 0.12 + uAirT * 0.14, vP.y * 0.09 - uAirT * 0.22 + vU.x));
-         float a = 0.30 * body * strand * smoke * smoothstep(3.0, 20.0, d) * (0.10 + 0.90 * exp(-max(0.0, d - 40.0) / 45.0)) * smoothstep(420.0, 200.0, d) * mix(1.0, 0.6, vU.y) * smoothstep(1.0, 0.62, vU.y);
-         gl_FragColor = vec4(marsLit(vec3(1.0, 0.78, 0.50)) * a, 1.0);
-       }`,
-    ),
-  );
-  m.renderOrder = 6;
-  m.userData.shafts = WINDOWS.length;
-  return m;
+  return [sunShafts(holes), shaftGrains(holes, 44)];
 }
 
 /** Its ribs, the frames of its windows, both mouths, and what was left behind in it. */
@@ -250,7 +194,7 @@ function stonework(f: Forge) {
     at(Math.min(LONG, i * WINDOW.every), () =>
       f.at(0, 0, 0, ALONG, () => f.hoop(r - 0.2, 1.15, 0, 'sand', 0, Math.PI * 2, 60)),
     );
-  for (const way of WINDOWS)
+  WINDOWS.forEach((way, i) => {
     at(way, () => {
       for (const k of [-1, 1]) {
         const out = new THREE.Quaternion().setFromUnitVectors(
@@ -273,9 +217,12 @@ function stonework(f: Forge) {
             { seg: 36, plate: 4 },
           );
           f.hoop(WINDOW.r + 0.7, 0.45, -0.5, 'copper', 0, Math.PI * 2, 36);
+          if (k === CLOSED.side && i >= CLOSED.from && i <= CLOSED.to)
+            boarded(f, WINDOW.r, -0.3, chance(90 + i), i % 2 ? 'planks' : 'scrap');
         });
       }
     });
+  });
   for (const [way, turn] of [
     [0, 1],
     [LONG, -1],
@@ -302,7 +249,7 @@ function stonework(f: Forge) {
   // Broken plaster under the hole in its roof, barrels, a cart nobody came back for.
   for (let i = 0; i < 26; i++) {
     const way = LONG * 0.72 + (c() - 0.5) * 26;
-    const left = -SIDE * (29 + 10 * c());
+    const left = -SIDE * (35 + 5 * c());
     const s = PASSAGE.from + way;
     beside(f, s, left, 0, c() * 6, () =>
       f.box(
@@ -345,7 +292,7 @@ export function passageView(): THREE.Group {
   const group = new THREE.Group();
   group.position.y = MARS_GROUND;
   later(() => group.add(vault()));
-  later(() => group.add(discs(), shafts()));
+  later(() => group.add(discs(), ...shafts()));
   later(() => {
     const f = new Forge(false, BONE);
     stonework(f);

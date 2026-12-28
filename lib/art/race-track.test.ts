@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CANYON_TRACK, RALLY_TRACK, raceFloor, TRACKS } from './race-track';
+import { PASSAGE } from './space-canyon-land';
 import { RACERS } from './space-rally';
 
 describe('the two race tracks', () => {
@@ -29,4 +30,12 @@ describe('the two race tracks', () => {
     expect(RALLY_TRACK.solids(0).length).toBeGreaterThan(0);
     expect(CANYON_TRACK.solids(0)).toEqual([]);
   });
+});
+
+it('rounds the floor only in the canyon’s sandy passage, and warns of the storm there', () => {
+  expect(RALLY_TRACK.trough).toBeUndefined();
+  expect(CANYON_TRACK.trough?.((PASSAGE.from + PASSAGE.to) / 2)).toBe(1);
+  expect(CANYON_TRACK.trough?.(2000)).toBe(0);
+  expect(RALLY_TRACK.last).toBeUndefined();
+  expect(CANYON_TRACK.last).toBeTruthy();
 });
