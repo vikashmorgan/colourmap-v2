@@ -32,7 +32,7 @@ import {
   ways,
 } from '@/lib/art/bike-ride';
 import { type BikeCoat, type BikeId, bikeOf, loadCoat } from '@/lib/art/bikes';
-import { START } from '@/lib/art/lizard-land';
+import { type Begin, START } from '@/lib/art/lizard-land';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import {
   budgetFrame,
@@ -131,7 +131,7 @@ export class BikeScene {
 
   constructor(
     canvas: HTMLCanvasElement,
-    opts: { autoplay?: boolean; bike?: BikeId; world?: RideWorld } = {},
+    opts: { autoplay?: boolean; bike?: BikeId; world?: RideWorld; begin?: Begin } = {},
   ) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const r = new THREE.WebGLRenderer({
@@ -163,8 +163,9 @@ export class BikeScene {
     this.sun.shadow.normalBias = 0.02;
 
     this.world = opts.world ?? rideWorld();
-    this.bike = newBike(this.world.land, START.at, START.yaw);
-    this.world.ground.around(...START.at, true);
+    const { at, yaw } = opts.begin ?? START;
+    this.bike = newBike(this.world.land, at, yaw);
+    this.world.ground.around(...at, true);
     this.mount(opts.bike ?? 'racer');
     this.dust = new Dust(this.phone ? 160 : 360);
     this.glow = groundBlob('#ff8a3a', 3.4, 6, true, 0.35);

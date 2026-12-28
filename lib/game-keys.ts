@@ -135,6 +135,14 @@ export const GAME_KEYS = {
       { id: 'boost', label: 'Boost', hint: 'boost', key: 'ShiftLeft' },
     ],
   },
+  glide: {
+    move: 'fly',
+    actions: [
+      ...riding,
+      { id: 'climb', label: 'Climb, while you hold it', hint: 'climb', key: 'Space' },
+      { id: 'dash', label: 'Dash', hint: 'dash', key: 'ShiftLeft' },
+    ],
+  },
   ship: {
     move: 'walk',
     actions: [

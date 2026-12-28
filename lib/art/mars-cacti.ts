@@ -141,8 +141,11 @@ const BAR: Record<CactusKind, number> = {
 };
 
 /** What a rider runs into: the trunk, up to its top. The arms are over your head. */
-export function cactusPosts(floor: (x: number, z: number) => number): Post[] {
-  return DUNE_CACTI.map(({ kind, x, z, high }) => ({
+export function cactusPosts(
+  floor: (x: number, z: number) => number,
+  all: Cactus[] = DUNE_CACTI,
+): Post[] {
+  return all.map(({ kind, x, z, high }) => ({
     x,
     z,
     r: BAR[kind] * high,

@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { desert, readDesert } from '@/components/space/mars-land';
 import { DUNES, duneLift } from '@/lib/art/lizard-land';
-import { CELL, type Gully, readRocks } from '@/lib/art/lizard-rocks';
+import { CELL, type Gully, type Rocks, readRocks } from '@/lib/art/lizard-rocks';
 import { reachOf } from '@/lib/art/mars-formations';
 import { MARS_GROUND } from '@/lib/art/space';
 
@@ -50,12 +50,17 @@ export class Ground {
   private mat: THREE.Material;
   private index: THREE.BufferAttribute;
   /** The rocks in the dunes: their banked sand is ground too, their faces are walls. */
-  readonly rocks = readRocks(
-    (f) => Math.hypot(f.x - DUNES.x, f.z - DUNES.z) < DUNES.r + reachOf(f),
-  );
+  readonly rocks: Rocks;
 
   /** `far`: the desert, with all of its shape there already: its heights are read here. */
-  constructor(far = desert()) {
+  constructor(
+    far = desert(),
+    /** Ground that is not the open desert, from its floor up; null on plain sand. */
+    private own: ((x: number, z: number) => number | null) | null = null,
+  ) {
+    this.rocks = readRocks(
+      (f) => !!own || Math.hypot(f.x - DUNES.x, f.z - DUNES.z) < DUNES.r + reachOf(f),
+    );
     this.read = readDesert(far);
     this.group.add(far);
     this.mat = nearSand(far.material as THREE.Material, this.you);
@@ -72,8 +77,19 @@ export class Ground {
   /** The sand's height in the world. */
   floor = (x: number, z: number): number => {
     const { y, level } = this.read(x, z);
-    return MARS_GROUND + Math.max(y + duneLift(x, z, level), this.rocks.height(x, z));
+    const own = this.own?.(x, z) ?? null;
+    const sand = y + this.lift(x, z, level);
+    // The mine is a hole in the desert; everything else lies on it.
+    if (own !== null && own < -1) return MARS_GROUND + own;
+    return MARS_GROUND + Math.max(sand, this.rocks.height(x, z), own ?? sand);
   };
+
+  /** The dunes lie down where other ground takes over. */
+  private lift(x: number, z: number, level: number): number {
+    const own = this.own?.(x, z) ?? null;
+    if (own === null) return duneLift(x, z, level);
+    return duneLift(x, z, level) * Math.max(0, 1 - Math.abs(own) / 2) - 0.4;
+  }
 
   /** How much lower the sand is drawn from far off, where the dunes lie down. */
   sinks = (x: number, z: number): number =>
@@ -87,7 +103,7 @@ export class Ground {
     const at = (a: number, b: number) => {
       const [px, pz] = [(i + a) * cell, (j + b) * cell];
       const { y, level } = this.read(px, pz);
-      return y + duneLift(px, pz, level);
+      return y + this.lift(px, pz, level);
     };
     const y =
       u + v < 1
@@ -131,7 +147,7 @@ export class Ground {
         const x = (i + a / CELLS) * TILE;
         const z = (j + b / CELLS) * TILE;
         const { y, moss, level } = this.read(x, z);
-        position.setXYZ(k, x, y + duneLift(x, z, level), z);
+        position.setXYZ(k, x, y + this.lift(x, z, level), z);
         color.setXYZ(k, moss * this.wild(x, z), level, 0);
         aLow.setX(k, y);
         k++;

@@ -21,6 +21,7 @@ the text, and you can also program your own buttons on the menu to change some b
 | Megalodon | laser eyes | lunge | |
 | Petit vélo | bell | rockets | E hop |
 | Hover bikes | leap | boost | |
+| Free roam: megalodon, seahorse, ship | climb, while held | dash | |
 | Mothership | fire | run | E talk and open, G gun, Q and R the ship |
 | Towns | | run | |
 | Story: the fight | fire | boost | R roll |

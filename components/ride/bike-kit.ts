@@ -27,7 +27,7 @@ export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const { PI } = Math;
 
 /** Everybody is 1.8 m tall before scaling, and this much bigger in the game (rebels.ts). */
-const TALL = 1.2;
+export const TALL = 1.2;
 
 /** Where the rider's hips are, and what the left hand and foot hold; the right ones are across x 0. */
 export interface Fit {
@@ -683,6 +683,23 @@ export function finish(m: Stuff, made: Made): BikeView {
 
 const FRONT = V(0, 0, 1);
 
+/** How somebody sits on something with bars: where in its own space, and how the body goes. */
+export interface Seated {
+  seat: THREE.Vector3;
+  /** What the hands and the feet hold, left first. */
+  hands: [THREE.Vector3, THREE.Vector3];
+  feet: [THREE.Vector3, THREE.Vector3];
+  t: number;
+  /** How far down over the bars (radians), and how far out beside it. */
+  low: number;
+  out: number;
+  /** Where the head looks, and how far the mount is over. */
+  look: number;
+  roll: number;
+  /** Looking out to both sides, -1 to 1. */
+  watch?: number;
+}
+
 /** Sits him in it: hips in the pan, feet on the pegs, both fists on the bars. */
 function ride(
   d: Dressed,
@@ -691,22 +708,42 @@ function ride(
   { seat, grip, peg, back = 0, stands }: Fit,
   q: BikePose,
 ) {
+  // Standing, his knees take the bumps, and he keeps a look-out to both sides.
+  const give = stands ? 0.02 * Math.sin(q.t * 2.3) - 0.07 * q.boost : 0;
+  const watch = stands
+    ? 0.6 * Math.tanh(2.2 * Math.sin(q.t * 0.7)) * (1 - Math.min(1, 2.4 * Math.abs(q.bank)))
+    : 0;
+  wheel.updateMatrix();
+  const both = (at: (s: number) => THREE.Vector3) =>
+    [at(1), at(-1)] as [THREE.Vector3, THREE.Vector3];
+  sitOn(d, bike, {
+    seat: V(seat.x, seat.y + give, seat.z),
+    hands: both((s) =>
+      V(s * grip.x, grip.y - wheel.position.y, grip.z - wheel.position.z).applyMatrix4(
+        wheel.matrix,
+      ),
+    ),
+    feet: both((s) => V(s * peg.x, peg.y, peg.z)),
+    t: q.t,
+    low: 0.3 + 0.8 * q.lean + back,
+    out: q.bank,
+    look: q.look,
+    roll: q.roll,
+    watch,
+  });
+}
+
+export function sitOn(d: Dressed, bike: THREE.Object3D, q: Seated) {
+  const { seat, low, out, watch = 0 } = q;
   // Down over the bars, further the faster he goes: his hips tip first, his back goes on from there,
   // and his head comes up again, out in front, to see the road.
-  const low = 0.3 + 0.8 * q.lean + back;
   const tip = 0.36 * low;
   const lean = low - tip;
   const size = d.root.scale.y;
   const legs = d.long ?? [0.46, 0.46];
   d.root.position.set(0, 0, 0);
   // He slides over on the saddle, his chest goes on past it, and his eyes stay level.
-  const out = q.bank;
-  // Standing, his knees take the bumps, and he keeps a look-out to both sides.
-  const give = stands ? 0.02 * Math.sin(q.t * 2.3) - 0.07 * q.boost : 0;
-  const watch = stands
-    ? 0.6 * Math.tanh(2.2 * Math.sin(q.t * 0.7)) * (1 - Math.min(1, 2.4 * Math.abs(out)))
-    : 0;
-  d.hips.position.set((seat.x + 0.13 * out) / size, (seat.y + give) / size, seat.z / size);
+  d.hips.position.set((seat.x + 0.13 * out) / size, seat.y / size, seat.z / size);
   d.hips.rotation.set(tip, 0.2 * out, -0.35 * out, 'YXZ');
   const breath = 0.012 * Math.sin(q.t * 1.7);
   d.chest.rotation.set(
@@ -718,14 +755,14 @@ function ride(
   d.head.rotation.set(-low * 0.72, q.look + 0.75 * watch, 0.65 * out + 0.45 * q.roll, 'YXZ');
   d.sway(q.t, 0);
   bike.updateMatrixWorld(true);
-  const into = (o: THREE.Object3D, p: THREE.Vector3, from: THREE.Object3D = bike) =>
-    o.worldToLocal(from.localToWorld(p.clone()));
+  const into = (o: THREE.Object3D, p: THREE.Vector3) =>
+    o.worldToLocal(bike.localToWorld(p.clone()));
   d.legs.forEach((leg, i) => {
     const s = i ? -1 : 1;
     reach(
       leg,
       legs as [number, number],
-      into(d.hips, V(s * peg.x, peg.y, peg.z)),
+      into(d.hips, q.feet[i]),
       // The knee inside the curve comes out.
       V(s * (0.22 + 1.6 * Math.max(0, s * out)), 1, 0.2),
       V(0, 0.5, 1),
@@ -734,11 +771,7 @@ function ride(
   });
   d.arms.forEach((arm, i) => {
     const s = i ? -1 : 1;
-    const hold = into(
-      d.chest,
-      V(s * grip.x, grip.y - wheel.position.y, grip.z - wheel.position.z),
-      wheel,
-    );
+    const hold = into(d.chest, q.hands[i]);
     // The fist goes on along the forearm, so the wrist settles behind it in a few steps.
     const wrist = arm.group.position.clone().sub(hold).normalize();
     for (let k = 0; k < 4; k++) {

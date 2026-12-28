@@ -27,7 +27,13 @@ class FakeScene {
   status = () => status(this.now);
   constructor(
     _c: HTMLCanvasElement,
-    readonly opts: { who?: string; game?: boolean; boss?: boolean; trail?: boolean },
+    readonly opts: {
+      who?: string;
+      game?: boolean;
+      boss?: boolean;
+      trail?: boolean;
+      [key: string]: unknown;
+    },
   ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
@@ -52,7 +58,9 @@ vi.mock('@/components/ride/sting', () => ({
 vi.mock('@/components/town/scene', () => ({}));
 vi.mock('@/components/ride/scene', () => ({ RideScene: FakeScene }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
-vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
+vi.mock('@/components/ride/land-of', () => ({
+  landOf: async (roam: boolean) => () => (roam ? 'mars' : 'dunes'),
+}));
 vi.mock('@/components/ThroneRoom', () => ({
   default: ({ onLeave }: { onLeave: () => void }) => (
     <button type="button" onClick={onLeave}>
@@ -423,5 +431,17 @@ describe('the trail to the Rebel town', () => {
     rerender(<LizardRide trail />);
     expect(screen.getByRole('status').textContent).toBe('Saddling the lizard');
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+});
+
+describe('LizardRide, roaming freely', () => {
+  const roam = { on: 'snail' as const, begin: { at: [5, 6] as [number, number], yaw: 1 } };
+  it('begins at your spot with all of Mars, and leads back to the rides', async () => {
+    render(<LizardRide roam={roam} />);
+    await waitFor(() => expect(FakeScene.made.length).toBe(1));
+    expect(FakeScene.made[0].opts).toMatchObject({ world: 'mars', begin: roam.begin, on: 'snail' });
+    const back = screen.getAllByRole('link', { name: 'Change ride' })[0];
+    expect(back.getAttribute('href')).toBe('/space-robots/roam');
+    expect(screen.queryByRole('navigation', { name: 'Your ride' })).toBeNull();
   });
 });

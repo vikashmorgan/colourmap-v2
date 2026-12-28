@@ -22,7 +22,7 @@ import {
   stepScorpion,
   UNDER,
 } from './scorpion';
-import { boostSnail, SNAIL, snailSeat, stepSnail, takeSnailEvents } from './snail';
+import { boostSnail, newSnail, SNAIL, snailSeat, stepSnail, takeSnailEvents } from './snail';
 import {
   BACK_TIME,
   CRABS,
@@ -437,6 +437,25 @@ export function newRide(
     events: [],
     rand,
   };
+}
+
+/** Starts you on a snail that knows you, or on your own feet, with the lizard left at home. */
+export function startOn(
+  r: Ride,
+  on: 'lizard' | 'snail' | 'foot',
+  at: Vec2,
+  yaw: number,
+  land: Land,
+) {
+  if (on === 'lizard') return;
+  r.riding = false;
+  r.lizard.away = true;
+  Object.assign(r.you, { pos: [...at], y: land.floor(...at), yaw });
+  if (on === 'foot') return;
+  const own = r.wild[0];
+  own.snail = newSnail(land, at, yaw);
+  own.tame = true;
+  r.on = own.id;
 }
 
 /** Where you sit: over the lizard's back. */

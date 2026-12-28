@@ -167,7 +167,7 @@ function joined(group: THREE.Group, made: Pieces, hours: boolean): Omit<RideWorl
 }
 
 /** Sets every loose rock on the sand that is really there, a third of it buried. */
-function liftRocks(group: THREE.Group, ground: Ground) {
+export function liftRocks(group: THREE.Group, ground: Ground) {
   const m = new THREE.Matrix4();
   group.traverse((o) => {
     if (!(o instanceof THREE.InstancedMesh)) return;
