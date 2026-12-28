@@ -31,6 +31,7 @@ import { bladeCue } from '@/lib/art/blade-sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
 import { HUNT } from '@/lib/art/mound-hunt';
 import type { RobotBuild } from '@/lib/art/robot-build';
+import { clearMine } from '@/lib/art/small-robots';
 import { LAST_FIGHT, moodOf, TOWER_STAGES } from '@/lib/art/tower-fight';
 
 const ink = 'rgba(245,236,220,';
@@ -141,6 +142,8 @@ export default function BladeDuel({
   const [failed, setFailed] = useState(false);
   /** The tower is won: nothing left to fight, only the way up and the view. */
   const [calm, setCalm] = useState(false);
+  /** The miners' pit is cleared: a small robot comes with you, for the first time or again. */
+  const [friend, setFriend] = useState<'new' | 'old' | null>(null);
   /** Dark for a moment, on the stair. */
   const [dark, setDark] = useState(false);
 
@@ -317,6 +320,11 @@ export default function BladeDuel({
     const id = setTimeout(() => setTitle(''), 2200);
     return () => clearTimeout(id);
   }, [title]);
+
+  useEffect(() => {
+    if (status.over !== 'won' || place !== 'mine') setFriend(null);
+    else setFriend(clearMine() ? 'new' : 'old');
+  }, [status.over, place]);
 
   // The last cut is worth seeing: the words wait until it has landed and settled.
   useEffect(() => {
@@ -779,6 +787,16 @@ export default function BladeDuel({
           <p style={{ margin: 0, fontSize: 32, textShadow: '0 1px 12px rgba(7,5,5,0.9)' }}>
             {status.over === 'won' ? last.beaten : 'You are down.'}
           </p>
+          {friend === 'new' && (
+            <p style={{ margin: 0, fontSize: 20, textShadow: '0 1px 12px rgba(7,5,5,0.9)' }}>
+              The mine is clear. A small robot comes with you now.
+            </p>
+          )}
+          {friend && (
+            <Link href="/small-robots" style={pill}>
+              {friend === 'new' ? 'Meet your small robot' : 'Your small robot'}
+            </Link>
+          )}
           <button
             type="button"
             onClick={again}

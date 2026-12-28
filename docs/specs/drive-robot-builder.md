@@ -44,6 +44,7 @@ Build your own robot on Mars: `/robot-builder`.
 ## The way in
 
 "Build a robot" in the Rebel town, and the map of all pages. "Rebel town" leads back.
+"Small robots" leads to the bench of the little ones (`drive-small-robots.md`).
 
 ## What you see
 

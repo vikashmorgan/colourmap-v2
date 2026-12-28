@@ -18,6 +18,7 @@ import type { TownScene, TownStatus } from '@/components/town/scene';
 import { TOWNS, type TownSide } from '@/lib/art/faction-towns';
 import { type MainCape, wearsCapes } from '@/lib/art/main-cape';
 import type { MainCharacter } from '@/lib/art/main-character';
+import { helperNow } from '@/lib/art/small-robots';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { tap } from '@/lib/hooks/tap';
 import { meetRobot } from '@/lib/my-robot';
@@ -109,6 +110,7 @@ export default function TownWalk({
           side,
           who: loadMainCharacter(),
           cape: loadMainCape(),
+          helper: helperNow(),
           fromTrail,
         });
         scene.onStatus = setStatus;

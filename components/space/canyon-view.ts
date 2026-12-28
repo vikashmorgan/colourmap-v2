@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { RoadBand } from '@/components/small-robots/roadside';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { BLACK, blackAt } from '@/lib/art/space-canyon-dark';
@@ -17,12 +18,12 @@ import {
   SCREE,
   wallHigh,
 } from '@/lib/art/space-canyon-land';
-import { galeAt } from '@/lib/art/space-canyon-sights';
+import { CANYON_PLAY, galeAt } from '@/lib/art/space-canyon-sights';
 import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
 import type { FireSound } from '@/lib/art/space-rally-fire';
 import { capsulesView } from './canyon-capsules';
 import { CanyonCast } from './canyon-cast';
-import { crowd } from './canyon-crowd';
+import { crowd, TALL } from './canyon-crowd';
 import { type DeepView, deepView } from './canyon-deep';
 import { type DustView, dustView } from './canyon-dust';
 import { exitView } from './canyon-exit';
@@ -48,7 +49,7 @@ import { townView } from './canyon-town';
 import { type VeinsView, veinsView } from './canyon-veins';
 import { type WalkersView, walkersView } from './canyon-walkers';
 import { wreckView } from './canyon-wreck';
-import { AIR } from './mars-air';
+import { AIR, inAir } from './mars-air';
 import { DUST, RacePack } from './race-pack';
 import { later } from './slices';
 
@@ -88,6 +89,8 @@ export class CanyonView {
   private pipes: PipesView | null = null;
   private rows: ReturnType<typeof rowsView> | null = null;
   private cast: CanyonCast | null = null;
+  /** The little robots who play on the way. */
+  band: RoadBand | null = null;
   private you = new THREE.Vector3();
   private mirrors: THREE.Object3D[] = [];
 
@@ -159,6 +162,20 @@ export class CanyonView {
       return this.cast.group;
     });
     lot(() => {
+      this.band = new RoadBand(CANYON_PLAY, env, {
+        fine: !phone,
+        floor: CANYON_TRACK.floor,
+        scale: TALL / 2,
+      });
+      this.band.group.position.y = MARS_GROUND;
+      this.band.group.traverse((o) => {
+        const m = o instanceof THREE.Mesh ? o.material : null;
+        // They share their metal, and the air goes on a metal once.
+        if (m instanceof THREE.MeshStandardMaterial && !m.userData.air) inAir(m, { ownSand: true });
+      });
+      return this.band.group;
+    });
+    lot(() => {
       const riders = (['seven', 'marrow', 'latch'] as const).map(
         (id) => [id, onBike(id, env, !phone)] as const,
       );
@@ -208,6 +225,7 @@ export class CanyonView {
     if (you) this.you.set(...you.pos);
     else this.you.copy(camera.position);
     this.cast?.update(t, camera.position, this.you);
+    if (canyon > 0) this.band?.step([this.you.x, this.you.z], dt);
   }
 
   /** The storm of the last lap: down in the canyon, less where there is a roof over you. */

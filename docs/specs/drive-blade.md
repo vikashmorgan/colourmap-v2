@@ -104,7 +104,7 @@ fighters before the best view (`public/blade-places/`, 800 by 560). `?place=ball
 `temple`, `mesa`, `dome`, `mine`, `ring`, `throne`, `halo` or `fire` goes straight in, as "Draw your light blade" does for the ball
 room. When a fight ends, "Another place" brings the pictures back. The arenas are the eight in
 `drive-space.md` ("The duel arenas"), at their real spots with their own surroundings, and are only
-loaded once chosen.
+loaded once chosen. Winning in the mine clears it, and a small robot comes with you (`drive-small-robots.md`).
 
 | Place | Full Force | What it does |
 | --- | --- | --- |
