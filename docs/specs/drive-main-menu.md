@@ -32,7 +32,8 @@ of their own, and most of them led back only to the Space game.
   hidden outpost, the mothership. Three to a row on a wide screen, five on a phone
   held sideways, two on an upright phone, where the last one fills its row.
 - Above them: Your robot (the builder), Fights, Main menu.
-- A place loads when it is chosen, not before: each is a whole 3D game.
+- A place loads when you point at its picture or choose it, not before: each is a whole 3D game. While you
+  wait there is the red neon atom (`drive-waiting.md`).
 - **Every place leads back here** with "All places", where it had "Space" before. The Space game has it in
   its launch menu and in its Menu. Fights and the story's first page lead back to the main menu.
 

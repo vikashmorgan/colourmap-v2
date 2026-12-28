@@ -68,7 +68,7 @@ export const bulk: Field = (x, y, z) => {
   for (const s of SPIRES) {
     const lean = y * 0.03 * Math.sin(s.turn * 5);
     const [dx, dz] = [x - s.at[0] - lean, z - s.at[1]];
-    const h = Math.hypot(dx, dz);
+    const h = Math.sqrt(dx * dx + dz * dz);
     if (h - s.r > d + 4) continue;
     const top = y > s.high ? y - s.high : 0;
     d = join(d, (h - spireRadius(s, y, Math.atan2(dx, dz))) * 0.75 + top, 2.6);
@@ -129,7 +129,7 @@ export const inside: Field = (x, y, z) => {
   for (let i = 1; i < ROOMS.length; i++) {
     const { at, r, high } = ROOMS[i];
     const [dx, dz] = [x - at[0], z - at[1]];
-    const h = Math.hypot(dx, dz);
+    const h = Math.sqrt(dx * dx + dz * dz);
     if (h > r + 9) continue;
     const a = Math.atan2(dx, dz);
     // Ribs climb the wall and meet in the roof; low shelves run round it.
@@ -152,11 +152,16 @@ export const inside: Field = (x, y, z) => {
       d = join(d, Math.max(h - s.r * (1 + 0.12 * Math.sin(y * 1.3)), y - s.top - 2), 3);
   }
   for (const o of HOLES) {
-    const h = Math.hypot(x - o.at[0], (y - o.at[1]) * 1.1, z - o.at[2]);
+    const dx = x - o.at[0];
+    const dy = (y - o.at[1]) * 1.1;
+    const dz = z - o.at[2];
+    const h = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (h < o.r + 3) d = join(d, h - o.r, 0.4);
   }
   for (const c of COLUMNS) {
-    const h = Math.hypot(x - c.at[0], z - c.at[1]);
+    const dx = x - c.at[0];
+    const dz = z - c.at[1];
+    const h = Math.sqrt(dx * dx + dz * dz);
     if (h > 6) continue;
     // Thick where it stands and where it takes the roof.
     const flare = 1.5 * Math.exp(-y * 1.1) + 1.2 * Math.exp(-Math.max(0, 7 - y) * 0.7);

@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { PlaceMenu } from '@/components/blade/PlaceMenu';
 import type { DuelScene, DuelStatus } from '@/components/blade/scene';
 import { BladeAudio } from '@/components/blade/sound';
@@ -21,6 +22,7 @@ import { KeyLine, KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { NO_SELECT, padOf } from '@/components/Mothership';
 import RobotBuilder from '@/components/RobotBuilder';
 import { STICK_REACH, stickOf } from '@/components/SpaceFlight';
+import { openPlace } from '@/components/space/first-picture';
 import type { TowerMusic } from '@/components/tower/music';
 import { type Command, type FoeKind, type Prompt, STAGES } from '@/lib/art/blade-duel';
 import { keepFighter, lastFighter, loadFighter } from '@/lib/art/blade-fighters';
@@ -218,25 +220,30 @@ export default function BladeDuel({
         ? Promise.all([import('@/components/tower/place'), import('@/components/tower/music')])
         : null,
     ])
-      .then(([{ DuelScene }, arenas, mound, radio]) => {
-        if (gone) return;
+      .then(async ([{ DuelScene }, arenas, mound, radio]) => {
         const from = Number(new URLSearchParams(window.location.search).get('stage') ?? 0);
         const stage = Number.isInteger(from)
           ? Math.max(0, Math.min((radio ? TOWER_STAGES : mound ? HUNT : STAGES).length - 1, from))
           : 0;
-        scene = new DuelScene(canvas, {
-          stage,
-          you: who,
-          fine: !phone,
-          place: radio
-            ? (r) => radio[0].towerPlace(r, phone)
-            : mound
-              ? () => mound.moundPlace(phone)
-              : arenas && place !== 'ball' && place !== 'mound' && place !== 'tower'
-                ? (r) => arenas.arenaPlace(place, r, phone)
-                : undefined,
-        });
-        setReady(true);
+        // The mound is made a little at a time, before the rest of the fight.
+        const land = () => mound?.moundPlace(phone) ?? null;
+        const make = (built: ReturnType<typeof land>) =>
+          new DuelScene(canvas, {
+            stage,
+            you: who,
+            fine: !phone,
+            autoplay: false,
+            place: radio
+              ? (r) => radio[0].towerPlace(r, phone)
+              : built
+                ? () => built
+                : arenas && place !== 'ball' && place !== 'mound' && place !== 'tower'
+                  ? (r) => arenas.arenaPlace(place, r, phone)
+                  : undefined,
+          });
+        const opened = await openPlace(land, make, () => gone);
+        if (!opened) return;
+        scene = opened;
         sceneRef.current = scene;
         if (radio) {
           music = new radio[1].TowerMusic();
@@ -277,6 +284,8 @@ export default function BladeDuel({
           el.style.left = `${x * 100}%`;
           el.style.top = `${y * 100}%`;
         };
+        scene.start();
+        setReady(true);
       })
       .catch((err) => {
         console.error('The blade fight could not start', err);
@@ -495,6 +504,18 @@ export default function BladeDuel({
           pointerEvents: 'none',
         }}
       />
+      {place && !failed && (
+        <AtomWait
+          line={
+            tower
+              ? 'The radio tower'
+              : hunt
+                ? 'The mounds'
+                : (PLACES.find((p) => p.id === place)?.name ?? '')
+          }
+          done={ready}
+        />
+      )}
       <header
         style={{
           position: 'absolute',
@@ -693,26 +714,6 @@ export default function BladeDuel({
         </button>
       )}
       {place === null && <PlaceMenu onPick={setPlace} />}
-      {place && !ready && !failed && (
-        <p
-          role="status"
-          style={{
-            position: 'absolute',
-            top: '44%',
-            width: '100%',
-            margin: 0,
-            textAlign: 'center',
-            fontSize: 20,
-            letterSpacing: '0.12em',
-          }}
-        >
-          {tower
-            ? 'The radio tower'
-            : hunt
-              ? 'The mounds'
-              : PLACES.find((p) => p.id === place)?.name}
-        </p>
-      )}
       {tower && (
         <div
           aria-hidden

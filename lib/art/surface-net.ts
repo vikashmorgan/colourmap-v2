@@ -51,7 +51,9 @@ export function surfaceNet(
                 : field(min[0] + a * cell, min[1] + b * cell, min[2] + c * cell);
       }
   const step = [1, nx, nx * ny];
-  const corner = (c: number) => (c & 1) + ((c >> 1) & 1) * nx + (c >> 2) * nx * ny;
+  const [c1, c2, c3, c4, c5, c6, c7] = [1, 2, 3, 4, 5, 6, 7].map(
+    (c) => (c & 1) + ((c >> 1) & 1) * nx + (c >> 2) * nx * ny,
+  );
   const position: number[] = [];
   const at = new Int32Array(d.length).fill(-1);
   for (let k = 0; k < nz - 1; k++)
@@ -60,9 +62,16 @@ export function surfaceNet(
         // Most cells are all rock or all air: skip them before any sums.
         const o = id(i, j, k);
         const inside = d[o] < 0;
-        let same = true;
-        for (let c = 1; same && c < 8; c++) same = d[o + corner(c)] < 0 === inside;
-        if (same) continue;
+        if (
+          d[o + c1] < 0 === inside &&
+          d[o + c2] < 0 === inside &&
+          d[o + c3] < 0 === inside &&
+          d[o + c4] < 0 === inside &&
+          d[o + c5] < 0 === inside &&
+          d[o + c6] < 0 === inside &&
+          d[o + c7] < 0 === inside
+        )
+          continue;
         let n = 0;
         const sum = [0, 0, 0];
         for (let axis = 0; axis < 3; axis++)
@@ -89,35 +98,44 @@ export function surfaceNet(
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
         const here = id(i, j, k);
+        const rock = d[here] < 0;
+        // Nothing starts here: the surface crosses none of its three edges.
+        if (rock === d[here + 1] < 0 && rock === d[here + nx] < 0 && rock === d[here + nx * ny] < 0)
+          continue;
         const spot = [i, j, k];
         for (let axis = 0; axis < 3; axis++) {
           const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
           if (!spot[u] || !spot[v]) continue;
-          const inside = d[here] < 0;
-          if (inside === d[here + step[axis]] < 0) continue;
+          if (rock === d[here + step[axis]] < 0) continue;
           const [a, b, c, e] = [
             at[here],
             at[here - step[u]],
             at[here - step[u] - step[v]],
             at[here - step[v]],
           ];
-          if (inside) index.push(a, b, c, a, c, e);
+          if (rock) index.push(a, b, c, a, c, e);
           else index.push(a, c, b, a, e, c);
         }
       }
   const [cx, cy, cz] = dims.map((n) => n - 1.001);
+  const [x0, y0, z0] = min;
   const look: Field = (x, y, z) => {
-    const gx = Math.max(0, Math.min(cx, (x - min[0]) / cell));
-    const gy = Math.max(0, Math.min(cy, (y - min[1]) / cell));
-    const gz = Math.max(0, Math.min(cz, (z - min[2]) / cell));
-    const [i, j, k] = [Math.floor(gx), Math.floor(gy), Math.floor(gz)];
-    const [u, v, w] = [gx - i, gy - j, gz - k];
-    const o = id(i, j, k);
-    const along = (q: number) => d[q] + (d[q + 1] - d[q]) * u;
-    const near = along(o) + (along(o + nx) - along(o)) * v;
+    const gx = Math.max(0, Math.min(cx, (x - x0) / cell));
+    const gy = Math.max(0, Math.min(cy, (y - y0) / cell));
+    const gz = Math.max(0, Math.min(cz, (z - z0) / cell));
+    const i = Math.floor(gx);
+    const j = Math.floor(gy);
+    const k = Math.floor(gz);
+    const u = gx - i;
+    const v = gy - j;
+    const o = i + nx * (j + ny * k);
     const up = o + nx * ny;
-    const far = along(up) + (along(up + nx) - along(up)) * v;
-    return near + (far - near) * w;
+    const a = d[o] + (d[o + 1] - d[o]) * u;
+    const b = d[o + nx] + (d[o + nx + 1] - d[o + nx]) * u;
+    const e = d[up] + (d[up + 1] - d[up]) * u;
+    const f = d[up + nx] + (d[up + nx + 1] - d[up + nx]) * u;
+    const near = a + (b - a) * v;
+    return near + (e + (f - e) * v - near) * (gz - k);
   };
   return { position: new Float32Array(position), index: new Uint32Array(index), look };
 }

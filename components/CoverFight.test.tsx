@@ -35,7 +35,8 @@ class FakeScene {
     this.onStatus(s);
   }
 }
-vi.mock('@/components/cover/scene', () => ({ CoverScene: FakeScene }));
+vi.mock('@/components/cover/scene', () => ({ CoverScene: FakeScene, coverLand: () => ({}) }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
 const audio = vi.hoisted(() => ({
   start: vi.fn(),
   play: vi.fn(),

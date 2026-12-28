@@ -49,3 +49,5 @@ Asked: "do the classes … as close to the pdfs or vscode notebooks as u can but
 ## School: This week and Old lessons (2026-12-19)
 
 Asked: "make all lessons before the new ones added this week be part of an old lessons category". The School page shows this week's class (LLM Fundamentals) under **This week**, and the eight earlier classes inside one closed **Old lessons** fold, which remembers whether it was left open.
+
+2026-12-27: the heading is now **This trimester**, with [Linear Algebra](linear-algebra-class.md) beside LLM Fundamentals.

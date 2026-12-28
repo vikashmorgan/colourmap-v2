@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 
 import SpaceFlight from '@/components/SpaceFlight';
 import { SpaceOffline } from '@/components/space/SpaceOffline';
+import WaitFor from '@/components/WaitFor';
 
 /**
  * The space game on its own, full screen, playable offline once opened (docs/specs/drive-space.md,
@@ -23,7 +24,9 @@ export default function SpacePlayPage() {
   return (
     <>
       <SpaceOffline />
-      <SpaceFlight />
+      <WaitFor line="Out to space">
+        <SpaceFlight />
+      </WaitFor>
     </>
   );
 }

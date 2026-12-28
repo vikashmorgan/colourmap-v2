@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { dropPictures, letGo } from '@/components/space/let-go';
 
 import { DELTA, type DeltaId, deltaById } from '@/lib/art/delta';
 import { buildDelta } from '../drive/delta';
@@ -179,9 +180,10 @@ export class Showcase {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    dropPictures(this.renderer, this.scene);
     for (const a of this.actors) a.view.dispose();
     this.env.dispose();
-    this.renderer.dispose();
+    letGo(this.renderer);
   }
 }
 

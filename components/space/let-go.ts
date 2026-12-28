@@ -9,8 +9,37 @@ import {
   DynamicDrawUsage,
   type Mesh,
   type Object3D,
+  type Texture,
   type WebGLRenderer,
 } from 'three';
+
+/**
+ * Drops the pictures the materials of `scene` are drawn with, before those are thrown away. Some
+ * pictures outlive a place: ones kept for the next visit, and the small table every shiny material
+ * shares (three.js makes a single one for the page). Each renderer that ever drew with one leaves a
+ * listener on it, and through that listener the page kept every place you had been in, canvas,
+ * buttons and all: the longer you played, the slower it got. A place that still draws with one takes
+ * it up again by itself.
+ */
+export function dropPictures(renderer: WebGLRenderer, scene: Object3D) {
+  const pictures = new Set<Texture>();
+  const keep = (value: unknown) => {
+    if ((value as Texture | null)?.isTexture) pictures.add(value as Texture);
+  };
+  scene.traverse((o) => {
+    const { material } = o as Mesh;
+    if (!material) return;
+    for (const m of Array.isArray(material) ? material : [material]) {
+      const known = renderer.properties?.get(m) as
+        | { uniforms?: Record<string, { value: unknown }> }
+        | undefined;
+      for (const { value } of Object.values(known?.uniforms ?? {}))
+        if (Array.isArray(value)) value.forEach(keep);
+        else keep(value);
+    }
+  });
+  for (const p of pictures) p.dispose();
+}
 
 /** Gives the renderer's things back, and its place on the graphics card once its canvas has gone. A
  * canvas still on the page may be drawn on again, so that one keeps it. */

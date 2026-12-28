@@ -27,6 +27,7 @@ import { EGG_TIME, type EggEvent, RIDDLES, SAND_SLOTS, TREASURE_SAY } from '@/li
 import { ACTS, GREAT, mayStep, TIME } from '@/lib/art/dali-stroll';
 import { hunt, mouthOf, type RideEvent, RUN, STILL } from '@/lib/art/lizard-ride';
 import { DUNE_CACTI } from '@/lib/art/mars-cacti';
+import { onTrail, TRAIL, toPlan } from '@/lib/art/rebel-trail';
 import { MARS_GROUND } from '@/lib/art/space';
 import { RideScene, type RideStatus } from './scene';
 
@@ -497,5 +498,42 @@ describe('the lizard ride, drawn', () => {
     s.again();
     expect(s.stroll).toMatchObject({ mode: 'walk', size: 1 });
     expect(s.eggs.sky).toHaveLength(0);
+  });
+});
+
+describe('the road to the Rebel town, ridden', () => {
+  it('starts you on it, stands in your way, and ends at the town', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 400;
+    const r = new RideScene(canvas, { autoplay: false, rand: () => 0.5, trail: true });
+    const told: string[] = [];
+    let shot = false;
+    r.onTrail = (e) => told.push(e);
+    r.onStatus = (x) => {
+      shot ||= x.scene;
+    };
+    const l = r.ride.lizard;
+    expect(toPlan(l.pos)[0]).toBeCloseTo(TRAIL.from + 6, 0);
+    const mark = r.trail?.posts[0];
+    if (!mark) throw new Error('no road');
+    const [x, z] = r.world.land.hold([mark.x, mark.z], 2, 0);
+    expect([x, z]).toEqual([mark.x, mark.z]);
+    const [from, on] = [onTrail(-440), onTrail(-430)];
+    l.pos = from;
+    l.yaw = Math.atan2(on[0] - from[0], on[1] - from[1]);
+    l.y = r.world.land.floor(...from);
+    l.speed = RUN;
+    r.pad = { ...STILL, y: 1 };
+    for (let t = 0; t < 12 && !told.includes('enter'); t += 1 / 30) r.frame(1 / 30);
+    expect(told).toEqual(['near', 'sting', 'enter']);
+    expect(shot).toBe(true);
+    r.again();
+    expect(toPlan(r.ride.lizard.pos)[0]).toBeCloseTo(TRAIL.from + 6, 0);
+    r.dispose();
+  });
+
+  it('is not in the game with the waves', () => {
+    expect(s.trail).toBeNull();
   });
 });

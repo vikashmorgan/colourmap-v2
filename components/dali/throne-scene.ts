@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { letGo as letGoOf } from '@/components/space/let-go';
+import { dropPictures, letGo as letGoOf } from '@/components/space/let-go';
 import { spaceEnv } from '@/components/space/props';
 import {
   budgetFrame,
@@ -221,6 +221,7 @@ export class ThroneScene {
     this.room.dispose();
     this.throne.dispose();
     this.emperor.dispose();
+    dropPictures(this.renderer, this.scene);
     letGo(this.scene);
     this.env.dispose();
     letGoOf(this.renderer);

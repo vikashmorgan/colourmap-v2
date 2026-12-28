@@ -7,13 +7,16 @@
 
 import Link from 'next/link';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
+import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import BikeGarage from '@/components/ride/BikeGarage';
 import type { BikeScene, BikeStatus } from '@/components/ride/bike-scene';
 import RidePick from '@/components/ride/RidePick';
+import type { RideWorld } from '@/components/ride/world';
 import { STICK_REACH } from '@/components/SpaceFlight';
+import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { bikeCue, bikeTone } from '@/lib/art/bike-sound';
 import { type BikeId, bikeOf, loadBike } from '@/lib/art/bikes';
@@ -94,16 +97,23 @@ export default function BikeRide() {
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    Promise.all([import('@/components/ride/bike-scene'), meetRobot()])
-      .then(([{ BikeScene }]) => {
-        if (gone) return;
-        const scene = new BikeScene(canvas, { bike: loadBike() });
+    Promise.all([
+      import('@/components/ride/bike-scene'),
+      import('@/components/ride/world'),
+      meetRobot(),
+    ])
+      .then(async ([{ BikeScene }, { rideWorld }]) => {
+        const make = (world: RideWorld) =>
+          new BikeScene(canvas, { bike: loadBike(), world, autoplay: false });
+        const scene = await openPlace(rideWorld, make, () => gone);
+        if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = setStatus;
         scene.onEvents = (events) => {
           for (const e of events) sound.play(bikeCue(e));
         };
         scene.onRun = (b, gas) => sound.engine(bikeTone(b, gas));
+        scene.start();
         setReady(true);
       })
       .catch(() => {
@@ -204,14 +214,17 @@ export default function BikeRide() {
         data-testid="bike-canvas"
         style={{ width: '100%', height: '100%', display: 'block' }}
       />
-      {out && (failed || !ready) && (
-        <p
-          role={failed ? 'alert' : 'status'}
-          style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
-        >
-          {failed ? 'This needs WebGL, which this browser has turned off.' : 'Warming up the jets'}
-        </p>
-      )}
+      {out &&
+        (failed ? (
+          <p
+            role="alert"
+            style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center' }}
+          >
+            This needs WebGL, which this browser has turned off.
+          </p>
+        ) : (
+          <AtomWait line="Warming up the jets" done={ready} />
+        ))}
       <header
         style={{
           position: 'absolute',

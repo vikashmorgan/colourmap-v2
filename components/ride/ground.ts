@@ -54,8 +54,8 @@ export class Ground {
     (f) => Math.hypot(f.x - DUNES.x, f.z - DUNES.z) < DUNES.r + reachOf(f),
   );
 
-  constructor() {
-    const far = desert();
+  /** `far`: the desert, with all of its shape there already: its heights are read here. */
+  constructor(far = desert()) {
     this.read = readDesert(far);
     this.group.add(far);
     this.mat = nearSand(far.material as THREE.Material, this.you);

@@ -31,11 +31,17 @@ function noise(x: number, y: number, z: number): number {
   const k = Math.floor(z);
   const u = ease(x - i);
   const v = ease(y - j);
-  const [a, b] = [i & 15, (i + 1) & 15];
-  const [c, d] = [(j & 15) << 4, ((j + 1) & 15) << 4];
-  const row = (q: number) => TABLE[a | q] + (TABLE[b | q] - TABLE[a | q]) * u;
-  const sheet = (q: number) => row(c | q) + (row(d | q) - row(c | q)) * v;
-  return mix(sheet((k & 15) << 8), sheet(((k + 1) & 15) << 8), ease(z - k));
+  const a = i & 15;
+  const b = (i + 1) & 15;
+  const c = (j & 15) << 4;
+  const d = ((j + 1) & 15) << 4;
+  const lo = (k & 15) << 8;
+  const hi = ((k + 1) & 15) << 8;
+  const p = TABLE[a | c | lo] + (TABLE[b | c | lo] - TABLE[a | c | lo]) * u;
+  const q = TABLE[a | d | lo] + (TABLE[b | d | lo] - TABLE[a | d | lo]) * u;
+  const r = TABLE[a | c | hi] + (TABLE[b | c | hi] - TABLE[a | c | hi]) * u;
+  const s = TABLE[a | d | hi] + (TABLE[b | d | hi] - TABLE[a | d | hi]) * u;
+  return mix(p + (q - p) * v, r + (s - r) * v, ease(z - k));
 }
 
 /** Two shapes run into each other over about `k` metres. */

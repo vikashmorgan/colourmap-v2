@@ -15,6 +15,7 @@ class FakeScene {
   fire = vi.fn();
   mount = vi.fn();
   resize = vi.fn();
+  start = vi.fn();
   dispose = vi.fn();
   constructor(
     _canvas: HTMLCanvasElement,
@@ -25,6 +26,8 @@ class FakeScene {
   }
 }
 vi.mock('@/components/ride/bike-scene', () => ({ BikeScene: FakeScene }));
+vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
+vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
 vi.mock('@/lib/my-robot', () => ({ meetRobot: async () => null }));
 
 // The garage has a test of its own: here it only hands over a bike.

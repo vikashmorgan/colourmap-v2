@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { buildLizardMan, type LizardManView } from '@/components/ride/lizard-men';
 import { RideScene } from '@/components/ride/scene';
+import type { RideWorld } from '@/components/ride/world';
 import { AIR } from '@/components/space/mars-air';
 import { fires } from '@/components/space/mars-fire';
 import { MARS_SUNLIGHT } from '@/components/space/mars-props';
@@ -148,6 +149,7 @@ export class StoryScene extends RideScene {
       who?: MainCharacter;
       ship?: SpaceDesign;
       parts?: Partial<ShipParts>;
+      world?: RideWorld;
     } = {},
   ) {
     const step = opts.step ?? 'crash';
@@ -156,6 +158,7 @@ export class StoryScene extends RideScene {
       rand: opts.rand,
       who: opts.who,
       alone: startOf(step),
+      world: opts.world,
     });
     this.world.land.floor = withSkirts(this.world.land.floor, this.world.group, WALKED);
     const { floor } = this.world.land;
