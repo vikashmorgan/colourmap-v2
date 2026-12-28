@@ -210,7 +210,7 @@ function warmAt(s: number, off: number, up: number): number {
   const pool = 0.5 + 0.5 * Math.cos(((s - CAVE.from - 42) / 41) * Math.PI * 2);
   const lamps =
     smoothstep(s, CAVE.from - 10, CAVE.from + 40) *
-    (1 - smoothstep(s, 3560, 3640)) *
+    (1 - smoothstep(s, 3860, 3940)) *
     (0.01 + (0.04 + 0.34 * pool ** 2) * Math.exp(-edge / 13));
   const hall = hallAt(s) * (0.09 + 0.36 * Math.exp(-edge / 13));
   let tunnels = 0;
@@ -491,7 +491,7 @@ function carve(x: number, y: number, z: number): number {
 
 /** The stretch of the cave where still water lies. */
 /** The stretch of cave whose still water mirrors it. */
-export const MIRROR = { from: 3470, to: 4300 };
+export const MIRROR = { from: 3770, to: 4600 };
 
 /** A corner of the land beside the loop: where it is, and how bare the rock is there. */
 function corner(s: number, off: number): { p: [number, number, number]; rock: number } {
@@ -728,7 +728,7 @@ export function vaultAt(s: number, u: number): [number, number, number] {
     2.6 * (drift(x * 0.32, z * 0.32 + y * 0.25) - 0.5);
   // The miners cut their part smooth, and the last of it is hidden behind the tunnel's plates.
   const plated = 0.92 * smoothstep(s, EXIT.from - 26, EXIT.from + 4);
-  const cut = (0.3 + 0.7 * smoothstep(s, 3560, 3640)) * (1 - plated);
+  const cut = (0.3 + 0.7 * smoothstep(s, 3860, 3940)) * (1 - plated);
   const r = rough * cut * smoothstep(1 - Math.abs(u), 0, 0.22);
   const [px, pz] = besideCanyon(s, off + k * r);
   return [px, y - 1 + r * (1 - Math.abs(k)), pz];

@@ -115,10 +115,8 @@ describe('space sound rules', () => {
     expect(cue('go')?.kind).toBe('sonic');
     expect(cue('gate')?.kind).toBe('chime');
     expect(cue('finish')?.gain ?? 0).toBeGreaterThan(cue('gate')?.gain ?? 1);
-    // A trick rings, a bad landing does not.
-    expect(cue('trick')?.kind).toBe('chime');
-    expect(cue('rough')?.kind).toBe('jam');
-    expect(cue('hop')?.gain ?? 1).toBeLessThan(cue('trick')?.gain ?? 0);
+    expect(cue('flip')?.kind).toBe('jam');
+    expect(cue('hop')?.gain ?? 1).toBeLessThan(cue('flip')?.gain ?? 0);
     expect(cue('grind')?.kind).toBe('chime');
     expect(cue('lost')?.kind).toBe('jam');
     expect(cue('land')?.gain ?? 0).toBeGreaterThan(cue('splash')?.gain ?? 1);

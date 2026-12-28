@@ -25,7 +25,7 @@ const smooth = (a: number, b: number, v: number) => {
 };
 
 /** The train's line, on trestles along the left wall; at both ends it goes into the rock. */
-export const LINE = { from: 3600, to: 3930 };
+export const LINE = { from: 3900, to: 4230 };
 /** A place on its rails, `d` metres to the side. */
 export function railAt(s: number, d = 0): THREE.Vector3 {
   const into = 30 * (smooth(LINE.from + 34, LINE.from, s) + smooth(LINE.to - 34, LINE.to, s));
@@ -34,7 +34,7 @@ export function railAt(s: number, d = 0): THREE.Vector3 {
   return V(x, canyonProfile(s, canyonHalf(s)) + 9 + Math.sin(s * 0.021), z);
 }
 /** The cable the buckets hang from, high over the middle of the way, between the pillars. */
-export const CABLE = { from: 3596, to: 3934, off: 0, every: 42 };
+export const CABLE = { from: 3896, to: 4234, off: 0, every: 42 };
 export function cableAt(s: number): THREE.Vector3 {
   const [x, z] = besideCanyon(s, CABLE.off);
   const u = ((s - CABLE.from) / CABLE.every) % 1;
@@ -113,7 +113,7 @@ function portal(f: Forge, { s, side }: (typeof PORTALS)[number], i: number) {
   });
 }
 
-const WHEEL = { s: 3728, r: 11 };
+const WHEEL = { s: 4028, r: 11 };
 /** The frame the great wheel turns in. */
 const wheelAt = () => {
   const off = -(canyonHalf(WHEEL.s) + 9);

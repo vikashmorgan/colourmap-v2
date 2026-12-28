@@ -877,14 +877,6 @@ describe('the Mars Rally screen', () => {
     expect(made[0].endRally).toHaveBeenCalledOnce();
   });
 
-  it('makes the brake a trick while you are in the air', () => {
-    fly();
-    act(() => made[0].onStatus(status({ race: race({ air: true }) })));
-    expect(button('Brake')).toBeNull();
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Trick' }));
-    expect(made[0].pad.fire).toBe(true);
-  });
-
   it('listens only to the race keys', () => {
     fly();
     act(() => made[0].onStatus(status({ race: race() })));

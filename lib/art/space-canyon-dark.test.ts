@@ -40,7 +40,7 @@ describe('the lamps', () => {
   });
 
   it('mostly burn in the working mine', () => {
-    const all = kinds(3200, HALL.from);
+    const all = kinds(3500, HALL.from);
     expect(all.filter((k) => k === 'lit').length).toBeGreaterThan(all.length * 0.8);
     expect(all).toContain('broken');
   });
