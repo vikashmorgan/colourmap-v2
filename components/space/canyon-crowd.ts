@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MARS_GROUND } from '@/lib/art/space';
 import { CANYON_LENGTH, type Mood, onCanyon, WATCHERS } from '@/lib/art/space-canyon-land';
+import { CAMPERS } from '@/lib/art/space-canyon-sights';
 import { REGULARS } from '@/lib/art/space-canyon-start';
 import { TOWNSFOLK } from '@/lib/art/space-canyon-town';
 import { CANYON_SUN, canyonLight } from './canyon-land';
@@ -19,8 +20,9 @@ import { inAir } from './mars-air';
 const STUFF = { coat: 0, metal: 1, glass: 2, light: 3, leather: 4, lining: 5 } as const;
 /** Which of them wear a piece: all; one kind of head; or only who is armed. */
 const WHO = { all: 0, hood: 1, brim: 2, bald: 3, armed: 4, bare: 5 } as const;
-/** How it moves: still, an arm that pumps, a hem in the wind, the head that follows the race. */
-const MOVE = { still: 0, arm: 1, hem: 2, head: 3 } as const;
+/** How it moves: still, an arm that pumps, a hem in the wind, the head that follows the race, and the
+ * two legs of whoever walks. */
+const MOVE = { still: 0, arm: 1, hem: 2, head: 3, left: 4, right: 5 } as const;
 
 type Stuff = keyof typeof STUFF;
 interface How {
@@ -124,14 +126,16 @@ function arm(f: Figure, side: number, elbow: THREE.Vector3, hand: THREE.Vector3,
 export function figure(mood: Mood): THREE.BufferGeometry {
   const f = new Figure();
   const lean = mood === 'lean';
+  const walk = mood === 'walk';
   // Legs apart, in tall boots.
   for (const k of [-1, 1]) {
-    const foot = V(k * (lean ? 0.12 : 0.17), 0, k * (mood === 'guard' ? 0.05 : 0.1));
+    const foot = V(k * (lean ? 0.12 : 0.17), 0, walk ? 0.02 : k * (mood === 'guard' ? 0.05 : 0.1));
+    const step: How = walk ? { move: k < 0 ? 'left' : 'right' } : {};
     const knee = V(k * 0.14, 0.5, foot.z + 0.05);
-    f.limb(V(k * 0.1, 0.95, 0), knee, 0.095, 0.075, 'leather');
-    f.limb(knee, foot.clone().setY(0.06), 0.085, 0.065, 'leather');
-    f.limb(knee.clone().setY(0.46), knee.clone().setY(0.56), 0.095, 0.095, 'metal');
-    f.box([0.12, 0.09, 0.27], foot.clone().add(V(0, 0.045, 0.05)), 'leather');
+    f.limb(V(k * 0.1, 0.95, 0), knee, 0.095, 0.075, 'leather', step);
+    f.limb(knee, foot.clone().setY(0.06), 0.085, 0.065, 'leather', step);
+    f.limb(knee.clone().setY(0.46), knee.clone().setY(0.56), 0.095, 0.095, 'metal', step);
+    f.box([0.12, 0.09, 0.27], foot.clone().add(V(0, 0.045, 0.05)), 'leather', step);
   }
   // The body shows where the coat is open: ribs of metal, a small light, a belt.
   f.limb(V(0, 0.9, 0), V(0, 1.12, 0), 0.13, 0.1, 'metal');
@@ -221,6 +225,22 @@ export function figure(mood: Mood): THREE.BufferGeometry {
   } else if (mood === 'wave') {
     arm(f, -1, V(-0.45, 1.68, 0.03), V(-0.56, 2, 0.06), pump);
     arm(f, 1, V(0.45, 1.68, 0.03), V(0.6, 1.98, 0.08), pump);
+  } else if (walk) {
+    // A tall staff in one hand, the other on the strap; a pack as wide as they are, a rolled blanket
+    // and a pot on it.
+    arm(f, 1, V(0.38, 1.22, 0.1), V(0.42, 1.24, 0.36));
+    f.limb(V(0.44, 0.02, 0.42), V(0.41, 2.05, 0.34), 0.02, 0.026, 'leather');
+    f.limb(V(0.41, 1.9, 0.34), V(0.41, 2.06, 0.34), 0.035, 0.03, 'light');
+    arm(f, -1, V(-0.36, 1.2, 0.08), V(-0.17, 1.32, 0.2));
+    f.box([0.52, 0.72, 0.32], V(0, 1.3, -0.36), 'lining');
+    f.box([0.56, 0.12, 0.36], V(0, 1.6, -0.36), 'leather');
+    f.limb(V(-0.42, 1.76, -0.36), V(0.42, 1.76, -0.36), 0.13, 0.13, 'coat');
+    for (const k of [-1, 1]) {
+      f.limb(V(k * 0.3, 1.76, -0.36), V(k * 0.24, 1.76, -0.36), 0.14, 0.14, 'leather');
+      f.limb(V(k * 0.18, 1.62, -0.2), V(k * 0.17, 1.2, 0.14), 0.03, 0.03, 'leather');
+      f.box([0.14, 0.3, 0.2], V(k * 0.32, 1.16, -0.36), 'leather');
+    }
+    f.ball(0.11, [1, 0.8, 1], V(0.12, 0.92, -0.5), 'metal');
   } else {
     // At ease: rifle over the shoulder, the other hand on the belt.
     arm(f, 1, V(0.36, 1.2, 0.08), V(0.24, 1.34, 0.34));
@@ -234,9 +254,11 @@ export function figure(mood: Mood): THREE.BufferGeometry {
 }
 
 let cloth: THREE.MeshBasicMaterial | null = null;
+/** Steps a second of whoever walks, and how far forward a leg goes (radians). */
+const STEP = { pace: 5.2, swing: 0.5 };
 /** One skin for all of them. `aLit` is the canyon's light where they stand; `aWho` which head, whether
  * armed, their own beat, and how lively. */
-function crowdSkin(): THREE.MeshBasicMaterial {
+export function crowdSkin(): THREE.MeshBasicMaterial {
   if (cloth) return cloth;
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   const pass =
@@ -268,6 +290,13 @@ function crowdSkin(): THREE.MeshBasicMaterial {
           float a = 0.5 * sin(uAirT * 0.55 + aWho.z * 50.0);
           mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
           transformed.xz = r * transformed.xz; turned.xz = r * turned.xz;
+        }
+        // Whoever walks swings their legs from the hip, as hard as they walk (aWho.w).
+        if (aIs.z > 3.5) {
+          float a = (aIs.z > 4.5 ? 1.0 : -1.0) * ${STEP.swing} * aWho.w * sin(uAirT * ${STEP.pace} + aWho.z * 40.0);
+          float hip = 1.55;
+          mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
+          transformed.yz = r * (transformed.yz - vec2(hip, 0.0)) + vec2(hip, 0.0); turned.yz = r * turned.yz;
         }
         // Those who cheer bounce on their feet.
         transformed.y += aWho.w * 0.07 * abs(sin(beat * 0.5)) * step(0.2, position.y);
@@ -303,9 +332,15 @@ function crowdSkin(): THREE.MeshBasicMaterial {
 }
 
 /** Their coats: old browns, bone, rust, a faded olive. */
-const COATS = ['#3a2519', '#6a4329', '#231c18', '#8a6a48', '#4a2519', '#46402f', '#a08a68'].map(
-  (c) => new THREE.Color(c),
-);
+export const COATS = [
+  '#3a2519',
+  '#6a4329',
+  '#231c18',
+  '#8a6a48',
+  '#4a2519',
+  '#46402f',
+  '#a08a68',
+].map((c) => new THREE.Color(c));
 
 /** Stretches of the loop, each drawn on its own, so only who is near is drawn at all. */
 export const SECTIONS = 8;
@@ -314,7 +349,7 @@ export function crowd(): THREE.Group {
   const group = new THREE.Group();
   group.position.y = MARS_GROUND;
   const lots = new Map<string, typeof WATCHERS>();
-  for (const w of [...WATCHERS, ...TOWNSFOLK, ...REGULARS]) {
+  for (const w of [...WATCHERS, ...TOWNSFOLK, ...REGULARS, ...CAMPERS]) {
     const { s } = onCanyon(w.at[0], w.at[2]);
     const key = `${w.mood} ${Math.floor((s / CANYON_LENGTH) * SECTIONS)}`;
     lots.set(key, [...(lots.get(key) ?? []), w]);

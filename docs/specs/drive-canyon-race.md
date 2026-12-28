@@ -21,14 +21,13 @@ to the center". "Like Abandoned Mines vibes."
 
 ## The lap (6 km, two laps, ten gates)
 
-1. **The friendly start.** The mine's shack with its lit orange sign, DRY LUCK MINE, stone arches
-   close by, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
-2. **The canyon.** Tall banded sandstone, stone arches, bridges of rope, scrap and stone which are the
+1. **The friendly start.** The mine's shack with its lit orange sign, DRY LUCK MINE, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
+2. **The canyon.** Tall banded sandstone, old pipelines, bridges of rope, scrap and stone which are the
    gates. "Different options you can take, and pillars in the middle that you have to avoid … and
    jumps": rock fins split the way, shelves of sand make a high road along a wall, crests throw you.
    It is 100 to 130 m wide, and the sand banks up in the turns, so you tilt.
 3. **The broken mothership and the graveyard.** A long drum of a spaceship lies over the canyon, broken
-   in two, a cable between the halves. Then great curved ribs you race through. ("Graveyard needs to
+   in two, a cable between the halves. You ride through it (see "Through the broken ship"). Then great curved ribs you race through. ("Graveyard needs to
    be before the cave entrance.")
 4. **The round gates.** Three great rings one after another, with houses of stacked discs round them.
 5. **The old mine.** Ribs, lamp strings, mine carts, tubes with bright liquid, and a bright stream that
@@ -121,22 +120,106 @@ coming through. Sandy, abandoned."
   stubs and piers of the bridge that once crossed it. Without the flame you still get over; whoever
   falls short lands on sand and rides up out of it.
 - **The passage.** 220 metres of round tunnel, half full of sand, its plaster coming off. Round windows
-  on both sides, plain and open, nothing across them. The sun falls through them slantwise as rays in
+  on both sides, plain and open; four on its right wall are closed ("High on the outside of a bend"). The sun falls through them slantwise as rays in
   the dust and lies as bright discs on the sand.
+
+- **The dome of glass** (`canyon-glass.ts`; one of five ideas, 2026-12-28 "Go all"). Over the place where
+  you fly out stands what is left of a great dome of iron ribs and glass panes. Many panes are gone, some
+  hang in splinters, and in front there is a great torn hole: you fly out through it. Nothing in it can
+  be hit.
+
+## Through the broken ship
+
+Asked 2026-12-28 ("Go all"; "the tunnel you showed me with round windows could be the shipwreck"), then,
+on seeing it: "make the floor curving down … so that I can use more like tilt and freeride feelings …
+so that it's not so flat."
+
+- A ramp of planks leads up into the stern of the torn ship: ribs, round windows, most with nothing
+  across them, sun falling through them, sand on its floor. You fly over the break into the bow and out at its
+  torn end (`space-canyon-ship.ts`, `canyon-ship.ts`).
+- **Its floor is a half pipe** that also drops and sways from side to side. Its walls tilt you, up to
+  about 50 degrees, and the outer one to 70; let go and you swing down and up the other side. High on the wall you turn back and
+  lose nothing. In the air between the halves you are led to the bow unless you steer away.
+- The sandy passage near the end is a round trough in the same way.
+- Whoever does not take the ramp rides round the ship on the sand. The rivals always do.
+
+## Fire and pipelines
+
+Asked 2026-12-28: "Also fire and pipelines"; of the stone arches: "these look like pipeline metal, not
+rock arches … make them pipes."
+
+- **No stone arches.** Seven old pipelines cross the way where they stood, at least 20 m up, none level;
+  two are broken in the middle and burn at both ends (`space-canyon-pipes.ts`, `canyon-pipes.ts`).
+- Pipelines run along the feet of the walls on stands, with patches of other paint.
+- Bowls of fire stand in pairs before some of the gates and go up one after another ahead of you, as
+  in the Mars Rally, with its sound.
+- **Fire and lights that run ahead of you.** Asked 2026-12-28: "rows of fires that shoot as you pass in
+  front of you forward, like one after the other, tack, tack, tack … some orange lights as well … create
+  the racetrack feeling." On three stretches only: out of the town, into the mine, and the last straight
+  before the finish. One straight line of smaller bowls down each side, 44 metres from the middle and 18
+  metres apart, goes off pair by pair a little over a second ahead of you, about seven a second at full
+  speed, each with a short crack. Between and past them stand low posts with orange lamps, nine metres
+  apart, that flare in the same run; they also stand behind the passage (`space-canyon-rows.ts`,
+  `canyon-rows.ts`). Evenly spaced, never loose. The flames are only to look at.
+- **Three rusty blast furnaces** with open flames on their chimneys stand in a bay of the wall after
+  the gap (`canyon-furnaces.ts`).
+
+## Dust and light
+
+Asked 2026-12-28: "improve the feeling of dustiness and light in the dustiness … to give it a dynamic or
+fogginess or elements like this in a subtle way." (`canyon-dust.ts`, `sun-shafts.ts`)
+
+- Fine grains hang in the air round you, brighter toward the sun. They whirl where a bike has passed.
+- The shafts of sun in the ship and the passage breathe slowly and have drifting grains in them.
+- Thin haze creeps low in the passage, the ship and the graveyard, and opens where you ride.
+- Now and then the wind takes a sheet of sand off the edge of a wall.
+- All of it stays faint on the first lap.
+
+## The storm
+
+One of the five ideas ("Go all"). As the last lap begins you read "Last lap. The wind rises", and over
+the first 900 metres it does: the far walls go away in brown dust, sheets of sand fly past, the lamps are
+glowing dots. You always see the next turn. In the mine it is nearly still, in the passage weaker. In
+free roam and on the first lap it never blows (`galeAt`, `canyon-gale.ts`).
+
+## Sights along the way
+
+From ten pictures of 2026-12-28 ("More ideas"); mood and shapes only (`space-canyon-sights.ts`,
+`canyon-sights.ts`). None of it can be hit, and none of it hangs lower than 18 m over the way.
+
+- **Three tall red pillars** in the middle of the canyon carry crooked wooden scaffolds, steep bridges
+  from one to the next, lit huts, and a windmill that turns faster in the storm.
+- **An old rocket** stands at the end of the town's first yard. Somebody lives in it; the shops BOLTS and
+  WIRE are at its foot.
+- **A camp in a wreck** in the graveyard: half a hull, open to the way, three-cornered cloth for the rest
+  of its roof, a flag, fires in bowls and people round them.
+- **A cracked double dome** and **a mine's headframe**, half in a dune, with bent rails and a cart, stand on
+  the open plain just before the start.
+
+## Travellers
+
+One of the five ideas. Small parties cross the sand on foot, two to five people with packs, blankets and
+staffs, along six stretches at the side of the way. When you come near they stop and turn to look at you,
+then walk on (`canyon-walkers.ts`).
 
 ## The start
 
 Asked 2026-12-28: "Small shop orange light and cluster at start of race improve. Old racers Saloon."
 
 - **Shops** (`space-canyon-start.ts`, `canyon-start.ts`): eight small ones on both sides, open in front,
-  orange light on their shelves, an awning and a lit name: PARTS, FUEL, SOUP, TINS, OLD RADIOS, LAMPS,
-  TEA, REPAIRS. Lamps on wires from house to house, never over the way.
+  orange light on their shelves, an awning and a lit name: PARTS, FUEL, SOUP, TINS, RADIOS, LAMPS,
+  TEA, REPAIRS. SOUP is an old van, LAMPS an old truck and TEA has one on its deck ("Old trucks and vans
+  as the shacks or tea shacks … vintage feel"; `canyon-vans.ts`). More of them stand in the town's market.
+  Lamps on wires from house to house, never over the way.
 - **The old racers' saloon** stands before the shack, after his pictures of the same day ("More vibes
   develop saloon like image I gave u last"): a bar cut into the side of a great lying tank, a hut of
   wavy iron on a deck over it, a rusty tower with a walk round its head behind, a second tank end on, a
   ribbed shed with a sofa under a big lit sign. Worn helmets hang in a row from the deck and one as big
-  as a room sits on the hut; faded race posters, old bikes parked outside and one hung from the tower.
+  as a room sits on the hut; its name stands on the roof's edge in old yellow-green gas tubes, one letter
+  dying and one hanging ("Saloon good. Just the sign"); faded race posters, old bikes parked outside and one hung from the tower.
   Retired racers stand on the porch and the deck and watch you line up.
+- **Round houses** of pale plaster under wide roofs like discs stand next to the saloon
+  (`canyon-rounds.ts`), asked with a picture of a desert cantina: "buildings next to it like this".
 - **Crooked landmarks** among the shops (`canyon-landmarks.ts`), from the same pictures: PARTS is a small
   rusty round house with its hatch open, a hoist and trumpets for its smoke; TEA is a water tank on
   stilts over a stall; past the last shop a red lookout leans on crossed poles on a rock, with wheels,
@@ -153,6 +236,7 @@ inhabitation, and buildings inspired by the images I gave you."
   on legs with balconies and a crane, half domes high on the cliff with walks and ladders between them,
   and thin towers with saucers. Gold windows, lamps on wires from house to house.
 - **Below the terraces** is a market: long pale sails from the lowest ledge down to poles, stalls, tents
+  that come to a point, on crossed poles ("less square, more like triangular tents"),
   and sheds of scrap in their shade and out on the sand before them, lamps on a wire.
 - **Haze.** The canyon's dust is golden and thicker with distance, so far walls go pale. Two broken ribs
   of a ship lean in over the way where the town begins and where it goes on, dark against it.
@@ -175,6 +259,25 @@ the feel, not for looks or names. The same for both Mars races, on a ship or a b
   you a little faster. A gate taken clean keeps it going, and it fades when nothing comes. It stands over the flame as "Flow 3".
 - **Hills.** Down a slope you gain, up it you lose.
 - The rivals ride as before.
+
+### High on the outside of a bend
+
+Asked 2026-12-28: "the tilt is very important … when the curve is going to the left, I need to go on the
+right side higher up, so I can use this as a boost to come back inside the curve." In both Mars races.
+
+- **Up the outer wall.** In a bend you can climb the outside: up to 15 metres in the ship and some 20 in
+  the sandy passage, whose right walls are higher because both bend left; on the sand banks of the open
+  canyon, the mine and the Mars Rally as high as they go. In the ship and the passage the bend itself
+  carries you up if you let go. At the top you only turn: it costs nothing. You leave a wall only by
+  jumping, never by riding over its curve.
+- **The boost.** Dropping back to the inside gives speed for every metre you come down, more for each the
+  higher you were: some 40 km/h for a small swing, 150 for a whole wall. It lasts about two seconds and
+  fades. You read "Off the wall +90" and it counts for your flow. The inside wall of a trough gives less
+  than half; braking gives nothing; under 4 metres up it does not count.
+- **Closed windows.** Asked the same day: "a few windows … as if they had been blocked by wood … or just
+  metal scraps". On the outer wall, in the middle of the passage and of both halves of the ship, some
+  round windows are closed with planks or scrap sheets, so the wall can be ridden over. All the others
+  stay open and the sun still falls in (`boarded.ts`).
 
 ## Several lines
 
@@ -222,6 +325,7 @@ the bikes light the way.
 
 - Nothing over the way hangs level: every bridge has one end higher and bows or sags.
 - Bridges leave at least 20 m of air. The way's arms never come within 300 m of each other.
+- Round windows have nothing across them.
 - A racer can always get through: rock fins leave room on both sides.
 - The desert's far mountains stay out of the canyon.
 - The mirrored cave under the water is only drawn from places that see the water.

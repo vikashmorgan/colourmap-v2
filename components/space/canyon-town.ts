@@ -10,8 +10,9 @@ import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
 import { besideCanyon, canyonAt, canyonProfile, faceAt } from '@/lib/art/space-canyon-land';
 import { HOMES, type Home, homeOff, ledgesOf, PITCHES } from '@/lib/art/space-canyon-town';
-import { CampForge, GOODS, settleCamp, shed, tent } from './canyon-camp';
+import { CampForge, GOODS, settleCamp, shade, shed, tent } from './canyon-camp';
 import { beside, rail, V } from './canyon-mine';
+import { VANS, wagon } from './canyon-vans';
 import { Forge, halos, type Tone } from './copper';
 import { AIR } from './mars-air';
 import { chance } from './mars-land';
@@ -256,16 +257,7 @@ function market(f: CampForge, r: number, seed: number) {
   const c = chance(seed + 77);
   const y = ledgesOf(r)[0].y - 2;
   const dyes = ['beige', 'linen', 'beige', 'faded'] as const;
-  for (let i = 0; i < 4; i++) {
-    const [a, b] = [r * (-1.08 + 0.54 * i), r * (-1.08 + 0.54 * i + 0.5)];
-    const [low, out] = [3.7 + 1.3 * c(), -r * (1.12 + 0.05 * c()) - 1.5];
-    f.sail(
-      [V(-r * 0.98, y, a), V(-r * 0.98, y - 0.6, b), V(out, low, b + 1), V(out, low + 0.7, a - 1)],
-      1.6,
-      dyes[(i + seed) % 4],
-    );
-    for (const z of [a - 1, b + 1]) f.bar(V(out, -3, z), V(out, low + 1, z), 0.22, 'iron');
-  }
+  f.at(-r * 0.98, 0, 0, 0, () => shade(f, [-r * 1.08, r * 1.08], y, r * 0.17 + 3.4, seed));
   for (let i = 0; i < 5; i++) {
     const z = r * (-0.9 + 0.45 * i) + 2 * (c() - 0.5);
     const x = -r * (0.62 + 0.2 * c());
@@ -555,8 +547,9 @@ export function townView(): THREE.Group {
   lot('camps', DARK, (f) => {
     for (const p of PITCHES)
       beside(f, p.s, p.off, 0, (p.side > 0 ? 0 : Math.PI) + p.turn, () => {
-        if (p.what === 'tent') tent(f, 3.4 + (p.seed % 3) * 0.5, 5 + (p.seed % 4) * 0.4, p.seed);
+        if (p.what === 'tent') tent(f, 3.8 + (p.seed % 3) * 0.6, 6.2 + (p.seed % 4) * 0.7, p.seed);
         else if (p.what === 'shed') shed(f, 5 + (p.seed % 3), p.seed);
+        else if (p.what === 'van') wagon(f, VANS[p.seed % 3], p.seed);
         else f.at(0, 0, 0, Math.PI, () => stall(f, p.seed % 2 ? 'beige' : 'faded', GOODS, p.seed));
       });
   });
