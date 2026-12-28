@@ -201,7 +201,7 @@ export default function BikeGarage({
     return () => document.removeEventListener('keydown', stop);
   }, []);
 
-  const { name, best, feel } = bikeOf(bike);
+  const { name, best, line, feel } = bikeOf(bike);
   const own = bike === 'racer' ? loadRobot().main : bikeOf(bike).own;
   const pots = (key: 'main' | 'second') => (
     <Choices>
@@ -305,7 +305,7 @@ export default function BikeGarage({
   return (
     <Workshop
       title="Choose your bike"
-      label={`${name}, your robot on it. Drag to turn it.`}
+      label={`${name}, your robot on it. ${line} Drag to turn it.`}
       loading="Rolling out your bike"
       paint={coat.main ?? own}
       areas={AREAS}
