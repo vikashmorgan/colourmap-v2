@@ -75,6 +75,7 @@ import {
   thinLegs,
   thinWaist,
 } from '@/components/mothership/thin-robot';
+import { join } from '@/components/pirates/paint';
 import type { CapeKind } from '@/components/robots/cape';
 import {
   type HelmetRecipe,
@@ -83,7 +84,9 @@ import {
   type RobotHead,
   robotHead,
 } from '@/components/robots/head';
+import { robotHood } from '@/components/robots/hood';
 import { type Site, shop, type Tone } from '@/components/robots/kit';
+import { behind, PACKS, type PackKind } from '@/components/robots/packs';
 import { TONES } from '@/components/robots/tones';
 import { robotTorso, type TorsoKind } from '@/components/robots/torsos';
 
@@ -649,6 +652,10 @@ export interface RobotChoice extends HeadChoice {
   cloak?: PonchoCloth;
   /** Leaves the flat pack off the square chest, for something else on its back. */
   noPack?: boolean;
+  /** A hood over its head, whichever it is, cut from this cloth. */
+  hood?: Wear;
+  /** Something on its back (components/robots/packs.ts). */
+  pack?: PackKind;
   /** Other arms than the ones that go with its chest. */
   arms?: BodyKind;
   /** A head made for this one alone, in place of one from the parts; its paint goes on the body too. */
@@ -773,6 +780,13 @@ export function rebelRobot(
   b.head.position.set(0, 0.8, 0.018);
   const made = choice.own?.head(env, fine) ?? (recipe && robotHead(recipe, env, fine));
   b.head.add(made ? made.group : rebelHead(kind, mats, choice, fine));
+  if (choice.hood) robotHood(b.head, mats, choice.hood, choice.seed);
+  if (choice.pack) {
+    const pack = new THREE.Group();
+    pack.position.z = behind(b.chest);
+    PACKS[choice.pack]({ ...site, g: pack }, false);
+    b.chest.add(join(pack));
+  }
   const relay = choice.cables && shoulderCables(site, b, choice.cables, !bare && !cloak);
   const whole = { ...b, long: thin ? THIN_LEG : LEG, fist, close };
   const fitted: Fitted = { ...whole, site, mats: painted, look };
