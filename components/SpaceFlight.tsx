@@ -33,6 +33,7 @@ import { WeaponRings } from '@/components/space/WeaponRings';
 import { loadBike } from '@/lib/art/bikes';
 import { loadDesign, shipParts } from '@/lib/art/drive-design';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import { type RaceTrack, TRACKS } from '@/lib/art/race-track';
 import {
   type BattleEvent,
   type CrewId,
@@ -584,16 +585,18 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
     standStill(true);
     return () => standStill(false);
   }, [riding]);
-  const chooseRide = () => {
+  const [track, setTrack] = useState<RaceTrack['id']>('rally');
+  const chooseRide = (which: RaceTrack['id']) => {
     setMenu(false);
+    setTrack(which);
     setRiding('choice');
   };
   /** Down to Mars and onto the grid, from the launch menu or in the middle of a fight. */
-  const race = (on: RallyRide = ride) => {
+  const race = (on: RallyRide = ride, which?: RaceTrack['id']) => {
     setRiding(null);
     setRide(on);
     if (launchingRef.current) closeMenu();
-    sceneRef.current?.startRally(on);
+    sceneRef.current?.startRally(on, which);
   };
   const leaveRace = () => {
     setMenu(false);
@@ -949,13 +952,26 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
                 All places
               </Link>
             )}
-            <button
-              type="button"
-              onClick={rally ? leaveRace : chooseRide}
-              style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
-            >
-              {rally ? 'Leave the race' : 'Mars Rally'}
-            </button>
+            {rally ? (
+              <button
+                type="button"
+                onClick={leaveRace}
+                style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+              >
+                Leave the race
+              </button>
+            ) : (
+              Object.values(TRACKS).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => chooseRide(t.id)}
+                  style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
+                >
+                  {t.name}
+                </button>
+              ))
+            )}
             <KeysButton
               onClick={() => setMenu(false)}
               style={{ ...pill, padding: '6px 12px', fontSize: 13 }}
@@ -1232,7 +1248,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
           title="Choose your ride"
           rides={RALLY_RIDES}
           on={ride === 'ship' ? 'ship' : 'bike'}
-          onPick={(id) => (id === 'ship' ? race('ship') : setRiding('garage'))}
+          onPick={(id) => (id === 'ship' ? race('ship', track) : setRiding('garage'))}
           onBack={() => setRiding(null)}
         />
       )}
@@ -1240,7 +1256,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
         <BikeGarage
           bike={loadBike()}
           go="Race"
-          onGo={race}
+          onGo={(on) => race(on, track)}
           leave={
             <button type="button" className="rb-pill" onClick={() => setRiding('choice')}>
               Back
@@ -1751,7 +1767,7 @@ function LaunchMenu({
   onSpin: (dx: number, dy: number, dt: number) => void;
   onLetGo: () => void;
   onLaunch: () => void;
-  onRace: () => void;
+  onRace: (which: RaceTrack['id']) => void;
 }) {
   // Wider than tall: stacked, the menu would lie over the ship, so it stands in two halves beside it.
   const wide = useMedia(
@@ -1872,23 +1888,28 @@ function LaunchMenu({
         >
           LAUNCH
         </button>
-        <button
-          type="button"
-          onClick={onRace}
-          style={{
-            border: `1px solid ${ink}0.35)`,
-            background: 'rgba(28,20,14,0.55)',
-            color: `${ink}0.92)`,
-            fontFamily: serif,
-            borderRadius: 999,
-            padding: low ? '12px 16px' : '12px 24px',
-            fontSize: low ? 14 : 16,
-            letterSpacing: low ? '0.12em' : '0.2em',
-            cursor: 'pointer',
-          }}
-        >
-          MARS RALLY
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+          {Object.values(TRACKS).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onRace(t.id)}
+              style={{
+                border: `1px solid ${ink}0.35)`,
+                background: 'rgba(28,20,14,0.55)',
+                color: `${ink}0.92)`,
+                fontFamily: serif,
+                borderRadius: 999,
+                padding: low ? '12px 16px' : '12px 24px',
+                fontSize: low ? 14 : 16,
+                letterSpacing: low ? '0.12em' : '0.2em',
+                cursor: 'pointer',
+              }}
+            >
+              {t.name.toUpperCase()}
+            </button>
+          ))}
+        </div>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
         {(

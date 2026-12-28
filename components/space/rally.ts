@@ -5,90 +5,31 @@
  */
 
 import * as THREE from 'three';
-import { fireMaterial, glowSprite } from '@/components/drive/vehicles';
-import { FIRES } from '@/lib/art/drive-design';
+import { RALLY_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import {
-  newRally,
-  type Racer,
-  type RacerId,
-  type Rally,
-  RIVALS,
-  yourRacer,
-} from '@/lib/art/space-rally';
+import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { RALLY_CRYSTALS } from '@/lib/art/space-rally-crystals';
-import { rallyFloor } from '@/lib/art/space-rally-land';
 import { type CrystalField, crystalField } from './crystal-land';
-import { buildCar, type CarView } from './rally-cars';
+import { DUST, inCar, RacePack } from './race-pack';
+import { CARS } from './rally-cars';
 import { type FireView, fireView, mouthsCopper } from './rally-fire';
-import { Dust, LongShadow, Tracks } from './rally-fx';
+import { Dust } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
+import { type MinesView, minesView } from './rally-mines';
 import { type WayView, wayView } from './rally-way';
 import { type WorksView, worksView } from './rally-works';
 import { later } from './slices';
 
-/** How many puffs hang in the air at most: fewer on a phone. */
-export const DUST = { desk: 620, phone: 280 };
 /** Puffs of factory smoke in the air at most. */
 export const SMOKE = 56;
-
-interface Burn {
-  group: THREE.Group;
-  set(on: number, t: number): void;
-}
-
-/** A flame out of a pipe, pointing back (-z): a long body, a white core and a glow. */
-function burner(width: number, length: number, seed: number): Burn {
-  const group = new THREE.Group();
-  const fire = FIRES.find((f) => f.id === 'blaze') ?? FIRES[0];
-  const cones = (
-    [
-      [1, 1],
-      [0.5, 0.55],
-    ] as const
-  ).map(([w, l], i) => {
-    const mat = fireMaterial(fire, seed + i * 3.1);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(width * w, 1, 14, 4, true), mat);
-    m.rotation.x = -Math.PI / 2;
-    m.renderOrder = 7;
-    group.add(m);
-    return { mat, l };
-  });
-  const glow = glowSprite('#ff9a40', width * 9, 0.7);
-  group.add(glow);
-  return {
-    group,
-    set(on, t) {
-      group.visible = on > 0.02;
-      if (!group.visible) return;
-      for (const c of cones) {
-        c.mat.uniforms.uTime.value = t;
-        c.mat.uniforms.uPower.value = 0.6 + 0.8 * on;
-        c.mat.uniforms.uLenK.value = length * on * c.l;
-      }
-      (glow.material as THREE.SpriteMaterial).opacity = 0.7 * on;
-    },
-  };
-}
-
-interface Pack {
-  id: RacerId;
-  car: CarView | null;
-  burns: Burn[];
-  /** 0..1, easing, so a flame grows and dies. */
-  heat: number;
-  tracks: Tracks;
-  shadow: LongShadow;
-  /** Puffs owed: a share of one each step. */
-  owed: number;
-  wasAir: boolean;
-}
 
 export class RallyView {
   readonly group = new THREE.Group();
   private time = { value: 0 };
-  private packs: Pack[];
+  /** The four of you, and what you throw up. */
+  private pack: RacePack;
   private works: WorksView = worksView();
+  private mines: MinesView;
   /** The gates, the lamps along the track and what the magma throws up. */
   private way: WayView;
   /** The fires that go off as you race past. */
@@ -104,11 +45,13 @@ export class RallyView {
   /** The factories' smoke, always in the air. */
   private smoke = new Dust(SMOKE, 'smoke');
   private smokeOwed = 0;
-  private dust: Dust;
-  private racing = false;
-  private parked = newRally();
 
   constructor(phone = false) {
+    this.pack = new RacePack(
+      RALLY_TRACK,
+      new Map(CARS.map((id) => [id, inCar(id)])),
+      phone ? DUST.phone : DUST.desk,
+    );
     this.way = wayView(phone);
     this.fire = fireView(phone);
     this.group.userData.rally = true;
@@ -121,92 +64,23 @@ export class RallyView {
       mouthsCopper,
     ])
       later(() => this.group.add(make()));
+    this.mines = minesView(this.time);
     this.group.add(this.way.group, this.fire.group, this.works.group, this.smoke.points);
+    this.group.add(this.mines.group);
     this.group.add(...this.crystals.map((c) => c.group));
-    this.dust = new Dust(phone ? DUST.phone : DUST.desk);
-    this.group.add(this.dust.points);
-    this.packs = [...RIVALS, 'you' as const].map((id): Pack => {
-      const car = id === 'you' ? null : buildCar(id);
-      const big = id === 'ox';
-      const burns = car
-        ? car.pipes.map((p, i) => {
-            const b = burner(car.flame, id === 'ox' ? 2.4 : 5, i * 2.3);
-            b.group.position.copy(p);
-            // The truck's stacks burn upward.
-            if (big) b.group.rotation.x = Math.PI / 2;
-            car.group.add(b.group);
-            b.set(0, 0);
-            return b;
-          })
-        : [];
-      const tracks = car ? new Tracks(car.tracks.x + car.tracks.w / 2, 0.24) : new Tracks(2.1, 0);
-      const shadow = new LongShadow(
-        big ? 4.4 : 3.8,
-        big ? 9 : 6,
-        big ? 4 : id === 'needle' ? 1.5 : 2,
-      );
-      this.group.add(tracks.mesh, shadow.mesh);
-      if (car) this.group.add(car.group);
-      return { id, car, burns, heat: 0, tracks, shadow, owed: 0, wasAir: false };
-    });
-    this.park();
-  }
-
-  /** The cars wait on the grid for you. */
-  park() {
-    this.racing = false;
-    this.parked = newRally();
-    this.dust.clear();
-    for (const p of this.packs) {
-      p.tracks.clear();
-      p.tracks.mesh.visible = false;
-      p.heat = 0;
-      p.shadow.mesh.visible = p.id !== 'you';
-      const c = this.parked.racers.find((r) => r.id === p.id);
-      if (c && p.car) this.place(p, c, 0);
-    }
-  }
-
-  private place(p: Pack, c: Racer, dt: number) {
-    if (!p.car) return;
-    p.car.group.position.set(...c.pos);
-    p.car.group.rotation.set(-c.pitch, c.yaw, 0, 'YXZ');
-    p.car.update(c.speed, dt, c.roll);
-    p.shadow.update(c.pos[0], c.pos[1], c.pos[2], c.yaw);
+    this.group.add(this.pack.group);
   }
 
   /** `tall` is the picture's height in pixels, for the size of the puffs. */
   update(rally: Rally | null, t: number, dt: number, tall: number, camera?: THREE.Camera) {
     this.time.value = t;
     this.works.update(t);
+    this.mines.update(t);
     this.way.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
     this.heard = this.fire.update(rally, t, dt);
     if (camera) for (const c of this.crystals) c.update(t, camera);
     this.breathe(dt, tall);
-    if (!rally) {
-      if (this.racing) this.park();
-      return;
-    }
-    if (!this.racing) {
-      this.racing = true;
-      for (const p of this.packs) {
-        p.tracks.mesh.visible = true;
-        p.shadow.mesh.visible = true;
-      }
-    }
-    for (const p of this.packs) {
-      const c = rally.racers.find((r) => r.id === p.id);
-      if (!c) continue;
-      this.place(p, c, dt);
-      if (!p.car) p.shadow.update(c.pos[0], c.pos[1], c.pos[2], c.yaw);
-      p.heat += ((c.flame ? 1 : 0) - p.heat) * Math.min(1, dt * 9);
-      p.burns.forEach((b, i) => {
-        b.set(p.heat, t + i);
-      });
-      p.tracks.update(c.pos[0], c.pos[2], c.yaw, !c.air && !c.wet && c.speed > 4, dt);
-      this.kick(p, c, dt);
-    }
-    this.dust.update(dt, tall);
+    this.pack.update(rally, t, dt, tall);
   }
 
   /** The stacks smoke: one slow puff after another from each. */
@@ -218,39 +92,5 @@ export class RallyView {
       this.smoke.puff(from, new THREE.Vector3(-4, 9 + Math.random() * 3, 1.5), 15, 9);
     }
     this.smoke.update(dt, tall);
-  }
-
-  /** What a racer throws up this step: dust off its back, more in a slide or a landing; water. */
-  private kick(p: Pack, c: Racer, dt: number) {
-    const landed = p.wasAir && !c.air;
-    p.wasAir = c.air;
-    if (c.air) return;
-    const slide = Math.min(1, Math.abs(Math.sin(c.yaw - c.heading)) * 3);
-    const heavy = p.id === 'ox' ? 1.5 : 1;
-    // A phone's smaller cloud is made of fewer puffs, so each still lives its whole life.
-    const thick = this.dust.size / DUST.desk;
-    p.owed +=
-      thick * (dt * (c.speed / 130) * (30 + 22 * slide + (c.flame ? 10 : 0)) + (landed ? 12 : 0));
-    const back = p.id === 'ox' ? 4 : 2.4;
-    const [fx, fz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
-    const from = new THREE.Vector3();
-    const go = new THREE.Vector3();
-    while (p.owed >= 1) {
-      p.owed--;
-      const s = Math.random() < 0.5 ? -1 : 1;
-      const x = s * (p.id === 'you' ? 1 : 1.5) * (0.7 + 0.5 * Math.random());
-      // Spread along the way it came this step, so the trail never breaks into beads.
-      const lag = back + Math.random() * c.speed * dt;
-      from.set(c.pos[0] - fx * lag + fz * x, 0, c.pos[2] - fz * lag - fx * x);
-      from.y = MARS_GROUND + rallyFloor(from.x, from.z) + 1.3;
-      const throwBack = 0.16 * c.speed;
-      go.set(
-        fx * throwBack + (Math.random() - 0.5) * 7 + fz * s * (c.wet ? 7 : 2.5),
-        (c.wet ? 9 : 2.4) + Math.random() * 3.5,
-        fz * throwBack + (Math.random() - 0.5) * 7 - fx * s * (c.wet ? 7 : 2.5),
-      );
-      if (c.wet) this.dust.puff(from, go, 2.6 * heavy, 0.9 + 0.4 * Math.random(), 'spray');
-      else this.dust.puff(from, go, (4 + 3.4 * Math.random()) * heavy, 2.4 + 2.2 * Math.random());
-    }
   }
 }

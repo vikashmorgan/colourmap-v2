@@ -10,7 +10,7 @@ import {
   takeGlideEvents,
 } from './glide';
 import { glideCue, glideTone } from './glide-sound';
-import type { Land } from './lizard-ride';
+import type { Land, Vec2 } from './lizard-ride';
 
 const flat: Land = { floor: () => 0, hold: (p) => p, sand: () => true };
 /** A hill 60 m high across the way, from z 200 to z 400. */
@@ -99,5 +99,26 @@ describe('what it sounds like', () => {
     const tone = (speed: number, d = 0) => glideTone({ speed, dash: d, feel: GLIDERS.ship });
     expect(tone(70).freq).toBeGreaterThan(tone(0).freq);
     expect(tone(70, 1).rumble).toBeGreaterThan(tone(70).rumble);
+  });
+});
+
+describe('between walls and under rock', () => {
+  /** A straight cutting along z, its walls 100 m high past x = ±30, under a roof from z = 400 on. */
+  const cutting = {
+    floor: (x: number) => (Math.abs(x) > 30 ? 100 : 0),
+    hold: ([x, z]: Vec2, r: number): Vec2 => [Math.max(r - 30, Math.min(30 - r, x)), z],
+    roof: (_x: number, z: number) => (z > 400 ? 40 : Number.POSITIVE_INFINITY),
+  };
+
+  it('does not rise over a wall it cannot pass, nor climb through the rock overhead', () => {
+    const g = newGlider(cutting, [0, 0], 0.3, 'ship');
+    for (let i = 0; i < 90; i++) stepGlider(g, cutting, { x: 0, y: 1, climb: false }, 1 / 30);
+    expect(g.y).toBeLessThan(12);
+    g.yaw = 0;
+    for (let i = 0; i < 400; i++) {
+      stepGlider(g, cutting, { x: 0, y: 1, climb: true }, 1 / 30);
+      if (g.pos[1] > 400) expect(g.y).toBeLessThan(40);
+    }
+    expect(g.pos[1]).toBeGreaterThan(400);
   });
 });

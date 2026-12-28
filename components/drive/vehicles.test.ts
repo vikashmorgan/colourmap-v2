@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   BODIES,
@@ -16,6 +16,9 @@ import {
 import { newVehicle } from '@/lib/art/vehicle';
 
 import { buildShip, buildVehicle, hullMaterial, reactorLayout } from './vehicles';
+
+// Under coverage on a slow CI machine a build here takes most of the usual 15 seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 const fire = fireById(DEFAULT_DESIGN.fire);
 

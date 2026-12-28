@@ -10,7 +10,19 @@
  */
 
 import type { MarsSolid } from './mars-city';
-import { BUTTES, courseAt, LAKE, lakeAt, nearCourse, rallyFloor } from './space-rally-land';
+import {
+  BUTTES,
+  beside,
+  FACTORY_OFF,
+  FACTORY_YARDS,
+  LAKE,
+  lakeAt,
+  MINES,
+  nearCourse,
+  rallyFloor,
+} from './space-rally-land';
+
+export { beside };
 
 /** A place on the pipeline, `y` metres over the desert floor. */
 export type PipePoint = [number, number, number];
@@ -22,12 +34,6 @@ export const PIPE = { off: 97, up: 5.5, over: 58, r: 2.6, gap: 7 };
 export const SLANT = 80;
 /** Metres between one stand and the next. */
 export const STAND = 40;
-
-/** Beside the track at `s`, `off` metres to its side (+ or -). */
-export function beside(s: number, off: number): { x: number; z: number; yaw: number } {
-  const c = courseAt(s);
-  return { x: c.x + Math.cos(c.yaw) * off, z: c.z - Math.sin(c.yaw) * off, yaw: c.yaw };
-}
 
 export type Leg =
   | { kind: 'along'; pts: PipePoint[] }
@@ -120,7 +126,7 @@ export interface Works {
 }
 
 function works(s: number, side: number): Works {
-  const p = beside(s, side * 172);
+  const p = beside(s, side * FACTORY_OFF);
   const join = beside(s, side * PIPE.off);
   return {
     x: p.x,
@@ -131,7 +137,7 @@ function works(s: number, side: number): Works {
 }
 
 /** Three factories, each in open sand beside the line. */
-export const FACTORIES: Works[] = [works(3920, -1), works(3010, 1), works(900, 1)];
+export const FACTORIES: Works[] = FACTORY_YARDS.map((f) => works(f.s, f.side));
 /** A factory's yard: nothing else stands in it. */
 export const YARD = 95;
 
@@ -258,6 +264,7 @@ export function openSand(x: number, z: number, room: number): boolean {
     lakeAt(x, z) === 0 &&
     nearCourse(x, z).off > room + 75 &&
     BUTTES.every((b) => Math.hypot(b.x - x, b.z - z) > b.r + room) &&
-    FACTORIES.every((f) => Math.hypot(f.x - x, f.z - z) > YARD + room)
+    FACTORIES.every((f) => Math.hypot(f.x - x, f.z - z) > YARD + room) &&
+    MINES.every((m) => Math.hypot(m.x - x, m.z - z) > m.r + room)
   );
 }

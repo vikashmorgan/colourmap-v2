@@ -40,6 +40,23 @@ describe('the layered cliff', () => {
     expect(Math.max(...foot)).toBeGreaterThan(Math.max(...high.map((p) => p.x)) + 10);
   });
 
+  it('keeps its sand off the end a way runs past, and only there', () => {
+    const reach = (way?: 'z1') => {
+      const all = points(cliffSlab({ ...slab, way }, SUN, [], [])).filter(
+        (p) => p.y > 3 && p.y < 60,
+      );
+      return [
+        Math.max(...all.map((p) => p.z)) - slab.z1,
+        Math.max(...all.map((p) => p.x)) - slab.x1,
+      ];
+    };
+    const [end, face] = reach('z1');
+    const [was, faceWas] = reach();
+    expect(end).toBeLessThan(25);
+    expect(was).toBeGreaterThan(45);
+    expect(face).toBeCloseTo(faceWas);
+  });
+
   it('is one wall: each bed runs from end to end, dipping the same way, and is never cut', () => {
     const g = cliffSlab(slab, SUN, [], []);
     const [p, uv] = [g.attributes.position, g.attributes.uv];

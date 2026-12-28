@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import type { Dressed } from '@/components/mothership/cowboy';
 import { yourBody, yourCape } from '@/components/mothership/your-robot';
 import { type BikeBeam, bikeBeam } from '@/components/ride/bike-beam';
 import type { BikeView } from '@/components/ride/bike-kit';
@@ -25,7 +26,8 @@ const STEERS = 0.3;
 export class RallyBike {
   readonly group = new THREE.Group();
   private view: BikeView;
-  private beam: BikeBeam;
+  /** Only yours: each is two more lights for everything on Mars to reckon with. */
+  private beam: BikeBeam | null;
   private cape: ReturnType<typeof yourCape>;
   private burn = 0;
   private boost = 0;
@@ -36,13 +38,15 @@ export class RallyBike {
     env: THREE.Texture | null,
     fine: boolean,
     readonly coat: BikeCoat = loadCoat(id),
+    /** Somebody else on a bike of theirs; without it, you on yours. */
+    rider?: Dressed,
   ) {
     this.view = buildHoverBike(env, fine, id, coat);
-    this.beam = bikeBeam(this.view);
-    const body = yourBody(env, fine);
+    this.beam = rider ? null : bikeBeam(this.view);
+    const body = rider ?? yourBody(env, fine);
     this.view.seat(body);
     this.view.update({ t: 0, burn: 0, boost: 0, steer: 0, lean: 0.3, roll: 0, bank: 0, look: 0 });
-    this.cape = yourCape(body, env, fine);
+    this.cape = rider ? null : yourCape(body, env, fine);
     this.group.add(this.view.group);
     this.group.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -73,7 +77,7 @@ export class RallyBike {
     this.lean.bike = -c.roll;
     this.group.position.set(...c.pos);
     // Leaning, its lower jet stays off the sand.
-    this.group.position.y += OVER - RACERS.you.ride + Math.abs(Math.sin(c.roll)) * 0.62;
+    this.group.position.y += OVER - RACERS[c.id].ride + Math.abs(Math.sin(c.roll)) * 0.62;
     this.group.rotation.set(-c.pitch, c.yaw, c.roll, 'YXZ');
     this.view.update({
       t,
@@ -85,7 +89,7 @@ export class RallyBike {
       bank: hangs(this.lean),
       look: -turn * 0.3,
     });
-    this.beam.update(this.burn + 0.5 * this.boost);
+    this.beam?.update(this.burn + 0.5 * this.boost);
     this.cape?.(dt, (_x, z) => (z < -0.7 ? 1.18 : 0.52));
   }
 

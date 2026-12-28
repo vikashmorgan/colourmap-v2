@@ -6,11 +6,11 @@
 
 import * as THREE from 'three';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
+import { raceFloor } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { rallyFloor } from '@/lib/art/space-rally-land';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 
-const floorAt = (x: number, z: number) => MARS_GROUND + rallyFloor(x, z);
+const floorAt = (x: number, z: number) => MARS_GROUND + raceFloor(x, z);
 
 /* ── Dust and spray ────────────────────────────────────────── */
 

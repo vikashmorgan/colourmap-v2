@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { shop } from './kit';
 import { TONES } from './tones';
 import { robotTorso, TORSO_KINDS } from './torsos';
+
+// Under coverage on a slow CI machine a build here takes most of the usual 15 seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 const make = (kind: (typeof TORSO_KINDS)[number], fine = false) =>
   robotTorso(kind, { p: shop(null, fine), t: TONES.rebel });

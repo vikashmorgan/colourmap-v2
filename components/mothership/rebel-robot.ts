@@ -80,15 +80,16 @@ import {
   type HelmetRecipe,
   type LampRecipe,
   type Recipe,
+  type RobotHead,
   robotHead,
 } from '@/components/robots/head';
-import { shop, type Tone } from '@/components/robots/kit';
+import { type Site, shop, type Tone } from '@/components/robots/kit';
 import { TONES } from '@/components/robots/tones';
 import { robotTorso, type TorsoKind } from '@/components/robots/torsos';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-export type PlateKind = 'plates' | 'keel';
+export type PlateKind = 'plates' | 'keel' | 'plain';
 
 export interface Look {
   plate: PlateKind;
@@ -328,6 +329,24 @@ const BUILD: Record<PlateKind, (p: Piece, look: Look) => void> = {
       p.add('metal', cord(ring, 0.0125, true, 8, 1), i % 2 ? second : DARK);
     }
     if (glass) eyeglass(p, 0.105, 0.42, 0.034, 0.024);
+  },
+  // The same cuirass in one piece, with nothing on it.
+  plain(p, { metal }) {
+    const half: [number, number][] = [
+      [0.09, 0.54],
+      [0.19, 0.515],
+      [0.252, 0.43],
+      [0.236, 0.31],
+      [0.17, 0.215],
+      [0.06, 0.165],
+    ];
+    const other = half.map(([x, y]): [number, number] => [-x, y]).reverse();
+    lay(p, [[0, 0.52], ...half, [0, 0.15], ...other], metal, 0.01, 0.014, false);
+    for (let i = 0; i < 5; i++) {
+      const y = 0.026 + i * 0.03;
+      const ring = Array.from({ length: 40 }, (_, k) => skin((k / 40) * Math.PI * 0.4, y, 0.004));
+      p.add('metal', cord(ring, 0.0125, true, 8, 1), DARK);
+    }
   },
 };
 
@@ -632,6 +651,18 @@ export interface RobotChoice extends HeadChoice {
   noPack?: boolean;
   /** Other arms than the ones that go with its chest. */
   arms?: BodyKind;
+  /** A head made for this one alone, in place of one from the parts; its paint goes on the body too. */
+  own?: { tone: Tone; head: (env: THREE.Texture | null, fine: boolean) => RobotHead };
+  /** What only this one has: hung on once the body stands. Gives back what moves it, after each pose. */
+  extra?: (body: Fitted) => (t: number, w: number) => void;
+}
+
+/** A finished body, and what it is painted and dressed with. */
+export interface Fitted extends Omit<Dressed, 'sway'> {
+  site: Site;
+  /** Metal in here is the robot's own paint. */
+  mats: Mats;
+  look: Look;
 }
 
 /** One of them, whole. */
@@ -644,7 +675,8 @@ export function rebelRobot(
   const { crate, hands } = choice;
   const recipe = choice.lamp ?? choice.head;
   const tone: Tone | undefined =
-    recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone);
+    choice.own?.tone ??
+    (recipe && (typeof recipe.tone === 'string' ? TONES[recipe.tone] : recipe.tone));
   const own = LOOKS[kind];
   const look: Look = {
     ...own,
@@ -739,14 +771,14 @@ export function rebelRobot(
       : gloves(b.arms[i], side, mats, tone ? '#3a2a1e' : look.second, bronze.metal);
   });
   b.head.position.set(0, 0.8, 0.018);
-  const made = recipe && robotHead(recipe, env, fine);
+  const made = choice.own?.head(env, fine) ?? (recipe && robotHead(recipe, env, fine));
   b.head.add(made ? made.group : rebelHead(kind, mats, choice, fine));
   const relay = choice.cables && shoulderCables(site, b, choice.cables, !bare && !cloak);
+  const whole = { ...b, long: thin ? THIN_LEG : LEG, fist, close };
+  const fitted: Fitted = { ...whole, site, mats: painted, look };
+  const more = choice.extra?.(fitted);
   return {
-    ...b,
-    long: thin ? THIN_LEG : LEG,
-    fist,
-    close,
+    ...whole,
     sway: (t, w) => {
       made?.update(t);
       // The arms hang clear of the loose jacket.
@@ -755,7 +787,11 @@ export function rebelRobot(
       });
       if (choice.cables === 'arm') relay?.();
       follow(tails, b.legs, t, w, ease(long, 0.2, 0.8));
+      more?.(t, w);
     },
-    drape: () => layBack(tails),
+    drape: () => {
+      layBack(tails);
+      fitted.drape?.();
+    },
   };
 }

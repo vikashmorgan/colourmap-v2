@@ -17,6 +17,7 @@ import { floorDip } from '@/lib/art/mars-sand';
 import { SHORE_REACH, SHORE_STEPS, SULFUR } from '@/lib/art/mars-sulfur';
 import { MOUND_FIELD } from '@/lib/art/mound-hunt';
 import { MARS_GROUND, marsDishSpots } from '@/lib/art/space';
+import { CANYON_LAND } from '@/lib/art/space-canyon-land';
 import { bakeLight, type Cut, type RockLook, rockShape } from './copper';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { SAND, SAND_GLSL } from './mars-dunes';
@@ -241,6 +242,10 @@ export function mesas(): THREE.Mesh {
     // Nor on the road to the Rebel town.
     const [rx, rz] = inTown(REBEL_TOWN, -560, 60);
     if (Math.hypot(Math.cos(a) * d - rx, Math.sin(a) * d - rz) < w * 2 + 160) continue;
+    // Nor in the canyon of the race.
+    const { x0, x1, z0, z1 } = CANYON_LAND;
+    const off = (v: number, from: number, to: number) => Math.max(from - v, 0, v - to);
+    if (Math.hypot(off(Math.cos(a) * d, x0, x1), off(Math.sin(a) * d, z0, z1)) < w * 2.5) continue;
     // Nothing but the moon stands behind the fallen ring.
     if (Math.abs(a - ring) < 0.24) continue;
     const g = butte(w, high, i * 1.7);

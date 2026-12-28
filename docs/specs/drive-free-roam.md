@@ -31,7 +31,13 @@ so that the picture shows. "Other places" keeps the towns and the rest one tap a
 
 - The very Mars the ship flies over, with the dunes laid under you wherever you are. Day and night go on
   as everywhere.
-- Buildings, crystals, rocks, cacti and formations are solid. Its edge is a circle of 4,300 m.
+- Buildings, crystals, rocks, cacti and formations are solid. Its edge is a circle of 4,300 m, but for
+  the canyon, which runs on past it.
+- **The two races are part of it.** The hills of the Mars Rally are ground like any other, and the whole
+  Canyon Race stands behind the capsule wall with its people looking on: you ride in through the
+  passage, up a ramp, and round between its walls, on any ride. Its walls are closed to any height, from
+  inside and from the desert, so the passage is the one way in. A flyer goes along them instead of
+  rising over them, and in the cave it stays under the rock. No loose rock lies on either track.
 - **Closed for now:** the Deep Mine with its terraces, whose ground is not read finely enough to ride
   on, and the alien mounds, which have their own game. You are held at their edge.
 

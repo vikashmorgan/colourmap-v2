@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
+import { rebelRobot } from '@/components/mothership/rebel-robot';
 import { keepCoat, OWN_COAT } from '@/lib/art/bikes';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
 import { RallyBike } from './rally-bike';
@@ -34,4 +35,20 @@ it('is another bike once you painted it or swapped a part', () => {
   expect(b.is('chopper')).toBe(false);
   b.dispose();
   window.localStorage.clear();
+});
+
+it('lights the way for you alone: a rival brings no more lights', () => {
+  const lamps = (b: RallyBike) => {
+    let n = 0;
+    b.group.traverse((o) => {
+      if (o instanceof THREE.Light) n++;
+    });
+    return n;
+  };
+  const you = new RallyBike('nomad', null, false);
+  const other = new RallyBike('nomad', null, false, OWN_COAT, rebelRobot('fin', null, {}, false));
+  expect(lamps(you)).toBeGreaterThan(0);
+  expect(lamps(other)).toBe(0);
+  you.dispose();
+  other.dispose();
 });

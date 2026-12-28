@@ -38,6 +38,8 @@ const REST = 2.4;
 const BACK = 8;
 /** It reads the ground this many seconds ahead. */
 const AHEAD = 1.1;
+/** Metres it reads at a time. */
+const STRIDE = 12;
 /** Never nearer the ground than this part of its height. */
 const LEAST = 0.6;
 
@@ -72,15 +74,23 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const ease = (v: number, to: number, k: number, dt: number) =>
   v + (to - v) * (1 - Math.exp(-k * dt));
 
-/** The highest ground from where it is to where it will soon be. */
-export function groundAhead(land: Land, g: Pick<Glider, 'pos' | 'yaw' | 'speed'>): number {
-  const [s, c] = [Math.sin(g.yaw), Math.cos(g.yaw)];
-  let most = land.floor(...g.pos);
-  for (let i = 1; i <= 4; i++) {
-    const d = (g.speed * AHEAD * i) / 4;
-    most = Math.max(most, land.floor(g.pos[0] + s * d, g.pos[1] + c * d));
+/** The highest ground from where it is to where it will soon be, and the lowest rock overhead. What
+ * it cannot fly over (a canyon's wall) is no ground ahead: it will turn along that. */
+export function groundAhead(land: Land, g: Glider): { floor: number; roof: number } {
+  const y = g.y - g.feel.float * LEAST;
+  // In short strides, each from where the last one ended, so none jumps over a wall.
+  const far = g.speed * AHEAD;
+  const n = Math.max(4, Math.ceil(Math.abs(far) / STRIDE));
+  const [dx, dz] = [(Math.sin(g.yaw) * far) / n, (Math.cos(g.yaw) * far) / n];
+  let at = g.pos;
+  let floor = land.floor(...at);
+  let roof = land.roof?.(...at) ?? Number.POSITIVE_INFINITY;
+  for (let i = 0; i < n; i++) {
+    at = land.hold([at[0] + dx, at[1] + dz], g.feel.wide, y);
+    floor = Math.max(floor, land.floor(...at));
+    roof = Math.min(roof, land.roof?.(...at) ?? roof);
   }
-  return most;
+  return { floor, roof };
 }
 
 export function newGlider(land: Land, at: Vec2, yaw: number, id: GliderId): Glider {
@@ -139,7 +149,11 @@ export function stepGlider(g: Glider, land: Land, pad: GlidePad, dt: number) {
   g.pos = at;
 
   const old = g.y;
-  g.y = ease(g.y, groundAhead(land, g) + feel.float + g.up, 3.2, dt);
+  const { floor, roof } = groundAhead(land, g);
+  g.y = ease(g.y, Math.min(floor + feel.float + g.up, roof - feel.float), 3.2, dt);
+  // Never up through the rock it is under.
+  const over = land.roof?.(...g.pos) ?? Number.POSITIVE_INFINITY;
+  g.y = Math.min(g.y, over - feel.float * LEAST);
   g.y = Math.max(g.y, land.floor(...g.pos) + feel.float * LEAST);
   g.vy = dt > 0 ? (g.y - old) / dt : 0;
 }

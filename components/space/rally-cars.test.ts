@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { RIVALS } from '@/lib/art/space-rally';
-import { buildCar } from './rally-cars';
+import { buildCar, CARS } from './rally-cars';
 
 const box = (g: THREE.Group) => new THREE.Box3().setFromObject(g);
 const size = (g: THREE.Group) => box(g).getSize(new THREE.Vector3());
 
 describe('the rivals', () => {
-  it.each(RIVALS)('%s stands on the sand with its flame behind or above it', (id) => {
+  it.each(CARS)('%s stands on the sand with its flame behind or above it', (id) => {
     const car = buildCar(id);
     const b = box(car.group);
     expect(Math.abs(b.min.y)).toBeLessThan(0.25);

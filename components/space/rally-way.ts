@@ -131,18 +131,36 @@ function arch(f: Forge, half: number, feet: [number, number]) {
 
 /** The line of light under every arch, in one drawing: gold on the one you must take next. */
 function lights(next: { value: number }): THREE.Mesh {
-  const parts = GATES.slice(1).map((g, k) => {
-    const feet = gateFeet(g);
-    const half = Math.hypot(feet[1][0] - feet[0][0], feet[1][2] - feet[0][2]) / 2;
-    const line = new THREE.CatmullRomCurve3(
-      Array.from({ length: 13 }, (_, i) => V(...bow(-0.97 + (i / 6) * 0.97, half, ARCH - 1.9))),
-    );
-    const geo = new THREE.TubeGeometry(line, 40, 0.62, 5);
-    geo.rotateY(g.yaw);
-    geo.translate(g.x, Math.min(feet[0][1], feet[1][1]), g.z);
+  return gateLines(
+    GATES.slice(1).map((g, k) => {
+      const feet = gateFeet(g);
+      const half = Math.hypot(feet[1][0] - feet[0][0], feet[1][2] - feet[0][2]) / 2;
+      const [c, s] = [Math.cos(g.yaw), Math.sin(g.yaw)];
+      const y0 = Math.min(feet[0][1], feet[1][1]);
+      return {
+        gate: k + 1,
+        line: Array.from({ length: 13 }, (_, i): [number, number, number] => {
+          const [x, y] = bow(-0.97 + (i / 6) * 0.97, half, ARCH - 1.9);
+          return [g.x + c * x, y0 + y, g.z - s * x];
+        }),
+      };
+    }),
+    next,
+  );
+}
+
+/** A line of light for each gate, wherever it runs: dark embers, gold while its gate is next. */
+export function gateLines(
+  gates: { gate: number; line: [number, number, number][] }[],
+  next: { value: number },
+  thick = 0.62,
+): THREE.Mesh {
+  const parts = gates.map(({ gate, line }) => {
+    const curve = new THREE.CatmullRomCurve3(line.map((p) => V(...p)));
+    const geo = new THREE.TubeGeometry(curve, 40, thick, 5);
     geo.setAttribute(
       'aGate',
-      new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(k + 1), 1),
+      new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(gate), 1),
     );
     const uv = geo.attributes.uv;
     geo.setAttribute(
@@ -185,7 +203,6 @@ function lights(next: { value: number }): THREE.Mesh {
 
 /** A torn red flag on each side of every gate, on the arch's shoulders and the start's towers. */
 function flags(): THREE.InstancedMesh {
-  const size = 11;
   const spots = GATES.flatMap((g, i) => {
     if (i === 0)
       return [-1, 1].map((side) => {
@@ -195,6 +212,11 @@ function flags(): THREE.InstancedMesh {
       });
     return gateFeet(g).map(([x, y, z]) => V(x, y + 13, z));
   });
+  return flagsAt(spots);
+}
+
+/** Torn red flags on poles that stand here. */
+export function flagsAt(spots: THREE.Vector3[], size = 11): THREE.InstancedMesh {
   const cloth = new THREE.InstancedMesh(flagShape(), flagCloth({ value: 0.35 }), spots.length);
   const o = new THREE.Object3D();
   spots.forEach((p, i) => {

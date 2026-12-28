@@ -18,6 +18,7 @@ import {
   pushOut,
 } from './mars-city';
 import { trainSolidsNear } from './mars-rail';
+import { raceFloor } from './race-track';
 import { leanTo, swingTo } from './ship-feel';
 import { mapOf } from './solid-map';
 import {
@@ -74,6 +75,7 @@ import {
   WRECK_SPIN,
   WRECK_TIME,
 } from './space-arms';
+import { canyonSolids, outOfCanyon } from './space-canyon-land';
 import {
   easeTurn,
   MOVE_AFTER,
@@ -88,7 +90,7 @@ import {
 import { clearOfMeteors, meteorSolids } from './space-meteors';
 import { clearOfOutposts, type OutpostChoice, outpostSolids } from './space-outposts';
 import { rallyCrystalSolids } from './space-rally-crystals';
-import { campSolids, rallyFloor, rallySolids } from './space-rally-land';
+import { campSolids, rallySolids } from './space-rally-land';
 import { worksSolids } from './space-rally-works';
 import { inTrench, VENT_RADIUS, VENT_X, ventOf, WALL_SCRAPE, wallScrape } from './space-trench';
 
@@ -1059,6 +1061,7 @@ export function newBattle(seed = 11, setup: Partial<BattleSetup> = {}): Battle {
             ...worksSolids(MARS_GROUND),
             ...rallyCrystalSolids(MARS_GROUND),
             ...deepMineSolids(MARS_GROUND),
+            ...canyonSolids(MARS_GROUND),
             ...doorSolids('mars', MARS_GROUND),
           ]
         : s.place === 'jungle'
@@ -1357,15 +1360,17 @@ export function onTail(b: Battle, c: Craft): boolean {
   return dot(forwardOf(c.yaw, c.pitch), sub(you.pos, c.pos)) < 0;
 }
 
-/** The top of the sand under a point: the flat desert, or the rally's higher plain. */
+/** The top of the sand under a point: the flat desert, the rally's higher plain, or the canyon. */
 export const marsFloor = (p: Vec3) =>
-  MARS_GROUND + (deepMineFloor(p[0], p[2]) ?? rallyFloor(p[0], p[2]));
+  MARS_GROUND + (deepMineFloor(p[0], p[2]) ?? raceFloor(p[0], p[2]));
 
 /** Where something ends up that needs `clear` metres of air over (or, in the jungle's mine, inside)
  * the ground: the same point when it has them. */
 export function holdOff(place: Place, p: Vec3, clear: number): Vec3 {
   if (place === 'space') return p;
   if (place === 'jungle') return jungleHold(p, MARS_GROUND, clear);
+  const free = outOfCanyon([p[0], p[1] - MARS_GROUND, p[2]], clear);
+  if (free) return [free[0], free[1] + MARS_GROUND, free[2]];
   const floor = marsFloor(p) + clear;
   return p[1] < floor ? [p[0], floor, p[2]] : p;
 }

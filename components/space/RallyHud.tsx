@@ -123,7 +123,7 @@ export function RallyCard({
     >
       <div style={{ textAlign: 'center', display: 'grid', gap: 16, justifyItems: 'center' }}>
         <h2 style={{ margin: 0, fontSize: 32, fontWeight: 400, lineHeight: 1.2 }}>
-          {race.place === 1 ? 'You won the Mars Rally' : `You came ${placeName(race.place)}`}
+          {race.place === 1 ? `You won the ${race.name}` : `You came ${placeName(race.place)}`}
         </h2>
         <span data-testid="rally-time" style={{ fontSize: 20 }}>
           {raceClock(race.time)}

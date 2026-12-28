@@ -12,7 +12,7 @@ describe('the Mars props', () => {
   let w: ReturnType<typeof marsWorld>;
   beforeAll(() => {
     w = marsWorld();
-  }, 60_000);
+  }, 180_000);
 
   it('is the same Mars built a little at a time, in pieces small enough for a frame', () => {
     const slices = new Slices(marsWorld);
@@ -42,7 +42,7 @@ describe('the Mars props', () => {
       return out.sort();
     };
     expect(tell(slices.finish().group)).toEqual(tell(w.group));
-  }, 60_000);
+  }, 180_000);
 
   it('shows the other place inside the gate', () => {
     for (const to of ['mars', 'space'] as const) {

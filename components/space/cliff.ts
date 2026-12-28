@@ -25,6 +25,8 @@ export interface Slab {
   seed: number;
   /** Which end (z0, z1 or both) is cut open on ore, if any. */
   ore?: 'z0' | 'z1' | 'both';
+  /** The end a way runs past, so hardly any sand lies against it. */
+  way?: 'z0' | 'z1';
   /** How round its corners are (m): half its width makes a drum. */
   round?: number;
   /** How much wider it is at the foot than at the top (0: straight up). */
@@ -170,7 +172,9 @@ export function cliffSlab(
         // A wide foot, its slope steepening toward the top.
         (s.flare ?? 0) * (1 - up) ** 1.7;
       // The sand: a slope against the foot, higher in some bays than in others.
-      const pile = 46 + 13 * Math.sin(u * 0.013 + s.seed) + 6 * Math.sin(u * 0.041);
+      const past = s.way ? Math.max(0, s.way === 'z0' ? -nz : nz) : 0;
+      const pile =
+        (46 + 13 * Math.sin(u * 0.013 + s.seed) + 6 * Math.sin(u * 0.041)) * (1 - 0.72 * past);
       const sand = y < pile && nx > -0.5 ? (pile - y) * 1.5 - 14 : -999;
       const rock = inOut * (1 - 0.4 * cut);
       // The slope runs up onto the rock in a curve, with no step where it ends.

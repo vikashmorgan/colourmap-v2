@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { CANYON_TRACK } from './race-track';
 import { type BattleEvent, IDLE_PAD, MARS_GROUND, newBattle, playerOf, wrapAngle } from './space';
+import { canyonHold, MOUTH } from './space-canyon-land';
 import {
+  CANYON_LOW,
   crosses,
   ENTER_LOW,
+  entersCanyon,
   entersRally,
   GATE_WIDE,
   GRID_TIME,
@@ -144,6 +148,18 @@ describe('the race', () => {
     expect(s.time).toBeGreaterThan(80);
     expect(said(seen, 'finish')).toHaveLength(1);
     expect(said(seen, 'lap')).toHaveLength(LAPS - 1);
+  });
+
+  it('stays mostly on the sand over the hills, and nobody is thrown off the way', () => {
+    const r = started();
+    let [flown, steps] = [0, 0];
+    for (let t = 0; t < 60; t += 0.5) {
+      drive(r, 0.5, true);
+      steps++;
+      if (yourRacer(r).air) flown++;
+      for (const c of r.racers) expect(nearCourse(c.pos[0], c.pos[2]).off).toBeLessThan(80);
+    }
+    expect(flown / steps).toBeLessThan(0.3);
   });
 
   it('is lost without it', () => {
@@ -364,4 +380,44 @@ it('fills your flame while you skim the magma, and explains it once', () => {
 it('reads the clock in minutes, seconds and tenths', () => {
   expect(raceClock(83.4)).toBe('1:23.4');
   expect(raceClock(5)).toBe('0:05.0');
+});
+
+describe('the Canyon Race', () => {
+  it('is run by the same rules on its own track, to the end, by all four', () => {
+    const r = newRally(CANYON_TRACK);
+    expect(rallyStatus(r).name).toBe('Canyon Race');
+    const seen: BattleEvent[] = [];
+    while (r.time < 200 && r.racers.some((c) => c.done === null)) {
+      const y = yourRacer(r);
+      const s = CANYON_TRACK.on(y.pos[0], y.pos[2]).s + 80;
+      const p = CANYON_TRACK.at(s);
+      const lane = CANYON_TRACK.line?.(s, 4) ?? 0;
+      const to = [p.x - Math.cos(p.yaw) * lane, p.z + Math.sin(p.yaw) * lane];
+      const off = wrapAngle(Math.atan2(to[0] - y.pos[0], to[1] - y.pos[2]) - y.yaw);
+      const turn = Math.max(-1, Math.min(1, -off * 3));
+      stepRally(r, { ...IDLE_PAD, turn, boost: Math.abs(turn) < 0.3 }, DT);
+      seen.push(...r.events);
+      // Nobody ever ends a step inside the rock.
+      for (const c of r.racers) {
+        const held = canyonHold(c.pos[0], c.pos[2], RACERS[c.id].radius);
+        if (held) expect(Math.hypot(held.x - c.pos[0], held.z - c.pos[2])).toBeLessThan(4);
+      }
+    }
+    expect(r.racers.every((c) => c.done !== null)).toBe(true);
+    expect(said(seen, 'finish')).toHaveLength(1);
+    expect(said(seen, 'lost')).toHaveLength(0);
+    expect(said(seen, 'hot').length).toBeGreaterThan(0);
+    expect(said(seen, 'land').length).toBeGreaterThan(0);
+  });
+
+  it('starts when you fly low into the passage, not over it or out of it', () => {
+    const p = (dx: number, up: number): [number, number, number] => [
+      MOUTH.x + dx,
+      MARS_GROUND + up,
+      MOUTH.z,
+    ];
+    expect(entersCanyon(p(5, 60), p(-5, 60))).toBe(true);
+    expect(entersCanyon(p(-5, 60), p(5, 60))).toBe(false);
+    expect(entersCanyon(p(5, CANYON_LOW + 20), p(-5, CANYON_LOW + 20))).toBe(false);
+  });
 });

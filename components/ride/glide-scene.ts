@@ -229,7 +229,8 @@ export class GlideScene {
     }
   }
 
-  /** From behind, above and a little to the side, so you show on its back; never under the sand. */
+  /** From behind, above and a little to the side, so you show on its back; never under the sand,
+   * nor in the rock overhead. */
   private follow(dt: number) {
     const g = this.glider;
     const { back, over } = this.view;
@@ -243,7 +244,9 @@ export class GlideScene {
     this.camAt.lerp(at, dt > 0 ? 1 - Math.exp(-4.5 * dt) : 1);
     this.look.lerp(look, dt > 0 ? 1 - Math.exp(-7 * dt) : 1);
     const p = this.camera.position.copy(it).add(this.camAt);
-    p.y = Math.max(p.y, this.world.land.floor(p.x, p.z) + 1.5);
+    const { floor, roof } = this.world.land;
+    p.y = Math.min(p.y, (roof?.(p.x, p.z) ?? Number.POSITIVE_INFINITY) - 1.5);
+    p.y = Math.max(p.y, floor(p.x, p.z) + 1.5);
     this.shake *= Math.exp(-6 * dt);
     p.x += Math.sin(this.t * 71) * this.shake * 0.4;
     p.y += Math.sin(this.t * 83) * this.shake * 0.4;

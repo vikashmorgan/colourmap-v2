@@ -66,6 +66,8 @@ export interface Land {
   hold(p: Vec2, r: number, y?: number): Vec2;
   /** Whether it is sand there, that can be dug in, and not rock. Left out, it is all sand. */
   sand?(x: number, z: number): boolean;
+  /** The rock overhead, where there is any: endless under the open sky. Left out, it is all sky. */
+  roof?(x: number, z: number): number;
 }
 
 export const RUN = 26;

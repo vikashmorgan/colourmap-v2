@@ -1,6 +1,6 @@
 /**
  * Free roam: all of Mars as something to ride on (docs/specs/drive-free-roam.md). The desert, the
- * race's plain, the mine, the terraces and the oasis are one ground, and everything that stands on it
+ * rally's hills, the canyon, the mine, the terraces and the oasis are one ground, and everything that stands on it
  * is solid. Pure: no three.js.
  */
 
@@ -12,6 +12,7 @@ import { type MarsSolid, marsCitySolids } from './mars-city';
 import { landAt, OASIS } from './mars-oasis';
 import { MOUND_FIELD } from './mound-hunt';
 import { MARS_DISH, marsDishSpots } from './space';
+import { canyonBar, canyonFloor, inCanyon } from './space-canyon-land';
 import { rallyCrystalSolids } from './space-rally-crystals';
 import { campSolids, rallyFloor, rallySolids } from './space-rally-land';
 import { worksSolids } from './space-rally-works';
@@ -37,9 +38,15 @@ export function ownFloor(x: number, z: number): number | null {
   if (pit !== null) return pit;
   const [ox, oz] = [x - OASIS.x, z - OASIS.z];
   if (Math.hypot(ox, oz) < OASIS.r - 4) return landAt(ox, oz);
+  const deep = canyonFloor(x, z);
+  if (deep !== null) return deep;
   const race = rallyFloor(x, z);
   return race > 0 ? race : null;
 }
+
+/** Whether a race's ground lies here, over whatever lay loose on the desert: its way is clear. */
+export const underRace = (x: number, z: number): boolean =>
+  (canyonFloor(x, z) ?? rallyFloor(x, z)) > 3;
 
 /** What stands in a rider's way, out of the solids a ship flies round. Heights from the floor up. */
 export function barsOf(solids: MarsSolid[]): Bar[] {
@@ -134,9 +141,12 @@ export class Bars {
       else if (side === 2) z = b.z0 - r;
       else z = b.z1 + r;
     }
+    [x, z] = canyonBar(x, z, r);
     const [dx, dz] = [x - ROAM.x, z - ROAM.z];
     const d = Math.hypot(dx, dz);
-    if (d > ROAM.r) return [ROAM.x + (dx / d) * ROAM.r, ROAM.z + (dz / d) * ROAM.r];
+    // The canyon runs on past it, between its own walls.
+    if (d > ROAM.r && !inCanyon(x, z))
+      return [ROAM.x + (dx / d) * ROAM.r, ROAM.z + (dz / d) * ROAM.r];
     return [x, z];
   }
 }

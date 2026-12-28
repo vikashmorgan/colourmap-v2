@@ -1985,3 +1985,27 @@ story still to come. Mars took about 800 MB, half of it a second copy of every s
 - **If the phone takes the graphics card away** (a call, another app) and gives it back, the place you are in
   is made again.
 - Code: `components/space/spare.ts`, `arrival.ts`, `forget` in `scene.ts`.
+
+## Round 52: slopes and dark mines in the rally (built 2026-12-27)
+
+Asked 2026-12-27: "improve the Mars rally #1 with more tilt on the slopes, because right now
+everything's flat, and more buildings that are like mining equipment and so on. And those cool like
+mining sort of dome buildings … that are darker and cool from all the inspirations I gave you."
+
+- **The land has hills.** The loop climbs and drops by more than 50 m, over long hills crossed at a
+  slant, so the ground tips you forward and sideways. Off the way lie dunes with a long back and a
+  steep lee. It all lies down toward the lake, the plain's edges and the pipeline's way out.
+- **Bends are banked.** The outside of a bend rises, up to 34 m in 100, with a crest past the edge
+  of the way. Your ship, your bike and the rivals lie along it; the camera takes its share.
+- **You stay on the sand.** Over a long hill a racer holds the ground; it flies off the four jumps
+  and the sharpest crests only. The jumps lie in dips, so you land on the hill beyond.
+- **Six dark mines**, in soot and umber with rows of gold windows (`MINES` in
+  `lib/art/space-rally-land.ts`, drawn in `components/space/rally-mines.ts`): a great ribbed dome on
+  its rams past the first bend, a bucket wheel digger whose wheel turns, a shaft tower with silos and
+  belts, two drill rigs, a village of domes with a dish and chimneys, and a hulk of towers that
+  stands before the low sun as you come down the first straight. Each stands on ground made level,
+  where the way turns your eyes. The camps and the factories are as dark; one golden dome stays.
+- Everything you can reach is solid. The six mines are about 15 drawings together.
+
+**Done when** the way climbs more than 50 m, bends rise on the outside, all four racers finish two
+laps without being thrown off, and nothing of a mine reaches the way.

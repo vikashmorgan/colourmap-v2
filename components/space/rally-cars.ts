@@ -497,6 +497,10 @@ function needle(): CarView {
   );
 }
 
-const BUILD: Record<Exclude<RacerId, 'you'>, () => CarView> = { rust, ox, needle };
+export type CarId = Extract<RacerId, 'rust' | 'ox' | 'needle'>;
+const BUILD: Record<CarId, () => CarView> = { rust, ox, needle };
 
-export const buildCar = (id: Exclude<RacerId, 'you'>): CarView => BUILD[id]();
+/** The rally's rivals, in the order they stand on the grid. */
+export const CARS: CarId[] = ['rust', 'ox', 'needle'];
+
+export const buildCar = (id: CarId): CarView => BUILD[id]();

@@ -14,6 +14,9 @@ import type { ArenaView } from './arena-kit';
 import { clockTurn } from './arena-throne';
 import { aroundArena, BUILD_ARENA } from './duel-arenas';
 
+// Under coverage on a slow CI machine a build here takes most of the usual 15 seconds.
+vi.setConfig({ testTimeout: 60_000 });
+
 /** Every corner of what is solid and shown, in the stage's own metres. */
 function corners(view: ArenaView, each: (p: THREE.Vector3) => void) {
   view.group.updateMatrixWorld(true);

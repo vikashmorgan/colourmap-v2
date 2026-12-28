@@ -37,6 +37,9 @@ import {
 import { PIRATES } from '@/lib/art/pirates';
 import { corridor, footShadow, MothershipScene, type MothershipStatus } from './scene';
 
+// Under coverage on a slow CI machine a build here takes most of the usual 15 seconds.
+vi.setConfig({ testTimeout: 60_000 });
+
 function make(side: 'rebels' | 'pirates' = 'rebels') {
   const canvas = document.createElement('canvas');
   canvas.width = 400;

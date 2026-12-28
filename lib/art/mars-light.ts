@@ -22,6 +22,7 @@ import { OASIS } from './mars-oasis';
 import { SHORE_REACH, SULFUR, sulfurAt } from './mars-sulfur';
 import { riftFeet } from './pulse-works';
 import type { Vec3 } from './space';
+import { canyonFeet } from './space-canyon-land';
 
 const unit = (v: Vec3): Vec3 => {
   const l = Math.hypot(...v);
@@ -261,7 +262,14 @@ export function cityFeet(): [number, number, number][] {
       ];
     });
   // The whole oasis lies level, so its own ground can lie on the sand.
-  return [...built, ...rocks, [OASIS.x, OASIS.z, OASIS.r], ...riftFeet(), ...magmaFeet()];
+  return [
+    ...built,
+    ...rocks,
+    [OASIS.x, OASIS.z, OASIS.r],
+    ...riftFeet(),
+    ...magmaFeet(),
+    ...canyonFeet(),
+  ];
 }
 
 /** A storm comes every STORM_EVERY seconds and takes STORM_LAST to pass. */

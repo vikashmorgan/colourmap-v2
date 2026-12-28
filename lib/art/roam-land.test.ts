@@ -1,13 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { HARVEST, MINE } from './deep-mine';
 import { OASIS } from './mars-oasis';
-import { Bars, barsOf, marsBars, ownFloor, ROAM } from './roam-land';
+import { Bars, barsOf, marsBars, ownFloor, ROAM, underRace } from './roam-land';
+import { besideCanyon } from './space-canyon-land';
+import { courseAt } from './space-rally-land';
 
 describe('the ground of Mars', () => {
   it('is its own at the oasis and in the mine, and plain sand between', () => {
     expect(ownFloor(OASIS.x, OASIS.z)).not.toBeNull();
     expect(ownFloor(MINE.x, MINE.z)).toBeLessThan(-300);
     expect(ownFloor(-640, 2590)).toBeNull();
+  });
+});
+
+describe('the ground of the two races', () => {
+  it('is the hills of the rally and the floor of the canyon', () => {
+    const hill = courseAt(3000);
+    for (const [x, z] of [besideCanyon(600, 0), [hill.x, hill.z]]) {
+      expect(ownFloor(x, z)).toBeGreaterThan(3);
+      expect(underRace(x, z)).toBe(true);
+    }
+    expect(underRace(-640, 2590)).toBe(false);
+  });
+
+  it('lets you ride on in the canyon where it runs past the edge of the land', () => {
+    const [x, z] = besideCanyon(1500, 0);
+    expect(Math.hypot(x - ROAM.x, z - ROAM.z)).toBeGreaterThan(ROAM.r);
+    expect(new Bars([]).hold([x, z], 2)).toEqual([x, z]);
   });
 });
 
