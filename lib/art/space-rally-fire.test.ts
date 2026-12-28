@@ -5,13 +5,17 @@ import { CANYON_FIRES, CANYON_MOUTHS } from './space-canyon-pipes';
 import { newRally, type Racer, yourRacer } from './space-rally';
 import {
   AGAIN,
+  AVENUES,
+  BEATS,
   heatOf,
   LEAD,
   lightFires,
   MOUTH_OFF,
   MOUTHS,
   newFires,
+  PAIRS,
   type RallyFires,
+  ROW,
   WALL,
 } from './space-rally-fire';
 import {
@@ -27,6 +31,7 @@ import {
   onCourse,
   WAY_HALF,
 } from './space-rally-land';
+import { RALLY_PACE } from './space-rally-ship';
 import { LINES, PIPE } from './space-rally-works';
 
 /** You on the middle of the track `s` metres along it, at a speed. */
@@ -81,6 +86,19 @@ describe('where the fire mouths stand', () => {
     }
   });
 
+  it('stands in tight rows of small ones before three gates, big and far apart before the others', () => {
+    for (const k of AVENUES) {
+      const run = MOUTHS.filter((m) => {
+        const back = (GATES[k].s - m.s + COURSE_LENGTH) % COURSE_LENGTH;
+        return m.side === 1 && back > 0 && back < 260;
+      });
+      const row = BEATS.includes(k);
+      expect(run.every((m) => (m.row !== undefined) === row)).toBe(true);
+      if (row) expect(run).toHaveLength(ROW.pairs);
+      else expect(run.length).toBeLessThanOrEqual(PAIRS.length);
+    }
+  });
+
   it('leaves whole stretches of the loop without fire', () => {
     const at = MOUTHS.map((m) => m.s).sort((a, b) => a - b);
     const gaps = at.map((s, i) => (at[i + 1] ?? at[0] + COURSE_LENGTH) - s);
@@ -129,7 +147,7 @@ describe('the blasts', () => {
     expect(lightFires(f, [rival], 0)).toEqual([]);
     const small = f.mouths[0].strong;
     expect(small).toBeGreaterThan(0);
-    expect(lightFires(f, [youAt(MOUTHS[0].s - 50, 150)], 0.6)).toEqual(['blast']);
+    expect(lightFires(f, [youAt(MOUTHS[0].s - 50, 150)], 0.6)).toEqual(['beat']);
     expect(f.mouths[0].strong).toBeGreaterThan(small);
     // Not again at once.
     expect(lightFires(f, [youAt(MOUTHS[0].s - 50, 150)], 0.6 + AGAIN / 2)).toEqual([]);
@@ -151,7 +169,7 @@ describe('the wall of fire', () => {
   });
 
   it('stays out below top speed, and over the start, which has no arch of fire', () => {
-    expect(race(newFires(), from, 118, 5).heard).not.toContain('wall');
+    expect(race(newFires(), from, WALL.speed * RALLY_PACE - 5, 5).heard).not.toContain('wall');
     expect(race(newFires(), COURSE_LENGTH - 300, 160, 3).heard).not.toContain('wall');
   });
 

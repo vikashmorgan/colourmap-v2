@@ -2011,3 +2011,31 @@ mining sort of dome buildings … that are darker and cool from all the inspirat
 
 **Done when** the way climbs more than 50 m, bends rise on the outside, all four racers finish two
 laps without being thrown off, and nothing of a mine reaches the way.
+
+## The rally learns from the canyon (built 2026-12-28)
+
+Asked 2026-12-28: "use the improvements we made for the race in the mines to the other race on Mars". The
+Canyon Race (`drive-canyon-race.md`) had been made slower, longer in its good parts and dustier that day.
+What of it fits an open desert:
+
+- **Calmer.** Everybody goes at 0.8 of the speed (`RALLY_PACE`), still quicker than between the canyon's
+  walls. You fall more softly, so the dunes throw you as far as before. The boost off a bank, the fires and
+  the wall of fire are measured by that pace. (Crash flips and no tricks on a key came with the canyon's.)
+- **Two long wrecks to ride through**, after the third gate and after the sixth, each nearly 300 m: planks
+  lead up into it, its floor is round, the wall on the outside of the bend goes higher, sun falls through
+  its round windows, and you jump out of its torn end. They lie up on the bank, so more than 30 m of sand
+  stay open beside them; the rivals go that way. They are solid from outside.
+- **Rows of fire in a quick beat** before the start, the fifth arch and the ninth: ten small pairs, 24 m
+  apart, in place of the big ones there. The other three runs stay big and far apart.
+- **Orange lamps** every 12 m on both edges on three stretches: out of each wreck, and home over the line.
+  They flare one after another ahead of you.
+- **Dust**, while you race: grains in the air that whirl behind you, sand creeping low over the way, haze
+  on the floor of the wrecks.
+- **A storm on the last lap.** "Last lap. The wind rises": the sky goes brown, the hills go away and sand
+  flies past. The next arch can still be seen.
+- **The middle stays open**: nothing stands in the way but the two wrecks on its one side.
+- Code: `lib/art/space-rally-ship.ts` (where), `components/space/rally-dust.ts`; the looks are the canyon's
+  own (`canyon-ship.ts`, `canyon-rows.ts`, `canyon-dust.ts`, `canyon-gale.ts`).
+
+**Done when** all four finish two laps, both wrecks can be ridden from the ramp to the far end, no pipe over
+the way touches them, and out of the race the dust and the storm are gone.

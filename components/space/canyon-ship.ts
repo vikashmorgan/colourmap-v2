@@ -230,7 +230,9 @@ function lights(h: Hull) {
   return ROWS.flatMap((row) =>
     windowsOf(h, row).flatMap((way) => {
       const far = sunFar(h, way, row.round);
-      if (far === null || isClosed(h, row, way)) return [];
+      // Where its ends are torn open there is no window, so no shaft of its own.
+      const torn = Math.min(way, h.long - way) < 20;
+      if (far === null || torn || isClosed(h, row, way)) return [];
       const [c, n] = [Math.cos(row.round), Math.sin(row.round)];
       const at = V(...hullAt(h, way, c * HULL.r, n * HULL.r));
       return {
@@ -380,11 +382,12 @@ function bones(f: Forge, h: Hull) {
   }
 }
 
-export function shipView(): THREE.Group {
+/** `hulls`: the canyon's own, or the wrecks along the Mars Rally. */
+export function shipView(hulls = HULLS): THREE.Group {
   const group = new THREE.Group();
   group.position.y = MARS_GROUND;
   const spills: Forge['spills'] = [];
-  for (const h of HULLS) {
+  for (const h of hulls) {
     later(() => group.add(drum(h)));
     later(() => group.add(floor(h)));
     later(() => {
@@ -394,7 +397,7 @@ export function shipView(): THREE.Group {
     });
   }
   later(() => {
-    const holes = HULLS.flatMap(lights);
+    const holes = hulls.flatMap(lights);
     group.add(sunShafts(holes), shaftGrains(holes));
   });
   later(() => group.add(halos(spills, AIR.uAirT)));

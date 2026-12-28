@@ -20,7 +20,7 @@ import {
   type Side,
   type Spot3,
 } from '@/lib/art/space-canyon-land';
-import { HULL, HULLS, hullAt } from '@/lib/art/space-canyon-ship';
+import { HULL, HULLS, type Hull, hullAt } from '@/lib/art/space-canyon-ship';
 import { AIR, AIR_GLSL } from './mars-air';
 import { chance } from './mars-land';
 import { later } from './slices';
@@ -31,7 +31,7 @@ const f1 = (n: number) => n.toFixed(3);
 const BOX = [76, 34, 76] as const;
 
 /** Grains hanging in the air round the eye. */
-function grains(n: number): THREE.Points {
+export function grains(n: number): THREE.Points {
   const c = chance(77);
   const g = new THREE.BufferGeometry();
   g.setAttribute(
@@ -56,7 +56,7 @@ function grains(n: number): THREE.Points {
         float glow = 0.35 + 1.6 * pow(max(dot(to, uSun), 0.0), 4.0);
         // They come in thin clouds.
         float cloud = smoothstep(0.35, 0.8, airNoise(p.xz * 0.05 + uAirT * 0.05));
-        vA = uCanyon * (glow + 0.9 * uGale) * (0.25 + 0.75 * max(cloud, uGale)) * smoothstep(1.5, 5.0, d) * smoothstep(38.0, 14.0, d) * 0.7 * (1.0 - 0.75 * uMine);
+        vA = max(uCanyon, 0.8 * uRally) * (glow + 0.9 * uGale) * (0.25 + 0.75 * max(cloud, uGale)) * smoothstep(1.5, 5.0, d) * smoothstep(38.0, 14.0, d) * 0.7 * (1.0 - 0.75 * uMine);
         gl_PointSize = clamp((26.0 + 34.0 * own) / max(d, 1.0), 1.0, 7.0);
         gl_Position = projectionMatrix * v;
       }`,
@@ -81,7 +81,7 @@ function grains(n: number): THREE.Points {
 
 /** Soft, dim cloth of dust with the way's own haze for a colour. `alpha` is GLSL over `vU`: across,
  * along, layer and a number of its own. */
-function haze(g: THREE.BufferGeometry, alpha: string, name: string): THREE.Mesh {
+export function haze(g: THREE.BufferGeometry, alpha: string, name: string): THREE.Mesh {
   const m = new THREE.Mesh(
     g,
     new THREE.ShaderMaterial({
@@ -93,7 +93,7 @@ function haze(g: THREE.BufferGeometry, alpha: string, name: string): THREE.Mesh 
           vec3 to = vP - cameraPosition; float d = length(to); to /= d;
           float a = 0.0;
           ${alpha}
-          a *= uCanyon * smoothstep(620.0, 260.0, d);
+          a *= max(uCanyon, uRally) * smoothstep(620.0, 260.0, d);
           if (a < 0.004) discard;
           float sun = pow(0.5 + 0.5 * dot(to, uSun), 3.0);
           vec3 c = mix(vec3(0.60, 0.42, 0.27), vec3(1.0, 0.79, 0.50), 0.35 + 0.65 * sun);
@@ -111,7 +111,7 @@ function haze(g: THREE.BufferGeometry, alpha: string, name: string): THREE.Mesh 
   return m;
 }
 
-class Sheets {
+export class Sheets {
   pos: number[] = [];
   u: number[] = [];
   index: number[] = [];
@@ -138,6 +138,22 @@ class Sheets {
   }
 }
 
+/** One layer of haze over the round floor of a hull, `up` metres over it. */
+export function inHulls(all: Sheets, h: Hull, layer: number, up: number) {
+  all.add(Math.round(h.long / 7), 10, (v, u) => {
+    const way = 6 + (h.long - 22) * v;
+    const left = (u * 2 - 1) * 15;
+    return [
+      hullAt(h, way, left, deckRise(h.deck, h.from + way, left) - HULL.lift + up),
+      [u * 2 - 1, Math.min(1, v * 5, (1 - v) * 5), layer, 1.1],
+    ];
+  });
+}
+/** How it drifts, and how a bike tears it open. */
+export const CREEPS = `vec2 q = vP.xz + whirl(vP).xz * 3.0; vec2 blow = vec2(uBlown * 1.5, uBlown * 0.8) * (1.0 + 0.35 * vU.z);
+     float n = airNoise(q * 0.045 - blow * 0.045 + vU.z * 7.0) * 0.62 + airNoise(q * 0.15 - blow * 0.17 + vU.z * 3.0) * 0.38;
+     a = (0.44 + 0.2 * uGale) * vU.w * smoothstep(0.38, 0.80, n) * clamp(vU.y, 0.0, 1.0) * smoothstep(1.0, 0.55, abs(vU.x)) * smoothstep(3.0, 26.0, d) * (1.0 - 0.6 * wake(vP));`;
+
 /** Where haze creeps along the floor: the abandoned passage, both halves of the ship, and the sand in
  * the shade of the graveyard. */
 function creeping(): THREE.Mesh {
@@ -157,23 +173,9 @@ function creeping(): THREE.Mesh {
           [u * 2 - 1, Math.min(1, (s - from) / 40, (to - s) / 40), layer, thick],
         ];
       });
-    for (const h of HULLS)
-      all.add(Math.round(h.long / 7), 10, (v, u) => {
-        const way = 6 + (h.long - 22) * v;
-        const left = (u * 2 - 1) * 15;
-        return [
-          hullAt(h, way, left, deckRise(h.deck, h.from + way, left) - HULL.lift + up),
-          [u * 2 - 1, Math.min(1, v * 5, (1 - v) * 5), layer, 1.1],
-        ];
-      });
+    for (const h of HULLS) inHulls(all, h, layer, up);
   }
-  return haze(
-    all.geometry(),
-    `vec2 q = vP.xz + whirl(vP).xz * 3.0; vec2 blow = vec2(uBlown * 1.5, uBlown * 0.8) * (1.0 + 0.35 * vU.z);
-     float n = airNoise(q * 0.045 - blow * 0.045 + vU.z * 7.0) * 0.62 + airNoise(q * 0.15 - blow * 0.17 + vU.z * 3.0) * 0.38;
-     a = (0.44 + 0.2 * uGale) * vU.w * smoothstep(0.38, 0.80, n) * clamp(vU.y, 0.0, 1.0) * smoothstep(1.0, 0.55, abs(vU.x)) * smoothstep(3.0, 26.0, d) * (1.0 - 0.6 * wake(vP));`,
-    'haze',
-  );
+  return haze(all.geometry(), CREEPS, 'haze');
 }
 
 /** Edges the wind takes sand off: how many, both sides, all round the open part of the loop. */
@@ -227,6 +229,17 @@ export interface DustView {
   update(you: { pos: readonly number[]; yaw: number; speed: number } | null): void;
 }
 
+/** Sets where a bike whirls the dust up, or that none does. */
+export const stir: DustView['update'] = (you) => {
+  const w = WAKE.uWake.value;
+  if (!you) {
+    w.w = 0;
+    return;
+  }
+  w.set(you.pos[0], you.pos[1], you.pos[2], Math.min(1, you.speed / 110));
+  WAKE.uWakeTo.value.set(Math.sin(you.yaw), 0, Math.cos(you.yaw));
+};
+
 export function dustView(phone = false): DustView {
   const group = new THREE.Group();
   later(() => group.add(grains(phone ? 320 : 900)));
@@ -237,14 +250,6 @@ export function dustView(phone = false): DustView {
   later(() => over.add(gusts()));
   return {
     group,
-    update(you) {
-      const w = WAKE.uWake.value;
-      if (!you) {
-        w.w = 0;
-        return;
-      }
-      w.set(you.pos[0], you.pos[1], you.pos[2], Math.min(1, you.speed / 110));
-      WAKE.uWakeTo.value.set(Math.sin(you.yaw), 0, Math.cos(you.yaw));
-    },
+    update: stir,
   };
 }
