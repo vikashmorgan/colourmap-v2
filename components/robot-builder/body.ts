@@ -79,7 +79,7 @@ function headOf(b: RobotBuild, tone: Tone): Pick<RobotChoice, 'head' | 'lamp'> {
     glass: isDome(b.top) ? b.top : undefined,
     tops: b.top === 'none' || isDome(b.top) ? [] : [b.top],
     hat: isHat(b.bubble) ? b.bubble : undefined,
-    covered: b.bubble === 'glass',
+    covered: b.bubble === 'glass' || b.bubble === 'hood',
     neck,
     tone,
   };
@@ -117,6 +117,7 @@ export function choiceOf(b: RobotBuild): RobotChoice {
     arms: b.arms,
     hands: b.forearms === 'paint' ? 'two paints' : true,
     bare: b.coat === 'none',
+    hood: b.bubble === 'hood' && !isLamp(b.head) ? dye : undefined,
     suit: b.coat === 'rider' ? dye : undefined,
     biker: isBiker(b.coat)
       ? {

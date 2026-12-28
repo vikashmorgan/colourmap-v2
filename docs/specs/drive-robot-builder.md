@@ -109,12 +109,16 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   own shape is a mouth, take no other mouth. On top can be a glass dome too, empty or with a brain or a
   frog in it. Two heads are only a lamp: with them there is nothing else to choose but the
   bubble or a helmet.
-- **Hats**, in Head: one thing at a time. Three cowboy hats (sand-brown with round copper goggles pushed up
+- **Hats**, in Head: one thing at a time. Four cowboy hats (the wide low one of whoever walks the canyon; sand-brown with round copper goggles pushed up
   on it and a nearly level brim; dark and flat on top; black-brown with crocodile teeth in its band), a
-  soft jungle hat and a steel helmet under a camouflage cover, a rider's helmet, a space helmet, or the
+  soft jungle hat and a steel helmet under a camouflage cover, a hood, a racer's helmet, a rider's helmet, a space helmet, or the
   glass bubble.
   - A hat takes the size of the head it is on, and works on every head but the two lamps. It takes the
     place of what is on top. Ears that stand up lie back under the brim.
+  - The hood is cut from the colour of the jacket. It fits any head but the two lamps, and like a hat it takes
+    the place of what is on top.
+  - The racer's helmet is the one of the old racers at the canyon's saloon: a worn shell with a stripe and a
+    short peak, open at the face, with one bar of light behind black glass.
   - The rider's helmet goes over the whole head: a round shell in the robot's main paint with one black
     glass from temple to temple. The space helmet is as good as a ball, with a thin line of the robot's light
     round its glass. While one of them is on, the rest of the head has nothing to choose; "Nothing"
@@ -126,7 +130,7 @@ All of it is listed in `lib/art/robot-build.ts`; a new part is one line there.
   the shoulders are "not necessary", so there is no choice of them.
 - **Back**: nothing, the first robot's two oxygen bottles, four lighter ones (two slim, one slim,
   two small, one slung across), three tanks, all in the robot's own paint; a twin jetpack, a
-  rocket or a wing pack; or one of eight capes in any of the jacket colours: long, short, over one
+  rocket, a wing pack or a traveller's bundle (a rolled blanket, bags and a pot); or one of eight capes in any of the jacket colours: long, short, over one
   shoulder, two tails, torn, the great cape, with a hood, striped ("the ability to wear different
   capes that work well with the movement"). Each pack sits on whatever covers the back, coat or metal.
   The cape is worked out as real cloth: it blows in the wind while the robot stands, streams when it

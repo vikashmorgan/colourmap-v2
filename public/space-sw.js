@@ -72,6 +72,8 @@ const SOUNDS = [
 
 /** The robot detective, the one you play (components/mothership/detective.ts). */
 const DETECTIVE = '/models/detective.bin';
+/** The people along the Canyon Race (components/canyon/folk-pack.ts). */
+const FOLK = '/models/canyon-folk.bin';
 
 /** The built files a page's HTML names. */
 function assetsIn(html) {
@@ -87,7 +89,7 @@ async function keepPage() {
   await cache.put(PAGE, res.clone());
   const html = await res.text();
   await Promise.all(
-    [...assetsIn(html), DETECTIVE, ...SOUNDS].map((url) =>
+    [...assetsIn(html), DETECTIVE, FOLK, ...SOUNDS].map((url) =>
       fetch(url)
         .then((r) => (r.ok ? cache.put(url, r) : undefined))
         // A file that fails now is fetched and kept the first time the game asks for it.

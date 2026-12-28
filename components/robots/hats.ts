@@ -230,6 +230,34 @@ function flatHat(p: Piece) {
   buckle(p, crown, 0.13, 0.019, '#b0a28e');
 }
 
+/** The one of whoever walks the canyon (docs/specs/drive-canyon-race.md): a low round crown, and a brim so
+ * wide and level that the face stays in its shade; it hangs a little where the hand takes it. */
+function droverHat(p: Piece) {
+  const wear: Wear = { base: '#5b3d25', worn: '#a67c50', deep: '#25160c' };
+  const crown = crownOf(
+    [
+      [0.118, 0],
+      [0.115, 0.045],
+      [0.106, 0.092],
+      [0.086, 0.12],
+      [0.05, 0.133],
+      [0.002, 0.135],
+    ],
+    (q, _u, v) => {
+      q.y -= 0.016 * ease(v, 0.6, 1) * (0.4 + noise(q.x * 14, 3, q.z * 14));
+    },
+  );
+  const level = brimOf({ side: 0.335, front: 0.33 }, 0.012, 0.006, 1);
+  const brim: On = (u, v) => {
+    const q = level(u, v);
+    const [s, c] = around(u);
+    q.y += 0.02 * v * v * noise(s * 1.3 + 7, c * 1.3) - 0.012 * v ** 3 * Math.max(0, -c);
+    return q;
+  };
+  felt(p, wear, crown, brim, '#7d5433');
+  band(p, crown, 0.1, 0.03, { base: '#2f1d12', worn: '#80583a', deep: '#140b06' });
+}
+
 /** One tooth of a crocodile: thick at its root, bent a little, yellow with age. */
 function tooth(long: number, wide: number) {
   const g = new THREE.ConeGeometry(wide, long, 9, 5).translate(0, long / 2, 0);
@@ -404,6 +432,7 @@ function steelHelmet(p: Piece) {
 export const HATS = {
   goggles: gogglesHat,
   flat: flatHat,
+  drover: droverHat,
   teeth: teethHat,
   jungle: jungleHat,
   steel: steelHelmet,

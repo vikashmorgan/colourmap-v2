@@ -5,6 +5,7 @@
  */
 
 import * as THREE from 'three';
+import { loadFolk } from '@/components/canyon/folk-pack';
 import { RoadBand } from '@/components/small-robots/roadside';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
@@ -23,7 +24,7 @@ import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
 import type { FireSound } from '@/lib/art/space-rally-fire';
 import { capsulesView } from './canyon-capsules';
 import { CanyonCast } from './canyon-cast';
-import { crowd, TALL } from './canyon-crowd';
+import { type CrowdView, crowdView, TALL, watchers } from './canyon-crowd';
 import { type DeepView, deepView } from './canyon-deep';
 import { type DustView, dustView } from './canyon-dust';
 import { exitView } from './canyon-exit';
@@ -47,7 +48,7 @@ import { type SightsView, sightsView } from './canyon-sights';
 import { startView } from './canyon-start';
 import { townView } from './canyon-town';
 import { type VeinsView, veinsView } from './canyon-veins';
-import { type WalkersView, walkersView } from './canyon-walkers';
+import { type Walkers, walkers } from './canyon-walkers';
 import { wreckView } from './canyon-wreck';
 import { AIR, inAir } from './mars-air';
 import { DUST, RacePack } from './race-pack';
@@ -85,7 +86,8 @@ export class CanyonView {
   private dust: DustView | null = null;
   private gale: GaleView | null = null;
   private sights: SightsView | null = null;
-  private walkers: WalkersView | null = null;
+  private walkers: Walkers | null = null;
+  private crowd: CrowdView | null = null;
   private pipes: PipesView | null = null;
   private rows: ReturnType<typeof rowsView> | null = null;
   private cast: CanyonCast | null = null;
@@ -146,17 +148,23 @@ export class CanyonView {
       return this.sights.group;
     });
     lot(glassView);
-    lot(() => {
-      this.walkers = walkersView();
-      return this.walkers.mesh;
-    });
     lot(linesView);
     lot(townView);
     lot(startView);
     lot(exitView);
     lot(passageView);
     lot(capsulesView);
-    lot(crowd);
+    lot(() => {
+      this.walkers = walkers();
+      const crowd = crowdView([...watchers(), ...this.walkers.people], phone);
+      loadFolk()
+        .then((shapes) => {
+          crowd.dress(shapes);
+          this.crowd = crowd;
+        })
+        .catch((e) => console.error('The people of the canyon did not load', e));
+      return crowd.group;
+    });
     lot(() => {
       this.cast = new CanyonCast(env, phone);
       return this.cast.group;
@@ -220,6 +228,7 @@ export class CanyonView {
     }
     this.blow(you, canyon, s, dt);
     this.walkers?.update(dt, you?.pos ?? null);
+    this.crowd?.update(camera);
     this.miners?.update(t, dt, you ? place : null, s);
     this.pack?.update(rally, t, dt, tall);
     if (you) this.you.set(...you.pos);

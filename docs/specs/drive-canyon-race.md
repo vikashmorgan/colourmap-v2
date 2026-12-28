@@ -200,7 +200,7 @@ From ten pictures of 2026-12-28 ("More ideas"); mood and shapes only (`space-can
 
 One of the five ideas. Small parties cross the sand on foot, two to five people with packs, blankets and
 staffs, along six stretches at the side of the way. When you come near they stop and turn to look at you,
-then walk on (`canyon-walkers.ts`).
+then walk on (`canyon-walkers.ts`). They are the pilgrim, the drover and the porter of "Its people".
 
 ## The start
 
@@ -300,10 +300,32 @@ They lean into their turns as you do and go round what stands in the way.
 
 ## Everybody who watches
 
-Some 200 robot pirates in long open coats, black glass faces with one bar of light: on guard with their
-rifles, cheering, waving or at ease. Nobody buttoned up, nobody in cartoon colours.
+Some 290 robots: on guard with their rifles, cheering, waving, at ease or on foot. Nobody buttoned up,
+nobody in cartoon colours: the dust has taken the strong colours out of everything.
 
-Among them, whole robots with a place of their own (`POSTS`, `canyon-cast.ts`), who turn their heads
+### Its people
+
+Asked 2026-12-28, of the simple figures that stood here first: "The robots you made are actually really
+cool, but can you make those heads with the robot pack we've already designed? … And you add just their
+clothes and the new heads you made and so on, and the helmets, etc." So all of them are built from the
+robot pack (`drive-robot-heads.md`), with one bar of light for a face (`components/canyon/folk.ts`):
+
+- **Guards**, with rifles, on the bridges and the high stands: the watch, in a hood and a long dark coat;
+  the sentry, bareheaded with two antennas, in an officer's coat the colour of rust.
+- **Old racers**, at the saloon and among those who cheer: the ace and the veteran in striped helmets and
+  racing jackets, the marshal in a long coat and a hat with goggles. They carry no rifles.
+- **The town**: the keeper of a tea shack in a poncho, the old racers, and travellers who rest.
+- **Travellers**: the pilgrim in a hood, the drover under a wide hat, the porter in a poncho, each with a
+  staff and a bundle on their back.
+
+Up close each is some 100,000 triangles, so the crowd is drawn from a file made of them once,
+`public/models/canyon-folk.bin` (under 2 MB, kept for playing offline): in some 8,000 triangles for the
+nearest fourteen (five on a phone), in some 2,000 for the rest, and nobody who is behind you or farther
+than 620 m. Until the file has come nobody stands there. After a change to their looks run
+`bun scripts/bake-canyon-folk.ts`; a test fails while the file is older than they are. The cloth of each is
+dyed a little differently, the heads follow the race, hems move in the wind.
+
+Among the crowd are whole robots with a place of their own (`POSTS`, `canyon-cast.ts`), who turn their heads
 after you. They are of `drive-canyon-crew.md`; the three guards of `drive-pirates.md`, and which of
 those three stay is still open:
 

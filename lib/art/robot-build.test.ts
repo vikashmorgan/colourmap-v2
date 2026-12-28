@@ -48,11 +48,19 @@ describe('the robot you build', () => {
     expect([isCape('cape'), isCape('halfcape'), isCape('jets')]).toEqual([true, true, false]);
   });
 
-  it('puts no hat on a lamp, nothing on top under a hat, and no aerial in the glass bubble', () => {
+  it('puts no hat or hood on a lamp, nothing on top under one, and no aerial in the glass bubble', () => {
     const over = (head: string) => wornOver(head).map((o) => o.id);
-    expect(over('bulb')).toEqual(['none', 'rider', 'space', 'glass']);
-    expect(over('block').filter(isHat)).toEqual(['goggles', 'flat', 'teeth', 'jungle', 'steel']);
-    expect(onTop('teeth').map((o) => o.id)).toEqual(['none']);
+    expect(over('bulb')).toEqual(['none', 'racer', 'rider', 'space', 'glass']);
+    expect(over('block').filter(isHat)).toEqual([
+      'goggles',
+      'flat',
+      'drover',
+      'teeth',
+      'jungle',
+      'steel',
+    ]);
+    for (const on of ['teeth', 'hood'] as const)
+      expect(onTop(on).map((o) => o.id)).toEqual(['none']);
     const inGlass = onTop('glass').map((o) => o.id);
     for (const id of ['antennas', 'mast', 'spark'] as const) {
       expect(inGlass).not.toContain(id);
