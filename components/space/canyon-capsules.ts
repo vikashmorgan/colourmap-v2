@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
+import { BLACK } from '@/lib/art/space-canyon-dark';
 import { orderAt } from '@/lib/art/space-canyon-frames';
 import { CAVE, canyonHalf, HALL, SHACK, type Side } from '@/lib/art/space-canyon-land';
 import { beside, settle, under, V } from './canyon-mine';
@@ -34,16 +35,16 @@ export const CAPSULES: { s: number; side: Side; turn: number; r: number }[] = [
   { s: CAVE.from + 252, side: 1, turn: 0.12, r: 5.2 },
   { s: CAVE.from + 280, side: 1, turn: -0.22, r: 4.4 },
   { s: CAVE.from + 306, side: 1, turn: 0.1, r: 5.4 },
-  { s: CAVE.to - 122, side: -1, turn: -0.15, r: 5 },
-  { s: CAVE.to - 94, side: -1, turn: 0.2, r: 5.6 },
+  { s: 4318, side: -1, turn: -0.15, r: 5 },
+  { s: 4346, side: -1, turn: 0.2, r: 5.6 },
 ];
 
 /** Where the rovers stand. */
 export const ROVERS: { s: number; side: Side; out: number; turn: number }[] = [
   { s: CAVE.from + 116, side: 1, out: 6, turn: 0.5 },
   { s: CAVE.from + 232, side: 1, out: 6, turn: -0.4 },
-  { s: CAVE.to - 68, side: -1, out: 6, turn: 0.7 },
-  { s: CAVE.to - 60, side: 1, out: 7, turn: 2.6 },
+  { s: 4372, side: -1, out: 6, turn: 0.7 },
+  { s: 4380, side: 1, out: 7, turn: 2.6 },
   { s: SHACK.s - 58, side: SHACK.side, out: 9, turn: 0.9 },
 ];
 
@@ -183,7 +184,7 @@ export function rover(f: Forge) {
 function lamps(f: Forge) {
   const every = 11;
   for (const u of [-0.2, 0.16])
-    for (let s = CAVE.from + 12; s < CAVE.to - 24; s += every) {
+    for (let s = CAVE.from + 12; s < BLACK.from; s += every) {
       if (s + every > HALL.from - 25 && s < HALL.to + 25) continue;
       // Where frames hold the roof the lamps hang on those, in rows.
       if (orderAt(s) > 0.5) continue;

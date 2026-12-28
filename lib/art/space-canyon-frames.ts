@@ -6,7 +6,7 @@
  * structure". Pure data; the looks are components/space/canyon-frames.ts.
  */
 
-import { CAVE, SKYLIGHTS } from './space-canyon-land';
+import { CAVE, EXIT, SKYLIGHTS } from './space-canyon-land';
 
 export type FrameKind = 'steel' | 'timber';
 export interface MineFrame {
@@ -30,7 +30,7 @@ export const FRAME_RUNS: FrameRun[] = [
   { kind: 'steel', from: CAVE.from + 26, to: 3472, every: 15 },
   { kind: 'timber', from: 3486, to: 3578, every: 11.5 },
   { kind: 'timber', from: 3640, to: 3860, every: 44 },
-  { kind: 'steel', from: 4262, to: CAVE.to - 18, every: 16 },
+  { kind: 'steel', from: 4262, to: EXIT.from - 8, every: 16 },
 ];
 
 const runOf = (s: number) => FRAME_RUNS.find((r) => s >= r.from - 0.5 && s <= r.to + 0.5);

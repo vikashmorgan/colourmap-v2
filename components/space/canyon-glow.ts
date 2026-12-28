@@ -9,11 +9,11 @@ import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
   besideCanyon,
-  CAVE,
   canyonEdge,
   canyonHalf,
   canyonProfile,
   caveHalf,
+  EXIT,
   HALL,
   hallAt,
   onCanyon,
@@ -245,14 +245,14 @@ export function caveCrystals(share = 1): CaveCrystal[] {
       bunch(s + r() * 7, side * (0.6 + 0.22 * r()), 8 + 12 * r() ** 2, 8);
       if (r() < 0.3) bunch(s + r() * 7, side * 0.6 * r(), 9 + 9 * r(), 9);
     }
-  for (let s = HALL.to + 12; s < CAVE.to - 40; s += 24 / share)
+  for (let s = HALL.to + 12; s < EXIT.from - 20; s += 24 / share)
     bunch(s, (r() < 0.5 ? -1 : 1) * (0.66 + 0.34 * r()), 4 + 6 * r(), 5);
   // Seams of it, climbing the bare walls: small ones shoulder to shoulder, the rock split open.
   // (Their own chance, so the yellow hall stays just as Vikash liked it.)
   const q = chance(88);
   for (const [from, to, every] of [
     [3560, HALL.from - 70, 34],
-    [HALL.to + 40, CAVE.to - 45, 30],
+    [HALL.to + 40, EXIT.from - 60, 30],
   ])
     for (let s = from; s < to; s += every) {
       const side = q() < 0.5 ? -1 : 1;

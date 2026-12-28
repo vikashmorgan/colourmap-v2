@@ -11,12 +11,13 @@ import {
   canyonAt,
   canyonEdge,
   canyonProfile,
-  type Mood,
+  onCanyon,
   type Side,
+  type Spot,
   type Watcher,
 } from './space-canyon-land';
 
-/** A round house of terraces under a dome; a block of old machinery people moved into; a half dome
+/** A dark stack of terraces with a great flat dome on it and a market under it; a block of old machinery people moved into; a half dome
  * out of the cliff; a thin tower with saucers. */
 export type HomeKind = 'terraces' | 'works' | 'cliff' | 'spire';
 export interface Home {
@@ -34,23 +35,23 @@ export interface Home {
 export const HOMES: Home[] = [
   // The first yards, one across from the other.
   { kind: 'spire', s: 1128, side: 1, out: 16, r: 6, seed: 3 },
-  { kind: 'terraces', s: 1160, side: 1, out: 4, r: 24, seed: 11 },
+  { kind: 'terraces', s: 1160, side: 1, out: 16, r: 24, seed: 11 },
   { kind: 'works', s: 1207, side: 1, out: 8, r: 20, seed: 12 },
-  { kind: 'terraces', s: 1254, side: 1, out: 6, r: 20, seed: 13 },
+  { kind: 'terraces', s: 1254, side: 1, out: 18, r: 20, seed: 13 },
   { kind: 'cliff', s: 1183, side: 1, out: 44, r: 13, seed: 14 },
   { kind: 'cliff', s: 1232, side: 1, out: 58, r: 11, seed: 15 },
   { kind: 'works', s: 1140, side: -1, out: 9, r: 17, seed: 21 },
-  { kind: 'terraces', s: 1190, side: -1, out: 4, r: 26, seed: 22 },
+  { kind: 'terraces', s: 1190, side: -1, out: 16, r: 26, seed: 22 },
   { kind: 'spire', s: 1222, side: -1, out: 20, r: 7, seed: 4 },
-  { kind: 'terraces', s: 1252, side: -1, out: 8, r: 18, seed: 23 },
+  { kind: 'terraces', s: 1252, side: -1, out: 20, r: 18, seed: 23 },
   { kind: 'cliff', s: 1163, side: -1, out: 50, r: 12, seed: 24 },
   { kind: 'cliff', s: 1224, side: -1, out: 40, r: 13, seed: 25 },
   // Past the bridge, the long yard across from the high road.
-  { kind: 'terraces', s: 1428, side: 1, out: 5, r: 22, seed: 31 },
+  { kind: 'terraces', s: 1428, side: 1, out: 17, r: 22, seed: 31 },
   { kind: 'spire', s: 1456, side: 1, out: 22, r: 6, seed: 5 },
-  { kind: 'terraces', s: 1490, side: 1, out: 4, r: 28, seed: 32 },
+  { kind: 'terraces', s: 1490, side: 1, out: 16, r: 28, seed: 32 },
   { kind: 'works', s: 1545, side: 1, out: 7, r: 22, seed: 33 },
-  { kind: 'terraces', s: 1600, side: 1, out: 6, r: 21, seed: 34 },
+  { kind: 'terraces', s: 1600, side: 1, out: 18, r: 21, seed: 34 },
   { kind: 'cliff', s: 1452, side: 1, out: 46, r: 13, seed: 35 },
   { kind: 'cliff', s: 1520, side: 1, out: 60, r: 12, seed: 36 },
   { kind: 'cliff', s: 1575, side: 1, out: 42, r: 14, seed: 37 },
@@ -59,35 +60,81 @@ export const HOMES: Home[] = [
 /** How far from the loop's middle a home on the ground stands. */
 export const homeOff = (h: Home) => h.side * (canyonEdge(h.s) + h.out + h.r * 1.12);
 
-/** The decks of a house of terraces: how far they reach and how high they lie, the lowest first. */
-export const decksOf = (r: number): { r: number; y: number }[] =>
-  [1, 0.8, 0.6].map((k, i) => ({ r: r * (k + 0.1), y: 1.5 + r * 0.34 * (i + 1) }));
+/** The ledges of a stacked block, the lowest first: how far the floor there reaches toward the way
+ * from the block's middle, half its length along the way, and how high it lies. Under the first is
+ * the market. */
+export const ledgesOf = (r: number): { out: number; half: number; y: number }[] =>
+  [
+    [1.02, 1.12, 0.42],
+    [0.86, 1.0, 0.72],
+    [0.95, 0.84, 1.0],
+    [0.7, 0.72, 1.26],
+  ].map(([out, half, y]) => ({ out: r * out, half: r * half, y: r * y }));
 
 const hash = (i: number, j: number) => {
   const v = Math.sin(i * 91.7 + j * 47.3) * 43758.5453;
   return v - Math.floor(v);
 };
 
-/** The people of the town, on their terraces, without rifles. */
-export const TOWNSFOLK: Watcher[] = HOMES.filter((h) => h.kind === 'terraces').flatMap((h) => {
+/** A place by a home, as its builder counts: `out` metres toward the way, `ahead` along it. */
+function byHome(h: Home, out: number, ahead: number): Spot {
   const [x, z] = besideCanyon(h.s, homeOff(h));
+  const { yaw } = canyonAt(h.s);
+  const [c, n] = [Math.cos(yaw), Math.sin(yaw)];
+  const left = -h.side * out;
+  return [x + c * left + n * ahead * h.side, z - n * left + c * ahead * h.side];
+}
+
+/** The people of the town, on the ledges and down in the market, without rifles. */
+export const TOWNSFOLK: Watcher[] = HOMES.filter((h) => h.kind === 'terraces').flatMap((h) => {
   const ground = canyonProfile(h.s, homeOff(h));
   // Toward the way.
   const face = canyonAt(h.s).yaw - (h.side * Math.PI) / 2;
-  return decksOf(h.r).flatMap((d, i) =>
-    Array.from({ length: 2 - (i % 2) }, (_, k): Watcher => {
-      const roll = hash(h.seed, i * 3 + k);
-      const a = face + (k ? 1 : -1) * (0.25 + 0.75 * hash(h.seed + 5, i + k));
-      const out = d.r - 1.3;
-      const mood: Mood = roll < 0.4 ? 'wave' : roll < 0.7 ? 'cheer' : 'lean';
-      return {
-        at: [x + Math.sin(a) * out, ground + d.y, z + Math.cos(a) * out],
-        yaw: a,
-        mood,
-        armed: false,
-        look: hash(h.seed, 40 + i + k),
-        beat: hash(h.seed, 60 + i + k),
-      };
-    }),
+  const one = (i: number, out: number, ahead: number, up: number | null): Watcher => {
+    const [x, z] = byHome(h, out, ahead);
+    const { s, off } = onCanyon(x, z);
+    const roll = hash(h.seed, i);
+    return {
+      at: [x, up === null ? canyonProfile(s, off) : ground + up, z],
+      yaw: face + (hash(h.seed + 3, i) - 0.5) * 1.6,
+      mood: roll < 0.35 ? 'wave' : roll < 0.6 ? 'cheer' : 'lean',
+      armed: false,
+      look: hash(h.seed, 40 + i),
+      beat: hash(h.seed, 60 + i),
+    };
+  };
+  const up = ledgesOf(h.r).flatMap((l, i) =>
+    [0, 1].map((k) =>
+      one(i * 2 + k, l.out - 1.4, l.half * 0.85 * (hash(h.seed + 5, i * 2 + k) * 2 - 1), l.y),
+    ),
   );
+  const down = Array.from({ length: 4 }, (_, i) =>
+    one(20 + i, h.r * (1.0 + 0.1 * hash(h.seed, 80 + i)), h.r * (0.55 * i - 0.8), null),
+  );
+  return [...up, ...down];
 });
+
+/** What stands on the sand before the stacks: tents, sheds and stalls, along the way and off its
+ * middle. */
+export interface Pitch {
+  what: 'tent' | 'shed' | 'stall';
+  s: number;
+  side: Side;
+  off: number;
+  /** Turned a little from square. */
+  turn: number;
+  seed: number;
+}
+export const PITCHES: Pitch[] = HOMES.filter((h) => h.kind === 'terraces').flatMap((h) =>
+  Array.from({ length: 7 }, (_, i): Pitch => {
+    const s = h.s + h.r * (-1.02 + 0.34 * i);
+    return {
+      what: (['tent', 'stall', 'shed', 'tent', 'stall', 'tent', 'shed'] as const)[(i + h.seed) % 7],
+      s,
+      side: h.side,
+      off: h.side * (canyonEdge(s) + 5.5 + 8 * hash(h.seed, 100 + i)),
+      turn: 0.7 * (hash(h.seed, 120 + i) - 0.5),
+      seed: h.seed * 10 + i,
+    };
+  }),
+);

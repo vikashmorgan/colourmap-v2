@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
+import { lampOf } from '@/lib/art/space-canyon-dark';
 import {
   FRAMES,
   type FrameKind,
@@ -31,7 +32,9 @@ export const FRAME_TONES: Record<FrameKind, Record<Tone, string>> = {
 /** Where a frame bends, from foot to foot (as `under` counts across the cave). */
 export const JOINTS = [-1, -0.74, -0.4, 0, 0.4, 0.74, 1];
 /** The joints that carry a row of lamps. */
-const LIT = [2, 4];
+export const LIT = [2, 4];
+/** How far under its joint a lamp hangs (m). */
+export const HUNG = 3.3;
 /** How far the middle of a beam lies in from the rock, and how thick it is (m). */
 const INN = 3.2;
 const THICK = { steel: 1.15, timber: 1.7 };
@@ -105,18 +108,23 @@ function along(f: Forge, a: MineFrame, b: MineFrame, i: number) {
 /** A lamp in a cage on a short bracket under a joint, and a wire pulled tight to the next. */
 function lit(f: Forge, a: MineFrame, b: MineFrame | null, i: number) {
   const [p, q] = [cornersOf(a), b ? cornersOf(b) : null];
-  for (const k of LIT) {
-    if (a.broken && k === 4) continue;
+  LIT.forEach((k, row) => {
+    if (a.broken && k === 4) return;
     const c = p[k];
-    const y = c.y - 3.3;
+    const y = c.y - HUNG;
     f.bar(c.clone().add(V(0, -0.8, 0)), V(c.x, y + 0.9, c.z), 0.26, 'iron');
     f.shaft([0.95, 0.95, 0.35], [c.x, y + 0.75, c.z], 'iron', { seg: 10 });
-    f.shaft([0.55, 0.62, 1.35], [c.x, y - 0.6, c.z], 'neon', { seg: 8 });
-    f.lamp(c.x, y, c.z, 34, 1.3, i % 2 ? 7 : 9);
-    if (!q) continue;
+    // The broken ones have a light of their own (canyon-lamps.ts); the dead ones are black glass.
+    const still = lampOf(i, row);
+    if (still !== 'broken')
+      f.shaft([0.55, 0.62, 1.35], [c.x, y - 0.6, c.z], still === 'dead' ? 'iron' : 'neon', {
+        seg: 8,
+      });
+    if (still === 'lit') f.lamp(c.x, y, c.z, 34, 1.3, i % 2 ? 7 : 9);
+    if (!q) return;
     const [m, n] = [c, q[k]].map((e): [number, number, number] => [e.x, e.y - 1.9, e.z]);
     f.cable(m, n, 0.4, 0.12);
-  }
+  });
 }
 
 export function framesView(): THREE.Group {

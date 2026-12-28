@@ -388,10 +388,9 @@ export function crawler(f: Forge) {
 function start(f: Forge) {
   const near = (s: number, out: number, build: () => void) =>
     beside(f, s, SHACK.side * (canyonHalf(s) + out), 4, 0, build, true);
-  // The great ribbed dome behind the shack, and two low ones like pods.
+  // The great ribbed dome behind the shack, and a low one like a pod.
   near(SHACK.s + 82, 40, () => mineDome(f, 30, 61, 0.85));
   near(SHACK.s + 44, 50, () => mineDome(f, 17, 62, 1));
-  near(SHACK.s - 56, 36, () => mineDome(f, 13, 63, 0.75));
 }
 
 /* ── In the haze ───────────────────────────────────────────── */

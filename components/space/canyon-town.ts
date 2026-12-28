@@ -1,6 +1,6 @@
 /**
- * The town in the canyon (docs/specs/drive-canyon-race.md, "Where people live"): dark metal houses of
- * terraces under domes, blocks of old machinery people moved into, half domes out of the cliff with
+ * The town in the canyon (docs/specs/drive-canyon-race.md, "Where people live"): dark stacks of
+ * terraces under great flat domes with a market of sails and sheds below, blocks of old machinery people moved into, half domes out of the cliff with
  * walks between them, and thin towers. Asked 2026-12-28: "dark metal domes with terraces in some part
  * of the canyon, like a zone of inhabitation, and buildings inspired by the images I gave you". Where
  * they stand is lib/art/space-canyon-town.ts; the dome is the Mars Rally's (rally-mines.ts).
@@ -9,27 +9,28 @@
 import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
 import { besideCanyon, canyonAt, canyonProfile, faceAt } from '@/lib/art/space-canyon-land';
-import { decksOf, HOMES, type Home, homeOff } from '@/lib/art/space-canyon-town';
-import { beside, rail, settle, stairs, V } from './canyon-mine';
+import { HOMES, type Home, homeOff, ledgesOf, PITCHES } from '@/lib/art/space-canyon-town';
+import { CampForge, GOODS, settleCamp, shed, tent } from './canyon-camp';
+import { beside, rail, V } from './canyon-mine';
 import { Forge, halos, type Tone } from './copper';
 import { AIR } from './mars-air';
 import { chance } from './mars-land';
-import { mineDome } from './rally-mines';
 import { later } from './slices';
+import { stall } from './town-kit';
 
 /** Dark metal, brown where the dust lies on it. */
 export const DARK: Record<Tone, string> = {
-  sand: '#74634f',
-  copper: '#473a32',
-  burnt: '#322a26',
-  iron: '#1f1b19',
+  sand: '#5f4e3c',
+  copper: '#3d2f26',
+  burnt: '#2a201b',
+  iron: '#1a1512',
 };
 /** The machine blocks: the same metal under old orange paint. */
 const PAINTED: Record<Tone, string> = {
-  sand: '#7e5434',
-  copper: '#633a25',
-  burnt: '#3d2b22',
-  iron: '#221c19',
+  sand: '#6a4329',
+  copper: '#50301f',
+  burnt: '#33241c',
+  iron: '#1d1714',
 };
 
 const TAU = Math.PI * 2;
@@ -64,79 +65,225 @@ function panes(f: Forge, r: number, y: number, h: number, seed: number) {
   }
 }
 
-/** Three round decks one on the other, each a house with a walk round it, and a dome on top. */
-export function terraces(f: Forge, r: number, seed: number) {
-  const decks = decksOf(r);
+/** Small lights scattered over a face that looks to the way: most warm, a few pale. */
+function specks(
+  f: CampForge,
+  x: number,
+  [z0, z1]: number[],
+  [y0, y1]: number[],
+  n: number,
+  c: () => number,
+) {
+  for (let i = 0; i < n; i++) {
+    const at: [number, number, number] = [x, y0 + (y1 - y0) * c(), z0 + (z1 - z0) * c()];
+    const row = c() < 0.3;
+    const put = () => f.box([0.3, 0.34, row ? 3 + 4 * c() : 0.5 + 0.5 * c()], at, 'neon');
+    if (c() < 0.25) f.glowing('#ffe9c8', put);
+    else put();
+  }
+}
+
+/** A great flattened dome like a saucer: its belly, a thick rim with a line of light, plates over
+ * it and what grows on its top. Its middle is the rim's height. */
+export function saucer(f: CampForge, r: number, seed: number) {
   const c = chance(seed);
-  const seg = 36;
-  f.shaft([r * 1.2, r * 1.12, 12], [0, -11, 0], 'burnt', { seg, plate: 4 });
-  let low = 0.8;
-  decks.forEach((d, i) => {
-    const wall = d.r - r * 0.16;
-    const high = d.y - low;
-    f.shaft([wall * 1.02, wall, high], [0, low, 0], i === 1 ? 'copper' : 'burnt', {
-      seg,
-      plate: 3,
-    });
-    panes(f, wall * 1.012, low + high * 0.3, high * 0.42, seed + i);
-    // The deck: a saucer with a thick lip, wider than the wall under it.
-    f.turned(
-      [
-        [wall * 0.98, d.y - 1.5],
-        [d.r + 0.3, d.y - 0.75],
-        [d.r + 0.3, d.y - 0.75],
-        [d.r + 0.3, d.y],
-        [d.r + 0.3, d.y],
-        [0.01, d.y],
-      ],
-      [0, 0, 0],
-      i === 1 ? 'burnt' : 'copper',
-      { seg, plate: 3 },
+  const seg = 48;
+  f.turned(
+    [
+      [r * 0.3, -r * 0.42],
+      [r * 0.62, -r * 0.31],
+      [r * 0.86, -r * 0.17],
+      [r * 0.97, -r * 0.06],
+      [r * 0.97, -r * 0.06],
+      [r, -r * 0.04],
+      [r, r * 0.02],
+      [r, r * 0.02],
+      [r * 0.965, r * 0.035],
+    ],
+    [0, 0, 0],
+    'burnt',
+    { seg, plate: 3.4 },
+  );
+  f.turned(Forge.curve(r * 0.965, 0.36, 0.09, HALF, 12), [0, 0, 0], 'copper', { seg, plate: 3.8 });
+  f.hoop(r * 0.975, 0.16, r * 0.045, 'neon', 0, TAU, seg);
+  f.hoop(r * 0.9, 0.3, r * 0.15, 'iron', 0, TAU, seg);
+  f.hoop(r * 0.64, 0.3, r * 0.262, 'iron', 0, TAU, seg);
+  // Broken lines of lit rooms round the belly and the shoulder.
+  for (const [k, y, n] of [
+    [0.985, -0.075, 30],
+    [0.8, -0.215, 22],
+    [0.79, 0.225, 18],
+  ])
+    f.round(
+      n,
+      () => {
+        if (c() < 0.45) return;
+        f.box([0.4, 0.4, 1 + 1.6 * c()], [r * k, r * y, 0], 'neon');
+      },
+      seed + n,
     );
-    ring(f, d.r, d.y);
-    // Brackets under the lip.
-    f.round(14, () =>
-      f.bar(V(wall, d.y - high * 0.55, 0), V(d.r - 0.2, d.y - 0.9, 0), 0.3, 'iron'),
-    );
-    // What stands about on it: a flask, a bench, a lamp on a pole.
-    for (const k of [-1, 1]) {
-      const a = Math.PI + k * (0.7 + 0.7 * c());
-      const [x, z] = [Math.cos(a) * (d.r - 1), Math.sin(a) * (d.r - 1)];
-      f.bar(V(x, d.y, z), V(x, d.y + 4.2, z), 0.16, 'iron');
-      f.shaft([0.55, 0.35, 0.8], [x, d.y + 3.6, z], 'neon', { seg: 8 });
-      f.lamp(x, d.y + 3.8, z, 18, 1.1, 6);
-    }
-    low = d.y;
-  });
-  const top = decks[2];
-  f.at(0, top.y, 0, 0, () => mineDome(f, r * 0.5, seed, 0.72));
-  // Stairs along the wall up to the first deck, off the way, and from each deck to the next.
-  f.at(-decks[0].r - 1.5, 0, 0, HALF, () => stairs(f, -1, decks[0].y + 0.3, 0, 2.8, -1));
-  for (let i = 0; i < 2; i++) {
-    const [a, b] = [decks[i], decks[i + 1]];
-    const n = 9;
-    for (let k = 0; k < n; k++) {
-      const u = (k + 0.5) / n;
-      const at = Math.PI + (i ? -1 : 1) * (0.95 + u * 0.75);
-      const x = a.r - r * 0.16 + 0.9;
-      f.at(Math.cos(at) * x, a.y + (b.y - a.y) * u, Math.sin(at) * x, -at, () =>
-        f.box([1.9, 0.25, 1.5], [0, 0, 0], 'sand'),
+  // Boxes, hatches and vents over its top.
+  f.round(
+    13,
+    () => {
+      const u = 0.25 + 0.5 * c();
+      const y = r * 0.965 * 0.36 * Math.sqrt(1 - u * u);
+      f.box(
+        [1.4 + 2 * c(), 0.9 + c(), 1.4 + 2.4 * c()],
+        [r * 0.965 * u, y - 0.5, 0],
+        c() < 0.5 ? 'burnt' : 'iron',
+        { plate: 2 },
       );
-    }
-  }
-  // Flasks and a pipe behind, and a mast with a blinking light.
+    },
+    seed * 1.7,
+  );
+  const top = r * 0.345;
+  f.shaft([r * 0.2, r * 0.16, r * 0.07], [0, top - 0.4, 0], 'iron', { seg: 22 });
   for (const [x, z, h] of [
-    [r * 0.72, r * 0.95, r * 0.8],
-    [r * 0.95, -r * 0.7, r * 0.6],
-  ]) {
-    f.shaft([r * 0.17, r * 0.17, h], [x, -1, z], 'copper', { seg: 16, plate: 2 });
-    f.turned(Forge.curve(r * 0.17, 0.7, 0, HALF, 5), [x, h - 1, z], 'sand', { seg: 16 });
-    f.hoop(r * 0.18, 0.22, h * 0.55, 'iron', 0, TAU, 18);
+    [0, 0, 0.42],
+    [r * 0.1, r * 0.07, 0.24],
+    [-r * 0.06, -r * 0.11, 0.3],
+  ])
+    f.bar(V(x, top, z), V(x, top + r * h, z), 0.2, 'iron');
+  f.lamp(0, top + r * 0.43, 0, 12, 0.8, 5, 2.4);
+}
+
+/** A stack of dark ledges built one over the other against the rock, a market in the shade under the
+ * lowest, pale sails before it, and a great flat dome on top that leans out over everything. Asked
+ * 2026-12-28: "Show me those darkest flatter domes w terraces  to shacks n tents below". */
+export function terraces(f: CampForge, r: number, seed: number) {
+  const c = chance(seed);
+  const ledges = ledgesOf(r);
+  // The foot stands far back, so there is room under the first ledge.
+  f.box([r * 1.2, ledges[0].y + 11, r * 2.1], [r * 0.3, -11, 0], 'iron', { plate: 5 });
+  specks(f, -r * 0.31, [-r, r], [2.5, ledges[0].y - 2.5], 16, c);
+  ledges.forEach((l, i) => {
+    const next = ledges[i + 1]?.y ?? l.y + r * 0.24;
+    const high = next - l.y;
+    // The ledge itself: a thick lip with a dark line of light under it.
+    f.box(
+      [l.out + r * 0.8, 1.3, l.half * 2],
+      [(r * 0.8 - l.out) / 2, l.y - 1.3, 0],
+      i % 2 ? 'copper' : 'burnt',
+      { plate: 4 },
+    );
+    f.box([0.7, 2.2, l.half * 2 + 0.8], [-l.out - 0.1, l.y - 1.9, 0], 'iron', { plate: 6 });
+    rail(f, -l.out + 0.4, l.y, -l.half * 0.97, l.half * 0.97);
+    // The rooms behind it, in blocks that stand out and back, some hanging over the edge.
+    let z = -l.half * 0.96;
+    while (z < l.half * 0.9) {
+      const w = Math.min(l.half * 0.96 - z, r * (0.18 + 0.3 * c()));
+      const face = l.out - r * (0.2 + 0.2 * c());
+      const h = high * (0.72 + 0.34 * c());
+      const tone = (['burnt', 'iron', 'copper', 'burnt'] as const)[Math.floor(c() * 4)];
+      f.box([face + r * 0.8, h, w * 0.97], [(r * 0.8 - face) / 2, l.y - 0.2, z + w / 2], tone, {
+        plate: 3.4,
+        taper: 0.98,
+      });
+      if (c() < 0.55) {
+        // A wide dark window with the light on, under its own hood.
+        const lit = c() < 0.55;
+        f.box(
+          [0.5, high * 0.2, w * 0.6],
+          [-face - 0.05, l.y + high * 0.34, z + w / 2],
+          lit ? 'window' : 'iron',
+        );
+        f.box([1.3, 0.35, w * 0.7], [-face - 0.4, l.y + high * 0.57, z + w / 2], 'copper');
+      }
+      if (c() < 0.4)
+        f.box(
+          [2.2 + 2 * c(), 2 + 2 * c(), w * 0.4],
+          [-face - 0.8, l.y + high * 0.5 * c(), z + w * (0.25 + 0.5 * c())],
+          'copper',
+          { plate: 2 },
+        );
+      specks(
+        f,
+        -face - 0.2,
+        [z + 1, z + w - 1],
+        [l.y + 1.5, l.y + h - 0.8],
+        Math.round(w * 0.35),
+        c,
+      );
+      z += w;
+    }
+    // Struts under it, pipes down past it.
+    for (const k of [-0.8, -0.3, 0.35, 0.85]) {
+      const q = k * l.half;
+      f.bar(V(-l.out + 0.8, l.y - 1.4, q), V(-l.out * 0.45, l.y - high * 0.8, q), 0.5, 'iron');
+    }
+    f.lamp(-l.out + 1, l.y + 3, l.half * (c() - 0.5) * 1.4, 24, 0.8, 6);
+  });
+  for (const [k, w] of [
+    [-0.92, 0.8],
+    [0.5, 0.55],
+    [0.98, 1],
+  ])
+    f.pipe(
+      [
+        [-r * 0.5, r * 1.3, k * r],
+        [-r * 0.9, r * 1.1, k * r * 1.03],
+        [-r * 0.92, r * 0.5, k * r * 1.04],
+        [-r * 0.6, -3, k * r * 1.05],
+      ],
+      w,
+      'copper',
+      7,
+    );
+  // The neck and the dome, leaning out toward the way.
+  const y = ledges[3].y + r * 0.62;
+  f.shaft([r * 0.5, r * 0.36, r * 0.46], [-r * 0.05, ledges[3].y + r * 0.1, 0], 'iron', {
+    seg: 26,
+    plate: 3,
+  });
+  f.at(
+    -r * 0.12,
+    y,
+    r * 0.05,
+    new THREE.Quaternion().setFromEuler(new THREE.Euler((c() - 0.5) * 0.05, 0, 0.05)),
+    () => saucer(f, r * 0.96, seed + 1),
+  );
+  if (r > 22)
+    f.at(r * 0.12, y - r * 0.14, (c() < 0.5 ? -1 : 1) * r * 1.02, 0, () => {
+      f.shaft([r * 0.2, r * 0.14, r * 0.5], [0, -r * 0.62, 0], 'iron', { seg: 18, plate: 3 });
+      saucer(f, r * 0.44, seed + 2);
+    });
+  market(f, r, seed);
+}
+
+/** The market under the first ledge and before it: long pale sails, stalls, tents and shacks. */
+function market(f: CampForge, r: number, seed: number) {
+  const c = chance(seed + 77);
+  const y = ledgesOf(r)[0].y - 2;
+  const dyes = ['beige', 'linen', 'beige', 'faded'] as const;
+  for (let i = 0; i < 4; i++) {
+    const [a, b] = [r * (-1.08 + 0.54 * i), r * (-1.08 + 0.54 * i + 0.5)];
+    const [low, out] = [3.7 + 1.3 * c(), -r * (1.12 + 0.05 * c()) - 1.5];
+    f.sail(
+      [V(-r * 0.98, y, a), V(-r * 0.98, y - 0.6, b), V(out, low, b + 1), V(out, low + 0.7, a - 1)],
+      1.6,
+      dyes[(i + seed) % 4],
+    );
+    for (const z of [a - 1, b + 1]) f.bar(V(out, -3, z), V(out, low + 1, z), 0.22, 'iron');
   }
-  const peak = top.y + r * 0.42;
-  f.bar(V(r * 0.12, peak, 0), V(r * 0.12, peak + r * 0.75, 0), 0.24, 'iron');
-  f.bar(V(r * 0.12, peak + r * 0.5, -1.6), V(r * 0.12, peak + r * 0.54, 1.6), 0.14, 'iron');
-  f.lamp(r * 0.12, peak + r * 0.76, 0, 12, 0.8, 5, 2.4);
+  for (let i = 0; i < 5; i++) {
+    const z = r * (-0.9 + 0.45 * i) + 2 * (c() - 0.5);
+    const x = -r * (0.62 + 0.2 * c());
+    if (i % 5 === 3) f.at(x - 1, 0, z, 0, () => tent(f, 3.2 + c(), 4.6 + c(), seed + i));
+    else if (i % 5 === 1) f.at(x + 1, 0, z, 0, () => shed(f, 5 + 2 * c(), seed + i));
+    else
+      f.at(x, 0, z, Math.PI, () =>
+        f.at(0, 0, 0, 0, () => stall(f, dyes[(i + 1) % 4], GOODS, seed + i)),
+      );
+  }
+  // Lamps on a wire all along it.
+  const n = Math.round(r * 0.55);
+  for (let i = 0; i <= n; i++) {
+    const z = r * (-1 + (2 * i) / n);
+    const sag = 0.7 * Math.sin((i / n) * Math.PI * 4) ** 2;
+    f.shaft([0.22, 0.32, 0.5], [-r * 0.9, y - 1 - sag, z], 'neon', { seg: 7 });
+    if (i % 3 === 1) f.lamp(-r * 0.9, y - 1.4 - sag, z, 20, 1.3, 3.6);
+  }
 }
 
 /** A tall block of old machinery on legs, leaning a little, with balconies, pipes and lit rooms. */
@@ -227,7 +374,7 @@ export function works(f: Forge, r: number, seed: number) {
 }
 
 /** Half a dome out of the rock on a round balcony, props under it. */
-export function cliffHome(f: Forge, r: number, seed: number) {
+export function cliffHome(f: CampForge, r: number, seed: number) {
   f.turned(
     [
       [r * 0.3, -r * 0.55],
@@ -244,7 +391,7 @@ export function cliffHome(f: Forge, r: number, seed: number) {
   ring(f, r * 1.17, 0, 0);
   f.shaft([r * 0.9, r * 0.88, r * 0.42], [0, 0, 0], 'copper', { seg: 30, plate: 3 });
   panes(f, r * 0.9, r * 0.12, r * 0.2, seed);
-  f.at(0, r * 0.4, 0, 0, () => mineDome(f, r * 0.84, seed, 0.62));
+  f.at(0, r * 0.52, 0, 0, () => saucer(f, r * 1.12, seed));
   for (const z of [-0.7, 0, 0.7])
     f.bar(V(-r * 0.8, -1, z * r), V(r * 0.5, -r * 1.3, z * r * 0.8), 0.6, 'iron');
   f.lamp(-r * 1.05, 3.4, 0, 26, 1.4, 8);
@@ -374,11 +521,11 @@ export function townView(): THREE.Group {
   const group = new THREE.Group();
   group.position.y = MARS_GROUND;
   const spills: Forge['spills'] = [];
-  const lot = (name: string, tones: Record<Tone, string>, build: (f: Forge) => void) =>
+  const lot = (name: string, tones: Record<Tone, string>, build: (f: CampForge) => void) =>
     later(() => {
-      const f = new Forge(false, tones);
+      const f = new CampForge(tones);
       build(f);
-      spills.push(...settle(group, f, name));
+      spills.push(...settleCamp(group, f, name));
     });
   const make = { terraces, works, spire };
   // By yard, so what is behind you is not drawn.
@@ -405,6 +552,14 @@ export function townView(): THREE.Group {
           }
         });
       }
+  lot('camps', DARK, (f) => {
+    for (const p of PITCHES)
+      beside(f, p.s, p.off, 0, (p.side > 0 ? 0 : Math.PI) + p.turn, () => {
+        if (p.what === 'tent') tent(f, 3.4 + (p.seed % 3) * 0.5, 5 + (p.seed % 4) * 0.4, p.seed);
+        else if (p.what === 'shed') shed(f, 5 + (p.seed % 3), p.seed);
+        else f.at(0, 0, 0, Math.PI, () => stall(f, p.seed % 2 ? 'beige' : 'faded', GOODS, p.seed));
+      });
+  });
   lot('walks', DARK, walks);
   later(() => group.add(halos(spills, AIR.uAirT)));
   return group;

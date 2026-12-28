@@ -8,7 +8,7 @@ import {
   TOWN,
   wallFoot,
 } from './space-canyon-land';
-import { decksOf, HOMES, homeOff, TOWNSFOLK } from './space-canyon-town';
+import { HOMES, homeOff, ledgesOf, PITCHES, TOWNSFOLK } from './space-canyon-town';
 
 const ground = HOMES.filter((h) => h.kind !== 'cliff');
 
@@ -33,10 +33,11 @@ it('leaves the bridges their walls', () => {
     for (const t of TOWN) expect(b.s < t.from - 30 || b.s > t.to + 30).toBe(true);
 });
 
-it('steps its terraces in as they go up', () => {
-  const d = decksOf(20);
+it('stacks its ledges, each shorter than the one below, with room for a market under the first', () => {
+  const d = ledgesOf(20);
+  expect(d[0].y).toBeGreaterThan(6);
   for (let i = 1; i < d.length; i++) {
-    expect(d[i].r).toBeLessThan(d[i - 1].r);
+    expect(d[i].half).toBeLessThan(d[i - 1].half);
     expect(d[i].y).toBeGreaterThan(d[i - 1].y + 4);
   }
 });
@@ -48,5 +49,13 @@ it('has people on the terraces, unarmed, out of the way of the race', () => {
     const { s, off } = onCanyon(w.at[0], w.at[2]);
     expect(Math.abs(off)).toBeGreaterThan(canyonEdge(s) - 1);
     expect(canyonHold(w.at[0], w.at[2], 0)).not.toBeNull();
+  }
+});
+
+it('pitches tents, sheds and stalls on the sand before the stacks, off the way', () => {
+  expect(new Set(PITCHES.map((p) => p.what)).size).toBe(3);
+  for (const p of PITCHES) {
+    expect(Math.sign(p.off)).toBe(p.side);
+    expect(Math.abs(p.off)).toBeGreaterThan(canyonEdge(p.s) + 5);
   }
 });

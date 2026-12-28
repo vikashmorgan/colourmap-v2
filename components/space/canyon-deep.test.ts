@@ -43,6 +43,23 @@ describe('the old mine past its works', () => {
     expect(now.filter((p, i) => p.distanceTo(was[i]) > 3).length).toBeGreaterThan(12);
   });
 
+  it('swings the bucket you go under, and it hangs still again after a while', () => {
+    const lean = (you: number | null) => {
+      let most = 0;
+      for (let t = 0; t < 4; t += 0.05) {
+        v.update(t, 0.05, you);
+        for (const o of moving.children) most = Math.max(most, Math.abs(o.rotation.x));
+      }
+      return most;
+    };
+    // The wheel and the train do not lean, so what is left are the buckets.
+    v.update(0, 60, null);
+    const calm = lean(null);
+    expect(lean((CABLE.from + CABLE.to) / 2)).toBeGreaterThan(calm + 0.15);
+    v.update(4, 60, null);
+    expect(lean(null)).toBeCloseTo(calm, 1);
+  });
+
   it('has its side tunnels in the cave', () => {
     for (const p of PORTALS) expect(inCave(p.s)).toBeGreaterThan(0);
     expect(v.group.children.some((o) => o.userData.canyon === 'deep')).toBe(true);

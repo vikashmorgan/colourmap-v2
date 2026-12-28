@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { MARS_SUN, MARS_WIND, marsStorm, stormFront } from '@/lib/art/mars-light';
 import { hourAt, SUN_UP } from '@/lib/art/mars-night';
 import { MARS_GROUND } from '@/lib/art/space';
+import { BLACK, BLACK_WAY } from '@/lib/art/space-canyon-dark';
 
 /** Shared by everything over Mars: the sun, how thick the dust is, where its front stands, and the
  * time. */
@@ -36,6 +37,11 @@ export const AIR = {
   uCanyon: { value: 0 },
   /** How deep in the old mine you are, where the dust has little light to show. */
   uMine: { value: 0 },
+  /** 1 while the mine's dark passage can be seen: it lets no light through but yours. */
+  uBlack: { value: 0 },
+  /** Your lamp in there: where it is and how strongly it burns, and which way it shines. */
+  uLamp: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uLampTo: { value: new THREE.Vector3(0, 0, 1) },
 };
 
 /** Moves the air on. `night` is how far into the night it is (lib/art/mars-night.ts nightAt); a place
@@ -111,10 +117,37 @@ export function skyToward(d: THREE.Vector3, at: THREE.Vector3, out: THREE.Color)
   return out.setRGB(r, g, b, THREE.LinearSRGBColorSpace);
 }
 
+const f1 = (n: number) => n.toFixed(1);
+/** The dark passage (docs/specs/drive-canyon-race.md, "What you feel in the mine"): how black a place
+ * is, and what your lamp shows of it. */
+const BLACK_GLSL = `
+  float blackAt(vec3 p){
+    float best = 130.0; float s = -1.0; vec2 a; vec2 b; float t; float d;
+    ${BLACK_WAY.slice(1)
+      .map((q, i) => {
+        const o = BLACK_WAY[i];
+        return `a = vec2(${o.at.map(f1).join(', ')}); b = vec2(${q.at.map(f1).join(', ')}) - a;
+    t = dot(p.xz - a, b) / dot(b, b); d = distance(p.xz, a + b * clamp(t, 0.0, 1.0));
+    if (d < best) { best = d; s = ${f1(o.s)} + ${f1(q.s - o.s)} * clamp(t, 0.0, 1.0); }`;
+      })
+      .join('\n    ')}
+    return smoothstep(${f1(BLACK.from)}, ${f1(BLACK.from + BLACK.edge)}, s) * smoothstep(${f1(BLACK.to)}, ${f1(BLACK.to - BLACK.edge)}, s);
+  }
+  vec3 inTheDark(vec3 c, vec3 p){
+    float k = blackAt(p);
+    if (k <= 0.0) return c;
+    vec3 v = p - uLamp.xyz; float d = length(v); v /= max(d, 0.01);
+    float cone = smoothstep(0.80, 0.985, dot(v, uLampTo)) / (1.0 + d * d / 5200.0);
+    float close = 0.55 * exp(-d / 9.0);
+    vec3 lit = vec3(1.18, 0.98, 0.72) * (cone + close) * uLamp.w;
+    return c * mix(vec3(1.0), 0.016 + lit, k);
+  }`;
+
 /** Colours here are the screen's own (after tone mapping), so sky and haze always meet. */
 export const AIR_GLSL = `
   uniform vec3 uSun; uniform float uStorm; uniform float uAirT; uniform float uFront;
-  uniform float uNight; uniform float uSunset; uniform float uGreen; uniform float uMoon; uniform float uDusk; uniform float uGloom; uniform float uLate; uniform float uCanyon; uniform float uMine;
+  uniform float uNight; uniform float uSunset; uniform float uGreen; uniform float uMoon; uniform float uDusk; uniform float uGloom; uniform float uLate; uniform float uCanyon; uniform float uMine; uniform float uBlack; uniform vec4 uLamp; uniform vec3 uLampTo;
+  ${BLACK_GLSL}
   // A colour painted for the day, as this hour leaves it. Lamps and fire do not need it.
   vec3 marsLit(vec3 c){ return c * mix(mix(vec3(1.0), ${glsl(DIM.night)}, uNight), ${glsl(DIM.dusk)}, uSunset) * mix(vec3(1.0), ${glsl(DIM.green)}, uGreen); }
   float stormHere(){ return uStorm * smoothstep(-500.0, 900.0, -dot(cameraPosition.xz, vec2(${MARS_WIND[0]}, ${MARS_WIND[1]})) - uFront); }
@@ -167,7 +200,7 @@ export const AIR_GLSL = `
     c = mix(c, late, uLate);
     // Over the canyon: dust hung in full sun, pale down low and still warm straight up.
     if (uCanyon > 0.0) {
-      vec3 dust = mix(mix(vec3(0.80, 0.63, 0.46), vec3(0.98, 0.82, 0.58), az), mix(vec3(0.72, 0.55, 0.41), vec3(0.84, 0.64, 0.45), az), smoothstep(0.02, 0.62, h));
+      vec3 dust = mix(mix(vec3(0.78, 0.60, 0.40), vec3(0.98, 0.80, 0.52), az), mix(vec3(0.68, 0.51, 0.34), vec3(0.84, 0.63, 0.40), az), smoothstep(0.02, 0.62, h));
       dust += vec3(0.30, 0.22, 0.12) * pow(s, 7.0);
       // At night only a little of it shows, and the stars come through.
       c = mix(c, marsLit(dust), uCanyon * 0.92 * (1.0 - 0.5 * uLate) * (1.0 - 0.75 * max(uNight, uGreen)));
@@ -199,13 +232,14 @@ export const AIR_GLSL = `
     // Clear for the first few hundred metres, so what is near stays crisp; then it builds.
     float far = l * l / (l + 700.0);
     float st = stormHere();
-    float od = uCanyon * 0.0011 * far + far * (0.00024 + 0.00016 * st) + 0.0007 * (1.0 + 1.6 * st) * exp(-y0 / H) * pool * far / max(l, 1.0);
+    float od = uCanyon * 0.0019 * far + far * (0.00024 + 0.00016 * st) + 0.0007 * (1.0 + 1.6 * st) * exp(-y0 / H) * pool * far / max(l, 1.0);
     return 1.0 - exp(-od);
   }
   vec3 marsAir(vec3 col, vec3 wp){
     vec3 d = normalize(wp - cameraPosition);
     d.y = max(d.y, 0.015);
-    return mix(col, marsSky(normalize(d)) * mix(vec3(1.0), vec3(0.34, 0.27, 0.22), uMine), marsHaze(wp));
+    vec3 c = mix(col, marsSky(normalize(d)) * mix(vec3(1.0), vec3(0.34, 0.27, 0.22), uMine), marsHaze(wp));
+    return uBlack > 0.0 ? inTheDark(c, wp) : c;
   }
 `;
 

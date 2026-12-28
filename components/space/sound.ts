@@ -105,7 +105,7 @@ function makeContext(): Ctx | null {
 }
 
 /** Sounds that still play when the cap is reached. */
-const LOUD = new Set<CueKind>(['boom', 'bigBoom', 'shockwave', 'hitYou', 'sonic']);
+const LOUD = new Set<CueKind>(['boom', 'bigBoom', 'shockwave', 'hitYou', 'sonic', 'blast']);
 
 /** Where the recordings are. */
 export const SAMPLES_AT = '/sounds/space/';
@@ -133,6 +133,12 @@ export const TAKES: Record<CueKind, string[]> = {
   chime: ['chime-1'],
   radio: ['radio-1'],
   jam: ['jam-1'],
+  drip: ['drip-1', 'drip-2'],
+  creak: ['creak-1', 'creak-2'],
+  chain: ['chain-1', 'chain-2'],
+  pick: ['pick-1', 'pick-2', 'pick-3'],
+  siren: ['siren-1'],
+  blast: ['blast-1'],
 };
 
 /** Your engine's two loops: the hum, and the fire of the boost. */
@@ -193,10 +199,19 @@ export const SEND: Record<CueKind, number> = {
   chime: 0.35,
   radio: 0,
   jam: 0.1,
+  drip: 0.8,
+  creak: 0.6,
+  chain: 0.6,
+  pick: 0.7,
+  siren: 0.9,
+  blast: 0.8,
 };
 
+/** The echo's level out in the open, and in the depth of a cave. */
+const ECHO = { open: 0.55, cave: 1.15 };
+
 /** A dark, wide reverb: a stereo impulse of decaying noise, low end rolled off. */
-function makeVerb(ctx: Ctx, into: AudioNode): GainNode {
+function makeVerb(ctx: Ctx, into: AudioNode): { send: GainNode; back: GainNode } {
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * VERB_TAIL);
   const ir = ctx.createBuffer(2, len, sr);
@@ -220,13 +235,13 @@ function makeVerb(ctx: Ctx, into: AudioNode): GainNode {
   const send = ctx.createGain();
   send.gain.value = 1;
   const back = ctx.createGain();
-  back.gain.value = 0.55;
+  back.gain.value = ECHO.open;
   send.connect(hp);
   hp.connect(conv);
   conv.connect(lp);
   lp.connect(back);
   back.connect(into);
-  return send;
+  return { send, back };
 }
 
 export class SpaceSound {
@@ -234,6 +249,10 @@ export class SpaceSound {
   private master: GainNode | null = null;
   /** The shared echo of the hull and the dark: a reverb every sound can send into. */
   private verb: GainNode | null = null;
+  /** How loud that echo comes back, and how much of your engine goes into it: more in a cave. */
+  private back: GainNode | null = null;
+  private roar: GainNode | null = null;
+  private deep = 0;
   private noise: AudioBuffer | null = null;
   private space: AudioScheduledSourceNode[] = [];
   private samples = new Map<string, AudioBuffer>();
@@ -286,7 +305,13 @@ export class SpaceSound {
       this.musicBus = ctx.createGain();
       this.musicBus.gain.value = this.musicChoice === 'off' ? 0 : MUSIC_MIX;
       this.musicBus.connect(limit);
-      this.verb = makeVerb(ctx, this.master);
+      const { send, back } = makeVerb(ctx, this.master);
+      this.verb = send;
+      this.back = back;
+      this.roar = ctx.createGain();
+      this.roar.gain.value = 0;
+      this.roar.connect(send);
+      this.deep = 0;
       const len = ctx.sampleRate;
       this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -337,6 +362,15 @@ export class SpaceSound {
     // Kept under the guns and booms: a bed, not a drone.
     hum?.gain.gain.setTargetAtTime(tone.gain * 0.6, t, 0.2);
     this.loops.get('thrust')?.gain.gain.setTargetAtTime(tone.rumble * 0.5, t, 0.3);
+  }
+
+  /** How deep in a cave you are, 0 to 1, every frame: there everything rings, your engine too. */
+  cave(deep: number) {
+    if (!this.ctx || Math.abs(deep - this.deep) < 0.02) return;
+    this.deep = deep;
+    const t = this.ctx.currentTime;
+    this.back?.gain.setTargetAtTime(ECHO.open + (ECHO.cave - ECHO.open) * deep, t, 0.25);
+    this.roar?.gain.setTargetAtTime(0.7 * deep, t, 0.25);
   }
 
   /** Plays one cue. Returns whether it played (not before its recording has loaded). */
@@ -409,6 +443,8 @@ export class SpaceSound {
     this.ctx = null;
     this.master = null;
     this.verb = null;
+    this.back = null;
+    this.roar = null;
     this.musicBus = null;
     this.song = null;
   }
@@ -441,6 +477,7 @@ export class SpaceSound {
     gain.gain.value = 0;
     source.connect(gain);
     gain.connect(this.master);
+    if (this.roar) gain.connect(this.roar);
     source.start();
     this.loops.set(name, { source, gain });
   }

@@ -8,6 +8,9 @@
 
 import { type BattleEvent, BOOST, CRUISE, type RallyNews, type Vec3 } from './space';
 
+/** What is heard only down in the canyon's mine (lib/art/space-canyon-sound.ts). */
+export type MineKind = 'drip' | 'creak' | 'chain' | 'pick' | 'siren' | 'blast';
+
 export type CueKind =
   | 'laser'
   | 'cannon'
@@ -29,7 +32,8 @@ export type CueKind =
   | 'warp'
   | 'chime'
   | 'radio'
-  | 'jam';
+  | 'jam'
+  | MineKind;
 
 export interface Cue {
   kind: CueKind;

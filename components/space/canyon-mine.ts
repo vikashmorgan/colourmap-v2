@@ -40,7 +40,7 @@ import {
   wallHigh,
 } from '@/lib/art/space-canyon-land';
 import { canyonLight, vaultAt } from './canyon-land';
-import { copperSkin, Forge, halos, type Tone } from './copper';
+import { copperSkin, Forge, halos, type Paint, type Tone } from './copper';
 import { AIR, inAir } from './mars-air';
 import { chance } from './mars-land';
 import { flagsAt, gateLines } from './rally-way';
@@ -152,6 +152,57 @@ export function beside(
 
 /** Letters as strokes on a board one wide and 1.5 high, each with small feet, as on old signs. */
 const LETTERS: Record<string, [number, number, number, number][]> = {
+  A: [
+    [0, 0, 0.5, 1.5],
+    [0.5, 1.5, 1, 0],
+    [0.2, 0.55, 0.8, 0.55],
+    [-0.12, 0, 0.18, 0],
+    [0.82, 0, 1.12, 0],
+  ],
+  F: [
+    [0.1, 0, 0.1, 1.5],
+    [-0.05, 1.5, 0.9, 1.5],
+    [0.1, 0.78, 0.65, 0.78],
+    [-0.05, 0, 0.3, 0],
+    [0.9, 1.5, 0.9, 1.25],
+  ],
+  O: [
+    [0.3, 0, 0.7, 0],
+    [0.7, 0, 1, 0.4],
+    [1, 0.4, 1, 1.1],
+    [1, 1.1, 0.7, 1.5],
+    [0.7, 1.5, 0.3, 1.5],
+    [0.3, 1.5, 0, 1.1],
+    [0, 1.1, 0, 0.4],
+    [0, 0.4, 0.3, 0],
+  ],
+  P: [
+    [0.1, 0, 0.1, 1.5],
+    [-0.05, 1.5, 0.65, 1.5],
+    [0.65, 1.5, 0.92, 1.3],
+    [0.92, 1.3, 0.92, 0.95],
+    [0.92, 0.95, 0.65, 0.72],
+    [0.65, 0.72, 0.1, 0.72],
+    [-0.05, 0, 0.3, 0],
+  ],
+  S: [
+    [0.95, 1.25, 0.7, 1.5],
+    [0.7, 1.5, 0.3, 1.5],
+    [0.3, 1.5, 0.05, 1.2],
+    [0.05, 1.2, 0.2, 0.9],
+    [0.2, 0.9, 0.8, 0.65],
+    [0.8, 0.65, 0.95, 0.35],
+    [0.95, 0.35, 0.7, 0],
+    [0.7, 0, 0.3, 0],
+    [0.3, 0, 0.05, 0.25],
+  ],
+  T: [
+    [0.5, 0, 0.5, 1.5],
+    [0, 1.5, 1, 1.5],
+    [0, 1.5, 0, 1.25],
+    [1, 1.5, 1, 1.25],
+    [0.3, 0, 0.7, 0],
+  ],
   C: [
     [0.95, 1.2, 0.7, 1.5],
     [0.7, 1.5, 0.3, 1.5],
@@ -233,7 +284,14 @@ const LETTERS: Record<string, [number, number, number, number][]> = {
 export const MINE_NAME = 'DRY LUCK MINE';
 
 /** Words on the wall facing -x, `h` high, from the middle. (Seen from there, +z is to the right.) */
-function words(f: Forge, text: string, h: number, x: number, y: number) {
+export function words(
+  f: Forge,
+  text: string,
+  h: number,
+  x: number,
+  y: number,
+  paint: Paint = 'iron',
+) {
   const k = h / 1.5;
   const step = 1.42 * k;
   const from = (-(text.length - 1) * step - k) / 2;
@@ -243,7 +301,7 @@ function words(f: Forge, text: string, h: number, x: number, y: number) {
         V(x, y + b * k, from + i * step + a * k),
         V(x, y + e * k, from + i * step + d * k),
         h * 0.1,
-        'iron',
+        paint,
       );
   });
 }
@@ -599,7 +657,7 @@ export const WORKINGS: { s: number; side: Side; kind: 'shed' | 'tower' | 'chute'
   { s: 1840, side: -1, kind: 'shed' },
   { s: 2130, side: -1, kind: 'tower' },
   { s: 2290, side: 1, kind: 'shed' },
-  { s: 4640, side: 1, kind: 'shed' },
+  { s: 4730, side: 1, kind: 'shed' },
   { s: 4880, side: -1, kind: 'tower' },
   { s: 5140, side: -1, kind: 'chute' },
   { s: 5290, side: -1, kind: 'shed' },

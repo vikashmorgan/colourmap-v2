@@ -7,20 +7,27 @@
 import * as THREE from 'three';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
+import { BLACK, blackAt } from '@/lib/art/space-canyon-dark';
 import { canyonHalf, hallAt, inCave, onCanyon, SCREE, wallHigh } from '@/lib/art/space-canyon-land';
-import { type Rally, yourRacer } from '@/lib/art/space-rally';
+import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
 import { capsulesView } from './canyon-capsules';
 import { CanyonCast } from './canyon-cast';
 import { crowd } from './canyon-crowd';
 import { type DeepView, deepView } from './canyon-deep';
+import { exitView } from './canyon-exit';
 import { framesView } from './canyon-frames';
 import { caveGlow } from './canyon-glow';
 import { hulksView } from './canyon-hulks';
+import { type LampsView, lampsView } from './canyon-lamps';
 import { canyonRock, MIRROR } from './canyon-land';
 import { linesView } from './canyon-lines';
 import { type MineView, mineView } from './canyon-mine';
+import { type MinersView, minersView } from './canyon-miners';
+import { passageView } from './canyon-passage';
 import { onBike } from './canyon-riders';
+import { startView } from './canyon-start';
 import { townView } from './canyon-town';
+import { type VeinsView, veinsView } from './canyon-veins';
 import { wreckView } from './canyon-wreck';
 import { AIR } from './mars-air';
 import { DUST, RacePack } from './race-pack';
@@ -45,8 +52,13 @@ export class CanyonView {
   readonly group = new THREE.Group();
   /** 0..1: how deep in the cave the camera is, for the scene's own lights. */
   dark = 0;
+  /** How far along the loop you are when you are down in it, for what you hear; else null. */
+  along: number | null = null;
   private mine: MineView | null = null;
   private deep: DeepView | null = null;
+  private lamps: LampsView | null = null;
+  private veins: VeinsView | null = null;
+  private miners: MinersView | null = null;
   private pack: RacePack | null = null;
   private cast: CanyonCast | null = null;
   private you = new THREE.Vector3();
@@ -69,10 +81,25 @@ export class CanyonView {
       return this.deep.group;
     });
     lot(framesView);
+    lot(() => {
+      this.lamps = lampsView();
+      return this.lamps.group;
+    });
+    lot(() => {
+      this.veins = veinsView();
+      return this.veins.mesh;
+    });
+    lot(() => {
+      this.miners = minersView();
+      return this.miners.group;
+    });
     lot(wreckView);
     lot(hulksView);
     lot(linesView);
     lot(townView);
+    lot(startView);
+    lot(exitView);
+    lot(passageView);
     lot(capsulesView);
     lot(crowd);
     lot(() => {
@@ -104,10 +131,35 @@ export class CanyonView {
     for (const m of this.mirrors)
       m.visible = canyon > 0.3 && s > MIRROR.from - 170 && s < MIRROR.to - 45;
     this.mine?.update(rally && rally.phase === 'race' ? yourRacer(rally).next : -1);
-    if (this.dark > 0) this.deep?.update(t);
+    const you = rally ? yourRacer(rally) : null;
+    const place = you ? onCanyon(you.pos[0], you.pos[2]).s : s;
+    this.along = canyon > 0.3 ? place : null;
+    this.shine(you, canyon, s, place, camera);
+    if (this.dark > 0) this.deep?.update(t, dt, you ? place : null);
+    const inside = this.dark > 0;
+    if (this.lamps) this.lamps.group.visible = inside;
+    if (this.veins) this.veins.mesh.visible = inside;
+    if (inside) {
+      this.lamps?.update(t);
+      this.veins?.update(place);
+    }
+    this.miners?.update(t, dt, you ? place : null, s);
     this.pack?.update(rally, t, dt, tall);
-    if (rally) this.you.set(...yourRacer(rally).pos);
+    if (you) this.you.set(...you.pos);
     else this.you.copy(camera.position);
     this.cast?.update(t, camera.position, this.you);
+  }
+
+  /** Your own lamp in the dark passage: on your racer, or on whatever you look out of. */
+  private shine(you: Racer | null, canyon: number, s: number, place: number, camera: THREE.Camera) {
+    const seen = canyon > 0 && s > BLACK.from - 450 && s < BLACK.to + 500;
+    AIR.uBlack.value = seen ? 1 : 0;
+    const to = AIR.uLampTo.value;
+    if (you) to.set(Math.sin(you.yaw), -0.05, Math.cos(you.yaw)).normalize();
+    else camera.getWorldDirection(to);
+    const at = you ? this.you.set(...you.pos) : camera.position;
+    // It comes on a little before the dark does.
+    const on = seen ? Math.max(blackAt(place), blackAt(place + 40)) : 0;
+    AIR.uLamp.value.set(at.x + to.x * 1.5, at.y + 1.2, at.z + to.z * 1.5, on);
   }
 }

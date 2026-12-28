@@ -13,7 +13,7 @@ describe('the town in the canyon', () => {
     v.traverse((o) => {
       if (typeof o.userData.canyon === 'string') names.add(o.userData.canyon);
     });
-    expect(names).toEqual(new Set(['homes', 'works', 'walks']));
+    expect(names).toEqual(new Set(['homes', 'camps', 'works', 'walks']));
   });
 
   it('leaves the way free, and is light enough', () => {

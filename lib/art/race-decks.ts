@@ -43,7 +43,7 @@ export const CANYON_DECKS: Deck[] = [
   { id: 'long pipe', kind: 'pipe', from: 1905, to: 2055, off: [32, 40], high: 9 },
   { id: 'grave pipe', kind: 'pipe', from: 2632, to: 2850, off: [-54, -50], high: 12 },
   { id: 'mine road', kind: 'road', from: 3632, to: 3850, off: [-36, -40], high: 10 },
-  { id: 'west pipe', kind: 'pipe', from: 4835, to: 5048, off: [28, 40], high: 10 },
+  { id: 'west pipe', kind: 'pipe', from: 4950, to: 5096, off: [-28, -31], high: 10 },
   { id: 'last road', kind: 'road', from: 5500, to: 5690, off: [-36, -32], high: 12 },
 ];
 

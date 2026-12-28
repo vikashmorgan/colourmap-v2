@@ -78,6 +78,7 @@ import {
   wingSlot,
 } from '@/lib/art/space';
 import { SHIELD_MAX, WAVE_KILLS } from '@/lib/art/space-arms';
+import { MineSound } from '@/lib/art/space-canyon-sound';
 import {
   DEFAULT_SPACE_DESIGN,
   type SpaceCategoryId,
@@ -503,6 +504,8 @@ export class SpaceScene {
    * for you at the tunnel's end, and seconds before its start can take you in again. */
   private rallyView: RallyView | null = null;
   private canyonView: CanyonView | null = null;
+  /** What the old mine sounds like where you are. */
+  private mineSound = new MineSound();
   rally: Rally | null = null;
   private rallyNext = false;
   /** Which of the two races on Mars it is: the rally, or the one in the canyon. */
@@ -1581,7 +1584,7 @@ export class SpaceScene {
         else if (entersCanyon(before, you.pos)) this.startRally(undefined, 'canyon');
       }
     }
-    this.hear();
+    this.hear(dt);
     for (const e of this.battle.events) {
       if (e.type === 'travel') {
         this.onEvent(e);
@@ -2303,7 +2306,7 @@ export class SpaceScene {
   }
 
   /** This frame's events as sound, heard from your ship, and your engine's hum. */
-  private hear() {
+  private hear(dt: number) {
     const you = this.battle.crafts.find((c) => c.player);
     this.sound.music(fightHeat(this.battle.crafts, you));
     if (!this.sound.playing) return;
@@ -2314,6 +2317,13 @@ export class SpaceScene {
       if (cue) this.sound.play(cue);
     }
     const falling = this.tunnelAt >= 0 || this.leavingAt >= 0;
+    const mine = this.place === 'mars' && !falling && !this.showing ? this.canyonView : null;
+    this.sound.cave(mine?.dark ?? 0);
+    for (const cue of this.mineSound.step(mine?.along ?? null, dt)) {
+      this.sound.play(cue);
+      // The blast far down the mine comes through the rock.
+      if (cue.kind === 'blast') this.shake = Math.max(this.shake, 0.3);
+    }
     this.sound.engine(
       engineTone(
         falling ? BOOST : this.showing ? 0 : you.speed,

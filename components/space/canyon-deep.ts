@@ -33,8 +33,8 @@ export function railAt(s: number, d = 0): THREE.Vector3 {
   const [x, z] = besideCanyon(s, off);
   return V(x, canyonProfile(s, canyonHalf(s)) + 9 + Math.sin(s * 0.021), z);
 }
-/** The cable the buckets hang from, high over the left of the way. */
-export const CABLE = { from: 3596, to: 3934, off: 31, every: 42 };
+/** The cable the buckets hang from, high over the middle of the way, between the pillars. */
+export const CABLE = { from: 3596, to: 3934, off: 0, every: 42 };
 export function cableAt(s: number): THREE.Vector3 {
   const [x, z] = besideCanyon(s, CABLE.off);
   const u = ((s - CABLE.from) / CABLE.every) % 1;
@@ -159,7 +159,8 @@ function parts() {
 
 export interface DeepView {
   group: THREE.Group;
-  update(t: number): void;
+  /** `you` is how far along the loop you race, or null: the buckets swing as you go under them. */
+  update(t: number, dt?: number, you?: number | null): void;
 }
 
 export function deepView(): DeepView {
@@ -223,9 +224,10 @@ export function deepView(): DeepView {
 
   later(() => group.add(halos(spills, AIR.uAirT)));
   const run = LINE.to - LINE.from - 12;
+  const swing = buckets.map(() => 0);
   const view: DeepView = {
     group,
-    update(t) {
+    update(t, dt = 0, you = null) {
       train.forEach((car, i) => {
         // In at one end, and a while later out of the other.
         const d = ((t * 24) % (run + 150)) - i * 6;
@@ -240,8 +242,10 @@ export function deepView(): DeepView {
       buckets.forEach((b, i) => {
         const s = CABLE.from + ((t * 5 + (i * long) / buckets.length) % long);
         b.position.copy(cableAt(s));
-        b.rotation.z = 0.07 * Math.sin(t * 1.1 + i * 2);
-        b.rotation.x = 0.05 * Math.sin(t * 0.8 + i);
+        const under = you !== null && Math.abs(s - you) < 22;
+        swing[i] = under ? 1 : swing[i] * Math.exp(-dt * 0.45);
+        b.rotation.z = 0.07 * Math.sin(t * 1.1 + i * 2) + 0.34 * swing[i] * Math.sin(t * 2.3 + i);
+        b.rotation.x = 0.05 * Math.sin(t * 0.8 + i) + 0.42 * swing[i] * Math.sin(t * 2.1);
       });
       spin.rotation.x = t * 0.35;
     },

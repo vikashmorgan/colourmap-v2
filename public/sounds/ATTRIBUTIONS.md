@@ -75,7 +75,7 @@ All sample files shipped in `public/sounds/` must be commercially redistributabl
 
 ---
 
-## Space game — `public/sounds/space/` (43 files, ~500 KB)
+## Space game — `public/sounds/space/` (54 files, ~670 KB)
 
 Our own mixes for the space game: recorded layers from the two CC0 sets below, layered with sounds
 we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 kbps MP3.
@@ -88,6 +88,11 @@ we modelled in code (struck cable, electric arcs, bells), then saved as mono 80 
   booms, cinematic hits)
   - **License:** CC0 1.0
   - **Retrieved from:** npm package `@fastmotion/sfx` 0.7.0 (`LICENSE-SOUNDS`)
+- **The canyon's mine** (`drip`, `creak`, `chain`, `pick`, `siren`, `blast`; 2026-12-28): the two sets
+  above, Kenney's [RPG Audio](https://kenney.nl/assets/rpg-audio) (creaks), and chain, clang, hammer
+  and siren recordings from [OpenGameArt](https://opengameart.org) authors
+  - **License:** CC0 1.0 (as the package's README states)
+  - **Retrieved from:** npm package `game-sound-effects` 0.2.6
 - **Retrieval date:** 2026-12-24
 - **Attribution required:** no (CC0); credited as good practice
 

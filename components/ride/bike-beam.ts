@@ -1,6 +1,7 @@
 /**
  * What a hover bike lights up at night (docs/specs/drive-bike.md, "The lights"): its lamp throws a beam
- * down the road, and its jets a glow on the sand under it, both in the colour of its neon.
+ * down the road, and its jets a glow on the sand under it, both in the colour of its neon. Also by day
+ * in the dark passage of the canyon's mine.
  */
 
 import * as THREE from 'three';
@@ -29,7 +30,8 @@ export function bikeBeam({
   group.add(beam, beam.target, under);
   return {
     update(burn) {
-      const dark = DAY + (1 - DAY) * Math.max(AIR.uNight.value, 0.6 * AIR.uSunset.value);
+      const night = Math.max(AIR.uNight.value, 0.6 * AIR.uSunset.value, AIR.uLamp.value.w);
+      const dark = DAY + (1 - DAY) * night;
       beam.intensity = 420 * dark;
       under.intensity = (4 + 8 * burn) * dark;
     },

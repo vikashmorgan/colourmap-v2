@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
+import { blackAt } from '@/lib/art/space-canyon-dark';
 import {
   ARCHES,
   besideCanyon,
@@ -27,10 +28,14 @@ import {
   DECK,
   deckAt,
   drift,
+  EXIT,
+  GAP,
   HALL,
   hallAt,
   inCave,
+  PASSAGE,
   PORTALS,
+  passageRoof,
   roughAt,
   roundCanyon,
   SCREE,
@@ -212,6 +217,12 @@ export function canyonLight(
   off: number,
   open: number,
 ): [number, number, number] {
+  const roof = passageRoof(s, off);
+  if (roof !== null && p[1] < roof) {
+    // In the abandoned passage: the sun in there is drawn by itself (canyon-passage.ts).
+    const end = Math.min(s - PASSAGE.from, PASSAGE.to - s);
+    return [0, 0.34 + 0.6 * Math.exp(-end / 15), 0.05];
+  }
   const deep = inCave(s);
   if (deep <= 0 || open >= 1) return [sunAt(p[0], p[1] + 1, p[2]), 1, warmAt(s, off, p[1])];
   const up = p[1] - canyonProfile(s, 0);
@@ -219,7 +230,10 @@ export function canyonLight(
   // Its far mouth looks into bright dust, which shines in a little way.
   const out = 0.5 * Math.exp(-(CAVE.to - s) / 55);
   const [sun, near] = raysAt(...p);
-  return [sun, lerp(Math.min(1.2, shut + near + out), 1, open), warmAt(s, off, up)];
+  // The dark passage is painted as if it were lit: the air puts it out again, all but your own lamp
+  // (mars-air.ts), so what the lamp finds has its full colour.
+  const bare = 0.85 * blackAt(s);
+  return [sun, lerp(Math.min(1.2, shut + near + out + bare), 1, open), warmAt(s, off, up)];
 }
 const lightAt = canyonLight;
 
@@ -480,7 +494,13 @@ function corner(s: number, off: number): { p: [number, number, number]; rock: nu
     d > b ? 9 * (drift(x * 0.03, z * 0.03) - 0.5) * smoothstep(d, b, b + 30) * roughAt(s, off) : 0;
   // Marked under 0 where still water may lie.
   const wet = s > MIRROR.from && s < HALL.to + 30 && d < w ? 1 : 0;
-  return { p: [px, y + lumps + mesa, pz], rock: smoothstep(d, w + 4, a + 2) - wet };
+  // Where the floor breaks off under the mine's mouth the bare rock shows.
+  const broken =
+    smoothstep(s, GAP.from - 5, GAP.from) * (1 - smoothstep(s, GAP.from + 12, GAP.from + 34));
+  return {
+    p: [px, y + lumps + mesa, pz],
+    rock: Math.max(broken, smoothstep(d, w + 4, a + 2)) - wet,
+  };
 }
 
 /** Metres of canyon to one drawing, so what is behind you costs nothing. */
@@ -712,8 +732,9 @@ export function vaultAt(s: number, u: number): [number, number, number] {
     8 * (ridge(x * 0.09 + y * 0.05, z * 0.09) - 0.6) +
     5 * (smoothstep(drift(x * 0.1 + 7, z * 0.1 + y * 0.09), 0.42, 0.58) - 0.5) +
     2.6 * (drift(x * 0.32, z * 0.32 + y * 0.25) - 0.5);
-  // The miners cut their part smooth.
-  const cut = 0.3 + 0.7 * smoothstep(s, 3560, 3640);
+  // The miners cut their part smooth, and the last of it is hidden behind the tunnel's plates.
+  const plated = 0.92 * smoothstep(s, EXIT.from - 26, EXIT.from + 4);
+  const cut = (0.3 + 0.7 * smoothstep(s, 3560, 3640)) * (1 - plated);
   const r = rough * cut * smoothstep(1 - Math.abs(u), 0, 0.22);
   const [px, pz] = besideCanyon(s, off + k * r);
   return [px, y - 1 + r * (1 - Math.abs(k)), pz];

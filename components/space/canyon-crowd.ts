@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MARS_GROUND } from '@/lib/art/space';
 import { CANYON_LENGTH, type Mood, onCanyon, WATCHERS } from '@/lib/art/space-canyon-land';
+import { REGULARS } from '@/lib/art/space-canyon-start';
 import { TOWNSFOLK } from '@/lib/art/space-canyon-town';
 import { CANYON_SUN, canyonLight } from './canyon-land';
 import { V } from './canyon-mine';
@@ -313,7 +314,7 @@ export function crowd(): THREE.Group {
   const group = new THREE.Group();
   group.position.y = MARS_GROUND;
   const lots = new Map<string, typeof WATCHERS>();
-  for (const w of [...WATCHERS, ...TOWNSFOLK]) {
+  for (const w of [...WATCHERS, ...TOWNSFOLK, ...REGULARS]) {
     const { s } = onCanyon(w.at[0], w.at[2]);
     const key = `${w.mood} ${Math.floor((s / CANYON_LENGTH) * SECTIONS)}`;
     lots.set(key, [...(lots.get(key) ?? []), w]);

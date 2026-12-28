@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { IDLE_PAD, MARS_GROUND } from '@/lib/art/space';
+import { BLACK } from '@/lib/art/space-canyon-dark';
 import { besideCanyon, canyonProfile, HALL } from '@/lib/art/space-canyon-land';
 import { newRally, stepRally } from '@/lib/art/space-rally';
 import { CanyonView, downIn } from './canyon-view';
@@ -48,6 +49,24 @@ describe('the canyon in the scene', () => {
     expect(AIR.uMine.value).toBe(1);
     look(at((HALL.from + HALL.to) / 2, 5));
     expect(AIR.uMine.value).toBe(0);
+  });
+
+  it('goes black in the passage, where your own lamp comes on', () => {
+    look(at(600, 5));
+    expect([AIR.uBlack.value, AIR.uLamp.value.w]).toEqual([0, 0]);
+    look(at(BLACK.from - 200, 5));
+    expect([AIR.uBlack.value, AIR.uLamp.value.w]).toEqual([1, 0]);
+    look(at((BLACK.from + BLACK.to) / 2, 5));
+    expect([AIR.uBlack.value, AIR.uLamp.value.w]).toEqual([1, 1]);
+    look(new THREE.Vector3(0, 0, 0));
+    expect(AIR.uBlack.value).toBe(0);
+  });
+
+  it('knows how far along you are, for what you hear', () => {
+    look(at(3500, 5));
+    expect(v.along).toBeCloseTo(3500, 0);
+    look(new THREE.Vector3(0, 0, 0));
+    expect(v.along).toBeNull();
   });
 
   it('draws the mirrored cave only where its water can be seen', () => {
