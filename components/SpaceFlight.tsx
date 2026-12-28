@@ -202,7 +202,7 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | 'fire' | 'boost'> 
   ShiftRight: 'boost',
 };
 
-function storage() {
+export function storage() {
   try {
     return window.localStorage;
   } catch {

@@ -14,14 +14,21 @@ class FakeScene {
   rockets = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
-  constructor() {
+  constructor(
+    _c: HTMLCanvasElement,
+    readonly opts: { world?: unknown; begin?: unknown; robot?: boolean },
+  ) {
     if (FakeScene.broken) throw new Error('no WebGL');
     FakeScene.made.push(this);
   }
 }
 vi.mock('@/components/ride/velo-scene', () => ({ VeloScene: FakeScene }));
 vi.mock('@/components/space/first-picture', () => import('@/components/space/first-picture.fake'));
-vi.mock('@/components/ride/world', () => ({ rideWorld: () => ({}) }));
+vi.mock('@/components/ride/land-of', () => ({
+  landOf: async (roam: boolean) => () => (roam ? 'mars' : 'dunes'),
+}));
+
+vi.mock('@/lib/my-robot', () => ({ meetRobot: async () => null }));
 
 import VeloRide from './VeloRide';
 
@@ -130,5 +137,17 @@ describe('VeloRide', () => {
     FakeScene.broken = true;
     render(<VeloRide />);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/WebGL/));
+  });
+});
+
+describe('VeloRide, roaming freely', () => {
+  const roam = { begin: { at: [5, 6] as [number, number], yaw: 1 } };
+  it('begins at your spot with all of Mars, and leads back to the rides', async () => {
+    render(<VeloRide roam={roam} />);
+    await waitFor(() => expect(FakeScene.made.length).toBe(1));
+    expect(FakeScene.made[0].opts).toMatchObject({ world: 'mars', begin: roam.begin, robot: true });
+    const back = screen.getAllByRole('link', { name: 'Change ride' })[0];
+    expect(back.getAttribute('href')).toBe('/space-robots/roam');
+    expect(screen.queryByRole('navigation', { name: 'Your ride' })).toBeNull();
   });
 });

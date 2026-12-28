@@ -11,15 +11,18 @@ import AtomWait from '@/components/AtomWait';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
+import { landOf } from '@/components/ride/land-of';
 import RidePick from '@/components/ride/RidePick';
 import type { VeloScene, VeloStatus } from '@/components/ride/velo-scene';
 import type { RideWorld } from '@/components/ride/world';
 import { STICK_REACH } from '@/components/SpaceFlight';
 import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
+import type { Begin } from '@/lib/art/lizard-land';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { veloCue } from '@/lib/art/velo-sound';
 import { tap } from '@/lib/hooks/tap';
+import { meetRobot } from '@/lib/my-robot';
 
 const ink = 'rgba(245,236,220,';
 const serif = 'var(--font-serif), Georgia, serif';
@@ -32,7 +35,8 @@ const START: VeloStatus = {
   say: null,
 };
 
-export default function VeloRide() {
+/** `roam`: your robot rides it over all of Mars (docs/specs/drive-free-roam.md). */
+export default function VeloRide({ roam }: { roam?: { begin: Begin } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<VeloScene | null>(null);
   const [status, setStatus] = useState<VeloStatus>(START);
@@ -77,10 +81,11 @@ export default function VeloRide() {
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    Promise.all([import('@/components/ride/velo-scene'), import('@/components/ride/world')])
-      .then(async ([{ VeloScene }, { rideWorld }]) => {
-        const make = (world: RideWorld) => new VeloScene(canvas, { world, autoplay: false });
-        const scene = await openPlace(rideWorld, make, () => gone);
+    Promise.all([import('@/components/ride/velo-scene'), landOf(!!roam), roam && meetRobot()])
+      .then(async ([{ VeloScene }, land]) => {
+        const make = (world: RideWorld) =>
+          new VeloScene(canvas, { world, begin: roam?.begin, robot: !!roam, autoplay: false });
+        const scene = await openPlace(land, make, () => gone);
         if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = (s) => {
@@ -117,7 +122,7 @@ export default function VeloRide() {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, []);
+  }, [roam]);
 
   // What is said fades once there was time to read it.
   useEffect(() => {
@@ -227,7 +232,7 @@ export default function VeloRide() {
           <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.7)` }}>
             PETIT VÉLO
           </span>
-          <RidePick on="velo" />
+          {!roam && <RidePick on="velo" />}
           {status.crabs > 0 ? (
             <span data-testid="crabs-left" style={{ fontSize: 16, color: '#F5ECDC' }}>
               {status.crabs === 1 ? '1 crab left' : `${status.crabs} crabs left`}
@@ -243,7 +248,7 @@ export default function VeloRide() {
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
           <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
-            All places
+            {roam ? 'Change ride' : 'All places'}
           </Link>
         </div>
       </header>

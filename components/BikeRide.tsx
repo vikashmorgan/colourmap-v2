@@ -13,6 +13,7 @@ import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, walkOf } from '@/components/Mothership';
 import BikeGarage from '@/components/ride/BikeGarage';
 import type { BikeScene, BikeStatus } from '@/components/ride/bike-scene';
+import { landOf } from '@/components/ride/land-of';
 import RidePick from '@/components/ride/RidePick';
 import type { RideWorld } from '@/components/ride/world';
 import { STICK_REACH } from '@/components/SpaceFlight';
@@ -20,6 +21,7 @@ import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { bikeCue, bikeTone } from '@/lib/art/bike-sound';
 import { type BikeId, bikeOf, loadBike } from '@/lib/art/bikes';
+import type { Begin } from '@/lib/art/lizard-land';
 import { ROAM_HREF } from '@/lib/art/space-robots';
 import { standStill } from '@/lib/art/stand-still';
 import { tap } from '@/lib/hooks/tap';
@@ -38,7 +40,8 @@ const START: BikeStatus = {
   door: null,
 };
 
-export default function BikeRide() {
+/** `roam`: over all of Mars, from the spot you chose (docs/specs/drive-free-roam.md). */
+export default function BikeRide({ roam }: { roam?: { begin: Begin } }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<BikeScene | null>(null);
   const [status, setStatus] = useState<BikeStatus>(START);
@@ -97,15 +100,11 @@ export default function BikeRide() {
     };
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
-    Promise.all([
-      import('@/components/ride/bike-scene'),
-      import('@/components/ride/world'),
-      meetRobot(),
-    ])
-      .then(async ([{ BikeScene }, { rideWorld }]) => {
+    Promise.all([import('@/components/ride/bike-scene'), landOf(!!roam), meetRobot()])
+      .then(async ([{ BikeScene }, land]) => {
         const make = (world: RideWorld) =>
-          new BikeScene(canvas, { bike: loadBike(), world, autoplay: false });
-        const scene = await openPlace(rideWorld, make, () => gone);
+          new BikeScene(canvas, { bike: loadBike(), world, begin: roam?.begin, autoplay: false });
+        const scene = await openPlace(land, make, () => gone);
         if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = setStatus;
@@ -137,7 +136,7 @@ export default function BikeRide() {
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [out]);
+  }, [out, roam]);
 
   const [touch, setTouch] = useState(true);
   const keyLine = useHintLine('bike');
@@ -241,7 +240,17 @@ export default function BikeRide() {
           <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.7)` }}>
             {bike && bikeOf(bike).name.toUpperCase()}
           </span>
-          <RidePick on="bike" change={{ label: 'Change bike', open: () => setChoosing(true) }} />
+          {roam ? (
+            <button
+              type="button"
+              onClick={() => setChoosing(true)}
+              style={{ ...pill, justifySelf: 'start' }}
+            >
+              Change bike
+            </button>
+          ) : (
+            <RidePick on="bike" change={{ label: 'Change bike', open: () => setChoosing(true) }} />
+          )}
           <span
             data-testid="speed"
             style={{ fontSize: 14, textShadow: SHADE, fontVariantNumeric: 'tabular-nums' }}
@@ -294,7 +303,7 @@ export default function BikeRide() {
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
           <Link href={ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
-            All places
+            {roam ? 'Change ride' : 'All places'}
           </Link>
         </div>
       </header>
@@ -404,7 +413,7 @@ export default function BikeRide() {
           onGo={ride}
           leave={
             <Link href={ROAM_HREF} className="rb-pill">
-              All places
+              {roam ? 'Change ride' : 'All places'}
             </Link>
           }
         />
