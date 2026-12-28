@@ -17,9 +17,9 @@ import {
 /** Where they run: out of the town, into the mine, out of the sandy passage, and home. */
 export const LIGHT_ROWS = [
   { from: 261, to: 387 },
-  { from: 2901, to: 3216 },
-  { from: 5346, to: 5478 },
-  { from: 5707, to: 6004 },
+  { from: 3201, to: 3516 },
+  { from: 5966, to: 6098 },
+  { from: 6327, to: 6624 },
 ];
 /** Metres between two, how far past the edge of the way they stand but never further
  * from its middle than `most`, and how high the light is. */

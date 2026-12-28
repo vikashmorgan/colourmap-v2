@@ -13,6 +13,7 @@ import { FRAMES, orderAt } from '@/lib/art/space-canyon-frames';
 import {
   besideCanyon,
   CANYON_BRIDGES,
+  CANYON_LENGTH,
   CANYON_START,
   CAVE,
   type CanyonBridge,
@@ -678,11 +679,11 @@ export const WORKINGS: { s: number; side: Side; kind: 'shed' | 'tower' | 'chute'
   { s: 1840, side: -1, kind: 'shed' },
   { s: 2130, side: -1, kind: 'tower' },
   { s: 2290, side: 1, kind: 'shed' },
-  { s: 4730, side: 1, kind: 'shed' },
-  { s: 4880, side: -1, kind: 'tower' },
-  { s: 5140, side: -1, kind: 'chute' },
-  { s: 5290, side: -1, kind: 'shed' },
-  { s: 5510, side: 1, kind: 'tower' },
+  { s: 5030, side: 1, kind: 'shed' },
+  { s: 5180, side: -1, kind: 'tower' },
+  { s: 5440, side: -1, kind: 'chute' },
+  { s: 5910, side: -1, kind: 'shed' },
+  { s: 6130, side: 1, kind: 'tower' },
 ];
 
 function working(f: Forge, w: (typeof WORKINGS)[number], i: number) {
@@ -820,7 +821,7 @@ function working(f: Forge, w: (typeof WORKINGS)[number], i: number) {
 /* ── The old mine in the cave ──────────────────────────────── */
 
 /** Where the mine's own works end and the bare cave begins. */
-export const MINE = { from: CAVE.from + 22, to: 3590 };
+export const MINE = { from: CAVE.from + 22, to: 3890 };
 
 /** A place under the vault, `u` from wall to wall, `inn` metres in from the rock's plan. */
 export function under(s: number, u: number, inn: number): [number, number, number] {
@@ -972,7 +973,7 @@ function mine(f: Forge) {
 
 /** Lamps along the bank, so the way reads far ahead: metres apart. */
 function posts(f: Forge) {
-  for (let s = 40; s < 6060; s += 86) {
+  for (let s = 40; s < CANYON_LENGTH; s += 86) {
     if (inCave(s) > -30 || Math.abs(s - CANYON_START) < 40) continue;
     const side = Math.round(s / 86) % 2 ? 1 : -1;
     beside(f, s, side * (canyonHalf(s) + 15), 0, 0, () => {

@@ -51,7 +51,7 @@ export const CANYON_DECKS: Deck[] = [
     id: 'ship stern',
     kind: 'ship',
     from: 2210,
-    to: 2468,
+    to: 2618,
     off: [-37, -29],
     high: 10,
     fall: 7.5,
@@ -61,18 +61,18 @@ export const CANYON_DECKS: Deck[] = [
   {
     id: 'ship bow',
     kind: 'ship',
-    from: 2540,
-    to: 2706,
+    from: 2690,
+    to: 3006,
     off: [-17, -20],
     high: 8,
     fall: 5.5,
     sway: 3,
     wall: -1,
   },
-  { id: 'grave pipe', kind: 'pipe', from: 2716, to: 2880, off: [-54, -50], high: 12 },
-  { id: 'mine road', kind: 'road', from: 3632, to: 3850, off: [-36, -40], high: 10 },
-  { id: 'west pipe', kind: 'pipe', from: 4950, to: 5096, off: [-28, -31], high: 10 },
-  { id: 'last road', kind: 'road', from: 5500, to: 5690, off: [-36, -32], high: 12 },
+  { id: 'grave pipe', kind: 'pipe', from: 3016, to: 3180, off: [-54, -50], high: 12 },
+  { id: 'mine road', kind: 'road', from: 3932, to: 4150, off: [-36, -40], high: 10 },
+  { id: 'west pipe', kind: 'pipe', from: 5250, to: 5396, off: [-28, -31], high: 10 },
+  { id: 'last road', kind: 'road', from: 6120, to: 6310, off: [-36, -32], high: 12 },
 ];
 
 export const RALLY_DECKS: Deck[] = [

@@ -58,7 +58,7 @@ describe('the canyon in the scene', () => {
   });
 
   it('has black air in the mine and golden air in the yellow hall', () => {
-    look(at(3700, 5));
+    look(at(4000, 5));
     expect(AIR.uMine.value).toBe(1);
     look(at((HALL.from + HALL.to) / 2, 5));
     expect(AIR.uMine.value).toBe(0);
@@ -91,14 +91,14 @@ describe('the canyon in the scene', () => {
     const blown = AIR.uBlown.value;
     ride(1, 2000);
     expect(AIR.uBlown.value).toBeGreaterThan(blown + 0.1);
-    expect(ride(1, 3700)).toBeLessThan(0.15);
+    expect(ride(1, 4000)).toBeLessThan(0.15);
     look(at(2000, 5));
     expect(AIR.uGale.value).toBe(0);
   });
 
   it('knows how far along you are, for what you hear', () => {
-    look(at(3500, 5));
-    expect(v.along).toBeCloseTo(3500, 0);
+    look(at(3800, 5));
+    expect(v.along).toBeCloseTo(3800, 0);
     look(new THREE.Vector3(0, 0, 0));
     expect(v.along).toBeNull();
   });

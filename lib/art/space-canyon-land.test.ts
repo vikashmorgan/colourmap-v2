@@ -13,6 +13,7 @@ import {
   CAVE,
   canyonAt,
   canyonBar,
+  canyonBend,
   canyonEdge,
   canyonFeet,
   canyonFloor,
@@ -104,7 +105,7 @@ describe('the way through it', () => {
       expect(canyonHalf(s)).toBeGreaterThanOrEqual(26);
       // Round the shack it lies open to the desert.
       for (const side of [1, -1] as const)
-        if (inCave(s) < -30 && s < 5750)
+        if (inCave(s) < -30 && s < 6370)
           expect(canyonProfile(s, side * (canyonEdge(s) + 60))).toBeGreaterThan(
             canyonProfile(s, 0) + 20,
           );
@@ -155,6 +156,23 @@ describe('the way through it', () => {
     expect(canyonLine(300, 7)).toBe(7);
   });
 
+  it('has nothing in the middle but two walls to choose a side of', () => {
+    const middle = SPLITS.filter((p) => Math.abs(p.off) - p.half < 30);
+    expect(middle).toHaveLength(2);
+    for (const p of middle) expect(p.to - p.from).toBeGreaterThan(100);
+  });
+
+  it('is evenly spaced all round, and bends to the left all through its two long stretches', () => {
+    CANYON_COURSE.forEach((p, i) => {
+      const q = CANYON_COURSE[(i + 1) % CANYON_COURSE.length];
+      expect(Math.abs(Math.hypot(q[0] - p[0], q[1] - p[1]) - 10)).toBeLessThan(0.8);
+    });
+    for (let s = 2270; s < 3000; s += 20) expect(canyonBend(s)).toBeGreaterThan(0.0009);
+    for (let s = PASSAGE.from + 40; s < PASSAGE.to; s += 20)
+      expect(canyonBend(s)).toBeGreaterThan(0.0005);
+    expect(PASSAGE.to - PASSAGE.from).toBeGreaterThan(500);
+  });
+
   it('has two tunnels in the mine, the bright stream all through one of them', () => {
     const wall = SPLITS.find((p) => inCave(p.from) > 0 && p.to - p.from > 80);
     if (!wall) throw new Error('no wall');
@@ -167,13 +185,13 @@ describe('the way through it', () => {
 
   it('leaves the yellow hall free to flow through, water from bank to bank', () => {
     expect(SPLITS.some((p) => p.to > HALL.from && p.from < HALL.to)).toBe(false);
-    for (const s of [4030, 4090, 4150])
+    for (const s of [4330, 4390, 4450])
       for (const off of [-20, 0, 20])
         expect(canyonWater(...besideCanyon(s, off))).toBeGreaterThan(0);
   });
 
   it('holds you out of the pillars and the walls, and nowhere else', () => {
-    const p = SPLITS[1];
+    const p = SPLITS.find((q) => q.off === -45) as (typeof SPLITS)[number];
     const s = (p.from + p.to) / 2;
     const [x, z] = besideCanyon(s, p.off + 1);
     const out = canyonHold(x, z, 3);
@@ -254,7 +272,7 @@ describe('the people with a place of their own', () => {
 describe('the cave', () => {
   it('has its roof over the way and the tableland over that', () => {
     expect(inCave(CAVE.from - 50)).toBeLessThan(0);
-    for (const s of [3300, 3700, 4100, 4400]) {
+    for (const s of [3600, 4000, 4400, 4700]) {
       expect(inCave(s)).toBeGreaterThan(0);
       expect(caveRoof(s, 0)).toBeGreaterThan(canyonProfile(s, 0) + 30);
       expect(caveTop(s)).toBeGreaterThan(caveRoof(s, 0));
@@ -291,8 +309,8 @@ describe('flying there', () => {
   });
 
   it('keeps you under the cave roof, or over the tableland', () => {
-    const [x, z] = besideCanyon(4100, 0);
-    const [roof, top] = [caveRoof(4100, 0), caveTop(4100)];
+    const [x, z] = besideCanyon(4400, 0);
+    const [roof, top] = [caveRoof(4400, 0), caveTop(4400)];
     expect(outOfCanyon([x, roof + 1, z], 4)?.[1]).toBeCloseTo(roof - 4, 3);
     expect(outOfCanyon([x, top - 1, z], 4)?.[1]).toBeCloseTo(top + 4, 3);
   });
@@ -329,7 +347,7 @@ describe('the canyon for whoever rides freely', () => {
   });
 
   it('has rock overhead only in the cave', () => {
-    const deep = besideCanyon(3800, 0);
+    const deep = besideCanyon(4100, 0);
     expect(canyonRoof(...deep)).toBeGreaterThan((canyonFloor(...deep) as number) + 20);
     expect(canyonRoof(...deep)).toBeLessThan(100);
     expect(canyonRoof(...besideCanyon(600, 0))).toBe(Number.POSITIVE_INFINITY);

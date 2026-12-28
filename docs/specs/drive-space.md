@@ -1165,7 +1165,7 @@ then "ideally it should be part of the 3d map. But race able in spaceship drive 
   again, spray in the lake, which mirrors the sky and the nearest rocks. No streak lines while racing.
 - **What you race on**: since 2026-12-27 you choose at the start, your own ship or one of the hover bikes
   (`drive-bike.md`, "In the Mars Rally").
-- **How it rides** since 2026-12-28 (crouch and jump, tricks, flow, pipes and high roads):
+- **How it rides** since 2026-12-28 (crouch and jump, flow, thrown over by a wall you hit, pipes and high roads):
   `drive-canyon-race.md`, "How it rides" and "Several lines". It is the same in both Mars races.
 - **How you get in**: **Mars Rally** in the launch menu or the Menu, or fly low through the start
   under your carrier in the middle of the fight. From space you ride the tunnel first.

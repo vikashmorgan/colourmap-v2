@@ -27,10 +27,10 @@ export interface FrameRun {
 /** Steel where you come in and through the two tunnels, timber after them, a few old timbers in the
  * working mine, and steel again on the way out. The yellow hall has none. */
 export const FRAME_RUNS: FrameRun[] = [
-  { kind: 'steel', from: CAVE.from + 26, to: 3472, every: 15 },
-  { kind: 'timber', from: 3486, to: 3578, every: 11.5 },
-  { kind: 'timber', from: 3640, to: 3860, every: 44 },
-  { kind: 'steel', from: 4262, to: EXIT.from - 8, every: 16 },
+  { kind: 'steel', from: CAVE.from + 26, to: 3772, every: 15 },
+  { kind: 'timber', from: 3786, to: 3878, every: 11.5 },
+  { kind: 'timber', from: 3940, to: 4160, every: 44 },
+  { kind: 'steel', from: 4562, to: EXIT.from - 8, every: 16 },
 ];
 
 const runOf = (s: number) => FRAME_RUNS.find((r) => s >= r.from - 0.5 && s <= r.to + 0.5);

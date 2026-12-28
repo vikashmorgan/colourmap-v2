@@ -83,7 +83,7 @@ describe('the light over Mars', () => {
   it('levels the sand where the city stands and lets the dunes go beyond it', () => {
     const feet = cityFeet();
     for (const d of MARS_DOMES) expect(levelAt(d.x, d.z, feet)).toBe(1);
-    expect(levelAt(-3000, -3000, feet)).toBe(0);
+    expect(levelAt(-3000, -3300, feet)).toBe(0);
     const edge = levelAt(200, 0, [[0, 0, 0]]);
     expect(edge).toBeGreaterThan(0);
     expect(edge).toBeLessThan(1);

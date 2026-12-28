@@ -8,6 +8,7 @@ import { CANYON_DECKS, type Deck, RALLY_DECKS } from './race-decks';
 import {
   CANYON_GATE_LIST,
   CANYON_LENGTH,
+  CANYON_PACE,
   canyonAt,
   canyonFloor,
   canyonHold,
@@ -64,6 +65,8 @@ export interface RaceTrack {
   on(x: number, z: number): { s: number; off: number };
   /** Heights from the desert floor. */
   floor(x: number, z: number): number;
+  /** How fast everybody goes on it, of what they can do (RACERS in space-rally.ts): 1 unless told. */
+  pace?: number;
   /** How hard a racer holds the ground when it falls away (m/s²): past that it flies. As light as
    * it falls, unless told. */
   hug?: number;
@@ -131,6 +134,11 @@ export const CANYON_TRACK: RaceTrack = {
   rivals: ['seven', 'marrow', 'latch'],
   lanes: [-20, 8, -6, 22],
   sway: 9,
+  // "Racing is too fast in canyon race" (2026-12-28): between walls everything goes by closer.
+  pace: CANYON_PACE,
+  // As far off a crest and over the gap as before, so a little longer in the air.
+  hug: 12,
+  pull: 15,
   at: canyonAt,
   on: onCanyon,
   floor: (x, z) => canyonFloor(x, z) ?? 0,

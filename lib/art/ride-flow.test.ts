@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  asks,
   FLOW_LASTS,
   fadeFlow,
   fadeSling,
@@ -14,44 +13,28 @@ import {
   newFlow,
   offWall,
   SLING,
-  stuntOf,
   swungOff,
-  TRICK_NAMES,
-  type TrickKind,
+  thrown,
+  tumbled,
 } from './ride-flow';
 
-const pad = (over = {}) => ({ turn: 0, climb: 0, fire: false, ...over });
-
-describe('tricks', () => {
-  it('starts one on the press, not while the button is held', () => {
-    const f = newFlow();
-    expect(asks(f, pad({ fire: true }))).toBe('spin');
-    expect(asks(f, pad({ fire: true }))).toBeNull();
-    expect(asks(f, pad())).toBeNull();
-    expect(asks(f, pad({ fire: true }))).toBe('spin');
-  });
-
-  it('goes the way you hold', () => {
-    const first = (over: object) => asks(newFlow(), pad(over));
-    expect(first({ climb: 1 })).toBe('back');
-    expect(first({ climb: -1 })).toBe('front');
-    // Down is the brake's key too.
-    expect(first({ climb: -1, fire: true })).toBe('front');
-    expect(first({ fire: true, turn: 1 })).toBe('right');
-    expect(first({ fire: true, turn: -1 })).toBe('left');
-    expect(first({ turn: 1 })).toBeNull();
+describe('a tumble', () => {
+  it('goes over the front head on, and away from the rock when it is met from the side', () => {
+    expect(thrown(0.9, 1)).toBe('over');
+    expect(thrown(0.4, 1)).toBe('right');
+    expect(thrown(0.4, -1)).toBe('left');
   });
 
   it('turns you once all the way round, and back to how you were', () => {
-    expect(stuntOf(null)).toEqual([0, 0, 0]);
-    for (const kind of Object.keys(TRICK_NAMES) as TrickKind[]) {
-      const sum = (u: number) => stuntOf({ kind, u }).reduce((n, v) => n + Math.abs(v), 0);
+    expect(tumbled(null)).toEqual([0, 0]);
+    for (const kind of ['over', 'left', 'right'] as const) {
+      const sum = (u: number) => tumbled({ kind, u }).reduce((n, v) => n + Math.abs(v), 0);
       expect(sum(0)).toBe(0);
-      expect(sum(0.5)).toBeCloseTo(Math.PI);
+      expect(sum(1 / 3)).toBeCloseTo(Math.PI);
       expect(sum(1)).toBeCloseTo(Math.PI * 2);
     }
-    expect(stuntOf({ kind: 'back', u: 0.5 })[0]).toBeGreaterThan(0);
-    expect(stuntOf({ kind: 'left', u: 0.5 })[2]).toBeLessThan(0);
+    expect(tumbled({ kind: 'over', u: 0.5 })[0]).toBeLessThan(0);
+    expect(tumbled({ kind: 'left', u: 0.5 })[1]).toBeLessThan(0);
   });
 });
 
@@ -65,6 +48,12 @@ describe('off a wall', () => {
     return { f, sum };
   };
 
+  const first = (from: number, to: number) => {
+    const f = newFlow();
+    offWall(f, from, 1, 3);
+    return offWall(f, to, 1, 3);
+  };
+
   it('pays for each metre you come down, more from higher up, and never too much', () => {
     expect(swing(3).sum).toBe(0);
     expect(swing(8).sum).toBeGreaterThan(5);
@@ -74,6 +63,10 @@ describe('off a wall', () => {
     expect(swing(12, 0.45).sum).toBeLessThan(swing(12).sum * 0.7);
     // A wall that ends beside you gives nothing.
     expect(swing(12, 1, 0).sum).toBe(0);
+    // On a slower track it pays less.
+    const f = newFlow();
+    offWall(f, 12, 1, 3, 0.5);
+    expect(offWall(f, 10, 1, 3, 0.5)).toBeCloseTo(0.5 * first(12, 10));
   });
 
   it('is told once at the bottom, and fades', () => {

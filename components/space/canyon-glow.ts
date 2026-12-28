@@ -184,7 +184,7 @@ export interface CaveCrystal {
 /** How far the rock has turned to crystal along the cave. */
 export const clearAt = (s: number) =>
   0.1 +
-  0.3 * smoothstep(s, 3680, 3900) +
+  0.3 * smoothstep(s, 3980, 4200) +
   0.6 *
     smoothstep(s, HALL.from - 25, HALL.from + 60) *
     (1 - smoothstep(s, HALL.to - 30, HALL.to + 50));
@@ -232,8 +232,8 @@ export function caveCrystals(share = 1): CaveCrystal[] {
       });
     }
   };
-  for (let s = 3570; s < HALL.from; s += 15 / share) {
-    const thick = smoothstep(s, 3560, HALL.from);
+  for (let s = 3870; s < HALL.from; s += 15 / share) {
+    const thick = smoothstep(s, 3860, HALL.from);
     if (r() > 0.4 + 0.5 * thick) continue;
     bunch(s + r() * 9, (r() < 0.5 ? -1 : 1) * (0.62 + 0.38 * r()), 5 + 8 * r() * (0.5 + thick), 5);
   }
@@ -251,7 +251,7 @@ export function caveCrystals(share = 1): CaveCrystal[] {
   // (Their own chance, so the yellow hall stays just as Vikash liked it.)
   const q = chance(88);
   for (const [from, to, every] of [
-    [3560, HALL.from - 70, 34],
+    [3860, HALL.from - 70, 34],
     [HALL.to + 40, EXIT.from - 60, 30],
   ])
     for (let s = from; s < to; s += every) {
@@ -399,7 +399,7 @@ export function crystals(list: CaveCrystal[], under = false): THREE.InstancedMes
 export function stillWater(): THREE.Mesh {
   const pos: number[] = [];
   const index: number[] = [];
-  const [from, to] = [3490, HALL.to + 10];
+  const [from, to] = [3790, HALL.to + 10];
   const n = Math.round((to - from) / 10);
   for (let i = 0; i <= n; i++) {
     const s = lerp(from, to, i / n);
