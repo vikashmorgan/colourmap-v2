@@ -26,6 +26,53 @@ const tube = (pts: P[], r: number, closed = false, seg = 60) =>
     closed,
   );
 
+/**
+ * A round cord through `n` points that is written again in place as it moves. A new tube each frame
+ * would cost more than everything else on the seahorse.
+ */
+function cord(n: number, radius: (k: number) => number, closed = false) {
+  const ROUND = 10,
+    W = ROUND + 1,
+    geo = new THREE.BufferGeometry(),
+    pos = new THREE.BufferAttribute(new Float32Array(n * W * 3), 3),
+    nor = new THREE.BufferAttribute(new Float32Array(n * W * 3), 3),
+    ix: number[] = [];
+  for (let i = 0; i < n - 1; i++)
+    for (let j = 0; j < ROUND; j++) {
+      const k = i * W + j;
+      ix.push(k, k + 1, k + W, k + 1, k + W + 1, k + W);
+    }
+  geo.setAttribute('position', pos).setAttribute('normal', nor).setIndex(ix);
+  const T = v(0, 0, 0),
+    A = v(0, 0, 0),
+    B = v(0, 0, 0),
+    N = v(0, 0, 0);
+  /** A closed cord ends on the point it starts from. */
+  const draw = (pts: THREE.Vector3[]) => {
+    A.set(0, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const before = i ? i - 1 : closed ? n - 2 : 0,
+        after = i < n - 1 ? i + 1 : closed ? 1 : i;
+      T.subVectors(pts[after], pts[before]).normalize();
+      if (!i) A.set(T.y, T.z, T.x);
+      // The way across is carried along from the last point, so that the cord never twists.
+      A.addScaledVector(T, -A.dot(T)).normalize();
+      B.crossVectors(T, A);
+      const r = radius(i / (n - 1));
+      for (let j = 0; j <= ROUND; j++) {
+        const a = (j / ROUND) * Math.PI * 2;
+        N.copy(A).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a));
+        nor.setXYZ(i * W + j, N.x, N.y, N.z);
+        N.multiplyScalar(r).add(pts[i]);
+        pos.setXYZ(i * W + j, N.x, N.y, N.z);
+      }
+    }
+    pos.needsUpdate = true;
+    nor.needsUpdate = true;
+  };
+  return { geo, draw };
+}
+
 const PALE = '#dcb488',
   COPPER = '#b5673a',
   DEEP = '#7c3f22';
@@ -51,6 +98,10 @@ const SPINE: [number, number, number][] = [
   [-2.7, 0.7, 0.028],
 ];
 const RINGS = 44;
+/** How many points a fin's rib, a strap and a rein are drawn through. */
+const BONE = 15,
+  STRAP = 49,
+  REINS = 33;
 
 /** Its place, frame and thickness at u along the spine, swaying with time. */
 function spine(t: number, sway: number) {
@@ -472,14 +523,15 @@ export function buildSeahorse(env: THREE.Texture | null, fine = true): SeahorseV
     m.renderOrder = 3;
     g.add(m);
     const bones = Array.from({ length: ribs + 1 }, () => {
-      const b = new THREE.Mesh(new THREE.BufferGeometry(), gold);
+      const bone = cord(BONE, (k) => ribR * (1 - 0.65 * k ** 0.85));
+      const b = new THREE.Mesh(bone.geo, gold);
       b.frustumCulled = false;
       g.add(b);
-      return b;
+      return bone;
     });
     return (f: FinAt, t: number) => {
-      const put = (k: number, j: number) => {
-        const { base, out, side, len } = f(k);
+      // One reading of the spine for a whole line across the fin: it costs far more than a point.
+      const put = (k: number, { base, out, side, len }: ReturnType<FinAt>, j: number) => {
         const scal = 1 - 0.07 * Math.abs(Math.sin(k * ribs * Math.PI)) * j;
         const w = Math.sin(k * waves * Math.PI * 2 - t * speed - j * 1.1) * amp * j ** 1.3 * len;
         return base
@@ -488,20 +540,20 @@ export function buildSeahorse(env: THREE.Texture | null, fine = true): SeahorseV
           .addScaledVector(side, w);
       };
       const p = geo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i <= across; i++)
+      for (let i = 0; i <= across; i++) {
+        const line = f(i / across);
         for (let j = 0; j <= up; j++) {
-          const q = put(i / across, j / up);
+          const q = put(i / across, line, j / up);
           p.setXYZ(i * (up + 1) + j, q.x, q.y, q.z);
         }
+      }
       p.needsUpdate = true;
       geo.computeVertexNormals();
       bones.forEach((b, i) => {
-        b.geometry.dispose();
-        const pts = Array.from(
-          { length: 7 },
-          (_, j) => put(i / ribs, (j / 6) * 1.02).toArray() as P,
+        const line = f(i / ribs);
+        b.draw(
+          Array.from({ length: BONE }, (_, j) => put(i / ribs, line, (j / (BONE - 1)) * 1.02)),
         );
-        b.geometry = horn(pts, ribR, ribR * 0.35);
       });
     };
   };
@@ -564,9 +616,11 @@ export function buildSeahorse(env: THREE.Texture | null, fine = true): SeahorseV
   cradle.position.set(0, SEAT.y - 0.86, SEAT.z + 0.05);
   g.add(cradle);
   const straps = [0.205, 0.3].map((u) => {
-    const m = new THREE.Mesh(new THREE.BufferGeometry(), leather);
+    const strap = cord(STRAP, () => 0.03, true);
+    const m = new THREE.Mesh(strap.geo, leather);
+    m.frustumCulled = false;
     g.add(m);
-    return { m, u };
+    return { strap, u };
   });
   const stirrups = [1, -1].map(() => {
     const o = new THREE.Group();
@@ -578,9 +632,11 @@ export function buildSeahorse(env: THREE.Texture | null, fine = true): SeahorseV
     return o;
   });
   const reins = [0, 1].map(() => {
-    const m = new THREE.Mesh(new THREE.BufferGeometry(), leather);
+    const rein = cord(REINS, () => 0.015);
+    const m = new THREE.Mesh(rein.geo, leather);
+    m.frustumCulled = false;
     g.add(m);
-    return m;
+    return rein;
   });
   // Star dust it leaves behind.
   const dust = Array.from({ length: 46 }, (_, i) => {
@@ -672,47 +728,42 @@ export function buildSeahorse(env: THREE.Texture | null, fine = true): SeahorseV
         len: 0.18 + 0.28 * Math.sin(Math.PI * k),
       };
     }, t);
-    for (const { m, u } of straps) {
+    for (const { strap, u } of straps) {
       const f = at(u);
-      const ring = Array.from({ length: 28 }, (_, i): P => {
-        const a = (i / 28) * Math.PI * 2,
+      const ring = Array.from({ length: STRAP }, (_, i) => {
+        const a = (i / (STRAP - 1)) * Math.PI * 2,
           ca = Math.cos(a);
         const d = ca < 0 ? 1.18 : 1.02;
         return f.p
           .clone()
           .addScaledVector(f.side, Math.sin(a) * f.r * 0.98)
-          .addScaledVector(f.back, ca * f.r * 1.08 * d)
-          .toArray() as P;
+          .addScaledVector(f.back, ca * f.r * 1.08 * d);
       });
-      m.geometry.dispose();
-      m.geometry = tube(ring, 0.03, true, 64);
+      strap.draw(ring);
     }
     const feet: [THREE.Vector3, THREE.Vector3] = [v(0.68, 0.0, 0.36), v(-0.68, 0.0, 0.36)];
     stirrups.forEach((q, i) => {
       q.position.copy(feet[i]).add(v(0, -0.02, 0.06));
     });
-    reins.forEach((m, i) => {
+    reins.forEach((rein, i) => {
       const s = i ? -1 : 1;
       const bit = v(s * 0.13, -0.08, 0.68).applyMatrix4(head.matrix);
       const hand = REIN;
       const side = v(s * 0.36, 2.25, 1.1);
-      const pts: P[] = [
-        bit.toArray() as P,
+      const pts = [
+        bit,
         bit
           .clone()
           .lerp(side, 0.55)
-          .add(v(s * 0.06, -0.05, 0))
-          .toArray() as P,
-        side.toArray() as P,
+          .add(v(s * 0.06, -0.05, 0)),
+        side,
         side
           .clone()
           .lerp(hand, 0.6)
-          .add(v(s * 0.03, -0.09, 0))
-          .toArray() as P,
-        hand.toArray() as P,
+          .add(v(s * 0.03, -0.09, 0)),
+        hand,
       ];
-      m.geometry.dispose();
-      m.geometry = tube(pts, 0.015);
+      rein.draw(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.5).getPoints(REINS - 1));
     });
     dust.forEach((s, i) => {
       const life = (h(i, 1) + t * (0.16 + 0.1 * h(i, 2))) % 1;

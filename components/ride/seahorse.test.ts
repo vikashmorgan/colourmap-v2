@@ -24,4 +24,22 @@ describe('the seahorse', () => {
     expect(after.some((v, i) => Math.abs(v - before[i]) > 0.02)).toBe(true);
     expect(after.every(Number.isFinite)).toBe(true);
   });
+
+  it('writes its fins, straps and reins again in place, never as new shapes', () => {
+    const shapes = () => {
+      const all: THREE.BufferGeometry[] = [];
+      horse.group.traverse((o) => o instanceof THREE.Mesh && all.push(o.geometry));
+      return all;
+    };
+    const before = shapes();
+    horse.update(2.1);
+    const after = shapes();
+    expect(after.length).toBeGreaterThan(30);
+    expect(after.every((g, i) => g === before[i])).toBe(true);
+    for (const g of after) {
+      const p = g.attributes.position.array;
+      expect(p.length).toBeGreaterThan(0);
+      expect(p.every(Number.isFinite)).toBe(true);
+    }
+  });
 });

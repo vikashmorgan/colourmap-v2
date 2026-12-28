@@ -69,7 +69,7 @@ describe.each(['megalodon', 'seahorse', 'ship'] as const)('the %s over Mars, dra
     expect(s.view.group.position.x).toBeCloseTo(40);
     expect(s.view.group.position.z).toBeCloseTo(60);
     expect(behind()).toBeGreaterThan(8);
-    run(3, { y: 1, x: 0.4 });
+    run(1.5, { y: 1, x: 0.4 });
     const [x, z] = s.glider.pos;
     expect(s.view.group.position.x).toBeCloseTo(x);
     expect(s.view.group.position.z).toBeCloseTo(z);
@@ -80,7 +80,7 @@ describe.each(['megalodon', 'seahorse', 'ship'] as const)('the %s over Mars, dra
 });
 
 it('tells the page its speed, and that a dash needs a rest', () => {
-  open('seahorse');
+  open('ship');
   const statuses: GlideStatus[] = [];
   const events: GlideEvent[] = [];
   s.onStatus = (x) => statuses.push(x);
