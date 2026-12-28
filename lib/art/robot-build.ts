@@ -27,6 +27,9 @@ export const HEADS = options([
   { id: 'snout', name: 'Snout' },
   { id: 'plough', name: 'Plough' },
   { id: 'tin', name: 'Opening tin' },
+  { id: 'helm', name: 'Helm' },
+  { id: 'rails', name: 'Rails' },
+  { id: 'beamed', name: 'Beam' },
   { id: 'bulb', name: 'Light bulb' },
   { id: 'valve', name: 'Amplifier tube' },
 ]);
@@ -56,6 +59,7 @@ export const EYES = options([
   { id: 'turret', name: 'Three lenses' },
   { id: 'scope', name: 'Scope' },
   { id: 'slot', name: 'Slot' },
+  { id: 'neonBar', name: 'Bar of light' },
   { id: 'lines', name: 'Two lines' },
   { id: 'shutters', name: 'Shutters' },
   { id: 'gauge', name: 'Gauge' },
@@ -221,6 +225,7 @@ const GEAR = options([
   { id: 'jets', name: 'Twin jetpack' },
   { id: 'rocket', name: 'Rocket' },
   { id: 'wings', name: 'Wing pack' },
+  { id: 'bundle', name: "Traveller's bundle" },
 ]);
 export const BACKS = options([...GEAR, ...CAPE_KINDS]);
 /** The two places to choose from; a cape and a pack never go together. */
@@ -229,6 +234,7 @@ export const CAPE_CHOICES = options([{ id: 'none', name: 'No cape' }, ...CAPE_KI
 const HATS = options([
   { id: 'goggles', name: 'Goggles hat' },
   { id: 'flat', name: 'Cowboy hat' },
+  { id: 'drover', name: 'Wide canyon hat' },
   { id: 'teeth', name: 'Crocodile hat' },
   { id: 'jungle', name: 'Jungle hat' },
   { id: 'steel', name: 'Army helmet' },
@@ -237,6 +243,8 @@ const HATS = options([
 export const BUBBLES = options([
   { id: 'none', name: 'Nothing' },
   ...HATS,
+  { id: 'hood', name: 'Hood' },
+  { id: 'racer', name: 'Racer helmet' },
   { id: 'rider', name: 'Rider helmet' },
   { id: 'space', name: 'Space helmet' },
   { id: 'glass', name: 'Glass bubble' },
@@ -564,16 +572,18 @@ export const isDome = (top: RobotBuild['top']): top is 'empty' | 'brain' | 'frog
 export const isHat = (bubble: RobotBuild['bubble']): bubble is (typeof HATS)[number]['id'] =>
   HATS.some((h) => h.id === bubble);
 /** A helmet, under which nothing of the head shows. */
-export const isHelmet = (bubble: RobotBuild['bubble']): bubble is 'rider' | 'space' =>
-  bubble === 'rider' || bubble === 'space';
-/** What can be worn over this head: a lamp takes no hat. */
-export const wornOver = (head: string) => BUBBLES.filter((o) => !isLamp(head) || !isHat(o.id));
+export const isHelmet = (bubble: RobotBuild['bubble']): bubble is 'rider' | 'racer' | 'space' =>
+  bubble === 'rider' || bubble === 'racer' || bubble === 'space';
+/** A hat or the hood, which lie on the head itself. */
+const liesOn = (bubble: RobotBuild['bubble']) => isHat(bubble) || bubble === 'hood';
+/** What can be worn over this head: a lamp takes no hat and no hood. */
+export const wornOver = (head: string) => BUBBLES.filter((o) => !isLamp(head) || !liesOn(o.id));
 /** These are aerials, which never go through something worn over the head (`aerial` in kit.ts). */
 const AERIALS: readonly string[] = ['antennas', 'mast', 'spark'];
-/** What can stand on top of the head with this over it: nothing under a hat, no aerial in the bubble. */
+/** What can stand on top of the head with this over it: nothing under a hat or a hood, no aerial in the bubble. */
 export const onTop = (bubble: RobotBuild['bubble']) =>
   TOPS.filter(
-    (o) => o.id === 'none' || !(isHat(bubble) || (bubble === 'glass' && AERIALS.includes(o.id))),
+    (o) => o.id === 'none' || !(liesOn(bubble) || (bubble === 'glass' && AERIALS.includes(o.id))),
   );
 /** Whether a mouth can go on this head: not on a small one, nor on a lamp or one that is a mouth itself. */
 export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
@@ -615,7 +625,7 @@ export function shuffled(now: RobotBuild, chance: () => number = Math.random): R
   out.main = one(PAINTS).hex;
   out.second = one(PAINTS.filter((p) => p.hex !== out.main)).hex;
   // Something over the head, and a small head, are for now and then.
-  if (chance() > 0.35 || (isLamp(out.head) && isHat(out.bubble as RobotBuild['bubble'])))
+  if (chance() > 0.35 || (isLamp(out.head) && liesOn(out.bubble as RobotBuild['bubble'])))
     out.bubble = 'none';
   out.size = chance() < 0.25 ? 'short' : 'whole';
   // Mostly painted: that is the look he loves.

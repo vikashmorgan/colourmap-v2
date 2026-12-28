@@ -9,7 +9,9 @@
  */
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { V } from '@/components/dali/solids';
+import { noise } from '@/components/mothership/tailor';
 import { mesh } from '@/components/pirates/paint';
 import { bar, bolts, hang, lamp, lens, pipe, ring, type Site, slab, turned } from './kit';
 
@@ -327,6 +329,94 @@ const wings: Pack = (s) => {
   mesh(new THREE.SphereGeometry(0.03, p.n(24), p.n(16)), trim, s.g).position.set(0, 0.42, -0.15);
 };
 
-export const PACKS = { bottles, slim, single, small, slung, trio, jets, rocket, wings };
+/** All a traveller owns (docs/specs/drive-canyon-race.md): a sack with a flap, a blanket rolled on top, a
+ * pouch on each side and a pot below; two leather straps come round to the chest. */
+const bundle: Pack = (s) => {
+  const { p, t } = s;
+  const [cloth, wool, hide] = [p.pad('#8a6d48'), p.pad(t.second), p.pad('#4a2e1b')];
+  const [iron, brass] = [p.worn(t.dark), p.worn(t.trim)];
+  /** Something soft and full: a box that bulges, a little uneven. */
+  const sack = (at: THREE.Vector3, size: THREE.Vector3, r: number, m: THREE.Material) => {
+    const g = new RoundedBoxGeometry(size.x, size.y, size.z, p.n(12), r);
+    const q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) {
+      const v = V(q.getX(i), q.getY(i), q.getZ(i));
+      const k = 1 + 0.045 * noise(v.x * 9 + at.x * 20, v.y * 9, v.z * 9) - 0.06 * (v.y / size.y);
+      q.setXYZ(i, v.x * k, v.y, v.z * k);
+    }
+    g.computeVertexNormals();
+    mesh(g, m, s.g).position.copy(at);
+  };
+  sack(V(0, 0.26, -0.115), V(0.36, 0.44, 0.2), 0.07, cloth);
+  sack(V(0, 0.415, -0.12), V(0.375, 0.17, 0.225), 0.06, hide);
+  for (const x of [-1, 1]) {
+    sack(V(x * 0.205, 0.17, -0.105), V(0.1, 0.2, 0.13), 0.04, hide);
+    // The flap's straps, each with a buckle.
+    pipe(
+      s,
+      s.g,
+      [V(x * 0.09, 0.4, -0.236), V(x * 0.09, 0.28, -0.232), V(x * 0.09, 0.2, -0.222)],
+      0.009,
+      hide,
+    );
+    ring(s, hang(s.g, V(x * 0.09, 0.3, -0.244), V(0, 0, -1)), 0.017, 0.0045, 0, brass);
+    // Round the shoulder to the chest and back under the arm.
+    const front = -s.g.position.z;
+    pipe(
+      s,
+      s.g,
+      [
+        V(x * 0.1, 0.46, -0.01),
+        V(x * 0.125, 0.63, 0.02),
+        V(x * 0.135, 0.645, front * 0.7),
+        V(x * 0.15, 0.55, front + 0.13),
+        V(x * 0.185, 0.36, front + 0.125),
+        V(x * 0.235, 0.2, front * 0.6),
+        V(x * 0.15, 0.12, -0.03),
+      ],
+      0.0145,
+      hide,
+    );
+  }
+  // The blanket: its end is wound in a spiral.
+  const roll = hang(s.g, V(-0.245, 0.575, -0.12), V(1, 0, 0));
+  const ends: [number, number][] = [
+    [0, 0.012],
+    [0.03, 0.004],
+    [0.066, 0],
+    [0.078, 0.012],
+  ];
+  turned(
+    s,
+    roll,
+    [...ends, ...ends.map(([r, z]): [number, number] => [r, 0.49 - z]).reverse()],
+    wool,
+    32,
+  );
+  for (const z of [0.1, 0.39]) ring(s, roll, 0.0785, 0.009, z, hide);
+  for (const z of [0.0015, 0.4885])
+    for (const r of [0.022, 0.044, 0.064]) ring(s, roll, r, 0.003, z, hide);
+  // The pot, hung by its handle.
+  const pot = hang(s.g, V(0.1, -0.075, -0.16), V(0, 1, 0));
+  turned(
+    s,
+    pot,
+    [
+      [0, 0],
+      [0.05, 0.004],
+      [0.063, 0.028],
+      [0.06, 0.07],
+      [0.066, 0.076],
+      [0.058, 0.078],
+      [0, 0.072],
+    ],
+    iron,
+    32,
+  );
+  const handle = ring(s, hang(s.g, V(0.1, 0.002, -0.16)), 0.058, 0.0035, 0, brass, Math.PI);
+  handle.position.y = 0;
+};
+
+export const PACKS = { bottles, slim, single, small, slung, trio, jets, rocket, wings, bundle };
 export type PackKind = keyof typeof PACKS;
 export const PACK_KINDS = Object.keys(PACKS) as PackKind[];
