@@ -9,6 +9,7 @@
  * rules; the ground is space-rally-land.ts, the picture components/space/rally.ts.
  */
 
+import type { BikeId } from './bikes';
 import { pushOut } from './mars-city';
 import { AIR_STEER, leanTo, swingTo } from './ship-feel';
 import {
@@ -531,6 +532,24 @@ export function shipFollows(ship: Craft, c: Racer) {
   ship.roll = c.roll;
   ship.speed = c.speed;
 }
+
+/** What you can race on: your own ship, or a hover bike (docs/specs/drive-bike.md). */
+export type RallyRide = 'ship' | BikeId;
+/** The choice at the start; a bike is then chosen in its garage. */
+export const RALLY_RIDES = [
+  {
+    id: 'ship' as const,
+    name: 'Your spaceship',
+    line: 'The ship you fly, in your own paint.',
+    picture: '/fights/space-combat.webp',
+  },
+  {
+    id: 'bike' as const,
+    name: 'A hover bike',
+    line: 'Nine to choose from, in the paint you like.',
+    picture: '/space-robots/bikes/chopper.webp',
+  },
+];
 
 export interface RallyStatus {
   phase: RallyPhase;

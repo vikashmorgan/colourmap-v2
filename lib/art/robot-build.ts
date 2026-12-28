@@ -153,6 +153,22 @@ export const COATS = options([
   { id: 'pilot', name: 'Pilot jacket' },
   { id: 'poncho', name: 'Poncho' },
   { id: 'rider', name: 'Rider suit' },
+  { id: 'biker-road', name: 'Biker jacket' },
+  { id: 'biker-racer', name: 'Racer jacket' },
+  { id: 'biker-gilet', name: 'Leather gilet' },
+  { id: 'biker-studded', name: 'Studded gilet' },
+  { id: 'biker-denim', name: 'Denim jacket' },
+  { id: 'biker-cutoff', name: 'Denim cut-off' },
+]);
+/** The Dust Riders' sign, on the back of a biker's jacket. */
+export const SIGNS = options([
+  { id: 'none', name: 'No sign' },
+  { id: 'riders', name: 'Dust Riders' },
+]);
+/** The sleeves of a biker's jacket. */
+export const CUFFS = options([
+  { id: 'long', name: 'Down to the hands' },
+  { id: 'rolled', name: 'Rolled up' },
 ]);
 export const DYES = options([
   { id: 'burgundy', name: 'Burgundy', hex: '#5a2a26' },
@@ -165,6 +181,7 @@ export const DYES = options([
 export const TROUSER_CUTS = options([
   { id: 'straight', name: 'Loose' },
   { id: 'boots', name: 'In boots, knee pads' },
+  { id: 'biker', name: 'Tall black boots' },
   { id: 'thin', name: 'Thin metal legs' },
 ]);
 export const PADS = options([
@@ -178,6 +195,8 @@ export const TROUSER_CLOTHS = options([
   { id: 'dark', name: 'Dark brown' },
   { id: 'striped', name: 'Red stripes' },
   { id: 'leader', name: 'Burgundy' },
+  { id: 'leather', name: 'Black leather' },
+  { id: 'jeans', name: 'Jeans' },
 ]);
 /** The cut of each: CAPES in components/robots/cape.ts. */
 export const CAPE_KINDS = options([
@@ -241,7 +260,10 @@ export const LIGHTS = options([
   { id: 'off', name: 'Off', hex: null },
 ]);
 export const PLACES = options([
-  { id: 'day', name: 'Day on Mars' },
+  // Until 2026-12-27 a day on Mars was called 'day' and was where everybody began; whoever kept a robot
+  // there begins at the drawing now.
+  { id: 'drawing', name: 'Drawing' },
+  { id: 'mars', name: 'Day on Mars' },
   { id: 'evening', name: 'Evening on Mars' },
   { id: 'orbit', name: 'In orbit' },
   { id: 'plain', name: 'Plain sand' },
@@ -277,6 +299,8 @@ const LISTS = {
   forearms: FOREARMS,
   coat: COATS,
   dye: DYES,
+  sign: SIGNS,
+  cuffs: CUFFS,
   cut: TROUSER_CUTS,
   cloth: TROUSER_CLOTHS,
   pads: PADS,
@@ -309,6 +333,8 @@ export const DEFAULT_BUILD: RobotBuild = {
   forearms: 'paint',
   coat: 'none',
   dye: 'burgundy',
+  sign: 'none',
+  cuffs: 'long',
   cut: 'thin',
   cloth: 'dark',
   pads: 'paint',
@@ -318,7 +344,7 @@ export const DEFAULT_BUILD: RobotBuild = {
   finish: 'old',
   trim: 'copper',
   light: 'orange',
-  place: 'day',
+  place: 'drawing',
   main: '#a5772c',
   second: '#4a3a2c',
 };
@@ -515,6 +541,20 @@ export const STARTS: { id: string; name: string; build: Omit<RobotBuild, 'place'
       second: '#2b2522',
     },
   },
+  {
+    id: 'biker',
+    name: 'Biker',
+    build: {
+      ...PLAIN,
+      build: 'classic',
+      arms: 'shield',
+      coat: 'biker-road',
+      sign: 'riders',
+      cut: 'biker',
+      cloth: 'leather',
+      trim: 'steel',
+    },
+  },
 ];
 
 /** What is on top is a glass dome, in place of the top of the head. */
@@ -538,6 +578,12 @@ export const onTop = (bubble: RobotBuild['bubble']) =>
 /** Whether a mouth can go on this head: not on a small one, nor on a lamp or one that is a mouth itself. */
 export const takesMouth = (b: Pick<RobotBuild, 'head' | 'size'>) =>
   b.size === 'whole' && !MOUTHED.includes(b.head) && !isLamp(b.head);
+type BikerCoat = Extract<RobotBuild['coat'], `biker-${string}`>;
+/** Leather or denim of its own colour, that takes no dye. */
+export const isBiker = (coat: RobotBuild['coat']): coat is BikerCoat => coat.startsWith('biker-');
+/** Whether it has sleeves to roll up. */
+export const hasSleeves = (coat: BikerCoat) =>
+  coat === 'biker-road' || coat === 'biker-racer' || coat === 'biker-denim';
 /** The packs that are cloth. */
 export const isCape = (back: RobotBuild['back']): back is (typeof CAPE_KINDS)[number]['id'] =>
   CAPE_KINDS.some((c) => c.id === back);
@@ -584,3 +630,15 @@ export const hexOf = <H extends string | null>(
   list: readonly { id: string; hex: H }[],
   id: string,
 ): H => (list.find((o) => o.id === id) ?? list[0]).hex;
+
+/** The paints of a robot, as every part and the menu ask for them. */
+export const paintsOf = (b: RobotBuild) => ({
+  plate: b.main,
+  second: b.second,
+  dark: '#33271f',
+  trim: hexOf(TRIMS, b.trim),
+  pad: '#5a3a26',
+  light: hexOf(LIGHTS, b.light),
+  painted: b.finish === 'old',
+  chrome: b.finish === 'chrome',
+});

@@ -12,6 +12,7 @@ import { buildYou, type RebelView } from '@/components/mothership/rebels';
 import { buildSpaceCrab } from '@/components/mothership/space-crab';
 import { dropPictures, letGo } from '@/components/space/let-go';
 import { inAir } from '@/components/space/mars-air';
+import { lightMars } from '@/components/space/mars-night';
 import { MARS_FOG, MARS_SKY, MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { spaceEnv } from '@/components/space/props';
 import { Dust } from '@/components/space/rally-fx';
@@ -331,7 +332,7 @@ export class RideScene {
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.bias = -0.002;
 
-    this.world = opts.world ?? rideWorld();
+    this.world = opts.world ?? rideWorld({ hours: !opts.alone });
     this.scene.add(this.world.group);
     // The story's desert and the game with the waves have no road.
     if (!opts.game && !opts.alone) {
@@ -535,12 +536,13 @@ export class RideScene {
     this.draw(dt, events);
     this.stepTrail(dt);
     this.moveCamera(dt);
+    this.world.update(this.t, this.camera);
+    lightMars(this.scene, this.sun, this.fill);
     this.trail?.light(youAt(this.ride).pos, this.camera, {
       scene: this.scene,
       sun: this.sun,
       sky: this.fill,
     });
-    this.world.update(this.t, this.camera);
     this.tantrum?.blast.update(dt, this.camera.position);
     this.dust.update(dt, this.height * RATIO_STEPS[this.budget.step]);
     if (events.length + hatched.length > 0) {

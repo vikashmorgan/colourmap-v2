@@ -114,7 +114,10 @@ export default function StoryDesert({
     Promise.all([import('./story-scene'), import('@/components/ride/world'), meetRobot()])
       .then(async ([{ StoryScene }, { rideWorld }]) => {
         await painted();
-        const world = await inTurns(rideWorld, () => gone);
+        const world = await inTurns(
+          () => rideWorld({ hours: false }),
+          () => gone,
+        );
         if (!world) return;
         const scene = new StoryScene(canvas, {
           step: first.current,

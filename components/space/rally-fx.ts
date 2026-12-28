@@ -72,7 +72,7 @@ export class Dust {
           float lit = clamp(0.62 - q.y * 0.8 + (n - 0.5) * 0.7, 0.0, 1.0);
           vec3 dust = mix(vec3(0.60, 0.33, 0.18), vec3(1.0, 0.72, 0.45), lit);
           vec3 spray = mix(vec3(0.55, 0.37, 0.25), vec3(0.98, 0.87, 0.72), lit);
-          gl_FragColor = vec4(marsAir(mix(dust, spray, vKind), vP), a);
+          gl_FragColor = vec4(marsAir(marsLit(mix(dust, spray, vKind)), vP), a);
         }`,
       transparent: true,
       depthWrite: false,
@@ -158,7 +158,7 @@ export class Tracks {
           float tread = 0.72 + 0.28 * airNoise(vP.xz * 1.3);
           float a = rut * tread * vShow * 0.62 * smoothstep(1400.0, 300.0, length(vP - cameraPosition));
           if (a < 0.01) discard;
-          gl_FragColor = vec4(marsAir(vec3(0.24, 0.105, 0.055), vP), a);
+          gl_FragColor = vec4(marsAir(marsLit(vec3(0.24, 0.105, 0.055)), vP), a);
         }`,
       transparent: true,
       depthWrite: false,
@@ -240,7 +240,7 @@ export class LongShadow {
             float x = abs(vU.x - 0.5) * 2.0; float y = vU.y;
             // Round at its near end, thinning out at its far one.
             float a = smoothstep(1.0, 0.35, length(vec2(x + 0.2 * y, max(0.0, 0.42 - y) * 2.3))) * smoothstep(1.0, 0.4, y);
-            gl_FragColor = vec4(marsAir(vec3(0.13, 0.055, 0.035), vP), a * 0.62 * uDark);
+            gl_FragColor = vec4(marsAir(marsLit(vec3(0.13, 0.055, 0.035)), vP), a * 0.62 * uDark);
           }`,
         transparent: true,
         depthWrite: false,

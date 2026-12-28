@@ -2,8 +2,8 @@
 
 Routes: `/geometry-field/ride`, `/lizard-rider` (the game). Rules: `lib/art/lizard-ride.ts`. Body and gait: `lib/art/lizard.ts`.
 Place: `lib/art/lizard-land.ts`, `lib/art/lizard-rocks.ts`. View: `components/ride/`,
-`components/LizardRide.tsx`. On `/geometry-field/ride` you can swap to the bicycle (`drive-velo.md`)
-or ride the trail to the Rebel town (`drive-trails.md`).
+`components/LizardRide.tsx`. On `/geometry-field/ride` you can swap to the bicycle (`drive-velo.md`), a hover bike
+(`drive-bike.md`) or your spaceship, or ride the trail to the Rebel town (`drive-trails.md`).
 
 ## Why
 

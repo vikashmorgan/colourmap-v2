@@ -30,16 +30,18 @@ import {
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** `straight` ones fall loose to the ankle and are turned up, over metal feet; `boots` blouse into the
- * bucket boots of rebel-robot.ts. */
-export type TrouserCut = 'straight' | 'boots';
+ * bucket boots of rebel-robot.ts; `biker` ones are narrow and go into tall boots (biker-jackets.ts). */
+export type TrouserCut = 'straight' | 'boots' | 'biker';
 
 /** How wide each cut is round the leg (m) at each height under the waist. */
 const LINE: Record<TrouserCut, Point[]> = {
   straight: [
     [0.114, 0.052],
     [0.114, -0.05],
-    [0.116, -0.16],
-    [0.118, -0.29],
+    [0.115, -0.13],
+    [0.116, -0.19],
+    [0.117, -0.225],
+    [0.118, -0.3],
     [0.109, -0.42],
     [0.103, -0.55],
     [0.102, -0.68],
@@ -52,19 +54,38 @@ const LINE: Record<TrouserCut, Point[]> = {
   boots: [
     [0.114, 0.052],
     [0.114, -0.05],
-    [0.117, -0.16],
-    [0.12, -0.29],
+    [0.115, -0.13],
+    [0.117, -0.19],
+    [0.118, -0.225],
+    [0.12, -0.3],
     [0.116, -0.41],
     [0.112, -0.48],
     [0.1, -0.55],
+  ],
+  biker: [
+    [0.112, 0.052],
+    [0.112, -0.05],
+    [0.113, -0.13],
+    [0.114, -0.19],
+    [0.113, -0.225],
+    [0.108, -0.3],
+    [0.097, -0.42],
+    [0.092, -0.5],
+    [0.09, -0.58],
+    [0.084, -0.66],
   ],
 };
 
 /** Round one half: this much of it is outside, the rest lies against the other half. */
 const OUTER = 0.7;
-const DETAIL: [number, number] = [50, 64];
-/** Where the two halves part (m under the waist). */
-const FORK = [-0.07, -0.19] as const;
+const DETAIL: [number, number] = [48, 69];
+/**
+ * Where the two halves part (m under the waist): low, in a short level piece like jeans, not a sharp V
+ * (asked 2026-12-27: "a bit of a horizontal line … a little horizontal gap that's a bit lower").
+ */
+export const FORK = [-0.196, -0.222] as const;
+/** Half as wide as that level piece is (m). */
+const LEVEL = 0.028;
 
 /** On one half, the left one: `u` round it from the front of the middle seam, at height y. */
 function half(u: number, y: number, r: number) {
@@ -76,22 +97,40 @@ function half(u: number, y: number, r: number) {
   const deep = mix(0.134, 0.142, ease(y, 0.05, -0.1));
   // The seat is a little fuller than the front.
   const seat = 1 + 0.12 * ease(y, 0.03, -0.09);
+  // In front it goes in again, down to the fork, so nothing bulges between the legs.
+  const flat = 1 - 0.24 * ease(y, -0.08, FORK[0]) * ease(Math.cos(a), 0.1, 0.8);
   const body = out
-    ? V(Math.sin(a) * wide, y, Math.cos(a) * deep * mix(1, seat, ease(Math.cos(a), 0.2, -0.8)))
-    : V(0, y, mix(-deep * seat, deep, q));
-  // Under it, a leg.
+    ? V(
+        Math.sin(a) * wide,
+        y,
+        Math.cos(a) * deep * flat * mix(1, seat, ease(Math.cos(a), 0.2, -0.8)),
+      )
+    : V(0, y, mix(-deep * seat, deep * (1 - 0.24 * ease(y, -0.08, FORK[0])), q));
+  // Under it, a leg, a little flat on the inside at the top to leave room for the other one.
   const b = out ? mix(-0.85, Math.PI + 0.85, q) : mix(Math.PI + 0.85, Math.PI * 2 - 0.85, q);
   const mid = HIP_JOINT[0] + Math.max(0, r - 0.117);
-  const leg = V(mid + Math.sin(b) * r, y, Math.cos(b) * r * 1.05);
-  return body.lerp(leg, ease(y, FORK[0], FORK[1]));
+  const room = mix((mid - LEVEL) / r, 1, ease(y, -0.3, -0.5));
+  const leg = V(
+    mid + Math.sin(b) * r * (Math.sin(b) < 0 ? Math.min(1, room) : 1),
+    y,
+    Math.cos(b) * r * 1.05,
+  );
+  // The thighs grow out of the body from the hip down; the middle stays whole down to the fork.
+  const middle = out ? 1 - ease(Math.sin(a), 0.05, 0.6) : 1;
+  return body.lerp(leg, ease(y, mix(-0.06, FORK[0], middle), FORK[1]));
 }
 
-/** How much of a point goes with the thigh and with the shin; the rest stays with the hips. */
-export function pull(x: number, y: number): [number, number] {
-  const thigh =
-    ease(y, 0, -0.2) * mix(ease(Math.abs(x), 0, 0.09), 1, ease(y, FORK[1] + 0.04, FORK[1] - 0.05));
+/**
+ * How much of a point goes with its own thigh, with its shin and with the other thigh; the rest stays
+ * with the hips. The middle goes half with both, so it comes along when they sit.
+ */
+export function pull(x: number, y: number): [number, number, number] {
+  const under = ease(y, FORK[0] - 0.005, FORK[1] - 0.03);
+  const own = mix(ease(Math.abs(x), 0, 0.09), 1, under);
+  const thigh = ease(y, 0, -0.2);
   const shin = ease(y, HIP_JOINT[1] - LEG[0] + 0.07, HIP_JOINT[1] - LEG[0] - 0.08);
-  return [thigh * (1 - shin), thigh * shin];
+  const both = 0.3 * thigh * (1 - own);
+  return [(thigh * own + both) * (1 - shin), thigh * own * shin, both];
 }
 
 /** One half of the cloth, as it hangs. */
@@ -141,12 +180,13 @@ export function trousers(
     mats.weave,
     [hips, ...legs.flatMap((l) => [l.group, l.low])],
     ({ x, y }) => {
-      const [thigh, shin] = pull(x, y);
+      const [thigh, shin, other] = pull(x, y);
       const leg = x > 0 ? 1 : 3;
       return [
-        [0, 1 - thigh - shin],
+        [0, 1 - thigh - shin - other],
         [leg, thigh],
         [leg + 1, shin],
+        [4 - leg, other],
       ];
     },
     'trousers weave',
@@ -230,5 +270,8 @@ export const TROUSERS = {
     ...plain('#4a3a30', '#8d7152', '#1f1712'),
     dye: (u: number) => (Math.abs(((u * 9) % 1) - 0.5) < 0.13 ? DYE.burgundy : '#4a3a30'),
   },
+  /** The two the bikers wear, each of its own stuff (biker-jackets.ts). */
+  leather: plain('#131011', '#4d4440', '#040303'),
+  jeans: { ...plain('#5b7a95', '#b3c2c9', '#2f465c'), folds: 0.55 },
 } satisfies Record<string, Wear>;
 export type TrouserCloth = keyof typeof TROUSERS;

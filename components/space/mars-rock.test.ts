@@ -28,7 +28,7 @@ describe('the stone of Mars', () => {
     expect(rock).toContain('settled = dust;');
     expect(rock).toContain('marsDunes(vAirP.xz, 1.0)');
     expect(rock).toContain('reflectedLight.directSpecular *= 1.0 - settled');
-    expect(rock).toMatch(/directDiffuse \+= vec3\([^)]*\) \* edge .*\(1\.0 - settled\)/);
+    expect(rock).toMatch(/directDiffuse \+= .* \* edge .*\(1\.0 - settled\)/);
   });
 
   it('grows the desert’s own moss on the sand at its foot, so no patch is cut where they meet', () => {

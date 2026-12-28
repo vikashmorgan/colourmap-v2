@@ -52,9 +52,10 @@ describe('the road in the ride', () => {
 
   it('brings the evening down and lays the town down with the dunes from afar', () => {
     const camera = new THREE.PerspectiveCamera(58, 1.6);
-    const l = lights();
     const town = trail.group.children[1];
-    const at = (x: number) => {
+    const at = (x: number, hour = 1) => {
+      const l = lights();
+      l.sun.intensity *= hour;
       const p = onTrail(x);
       camera.position.set(p[0], 12, p[1]);
       trail.light(p, camera, l);
@@ -64,6 +65,8 @@ describe('the road in the ride', () => {
     expect(far.dusk).toBe(0);
     expect(near.dusk).toBeGreaterThan(0.9);
     expect(near.sun).toBeLessThan(far.sun);
+    // The sun it is given is the hour's: the evening of the town comes on top of it.
+    expect(at(-210, 0.4).sun).toBeCloseTo(near.sun * 0.4);
     expect(near.y - far.y).toBeCloseTo(4);
   });
 

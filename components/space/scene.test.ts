@@ -81,6 +81,7 @@ import { DEFAULT_SPACE_DESIGN, SPACE_CATEGORIES } from '@/lib/art/space-design';
 import { OUTPOSTS } from '@/lib/art/space-outposts';
 import { GRID_TIME, yourRacer } from '@/lib/art/space-rally';
 import { GATES } from '@/lib/art/space-rally-land';
+import type { RallyBike } from './rally-bike';
 import {
   CHASE,
   FAR,
@@ -1206,6 +1207,27 @@ describe('the Mars Rally in the scene', () => {
     playerOf(scene.battle).alive = true;
     pass();
     expect(scene.rally).not.toBeNull();
+  });
+
+  it('races the hover bike you chose, your ship out of sight, until you choose the ship', () => {
+    const scene = overMars();
+    scene.endRally();
+    scene.startRally('nomad');
+    run(scene, 0.2);
+    const bike = () => (scene as unknown as { rallyBike: RallyBike | null }).rallyBike;
+    expect(bike()?.id).toBe('nomad');
+    expect(bike()?.group.visible).toBe(true);
+    const at = bike()?.group.position;
+    expect(at?.x).toBeCloseTo(playerOf(scene.battle).pos[0], 0);
+    scene.endRally();
+    run(scene, 0.1);
+    expect(bike()?.group.visible).toBe(false);
+    scene.startRally('racer');
+    expect(bike()?.id).toBe('racer');
+    scene.endRally();
+    scene.startRally('ship');
+    run(scene, 0.1);
+    expect(bike()?.group.visible).toBe(false);
   });
 
   it('starts another race only once this one is over', () => {

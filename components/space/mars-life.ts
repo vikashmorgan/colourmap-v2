@@ -146,7 +146,7 @@ export function plumes(stacks: Stack[]): THREE.Mesh {
           vec3 c = mix(vec3(0.13, 0.085, 0.07), vec3(0.72, 0.55, 0.43), vSteam) * (0.72 + 0.55 * n);
           // Lit through from the sun's side.
           c += vec3(0.30, 0.18, 0.09) * pow(max(dot(normalize(vW - cameraPosition), uSun), 0.0), 5.0) * (1.0 - 0.5 * a);
-          gl_FragColor = vec4(marsAir(c, vW), a);
+          gl_FragColor = vec4(marsAir(marsLit(c), vW), a);
         }`,
       transparent: true,
       depthWrite: false,
@@ -330,7 +330,7 @@ export function dustDevils(): THREE.InstancedMesh {
           float n = airNoise(vec2(vU.x * 9.0 + uAirT * 2.2 + vU.y * 7.0, vU.y * 9.0 - uAirT * 0.7));
           float face = abs(dot(normalize(vN), normalize(cameraPosition - vW)));
           float a = smoothstep(0.25, 0.8, n) * pow(face, 1.3) * (1.0 - vU.y) * 0.62;
-          gl_FragColor = vec4(marsAir(vec3(0.74, 0.44, 0.26) * (0.75 + 0.4 * n), vW), a);
+          gl_FragColor = vec4(marsAir(marsLit(vec3(0.74, 0.44, 0.26) * (0.75 + 0.4 * n)), vW), a);
         }`,
       transparent: true,
       depthWrite: false,

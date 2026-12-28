@@ -9,7 +9,6 @@ import { buildRebel, type RebelKind, type RebelView } from '@/components/mothers
 import { fromAfar } from '@/components/space/far-town';
 import { AIR, inAir, setMood } from '@/components/space/mars-air';
 import { SINK } from '@/components/space/mars-cacti';
-import { MARS_SUNLIGHT } from '@/components/space/mars-props';
 import { rebelTown } from '@/components/space/rebel-town';
 import { rebelTrail, type TrailGround, type TrailView } from '@/components/space/rebel-trail';
 import { type SandVeil, sandVeil } from '@/components/space/sand-veil';
@@ -157,9 +156,9 @@ export class RideTrail {
   light(pos: Vec2, camera: THREE.PerspectiveCamera, { scene, sun, sky }: TrailLights) {
     const d = duskAt(townFar(pos));
     AIR.uDusk.value = d;
-    sun.intensity = MARS_SUNLIGHT.power * (1 - 0.3 * d);
-    sky.intensity = MARS_SUNLIGHT.fill * (1 - 0.35 * d);
-    scene.environmentIntensity = 1 - 0.3 * d;
+    sun.intensity *= 1 - 0.3 * d;
+    sky.intensity *= 1 - 0.35 * d;
+    scene.environmentIntensity *= 1 - 0.3 * d;
     // Far off the dunes lie down, and the town with them.
     const { x, z } = camera.position;
     const gone = THREE.MathUtils.smoothstep(townFar([x, z]), SINK[0], SINK[1]);

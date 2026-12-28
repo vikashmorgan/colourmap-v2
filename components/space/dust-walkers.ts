@@ -301,6 +301,7 @@ const BODY_FRAGMENT = `varying vec3 vN; varying vec3 vW; varying vec3 vP; varyin
     shade = mix(shade, back, clamp(0.10 + 0.22 * vForm.y, 0.0, 0.34));
     lit = mix(lit, back, 0.62 * marsHaze(vW));
 
+    shade = marsLit(shade); lit = marsLit(lit);
     float clear = vSee.y * (1.0 - stormHere());
     vec3 c = mix(shade, lit, clear);
     float a = mix((0.62 + 0.30 * drift) * mix(0.12, 1.0, foot), mix(0.35, 1.0, foot), clear);
@@ -338,7 +339,7 @@ const SHADE_FRAGMENT = `varying vec3 vW; varying vec3 vSee; varying float vKind;
     // The darker of this and the sand is kept, so folds over itself never show; fading it lightens it.
     float a = vSee.x * mix(0.75, 1.0, vSee.y) * (1.0 - 0.9 * stormHere()) * mix(1.0, 0.8, smoothstep(100.0, 520.0, vKind));
     a *= smoothstep(0.0, 0.08 + 0.0007 * vKind, vForm.x);
-    vec3 dark = marsAir(vec3(0.20, 0.085, 0.045), vW);
+    vec3 dark = marsAir(marsLit(vec3(0.20, 0.085, 0.045)), vW);
     // It fades out through the sand's own hue, or the thin parts would turn green.
     gl_FragColor = vec4(mix(vec3(1.05, 0.60, 0.34), dark, a), 1.0);
   }`;

@@ -107,7 +107,7 @@ export function desertSkin(): THREE.MeshLambertMaterial {
     light: `
       reflectedLight.directDiffuse *= 1.0 - 0.94 * sand.r;
       reflectedLight.indirectDiffuse *= 1.0 - 0.2 * sand.r;
-      reflectedLight.indirectDiffuse += vec3(1.0, 0.46, 0.13) * sand.g * sand.g * 0.34 * cityBreath(vAirP.xz);`,
+      reflectedLight.indirectDiffuse += vec3(1.0, 0.46, 0.13) * sand.g * sand.g * (0.34 + 0.5 * uNight) * cityBreath(vAirP.xz);`,
   });
 }
 
@@ -387,6 +387,8 @@ export function marsMoon(): THREE.Group {
         float lit = smoothstep(-0.35, 0.55, dot(n, normalize(vec3(0.75, 0.25, -0.62))));
         float rim = 1.0 - max(dot(n, -d), 0.0);
         c *= mix(0.22, 1.06, lit) * (1.0 - 0.28 * rim * rim);
+        // At night it is the lamp of the desert: a little paler, and lit on its own.
+        c = mix(c, c * vec3(0.92, 0.90, 0.86), uNight);
         c = mix(c, marsSky(d), clamp(0.12 + 0.85 * exp(-max(d.y, 0.0) * 9.0) + 0.5 * stormHere(), 0.0, 1.0));
         gl_FragColor = vec4(c, 1.0);
       }`,

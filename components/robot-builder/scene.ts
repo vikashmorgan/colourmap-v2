@@ -26,13 +26,15 @@ import {
   startStep,
 } from '@/lib/art/space-quality';
 import { type BuiltRobot, buildRobot } from './body';
+import { type Act, LONG, nextMove, TAKEN } from './moves';
 
 type Place = RobotBuild['place'];
 /** What the camera looks at: all of it, or the part you are choosing. */
 export type Focus = 'whole' | 'head' | 'chest' | 'back' | 'behind';
 
 /** How high the middle of the picture is, and how much of the robot fits above and below it (m). */
-const VIEW: Record<Focus, { y: number; high: number; wide: number }> = {
+type View = { y: number; high: number; wide: number };
+const VIEW: Record<Focus, View> = {
   whole: { y: 1.0, high: 2.34, wide: 1.3 },
   head: { y: 1.66, high: 0.86, wide: 0.72 },
   chest: { y: 1.3, high: 1.3, wide: 1.0 },
@@ -279,20 +281,27 @@ function deck(): THREE.Group {
 
 interface World {
   group: THREE.Group;
-  background: THREE.Color;
+  background: THREE.Color | null;
   update(t: number): void;
 }
 
 /** What each place does to the light: how strong the sun is, the sky's own light, and reflections. */
 const LIGHT: Record<Place, { sun: number; hue: string; fill: number; env: number; show: number }> =
   {
-    day: { sun: 1, hue: MARS_SUNLIGHT.sun, fill: 1.5, env: 0.8, show: 1.08 },
+    drawing: { sun: 0.95, hue: '#fff1dd', fill: 2.1, env: 0.85, show: 1.1 },
+    mars: { sun: 1, hue: MARS_SUNLIGHT.sun, fill: 1.5, env: 0.8, show: 1.08 },
     plain: { sun: 0.95, hue: '#fff1dd', fill: 2.1, env: 0.85, show: 1.1 },
     evening: { sun: 0.62, hue: '#ff8f4a', fill: 0.85, env: 0.62, show: 1.12 },
     orbit: { sun: 0.9, hue: '#ffd9ad', fill: 0.6, env: 0.8, show: 1.05 },
   };
 
-export class BuilderScene {
+/** What stands on the plate. */
+export type Shown = Pick<BuiltRobot, 'group' | 'rise' | 'update' | 'dispose'> &
+  // Only who has hands takes the machine, and moves by himself.
+  Partial<Pick<BuiltRobot, 'take'>>;
+
+/** `B` is what you are building: your robot here, a hover bike in its garage (components/ride). */
+export class BuilderScene<B extends { place: Place } = RobotBuild> {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 9000);
@@ -301,7 +310,7 @@ export class BuilderScene {
   focus: Focus = 'whole';
   /** Told when a new robot has begun to be built, and when it stands there. */
   onBusy: (busy: boolean) => void = () => {};
-  robot: BuiltRobot | null = null;
+  robot: Shown | null = null;
   place: Place | null = null;
   private worlds: Partial<Record<Place, World>> = {};
   private pivot = new THREE.Group();
@@ -322,9 +331,9 @@ export class BuilderScene {
   /** Seconds since it was last touched: left alone, it turns slowly by itself. */
   private alone = 0;
   private zoom = 1;
-  private view = { ...VIEW.whole };
+  private view = { ...this.viewOf('whole') };
   private size = { w: 1, h: 1, right: 0, bottom: 0, top: 0 };
-  private waiting: RobotBuild | null = null;
+  private waiting: B | null = null;
   private wait = 0;
   private shown = '';
   private still: boolean;
@@ -332,12 +341,13 @@ export class BuilderScene {
   private last = 0;
   private raf = 0;
 
-  constructor(canvas: HTMLCanvasElement, first: RobotBuild, autoplay = true) {
+  constructor(canvas: HTMLCanvasElement, first: B, autoplay = true) {
     this.phone = isPhone(window.matchMedia?.('(pointer: coarse)').matches ?? false);
     this.still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const r = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
+      alpha: true,
       powerPreference: 'high-performance',
     });
     this.renderer = r;
@@ -358,13 +368,15 @@ export class BuilderScene {
     this.sun.target.position.set(0, MARS_GROUND + 1, 0);
     this.sun.castShadow = true;
     const cam = this.sun.shadow.camera;
-    [cam.left, cam.right, cam.top, cam.bottom] = [-2.4, 2.4, 2, -2];
+    const wide = this.plate();
+    [cam.left, cam.right, cam.top, cam.bottom] = [-2.4, 2.4, 2, -2].map((v) => v * Math.sqrt(wide));
     [cam.near, cam.far] = [2, 30];
     this.sun.shadow.mapSize.setScalar(this.phone ? 1024 : 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.012;
     this.yours.target = this.sun.target;
     this.table.position.y = MARS_GROUND;
+    this.table.scale.set(wide, 1, wide);
     this.scene.add(this.sky, this.sun, this.sun.target, this.yours, this.pivot, this.table);
     this.setRobot(first);
     this.build();
@@ -384,7 +396,7 @@ export class BuilderScene {
 
   /** Asks for another robot. It is built a moment later, once the page has shown what was tapped;
    * tapped again before that, only the last one is built. */
-  setRobot(b: RobotBuild) {
+  setRobot(b: B) {
     if (b.place !== this.place) this.setPlace(b.place);
     const { place: _, ...parts } = b;
     const key = JSON.stringify(parts);
@@ -397,11 +409,23 @@ export class BuilderScene {
     this.onBusy(true);
   }
 
+  /* What another workshop changes: it is asked while this one is being made, so no fields of its own. */
+  protected make(b: B, env: THREE.Texture, fine: boolean): Shown {
+    return buildRobot(b as unknown as RobotBuild, env, fine);
+  }
+  protected viewOf(focus: Focus): View {
+    return VIEW[focus];
+  }
+  /** How wide the plate is, against the robot's. */
+  protected plate(): number {
+    return 1;
+  }
+
   private build() {
     const b = this.waiting;
     if (!b) return;
     this.waiting = null;
-    const next = buildRobot(b, this.env, !this.phone);
+    const next = this.make(b, this.env, !this.phone);
     if (this.robot) {
       this.pivot.remove(this.robot.group);
       this.robot.dispose();
@@ -420,10 +444,16 @@ export class BuilderScene {
     this.scene.background = world.background;
     // Only its own two skies; this page is the only thing that draws them now.
     setMood(place === 'evening' ? 'rebel' : null);
-    this.table.visible = place !== 'plain';
-    // In the plain place it stands over your left shoulder, so that the shadow falls away behind.
+    // The drawing is on the page itself, behind the canvas.
+    const plain = place === 'plain' || place === 'drawing';
+    this.table.visible = !plain;
+    // There it stands over your left shoulder, so that the shadow falls away behind.
     const from =
-      place === 'plain' ? new THREE.Vector3(0.62, 0.62, -0.5) : new THREE.Vector3(...MARS_LIGHT);
+      place === 'plain'
+        ? new THREE.Vector3(0.62, 0.62, -0.5)
+        : place === 'drawing'
+          ? new THREE.Vector3(0.75, 0.75, -0.62)
+          : new THREE.Vector3(...MARS_LIGHT);
     this.sun.position.copy(this.sun.target.position).addScaledVector(from.normalize(), 12);
     const L = LIGHT[place];
     this.sun.color.set(L.hue);
@@ -451,6 +481,8 @@ export class BuilderScene {
         background: new THREE.Color('#050304'),
         update: (t) => sky.update(t, this.camera),
       };
+    } else if (place === 'drawing') {
+      made = { group, background: null, update: () => {} };
     } else if (place === 'plain') {
       const room = studio();
       group.add(room);
@@ -480,7 +512,7 @@ export class BuilderScene {
           turnPlanet(rising, t);
         },
       };
-      this.worlds.day = made;
+      this.worlds.mars = made;
       this.worlds.evening = made;
     }
     this.worlds[place] = made;
@@ -568,6 +600,49 @@ export class BuilderScene {
     this.alone = 0;
   }
   private walk = false;
+
+  /** What he is doing by himself: a kick, showing his muscles, picking the machine up. */
+  private act: Act | null = null;
+  /** How long he has only stood there (s), and how many moves he has shown. */
+  private idle = 0;
+  private shows = 0;
+  private taken: ((at: { x: number; y: number }) => void) | null = null;
+
+  /** He looks at his hand and picks the machine up; where on the canvas it is then (pixels). */
+  pickUp(): Promise<{ x: number; y: number }> {
+    if (this.still || !this.robot?.take)
+      return Promise.resolve({ x: this.size.w / 2, y: this.size.h / 2 });
+    this.act = { kind: 'take', at: 0 };
+    return new Promise((done) => {
+      this.taken = done;
+    });
+  }
+
+  /** The next moment of what he does, and now and then something new when you look at all of him. */
+  private perform(step: number) {
+    const free =
+      !!this.robot?.take && !this.still && !this.walk && this.focus === 'whole' && !this.waiting;
+    if (this.act) {
+      this.act.at += step;
+      const { kind, at } = this.act;
+      if (kind === 'take' && this.robot?.take) {
+        const machine = this.robot.take(this.taken !== null && at > TAKEN.from);
+        if (this.taken && at > TAKEN.shown) {
+          const p = machine.getWorldPosition(new THREE.Vector3()).project(this.camera);
+          this.taken({ x: ((p.x + 1) / 2) * this.size.w, y: ((1 - p.y) / 2) * this.size.h });
+          this.taken = null;
+        }
+      } else if (!free) this.act = null;
+      if (this.act && at > LONG[kind]) this.act = null;
+      this.idle = 0;
+      return;
+    }
+    this.idle = free && !this.held ? this.idle + step : 0;
+    if (this.idle <= 5) return;
+    this.act = { kind: nextMove(this.shows++), at: 0 };
+    // He turns to you for it.
+    this.toward = FACING + Math.round((this.turn - FACING) / TAU) * TAU;
+  }
   /** Which way it faced a frame ago. */
   private turned = FACING;
 
@@ -595,10 +670,10 @@ export class BuilderScene {
       if (this.toward !== null) {
         this.turn += (this.toward - this.turn) * (1 - Math.exp(-5 * step));
         if (Math.abs(this.toward - this.turn) < 0.01) this.toward = null;
-      } else if (this.alone > TURN.rest && !this.still && this.focus === 'whole')
+      } else if (this.alone > TURN.rest && !this.still && !this.act && this.focus === 'whole')
         this.turn += TURN.idle * step * Math.min(1, (this.alone - TURN.rest) / 2);
     } else if (this.alone > 0.08) this.speed = 0;
-    const to = { ...VIEW[this.focus] };
+    const to = { ...this.viewOf(this.focus) };
     // Longer legs: the eye goes up with the head, or farther off to see all of it.
     const rise = this.robot?.rise ?? 0;
     const all = this.focus === 'whole' || this.focus === 'behind';
@@ -613,7 +688,12 @@ export class BuilderScene {
     this.pivot.rotation.y = Math.atan2(-AWAY.x, -AWAY.z) + this.turn;
     if (this.waiting && --this.wait <= 0) this.build();
     const still = this.still && !this.walk;
-    this.robot?.update(still ? 0 : this.t, { walk: this.walk, spin: this.turn - this.turned });
+    this.perform(step);
+    this.robot?.update(still ? 0 : this.t, {
+      walk: this.walk,
+      spin: this.turn - this.turned,
+      act: this.act,
+    });
     this.turned = this.turn;
     if (this.place) this.worlds[this.place]?.update(this.still ? 0 : this.t);
     const ratio = budgetFrame(this.budget, dt);

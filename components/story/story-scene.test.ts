@@ -29,6 +29,7 @@ vi.mock('@/components/ride/lizard-men', { spy: true });
 import * as THREE from 'three';
 import { buildLizardMan } from '@/components/ride/lizard-men';
 import { AIR } from '@/components/space/mars-air';
+import { MARS_DAY } from '@/lib/art/mars-night';
 import { CAMP, type DesertEvent, FILM_TIME, GAP, ROAM, TALK } from '@/lib/art/story';
 import { StoryScene, type StoryStatus } from './story-scene';
 
@@ -212,6 +213,14 @@ describe('the opening, drawn', () => {
     expect(s.tale.film?.id).toBe('arrive');
     run(FILM_TIME.arrive + 0.2);
     expect(told.at(-1)).toEqual({ type: 'step', step: 'outpost' });
+  });
+
+  it('tells its own evening, whatever the hour on Mars', () => {
+    const { day, sunset } = MARS_DAY;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue((day + sunset + 60) * 1000);
+    s.frame(1 / 30);
+    expect(AIR.uNight.value).toBe(0);
+    clock.mockRestore();
   });
 
   it('has somebody standing on the rocks over it', () => {

@@ -10,6 +10,7 @@ import { Hose, melt, type Solid, skinOf, smooth, V } from '@/components/dali/sol
 import type { Dressed } from '@/components/mothership/cowboy';
 import { HIP_JOINT, type HungLimb } from '@/components/mothership/lantern-suit';
 import { DARK, type Mats } from '@/components/mothership/metals';
+import { FORK } from '@/components/mothership/rebel-trousers';
 import { cord, ease, Piece, sheet } from '@/components/mothership/tailor';
 import { box, C, cut, mesh } from '@/components/pirates/paint';
 import { hang, ring, type Site, turned } from '@/components/robots/kit';
@@ -264,9 +265,11 @@ export function takeIn(b: Bones, k = 0.6) {
     for (let i = 0; i < at.count; i++) {
       const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
       const c = Math.sign(x) * HIP_JOINT[0];
+      // The middle seam stays shut down to the fork of the trousers.
+      const own = Math.max(ease(Math.abs(x), 0, 0.09), ease(y, FORK[0], FORK[1] - 0.004));
       const leg = /belt/.test(part) ? 0 : ease(y, -0.06, -0.22);
       const kk = k + 0.06 * ease(y, -0.4, -0.2);
-      at.setX(i, x * 0.72 * (1 - leg) + (c + (x - c) * kk) * leg);
+      at.setX(i, x * 0.72 * (1 - leg * own) + (c + (x - c) * kk) * leg * own);
       at.setZ(i, z * (0.76 * (1 - leg) + kk * leg));
     }
     at.needsUpdate = true;

@@ -24,7 +24,9 @@ import { holdIn, type Post, posts } from '@/lib/art/lizard-land';
 import type { Land } from '@/lib/art/lizard-ride';
 import { cactusPosts, DUNE_CACTI } from '@/lib/art/mars-cacti';
 import { DUNE_KETTLES } from '@/lib/art/mars-eagles';
+import { greenAt, nightAt } from '@/lib/art/mars-night';
 import { MARS_GROUND } from '@/lib/art/space';
+import { worldTime } from '@/lib/art/super-clock';
 import { Ground, gullySand } from './ground';
 
 export interface RideWorld {
@@ -54,8 +56,11 @@ export function looseRocks(group: THREE.Group): Post[] {
   return out;
 }
 
-/** Each big piece waits its turn (slices.ts): inside a Slices the world is only whole at the end. */
-export function rideWorld(): RideWorld {
+/**
+ * Each big piece waits its turn (slices.ts): inside a Slices the world is only whole at the end.
+ * `hours`: whether day and night pass here. The story tells its own evening, so there they do not.
+ */
+export function rideWorld({ hours = true } = {}): RideWorld {
   const group = new THREE.Group();
   const world = { group } as RideWorld;
   const made = {} as Pieces;
@@ -75,7 +80,7 @@ export function rideWorld(): RideWorld {
   make('mesas', mesas);
   make('oasis', () => marsOasis(MARS_GROUND));
   make('town', () => desertTown(MARS_GROUND));
-  later(() => Object.assign(world, joined(group, made)));
+  later(() => Object.assign(world, joined(group, made, hours)));
   return world;
 }
 
@@ -95,7 +100,7 @@ interface Pieces {
 }
 
 /** Puts them together, with everything that is quick. */
-function joined(group: THREE.Group, made: Pieces): Omit<RideWorld, 'group'> {
+function joined(group: THREE.Group, made: Pieces, hours: boolean): Omit<RideWorld, 'group'> {
   const { ground, rocks, ring, city, crystals, stones } = made;
   const loose = looseRocks(rocks);
   // They lie in the desert's dips: here each stands on the dunes instead.
@@ -149,7 +154,8 @@ function joined(group: THREE.Group, made: Pieces): Omit<RideWorld, 'group'> {
       sand: (x, z) => ground.sand(x, z) !== null,
     },
     update(t, camera) {
-      stepAir(t);
+      const now = worldTime();
+      stepAir(t, hours ? nightAt(now) : 0, hours ? greenAt(now) : 0);
       tick(devils, t);
       tick(wall, t);
       tick(walkers, t);

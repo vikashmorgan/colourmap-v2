@@ -28,8 +28,9 @@ of their own, and most of them led back only to the Space game.
 
 ## Free roam
 
-- Eight pictures, one tap each: the lizard, Petit Vélo, the megalodon, Space, Rebel town, Pirate town, the
-  hidden outpost, the mothership. Four to a row on a wide screen, two on an upright phone.
+- Nine pictures, one tap each: the lizard, the hover bikes, Petit Vélo, the megalodon, Space, Rebel town, Pirate town, the
+  hidden outpost, the mothership. Three to a row on a wide screen, five on a phone
+  held sideways, two on an upright phone, where the last one fills its row.
 - Above them: Your robot (the builder), Fights, Main menu.
 - A place loads when you point at its picture or choose it, not before: each is a whole 3D game. While you
   wait there is the red neon atom (`drive-waiting.md`).

@@ -35,6 +35,8 @@ import { DEFAULT_BUILD } from '@/lib/art/robot-build';
 import { MARS_GROUND } from '@/lib/art/space';
 import { BuilderScene, sandHeight } from './scene';
 
+/** The first robot, out on Mars. */
+const MARS = { ...DEFAULT_BUILD, place: 'mars' } as const;
 let s: BuilderScene;
 const run = (secs: number) => {
   for (let t = 0; t < secs; t += 1 / 30) s.frame(1 / 30);
@@ -58,7 +60,7 @@ beforeAll(() => {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse') }));
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [400, 800];
-  s = new BuilderScene(canvas, DEFAULT_BUILD, false);
+  s = new BuilderScene(canvas, MARS, false);
 }, 60_000);
 afterAll(() => {
   s.dispose();
@@ -197,6 +199,8 @@ describe('the builder', () => {
 
   it('goes to another place without building the robot again', () => {
     const now = s.robot;
+    s.setRobot({ ...DEFAULT_BUILD, back: 'rocket', place: 'mars' });
+    run(0.2);
     const day = s.scene.background;
     s.setRobot({ ...DEFAULT_BUILD, back: 'rocket', place: 'orbit' });
     run(0.2);
@@ -225,18 +229,72 @@ describe('the builder', () => {
     expect(rest.some((o) => o.material instanceof THREE.ShadowMaterial && o.receiveShadow)).toBe(
       true,
     );
-    s.setRobot({ ...DEFAULT_BUILD, back: 'rocket', place: 'day' });
+    s.setRobot({ ...DEFAULT_BUILD, back: 'rocket', place: 'mars' });
     run(0.2);
     expect(shown().filter((o) => !parts.has(o)).length).toBeGreaterThan(rest.length + 5);
   });
 
-  it.each(['day', 'evening', 'orbit', 'plain'] as const)('has no rings in the sky: %s', (place) => {
+  it.each([
+    'drawing',
+    'mars',
+    'evening',
+    'orbit',
+    'plain',
+  ] as const)('has no rings in the sky: %s', (place) => {
     s.setRobot({ ...DEFAULT_BUILD, place });
     run(0.1);
     expect(s.scene.getObjectByName('rings')).toBeUndefined();
     // Nor their shadow on the planet.
     const body = s.scene.getObjectByName('body') as THREE.Mesh;
     expect((body.material as THREE.ShaderMaterial).defines).not.toHaveProperty('RINGED');
+  });
+
+  it('leaves the picture clear for the drawing behind it', () => {
+    s.setRobot({ ...DEFAULT_BUILD, place: 'drawing' });
+    run(0.2);
+    expect(s.scene.background).toBeNull();
+  });
+
+  it('picks the machine up, and says where it holds it', async () => {
+    s.resize(400, 800, { bottom: 300, top: 60 });
+    s.setFocus('whole');
+    run(2);
+    const at = s.pickUp();
+    const machine = s.robot?.take?.(false) as THREE.Object3D;
+    run(1.2);
+    expect(machine.visible).toBe(true);
+    run(0.6);
+    const { x, y } = await at;
+    expect(Math.abs(x - 200)).toBeLessThan(120);
+    expect(y).toBeGreaterThan(60);
+    expect(y).toBeLessThan(400);
+    // From then on it is in your hands.
+    expect(machine.visible).toBe(false);
+    run(1);
+  });
+
+  it('does something when you only look at all of it, and nothing when you look close', () => {
+    /** How high the highest arm is lifted in the next seconds. */
+    const lifted = (secs: number) => {
+      let high = 0;
+      const arms: THREE.Object3D[] = [];
+      s.robot?.group.traverse((o) => arms.push(o));
+      for (let t = 0; t < secs; t += 1 / 15) {
+        s.frame(1 / 15);
+        high = Math.max(high, ...arms.map((o) => -o.rotation.x));
+      }
+      return high;
+    };
+    s.setFocus('head');
+    run(2);
+    const calm = lifted(8);
+    s.setFocus('whole');
+    s.nudge(2.6);
+    expect(lifted(4.8)).toBeLessThan(calm + 0.1);
+    const away = towardYou();
+    expect(lifted(2)).toBeGreaterThan(calm + 0.1);
+    // He turned to you for it.
+    expect(towardYou()).toBeGreaterThan(away + 0.5);
   });
 
   it('looks from above when you pull down, from below when you push up, never from under the sand', () => {

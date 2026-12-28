@@ -1,6 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Box, Choices, Pot, Workshop } from './Workshop';
+import { layoutOf } from '@/components/robots/machine';
+import { Box, Choices, INSET, MACHINE, onPaint, Pot, Workshop } from './Workshop';
+
+// The menu is drawn with WebGL.
+vi.mock('@/components/robots/menu-parts', () => ({ drawMenu: () => ({ title: 'data:,' }) }));
 
 const scene = {
   resize: vi.fn(),
@@ -65,5 +69,85 @@ describe('a menu made like the robot builder', () => {
     expect(onOpen).toHaveBeenLastCalledWith('bikes', 'Fast');
     unmount();
     expect(scene.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the names of the areas in cream on a dark paint, in ink on a light one', () => {
+    for (const dark of ['#1d1a18', '#7a1f1c', '#2f4258'])
+      expect(onPaint(dark)).toBe('var(--cream)');
+    for (const light of ['#ab7426', '#d8cdb4', '#d9682b'])
+      expect(onPaint(light)).toBe('var(--ink)');
+  });
+
+  it('has its screen and its row where the machine has them', () => {
+    const [w, h] = [412, 480];
+    const { screen: s, head } = layoutOf({ w, h, ...MACHINE });
+    expect(INSET.screen).toEqual({ side: s.x, top: s.y });
+    expect(INSET.head).toEqual({ side: head.x, top: head.y, high: head.h });
+  });
+
+  const hold = (more: object = {}, handed = true) => {
+    render(
+      <Workshop
+        title="Hover bikes"
+        paint="#ab7426"
+        label="Your bike"
+        loading="Rolling it out…"
+        areas={areas}
+        area="bikes"
+        parts={[{ name: 'All', choices: null }]}
+        part="All"
+        onOpen={() => {}}
+        open={async () => () => ({ ...scene, ...more })}
+        handed={handed}
+        behind={<p>A drawing</p>}
+      />,
+    );
+    return () => screen.getByRole('complementary', { hidden: true }).getAttribute('data-held');
+  };
+
+  it('is there from the start when nobody is to hand it to you', async () => {
+    const pickUp = vi.fn();
+    const held = hold({ pickUp }, false);
+    expect(held()).toBe('yes');
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(pickUp).not.toHaveBeenCalled();
+  });
+
+  it('is there with the stage when nobody on it can pick it up', async () => {
+    const held = hold();
+    expect(held()).toBe('no');
+    await waitFor(() => expect(held()).toBe('yes'));
+    expect(screen.getByText('A drawing')).toBeTruthy();
+  });
+
+  it('comes out of the hand that picks it up', async () => {
+    let show = (_: { x: number; y: number }) => {};
+    const held = hold({
+      pickUp: () =>
+        new Promise((done) => {
+          show = done;
+        }),
+    });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(held()).toBe('no');
+    show({ x: 120, y: 80 });
+    await waitFor(() => expect(held()).toBe('now'));
+    const panel = screen.getByRole('complementary');
+    expect(panel.style.getPropertyValue('--from')).toBe('120px 80px');
+    // What React listens to where there are no animations, as here.
+    fireEvent(panel, new Event('webkitAnimationEnd', { bubbles: true }));
+    expect(held()).toBe('yes');
+  });
+
+  it('does not wait for a hand that never comes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const held = hold({ pickUp: () => new Promise(() => {}) });
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+      act(() => vi.advanceTimersByTime(4100));
+      expect(held()).toBe('now');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
