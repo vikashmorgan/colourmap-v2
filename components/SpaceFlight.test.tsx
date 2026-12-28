@@ -799,6 +799,12 @@ describe('falling through a gate', () => {
   });
 });
 
+/** One bike at a time: on to the next until it is this one. */
+const flickTo = (bike: string) => {
+  for (let i = 0; i < 9 && !screen.queryByRole('heading', { name: bike }); i++)
+    fireEvent.click(screen.getByRole('button', { name: 'Next bike' }));
+};
+
 describe('the Mars Rally screen', () => {
   const race = (over: object = {}) => ({
     name: 'Mars Rally',
@@ -829,7 +835,7 @@ describe('the Mars Rally screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
     fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
+    flickTo('The Vintage');
     fireEvent.click(screen.getByRole('button', { name: 'Race' }));
     expect(screen.queryByRole('button', { name: 'Race' })).toBeNull();
     expect(made[0].startRally).toHaveBeenCalledTimes(2);
@@ -840,7 +846,7 @@ describe('the Mars Rally screen', () => {
     render(<SpaceFlight />);
     fireEvent.click(screen.getByRole('button', { name: 'CANYON RACE' }));
     fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Nomad' }));
+    flickTo('The Nomad');
     fireEvent.click(screen.getByRole('button', { name: 'Race' }));
     expect(made[0].startRally).toHaveBeenLastCalledWith('nomad', 'canyon');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));

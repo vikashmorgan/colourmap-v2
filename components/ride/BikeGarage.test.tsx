@@ -33,8 +33,6 @@ import {
 import BikeGarage from './BikeGarage';
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-/** Its box on the shelf, where the name stands without its `The`. */
-const shelfOf = (name: string) => screen.getByRole('button', { name: name.replace('The ', '') });
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const onGo = vi.fn();
 const garage = async () => {
@@ -51,31 +49,55 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the bike garage', () => {
-  it('shows all nine, the one you had lit and on the plate', async () => {
+  it('shows the one you had, alone, with its paint and parts put away', async () => {
     const s = await garage();
     expect(s.first).toMatchObject({ bike: 'cruiser', place: 'mars' });
-    for (const b of BIKES) expect(shelfOf(b.name)).toBeDefined();
-    expect(shelfOf('The Cruiser').getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('heading', { name: 'The Cruiser' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'The Racer' })).toBeNull();
     expect(screen.getByRole('link', { name: 'All places' })).toBeDefined();
+    const machine = screen.getByLabelText('Choose the parts');
+    expect(machine.hasAttribute('inert')).toBe(true);
+    press('Paint and parts');
+    expect(machine.hasAttribute('inert')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Next bike' })).toBeNull();
+    press('Done');
+    expect(machine.hasAttribute('inert')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Ride' })).toBeDefined();
   });
 
-  it('puts another on the plate, with what it is good at, and takes you off on it', async () => {
+  it('flicks through all nine, round and round, and takes you off on the one you see', async () => {
     const s = await garage();
-    press('Nomad');
-    expect(s.setRobot).toHaveBeenLastCalledWith(expect.objectContaining({ bike: 'nomad' }));
-    expect(screen.getByRole('region', { name: 'The Nomad' }).textContent).toContain(
-      'Tightest turns',
-    );
-    expect(screen.getAllByLabelText('100 of 100').length).toBeGreaterThan(1);
+    for (const b of [...BIKES.slice(2), ...BIKES.slice(0, 2)]) {
+      press('Next bike');
+      expect(screen.getByRole('heading', { name: b.name })).toBeDefined();
+      expect(screen.getByText(b.best)).toBeDefined();
+    }
+    press('Previous bike');
+    press('Previous bike');
+    expect(s.setRobot).toHaveBeenLastCalledWith(expect.objectContaining({ bike: 'speeder' }));
+    expect(screen.getByRole('region', { name: 'The Speeder' }).textContent).toContain('Leap');
+    // Each bar is against the best of the nine: the Racer cruises fastest, at 48 to the Speeder's 46.
+    expect(screen.getByLabelText('96 of 100')).toBeDefined();
     expect(loadBike()).toBe('racer');
     press('Ride');
-    expect(onGo).toHaveBeenCalledWith('nomad');
-    expect(loadBike()).toBe('nomad');
+    expect(onGo).toHaveBeenCalledWith('speeder');
+    expect(loadBike()).toBe('speeder');
+  });
+
+  it('flicks with the arrow keys too, but not while you paint', async () => {
+    await garage();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    expect(screen.getByRole('heading', { name: 'The Chopper' })).toBeDefined();
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+    expect(screen.getByRole('heading', { name: 'The Cruiser' })).toBeDefined();
+    press('Paint and parts');
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    expect(screen.getByRole('heading', { name: 'The Cruiser' })).toBeDefined();
   });
 
   it('paints it, keeps the paint with that bike, and takes it off again', async () => {
     const s = await garage();
+    press('Paint and parts');
     tab('Paint');
     press('Petrol');
     expect(s.setRobot).toHaveBeenLastCalledWith(
@@ -112,6 +134,7 @@ describe('the bike garage', () => {
 
   it('swaps the front rocket and the tank of a road bike, and shows which have them when it has none', async () => {
     const s = await garage();
+    press('Paint and parts');
     tab('Parts');
     press('Missile');
     tab('Tank');
@@ -120,8 +143,9 @@ describe('the bike garage', () => {
     expect(s.setRobot).toHaveBeenLastCalledWith(
       expect.objectContaining({ coat: { ...OWN_COAT, nose: 'missile', tank: 'drum' } }),
     );
-    tab('Bikes');
-    press('Racer');
+    press('Done');
+    press('Previous bike');
+    press('Paint and parts');
     tab('Parts');
     expect(screen.queryByRole('button', { name: 'Missile' })).toBeNull();
     expect(screen.getByText('The Racer has no parts to swap yet. These bikes do:')).toBeDefined();
@@ -131,6 +155,7 @@ describe('the bike garage', () => {
 
   it('gives it another light', async () => {
     await garage();
+    press('Paint and parts');
     tab('Lights');
     press('Red neon');
     tab('Shape');
@@ -140,8 +165,7 @@ describe('the bike garage', () => {
 
   it('surprises you, and changes the place behind it', async () => {
     const s = await garage();
-    expect(screen.queryByRole('button', { name: 'Surprise me' })).toBeNull();
-    tab('Paint');
+    press('Paint and parts');
     press('Surprise me');
     expect(loadCoat('cruiser').main).toMatch(/^#/);
     tab('Place');
@@ -149,18 +173,9 @@ describe('the bike garage', () => {
     expect(s.setRobot).toHaveBeenLastCalledWith(expect.objectContaining({ place: 'evening' }));
   });
 
-  it('goes to the bike before or after with the arrows, round and round', async () => {
-    const s = await garage();
-    press('Previous bike');
-    press('Previous bike');
-    expect(s.setRobot).toHaveBeenLastCalledWith(expect.objectContaining({ bike: 'speeder' }));
-    press('Next bike');
-    expect(screen.getByRole('heading', { name: 'The Racer' })).toBeDefined();
-    expect(screen.getByText('Fastest')).toBeDefined();
-  });
-
   it('puts a bike back as it came', async () => {
     await garage();
+    press('Paint and parts');
     tab('Paint');
     press('Surprise me');
     expect(loadCoat('cruiser')).not.toEqual(OWN_COAT);
