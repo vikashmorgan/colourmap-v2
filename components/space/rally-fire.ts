@@ -10,7 +10,14 @@ import * as THREE from 'three';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
-import { AVENUES, lightFires, MOUTHS, type Mouth, newFires } from '@/lib/art/space-rally-fire';
+import {
+  AVENUES,
+  type FireSound,
+  lightFires,
+  MOUTHS,
+  type Mouth,
+  newFires,
+} from '@/lib/art/space-rally-fire';
 import { GATES, gateFeet } from '@/lib/art/space-rally-land';
 import { copperSkin, Forge } from './copper';
 import { AIR, AIR_GLSL } from './mars-air';
@@ -400,7 +407,7 @@ function rushing(time: { value: number }, phone: boolean) {
 export interface FireView {
   group: THREE.Group;
   /** Moves every fire on to time `t`; answers with what you hear of it. */
-  update(rally: Rally | null, t: number, dt: number): ('blast' | 'wall')[];
+  update(rally: Rally | null, t: number, dt: number): FireSound[];
 }
 
 const smooth = (a: number, b: number, v: number) => {

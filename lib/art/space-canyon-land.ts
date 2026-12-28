@@ -375,6 +375,15 @@ export const inPassage = (s: number) =>
 const TROUGH = 31;
 /** How far up its sides you can ride: past it the round wall turns you, which costs nothing. */
 export const PASSAGE_FREE = 24;
+/** The wall on the outside of its bend, where the sand lies higher and you can ride further up. */
+export const PASSAGE_WALL: { side: Side; free: number } = { side: -1, free: 28 };
+/** Where something may lie, for whatever wants to be at `off`: not on the sand of that wall. */
+export const clearOfWall = (s: number, off: number): number =>
+  inPassage(roundCanyon(s)) > 0.5 && off * PASSAGE_WALL.side > 12
+    ? PASSAGE_WALL.side * Math.max(PASSAGE_WALL.free + 5, Math.abs(off))
+    : off;
+const passageFree = (off: number) =>
+  off * PASSAGE_WALL.side > 0 ? PASSAGE_WALL.free : PASSAGE_FREE;
 
 /** The round gates before the old mine, sunk a little in the sand: the last stands in the rock. */
 export const ROUND = { radius: 43, lift: 15, thick: 9 };
@@ -547,7 +556,9 @@ function bed(at: number, side: number): number {
     h +=
       round *
       (TROUGH -
-        Math.sqrt(TROUGH ** 2 - Math.min(26, Math.abs(off)) ** 2) +
+        Math.sqrt(
+          TROUGH ** 2 - Math.min(side * PASSAGE_WALL.side > 0 ? 28.5 : 26, Math.abs(side)) ** 2,
+        ) +
         2.2 * Math.sin((s - PASSAGE.from) * 0.05));
   h +=
     (1 - round) *
@@ -790,12 +801,20 @@ export function canyonHold(
     return { x: x + nx * (near - d), z: z + nz * (near - d), nx, nz };
   }
   const soft = s > PASSAGE.from && s < PASSAGE.to;
-  const most = soft ? PASSAGE_FREE : canyonEdge(s) - r;
+  const most = soft ? passageFree(off) : canyonEdge(s) - r;
   if (Math.abs(off) <= most) return null;
   const side = off < 0 ? -1 : 1;
   const [px, pz] = besideCanyon(s, side * most);
   const { yaw } = canyonAt(s);
-  return { x: px, z: pz, nx: -side * Math.cos(yaw), nz: side * Math.sin(yaw), soft };
+  // High on the outside of a bend you are meant to be: the rock only turns you.
+  const rideable = -side * canyonBend(s) > 0.0018;
+  return {
+    x: px,
+    z: pz,
+    nx: -side * Math.cos(yaw),
+    nz: side * Math.sin(yaw),
+    soft: soft || rideable,
+  };
 }
 
 /**

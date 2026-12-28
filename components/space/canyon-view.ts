@@ -19,6 +19,7 @@ import {
 } from '@/lib/art/space-canyon-land';
 import { galeAt } from '@/lib/art/space-canyon-sights';
 import { type Racer, type Rally, yourRacer } from '@/lib/art/space-rally';
+import type { FireSound } from '@/lib/art/space-rally-fire';
 import { capsulesView } from './canyon-capsules';
 import { CanyonCast } from './canyon-cast';
 import { crowd } from './canyon-crowd';
@@ -39,6 +40,7 @@ import { type MinersView, minersView } from './canyon-miners';
 import { passageView } from './canyon-passage';
 import { type PipesView, pipesView } from './canyon-pipes';
 import { onBike } from './canyon-riders';
+import { rowsView } from './canyon-rows';
 import { shipView } from './canyon-ship';
 import { type SightsView, sightsView } from './canyon-sights';
 import { startView } from './canyon-start';
@@ -71,8 +73,8 @@ export class CanyonView {
   dark = 0;
   /** How far along the loop you are when you are down in it, for what you hear; else null. */
   along: number | null = null;
-  /** A run of fire has gone off for you. */
-  blast = false;
+  /** What you hear of the fires that go off for you. */
+  blast: FireSound | null = null;
   private mine: MineView | null = null;
   private deep: DeepView | null = null;
   private lamps: LampsView | null = null;
@@ -84,6 +86,7 @@ export class CanyonView {
   private sights: SightsView | null = null;
   private walkers: WalkersView | null = null;
   private pipes: PipesView | null = null;
+  private rows: ReturnType<typeof rowsView> | null = null;
   private cast: CanyonCast | null = null;
   private you = new THREE.Vector3();
   private mirrors: THREE.Object3D[] = [];
@@ -121,6 +124,8 @@ export class CanyonView {
     lot(shipView);
     lot(hulksView);
     lot(() => {
+      this.rows = rowsView();
+      this.group.add(this.rows.group);
       this.pipes = pipesView(phone);
       return this.pipes.group;
     });
@@ -190,7 +195,8 @@ export class CanyonView {
       this.lamps?.update(t);
       this.veins?.update(place);
     }
-    this.blast = this.pipes?.update(rally, t) ?? false;
+    this.blast = this.pipes?.update(rally, t) ?? null;
+    this.rows?.update(rally);
     if (this.dust) {
       this.dust.group.visible = canyon > 0;
       this.dust.update(you);

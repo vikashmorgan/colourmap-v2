@@ -120,7 +120,7 @@ coming through. Sandy, abandoned."
   stubs and piers of the bridge that once crossed it. Without the flame you still get over; whoever
   falls short lands on sand and rides up out of it.
 - **The passage.** 220 metres of round tunnel, half full of sand, its plaster coming off. Round windows
-  on both sides, plain and open, nothing across them. The sun falls through them slantwise as rays in
+  on both sides, plain and open; four on its right wall are closed ("High on the outside of a bend"). The sun falls through them slantwise as rays in
   the dust and lies as bright discs on the sand.
 
 - **The dome of glass** (`canyon-glass.ts`; one of five ideas, 2026-12-28 "Go all"). Over the place where
@@ -134,11 +134,11 @@ Asked 2026-12-28 ("Go all"; "the tunnel you showed me with round windows could b
 on seeing it: "make the floor curving down … so that I can use more like tilt and freeride feelings …
 so that it's not so flat."
 
-- A ramp of planks leads up into the stern of the torn ship: ribs, round windows with nothing across
-  them, sun falling through them, sand on its floor. You fly over the break into the bow and out at its
+- A ramp of planks leads up into the stern of the torn ship: ribs, round windows, most with nothing
+  across them, sun falling through them, sand on its floor. You fly over the break into the bow and out at its
   torn end (`space-canyon-ship.ts`, `canyon-ship.ts`).
 - **Its floor is a half pipe** that also drops and sways from side to side. Its walls tilt you, up to
-  about 50 degrees; let go and you swing down and up the other side. High on the wall you turn back and
+  about 50 degrees, and the outer one to 70; let go and you swing down and up the other side. High on the wall you turn back and
   lose nothing. In the air between the halves you are led to the bow unless you steer away.
 - The sandy passage near the end is a round trough in the same way.
 - Whoever does not take the ramp rides round the ship on the sand. The rivals always do.
@@ -151,8 +151,16 @@ rock arches … make them pipes."
 - **No stone arches.** Seven old pipelines cross the way where they stood, at least 20 m up, none level;
   two are broken in the middle and burn at both ends (`space-canyon-pipes.ts`, `canyon-pipes.ts`).
 - Pipelines run along the feet of the walls on stands, with patches of other paint.
-- Bowls of fire stand in pairs before five of the gates and go up one after another ahead of you, as
+- Bowls of fire stand in pairs before some of the gates and go up one after another ahead of you, as
   in the Mars Rally, with its sound.
+- **Fire and lights that run ahead of you.** Asked 2026-12-28: "rows of fires that shoot as you pass in
+  front of you forward, like one after the other, tack, tack, tack … some orange lights as well … create
+  the racetrack feeling." On three stretches only: out of the town, into the mine, and the last straight
+  before the finish. One straight line of smaller bowls down each side, 44 metres from the middle and 18
+  metres apart, goes off pair by pair a little over a second ahead of you, about seven a second at full
+  speed, each with a short crack. Between and past them stand low posts with orange lamps, nine metres
+  apart, that flare in the same run; they also stand behind the passage (`space-canyon-rows.ts`,
+  `canyon-rows.ts`). Evenly spaced, never loose. The flames are only to look at.
 - **Three rusty blast furnaces** with open flames on their chimneys stand in a bay of the wall after
   the gap (`canyon-furnaces.ts`).
 
@@ -251,6 +259,25 @@ the feel, not for looks or names. The same for both Mars races, on a ship or a b
   you a little faster. A gate taken clean keeps it going, and it fades when nothing comes. It stands over the flame as "Flow 3".
 - **Hills.** Down a slope you gain, up it you lose.
 - The rivals ride as before.
+
+### High on the outside of a bend
+
+Asked 2026-12-28: "the tilt is very important … when the curve is going to the left, I need to go on the
+right side higher up, so I can use this as a boost to come back inside the curve." In both Mars races.
+
+- **Up the outer wall.** In a bend you can climb the outside: up to 15 metres in the ship and some 20 in
+  the sandy passage, whose right walls are higher because both bend left; on the sand banks of the open
+  canyon, the mine and the Mars Rally as high as they go. In the ship and the passage the bend itself
+  carries you up if you let go. At the top you only turn: it costs nothing. You leave a wall only by
+  jumping, never by riding over its curve.
+- **The boost.** Dropping back to the inside gives speed for every metre you come down, more for each the
+  higher you were: some 40 km/h for a small swing, 150 for a whole wall. It lasts about two seconds and
+  fades. You read "Off the wall +90" and it counts for your flow. The inside wall of a trough gives less
+  than half; braking gives nothing; under 4 metres up it does not count.
+- **Closed windows.** Asked the same day: "a few windows … as if they had been blocked by wood … or just
+  metal scraps". On the outer wall, in the middle of the passage and of both halves of the ship, some
+  round windows are closed with planks or scrap sheets, so the wall can be ridden over. All the others
+  stay open and the sun still falls in (`boarded.ts`).
 
 ## Several lines
 

@@ -5,6 +5,7 @@ import {
   CATCH,
   DECK_HALF,
   DECK_RAMP,
+  deckHalf,
   deckOff,
   deckRise,
   deckTop,
@@ -117,11 +118,22 @@ describe('the half pipe in the ship', () => {
       expect(bowled(d, d.from)).toBe(0);
       expect(bowled(d, s)).toBe(1);
       expect(deckRise(d, s, 0)).toBe(0);
-      expect(deckRise(d, s, -9)).toBeCloseTo(deckRise(d, s, 9));
+      expect(Math.abs(deckRise(d, s, -9) - deckRise(d, s, 9))).toBeLessThan(0.5);
       const step = (a: number) => deckRise(d, s, a + 3) - deckRise(d, s, a);
       expect(step(12)).toBeGreaterThan(step(6) * 1.5);
       expect(deckRise(d, s, 15)).toBeGreaterThan(6);
     }
+  });
+
+  it('has a higher wall on the outside of its bend, that holds you to its top', () => {
+    for (const d of ship) {
+      const s = (d.from + d.to) / 2;
+      expect(d.wall).toBe(-1);
+      expect(deckHalf(d, -1)).toBeGreaterThan(deckHalf(d, 1) + 3);
+      expect(deckRise(d, s, -20)).toBeGreaterThan(14);
+      expect(deckRise(d, s, -20)).toBeGreaterThan(deckRise(d, s, 17) + 4);
+    }
+    expect(deckHalf(RALLY_DECKS[0], -1)).toBe(deckHalf(RALLY_DECKS[0], 1));
   });
 
   it('is only in the ship', () => {

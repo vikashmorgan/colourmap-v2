@@ -1979,7 +1979,7 @@ export class SpaceScene {
         if (what === 'wall') this.shake = Math.max(this.shake, 0.35);
       }
     if (this.place === 'mars' && this.canyonView?.blast)
-      this.onEvent({ type: 'rally', what: 'blast', text: null });
+      this.onEvent({ type: 'rally', what: this.canyonView.blast, text: null });
     // In the race your racer has a shadow of its own; in the shaft and on the menu's stand there is
     // no sand.
     const me = playerOf(b);

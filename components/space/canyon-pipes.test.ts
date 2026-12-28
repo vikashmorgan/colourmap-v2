@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { CANYON_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
 import { besideCanyon, canyonHalf, canyonProfile, onCanyon } from '@/lib/art/space-canyon-land';
-import { CANYON_MOUTHS, CROSSINGS, crossingLines, LINES } from '@/lib/art/space-canyon-pipes';
+import {
+  CANYON_MOUTHS,
+  CROSSINGS,
+  crossingLines,
+  LINES,
+  ROW_OFF,
+} from '@/lib/art/space-canyon-pipes';
 import { newRally, yourRacer } from '@/lib/art/space-rally';
 import { pipeCurve, pipesView } from './canyon-pipes';
 
@@ -18,7 +24,8 @@ const inTheWay = (v: THREE.Object3D, ok = 0) => {
     for (let i = 0; i < p.count; i += 53) {
       const { s, off } = onCanyon(p.getX(i), p.getZ(i));
       const over = p.getY(i) - canyonProfile(s, off);
-      if (over > 0.5 && over < 9 && Math.abs(off) < canyonHalf(s) - 1 - ok) bad++;
+      if (over > 0.5 && over < 9 && Math.abs(off) < Math.min(canyonHalf(s) - 1, ROW_OFF - 4) - ok)
+        bad++;
     }
   });
   return { bad, tris };
@@ -49,7 +56,7 @@ describe('the pipelines in the scene', () => {
   });
 
   it('blasts before you as you race toward its mouths, and only then', () => {
-    expect(v.update(null, 0)).toBe(false);
+    expect(v.update(null, 0)).toBeNull();
     const r = newRally(CANYON_TRACK);
     r.phase = 'race';
     const you = yourRacer(r);

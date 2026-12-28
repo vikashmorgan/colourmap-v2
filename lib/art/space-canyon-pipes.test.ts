@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canyonEdge, canyonHalf, canyonProfile, FURNACES, onCanyon } from './space-canyon-land';
+import { CANYON_TRACK } from './race-track';
+import {
+  besideCanyon,
+  canyonEdge,
+  canyonHalf,
+  canyonProfile,
+  FURNACES,
+  onCanyon,
+} from './space-canyon-land';
 import {
   CANYON_FIRES,
   CANYON_MOUTHS,
@@ -8,7 +16,10 @@ import {
   FURNACE_AT,
   LINES,
   linePoints,
+  ROW_OFF,
 } from './space-canyon-pipes';
+import { newRally, yourRacer } from './space-rally';
+import { lightFires, newFires } from './space-rally-fire';
 
 describe('the pipelines of the canyon', () => {
   it('cross the way high over it, and never level', () => {
@@ -53,10 +64,28 @@ describe('the fire of the canyon', () => {
     for (const m of CANYON_MOUTHS) {
       const { s, off } = onCanyon(m.x, m.z);
       expect(Math.sign(off)).toBe(m.side);
-      expect(Math.abs(off)).toBeGreaterThan(canyonHalf(s) + 3);
+      expect(Math.abs(off)).toBeGreaterThan(Math.min(canyonHalf(s) + 3, ROW_OFF - 1));
       expect(m.y).toBeCloseTo(canyonProfile(s, off), 0);
     }
     expect(CANYON_FIRES.gates).toEqual([]);
+  });
+
+  it('has tight straight rows that crack one after the other', () => {
+    const row = CANYON_MOUTHS.filter((m) => m.row && m.side === 1);
+    expect(row.length).toBeGreaterThan(25);
+    const f = newFires(CANYON_FIRES);
+    const you = yourRacer(newRally(CANYON_TRACK));
+    you.speed = 125;
+    const from = row[0].s - 200;
+    let beats = 0;
+    for (let t = 0; t < 2; t += 1 / 60) {
+      const [x, z] = besideCanyon(from + 125 * t, 0);
+      you.pos = [x, 0, z];
+      const heard = lightFires(f, [you], t, CANYON_FIRES);
+      if (heard.length) expect(heard).toEqual(['beat']);
+      beats += heard.length;
+    }
+    expect(beats).toBe(8);
   });
 
   it('has three furnaces in their bay, none the size of another', () => {

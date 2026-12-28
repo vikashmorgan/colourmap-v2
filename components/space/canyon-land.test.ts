@@ -5,7 +5,7 @@ import {
   besideCanyon,
   CANYON_BRIDGES,
   CAVE,
-  canyonHalf,
+  canyonEdge,
   canyonProfile,
   onCanyon,
   SPLITS,
@@ -73,7 +73,7 @@ describe('the canyon rock', () => {
         m.decompose(at, new THREE.Quaternion(), size);
         if (size.x < 2) continue;
         const { s, off } = onCanyon(at.x, at.z);
-        expect(Math.abs(off) - size.x).toBeGreaterThan(canyonHalf(s) - 1);
+        expect(Math.abs(off) - size.x).toBeGreaterThan(canyonEdge(s) - 1);
       }
     }
   });

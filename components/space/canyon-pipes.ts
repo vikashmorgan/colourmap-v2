@@ -19,7 +19,7 @@ import {
   linePoints,
 } from '@/lib/art/space-canyon-pipes';
 import type { Rally } from '@/lib/art/space-rally';
-import { lightFires, newFires } from '@/lib/art/space-rally-fire';
+import { type FireSound, lightFires, newFires } from '@/lib/art/space-rally-fire';
 import { CampForge, settleCamp } from './canyon-camp';
 import { RUST, V } from './canyon-mine';
 import { type Forge, halos } from './copper';
@@ -264,8 +264,8 @@ function mouths(f: CampForge) {
 
 export interface PipesView {
   group: THREE.Group;
-  /** Moves the fire on; answers whether you hear a blast of it. */
-  update(rally: Rally | null, t: number): boolean;
+  /** Moves the fire on; answers with what you hear of it. */
+  update(rally: Rally | null, t: number): FireSound | null;
 }
 
 export function pipesView(phone = false): PipesView {
@@ -304,7 +304,7 @@ export function pipesView(phone = false): PipesView {
       fires.mouths.forEach((b, i) => {
         jets.set(i, b.at, b.strong);
       });
-      return heard.length > 0;
+      return heard[0] ?? null;
     },
   };
 }

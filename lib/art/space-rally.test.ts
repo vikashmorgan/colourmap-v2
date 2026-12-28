@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deckOff, deckTop } from './race-decks';
 import { CANYON_TRACK, RALLY_TRACK } from './race-track';
 import { type BattleEvent, IDLE_PAD, MARS_GROUND, newBattle, playerOf, wrapAngle } from './space';
-import { canyonHold, MOUTH, PASSAGE, PASSAGE_FREE, STREAM, streamAt } from './space-canyon-land';
+import { canyonHold, MOUTH, PASSAGE, PASSAGE_WALL, STREAM, streamAt } from './space-canyon-land';
 import {
   CANYON_LOW,
   crosses,
@@ -23,6 +23,7 @@ import {
   shipFollows,
   standings,
   stepRally,
+  wallAt,
   yourRacer,
 } from './space-rally';
 import { courseAt, GATES, HOT, HOT_OFF, LAKE, nearCourse, rallyFloor } from './space-rally-land';
@@ -590,8 +591,60 @@ describe('how it rides', () => {
       far = Math.max(far, Math.abs(q.off));
     }
     expect(far).toBeGreaterThan(12);
-    expect(far).toBeLessThan(PASSAGE_FREE + 1);
+    expect(far).toBeLessThan(PASSAGE_WALL.free + 1);
     expect(c.speed).toBeGreaterThan(85);
+  });
+
+  /** Rides at `to` metres beside the way's middle from `s` on, and back to `then` from `turn` on. */
+  function swing(s: number, end: number, to: number, turn: number, then: number, brake = false) {
+    const { r, c } = at(CANYON_TRACK, s, 0, 125);
+    let top = 0;
+    let air = 0;
+    const said: string[] = [];
+    for (let i = 0; i < 500; i++) {
+      const q = CANYON_TRACK.on(c.pos[0], c.pos[2]);
+      if (q.s > end) break;
+      const p = CANYON_TRACK.at(q.s + 38);
+      const off = q.s < turn ? to : then;
+      const x = p.x + Math.cos(p.yaw) * off - c.pos[0];
+      const z = p.z - Math.sin(p.yaw) * off - c.pos[2];
+      const a = Math.atan2(x, z) - c.yaw;
+      const want = -3 * Math.atan2(Math.sin(a), Math.cos(a));
+      const fire = brake && q.s > turn;
+      stepRally(r, { ...IDLE_PAD, turn: Math.max(-1, Math.min(1, want)), fire }, DT);
+      top = Math.max(top, c.flow.wall.high);
+      if (c.air) air++;
+      for (const e of r.events)
+        if (e.type === 'rally' && e.what === 'swing' && e.text) said.push(e.text);
+    }
+    return { c, top, air, said };
+  }
+
+  it('gives you speed when you drop off the outside of a bend, more from higher up', () => {
+    const [from, end] = [PASSAGE.from - 17, PASSAGE.to + 8];
+    const high = swing(from, end, -28, from + 120, 8);
+    const low = swing(from, end, -17, from + 120, 8);
+    const none = swing(from, end, 0, from + 120, 0);
+    expect(high.top).toBeGreaterThan(low.top + 3);
+    expect(high.c.speed).toBeGreaterThan(low.c.speed + 4);
+    expect(low.c.speed).toBeGreaterThan(none.c.speed + 2);
+    expect(high.said.length).toBe(1);
+    expect(high.said[0]).toMatch(/^Off the wall \+\d+$/);
+    // It holds the round sand all the way.
+    expect(high.air).toBe(0);
+    expect(swing(from, end, -28, from + 120, 8, true).c.flow.sling).toBeLessThan(2);
+  });
+
+  it('knows the outside of a bend from its inside, and a straight from both', () => {
+    const spot = (s: number, off: number) => {
+      const p = CANYON_TRACK.at(s);
+      return wallAt(CANYON_TRACK, p.x + Math.cos(p.yaw) * off, p.z - Math.sin(p.yaw) * off, null);
+    };
+    // The first great bend goes to the left.
+    expect(spot(540, -50).worth).toBeGreaterThan(0.9);
+    expect(spot(540, -50).high).toBeGreaterThan(8);
+    expect(spot(540, 50).worth).toBe(0);
+    expect(spot(700, -40).worth).toBe(0);
   });
 
   it('says that the wind rises as the last lap of the canyon begins', () => {

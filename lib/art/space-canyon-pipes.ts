@@ -205,22 +205,27 @@ export const FURNACE_AT = [
   { s: FURNACES.from + 110, out: 23, size: 0.94, seed: 5 },
 ];
 
-/** Runs of fire mouths along both edges: where each ends, how many pairs, how far apart. */
-const RUNS = [
+/** Runs of fire mouths along both edges: where each ends, how many pairs, how far apart. Three of them
+ * are tight rows of smaller ones that go off in a quick beat (asked 2026-12-28: "rows of fires …
+ * one after the other, tack, tack, tack"): out of the town, into the mine, and home. */
+const RUNS: { to: number; pairs: number; every: number; row?: number }[] = [
+  { to: 384, pairs: 8, every: 18, row: 0.62 },
   { to: 716, pairs: 5, every: 36 },
   { to: 1922, pairs: 4, every: 34 },
-  { to: 3046, pairs: 4, every: 34 },
+  { to: 3046, pairs: 9, every: 17, row: 0.62 },
   { to: 5094, pairs: 6, every: 36 },
-  { to: 5968, pairs: 5, every: 38 },
+  { to: 5968, pairs: 15, every: 18, row: 0.62 },
 ];
 /** Metres from where the way's floor ends to a mouth. */
 const MOUTH_OUT = 5;
+/** The tight rows stand closer in, one straight line down each side: metres from the middle. */
+export const ROW_OFF = 44;
 export const CANYON_MOUTHS: Mouth[] = RUNS.flatMap((q) =>
   Array.from({ length: q.pairs }, (_, i) => q.to - (q.pairs - 1 - i) * q.every).flatMap((s) =>
     ([-1, 1] as const).map((side): Mouth => {
-      const off = side * (canyonHalf(s) + MOUTH_OUT);
+      const off = side * Math.min(canyonHalf(s) + MOUTH_OUT, q.row ? ROW_OFF : 999);
       const [x, z] = besideCanyon(s, off);
-      return { x, y: canyonProfile(s, off), z, yaw: canyonAt(s).yaw, s, side };
+      return { x, y: canyonProfile(s, off), z, yaw: canyonAt(s).yaw, s, side, row: q.row };
     }),
   ),
 );

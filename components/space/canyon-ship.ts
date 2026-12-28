@@ -15,9 +15,12 @@ import {
   type Hull,
   hullAt,
   hullMiddle,
+  isClosed,
   ROWS,
+  type Row,
   windowsOf,
 } from '@/lib/art/space-canyon-ship';
+import { boarded } from './boarded';
 import { CANYON_SUN } from './canyon-land';
 import { RUST, settle, V } from './canyon-mine';
 import { Forge, halos } from './copper';
@@ -30,6 +33,13 @@ const f1 = (n: number) => n.toFixed(3);
 const TAU = Math.PI * 2;
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ALONG = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2);
+/** 0 where a row's window at a place along the hull is closed, 1 where it is open. */
+function shut(h: Hull, row: Row, z: string): string {
+  const all = windowsOf(h, row).filter((way) => isClosed(h, row, way));
+  if (!all.length) return '1.0';
+  const [a, b] = [all[0] - row.every / 2, all[all.length - 1] + row.every / 2];
+  return `(1.0 - step(${f1(a)}, ${z}) * step(${z}, ${f1(b)}))`;
+}
 /** Half the width of the round of its floor; from there a ledge goes out to the walls. */
 const FLOOR = 17.6;
 /** How high the ledge lies over the middle of the hull. */
@@ -55,23 +65,23 @@ export function sunFar(h: Hull, way: number, round: number): number | null {
 
 const VARY = 'varying vec3 vIn; varying vec3 vSun;';
 /** Whether the sun reaches a place (`p` is left, up, along) through one of its windows: 0 to 1. */
-const shone = (long: number) => `
+const shone = (h: Hull) => `
   float row(vec3 p, vec3 sun, float soft, float round1, float every, float r){
     vec2 n = vec2(cos(round1), sin(round1)); float to = dot(sun.xy, n);
     if (to < 0.18) return 0.0;
     float t = (${f1(HULL.r)} - dot(p.xy, n)) / to;
     if (t < 0.5) return 0.0;
     vec3 q = p + sun * t; float k = floor(q.z / every);
-    if (k < 0.0 || k >= floor(${f1(long)} / every)) return 0.0;
+    if (k < 0.0 || k >= floor(${f1(h.long)} / every)) return 0.0;
     return smoothstep(r + soft, r - soft, length(vec2(q.z - (k + 0.5) * every, dot(q.xy, vec2(-n.y, n.x)))));
   }
   float shone(vec3 p, vec3 sun, float soft){
-    return max(${ROWS.map((r) => `row(p, sun, soft, ${f1(r.round)}, ${f1(r.every)}, ${f1(r.r)})`).reduce((a, b) => `max(${a}, ${b})`)}, 0.0);
+    return max(${ROWS.map((r) => `${shut(h, r, 'p.z')} * row(p, sun, soft, ${f1(r.round)}, ${f1(r.every)}, ${f1(r.r)})`).reduce((a, b) => `max(${a}, ${b})`)}, 0.0);
   }
   float line1(float v, float w){ float f = abs(fract(v) - 0.5); return smoothstep(0.5 - w, 0.5, f); }
   // The light inside: little of its own, the day at both ends, and the sun where it falls.
   vec3 inside(vec3 p, vec3 sun){
-    float end = max(0.0, min(p.z, ${f1(long)} - p.z) - 8.0);
+    float end = max(0.0, min(p.z, ${f1(h.long)} - p.z) - 8.0);
     return vec3(1.0, 0.72, 0.47) * (0.31 + 0.8 * exp(-end / 15.0)) + vec3(2.7, 1.95, 1.25) * shone(p, sun, 0.3);
   }`;
 
@@ -120,7 +130,7 @@ function skin(h: Hull, what: string, colour: string) {
   };
   const key = `canyon-ship-${what}-${h.id}`;
   mat.customProgramCacheKey = () => key;
-  return inAir(mat, { key, ownSand: true, pars: `${VARY} ${shone(h.long)}`, colour });
+  return inAir(mat, { key, ownSand: true, pars: `${VARY} ${shone(h)}`, colour });
 }
 
 /** The drum: its plates, torn back at both ends, its windows cut out. */
@@ -131,7 +141,7 @@ function drum(h: Hull): THREE.Mesh {
     (r) => `{
       float k = floor(vIn.z / ${f1(r.every)});
       float d = length(vec2(vIn.z - (k + 0.5) * ${f1(r.every)}, (a - ${f1(r.round)}) * ${R}));
-      if (k < floor(${f1(h.long)} / ${f1(r.every)}) && d < ${f1(r.r)}) discard;
+      if (k < floor(${f1(h.long)} / ${f1(r.every)}) && d < ${f1(r.r)} * ${shut(h, r, 'vIn.z')}) discard;
       rim = max(rim, smoothstep(${f1(r.r + 1.1)}, ${f1(r.r + 0.7)}, d)); halo += exp(-max(0.0, d - ${f1(r.r)}) / 2.4);
     }`,
   ).join('\n');
@@ -197,7 +207,8 @@ function floor(h: Hull): THREE.Mesh {
       const a = Math.abs(u) / 0.86;
       if (a > 1) return [Math.sign(u) * mix(FLOOR, 21.8, (a - 1) / 0.163), LEDGE];
       const left = Math.sign(u) * a * FLOOR;
-      return [left, Math.min(LEDGE, deckRise(h.deck, h.from + way, left) - HULL.lift)];
+      const up = deckRise(h.deck, h.from + way, left) - HULL.lift;
+      return [left, Math.min(LEDGE, up)];
     }),
     skin(
       h,
@@ -219,7 +230,7 @@ function lights(h: Hull) {
   return ROWS.flatMap((row) =>
     windowsOf(h, row).flatMap((way) => {
       const far = sunFar(h, way, row.round);
-      if (far === null) return [];
+      if (far === null || isClosed(h, row, way)) return [];
       const [c, n] = [Math.cos(row.round), Math.sin(row.round)];
       const at = V(...hullAt(h, way, c * HULL.r, n * HULL.r));
       return {
@@ -280,6 +291,7 @@ function bones(f: Forge, h: Hull) {
         f.at(x * R, y * R, 0, out, () => {
           f.hoop(row.r + 0.35, 0.42, -0.2, 'copper', 0, TAU, 28);
           f.round(8, () => f.box([0.5, 0.5, 0.5], [row.r + 0.9, -0.6, 0], 'iron'));
+          if (isClosed(h, row, way)) boarded(f, row.r, -0.35, c, c() < 0.6 ? 'planks' : 'scrap');
         });
       });
     }
@@ -295,8 +307,9 @@ function bones(f: Forge, h: Hull) {
         });
       });
   for (const [round, r] of [
-    [2.55, 0.7],
-    [2.68, 0.45],
+    // High up, clear of the wall you ride.
+    [2.02, 0.7],
+    [2.13, 0.45],
   ])
     f.pipe(
       Array.from({ length: 8 }, (_, k): Spot3 => {
@@ -318,9 +331,10 @@ function bones(f: Forge, h: Hull) {
     f.shaft([0.55, 0.4, 0.9], [p.x, p.y - 0.9, p.z], 'neon', { seg: 9 });
     f.lamp(p.x, p.y - 0.5, p.z, 26, 1.2, 8, 1.4);
   }
-  // Crates, seats and barrels thrown against the walls.
+  // Crates, seats and barrels thrown against its inner wall: the other one is for riding.
+  const side = -(h.deck.wall ?? 1);
   for (let i = 0; i < 16; i++) {
-    const [way, side] = [14 + (h.long - 30) * c(), c() < 0.5 ? -1 : 1];
+    const way = 14 + (h.long - 30) * c();
     at(way, () =>
       f.at(side * (19.2 + 0.8 * c()), LEDGE, 0, c() * 6, () => {
         if (i % 3 === 0) f.shaft([0.9, 0.9, 2.4], [0, 0, 0], 'burnt', { seg: 12, plate: 1.4 });

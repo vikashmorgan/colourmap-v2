@@ -12,21 +12,24 @@
 import type { BikeId } from './bikes';
 import { pushOut } from './mars-city';
 import { CLIFF_GAP } from './mars-towns';
-import { bowled, DECK_HALF, deckAt, deckOff, deckUnder, type OnDeck } from './race-decks';
+import { bowled, DECK_HALF, deckAt, deckOff, deckRise, deckUnder, type OnDeck } from './race-decks';
 import { RALLY_TRACK, type RaceTrack, type RivalId } from './race-track';
 import {
   asks,
   CROUCH_TIME,
   type Flow,
   fadeFlow,
+  fadeSling,
   flowPace,
   hillPace,
   holdUp,
   hopOf,
   keepUp,
   newFlow,
+  offWall,
   REAL_JUMP,
   ROUGH,
+  swungOff,
   TRICK_DONE,
   TRICK_FLAME,
   TRICK_NAMES,
@@ -155,6 +158,12 @@ const STEERS_OFF = 0.75;
 /** In a round trough your own weight turns you back down its wall (m/s²), and how soon the swinging
  * from side to side dies down (1/s). */
 const SWING = { pull: 105, calm: 0.45 };
+/** How sharp a bend is (radians a metre) where its outer wall begins to count, and counts in full; how
+ * much a round trough's walls count anywhere; and how much of a bend a trough steers for you: the rest
+ * carries you up its outer wall. */
+const BEND = { from: 0.0012, full: 0.0028, trough: 0.45, steers: 0.55 };
+/** A swing off a wall that pays this much (m/s) is told, and counts for your flow. */
+const SWUNG = 7;
 /** Seconds off a lip in which letting go of the crouch still throws you up. */
 const LATE_HOP = 0.25;
 /** How low over it (m) that is: a small hop does not break it. */
@@ -445,6 +454,32 @@ function toNextHull(track: RaceTrack, c: Racer, dt: number) {
   c.yaw = wrapAngle(c.yaw + by);
 }
 
+const ramp = (a: number, b: number, v: number) => {
+  const u = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+/** The wall you ride on at a place: how high up it you are (m), how much a drop off it counts, how
+ * round the ground is, and how much of a banked bend it is. */
+export function wallAt(
+  track: RaceTrack,
+  x: number,
+  z: number,
+  deck: OnDeck | null,
+): { high: number; worth: number; round: number; bank: number } {
+  const { s, off } = track.on(x, z);
+  if (deck && deck.deck.kind !== 'ship') return { high: 0, worth: 0, round: 0, bank: 0 };
+  const bend = wrapAngle(track.at(s + 30).yaw - track.at(s - 30).yaw) / 60;
+  const away = deck ? deck.away : off;
+  // Turning toward + throws you to -.
+  const outer = away * bend < 0 ? ramp(BEND.from, BEND.full, Math.abs(bend)) : 0;
+  const mid = track.at(s);
+  const high = deck
+    ? deckRise(deck.deck, s, away)
+    : Math.max(0, track.floor(x, z) - track.floor(mid.x, mid.z));
+  const round = deck ? bowled(deck.deck, s) : (track.trough?.(s) ?? 0);
+  return { high, worth: Math.max(BEND.trough * round, outer), round, bank: outer * (1 - round) };
+}
+
 /** Moves one racer: turn (right is +), whether the flame is asked for, and the brake. */
 function drive(
   r: Rally,
@@ -480,7 +515,9 @@ function drive(
   if (!c.air) c.heading = wrapAngle(c.heading + slide * Math.min(1, dt * (brake ? 1.9 : 3.4)));
   // The flame pushes harder than the engine pulls; a slide scrubs speed off.
   const hill = you ? hillPace(Math.atan2(c.vy, Math.max(30, c.speed))) * flowPace(c.flow) : 1;
-  const want = (brake ? 45 : c.flame ? t.flame : t.pace) * k * hill * (c.wet && !c.air ? t.wet : 1);
+  const want =
+    (brake ? 45 : c.flame ? t.flame : t.pace) * k * hill * (c.wet && !c.air ? t.wet : 1) +
+    (you && !brake ? c.flow.sling : 0);
   if (!c.air) c.speed += (want - c.speed) * Math.min(1, dt * (c.speed > want ? 0.9 : 1.1));
   if (!c.air) c.speed *= 1 - Math.min(0.5, Math.abs(slide) * 0.35) * dt;
 
@@ -501,7 +538,8 @@ function drive(
     );
     c.heading = along;
     c.yaw = wrapAngle(c.yaw + wrapAngle(along - c.yaw) * 0.6);
-    if (you && into * c.speed > 12) r.events.push({ type: 'bump', pos: [x, c.pos[1], z] });
+    if (you && costs > 0 && into * c.speed > 12)
+      r.events.push({ type: 'bump', pos: [x, c.pos[1], z] });
     c.speed *= 1 - costs * Math.min(1, into);
   };
   for (const s of solidsOf(track)) {
@@ -540,6 +578,17 @@ function drive(
     restAt(track, c.id, x, z),
     deck ? MARS_GROUND + deck.top + t.ride : -Infinity,
   );
+  // Over the top of a swing up a wall it stays on it; only a rise along the way itself is a jump.
+  const clings = () => {
+    if (!you) return false;
+    const w = wallAt(track, x, z, null);
+    if (w.round > 0.3) return true;
+    if (w.bank < 0.3 || w.high < 2) return false;
+    const { yaw } = track.at(track.on(x, z).s);
+    const back = 6;
+    const behind = floorAt(x - Math.sin(yaw) * back, z - Math.cos(yaw) * back);
+    return ((floorAt(x, z) - behind) / back) * c.speed < 9;
+  };
   // Over a deck's end or its side there is nothing under you at once.
   const off = c.deck !== null && !deck && y - floor > 1;
   c.deck = deck && (!c.air || y <= floor) ? deck.deck.id : null;
@@ -557,7 +606,7 @@ function drive(
     // Over a long hill it holds the sand; only a crest that drops away quicker lets it fly.
     const fall = c.vy - (track.hug ?? RALLY_G) * dt;
     // A pipe or a high road holds you to its end, unless you jump off it.
-    if (off || (!deck && y + fall * dt > floor + 0.05 && c.vy > 3)) {
+    if (off || (!deck && y + fall * dt > floor + 0.05 && c.vy > 3 && !clings())) {
       c.air = true;
       c.vy = fall;
       y += fall * dt;
@@ -573,6 +622,20 @@ function drive(
   c.wet = !c.air && track.water(x, z) > 0.04;
   if (c.id === 'you' && c.wet && !wasWet) r.events.push(say('splash'));
   c.pos = [x, y, z];
+
+  // Off a wall and back inside: what you climbed you get back, and more.
+  const wall1 = you && !c.air ? wallAt(track, x, z, deck) : null;
+  if (you) fadeSling(c.flow, dt);
+  if (wall1) {
+    const { yaw } = track.at(track.on(x, z).s);
+    const across = (x - before[0]) * Math.cos(yaw) - (z - before[2]) * Math.sin(yaw);
+    c.speed += offWall(c.flow, wall1.high, brake ? 0 : wall1.worth, across);
+    const paid = swungOff(c.flow);
+    if (paid > SWUNG) {
+      keepUp(c.flow);
+      r.events.push(say('swing', `Off the wall +${Math.round(paid * 3.6)}`));
+    }
+  }
 
   // The nose lies along the slope (or the flight), the body leans into the turn.
   const ahead = 7;
@@ -597,7 +660,7 @@ function drive(
     if (you && !c.air) {
       // The wall of a trough turns you back down: let go, and you swing from side to side.
       const { s } = track.on(x, z);
-      const k = top ? bowled(top, s) : (track.trough?.(s) ?? 0);
+      const k = wall1?.round ?? 0;
       if (k > 0) {
         // The wall itself tilts you: the turn adds less there.
         lean = 1 - 0.6 * k;
@@ -605,7 +668,15 @@ function drive(
         const home = wrapAngle(track.at(s).yaw - c.heading) * SWING.calm;
         // It bends with the way, so a bend alone does not pin you to its outer wall.
         const bend = wrapAngle(track.at(s + c.speed * dt).yaw - track.at(s).yaw);
-        const by = k * ((down / Math.max(60, c.speed) + home) * dt + 0.9 * bend);
+        const by = k * ((down / Math.max(60, c.speed) + home) * dt + BEND.steers * bend);
+        c.heading = wrapAngle(c.heading + by);
+        c.yaw = wrapAngle(c.yaw + by);
+      } else if (wall1 && wall1.bank > 0 && turn === 0) {
+        // The bank of an open bend turns you back too, softer.
+        const by =
+          ((-0.5 * SWING.pull * wall1.bank * Math.sin(tip) * Math.cos(tip)) /
+            Math.max(60, c.speed)) *
+          dt;
         c.heading = wrapAngle(c.heading + by);
         c.yaw = wrapAngle(c.yaw + by);
       }

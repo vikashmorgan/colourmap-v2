@@ -17,6 +17,7 @@ import {
   type CanyonBridge,
   CLIFF,
   canyonAt,
+  canyonEdge,
   canyonFloor,
   canyonHalf,
   canyonProfile,
@@ -24,6 +25,7 @@ import {
   caveHalf,
   caveRoof,
   caveTop,
+  clearOfWall,
   DECK,
   deckAt,
   drift,
@@ -979,12 +981,18 @@ export function fallen(n = 900, small = false): THREE.Group {
       : on || open
         ? 0.3 + 0.8 * r() ** 3
         : 0.8 + 6.2 * r() ** 3;
-    // On the way they gather toward its edges; the big ones keep off it, and out of the camera's way.
-    const off =
+    // On the way they gather toward its edges; the big ones keep off all
+    // of it that can be ridden, up to the foot of the wall, and out of the camera's way.
+    const off = clearOfWall(
+      s,
       side *
-      (on
-        ? w * (0.25 + 0.75 * r() ** 0.5)
-        : Math.max(size > 1.8 ? w + 4 + size * 1.5 : 0, w - 6 + (SCREE + 4) * r() ** 0.9));
+        (on
+          ? w * (0.25 + 0.75 * r() ** 0.5)
+          : Math.max(
+              size > 1.2 ? canyonEdge(s) + 1 + size * 1.5 : 0,
+              w - 6 + (SCREE + 4) * r() ** 0.9,
+            )),
+    );
     const [x, z] = besideCanyon(s, off);
     const y = canyonProfile(s, off);
     o.position.set(x, y + size * 0.22, z);
@@ -1081,7 +1089,7 @@ export function bushes(n = 420): THREE.Group {
     const many = 3 + Math.floor(r() * 7);
     for (let k = 0; k < many && i < n; k++, i++) {
       const at = s + (r() - 0.5) * 15;
-      const off = which * Math.max(canyonHalf(at) - 9, base + (r() - 0.5) * 12);
+      const off = clearOfWall(at, which * Math.max(canyonHalf(at) - 9, base + (r() - 0.5) * 12));
       const [x, z] = besideCanyon(at, off);
       const y = canyonProfile(at, off);
       const size = 1.9 + 3.6 * r() ** 1.4;

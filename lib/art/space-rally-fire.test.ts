@@ -178,6 +178,8 @@ it('runs the fires of another course just the same, with no arch to burst', () =
     you.pos = [x, you.pos[1], z];
     heard.push(...lightFires(f, [you], t, CANYON_FIRES));
   }
-  expect(new Set(heard)).toEqual(new Set(['blast']));
+  // Its first run is one of the tight rows: they crack, the whole ones after them boom.
+  expect(heard[0]).toBe('beat');
+  expect(new Set(heard)).toEqual(new Set(['beat', 'blast']));
   expect(f.wall).toBeNull();
 });

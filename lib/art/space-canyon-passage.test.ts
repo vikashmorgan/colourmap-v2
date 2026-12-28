@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { onCanyon, PASSAGE } from './space-canyon-land';
 import {
   asSeen,
+  CLOSED,
   LONG,
   landsAt,
   passageAt,
@@ -19,6 +20,12 @@ it('has windows all along it, apart from each other and inside its ends', () => 
   expect(WINDOWS[0]).toBeGreaterThan(WINDOW.r);
   expect(WINDOWS[WINDOWS.length - 1]).toBeLessThan(LONG - WINDOW.r);
   expect(Math.hypot(WINDOW_OUT, WINDOW.up)).toBeCloseTo(PASSAGE.radius);
+});
+
+it('is closed in the middle of its outer wall only, never where the sun comes in', () => {
+  expect(CLOSED.side).toBe(-1);
+  expect(CLOSED.from).toBeGreaterThan(0);
+  expect(CLOSED.to).toBeLessThan(WINDOWS.length - 1);
 });
 
 it('finds places along the way', () => {

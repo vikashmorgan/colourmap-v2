@@ -21,6 +21,8 @@ export interface Deck {
   /** How far it comes down again before its end (m), and how far it swings from side to side. */
   fall?: number;
   sway?: number;
+  /** The side whose wall you can ride right up: the outside of its bend (+1 left, -1 right). */
+  wall?: 1 | -1;
 }
 /** What a deck needs to know of its track. */
 export interface DeckLand {
@@ -54,6 +56,7 @@ export const CANYON_DECKS: Deck[] = [
     high: 10,
     fall: 7.5,
     sway: 4,
+    wall: -1,
   },
   {
     id: 'ship bow',
@@ -64,6 +67,7 @@ export const CANYON_DECKS: Deck[] = [
     high: 8,
     fall: 5.5,
     sway: 3,
+    wall: -1,
   },
   { id: 'grave pipe', kind: 'pipe', from: 2716, to: 2880, off: [-54, -50], high: 12 },
   { id: 'mine road', kind: 'road', from: 3632, to: 3850, off: [-36, -40], high: 10 },
@@ -99,11 +103,23 @@ const BOWL = 19;
 /** How much of its bowl the ship's floor has at a place along it: its ramp begins flat. */
 export const bowled = (d: Deck, s: number) =>
   d.kind === 'ship' ? smooth(d.from + 18, d.from + 66, s) : 0;
+/** The round of the wall on the outside of a bend: half as wide, and how high it would go. Asked
+ * 2026-12-28: "when the curve is going to the left, I need to go on the right side higher up". */
+const WALL = { wide: 21, high: 22 };
+/** How far from its middle that wall still holds you. */
+export const WALL_HALF = 20.6;
+/** Half the width you can ride on, on the side `away` is. */
+export const deckHalf = (d: Deck, away: number) =>
+  d.wall && away * d.wall > 0 ? WALL_HALF : DECK_HALF[d.kind];
 /** How far over its middle a deck lies `away` metres to the side: nothing, but in the ship, whose floor
  * goes up both walls. */
 export function deckRise(d: Deck, s: number, away: number): number {
   const k = bowled(d, s);
   if (k === 0) return 0;
+  if (d.wall && away * d.wall > 0) {
+    const u = Math.min(WALL_HALF, Math.abs(away)) / WALL.wide;
+    return k * WALL.high * (1 - Math.sqrt(1 - u * u));
+  }
   const a = Math.min(BOWL * 0.96, Math.abs(away));
   return k * (BOWL - Math.sqrt(BOWL * BOWL - a * a));
 }
@@ -151,7 +167,7 @@ export function deckUnder(
     if (s < deck.from || s > deck.to) continue;
     const away = off - deckOff(deck, s);
     const wider = CATCH[deck.kind] * (1 - smooth(deck.from, deck.from + CATCH_FOR, s));
-    if (Math.abs(away) > DECK_HALF[deck.kind] + wider) continue;
+    if (Math.abs(away) > deckHalf(deck, away) + wider) continue;
     const middle = deckTop(land, deck, s)[1];
     // Up a round wall it lifts you from any height over its middle.
     if (y >= middle - reach) return { deck, top: middle + deckRise(deck, s, away), away };

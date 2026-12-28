@@ -29,6 +29,8 @@ export interface Mouth {
   yaw: number;
   s: number;
   side: 1 | -1;
+  /** One of a tight row: how high it goes beside a whole one, and it cracks instead of booming. */
+  row?: number;
 }
 
 /** The gates a run of fire leads up to: every other one, and the start. Not all: it stays special. */
@@ -68,6 +70,9 @@ export function heatOf(speed: number): number {
   const u = Math.max(0, Math.min(1, (speed - HEAT.from) / (HEAT.full - HEAT.from)));
   return 0.15 + 0.85 * u ** 1.5;
 }
+
+/** What you hear of it: a blast, the crack of one in a row, an arch bursting into fire. */
+export type FireSound = 'blast' | 'beat' | 'wall';
 
 export interface Blast {
   /** When it went off, on the scene's clock. */
@@ -112,28 +117,28 @@ export function lightFires(
   racers: Racer[],
   t: number,
   course = RALLY_FIRES,
-): ('blast' | 'wall')[] {
+): FireSound[] {
   const { length, gates } = course;
   /** Metres from one place on the loop on to another, the way the race goes. */
   const onwards = (from: number, to: number) => (((to - from) % length) + length) % length;
-  const heard: ('blast' | 'wall')[] = [];
+  const heard: FireSound[] = [];
   for (const c of racers) {
     const you = c.id === 'you';
     const { s, off } = course.on(c.pos[0], c.pos[2]);
     // Off the track, or crawling, you wake nothing.
     if (c.speed > 20 && Math.abs(off) < course.half * 2) {
-      let lit = false;
+      let lit: FireSound | null = null;
       course.mouths.forEach((m, i) => {
         const b = f.mouths[i];
         // One that a rival set off goes off again for you.
         if (t - b.at < (you && !b.yours ? 0.5 : AGAIN)) return;
         if (onwards(s, m.s) > c.speed * LEAD) return;
         b.at = t;
-        b.strong = heatOf(c.speed) * (you ? 1 : 0.6);
+        b.strong = heatOf(c.speed) * (you ? 1 : 0.6) * (m.row ?? 1);
         b.yours = you;
-        lit = true;
+        lit = m.row ? 'beat' : 'blast';
       });
-      if (lit && you) heard.push('blast');
+      if (lit && you) heard.push(lit);
     }
     if (!you) continue;
     const w = f.wall;

@@ -24,6 +24,10 @@ export interface Flow {
   left: number;
   /** Seconds you have ridden along a pipe. */
   grind: number;
+  /** Up a wall (m over its foot): how high now, the highest of this swing, and the speed it has paid. */
+  wall: { high: number; peak: number; paid: number };
+  /** Speed the last drop off a wall still gives you (m/s). */
+  sling: number;
   /** Whether the buttons were down on the step before. */
   was: { fire: boolean; up: boolean; down: boolean };
 }
@@ -61,6 +65,8 @@ export const newFlow = (): Flow => ({
   chain: 0,
   left: 0,
   grind: 0,
+  wall: { high: 0, peak: 0, paid: 0 },
+  sling: 0,
   was: { fire: false, up: false, down: false },
 });
 
@@ -101,6 +107,45 @@ export function fadeFlow(f: Flow, dt: number) {
 }
 /** How much faster it makes you. */
 export const flowPace = (f: Flow) => 1 + FLOW_PACE * f.chain;
+
+/** What a wall gives back when you drop off it (asked 2026-12-28: "when the curve is going to the left,
+ * I need to go on the right side higher up, so I can use this as a boost to come back inside the
+ * curve"): m/s for each metre you come down, the most at once, the seconds it lasts, and how high (m)
+ * you must have been. */
+export const SLING = { per: 3.2, most: 42, lasts: 2.1, least: 4 };
+/** One step on or beside a wall: `high` metres up it now, `worth` 0 to 1 how much it counts there,
+ * `across` metres moved to the side in this step. Gives the speed you gain (m/s). */
+export function offWall(f: Flow, high: number, worth: number, across: number): number {
+  const w = f.wall;
+  // Only what you ride down counts, not a wall that ends beside you.
+  const fell = Math.min(w.high - high, 3.5 * Math.abs(across));
+  w.high = high;
+  if (high >= w.peak) {
+    w.peak = high;
+    w.paid = 0;
+    return 0;
+  }
+  if (fell <= 0 || worth <= 0 || w.peak < SLING.least) return 0;
+  // From higher up each metre gives more.
+  const by = Math.min(
+    SLING.most - f.sling,
+    SLING.per * fell * worth * Math.min(1.3, 0.4 + w.peak / 14),
+  );
+  f.sling += by;
+  w.paid += by;
+  return by;
+}
+/** Down off a wall: what that swing paid, once, and the next one begins. */
+export function swungOff(f: Flow): number {
+  const w = f.wall;
+  if (w.peak < SLING.least || w.high > w.peak * 0.3) return 0;
+  const { paid } = w;
+  f.wall = { high: w.high, peak: w.high, paid: 0 };
+  return paid;
+}
+export const fadeSling = (f: Flow, dt: number) => {
+  f.sling *= Math.exp(-dt / SLING.lasts);
+};
 
 /** How fast letting go of a crouch throws you up. */
 export const hopOf = (crouch: number) => HOP.least + (HOP.most - HOP.least) * crouch;

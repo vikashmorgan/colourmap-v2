@@ -10,6 +10,7 @@ import { MARS_GROUND } from '@/lib/art/space';
 import { canyonProfile, PASSAGE, type Spot3 } from '@/lib/art/space-canyon-land';
 import {
   asSeen,
+  CLOSED,
   LONG,
   landsAt,
   passageAt,
@@ -18,6 +19,7 @@ import {
   WINDOW_OUT,
   WINDOWS,
 } from '@/lib/art/space-canyon-passage';
+import { boarded } from './boarded';
 import { CANYON_SUN } from './canyon-land';
 import { beside, settle, V } from './canyon-mine';
 import { BONE } from './canyon-wreck';
@@ -97,7 +99,7 @@ function vault(): THREE.Mesh {
       float round1 = atan(vIn.y, abs(vIn.x)) * ${f1(PASSAGE.radius)};
       float k = floor(vIn.z / ${f1(WINDOW.every)});
       vec2 w = vec2(vIn.z - (k + 0.5) * ${f1(WINDOW.every)}, round1 - ${f1(TILT * PASSAGE.radius)});
-      if (k >= 0.0 && k <= ${f1(WINDOWS.length - 1)} && length(w) < ${f1(WINDOW.r)}) discard;
+      if (k >= 0.0 && k <= ${f1(WINDOWS.length - 1)} && length(w) < ${f1(WINDOW.r)} && !(vIn.x * ${f1(CLOSED.side)} > 0.0 && k >= ${f1(CLOSED.from)} && k <= ${f1(CLOSED.to)})) discard;
       vec2 q = vec2(vIn.z, round1 * sign(vIn.x));
       // Near its end a piece of the roof has come down.
       float gone = length((q - vec2(${f1(LONG * 0.72)}, 48.0 * sign(vIn.x))) / vec2(13.0, 11.0)) + 0.9 * (airNoise(q * 0.22) - 0.5) + 0.3 * (airNoise(q * 0.9) - 0.5);
@@ -192,7 +194,7 @@ function stonework(f: Forge) {
     at(Math.min(LONG, i * WINDOW.every), () =>
       f.at(0, 0, 0, ALONG, () => f.hoop(r - 0.2, 1.15, 0, 'sand', 0, Math.PI * 2, 60)),
     );
-  for (const way of WINDOWS)
+  WINDOWS.forEach((way, i) => {
     at(way, () => {
       for (const k of [-1, 1]) {
         const out = new THREE.Quaternion().setFromUnitVectors(
@@ -215,9 +217,12 @@ function stonework(f: Forge) {
             { seg: 36, plate: 4 },
           );
           f.hoop(WINDOW.r + 0.7, 0.45, -0.5, 'copper', 0, Math.PI * 2, 36);
+          if (k === CLOSED.side && i >= CLOSED.from && i <= CLOSED.to)
+            boarded(f, WINDOW.r, -0.3, chance(90 + i), i % 2 ? 'planks' : 'scrap');
         });
       }
     });
+  });
   for (const [way, turn] of [
     [0, 1],
     [LONG, -1],
@@ -244,7 +249,7 @@ function stonework(f: Forge) {
   // Broken plaster under the hole in its roof, barrels, a cart nobody came back for.
   for (let i = 0; i < 26; i++) {
     const way = LONG * 0.72 + (c() - 0.5) * 26;
-    const left = -SIDE * (29 + 10 * c());
+    const left = -SIDE * (35 + 5 * c());
     const s = PASSAGE.from + way;
     beside(f, s, left, 0, c() * 6, () =>
       f.box(

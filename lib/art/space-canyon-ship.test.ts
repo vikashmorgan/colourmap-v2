@@ -8,6 +8,7 @@ import {
   hullAt,
   hullMiddle,
   inHull,
+  isClosed,
   ROWS,
   shipHold,
   shipLine,
@@ -65,6 +66,18 @@ describe('the broken ship you ride through', () => {
     expect(hold?.soft).toBe(true);
     const back = onCanyon(hold?.x ?? 0, hold?.z ?? 0).off;
     expect(back).toBeLessThan(onCanyon(high[0], high[2]).off);
+  });
+
+  it('lets you further up the outside of its bend, past portholes that are closed there', () => {
+    for (const h of HULLS) {
+      const wall = h.deck.wall ?? 1;
+      const at = inside(h, wall * (HULL.high - 1), 14);
+      expect(shipHold(at[0], at[2], 3, at[1])).toBeNull();
+      const shut = ROWS.map((r) => windowsOf(h, r).filter((w) => isClosed(h, r, w)).length);
+      expect(shut.filter((n) => n > 0)).toHaveLength(1);
+      expect(Math.max(...shut)).toBeLessThan(windowsOf(h, ROWS[2]).length / 2);
+      expect(shut[2]).toBeGreaterThan(2);
+    }
   });
 
   it('is solid from the sand, and keeps nobody who is clear of it', () => {

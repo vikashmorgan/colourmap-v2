@@ -27,8 +27,8 @@ const LAND: DeckLand = {
 };
 
 /** Half as wide as a hull is, how high its middle lies over the deck you ride, how far up the ramp it
- * begins, and how far to each side of its middle it lets you be (m). */
-export const HULL = { r: 22, lift: 14, ramp: 56, free: 15.5 };
+ * begins, and how far to each side of its middle it lets you be: further on the wall of its bend (m). */
+export const HULL = { r: 22, lift: 14, ramp: 56, free: 15.5, high: 20 };
 /** How far under the deck you may be and still count as on it (m). */
 const SILL = 5;
 
@@ -62,6 +62,14 @@ export const ROWS: Row[] = [
 /** The middles of a row's windows along a hull. */
 export const windowsOf = (h: Hull, row: Row) =>
   Array.from({ length: Math.floor(h.long / row.every) }, (_, i) => (i + 0.5) * row.every);
+
+/** Portholes on the outside of its bend that somebody has closed with planks and scrap, so that the
+ * wall can be ridden over. Asked 2026-12-28: "a few windows … blocked by wood … or just metal
+ * scraps, so that people can ride a bit higher on the sides". */
+export const isClosed = (h: Hull, row: Row, way: number) =>
+  h.deck.wall === (Math.cos(row.round) > 0.5 ? 1 : Math.cos(row.round) < -0.5 ? -1 : 0) &&
+  way > h.long * 0.3 &&
+  way < h.long * 0.7;
 
 /** The middle of a hull at a place along it, over the desert floor, and the way it runs. */
 export function hullMiddle(h: Hull, way: number): { at: Spot3; yaw: number } {
@@ -114,8 +122,9 @@ export function shipHold(
   };
   const top = deckTop(LAND, h.deck, Math.max(h.deck.from, Math.min(h.deck.to, s)))[1];
   if (y > top + HULL.lift + HULL.r) return null;
-  if (y > top - SILL && Math.abs(away) < HULL.r - 3) {
-    const over = Math.abs(away) - HULL.free;
+  const outer = away * (h.deck.wall ?? 0) > 0;
+  if (y > top - SILL && Math.abs(away) < HULL.r - (outer ? 0.5 : 3)) {
+    const over = Math.abs(away) - (outer ? HULL.high : HULL.free);
     // Past its torn ends there is no wall to hold you.
     if (over <= 0 || s < h.from || s > h.deck.to) return null;
     // High on its round wall you only turn: it costs nothing.
