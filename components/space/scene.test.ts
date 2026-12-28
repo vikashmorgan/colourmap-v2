@@ -124,8 +124,9 @@ const run = (s: SpaceScene, secs: number) => {
 };
 
 // Some of these build space and Mars whole in one test: slow where coverage is counted.
-// The Mars flights take 35 s on a fast CI machine under coverage, and 65 s on a slow one.
-vi.setConfig({ testTimeout: 180_000 });
+// With the canyon behind the capsule wall one Mars takes 90 s on a slow CI machine under coverage, and
+// a test that builds it twice, or the jungle too, up to 230 s. This only stops one that hangs.
+vi.setConfig({ testTimeout: 420_000 });
 
 /** Everything the scene holds under a name, drawn or not. */
 const kept = (scene: Parameters<typeof graph>[0], key: string): THREE.Object3D[] => {
@@ -669,7 +670,11 @@ describe('the space scene', () => {
   });
 
   it('makes the desert again when the phone took the graphics card and gave it back empty', () => {
+    // On a phone, as it says: lighter than on a desk, and Mars is built twice here.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const { scene, canvas } = make();
+    vi.unstubAllGlobals();
+    expect(scene.phone).toBe(true);
     scene.goTo('mars');
     const [sand] = kept(scene, 'desert');
     canvas.dispatchEvent(new Event('webglcontextrestored'));
