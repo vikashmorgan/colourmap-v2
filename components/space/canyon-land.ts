@@ -1,6 +1,6 @@
 /**
  * The Canyon Race's rock and sand (docs/specs/drive-canyon-race.md): the two walls and the dirt
- * between them, the arches of stone over the way, the cave, and the scree and dry bushes at the
+ * between them, the bridge of stone, the cave, and the scree and dry bushes at the
  * foot of it all. The plan is lib/art/space-canyon-land.ts; the light is worked out once here,
  * from a sun high enough to reach the canyon's floor.
  */
@@ -9,7 +9,6 @@ import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
 import { blackAt } from '@/lib/art/space-canyon-dark';
 import {
-  ARCHES,
   besideCanyon,
   CANYON_BRIDGES,
   CANYON_LAND,
@@ -18,6 +17,7 @@ import {
   type CanyonBridge,
   CLIFF,
   canyonAt,
+  canyonEdge,
   canyonFloor,
   canyonHalf,
   canyonProfile,
@@ -25,6 +25,7 @@ import {
   caveHalf,
   caveRoof,
   caveTop,
+  clearOfWall,
   DECK,
   deckAt,
   drift,
@@ -45,13 +46,14 @@ import {
   SPLITS,
   type Split,
   STREAM,
-  type StoneArch,
   streamAt,
   streamShore,
   WATER,
   wallFoot,
   wallHigh,
 } from '@/lib/art/space-canyon-land';
+import { CROSSINGS, crossingLines } from '@/lib/art/space-canyon-pipes';
+import { HULL, HULLS, hullMiddle, inHull } from '@/lib/art/space-canyon-ship';
 import { AIR, AIR_GLSL, inAir } from './mars-air';
 import { SAND, SAND_GLSL } from './mars-dunes';
 import { chance } from './mars-land';
@@ -95,10 +97,19 @@ let balls: Map<number, Ball[]> | null = null;
 function ballsOf() {
   if (balls) return balls;
   const all: Ball[] = [];
-  for (const a of ARCHES) {
-    const line = archLine(a);
-    for (let i = 0; i <= 24; i++) all.push([...line(0.12 + (0.76 * i) / 24), a.thick * 0.62]);
-  }
+  for (const c of CROSSINGS)
+    for (const line of crossingLines(c))
+      for (let i = 1; i < line.length; i++) {
+        const [p, q] = [line[i - 1], line[i]];
+        const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / (c.r * 1.4));
+        for (let k = 0; k < n; k++)
+          all.push([
+            lerp(p[0], q[0], k / n),
+            lerp(p[1], q[1], k / n),
+            lerp(p[2], q[2], k / n),
+            c.r * 1.15,
+          ]);
+      }
   for (const p of SPLITS) {
     if (inCave(p.from) > 0) continue;
     for (let s = p.from; s <= p.to; s += p.half)
@@ -112,6 +123,8 @@ function ballsOf() {
       const [x, y, z] = deckAt(b, i / 40);
       all.push([x, y - 1, z, b.kind === 'stone' ? 6.5 : 2.6]);
     }
+  for (const h of HULLS)
+    for (let way = 12; way < h.long; way += 10) all.push([...hullMiddle(h, way).at, HULL.r - 1]);
   const made = new Map<number, Ball[]>();
   for (const b of all) {
     const v = new THREE.Vector3(b[0], b[1], b[2]);
@@ -126,7 +139,7 @@ function ballsOf() {
   balls = made;
   return made;
 }
-/** How much of the sun gets past the arches, pillars and bridges to a point. */
+/** How much of the sun gets past the pipes, pillars and bridges to a point. */
 function pastBalls(x: number, y: number, z: number): number {
   const u = x * ACROSS_SUN.x + y * ACROSS_SUN.y + z * ACROSS_SUN.z;
   const w = x * UP_SUN.x + y * UP_SUN.y + z * UP_SUN.z;
@@ -223,6 +236,8 @@ export function canyonLight(
     const end = Math.min(s - PASSAGE.from, PASSAGE.to - s);
     return [0, 0.34 + 0.6 * Math.exp(-end / 15), 0.05];
   }
+  // In the broken ship too (canyon-ship.ts).
+  if (inHull(s, off, p[1])) return [0, 0.3, 0.05];
   const deep = inCave(s);
   if (deep <= 0 || open >= 1) return [sunAt(p[0], p[1] + 1, p[2]), 1, warmAt(s, off, p[1])];
   const up = p[1] - canyonProfile(s, 0);
@@ -546,7 +561,7 @@ export function walls(step = 6): THREE.Group {
   return group;
 }
 
-/* ── The arches ────────────────────────────────────────────── */
+/* ── The bridge of stone ───────────────────────────────────── */
 
 const AROUND = 14;
 /**
@@ -595,27 +610,6 @@ function beam(
   const m = sheet.mesh();
   m.userData.arch = s;
   return m;
-}
-
-/** The middle line of a natural arch: from low in one wall, up over the way, into the other. */
-function archLine(a: StoneArch) {
-  return (u: number): [number, number, number] => {
-    const k = u * 2 - 1;
-    const s = a.s + (k * a.skew) / 2;
-    const [x, z] = besideCanyon(s, k * (canyonHalf(s) + SCREE + CLIFF + 34));
-    const up = (a.rise + a.thick / 2) * (1 - Math.abs(k) ** 5) + 14 * Math.abs(k) ** 5;
-    return [x, canyonProfile(a.s, 0) + up, z];
-  };
-}
-const archSize = (thick: number, deep: number) => (u: number) => {
-  const k = Math.abs(u * 2 - 1);
-  return [(thick / 2) * (1 + 3.4 * k ** 4), (deep / 2) * (1 + 2.6 * k ** 4)] as [number, number];
-};
-
-export function arches(): THREE.Group {
-  const group = new THREE.Group();
-  for (const a of ARCHES) group.add(beam(a.s, archLine(a), archSize(a.thick, a.deep)));
-  return group;
 }
 
 /** A bridge of stone: an arch with a worn way over its back. */
@@ -987,12 +981,18 @@ export function fallen(n = 900, small = false): THREE.Group {
       : on || open
         ? 0.3 + 0.8 * r() ** 3
         : 0.8 + 6.2 * r() ** 3;
-    // On the way they gather toward its edges; the big ones keep off it, and out of the camera's way.
-    const off =
+    // On the way they gather toward its edges; the big ones keep off all
+    // of it that can be ridden, up to the foot of the wall, and out of the camera's way.
+    const off = clearOfWall(
+      s,
       side *
-      (on
-        ? w * (0.25 + 0.75 * r() ** 0.5)
-        : Math.max(size > 1.8 ? w + 4 + size * 1.5 : 0, w - 6 + (SCREE + 4) * r() ** 0.9));
+        (on
+          ? w * (0.25 + 0.75 * r() ** 0.5)
+          : Math.max(
+              size > 1.2 ? canyonEdge(s) + 1 + size * 1.5 : 0,
+              w - 6 + (SCREE + 4) * r() ** 0.9,
+            )),
+    );
     const [x, z] = besideCanyon(s, off);
     const y = canyonProfile(s, off);
     o.position.set(x, y + size * 0.22, z);
@@ -1089,7 +1089,7 @@ export function bushes(n = 420): THREE.Group {
     const many = 3 + Math.floor(r() * 7);
     for (let k = 0; k < many && i < n; k++, i++) {
       const at = s + (r() - 0.5) * 15;
-      const off = which * Math.max(canyonHalf(at) - 9, base + (r() - 0.5) * 12);
+      const off = clearOfWall(at, which * Math.max(canyonHalf(at) - 9, base + (r() - 0.5) * 12));
       const [x, z] = besideCanyon(at, off);
       const y = canyonProfile(at, off);
       const size = 1.9 + 3.6 * r() ** 1.4;
@@ -1115,7 +1115,6 @@ export function canyonRock(phone = false): THREE.Group {
   group.add(walls(step), cave(step));
   later(() => group.add(...SPLITS.map(split)));
   group.add(mirrored(step));
-  later(() => group.add(arches()));
   later(() => {
     for (const b of CANYON_BRIDGES) if (b.kind === 'stone') group.add(stoneBridge(b));
   });

@@ -52,8 +52,8 @@ it('has people on the terraces, unarmed, out of the way of the race', () => {
   }
 });
 
-it('pitches tents, sheds and stalls on the sand before the stacks, off the way', () => {
-  expect(new Set(PITCHES.map((p) => p.what)).size).toBe(3);
+it('pitches tents, sheds, stalls and old vans on the sand before the stacks, off the way', () => {
+  expect(new Set(PITCHES.map((p) => p.what)).size).toBe(4);
   for (const p of PITCHES) {
     expect(Math.sign(p.off)).toBe(p.side);
     expect(Math.abs(p.off)).toBeGreaterThan(canyonEdge(p.s) + 5);

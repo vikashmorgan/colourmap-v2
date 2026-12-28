@@ -3,6 +3,7 @@ import {
   asks,
   FLOW_LASTS,
   fadeFlow,
+  fadeSling,
   flowPace,
   HOP,
   hillPace,
@@ -11,7 +12,10 @@ import {
   keepUp,
   MOST_FLOW,
   newFlow,
+  offWall,
+  SLING,
   stuntOf,
+  swungOff,
   TRICK_NAMES,
   type TrickKind,
 } from './ride-flow';
@@ -48,6 +52,36 @@ describe('tricks', () => {
     }
     expect(stuntOf({ kind: 'back', u: 0.5 })[0]).toBeGreaterThan(0);
     expect(stuntOf({ kind: 'left', u: 0.5 })[2]).toBeLessThan(0);
+  });
+});
+
+describe('off a wall', () => {
+  /** Up to `top` metres and down again in ten steps. */
+  const swing = (top: number, worth = 1, across = 3) => {
+    const f = newFlow();
+    offWall(f, top, worth, across);
+    let sum = 0;
+    for (let i = 9; i >= 0; i--) sum += offWall(f, (top * i) / 10, worth, across);
+    return { f, sum };
+  };
+
+  it('pays for each metre you come down, more from higher up, and never too much', () => {
+    expect(swing(3).sum).toBe(0);
+    expect(swing(8).sum).toBeGreaterThan(5);
+    expect(swing(12).sum / 12).toBeGreaterThan(swing(8).sum / 8);
+    expect(swing(60).sum).toBeLessThanOrEqual(SLING.most);
+    expect(swing(12, 0).sum).toBe(0);
+    expect(swing(12, 0.45).sum).toBeLessThan(swing(12).sum * 0.7);
+    // A wall that ends beside you gives nothing.
+    expect(swing(12, 1, 0).sum).toBe(0);
+  });
+
+  it('is told once at the bottom, and fades', () => {
+    const { f, sum } = swing(12);
+    expect(swungOff(f)).toBeCloseTo(sum);
+    expect(swungOff(f)).toBe(0);
+    fadeSling(f, SLING.lasts);
+    expect(f.sling).toBeCloseTo(sum / Math.E, 1);
   });
 });
 

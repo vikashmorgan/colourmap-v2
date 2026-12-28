@@ -29,6 +29,8 @@ export interface Mouth {
   yaw: number;
   s: number;
   side: 1 | -1;
+  /** One of a tight row: how high it goes beside a whole one, and it cracks instead of booming. */
+  row?: number;
 }
 
 /** The gates a run of fire leads up to: every other one, and the start. Not all: it stays special. */
@@ -69,6 +71,9 @@ export function heatOf(speed: number): number {
   return 0.15 + 0.85 * u ** 1.5;
 }
 
+/** What you hear of it: a blast, the crack of one in a row, an arch bursting into fire. */
+export type FireSound = 'blast' | 'beat' | 'wall';
+
 export interface Blast {
   /** When it went off, on the scene's clock. */
   at: number;
@@ -83,45 +88,68 @@ export interface RallyFires {
   wall: { gate: number; at: number; left: number; off: number } | null;
 }
 
-export const newFires = (): RallyFires => ({
-  mouths: MOUTHS.map(() => ({ at: -99, strong: 0, yours: false })),
+/** What the fires need to know of the race they stand along. */
+export interface FireCourse {
+  mouths: Mouth[];
+  length: number;
+  /** Half the width that counts as on the way. */
+  half: number;
+  on(x: number, z: number): { s: number; off: number };
+  /** The arches that burst into fire, if any do. */
+  gates: { s: number }[];
+}
+export const RALLY_FIRES: FireCourse = {
+  mouths: MOUTHS,
+  length: COURSE_LENGTH,
+  half: WAY_HALF,
+  on: onCourse,
+  gates: GATES,
+};
+
+export const newFires = (course = RALLY_FIRES): RallyFires => ({
+  mouths: course.mouths.map(() => ({ at: -99, strong: 0, yours: false })),
   wall: null,
 });
 
-/** Metres from one place on the loop on to another, the way the race goes. */
-const onwards = (from: number, to: number) => round(to - from);
-
 /** Sets off what the racers have come near to at time `t`; answers with what you hear. */
-export function lightFires(f: RallyFires, racers: Racer[], t: number): ('blast' | 'wall')[] {
-  const heard: ('blast' | 'wall')[] = [];
+export function lightFires(
+  f: RallyFires,
+  racers: Racer[],
+  t: number,
+  course = RALLY_FIRES,
+): FireSound[] {
+  const { length, gates } = course;
+  /** Metres from one place on the loop on to another, the way the race goes. */
+  const onwards = (from: number, to: number) => (((to - from) % length) + length) % length;
+  const heard: FireSound[] = [];
   for (const c of racers) {
     const you = c.id === 'you';
-    const { s, off } = onCourse(c.pos[0], c.pos[2]);
+    const { s, off } = course.on(c.pos[0], c.pos[2]);
     // Off the track, or crawling, you wake nothing.
-    if (c.speed > 20 && Math.abs(off) < WAY_HALF * 2) {
-      let lit = false;
-      MOUTHS.forEach((m, i) => {
+    if (c.speed > 20 && Math.abs(off) < course.half * 2) {
+      let lit: FireSound | null = null;
+      course.mouths.forEach((m, i) => {
         const b = f.mouths[i];
         // One that a rival set off goes off again for you.
         if (t - b.at < (you && !b.yours ? 0.5 : AGAIN)) return;
         if (onwards(s, m.s) > c.speed * LEAD) return;
         b.at = t;
-        b.strong = heatOf(c.speed) * (you ? 1 : 0.6);
+        b.strong = heatOf(c.speed) * (you ? 1 : 0.6) * (m.row ?? 1);
         b.yours = you;
-        lit = true;
+        lit = m.row ? 'beat' : 'blast';
       });
-      if (lit && you) heard.push('blast');
+      if (lit && you) heard.push(lit);
     }
     if (!you) continue;
     const w = f.wall;
     if (w) {
-      const left = onwards(s, GATES[w.gate].s);
-      w.left = (left > COURSE_LENGTH / 2 ? left - COURSE_LENGTH : left) / Math.max(40, c.speed);
+      const left = onwards(s, gates[w.gate].s);
+      w.left = (left > length / 2 ? left - length : left) / Math.max(40, c.speed);
       // Where you will go through it: held once you are there.
       if (w.left > 0) w.off = off;
       if (w.left < -1.5 || t - w.at > 4) f.wall = null;
-    } else if (c.next > 0 && c.done === null && c.speed > WALL.speed) {
-      const left = onwards(s, GATES[c.next].s) / c.speed;
+    } else if (gates[c.next] && c.next > 0 && c.done === null && c.speed > WALL.speed) {
+      const left = onwards(s, gates[c.next].s) / c.speed;
       if (left < WALL.lead && left > 0.5) {
         f.wall = { gate: c.next, at: t, left, off };
         heard.push('wall');

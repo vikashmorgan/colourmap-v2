@@ -114,10 +114,10 @@ export const TOWNSFOLK: Watcher[] = HOMES.filter((h) => h.kind === 'terraces').f
   return [...up, ...down];
 });
 
-/** What stands on the sand before the stacks: tents, sheds and stalls, along the way and off its
+/** What stands on the sand before the stacks: tents, sheds, stalls and old vans, along the way and off its
  * middle. */
 export interface Pitch {
-  what: 'tent' | 'shed' | 'stall';
+  what: 'tent' | 'shed' | 'stall' | 'van';
   s: number;
   side: Side;
   off: number;
@@ -128,11 +128,16 @@ export interface Pitch {
 export const PITCHES: Pitch[] = HOMES.filter((h) => h.kind === 'terraces').flatMap((h) =>
   Array.from({ length: 7 }, (_, i): Pitch => {
     const s = h.s + h.r * (-1.02 + 0.34 * i);
+    const what = (['tent', 'stall', 'van', 'tent', 'shed', 'tent', 'van'] as const)[
+      (i + h.seed) % 7
+    ];
+    // A tent's ropes and a van's awning reach further out than a stall.
+    const [clear, more] = what === 'tent' ? [10.5, 4] : what === 'van' ? [9, 5] : [5.5, 8];
     return {
-      what: (['tent', 'stall', 'shed', 'tent', 'stall', 'tent', 'shed'] as const)[(i + h.seed) % 7],
+      what,
       s,
       side: h.side,
-      off: h.side * (canyonEdge(s) + 5.5 + 8 * hash(h.seed, 100 + i)),
+      off: h.side * (canyonEdge(s) + clear + more * hash(h.seed, 100 + i)),
       turn: 0.7 * (hash(h.seed, 120 + i) - 0.5),
       seed: h.seed * 10 + i,
     };
