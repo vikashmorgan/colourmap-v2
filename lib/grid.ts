@@ -122,6 +122,12 @@ export const HUBS: Hub[] = [
         plain: true,
       },
       {
+        href: '/linear-algebra',
+        label: 'Linear Algebra',
+        line: 'The maths inside every model',
+        plain: true,
+      },
+      {
         href: '/dreams-in-action',
         label: 'Dreams in Action',
         line: 'My ideas on going beyond this way of learning',
