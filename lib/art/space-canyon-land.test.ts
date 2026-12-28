@@ -113,7 +113,7 @@ describe('the way through it', () => {
     expect(CANYON_GATE_LIST).toHaveLength(CANYON_GATES);
     for (let i = 1; i < CANYON_GATES; i++)
       expect(CANYON_GATE_LIST[i].s).toBeGreaterThan(CANYON_GATE_LIST[i - 1].s);
-    expect(CANYON_JUMPS.filter((j) => inCave(j.s) < 0)).toHaveLength(3);
+    expect(CANYON_JUMPS.filter((j) => inCave(j.s) < 0)).toHaveLength(2);
   });
 
   it('throws you up in the mine too, but not in the yellow hall', () => {
@@ -129,6 +129,12 @@ describe('the way through it', () => {
       if (j.side)
         expect(canyonProfile(j.s, -off)).toBeLessThan(canyonProfile(j.s, off) - j.h * 0.5);
     }
+  });
+
+  it('throws you out of the dark into the daylight', () => {
+    const last = CANYON_JUMPS.filter((j) => inCave(j.s) > 0).at(-1);
+    expect(last?.s).toBeGreaterThan(CAVE.to - 60);
+    expect(last?.side).toBeUndefined();
   });
 
   it('leaves room on a side of whatever stands in the middle, and leads you there', () => {

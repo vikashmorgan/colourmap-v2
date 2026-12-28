@@ -12,7 +12,26 @@
 import type { BikeId } from './bikes';
 import { pushOut } from './mars-city';
 import { CLIFF_GAP } from './mars-towns';
+import { DECK_HALF, deckUnder, type OnDeck } from './race-decks';
 import { RALLY_TRACK, type RaceTrack, type RivalId } from './race-track';
+import {
+  asks,
+  CROUCH_TIME,
+  type Flow,
+  fadeFlow,
+  flowPace,
+  hillPace,
+  holdUp,
+  hopOf,
+  keepUp,
+  newFlow,
+  REAL_JUMP,
+  ROUGH,
+  TRICK_DONE,
+  TRICK_FLAME,
+  TRICK_NAMES,
+  TRICK_TIME,
+} from './ride-flow';
 import { AIR_STEER, leanTo, swingTo } from './ship-feel';
 import {
   type BattleEvent,
@@ -129,6 +148,12 @@ export const FLAME_FILLS = 11;
 export const GATE_FLAME = 0.12;
 /** Seconds the magma beside the track takes to fill the tank while you skim it. */
 export const HOT_FILLS = 1.6;
+/** And how long riding a pipe takes to. */
+export const GRIND_FILLS = 4;
+/** Steer harder than this and you go off a pipe's side. */
+const STEERS_OFF = 0.75;
+/** Seconds off a lip in which letting go of the crouch still throws you up. */
+const LATE_HOP = 0.25;
 /** How low over it (m) that is: a small hop does not break it. */
 const HOT_LOW = 6;
 /** Past a gate but outside it, up to this far from its middle, still counts: it only gives nothing
@@ -174,6 +199,10 @@ export interface Racer {
   lane: number;
   /** When it finished (race seconds), or null. */
   done: number | null;
+  /** The pipe or high road it rides on now, or null. */
+  deck: string | null;
+  /** Crouch, tricks and flow (ride-flow.ts): only yours ever changes. */
+  flow: Flow;
 }
 
 export type RallyPhase = 'grid' | 'race' | 'done';
@@ -250,6 +279,8 @@ export function newRally(track: RaceTrack = RALLY_TRACK): Rally {
       way: s - start.s,
       lane,
       done: null,
+      deck: null,
+      flow: newFlow(),
     };
   });
   return {
@@ -323,6 +354,78 @@ function wayOf(t: RaceTrack, c: Racer): number {
   return Math.max(0, c.passed - 1) * gap + since;
 }
 
+/** The deck of the track a racer is on, or comes down onto. */
+const deckOf = (track: RaceTrack, x: number, y: number, z: number, on: boolean): OnDeck | null =>
+  track.decks ? deckUnder(track, track.decks, x, y - MARS_GROUND, z, on ? 3.5 : 1.6) : null;
+
+/** Your jumps, tricks and pipes, before you are moved: how the pad changes how you fly. */
+function ride(r: Rally, c: Racer, pad: Pad, dt: number) {
+  const f = c.flow;
+  const trick = asks(f, pad);
+  fadeFlow(f, dt);
+  if (c.air) {
+    f.aloft += dt;
+    // Let go a moment after the lip still counts; later it is only standing up again.
+    if (f.crouch > 0 && pad.climb <= 0.6) {
+      if (f.aloft < LATE_HOP) hop(r, c);
+      else f.crouch = 0;
+    }
+    if (!f.trick && trick) f.trick = { kind: trick, u: 0 };
+    if (!f.trick) return;
+    f.trick.u += dt / TRICK_TIME;
+    if (f.trick.u >= 1) landTrick(r, c);
+    return;
+  }
+  // Crouch while you hold it, and up when you let go.
+  if (pad.climb > 0.6) f.crouch = Math.min(1, f.crouch + dt / CROUCH_TIME);
+  else if (f.crouch > 0) hop(r, c);
+  if (c.deck && r.track.decks?.find((d) => d.id === c.deck)?.kind === 'pipe') {
+    const was = f.grind;
+    f.grind += dt;
+    c.tank = Math.min(1, c.tank + dt / GRIND_FILLS);
+    if (was < 0.5 && f.grind >= 0.5) {
+      keepUp(f);
+      r.events.push(say('grind', 'Riding the pipe'));
+    }
+  } else f.grind = 0;
+}
+function hop(r: Rally, c: Racer) {
+  // On a ramp it adds to what the ramp gives.
+  c.vy = Math.max(0, c.vy) + hopOf(c.flow.crouch);
+  c.flow.crouch = 0;
+  c.air = true;
+  c.pos = [c.pos[0], c.pos[1] + 0.1, c.pos[2]];
+  r.events.push(say('hop'));
+}
+/** A trick brought all the way round: flame, and one more in a row. */
+function landTrick(r: Rally, c: Racer) {
+  const f = c.flow;
+  if (!f.trick) return;
+  f.tricks++;
+  c.tank = Math.min(1, c.tank + TRICK_FLAME);
+  keepUp(f);
+  r.events.push(
+    say('trick', `${TRICK_NAMES[f.trick.kind]}${f.tricks > 1 ? `, ${f.tricks} in one jump` : ''}`),
+  );
+  f.trick = null;
+}
+/** Down again: clean carries your speed on, in the middle of a trick costs it. */
+function touchDown(r: Rally, c: Racer) {
+  const f = c.flow;
+  if (f.trick && f.trick.u >= TRICK_DONE) landTrick(r, c);
+  if (f.trick) {
+    c.speed *= ROUGH;
+    f.chain = 0;
+    r.events.push(say('rough', 'Landed too soon'));
+  } else if (f.aloft > REAL_JUMP) {
+    keepUp(f);
+    c.speed += 6 + 5 * Math.min(3, f.tricks);
+  }
+  f.trick = null;
+  f.tricks = 0;
+  f.aloft = 0;
+}
+
 /** Moves one racer: turn (right is +), whether the flame is asked for, and the brake. */
 function drive(
   r: Rally,
@@ -356,7 +459,8 @@ function drive(
   const slide = wrapAngle(c.yaw - c.heading);
   if (!c.air) c.heading = wrapAngle(c.heading + slide * Math.min(1, dt * (brake ? 1.9 : 3.4)));
   // The flame pushes harder than the engine pulls; a slide scrubs speed off.
-  const want = (brake ? 45 : c.flame ? t.flame : t.pace) * k * (c.wet && !c.air ? t.wet : 1);
+  const hill = you ? hillPace(Math.atan2(c.vy, Math.max(30, c.speed))) * flowPace(c.flow) : 1;
+  const want = (brake ? 45 : c.flame ? t.flame : t.pace) * k * hill * (c.wet && !c.air ? t.wet : 1);
   if (!c.air) c.speed += (want - c.speed) * Math.min(1, dt * (c.speed > want ? 0.9 : 1.1));
   if (!c.air) c.speed *= 1 - Math.min(0.5, Math.abs(slide) * 0.35) * dt;
 
@@ -391,22 +495,48 @@ function drive(
   const wall = track.hold?.(x, z, t.radius);
   if (wall) meet(wall.x, wall.z, wall.nx, wall.nz, 0.45);
 
-  // Up and down: on the sand it follows it, off a crest it flies.
-  const floor = restAt(track, c.id, x, z);
+  // Up and down: on the sand it follows it, off a crest it flies. Only you ride the pipes and the
+  // high roads: they hold you on unless you steer off.
   let y = c.pos[1];
+  const deck = you ? deckOf(track, x, y - t.ride, z, c.deck !== null) : null;
+  // Steering back to its middle (turn + is right, away + is left) never throws you off.
+  const back = deck !== null && Math.abs(deck.away) > 1 && turn * deck.away > 0;
+  if (deck && !c.air && (back || Math.abs(turn) < STEERS_OFF)) {
+    // How far off the part of it that holds you: all of a pipe, only the edges of a road.
+    const free = deck.deck.kind === 'pipe' ? 0 : DECK_HALF.road * 0.4;
+    const out = Math.sign(deck.away) * Math.max(0, Math.abs(deck.away) - free);
+    const { yaw } = track.at(track.on(x, z).s);
+    const pull = out * Math.min(1, dt * 9);
+    x -= Math.cos(yaw) * pull;
+    z += Math.sin(yaw) * pull;
+    if (out !== 0) {
+      const along = wrapAngle(yaw - c.heading) * Math.min(1, dt * 6);
+      c.heading = wrapAngle(c.heading + along);
+      c.yaw = wrapAngle(c.yaw + along);
+    }
+  }
+  const floor = Math.max(
+    restAt(track, c.id, x, z),
+    deck ? MARS_GROUND + deck.top + t.ride : -Infinity,
+  );
+  // Over a deck's end or its side there is nothing under you at once.
+  const off = c.deck !== null && !deck && y - floor > 1;
+  c.deck = deck && (!c.air || y <= floor) ? deck.deck.id : null;
   if (c.air) {
     c.vy -= (track.pull ?? RALLY_G) * dt;
     y += c.vy * dt;
     if (y <= floor) {
       y = floor;
-      if (c.id === 'you' && c.vy < -9) r.events.push(say('land'));
+      if (you && c.vy < -9) r.events.push(say('land'));
       c.air = false;
       c.vy = 0;
+      if (you) touchDown(r, c);
     }
   } else {
     // Over a long hill it holds the sand; only a crest that drops away quicker lets it fly.
     const fall = c.vy - (track.hug ?? RALLY_G) * dt;
-    if (y + fall * dt > floor + 0.05 && c.vy > 3) {
+    // A pipe or a high road holds you to its end, unless you jump off it.
+    if (off || (!deck && y + fall * dt > floor + 0.05 && c.vy > 3)) {
       c.air = true;
       c.vy = fall;
       y += fall * dt;
@@ -462,7 +592,10 @@ function pass(r: Rally, c: Racer, clean: boolean) {
       r.events.push(say('finish'));
     }
   } else if (you && lapped) r.events.push(say('lap', LAPS === 2 ? 'Last lap' : 'Next lap'));
-  else if (you && c.passed > 1 && clean) r.events.push(say('gate'));
+  else if (you && c.passed > 1 && clean) {
+    holdUp(c.flow);
+    r.events.push(say('gate'));
+  }
 }
 
 /** A rival drives its own line round the loop, and wanders a little across it. */
@@ -529,6 +662,8 @@ function backOnTrack(r: Rally, c: Racer, why = 'Back on the track') {
   c.swing = 0;
   c.vy = 0;
   c.air = false;
+  c.deck = null;
+  c.flow = newFlow();
   c.way = wayOf(t, c);
   r.held = { at: [...c.pos], for: 0 };
   r.events.push(say('lost', why));
@@ -552,7 +687,10 @@ export function stepRally(r: Rally, pad: Pad, dt: number, pace = 1) {
     if (c.id !== 'you') steer(r, c, dt);
     // Home: your ship runs on down the way by itself.
     else if (c.done !== null) steer(r, c, dt);
-    else drive(r, c, pad.turn, pad.boost, pad.fire, pace, dt);
+    else {
+      ride(r, c, pad, dt);
+      drive(r, c, pad.turn, pad.boost, pad.fire && !c.air, pace, dt);
+    }
   }
   shove(r);
   const you = yourRacer(r);
@@ -620,6 +758,9 @@ export interface RallyStatus {
   laps: number;
   time: number;
   tank: number;
+  /** Good things done in a row (0 to 5), and whether you are in the air, where the brake is a trick. */
+  flow: number;
+  air: boolean;
   /** Kilometres an hour. */
   speed: number;
   /** The order of names, first to last. */
@@ -638,6 +779,8 @@ export function rallyStatus(r: Rally): RallyStatus {
     laps: LAPS,
     time: you.done ?? r.time,
     tank: you.tank,
+    flow: you.flow.chain,
+    air: you.air,
     speed: Math.round(you.speed * 3.6),
     order: order.map((id) => RACERS[id].name),
   };

@@ -8,6 +8,9 @@
 
 import { type BattleEvent, BOOST, CRUISE, type RallyNews, type Vec3 } from './space';
 
+/** What is heard only down in the canyon's mine (lib/art/space-canyon-sound.ts). */
+export type MineKind = 'drip' | 'creak' | 'chain' | 'pick' | 'siren' | 'blast';
+
 export type CueKind =
   | 'laser'
   | 'cannon'
@@ -29,7 +32,8 @@ export type CueKind =
   | 'warp'
   | 'chime'
   | 'radio'
-  | 'jam';
+  | 'jam'
+  | MineKind;
 
 export interface Cue {
   kind: CueKind;
@@ -96,6 +100,10 @@ function rallyCue(what: RallyNews): Cue | null {
   if (what === 'lap' || what === 'finish') return own('chime', 0.5);
   if (what === 'lost') return own('jam', 0.3);
   if (what === 'hot') return own('chime', 0.25, 0.8);
+  if (what === 'hop') return own('sonic', 0.18, 1.5);
+  if (what === 'trick') return own('chime', 0.4, 1.5);
+  if (what === 'grind') return own('chime', 0.25, 0.7);
+  if (what === 'rough') return own('jam', 0.35, 0.8);
   if (what === 'blast') return own('boom', 0.2, 1.4);
   if (what === 'wall') return own('sonic', 0.5, 0.75);
   return own('bump', what === 'land' ? 0.45 : 0.25, what === 'land' ? 0.8 : 1.3);

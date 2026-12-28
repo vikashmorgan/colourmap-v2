@@ -1116,7 +1116,7 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
             }}
           >
             {rally
-              ? `${nameOf('left')} and ${nameOf('right')} steer · ${nameOf('boost')} flame · ${nameOf('fire')} or ${nameOf('down')} brake · ${nameOf('view')} view · Esc leave`
+              ? `${nameOf('left')} and ${nameOf('right')} steer · hold ${nameOf('up')}, let go to jump · in the air ${nameOf('up')}, ${nameOf('down')} or ${nameOf('fire')} for a trick · ${nameOf('boost')} flame · ${nameOf('fire')} brake · ${nameOf('view')} view · Esc leave`
               : keyLine}
           </p>
         )}
@@ -1132,14 +1132,14 @@ export default function SpaceFlight({ fights = false }: { fights?: boolean }) {
               gap: 12,
             }}
           >
-            <FlameTank tank={rally.tank} />
+            <FlameTank tank={rally.tank} flow={rally.flow} />
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
               <button
                 type="button"
                 {...fire}
                 style={{ ...pill, width: 78, height: 78, fontSize: 15 }}
               >
-                Brake
+                {rally.air ? 'Trick' : 'Brake'}
               </button>
               <button
                 type="button"

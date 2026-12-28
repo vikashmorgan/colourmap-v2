@@ -240,9 +240,11 @@ const apart = (a: number, b: number) => {
 
 /** The mine shack by the start: beside the way, on the left, where the first straight ends. */
 export const SHACK = { s: CANYON_START + 165, side: 1 as Side };
-/** How much of the ground at a place is the flat yard in front of the shack. */
+/** Half the length of the flat yard the shack and the shops stand in (lib/art/space-canyon-start.ts). */
+const START_YARD = 104;
+/** How much of the ground at a place is that yard. */
 const yard = (s: number, off: number) =>
-  off * SHACK.side > 0 ? smooth(72, 44, Math.abs(apart(s, SHACK.s))) : 0;
+  off * SHACK.side > 0 ? smooth(START_YARD + 28, START_YARD, Math.abs(apart(s, SHACK.s))) : 0;
 
 /* ── The shape of the canyon ───────────────────────────────── */
 
@@ -252,7 +254,7 @@ export const MOUTH_S = onCanyon(MOUTH.x, MOUTH.z).s;
 const MOUTH_SIDE = Math.sign(onCanyon(MOUTH.x, MOUTH.z).off);
 
 /** The cave: where along the loop the canyon runs under the rock. Its end looks into the low sun. */
-export const CAVE = { from: 3235, to: 4440, rise: 47 };
+export const CAVE = { from: 3235, to: 4640, rise: 47 };
 /** How far in from the nearer mouth of the cave a place is (m), under 0 outside. */
 export const inCave = (s: number) => {
   const at = roundCanyon(s);
@@ -283,6 +285,8 @@ export const SPLITS: Split[] = [
   { from: 3712, to: 3722, off: -14, half: 7, high: 90 },
   { from: 3860, to: 3866, off: 12, half: 6, high: 90 },
   { from: 4318, to: 4326, off: 4, half: 7, high: 90 },
+  // This one stands in the dark passage.
+  { from: 4478, to: 4484, off: -5, half: 6, high: 90 },
   { from: 5432, to: 5435, off: -14, half: 6, high: 66 },
   { from: 5478, to: 5482, off: 14, half: 7.5, high: 55 },
   { from: 5700, to: 5800, off: -4, half: 9, high: 34 },
@@ -292,7 +296,6 @@ export const SPLITS: Split[] = [
 export const SHELVES: { from: number; to: number; side: Side; high: number }[] = [
   { from: 1420, to: 1660, side: -1, high: 13 },
   { from: 2050, to: 2200, side: 1, high: 9 },
-  { from: 5060, to: 5330, side: 1, high: 14 },
 ];
 
 /** The parts of the cave, in the order you race through them. */
@@ -317,7 +320,6 @@ export const SKYLIGHTS = [
   { s: 3905, off: -22, r: 8 },
   { s: 4090, off: 6, r: 7 },
   { s: 4290, off: -14, r: 13 },
-  { s: 4372, off: 14, r: 9 },
 ];
 
 /** Side tunnels of the mine, framed in timber, a lamp in each: where, and in which wall. */
@@ -326,8 +328,6 @@ export const PORTALS: { s: number; side: Side }[] = [
   { s: 3795, side: -1 },
   { s: 3890, side: -1 },
   { s: 4268, side: -1 },
-  { s: 4345, side: 1 },
-  { s: 4388, side: -1 },
 ];
 
 /** The mothership that lies broken in two over the way: how far its torn ends stand from the middle,
@@ -352,7 +352,16 @@ export const RIBS = Array.from({ length: 9 }, (_, i) => ({
   /** How much of it is left, from its right foot over to the left (0 to 1). */
   from: [0, 0, 0.42, 0, 0, 0.55, 0, 0, 0][i],
   to: [1, 0.58, 1, 1, 0.38, 1, 1, 0.47, 1][i],
-}));
+})).concat(
+  // Two broken ones lean in over the way where the town begins and where it goes on, dark against it.
+  { s: 1092, half: 76, rise: 66, from: 0, to: 0.43 },
+  { s: 1382, half: 72, rise: 60, from: 0.6, to: 1 },
+);
+
+/** The abandoned passage: a round tunnel of old plaster over the whole way, `lift` its middle over the
+ * floor (lib/art/space-canyon-passage.ts). Asked 2026-12-28: "passage like tunnels with round windows
+ * and diagonal light coming through. Sandy, abandoned". */
+export const PASSAGE = { from: 5112, to: 5332, radius: 40, lift: 4 };
 
 /** The round gates before the old mine, sunk a little in the sand: the last stands in the rock. */
 export const ROUND = { radius: 43, lift: 15, thick: 9 };
@@ -383,12 +392,15 @@ const HALF = CANYON_COURSE.map((_, i) => {
     26,
     smooth(ROUNDS[0] - 70, ROUNDS[0] - 8, s) * smooth(CAVE.from + 70, CAVE.from + 5, s),
   );
+  const passage =
+    smooth(PASSAGE.from - 60, PASSAGE.from - 6, s) * smooth(PASSAGE.to + 60, PASSAGE.to + 6, s);
+  const narrow = mix(open, 26, passage);
   // The cave has tight mouths and a great chamber between them.
   const deep = inCave(s);
   const hall = smooth(HALL.from - 60, HALL.from + 40, s) * smooth(HALL.to + 60, HALL.to - 40, s);
   const inside = 36 + 14 * smooth(50, 210, deep) + 0.6 * more + 10 * hall;
   const way = s < (CAVE.from + CAVE.to) / 2 ? [5, 70] : [-70, 0];
-  return mix(open, inside, smooth(way[0], way[1], deep));
+  return mix(narrow, inside, smooth(way[0], way[1], deep));
 });
 export const canyonHalf = (s: number) => along(HALF, s);
 
@@ -462,9 +474,15 @@ export const CANYON_JUMPS: Jump[] = [
   { s: 2788, h: 7, up: 95, down: 26 },
   // The mine's own: down the dry tunnel, and up into the daylight.
   { s: 3428, h: 5, up: 62, down: 20, side: 1 },
-  { s: 4392, h: 5.5, up: 58, down: 22 },
-  { s: 4690, h: 7, up: 95, down: 26 },
+  { s: 4636, h: 23, up: 190, down: 9 },
 ];
+
+/** The gap you jump over where the mine throws you out: how deep the floor falls away under you, and
+ * the long slope at its far side, so whoever falls in can ride out again. Asked 2026-12-28: "the exit
+ * of the mine u jump out. Over large gap". */
+export const GAP = { from: 4638, to: 4862, deep: 11, out: 80 };
+/** The round mouth of the mine over it: a tunnel of plates, `lift` its middle over the floor. */
+export const EXIT = { from: 4566, radius: 52, lift: 14 };
 
 /** How hard the way bends, evened out (one over metres; + bends to the left). */
 const BEND = (() => {
@@ -531,13 +549,34 @@ function bed(at: number, side: number): number {
     const on = j.side ? smooth(2, 9, off * j.side) : 1;
     h += j.h * on * (d < 0 ? ((d + j.up) / j.up) ** 1.6 : 1 - smooth(0, j.down, d));
   }
+  h -= GAP.deep * smooth(GAP.from, GAP.from + 10, s) * smooth(GAP.to, GAP.to - GAP.out, s);
   return h;
 }
 
-/** Room cut into the wall for what stands there (m): the mine's shack, the round houses. */
+/** Where people live in the canyon, in yards cut into its walls (lib/art/space-canyon-town.ts). Asked
+ * 2026-12-28: "dark metal domes with terraces in some part of the canyon, like a zone of
+ * inhabitation". Clear of the bridge between its two parts and of the shelf across from the second. */
+export const TOWN: { side: Side; from: number; to: number }[] = [
+  { side: 1, from: 1125, to: 1285 },
+  { side: -1, from: 1125, to: 1285 },
+  { side: 1, from: 1398, to: 1640 },
+];
+/** Metres a yard of the town goes into the wall. */
+const YARD = 46;
+
+/** Room cut into the wall for what stands there (m): the mine's shack, the round houses, the town. */
 const nook = (s: number, side: Side) =>
   Math.max(
+    ...TOWN.map((t) =>
+      t.side === side
+        ? YARD * smooth(t.from - 25, t.from + 10, s) * smooth(t.to + 25, t.to - 10, s)
+        : 0,
+    ),
     26 * yard(s, side),
+    // Daylight round the abandoned passage, so there is something to see through its windows.
+    34 *
+      smooth(PASSAGE.from - 40, PASSAGE.from + 10, s) *
+      smooth(PASSAGE.to + 40, PASSAGE.to - 10, s),
     24 * smooth(ROUNDS[0] - 80, ROUNDS[0] - 30, s) * smooth(CAVE.from + 4, CAVE.from - 14, s),
   );
 /** How far from the middle a wall starts out of its scree, and where its top begins. */
@@ -567,6 +606,17 @@ function wayIn(s: number, off: number, [x, z]: [number, number]): number {
 export const roughAt = (s: number, off: number): number =>
   Math.min(1, besideRamp(s, off, besideCanyon(s, off)[1]) ?? 1);
 
+/** How much higher a yard of the town lies than the bank before it, so that you see its market from
+ * the way. */
+const townRise = (s: number, side: Side) =>
+  12 *
+  Math.max(
+    0,
+    ...TOWN.map((t) =>
+      t.side === side ? smooth(t.from - 40, t.from, s) * smooth(t.to + 40, t.to, s) : 0,
+    ),
+  );
+
 /** The land's height `off` metres to the side of the loop at `s`: dirt, scree, a wall with one
  * ledge along it, and the top. */
 export const canyonProfile = (s: number, off: number): number =>
@@ -587,7 +637,7 @@ function rise(s: number, off: number): number {
     FOOT *
     (1 - 0.85 * yard(s, off)) *
     Math.min(1, (d - w) / (a - w)) ** (1.6 + 2.4 * (nook(roundCanyon(s), side) / 26));
-  let h = floor + scree * rock;
+  let h = floor + scree * rock + townRise(s, side) * smooth(0, 28, d - w);
   if (d > a) {
     const u = Math.min(1, (d - a) / (b - a));
     // Two leaps, and between them the ledge.
@@ -617,9 +667,18 @@ export function caveRoof(s: number, off: number): number {
   const u = Math.min(1, Math.abs(off) / caveHalf(s));
   const at = roundCanyon(s);
   const hall = smooth(HALL.from - 60, HALL.from + 60, at) * smooth(HALL.to + 60, HALL.to - 60, at);
-  const rise = CAVE.rise + 17 * smooth(60, 220, inCave(s)) + 9 * hall;
+  // High enough at its far end for the round mouth.
+  const mouth = 26 * smooth(EXIT.from - 50, EXIT.from, at);
+  const rise = CAVE.rise + 17 * smooth(60, 220, inCave(s)) + 9 * hall + mouth;
   return bed(s, 0) + rise * Math.sqrt(1 - u ** 2.4);
 }
+/** The height of the abandoned passage's vault over a place, or null where it does not reach. */
+export function passageRoof(at: number, off: number): number | null {
+  const s = roundCanyon(at);
+  if (s < PASSAGE.from || s > PASSAGE.to || Math.abs(off) >= PASSAGE.radius) return null;
+  return bed(s, 0) + PASSAGE.lift + Math.sqrt(PASSAGE.radius ** 2 - off ** 2);
+}
+
 /** The land over the cave. */
 export const caveTop = (s: number) => bed(s, 0) + Math.min(wallHigh(s, 1), wallHigh(s, -1)) * 0.92;
 
@@ -655,7 +714,6 @@ export const ARCHES: StoneArch[] = [
   { s: 1060, rise: 70, deep: 30, thick: 22, skew: -36 },
   { s: 1690, rise: 50, deep: 18, thick: 13, skew: 26 },
   { s: 2310, rise: 64, deep: 26, thick: 19, skew: -24 },
-  { s: 4580, rise: 54, deep: 20, thick: 15, skew: 34 },
   { s: 4790, rise: 68, deep: 28, thick: 21, skew: -20 },
   { s: 5380, rise: 60, deep: 24, thick: 18, skew: -32 },
 ];
@@ -769,6 +827,8 @@ export const inCanyon = (x: number, z: number): boolean => {
 export function canyonRoof(x: number, z: number): number {
   if (!inLand(x, z)) return Number.POSITIVE_INFINITY;
   const { s, off } = onCanyon(x, z);
+  const passage = passageRoof(s, off);
+  if (passage !== null) return passage;
   if (inCave(s) <= 0 || Math.abs(off) > caveHalf(s)) return Number.POSITIVE_INFINITY;
   return caveRoof(s, off);
 }
@@ -781,8 +841,10 @@ export function outOfCanyon([x, y, z]: Spot3, clear: number): Spot3 | null {
   const land = canyonFloor(x, z);
   if (land === null) return null;
   const at = onCanyon(x, z);
-  if (inCave(at.s) > 0) {
-    const [under, over] = [caveRoof(at.s, at.off), caveTop(at.s)];
+  const passage = passageRoof(at.s, at.off);
+  if (inCave(at.s) > 0 || passage !== null) {
+    const [under, over] =
+      passage === null ? [caveRoof(at.s, at.off), caveTop(at.s)] : [passage, passage + 4];
     // In the rock between the cave and the tableland: out by the nearer way.
     if (y > under - clear && y < over + clear && y > land)
       return [x, y > (under + over) / 2 ? over + clear : Math.max(land + clear, under - clear), z];

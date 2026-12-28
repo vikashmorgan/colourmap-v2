@@ -60,10 +60,18 @@ export function RallyBar({ race }: { race: RallyStatus }) {
 }
 
 /** How much flame is left to burn: a bar right over the Flame button, which names it. */
-export function FlameTank({ tank }: { tank: number }) {
+export function FlameTank({ tank, flow = 0 }: { tank: number; flow?: number }) {
   const share = Math.round(Math.max(0, Math.min(1, tank)) * 100);
   return (
     <div style={{ width: 196 }}>
+      {flow > 0 && (
+        <p
+          data-testid="rally-flow"
+          style={{ margin: '0 0 4px', fontSize: 14, textAlign: 'right', textShadow: SHADE }}
+        >
+          Flow {flow}
+        </p>
+      )}
       <meter
         aria-label="Flame"
         min={0}

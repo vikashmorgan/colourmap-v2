@@ -189,6 +189,25 @@ describe('the space sound player', () => {
     expect(s.playing).toBe(false);
   });
 
+  it('rings in a cave, your engine too, and is dry again outside', async () => {
+    const { s, ctx } = await ready();
+    const asked = () =>
+      ctx.nodes.flatMap((n) => n.gain.setTargetAtTime.mock.calls.map((c) => c[0] as number));
+    s.cave(0);
+    const before = asked().length;
+    s.cave(1);
+    expect(asked()).toHaveLength(before + 2);
+    expect(asked().filter((g) => g > 0).length).toBeGreaterThanOrEqual(2);
+    // Nothing new is asked while nothing changes.
+    s.cave(1);
+    expect(asked()).toHaveLength(before + 2);
+    s.cave(0);
+    expect(asked()).toHaveLength(before + 4);
+    expect(asked()).toContain(0);
+    s.dispose();
+    s.cave(1);
+  });
+
   it('hums a deep chord of its own, except where another score plays', async () => {
     const hums = (hum: boolean) => {
       const ctx = fakeContext();
