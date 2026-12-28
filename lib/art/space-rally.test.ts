@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CANYON_TRACK } from './race-track';
+import { deckOff, deckTop } from './race-decks';
+import { CANYON_TRACK, RALLY_TRACK } from './race-track';
 import { type BattleEvent, IDLE_PAD, MARS_GROUND, newBattle, playerOf, wrapAngle } from './space';
-import { canyonHold, MOUTH } from './space-canyon-land';
+import { canyonHold, MOUTH, STREAM, streamAt } from './space-canyon-land';
 import {
   CANYON_LOW,
   crosses,
@@ -406,8 +407,25 @@ describe('the Canyon Race', () => {
     expect(r.racers.every((c) => c.done !== null)).toBe(true);
     expect(said(seen, 'finish')).toHaveLength(1);
     expect(said(seen, 'lost')).toHaveLength(0);
-    expect(said(seen, 'hot').length).toBeGreaterThan(0);
     expect(said(seen, 'land').length).toBeGreaterThan(0);
+  });
+
+  it('fills your flame along the golden stream of the mine', () => {
+    const r = newRally(CANYON_TRACK);
+    while (r.phase === 'grid') stepRally(r, IDLE_PAD, DT);
+    const s = (STREAM.from + STREAM.to) / 2;
+    const p = CANYON_TRACK.at(s);
+    const off = streamAt(s);
+    const [x, z] = [p.x + Math.cos(p.yaw) * off, p.z - Math.sin(p.yaw) * off];
+    const next = CANYON_TRACK.gates.findIndex((g) => g.s > s);
+    const y = yourRacer(r);
+    Object.assign(y, { yaw: p.yaw, heading: p.yaw, speed: 60, vy: 0, air: false, tank: 0.1 });
+    Object.assign(y, { next, passed: next });
+    y.pos = [x, MARS_GROUND + CANYON_TRACK.floor(x, z) + 2, z];
+    stepRally(r, IDLE_PAD, DT);
+    expect(y.hot).toBe(true);
+    expect(said(r.events, 'hot')).toHaveLength(1);
+    expect(y.tank).toBeGreaterThan(0.1);
   });
 
   it('starts when you fly low into the passage, not over it or out of it', () => {
@@ -419,5 +437,133 @@ describe('the Canyon Race', () => {
     expect(entersCanyon(p(5, 60), p(-5, 60))).toBe(true);
     expect(entersCanyon(p(-5, 60), p(5, 60))).toBe(false);
     expect(entersCanyon(p(5, CANYON_LOW + 20), p(-5, CANYON_LOW + 20))).toBe(false);
+  });
+});
+
+describe('how it rides', () => {
+  /** The still floor of the yellow hall. */
+  const FLAT = 3960;
+  /** On the loop at `s`, as fast as you like, the count behind you. */
+  function at(track: typeof CANYON_TRACK, s: number, off = 0, speed = 118) {
+    const r = newRally(track);
+    while (r.phase === 'grid') stepRally(r, IDLE_PAD, DT);
+    const c = yourRacer(r);
+    const p = track.at(s);
+    const [x, z] = [p.x + Math.cos(p.yaw) * off, p.z - Math.sin(p.yaw) * off];
+    Object.assign(c, { yaw: p.yaw, heading: p.yaw, speed, vy: 0, air: false });
+    c.pos = [x, MARS_GROUND + track.floor(x, z) + RACERS.you.ride, z];
+    // Whichever gate comes next: past the last it is the start.
+    c.next = Math.max(
+      0,
+      track.gates.findIndex((g) => g.s > s),
+    );
+    c.passed = 2;
+    return { r, c };
+  }
+  const steps = (r: Rally, secs: number, pad = {}) => {
+    const seen: BattleEvent[] = [];
+    for (let t = 0; t < secs; t += DT) {
+      stepRally(r, { ...IDLE_PAD, ...pad }, DT);
+      seen.push(...r.events);
+    }
+    return seen;
+  };
+
+  /** In the still hall, rolling on the ground. */
+  function flat() {
+    const it = at(CANYON_TRACK, FLAT, 0, 50);
+    do stepRally(it.r, IDLE_PAD, DT);
+    while (it.c.air || Math.abs(it.c.vy) > 1);
+    return it;
+  }
+
+  it('jumps when you let go of a crouch, higher the longer you held it', () => {
+    const high = (held: number) => {
+      const { r, c } = flat();
+      steps(r, held, { climb: 1 });
+      expect(c.air).toBe(false);
+      expect(said(steps(r, DT), 'hop')).toHaveLength(1);
+      expect(c.air).toBe(true);
+      let top = 0;
+      for (let i = 0; i < 60; i++) {
+        stepRally(r, IDLE_PAD, DT);
+        top = Math.max(top, c.pos[1] - MARS_GROUND - CANYON_TRACK.floor(c.pos[0], c.pos[2]));
+      }
+      return top;
+    };
+    const [low, tall] = [high(0.1), high(0.7)];
+    expect(tall).toBeGreaterThan(low + 2);
+  });
+
+  it('pays a trick brought all the way round with flame and flow', () => {
+    const { r, c } = flat();
+    steps(r, 0.7, { climb: 1 });
+    steps(r, DT);
+    c.tank = 0.2;
+    steps(r, DT, { fire: true, turn: 1 });
+    expect(c.flow.trick?.kind).toBe('right');
+    const seen = steps(r, 0.9);
+    expect(said(seen, 'trick')).toHaveLength(1);
+    expect(seen.find((e) => e.type === 'rally' && e.what === 'trick')).toMatchObject({
+      text: 'Roll right',
+    });
+    expect(c.tank).toBeGreaterThan(0.38);
+    expect(c.flow.chain).toBeGreaterThan(0);
+    // The brake key never braked you up there.
+    expect(c.speed).toBeGreaterThan(75);
+  });
+
+  it('costs your speed and your flow to come down in the middle of one', () => {
+    const { r, c } = flat();
+    c.flow.chain = 3;
+    c.flow.left = 9;
+    steps(r, 0.7, { climb: 1 });
+    steps(r, DT);
+    while (c.vy > -12) stepRally(r, IDLE_PAD, DT);
+    const was = c.speed;
+    const seen = steps(r, DT, { climb: 1 });
+    while (c.air) seen.push(...steps(r, DT));
+    expect(said(seen, 'rough')).toHaveLength(1);
+    expect(c.speed).toBeLessThan(was * 0.85);
+    expect(c.flow.chain).toBe(0);
+  });
+
+  it.each([
+    ['canyon', CANYON_TRACK],
+    ['rally', RALLY_TRACK],
+  ] as const)('carries you up each line of the %s and off its end', (_, track) => {
+    for (const d of track.decks ?? []) {
+      const { r, c } = at(track, d.from - 12, d.off[0]);
+      c.tank = 0;
+      const on = new Set<string>();
+      let high = 0;
+      for (let i = 0; i < 400; i++) {
+        const { s } = track.on(c.pos[0], c.pos[2]);
+        if (s > d.to + 25) break;
+        const [x, , z] = deckTop(track, d, Math.min(d.to, s + 40));
+        const off = wrapAngle(Math.atan2(x - c.pos[0], z - c.pos[2]) - c.yaw);
+        stepRally(r, { ...IDLE_PAD, turn: Math.max(-1, Math.min(1, -off * 3)) }, DT);
+        if (c.deck) on.add(c.deck);
+        if (s < d.to) high = c.pos[1] - MARS_GROUND - track.floor(c.pos[0], c.pos[2]);
+      }
+      expect([...on]).toEqual([d.id]);
+      expect(high).toBeGreaterThan(6);
+      expect(c.air).toBe(true);
+      if (d.kind === 'pipe') expect(c.tank).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('drops you off the side of a line, falling, not set down at once', () => {
+    const d = (CANYON_TRACK.decks ?? []).find((q) => q.kind === 'road');
+    if (!d) throw new Error('no road');
+    const s = d.to - 70;
+    const { r, c } = at(CANYON_TRACK, s, deckOff(d, s), 60);
+    c.pos[1] = MARS_GROUND + deckTop(CANYON_TRACK, d, s)[1] + RACERS.you.ride;
+    stepRally(r, IDLE_PAD, DT);
+    expect(c.deck).toBe(d.id);
+    c.heading = c.yaw = c.yaw + Math.PI / 2;
+    while (c.deck) stepRally(r, IDLE_PAD, DT);
+    expect(c.air).toBe(true);
+    expect(c.pos[1] - MARS_GROUND - CANYON_TRACK.floor(c.pos[0], c.pos[2])).toBeGreaterThan(5);
   });
 });

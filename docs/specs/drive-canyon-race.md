@@ -70,6 +70,63 @@ and light; the designs and names are our own.
 - None of it stands where they race, and stones and bushes are cut into stretches so that only those
   in view are drawn.
 
+## Held together
+
+Asked 2026-12-28: "the yellow lights … seem a bit destructured. They're a bit too loose. They can be
+loose at some point, but it's cool to have a bit of structure in that cave. Like in some parts you
+have wooden or metallic structures that hold the cave together … like you have in actual mines."
+
+- **Frames** (`space-canyon-frames.ts`, `canyon-frames.ts`) go from wall to wall in straight beams with
+  knees at the corners, beams along them and boards against the rock, some fallen. Steel where you come
+  in and through the two tunnels, timber after them, a few old timbers in the working mine, steel again
+  on the way out. Two have snapped in the middle.
+- **The lights keep in line there**: lamps hang under the frames in two rows, and the tubes run straight,
+  clamped to every frame. Where the timber ends they come loose and wander into the bare cave.
+- None stand in the yellow hall, and their feet stand beyond where anybody rides.
+
+## Where people live
+
+Asked 2026-12-28: "dark metal domes with terraces in some part of the canyon, like a zone of
+inhabitation, and buildings inspired by the images I gave you."
+
+- **The town** (`space-canyon-town.ts`, `canyon-town.ts`) stands in yards cut into the walls before and
+  after the second bridge: dark round houses of three terraces under a dome, blocks of rusty machinery
+  on legs with balconies and a crane, half domes high on the cliff with walks and ladders between them,
+  and thin towers with saucers. Gold windows, lamps on wires from house to house.
+- Its people stand on the terraces, wave and cheer, and carry no rifles.
+- Nothing of it stands where they race.
+
+## How it rides
+
+Asked 2026-12-28: "SSX games for ride feeling, flow check." The snowboard games are the reference for
+the feel, not for looks or names. The same for both Mars races, on a ship or a bike (`ride-flow.ts`).
+
+- **Crouch and jump.** Hold Up (or the stick forward): you sit low. Let go and you jump, higher the
+  longer you held it, and higher still off a ramp. A moment after the lip still counts.
+- **Tricks in the air.** Up is a backflip, Down a front flip, the brake key a roll the way you steer or
+  a full turn. On a phone the Brake button says Trick up there. Each one brought all the way round
+  fills a fifth of the flame.
+- **Landing.** Down in the middle of a trick costs a third of your speed and your flow. A long jump
+  landed clean gives speed.
+- **Flow.** Tricks, pipes and long jumps landed clean count up to five, one after another; each makes
+  you a little faster. A gate taken clean keeps it going, and it fades when nothing comes. It stands over the flame as "Flow 3".
+- **Hills.** Down a slope you gain, up it you lose.
+- The rivals ride as before.
+
+## Several lines
+
+Asked 2026-12-28: "Tracks and lines and side options." Besides the rock fins that split the way and the
+shelves along the walls, both races have pipes and high roads (`race-decks.ts`): seven in the canyon,
+six in the Mars Rally.
+
+- Each comes up out of the sand between two lamps, runs above the way and ends in the air. Where it
+  comes up a pipe catches you from eight metres to each side and a road from three, so you need not hit it
+  to the metre.
+- **An old pipe** is narrow, holds you on its top and fills your flame while you ride it. **A high road**
+  of planks is wide. Steer hard away and you go off the side.
+- Under them and beside them the way is free. Only you ride them; the rivals stay on the sand.
+- In free roam they are there to look at, not yet to ride on.
+
 ## The three you race
 
 Number Seven, the racer with the long fin and one black eye, on a speeder (fast), Marrow on a bagger (heavy), Latch on a nomad made of scrap (turns best).

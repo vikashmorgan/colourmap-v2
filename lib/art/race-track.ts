@@ -4,6 +4,7 @@
  */
 
 import type { MarsSolid } from './mars-city';
+import { CANYON_DECKS, type Deck, RALLY_DECKS } from './race-decks';
 import {
   CANYON_GATE_LIST,
   CANYON_LENGTH,
@@ -72,6 +73,8 @@ export interface RaceTrack {
   solids(ground: number): MarsSolid[];
   /** Walls all along the way: where they let you be, and which way they push. */
   hold?(x: number, z: number, r: number): { x: number; z: number; nx: number; nz: number } | null;
+  /** Pipes and high roads to ride on top of. */
+  decks?: Deck[];
   /** The lane that goes round what stands in the way, nearest the one asked for. */
   line?(s: number, lane: number): number;
 }
@@ -101,6 +104,7 @@ export const RALLY_TRACK: RaceTrack = {
     ...worksSolids(ground),
     ...rallyCrystalSolids(ground),
   ],
+  decks: RALLY_DECKS,
 };
 
 export const CANYON_TRACK: RaceTrack = {
@@ -121,6 +125,7 @@ export const CANYON_TRACK: RaceTrack = {
   level: WATER,
   hotAt: streamShore,
   solids: () => [],
+  decks: CANYON_DECKS,
   hold: canyonHold,
   // Lanes count to the right, the loop's sides to the left.
   line: (s, lane) => -canyonLine(s, -lane),

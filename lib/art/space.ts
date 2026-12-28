@@ -292,6 +292,11 @@ export type RallyNews =
   | 'finish'
   | 'lost'
   | 'land'
+  /** A jump out of a crouch, a trick brought round, a landing in the middle of one, a pipe. */
+  | 'hop'
+  | 'trick'
+  | 'rough'
+  | 'grind'
   | 'splash'
   /** Skimming the magma, which fills the flame. */
   | 'hot'

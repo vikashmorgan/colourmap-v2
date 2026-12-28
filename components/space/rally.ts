@@ -15,6 +15,7 @@ import { CARS } from './rally-cars';
 import { type FireView, fireView, mouthsCopper } from './rally-fire';
 import { Dust } from './rally-fx';
 import { AROUND, buttes, camps, lake, plain, stones } from './rally-land';
+import { rallyLines } from './rally-lines';
 import { type MinesView, minesView } from './rally-mines';
 import { type WayView, wayView } from './rally-way';
 import { type WorksView, worksView } from './rally-works';
@@ -62,6 +63,7 @@ export class RallyView {
       lake,
       () => camps(this.time),
       mouthsCopper,
+      () => rallyLines(this.time),
     ])
       later(() => this.group.add(make()));
     this.mines = minesView(this.time);

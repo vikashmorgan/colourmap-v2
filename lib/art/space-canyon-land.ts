@@ -534,9 +534,25 @@ function bed(at: number, side: number): number {
   return h;
 }
 
-/** Room cut into the wall for what stands there (m): the mine's shack, the round houses. */
+/** Where people live in the canyon, in yards cut into its walls (lib/art/space-canyon-town.ts). Asked
+ * 2026-12-28: "dark metal domes with terraces in some part of the canyon, like a zone of
+ * inhabitation". Clear of the bridge between its two parts and of the shelf across from the second. */
+export const TOWN: { side: Side; from: number; to: number }[] = [
+  { side: 1, from: 1125, to: 1285 },
+  { side: -1, from: 1125, to: 1285 },
+  { side: 1, from: 1398, to: 1640 },
+];
+/** Metres a yard of the town goes into the wall. */
+const YARD = 46;
+
+/** Room cut into the wall for what stands there (m): the mine's shack, the round houses, the town. */
 const nook = (s: number, side: Side) =>
   Math.max(
+    ...TOWN.map((t) =>
+      t.side === side
+        ? YARD * smooth(t.from - 25, t.from + 10, s) * smooth(t.to + 25, t.to - 10, s)
+        : 0,
+    ),
     26 * yard(s, side),
     24 * smooth(ROUNDS[0] - 80, ROUNDS[0] - 30, s) * smooth(CAVE.from + 4, CAVE.from - 14, s),
   );

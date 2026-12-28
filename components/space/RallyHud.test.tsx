@@ -12,6 +12,8 @@ const race = (over: Partial<RallyStatus> = {}): RallyStatus => ({
   laps: 2,
   time: 83.4,
   tank: 0.5,
+  flow: 0,
+  air: false,
   speed: 418,
   order: ['Needle', 'You', 'Rust', 'The Ox'],
   ...over,
@@ -20,6 +22,13 @@ const race = (over: Partial<RallyStatus> = {}): RallyStatus => ({
 afterEach(cleanup);
 
 describe('the race screen', () => {
+  it('counts your flow over the flame, and says nothing of it when there is none', () => {
+    const { rerender } = render(<FlameTank tank={0.4} flow={3} />);
+    expect(screen.getByTestId('rally-flow').textContent).toBe('Flow 3');
+    rerender(<FlameTank tank={0.4} />);
+    expect(screen.queryByTestId('rally-flow')).toBeNull();
+  });
+
   it('names places', () => {
     expect([1, 2, 3, 4, 11, 21].map(placeName)).toEqual([
       '1st',

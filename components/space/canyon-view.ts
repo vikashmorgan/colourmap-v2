@@ -13,11 +13,14 @@ import { capsulesView } from './canyon-capsules';
 import { CanyonCast } from './canyon-cast';
 import { crowd } from './canyon-crowd';
 import { type DeepView, deepView } from './canyon-deep';
+import { framesView } from './canyon-frames';
 import { caveGlow } from './canyon-glow';
 import { hulksView } from './canyon-hulks';
 import { canyonRock, MIRROR } from './canyon-land';
+import { linesView } from './canyon-lines';
 import { type MineView, mineView } from './canyon-mine';
 import { onBike } from './canyon-riders';
+import { townView } from './canyon-town';
 import { wreckView } from './canyon-wreck';
 import { AIR } from './mars-air';
 import { DUST, RacePack } from './race-pack';
@@ -65,8 +68,11 @@ export class CanyonView {
       this.deep = deepView();
       return this.deep.group;
     });
+    lot(framesView);
     lot(wreckView);
     lot(hulksView);
+    lot(linesView);
+    lot(townView);
     lot(capsulesView);
     lot(crowd);
     lot(() => {

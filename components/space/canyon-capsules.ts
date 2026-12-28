@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
+import { orderAt } from '@/lib/art/space-canyon-frames';
 import { CAVE, canyonHalf, HALL, SHACK, type Side } from '@/lib/art/space-canyon-land';
 import { beside, settle, under, V } from './canyon-mine';
 import { Forge, halos, type Tone } from './copper';
@@ -178,12 +179,14 @@ export function rover(f: Forge) {
   f.lamp(0, 2.8, 5.6, 14, 1, 4);
 }
 
-/** Small lamps on two wires along the ceiling, all the way through but for the yellow hall. */
+/** Small lamps on two wires along the ceiling, where no frames hold it, but not in the yellow hall. */
 function lamps(f: Forge) {
   const every = 11;
   for (const u of [-0.2, 0.16])
     for (let s = CAVE.from + 12; s < CAVE.to - 24; s += every) {
       if (s + every > HALL.from - 25 && s < HALL.to + 25) continue;
+      // Where frames hold the roof the lamps hang on those, in rows.
+      if (orderAt(s) > 0.5) continue;
       const [a, b] = [under(s, u, 2.2), under(s + every, u, 2.2)];
       f.cable(a, b, 1.1, 0.07);
       f.shaft([0.3, 0.42, 0.7], [a[0], a[1] - 0.9, a[2]], 'neon', { seg: 7 });

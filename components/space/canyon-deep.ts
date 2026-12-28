@@ -1,7 +1,7 @@
 /**
  * The old mine past its works (docs/specs/drive-canyon-race.md): a train that still runs on a timber
- * line along the wall, ore buckets hanging from a cable, side tunnels with a lamp in each, a great
- * wheel, and the last ribs before the daylight. Asked 2026-12-27: "improve again … the race in the
+ * line along the wall, ore buckets hanging from a cable, side tunnels with a lamp in each, and
+ * a great wheel. Asked 2026-12-27: "improve again … the race in the
  * mines"; "like abandoned mines vibes". The tubes and the round rooms are canyon-mine.ts.
  */
 
@@ -14,7 +14,7 @@ import {
   caveRoof,
   PORTALS,
 } from '@/lib/art/space-canyon-land';
-import { beside, RUST, rib, settle, under, V } from './canyon-mine';
+import { beside, RUST, settle, V } from './canyon-mine';
 import { Forge, halos } from './copper';
 import { AIR, inAir } from './mars-air';
 import { later } from './slices';
@@ -179,15 +179,6 @@ export function deepView(): DeepView {
       portal(f, p, i);
     });
     frame(f);
-    // The last ribs of the mine, one of them down.
-    [4262, 4300, 4338, 4376, 4410].forEach((s, i) => {
-      rib(f, s, i !== 2);
-      for (const u of [-0.5, 0.44]) {
-        const [x, y, z] = under(s, u, 5.4);
-        f.shaft([0.6, 0.4, 1.1], [x, y, z], 'neon', { seg: 8 });
-        f.lamp(x, y, z, 34, 1.1, 9);
-      }
-    });
   });
 
   const { dark, lump, box } = parts();

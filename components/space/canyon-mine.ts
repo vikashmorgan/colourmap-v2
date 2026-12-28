@@ -1,7 +1,7 @@
 /**
  * What people built in the canyon (docs/specs/drive-canyon-race.md): the shack with the orange sign
  * by the start, the bridges and stands, the workings on the walls, and the old mine in the cave with
- * its ribs, lamps and tubes of bright liquid. Asked 2026-12-27: "like abandoned mines vibes", "the
+ * its tubes of bright liquid (its frames and lamps are canyon-frames.ts). Asked 2026-12-27: "like abandoned mines vibes", "the
  * shack at some point in the start when it's still friendly", "once you get into the old mine, you
  * get the tubes with the liquid". The wrecks and the round gates are canyon-wreck.ts.
  */
@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { MARS_GROUND } from '@/lib/art/space';
+import { FRAMES, orderAt } from '@/lib/art/space-canyon-frames';
 import {
   besideCanyon,
   CANYON_BRIDGES,
@@ -250,7 +251,7 @@ function words(f: Forge, text: string, h: number, x: number, y: number) {
 /* ── The start ─────────────────────────────────────────────── */
 
 /** Stairs down from (x, y) toward -x, `wide` along z. */
-function stairs(f: Forge, x: number, y: number, z: number, wide: number, low = 0) {
+export function stairs(f: Forge, x: number, y: number, z: number, wide: number, low = 0) {
   const n = Math.max(3, Math.round((y - low) / 0.9));
   for (let i = 0; i < n; i++)
     f.box([1.1, 0.25, wide], [x - i * 1.05, y - (i * (y - low)) / n - 0.3, z], 'burnt', {
@@ -268,7 +269,7 @@ function stairs(f: Forge, x: number, y: number, z: number, wide: number, low = 0
 }
 
 /** A railing along z at x. */
-function rail(f: Forge, x: number, y: number, z0: number, z1: number) {
+export function rail(f: Forge, x: number, y: number, z0: number, z1: number) {
   const n = Math.max(1, Math.round(Math.abs(z1 - z0) / 4));
   for (let i = 0; i <= n; i++) {
     const z = z0 + ((z1 - z0) * i) / n;
@@ -595,9 +596,6 @@ export const WORKINGS: { s: number; side: Side; kind: 'shed' | 'tower' | 'chute'
   { s: 660, side: 1, kind: 'tower' },
   { s: 805, side: -1, kind: 'shed' },
   { s: 1030, side: 1, kind: 'chute' },
-  { s: 1225, side: 1, kind: 'shed' },
-  { s: 1480, side: 1, kind: 'tower' },
-  { s: 1590, side: 1, kind: 'chute' },
   { s: 1840, side: -1, kind: 'shed' },
   { s: 2130, side: -1, kind: 'tower' },
   { s: 2290, side: 1, kind: 'shed' },
@@ -752,82 +750,61 @@ export function under(s: number, u: number, inn: number): [number, number, numbe
   return [x, Math.max(canyonProfile(s, off) - 2, caveRoof(s, off * 1.02) - inn), z];
 }
 
-/** A rib of steel round the cave, or what is left of one. */
-export function rib(f: Forge, s: number, whole: boolean) {
-  for (const d of [-1.3, 1.3]) {
-    const us = Array.from({ length: whole ? 17 : 11 }, (_, k) => -1 + k / 8);
-    f.pipe(
-      us.map((u) => under(s + d, u, 3.4)),
-      0.8,
-      'burnt',
-      6,
-    );
-  }
-  for (let k = 1; k < (whole ? 16 : 10); k++)
-    f.bar(
-      V(...under(s - 1.3, -1 + k / 8, 3.4)),
-      V(...under(s + 1.3, -1 + k / 8, 3.4)),
-      0.6,
-      k % 2 ? 'copper' : 'iron',
-    );
+/** The tubes down each wall: how high over the scree, how far in from the rock, how thick, how far
+ * they run. The first two and the third lie in one rack, the last under the frames' shoulders. */
+const TUBES = [
+  { up: 6.5, inn: 5.4, r: 1, to: MINE.to + 26 },
+  { up: 9.6, inn: 5.4, r: 0.7, to: MINE.to },
+  { up: 24, inn: 5.6, r: 1.1, to: MINE.to + 60 },
+];
+
+/** Where a tube runs: straight, clamped to every frame, and loose where there are none to hold it. */
+export function tubeAt(k: number, side: Side, s: number): [number, number, number] {
+  const t = TUBES[k];
+  const loose = 1 - orderAt(s);
+  const y =
+    canyonProfile(s, side * (canyonHalf(s) + 13)) +
+    t.up +
+    loose * (3 * Math.sin(s * 0.11 + k * 2 + side) - 2 * k);
+  // In from the vault at that height.
+  const [floor, roof] = [canyonProfile(s, 0), caveRoof(s, 0)];
+  const u = Math.min(0.999, Math.max(0, (y - floor) / (roof - floor)));
+  const off = side * (caveHalf(s) * (1 - u ** 2) ** (1 / 2.4) - t.inn);
+  const [x, z] = besideCanyon(s, off);
+  return [x, y, z];
 }
 
 function mine(f: Forge) {
-  const every = 41;
-  const n = Math.floor((MINE.to - MINE.from) / every);
-  for (let i = 0; i <= n; i++) {
-    const s = MINE.from + i * every;
-    // Steel ribs hold the roof; some have come down.
-    const whole = i % 4 !== 2;
-    rib(f, s, whole);
-    // Lamps on a string from rib to rib, one line each side.
-    if (i < n)
-      for (const u of [-0.52, 0.46]) {
-        const [a, b] = [under(s, u, 4.6), under(s + every, u, 4.6)];
-        f.cable(a, b, 5, 0.14);
-        for (const k of [0.25, 0.5, 0.75]) {
-          const [x, y, z] = [0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * k) as [
-            number,
-            number,
-            number,
-          ];
-          const low = y - 5 * 4 * k * (1 - k) - 0.9;
-          f.shaft([0.55, 0.4, 1], [x, low - 0.4, z], 'neon', { seg: 8 });
-          f.lamp(x, low, z, 30, 0.9, k === 0.5 ? 9 : 6);
-        }
-      }
-  }
-  // The tubes: glass, with bright liquid beating along them, three down each wall and one that
-  // climbs over the roof. The lit ones run on past the mine's end into the bare cave.
+  // The tubes: glass, with bright liquid beating along them, three down each wall in straight rows
+  // from frame to frame. Where the timber ends they come loose and run on into the bare cave.
+  const hung = FRAMES.map((m) => m.s).filter((s) => s < MINE.to);
   for (const side of [-1, 1] as const)
-    [
-      { up: 7, inn: 5.5, r: 1, to: MINE.to + 26 },
-      { up: 11.5, inn: 5, r: 0.7, to: MINE.to },
-      { up: 26, inn: 5, r: 1.2, to: MINE.to + 60 },
-    ].forEach((t, k) => {
-      const pts: [number, number, number][] = [];
-      for (let s = MINE.from - 4; s <= t.to; s += 14) {
-        const base = canyonProfile(s, side * (canyonHalf(s) + 13));
-        const y = base + t.up + 1.6 * Math.sin(s * 0.05 + k * 2 + side);
-        // In from the vault at that height.
-        const u = Math.min(
-          0.999,
-          Math.max(0, (y - canyonProfile(s, 0)) / (caveRoof(s, 0) - canyonProfile(s, 0))),
-        );
-        const off = side * (caveHalf(s) * (1 - u ** 2) ** (1 / 2.4) - t.inn);
-        const [x, z] = besideCanyon(s, off);
-        pts.push([x, y, z]);
+    TUBES.forEach((t, k) => {
+      const stops = [MINE.from - 4, ...hung];
+      for (let s = hung[hung.length - 1] + 9; s <= t.to; s += 9) stops.push(s);
+      f.conduit(
+        stops.map((s) => tubeAt(k, side, s)),
+        t.r,
+        { from: k * 40, every: 15 },
+      );
+      // A clamp at every frame.
+      for (const s of hung) {
+        const [x, y, z] = tubeAt(k, side, s);
+        const [ox, oz] = besideCanyon(s, side * caveHalf(s));
+        const d = V(ox - x, 0, oz - z).setLength(t.inn - 1.6);
+        f.bar(V(x, y, z), V(x, y, z).add(d), 0.5, 'iron');
       }
-      f.conduit(pts, t.r, { from: k * 40, every: 15 });
     });
+  // Two climb over the roof, each along its own frame.
   for (const [s, d] of [
-    [MINE.from + 61, 1],
-    [MINE.from + 226, -1],
+    [hung[4], 1],
+    [hung[hung.length - 5], -1],
   ] as const) {
+    const skew = (FRAMES.find((m) => m.s === s)?.skew ?? 0) / 2;
     const us = Array.from({ length: 13 }, (_, k) => d * (-0.97 + (k * 1.94) / 12));
     f.conduit(
-      us.map((u, k) => under(s + k * 1.4, u, 6.5)),
-      1.25,
+      us.map((u) => under(s + 1.6 + skew * u, u, 5.4)),
+      1.1,
       { every: 13 },
     );
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { type Mood, WATCHERS } from '@/lib/art/space-canyon-land';
+import { TOWNSFOLK } from '@/lib/art/space-canyon-town';
 import { crowd, figure, TALL } from './canyon-crowd';
 
 const MOODS: Mood[] = ['guard', 'cheer', 'lean', 'wave'];
@@ -34,7 +35,7 @@ describe('the canyon pirates', () => {
       const who = m.geometry.attributes.aWho;
       for (let i = 0; i < who.count; i++) expect([1, 2, 3]).toContain(who.getX(i));
     }
-    expect(n).toBe(WATCHERS.length);
+    expect(n).toBe(WATCHERS.length + TOWNSFOLK.length);
     // Few drawings, so few are drawn at once.
     expect(g.children.length).toBeLessThan(33);
   });
