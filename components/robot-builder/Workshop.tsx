@@ -263,7 +263,7 @@ export interface WorkshopProps<Id extends string> {
   handed?: boolean;
   /** Drawn behind the canvas, seen where the scene leaves it clear. */
   behind?: ReactNode;
-  /** Laid over the stage. */
+  /** Laid over the stage; what stands along its foot says `data-over="foot"`, and the scene keeps above it. */
   children?: ReactNode;
 }
 
@@ -291,9 +291,11 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
       const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
       // Narrower than the picture, the panel is the card at its side; else the sheet at its foot.
       const card = !!panel && panel.offsetLeft > 0;
+      // What lies along the foot of the stage (`data-over="foot"`) covers it too.
+      const foot = canvas.parentElement?.querySelector<HTMLElement>('[data-over="foot"]');
       sceneRef.current?.resize(wide, high, {
         right: card ? wide - panel.offsetLeft : 0,
-        bottom: panel && !card ? high - panel.offsetTop : 0,
+        bottom: foot ? high - foot.offsetTop : panel && !card ? high - panel.offsetTop : 0,
         top: headRef.current?.getBoundingClientRect().bottom ?? 0,
       });
     };
@@ -414,7 +416,13 @@ export function Workshop<Id extends string>(w: WorkshopProps<Id>) {
   useEffect(() => {
     const tray = trayRef.current;
     const on = tray?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (tray && on) tray.scrollTop = on.offsetTop - (tray.clientHeight - on.offsetHeight) / 2;
+    if (!tray || !on) return;
+    const top = on.offsetTop - tray.offsetTop;
+    // In sight from the start, it leaves the shelves where they begin.
+    tray.scrollTop =
+      top + on.offsetHeight <= tray.clientHeight
+        ? 0
+        : top - (tray.clientHeight - on.offsetHeight) / 2;
   }, [shown]);
 
   return (

@@ -829,7 +829,7 @@ describe('the Mars Rally screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mars Rally' }));
     fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
-    fireEvent.click(screen.getByRole('button', { name: /The Vintage/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vintage' }));
     fireEvent.click(screen.getByRole('button', { name: 'Race' }));
     expect(screen.queryByRole('button', { name: 'Race' })).toBeNull();
     expect(made[0].startRally).toHaveBeenCalledTimes(2);
@@ -840,7 +840,7 @@ describe('the Mars Rally screen', () => {
     render(<SpaceFlight />);
     fireEvent.click(screen.getByRole('button', { name: 'CANYON RACE' }));
     fireEvent.click(screen.getByRole('button', { name: /A hover bike/ }));
-    fireEvent.click(screen.getByRole('button', { name: /The Nomad/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nomad' }));
     fireEvent.click(screen.getByRole('button', { name: 'Race' }));
     expect(made[0].startRally).toHaveBeenLastCalledWith('nomad', 'canyon');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
