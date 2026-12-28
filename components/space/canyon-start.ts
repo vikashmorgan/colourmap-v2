@@ -15,11 +15,13 @@ import {
   canyonProfile,
   type Side,
 } from '@/lib/art/space-canyon-land';
-import { LOOKOUT, PARKED, SALOON, SHOPS, shopOff } from '@/lib/art/space-canyon-start';
+import { LOOKOUT, PARKED, ROUNDS, SALOON, SHOPS, shopOff } from '@/lib/art/space-canyon-start';
 import { CampForge, parked, settleCamp, shop, tent } from './canyon-camp';
 import { lookout, roundHouse, waterTank } from './canyon-landmarks';
 import { beside, V } from './canyon-mine';
+import { rounds } from './canyon-rounds';
 import { saloon } from './canyon-saloon';
+import { wagon } from './canyon-vans';
 import { type Forge, halos, type Tone } from './copper';
 import { AIR } from './mars-air';
 import { later } from './slices';
@@ -80,6 +82,7 @@ export function startView(): THREE.Group {
       true,
     ),
   );
+  lot('rounds', (f) => beside(f, ROUNDS.s, shopOff(ROUNDS), 0.6, 0.06, () => rounds(f), true));
   for (const side of [1, -1] as const)
     lot('shops', (f) => {
       const dyes = ['faded', 'beige', 'madder', 'linen'] as const;
@@ -87,6 +90,7 @@ export function startView(): THREE.Group {
         beside(f, p.s, shopOff(p), 0.6, turnOf(side) + 0.12 * Math.sin(p.seed), () => {
           if (p.kind === 'tank') waterTank(f, p.sign);
           else if (p.kind === 'round') roundHouse(f, p.sign);
+          else if (p.kind) wagon(f, p.kind, p.seed, p.sign);
           else shop(f, p.wide, p.sign, dyes[i % 4], p.seed);
         }),
       );
@@ -98,11 +102,7 @@ export function startView(): THREE.Group {
     PARKED.forEach((b, i) =>
       beside(f, b.s, shopOff(b), 0.4, b.side * -b.turn, () => parked(f, b.colour, 20 + i)),
     );
-    for (const [d, side, out, seed] of [
-      [132, 1, 13, 4],
-      [46, -1, 14, 5],
-      [102, -1, 12, 6],
-    ] as const)
+    for (const [d, side, out, seed] of [[132, 1, 13, 4]] as const)
       beside(
         f,
         CANYON_START + d,

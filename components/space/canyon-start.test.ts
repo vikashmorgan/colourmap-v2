@@ -13,7 +13,7 @@ describe('the start of the canyon race', () => {
     v.traverse((o) => {
       if (typeof o.userData.canyon === 'string') names.add(o.userData.canyon);
     });
-    expect(names).toEqual(new Set(['saloon', 'shops', 'lookout', 'outside']));
+    expect(names).toEqual(new Set(['saloon', 'rounds', 'shops', 'lookout', 'outside']));
   });
 
   it('leaves the way free, and is light enough', () => {

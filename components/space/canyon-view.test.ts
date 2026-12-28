@@ -4,7 +4,7 @@ import { CANYON_TRACK } from '@/lib/art/race-track';
 import { IDLE_PAD, MARS_GROUND } from '@/lib/art/space';
 import { BLACK } from '@/lib/art/space-canyon-dark';
 import { besideCanyon, canyonProfile, HALL } from '@/lib/art/space-canyon-land';
-import { newRally, stepRally } from '@/lib/art/space-rally';
+import { newRally, stepRally, yourRacer } from '@/lib/art/space-rally';
 import { CanyonView, downIn } from './canyon-view';
 import { AIR } from './mars-air';
 
@@ -27,6 +27,19 @@ describe('the canyon in the scene', () => {
     });
     return out;
   };
+
+  it('has a real number for every corner of every shape', () => {
+    const bad: string[] = [];
+    v.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line))
+        return;
+      const all = [o.geometry.getAttribute('position').array];
+      if (o instanceof THREE.InstancedMesh) all.push(o.instanceMatrix.array);
+      if (all.some((list) => (list as Float32Array).some((n) => !Number.isFinite(n))))
+        bad.push(`${o.parent?.name}/${o.name} ${JSON.stringify(o.userData)}`);
+    });
+    expect(bad).toEqual([]);
+  });
 
   it('knows whether you are down in it', () => {
     expect(downIn(at(600, 5)).canyon).toBe(1);
@@ -60,6 +73,27 @@ describe('the canyon in the scene', () => {
     expect([AIR.uBlack.value, AIR.uLamp.value.w]).toEqual([1, 1]);
     look(new THREE.Vector3(0, 0, 0));
     expect(AIR.uBlack.value).toBe(0);
+  });
+
+  it('has a storm on the last lap of a race, weaker under a roof, and none else', () => {
+    const r = newRally(CANYON_TRACK);
+    r.phase = 'race';
+    const you = yourRacer(r);
+    const ride = (lap: number, s: number) => {
+      camera.position.copy(at(s, 5));
+      you.pos = at(s, 3).toArray();
+      you.way = CANYON_TRACK.length * lap + s;
+      v.update(r, 0, 0.03, 800, camera);
+      return AIR.uGale.value;
+    };
+    expect(ride(0, 2000)).toBe(0);
+    expect(ride(1, 2000)).toBeGreaterThan(0.9);
+    const blown = AIR.uBlown.value;
+    ride(1, 2000);
+    expect(AIR.uBlown.value).toBeGreaterThan(blown + 0.1);
+    expect(ride(1, 3700)).toBeLessThan(0.15);
+    look(at(2000, 5));
+    expect(AIR.uGale.value).toBe(0);
   });
 
   it('knows how far along you are, for what you hear', () => {

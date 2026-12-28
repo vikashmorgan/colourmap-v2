@@ -40,7 +40,7 @@ const CARDS = { desk: { flames: 3, sparks: 7 }, phone: { flames: 2, sparks: 4 } 
 /* ── The mouths ────────────────────────────────────────────── */
 
 /** One mouth: a round copper foot, a bowl on a neck, and a ring of light under its lip. */
-function bowl(f: Forge) {
+export function fireMouth(f: Forge) {
   f.turned(
     [
       [3.4, -2],
@@ -65,7 +65,7 @@ function bowl(f: Forge) {
 
 /** A run's copper: its mouths, and the low pipe along each edge that feeds them. */
 function run(f: Forge, mouths: Mouth[]) {
-  for (const m of mouths) f.at(m.x, m.y, m.z, m.yaw, () => bowl(f));
+  for (const m of mouths) f.at(m.x, m.y, m.z, m.yaw, () => fireMouth(f));
   for (const side of [-1, 1]) {
     const line = mouths.filter((m) => m.side === side);
     if (line.length > 1)
@@ -84,14 +84,18 @@ interface Blasts {
   set(i: number, at: number, strong: number): void;
 }
 
-function blasts(time: { value: number }, phone: boolean): Blasts {
+export function blasts(
+  time: { value: number },
+  phone: boolean,
+  mouths: readonly Pick<Mouth, 'x' | 'y' | 'z' | 'yaw'>[] = MOUTHS,
+): Blasts {
   const { flames, sparks } = phone ? CARDS.phone : CARDS.desk;
   const each = 2 + flames + sparks;
-  const n = MOUTHS.length * each;
+  const n = mouths.length * each;
   const at = new Float32Array(n * 4);
   const look = new Float32Array(n * 2);
   const lit = new Float32Array(n * 2);
-  MOUTHS.forEach((m, i) => {
+  mouths.forEach((m, i) => {
     for (let k = 0; k < each; k++) {
       const j = i * each + k;
       at.set([m.x, m.y + MOUTH.lip - 0.8, m.z, m.yaw], j * 4);
@@ -190,7 +194,7 @@ function blasts(time: { value: number }, phone: boolean): Blasts {
   );
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
-  mesh.userData.mouths = MOUTHS.length;
+  mesh.userData.mouths = mouths.length;
   return {
     mesh,
     set(i, when, strong) {

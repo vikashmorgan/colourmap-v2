@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deckOff, deckTop } from './race-decks';
 import { CANYON_TRACK, RALLY_TRACK } from './race-track';
 import { type BattleEvent, IDLE_PAD, MARS_GROUND, newBattle, playerOf, wrapAngle } from './space';
-import { canyonHold, MOUTH, STREAM, streamAt } from './space-canyon-land';
+import { canyonHold, MOUTH, PASSAGE, PASSAGE_FREE, STREAM, streamAt } from './space-canyon-land';
 import {
   CANYON_LOW,
   crosses,
@@ -547,10 +547,59 @@ describe('how it rides', () => {
         if (s < d.to) high = c.pos[1] - MARS_GROUND - track.floor(c.pos[0], c.pos[2]);
       }
       expect([...on]).toEqual([d.id]);
-      expect(high).toBeGreaterThan(6);
+      expect(high).toBeGreaterThan(d.kind === 'ship' ? 3 : 6);
       expect(c.air).toBe(true);
       if (d.kind === 'pipe') expect(c.tank).toBeGreaterThan(0.2);
     }
+  });
+
+  /** Rides from a place with nobody steering, and gathers how far to the side it goes and leans. */
+  function coast(s: number, off: number, to: number, middle: (s: number) => number) {
+    const { r, c } = at(CANYON_TRACK, s, off, 110);
+    const deck = (CANYON_TRACK.decks ?? []).find((d) => s > d.from && s < d.to);
+    if (deck) c.pos[1] = MARS_GROUND + deckTop(CANYON_TRACK, deck, s)[1] + 6;
+    const aways: number[] = [];
+    let lean = 0;
+    for (let i = 0; i < 300; i++) {
+      stepRally(r, IDLE_PAD, DT);
+      const q = CANYON_TRACK.on(c.pos[0], c.pos[2]);
+      if (q.s > to) break;
+      aways.push(q.off - middle(q.s));
+      lean = Math.max(lean, Math.abs(c.roll));
+    }
+    return { aways, lean, c };
+  }
+
+  it('swings you from wall to wall in the half pipe of the ship, and tilts you', () => {
+    const d = (CANYON_TRACK.decks ?? []).find((q) => q.kind === 'ship');
+    if (!d) throw new Error('no ship');
+    const s = d.from + 90;
+    const { aways, lean } = coast(s, deckOff(d, s) + 12, d.to - 10, (q) => deckOff(d, q));
+    expect(Math.max(...aways)).toBeGreaterThan(8);
+    expect(Math.min(...aways)).toBeLessThan(-3);
+    expect(lean).toBeGreaterThan(0.35);
+  });
+
+  it('keeps you inside the round sandy passage at no cost in speed', () => {
+    const { r, c } = at(CANYON_TRACK, PASSAGE.from + 20, 0, 110);
+    let far = 0;
+    for (let i = 0; i < 300; i++) {
+      stepRally(r, { ...IDLE_PAD, turn: 0.8 }, DT);
+      const q = CANYON_TRACK.on(c.pos[0], c.pos[2]);
+      if (q.s > PASSAGE.to - 5) break;
+      far = Math.max(far, Math.abs(q.off));
+    }
+    expect(far).toBeGreaterThan(12);
+    expect(far).toBeLessThan(PASSAGE_FREE + 1);
+    expect(c.speed).toBeGreaterThan(85);
+  });
+
+  it('says that the wind rises as the last lap of the canyon begins', () => {
+    const { r, c } = at(CANYON_TRACK, CANYON_TRACK.gates[0].s - 30, 0, 110);
+    c.next = 0;
+    c.passed = 10;
+    expect(said(steps(r, 1), 'lap')).toHaveLength(1);
+    expect(CANYON_TRACK.last).toContain('wind');
   });
 
   it('drops you off the side of a line, falling, not set down at once', () => {

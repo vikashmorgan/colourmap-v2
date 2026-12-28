@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MARS_GROUND } from '@/lib/art/space';
 import {
-  ARCHES,
   besideCanyon,
   CANYON_BRIDGES,
   CAVE,
@@ -29,10 +28,10 @@ const lightOn = (s: number, off: number) => {
 describe('the canyon rock', () => {
   const rock = canyonRock();
 
-  it('stands on the desert floor with its arches, pillars and cave', () => {
+  it('stands on the desert floor with its stone bridges, pillars and cave', () => {
     expect(rock.position.y).toBe(MARS_GROUND);
     const stone = CANYON_BRIDGES.filter((b) => b.kind === 'stone');
-    expect(marked(rock, 'arch')).toHaveLength(ARCHES.length + stone.length);
+    expect(marked(rock, 'arch')).toHaveLength(stone.length);
     expect(marked(rock, 'split')).toHaveLength(SPLITS.length);
     expect(marked(rock, 'cave').length).toBeGreaterThan(0);
   });

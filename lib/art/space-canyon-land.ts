@@ -242,9 +242,15 @@ const apart = (a: number, b: number) => {
 export const SHACK = { s: CANYON_START + 165, side: 1 as Side };
 /** Half the length of the flat yard the shack and the shops stand in (lib/art/space-canyon-start.ts). */
 const START_YARD = 104;
+/** How much farther it goes back toward the grid, for the round houses. */
+const BACK_YARD = 56;
 /** How much of the ground at a place is that yard. */
-const yard = (s: number, off: number) =>
-  off * SHACK.side > 0 ? smooth(START_YARD + 28, START_YARD, Math.abs(apart(s, SHACK.s))) : 0;
+const yard = (s: number, off: number) => {
+  if (off * SHACK.side <= 0) return 0;
+  const far = apart(s, SHACK.s);
+  const long = START_YARD + (far > 0 ? BACK_YARD : 0);
+  return smooth(long + 28, long, Math.abs(far));
+};
 
 /* ── The shape of the canyon ───────────────────────────────── */
 
@@ -273,11 +279,11 @@ export interface Split {
 }
 export const SPLITS: Split[] = [
   { from: 850, to: 1000, off: 3, half: 9, high: 46 },
-  { from: 1772, to: 1776, off: -17, half: 6, high: 62 },
-  { from: 1812, to: 1815, off: 15, half: 7, high: 74 },
-  { from: 1862, to: 1865, off: -8, half: 5.5, high: 52 },
+  { from: 1772, to: 1776, off: -17, half: 6, high: 84 },
+  { from: 1812, to: 1815, off: 15, half: 7, high: 104 },
+  { from: 1862, to: 1865, off: -8, half: 5.5, high: 70 },
   { from: 2065, to: 2225, off: -5, half: 11, high: 40 },
-  { from: 2392, to: 2396, off: 10, half: 7, high: 58 },
+  { from: 2392, to: 2396, off: 18, half: 7, high: 58 },
   // In the cave they are columns, up into the roof. First a wall: on its right the tunnel of the
   // bright stream, on its left the miners' dry one, with a ramp.
   { from: 3352, to: 3468, off: 2, half: 7, high: 90 },
@@ -362,6 +368,13 @@ export const RIBS = Array.from({ length: 9 }, (_, i) => ({
  * floor (lib/art/space-canyon-passage.ts). Asked 2026-12-28: "passage like tunnels with round windows
  * and diagonal light coming through. Sandy, abandoned". */
 export const PASSAGE = { from: 5112, to: 5332, radius: 40, lift: 4 };
+/** How much of a place along the loop is in it. Its sand lies in a round trough, for swinging up its
+ * sides (asked 2026-12-28 for the ship: "the floor curving down … not so flat"). */
+export const inPassage = (s: number) =>
+  smooth(PASSAGE.from - 60, PASSAGE.from - 6, s) * smooth(PASSAGE.to + 60, PASSAGE.to + 6, s);
+const TROUGH = 31;
+/** How far up its sides you can ride: past it the round wall turns you, which costs nothing. */
+export const PASSAGE_FREE = 24;
 
 /** The round gates before the old mine, sunk a little in the sand: the last stands in the rock. */
 export const ROUND = { radius: 43, lift: 15, thick: 9 };
@@ -392,9 +405,7 @@ const HALF = CANYON_COURSE.map((_, i) => {
     26,
     smooth(ROUNDS[0] - 70, ROUNDS[0] - 8, s) * smooth(CAVE.from + 70, CAVE.from + 5, s),
   );
-  const passage =
-    smooth(PASSAGE.from - 60, PASSAGE.from - 6, s) * smooth(PASSAGE.to + 60, PASSAGE.to + 6, s);
-  const narrow = mix(open, 26, passage);
+  const narrow = mix(open, 26, inPassage(s));
   // The cave has tight mouths and a great chamber between them.
   const deep = inCave(s);
   const hall = smooth(HALL.from - 60, HALL.from + 40, s) * smooth(HALL.to + 60, HALL.to - 40, s);
@@ -531,7 +542,15 @@ function bed(at: number, side: number): number {
   const lean = Math.max(-0.2, Math.min(0.2, -30 * canyonBend(s)));
   const calm = 1 - 0.94 * smooth(HALL.from - 60, HALL.from, s) * smooth(HALL.to + 60, HALL.to, s);
   h += off * lean * (1 - 0.55 * flat) * calm;
+  const round = inPassage(s);
+  if (round > 0)
+    h +=
+      round *
+      (TROUGH -
+        Math.sqrt(TROUGH ** 2 - Math.min(26, Math.abs(off)) ** 2) +
+        2.2 * Math.sin((s - PASSAGE.from) * 0.05));
   h +=
+    (1 - round) *
     (1 - yard(s, off)) *
     (8 + 5 * drift(s * 0.012, side < 0 ? 3 : 9)) *
     Math.max(0, (u - 0.42) / 0.58) ** 2;
@@ -561,13 +580,15 @@ export const TOWN: { side: Side; from: number; to: number }[] = [
   { side: -1, from: 1125, to: 1285 },
   { side: 1, from: 1398, to: 1640 },
 ];
+/** The yard of the furnaces, where the old mine throws you out (space-canyon-pipes.ts). */
+export const FURNACES: { side: Side; from: number; to: number } = { side: 1, from: 4810, to: 4942 };
 /** Metres a yard of the town goes into the wall. */
 const YARD = 46;
 
 /** Room cut into the wall for what stands there (m): the mine's shack, the round houses, the town. */
 const nook = (s: number, side: Side) =>
   Math.max(
-    ...TOWN.map((t) =>
+    ...[...TOWN, FURNACES].map((t) =>
       t.side === side
         ? YARD * smooth(t.from - 25, t.from + 10, s) * smooth(t.to + 25, t.to - 10, s)
         : 0,
@@ -699,25 +720,6 @@ export function streamShore(s: number, off: number): number {
   return Math.min(60, Math.abs(off - streamAt(at)) - STREAM.half * smooth(0, 50, ends));
 }
 
-/** Natural arches of stone over the way, besides the bridges: how high their underside is, and how
- * thick they are along the way and up. They lean across the canyon, one foot ahead of the other. */
-export interface StoneArch {
-  s: number;
-  rise: number;
-  deep: number;
-  thick: number;
-  skew: number;
-}
-export const ARCHES: StoneArch[] = [
-  { s: 470, rise: 58, deep: 22, thick: 17, skew: 30 },
-  { s: 590, rise: 47, deep: 17, thick: 13, skew: -28 },
-  { s: 1060, rise: 70, deep: 30, thick: 22, skew: -36 },
-  { s: 1690, rise: 50, deep: 18, thick: 13, skew: 26 },
-  { s: 2310, rise: 64, deep: 26, thick: 19, skew: -24 },
-  { s: 4790, rise: 68, deep: 28, thick: 21, skew: -20 },
-  { s: 5380, rise: 60, deep: 24, thick: 18, skew: -32 },
-];
-
 /** The square of ground it all lies in. */
 export const CANYON_LAND = (() => {
   const xs = CANYON_COURSE.map((p) => p[0]);
@@ -772,7 +774,7 @@ export function canyonHold(
   x: number,
   z: number,
   r: number,
-): { x: number; z: number; nx: number; nz: number } | null {
+): { x: number; z: number; nx: number; nz: number; soft?: boolean } | null {
   const { s, off } = onCanyon(x, z);
   for (const p of SPLITS) {
     const ds = s - Math.max(p.from, Math.min(p.to, s));
@@ -787,12 +789,13 @@ export function canyonHold(
     ];
     return { x: x + nx * (near - d), z: z + nz * (near - d), nx, nz };
   }
-  const most = canyonEdge(s) - r;
+  const soft = s > PASSAGE.from && s < PASSAGE.to;
+  const most = soft ? PASSAGE_FREE : canyonEdge(s) - r;
   if (Math.abs(off) <= most) return null;
   const side = off < 0 ? -1 : 1;
   const [px, pz] = besideCanyon(s, side * most);
   const { yaw } = canyonAt(s);
-  return { x: px, z: pz, nx: -side * Math.cos(yaw), nz: side * Math.sin(yaw) };
+  return { x: px, z: pz, nx: -side * Math.cos(yaw), nz: side * Math.sin(yaw), soft };
 }
 
 /**
@@ -975,7 +978,7 @@ export function standAt(p: Stand, u: number, out: number): Spot3 {
   ];
 }
 
-export type Mood = 'guard' | 'cheer' | 'lean' | 'wave';
+export type Mood = 'guard' | 'cheer' | 'lean' | 'wave' | 'walk';
 export interface Watcher {
   at: Spot3;
   /** The way they look. */

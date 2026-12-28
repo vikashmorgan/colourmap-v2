@@ -13,10 +13,12 @@ import {
   canyonHold,
   canyonLine,
   canyonWater,
+  inPassage,
   onCanyon,
   streamShore,
   WATER,
 } from './space-canyon-land';
+import { shipHold, shipLine } from './space-canyon-ship';
 import { rallyCrystalSolids } from './space-rally-crystals';
 import {
   COURSE_LENGTH,
@@ -50,6 +52,8 @@ export interface RaceTrack {
   gate: string;
   hot: string;
   back: string;
+  /** What you are told as the last lap begins, where it is more than that. */
+  last?: string;
   length: number;
   gates: TrackGate[];
   rivals: RivalId[];
@@ -71,8 +75,16 @@ export interface RaceTrack {
   /** Metres from the edge of what fills your flame: under 0 is on it. */
   hotAt(s: number, off: number): number;
   solids(ground: number): MarsSolid[];
-  /** Walls all along the way: where they let you be, and which way they push. */
-  hold?(x: number, z: number, r: number): { x: number; z: number; nx: number; nz: number } | null;
+  /** Walls all along the way: where they let you be at a height over the desert floor, and which way
+   * they push. */
+  hold?(
+    x: number,
+    z: number,
+    r: number,
+    y: number,
+  ): { x: number; z: number; nx: number; nz: number; soft?: boolean } | null;
+  /** Where the ground itself is a round trough that swings you from side to side: 0 to 1. */
+  trough?(s: number): number;
   /** Pipes and high roads to ride on top of. */
   decks?: Deck[];
   /** The lane that goes round what stands in the way, nearest the one asked for. */
@@ -113,6 +125,7 @@ export const CANYON_TRACK: RaceTrack = {
   gate: 'Gate',
   hot: 'The bright stream fills your flame',
   back: 'Turn back to the canyon',
+  last: 'Last lap. The wind rises',
   length: CANYON_LENGTH,
   gates: CANYON_GATE_LIST,
   rivals: ['seven', 'marrow', 'latch'],
@@ -126,9 +139,10 @@ export const CANYON_TRACK: RaceTrack = {
   hotAt: streamShore,
   solids: () => [],
   decks: CANYON_DECKS,
-  hold: canyonHold,
+  trough: inPassage,
+  hold: (x, z, r, y) => shipHold(x, z, r, y) ?? canyonHold(x, z, r),
   // Lanes count to the right, the loop's sides to the left.
-  line: (s, lane) => -canyonLine(s, -lane),
+  line: (s, lane) => -canyonLine(s, shipLine(s, -lane)),
 };
 
 export const TRACKS = { rally: RALLY_TRACK, canyon: CANYON_TRACK };

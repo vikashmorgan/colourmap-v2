@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CANYON_TRACK } from './race-track';
+import { besideCanyon } from './space-canyon-land';
+import { CANYON_FIRES, CANYON_MOUTHS } from './space-canyon-pipes';
 import { newRally, type Racer, yourRacer } from './space-rally';
 import {
   AGAIN,
@@ -161,4 +164,20 @@ describe('the wall of fire', () => {
     expect(f.wall?.off).toBeGreaterThan(24);
     expect(f.wall?.off).toBeLessThan(36);
   });
+});
+
+it('runs the fires of another course just the same, with no arch to burst', () => {
+  const f = newFires(CANYON_FIRES);
+  expect(f.mouths).toHaveLength(CANYON_MOUTHS.length);
+  const you = yourRacer(newRally(CANYON_TRACK));
+  you.speed = 150;
+  const heard: string[] = [];
+  const first = CANYON_MOUTHS[0].s;
+  for (let t = 0; t < 4; t += 1 / 30) {
+    const [x, z] = besideCanyon(first - 300 + 150 * t, 0);
+    you.pos = [x, you.pos[1], z];
+    heard.push(...lightFires(f, [you], t, CANYON_FIRES));
+  }
+  expect(new Set(heard)).toEqual(new Set(['blast']));
+  expect(f.wall).toBeNull();
 });
