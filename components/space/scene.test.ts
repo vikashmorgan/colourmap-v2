@@ -127,6 +127,15 @@ const run = (s: SpaceScene, secs: number) => {
 // The Mars flights take 35 s on a fast CI machine under coverage, and 65 s on a slow one.
 vi.setConfig({ testTimeout: 180_000 });
 
+/** Everything the scene holds under a name, drawn or not. */
+const kept = (scene: Parameters<typeof graph>[0], key: string): THREE.Object3D[] => {
+  const found: THREE.Object3D[] = [];
+  graph(scene).traverse((o) => {
+    if (o.userData[key]) found.push(o);
+  });
+  return found;
+};
+
 describe('the space scene', () => {
   it('sees wider in portrait than in landscape', () => {
     expect(fovFor(400, 800)).toBeGreaterThan(fovFor(800, 400));
@@ -606,7 +615,7 @@ describe('the space scene', () => {
   });
 
   it('dives through the desert door to the jungle, and home again', async () => {
-    const { scene, canvas } = make();
+    const { scene } = make();
     const events: BattleEvent[] = [];
     scene.onEvent = (e) => events.push(e);
     const shows = (key: string) => {
@@ -653,23 +662,21 @@ describe('the space scene', () => {
     // Out of the desert door, which stands there now.
     expect(dist(playerOf(scene.battle).pos, DOOR_MARS.pos)).toBeLessThan(400);
     expect(shows('mouth')).toBe(true);
-    const has = (key: string) => {
-      const found: unknown[] = [];
-      graph(scene).traverse((o) => {
-        if (o.userData[key]) found.push(o);
-      });
-      return found;
-    };
     // The jungle is not kept beside all of Mars.
-    expect(has('redLake')).toHaveLength(0);
-    // The phone took the graphics card and gave it back empty: the desert is made again.
-    const [sand] = has('desert');
+    expect(kept(scene, 'redLake')).toHaveLength(0);
+    // It builds space, all of Mars twice and all of the jungle: three times as slow where coverage is
+    // counted.
+  });
+
+  it('makes the desert again when the phone took the graphics card and gave it back empty', () => {
+    const { scene, canvas } = make();
+    scene.goTo('mars');
+    const [sand] = kept(scene, 'desert');
     canvas.dispatchEvent(new Event('webglcontextrestored'));
-    expect(shows('desert')).toBe(true);
-    expect(has('desert')).toHaveLength(1);
-    expect(has('desert')[0]).not.toBe(sand);
+    expect(kept(scene, 'desert')).toHaveLength(1);
+    expect(kept(scene, 'desert')[0]).not.toBe(sand);
+    expect(kept(scene, 'desert')[0].visible).toBe(true);
     run(scene, 0.1);
-    // It builds space, all of Mars and all of the jungle: three times as slow where coverage is counted.
   });
 
   it('flies through the Mars gate into a fight over the desert, and back out again', () => {
