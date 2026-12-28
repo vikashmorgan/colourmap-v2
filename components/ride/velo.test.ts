@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
+import { yourBody } from '@/components/mothership/your-robot';
+import type { CyclistView } from './cyclist';
 import { buildVelo, REST, WHEEL } from './velo';
 
 const v = buildVelo(null);
 afterAll(() => v.dispose());
 const box = () => {
   v.group.updateMatrixWorld(true);
-  return new THREE.Box3().setFromObject(v.him.group);
+  return new THREE.Box3().setFromObject((v.him as CyclistView).group);
 };
 const flames = () => {
   let n = 0;
@@ -49,5 +51,22 @@ describe('the petit vélo', () => {
     expect(flames()).toBe(0);
     v.update({ ...REST, flame: 1 });
     expect(flames()).toBe(4);
+  });
+});
+
+describe('your own robot on it', () => {
+  it('sits in the cyclist’s place, and its feet go round with the pedals', () => {
+    const body = yourBody(null, false);
+    const own = buildVelo(null, body);
+    expect(own.him).toBeNull();
+    const foot = (pedals: number) => {
+      own.update({ ...REST, pedals });
+      own.group.updateMatrixWorld(true);
+      return body.legs.map((l) => l.tip.getWorldPosition(new THREE.Vector3()).y);
+    };
+    const [up, down] = [foot(0), foot(Math.PI)];
+    expect(up[0] - down[0]).toBeGreaterThan(0.2);
+    expect(down[1] - up[1]).toBeGreaterThan(0.2);
+    own.dispose();
   });
 });

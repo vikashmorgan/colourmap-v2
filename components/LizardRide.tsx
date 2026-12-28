@@ -15,6 +15,7 @@ import { BladeAudio } from '@/components/blade/sound';
 import { KeyMap, KeysButton } from '@/components/keys/GameKeys';
 import { useHintLine } from '@/components/keys/use-keys';
 import { NO_SELECT, padOf, sayTime, walkOf } from '@/components/Mothership';
+import { landOf } from '@/components/ride/land-of';
 import RidePick from '@/components/ride/RidePick';
 import type { RideScene, RideStatus } from '@/components/ride/scene';
 import { Sting } from '@/components/ride/sting';
@@ -25,6 +26,7 @@ import { loadMainCharacter } from '@/components/space/CharacterPick';
 import { openPlace } from '@/components/space/first-picture';
 import { SpaceSound } from '@/components/space/sound';
 import { FIGHTS_HREF } from '@/lib/art/fights';
+import type { Begin } from '@/lib/art/lizard-land';
 import { rideCue, saberCue } from '@/lib/art/lizard-sound';
 import { nextWeapon, type Weapon, weaponName } from '@/lib/art/ride-saber';
 import { ROAM_HREF } from '@/lib/art/space-robots';
@@ -123,12 +125,15 @@ export default function LizardRide({
   game = false,
   boss = false,
   trail = false,
+  roam,
 }: {
   game?: boolean;
   /** Starts at the hunt for Emperor Tantrum (docs/specs/drive-tantrum.md). */
   boss?: boolean;
   /** Starts on the road to the Rebel town (docs/specs/drive-trails.md). */
   trail?: boolean;
+  /** All of Mars, from the spot and on what you chose (docs/specs/drive-free-roam.md). */
+  roam?: { on: 'lizard' | 'snail' | 'foot'; begin: Begin };
 }) {
   const router = useRouter();
   const routerRef = useRef(router);
@@ -198,19 +203,21 @@ export default function LizardRide({
     const fit = () => sceneRef.current?.resize(canvas.clientWidth, canvas.clientHeight);
     // three.js is loaded only here, in the browser.
     // Your robot comes with it, from your account if it is newer there.
-    Promise.all([import('@/components/ride/scene'), import('@/components/ride/world'), meetRobot()])
-      .then(async ([{ RideScene }, { rideWorld }]) => {
+    Promise.all([import('@/components/ride/scene'), landOf(!!roam), meetRobot()])
+      .then(async ([{ RideScene }, land]) => {
         const make = (world: RideWorld) =>
           new RideScene(canvas, {
             game,
             boss,
             trail,
+            begin: roam?.begin,
+            on: roam?.on,
             who: loadMainCharacter(),
             cape: loadMainCape(),
             world,
             autoplay: false,
           });
-        const scene = await openPlace(rideWorld, make, () => gone);
+        const scene = await openPlace(land, make, () => gone);
         if (!scene) return;
         sceneRef.current = scene;
         scene.onStatus = (s) => {
@@ -263,7 +270,7 @@ export default function LizardRide({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [game, boss, trail]);
+  }, [game, boss, trail, roam]);
 
   /** Through Dalí's painted door: Mars stands still while you are away. */
   const enter = () => {
@@ -347,7 +354,7 @@ export default function LizardRide({
     }) as const;
 
   /** The way to the trail stands under the rides, and what is said goes below it. */
-  const pillOut = !game && !trail && !status.scene;
+  const pillOut = !game && !trail && !roam && !status.scene;
   return (
     <div
       style={{
@@ -377,7 +384,10 @@ export default function LizardRide({
           This needs WebGL, which this browser has turned off.
         </p>
       ) : (
-        <AtomWait line="Saddling the lizard" done={ready} />
+        <AtomWait
+          line={roam && roam.on !== 'lizard' ? 'Landing on Mars' : 'Saddling the lizard'}
+          done={ready}
+        />
       )}
       <header
         style={{
@@ -393,9 +403,9 @@ export default function LizardRide({
       >
         <div style={{ display: 'grid', gap: 4 }}>
           <span style={{ fontSize: 12, letterSpacing: '0.3em', color: `${ink}0.7)` }}>
-            {game ? 'LIZARD RIDER' : 'MARS DUNES'}
+            {game ? 'LIZARD RIDER' : roam ? 'FREE ROAM' : 'MARS DUNES'}
           </span>
-          {!game && <RidePick on="lizard" />}
+          {!game && !roam && <RidePick on="lizard" />}
           {pillOut && (
             <Link
               href={TRAIL_HREF}
@@ -457,7 +467,7 @@ export default function LizardRide({
         <div style={{ display: 'flex', gap: 8 }}>
           <KeysButton style={pill} />
           <Link href={game ? FIGHTS_HREF : ROAM_HREF} style={{ ...pill, textDecoration: 'none' }}>
-            {game ? 'Leave' : 'All places'}
+            {game ? 'Leave' : roam ? 'Change ride' : 'All places'}
           </Link>
         </div>
       </header>
