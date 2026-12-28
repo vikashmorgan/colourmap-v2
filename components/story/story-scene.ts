@@ -17,6 +17,7 @@ import { holdIn, type Post } from '@/lib/art/lizard-land';
 import { ambush, type Foe, LIFE, STILL, type Vec2 } from '@/lib/art/lizard-ride';
 import type { MainCharacter } from '@/lib/art/main-character';
 import { FALLEN_RING } from '@/lib/art/mars-ring';
+import { dropRoll } from '@/lib/art/roll';
 import type { SpaceDesign } from '@/lib/art/space-design';
 import {
   type Answer,
@@ -427,8 +428,15 @@ export class StoryScene extends RideScene {
     return (film === 'rise' || film === 'chief') && rises ? dt : 0;
   }
 
+  override roll(): boolean {
+    return !this.tale.film && !this.tale.lost && super.roll();
+  }
+
   step(dt: number) {
-    if (this.tale.film || this.tale.lost) this.pad = { ...STILL };
+    if (this.tale.film || this.tale.lost) {
+      this.pad = { ...STILL };
+      dropRoll(this.ride.you);
+    }
     super.step(dt);
     const r = this.ride;
     const d = this.tale;

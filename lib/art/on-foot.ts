@@ -5,10 +5,15 @@
  * and you work up to a sprint. Letting go, backing away or meeting a wall starts it again.
  */
 
+import type { Roll } from './roll';
+
 /** Whoever goes on foot. `going`: seconds they have kept it up; without it they have just set off. */
 export interface OnFoot {
   speed: number;
   going?: number;
+  /** The roll they are in (roll.ts), and seconds on their feet since the last. */
+  roll?: Roll | null;
+  rested?: number;
 }
 
 /** Seconds you walk before you speed up, with Run held or the stick pushed all the way, and how long

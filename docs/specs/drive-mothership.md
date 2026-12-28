@@ -252,6 +252,19 @@ From the ball room, "Draw your light blade" opens the light blade fight (`drive-
     can be even more like bending forward"): from a quick walk on, each foot lands nearly under him and
     pushes off well behind, and in a sprint he bends about thirty degrees forward. A foot that is down still never slides. The speed at which a walk turns into a run goes
     by the length of the leg, so the townspeople, who stroll, are as they were.
+- **Your roll** (2026-12-27: "you roll and you give the direction and he rolls like backwards, sideways,
+  left, right, or forward"), for whoever you play and wherever you are on your own two feet: the
+  hangar, the towns, the outpost, the desert. Press Roll (R) and hold a direction; with none he rolls
+  forward. When the stick points between two, the sides win over forward and back.
+  - He keeps facing the same way, and so does the picture: you get clear without losing sight of who is
+    in front of you. It takes 0.75 s and goes about 5 m; out of a sprint, forward goes further and he
+    runs on at the same pace. Out of the others he stands. 0.2 s on his feet, then he can again.
+  - Each way is its own: forward he dives over one shoulder, arms first; backward he sits down and goes
+    over with his hands by his ears; to a side he drops that shoulder and lays that arm across his
+    chest. Whatever part of him is lowest lies on the ground, and a cape comes along.
+  - In a roll nothing gets hold of him: claws and bites snap where he was. He doesn't fire either.
+  - A wall stops him as it does on foot. In a talk or a film there is no rolling.
+  - Not in it: the radio tower and the light blade fights, which have their own poses.
 - **Lanterns**: dark bulky suits; one with a solid orange visor, one with a neon rim round a dark
   visor, and you: bigger and beefier, with your own warm light. Their suits are
   rounded, not boxy: twin air tanks on the back, a round chest plate with a small glowing lamp,

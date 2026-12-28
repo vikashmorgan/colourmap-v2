@@ -392,7 +392,9 @@ function stepCrab(inv: Invasion, ship: Ship, c: Crab, dt: number) {
   let side = 0;
   if (c.state === 'snap') {
     const was = c.since - dt;
-    if (was < SNAP_TIME * SNAP_AT && c.since >= SNAP_TIME * SNAP_AT && here && d < spec.reach + 1) {
+    const shuts = was < SNAP_TIME * SNAP_AT && c.since >= SNAP_TIME * SNAP_AT;
+    // In a roll you slip past its claws.
+    if (shuts && here && !ship.you.roll && d < spec.reach + 1) {
       shoveYou(ship, c.pos, spec.shove);
       inv.events.push({ type: 'nip', kind: c.kind });
     }
@@ -479,7 +481,7 @@ export function stepInvasion(
   const target = out ? findTarget(inv, ship) : null;
   inv.target = target?.id ?? null;
   inv.cool = Math.max(0, inv.cool - dt);
-  if (out && pad.fire) {
+  if (out && pad.fire && !ship.you.roll) {
     if (target && Math.abs(pad.steer) < 0.1) {
       const want = Math.atan2(target.pos[0] - ship.you.pos[0], target.pos[1] - ship.you.pos[1]);
       ship.you.yaw += clamp(wrap(want - ship.you.yaw), -AIM_TURN * dt, AIM_TURN * dt);

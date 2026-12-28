@@ -27,6 +27,7 @@ import {
   fireLook,
   Goal,
   pill,
+  round,
   Said,
   Stage,
   Task,
@@ -96,6 +97,7 @@ export default function StoryDesert({
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (!e.repeat && k === 'g') sceneRef.current?.swapGun();
+      if (!e.repeat && k === 'r') sceneRef.current?.roll();
       if (!e.repeat && k === 'enter') sceneRef.current?.skip();
       keys.add(k);
       steer();
@@ -259,9 +261,14 @@ export default function StoryDesert({
           >
             {weaponName(status.gun as Weapon)}
           </button>
-          <button type="button" data-testid="fire" {...fire} style={fireLook}>
-            Fire
-          </button>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
+            <button type="button" {...tap(() => sceneRef.current?.roll())} style={round(72)}>
+              Roll
+            </button>
+            <button type="button" data-testid="fire" {...fire} style={fireLook}>
+              Fire
+            </button>
+          </div>
         </nav>
       )}
       {film && film !== 'talk' && (

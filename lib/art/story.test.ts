@@ -201,9 +201,10 @@ describe('the steps', () => {
     expect(CLIMB).toHaveLength(COVER_STAGES.length + 1);
     expect(CLIMB.map(stretchOf)).toEqual([0, 1, 2, 3, 4]);
     expect(stretchOf('gap')).toBe(-1);
-    expect(stretchOf('done')).toBe(-1);
+    expect(stretchOf('lake')).toBe(-1);
     for (const [i, s] of CLIMB.entries()) expect(beyond(s, CLIMB[i - 1] ?? 'gap')).toBe(true);
-    expect(beyond('done', 'top')).toBe(true);
+    expect(beyond('lake', 'top')).toBe(true);
+    expect(beyond('guest', 'lake')).toBe(true);
   });
 
   it('do nothing for a skip when no film runs', () => {

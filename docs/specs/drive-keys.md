@@ -17,19 +17,21 @@ the text, and you can also program your own buttons on the menu to change some b
 |---|---|---|---|
 | Space battle | fire | boost | Q gun, X its attack, F Shockwave, R roll, C squadron, V view, E design, Tab target |
 | Light blade, mounds | jump | guard | E strike, F Force |
-| Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up, E on and off, F door |
+| Lizard | fire | superboost | C leap, X kickflip, Q fireball, G weapon, R stand up (on foot: roll), E on and off, F door |
 | Megalodon | laser eyes | lunge | |
 | Petit vélo | bell | rockets | E hop |
 | Hover bikes | leap | boost | |
 | Free roam: megalodon, seahorse, ship | climb, while held | dash | |
-| Mothership | fire | run | E talk and open, G gun, Q and R the ship |
-| Towns | | run | |
+| Mothership | fire | run | E talk and open, G gun, R roll, Q and F the ship |
+| Towns | | run | R roll |
 | Story: the fight | fire | boost | R roll |
-| Story: the desert | fire | | G weapon, Enter skips a film |
-| Story: the outpost | goes on in a talk or a film | run | Enter goes on too |
+| Story: the desert | fire | | R roll, G weapon, Enter skips a film |
+| Story: the outpost | goes on in a talk or a film | run | R roll, Enter goes on too |
 | Way up to the radio tower | fire | | Q freeze (F fires, V freezes too); 1 to 4 pick a part |
 | Delta Clash | dodge | block | F slash, R heavy, Q and E roll, C hop back |
 | Space Race | boost | double boost | F handbrake, Q and E push, X weapon, C camera, R mirror |
+
+On foot, R rolls the way you hold: W, A, S or D with it; with none of them, forward.
 
 Twice quickly: left or right rolls the ship in the space battle, Q or E the car in Space Race.
 

@@ -1772,7 +1772,7 @@ export class TowerRobot {
       typeof kind === 'string' ? { frame: FRAMES[kind], build: BUILD[kind] } : kind;
     this.frame = frame;
     const n = LIMBS + this.frame.arms.length * 3 + 8;
-    const smith = new Smith(fine);
+    const smith = new Smith(fine, n);
     build(smith, this.frame);
     for (let i = 0; i < n; i++) this.bones.push(new THREE.Bone());
     for (const h of smith.halos) {
@@ -1782,13 +1782,20 @@ export class TowerRobot {
       this.halos.push(s);
     }
     for (const g of smith.glass) this.bones[g.bone].add(g.mesh);
+    const kin = smith.kin.map(({ bone, at }) => {
+      const b = new THREE.Bone();
+      b.position.copy(at);
+      this.bones[bone].add(b);
+      return b;
+    });
+    const all = [...this.bones, ...kin];
     const geo = smith.finish();
     this.mesh = new THREE.SkinnedMesh(geo, (skin ?? robotSkin)(env, this.heart));
     this.mesh.add(...this.bones);
     this.mesh.bind(
       new THREE.Skeleton(
-        this.bones,
-        this.bones.map(() => new THREE.Matrix4()),
+        all,
+        all.map(() => new THREE.Matrix4()),
       ),
       new THREE.Matrix4(),
     );

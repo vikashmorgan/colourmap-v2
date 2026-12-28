@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GANG, gangster } from '@/components/tower/gang';
 import { LIMBS, type TowerRobot } from '@/components/tower/robots';
-import { MADE_MEN, type MadeMan, madeMan, STANCES, type StanceName, take } from './made-men';
+import { MADE_MEN, type MadeMan, madeMan, pull, STANCES, type StanceName, take } from './made-men';
 import { M } from './skin';
 import { FOREGRIP, GRIP } from './tommy';
 
@@ -49,6 +49,45 @@ describe('the Boss and his gunman', () => {
         expect(count(who, M[k].paint, M[k].colour), `${who} ${k}`).toBeGreaterThan(0);
     const gold = (who: MadeMan) => count(who, M.gold.paint, M.gold.colour);
     expect(gold('boss')).toBeGreaterThan(gold('gunman') * 2);
+  });
+
+  it.each([
+    ['boss', -0.27, 0.5],
+    ['gunman', -0.205, 0.7],
+  ] as const)('wear trousers that part low, in a short level piece and no sharp V: %s', (who, fork, fine) => {
+    // Finer than in the game, so there are points enough to measure by.
+    const man = madeMan(who, null, fine);
+    const { position: p, skinIndex: bone } = (man.group.children[0] as THREE.SkinnedMesh).geometry
+      .attributes;
+    // The cloth over the hips is the only one that goes with bones of its own. Down to the knee it
+    // would close again, so this looks no further than a hand under the fork.
+    const lowest = (from: number, to: number) => {
+      let y = 0;
+      for (let i = 0; i < p.count; i++)
+        if (
+          bone.getY(i) >= man.bones.length &&
+          p.getX(i) >= from &&
+          p.getX(i) < to &&
+          p.getY(i) > fork - 0.07
+        )
+          y = Math.min(y, p.getY(i));
+      return y;
+    };
+    const across = [-0.021, -0.007, 0.007].map((x) => lowest(x, x + 0.014));
+    for (const y of across) expect(Math.abs(y - fork), who).toBeLessThan(0.03);
+    expect(Math.max(...across) - Math.min(...across), who).toBeLessThan(0.02);
+    expect(lowest(0.08, 0.12), who).toBeLessThan(fork - 0.055);
+    man.dispose();
+  });
+
+  it('bend that cloth at the hips: the belt stays, each thigh takes its own side', () => {
+    expect(pull(0.1, 0.1, 0, -0.2)).toEqual([0, 0]);
+    expect(pull(0.1, -0.3, 0, -0.2)).toEqual([1, 0]);
+    expect(pull(-0.1, -0.3, 0, -0.2)).toEqual([0, 1]);
+    const [left, right] = pull(0, -0.19, 0.05, -0.2);
+    expect(left).toBeCloseTo(right);
+    // What he sits on stays with the hips longer.
+    expect(pull(0.1, -0.1, -0.1, -0.2)[0]).toBeLessThan(pull(0.1, -0.1, 0.1, -0.2)[0]);
   });
 
   it('keep both feet on the floor in every stance', () => {

@@ -8,8 +8,9 @@
 import { crabYaw, goldGo } from './crab-gait';
 import { settle, withCones } from './foothold';
 import { PLAN, REST, spineAt, strideAt } from './lizard';
-import { brokeStride, paceOf } from './on-foot';
+import { brokeStride, type OnFoot, paceOf } from './on-foot';
 import { type Cut, nextWeapon, SABER, type Weapon } from './ride-saber';
+import { startRoll, stepRoll } from './roll';
 import {
   denFor,
   densOf,
@@ -337,8 +338,7 @@ export interface Ride {
     away: boolean;
   };
   /** You, off the lizard: on foot, in a jump or on a snail. `y` is where your feet are. */
-  /** `going`: seconds you have kept walking (on-foot.ts). */
-  you: { pos: Vec2; y: number; yaw: number; speed: number; going?: number };
+  you: OnFoot & { pos: Vec2; y: number; yaw: number };
   /** The wild snails, which of them you sit on, and the jump you are in. */
   wild: Wild[];
   on: number | null;
@@ -548,6 +548,15 @@ function leave(r: Ride) {
   l.up = false;
   l.claw = null;
   r.riding = false;
+}
+
+/** You, on your own feet, in a roll: nothing gets hold of you, and you don't fire. */
+export const rollingOnFoot = (r: Ride) => !r.riding && r.on === null && !r.jump && !!r.you.roll;
+
+/** Rolls the way the stick points, when you are on foot. Returns whether you did. */
+export function rollOnFoot(r: Ride, pad: RidePad): boolean {
+  if (r.riding || r.on !== null || r.jump || r.over) return false;
+  return startRoll(r.you, pad);
 }
 
 /** Climbs on, gets off, or jumps across to another mount. Returns whether anything happened. */
@@ -1232,6 +1241,8 @@ export function ambush(r: Ride, land: Land, kind: FoeKind, at: Vec2): Foe {
 
 /** Something has its jaws in you: it costs you ground, and in the game some life. */
 function bite(r: Ride, land: Land, c: Foe, cost = BITE[c.kind]) {
+  // It snaps where you were.
+  if (rollingOnFoot(r)) return;
   const { kind } = c;
   const you = youAt(r).pos;
   const d = Math.hypot(you[0] - c.pos[0], you[1] - c.pos[1]) || 1;
@@ -1528,7 +1539,8 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
     if (!r.riding) follow(r, ground, dt);
   } else {
     const you = r.you;
-    you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
+    const roll = stepRoll(you, dt);
+    if (!roll) you.yaw = wrap(you.yaw - pad.x * WALK_TURN * dt);
     const { pos: at } = you;
     const wary =
       pad.fire ||
@@ -1541,15 +1553,15 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
           Math.hypot(c.pos[0] - at[0], c.pos[1] - at[1]) < WARY,
       );
     if (wary) brokeStride(you);
-    const ahead = paceOf(you, pad, { walk: WALK, run: SPRINT_ON_FOOT }, dt);
-    you.speed = toward(you.speed, pad.y < 0 ? pad.y * WALK * 0.5 : ahead, 30 * dt);
-    const to: Vec2 = [
-      you.pos[0] + Math.sin(you.yaw) * you.speed * dt,
-      you.pos[1] + Math.cos(you.yaw) * you.speed * dt,
-    ];
+    if (!roll) {
+      const ahead = paceOf(you, pad, { walk: WALK, run: SPRINT_ON_FOOT }, dt);
+      you.speed = toward(you.speed, pad.y < 0 ? pad.y * WALK * 0.5 : ahead, 30 * dt);
+    }
+    const way = you.yaw + (roll?.turn ?? 0);
+    const by = (roll?.speed ?? you.speed) * dt;
+    const to: Vec2 = [you.pos[0] + Math.sin(way) * by, you.pos[1] + Math.cos(way) * by];
     you.pos = settle(ground, you.pos, to, 0.6, dt, 'walks');
-    if (Math.hypot(you.pos[0] - at[0], you.pos[1] - at[1]) < Math.abs(you.speed) * dt * 0.5)
-      brokeStride(you);
+    if (Math.hypot(you.pos[0] - at[0], you.pos[1] - at[1]) < Math.abs(by) * 0.5) brokeStride(you);
     you.y = land.floor(...you.pos);
     follow(r, ground, dt);
   }
@@ -1581,11 +1593,12 @@ export function stepRide(r: Ride, land: Land, given: RidePad, dt: number) {
   r.target = target?.id ?? null;
   aimGun(r, target, dt);
   r.cool = Math.max(0, r.cool - dt);
-  if (r.gun !== 'saber' && pad.fire && r.cool === 0) {
+  const fires = pad.fire && !rollingOnFoot(r);
+  if (r.gun !== 'saber' && fires && r.cool === 0) {
     shoot(r, land, r.gun, target);
     r.cool = GUNS[r.gun].every;
   }
-  slash(r, target, pad.fire, dt);
+  slash(r, target, fires, dt);
   flyBolts(r, dt);
   swipe(r, pad.fire, dt);
   spit(r, land, target, dt);

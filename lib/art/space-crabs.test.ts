@@ -257,6 +257,20 @@ describe('the guns', () => {
 });
 
 describe('the crabs', () => {
+  it('snap where you were when you roll out of the way', () => {
+    const inv = withCrabs(crab(0, 78));
+    const ship = rebelShip();
+    for (let i = 0; i < 600 && inv.crabs[0].state !== 'snap'; i++)
+      stepInvasion(inv, ship, { fire: false, steer: 0 }, 1 / 60);
+    // As if he rolled on the spot: it is still in reach.
+    ship.you.roll = { way: 'left', t: 0.4 };
+    const at = [...ship.you.pos];
+    const seen = play(inv, ship, 1, { fire: true, steer: 0 });
+    expect(seen.map((e) => e.type)).not.toContain('nip');
+    expect(seen.map((e) => e.type)).not.toContain('shot');
+    expect(ship.you.pos).toEqual(at);
+  });
+
   it('scuttle to you, snap, and only shove you back', () => {
     const inv = withCrabs(crab(0, 78));
     const ship = rebelShip();

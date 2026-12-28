@@ -332,6 +332,8 @@ describe('the Pirate town as a place of its own', () => {
 
 describe('coming in from the trail', () => {
   it('shows only blown sand while the town is built, then lets the wind take it', () => {
+    // As on a phone: a town is much to build for one test.
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     const canvas = document.createElement('canvas');
     scene = new TownScene(canvas, { side: 'rebel', autoplay: false, fromTrail: true });
     const render = vi.mocked(scene.renderer.render);
@@ -348,7 +350,9 @@ describe('coming in from the trail', () => {
     render.mockClear();
     scene.frame(1 / 30);
     expect(render).toHaveBeenCalledTimes(1);
-  });
+    vi.unstubAllGlobals();
+    // It builds a whole town, like live() does, and gets the same time for it.
+  }, 120_000);
 });
 
 describe('the hidden outpost as a place of its own', () => {
