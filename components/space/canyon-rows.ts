@@ -5,8 +5,9 @@
  */
 
 import * as THREE from 'three';
+import type { DeckLand } from '@/lib/art/race-decks';
+import { CANYON_TRACK } from '@/lib/art/race-track';
 import { MARS_GROUND } from '@/lib/art/space';
-import { CANYON_LENGTH, canyonAt, onCanyon } from '@/lib/art/space-canyon-land';
 import { LIGHT, LIGHT_LEAD, ROW_LIGHTS } from '@/lib/art/space-canyon-rows';
 import { type Rally, yourRacer } from '@/lib/art/space-rally';
 import { RUST, settle } from './canyon-mine';
@@ -14,16 +15,20 @@ import { Forge } from './copper';
 import { AIR, AIR_GLSL } from './mars-air';
 import { later } from './slices';
 
-function posts(f: Forge) {
-  for (const l of ROW_LIGHTS)
-    f.at(...l.at, canyonAt(l.s).yaw, () => {
+function posts(f: Forge, land: DeckLand, lights: typeof ROW_LIGHTS) {
+  for (const l of lights)
+    f.at(...l.at, land.at(l.s).yaw, () => {
       f.shaft([0.42, 0.24, LIGHT.high + 1], [0, -1.4, 0], 'iron', { seg: 8 });
       f.shaft([0.62, 0.5, 0.3], [0, LIGHT.high - 0.55, 0], 'copper', { seg: 10 });
       f.shaft([0.5, 0.2, 0.25], [0, LIGHT.high + 0.42, 0], 'burnt', { seg: 10 });
     });
 }
 
-export function rowsView(): {
+/** `land` is the track they stand along: the canyon's, or the Mars Rally's. */
+export function rowsView(
+  land: DeckLand = CANYON_TRACK,
+  lights = ROW_LIGHTS,
+): {
   group: THREE.Group;
   /** Runs the light ahead of you; without a race the lamps only burn low. */
   update(rally: Rally | null): void;
@@ -35,9 +40,9 @@ export function rowsView(): {
   g.index = quad.index;
   g.setAttribute('position', quad.attributes.position);
   g.setAttribute('uv', quad.attributes.uv);
-  const at = ROW_LIGHTS.flatMap((l) => [l.at[0], l.at[1] + LIGHT.high, l.at[2], l.s]);
+  const at = lights.flatMap((l) => [l.at[0], l.at[1] + LIGHT.high, l.at[2], l.s]);
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4));
-  g.instanceCount = ROW_LIGHTS.length;
+  g.instanceCount = lights.length;
   const uniforms = { ...AIR, uS: { value: 0 }, uSpeed: { value: 0 } };
   const glow = new THREE.Mesh(
     g,
@@ -48,7 +53,7 @@ export function rowsView(): {
         void main(){
           vU = uv - 0.5;
           // How far ahead of you it is, and how long ago the run passed it.
-          float ahead = mod(aAt.w - uS + ${(CANYON_LENGTH / 2).toFixed(1)}, ${CANYON_LENGTH.toFixed(1)}) - ${(CANYON_LENGTH / 2).toFixed(1)};
+          float ahead = mod(aAt.w - uS + ${(land.length / 2).toFixed(1)}, ${land.length.toFixed(1)}) - ${(land.length / 2).toFixed(1)};
           float age = ${LIGHT_LEAD.toFixed(2)} - ahead / max(uSpeed, 1.0);
           float on = step(20.0, uSpeed) * step(0.0, age);
           vPop = on * (0.75 * exp(-age * 7.0) + 0.45 * exp(-age * 1.1)) * smoothstep(1.0, 0.6, abs(age) / 3.0);
@@ -74,11 +79,11 @@ export function rowsView(): {
   );
   glow.frustumCulled = false;
   glow.renderOrder = 5;
-  glow.userData.lights = ROW_LIGHTS.length;
+  glow.userData.lights = lights.length;
   group.add(glow);
   later(() => {
     const f = new Forge(false, RUST);
-    posts(f);
+    posts(f, land, lights);
     settle(group, f, 'light row');
   });
   return {
@@ -86,7 +91,7 @@ export function rowsView(): {
     update(rally) {
       const you = rally && rally.phase !== 'grid' ? yourRacer(rally) : null;
       uniforms.uSpeed.value = you?.speed ?? 0;
-      if (you) uniforms.uS.value = onCanyon(you.pos[0], you.pos[2]).s;
+      if (you) uniforms.uS.value = land.on(you.pos[0], you.pos[2]).s;
     },
   };
 }

@@ -13,7 +13,8 @@ const find = (v: RallyView, key: string) => {
   });
   return out;
 };
-const dustOf = (v: RallyView) => find(v, 'dust')[0] as THREE.Points;
+const dustOf = (v: RallyView) =>
+  find(v, 'dust').find((o) => typeof o.userData.dust === 'number') as THREE.Points;
 const puffs = (v: RallyView) => {
   const a = dustOf(v).geometry.getAttribute('aLook');
   let n = 0;

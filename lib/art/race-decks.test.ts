@@ -57,7 +57,8 @@ describe.each([
       expect(on?.top).toBeCloseTo(y, 0);
       expect(deckUnder(track, decks, x, y - 5, z)).toBeNull();
       const { yaw } = track.at(s);
-      const w = DECK_HALF[d.kind] + 2;
+      // Not where the ship's floor goes on up its outer wall.
+      const w = (DECK_HALF[d.kind] + 2) * -(d.wall ?? -1);
       expect(deckUnder(track, decks, x + Math.cos(yaw) * w, y, z - Math.sin(yaw) * w)).toBeNull();
     }
     expect(deckUnder(track, [], 0, 0, 0)).toBeNull();
@@ -70,7 +71,7 @@ describe.each([
         const { yaw } = track.at(s);
         return deckUnder(track, decks, x + Math.cos(yaw) * w, y, z - Math.sin(yaw) * w)?.deck.id;
       };
-      const w = DECK_HALF[d.kind] + CATCH[d.kind] * 0.6;
+      const w = (DECK_HALF[d.kind] + CATCH[d.kind] * 0.6) * -(d.wall ?? -1);
       expect(wide(d.from + 6, w)).toBe(d.id);
       expect(wide(d.from + 6, -w)).toBe(d.id);
       expect(wide(d.from + DECK_RAMP, w)).toBeUndefined();

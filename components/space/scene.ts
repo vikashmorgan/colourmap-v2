@@ -1883,8 +1883,9 @@ export class SpaceScene {
   private drawRaces(dt: number) {
     const tall = this.height * RATIO_STEPS[this.budget.step];
     const on = (id: RaceTrack['id']) => (this.rally?.track.id === id ? this.rally : null);
-    this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera);
     this.canyonView?.update(on('canyon'), this.t, dt, tall, this.camera);
+    // After it: the wind is one, and blows where you race.
+    this.rallyView?.update(on('rally'), this.t, dt, tall, this.camera);
   }
 
   private draw(dt: number) {

@@ -10,14 +10,7 @@
  */
 
 import { CANYON_DECKS, type Deck, type DeckLand, deckOff, deckTop } from './race-decks';
-import {
-  CANYON_LENGTH,
-  canyonAt,
-  canyonFloor,
-  onCanyon,
-  roundCanyon,
-  type Spot3,
-} from './space-canyon-land';
+import { CANYON_LENGTH, canyonAt, canyonFloor, onCanyon, type Spot3 } from './space-canyon-land';
 
 const LAND: DeckLand = {
   length: CANYON_LENGTH,
@@ -35,16 +28,26 @@ const SILL = 5;
 export interface Hull {
   id: string;
   deck: Deck;
+  /** The track it lies on, and the side of it that stays open to pass it on the sand. */
+  land: DeckLand;
+  pass: 1 | -1;
   /** Where along the loop it begins, and how long it is. */
   from: number;
   long: number;
 }
-export const HULLS: Hull[] = CANYON_DECKS.filter((d) => d.kind === 'ship').map((deck) => ({
-  id: deck.id,
-  deck,
-  from: deck.from + HULL.ramp,
-  long: deck.to + 7 - deck.from - HULL.ramp,
-}));
+/** The hulls over a track's ship decks: the Mars Rally has its own (space-rally-ship.ts). */
+export const hullsOn = (decks: Deck[], land: DeckLand, pass: 1 | -1): Hull[] =>
+  decks
+    .filter((d) => d.kind === 'ship')
+    .map((deck) => ({
+      id: deck.id,
+      deck,
+      land,
+      pass,
+      from: deck.from + HULL.ramp,
+      long: deck.to + 7 - deck.from - HULL.ramp,
+    }));
+export const HULLS: Hull[] = hullsOn(CANYON_DECKS, LAND, 1);
 
 /** Round windows in a line along a hull: how far round it from its left side (radians), metres from
  * one to the next, and half their width. */
@@ -75,8 +78,8 @@ export const isClosed = (h: Hull, row: Row, way: number) =>
 export function hullMiddle(h: Hull, way: number): { at: Spot3; yaw: number } {
   const s = h.from + way;
   // Past the end of its deck it goes on as it was.
-  const [x, y, z] = deckTop(LAND, h.deck, Math.min(s, h.deck.to));
-  const { yaw } = canyonAt(s);
+  const [x, y, z] = deckTop(h.land, h.deck, Math.min(s, h.deck.to));
+  const { yaw } = h.land.at(s);
   const on = Math.max(0, s - h.deck.to);
   return { at: [x + Math.sin(yaw) * on, y + HULL.lift, z + Math.cos(yaw) * on], yaw };
 }
@@ -87,18 +90,20 @@ export function hullAt(h: Hull, way: number, left: number, up: number): Spot3 {
 }
 
 /** The hull a place along the loop is beside or in, `more` metres past its ends too. */
-const hullBy = (s: number, more = 0) => {
-  const at = roundCanyon(s);
-  return HULLS.find((h) => at > h.from - more && at < h.from + h.long + more);
-};
+const hullBy = (hulls: Hull[], s: number, more = 0) =>
+  hulls.find((h) => {
+    const at = round(h, s);
+    return at > h.from - more && at < h.from + h.long + more;
+  });
+const round = ({ land }: Hull, s: number) => ((s % land.length) + land.length) % land.length;
 
 /** Whether a place at a height over the desert floor is inside a hull. */
 export function inHull(s: number, off: number, y: number): boolean {
-  const h = hullBy(s);
+  const h = hullBy(HULLS, s);
   if (!h) return false;
-  const away = off - deckOff(h.deck, roundCanyon(s));
+  const away = off - deckOff(h.deck, round(h, s));
   if (Math.abs(away) > HULL.r) return false;
-  return Math.hypot(away, y - hullMiddle(h, roundCanyon(s) - h.from).at[1]) < HULL.r;
+  return Math.hypot(away, y - hullMiddle(h, round(h, s) - h.from).at[1]) < HULL.r;
 }
 
 /** Where the hulls let somebody `r` wide be: along inside when they ride its deck, round the outside
@@ -108,19 +113,20 @@ export function shipHold(
   z: number,
   r: number,
   y: number,
+  hulls = HULLS,
 ): { x: number; z: number; nx: number; nz: number; soft?: boolean } | null {
-  const { s, off } = onCanyon(x, z);
-  const h = hullBy(s, HULL.r + r);
+  const { s, off } = hulls[0].land.on(x, z);
+  const h = hullBy(hulls, s, HULL.r + r);
   if (!h) return null;
   const away = off - deckOff(h.deck, s);
   if (Math.abs(away) > HULL.r + r) return null;
-  const { yaw } = canyonAt(s);
+  const { yaw } = h.land.at(s);
   const push = (along: number, side: number, by: number) => {
     const nx = along * Math.sin(yaw) + side * Math.cos(yaw);
     const nz = along * Math.cos(yaw) - side * Math.sin(yaw);
     return { x: x + nx * by, z: z + nz * by, nx, nz };
   };
-  const top = deckTop(LAND, h.deck, Math.max(h.deck.from, Math.min(h.deck.to, s)))[1];
+  const top = deckTop(h.land, h.deck, Math.max(h.deck.from, Math.min(h.deck.to, s)))[1];
   if (y > top + HULL.lift + HULL.r) return null;
   const outer = away * (h.deck.wall ?? 0) > 0;
   if (y > top - SILL && Math.abs(away) < HULL.r - (outer ? 0.5 : 3)) {
@@ -140,16 +146,17 @@ export function shipHold(
 
 /** Where to be beside the loop's middle to pass the hulls on the sand, for somebody who would like
  * to be at `off`: on their open side. */
-export function shipLine(s: number, off: number): number {
-  const at = roundCanyon(s);
+export function shipLine(s: number, off: number, hulls = HULLS): number {
   let out = off;
-  for (const h of HULLS) {
+  for (const h of hulls) {
+    const at = round(h, s);
     const away = Math.max(h.from - at, at - h.from - h.long);
     // Early, so they pick that side of the rock fin before it too.
     if (away > 260) continue;
     const k = Math.min(1, (260 - away) / 55);
-    const clear = deckOff(h.deck, Math.max(h.deck.from, Math.min(h.deck.to, at))) + HULL.r + 14;
-    if (out < clear) out += (clear - out) * k * k * (3 - 2 * k);
+    const clear =
+      deckOff(h.deck, Math.max(h.deck.from, Math.min(h.deck.to, at))) + h.pass * (HULL.r + 14);
+    if ((clear - out) * h.pass > 0) out += (clear - out) * k * k * (3 - 2 * k);
   }
   return out;
 }

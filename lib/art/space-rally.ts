@@ -758,6 +758,9 @@ function shove(r: Rally) {
       const kb = (push * wa) / (wa + wb);
       a.pos = [a.pos[0] - dx * ka, a.pos[1], a.pos[2] - dz * ka];
       b.pos = [b.pos[0] + dx * kb, b.pos[1], b.pos[2] + dz * kb];
+      // Shoved up a slope, never into it.
+      for (const c of [a, b])
+        c.pos[1] = Math.max(c.pos[1], restAt(r.track, c.id, c.pos[0], c.pos[2]));
       if ((a.id === 'you' || b.id === 'you') && near - d > 0.6)
         r.events.push({ type: 'bump', pos: [...a.pos] });
     }

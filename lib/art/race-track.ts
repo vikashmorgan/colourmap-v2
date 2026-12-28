@@ -33,6 +33,7 @@ import {
   rallyFloor,
   rallySolids,
 } from './space-rally-land';
+import { RALLY_PACE, wreckHold, wreckLine } from './space-rally-ship';
 import { worksSolids } from './space-rally-works';
 
 export interface TrackGate {
@@ -100,6 +101,7 @@ export const RALLY_TRACK: RaceTrack = {
   gate: 'Gate',
   hot: 'Magma fills your flame',
   back: 'Turn back to the flags',
+  last: 'Last lap. The wind rises',
   length: COURSE_LENGTH,
   gates: GATES,
   rivals: ['rust', 'ox', 'needle'],
@@ -108,8 +110,10 @@ export const RALLY_TRACK: RaceTrack = {
   at: courseAt,
   on: onCourse,
   floor: rallyFloor,
-  hug: 62,
-  pull: 33,
+  // As far off the dunes as at full speed, so a little longer in the air.
+  pace: RALLY_PACE,
+  hug: 40,
+  pull: 21,
   water: lakeAt,
   level: LAKE.level,
   hotAt,
@@ -120,6 +124,9 @@ export const RALLY_TRACK: RaceTrack = {
     ...rallyCrystalSolids(ground),
   ],
   decks: RALLY_DECKS,
+  hold: wreckHold,
+  // Lanes count to the right, the loop's sides to the left.
+  line: (s, lane) => -wreckLine(s, -lane),
 };
 
 export const CANYON_TRACK: RaceTrack = {
