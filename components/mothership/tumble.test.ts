@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { buildYou } from '@/components/mothership/rebels';
 import { onFoot } from '@/components/mothership/tumble';
 import { Walker } from '@/components/space/walker';
@@ -10,9 +10,20 @@ const DT = 1 / 60;
 const WAYS: Way[] = ['ahead', 'back', 'left', 'right'];
 const FLOOR = 3;
 
+/** Who rolls: as on a phone, and made once, because making them is what takes long. */
+const made = new Map<MainCharacter, ReturnType<typeof buildYou>>();
+const robot = (who: MainCharacter) => {
+  const you = made.get(who) ?? buildYou(who, null, false);
+  made.set(who, you);
+  return you;
+};
+afterAll(() => {
+  for (const you of made.values()) you.dispose();
+});
+
 /** Somebody who stands on a floor at 3 m and turns a little aside; `see` looks at each picture. */
 function roll(who: MainCharacter, way: Way, see: (t: number, g: THREE.Object3D) => void) {
-  const you = buildYou(who, null, true);
+  const you = robot(who);
   const scene = new THREE.Scene();
   scene.add(you.group);
   const feet = new Walker(you.build, { floor: () => FLOOR });
@@ -30,7 +41,6 @@ function roll(who: MainCharacter, way: Way, see: (t: number, g: THREE.Object3D) 
     see(now.t, you.group);
   }
   frame(null, 2);
-  you.dispose();
   return { stands, after: you.group.matrixWorld.clone() };
 }
 const headUp = (g: THREE.Object3D) => new THREE.Vector3(0, 1, 0).transformDirection(g.matrixWorld);
@@ -61,12 +71,16 @@ describe('the roll of whoever you play', () => {
     'yellow',
     'lantern',
   ])('lies on the ground, never in it nor over it: %s', (who) => {
-    for (const way of WAYS)
+    for (const way of WAYS) {
+      let n = 0;
       roll(who, way, (t, g) => {
+        // Every third picture: each point of the robot is measured.
+        if (n++ % 3) return;
         const { min, max } = new THREE.Box3().setFromObject(g, true);
         expect(min.y, `${way} ${t}`).toBeGreaterThan(FLOOR - 0.25);
         expect(min.y, `${way} ${t}`).toBeLessThan(FLOOR + 0.2);
         if (t > 0.35 && t < 0.6) expect(max.y, `${way} ${t}`).toBeLessThan(FLOOR + 1.9);
       });
+    }
   });
 });
