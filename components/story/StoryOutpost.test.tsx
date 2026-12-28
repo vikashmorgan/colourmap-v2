@@ -17,6 +17,7 @@ class FakeScene {
   onStage: (stage: string) => void = () => {};
   answer = vi.fn();
   goOn = vi.fn();
+  roll = vi.fn();
   turnHead = vi.fn();
   resize = vi.fn();
   dispose = vi.fn();
@@ -64,6 +65,16 @@ describe('the hidden outpost in the story', () => {
     expect(screen.queryByRole('meter')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     expect(calls.onLeave).toHaveBeenCalled();
+  });
+
+  it('rolls while you walk, and has no Roll button in a talk', async () => {
+    const s = await mount();
+    show(s);
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(s.roll).toHaveBeenCalledTimes(2);
+    show(s, { stage: 'keeper' });
+    expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
   });
 
   it('walks and runs, by thumb and by key, and turns your head', async () => {

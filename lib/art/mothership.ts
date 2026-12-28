@@ -15,8 +15,9 @@
  * space.
  */
 
-import { brokeStride, paceOf } from './on-foot';
+import { brokeStride, type OnFoot, paceOf } from './on-foot';
 import { PIRATES, type PirateId } from './pirates';
+import { stepRoll } from './roll';
 
 export type Vec2 = [number, number];
 
@@ -61,14 +62,11 @@ export interface Thing {
   label: string;
 }
 
-export interface Walker {
+export interface Walker extends OnFoot {
   pos: Vec2;
   y: number;
-  /** Facing (0 looks along +z) and walking speed now. */
+  /** Facing (0 looks along +z). */
   yaw: number;
-  speed: number;
-  /** Seconds you have kept going (on-foot.ts). */
-  going?: number;
 }
 
 export interface Ship {
@@ -424,12 +422,16 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
     if (was < LAUNCH_TIME && ship.launch >= LAUNCH_TIME) ship.events.push({ type: 'launched' });
     return;
   }
-  you.yaw -= pad.x * TURN * dt;
-  const ahead = paceOf(you, pad, { walk: WALK, run: RUN }, dt);
-  const want = pad.y > 0 ? ahead : pad.y * WALK;
-  you.speed += (want - you.speed) * Math.min(1, dt * 8);
-  const step = you.speed * dt;
-  const fwd: Vec2 = [Math.sin(you.yaw), Math.cos(you.yaw)];
+  const roll = stepRoll(you, dt);
+  if (!roll) {
+    you.yaw -= pad.x * TURN * dt;
+    const ahead = paceOf(you, pad, { walk: WALK, run: RUN }, dt);
+    const want = pad.y > 0 ? ahead : pad.y * WALK;
+    you.speed += (want - you.speed) * Math.min(1, dt * 8);
+  }
+  const step = (roll?.speed ?? you.speed) * dt;
+  const way = you.yaw + (roll?.turn ?? 0);
+  const fwd: Vec2 = [Math.sin(way), Math.cos(way)];
   const tryMove = (to: Vec2) => {
     if (gateBlocks(ship, you.pos, to) || bumps(ship, you.pos, to)) return false;
     const g = groundAt(ship, to, you.y);
@@ -444,7 +446,7 @@ export function stepShip(ship: Ship, pad: Pad, dt: number) {
     const from = you.pos;
     if (!tryMove([to[0], you.pos[1]])) tryMove([you.pos[0], to[1]]);
     const gone = Math.hypot(you.pos[0] - from[0], you.pos[1] - from[1]);
-    if (gone < Math.abs(step) * 0.5) {
+    if (!roll && gone < Math.abs(step) * 0.5) {
       brokeStride(you);
       // Against a wall you walk, never sprint, on the spot.
       you.speed = Math.sign(you.speed) * Math.min(Math.abs(you.speed), WALK);

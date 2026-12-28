@@ -1,7 +1,7 @@
 /**
  * Crocodile Jack (docs/specs/drive-crocodile-jack.md), the other great boss of Mars beside the Robot
  * Mafia's Don: fat, strong and pleased about it. Taken from Billy the Pineapple's comic, page "Jack
- * Before The Day Begins": the black fur, the flowered shirt, the gold J on its chain, the cigar.
+ * Before The Day Begins": the black fur, the flowered shirt, the gold on its chain, the cigar.
  * Asked 2026-12-27: "a fat crocodile gangster with golden chain", "that's exactly the guy I want".
  *
  * He stands on the same bones as the gang (components/tower/robots.ts), so whatever moves them moves
@@ -56,6 +56,9 @@ const FRAME: Frame = {
 /* ── Fur ──────────────────────────────────────────────────── */
 
 const [ROOT, TIP] = [C('#040404'), C('#15100d')];
+/** How richly he is made: for a phone, for a computer, or for a picture of him alone. */
+type Grade = 0 | 1 | 2;
+const FULL = 2;
 /** A coat of hair on a solid, over a skin already as dark as its roots. */
 function fur(
   m: Smith,
@@ -65,22 +68,22 @@ function fur(
   hairs: number,
   long: number,
   way: (p: THREE.Vector3) => THREE.Vector3,
-  fine: boolean,
+  grade: Grade,
 ) {
   const skin = skinOf(f, lo, hi, h * 1.6);
   const coat = furOn(
     skin,
     {
-      count: fine ? hairs : hairs * 0.45,
+      count: hairs * [0.45, 1.9, 1][grade],
       long: (_, r) => long * (0.55 + 0.75 * r),
       // Black, with one hair in six gone brown at the tip so the light finds it.
       tint: (_, u, r) => ROOT.clone().lerp(TIP, u * u * (r > 0.83 ? 1.5 : 0.42)),
       lay: (p) => way(p),
-      wide: fine ? 0.0034 : 0.0052,
+      wide: [0.0052, 0.003, 0.0034][grade],
       lift: 0.75,
       seed: 7 + hairs,
     },
-    fine,
+    grade === FULL,
   );
   m.add(coat, JACK.fur, undefined, 1, coat.attributes.color.array as Float32Array);
   m.add(skin, { colour: '#0a0807', paint: JACK.wool.paint });
@@ -151,7 +154,7 @@ function shirt(m: Smith, h: number) {
   });
 }
 
-/** Thick gold on his chest: one plain chain, and one with his letter. */
+/** Thick gold on his chest: one plain chain, and one with a coin. */
 function gold(m: Smith) {
   const chain = (wide: number, low: number, link: number, out: number) => {
     const pts = Array.from({ length: 23 }, (_, i) => {
@@ -167,22 +170,29 @@ function gold(m: Smith) {
   const at = leaves(TORSO, V(0, 0.13, 0), V(0, 0, 1), 0.8);
   m.at(at.add(V(0, 0, 0.03)), [-0.12, 0, 0], () => {
     m.at(V(0, 0.082, -0.002), [0, PI / 2, 0], () => m.ring(0.02, 0.0065, JACK.gold));
-    // J.
-    m.bar(V(-0.05, 0.055, 0), V(0.05, 0.055, 0), 0.0135, 0.0135, JACK.gold);
-    m.tube(
-      [
-        V(0.012, 0.055, 0),
-        V(0.012, 0.0, 0),
-        V(0.01, -0.045, 0),
-        V(-0.018, -0.074, 0),
-        V(-0.05, -0.058, 0),
-        V(-0.06, -0.026, 0),
-      ],
-      0.0155,
-      JACK.gold,
-      { seg: 40, sides: 12 },
-    );
-    m.ball(0.0155, JACK.gold, V(-0.06, -0.026, 0));
+    // One heavy coin: a raised rim and a ring of pearls round a plain, rounded field.
+    m.at(V(0, 0, 0), [PI / 2, 0, 0], () => {
+      m.turned(
+        [
+          [0, -0.011],
+          [0.082, -0.011],
+          [0.088, -0.006],
+          [0.088, 0.008],
+          [0.084, 0.013],
+          [0.076, 0.013],
+          [0.072, 0.004],
+          [0.05, 0.012],
+          [0.025, 0.0165],
+          [0, 0.018],
+        ],
+        JACK.gold,
+        48,
+      );
+    });
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * PI * 2;
+      m.ball(0.0034, JACK.gold, V(Math.cos(a) * 0.064, Math.sin(a) * 0.064, 0.008));
+    }
   });
 }
 
@@ -236,7 +246,7 @@ const SKIRT: Solid = (x, y, z) => {
 };
 const down = (p: THREE.Vector3) => V(p.x * 0.25, -1, p.z * 0.2);
 
-function coat(m: Smith, h: number, fine: boolean) {
+function coat(m: Smith, h: number, grade: Grade) {
   m.on(CHEST, () => {
     fur(
       m,
@@ -249,7 +259,7 @@ function coat(m: Smith, h: number, fine: boolean) {
       26000,
       0.05,
       down,
-      fine,
+      grade,
     );
     fur(
       m,
@@ -263,7 +273,7 @@ function coat(m: Smith, h: number, fine: boolean) {
       0.082,
       // Out from the opening, and down.
       (p) => V(Math.sign(p.x) * 0.75, -0.7, p.z > 0.1 ? 0.25 : -0.6),
-      fine,
+      grade,
     );
   });
   m.on(HIPS, () =>
@@ -278,7 +288,7 @@ function coat(m: Smith, h: number, fine: boolean) {
       34000,
       0.055,
       down,
-      fine,
+      grade,
     ),
   );
 }
@@ -428,7 +438,7 @@ function cigar(m: Smith, at: THREE.Vector3, way: number) {
   });
 }
 
-function sleeve(m: Smith, i: number, h: number, fine: boolean) {
+function sleeve(m: Smith, i: number, h: number, grade: Grade) {
   const s = sides[i];
   const { upper, fore } = FRAME.arms[i];
   const bone = LIMBS + i * 3;
@@ -448,7 +458,7 @@ function sleeve(m: Smith, i: number, h: number, fine: boolean) {
       15000,
       0.045,
       () => V(0, -1, 0),
-      fine,
+      grade,
     );
   });
   m.on(bone + 1, () => {
@@ -468,7 +478,7 @@ function sleeve(m: Smith, i: number, h: number, fine: boolean) {
       14000,
       0.05,
       () => V(0, -1, 0),
-      fine,
+      grade,
     );
     // The wrist: a flowered cuff, and a watch on the left or a bracelet on the right.
     m.bar(V(0, -fore * 0.7, 0), V(0, -fore * 0.9, 0), 0.08, 0.077, JACK.shirt, 24);
@@ -663,17 +673,18 @@ function tail(m: Smith, h: number) {
 }
 
 function jack(m: Smith) {
-  const fine = m.fine > 0.6;
+  const grade: Grade = m.fine > 0.8 ? FULL : m.fine > 0.6 ? 1 : 0;
+
   /** A cell of his skin (m, in a man's size). */
-  const h = fine ? 0.0085 : 0.036;
-  m.on(HEAD, () => jackHead(m, fine ? 0.007 : 0.024));
+  const h = [0.036, 0.02, 0.0085][grade];
+  m.on(HEAD, () => jackHead(m, [0.024, 0.0135, 0.007][grade]));
   m.on(CHEST, () => {
     shirt(m, h);
     gold(m);
   });
-  coat(m, h, fine);
+  coat(m, h, grade);
   sides.forEach((_, i) => {
-    sleeve(m, i, h, fine);
+    sleeve(m, i, h, grade);
   });
   trousers(m, h);
   tail(m, h);

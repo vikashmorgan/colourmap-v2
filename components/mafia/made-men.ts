@@ -197,51 +197,93 @@ interface Legs {
   /** Trouser half-widths: hip, knee, hem. */
   wide: [number, number, number];
   seat: P3;
+  /** Where the legs part, under the hips. */
+  fork: number;
   coat: Coat;
   shoe: number;
   spats: boolean;
 }
 
+/**
+ * The seat of the trousers. The cloth stays whole down to `fork` and ends there in a short level piece,
+ * like jeans, not pulled up into a V (asked 2026-12-27: "a bit of a horizontal line … a little horizontal
+ * gap that's a bit lower"). It narrows on the way down, so that it runs into the thighs with no edge.
+ */
+function seatOf(F: Frame, L: Legs): Solid {
+  const w = L.wide[0];
+  const [rx, ry, rz] = L.seat;
+  const cloth: Solid = (x, y, z) => {
+    const u = smooth(0, L.fork, y);
+    const [a, b] = [rx + (F.hip.x - rx) * u, rz + (w * 0.86 - rz) * u];
+    return (
+      (((Math.abs(x) / a) ** 2.6 + (Math.abs(z) / b) ** 2.6) ** (1 / 2.6) - 1) * Math.min(a, b)
+    );
+  };
+  const cut: Solid = (x, y, z) => carve(carve(cloth(x, y, z), L.fork - y, 0.012), y - ry, 0.03);
+  return body([
+    [cut, 0],
+    [rod([-F.hip.x, F.hip.y - 0.02, 0], [F.hip.x, F.hip.y - 0.02, 0], w * 0.98), 0.03],
+  ]);
+}
+/** Half as wide as the level piece between the legs is. */
+const LEVEL = 0.026;
+
+/** How much of the cloth at a point goes with the left thigh and with the right; the rest stays put. */
+export function pull(x: number, y: number, z: number, fork: number): [number, number] {
+  // What he sits on stays with the hips longer than the front does.
+  const behind = smooth(0.02, -0.07, z);
+  const thigh = smooth(0.03 + behind * (fork * 0.5 - 0.03), fork * (0.9 + 0.25 * behind), y);
+  // The middle goes half with both, down to where they part.
+  const apart = Math.max(smooth(0, 0.09, Math.abs(x)), smooth(fork - 0.005, fork - 0.03, y));
+  const other = 0.3 * thigh * (1 - apart);
+  const own = thigh * apart + other;
+  return x > 0 ? [own, other] : [other, own];
+}
+
 function trousers(m: Smith, F: Frame, L: Legs, h: number) {
   const [w0, w1, w2] = L.wide;
-  const seat = body([
-    [egg([0, -0.0, 0], L.seat), 0],
-    [rod([-F.hip.x, F.hip.y - 0.02, 0], [F.hip.x, F.hip.y - 0.02, 0], w0 * 0.98), 0.06],
-  ]);
-  const b = L.seat[0] + 0.1;
-  m.on(HIPS, () =>
-    wool(
-      m,
-      seat,
-      [
-        [-b - 0.1, -0.32, -b],
-        [b + 0.1, 0.24, b],
-      ],
-      h * 1.5,
-      L.coat,
-      round(L.seat[0]),
-    ),
-  );
   /** A pressed crease, ahead and behind. */
   const pressed =
     (f: Solid): Solid =>
     (x, y, z) =>
       f(x, y, z) - 0.013 * Math.exp(-((x / 0.022) ** 2));
-  sides.forEach((s, i) => {
-    const bone = LEGS + i * 3;
-    m.on(bone, () =>
+  const thigh = pressed(rod([0, 0, 0], [0, -F.thigh, 0], w0, w1));
+  // A little flat on the inside at the top, which leaves room for the other one.
+  const inner: Solid = (x, y, z) =>
+    carve(
+      thigh(Math.abs(x) - F.hip.x, y - F.hip.y, z),
+      LEVEL - Math.abs(x) - 0.05 * smooth(-0.28, -0.44, y),
+      0.012,
+    );
+  // Seat and thighs are one cloth, which bends at the hips.
+  const hips = body([
+    [seatOf(F, L), 0],
+    [inner, 0.03],
+  ]);
+  const b = L.seat[0] + 0.1;
+  const ways = sides.map((s, i) => m.along(LEGS + i * 3, V(-F.hip.x * s, -F.hip.y, 0)));
+  m.soft(
+    HIPS,
+    ways,
+    (x, y, z) => pull(x, y, z, L.fork),
+    () =>
       wool(
         m,
-        pressed(rod([0, 0.0, 0], [0, -F.thigh, 0], w0, w1)),
+        hips,
         [
-          [-w0 - 0.04, -F.thigh - w1 - 0.02, -w0 - 0.04],
-          [w0 + 0.04, w0 + 0.02, w0 + 0.04],
+          [-b - 0.1, F.hip.y - F.thigh - w1 - 0.02, -b],
+          [b + 0.1, 0.24, b],
         ],
         h * 1.4,
         L.coat,
-        round(w1),
+        (x, y, z) => round(w1)(Math.abs(x) - F.hip.x, y, z),
       ),
-    );
+  );
+  // Under it he is round, for when he crouches and the cloth folds.
+  const [rx, ry, rz] = L.seat;
+  m.on(HIPS, () => m.ball(1, M.black, V(0, -0.01, 0), V(rx * 0.93, ry * 0.95, rz * 0.9)));
+  sides.forEach((s, i) => {
+    const bone = LEGS + i * 3;
     m.on(bone + 1, () => {
       const hem = -F.shin * 0.93;
       const leg = pressed(rod([0, 0, 0], [0, -F.shin, 0], w1, w2));
@@ -747,7 +789,14 @@ function boss(m: Smith, F: Frame) {
   trousers(
     m,
     F,
-    { wide: [0.152, 0.118, 0.108], seat: [0.3, 0.19, 0.245], coat: M.suit, shoe: 1.5, spats: true },
+    {
+      wide: [0.152, 0.118, 0.108],
+      seat: [0.3, 0.19, 0.245],
+      fork: -0.27,
+      coat: M.suit,
+      shoe: 1.5,
+      spats: true,
+    },
     h,
   );
   m.on(LIMBS + 5, () => armed(m, BOSS_HAND, BOSS_GUN, M.gold));
@@ -812,7 +861,14 @@ function gunmanChest(m: Smith, h: number) {
     [0.32, 0.6, 0.27],
   ];
   m.on(CHEST, () => {
-    plain(m, (x, y, z) => Math.max(LEAN(x, y, z), -0.14 - y), box3, h * 1.2, M.shirt);
+    // Tucked in: behind, it ends under the waistcoat, also when he bends.
+    plain(
+      m,
+      (x, y, z) => Math.max(LEAN(x, y, z), (z < 0 ? -0.07 : -0.14) - y),
+      box3,
+      h * 1.2,
+      M.shirt,
+    );
     collarAndTie(m, LEAN, [0.505, 0.012, 0.074], M.ribbon, [0.027, 0.12], h * 0.85);
     wool(m, VEST, box3, h * 0.9, M.suit, round(0.2));
     const on: Solid = (x, y, z) => LEAN(x, y, z) - 0.015;
@@ -962,7 +1018,8 @@ function gunman(m: Smith, F: Frame) {
     F,
     {
       wide: [0.1, 0.082, 0.082],
-      seat: [0.18, 0.15, 0.142],
+      seat: [0.18, 0.15, 0.136],
+      fork: -0.205,
       coat: M.black,
       shoe: 1.18,
       spats: false,

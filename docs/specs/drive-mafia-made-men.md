@@ -17,10 +17,12 @@ Vikash, 2026-12-27, after seeing Crocodile Jack next to today's Boss:
 - The Boss: as big as before. Double-breasted black suit, dark red tie, black overcoat over his shoulders, round gold sunglasses, two-colour shoes, one heavy gold chain. His Tommy gun is trimmed in gold.
 - The gunman: leaner. Black waistcoat, white sleeves rolled above bare iron forearms, black tie, square black sunglasses, a watch chain. His Tommy gun is plain steel.
 - The Tommy gun: walnut stock and two grips, finned barrel, slotted brake, round drum with its winding key. The drum's flat face looks the way the gun does.
+- Their trousers (asked 2026-12-27, for all trousers in the game: the middle was "a bit too high and too V-shaped", it should be "a bit of a horizontal line … a bit lower", "that jeans shape"): the cloth stays whole down to a short level piece between the legs. Not baggier.
 
 ## How they are built
 
 - `components/mafia/`: `tommy.ts` (the gun), `heads.ts`, `made-men.ts` (clothes, arms, stances), `skin.ts` (one skin draws all of it).
+- Seat and thighs are one cloth that bends at the hips (`Smith.soft` in `components/tower/smith.ts`).
 - They stand on the gang's bones, so whatever moves the gang can move them.
 - `madeMan(who, env, fine)`: `fine` 1 is for a portrait, 0.4 for a phone (under 100,000 triangles each, one drawing).
 - Stances: `easy`, `ready`, `aim`. `take(robot, who, stance)` puts the left hand exactly on the front grip when the gun takes two hands.

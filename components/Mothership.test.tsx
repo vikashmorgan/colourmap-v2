@@ -49,6 +49,7 @@ class FakeScene {
   status() {
     return { atPod: true, armed: this.armed };
   }
+  roll = vi.fn();
   swapGun() {
     this.swaps++;
   }
@@ -262,6 +263,17 @@ describe('Mothership', () => {
     expect(s.fire).toBe(false);
     fireEvent.click(screen.getByTestId('gun'));
     expect(s.swaps).toBe(1);
+  });
+
+  it('rolls by button and by key, and changes the ship with other keys', async () => {
+    const s = await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    fireEvent.keyDown(window, { key: 'r', repeat: true });
+    expect(s.roll).toHaveBeenCalledTimes(2);
+    expect(s.kind).not.toBe('dart');
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(s.kind).toBe('dart');
   });
 
   it('shows the ship picker or the gun by your ship, never both', async () => {

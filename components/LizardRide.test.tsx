@@ -15,6 +15,7 @@ class FakeScene {
   leap = vi.fn();
   swapGun = vi.fn();
   standUp = vi.fn();
+  roll = vi.fn();
   kickflip = vi.fn();
   boost = vi.fn();
   breathe = vi.fn();
@@ -180,6 +181,17 @@ describe('LizardRide', () => {
     expect(screen.getByRole('button', { name: 'Jump on the lizard' })).toBeDefined();
     expect(screen.getByTestId('boost')).toBeDefined();
     for (const id of ['stand', 'leap', 'flip']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('rolls on foot, by the button and by the key that stands the lizard up', async () => {
+    const s = await mount();
+    expect(screen.queryByRole('button', { name: 'Roll' })).toBeNull();
+    s.now = { riding: false };
+    act(() => s.onStatus(status({ riding: false })));
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(s.roll).toHaveBeenCalledTimes(2);
+    expect(s.standUp).not.toHaveBeenCalled();
   });
 
   it('stands the lizard up, boosts and kickflips, by button and by key', async () => {

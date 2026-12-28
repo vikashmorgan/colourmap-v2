@@ -11,28 +11,41 @@ import { MENU_HREF } from '@/lib/art/space-robots';
 import {
   type Answer,
   CLIMB,
+  JACK_MET,
   ROAD,
+  SOUTH,
   STEP_NAMES,
   type Step,
   stretchOf,
-  TOWER_WON,
 } from '@/lib/art/story';
 import { tap } from '@/lib/hooks/tap';
 import { further, loadStory, meetStory, type StorySave, saveStory } from '@/lib/story-save';
 import CoverFight from './CoverFight';
+import JackLake from './JackLake';
 import { AMBER, CREAM, ink, pill, Stage } from './story/hud';
 import StoryDesert from './story/StoryDesert';
 import StoryFight from './story/StoryFight';
 import StoryOutpost from './story/StoryOutpost';
 import { Score } from './story/score';
 
-type Phase = 'wait' | 'title' | 'fight' | 'desert' | 'outpost' | 'road' | 'tower' | 'end';
+type Phase =
+  | 'wait'
+  | 'title'
+  | 'fight'
+  | 'desert'
+  | 'outpost'
+  | 'road'
+  | 'tower'
+  | 'south'
+  | 'lake'
+  | 'end';
 /** Where a step is played. */
 const phaseOf = (step: Step): Phase => {
   if (step === 'fight') return 'fight';
   if (step === 'outpost') return 'outpost';
   if (step === 'tower') return 'road';
-  if (step === 'done') return 'end';
+  if (step === 'lake') return 'south';
+  if (step === 'guest') return 'end';
   return stretchOf(step) > 0 ? 'tower' : 'desert';
 };
 /** One picture of the wide view, behind the first and the last screen. */
@@ -233,7 +246,22 @@ export default function StoryMode({
         onStage={(n) => reached(CLIMB[n])}
         onLeave={leave}
         onDone={() => {
-          reached('done');
+          reached('lake');
+          setPhase('south');
+        }}
+      />
+    );
+
+  if (phase === 'lake')
+    return (
+      <JackLake
+        who="yellow"
+        told={at.current?.who ?? 'unknown'}
+        score={score.current}
+        onLeave={leave}
+        onDone={() => {
+          reached('guest');
+          hush();
           setPhase('end');
         }}
       />
@@ -241,28 +269,26 @@ export default function StoryMode({
 
   if (phase === 'road')
     return (
-      <Stage>
-        <div aria-hidden style={behind} />
-        <section style={page}>
-          <div style={{ width: '100%', maxWidth: 360, display: 'grid', gap: 16 }}>
-            {ROAD.map((text) => (
-              <p key={text} style={{ margin: 0, fontSize: 20, lineHeight: 1.5 }}>
-                {text}
-              </p>
-            ))}
-            <button
-              type="button"
-              {...tap(() => {
-                score.current?.dispose();
-                setPhase('tower');
-              })}
-              style={{ ...main, marginTop: 16 }}
-            >
-              Go up the mountain
-            </button>
-          </div>
-        </section>
-      </Stage>
+      <Words
+        text={ROAD}
+        go="Go up the mountain"
+        onGo={() => {
+          score.current?.dispose();
+          setPhase('tower');
+        }}
+      />
+    );
+  if (phase === 'south')
+    return (
+      <Words
+        text={SOUTH}
+        go="Go to the lake"
+        onGo={() => {
+          hush();
+          score.current?.start();
+          setPhase('lake');
+        }}
+      />
     );
 
   const end = phase === 'end';
@@ -276,7 +302,7 @@ export default function StoryMode({
             {end ? 'To be continued' : 'Story'}
           </h1>
           <p style={{ margin: '0 0 16px', fontSize: 20, lineHeight: 1.5 }}>
-            {end ? TOWER_WON : 'He comes down on Mars with a man’s memories and no name.'}
+            {end ? JACK_MET : 'He comes down on Mars with a man’s memories and no name.'}
           </p>
           {error && (
             <p role="alert" style={{ margin: 0, fontSize: 16 }}>
@@ -321,6 +347,27 @@ export default function StoryMode({
           >
             Main menu
           </Link>
+        </div>
+      </section>
+    </Stage>
+  );
+}
+
+/** A page of words between two places, and the way on. */
+function Words({ text, go, onGo }: { text: string[]; go: string; onGo: () => void }) {
+  return (
+    <Stage>
+      <div aria-hidden style={behind} />
+      <section style={page}>
+        <div style={{ width: '100%', maxWidth: 360, display: 'grid', gap: 16 }}>
+          {text.map((line) => (
+            <p key={line} style={{ margin: 0, fontSize: 20, lineHeight: 1.5 }}>
+              {line}
+            </p>
+          ))}
+          <button type="button" {...tap(onGo)} style={{ ...main, marginTop: 16 }}>
+            {go}
+          </button>
         </div>
       </section>
     </Stage>
