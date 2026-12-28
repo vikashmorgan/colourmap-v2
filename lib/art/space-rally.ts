@@ -15,12 +15,12 @@ import { CLIFF_GAP } from './mars-towns';
 import { bowled, DECK_HALF, deckAt, deckOff, deckRise, deckUnder, type OnDeck } from './race-decks';
 import { RALLY_TRACK, type RaceTrack, type RivalId } from './race-track';
 import {
-  asks,
   CROUCH_TIME,
   type Flow,
   fadeFlow,
   fadeSling,
   flowPace,
+  HARD,
   hillPace,
   holdUp,
   hopOf,
@@ -28,12 +28,10 @@ import {
   newFlow,
   offWall,
   REAL_JUMP,
-  ROUGH,
   swungOff,
-  TRICK_DONE,
-  TRICK_FLAME,
-  TRICK_NAMES,
-  TRICK_TIME,
+  TUMBLE_TIME,
+  type TumbleKind,
+  thrown,
 } from './ride-flow';
 import { AIR_STEER, leanTo, swingTo } from './ship-feel';
 import {
@@ -162,7 +160,8 @@ const SWING = { pull: 105, calm: 0.45 };
  * much a round trough's walls count anywhere; and how much of a bend a trough steers for you: the rest
  * carries you up its outer wall. */
 const BEND = { from: 0.0012, full: 0.0028, trough: 0.45, steers: 0.55 };
-/** A swing off a wall that pays this much (m/s) is told, and counts for your flow. */
+/** A swing off a wall that pays this much (m/s, before the track's own pace) is told, and counts for
+ * your flow. */
 const SWUNG = 7;
 /** Seconds off a lip in which letting go of the crouch still throws you up. */
 const LATE_HOP = 0.25;
@@ -213,7 +212,7 @@ export interface Racer {
   done: number | null;
   /** The pipe or high road it rides on now, or null. */
   deck: string | null;
-  /** Crouch, tricks and flow (ride-flow.ts): only yours ever changes. */
+  /** Crouch, tumbles and flow (ride-flow.ts): only yours ever changes. */
   flow: Flow;
 }
 
@@ -356,25 +355,38 @@ export function entersCanyon(before: Vec3, now: Vec3): boolean {
   );
 }
 
+/** Metres of track from the gate before one to it. */
+function gapTo(t: RaceTrack, gate: number): number {
+  const before = t.gates[(gate + RALLY_GATES - 1) % RALLY_GATES].s;
+  return (((t.gates[gate].s - before) % t.length) + t.length) % t.length;
+}
+
 /** Metres of race behind a racer: the gates it has passed, and the way since the last. */
 function wayOf(t: RaceTrack, c: Racer): number {
-  const gap = t.length / RALLY_GATES;
+  const gap = gapTo(t, c.next);
   const to = t.on(c.pos[0], c.pos[2]).s;
   const ahead = (((t.gates[c.next].s - to) % t.length) + t.length) % t.length;
   // Past a gate it missed, it has gained nothing.
   const since = c.passed === 0 ? -Math.min(ahead, gap) : gap - Math.min(ahead, gap);
-  return Math.max(0, c.passed - 1) * gap + since;
+  const past = Math.max(0, c.passed - 1);
+  const [last, first] = [t.gates[past % RALLY_GATES].s, t.gates[0].s];
+  const lap = (((last - first) % t.length) + t.length) % t.length;
+  return Math.floor(past / RALLY_GATES) * t.length + lap + since;
 }
 
 /** The deck of the track a racer is on, or comes down onto. */
 const deckOf = (track: RaceTrack, x: number, y: number, z: number, on: boolean): OnDeck | null =>
   track.decks ? deckUnder(track, track.decks, x, y - MARS_GROUND, z, on ? 3.5 : 1.6) : null;
 
-/** Your jumps, tricks and pipes, before you are moved: how the pad changes how you fly. */
+/** Your jumps, tumbles and pipes, before you are moved: how the pad changes how you fly. */
 function ride(r: Rally, c: Racer, pad: Pad, dt: number) {
   const f = c.flow;
-  const trick = asks(f, pad);
   fadeFlow(f, dt);
+  if (f.tumble) {
+    // Down before it is through, it comes upright quickly.
+    f.tumble.u += (dt / TUMBLE_TIME) * (c.air ? 1 : 2.5);
+    if (f.tumble.u >= 1) f.tumble = null;
+  }
   if (c.air) {
     f.aloft += dt;
     // Let go a moment after the lip still counts; later it is only standing up again.
@@ -382,10 +394,6 @@ function ride(r: Rally, c: Racer, pad: Pad, dt: number) {
       if (f.aloft < LATE_HOP) hop(r, c);
       else f.crouch = 0;
     }
-    if (!f.trick && trick) f.trick = { kind: trick, u: 0 };
-    if (!f.trick) return;
-    f.trick.u += dt / TRICK_TIME;
-    if (f.trick.u >= 1) landTrick(r, c);
     return;
   }
   // Crouch while you hold it, and up when you let go.
@@ -410,32 +418,26 @@ function hop(r: Rally, c: Racer) {
   c.pos = [c.pos[0], c.pos[1] + 0.1, c.pos[2]];
   r.events.push(say('hop'));
 }
-/** A trick brought all the way round: flame, and one more in a row. */
-function landTrick(r: Rally, c: Racer) {
+/** A wall met hard: up off the ground and over, your flow gone. It never holds you there. */
+function throwOver(r: Rally, c: Racer, kind: TumbleKind) {
   const f = c.flow;
-  if (!f.trick) return;
-  f.tricks++;
-  c.tank = Math.min(1, c.tank + TRICK_FLAME);
-  keepUp(f);
-  r.events.push(
-    say('trick', `${TRICK_NAMES[f.trick.kind]}${f.tricks > 1 ? `, ${f.tricks} in one jump` : ''}`),
-  );
-  f.trick = null;
+  f.tumble = { kind, u: 0 };
+  f.crouch = 0;
+  f.chain = 0;
+  f.sling = 0;
+  // Just high enough to come down upright again.
+  c.vy = ((r.track.pull ?? RALLY_G) * TUMBLE_TIME) / 2;
+  c.air = true;
+  c.pos = [c.pos[0], c.pos[1] + 0.1, c.pos[2]];
+  r.events.push(say('flip', 'Into the rock'));
 }
-/** Down again: clean carries your speed on, in the middle of a trick costs it. */
-function touchDown(r: Rally, c: Racer) {
+/** Down again: a long jump carries your speed on, but not out of a tumble. */
+function touchDown(c: Racer) {
   const f = c.flow;
-  if (f.trick && f.trick.u >= TRICK_DONE) landTrick(r, c);
-  if (f.trick) {
-    c.speed *= ROUGH;
-    f.chain = 0;
-    r.events.push(say('rough', 'Landed too soon'));
-  } else if (f.aloft > REAL_JUMP) {
+  if (!f.tumble && f.aloft > REAL_JUMP) {
     keepUp(f);
-    c.speed += 6 + 5 * Math.min(3, f.tricks);
+    c.speed += 6;
   }
-  f.trick = null;
-  f.tricks = 0;
   f.aloft = 0;
 }
 
@@ -492,6 +494,7 @@ function drive(
 ) {
   const t = RACERS[c.id];
   const { track } = r;
+  const pace = track.pace ?? 1;
   const floorAt = (x: number, z: number) => MARS_GROUND + track.floor(x, z);
   c.flame = flame && !brake && c.tank > 0;
   c.tank = c.flame
@@ -516,7 +519,7 @@ function drive(
   // The flame pushes harder than the engine pulls; a slide scrubs speed off.
   const hill = you ? hillPace(Math.atan2(c.vy, Math.max(30, c.speed))) * flowPace(c.flow) : 1;
   const want =
-    (brake ? 45 : c.flame ? t.flame : t.pace) * k * hill * (c.wet && !c.air ? t.wet : 1) +
+    (brake ? 45 : c.flame ? t.flame : t.pace) * pace * k * hill * (c.wet && !c.air ? t.wet : 1) +
     (you && !brake ? c.flow.sling : 0);
   if (!c.air) c.speed += (want - c.speed) * Math.min(1, dt * (c.speed > want ? 0.9 : 1.1));
   if (!c.air) c.speed *= 1 - Math.min(0.5, Math.abs(slide) * 0.35) * dt;
@@ -540,6 +543,11 @@ function drive(
     c.yaw = wrapAngle(c.yaw + wrapAngle(along - c.yaw) * 0.6);
     if (you && costs > 0 && into * c.speed > 12)
       r.events.push({ type: 'bump', pos: [x, c.pos[1], z] });
+    if (you && costs > 0 && into * c.speed > HARD * pace && !c.flow.tumble) {
+      // The rock lies to the left when it pushes you to the right.
+      const side = -(nx * Math.cos(c.heading) - nz * Math.sin(c.heading));
+      throwOver(r, c, thrown(into, side));
+    }
     c.speed *= 1 - costs * Math.min(1, into);
   };
   for (const s of solidsOf(track)) {
@@ -600,7 +608,7 @@ function drive(
       if (you && c.vy < -9) r.events.push(say('land'));
       c.air = false;
       c.vy = 0;
-      if (you) touchDown(r, c);
+      if (you) touchDown(c);
     }
   } else {
     // Over a long hill it holds the sand; only a crest that drops away quicker lets it fly.
@@ -629,9 +637,9 @@ function drive(
   if (wall1) {
     const { yaw } = track.at(track.on(x, z).s);
     const across = (x - before[0]) * Math.cos(yaw) - (z - before[2]) * Math.sin(yaw);
-    c.speed += offWall(c.flow, wall1.high, brake ? 0 : wall1.worth, across);
+    c.speed += offWall(c.flow, wall1.high, brake ? 0 : wall1.worth, across, pace);
     const paid = swungOff(c.flow);
-    if (paid > SWUNG) {
+    if (paid > SWUNG * pace) {
       keepUp(c.flow);
       r.events.push(say('swing', `Off the wall +${Math.round(paid * 3.6)}`));
     }
@@ -664,8 +672,8 @@ function drive(
       if (k > 0) {
         // The wall itself tilts you: the turn adds less there.
         lean = 1 - 0.6 * k;
-        const down = -SWING.pull * Math.sin(tip) * Math.cos(tip);
-        const home = wrapAngle(track.at(s).yaw - c.heading) * SWING.calm;
+        const down = -SWING.pull * pace ** 2 * Math.sin(tip) * Math.cos(tip);
+        const home = wrapAngle(track.at(s).yaw - c.heading) * SWING.calm * pace;
         // It bends with the way, so a bend alone does not pin you to its outer wall.
         const bend = wrapAngle(track.at(s + c.speed * dt).yaw - track.at(s).yaw);
         const by = k * ((down / Math.max(60, c.speed) + home) * dt + BEND.steers * bend);
@@ -674,7 +682,7 @@ function drive(
       } else if (wall1 && wall1.bank > 0 && turn === 0) {
         // The bank of an open bend turns you back too, softer.
         const by =
-          ((-0.5 * SWING.pull * wall1.bank * Math.sin(tip) * Math.cos(tip)) /
+          ((-0.5 * SWING.pull * pace ** 2 * wall1.bank * Math.sin(tip) * Math.cos(tip)) /
             Math.max(60, c.speed)) *
           dt;
         c.heading = wrapAngle(c.heading + by);
@@ -762,7 +770,7 @@ const HELD = { near: 24, after: 2.5 };
 /** Lifts you back to the middle of the track, never past the gate you still have to take. */
 function backOnTrack(r: Rally, c: Racer, why = 'Back on the track') {
   const t = r.track;
-  const gap = t.length / RALLY_GATES;
+  const gap = gapTo(t, c.next);
   const from = t.gates[c.next].s - gap;
   const near = t.on(c.pos[0], c.pos[2]).s;
   const on = (((near - from) % t.length) + t.length) % t.length;
@@ -871,9 +879,8 @@ export interface RallyStatus {
   laps: number;
   time: number;
   tank: number;
-  /** Good things done in a row (0 to 5), and whether you are in the air, where the brake is a trick. */
+  /** Good things done in a row (0 to 5). */
   flow: number;
-  air: boolean;
   /** Kilometres an hour. */
   speed: number;
   /** The order of names, first to last. */
@@ -893,7 +900,6 @@ export function rallyStatus(r: Rally): RallyStatus {
     time: you.done ?? r.time,
     tank: you.tank,
     flow: you.flow.chain,
-    air: you.air,
     speed: Math.round(you.speed * 3.6),
     order: order.map((id) => RACERS[id].name),
   };

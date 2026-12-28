@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { MARS_GROUND } from '@/lib/art/space';
 import { VEINS, type Vein } from '@/lib/art/space-canyon-dark';
-import { besideCanyon, canyonProfile, inCave, SPLITS } from '@/lib/art/space-canyon-land';
+import { besideCanyon, canyonProfile } from '@/lib/art/space-canyon-land';
 import { vaultAt } from './canyon-land';
 import { AIR, AIR_GLSL } from './mars-air';
 import { chance } from './mars-land';
@@ -56,24 +56,6 @@ function lines(v: Vein): { dots: Dot[]; wide: number }[] {
   return out;
 }
 
-/** The pillars that stand in the dark have one running round them. */
-function rings(): { dots: Dot[]; wide: number }[] {
-  return SPLITS.filter((p) => p.from > 4400 && inCave(p.from) > 0).flatMap((p) =>
-    [0, 1, 2].map((k) => ({
-      wide: 1.3,
-      dots: Array.from({ length: 13 }, (_, i): Dot => {
-        const a = Math.PI * (0.6 + (i / 12) * 1.7) + k * 0.6;
-        const s = (p.from + p.to) / 2;
-        const far = p.half + 1.6;
-        const [x, z] = besideCanyon(s + Math.cos(a) * far, p.off + Math.sin(a) * far);
-        const [mx, mz] = besideCanyon(s, p.off);
-        const n = new V3(x - mx, 0, z - mz).normalize();
-        return { p: new V3(x, canyonProfile(s, p.off) + 3 + 7 * k + i * 0.85, z), n, s };
-      }),
-    })),
-  );
-}
-
 export interface VeinsView {
   mesh: THREE.Mesh;
   /** `you` is how far along the loop you are. */
@@ -102,9 +84,6 @@ export function veinsView(): VeinsView {
   };
   VEINS.forEach((v) => {
     for (const l of lines(v)) add(l, (v.seed * 0.618) % 1);
-  });
-  rings().forEach((l, i) => {
-    add(l, i / 3);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

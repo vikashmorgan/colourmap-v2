@@ -19,12 +19,14 @@ to the center". "Like Abandoned Mines vibes."
   floor, so that in free roam any ride goes in there too (`drive-free-roam.md`). In the fight over Mars, fly low (under 190 m) into the passage of the capsule wall.
 - **Leaving** sets you down over the canyon's rim, with sky all round, back in the fight.
 
-## The lap (6 km, two laps, ten gates)
+## The lap (6.7 km, two laps, ten gates)
 
 1. **The friendly start.** The mine's shack with its lit orange sign, DRY LUCK MINE, a cluster of little shops and the old racers' saloon (see "The start"). Whoever watches here carries no rifle.
 2. **The canyon.** Tall banded sandstone, old pipelines, bridges of rope, scrap and stone which are the
    gates. "Different options you can take, and pillars in the middle that you have to avoid … and
-   jumps": rock fins split the way, shelves of sand make a high road along a wall, crests throw you.
+   jumps": shelves of sand make a high road along a wall, crests throw you, and in two places a long
+   wall of rock splits the way so you choose a side. Nothing else stands in the middle since 2026-12-28:
+   "too many pillars in the middle".
    It is 100 to 130 m wide, and the sand banks up in the turns, so you tilt.
 3. **The broken mothership and the graveyard.** A long drum of a spaceship lies over the canyon, broken
    in two, a cable between the halves. You ride through it (see "Through the broken ship"). Then great curved ribs you race through. ("Graveyard needs to
@@ -36,6 +38,19 @@ to the center". "Like Abandoned Mines vibes."
    water that mirrors them. See "The race in the mine".
 6. **Out of the mine and through the passage.** A great round mouth with rings of lamps, a jump over a
    wide gap, then a long abandoned tunnel with round windows, and back to the shack. See "The way out".
+
+**Made longer.** Asked 2026-12-28 of the tunnel with round windows and the ship: "too short … lengthen
+their segment without taking off from other spots. Lengthen track there." The lap grew by 620 metres in
+those two places only: 300 at the ship, 320 at the tunnel. Each is one long bend to the left. All that
+lies between them stands as it did, only farther south (`LONGER` in `space-canyon-land.ts`). The gates
+moved with their bridges, so the two that span a long stretch are farther apart.
+
+## How fast
+
+Asked 2026-12-28: "Racing is too fast in canyon race." Everybody, you and the rivals, goes a third slower
+there than in the Mars Rally: about 275 km/h, 425 at most with the flame. What a wall gives back and how
+high the fires burn are measured by that pace too, and you fall more softly, so every jump and the gap
+after the mine still carry you as far as they should (`CANYON_PACE`). The Mars Rally is as it was.
 
 ## The race in the mine
 
@@ -91,8 +106,7 @@ Asked 2026-12-28, picked from a list of ideas: "Do the what u feel ones" (darkne
 life); "a passage section of darkness"; "and some flashing ones like old broken lights".
 
 - **The dark passage.** Right after the yellow hall the mine goes on for some 215 metres with no light at
-  all, about two seconds at full speed. The lamps there are dead. Your own lamp lights a cone before
-  you, a rock pillar stands in the middle, and at the end you come into the lit mouth of the mine. The
+  all, about three seconds. The lamps there are dead. Your own lamp lights a cone before you, and at the end you come into the lit mouth of the mine. The
   mine is 200 metres longer for it. It is one fixed place, always the same.
 - **Veins of ore** run through the rock there, and a few in the working mine. They glow faintly and
   flare up as you pass, in a wave that runs along with you, so they also show the way. None in the
@@ -119,8 +133,8 @@ coming through. Sandy, abandoned."
   great stone collar in the cliff. The floor ends in a ramp: you fly over 200 metres of gap, past the
   stubs and piers of the bridge that once crossed it. Without the flame you still get over; whoever
   falls short lands on sand and rides up out of it.
-- **The passage.** 220 metres of round tunnel, half full of sand, its plaster coming off. Round windows
-  on both sides, plain and open; four on its right wall are closed ("High on the outside of a bend"). The sun falls through them slantwise as rays in
+- **The passage.** 540 metres of round tunnel (220 at first), half full of sand, its plaster coming off. Round windows
+  on both sides, plain and open; eleven on its right wall are closed ("High on the outside of a bend"). The sun falls through them slantwise as rays in
   the dust and lies as bright discs on the sand.
 
 - **The dome of glass** (`canyon-glass.ts`; one of five ideas, 2026-12-28 "Go all"). Over the place where
@@ -134,6 +148,7 @@ Asked 2026-12-28 ("Go all"; "the tunnel you showed me with round windows could b
 on seeing it: "make the floor curving down … so that I can use more like tilt and freeride feelings …
 so that it's not so flat."
 
+- The stern is 350 metres long and the bow 265, about twice what they were at first (see "The lap").
 - A ramp of planks leads up into the stern of the torn ship: ribs, round windows, most with nothing
   across them, sun falling through them, sand on its floor. You fly over the break into the bow and out at its
   torn end (`space-canyon-ship.ts`, `canyon-ship.ts`).
@@ -187,8 +202,8 @@ free roam and on the first lap it never blows (`galeAt`, `canyon-gale.ts`).
 From ten pictures of 2026-12-28 ("More ideas"); mood and shapes only (`space-canyon-sights.ts`,
 `canyon-sights.ts`). None of it can be hit, and none of it hangs lower than 18 m over the way.
 
-- **Three tall red pillars** in the middle of the canyon carry crooked wooden scaffolds, steep bridges
-  from one to the next, lit huts, and a windmill that turns faster in the storm.
+- **Three tall red pillars** at the feet of the walls, two on the right and one on the left, carry crooked wooden scaffolds, steep bridges
+  over the way from one to the next, lit huts, and a windmill that turns faster in the storm.
 - **An old rocket** stands at the end of the town's first yard. Somebody lives in it; the shops BOLTS and
   WIRE are at its foot.
 - **A camp in a wreck** in the graveyard: half a hull, open to the way, three-cornered cloth for the rest
@@ -250,12 +265,13 @@ the feel, not for looks or names. The same for both Mars races, on a ship or a b
 
 - **Crouch and jump.** Hold Up (or the stick forward): you sit low. Let go and you jump, higher the
   longer you held it, and higher still off a ramp. A moment after the lip still counts.
-- **Tricks in the air.** Up is a backflip, Down a front flip, the brake key a roll the way you steer or
-  a full turn. On a phone the Brake button says Trick up there. Each one brought all the way round
-  fills a fifth of the flame.
-- **Landing.** Down in the middle of a trick costs a third of your speed and your flow. A long jump
-  landed clean gives speed.
-- **Flow.** Tricks, pipes and long jumps landed clean count up to five, one after another; each makes
+- **Into the rock.** Asked the same day: "No need for trick flips with bike but good for when you hit
+  walls that you start flipping." So there are no tricks on a key: in the air you only steer. Hit a wall
+  hard and it throws you up and over, head first if you met it straight, sideways away from it if not;
+  about a second later you are upright again and ride on. It costs speed and your flow and never holds
+  you. A scrape along a wall does not do it, nor the outer wall of a bend, which is there to ride on.
+- **Landing.** A long jump gives a little speed.
+- **Flow.** Pipes, swings off a wall and long jumps count up to five, one after another; each makes
   you a little faster. A gate taken clean keeps it going, and it fades when nothing comes. It stands over the flame as "Flow 3".
 - **Hills.** Down a slope you gain, up it you lose.
 - The rivals ride as before.
@@ -281,7 +297,7 @@ right side higher up, so I can use this as a boost to come back inside the curve
 
 ## Several lines
 
-Asked 2026-12-28: "Tracks and lines and side options." Besides the rock fins that split the way and the
+Asked 2026-12-28: "Tracks and lines and side options." Besides the two walls that split the way and the
 shelves along the walls, both races have pipes and high roads (`race-decks.ts`): seven in the canyon,
 six in the Mars Rally.
 
@@ -354,7 +370,7 @@ They stay clear of the fires, the low pipes, the travellers and the yellow hall,
 - Nothing over the way hangs level: every bridge has one end higher and bows or sags.
 - Bridges leave at least 20 m of air. The way's arms never come within 300 m of each other.
 - Round windows have nothing across them.
-- A racer can always get through: rock fins leave room on both sides.
+- A racer can always get through: whatever splits the way leaves room on both sides.
 - The desert's far mountains stay out of the canyon.
 - The mirrored cave under the water is only drawn from places that see the water.
 - Nothing stands in the yellow hall or crosses it.

@@ -95,6 +95,8 @@ export interface FireCourse {
   /** Half the width that counts as on the way. */
   half: number;
   on(x: number, z: number): { s: number; off: number };
+  /** How fast everybody goes there (RaceTrack): at its own full speed the fire is full too. */
+  pace?: number;
   /** The arches that burst into fire, if any do. */
   gates: { s: number }[];
 }
@@ -134,7 +136,7 @@ export function lightFires(
         if (t - b.at < (you && !b.yours ? 0.5 : AGAIN)) return;
         if (onwards(s, m.s) > c.speed * LEAD) return;
         b.at = t;
-        b.strong = heatOf(c.speed) * (you ? 1 : 0.6) * (m.row ?? 1);
+        b.strong = heatOf(c.speed / (course.pace ?? 1)) * (you ? 1 : 0.6) * (m.row ?? 1);
         b.yours = you;
         lit = m.row ? 'beat' : 'blast';
       });
@@ -148,7 +150,12 @@ export function lightFires(
       // Where you will go through it: held once you are there.
       if (w.left > 0) w.off = off;
       if (w.left < -1.5 || t - w.at > 4) f.wall = null;
-    } else if (gates[c.next] && c.next > 0 && c.done === null && c.speed > WALL.speed) {
+    } else if (
+      gates[c.next] &&
+      c.next > 0 &&
+      c.done === null &&
+      c.speed > WALL.speed * (course.pace ?? 1)
+    ) {
       const left = onwards(s, gates[c.next].s) / c.speed;
       if (left < WALL.lead && left > 0.5) {
         f.wall = { gate: c.next, at: t, left, off };

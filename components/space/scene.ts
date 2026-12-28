@@ -22,7 +22,7 @@ import { JUNGLE_LIGHT, JUNGLE_SUN } from '@/lib/art/jungle-land';
 import { MARS_GATES } from '@/lib/art/mars-city';
 import { MARS_LIGHT } from '@/lib/art/mars-light';
 import { RALLY_TRACK, type RaceTrack, TRACKS } from '@/lib/art/race-track';
-import { stuntOf } from '@/lib/art/ride-flow';
+import { tumbled } from '@/lib/art/ride-flow';
 import { CAMERA_LEAN } from '@/lib/art/ship-feel';
 import { dragStand, faceStand, newStand, releaseStand, stepStand } from '@/lib/art/ship-stand';
 import {
@@ -1652,7 +1652,7 @@ export class SpaceScene {
       }
       if (e.type === 'rally') {
         if (e.what === 'land') this.shake = Math.max(this.shake, 0.6);
-        if (e.what === 'rough') this.shake = Math.max(this.shake, 1);
+        if (e.what === 'flip') this.shake = Math.max(this.shake, 1);
         if (e.what === 'splash') this.shake = Math.max(this.shake, 0.3);
       }
       if (e.type === 'bump' && !this.rally) this.boom(e.pos, 8, 0.4);
@@ -1853,8 +1853,8 @@ export class SpaceScene {
         Math.abs(Math.sin(c.roll)) * v.half - RACERS.you.ride + 0.4,
       );
     const spin = c.player ? rollTurn(this.battle) : 0;
-    const [p, y, r] = stuntOf(c.player && this.rally ? yourRacer(this.rally).flow.trick : null);
-    v.group.rotation.set(-c.pitch - p, c.yaw + y, c.roll + spin + r, 'YXZ');
+    const [p, r] = tumbled(c.player && this.rally ? yourRacer(this.rally).flow.tumble : null);
+    v.group.rotation.set(-c.pitch - p, c.yaw, c.roll + spin + r, 'YXZ');
     const falling = c.player && this.tunnelAt >= 0;
     const speedN = falling
       ? 1

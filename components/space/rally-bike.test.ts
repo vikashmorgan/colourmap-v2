@@ -53,7 +53,7 @@ it('lights the way for you alone: a rival brings no more lights', () => {
   other.dispose();
 });
 
-it('sits low while you crouch, and a flip turns it over round its own middle', () => {
+it('sits low while you crouch, and a tumble turns it over round its own middle', () => {
   const b = new RallyBike('vintage', null, false);
   const c = yourRacer(newRally());
   b.update(c, 1, 1 / 30, 0, false);
@@ -70,7 +70,7 @@ it('sits low while you crouch, and a flip turns it over round its own middle', (
   const was = middle();
   const up = () => new THREE.Vector3(0, 1, 0).applyQuaternion(b.group.quaternion).y;
   expect(up()).toBeGreaterThan(0.8);
-  c.flow.trick = { kind: 'back', u: 0.5 };
+  c.flow.tumble = { kind: 'over', u: 1 / 3 };
   b.update(c, 1.09, 1 / 30, 0, false);
   expect(up()).toBeLessThan(-0.8);
   expect(middle().distanceTo(was)).toBeLessThan(0.4);

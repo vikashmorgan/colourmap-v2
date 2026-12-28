@@ -90,7 +90,7 @@ describe('the canyon rock', () => {
 describe('the light in it', () => {
   it('is full sky outside and next to none deep in the cave', () => {
     expect(lightOn(600, 0)[1]).toBe(1);
-    expect(lightOn(3680, 40)[1]).toBeLessThan(0.3);
+    expect(lightOn(3980, 40)[1]).toBeLessThan(0.3);
   });
 
   it('lets the sun in under the holes in the roof', () => {
@@ -102,7 +102,7 @@ describe('the light in it', () => {
   });
 
   it('bows the roof over the way', () => {
-    const [left, top] = [vaultAt(3800, -1), vaultAt(3800, 0)];
+    const [left, top] = [vaultAt(4100, -1), vaultAt(4100, 0)];
     expect(top[1]).toBeGreaterThan(left[1] + 15);
   });
 });

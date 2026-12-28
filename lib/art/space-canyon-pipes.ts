@@ -10,6 +10,7 @@
 import {
   besideCanyon,
   CANYON_LENGTH,
+  CANYON_PACE,
   canyonAt,
   canyonEdge,
   canyonHalf,
@@ -94,7 +95,7 @@ export const CROSSINGS: Crossing[] = [
     paint: '#74402a',
   },
   {
-    s: 4790,
+    s: 5090,
     right: 84,
     left: 66,
     skew: -34,
@@ -104,7 +105,7 @@ export const CROSSINGS: Crossing[] = [
     paint: '#7c4a2e',
   },
   {
-    s: 5410,
+    s: 6030,
     right: 46,
     left: 66,
     skew: 36,
@@ -169,10 +170,10 @@ export const LINES: Line[] = [
   { side: -1, from: 452, to: 688, out: 5, r: 2.6 },
   { side: 1, from: 640, to: 800, out: 5, r: 2 },
   { side: 1, from: 1690, to: 1890, out: 6, r: 2.8 },
-  { side: 1, from: 2890, to: 3040, out: 6, r: 2.4 },
-  { side: 1, from: 4830, to: 5096, out: 3.5, r: 3 },
-  { side: -1, from: 5350, to: 5490, out: 5, r: 2.4 },
-  { side: 1, from: 5380, to: 5690, out: 5, r: 2.8 },
+  { side: 1, from: 3190, to: 3340, out: 6, r: 2.4 },
+  { side: 1, from: 5130, to: 5396, out: 3.5, r: 3 },
+  { side: -1, from: 5970, to: 6110, out: 5, r: 2.4 },
+  { side: 1, from: 6000, to: 6310, out: 5, r: 2.8 },
 ];
 /** Metres from one stand of a pipeline to the next. */
 export const STANDS_EVERY = 14;
@@ -212,9 +213,9 @@ const RUNS: { to: number; pairs: number; every: number; row?: number }[] = [
   { to: 384, pairs: 8, every: 18, row: 0.62 },
   { to: 716, pairs: 5, every: 36 },
   { to: 1922, pairs: 4, every: 34 },
-  { to: 3046, pairs: 9, every: 17, row: 0.62 },
-  { to: 5094, pairs: 6, every: 36 },
-  { to: 5968, pairs: 15, every: 18, row: 0.62 },
+  { to: 3346, pairs: 9, every: 17, row: 0.62 },
+  { to: 5394, pairs: 6, every: 36 },
+  { to: 6588, pairs: 15, every: 18, row: 0.62 },
 ];
 /** Metres from where the way's floor ends to a mouth. */
 const MOUTH_OUT = 5;
@@ -233,6 +234,7 @@ export const CANYON_FIRES: FireCourse = {
   mouths: CANYON_MOUTHS,
   length: CANYON_LENGTH,
   half: 60,
+  pace: CANYON_PACE,
   on: onCanyon,
   // Its gates are bridges people stand on: none of them burns.
   gates: [],

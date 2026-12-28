@@ -96,15 +96,19 @@ the rally the bike leans as the race says, and your robot goes before it in the 
 It is the robot builder's own menu and stage (`drive-robot-builder.md`), with a bike over the plate and your
 robot on it.
 
-- **Bikes**: a cut-out picture of each on the shelf, as for every rocket, tank and lamp. A new one comes down from above onto its cushion, its jets burning. Beside it
-  stand its name, its line, and five bars to compare it by: speed, pull, boost, turning, leap. A phone shows
-  the name and the line only.
+- **Bikes**: a cut-out picture of each on the shelf (its name there without "The"), as for every rocket, tank and lamp. A new one comes down from above onto its cushion, its jets burning. In a low
+  bar under it, on every screen: its name between two big arrows to the bike before and after, what it is best at in a
+  word or three, one big button to go, and five bars to compare it by: speed, start, boost, turning, leap. A low
+  screen leaves out the bars. The bike always floats clear of that bar.
 - **Paint**: a main and a second paint, each as it came, from the robot's twelve pots, or mixed by hand;
   and the finish: as it came, old and chipped, fresh paint, or old chrome.
-- **Parts**: the front rocket and the tank, on the bikes that have them.
+- **Parts**: the front rocket and the tank. A bike that has none says so, and shows the bikes that do.
 - **Lights**: their colour and shape.
 - **Place**: the four places of the robot builder.
-- Drag to turn it: they lean into the turn. "Surprise me" picks paints, a finish, lights and parts by chance.
+- Drag to turn it: they lean into the turn. Over the paint, parts and lights, "Surprise me" picks them all by chance and "Reset bike"
+  puts the bike back as it came.
+- All five areas fit side by side on every screen, and the shelf ends in the middle of a row on a phone, so you see that
+  there are more bikes (2026-12-28: "improve the menu on the bikes … So that it's clear and easy to use").
 - One big button takes you off on it: "Ride", "Ride on" when you came from a ride, "Race" in the rally.
 
 The bike you chose and the paint, lights and parts of each bike are kept on this device (`ride.bike`, `ride.bike.paint`). They

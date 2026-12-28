@@ -26,7 +26,7 @@ describe('the two race tracks', () => {
   it('only the canyon has walls and pillars to go round', () => {
     expect(RALLY_TRACK.hold).toBeUndefined();
     expect(RALLY_TRACK.line).toBeUndefined();
-    expect(CANYON_TRACK.line?.(900, 0)).not.toBe(0);
+    expect(CANYON_TRACK.line?.(2100, 0)).not.toBe(0);
     expect(RALLY_TRACK.solids(0).length).toBeGreaterThan(0);
     expect(CANYON_TRACK.solids(0)).toEqual([]);
   });
