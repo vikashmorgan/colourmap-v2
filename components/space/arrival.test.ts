@@ -89,6 +89,18 @@ describe('a far place on its way', () => {
     }
   });
 
+  it('works out where everything stands once, not again for every piece', () => {
+    const { scene, group } = place();
+    const f = fake();
+    const placed = vi.spyOn(scene, 'updateMatrixWorld');
+    const a = new Arrival(() => [group.add(mesh('sand'), mesh('dome'), mesh('tower'))]);
+    while (!a.work(0, f.r, scene, camera));
+    expect(f.drawn).toHaveLength(3);
+    expect(placed).toHaveBeenCalledOnce();
+    // The game's own pictures work it out for themselves again.
+    expect(scene.matrixWorldAutoUpdate).toBe(true);
+  });
+
   it('draws a piece that looks at everything round it last, with all of it there', () => {
     const { scene, group } = place();
     const f = fake();

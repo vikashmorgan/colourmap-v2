@@ -78,6 +78,7 @@ import {
   wingSlot,
 } from '@/lib/art/space';
 import { SHIELD_MAX, WAVE_KILLS } from '@/lib/art/space-arms';
+import { MOUTH } from '@/lib/art/space-canyon-land';
 import { MineSound } from '@/lib/art/space-canyon-sound';
 import {
   DEFAULT_SPACE_DESIGN,
@@ -128,7 +129,7 @@ import { newSwarm, type Swarm, stepSwarm } from '@/lib/art/space-swarm';
 import { newVoice, newWar, stepVoice, stepWar, type Voice, type War } from '@/lib/art/space-voice';
 import { standing } from '@/lib/art/stand-still';
 import { worldTime } from '@/lib/art/super-clock';
-import { Arrival } from './arrival';
+import { Arrival, PATIENCE, shadersMade } from './arrival';
 import { type BoardersView, boardersView } from './boarders';
 import { CanyonView } from './canyon-view';
 import { type CapitalView, carrier, cruiser, dreadnought } from './capital-ships';
@@ -254,6 +255,8 @@ export interface SpaceStatus {
   falling: boolean;
   /** Whether you are on your way out of your mothership. */
   leaving: boolean;
+  /** Whether you are being set down on Mars from a menu: nothing of it is on the screen yet. */
+  landing: boolean;
 }
 
 /** In the story your ship takes harm, but no part of it breaks: nobody has told you yet how to have it
@@ -384,6 +387,13 @@ const BOLT_POOL = 240;
  * in each turn, or in each frame of the tunnel (ms). */
 const PIECE_REST = 0.05;
 const PIECE_TIME = 10;
+/** The same while a menu or the atom covers the whole game: nearly everything the page has. */
+const COVERED_TIME = 40;
+/** What a frame gives the canyon's people as you come near it (ms), and how near that is (m). */
+const FOLK_TIME = 5;
+const FOLK_NEAR = 2500;
+/** Pictures drawn under the atom before it goes: the first few take long. */
+const UNSEEN = 3;
 
 /** How hard a boost ring kicks the view wide (as a share of the warp's kick). */
 export const HOOP_KICK = 0.55;
@@ -500,14 +510,23 @@ export class SpaceScene {
   private sideLoading: Promise<void> | null = null;
   private jungle: JungleView | null = null;
   private desertDoor: { group: THREE.Group; update(t: number): void } | null = null;
-  /** The Mars Rally: its ground and cars, the race you are in (null in the fight), whether one waits
-   * for you at the tunnel's end, and seconds before its start can take you in again. */
+  /** A menu covers the whole game, and leads to this race on Mars: nothing is drawn, and Mars is made
+   * as fast as it goes. */
+  private covered: RaceTrack['id'] | null = null;
+  /** Straight to Mars from a menu: where you go from the moment it is there. */
+  private landing: { which: RaceTrack['id']; go(): void } | null = null;
+  private unseen = 0;
+  /** When Mars was there, while the last shaders are still being made for the first picture (ms). */
+  private settledAt = 0;
+  /** The canyon's racers and robots on their way, made apart from Mars itself. */
+  private folk: { groups: THREE.Object3D[]; coming: Arrival; here: boolean } | null = null;
+  /** The Mars Rally: its ground and cars, the race you are in (null in the fight), and seconds before
+   * its start can take you in again. */
   private rallyView: RallyView | null = null;
   private canyonView: CanyonView | null = null;
   /** What the old mine sounds like where you are. */
   private mineSound = new MineSound();
   rally: Rally | null = null;
-  private rallyNext = false;
   /** Which of the two races on Mars it is: the rally, or the one in the canyon. */
   private track: RaceTrack = RALLY_TRACK;
   /** What you race on, and the hover bike once you chose one. */
@@ -543,6 +562,10 @@ export class SpaceScene {
   private swarmPic: SwarmView = swarmView();
   private tunnelTo: Place | null = null;
   private planet!: THREE.Group;
+  /** Which planet it is, and whether its clouds are painted: that takes long, so it is done once, and
+   * only when it is about to be seen. */
+  private planetKind: SpaceDesign['planet'] | null = null;
+  private painted = false;
   /** The super clocks: open rings in space, the ring planet over Mars. Each is built when first seen. */
   private clocks: Partial<Record<Place, FarClock>> = {};
   private haze: THREE.Sprite;
@@ -625,6 +648,8 @@ export class SpaceScene {
     r.setPixelRatio(RATIO_STEPS[this.budget.step]);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.1;
+    // Asking each shader for its errors makes the page wait; that is for us, not for players.
+    r.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
     this.renderer = r;
     canvas.addEventListener('webglcontextrestored', this.refill);
     this.parts = opts.parts;
@@ -760,7 +785,6 @@ export class SpaceScene {
     for (const g of [
       this.station,
       ...this.keepers,
-      this.planet,
       ...this.portals,
       ...this.motherships,
       ...this.hoops,
@@ -835,9 +859,17 @@ export class SpaceScene {
       this.scene.add(g);
       return g;
     });
-    this.planet = this.story ? marsBelow() : planet(d.planet);
-    paintPlanet(this.planet, this.renderer);
-    this.scene.add(this.planet);
+    if (this.planetKind !== d.planet) {
+      const { planet: before } = this;
+      if (before) {
+        this.scene.remove(before);
+        this.old.push(() => disposeTree(before));
+      }
+      this.planet = this.story ? marsBelow() : planet(d.planet);
+      this.planetKind = d.planet;
+      this.painted = false;
+      this.scene.add(this.planet);
+    }
     this.capitals = [];
     this.hurt = [];
     this.motherships = this.battle.motherships.map((m) => {
@@ -976,7 +1008,7 @@ export class SpaceScene {
       groups.push(this.rallyView.group);
     });
     later(() => {
-      this.canyonView = new CanyonView(this.env, this.phone);
+      this.canyonView = new CanyonView(this.env, this.phone, false);
       mars.group.add(this.canyonView.group);
       groups.push(this.canyonView.group);
     });
@@ -1014,6 +1046,7 @@ export class SpaceScene {
     this.mars = null;
     this.rallyView = null;
     this.canyonView = null;
+    this.folk = null;
     delete this.clocks.mars;
     this.marsReady = false;
   }
@@ -1025,6 +1058,7 @@ export class SpaceScene {
     const off = (group: THREE.Object3D) => group.removeFromParent();
     this.forget('mars', off);
     this.forget('jungle', off);
+    this.painted = false;
     if (this.place !== 'space') this.buildPlace();
   };
 
@@ -1034,6 +1068,34 @@ export class SpaceScene {
     // The desert's door to the jungle comes with the desert.
     if (place === 'mars') this.loadSide();
     return !!this.arrival(place)?.work(ms, this.renderer, this.scene, this.camera);
+  }
+
+  /** The canyon's racers and robots readier by up to `ms`. True once they are there. */
+  private bringFolk(ms: number): boolean {
+    const view = this.canyonView;
+    if (!view) return false;
+    if (!this.folk) {
+      const groups: THREE.Object3D[] = [];
+      const make = () => {
+        groups.push(...view.makeFolk());
+        // Nothing half made is seen.
+        for (const g of groups) g.visible = false;
+        return groups;
+      };
+      this.folk = { groups, coming: new Arrival(make), here: false };
+    }
+    const { folk } = this;
+    if (!folk.here && folk.coming.work(ms, this.renderer, this.scene, this.camera)) {
+      folk.here = true;
+      for (const g of folk.groups) g.visible = true;
+    }
+    return folk.here;
+  }
+
+  /** Mars, and all that this race needs of it, readier by up to `ms`. True once it is there. */
+  private readyFor(which: RaceTrack['id'], ms: number): boolean {
+    if (!this.marsReady) this.marsReady = this.prepare('mars', ms);
+    return this.marsReady && (which !== 'canyon' || this.bringFolk(ms));
   }
 
   /** Fetches the other side of Mars, once: its door then stands in the desert. */
@@ -1141,8 +1203,9 @@ export class SpaceScene {
       });
   }
 
-  /** Through the gate: the fight starts over in the other place, and you come out of its gate. */
-  goTo(place: Place) {
+  /** Through the gate: the fight starts over in the other place, and you come out of its gate. `quiet`:
+   * on your way to a race's grid, where nobody has to tell you how to find it. */
+  goTo(place: Place, quiet = false) {
     const from = this.place;
     this.place = place;
     // Before anything is built: the ships here mirror this place. Buildings keep the even light
@@ -1160,8 +1223,7 @@ export class SpaceScene {
     this.beams.clear();
     this.snapCamera();
     this.sendStatus(true);
-    // On your way to the race's grid there is nobody to tell how to find it.
-    if (!this.rallyNext) this.onEvent({ type: 'radio', who: 'commander', text: ARRIVALS[place] });
+    if (!quiet) this.onEvent({ type: 'radio', who: 'commander', text: ARRIVALS[place] });
   }
 
   /** Takes a new design: the props are rebuilt and the battle starts over with it. New paint alone
@@ -1299,19 +1361,56 @@ export class SpaceScene {
   }
 
   /**
-   * Down to the sand for a race: through the tunnel first when the fight is in space. `ride` is what
-   * you race on and `which` the race; left out, the ones you had.
+   * Down to the sand for a race, straight there when the fight is somewhere else. `ride` is what you
+   * race on and `which` the race; left out, the ones you had.
    */
   startRally(ride: RallyRide = this.rallyRide, which: RaceTrack['id'] = this.track.id) {
-    if (this.tunnelAt >= 0 || (this.rally && this.rally.phase !== 'done')) return;
+    if (this.tunnelAt >= 0 || this.landing || (this.rally && this.rally.phase !== 'done')) return;
     this.rallyRide = ride;
     this.track = TRACKS[which];
     this.showing = null;
-    if (this.place !== 'mars') {
-      this.rallyNext = true;
-      this.rideTo('mars');
+    if (this.place !== 'mars' || (which === 'canyon' && !this.folk?.here)) {
+      this.land(which, () => this.toGrid(), true);
       return;
     }
+    this.toGrid();
+  }
+
+  /** Straight to the fight over Mars, from a menu. */
+  flyMars() {
+    if (this.tunnelAt >= 0 || this.landing || this.place === 'mars') return;
+    this.showing = null;
+    this.land('rally', () => {});
+  }
+
+  /** A menu that leads to this race covers the whole game (null: it is gone again). */
+  cover(which: RaceTrack['id'] | null) {
+    this.covered = which;
+  }
+
+  /** Down on Mars without a gate or a tunnel: chosen in a menu, the way there is only waiting. The
+   * game holds, unseen, until Mars is there. */
+  private land(which: RaceTrack['id'], then: () => void, quiet = false) {
+    this.covered = null;
+    this.landing = {
+      which,
+      go: () => {
+        if (this.place !== 'mars') this.swapTo('mars', quiet);
+        then();
+      },
+    };
+    this.sendStatus(true);
+  }
+
+  /** The other place in this one's stead. */
+  private swapTo(to: Place, quiet = false) {
+    const from = this.place;
+    this.goTo(to, quiet);
+    // The jungle is quick to make again, so it is not kept beside all of Mars.
+    if (from === 'jungle') this.forget('jungle');
+  }
+
+  private toGrid() {
     if (this.battle.phase !== 'fight' || !playerOf(this.battle).alive) this.reset();
     const b = this.battle;
     b.bolts = [];
@@ -1505,6 +1604,8 @@ export class SpaceScene {
       const ratio = this.readying ? null : budgetFrame(this.budget, took);
       if (ratio !== null) this.sharpen(ratio);
       if (!standing()) this.frame(Math.min(0.05, took));
+      // In the garage before a race: it has a picture of its own to draw beside this.
+      else if (this.covered) this.readyFor(this.covered, PIECE_TIME);
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -1522,6 +1623,23 @@ export class SpaceScene {
   frame(dt: number) {
     this.t += dt;
     this.readying = false;
+    const { landing } = this;
+    const bound = landing?.which ?? this.covered;
+    if (bound) {
+      this.readying = true;
+      const there = this.readyFor(bound, COVERED_TIME);
+      if (!landing || !there) return;
+      this.landing = null;
+      this.unseen = UNSEEN;
+      landing.go();
+      this.settledAt = performance.now();
+    }
+    // Drawing with a shader that is still being made would stop the page until it is.
+    if (this.settledAt) {
+      this.readying = true;
+      if (!shadersMade(this.renderer) && performance.now() - this.settledAt < PATIENCE) return;
+      this.settledAt = 0;
+    }
     // The start menu and the design space are quiet: Mars comes nearer there, a piece at a time.
     if (
       this.showing &&
@@ -1542,22 +1660,17 @@ export class SpaceScene {
         this.hold(DIVE_SWAP * 0.95);
       }
       if (this.tunnelTo && this.tunnelAt >= DIVE_SWAP) {
-        const from = this.place;
         const to = this.tunnelTo;
         this.tunnelTo = null;
-        this.goTo(to);
-        // The jungle is quick to make again, so it is not kept beside all of Mars.
-        if (from === 'jungle') this.forget('jungle');
+        this.swapTo(to);
         // Drawn once out of sight, so it is ready when you fall out into it.
         this.wake = 2;
       }
-      if (this.tunnelAt >= DIVE_TIME) {
-        this.tunnelAt = -1;
-        if (this.rallyNext) {
-          this.rallyNext = false;
-          this.startRally();
-        }
-      }
+      if (this.tunnelAt >= DIVE_TIME) this.tunnelAt = -1;
+    }
+    if (this.place === 'mars' && this.tunnelAt < 0 && !this.folk?.here && this.nearCanyon()) {
+      this.readying = true;
+      this.bringFolk(FOLK_TIME);
     }
     this.rallyRest = Math.max(0, this.rallyRest - dt);
     const riding = this.tunnelAt >= 0;
@@ -1697,6 +1810,10 @@ export class SpaceScene {
     // The world's own time, not the game's: everybody sees the rings meet on the hour.
     this.clocks[this.battle.place]?.follow(worldTime(), this.camera);
     this.lightSky();
+    if (this.place === 'space' && !this.painted) {
+      paintPlanet(this.planet, this.renderer);
+      this.painted = true;
+    }
     this.drawDive();
     this.glow.draw(
       this.renderer,
@@ -1704,7 +1821,15 @@ export class SpaceScene {
       this.camera,
       this.tunnelAt < 0 ? this.sunWay() : null,
     );
-    this.sendStatus(false);
+    if (this.unseen > 0) this.sendStatus(--this.unseen === 0);
+    else this.sendStatus(false);
+  }
+
+  /** Whether you are near enough to the canyon to meet its people soon. In the Mars Rally you never are. */
+  private nearCanyon(): boolean {
+    if (this.rally) return this.rally.track.id === 'canyon';
+    const [x, , z] = playerOf(this.battle).pos;
+    return x < MOUTH.x || Math.hypot(x - MOUTH.x, z - MOUTH.z) < FOLK_NEAR;
   }
 
   /** The way to the sun's disc from here. */
@@ -2298,6 +2423,7 @@ export class SpaceScene {
       race: this.rally && rallyStatus(this.rally),
       falling: this.tunnelAt >= 0,
       leaving: this.leavingAt >= 0,
+      landing: this.landing !== null || this.unseen > 0,
     };
   }
 

@@ -9,13 +9,20 @@ import { Slices } from './slices';
 import { dropCopies } from './spare';
 
 /** The most to wait for the graphics card's own work before drawing anyway (ms). */
-const PATIENCE = 8000;
+export const PATIENCE = 8000;
+
+/** Whether every shader asked for so far is made. They are made beside the game; asking one for its
+ * answer too early would stop it to wait. */
+export const shadersMade = (renderer: THREE.WebGLRenderer) =>
+  !!renderer.info.programs?.every((p) => (p as unknown as { isReady(): boolean }).isReady());
 
 export class Arrival {
   private slices: Slices<THREE.Object3D[]>;
   private toCompile: THREE.Object3D[] | null = null;
   private toDraw: THREE.Object3D[] = [];
   private since = 0;
+  /** Whether every piece's place in the world is worked out. */
+  private placed = false;
 
   /** `make` builds the place, unseen, and gives its groups: the children of each are its pieces. */
   constructor(make: () => THREE.Object3D[]) {
@@ -56,12 +63,14 @@ export class Arrival {
         continue;
       }
       if (!this.toDraw.length) return true;
-      // The shaders are made beside the game; asking for one too early would stop it to wait.
-      const made = renderer.info.programs?.every((p) =>
-        (p as unknown as { isReady(): boolean }).isReady(),
-      );
-      if (!made && performance.now() - this.since < PATIENCE) return false;
+      if (!shadersMade(renderer) && performance.now() - this.since < PATIENCE) return false;
+      // Nothing in it has moved since: worked out once, not again for each of a thousand pieces.
+      if (!this.placed) scene.updateMatrixWorld();
+      this.placed = true;
+      const all = scene.matrixWorldAutoUpdate;
+      scene.matrixWorldAutoUpdate = false;
       drawUnseen(this.toDraw.shift() as THREE.Object3D, renderer, scene, camera);
+      scene.matrixWorldAutoUpdate = all;
     } while (performance.now() < until);
     return this.toCompile?.length === 0 && !this.toDraw.length;
   }

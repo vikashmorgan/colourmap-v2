@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function SpacePage() {
   return (
-    <WaitFor line="Out to space">
+    <WaitFor line="Warming up the engines">
       <SpaceFlight />
     </WaitFor>
   );

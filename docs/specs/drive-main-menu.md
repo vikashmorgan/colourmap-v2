@@ -29,8 +29,10 @@ of their own, and most of them led back only to the Space game.
 ## Free roam
 
 - First your ride, then where on Mars you start: `drive-free-roam.md`.
-- On the first of the two: Your robot (the builder), Other places, Fights, Main menu.
-- **Other places** has the pictures of the places with their own page: the rides on their own, Space, the
+- On the first of the two: Your robot (the builder), Races, Other places, Fights, Main menu.
+- **Races** has the two races on Mars, one picture each. A race opens with the choice of your ride, and
+  goes straight to its grid (`drive-waiting.md`, "Straight to Mars").
+- **Other places** has the pictures of the places with their own page: the rides on their own, Space, the fight over Mars, the
   towns, the hidden outpost, the mothership.
 - A place loads when you point at its picture or choose it, not before: each is a whole 3D game. While you
   wait there is the red neon atom (`drive-waiting.md`).
